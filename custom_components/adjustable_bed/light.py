@@ -862,6 +862,8 @@ class AdjustableBedOnOffLight(AdjustableBedEntity, RestoreEntity, LightEntity):
     def available(self) -> bool:
         controller = self._coordinator.capability_controller
         octo = octo_controller(controller)
+        if controller is not None and self.entity_description.key in controller.unavailable_controller_entity_keys:
+            return False
         return super().available and (
             octo is None or octo.supports_lights and octo.normal_controls_available
         )

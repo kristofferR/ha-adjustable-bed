@@ -315,6 +315,12 @@
       "ar_connect:standard",
       "ar_connect:td3"
     ],
+    "ativita": [
+      "ativita",
+      "ativita:dual",
+      "sono_quality",
+      "sono_quality:dual"
+    ],
     "avek": [
       "avek"
     ],

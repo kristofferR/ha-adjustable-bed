@@ -593,6 +593,7 @@ ESHINE_OKIN_PROFILES: Final = {
 
 BED_TYPE_ESHINE: Final = "eshine"  # Explicit Eshine E6000 app profile
 BED_TYPE_PURELY_SLEEP: Final = "purely_sleep"
+BED_TYPE_AVOCADO_PLUS: Final = "avocado_plus"
 BED_TYPE_ATLAS_LIFT: Final = "atlas_lift"
 BED_TYPE_TOPCARE: Final = "topcare"
 BED_TYPE_COMFORT_BED: Final = "comfort_bed"
@@ -865,6 +866,20 @@ BED_TYPE_RIZE_HOME: Final = "rize_home"
 BED_TYPE_FLEX_REMOTE: Final = "flex_remote"
 BED_TYPE_AIRELOOM_REMOTE: Final = "aireloom_remote"
 OKIN_KEY_REMOTE_BED_TYPES: Final = (BED_TYPE_FLEX_REMOTE, BED_TYPE_AIRELOOM_REMOTE)
+BED_TYPE_ATIVITA: Final = "ativita"
+BED_TYPE_SONO_QUALITY: Final = "sono_quality"
+BED_TYPE_KENKO_LIGHT: Final = "kenko_light"
+BED_TYPE_NIPPON_BRASIL: Final = "nippon_brasil"
+BED_TYPE_PROBEL_CONTROLE: Final = "probel_controle"
+BED_TYPE_KENKO_PATTO_RELAX: Final = "kenko_patto_relax"
+ATIVITA_BED_TYPES: Final = (
+    BED_TYPE_ATIVITA,
+    BED_TYPE_SONO_QUALITY,
+    BED_TYPE_KENKO_LIGHT,
+    BED_TYPE_NIPPON_BRASIL,
+    BED_TYPE_PROBEL_CONTROLE,
+    BED_TYPE_KENKO_PATTO_RELAX,
+)
 BED_TYPE_OKIN_MOTIONBED: Final = "okin_motionbed"
 BED_TYPE_OKIMATTMOTION: Final = "okimattmotion"
 BED_TYPE_COMFORT_ENHANCEMENT3: Final = "comfort_enhancement3"
@@ -1214,6 +1229,7 @@ SUPPORTED_BED_TYPES: Final = [
     BED_TYPE_SLEEP_EVOLUTION,
     BED_TYPE_WSILVER_LEGACY,
     BED_TYPE_ZERO_G,
+    BED_TYPE_AVOCADO_PLUS,
     BED_TYPE_ATLAS_LIFT,
     BED_TYPE_TOPCARE,
     BED_TYPE_COMFORT_BED,
@@ -1299,6 +1315,7 @@ SUPPORTED_BED_TYPES: Final = [
     BED_TYPE_ULTRAMATIC_SMART_BED,
     *OKIN_KEY_REMOTE_BED_TYPES,
     BED_TYPE_LUNA,
+    *ATIVITA_BED_TYPES,
     BED_TYPE_OKIN_MOTIONBED,
     BED_TYPE_OKIMATTMOTION,
     BED_TYPE_COMFORT_ENHANCEMENT3,
@@ -1478,6 +1495,7 @@ OFFLINE_CAPABILITY_SAFE_BED_TYPES: Final = frozenset(
         BED_TYPE_SLEEP_EVOLUTION,
         BED_TYPE_WSILVER_LEGACY,
         BED_TYPE_ZERO_G,
+        BED_TYPE_AVOCADO_PLUS,
         BED_TYPE_ATLAS_LIFT,
         BED_TYPE_TOPCARE,
         BED_TYPE_COMFORT_BED,
@@ -3589,6 +3607,7 @@ BED_MOTOR_PULSE_DEFAULTS: Final = {
     BED_TYPE_OKIN_REMOTE_BTS: (1, 90),
     BED_TYPE_RIZE_HOME: (3, 200),  # Rize Home fixed 200 ms refresh; bounded HA tap.
     **dict.fromkeys(OKIN_KEY_REMOTE_BED_TYPES, (2, 90)),  # 90 ms app refresh.
+    **dict.fromkeys(ATIVITA_BED_TYPES, (1, 300)),  # One latched start and a separate clear.
     BED_TYPE_OKIN_MOTIONBED: (5, 200),  # Fixed 200 ms app refresh, ~1 s HA tap.
     BED_TYPE_COMFORT_ENHANCEMENT3: (10, 100),
     BED_TYPE_ORMATEK_SMARTBED: (1, 100),

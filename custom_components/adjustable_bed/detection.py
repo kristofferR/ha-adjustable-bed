@@ -53,6 +53,7 @@ from .const import (
     BED_TYPE_AMINACH_CONTROL,
     BED_TYPE_ATLAS_LIFT,
     BED_TYPE_AVANTI_MOTION,
+    BED_TYPE_AVOCADO_PLUS,
     BED_TYPE_AXIS,
     BED_TYPE_BANVILLE,
     BED_TYPE_BEDJET_POWERLAYER,
@@ -469,6 +470,7 @@ from .profiles import cheers_smart_bed as cheers_smart_bed_app
 from .profiles.aeroflex import SCAN_NAME as AEROFLEX_SCAN_NAME
 from .profiles.ai_bed import ADAPTIVE_MODELS as AI_BED_ADAPTIVE_MODELS
 from .profiles.ai_bed import ROUTE_CHOICES as AI_BED_ROUTES
+from .profiles.ativita import PROFILES as ATIVITA_PROFILES
 from .profiles.bedgear import eligible as bedgear_eligible
 from .profiles.bedgear import ergobed_eligible
 from .profiles.bobpowerbase import PROFILE_CHOICES as BOB_PROFILES
@@ -929,6 +931,7 @@ BED_TYPE_DISPLAY_NAMES: dict[str, str] = {
     BED_TYPE_POWER_BOB_ULTRA: "Power Bob Ultra app",
     BED_TYPE_FLEX_REMOTE: "Flex Remote app",
     BED_TYPE_AIRELOOM_REMOTE: "Aireloom Remote",
+    **{key: f"{profile.name} app" for key, profile in ATIVITA_PROFILES.items()},
     BED_TYPE_OKIN_COWAY: "OKIN motion Bed app (Coway, 1.1)",
     BED_TYPE_OKIN_MOTIONBED: "OKIN Motion Bed app",
     BED_TYPE_OKIMATTMOTION: "OkimattMotion app",
@@ -1121,6 +1124,7 @@ BED_TYPE_DISPLAY_NAMES: dict[str, str] = {
     BED_TYPE_RICHMAT_EASY_REST: "Easy Rest app (Richmat)",
     BED_TYPE_PURELY_SLEEP: "Purely Sleep app",
     BED_TYPE_COMFORT_BED: "Comfort Bed app (ComfortCareBed)",
+    BED_TYPE_AVOCADO_PLUS: "Avocado Adjustable Base app (Plus)",
     BED_TYPE_ATLAS_LIFT: "Atlas Lift app (Cama Lift)",
     BED_TYPE_RICHMAT: "Richmat / RMControl app",
     BED_TYPE_RONDURE: "1500 Tilt Base (Rondure)",
@@ -1837,7 +1841,7 @@ def detect_bed_type(service_info: BluetoothServiceInfoBleak) -> str | None:
         return None  # The shared prefix only suggests the app.
     if result.bed_type == BED_TYPE_PURELY_SLEEP:
         return None  # Purely Sleep always needs an explicit product choice.
-    if result.bed_type in ("sven", BED_TYPE_JUNASLEEP, "intellibed", "active_sleep", "roewa", "avek", BED_TYPE_RONCO_MOTION, BED_TYPE_AMBIENT, BED_TYPE_COMFORT_BED, BED_TYPE_SMART_BASE, BED_TYPE_ATLAS_LIFT, BED_TYPE_LIKIMIO, BED_TYPE_NORDIC_ERGO, "dorsal", BED_TYPE_SIMMONS_BLUE, "sleep_assistant", BED_TYPE_AXIS, BED_TYPE_SLEEP_ASSIST_PRO, "thrivesleep", "super_colchones", "bobpowerbase", BED_TYPE_GALAXY, BED_TYPE_GOODVIBE, BED_TYPE_MLILY, BED_TYPE_MLILY0, BED_TYPE_MLILY_CLASSIC, BED_TYPE_MLILY_REMOTE, BED_TYPE_MOTOMOTION, BED_TYPE_AMADA, BED_TYPE_N32_MOTION_BED, BED_TYPE_SYMPHONY, BED_TYPE_MLINE, BED_TYPE_OKIMIKI) and result.confidence < 0.7:
+    if result.bed_type in ("sven", BED_TYPE_JUNASLEEP, "intellibed", "active_sleep", "roewa", "avek", BED_TYPE_RONCO_MOTION, BED_TYPE_AMBIENT, BED_TYPE_COMFORT_BED, BED_TYPE_SMART_BASE, BED_TYPE_ATLAS_LIFT, BED_TYPE_AVOCADO_PLUS, BED_TYPE_LIKIMIO, BED_TYPE_NORDIC_ERGO, "dorsal", BED_TYPE_SIMMONS_BLUE, "sleep_assistant", BED_TYPE_AXIS, BED_TYPE_SLEEP_ASSIST_PRO, "thrivesleep", "super_colchones", "bobpowerbase", BED_TYPE_GALAXY, BED_TYPE_GOODVIBE, BED_TYPE_MLILY, BED_TYPE_MLILY0, BED_TYPE_MLILY_CLASSIC, BED_TYPE_MLILY_REMOTE, BED_TYPE_MOTOMOTION, BED_TYPE_AMADA, BED_TYPE_N32_MOTION_BED, BED_TYPE_SYMPHONY, BED_TYPE_MLINE, BED_TYPE_OKIMIKI) and result.confidence < 0.7:
         return None  # An app name hint requires an explicit product choice.
     return result.bed_type
 
@@ -3124,6 +3128,17 @@ def _detect_bed_type_with_app_candidates(
         if result.bed_type == BED_TYPE_RICHMAT:
             result.ambiguous_types = [*(result.ambiguous_types or ()), BED_TYPE_POSH_LAVISH]
             result.signals.append("app_hint:posh_lavish")
+
+    if first.name(BED_TYPE_AVOCADO_PLUS) and not any(
+        signal.startswith("excluded:") for signal in result.signals
+    ):
+        if result.bed_type is None:
+            result.bed_type, result.confidence = BED_TYPE_AVOCADO_PLUS, 0.3
+        elif result.bed_type != BED_TYPE_AVOCADO_PLUS:
+            result.ambiguous_types = list(
+                dict.fromkeys([*(result.ambiguous_types or ()), BED_TYPE_AVOCADO_PLUS])
+            )
+        result.signals.append("name:avocado_plus_app_candidate")
 
     if first.name(BED_TYPE_JEROME_ADJUSTABLE_BASE) and result.bed_type == BED_TYPE_RICHMAT:
         # The scan substrings are shared. Offer the app without selecting it or a product.

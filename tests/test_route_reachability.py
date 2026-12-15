@@ -90,6 +90,40 @@ def test_adaptiq_characteristic_routes() -> None:
     assert not {(uuid, payload) for _, uuid, payload in vectors} - reached
 
 
+def ativita_cases() -> Iterator[Case]:
+    """Every Ativitá app, both motor layouts and their live control menus."""
+    from custom_components.adjustable_bed.codec import ativita as wire
+    from custom_components.adjustable_bed.profiles import ativita as app
+
+    for profile, settings in app.PROFILES.items():
+        for dual in (False, True):
+            name = profile + (":dual" if dual else "")
+            rows = {
+                f"{bank}:{code}": wire.motion(bank, code)
+                for bank in app.BANKS if dual or bank == "M"
+                for code in ("", *wire.DIRECTIONS)
+            }
+            for key, options in {
+                **app.TIMERS,
+                "L": app.QUANTICA["M" if dual else "H"],
+                "F": range(1, len(app.SIDES) + 1),
+                "@U": range(1, len(app.SIDES) + 1),
+                "O": range(1, len(app.COLORS) + 1),
+                "B": (1, app.MODES["X" if dual else ""]),
+                "H": (1, 10), "I": (1, 4), "D": (10,),
+                **({"T": (1, 10)} if dual else {}),
+                **dict.fromkeys(("N", "WB", "WV", "WU", "WO", "WL"), (0, 1)),
+            }.items():
+                if key in ("WO", "O", "P") and not settings.manual_light:
+                    continue  # Only the routine rows below can write these settings.
+                for option in options:
+                    rows[f"{key}{option}"] = wire.setting(key, option)
+            for routine, card in app.ROUTINES.items():
+                for frame in app.routine_frames(card, set()):
+                    rows[f"{routine}:{frame.decode()}"] = frame
+            yield Case("ativita", name, scenario(name), rows)
+
+
 def ictrl_x1_cases() -> Iterator[Case]:
     """The entry reply picks the controls. Stored local slots supply the recall targets."""
     from dataclasses import replace
@@ -316,6 +350,18 @@ def _richmat_product_rows(
                     codec.function(code, action=action, single=single) for single in encodings
                 )
     return rows
+
+
+def avocado_plus_cases() -> Iterator[Case]:
+    """Every Plus function key, including the alternative long gestures."""
+    frozen = json.loads((FIXTURES / "avocado_plus.json").read_text())
+    for sid, column in (("avocado_plus", 2), ("avocado_plus:w1", 3)):
+        yield Case(
+            "avocado_plus", sid, scenario(sid),
+            {row[0]: bytes.fromhex(row[column]) for row in frozen["commands"]
+             if row[1]["kind"] == "function"},
+            before=(bytes.fromhex("6e09010078"),),
+        )
 
 
 def casper_hush_cases() -> Iterator[Case]:
@@ -566,6 +612,7 @@ def myisense_cases() -> Iterator[Case]:
 FAMILIES: tuple[Callable[[], Iterator[Case]], ...] = (
     ictrl_x1_cases,
     stawett_cases,
+    ativita_cases,
     myisense_cases,
     bedtech_cases,
     keeson_layout_app_cases,
@@ -576,6 +623,7 @@ FAMILIES: tuple[Callable[[], Iterator[Case]], ...] = (
     sleeptone_cases,
     mlily_remote_cases,
     avanti_cases,
+    avocado_plus_cases,
     ormatek_smartbed_cases,
     casper_hush_cases,
     serta_motion_signature_cases,

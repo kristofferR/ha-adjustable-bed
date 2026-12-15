@@ -90,6 +90,33 @@ def _starts_with_valid_bed_record(data: bytes) -> bool:
     )
 
 
+class PrivateRecordFilter:
+    """Identify private fields even when the header or content spans callbacks."""
+
+    def __init__(self) -> None:
+        self._prefix = b""
+        self._remaining = 0
+
+    def feed(self, data: bytes) -> bool:
+        sensitive = self._remaining > 0
+        self._remaining = max(0, self._remaining - len(data))
+        stream = self._prefix + data
+        # Notify selection is property-based. No single UUID identifies this channel.
+        self._prefix = b""
+        offset = stream.find(b"\x6e")
+        while offset >= 0:
+            if len(stream) - offset < 5:
+                self._prefix = stream[offset:]
+                break
+            if stream[offset + 1] == 0x20 and stream[offset + 3:offset + 5] in (
+                b"\x05\x01", b"\x06\x03"
+            ):
+                sensitive = True
+                self._remaining = max(self._remaining, offset + stream[offset + 2] - len(stream))
+            offset = stream.find(b"\x6e", offset + 1)
+        return sensitive
+
+
 class NextHeaderBuffer:
     """Passive receive envelope used by Flexx Motion's ordinary dispatcher.
 

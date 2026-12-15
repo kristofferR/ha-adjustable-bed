@@ -64,6 +64,7 @@ For named raise/lower/stop voice commands and Apple Home controls, see
 | [`ambient_set_heat`](#ambient_set_heat) | M3 Ambient heat | Set three zones on one side while keeping the other side's reported levels. |
 | [`ambient_set_rgb`](#ambient_set_rgb) | M3 Ambient raw RGB | Set the three raw color channels without a light power write. |
 | [`bedgear`](#bedgear) | Bedgear: settings | Change Bedgear settings. Values show as unknown until the bed reports them. |
+| [`avocado_alarm`](#avocado_alarm) | Manage Avocado Plus alarms | Refresh, switch or delete a stored alarm. |
 | [`bedsmart`](#bedsmart) | BedSmart / X-Series: settings | Sets the lighting and aroma of a BedSmart or X-Series bed, or presses a bed button. Use Set alarm for wake-up alarms. |
 | [`betterliving2_diagnostic_action`](#betterliving2_diagnostic_action) | BetterLiving2: refresh status | Asks the bed for its current alarm or massage status, so its sensors update. |
 | [`betterliving2_massage`](#betterliving2_massage) | BetterLiving2: massage levels | Sets the head and foot massage levels. 0 turns a zone off. |
@@ -499,6 +500,7 @@ the name against its own rules before any name changes:
 | [LOGICDATA app profiles](beds/jiecang.md#logicdata-app-family) | Phone and tablet: 1 to 255 plain letters, digits, spaces and punctuation. Sleep Smart [beds](beds/jiecang.md#sleep-smart-air-mattress-bed) and [pumps](beds/logicdata-sleep-smart.md): 1 to 20 letters, digits, ä, ö, ü or ß |
 | [ERGOBALANCE](beds/jiecang.md#ergobalance-dreamask) and [Dream Motion](beds/jiecang.md#dream-motion-dreamotion) | 1 to 20 plain letters or digits |
 | [Dream Motion HD](beds/jiecang.md#dream-motion-hd) | 1 to 20 plain letters, digits, spaces and punctuation |
+| [Ativitá family](beds/ativita.md) | 1 to 13 UTF-16 code units after the bed reports rename support. Only the low byte of each unit is sent |
 | [Comfort Motion app](beds/jiecang.md#comfort-motion-app) | 1 to 18 plain letters, digits, dots or underscores, on beds that report a renameable name |
 | [Dunlopillo Remote](beds/keeson.md#dunlopillo-remote) | 1 to 14 characters after outer spaces are removed; ASCII recommended because multibyte names can be cut short |
 | [Softide BLE H and Softide BLE M](beds/softide-eebb.md) | 1 to 14 printable ASCII characters after outer spaces are removed |
@@ -537,7 +539,7 @@ favorite after saving the local change.
 
 
 Sets the clock of each selected bed to Home Assistant's local time. Beds that
-set their clock here include [RMControl](beds/richmat.md#rmcontrol) products
+set their clock here include [Ativitá family](beds/ativita.md), [RMControl](beds/richmat.md#rmcontrol) products
 with a clock, the [Malouf Base / Lucid Base](beds/malouf.md#malouf-base--lucid-base-family)
 app beds, [OKIN motion Bed (Coway)](beds/keeson.md#okin-motion-bed-coway),
 [Glideaway Motion / Montion](beds/keeson.md#alarm-and-clock),
@@ -644,6 +646,7 @@ data:
 | ENSO Sleep Control (Enso 2) | Choices from the layout, including `tv`, `zero_g`, `anti_snore` and supported memories | One-time countdown. Optional `massage_zone` follows the layout and supported position combinations |
 | [Alya Smart Furnishing](beds/alya.md#clock-and-alarms) | From the selected BLE layout, including its supported presets, massage or light | `weekdays` or the app route's no-weekday repeat flag. P1 and DACHENG two-motor have no alarm. Use `sync_clock` separately |
 | [AR Connect headboard](beds/linak.md#ar-connect) | Creates a wake light routine | `duration`, time and `weekdays`. Use the routine action and its returned id to disable, edit or remove an existing record; `set_alarm` rejects `enabled: false` |
+| [Ativitá family](beds/ativita.md#configuration-clock-and-alarm) | One alarm | Time and optional `weekdays`. Include `time` with `enabled: false` to set a time and keep the alarm off. Time edits and enabling also set the local clock |
 | eShine | `zero_g`, `flat`, `massage` (by model) | Once; the bed clock is set first |
 | [Silk & Snow](beds/richmat.md#silk--snow) | From the selected product's alarm list. Hush L400, Hush L500 and Nisco Base Plus also accept `last_saved` after a confirmed save. CORE, ENHANCED and PREMIER offer cancellation only | Once on countdown products. Repeating products require an explicit `slot` 1–7 when enabling and accept `weekdays`. Alarm availability must be reported on the current connection |
 | Glideaway Motion | `none`, `memory_1`, `memory_2` | Once |
@@ -927,6 +930,48 @@ List and delete work while the bed is offline.
 
 The `list` response contains `positions`. Each entry contains `name`, `back`
 and `legs`, with both angles in degrees.
+
+## Avocado Adjustable Base
+
+### `avocado_alarm`
+
+On [Plus](beds/richmat.md#avocado-adjustable-base), call this action with
+`operation: list` and no slot after the bed reports clock support. Check the
+**Bed alarm status** sensor's `avocado_alarms` attribute. For an existing slot
+(1–7), choose `enable`, `disable`, `delete` or `delete_and_refresh`. A switch
+preserves the stored schedule. Both delete operations remove the alarm, and
+the last also requests an updated list. Confirm each change. If the bed
+disconnected while idle, Home Assistant reconnects and requests the schedule
+before changing it.
+
+If a combined bed connects to one side at a time, choose **Left** or **Right**
+for each change, including `set_alarm`. Home Assistant must read and change
+the slot on the same connection. You can list both sides together or use
+**Refresh alarms** on one side. Home Assistant collects replies for up to
+two seconds per side. Each side's **Bed alarm status** keeps the last list
+for display after disconnect.
+Changing a slot requires a fresh report on the new connection.
+
+```yaml
+action: adjustable_bed.avocado_alarm
+data:
+  device_id: YOUR_DEVICE_ID
+  operation: enable
+  slot: 3
+  confirmed: true
+```
+
+Use [Set alarm](#set_alarm) with a reported `slot` to edit it. The bed
+sends no end marker for its list, so a missing slot may still be occupied.
+To create an alarm, check the list, specify the slot and pass
+`confirm_slot_overwrite: true` only if replacing any alarm there is safe.
+Omitting the slot reuses the first available slot only when Home Assistant
+has cleared it on this connection.
+
+Choose `tv`, `anti_snore`, `zero_g`,
+`lounge`, `memory_1` or `memory_2` as the wake action. Check a saved position
+before passing `confirm_custom_position: true` for a memory. Omit weekdays
+for a one-time alarm. To disable a slot, pass its number and `enabled: false`.
 
 ## Base Remote
 

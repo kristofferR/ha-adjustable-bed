@@ -25,6 +25,7 @@ from .adapter import discover_services
 from .bed_traits import bed_traits
 from .beds.builder import BuildContext, ControllerBuilder
 from .const import (
+    ATIVITA_BED_TYPES,
     BED_TYPE_ADAPTIQ,
     BED_TYPE_ADJUSTABLE_BED,
     BED_TYPE_ADJUSTABLE_LIFT_BED,
@@ -40,6 +41,7 @@ from .const import (
     BED_TYPE_AMINACH_CONTROL,
     BED_TYPE_ATLAS_LIFT,
     BED_TYPE_AVANTI_MOTION,
+    BED_TYPE_AVOCADO_PLUS,
     BED_TYPE_AXIS,
     BED_TYPE_BANVILLE,
     BED_TYPE_BEDJET_POWERLAYER,
@@ -401,12 +403,17 @@ _SIMPLE_CONTROLLERS: Final[dict[str, _ControllerSpec]] = {
     BED_TYPE_EASY_REST: _ControllerSpec("easy_rest", "EasyRestController"),
     BED_TYPE_TOPCARE: _ControllerSpec("richmat.topcare", "TopcareController"),
     BED_TYPE_COMFORT_BED: _ControllerSpec("comfort_bed.controller", "ComfortBedController"),
+    BED_TYPE_AVOCADO_PLUS: _ControllerSpec("richmat.avocado_plus", "AvocadoPlusController"),
     BED_TYPE_ATLAS_LIFT: _ControllerSpec("richmat.atlas_lift", "AtlasLiftController"),
     BED_TYPE_DREAMOTION_SMART: _ControllerSpec("jiecang.dreamotion_smart", "DreamotionSmartController"),
     BED_TYPE_LOWRIDER: _ControllerSpec("lowrider", "LowRiderController"),
     BED_TYPE_VINDO: _ControllerSpec("vindo", "VindoController"),
     BED_TYPE_FLEX_REMOTE: _ControllerSpec("flex_remote.controller", "FlexRemoteController"),
     BED_TYPE_AIRELOOM_REMOTE: _ControllerSpec("flex_remote.controller", "AireloomRemoteController"),
+    **{
+        key: _ControllerSpec("ativita.controller", "AtivitaController", {"profile": key})
+        for key in ATIVITA_BED_TYPES
+    },
     BED_TYPE_OKIN_MOTIONBED: _ControllerSpec("okin_motionbed", "OkinMotionBedController"),
     BED_TYPE_OKIMATTMOTION: _ControllerSpec("okimattmotion", "OkimattMotionController"),
     "luniosmart": _ControllerSpec("luniosmart.controller", "LunioSmartController"),

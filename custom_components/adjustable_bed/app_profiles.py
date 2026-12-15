@@ -37,6 +37,7 @@ from .const import (
     BED_TYPE_AMINACH_CONTROL,
     BED_TYPE_ATLAS_LIFT,
     BED_TYPE_AVANTI_MOTION,
+    BED_TYPE_AVOCADO_PLUS,
     BED_TYPE_AXIS,
     BED_TYPE_BANVILLE,
     BED_TYPE_BEDSENSE,
@@ -257,6 +258,7 @@ from .const import (
     STAR_ELEVATE_VARIANT_M1X12,
 )
 from .profiles import moteck_tba3
+from .profiles.ativita import PROFILES as ATIVITA_PROFILES
 from .profiles.lp_control import VARIANT as LP_CONTROL_VARIANT
 
 
@@ -496,6 +498,7 @@ _BY_BED_TYPE: Final[dict[str, SideProfile]] = {
     ),
     BED_TYPE_PURELY_SLEEP: SideProfile("Purely Sleep", variant_owned=True),
     BED_TYPE_COMFORT_BED: SideProfile("Comfort Bed (ComfortCareBed)", frozenset({CONF_PRODUCT_TYPE})),
+    BED_TYPE_AVOCADO_PLUS: SideProfile("Avocado Adjustable Base (Plus)"),
     BED_TYPE_ATLAS_LIFT: SideProfile("Atlas Lift (Cama Lift)"),
     BED_TYPE_TOPCARE: SideProfile("TOP CARE"),
     BED_TYPE_HJBED: SideProfile("HJBed", variant_owned=True),
@@ -583,6 +586,7 @@ _BY_BED_TYPE: Final[dict[str, SideProfile]] = {
     BED_TYPE_RIZE_HOME: SideProfile("Rize Home product", variant_owned=True),
     BED_TYPE_FLEX_REMOTE: SideProfile("Flex Remote"),
     BED_TYPE_AIRELOOM_REMOTE: SideProfile("Aireloom Remote"),
+    **{key: SideProfile(profile.name) for key, profile in ATIVITA_PROFILES.items()},
     BED_TYPE_OKIN_MOTIONBED: SideProfile("OKIN Motion Bed"),
     BED_TYPE_OKIMATTMOTION: SideProfile("OkimattMotion"),
     BED_TYPE_COMFORT_ENHANCEMENT3: SideProfile("Comfort Enhancement 3", variant_owned=True),
