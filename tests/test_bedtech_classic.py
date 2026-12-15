@@ -143,6 +143,24 @@ async def test_reconnect_during_hold_cannot_release_new_link():
         ctrl.client.write_gatt_char.assert_not_called()
 
 
+@pytest.mark.parametrize("report,locked", [("6e23000a9b", True), ("6e23010a9c", False)])
+@pytest.mark.parametrize("version", ["0000", "0001"])
+def test_each_light_lock_report_has_one_publication(report, locked, version):
+    ctrl = make("cfrm")
+    ctrl._version, ctrl._call_page = version, version == "0001"
+    publish = ctrl._coordinator.handle_controller_state_update
+    for _ in range(2):
+        # VER1 rebuilds the current page set on each INIT.
+        ctrl._dev = {"led": True}
+        ctrl._classifier.rx_type = "INIT"
+        ctrl._handle_notification(None, bytearray.fromhex(report))
+        assert [
+            value for (key, value), _ in publish.call_args_list if key == SMART_LIGHT_LOCK_KEY
+        ] == [locked]
+        assert ctrl._dev["led"] is (version == "0000")
+        publish.reset_mock()
+
+
 def test_led_feedback_without_phantom_sender_and_snore_init_bug():
     ctrl = make("cfrm")
     ctrl._dev = {"led": True, "snore": True}

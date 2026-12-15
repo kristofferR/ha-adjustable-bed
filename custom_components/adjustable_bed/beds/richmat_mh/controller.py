@@ -1772,9 +1772,11 @@ class RichmatMhController(ProfileExecution[RichmatProfile], BedController, YogaP
             if self._pending is not None:
                 self._pending.version = VER1
         elif kind == "init":
-            self._apply_init(event.data)
+            # Bed Tech VER1 rebuilds its pages on every INIT. Dispatch the lock
+            # to the page that received it before that page can disappear.
             if event.data.startswith(RX_CALLBACK_PREFIX):
                 self._apply_lock(event.data[6:8], event.data[4:6])
+            self._apply_init(event.data)
         elif kind == "detection_available":
             if self._pending is not None:
                 self._pending.detection = True
