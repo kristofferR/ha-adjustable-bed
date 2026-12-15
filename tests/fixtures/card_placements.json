@@ -773,6 +773,15 @@
  "button:auxiliary_action": {
   "card_section": "utility"
  },
+ "button:avanti_automatic_light": {
+  "card_section": "lighting"
+ },
+ "button:avanti_refresh": {
+  "card_section": "hidden"
+ },
+ "button:avanti_refresh_light": {
+  "card_section": "hidden"
+ },
  "button:avek_release": {
   "card_section": "hidden"
  },
@@ -978,6 +987,16 @@
  "button:bf_query_alarm": {
   "card_section": "hidden"
  },
+ "button:both_backs_down": {
+  "card_section": "motors",
+  "card_role": "down",
+  "card_motor": "both_backs"
+ },
+ "button:both_backs_up": {
+  "card_section": "motors",
+  "card_role": "up",
+  "card_motor": "both_backs"
+ },
  "button:both_down": {
   "card_section": "motors",
   "card_role": "down",
@@ -992,6 +1011,16 @@
   "card_section": "motors",
   "card_role": "up",
   "card_motor": "both_heads"
+ },
+ "button:both_legs_down": {
+  "card_section": "motors",
+  "card_role": "down",
+  "card_motor": "both_legs"
+ },
+ "button:both_legs_up": {
+  "card_section": "motors",
+  "card_role": "up",
+  "card_motor": "both_legs"
  },
  "button:both_tilts_down": {
   "card_section": "motors",
@@ -3468,6 +3497,16 @@
   "card_role": "up",
   "card_motor": "right_head"
  },
+ "button:right_legs_down": {
+  "card_section": "motors",
+  "card_role": "down",
+  "card_motor": "right_legs"
+ },
+ "button:right_legs_up": {
+  "card_section": "motors",
+  "card_role": "up",
+  "card_motor": "right_legs"
+ },
  "button:right_tilt_down": {
   "card_section": "motors",
   "card_role": "down",
@@ -4848,9 +4887,17 @@
   "card_section": "motors",
   "card_motor": "both"
  },
+ "cover:both_backs": {
+  "card_section": "motors",
+  "card_motor": "both_backs"
+ },
  "cover:both_heads": {
   "card_section": "motors",
   "card_motor": "both_heads"
+ },
+ "cover:both_legs": {
+  "card_section": "motors",
+  "card_motor": "both_legs"
  },
  "cover:both_tilts": {
   "card_section": "motors",
@@ -5395,6 +5442,10 @@
  "cover:right_head": {
   "card_section": "motors",
   "card_motor": "right_head"
+ },
+ "cover:right_legs": {
+  "card_section": "motors",
+  "card_motor": "right_legs"
  },
  "cover:right_tilt": {
   "card_section": "motors",
@@ -7208,6 +7259,9 @@
  },
  "sensor:ar_headboard_status": {
   "card_section": "lighting"
+ },
+ "sensor:avanti_alarm_time": {
+  "card_section": "hidden"
  },
  "sensor:back_angle": {
   "card_section": "motors",

@@ -25,6 +25,7 @@ from scripts.wire_calls import Description, method, press, set_value, steps
 from . import FiniteProbe, Notify, Recipe, Route
 
 BED_TYPES = (
+    "avanti_motion",
     "jiecang",
     "jiecang_app",
     "beyosa",
@@ -612,6 +613,8 @@ def _alarm_call(app: str) -> Description:
     days, action, back, foot = {
         "beyosa": ([0, 6], "memory_1", 2, 0),
         "duroflex_wave": ([0, 2, 6], "memory_2", 2, 3),
+        "avanti_motion": ([0, 2, 6], "zero_g", 1, 3),
+        "avanti_plain": ([0, 2, 6], "zero_g", 0, 0),
         "neomotion": ([0, 2, 6], "zero_g", 1, 3),
     }[app]
     return method(
@@ -682,7 +685,142 @@ def _dream_recipe(route: Route) -> Recipe | None:
     )
 
 
+
+# Avanti Motion 1.2.9. Explicit picker layouts, plus the fresh direct-address screen.
+_AVANTI = {
+    "livposition": ("01 02 03 04", False, False),
+    "livlt": ("01 02 03 04", True, True),
+    "livwell": ("01 02 03 04 19 1a 1b 1c", True, True),
+    "livposition_head_split": ("01 02 03 04 20 21 23 24", False, False),
+    "livlt_head_split": ("01 02 03 04 20 21 23 24", True, True),
+    "livposition_split": ("01 02 03 04 20 21 23 24 2a 2b 2c 2d", False, False),
+    "livlt_split": ("01 02 03 04 20 21 23 24 2a 2b", True, True),
+    "direct": ("01 02 03 04 19 1a 1b 1c", False, True),
+}
+
+
+class Avanti(Receiver):
+    """No positions. The seven-byte layout reply admits the selected controls."""
+
+    def __init__(self, link: Link, model: str) -> None:
+        axes, self.light, self.massage = _AVANTI[model]
+        self.model = model
+        self.divided = model in ("livlt_split", "livposition_split")
+        self.payload = b"\0\0" if self.divided else b"\x01"
+        super().__init__(link, bytes.fromhex(axes), self.payload, (SHORT,))
+        self.startup = () if link == G2 else tuple(q for q in _PHONE for _ in range(2))
+        self.alarm = bytes.fromhex("010082061e030000")
+        self.rgb = bytes.fromhex("33221164012c01")
+        self.levels = [2, 4]
+        self.human = 1
+        self.clock_requested = False
+
+    def respond(self, action: str, uuid: str, data: bytes, now_ms: int, notify: Notify) -> bytes:
+        if action == "subscribe" and uuid == G3.name and self.link == G3 and self.subscribed and not self.remaining:
+            return b""
+        result = super().respond(action, uuid, data, now_ms, notify)
+        if action == "subscribe" and self.link == G2:
+            for op, payload in ((15, b"\0"), (14, b"\x02"), (81, self.alarm), (80, b"")):
+                notify(uuid, _report(op, payload))
+        return result
+
+    def rename(self, data: bytes) -> None:
+        if self.link == G3:
+            if data[:3] != b"\x01\xfc\x07" or len(data) < 5 or data[3] != len(data) - 4 or 10 <= data[3] <= 15:
+                raise ValueError("Invalid Avanti name envelope")
+            data = data[4:]
+        if self.link == G2 or not re.fullmatch(rb"[0-9A-Za-z]{1,20}", data):
+            raise ValueError("Invalid Avanti name")
+
+    def command(self, key: bytes, now_ms: int, notify: Notify) -> None:
+        rx = self.link.rx
+        if key == b"\x00\x40\x00":
+            notify(rx, _report(14, b"\x02"))
+            if self.model == "livwell":
+                notify(rx, _report(0x53, bytes([self.human])))
+            if not self.remaining and not self.clock_requested:
+                self.clock_requested = True
+                notify(rx, _report(0x50))
+        elif key == b"\x00\x40":
+            notify(rx, _report(15, b"\0"))
+        elif key == b"\x00\x01\x00":
+            if self.light:
+                notify(rx, _report(0x52, self.rgb))
+        elif key == b"\x00\x08":
+            if self.massage:
+                self.status(notify, 6, *self.levels, bool(self.rgb[-1]))
+        elif key == b"\x00\x10":
+            notify(rx, _report(0x51, self.alarm))
+        elif key == b"\x00\x50":
+            return
+        elif key[0] == 0x50:
+            _clock(key[1:])
+        elif key[0] == 0x51:
+            _alarm(key[1:], yoga=True)
+            self.alarm = key[1:]
+            notify(rx, _report(0x51, self.alarm))
+        elif key[0] in (7, 8, 9) and key[1:] == self.payload or key[0] in (10, 11, 12, 13, 40) and key[1:] == b"\0\0":
+            return
+        elif key == b"\x29\0\0" and self.model == "livwell":
+            self.human ^= 1
+            notify(rx, _report(0x53, bytes([self.human])))
+        elif key[0] == 0x52 and self.light and len(key) == 8 and key[4] <= 100 and key[-1] in (0, 1):
+            self.rgb = key[1:]
+            notify(rx, _report(0x52, self.rgb))
+        elif self.light and key == b"\x0f\0\0":
+            self.status(notify, 5, 0, 0, bool(self.rgb[-1]))
+        elif key == b"\x11\x08" or (self.divided and self.massage and key == b"\x11\0\0"):
+            self.levels = [0, 0]
+            self.status(notify, 6, 0, 0, bool(self.rgb[-1]))
+        elif self.massage and key == (b"\x16\0\0" if self.divided else b"\x16\x0a"):
+            return
+        elif len(key) == 3 and key[2] in (0, 2, 3, 4) and self.massage:
+            second = 0x22 if "split" in self.model else 0x14
+            if key[0] not in (0x12, second) or key[1] != (0 if self.divided else 8):
+                raise ValueError("Wrong massage zone or layout")
+            self.levels[int(key[0] == second)] = key[2]
+            self.status(notify, 6, *self.levels, bool(self.rgb[-1]))
+        else:
+            super().command(key, now_ms, notify)
+
+    def intended(self, name: str, error: str, detail: str, *, declared: bool) -> str | None:
+        if declared or error != "ServiceValidationError":
+            return None
+        unavailable = {}
+        if self.model != "livwell":
+            unavailable.update(dict.fromkeys(
+                ("light_color", *_AUTO), "Wait for the bed to report its light settings before changing them.",
+            ))
+        if not self.light:
+            unavailable.update(dict.fromkeys(
+                ("lights_toggle", "lights_on", "lights_off"),
+                "Contract Test Bed does not support changing the under-bed light.",
+            ))
+        if not self.massage:
+            unavailable["massage_off"] = "The selected bed does not support stopping massage."
+            unavailable["massage_mode_step"] = "Contract Test Bed does not support massage."
+        if self.link == G2:
+            unavailable["rename_device"] = "The selected bed does not support changing the Bluetooth name."
+        if unavailable.get(name) == detail:
+            return "The selected model, its current lighting reports or the shared channel omit this control."
+        return None
+
+
+def _avanti_recipe(route: Route) -> Recipe | None:
+    link = next((candidate for candidate in (G1, G2, G3) if candidate.present(route)), None)
+    if not link or route.variant not in _AVANTI:
+        return None
+    bed = Avanti(link, route.variant)
+    return Recipe(
+        bed, renew=(1200, 800), stop_ms=1350, timed_lease=True,
+        extra={"alarm:enabled": _alarm_call("avanti_motion" if bed.massage else "avanti_plain")},
+        observe_after={"alarm:enabled": ("alarm",)},
+    )
+
+
 def build(route: Route) -> Recipe | None:
+    if route.bed_type == "avanti_motion":
+        return _avanti_recipe(route)
     if route.bed_type == "jiecang":
         for link in (G3, G1):
             if link.tx in route.layout.get("services", {}).get(link.service, ()):
