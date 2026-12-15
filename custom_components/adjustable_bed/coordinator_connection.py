@@ -68,6 +68,7 @@ from .const import (
     BED_TYPE_AMINACH_CONTROL,
     BED_TYPE_ATLAS_LIFT,
     BED_TYPE_AVANTI_MOTION,
+    BED_TYPE_AVOCADO_PLUS,
     BED_TYPE_AXIS,
     BED_TYPE_BEYOSA,
     BED_TYPE_CASPER_BASE,
@@ -939,6 +940,7 @@ class CoordinatorConnectionMixin:
             or axisdrive
             or is_okin_key_remote
             or self._is_dr_oz_profile()
+            or self._bed_type == BED_TYPE_AVOCADO_PLUS
             or self._protocol_variant == KEESON_VARIANT_SIALIY
             or self._bed_type in (
                 BED_TYPE_ADJUSTABLE_LIFT_BED, BED_TYPE_AEROFLEX_BED, BED_TYPE_AMINACH_CONTROL, BED_TYPE_AXIS, BED_TYPE_BEYOSA,
@@ -1698,6 +1700,7 @@ class CoordinatorConnectionMixin:
                     axisdrive = is_axisdrive(self.entry.data)
                     app_checks_gatt = (
                         dr_oz or is_svenson or axisdrive or self._protocol_variant == KEESON_VARIANT_SIALIY
+                        or self._bed_type == BED_TYPE_AVOCADO_PLUS
                     )
                     disable_cache = receiver is not None or bed_requires_pairing or app_checks_gatt or self._bed_type in (
                         "topcare",
