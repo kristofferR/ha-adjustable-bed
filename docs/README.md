@@ -53,6 +53,7 @@ app. Every guide follows the [bed guide format](BED_GUIDE_FORMAT.md).
 | [FurniMove / OKIN Smart Remote](beds/furnimove.md) | The FurniMove app, OKIN handset codes and the Dunlopillo app's offline controls | Shared |
 | [GM Control](beds/gmmotor.md) | The GM Control app and sleep modules | |
 | [Hush Base](beds/hush-base.md) | The Hush Base app, sleep sensors and remote finder | |
+| [INTEX Air Mattress Remote](beds/intex.md) | Simple, two-sided and Medium air mattresses | Shared |
 | [Jensen](beds/jensen.md) | The Jensen Adjustable Sleep app | |
 | [Jiecang](beds/jiecang.md) | Jiecang remotes, Beyosa, Comfort Motion, the Dream and LOGICDATA apps, and NeomotionF | Shared |
 | [JMC400](beds/jmc.md) | Jensen JMC400 beds, from the Jensen and Svane Remote apps | Shared |
