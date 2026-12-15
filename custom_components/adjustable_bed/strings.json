@@ -1140,7 +1140,7 @@
       },
       "limoss_family": {
         "title": "Which app controls this Limoss receiver?",
-        "description": "Choose the app you use on your phone. Limoss Remote, FSM Relax and Caresse can use the same Bluetooth service. Choose the older controls if you use no app.",
+        "description": "Choose the app you use on your phone. Limoss Remote, FSM Relax, Caresse and stawett Remote can use the same Bluetooth service. Choose the older controls if you use no app.",
         "data": {
           "choice": "App"
         }
@@ -17424,6 +17424,12 @@
     "music_mode_write_size": {
       "message": "The current Bluetooth connection cannot send a sound mode in a single write."
     },
+    "lowrider_receiver": {
+      "message": "Select a named Bluetooth device with a writable LowRider control channel."
+    },
+    "lowrider_flat_busy": {
+      "message": "Wait for the previous LowRider preset timer to finish before choosing Flat."
+    },
     "luna_receiver": {
       "message": "The selected Luna route did not find a writable characteristic on this receiver."
     },
@@ -17465,6 +17471,9 @@
     },
     "stareep_snore_unavailable": {
       "message": "The Stareep bed has not reported a connected anti-snore module on this Bluetooth connection."
+    },
+    "cheers_five_star_receiver": {
+      "message": "Select a 5-Star Mattress receiver named 012 or starting with MW-ZNC or E104-B. Check that it matches the address in the app."
     },
     "cheers_smart_bed_writer": {
       "message": "The selected receiver does not expose the Smart Bed control characteristic."
@@ -20928,6 +20937,7 @@
         "limoss_remote": "Limoss Remote app: bed or chair layouts and eight local memories",
         "fsm_relax": "FSM Relax app: bed or chair profile with app-labelled controls",
         "caresse_limoss": "Caresse app: bed or chair with local memory positions",
+        "stawett_remote": "stawett Remote app for beds and chairs",
         "generic": "No app: Stawett or older Limoss controls",
         "another": "Another app or remote: search every app",
         "keep": "Keep the detected or saved controls"
