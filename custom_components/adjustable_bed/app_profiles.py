@@ -258,6 +258,7 @@ from .const import (
     STAR_ELEVATE_VARIANT_M1X12,
 )
 from .profiles import moteck_tba3
+from .profiles.ativita import PROFILES as ATIVITA_PROFILES
 from .profiles.lp_control import VARIANT as LP_CONTROL_VARIANT
 
 
@@ -584,6 +585,7 @@ _BY_BED_TYPE: Final[dict[str, SideProfile]] = {
     BED_TYPE_RIZE_HOME: SideProfile("Rize Home product", variant_owned=True),
     BED_TYPE_FLEX_REMOTE: SideProfile("Flex Remote"),
     BED_TYPE_AIRELOOM_REMOTE: SideProfile("Aireloom Remote"),
+    **{key: SideProfile(profile.name) for key, profile in ATIVITA_PROFILES.items()},
     BED_TYPE_OKIN_MOTIONBED: SideProfile("OKIN Motion Bed"),
     BED_TYPE_OKIMATTMOTION: SideProfile("OkimattMotion"),
     BED_TYPE_COMFORT_ENHANCEMENT3: SideProfile("Comfort Enhancement 3", variant_owned=True),

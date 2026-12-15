@@ -29,6 +29,7 @@ from .adapter import (
 )
 from .address_lock import async_get_connect_lock
 from .beds.kaidi.protocol import extract_kaidi_advertisement, kaidi_advertisement_to_dict
+from .codec import ativita as ativita_codec
 from .codec import mline as mline_codec
 from .codec import richmat as richmat_codec
 from .codec import shus as shus_codec
@@ -1156,6 +1157,7 @@ class BLEDiagnosticRunner:
         uuid = characteristic_uuid.lower()
         sensitive = (
             uuid in _PRIVATE_CHARACTERISTICS
+            or (uuid == ativita_codec.CHARACTERISTIC and payload.startswith(ativita_codec.RENAME))
             or (uuid == sleep_assistant_codec.NOTIFY and sleep_assistant_codec.private_notification(payload))
             # SHUS state reports, split or joined freely, carry both sleepers' heart and breathing rates.
             or uuid == shus_codec.NOTIFY_UUID.lower()

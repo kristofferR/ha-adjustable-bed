@@ -469,6 +469,7 @@ from .profiles import cheers_smart_bed as cheers_smart_bed_app
 from .profiles.aeroflex import SCAN_NAME as AEROFLEX_SCAN_NAME
 from .profiles.ai_bed import ADAPTIVE_MODELS as AI_BED_ADAPTIVE_MODELS
 from .profiles.ai_bed import ROUTE_CHOICES as AI_BED_ROUTES
+from .profiles.ativita import PROFILES as ATIVITA_PROFILES
 from .profiles.bedgear import eligible as bedgear_eligible
 from .profiles.bedgear import ergobed_eligible
 from .profiles.bobpowerbase import PROFILE_CHOICES as BOB_PROFILES
@@ -929,6 +930,7 @@ BED_TYPE_DISPLAY_NAMES: dict[str, str] = {
     BED_TYPE_POWER_BOB_ULTRA: "Power Bob Ultra app",
     BED_TYPE_FLEX_REMOTE: "Flex Remote app",
     BED_TYPE_AIRELOOM_REMOTE: "Aireloom Remote",
+    **{key: f"{profile.name} app" for key, profile in ATIVITA_PROFILES.items()},
     BED_TYPE_OKIN_COWAY: "OKIN motion Bed app (Coway, 1.1)",
     BED_TYPE_OKIN_MOTIONBED: "OKIN Motion Bed app",
     BED_TYPE_OKIMATTMOTION: "OkimattMotion app",

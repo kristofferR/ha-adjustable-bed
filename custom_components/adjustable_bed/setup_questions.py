@@ -51,6 +51,7 @@ from .beds.starcode.m1x12_protocol import profile_from_name as m1x12_profile_fro
 from .const import (
     ALYA_LAYOUTS,
     APP_PROFILE_DR_OZ,
+    ATIVITA_BED_TYPES,
     AUTOMATIC_LABEL,
     BED_TYPE_ADJUSTABLE_BED,
     BED_TYPE_ADJUSTABLE_LIFT_BED,
@@ -6241,6 +6242,15 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
             CONF_DISABLE_ANGLE_SENSING: True,
             CONF_PROTOCOL_VARIANT: VARIANT_AUTO,
             CONF_MOTOR_PULSE_DELAY_MS: 90,
+        },
+    )),
+    **dict.fromkeys(ATIVITA_BED_TYPES, SetupProfile(
+        owns={
+            CONF_MOTOR_COUNT: 2,
+            CONF_HAS_MASSAGE: True,
+            CONF_DISABLE_ANGLE_SENSING: True,
+            CONF_PROTOCOL_VARIANT: VARIANT_AUTO,
+            CONF_MOTOR_PULSE_DELAY_MS: 300,
         },
     )),
     BED_TYPE_OKIN_MOTIONBED: SetupProfile(

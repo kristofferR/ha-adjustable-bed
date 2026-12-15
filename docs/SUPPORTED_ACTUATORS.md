@@ -21,6 +21,7 @@ Devices & services > Adjustable Bed** and choose **Reconfigure**.
 | Amada | [SmartBed app](beds/smartbed.md), [Amada Smart](beds/okin-nframe.md#amada-smart) |
 | AMINACH | [AMINACH Basic and Platinum](beds/aminach.md), [Aminach Control](beds/richmat.md#aminach-control) |
 | AR Connect | [Linak](beds/linak.md#ar-connect) |
+| Ativitá | [Ativitá](beds/ativita.md#ativitá) |
 | Avanti | [Avanti Motion](beds/jiecang.md#avanti-motion), [Avanti Bases](beds/keeson.md#ore-comfort-bed-profiles) |
 | AVEK | [AVEK Ergo System](beds/avek.md) |
 | Avocado | [Adjustable Base (Plus)](beds/richmat.md#avocado-adjustable-base), [Eco Base](beds/richmat.md#classic-richmat-apps) |
@@ -88,6 +89,8 @@ Devices & services > Adjustable Bed** and choose **Reconfigure**.
 | Jiecang | [Jiecang](beds/jiecang.md) |
 | JobsAI | [JobsAI](beds/okin-nframe.md#jobsai) |
 | Jordan's | [Jordan's](beds/okin-nframe.md#jordans-serenity) |
+| Kenko Light | [Kenko Light](beds/ativita.md#kenko-light) |
+| Kenko Patto Relax | [Kenko Patto Relax](beds/ativita.md#kenko-patto-relax) |
 | King Koil | [Keeson](beds/keeson.md), [King Koil (SUTA)](beds/suta.md#king-koil-suta) |
 | KONFURT | [Keeson](beds/keeson.md#konfurt) (select the app layout manually) |
 | Langjue | [Langjue](beds/langjue.md) |
@@ -121,6 +124,7 @@ Devices & services > Adjustable Bed** and choose **Reconfigure**.
 | Nectar | [Nectar](beds/okin-5a.md#nectar), [Nectar Move (Okin CST)](beds/okin-nframe.md#nectar-move-profile), [Nectar Premier (Resident Adjustable Base)](beds/okin-nframe.md#resident-adjustable-base) |
 | NeomotionF | [NeomotionF](beds/jiecang.md#neomotionf) |
 | Nerum | [Nerum](beds/nerum.md) |
+| NipponBrasil | [NipponBrasil](beds/ativita.md#nipponbrasil) |
 | Nisco | [Nisco](beds/richmat.md#nisco) |
 | NORA_CON / NORACON | [Okin](beds/okin-nframe.md) |
 | Nordic-Ergo | [Nordic-Ergo](beds/richmat.md#nordic-ergo) |
@@ -132,6 +136,7 @@ Devices & services > Adjustable Bed** and choose **Reconfigure**.
 | Paramount | [Active Sleep](beds/active-sleep.md), [Paramount](beds/paramount.md) |
 | Personal Comfort | [Personal Comfort](beds/personal-comfort.md) |
 | Power Bob | [MotoSleep / Power Bob](beds/motomotion.md#motosleep-and-power-bob-family), [Okin CST](beds/okin-nframe.md#okin-cst), [Power Bob Base](beds/richmat.md#power-bob-base) |
+| Probel | [Probel Controle](beds/ativita.md#probel-controle) |
 | Prodigy 4 | [Leggett & Platt](beds/leggett-platt.md) |
 | Prodigy Comfort Elite | [Leggett & Platt](beds/leggett-platt.md) |
 | Prodigy LBR | [Leggett & Platt](beds/leggett-platt.md) |
@@ -166,6 +171,7 @@ Devices & services > Adjustable Bed** and choose **Reconfigure**.
 | Smart Zone Bed | [Smart Zone Bed](beds/smart-zone-bed.md) (2ZONE, iZONE, 6ZONE) |
 | Smartbed | [SmartBed app](beds/smartbed.md) |
 | Solace | [Solace](beds/ff_frame.md) |
+| Sono Quality | [Sono Quality](beds/ativita.md#sono-quality) |
 | Star International | [Galaxy Bed Control](beds/richmat.md#galaxy-bed-control) |
 | StarCode | [StarCode](beds/okin-nframe.md#adjustablem5x4) |
 | Stareep | [Stareep](beds/stareep.md) |
