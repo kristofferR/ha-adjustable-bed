@@ -1,6 +1,6 @@
 """Smartlife request, response and stream boundaries."""
 
-from datetime import datetime
+from datetime import date, datetime
 
 import pytest
 
@@ -45,3 +45,16 @@ def test_frames():
     assert codec.parse("<BSROT>", cow=True, matched=True) == 1
     assert codec.parse("<BSROT>", cow=True, matched=False) == 0
     assert codec.parse("<UZ234123456789123>", cow=True, matched=False) is None
+
+
+@pytest.mark.parametrize("order", [(0, 1, 0, 2, 3), (0, 1, 2, 1, 3), (0, 1, 2, 3, 0)])
+def test_turn_history_keeps_day_on_retransmission(order):
+    day = date(2026, 12, 15)
+    stream = codec.TurnStream("L", day, day)
+    parts = ("026121500010203", "104050607080910", "211121314151617", "318192021222399")
+    stream.feed("<DGLS>")
+    for index in order:
+        stream.feed(f"<DGL{parts[index]}>")
+    assert stream.feed("<DGLE>")
+    assert stream.records[day] == list(range(24))
+    assert stream.complete == {day}

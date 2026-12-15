@@ -129,12 +129,12 @@ def sensors(profile: app.Profile) -> tuple[ControllerStateSensorSpec, ...]:
 
 
 def flags(profile: app.Profile) -> tuple[ControllerStateBinarySensorSpec, ...]:
-    keys = [CALIBRATION, *(WORKING[s] for s in profile.sides)]
-    if profile.cow:
-        keys.append(MODE)
-    return tuple(
+    activity = tuple(
         ControllerStateBinarySensorSpec(
             key, key, key, "mdi:bed", entity_registry_enabled_default=True, entity_category=None
         )
-        for key in keys
+        for key in (CALIBRATION, *(WORKING[s] for s in profile.sides))
     )
+    if profile.cow:
+        return (*activity, ControllerStateBinarySensorSpec(MODE, MODE, MODE, "mdi:bed"))
+    return activity

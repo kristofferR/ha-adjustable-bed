@@ -1,6 +1,7 @@
 """Smartlife selection, live HA paths, alarm transactions and privacy."""
 
 import asyncio
+from datetime import time
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, Mock
 
@@ -513,4 +514,39 @@ async def test_missing_alarm_end_does_not_block_readings_or_allow_deletion(monke
     with pytest.raises(BedCommandTimedOutError):
         await ctrl.change_alarm("delete", 1, "L", None, None, ())
     assert not any(frame.startswith(b"<AS") for frame in _writes(client))
+    await ctrl.stop_notify()
+
+
+def test_combined_mode_is_optional_but_activity_is_enabled():
+    flags = {spec.state_key: spec.entity_registry_enabled_default for spec in state.flags(app.COW)}
+    assert not flags.pop(state.MODE)
+    assert flags and all(flags.values())
+
+
+@pytest.mark.parametrize("action", ["edit", "toggle"])
+async def test_alarm_changes_check_both_sides_before_writing(action, monkeypatch):
+    bed = Mattress(False, False)
+    # A merged, disabled pair. Only its second side would collide when enabled.
+    bed.alarms.update(
+        {"01": "<ARL01007051000000>", "02": "<ARR02007051000000>", "03": "<ARR03107051000000>"}
+    )
+    client = _client(bed)
+    coord = Mock(
+        spec=AdjustableBedCoordinator,
+        client=client,
+        address=ADDRESS,
+        connection_generation=1,
+        cancel_command=asyncio.Event(),
+    )
+    monkeypatch.setattr(app, "ALARM_DELAY", 0)
+    ctrl = SmartlifeController(coord, app.STANDARD)
+    await ctrl.start_notify()
+    with pytest.raises(ServiceValidationError):
+        await ctrl.change_alarm(action, 1, "C", True, time(7, 5), (0,))
+    assert _writes(client) == [b"<AG>"]
+    # Even pre-existing identical slots must remain addressable.
+    bed.alarms["04"] = "<ARR04107051000000>"
+    assert [a["slots"] for a in (await ctrl.alarm_list())["alarms"]] == [[1, 2], [3], [4]]
+    await ctrl.change_alarm("delete", 4, "R", None, None, ())
+    assert set(bed.alarms) == {"01", "02", "03"}
     await ctrl.stop_notify()

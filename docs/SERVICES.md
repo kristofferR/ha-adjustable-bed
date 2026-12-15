@@ -1731,7 +1731,9 @@ sides and `both` for a combined mattress or to add an alarm to both sides.
 
 Use `set_alarm` with `time`, `enabled`, `mattress_side` and optional
 `weekdays` to add an alarm. Leave `slot` empty. The receiver profile determines
-the next index. To change existing alarms or read records, call
+the next index. Adding, editing or toggling an alarm is rejected if another
+slot on that side would have the same time, weekdays and enabled state.
+To change existing alarms or read records, call
 **`smartlife_command`** with the same device and an `action` below.
 
 | Action | Fields and effect |

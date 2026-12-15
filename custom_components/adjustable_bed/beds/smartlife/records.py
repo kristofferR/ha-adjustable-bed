@@ -27,8 +27,6 @@ def rows(records: dict[int, wire.Alarm], cow: bool) -> list[list[wire.Alarm]]:
     """Match the list's left/right fields, including its aliased combined record."""
     result: list[list[wire.Alarm]] = []
     for a in sorted(records.values(), key=lambda a: (a.at, a.side, a.index)):
-        if any(r.side == a.side and _same_alarm(r, a) for group in result for r in group):
-            continue
         if not cow and a.side == "R":
             left = next(
                 (g for g in result if len(g) == 1 and g[0].side == "L" and _same_alarm(g[0], a)),
@@ -81,8 +79,6 @@ class SmartlifeRecords(SmartlifeLink):
             a = wire.Alarm(
                 side, index, alarm.enabled, time(alarm.hour, alarm.minute), alarm.weekdays
             )
-            if any(r.side == side and _same_alarm(r, a) for r in records.values()):
-                raise invalid("smartlife_alarm")
             changes.append(a)
         await self._change(link, records, changes, "add")
 
@@ -147,6 +143,19 @@ class SmartlifeRecords(SmartlifeLink):
         action: str,
         keep_side: str | None = None,
     ) -> None:
+        # Validate the whole group before editing or deleting its first slot.
+        if action != "delete":
+            for change in changes:
+                if keep_side is not None and change.side != keep_side:
+                    continue
+                if any(
+                    other.index != change.index
+                    and other.side == change.side
+                    and _same_alarm(other, change)
+                    for other in records.values()
+                ):
+                    raise invalid("smartlife_alarm")
+
         def check() -> None:
             if (admit := ALARM_WRITE_ADMISSION.get()) is not None:
                 admit()

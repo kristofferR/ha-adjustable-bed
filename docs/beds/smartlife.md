@@ -141,11 +141,14 @@ Pressure has four three-digit readings per sleeper in hundredths of a psi,
 capped at 150. Relaxation distinguishes completed, activating, finishing and
 busy. Calibration reports active or complete.
 
-An alarm list begins with a start marker, then records without the write flag,
-then an end marker. Writes require a complete, freshly read list. User-visible
-rows collapse duplicate records. A combined alarm has two fields referencing
-the same slot. Toggling writes both fields in sequence. Deletion removes the
-slot once and keeps both field delays.
+An alarm list begins with a start marker, then records without the write
+flag, then an end marker. Writes require a complete, freshly read list.
+Matching left and right alarms share a row on the standard profile. Each
+physical slot stays visible even if the receiver already holds identical
+alarms on one side. Adding, editing or toggling an alarm cannot create a
+duplicate on that side. A combined alarm has two fields referencing the same
+slot. Toggling writes both fields in sequence. Deletion removes the slot
+once and keeps both field delays.
 
 ### STOP and release behavior
 

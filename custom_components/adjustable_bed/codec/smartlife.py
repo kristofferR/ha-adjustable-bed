@@ -201,6 +201,8 @@ class TurnStream:
                 return False
             part = int(frame[4])
             if part == 0:
+                if self.day is not None and frame[5:11] == self.day.strftime("%y%m%d"):
+                    return False
                 self.day = None
                 day = parse_date(frame[5:11])
                 if not self.start <= day <= self.end:
@@ -208,7 +210,8 @@ class TurnStream:
                 self.day = day
                 self.records[day] = []
                 self.complete.discard(day)
-            elif self.day is None or part == self.part:
+            elif self.day is None or part <= self.part:
+                # Parts are contiguous, so we have every index through self.part.
                 return False
             elif part != self.part + 1:
                 self.day = None
