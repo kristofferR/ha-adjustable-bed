@@ -76,7 +76,9 @@ def require_full(entry: Snapshot) -> None:
 
 
 def visible(result: dict[str, Any]) -> bool:
-    return result["status"] != "unsupported" or bool(result.get("declared") or result.get("inputs"))
+    return result["status"] != "unsupported" or bool(
+        result.get("declared") or result.get("inputs") or result.get("intended")
+    )
 
 
 def render(
