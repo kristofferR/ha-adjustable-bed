@@ -29,6 +29,9 @@ Schema 4 adds these replay inputs and outputs:
   GATT service pairs retain handle order. A pool expands to one service per UUID,
   each with the whole pool as characteristics. Properties use the UUID override,
   then "*", then the capture default. ``pulse`` is [count, delay_ms].
+  Tasks created through HA start eagerly by default. With
+  ``setup.environment.defer_first_read``, yield one event-loop turn before
+  the first read on each connection, without advancing virtual time.
   With ``setup.cache_feedback``, retain the latest position and state per
   key for the controller to read back, including single-key publications.
   Older plans have only ``cache_updates``, which retains batched state when
@@ -251,7 +254,7 @@ import os
 import subprocess
 import sys
 import time
-from collections.abc import Awaitable, Callable, Generator, Mapping
+from collections.abc import Awaitable, Callable, Coroutine, Generator, Mapping
 from dataclasses import asdict, dataclass, replace
 from pathlib import Path
 from types import SimpleNamespace, coroutine
@@ -1899,6 +1902,7 @@ class WireClient:
         self.rebound = False
         self.link_lost: Callable[[], None] | None = None
         self.hass_data: dict[Any, Any] = {}
+        self.defer_first_read = False
         self.entry_u64: dict[str, str] = {}
         self.saved_app_state: dict[str, Any] | None = None
 
@@ -1964,6 +1968,9 @@ class WireClient:
         self.active.pop(self._subscription(char), None)
 
     async def read_gatt_char(self, char: Any, **_: Any) -> bytearray:
+        if self.defer_first_read:
+            self.defer_first_read = False
+            await _yield_loop()
         char = self._live(char)
         trigger = self._recorder.add(char, "read")
         uuid = _uuid(char)
@@ -2222,8 +2229,11 @@ async def _run_inline(func: Callable[..., Any], *args: Any) -> Any:
     return func(*args)
 
 
-def _spawn(coro: Any, *_: Any, **__: Any) -> asyncio.Task[Any]:
-    return asyncio.ensure_future(coro)
+def _spawn[T](
+    coro: Coroutine[Any, Any, T], name: str | None = None, eager_start: bool = True,
+) -> asyncio.Task[T]:
+    # Match HA. A queued STOP from the final notification belongs to this command.
+    return asyncio.create_task(coro, name=name, eager_start=eager_start)
 
 
 class Coordinator:
@@ -2252,7 +2262,7 @@ class Coordinator:
             title="Wire Snapshot Bed",
             async_on_unload=lambda callback: None,
             unique_id="AA:BB:CC:DD:EE:FF",
-            async_create_background_task=lambda _hass, coro, *_, **__: _spawn(coro),
+            async_create_background_task=lambda _hass, coro, *args, **kwargs: _spawn(coro, *args, **kwargs),
         )
         self.hass = SimpleNamespace(
             data={},
@@ -2644,6 +2654,7 @@ async def _build(scenario: Scenario, client: Any, *, zone: str = "UTC") -> Any:
     coordinator.wire_startup = list(scenario.startup if scenario.startup is not None else wire_startup.DEFAULT_START)
     coordinator.wire_scanner = scenario.scanner
     env = scenario.environment
+    client.defer_first_read = env.get("defer_first_read", False)
     if env.get("preserve_hass_data", False):
         coordinator.hass.data = client.hass_data
     if env.get("serialize_commands", False):
@@ -3370,10 +3381,9 @@ async def _capture(
     elif initial_hold is None:
         info["no_lease"] = "Controller declares no renewable hold"
     declared = {key for key, c in indexed.items() if c.declared}
-    rows = ((name, result) for name, result in commands.items() if visible(result))
-    for step, (name, result) in enumerate(rows):
-        result["step"] = step
-        result["call"] = calls[name]
+    # An explicit negative probe remains part of the plan even when an eager
+    # callback publishes its last report before the probe begins.
+    for name, result in commands.items():
         if model is not None and result["status"] in {"error", "timeout", "unsupported", "not_implemented"}:
             reason = model.intended(
                 name, result.get("error", result["status"]), result.get("detail", ""), declared=name in declared
@@ -3391,6 +3401,10 @@ async def _capture(
                 result["intended"] = reason
         if recorded is not None and name in recorded and "intended" in recorded[name]:
             result["intended"] = recorded[name]["intended"]
+    rows = ((name, result) for name, result in commands.items() if visible(result))
+    for step, (name, result) in enumerate(rows):
+        result["step"] = step
+        result["call"] = calls[name]
     gaps = [name for name in gaps if not commands[name].get("intended")]
     if commands["connect"]["status"] in {"error", "timeout"}:
         info["connect_error"] = commands["connect"].get("error", "timeout")
