@@ -2385,6 +2385,25 @@
       "ore_ultramatic:P2:bedding3",
       "ore_ultramatic:P2:bedding4"
     ],
+    "ormatek_smartbed": [
+      "ormatek_smartbed",
+      "ormatek_smartbed:code",
+      "ormatek_smartbed:ormatek_0",
+      "ormatek_smartbed:ormatek_1",
+      "ormatek_smartbed:ormatek_10",
+      "ormatek_smartbed:ormatek_11",
+      "ormatek_smartbed:ormatek_12",
+      "ormatek_smartbed:ormatek_13",
+      "ormatek_smartbed:ormatek_14",
+      "ormatek_smartbed:ormatek_2",
+      "ormatek_smartbed:ormatek_3",
+      "ormatek_smartbed:ormatek_4",
+      "ormatek_smartbed:ormatek_5",
+      "ormatek_smartbed:ormatek_6",
+      "ormatek_smartbed:ormatek_7",
+      "ormatek_smartbed:ormatek_8",
+      "ormatek_smartbed:ormatek_9"
+    ],
     "ortho_falcon": [
       "ortho_falcon",
       "ortho_falcon_102",
