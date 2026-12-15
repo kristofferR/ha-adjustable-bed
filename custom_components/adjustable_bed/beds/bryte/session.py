@@ -6,6 +6,7 @@ import asyncio
 import secrets
 from collections.abc import Callable
 from contextlib import suppress
+from dataclasses import dataclass
 from typing import TYPE_CHECKING
 from uuid import UUID
 
@@ -20,6 +21,14 @@ from ..cancellation import cancellable, settled
 if TYPE_CHECKING:
     from bleak import BleakClient
     from bleak.backends.characteristic import BleakGATTCharacteristic
+
+
+@dataclass(slots=True)
+class _Pending:
+    opcode: int
+    tx: int
+    future: asyncio.Future[wire.Reply]
+    on_ack: Callable[[], None] | None
 
 
 class Link:
@@ -37,7 +46,7 @@ class Link:
         self._current = current
         self._broadcast = broadcast
         self._responses = wire.Receiver()
-        self._pending: tuple[int, int, asyncio.Future[wire.Reply]] | None = None
+        self._pending: _Pending | None = None
         self._tx = 0
         self._subscribed: dict[str, BleakGATTCharacteristic] = {}
         self._reply_uuid = ""
@@ -80,14 +89,17 @@ class Link:
                     if self.ready:
                         self._broadcast(bytes(value))
                 elif uuid == self._reply_uuid and self._pending is not None:
-                    opcode, tx, future = self._pending
-                    if not future.done() and value[:2] == bytes((opcode, tx)):
+                    pending = self._pending
+                    if not pending.future.done() and value[:2] == bytes((pending.opcode, pending.tx)):
                         reply = self._responses.feed(bytes(value))
                         if reply:
-                            future.set_result(reply)
+                            # A broadcast can arrive before the writer resumes.
+                            if reply.status == 1 and pending.on_ack is not None:
+                                pending.on_ack()
+                            pending.future.set_result(reply)
             except ValueError:
-                if response and self._pending and not self._pending[2].done():
-                    self._pending[2].set_exception(invalid("bryte_reply"))
+                if response and self._pending and not self._pending.future.done():
+                    self._pending.future.set_exception(invalid("bryte_reply"))
 
         await self.client.start_notify(target, receive)
         self._subscribed[uuid] = target
@@ -153,11 +165,13 @@ class Link:
         cancel: asyncio.Event | None = None,
         *,
         timeout: float = app.RESPONSE_TIMEOUT,
+        admit: Callable[[], bool] | None = None,
+        on_ack: Callable[[], None] | None = None,
     ) -> bytes:
         """Do not retry a fragment or move the rest of a batch onto a new link."""
         try:
             async with asyncio.timeout(timeout):
-                return await cancellable(self._exchange(request, cancel), cancel)
+                return await cancellable(self._exchange(request, cancel, admit, on_ack), cancel)
         except TimeoutError, ValueError:
             raise invalid("bryte_reply") from None
         except asyncio.CancelledError:
@@ -165,18 +179,27 @@ class Link:
                 note_frame_skipped()
             raise
 
-    async def _exchange(self, request: wire.Request, cancel: asyncio.Event | None) -> bytes:
+    async def _exchange(
+        self,
+        request: wire.Request,
+        cancel: asyncio.Event | None,
+        admit: Callable[[], bool] | None,
+        on_ack: Callable[[], None] | None,
+    ) -> bytes:
         async with self._lock:
             self.check()
+            if admit is not None and not admit():
+                return b""
             self._tx = self._tx % 250 + 1
             future = asyncio.get_running_loop().create_future()
-            self._pending = request.command, self._tx, future
+            self._pending = _Pending(request.command, self._tx, future, on_ack)
             try:
                 for frame in request.frames(self._tx):
                     self.check()
                     if cancel is not None and cancel.is_set():
                         raise asyncio.CancelledError
-                    await settled(self._send(frame, cancel))
+                    # Keep a STOP's last identity check and write in the same turn.
+                    await settled(self._send(frame, cancel), eager_start=admit is not None)
                 reply: wire.Reply = await future
                 self.check()
                 multipart = request.command in (
@@ -208,8 +231,8 @@ class Link:
 
     def invalidate(self) -> None:
         self.ready = False
-        if self._pending and not self._pending[2].done():
-            self._pending[2].set_exception(BedNotConnectedError())
+        if self._pending and not self._pending.future.done():
+            self._pending.future.set_exception(BedNotConnectedError())
 
     async def close(self) -> None:
         self.invalidate()

@@ -28,7 +28,7 @@ from ..entity_specs import (
     ControllerSwitchSpec,
     MotorControlSpec,
 )
-from .operations import Operations, Playback
+from .operations import Activity, Operations, Playback, StopTarget
 from .services import preview_resource
 from .session import Link
 from .state import PACKAGE, REACHABLE, RECOVERY, REPORTING, SENSORS, SURFACES
@@ -238,16 +238,14 @@ class BryteController(BedController):
                 return data
             expected = None
             if playback:
-                starting = request.command == wire.Command.START
-                identifier = data[0] if starting else request.data[0]
+                identifier = data[0]
                 expected = Playback(identifier, side, *playback)
-                if starting:
-                    # A one-sided start can receive a report covering both surfaces.
-                    previous = {target: self._ops.motion(target) for target in SURFACES}
-                    self._ops.acknowledge_player(expected, seen.get(identifier))
-                    for target, motion in previous.items():
-                        if motion != self._ops.motion(target):
-                            self._publish_motion(target)
+                # A one-sided start can receive a report covering both surfaces.
+                previous = {target: self._ops.motion(target) for target in SURFACES}
+                self._ops.acknowledge_player(expected, seen.get(identifier))
+                for target, motion in previous.items():
+                    if motion != self._ops.motion(target):
+                        self._publish_motion(target)
                 if identifier in seen:
                     return data
             self._confirmation(side, code, start=True, expected=expected)
@@ -297,8 +295,7 @@ class BryteController(BedController):
             surface.duration(motion.duration if motion else None),
         )
 
-    def _update(self, reports: list[wire.Operation], *, broadcast: bool) -> list[wire.Operation]:
-        reports = [row for row in reports if self._ops.accepts(row)]
+    def _update(self, reports: list[wire.Operation], *, broadcast: bool) -> list[Activity]:
         if broadcast and not reports:
             return []
         stops = self._ops.update(reports)
@@ -374,8 +371,8 @@ class BryteController(BedController):
             elif kind == 19:
                 self._details["sensor_count"] = len(wire.sensor_values(reply.data))
             else:
-                for row in self._update(wire.operations(reply.data), broadcast=True):
-                    self._defer_stop(link, row)
+                for activity in self._update(wire.operations(reply.data), broadcast=True):
+                    self._queue(link, partial(self._release_marked, link, activity))
         elif kind in (2, 5) and len(data) >= 3:
             surface = SURFACES[Side.LEFT if data[1] == 0 else Side.RIGHT]
             if kind == 2:
@@ -428,13 +425,11 @@ class BryteController(BedController):
 
         copy_context_without_command().run(self._coordinator.hass.async_create_task, ordered())
 
-    def _defer_stop(self, link: Link, row: wire.Operation) -> None:
-        async def release() -> None:
-            op = self._ops.active.get(row.key)
-            if op and op.state == wire.STOPPING:
-                await link.exchange(wire.stop(*row.key), asyncio.Event())
-
-        self._queue(link, release)
+    async def _release_marked(self, link: Link, activity: Activity) -> None:
+        key = activity.row.key
+        await link.exchange(
+            wire.stop(*key), asyncio.Event(), admit=lambda: self._ops.active.get(key) is activity
+        )
 
     async def refresh(self, *, startup: bool = False) -> None:
         link = self._live()
@@ -446,8 +441,8 @@ class BryteController(BedController):
         except ValueError:
             raise invalid("bryte_reply") from None
         self._details.pop("activity_refresh_failed", None)
-        for row in self._update(reports, broadcast=False):
-            await link.exchange(wire.stop(*row.key), asyncio.Event())
+        for activity in self._update(reports, broadcast=False):
+            await self._release_marked(link, activity)
 
     async def sync_clock(self) -> None:
         await self._live().exchange(
@@ -455,10 +450,14 @@ class BryteController(BedController):
         )
 
     async def _stop_surface(self, side: Side) -> None:
-        await self._live().exchange(wire.surface_stop(side), asyncio.Event())
-        for target in Side if side == Side.BOTH else (side,):
-            self._ops.playback.pop(target, None)
-            self._confirmation(target, wire.TIMELINE, start=False)
+        def acknowledged() -> None:
+            self._ops.retire_surface(side)
+            for target in Side if side == Side.BOTH else (side,):
+                self._confirmation(target, wire.TIMELINE, start=False)
+            for target in _sides(side):
+                self._publish_motion(target)
+
+        await self._live().exchange(wire.surface_stop(side), asyncio.Event(), on_ack=acknowledged)
 
     async def stop_all(self) -> None:
         await self._stop_surface(Side.BOTH)
@@ -467,33 +466,65 @@ class BryteController(BedController):
         self, side: Side, *, wake_only: bool = False, device: str | None = None
     ) -> None:
         link = self._live()
-        if device is not None:
-            op = self._ops.player(side, device or link.serial)
-        elif wake_only:
-            op = self._ops.motion(side, wake_only=True)
-        else:
-            op = (
-                self._ops.first(side, wire.WAVE)
-                or self._ops.player(side)
-                or self._ops.first(side, wire.WAKE)
-            )
-        if isinstance(op, Playback):
-            request = wire.stop(op.identifier, wire.TIMELINE)
-        elif op and op.state in (wire.STARTING, wire.RUNNING):
-            try:
-                request = self._ops.stop(op)
-            except ValueError:
-                raise invalid("bryte_no_motion") from None
-        else:
-            raise invalid("bryte_no_motion")
-        if request:
-            if request.data[1] == wire.TIMELINE:
-                await self._confirmed_exchange(
-                    op.side, wire.TIMELINE, request, asyncio.Event(), playback=(op.content, op.device)
-                )
-                self._ops.retire_player(op.identifier)
+        # Select each surface before sending anything. Both can refer to the
+        # same whole-bed operation, and the first ACK can change the cache.
+        selected: dict[tuple[int, int], StopTarget] = {}
+        for target in _sides(side):
+            if device is not None:
+                op = self._ops.player(target, device or link.serial)
+            elif wake_only:
+                op = self._ops.motion(target, wake_only=True)
             else:
-                await link.exchange(request, asyncio.Event())
+                op = (
+                    self._ops.first(target, wire.WAVE)
+                    or self._ops.player(target)
+                    or self._ops.first(target, wire.WAKE)
+                )
+            if op and (isinstance(op, Playback) or op.state in (wire.STARTING, wire.RUNNING)):
+                selected[op.key] = op if isinstance(op, Playback) else self._ops.active[op.key]
+        if not selected:
+            raise invalid("bryte_no_motion")
+        for target_op in selected.values():
+            if self._live() is not link:
+                raise invalid("bryte_no_motion")
+            await self._stop_operation(link, target_op)
+
+    async def _stop_operation(self, link: Link, target: StopTarget) -> None:
+        op = target.row if isinstance(target, Activity) else target
+        request = wire.stop(*op.key)
+        if op.key[1] != wire.TIMELINE:
+            await link.exchange(
+                request, asyncio.Event(), admit=partial(self._ops.should_stop, target)
+            )
+            return
+
+        expected = Playback(op.identifier, op.side, op.content, op.device)
+        key = op.side, wire.TIMELINE
+        seen = False
+
+        def observe(row: wire.Operation) -> None:
+            nonlocal seen
+            if expected.matches(row):
+                seen = True
+
+        def admit() -> bool:
+            if not self._ops.should_stop(target):
+                return False
+            self._confirmation(*key, start=False)
+            self._waiting[key] = observe
+            return True
+
+        def acknowledged() -> None:
+            if self._waiting.get(key) is observe and self._ops.current(target):
+                self._ops.retire_player(op.identifier)
+                if not seen:
+                    self._confirmation(*key, start=True, expected=expected)
+
+        try:
+            await link.exchange(request, asyncio.Event(), admit=admit, on_ack=acknowledged)
+        finally:
+            if self._waiting.get(key) is observe:
+                del self._waiting[key]
 
     async def play(
         self, side: Side, content_id: str, duration: int, timeline: str, device: str = ""

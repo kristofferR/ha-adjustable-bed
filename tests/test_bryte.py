@@ -385,6 +385,212 @@ async def test_old_firmware_and_reachable_bed():
     await ctrl.stop_notify()
 
 
+async def test_wake_stop_keeps_the_selected_code_when_ids_collide():
+    ctrl, _, receiver = await bed()
+    # Starting wake and running wave have the same ID. Wake STOP prefers the wave.
+    receiver.active = bytes.fromhex("092602000001000100 091303000001000100")
+    await connect(ctrl)
+    await ctrl.stop_motion(Side.LEFT, wake_only=True)
+    assert receiver.sent[-1][0] == 45 and receiver.sent[-1][1][:3] == bytes([9, 19, 0])
+    assert not ctrl._ops.marked
+    await ctrl.stop_notify()
+
+
+@pytest.mark.parametrize(
+    ("reports", "expected"),
+    [
+        ("091303000001000100 082603010001000100", [(9, 19), (8, 38)]),
+        ("091303020001000100", [(9, 19)]),
+        ("082603010001000100", [(8, 38)]),
+    ],
+)
+async def test_both_motion_stops_each_selected_operation_once(hass, reports, expected):
+    ctrl, _, receiver = await bed()
+    receiver.active = bytes.fromhex(reports)
+    await connect(ctrl)
+    await register(hass, ctrl)("control", surface="both", action="stop_motion")
+    assert [tuple(data[:2]) for cmd, data in receiver.sent if cmd == 45] == expected
+    await ctrl.stop_notify()
+
+
+async def test_both_timeline_stop_obeys_device_and_side(hass):
+    ctrl, _, receiver = await bed()
+    receiver.active = bytes.fromhex("07250300012c0078050001410142 08250301012c0078050001410143")
+    await connect(ctrl)
+    await register(hass, ctrl)("timeline", surface="both", operation="stop", device="B")
+    assert [data[:3] for cmd, data in receiver.sent if cmd == 45] == [bytes([7, 37, 0])]
+    assert ctrl._ops.player(Side.RIGHT, "C").identifier == 8
+    await ctrl.stop_notify()
+
+
+@pytest.mark.parametrize("device", [None, "C", "B"])
+async def test_both_stop_skips_ended_or_reassigned_right_timeline(hass, device):
+    replacement = "08250301012c00780500014101" + device.encode().hex() if device else ""
+    ctrl, _, receiver = await bed()
+    receiver.active = bytes.fromhex("07250300012c0078050001410142 08250301012c0078050001410142")
+    await connect(ctrl)
+    respond = receiver.respond
+
+    def end_right(action, uuid, data, now_ms, notify):
+        result = respond(action, uuid, data, now_ms, notify)
+        if action == "write" and data[0] == 45 and data[4] == 7:
+            for report in ("08250501012c0000050001410142", replacement):
+                if report:
+                    for frame in packets(20, 9, bytes.fromhex(report)):
+                        notify(receiver.broadcast, frame)
+        return result
+
+    receiver.respond = end_right
+    await register(hass, ctrl)("timeline", surface="both", operation="stop", device="B")
+    assert [data[:2] for cmd, data in receiver.sent if cmd == 45] == [bytes([7, 37])]
+    if replacement:
+        assert ctrl._ops.player(Side.RIGHT, device).identifier == 8
+    await ctrl.stop_notify()
+
+
+@pytest.mark.parametrize(
+    ("initial", "extra"),
+    [
+        ("050001410142", "03000000"),
+        ("050001410142", "0400014100"),
+        ("050001410142", "0400000142"),
+        ("050001410142", "0400000143"),
+        ("0400000142", "050001410142"),
+    ],
+)
+async def test_timeline_feedback_before_stop_ack_preserves_or_replaces_identity(
+    hass, initial, extra
+):
+    ctrl, _, receiver = await bed()
+    receiver.active = bytes.fromhex("07250300012c0078" + initial)
+    await connect(ctrl)
+    respond = receiver.respond
+
+    def feedback(action, uuid, data, now_ms, notify):
+        if action == "write" and data[0] == 45:
+            for frame in packets(20, 9, bytes.fromhex("07250300012c0077" + extra)):
+                notify(receiver.broadcast, frame)
+        return respond(action, uuid, data, now_ms, notify)
+
+    receiver.respond = feedback
+    call = register(hass, ctrl)
+    await call("timeline", operation="stop", device="B")
+    current = ctrl._ops.active[7, 37].row
+    assert current.remaining == 119
+    if extra.endswith("43"):
+        assert ctrl._ops.player(Side.LEFT, "C") == current and current.content is None
+    else:
+        assert (current.content, current.device) == ("A", "B")
+        with raises_key("bryte_no_motion"):
+            await call("control", action="stop_motion")
+    assert sum(cmd == 45 for cmd, _ in receiver.sent) == 1
+    await ctrl.stop_notify()
+
+
+@pytest.mark.parametrize("device", ["42", "43"])
+async def test_deferred_stop_accepts_new_content_only_on_the_same_timeline(device):
+    ctrl, _, receiver = await bed()
+    receiver.active = bytes.fromhex("07250200012c00780400000142")
+    await connect(ctrl)
+    await ctrl.stop_motion(Side.LEFT, device="B")
+    receiver.active = bytes.fromhex("07250300012c00770500014101" + device)
+    await ctrl.refresh()
+    assert [body[:2] for cmd, body in receiver.sent if cmd == 45] == (
+        [bytes([7, 37])] if device == "42" else []
+    )
+    await ctrl.stop_notify()
+
+
+async def test_new_motion_immediately_after_surface_stop_ack_is_preserved(hass):
+    ctrl, _, receiver = await bed()
+    receiver.active = bytes.fromhex("091303000001000100")
+    await connect(ctrl)
+    respond = receiver.respond
+
+    def new_motion(action, uuid, data, now_ms, notify):
+        result = respond(action, uuid, data, now_ms, notify)
+        if action == "write" and data[0] == 48:
+            for frame in packets(20, 9, bytes.fromhex("092603000001000100")):
+                notify(receiver.broadcast, frame)
+        return result
+
+    receiver.respond = new_motion
+    call = register(hass, ctrl)
+    await call("control", action="stop_surface")
+    assert ctrl._coordinator.controller_state[SURFACES[Side.LEFT].motion] == "wake_motion"
+    with raises_key("bryte_busy"):
+        await call("firmness", mode="preview", zones=[25] * 8)
+    await ctrl.stop_notify()
+
+
+def suppress_activity(receiver):
+    respond = receiver.respond
+
+    def quiet(action, uuid, data, now_ms, notify):
+        def without_activity(target, frame):
+            if target != receiver.broadcast or frame[0] != 20:
+                notify(target, frame)
+
+        return respond(action, uuid, data, now_ms, without_activity)
+
+    receiver.respond = quiet
+
+
+async def test_surface_stop_ack_clears_unconfirmed_motion(hass, monkeypatch):
+    ctrl, _, receiver = await bed()
+    await connect(ctrl)
+    suppress_activity(receiver)
+    monkeypatch.setattr(app, "CONFIRM_TIMEOUT", 0)
+    call = register(hass, ctrl)
+    await call("timeline", operation="start", content_id="A", device="D", timeline="[]")
+    await asyncio.sleep(0)
+    await asyncio.sleep(0)
+    key = SURFACES[Side.LEFT].motion
+    assert ctrl._coordinator.controller_state[key] == "unconfirmed"
+    await call("control", action="stop_surface")
+    assert ctrl._coordinator.controller_state[key] == "idle"
+    await ctrl.stop_notify()
+
+
+@pytest.mark.parametrize("sid", ["bryte", "bryte:v3"])
+async def test_raw_capture_masks_late_bryte_notifications_without_services(hass, sid):
+    _, client, receiver = await bed(sid)
+    runner = BLEDiagnosticRunner(hass, client.address, capture_duration=0)
+    runner._client = client
+    with patch.object(runner, "_read_characteristic", return_value=True):
+        await runner._enumerate_services()
+    runner._client = None
+    for uuid in (receiver.channel, receiver.broadcast):
+        await runner._handle_notification(uuid, b"PRIVATE")
+        assert runner._notifications[-1].data_hex == REDACTED
+        assert runner._notification_payloads[uuid][-1] == bytes(7)
+
+
+async def test_surface_stop_retires_only_acknowledged_motion(hass):
+    ctrl, _, receiver = await bed()
+    receiver.active = bytes.fromhex("091302000001000100 082603010001000100")
+    await connect(ctrl)
+    call = register(hass, ctrl)
+    await call("control", action="stop_wake")
+    assert ctrl._ops.marked == {(9, 19)}
+    with (
+        patch.object(ctrl._live(), "exchange", side_effect=TimeoutError),
+        pytest.raises(TimeoutError),
+    ):
+        await ctrl.control(Side.LEFT, "stop_surface")
+    assert ctrl._ops.marked == {(9, 19)}
+    await call("control", action="stop_surface")
+    await ctrl.refresh()
+    assert not ctrl._ops.marked
+    assert ctrl._ops.motion(Side.LEFT) is None
+    with raises_key("bryte_busy"):
+        await call("firmness", surface="right", mode="preview", zones=[25] * 8)
+    await call("firmness", mode="preview", zones=[25] * 8)
+    await ctrl.stop_all()
+    assert ctrl._ops.motion(Side.RIGHT) is None
+    await ctrl.stop_notify()
+
+
 async def test_stop_during_start_survives_empty_refresh_but_not_side_change():
     ctrl, _, receiver = await bed()
     receiver.active = bytes.fromhex("091302020001000100082603000001000100")
@@ -431,6 +637,77 @@ async def test_feedback_deferred_stop_and_stale_callback():
     await ctrl.stop_notify()
     callback(None, bytes([25, 1]))
     assert not tasks
+
+
+@pytest.mark.parametrize("replaced", [False, True])
+async def test_deferred_stop_tracks_identity_until_it_owns_the_writer(replaced):
+    ctrl, _, receiver = await bed()
+    receiver.active = bytes.fromhex("07250200012c00780400000142")
+    await connect(ctrl)
+    tasks = []
+    ctrl._coordinator.hass.async_create_task = tasks.append
+    await ctrl.stop_motion(Side.LEFT, device="B")
+
+    def report(body):
+        for frame in packets(20, 10, bytes.fromhex(body)):
+            ctrl._broadcast(frame)
+
+    report("07250300012c00770400000142")  # Queues STOP before content is known.
+    report("07250300012c0076050001410142")
+    if replaced:
+        report("07250300012c0075050001430142")
+    assert len(tasks) == 1
+    await tasks.pop()
+    assert sum(cmd == 45 for cmd, _ in receiver.sent) == int(not replaced)
+    if replaced:
+        report("07250500012c0000050001410142")  # Previous timeline ends late.
+        assert ctrl._ops.player(Side.LEFT, "B").content == "C"
+    await ctrl.stop_notify()
+
+
+async def test_new_report_supersedes_acknowledged_timeline_before_deferred_stop(hass):
+    ctrl, _, receiver = await bed()
+    await connect(ctrl)
+    suppress_activity(receiver)
+    await register(hass, ctrl)(
+        "timeline", operation="start", content_id="A", device="B", timeline="[]"
+    )
+    tasks = []
+    ctrl._coordinator.hass.async_create_task = tasks.append
+
+    def report(body):
+        for frame in packets(20, 10, bytes.fromhex(body)):
+            ctrl._broadcast(frame)
+
+    report("07250200012c0078050001410142")
+    await ctrl.stop_motion(Side.LEFT, device="B")
+    report("07250300012c0077050001410142")
+    report("07250300012c0075050001430142")
+    assert len(tasks) == 1
+    await tasks.pop()
+    assert all(cmd != 45 for cmd, _ in receiver.sent)
+    assert ctrl._ops.player(Side.LEFT, "B").content == "C"
+    await ctrl.stop_notify()
+
+
+@pytest.mark.parametrize("stop", [False, True])
+async def test_acknowledged_side_can_end_a_whole_bed_activity_report(hass, stop):
+    ctrl, _, receiver = await bed()
+    await connect(ctrl)
+    suppress_activity(receiver)
+    call = register(hass, ctrl)
+    await call("timeline", operation="start", content_id="A", device="B", timeline="[]")
+    for frame in packets(20, 10, bytes.fromhex("07250302012c0078050001410142")):
+        ctrl._broadcast(frame)
+    if stop:
+        await call("timeline", operation="stop", device="B")
+    for frame in packets(20, 11, bytes.fromhex("07250500012c0000050001410142")):
+        ctrl._broadcast(frame)
+    assert not ctrl._ops.active and not ctrl._ops.playback
+    assert all(ctrl._coordinator.controller_state[s.motion] == "idle" for s in SURFACES.values())
+    receiver.active = b""
+    await call("firmness", mode="preview", zones=[25] * 8)
+    await ctrl.stop_notify()
 
 
 async def test_cancelled_preview_or_partial_timeline_does_not_send_remaining_frames():
@@ -498,19 +775,11 @@ async def test_quick_confirmation_requires_exact_broadcast_or_cached_query():
     await ctrl.stop_notify()
 
 
-async def test_timeline_stop_before_first_activity_report_uses_acknowledged_id(hass):
+@pytest.mark.parametrize("surface", ["left", "both"])
+async def test_timeline_stop_before_first_activity_report_uses_acknowledged_id(hass, surface):
     ctrl, _, receiver = await bed()
     await connect(ctrl)
-    respond = receiver.respond
-
-    def quiet(action, uuid, data, now_ms, notify):
-        def without_activity(target, frame):
-            if target != receiver.broadcast or frame[0] != 20:
-                notify(target, frame)
-
-        return respond(action, uuid, data, now_ms, without_activity)
-
-    receiver.respond = quiet
+    suppress_activity(receiver)
     call = register(hass, ctrl)
     await call("timeline", operation="start", content_id="A", device="D", timeline="[]")
     assert not ctrl._ops.active
@@ -518,7 +787,7 @@ async def test_timeline_stop_before_first_activity_report_uses_acknowledged_id(h
         await call("timeline", operation="stop", device="E")
     with raises_key("bryte_no_motion"):
         await call("timeline", surface="right", operation="stop", device="D")
-    await call("timeline", operation="stop", device="D")
+    await call("timeline", surface=surface, operation="stop", device="D")
     assert receiver.sent[-1][0] == 45 and receiver.sent[-1][1][:3] == bytes([7, 37, 0])
     assert not receiver.active and not ctrl._ops.playback
     await call("timeline", operation="start", content_id="A", device="D", timeline="[]")
@@ -679,7 +948,9 @@ async def test_replacement_stop_tracks_the_new_ack_during_late_feedback(hass, fe
     await ctrl.stop_notify()
 
 
-async def test_surface_stop_survives_a_later_preview_while_save_owns_writer(hass, mock_config_entry):
+async def test_surface_stop_survives_a_later_preview_while_save_owns_writer(
+    hass, mock_config_entry
+):
     ctrl, _, receiver = await bed()
     await connect(ctrl)
     receiver.sent.clear()
@@ -744,7 +1015,9 @@ async def test_waiting_save_observes_the_latest_stop(scope):
     scheduler = DeviceCommandScheduler("Bryte", preserve_unrelated_on_stop=True)
     first = scheduler.request_stop(command_resources("bryte_preview:left"))
     save = AsyncMock()
-    handle = await scheduler.enqueue(CommandIntent(save, resources=command_resources("configuration")))
+    handle = await scheduler.enqueue(
+        CommandIntent(save, resources=command_resources("configuration"))
+    )
     await asyncio.sleep(0)
     assert scheduler.active is handle
     # A second STOP arrives before the awakened worker takes the writer.

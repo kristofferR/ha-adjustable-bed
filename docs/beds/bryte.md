@@ -152,13 +152,20 @@ reachability result still permits local control.
 ### STOP and release behavior
 
 Use **Stop all** to stop both mattress surfaces. The side action can stop just
-one surface. Motion STOP selects the first wake wave, playback timeline or
-wake timeline for the side or both. Wake STOP skips playback. A starting
-operation is marked for cancellation until the bed reports it again. A running
-operation gets an ID-specific STOP. For playback, the start acknowledgement
-also supplies the ID for a STOP before the first activity report. A late
-report for a previous timeline cannot confirm its replacement. A side change clears cached operations
-before refreshing. Disconnection clears pending work without issuing a command
+one surface. Surface STOP clears cached motion for its targets when the bed
+acknowledges it. Later reports immediately show any new activity. Only Stop all
+or a surface STOP for both sides clears whole-bed motion.
+Motion STOP selects the first wake wave, playback timeline or wake timeline on
+each requested side. A shared operation gets one STOP. If a selected operation
+ends or changes identity before its turn, the integration skips it. Wake STOP
+skips playback.
+
+A starting operation is marked for cancellation until the bed reports it again.
+For a running operation the integration uses both its ID and its code, so a wave
+and a wake timeline can share an ID. A playback acknowledgement supplies the ID
+for a STOP before the first activity report. A late report for a previous timeline
+cannot confirm its replacement. A side change clears cached operations before
+refreshing. Disconnection clears pending work without issuing a command
 on a new connection. A firmness preview has a finite duration and no hold gesture.
 
 ### Vectors

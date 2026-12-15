@@ -9,7 +9,7 @@ import json
 import logging
 import time
 from collections import deque
-from collections.abc import Awaitable, Callable, Coroutine, Mapping
+from collections.abc import Awaitable, Callable, Coroutine, Iterable, Mapping
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from typing import TYPE_CHECKING, Any
@@ -78,6 +78,8 @@ from .redaction import (
 )
 
 if TYPE_CHECKING:
+    from bleak.backends.service import BleakGATTService
+
     from .beds.base import BedController
     from .paired_coordinator import BedChild
 
@@ -262,6 +264,7 @@ class BLEDiagnosticRunner:
         self.coordinator = coordinator
 
         self._client: BleakClient | None = None
+        self._bryte_private_channels: set[str] = set()
         self._using_coordinator_connection: bool = False
         self._notifications: deque[CapturedNotification] = deque(maxlen=MAX_CAPTURED_NOTIFICATIONS)
         self._errors: list[str] = []
@@ -713,6 +716,7 @@ class BLEDiagnosticRunner:
         if services_collection is None:
             return []
 
+        self._remember_bryte_channels(services_collection)
         enumeration_client = self._client
         self._read_deadline = time.monotonic() + GATT_READ_BUDGET
         services: list[ServiceInfo] = []
@@ -862,19 +866,24 @@ class BLEDiagnosticRunner:
                     return characteristic
         return None
 
+    def _remember_bryte_channels(
+        self, services: Iterable[BleakGATTService | ServiceInfo]
+    ) -> None:
+        # A queued notification can outlive the GATT table that identifies its channel.
+        for service in services:
+            if service.uuid not in (bryte.V4.service, bryte.V3.service):
+                continue
+            channels = {char.uuid.lower() for char in service.characteristics}
+            if service.uuid == bryte.V4.service or bryte.V3.broadcast in channels:
+                self._bryte_private_channels.update(channels)
+                self._bryte_private_channels.add(bryte.V3.reads[1])
+
     def _private_bryte_channel(self, uuid: str) -> bool:
-        # Response channels are selected dynamically, including in raw-address captures.
         if uuid in (bryte.V4.writer, bryte.V4.response, bryte.V4.broadcast, bryte.V4.reads[1]):
             return True
-        services = self._safe_services()
-        if services is None:
-            return False
-        return any(
-            (service.uuid == bryte.V4.service or (
-                service.uuid == bryte.V3.service and service.get_characteristic(bryte.V3.broadcast)
-            )) and (service.get_characteristic(uuid) or uuid == bryte.V3.reads[1])
-            for service in services
-        )
+        if uuid not in self._bryte_private_channels and (services := self._safe_services()):
+            self._remember_bryte_channels(services)
+        return uuid in self._bryte_private_channels
 
     def _safe_services(self) -> Any | None:
         """Return the client's GATT service collection, or None if unavailable.
@@ -885,7 +894,7 @@ class BLEDiagnosticRunner:
         if self._client is None:
             return None
         try:
-            services = self._client.services
+            services = getattr(self._client, "services", None)
         except BleakError:
             return None
         return services or None
@@ -989,6 +998,7 @@ class BLEDiagnosticRunner:
 
     async def _subscribe_to_notifications(self, services: list[ServiceInfo]) -> None:
         """Subscribe to all notifiable characteristics."""
+        self._remember_bryte_channels(services)
         if not self._client:
             return
 
