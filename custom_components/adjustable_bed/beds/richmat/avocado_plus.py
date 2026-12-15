@@ -86,6 +86,7 @@ class AvocadoPlusController(FixedRichmatAppController):
         self._expiry: asyncio.TimerHandle | None = None
         self._subscriptions: dict[str, bool] = {}
         self._records: dict[int, RepeatAlarm] = {}
+        self._keep_alarm_snapshot = False
         self._occupied: set[int] = set()
         self._vacant: set[int] = set()
         self._reported = asyncio.Event()
@@ -96,6 +97,7 @@ class AvocadoPlusController(FixedRichmatAppController):
         if client is None or not session.is_current():
             raise BedNotConnectedError
         self._link = link = select_link(client)
+        self._keep_alarm_snapshot = False
         await session.async_start_notify()
         cancel = asyncio.Event()
         for index, (action, code) in enumerate(self._initialization):
@@ -134,12 +136,20 @@ class AvocadoPlusController(FixedRichmatAppController):
             self._expiry = None
         self._buffer.expire()
         self._subscriptions.clear()
+        # An unrelated session (e.g. preset recall) has no alarm data to retire.
+        clear_display = bool(self._records) and not self._keep_alarm_snapshot
         self._records.clear()
         self._occupied.clear()
         self._vacant.clear()
         self._reported.set()
         self._invalidate_selection()
-        self.forward_controller_state_updates(CLOCK(None), ALARMS([]), MASSAGE_TIMER_MINUTES(None))
+        # A sequential list releases its link immediately. Only its display
+        # attributes survive. The records and revisions above never do.
+        self.forward_controller_state_updates(
+            CLOCK(None),
+            *((ALARMS([]),) if clear_display else ()),
+            MASSAGE_TIMER_MINUTES(None),
+        )
 
     def _receive_notification(self, sender: str, data: bytes) -> None:
         self.forward_raw_notification(sender, data, log_payload=False)
@@ -425,7 +435,7 @@ class AvocadoPlusController(FixedRichmatAppController):
         await self._read_slot(link, slot)
         return self.record_identity(slot)
 
-    async def refresh_alarms(self) -> None:
+    async def refresh_alarms(self, *, collect: bool = False) -> None:
         link = await self._clock_link()
 
         previous = self._records.copy()
@@ -438,11 +448,19 @@ class AvocadoPlusController(FixedRichmatAppController):
             for slot, record in previous.items():
                 if self._records.get(slot) is record:
                     del self._records[slot]
-            if previous:
+            if previous or collect:
                 self._publish_records()
 
         with delivered(refreshed):
             await self._write_on(link, protocol.QUERY["alarms"], self._coordinator.cancel_command)
+        if collect:
+            await self._collect_alarms(link)
+
+    async def _collect_alarms(self, link: _Link) -> None:
+        # No end marker. Wait for every slot or the bounded reply window.
+        self._current_link(link)
+        await self._wait_for_report(link, lambda: len(self._records) == 7)
+        self._keep_alarm_snapshot = True
 
     def validate_alarm(self, alarm: AlarmRequest) -> None:
         if alarm.confirm_slot_overwrite and (not alarm.enabled or not alarm.slot_provided):
@@ -509,6 +527,13 @@ class AvocadoPlusController(FixedRichmatAppController):
         )
         await self._mutate(identity, record.encode(), refresh=True, delete=False)
 
+    async def manage_alarm(self, operation: str, slot: int) -> None:
+        """Read and modify a slot without releasing the receiver in between."""
+        link = self._current_link()
+        await self.change_alarm(operation, await self.prepare_record(slot))
+        if operation == "delete_and_refresh" and not self._coordinator.cancel_command.is_set():
+            await self._collect_alarms(link)
+
     async def change_alarm(self, operation: str, identity: tuple[int, int]) -> None:
         slot = identity[0]
         if self.record_identity(slot) != identity:
@@ -567,4 +592,12 @@ class AvocadoPlusController(FixedRichmatAppController):
             return
         if refresh:
             await cancellable(asyncio.sleep(app.ALARM_REFRESH_S), cancel)
-            await self._write_on(link, protocol.QUERY["alarms"], cancel, track_command_write=False)
+            if delete:
+                # An explicit delete-and-refresh starts a new list. The query
+                # after editing only confirms the record just written.
+                self._current_link(link)
+                await self.refresh_alarms()
+            else:
+                await self._write_on(
+                    link, protocol.QUERY["alarms"], cancel, track_command_write=False
+                )

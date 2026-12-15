@@ -879,6 +879,13 @@ the last also requests an updated list. Confirm each change. If the bed
 disconnected while idle, Home Assistant reconnects and requests the schedule
 before changing it.
 
+If a combined bed connects to one side at a time, choose **Left** or **Right**
+for each change, including `set_alarm`. Home Assistant must read and change
+the slot on the same connection. You can list both sides together. Home
+Assistant collects replies for up to two seconds per side. Each side's
+**Bed alarm status** keeps the last list for display after disconnect.
+Changing a slot requires a fresh report on the new connection.
+
 ```yaml
 action: adjustable_bed.avocado_alarm
 data:

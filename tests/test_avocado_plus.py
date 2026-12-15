@@ -18,7 +18,7 @@ from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.adjustable_bed import const
 from custom_components.adjustable_bed.bed_traits import reads_positions
-from custom_components.adjustable_bed.beds.richmat import avocado_plus, fixed
+from custom_components.adjustable_bed.beds.richmat import avocado_plus, avocado_services, fixed
 from custom_components.adjustable_bed.beds.richmat.avocado_plus import AvocadoPlusController
 from custom_components.adjustable_bed.ble_diagnostics import REDACTED, BLEDiagnosticRunner
 from custom_components.adjustable_bed.button import _button_entities_for
@@ -26,6 +26,8 @@ from custom_components.adjustable_bed.codec import richmat as codec
 from custom_components.adjustable_bed.config_flow import AdjustableBedConfigFlow
 from custom_components.adjustable_bed.coordinator import AdjustableBedCoordinator
 from custom_components.adjustable_bed.detection import detect_bed_type_detailed
+from custom_components.adjustable_bed.paired_coordinator import PairedBedCoordinator
+from custom_components.adjustable_bed.pairing import build_pair_entry_data
 from custom_components.adjustable_bed.profile_id import resolve_profile_id
 from custom_components.adjustable_bed.profiles import avocado_plus as app
 from custom_components.adjustable_bed.select import _select_entities_for
@@ -316,6 +318,149 @@ async def test_raw_capture_hides_private_record_fragments(hass):
                 assert first.data_hex == REDACTED
             assert second.data_hex == REDACTED
             assert third.data_hex == CLOCK.hex()
+
+
+@pytest.fixture
+async def sequential_pair(hass, runtime):
+    left, client, call = runtime
+    data = {**left.entry.data, CONF_ADDRESS: "AA:BB:CC:DD:EE:31", CONF_NAME: "Right"}
+    entry = MockConfigEntry(domain=const.DOMAIN, title="Right", data=data)
+    entry.add_to_hass(hass)
+    right = AdjustableBedCoordinator(hass, entry)
+    await right.async_prime_offline_controller()
+    parent = MockConfigEntry(
+        domain=const.DOMAIN, data=build_pair_entry_data(left.entry.data, data, name="Plus")
+    )
+    parent.add_to_hass(hass)
+    pair = PairedBedCoordinator(
+        hass,
+        parent,
+        {"left": left, "right": right},
+        connection_mode=const.PAIR_CONNECTION_MODE_SEQUENTIAL,
+    )
+    try:
+        yield left, client, call, pair
+    finally:
+        await pair.async_shutdown()
+
+
+@pytest.mark.parametrize("fallback", [False, True])
+async def test_listing_collects_each_sequential_side_without_reusing_it_for_edits(
+    hass, sequential_pair, monkeypatch, fallback
+):
+    left, client, call, pair = sequential_pair
+    right = pair.children["right"]
+    if fallback:
+        pair._connection_mode = const.PAIR_CONNECTION_MODE_AUTO
+        original = avocado_services._preflight_each
+
+        async def fallback_after_check(*args, **kwargs):
+            result = await original(*args, **kwargs)
+            pair._adopt_connection_mode(const.PAIR_CONNECTION_MODE_SEQUENTIAL)
+            return result
+
+        monkeypatch.setattr(avocado_services, "_preflight_each", fallback_after_check)
+    query = bytes.fromhex("6e2008050100009c")
+    emit(client, CLOCK)
+    slots = iter([3, 6])
+
+    async def reply(_tx, frame, **_kwargs):
+        if frame.startswith(bytes.fromhex("6e200d080301")):
+            emit(client, CLOCK)
+        if frame == query:
+            slot = next(slots)
+            record = codec.record_20_len(5, 1, 2, (slot, 0, 7, 30, 88, 1))
+            asyncio.get_running_loop().call_later(0.1, emit, client, record)
+
+    client.write_gatt_char.side_effect = reply
+    with (
+        patch(
+            "custom_components.adjustable_bed.services._resolve_sided_targets",
+            return_value=([(pair, "both")], []),
+        ),
+        virtual_clock(),
+    ):
+        await call("avocado_alarm", operation="list")
+        await call("goto_preset", preset=1)
+    assert frames(client).count(query) == 2
+    for child, slot in ((left, 3), (right, 6)):
+        assert child.last_disconnect_reason == "sequential_switch"
+        sensor = next(
+            s for s in _sensor_entities_for(hass, child) if s.unique_id.endswith("avocado_clock")
+        )
+        assert [r["slot"] for r in sensor.extra_state_attributes["avocado_alarms"]] == [slot]
+    client.write_gatt_char.side_effect = None
+    await left.async_connect()
+    emit(client, CLOCK)
+    with raises_key("avocado_alarm_record"):
+        left.controller.record_identity(3)
+
+
+@pytest.mark.parametrize("during_write", [True, False])
+async def test_sequential_delete_collects_the_refreshed_list(sequential_pair, during_write):
+    left, client, call, pair = sequential_pair
+    stale = codec.record_20_len(5, 1, 2, (4, 0, 7, 30, 88, 1))
+    remaining = codec.record_20_len(5, 1, 2, (6, 0, 7, 30, 88, 1))
+    emit(client, CLOCK + RECORD + stale + remaining)
+
+    async def reply(_tx, frame, **_kwargs):
+        if frame == bytes.fromhex("6e2008050100009c"):
+            if during_write:
+                emit(client, remaining)
+            else:
+                asyncio.get_running_loop().call_later(0.1, emit, client, remaining)
+
+    client.write_gatt_char.side_effect = reply
+    with (
+        patch(
+            "custom_components.adjustable_bed.services._resolve_sided_targets",
+            return_value=([(pair, "left")], []),
+        ),
+        virtual_clock(),
+    ):
+        await call("avocado_alarm", operation="delete_and_refresh", slot=3, confirmed=True)
+    assert [f.hex() for f in frames(client)] == ["6e200805020103a1", "6e2008050100009c"]
+    assert left.last_disconnect_reason == "sequential_switch"
+    assert [r["slot"] for r in left.controller_state[avocado_plus.ALARMS]] == [6]
+
+
+@pytest.mark.parametrize(
+    ("action", "fields", "expected"),
+    [
+        ("avocado_alarm", {"operation": "delete", "confirmed": True}, "6e200805020103a1"),
+        (
+            "avocado_alarm",
+            {"operation": "disable", "confirmed": True},
+            "6e200d0501010300071e5882a4",
+        ),
+        ("set_alarm", {"enabled": False}, "6e200d0501010300071e5882a4"),
+    ],
+)
+async def test_sequential_alarm_uses_one_checked_receiver_session(
+    sequential_pair, action, fields, expected
+):
+    left, client, call, pair = sequential_pair
+    emit(client, CLOCK)
+
+    async def reply(_tx, frame, **_kwargs):
+        if frame == bytes.fromhex("6e2008050100009c"):
+            asyncio.get_running_loop().call_soon(emit, client, RECORD)
+
+    client.write_gatt_char.side_effect = reply
+    with (
+        patch("custom_components.adjustable_bed.services._resolve_sided_targets") as resolve,
+        patch.object(left, "async_connect", AsyncMock(return_value=True)) as connect,
+        patch.object(left, "async_ensure_connected", AsyncMock(return_value=True)),
+    ):
+        resolve.return_value = ([(pair, "both")], [])
+        with raises_key("single_command_target_required"):
+            await call(action, slot=3, **fields)
+        client.write_gatt_char.assert_not_awaited()
+        resolve.return_value = ([(pair, "left")], [])
+        await call(action, side="left", slot=3, **fields)
+        connect.assert_awaited_once()
+        assert [frame.hex() for frame in frames(client)] == ["6e2008050100009c", expected]
+        assert left.last_disconnect_reason == "sequential_switch"
 
 
 async def test_edit_all_six_wake_actions_and_disable_preserves_schedule(runtime):

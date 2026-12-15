@@ -28,6 +28,14 @@ _SMART = {"smart_base", "bedtech_bed_control", "richmat_easy_rest"}
 _CLASSIC = _SMART | {"richmat_classic_apps"}
 _SETTINGS = _SMART | {"aeroflex_bed"}
 _AVOCADO = "avocado_plus"
+_PLUS_WAKE = {
+    "tv": 0x58,
+    "anti_snore": 0x46,
+    "zero_g": 0x45,
+    "lounge": 0x59,
+    "memory_1": 0x2E,
+    "memory_2": 0x2F,
+}
 _JEROME = "jerome_adjustable_base"
 _PURELY = "purely_sleep"
 BED_TYPES = _CLASSIC | {
@@ -365,11 +373,16 @@ class Richmat:
             and len(data) == 13
         ):
             slot, reserved, hour, minute, action, mask = data[6:12]
-            if not 1 <= slot <= 7 or reserved or hour >= 24 or minute >= 60 or action != 0x58:
+            valid_action = action in _PLUS_WAKE.values() if self.app == _AVOCADO else action == 0x58
+            if not 1 <= slot <= 7 or reserved or hour >= 24 or minute >= 60 or not valid_action:
                 raise ValueError("invalid repeat alarm record")
             self.schedule = bytes((slot, reserved, hour, minute, action, mask))
             if self.app == _AVOCADO:
                 notify(self.link.rx, _checked(bytes.fromhex("6e200d050103") + self.schedule))
+        elif self.app == _AVOCADO and len(data) == 8 and data.startswith(bytes.fromhex("6e2008050201")):
+            if self.schedule is None or self.schedule[0] != data[6]:
+                raise ValueError("deleting an unreported repeat alarm")
+            self.schedule = None
         elif self.product in {"JERN", "P4RN"} and data == _LIST:
             if self.schedule:
                 notify(self.link.rx, _checked(bytes.fromhex("6e200d050102") + self.schedule))
@@ -444,7 +457,7 @@ class Richmat:
         )
 
 
-def _alarm(wake: str, *, repeat: bool, enabled: bool) -> Description:
+def _alarm(wake: str, *, repeat: bool, enabled: bool, reuse: bool = False) -> Description:
     return method(
         "configure_alarm",
         {
@@ -454,6 +467,7 @@ def _alarm(wake: str, *, repeat: bool, enabled: bool) -> Description:
                 "minute": 45,
                 "weekdays": [0, 2] if repeat else [],
                 "slot": 1,
+                **({"slot_provided": False} if reuse else {}),
                 "wake_action": wake,
                 "confirm_custom_position": True,
                 "reference_time": "local_start",
@@ -482,6 +496,15 @@ def build(route: Route) -> Recipe | None:
                 observe[key] = ("alarm_acknowledgement",)
             if bed.app == "richmat_classic_apps":
                 observe[key] = ("alarm_capable", "alarm_acknowledged")
+    if bed.app == _AVOCADO:
+        extra["alarm:enable"] = method("manage_alarm", "enable", 1)
+        extra["alarm:disable"] = method("manage_alarm", "disable", 1)
+        for wake in _PLUS_WAKE:
+            if wake != "tv":
+                extra[f"alarm:set:{wake}"] = _alarm(wake, repeat=True, enabled=True)
+        extra["alarm:delete"] = method("manage_alarm", "delete", 1)
+        extra["alarm:reuse"] = _alarm("tv", repeat=True, enabled=True, reuse=True)
+        extra["alarm:delete_and_refresh"] = method("manage_alarm", "delete_and_refresh", 1)
     if bed.lamp and bed.app in _SMART:
         # The last settings query reports the lamp on. A repeated ON must be silent.
         extra["light:already_on"] = method("lights_on")

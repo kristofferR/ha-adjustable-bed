@@ -663,7 +663,22 @@ def test_plus_clock_probe_gestures_and_repeat_alarm(snapshot: wire_store.Snapsho
             ("6e2008050100009c", "6e200d0501020100062d58a1d0"),
         ]
         assert _frames(timeline, "alarm:cancel") == ["6e200d0501010100062d58a0ce"]
-        assert _published(timeline, "avocado_alarms")[-1] == [
+        assert _frames(timeline, "alarm:enable") == ["6e200d0501010100062d58a1cf"]
+        assert _frames(timeline, "alarm:disable") == ["6e200d0501010100062d58a0ce"]
+        for wake, suffix in (
+            ("anti_snore", "46a1bd"), ("zero_g", "45a1bc"), ("lounge", "59a1d0"),
+            ("memory_1", "2ea1a5"), ("memory_2", "2fa1a6"),
+        ):
+            key = f"alarm:set:{wake}"
+            assert _frames(timeline, key) == ["6e200d0501010100062d" + suffix, "6e2008050100009c"]
+            assert len(_replies(timeline, key)) == 2
+        assert _frames(timeline, "alarm:delete") == ["6e2008050201019f"]
+        assert _frames(timeline, "alarm:reuse") == _frames(timeline, "alarm:set")
+        assert _frames(timeline, "alarm:delete_and_refresh") == ["6e2008050201019f", "6e2008050100009c"]
+        assert not _replies(timeline, "alarm:delete_and_refresh")
+        records = _published(timeline, "avocado_alarms")
+        assert records[-1] == []
+        assert [
             {"slot": 1, "hour": 6, "minute": 45, "wake_action": "tv",
              "weekdays": ["monday", "wednesday"], "enabled": False}
-        ]
+        ] in records
