@@ -3088,8 +3088,8 @@ async def _capture(
                 hush_clock and (controller.product[4] or controller.product[10])
             ):
                 time_controls.append("clock")
-            # Fresh S&S profiles can cancel an alarm but have no wake action to set one.
-            alarm = controller.alarm_capability
+            # Linx can only clear slots. Fresh S&S profiles have no wake actions.
+            alarm = None if scenario.bed_type == "linx" else controller.alarm_capability
             # Okimiki inherits GoodVibe but has a separate alarm service.
             if (
                 (alarm and (scenario.bed_type != "silksnow" or alarm.wake_actions))
