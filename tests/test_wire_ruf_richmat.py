@@ -596,6 +596,16 @@ def test_receiver_requires_the_reported_page_and_complete_records() -> None:
     for frame in ("6e200a0103010100b553", "6e200a010301030014b4"):
         with pytest.raises(ValueError, match="Map2"):
             write(frame, 4000)
-    # F2i VER2 RichView Flat has a separate ONCE row in the Bailey report.
+
+
+def test_ver2_receiver_accepts_bailey_2i_flat_early_release_frames() -> None:
+    # F2i VER2 AR000. Early removal sends the queued key once, then END after
+    # 120 ms. HA's direct button instead follows the 100 ms path above.
+    bed, write = _session(_BAILEY_V2)
     write("6e010031a0", 4000)
-    write("6e01006edd", 4107)
+    with pytest.raises(ValueError, match="missing END"):
+        write("6e010031a0", 4080)
+    with pytest.raises(ValueError, match="missing END"):
+        bed.respond("before", "-", b"", 4100, Mock())
+    write("6e01006edd", 4120)
+    bed.respond("before", "-", b"", 4121, Mock())
