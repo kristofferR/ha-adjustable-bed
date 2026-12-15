@@ -12,8 +12,10 @@ from unittest.mock import AsyncMock, MagicMock
 from zoneinfo import ZoneInfo
 
 import pytest
+from bleak.exc import BleakError
 from homeassistant.const import CONF_ADDRESS
 from homeassistant.data_entry_flow import FlowResultType
+from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.util import dt as dt_util
 
 from custom_components.adjustable_bed import const
@@ -117,7 +119,7 @@ def test_literal_codec_vectors(row):
 
 
 @pytest.fixture
-def bed(hass, monkeypatch):
+def bed(hass, monkeypatch, request):
     monkeypatch.setattr(dt_util, "now", lambda: NOW)
     monkeypatch.setattr(dt_util, "utcnow", lambda: NOW.astimezone(UTC))
 
@@ -141,6 +143,7 @@ def bed(hass, monkeypatch):
         fixture.hold_command_connection = nullcontext
         fixture.hass = hass
         controller = await create_controller(fixture, BED, f"ormatek_{index}", client)
+        request.addfinalizer(controller.on_app_state_replaced)
         await controller.async_discover_capabilities()
         return controller, fixture, client
 
@@ -154,6 +157,47 @@ def _bytes(client):
 def _alarm(slot: int, **kwargs) -> AlarmRequest:
     fields = {"hour": 7, "minute": 15, "reference_time": NOW, "enabled": True, "slot": slot}
     return AlarmRequest(**{**fields, **kwargs})
+
+
+def _published(coordinator):
+    return {
+        update.key: update.value
+        for call in coordinator.handle_controller_state_updates.call_args_list
+        for update in call.args
+    }
+
+
+@pytest.mark.parametrize("outcome", ("ready", "vendor_rejected", "disconnected"))
+async def test_service_changed_is_optional_but_vendor_notify_is_required(bed, outcome):
+    c, _, client = await bed(0)
+    changed = SimpleNamespace(uuid=okin_wake.SERVICE_CHANGED, properties=["indicate"])
+    client.services.append(
+        SimpleNamespace(uuid="00001801-0000-1000-8000-00805f9b34fb", characteristics=[changed])
+    )
+    await c.async_discover_capabilities()
+    notify = c._live().notify
+
+    async def subscribe(char, _callback):
+        if outcome == "disconnected" and client.start_notify.await_count == 2:
+            client.is_connected = False
+        if char is changed or outcome == "vendor_rejected":
+            raise BleakError("subscription rejected")
+
+    client.start_notify.side_effect = subscribe
+    with virtual_clock():
+        if outcome == "ready":
+            await c.start_notify()
+            assert c._subscriptions == [notify]
+        else:
+            with pytest.raises(ConnectionError if outcome == "disconnected" else BleakError):
+                await c.start_notify()
+        expected = {"ready": 1, "vendor_rejected": 2, "disconnected": 0}
+        assert [call.args[0] for call in client.start_notify.await_args_list] == [
+            changed,
+            changed,
+            *([notify] * expected[outcome]),
+        ]
+        c.on_disconnect()
 
 
 @pytest.mark.parametrize("row", layouts(), ids=lambda row: str(row["index"]))
@@ -247,6 +291,59 @@ async def test_incremental_pacing(bed, mode, level, expected):
         c.on_disconnect()
 
 
+@pytest.mark.parametrize("expiry_fails", [False, True])
+async def test_failed_massage_stop_keeps_expiry_and_can_be_retried(bed, hass, expiry_fails):
+    c, coordinator, client = await bed(3)
+
+    async def execute(operation, **_kwargs):
+        with pytest.raises(BleakError) if expiry_fails else nullcontext():
+            await operation(c)
+
+    coordinator.async_execute_controller_query = execute
+    with virtual_clock():
+        end = NOW.astimezone(UTC) + timedelta(seconds=1)
+        c._start_countdown(c._live(), app.Massage(), end, 1)
+        client.write_gatt_char.side_effect = BleakError("stop failed")
+        with pytest.raises(BleakError, match="stop failed"):
+            await c.set_massage(False)
+        assert client.write_gatt_char.await_count == 4
+        assert _published(coordinator)[app.MASSAGE_ACTIVE] is None
+        assert _published(coordinator)[app.MASSAGE_END] == end
+
+        if not expiry_fails:
+            client.write_gatt_char.side_effect = None
+        await asyncio.sleep(2.2)
+        await hass.async_block_till_done()
+        assert (
+            _bytes(client)[4:]
+            == (vectors()["massage_off"][0], vectors()["massage_off_sequence"][0]) * 2
+        )
+        if expiry_fails:
+            assert _published(coordinator)[app.MASSAGE_ACTIVE] is None
+            client.write_gatt_char.side_effect = None
+            await c.set_massage(False)
+        assert _published(coordinator)[app.MASSAGE_ACTIVE] is False
+        c.on_disconnect()
+
+
+async def test_interrupted_massage_with_failed_cleanup_stays_unknown_until_stopped(bed):
+    c, coordinator, client = await bed(3)
+    with virtual_clock():
+        client.write_gatt_char.side_effect = [None, *([BleakError("link busy")] * 5)]
+        with pytest.raises(BleakError, match="link busy"):
+            await c.set_massage(True)
+        assert _published(coordinator)[app.MASSAGE_ACTIVE] is None
+        saved = c.persisted_app_state
+        c.on_disconnect()
+        replacement, coordinator, client = await bed(3)
+        replacement.restore_persisted_app_state(saved)
+        assert _published(coordinator)[app.MASSAGE_ACTIVE] is None
+        await replacement.set_massage(False)
+        assert len(_bytes(client)) == 4
+        assert _published(coordinator)[app.MASSAGE_ACTIVE] is False
+        replacement.on_disconnect()
+
+
 async def test_edit_past_time_does_not_clear_an_existing_slot(bed, monkeypatch):
     c, _, client = await bed(3)
     with virtual_clock():
@@ -264,7 +361,15 @@ async def test_edit_past_time_does_not_clear_an_existing_slot(bed, monkeypatch):
 
 @pytest.mark.parametrize(
     "invalidate",
-    ["disable", "edit", "disconnect", "disconnect_during_stop", "edit_during_stop", None],
+    [
+        "disable",
+        "edit",
+        "disconnect",
+        "disconnect_during_stop",
+        "edit_during_stop",
+        "stop_failed",
+        None,
+    ],
 )
 async def test_wake_massage_callback_bound_to_current_program(bed, hass, invalidate):
     c, coordinator, client = await bed(12)
@@ -275,11 +380,14 @@ async def test_wake_massage_callback_bound_to_current_program(bed, hass, invalid
         elif invalidate == "disconnect":
             c.on_disconnect()
         if run_if():
-            await operation(c)
+            with pytest.raises(BleakError) if invalidate == "stop_failed" else nullcontext():
+                await operation(c)
 
     coordinator.async_execute_controller_query = execute
 
     async def invalidate_on_final_write(*_args, **_kwargs):
+        if invalidate == "stop_failed":
+            raise BleakError("stop failed")
         if client.write_gatt_char.await_count == 4:
             if invalidate == "disconnect_during_stop":
                 client.is_connected = False
@@ -301,6 +409,8 @@ async def test_wake_massage_callback_bound_to_current_program(bed, hass, invalid
         else:
             assert c._massage_tick is None
             assert c.persisted_app_state["massage_end"] is None
+            if invalidate == "stop_failed":
+                assert _published(coordinator)[app.MASSAGE_ACTIVE] is None
         c.on_disconnect()
 
 
@@ -321,6 +431,40 @@ async def test_restores_wake_records_without_arming_them(bed):
         assert _bytes(new_client)[0] == bytes.fromhex("0b0d1200000000000000000000")
         assert replacement._timers.keys() == {12}
         replacement.on_disconnect()
+
+
+async def test_enabled_wakes_expire_without_traffic_but_keep_the_saved_time(bed, monkeypatch):
+    c, coordinator, client = await bed(0)
+    with virtual_clock() as clock:
+        start = NOW.replace(minute=14, second=57, microsecond=0)
+        monkeypatch.setattr(
+            dt_util, "utcnow", lambda: start.astimezone(UTC) + timedelta(seconds=clock.elapsed)
+        )
+        monkeypatch.setattr(dt_util, "now", lambda: dt_util.utcnow().astimezone(NOW.tzinfo))
+        await c.configure_alarm(_alarm(1, light=True, reference_time=start))
+        await c.configure_alarm(_alarm(2, minute=30, light=True, reference_time=start))
+        assert _published(coordinator)[app.WAKE_SLOTS] == (1, 2)
+        saved = c.persisted_app_state
+        client.write_gatt_char.reset_mock()
+        c.on_disconnect()
+        await asyncio.sleep(3)
+        assert _published(coordinator)[app.WAKE_COUNT] == 1
+        assert _published(coordinator)[app.WAKE_SLOTS] == (2,)
+        assert {
+            update.key for update in coordinator.handle_controller_state_updates.call_args.args
+        } == {app.WAKE_COUNT, app.WAKE_SLOTS}
+        assert not _bytes(client)
+        c.on_app_state_replaced()
+        replacement, coordinator, client = await bed(0)
+        replacement.restore_persisted_app_state(saved)
+        await replacement.async_on_connect(SimpleNamespace(async_start_notify=AsyncMock()))
+        assert _published(coordinator)[app.WAKE_SLOTS] == (2,)
+        assert not _bytes(client)
+        await replacement.change_wake(1, "enable")
+        assert _published(coordinator)[app.WAKE_SLOTS] == (1, 2)
+        assert _bytes(client)[-1][8:] == vectors()["bed_light"][0][2:] + b"\x00"
+        replacement.on_disconnect()
+        replacement.on_app_state_replaced()
 
 
 async def test_releases_cannot_follow_a_replaced_link(bed):
@@ -357,9 +501,8 @@ def test_wire_capture_admits_every_layout_with_notifications_and_two_instants():
             }
 
 
-async def test_set_alarm_and_saved_wake_actions_use_the_normal_ha_dispatch(hass, bed, monkeypatch):
-    from unittest.mock import AsyncMock
-
+@pytest.fixture
+async def wake_services(hass, bed, monkeypatch):
     from pytest_homeassistant.common import MockConfigEntry
 
     from custom_components.adjustable_bed import services
@@ -400,9 +543,32 @@ async def test_set_alarm_and_saved_wake_actions_use_the_normal_ha_dispatch(hass,
         "wake_action": "memory_2",
         "confirm_custom_position": True,
     }
+    yield coordinator, controller, client, data
+    if not coordinator.is_shutting_down:
+        controller.on_disconnect()
+        coordinator._client = coordinator._controller = None
+        await coordinator.async_shutdown()
+
+
+async def test_set_alarm_and_saved_wake_actions_use_the_normal_ha_dispatch(
+    hass, wake_services, monkeypatch
+):
+    coordinator, controller, client, data = wake_services
     with virtual_clock():
         await hass.services.async_call(const.DOMAIN, "set_alarm", data, blocking=True)
         assert _bytes(client)[-1][8:] == bytes.fromhex("0000200005")
+        original = _bytes(client)
+        client.write_gatt_char.reset_mock()
+        for operation in ("disable", "delete"):
+            with pytest.raises(ServiceValidationError) as error:
+                await hass.services.async_call(
+                    const.DOMAIN,
+                    "ormatek_smartbed_change_wake_up",
+                    {"device_id": "receiver", "slot": 12.9, "operation": operation},
+                    blocking=True,
+                )
+            assert error.value.translation_key == "whole_number_required"
+        assert not _bytes(client)
         controller.on_disconnect()
         coordinator._client = coordinator._controller = None
         assert coordinator.capability_controller is controller
@@ -416,18 +582,63 @@ async def test_set_alarm_and_saved_wake_actions_use_the_normal_ha_dispatch(hass,
         await hass.services.async_call(
             const.DOMAIN,
             "ormatek_smartbed_change_wake_up",
-            {"device_id": "receiver", "slot": 12, "operation": "enable"},
+            {"device_id": "receiver", "slot": 12.0, "operation": "enable"},
             blocking=True,
         )
-        assert _bytes(client)[-1][8:] == bytes.fromhex("0000200005")
+        clear = bytes.fromhex("0b0d1200000000000000000000")
+        assert _bytes(client) == (clear, *original)
+        assert all(frame[2] == 0x12 for frame in original)
+        client.write_gatt_char.reset_mock()
         await hass.services.async_call(
             const.DOMAIN,
             "ormatek_smartbed_change_wake_up",
             {"device_id": "receiver", "slot": 12, "operation": "delete"},
             blocking=True,
         )
-        assert _bytes(client)[-1] == bytes.fromhex("0b0d1200000000000000000000")
-    controller.on_disconnect()
+        assert _bytes(client) == (clear,)
+
+
+@pytest.mark.parametrize("operation", ("edit", "enable"))
+@pytest.mark.parametrize("stop_after,awaiting_ack", ((1, False), (2, False), (2, True)))
+async def test_stop_interrupting_a_wake_service_is_reported(
+    hass, wake_services, operation, stop_after, awaiting_ack
+):
+    coordinator, controller, client, data = wake_services
+    with virtual_clock():
+        await hass.services.async_call(const.DOMAIN, "set_alarm", data, blocking=True)
+        client.write_gatt_char.reset_mock()
+
+        async def stop(*_args, **_kwargs):
+            if client.write_gatt_char.await_count == stop_after:
+                asyncio.get_running_loop().call_later(0.05, coordinator.request_command_cancel)
+                if awaiting_ack:
+                    await asyncio.sleep(0.5)
+
+        client.write_gatt_char.side_effect = stop
+        if operation == "edit":
+            service = "set_alarm"
+        else:
+            service = "ormatek_smartbed_change_wake_up"
+            data = {"device_id": "receiver", "slot": 12, "operation": "enable"}
+        with pytest.raises(HomeAssistantError, match="interrupted"):
+            await hass.services.async_call(const.DOMAIN, service, data, blocking=True)
+        assert not controller.persisted_app_state["wakes"]["12"]["enabled"]
+        writes = _bytes(client)
+        assert writes[0] == writes[-1] == bytes.fromhex("0b0d1200000000000000000000")
+        assert len(writes) == (1 if stop_after == 1 else 3)
+
+
+async def test_unload_retires_the_offline_wake_display(hass, wake_services):
+    coordinator, controller, _, data = wake_services
+    with virtual_clock():
+        await hass.services.async_call(const.DOMAIN, "set_alarm", data, blocking=True)
+        controller.on_disconnect()
+        coordinator._client = coordinator._controller = None
+        expiry = controller._wake_expiry
+        assert expiry is not None
+        await coordinator.async_shutdown()
+        await asyncio.sleep(0)
+        assert expiry.cancelled()
 
 
 def test_discovery_shared_service_is_an_app_choice():
@@ -566,6 +777,69 @@ async def test_slow_clear_restores_the_old_future_wake_program(bed, monkeypatch)
         assert sent[-1][8:] == bytes.fromhex("0000100005")
         saved = c.persisted_app_state["wakes"]["1"]
         assert saved["enabled"] and saved["preset"] == "M1"
+        c.on_disconnect()
+
+
+async def test_set_alarm_and_enable_use_the_second_occurrence_after_clock_rollback(
+    bed, monkeypatch
+):
+    c, _, client = await bed(0)
+    now = datetime(2026, 10, 25, 2, 30, tzinfo=ZoneInfo("Europe/Oslo"))
+    monkeypatch.setattr(dt_util, "now", lambda: now)
+    monkeypatch.setattr(dt_util, "utcnow", lambda: now.astimezone(UTC))
+    with virtual_clock():
+        await c.configure_alarm(_alarm(1, hour=2, reference_time=now, light=True))
+        expected = codec.schedule_step(1, 0, 45 * 60 * 10, 0, 5)
+        assert _bytes(client)[0] == expected
+        await c.change_wake(1, "disable")
+        client.write_gatt_char.reset_mock()
+        await c.change_wake(1, "enable")
+        assert _bytes(client)[0] == expected
+        c.on_disconnect()
+
+
+@pytest.mark.parametrize("level", (1, 2, 3))
+async def test_wake_wave_level_controls_the_first_live_step(bed, hass, monkeypatch, level):
+    c, coordinator, client = await bed(3)
+    start = NOW.replace(minute=14, second=58, microsecond=0)
+
+    async def execute(operation, **_kwargs):
+        await operation(c)
+
+    coordinator.async_execute_controller_query = execute
+    with virtual_clock() as clock:
+        monkeypatch.setattr(
+            dt_util, "utcnow", lambda: start.astimezone(UTC) + timedelta(seconds=clock.elapsed)
+        )
+        monkeypatch.setattr(dt_util, "now", lambda: dt_util.utcnow().astimezone(NOW.tzinfo))
+        await c.configure_alarm(
+            _alarm(
+                1, reference_time=start, massage=True, massage_zone="wave", massage_intensity=level
+            )
+        )
+        assert len(_bytes(client)) == 5
+        assert _bytes(client)[-1][8:] == vectors()["massage_wave"][0][2:] + b"\x00"
+        await asyncio.sleep(2.4)
+        await hass.async_block_till_done()
+        assert _published(coordinator)[app.WAKE_SLOTS] == ()
+        assert _published(coordinator)[app.MASSAGE_LEVEL] == str(level)
+        client.write_gatt_char.reset_mock()
+        await c.step_massage()
+        if level == 1:
+            assert _published(coordinator)[app.MASSAGE_ACTIVE] is False
+            assert (
+                _bytes(client)
+                == (vectors()["massage_off"][0], vectors()["massage_off_sequence"][0]) * 2
+            )
+        else:
+            assert _published(coordinator)[app.MASSAGE_LEVEL] == str(level - 1)
+            # The first one-second tick has not yet reduced the 600-second timer.
+            assert _bytes(client) == (
+                ZERO,
+                vectors()["massage_timer_kick"][0],
+                ZERO,
+                vectors()["massage_wave"][0],
+            )
         c.on_disconnect()
 
 

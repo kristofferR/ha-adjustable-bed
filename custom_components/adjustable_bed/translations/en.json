@@ -20243,6 +20243,9 @@
     "ormatek_smartbed_wake_passed": {
       "message": "The selected wake-up time has passed or is too close to change."
     },
+    "ormatek_smartbed_wake_interrupted": {
+      "message": "Wake-up programming was interrupted. Check the saved slot before trying again."
+    },
     "ormatek_smartbed_wake_time": {
       "message": "Choose a quarter-hour within the next 24 hours."
     }

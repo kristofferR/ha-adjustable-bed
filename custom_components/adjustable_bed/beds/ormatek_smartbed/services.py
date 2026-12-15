@@ -11,7 +11,7 @@ from ...profiles.ormatek_smartbed import WAKE_SLOTS
 
 
 def register_services(hass: HomeAssistant) -> None:
-    from ...services import DEVICE_IDS, _call_targets, _preflight_and_execute
+    from ...services import DEVICE_IDS, _call_targets, _preflight_and_execute, _whole_number
 
     async def change_wake_up(call: ServiceCall) -> None:
         await async_import_modules(call.hass, "beds.ormatek_smartbed.controller")
@@ -35,7 +35,7 @@ def register_services(hass: HomeAssistant) -> None:
         schema=vol.Schema(
             {
                 vol.Required("device_id"): DEVICE_IDS,
-                vol.Required("slot"): vol.All(vol.Coerce(int), vol.Range(min=1, max=WAKE_SLOTS)),
+                vol.Required("slot"): vol.All(_whole_number, vol.Range(min=1, max=WAKE_SLOTS)),
                 vol.Required("operation"): vol.In(("enable", "disable", "delete")),
             }
         ),

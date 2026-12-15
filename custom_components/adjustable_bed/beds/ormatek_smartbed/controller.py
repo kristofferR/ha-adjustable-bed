@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 from collections.abc import Awaitable, Callable, Mapping
+from contextvars import Context
 from dataclasses import asdict, dataclass, replace
 from datetime import UTC, datetime, timedelta
 from functools import partial
@@ -18,8 +19,8 @@ from ...card import CARD_MASSAGE, CARD_PRESETS, memory_card
 from ...codec import okin_nframe as codec
 from ...command_scheduler import copy_context_without_command, note_frame_skipped
 from ...const import CONF_PROTOCOL_VARIANT
-from ...controller_state import StateKey
-from ...errors import invalid
+from ...controller_state import StateKey, StateUpdate
+from ...errors import failed, invalid
 from ...profiles import ormatek_smartbed as p
 from ...profiles.okin_wake import MASSAGE_KEYS
 from ...state_keys import MASSAGE_TIMER_MINUTES
@@ -53,7 +54,7 @@ if TYPE_CHECKING:
     from ..lifecycle import ControllerSession
 
 MASSAGE_END: Final = StateKey[datetime | None]("ormatek_smartbed_massage_end")
-MASSAGE_ACTIVE: Final = StateKey[bool]("ormatek_smartbed_massage_active")
+MASSAGE_ACTIVE: Final = StateKey[bool | None]("ormatek_smartbed_massage_active")
 MASSAGE_MODE: Final = StateKey[str | None]("ormatek_smartbed_massage_mode")
 MASSAGE_LEVEL: Final = StateKey[str | None]("ormatek_smartbed_massage_level")
 WAKE_COUNT: Final = StateKey[int]("ormatek_smartbed_wake_count")
@@ -163,12 +164,15 @@ class OrmatekSmartBedController(OkinWakeController):
         self.profile = p.PROFILES[f"ormatek_{index}"]
         self._massage = Massage()
         self._massage_end: datetime | None = None
+        self._massage_stop_failed = False
         self._massage_remaining = 0
         self._massage_tick: asyncio.TimerHandle | None = None
         self._wakes: dict[int, Wake] = {}
+        self._wake_expiry: asyncio.TimerHandle | None = None
         self._timers: dict[int | str, asyncio.TimerHandle] = {}
 
     session_changed_message = "OrmatekSmartBed BLE session changed"
+    service_changed_optional = True
 
     def _vendor_roles(self, client: BleakClient) -> dict[str, BleakGATTCharacteristic]:
         return {
@@ -485,7 +489,7 @@ class OrmatekSmartBedController(OkinWakeController):
             await self.massage_off()
 
     async def massage_toggle(self) -> None:
-        await self.set_massage(self._massage_end is None)
+        await self.set_massage(not self._massage_stop_failed and self._massage_end is None)
 
     async def massage_off(self) -> None:
         if not self.remote.massage:
@@ -511,7 +515,7 @@ class OrmatekSmartBedController(OkinWakeController):
         link, cancel = self._live(), self._coordinator.cancel_command
         clock = asyncio.get_running_loop().time
         first_tick = clock() + 1
-        self._cancel_massage_countdown()
+        # Keep an existing expiry until the new sequence or its cleanup succeeds.
         full = remaining % 600 == 0
         words = settings.words(full=full)
         complete = False
@@ -527,6 +531,7 @@ class OrmatekSmartBedController(OkinWakeController):
                 and not cancel.is_set()
             )
             if complete:
+                self._massage_stop_failed = False
                 self._start_countdown(
                     link, settings, end, remaining, max(0.0, first_tick - clock())
                 )
@@ -537,12 +542,17 @@ class OrmatekSmartBedController(OkinWakeController):
     async def _stop_massage(self, link: _Link) -> None:
         try:
             await self._massage_stop(link)
-        finally:
+        except Exception, asyncio.CancelledError:
             if self._link is link:
-                self._reset_massage()
+                self._massage_stop_failed = True
+                self._publish()
+            raise
+        if self._link is link:
+            self._reset_massage()
 
     def _reset_massage(self) -> None:
         self._cancel_massage_countdown()
+        self._massage_stop_failed = False
         self._massage = Massage()
         self._massage_end = None
         self._massage_remaining = 0
@@ -584,6 +594,8 @@ class OrmatekSmartBedController(OkinWakeController):
         remaining = ceil((end - dt_util.utcnow()).total_seconds())
         if remaining > 0:
             self._start_countdown(link, settings, end, remaining)
+        elif self._massage_stop_failed:
+            self._publish()
         else:
             self._reset_massage()
 
@@ -596,6 +608,8 @@ class OrmatekSmartBedController(OkinWakeController):
             light=remote.light,
             massage=remote.wake_massage,
             massage_intensities=3 if remote.wake_massage else 0,
+            # Wave sends one pulse at every level. The editor saves the level
+            # for the first live intensity step after the wake-up handoff.
             massage_zone_default_intensities=(("wave", 3),) if remote.wake_massage else (),
             massage_durations=p.MASSAGE_DURATIONS if remote.wake_massage else (),
             massage_zones=p.MASSAGE_MODES if remote.wake_massage else (),
@@ -671,6 +685,18 @@ class OrmatekSmartBedController(OkinWakeController):
     async def _program_wake(self, slot: int, wake: Wake) -> None:
         self._validate_wake(slot, wake)
         link, cancel = self._live(), self._coordinator.cancel_command
+        try:
+            await self._replace_wake(link, slot, wake, cancel)
+        except asyncio.CancelledError as error:
+            # The scheduler can cancel the task during a write or signal the
+            # event between frames. Either way the service did not finish.
+            if not cancel.is_set():
+                raise
+            raise failed("ormatek_smartbed_wake_interrupted") from error
+
+    async def _replace_wake(
+        self, link: _Link, slot: int, wake: Wake, cancel: asyncio.Event
+    ) -> None:
         admit = ALARM_WRITE_ADMISSION.get()
         previous = self._wakes.get(slot)
         cleared: Wake | None = None
@@ -692,13 +718,13 @@ class OrmatekSmartBedController(OkinWakeController):
             if not await self._write(
                 link, codec.schedule_step(slot, 0, 0, 0, 0), cancel, admit=admit_edit
             ):
-                return
+                raise asyncio.CancelledError
             cleared = previous
             self._cancel_timer(slot)
             self._wakes[slot] = replace(previous, enabled=False)
             self._publish()
             if await _pause(max(0.0, next_write - clock()), cancel):
-                return
+                raise asyncio.CancelledError
 
         try:
             await self._send_wake_program(link, slot, wake, cancel, admit)
@@ -765,6 +791,8 @@ class OrmatekSmartBedController(OkinWakeController):
         finally:
             if sampled is not None and not complete and self._link is link:
                 await self._write(link, codec.schedule_step(slot, 0, 0, 0, 0), asyncio.Event())
+        if not complete:
+            raise asyncio.CancelledError
 
     def _arm_wake(self, slot: int, wake: Wake, link: _Link, due: datetime) -> None:
         def current() -> bool:
@@ -880,6 +908,7 @@ class OrmatekSmartBedController(OkinWakeController):
         return {
             "massage": asdict(self._massage),
             "massage_end": self._massage_end.isoformat() if self._massage_end else None,
+            "massage_stop_failed": self._massage_stop_failed,
             "wakes": {
                 str(slot): {**asdict(wake), "target": wake.target.isoformat()}
                 for slot, wake in self._wakes.items()
@@ -892,6 +921,9 @@ class OrmatekSmartBedController(OkinWakeController):
         if not isinstance(settings, dict) or not isinstance(wakes, dict):
             raise ValueError("Invalid saved OrmatekSmartBed settings")
         massage = Massage(**settings)
+        stop_failed = state.get("massage_stop_failed", False)
+        if not isinstance(stop_failed, bool):
+            raise ValueError("Invalid saved massage stop state")
         raw_end = state.get("massage_end")
         if raw_end is not None and not isinstance(raw_end, str):
             raise ValueError("Invalid saved massage end time")
@@ -923,23 +955,50 @@ class OrmatekSmartBedController(OkinWakeController):
                 raise ValueError("Invalid saved wake-up") from None
             restored[int(key)] = wake
         self._massage, self._massage_end, self._wakes = massage, end, restored
+        self._massage_stop_failed = stop_failed
         self._publish()
 
     def on_app_state_replaced(self) -> None:
+        self._cancel_wake_expiry()
         self._cancel_massage_countdown()
         for key in tuple(self._timers):
             self._cancel_timer(key)
 
+    def _cancel_wake_expiry(self) -> None:
+        if self._wake_expiry is not None:
+            self._wake_expiry.cancel()
+            self._wake_expiry = None
+
+    def _wake_updates(self) -> tuple[StateUpdate, StateUpdate]:
+        # Expiry only changes the display. A massage handoff can still be due
+        # after the target, and re-enabling needs the saved wall time.
+        self._cancel_wake_expiry()
+        now = dt_util.utcnow().timestamp()
+        enabled = tuple(
+            sorted(
+                slot
+                for slot, wake in self._wakes.items()
+                if wake.enabled and wake.target.timestamp() > now
+            )
+        )
+        if enabled:
+            first = min(self._wakes[slot].target.timestamp() for slot in enabled)
+            self._wake_expiry = asyncio.get_running_loop().call_later(
+                first - now, self._expire_wakes, context=Context()
+            )
+        return WAKE_COUNT(len(enabled)), WAKE_SLOTS(enabled)
+
+    def _expire_wakes(self) -> None:
+        self.forward_controller_state_updates(*self._wake_updates())
+
     def _publish(self) -> None:
-        enabled = tuple(sorted(slot for slot, wake in self._wakes.items() if wake.enabled))
         self.forward_controller_state_updates(
             MASSAGE_MODE(self._massage.mode),
             MASSAGE_LEVEL(str(self._massage.level)),
             MASSAGE_TIMER_MINUTES(self._massage.duration),
             MASSAGE_END(self._massage_end),
-            MASSAGE_ACTIVE(self._massage_end is not None),
-            WAKE_COUNT(len(enabled)),
-            WAKE_SLOTS(enabled),
+            MASSAGE_ACTIVE(None if self._massage_stop_failed else self._massage_end is not None),
+            *self._wake_updates(),
         )
 
 
@@ -972,9 +1031,13 @@ def wake_occurrence(alarm: AlarmRequest) -> datetime:
         hour=alarm.hour, minute=alarm.minute, second=0, microsecond=0, tzinfo=UTC
     )
     today = resolve(wall)
-    return (
-        today if today.timestamp() >= reference.timestamp() else resolve(wall + timedelta(days=1))
-    )
+    # Keep Dart's spring gap normalization, then consider both occurrences
+    # of a repeated local time before advancing to the next day.
+    for fold in (0, 1):
+        candidate = today.replace(fold=fold)
+        if candidate.timestamp() >= reference.timestamp():
+            return candidate
+    return resolve(wall + timedelta(days=1))
 
 
 def _ormatek(controller: BedController) -> OrmatekSmartBedController:

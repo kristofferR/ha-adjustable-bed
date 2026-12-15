@@ -121,6 +121,7 @@ class OkinWakeController(OkinHandleController):
     """Bind writes and release cleanup to the session that admitted a gesture."""
 
     session_changed_message = "Okin BLE session changed"
+    service_changed_optional = False
 
     def __init__(self, coordinator: AdjustableBedCoordinator) -> None:
         super().__init__(coordinator)
@@ -249,6 +250,12 @@ class OkinWakeController(OkinHandleController):
                     break
                 except BleakError:
                     if attempt:
+                        if char is link.changed and self.service_changed_optional:
+                            self._live(link)
+                            _LOGGER.debug(
+                                "Optional Service Changed subscription failed", exc_info=True
+                            )
+                            break
                         raise
                     await asyncio.sleep(1)
 

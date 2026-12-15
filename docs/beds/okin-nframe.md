@@ -390,21 +390,21 @@ are unchanged.
 | Comfort Enhancement 3 remote 12 | 100 ms | entry pulse count; until release with a renewable hold | 2 STOP at 100 ms, 200 ms after the last write |
 | Comfort Enhancement 3 remote 13 | 100 ms | entry pulse count; until release with a renewable hold | 2 STOP at 100 ms, 200 ms after the last write |
 | Comfort Enhancement 3 remote 14 | 100 ms | entry pulse count; until release with a renewable hold | 2 STOP at 100 ms, 200 ms after the last write |
-| OrmatekSmartBed remote 1 | 100 ms | entry pulse count; until release with a renewable hold | 2 STOP at 100 ms, 200 ms after the last write |
-| OrmatekSmartBed remote 2 | 100 ms | entry pulse count; until release with a renewable hold | 2 STOP at 100 ms, 200 ms after the last write |
-| OrmatekSmartBed remote 3 | 100 ms | entry pulse count; until release with a renewable hold | 2 STOP at 100 ms, 200 ms after the last write |
-| OrmatekSmartBed remote 4 | 100 ms | entry pulse count; until release with a renewable hold | 2 STOP at 100 ms, 200 ms after the last write |
-| OrmatekSmartBed remote 5 | 100 ms | entry pulse count; until release with a renewable hold | 2 STOP at 100 ms, 200 ms after the last write |
-| OrmatekSmartBed remote 6 | 100 ms | entry pulse count; until release with a renewable hold | 2 STOP at 100 ms, 200 ms after the last write |
-| OrmatekSmartBed remote 7 | 100 ms | entry pulse count; until release with a renewable hold | 2 STOP at 100 ms, 200 ms after the last write |
-| OrmatekSmartBed remote 8 | 100 ms | entry pulse count; until release with a renewable hold | 2 STOP at 100 ms, 200 ms after the last write |
-| OrmatekSmartBed remote 9 | 100 ms | entry pulse count; until release with a renewable hold | 2 STOP at 100 ms, 200 ms after the last write |
-| OrmatekSmartBed remote 10 | 100 ms | entry pulse count; until release with a renewable hold | 2 STOP at 100 ms, 200 ms after the last write |
-| OrmatekSmartBed remote 11 | 100 ms | entry pulse count; until release with a renewable hold | 2 STOP at 100 ms, 200 ms after the last write |
-| OrmatekSmartBed remote 12 | 100 ms | entry pulse count; until release with a renewable hold | 2 STOP at 100 ms, 200 ms after the last write |
-| OrmatekSmartBed remote 13 | 100 ms | entry pulse count; until release with a renewable hold | 2 STOP at 100 ms, 200 ms after the last write |
-| OrmatekSmartBed remote 14 | 100 ms | entry pulse count; until release with a renewable hold | 2 STOP at 100 ms, 200 ms after the last write |
-| OrmatekSmartBed remote 15 | 100 ms | entry pulse count; until release with a renewable hold | 2 STOP at 100 ms, 200 ms after the last write |
+| OrmatekSmartBed remote 1 | 100 ms | entry pulse count; until release with a renewable hold | 2 STOP 100 ms apart, first 200 ms after the hold ends |
+| OrmatekSmartBed remote 2 | 100 ms | entry pulse count; until release with a renewable hold | 2 STOP 100 ms apart, first 200 ms after the hold ends |
+| OrmatekSmartBed remote 3 | 100 ms | entry pulse count; until release with a renewable hold | 2 STOP 100 ms apart, first 200 ms after the hold ends |
+| OrmatekSmartBed remote 4 | 100 ms | entry pulse count; until release with a renewable hold | 2 STOP 100 ms apart, first 200 ms after the hold ends |
+| OrmatekSmartBed remote 5 | 100 ms | entry pulse count; until release with a renewable hold | 2 STOP 100 ms apart, first 200 ms after the hold ends |
+| OrmatekSmartBed remote 6 | 100 ms | entry pulse count; until release with a renewable hold | 2 STOP 100 ms apart, first 200 ms after the hold ends |
+| OrmatekSmartBed remote 7 | 100 ms | entry pulse count; until release with a renewable hold | 2 STOP 100 ms apart, first 200 ms after the hold ends |
+| OrmatekSmartBed remote 8 | 100 ms | entry pulse count; until release with a renewable hold | 2 STOP 100 ms apart, first 200 ms after the hold ends |
+| OrmatekSmartBed remote 9 | 100 ms | entry pulse count; until release with a renewable hold | 2 STOP 100 ms apart, first 200 ms after the hold ends |
+| OrmatekSmartBed remote 10 | 100 ms | entry pulse count; until release with a renewable hold | 2 STOP 100 ms apart, first 200 ms after the hold ends |
+| OrmatekSmartBed remote 11 | 100 ms | entry pulse count; until release with a renewable hold | 2 STOP 100 ms apart, first 200 ms after the hold ends |
+| OrmatekSmartBed remote 12 | 100 ms | entry pulse count; until release with a renewable hold | 2 STOP 100 ms apart, first 200 ms after the hold ends |
+| OrmatekSmartBed remote 13 | 100 ms | entry pulse count; until release with a renewable hold | 2 STOP 100 ms apart, first 200 ms after the hold ends |
+| OrmatekSmartBed remote 14 | 100 ms | entry pulse count; until release with a renewable hold | 2 STOP 100 ms apart, first 200 ms after the hold ends |
+| OrmatekSmartBed remote 15 | 100 ms | entry pulse count; until release with a renewable hold | 2 STOP 100 ms apart, first 200 ms after the hold ends |
 | Okimat handset table | entry pulse delay | entry pulse count | 1 STOP |
 | DewertOkin | entry pulse delay | entry pulse count | 1 STOP |
 | OKIN Smart Remote RF ECO BT stair lift | 100 ms | entry pulse count | none (refresh ends) |
@@ -481,21 +481,21 @@ Entry pulse settings are the configured motor pulse count and delay.
 | Comfort Enhancement 3 remote 12 | once, 2 STOP | once, 2 STOP | n/a | n/a | once, no STOP | n/a |
 | Comfort Enhancement 3 remote 13 | once, 2 STOP | once, 2 STOP | n/a | n/a | once, no STOP | n/a |
 | Comfort Enhancement 3 remote 14 | once, 2 STOP | once, 2 STOP | n/a | n/a | once, no STOP | n/a |
-| OrmatekSmartBed remote 1 | once, 2 STOP | once, 2 STOP | n/a | n/a | once, no STOP | n/a |
-| OrmatekSmartBed remote 2 | once, 2 STOP | once, 2 STOP | n/a | n/a | n/a | n/a |
-| OrmatekSmartBed remote 3 | once, 2 STOP | once, 2 STOP | n/a | n/a | once, no STOP | n/a |
-| OrmatekSmartBed remote 4 | once, 2 STOP | once, 2 STOP | n/a | n/a | once, no STOP | n/a |
-| OrmatekSmartBed remote 5 | once, 2 STOP | once, 2 STOP | n/a | n/a | once, no STOP | n/a |
-| OrmatekSmartBed remote 6 | once, 2 STOP | once, 2 STOP | n/a | n/a | once, no STOP | n/a |
-| OrmatekSmartBed remote 7 | once, 2 STOP | once, 2 STOP | n/a | n/a | once, no STOP | n/a |
-| OrmatekSmartBed remote 8 | once, 2 STOP | once, 2 STOP | n/a | n/a | once, no STOP | n/a |
-| OrmatekSmartBed remote 9 | once, 2 STOP | once, 2 STOP | n/a | n/a | once, no STOP | n/a |
-| OrmatekSmartBed remote 10 | once, 2 STOP | once, 2 STOP | n/a | n/a | once, no STOP | n/a |
-| OrmatekSmartBed remote 11 | once, 2 STOP | once, 2 STOP | n/a | n/a | once, no STOP | n/a |
-| OrmatekSmartBed remote 12 | once, 2 STOP | once, 2 STOP | n/a | n/a | once, no STOP | n/a |
-| OrmatekSmartBed remote 13 | once, 2 STOP | once, 2 STOP | n/a | n/a | once, no STOP | n/a |
-| OrmatekSmartBed remote 14 | once, 2 STOP | once, 2 STOP | n/a | n/a | once, no STOP | n/a |
-| OrmatekSmartBed remote 15 | once, 2 STOP | once, 2 STOP | n/a | n/a | once, no STOP | n/a |
+| OrmatekSmartBed remote 1 | once, 2 STOP | once, 2 STOP | 40 arm, 3 slot writes | n/a | Light once, 2 STOP | n/a |
+| OrmatekSmartBed remote 2 | once, 2 STOP | n/a | n/a | n/a | n/a | n/a |
+| OrmatekSmartBed remote 3 | once, 2 STOP | once, 2 STOP | 40 arm, 3 slot writes | n/a | Light once, 2 STOP | n/a |
+| OrmatekSmartBed remote 4 | once, 2 STOP | once, 2 STOP | 40 arm, 3 slot writes | n/a | Light once, 2 STOP / [massage sequence](#ormatek-smartbed-timing) | n/a |
+| OrmatekSmartBed remote 5 | once, 2 STOP | once, 2 STOP | 40 arm, 3 slot writes | n/a | Light once, 2 STOP / [massage sequence](#ormatek-smartbed-timing) | n/a |
+| OrmatekSmartBed remote 6 | once, 2 STOP | once, 2 STOP | 40 arm, 3 slot writes | n/a | Light once, 2 STOP / [massage sequence](#ormatek-smartbed-timing) | n/a |
+| OrmatekSmartBed remote 7 | once, 2 STOP | once, 2 STOP | 40 arm, 3 slot writes | n/a | Light once, 2 STOP / [massage sequence](#ormatek-smartbed-timing) | n/a |
+| OrmatekSmartBed remote 8 | once, 2 STOP | once, 2 STOP | 40 arm, 3 slot writes | n/a | Light once, 2 STOP | n/a |
+| OrmatekSmartBed remote 9 | once, 2 STOP | once, 2 STOP | 40 arm, 3 slot writes | n/a | Light once, 2 STOP / [massage sequence](#ormatek-smartbed-timing) | n/a |
+| OrmatekSmartBed remote 10 | once, 2 STOP | once, 2 STOP | 40 arm, 3 slot writes | n/a | Light once, 2 STOP / [massage sequence](#ormatek-smartbed-timing) | n/a |
+| OrmatekSmartBed remote 11 | once, 2 STOP | once, 2 STOP | 40 arm, 3 slot writes | n/a | Light once, 2 STOP / [massage sequence](#ormatek-smartbed-timing) | n/a |
+| OrmatekSmartBed remote 12 | once, 2 STOP | once, 2 STOP | 40 arm, 3 slot writes | n/a | Light once, 2 STOP | n/a |
+| OrmatekSmartBed remote 13 | once, 2 STOP | once, 2 STOP | 40 arm, 3 slot writes | n/a | Light once, 2 STOP | n/a |
+| OrmatekSmartBed remote 14 | once, 2 STOP | once, 2 STOP | 40 arm, 3 slot writes | n/a | Light once, 2 STOP / [massage sequence](#ormatek-smartbed-timing) | n/a |
+| OrmatekSmartBed remote 15 | once, 2 STOP | once, 2 STOP | 40 arm, 3 slot writes | n/a | Light once, 2 STOP / [massage sequence](#ormatek-smartbed-timing) | n/a |
 | Okimat handset table | 100 × 300 ms, 1 STOP | 100 × 300 ms, 1 STOP | 10 × 200 ms, no STOP (or the handset's hold) | 60 × 100 ms, 1 STOP | once, no STOP | n/a |
 | DewertOkin | 100 × 300 ms, 1 STOP | 100 × 300 ms, 1 STOP | n/a | n/a | once, no STOP | n/a |
 | OKIN Smart Remote RF ECO BT stair lift | n/a | n/a | n/a | n/a | n/a | n/a |
@@ -7690,8 +7690,6 @@ each Bluetooth receiver as its own bed.
 The bed must expose writable 1525 and notifying or indicating 1625 under the
 62741523 vendor service. The integration writes with response, subscribes to
 1625, and reads optional model and firmware information on the current link.
-Notifications are available through BLE diagnostics. The bed supplies no
-position or control state on this route.
 
 #### Controls
 
@@ -7705,7 +7703,8 @@ Choose a massage mode and duration while massage is stopped. The massage switch
 starts or stops it. **Step massage intensity** increases Head, Feet or Head and
 feet, and lowers Wave while active. Another step at the last level stops
 massage. Flat clears the local countdown. The level and end time show
-integration state. Remote 13 offers scheduled massage only.
+integration state. If a stop fails, the switch shows an unknown state and
+you can retry turning it off. Remote 13 offers scheduled massage only.
 
 <!-- generated:ormatek-smartbed-controls -->
 <!-- Generated by scripts/generate_codec_docs.py from the codec and profile data. Edit those, not this block. -->
@@ -7765,31 +7764,56 @@ integration state. Remote 13 offers scheduled massage only.
 | Lumbar down | `0x00000020` | OrmatekSmartBed remote 5 | `04 02 00 00 00 20` |
 | `tilt` | `0x00000090` | OrmatekSmartBed remote 7 | `04 02 00 00 00 90` |
 | STOP / release | `0x00000000` | all | `04 02 00 00 00 00` |
+<!-- /generated -->
+
+<a id="ormatek-smartbed-timing"></a>
+
+#### Timing
+
+<!-- generated:ormatek-smartbed-timing -->
+<!-- Generated by scripts/generate_codec_docs.py from the codec and profile data. Edit those, not this block. -->
 
 | Operation | Timing |
 |---|---|
 | Held control | Immediate, then every 100 ms |
-| Release | STOP at +200 ms and +300 ms |
-| Save position | 40 arm frames at 100 ms intervals, then three memory frames |
-| Live massage setup and steps | 200 ms between submissions |
+| Release or cancellation | STOP 200 ms and 300 ms after the hold ends |
+| Preset, recall or light tap | One write, then STOP at +200 ms and +300 ms |
+| Save position | 40 arm frames then three memory frames, all 100 ms apart |
+| Live massage setup and steps | Zero and action frames 200 ms apart |
+| Stop massage | Direct off and scheduled off together, repeated after 100 ms |
 | Wake-up frame | 100 ms between submissions |
 <!-- /generated -->
 
-#### Wake-ups
+#### Notifications
+
+The integration tries Service Changed (2A05) first when available. If the
+receiver rejects that subscription, setup continues on the same connection.
+The vendor subscription (1625) must succeed. BLE diagnostics show the received
+data. This route reports no position or control state.
+
+#### Services
 
 Use [Set alarm](../SERVICES.md#set_alarm) with a quarter-hour in the next 24
 hours and a slot from 1 to 99. The wake-up positions and massage choices follow
 the editor. For example, remote 2 can schedule both memories and has no
 immediate memory buttons. Confirm scheduled memory movement with
 `confirm_custom_position`. Use [Change saved wake-up](../SERVICES.md#ormatek_smartbed_change_wake_up)
-to enable, disable or remove a saved program.
+to enable, disable or remove a saved program. When the time passes, the slot
+leaves **Enabled wake-ups** and keeps its settings for reuse.
+
+Scheduled Wave defaults to level 3. The bed receives one Wave command for
+every level. The selected level sets the starting point for **Step massage
+intensity** after the local handoff. Levels 3 and 2 step down, and level 1
+turns massage off.
 
 Wake programs use the shared 13-byte scheduler frame. Step zero contains the
 delay in tenths of a second, rounded down to whole seconds. Each effect is
 preceded by a separator. Massage comes first, followed by light and position.
 Only positions carry a nonzero hold on their effect frame. Editing clears the
-selected slot before programming its replacement. Disabling and deleting send
-the same zeroed slot frame. Home Assistant retains wake-ups locally for
+selected slot before programming its replacement. If Stop interrupts the
+replacement, the action reports an error and the cleared slot stays disabled.
+Disabling and deleting send the same zeroed slot frame. Home Assistant
+retains wake-ups locally for
 re-enabling at the originally requested local time. Reconnect leaves the
 stored wake programs on the bed alone. The local wake-massage handoff runs
 only while its original Bluetooth session is still connected.

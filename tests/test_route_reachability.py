@@ -349,6 +349,7 @@ def ormatek_smartbed_cases() -> Iterator[Case]:
 def _ormatek_massage_modes(controller: Any) -> Iterator[Operation]:
     select, = controller.controller_select_specs
     switch, = controller.controller_switch_specs
+    assert set(select.options) == {"head", "feet", "both", "wave"}
 
     for mode in select.options:
         async def run(mode: str = mode) -> None:
@@ -398,6 +399,8 @@ async def unreached(case: Case) -> tuple[list[str], list[str]]:
 @pytest.mark.parametrize("case", cases(), ids=lambda case: case.id)
 def test_every_table_row_reaches_the_wire(case: Case) -> None:
     missing, failures = asyncio.run(unreached(case))
+    mode_failures = [failure for failure in failures if failure.startswith("massage_mode:")]
+    assert not mode_failures, f"{case.id}: {', '.join(mode_failures)}"
     assert not missing, (
         f"{case.id}: no entity or action sends these rows the table gives this model: "
         f"{', '.join(missing)}. Operations that failed: {', '.join(failures) or 'none'}"

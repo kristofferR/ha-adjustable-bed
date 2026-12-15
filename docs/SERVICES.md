@@ -2614,6 +2614,11 @@ next occurrence of the saved local time. `disable` clears the bed slot and keeps
 the configuration. `delete` clears the slot and removes the saved configuration.
 Use [Set alarm](#set_alarm) to add or edit a wake-up.
 
+For Wave, `massage_intensity` sets the level used by the live controls after
+the wake-up. All three levels schedule a single Wave command. The default
+is 3. After the handoff, **Step massage intensity** steps down from 3 to 2
+to 1, then turns massage off.
+
 ```yaml
 action: adjustable_bed.ormatek_smartbed_change_wake_up
 data:

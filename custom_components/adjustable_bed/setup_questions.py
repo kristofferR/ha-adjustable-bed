@@ -942,7 +942,7 @@ def _apex_derive(data: Mapping[str, Any]) -> Mapping[str, Any]:
 
 def _ormatek_smartbed_errors(data: Mapping[str, Any]) -> dict[str, str]:
     variant = data.get(CONF_PROTOCOL_VARIANT)
-    if variant not in ormatek_smartbed.CHOICES:
+    if variant not in ormatek_smartbed.CHOICES_WITH_CODE:
         return {CONF_PROTOCOL_VARIANT: "apex_remote_required"}
     try:
         ormatek_smartbed.resolve(variant, data.get(ormatek_smartbed.REMOTE_CODE, ""))
@@ -6490,7 +6490,7 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
         owns={CONF_MOTOR_COUNT: 2, CONF_HAS_MASSAGE: SET_BY_PROFILE,
               CONF_DISABLE_ANGLE_SENSING: True, CONF_MOTOR_PULSE_DELAY_MS: 100},
         questions=(
-            Question(CONF_PROTOCOL_VARIANT, ormatek_smartbed.CHOICES, REQUIRED),
+            Question(CONF_PROTOCOL_VARIANT, ormatek_smartbed.CHOICES_WITH_CODE, REQUIRED),
             Question(ormatek_smartbed.REMOTE_CODE, default="", text=True,
                      when={"field": CONF_PROTOCOL_VARIANT, "operator": ConditionOperator.EQ,
                            "value": ormatek_smartbed.CODE_ENTRY}),

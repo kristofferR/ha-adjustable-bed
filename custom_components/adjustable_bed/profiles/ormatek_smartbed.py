@@ -148,12 +148,10 @@ PROFILES: Final = {
     f"ormatek_{index}": _profile(index, remote) for index, remote in enumerate(REMOTES)
 }
 CHOICES: Final = {
-    **{
-        key: f"Remote {index + 1} · {', '.join(remote.codes)}"
-        for index, (key, remote) in enumerate(zip(PROFILES, REMOTES, strict=True))
-    },
-    CODE_ENTRY: "Enter the remote code",
+    key: f"Remote {index + 1} · {', '.join(remote.codes)}"
+    for index, (key, remote) in enumerate(zip(PROFILES, REMOTES, strict=True))
 }
+CHOICES_WITH_CODE: Final = {**CHOICES, CODE_ENTRY: "Enter the remote code"}
 
 
 def resolve(variant: str | None, code: str = "") -> int:
