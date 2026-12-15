@@ -6592,3 +6592,60 @@ sleep_assist_pro_motion_parameters:
       default: false
       selector:
         boolean: {}
+
+smartlife_command:
+  fields:
+    device_id:
+      required: true
+      selector:
+        device:
+          integration: adjustable_bed
+    action:
+      required: true
+      selector:
+        select:
+          options: [alarms, edit, toggle, delete, self_check, day, month, overview, turns, scenario_start, scenario_stop, scenario_level, stop_scenario, stop_and_calibrate]
+          translation_key: smartlife_action
+    mattress_side:
+      selector:
+        select:
+          options: [left, right, both]
+          translation_key: side
+    keep_side:
+      selector:
+        select:
+          options: [left, right]
+          translation_key: side
+    time:
+      selector:
+        time:
+    weekdays:
+      selector:
+        select:
+          multiple: true
+          options: [monday, tuesday, wednesday, thursday, friday, saturday, sunday]
+          translation_key: weekday
+    slot:
+      selector:
+        number:
+          min: 1
+          max: 99
+          mode: box
+    enabled:
+      selector:
+        boolean:
+    date:
+      selector:
+        date:
+    end_date:
+      selector:
+        date:
+    level:
+      selector:
+        number:
+          min: 1
+          max: 9
+    confirmed:
+      default: false
+      selector:
+        boolean:

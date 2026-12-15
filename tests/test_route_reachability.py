@@ -320,7 +320,25 @@ def mlily_remote_cases() -> Iterator[Case]:
         )
 
 
+def smartlife_cases() -> Iterator[Case]:
+    """The registration chooses the settings. The receiver chooses the firmness sides."""
+    for route, sides in (("smartlife", "LR"), ("smartlife:cow", "LR"), ("smartlife:combined", "C")):
+        rows = {"calibrate": b"<INST>", "zones": b"<CZ>", "memories": b"<UZ>"}
+        for s in sides:
+            base = "LRC".index(s)
+            for z, zone in enumerate("SWHC"):
+                digit = "123456789123"[base * 4 + z]
+                rows[f"save {s} {zone}"] = f"<U{zone}{s}{digit}>".encode()
+                rows[f"apply {s} {zone}"] = f"<C{zone}{s}{digit}>".encode()
+            if route != "smartlife":
+                rows[f"save {s}"] = f"<UM{s}{'579'[base]}>".encode()
+        if route != "smartlife":
+            rows.update(combine=b"<OMEN>", split=b"<OMDS>", fast=b"<RXLSP>", slow=b"<RXRSC>")
+        yield Case("smartlife", route.split(":")[-1], scenario(route), rows)
+
+
 FAMILIES: tuple[Callable[[], Iterator[Case]], ...] = (
+    smartlife_cases,
     bedtech_cases,
     keeson_layout_app_cases,
     flexispot_cases,

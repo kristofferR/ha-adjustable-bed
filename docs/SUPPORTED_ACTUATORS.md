@@ -84,7 +84,7 @@ Devices & services > Adjustable Bed** and choose **Reconfigure**.
 | Jiecang | [Jiecang](beds/jiecang.md) |
 | JobsAI | [JobsAI](beds/okin-nframe.md#jobsai) |
 | Jordan's | [Jordan's](beds/okin-nframe.md#jordans-serenity) |
-| King Koil | [Keeson](beds/keeson.md), [King Koil (SUTA)](beds/suta.md#king-koil-suta) |
+| King Koil | [Keeson](beds/keeson.md), [King Koil (SUTA)](beds/suta.md#king-koil-suta), [KingKoil Smartlife](beds/smartlife.md) |
 | KONFURT | [Keeson](beds/keeson.md#konfurt) (select the app layout manually) |
 | Langjue | [Langjue](beds/langjue.md) |
 | Lattoflex | [Lattoflex app](beds/vibradorm.md#lattoflex), [Okin OKIMAT 4 IPS/M](beds/okin-nframe.md) |

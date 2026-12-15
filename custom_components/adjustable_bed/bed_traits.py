@@ -399,6 +399,10 @@ _BED_TRAITS: Final[dict[str, BedTraits]] = {
         single_address_native_both=False, single_command_target=True,
         allow_position_estimates=False,
     ),
+    "smartlife": replace(
+        _NO_ANGLES_SCOPED, owns_device_info_reads=True, allow_position_estimates=False,
+        cancellation_only_stop=True, single_command_target=True, single_address_native_both=False,
+    ),
     "smart_zone_bed": replace(
         _NO_ANGLES_SCOPED, owns_device_info_reads=True, allow_position_estimates=False,
         cancellation_only_stop=True, single_address_native_both=False,

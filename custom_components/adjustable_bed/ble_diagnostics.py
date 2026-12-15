@@ -69,7 +69,7 @@ from .diagnostic_payloads import (
     payload_ascii_preview,
     summarize_repeated_payloads,
 )
-from .profiles import ergo_wellness, smart_zone_bed
+from .profiles import ergo_wellness, smart_zone_bed, smartlife
 from .redaction import (
     CREDENTIAL_PAYLOAD,
     REDACTED,
@@ -803,7 +803,7 @@ class BLEDiagnosticRunner:
                 else raw_value
             )
             control_uuid = controller.control_characteristic_uuid.lower() if controller else None
-            if uuid in SLEEPTRACKER_SECRET_CHARACTERISTICS or (
+            if uuid in SLEEPTRACKER_SECRET_CHARACTERISTICS or uuid == smartlife.CHANNEL or (
                 uuid in {KEESON_JSON_WRITE_CHAR_UUID, KEESON_JSON_NOTIFY_CHAR_UUID}
                 and self._ergo_wellness_capture
             ):
@@ -1137,6 +1137,7 @@ class BLEDiagnosticRunner:
         uuid = characteristic_uuid.lower()
         sensitive = (
             uuid in SLEEPTRACKER_SECRET_CHARACTERISTICS
+            or uuid == smartlife.CHANNEL
             or (uuid == sleep_assistant_codec.NOTIFY and sleep_assistant_codec.private_notification(payload))
             # SHUS state reports, split or joined freely, carry both sleepers' heart and breathing rates.
             or uuid == shus_codec.NOTIFY_UUID.lower()

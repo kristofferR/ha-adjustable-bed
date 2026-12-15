@@ -1233,6 +1233,14 @@
         "data": {
           "choice": "App or remote"
         }
+      },
+      "smartlife_register": {
+        "title": "Match your KingKoil Smartlife mattress",
+        "description": "Wake the mattress and check that {address} is its Bluetooth address. Several receivers can match one code. Home Assistant checks your code locally and discards it.",
+        "data": {
+          "registration": "18-character registration code",
+          "confirm": "I confirm this is my mattress at the address above"
+        }
       }
     },
     "progress": {
@@ -1295,7 +1303,8 @@
       "migration_pair_split_started": "Restoring standalone beds. When it completes, open Reconfigure on the bed you want to change.",
       "migration_verification_required": "The selected setup was not verified. Your current configuration was kept.",
       "discovery_saved": "Saved. This applies to every bed in this integration.",
-      "ambient_receiver_mismatch": "This device lacks the Bluetooth write or notification channel required by M3 Ambient. Check the selected device."
+      "ambient_receiver_mismatch": "This device lacks the Bluetooth write or notification channel required by M3 Ambient. Check the selected device.",
+      "smartlife_receiver": "Check the KingKoil Smartlife receiver and its Bluetooth connection. Wake the mattress, close the app and try again."
     },
     "error": {
       "stareep_confirmation_required": "Confirm the address that the Stareep app uses to control your standalone bed.",
@@ -1463,7 +1472,9 @@
       "ergobq_identity": "Select an ErgoBQ BED product, a valid six-byte serial (or leave blank), and a valid channel stamp.",
       "mattresspoint_gatt": "The Bluetooth device lacks the write-without-response and status channels MattressPoint needs. Check the device and selected app.",
       "tempur_product_not_in_app": "This advertised SDK product is excluded by the Tempur Relax Control app. Choose the app for your device.",
-      "easyctrl_model": "Choose the EasyCtrl model shown in the app or advertised by the bed."
+      "easyctrl_model": "Choose the EasyCtrl model shown in the app or advertised by the bed.",
+      "smartlife_registration": "The registration code does not match the selected Bluetooth name. Check the code and wake the mattress.",
+      "smartlife_confirm": "Confirm the selected Bluetooth address."
     }
   },
   "options": {
@@ -6170,6 +6181,18 @@
       },
       "lumbar_lower_down": {
         "name": "Lower lower lumbar"
+      },
+      "smartlife_calibrate": {
+        "name": "Calibrate pressure"
+      },
+      "smartlife_refresh": {
+        "name": "Refresh mattress settings"
+      },
+      "smartlife_combine": {
+        "name": "Combine sides"
+      },
+      "smartlife_split": {
+        "name": "Separate sides"
       }
     },
     "cover": {
@@ -8892,6 +8915,114 @@
       },
       "langjue_alarm_time": {
         "name": "Alarm time"
+      },
+      "smartlife_left_firmness_memory": {
+        "name": "Saved left firmness"
+      },
+      "smartlife_left_shoulder_firmness_memory": {
+        "name": "Saved left shoulder firmness"
+      },
+      "smartlife_left_shoulder_pressure": {
+        "name": "Left shoulder pressure"
+      },
+      "smartlife_left_waist_firmness_memory": {
+        "name": "Saved left waist firmness"
+      },
+      "smartlife_left_waist_pressure": {
+        "name": "Left waist pressure"
+      },
+      "smartlife_left_hip_firmness_memory": {
+        "name": "Saved left hip firmness"
+      },
+      "smartlife_left_hip_pressure": {
+        "name": "Left hip pressure"
+      },
+      "smartlife_left_leg_firmness_memory": {
+        "name": "Saved left leg firmness"
+      },
+      "smartlife_left_leg_pressure": {
+        "name": "Left leg pressure"
+      },
+      "smartlife_left_relaxation": {
+        "name": "Left relaxation status",
+        "state": {
+          "completed": "Completed",
+          "activating": "Active",
+          "finishing": "Finishing",
+          "busy": "Busy"
+        }
+      },
+      "smartlife_left_check_time": {
+        "name": "Left self-check time"
+      },
+      "smartlife_right_firmness_memory": {
+        "name": "Saved right firmness"
+      },
+      "smartlife_right_shoulder_firmness_memory": {
+        "name": "Saved right shoulder firmness"
+      },
+      "smartlife_right_shoulder_pressure": {
+        "name": "Right shoulder pressure"
+      },
+      "smartlife_right_waist_firmness_memory": {
+        "name": "Saved right waist firmness"
+      },
+      "smartlife_right_waist_pressure": {
+        "name": "Right waist pressure"
+      },
+      "smartlife_right_hip_firmness_memory": {
+        "name": "Saved right hip firmness"
+      },
+      "smartlife_right_hip_pressure": {
+        "name": "Right hip pressure"
+      },
+      "smartlife_right_leg_firmness_memory": {
+        "name": "Saved right leg firmness"
+      },
+      "smartlife_right_leg_pressure": {
+        "name": "Right leg pressure"
+      },
+      "smartlife_right_relaxation": {
+        "name": "Right relaxation status",
+        "state": {
+          "completed": "Completed",
+          "activating": "Active",
+          "finishing": "Finishing",
+          "busy": "Busy"
+        }
+      },
+      "smartlife_right_check_time": {
+        "name": "Right self-check time"
+      },
+      "smartlife_combined_firmness_memory": {
+        "name": "Saved combined firmness"
+      },
+      "smartlife_combined_shoulder_firmness_memory": {
+        "name": "Saved combined shoulder firmness"
+      },
+      "smartlife_combined_waist_firmness_memory": {
+        "name": "Saved combined waist firmness"
+      },
+      "smartlife_combined_hip_firmness_memory": {
+        "name": "Saved combined hip firmness"
+      },
+      "smartlife_combined_leg_firmness_memory": {
+        "name": "Saved combined leg firmness"
+      },
+      "smartlife_combined_relaxation": {
+        "name": "Combined relaxation status",
+        "state": {
+          "completed": "Completed",
+          "activating": "Active",
+          "finishing": "Finishing",
+          "busy": "Busy"
+        }
+      },
+      "smartlife_firmware": {
+        "name": "Firmware versions"
+      },
+      "smartlife_alarm_count": {
+        "name": "Alarms"
       }
     },
     "light": {
@@ -9414,6 +9545,30 @@
       },
       "langjue_massage_power": {
         "name": "Massage"
+      },
+      "smartlife_left_relaxation": {
+        "name": "Left relaxation"
+      },
+      "smartlife_left_relief": {
+        "name": "Left pressure relief"
+      },
+      "smartlife_left_check": {
+        "name": "Left self-check"
+      },
+      "smartlife_right_relaxation": {
+        "name": "Right relaxation"
+      },
+      "smartlife_right_relief": {
+        "name": "Right pressure relief"
+      },
+      "smartlife_right_check": {
+        "name": "Right self-check"
+      },
+      "smartlife_combined_relaxation": {
+        "name": "Combined relaxation"
+      },
+      "smartlife_fast": {
+        "name": "Fast relaxation"
       }
     },
     "binary_sensor": {
@@ -9869,6 +10024,21 @@
       },
       "konfurt_alarm_on": {
         "name": "Bed alarm enabled"
+      },
+      "smartlife_left_adjusting": {
+        "name": "Left side adjusting"
+      },
+      "smartlife_right_adjusting": {
+        "name": "Right side adjusting"
+      },
+      "smartlife_combined_adjusting": {
+        "name": "Mattress adjusting"
+      },
+      "smartlife_calibrating": {
+        "name": "Calibrating pressure"
+      },
+      "smartlife_combined": {
+        "name": "Sides combined"
       }
     },
     "number": {
@@ -10720,6 +10890,51 @@
       },
       "mpe_right_leg_firmness": {
         "name": "Right leg firmness"
+      },
+      "smartlife_left_firmness": {
+        "name": "Left firmness"
+      },
+      "smartlife_left_shoulder_firmness": {
+        "name": "Left shoulder firmness"
+      },
+      "smartlife_left_waist_firmness": {
+        "name": "Left waist firmness"
+      },
+      "smartlife_left_hip_firmness": {
+        "name": "Left hip firmness"
+      },
+      "smartlife_left_leg_firmness": {
+        "name": "Left leg firmness"
+      },
+      "smartlife_right_firmness": {
+        "name": "Right firmness"
+      },
+      "smartlife_right_shoulder_firmness": {
+        "name": "Right shoulder firmness"
+      },
+      "smartlife_right_waist_firmness": {
+        "name": "Right waist firmness"
+      },
+      "smartlife_right_hip_firmness": {
+        "name": "Right hip firmness"
+      },
+      "smartlife_right_leg_firmness": {
+        "name": "Right leg firmness"
+      },
+      "smartlife_combined_firmness": {
+        "name": "Combined firmness"
+      },
+      "smartlife_combined_shoulder_firmness": {
+        "name": "Combined shoulder firmness"
+      },
+      "smartlife_combined_waist_firmness": {
+        "name": "Combined waist firmness"
+      },
+      "smartlife_combined_hip_firmness": {
+        "name": "Combined hip firmness"
+      },
+      "smartlife_combined_leg_firmness": {
+        "name": "Combined leg firmness"
       }
     },
     "select": {
@@ -12311,6 +12526,57 @@
           "2": "Mode 2",
           "3": "Mode 3",
           "4": "Mode 4"
+        }
+      },
+      "smartlife_left_minutes": {
+        "name": "Left relaxation duration",
+        "state": {
+          "5": "5 minutes",
+          "10": "10 minutes",
+          "20": "20 minutes",
+          "30": "30 minutes"
+        }
+      },
+      "smartlife_left_relief": {
+        "name": "Left pressure relief",
+        "state": {
+          "off": "Off",
+          "once": "Once",
+          "automatic": "Automatic"
+        }
+      },
+      "smartlife_right_minutes": {
+        "name": "Right relaxation duration",
+        "state": {
+          "5": "5 minutes",
+          "10": "10 minutes",
+          "20": "20 minutes",
+          "30": "30 minutes"
+        }
+      },
+      "smartlife_right_relief": {
+        "name": "Right pressure relief",
+        "state": {
+          "off": "Off",
+          "once": "Once",
+          "automatic": "Automatic"
+        }
+      },
+      "smartlife_combined_minutes": {
+        "name": "Combined relaxation duration",
+        "state": {
+          "5": "5 minutes",
+          "10": "10 minutes",
+          "20": "20 minutes",
+          "30": "30 minutes"
+        }
+      },
+      "smartlife_combined_relief": {
+        "name": "Combined pressure relief",
+        "state": {
+          "off": "Off",
+          "once": "Once",
+          "automatic": "Automatic"
         }
       }
     },
@@ -17373,6 +17639,60 @@
           "name": "End time"
         }
       }
+    },
+    "smartlife_command": {
+      "name": "KingKoil Smartlife",
+      "description": "Read private history and alarms, change an alarm, schedule a self-check or run a tablet scenario step.",
+      "fields": {
+        "device_id": {
+          "name": "Device",
+          "description": "Choose one KingKoil Smartlife mattress."
+        },
+        "action": {
+          "name": "Action",
+          "description": "Use Set alarm to add an alarm."
+        },
+        "mattress_side": {
+          "name": "Mattress side",
+          "description": "Choose the side shown in the alarm list. Choose left or right for a self-check or scenario step."
+        },
+        "keep_side": {
+          "name": "Keep only this side",
+          "description": "When editing a merged two-slot alarm, delete the other sleeper's alarm. Leave empty to keep both."
+        },
+        "time": {
+          "name": "Time",
+          "description": "Use whole minutes in local time."
+        },
+        "weekdays": {
+          "name": "Repeat on",
+          "description": "Choose the new alarm days. Leave empty for a single occurrence."
+        },
+        "slot": {
+          "name": "Alarm number",
+          "description": "Use a number from Read alarms. For a merged row, either number selects the whole row."
+        },
+        "enabled": {
+          "name": "Alarm enabled",
+          "description": "Required when replacing or switching an alarm."
+        },
+        "date": {
+          "name": "Date",
+          "description": "Day, month or first day of the turn history to read."
+        },
+        "end_date": {
+          "name": "End date",
+          "description": "Last day of the turn history to read."
+        },
+        "level": {
+          "name": "Firmness",
+          "description": "Target for a scenario step, from 1 to 9."
+        },
+        "confirmed": {
+          "name": "Confirm change",
+          "description": "Required to replace or delete an alarm or to calibrate pressure. Leave the mattress empty for calibration."
+        }
+      }
     }
   },
   "exceptions": {
@@ -20180,6 +20500,27 @@
     },
     "langjue_control_cooldown": {
       "message": "Wait half a second before using this control again."
+    },
+    "smartlife_receiver": {
+      "message": "Check the KingKoil Smartlife receiver and its Bluetooth connection. Wake the mattress, close the app and try again."
+    },
+    "smartlife_alarm": {
+      "message": "Read the alarm list again. Choose the current alarm number and mattress side, or a free place for a new alarm."
+    },
+    "smartlife_level": {
+      "message": "Choose a firmness level from 1 to 9 or refresh the saved firmness."
+    },
+    "smartlife_busy": {
+      "message": "Wait for the mattress to finish adjusting or calibrating and try again."
+    },
+    "smartlife_side": {
+      "message": "Choose a mattress side available in the current mode."
+    },
+    "smartlife_history": {
+      "message": "Choose dates within the available sleep history and try again."
+    },
+    "smartlife_profile": {
+      "message": "This action is unavailable for this mattress registration."
     }
   },
   "issues": {
@@ -22517,6 +22858,24 @@
         "low": "Low",
         "medium": "Medium",
         "high": "High"
+      }
+    },
+    "smartlife_action": {
+      "options": {
+        "alarms": "Read alarms",
+        "edit": "Replace alarm settings",
+        "toggle": "Turn alarm on or off",
+        "delete": "Delete alarm",
+        "self_check": "Schedule self-check",
+        "day": "Read daily sleep summary",
+        "month": "Read monthly sleep summary",
+        "overview": "Read the past week and previous month",
+        "turns": "Read hourly turns",
+        "scenario_start": "Start scenario relaxation",
+        "scenario_stop": "Stop scenario relaxation",
+        "scenario_level": "Set scenario firmness",
+        "stop_scenario": "Stop scenario on both sides",
+        "stop_and_calibrate": "Stop scenario and calibrate pressure"
       }
     }
   }

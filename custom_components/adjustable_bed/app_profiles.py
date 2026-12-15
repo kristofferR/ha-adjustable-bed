@@ -289,6 +289,7 @@ _BY_BED_TYPE: Final[dict[str, SideProfile]] = {
     "berun": SideProfile("BERUN", variant_owned=True),
     "nerum": SideProfile("Nerum", variant_owned=True),
     "relax_motion": SideProfile("Relax Motion", variant_owned=True),
+    "smartlife": SideProfile("KingKoil Smartlife", frozenset({CONF_PRODUCT_TYPE})),
     "smart_zone_bed": SideProfile("Smart Zone Bed"),
     "smartbed": SideProfile("SmartBed", frozenset({CONF_HAS_MASSAGE}), variant_owned=True),
     "aminach": SideProfile("AMINACH Platinum"),

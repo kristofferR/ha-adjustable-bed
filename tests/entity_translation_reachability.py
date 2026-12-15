@@ -234,6 +234,11 @@ async def factory_controllers() -> list[BedController]:
                         device_name=coordinator.entry.data.get(CONF_BLE_DEVICE_NAME),
                     )
                 )
+    from custom_components.adjustable_bed.beds.smartlife.controller import SmartlifeController
+    from custom_components.adjustable_bed.profiles.smartlife import STANDARD
+
+    controllers.append(SmartlifeController(_FactoryCoordinator(), STANDARD))
+
     from custom_components.adjustable_bed.beds.smart_zone_bed import SmartZoneBedController
     from custom_components.adjustable_bed.profiles.smart_zone_bed import MODELS as SMART_ZONE_MODELS
 

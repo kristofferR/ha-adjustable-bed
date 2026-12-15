@@ -1,0 +1,13 @@
+{
+  "layouts": {
+    "smartlife": {
+      "services": {"4880c12c-fdcb-4077-8920-a450d7f9b907": ["fec26ec4-6d71-4442-9f81-55bc21d658d6"]},
+      "properties": {"*": ["write-without-response", "notify"]}
+    }
+  },
+  "scenarios": {
+    "smartlife": {"bed_type": "smartlife", "entry_data": {"product_type": "standard"}, "factory_kwargs": {"device_name": "abc-reset-A-78901"}},
+    "smartlife:cow": {"bed_type": "smartlife", "layout_id": "smartlife", "entry_data": {"product_type": "cow"}, "factory_kwargs": {"device_name": "cowAB78901"}},
+    "smartlife:combined": {"bed_type": "smartlife", "layout_id": "smartlife", "entry_data": {"product_type": "cow"}, "factory_kwargs": {"device_name": "cowAB78901"}, "receiver_options": {"combined": true}, "properties": ["write-without-response", "indicate"]}
+  }
+}

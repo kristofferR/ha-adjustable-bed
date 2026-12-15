@@ -85,6 +85,9 @@
       "service_uuid": "45e25100-3171-4cfc-ae89-1d83cf8d8071"
     },
     {
+      "service_uuid": "4880c12c-fdcb-4077-8920-a450d7f9b907"
+    },
+    {
       "service_uuid": "518effe5-7e41-9710-0214-00adf8a7e5e8"
     },
     {
@@ -911,10 +914,16 @@
       "local_name": "CORN*"
     },
     {
+      "local_name": "COW*"
+    },
+    {
       "local_name": "COn[tT][rR][oO][lL]_[bB][oO][xX]*"
     },
     {
       "local_name": "COo[lL] [tT][oO][uU][cC][hH]*"
+    },
+    {
+      "local_name": "COw*"
     },
     {
       "local_name": "CPRM*"
@@ -986,6 +995,9 @@
       "local_name": "CoO[lL] [tT][oO][uU][cC][hH]*"
     },
     {
+      "local_name": "CoW*"
+    },
+    {
       "local_name": "Con[tT][rR][oO][lL]_[bB][oO][xX]*"
     },
     {
@@ -993,6 +1005,9 @@
     },
     {
       "local_name": "Cool*"
+    },
+    {
+      "local_name": "Cow*"
     },
     {
       "local_name": "D0RM*"
@@ -4528,10 +4543,16 @@
       "local_name": "cOO[lL] [tT][oO][uU][cC][hH]*"
     },
     {
+      "local_name": "cOW*"
+    },
+    {
       "local_name": "cOn[tT][rR][oO][lL]_[bB][oO][xX]*"
     },
     {
       "local_name": "cOo[lL] [tT][oO][uU][cC][hH]*"
+    },
+    {
+      "local_name": "cOw*"
     },
     {
       "local_name": "coN[tT][rR][oO][lL]_[bB][oO][xX]*"
@@ -4540,10 +4561,16 @@
       "local_name": "coO[lL] [tT][oO][uU][cC][hH]*"
     },
     {
+      "local_name": "coW*"
+    },
+    {
       "local_name": "con[tT][rR][oO][lL]_[bB][oO][xX]*"
     },
     {
       "local_name": "coo[lL] [tT][oO][uU][cC][hH]*"
+    },
+    {
+      "local_name": "cow*"
     },
     {
       "local_name": "d1R[mM]*"

@@ -347,6 +347,21 @@
  "binary_sensor:smartbed_alarm_on": {
   "card_section": "hidden"
  },
+ "binary_sensor:smartlife_calibrating": {
+  "card_section": "hidden"
+ },
+ "binary_sensor:smartlife_combined": {
+  "card_section": "hidden"
+ },
+ "binary_sensor:smartlife_combined_adjusting": {
+  "card_section": "hidden"
+ },
+ "binary_sensor:smartlife_left_adjusting": {
+  "card_section": "hidden"
+ },
+ "binary_sensor:smartlife_right_adjusting": {
+  "card_section": "hidden"
+ },
  "binary_sensor:snoring_left": {
   "card_section": "utility"
  },
@@ -3978,6 +3993,18 @@
  "button:smartbed_alarm_refresh": {
   "card_section": "hidden"
  },
+ "button:smartlife_calibrate": {
+  "card_section": "utility"
+ },
+ "button:smartlife_combine": {
+  "card_section": "utility"
+ },
+ "button:smartlife_refresh": {
+  "card_section": "hidden"
+ },
+ "button:smartlife_split": {
+  "card_section": "utility"
+ },
  "button:smartrest_all_sections_down": {
   "card_section": "motors",
   "card_role": "down",
@@ -6322,6 +6349,51 @@
  "number:smartbed_wave": {
   "card_section": "massage"
  },
+ "number:smartlife_combined_firmness": {
+  "card_section": "firmness"
+ },
+ "number:smartlife_combined_hip_firmness": {
+  "card_section": "firmness"
+ },
+ "number:smartlife_combined_leg_firmness": {
+  "card_section": "firmness"
+ },
+ "number:smartlife_combined_shoulder_firmness": {
+  "card_section": "firmness"
+ },
+ "number:smartlife_combined_waist_firmness": {
+  "card_section": "firmness"
+ },
+ "number:smartlife_left_firmness": {
+  "card_section": "firmness"
+ },
+ "number:smartlife_left_hip_firmness": {
+  "card_section": "firmness"
+ },
+ "number:smartlife_left_leg_firmness": {
+  "card_section": "firmness"
+ },
+ "number:smartlife_left_shoulder_firmness": {
+  "card_section": "firmness"
+ },
+ "number:smartlife_left_waist_firmness": {
+  "card_section": "firmness"
+ },
+ "number:smartlife_right_firmness": {
+  "card_section": "firmness"
+ },
+ "number:smartlife_right_hip_firmness": {
+  "card_section": "firmness"
+ },
+ "number:smartlife_right_leg_firmness": {
+  "card_section": "firmness"
+ },
+ "number:smartlife_right_shoulder_firmness": {
+  "card_section": "firmness"
+ },
+ "number:smartlife_right_waist_firmness": {
+  "card_section": "firmness"
+ },
  "number:starcode_abm5_4_light_level": {
   "card_section": "lighting",
   "card_role": "level"
@@ -6938,6 +7010,24 @@
  "select:smartbed_sonic_timer": {
   "card_section": "massage",
   "card_role": "timer"
+ },
+ "select:smartlife_combined_minutes": {
+  "card_section": "utility"
+ },
+ "select:smartlife_combined_relief": {
+  "card_section": "utility"
+ },
+ "select:smartlife_left_minutes": {
+  "card_section": "utility"
+ },
+ "select:smartlife_left_relief": {
+  "card_section": "utility"
+ },
+ "select:smartlife_right_minutes": {
+  "card_section": "utility"
+ },
+ "select:smartlife_right_relief": {
+  "card_section": "utility"
  },
  "select:softide_335_massage_mode": {
   "card_section": "massage"
@@ -8360,6 +8450,96 @@
  "sensor:smartbed_alarm_time": {
   "card_section": "hidden"
  },
+ "sensor:smartlife_alarm_count": {
+  "card_section": "hidden"
+ },
+ "sensor:smartlife_combined_firmness_memory": {
+  "card_section": "hidden"
+ },
+ "sensor:smartlife_combined_hip_firmness_memory": {
+  "card_section": "hidden"
+ },
+ "sensor:smartlife_combined_leg_firmness_memory": {
+  "card_section": "hidden"
+ },
+ "sensor:smartlife_combined_relaxation": {
+  "card_section": "hidden"
+ },
+ "sensor:smartlife_combined_shoulder_firmness_memory": {
+  "card_section": "hidden"
+ },
+ "sensor:smartlife_combined_waist_firmness_memory": {
+  "card_section": "hidden"
+ },
+ "sensor:smartlife_firmware": {
+  "card_section": "hidden"
+ },
+ "sensor:smartlife_left_check_time": {
+  "card_section": "hidden"
+ },
+ "sensor:smartlife_left_firmness_memory": {
+  "card_section": "hidden"
+ },
+ "sensor:smartlife_left_hip_firmness_memory": {
+  "card_section": "hidden"
+ },
+ "sensor:smartlife_left_hip_pressure": {
+  "card_section": "hidden"
+ },
+ "sensor:smartlife_left_leg_firmness_memory": {
+  "card_section": "hidden"
+ },
+ "sensor:smartlife_left_leg_pressure": {
+  "card_section": "hidden"
+ },
+ "sensor:smartlife_left_relaxation": {
+  "card_section": "hidden"
+ },
+ "sensor:smartlife_left_shoulder_firmness_memory": {
+  "card_section": "hidden"
+ },
+ "sensor:smartlife_left_shoulder_pressure": {
+  "card_section": "hidden"
+ },
+ "sensor:smartlife_left_waist_firmness_memory": {
+  "card_section": "hidden"
+ },
+ "sensor:smartlife_left_waist_pressure": {
+  "card_section": "hidden"
+ },
+ "sensor:smartlife_right_check_time": {
+  "card_section": "hidden"
+ },
+ "sensor:smartlife_right_firmness_memory": {
+  "card_section": "hidden"
+ },
+ "sensor:smartlife_right_hip_firmness_memory": {
+  "card_section": "hidden"
+ },
+ "sensor:smartlife_right_hip_pressure": {
+  "card_section": "hidden"
+ },
+ "sensor:smartlife_right_leg_firmness_memory": {
+  "card_section": "hidden"
+ },
+ "sensor:smartlife_right_leg_pressure": {
+  "card_section": "hidden"
+ },
+ "sensor:smartlife_right_relaxation": {
+  "card_section": "hidden"
+ },
+ "sensor:smartlife_right_shoulder_firmness_memory": {
+  "card_section": "hidden"
+ },
+ "sensor:smartlife_right_shoulder_pressure": {
+  "card_section": "hidden"
+ },
+ "sensor:smartlife_right_waist_firmness_memory": {
+  "card_section": "hidden"
+ },
+ "sensor:smartlife_right_waist_pressure": {
+  "card_section": "hidden"
+ },
  "sensor:softide_movement": {
   "card_section": "utility"
  },
@@ -9081,6 +9261,30 @@
  },
  "switch:smartbed_sonic_usb": {
   "card_section": "audio"
+ },
+ "switch:smartlife_combined_relaxation": {
+  "card_section": "utility"
+ },
+ "switch:smartlife_fast": {
+  "card_section": "utility"
+ },
+ "switch:smartlife_left_check": {
+  "card_section": "utility"
+ },
+ "switch:smartlife_left_relaxation": {
+  "card_section": "utility"
+ },
+ "switch:smartlife_left_relief": {
+  "card_section": "utility"
+ },
+ "switch:smartlife_right_check": {
+  "card_section": "utility"
+ },
+ "switch:smartlife_right_relaxation": {
+  "card_section": "utility"
+ },
+ "switch:smartlife_right_relief": {
+  "card_section": "utility"
  },
  "switch:stareep_back_massage": {
   "card_section": "massage"

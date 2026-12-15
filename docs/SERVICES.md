@@ -147,6 +147,7 @@ For named raise/lower/stop voice commands and Apple Home controls, see
 | [`ergosportive_settings`](#ergosportive) | ErgoSportive bed settings | Sets the Flat timer, sleep data storage, anti-snore settings or calibration. |
 | [`mlily_remote`](#mlily_remote) | MLILY Remote: settings | Sets the countdown alarm of an MLILY MS600 remote, or runs the anti-snore movement of an MS300-SH remote on the left side. Set the clock with Set bed clock. |
 | [`rize_program_preset`](#rize_program_preset) | Rize: set default preset | Store the current position as a default preset on one physical Rize bed. Select one side of a combined bed and explicitly confirm. |
+| [`smartlife_command`](#kingkoil-smartlife) | KingKoil Smartlife | Read sleep history, manage alarms, schedule a self-check or run a relaxation step. |
 | [`sleep_number_command`](#sleep_number_command) | Sleep Number: run control | Runs a Sleep Number control or reading. Readings return their results. See the actions guide for each command's options. |
 | [`sleep_assist_pro_timed_flat`](#sleep-assist-pro) | Schedule flat position | Lower a Sleep Assist Pro P3 bed after a delay or cancel its existing timer. |
 | [`sleep_assist_pro_anti_snore_hours`](#sleep-assist-pro) | Set anti-snore active hours | Set when the bed's automatic anti-snore intervention is active. |
@@ -672,6 +673,7 @@ data:
 | OkinComfortBed II (Jalon) | By app version | `weekdays` |
 | OrmatekTechnoSmart | New: `massage`, `memory_1`, `flat`. Lite: `zero_g`, `tv` | Daily, one alarm |
 | Richmat app beds | From the model's alarm page | Once (the bed counts down), `slot` 1–3 on three-alarm models, `massage` with zone. `mattress_side` sets the vibrating mattress alarm, once or every day, with intensity 1–3 |
+| [KingKoil Smartlife](#kingkoil-smartlife) | None | Provide `time` and `mattress_side`. Set alarm adds a new record, optionally repeating on `weekdays`. |
 | [Langjue](beds/langjue.md#clock-and-alarm) | From the bed's preset list, required to turn on | One-time or repeating on `weekdays`. For sequential pairs, set each side in a separate action. |
 | Dorsal saved projects with alarm modes | [From the project’s wake actions](beds/richmat.md#dorsal--roomi) | `slot` 1–7, `weekdays` or once. Turning off preserves the stored time, mode and weekdays. |
 | Richmat app calendar models | From the model's alarm list | `slot` 1–7, `weekdays`; `mattress_side` for the vibrating mattress |
@@ -1720,6 +1722,34 @@ The light color needs a product with a color light that is on; while it is off,
 use its light button. The high, medium and low buttons set 100, 60 and 20%
 brightness. Meditation Start and Stop are on the products the guide lists; an
 automation can repeat Start to keep it going.
+
+## KingKoil Smartlife
+
+Choose one [Smartlife mattress](beds/smartlife.md) by `device_id`. Its own
+`mattress_side` identifies a sleeper. Use `left` or `right` for separate
+sides and `both` for a combined mattress or to add an alarm to both sides.
+
+Use `set_alarm` with `time`, `enabled`, `mattress_side` and optional
+`weekdays` to add an alarm. Leave `slot` empty. The receiver profile determines
+the next index. To change existing alarms or read records, call
+**`smartlife_command`** with the same device and an `action` below.
+
+| Action | Fields and effect |
+|---|---|
+| `alarms` | Return the current rows with times, weekdays, enabled state, side and slot numbers. |
+| `toggle` | Supply a listed `slot`, its `mattress_side` and the desired `enabled` value. |
+| `edit` | Supply a listed `slot`, its `mattress_side`, `enabled`, `time`, optional `weekdays` and `confirmed: true`. For a merged two-slot row, set `keep_side` to `left` or `right` to edit that slot and remove the other. Omit it to keep both. |
+| `delete` | Supply a listed `slot`, its `mattress_side` and `confirmed: true`. Either slot in a merged row selects the entire row for any change. |
+| `self_check` | Standard only. Schedule a whole-minute `time` for the left or right `mattress_side`. |
+| `day`, `month` | Standard only. Return coverage and both sleepers' summary for `date` or today. A monthly request uses the month containing that date. |
+| `overview` | Standard only. Return today, up to seven previous days and the previous month for both sleepers. |
+| `turns` | COW only. Return both sleepers' hourly turns between `date` and `end_date`, inclusive. Omit both for the available range. |
+| `scenario_start`, `scenario_stop`, `scenario_level` | Run a single scheduled step on the left or right `mattress_side`. Supply `level` from 1 to 9 for firmness. The step checks current activity before starting. |
+| `stop_scenario`, `stop_and_calibrate` | Stop active relaxation on left and right. The second action also starts pressure calibration and requires `confirmed: true`. |
+
+Use a Home Assistant automation for the timing of steps. Cancel future steps
+before stopping the routine. Read actions return private data. Avoid publishing
+their responses or sharing automation traces that include them.
 
 ## KomfyD and ComfyDS
 

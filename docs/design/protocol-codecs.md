@@ -830,3 +830,12 @@ The profile owns twenty keyboard tables, a process-wide frame counter and
 its separate keyboard and memory release bursts. The shared keyboard
 controller handles current-link admission, ordered queries, local raw memories
 and playback. See [Caresse (Limoss)](../beds/limoss.md#caresse-limoss).
+
+## KingKoil Smartlife
+
+[Smartlife](../beds/smartlife.md) has one ASCII codec for both registration
+profiles. Each command and each response ends at a closing angle bracket.
+The Keeson King Koil Bed layouts use binary packets. Smart Zone Bed uses
+line-terminated pump commands and separate status framing. Neither encoder
+can produce the Smartlife vectors. Registration selects the settings and
+history parsers. Side mode is live receiver state.

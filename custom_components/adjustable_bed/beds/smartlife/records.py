@@ -1,0 +1,281 @@
+"""Bed records. Expose personal schedules and sleep data only in action responses."""
+
+from __future__ import annotations
+
+import asyncio
+from dataclasses import replace
+from datetime import date, time, timedelta
+
+from homeassistant.util import dt as dt_util
+from homeassistant.util.json import JsonArrayType, JsonObjectType
+
+from ...alarm import ALARM_WRITE_ADMISSION, WEEKDAYS, AlarmCapability, AlarmRequest
+from ...codec import smartlife as wire
+from ...command_scheduler import note_frame_skipped
+from ...errors import BedCommandTimedOutError, invalid
+from ...profiles import smartlife as app
+from .link import Link, SmartlifeLink
+
+SIDES = {"left": "L", "right": "R", "both": "C"}
+
+
+def _same_alarm(a: wire.Alarm, b: wire.Alarm) -> bool:
+    return (a.at, a.days, a.enabled) == (b.at, b.days, b.enabled)
+
+
+def rows(records: dict[int, wire.Alarm], cow: bool) -> list[list[wire.Alarm]]:
+    """Match the list's left/right fields, including its aliased combined record."""
+    result: list[list[wire.Alarm]] = []
+    for a in sorted(records.values(), key=lambda a: (a.at, a.side, a.index)):
+        if any(r.side == a.side and _same_alarm(r, a) for group in result for r in group):
+            continue
+        if not cow and a.side == "R":
+            left = next(
+                (g for g in result if len(g) == 1 and g[0].side == "L" and _same_alarm(g[0], a)),
+                None,
+            )
+            if left:
+                left.append(a)
+                continue
+        result.append([a, a] if cow and a.side == "C" else [a])
+    return result
+
+
+class SmartlifeRecords(SmartlifeLink):
+    @property
+    def alarm_capability(self) -> AlarmCapability:
+        # set_alarm adds a row. Replacing or deleting an existing record requires
+        # confirmation and the selected row's current physical side and index.
+        return AlarmCapability(
+            weekdays=True, mattress_sides=("left", "right", "both"), time_to_turn_off=True
+        )
+
+    def validate_alarm(self, alarm: AlarmRequest) -> None:
+        if alarm.mattress_side not in SIDES or not alarm.time_provided or alarm.slot_provided:
+            raise invalid("smartlife_alarm")
+
+    async def active_sides(self, link: Link) -> str:
+        if self.profile.cow:
+            await self.request(link, wire.MODE)
+        return link.active
+
+    async def configure_alarm(self, alarm: AlarmRequest) -> None:
+        self.validate_alarm(alarm)
+        link = self.link
+        active = await self.active_sides(link)
+        sides = active if alarm.mattress_side == "both" else SIDES[str(alarm.mattress_side)]
+        if any(side not in active for side in sides):
+            raise invalid("smartlife_side")
+        records = await self.refresh_list(link)
+        occupied = set(records)
+        changes = []
+        for side in sides:
+            index = (
+                next((i for i in range(1, 6) if i not in occupied), 0)
+                if self.profile.cow
+                else max(occupied, default=0) + 1
+            )
+            if not 1 <= index <= 99 or (self.profile.cow and len(occupied) >= 5):
+                raise invalid("smartlife_alarm")
+            occupied.add(index)
+            a = wire.Alarm(
+                side, index, alarm.enabled, time(alarm.hour, alarm.minute), alarm.weekdays
+            )
+            if any(r.side == side and _same_alarm(r, a) for r in records.values()):
+                raise invalid("smartlife_alarm")
+            changes.append(a)
+        await self._change(link, records, changes, "add")
+
+    async def alarm_list(self) -> JsonObjectType:
+        groups = rows(await self.refresh_list(self.link), self.profile.cow)
+        return {
+            "alarms": [
+                {
+                    "slots": [*sorted({r.index for r in group})],
+                    "mattress_side": "both" if len(group) == 2 else app.SIDES[group[0].side],
+                    "enabled": group[0].enabled,
+                    "time": group[0].at.strftime("%H:%M"),
+                    "weekdays": [WEEKDAYS[d] for d in group[0].days],
+                }
+                for group in groups
+            ]
+        }
+
+    async def change_alarm(
+        self,
+        action: str,
+        slot: int,
+        side: str,
+        enabled: bool | None,
+        at: time | None,
+        days: tuple[int, ...],
+        keep_side: str | None = None,
+    ) -> None:
+        link = self.link
+        if keep_side is not None and action != "edit":
+            raise invalid("smartlife_alarm")
+        if action == "edit":
+            await self.active_sides(link)
+        records = await self.refresh_list(link)
+        group = next(
+            (g for g in rows(records, self.profile.cow) if any(a.index == slot for a in g)), None
+        )
+        if not group or ("C" if len(group) == 2 else group[0].side) != side:
+            raise invalid("smartlife_alarm")
+        if action == "toggle":
+            if enabled == group[0].enabled:
+                note_frame_skipped()
+                return
+            group = [replace(a, enabled=bool(enabled)) for a in group]
+        elif action == "edit":
+            if at is None or enabled is None:
+                raise invalid("smartlife_alarm")
+            if keep_side is not None and (
+                keep_side not in ("L", "R") or {a.side for a in group} != {"L", "R"}
+            ):
+                raise invalid("smartlife_alarm")
+            group = [replace(a, enabled=enabled, at=at, days=days) for a in group]
+        elif action != "delete":
+            raise invalid("smartlife_alarm")
+        await self._change(link, records, group, action, keep_side)
+
+    async def _change(
+        self,
+        link: Link,
+        records: dict[int, wire.Alarm],
+        changes: list[wire.Alarm],
+        action: str,
+        keep_side: str | None = None,
+    ) -> None:
+        def check() -> None:
+            if (admit := ALARM_WRITE_ADMISSION.get()) is not None:
+                admit()
+            if link.alarms is not records or link.incoming is not None:
+                note_frame_skipped()
+                raise invalid("smartlife_alarm")
+
+        deleted: set[int] = set()
+        for record in changes:
+            if record.index not in deleted:
+                remove = action == "delete" or (keep_side is not None and record.side != keep_side)
+                if remove:
+                    # A removal must echo the slot before the edit, even when its time changes.
+                    record = records[record.index]
+                    deleted.add(record.index)
+                await self.request(
+                    link, record.write(delete=remove), track=True, before_write=check
+                )
+            if action != "edit" or not link.combined:
+                await asyncio.sleep(app.ALARM_DELAY)
+        await self.refresh_list(link)
+
+    async def overview(self) -> JsonObjectType:
+        """The standard app's statistics refresh, without a phone database."""
+        link = self.link
+        today = dt_util.now().date()
+        result: JsonObjectType = {"today": await self._summaries(link, today, False, pace=True)}
+        count = await self.request(link, wire.coverage(False))
+        if not isinstance(count, int):
+            raise invalid("smartlife_history")
+        result["week"] = [
+            await self._summaries(link, today - timedelta(days=i), False)
+            for i in range(1, min(count, 7) + 1)
+        ]
+        previous = today.replace(day=1) - timedelta(days=1)
+        result["month"] = await self._summaries(link, previous, True, pace=True)
+        return result
+
+    async def summary(self, day: date, month: bool) -> JsonObjectType:
+        link = self.link
+        now = dt_util.now()
+        count = await self.request(link, wire.coverage(month))
+        if not isinstance(count, int):
+            raise invalid("smartlife_history")
+        result: JsonObjectType = {
+            "first": wire.first_date(now, month, count).isoformat(),
+            "count": count,
+        }
+        result.update(await self._summaries(link, day, month))
+        return result
+
+    async def _summaries(
+        self, link: Link, day: date, month: bool, *, pace: bool = False
+    ) -> JsonObjectType:
+        result: JsonObjectType = {}
+        for side in "LR":
+            if pace and (month or side == "R"):
+                await asyncio.sleep(app.SETTLE_SECONDS)
+            record = await self.request(link, wire.summary(side, day, month))
+            if not isinstance(record, wire.Summary):
+                raise invalid("smartlife_history")
+            result[app.SIDES[side]] = {
+                "date": record.day.isoformat(),
+                "quality": record.quality,
+                "deep": record.deep,
+                "light": record.light,
+                "toss": record.toss,
+            }
+        return result
+
+    async def read_turns(
+        self,
+        start: date | None = None,
+        end: date | None = None,
+        *,
+        bounds: tuple[date, date] | None = None,
+    ) -> JsonObjectType:
+        link = self.link
+        if link.turns is not None:
+            raise invalid("smartlife_history")
+        response = bounds or await self.request(link, wire.DATES)
+        if (
+            not isinstance(response, tuple)
+            or not isinstance(response[0], date)
+            or not isinstance(response[1], date)
+        ):
+            raise invalid("smartlife_history")
+        first, last = response[0], response[1]
+        start, end = start or first, end or last
+        if not first <= start <= end <= last:
+            raise invalid("smartlife_history")
+        result: JsonObjectType = {"first": first.isoformat(), "last": last.isoformat()}
+        if (
+            start == first
+            and end == last
+            and len(link.history) == 2
+            and all(batch.start == first and batch.end == last for batch in link.history.values())
+        ):
+            for side, batch in link.history.items():
+                result[app.SIDES[side]] = self._hours(batch)
+            link.history.clear()
+            return result
+        link.history.clear()
+        link.bounds = None
+        await asyncio.sleep(app.HISTORY_DELAY)
+        for side in "LR":
+            batch = link.turns = wire.TurnStream(side, start, end)
+            link.finished.clear()
+            try:
+                await self.request(link, wire.turns(side, start, end))
+                async with asyncio.timeout(30):
+                    await link.finished.wait()
+                self._check(link)
+            except TimeoutError:
+                raise BedCommandTimedOutError from None
+            finally:
+                link.turns = None
+            if bounds is not None:
+                link.history[side] = batch
+            result[app.SIDES[side]] = self._hours(batch)
+        return result
+
+    @staticmethod
+    def _hours(batch: wire.TurnStream) -> JsonArrayType:
+        return [
+            {
+                "date": day.isoformat(),
+                "hours": list(samples),
+                "total": sum(samples) if day in batch.complete else None,
+            }
+            for day, samples in sorted(batch.records.items())
+        ]
