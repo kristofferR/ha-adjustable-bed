@@ -215,25 +215,37 @@ def test_fuzion_monitors_homing_and_preset_then_reloads_only_the_cooled_side(ins
 
 
 @pytest.mark.parametrize("instant", [0, 1])
-def test_fuzion_late_move_reply_displaces_halt_and_position_feedback(instant):
+def test_fuzion_late_move_reply_precedes_halt_readback_and_stopped_positions(instant):
     snapshot = wire_store.load(family="sleep_number")
     case = snapshot["scenarios"]["sleep_number"]
     timeline = wire_contract.timeline(case, snapshot["chars"], instant)
-    # A stop after the ACTS reply reads all four stopped positions.
     stopped = _publications(timeline, "stop:back_open")
     assert [stopped[k] for k in ("back", "legs", "right_back", "right_legs")] == [56, 50, 35, 22]
-    for name in ("lease:expire", "lease:stop"):
-        # The first hint belongs to ACTS, even though the caller is already
-        # waiting for ACHA. Its actual ACK then reaches the first ACTG read.
-        move, first_read, halt, second_read, position = _replies(timeline, name)[:5]
-        assert move[1] == halt[1] == position[1]  # identical session hints
-        assert move[0] + 1 == halt[0]
-        assert first_read[0] == halt[0] + 1
-        assert first_read[1][10:-4] == b"PASS:ACK"
-        assert timeline.operations[position[0] - 1].payload[10:-4] == b"ACTG left head"
-        assert second_read[1][10:-4] == b"PASS:ACK"
-        assert "back" not in _publications(timeline, name)
-    assert case["info"]["gaps"] == ["lease:stop"]
+    delta = case["info"]["second"].get("commands", {}) if instant else {}
+    commands = dict(wire_contract.ordered(case["commands"], delta))
+    for name, halts in (("lease:expire", 1), ("lease:stop", 2)):
+        assert commands[name]["status"] == "ok"
+        # The ACTS and ACHA notifications identify the same session. Both
+        # must arrive before the first read, even when STOP came at 40 ms.
+        replies = _replies(timeline, name)
+        move, halt, first_read = replies[:3]
+        assert move[1] == halt[1] and len(move[1]) == 16
+        assert move[0] + 1 == halt[0] == first_read[0] - 1
+        assert timeline.operations[first_read[0] - 1].kind == "read"
+        assert timeline.operations[first_read[0] - 1].at_ms == (
+            timeline.operations[halt[0] - 1].at_ms + 127
+        )
+        reads = [raw[10:-4] for i, raw in replies if timeline.operations[i - 1].kind == "read"]
+        assert reads == [b"PASS:ACK", b"PASS:1", b"PASS:0", b"PASS:0", b"PASS:0"] * halts
+        positions = [
+            (key, value)
+            for _, consumed, kind, key, value in timeline.published
+            if kind == "position"
+            and consumed
+            and isinstance(i := timeline.device[consumed - 1][1], int)
+            and timeline.operations[i - 1].command == name
+        ]
+        assert positions == [("back", 1), ("legs", 0), ("right_back", 0), ("right_legs", 0)] * halts
     assert _publications(timeline, "after_stop:read_positions")["back"] == 1
     assert _publications(timeline, "after_reconnect:read_positions")["back"] == 1
 

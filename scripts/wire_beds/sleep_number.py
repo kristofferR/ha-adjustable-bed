@@ -487,7 +487,5 @@ def build(route: Route) -> Recipe:
             finite=FiniteProbe(cover("back", "open"), 400, 300),
             extra={"warming:readback": method("query_config")},
         )
-    # The early STOP races an outstanding acknowledgment. Let its final
-    # notification arrive before starting the independent link-loss probe.
-    extra = {"after_stop:read_positions": {**read, "before": {"wait_ms": 200}}, **reconnect}
+    extra = {"after_stop:read_positions": read, **reconnect}
     return Recipe(Fuzion(), extra=extra, loss_after_ms=50)

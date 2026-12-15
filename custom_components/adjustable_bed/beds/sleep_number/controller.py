@@ -13,8 +13,9 @@ import contextlib
 import json
 import logging
 import struct
+from collections import deque
 from collections.abc import Callable, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from typing import TYPE_CHECKING, Any, Final, cast
 
@@ -89,6 +90,8 @@ from .link import ReplyTimeout, SleepIQLink, finish_frame
 from .state_keys import AUTO_LIGHT, AUTO_LIGHT_LEVEL, PRIVACY, RESPONSIVE_AIR
 
 if TYPE_CHECKING:
+    from bleak import BleakClient
+
     from ...coordinator import AdjustableBedCoordinator
     from ..lifecycle import ControllerSession
 
@@ -113,6 +116,7 @@ _HOMING_POLL_INTERVAL_SECONDS = 0.3
 # Integration safeguard, not a hardware movement deadline.
 _MOVEMENT_FEEDBACK_TIMEOUT_SECONDS = 90.0
 _MOVEMENT_COMMANDS = frozenset({"ACTS", "ASTM", "ACSP", "ASTP", "ACHS"})
+_STOP_COMMANDS = frozenset({"ACHA", "ACCP", "PSNI"})
 _PREPARATION_KEYS = frozenset(
     spec.key for name, spec in COMMANDS.items() if name.startswith(("get", "routine_"))
 ) | {"ACHA", "PSNI", "BAMG"}
@@ -306,6 +310,16 @@ class SleepNumberPresets:
     TV = "watch_tv"
 
 
+@dataclass(frozen=True, slots=True)
+class _CancelledReply:
+    """A complete command whose unlabelled notification may still arrive."""
+
+    client: BleakClient
+    session: bytes | None
+    deadline: float
+    received: asyncio.Event = field(default_factory=asyncio.Event)
+
+
 class SleepNumberController(BedController, SleepNumberActions):
     profile = FUZION
 
@@ -326,6 +340,7 @@ class SleepNumberController(BedController, SleepNumberActions):
         self._session_uuid: bytes | None = None
         self._system_config: dict[str, object] = {}
         self._readback_hint_queue: asyncio.Queue[None] = asyncio.Queue()
+        self._cancelled_replies: deque[_CancelledReply] = deque()
         self._underbed_light_level: str | None = None
         self._underbed_light_timer_minutes: int | None = None
         self._underbed_light_last_active_level = "high"
@@ -1105,6 +1120,9 @@ class SleepNumberController(BedController, SleepNumberActions):
         self._notify_callback = None
         self._notify_started = False
         self._session_uuid = None
+        if link is not None and not link.client.is_connected:
+            while self._cancelled_replies:
+                self._cancelled_replies.popleft().received.set()
         self._bed_presence_channel_primed = False
         self._drain_readback_hint_queue()
         self._clear_switch_state()
@@ -1200,7 +1218,14 @@ class SleepNumberController(BedController, SleepNumberActions):
         await self.move_legs_stop()
 
     async def stop_all(self) -> None:
-        await self._send_bamkey_command("ACHA", cancel_event=asyncio.Event())
+        try:
+            await self._send_bamkey_command("ACHA", cancel_event=asyncio.Event())
+        except ReplyTimeout:
+            # A lone ACK after cancellation cannot confirm the halt. Still try
+            # to measure both sides after the response deadline has passed.
+            if not self._coordinator.disable_angle_sensing:
+                await self._read_stopped_positions(self._feature_sides)
+            raise
         if not self._coordinator.disable_angle_sensing:
             await self._read_stopped_positions(self._feature_sides)
 
@@ -2378,6 +2403,26 @@ class SleepNumberController(BedController, SleepNumberActions):
                 self._link.check(self, self.profile, link)
                 return await self._send_bamkey_transaction(bamkey, *args, cancel_event=cancel_event)
 
+    async def _settle_cancelled_replies(self, *, halt: bool, cancel: asyncio.Event) -> None:
+        """Resubscribing on a retained connection does not cancel its replies."""
+        loop = asyncio.get_running_loop()
+        while self._cancelled_replies:
+            pending = self._cancelled_replies[0]
+            if (
+                pending.client is not self.client
+                or pending.session != self._session_uuid
+                or pending.deadline <= loop.time()
+            ):
+                self._cancelled_replies.popleft()
+                continue
+            if halt:
+                return
+            # Do not risk losing an ordinary command's only ACK to a missed
+            # reply. A halt must go on the wire without waiting for this one.
+            with contextlib.suppress(TimeoutError):
+                async with asyncio.timeout_at(pending.deadline):
+                    await cancellable(pending.received.wait(), cancel)
+
     async def _send_bamkey_transaction(
         self,
         bamkey: str,
@@ -2392,11 +2437,20 @@ class SleepNumberController(BedController, SleepNumberActions):
             raise asyncio.CancelledError
 
         await self._ensure_notifications_started()
-        if effective_cancel.is_set():
+        try:
+            await self._settle_cancelled_replies(
+                halt=bamkey in _STOP_COMMANDS, cancel=effective_cancel
+            )
+            if effective_cancel.is_set():
+                raise asyncio.CancelledError
+        except asyncio.CancelledError:
             if bamkey not in _PREPARATION_KEYS and cancel_event is None:
                 note_frame_skipped()
-            raise asyncio.CancelledError
+            raise
+        self._link.check(self, self.profile, link)
         self._drain_readback_hint_queue()
+        loop = asyncio.get_running_loop()
+        session = self._session_uuid
 
         frame = self.profile.command(bamkey, *args)
         client = self.client
@@ -2415,8 +2469,10 @@ class SleepNumberController(BedController, SleepNumberActions):
 
         started = asyncio.Event()
         caller = asyncio.current_task()
+        reply_due: float | None = None
 
         async def write_frame() -> None:
+            nonlocal reply_due
             async with asyncio.timeout(self.profile.write_timeout):
                 async with self.ble_lock:
                     for offset in range(0, len(frame), chunk_size):
@@ -2454,31 +2510,42 @@ class SleepNumberController(BedController, SleepNumberActions):
                             note_frame_written(effective_cancel)
                         else:
                             note_write_not_counted()
-
-        await finish_frame(
-            asyncio.create_task(write_frame()),
-            started,
-            cancellable_before_start=cancel_event is None,
-            required=bamkey not in _PREPARATION_KEYS,
-        )
+                    reply_due = loop.time() + self.profile.response_timeout
 
         async def read_response() -> str:
-            deadline = asyncio.timeout(self.profile.response_timeout)
-            hinted = False
+            nonlocal reply_due
+            deadline = asyncio.timeout_at(reply_due)
             try:
                 async with deadline:
                     await self._readback_hint_queue.get()
-                    hinted = True
+                    reply_due = None
                     return await self._read_bamkey_response_after_hint(
                         remaining_timeout=_BAMKEY_RESPONSE_TIMEOUT,
                         cancel_event=effective_cancel,
                     )
             except TimeoutError as err:
-                if deadline.expired() and not hinted:
+                if deadline.expired() and reply_due is not None:
                     raise ReplyTimeout("Sleep Number response deadline expired") from err
                 raise
 
-        response = await cancellable(read_response(), effective_cancel)
+        try:
+            await finish_frame(
+                asyncio.create_task(write_frame()),
+                started,
+                cancellable_before_start=cancel_event is None,
+                required=bamkey not in _PREPARATION_KEYS,
+            )
+            response = await cancellable(read_response(), effective_cancel)
+        except asyncio.CancelledError:
+            # Hints identify the session, not the command. Reserve one for
+            # each complete write still awaiting a reply, even during STOP.
+            if (
+                reply_due is not None
+                and self._readback_hint_queue.empty()
+                and link.client.is_connected
+            ):
+                self._cancelled_replies.append(_CancelledReply(link.client, session, reply_due))
+            raise
         self._link.check(self, self.profile, link)
         return response
 
@@ -2544,6 +2611,9 @@ class SleepNumberController(BedController, SleepNumberActions):
 
     def _queue_readback_hint(self) -> None:
         """Queue a notification hint that the BamKey characteristic should be read."""
+        if self._cancelled_replies:
+            self._cancelled_replies.popleft().received.set()
+            return
         self._readback_hint_queue.put_nowait(None)
 
     @staticmethod

@@ -341,6 +341,147 @@ async def test_program_info_and_settings_join_by_id() -> None:
     ) == {"programs": [complete]}
 
 
+@pytest.mark.parametrize("missing", ["ACTS", "ACHA"])
+async def test_fuzion_one_ack_cannot_confirm_two_writes(missing: str) -> None:
+    """The single ACK could belong to either request. Still refresh and reuse the link."""
+    from tests.hold_lease_wire import virtual_clock
+
+    controller, client = controller_with_client()
+    controller._coordinator.disable_angle_sensing = False
+    client.services.get_characteristic.return_value.max_write_without_response_size = 64
+    positions: dict[str, float] = {}
+    await controller.start_notify(positions.__setitem__)
+    sent: list[tuple[str, int]] = []
+    values = {"left head": "11", "left foot": "22", "right head": "33", "right foot": "44"}
+
+    def ready(value: str) -> None:
+        client.read_gatt_char.return_value = controller._build_bamkey_blob("PASS:" + value)
+        controller._handle_bamkey_notification(None, bytearray(SESSION))
+
+    async def write(_uuid, frame, *, response):
+        key, args = controller._parse_bamkey_blob(frame).split(" ", 1)
+        sent.append((key, round(clock.now * 1000)))
+        if key == "ACTS":
+            asyncio.get_running_loop().call_later(0.040, controller._coordinator.cancel_command.set)
+        if key != missing:
+            value = values[args] if key == "ACTG" else "ACK"
+            asyncio.get_running_loop().call_later(0.120, ready, value)
+
+    client.write_gatt_char.side_effect = write
+    with virtual_clock() as clock:
+        with pytest.raises(asyncio.CancelledError):
+            await controller.move_back_up()
+        assert sent[:2] == [("ACTS", 0), ("ACHA", 40)]
+        assert [key for key, _ in sent[2:]] == ["ACTG"] * 4
+        assert sent[2][1] >= 40 + round(controller.profile.response_timeout * 1000)
+        assert positions == {"back": 11, "legs": 22, "right_back": 33, "right_legs": 44}
+        controller._coordinator.cancel_command.clear()
+        assert await controller._read_actuator_position("head", side="right") == 33
+
+
+@pytest.mark.parametrize(
+    "command,parameters,frame",
+    [
+        ("halt_all_actuators", {}, "ACHA "),
+        ("cancel_target_preset", {"side": "left"}, "ACCP left"),
+        ("interrupt_sleep_number_adjustment", {}, "PSNI "),
+    ],
+)
+async def test_retained_session_cannot_confirm_stop_with_cancelled_reply(
+    command: str, parameters: dict[str, str], frame: str
+) -> None:
+    from custom_components.adjustable_bed.beds.sleep_number.link import ReplyTimeout
+    from tests.hold_lease_wire import virtual_clock
+
+    controller, client = controller_with_client()
+    controller._coordinator.disable_angle_sensing = True
+    client.services.get_characteristic.return_value.max_write_without_response_size = 64
+    await controller.start_notify()
+    cancel = controller._coordinator.cancel_command
+    sent = []
+
+    def old_ack() -> None:
+        client.read_gatt_char.return_value = controller._build_bamkey_blob("PASS:ACK")
+        client.start_notify.await_args.args[1](None, bytearray(SESSION))
+
+    async def write(_uuid, frame, *, response):
+        sent.append((controller._parse_bamkey_blob(frame), round(clock.now * 1000)))
+        if len(sent) == 1:
+            asyncio.get_running_loop().call_later(0.040, cancel.set)
+            asyncio.get_running_loop().call_later(0.120, old_ack)
+
+    client.write_gatt_char.side_effect = write
+    with virtual_clock() as clock:
+        with pytest.raises(asyncio.CancelledError):
+            await controller._send_bamkey_command("SPRS", "1")
+        # A failed disconnect restores notifications on the original client.
+        await controller.stop_notify()
+        await controller.start_notify()
+        cancel.clear()
+        with pytest.raises(ReplyTimeout):
+            await controller.async_execute_sleep_number_command(command, parameters)
+        assert sent == [("SPRS 1", 0), (frame, 40)]
+
+
+@pytest.mark.parametrize(
+    "recovery", ["new_client", "new_session", "disconnected", "deadline", "late_hint"]
+)
+async def test_timed_out_position_does_not_consume_next_move(recovery: str) -> None:
+    from custom_components.adjustable_bed.const import POSITION_FEEDBACK_TIMEOUT
+    from tests.hold_lease_wire import virtual_clock
+
+    controller, client = controller_with_client()
+    controller._coordinator.disable_angle_sensing = True
+    client.services.get_characteristic.return_value.max_write_without_response_size = 64
+    await controller.start_notify()
+
+    def reply() -> None:
+        client.read_gatt_char.return_value = controller._build_bamkey_blob("PASS:ACK")
+        client.start_notify.await_args.args[1](None, bytearray(client_session))
+
+    async def write(_uuid, frame, *, response):
+        assert controller._parse_bamkey_blob(frame) == "ACTS left head 100"
+        assert clock.now == pytest.approx(expected)
+        asyncio.get_running_loop().call_later(0.120, reply)
+
+    with virtual_clock() as clock:
+        with pytest.raises(TimeoutError):
+            async with asyncio.timeout(POSITION_FEEDBACK_TIMEOUT):
+                await controller._read_actuator_position("head")
+        client_session = SESSION
+        expected = POSITION_FEEDBACK_TIMEOUT
+        if recovery in {"new_client", "new_session", "disconnected"}:
+            if recovery == "disconnected":
+                client.is_connected = False
+            await controller.stop_notify()
+            if recovery == "new_client":
+                _, client = controller_with_client()
+                controller._coordinator.client = client
+                client.services.get_characteristic.return_value.max_write_without_response_size = 64
+            elif recovery == "disconnected":
+                client.is_connected = True
+            else:
+                client_session = bytes(reversed(SESSION))
+                client.read_gatt_char.return_value = client_session
+            await controller.start_notify()
+        elif recovery == "late_hint":
+            expected += 0.250
+            asyncio.get_running_loop().call_later(0.250, reply)
+        else:
+            # A replacement movement waiting for ACTG must remain cancellable.
+            cancel = controller._coordinator.cancel_command
+            asyncio.get_running_loop().call_later(0.050, cancel.set)
+            with pytest.raises(asyncio.CancelledError):
+                await controller.move_back_up()
+            assert clock.now == pytest.approx(POSITION_FEEDBACK_TIMEOUT + 0.050)
+            client.write_gatt_char.assert_awaited_once()
+            cancel.clear()
+            expected = controller.profile.response_timeout
+        client.write_gatt_char.side_effect = write
+        await controller.move_back_up()
+        assert clock.now == pytest.approx(expected + 0.120)
+
+
 async def test_cancel_during_readback_releases_transport() -> None:
     controller, client = controller_with_client()
     await controller.start_notify()
@@ -362,6 +503,11 @@ async def test_cancel_during_readback_releases_transport() -> None:
     with pytest.raises(asyncio.CancelledError):
         await asyncio.wait_for(task, 1)
     assert not controller.ble_lock.locked()
+    # The notification was consumed before cancellation, so the next ACK is fresh.
+    controller._coordinator.cancel_command.clear()
+    client.read_gatt_char.side_effect = None
+    client.read_gatt_char.return_value = controller._build_bamkey_blob("PASS:ACK")
+    assert await controller._send_bamkey_command("ACHA") == []
 
 
 def test_new_program_omits_nullable_id_and_wake_time_like_gson() -> None:
