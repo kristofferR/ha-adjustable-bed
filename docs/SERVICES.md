@@ -500,6 +500,7 @@ the name against its own rules before any name changes:
 | [LOGICDATA app profiles](beds/jiecang.md#logicdata-app-family) | Phone and tablet: 1 to 255 plain letters, digits, spaces and punctuation. Sleep Smart [beds](beds/jiecang.md#sleep-smart-air-mattress-bed) and [pumps](beds/logicdata-sleep-smart.md): 1 to 20 letters, digits, ä, ö, ü or ß |
 | [ERGOBALANCE](beds/jiecang.md#ergobalance-dreamask) and [Dream Motion](beds/jiecang.md#dream-motion-dreamotion) | 1 to 20 plain letters or digits |
 | [Dream Motion HD](beds/jiecang.md#dream-motion-hd) | 1 to 20 plain letters, digits, spaces and punctuation |
+| [Ativitá family](beds/ativita.md) | 1 to 13 UTF-16 code units after the bed reports rename support. Only the low byte of each unit is sent |
 | [Comfort Motion app](beds/jiecang.md#comfort-motion-app) | 1 to 18 plain letters, digits, dots or underscores, on beds that report a renameable name |
 | [Dunlopillo Remote](beds/keeson.md#dunlopillo-remote) | 1 to 14 characters after outer spaces are removed; ASCII recommended because multibyte names can be cut short |
 | [Softide BLE H and Softide BLE M](beds/softide-eebb.md) | 1 to 14 printable ASCII characters after outer spaces are removed |
@@ -538,7 +539,7 @@ favorite after saving the local change.
 
 
 Sets the clock of each selected bed to Home Assistant's local time. Beds that
-set their clock here include [RMControl](beds/richmat.md#rmcontrol) products
+set their clock here include [Ativitá family](beds/ativita.md), [RMControl](beds/richmat.md#rmcontrol) products
 with a clock, the [Malouf Base / Lucid Base](beds/malouf.md#malouf-base--lucid-base-family)
 app beds, [OKIN motion Bed (Coway)](beds/keeson.md#okin-motion-bed-coway),
 [Glideaway Motion / Montion](beds/keeson.md#alarm-and-clock),
@@ -645,6 +646,7 @@ data:
 | ENSO Sleep Control (Enso 2) | Choices from the layout, including `tv`, `zero_g`, `anti_snore` and supported memories | One-time countdown. Optional `massage_zone` follows the layout and supported position combinations |
 | [Alya Smart Furnishing](beds/alya.md#clock-and-alarms) | From the selected BLE layout, including its supported presets, massage or light | `weekdays` or the app route's no-weekday repeat flag. P1 and DACHENG two-motor have no alarm. Use `sync_clock` separately |
 | [AR Connect headboard](beds/linak.md#ar-connect) | Creates a wake light routine | `duration`, time and `weekdays`. Use the routine action and its returned id to disable, edit or remove an existing record; `set_alarm` rejects `enabled: false` |
+| [Ativitá family](beds/ativita.md#configuration-clock-and-alarm) | One alarm | Time and optional `weekdays`. Include `time` with `enabled: false` to set a time and keep the alarm off. Time edits and enabling also set the local clock |
 | eShine | `zero_g`, `flat`, `massage` (by model) | Once; the bed clock is set first |
 | [Silk & Snow](beds/richmat.md#silk--snow) | From the selected product's alarm list. Hush L400, Hush L500 and Nisco Base Plus also accept `last_saved` after a confirmed save. CORE, ENHANCED and PREMIER offer cancellation only | Once on countdown products. Repeating products require an explicit `slot` 1–7 when enabling and accept `weekdays`. Alarm availability must be reported on the current connection |
 | Glideaway Motion | `none`, `memory_1`, `memory_2` | Once |

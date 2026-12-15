@@ -6267,6 +6267,24 @@
       "smartlife_split": {
         "name": "Separate sides"
       },
+      "ativita_dormir_bem": {
+        "name": "Dormir bem"
+      },
+      "ativita_despertar": {
+        "name": "Despertar"
+      },
+      "ativita_meditacao": {
+        "name": "Meditação"
+      },
+      "ativita_anti_stress": {
+        "name": "Anti-stress"
+      },
+      "ativita_current": {
+        "name": "Apply current routine settings"
+      },
+      "ativita_free": {
+        "name": "Stop routine"
+      },
       "ormatek_smartbed_qs": {
         "name": "Quiet sleep"
       },
@@ -9157,6 +9175,24 @@
       "smartlife_alarm_count": {
         "name": "Alarms"
       },
+      "ativita_movement": {
+        "name": "Movement"
+      },
+      "ativita_left_movement": {
+        "name": "Left movement"
+      },
+      "ativita_alarm_time": {
+        "name": "Alarm time"
+      },
+      "ativita_color": {
+        "name": "Light color or effect"
+      },
+      "ativita_light_timer": {
+        "name": "Light timer"
+      },
+      "ativita_routine": {
+        "name": "Active routine"
+      },
       "ormatek_smartbed_wake_count": {
         "name": "Enabled wake-ups"
       },
@@ -9712,6 +9748,93 @@
       "smartlife_fast": {
         "name": "Fast relaxation"
       },
+      "ativita_massage": {
+        "name": "Massage"
+      },
+      "ativita_audiovibe": {
+        "name": "Audiovibe"
+      },
+      "ativita_heat": {
+        "name": "Heating"
+      },
+      "ativita_quantica": {
+        "name": "Quântica"
+      },
+      "ativita_alarm": {
+        "name": "Alarm"
+      },
+      "ativita_automatic": {
+        "name": "Automatic massage"
+      },
+      "ativita_neck": {
+        "name": "Neck massage"
+      },
+      "ativita_lumbar": {
+        "name": "Lumbar massage"
+      },
+      "ativita_thighs": {
+        "name": "Thigh massage"
+      },
+      "ativita_calves": {
+        "name": "Calf massage"
+      },
+      "ativita_alarm_monday": {
+        "name": "Repeat on Monday"
+      },
+      "ativita_alarm_tuesday": {
+        "name": "Repeat on Tuesday"
+      },
+      "ativita_alarm_wednesday": {
+        "name": "Repeat on Wednesday"
+      },
+      "ativita_alarm_thursday": {
+        "name": "Repeat on Thursday"
+      },
+      "ativita_alarm_friday": {
+        "name": "Repeat on Friday"
+      },
+      "ativita_alarm_saturday": {
+        "name": "Repeat on Saturday"
+      },
+      "ativita_alarm_sunday": {
+        "name": "Repeat on Sunday"
+      },
+      "ativita_point_1": {
+        "name": "Massage point 1"
+      },
+      "ativita_point_2": {
+        "name": "Massage point 2"
+      },
+      "ativita_point_3": {
+        "name": "Massage point 3"
+      },
+      "ativita_point_4": {
+        "name": "Massage point 4"
+      },
+      "ativita_audio_neck": {
+        "name": "Audiovibe neck"
+      },
+      "ativita_audio_lumbar": {
+        "name": "Audiovibe lumbar"
+      },
+      "ativita_audio_thighs": {
+        "name": "Audiovibe thighs"
+      },
+      "ativita_audio_calves": {
+        "name": "Audiovibe calves"
+      },
+      "ativita_audio_point_1": {
+        "name": "Audiovibe point 1"
+      },
+      "ativita_audio_point_2": {
+        "name": "Audiovibe point 2"
+      },
+      "ativita_audio_point_3": {
+        "name": "Audiovibe point 3"
+      },
+      "ativita_audio_point_4": {
+        "name": "Audiovibe point 4"
+      },
       "ormatek_smartbed_massage_active": {
         "name": "Massage"
       }
@@ -10196,6 +10319,15 @@
       },
       "smartlife_combined": {
         "name": "Sides combined"
+      },
+      "ativita_light": {
+        "name": "Routine light"
+      },
+      "ativita_light_prompt": {
+        "name": "Light prompt"
+      },
+      "ativita_infinite": {
+        "name": "Continuous massage option"
       }
     },
     "number": {
@@ -11107,6 +11239,24 @@
       },
       "smartlife_combined_leg_firmness": {
         "name": "Combined leg firmness"
+      },
+      "ativita_program": {
+        "name": "Massage program"
+      },
+      "ativita_massage_power": {
+        "name": "Massage intensity"
+      },
+      "ativita_channel": {
+        "name": "Audiovibe channel"
+      },
+      "ativita_intensity": {
+        "name": "Audiovibe intensity"
+      },
+      "ativita_sensitivity": {
+        "name": "Audiovibe sensitivity"
+      },
+      "ativita_audio_power": {
+        "name": "Audiovibe power"
       }
     },
     "select": {
@@ -12750,6 +12900,27 @@
           "once": "Once",
           "automatic": "Automatic"
         }
+      },
+      "ativita_side": {
+        "name": "Massage side"
+      },
+      "ativita_heat_side": {
+        "name": "Heating side"
+      },
+      "ativita_color": {
+        "name": "Light color or effect"
+      },
+      "ativita_quantum_timer": {
+        "name": "Quântica timer"
+      },
+      "ativita_audio_timer": {
+        "name": "Audiovibe timer"
+      },
+      "ativita_heat_timer": {
+        "name": "Heating timer"
+      },
+      "ativita_audio_side": {
+        "name": "Audiovibe side"
       },
       "ormatek_smartbed_massage_mode": {
         "name": "Massage mode",
@@ -20884,6 +21055,9 @@
     },
     "smartlife_profile": {
       "message": "This action is unavailable for this mattress registration."
+    },
+    "ativita_endpoint": {
+      "message": "Choose the receiver that supports both bed commands and status updates."
     },
     "ormatek_smartbed_wake_unavailable": {
       "message": "Choose a wake-up slot and effects available for this remote."
