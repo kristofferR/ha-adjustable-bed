@@ -35,14 +35,10 @@ class Commands(Feedback):
 
         def submitted() -> None:
             if pending is not None:
-                duration = {
-                    0xE7: app.PAD_PENDING,
-                    0x8D: app.SETTING_PENDING,
-                    0x7E: app.SETTING_PENDING,
-                }
-                self.pending[pending] = asyncio.get_running_loop().time() + duration.get(
-                    pending, float("inf")
-                )
+                # An echo can release feedback sooner. Keep a missed echo from
+                # hiding all future settings on a persistent connection.
+                duration = app.PAD_PENDING if pending == 0xE7 else app.SETTING_PENDING
+                self.pending[pending] = asyncio.get_running_loop().time() + duration
 
         with self.sent_state(*updates, is_current=lambda: self._owns(link)):
             try:

@@ -507,6 +507,8 @@ async def test_the_final_settings_save_each_beds_angle_sensing(hass, row, disabl
         answers[const.CONF_AEROFLEX_CONFIRMED_ADDRESS] = ADDRESS
     if bed_type == const.BED_TYPE_TALY:
         answers[const.CONF_BLE_DEVICE_NAME] = "TL-B-A1234567"
+    elif bed_type == const.BED_TYPE_SENSAI:
+        answers[const.CONF_BLE_DEVICE_NAME] = "H126-012"
     elif bed_type == const.BED_TYPE_WELLNESS_RETREAT:
         answers[const.CONF_BLE_DEVICE_NAME] = "Bed12345678"
     if bed_type == const.BED_TYPE_SHUS:

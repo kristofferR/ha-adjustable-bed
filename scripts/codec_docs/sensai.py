@@ -52,7 +52,8 @@ def profiles() -> str:
                 ("Version query after startup", f"{app.VERSION_DELAY} s"),
                 ("Clock after enabling an alarm", f"{app.CLOCK_DELAY} s"),
                 ("Ignore water pad updates after changes", f"{app.PAD_PENDING} s"),
-                ("Ignore child lock or kneading updates after changes", f"{app.SETTING_PENDING} s"),
+                ("Ignore child lock updates after changes", f"{app.SETTING_PENDING} s"),
+                ("Motor, preset, air mode, intensity or kneading feedback", f"Until echo or {app.SETTING_PENDING} s"),
             ),
         ),
     )

@@ -3,7 +3,7 @@
 import asyncio
 from datetime import datetime, timedelta, timezone
 from types import SimpleNamespace
-from unittest.mock import AsyncMock, MagicMock
+from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 from bleak.backends.device import BLEDevice
@@ -268,6 +268,29 @@ async def test_setup_notifications_and_actions(
         bytes.fromhex("6b01152d41") + SLOTS[4:],
     ]
     assert items[-1][0] == 0x12
+
+    # A stale report is suppressed only until the echo or the local feedback timeout.
+    head = entity("sensai_left_head")
+    sent.reset_mock()
+    report(bytes.fromhex("55") + bytes(14))
+    for echo in (True, False):
+        level = 7 if echo else 12
+        await hass.services.async_call(
+            "number", "set_value", {"entity_id": head.entity_id, "value": level}, blocking=True
+        )
+        sent.assert_awaited_once_with(tx, protocol.motor("left", "head", level), response=True)
+        feedback = b"\x55" + bytes(6) + bytes([level]) + bytes(7)
+        report(feedback)
+        assert coordinator.controller_state["sensai_left_head"] == (0 if echo else 7)
+        if echo:
+            report(bytes.fromhex("5b001800"), feedback)
+        else:
+            loop = asyncio.get_running_loop()
+            with patch.object(loop, "time", return_value=loop.time() + app.SETTING_PENDING):
+                report(feedback)
+        assert coordinator.controller_state["sensai_left_head"] == level
+        sent.reset_mock()
+
     report(bytes.fromhex("8100000000"))
     await hass.async_block_till_done()
     assert not bed.controller_button_available("sensai_right_preset_7")

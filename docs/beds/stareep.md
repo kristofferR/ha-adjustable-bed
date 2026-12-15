@@ -128,7 +128,8 @@ other apps, so check the app name before continuing.
 | Version query after startup | 12 s |
 | Clock after enabling an alarm | 3 s |
 | Ignore water pad updates after changes | 2 s |
-| Ignore child lock or kneading updates after changes | 3 s |
+| Ignore child lock updates after changes | 3 s |
+| Motor, preset, air mode, intensity or kneading feedback | Until echo or 3 s |
 <!-- /generated -->
 
 ## Wire codec
@@ -642,8 +643,9 @@ and [settings](#sensai-settings-and-travel-limits).
 
 The link stays connected for feedback. See the [timing table](#sensai-models)
 for the initial queries, the clock after enabling an alarm and the intervals
-when incoming settings are ignored. Use Refresh settings or Refresh versions
-to request another report.
+when incoming settings are ignored. If a reply is lost, Home Assistant
+accepts the next report after that interval without resending the command.
+Use Refresh settings or Refresh versions to request another report.
 
 #### Notifications
 
