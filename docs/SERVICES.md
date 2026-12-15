@@ -63,6 +63,7 @@ For named raise/lower/stop voice commands and Apple Home controls, see
 | [`ambient_set_heat`](#ambient_set_heat) | M3 Ambient heat | Set three zones on one side while keeping the other side's reported levels. |
 | [`ambient_set_rgb`](#ambient_set_rgb) | M3 Ambient raw RGB | Set the three raw color channels without a light power write. |
 | [`bedgear`](#bedgear) | Bedgear: settings | Change Bedgear settings. Values show as unknown until the bed reports them. |
+| [`avocado_alarm`](#avocado_alarm) | Manage Avocado Plus alarms | Refresh, switch or delete a stored alarm. |
 | [`bedsmart`](#bedsmart) | BedSmart / X-Series: settings | Sets the lighting and aroma of a BedSmart or X-Series bed, or presses a bed button. Use Set alarm for wake-up alarms. |
 | [`betterliving2_diagnostic_action`](#betterliving2_diagnostic_action) | BetterLiving2: refresh status | Asks the bed for its current alarm or massage status, so its sensors update. |
 | [`betterliving2_massage`](#betterliving2_massage) | BetterLiving2: massage levels | Sets the head and foot massage levels. 0 turns a zone off. |
@@ -880,6 +881,48 @@ List and delete work while the bed is offline.
 The `list` response contains `positions`. Each entry contains `name`, `back`
 and `legs`, with both angles in degrees.
 
+## Avocado Adjustable Base
+
+### `avocado_alarm`
+
+On [Plus](beds/richmat.md#avocado-adjustable-base), call this action with
+`operation: list` and no slot after the bed reports clock support. Check the
+**Bed alarm status** sensor's `avocado_alarms` attribute. For an existing slot
+(1–7), choose `enable`, `disable`, `delete` or `delete_and_refresh`. A switch
+preserves the stored schedule. Both delete operations remove the alarm, and
+the last also requests an updated list. Confirm each change. If the bed
+disconnected while idle, Home Assistant reconnects and requests the schedule
+before changing it.
+
+If a combined bed connects to one side at a time, choose **Left** or **Right**
+for each change, including `set_alarm`. Home Assistant must read and change
+the slot on the same connection. You can list both sides together or use
+**Refresh alarms** on one side. Home Assistant collects replies for up to
+two seconds per side. Each side's **Bed alarm status** keeps the last list
+for display after disconnect.
+Changing a slot requires a fresh report on the new connection.
+
+```yaml
+action: adjustable_bed.avocado_alarm
+data:
+  device_id: YOUR_DEVICE_ID
+  operation: enable
+  slot: 3
+  confirmed: true
+```
+
+Use [Set alarm](#set_alarm) with a reported `slot` to edit it. The bed
+sends no end marker for its list, so a missing slot may still be occupied.
+To create an alarm, check the list, specify the slot and pass
+`confirm_slot_overwrite: true` only if replacing any alarm there is safe.
+Omitting the slot reuses the first available slot only when Home Assistant
+has cleared it on this connection.
+
+Choose `tv`, `anti_snore`, `zero_g`,
+`lounge`, `memory_1` or `memory_2` as the wake action. Check a saved position
+before passing `confirm_custom_position: true` for a memory. Omit weekdays
+for a one-time alarm. To disable a slot, pass its number and `enabled: false`.
+
 ## Base Remote
 
 <a id="baseremote_settings"></a>
@@ -1695,6 +1738,11 @@ data:
 ```
 
 ## Jiecang
+
+[Avanti Motion](beds/jiecang.md#avanti-motion) supports the immediate wake
+actions below. For its stored alarm, use [set_alarm](#set_alarm). On a split
+Livlt, the stored alarm’s head level controls the right side and its foot
+level controls the left side.
 
 <a id="jiecang_stop_wake"></a>
 **`jiecang_stop_wake`**: Stop active wake massage without disabling the stored weekly clock alarm.

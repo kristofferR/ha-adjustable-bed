@@ -27,6 +27,15 @@ from scripts.wire_calls import Description, method, press, set_value
 _SMART = {"smart_base", "bedtech_bed_control", "richmat_easy_rest"}
 _CLASSIC = _SMART | {"richmat_classic_apps"}
 _SETTINGS = _SMART | {"aeroflex_bed"}
+_AVOCADO = "avocado_plus"
+_PLUS_WAKE = {
+    "tv": 0x58,
+    "anti_snore": 0x46,
+    "zero_g": 0x45,
+    "lounge": 0x59,
+    "memory_1": 0x2E,
+    "memory_2": 0x2F,
+}
 _JEROME = "jerome_adjustable_base"
 _PURELY = "purely_sleep"
 BED_TYPES = _CLASSIC | {
@@ -35,6 +44,7 @@ BED_TYPES = _CLASSIC | {
     "aeroflex_bed",
     "aminach_control",
     "atlas_lift",
+    _AVOCADO,
     _JEROME,
     _PURELY,
     "sven",
@@ -70,7 +80,7 @@ def _checked(body: bytes) -> bytes:
 def _startup(app: str, raw: bool) -> tuple[bytes, ...]:
     if app in {"aminach_control", "atlas_lift"}:
         return _EXIT, _CLOCK, _LAMP
-    if app == _JEROME:
+    if app in {_JEROME, _AVOCADO}:
         return _EXIT, _CLOCK, _LAMP, bytes.fromhex("6e15010185")
     if app == _PURELY:
         return (
@@ -103,13 +113,13 @@ class Richmat:
         self.aroma = bool(route.receiver_options.get("aroma"))
         self.initial_alarm = bool(route.receiver_options.get("initial_alarm_report"))
         self.angle: int | None = route.receiver_options.get("initial_angle")
-        if self.angle is not None and (product != "F0RM" or not 0 <= self.angle <= 90):
-            raise ValueError("expected a synthetic F0RM angle in 0..90")
+        if self.angle is not None and (product not in {"F0RM", "P4RN"} or not 0 <= self.angle <= 90):
+            raise ValueError("expected a synthetic angle in 0..90")
         self.light_on = True
         self.color: bytes | None = None
         self.timer: int | None = None
         self.alarm: tuple[int, int] | None = None
-        self.schedule: bytes | None = None
+        self.schedule: bytes | None = bytes.fromhex("0100071e5883") if self.app == _AVOCADO else None
         self.clock: datetime | None = None
         self.aroma_times: tuple[int, ...] = ()
         self._reset()
@@ -180,11 +190,13 @@ class Richmat:
             if data != expected:
                 raise ValueError(f"expected startup {expected.hex()}, got {data.hex()}")
             self.startup = self.startup[1:]
-            self.calendar_due = self.app == _JEROME and not self.startup
+            self.calendar_due = self.app in {_JEROME, _AVOCADO} and not self.startup
             if query == _CLOCK and (self.app != _PURELY or self.remote.wake):
                 self._report_clock(notify)
             if query == _LAMP and (self.lamp or self.app in {"aminach_control", "atlas_lift"}):
                 self._report_light(notify)
+            if self.app == _AVOCADO and query == bytes.fromhex("6e15010185"):
+                notify(self.link.rx, bytes.fromhex("6e16010186"))
             if query == _DETECTION:
                 self.detection_seen = True
                 notify(self.link.rx, bytes.fromhex("6e90c101c0"))
@@ -254,7 +266,7 @@ class Richmat:
         return True
 
     def _sample_motion(self, now_ms: int, notify: Notify) -> None:
-        # F0RM: synthetic 10 degrees/s, sampled on a refresh each second and
+        # F0RM and P4RN: synthetic 10 degrees/s, sampled on a refresh each second and
         # again at release. The parser identifies a number, not a physical axis.
         if not self.active or self.angle is None or self.active[1] not in (0x24, 0x25):
             return
@@ -342,7 +354,7 @@ class Richmat:
     def _time(self, data: bytes, notify: Notify) -> None:
         if data != _checked(data[:-1]):
             raise ValueError("invalid time checksum")
-        if self.app in {_JEROME, _PURELY} and len(data) == 13 and data.startswith(_CALENDAR):
+        if self.app in {_AVOCADO, _JEROME, _PURELY} and len(data) == 13 and data.startswith(_CALENDAR):
             if self.app == _PURELY and not self.calendar_due:
                 raise ValueError("Purely Sleep calendar without its epoch")
             self.calendar_due = False
@@ -356,15 +368,22 @@ class Richmat:
                 raise ValueError("invalid Purely Sleep epoch or zone")
             self.calendar_due = True
         elif (
-            self.product == "JERN"
+            self.product in {"JERN", "P4RN"}
             and data.startswith(bytes.fromhex("6e200d050101"))
             and len(data) == 13
         ):
             slot, reserved, hour, minute, action, mask = data[6:12]
-            if not 1 <= slot <= 7 or reserved or hour >= 24 or minute >= 60 or action != 0x58:
-                raise ValueError("invalid Wave SH alarm record")
+            valid_action = action in _PLUS_WAKE.values() if self.app == _AVOCADO else action == 0x58
+            if not 1 <= slot <= 7 or reserved or hour >= 24 or minute >= 60 or not valid_action:
+                raise ValueError("invalid repeat alarm record")
             self.schedule = bytes((slot, reserved, hour, minute, action, mask))
-        elif self.product == "JERN" and data == _LIST:
+            if self.app == _AVOCADO:
+                notify(self.link.rx, _checked(bytes.fromhex("6e200d050103") + self.schedule))
+        elif self.app == _AVOCADO and len(data) == 8 and data.startswith(bytes.fromhex("6e2008050201")):
+            if self.schedule is None or self.schedule[0] != data[6]:
+                raise ValueError("deleting an unreported repeat alarm")
+            self.schedule = None
+        elif self.product in {"JERN", "P4RN"} and data == _LIST:
             if self.schedule:
                 notify(self.link.rx, _checked(bytes.fromhex("6e200d050102") + self.schedule))
         else:
@@ -438,7 +457,7 @@ class Richmat:
         )
 
 
-def _alarm(wake: str, *, repeat: bool, enabled: bool) -> Description:
+def _alarm(wake: str, *, repeat: bool, enabled: bool, reuse: bool = False) -> Description:
     return method(
         "configure_alarm",
         {
@@ -448,6 +467,7 @@ def _alarm(wake: str, *, repeat: bool, enabled: bool) -> Description:
                 "minute": 45,
                 "weekdays": [0, 2] if repeat else [],
                 "slot": 1,
+                **({"slot_provided": False} if reuse else {}),
                 "wake_action": wake,
                 "confirm_custom_position": True,
                 "reference_time": "local_start",
@@ -471,11 +491,20 @@ def build(route: Route) -> Recipe | None:
     if remote.wake:
         for action in ("set", "cancel"):
             key = f"alarm:{action}"
-            extra[key] = _alarm(remote.wake[0], repeat=product == "JERN", enabled=action == "set")
+            extra[key] = _alarm(remote.wake[0], repeat=product in {"JERN", "P4RN"}, enabled=action == "set")
             if bed.app in _SMART:
                 observe[key] = ("alarm_acknowledgement",)
             if bed.app == "richmat_classic_apps":
                 observe[key] = ("alarm_capable", "alarm_acknowledged")
+    if bed.app == _AVOCADO:
+        extra["alarm:enable"] = method("manage_alarm", "enable", 1)
+        extra["alarm:disable"] = method("manage_alarm", "disable", 1)
+        for wake in _PLUS_WAKE:
+            if wake != "tv":
+                extra[f"alarm:set:{wake}"] = _alarm(wake, repeat=True, enabled=True)
+        extra["alarm:delete"] = method("manage_alarm", "delete", 1)
+        extra["alarm:reuse"] = _alarm("tv", repeat=True, enabled=True, reuse=True)
+        extra["alarm:delete_and_refresh"] = method("manage_alarm", "delete_and_refresh", 1)
     if bed.lamp and bed.app in _SMART:
         # The last settings query reports the lamp on. A repeated ON must be silent.
         extra["light:already_on"] = method("lights_on")

@@ -377,6 +377,7 @@
           "check_easy_rest_receiver": "Check: Easy Rest receiver",
           "check_topcare_transport_missing": "Check: TOP CARE command channel missing",
           "check_comfort_bed_transport_missing": "Check: Comfort Bed channels missing",
+          "check_avocado_transport_missing": "Check: Avocado Plus command or notification channel missing",
           "check_atlas_lift_transport_missing": "Check: Atlas Lift command channel missing",
           "check_sleeptime_uart_missing": "Check: Sleeptime channels missing",
           "check_truemotion_transport_missing": "Check: trueMotion channels missing",
@@ -415,6 +416,7 @@
           "check_connected_via_proxy": "✅ Connected through Bluetooth proxy {source}",
           "check_topcare_transport_missing": "❌ TOP CARE needs a single supported Bluetooth service with a writable command channel.",
           "check_comfort_bed_transport_missing": "❌ Comfort Bed needs a single supported Bluetooth service with command and status channels.",
+          "check_avocado_transport_missing": "❌ Avocado Plus needs a writable command channel and notifications.",
           "check_atlas_lift_transport_missing": "❌ Atlas Lift needs a single supported Bluetooth service with a writable command channel.",
           "check_sleeptime_uart_missing": "❌ The Bluetooth device lacks the command and status channels Sleeptime needs.",
           "check_truemotion_transport_missing": "⚠️ The receiver does not expose the trueMotion command and status channels.",
@@ -3523,6 +3525,15 @@
       },
       "shuda_refresh_alarms": {
         "name": "Refresh alarms"
+      },
+      "avanti_automatic_light": {
+        "name": "Toggle automatic light"
+      },
+      "avanti_refresh": {
+        "name": "Refresh bed settings"
+      },
+      "avanti_refresh_light": {
+        "name": "Refresh light settings"
       },
       "toggle_light": {
         "name": "Toggle light"
@@ -8340,6 +8351,12 @@
       "galaxy_status": {
         "name": "Status"
       },
+      "avocado_clock": {
+        "name": "Bed alarm status",
+        "state": {
+          "available": "Available"
+        }
+      },
       "jerome_adjustable_base_clock": {
         "name": "Bed alarm status",
         "state": {
@@ -8936,6 +8953,9 @@
             "name": "Alarm enabled"
           }
         }
+      },
+      "avanti_alarm_time": {
+        "name": "Wake alarm"
       },
       "calma_alarm_time": {
         "name": "Bed alarm time"
@@ -13744,6 +13764,10 @@
           "name": "Gentle wake",
           "description": "Use the bed's gentle wake mode when the bed supports it."
         },
+        "confirm_slot_overwrite": {
+          "name": "Allow replacing an unreported alarm",
+          "description": "Avocado Plus only. Select a slot and allow writing it even if the bed has not reported the existing schedule."
+        },
         "confirm_custom_position": {
           "name": "Confirm saved position",
           "description": "Required to wake at a saved custom position. Check the saved angles first: extreme positions can be unsafe."
@@ -17039,6 +17063,32 @@
         }
       }
     },
+    "avocado_alarm": {
+      "name": "Manage Avocado Plus alarms",
+      "description": "Refresh stored alarms or change a reported alarm without replacing its schedule.",
+      "fields": {
+        "device_id": {
+          "name": "Bed",
+          "description": "The bed to manage."
+        },
+        "operation": {
+          "name": "Operation",
+          "description": "List, enable, disable or delete a stored alarm. Deleting from the alarm details also refreshes the list."
+        },
+        "slot": {
+          "name": "Alarm slot",
+          "description": "Choose a reported slot for changes. Leave empty to list alarms."
+        },
+        "side": {
+          "name": "Side",
+          "description": "Physical bed to target when two beds are combined."
+        },
+        "confirmed": {
+          "name": "Confirm alarm change",
+          "description": "Check the alarm and saved position before enabling, disabling or deleting it."
+        }
+      }
+    },
     "jerome_repeat_alarm": {
       "name": "Jerome’s Adjustable Base: manage repeat alarms",
       "description": "Refresh, enable or delete a stored alarm on an SH model.",
@@ -17742,6 +17792,18 @@
     },
     "duroflex_address": {
       "message": "Bluetooth connected to a different address than the Duroflex Wave receiver you selected."
+    },
+    "avanti_address": {
+      "message": "Bluetooth connected to a different address than the Avanti Motion receiver you selected."
+    },
+    "avanti_gatt": {
+      "message": "Select the Avanti Motion receiver with the complete Bluetooth service for your bed."
+    },
+    "avanti_model": {
+      "message": "Choose the model shown in Avanti Motion."
+    },
+    "avanti_layout_report": {
+      "message": "The Avanti Motion receiver did not report that it was ready. Close the app, wake the bed and try again."
     },
     "neomotion_address": {
       "message": "The Bluetooth connection did not reach the selected NeomotionF address."
@@ -20134,6 +20196,24 @@
     "comfort_bed_gatt": {
       "message": "Comfort Bed needs exactly one supported Bluetooth service with its writable command characteristic and a notification channel."
     },
+    "avocado_gatt": {
+      "message": "Avocado Plus needs a writable command channel and notifications. Check the selected bed and app."
+    },
+    "avocado_control": {
+      "message": "Choose a supported Avocado Plus control and duration."
+    },
+    "avocado_clock_missing": {
+      "message": "The bed has not reported alarm support on this connection. Reconnect and try again."
+    },
+    "avocado_alarm_slot": {
+      "message": "Leave the slot empty to refresh alarms. Choose a slot from 1 to 7 to change an alarm."
+    },
+    "avocado_confirm_slot": {
+      "message": "The bed cannot confirm a free slot. Refresh the alarm list, choose a slot and allow replacing an unreported alarm to write it."
+    },
+    "avocado_alarm_record": {
+      "message": "Refresh alarms and choose a current alarm with a valid time and position."
+    },
     "atlas_lift_gatt": {
       "message": "Atlas Lift needs exactly one supported Bluetooth service with its writable command characteristic."
     },
@@ -21046,6 +21126,7 @@
     },
     "jiecang_family_choice": {
       "options": {
+        "avanti_motion": "Avanti Motion app",
         "beyosa": "Beyosa app",
         "dreamask": "ERGOBALANCE app (Dreamask)",
         "dreamotion": "Dream Motion app",
@@ -21222,6 +21303,15 @@
         "keep": "Keep the detected or saved controls"
       }
     },
+    "avocado_alarm_operation": {
+      "options": {
+        "list": "Refresh alarm list",
+        "enable": "Enable alarm",
+        "disable": "Disable alarm",
+        "delete": "Delete alarm",
+        "delete_and_refresh": "Delete alarm and refresh list"
+      }
+    },
     "jerome_repeat_alarm_operation": {
       "options": {
         "list": "Refresh alarm list",
@@ -21238,6 +21328,7 @@
         "richmat_easy_rest": "Easy Rest app",
         "comfort_bed": "Comfort Bed (ComfortCareBed)",
         "thrivesleep": "Thrive Sleep app",
+        "avocado_plus": "Avocado Adjustable Base (Plus)",
         "atlas_lift": "Atlas Lift (Cama Lift)",
         "purely_sleep": "Purely Sleep app",
         "enso2": "ENSO Sleep Control (Enso 2)",

@@ -64,6 +64,7 @@ class Exchange:
         link: tuple[str, str, str],
         *,
         response: bool = True,
+        subscribe_ms: int = 0,
     ) -> None:
         case = snapshot["scenarios"][sid]
         wire_store.require_full(case)
@@ -95,7 +96,7 @@ class Exchange:
                 _RECONNECT in self.rows
                 and self.rows[op.command]["step"] >= self.rows[_RECONNECT]["step"]
             )
-            assert self.subscriptions[sub] == (_RECONNECT if new_link else "connect", 0, rx)
+            assert self.subscriptions[sub] == (_RECONNECT if new_link else "connect", subscribe_ms, rx)
 
     def feedback(self, command: str, request: str, reply: str) -> list[tuple[str, object]]:
         for index, (at, trigger, kind, _, frame, _) in enumerate(self.trace.device, 1):
@@ -704,3 +705,41 @@ async def test_replay_of_an_empty_smart_sound_slot_blocks_only_custom_audio() ->
             report[4] = "f2f25801a100fc7e"
     failures = await wire_snapshot.replay(snapshot, [sid], require_full=True)
     assert failures[sid].startswith("gaps: ['select:dreamotion_smart_white_noise_sound=custom']")
+
+
+@pytest.mark.parametrize(("model", "link"), [
+    ("livposition", _G1), ("livlt", _G1), ("livwell", _G3),
+    ("livposition_head_split", _G1), ("livlt_head_split", _G3),
+    ("livposition_split", _G3), ("livlt_split", _G1), ("direct", _G2),
+])
+def test_avanti_motion_sessions(snapshot, instant, model, link):
+    sid = "avanti_motion" if model == "livwell" else f"avanti_motion:{model}"
+    x = Exchange(snapshot, sid, instant, link, subscribe_ms=1000)
+    assert x.subscriptions == [("connect", 1000, link[1])] + (
+        [("connect", 4000, link[2])] if link == _G3 else []
+    )
+    if link == _G2:
+        clock = ("f1f1500738010205030406a47e", "f1f1500738071004021339f87e")[instant]
+        assert x.writes["connect"] == [(1000, clock)]
+        assert not x.writes["rename_device"]
+    else:
+        clock = ("f1f1500738010205030407a57e", "f1f150073807100402133af97e")[instant]
+        assert x.writes["connect"] == _pairs(_PHONE, 1000) + [(2907, clock)]
+        x.feedback("connect", _HARDWARE, "f2f20f0100107e")
+        name = "01fc0703426564" if link == _G3 else "426564"
+        assert x.writes["rename_device"] == [(0, name), (500, name)]
+    divided = model in ("livlt_split", "livposition_split")
+    x.lease(_DIVIDED_DOWN if divided else _DOWN, [(2100, _SHORT)], [(1450, _SHORT)], counts=(21, 14))
+    flat = "f1f1080200000a7e" if divided else "f1f10801010a7e"
+    assert x.writes["hold_flat"] == [(i * 100, flat) for i in range(11)]
+    assert x.writes["wake_routine"] == [(800 + i * 30, flat) for i in range(5)]
+    assert x.writes["memory_program_1"] == [(i * 30, "f1f10a0200000c7e") for i in range(3)]
+    if model.startswith("livlt") or model == "livwell":
+        assert x.writes["lights_toggle"] == [(0, _RGB_OFF), (200, _RELAY)]
+    if model == "livwell":
+        assert ("automatic_light", True) in x.feedback("set_automatic_light_on", _AUTO, "f2f2530100547e")
+    alarm = "f1f1510801018a071e0200000c7e" if model.startswith("livposition") else "f1f1510801018a071e020103107e"
+    assert x.writes["alarm:enabled"] == [(0, alarm)]
+    report = dict(x.feedback("alarm:enabled", alarm, "f2f2" + alarm[4:]))
+    assert report["avanti_alarm_time"] == "07:30"
+    assert report["weekdays"] == ["monday", "wednesday", "sunday"]

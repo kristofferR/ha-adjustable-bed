@@ -63,6 +63,8 @@ from .const import (
     BED_TYPE_AMBIENT,
     BED_TYPE_AMINACH_CONTROL,
     BED_TYPE_ATLAS_LIFT,
+    BED_TYPE_AVANTI_MOTION,
+    BED_TYPE_AVOCADO_PLUS,
     BED_TYPE_AXIS,
     BED_TYPE_BANVILLE,
     BED_TYPE_BEDSENSE,
@@ -479,6 +481,7 @@ from .profiles import tsi_rfp as tsi_rfp_app
 from .profiles.ai_bed import ROUTE_CHOICES as AI_BED_ROUTES
 from .profiles.ai_bed import V2_SHARED_MODELS
 from .profiles.ambient import LAYOUTS as AMBIENT_LAYOUTS
+from .profiles.avocado_plus import PROFILE as AVOCADO_PLUS
 from .profiles.awmotion import CHOICES as AWMOTION_CHOICES
 from .profiles.baseremote import SIDE_LAYOUTS as BASEREMOTE_SIDE_LAYOUTS
 from .profiles.bedgear import ergobed_eligible
@@ -649,6 +652,7 @@ _OWNED_BY_BED_TYPE: Final[dict[str, frozenset[str]]] = {
     BED_TYPE_NORDIC_ERGO: _APP_DEFINED - {CONF_PROTOCOL_VARIANT},
     "progressive_sleep": GENERIC_FIELDS - {CONF_MOTOR_PULSE_COUNT},
     BED_TYPE_DUROFLEX_WAVE: GENERIC_FIELDS,
+    BED_TYPE_AVANTI_MOTION: GENERIC_FIELDS,
     BED_TYPE_NEOMOTION: GENERIC_FIELDS,
     "dreamotion_smart": GENERIC_FIELDS - {CONF_MOTOR_PULSE_COUNT},
     BED_TYPE_FLEXX_LINK: _APP_DEFINED - {CONF_PROTOCOL_VARIANT},
@@ -3542,6 +3546,17 @@ def _linx_errors(data: Mapping[str, Any]) -> dict[str, str]:
     return errors
 
 
+def _avanti_settings(data: Mapping[str, Any]) -> Mapping[str, Any]:
+    model = jiecang_profiles.AVANTI_MODELS.get(str(data.get(CONF_PROTOCOL_VARIANT)))
+    if model is None:
+        return {}
+    return {
+        CONF_MOTOR_COUNT: jiecang_profiles.motor_count(model.layout),
+        CONF_HAS_LIGHT: model.light,
+        CONF_HAS_MASSAGE: model.massage,
+    }
+
+
 def _a80_models(_data: Mapping[str, Any]) -> Mapping[str, str]:
     return {key: model.label for key, model in jiecang_profiles.A80_MODELS.items()}
 
@@ -6099,6 +6114,15 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
               CONF_PROTOCOL_VARIANT: "auto"},
         derive=lambda _data: {CONF_PRODUCT_TYPE: "86"},
     ),
+    BED_TYPE_AVOCADO_PLUS: SetupProfile(
+        owns={
+            CONF_MOTOR_COUNT: 3,
+            CONF_HAS_MASSAGE: True,
+            CONF_DISABLE_ANGLE_SENSING: True,
+            CONF_MOTOR_PULSE_DELAY_MS: AVOCADO_PLUS.motor_repeat_ms,
+            CONF_PROTOCOL_VARIANT: "auto",
+        },
+    ),
     BED_TYPE_ATLAS_LIFT: SetupProfile(
         owns={
             CONF_MOTOR_COUNT: 2,
@@ -6306,6 +6330,17 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
             else {CONF_PRODUCT_TYPE: "invalid_variant_for_bed_type"}
         ),
         derive=_a80_settings,
+    ),
+    BED_TYPE_AVANTI_MOTION: SetupProfile(
+        owns={
+            CONF_MOTOR_COUNT: SET_BY_PROFILE,
+            CONF_HAS_MASSAGE: SET_BY_PROFILE,
+            CONF_DISABLE_ANGLE_SENSING: True,
+            CONF_MOTOR_PULSE_COUNT: 1,
+            CONF_MOTOR_PULSE_DELAY_MS: 100,
+        },
+        questions=(Question(CONF_PROTOCOL_VARIANT, _routes(BED_TYPE_AVANTI_MOTION), lambda _data: REQUIRED),),
+        derive=_avanti_settings,
     ),
     BED_TYPE_NEOMOTION: SetupProfile(
         owns={
