@@ -56,10 +56,10 @@ app. Every guide follows the [bed guide format](BED_GUIDE_FORMAT.md).
 | [iCtrl X1](beds/ictrl-x1.md) | Reclining, headrest and lumbar controls, Home and local memory positions | |
 | [INTEX Air Mattress Remote](beds/intex.md) | Simple, two-sided and Medium air mattresses | Shared |
 | [Jensen](beds/jensen.md) | The Jensen Adjustable Sleep app | |
-| [Jiecang](beds/jiecang.md) | Jiecang remotes, Beyosa, Comfort Motion, the Dream and LOGICDATA apps, and NeomotionF | Shared |
+| [Jiecang](beds/jiecang.md) | Jiecang remotes, Avanti Motion, Beyosa, Comfort Motion, the Dream and LOGICDATA apps, and NeomotionF | Shared |
 | [JMC400](beds/jmc.md) | Jensen JMC400 beds, from the Jensen and Svane Remote apps | Shared |
 | [Kaidi](beds/kaidi.md) | Rize Beds, Rize Seat, Floyd Home, ISleep, KomfyD and ComfyDS | Shared |
-| [Keeson](beds/keeson.md) | KONFURT, Keeson remotes, Ergomotion, Serta, Tempur, Purple, Sino, the ORE apps including SIALIY, Ortho Falcon, Ortho Titan, Ergomotion 4.0, Sherwood Bedding, OrmatekTechnoSmart, Somos, Yamada, Axis Adjustable Base and other Keeson-based apps | Shared |
+| [Keeson](beds/keeson.md) | KONFURT, Keeson remotes, Ergomotion, Serta, Tempur, Purple, Sino, [OKIN motion Bed (Coway)](beds/keeson.md#okin-motion-bed-coway), the ORE apps including SIALIY, Ortho Falcon, Ortho Titan, Ergomotion 4.0, Sherwood Bedding, OrmatekTechnoSmart, Somos, Yamada, Axis Adjustable Base and other Keeson-based apps | Shared |
 | [Langjue](beds/langjue.md) | Comfort Smart Bed, Alya Smart Bed (Affairs), and Rest Assist for Rondure Rt02 Rotobed | Shared |
 | [Leggett & Platt](beds/leggett-platt.md) | LP Comfort (Prodigy, Flight and Gen2 beds), LP Control, LP Comfort Connect and the L&P remotes | |
 | [Limoss](beds/limoss.md) | Limoss Remote, FSM Relax, Caresse, stawett Remote, Stawett and older Limoss controls | Shared |
@@ -73,6 +73,7 @@ app. Every guide follows the [bed guide format](BED_GUIDE_FORMAT.md).
 | [M3 Ambient](beds/ambient.md) | The M3 Ambient app, one-piece and split beds | |
 | [Malouf / Lucid](beds/malouf.md) | Malouf Base, Lucid Base, Dr Oz Base and Malouf/Lucid receivers | Shared |
 | [MotoMotion, MotoSleep and others](beds/motomotion.md) | MotoMotion, MotoSleep, Power Bob, Bedgear, L2 Motion, MoodBase, ErgoBed Control, Adjustable Lift Bed and VivaSleep | Shared |
+| [myisense](beds/myisense.md) | [Adjustable base](beds/keeson.md#myisense-base) and two-chamber mattress pump | |
 | [Nectar, Mattress Firm 900 and Sealy (Okin)](beds/okin-5a.md) | Nectar, Mattress Firm 900 / iFlex, Sealy Posturematic (the CB35 receiver and the Sealy Posturematic app), DewertOkin ELEVATE, Rize Contempo III, Rize Clarity II, Jerome's C3, Power Bob Ultra and Rize Aviada | Shared |
 | [Nerum](beds/nerum.md) | The Nerum app | |
 | [OCTO Smart Control](beds/octo.md) | OCTO receivers, the RTV TV lift, Octo Remote Star2 and Cosyworld Smart Control | |

@@ -45,6 +45,8 @@ from .const import (
     BED_TYPE_OKIN_UUID,
     BED_TYPE_SINCA_COMFORT,
     BED_TYPE_SMART_ZONE_BED,
+    COMFORT_MOTION_BTNAME_CHAR_UUID,
+    COMFORT_MOTION_LIERDA3_BTNAME_CHAR_UUID,
     CONF_BED_TYPE,
     CONF_PREFERRED_ADAPTER,
     CONF_PROTOCOL_VARIANT,
@@ -84,6 +86,11 @@ if TYPE_CHECKING:
     from .paired_coordinator import BedChild
 
 _LOGGER = logging.getLogger(__name__)
+_PRIVATE_CHARACTERISTICS = {
+    *SLEEPTRACKER_SECRET_CHARACTERISTICS,
+    COMFORT_MOTION_BTNAME_CHAR_UUID,
+    COMFORT_MOTION_LIERDA3_BTNAME_CHAR_UUID,
+}
 
 
 def _has_private_json_data(value: object, identifiers: set[str]) -> bool:
@@ -807,7 +814,7 @@ class BLEDiagnosticRunner:
                 else raw_value
             )
             control_uuid = controller.control_characteristic_uuid.lower() if controller else None
-            if self._private_bryte_channel(uuid) or uuid in SLEEPTRACKER_SECRET_CHARACTERISTICS or (
+            if self._private_bryte_channel(uuid) or uuid in _PRIVATE_CHARACTERISTICS or (
                 uuid in {KEESON_JSON_WRITE_CHAR_UUID, KEESON_JSON_NOTIFY_CHAR_UUID}
                 and self._ergo_wellness_capture
             ):
@@ -1160,7 +1167,7 @@ class BLEDiagnosticRunner:
         payload = bytes(data)
         uuid = characteristic_uuid.lower()
         sensitive = (
-            self._private_bryte_channel(uuid) or uuid in SLEEPTRACKER_SECRET_CHARACTERISTICS
+            self._private_bryte_channel(uuid) or uuid in _PRIVATE_CHARACTERISTICS
             or (uuid == sleep_assistant_codec.NOTIFY and sleep_assistant_codec.private_notification(payload))
             # SHUS state reports, split or joined freely, carry both sleepers' heart and breathing rates.
             or uuid == shus_codec.NOTIFY_UUID.lower()

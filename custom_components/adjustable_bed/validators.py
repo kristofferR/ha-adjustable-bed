@@ -28,6 +28,7 @@ from .const import (
     BED_TYPE_ADJUSTAMATTRESS,
     BED_TYPE_ALYA,
     BED_TYPE_AMBIENT,
+    BED_TYPE_AVANTI_MOTION,
     BED_TYPE_BANVILLE,
     BED_TYPE_BEDSENSE,
     BED_TYPE_BETTERLIVING2,
@@ -91,6 +92,7 @@ from .const import (
     BED_TYPE_SIMMONS,
     BED_TYPE_SLEEP_NUMBER,
     BED_TYPE_SLEEPTIME,
+    BED_TYPE_SLEEPTONE,
     BED_TYPE_SLEEPYS_BOX25,
     BED_TYPE_SOFTIDE_335,
     BED_TYPE_SOLACE,
@@ -156,7 +158,7 @@ from .profiles.flexx_motion import CHOICES as FLEXX_CHOICES
 from .profiles.harlequin import CHOICES as HARLEQUIN_VARIANTS
 from .profiles.hush import HUSH_BASE_VARIANTS
 from .profiles.instant_comfort import ROUTES as INSTANT_COMFORT_ROUTES
-from .profiles.jiecang import DUROFLEX_LAYOUT_CHOICES, NEOMOTION
+from .profiles.jiecang import AVANTI_MODELS, DUROFLEX_LAYOUT_CHOICES, NEOMOTION
 from .profiles.junasleep import CHOICES as JUNASLEEP_CHOICES
 from .profiles.kingkoil import CHOICES as KINGKOIL_CHOICES
 from .profiles.konfurt import CHOICES as KONFURT_CHOICES
@@ -176,6 +178,7 @@ from .profiles.mlily_remote import VARIANTS as MLILY_REMOTE_PROFILES
 from .profiles.motionflex import CHOICES as MOTIONFLEX_CHOICES
 from .profiles.movita import LAYOUTS as MOVITA_LAYOUTS
 from .profiles.mpe_v2 import MODEL_CHOICES as MPE_MODELS
+from .profiles.myisense import LAYOUTS as MYISENSE_LAYOUTS
 from .profiles.myside import CHOICES as MYSIDE_PRODUCTS
 from .profiles.nordic_ergo import CHOICES as NORDIC_ERGO_CHOICES
 from .profiles.okimiki import PROFILE_CHOICES as OKIMIKI_PROFILES
@@ -198,6 +201,7 @@ from .profiles.saatva import CHOICES as SAATVA_CHOICES
 from .profiles.silksnow import CHOICES as SILKSNOW_CHOICES
 from .profiles.sinca_comfort import PROTOCOL_LABELS as SINCA_RECEIVERS
 from .profiles.sleeptime import SELECTORS as SLEEPTIME_SELECTORS
+from .profiles.sleeptone import CHOICES as SLEEPTONE_CHOICES
 from .profiles.softide import MODELS as SOFTIDE_CHOICES
 from .profiles.softide_335 import CHOICES as SOFTIDE_335_CHOICES
 from .profiles.somos import CHOICES as SOMOS_CHOICES
@@ -266,6 +270,7 @@ VARIANTS_BY_BED_TYPE: dict[str, dict[str, str]] = {
     BED_TYPE_AMBIENT: AMBIENT_LAYOUTS,
     "berun": {key: f"Version {profile.version}" for key, profile in BERUN_PROFILES.items()},
     BED_TYPE_SLEEPTIME: dict(SLEEPTIME_SELECTORS),
+    BED_TYPE_SLEEPTONE: dict(SLEEPTONE_CHOICES),
     "mattresspoint": {"BOX2422": "BOX2422", "BOX2442": "BOX2442"},
     BED_TYPE_PURELY_SLEEP: dict(PURELY_SLEEP_PRODUCTS),
     "ormatek": {"okin15": "Bluetooth name starts with Okin", "okin24": "Bluetooth name starts with SmartBed"},
@@ -312,6 +317,7 @@ VARIANTS_BY_BED_TYPE: dict[str, dict[str, str]] = {
     "ai_bed": AI_BED_VARIANTS,
     BED_TYPE_MPE_V2: MPE_MODELS,
     BED_TYPE_DUROFLEX_WAVE: DUROFLEX_LAYOUT_CHOICES,
+    BED_TYPE_AVANTI_MOTION: {key: model.label for key, model in AVANTI_MODELS.items()},
     BED_TYPE_NEOMOTION: {
         key: "Legacy split with divided four-motor settings"
         if key == "split_after_bilateral" else JIECANG_APP_LAYOUTS[key]
@@ -321,6 +327,7 @@ VARIANTS_BY_BED_TYPE: dict[str, dict[str, str]] = {
     "luuna": LUUNA_VARIANTS,
     "thrivesleep": THRIVESLEEP_VARIANTS,
     "super_colchones": SUPER_COLCHONES_VARIANTS,
+    "myisense": MYISENSE_LAYOUTS,
     "personal_comfort": PERSONAL_COMFORT_ROUTES,
     "instant_comfort": INSTANT_COMFORT_ROUTES,
     "mlily_remote": MLILY_REMOTE_PROFILES,

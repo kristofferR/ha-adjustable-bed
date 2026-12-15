@@ -31,10 +31,22 @@ control, current-time and alarm literals through `codec/keeson.py`. Its model
 byte stays zero and establishes no side addressing; its session and gesture
 behavior lives in `beds/jalon_bed/`, separate from the other ORE apps.
 
+OKIN motion Bed 1.1 (Coway) matches all 30 literals in
+`tests/okin_coway_vectors.py` through the Keeson E6 little-endian encoder,
+clock, alarm table and checksum. Its trailing model byte is fixed at zero.
+The [Coway profile](../beds/keeson.md#okin-motion-bed-coway) supplies the
+three-motor layout, two-write release and alarm readback rules.
+
 OkimattMotion's 31 control literals reproduce through Keeson's big-endian
 E5 encoder. Its 10 alarm literals use the shared checksum with the EA clock
 field encoder and OkimattMotion's own option bytes. The Cherish clock differs
 in those fields, and the OkimattMotion profile has its own control sequences.
+
+All 16 myisense 5.0.3 base writes reproduce with Keeson's little-endian
+encoder. Its count feedback and four status layouts are specific to myisense.
+The mattress pump shares service and characteristic roles with Personal
+Comfort RA, but the RA three-byte target cannot reproduce its one-byte
+pressure or stop writes. These belong to `codec/myisense.py`.
 
 ## Codec families
 

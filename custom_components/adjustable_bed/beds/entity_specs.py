@@ -339,6 +339,8 @@ class MotorControlSpec:
     reconnect_direction_state: StateKey[bool] | None = field(default=None, kw_only=True)
     # A nonempty cleanup marker keeps STOP callable after direction controls go offline.
     stop_only_state: AnyStateKey | None = field(default=None, kw_only=True)
+    # A two-link pair may only operate this motor through the parent.
+    combined_only: bool = field(default=False, kw_only=True)
     # Logical sides drive the same physical actuator on a single receiver.
     shared_across_sides: bool = field(default=False, kw_only=True)
     # Timed move (up, duration in ms) when the motor owns timing and release.

@@ -489,3 +489,11 @@ def test_kingkoil_frozen_literals_use_existing_p2_codec(row) -> None:
     encoded = (codec.p2(int.from_bytes(bytes(value & 255 for value in parameters), "big"))
                if parameters is not None else codec.STATUS_QUERY)
     assert encoded == bytes.fromhex(row["expected_bytes"])
+
+
+def test_myisense_base_uses_unmodified_k1_frames() -> None:
+    from custom_components.adjustable_bed.profiles.myisense import BASE, WORDS
+    from tests.keeson_vectors import MYISENSE_FRAMES
+
+    for word, literal in zip(WORDS.values(), MYISENSE_FRAMES, strict=True):
+        assert profiles.encode(BASE, word) == codec.frame(word) == bytes.fromhex(literal)
