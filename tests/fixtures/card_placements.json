@@ -7121,6 +7121,9 @@
  "sensor:ar_headboard_status": {
   "card_section": "lighting"
  },
+ "sensor:avocado_clock": {
+  "card_section": "hidden"
+ },
  "sensor:back_angle": {
   "card_section": "motors",
   "card_motor": "back"

@@ -421,6 +421,9 @@ set_alarm:
         select:
           options: [both, left, right]
           translation_key: side
+    confirm_slot_overwrite:
+      selector:
+        boolean:
     confirm_custom_position:
       selector:
         boolean:
@@ -4331,6 +4334,35 @@ bedsmart:
           - flat
           - voice_stop_request
           translation_key: bedsmart_command
+
+avocado_alarm:
+  fields:
+    device_id:
+      required: true
+      selector:
+        device:
+          integration: adjustable_bed
+          multiple: true
+    operation:
+      required: true
+      selector:
+        select:
+          options: [list, enable, disable, delete, delete_and_refresh]
+          translation_key: avocado_alarm_operation
+    slot:
+      selector:
+        number:
+          min: 1
+          max: 7
+          mode: box
+    confirmed:
+      selector:
+        boolean:
+    side:
+      selector:
+        select:
+          options: [both, left, right]
+          translation_key: side
 
 jerome_repeat_alarm:
   fields:

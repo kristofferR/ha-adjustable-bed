@@ -122,6 +122,9 @@ def encode(value: Any, start: datetime.datetime) -> Any:
 
     if isinstance(value, AlarmRequest):
         fields = asdict(value)
+        # Keep existing alarm calls stable unless they opt into an overwrite.
+        if not value.confirm_slot_overwrite:
+            del fields["confirm_slot_overwrite"]
         fields["reference_time"] = _reference(value.reference_time, start)
         fields["weekdays"] = list(value.weekdays)
         if value.record_identity is not None:

@@ -144,6 +144,7 @@ if TYPE_CHECKING:
     from .reverie.controller import ReverieController as ReverieController
     from .reverie.nightstand import ReverieNightstandController as ReverieNightstandController
     from .richmat.atlas_lift import AtlasLiftController as AtlasLiftController
+    from .richmat.avocado_plus import AvocadoPlusController as AvocadoPlusController
     from .richmat.controller import RichmatController as RichmatController
     from .richmat.jerome_adjustable_base import (
         JeromeAdjustableBaseController as JeromeAdjustableBaseController,
@@ -371,6 +372,7 @@ _EXPORT_MODULES = {
     "ReverieNightstandController": "reverie.nightstand",
     "TopcareController": "richmat.topcare",
     "ComfortBedController": "comfort_bed.controller",
+    "AvocadoPlusController": "richmat.avocado_plus",
     "AtlasLiftController": "richmat.atlas_lift",
     "JeromeAdjustableBaseController": "richmat.jerome_adjustable_base",
     "PurelySleepController": "richmat.purely_sleep",

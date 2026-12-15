@@ -3704,6 +3704,7 @@ def _import_service_registrars() -> tuple[Callable[[HomeAssistant], None], ...]:
     )
     from .beds.reverie.services import async_register_reverie_services
     from .beds.richmat.aeroflex_services import async_register_aeroflex_aroma
+    from .beds.richmat.avocado_services import async_register_avocado_alarm
     from .beds.richmat.jerome_services import async_register_jerome_repeat_alarm
     from .beds.richmat.smart_base_services import async_register_aroma_timers
     from .beds.richmat_app.services import async_register_richmat_app_services
@@ -3773,6 +3774,7 @@ def _import_service_registrars() -> tuple[Callable[[HomeAssistant], None], ...]:
         async_register_sleepfunction_services,
         async_register_lp2_services,
         async_register_jerome_services,
+        async_register_avocado_alarm,
         async_register_jerome_repeat_alarm,
         async_register_aroma_timers,
         async_register_aeroflex_aroma,
@@ -4014,6 +4016,7 @@ async def async_register_services(hass: HomeAssistant) -> None:
                 vol.Optional("light_effect"): vol.In(ALARM_LIGHT_EFFECTS),
                 vol.Optional("light_duration"): vol.All(_whole_number, vol.Range(min=1, max=60)),
                 vol.Optional("confirm_custom_position"): cv.boolean,
+                vol.Optional("confirm_slot_overwrite"): cv.boolean,
                 vol.Optional("gentle_wake"): cv.boolean,
                 **SIDE_FIELD,
             }

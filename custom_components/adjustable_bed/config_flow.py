@@ -190,6 +190,7 @@ from .const import (
     BED_TYPE_AMINACH_BASIC,
     BED_TYPE_AMINACH_CONTROL,
     BED_TYPE_ATLAS_LIFT,
+    BED_TYPE_AVOCADO_PLUS,
     BED_TYPE_AXIS,
     BED_TYPE_BANVILLE,
     BED_TYPE_BEDSENSE,
@@ -659,6 +660,7 @@ _EXPLICIT_APP_HINTS = frozenset(
         *VERIFIED_A8RM_APPS,
         BED_TYPE_MPE_V2,
         BED_TYPE_PURELY_SLEEP,
+        BED_TYPE_AVOCADO_PLUS,
         BED_TYPE_DUROFLEX_WAVE,
         BED_TYPE_NEOMOTION,
         BED_TYPE_COSYWORLD, "aminach", "sven", "ergosportive", "roewa", "avek", "active_sleep","topcare", "ai_bed", "intellibed", BED_TYPE_RONCO_MOTION, BED_TYPE_COMFORT_BED, BED_TYPE_ATLAS_LIFT, BED_TYPE_DORSAL, BED_TYPE_ENSO2, BED_TYPE_ERGOBED, BED_TYPE_LIKIMIO, BED_TYPE_NORDIC_ERGO, BED_TYPE_MOODBASE, BED_TYPE_VIVASLEEP, "thrivesleep", "super_colchones", "dreamsense", "muuegm", "awmotion", "flexx_motion", "saatva", "bobpowerbase", BED_TYPE_COMFORT_ENHANCEMENT3, BED_TYPE_MYSIDE, BED_TYPE_RICHMAT_APP_SLEEP, BED_TYPE_RICHMAT_APP, BED_TYPE_RICHMAT_CLASSIC_APPS, BED_TYPE_MOTOMOTION, BED_TYPE_MLILY, BED_TYPE_MLILY0, BED_TYPE_MLILY_CLASSIC, BED_TYPE_GALAXY, BED_TYPE_GOODVIBE, BED_TYPE_HJBED, BED_TYPE_ESHINE_OKIN, BED_TYPE_ISLEEP, BED_TYPE_KOMFYD, BED_TYPE_COMFYDS, BED_TYPE_RIZE, BED_TYPE_STARCODE_ABM5_4, BED_TYPE_MOTION_BED, BED_TYPE_VMATBASIC, BED_TYPE_FURNIMOVE,
@@ -801,6 +803,9 @@ _CHECK_FALLBACKS: Final[dict[str, str]] = {
     "check_comfort_bed_transport_missing": (
         "❌ Comfort Bed needs exactly one supported Bluetooth service with its writable "
         "command characteristic and a notification channel."
+    ),
+    "check_avocado_transport_missing": (
+        "❌ Avocado Plus needs a writable command channel and notifications."
     ),
     "check_atlas_lift_transport_missing": (
         "❌ Atlas Lift needs exactly one supported Bluetooth service with its writable "
@@ -2886,6 +2891,7 @@ class CapabilityReport:
     alya_transport_valid: bool | None = None
     starcode_transport_valid: bool | None = None
     truemotion_transport_valid: bool | None = None
+    avocado_transport_valid: bool | None = None
     atlas_lift_transport_valid: bool | None = None
     topcare_transport_valid: bool | None = None
     comfort_bed_transport_valid: bool | None = None
@@ -8906,6 +8912,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                 and report.sealy_smart_life_receiver is None
             )
             or report.starcode_transport_valid is False
+            or report.avocado_transport_valid is False
             or report.truemotion_transport_valid is False
             or ((report.atlas_lift_transport_valid is False or report.topcare_transport_valid is False) or report.comfort_bed_transport_valid is False or report.flexx_transport_valid is False)
             or report.cheers_smart_bed_writer_valid is False
@@ -9750,7 +9757,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                             ) and bed_type not in (
                                 BED_TYPE_AEROFLEX, BED_TYPE_AMINACH_CONTROL, BED_TYPE_AXIS, BED_TYPE_SOFTIDE_335,
                                 "topcare", BED_TYPE_QMS_TRIMIX, BED_TYPE_ADJUSTABLE_LIFT_BED,
-                                BED_TYPE_AMBIENT, BED_TYPE_ATLAS_LIFT, BED_TYPE_BANVILLE, BED_TYPE_CALMA,
+                                BED_TYPE_AVOCADO_PLUS, BED_TYPE_AMBIENT, BED_TYPE_ATLAS_LIFT, BED_TYPE_BANVILLE, BED_TYPE_CALMA,
                                 *VERIFIED_A8RM_APPS, *BEYOND_SLEEP_BED_TYPES, BED_TYPE_BEYOSA,
                                 BED_TYPE_COMFORT_BED,
                                 BED_TYPE_DEWERT_SMART_REMOTE,
@@ -10705,6 +10712,21 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                         else:
                             report.comfort_bed_transport_valid = True
                         return report
+                    if bed_type == BED_TYPE_AVOCADO_PLUS and report.connected:
+                        await async_import_modules(self.hass, "beds.richmat.avocado_plus")
+                        from .beds.richmat.avocado_plus import select_link as select_avocado_link
+
+                        if not client.is_connected:
+                            report.connected = False
+                            return report
+                        try:
+                            select_avocado_link(client)
+                        except HomeAssistantError as error:
+                            report.avocado_transport_valid = False
+                            report.error = str(error)
+                        else:
+                            report.avocado_transport_valid = True
+                        return report
                     if bed_type == BED_TYPE_ATLAS_LIFT and report.connected:
                         await async_import_modules(self.hass, "beds.richmat.atlas_lift")
                         from .beds.richmat.atlas_lift import select_link as select_atlas_lift_link
@@ -11233,6 +11255,8 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             lines.append(f"❌ {report.error}")
         if report.truemotion_transport_valid is False:
             lines.append(await line("check_truemotion_transport_missing"))
+        if report.avocado_transport_valid is False:
+            lines.append(await line("check_avocado_transport_missing"))
         if report.topcare_transport_valid is False:
             lines.append(await line("check_topcare_transport_missing"))
         if report.sven_transport_valid is False:
@@ -11270,6 +11294,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             or report.leva_receiver_valid is True
             or report.mlily_classic_transport_valid
             or report.sven_transport_valid is True
+            or report.avocado_transport_valid is True
             or report.atlas_lift_transport_valid is True
             or report.topcare_transport_valid is True
             or report.comfort_bed_transport_valid is True
@@ -11690,6 +11715,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             report.easyctrl_transport_valid,
             report.roewa_profile_valid,
             report.konfurt_transport_valid,
+            report.avocado_transport_valid,
             report.atlas_lift_transport_valid,
             report.topcare_transport_valid,
             report.comfort_bed_transport_valid,

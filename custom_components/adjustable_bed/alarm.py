@@ -96,6 +96,7 @@ OPTIONAL_FIELDS: Final = (
     "light_duration",
     "gentle_wake",
     "confirm_custom_position",
+    "confirm_slot_overwrite",
 )
 
 
@@ -146,6 +147,8 @@ class AlarmCapability:
     live_slots: bool = False
     # Record-backed alarms must not silently select a default identity.
     requires_slot: bool = False
+    # A sparse list cannot prove that an unreported slot is vacant.
+    allows_slot_overwrite: bool = False
     # The bed finds the alarm to turn off by its time, so turning one off needs a time too.
     time_to_turn_off: bool = False
     cancel_running: bool = False
@@ -182,6 +185,7 @@ class AlarmCapability:
             "light_duration": bool(self.light_durations),
             "gentle_wake": self.gentle_wake,
             "confirm_custom_position": bool(self.confirm_actions),
+            "confirm_slot_overwrite": self.allows_slot_overwrite,
         }[name]
 
 
@@ -212,6 +216,7 @@ class AlarmRequest:
     light_duration: int | None = None
     gentle_wake: bool = False
     confirm_custom_position: bool = False
+    confirm_slot_overwrite: bool = False
     # Internal, captured by live preflight; never accepted from service input.
     record_identity: tuple[int, int] | None = None
     # Home Assistant local time, captured once for the whole call.
