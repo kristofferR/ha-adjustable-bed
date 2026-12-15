@@ -92,6 +92,7 @@ from .const import (
     BED_TYPE_HEKA,
     BED_TYPE_HILDING_ANDERS,
     BED_TYPE_HJBED,
+    BED_TYPE_HOMELINK,
     BED_TYPE_HUGEL,
     BED_TYPE_HUSH_BASE,
     BED_TYPE_HUSH_SLEEP_MM,
@@ -259,6 +260,7 @@ from .const import (
     resolve_explicit_bed_type,
     resolve_folded_route,
 )
+from .profiles.homelink import MAX_ANGLES as HOMELINK_MAX_ANGLES
 from .profiles.stareep import MI_MOTOR_MODELS
 
 
@@ -685,6 +687,10 @@ _BED_TRAITS: Final[dict[str, BedTraits]] = {
     BED_TYPE_DANDY_HOME: replace(
         _NO_ANGLES, owns_device_info_reads=True, cancellation_only_stop=True,
         single_address_native_both=False,
+    ),
+    BED_TYPE_HOMELINK: BedTraits(
+        position_feedback=True, owns_device_info_reads=True, single_command_target=True,
+        allow_position_estimates=False, max_angles=HOMELINK_MAX_ANGLES,
     ),
     BED_TYPE_EMONS: replace(_NO_ANGLES_SCOPED, owns_device_info_reads=True, cancellation_only_stop=True),
     BED_TYPE_EASY_REST: replace(_NO_ANGLES_SCOPED, owns_device_info_reads=True, cancellation_only_stop=True),

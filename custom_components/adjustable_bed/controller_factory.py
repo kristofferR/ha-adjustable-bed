@@ -107,6 +107,7 @@ from .const import (
     BED_TYPE_HEKA,
     BED_TYPE_HILDING_ANDERS,
     BED_TYPE_HJBED,
+    BED_TYPE_HOMELINK,
     BED_TYPE_HUGEL,
     BED_TYPE_ICTRL_X1,
     BED_TYPE_IFIT,
@@ -390,6 +391,7 @@ class _BuilderSpec:
 # Bed types whose construction is "import this class and pass the coordinator
 # plus fixed kwargs".
 _SIMPLE_CONTROLLERS: Final[dict[str, _ControllerSpec]] = {
+    BED_TYPE_HOMELINK: _ControllerSpec("homelink.controller", "HomeLinkController"),
     "myisense_pump": _ControllerSpec("myisense.pump", "Pump"),
     BED_TYPE_VISPRING: _ControllerSpec("vispring", "VispringController"),
     BED_TYPE_REVERIE_REMOTE: _ControllerSpec("reverie.remote", "ReverieRemoteController"),

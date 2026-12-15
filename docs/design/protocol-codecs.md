@@ -885,6 +885,15 @@ they do not create controls or inferred feedback. No app, remote or measured
 hardware capability is inferred from shared UUIDs.
 
 
+## HomeLink
+
+The LinkJapan electric bed exchanges manufacturer advertisements in both
+directions. Its channel whitening, two envelope sizes, address bitmap, session
+sequence and keyed reply format require [their own codec](../beds/homelink.md#wire-codec).
+A GATT writer or a peripheral offering GATT services cannot reproduce these
+values. The entry owns a local advertiser and a filtered HA scan subscription.
+The ordinary command scheduler still serializes presses, release and Stop.
+
 ## BLE Adapter and UMEC BLE Adapter
 
 The MOTECK BLE Adapter and UMEC BLE Adapter use AVEK's existing B0 controls

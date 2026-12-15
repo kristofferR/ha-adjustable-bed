@@ -67,6 +67,7 @@ def format_mapping_payloads(mapping: dict[Any, bytes] | None) -> dict[str, dict[
     return {
         str(key): format_payload(value) or {"hex": "", "length": 0, "ascii_preview": ""}
         for key, value in mapping.items()
+        if key != 0xFFF0  # HomeLink discovery keys and sleep data
     }
 
 

@@ -1247,6 +1247,26 @@
         "data": {
           "choice": "App or remote"
         }
+      },
+      "homelink": {
+        "title": "Set up HomeLink",
+        "description": "Use only your LinkJapan electric bed at **{address}**. Choose a local Bluetooth adapter in Active scanning mode. Supply the key for the source family or its ID and key generation. For an existing bed, enter its network address. To register a new bed instead, leave the network address blank and enter its device ID. Registration needs a second confirmation.",
+        "data": {
+          "homelink_source": "Local Bluetooth adapter",
+          "key_type": "Key format",
+          "family": "Family key or ID",
+          "homelink_address": "Existing network address (1–4095)",
+          "homelink_did": "New bed device ID (12 hex digits)",
+          "used_addresses": "Other addresses already in use, separated by commas",
+          "owned": "I own this bed and authorize direct Bluetooth discovery and status queries"
+        }
+      },
+      "homelink_register": {
+        "title": "Register this bed?",
+        "description": "Home Assistant will advertise a discovery request and register only the matching bed at **{address}** with network address **{number}**. Registration sends family key material over Bluetooth and can change which remotes control the bed. The network address stays reserved even if setup is interrupted or the entry is removed. Only continue in a trusted location if this address is free.",
+        "data": {
+          "register": "Register this bed with the selected family"
+        }
       }
     },
     "progress": {
@@ -1310,7 +1330,11 @@
       "migration_pair_split_started": "Restoring standalone beds. When it completes, open Reconfigure on the bed you want to change.",
       "migration_verification_required": "The selected setup was not verified. Your current configuration was kept.",
       "discovery_saved": "Saved. This applies to every bed in this integration.",
-      "ambient_receiver_mismatch": "This device lacks the Bluetooth write or notification channel required by M3 Ambient. Check the selected device."
+      "ambient_receiver_mismatch": "This device lacks the Bluetooth write or notification channel required by M3 Ambient. Check the selected device.",
+      "homelink_adapter": "HomeLink needs a local BlueZ adapter already scanning in Active mode with support for advertising.",
+      "homelink_cancelled": "Registration cancelled.",
+      "homelink_failed": "HomeLink could not verify the selected bed. Check the local adapter, bed address and family. If registration was interrupted, check the assigned address before trying again.",
+      "homelink_new_entry": "To change the local adapter, remove this entry and set up the same bed again with its family and network address."
     },
     "error": {
       "intex_receiver": "Wake the mattress and select the Bluetooth device that advertises the matching INTEX model.",
@@ -1481,7 +1505,9 @@
       "ergobq_identity": "Select an ErgoBQ BED product, a valid six-byte serial (or leave blank), and a valid channel stamp.",
       "mattresspoint_gatt": "The Bluetooth device lacks the write-without-response and status channels MattressPoint needs. Check the device and selected app.",
       "tempur_product_not_in_app": "This advertised SDK product is excluded by the Tempur Relax Control app. Choose the app for your device.",
-      "easyctrl_model": "Choose the EasyCtrl model shown in the app or advertised by the bed."
+      "easyctrl_model": "Choose the EasyCtrl model shown in the app or advertised by the bed.",
+      "homelink_new_entry": "Add HomeLink as a new bed to verify its Bluetooth address and family.",
+      "homelink_invalid": "Confirm ownership, check the family key or ID and enter either an unused network address for an existing bed or the device ID for registration. Check that another setup does not own this device or address."
     }
   },
   "options": {
@@ -2582,6 +2608,17 @@
           "tv_lift_up": "TV lift, full travel up",
           "tv_lift_down": "TV lift, full travel down"
         }
+      },
+      "homelink_scenes": {
+        "title": "Saved positions",
+        "description": "A new position saves the latest back and leg angles in Home Assistant. Enter a new name to rename a saved position. Select replace to capture new angles.",
+        "data": {
+          "scene": "Saved position",
+          "name": "Position name",
+          "capture": "Replace the saved angles",
+          "delete": "Delete this position",
+          "confirm": "Confirm replacement or deletion"
+        }
       }
     },
     "error": {
@@ -2678,7 +2715,10 @@
       "invalid_idle_seconds": "Enter a number of seconds from 1 to 300.",
       "truemotion_name": "Enter the complete Bluetooth name, starting with SUTA-.",
       "truemotion_gatt": "The receiver does not expose the trueMotion write and notification channels.",
-      "truemotion_pair": "Choose a trueMotion receiver that supports split control as the left side."
+      "truemotion_pair": "Choose a trueMotion receiver that supports split control as the left side.",
+      "homelink_confirm": "Select a saved position and confirm the change.",
+      "homelink_name": "Enter a name of up to 12 ASCII or six Japanese characters.",
+      "homelink_unavailable": "Wait until the bed reports its angles."
     },
     "progress": {
       "connecting": "Connecting over Bluetooth…",
@@ -9058,6 +9098,33 @@
           "closed": "Closed",
           "locked": "Locked"
         }
+      },
+      "homelink_weight": {
+        "name": "Weight"
+      },
+      "homelink_body_move": {
+        "name": "Body movement"
+      },
+      "homelink_sleep_depth": {
+        "name": "Sleep depth"
+      },
+      "homelink_sleep_state": {
+        "name": "Sleep state"
+      },
+      "homelink_apnea_count": {
+        "name": "Apnea count"
+      },
+      "homelink_error": {
+        "name": "Bed error"
+      },
+      "homelink_on_bed": {
+        "name": "Bed occupancy"
+      },
+      "homelink_auto_drive": {
+        "name": "Automatic movement"
+      },
+      "homelink_ota_version": {
+        "name": "Firmware version"
       },
       "ativita_movement": {
         "name": "Movement"
@@ -20805,6 +20872,18 @@
     },
     "heka_posture": {
       "message": "The study stopped. Check your position and confirm the requested adjustment before restarting."
+    },
+    "homelink_capture": {
+      "message": "HomeLink uses advertising only. GATT support capture is unavailable."
+    },
+    "homelink_unavailable": {
+      "message": "HomeLink needs a working local Bluetooth advertiser and a status reply from the selected bed."
+    },
+    "homelink_invalid": {
+      "message": "The HomeLink address or family is missing or already in use. Set up this bed again."
+    },
+    "homelink_hold": {
+      "message": "Choose a HomeLink direction and a hold of at most {limit} ms."
     },
     "ativita_endpoint": {
       "message": "Choose the receiver that supports both bed commands and status updates."
