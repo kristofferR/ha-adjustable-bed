@@ -320,7 +320,17 @@ def mlily_remote_cases() -> Iterator[Case]:
         )
 
 
+def myisense_cases() -> Iterator[Case]:
+    from custom_components.adjustable_bed.codec.keeson import frame
+    from custom_components.adjustable_bed.profiles.myisense import LAYOUTS, WORDS
+
+    for layout in LAYOUTS:
+        yield Case("myisense", layout, scenario(f"myisense:{layout}"),
+                   {name: frame(word) for name, word in WORDS.items()})
+
+
 FAMILIES: tuple[Callable[[], Iterator[Case]], ...] = (
+    myisense_cases,
     bedtech_cases,
     keeson_layout_app_cases,
     flexispot_cases,

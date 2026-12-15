@@ -58,6 +58,7 @@ from .command_scheduler import (
 )
 from .const import (
     BED_TYPE_LINAK,
+    BED_TYPE_MYISENSE,
     BED_TYPE_RIZE_AVIADA,
     BED_TYPE_SECRET_MOTIONBED,
     PAIR_CONNECTION_MODE_CONCURRENT,
@@ -67,11 +68,12 @@ from .const import (
     SIDE_LEFT,
     SIDE_RIGHT,
 )
-from .errors import failed, invalid, keyed
+from .errors import BedNotConnectedError, failed, invalid, keyed
 from .profile_id import entry_profile_id, profile_route
 
 if TYPE_CHECKING:
     from .beds.base import BedController
+    from .beds.myisense.paired import Pair
     from .beds.secret_motionbed import SecretMotionBedPairOperation
     from .paired_coordinator import BedChild, PairedBedCoordinator, SingleAddressPairedCoordinator
 
@@ -896,6 +898,8 @@ class ConcurrentTwoLinkTopology(_SideLaneTopology):
         reservation_kind: CommandKind = CommandKind.GROUP,
     ) -> None:
         """Prepare every physical scheduler, then commit the linked command."""
+        from .coordinator import AdjustableBedCoordinator
+
         admission = self._admission
         if admission.admission_was_cancelled(
             targets, resources, entry_cancel, expected_stop_epochs
@@ -915,6 +919,12 @@ class ConcurrentTwoLinkTopology(_SideLaneTopology):
         secret_pair = reservation_kind is not CommandKind.INSPECTION and all(
             child.bed_type == BED_TYPE_SECRET_MOTIONBED for _, child in targets
         )
+        myisense_pair: Pair | None = None
+        myisense_links = [
+            (child, child.ready_connection_generation)
+            for _, child in targets
+            if child.bed_type == BED_TYPE_MYISENSE and isinstance(child, AdjustableBedCoordinator)
+        ]
         linak_variants = {ordered_linak_variant(child) for _, child in targets}
         linak_ordered = len(linak_variants) == 1 and None not in linak_variants
         aviada_ordered = len(targets) == 2 and all(
@@ -932,8 +942,6 @@ class ConcurrentTwoLinkTopology(_SideLaneTopology):
         # One admitted gesture has one tap budget and cadence, owned by primary.
         pulse_plan: tuple[int, int] | None = None
         if frames is not None and not aviada_ordered:
-            from .coordinator import AdjustableBedCoordinator
-
             primary = targets[0][1]
             assert isinstance(primary, AdjustableBedCoordinator)
             pulse_plan = (primary.motor_pulse_count, primary.motor_pulse_delay_ms)
@@ -995,6 +1003,8 @@ class ConcurrentTwoLinkTopology(_SideLaneTopology):
                     async def operate() -> None:
                         if secret_operation is not None:
                             await secret_operation.run(partial(op, child))
+                        elif myisense_pair is not None:
+                            await myisense_pair.run(partial(op, child))
                         elif linak_ordered and frames is not None and resources == frozenset({"configuration"}):
                             context = current_command_context()
                             assert context is not None
@@ -1114,6 +1124,21 @@ class ConcurrentTwoLinkTopology(_SideLaneTopology):
                         for child, handle in prepared.values():
                             await child.async_abort_prepared_command(handle)
                         return
+
+                    if len(myisense_links) == 2:
+                        from .beds.myisense.paired import Pair
+
+                        pending = False
+                        for receiver, previous in myisense_links:
+                            current = receiver.ready_connection_generation
+                            if current is None:
+                                raise BedNotConnectedError
+                            pending |= current != previous
+                        members = (
+                            (child.controller, handle.context.cancel_event)
+                            for child, handle in prepared.values()
+                        )
+                        myisense_pair = sessions.enter_context(Pair.admit(members, pending=pending))
 
                 if admission.admission_was_cancelled(
                     targets, resources, entry_cancel, expected_stop_epochs

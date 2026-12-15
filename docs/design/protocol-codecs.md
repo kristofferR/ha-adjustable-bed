@@ -30,6 +30,12 @@ E5 encoder. Its 10 alarm literals use the shared checksum with the EA clock
 field encoder and OkimattMotion's own option bytes. The Cherish clock differs
 in those fields, and the OkimattMotion profile has its own control sequences.
 
+All 16 myisense 5.0.3 base writes reproduce with Keeson's little-endian
+encoder. Its count feedback and four status layouts are specific to myisense.
+The mattress pump shares service and characteristic roles with Personal
+Comfort RA, but the RA three-byte target cannot reproduce its one-byte
+pressure or stop writes. These belong to `codec/myisense.py`.
+
 ## Codec families
 
 Each codec module's docstring describes its frame; each profile module's

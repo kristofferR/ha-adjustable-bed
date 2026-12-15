@@ -377,6 +377,7 @@ class _BuilderSpec:
 # Bed types whose construction is "import this class and pass the coordinator
 # plus fixed kwargs".
 _SIMPLE_CONTROLLERS: Final[dict[str, _ControllerSpec]] = {
+    "myisense_pump": _ControllerSpec("myisense.pump", "Pump"),
     BED_TYPE_VISPRING: _ControllerSpec("vispring", "VispringController"),
     BED_TYPE_REVERIE_REMOTE: _ControllerSpec("reverie.remote", "ReverieRemoteController"),
     BED_TYPE_DUNLOPILLO_OFFLINE: _ControllerSpec(
@@ -613,6 +614,7 @@ _BUILDERS: Final[dict[str, _BuilderSpec]] = {
     BED_TYPE_HARLEQUIN: _BuilderSpec("harlequin"),
     BED_TYPE_STAREEP: _BuilderSpec("stareep"),
     BED_TYPE_SYMPHONY: _BuilderSpec("symphony.controller"),
+    "myisense": _BuilderSpec("myisense.controller"),
     BED_TYPE_ORMATEK: _BuilderSpec("keeson.ormatek"),
     BED_TYPE_CHEERS_SMART_BED: _BuilderSpec("cheers_smart_bed"),
     BED_TYPE_ALYA: _BuilderSpec("alya.controller"),

@@ -3618,6 +3618,9 @@
       "remote_action": {
         "name": "Remote action"
       },
+      "myisense_firmness_action": {
+        "name": "{action}"
+      },
       "catalog_action": {
         "name": "{action}"
       },
@@ -6841,6 +6844,15 @@
       }
     },
     "sensor": {
+      "myisense_head_level": {
+        "name": "Head massage intensity"
+      },
+      "myisense_foot_level": {
+        "name": "Foot massage intensity"
+      },
+      "myisense_remaining": {
+        "name": "Massage time remaining"
+      },
       "shus_left_current_firmness": {
         "name": "Left current firmness"
       },
@@ -9417,6 +9429,9 @@
       }
     },
     "binary_sensor": {
+      "myisense_adjusting": {
+        "name": "Adjusting firmness"
+      },
       "tsi_rfp_music_massage": {
         "name": "Music massage"
       },
@@ -9872,6 +9887,18 @@
       }
     },
     "number": {
+      "myisense_left_firmness_shortcut": {
+        "name": "Left firmness shortcut"
+      },
+      "myisense_right_firmness_shortcut": {
+        "name": "Right firmness shortcut"
+      },
+      "myisense_left_firmness": {
+        "name": "Left firmness"
+      },
+      "myisense_right_firmness": {
+        "name": "Right firmness"
+      },
       "symphony_prompt_volume": {
         "name": "Prompt sound volume"
       },
@@ -17376,6 +17403,30 @@
     }
   },
   "exceptions": {
+    "myisense_both": {
+      "message": "Use the combined bed controls to move the shared foot of a Flex bed."
+    },
+    "myisense_pair": {
+      "message": "Combine two myisense bases with the same Flex or Split layout."
+    },
+    "myisense_layout": {
+      "message": "Choose the layout of your myisense base."
+    },
+    "myisense_roles": {
+      "message": "This device lacks the Bluetooth controls for the selected myisense product."
+    },
+    "myisense_status": {
+      "message": "Wait for a fresh reading from the bed and try again."
+    },
+    "myisense_unsaved": {
+      "message": "Save a favorite on this side before recalling it."
+    },
+    "myisense_busy": {
+      "message": "Wait for the pump to finish adjusting the mattress."
+    },
+    "myisense_pressure": {
+      "message": "Choose a firmness from 10 to 100."
+    },
     "bedtech_usb_music_unknown": {
       "message": "The bed has not reported its USB music mode on this connection yet."
     },

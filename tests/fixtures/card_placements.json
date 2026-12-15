@@ -269,6 +269,9 @@
  "binary_sensor:movita_massage_active": {
   "card_section": "hidden"
  },
+ "binary_sensor:myisense_adjusting": {
+  "card_section": "firmness"
+ },
  "binary_sensor:nerum_massage": {
   "card_section": "hidden"
  },
@@ -2846,6 +2849,9 @@
  },
  "button:mpe_read_settings": {
   "card_section": "hidden"
+ },
+ "button:myisense_firmness_action": {
+  "card_section": "firmness"
  },
  "button:n32_cervical_down": {
   "card_section": "motors",
@@ -6128,6 +6134,18 @@
  "number:mpe_right_waist_firmness": {
   "card_section": "utility"
  },
+ "number:myisense_left_firmness": {
+  "card_section": "firmness"
+ },
+ "number:myisense_left_firmness_shortcut": {
+  "card_section": "firmness"
+ },
+ "number:myisense_right_firmness": {
+  "card_section": "firmness"
+ },
+ "number:myisense_right_firmness_shortcut": {
+  "card_section": "firmness"
+ },
  "number:neomotion_split_left_massage_intensity": {
   "card_section": "massage"
  },
@@ -7949,6 +7967,15 @@
  },
  "sensor:mpe_right_adaptive_countdown": {
   "card_section": "hidden"
+ },
+ "sensor:myisense_foot_level": {
+  "card_section": "massage"
+ },
+ "sensor:myisense_head_level": {
+  "card_section": "massage"
+ },
+ "sensor:myisense_remaining": {
+  "card_section": "massage"
  },
  "sensor:n32_alarm_1": {
   "card_section": "utility"
