@@ -584,3 +584,35 @@ async def test_resume_refreshes_both_tabs_before_switching_off():
     assert bed.work == {0: True, 1: True}
     await bed.set_work(1, False)
     assert states == [False, True]
+
+
+async def test_capture_receives_only_live_notifications_without_logging_private_data(caplog):
+    co, bed = receiver()
+    link = bed.live()
+    link.ready = False
+    co.client.start_notify = AsyncMock()
+    captured = MagicMock()
+    bed.set_raw_notify_callback(captured)
+    await bed.start_notify()
+    notify = co.client.start_notify.await_args.args[1]
+    data = report.frame(report.STREAM, 1, 2, 3)
+    with caplog.at_level("DEBUG", logger="custom_components.adjustable_bed.beds.base"):
+        notify(SimpleNamespace(handle=-1), bytearray(data))
+        notify(link.char, bytearray(data))
+        co.client.is_connected = False
+        notify(link.char, bytearray(data))
+    captured.assert_called_once_with(app.IO, data)
+    assert data.hex() not in caplog.text
+
+
+@pytest.mark.parametrize(
+    ("year", "month", "day", "valid"),
+    [(2026, 2, 29, False), (2028, 2, 29, True), (2028, 2, 30, False), (2029, 4, 31, False)],
+)
+def test_report_date_controls_continuation_across_pages(year, month, day, valid):
+    records = report.Records()
+    assert records.decode(bytes.fromhex("00840000"))  # January 1, 2026
+    header = ((year - 2026) << 27 | month << 23 | day << 18).to_bytes(4)
+    expected = [report.Record(year, month, day, 0, 0, 0, False)] if valid else []
+    assert records.decode(header) == expected
+    assert records.decode(b"\x80\x00") == expected

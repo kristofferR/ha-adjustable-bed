@@ -1,5 +1,6 @@
 """HEKA bound mattress clock, report storage and live data."""
 
+from calendar import monthrange
 from datetime import datetime
 from functools import reduce
 from operator import xor
@@ -107,10 +108,10 @@ class Records:
                 break
             v, data = int.from_bytes(data[:size], "big"), data[size:]
             if size == 4:
+                year = 2026 + (v >> 27 & 15)
                 month, day = v >> 23 & 15, v >> 18 & 31
-                self.date = (
-                    (2026 + (v >> 27 & 15), month, day) if 1 <= month <= 12 and day else None
-                )
+                valid = 1 <= month <= 12 and 1 <= day <= monthrange(year, month)[1]
+                self.date = (year, month, day) if valid else None
                 v >>= 3
             hour, minute = v >> 10 & 31, v >> 4 & 63
             if self.date and hour < 24 and minute < 60:

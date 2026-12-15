@@ -163,7 +163,9 @@ class Receiver(BedController):
 
         def receive(sender: BleakGATTCharacteristic, payload: bytearray) -> None:
             if self.owns(link) and sender.handle == link.char.handle:
-                self.receive(link, bytes(payload))
+                data = bytes(payload)
+                self.forward_raw_notification(app.IO, data, log_payload=not heka.private(data))
+                self.receive(link, data)
 
         async with self._ble_lock, asyncio.timeout(3):
             await link.client.start_notify(link.char, receive)
