@@ -515,6 +515,7 @@ async def wake_services(hass, bed, monkeypatch):
             CONF_ADDRESS: "AA:BB:CC:DD:EE:FE",
             const.CONF_BED_TYPE: BED,
             const.CONF_PROTOCOL_VARIANT: "ormatek_1",
+            const.CONF_MOTOR_PULSE_COUNT: 3,
             const.CONF_DISABLE_ANGLE_SENSING: True,
             const.CONF_CONNECTION_MODE: const.CONNECTION_MODE_ALWAYS,
         },
@@ -548,6 +549,46 @@ async def wake_services(hass, bed, monkeypatch):
         controller.on_disconnect()
         coordinator._client = coordinator._controller = None
         await coordinator.async_shutdown()
+
+
+@pytest.mark.parametrize(("motor", "prefix"), [("back", "head"), ("legs", "foot")])
+@pytest.mark.parametrize("direction", ["up", "down"])
+async def test_cover_taps_use_configured_pulses(hass, wake_services, motor, prefix, direction):
+    from custom_components.adjustable_bed.cover import AdjustableBedCover, _build_cover_description
+
+    coordinator, controller, client, _ = wake_services
+    spec = next(spec for spec in controller.motor_control_specs if spec.key == motor)
+    cover = AdjustableBedCover(coordinator, _build_cover_description(spec))
+    cover.hass = hass
+    cover.async_write_ha_state = MagicMock()
+    action = cover.async_open_cover if direction == "up" else cover.async_close_cover
+    writes = []
+    with virtual_clock() as clock:
+        client.write_gatt_char.side_effect = lambda _, data, **__: writes.append(
+            (round(clock.elapsed * 1000), data)
+        )
+        await action()
+    frame = vectors()[f"{prefix}_{direction}"][0]
+    assert writes == [(0, frame), (100, frame), (200, frame), (400, ZERO), (500, ZERO)]
+
+
+async def test_only_motor_buttons_repeat_with_movement_per_tap(bed):
+    controller, coordinator, client = await bed(4)
+    coordinator.motor_pulse_count = 3
+    buttons = {button.key: button for button in controller.controller_button_specs}
+    with virtual_clock():
+        await buttons["ormatek_smartbed_lumbar_up"].press_fn(controller)
+        await buttons["ormatek_smartbed_qs"].press_fn(controller)
+        await controller.preset_zero_g()
+        await controller.lights_toggle()
+    frames = vectors()
+    assert _bytes(client) == (
+        (frames["m3_up"][0],) * 3
+        + (ZERO, ZERO)
+        + (frames["qs"][0], ZERO, ZERO)
+        + (frames["zero_gravity"][0], ZERO, ZERO)
+        + (frames["bed_light"][0], ZERO, ZERO)
+    )
 
 
 async def test_set_alarm_and_saved_wake_actions_use_the_normal_ha_dispatch(

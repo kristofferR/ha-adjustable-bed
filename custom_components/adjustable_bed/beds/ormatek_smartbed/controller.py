@@ -263,8 +263,8 @@ class OrmatekSmartBedController(OkinWakeController):
             MotorControlSpec(
                 key,
                 key,
-                partial(_press, up),
-                partial(_press, down),
+                partial(_move, up),
+                partial(_move, down),
                 lambda c: c.stop_all(),
                 scheduler_resource="*",
                 hold=ControllerMotorHoldSpec(up, down, press_hold_ms=None, stop_scope="side"),
@@ -336,7 +336,7 @@ class OrmatekSmartBedController(OkinWakeController):
                 button = catalog_button(
                     f"ormatek_smartbed_{key}",
                     f"{label} {direction}",
-                    partial(_press, key),
+                    partial(_move, key),
                     kind=Kind.MOTOR,
                     scheduler_resource="*",
                     hold=ControllerHoldSpec(key),
@@ -1042,6 +1042,10 @@ def wake_occurrence(alarm: AlarmRequest) -> datetime:
 
 def _ormatek(controller: BedController) -> OrmatekSmartBedController:
     return cast(OrmatekSmartBedController, controller)
+
+
+async def _move(key: str, controller: BedController) -> None:
+    await _ormatek(controller).move(key)
 
 
 async def _press(key: str, controller: BedController) -> None:
