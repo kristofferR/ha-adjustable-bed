@@ -14,6 +14,7 @@ from custom_components.adjustable_bed.profiles import (
     hugel,
     keeson_qualified,
     luffabenzpro3,
+    okin_coway,
     sherwood,
     smartrest,
     soflier,
@@ -94,6 +95,52 @@ def render_tempur_china() -> str:
                 ("Direction refresh interval", f"{keeson_qualified.REFRESH_MS} ms"),
                 ("Home Assistant tap", f"{keeson_qualified.TAP_MS} ms"),
                 ("Hold ceiling", f"{app.EXECUTION.hold_ceiling_ms} ms"),
+            ],
+        ),
+    )
+
+
+def render_okin_coway() -> str:
+    app = okin_coway
+    now = datetime(2026, 12, 15, 23, 58, 59)
+    actions = [
+        *((key.replace("head_", "head_tilt_").replace("_", " ").capitalize(), word)
+          for key, word in app.MOVES.items()),
+        ("Movement STOP", codec.RELEASE),
+        *((label, word) for word, label in app.PRESETS.values()),
+        *((f"Memory {slot}", word) for slot, word in app.PROFILE.memory.items()),
+    ]
+    return _block(
+        _table(
+            ("Role", "Service", "Characteristic"),
+            [
+                ("Write", f"`{codec.JALON_WRITE_SERVICE}`", f"`{codec.JALON_WRITE}`"),
+                ("Optional alarm feedback", f"`{codec.JALON_NOTIFY_SERVICE}`", f"`{codec.JALON_NOTIFY}`"),
+            ],
+        ),
+        _table(
+            ("Control", "Word", "Frame"),
+            [(label, f"`0x{word:08X}`", _hex(app.remote(word))) for label, word in actions],
+        ),
+        _table(
+            ("Timing and alarm controls", "Value"),
+            [
+                ("Hold refresh", f"{app.REFRESH_MS} ms"),
+                ("Confirmed save", f"{app.SAVE_MS} ms"),
+                ("Movement STOP attempts", str(len(app.PROFILE.release.steps))),
+                ("Delay after setting clock", f"{app.ALARM_DELAY_MS} ms"),
+                ("Alarm write attempts", str(app.ALARM_WRITES)),
+                ("Set clock to 2026-12-15 23:58:59", _hex(codec.clock(now))),
+                ("Request alarm", _hex(app.QUERY)),
+                ("End alarm report", _hex(app.END_REPORT)),
+                ("Disable alarm", _hex(app.DISABLE)),
+            ],
+        ),
+        _table(
+            ("Wake action", "Mode", "06:30 Monday, Wednesday and Friday"),
+            [
+                (f"`{wake}`", str(code), _hex(app.alarm_frame(6, 30, ("mon", "wed", "fri"), wake, now)))
+                for wake, code in app.WAKE.items()
             ],
         ),
     )
@@ -256,6 +303,7 @@ BLOCKS = [
     ("docs/beds/keeson.md", "keeson-gardaflex", render_gardaflex),
     ("docs/beds/keeson.md", "keeson-tempur-china", render_tempur_china),
     ("docs/beds/keeson.md", "keeson-hugel", render_hugel),
+    ("docs/beds/keeson.md", "keeson-okin-coway", render_okin_coway),
     ("docs/beds/keeson.md", "keeson-luffabenzpro3", render_luffabenzpro3),
     ("docs/beds/keeson.md", "keeson-smartrest", render_smartrest),
     ("docs/beds/keeson.md", "keeson-sherwood", render_sherwood),

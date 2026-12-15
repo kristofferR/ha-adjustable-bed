@@ -156,6 +156,8 @@ class _FactoryCoordinator(SimpleNamespace):
 
 def _protocol_variant_for_bed_type(bed_type: str) -> str | None:
     """Return a deterministic protocol variant for factory-completeness tests."""
+    if bed_type == "myisense":
+        return "queen"
     if bed_type == "intellibed":
         return "old"
     if bed_type == "meisemobell":
@@ -613,6 +615,8 @@ async def _create_controller_for_bed_type(
         })
     if bed_type == const.BED_TYPE_MATTRESS1ST:
         coordinator.entry.data[const.CONF_MATTRESS1ST_CONFIRMED_ADDRESS] = coordinator.address
+    if bed_type == const.BED_TYPE_SLEEPTONE:
+        variant = variant or "box15"
     if bed_type == const.BED_TYPE_SLEEPTIME:
         variant = variant or "205"
     variant = variant or _protocol_variant_for_bed_type(bed_type)

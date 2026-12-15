@@ -245,6 +245,10 @@ controller group key, such as EasyCtrl’s `all`, `back_head`, `both_legs` or
 
 [Simmons Blue](beds/okin-nframe.md#simmons-blue) uses slots 1–2 for memory recall and save. The bed receives a longer press to save.
 
+[OKIN motion Bed (Coway)](beds/keeson.md#okin-motion-bed-coway) uses slots 1
+and 2. Set `confirmed: true` for `save_preset`. The save holds the key for
+seven seconds. Separate confirmation buttons save Zero gravity and Watching.
+
 [Saatva](beds/richmat.md#saatva) supports `goto_preset` and `save_preset` slots
 1 and 2, `timed_move` for `back` and `legs`, and `stop_all` to end held movement.
 On a split top, head actions follow the selected side; the foot motor and the
@@ -442,6 +446,7 @@ entities, including the light colors, are separate.
 | [Dream Sense Bed](beds/richmat.md#dream-sense-bed) | The selected product's held controls, such as `HeadUp` | Save buttons are separate |
 | [MoodBase](beds/motomotion.md#moodbase) | The layout’s motor directions, presets and memory recalls, prefixed with `moodbase_` | Up to 60 seconds. Motor release follows the layout’s STOP behavior |
 | [Sleepy's Elite app](beds/sleepys.md#explicit-sleepys-elite-app-profile) | Motor directions and app buttons that can be held | 100 to 60000 ms. Motion sensor actions end after five seconds. BOX25 voice positions run once |
+| [OKIN motion Bed (Coway)](beds/keeson.md#okin-motion-bed-coway) | `back_up`, `back_down`, `legs_up`, `legs_down`, `head_up`, `head_down` (head tilt) | All six directions support renewable holds. Repeating a preset can overwrite it, so only confirmed saves repeat preset keys. |
 | [Glideaway Motion / Montion](beds/keeson.md#glideaway-motion) | Axes, presets, memories, light and massage controls by model, listed in the guide | At most 30 seconds. Memory recalls take under 5 seconds; save with `save_preset` |
 | [Leggett Okin app profiles](beds/okin-nframe.md#leggett-okin-family) | `flat`, `snore`, `lights_toggle`, `massage_toggle`, `massage_wave`, `massage_head_up`, `massage_head_down`, `massage_foot_up`, `massage_foot_down`; U Series adds `memory_1`, `memory_2`, `store` | |
 | [Jordan's Serenity](beds/okin-nframe.md#app-commands) | 31 of the app's controls | |
@@ -465,6 +470,7 @@ entities, including the light colors, are separate.
 | [Caresse / Werkmeister](beds/vibradorm.md#caresse-and-werkmeister) | Motor directions, `all_up`, `all_down`, `memory_1` to `memory_6`, Werkmeister `sync` | All down is a held direction, not a flat preset. Save memories with the Save buttons |
 | [V-MAT Basic](beds/vibradorm.md#v-mat-basic) | `all_up`, `all_down`, `back_up`, `back_down`, `legs_up`, `legs_down`, XT-only `floor_hold` | Both sides need two ready receivers. `floor_hold` acts on one receiver |
 | [OCTO Smart Control](beds/octo.md) | The bed's motor directions and `memory_1` up to its memory count | At most 60 seconds per call. The card starts another call only while you still hold the control |
+| [Sleeptone](beds/okin-nframe.md#sleeptone) | `back_up`, `back_down`, `legs_up`, `legs_down`, `neck_up`, `neck_down`, `flat`, `zero_g`, `anti_snore`, `tv`, `lounge`, `light_toggle`, `massage_head`, `massage_foot`, `massage_wave`, `massage_timer` | A motor or massage hold shorter than 200 ms sends only STOP. |
 | [Shuda](beds/okin-nframe.md#shuda) | `head_up`, `head_down`, `feet_up`, `feet_down`, `flat`, `light`, `zero_g`, `tv`, `memory_1` | Hold zero gravity, TV and memory 1 for less than five seconds. Use their Save buttons to store a position |
 | [Superior sleep](beds/okin-nframe.md#superior-sleep-ss350--ss650) | The SS350/SS650 button controls that can be held | Saves, reset and the five-second motion activation are separate buttons |
 | [Svane Remote](beds/svane.md) | `head_up`, `head_down`, `feet_up`, `feet_down`, the four `head_*_feet_*` combinations, `light_adjust` | See [Svane Remote held controls](#svane-remote-held-controls) |
@@ -532,7 +538,8 @@ favorite after saving the local change.
 Sets the clock of each selected bed to Home Assistant's local time. Beds that
 set their clock here include [RMControl](beds/richmat.md#rmcontrol) products
 with a clock, the [Malouf Base / Lucid Base](beds/malouf.md#malouf-base--lucid-base-family)
-app beds, [Glideaway Motion / Montion](beds/keeson.md#alarm-and-clock),
+app beds, [OKIN motion Bed (Coway)](beds/keeson.md#okin-motion-bed-coway),
+[Glideaway Motion / Montion](beds/keeson.md#alarm-and-clock),
 [Minamoto Bed](beds/okin-nframe.md#minamoto-bed), [SIMMONS](beds/okin-nframe.md#alarms-and-clock),
 [Simmons Blue](beds/okin-nframe.md#simmons-blue), and
 [Customatic Z-Series](beds/okin-nframe.md#customatic-z-series) beds with an alarm
@@ -547,6 +554,7 @@ receiver), Dream Sense Bed, Luuna +, [ErgoBed Control](beds/motomotion.md#ergobe
 [Leva Bed Remote on the Ascent route](beds/okin-nframe.md#leva-bed-remote) set
 their clock here too. On a Motion Bed it sets the clock of the motor or heating
 module; on a hub, select the module first.
+[Sleeptone](beds/okin-nframe.md#sleeptone) sets the local clock on request on either Bluetooth route.
 [Shuda](beds/okin-nframe.md#shuda) also sets the bed clock on connection.
 [SHUS](beds/shus.md) sets the guest clock when the connection opens and offers
 this action to resynchronize it.
@@ -603,7 +611,7 @@ refused with a message naming it. An empty `weekdays` list, `massage: false`
 | `light`, `sound` | Turn on the light or play a sound at the alarm, where available |
 | `gentle_wake` | Use gentle wake where the receiver supports it |
 | `mattress_side` | Set the alarm of a vibrating mattress topper on that side instead of the bed's |
-| `confirm_custom_position` | Required for SIMMONS saved custom positions and saved-memory wake actions on BANVILLE, Minamoto Bed P2, Shuda, Jerome's power base, Dream Sense Bed and OrmatekSmartBed |
+| `confirm_custom_position` | Required for SIMMONS saved custom positions and saved-memory wake actions on BANVILLE, Minamoto Bed P2, Shuda, Sleeptone, Jerome's power base, Dream Sense Bed and OrmatekSmartBed |
 | `side` | Side of a combined bed |
 
 ```yaml
@@ -670,6 +678,7 @@ data:
 | N32 Motion Bed | `none`, `memory_1` … `memory_3`, `flat` | `slot` 1–3, `weekdays`; turning off keeps the slot's time |
 | [Minamoto Bed P2](beds/okin-nframe.md#minamoto-bed) | `memory_1` or `memory_2`, with `confirm_custom_position: true` | Target one receiver and choose `slot` 1 or 2. Setting an alarm requires a time and at least one weekday. Turn off the selected slot with `enabled: false` |
 | Nerum (P2, P3) | `none`, `memory_1`, `memory_2`, `light` | `slot` 1–3, `weekdays` or once. The other two alarms are read from the bed first |
+| [OKIN motion Bed (Coway)](beds/keeson.md#okin-motion-bed-coway) | `none`, `tv` (Watching), `memory_1`, `head_up`, `foot_up`, `memory_2`, `zero_g` | One alarm. Choose `weekdays` for weekly repeats or omit them for the next occurrence. Enabling sets the bed clock first. |
 | OKIN Smart Sleep | `memory_1`, `memory_2`, `zero_g`, `flat`, `massage`, plus `lounge`, `tv`, `anti_snore`, `light` on newer models | `weekdays` on newer models; `gentle_wake` on legacy model 67 |
 | [OkimattMotion](beds/keeson.md#okimattmotion) | `none`, `wake_mode_1` | One clock setting with optional `sleep_timer` of 10, 20 or 30 minutes |
 | OkinComfortBed II (bed) | `none`, `memory_1`, `memory_2`, `massage` | `weekdays` |
@@ -681,6 +690,7 @@ data:
 | Dorsal saved projects with alarm modes | [From the project’s wake actions](beds/richmat.md#dorsal--roomi) | `slot` 1–7, `weekdays` or once. Turning off preserves the stored time, mode and weekdays. |
 | Richmat app calendar models | From the model's alarm list | `slot` 1–7, `weekdays`; `mattress_side` for the vibrating mattress |
 | RMControl | From the product's alarm list; required to turn an alarm on | Repeating products: `slot` 1–7 with at least one weekday. Others: once, as a countdown |
+| [Sleeptone](beds/okin-nframe.md#sleeptone) | `memory_1`, `memory_2`, `massage` | Choose one when enabling the alarm. Both memory choices require `confirm_custom_position: true`. No weekday or slot choice. |
 | Shuda | `memory_1`, `flat`, `zero_g` (required to turn on) | Slots 1 and 2, optionally repeating on `weekdays`. Memory 1 needs `confirm_custom_position: true`. Turning off keeps the reported schedule |
 | SIMMONS | `custom_position`, `flat`, `anti_snore` (regular bed) | `slot` 1–2, `weekdays`, `confirm_custom_position`. Both alarms are read from the bed first |
 | Solace | `none`, `zero_g`, `memory_1` | `weekdays`, `massage`, `sound` |
