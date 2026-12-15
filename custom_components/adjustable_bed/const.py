@@ -1024,6 +1024,7 @@ BED_TYPE_SMART_COMFORT_SYNARGY: Final = "smart_comfort_synargy"
 BED_TYPE_SMART_COMFORT_SYNERGY: Final = "smart_comfort_synergy"
 BED_TYPE_KAIDI: Final = "kaidi"  # Kaidi custom mesh-over-GATT protocol (Rize/Floyd/ISleep)
 BED_TYPE_LOGICDATA_APP: Final = "logicdata_app"
+BED_TYPE_ADAPTIQ: Final = "adaptiq"
 # Sleep Smart Air Mattress pump: a separate BLE device on the shared ffe0 service.
 BED_TYPE_LOGICDATA_AIR_PUMP: Final = "logicdata_air_pump"
 BED_TYPE_SILVERMOTION: Final = "silvermotion"
@@ -1400,6 +1401,7 @@ SUPPORTED_BED_TYPES: Final = [
     BED_TYPE_LOGICDATA,
     BED_TYPE_SILVERMOTION,
     BED_TYPE_LOGICDATA_APP,
+    BED_TYPE_ADAPTIQ,
     BED_TYPE_LOGICDATA_AIR_PUMP,
     BED_TYPE_STARCODE_ABM5_4,
     # BedJet PowerLayer adjustable frame
@@ -1513,6 +1515,7 @@ OFFLINE_CAPABILITY_SAFE_BED_TYPES: Final = frozenset(
         BED_TYPE_SHUDA,
         BED_TYPE_ESHINE,
         # Fixed pump controls; pressure is live-link state only.
+        BED_TYPE_ADAPTIQ,
         BED_TYPE_LOGICDATA_AIR_PUMP,
         # The constructor refuses offline UART catalogs whose nonpositive C
         # can gain controls from live manufacturer classification.
@@ -3295,6 +3298,7 @@ OKIN_64BIT_VARIANTS: Final = {
 # session Auth UUID before subscribing. Do not use connect(pair=True) for it:
 # the ordering differs, and re-pairing existing bonds caused failures in #318.
 BEDS_REQUIRING_PAIRING: Final[set[str]] = {
+    BED_TYPE_ADAPTIQ,
     BED_TYPE_SLEEP_NUMBER,
     BED_TYPE_OKIN_UUID,
     BED_TYPE_OKIN_CST,
@@ -3324,6 +3328,13 @@ BED_TYPE_VARIANTS_REQUIRING_PAIRING: Final[dict[str, set[str]]] = {
     BED_TYPE_OKIN_64BIT: {OKIN_64BIT_VARIANT_CUSTOM},
     BED_TYPE_LINAK: {LINAK_VARIANT_ILOOM},
 }
+
+
+def uses_route_native_bond(bed_type: str | None, protocol_variant: str | None) -> bool:
+    """Pair on the actual route when no authenticated GATT probe is known."""
+    return bed_type == BED_TYPE_ADAPTIQ or (
+        bed_type == BED_TYPE_AR_CONNECT and protocol_variant != "headboard"
+    )
 
 
 def requires_pairing(bed_type: str, protocol_variant: str | None = None) -> bool:

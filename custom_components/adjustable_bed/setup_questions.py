@@ -52,6 +52,7 @@ from .const import (
     ALYA_LAYOUTS,
     APP_PROFILE_DR_OZ,
     AUTOMATIC_LABEL,
+    BED_TYPE_ADAPTIQ,
     BED_TYPE_ADJUSTABLE_BED,
     BED_TYPE_ADJUSTABLE_LIFT_BED,
     BED_TYPE_ADJUSTABLE_LUMBAR,
@@ -675,6 +676,7 @@ _OWNED_BY_BED_TYPE: Final[dict[str, frozenset[str]]] = {
     BED_TYPE_SIMMONS: _FIXED_LAYOUT,
     **dict.fromkeys(RICHMAT_MH_BED_TYPES, _FIXED_LAYOUT),
     "richmat_sleep_receiver": _FIXED_LAYOUT,
+    BED_TYPE_ADAPTIQ: GENERIC_FIELDS,
     BED_TYPE_LOGICDATA_AIR_PUMP: _FIXED_LAYOUT,
     "paramount": GENERIC_FIELDS - {CONF_DISABLE_ANGLE_SENSING},
     # AHF has no massage. Motor count still sizes the legacy covers.

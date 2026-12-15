@@ -178,6 +178,7 @@ from .const import (
     ALYA_LAYOUTS,
     APP_PROFILE_DR_OZ,
     AUTOMATIC_LABEL,
+    BED_TYPE_ADAPTIQ,
     BED_TYPE_ADJUSTABLE_BED,
     BED_TYPE_ADJUSTABLE_LIFT_BED,
     BED_TYPE_ADJUSTABLE_LUMBAR,
@@ -495,6 +496,7 @@ from .const import (
     grants_one_connection_per_pairing_window,
     requires_pairing,
     requires_pairing_after_service_discovery,
+    uses_route_native_bond,
 )
 from .detection import (
     APP_VARIANT_CHOICES,
@@ -1859,7 +1861,8 @@ def _motor_count_options(
         BED_TYPE_VINDO,
         BED_TYPE_CUSTOMATIC_CLARITY,
         BED_TYPE_CUSTOMATIC_JEROMES,
-        # The pump has no motors; keep the stored count fixed and unused.
+        # These air mattresses have no motors. Keep the stored count fixed and unused.
+        BED_TYPE_ADAPTIQ,
         BED_TYPE_LOGICDATA_AIR_PUMP,
     }:
         return [2]
@@ -2534,6 +2537,7 @@ TAP_COUNT_UNUSED: Final = frozenset(
         BED_TYPE_HASTENS,
         BED_TYPE_HILDING_ANDERS,
         BED_TYPE_EMONS,
+        BED_TYPE_ADAPTIQ,
         "paramount",
         BED_TYPE_GOODVIBE,
         BED_TYPE_GALAXY,
@@ -7277,16 +7281,17 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                 detail=evidence.error,
                 payload=evidence,
             )
-        native_ar = (
+        route_native = (
             self._manual_data is not None
-            and self._manual_data.get(CONF_BED_TYPE) == "ar_connect"
-            and self._manual_data.get(CONF_PROTOCOL_VARIANT) != "headboard"
+            and uses_route_native_bond(
+                self._manual_data.get(CONF_BED_TYPE), self._manual_data.get(CONF_PROTOCOL_VARIANT)
+            )
         )
         if not evidence.proves_bond and (
             mode == "verify_existing"
-            or native_ar and evidence.owner.transport is not TransportClass.PROXY
+            or route_native and evidence.owner.transport is not TransportClass.PROXY
         ):
-            # Native AR host startup also requires exact stored-bond proof.
+            # Native host startup also requires exact stored-bond proof.
             # An unreadable inventory cannot establish a host pairing attempt.
             return OperationResult(
                 outcome=OperationOutcome.BOND_VERIFICATION_INCONCLUSIVE,
@@ -7651,11 +7656,11 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
         protocol_variant = (
             self._manual_data.get(CONF_PROTOCOL_VARIANT) if self._manual_data else None
         )
-        native_ar = bed_type == "ar_connect" and protocol_variant != "headboard"
+        route_native = uses_route_native_bond(bed_type, protocol_variant)
         pair_after_service_discovery = bool(
             request_bond
             and (
-                native_ar
+                route_native
                 or self._pairing_retry_source
                 or (
                     bed_type
@@ -7785,7 +7790,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                 actual_source = client_source(client)
                 path = async_path_for_source(self.hass, actual_source) if actual_source else None
                 self.async_report_path(path or prediction.chosen)
-                if native_ar and (
+                if route_native and (
                     path is None
                     or path.transport not in (TransportClass.LOCAL, TransportClass.PROXY)
                 ):
@@ -7914,8 +7919,8 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                             )
                         else:
                             paired = await client.pair()
-                            if native_ar and paired is False:
-                                raise ConnectionError("Native AR pairing was refused")
+                            if route_native and paired is False:
+                                raise ConnectionError("Native Bluetooth pairing was refused")
                     except NotImplementedError, TypeError:
                         # The backend cannot pair at all; an unauthenticated
                         # read would misreport this as stale proxy keys.
@@ -7937,7 +7942,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                         )
 
                 self.async_report_action(SetupAction.VERIFYING_BOND)
-                if bed_type == BED_TYPE_VIBRADORM_APP or (bed_type == "ar_connect" and protocol_variant != "headboard"):
+                if bed_type == BED_TYPE_VIBRADORM_APP or route_native:
                     evidence = await async_verify_native_bond(
                         address,
                         path=path,

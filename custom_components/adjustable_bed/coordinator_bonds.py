@@ -36,6 +36,7 @@ from .bond_verification import (
 )
 from .command_scheduler import ALL_COMMAND_RESOURCES, CommandOutcome, current_command_context
 from .const import (
+    BED_TYPE_ADAPTIQ,
     BED_TYPE_DUNLOPILLO_OFFLINE,
     BED_TYPE_FURNIMOVE,
     BED_TYPE_OKIN_CST,
@@ -59,6 +60,7 @@ from .const import (
     requires_pairing,
     requires_pairing_after_service_discovery,
     supports_runtime_authentication_recovery,
+    uses_route_native_bond,
 )
 from .import_executor import async_import_modules
 from .profiles.vibradorm import vibradorm_app_metadata_key
@@ -105,7 +107,7 @@ class CoordinatorBondsMixin:
 
     def _device_reports_existing_bond(self: AdjustableBedCoordinator, device: BLEDevice | None = None) -> bool:
         """Return True when HA/BlueZ reports this bed as already paired or bonded."""
-        if self._bed_type == BED_TYPE_VIBRADORM_APP:
+        if self._bed_type in (BED_TYPE_VIBRADORM_APP, BED_TYPE_ADAPTIQ):
             # Cached discovery flags do not bind a stored bond to the live source.
             return False
         return any(
@@ -453,7 +455,7 @@ class CoordinatorBondsMixin:
         # to skip a probe that timed out. The next paired connection should
         # verify the fresh bond again.
         self._bond_probe_timed_out = False
-        if self._bed_type == "ar_connect" and stale_cache_retry:
+        if self._bed_type in ("ar_connect", BED_TYPE_ADAPTIQ) and stale_cache_retry:
             self._persist_bond_flags(established=False)
         if not stale_cache_retry:
             latch = self._attempt_trusted_bond_marker and not self._ble_bond_marker_unreliable
@@ -542,7 +544,7 @@ class CoordinatorBondsMixin:
         """
         details = pairing_details if pairing_details is not None else {}
         details["in_place_pairing"] = "attempted"
-        if self._bed_type == "ar_connect" and self._protocol_variant != "headboard":
+        if uses_route_native_bond(self._bed_type, self._protocol_variant):
             # Failed GATT access invalidates the old attempt even if pairing
             # now fails. A new RPC completion is not authenticated-read proof.
             self._persist_bond_flags(established=False)
@@ -609,7 +611,7 @@ class CoordinatorBondsMixin:
             client, path, generation = self._client, self._connection_path, self.connection_generation
             if not await self._async_pair_proxy_link_in_place():
                 return False
-            if self._bed_type == "ar_connect" and self._protocol_variant != "headboard":
+            if uses_route_native_bond(self._bed_type, self._protocol_variant):
                 if client is not self._client or path != self._connection_path or generation != self.connection_generation:
                     return False
                 assert path is not None
@@ -743,7 +745,7 @@ class CoordinatorBondsMixin:
         try:
             _LOGGER.info("BLE backend pairing starting for %s on the discovered link", self._address)
             paired = await client.pair()
-            if self._bed_type == "ar_connect" and self._protocol_variant != "headboard" and paired is False:
+            if uses_route_native_bond(self._bed_type, self._protocol_variant) and paired is False:
                 return False
             _LOGGER.info("BLE backend pairing completed for %s; authenticated access is not yet verified", self._address)
         except (NotImplementedError, TypeError) as err:
@@ -1182,7 +1184,7 @@ class CoordinatorBondsMixin:
     async def _async_pair_live_and_verify(self: AdjustableBedCoordinator) -> bool:
         """Pair and verify the live link while the coordinator lock is held."""
         pairing_details: dict[str, Any] = {}
-        if self._bed_type == "ar_connect" and self._protocol_variant != "headboard":
+        if uses_route_native_bond(self._bed_type, self._protocol_variant):
             await self._async_pair_on_live_link(pairing_details)
             return await self._async_observe_native_bond(pairing_details)
         if self._bed_type == BED_TYPE_VIBRADORM_APP:
@@ -1240,7 +1242,7 @@ class CoordinatorBondsMixin:
             # link; explicit repair still reports False unless native proof exists.
             return True
 
-        if self._bed_type == "ar_connect" and self._protocol_variant != "headboard":
+        if uses_route_native_bond(self._bed_type, self._protocol_variant):
             # No authentication-gated characteristic is established for this app.
             return await self._async_observe_native_bond({})
 
@@ -1519,10 +1521,10 @@ class CoordinatorBondsMixin:
         it on an unbonded route cannot be retried within the attempt.
         """
         attempted = self.entry.data.get(CONF_BLE_BOND_ATTEMPTED_SOURCE)
-        if self._bed_type in (BED_TYPE_VIBRADORM_APP, "ar_connect"):
+        if self._bed_type in (BED_TYPE_VIBRADORM_APP, "ar_connect", BED_TYPE_ADAPTIQ):
             evidence = self._last_bond_evidence
             if (
-                self._bed_type == "ar_connect" and evidence is not None
+                self._bed_type in ("ar_connect", BED_TYPE_ADAPTIQ) and evidence is not None
                 and evidence.status is BondVerificationStatus.AUTH_FAILED
                 and source == evidence.owner.source
             ):
@@ -1609,7 +1611,7 @@ class CoordinatorBondsMixin:
                 self._protocol_variant,
             )
         )
-        actual_route_pairing = self._bed_type == "ar_connect" and self._protocol_variant != "headboard"
+        actual_route_pairing = uses_route_native_bond(self._bed_type, self._protocol_variant)
         if actual_route_pairing:
             # HA may reroute the connection. Native-bond startup decides once
             # the actual client/adapter is known, never in connect().

@@ -6170,6 +6170,12 @@
       },
       "lumbar_lower_down": {
         "name": "Lower lower lumbar"
+      },
+      "adaptiq_soft": {
+        "name": "Soft"
+      },
+      "adaptiq_firm": {
+        "name": "Firm"
       }
     },
     "cover": {
@@ -8892,6 +8898,39 @@
       },
       "langjue_alarm_time": {
         "name": "Alarm time"
+      },
+      "adaptiq_current_1": {
+        "name": "Zone 1 current firmness"
+      },
+      "adaptiq_current_2": {
+        "name": "Zone 2 current firmness"
+      },
+      "adaptiq_current_3": {
+        "name": "Zone 3 current firmness"
+      },
+      "adaptiq_current_4": {
+        "name": "Zone 4 current firmness"
+      },
+      "adaptiq_current_5": {
+        "name": "Zone 5 current firmness"
+      },
+      "adaptiq_side_firmness": {
+        "name": "Side sleeping firmness"
+      },
+      "adaptiq_back_firmness": {
+        "name": "Back sleeping firmness"
+      },
+      "adaptiq_belly_firmness": {
+        "name": "Stomach sleeping firmness"
+      },
+      "adaptiq_firmware": {
+        "name": "Firmware version"
+      },
+      "adaptiq_progress": {
+        "name": "Relaxation progress"
+      },
+      "adaptiq_remaining": {
+        "name": "Relaxation time remaining"
       }
     },
     "light": {
@@ -9414,6 +9453,9 @@
       },
       "langjue_massage_power": {
         "name": "Massage"
+      },
+      "adaptiq_detection": {
+        "name": "Automatic posture detection"
       }
     },
     "binary_sensor": {
@@ -9869,6 +9911,60 @@
       },
       "konfurt_alarm_on": {
         "name": "Bed alarm enabled"
+      },
+      "adaptiq_adjusting": {
+        "name": "Adjusting firmness"
+      },
+      "adaptiq_valve": {
+        "name": "Valve fault"
+      },
+      "adaptiq_pressure_sensors": {
+        "name": "Pressure sensor fault"
+      },
+      "adaptiq_motor_controllers": {
+        "name": "Pump controller fault"
+      },
+      "adaptiq_bluetooth": {
+        "name": "Bluetooth fault"
+      },
+      "adaptiq_internal": {
+        "name": "Internal fault"
+      },
+      "adaptiq_temperature_sensors": {
+        "name": "Temperature sensor fault"
+      },
+      "adaptiq_board_high": {
+        "name": "High control board temperature"
+      },
+      "adaptiq_valve_high": {
+        "name": "High valve temperature"
+      },
+      "adaptiq_motor_high": {
+        "name": "High pump temperature"
+      },
+      "adaptiq_valve_protection": {
+        "name": "Valve protection active"
+      },
+      "adaptiq_motor_protection": {
+        "name": "Pump protection active"
+      },
+      "adaptiq_board_overheated": {
+        "name": "Control board overheated"
+      },
+      "adaptiq_valve_overheated": {
+        "name": "Valve overheated"
+      },
+      "adaptiq_motor_overheated": {
+        "name": "Pump overheated"
+      },
+      "adaptiq_overpressure": {
+        "name": "Pressure too high"
+      },
+      "adaptiq_underpressure": {
+        "name": "Pressure too low"
+      },
+      "adaptiq_possible_leak": {
+        "name": "Possible air leak"
       }
     },
     "number": {
@@ -10720,6 +10816,24 @@
       },
       "mpe_right_leg_firmness": {
         "name": "Right leg firmness"
+      },
+      "adaptiq_zone_1": {
+        "name": "Zone 1 firmness"
+      },
+      "adaptiq_zone_2": {
+        "name": "Zone 2 firmness"
+      },
+      "adaptiq_zone_3": {
+        "name": "Zone 3 firmness"
+      },
+      "adaptiq_zone_4": {
+        "name": "Zone 4 firmness"
+      },
+      "adaptiq_zone_5": {
+        "name": "Zone 5 firmness"
+      },
+      "adaptiq_intensity": {
+        "name": "Relaxation intensity"
       }
     },
     "select": {
@@ -12311,6 +12425,16 @@
           "2": "Mode 2",
           "3": "Mode 3",
           "4": "Mode 4"
+        }
+      },
+      "adaptiq_relaxation": {
+        "name": "Relaxation",
+        "state": {
+          "off": "Off",
+          "breathing_2": "Breathing 2",
+          "breathing_1": "Breathing 1",
+          "relax": "Relax",
+          "gentle_sway": "Gentle sway"
         }
       }
     },
@@ -17373,6 +17497,57 @@
           "name": "End time"
         }
       }
+    },
+    "adaptiq_profile": {
+      "name": "Adaptiq Sleep firmness profile",
+      "description": "Apply a comfort code, adjust the five zones or save posture presets on one mattress. Preview changes the mattress immediately. A new body shape and weight start a new profile.",
+      "fields": {
+        "device_id": {
+          "name": "Mattress"
+        },
+        "side": {
+          "name": "Bed side"
+        },
+        "operation": {
+          "name": "Profile action"
+        },
+        "posture": {
+          "name": "Sleeping posture"
+        },
+        "body": {
+          "name": "Body shape"
+        },
+        "weight_kg": {
+          "name": "Weight in kilograms"
+        },
+        "general": {
+          "name": "Overall firmness adjustment"
+        },
+        "adjustments": {
+          "name": "Five zone adjustments"
+        },
+        "zone": {
+          "name": "Zone"
+        },
+        "level": {
+          "name": "Firmness"
+        },
+        "comfort_code": {
+          "name": "Seven-digit comfort code"
+        },
+        "enabled": {
+          "name": "Enable detection during onboarding or profile selection"
+        },
+        "reapply": {
+          "name": "Reapply targets and all posture presets on every connection"
+        },
+        "assigned": {
+          "name": "Use this position for automatic detection when saving"
+        },
+        "confirmed": {
+          "name": "Confirm profile changes and preset overwrites"
+        }
+      }
     }
   },
   "exceptions": {
@@ -20180,6 +20355,18 @@
     },
     "langjue_control_cooldown": {
       "message": "Wait half a second before using this control again."
+    },
+    "adaptiq_no_writer": {
+      "message": "The mattress is missing a required writable Bluetooth characteristic. Check the selected device and reconnect."
+    },
+    "adaptiq_assign_postures": {
+      "message": "Assign a firmness preset for side, back and stomach sleeping before enabling automatic detection."
+    },
+    "adaptiq_disable_detection": {
+      "message": "Turn off automatic posture detection before replacing the mattress profile."
+    },
+    "adaptiq_invalid_profile": {
+      "message": "Check the profile settings. Start with both body shape and weight, and supply a valid comfort code or zone and level for the selected operation."
     }
   },
   "issues": {
@@ -21860,6 +22047,48 @@
         "2": "Level 2",
         "3": "Level 3: medium or high, depending on the bed",
         "6": "High"
+      }
+    },
+    "adaptiq_body": {
+      "options": {
+        "oval": "Oval",
+        "a_type": "A shape",
+        "hourglass": "Hourglass",
+        "square": "Square",
+        "v_type": "V shape",
+        "undefined": "Unspecified"
+      }
+    },
+    "adaptiq_posture": {
+      "options": {
+        "back": "Back",
+        "belly": "Stomach",
+        "side": "Side",
+        "undefined": "Unspecified"
+      }
+    },
+    "adaptiq_operation": {
+      "options": {
+        "apply": "Apply firmness",
+        "select_posture": "Select sleeping posture",
+        "edit_zone": "Edit zone and apply all zones",
+        "store_edit": "Apply one zone (store)",
+        "onboarding_edit": "Adjust initial setup slider",
+        "reset": "Reset all adjustments",
+        "reset_zones": "Reset zone adjustments",
+        "preview_code": "Preview comfort code on mattress",
+        "import_code": "Import comfort code",
+        "assign": "Assign posture preset",
+        "remove": "Delete saved posture",
+        "unassign": "Unassign posture preset",
+        "onboarding_assign": "Assign during initial setup",
+        "onboarding_remove": "Unassign during initial setup",
+        "onboarding_toggle": "Set detection during initial setup",
+        "save_main": "Save current position",
+        "save_position": "Save position and apply all zones",
+        "save_profile": "Save profile presets",
+        "select_profile": "Select profile and apply presets",
+        "generate": "Generate and save missing postures"
       }
     },
     "bedgear_operation": {

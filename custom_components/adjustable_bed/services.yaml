@@ -6592,3 +6592,95 @@ sleep_assist_pro_motion_parameters:
       default: false
       selector:
         boolean: {}
+
+adaptiq_profile:
+  fields:
+    device_id:
+      required: true
+      selector:
+        device:
+          integration: adjustable_bed
+    side:
+      selector:
+        select:
+          options: [left, right, both]
+          translation_key: side
+    operation:
+      required: true
+      selector:
+        select:
+          translation_key: adaptiq_operation
+          options:
+            - apply
+            - select_posture
+            - edit_zone
+            - store_edit
+            - onboarding_edit
+            - reset
+            - reset_zones
+            - preview_code
+            - import_code
+            - assign
+            - remove
+            - onboarding_assign
+            - onboarding_remove
+            - onboarding_toggle
+            - unassign
+            - save_main
+            - save_position
+            - save_profile
+            - select_profile
+            - generate
+    posture:
+      selector:
+        select:
+          translation_key: adaptiq_posture
+          options: [back, belly, side, undefined]
+    body:
+      selector:
+        select:
+          translation_key: adaptiq_body
+          options: [oval, a_type, hourglass, square, v_type, undefined]
+    weight_kg:
+      selector:
+        number:
+          min: 0
+          mode: box
+          unit_of_measurement: kg
+    general:
+      selector:
+        number:
+          min: -5
+          max: 5
+          step: 1
+    adjustments:
+      selector:
+        object:
+    zone:
+      selector:
+        number:
+          min: 1
+          max: 5
+          step: 1
+    level:
+      selector:
+        number:
+          min: 0
+          max: 1
+          step: 0.1
+    comfort_code:
+      selector:
+        text:
+          type: password
+    enabled:
+      selector:
+        boolean:
+    reapply:
+      selector:
+        boolean:
+    assigned:
+      selector:
+        boolean:
+    confirmed:
+      selector:
+        boolean:

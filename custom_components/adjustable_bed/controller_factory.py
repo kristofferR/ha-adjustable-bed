@@ -25,6 +25,7 @@ from .adapter import discover_services
 from .bed_traits import bed_traits
 from .beds.builder import BuildContext, ControllerBuilder
 from .const import (
+    BED_TYPE_ADAPTIQ,
     BED_TYPE_ADJUSTABLE_BED,
     BED_TYPE_ADJUSTABLE_LIFT_BED,
     BED_TYPE_ADJUSTABLE_LUMBAR,
@@ -482,6 +483,7 @@ _SIMPLE_CONTROLLERS: Final[dict[str, _ControllerSpec]] = {
     BED_TYPE_LIMOSS: _ControllerSpec("limoss.controller", "LimossController"),
     BED_TYPE_SILVERMOTION: _ControllerSpec("silvermotion.controller", "SilvermotionController"),
     BED_TYPE_LOGICDATA: _ControllerSpec("logicdata.controller", "LogicdataController"),
+    BED_TYPE_ADAPTIQ: _ControllerSpec("adaptiq.controller", "AdaptiqController"),
     BED_TYPE_LOGICDATA_AIR_PUMP: _ControllerSpec(
         "logicdata.air_pump", "LogicdataAirPumpController"
     ),

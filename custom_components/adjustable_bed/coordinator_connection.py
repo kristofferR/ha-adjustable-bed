@@ -149,6 +149,7 @@ from .const import (
     VIBRADORM_VMAT_ONBOARDING_TIMEOUT_SECONDS,
     grants_one_connection_per_pairing_window,
     requires_pairing,
+    uses_route_native_bond,
 )
 from .controller_factory import create_controller
 from .detection import (
@@ -2230,7 +2231,7 @@ class CoordinatorConnectionMixin:
                         BED_TYPE_JENSEN,
                         BED_TYPE_VIBRADORM_APP,
                     )
-                    and self._bed_type != "ar_connect"
+                    and not uses_route_native_bond(self._bed_type, self._protocol_variant)
                     and not await self._async_verify_bonded(
                         attempt_details, defer_pairing_issue=True
                     )

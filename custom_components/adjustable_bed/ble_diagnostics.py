@@ -29,6 +29,7 @@ from .adapter import (
 )
 from .address_lock import async_get_connect_lock
 from .beds.kaidi.protocol import extract_kaidi_advertisement, kaidi_advertisement_to_dict
+from .codec import adaptiq
 from .codec import mline as mline_codec
 from .codec import shus as shus_codec
 from .codec import sleep_assistant as sleep_assistant_codec
@@ -262,6 +263,7 @@ class BLEDiagnosticRunner:
         self.coordinator = coordinator
 
         self._client: BleakClient | None = None
+        self._adaptiq_capture = coordinator is not None and coordinator.bed_type == "adaptiq"
         self._using_coordinator_connection: bool = False
         self._notifications: deque[CapturedNotification] = deque(maxlen=MAX_CAPTURED_NOTIFICATIONS)
         self._errors: list[str] = []
@@ -713,6 +715,13 @@ class BLEDiagnosticRunner:
         if services_collection is None:
             return []
 
+        # The standard serial UUID is shared. Identify raw-address captures
+        # before a read or queued callback can outlive the service collection.
+        self._adaptiq_capture = self._adaptiq_capture or any(
+            char.uuid.lower() in adaptiq.MATTRESS_CHARACTERISTICS
+            for service in services_collection
+            for char in service.characteristics
+        )
         enumeration_client = self._client
         self._read_deadline = time.monotonic() + GATT_READ_BUDGET
         services: list[ServiceInfo] = []
@@ -803,7 +812,7 @@ class BLEDiagnosticRunner:
                 else raw_value
             )
             control_uuid = controller.control_characteristic_uuid.lower() if controller else None
-            if uuid in SLEEPTRACKER_SECRET_CHARACTERISTICS or (
+            if self._private_adaptiq_value(uuid) or uuid in SLEEPTRACKER_SECRET_CHARACTERISTICS or (
                 uuid in {KEESON_JSON_WRITE_CHAR_UUID, KEESON_JSON_NOTIFY_CHAR_UUID}
                 and self._ergo_wellness_capture
             ):
@@ -955,6 +964,9 @@ class BLEDiagnosticRunner:
             return info
 
         for name, uuid in DEVICE_INFO_CHARS.items():
+            if self._private_adaptiq_value(uuid):
+                info[name] = REDACTED
+                continue
             try:
                 value = await self._read_gatt_char(uuid)
                 try:
@@ -1118,6 +1130,9 @@ class BLEDiagnosticRunner:
                         err,
                     )
 
+    def _private_adaptiq_value(self, uuid: str) -> bool:
+        return uuid in adaptiq.PRIVATE and (uuid != adaptiq.SERIAL or self._adaptiq_capture)
+
     def _private_keeson_indication(self, payload: bytes) -> bool:
         """Apply the shared JSON privacy policy and the scoped Wellness allowlist."""
         try:
@@ -1136,7 +1151,8 @@ class BLEDiagnosticRunner:
         payload = bytes(data)
         uuid = characteristic_uuid.lower()
         sensitive = (
-            uuid in SLEEPTRACKER_SECRET_CHARACTERISTICS
+            self._private_adaptiq_value(uuid)
+            or uuid in SLEEPTRACKER_SECRET_CHARACTERISTICS
             or (uuid == sleep_assistant_codec.NOTIFY and sleep_assistant_codec.private_notification(payload))
             # SHUS state reports, split or joined freely, carry both sleepers' heart and breathing rates.
             or uuid == shus_codec.NOTIFY_UUID.lower()
