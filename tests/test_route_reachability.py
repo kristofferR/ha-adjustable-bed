@@ -60,6 +60,16 @@ class Case:
         return f"{self.family}:{self.model}"
 
 
+def homelink_cases() -> Iterator[Case]:
+    """Each targeted command in the same layouts as the signed advertising values."""
+    from custom_components.adjustable_bed.codec.homelink import angles
+    from custom_components.adjustable_bed.profiles.homelink import DIRECTIONS, PRESETS, STOP
+
+    rows = {**DIRECTIONS, "stop": STOP, **{name: angles(*pair) for name, pair in PRESETS.items()}}
+    for key in scenario_ids("homelink"):
+        yield Case("homelink", key, scenario(key), rows)
+
+
 def ativita_cases() -> Iterator[Case]:
     """Every Ativitá app, both motor layouts and their live control menus."""
     from custom_components.adjustable_bed.codec import ativita as wire
@@ -184,6 +194,26 @@ def keeson_layout_app_cases() -> Iterator[Case]:
             layout,
             scenario(app, id=f"{app}:{layout}", entry_data={CONF_PRODUCT_TYPE: layout}, layout_id=app),
             rows,
+        )
+
+
+def gmcontrol_cases() -> Iterator[Case]:
+    """All GM Bed Control screens, including the second press of the local light toggle."""
+    from tests.gmcontrol_vectors import EVENTS, SCREENS, sid
+
+    def alternate_light(controller: Any) -> Iterator[Operation]:
+        light = next(s for s in controller.controller_button_specs if s.key == "gmcontrol_under_bed_light")
+        yield "button:light_again", lambda: light.press_fn(controller)
+
+    for code, controls in SCREENS.items():
+        yield Case(
+            "gmcontrol", code, scenario(sid(code)),
+            {
+                f"{key}:{ref}:{byte}": bytes.fromhex(byte)
+                for key, refs in controls.items()
+                for ref in refs for byte in EVENTS[ref][2].split()
+            },
+            family_actions=alternate_light if code in {"I1RM", "U5RM"} else None,
         )
 
 
@@ -615,7 +645,9 @@ FAMILIES: tuple[Callable[[], Iterator[Case]], ...] = (
     ativita_cases,
     myisense_cases,
     bedtech_cases,
+    homelink_cases,
     keeson_layout_app_cases,
+    gmcontrol_cases,
     flexispot_cases,
     intex_cases,
     smartlife_cases,
@@ -647,6 +679,13 @@ async def unreached(case: Case) -> tuple[list[str], list[str]]:
         family_actions=case.family_actions,
     )
     sent = {send.payload for send in drive.sends}
+    if case.family == "homelink":
+        from scripts.wire_beds.homelink import command
+
+        target = drive.controller.session.target
+        sent = {
+            action for packet in sent if (action := command(packet, target.key, target.address))
+        }
     rows = case.rows(drive.controller) if callable(case.rows) else case.rows
     missing = sorted(
         label

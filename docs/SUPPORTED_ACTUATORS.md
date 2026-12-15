@@ -70,6 +70,7 @@ Devices & services > Adjustable Bed** and choose **Reconfigure**.
 | eShine | [eShine E2000 to E5000](beds/okin-nframe.md#eshine), [eShine E6000](beds/richmat.md#eshine) |
 | Flexispot | [Flexispot](beds/flexispot.md) |
 | Floyd | [Kaidi](beds/kaidi.md) |
+| Germany Motions | [GM Bed Control](beds/richmat.md#gm-bed-control) |
 | GhostBed | [Keeson](beds/keeson.md), [GhostBed app](beds/flexispot.md#ghostbed) |
 | Glideaway | [Jiecang](beds/jiecang.md), [Keeson](beds/keeson.md) |
 | GM Control | [GM Control](beds/gmmotor.md) |
@@ -79,6 +80,7 @@ Devices & services > Adjustable Bed** and choose **Reconfigure**.
 | HHC | [MotoSleep / Power Bob](beds/motomotion.md#motosleep-and-power-bob-family) |
 | HighClare | [AW MOTION](beds/richmat.md#aw-motion) |
 | HJBed | [HJBed](beds/richmat.md#hjbed) |
+| HomeLink | [LinkJapan electric bed](beds/homelink.md) |
 | Hush | [Hush Base](beds/hush-base.md) (L200 to L500, S175 to S575 and SH split-head models) |
 | iCtrl X1 | [iCtrl X1](beds/ictrl-x1.md) |
 | iFlex | [Mattress Firm 900 / iFlex](beds/okin-5a.md#mattress-firm-900--iflex) |

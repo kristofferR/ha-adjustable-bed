@@ -97,6 +97,7 @@ from .const import (
     BED_TYPE_GARDAFLEX,
     BED_TYPE_GHOSTBED,
     BED_TYPE_GLIDEAWAY_MOTION,
+    BED_TYPE_GMCONTROL,
     BED_TYPE_GMMOTOR,
     BED_TYPE_GMMOTOR_SLEEP_MM,
     BED_TYPE_GMMOTOR_SLEEP_SXB,
@@ -105,6 +106,7 @@ from .const import (
     BED_TYPE_HASTENS,
     BED_TYPE_HILDING_ANDERS,
     BED_TYPE_HJBED,
+    BED_TYPE_HOMELINK,
     BED_TYPE_HUGEL,
     BED_TYPE_ICTRL_X1,
     BED_TYPE_IFIT,
@@ -388,6 +390,7 @@ class _BuilderSpec:
 # Bed types whose construction is "import this class and pass the coordinator
 # plus fixed kwargs".
 _SIMPLE_CONTROLLERS: Final[dict[str, _ControllerSpec]] = {
+    BED_TYPE_HOMELINK: _ControllerSpec("homelink.controller", "HomeLinkController"),
     "myisense_pump": _ControllerSpec("myisense.pump", "Pump"),
     BED_TYPE_VISPRING: _ControllerSpec("vispring", "VispringController"),
     BED_TYPE_REVERIE_REMOTE: _ControllerSpec("reverie.remote", "ReverieRemoteController"),
@@ -652,6 +655,7 @@ _BUILDERS: Final[dict[str, _BuilderSpec]] = {
     BED_TYPE_OKIN_REMOTE_BTS: _BuilderSpec("okin_remote_bts"),
     BED_TYPE_JALON: _BuilderSpec("keeson.jalon"),
     BED_TYPE_GLIDEAWAY_MOTION: _BuilderSpec("glideaway_motion.controller"),
+    BED_TYPE_GMCONTROL: _BuilderSpec("richmat_legacy.gmcontrol"),
     BED_TYPE_GMMOTOR: _BuilderSpec("gmmotor.controller"),
     BED_TYPE_GALAXY: _BuilderSpec("galaxy.controller"),
     BED_TYPE_GOODVIBE: _BuilderSpec("goodvibe.controller"),

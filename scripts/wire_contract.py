@@ -146,10 +146,13 @@ def _operations(
             _require(_ms(count) > 0, "empty GATT run")
             # Only the base clock uses aliases. A replacement carries full UUIDs.
             uuid = char if source in delta else chars[char]
-            is_write = kind is None or type(kind) is bool
+            is_write = kind is None or type(kind) is bool or kind == "advertise"
             _require(is_write or kind in {"notify", "unnotify", "read", "pair", "disconnect"}, "bad GATT kind")
             _require(is_write or not payload, "unexpected GATT payload")
-            _require(uuid == "-" if kind in {"pair", "disconnect"} else len(uuid) == 36, "expected full UUID")
+            if kind == "advertise":
+                _require(uuid == "manufacturer:fff0" and len(payload) == 48, "invalid manufacturer value")
+            else:
+                _require(uuid == "-" if kind in {"pair", "disconnect"} else len(uuid) == 36, "expected full UUID")
             data = bytes.fromhex(payload)
             origin, spacing = start + _ms(at), _ms(interval)
             for repeat in range(count):
@@ -582,7 +585,16 @@ def timeline(case: dict, chars: dict, instant: int, *, write_ms: int | None = No
             _require(1 <= _ms(trigger) <= len(operations), "unknown trigger")
             _require(trigger not in interrupted, "reply to an interrupted write")
             _require(operations[trigger - 1].at_ms <= t, "input before trigger")
-        if kind in {"value", "read_error"}:
+        if kind == "scan":
+            _require(
+                type(trigger) is int
+                and operations[trigger - 1].kind == "advertise"
+                and operations[trigger - 1].characteristic == uuid
+                and not args
+                and len(payload) in (32, 48),
+                "unexpected manufacturer response",
+            )
+        elif kind in {"value", "read_error"}:
             _require(trigger in reads, "duplicate or unsolicited read response")
             read = operations[trigger - 1]
             _require((read.characteristic, read.at_ms) == (uuid, t), "wrong read target or time")
