@@ -217,7 +217,7 @@ def _service(call: Description, start: datetime.datetime) -> Operation:
         settings = AlarmSettings(**data)
         return lambda ctrl: ctrl.set_alarm(ctrl.prepare_alarm(settings))
     if name == "ultramatic.disable_alarm":
-        return _disable_ultramatic_alarm
+        return lambda ctrl: _disable_ultramatic_alarm(ctrl, **data)
     if name in ("hush_base.request", "luuna.request", "mlily_remote.request"):
         from custom_components.adjustable_bed.beds.casper_base.protocol import Request
 
@@ -265,10 +265,13 @@ def _service(call: Description, start: datetime.datetime) -> Operation:
     raise ValueError(f"unknown service operation {name!r}")
 
 
-async def _disable_ultramatic_alarm(ctrl: Any) -> None:
+async def _disable_ultramatic_alarm(ctrl: Any, *, expect_unequal: bool | None = None) -> None:
     from custom_components.adjustable_bed.alarm import AlarmError
 
-    if ctrl._side() == "AB":
+    if expect_unequal is None:
+        # Earlier captures omitted the flag and only probed unequal AB records.
+        expect_unequal = ctrl._side() == "AB"
+    if expect_unequal:
         # The selected AB fixture has unequal records. A display fallback must
         # never authorize a combined overwrite.
         try:

@@ -1111,14 +1111,20 @@ def plan_commands(
     if controller._coordinator.bed_type == "ultramatic_smart_bed":
         from custom_components.adjustable_bed.beds.ultramatic.state import AlarmSettings
 
+        # Probe the reported records before setting identical alarms on both halves.
+        combined = controller._side() == "AB"
+        plan.append(Command("ultramatic_alarm_disable", {
+            "service": "ultramatic.disable_alarm", "data": {"expect_unequal": True} if combined else {},
+        }, True))
         for wake_type in (1, 2, 3):
             plan.append(Command(f"ultramatic_alarm_type_{wake_type}", {
                 "service": "ultramatic.set_alarm",
                 "data": asdict(AlarmSettings(6, 30, 127, wake_type, True)),
             }, True))
-        plan.append(Command("ultramatic_alarm_disable", {
-            "service": "ultramatic.disable_alarm", "data": {},
-        }, True))
+        if combined:
+            plan.append(Command("ultramatic_disable_equal", {
+                "service": "ultramatic.disable_alarm", "data": {"expect_unequal": False},
+            }, True))
     if controller._coordinator.bed_type == "shuda":
         from custom_components.adjustable_bed.alarm import AlarmRequest
 
