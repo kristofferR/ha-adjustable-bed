@@ -729,6 +729,36 @@ def intex_cases() -> Iterator[Case]:
         )
 
 
+def smartlife_cases() -> Iterator[Case]:
+    """The registration chooses the settings. The receiver chooses the firmness sides."""
+    for variant in ("iobed_remote", "adaptive_sleep", "auto_pilot"):
+        for layout, sides in (("single", "L"), ("dual", "LR")):
+            rows = {"calibrate": b"<INST>", "right relief query": b"<BRR>"}
+            for side in sides:
+                for op in ("RX{}ST", "RX{}ED", "BP{}EN", "BP{}DS", "LG{}"):
+                    key = op.format(side)
+                    rows[key] = f"<{key}>".encode()
+                for command, values in (("CT", range(1, 10)), ("RT", (5, 10, 20, 30))):
+                    for value in values:
+                        key = command + side + str(value).zfill(2 if command == "RT" else 1)
+                        rows[key] = f"<{key}>".encode()
+            route = f"smartlife:{variant}:{layout}"
+            yield Case("smartlife", f"{variant}:{layout}", scenario(route), rows)
+    for route, sides in (("smartlife", "LR"), ("smartlife:cow", "LR"), ("smartlife:combined", "C")):
+        rows = {"calibrate": b"<INST>", "zones": b"<CZ>", "memories": b"<UZ>"}
+        for s in sides:
+            base = "LRC".index(s)
+            for z, zone in enumerate("SWHC"):
+                digit = "123456789123"[base * 4 + z]
+                rows[f"save {s} {zone}"] = f"<U{zone}{s}{digit}>".encode()
+                rows[f"apply {s} {zone}"] = f"<C{zone}{s}{digit}>".encode()
+            if route != "smartlife":
+                rows[f"save {s}"] = f"<UM{s}{'579'[base]}>".encode()
+        if route != "smartlife":
+            rows.update(combine=b"<OMEN>", split=b"<OMDS>", fast=b"<RXLSP>", slow=b"<RXRSC>")
+        yield Case("smartlife", route.split(":")[-1], scenario(route), rows)
+
+
 def stawett_cases() -> Iterator[Case]:
     """Every keyboard and memory body with any low byte of the app counter."""
     from scripts.wire_beds.fsm_relax import STAWETT_LAYOUTS
@@ -829,6 +859,7 @@ FAMILIES: tuple[Callable[[], Iterator[Case]], ...] = (
     flexispot_cases,
     gmmotors_302_cases,
     intex_cases,
+    smartlife_cases,
     alya_cases,
     axisdrive_cases,
     sleeptone_cases,

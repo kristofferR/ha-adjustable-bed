@@ -219,7 +219,7 @@ async def factory_controllers() -> list[BedController]:
             if variant == VARIANT_AUTO:
                 # Auto selection needs a live advertisement; the default covers it.
                 continue
-            if bed_type == BED_TYPE_TALY or bed_type in OKIN_GATEWAY_APP_TYPES:
+            if bed_type in (BED_TYPE_TALY, "smartlife") or bed_type in OKIN_GATEWAY_APP_TYPES:
                 controllers.append(await _create_controller_for_bed_type(bed_type, variant))
                 continue
             for motor_count in _motor_count_options(bed_type, variant):
@@ -245,6 +245,11 @@ async def factory_controllers() -> list[BedController]:
                         device_name=coordinator.entry.data.get(CONF_BLE_DEVICE_NAME),
                     )
                 )
+    from custom_components.adjustable_bed.beds.smartlife.controller import SmartlifeController
+    from custom_components.adjustable_bed.profiles.smartlife import STANDARD
+
+    controllers.append(SmartlifeController(_FactoryCoordinator(), STANDARD))
+
     from custom_components.adjustable_bed.beds.intex import IntexController
     from custom_components.adjustable_bed.profiles.intex import PROFILES as INTEX_PROFILES
 

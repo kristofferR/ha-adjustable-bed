@@ -3306,11 +3306,13 @@ class AdjustableBedCoordinator(
         controller = self.capability_controller
         shared_timer = controller is not None and controller.commands_share_timer is True
         inspection = kind is CommandKind.INSPECTION
-        cancel_running = (
-            not inspection
-            and (cancel_running or shared_timer)
-            and not bed_traits(self._bed_type).queue_conflicting_commands
-        )
+        cancel_running = not inspection and (cancel_running or shared_timer)
+        if cancel_running and bed_traits(
+            self._bed_type, self._protocol_variant
+        ).queue_conflicting_commands:
+            # User actions queue in order but can still interrupt a background poll.
+            self._interrupt_diagnostic_poll()
+            cancel_running = False
         if (
             kind is not CommandKind.SAFETY
             and cancel_running

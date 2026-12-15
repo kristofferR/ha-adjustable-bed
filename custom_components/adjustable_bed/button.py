@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import logging
 from collections.abc import Callable, Coroutine, Iterable, Sequence
 from dataclasses import dataclass
@@ -1526,6 +1527,12 @@ def _describe_controller_action(entity: ButtonEntity, spec: ControllerButtonSpec
         }
 
 
+def _log_detached_inspection(task: asyncio.Task[None]) -> None:
+    """Retrieve late failures without logging private protocol data."""
+    if not task.cancelled() and (error := task.exception()) is not None:
+        _LOGGER.warning("Background inspection failed (%s)", type(error).__name__)
+
+
 class ControllerActionButton(AdjustableBedEntity, ButtonEntity):
     """Expose a controller's named action through the serialized command path."""
 
@@ -1609,9 +1616,12 @@ class ControllerActionButton(AdjustableBedEntity, ButtonEntity):
             with self._side_scope():
                 controller.validate_button_press(self._spec.key)
         if self._spec.inspection:
-            await self._coordinator.async_execute_controller_inspection(
-                press_fn, resource=self._spec.scheduler_resource
-            )
+            if (wait := self._current_spec().inspection_wait) is not None:
+                await self._timed_inspection(press_fn, wait)
+            else:
+                await self._coordinator.async_execute_controller_inspection(
+                    press_fn, resource=self._spec.scheduler_resource
+                )
             return
         if self._spec.invalidates_position or _moves_untimed(
             self._spec.key, held=self._current_hold_spec() is not None
@@ -1627,6 +1637,32 @@ class ControllerActionButton(AdjustableBedEntity, ButtonEntity):
         await self._coordinator.async_execute_controller_command(
             press_fn, cancel_running=self._spec.cancel_movement
         )
+
+    async def _timed_inspection(
+        self,
+        press_fn: Callable[[BedController], Coroutine[Any, Any, None]],
+        wait: float,
+    ) -> None:
+        """Let a read finish on the scheduler even if the button stops waiting."""
+        loop = asyncio.get_running_loop()
+        deadline = loop.time() + wait
+        worker = self.hass.async_create_background_task(
+            self._coordinator.async_execute_controller_inspection(
+                press_fn, resource=self._spec.scheduler_resource
+            ),
+            name=f"adjustable_bed_inspect_{self._spec.key}",
+        )
+        try:
+            if wait and not worker.done():
+                await asyncio.wait((worker,), timeout=max(0, deadline - loop.time()))
+        except asyncio.CancelledError:
+            worker.cancel()
+            worker.add_done_callback(_log_detached_inspection)
+            raise
+        if worker.done():
+            worker.result()
+        else:
+            worker.add_done_callback(_log_detached_inspection)
 
     async def async_cancel_hold(self) -> None:
         """Cancel a gesture without turning it into a normal release."""

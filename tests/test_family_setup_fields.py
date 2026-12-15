@@ -109,7 +109,12 @@ def _finishing(flow: AdjustableBedConfigFlow):
         raise _Finished(kwargs.get("data") or flow._pending_entry or flow._manual_data or {})
 
     stack = ExitStack()
-    for name in ("async_step_setup_progress", "async_step_manual_pairing", "_async_create_selected_app_entry"):
+    for name in (
+        "async_step_setup_progress",
+        "async_step_manual_pairing",
+        "async_step_smartlife_register",
+        "_async_create_selected_app_entry",
+    ):
         stack.enter_context(patch.object(flow, name, side_effect=finish))
     return stack
 

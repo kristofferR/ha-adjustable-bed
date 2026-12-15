@@ -780,6 +780,7 @@ app, separate the beds, Reconfigure that bed, then combine them again.
 | Innova Control | Choose **Innova Control app**, then the remote layout or concrete model-picker choice. It is a different app from INNOVA. Mode tabs remain logical modes, not paired bed sides. Optional light and aroma entities require capability replies on the current connection. See [Innova Control](beds/richmat.md#innova-control). |
 | Instant Comfort | Select **Instant Comfort app** and the [air-unit or base route](beds/personal-comfort.md#instant-comfort). Air units and bases are separate devices. Base setup asks for its model; ANM V5 asks for its two- or four-channel pressure layout. Combine only two Instant Comfort base entries, each with its own model and route; the air unit stays separate. |
 | INTEX Air Mattress Remote | Confirm the [model detected from the Bluetooth device](beds/intex.md). Both sides of AIRBED-10 share one pump connection. |
+| iOBED Remote, Adaptive Sleep, Auto Pilot | Select your app and confirm the receiver address. The [registration code](beds/smartlife.md#mobile-family) matches the last five characters of the Bluetooth name and chooses one or two sleepers. Setup discards the code. |
 | JD Jingzao | [JD Jingzao](beds/keeson.md#jd-jingzao): Confirm the selected stock app Bluetooth receiver and choose the Normal or Plus layout shown in the app. Change the selection in **Reconfigure**. |
 | Jensen / Svane | Answer the [Jensen / Svane question](beds/jensen.md#home-assistant-setup) with your app and bed: the Jensen Adjustable Sleep app with a [JMC400](beds/jensen.md) bed (then its PIN) or a [LinOn](beds/jensen.md#linon) bed, or the [Svane Remote](beds/svane.md) app with a Svane Bed or a JMC400 bed. Change an existing bed's app or bed with **Reconfigure**. |
 | Jerome's C3 | [Jerome's C3](beds/okin-5a.md#jerome-c3): Choose the iFlex app manually and confirm the Bluetooth address you control with it. Setup checks the live receiver. |
@@ -792,6 +793,7 @@ app, separate the beds, Reconfigure that bed, then combine them again.
 | Kenko Patto Relax | Choose the [Kenko Patto Relax app](beds/ativita.md#kenko-patto-relax) and Bluetooth address. The bed reports the available controls. |
 | King Koil (SUTA) app | [One M510 control layout](beds/suta.md#king-koil-suta), explicitly selected by app; Back/Foot control, no position feedback. Combine two physical receivers for side controls. |
 | King Koil Bed | Choose the [remote layout](beds/keeson.md#king-koil-bed) by its visible controls. |
+| KingKoil Smartlife | Select the mattress address and enter its 18-character registration code once. The [registration](beds/smartlife.md#setup) selects standard or COW controls. One receiver serves both sides. |
 | KomfyD / ComfyDS | See the [setup steps](beds/kaidi.md#komfyd-and-comfyds). |
 | KONFURT | Choose the [2-, 3- or 4-motor app layout](beds/keeson.md#konfurt). All layouts include light and massage; no position sensing or app inference from advertisements. |
 | L2 Motion | See the [setup steps](beds/motomotion.md#l2-motion). |
