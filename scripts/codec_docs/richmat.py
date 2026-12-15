@@ -175,6 +175,7 @@ _BUTTON_LABELS: dict[richmat_profiles.Button, str] = {
     "pillow_down": "Pillow down",
     "lumbar_up": "Lumbar up",
     "lumbar_down": "Lumbar down",
+    "sleep_aid": "Sleep aid",
     "flat": "Flat",
     "zero_g": "Zero-G",
     "anti_snore": "Anti-Snore",
@@ -2250,6 +2251,60 @@ BLOCKS.append((GUIDE, "baseremote", render_baseremote))
 from scripts.codec_docs import _enso2  # noqa: E402
 
 BLOCKS.append((GUIDE, "enso2", _enso2.render))
+
+
+def render_avocado_plus() -> str:
+    from custom_components.adjustable_bed.beds.richmat_app import protocol
+    from custom_components.adjustable_bed.profiles import avocado_plus as app
+
+    profile = app.PROFILE
+    assert profile.codes is not None and profile.stop is not None
+    commands = [
+        (label, code, selector)
+        for label, (selector, code) in zip(
+            ("Exit limit mode", "Check clock", "Check light", "Check music"),
+            app.STARTUP, strict=True,
+        )
+    ]
+    commands.extend((_BUTTON_LABELS[key], code, "") for key, code in profile.codes.items())
+    commands.append(("Stop", profile.stop, ""))
+    commands.extend((f"Massage {m} min", code, "") for m, code in app.TIMERS.items())
+    commands.extend((label, app.LONG_CODE, "") for label in app.LONG_KEYS.values())
+    commands.extend((f"Save {app.LABELS[key]}", code, "") for key, (_, code) in app.PRESETS.items())
+    for slot, (recall, save) in enumerate(app.MEMORY, 1):
+        commands.extend([(f"Recall memory {slot}", recall, ""), (f"Save memory {slot}", save, "")])
+
+    def alarm(code: int, enabled: bool = True) -> bytes:
+        return protocol.repeat_alarm(3, 0, 7, 30, code, protocol.repeat_mask((0, 2, 4), enabled))
+
+    return _block(
+        _table(("Local name contains", "Motor refresh"), (
+            (", ".join(f"`{term}`" for term in app.SCAN_TERMS), f"{profile.motor_repeat_ms} ms"),
+        )),
+        _table(("Transport", "Service", "Write characteristic", "Framing"), (
+            (key.upper(), f"`{route.service_uuid}`", f"`{route.write_uuid}`",
+             "Nordic" if route.single else "Richmat 6E")
+            for key, route in ((key, codec.TRANSPORTS[key]) for key in profile.transports)
+        )),
+        _table(("Action", "Nordic", "Richmat 6E"), (
+            (label, _hex(codec.function(code, action=selector, single=True)),
+             _hex(codec.function(code, action=selector)))
+            for label, code, selector in commands
+        )),
+        _table(("Clock and alarm examples", "Both encodings"), (
+            ("Sync 2026-12-15 06:07:08", _hex(codec.calendar(
+                datetime(2026, 12, 15, 6, 7, 8), build=codec.record_20_len,
+            ))),
+            ("List alarms", _hex(protocol.QUERY["alarms"])),
+            ("Delete slot 3", _hex(protocol.delete_alarm(3))),
+            *((f"Slot 3 at 07:30 Mon/Wed/Fri, `{name}`", _hex(alarm(code)))
+              for name, code in app.WAKE_ACTIONS.items()),
+            ("Disable that TV alarm", _hex(alarm(app.WAKE_ACTIONS["tv"], False))),
+        )),
+    )
+
+
+BLOCKS.append((GUIDE, "avocado-plus", render_avocado_plus))
 
 
 def render_atlas_lift() -> str:

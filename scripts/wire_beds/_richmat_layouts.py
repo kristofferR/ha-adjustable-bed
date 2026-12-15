@@ -220,6 +220,13 @@ def handset(route: Route, link: Link) -> tuple[str, Remote] | None:
                 remote = _AEROFLEX_BED.get(product)
         case "aminach_control":
             remote = _keys("24 25", "31 3c")
+        case "avocado_plus":
+            product = "P4RN"
+            remote = _keys(
+                "24 25 26 27 3f 40 4c 4e",
+                "00 2b 2c 2e 2f 31 3c 45 46 48 58 59 5e 5f 61 63 64 65 66 69 86",
+                wake=("tv", 0x58),
+            )
         case "atlas_lift":
             remote = _keys("24 25 26 27", "2b 2e 31 45 46 4c 66 69")
         case "topcare":

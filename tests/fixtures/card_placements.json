@@ -7263,6 +7263,9 @@
  "sensor:avanti_alarm_time": {
   "card_section": "hidden"
  },
+ "sensor:avocado_clock": {
+  "card_section": "hidden"
+ },
  "sensor:back_angle": {
   "card_section": "motors",
   "card_motor": "back"
