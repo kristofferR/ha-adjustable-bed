@@ -1166,6 +1166,17 @@
       "hush_sleep_sxb:props_write",
       "hush_sleep_sxb:props_wwr"
     ],
+    "ictrl_x1": [
+      "ictrl_x1",
+      "ictrl_x1:1",
+      "ictrl_x1:10",
+      "ictrl_x1:2",
+      "ictrl_x1:20",
+      "ictrl_x1:3",
+      "ictrl_x1:30",
+      "ictrl_x1:4",
+      "ictrl_x1:40"
+    ],
     "ifit": [
       "ifit"
     ],
