@@ -331,7 +331,9 @@ class Notification:
     legacy_light: bool | None = None
 
 
-def parse_notification(data: bytes, *, massage_levels: tuple[int, ...]) -> Notification | None:
+def parse_notification(
+    data: bytes, *, massage_levels: tuple[int, ...], max_alarm_level: int = 3
+) -> Notification | None:
     """Parse one callback without reading incomplete fields or trusting invalid ranges.
 
     No response checksum is required: the apps accept bad trailers. Status
@@ -349,7 +351,7 @@ def parse_notification(data: bytes, *, massage_levels: tuple[int, ...]) -> Notif
     if prefix == b"\xf2\xf2\x0f" and len(data) >= 7:
         return Notification(reapply_layout=True)
     if prefix == b"\xf2\xf2\x51" and len(data) >= 7:
-        if len(data) < 14 or data[7] > 23 or data[8] > 59 or max(data[10:12]) > 3:
+        if len(data) < 14 or data[7] > 23 or data[8] > 59 or max(data[10:12]) > max_alarm_level:
             return Notification(alarm_visible=True)
         return Notification(
             alarm_visible=True,

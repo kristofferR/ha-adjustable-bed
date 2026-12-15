@@ -171,6 +171,21 @@ def test_tablet_has_no_clock_or_alarm_parser_and_phone_requires_full_alarm():
     assert profiles.parse_notification(PHONE, yoga).alarm.wake is None
 
 
+def test_phone_alarm_level_four_is_a_receive_only_value():
+    # MOTIONrelax phone 1.0.6, TV-RX-ALARM.
+    report = bytes.fromhex("f2f2510801017f061e030204007e")
+    assert profiles.parse_notification(PHONE, report).alarm == codec.AlarmState(
+        True, (True, True, True, True, True, True, False), 6, 30, "memory_1", 2, 4
+    )
+    assert profiles.parse_notification(PHONE, report[:11] + b"\x05" + report[12:]).alarm is None
+    assert profiles.parse_notification(TABLET, report).alarm is None
+    assert (
+        codec.parse_notification(report, massage_levels=profiles.WIRE_MASSAGE_LEVELS).alarm is None
+    )
+    with pytest.raises(ValueError, match="leg level"):
+        codec.alarm(True, (True,) * 7, 6, 30, "memory_1", 2, 4)
+
+
 def test_transports_keep_their_uuids():
     assert {
         key: tuple(vars(transport).values()) for key, transport in profiles.TRANSPORTS.items()

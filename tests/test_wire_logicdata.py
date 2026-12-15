@@ -286,13 +286,17 @@ def _reports(trace: wire_contract.Timeline, rx: str, sid: str, middle: bool) -> 
             light.append((op.command, frame, values["under_bed_lights_on"]))
         elif frame.startswith("f2f206"):
             assert values["under_bed_lights_on"] is bool(bytes.fromhex(frame)[8] & 0x40)
-        elif frame == LEVEL_FOUR:
-            # The shared HA parser currently ignores the phone's level-4 sample.
-            assert sid == PHONE_T3 and op.command == "connect" and not values
         elif frame.startswith("f2f251"):
-            alarms.append(op.command)
-            assert frame == "f2f2510801012a061e030203007e"
-            assert op.command in ("alarm:weekdays", "reconnect:fault:link_loss")
+            if op.command == "connect":
+                assert sid == PHONE_T3 and frame == LEVEL_FOUR
+                weekdays = [True, True, True, True, True, True, False]
+                leg_level = 4
+            else:
+                alarms.append(op.command)
+                assert frame == "f2f2510801012a061e030203007e"
+                assert op.command in ("alarm:weekdays", "reconnect:fault:link_loss")
+                weekdays = [True, False, True, False, True, False, False]
+                leg_level = 3
             assert values == {
                 "logicdata_app_alarm": True,
                 "logicdata_app_alarm_config": {
@@ -301,8 +305,8 @@ def _reports(trace: wire_contract.Timeline, rx: str, sid: str, middle: bool) -> 
                     "minute": 30,
                     "wake": "memory_1",
                     "back_level": 2,
-                    "leg_level": 3,
-                    "weekdays": [True, False, True, False, True, False, False],
+                    "leg_level": leg_level,
+                    "weekdays": weekdays,
                 },
             }
         elif frame.startswith("f2f20d"):
