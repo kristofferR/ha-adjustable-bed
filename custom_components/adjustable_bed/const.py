@@ -493,6 +493,7 @@ BED_TYPE_RELAX_MOTION: Final = "relax_motion"
 BED_TYPE_SMARTBED: Final = "smartbed"  # The SmartBed app's receivers (Okin CB24 family and others)
 BED_TYPE_EASYCTRL: Final = "easyctrl"
 BED_TYPE_EASY_REST: Final = "easy_rest"
+BED_TYPE_HOMELINK: Final = "homelink"
 BED_TYPE_EMONS: Final = "emons"
 CONF_EMONS_CONFIRMED_ADDRESS: Final = "emons_confirmed_address"
 BED_TYPE_CHEERS_SMART_BED: Final = "cheers_smart_bed"
@@ -1130,6 +1131,7 @@ SUPPORTED_BED_TYPES: Final = [
     BED_TYPE_RELAX_MOTION,
     BED_TYPE_CHEERS_SMART_BUTLER,
     BED_TYPE_SMARTBED,
+    BED_TYPE_HOMELINK,
     BED_TYPE_CHEERS_SMART_BED,
     BED_TYPE_CHEERSSLEEP,
     BED_TYPE_AGINGPLACE,

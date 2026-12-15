@@ -424,6 +424,11 @@ class BedController(GattWriter):
         return False
 
     @property
+    def uses_ble_connection(self) -> bool:
+        """Whether connection controls and a BLE connection sensor make sense."""
+        return True
+
+    @property
     def requires_disconnected_transport(self) -> bool:
         """Return True when the selected operation uses a non-central role.
 
