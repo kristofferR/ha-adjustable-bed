@@ -187,6 +187,26 @@ def keeson_layout_app_cases() -> Iterator[Case]:
         )
 
 
+def gmcontrol_cases() -> Iterator[Case]:
+    """All GM Bed Control screens, including the second press of the local light toggle."""
+    from tests.gmcontrol_vectors import EVENTS, SCREENS, sid
+
+    def alternate_light(controller: Any) -> Iterator[Operation]:
+        light = next(s for s in controller.controller_button_specs if s.key == "gmcontrol_under_bed_light")
+        yield "button:light_again", lambda: light.press_fn(controller)
+
+    for code, controls in SCREENS.items():
+        yield Case(
+            "gmcontrol", code, scenario(sid(code)),
+            {
+                f"{key}:{ref}:{byte}": bytes.fromhex(byte)
+                for key, refs in controls.items()
+                for ref in refs for byte in EVENTS[ref][2].split()
+            },
+            family_actions=alternate_light if code in {"I1RM", "U5RM"} else None,
+        )
+
+
 def flexispot_cases() -> Iterator[Case]:
     """Flexispot: each model's motors, memories and light from its profile, as frozen literals.
 
@@ -654,6 +674,7 @@ FAMILIES: tuple[Callable[[], Iterator[Case]], ...] = (
     myisense_cases,
     bedtech_cases,
     keeson_layout_app_cases,
+    gmcontrol_cases,
     flexispot_cases,
     intex_cases,
     alya_cases,

@@ -307,6 +307,35 @@ async def test_base_stop_ends_massage_without_resetting_preferences_on_restart(m
         write.assert_not_awaited()
 
 
+@pytest.mark.parametrize(("model", "program", "failure"), [("l5", "Memory", 1), ("l7", "Relax", 2)])
+async def test_program_retires_timer_only_after_zero_strengths(model, program, failure):
+    co, mattress = receiver()
+    bed = Electric(co, model)
+    co.controller = co.capability_controller = bed
+    bed._link = mattress._link
+    write = co.client.write_gatt_char
+    with virtual_clock():
+        await bed.set_massage_timer(20)
+        expiry = bed._expiry
+        assert expiry is not None
+        co.handle_controller_state_update.reset_mock()
+        write.side_effect = [None] * (failure - 1) + [RuntimeError("Stop failed")]
+        with pytest.raises(RuntimeError, match="Stop failed"):
+            await bed.program(program)
+        assert bed.timer == 1 and bed._expiry is expiry and not expiry.cancelled()
+        co.handle_controller_state_update.assert_not_called()
+        write.side_effect = None
+        await bed.set_level("back", 3)
+        assert write.await_args.args[1] == aidi.massage_level("back", 3)
+
+        write.reset_mock()
+        await bed.program(program)
+        assert write.await_args_list[1].args[1] == aidi.massage(0, 0, 2, -1)
+        assert bed.timer == -1 and expiry.cancelled()
+        assert bed.levels["back"] == 3
+        co.handle_controller_state_update.assert_called_once_with(MASSAGE_TIMER_MINUTES, 0)
+
+
 def test_samples_and_base_notifications():
     assert report.sample(bytes.fromhex("eaea0602010203040c04")) == (0x4030201, 12, 4)
     assert report.sample(bytes.fromhex("eaea0602010203041104")) is None

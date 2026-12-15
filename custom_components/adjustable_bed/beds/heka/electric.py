@@ -123,8 +123,14 @@ class Electric(Receiver):
             await asyncio.sleep(max(0, start + 0.2 - asyncio.get_running_loop().time()))
 
             def stopped() -> None:
-                # The zero strengths before a timed start are only temporary.
-                if timer is None and self.timer >= 0 and self.owns(link):
+                if not self.owns(link):
+                    return
+                # A program clears the timer but keeps the chosen levels.
+                # A new timed start only pauses massage between its writes.
+                if timer == -1:
+                    self._set_timer(-1)
+                    self.forward_controller_state_update(MASSAGE_TIMER_MINUTES, 0)
+                elif timer is None and self.timer >= 0:
                     self._reset()
 
             await self.send(
@@ -144,7 +150,12 @@ class Electric(Receiver):
         await self._stop(self.live(), cleanup=True, track=True)
 
     async def _move(
-        self, link: Link, frames: list[tuple[int, bytes]], axis: str | None = None
+        self,
+        link: Link,
+        frames: list[tuple[int, bytes]],
+        axis: str | None = None,
+        *,
+        stop_timer: int | None = None,
     ) -> None:
         start = asyncio.get_running_loop().time()
         submitted = False
@@ -162,7 +173,7 @@ class Electric(Receiver):
 
         async with self.releasing(release):
             if axis is None or self.timer < 0:
-                await self._stop(link, cleanup=False)
+                await self._stop(link, cleanup=False, timer=stop_timer)
             for at, frame in frames:
                 await self.pause(link, start + at / 1000 - asyncio.get_running_loop().time())
                 await self.send(link, frame, on_submit=moving)
@@ -193,9 +204,6 @@ class Electric(Receiver):
 
     async def program(self, name: str) -> None:
         link = self.live()
-        if name != "Flat" and self.supports_massage:
-            self._set_timer(-1)
-            self.forward_controller_state_update(MASSAGE_TIMER_MINUTES, 0)
         if name in app.FIXED:
             key, at = app.FIXED[name]
             frames = [(at, aidi.fixed(key))]
@@ -205,7 +213,7 @@ class Electric(Receiver):
             ]
             if self.supports_massage and (frequency := app.PROGRAM_FREQUENCY.get(name)):
                 frames.insert(0, (400, aidi.massage(1, 1, frequency, 0)))
-        await self._move(link, frames)
+        await self._move(link, frames, stop_timer=None if name == "Flat" else -1)
 
     async def preset_flat(self) -> None:
         await self.program("Flat")

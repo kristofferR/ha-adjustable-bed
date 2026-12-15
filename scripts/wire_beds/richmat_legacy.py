@@ -15,7 +15,7 @@ from scripts.wire_calls import Description, method, press
 
 from . import Notify, Recipe, Route
 
-BED_TYPES = ("sleep_evolution", "wsilver_legacy", "zero_g")
+BED_TYPES = ("sleep_evolution", "wsilver_legacy", "zero_g", "gmcontrol")
 _SERVICE = "6e400001-b5a3-f393-e0a9-e50e24dcca9e"
 _TX = "6e400002-b5a3-f393-e0a9-e50e24dcca9e"
 
@@ -165,6 +165,10 @@ class Legacy:
 
 
 def build(route: Route) -> Recipe | None:
+    if route.bed_type == "gmcontrol":
+        from . import _gmcontrol
+
+        return _gmcontrol.build(route)
     prefix = route.variant
     if prefix in (None, "auto"):
         prefix = route.entry_data.get("protocol_variant", "")

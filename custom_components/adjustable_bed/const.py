@@ -766,6 +766,7 @@ COMFORT_ENHANCEMENTS_VARIANTS: Final = {
     "mc4": "MC4: Lumbar Support / Massage Plus",
     "mc5": "MC5: Hi Lo Lift / Massage Plus",
 }
+BED_TYPE_GMCONTROL: Final = "gmcontrol"
 BED_TYPE_SLEEPTIME: Final = "sleeptime"
 BED_TYPE_SLEEPTONE: Final = "sleeptone"
 BED_TYPE_MINAMOTO: Final = "minamoto"
@@ -795,6 +796,7 @@ BED_TYPE_LUNA: Final = "yuanfang_luna"
 BED_TYPE_HEKA: Final = "heka"
 VARIANT_REQUIRED_BED_TYPES: Final = frozenset(
     {
+        BED_TYPE_GMCONTROL,
         BED_TYPE_MYISENSE,
         BED_TYPE_ZINUS,
         BED_TYPE_LUNA,
@@ -1173,6 +1175,7 @@ SUPPORTED_BED_TYPES: Final = [
     BED_TYPE_PARAMOUNT,
     BED_TYPE_RICHMAT_CLASSIC_APPS,
     BED_TYPE_ERGOMOTION_4,
+    BED_TYPE_GMCONTROL,
     BED_TYPE_GMMOTOR, BED_TYPE_GMMOTOR_SLEEP_MM, BED_TYPE_GMMOTOR_SLEEP_SXB,
     *sorted(KEESON_LAYOUT_APP_BED_TYPES),
     BED_TYPE_GALAXY,
@@ -1495,6 +1498,7 @@ OFFLINE_CAPABILITY_SAFE_BED_TYPES: Final = frozenset(
         BED_TYPE_VIVASLEEP,
         BED_TYPE_SLEEP_EVOLUTION,
         BED_TYPE_WSILVER_LEGACY,
+        BED_TYPE_GMCONTROL,
         BED_TYPE_ZERO_G,
         BED_TYPE_AVOCADO_PLUS,
         BED_TYPE_ATLAS_LIFT,
