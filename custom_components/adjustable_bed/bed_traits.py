@@ -14,6 +14,7 @@ from dataclasses import dataclass, field, replace
 from typing import Final
 
 from .const import (
+    ATIVITA_BED_TYPES,
     BED_TYPE_ADJUSTABLE_BED,
     BED_TYPE_ADJUSTABLE_LIFT_BED,
     BED_TYPE_ADJUSTABLE_LUMBAR,
@@ -447,6 +448,11 @@ _BED_TRAITS: Final[dict[str, BedTraits]] = {
         single_address_native_both=False, single_command_target=True, allow_position_estimates=False,
         scoped_hold_release=True,
     )),
+    **dict.fromkeys(ATIVITA_BED_TYPES, replace(
+        _NO_ANGLES_SCOPED, session_bound_stop=True, scoped_hold_release=True,
+        single_command_target=True, owns_device_info_reads=True,
+        single_address_native_both=False, connection_timeout=10,
+    )),
     BED_TYPE_OKIN_MOTIONBED: replace(_NO_ANGLES, owns_device_info_reads=True),
     BED_TYPE_OKIMATTMOTION: replace(_NO_ANGLES, owns_device_info_reads=True),
     BED_TYPE_COMFORT_ENHANCEMENT3: replace(_NO_ANGLES_SCOPED, owns_device_info_reads=True),
@@ -754,6 +760,7 @@ _BED_TRAITS: Final[dict[str, BedTraits]] = {
     "luniosmart": replace(_NO_ANGLES_SCOPED, owns_device_info_reads=True, connection_timeout=5),
     "sleep_evolution": replace(_NO_ANGLES_SCOPED, owns_device_info_reads=True),
     "wsilver_legacy": replace(_NO_ANGLES_SCOPED, owns_device_info_reads=True),
+    "gmcontrol": replace(_NO_ANGLES_SCOPED, owns_device_info_reads=True),
     "zero_g": replace(_NO_ANGLES_SCOPED, owns_device_info_reads=True),
     BED_TYPE_LIKIMIO: replace(_NO_ANGLES_SCOPED, owns_device_info_reads=True, connection_timeout=5),
     BED_TYPE_FLEXX_LINK: replace(_NO_ANGLES_SCOPED, owns_device_info_reads=True, connection_timeout=5),

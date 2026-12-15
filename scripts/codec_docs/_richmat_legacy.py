@@ -4,6 +4,7 @@ from collections.abc import Iterable
 
 from custom_components.adjustable_bed.beds.richmat_legacy.protocol import packet
 from custom_components.adjustable_bed.codec.richmat import TRANSPORTS
+from custom_components.adjustable_bed.profiles import gmcontrol as gm
 from custom_components.adjustable_bed.profiles.richmat_legacy import APP_NAMES, Action, profiles
 from scripts.codec_docs._common import Block, _block, _table
 
@@ -146,4 +147,43 @@ def render() -> str:
     return _block(parts)
 
 
-BLOCKS: list[Block] = [("docs/beds/richmat.md", "richmat-legacy-ascii", render)]
+def _gm_gesture(token: str, mode: int, *, timer: bool = False) -> str:
+    values = gm.batch(
+        mode, token, armed=True, timer=timer, count=gm.WORKER_LIMIT + 1 if mode == 3 else 0
+    )
+    return _writes(values if mode == 4 else values + gm.RELEASE)
+
+
+def render_gmcontrol() -> str:
+    """Group identical bindings while retaining each screen's choices."""
+    rows: dict[tuple[str, ...], list[str]] = {}
+    for screen in gm.SCREENS.values():
+        for key, control in screen.controls.items():
+            normal = _gm_gesture(control.token, control.mode)
+            other = "none"
+            if control.save:
+                other = _gm_gesture(control.save, 3 if control.mode == 4 else control.mode)
+                if control.mode == 5:
+                    normal += " or " + _gm_gesture(control.token, control.mode, timer=True)
+                    other += " or " + _gm_gesture(control.save, control.mode, timer=True)
+            if control.alternate:
+                other = _gm_gesture(control.alternate, control.mode)
+            selector = screen.controls[control.selector].name if control.selector else "none"
+            row = (
+                control.name,
+                f"`{key}`" if control.move else "none",
+                normal,
+                other,
+                selector,
+            )
+            rows.setdefault(row, []).append(screen.code)
+    return _block(_table(
+        ("Screens", "Button", "Hold control", "Tap", "Long press, save or alternate", "Select first"),
+        ((", ".join(codes), *row) for row, codes in rows.items()),
+    ))
+
+
+BLOCKS: list[Block] = [
+    ("docs/beds/richmat.md", "richmat-legacy-ascii", render),
+    ("docs/beds/richmat.md", "gmcontrol-commands", render_gmcontrol),
+]

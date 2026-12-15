@@ -232,6 +232,7 @@ from .const import (
     BED_TYPE_FLEXX_LINK,
     BED_TYPE_FURNIMOVE,
     BED_TYPE_GALAXY,
+    BED_TYPE_GMCONTROL,
     BED_TYPE_GMMOTOR,
     BED_TYPE_GOODVIBE,
     BED_TYPE_HARLEQUIN,
@@ -680,7 +681,8 @@ _EXPLICIT_APP_HINTS = frozenset(
         BED_TYPE_DUROFLEX_WAVE,
         BED_TYPE_NEOMOTION, BED_TYPE_AVANTI_MOTION,
         BED_TYPE_COSYWORLD, "aminach", "sven", "ergosportive", "roewa", "avek", "active_sleep","topcare", "ai_bed", "intellibed", BED_TYPE_RONCO_MOTION, BED_TYPE_COMFORT_BED, BED_TYPE_ATLAS_LIFT, BED_TYPE_DORSAL, BED_TYPE_ENSO2, BED_TYPE_ERGOBED, BED_TYPE_LIKIMIO, BED_TYPE_NORDIC_ERGO, BED_TYPE_MOODBASE, BED_TYPE_VIVASLEEP, "thrivesleep", "super_colchones", "dreamsense", "muuegm", "awmotion", "flexx_motion", "saatva", "bobpowerbase", BED_TYPE_COMFORT_ENHANCEMENT3, BED_TYPE_ORMATEK_SMARTBED, BED_TYPE_MYSIDE, BED_TYPE_RICHMAT_APP_SLEEP, BED_TYPE_RICHMAT_APP, BED_TYPE_RICHMAT_CLASSIC_APPS, BED_TYPE_MOTOMOTION, BED_TYPE_MLILY, BED_TYPE_MLILY0, BED_TYPE_MLILY_CLASSIC, BED_TYPE_GALAXY, BED_TYPE_GOODVIBE, BED_TYPE_HJBED, BED_TYPE_ESHINE_OKIN, BED_TYPE_ISLEEP, BED_TYPE_KOMFYD, BED_TYPE_COMFYDS, BED_TYPE_RIZE, BED_TYPE_STARCODE_ABM5_4, BED_TYPE_MOTION_BED, BED_TYPE_VMATBASIC, BED_TYPE_FURNIMOVE,
-     BED_TYPE_GMMOTOR, BED_TYPE_OKIMIKI, BED_TYPE_SIMMONS_BLUE, "gmmotor_sleep_mm", "gmmotor_sleep_sxb", "sealy_posturematic", "instant_comfort", BED_TYPE_TRUEMOTION,
+        BED_TYPE_GMCONTROL,
+        BED_TYPE_GMMOTOR, BED_TYPE_OKIMIKI, BED_TYPE_SIMMONS_BLUE, "gmmotor_sleep_mm", "gmmotor_sleep_sxb", "sealy_posturematic", "instant_comfort", BED_TYPE_TRUEMOTION,
      BED_TYPE_JEROME_ADJUSTABLE_BASE, BED_TYPE_VINDO, BED_TYPE_AMBIENT, "silksnow", BED_TYPE_MOTIONFLEX,
      "customatic_demo", "jobs", "berun", "dynasty_base_a", "junasleep",
      "somos", "softide", "askona", "kingkoil", "suta_king_koil", "ghostbed",
@@ -1794,7 +1796,7 @@ def _name_rule_setup_name(bed_type: str | None, name: str | None) -> dict[str, s
     if (
         bed_type not in NAME_RULE_VARIANTS_BY_BED_TYPE
         and bed_type not in (
-            BED_TYPE_GMMOTOR, BED_TYPE_MOTOMOTION, "bedgear", "l2motion", BED_TYPE_MOODBASE,
+            BED_TYPE_GMCONTROL, BED_TYPE_GMMOTOR, BED_TYPE_MOTOMOTION, "bedgear", "l2motion", BED_TYPE_MOODBASE,
             BED_TYPE_VIVASLEEP, "suta", BED_TYPE_TRUEMOTION, "sleep_evolution", "wsilver_legacy",
             "zero_g", BED_TYPE_RICHMAT_THOMAS, BED_TYPE_ERGOGUEST,
         )
@@ -2933,6 +2935,7 @@ class CapabilityReport:
     a8rm_receiver_verified: bool = False
     ergoguest_transport_valid: bool | None = None
     mattresspoint_uart_valid: bool | None = None
+    gmcontrol_writer_valid: bool | None = None
     sleeptime_uart_valid: bool | None = None
     sleeptone_gatt_valid: bool | None = None
     calma_uart_valid: bool | None = None
@@ -4921,6 +4924,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
         self._axis_receiver_errors: dict[str, str] = {}
         self._avocado_disproved_addresses: set[str] = set()
         self._easyctrl_disproved_addresses: set[str] = set()
+        self._gmcontrol_disproved_addresses: set[str] = set()
         self._ortho_falcon_disproved_addresses: set[str] = set()
         self._octo_pin_form_shown: bool = False
         # The result step whose guided-change check failed; the failure form
@@ -8586,6 +8590,10 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             and isinstance(address, str)
             and address.upper() in self._easyctrl_disproved_addresses
         ) or (
+            bed_type == BED_TYPE_GMCONTROL
+            and isinstance(address, str)
+            and address.upper() in self._gmcontrol_disproved_addresses
+        ) or (
             entry_data.get(CONF_BED_TYPE) in ORTHO_APP_BED_TYPES
             and isinstance(address, str)
             and address.upper() in self._ortho_falcon_disproved_addresses
@@ -9036,6 +9044,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             )
             or report.easyctrl_transport_valid is False
             or report.mattresspoint_uart_valid is False
+            or report.gmcontrol_writer_valid is False
             or report.sleeptime_uart_valid is False
             or (
                 self._pending_entry.get(CONF_BED_TYPE) == BED_TYPE_SLEEPTONE
@@ -10690,6 +10699,18 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                             ):
                                 writable += 1
                     report.writable_count = writable
+                    if bed_type == BED_TYPE_GMCONTROL:
+                        await async_import_modules(self.hass, "beds.richmat_legacy.gmcontrol")
+                        from .beds.richmat_legacy.gmcontrol import select_writer as gmcontrol_writer
+
+                        try:
+                            gmcontrol_writer(client)
+                        except BedNotConnectedError as err:
+                            report.gmcontrol_writer_valid = False
+                            report.error = str(err)
+                        else:
+                            report.gmcontrol_writer_valid = True
+                        return report
                     if bed_type == BED_TYPE_ELECTROBED and migration_check is None:
                         await async_import_modules(self.hass, "beds.electrobed")
                         from .beds.electrobed import select_link as select_electrobed_link
@@ -11443,6 +11464,8 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             lines.append(await line("check_avocado_transport_missing"))
         if report.topcare_transport_valid is False:
             lines.append(await line("check_topcare_transport_missing"))
+        if report.gmcontrol_writer_valid is False and report.error:
+            lines.append(f"❌ {report.error}")
         if report.sven_transport_valid is False:
             lines.append(await line("check_transport_missing"))
         if report.atlas_lift_transport_valid is False:
@@ -11620,6 +11643,16 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             # A transient failure on retry cannot undo a live rejection.
             axis_error = self._axis_receiver_errors.get(axis_address)
             axis_unverified = self._axis_requires_verification(self._pending_entry) and not axis_verified
+        if self._pending_entry.get(CONF_BED_TYPE) == BED_TYPE_GMCONTROL and isinstance(address, str):
+            address = address.upper()
+            if report.gmcontrol_writer_valid is False:
+                self._gmcontrol_disproved_addresses.add(address)
+            elif report.gmcontrol_writer_valid is True:
+                self._gmcontrol_disproved_addresses.discard(address)
+            elif address in self._gmcontrol_disproved_addresses:
+                # A timeout cannot turn an incompatible writer into a valid one.
+                report.gmcontrol_writer_valid = False
+
         if bed_type == BED_TYPE_AVOCADO_PLUS and isinstance(address, str):
             receiver = address.upper()
             if report.avocado_transport_valid is False:
@@ -11923,6 +11956,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             or (bed_type == BED_TYPE_DEWERT_SMART_REMOTE and not report.dewert_smart_remote_receiver_valid)
             or roomi_unverified
         ) or report.avocado_refresh_incomplete or any(valid is False for valid in (
+            report.gmcontrol_writer_valid,
             report.cheers_smart_bed_writer_valid,
             report.sven_transport_valid,
             report.easyctrl_transport_valid,

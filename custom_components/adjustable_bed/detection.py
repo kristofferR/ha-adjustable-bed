@@ -119,6 +119,7 @@ from .const import (
     BED_TYPE_GARDAFLEX,
     BED_TYPE_GHOSTBED,
     BED_TYPE_GLIDEAWAY_MOTION,
+    BED_TYPE_GMCONTROL,
     BED_TYPE_GMMOTOR,
     BED_TYPE_GMMOTOR_SLEEP_MM,
     BED_TYPE_GOODVIBE,
@@ -470,6 +471,7 @@ from .profiles import cheers_smart_bed as cheers_smart_bed_app
 from .profiles.aeroflex import SCAN_NAME as AEROFLEX_SCAN_NAME
 from .profiles.ai_bed import ADAPTIVE_MODELS as AI_BED_ADAPTIVE_MODELS
 from .profiles.ai_bed import ROUTE_CHOICES as AI_BED_ROUTES
+from .profiles.ativita import PROFILES as ATIVITA_PROFILES
 from .profiles.bedgear import eligible as bedgear_eligible
 from .profiles.bedgear import ergobed_eligible
 from .profiles.bobpowerbase import PROFILE_CHOICES as BOB_PROFILES
@@ -857,6 +859,7 @@ BED_TYPE_DISPLAY_NAMES: dict[str, str] = {
     },
     "richmat_sleep_receiver": "W.Silver / AMERICANSTAR / Bailey / TX sleep receiver",
     BED_TYPE_RICHMAT_THOMAS: "Thomas Cole Sleep app",
+    BED_TYPE_GMCONTROL: "Germany Motions GM Bed Control (3.0.0)",
     "gmmotor": "GM Control app",
     "gmmotor_sleep_mm": "GM Control sleep module (name starts with RM-)",
     "gmmotor_sleep_sxb": "GM Control sleep module (name starts with HJ-)",
@@ -930,6 +933,7 @@ BED_TYPE_DISPLAY_NAMES: dict[str, str] = {
     BED_TYPE_POWER_BOB_ULTRA: "Power Bob Ultra app",
     BED_TYPE_FLEX_REMOTE: "Flex Remote app",
     BED_TYPE_AIRELOOM_REMOTE: "Aireloom Remote",
+    **{key: f"{profile.name} app" for key, profile in ATIVITA_PROFILES.items()},
     BED_TYPE_OKIN_COWAY: "OKIN motion Bed app (Coway, 1.1)",
     BED_TYPE_OKIN_MOTIONBED: "OKIN Motion Bed app",
     BED_TYPE_OKIMATTMOTION: "OkimattMotion app",
@@ -1354,6 +1358,7 @@ HIDDEN_APP_CHOICES: Final = frozenset(bed_type_choice(*row) for row in _HIDDEN_A
 # Bed types whose one row asks for the product, although each product is an app entry.
 PRODUCT_QUESTION_BED_TYPES: Final = frozenset(
     {
+        BED_TYPE_GMCONTROL,
         BED_TYPE_LUNA,
         BED_TYPE_SOFTIDE_335,
         BED_TYPE_QMS_TRIMIX,
@@ -2941,6 +2946,17 @@ def _detect_bed_type_with_app_candidates(
                 *([] if "gmmotor" in (result.ambiguous_types or ()) else ["gmmotor"]),
             ]
         result.signals.append("name:gmmotor_app_candidate")
+    if first.name(BED_TYPE_GMCONTROL) and not any(
+        signal.startswith("excluded:") for signal in result.signals
+    ):
+        # The four-character prefix identifies a screen only after choosing this app.
+        if result.bed_type is None:
+            result.bed_type, result.confidence = BED_TYPE_GMCONTROL, 0.3
+        elif result.bed_type != BED_TYPE_GMCONTROL:
+            result.ambiguous_types = list(
+                dict.fromkeys([*(result.ambiguous_types or ()), BED_TYPE_GMCONTROL])
+            )
+        result.signals.append("name:gmcontrol_app_candidate")
     if first.name(BED_TYPE_GMMOTOR_SLEEP_MM):
         # GM's input-name classifier owns the session mode. The shared scan
         # keywords identify candidates; they cannot identify this companion app.
