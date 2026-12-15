@@ -7,7 +7,7 @@
   },
   "scenarios": {
     "berun": {"bed_type": "berun", "protocol_variant": "v6", "layout_id": "berun:v6", "startup": ["async_discover_capabilities", "async_on_connect:none", "async_after_connect:none"]},
-    "berun:v6": {"bed_type": "berun", "protocol_variant": "v6", "layout_id": "berun:v6", "startup": ["async_discover_capabilities", "async_on_connect:none", "async_after_connect:none"]},
+    "berun:v6": {"bed_type": "berun", "protocol_variant": "v6", "layout_id": "berun:v6", "receiver_options": {"extended_massage": true}, "startup": ["async_discover_capabilities", "async_on_connect:none", "async_after_connect:none"]},
     "berun:v7": {"bed_type": "berun", "protocol_variant": "v7", "layout_id": "berun:v7", "startup": ["async_discover_capabilities", "async_on_connect:none", "async_after_connect:none"]},
     "berun:v8": {"bed_type": "berun", "protocol_variant": "v8", "layout_id": "berun:v8", "startup": ["async_discover_capabilities", "async_on_connect:none", "async_after_connect:none"]},
     "berun:v9": {"bed_type": "berun", "protocol_variant": "v9", "layout_id": "berun:v9", "startup": ["async_discover_capabilities", "async_on_connect:none", "async_after_connect:none"]}

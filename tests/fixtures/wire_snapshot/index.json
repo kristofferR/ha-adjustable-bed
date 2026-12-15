@@ -317,6 +317,7 @@
     "banville": [
       "banville",
       "banville:p1_3",
+      "banville:p1_5",
       "banville:p1_unknown",
       "banville:p2_4",
       "banville:p2_5",
@@ -685,7 +686,9 @@
     ],
     "dauphin": [
       "dauphin",
-      "dauphin:p2"
+      "dauphin:p1_duo",
+      "dauphin:p2",
+      "dauphin:p2_duo"
     ],
     "dewert_smart_remote": [
       "dewert_smart_remote",
