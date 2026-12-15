@@ -34,7 +34,7 @@ _LOGGER_NAMES = (
 _PAIRING_TARGET: ContextVar[str | None] = ContextVar("adjustable_bed_pairing_target", default=None)
 _SECRETS = re.compile(
     r"(?i)(\b(?:\w*_pin|pin|passkey|password|noise_psk|encryption_key|api_key|ltk|irk|csrk|"
-    r"authorization|token|\w*_token|secret|\w*_secret)\b['\"]?\s*[:=]\s*)"
+    r"bryte_license|bryte_serial|authorization|token|\w*_token|secret|\w*_secret)\b['\"]?\s*[:=]\s*)"
     r"(?:'[^']*'|\"[^\"]*\"|(?:Bearer\s+)?[^\s,;}]+)"
 )
 # BlueZ prints D-Bus variants and HA prints merged manufacturer dictionaries.

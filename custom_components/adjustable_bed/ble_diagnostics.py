@@ -9,7 +9,7 @@ import json
 import logging
 import time
 from collections import deque
-from collections.abc import Awaitable, Callable, Coroutine, Mapping
+from collections.abc import Awaitable, Callable, Coroutine, Iterable, Mapping
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from typing import TYPE_CHECKING, Any
@@ -75,7 +75,7 @@ from .diagnostic_payloads import (
     payload_ascii_preview,
     summarize_repeated_payloads,
 )
-from .profiles import avocado_plus, ergo_wellness, heka, smart_zone_bed
+from .profiles import avocado_plus, bryte, ergo_wellness, heka, smart_zone_bed
 from .redaction import (
     CREDENTIAL_PAYLOAD,
     REDACTED,
@@ -84,6 +84,8 @@ from .redaction import (
 )
 
 if TYPE_CHECKING:
+    from bleak.backends.service import BleakGATTService
+
     from .beds.base import BedController
     from .paired_coordinator import BedChild
 
@@ -276,6 +278,7 @@ class BLEDiagnosticRunner:
         self.coordinator = coordinator
 
         self._client: BleakClient | None = None
+        self._bryte_private_channels: set[str] = set()
         self._using_coordinator_connection: bool = False
         self._notifications: deque[CapturedNotification] = deque(maxlen=MAX_CAPTURED_NOTIFICATIONS)
         self._errors: list[str] = []
@@ -728,6 +731,7 @@ class BLEDiagnosticRunner:
         if services_collection is None:
             return []
 
+        self._remember_bryte_channels(services_collection)
         enumeration_client = self._client
         self._read_deadline = time.monotonic() + GATT_READ_BUDGET
         services: list[ServiceInfo] = []
@@ -818,9 +822,14 @@ class BLEDiagnosticRunner:
                 else raw_value
             )
             control_uuid = controller.control_characteristic_uuid.lower() if controller else None
-            if uuid in _PRIVATE_CHARACTERISTICS or (uuid == heka.IO and heka_codec.private(bytes(value))) or (
-                uuid in {KEESON_JSON_WRITE_CHAR_UUID, KEESON_JSON_NOTIFY_CHAR_UUID}
-                and self._ergo_wellness_capture
+            if (
+                uuid in _PRIVATE_CHARACTERISTICS
+                or (uuid == heka.IO and heka_codec.private(bytes(value)))
+                or self._private_bryte_channel(uuid)
+                or (
+                    uuid in {KEESON_JSON_WRITE_CHAR_UUID, KEESON_JSON_NOTIFY_CHAR_UUID}
+                    and self._ergo_wellness_capture
+                )
             ):
                 char_info.read_result = {
                     "hex": REDACTED,
@@ -877,6 +886,25 @@ class BLEDiagnosticRunner:
                     return characteristic
         return None
 
+    def _remember_bryte_channels(
+        self, services: Iterable[BleakGATTService | ServiceInfo]
+    ) -> None:
+        # A queued notification can outlive the GATT table that identifies its channel.
+        for service in services:
+            if service.uuid not in (bryte.V4.service, bryte.V3.service):
+                continue
+            channels = {char.uuid.lower() for char in service.characteristics}
+            if service.uuid == bryte.V4.service or bryte.V3.broadcast in channels:
+                self._bryte_private_channels.update(channels)
+                self._bryte_private_channels.add(bryte.V3.reads[1])
+
+    def _private_bryte_channel(self, uuid: str) -> bool:
+        if uuid in (bryte.V4.writer, bryte.V4.response, bryte.V4.broadcast, bryte.V4.reads[1]):
+            return True
+        if uuid not in self._bryte_private_channels and (services := self._safe_services()):
+            self._remember_bryte_channels(services)
+        return uuid in self._bryte_private_channels
+
     def _safe_services(self) -> Any | None:
         """Return the client's GATT service collection, or None if unavailable.
 
@@ -886,7 +914,7 @@ class BLEDiagnosticRunner:
         if self._client is None:
             return None
         try:
-            services = self._client.services
+            services = getattr(self._client, "services", None)
         except BleakError:
             return None
         return services or None
@@ -990,6 +1018,7 @@ class BLEDiagnosticRunner:
 
     async def _subscribe_to_notifications(self, services: list[ServiceInfo]) -> None:
         """Subscribe to all notifiable characteristics."""
+        self._remember_bryte_channels(services)
         if not self._client:
             return
 
@@ -1159,6 +1188,7 @@ class BLEDiagnosticRunner:
         sensitive = (
             uuid in _PRIVATE_CHARACTERISTICS
             or (uuid == heka.IO and heka_codec.private(payload))
+            or self._private_bryte_channel(uuid)
             or (uuid == ativita_codec.CHARACTERISTIC and payload.startswith(ativita_codec.RENAME))
             or (uuid == sleep_assistant_codec.NOTIFY and sleep_assistant_codec.private_notification(payload))
             # SHUS state reports, split or joined freely, carry both sleepers' heart and breathing rates.
