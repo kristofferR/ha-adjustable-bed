@@ -300,6 +300,7 @@ _BY_BED_TYPE: Final[dict[str, SideProfile]] = {
     BED_TYPE_ICTRL_X1: SideProfile("iCtrl X1"),
     "nerum": SideProfile("Nerum", variant_owned=True),
     "relax_motion": SideProfile("Relax Motion", variant_owned=True),
+    "smartlife": SideProfile("KingKoil Smartlife", frozenset({CONF_PRODUCT_TYPE}), variant_owned=True),
     "intex": SideProfile("INTEX Air Mattress Remote", frozenset({CONF_BLE_DEVICE_NAME})),
     "smart_zone_bed": SideProfile("Smart Zone Bed"),
     "smartbed": SideProfile("SmartBed", frozenset({CONF_HAS_MASSAGE}), variant_owned=True),

@@ -123,6 +123,7 @@ from .const import (
     BED_TYPE_SLEEPYS_BOX25,
     BED_TYPE_SLEEPYS_ELITE_APP,
     BED_TYPE_SMART_ZONE_BED,
+    BED_TYPE_SMARTLIFE,
     BED_TYPE_SOFTIDE_335,
     BED_TYPE_STAREEP,
     BED_TYPE_TEMPUR_CHINA,
@@ -892,6 +893,8 @@ class CoordinatorConnectionMixin:
                 self.hass, client, self.address, self.entry.data.get(CONF_BLE_DEVICE_NAME),
                 allow_unknown_name=True,
             )
+        if self._bed_type == BED_TYPE_SMARTLIFE and client.address.casefold() != self.address.casefold():
+            raise BedNotConnectedError("smartlife_receiver")
         if self._bed_type == BED_TYPE_SMART_ZONE_BED and client.address.casefold() != self.address.casefold():
             raise BedNotConnectedError("smart_zone_bed_receiver")
         if self._bed_type in (BED_TYPE_TSI_RFP, BED_TYPE_ZINUS) and client.address.casefold() != self.address.casefold():
@@ -950,7 +953,7 @@ class CoordinatorConnectionMixin:
                 BED_TYPE_CHEERS_SMART_BUTLER, BED_TYPE_DEWERT_SMART_REMOTE,
                 BED_TYPE_DUNLOPILLO_OFFLINE, BED_TYPE_EMONS, BED_TYPE_HILDING_ANDERS,
                 BED_TYPE_LOWRIDER, BED_TYPE_LUNA, BED_TYPE_MATTRESS1ST, BED_TYPE_MORPHEUS, BED_TYPE_OKIN_REMOTE_BTS, BED_TYPE_ORTHO_TITAN_10,
-                BED_TYPE_SMART_ZONE_BED, BED_TYPE_SOFTIDE_335, BED_TYPE_STAREEP, BED_TYPE_TSI_RFP, BED_TYPE_VISPRING, BED_TYPE_ZINUS,
+                BED_TYPE_SMARTLIFE, BED_TYPE_SMART_ZONE_BED, BED_TYPE_SOFTIDE_335, BED_TYPE_STAREEP, BED_TYPE_TSI_RFP, BED_TYPE_VISPRING, BED_TYPE_ZINUS,
             )
         )
         receiver = QUALIFIED_KEESON_RECEIVERS.get(self._bed_type)
@@ -1749,6 +1752,7 @@ class CoordinatorConnectionMixin:
                         BED_TYPE_ORTHO_TITAN,
                         BED_TYPE_ORTHO_TITAN_10,
                         BED_TYPE_AEROFLEX,
+                        BED_TYPE_SMARTLIFE,
                         BED_TYPE_SMART_ZONE_BED,
                         BED_TYPE_TSI_RFP,
                         BED_TYPE_MORPHEUS,
@@ -1905,7 +1909,7 @@ class CoordinatorConnectionMixin:
                             BED_TYPE_HASTENS, BED_TYPE_HILDING_ANDERS, BED_TYPE_JD_JINGZAO, BED_TYPE_LATTOFLEX,
                             BED_TYPE_LOWRIDER, BED_TYPE_LUNA, *MOTECK_ADAPTER_BED_TYPES, BED_TYPE_MPE_V2, *OKIN_LEGACY_REMOTE_BED_TYPES,
                             BED_TYPE_MORPHEUS, BED_TYPE_OKIN_REMOTE_BTS, BED_TYPE_ORTHO_TITAN_10, BED_TYPE_RIZE_AVIADA,
-                            BED_TYPE_SMART_ZONE_BED, BED_TYPE_SOFTIDE_335, BED_TYPE_STAREEP, BED_TYPE_TSI_RFP, BED_TYPE_VISPRING, BED_TYPE_ZINUS,
+                            BED_TYPE_SMARTLIFE, BED_TYPE_SMART_ZONE_BED, BED_TYPE_SOFTIDE_335, BED_TYPE_STAREEP, BED_TYPE_TSI_RFP, BED_TYPE_VISPRING, BED_TYPE_ZINUS,
                             *IFLEX_RECEIVER_KEYS,
                             *QUALIFIED_KEESON_RECEIVERS,
                             *OKIN_GATEWAY_APP_TYPES,

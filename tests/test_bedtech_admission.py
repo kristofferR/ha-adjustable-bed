@@ -45,6 +45,7 @@ def physical(model):
     runtime = SimpleNamespace(
         capability_controller=bed,
         _bed_type="bedtech",
+        _protocol_variant=bed.model,
         _command_scheduler=DeviceCommandScheduler("physical-bed"),
         _cancel_command=asyncio.Event(),
         _cancel_counter=0,

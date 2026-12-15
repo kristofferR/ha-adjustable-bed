@@ -426,6 +426,10 @@ _BED_TRAITS: Final[dict[str, BedTraits]] = {
         single_address_native_both=False, single_command_target=True,
         allow_position_estimates=False,
     ),
+    "smartlife": replace(
+        _NO_ANGLES_SCOPED, owns_device_info_reads=True, allow_position_estimates=False,
+        cancellation_only_stop=True, single_command_target=True, single_address_native_both=False,
+    ),
     "intex": replace(
         _NO_ANGLES_SCOPED, owns_device_info_reads=True, allow_position_estimates=False,
         single_address_native_both=False, single_command_target=True, session_bound_stop=True,
@@ -1018,6 +1022,13 @@ def bed_traits(bed_type: str | None, protocol_variant: str | None = None) -> Bed
     bed_type, protocol_variant = resolve_folded_route(bed_type, protocol_variant)
     resolved = resolve_explicit_bed_type(bed_type, protocol_variant)
     traits = _BED_TRAITS.get(resolved, _NONE)
+    if resolved == "smartlife":
+        from .profiles.smartlife import MOBILE_APPS
+
+        if protocol_variant in MOBILE_APPS:
+            return replace(
+                traits, connection_timeout=5, reconnect_delay=5, queue_conflicting_commands=True
+            )
     if resolved == BED_TYPE_LUNA and protocol_variant == "aidi":
         return replace(traits, no_angle_feedback=False, position_feedback=True, angle_sensors=True)
     if resolved == BED_TYPE_STAREEP and (protocol_variant or "").startswith("mi"):

@@ -3107,6 +3107,11 @@
       "smartbed:sonic",
       "smartbed:standard"
     ],
+    "smartlife": [
+      "smartlife",
+      "smartlife:combined",
+      "smartlife:cow"
+    ],
     "softide_eebb": [
       "luxury_20_remote",
       "softide_ble_h",

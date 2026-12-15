@@ -77,7 +77,7 @@ from .diagnostic_payloads import (
     payload_ascii_preview,
     summarize_repeated_payloads,
 )
-from .profiles import ai_bed, avocado_plus, bryte, ergo_wellness, sensai, smart_zone_bed
+from .profiles import ai_bed, avocado_plus, bryte, ergo_wellness, sensai, smart_zone_bed, smartlife
 from .redaction import (
     CREDENTIAL_PAYLOAD,
     REDACTED,
@@ -847,6 +847,7 @@ class BLEDiagnosticRunner:
                 self._private_sensai_channel(uuid)
                 or self._private_adaptiq_value(uuid)
                 or uuid in _PRIVATE_CHARACTERISTICS
+                or uuid == smartlife.CHANNEL
                 or self._private_bryte_channel(uuid)
                 or (
                     uuid in {KEESON_JSON_WRITE_CHAR_UUID, KEESON_JSON_NOTIFY_CHAR_UUID}
@@ -1217,6 +1218,7 @@ class BLEDiagnosticRunner:
             self._private_adaptiq_value(uuid)
             or uuid in _PRIVATE_CHARACTERISTICS
             or self._private_bryte_channel(uuid)
+            or uuid == smartlife.CHANNEL
             or (uuid == ativita_codec.CHARACTERISTIC and payload.startswith(ativita_codec.RENAME))
             or (uuid == sleep_assistant_codec.NOTIFY and sleep_assistant_codec.private_notification(payload))
             # SHUS and SensAI can carry both sleepers' rates across multiple notifications.
