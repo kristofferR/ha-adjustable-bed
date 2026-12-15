@@ -118,6 +118,8 @@ records, invalid keyed checksums and packets from another device or scanner.
 
 A direction press sends one command. Releasing, cancelling or reaching the
 hold limit starts both scheduled Stop requests, even if the initial send failed.
+If the adapter takes time to register the first Stop, the second waits 0.2 s
+after registration so the first packet has time to air.
 The dedicated Stop sends once. Presets and saved positions send a single
 angle pair. Submission to the adapter does not confirm movement or stopping.
 
@@ -183,7 +185,8 @@ and release times. The integration skips polling during held movement.
 Beds sharing a local adapter take turns. A hold reserves the adapter through
 release. Polls wait for another poll's reply or advertising window. A preset,
 saved position or angle command keeps its advertising window even after unload.
-Stop can interrupt it immediately. A Stop for another bed waits at least the
+Wait three seconds before starting another movement or preset on that adapter.
+Stop can interrupt the window immediately. A Stop for another bed waits at least the
 interval between the two release requests before replacing a previous Stop.
 
 #### Notifications

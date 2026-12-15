@@ -9,6 +9,7 @@ from dbus_fast.constants import PropertyAccess
 from dbus_fast.service import ServiceInterface, dbus_method, dbus_property
 
 from ...codec.homelink import COMPANY
+from ..cancellation import cancellable
 
 _PATH = "/org/homeassistant/adjustable_bed/homelink"
 _MANAGER = "org.bluez.LEAdvertisingManager1"
@@ -81,7 +82,8 @@ class Advertiser:
             raise ConnectionError
         return reply.body
 
-    async def send(self, value: bytes, seconds: float, cancel: asyncio.Event | None) -> None:
+    async def withdraw(self) -> None:
+        """Release the adapter slot before registering the next packet."""
         if self._expiry is not None:
             self._expiry.cancel()
         try:
@@ -93,24 +95,47 @@ class Advertiser:
             pass
         finally:
             self.close()
+
+    async def send(
+        self,
+        value: bytes,
+        seconds: float,
+        cancel: asyncio.Event | None,
+        *,
+        on_register: Callable[[], None] | None = None,
+    ) -> None:
+        if cancel is not None and cancel.is_set():
+            raise asyncio.CancelledError
         try:
-            async with asyncio.timeout(2):
-                self._bus = MessageBus(bus_type=BusType.SYSTEM)
-                await self._bus.connect()
-                (props,) = await self._call(
-                    "org.freedesktop.DBus.Properties", "GetAll", "s", ["org.bluez.Adapter1"]
-                )
-                if (
-                    props["Address"].value.upper() != self._source
-                    or props["Powered"].value is not True
-                ):
-                    raise ConnectionError
-                if cancel is not None and cancel.is_set():
-                    raise asyncio.CancelledError
-                self._advertisement = Advertisement(value, seconds)
-                self._bus.export(_PATH, self._advertisement)
-                await self._call(_MANAGER, "RegisterAdvertisement", "oa{sv}", [_PATH, {}])
-                self._expiry = asyncio.get_running_loop().call_later(seconds, self.close)
+            await cancellable(self._replace(value, seconds, cancel, on_register), cancel)
         except BaseException:
             self.close()
             raise
+
+    async def _replace(
+        self,
+        value: bytes,
+        seconds: float,
+        cancel: asyncio.Event | None,
+        on_register: Callable[[], None] | None,
+    ) -> None:
+        await self.withdraw()
+        async with asyncio.timeout(2):
+            self._bus = MessageBus(bus_type=BusType.SYSTEM)
+            await self._bus.connect()
+            (props,) = await self._call(
+                "org.freedesktop.DBus.Properties", "GetAll", "s", ["org.bluez.Adapter1"]
+            )
+            if (
+                props["Address"].value.upper() != self._source
+                or props["Powered"].value is not True
+            ):
+                raise ConnectionError
+            if cancel is not None and cancel.is_set():
+                raise asyncio.CancelledError
+            self._advertisement = Advertisement(value, seconds)
+            self._bus.export(_PATH, self._advertisement)
+            if on_register is not None:
+                on_register()
+            await self._call(_MANAGER, "RegisterAdvertisement", "oa{sv}", [_PATH, {}])
+            self._expiry = asyncio.get_running_loop().call_later(seconds, self.close)

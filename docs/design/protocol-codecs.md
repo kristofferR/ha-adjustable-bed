@@ -79,6 +79,15 @@ The standalone `svane` bed type builds its JMC400 route and both of its routes'
 lamp frames through `codec/jmc.py`, from the Svane Remote profile; its default
 route writes LinonPI frames, so its controller is not a profile over the codec.
 
+## Customatic LowRider
+
+[LowRider](../beds/lowrider.md) uses five binary bytes with an `AB 01 01`
+prefix, a single action and a `BA` terminator. The other Customatic profiles
+use Okin N-frame, whose header and trailer cannot encode these literals.
+No existing encoder produced the [LowRider vectors](../../tests/lowrider_vectors.py).
+The new codec owns this envelope. Its profile pairs each press with its release
+and carries the local Flat timers and massage levels.
+
 ## Snore Monitor BED records
 
 Snore Monitor 2.3.8's literals require `codec/onlysnore.py`.
@@ -523,6 +532,13 @@ already used by CHEERS Smart Butler. Its own profile sends the initializer
 once before allowing immediate movement presses. The same controller owns
 directional release on the starting link for both versions.
 
+CHEERS 5-Star Mattress 1.3.0 (`com.manwah.wxcd`) reproduces all seven
+writes through `ascii_io.initialize` and `ascii_io.output` in
+`tests/test_cheers_smart_bed.py`. Its profile combines the fixed initializer
+with asymmetric press delays. Setup validates the Add picker name and
+initializes the selected receiver. Later connections use the app's saved-address
+timing. See [CHEERS 5-Star Mattress](../beds/cheers-smart-bed.md#cheers-5-star-mattress).
+
 Reverie Remote 1.2 uses the same Protocol 108 XOR carrier, extracted for
 the existing Reverie linear and setpoint commands. It shares the unchecked
 nightlight brightness and timer words with Mattress1st Remote. The Remote
@@ -806,6 +822,15 @@ they do not create controls or inferred feedback. No app, remote or measured
 hardware capability is inferred from shared UUIDs.
 
 
+## HomeLink
+
+The LinkJapan electric bed exchanges manufacturer advertisements in both
+directions. Its channel whitening, two envelope sizes, address bitmap, session
+sequence and keyed reply format require [their own codec](../beds/homelink.md#wire-codec).
+A GATT writer or a peripheral offering GATT services cannot reproduce these
+values. The entry owns a local advertiser and a filtered HA scan subscription.
+The ordinary command scheduler still serializes presses, release and Stop.
+
 ## BLE Adapter and UMEC BLE Adapter
 
 The MOTECK BLE Adapter and UMEC BLE Adapter use AVEK's existing B0 controls
@@ -831,11 +856,10 @@ its separate keyboard and memory release bursts. The shared keyboard
 controller handles current-link admission, ordered queries, local raw memories
 and playback. See [Caresse (Limoss)](../beds/limoss.md#caresse-limoss).
 
-## HomeLink
+## stawett Remote
 
-The LinkJapan electric bed exchanges manufacturer advertisements in both
-directions. Its channel whitening, two envelope sizes, address bitmap, session
-sequence and keyed reply format require [their own codec](../beds/homelink.md#wire-codec).
-A GATT writer or a peripheral offering GATT services cannot reproduce these
-values. The entry owns a local advertiser and a filtered HA scan subscription.
-The ordinary command scheduler still serializes presses, release and Stop.
+The Limoss DD codec reproduces all 49 stawett Remote 1.3 vectors. An
+independent layout fixture matches every key and empty cell in the Caresse
+tables. The two apps share the keyboard and memory workflows. Each keeps
+its own counter, stored positions and control names. [stawett Remote](../beds/limoss.md#stawett-remote)
+selects FFE1 directly and requests writes without response.

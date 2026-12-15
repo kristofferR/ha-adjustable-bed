@@ -1916,8 +1916,17 @@ class WireClient:
         # The harness rebuilds its coordinator on reconnect. The release still owns its original link.
         self.failed_hold_release: Callable[[], Awaitable[None]] | None = None
 
-    async def send(self, value: bytes, seconds: float, cancel: asyncio.Event | None) -> None:
+    async def send(
+        self,
+        value: bytes,
+        seconds: float,
+        cancel: asyncio.Event | None,
+        *,
+        on_register: Callable[[], None] | None = None,
+    ) -> None:
         """Record the manufacturer payload directly, without a synthetic GATT write."""
+        if on_register is not None:
+            on_register()
         target = "manufacturer:fff0"
         trigger = self._recorder.add(target, "advertise", value)
         reply = self.respond(trigger, "advertise", target, value)
@@ -1925,6 +1934,9 @@ class WireClient:
             self._recorder.input(trigger, "scan", target, reply)
             assert self.receive_advertisement is not None
             self.receive_advertisement(reply)
+
+    async def withdraw(self) -> None:
+        """Simulated advertisements complete synchronously in send()."""
 
     def close(self) -> None:
         self.receive_advertisement = None
@@ -2625,6 +2637,7 @@ def deterministic_process_state(
         ))
         stack.enter_context(patch.object(APP_SEQUENCE, "value", 0))
         stack.enter_context(patch.object(caresse, "_COUNTER", count()))
+        stack.enter_context(patch.object(caresse, "_STAWETT_COUNTER", count()))
         # Start with an empty Bluetooth view. Scenarios can register their
         # simulated scanner for the lifetime of a connected receiver.
         from homeassistant.components import bluetooth
@@ -2890,6 +2903,11 @@ def _preparation(scenario: Scenario, controller: Any, name: str) -> dict[str, An
 
     if scenario.bed_type == "langjue" and scenario.protocol_variant == REST_ASSIST_VARIANT:
         return {"wait_ms": QUICK_TAP_COOLDOWN_MS}
+    if scenario.bed_type == "homelink" and name in {"cover:back_open", "hold_back_up"}:
+        # These independent moves follow a Flat recall and a leg target respectively.
+        from custom_components.adjustable_bed.profiles.homelink import CONTROL_WINDOW_S
+
+        return {"wait_ms": round(CONTROL_WINDOW_S * 1000)}
     if scenario.id == "casper_base:caspermax":
         return {"end_preset_hold": True}
     if scenario.protocol_variant == "innova2":

@@ -62,6 +62,7 @@ def test_setup_and_batch() -> None:
     assert Receiver().parse(BEAT, KEY) == Heartbeat(17, 7, "1.2.4660.305419896.5")
     receiver = Receiver()
     assert receiver.parse(BEAT[:-1] + b"\0", KEY) is None
+    assert receiver.parse(BEAT, KEY) == Heartbeat(17, 7, "1.2.4660.305419896.5")
     assert receiver.parse(PENDING) is None
     assert Receiver().parse(
         bytes.fromhex("6db64368931d4c25e367992863991fdd07b3ee775c8c1ea3"), KEY

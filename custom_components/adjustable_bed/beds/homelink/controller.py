@@ -237,12 +237,15 @@ class HomeLinkController(BedController):
 
     async def _release(self) -> None:
         # Each press-out schedules both requests, even when the first fails.
-        second = asyncio.get_running_loop().time() + 2 * app.RELEASE_S
+        loop = asyncio.get_running_loop()
+        second = loop.time() + 2 * app.RELEASE_S
         try:
             await asyncio.sleep(app.RELEASE_S)
             await self._send(app.STOP, asyncio.Event())
+            # The first packet needs a full interval on air after registration.
+            second = loop.time() + app.RELEASE_S
         finally:
-            await asyncio.sleep(max(0, second - asyncio.get_running_loop().time()))
+            await asyncio.sleep(max(0, second - loop.time()))
             await self._send(app.STOP, asyncio.Event())
 
     def validate_hold_control(self, control: str, duration_ms: int) -> None:

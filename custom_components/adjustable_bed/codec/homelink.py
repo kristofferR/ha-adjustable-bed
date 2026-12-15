@@ -151,16 +151,24 @@ class Receiver:
     def parse(self, value: bytes, key: bytes | None = None) -> Pending | Heartbeat | State | None:
         if len(value) not in (16, 24) or value in self._recent:
             return None
-        self._recent.append(value)
         new = len(value) == 24 and value.startswith(_NEW)
         frame = value[2:] if new else value
         if not new and len(value) == 24 and value.startswith(_xor(_PREFIX, _WHITEN)):
             frame = _xor(value, _WHITEN)[6:22]
         header = _xor(frame[:4], _MASK)
-        if not new:
-            if header[1] == self._previous:
-                return None
-            self._previous = header[1]
+        if not new and header[1] == self._previous:
+            return None
+        reply = self._decode(frame, header, new, key)
+        if reply is not None:
+            self._recent.append(value)
+            if not new:
+                self._previous = header[1]
+        return reply
+
+    @staticmethod
+    def _decode(
+        frame: bytes, header: bytes, new: bool, key: bytes | None
+    ) -> Pending | Heartbeat | State | None:
         kind = (header[0] >> 4) & 7
         if kind == 1 and len(frame) in (16, 22):
             return Pending(frame[4:10], int.from_bytes(frame[10:12], "little"), frame[12:16])

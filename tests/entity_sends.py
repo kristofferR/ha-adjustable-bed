@@ -411,6 +411,11 @@ async def _drive(
                     with controller.side_scope(side):
                         await op()
 
+                if scenario.bed_type == "homelink" and controller.session.defer_poll:
+                    # Test each control after the previous advertisement expires.
+                    from custom_components.adjustable_bed.profiles.homelink import CONTROL_WINDOW_S
+
+                    await asyncio.sleep(CONTROL_WINDOW_S)
                 report()
 
                 result = await ws._run_command(

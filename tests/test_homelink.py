@@ -34,7 +34,9 @@ class Radio:
         self.listener = listener
         return lambda: setattr(self, "listener", None)
 
-    async def send(self, value, seconds, cancel):
+    async def send(self, value, seconds, cancel, *, on_register=None):
+        if on_register is not None:
+            on_register()
         self.frames.append(value)
         reply = self.bed.respond("advertise", "manufacturer:fff0", value, 0, lambda *_: None)
         assert self.listener is not None
@@ -42,6 +44,9 @@ class Radio:
             address=MAC, source=SOURCE, name="", manufacturer_data={65520: reply}
         )
         self.listener(info)
+
+    async def withdraw(self):
+        pass
 
     def close(self):
         pass
@@ -220,7 +225,12 @@ async def _save_and_recall(hass, entry, radio, registry):
     assert scene.original_name == "Rest"
     await hass.services.async_call("button", "press", {"entity_id": scene.entity_id}, blocking=True)
     assert radio.commands()[-1] == f"0401{saved['back']:02x}0501{saved['legs']:02x}"
+    radio.bed.angles = [21, 32]
     await edit(scene=identity, name="New", capture=True, confirm=True)
+    assert list(entry.options[app.SCENES]) == [identity]
+    radio.bed.angles = [5, 10]
+    await hass.services.async_call("button", "press", {"entity_id": scene.entity_id}, blocking=True)
+    assert radio.commands()[-1] == "040115050120"
     await edit(scene=identity, delete=True, confirm=True)
     assert not entry.options[app.SCENES]
     assert hass.states.get(scene.entity_id) is None
@@ -340,6 +350,45 @@ async def test_adapter_is_bound_and_replaced(mock_bus):
     assert bus.disconnect.call_count == 2
 
 
+@pytest.mark.parametrize("interrupt", ["UnregisterAdvertisement", "GetAll", "RegisterAdvertisement"])
+async def test_cancellation_revokes_inflight_advertisement(mock_bus, interrupt):
+    import asyncio
+
+    bus, _ = mock_bus
+    advertiser = bluez.Advertiser("hci1", SOURCE)
+    await advertiser.send(bytes(24), 3, None)
+    cancel, entered = asyncio.Event(), asyncio.Event()
+    respond = bus.call.side_effect
+
+    async def block(message):
+        if message.member == interrupt:
+            entered.set()
+            await asyncio.Event().wait()
+        return respond(message)
+
+    bus.call.side_effect = block
+    with virtual_clock() as clock:
+        start = clock.now
+        task = asyncio.create_task(advertiser.send(bytes(24), 3, cancel))
+        await entered.wait()
+        cancel.set()
+        with pytest.raises(asyncio.CancelledError):
+            await task
+        assert clock.now == start
+        assert bus.disconnect.call_count == (1 if interrupt == "UnregisterAdvertisement" else 2)
+
+
+async def test_previous_manufacturer_samples_are_private(hass, monkeypatch):
+    from unittest.mock import AsyncMock
+
+    from custom_components.adjustable_bed.discovery_log import DiscoveryLog
+
+    log = DiscoveryLog(hass)
+    records = [{"address": MAC, "manufacturer_data": {"0xFFF0": "private", "0x0001": "other"}}]
+    monkeypatch.setattr(log._store, "async_load", AsyncMock(return_value={"entries": records}))
+    assert (await log.async_all())[0]["manufacturer_data"] == {"0x0001": "other"}
+
+
 async def test_scan_rejects_foreign_replies_and_expiry(hass, radio, monkeypatch):
     from custom_components.adjustable_bed.beds.homelink.controller import HomeLinkController
     from custom_components.adjustable_bed.errors import BedNotConnectedError
@@ -359,7 +408,8 @@ async def test_scan_rejects_foreign_replies_and_expiry(hass, radio, monkeypatch)
             ),
         )
 
-    async def wrong(value, seconds, cancel):
+    async def wrong(value, seconds, cancel, *, on_register):
+        on_register()
         emit(statuses[0], source=MAC)
         emit(statuses[0], address=SOURCE)
         emit(statuses[0], name="XL08abc")
@@ -368,7 +418,8 @@ async def test_scan_rejects_foreign_replies_and_expiry(hass, radio, monkeypatch)
     monkeypatch.setattr(radio, "send", wrong)
     assert await session.query(setup=False) is None
 
-    async def correct(value, seconds, cancel):
+    async def correct(value, seconds, cancel, *, on_register):
+        on_register()
         emit(statuses[0])
 
     monkeypatch.setattr(radio, "send", correct)
@@ -388,7 +439,8 @@ async def test_scan_rejects_foreign_replies_and_expiry(hass, radio, monkeypatch)
     session.close()
 
 
-async def test_cancelled_press_still_releases_twice(monkeypatch, radio):
+@pytest.mark.parametrize("first_fails", [False, True])
+async def test_cancelled_press_still_releases_twice(monkeypatch, radio, first_fails):
     import asyncio
 
     from custom_components.adjustable_bed.beds.homelink.controller import HomeLinkController
@@ -400,23 +452,31 @@ async def test_cancelled_press_still_releases_twice(monkeypatch, radio):
     controller.latest = readings(bytes.fromhex(STATES[0][3]))
     controller.session = transport.Session(app.Target(MAC, SOURCE, 17, radio.bed.key), radio)
     started = asyncio.Event()
+    times = []
+    monkeypatch.setattr(app, "RELEASE_S", 0.2)
 
     async def send(value, seconds, cancel):
         assert not cancel.is_set()
+        times.append(clock.now)
         radio.frames.append(value)
         if len(radio.frames) == 1:
             started.set()
             await asyncio.Event().wait()
         elif len(radio.frames) == 2:
-            raise ConnectionError
+            await asyncio.sleep(0.15)
+            if first_fails:
+                raise ConnectionError
 
     monkeypatch.setattr(radio, "send", send)
-    task = asyncio.create_task(controller.hold_control("back_up", 1000))
-    await started.wait()
-    coordinator.cancel_command.set()
-    task.cancel()
-    with pytest.raises(asyncio.CancelledError):
-        await task
+    with virtual_clock() as clock:
+        start = clock.now
+        task = asyncio.create_task(controller.hold_control("back_up", 1000))
+        await started.wait()
+        coordinator.cancel_command.set()
+        task.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await task
+    assert [t - start for t in times] == pytest.approx([0, 0.2, 0.4 if first_fails else 0.55])
     assert radio.commands() == ["010100", "030100", "030100"]
 
 
@@ -491,10 +551,11 @@ async def test_capture_preemption_is_retryable(radio):
     started = asyncio.Event()
     reply = asyncio.Event()
 
-    async def send(value, seconds, cancel):
+    async def send(value, seconds, cancel, *, on_register=None):
         if cancel is None:
             from tests.homelink_vectors import STATES
 
+            on_register()
             started.set()
             await reply.wait()
             controller.session.receive(bytes.fromhex(STATES[0][0]))
@@ -573,6 +634,7 @@ async def test_preset_survives_polls_but_stop_can_interrupt(hass, monkeypatch, m
     import asyncio
 
     from custom_components.adjustable_bed.beds.homelink.controller import HomeLinkController
+    from custom_components.adjustable_bed.errors import BedNotConnectedError
 
     bus, _ = mock_bus
     monkeypatch.setattr(transport, "bluetooth", MagicMock())
@@ -589,15 +651,143 @@ async def test_preset_survives_polls_but_stop_can_interrupt(hass, monkeypatch, m
         start = clock.now
         await controller.read_positions()
         assert await sibling.query(setup=False) is None
+        with pytest.raises(BedNotConnectedError):
+            session.begin_hold()
+        with pytest.raises(BedNotConnectedError):
+            await controller.preset_flat()
         assert bus.export.call_count == 1
         assert session.defer_poll
         await sibling.control(app.STOP, asyncio.Event())
         assert clock.now == start
         assert bus.export.call_count == 2
-        session.close()
+        assert [call.args[0].member for call in bus.call.await_args_list][-3:] == [
+            "UnregisterAdvertisement", "GetAll", "RegisterAdvertisement"
+        ]
         await asyncio.sleep(app.CONTROL_WINDOW_S + 0.01)
         assert not sibling.defer_poll
+        await controller.preset_flat()
+        assert bus.export.call_count == 3
+        await session.control(app.STOP, asyncio.Event())
+        assert bus.export.call_count == 4
+        session.close()
         sibling.close()
+        await asyncio.sleep(app.CONTROL_WINDOW_S + 0.01)
+        assert not session.defer_poll
+
+
+async def test_sibling_stop_preempts_poll_registration(hass, monkeypatch, mock_bus):
+    import asyncio
+
+    bus, _ = mock_bus
+    monkeypatch.setattr(transport, "bluetooth", MagicMock())
+    monkeypatch.setattr(transport, "adapters", lambda _: {SOURCE: "hci1"})
+    first = transport.Session(app.Target(MAC, SOURCE, 17, bytes(4)))
+    sibling = transport.Session(app.Target("11:22:33:44:55:77", SOURCE, 18, bytes(4)))
+    await first.open(hass)
+    await sibling.open(hass)
+    entered = asyncio.Event()
+    respond = bus.call.side_effect
+
+    async def block_poll(message):
+        if message.member == "RegisterAdvertisement":
+            if not entered.is_set():
+                entered.set()
+                await asyncio.Event().wait()
+            assert bus.disconnect.call_count == 1
+        return respond(message)
+
+    bus.call.side_effect = block_poll
+    with virtual_clock() as clock:
+        poll = asyncio.create_task(first.query(setup=False))
+        await entered.wait()
+        start = clock.now
+        await sibling.control(app.STOP, asyncio.Event())
+        assert clock.now == start
+        assert await poll is None
+        await asyncio.sleep(app.CONTROL_WINDOW_S + 0.01)
+        first.close()
+        sibling.close()
+
+
+async def test_stop_overtakes_poll_already_queued_on_adapter(hass, monkeypatch, mock_bus):
+    import asyncio
+
+    bus, _ = mock_bus
+    monkeypatch.setattr(transport, "bluetooth", MagicMock())
+    monkeypatch.setattr(transport, "adapters", lambda _: {SOURCE: "hci1"})
+    first = transport.Session(app.Target(MAC, SOURCE, 17, bytes(4)))
+    sibling = transport.Session(app.Target("11:22:33:44:55:77", SOURCE, 18, bytes(4)))
+    await first.open(hass)
+    await sibling.open(hass)
+    queued = asyncio.Event()
+
+    class ObservedLock(asyncio.Lock):
+        async def acquire(self):
+            if self.locked():
+                queued.set()
+            return await super().acquire()
+
+    first._slot.lock = ObservedLock()
+    with virtual_clock():
+        async with first._slot.lock:
+            poll = asyncio.create_task(first.query(setup=False))
+            await queued.wait()
+            queued.clear()
+            stop = asyncio.create_task(sibling.control(app.STOP, asyncio.Event()))
+            await queued.wait()
+        await stop
+        assert await poll is None
+        await asyncio.sleep(app.CONTROL_WINDOW_S + 0.01)
+        first.close()
+        sibling.close()
+    assert bus.export.call_count == 1
+    payload = bus.export.call_args.args[1].ManufacturerData[65520].value
+    assert command(payload, bytes(4), 18) == app.STOP
+
+
+@pytest.mark.parametrize(("setup_query", "attempt"), [(False, 1), (False, 2), (True, 3)])
+async def test_reply_before_bluez_registration_is_stale(mock_bus, setup_query, attempt):
+    bus, _ = mock_bus
+    bed = Bed(17, bytes.fromhex("10203040"))
+    advertiser = bluez.Advertiser("hci1", SOURCE)
+    session = transport.Session(app.Target(MAC, SOURCE, 17, bed.key), advertiser)
+    respond = bus.call.side_effect
+    lookups = 0
+
+    def reply(message):
+        nonlocal lookups
+        if message.member == "GetAll":
+            lookups += 1
+            if lookups == attempt:
+                session.receive(bed._report())
+        elif message.member == "RegisterAdvertisement" and lookups == attempt:
+            bed.angles = [17, 24]
+            session.receive(bed._report())
+        return respond(message)
+
+    bus.call.side_effect = reply
+    with virtual_clock():
+        result = await session.query(setup=setup_query)
+        session.close()
+    assert lookups == attempt
+    assert result and result.data[11:13] == bytes([17, 24])
+
+
+async def test_state_before_query_is_not_a_fresh_read(radio):
+    import asyncio
+
+    from tests.homelink_vectors import STATES
+
+    session = transport.Session(app.Target(MAC, SOURCE, 17, radio.bed.key), radio)
+    radio.bed.paired = True
+    radio.bed.angles = [17, 24]
+    radio.listener = session._receive
+    task = asyncio.create_task(session.query(setup=False))
+    await asyncio.sleep(0)
+    session.receive(bytes.fromhex(STATES[0][0]))
+    result = await task
+    assert result and result.data[11:13] == bytes([17, 24])
+    assert len(radio.frames) == 1
 
 
 async def test_poll_queued_during_stop_registration():

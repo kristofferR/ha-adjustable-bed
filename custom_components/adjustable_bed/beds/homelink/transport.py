@@ -17,6 +17,7 @@ from ...errors import BedNotConnectedError
 from ...import_executor import async_import_modules
 from ...profiles import homelink as app
 from ...runtime_data import DomainKey, domain_registry
+from ..cancellation import cancellable
 
 if TYPE_CHECKING:
     from homeassistant.components.bluetooth import BluetoothServiceInfoBleak
@@ -27,7 +28,15 @@ type Response = codec.Pending | codec.Heartbeat | codec.State
 
 
 class Advertiser(Protocol):
-    async def send(self, value: bytes, seconds: float, cancel: asyncio.Event | None) -> None: ...
+    async def send(
+        self,
+        value: bytes,
+        seconds: float,
+        cancel: asyncio.Event | None,
+        *,
+        on_register: Callable[[], None] | None = None,
+    ) -> None: ...
+    async def withdraw(self) -> None: ...
     def close(self) -> None: ...
 
 
@@ -56,6 +65,7 @@ class Slot:
         self.lock = asyncio.Lock()
         self.queries = asyncio.Lock()
         self.active: Advertiser | None = None
+        self.poll: asyncio.Task[bool] | None = None
         self.moving: Advertiser | None = None
         self.control_until = 0.0
         self.stopping = False
@@ -147,10 +157,10 @@ class Session:
                 self._advertiser.close()
             self._advertiser = None
 
-    def _busy(self) -> bool:
+    def _busy(self, *, control: bool = False) -> bool:
         slot = self._slot
         return (slot.moving is not None and slot.moving is not self._advertiser) or (
-            slot.active is not self._advertiser
+            (slot.active is not self._advertiser or (control and not slot.stopping))
             and slot.control_until > asyncio.get_running_loop().time()
         )
 
@@ -162,13 +172,30 @@ class Session:
         )
 
     def begin_hold(self) -> None:
-        if self._busy() or not self.ready:
+        if self._busy(control=True) or not self.ready:
             raise BedNotConnectedError("homelink_unavailable")
         self._slot.moving = self._advertiser
 
     def end_hold(self) -> None:
         if self._slot.moving is self._advertiser:
             self._slot.moving = None
+
+    def _accept_state(self) -> None:
+        self._expected = codec.State
+
+    async def _send_query(self, frame: bytes) -> bool:
+        # The queries lock admits one poll. STOP can preempt it while queued
+        # for the adapter or in BlueZ, without cancelling its setup flow.
+        slot = self._slot
+        slot.poll = asyncio.create_task(self._send(frame, app.QUERY_WINDOW_S, query=True))
+        try:
+            return await slot.poll
+        except asyncio.CancelledError:
+            if (task := asyncio.current_task()) is not None and task.cancelling():
+                raise
+            return False
+        finally:
+            slot.poll = None
 
     async def _send(
         self,
@@ -180,11 +207,13 @@ class Session:
         query: bool = False,
     ) -> bool:
         slot = self._slot
+        stop = command == app.STOP
+        if stop and slot.poll is not None:
+            slot.poll.cancel()
         async with slot.lock:
             # A control may have finished registering while this poll was queued.
             if query and self.defer_poll:
                 return False
-            stop = command == app.STOP
             if stop and slot.stopping and slot.active is not self._advertiser:
                 # A competing Stop gets the same minimum interval as the
                 # app's two release requests, without waiting the full 3 s.
@@ -192,15 +221,21 @@ class Session:
                 if (delay := earliest - asyncio.get_running_loop().time()) > 0:
                     await asyncio.sleep(delay)
             advertiser = self._advertiser
-            if advertiser is None or (not stop and self._busy()):
+            if advertiser is None or (not stop and self._busy(control=command is not None)):
                 raise BedNotConnectedError("homelink_unavailable")
-            if slot.active is not None and slot.active is not advertiser:
-                slot.active.close()
-            slot.active = advertiser
-            slot.control_until = 0
-            slot.stopping = False
+
             try:
-                await advertiser.send(frame, seconds, cancel)
+                if slot.active is not None and slot.active is not advertiser:
+                    await cancellable(slot.active.withdraw(), cancel)
+                if self._advertiser is not advertiser or (cancel is not None and cancel.is_set()):
+                    raise asyncio.CancelledError
+                slot.active = advertiser
+                slot.control_until = 0
+                slot.stopping = False
+                if query:
+                    await advertiser.send(frame, seconds, cancel, on_register=self._accept_state)
+                else:
+                    await advertiser.send(frame, seconds, cancel)
             except Exception as err:
                 _LOGGER.debug("HomeLink advertisement failed (%s)", type(err).__name__)
                 raise BedNotConnectedError("homelink_unavailable") from None
@@ -225,19 +260,18 @@ class Session:
     ) -> T | None:
         async with self._lock:
             loop = asyncio.get_running_loop()
-            self._expected = expected
             self._waiting = loop.create_future()
             try:
                 for _ in range(attempts):
+                    # Ignore late state through each retry's flush and BlueZ setup.
+                    self._expected = None if expected is codec.State else expected
                     deadline = loop.time() + interval
                     if expected is codec.State:
                         # Only other polls wait for the advertising window.
                         # A movement can still preempt this exchange.
                         await asyncio.sleep(app.QUERY_FLUSH_S)
                         async with self._slot.queries:
-                            if not self._waiting.done() and not await self._send(
-                                build(), app.QUERY_WINDOW_S, query=True
-                            ):
+                            if not self._waiting.done() and not await self._send_query(build()):
                                 return None
                             if not self._waiting.done():
                                 await asyncio.wait((self._waiting,), timeout=app.QUERY_WINDOW_S)
