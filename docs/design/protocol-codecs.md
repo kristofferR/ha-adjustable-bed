@@ -830,3 +830,11 @@ The profile owns twenty keyboard tables, a process-wide frame counter and
 its separate keyboard and memory release bursts. The shared keyboard
 controller handles current-link admission, ordered queries, local raw memories
 and playback. See [Caresse (Limoss)](../beds/limoss.md#caresse-limoss).
+
+## INTEX Air Mattress Remote
+
+No existing codec reproduces the INTEX length-counted key, side-pressure and
+packed clock frames with a modulo-255 complement over the entire message.
+`codec/intex.py` covers those frames and the notification stream.
+`profiles/intex.py` keeps the three name-selected key maps and timing.
+See [INTEX Air Mattress Remote](../beds/intex.md) and `tests/intex_vectors.py`.

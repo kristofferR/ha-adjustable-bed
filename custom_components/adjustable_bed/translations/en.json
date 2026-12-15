@@ -1298,6 +1298,7 @@
       "ambient_receiver_mismatch": "This device lacks the Bluetooth write or notification channel required by M3 Ambient. Check the selected device."
     },
     "error": {
+      "intex_receiver": "Wake the mattress and select the Bluetooth device that advertises the matching INTEX model.",
       "stareep_confirmation_required": "Confirm the address that the Stareep app uses to control your standalone bed.",
       "svenson_probe_release": "The last Bluetooth check still owns the connection to this bed. Select an app again to retry the release.",
       "bedtech_a8rm_product": "Choose the 200IV2 / A8RM receiver.",
@@ -2555,6 +2556,7 @@
       }
     },
     "error": {
+      "intex_receiver": "Wake the mattress and select the Bluetooth device that advertises the matching INTEX model.",
       "dandy_home_confirmation_required": "Confirm that the DANDY HOME Android app already controls this exact receiver.",
       "invalid_pairlink_role": "Choose how Home Assistant joins the Pairlink network.",
       "pairlink_local_source_unavailable": "Choose a Bluetooth adapter on this Home Assistant host that is turned on. A Bluetooth proxy cannot join the Pairlink network.",
@@ -6841,6 +6843,27 @@
       }
     },
     "sensor": {
+      "intex_activity": {
+        "name": "Pump activity"
+      },
+      "intex_pressure_side": {
+        "name": "Selected side"
+      },
+      "intex_left_pressure": {
+        "name": "Left pressure"
+      },
+      "intex_right_pressure": {
+        "name": "Right pressure"
+      },
+      "intex_left_target": {
+        "name": "Left target pressure"
+      },
+      "intex_right_target": {
+        "name": "Right target pressure"
+      },
+      "intex_pressure": {
+        "name": "Mattress pressure"
+      },
       "shus_left_current_firmness": {
         "name": "Left current firmness"
       },
@@ -9872,6 +9895,9 @@
       }
     },
     "number": {
+      "intex_target_pressure": {
+        "name": "Target pressure"
+      },
       "symphony_prompt_volume": {
         "name": "Prompt sound volume"
       },
@@ -17588,6 +17614,9 @@
     },
     "smart_zone_bed_receiver": {
       "message": "Choose the receiver used by Smart Zone Bed and the same model as in the app."
+    },
+    "intex_gatt": {
+      "message": "Check the selected INTEX model and its Bluetooth write and notification characteristics."
     },
     "smart_zone_bed_gatt": {
       "message": "The receiver did not provide the write and notification characteristics used by Smart Zone Bed."

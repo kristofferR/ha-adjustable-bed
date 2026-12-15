@@ -115,6 +115,7 @@ from .const import (
     BED_TYPE_HILDING_ANDERS,
     BED_TYPE_HJBED,
     BED_TYPE_HUGEL,
+    BED_TYPE_INTEX,
     BED_TYPE_ISLEEP,
     BED_TYPE_JALON,
     BED_TYPE_JALON_BED,
@@ -3894,6 +3895,35 @@ def _aeroflex_bed_errors(data: Mapping[str, Any]) -> dict[str, str]:
     return errors
 
 
+def _intex_seed(
+    hass: HomeAssistant, data: Mapping[str, Any], discovered: BluetoothServiceInfoBleak | None,
+) -> dict[str, Any]:
+    from homeassistant.components import bluetooth
+
+    from .profiles.intex import identify
+
+    address = data[CONF_ADDRESS]
+    token = (
+        identify(discovered)
+        if discovered is not None and discovered.address.casefold() == address.casefold()
+        else None
+    )
+    if token is None:
+        latest = bluetooth.async_last_service_info(hass, address, connectable=True)
+        token = identify(latest) if latest is not None else None
+    return {**data, CONF_BLE_DEVICE_NAME: token or "", CONF_PRODUCT_TYPE: token}
+
+
+def _intex_models(data: Mapping[str, Any]) -> dict[str, str]:
+    from .profiles.intex import PROFILES
+
+    detected = data.get(CONF_BLE_DEVICE_NAME)
+    return {
+        token: f"{token} ({profile.screen.name.title()})"
+        for token, profile in PROFILES.items() if not detected or detected == token
+    }
+
+
 def _smart_zone_models(_data: Mapping[str, Any]) -> Mapping[str, str]:
     from .profiles.smart_zone_bed import MODELS
 
@@ -5233,6 +5263,17 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
         validate=_zinus_errors,
         derive=_zinus_settings,
         imports=("profiles.zinus",),
+    ),
+    BED_TYPE_INTEX: _asking(
+        BED_TYPE_INTEX,
+        questions=(Question(CONF_PRODUCT_TYPE, _intex_models),),
+        owns={CONF_MOTOR_COUNT: 2, CONF_HAS_MASSAGE: False, CONF_DISABLE_ANGLE_SENSING: True},
+        seed=_intex_seed,
+        validate=lambda data: {} if (
+            data.get(CONF_PRODUCT_TYPE) in _intex_models(data)
+            and data.get(CONF_PRODUCT_TYPE) == data.get(CONF_BLE_DEVICE_NAME)
+        ) else {CONF_PRODUCT_TYPE: "intex_receiver"},
+        imports=("profiles.intex",),
     ),
     BED_TYPE_SMART_ZONE_BED: _asking(
         BED_TYPE_SMART_ZONE_BED,

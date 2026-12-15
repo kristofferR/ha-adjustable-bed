@@ -320,10 +320,27 @@ def mlily_remote_cases() -> Iterator[Case]:
         )
 
 
+def intex_cases() -> Iterator[Case]:
+    """Run every key pair for each screen, including the shared Stop route."""
+    from custom_components.adjustable_bed.profiles.intex import PROFILES
+
+    for sid in scenario_ids("intex"):
+        setup = scenario(sid)
+        profile = PROFILES[setup.entry_data["product_type"]]
+        yield Case(
+            "intex", profile.screen.name, setup,
+            {
+                f"{control}:{'hold' if held else 'tap'}": profile.frame(control, held=held)
+                for control in profile.keys for held in (False, True)
+            },
+        )
+
+
 FAMILIES: tuple[Callable[[], Iterator[Case]], ...] = (
     bedtech_cases,
     keeson_layout_app_cases,
     flexispot_cases,
+    intex_cases,
     alya_cases,
     axisdrive_cases,
     mlily_remote_cases,

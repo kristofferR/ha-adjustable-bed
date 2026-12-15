@@ -545,6 +545,7 @@ _BUILDERS: Final[dict[str, _BuilderSpec]] = {
     BED_TYPE_SLEEP_ASSIST_PRO: _BuilderSpec("keeson.sleep_assist_pro"),
     "onlysnore": _BuilderSpec("onlysnore.controller"),
     "aeroflex": _BuilderSpec("richmat.aeroflex_app"),
+    "intex": _BuilderSpec("intex"),
     "smart_zone_bed": _BuilderSpec("smart_zone_bed"),
     BED_TYPE_TALY: _BuilderSpec("taly.controller"),
     "tsi_rfp": _BuilderSpec("tsi_rfp"),
