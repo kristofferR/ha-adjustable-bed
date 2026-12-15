@@ -34,6 +34,16 @@ Step = tuple[int, int | bytes]
 """Wait in ms after the previous write, then a word (in the profile's carrier) or literal frame."""
 
 
+PRESET_NAMES: Final[Mapping[str, str]] = {
+    "flat": "Flat",
+    "zero_g": "Zero G",
+    "lounge": "Lounge",
+    "reading": "Reading",
+    "tv": "TV",
+    "anti_snore": "Anti-snore",
+}
+
+
 class KeesonCommands:
     """Keeson base key words. Presets and memory differ per app; see each profile."""
 

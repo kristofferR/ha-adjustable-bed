@@ -99,14 +99,6 @@ if TYPE_CHECKING:
 
 _LOGGER = logging.getLogger(__name__)
 
-_PRESET_NAMES: Final[dict[profiles.Preset, str]] = {
-    "flat": "Flat",
-    "zero_g": "Zero G",
-    "lounge": "Lounge",
-    "tv": "TV",
-    "anti_snore": "Anti-snore",
-}
-
 _ADJUSTABLE_LITE_STATUS_MIN_LENGTH = 13
 STATE_ADJUSTABLE_LITE_MASSAGE_TIMER: Final = StateKey[int | None]("adjustable_lite_massage_timer")
 STATE_ADJUSTABLE_LITE_MASSAGE_TIMER_RAW: Final = StateKey[int | None](
@@ -1168,11 +1160,14 @@ class KeesonController(ProfileExecution[KeesonProfile], BedController):
         await self._move_motor("lumbar", None)
 
     # Preset methods
-    async def _preset(self, preset: profiles.Preset) -> None:
+    def _preset_word(self, preset: profiles.Preset) -> int:
         word = self.profile.presets.get(preset)
         if word is None:
-            raise self.not_supported(f"the {_PRESET_NAMES[preset]} preset")
-        await self._write_single_shot(self._build_command(word))
+            raise self.not_supported(f"the {profiles.PRESET_NAMES[preset]} preset")
+        return word
+
+    async def _preset(self, preset: profiles.Preset) -> None:
+        await self._write_single_shot(self._build_command(self._preset_word(preset)))
 
     async def preset_flat(self) -> None:
         await self._preset("flat")

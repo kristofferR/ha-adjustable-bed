@@ -232,6 +232,19 @@ async def test_response_only_proxy_fences_release_after_uncertain_write(runtime,
     target._cancel_disconnect_timer()
 
 
+async def test_unavailable_presets_do_not_write(runtime):
+    target, client = runtime
+    _gatt(client)
+    assert await target.async_connect()
+    controller = target.controller
+    assert isinstance(controller, control.Luffabenzpro3Controller)
+    with pytest.raises(ServiceValidationError, match="the Zero G preset"):
+        await controller.preset_zero_g()
+    with pytest.raises(ServiceValidationError, match="the TV preset"):
+        await controller.preset_tv()
+    client.write_gatt_char.assert_not_awaited()
+
+
 async def test_frozen_motion_presets_and_programming(runtime):
     target, client = runtime
     _gatt(client)

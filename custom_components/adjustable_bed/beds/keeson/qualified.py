@@ -23,6 +23,7 @@ from ...const import (
 from ...errors import BedNotConnectedError
 from ...execution import HOLD_CEILING_MS
 from ...profiles import keeson_qualified as qualified
+from ...profiles.keeson import PRESET_NAMES
 from ...profiles.keeson_qualified import Receiver, Roles
 from ..base import BedController
 from ..bluez_write import native_bluez_backend, write_bluez_with_admission
@@ -424,7 +425,10 @@ class QualifiedKeesonController(BedController):
         await self.write_command(codec.frame(word, order=self.word_order))
 
     async def _preset(self, key: str) -> None:
-        await self._send_word(self.presets[key][0])
+        preset = self.presets.get(key)
+        if preset is None:
+            raise self.not_supported(f"the {PRESET_NAMES.get(key, key)} preset")
+        await self._send_word(preset[0])
 
     async def preset_flat(self) -> None:
         await self._preset("flat")
