@@ -449,6 +449,10 @@ _BED_TRAITS: Final[dict[str, BedTraits]] = {
     BED_TYPE_RESIDENT: replace(_NO_ANGLES_SCOPED, owns_device_info_reads=True),
     "mattresspoint": replace(_NO_ANGLES_SCOPED, owns_device_info_reads=True, connection_timeout=5),
     "sleeptime": replace(_NO_ANGLES_SCOPED, owns_device_info_reads=True, connection_timeout=5),
+    "sleeptone": replace(
+        _NO_ANGLES_SCOPED, owns_device_info_reads=True, connection_timeout=5,
+        single_address_native_both=False, session_bound_stop=True,
+    ),
     "morpheus": replace(
         _NO_ANGLES_SCOPED, owns_device_info_reads=True, connection_timeout=5, session_bound_stop=True,
     ),

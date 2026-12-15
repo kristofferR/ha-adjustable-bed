@@ -2946,6 +2946,10 @@
       "sleeptime:404",
       "sleeptime:405"
     ],
+    "sleeptone": [
+      "sleeptone",
+      "sleeptone:box24"
+    ],
     "sleeptracker": [
       "sleeptracker"
     ],

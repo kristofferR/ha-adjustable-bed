@@ -39,6 +39,7 @@ from custom_components.adjustable_bed.profiles import (
     shuda,
     simmons_blue,
     sleeptime,
+    sleeptone,
     ultramatic,
     vispring,
 )
@@ -53,6 +54,7 @@ from scripts.codec_docs._common import Block, _block, _hex, _table
 from scripts.codec_docs._mattresspoint import render as render_mattresspoint
 from scripts.codec_docs._roewa import render as render_roewa
 from scripts.codec_docs._sleeptime import render as render_sleeptime
+from scripts.codec_docs._sleeptone import render as render_sleeptone
 from scripts.codec_docs._ultramatic import render as render_ultramatic
 
 GUIDE = "docs/beds/okin-nframe.md"
@@ -173,6 +175,7 @@ _OKIN_GROUPS = {
     "Ultramatic Smart Bed": (ultramatic.PROFILE,),
     "MattressPoint": tuple(mattresspoint.PROFILES.values()),
     "Sleeptime": (sleeptime.PROFILE,),
+    "Sleeptone": tuple(sleeptone.PROFILES.values()),
     "Okin 64-Bit": tuple(okin_profiles.OKIN_64BIT_PROFILES.values()),
     "Adjustable bed (Lumbar)": tuple(okin_profiles.ADJUSTABLE_LUMBAR_PROFILES.values()),
 }
@@ -208,7 +211,7 @@ def _okin_hold(profile: okin_profiles.OkinNFrameProfile) -> tuple[str, str, str]
             release += f" at {hold.release_ms} ms"
         if hold.release_after_ms:
             anchor = "the last write"
-            if profile is sleeptime.PROFILE or profile in mattresspoint.PROFILES.values():
+            if profile is sleeptime.PROFILE or profile in (*mattresspoint.PROFILES.values(), *sleeptone.PROFILES.values()):
                 anchor = "release or cancellation"
             elif profile is customatic_demo.PROFILE:
                 anchor = "release"
@@ -246,7 +249,7 @@ def render_okin_nframe_profiles() -> str:
                 f"`{profile.key}`",
                 ", ".join(f"`{bed_type}`" for bed_type in profile.bed_types),
                 f"{profile.width * 8}-bit",
-                _ENVELOPES[profile.envelope],
+                "Keeson E6 frame" if profile is sleeptone.PROFILES["box15"] else _ENVELOPES[profile.envelope],
                 _WRITES[profile.write],
                 "per selector" if profile is sleeptime.PROFILE else ", ".join(profile.axes) or "handset table",
                 str(profile.memory_slots) if profile.keys else "handset table",
@@ -286,6 +289,8 @@ def render_okin_nframe_profiles() -> str:
                 "n/a",
             )
             if profile in (ultramatic.PROFILE, sleeptime.PROFILE)
+            else (profile.name, "held preset", "n/a", "n/a", "n/a", "held key", "n/a")
+            if profile in sleeptone.PROFILES.values()
             else (
                 profile.name,
                 _okin_tap(profile.recall),
@@ -345,7 +350,7 @@ def render_okin_nframe_transports() -> str:
         (
             "Notify",
             NORDIC_UART_READ_CHAR_UUID,
-            "SIMMONS, Simmons Blue, SleepEase, Sleepy's, AdjustableM5X4, eShine, Shuda, Sleeptime",
+            "SIMMONS, Simmons Blue, SleepEase, Sleepy's, AdjustableM5X4, eShine, Shuda, Sleeptime, Sleeptone BOX24",
         ),
     )
     return _block(
@@ -1722,6 +1727,7 @@ BLOCKS: list[Block] = [
     (GUIDE, "morpheus-wire-reference", render_morpheus),
     (GUIDE, "mattresspoint-controls", render_mattresspoint),
     (GUIDE, "sleeptime-controls", render_sleeptime),
+    (GUIDE, "sleeptone-controls", render_sleeptone),
     (GUIDE, "rize-home", render_rize_home),
     (GUIDE, "superior-sleep", render_superior_sleep),
     (GUIDE, "okin-motionbed", render_okin_motionbed),

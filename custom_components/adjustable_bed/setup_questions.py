@@ -206,6 +206,7 @@ from .const import (
     BED_TYPE_SLEEP_NUMBER,
     BED_TYPE_SLEEP_NUMBER_MCR,
     BED_TYPE_SLEEPTIME,
+    BED_TYPE_SLEEPTONE,
     BED_TYPE_SLEEPTRACKER,
     BED_TYPE_SLEEPYS_BOX15,
     BED_TYPE_SLEEPYS_BOX24,
@@ -430,6 +431,7 @@ from .profiles import (
     okin_remote_bts,
     sealy_smart_life,
     secret_motionbed,
+    sleeptone,
     smart_life_base,
     softide_335,
     softide_eebb,
@@ -2626,6 +2628,15 @@ def _wellness_retreat_validate(data: Mapping[str, Any]) -> dict[str, str]:
     except ValueError:
         return {CONF_BLE_DEVICE_NAME: "wellness_retreat_identity"}
     return {}
+
+
+def _sleeptone_seed(
+    _hass: HomeAssistant, data: Mapping[str, Any], discovered: BluetoothServiceInfoBleak | None
+) -> dict[str, Any]:
+    if discovered is not None and data.get(CONF_PROTOCOL_VARIANT) in (None, VARIANT_AUTO):
+        if route := sleeptone.route_for_name(discovered.device.name):
+            return {**data, CONF_PROTOCOL_VARIANT: route}
+    return dict(data)
 
 
 def _sleeptime_seed(
@@ -6573,6 +6584,21 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
             lambda _data: get_variants_for_bed_type(BED_TYPE_HARLEQUIN) or {},
             REQUIRED,
         ),),
+    ),
+    BED_TYPE_SLEEPTONE: SetupProfile(
+        owns={
+            CONF_MOTOR_COUNT: 3,
+            CONF_HAS_MASSAGE: True,
+            CONF_DISABLE_ANGLE_SENSING: True,
+            CONF_MOTOR_PULSE_DELAY_MS: sleeptone.TICK_MS,
+        },
+        questions=(Question(
+            CONF_PROTOCOL_VARIANT, sleeptone.CHOICES,
+            lambda data: sleeptone.route_for_name(data.get(CONF_BLE_DEVICE_NAME)) or REQUIRED,
+        ),),
+        derive=lambda _data: {CONF_HAS_LIGHT: True},
+        seed=_sleeptone_seed,
+        title=lambda _data: "Sleeptone S5000",
     ),
     BED_TYPE_SLEEPTIME: SetupProfile(
         owns={

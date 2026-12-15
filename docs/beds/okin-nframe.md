@@ -67,6 +67,7 @@ their setup choices, controls and alarms.
 | [Shuda](#shuda) | Beds controlled with the Shuda app |
 | [Resident Adjustable Base](#resident-adjustable-base) | Beds controlled with Resident Adjustable Base; not yet tested on hardware |
 | [Sleeptime](#sleeptime) | Sleeptime Australia bases with SmartBed205, 402, 404 or 405 names; hardware unverified |
+| [Sleeptone](#sleeptone) | S5000 on the two Bluetooth connections offered by Sleeptone |
 | [Morpheus Bed](#morpheus-bed) | Receivers explicitly selected in the Morpheus Bed app |
 | [Ultramatic Smart Bed](#ultramatic-smart-bed) | Beds controlled with Ultramatic Smart Bed; not yet tested on hardware |
 | [Superior sleep](#superior-sleep-ss350--ss650) | SS350 and SS650 |
@@ -140,6 +141,7 @@ Customatic app profiles.
 | ✅ | [Resident Adjustable Base](https://play.google.com/store/apps/details?id=com.okin.resident.release) 1.0.0 (1) | `com.okin.resident.release` | [Resident Adjustable Base](#resident-adjustable-base) |
 | ✅ | MattressPoint 1.0.3 (5) | `com.okin.MattressPoint` | [MattressPoint](#mattresspoint) |
 | ✅ | Sleeptime Australia 1.0.1 (2) | `com.okin.sleeptime` | [Sleeptime](#sleeptime) |
+| ✅ | [Sleeptone](https://play.google.com/store/apps/details?id=com.okin.sleeptone) 1.0.3 (4) | `com.okin.sleeptone` | [Sleeptone](#sleeptone) |
 | ✅ | [Ultramatic Smart Bed](https://play.google.com/store/apps/details?id=com.okin.ultramaticSmartBed) 1.1.2 (5) | `com.okin.ultramaticSmartBed` | [Ultramatic Smart Bed](#ultramatic-smart-bed) |
 | ✅ | [Morpheus Bed](https://play.google.com/store/apps/details?id=com.okin.morpheus) 1.0.0 (1) | `com.okin.morpheus` | [Morpheus Bed](#morpheus-bed) |
 | ✅ | [Adjustable bed](https://play.google.com/store/apps/details?id=com.okin.bedding.adjustbed) 1.2.1 (33) | `com.okin.bedding.adjustbed` | [Adjustable bed app](#adjustable-bed-app) |
@@ -202,6 +204,10 @@ memory, an under-bed light toggle and two configurable wake alarms. See the
 memory slots, a light toggle, massage controls and one bed alarm. It has
 massage and alarm status feedback.
 
+[Sleeptone](#sleeptone) offers back, leg and neck movement, five presets, a
+light toggle, massage controls, clock sync and one alarm. Both Bluetooth
+connections report massage and alarm settings.
+
 [DANDY HOME](#dandy-home) offers held movement on three controls, preset recall
 and saves, clock sync and a bed alarm.
 
@@ -238,6 +244,8 @@ lift and the Customatic apps are explicit choices, and Leggett Okin entries
 choose their app. A DOT receiver found by an Okin handset entry, from its Nordic
 UART write characteristic, moves the entry to [FurniMove](furnimove.md#dot-receivers); SIMMONS, SleepEase,
 Sleepy's Elite, AdjustableM5X4 and eShine are explicit app choices.
+Choose [Sleeptone](#sleeptone) for the S5000 in the Sleeptone app. Confirm
+the Bluetooth name even if discovery suggests this app.
 
 ### Home Assistant setup
 
@@ -351,6 +359,8 @@ are unchanged.
 | MattressPoint BOX2422 | `mattresspoint:BOX2422` | `mattresspoint` | 40-bit | plain frame | without response | back, legs, both | 0 |
 | MattressPoint BOX2442 | `mattresspoint:BOX2442` | `mattresspoint` | 40-bit | plain frame | without response | back, legs, both, head_tilt, lumbar | 0 |
 | Sleeptime | `sleeptime` | `sleeptime` | 40-bit | plain frame | without response | per selector | 2 |
+| Sleeptone BOX15 | `sleeptone_box15` | `sleeptone` | 32-bit | Keeson E6 frame | with response | back, legs, neck | 0 |
+| Sleeptone BOX24 | `sleeptone_box24` | `sleeptone` | 40-bit | plain frame | with response | back, legs, neck | 0 |
 | OKIN 64-bit Nordic UART | `okin_64bit_nordic` | `okin_64bit` | 64-bit | plain frame | without response | head, feet, lumbar | 2 |
 | OKIN 64-bit OKIN service | `okin_64bit_custom` | `okin_64bit` | 64-bit | plain frame | with response | head, feet, lumbar | 2 |
 | Adjustable bed (Lumbar) 36_33_04a | `adjustable_lumbar_okin` | `adjustable_lumbar` | 64-bit | plain frame | with response | head, feet, lumbar | 0 |
@@ -425,6 +435,8 @@ are unchanged.
 | MattressPoint BOX2422 | 300 ms | entry pulse count; until release with a renewable hold | 1 STOP, 100 ms after release or cancellation |
 | MattressPoint BOX2442 | 300 ms | entry pulse count; until release with a renewable hold | 1 STOP, 100 ms after release or cancellation |
 | Sleeptime | 300 ms | entry pulse count; until release with a renewable hold | 1 STOP, 100 ms after release or cancellation |
+| Sleeptone BOX15 | 200 ms | entry pulse count; until release with a renewable hold | 1 STOP, 200 ms after release or cancellation |
+| Sleeptone BOX24 | 200 ms | entry pulse count; until release with a renewable hold | 1 STOP, 200 ms after release or cancellation |
 | OKIN 64-bit Nordic UART | entry pulse delay | entry pulse count | 1 STOP |
 | OKIN 64-bit OKIN service | entry pulse delay | entry pulse count | 1 STOP |
 | Adjustable bed (Lumbar) 36_33_04a | 100 ms | entry pulse count; until release with a renewable hold | 2 STOP at 300 ms |
@@ -501,6 +513,8 @@ Entry pulse settings are the configured motor pulse count and delay.
 | MattressPoint BOX2422 | n/a | n/a | n/a | n/a | n/a | n/a |
 | MattressPoint BOX2442 | n/a | n/a | n/a | n/a | n/a | n/a |
 | Sleeptime | held recall | held M1/M2 | same frame, bounded save hold | n/a | one-shot, see profile | n/a |
+| Sleeptone BOX15 | held preset | n/a | n/a | n/a | held key | n/a |
+| Sleeptone BOX24 | held preset | n/a | n/a | n/a | held key | n/a |
 | OKIN 64-bit Nordic UART | once, no STOP | once, no STOP | n/a | n/a | once, no STOP | n/a |
 | OKIN 64-bit OKIN service | once, no STOP | once, no STOP | n/a | n/a | once, no STOP | n/a |
 | Adjustable bed (Lumbar) 36_33_04a | once, 2 STOP | once, 2 STOP | n/a | n/a | once, 2 STOP | n/a |
@@ -555,7 +569,7 @@ times them. Every frame table in this section is generated from the codec.
 | Settings notify | `90311725-25fa-3346-12ef-3cfb7a2556ac` | Leggett Okin Prodigy profiles |
 | Service | `6e400001-b5a3-f393-e0a9-e50e24dcca9e` | 40-bit profiles |
 | Write | `6e400002-b5a3-f393-e0a9-e50e24dcca9e` | 40-bit profiles |
-| Notify | `6e400003-b5a3-f393-e0a9-e50e24dcca9e` | SIMMONS, Simmons Blue, SleepEase, Sleepy's, AdjustableM5X4, eShine, Shuda, Sleeptime |
+| Notify | `6e400003-b5a3-f393-e0a9-e50e24dcca9e` | SIMMONS, Simmons Blue, SleepEase, Sleepy's, AdjustableM5X4, eShine, Shuda, Sleeptime, Sleeptone BOX24 |
 
 The settings channel opens with `01 02` after subscribing. SIMMONS also accepts
 FFE5/FFE9 with FFE0/FFE4, and AdjustableM5X4 two more transports; see their
@@ -6469,6 +6483,140 @@ Vibrate option, and is the default.
 Based on Sleeptime (`com.okin.sleeptime`) 1.0.1 (2). Command and receive vectors
 run in `tests/test_sleeptime.py`. Real transport, movement, memory, alarms and
 massage behavior remain to be verified on the corresponding hardware.
+
+### Sleeptone
+
+**App:** [Sleeptone](https://play.google.com/store/apps/details?id=com.okin.sleeptone) 1.0.3 (4), `com.okin.sleeptone`
+
+**Status:** Not yet tested on hardware
+
+#### Setup
+
+Choose **Sleeptone app (S5000)** and check the name in your phone's Bluetooth
+device list. A name beginning with `Smartbed` selects BOX24. Capitalization
+matters. For example, `Smartbed 42` uses BOX24 and `SmartBed 42` uses BOX15.
+The single S5000 picture in the app covers both connections.
+
+The Bluetooth services are shared with other beds. They can suggest the app,
+but they do not identify it. Home Assistant checks the selected write and
+status channels when a service list is available. If they do not match, check
+the device and the name choice. Each side of a two-address bed can use its
+own selection. There is no side selector on one address.
+
+The controller subscribes to status before commands. Connection alone sends
+no command. The app requires no pairing request, PIN or application handshake.
+
+#### Controls
+
+The three covers move the back, legs and neck. The five preset buttons recall
+Flat, Zero gravity, Anti-snore, TV and Lounge. The light toggles with each
+press. Use the four massage buttons to cycle the head and foot levels, wave
+and timer. The app offers Memory A and B only for waking up. It has no
+separate recall or save buttons for those positions.
+
+BOX15 uses the [Keeson](keeson.md) E6 envelope with the side byte set to
+zero. Its checksum makes the byte sum modulo 256 equal to `FF`. BOX24 uses
+the 40-bit N-frame and sends no checksum. The two clock examples represent
+the same local time. BOX15 counts years from 1900. BOX24 counts from 2000
+and includes the weekday, with Monday as 1.
+
+<!-- generated:sleeptone-controls -->
+<!-- Generated by scripts/generate_codec_docs.py from the codec and profile data. Edit those, not this block. -->
+
+| Route | Write service | Write with response | Status service | Notify or indicate |
+|---|---|---|---|---|
+| BOX15 | `0000ffe5-0000-1000-8000-00805f9b34fb` | `0000ffe9-0000-1000-8000-00805f9b34fb` | `0000ffe0-0000-1000-8000-00805f9b34fb` | `0000ffe4-0000-1000-8000-00805f9b34fb` |
+| BOX24 | `6e400001-b5a3-f393-e0a9-e50e24dcca9e` | `6e400002-b5a3-f393-e0a9-e50e24dcca9e` | `6e400001-b5a3-f393-e0a9-e50e24dcca9e` | `6e400003-b5a3-f393-e0a9-e50e24dcca9e` |
+
+| Control | BOX15 | BOX24 |
+|---|---|---|
+| `back_up` | `E6 FE 16 01 00 00 00 00 04` | `05 02 00 00 00 01 00` |
+| `back_down` | `E6 FE 16 02 00 00 00 00 03` | `05 02 00 00 00 02 00` |
+| `legs_up` | `E6 FE 16 04 00 00 00 00 01` | `05 02 00 00 00 04 00` |
+| `legs_down` | `E6 FE 16 08 00 00 00 00 FD` | `05 02 00 00 00 08 00` |
+| `neck_up` | `E6 FE 16 10 00 00 00 00 F5` | `05 02 00 00 00 10 00` |
+| `neck_down` | `E6 FE 16 20 00 00 00 00 E5` | `05 02 00 00 00 20 00` |
+| `zero_g` | `E6 FE 16 00 10 00 00 00 F5` | `05 02 00 00 10 00 00` |
+| `flat` | `E6 FE 16 00 00 00 08 00 FD` | `05 02 08 00 00 00 00` |
+| `anti_snore` | `E6 FE 16 00 80 00 00 00 85` | `05 02 00 00 80 00 00` |
+| `tv` | `E6 FE 16 00 40 00 00 00 C5` | `05 02 00 00 40 00 00` |
+| `lounge` | `E6 FE 16 00 20 00 00 00 E5` | `05 02 00 00 20 00 00` |
+| `light_toggle` | `E6 FE 16 00 00 02 00 00 03` | `05 02 00 02 00 00 00` |
+| `massage_head` | `E6 FE 16 00 08 00 00 00 FD` | `05 02 00 00 08 00 00` |
+| `massage_foot` | `E6 FE 16 00 04 00 00 00 01` | `05 02 00 00 04 00 00` |
+| `massage_wave` | `E6 FE 16 00 00 00 10 00 F5` | `05 02 10 00 00 00 00` |
+| `massage_timer` | `E6 FE 16 00 02 00 00 00 03` | `05 02 00 00 02 00 00` |
+| `stop` | `E6 FE 16 00 00 00 00 00 05` | `05 02 00 00 00 00 00` |
+| Read alarm | `E2 80 03 00 9A` | `00 C0` |
+| Read massage | Unavailable | `00 B0` |
+| Clock at 2026-12-15 06:45:30 | `E7 80 01 7E 0C 0F 06 2D 1E AD` | `07 04 1A 0C 0F 02 06 2D 1E` |
+| Alarm at 06:45, `memory_1` | `ED 80 03 06 2D FF 11 00 00 00 00 00 00 00 00 4C` | `07 05 FF 05 06 2D 00 01 01` |
+| Alarm at 06:45, `memory_2` | `ED 80 03 06 2D FF 13 00 00 00 00 00 00 00 00 4A` | `07 05 FF 06 06 2D 00 01 01` |
+| Alarm at 06:45, `massage` | `ED 80 03 06 2D FF 09 00 00 00 00 00 00 00 00 54` | `07 05 FF 08 06 2D 00 01 01` |
+| Disable alarm | `ED 80 03 00 00 00 00 00 00 00 00 00 00 00 00 8F` | `07 05 00 06 00 00 00 01 01` |
+
+| Action | Schedule |
+|---|---|
+| Motor or massage | First at 200 ms, then every 200 ms |
+| Preset or light | Immediate, then every 200 ms |
+| Preset, light or massage tap | Hold for 600 ms |
+| Release or cancellation | One STOP after 200 ms |
+| BOX24 massage release | Query after STOP and again 200 ms later |
+| Set local clock or alarm | One write after 200 ms |
+| BOX24 alarm change | Query at 600 and 800 ms from the change |
+| Refresh button | Immediate query, then two queued copies at 200 ms |
+<!-- /generated -->
+
+#### Timing
+
+The table gives the intended write times. Home Assistant waits for an
+outstanding write to settle before sending the next one. A tap that ends
+before the first motor tick sends only STOP. The same applies to massage.
+Each hold owns its command and its connection. STOP never starts a motor.
+A dropped link ends the hold and connecting again cannot replay it.
+
+Use **Refresh alarm** on either connection or **Refresh massage** on BOX24.
+These reproduce the app's status requests when changing tabs. Clock sync
+is a separate action so a pending status request cannot replace the time.
+
+#### Notifications
+
+**Massage timer** shows 10, 20 or 30 minutes for timer codes 1, 2 or 3.
+No other code selects a duration. Its attributes give the head and foot
+massage levels and wave. **Alarm enabled** reports the alarm state, with
+local time and wake action as attributes. Neither connection reports
+motor position or light state.
+
+- BOX15 saves a 4–20 byte `F4 FE 16` prefix for short continuations on the
+  same link. The 10-, 16- and 23-byte reports carry the timer in byte 8,
+  14 or 19 respectively, counting from zero. The 16-byte report also uses
+  the high nibble of byte 14 for the wave. The full byte still determines
+  the timer, so `23` in hex means wave 2 and no selected duration.
+  A 23-byte report uses byte 21 for the wave. A 10-byte report defaults to
+  wave 1 and zero strengths. For `ED 80` alarm reports, any nonzero hour,
+  minute, marker or effect enables the alarm.
+- BOX24 reports massage in `A5 0B 0E`. Divide the low nibble of byte 4 by
+  two and discard the remainder for the timer. The wave is byte 6 minus
+  one. In `A5 0C` alarm reports only the marker in byte 4 determines
+  whether the alarm is on. A saved effect can still appear when it is off.
+
+#### Services
+
+Use `adjustable_bed.timed_move` for a direction or
+[`adjustable_bed.hold_control`](../SERVICES.md#hold_control) with a key
+from the table. Use [`adjustable_bed.sync_clock`](../SERVICES.md#sync_clock)
+to send Home Assistant's local time. For
+[`adjustable_bed.set_alarm`](../SERVICES.md#set_alarm), supply a time and
+one of `memory_1`, `memory_2` or `massage` as `wake_action`. Confirm saved
+positions with `confirm_custom_position: true`. Use `enabled: false` to
+clear the alarm. The app provides no weekday selection.
+
+#### Evidence
+
+Based on Sleeptone 1.0.3 (4). `tests/test_sleeptone.py` exercises the two
+transports and their status reports. `tests/test_wire_sleeptone.py` checks
+clock changes and held controls against simulated receivers. Physical
+movement, light and massage effects and alarm execution remain unverified.
 
 ### Ultramatic Smart Bed
 

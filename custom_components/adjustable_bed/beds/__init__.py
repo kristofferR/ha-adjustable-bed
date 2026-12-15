@@ -178,6 +178,7 @@ if TYPE_CHECKING:
     from .sleep_number.mcr import SleepNumberMcrController as SleepNumberMcrController
     from .sleepstar import SleepStarController as SleepStarController
     from .sleeptime.controller import SleeptimeController as SleeptimeController
+    from .sleeptone import SleeptoneController as SleeptoneController
     from .sleeptracker.controller import SleeptrackerController as SleeptrackerController
     from .sleepys.box25 import SleepysBox25Controller as SleepysBox25Controller
     from .sleepys.box25 import SleepysBox25LegacyController as SleepysBox25LegacyController
@@ -226,6 +227,7 @@ _EXPORT_MODULES = {
     "CheersSleepController": "cheerssleep.controller",
     "MattressPointController": "mattresspoint.controller",
     "SleeptimeController": "sleeptime.controller",
+    "SleeptoneController": "sleeptone",
     "UltramaticController": "ultramatic.controller",
     "SmartSleepController": "smart_sleep.controller",
     "LangjueController": "langjue",

@@ -314,7 +314,37 @@ def mlily_remote_cases() -> Iterator[Case]:
         )
 
 
+def sleeptone_cases() -> Iterator[Case]:
+    """All held controls, alarm effects and refresh commands on both transports."""
+    from datetime import UTC, datetime
+
+    from custom_components.adjustable_bed.alarm import AlarmRequest
+    from custom_components.adjustable_bed.profiles import sleeptone
+
+    def alarms(controller: Any) -> Iterator[Operation]:
+        for effect in ("memory_1", "memory_2", "massage", "none"):
+            alarm = AlarmRequest(
+                enabled=effect != "none", hour=6, minute=45,
+                wake_action=effect, reference_time=datetime(2026, 1, 2, tzinfo=UTC),
+                confirm_custom_position=effect in {"memory_1", "memory_2"},
+            )
+            yield f"action:set_alarm:{effect}", functools.partial(controller.configure_alarm, alarm)
+
+    literals = json.loads((FIXTURES / "sleeptone.json").read_text())
+    for sid in scenario_ids("sleeptone"):
+        setup = scenario(sid)
+        route = setup.protocol_variant
+        frames = literals[route]["frames"]
+        rows = {key: bytes.fromhex(frames[key]) for key in sleeptone.PROFILES[route].keys}
+        rows.update({
+            name: bytes.fromhex(frame) for name, frame in frames.items()
+            if name.startswith(("query_", "alarm_")) and name != "alarm_enable-alternate-time"
+        })
+        yield Case("sleeptone", route, setup, rows, family_actions=alarms)
+
+
 FAMILIES: tuple[Callable[[], Iterator[Case]], ...] = (
+    sleeptone_cases,
     bedtech_cases,
     keeson_layout_app_cases,
     flexispot_cases,
