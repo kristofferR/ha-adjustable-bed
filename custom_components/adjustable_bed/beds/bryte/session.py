@@ -28,7 +28,7 @@ class _Pending:
     opcode: int
     tx: int
     future: asyncio.Future[wire.Reply]
-    on_ack: Callable[[], None] | None
+    on_ack: Callable[[bytes], None] | None
 
 
 class Link:
@@ -95,7 +95,7 @@ class Link:
                         if reply:
                             # A broadcast can arrive before the writer resumes.
                             if reply.status == 1 and pending.on_ack is not None:
-                                pending.on_ack()
+                                pending.on_ack(reply.data)
                             pending.future.set_result(reply)
             except ValueError:
                 if response and self._pending and not self._pending.future.done():
@@ -166,7 +166,7 @@ class Link:
         *,
         timeout: float = app.RESPONSE_TIMEOUT,
         admit: Callable[[], bool] | None = None,
-        on_ack: Callable[[], None] | None = None,
+        on_ack: Callable[[bytes], None] | None = None,
     ) -> bytes:
         """Do not retry a fragment or move the rest of a batch onto a new link."""
         try:
@@ -184,7 +184,7 @@ class Link:
         request: wire.Request,
         cancel: asyncio.Event | None,
         admit: Callable[[], bool] | None,
-        on_ack: Callable[[], None] | None,
+        on_ack: Callable[[bytes], None] | None,
     ) -> bytes:
         async with self._lock:
             self.check()

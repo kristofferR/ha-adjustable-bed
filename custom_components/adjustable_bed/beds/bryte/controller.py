@@ -228,14 +228,11 @@ class BryteController(BedController):
                 seen[row.identifier] = row
 
         key = side, code
-        self._confirmation(side, code, start=False)
-        self._waiting[key] = observe
-        try:
-            data = await self._live().exchange(request, cancel, timeout=timeout)
-            if request.command == wire.Command.START and not data:
-                raise invalid("bryte_reply")
-            if key not in self._waiting:
-                return data
+
+        def acknowledged(data: bytes) -> None:
+            # Install the assigned ID before a following report can reuse it.
+            if not data or self._waiting.get(key) is not observe:
+                return
             expected = None
             if playback:
                 identifier = data[0]
@@ -247,11 +244,19 @@ class BryteController(BedController):
                     if motion != self._ops.motion(target):
                         self._publish_motion(target)
                 if identifier in seen:
-                    return data
+                    return
             self._confirmation(side, code, start=True, expected=expected)
+
+        self._confirmation(side, code, start=False)
+        self._waiting[key] = observe
+        try:
+            data = await self._live().exchange(request, cancel, timeout=timeout, on_ack=acknowledged)
+            if not data:
+                raise invalid("bryte_reply")
             return data
         finally:
-            self._waiting.pop(key, None)
+            if self._waiting.get(key) is observe:
+                del self._waiting[key]
 
     def _confirmation(
         self, side: Side, code: int, *, start: bool, expected: Playback | None = None
@@ -323,12 +328,17 @@ class BryteController(BedController):
                 self._confirmation(side, wire.QUICK, start=False)
             key = side, wire.TIMELINE
             for row in reports:
-                if row.code != wire.TIMELINE or row.side not in (side, Side.BOTH):
+                if row.code != wire.TIMELINE:
                     continue
-                if observe := self._waiting.get(key):
+                if row.side in (side, Side.BOTH) and (observe := self._waiting.get(key)):
                     observe(row)
-                if (timer := self._timers.get(key)) and timer[0] and timer[0].matches(row):
-                    self._confirmation(side, wire.TIMELINE, start=False)
+                if (timer := self._timers.get(key)) and (expected := timer[0]):
+                    # A new owner of the ID also retires the earlier timeout.
+                    if expected.matches(row) or (
+                        expected.identifier == row.identifier
+                        and row.state in (wire.STARTING, wire.RUNNING)
+                    ):
+                        self._confirmation(side, wire.TIMELINE, start=False)
             if side == Side.BOTH:
                 continue
             surface = SURFACES[side]
@@ -450,7 +460,7 @@ class BryteController(BedController):
         )
 
     async def _stop_surface(self, side: Side) -> None:
-        def acknowledged() -> None:
+        def acknowledged(_: bytes) -> None:
             self._ops.retire_surface(side)
             for target in Side if side == Side.BOTH else (side,):
                 self._confirmation(target, wire.TIMELINE, start=False)
@@ -514,7 +524,7 @@ class BryteController(BedController):
             self._waiting[key] = observe
             return True
 
-        def acknowledged() -> None:
+        def acknowledged(_: bytes) -> None:
             if self._waiting.get(key) is observe and self._ops.current(target):
                 self._ops.retire_player(op.identifier)
                 if not seen:

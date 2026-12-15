@@ -536,6 +536,38 @@ def suppress_activity(receiver):
     receiver.respond = quiet
 
 
+@pytest.mark.parametrize("initial_report", [True, False])
+async def test_new_timeline_immediately_after_start_ack_owns_the_reused_id(hass, initial_report):
+    ctrl, _, receiver = await bed()
+    await connect(ctrl)
+    if not initial_report:
+        suppress_activity(receiver)
+    respond = receiver.respond
+
+    def replace_on_start(action, uuid, data, now_ms, notify):
+        before = len(receiver.sent)
+        result = respond(action, uuid, data, now_ms, notify)
+        if len(receiver.sent) > before and receiver.sent[-1][0] == 44:
+            receiver.active = bytes.fromhex("07250300012c0075050001430144")  # C on device D
+            for frame in packets(20, 21, receiver.active):
+                notify(receiver.broadcast, frame)
+        return result
+
+    receiver.respond = replace_on_start
+    call = register(hass, ctrl)
+    try:
+        await call("timeline", operation="start", content_id="A", device="B", timeline="[]")
+        with raises_key("bryte_no_motion"):
+            await call("timeline", operation="stop", device="B")
+        assert not ctrl._timers
+        assert all(cmd != 45 for cmd, _ in receiver.sent)
+        await call("timeline", operation="stop", device="D")
+        op, payload = receiver.sent[-1]
+        assert op == 45 and payload[:3] == bytes([7, 37, 0])
+    finally:
+        await ctrl.stop_notify()
+
+
 async def test_surface_stop_ack_clears_unconfirmed_motion(hass, monkeypatch):
     ctrl, _, receiver = await bed()
     await connect(ctrl)
