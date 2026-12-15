@@ -1901,6 +1901,8 @@ class WireClient:
         self.hass_data: dict[Any, Any] = {}
         self.entry_u64: dict[str, str] = {}
         self.saved_app_state: dict[str, Any] | None = None
+        # The harness rebuilds its coordinator on reconnect. The release still owns its original link.
+        self.failed_hold_release: Callable[[], Awaitable[None]] | None = None
 
     def _live(self, char: Any) -> Any:
         if not self.is_connected or self.lost:
@@ -2283,7 +2285,6 @@ class Coordinator:
         self.stop_epoch = 0
         self.cancel_counter = 0
         self.connection_generation = 0
-        self.has_failed_hold_release = False
         # A queued command ends a followed move unless the scenario requests an empty queue.
         self.command_scheduler = SimpleNamespace(token=object(), stop_epoch=0, has_pending=True, active=None)
         self._position_callbacks: set[Callable[[dict[str, float]], None]] = set()
@@ -2328,6 +2329,14 @@ class Coordinator:
         if options is not None:
             entry.options = dict(options)
         return True
+
+    @property
+    def has_failed_hold_release(self) -> bool:
+        return self.client is not None and self.client.failed_hold_release is not None
+
+    def retain_failed_hold_release(self, retry: Callable[[], Awaitable[None]]) -> None:
+        if self.client.failed_hold_release is None:
+            self.client.failed_hold_release = retry
 
     def get_max_angle(self, position_key: str) -> float:
         return 45.0 if position_key in {"legs", "feet"} else 68.0
