@@ -279,6 +279,23 @@ async def test_stop_during_wake_cancels_later_movement(bed):
         assert written(client) == ["5551191d", "55ffaa"]
 
 
+async def test_replacement_wake_interrupts_old_lift_and_auto_off(bed):
+    _, act, clients = bed
+    sent = [asyncio.Event() for _ in clients]
+    for client, event in zip(clients, sent, strict=True):
+        client.write_gatt_char.side_effect = lambda *_args, ready=event, **_kwargs: ready.set()
+    with virtual_clock() as clock:
+        first = asyncio.create_task(
+            act("serta_wake_up", head_target=25, foot_target=10, auto_off_seconds=300)
+        )
+        await asyncio.gather(*(event.wait() for event in sent))
+        await act("serta_wake_up", foot_target=0)
+        await first
+        assert clock.elapsed < 30
+    for client in clients:
+        assert written(client) == ["5551191d", "55520007"]
+
+
 @pytest.mark.parametrize("bed", ["King"], indirect=True)
 async def test_king_side_stop_releases_both_lanes_after_peer_finishes(bed):
     _, act, clients = bed

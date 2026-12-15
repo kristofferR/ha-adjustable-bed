@@ -2904,8 +2904,10 @@ that can keep both connections open.
 
 Leave a field out to skip that step. Auto-off alone does nothing.
 The first lift follows massage by two seconds. If both lifts are selected,
-the foot follows the back by 30 seconds. The action runs until the last step
-finishes or Stop cancels it. Stopping one King side leaves the other running.
+the foot follows the back by 30 seconds. A new combined wake-up cancels
+the previous sequence, including its pending auto-off, before checking both
+connections for the next lift or massage. Stop cancels the remaining steps.
+Stopping one King side leaves the other running.
 If either receiver disconnects during a wait, the combined action cancels
 the remaining steps on both halves.
 

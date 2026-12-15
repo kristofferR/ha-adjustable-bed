@@ -649,25 +649,24 @@ async def handle_serta_wake_up(call: ServiceCall) -> None:
     await async_import_modules(call.hass, "beds.reverie.remote")
     from .remote import ReverieRemoteController, SertaWakeUp
 
-    wake = SertaWakeUp()
-    await _preflight_and_execute(
-        targets,
-        ReverieRemoteController,
-        lambda controller: controller.run_wake_up(
-            wake=wake,
-            head_massage=call.data.get("head_massage"),
-            foot_massage=call.data.get("foot_massage"),
-            head_target=call.data.get("head_target"),
-            foot_target=call.data.get("foot_target"),
-            auto_off_seconds=call.data.get("auto_off_seconds"),
-        ),
-        supported=lambda controller: controller.profile is reverie_remote.SERTA,
-        require_live=both,
-        validate=wake.bind if both else None,
-        resource=None,
-        cancel_running=True,
-        admissions=[admission],
-    )
+    wake = SertaWakeUp(paired=both)
+    with wake.admission():
+        await _preflight_and_execute(
+            targets,
+            ReverieRemoteController,
+            lambda controller: controller.run_wake_up(
+                wake=wake,
+                head_massage=call.data.get("head_massage"),
+                foot_massage=call.data.get("foot_massage"),
+                head_target=call.data.get("head_target"),
+                foot_target=call.data.get("foot_target"),
+                auto_off_seconds=call.data.get("auto_off_seconds"),
+            ),
+            supported=lambda controller: controller.profile is reverie_remote.SERTA,
+            resource=None,
+            cancel_running=True,
+            admissions=[admission],
+        )
 
 
 def async_register_reverie_services(hass: HomeAssistant) -> None:

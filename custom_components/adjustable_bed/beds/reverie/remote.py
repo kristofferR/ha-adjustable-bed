@@ -3,8 +3,9 @@
 from __future__ import annotations
 
 import asyncio
-from collections.abc import Callable
-from contextlib import suppress
+from collections.abc import Callable, Generator
+from contextlib import contextmanager, suppress
+from contextvars import ContextVar
 from dataclasses import dataclass, field, replace
 from typing import TYPE_CHECKING, Final
 
@@ -66,15 +67,26 @@ class _Link:
 class SertaWakeUp:
     """Monitor both original King sessions while the scheduler holds their links."""
 
+    paired: bool = False
     _links: dict[ReverieRemoteController, _Link] = field(default_factory=dict)
 
-    def bind(self, controller: ReverieRemoteController) -> None:
-        self._links[controller] = controller._live()
+    @contextmanager
+    def admission(self) -> Generator[None]:
+        """Bind the original links after preemption, before either side commits."""
+        with _WAKE_READINESS.set(self if self.paired else None):
+            try:
+                yield
+            finally:
+                # Connection callbacks can outlive the service call's context.
+                self._links.clear()
+
+    def bind(self, controller: ReverieRemoteController, link: _Link) -> None:
+        self._links[controller] = link
 
     def check(self, writer: ReverieRemoteController, link: _Link) -> None:
         if not writer._is_current(link):
             raise BedNotConnectedError
-        if self._links and (
+        if self.paired and (
             len(self._links) != 2
             or self._links.get(writer) is not link
             or any(
@@ -93,6 +105,9 @@ class SertaWakeUp:
         )
         if done:
             raise BedNotConnectedError
+
+
+_WAKE_READINESS: Final = ContextVar[SertaWakeUp | None]("serta_wake_readiness", default=None)
 
 
 class ReverieRemoteController(ReverieController):
@@ -123,8 +138,10 @@ class ReverieRemoteController(ReverieController):
         return self.profile is app.SERTA
 
     async def async_validate_linked_readiness(self) -> None:
-        self._live()
+        link = self._live()
         self._check_lift_release()
+        if (wake := _WAKE_READINESS.get()) is not None:
+            wake.bind(self, link)
 
     @property
     def supports_direct_position_control(self) -> bool:
