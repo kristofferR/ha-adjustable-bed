@@ -812,6 +812,7 @@ app, separate the beds, Reconfigure that bed, then combine them again.
 | RÖWA Fernbedienung | Select the two-, three- or four-motor remote during setup or **Reconfigure**. The layout controls which motor rows appear independently of generic motor count. See [RÖWA Fernbedienung](beds/okin-nframe.md#röwa-fernbedienung). |
 | Scott Living | [A (8 buttons), B (13 buttons), or C (17 buttons)](beds/keeson.md#scott-living). Existing entries default to A. The layout sets the motors and utility controls. |
 | Sealy Posturematic | [Element, Ascent or Apex](beds/okin-5a.md#sealy-posturematic-app), stored per physical side. |
+| Serta Motion Signature | Select [Serta Motion Signature Remote](beds/reverie.md#serta-motion-signature) for each receiver. For King, combine the two entries. |
 | Shuda | Choose the [Shuda app](beds/okin-nframe.md#shuda). The profile sets the fixed head and foot layout. |
 | SILVERmotion Android | Choose the LOGICDATA row, then **SILVERmotion app: SimplicityFrame bed with zero gravity and anti-snore presets**, then product type (Queen, King, Twin XL; default Queen) and **Massage controls** (default enabled). Each physical entry retains its own size and massage setting in a pair. See [SILVERmotion Android](beds/silvermotion.md). |
 | SIMMONS | [Regular/inclined bed and packet format](beds/okin-nframe.md#simmons). |

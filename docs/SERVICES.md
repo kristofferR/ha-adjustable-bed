@@ -147,6 +147,7 @@ For named raise/lower/stop voice commands and Apple Home controls, see
 | [`ergosportive_settings`](#ergosportive) | ErgoSportive bed settings | Sets the Flat timer, sleep data storage, anti-snore settings or calibration. |
 | [`mlily_remote`](#mlily_remote) | MLILY Remote: settings | Sets the countdown alarm of an MLILY MS600 remote, or runs the anti-snore movement of an MS300-SH remote on the left side. Set the clock with Set bed clock. |
 | [`rize_program_preset`](#rize_program_preset) | Rize: set default preset | Store the current position as a default preset on one physical Rize bed. Select one side of a combined bed and explicitly confirm. |
+| [`serta_wake_up`](#serta_wake_up) | Serta Motion Signature wake-up | Run selected massage and lift steps, optionally flattening the bed and stopping massage afterwards. |
 | [`sleep_number_command`](#sleep_number_command) | Sleep Number: run control | Runs a Sleep Number control or reading. Readings return their results. See the actions guide for each command's options. |
 | [`sleep_assist_pro_timed_flat`](#sleep-assist-pro) | Schedule flat position | Lower a Sleep Assist Pro P3 bed after a delay or cancel its existing timer. |
 | [`sleep_assist_pro_anti_snore_hours`](#sleep-assist-pro) | Set anti-snore active hours | Set when the bed's automatic anti-snore intervention is active. |
@@ -2886,6 +2887,40 @@ Use `adjustable_bed.set_alarm` with a Ronco Motion `device_id` and optional pair
 `anti_snore` or `memory_1`. Equal local times schedule tomorrow. Set
 `enabled: false` to delete the once alarm. The last alarm result records a
 received acknowledgement. See [Ronco Motion](beds/richmat.md#ronco-motion).
+
+## Serta Motion Signature
+
+<a id="serta_wake_up"></a>
+**`serta_wake_up`** runs a wake-up sequence now. Use a Home Assistant
+automation to choose the start time. Target one bed by `device_id` and optionally
+choose `side`. To run on both King receivers together, use a combined bed
+that can keep both connections open.
+
+| Optional field | What it does |
+|---|---|
+| `head_massage`, `foot_massage` | Set each selected massage level from 1 to 10, head first. |
+| `head_target`, `foot_target` | Move to each selected target from 0 to 100 on the app's scale. Zero is a movement request. |
+| `auto_off_seconds` | Wait 0 to 1439 seconds after the last selected step, then flatten and stop massage. Omit to leave the bed as it is. |
+
+Leave a field out to skip that step. Auto-off alone does nothing.
+The first lift follows massage by two seconds. If both lifts are selected,
+the foot follows the back by 30 seconds. The action runs until the last step
+finishes or Stop cancels it. Stopping one King side leaves the other running.
+If either receiver disconnects during a wait, the combined action cancels
+the remaining steps on both halves.
+
+```yaml
+action: adjustable_bed.serta_wake_up
+data:
+  device_id: your_bed_device_id
+  head_massage: 5
+  head_target: 25
+  foot_target: 10
+  auto_off_seconds: 300
+```
+
+See [Serta Motion Signature](beds/reverie.md#serta-motion-signature) for setup
+and individual controls.
 
 ## SHUS
 

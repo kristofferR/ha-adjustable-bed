@@ -207,6 +207,7 @@ from .const import (
     BED_TYPE_SEALY_SMART_LIFE,
     BED_TYPE_SECRET_MOTIONBED,
     BED_TYPE_SERENITY,
+    BED_TYPE_SERTA_MOTION_SIGNATURE,
     BED_TYPE_SHERWOOD,
     BED_TYPE_SHUDA,
     BED_TYPE_SHUS,
@@ -276,6 +277,7 @@ from .const import (
     SLEEPYS_BOX24_WRITE_CHAR_UUID,
     SOFTIDE_EEBB_BED_TYPES,
 )
+from .profiles.reverie_remote import SERTA
 
 if TYPE_CHECKING:
     from bleak import BleakClient
@@ -379,6 +381,9 @@ class _BuilderSpec:
 _SIMPLE_CONTROLLERS: Final[dict[str, _ControllerSpec]] = {
     BED_TYPE_VISPRING: _ControllerSpec("vispring", "VispringController"),
     BED_TYPE_REVERIE_REMOTE: _ControllerSpec("reverie.remote", "ReverieRemoteController"),
+    BED_TYPE_SERTA_MOTION_SIGNATURE: _ControllerSpec(
+        "reverie.remote", "ReverieRemoteController", {"profile": SERTA}
+    ),
     BED_TYPE_DUNLOPILLO_OFFLINE: _ControllerSpec(
         "furnimove.dunlopillo", "DunlopilloOfflineController"
     ),

@@ -13,7 +13,7 @@ import voluptuous as vol
 from homeassistant.const import CONF_DEVICE_ID
 from homeassistant.core import HomeAssistant, ServiceCall
 
-from ...command_scheduler import CommandHandle, PreparedCommandInvalidated
+from ...command_scheduler import ALL_COMMAND_RESOURCES, CommandHandle, PreparedCommandInvalidated
 from ...const import (
     BED_TYPE_REVERIE,
     BED_TYPE_REVERIE_PAIRLINK,
@@ -22,18 +22,22 @@ from ...const import (
     SIDE_BOTH,
 )
 from ...errors import invalid, rejected
+from ...import_executor import async_import_modules
 from ...paired_coordinator import BedChild, PairedBedCoordinator, PairedSideError
+from ...profiles import reverie_remote
 from ...services import (
     ATTR_SIDE,
     DEVICE_IDS,
     SIDE_FIELD,
     BedTarget,
     PreflightedSides,
+    _call_targets,
     _capture_command_admission,
     _command_targets,
     _CommandAdmission,
     _execute_sided,
     _missing_device_error,
+    _preflight_and_execute,
     _release_preflighted,
     _resolve_sided_targets,
     _validation_controller,
@@ -631,8 +635,61 @@ async def handle_reverie_run_routine(call: ServiceCall) -> None:
         raise
 
 
+async def handle_serta_wake_up(call: ServiceCall) -> None:
+    """Run a single receiver or both receivers of one King bed together."""
+    targets = _call_targets(call)
+    if not {"head_massage", "foot_massage", "head_target", "foot_target"}.intersection(call.data):
+        # Auto-off by itself must not even interrupt an active command.
+        return
+    [(parent, side)] = targets
+    both = side == SIDE_BOTH and isinstance(parent, PairedBedCoordinator)
+    if both and parent.connection_mode == PAIR_CONNECTION_MODE_SEQUENTIAL:
+        raise invalid("long_action_needs_connection")
+    admission = _capture_command_admission(parent, side, ALL_COMMAND_RESOURCES)
+    await async_import_modules(call.hass, "beds.reverie.remote")
+    from .remote import ReverieRemoteController, SertaWakeUp
+
+    wake = SertaWakeUp()
+    await _preflight_and_execute(
+        targets,
+        ReverieRemoteController,
+        lambda controller: controller.run_wake_up(
+            wake=wake,
+            head_massage=call.data.get("head_massage"),
+            foot_massage=call.data.get("foot_massage"),
+            head_target=call.data.get("head_target"),
+            foot_target=call.data.get("foot_target"),
+            auto_off_seconds=call.data.get("auto_off_seconds"),
+        ),
+        supported=lambda controller: controller.profile is reverie_remote.SERTA,
+        require_live=both,
+        validate=wake.bind if both else None,
+        resource=None,
+        cancel_running=True,
+        admissions=[admission],
+    )
+
+
 def async_register_reverie_services(hass: HomeAssistant) -> None:
     """Register the Reverie comfort, routine and test actions."""
+    hass.services.async_register(
+        DOMAIN,
+        "serta_wake_up",
+        handle_serta_wake_up,
+        schema=vol.Schema(
+            {
+                vol.Required(CONF_DEVICE_ID): vol.All(DEVICE_IDS, vol.Length(max=1)),
+                **SIDE_FIELD,
+                vol.Optional("head_massage"): _strict_int_range(1, 10),
+                vol.Optional("foot_massage"): _strict_int_range(1, 10),
+                vol.Optional("head_target"): _strict_int_range(0, 100),
+                vol.Optional("foot_target"): _strict_int_range(0, 100),
+                vol.Optional("auto_off_seconds"): _strict_int_range(
+                    0, reverie_remote.SERTA_AUTO_OFF_MAX_SECONDS
+                ),
+            }
+        ),
+    )
     hass.services.async_register(
         DOMAIN,
         SERVICE_REVERIE_SET_COMFORT,

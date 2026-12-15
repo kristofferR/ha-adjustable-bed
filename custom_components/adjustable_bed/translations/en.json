@@ -15370,6 +15370,40 @@
         }
       }
     },
+    "serta_wake_up": {
+      "name": "Serta Motion Signature wake-up",
+      "description": "Run the selected massage and lift steps now. Use an automation to choose the start time. Stop cancels the remaining steps.",
+      "fields": {
+        "device_id": {
+          "name": "Bed",
+          "description": "The Serta Motion Signature bed or combined bed."
+        },
+        "side": {
+          "name": "Side",
+          "description": "Which side of a combined bed to target."
+        },
+        "head_massage": {
+          "name": "Head massage",
+          "description": "Set the head massage level from 1 to 10. Leave blank to skip."
+        },
+        "foot_massage": {
+          "name": "Foot massage",
+          "description": "Set the foot massage level from 1 to 10. Leave blank to skip."
+        },
+        "head_target": {
+          "name": "Back position target",
+          "description": "Move the back to a target from 0 to 100 on the app’s scale. Leave blank to skip."
+        },
+        "foot_target": {
+          "name": "Foot position target",
+          "description": "Move the foot to a target from 0 to 100 on the app’s scale. Leave blank to skip."
+        },
+        "auto_off_seconds": {
+          "name": "Flatten and stop massage after",
+          "description": "Seconds after the last selected step. Zero flattens immediately. Leave blank to skip."
+        }
+      }
+    },
     "reverie_pairlink_alarm_comfort": {
       "name": "Reverie: set alarm comfort",
       "description": "Sets every comfort value the Pairlink alarm uses, including the ones that stay the same.",

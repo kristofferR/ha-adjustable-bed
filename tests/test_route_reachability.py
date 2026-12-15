@@ -320,7 +320,19 @@ def mlily_remote_cases() -> Iterator[Case]:
         )
 
 
+def serta_motion_signature_cases() -> Iterator[Case]:
+    """The same commands reach each selected receiver in Normal and King mode."""
+    vectors = json.loads((FIXTURES / "serta_motion_signature.json").read_text())["vectors"]
+    rows = {
+        f"{site}:{index}": bytes.fromhex(frame)
+        for index, (site, _, frame) in enumerate(vectors, 1)
+    }
+    for sid in sorted(scenario_ids("serta_motion_signature")):
+        yield Case("serta_motion_signature", sid, scenario(sid), rows)
+
+
 FAMILIES: tuple[Callable[[], Iterator[Case]], ...] = (
+    serta_motion_signature_cases,
     bedtech_cases,
     keeson_layout_app_cases,
     flexispot_cases,

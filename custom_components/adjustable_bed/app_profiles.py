@@ -158,6 +158,7 @@ from .const import (
     BED_TYPE_ROEWA_LEGACY,
     BED_TYPE_SEALY_SMART_LIFE,
     BED_TYPE_SECRET_MOTIONBED,
+    BED_TYPE_SERTA_MOTION_SIGNATURE,
     BED_TYPE_SHUDA,
     BED_TYPE_SHUS,
     BED_TYPE_SILVERMOTION,
@@ -593,6 +594,7 @@ _BY_BED_TYPE: Final[dict[str, SideProfile]] = {
     # The model sets the motors and massage; the model and angle sensing are asked.
     BED_TYPE_REVERIE: SideProfile("Reverie", frozenset({CONF_MOTOR_COUNT, CONF_HAS_MASSAGE})),
     BED_TYPE_REVERIE_REMOTE: SideProfile("Reverie Remote"),
+    BED_TYPE_SERTA_MOTION_SIGNATURE: SideProfile("Serta Motion Signature"),
     # The model sets the motors and massage; the model and angle sensing are asked.
     BED_TYPE_REVERIE_NIGHTSTAND: SideProfile("Reverie Nightstand", frozenset({CONF_MOTOR_COUNT, CONF_HAS_MASSAGE})),
     BED_TYPE_REVERIE_PAIRLINK: SideProfile(

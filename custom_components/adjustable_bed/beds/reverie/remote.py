@@ -1,11 +1,11 @@
-"""Reverie Remote 1.2 sessions and app-specific Protocol 108 controls."""
+"""Reverie Remote and Serta Motion Signature Protocol 108 controls."""
 
 from __future__ import annotations
 
 import asyncio
 from collections.abc import Callable
 from contextlib import suppress
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from typing import TYPE_CHECKING, Final
 
 from bleak.exc import BleakError
@@ -20,6 +20,7 @@ from ...execution import LATCHED_HOLD_CEILING_MS
 from ...profiles import reverie_remote as app
 from ...state_keys import LIGHT_LEVEL, LIGHT_TIMER_OPTION
 from ..base import BedController, require_controller
+from ..cancellation import cancellable
 from ..catalog_buttons import Kind, catalog_button, massage_button
 from ..entity_specs import (
     ControllerButtonSpec,
@@ -56,7 +57,42 @@ class _Link:
     response: bool
     generation: int
     timer_seconds: int | None = None
+    wake: SertaWakeUp | None = None
+    disconnected: asyncio.Future[None] = field(default_factory=asyncio.Future)
     subscribed: bool = False
+
+
+@dataclass(slots=True)
+class SertaWakeUp:
+    """Monitor both original King sessions while the scheduler holds their links."""
+
+    _links: dict[ReverieRemoteController, _Link] = field(default_factory=dict)
+
+    def bind(self, controller: ReverieRemoteController) -> None:
+        self._links[controller] = controller._live()
+
+    def check(self, writer: ReverieRemoteController, link: _Link) -> None:
+        if not writer._is_current(link):
+            raise BedNotConnectedError
+        if self._links and (
+            len(self._links) != 2
+            or self._links.get(writer) is not link
+            or any(
+                controller._coordinator.controller is not controller
+                or not controller._is_current(original)
+                for controller, original in self._links.items()
+            )
+        ):
+            raise BedNotConnectedError
+
+    async def wait(self, link: _Link, seconds: int, cancel: asyncio.Event) -> None:
+        # A side that finished or was stopped still belongs to the linked command.
+        losses = [peer.disconnected for peer in self._links.values()] or [link.disconnected]
+        done, _ = await cancellable(
+            asyncio.wait(losses, timeout=seconds, return_when=asyncio.FIRST_COMPLETED), cancel
+        )
+        if done:
+            raise BedNotConnectedError
 
 
 class ReverieRemoteController(ReverieController):
@@ -64,8 +100,11 @@ class ReverieRemoteController(ReverieController):
 
     read_positions = BedController.read_positions
 
-    def __init__(self, coordinator: AdjustableBedCoordinator) -> None:
-        super().__init__(coordinator)
+    def __init__(
+        self, coordinator: AdjustableBedCoordinator, *, profile: app.RemoteProfile = app.REVERIE
+    ) -> None:
+        super().__init__(coordinator, assume_massage_off=profile is app.REVERIE)
+        self.profile = profile
         self.model = replace(
             self.model, comfort_settings=False, routines=False, alarms=False, dashboard_edit=False
         )
@@ -73,15 +112,23 @@ class ReverieRemoteController(ReverieController):
 
     @property
     def execution(self) -> ExecutionCapabilities:
-        return app.EXECUTION
+        return self.profile.execution
 
     @property
     def supports_single_address_pairing(self) -> bool:
         return False
 
     @property
+    def requires_linked_live_readiness(self) -> bool:
+        return self.profile is app.SERTA
+
+    async def async_validate_linked_readiness(self) -> None:
+        self._live()
+        self._check_lift_release()
+
+    @property
     def supports_direct_position_control(self) -> bool:
-        # The app sends uncalibrated target percentages and receives no position.
+        # The app sends target values and receives no position.
         return False
 
     @property
@@ -140,10 +187,17 @@ class ReverieRemoteController(ReverieController):
             raise BedNotConnectedError
         return link
 
-    async def async_on_connect(self, session: ControllerSession) -> None:
+    def _forget_link(self) -> None:
+        if self._link is not None:
+            self._link.disconnected.set_result(None)
         self._link = None
+
+    async def async_on_connect(self, session: ControllerSession) -> None:
+        self._forget_link()
         if (client := session.client) is None or not session.is_current():
             raise BedNotConnectedError
+        if self.profile is app.SERTA and client.address.upper() != self._coordinator.address.upper():
+            raise BedNotConnectedError("bed_missing_service")
         characteristics = [
             char
             for service in client.services
@@ -158,6 +212,9 @@ class ReverieRemoteController(ReverieController):
         if response and "write" not in char.properties:
             raise BedNotConnectedError("bed_missing_service")
         self._link = _Link(session, client, char, response, self._coordinator.connection_generation)
+        if self.profile.initial_light_timer is not None:
+            option = self._coordinator.controller_state.get(LIGHT_TIMER_OPTION)
+            self._link.timer_seconds = app.LIGHT_TIMERS[option or self.profile.initial_light_timer]
         await session.async_start_notify()
 
     async def async_read_device_info(self, session: ControllerSession) -> bool:
@@ -187,7 +244,7 @@ class ReverieRemoteController(ReverieController):
             link.subscribed = False
 
     def on_disconnect(self) -> None:
-        self._link = None
+        self._forget_link()
         super().on_disconnect()
 
     async def _frame(
@@ -201,7 +258,9 @@ class ReverieRemoteController(ReverieController):
         on_write: Callable[[], None] | None = None,
     ) -> None:
         def admit() -> None:
-            if not self._is_current(link):
+            if link.wake is not None:
+                link.wake.check(self, link)
+            elif not self._is_current(link):
                 raise BedNotConnectedError
 
         await self._write_gatt_with_retry(
@@ -299,7 +358,7 @@ class ReverieRemoteController(ReverieController):
 
     async def _move_linear(self, command_bytes: list[int]) -> None:
         self._check_lift_release()
-        await self._gesture(command_bytes[0], 0xFF, self.leased_hold_ms(app.TAP_MS))
+        await self._gesture(command_bytes[0], 0xFF, self.leased_hold_ms(self.profile.tap_ms))
 
     async def _send_stop(self) -> None:
         with bluetooth_errors_translated():
@@ -347,6 +406,9 @@ class ReverieRemoteController(ReverieController):
         return 1
 
     async def set_massage_intensity(self, zone: str, level: int) -> None:
+        await self._set_massage_level(self._live(), zone, level)
+
+    async def _set_massage_level(self, link: _Link, zone: str, level: int) -> None:
         if zone not in ("head", "foot") or not 1 <= level <= 10:
             raise invalid("option_unavailable")
         head = zone == "head"
@@ -354,7 +416,6 @@ class ReverieRemoteController(ReverieController):
         payload = (
             ReverieCommands.massage_head(level) if head else ReverieCommands.massage_foot(level)
         )
-        link = self._live()
         with self.sent_state(key(level), is_current=lambda: self._is_current(link)):
             await self._frame(link, codec.frame(payload))
 
@@ -373,6 +434,12 @@ class ReverieRemoteController(ReverieController):
     @property
     def supports_massage_mode_step_control(self) -> bool:
         return False
+
+    async def massage_mode_step(self) -> None:
+        if self.profile is app.SERTA:
+            # Only the two explicit stop-then-wave sequences exist in this app.
+            raise NotImplementedError
+        await super().massage_mode_step()
 
     @property
     def controller_select_specs(self) -> tuple[ControllerSelectSpec, ...]:
@@ -438,7 +505,7 @@ class ReverieRemoteController(ReverieController):
         link = self._live()
         with self.sent_state(LIGHT_LEVEL(level), is_current=lambda: self._is_current(link)):
             await self._frame(link, codec.nightlight_brightness(level))
-        # Preserve an unknown receiver timer. Replay an explicitly set timer on this link.
+        # Serta applies the timer on every change. Reverie leaves an unknown timer alone.
         if link.timer_seconds is not None:
             await self._frame(link, codec.nightlight_timeout(link.timer_seconds))
 
@@ -455,7 +522,7 @@ class ReverieRemoteController(ReverieController):
                 lambda ctrl, value: require_controller(ctrl, ReverieRemoteController)._set_target(
                     BACK_TARGET, 0x51, value
                 ),
-                native_unit_of_measurement="%",
+                native_unit_of_measurement=self.profile.target_unit,
                 assumed_state=True,
             ),
             ControllerNumberSpec(
@@ -468,7 +535,7 @@ class ReverieRemoteController(ReverieController):
                 lambda ctrl, value: require_controller(ctrl, ReverieRemoteController)._set_target(
                     LEGS_TARGET, 0x52, value
                 ),
-                native_unit_of_measurement="%",
+                native_unit_of_measurement=self.profile.target_unit,
                 assumed_state=True,
             ),
         )
@@ -481,6 +548,54 @@ class ReverieRemoteController(ReverieController):
         link = self._live()
         with self.sent_state(key(target), is_current=lambda: self._is_current(link)):
             await self._frame(link, codec.frame((opcode, target)))
+
+    async def run_wake_up(
+        self,
+        *,
+        wake: SertaWakeUp | None = None,
+        head_massage: int | None = None,
+        foot_massage: int | None = None,
+        head_target: int | None = None,
+        foot_target: int | None = None,
+        auto_off_seconds: int | None = None,
+    ) -> None:
+        """Run only the enabled bed stages of a Serta alarm on the starting link."""
+        if self.profile is not app.SERTA:
+            raise self.not_supported("serta_wake_up")
+        massage = head_massage is not None or foot_massage is not None
+        lift = head_target is not None or foot_target is not None
+        if not (massage or lift):
+            return
+        self._check_lift_release()
+        link = self._live()
+        sequence = wake or SertaWakeUp()
+        cancel = self._coordinator.cancel_command
+
+        async def wait(seconds: int) -> None:
+            await sequence.wait(link, seconds, cancel)
+            sequence.check(self, link)
+
+        sequence.check(self, link)
+        link.wake = sequence
+        try:
+            if head_massage is not None:
+                await self._set_massage_level(link, "head", head_massage)
+            if foot_massage is not None:
+                await self._set_massage_level(link, "foot", foot_massage)
+            if massage and lift:
+                await wait(app.SERTA_MASSAGE_TO_LIFT_SECONDS)
+            if head_target is not None:
+                await self._set_target(BACK_TARGET, 0x51, head_target)
+            if foot_target is not None:
+                if head_target is not None:
+                    await wait(app.SERTA_HEAD_TO_FOOT_SECONDS)
+                await self._set_target(LEGS_TARGET, 0x52, foot_target)
+            if auto_off_seconds is not None:
+                await wait(auto_off_seconds)
+                await self._flat_massage_off()
+            sequence.check(self, link)
+        finally:
+            link.wake = None
 
     @property
     def controller_button_specs(self) -> tuple[ControllerButtonSpec, ...]:
