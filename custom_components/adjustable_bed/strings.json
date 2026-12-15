@@ -17394,6 +17394,12 @@
     "music_mode_write_size": {
       "message": "The current Bluetooth connection cannot send a sound mode in a single write."
     },
+    "lowrider_receiver": {
+      "message": "Select a named Bluetooth device with a writable LowRider control channel."
+    },
+    "lowrider_flat_busy": {
+      "message": "Wait for the previous LowRider preset timer to finish before choosing Flat."
+    },
     "luna_receiver": {
       "message": "The selected Luna route did not find a writable characteristic on this receiver."
     },

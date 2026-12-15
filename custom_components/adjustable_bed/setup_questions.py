@@ -139,6 +139,7 @@ from .const import (
     BED_TYPE_LOGICDATA,
     BED_TYPE_LOGICDATA_AIR_PUMP,
     BED_TYPE_LOGICDATA_APP,
+    BED_TYPE_LOWRIDER,
     BED_TYPE_LP_COMFORT,
     BED_TYPE_LUFFABENZPRO3,
     BED_TYPE_LUNA,
@@ -422,6 +423,7 @@ from .profiles import (
     dauphin,
     dewert_smart_remote,
     emons,
+    lowrider,
     lp_control,
     luna,
     moteck_tba3,
@@ -6323,6 +6325,16 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
         )
         for bed_type, app in okin_gateway_apps.PROFILES.items()
     },
+    BED_TYPE_LOWRIDER: SetupProfile(
+        owns={
+            CONF_MOTOR_COUNT: 2,
+            CONF_HAS_MASSAGE: True,
+            CONF_DISABLE_ANGLE_SENSING: True,
+            CONF_MOTOR_PULSE_COUNT: 1,
+            CONF_MOTOR_PULSE_DELAY_MS: lowrider.TAP_MS,
+            CONF_PROTOCOL_VARIANT: "auto",
+        },
+    ),
     BED_TYPE_LUNA: SetupProfile(
         owns={
             CONF_MOTOR_COUNT: 2,

@@ -79,6 +79,15 @@ The standalone `svane` bed type builds its JMC400 route and both of its routes'
 lamp frames through `codec/jmc.py`, from the Svane Remote profile; its default
 route writes LinonPI frames, so its controller is not a profile over the codec.
 
+## Customatic LowRider
+
+[LowRider](../beds/lowrider.md) uses five binary bytes with an `AB 01 01`
+prefix, a single action and a `BA` terminator. The other Customatic profiles
+use Okin N-frame, whose header and trailer cannot encode these literals.
+No existing encoder produced the [LowRider vectors](../../tests/lowrider_vectors.py).
+The new codec owns this envelope. Its profile pairs each press with its release
+and carries the local Flat timers and massage levels.
+
 ## Snore Monitor BED records
 
 Snore Monitor 2.3.8's literals require `codec/onlysnore.py`.
