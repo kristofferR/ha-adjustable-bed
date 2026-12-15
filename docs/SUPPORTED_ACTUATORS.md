@@ -44,7 +44,7 @@ Devices & services > Adjustable Bed** and choose **Reconfigure**.
 | CheersSleep | [CheersSleep](beds/cheerssleep.md) |
 | Costco | [Keeson](beds/keeson.md) |
 | Cosyworld | [OCTO Smart Control](beds/octo.md#cosyworld-smart-control) |
-| Customatic | [Customatic](beds/okin-nframe.md#customatic-family), [Independence (Customatic Demo)](beds/okin-nframe.md#independence-customatic-demo) |
+| Customatic | [Customatic](beds/okin-nframe.md#customatic-family), [Independence (Customatic Demo)](beds/okin-nframe.md#independence-customatic-demo), [LowRider](beds/lowrider.md) |
 | CVB | [Okin](beds/okin-nframe.md) |
 | DAUPHIN / FJORA | [DAUPHIN SMART CONTROL](beds/dauphin.md) (FJORA, FJORA CONFORT, FJORA SIGNATURE, FJORA DUO) |
 | Dawn House | [Aging in Place / Dawn House](beds/keeson.md#aging-in-place--dawn-house) |

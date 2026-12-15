@@ -126,6 +126,7 @@ open its guide. Each guide says whether the bed has been tested.
 | [Linak](docs/beds/linak.md) | AA Control My Bed, [AR Connect](docs/beds/linak.md#ar-connect), Bed Connect, Bed Control, Carpe Diem Beds, [iloom bed control](docs/beds/linak.md#iloom-bed-control), Performance Series, Tempur Relax Control | AR Connect, Bedre Nætter, Carpe Diem Beds, Jensen, Tempur-Pedic |
 | [Linx](docs/beds/linx.md) | Linx | Linx |
 | [LOGICDATA](docs/beds/logicdata.md) | [MOTIONrelax](docs/beds/jiecang.md#motionrelax-phone-and-tablet), [SILVERmotion](docs/beds/silvermotion.md), SimplicityFrame, [Sleep Smart Air Mattress](docs/beds/logicdata-sleep-smart.md) | LOGICDATA, SILVERmotion, Sleep Smart |
+| [LowRider](docs/beds/lowrider.md) | LowRider | Customatic |
 | [Luna](docs/beds/luna.md) | 智眠Luna | Luna, Yuanfang |
 | [M Line / Sinca Comfort Bed / meise.motion](docs/beds/mline.md) | M Line, [meise.motion](docs/beds/mline.md#meisemotion), [Sinca Comfort Bed / The Comfort Bed App](docs/beds/mline.md#sinca-comfort-bed) | M Line, meise.motion, OKIN, Sinca |
 | [M3 Ambient](docs/beds/ambient.md) | M3 Ambient | M3 Ambient |

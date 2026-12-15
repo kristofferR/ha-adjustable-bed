@@ -94,6 +94,7 @@ from .const import (
     BED_TYPE_LIMOSS,
     BED_TYPE_LIMOSS_REMOTE,
     BED_TYPE_LINAK,
+    BED_TYPE_LOWRIDER,
     BED_TYPE_MALOUF_LEGACY_OKIN,
     BED_TYPE_MALOUF_NEW_OKIN,
     BED_TYPE_MATTRESS1ST,
@@ -2053,7 +2054,7 @@ class AdjustableBedCoordinator(
 
     def has_active_sequential_release(self) -> bool:
         """Keep a submitted release eligible for paired STOP after link loss."""
-        if self._bed_type != BED_TYPE_CHEERS_SMART_BED:
+        if self._bed_type not in (BED_TYPE_CHEERS_SMART_BED, BED_TYPE_LOWRIDER):
             return self.has_active_dr_oz_release()
         active = self.command_scheduler.active
         return (
