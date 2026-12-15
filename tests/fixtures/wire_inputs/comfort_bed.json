@@ -5,6 +5,7 @@
   },
   "scenarios": {
     "comfort_bed": {"bed_type": "comfort_bed", "layout_id": "comfort_bed:n1", "startup": ["async_discover_capabilities", "async_on_connect", "async_after_connect"]},
-    "comfort_bed:w1": {"bed_type": "comfort_bed", "layout_id": "comfort_bed:w1", "startup": ["async_discover_capabilities", "async_on_connect", "async_after_connect"]}
+    "comfort_bed:w1": {"bed_type": "comfort_bed", "layout_id": "comfort_bed:w1", "startup": ["async_discover_capabilities", "async_on_connect", "async_after_connect"]},
+    "comfort_bed:w1:right": {"bed_type": "comfort_bed", "layout_id": "comfort_bed:w1", "restored_state": {"side": "right"}, "properties": ["write"], "property_target": "d44bc439-abfd-45a2-b575-925416129600", "environment": {"reconnect_on_disconnect": true}, "receiver_options": {"drop_motion": true, "passive_status": true}, "startup": ["async_discover_capabilities", "async_on_connect", "async_after_connect"]}
   }
 }

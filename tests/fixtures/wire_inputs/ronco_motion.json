@@ -7,7 +7,7 @@
     "ronco_motion:4": {"services": {"0000fff0-0000-1000-8000-00805f9b34fb": ["0000fff2-0000-1000-8000-00805f9b34fb", "0000fff1-0000-1000-8000-00805f9b34fb"]}, "properties": {"0000fff2-0000-1000-8000-00805f9b34fb": ["write"], "0000fff1-0000-1000-8000-00805f9b34fb": ["notify"]}}
   },
   "scenarios": {
-    "ronco_motion": {"bed_type": "ronco_motion", "protocol_variant": "economy", "layout_id": "ronco_motion:0", "startup": ["async_discover_capabilities", "async_on_connect", "async_after_connect"]},
+    "ronco_motion": {"bed_type": "ronco_motion", "environment": {"reconnect_on_disconnect": true}, "receiver_options": {"parser_examples": true, "drop_motion": true}, "protocol_variant": "economy", "layout_id": "ronco_motion:0", "startup": ["async_discover_capabilities", "async_on_connect", "async_after_connect"]},
     "ronco_motion:economy:0": {"bed_type": "ronco_motion", "protocol_variant": "economy", "layout_id": "ronco_motion:0", "startup": ["async_discover_capabilities", "async_on_connect", "async_after_connect"]},
     "ronco_motion:economy:1": {"bed_type": "ronco_motion", "protocol_variant": "economy", "layout_id": "ronco_motion:1", "startup": ["async_discover_capabilities", "async_on_connect", "async_after_connect"]},
     "ronco_motion:economy:2": {"bed_type": "ronco_motion", "protocol_variant": "economy", "layout_id": "ronco_motion:2", "startup": ["async_discover_capabilities", "async_on_connect", "async_after_connect"]},
