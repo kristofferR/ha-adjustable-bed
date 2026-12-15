@@ -1,5 +1,6 @@
 """GM Bed Control 3.0.0 screen gates, ordered writer, cancellation and gestures."""
 
+import asyncio
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock, patch
 
@@ -8,6 +9,7 @@ from homeassistant.const import CONF_NAME
 from homeassistant.exceptions import ServiceValidationError
 
 from custom_components.adjustable_bed import config_flow
+from custom_components.adjustable_bed.beds.richmat_legacy import controller as single_byte
 from custom_components.adjustable_bed.beds.richmat_legacy import gmcontrol as bed
 from custom_components.adjustable_bed.beds.richmat_legacy.protocol import packet
 from custom_components.adjustable_bed.config_flow import AdjustableBedConfigFlow
@@ -173,6 +175,40 @@ async def test_verification_uses_same_index_without_startup_commands(hass, monke
     client.disconnect.assert_awaited_once()
 
 
+async def test_setup_keeps_a_writer_rejection_until_a_successful_retry(hass, monkeypatch):
+    flow = AdjustableBedConfigFlow()
+    flow.hass, flow.context = hass, {}
+    monkeypatch.setattr(flow, "_verification_possible", lambda: True)
+    monkeypatch.setattr(
+        "bleak_retry_connector.establish_connection",
+        AsyncMock(
+            side_effect=[client_with_writer("notify"), TimeoutError(), client_with_writer("write")]
+        ),
+    )
+    monkeypatch.setattr(config_flow, "discover_services", AsyncMock(return_value=True))
+    data = {
+        "address": "AA:11:22:33:44:55",
+        "name": "Bed",
+        "bed_type": "gmcontrol",
+        "protocol_variant": "MLRM",
+    }
+    with _patch_gate("hci0", -55):
+        progress = await flow._finish_with_verify(data, "Bed")
+        for attempt in range(3):
+            assert progress["progress_task"] is not None
+            await progress["progress_task"]
+            await flow.async_step_setup_progress()
+            await flow.async_step_verify_connection()
+            result = await flow.async_step_verify_connection({"action": "finish"})
+            if attempt == 2:
+                assert result["type"] == "create_entry"
+            else:
+                assert result["step_id"] == "verify_connection"
+                selector = next(iter(result["data_schema"].schema.values()))
+                assert selector.config["options"] == ["retry", "change_app"]
+                progress = await flow.async_step_verify_connection({"action": "retry"})
+
+
 async def connected(code):
     coordinator = _FactoryCoordinator()
     coordinator.record_command_trace = MagicMock()
@@ -180,8 +216,90 @@ async def connected(code):
     controller = coordinator.controller = await create_controller(
         coordinator, "gmcontrol", code, client
     )
-    await controller.start_notify()
+    await controller.async_on_connect(coordinator)
     return coordinator, controller, client
+
+
+async def test_diagnostic_notification_cycle_keeps_connection_writer():
+    _, ctrl, client = await connected("A2RM")
+    link = ctrl._live()
+    await ctrl.stop_notify()
+    assert ctrl._live() is link
+    await ctrl.start_notify()
+    assert ctrl._live() is link
+    await ctrl.stop_all()
+    assert client.write_gatt_char.await_args.args[1] == b"n"
+    ctrl.on_disconnect()
+    with pytest.raises(ConnectionError):
+        await ctrl.stop_all()
+
+
+@pytest.mark.parametrize("disconnect", [True, False])
+async def test_finite_hold_releases_at_deadline_or_reports_lost_link(monkeypatch, disconnect):
+    _, ctrl, client = await connected("A2RM")
+    now = 0.0
+    writes = []
+
+    async def write(_writer, data, **_kwargs):
+        nonlocal now
+        writes.append((round(now * 1000), data))
+        now += 0.007
+
+    async def pause(seconds, cancel):
+        nonlocal now
+        now += seconds
+        if disconnect and len(writes) == 2:
+            client.is_connected = False
+        return cancel.is_set()
+
+    client.write_gatt_char.side_effect = write
+    monkeypatch.setattr(bed, "monotonic", lambda: now)
+    monkeypatch.setattr(single_byte, "monotonic", lambda: now)
+    monkeypatch.setattr(bed, "_pause", pause)
+    if disconnect:
+        with pytest.raises(ConnectionError):
+            await ctrl.hold_control("back_up", 150)
+    else:
+        await ctrl.hold_control("back_up", 150)
+        assert writes.pop() == (150, b"n")
+    assert [at for at, _ in writes] == [0, 107]
+
+
+async def test_expired_hold_releases_after_prefix_without_starting_motion(monkeypatch):
+    _, ctrl, client = await connected("THRM")
+    now = 0.0
+    writes = []
+
+    async def write(_writer, data, **_kwargs):
+        nonlocal now
+        writes.append((round(now * 1000), data))
+        now += 0.2
+
+    monkeypatch.setattr(bed, "monotonic", lambda: now)
+    monkeypatch.setattr(single_byte, "monotonic", lambda: now)
+    client.write_gatt_char.side_effect = write
+    await ctrl.hold_control("back_up", 150)
+    assert writes == [(0, b"m"), (200, b"n")]
+
+
+async def test_cancellation_during_release_still_delays_next_worker(monkeypatch):
+    _, ctrl, client = await connected("A2RM")
+    started, finish = asyncio.Event(), asyncio.Event()
+
+    async def write(_writer, data, **_kwargs):
+        assert data == b"n"
+        started.set()
+        await finish.wait()
+
+    monkeypatch.setattr(bed, "monotonic", lambda: 1.0)
+    client.write_gatt_char.side_effect = write
+    task = asyncio.create_task(ctrl.stop_all())
+    await started.wait()
+    task.cancel()
+    finish.set()
+    with pytest.raises(asyncio.CancelledError):
+        await task
+    assert ctrl._live().epochs["worker"] == pytest.approx(1.1)
 
 
 @pytest.mark.parametrize("replace_link", [True, False])
@@ -194,7 +312,7 @@ async def test_cancel_during_prefix_never_starts_motion_or_migrates_release(repl
             owner.cancel_command.set()
             if replace_link:
                 owner.client = client_with_writer("write")
-                await ctrl.start_notify()
+                await ctrl.async_on_connect(owner)
 
     client.write_gatt_char.side_effect = cancel
     if replace_link:

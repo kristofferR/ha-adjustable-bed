@@ -60,9 +60,11 @@ class Receiver:
 
 
 def build(route: Route) -> Recipe | None:
-    code = route.variant
+    code = route.variant if route.variant not in (None, "auto") else route.entry_data.get("protocol_variant")
+    if not isinstance(code, str) or code not in _VECTORS["screens"]:
+        return None
     services = list(route.layout.get("services", {}).values())
-    if not code or code not in _VECTORS["screens"] or len(services) < 3 or len(services[2]) < 2:
+    if len(services) < 3 or len(services[2]) < 2:
         return None
     writer = services[2][1]
     if not {"write", "write-without-response"}.intersection(gatt_properties(route.layout, writer)):

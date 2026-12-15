@@ -14193,8 +14193,10 @@ Based on MLILY Supreme 1.3.1 (5).
 Choose **Germany Motions GM Bed Control (3.0.0)**. The similarly named
 **GM Control** app uses a different protocol. Under **Bed model or remote**,
 choose the four characters at the start of the bed's original Bluetooth
-name. An exact match suggests the screen. Check the last character carefully,
-especially for **B6RM** and **B6RU**. A name alone cannot identify this app.
+name. A name starting with a screen code such as `MLRM` makes this app a
+low-confidence discovery candidate. Other apps share these names. An exact
+prefix match suggests the screen once you choose the app. Check the last
+character carefully, especially for **B6RM** and **B6RU**.
 
 The app uses the UUID of the third discovered service to look up that service,
 then writes to its second characteristic. Both UUIDs come from the live bed.
@@ -14211,9 +14213,9 @@ Use the other movement buttons for a tap or hold. Arrows, repeated symbols and
 combined controls keep their screen labels. The numbers distinguish repeated
 symbols in screen order. They do not identify motors. Massage timers offer
 only that screen's durations and show the last request as assumed state.
-The separate massage symbol on **UARM** and
-**V7RM** has no known press value and is unavailable. Stop sends the known
-release on both.
+On **UARM** and **V7RM** the app submits an empty value when you press the
+separate massage symbol. Home Assistant omits those empty writes. Stop
+sends the release on both screens.
 
 - **GVRM** shows head and leg choices separately. **U3RM** sends the indicated
   selection before a shared up or down command.
@@ -14221,8 +14223,9 @@ release on both.
   after connecting starts the sequence again. A press cannot tell you the
   actual light state.
 - For a key with two gestures, use its normal button for a tap and confirm
-  **Save** or **Long press** for the other gesture. On **T1RM**, Save combines
-  the local Set choice with the selected memory key.
+  **Save** or **Long press** for the other gesture. On **T1RM**, confirm
+  **Save memory** for the desired slot. This combines the app's local Set
+  action with the memory key in one button.
 
 The table shows individual writes in order, including release. Each slash
 separates two writes. For movement, only the direction byte repeats. A selector
@@ -14507,11 +14510,13 @@ The worker sleeps 100 ms after each iteration, including release. Stop can
 interrupt this wait. A tap admits one batch. A held
 direction repeats until release, cancellation or lease expiry. A leading
 `6D` is sent once per gesture. The separate release is `6E`. A short memory
-gesture sends three recall writes and release. For a long gesture the worker
-counts through 30 before sending the other value three times. Release then
-skips recall. Stopping during the wait cancels the operation.
+gesture sends three recall writes and release. For a mode 4 key, a long
+gesture switches to mode 3. The worker counts through 30 before sending
+the other value three times. Release then skips recall. Stopping during
+the wait cancels the operation.
 
-On T1RM the local Set action can enable a second 100 ms timer. It shares
+T1RM memory saves use mode 5 and skip the 30-count wait. The local Set
+action can enable a second 100 ms timer. It shares
 one pending request with the worker. A memory batch consumed by that timer
 has four writes instead of three. Each write has a five-second completion
 timeout. A disconnected session cannot send its release on a new connection.

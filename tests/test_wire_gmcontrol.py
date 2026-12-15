@@ -5,12 +5,23 @@ from collections import defaultdict
 import pytest
 
 from scripts import wire_contract, wire_store
+from scripts.wire_beds import Route
+from scripts.wire_beds.richmat_legacy import build
+from scripts.wire_inputs import case as wire_case
 from tests.gmcontrol_vectors import EVENTS, SCREENS, sid
 
 
 @pytest.fixture(scope="module")
 def snapshot() -> dict:
     return wire_store.load(family="richmat_legacy")
+
+
+@pytest.mark.parametrize("variant", [None, "auto"])
+def test_wire_receiver_uses_the_stored_screen(variant):
+    name = sid("A7RM")
+    _, layout = wire_case(name)
+    route = Route("gmcontrol", variant, name, layout, {"protocol_variant": "A7RM"})
+    assert build(route) is not None
 
 
 def test_all_bindings_have_a_wire_or_release_route():
@@ -78,13 +89,15 @@ def test_each_remote_gesture(snapshot, code, instant):
     assert {name for name in writes if name.startswith("button:")} == buttons
 
 
-def test_prefix_is_once_per_hold_and_sleep_follows_the_last_write(snapshot):
+@pytest.mark.parametrize(("command", "direction"), [("hold_back_up", b"4"), ("hold_foot_down", b"A")])
+def test_prefix_is_once_per_hold_and_sleep_follows_the_last_write(snapshot, command, direction):
     stream = wire_contract.timeline(
         snapshot["scenarios"][sid("THRM")], snapshot["chars"], 0, write_ms=7
     )
-    held = [op for op in stream.operations if op.command == "hold_back_up"]
-    assert b"".join(op.payload for op in held) == b"m" + b"4" * 10 + b"n"
+    held = [op for op in stream.operations if op.command == command]
+    assert b"".join(op.payload for op in held) == b"m" + direction * 10 + b"n"
     assert held[1].at_ms - held[0].at_ms == 7
+    assert held[-1].at_ms - held[0].at_ms == 1000
     assert {b.at_ms - a.at_ms for a, b in zip(held[1:-2], held[2:-1], strict=True)} == {107}
 
 

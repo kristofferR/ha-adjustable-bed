@@ -4861,6 +4861,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
         self._verify_form_shown: bool = False
         self._axis_receiver_errors: dict[str, str] = {}
         self._easyctrl_disproved_addresses: set[str] = set()
+        self._gmcontrol_disproved_addresses: set[str] = set()
         self._ortho_falcon_disproved_addresses: set[str] = set()
         self._octo_pin_form_shown: bool = False
         # The result step whose guided-change check failed; the failure form
@@ -8504,6 +8505,10 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             and isinstance(address, str)
             and address.upper() in self._easyctrl_disproved_addresses
         ) or (
+            bed_type == BED_TYPE_GMCONTROL
+            and isinstance(address, str)
+            and address.upper() in self._gmcontrol_disproved_addresses
+        ) or (
             entry_data.get(CONF_BED_TYPE) in ORTHO_APP_BED_TYPES
             and isinstance(address, str)
             and address.upper() in self._ortho_falcon_disproved_addresses
@@ -11416,6 +11421,16 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             # A transient failure on retry cannot undo a live rejection.
             axis_error = self._axis_receiver_errors.get(axis_address)
             axis_unverified = self._axis_requires_verification(self._pending_entry) and not axis_verified
+        if self._pending_entry.get(CONF_BED_TYPE) == BED_TYPE_GMCONTROL and isinstance(address, str):
+            address = address.upper()
+            if report.gmcontrol_writer_valid is False:
+                self._gmcontrol_disproved_addresses.add(address)
+            elif report.gmcontrol_writer_valid is True:
+                self._gmcontrol_disproved_addresses.discard(address)
+            elif address in self._gmcontrol_disproved_addresses:
+                # A timeout cannot turn an incompatible writer into a valid one.
+                report.gmcontrol_writer_valid = False
+
         if self._pending_entry.get(CONF_BED_TYPE) == BED_TYPE_EASYCTRL and isinstance(address, str):
             address = address.upper()
             if report.easyctrl_transport_valid is False:

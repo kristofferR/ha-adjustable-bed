@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import asyncio
-from collections.abc import Callable
 from functools import partial
 from time import monotonic
 from typing import TYPE_CHECKING
@@ -74,11 +73,8 @@ class GMControlController(SingleByteController[Screen]):
         return self._link.write.uuid if self._link else ""
 
     async def async_on_connect(self, session: ControllerSession) -> None:
-        await self.start_notify()
-
-    async def start_notify(self, callback: Callable[[str, float], None] | None = None) -> None:
         self.on_disconnect()
-        client = self.client
+        client = session.client
         if client is None or not client.is_connected:
             raise BedNotConnectedError
         writer = select_writer(client)
@@ -216,7 +212,7 @@ class GMControlController(SingleByteController[Screen]):
         return unique_buttons(buttons)
 
     async def press(
-        self, control: Control, *, save: bool = False, duration_ms: int = PERIOD_MS
+        self, control: Control, *, save: bool = False, duration_ms: int = 0
     ) -> None:
         """Serialize a full gesture, including any U3 choice, on the starting link."""
         link = self._live()
@@ -232,7 +228,7 @@ class GMControlController(SingleByteController[Screen]):
         cancel: asyncio.Event,
         *,
         save: bool = False,
-        duration_ms: int = PERIOD_MS,
+        duration_ms: int = 0,
     ) -> None:
         if cancel.is_set():
             note_frame_skipped()
@@ -269,9 +265,10 @@ class GMControlController(SingleByteController[Screen]):
                     if await _pause(period, cancel):
                         note_frame_skipped()
                         return
-            deadline = (
-                monotonic() + self.leased_hold_ms(duration_ms) / 1000 if control.move else None
-            )
+            # A tap runs one worker iteration. Only an explicit or leased hold
+            # has a deadline that can shorten the last sleep.
+            hold_ms = self.leased_hold_ms(duration_ms) if control.move else 0
+            deadline = monotonic() + hold_ms / 1000 if hold_ms else None
             armed = True
             while True:
                 writes = batch(
@@ -280,27 +277,35 @@ class GMControlController(SingleByteController[Screen]):
                 for literal in writes:
                     if literal == RELEASE and mode == 4:
                         break  # the unconditional release below also covers cancellation
-                    # Admit the whole first iteration even if the prefix takes
-                    # longer than a tap. STOP still interrupts between writes.
-                    if not await self._send(link, literal, cancel, None if armed else deadline):
+                    # A slow prefix can consume the entire hold.
+                    if not await self._send(link, literal, cancel, deadline):
                         return
                 if control.alternate:
                     link.state.led ^= 1
                 if mode == 4:
-                    return
+                    break
                 if deadline is None:
                     await _pause(period, cancel)
-                    return
+                    break
                 armed = False
+                remaining = deadline - monotonic()
+                if remaining <= period:
+                    if remaining > 0:
+                        await _pause(remaining, cancel)
+                    break
                 if await _pause(period, cancel) or monotonic() >= deadline:
-                    return
+                    break
+            self._live(link)
         finally:
             if self._link is link and self.client is link.client and link.client.is_connected:
                 await self._release(link)
 
     async def _release(self, link: Link) -> None:
-        await self._send(link, RELEASE, asyncio.Event())
-        link.epochs["worker"] = monotonic() + PERIOD_MS / 1000
+        try:
+            await self._send(link, RELEASE, asyncio.Event())
+        finally:
+            # _send drains an in-flight write before propagating cancellation.
+            link.epochs["worker"] = monotonic() + PERIOD_MS / 1000
 
     async def stop_all(self) -> None:
         # STOP preempts a sleeping worker.

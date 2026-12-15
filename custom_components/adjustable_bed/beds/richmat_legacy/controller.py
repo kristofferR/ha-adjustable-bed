@@ -241,9 +241,6 @@ class SingleByteController[P: ExecutionProfile](ProfileExecution[P], BedControll
     async def async_read_device_info(self, session: ControllerSession) -> bool:
         return True
 
-    async def stop_notify(self) -> None:
-        self.on_disconnect()
-
     def on_disconnect(self) -> None:
         self._link = None
 
@@ -389,6 +386,9 @@ class RichmatLegacyController(SingleByteController[LegacyProfile]):
                 await self._send(self._live(), literal, asyncio.Event())
             except (BleakError, ConnectionError, TimeoutError, OSError):
                 _LOGGER.debug("Unable to send the screen-entry marker", exc_info=True)
+
+    async def stop_notify(self) -> None:
+        self.on_disconnect()
 
     async def start_notify(self, callback: Callable[[str, float], None] | None = None) -> None:
         self.on_disconnect()
