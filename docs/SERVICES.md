@@ -1430,7 +1430,8 @@ TE00 uses `adjustable_bed.gmmotors_302_recording`. Supply `device_id` and
    recorded duration or gap counts from zero, so zero runs for one tick.
 3. Send `finish` with an optional final `gap`.
 4. Send `play` with a limit of 1 to 30 seconds in `duration`. The sequence
-   loops within that limit. `pause` preserves the next step and `stop` rewinds.
+   loops within that limit. `pause` saves the time left in the current step.
+   The next `play` resumes there. `stop` rewinds the sequence.
    Use `clear` with `confirmed: true` to erase the sequence.
 
 ## GM Control

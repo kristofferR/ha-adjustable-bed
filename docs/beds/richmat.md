@@ -28625,8 +28625,8 @@ commands. Each duration and intervening stop lasts the entered number of
 one-second ticks plus one. Each tick selects a command for the faster hold
 loop. At the end the previous command stays selected until the next pass
 starts 100 ms later. Each playback request has a time limit and releases the
-bed on exit. Pause keeps the cursor and Stop rewinds it. Clear erases the
-recording. Recording Flat adds a step to the list.
+bed on exit. Pause keeps the time left in the current tick. Stop rewinds
+the sequence. Clear erases the recording. Recording Flat adds a step to the list.
 
 #### Notifications
 

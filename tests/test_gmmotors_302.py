@@ -342,6 +342,35 @@ async def test_deadline_does_not_accumulate_ble_latency(model):
         assert frames(client) == ["24"] * 4 + ["6e"]
 
 
+@pytest.mark.parametrize("duration", [0, 1])
+async def test_te00_resume_finishes_the_interrupted_tick(duration):
+    ctrl, client, coordinator, _ = await bed("TE00")
+    await ctrl.recording("record")
+    await ctrl.recording("head_up", duration)
+    await ctrl.recording("finish")
+    frames(client)
+    with virtual_clock():
+        asyncio.get_running_loop().call_later(0.1, coordinator.cancel_command.set)
+        await ctrl.recording("play", 3)
+        assert frames(client) == ["24", "6e"]
+
+    resumed, client, _, _ = await bed("TE00")
+    resumed.restore_persisted_app_state(ctrl.persisted_app_state)
+    with virtual_clock() as clock:
+        writes = []
+
+        async def observe(_characteristic, data, **kwargs):
+            writes.append((clock.now, data))
+
+        client.write_gatt_char.side_effect = observe
+        await resumed.recording("play", duration + 1)
+        assert writes[0] == (0, b"$")
+        first_stop = next(at for at, data in writes if data == b"n")
+        assert first_stop == pytest.approx(duration + 0.9)
+        assert writes[-1][0] == pytest.approx(duration + 1)
+        assert writes[-1][1] == b"n"
+
+
 async def test_te00_slow_writes_do_not_shift_later_rows():
     ctrl, client, _, _ = await bed("TE00")
     for operation in ("record", "head_up", "head_down", "finish"):

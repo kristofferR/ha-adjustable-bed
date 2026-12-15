@@ -1731,6 +1731,7 @@ _DECLARED_QUESTION_ROUTES: Final = frozenset(
         "superior_sleep",
         "meisemobell",
         BED_TYPE_GMMOTOR,
+        BED_TYPE_GMMOTORS_302,
         BED_TYPE_MOTOMOTION,
         "bedgear",
         "l2motion",

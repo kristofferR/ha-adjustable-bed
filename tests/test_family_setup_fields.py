@@ -489,6 +489,23 @@ def _plain_rows() -> list[str]:
     )
 
 
+async def test_gmmotors_manual_setup_saves_the_resolved_layout(hass):
+    """A manual address still needs the app's layout question before final settings."""
+    from custom_components.adjustable_bed.profiles import gmmotors_302 as app
+
+    flow = _new_flow(hass, const.BED_TYPE_GMMOTORS_302)
+    form = await flow.async_step_manual_entry({CONF_ADDRESS: ADDRESS})
+    assert form["step_id"] == "profile_questions"
+    form = await flow.async_step_profile_questions(
+        {const.CONF_PROTOCOL_VARIANT: "QRRM_scan", app.CODE: "mlrm private suffix"}
+    )
+    assert form["step_id"] == "finish_settings"
+    with _finishing(flow), pytest.raises(_Finished) as finished:
+        await flow.async_step_finish_settings(_answers(form))
+    assert finished.value.data[const.CONF_PROTOCOL_VARIANT] == "MLRM"
+    assert app.CODE not in finished.value.data
+
+
 @pytest.mark.parametrize("row", _plain_rows())
 @pytest.mark.parametrize("disable", [None, True], ids=["left", "disabled"])
 async def test_the_final_settings_save_each_beds_angle_sensing(hass, row, disable):

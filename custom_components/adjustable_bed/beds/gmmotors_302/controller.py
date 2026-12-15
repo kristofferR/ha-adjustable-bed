@@ -415,16 +415,25 @@ class GmBedController(Receiver):
             # Only an explicit bounded request runs the looping worker. On pause
             # the cursor survives, but no command runs in the background.
             loop = asyncio.get_running_loop()
-            due = loop.time()
-            end = due + duration
+            start = loop.time()
+            end = start + duration
+            due = start + self._timeline.until_tick
 
             async def pause() -> None:
+                nonlocal due
+                context = current_command_context()
+                cancelled = context.cancellation_started_at if context else None
+                paused = min(end, cancelled if cancelled is not None else loop.time())
+                # A slow write may span ticks. Freeze the cursor when playback stopped.
+                while due < paused - 1e-9:
+                    due += self._timeline.tick()
+                self._timeline.until_tick = round(max(0.0, due - paused), 9)
                 self._coordinator.save_app_state(self)
                 await self._release(link)
 
             async with self.releasing(pause):
-                while not cancel.is_set() and (now := loop.time()) < end:
-                    while due <= now:
+                while not cancel.is_set() and (now := loop.time()) + 1e-9 < end:
+                    while due <= now + 1e-9:
                         due += self._timeline.tick()
                     await self._poll(
                         link, app.frame(self._timeline.token, raw=link.raw), cancel, end

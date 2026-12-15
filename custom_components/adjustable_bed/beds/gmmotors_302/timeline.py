@@ -19,6 +19,7 @@ class Timeline:
     expires: int = 0
     index: int = 0
     remaining: int = 0
+    until_tick: float = 0.0
     token: str = "n"
 
     @property
@@ -31,6 +32,7 @@ class Timeline:
             "expires": self.expires,
             "index": self.index,
             "remaining": self.remaining,
+            "until_tick": self.until_tick,
         }
 
     def restore(self, state: Mapping[str, object]) -> None:
@@ -60,13 +62,18 @@ class Timeline:
             index, remaining = state.get("index"), state.get("remaining")
             if (
                 type(index) is int
-                and 1 <= index <= len(parsed)
+                and 0 <= index <= len(parsed)
                 and type(remaining) is int
-                and 0 <= remaining <= parsed[index - 1][1]
+                and 0 <= remaining <= (parsed[index - 1][1] if index else 0)
             ):
                 self.index = index
                 self.remaining = remaining
+                # Index zero is the wrap interval. Every finished list ends in Stop.
                 self.token = PLAYBACK[parsed[index - 1][0]]
+                delay = state.get("until_tick")
+                limit = 1.0 if index else 0.1
+                if (type(delay) is int or type(delay) is float) and 0 <= delay <= limit:
+                    self.until_tick = delay
 
     def validate(self, operation: str) -> None:
         if self.expires and not self.recording:
@@ -83,6 +90,7 @@ class Timeline:
     def edit(self, operation: str, duration: int, gap: int) -> None:
         if operation in ("record", "clear", "stop"):
             self.index = self.remaining = 0
+            self.until_tick = 0.0
             self.token = "n"
             if operation != "stop":
                 self.rows.clear()

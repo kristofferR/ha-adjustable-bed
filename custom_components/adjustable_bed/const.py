@@ -625,6 +625,7 @@ BED_TYPE_GALAXY: Final = "galaxy"
 BED_TYPE_GOODVIBE: Final = "goodvibe"
 BED_TYPE_MLILY: Final = "mlily"
 BED_TYPE_MAJESTICHOME: Final = "majestichome"
+BED_TYPE_GMMOTORS_302: Final = "gmmotors_302"
 BED_TYPE_OKIMIKI: Final = "okimiki"
 BED_TYPE_FLEXX_LINK: Final = "flexx_link"
 BED_TYPE_FLEXX_MOTION: Final = "flexx_motion"
@@ -781,6 +782,7 @@ BED_TYPE_LUNA: Final = "yuanfang_luna"
 VARIANT_REQUIRED_BED_TYPES: Final = frozenset(
     {
         BED_TYPE_ZINUS,
+        BED_TYPE_GMMOTORS_302,
         BED_TYPE_LUNA,
         BED_TYPE_RICHMAT_THOMAS,
         BED_TYPE_POSH_LAVISH,
@@ -878,7 +880,6 @@ BED_TYPE_HUSH_BASE: Final = "hush_base"
 BED_TYPE_HUSH_SLEEP_MM: Final = "hush_sleep_mm"
 BED_TYPE_HUSH_SLEEP_SXB: Final = "hush_sleep_sxb"
 BED_TYPE_CASPER_BASE: Final = "casper_base"
-BED_TYPE_GMMOTORS_302: Final = "gmmotors_302"
 BED_TYPE_GMMOTOR: Final = "gmmotor"
 BED_TYPE_GMMOTOR_SLEEP_MM: Final = "gmmotor_sleep_mm"
 BED_TYPE_GMMOTOR_SLEEP_SXB: Final = "gmmotor_sleep_sxb"
