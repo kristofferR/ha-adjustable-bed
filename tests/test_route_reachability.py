@@ -322,6 +322,19 @@ def mlily_remote_cases() -> Iterator[Case]:
 
 def smartlife_cases() -> Iterator[Case]:
     """The registration chooses the settings. The receiver chooses the firmness sides."""
+    for variant in ("iobed_remote", "adaptive_sleep", "auto_pilot"):
+        for layout, sides in (("single", "L"), ("dual", "LR")):
+            rows = {"calibrate": b"<INST>", "right relief query": b"<BRR>"}
+            for side in sides:
+                for op in ("RX{}ST", "RX{}ED", "BP{}EN", "BP{}DS", "LG{}"):
+                    key = op.format(side)
+                    rows[key] = f"<{key}>".encode()
+                for command, values in (("CT", range(1, 10)), ("RT", (5, 10, 20, 30))):
+                    for value in values:
+                        key = command + side + str(value).zfill(2 if command == "RT" else 1)
+                        rows[key] = f"<{key}>".encode()
+            route = f"smartlife:{variant}:{layout}"
+            yield Case("smartlife", f"{variant}:{layout}", scenario(route), rows)
     for route, sides in (("smartlife", "LR"), ("smartlife:cow", "LR"), ("smartlife:combined", "C")):
         rows = {"calibrate": b"<INST>", "zones": b"<CZ>", "memories": b"<UZ>"}
         for s in sides:

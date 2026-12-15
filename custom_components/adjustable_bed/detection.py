@@ -513,6 +513,7 @@ from .profiles.smart_base import EASY_REST as EASY_REST_A8RM
 from .profiles.smart_base import EASY_REST_LAYOUTS, receiver_layout
 from .profiles.smart_base import NAME as SMART_BASE_NAME
 from .profiles.smart_sleep import advertisement as smart_sleep_advertisement
+from .profiles.smartlife import MOBILE_APPS as SMARTLIFE_APPS
 from .profiles.sophie import accepts_name as accepts_sophie_name
 from .profiles.vivasleep import accepts_name as vivasleep_accepts_name
 from .profiles.vmatbasic import manufacturer_payload_matches
@@ -1168,6 +1169,7 @@ def is_jensen_linon_name(name: str | None) -> bool:
 # users find them by app name. A bed type's own entry names the app its auto
 # variant selects; see AGENTS.md "Adding a New Bed Type".
 APP_VARIANT_CHOICES: dict[tuple[str, str], str] = {
+    **{(BED_TYPE_SMARTLIFE, key): name for key, name in SMARTLIFE_APPS.items()},
     (BED_TYPE_CHEERS_SMART_BED, cheers_smart_bed_app.STORAGE_101): cheers_smart_bed_app.APP_NAME_101,
     **{(BED_TYPE_LUNA, variant): f"智眠Luna ({label})" for variant, label in LUNA_CHOICES.items()},
     (BED_TYPE_LANGJUE, ALYA_VARIANT): ALYA_LABEL,

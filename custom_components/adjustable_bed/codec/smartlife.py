@@ -1,11 +1,11 @@
-"""KingKoil Smartlife angle-bracket ASCII requests and streamed replies."""
+"""Smartlife family angle-bracket ASCII requests and streamed replies."""
 
 from __future__ import annotations
 
 import re
 from collections.abc import Iterator
 from dataclasses import dataclass, field
-from datetime import date, datetime, time
+from datetime import date, datetime, time, timedelta
 from typing import Final, NamedTuple
 
 
@@ -110,14 +110,32 @@ class Alarm:
         )
 
 
+def mobile_delete(index: int) -> Request:
+    if not 1 <= index <= 19:
+        raise ValueError("Invalid alarm index")
+    return Alarm("L", index, False, time(1, 1), (3,)).write(delete=True)
+
+
+def coverage_for(side: str, period: str) -> Request:
+    if side not in ("L", "R") or period not in ("D", "M", "Y"):
+        raise ValueError("Invalid range")
+    return _request("DC" + side + period, "DS" + side + period)
+
+
 def coverage(month: bool) -> Request:
-    period = "M" if month else "D"
-    return _request("DCL" + period, "DSL" + period)
+    return coverage_for("L", "M" if month else "D")
+
+
+def summary_for(side: str, stamp: int) -> Request:
+    text = str(stamp)
+    if side not in ("L", "R") or len(text) not in (4, 6, 8) or not text.isdecimal():
+        raise ValueError("Invalid date")
+    key = side + text[2:].ljust(6, "0")
+    return _request("DG" + key, "DR" + key)
 
 
 def summary(side: str, day: date, month: bool) -> Request:
-    key = side + day.strftime("%y%m00" if month else "%y%m%d")
-    return _request("DG" + key, "DR" + key)
+    return summary_for(side, int(day.strftime("%Y%m" if month else "%Y%m%d")))
 
 
 def turns(side: str, start: date, end: date) -> Request:
@@ -152,9 +170,11 @@ def parse_date(value: str, *, summary: bool = False) -> date:
 
 
 class Stream:
-    """Consume space-stripped fragments through '>'. Discard overlong records whole."""
+    """Consume fragments through '>'. Discard overlong records whole."""
 
-    def __init__(self) -> None:
+    def __init__(self, *, preserve_spaces: bool = False) -> None:
+        self.preserve_spaces = preserve_spaces
+        self.damaged = False
         self.buffer = bytearray()
 
     def feed(self, chunk: bytes) -> Iterator[str]:
@@ -162,9 +182,13 @@ class Stream:
             if byte == 62:
                 raw = bytes(self.buffer)
                 self.buffer.clear()
-                if raw.startswith(b"<") and raw.isascii() and len(raw) <= 64:
-                    yield raw.decode("ascii") + ">"
-            elif byte != 32 and len(self.buffer) <= 64:
+                if not raw.startswith(b"<") or not raw.isascii() or len(raw) > 64:
+                    self.damaged = True
+                    continue
+                if b"<" in raw[1:]:
+                    self.damaged = True
+                yield raw.decode("ascii") + ">"
+            elif (self.preserve_spaces or byte != 32) and len(self.buffer) <= 64:
                 self.buffer.append(byte)
 
 
@@ -275,4 +299,117 @@ def parse(frame: str, *, cow: bool, matched: bool) -> Reading | None:
         return int(frame[5:7])
     if cow and matched and re.fullmatch(r"<DSL[0-9]{12}>", frame):
         return parse_date(frame[4:10]), parse_date(frame[10:16])
+    return None
+
+
+def mobile_signal(request: Request) -> str:
+    """The mobile worker waits for a signal, without comparing sides or dates."""
+    data = request.data
+    if data.startswith(b"<RX"):
+        return "AK" if data.endswith(b"ED>") else "RR"
+    if data.startswith(b"<RT"):
+        return "RS" if data.endswith(b"G0>") else "AK"
+    if data == CALIBRATING.data:
+        return "IN"
+    return {
+        b"CT": "CP",
+        b"VG": "FVVER",
+        b"LG": "LT",
+        b"BR": "BS",
+        b"AG": "AR",
+        b"DC": "DS",
+        b"DG": "DR",
+    }.get(data[1:3], "AK")
+
+
+class MobileReply(NamedTuple):
+    signal: str
+    side: str
+    value: Reading | Alarm | None
+
+
+def _decimal(text: str) -> int:
+    if not re.fullmatch(r"[+-]?[0-9]+", text.strip()):
+        return 0
+    n = int(text)
+    return n if -(1 << 31) <= n < (1 << 31) else 0
+
+
+def _first_key(today: date, unit: str, n: int) -> int:
+    if unit == "D":
+        return int((today - timedelta(days=max(0, n))).strftime("%Y%m%d"))
+    shift = 1 - n if n else 0
+    if unit == "M":
+        y, m = divmod(today.year * 12 + today.month - 1 + shift, 12)
+        return y * 100 + m + 1
+    return today.year + shift if unit == "Y" else 0
+
+
+def complete_mobile_alarm(raw: str) -> bool:
+    """The app displays partial masks. A destructive write needs the full row."""
+    body = raw.partition("\0")[0].translate(str.maketrans("", "", "<> "))
+    return re.fullmatch(r"A[RL][LR][0-9]{2}[01][0-9]{11}", body) is not None
+
+
+def parse_mobile(raw: str, today: date) -> MobileReply | None:
+    """Dispatch on the original bytes. Only text handlers stop at NUL."""
+    if not raw.startswith("<"):
+        return None
+    op = raw[1:3]
+    if raw.startswith("<FVVER") and len(raw) >= 9:
+        return MobileReply("FVVER", "", ".".join(raw[6:9]))
+    if op == "AK":
+        return MobileReply(op, "", True)
+    side = "L" if raw[3:4] == "L" else "R"
+    if op == "CP" and len(raw) >= 6:
+        return MobileReply(op, side, (_decimal(raw[4]), raw[5] == "1"))
+    if op == "RR":
+        status = {"CM": "completed", "AC": "activating", "FN": "finishing", "BS": "busy"}
+        return MobileReply(op, side, status.get(raw[4:6]))
+    text = raw.partition("\0")[0]
+    if op == "BS":
+        return MobileReply(op, side, 2 if text[4:6] == "EN" else 0)
+    if op == "IN":
+        return MobileReply(op, "", text[3:5] == "AC")
+    if op == "RS":
+        return MobileReply(op, side, _decimal(text[4:6]))
+    if op == "QR":
+        fields = [_decimal(v) for v in re.split("[<>,QRL]", text) if v]
+        if len(fields) == 4:
+            return MobileReply(op, "", (fields[0], fields[3], fields[2], fields[1]))
+    body = text.replace("<", "").replace(">", "")
+    if op in ("AR", "AL"):
+        body = body.replace(" ", "")
+        if "<" in raw[1:]:
+            # A missing terminator may have swallowed an occupied slot.
+            return MobileReply("AR", "", None)
+        if body in ("ARS", "ALS", "ARE", "ALE"):
+            return MobileReply("AR", "", body[2])
+        # Never let a malformed slot or side authorize an edit on another sleeper.
+        if not re.fullmatch(r"A[RL][LR][0-9]{7}.*", body):
+            return MobileReply("AR", "", None)
+        index = int(body[3:5])
+        if not 1 <= index <= 19:
+            return MobileReply("AR", "", None)
+        try:
+            at = parse_time(body[6:10])
+        except ValueError:
+            return MobileReply("AR", "", None)
+        days = tuple(i for i, d in enumerate(body[10:17]) if _decimal(d))
+        alarm = Alarm(body[2], index, body[5] != "0", at, days)
+        return MobileReply("AR", alarm.side, alarm)
+    side = "L" if body[2:3] == "L" else "R"
+    if op == "LT":
+        return MobileReply(op, side, time(_decimal(body[3:5]), _decimal(body[5:7])))
+    if op == "DS" and len(body) == 6:
+        return MobileReply(op, side, _first_key(today, body[3], _decimal(body[4:6])))
+    if op == "DR" and len(body) == 17:
+        stamp = _decimal("20" + body[3:9])
+        key = stamp // 10000 if stamp % 10000 == 0 else stamp // 100 if stamp % 100 == 0 else stamp
+        values = tuple(
+            100 if body[i : i + 2] == "FL" else _decimal(body[i : i + 2]) for i in (9, 11, 13, 15)
+        )
+        return MobileReply(op, side, (key, *values))
+    if op == "PR" and len(body) == 18:
+        return MobileReply(op, side, tuple(_decimal(body[i : i + 3]) for i in (3, 7, 11, 15)))
     return None

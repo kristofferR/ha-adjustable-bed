@@ -377,7 +377,10 @@ async def _create_controller_for_bed_type(
         coordinator.entry.data.update({const.CONF_PROTOCOL_VARIANT: variant or "remote", const.CONF_PRODUCT_TYPE: "old_dsp_normal", "ergosportive_controls": list(ergosportive_app.CONTROLS)})
 
     if bed_type == const.BED_TYPE_SMARTLIFE:
-        coordinator.entry.data[const.CONF_PRODUCT_TYPE] = "cow"
+        from custom_components.adjustable_bed.profiles import smartlife
+
+        profile = smartlife.MOBILE.get((variant or "auto", False), smartlife.COW)
+        coordinator.entry.data[const.CONF_PRODUCT_TYPE] = profile.key
     if bed_type == const.BED_TYPE_SMART_ZONE_BED:
         coordinator.entry.data[const.CONF_PRODUCT_TYPE] = "6ZONE"
         return await create_controller(coordinator, bed_type, variant, client, device_name="6ZONE-123")

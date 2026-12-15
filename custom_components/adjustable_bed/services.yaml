@@ -6604,7 +6604,7 @@ smartlife_command:
       required: true
       selector:
         select:
-          options: [alarms, edit, toggle, delete, self_check, day, month, overview, turns, scenario_start, scenario_stop, scenario_level, stop_scenario, stop_and_calibrate]
+          options: [alarms, edit, toggle, delete, self_check, day, month, year, status, save_firmness, overview, turns, scenario_start, scenario_stop, scenario_level, stop_scenario, stop_and_calibrate]
           translation_key: smartlife_action
     mattress_side:
       selector:

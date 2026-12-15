@@ -23,11 +23,13 @@ def _same_alarm(a: wire.Alarm, b: wire.Alarm) -> bool:
     return (a.at, a.days, a.enabled) == (b.at, b.days, b.enabled)
 
 
-def rows(records: dict[int, wire.Alarm], cow: bool) -> list[list[wire.Alarm]]:
+def rows(
+    records: dict[int, wire.Alarm], cow: bool, *, mobile: bool = False
+) -> list[list[wire.Alarm]]:
     """Match the list's left/right fields, including its aliased combined record."""
     result: list[list[wire.Alarm]] = []
     for a in sorted(records.values(), key=lambda a: (a.at, a.side, a.index)):
-        if not cow and a.side == "R":
+        if not cow and not mobile and a.side == "R":
             left = next(
                 (g for g in result if len(g) == 1 and g[0].side == "L" and _same_alarm(g[0], a)),
                 None,
@@ -44,18 +46,26 @@ class SmartlifeRecords(SmartlifeLink):
     def alarm_capability(self) -> AlarmCapability:
         # set_alarm adds a row. Replacing or deleting an existing record requires
         # confirmation and the selected row's current physical side and index.
+        if self.profile.mobile:
+            return AlarmCapability(
+                weekdays=True, mattress_sides=tuple(app.SIDES[s] for s in self.profile.sides)
+            )
         return AlarmCapability(
             weekdays=True, mattress_sides=("left", "right", "both"), time_to_turn_off=True
         )
 
     def validate_alarm(self, alarm: AlarmRequest) -> None:
+        if self.profile.mobile and (
+            not alarm.enabled or alarm.mattress_side not in self.alarm_capability.mattress_sides
+        ):
+            raise invalid("smartlife_alarm")
         if alarm.mattress_side not in SIDES or not alarm.time_provided or alarm.slot_provided:
             raise invalid("smartlife_alarm")
 
     async def active_sides(self, link: Link) -> str:
         if self.profile.cow:
             await self.request(link, wire.MODE)
-        return link.active
+        return self.profile.sides if self.profile.mobile else link.active
 
     async def configure_alarm(self, alarm: AlarmRequest) -> None:
         self.validate_alarm(alarm)
@@ -68,11 +78,11 @@ class SmartlifeRecords(SmartlifeLink):
         occupied = set(records)
         changes = []
         for side in sides:
-            index = (
-                next((i for i in range(1, 6) if i not in occupied), 0)
-                if self.profile.cow
-                else max(occupied, default=0) + 1
-            )
+            if self.profile.mobile or self.profile.cow:
+                limit = 19 if self.profile.mobile else 5
+                index = next((i for i in range(1, limit + 1) if i not in occupied), 0)
+            else:
+                index = max(occupied, default=0) + 1
             if not 1 <= index <= 99 or (self.profile.cow and len(occupied) >= 5):
                 raise invalid("smartlife_alarm")
             occupied.add(index)
@@ -83,7 +93,9 @@ class SmartlifeRecords(SmartlifeLink):
         await self._change(link, records, changes, "add")
 
     async def alarm_list(self) -> JsonObjectType:
-        groups = rows(await self.refresh_list(self.link), self.profile.cow)
+        groups = rows(
+            await self.refresh_list(self.link), self.profile.cow, mobile=self.profile.mobile
+        )
         return {
             "alarms": [
                 {
@@ -94,6 +106,7 @@ class SmartlifeRecords(SmartlifeLink):
                     "weekdays": [WEEKDAYS[d] for d in group[0].days],
                 }
                 for group in groups
+                if group[0].side in self.profile.sides
             ]
         }
 
@@ -108,22 +121,37 @@ class SmartlifeRecords(SmartlifeLink):
         keep_side: str | None = None,
     ) -> None:
         link = self.link
+        if self.profile.mobile and (
+            side not in tuple(self.profile.sides) or keep_side is not None or not 1 <= slot <= 19
+        ):
+            raise invalid("smartlife_alarm")
         if keep_side is not None and action != "edit":
             raise invalid("smartlife_alarm")
         if action == "edit":
             await self.active_sides(link)
         records = await self.refresh_list(link)
         group = next(
-            (g for g in rows(records, self.profile.cow) if any(a.index == slot for a in g)), None
+            (
+                g
+                for g in rows(records, self.profile.cow, mobile=self.profile.mobile)
+                if any(a.index == slot for a in g)
+            ),
+            None,
         )
         if not group or ("C" if len(group) == 2 else group[0].side) != side:
             raise invalid("smartlife_alarm")
         if action == "toggle":
+            if enabled is None:
+                raise invalid("smartlife_alarm")
             if enabled == group[0].enabled:
                 note_frame_skipped()
                 return
             group = [replace(a, enabled=bool(enabled)) for a in group]
         elif action == "edit":
+            if self.profile.mobile:
+                if enabled is not None and enabled != group[0].enabled:
+                    raise invalid("smartlife_alarm")
+                enabled = group[0].enabled
             if at is None or enabled is None:
                 raise invalid("smartlife_alarm")
             if keep_side is not None and (
@@ -144,7 +172,7 @@ class SmartlifeRecords(SmartlifeLink):
         keep_side: str | None = None,
     ) -> None:
         # Validate the whole group before editing or deleting its first slot.
-        if action != "delete":
+        if not self.profile.mobile and action != "delete":
             for change in changes:
                 if keep_side is not None and change.side != keep_side:
                     continue
@@ -162,6 +190,17 @@ class SmartlifeRecords(SmartlifeLink):
             if link.alarms is not records or link.incoming is not None:
                 note_frame_skipped()
                 raise invalid("smartlife_alarm")
+
+        if self.profile.mobile:
+            (record,) = changes
+            request = wire.mobile_delete(record.index) if action == "delete" else record.write()
+            await self.request(link, request, track=True, before_write=check)
+            if action == "toggle":
+                if link.alarms is records:
+                    records[record.index] = record
+            else:
+                await self.refresh_list(link)
+            return
 
         deleted: set[int] = set()
         for record in changes:

@@ -42,8 +42,9 @@ PRESSURE: Final = {
 }
 
 
-def updates(frame: str, value: wire.Reading, active: str, matched: bool) -> list[StateUpdate]:
-    op, side = frame[1:3], frame[3]
+def updates(
+    op: str, side: str, value: wire.Reading, active: str, matched: bool
+) -> list[StateUpdate]:
     if op == "FV" and isinstance(value, str):
         return [VERSION(value)]
     if op == "IN" and isinstance(value, bool):
@@ -106,6 +107,7 @@ def sensors(profile: app.Profile) -> tuple[ControllerStateSensorSpec, ...]:
             suggested_display_precision=1,
         )
         for key in PRESSURE.values()
+        if not profile.mobile
     )
     for side in profile.sides:
         relax = RELAX[side]
@@ -119,7 +121,7 @@ def sensors(profile: app.Profile) -> tuple[ControllerStateSensorSpec, ...]:
                 entity_category=None,
             )
         )
-        for zone in "SWHC" if not profile.cow else ("", *app.ZONES):
+        for zone in () if profile.mobile else "SWHC" if not profile.cow else ("", *app.ZONES):
             key = SAVED[side, zone]
             specs.append(ControllerStateSensorSpec(key, key, key, "mdi:bookmark"))
         if not profile.cow:

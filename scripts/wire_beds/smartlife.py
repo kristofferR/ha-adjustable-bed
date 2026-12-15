@@ -193,12 +193,12 @@ class Mattress:
 
 
 def build(route: Route) -> Recipe | None:
+    if route.variant not in (None, "auto"):
+        from ._smartlife_mobile import build as mobile
+
+        return mobile(route)
     profile = route.entry_data.get("product_type")
-    if (
-        route.bed_type != "smartlife"
-        or profile not in ("standard", "cow")
-        or route.variant not in (None, "auto")
-    ):
+    if route.bed_type != "smartlife" or profile not in ("standard", "cow"):
         return None
     if route.layout.get("services", {}).get(SERVICE, []).count(CHANNEL) != 1:
         return None

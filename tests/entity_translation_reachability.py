@@ -208,7 +208,7 @@ async def factory_controllers() -> list[BedController]:
             if variant == VARIANT_AUTO:
                 # Auto selection needs a live advertisement; the default covers it.
                 continue
-            if bed_type == BED_TYPE_TALY or bed_type in OKIN_GATEWAY_APP_TYPES:
+            if bed_type in (BED_TYPE_TALY, "smartlife") or bed_type in OKIN_GATEWAY_APP_TYPES:
                 controllers.append(await _create_controller_for_bed_type(bed_type, variant))
                 continue
             for motor_count in _motor_count_options(bed_type, variant):

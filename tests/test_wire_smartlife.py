@@ -61,3 +61,57 @@ def test_two_way_sessions(route, instant):
     key = "button:smartlife_" + ("combined" if combined else "left") + "_shoulder_firmness_recall"
     assert writes[key][-1] == writes[key][-2]
     assert at[key][-1] - at[key][-2] == 7
+
+
+@pytest.mark.parametrize("variant", ["iobed_remote", "adaptive_sleep", "auto_pilot"])
+@pytest.mark.parametrize("layout", ["single", "dual"])
+@pytest.mark.parametrize("instant", [0, 1])
+def test_mobile_sessions(variant, layout, instant):
+    single = layout == "single"
+    snapshot = wire_store.load(family="smartlife")
+    case = snapshot["scenarios"][f"smartlife:{variant}:{layout}"]
+    info = case["info"]
+    assert info["receiver"] == "model" and not info.get("gaps")
+    assert set(info["time_controls"]) == {"alarm", "clock"}
+    writes = defaultdict(list)
+    at = defaultdict(list)
+    for op in wire_contract.timeline(case, snapshot["chars"], instant).operations:
+        assert op.characteristic == CHANNEL
+        if op.kind == "notify":
+            continue
+        assert op.kind is single
+        writes[op.command].append(op.payload)
+        at[op.command].append(op.at_ms)
+    assert writes["connect"] == [
+        (b"<ST26010203046>", b"<ST26071602195>")[instant],
+        b"<RXLG0>",
+        b"<DCLD>",
+        b"<AG>",
+        b"<CTL0>",
+        b"<ING0>",
+    ]
+    assert at["connect"] == [0, 7, 214, 421, 1014, 2021]
+    assert writes["button:smartlife_refresh"] == [
+        b"<VG>",
+        b"<LGL>",
+        *([] if single else [b"<LGR>"]),
+        b"<BRL>",
+        b"<BRR>",
+        b"<RTLG0>",
+        *([] if single else [b"<RTRG0>"]),
+    ]
+    refresh = at["button:smartlife_refresh"]
+    assert refresh[-1] - refresh[0] == (6028 if single else 7042)
+    assert writes["history:LY"] == [b"<DCLY>", b"<DGL260000>"]
+    assert at["history:LY"][1] - at["history:LY"][0] == 107
+    assert at["history:LY"][0] - at["history:LM"][-1] == 2000
+    if not single:
+        assert writes["history:RY"] == [b"<DCRY>", b"<DGR260000>"]
+        assert writes["alarm:delete:R"] == [b"<AG>", b"<ASL020001010001000>", b"<AG>"]
+    for s in ("left",) if single else ("left", "right"):
+        for key in (
+            f"switch:smartlife_{s}_relaxation=off",
+            f"number:smartlife_{s}_firmness=9",
+            f"select:smartlife_{s}_minutes=20",
+        ):
+            assert at[key][-1] - at[key][-2] == 1007

@@ -833,9 +833,12 @@ and playback. See [Caresse (Limoss)](../beds/limoss.md#caresse-limoss).
 
 ## KingKoil Smartlife
 
-[Smartlife](../beds/smartlife.md) has one ASCII codec for both registration
-profiles. Each command and each response ends at a closing angle bracket.
+[Smartlife](../beds/smartlife.md) has one ASCII codec for four apps. Each command and each response ends at a closing angle bracket.
 The Keeson King Koil Bed layouts use binary packets. Smart Zone Bed uses
 line-terminated pump commands and separate status framing. Neither encoder
 can produce the Smartlife vectors. Registration selects the settings and
-history parsers. Side mode is live receiver state.
+history parsers. Side mode is live receiver state on KingKoil COW.
+iOBED Remote, Adaptive Sleep and Auto Pilot reproduce the same ASCII writes
+with right-side coverage and year keys added to the history encoder. They use
+a separate signal parser, fixed registration layouts and a mobile session
+worker. The Auto Pilot cache tests a saved row’s timestamp for completeness.

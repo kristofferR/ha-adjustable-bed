@@ -36,6 +36,8 @@ class ControllerButtonSpec:
     scheduler_resource: str | None = field(default=None, kw_only=True)
     # A read-only action queues without replacing admitted work.
     inspection: bool = field(default=False, kw_only=True)
+    # Limit the wait from the button press, including time in the queue.
+    inspection_wait: float | None = field(default=None, kw_only=True)
     hold: ControllerHoldSpec | None = field(default=None, kw_only=True)
     # The parent of a separate-address pair offers the action when both sides
     # have it. False keeps it per side, where evidence rules out a Both press.

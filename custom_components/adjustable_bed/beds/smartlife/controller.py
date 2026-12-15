@@ -152,6 +152,13 @@ class SmartlifeController(SmartlifeRecords):
         if ok is not None and pace:
             await asyncio.sleep(app.SETTLE_SECONDS)
 
+    def settings_wait(self) -> float:
+        cold = self._link is None or all(
+            self._coordinator.controller_state.get(state.DURATION[s]) in (None, "0")
+            for s in self.profile.sides
+        )
+        return app.MOBILE_SETTINGS if cold else 0
+
     async def settings(self) -> None:
         link = self.link
         await self._query(link, wire.VERSION, retry=True)
@@ -240,7 +247,7 @@ class SmartlifeController(SmartlifeRecords):
 
     async def _target(self, side: str) -> Link:
         link = self.link
-        if side not in await self.active_sides(link):
+        if side not in tuple(await self.active_sides(link)):
             note_frame_skipped()
             raise invalid("smartlife_side")
         return link
@@ -382,7 +389,8 @@ class SmartlifeController(SmartlifeRecords):
 
     @property
     def controller_number_specs(self) -> tuple[ControllerNumberSpec, ...]:
-        return tuple(_number(s, z) for s in self.profile.sides for z in ("", *app.ZONES))
+        zones = ("",) if self.profile.mobile else ("", *app.ZONES)
+        return tuple(_number(s, z) for s in self.profile.sides for z in zones)
 
     @property
     def controller_select_specs(self) -> tuple[ControllerSelectSpec, ...]:
@@ -395,7 +403,11 @@ class SmartlifeController(SmartlifeRecords):
     @property
     def controller_switch_specs(self) -> tuple[ControllerSwitchSpec, ...]:
         specs = [_switch(s, "relax") for s in self.profile.sides]
-        specs.extend(_switch(s, "check" if self.profile.cow else "relief") for s in "LR")
+        specs.extend(
+            _switch(s, "check" if self.profile.cow else "relief")
+            for s in self.profile.sides
+            if s != "C"
+        )
         if self.profile.cow:
             specs.append(
                 ControllerSwitchSpec(
@@ -410,7 +422,7 @@ class SmartlifeController(SmartlifeRecords):
             _memory(side, zone, save)
             for side in self.profile.sides
             for zone in ("", *app.ZONES)
-            if self.profile.cow or zone
+            if not self.profile.mobile and (self.profile.cow or zone)
             for save in (True, False)
         ]
         buttons.extend(
@@ -425,6 +437,8 @@ class SmartlifeController(SmartlifeRecords):
                     "Refresh mattress settings",
                     lambda ctrl: _live(ctrl).settings(),
                     translation_key="smartlife_refresh",
+                    inspection=self.profile.mobile,
+                    inspection_wait=self.settings_wait() if self.profile.mobile else None,
                     diagnostic=True,
                     entity_registry_enabled_default=False,
                 ),
@@ -456,4 +470,12 @@ async def build_controller(ctx: BuildContext) -> SmartlifeController:
     key = ctx.data.get(CONF_PRODUCT_TYPE)
     if not isinstance(key, str) or key not in app.PROFILES:
         raise BedNotConnectedError("smartlife_receiver")
-    return SmartlifeController(ctx.coordinator, app.PROFILES[key])
+    profile = app.PROFILES[key]
+    if profile.variant != (ctx.variant or "auto"):
+        raise BedNotConnectedError("smartlife_receiver")
+    if profile.mobile:
+        await ctx.preload("smartlife.mobile")
+        from .mobile import MobileController
+
+        return MobileController(ctx.coordinator, profile)
+    return SmartlifeController(ctx.coordinator, profile)

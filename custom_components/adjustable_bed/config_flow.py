@@ -3324,6 +3324,9 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
         ):
             # Said before the app's own questions, which would lead nowhere.
             return await self._async_show_split("standalone_only", {"app": app})
+        # Smartlife's unqualified row explicitly selects the KingKoil app.
+        if bed_type == BED_TYPE_SMARTLIFE and variant is None:
+            variant = VARIANT_AUTO
         hint = self.context.get(SUGGESTED_VARIANT)
         if variant is None and isinstance(hint, str) and bed_type == self.context.get(
             SUGGESTED_CHOICE
@@ -4395,7 +4398,9 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             saved = {**self._migration.data, **self._migration.options}
             saved_variant = saved.get(CONF_PROTOCOL_VARIANT)
             # Routes whose answers name "auto" explicitly: no saved variant is auto.
-            if bed_type in (BED_TYPE_LANGJUE, BED_TYPE_LEGGETT_WILINKE) and saved_variant is None:
+            if saved_variant is None and bed_type in (
+                BED_TYPE_LANGJUE, BED_TYPE_LEGGETT_WILINKE, BED_TYPE_SMARTLIFE
+            ):
                 saved_variant = VARIANT_AUTO
             if bed_type == saved.get(CONF_BED_TYPE) and variant in (
                 None,
@@ -8598,11 +8603,12 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
         self, user_input: dict[str, Any] | None = None,
     ) -> ConfigFlowResult:
         """Use the registration once. The display name is never a matching signal."""
-        from .profiles.smartlife import registration
+        from .profiles.smartlife import MOBILE_APPS, registration
 
         assert self._manual_data is not None
         data = self._manual_data
         address = data[CONF_ADDRESS]
+        variant = data.get(CONF_PROTOCOL_VARIANT, VARIANT_AUTO)
         errors = {}
         if user_input is not None:
             info = bluetooth.async_last_service_info(self.hass, address, connectable=True)
@@ -8613,7 +8619,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                 name = advertised_local_name(info)
                 if name is None:
                     name = info.device.name
-                profile = registration(user_input["registration"], name)
+                profile = registration(user_input["registration"], name, variant)
             if profile is None:
                 errors["registration"] = "smartlife_registration"
             elif user_input.get("confirm") is not True:
@@ -8629,7 +8635,9 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                 vol.Required("registration"): TextSelector(TextSelectorConfig(type=TextSelectorType.PASSWORD)),
                 vol.Required("confirm", default=False): bool,
             }),
-            errors=errors, description_placeholders={"address": address}, last_step=False,
+            errors=errors, description_placeholders={
+                "address": address, "app": MOBILE_APPS.get(variant, "KingKoil Smartlife"),
+            }, last_step=False,
         )
 
     async def async_step_hastens_confirm(
@@ -10162,8 +10170,9 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                         return report
                     if is_smartlife:
                         from .beds.smartlife.link import channel
+                        from .profiles.smartlife import MOBILE_APPS
 
-                        channel(client, address)
+                        channel(client, address, mobile=protocol_variant in MOBILE_APPS)
                         report.smartlife_verified = True
                         report.writable_count = 1
                         return report

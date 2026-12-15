@@ -29,6 +29,9 @@ ACTIONS = (
     "self_check",
     "day",
     "month",
+    "year",
+    "status",
+    "save_firmness",
     "overview",
     "turns",
     "scenario_start",
@@ -61,7 +64,7 @@ async def handle(call: ServiceCall) -> ServiceResponse:
     if at is not None and (at.second or at.microsecond):
         raise invalid("alarm_time_whole_minutes")
     if action in ("edit", "toggle", "delete") and (
-        not side or "slot" not in data or (action != "delete" and "enabled" not in data)
+        not side or "slot" not in data or (action == "toggle" and "enabled" not in data)
     ):
         raise invalid("smartlife_alarm")
     if action.startswith("scenario_") or action == "self_check":
@@ -78,12 +81,38 @@ async def handle(call: ServiceCall) -> ServiceResponse:
     if sum(len(_command_targets(p, s)) for p, s in targets) != 1:
         raise invalid("one_bed_only")
     admissions = [_capture_command_admission(p, s) for p, s in targets]
-    await async_import_modules(call.hass, "beds.smartlife.controller")
+    await async_import_modules(call.hass, "beds.smartlife.controller", "beds.smartlife.mobile")
     from .controller import SmartlifeController
+    from .mobile import MobileController
 
     def validate(ctrl: SmartlifeController) -> None:
-        if (action == "turns" and not ctrl.profile.cow) or (
-            action in ("self_check", "day", "month", "overview") and ctrl.profile.cow
+        if isinstance(ctrl, MobileController):
+            if action == "save_firmness" and ctrl.profile.variant != "auto_pilot":
+                raise invalid("smartlife_profile")
+            if action not in (
+                "save_firmness",
+                "alarms",
+                "edit",
+                "toggle",
+                "delete",
+                "self_check",
+                "day",
+                "month",
+                "year",
+                "status",
+            ):
+                raise invalid("smartlife_profile")
+            if action != "alarms" and side not in tuple(ctrl.profile.sides):
+                raise invalid("smartlife_side")
+            if data.get("slot", 1) > 19 or keep_side is not None:
+                raise invalid("smartlife_alarm")
+            return
+        if action == "edit" and "enabled" not in data:
+            raise invalid("smartlife_alarm")
+        if (
+            action in ("year", "status", "save_firmness")
+            or (action == "turns" and not ctrl.profile.cow)
+            or (action in ("self_check", "day", "month", "overview") and ctrl.profile.cow)
         ):
             raise invalid("smartlife_profile")
 
@@ -101,6 +130,13 @@ async def handle(call: ServiceCall) -> ServiceResponse:
                 )
             case "self_check":
                 await ctrl.self_check(side, data["time"])
+            case "status" if isinstance(ctrl, MobileController):
+                await ctrl.status(side)
+                response.update(ctrl.passive_readings(side))
+            case "save_firmness" if isinstance(ctrl, MobileController):
+                await ctrl.save_firmness(side)
+            case "day" | "month" | "year" if isinstance(ctrl, MobileController):
+                response.update(await ctrl.sleep_history(side, action[0].upper(), start))
             case "day" | "month":
                 response.update(
                     await ctrl.summary(start or dt_util.now().date(), action == "month")

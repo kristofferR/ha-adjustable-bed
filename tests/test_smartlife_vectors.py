@@ -1,15 +1,15 @@
 """Smartlife request, response and stream boundaries."""
 
-from datetime import date, datetime
+from datetime import date, datetime, time
 
 import pytest
 
 from custom_components.adjustable_bed.codec import smartlife as codec
-from tests.smartlife_vectors import MONTHS, TX
+from tests.smartlife_vectors import MOBILE_RX, MOBILE_TX, MONTHS, TX
 
 
 def test_requests():
-    for name, request, expected in TX:
+    for name, request, expected in (*TX, *MOBILE_TX):
         assert request.data == expected, name
 
 
@@ -58,3 +58,44 @@ def test_turn_history_keeps_day_on_retransmission(order):
     assert stream.feed("<DGLE>")
     assert stream.records[day] == list(range(24))
     assert stream.complete == {day}
+
+
+def test_mobile_notifications_at_every_split():
+    for day, raw, expected in MOBILE_RX:
+        today = date(2026, 1, day)
+        reply = raw + b"<AK><CP"
+        for i in range(len(reply) + 1):
+            stream = codec.Stream(preserve_spaces=True)
+            frames = [*stream.feed(reply[:i]), *stream.feed(reply[i:])]
+            assert [codec.parse_mobile(f, today) for f in frames] == [expected, ("AK", "", True)], (
+                raw
+            )
+            assert stream.buffer == b"<CP"
+
+
+def test_mobile_descriptor_and_unsafe_alarm_literals_are_not_commands():
+    # The Android descriptor value is submitted by the BLE stack on subscribe.
+    assert bytes.fromhex("0100") == (1).to_bytes(2, "little")
+    assert all(request.data.startswith(b"<") for _, request, _ in MOBILE_TX)
+    for side, at, literal in (
+        ("L", time(0), b"<ASL001100000000001>"),
+        ("R", time(23, 59), b"<ASR001123590000001>"),
+    ):
+        # Both signed overflow examples encode the unallocated index literally.
+        assert f"<AS{side}0011{at:%H%M}0000001>".encode() == literal
+        with pytest.raises(ValueError):
+            codec.Alarm(side, 0, True, at, (6,)).write()
+
+
+@pytest.mark.parametrize(
+    ("packet", "events", "tail"),
+    [
+        (b"noise<AK><DR0><DS><PR><QR1,2><x><AK><CP", [("AK", "", True)], b"<CP"),
+        (b"noise<AK><CP<L1><AK><RS", [("CP", "R", (0, True)), ("AK", "", True)], b"<RS"),
+    ],
+)
+def test_mobile_noise_does_not_resync_on_open_brackets(packet, events, tail):
+    stream = codec.Stream(preserve_spaces=True)
+    replies = [codec.parse_mobile(f, date(2026, 1, 2)) for f in stream.feed(packet)]
+    assert [v for v in replies if v] == events
+    assert stream.buffer == tail

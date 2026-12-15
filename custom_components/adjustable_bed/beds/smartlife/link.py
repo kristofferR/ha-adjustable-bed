@@ -24,7 +24,7 @@ if TYPE_CHECKING:
     from ...coordinator import AdjustableBedCoordinator
 
 
-def channel(client: BleakClient, address: str) -> BleakGATTCharacteristic:
+def channel(client: BleakClient, address: str, *, mobile: bool = False) -> BleakGATTCharacteristic:
     """The characteristic must be unique within the selected primary service."""
     if not client.is_connected or client.address.casefold() != address.casefold():
         raise BedNotConnectedError("smartlife_receiver")
@@ -35,7 +35,14 @@ def channel(client: BleakClient, address: str) -> BleakGATTCharacteristic:
     if len(chars) != 1 or client.services.get_characteristic(chars[0].handle) is not chars[0]:
         raise BedNotConnectedError("smartlife_receiver")
     char = chars[0]
-    if "write-without-response" not in char.properties or not {"notify", "indicate"}.intersection(
+    if mobile:
+        if (
+            "notify" not in char.properties
+            or not {"write", "write-without-response"}.intersection(char.properties)
+            or sum(d.uuid == app.CCCD for d in char.descriptors) != 1
+        ):
+            raise BedNotConnectedError("smartlife_receiver")
+    elif "write-without-response" not in char.properties or not {"notify", "indicate"}.intersection(
         char.properties
     ):
         raise BedNotConnectedError("smartlife_receiver")
@@ -50,6 +57,8 @@ class Link:
     stream: wire.Stream = field(default_factory=wire.Stream)
     pending: dict[str, asyncio.Future[wire.Reading | None]] = field(default_factory=dict)
     failures: int = 0
+    service_errors: int = 0
+    retiring: bool = False
     combined: bool | None = None
     bounds: tuple[date, date] | None = None
     settings_read: bool = False
@@ -78,19 +87,24 @@ class Link:
         return "C" if self.combined else "LR"
 
     def alarm_frame(self, frame: str) -> int | None:
-        if frame == "<ARS>":
+        try:
+            record = {"<ARS>": "S", "<ARE>": "E"}.get(frame) or wire.Alarm.parse(frame)
+        except ValueError:
+            record = None
+        return self.alarm_event(record)
+
+    def alarm_event(self, record: wire.Alarm | str | None) -> int | None:
+        if record == "S":
             self.alarms = None
             self.incoming = {}
             self.list_started = asyncio.get_running_loop().time()
-        elif frame == "<ARE>":
+        elif record == "E":
             self.alarms, self.incoming = self.incoming, None
             self.listing.set()
             if self.alarms is not None:
                 return len(self.alarms)
         elif self.incoming is not None:
-            try:
-                record = wire.Alarm.parse(frame)
-            except ValueError:
+            if not isinstance(record, wire.Alarm):
                 self.incoming = None
                 return None
             if record.index in self.incoming and self.incoming[record.index] != record:
@@ -134,7 +148,7 @@ class SmartlifeLink(BedController):
         return self._link
 
     def _check(self, link: Link) -> None:
-        if not self.current(link):
+        if not self.current(link) or link.retiring:
             note_frame_skipped()
             raise BedNotConnectedError("smartlife_receiver")
 
@@ -142,13 +156,16 @@ class SmartlifeLink(BedController):
         async with self.ble_lock:
             if self._link is not None and self.current(self._link):
                 return
+            if self._link is not None:
+                self.on_disconnect()
             client = self.client
             if client is None:
                 raise BedNotConnectedError("smartlife_receiver")
             link = Link(
                 client,
                 self._coordinator.connection_generation,
-                channel(client, self._coordinator.address),
+                channel(client, self._coordinator.address, mobile=self.profile.mobile),
+                stream=wire.Stream(preserve_spaces=self.profile.mobile),
             )
             if not self.profile.cow:
                 link.combined = False
@@ -157,6 +174,7 @@ class SmartlifeLink(BedController):
             def receive(sender: BleakGATTCharacteristic, chunk: bytearray) -> None:
                 if (
                     not self.current(link)
+                    or link.retiring
                     or sender.handle != link.char.handle
                     or sender.uuid != app.CHANNEL
                 ):
@@ -215,13 +233,23 @@ class SmartlifeLink(BedController):
             if link.combined != value:
                 link.settings_read = False
             link.combined = value
-        updates = state.updates(frame, value, link.active, matched)
+        updates = state.updates(frame[1:3], frame[3], value, link.active, matched)
         if updates:
             self.forward_controller_state_updates(*updates)
         if prefix is not None:
             future = link.pending.pop(prefix)
             if not future.done():
                 future.set_result(value)
+
+    def _retire(self, link: Link) -> None:
+        if link.retiring or not self.current(link):
+            return
+        link.retiring = True
+        self._coordinator.entry.async_create_background_task(
+            self._coordinator.hass,
+            self._coordinator.async_recover_unresponsive_session(lambda: self.current(link)),
+            name="smartlife_notification_timeout",
+        )
 
     async def request(
         self,
@@ -234,51 +262,65 @@ class SmartlifeLink(BedController):
         before_write: Callable[[], None] | None = None,
     ) -> wire.Reading | None:
         """Arm before submission, start the timeout only after the write settles."""
-        self._check(link)
-        future = asyncio.get_running_loop().create_future() if request.prefix and wait else None
-        if future is not None:
-            link.pending[request.prefix] = future
+        mobile = self.profile.mobile
+        prefix = wire.mobile_signal(request) if mobile else request.prefix
+        timeout = app.MOBILE_REPLY if mobile else app.REPLY_SECONDS
 
         def check() -> None:
             self._check(link)
             if before_write is not None:
                 before_write()
 
-        try:
-            try:
-                await self._write_gatt_with_retry(
-                    app.CHANNEL,
-                    request.data,
-                    response=False,
-                    characteristic=link.char,
-                    expected_client=link.client,
-                    before_write=check,
-                    track_command_write=track,
-                    settle_write=True,
-                    write_timeout=app.REPLY_SECONDS,
-                )
-            except BleakError, TimeoutError:
-                link.failures += 1
-                raise
+        for _ in range(3 if mobile else 1):
             self._check(link)
-            if self._coordinator.cancel_command.is_set():
-                raise asyncio.CancelledError
-            if future is None:
-                return None
+            future = asyncio.get_running_loop().create_future() if prefix and wait else None
+            if future is not None:
+                link.pending[prefix] = future
             try:
-                async with asyncio.timeout(app.REPLY_SECONDS):
-                    value = await future
-            except TimeoutError:
-                link.failures += 1
-                if required:
-                    raise BedCommandTimedOutError from None
-                return None
-            self._check(link)
-            link.failures = 0
-            return value
-        finally:
-            if future is not None and link.pending.get(request.prefix) is future:
-                del link.pending[request.prefix]
+                try:
+                    await self._write_gatt_with_retry(
+                        app.CHANNEL,
+                        request.data,
+                        response=mobile and "write-without-response" not in link.char.properties,
+                        characteristic=link.char,
+                        expected_client=link.client,
+                        before_write=check,
+                        track_command_write=track,
+                        settle_write=True,
+                        write_timeout=app.MOBILE_IO if mobile else app.REPLY_SECONDS,
+                    )
+                except BleakError, TimeoutError:
+                    if mobile:
+                        link.service_errors += 1
+                        if link.service_errors >= 4:
+                            self._retire(link)
+                    else:
+                        link.failures += 1
+                    raise
+                self._check(link)
+                if self._coordinator.cancel_command.is_set():
+                    raise asyncio.CancelledError
+                if future is None:
+                    return None
+                try:
+                    async with asyncio.timeout(timeout):
+                        value = await future
+                except TimeoutError:
+                    continue
+                self._check(link)
+                link.failures = 0
+                return value
+            finally:
+                if future is not None and link.pending.get(prefix) is future:
+                    del link.pending[prefix]
+
+        link.failures += 1
+        if mobile and link.failures >= 2:
+            self._retire(link)
+            raise BedCommandTimedOutError
+        if required:
+            raise BedCommandTimedOutError
+        return None
 
     async def refresh_list(self, link: Link) -> dict[int, wire.Alarm]:
         if link.updating_alarms():

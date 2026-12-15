@@ -1,10 +1,24 @@
-"""KingKoil Smartlife 1.1.1, one receiver with registration-specific features."""
+"""One air mattress receiver, selected app and registration-specific controls."""
 
 from dataclasses import dataclass
 from typing import Final
 
 SERVICE: Final = "4880c12c-fdcb-4077-8920-a450d7f9b907"
 CHANNEL: Final = "fec26ec4-6d71-4442-9f81-55bc21d658d6"
+CCCD: Final = "00002902-0000-1000-8000-00805f9b34fb"
+MOBILE_APPS: Final = {
+    "iobed_remote": "iOBED Remote",
+    "adaptive_sleep": "Adaptive Sleep",
+    "auto_pilot": "Auto Pilot",
+}
+MOBILE_POLL: Final = 5.0
+MOBILE_STEP: Final = 1.0
+MOBILE_REPLY: Final = 1.0
+MOBILE_IO: Final = 3.0
+MOBILE_START: Final = 0.2
+MOBILE_BATCH: Final = 0.1
+MOBILE_PENDING: Final = 2.0
+MOBILE_SETTINGS: Final = 5.0
 COW_PREFIX: Final = "COW"
 REPLY_SECONDS: Final = 2.0
 HISTORY_DELAY: Final = 2.0
@@ -24,21 +38,44 @@ ZONES: Final = {"S": "shoulder", "W": "waist", "H": "hip", "C": "leg"}
 class Profile:
     key: str
     cow: bool
+    variant: str = "auto"
+    single: bool = False
+
+    @property
+    def mobile(self) -> bool:
+        return self.variant in MOBILE_APPS
 
     @property
     def sides(self) -> str:
-        return "LRC" if self.cow else "LR"
+        return "L" if self.single else "LRC" if self.cow else "LR"
 
 
 STANDARD: Final = Profile("standard", False)
 COW: Final = Profile("cow", True)
-PROFILES: Final = {profile.key: profile for profile in (STANDARD, COW)}
+MOBILE: Final = {
+    (variant, single): Profile(
+        f"{variant}_{'single' if single else 'dual'}", False, variant, single
+    )
+    for variant in MOBILE_APPS
+    for single in (True, False)
+}
+PROFILES: Final = {profile.key: profile for profile in (STANDARD, COW, *MOBILE.values())}
 
 
-def registration(code: str, name: str | None) -> Profile | None:
-    """Match the actual local name using Dart UTF-16 offsets. Retain only the route."""
-    units = code.strip().encode("utf-16-le", "surrogatepass")
+def registration(code: str, name: str | None, variant: str = "auto") -> Profile | None:
+    """Use UTF-16 offsets on the original code. Only KingKoil trims it."""
+    units = (code.strip() if variant == "auto" else code).encode("utf-16-le", "surrogatepass")
     if len(units) != 36 or not name:
+        return None
+    if variant in MOBILE_APPS:
+        tail = name.encode("utf-16-le", "surrogatepass")[-10:]
+        if (
+            tail.decode("utf-16-le", "surrogatepass").casefold()
+            != units[26:].decode("utf-16-le", "surrogatepass").casefold()
+        ):
+            return None
+        return MOBILE[variant, units[8:10] == b"C\x00"]
+    if variant != "auto":
         return None
     prefix = units[:6].decode("utf-16-le", "surrogatepass")
     cow = prefix == COW_PREFIX
