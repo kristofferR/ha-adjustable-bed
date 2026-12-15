@@ -695,6 +695,7 @@
     ],
     "dewert_smart_remote": [
       "dewert_smart_remote",
+      "dewert_smart_remote:head_lift",
       "dewert_smart_remote:p1b"
     ],
     "dorsal": [
@@ -1129,7 +1130,8 @@
       "hestia_motion"
     ],
     "hilding_anders": [
-      "hilding_anders"
+      "hilding_anders",
+      "hilding_anders:proxy"
     ],
     "hjbed": [
       "hjbed",
@@ -3263,7 +3265,8 @@
     ],
     "vispring": [
       "vispring",
-      "vispring:plain"
+      "vispring:plain",
+      "vispring:unreadable_info"
     ],
     "vmatbasic": [
       "vmatbasic",
