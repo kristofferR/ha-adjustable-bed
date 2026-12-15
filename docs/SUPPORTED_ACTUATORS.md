@@ -78,6 +78,7 @@ Devices & services > Adjustable Bed** and choose **Reconfigure**.
 | HighClare | [AW MOTION](beds/richmat.md#aw-motion) |
 | HJBed | [HJBed](beds/richmat.md#hjbed) |
 | Hush | [Hush Base](beds/hush-base.md) (L200 to L500, S175 to S575 and SH split-head models) |
+| iCtrl X1 | [iCtrl X1](beds/ictrl-x1.md) |
 | iFlex | [Mattress Firm 900 / iFlex](beds/okin-5a.md#mattress-firm-900--iflex) |
 | Instant Comfort | [Personal Comfort / Instant Comfort](beds/personal-comfort.md#instant-comfort) |
 | Intellibed | [Intellibed Sleep Genius OLD](beds/keeson.md#intellibed-sleep-genius-old), [Intellibed Sleep Genius HHC](beds/motomotion.md#intellibed-sleep-genius-hhc) |
@@ -148,7 +149,7 @@ Devices & services > Adjustable Bed** and choose **Reconfigure**.
 | Sealy | [Solace](beds/ff_frame.md) (Sealy MotionFlex and [Sealy FlexiRest](beds/ff_frame.md#sealy-flexirest)), [Sealy Posturematic](beds/okin-5a.md#sealy-posturematic-cb35), [Sealy Smart Life China](beds/sealy-smart-life.md), [Taly Sleep](beds/taly.md) (Sealy Trial A12) |
 | Sealy Posturematic | [Sealy Posturematic (CB35)](beds/okin-5a.md#sealy-posturematic-cb35), [Sealy Posturematic app](beds/okin-5a.md#sealy-posturematic-app) |
 | SealyMF | [Solace](beds/ff_frame.md) |
-| Serta | [Keeson](beds/keeson.md) |
+| Serta | [Keeson](beds/keeson.md), [Reverie for Motion Signature](beds/reverie.md#serta-motion-signature) |
 | Sherwood Bedding | [Keeson](beds/keeson.md#sherwood-bedding) (select the app and address manually) |
 | SHUS | [SHUS](beds/shus.md) |
 | SilentNight | [AW MOTION](beds/richmat.md#aw-motion) |
