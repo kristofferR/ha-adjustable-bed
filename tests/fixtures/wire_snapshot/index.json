@@ -2331,7 +2331,8 @@
       "omazz_adjusto_iii:split_wwr"
     ],
     "onlysnore": [
-      "onlysnore"
+      "onlysnore",
+      "onlysnore:triple"
     ],
     "ore_comfort_bed": [
       "keeson:americanstar",
