@@ -13,6 +13,7 @@ from zoneinfo import ZoneInfo
 
 import pytest
 from homeassistant.const import CONF_ADDRESS
+from homeassistant.data_entry_flow import FlowResultType
 from homeassistant.util import dt as dt_util
 
 from custom_components.adjustable_bed import const
@@ -24,6 +25,7 @@ from custom_components.adjustable_bed.controller_factory import create_controlle
 from custom_components.adjustable_bed.profiles import ormatek_smartbed as profiles
 from scripts import wire_contract, wire_store
 from scripts.wire_beds.ormatek_smartbed import layouts, vectors
+from tests.form_helpers import start_new_bed
 from tests.hold_lease_wire import virtual_clock
 from tests.test_controller_contract import _FactoryCoordinator
 
@@ -41,29 +43,38 @@ NOW = datetime(2026, 12, 15, 7, 12, 34, 123456, tzinfo=ZoneInfo("Europe/Oslo"))
 VECTORS = json.loads((Path(__file__).parent / "fixtures/ormatek_smartbed/vectors.json").read_text())
 
 
-@pytest.mark.parametrize("row", layouts(), ids=lambda row: str(row["index"]))
-async def test_manual_and_picture_routes(hass, row):
+@pytest.mark.parametrize(
+    ("index", "code"),
+    [(row["index"], code) for row in layouts() for code in (None, *row["aliases"])]
+    + [(None, "94939")],
+)
+async def test_manual_and_picture_routes(hass, index, code):
     from custom_components.adjustable_bed.config_flow import AdjustableBedConfigFlow
 
     flow = AdjustableBedConfigFlow()
     flow.hass, flow.context = hass, {}
     flow._verification_possible = lambda: False
-    flow._final_settings_pending = True
-    result = await flow._async_app_setup_step(
-        {CONF_ADDRESS: "AA:BB:CC:DD:EE:FF", const.CONF_BED_TYPE: BED},
-        pairing_step="manual_pairing",
-    )
+    result = await start_new_bed(flow, "typed", BED)
     assert result["step_id"] == "profile_questions"
-    result = await flow.async_step_profile_questions(
-        {const.CONF_PROTOCOL_VARIANT: "15", profiles.REMOTE_CODE: "94939"}
+    answers = (
+        {const.CONF_PROTOCOL_VARIANT: f"ormatek_{index}"}
+        if code is None
+        else {const.CONF_PROTOCOL_VARIANT: profiles.CODE_ENTRY, profiles.REMOTE_CODE: code}
     )
-    assert result["errors"] == {profiles.REMOTE_CODE: "apex_remote_code"}
-    result = await flow.async_step_profile_questions(
-        {const.CONF_PROTOCOL_VARIANT: "15", profiles.REMOTE_CODE: row["aliases"][0]}
-    )
+    result = await flow.async_step_profile_questions(answers)
+    if index is None:
+        assert result["errors"] == {profiles.REMOTE_CODE: "apex_remote_code"}
+        return
     assert result["step_id"] == "finish_settings"
+    result = await flow.async_step_finish_settings({})
+    assert result["type"] is FlowResultType.CREATE_ENTRY, result.get("errors")
+    assert result["data"][const.CONF_BED_TYPE] == BED
+    assert result["data"][const.CONF_PROTOCOL_VARIANT] == f"ormatek_{index}"
+
+
+@pytest.mark.parametrize("row", layouts(), ids=lambda row: str(row["index"]))
+async def test_remote_capabilities(row):
     selected = f"ormatek_{row['index']}"
-    assert flow._manual_data[const.CONF_PROTOCOL_VARIANT] == selected
     fixture = _FactoryCoordinator()
     for code in row["aliases"]:
         fixture.entry.data[profiles.REMOTE_CODE] = code
