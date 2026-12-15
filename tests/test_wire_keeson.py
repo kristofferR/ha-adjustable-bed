@@ -500,3 +500,30 @@ def test_stop_uses_completed_gesture_cleanup(
         assert [(op.at_ms - end, op.payload.hex()) for op in writes if op.at_ms >= end] == [
             (offset, release) for offset in offsets
         ]
+
+
+@pytest.mark.parametrize("instant", [0, 1])
+def test_coway_holds_saves_and_alarm_exchange(snapshot: dict, instant: int) -> None:
+    from tests.okin_coway_vectors import DISABLE, END_REPORT, REMOTE
+
+    wire_store.require_full(snapshot["scenarios"]["okin_coway"], snapshot)
+    timeline = _run(snapshot, "okin_coway", instant)
+    writes = [op for op in timeline.operations if op.characteristic == _FFE9]
+    assert all(op.kind is False for op in writes)
+    for gesture in ("lease:expire", "lease:stop"):
+        frames = [op.payload.hex() for op in writes if op.command == gesture]
+        assert frames[-2:] == [REMOTE["stop"]] * 2
+        assert set(frames[:-2]) == {REMOTE["back_up"]}
+    for preset in ("zero_g", "tv", "memory_1", "memory_2"):
+        save = [op for op in writes if op.command == f"button:program_{preset}"]
+        assert [op.payload.hex() for op in save] == [REMOTE[preset]] * 70
+        assert [op.at_ms - save[0].at_ms for op in save] == list(range(0, 7000, 100))
+    # The simulated link takes 7 ms to finish each write.
+    clock, first, second = [op for op in writes if op.command == "alarm:weekly"]
+    assert first.at_ms - clock.at_ms == 127 and second.at_ms - first.at_ms == 7
+    assert first.payload == second.payload == bytes.fromhex("ed8003071ebe0f00000000000000009d")
+    assert [op.payload.hex() for op in writes if op.command == "alarm:disable"] == [DISABLE] * 2
+    assert [op.at_ms for op in writes if op.payload.hex() == END_REPORT] == [
+        row[0] for row in timeline.device if row[3] == _FFE4
+    ]
+    assert [row[4] for row in timeline.published if row[3] == "okin_coway_alarm_time"] == ["06:30", "07:30"]

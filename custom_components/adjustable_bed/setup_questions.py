@@ -169,6 +169,7 @@ from .const import (
     BED_TYPE_OCTO,
     BED_TYPE_OKIMATTMOTION,
     BED_TYPE_OKIMIKI,
+    BED_TYPE_OKIN_COWAY,
     BED_TYPE_OKIN_CST,
     BED_TYPE_OKIN_MOTIONBED,
     BED_TYPE_OKIN_REMOTE_BTS,
@@ -211,6 +212,7 @@ from .const import (
     BED_TYPE_SLEEP_NUMBER,
     BED_TYPE_SLEEP_NUMBER_MCR,
     BED_TYPE_SLEEPTIME,
+    BED_TYPE_SLEEPTONE,
     BED_TYPE_SLEEPTRACKER,
     BED_TYPE_SLEEPYS_BOX15,
     BED_TYPE_SLEEPYS_BOX24,
@@ -323,6 +325,7 @@ from .const import (
     CONF_MOTOR_PULSE_USER_SET,
     CONF_OCTO_MOTOR_COUNT_OVERRIDE,
     CONF_OCTO_PIN,
+    CONF_OKIN_COWAY_CONFIRMED_ADDRESS,
     CONF_OKIN_REMOTE_BTS_RECEIVER,
     CONF_PAIR_MODE,
     CONF_PRODUCT_TYPE,
@@ -439,6 +442,7 @@ from .profiles import (
     ormatek_smartbed,
     sealy_smart_life,
     secret_motionbed,
+    sleeptone,
     smart_life_base,
     softide_335,
     softide_eebb,
@@ -607,6 +611,7 @@ _OWNED_BY_BED_TYPE: Final[dict[str, frozenset[str]]] = {
     BED_TYPE_SOFLIER: GENERIC_FIELDS,
     BED_TYPE_GARDAFLEX: GENERIC_FIELDS,
     BED_TYPE_HUGEL: GENERIC_FIELDS,
+    BED_TYPE_OKIN_COWAY: GENERIC_FIELDS,
     BED_TYPE_LUFFABENZPRO3: GENERIC_FIELDS,
     BED_TYPE_TEMPUR_CHINA: GENERIC_FIELDS,
     BED_TYPE_SHERWOOD: GENERIC_FIELDS,
@@ -2661,6 +2666,15 @@ def _wellness_retreat_validate(data: Mapping[str, Any]) -> dict[str, str]:
     except ValueError:
         return {CONF_BLE_DEVICE_NAME: "wellness_retreat_identity"}
     return {}
+
+
+def _sleeptone_seed(
+    _hass: HomeAssistant, data: Mapping[str, Any], discovered: BluetoothServiceInfoBleak | None
+) -> dict[str, Any]:
+    if discovered is not None and data.get(CONF_PROTOCOL_VARIANT) in (None, VARIANT_AUTO):
+        if route := sleeptone.route_for_name(discovered.device.name):
+            return {**data, CONF_PROTOCOL_VARIANT: route}
+    return dict(data)
 
 
 def _sleeptime_seed(
@@ -5182,6 +5196,9 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
         BED_TYPE_HUGEL, CONF_HUGEL_CONFIRMED_ADDRESS,
         motor_count=3, has_massage=True, pulse_delay_ms=hugel_app.REFRESH_MS,
     ),
+    BED_TYPE_OKIN_COWAY: _address_qualified_keeson(
+        BED_TYPE_OKIN_COWAY, CONF_OKIN_COWAY_CONFIRMED_ADDRESS, motor_count=3,
+    ),
     BED_TYPE_LUFFABENZPRO3: _address_qualified_keeson(
         BED_TYPE_LUFFABENZPRO3, CONF_LUFFABENZPRO3_CONFIRMED_ADDRESS, has_massage=True,
     ),
@@ -6698,6 +6715,21 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
             lambda _data: get_variants_for_bed_type(BED_TYPE_HARLEQUIN) or {},
             REQUIRED,
         ),),
+    ),
+    BED_TYPE_SLEEPTONE: SetupProfile(
+        owns={
+            CONF_MOTOR_COUNT: 3,
+            CONF_HAS_MASSAGE: True,
+            CONF_DISABLE_ANGLE_SENSING: True,
+            CONF_MOTOR_PULSE_DELAY_MS: sleeptone.TICK_MS,
+        },
+        questions=(Question(
+            CONF_PROTOCOL_VARIANT, sleeptone.CHOICES,
+            lambda data: sleeptone.route_for_name(data.get(CONF_BLE_DEVICE_NAME)) or REQUIRED,
+        ),),
+        derive=lambda _data: {CONF_HAS_LIGHT: True},
+        seed=_sleeptone_seed,
+        title=lambda _data: "Sleeptone S5000",
     ),
     BED_TYPE_SLEEPTIME: SetupProfile(
         owns={

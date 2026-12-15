@@ -481,7 +481,7 @@ class BluetoothOperationMixin:
             assert self._retained_operation_address is not None
             lock = async_get_connect_lock(self.hass, self._retained_operation_address)
             with contextlib.suppress(Exception):
-                await asyncio.shield(lock.async_release_setup_client())
+                await asyncio.shield(lock.async_release_setup_client(expected_client=client))
             if not client.is_connected and self._operation_client is client:
                 self._operation_client = None
                 self._retained_operation_client = None
