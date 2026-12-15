@@ -4,7 +4,8 @@ The report establishes selectors, GATT roles, packet literals and the a5 0b 0e
 and a5 0c 0e fields. Reply timing, starting state, one light toggle per press,
 massage cycling and countdown, and alarm persistence are simulated. The
 accepted report's fe/16 correction concerns the app parser. Normal query
-replies use neither that marker nor any position format.
+replies use neither that marker nor any position format. The injected link
+loss retires the simulated press and leaves the stored alarm and light intact.
 """
 
 from __future__ import annotations
@@ -36,10 +37,14 @@ _PRODUCTS = {"eshine_e2000", "eshine_e30003100", "eshine_e5000"}
 
 
 class Eshine:
+    loss_deadline_ms = 514  # The second write fails at 314 ms, then release waits 200 ms.
+    loss_write_count = 2
+
     def __init__(self, product: str) -> None:
         self.comfort = product != "eshine_e2000"
         self.tilt = product == "eshine_e5000"
         self.pressed: str | None = None
+        self.lost_moving = False
         self.subscribed = False
         self.light = self.comfort
         self.wave, self.head, self.foot = (2, 3, 1) if self.comfort else (0, 0, 0)
@@ -60,6 +65,8 @@ class Eshine:
                 raise ValueError("wrong eShine status characteristic")
             self.subscribed = True
         elif action in {"unsubscribe", "disconnect"}:
+            if action == "disconnect":
+                self.lost_moving = self.pressed == "05020000000100"
             self.subscribed = False
             self.pressed = None
         elif action == "write":
@@ -116,6 +123,17 @@ class Eshine:
             raise ValueError("unexpected eShine command or disabled wave")
 
     def intended(self, name: str, error: str, detail: str, *, declared: bool) -> str | None:
+        if (
+            declared
+            and self.lost_moving
+            and (name, error, detail)
+            == (
+                "fault:link_loss",
+                "ConnectionError",
+                "The eShine BLE session changed or disconnected",
+            )
+        ):
+            return "The delayed release checks the retired UART session before writing STOP."
         if error != "ValueError":
             return None
         if (
@@ -165,4 +183,14 @@ def build(route: Route) -> Recipe | None:
             minute=0,
             preset=preset if preset != "off" else "flat",
         )
-    return Recipe(bed, extra=extra, lease_control="head_up", renew=(1200, 800))
+    loss = route.receiver_options.get("link_loss") is True
+    if loss:
+        extra["fault:link_loss"] = method("hold_control", "head_up", 1000)
+        extra["after_reconnect:head_down"] = method("hold_control", "head_down", 650)
+    return Recipe(
+        bed,
+        extra=extra,
+        lease_control="head_up",
+        renew=(1200, 800),
+        loss_after_ms=310 if loss else None,
+    )

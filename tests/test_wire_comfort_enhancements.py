@@ -69,11 +69,17 @@ def test_clock_alarm_and_renewed_motion_on_each_usable_layout(instant: int) -> N
         variant = case["info"]["setup"]["protocol_variant"]
         two_slots = variant in ("mc2", "mc3")
         operations, device, published = wire_contract.timeline(case, snapshot["chars"], instant)
-        assert device == [] and all(kind != "position" for _, _, kind, _, _ in published)
-        writes = [op for op in operations if op.command != "connect"]
-        assert [(op.characteristic, op.kind) for op in operations if op.command == "connect"] == [
-            (_FFE4, "notify"),
-        ]
+        subscriptions = [("connect", _FFE4)]
+        if "fault:link_loss" in case["commands"]:
+            subscriptions.append(("reconnect:fault:link_loss", _FFE4))
+        else:
+            assert device == []
+        assert [
+            (op.command, op.characteristic) for op in operations if op.kind == "notify"
+        ] == subscriptions
+        assert all(kind != "position" for _, _, kind, _, _ in published)
+        writes = [op for op in operations if op.kind != "notify"]
+        assert operations[0] == (0, "connect", _FFE4, "notify", b"")
         writer = case["info"]["setup"]["gatt"]["properties"][_FFE9]
         assert all(op.characteristic == _FFE9 and op.kind is (writer == ["write"]) for op in writes)
 
@@ -154,6 +160,50 @@ def test_clock_alarm_and_renewed_motion_on_each_usable_layout(instant: int) -> N
             _PRESET_STOP,  # cmd_FLAT_call
         ]
     assert usable == 6
+
+
+@pytest.mark.parametrize("instant", [0, 1])
+def test_mc2_back_refresh_disconnect_and_recovered_manual_release(instant: int) -> None:
+    snapshot = wire_store.load(family="comfort_enhancements")
+    case = snapshot["scenarios"]["comfort_enhancements:mc2"]
+    info = case["info"]
+    delta = info["second"] if instant else {}
+    rows = dict(wire_contract.ordered(case["commands"], delta.get("commands", {})))
+    operations, device, published = wire_contract.timeline(case, snapshot["chars"], instant)
+    loss, reopen, recovered = (
+        "fault:link_loss",
+        "reconnect:fault:link_loss",
+        "after_reconnect:back_down",
+    )
+    fault = rows[loss]
+    assert rows["lease:stop"]["step"] < fault["step"]
+    assert (fault["status"], fault["error"], fault["detail"], fault["elapsed_ms"]) == (
+        "error",
+        "ConnectionError",
+        "Not connected to bed",
+        307,
+    )
+    assert fault["intended"]
+    start = fault["at_ms"]
+    assert device == [[start + 203, f"before:{loss}", "disconnect", "-", "", "link_loss"]]
+    [(interrupted, completed_at)] = delta.get("interrupted_writes", info["interrupted_writes"])
+    up = bytes.fromhex("e5fe160000000105")  # cmd_head_on
+    assert operations[interrupted - 2] == (start, loss, _FFE9, False, up)
+    assert operations[interrupted - 1] == (start + 200, loss, _FFE9, False, up)
+    assert completed_at == start + 207
+
+    link = rows[reopen]
+    assert (link["status"], link["at_ms"], link["call"]["first_handle"]) == ("ok", start + 307, 257)
+    assert link["handles"] == [[258, _FFE9], [259, _FFE4]]
+    assert rows[recovered]["status"] == "ok"
+    assert operations[interrupted:] == [
+        (start + 307, reopen, _FFE4, "notify", b""),
+        *((start + 307 + t, recovered, _FFE9, False, _MOVE_DOWN) for t in range(0, 1000, 200)),
+        (start + 1214, recovered, _FFE9, False, _RELEASE),
+    ]
+    assert [row for row in published if row[0] > start] == [
+        [start + 307, 1, "state", "massage_timer", 0]
+    ]
 
 
 @pytest.mark.parametrize("instant", [0, 1])

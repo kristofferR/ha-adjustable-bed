@@ -18,6 +18,6 @@
     },
     "eshine_okin:eshine_e2000": {"bed_type": "eshine_okin", "protocol_variant": "eshine_e2000", "layout_id": "eshine_okin"},
     "eshine_okin:eshine_e30003100": {"bed_type": "eshine_okin", "protocol_variant": "eshine_e30003100", "layout_id": "eshine_okin"},
-    "eshine_okin:eshine_e5000": {"bed_type": "eshine_okin", "protocol_variant": "eshine_e5000", "layout_id": "eshine_okin"}
+    "eshine_okin:eshine_e5000": {"bed_type": "eshine_okin", "protocol_variant": "eshine_e5000", "layout_id": "eshine_okin", "receiver_options": {"link_loss": true}}
   }
 }

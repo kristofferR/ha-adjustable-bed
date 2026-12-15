@@ -16,6 +16,9 @@ _FRAMED_WRITE = "d44bc439-abfd-45a2-b575-925416129600"
 _FIRST_NOTIFY = "00001235-0000-1000-8000-00805f9b34fb"
 _WWR = "eshine:props_wwr"
 _WRITE_ERROR = "Eshine write endpoint is not resolved"
+_FAULT = "fault:link_loss"
+_RECONNECT = f"reconnect:{_FAULT}"
+_RECOVERED = "after_reconnect:head_down"
 
 # All 23 live TX vectors in each format from vectors.json (E-COMMAND/E-BUILDER).
 _COMPACT_FRAMES = {
@@ -119,11 +122,12 @@ def test_capture_uses_artifact_endpoints_opcodes_and_both_lease_endings(
     framed = sid == _FRAMED
     setup, move, stop = ("6e02010071", "6e01002493", "6e01006edd") if framed else ("00", "24", "6e")
     assert timeline.operations[0] == (0, "connect", notifier, "notify", b"")
-    traffic = timeline.operations[1:]
+    traffic = [op for op in timeline.operations[1:] if op.command != _RECONNECT]
     assert all(op.characteristic == writer and op.kind is response for op in traffic)
     assert traffic[0] == (0, "connect", writer, response, bytes.fromhex(setup))
     assert {op.payload for op in traffic} == (_FRAMED_FRAMES if framed else _COMPACT_FRAMES)
-    assert timeline.device == []
+    if sid != "eshine":
+        assert timeline.device == []
     assert info["time_controls"] == []
     assert all(kind == "state" for _, _, kind, _, _ in timeline.published)
     assert [value for _, _, _, key, value in timeline.published if key == "massage_timer"] == [
@@ -144,6 +148,49 @@ def test_capture_uses_artifact_endpoints_opcodes_and_both_lease_endings(
         assert [(op.at_ms - row["at_ms"], op.payload) for op in traffic if op.command == name] == (
             moves + [(at, bytes.fromhex(stop)) for at in stops]
         )
+
+
+@pytest.mark.parametrize("instant", [0, 1])
+def test_compact_head_refresh_disconnect_and_fresh_exit_limit(instant: int) -> None:
+    data = wire_store.load(family="eshine")
+    scenario = data["scenarios"]["eshine"]
+    info = scenario["info"]
+    delta = info["second"] if instant else {}
+    rows = dict(wire_contract.ordered(scenario["commands"], delta.get("commands", {})))
+    operations, device, published = wire_contract.timeline(scenario, data["chars"], instant)
+    fault = rows[_FAULT]
+    assert rows["lease:stop"]["step"] < fault["step"]
+    assert (fault["status"], fault["error"], fault["detail"], fault["elapsed_ms"]) == (
+        "error",
+        "BedNotConnectedError",
+        "The bed is not connected. Check that it is powered on and in range, then try again.",
+        107,
+    )
+    assert fault["intended"]
+    start = fault["at_ms"]
+    assert device == [[start + 103, f"before:{_FAULT}", "disconnect", "-", "", "link_loss"]]
+
+    [(interrupted, completed_at)] = delta.get("interrupted_writes", info["interrupted_writes"])
+    assert operations[interrupted - 2] == (start, _FAULT, _WRITE, False, b"\x24")
+    assert operations[interrupted - 1] == (start + 100, _FAULT, _WRITE, False, b"\x24")
+    assert completed_at == start + 107
+
+    reconnect = rows[_RECONNECT]
+    assert (reconnect["status"], reconnect["at_ms"], reconnect["call"]["first_handle"]) == (
+        "ok",
+        start + 107,
+        257,
+    )
+    assert reconnect["handles"] == [[258, _WRITE], [259, _NOTIFY]]
+    assert rows[_RECOVERED]["status"] == "ok"
+    assert operations[interrupted:] == [
+        (start + 107, _RECONNECT, _NOTIFY, "notify", b""),
+        (start + 107, _RECONNECT, _WRITE, False, b"\x00"),
+        *((start + t, _RECOVERED, _WRITE, False, b"\x25") for t in (114, 214, 314)),
+        (start + 364, _RECOVERED, _WRITE, False, b"\x6e"),
+    ]
+    resets = [(at, value) for at, _, _, _, value in published if at >= start]
+    assert resets and set(resets) == {(start + 107, None)}
 
 
 @pytest.mark.parametrize("instant", [0, 1])

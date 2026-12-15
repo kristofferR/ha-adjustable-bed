@@ -27,7 +27,7 @@
     }
   },
   "scenarios": {
-    "eshine": {"bed_type": "eshine"},
+    "eshine": {"bed_type": "eshine", "receiver_options": {"link_loss": true}},
     "eshine:props_write": {"bed_type": "eshine", "layout_id": "eshine", "properties": ["write"], "property_target": "6e400002-b5a3-f393-e0a9-e50e24dcca9e"},
     "eshine:props_wwr": {"bed_type": "eshine", "layout_id": "eshine", "properties": ["write-without-response"], "property_target": "6e400002-b5a3-f393-e0a9-e50e24dcca9e"},
     "eshine:framed_endpoint": {"bed_type": "eshine"}
