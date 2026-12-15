@@ -94,6 +94,8 @@ def test_receiver_checks_mode_release_menu_and_settings() -> None:
     notify.assert_called_with(_W1_RX, bytes.fromhex("6e07010177"))
     write("6e0b000079")
     assert bed.lamp_word == 0
+    with pytest.raises(ValueError, match="lamp duration"):
+        write("6e0bffff77")
     detail = "Choose a control available on this bed layout and Bluetooth connection."
     assert bed.intended("lights_toggle", "ServiceValidationError", detail, declared=False)
     assert not bed.intended("lights_toggle", "ServiceValidationError", detail, declared=True)
@@ -258,8 +260,7 @@ def test_burm_countdown_light_and_reconnect(instant: int) -> None:
         assert _writes(stream, commands, name) == [(0, low), (307, high)]
 
     # LedLampActivity uses seconds as a big-endian word (0000 at zero).
-    # Preserve the observed HA discrepancy without assigning FFFF a meaning.
-    assert _writes(stream, commands, "number:baseremote_lamp_timeout=0") == [(0, "6e0bffff77")]
+    assert _writes(stream, commands, "number:baseremote_lamp_timeout=0") == [(0, "6e0b000079")]
     assert _writes(stream, commands, "number:baseremote_lamp_timeout=300") == [(0, "6e0b012ca6")]
     assert _writes(stream, commands, "light_color") == [(0, "6e0cffff786e0d8000fb")]
     assert _writes(stream, commands, "light:green") == [(0, "6e0cff98116e0dcb0046")]

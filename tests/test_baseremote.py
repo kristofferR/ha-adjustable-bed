@@ -322,6 +322,20 @@ async def test_explicit_stop_fans_out_only_to_modes_the_layout_owns(raw, expecte
     assert packets(coordinator) == expected
 
 
+@pytest.mark.parametrize(
+    "seconds,expected", [(0, "6e0b000079"), (1, "6e0b00017a"), (300, "6e0b012ca6")]
+)
+async def test_lamp_timeout_sends_the_slider_value(seconds, expected):
+    from custom_components.adjustable_bed.beds.baseremote.controller import LAMP_TIMEOUT
+
+    ctrl, coordinator = controller()
+    ctrl._notification(ctrl._session, ctrl._session.notify, bytearray.fromhex("6e0e00037f"))
+    timeout = next(s for s in ctrl.controller_number_specs if s.state_key == LAMP_TIMEOUT)
+    await timeout.set_fn(ctrl, seconds)
+    assert packets(coordinator) == [expected]
+    assert coordinator.published_state[LAMP_TIMEOUT] == seconds
+
+
 async def test_capability_events_reveal_numbers_and_old_specs_recheck_the_new_session():
     from custom_components.adjustable_bed.beds.baseremote.controller import LAMP_TIMEOUT
     from tests.error_helpers import raises_key
