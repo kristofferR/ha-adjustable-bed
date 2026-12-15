@@ -236,8 +236,14 @@ def casper_hush_cases() -> Iterator[Case]:
             yield Case(
                 family,
                 product,
-                scenario(base, id=f"{family}:{product}", protocol_variant=product,
-                         layout_id=scenario(base).layout_id or base),
+                scenario(
+                    base,
+                    id=f"{family}:{product}",
+                    protocol_variant=product,
+                    layout_id=scenario(base).layout_id or base,
+                    # Use the base transport without its product-specific fault injection.
+                    receiver_options={},
+                ),
                 _richmat_product_rows(catalog.ACTIONS, (i for g in groups for i in g)),
             )
 
