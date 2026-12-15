@@ -226,8 +226,7 @@ class FsmRelaxController(ProfileExecution[LimossProfile], BedController):
         )
         return tuple(op for op in self.profile.layouts[layout] if op is not None)
 
-    @staticmethod
-    def _control_key(opcode: int) -> str:
+    def _control_key(self, opcode: int) -> str:
         return f"command_{opcode:02x}"
 
     @property

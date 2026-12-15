@@ -119,6 +119,7 @@ from .const import (
     BED_TYPE_LINX,
     BED_TYPE_LOGICDATA_AIR_PUMP,
     BED_TYPE_LOGICDATA_APP,
+    BED_TYPE_LOWRIDER,
     BED_TYPE_LP_COMFORT,
     BED_TYPE_LUFFABENZPRO3,
     BED_TYPE_LUNA,
@@ -193,6 +194,7 @@ from .const import (
     BED_TYPE_STARCODE_M1X12,
     BED_TYPE_STARCODE_M5X5,
     BED_TYPE_STAREEP,
+    BED_TYPE_STAWETT_REMOTE,
     BED_TYPE_SUPERIOR_SLEEP,
     BED_TYPE_SUTA,
     BED_TYPE_SUTA_KING_KOIL,
@@ -633,10 +635,10 @@ _BED_TRAITS: Final[dict[str, BedTraits]] = {
     "motionflex": replace(_NO_ANGLES_SCOPED, owns_device_info_reads=True, connection_timeout=5),
     BED_TYPE_ALYA: replace(_NO_ANGLES_SCOPED, owns_device_info_reads=True),
     BED_TYPE_ESHINE_OKIN: _NO_ANGLES,
-    BED_TYPE_CARESSE_LIMOSS: replace(
+    **dict.fromkeys((BED_TYPE_CARESSE_LIMOSS, BED_TYPE_STAWETT_REMOTE), replace(
         _NO_ANGLES_SCOPED, owns_device_info_reads=True, single_address_native_both=False,
         session_bound_stop=True, allow_position_estimates=False,
-    ),
+    )),
     BED_TYPE_FSM_RELAX: _NO_ANGLES,
     BED_TYPE_BANVILLE: replace(
         _NO_ANGLES_SCOPED, owns_device_info_reads=True, session_bound_stop=True,
@@ -796,6 +798,10 @@ _BED_TRAITS: Final[dict[str, BedTraits]] = {
     BED_TYPE_DEWERT_SMART_REMOTE: replace(
         _NO_ANGLES_SCOPED, owns_device_info_reads=True, single_address_native_both=False,
         session_bound_stop=True, scoped_hold_release=True, allow_position_estimates=False,
+    ),
+    BED_TYPE_LOWRIDER: replace(
+        _NO_ANGLES_SCOPED, owns_device_info_reads=True, cancellation_only_stop=True,
+        single_address_native_both=False, allow_position_estimates=False,
     ),
     BED_TYPE_LUNA: replace(
         _NO_ANGLES_SCOPED, owns_device_info_reads=True, single_address_native_both=False,

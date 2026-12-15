@@ -246,9 +246,9 @@ label wherever it appears:
 
 | Setting | Offered by | Description |
 |---------|------------|-------------|
-| **Enable light controls** (`has_light`) | Logicdata and Jiecang bed apps (default on), FSM Relax and Limoss Remote (default off) | Expose the app's light controls |
-| **App product, model or layout** (`product_type`) | FSM Relax, Limoss Remote | The product chosen in the app |
-| **Reverse motor 1** to **Reverse motor 4** (`reverse_motor_1` to `reverse_motor_4`) | FSM Relax, Limoss Remote | The app's per-channel direction flags, sent with every movement |
+| **Enable light controls** (`has_light`) | Logicdata and Jiecang bed apps (default on), Caresse (Limoss), FSM Relax, Limoss Remote and stawett Remote (default off) | Expose the app's light controls |
+| **App product, model or layout** (`product_type`) | Caresse (Limoss), FSM Relax, Limoss Remote, stawett Remote | The product chosen in the app |
+| **Reverse motor 1** to **Reverse motor 4** (`reverse_motor_1` to `reverse_motor_4`) | FSM Relax, Limoss Remote, stawett Remote, Caresse (Limoss, first two only) | The app's per-channel direction flags, sent with every movement |
 | **Exact Bluetooth name** (`ble_device_name`) | Motion Bed, MotoMotion, AdjustableM5X5, Adjustable Comfort M1X12 | The unchanged advertised name that identifies the app profile |
 
 The adapter choice is a preference. Home Assistant can select another path when
@@ -533,6 +533,7 @@ actions; its bounded `hold_control` behavior has separate timing in the
 | Softide BLE H | `softide_ble_h` | 3 | 190 ms |
 | Softide BLE M | `softide_ble_m` | 3 | 190 ms |
 | Somos / SomosBeds app | `somos` | 10 | 300 ms |
+| stawett Remote | `stawett_remote` | 10 | 60 ms |
 | SUTA Smart Home app | `suta` | 7 | 150 ms |
 | Sven & Son app | `sven` | 1 | 50 ms |
 | Swissflex | `swissflex` | 4 | 90 ms |
@@ -730,6 +731,7 @@ app, separate the beds, Reconfigure that bed, then combine them again.
 | Beyosa | [Beyosa](beds/jiecang.md#beyosa) is a Jiecang app choice for one receiver. Enter the address from the stock app and choose its receiver service and motor layout. |
 | BF / Cherish | [The exact app](beds/keeson.md#bf-and-cherish); it sets the layout. |
 | Casper Base | [PRO/MAX product](beds/casper-base.md#home-assistant-setup); sleep sensors and the RCRM handset are separate entries. |
+| CHEERS 5-Star Mattress | Choose the [storage bed receiver](beds/cheers-smart-bed.md#cheers-5-star-mattress) shown in the app. Setup checks it over Bluetooth. |
 | CHEERS Smart Butler | The exact Bluetooth address and numeric model, or [Adjustable mattress](beds/cheers-smart-butler.md#detection--setup). |
 | CheersSleep | See the [setup steps](beds/cheerssleep.md#cheerssleep-profile). |
 | Comfort Enhancement 3 / Comfort Plus3 | See the [setup steps](beds/okin-nframe.md#comfort-enhancement-3). |
@@ -773,7 +775,7 @@ app, separate the beds, Reconfigure that bed, then combine them again.
 | L2 Motion | See the [setup steps](beds/motomotion.md#l2-motion). |
 | Leggett & Platt | Answer the [L&P question](beds/leggett-platt.md#home-assistant-setup) with your app: [Prodigy CE, Prodigy 2, Prodigy 2L or U Series](beds/okin-nframe.md#leggett-okin-family) sets the layout; LP Control and the L&P Adjustable Base app also name the receiver or remote. [L&P legacy](beds/richmat.md#lp-legacy-app): model, connection mode and characteristic IDs. |
 | Leva Bed Remote (Leva Smart App) | Choose the model and Bluetooth receiver for each bed. See the [setup steps](beds/okin-nframe.md#leva-bed-remote). |
-| Limoss | [One question](beds/limoss.md#home-assistant-setup) for the Limoss Remote or FSM Relax app, or the older controls. [Limoss Remote](beds/limoss.md#limoss-remote): bed/chair layout, light/massage and reversal settings. Change an existing bed's app with **Reconfigure**. |
+| Limoss | [One question](beds/limoss.md#home-assistant-setup) offers [Limoss Remote](beds/limoss.md#limoss-remote), FSM Relax, [Caresse](beds/limoss.md#caresse-limoss), [stawett Remote](beds/limoss.md#stawett-remote) and the older controls. Choose the app for its bed or chair layout, accessories and motor directions. Change an existing bed's app with **Reconfigure**. |
 | Linx | See the [setup steps](beds/linx.md#setup). |
 | LOGICDATA | One question for the app ([SILVERmotion / SimplicityFrame](beds/logicdata.md), [MOTIONrelax phone or tablet](beds/jiecang.md#motionrelax-phone-and-tablet), or [Sleep Smart](beds/jiecang.md#sleep-smart-air-mattress-bed) bed base or [separate air pump](beds/logicdata-sleep-smart.md)), then the app's command family, the layouts it offers, the light and the connection. Configure keeps the light; another app or layout goes through Reconfigure. |
 | M Line | See the [setup steps](beds/mline.md#m-line-family). |

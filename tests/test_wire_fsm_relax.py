@@ -1,4 +1,4 @@
-"""Independent FSM Relax 1.9 and Caresse 1.3 examples and recorded exchanges."""
+"""Independent FSM Relax 1.9, Caresse 1.3 and stawett Remote 1.3 examples and recorded exchanges."""
 
 from __future__ import annotations
 
@@ -46,7 +46,7 @@ _TABLES = {
 type Writes = dict[str, list[tuple[int, str]]]
 
 
-@pytest.mark.parametrize("profile", ["fsm_relax", "caresse_limoss"])
+@pytest.mark.parametrize("profile", ["fsm_relax", "caresse_limoss", "stawett_remote"])
 def test_report_vectors(profile: str) -> None:
     # FSM V043 is a cipher example only. It is never a live hardware query.
     for body, counter, frame in WIRE_FRAMES[profile]:
@@ -210,7 +210,7 @@ def _traffic(sid: str, instant: int) -> tuple[dict, Writes, wire_contract.Timeli
         counter += 1
         writes[op.command].append((op.at_ms - rows[op.command]["at_ms"], body.hex()))
     assert counter > 256
-    reconnect = sid in {_CHAIR, _CARESSE_CHAIR}
+    reconnect = sid in {_CHAIR, _CARESSE_CHAIR, "stawett_remote:chair"}
     assert subscriptions == (["connect", _RECONNECT] if reconnect else ["connect"])
     setup = [(0, "0200000003"), (127, "0000000003"), (254, "0100000003")]
     if sid == "fsm_relax:massage_light":
@@ -219,6 +219,11 @@ def _traffic(sid: str, instant: int) -> tuple[dict, Writes, wire_contract.Timeli
         ]
         assert wire.operations[3].payload.hex() == "ddb4b0bf6c3e4f750270"  # V003
         assert wire.device[0][0] == 2007
+    elif sid == "stawett_remote":
+        assert writes["connect"] == [(0, "0200000003")] + [
+            (1000 + ms, packet) for ms, packet in setup
+        ]
+        assert wire.operations[2].payload.hex() == "dd9e68bf461bb7227450"
     else:
         assert writes["connect"] == setup
     if sid.startswith("caresse_limoss"):
@@ -370,7 +375,7 @@ def test_signed_local_memory_and_confirmed_calibration(sid: str, instant: int) -
     assert writes["memory:restore_after_hold"] == targets + _series("0300000000", 4560)
 
 
-@pytest.mark.parametrize("sid", ["fsm_relax", "caresse_limoss"])
+@pytest.mark.parametrize("sid", ["fsm_relax", "caresse_limoss", "stawett_remote"])
 async def test_saved_position_changes_the_next_recall(sid: str) -> None:
     snapshot = wire_store.load(family="fsm_relax")
     assert await wire_snapshot.replay(snapshot, [sid], require_full=True) == {}
@@ -383,3 +388,28 @@ async def test_saved_position_changes_the_next_recall(sid: str) -> None:
     replies["memory_program_1"][4] = replies["memory:sample_after_hold"][4]
     failure = await wire_snapshot.replay(snapshot, [sid], require_full=True)
     assert "command recall_memory_1 write 0" in failure[sid]
+
+@pytest.mark.parametrize("instant", [0, 1])
+@pytest.mark.parametrize("sid", ("stawett_remote", "stawett_remote:chair", "stawett_remote:incline"))
+def test_stawett_keyboard_and_memory_have_different_releases(sid: str, instant: int) -> None:
+    rows, writes, wire = _traffic(sid, instant)
+    flags = "01000101" if sid == "stawett_remote" else "00000000"
+    release = "80" + flags
+    assert writes["lease:expire"] == _series("12" + flags, count=33) + _series(release, 2100)
+    assert writes["lease:stop"] == (
+        _series("12" + flags, count=22) + _series(release, 1435) + _series(release, 1742)
+    )
+    assert rows["calibration:unconfirmed"]["intended"] and not writes["calibration:unconfirmed"]
+    assert writes["calibrate"] == writes["button:stawett_calibrate"] == [(0, "05" + flags)]
+    axes = 3 if sid.endswith(":incline") else 4
+    original = [48, -96, 144, 192][:axes]
+    moved = -3367 if sid == "stawett_remote" else 3463
+    positions = [value for _, _, _, key, value in wire.published if key.endswith("_raw") and "motor" in key]
+    assert positions == original * 2 + [moved, *original[1:]] + original
+    assert writes["memory:sample_after_hold"] == [
+        (i * 7, f"{i + 1}000000000") for i in range(axes)
+    ]
+    assert writes["memory:restore_after_hold"] == [
+        (i * 60, f"{i}1{raw & 0xFFFFFFFF:08x}") for i, raw in enumerate(original, 1)
+    ] + _series("0300000000", 4560)
+    assert {value for _, _, _, key, value in wire.published if key == "fsm_relax_recall_reply_raw"} == {original[-1]}

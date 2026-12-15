@@ -1,0 +1,17 @@
+{
+  "layouts": {
+    "lowrider": {
+      "service_scoped": true,
+      "services": {
+        "0000ff02-0000-1000-8000-00805f9b34fb": ["0000c002-0000-1000-8000-00805f9b34fb"],
+        "12345678-ff02-1000-8000-00805f9b34fb": ["0000c002-0000-1000-8000-00805f9b34fb"],
+        "0000ffe0-0000-1000-8000-00805f9b34fb": ["0000c002-0000-1000-8000-00805f9b34fb"]
+      },
+      "properties": {"*": ["write-without-response", "write"]}
+    }
+  },
+  "scenarios": {
+    "lowrider": {"bed_type": "lowrider", "entry_data": {"has_massage": true}, "pulse": [1, 500], "startup": ["async_on_connect"], "cache_feedback": true},
+    "lowrider:write": {"bed_type": "lowrider", "entry_data": {"has_massage": true}, "layout_id": "lowrider", "properties": ["write"], "pulse": [1, 500], "startup": ["async_on_connect"], "cache_feedback": true}
+  }
+}
