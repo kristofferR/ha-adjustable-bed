@@ -1,22 +1,30 @@
 {
   "layouts": {
-    "ore_ultramatic:P1": {"services": {"0000fff0-0000-1000-8000-00805f9b34fb": [], "0000ffe5-0000-1000-8000-00805f9b34fb": ["0000ffe9-0000-1000-8000-00805f9b34fb"], "0000ffe0-0000-1000-8000-00805f9b34fb": ["0000ffe4-0000-1000-8000-00805f9b34fb"]}},
-    "ore_ultramatic:P2": {"services": {"0000ffe5-0000-1000-8000-00805f9b34fb": ["0000ffe9-0000-1000-8000-00805f9b34fb"], "0000ffe0-0000-1000-8000-00805f9b34fb": ["0000ffe4-0000-1000-8000-00805f9b34fb"]}}
+    "ore_ultramatic:P1": {"services": {"0000fff0-0000-1000-8000-00805f9b34fb": [], "0000ffe5-0000-1000-8000-00805f9b34fb": ["0000ffe9-0000-1000-8000-00805f9b34fb"], "0000ffe0-0000-1000-8000-00805f9b34fb": ["0000ffe4-0000-1000-8000-00805f9b34fb"]}, "properties": {"0000ffe9-0000-1000-8000-00805f9b34fb": ["write-without-response"], "0000ffe4-0000-1000-8000-00805f9b34fb": ["notify"]}},
+    "ore_ultramatic:P2": {"services": {"0000ffe5-0000-1000-8000-00805f9b34fb": ["0000ffe9-0000-1000-8000-00805f9b34fb"], "0000ffe0-0000-1000-8000-00805f9b34fb": ["0000ffe4-0000-1000-8000-00805f9b34fb"]}, "properties": {"0000ffe9-0000-1000-8000-00805f9b34fb": ["write-without-response"], "0000ffe4-0000-1000-8000-00805f9b34fb": ["notify"]}}
   },
   "scenarios": {
     "keeson:leva_sleep": {"bed_type": "keeson", "protocol_variant": "leva_sleep", "layout_id": "ore_ultramatic:P1"},
     "keeson:ore_ultramatic": {"bed_type": "keeson", "protocol_variant": "ore_ultramatic", "layout_id": "ore_ultramatic:P1"},
-    "leva_sleep:P1:2": {"bed_type": "keeson", "protocol_variant": "leva_sleep", "entry_data": {"motor_count": 2}, "layout_id": "ore_ultramatic:P1"},
-    "leva_sleep:P1:3": {"bed_type": "keeson", "protocol_variant": "leva_sleep", "entry_data": {"motor_count": 3}, "layout_id": "ore_ultramatic:P1"},
-    "leva_sleep:P1:4": {"bed_type": "keeson", "protocol_variant": "leva_sleep", "entry_data": {"motor_count": 4}, "layout_id": "ore_ultramatic:P1"},
-    "leva_sleep:P2:2": {"bed_type": "keeson", "protocol_variant": "leva_sleep", "entry_data": {"motor_count": 2}, "layout_id": "ore_ultramatic:P2"},
-    "leva_sleep:P2:3": {"bed_type": "keeson", "protocol_variant": "leva_sleep", "entry_data": {"motor_count": 3}, "layout_id": "ore_ultramatic:P2"},
-    "leva_sleep:P2:4": {"bed_type": "keeson", "protocol_variant": "leva_sleep", "entry_data": {"motor_count": 4}, "layout_id": "ore_ultramatic:P2"},
-    "ore_ultramatic:P1:2": {"bed_type": "keeson", "protocol_variant": "ore_ultramatic", "entry_data": {"motor_count": 2}, "layout_id": "ore_ultramatic:P1"},
-    "ore_ultramatic:P1:3": {"bed_type": "keeson", "protocol_variant": "ore_ultramatic", "entry_data": {"motor_count": 3}, "layout_id": "ore_ultramatic:P1"},
-    "ore_ultramatic:P1:4": {"bed_type": "keeson", "protocol_variant": "ore_ultramatic", "entry_data": {"motor_count": 4}, "layout_id": "ore_ultramatic:P1"},
-    "ore_ultramatic:P2:2": {"bed_type": "keeson", "protocol_variant": "ore_ultramatic", "entry_data": {"motor_count": 2}, "layout_id": "ore_ultramatic:P2"},
-    "ore_ultramatic:P2:3": {"bed_type": "keeson", "protocol_variant": "ore_ultramatic", "entry_data": {"motor_count": 3}, "layout_id": "ore_ultramatic:P2"},
-    "ore_ultramatic:P2:4": {"bed_type": "keeson", "protocol_variant": "ore_ultramatic", "entry_data": {"motor_count": 4}, "layout_id": "ore_ultramatic:P2"}
+    "leva_sleep:P1:2": {"bed_type": "keeson", "protocol_variant": "leva_sleep", "entry_data": {"motor_count": 2}, "layout_id": "ore_ultramatic:P1", "environment": {"motor_count": 2}, "receiver_options": {"drop_hold": true}},
+    "leva_sleep:P1:3": {"bed_type": "keeson", "protocol_variant": "leva_sleep", "entry_data": {"motor_count": 3}, "layout_id": "ore_ultramatic:P1", "environment": {"motor_count": 2}, "receiver_options": {"legacy_two_motor": true}},
+    "leva_sleep:P1:4": {"bed_type": "keeson", "protocol_variant": "leva_sleep", "entry_data": {"motor_count": 4}, "layout_id": "ore_ultramatic:P1", "environment": {"motor_count": 2}, "receiver_options": {"legacy_two_motor": true}},
+    "leva_sleep:P1:bedding3": {"bed_type": "keeson", "protocol_variant": "leva_sleep", "entry_data": {"motor_count": 3}, "layout_id": "ore_ultramatic:P1", "environment": {"motor_count": 3}, "properties": ["write"], "property_target": "0000ffe9-0000-1000-8000-00805f9b34fb"},
+    "leva_sleep:P1:bedding4": {"bed_type": "keeson", "protocol_variant": "leva_sleep", "entry_data": {"motor_count": 4}, "layout_id": "ore_ultramatic:P1", "environment": {"motor_count": 4}},
+    "leva_sleep:P2:2": {"bed_type": "keeson", "protocol_variant": "leva_sleep", "entry_data": {"motor_count": 2}, "layout_id": "ore_ultramatic:P2", "environment": {"motor_count": 2}, "receiver_options": {"drop_hold": true}},
+    "leva_sleep:P2:3": {"bed_type": "keeson", "protocol_variant": "leva_sleep", "entry_data": {"motor_count": 3}, "layout_id": "ore_ultramatic:P2", "environment": {"motor_count": 2}, "receiver_options": {"legacy_two_motor": true}},
+    "leva_sleep:P2:4": {"bed_type": "keeson", "protocol_variant": "leva_sleep", "entry_data": {"motor_count": 4}, "layout_id": "ore_ultramatic:P2", "environment": {"motor_count": 2}, "receiver_options": {"legacy_two_motor": true}},
+    "leva_sleep:P2:bedding3": {"bed_type": "keeson", "protocol_variant": "leva_sleep", "entry_data": {"motor_count": 3}, "layout_id": "ore_ultramatic:P2", "environment": {"motor_count": 3}, "properties": ["write"], "property_target": "0000ffe9-0000-1000-8000-00805f9b34fb"},
+    "leva_sleep:P2:bedding4": {"bed_type": "keeson", "protocol_variant": "leva_sleep", "entry_data": {"motor_count": 4}, "layout_id": "ore_ultramatic:P2", "environment": {"motor_count": 4}},
+    "ore_ultramatic:P1:2": {"bed_type": "keeson", "protocol_variant": "ore_ultramatic", "entry_data": {"motor_count": 2}, "layout_id": "ore_ultramatic:P1", "environment": {"motor_count": 2}, "receiver_options": {"drop_hold": true}},
+    "ore_ultramatic:P1:3": {"bed_type": "keeson", "protocol_variant": "ore_ultramatic", "entry_data": {"motor_count": 3}, "layout_id": "ore_ultramatic:P1", "environment": {"motor_count": 2}, "receiver_options": {"legacy_two_motor": true}},
+    "ore_ultramatic:P1:4": {"bed_type": "keeson", "protocol_variant": "ore_ultramatic", "entry_data": {"motor_count": 4}, "layout_id": "ore_ultramatic:P1", "environment": {"motor_count": 2}, "receiver_options": {"legacy_two_motor": true}},
+    "ore_ultramatic:P1:bedding3": {"bed_type": "keeson", "protocol_variant": "ore_ultramatic", "entry_data": {"motor_count": 3}, "layout_id": "ore_ultramatic:P1", "environment": {"motor_count": 3}, "properties": ["write"], "property_target": "0000ffe9-0000-1000-8000-00805f9b34fb"},
+    "ore_ultramatic:P1:bedding4": {"bed_type": "keeson", "protocol_variant": "ore_ultramatic", "entry_data": {"motor_count": 4}, "layout_id": "ore_ultramatic:P1", "environment": {"motor_count": 4}},
+    "ore_ultramatic:P2:2": {"bed_type": "keeson", "protocol_variant": "ore_ultramatic", "entry_data": {"motor_count": 2}, "layout_id": "ore_ultramatic:P2", "environment": {"motor_count": 2}, "receiver_options": {"drop_hold": true}},
+    "ore_ultramatic:P2:3": {"bed_type": "keeson", "protocol_variant": "ore_ultramatic", "entry_data": {"motor_count": 3}, "layout_id": "ore_ultramatic:P2", "environment": {"motor_count": 2}, "receiver_options": {"legacy_two_motor": true}},
+    "ore_ultramatic:P2:4": {"bed_type": "keeson", "protocol_variant": "ore_ultramatic", "entry_data": {"motor_count": 4}, "layout_id": "ore_ultramatic:P2", "environment": {"motor_count": 2}, "receiver_options": {"legacy_two_motor": true}},
+    "ore_ultramatic:P2:bedding3": {"bed_type": "keeson", "protocol_variant": "ore_ultramatic", "entry_data": {"motor_count": 3}, "layout_id": "ore_ultramatic:P2", "environment": {"motor_count": 3}, "properties": ["write"], "property_target": "0000ffe9-0000-1000-8000-00805f9b34fb"},
+    "ore_ultramatic:P2:bedding4": {"bed_type": "keeson", "protocol_variant": "ore_ultramatic", "entry_data": {"motor_count": 4}, "layout_id": "ore_ultramatic:P2", "environment": {"motor_count": 4}}
   }
 }
