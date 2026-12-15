@@ -1,0 +1,37 @@
+[
+  {
+    "id": "V1",
+    "action": "Authorize from Add",
+    "expected_bytes": "41 54 2b 41 55 54 48 3d 31 32 33 34 35 36"
+  },
+  {
+    "id": "V2",
+    "action": "Authorize from History",
+    "expected_bytes": "41 54 2b 41 55 54 48 3d 31 32 33 34 35 36"
+  },
+  {
+    "id": "V3",
+    "action": "Authorize from Paired devices",
+    "expected_bytes": "41 54 2b 41 55 54 48 3d 31 32 33 34 35 36"
+  },
+  {
+    "id": "V4",
+    "action": "Up press",
+    "expected_bytes": "41 54 2b 49 4f 32 3d 30"
+  },
+  {
+    "id": "V5",
+    "action": "Up release",
+    "expected_bytes": "41 54 2b 49 4f 32 3d 31"
+  },
+  {
+    "id": "V6",
+    "action": "Down press",
+    "expected_bytes": "41 54 2b 49 4f 33 3d 30"
+  },
+  {
+    "id": "V7",
+    "action": "Down release",
+    "expected_bytes": "41 54 2b 49 4f 33 3d 31"
+  }
+]

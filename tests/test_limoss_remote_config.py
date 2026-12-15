@@ -274,7 +274,7 @@ async def test_a_pair_receiver_finishes_its_off_bursts_before_saving(
 
 
 def test_limoss_group_requires_explicit_app_or_legacy_selection():
-    """The brand opens the Limoss question with all three apps and the generic controls."""
+    """The brand opens the Limoss question with all four apps and the generic controls."""
     from custom_components.adjustable_bed.app_families import LIMOSS_FAMILY
     from custom_components.adjustable_bed.config_flow import _family_rows
     from custom_components.adjustable_bed.const import (
@@ -282,6 +282,7 @@ def test_limoss_group_requires_explicit_app_or_legacy_selection():
         BED_TYPE_FSM_RELAX,
         BED_TYPE_LIMOSS,
         BED_TYPE_LIMOSS_REMOTE,
+        BED_TYPE_STAWETT_REMOTE,
     )
 
     assert BED_TYPE_LIMOSS in dict(_family_rows())
@@ -290,6 +291,7 @@ def test_limoss_group_requires_explicit_app_or_legacy_selection():
         BED_TYPE_LIMOSS_REMOTE,
         BED_TYPE_FSM_RELAX,
         BED_TYPE_CARESSE_LIMOSS,
+        BED_TYPE_STAWETT_REMOTE,
     }
 
 
