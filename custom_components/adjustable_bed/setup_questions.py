@@ -418,6 +418,7 @@ from .import_executor import async_import_modules
 from .profiles import (
     aeroflex,
     aeroflex_bed,
+    bryte,
     cheers_smart_butler,
     dauphin,
     dewert_smart_remote,
@@ -4036,6 +4037,50 @@ def _jd_jingzao_seed(
     return seeded
 
 
+def _bryte_seed(
+    hass: HomeAssistant, data: Mapping[str, Any], discovered: BluetoothServiceInfoBleak | None,
+) -> dict[str, Any]:
+    from homeassistant.components import bluetooth
+
+    from .bluetooth_freshness import has_fresh_advertisement_timestamp
+
+    address = data.get(CONF_ADDRESS)
+    seeded = dict(data)
+    if not isinstance(address, str):
+        return seeded
+
+    def current(info: BluetoothServiceInfoBleak | None) -> bool:
+        return bool(info and info.connectable and info.address.casefold() == address.casefold()
+                    and has_fresh_advertisement_timestamp(info))
+
+    if not current(discovered):
+        discovered = bluetooth.async_last_service_info(hass, address, connectable=True)
+    if (discovered and current(discovered)
+            and bryte.V4.service in (uuid.lower() for uuid in discovered.service_uuids or ())
+            and (identity := bryte.advertised(discovered.service_data or {}))):
+        seeded.update({CONF_PRODUCT_TYPE: identity.model, "bryte_serial": identity.serial})
+    else:
+        seeded.pop("bryte_serial", None)
+    return seeded
+
+
+def _bryte_check(context: FlowContext, data: Mapping[str, Any]) -> dict[str, str]:
+    from .const import DOMAIN
+    from .pairing import iter_children
+
+    serial = data.get("bryte_serial")
+    if not serial or data.get(CONF_PRODUCT_TYPE) not in bryte.MODELS:
+        return {"base": "bryte_receiver"}
+    if any(
+        serial in (config.get("bryte_serial") or "")
+        for entry in context.hass.config_entries.async_entries(DOMAIN)
+        if entry.entry_id != context.entry_id
+        for config in (entry.data, *iter_children(entry.data))
+    ):
+        return {"base": "bryte_already_configured"}
+    return {}
+
+
 def _mattresspoint_seed(
     hass: HomeAssistant, data: Mapping[str, Any], discovered: BluetoothServiceInfoBleak | None,
 ) -> dict[str, Any]:
@@ -4096,6 +4141,18 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
             CONF_DISABLE_ANGLE_SENSING: True,
             CONF_MOTOR_PULSE_COUNT: 1,
         },
+    ),
+    "bryte": SetupProfile(
+        questions=(
+            Question("bryte_license", default="",
+                     validator=TextSelector(TextSelectorConfig(type=TextSelectorType.PASSWORD))),
+            Question("bryte_registered", default=False),
+            Question("bryte_developer", default=False),
+            Question("bryte_environment", {"prod": "Production", "qa": "QA", "dev": "Development"}, "prod"),
+        ),
+        owns=dict.fromkeys(GENERIC_FIELDS, SET_BY_PROFILE),
+        seed=_bryte_seed,
+        check=_bryte_check,
     ),
     "active_sleep": SetupProfile(
         questions=(Question("active_sleep_auth_id", default="",

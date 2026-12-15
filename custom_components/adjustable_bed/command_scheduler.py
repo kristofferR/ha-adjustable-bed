@@ -1180,8 +1180,9 @@ class DeviceCommandScheduler:
 
     strategy_name: Final = "serial_opaque"
 
-    def __init__(self, name: str) -> None:
+    def __init__(self, name: str, *, preserve_unrelated_on_stop: bool = False) -> None:
         self._name = name
+        self._preserve_unrelated_on_stop = preserve_unrelated_on_stop
         self._token = object()
         self._lock = asyncio.Lock()
         self._queue: deque[CommandHandle] = deque()
@@ -1712,6 +1713,17 @@ class DeviceCommandScheduler:
             invalidated_stop_epoch=self._stop_epoch,
             spare_streams=not wide,
         )
+        if self._preserve_unrelated_on_stop and "*" not in resources:
+            # The worker may already have taken the next ticket to wait at
+            # the barrier. Carry only current, unaffected work across it.
+            for handle in (self._active, *self._queue):
+                if (
+                    handle is not None
+                    and handle.started_at is None
+                    and handle.context.admitted_stop_epoch == self._stop_epoch - 1
+                    and not _resources_overlap(handle.intent.resources, resources)
+                ):
+                    handle.context.admitted_stop_epoch = self._stop_epoch
         return self._stop_epoch
 
     @staticmethod
@@ -2181,7 +2193,11 @@ class DeviceCommandScheduler:
                             self._active = None
                     continue
 
-                await self._stop_barrier.wait()
+                while (
+                    not self._stop_barrier.is_set()
+                    and handle.context.admitted_stop_epoch == self._stop_epoch
+                ):
+                    await self._stop_barrier.wait()
                 if (
                     handle.context.cancel_event.is_set()
                     or handle.context.admitted_stop_epoch != self._stop_epoch

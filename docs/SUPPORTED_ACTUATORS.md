@@ -37,6 +37,7 @@ Devices & services > Adjustable Bed** and choose **Reconfigure**.
 | BetterLiving | [Keeson](beds/keeson.md#betterliving2) |
 | Beyond Sleep | [Beyond Sleep](beds/beyond-sleep.md) |
 | Bob Mills Furniture | [MoodBase](beds/motomotion.md#moodbase) |
+| Bryte | [Bryte Balance](beds/bryte.md) |
 | Caresse | [Vibradorm](beds/vibradorm.md) |
 | Carpe Diem Beds | [Linak](beds/linak.md), [Vindö](beds/vindo.md) |
 | Casper | [Casper Base](beds/casper-base.md), [Richmat](beds/richmat.md) |

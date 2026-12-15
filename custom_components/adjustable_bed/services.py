@@ -3643,6 +3643,7 @@ def _import_service_registrars() -> tuple[Callable[[HomeAssistant], None], ...]:
     from .beds.baseremote.services import register_services as register_baseremote_services
     from .beds.bedgear.services import async_register_bedgear_services
     from .beds.bedtech.services import register_services as register_bedtech_services
+    from .beds.bryte.services import register_services as register_bryte_services
     from .beds.casper_base.services import async_register_casper_base_services
     from .beds.cheerssleep.services import register_services as register_cheerssleep_services
     from .beds.comfort_enhancement3.services import register_services as register_apex_services
@@ -3753,6 +3754,7 @@ def _import_service_registrars() -> tuple[Callable[[HomeAssistant], None], ...]:
         async_register_mlily_classic_settings,
         register_mlily_remote_services,
         register_bedtech_services,
+        register_bryte_services,
         register_ergobq_services,
         register_ar_connect_services,
         register_linx_services,

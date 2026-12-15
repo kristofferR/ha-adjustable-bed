@@ -591,7 +591,7 @@ class AdjustableBedControllerNumber(AdjustableBedEntity, NumberEntity):
             await live.set_fn(ctrl, value)
 
         await self._coordinator.async_execute_controller_command(
-            set_value, cancel_running=self._spec.cancel_running
+            set_value, cancel_running=self._spec.cancel_running, resource=self._spec.scheduler_resource
         )
 
 

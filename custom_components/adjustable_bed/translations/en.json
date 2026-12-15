@@ -752,7 +752,11 @@
           "ergobq_serial": "ErgoBQ six-byte serial (hex, optional)",
           "active_sleep_auth_id": "Existing Active Sleep authentication ID (optional)",
           "taly_pin": "Taly Sleep Bluetooth PIN (optional)",
-          "ergobq_stamp": "ErgoBQ channel stamp (leave blank if unused)"
+          "ergobq_stamp": "ErgoBQ channel stamp (leave blank if unused)",
+          "bryte_license": "Existing Bryte authorization input",
+          "bryte_registered": "This mattress has an assigned bed ID",
+          "bryte_developer": "Enable local development controls",
+          "bryte_environment": "Bed environment"
         },
         "data_description": {
           "dandy_home_confirmed_address": "Confirm only if the DANDY HOME Android app already moves the head and foot of this exact single-address receiver. The Bluetooth connection check verifies the write channel.",
@@ -860,7 +864,11 @@
           "sleep_assistant_lighting": "Choose the lighting model selected in Sleep Assist.",
           "ergobq_serial": "Optional six-byte serial from the bed’s Bluetooth advertisement. Leave blank for the two-motor default.",
           "active_sleep_auth_id": "Use an existing authentication ID from your own registered Active Sleep setup. This integration cannot obtain an ID or register an account. Leave blank to configure it later.",
-          "ergobq_stamp": "An existing channel authentication input. This integration does not retrieve account credentials."
+          "ergobq_stamp": "An existing channel authentication input. This integration does not retrieve account credentials.",
+          "bryte_license": "Enter the local authorization input you are entitled to use for your mattress. Software 4.0 and later requires it. Leave blank for earlier software. Home Assistant stores this with the entry.",
+          "bryte_registered": "Enable feature package checks for a registered mattress. No account details or ID are needed.",
+          "bryte_developer": "Only enable if you use the app’s development controls. These can change occupancy and pressure reporting.",
+          "bryte_environment": "Leave Production selected unless your bed was assigned a different environment. This checks the bed without changing it."
         },
         "sections": {
           "advanced": {
@@ -1463,7 +1471,9 @@
       "ergobq_identity": "Select an ErgoBQ BED product, a valid six-byte serial (or leave blank), and a valid channel stamp.",
       "mattresspoint_gatt": "The Bluetooth device lacks the write-without-response and status channels MattressPoint needs. Check the device and selected app.",
       "tempur_product_not_in_app": "This advertised SDK product is excluded by the Tempur Relax Control app. Choose the app for your device.",
-      "easyctrl_model": "Choose the EasyCtrl model shown in the app or advertised by the bed."
+      "easyctrl_model": "Choose the EasyCtrl model shown in the app or advertised by the bed.",
+      "bryte_receiver": "Wake a supported Bryte Balance mattress so Home Assistant can check its Bluetooth advertisement.",
+      "bryte_already_configured": "This mattress has already been added."
     }
   },
   "options": {
@@ -1655,7 +1665,11 @@
           "sleep_assistant_controls": "Additional controls",
           "sleep_assistant_lighting": "Lighting model",
           "sleep_assistant_identity": "Device identity",
-          "sleep_assistant_parameters": "Selected model settings"
+          "sleep_assistant_parameters": "Selected model settings",
+          "bryte_license": "Existing Bryte authorization input",
+          "bryte_registered": "This mattress has an assigned bed ID",
+          "bryte_developer": "Enable local development controls",
+          "bryte_environment": "Bed environment"
         },
         "data_description": {
           "dandy_home_confirmed_address": "Confirm only if the DANDY HOME Android app already moves the head and foot of this exact single-address receiver. The Bluetooth connection check verifies the write channel.",
@@ -1800,7 +1814,11 @@
           "smartrest_confirmed_address": "Enter the selected Bluetooth address after verifying that the Smartrest Motion Bed app moves this bed.",
           "ergobq_serial": "Optional six-byte serial from the bed’s Bluetooth advertisement. Leave blank for the two-motor default.",
           "active_sleep_auth_id": "Use an existing authentication ID from your own registered Active Sleep setup. This integration cannot obtain an ID or register an account. Leave blank to configure it later.",
-          "ergobq_stamp": "An existing channel authentication input. This integration does not retrieve account credentials."
+          "ergobq_stamp": "An existing channel authentication input. This integration does not retrieve account credentials.",
+          "bryte_license": "Enter the local authorization input you are entitled to use for your mattress. Software 4.0 and later requires it. Leave blank for earlier software. Home Assistant stores this with the entry.",
+          "bryte_registered": "Enable feature package checks for a registered mattress. No account details or ID are needed.",
+          "bryte_developer": "Only enable if you use the app’s development controls. These can change occupancy and pressure reporting.",
+          "bryte_environment": "Leave Production selected unless your bed was assigned a different environment. This checks the bed without changing it."
         }
       },
       "remove_bond": {
@@ -2007,7 +2025,11 @@
           "sleep_assistant_controls": "Additional controls",
           "sleep_assistant_lighting": "Lighting model",
           "sleep_assistant_identity": "Device identity",
-          "sleep_assistant_parameters": "Selected model settings"
+          "sleep_assistant_parameters": "Selected model settings",
+          "bryte_license": "Existing Bryte authorization input",
+          "bryte_registered": "This mattress has an assigned bed ID",
+          "bryte_developer": "Enable local development controls",
+          "bryte_environment": "Bed environment"
         },
         "data_description": {
           "dandy_home_confirmed_address": "Confirm only if the DANDY HOME Android app already moves the head and foot of this exact single-address receiver. The Bluetooth connection check verifies the write channel.",
@@ -2142,7 +2164,11 @@
           "aeroflex_transport": "Choose the receiver’s primary Bluetooth service. Home Assistant checks it before sending commands.",
           "stareep_app_profile": "Choose Stareep app (older) for Stareep 1.0.6, or Stareep app for 1.1.0, as your app's settings list.",
           "stareep_receiver": "Confirm that the Stareep app controls a single standalone bed at this address.",
-          "morpheus_receiver": "Confirm the exact Bluetooth address controlled by your Morpheus Bed app. Home Assistant checks its Bluetooth service before saving."
+          "morpheus_receiver": "Confirm the exact Bluetooth address controlled by your Morpheus Bed app. Home Assistant checks its Bluetooth service before saving.",
+          "bryte_license": "Enter the local authorization input you are entitled to use for your mattress. Software 4.0 and later requires it. Leave blank for earlier software. Home Assistant stores this with the entry.",
+          "bryte_registered": "Enable feature package checks for a registered mattress. No account details or ID are needed.",
+          "bryte_developer": "Only enable if you use the app’s development controls. These can change occupancy and pressure reporting.",
+          "bryte_environment": "Leave Production selected unless your bed was assigned a different environment. This checks the bed without changing it."
         }
       },
       "right_settings": {
@@ -2305,7 +2331,11 @@
           "sleep_assistant_controls": "Additional controls",
           "sleep_assistant_lighting": "Lighting model",
           "sleep_assistant_identity": "Device identity",
-          "sleep_assistant_parameters": "Selected model settings"
+          "sleep_assistant_parameters": "Selected model settings",
+          "bryte_license": "Existing Bryte authorization input",
+          "bryte_registered": "This mattress has an assigned bed ID",
+          "bryte_developer": "Enable local development controls",
+          "bryte_environment": "Bed environment"
         },
         "data_description": {
           "dandy_home_confirmed_address": "Confirm only if the DANDY HOME Android app already moves the head and foot of this exact single-address receiver. The Bluetooth connection check verifies the write channel.",
@@ -2440,7 +2470,11 @@
           "aeroflex_transport": "Choose the receiver’s primary Bluetooth service. Home Assistant checks it before sending commands.",
           "stareep_app_profile": "Choose Stareep app (older) for Stareep 1.0.6, or Stareep app for 1.1.0, as your app's settings list.",
           "stareep_receiver": "Confirm that the Stareep app controls a single standalone bed at this address.",
-          "morpheus_receiver": "Confirm the exact Bluetooth address controlled by your Morpheus Bed app. Home Assistant checks its Bluetooth service before saving."
+          "morpheus_receiver": "Confirm the exact Bluetooth address controlled by your Morpheus Bed app. Home Assistant checks its Bluetooth service before saving.",
+          "bryte_license": "Enter the local authorization input you are entitled to use for your mattress. Software 4.0 and later requires it. Leave blank for earlier software. Home Assistant stores this with the entry.",
+          "bryte_registered": "Enable feature package checks for a registered mattress. No account details or ID are needed.",
+          "bryte_developer": "Only enable if you use the app’s development controls. These can change occupancy and pressure reporting.",
+          "bryte_environment": "Leave Production selected unless your bed was assigned a different environment. This checks the bed without changing it."
         }
       },
       "estimated_positions": {
@@ -2647,7 +2681,9 @@
       "invalid_idle_seconds": "Enter a number of seconds from 1 to 300.",
       "truemotion_name": "Enter the complete Bluetooth name, starting with SUTA-.",
       "truemotion_gatt": "The receiver does not expose the trueMotion write and notification channels.",
-      "truemotion_pair": "Choose a trueMotion receiver that supports split control as the left side."
+      "truemotion_pair": "Choose a trueMotion receiver that supports split control as the left side.",
+      "bryte_receiver": "Wake a supported Bryte Balance mattress so Home Assistant can check its Bluetooth advertisement.",
+      "bryte_already_configured": "This mattress has already been added."
     },
     "progress": {
       "connecting": "Connecting over Bluetooth…",
@@ -8892,6 +8928,93 @@
       },
       "langjue_alarm_time": {
         "name": "Alarm time"
+      },
+      "bryte_package": {
+        "name": "Feature package"
+      },
+      "bryte_recovery": {
+        "name": "Recovery mode"
+      },
+      "bryte_reachable": {
+        "name": "Bed internet connection"
+      },
+      "bryte_left_occupancy": {
+        "name": "Left occupancy"
+      },
+      "bryte_left_motion": {
+        "name": "Left motion"
+      },
+      "bryte_left_remaining": {
+        "name": "Left motion time remaining"
+      },
+      "bryte_left_adjustment": {
+        "name": "Left firmness adjustment"
+      },
+      "bryte_left_climate_mode": {
+        "name": "Left climate mode"
+      },
+      "bryte_left_pressure_1": {
+        "name": "Left zone 1 pressure"
+      },
+      "bryte_left_pressure_2": {
+        "name": "Left zone 2 pressure"
+      },
+      "bryte_left_pressure_3": {
+        "name": "Left zone 3 pressure"
+      },
+      "bryte_left_pressure_4": {
+        "name": "Left zone 4 pressure"
+      },
+      "bryte_left_pressure_5": {
+        "name": "Left zone 5 pressure"
+      },
+      "bryte_left_pressure_6": {
+        "name": "Left zone 6 pressure"
+      },
+      "bryte_left_pressure_7": {
+        "name": "Left zone 7 pressure"
+      },
+      "bryte_left_pressure_8": {
+        "name": "Left zone 8 pressure"
+      },
+      "bryte_right_occupancy": {
+        "name": "Right occupancy"
+      },
+      "bryte_right_motion": {
+        "name": "Right motion"
+      },
+      "bryte_right_remaining": {
+        "name": "Right motion time remaining"
+      },
+      "bryte_right_adjustment": {
+        "name": "Right firmness adjustment"
+      },
+      "bryte_right_climate_mode": {
+        "name": "Right climate mode"
+      },
+      "bryte_right_pressure_1": {
+        "name": "Right zone 1 pressure"
+      },
+      "bryte_right_pressure_2": {
+        "name": "Right zone 2 pressure"
+      },
+      "bryte_right_pressure_3": {
+        "name": "Right zone 3 pressure"
+      },
+      "bryte_right_pressure_4": {
+        "name": "Right zone 4 pressure"
+      },
+      "bryte_right_pressure_5": {
+        "name": "Right zone 5 pressure"
+      },
+      "bryte_right_pressure_6": {
+        "name": "Right zone 6 pressure"
+      },
+      "bryte_right_pressure_7": {
+        "name": "Right zone 7 pressure"
+      },
+      "bryte_right_pressure_8": {
+        "name": "Right zone 8 pressure"
       }
     },
     "light": {
@@ -9414,6 +9537,15 @@
       },
       "langjue_massage_power": {
         "name": "Massage"
+      },
+      "bryte_pressure_reporting": {
+        "name": "Pressure reporting"
+      },
+      "bryte_left_wake": {
+        "name": "Left wake assist"
+      },
+      "bryte_right_wake": {
+        "name": "Right wake assist"
       }
     },
     "binary_sensor": {
@@ -10720,6 +10852,12 @@
       },
       "mpe_right_leg_firmness": {
         "name": "Right leg firmness"
+      },
+      "bryte_left_firmness": {
+        "name": "Left firmness"
+      },
+      "bryte_right_firmness": {
+        "name": "Right firmness"
       }
     },
     "select": {
@@ -12311,6 +12449,22 @@
           "2": "Mode 2",
           "3": "Mode 3",
           "4": "Mode 4"
+        }
+      },
+      "bryte_left_offset": {
+        "name": "Left wake offset",
+        "state": {
+          "0": "0 minutes",
+          "5": "5 minutes",
+          "10": "10 minutes"
+        }
+      },
+      "bryte_right_offset": {
+        "name": "Right wake offset",
+        "state": {
+          "0": "0 minutes",
+          "5": "5 minutes",
+          "10": "10 minutes"
         }
       }
     },
@@ -17373,6 +17527,151 @@
           "name": "End time"
         }
       }
+    },
+    "bryte_firmness": {
+      "name": "Adjust firmness (Bryte Balance)",
+      "description": "Preview or restore eight zones, or save a firmness configuration.",
+      "fields": {
+        "device_id": {
+          "name": "Device"
+        },
+        "side": {
+          "name": "Paired bed side"
+        },
+        "surface": {
+          "name": "Mattress side"
+        },
+        "mode": {
+          "name": "Adjustment"
+        },
+        "zones": {
+          "name": "Eight firmness values",
+          "description": "Enter eight numbers from 0 to 100 in zone order. Restore can use the last values saved here."
+        },
+        "target": {
+          "name": "Adaptive target"
+        },
+        "level": {
+          "name": "Accentuation level"
+        },
+        "code": {
+          "name": "Adjustment preference",
+          "description": "Leave blank to use the default preference."
+        },
+        "confirmed": {
+          "name": "Confirm",
+          "description": "Required for restore and changes to saved firmness."
+        }
+      }
+    },
+    "bryte_timeline": {
+      "name": "Play motion timeline (Bryte Balance)",
+      "description": "Start or stop bed motion for the specified playback device.",
+      "fields": {
+        "device_id": {
+          "name": "Device"
+        },
+        "side": {
+          "name": "Paired bed side"
+        },
+        "surface": {
+          "name": "Mattress side"
+        },
+        "operation": {
+          "name": "Operation"
+        },
+        "content_id": {
+          "name": "Motion identifier"
+        },
+        "device": {
+          "name": "Playback device identifier",
+          "description": "Defaults to the mattress serial number."
+        },
+        "timeline": {
+          "name": "Local motion timeline",
+          "description": "Use the original motion file text. Required when the bed reports no internet connection."
+        },
+        "duration": {
+          "name": "Duration in seconds"
+        }
+      }
+    },
+    "bryte_preferences": {
+      "name": "Save mattress settings (Bryte Balance)",
+      "description": "Apply only the settings supplied. A schedule replaces the entire week.",
+      "fields": {
+        "device_id": {
+          "name": "Device"
+        },
+        "side": {
+          "name": "Paired bed side"
+        },
+        "surface": {
+          "name": "Mattress side"
+        },
+        "bed_name": {
+          "name": "Bed name"
+        },
+        "time_zone": {
+          "name": "Time zone"
+        },
+        "profile": {
+          "name": "Assigned sleeper identifier",
+          "description": "Include the privacy setting. Country defaults to US."
+        },
+        "privacy": {
+          "name": "Privacy"
+        },
+        "country": {
+          "name": "Country"
+        },
+        "adaptive": {
+          "name": "Adaptive pressure"
+        },
+        "mode": {
+          "name": "Adaptive mode"
+        },
+        "wake_assist": {
+          "name": "Wake assist"
+        },
+        "wake_surface": {
+          "name": "Wake motion"
+        },
+        "offset": {
+          "name": "Wake offset in minutes"
+        },
+        "days": {
+          "name": "Weekly schedule",
+          "description": "List day (Monday 1 through Sunday 7), wake and bed in minutes past midnight. Omitted days and times are cleared."
+        },
+        "confirmed": {
+          "name": "Confirm",
+          "description": "Required to save the supplied preferences."
+        }
+      }
+    },
+    "bryte_control": {
+      "name": "Control mattress (Bryte Balance)",
+      "description": "Refresh state, stop motion or perform maintenance on one mattress.",
+      "fields": {
+        "device_id": {
+          "name": "Device"
+        },
+        "side": {
+          "name": "Paired bed side"
+        },
+        "surface": {
+          "name": "Mattress side"
+        },
+        "action": {
+          "name": "Action",
+          "description": "Reset erases the whole mattress. Reset side clears the selected side’s settings."
+        },
+        "confirmed": {
+          "name": "Confirm",
+          "description": "Required for restart, reset, and changes to occupancy or rebalancing."
+        }
+      }
     }
   },
   "exceptions": {
@@ -20180,6 +20479,48 @@
     },
     "langjue_control_cooldown": {
       "message": "Wait half a second before using this control again."
+    },
+    "bryte_receiver": {
+      "message": "Check the mattress identity and the Bluetooth services for your Bryte Balance bed."
+    },
+    "bryte_reply": {
+      "message": "The mattress did not return the expected response. Reconnect and try again."
+    },
+    "bryte_license": {
+      "message": "Check the existing authorization input in Configure. This bed requires a valid input from its owner."
+    },
+    "bryte_incompatible": {
+      "message": "The bed reported an incompatible authorization method."
+    },
+    "bryte_environment": {
+      "message": "The environment reported by the bed differs from the selection in Configure."
+    },
+    "bryte_feature": {
+      "message": "This control is unavailable for this bed, software version or setup."
+    },
+    "bryte_no_motion": {
+      "message": "There is no matching motion to stop on this side."
+    },
+    "bryte_timeline_busy": {
+      "message": "The previous timeline is starting or stopping. Wait for the mattress to report its state and try again."
+    },
+    "bryte_busy": {
+      "message": "Stop the current motion before adjusting firmness."
+    },
+    "bryte_no_saved": {
+      "message": "Save eight firmness values for this side first, or provide the previous values to restore."
+    },
+    "bryte_firmness": {
+      "message": "Provide eight firmness values from 0 through 100 for this adjustment, or a target and the level required by the selected mode."
+    },
+    "bryte_content": {
+      "message": "Provide a valid motion identifier and local timeline for this mattress."
+    },
+    "bryte_preferences": {
+      "message": "Choose at least one setting. Include a privacy choice when assigning a profile."
+    },
+    "bryte_whole": {
+      "message": "Select both sides for a change that affects the whole mattress."
     }
   },
   "issues": {

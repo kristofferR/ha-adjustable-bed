@@ -69,7 +69,7 @@ from .diagnostic_payloads import (
     payload_ascii_preview,
     summarize_repeated_payloads,
 )
-from .profiles import ergo_wellness, smart_zone_bed
+from .profiles import bryte, ergo_wellness, smart_zone_bed
 from .redaction import (
     CREDENTIAL_PAYLOAD,
     REDACTED,
@@ -803,7 +803,7 @@ class BLEDiagnosticRunner:
                 else raw_value
             )
             control_uuid = controller.control_characteristic_uuid.lower() if controller else None
-            if uuid in SLEEPTRACKER_SECRET_CHARACTERISTICS or (
+            if self._private_bryte_channel(uuid) or uuid in SLEEPTRACKER_SECRET_CHARACTERISTICS or (
                 uuid in {KEESON_JSON_WRITE_CHAR_UUID, KEESON_JSON_NOTIFY_CHAR_UUID}
                 and self._ergo_wellness_capture
             ):
@@ -861,6 +861,20 @@ class BLEDiagnosticRunner:
                 if characteristic.uuid == char_info.uuid:
                     return characteristic
         return None
+
+    def _private_bryte_channel(self, uuid: str) -> bool:
+        # Response channels are selected dynamically, including in raw-address captures.
+        if uuid in (bryte.V4.writer, bryte.V4.response, bryte.V4.broadcast, bryte.V4.reads[1]):
+            return True
+        services = self._safe_services()
+        if services is None:
+            return False
+        return any(
+            (service.uuid == bryte.V4.service or (
+                service.uuid == bryte.V3.service and service.get_characteristic(bryte.V3.broadcast)
+            )) and (service.get_characteristic(uuid) or uuid == bryte.V3.reads[1])
+            for service in services
+        )
 
     def _safe_services(self) -> Any | None:
         """Return the client's GATT service collection, or None if unavailable.
@@ -1136,7 +1150,7 @@ class BLEDiagnosticRunner:
         payload = bytes(data)
         uuid = characteristic_uuid.lower()
         sensitive = (
-            uuid in SLEEPTRACKER_SECRET_CHARACTERISTICS
+            self._private_bryte_channel(uuid) or uuid in SLEEPTRACKER_SECRET_CHARACTERISTICS
             or (uuid == sleep_assistant_codec.NOTIFY and sleep_assistant_codec.private_notification(payload))
             # SHUS state reports, split or joined freely, carry both sleepers' heart and breathing rates.
             or uuid == shus_codec.NOTIFY_UUID.lower()

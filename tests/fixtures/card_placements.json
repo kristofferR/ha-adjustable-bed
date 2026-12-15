@@ -5710,6 +5710,12 @@
  "number:bf_cherish_wave": {
   "card_section": "massage"
  },
+ "number:bryte_left_firmness": {
+  "card_section": "firmness"
+ },
+ "number:bryte_right_firmness": {
+  "card_section": "firmness"
+ },
  "number:cheerssleep_bass": {
   "card_section": "utility"
  },
@@ -6446,6 +6452,12 @@
  },
  "select:bedsmart_side": {
   "card_section": "motors"
+ },
+ "select:bryte_left_offset": {
+  "card_section": "utility"
+ },
+ "select:bryte_right_offset": {
+  "card_section": "utility"
  },
  "select:cheers_smart_butler_foot_massage": {
   "card_section": "massage"
@@ -7205,6 +7217,93 @@
  },
  "sensor:breathing_rate_right": {
   "card_section": "utility"
+ },
+ "sensor:bryte_left_adjustment": {
+  "card_section": "hidden"
+ },
+ "sensor:bryte_left_climate_mode": {
+  "card_section": "hidden"
+ },
+ "sensor:bryte_left_motion": {
+  "card_section": "hidden"
+ },
+ "sensor:bryte_left_occupancy": {
+  "card_section": "hidden"
+ },
+ "sensor:bryte_left_pressure_1": {
+  "card_section": "hidden"
+ },
+ "sensor:bryte_left_pressure_2": {
+  "card_section": "hidden"
+ },
+ "sensor:bryte_left_pressure_3": {
+  "card_section": "hidden"
+ },
+ "sensor:bryte_left_pressure_4": {
+  "card_section": "hidden"
+ },
+ "sensor:bryte_left_pressure_5": {
+  "card_section": "hidden"
+ },
+ "sensor:bryte_left_pressure_6": {
+  "card_section": "hidden"
+ },
+ "sensor:bryte_left_pressure_7": {
+  "card_section": "hidden"
+ },
+ "sensor:bryte_left_pressure_8": {
+  "card_section": "hidden"
+ },
+ "sensor:bryte_left_remaining": {
+  "card_section": "hidden"
+ },
+ "sensor:bryte_package": {
+  "card_section": "hidden"
+ },
+ "sensor:bryte_reachable": {
+  "card_section": "hidden"
+ },
+ "sensor:bryte_recovery": {
+  "card_section": "hidden"
+ },
+ "sensor:bryte_right_adjustment": {
+  "card_section": "hidden"
+ },
+ "sensor:bryte_right_climate_mode": {
+  "card_section": "hidden"
+ },
+ "sensor:bryte_right_motion": {
+  "card_section": "hidden"
+ },
+ "sensor:bryte_right_occupancy": {
+  "card_section": "hidden"
+ },
+ "sensor:bryte_right_pressure_1": {
+  "card_section": "hidden"
+ },
+ "sensor:bryte_right_pressure_2": {
+  "card_section": "hidden"
+ },
+ "sensor:bryte_right_pressure_3": {
+  "card_section": "hidden"
+ },
+ "sensor:bryte_right_pressure_4": {
+  "card_section": "hidden"
+ },
+ "sensor:bryte_right_pressure_5": {
+  "card_section": "hidden"
+ },
+ "sensor:bryte_right_pressure_6": {
+  "card_section": "hidden"
+ },
+ "sensor:bryte_right_pressure_7": {
+  "card_section": "hidden"
+ },
+ "sensor:bryte_right_pressure_8": {
+  "card_section": "hidden"
+ },
+ "sensor:bryte_right_remaining": {
+  "card_section": "hidden"
  },
  "sensor:calma_alarm_time": {
   "card_section": "hidden"
@@ -8750,6 +8849,12 @@
  },
  "switch:bedtech_usb_music": {
   "card_section": "audio"
+ },
+ "switch:bryte_left_wake": {
+  "card_section": "utility"
+ },
+ "switch:bryte_right_wake": {
+  "card_section": "utility"
  },
  "switch:casper_music_bluetooth": {
   "card_section": "audio"

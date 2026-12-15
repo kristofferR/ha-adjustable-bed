@@ -366,6 +366,7 @@ _BY_BED_TYPE: Final[dict[str, SideProfile]] = {
     ),
     BED_TYPE_ROEWA_LEGACY: SideProfile("RÖWA remote", variant_owned=True),
     "avek": SideProfile("AVEK Ergo System"),
+    "bryte": SideProfile("Bryte Balance", frozenset({CONF_PRODUCT_TYPE, "bryte_serial"})),
     "active_sleep": SideProfile("Active Sleep"),
     BED_TYPE_LANGJUE: SideProfile(
         "Langjue bed app",

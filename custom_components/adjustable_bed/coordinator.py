@@ -445,9 +445,9 @@ class AdjustableBedCoordinator(
         self._max_retries: int = profile_settings.max_retries
         self._retry_base_delay: float = profile_settings.retry_base_delay
         self._retry_jitter: float = profile_settings.retry_jitter
+        traits = bed_traits(self._bed_type, self._protocol_variant)
         self._connection_timeout: float = (
-            bed_traits(self._bed_type, self._protocol_variant).connection_timeout
-            or profile_settings.connection_timeout
+            traits.connection_timeout or profile_settings.connection_timeout
         )
         if entry.data.get(CONF_VIBRADORM_APP_PROFILE) in ("vmat", "froli"):
             self._connection_timeout = 10.0
@@ -521,7 +521,10 @@ class AdjustableBedCoordinator(
         self._lock = asyncio.Lock()
         self._command_lock = asyncio.Lock()  # Separate lock for command serialization
         self._command_connection_holds = 0
-        self._command_scheduler = DeviceCommandScheduler(self._address.replace(":", "_"))
+        self._command_scheduler = DeviceCommandScheduler(
+            self._address.replace(":", "_"),
+            preserve_unrelated_on_stop=traits.preserve_unrelated_on_stop,
+        )
         # Keep the release owner when disconnect clears the live controller.
         self._unconfirmed_stop_link: tuple[BleakClient, int] | None = None
         self._failed_hold_release: Callable[[], Awaitable[None]] | None = None

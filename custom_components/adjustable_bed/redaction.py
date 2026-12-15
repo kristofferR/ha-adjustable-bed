@@ -43,6 +43,7 @@ from .const import (
     IFLEX_RECEIVER_KEYS,
     SLEEP_NUMBER_AUTH_CHAR_UUID,
 )
+from .profiles import bryte
 
 if TYPE_CHECKING:
     from homeassistant.core import HomeAssistant
@@ -55,6 +56,9 @@ _CREDENTIAL_KEYS = {
     CONF_OCTO_PIN,
     CONF_PAIRLINK_PASSWORD_HEX,
     CONF_PAIRLINK_PASSWORD_TEXT,
+    "bryte_license",
+    "bryte_serial",
+    bryte.V4.service,  # Service data contains the serial even before setup.
     "active_sleep_auth_id",
     "ergobq_stamp",
     "ergobq_serial",
