@@ -2309,7 +2309,8 @@
       "okin_uuid"
     ],
     "omazz_adjusto_iii": [
-      "omazz_adjusto_iii"
+      "omazz_adjusto_iii",
+      "omazz_adjusto_iii:split_wwr"
     ],
     "onlysnore": [
       "onlysnore"
@@ -2353,7 +2354,8 @@
       "ortho_falcon",
       "ortho_falcon_102",
       "ortho_titan",
-      "ortho_titan_10"
+      "ortho_titan_10",
+      "ortho_titan_10:scoped_wwr"
     ],
     "paramount": [
       "paramount"
@@ -3202,7 +3204,11 @@
       "truemotion:split:B604"
     ],
     "tsi_rfp": [
-      "tsi_rfp"
+      "tsi_rfp",
+      "tsi_rfp:best_b",
+      "tsi_rfp:better_b",
+      "tsi_rfp:good",
+      "tsi_rfp:good_plus_a"
     ],
     "ultramatic": [
       "ultramatic_smart_bed",
