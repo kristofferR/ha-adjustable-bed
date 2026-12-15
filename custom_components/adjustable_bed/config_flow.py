@@ -321,6 +321,7 @@ from .const import (
     BED_TYPE_RONCO_MOTION,
     BED_TYPE_SEALY_SMART_LIFE,
     BED_TYPE_SECRET_MOTIONBED,
+    BED_TYPE_SERTA_MOTION_SIGNATURE,
     BED_TYPE_SHERWOOD,
     BED_TYPE_SHUS,
     BED_TYPE_SIMMONS,
@@ -660,6 +661,7 @@ _EXPLICIT_APP_HINTS = frozenset(
         BED_TYPE_EMONS,
         BED_TYPE_CHEERS_SMART_BUTLER,
         BED_TYPE_REVERIE_REMOTE,
+        BED_TYPE_SERTA_MOTION_SIGNATURE,
         BED_TYPE_IFIT,
         BED_TYPE_SECRET_MOTIONBED,
         BED_TYPE_SEALY_SMART_LIFE,
@@ -1959,6 +1961,7 @@ def _shared_receiver_choice(result: DetectionResult) -> bool:
         or result.bed_type == BED_TYPE_LINAK and BED_TYPE_VINDO in alternatives
         or result.bed_type == BED_TYPE_OCTO and BED_TYPE_COSYWORLD in alternatives
         or result.bed_type == BED_TYPE_RICHMAT and BED_TYPE_AEROFLEX in alternatives
+        or result.bed_type == BED_TYPE_REVERIE and BED_TYPE_SERTA_MOTION_SIGNATURE in alternatives
     )
 
 

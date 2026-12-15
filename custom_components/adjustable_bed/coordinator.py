@@ -3968,7 +3968,8 @@ class AdjustableBedCoordinator(
                 _LOGGER.warning("Ignoring invalid stored app state for %s", self._address)
                 controller.restore_persisted_app_state({})
             self._app_state_slots[controller] = slot
-            self._app_state_store.update(slot, controller.persisted_app_state or {})
+            if not controller.explicit_app_state_writes:
+                self._app_state_store.update(slot, controller.persisted_app_state or {})
             if controller is self._controller and controller.retain_live_controller_offline:
                 self._offline_controller = controller
         finally:
@@ -3983,7 +3984,7 @@ class AdjustableBedCoordinator(
         coordinator may have none after a disconnect.
         """
         controller = controller or self.capability_controller
-        if controller is None or self._app_state_restoring:
+        if controller is None or self._app_state_restoring or controller.explicit_app_state_writes:
             return
         slot = self._app_state_slots.get(controller)
         state = controller.persisted_app_state if slot is not None else None
@@ -3993,11 +3994,14 @@ class AdjustableBedCoordinator(
     async def async_write_app_state(
         self, controller: BedController, state: Mapping[str, Any]
     ) -> None:
-        """Write ``controller``'s app-local state now; raise if it is not durable."""
+        """Save now, requiring storage confirmation for explicit-only controllers."""
         slot = self._app_state_slots.get(controller) or app_state_slot(
             self._bed_type, self._protocol_variant, controller.persisted_app_state_key
         )
-        await self._app_state_store.async_write(slot, state)
+        if controller.explicit_app_state_writes:
+            await self._app_state_store.async_update_durable(slot, lambda _: state)
+        else:
+            await self._app_state_store.async_write(slot, state)
 
     async def async_update_app_state(
         self, controller: BedController,
