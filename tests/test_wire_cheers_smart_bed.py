@@ -1,4 +1,4 @@
-"""CHEERS storage bed gestures from the two P1 command tables."""
+"""CHEERS storage bed gestures from the P1 command tables."""
 
 from collections import defaultdict
 from dataclasses import replace
@@ -13,6 +13,8 @@ from scripts.wire_beds.cheers_smart_bed import StorageBed, build
 _APP = "cheers_smart_bed"
 _OLD = f"{_APP}:storage_101"
 _ACK = f"{_OLD}:write"
+_FIVE = f"{_APP}:five_star"
+_FIVE_ACK = f"{_FIVE}:write"
 _SERVICE = "0000fff0-0000-1000-8000-00805f9b34fb"
 _TX = "0000fff3-0000-1000-8000-00805f9b34fb"
 _INIT = "41542b415554483d313233343536"
@@ -120,7 +122,7 @@ async def test_capture_rejects_a_missing_output_release(monkeypatch: pytest.Monk
         await wire_snapshot.capture_scenario(scenario, layout, family=_APP)
 
 
-@pytest.mark.parametrize("sid", [_APP, _OLD, _ACK])
+@pytest.mark.parametrize("sid", [_APP, _OLD, _ACK, _FIVE, _FIVE_ACK])
 @pytest.mark.parametrize("instant", [0, 1])
 def test_storage_gestures_and_latched_lease(sid: str, instant: int) -> None:
     snapshot = wire_store.load(family=_APP)
@@ -129,11 +131,13 @@ def test_storage_gestures_and_latched_lease(sid: str, instant: int) -> None:
     assert info["receiver"] == "model" and not info["time_controls"]
     for pass_info in (info, info["second"]):
         assert not pass_info.get("gaps") and not pass_info.get("interrupted_writes")
-    assert info["setup"]["protocol_variant"] == (None if sid == _APP else "storage_101")
+    variant = sid.split(":")[1] if sid != _APP else None
+    response = sid in (_ACK, _FIVE_ACK)
+    assert info["setup"]["protocol_variant"] == variant
     assert info["setup"]["entry_data"]["product_type"] == "storage_platform"
     assert info["setup"]["gatt"] == {
         "services": [[_SERVICE, [_TX]]],
-        "properties": {_TX: ["write" if sid == _ACK else "write-without-response"]},
+        "properties": {_TX: ["write" if response else "write-without-response"]},
     }
     rows = dict(
         wire_contract.ordered(case["commands"], info["second"]["commands"] if instant else {})
@@ -142,9 +146,10 @@ def test_storage_gestures_and_latched_lease(sid: str, instant: int) -> None:
     assert run.published == []
     writes: dict[str, list[tuple[int, str]]] = defaultdict(list)
     for op in run.operations:
-        assert op.characteristic == _TX and op.kind is (sid == _ACK)
+        assert op.characteristic == _TX and op.kind is response
         writes[op.command].append((op.at_ms - rows[op.command]["at_ms"], op.payload.hex()))
-    delay = 100 if sid == _APP else 0
+    delay = 0 if variant == "storage_101" else 100
+    startup = 1200 if variant == "five_star" else 1000
     expected = {
         "cover:lift_open": [(delay, _UP), (delay + 357, _UP_RELEASE)],
         "cover:lift_close": [(0, _DOWN), (357, _DOWN_RELEASE)],
@@ -153,11 +158,11 @@ def test_storage_gestures_and_latched_lease(sid: str, instant: int) -> None:
         "stop:lift_open": [(delay, _UP), (400 if delay else 357, _UP_RELEASE)],
         "stop:lift_close": [(0, _DOWN), (357, _DOWN_RELEASE)],
     }
-    if sid == _APP:
+    if sid in (_APP, _FIVE_ACK):
         assert rows["stop:before_press"]["status"] == "no_writes"
         assert rows["stop:before_press"]["call"]["stop_after_ms"] == 50
-    else:
-        expected["connect"] = [(1000, _INIT)]
+    if variant is not None:
+        expected["connect"] = [(startup, _INIT)]
     for end, deadline in (("expire", 2000), ("stop", 1375)):
         key = f"lease:{end}"
         row = rows[key]
@@ -173,7 +178,7 @@ def test_storage_gestures_and_latched_lease(sid: str, instant: int) -> None:
     } | {"preset_flat", "memory_program_1", "memory_recall_1"}
     for key in refused:
         assert rows[key]["error"] == "ServiceValidationError" and "expect" not in rows[key]["call"]
-    if sid == _OLD:
+    if sid in (_OLD, _FIVE):
         fault = rows["fault:link_loss"]
         assert fault["error"] == "BedNotConnectedError" and fault["elapsed_ms"] == 607
         assert fault["call"]["args"] == ["lift_down", 500]
@@ -181,12 +186,12 @@ def test_storage_gestures_and_latched_lease(sid: str, instant: int) -> None:
             [fault["at_ms"] + 150, "before:fault:link_loss", "disconnect", "-", "", "link_loss"]
         ]
         expected["fault:link_loss"] = [(0, _DOWN)]
-        expected["reconnect:fault:link_loss"] = [(1000, _INIT)]
+        expected["reconnect:fault:link_loss"] = [(startup, _INIT)]
         reconnect = rows["reconnect:fault:link_loss"]
         assert reconnect["handles"] == [[258, _TX]]
         blocked = rows["after_reconnect:blocked"]
         assert reconnect["at_ms"] == fault["at_ms"] + 607
-        assert blocked["at_ms"] == reconnect["at_ms"] + 1007
+        assert blocked["at_ms"] == reconnect["at_ms"] + startup + 7
         assert blocked["call"]["method"] == "hold_control"
         assert blocked["call"]["args"] == ["lift_up", 500] and blocked["writes"] == []
         assert (blocked["error"], blocked["detail"]) == ("HomeAssistantError", _UNCONFIRMED)

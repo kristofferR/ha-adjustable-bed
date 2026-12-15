@@ -1,0 +1,9 @@
+# yaml-language-server: $schema=https://storage.googleapis.com/coderabbit_public_assets/schema.v2.json
+# Inherit the account-wide CodeRabbit settings; only override what differs here.
+inheritance: true
+
+issue_enrichment:
+  labeling:
+    # Without labeling instructions, CodeRabbit copies labels from "similar"
+    # issues, so new reports get triage-state labels like "Likely fixed".
+    auto_apply_labels: false
