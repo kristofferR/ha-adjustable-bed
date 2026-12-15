@@ -1,4 +1,4 @@
-# Stareep R3, S3 and MI 70
+# Stareep R3, S3, MI 70 and TSC SensAI Mattress
 
 **Status:** Not yet tested
 
@@ -10,7 +10,8 @@
 - S3 Air (MI01), S3 (MI10), S3 Pro (MI20), S3 Pro+ (MI21) and S3 Ultra (MI30)
   with the motor base fitted.
 - MI 70 temperature control with independent left and right zones.
-- This profile covers one Bluetooth receiver controlling one standalone bed.
+- TSC SensAI Mattress H, M and D models and MM water pads. See the [model table](#sensai-models).
+- Each profile covers one Bluetooth receiver controlling one standalone bed.
 
 ## Apps
 
@@ -18,20 +19,22 @@
 |----------|-----|------------|----------|
 | ✅ | [Stareep](https://play.google.com/store/apps/details?id=com.dreame.yuexsleep) 1.1.0 (17) | `com.dreame.yuexsleep` | [R3 (FI)](#r3-fi), [S3 (MI)](#s3-mi), [MI 70](#mi-70) |
 | ✅ | Stareep 1.0.6 (12) | `com.dreames.yuexsleep` | [R3 (FI)](#r3-fi), [S3 (MI)](#s3-mi), [1.0.6 choice](#stareep-106) |
+| ✅ | [TSC SensAI Mattress](https://play.google.com/store/apps/details?id=com.mmzn.almattress) 1.9 (21) | `com.mmzn.almattress` | [TSC SensAI Mattress](#tsc-sensai-mattress) |
 
 ## Features
 
-| Feature | R3 (FI) | S3 (MI) | MI 70 |
-|---------|---------|---------|-------|
-| Movement | Back and legs. R3 Ultra and R3 XT also have head and waist controls. | Back and legs when the receiver reports both motors. | Unavailable |
-| Presets | Flat, Zero gravity, TV, Anti-snore, Cradle sleep, Stretch, Random position and other Stareep scenes. Waist care on Ultra and XT. | Flat, Zero gravity, TV, Cradle sleep, Reading, Flexible wake-up, Relax after standing, Edema relief and Stretch | Unavailable |
-| Lights | Night light with brightness and timer. Motion-activated light on R3 Pro, Plus, Ultra and XT. | Night light with brightness, timer and time remaining on S3 Ultra | Unavailable |
-| Child lock | Switch with state readback | Unavailable | Unavailable |
-| Anti-snore | One mode on R3 Pro, Plus, Ultra and XT. Sensitivity on Plus, and on Ultra and XT when the module reports it is connected. | Unavailable | Unavailable |
-| Massage | Separate back and leg controls and a sleep massage switch on Pro, Plus, Ultra and XT | Unavailable | Unavailable |
-| Cradle settings | Three Sleep aid rates on supported firmware | Lullaby sync, frequency and brightness on S3 Ultra | Unavailable |
-| Wake alarm | One alarm with optional repeat days, Zero gravity, massage and buzzer | Unavailable | Unavailable |
-| Temperature control | Unavailable | Unavailable | Left and right power, target and current temperature, and Normal, Turbo or Silent adjustment |
+| Feature | R3 (FI) | S3 (MI) | MI 70 | TSC SensAI Mattress |
+|---------|---------|---------|-------| --- |
+| Movement | Back and legs. R3 Ultra and R3 XT also have head and waist controls. | Back and legs when the receiver reports both motors. | Unavailable | Head and foot level targets on motor models |
+| Presets | Flat, Zero gravity, TV, Anti-snore, Cradle sleep, Stretch, Random position and other Stareep scenes. Waist care on Ultra and XT. | Flat, Zero gravity, TV, Cradle sleep, Reading, Flexible wake-up, Relax after standing, Edema relief and Stretch | Unavailable | Seven positions on motor models |
+| Lights | Night light with brightness and timer. Motion-activated light on R3 Pro, Plus, Ultra and XT. | Night light with brightness, timer and time remaining on S3 Ultra | Unavailable | Unavailable |
+| Child lock | Switch with state readback | Unavailable | Unavailable | Confirmed controls on motor models |
+| Anti-snore | One mode on R3 Pro, Plus, Ultra and XT. Sensitivity on Plus, and on Ultra and XT when the module reports it is connected. | Unavailable | Unavailable | Air models |
+| Massage | Separate back and leg controls and a sleep massage switch on Pro, Plus, Ultra and XT | Unavailable | Unavailable | Kneading and optional vibration on D models |
+| Cradle settings | Three Sleep aid rates on supported firmware | Lullaby sync, frequency and brightness on S3 Ultra | Unavailable | Unavailable |
+| Wake alarm | One alarm with optional repeat days, Zero gravity, massage and buzzer | Unavailable | Unavailable | Three per side on alarm models |
+| Temperature control | Unavailable | Unavailable | Left and right power, target and current temperature, and Normal, Turbo or Silent adjustment | Warm zones or MM water pad |
+| Firmness | Unavailable | Unavailable | Unavailable | Three or six zones per side on air models |
 
 ## Choosing a profile
 
@@ -41,6 +44,11 @@ you use in Stareep. Confirm that the address controls a standalone bed. Use
 **Reconfigure** to change the model or app version. Home Assistant checks the Bluetooth roles
 during setup. S3 setup checks for a motor base and MI 70 setup checks for a
 report from both temperature zones.
+
+For **TSC SensAI Mattress (Al Mattress)**, select that app and confirm the
+full Bluetooth name of the mattress. The [model table](#sensai-models) shows
+which controls the name selects. Some names and the service are shared with
+other apps, so check the app name before continuing.
 
 <!-- generated:stareep-profiles -->
 <!-- Generated by scripts/generate_codec_docs.py from the codec and profile data. Edit those, not this block. -->
@@ -66,11 +74,68 @@ report from both temperature zones.
 | MI 70 | 200 ms | N/A | N/A | Write without response, 21 bytes |
 <!-- /generated -->
 
+<!-- generated:sensai-profiles -->
+<!-- Generated by scripts/generate_codec_docs.py from the codec and profile data. Edit those, not this block. -->
+
+### SensAI models
+
+| Bluetooth token | Sides | Firmness zones per side | Other controls and readings |
+|---|---|---|---|
+| D21 | left | None | Kneading, Vibration |
+| D22 | left | None | Motion, Kneading, Vibration |
+| D23 | left | None | Warmth, Kneading, Vibration |
+| D24 | left | None | Motion, Warmth, Kneading, Vibration |
+| D25 | left, right | None | Kneading, Vibration |
+| D26 | left, right | None | Motion, Kneading, Vibration |
+| D27 | left, right | None | Warmth, Kneading, Vibration |
+| D28 | left, right | None | Motion, Warmth, Kneading, Vibration |
+| D31 | left | None | Kneading |
+| D32 | left | None | Motion, Kneading |
+| D33 | left | None | Warmth, Kneading |
+| D34 | left | None | Motion, Warmth, Kneading |
+| D35 | left, right | None | Kneading |
+| D36 | left, right | None | Motion, Kneading |
+| D37 | left, right | None | Warmth, Kneading |
+| D38 | left, right | None | Motion, Warmth, Kneading |
+| H121, H122, H124, H128, Other H, M or D name | left, right | 6 | Alarms |
+| H123, H123B | left, right | 6 | Motion, Alarms |
+| H125 | left, right | 6 | Motion, Warmth, Alarms |
+| H126 | left, right | 6 | Motion, Warmth, Heart and breathing rates, Alarms |
+| H127 | left, right | 6 | Motion, Heart and breathing rates, Alarms |
+| H127B | left, right | None | Motion, Alarms |
+| M31S, M32S | left | 3 | Alarms |
+| M33S, M63S | left | 3 | Motion, Alarms |
+| M34S, M64S | left | 3 | Warmth, Alarms |
+| M35S, M65S | left | 3 | Motion, Warmth, Alarms |
+| M36S, M66S | left | 3 | Motion, Warmth, Heart and breathing rates, Alarms |
+| M37S, M67S | left | 3 | Motion, Heart and breathing rates, Alarms |
+| M38S, M68S | left | 3 | Heart and breathing rates, Alarms |
+| M39S | left | 3 | Warmth, Heart and breathing rates, Alarms |
+| M61, M62 | left, right | 3 | Alarms |
+| M61S, M62S | left | 6 | Alarms |
+| M63, M64 | left, right | 3 | Motion, Alarms |
+| M65 | left, right | 3 | Warmth, Alarms |
+| M66 | left, right | 3 | Motion, Warmth, Alarms |
+| M69S | left | 6 | Warmth, Heart and breathing rates, Alarms |
+| MM | left, right | None | Water pad |
+
+| SensAI connection | Value |
+|---|---|
+| Service | `8653000a-43e6-47b7-9cb0-5fc21d4ae340` |
+| Write and read | `8653000c-43e6-47b7-9cb0-5fc21d4ae340` |
+| Notifications | `8653000b-43e6-47b7-9cb0-5fc21d4ae340` |
+| Settings after subscribing | 600 ms |
+| Version query after startup | 12 s |
+| Clock after enabling an alarm | 3 s |
+| Ignore water pad updates after changes | 2 s |
+| Ignore child lock or kneading updates after changes | 3 s |
+<!-- /generated -->
+
 ## Wire codec
 
 ### Transports
 
-Home Assistant follows the app's property-based selection. It uses the first
+For Stareep, Home Assistant follows the app's property-based selection. It uses the first
 writer and first notifier within the last discovered service offering both.
 When no service offers both, it uses the first writer and first notifier found
 across the service table. One characteristic can fill both roles. The selected
@@ -78,6 +143,13 @@ writer must support write without response.
 An MI link must report capacity for the entire command in a single write. If
 the native BlueZ writer reports the default 20-byte limit, Home Assistant
 obtains the negotiated MTU before deciding whether the link can send 21 bytes.
+
+SensAI uses the [fixed Bluetooth roles](#sensai-models) on one receiver.
+It subscribes to notifications and sends each command as a single write.
+A writer offering write without response needs enough capacity for the full
+frame. A writer offering only write with response uses that mode. The app
+also attempts a read of the same characteristic after each write and discards
+the result.
 
 ### Framing and checksum
 
@@ -237,6 +309,83 @@ formatting for the ciphertext and CRC.
 | MI 70 right Turbo | `AA 10 15 29 7D 13 75 30 88 7D E1 BC E2 CC CB 05 05 45 79 CE 17` |
 <!-- /generated -->
 
+<!-- generated:sensai-commands -->
+<!-- Generated by scripts/generate_codec_docs.py from the codec and profile data. Edit those, not this block. -->
+
+#### SensAI settings and travel limits
+
+| Action | Write |
+|---|---|
+| Refresh settings | `AA 10 15 E1 B5 51 EF F0 03 D0 53 78 6A AC DF 8A 43 F2 C8 BE 3B` |
+| Refresh versions | `AA 10 15 12 67 90 ED 42 2D CB 46 33 7D 45 51 3B 7F 57 D9 89 A9` |
+| Set clock at local 2026-01-02 03:04:05 | `AA 10 15 49 F5 58 39 2C FA 4C CE 0B 0B ED 02 A5 DC BF 26 2A 1D` |
+| Disable child lock | `AA 10 15 28 E8 11 9E 5E 87 91 0A C0 3F 68 C6 C5 9E FB DE 59 72` |
+| Enable child lock | `AA 10 15 A2 47 2D 5E DF EB D4 FB DA 83 CA E4 09 4E 83 92 49 29` |
+| Start head travel limit | `AA 10 15 DC 31 25 C3 45 9A F1 B7 35 81 73 E2 F9 7C B3 57 7C BB` |
+| Finish head travel limit | `AA 10 15 B3 57 8B E7 1E 1E DD B5 5B A2 98 A5 50 B8 57 C1 F5 66` |
+| Reset head travel limit | `AA 10 15 3E 70 27 2A 5A 45 35 C7 4D A7 41 57 53 A0 AF F7 19 0D` |
+| Start left head travel limit | `AA 10 15 68 CE 40 64 E4 FA D6 EF 56 67 36 03 D4 C0 50 26 C3 93` |
+| Finish left head travel limit | `AA 10 15 97 DE D4 37 42 AA 6E 36 34 0E D1 54 80 43 30 1A AC 6D` |
+| Reset left head travel limit | `AA 10 15 3A 20 3C EB AB 48 51 00 B5 41 29 0F B7 B1 04 E3 5B 9A` |
+| Start right head travel limit | `AA 10 15 75 FC B9 8F 84 C3 29 2E CC 4F 96 A3 27 18 D1 51 36 17` |
+| Finish right head travel limit | `AA 10 15 91 40 9D 8E AE 25 40 BE 44 34 12 23 DF 4E CA AC 8F A9` |
+| Reset right head travel limit | `AA 10 15 4A E6 1C 96 66 62 4F 9B D4 F6 F9 9A D4 E8 DE BA 24 02` |
+| Start foot travel limit | `AA 10 15 B1 50 C0 F1 5A CC 42 A2 A0 31 F8 38 F3 BC E7 2C 1E A4` |
+| Finish foot travel limit | `AA 10 15 66 74 0C 9A B2 41 DE B8 07 A3 CF D8 CD FC BE 2A 3D 33` |
+| Reset foot travel limit | `AA 10 15 82 1F 3D BE 63 1F 64 B3 55 C4 91 93 23 C5 EC 64 21 F3` |
+| Reset all travel limits | `AA 10 15 1D 00 B9 43 9B 51 63 93 D5 D6 23 D0 D1 D7 D7 45 4E 5E` |
+
+#### SensAI side controls
+
+| Action | Left write | Right write |
+|---|---|---|
+| 15 degrees | `AA 10 15 71 E0 B0 14 3E 10 C9 51 38 D5 5A 9E 21 58 5D C6 4B 4E` | `AA 10 15 B5 AE 99 34 E1 8E BD 29 8B 13 D8 90 94 06 52 B5 47 99` |
+| Relax legs | `AA 10 15 0E B2 35 A9 0A 5C C2 A6 0B AD B4 C6 AB BB 02 64 B6 B7` | `AA 10 15 0D DA 09 0E D4 7C 9E BD EC D6 FB B8 4A 29 8E 7F C5 13` |
+| Flat | `AA 10 15 51 5C 98 0E DB 57 74 90 30 42 99 24 B8 3C 31 3A 87 EF` | `AA 10 15 64 5E 29 F3 1A BA 16 95 C6 B5 2D 21 3A 9A 09 23 FB 29` |
+| Reading | `AA 10 15 DA 7B 2C 5F 6C B0 D1 A0 B3 C1 8A 16 AD 24 3A CC CA 71` | `AA 10 15 16 CA 32 24 89 1D 05 01 C0 9E 3E 9B 71 5F 65 03 BF F0` |
+| Zero gravity | `AA 10 15 AC 3D F6 A4 22 F1 60 E0 50 32 66 7F 1B 29 3D 0F C7 BC` | `AA 10 15 2B 90 7D 52 2D 3D 38 E5 E4 7A 7B 5C 95 2E 1B 93 A5 7A` |
+| Assist wake-up | `AA 10 15 68 D1 34 29 72 87 6C 45 AF 27 BF 4A A9 F1 BA EE B5 3E` | `AA 10 15 D6 CE 67 4B F8 CD EE 17 A7 36 11 96 23 4D C3 DE E3 EB` |
+| Cradle | `AA 10 15 E3 53 C9 F7 3C 75 05 AA 3A 0E 7E 46 AD 6F C9 E4 4B B4` | `AA 10 15 A4 C5 41 D3 54 B6 B8 A8 8A C1 FC 0B 8D 53 39 28 43 2C` |
+| Head to level 10 | `AA 10 15 C7 1C B2 82 5B EA 5F 5E C8 C8 DC 12 EB 7A B8 E5 DB 2E` | `AA 10 15 D1 8D F2 C0 3B 2C C0 8A 79 54 94 C7 E1 B3 D2 36 6F 5D` |
+| Foot to level 10 | `AA 10 15 CC A8 EB 16 0D C3 C4 94 80 3C 49 D5 EB CB 7D 2C 71 E7` | `AA 10 15 CC A8 EB 16 0D C3 C4 94 80 3C 49 D5 EB CB 7D 2C 71 E7` |
+| Intensity, standard | `AA 10 15 03 93 F6 C1 F1 D6 3F C8 EF DC 09 1A A4 4F F3 41 F2 65` | `AA 10 15 B8 2B 2C 76 A8 48 1D 5D 2D 66 30 20 7E A1 BB 76 57 ED` |
+| Intensity, soft | `AA 10 15 CC 11 B7 CC 75 55 36 A4 28 18 31 A8 F4 20 EE 13 92 DE` | `AA 10 15 78 9A 3C 57 25 17 AC 3E 18 0F E1 4D 7D EA 6F 38 04 A3` |
+| Intensity, experience | `AA 10 15 82 F1 C2 1E 2D 41 41 6A CF 42 6D 91 1D 15 8C 13 6C 1F` | `AA 10 15 5E 07 BE 6D 5B 41 FF D6 36 93 C6 C4 C7 19 7A A6 AC 25` |
+| Sleep from 22:15 to 07:30 | `AA 10 15 90 48 9A 1A DA A4 2B 00 28 22 77 D3 62 9A C3 E3 82 F3` | `AA 10 15 32 97 94 A5 3A 02 AC 99 6B 86 FE FD 5C 7D C8 F6 82 C2` |
+| First alarm on at 06:30 on weekdays, two off | `AA 10 15 19 FE 95 D9 B4 BD 70 39 09 A4 25 C0 CE 6B 5B 83 F0 66` | `AA 10 15 59 EA 50 48 1D CF 55 1C 41 73 22 FF 5A E0 A0 38 B2 B3` |
+| Automatic firmness on | `AA 10 15 69 01 7D 19 2A 4B 85 CB 69 17 02 11 34 16 50 F9 E4 74` | `AA 10 15 1F 50 8E 7F 8E 72 3A 05 83 65 F6 3F C2 66 48 3B B8 CB` |
+| Air mode, off | `AA 10 15 E9 F8 CB 97 67 7E 21 2B 16 6B 97 7D 2B DB AC CE 8F 4E` | `AA 10 15 9A 1E 98 5F 1D F8 F1 6E A7 34 5B AB DB 3A E9 5B 89 76` |
+| Air mode, sleep aid | `AA 10 15 93 D4 B9 7B DF EF 37 4E B1 C8 0C B6 31 80 0B 18 DD 02` | `AA 10 15 C2 5D AA 9E 64 4A B3 57 58 48 8C CA 87 E0 B5 58 0B 1F` |
+| Air mode, floating | `AA 10 15 3E 32 B6 51 6F 30 F2 FD C8 0E 4A DD 96 D9 D2 2F 22 3E` | `AA 10 15 3C 89 D3 10 00 0A B3 84 8F A1 B7 3A E4 BC 6A BC D5 EA` |
+| Anti-snore on | `AA 10 15 25 58 69 65 C2 E9 0B 53 2B 47 80 14 E2 AA E7 12 FD CE` | `AA 10 15 72 3D 91 CA FE 9E EF 8E BE E8 A1 E7 07 8B 73 4E B6 4C` |
+| Warm zone 1 at 32 °C for 60 minutes | `AA 10 15 85 EF 9C B0 9F B5 F5 05 9D 65 ED 1D 38 46 52 07 04 24` | `AA 10 15 A9 6E 08 E7 FA 49 AE 4A 49 FA 42 CF 56 FE 14 B9 58 A4` |
+| Warm zone 2 at 32 °C for 60 minutes | `AA 10 15 89 BE 0B 88 43 F2 E8 D7 E9 BC 94 83 06 EA F1 7A 48 54` | `AA 10 15 88 A8 62 83 6F D9 53 5B 75 14 08 66 FB 6B D9 11 7F 85` |
+| Calm on | `AA 10 25 BB 19 CC E7 40 BF F2 AF FE 0C 63 13 AE C1 7A A7 81 18 77 07 DC E9 FC 37 6E 30 F4 E7 8A AD 82 10 C6 26` | `AA 10 25 93 6E 8E 3A CD 32 45 BB DE 8E C7 73 61 6F 4B CA FA C3 DB 03 C1 2A DE 18 DD 58 E9 2D 94 3A 96 F2 77 92` |
+| Kneading, off | `AA 10 25 EB BB FB 82 48 A9 7E 4F 4C 85 4A FC 17 AE 16 A1 81 18 77 07 DC E9 FC 37 6E 30 F4 E7 8A AD 82 10 5E CF` | `AA 10 25 93 6E 8E 3A CD 32 45 BB DE 8E C7 73 61 6F 4B CA C4 87 AF DB B1 78 D2 BF 31 A9 F8 A1 2B 61 81 D2 04 D1` |
+| Kneading, massage | `AA 10 25 6C CA 47 E4 0E A6 18 02 37 3F 6F 2C 1D 49 1A EF 81 18 77 07 DC E9 FC 37 6E 30 F4 E7 8A AD 82 10 30 24` | `AA 10 25 93 6E 8E 3A CD 32 45 BB DE 8E C7 73 61 6F 4B CA 3E 15 3F 48 87 F0 E2 7C 25 63 52 DB 87 64 1D BD BC F3` |
+| Kneading, traction | `AA 10 25 FC 0D 7C 56 97 1C 1A 5E 1D 23 CA 87 3E 54 26 E0 81 18 77 07 DC E9 FC 37 6E 30 F4 E7 8A AD 82 10 2D 4B` | `AA 10 25 93 6E 8E 3A CD 32 45 BB DE 8E C7 73 61 6F 4B CA E5 DA 87 FF 38 A6 BA A4 E5 C6 0E 42 CC 7C A5 26 58 5D` |
+| Vibration on at level 3 | `AA 10 25 E7 DE 0C 45 61 8E E0 AE 2C 68 E0 18 D6 B5 7B 11 81 18 77 07 DC E9 FC 37 6E 30 F4 E7 8A AD 82 10 A6 63` | `AA 10 25 93 6E 8E 3A CD 32 45 BB DE 8E C7 73 61 6F 4B CA FF 5F C5 10 54 2B A9 33 36 DD 81 D8 10 22 24 0E 5C 4C` |
+| Vibration level 3 | `AA 10 25 4B DA 65 C5 17 7B 9D C7 36 9C 6A 94 7B 12 F2 72 81 18 77 07 DC E9 FC 37 6E 30 F4 E7 8A AD 82 10 DA 10` | `AA 10 25 93 6E 8E 3A CD 32 45 BB DE 8E C7 73 61 6F 4B CA 34 EA 6F CF CA CA 9D 5B D2 4A 4B E2 CB 3E AD E6 F4 C8` |
+| Pad on | `AA 10 15 20 1B 73 91 16 15 67 EE 00 C0 48 56 25 B4 3F 2B D2 73` | `AA 10 15 1E F7 C0 56 21 E4 FF 20 96 E2 6D 94 6B 01 5F CE 25 18` |
+| Pad target 26 °C | `AA 10 15 29 99 B3 59 A4 21 0B 62 36 4C 73 DC 1D 2A 16 24 0E FB` | `AA 10 15 FD 1C 9E 9B 9F 0B 2D C4 5B 37 DD EE 4F F5 C3 FE F0 4D` |
+| Pad, sleep | `AA 10 15 EF B7 B2 D1 13 B8 AB C2 18 20 05 41 D3 19 5F AD F8 7A` | `AA 10 15 70 5A 04 16 AE A2 80 80 DE 1F AC 41 DA 56 23 E8 4B 7E` |
+| Pad, pre warming | `AA 10 15 83 B6 69 D1 38 00 A6 80 73 B1 54 0C FD C7 72 E6 BC BB` | `AA 10 15 E6 B5 98 E8 F6 F7 2F 92 74 83 46 CD DE 37 E9 CA 45 93` |
+| Pad, period warmth | `AA 10 15 22 C1 2B 27 ED 33 BF 58 AD EF 65 96 EC 37 B3 39 56 66` | `AA 10 15 64 2A 53 51 4A D1 F1 2A 7D E6 FB 94 9F 8E 05 5D F9 0F` |
+| Pad, spinal care | `AA 10 15 CC 6B FC 1D DA 36 93 00 2B 6C 48 0B 11 EE 6E 7A E8 DC` | `AA 10 15 AA 40 82 A8 26 EC F6 FC E3 C1 49 22 A2 0E D9 8A 01 4E` |
+| Pad timer 60 minutes | `AA 10 15 E0 9B F1 99 5E 28 BD 3C C7 10 B2 B3 CE 98 70 07 1F DE` | `AA 10 15 62 F6 8C 72 BC B4 52 59 DA 75 81 D1 67 9F 2D 43 F0 9C` |
+| Pad heating | `AA 10 15 99 68 F9 CE 42 AD 7B 43 88 CF 30 69 3A 36 AD 01 82 C9` | `AA 10 15 11 12 E4 B0 D9 4E ED 14 5A D5 20 41 FB CE 35 18 AB 76` |
+| Pad cooling | `AA 10 15 6D C8 9D 03 9F B7 35 01 6F 45 87 64 BC 6D 2B 6F EB 1E` | `AA 10 15 2D DC 4A DB 16 8D E9 30 FC DA 8C 9F 0E 20 18 30 45 2A` |
+
+#### SensAI firmness
+
+| Volume report | Zones per side | Set left waist to 25 |
+|---|---|---|
+| `62` | 3 | `AA 10 25 1E 61 77 B1 FF 8E D9 41 CB 6F 29 BA 4B 29 AA 3F 82 47 57 77 FA 03 37 56 83 E2 7D 43 15 31 56 12 CE 70` |
+| `62` | 6 | `AA 10 25 B0 05 B5 47 5D B4 F8 30 3F B4 1D AA F1 2E 24 2F 82 47 57 77 FA 03 37 56 83 E2 7D 43 15 31 56 12 4E E2` |
+| `8B` | 3 | `AA 10 45 10 F7 5E 6E 56 36 A0 7B 61 8F 2F 70 65 B4 3E 07 CA ED 00 07 0F A5 FD 21 AB 9B 9C AC E3 E3 7E F8 65 02 C9 32 7C E7 E2 5B D0 BE AD 65 C8 1C 7A 89 1A 6A 38 98 BB 8B 34 5D 8B DF 58 36 81 CF 18 A5 02 70` |
+| `8B` | 6 | `AA 10 45 10 F7 5E 6E 56 36 A0 7B 61 8F 2F 70 65 B4 3E 07 CA ED 00 07 0F A5 FD 21 AB 9B 9C AC E3 E3 7E F8 9A 77 3B CF D0 12 C6 90 69 56 96 6C 9C 76 4A 7E 1A 6A 38 98 BB 8B 34 5D 8B DF 58 36 81 CF 18 A5 31 4F` |
+<!-- /generated -->
+
 ### Responses
 
 FI reports night-light brightness in byte 7 of an `FF FF FF FF 05 00 01`
@@ -250,7 +399,7 @@ An `FE` reply clears sensitivity because the module is unplugged. An unrecognize
 mode defaults to Off. Setting mode or sensitivity requests a fresh
 report on the current connection first.
 
-MI reassembles `AA 10` notifications by length and decrypts their payloads.
+Stareep MI reassembles `AA 10` notifications by length and decrypts their payloads.
 Motor-state opcodes `81` and `53` require at least four payload bytes. The
 first two bytes must both be `01` to enable back and leg movement. This
 check runs on every new S3 connection. S3 Ultra reports night-light power,
@@ -266,9 +415,15 @@ one complete element resets the 15-second receive watchdog. `AA 20` and
 lets the current command finish before releasing the silent link, then
 applies the configured connection recovery policy.
 
+SensAI starts a new buffer at each `AA 10` header. Only a subsequent
+fragment shorter than 20 bytes triggers decoding. The buffer is limited to
+255 bytes. It decrypts the indicated ciphertext without restoring leading
+zeros or checking the trailer and stops at the first incomplete or malformed
+record. See [SensAI](#tsc-sensai-mattress) for the fields it uses.
+
 ### STOP and release behavior
 
-Each move sends one press frame. FI waits for its release interval and sends
+On Stareep, each move sends one press frame. FI waits for its release interval and sends
 the same STOP for all axes. MI sends STOP for the active motor slot immediately
 on release. If the back release fails while the link stays up, an explicit
 leg STOP still sends its own frame and reports the back release failure.
@@ -278,10 +433,17 @@ connection drops, STOP delivery is unconfirmed.
 
 Pressing Stretch or Cradle sleep marks calibrated position estimates unknown.
 
+SensAI sends a target or preset once. Cancelling an action can prevent a
+pending write. The app provides no STOP or release command for a target
+already sent. Home Assistant cannot interrupt that movement.
+
 ### Vectors
 
 See [`tests/stareep_vectors.py`](../../tests/stareep_vectors.py) and
-[`tests/test_stareep.py`](../../tests/test_stareep.py).
+[`tests/test_stareep.py`](../../tests/test_stareep.py). SensAI's records and
+complete writes are in [`tests/sensai_vectors.py`](../../tests/sensai_vectors.py),
+checked by [`tests/test_sensai.py`](../../tests/test_sensai.py) and the
+[control routing tests](../../tests/test_route_reachability.py).
 
 ## Profiles
 
@@ -434,9 +596,91 @@ routes of 1.0.6 and 1.1.0 are the same: scene catalog, scene execution, settings
 home screens. MI 70 exists only in 1.1.0. The existing FFFF and MI codecs
 reproduce all 67 frozen 1.0.6 builder vectors.
 
+### TSC SensAI Mattress
+
+**App:** [TSC SensAI Mattress](https://play.google.com/store/apps/details?id=com.mmzn.almattress) 1.9 (21), `com.mmzn.almattress`
+
+**Status:** Not yet tested
+
+#### Setup
+
+Use the exact Bluetooth name, including capitals and suffix. A known name or
+the shared service can suggest this app. Setup checks the live name, address
+and Bluetooth roles. There is no separate PIN. The first part before an
+underscore selects `MM` for a water pad. Otherwise the part before a hyphen
+selects a [model](#sensai-models). Other names starting with H, M or D open
+the app's initial firmness page. Choose this route only for a mattress you
+already use with SensAI.
+
+#### Controls
+
+- A motor model starts with left head and foot targets. A three- or four-motor
+  report adds right controls on a two-sided model. Levels run from 0 to 20.
+  The app writes both foot targets to the same slot, even when it displays
+  separate foot levels. Presets and target changes are single commands.
+- For automatic firmness, anti-snore and the choice of Sleep aid or Floating,
+  the other fields stay unchanged. Manual firmness needs a volume report.
+  Select shoulder, waist or hip on a three-zone side. A six-zone side also
+  has back, spine and leg. The volume report determines which encoder to use.
+- Each warm tile sends its temperature and timer together. They start at
+  30 °C and zero minutes until the bed reports settings. The ranges are
+  30 to 42 °C and zero to 480 minutes. Kneading offers Calm, Massage or
+  Traction. Models with vibration send the current level even when turning
+  vibration off.
+- Turn on the MM side before adjusting its target (16 to 45 °C), mode,
+  heating or cooling, or timer (zero to 480 minutes). Turning it on sends
+  only the power change.
+- All models have intensity, a sleep window and travel limit settings.
+  Changing travel limits changes calibration. Limit and child lock buttons
+  are disabled by default and require confirmation. Finish records a limit
+  and cannot stop movement.
+
+See the [side commands](#sensai-side-controls), [firmness examples](#sensai-firmness)
+and [settings](#sensai-settings-and-travel-limits).
+
+#### Timing
+
+The link stays connected for feedback. See the [timing table](#sensai-models)
+for the initial queries, the clock after enabling an alarm and the intervals
+when incoming settings are ignored. Use Refresh settings or Refresh versions
+to request another report.
+
+#### Notifications
+
+The motor count comes from `81`. Record `55` supplies presets and raw levels,
+with a shared foot reading for three motors and separate readings for four.
+`8D` reports the child lock. Echoes in `5B` clear pending motor, mode, intensity
+or kneading changes. A sleep window echo requests fresh settings. Echoes do
+not establish that a movement finished.
+
+Air modes come from `68` and `69`. Volumes (`62`, `8B`) and pressures
+(`63`, `8C`) use big-endian words. On a six-zone side the display reads
+words 0, 1, 3, 4, 5, 2 in zone order. The mask encoder uses that order for
+bits, while the word encoder writes slots 0, 1, 5, 2, 3, 4. Three-zone
+layouts use consecutive slots. Heart and breathing rates come from `72`.
+The left readings wait for current pressure. Zero readings are unavailable.
+
+Warm settings and activity come from `66` and `6F`. Kneading uses one
+half of `7E` per side. MM uses `E7` for power, current and target temperature,
+mode, direction and the water warning on each side, and `E8` for timers. Settings include intensity (`75`),
+sleep window (`58`), alarms (`6A` and `6B`) and version text (`14` and `15`).
+
+#### Services
+
+Use [SensAI actions](../SERVICES.md#tsc-sensai-mattress) for several firmness
+zones or a sleep window. [Set alarm](../SERVICES.md#set_alarm) edits a single
+slot after the bed reports all three. The switches keep the saved times and
+repeat days. [Set bed clock](../SERVICES.md#sync_clock) uses Home Assistant's
+local wall time interpreted in UTC+8, the same conversion as the app.
+
+#### Evidence
+
+Based on the direct Bluetooth controls in TSC SensAI Mattress 1.9 (21).
+
 ## Notes
 
 ### Analysis provenance
 
 Based on Stareep 1.1.0 (17), package `com.dreame.yuexsleep`, and Stareep 1.0.6
-(12), package `com.dreames.yuexsleep`.
+(12), package `com.dreames.yuexsleep`. The SensAI profile uses TSC SensAI
+Mattress 1.9 (21), package `com.mmzn.almattress`.

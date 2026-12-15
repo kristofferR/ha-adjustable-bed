@@ -317,6 +317,7 @@ from .const import (
     BED_TYPE_RONCO_MOTION,
     BED_TYPE_SEALY_SMART_LIFE,
     BED_TYPE_SECRET_MOTIONBED,
+    BED_TYPE_SENSAI,
     BED_TYPE_SHERWOOD,
     BED_TYPE_SHUS,
     BED_TYPE_SIMMONS,
@@ -8476,7 +8477,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             entry_data.get(CONF_BED_TYPE) in (
                 *VERIFIED_A8RM_APPS, *BEYOND_SLEEP_BED_TYPES, BED_TYPE_QMS_TRIMIX,
                 BED_TYPE_AMINACH_CONTROL, BED_TYPE_BANVILLE, BED_TYPE_BEYOSA,
-                BED_TYPE_DEWERT_SMART_REMOTE, BED_TYPE_LUNA,
+                BED_TYPE_DEWERT_SMART_REMOTE, BED_TYPE_LUNA, BED_TYPE_SENSAI,
                 BED_TYPE_COMFORTBASE_ORE, BED_TYPE_DAUPHIN, BED_TYPE_DUROFLEX_WAVE, BED_TYPE_NEOMOTION,
                 BED_TYPE_HILDING_ANDERS,
                 BED_TYPE_EASY_REST, BED_TYPE_ERGO_WELLNESS, BED_TYPE_HARLEQUIN, BED_TYPE_JD_JINGZAO,
@@ -8724,6 +8725,10 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             path_reporter=self.async_report_path,
             client_tracker=self.async_track_client,
             product_type=self._pending_entry.get(CONF_PRODUCT_TYPE),
+            **(
+                {"sensai_name": self._pending_entry.get(CONF_BLE_DEVICE_NAME)}
+                if self._pending_entry.get(CONF_BED_TYPE) == BED_TYPE_SENSAI else {}
+            ),
             **(
                 {"sealy_smart_life_name": self._pending_entry.get(CONF_BLE_DEVICE_NAME)}
                 if self._pending_entry.get(CONF_BED_TYPE) == BED_TYPE_SEALY_SMART_LIFE else {}
@@ -9234,6 +9239,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
         stareep_confirmed_address: object = None,
         stareep_app_profile: object = None,
         mattress1st_selection: Mapping[str, Any] | None = None,
+        sensai_name: object = None,
         sealy_smart_life_name: object = None,
         svenson_layout: str | None = None,
         cheers_smart_butler_selection: Mapping[str, object] | None = None,
@@ -9304,7 +9310,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
         is_stareep = bed_type == BED_TYPE_STAREEP
         is_zinus = bed_type == BED_TYPE_ZINUS
         is_sialiy = bed_type == BED_TYPE_KEESON and protocol_variant == KEESON_VARIANT_SIALIY
-        require_fresh_gatt = require_fresh_gatt or is_sialiy or is_luna
+        require_fresh_gatt = require_fresh_gatt or is_sialiy or is_luna or bed_type == BED_TYPE_SENSAI
         is_moteck_adapter = bed_type in MOTECK_ADAPTER_BED_TYPES
         is_cheers_smart_butler = bed_type == BED_TYPE_CHEERS_SMART_BUTLER
         is_neomotion = bed_type == BED_TYPE_NEOMOTION
@@ -9377,6 +9383,8 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             if lift_bed_name is None:
                 report.error = str(BedNotConnectedError("adjustable_lift_bed_receiver"))
                 return report
+        if bed_type == BED_TYPE_SENSAI:
+            await async_import_modules(self.hass, "beds.sensai.transport")
         if is_luna:
             await async_import_modules(self.hass, "beds.luna.transport")
         if is_lattoflex:
@@ -10109,6 +10117,14 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                         await probe_receiver(
                             self.hass, client, address, once=bed_type in MOTECK_TBA3_BED_TYPES,
                         )
+                        report.writable_count = 1
+                        return report
+                    if bed_type == BED_TYPE_SENSAI:
+                        from .beds.sensai.transport import resolve_receiver
+
+                        if not device.name or device.name != sensai_name:
+                            raise BedNotConnectedError("sensai_receiver")
+                        resolve_receiver(client, address)
                         report.writable_count = 1
                         return report
                     if is_luna:
@@ -11658,7 +11674,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             or ergo_wellness_unverified or movita_unverified or mpe_v2_unverified or titan_10_unverified
             or mlily_classic_unverified
             or aeroflex_unverified
-            or (bed_type == BED_TYPE_LUNA and (not report.connected or report.writable_count != 1))
+            or (bed_type in (BED_TYPE_LUNA, BED_TYPE_SENSAI) and (not report.connected or report.writable_count != 1))
             or smart_zone_unverified
             or tsi_rfp_unverified or neomotion_unverified
             or (bed_type == BED_TYPE_MORPHEUS and not report.morpheus_receiver_valid)

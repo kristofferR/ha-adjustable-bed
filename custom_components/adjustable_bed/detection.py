@@ -242,6 +242,7 @@ from .const import (
     BED_TYPE_SCOTT_LIVING,
     BED_TYPE_SEALY_SMART_LIFE,
     BED_TYPE_SECRET_MOTIONBED,
+    BED_TYPE_SENSAI,
     BED_TYPE_SERENITY,
     BED_TYPE_SERTA_MP_REMOTE,
     BED_TYPE_SHERWOOD,
@@ -1073,6 +1074,7 @@ BED_TYPE_DISPLAY_NAMES: dict[str, str] = {
     BED_TYPE_KOMFYD: "KomfyD app",
     BED_TYPE_COMFYDS: "ComfyDS app",
     BED_TYPE_KAIDI: "Rize app (older)",
+    BED_TYPE_SENSAI: "TSC SensAI Mattress (Al Mattress)",
     BED_TYPE_LUNA: "智眠Luna app",
     BED_TYPE_LINAK: "Linak (Bed Control, Bed Connect and Performance Series apps)",
     BED_TYPE_AMBIENT: "M3 Ambient app",
@@ -1966,6 +1968,18 @@ def _detect_with_first_pass(
         elif result.bed_type != "ai_bed":
             result.ambiguous_types = list(dict.fromkeys([*(result.ambiguous_types or ()), "ai_bed"]))
             result.signals.append("app_hint:ai_bed")
+    from .profiles.sensai import identify as sensai_profile
+
+    if first.name(BED_TYPE_SENSAI) or first.service(BED_TYPE_SENSAI):
+        profile = sensai_profile(getattr(service_info.device, "name", None) or service_info.name)
+        if profile and (profile.model != "other" or first.service(BED_TYPE_SENSAI)) and not any(
+            signal.startswith("excluded:") or signal == "name:suta_accessory" for signal in result.signals
+        ):
+            if result.bed_type is None:
+                result = DetectionResult(BED_TYPE_SENSAI, 0.3, [*result.signals, "app_hint:sensai"])
+            elif result.bed_type != BED_TYPE_SENSAI:
+                result.ambiguous_types = list(dict.fromkeys([*(result.ambiguous_types or ()), BED_TYPE_SENSAI]))
+                result.signals.append("app_hint:sensai")
     from .profiles.ronco_motion import accepts_name as ronco_name
 
     if ronco_name(service_info.name or "") and not any(signal.startswith("excluded:") for signal in result.signals):
