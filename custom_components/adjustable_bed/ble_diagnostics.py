@@ -29,6 +29,7 @@ from .adapter import (
 )
 from .address_lock import async_get_connect_lock
 from .beds.kaidi.protocol import extract_kaidi_advertisement, kaidi_advertisement_to_dict
+from .codec import adaptiq
 from .codec import ativita as ativita_codec
 from .codec import heka as heka_codec
 from .codec import mline as mline_codec
@@ -39,11 +40,13 @@ from .codec.keeson import parse_json_indication
 from .codec.smart_zone_bed import PumpIdRedactor
 from .const import (
     ADAPTER_AUTO,
+    BED_TYPE_AI_BED,
     BED_TYPE_AVOCADO_PLUS,
     BED_TYPE_DIAGNOSTIC,
     BED_TYPE_ERGO_WELLNESS,
     BED_TYPE_MEISE_MOTION,
     BED_TYPE_MLINE,
+    BED_TYPE_MPE_V2,
     BED_TYPE_OKIN_CST,
     BED_TYPE_OKIN_RF_ECO_BT,
     BED_TYPE_OKIN_UUID,
@@ -75,7 +78,16 @@ from .diagnostic_payloads import (
     payload_ascii_preview,
     summarize_repeated_payloads,
 )
-from .profiles import avocado_plus, bryte, ergo_wellness, heka, smart_zone_bed
+from .profiles import (
+    ai_bed,
+    avocado_plus,
+    bryte,
+    ergo_wellness,
+    heka,
+    sensai,
+    smart_zone_bed,
+    smartlife,
+)
 from .redaction import (
     CREDENTIAL_PAYLOAD,
     REDACTED,
@@ -278,6 +290,7 @@ class BLEDiagnosticRunner:
         self.coordinator = coordinator
 
         self._client: BleakClient | None = None
+        self._adaptiq_capture = coordinator is not None and coordinator.bed_type == "adaptiq"
         self._bryte_private_channels: set[str] = set()
         self._using_coordinator_connection: bool = False
         self._notifications: deque[CapturedNotification] = deque(maxlen=MAX_CAPTURED_NOTIFICATIONS)
@@ -303,6 +316,17 @@ class BLEDiagnosticRunner:
         self._background_tasks: set[asyncio.Task[None]] = set()
         self._reconnect_count: int = 0
         self._read_deadline: float | None = None
+
+    def _private_sensai_channel(self, uuid: str) -> bool:
+        # A raw capture cannot distinguish SensAI health data from an adaptive AI Bed.
+        if uuid not in (sensai.NOTIFY, sensai.WRITE):
+            return False
+        return not (
+            self.coordinator is not None
+            and self.coordinator.address.upper() == self.address
+            and self.coordinator.bed_type in (BED_TYPE_AI_BED, BED_TYPE_MPE_V2)
+            and self.coordinator.entry.data.get(CONF_PROTOCOL_VARIANT) in ai_bed.ADAPTIVE_MODELS
+        )
 
     @functools.cached_property
     def _ergo_wellness_capture(self) -> bool:
@@ -731,6 +755,13 @@ class BLEDiagnosticRunner:
         if services_collection is None:
             return []
 
+        # The standard serial UUID is shared. Identify raw-address captures
+        # before a read or queued callback can outlive the service collection.
+        self._adaptiq_capture = self._adaptiq_capture or any(
+            char.uuid.lower() in adaptiq.MATTRESS_CHARACTERISTICS
+            for service in services_collection
+            for char in service.characteristics
+        )
         self._remember_bryte_channels(services_collection)
         enumeration_client = self._client
         self._read_deadline = time.monotonic() + GATT_READ_BUDGET
@@ -823,8 +854,11 @@ class BLEDiagnosticRunner:
             )
             control_uuid = controller.control_characteristic_uuid.lower() if controller else None
             if (
-                uuid in _PRIVATE_CHARACTERISTICS
+                self._private_sensai_channel(uuid)
+                or self._private_adaptiq_value(uuid)
+                or uuid in _PRIVATE_CHARACTERISTICS
                 or (uuid == heka.IO and heka_codec.private(bytes(value)))
+                or uuid == smartlife.CHANNEL
                 or self._private_bryte_channel(uuid)
                 or (
                     uuid in {KEESON_JSON_WRITE_CHAR_UUID, KEESON_JSON_NOTIFY_CHAR_UUID}
@@ -998,6 +1032,9 @@ class BLEDiagnosticRunner:
             return info
 
         for name, uuid in DEVICE_INFO_CHARS.items():
+            if self._private_adaptiq_value(uuid) or self._private_bryte_channel(uuid):
+                info[name] = REDACTED
+                continue
             try:
                 value = await self._read_gatt_char(uuid)
                 try:
@@ -1168,6 +1205,9 @@ class BLEDiagnosticRunner:
                         err,
                     )
 
+    def _private_adaptiq_value(self, uuid: str) -> bool:
+        return uuid in adaptiq.PRIVATE and (uuid != adaptiq.SERIAL or self._adaptiq_capture)
+
     def _private_keeson_indication(self, payload: bytes) -> bool:
         """Apply the shared JSON privacy policy and the scoped Wellness allowlist."""
         try:
@@ -1186,13 +1226,15 @@ class BLEDiagnosticRunner:
         payload = bytes(data)
         uuid = characteristic_uuid.lower()
         sensitive = (
-            uuid in _PRIVATE_CHARACTERISTICS
+            self._private_adaptiq_value(uuid)
+            or uuid in _PRIVATE_CHARACTERISTICS
             or (uuid == heka.IO and heka_codec.private(payload))
             or self._private_bryte_channel(uuid)
+            or uuid == smartlife.CHANNEL
             or (uuid == ativita_codec.CHARACTERISTIC and payload.startswith(ativita_codec.RENAME))
             or (uuid == sleep_assistant_codec.NOTIFY and sleep_assistant_codec.private_notification(payload))
-            # SHUS state reports, split or joined freely, carry both sleepers' heart and breathing rates.
-            or uuid == shus_codec.NOTIFY_UUID.lower()
+            # SHUS and SensAI can carry both sleepers' rates across multiple notifications.
+            or uuid == shus_codec.NOTIFY_UUID.lower() or self._private_sensai_channel(uuid)
             # Both capture modes: a raw-address capture bypasses the controller.
             or CREDENTIAL_PAYLOAD.search(payload) is not None
             # The JSON channel can carry private identifiers and provisioning fragments.

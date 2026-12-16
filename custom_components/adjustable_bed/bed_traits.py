@@ -15,6 +15,7 @@ from typing import Final
 
 from .const import (
     ATIVITA_BED_TYPES,
+    BED_TYPE_ADAPTIQ,
     BED_TYPE_ADJUSTABLE_BED,
     BED_TYPE_ADJUSTABLE_LIFT_BED,
     BED_TYPE_ADJUSTABLE_LUMBAR,
@@ -177,6 +178,7 @@ from .const import (
     BED_TYPE_RONCO_MOTION,
     BED_TYPE_SEALY_SMART_LIFE,
     BED_TYPE_SECRET_MOTIONBED,
+    BED_TYPE_SENSAI,
     BED_TYPE_SERENITY,
     BED_TYPE_SERTA_MOTION_SIGNATURE,
     BED_TYPE_SERTA_MP_REMOTE,
@@ -424,6 +426,10 @@ _BED_TRAITS: Final[dict[str, BedTraits]] = {
         _NO_ANGLES, cancellation_only_stop=True, owns_device_info_reads=True,
         single_address_native_both=False, single_command_target=True,
         allow_position_estimates=False,
+    ),
+    "smartlife": replace(
+        _NO_ANGLES_SCOPED, owns_device_info_reads=True, allow_position_estimates=False,
+        cancellation_only_stop=True, single_command_target=True, single_address_native_both=False,
     ),
     "intex": replace(
         _NO_ANGLES_SCOPED, owns_device_info_reads=True, allow_position_estimates=False,
@@ -859,6 +865,10 @@ _BED_TRAITS: Final[dict[str, BedTraits]] = {
         _NO_ANGLES_SCOPED, owns_device_info_reads=True, single_address_native_both=False,
         session_bound_stop=True, scoped_hold_release=True, allow_position_estimates=False,
     ),
+    BED_TYPE_SENSAI: replace(
+        _NO_ANGLES_SCOPED, owns_device_info_reads=True, single_address_native_both=False,
+        cancellation_only_stop=True, allow_position_estimates=False, persistent_connection=True,
+    ),
     BED_TYPE_LOWRIDER: replace(
         _NO_ANGLES_SCOPED, owns_device_info_reads=True, cancellation_only_stop=True,
         single_address_native_both=False, allow_position_estimates=False,
@@ -877,6 +887,10 @@ _BED_TRAITS: Final[dict[str, BedTraits]] = {
         angle_sensors=True,
         passive_position_reconciliation=True,
         pairing_window_at_power_on=True,
+    ),
+    BED_TYPE_ADAPTIQ: replace(
+        _NO_ANGLES_SCOPED, owns_device_info_reads=True, allow_position_estimates=False,
+        queue_conflicting_commands=True, connection_timeout=35,
     ),
     # Pressure is polled only on a held link, like the app's pump tab.
     BED_TYPE_LOGICDATA_AIR_PUMP: _NO_ANGLES_SCOPED,
@@ -1017,6 +1031,13 @@ def bed_traits(bed_type: str | None, protocol_variant: str | None = None) -> Bed
     if resolved == BED_TYPE_HEKA and protocol_variant in ("l3", "l5", "l7"):
         return replace(traits, no_angle_feedback=False, position_feedback=True, angle_sensors=True,
                        cancellation_only_stop=False)
+    if resolved == "smartlife":
+        from .profiles.smartlife import MOBILE_APPS
+
+        if protocol_variant in MOBILE_APPS:
+            return replace(
+                traits, connection_timeout=5, reconnect_delay=5, queue_conflicting_commands=True
+            )
     if resolved == BED_TYPE_LUNA and protocol_variant == "aidi":
         return replace(traits, no_angle_feedback=False, position_feedback=True, angle_sensors=True)
     if resolved == BED_TYPE_STAREEP and (protocol_variant or "").startswith("mi"):
@@ -1170,7 +1191,7 @@ MASSAGE_SETTING_UNUSED_BED_TYPES: Final = frozenset(
      BED_TYPE_GMMOTORS_302,
      "glideaway_motion", "gmmotor", "gmmotor_sleep_mm", "gmmotor_sleep_sxb", "goodvibe",
      "hjbed", "hush_base", "hush_remote", "hush_sleep_mm", "hush_sleep_sxb", "jalon",
-     "leggett_lp_legacy", "logicdata_air_pump", "luuna", "malouf_app", "mlily", BED_TYPE_MLILY_CLASSIC,
+     "leggett_lp_legacy", BED_TYPE_ADAPTIQ, "logicdata_air_pump", "luuna", "malouf_app", "mlily", BED_TYPE_MLILY_CLASSIC,
      BED_TYPE_COSYWORLD, "motion_bed", "motomotion", "motosleep", "octo", "okin_motionbed", "okin_rf_eco_bt",
      "sven", "sinca_comfort", "omazz_adjusto_iii", "personal_comfort", "instant_comfort", "roewa", "avek", "bryte", "active_sleep", "paramount", "qplus_app", "remacro", "resident", "reverie",
      BED_TYPE_REVERIE_REMOTE, BED_TYPE_SERTA_MOTION_SIGNATURE, "reverie_nightstand", "richmat_americanstar", "myside", "richmat_app", "richmat_app_sleep",

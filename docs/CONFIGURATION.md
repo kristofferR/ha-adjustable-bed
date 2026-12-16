@@ -732,6 +732,7 @@ app, separate the beds, Reconfigure that bed, then combine them again.
 
 | Bed or brand | Model and remote settings |
 |--------------|---------------------------|
+| Adaptiq Sleep | Confirm the mattress address and allow Bluetooth pairing. [Firmness and posture presets](beds/adaptiq.md) are configured after setup. |
 | Adjustable bed (Lumbar) | [Automatic, or the layout your bed uses](beds/okin-nframe.md#adjustable-bed-lumbar). |
 | Adjustable bed 8.0 (QMS / Tri-mix) | [Confirm the app model and Bluetooth address](beds/ff_frame.md#adjustable-bed-80). |
 | Adjustable Lift Bed | Choose the app, enter the Bluetooth address you confirmed in the app and copy the exact Bluetooth name from its device picker. Use an adapter or proxy that supplies the raw advertisement for the live receiver check. See [Adjustable Lift Bed setup](beds/motomotion.md#adjustable-lift-bed). |
@@ -781,6 +782,7 @@ app, separate the beds, Reconfigure that bed, then combine them again.
 | Innova Control | Choose **Innova Control app**, then the remote layout or concrete model-picker choice. It is a different app from INNOVA. Mode tabs remain logical modes, not paired bed sides. Optional light and aroma entities require capability replies on the current connection. See [Innova Control](beds/richmat.md#innova-control). |
 | Instant Comfort | Select **Instant Comfort app** and the [air-unit or base route](beds/personal-comfort.md#instant-comfort). Air units and bases are separate devices. Base setup asks for its model; ANM V5 asks for its two- or four-channel pressure layout. Combine only two Instant Comfort base entries, each with its own model and route; the air unit stays separate. |
 | INTEX Air Mattress Remote | Confirm the [model detected from the Bluetooth device](beds/intex.md). Both sides of AIRBED-10 share one pump connection. |
+| iOBED Remote, Adaptive Sleep, Auto Pilot | Select your app and confirm the receiver address. The [registration code](beds/smartlife.md#mobile-family) matches the last five characters of the Bluetooth name and chooses one or two sleepers. Setup discards the code. |
 | JD Jingzao | [JD Jingzao](beds/keeson.md#jd-jingzao): Confirm the selected stock app Bluetooth receiver and choose the Normal or Plus layout shown in the app. Change the selection in **Reconfigure**. |
 | Jensen / Svane | Answer the [Jensen / Svane question](beds/jensen.md#home-assistant-setup) with your app and bed: the Jensen Adjustable Sleep app with a [JMC400](beds/jensen.md) bed (then its PIN) or a [LinOn](beds/jensen.md#linon) bed, or the [Svane Remote](beds/svane.md) app with a Svane Bed or a JMC400 bed. Change an existing bed's app or bed with **Reconfigure**. |
 | Jerome's C3 | [Jerome's C3](beds/okin-5a.md#jerome-c3): Choose the iFlex app manually and confirm the Bluetooth address you control with it. Setup checks the live receiver. |
@@ -793,6 +795,7 @@ app, separate the beds, Reconfigure that bed, then combine them again.
 | Kenko Patto Relax | Choose the [Kenko Patto Relax app](beds/ativita.md#kenko-patto-relax) and Bluetooth address. The bed reports the available controls. |
 | King Koil (SUTA) app | [One M510 control layout](beds/suta.md#king-koil-suta), explicitly selected by app; Back/Foot control, no position feedback. Combine two physical receivers for side controls. |
 | King Koil Bed | Choose the [remote layout](beds/keeson.md#king-koil-bed) by its visible controls. |
+| KingKoil Smartlife | Select the mattress address and enter its 18-character registration code once. The [registration](beds/smartlife.md#setup) selects standard or COW controls. One receiver serves both sides. |
 | KomfyD / ComfyDS | See the [setup steps](beds/kaidi.md#komfyd-and-comfyds). |
 | KONFURT | Choose the [2-, 3- or 4-motor app layout](beds/keeson.md#konfurt). All layouts include light and massage; no position sensing or app inference from advertisements. |
 | L2 Motion | See the [setup steps](beds/motomotion.md#l2-motion). |
@@ -868,6 +871,7 @@ app, separate the beds, Reconfigure that bed, then combine them again.
 | Tempur Sleeptracker-AI | Choose [this app](beds/sleeptracker.md) for ProSmart / ProSmart Air and ActiveBreeze, then the layout the app shows. The processor's own fields are under **Advanced**. Motors and massage follow the layout. Some processors report [motor positions in pulses and wireless sync](beds/sleeptracker.md#motor-positions-and-wireless-sync); premium layouts can also [move back and legs to a position](beds/sleeptracker.md#position-targets). |
 | Thomas Cole Sleep | Select the receiver you use in the app and confirm its layout. A recognized Bluetooth name can suggest the layout. Choose **Waist mattress only** for that accessory. Add an older HJ_Bed receiver by its separate Bluetooth address. [Thomas Cole Sleep](beds/richmat.md#thomas-cole-sleep) |
 | trueMotion app | [Complete case-sensitive Bluetooth name](beds/suta.md#truemotion). Each receiver keeps its own name in a pair, and the left receiver selects the split editor. |
+| TSC SensAI Mattress | Confirm the exact Bluetooth name. It selects the [mattress layout](beds/stareep.md#sensai-models). The bed reports its motor count and firmness format. |
 | Vibradorm | [Caresse / Werkmeister](beds/vibradorm.md#caresse-and-werkmeister), [VMAT](beds/vibradorm.md#vmat), [Froli Control](beds/vibradorm.md#froli-control), [V-MAT Basic](beds/vibradorm.md#v-mat-basic): app, exact remote or product, and offered light settings. [Lattoflex app](beds/vibradorm.md#lattoflex): confirm the exact Bluetooth receiver and verify it using a BlueZ adapter or an active ESPHome Bluetooth proxy. |
 | VivaSleep | Choose VivaSleep and enter the exact original Bluetooth name. It selects all motor and optional controls. Each receiver keeps its own name when combined. See [VivaSleep setup](beds/motomotion.md#vivasleep). |
 | アシステック / Yamada | See the [setup steps](beds/keeson.md#アシステック--yamada). |

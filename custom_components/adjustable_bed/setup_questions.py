@@ -53,6 +53,7 @@ from .const import (
     APP_PROFILE_DR_OZ,
     ATIVITA_BED_TYPES,
     AUTOMATIC_LABEL,
+    BED_TYPE_ADAPTIQ,
     BED_TYPE_ADJUSTABLE_BED,
     BED_TYPE_ADJUSTABLE_LIFT_BED,
     BED_TYPE_ADJUSTABLE_LUMBAR,
@@ -207,6 +208,7 @@ from .const import (
     BED_TYPE_RONCO_MOTION,
     BED_TYPE_SEALY_SMART_LIFE,
     BED_TYPE_SECRET_MOTIONBED,
+    BED_TYPE_SENSAI,
     BED_TYPE_SERENITY,
     BED_TYPE_SERTA_MOTION_SIGNATURE,
     BED_TYPE_SHERWOOD,
@@ -227,6 +229,7 @@ from .const import (
     BED_TYPE_SLEEPYS_ELITE_APP,
     BED_TYPE_SMART_LIFE_BASE,
     BED_TYPE_SMART_ZONE_BED,
+    BED_TYPE_SMARTLIFE,
     BED_TYPE_SMARTREST,
     BED_TYPE_SOFLIER,
     BED_TYPE_SOFTIDE_335,
@@ -609,6 +612,7 @@ _OWNED_BY_BED_TYPE: Final[dict[str, frozenset[str]]] = {
     "super_colchones": GENERIC_FIELDS - {CONF_PROTOCOL_VARIANT, CONF_MOTOR_PULSE_COUNT},
     "ergobq": GENERIC_FIELDS,
     "sonicsleep": GENERIC_FIELDS - {CONF_MOTOR_PULSE_COUNT},
+    BED_TYPE_SENSAI: _APP_DEFINED,
     "ai_bed": GENERIC_FIELDS,
     BED_TYPE_JD_JINGZAO: GENERIC_FIELDS,
     BED_TYPE_MPE_V2: GENERIC_FIELDS,
@@ -704,6 +708,7 @@ _OWNED_BY_BED_TYPE: Final[dict[str, frozenset[str]]] = {
     BED_TYPE_SIMMONS: _FIXED_LAYOUT,
     **dict.fromkeys(RICHMAT_MH_BED_TYPES, _FIXED_LAYOUT),
     "richmat_sleep_receiver": _FIXED_LAYOUT,
+    BED_TYPE_ADAPTIQ: GENERIC_FIELDS,
     BED_TYPE_LOGICDATA_AIR_PUMP: _FIXED_LAYOUT,
     "paramount": GENERIC_FIELDS - {CONF_DISABLE_ANGLE_SENSING},
     # AHF has no massage. Motor count still sizes the legacy covers.
@@ -2123,6 +2128,20 @@ def _sleeptracker_layout(data: Mapping[str, Any]) -> Mapping[str, Any]:
         CONF_MOTOR_COUNT: 3 if SLEEPTRACKER_MODELS[data[CONF_PRODUCT_TYPE]].lumbar else 2,
         CONF_MOTOR_PULSE_USER_SET: False,
     }
+
+
+def _sensai_seed(
+    hass: HomeAssistant, data: Mapping[str, Any], discovered: BluetoothServiceInfoBleak | None
+) -> dict[str, Any]:
+    if discovered is None:
+        return dict(data)
+    return {**data, CONF_BLE_DEVICE_NAME: discovered.device.name or discovered.name}
+
+
+def _sensai_errors(data: Mapping[str, Any]) -> dict[str, str]:
+    from .profiles.sensai import identify
+
+    return {} if identify(data.get(CONF_BLE_DEVICE_NAME)) else {CONF_BLE_DEVICE_NAME: "sensai_name"}
 
 
 def _motion_bed_seed(
@@ -5493,6 +5512,11 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
         derive=_zinus_settings,
         imports=("profiles.zinus",),
     ),
+    # The one-use registration is checked against the selected address by the flow.
+    BED_TYPE_SMARTLIFE: SetupProfile(
+        owns={CONF_MOTOR_COUNT: 2, CONF_HAS_MASSAGE: False, CONF_DISABLE_ANGLE_SENSING: True,
+              CONF_MOTOR_PULSE_COUNT: 1, CONF_MOTOR_PULSE_DELAY_MS: 0},
+    ),
     BED_TYPE_INTEX: _asking(
         BED_TYPE_INTEX,
         questions=(Question(CONF_PRODUCT_TYPE, _intex_models),),
@@ -6666,6 +6690,11 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
         )
         for bed_type, app in okin_gateway_apps.PROFILES.items()
     },
+    BED_TYPE_SENSAI: SetupProfile(
+        owns={CONF_MOTOR_COUNT: 2, CONF_HAS_MASSAGE: False, CONF_DISABLE_ANGLE_SENSING: True},
+        questions=(Question(CONF_BLE_DEVICE_NAME, default="", text=True),),
+        seed=_sensai_seed, validate=_sensai_errors, imports=("profiles.sensai",),
+    ),
     BED_TYPE_LOWRIDER: SetupProfile(
         owns={
             CONF_MOTOR_COUNT: 2,

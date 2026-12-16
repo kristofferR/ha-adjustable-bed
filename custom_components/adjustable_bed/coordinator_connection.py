@@ -116,12 +116,14 @@ from .const import (
     BED_TYPE_QMS_TRIMIX,
     BED_TYPE_REVERIE_PAIRLINK,
     BED_TYPE_RIZE_AVIADA,
+    BED_TYPE_SENSAI,
     BED_TYPE_SHUS,
     BED_TYPE_SLEEP_NUMBER,
     BED_TYPE_SLEEP_NUMBER_MCR,
     BED_TYPE_SLEEPYS_BOX25,
     BED_TYPE_SLEEPYS_ELITE_APP,
     BED_TYPE_SMART_ZONE_BED,
+    BED_TYPE_SMARTLIFE,
     BED_TYPE_SOFTIDE_335,
     BED_TYPE_STAREEP,
     BED_TYPE_TEMPUR_CHINA,
@@ -154,6 +156,7 @@ from .const import (
     VIBRADORM_VMAT_ONBOARDING_TIMEOUT_SECONDS,
     grants_one_connection_per_pairing_window,
     requires_pairing,
+    uses_route_native_bond,
 )
 from .controller_factory import create_controller
 from .detection import (
@@ -890,6 +893,8 @@ class CoordinatorConnectionMixin:
                 self.hass, client, self.address, self.entry.data.get(CONF_BLE_DEVICE_NAME),
                 allow_unknown_name=True,
             )
+        if self._bed_type == BED_TYPE_SMARTLIFE and client.address.casefold() != self.address.casefold():
+            raise BedNotConnectedError("smartlife_receiver")
         if self._bed_type == BED_TYPE_SMART_ZONE_BED and client.address.casefold() != self.address.casefold():
             raise BedNotConnectedError("smart_zone_bed_receiver")
         if self._bed_type in (BED_TYPE_TSI_RFP, BED_TYPE_ZINUS) and client.address.casefold() != self.address.casefold():
@@ -936,7 +941,8 @@ class CoordinatorConnectionMixin:
         if is_svenson and client.address.casefold() != self.address.casefold():
             raise BedNotConnectedError("svenson_receiver")
         check_cache_features = (
-            is_svenson
+            self._bed_type == BED_TYPE_SENSAI
+            or is_svenson
             or axisdrive
             or is_okin_key_remote
             or self._is_dr_oz_profile()
@@ -947,7 +953,7 @@ class CoordinatorConnectionMixin:
                 BED_TYPE_CHEERS_SMART_BUTLER, BED_TYPE_DEWERT_SMART_REMOTE,
                 BED_TYPE_DUNLOPILLO_OFFLINE, BED_TYPE_EMONS, BED_TYPE_HILDING_ANDERS,
                 BED_TYPE_LOWRIDER, BED_TYPE_LUNA, BED_TYPE_MATTRESS1ST, BED_TYPE_MORPHEUS, BED_TYPE_OKIN_REMOTE_BTS, BED_TYPE_ORTHO_TITAN_10,
-                BED_TYPE_SMART_ZONE_BED, BED_TYPE_SOFTIDE_335, BED_TYPE_STAREEP, BED_TYPE_TSI_RFP, BED_TYPE_VISPRING, BED_TYPE_ZINUS,
+                BED_TYPE_SMARTLIFE, BED_TYPE_SMART_ZONE_BED, BED_TYPE_SOFTIDE_335, BED_TYPE_STAREEP, BED_TYPE_TSI_RFP, BED_TYPE_VISPRING, BED_TYPE_ZINUS,
             )
         )
         receiver = QUALIFIED_KEESON_RECEIVERS.get(self._bed_type)
@@ -1699,7 +1705,7 @@ class CoordinatorConnectionMixin:
                     is_svenson = svenson.is_route(self._bed_type, self._protocol_variant)
                     axisdrive = is_axisdrive(self.entry.data)
                     app_checks_gatt = (
-                        dr_oz or is_svenson or axisdrive or self._protocol_variant == KEESON_VARIANT_SIALIY
+                        self._bed_type == BED_TYPE_SENSAI or dr_oz or is_svenson or axisdrive or self._protocol_variant == KEESON_VARIANT_SIALIY
                         or self._bed_type == BED_TYPE_AVOCADO_PLUS
                     )
                     disable_cache = receiver is not None or bed_requires_pairing or app_checks_gatt or self._bed_type in (
@@ -1746,6 +1752,7 @@ class CoordinatorConnectionMixin:
                         BED_TYPE_ORTHO_TITAN,
                         BED_TYPE_ORTHO_TITAN_10,
                         BED_TYPE_AEROFLEX,
+                        BED_TYPE_SMARTLIFE,
                         BED_TYPE_SMART_ZONE_BED,
                         BED_TYPE_TSI_RFP,
                         BED_TYPE_MORPHEUS,
@@ -1902,7 +1909,7 @@ class CoordinatorConnectionMixin:
                             BED_TYPE_HASTENS, BED_TYPE_HILDING_ANDERS, BED_TYPE_JD_JINGZAO, BED_TYPE_LATTOFLEX,
                             BED_TYPE_LOWRIDER, BED_TYPE_LUNA, *MOTECK_ADAPTER_BED_TYPES, BED_TYPE_MPE_V2, *OKIN_LEGACY_REMOTE_BED_TYPES,
                             BED_TYPE_MORPHEUS, BED_TYPE_OKIN_REMOTE_BTS, BED_TYPE_ORTHO_TITAN_10, BED_TYPE_RIZE_AVIADA,
-                            BED_TYPE_SMART_ZONE_BED, BED_TYPE_SOFTIDE_335, BED_TYPE_STAREEP, BED_TYPE_TSI_RFP, BED_TYPE_VISPRING, BED_TYPE_ZINUS,
+                            BED_TYPE_SMARTLIFE, BED_TYPE_SMART_ZONE_BED, BED_TYPE_SOFTIDE_335, BED_TYPE_STAREEP, BED_TYPE_TSI_RFP, BED_TYPE_VISPRING, BED_TYPE_ZINUS,
                             *IFLEX_RECEIVER_KEYS,
                             *QUALIFIED_KEESON_RECEIVERS,
                             *OKIN_GATEWAY_APP_TYPES,
@@ -2240,7 +2247,7 @@ class CoordinatorConnectionMixin:
                         BED_TYPE_JENSEN,
                         BED_TYPE_VIBRADORM_APP,
                     )
-                    and self._bed_type != "ar_connect"
+                    and not uses_route_native_bond(self._bed_type, self._protocol_variant)
                     and not await self._async_verify_bonded(
                         attempt_details, defer_pairing_issue=True
                     )

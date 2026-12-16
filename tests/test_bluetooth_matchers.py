@@ -278,7 +278,7 @@ def test_matcher_count_stays_bounded() -> None:
         if isinstance(hint, NameHint):
             bound = 8 if hint.case is Case.IGNORE_CASE else 2
             assert len(hint.matchers()) <= bound * len(hint.patterns), family
-    assert len(manifest_matchers()) <= 2000
+    assert len(manifest_matchers()) <= 3000
 
 
 @pytest.mark.parametrize(

@@ -1,0 +1,24 @@
+{
+  "layouts": {
+    "smartlife:mobile": {
+      "services": {"4880c12c-fdcb-4077-8920-a450d7f9b907": ["fec26ec4-6d71-4442-9f81-55bc21d658d6"]},
+      "properties": {"*": ["write-without-response", "notify"]},
+      "descriptors": {"fec26ec4-6d71-4442-9f81-55bc21d658d6": ["00002902-0000-1000-8000-00805f9b34fb"]}
+    },
+    "smartlife": {
+      "services": {"4880c12c-fdcb-4077-8920-a450d7f9b907": ["fec26ec4-6d71-4442-9f81-55bc21d658d6"]},
+      "properties": {"*": ["write-without-response", "notify"]}
+    }
+  },
+  "scenarios": {
+    "smartlife:auto_pilot:dual": {"bed_type": "smartlife", "protocol_variant": "auto_pilot", "layout_id": "smartlife:mobile", "entry_data": {"product_type": "auto_pilot_dual"}, "factory_kwargs": {"device_name": "A-78901"}, "cache_updates": true},
+    "smartlife:auto_pilot:single": {"bed_type": "smartlife", "protocol_variant": "auto_pilot", "layout_id": "smartlife:mobile", "entry_data": {"product_type": "auto_pilot_single"}, "factory_kwargs": {"device_name": "C-78901"}, "cache_updates": true, "properties": ["notify", "write"]},
+    "smartlife:adaptive_sleep:dual": {"bed_type": "smartlife", "protocol_variant": "adaptive_sleep", "layout_id": "smartlife:mobile", "entry_data": {"product_type": "adaptive_sleep_dual"}, "factory_kwargs": {"device_name": "A-78901"}, "cache_updates": true},
+    "smartlife:adaptive_sleep:single": {"bed_type": "smartlife", "protocol_variant": "adaptive_sleep", "layout_id": "smartlife:mobile", "entry_data": {"product_type": "adaptive_sleep_single"}, "factory_kwargs": {"device_name": "C-78901"}, "cache_updates": true, "properties": ["notify", "write"]},
+    "smartlife:iobed_remote:dual": {"bed_type": "smartlife", "protocol_variant": "iobed_remote", "layout_id": "smartlife:mobile", "entry_data": {"product_type": "iobed_remote_dual"}, "factory_kwargs": {"device_name": "A-78901"}, "cache_updates": true},
+    "smartlife:iobed_remote:single": {"bed_type": "smartlife", "protocol_variant": "iobed_remote", "layout_id": "smartlife:mobile", "entry_data": {"product_type": "iobed_remote_single"}, "factory_kwargs": {"device_name": "C-78901"}, "cache_updates": true, "properties": ["notify", "write"]},
+    "smartlife": {"bed_type": "smartlife", "entry_data": {"product_type": "standard"}, "factory_kwargs": {"device_name": "abc-reset-A-78901"}},
+    "smartlife:cow": {"bed_type": "smartlife", "layout_id": "smartlife", "entry_data": {"product_type": "cow"}, "factory_kwargs": {"device_name": "cowAB78901"}},
+    "smartlife:combined": {"bed_type": "smartlife", "layout_id": "smartlife", "entry_data": {"product_type": "cow"}, "factory_kwargs": {"device_name": "cowAB78901"}, "receiver_options": {"combined": true}, "properties": ["write-without-response", "indicate"]}
+  }
+}

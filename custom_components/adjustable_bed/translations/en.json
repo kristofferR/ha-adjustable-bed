@@ -368,6 +368,7 @@
           "check_not_advertising": "Check: not advertising",
           "check_not_found": "Check: not found",
           "check_found": "Check: found",
+          "check_disconnect_failed": "Could not disconnect",
           "check_not_connected": "Check: not connected",
           "check_pairing_window": "Check: not paired",
           "check_connected": "Check: connected",
@@ -401,6 +402,7 @@
           "check_not_advertising": "❌ The bed isn't advertising, so no connection was attempted. Wake it with its remote, or move it closer to a Bluetooth adapter or proxy, then select **Check again**.",
           "check_not_found": "❌ The bed wasn't found. It may be out of range or asleep.",
           "check_found": "✅ Bed found over Bluetooth",
+          "check_disconnect_failed": "❌ Home Assistant connected to the bed but couldn't disconnect after the check. Wait for the connection to close, then try again.",
           "check_not_connected": "❌ Couldn't connect. Beds allow one connection at a time, so close the bed's app and put the remote down, or move the bed closer.",
           "check_pairing_window": "❌ The bed is advertising but did not accept the connection, which usually means it has not paired with this Bluetooth adapter. It pairs only during the first 3 minutes after power-on: unplug the bed for 60 seconds, plug it back in, then select **Check again** and finish setup within 3 minutes.",
           "check_connected": "✅ Connected",
@@ -1258,6 +1260,14 @@
           "choice": "App or remote"
         }
       },
+      "smartlife_register": {
+        "title": "Match your {app} mattress",
+        "description": "Wake the mattress and check that {address} is its Bluetooth address. Several receivers can match one code. Home Assistant checks your code locally and discards it.",
+        "data": {
+          "registration": "18-character registration code",
+          "confirm": "I confirm this is my mattress at the address above"
+        }
+      },
       "homelink": {
         "title": "Set up HomeLink",
         "description": "Use only your LinkJapan electric bed at **{address}**. Choose a local Bluetooth adapter in Active scanning mode. Supply the key for the source family or its ID and key generation. For an existing bed, enter its network address. To register a new bed instead, leave the network address blank and enter its device ID. Registration needs a second confirmation.",
@@ -1342,12 +1352,14 @@
       "migration_verification_required": "The selected setup was not verified. Your current configuration was kept.",
       "discovery_saved": "Saved. This applies to every bed in this integration.",
       "ambient_receiver_mismatch": "This device lacks the Bluetooth write or notification channel required by M3 Ambient. Check the selected device.",
+      "smartlife_receiver": "Check the mattress receiver and its Bluetooth connection. Wake the mattress, close the app and try again.",
       "homelink_adapter": "HomeLink needs a local BlueZ adapter already scanning in Active mode with support for advertising.",
       "homelink_cancelled": "Registration cancelled.",
       "homelink_failed": "HomeLink could not verify the selected bed. Check the local adapter, bed address and family. If registration was interrupted, check the assigned address before trying again.",
       "homelink_new_entry": "To change the local adapter, remove this entry and set up the same bed again with its family and network address."
     },
     "error": {
+      "sensai_name": "Enter the exact Bluetooth name in TSC SensAI Mattress. It must start with H, M or D.",
       "intex_receiver": "Wake the mattress and select the Bluetooth device that advertises the matching INTEX model.",
       "stareep_confirmation_required": "Confirm the address that the Stareep app uses to control your standalone bed.",
       "svenson_probe_release": "The last Bluetooth check still owns the connection to this bed. Select an app again to retry the release.",
@@ -1519,6 +1531,8 @@
       "easyctrl_model": "Choose the EasyCtrl model shown in the app or advertised by the bed.",
       "bryte_receiver": "Wake a supported Bryte Balance mattress so Home Assistant can check its Bluetooth advertisement.",
       "bryte_already_configured": "This mattress has already been added.",
+      "smartlife_registration": "The registration code does not match the selected Bluetooth name. Check the code and wake the mattress.",
+      "smartlife_confirm": "Confirm the selected Bluetooth address.",
       "homelink_new_entry": "Add HomeLink as a new bed to verify its Bluetooth address and family.",
       "homelink_invalid": "Confirm ownership, check the family key or ID and enter either an unused network address for an existing bed or the device ID for registration. Check that another setup does not own this device or address."
     }
@@ -2792,6 +2806,18 @@
   },
   "entity": {
     "button": {
+      "sensai_lock": {
+        "name": "Enable child lock"
+      },
+      "sensai_unlock": {
+        "name": "Disable child lock"
+      },
+      "sensai_settings": {
+        "name": "Refresh settings"
+      },
+      "sensai_versions": {
+        "name": "Refresh versions"
+      },
       "emons_stop_alarm": {
         "name": "Stop alarm"
       },
@@ -6332,6 +6358,24 @@
       "heka_refresh": {
         "name": "Refresh mattress"
       },
+      "adaptiq_soft": {
+        "name": "Soft"
+      },
+      "adaptiq_firm": {
+        "name": "Firm"
+      },
+      "smartlife_calibrate": {
+        "name": "Calibrate pressure"
+      },
+      "smartlife_refresh": {
+        "name": "Refresh mattress settings"
+      },
+      "smartlife_combine": {
+        "name": "Combine sides"
+      },
+      "smartlife_split": {
+        "name": "Separate sides"
+      },
       "ativita_dormir_bem": {
         "name": "Dormir bem"
       },
@@ -7035,6 +7079,81 @@
       }
     },
     "sensor": {
+      "sensai_firmware": {
+        "name": "Firmware version"
+      },
+      "sensai_bluetooth": {
+        "name": "Bluetooth version"
+      },
+      "sensai_motor_count": {
+        "name": "Motor count"
+      },
+      "sensai_left_shoulder_pressure": {
+        "name": "Left shoulder pressure"
+      },
+      "sensai_left_back_pressure": {
+        "name": "Left back pressure"
+      },
+      "sensai_left_waist_pressure": {
+        "name": "Left waist pressure"
+      },
+      "sensai_left_spine_pressure": {
+        "name": "Left spine pressure"
+      },
+      "sensai_left_hip_pressure": {
+        "name": "Left hip pressure"
+      },
+      "sensai_left_leg_pressure": {
+        "name": "Left leg pressure"
+      },
+      "sensai_left_alarm_1": {
+        "name": "Left alarm 1 schedule"
+      },
+      "sensai_left_alarm_2": {
+        "name": "Left alarm 2 schedule"
+      },
+      "sensai_left_alarm_3": {
+        "name": "Left alarm 3 schedule"
+      },
+      "sensai_left_preset": {
+        "name": "Left preset"
+      },
+      "sensai_left_sleep_window": {
+        "name": "Left sleep window"
+      },
+      "sensai_right_shoulder_pressure": {
+        "name": "Right shoulder pressure"
+      },
+      "sensai_right_back_pressure": {
+        "name": "Right back pressure"
+      },
+      "sensai_right_waist_pressure": {
+        "name": "Right waist pressure"
+      },
+      "sensai_right_spine_pressure": {
+        "name": "Right spine pressure"
+      },
+      "sensai_right_hip_pressure": {
+        "name": "Right hip pressure"
+      },
+      "sensai_right_leg_pressure": {
+        "name": "Right leg pressure"
+      },
+      "sensai_right_alarm_1": {
+        "name": "Right alarm 1 schedule"
+      },
+      "sensai_right_alarm_2": {
+        "name": "Right alarm 2 schedule"
+      },
+      "sensai_right_alarm_3": {
+        "name": "Right alarm 3 schedule"
+      },
+      "sensai_right_preset": {
+        "name": "Right preset"
+      },
+      "sensai_right_sleep_window": {
+        "name": "Right sleep window"
+      },
       "myisense_head_level": {
         "name": "Head massage intensity"
       },
@@ -9132,6 +9251,39 @@
       "langjue_alarm_time": {
         "name": "Alarm time"
       },
+      "adaptiq_current_1": {
+        "name": "Zone 1 current firmness"
+      },
+      "adaptiq_current_2": {
+        "name": "Zone 2 current firmness"
+      },
+      "adaptiq_current_3": {
+        "name": "Zone 3 current firmness"
+      },
+      "adaptiq_current_4": {
+        "name": "Zone 4 current firmness"
+      },
+      "adaptiq_current_5": {
+        "name": "Zone 5 current firmness"
+      },
+      "adaptiq_side_firmness": {
+        "name": "Side sleeping firmness"
+      },
+      "adaptiq_back_firmness": {
+        "name": "Back sleeping firmness"
+      },
+      "adaptiq_belly_firmness": {
+        "name": "Stomach sleeping firmness"
+      },
+      "adaptiq_firmware": {
+        "name": "Firmware version"
+      },
+      "adaptiq_progress": {
+        "name": "Relaxation progress"
+      },
+      "adaptiq_remaining": {
+        "name": "Relaxation time remaining"
+      },
       "bryte_package": {
         "name": "Feature package"
       },
@@ -9231,6 +9383,114 @@
           "locked": "Locked"
         }
       },
+      "smartlife_left_firmness_memory": {
+        "name": "Saved left firmness"
+      },
+      "smartlife_left_shoulder_firmness_memory": {
+        "name": "Saved left shoulder firmness"
+      },
+      "smartlife_left_shoulder_pressure": {
+        "name": "Left shoulder pressure"
+      },
+      "smartlife_left_waist_firmness_memory": {
+        "name": "Saved left waist firmness"
+      },
+      "smartlife_left_waist_pressure": {
+        "name": "Left waist pressure"
+      },
+      "smartlife_left_hip_firmness_memory": {
+        "name": "Saved left hip firmness"
+      },
+      "smartlife_left_hip_pressure": {
+        "name": "Left hip pressure"
+      },
+      "smartlife_left_leg_firmness_memory": {
+        "name": "Saved left leg firmness"
+      },
+      "smartlife_left_leg_pressure": {
+        "name": "Left leg pressure"
+      },
+      "smartlife_left_relaxation": {
+        "name": "Left relaxation status",
+        "state": {
+          "completed": "Completed",
+          "activating": "Active",
+          "finishing": "Finishing",
+          "busy": "Busy"
+        }
+      },
+      "smartlife_left_check_time": {
+        "name": "Left self-check time"
+      },
+      "smartlife_right_firmness_memory": {
+        "name": "Saved right firmness"
+      },
+      "smartlife_right_shoulder_firmness_memory": {
+        "name": "Saved right shoulder firmness"
+      },
+      "smartlife_right_shoulder_pressure": {
+        "name": "Right shoulder pressure"
+      },
+      "smartlife_right_waist_firmness_memory": {
+        "name": "Saved right waist firmness"
+      },
+      "smartlife_right_waist_pressure": {
+        "name": "Right waist pressure"
+      },
+      "smartlife_right_hip_firmness_memory": {
+        "name": "Saved right hip firmness"
+      },
+      "smartlife_right_hip_pressure": {
+        "name": "Right hip pressure"
+      },
+      "smartlife_right_leg_firmness_memory": {
+        "name": "Saved right leg firmness"
+      },
+      "smartlife_right_leg_pressure": {
+        "name": "Right leg pressure"
+      },
+      "smartlife_right_relaxation": {
+        "name": "Right relaxation status",
+        "state": {
+          "completed": "Completed",
+          "activating": "Active",
+          "finishing": "Finishing",
+          "busy": "Busy"
+        }
+      },
+      "smartlife_right_check_time": {
+        "name": "Right self-check time"
+      },
+      "smartlife_combined_firmness_memory": {
+        "name": "Saved combined firmness"
+      },
+      "smartlife_combined_shoulder_firmness_memory": {
+        "name": "Saved combined shoulder firmness"
+      },
+      "smartlife_combined_waist_firmness_memory": {
+        "name": "Saved combined waist firmness"
+      },
+      "smartlife_combined_hip_firmness_memory": {
+        "name": "Saved combined hip firmness"
+      },
+      "smartlife_combined_leg_firmness_memory": {
+        "name": "Saved combined leg firmness"
+      },
+      "smartlife_combined_relaxation": {
+        "name": "Combined relaxation status",
+        "state": {
+          "completed": "Completed",
+          "activating": "Active",
+          "finishing": "Finishing",
+          "busy": "Busy"
+        }
+      },
+      "smartlife_firmware": {
+        "name": "Firmware versions"
+      },
+      "smartlife_alarm_count": {
+        "name": "Alarms"
+      },
       "homelink_weight": {
         "name": "Weight"
       },
@@ -9297,6 +9557,48 @@
       }
     },
     "switch": {
+      "sensai_left_auto": {
+        "name": "Left automatic firmness"
+      },
+      "sensai_left_anti_snore": {
+        "name": "Left anti-snore"
+      },
+      "sensai_left_calm": {
+        "name": "Left calming massage"
+      },
+      "sensai_left_vibration": {
+        "name": "Left vibration"
+      },
+      "sensai_left_alarm_1": {
+        "name": "Left alarm 1"
+      },
+      "sensai_left_alarm_2": {
+        "name": "Left alarm 2"
+      },
+      "sensai_left_alarm_3": {
+        "name": "Left alarm 3"
+      },
+      "sensai_right_auto": {
+        "name": "Right automatic firmness"
+      },
+      "sensai_right_anti_snore": {
+        "name": "Right anti-snore"
+      },
+      "sensai_right_calm": {
+        "name": "Right calming massage"
+      },
+      "sensai_right_vibration": {
+        "name": "Right vibration"
+      },
+      "sensai_right_alarm_1": {
+        "name": "Right alarm 1"
+      },
+      "sensai_right_alarm_2": {
+        "name": "Right alarm 2"
+      },
+      "sensai_right_alarm_3": {
+        "name": "Right alarm 3"
+      },
       "bedtech_usb_music": {
         "name": "USB music"
       },
@@ -9807,6 +10109,9 @@
       "langjue_massage_power": {
         "name": "Massage"
       },
+      "adaptiq_detection": {
+        "name": "Automatic posture detection"
+      },
       "bryte_pressure_reporting": {
         "name": "Pressure reporting"
       },
@@ -9824,6 +10129,30 @@
       },
       "heka_side_2": {
         "name": "Second side automatic adjustment"
+      },
+      "smartlife_left_relaxation": {
+        "name": "Left relaxation"
+      },
+      "smartlife_left_relief": {
+        "name": "Left pressure relief"
+      },
+      "smartlife_left_check": {
+        "name": "Left self-check"
+      },
+      "smartlife_right_relaxation": {
+        "name": "Right relaxation"
+      },
+      "smartlife_right_relief": {
+        "name": "Right pressure relief"
+      },
+      "smartlife_right_check": {
+        "name": "Right self-check"
+      },
+      "smartlife_combined_relaxation": {
+        "name": "Combined relaxation"
+      },
+      "smartlife_fast": {
+        "name": "Fast relaxation"
       },
       "ativita_massage": {
         "name": "Massage"
@@ -9917,6 +10246,27 @@
       }
     },
     "binary_sensor": {
+      "sensai_left_water_alert": {
+        "name": "Left water alert"
+      },
+      "sensai_right_water_alert": {
+        "name": "Right water alert"
+      },
+      "sensai_child_lock": {
+        "name": "Child lock"
+      },
+      "sensai_left_zone_1_heating": {
+        "name": "Left zone 1 heating"
+      },
+      "sensai_left_zone_2_heating": {
+        "name": "Left zone 2 heating"
+      },
+      "sensai_right_zone_1_heating": {
+        "name": "Right zone 1 heating"
+      },
+      "sensai_right_zone_2_heating": {
+        "name": "Right zone 2 heating"
+      },
       "myisense_adjusting": {
         "name": "Adjusting firmness"
       },
@@ -10385,6 +10735,75 @@
       "konfurt_alarm_on": {
         "name": "Bed alarm enabled"
       },
+      "adaptiq_adjusting": {
+        "name": "Adjusting firmness"
+      },
+      "adaptiq_valve": {
+        "name": "Valve fault"
+      },
+      "adaptiq_pressure_sensors": {
+        "name": "Pressure sensor fault"
+      },
+      "adaptiq_motor_controllers": {
+        "name": "Pump controller fault"
+      },
+      "adaptiq_bluetooth": {
+        "name": "Bluetooth fault"
+      },
+      "adaptiq_internal": {
+        "name": "Internal fault"
+      },
+      "adaptiq_temperature_sensors": {
+        "name": "Temperature sensor fault"
+      },
+      "adaptiq_board_high": {
+        "name": "High control board temperature"
+      },
+      "adaptiq_valve_high": {
+        "name": "High valve temperature"
+      },
+      "adaptiq_motor_high": {
+        "name": "High pump temperature"
+      },
+      "adaptiq_valve_protection": {
+        "name": "Valve protection active"
+      },
+      "adaptiq_motor_protection": {
+        "name": "Pump protection active"
+      },
+      "adaptiq_board_overheated": {
+        "name": "Control board overheated"
+      },
+      "adaptiq_valve_overheated": {
+        "name": "Valve overheated"
+      },
+      "adaptiq_motor_overheated": {
+        "name": "Pump overheated"
+      },
+      "adaptiq_overpressure": {
+        "name": "Pressure too high"
+      },
+      "adaptiq_underpressure": {
+        "name": "Pressure too low"
+      },
+      "adaptiq_possible_leak": {
+        "name": "Possible air leak"
+      },
+      "smartlife_left_adjusting": {
+        "name": "Left side adjusting"
+      },
+      "smartlife_right_adjusting": {
+        "name": "Right side adjusting"
+      },
+      "smartlife_combined_adjusting": {
+        "name": "Mattress adjusting"
+      },
+      "smartlife_calibrating": {
+        "name": "Calibrating pressure"
+      },
+      "smartlife_combined": {
+        "name": "Sides combined"
+      },
       "ativita_light": {
         "name": "Routine light"
       },
@@ -10396,6 +10815,90 @@
       }
     },
     "number": {
+      "sensai_left_head": {
+        "name": "Left head level"
+      },
+      "sensai_left_foot": {
+        "name": "Left foot level"
+      },
+      "sensai_left_vibration_level": {
+        "name": "Left vibration level"
+      },
+      "sensai_left_pad_timer": {
+        "name": "Left water pad timer"
+      },
+      "sensai_left_shoulder_firmness": {
+        "name": "Left shoulder firmness"
+      },
+      "sensai_left_back_firmness": {
+        "name": "Left back firmness"
+      },
+      "sensai_left_waist_firmness": {
+        "name": "Left waist firmness"
+      },
+      "sensai_left_spine_firmness": {
+        "name": "Left spine firmness"
+      },
+      "sensai_left_hip_firmness": {
+        "name": "Left hip firmness"
+      },
+      "sensai_left_leg_firmness": {
+        "name": "Left leg firmness"
+      },
+      "sensai_left_zone_1_temperature": {
+        "name": "Left heating zone 1 temperature"
+      },
+      "sensai_left_zone_1_timer": {
+        "name": "Left heating zone 1 timer"
+      },
+      "sensai_left_zone_2_temperature": {
+        "name": "Left heating zone 2 temperature"
+      },
+      "sensai_left_zone_2_timer": {
+        "name": "Left heating zone 2 timer"
+      },
+      "sensai_right_head": {
+        "name": "Right head level"
+      },
+      "sensai_right_foot": {
+        "name": "Right foot level"
+      },
+      "sensai_right_vibration_level": {
+        "name": "Right vibration level"
+      },
+      "sensai_right_pad_timer": {
+        "name": "Right water pad timer"
+      },
+      "sensai_right_shoulder_firmness": {
+        "name": "Right shoulder firmness"
+      },
+      "sensai_right_back_firmness": {
+        "name": "Right back firmness"
+      },
+      "sensai_right_waist_firmness": {
+        "name": "Right waist firmness"
+      },
+      "sensai_right_spine_firmness": {
+        "name": "Right spine firmness"
+      },
+      "sensai_right_hip_firmness": {
+        "name": "Right hip firmness"
+      },
+      "sensai_right_leg_firmness": {
+        "name": "Right leg firmness"
+      },
+      "sensai_right_zone_1_temperature": {
+        "name": "Right heating zone 1 temperature"
+      },
+      "sensai_right_zone_1_timer": {
+        "name": "Right heating zone 1 timer"
+      },
+      "sensai_right_zone_2_temperature": {
+        "name": "Right heating zone 2 temperature"
+      },
+      "sensai_right_zone_2_timer": {
+        "name": "Right heating zone 2 timer"
+      },
       "myisense_left_firmness_shortcut": {
         "name": "Left firmness shortcut"
       },
@@ -11260,6 +11763,24 @@
       "mpe_right_leg_firmness": {
         "name": "Right leg firmness"
       },
+      "adaptiq_zone_1": {
+        "name": "Zone 1 firmness"
+      },
+      "adaptiq_zone_2": {
+        "name": "Zone 2 firmness"
+      },
+      "adaptiq_zone_3": {
+        "name": "Zone 3 firmness"
+      },
+      "adaptiq_zone_4": {
+        "name": "Zone 4 firmness"
+      },
+      "adaptiq_zone_5": {
+        "name": "Zone 5 firmness"
+      },
+      "adaptiq_intensity": {
+        "name": "Relaxation intensity"
+      },
       "bryte_left_firmness": {
         "name": "Left firmness"
       },
@@ -11274,6 +11795,51 @@
       },
       "heka_frequency": {
         "name": "Massage frequency"
+      },
+      "smartlife_left_firmness": {
+        "name": "Left firmness"
+      },
+      "smartlife_left_shoulder_firmness": {
+        "name": "Left shoulder firmness"
+      },
+      "smartlife_left_waist_firmness": {
+        "name": "Left waist firmness"
+      },
+      "smartlife_left_hip_firmness": {
+        "name": "Left hip firmness"
+      },
+      "smartlife_left_leg_firmness": {
+        "name": "Left leg firmness"
+      },
+      "smartlife_right_firmness": {
+        "name": "Right firmness"
+      },
+      "smartlife_right_shoulder_firmness": {
+        "name": "Right shoulder firmness"
+      },
+      "smartlife_right_waist_firmness": {
+        "name": "Right waist firmness"
+      },
+      "smartlife_right_hip_firmness": {
+        "name": "Right hip firmness"
+      },
+      "smartlife_right_leg_firmness": {
+        "name": "Right leg firmness"
+      },
+      "smartlife_combined_firmness": {
+        "name": "Combined firmness"
+      },
+      "smartlife_combined_shoulder_firmness": {
+        "name": "Combined shoulder firmness"
+      },
+      "smartlife_combined_waist_firmness": {
+        "name": "Combined waist firmness"
+      },
+      "smartlife_combined_hip_firmness": {
+        "name": "Combined hip firmness"
+      },
+      "smartlife_combined_leg_firmness": {
+        "name": "Combined leg firmness"
       },
       "ativita_program": {
         "name": "Massage program"
@@ -11295,6 +11861,86 @@
       }
     },
     "select": {
+      "sensai_left_intensity": {
+        "name": "Left automatic firmness intensity",
+        "state": {
+          "standard": "Standard",
+          "soft": "Soft",
+          "experience": "Experience"
+        }
+      },
+      "sensai_left_air_mode": {
+        "name": "Left firmness mode",
+        "state": {
+          "off": "Off",
+          "sleep_aid": "Sleep aid",
+          "floating": "Floating"
+        }
+      },
+      "sensai_left_knead": {
+        "name": "Left kneading mode",
+        "state": {
+          "off": "Off",
+          "massage": "Massage",
+          "traction": "Traction"
+        }
+      },
+      "sensai_left_pad_mode": {
+        "name": "Left water pad program",
+        "state": {
+          "sleep": "Sleep",
+          "pre_warming": "Pre warming",
+          "period_warmth": "Period warmth",
+          "spinal_care": "Spinal care"
+        }
+      },
+      "sensai_left_pad_direction": {
+        "name": "Left water pad mode",
+        "state": {
+          "heating": "Heating",
+          "cooling": "Cooling"
+        }
+      },
+      "sensai_right_intensity": {
+        "name": "Right automatic firmness intensity",
+        "state": {
+          "standard": "Standard",
+          "soft": "Soft",
+          "experience": "Experience"
+        }
+      },
+      "sensai_right_air_mode": {
+        "name": "Right firmness mode",
+        "state": {
+          "off": "Off",
+          "sleep_aid": "Sleep aid",
+          "floating": "Floating"
+        }
+      },
+      "sensai_right_knead": {
+        "name": "Right kneading mode",
+        "state": {
+          "off": "Off",
+          "massage": "Massage",
+          "traction": "Traction"
+        }
+      },
+      "sensai_right_pad_mode": {
+        "name": "Right water pad program",
+        "state": {
+          "sleep": "Sleep",
+          "pre_warming": "Pre warming",
+          "period_warmth": "Period warmth",
+          "spinal_care": "Spinal care"
+        }
+      },
+      "sensai_right_pad_direction": {
+        "name": "Right water pad mode",
+        "state": {
+          "heating": "Heating",
+          "cooling": "Cooling"
+        }
+      },
       "emons_sleep_timer": {
         "name": "Sleep timer",
         "state": {
@@ -12885,6 +13531,16 @@
           "4": "Mode 4"
         }
       },
+      "adaptiq_relaxation": {
+        "name": "Relaxation",
+        "state": {
+          "off": "Off",
+          "breathing_2": "Breathing 2",
+          "breathing_1": "Breathing 1",
+          "relax": "Relax",
+          "gentle_sway": "Gentle sway"
+        }
+      },
       "bryte_left_offset": {
         "name": "Left wake offset",
         "state": {
@@ -12907,6 +13563,57 @@
           "gentle": "Gentle",
           "balanced": "Balanced",
           "power": "Power"
+        }
+      },
+      "smartlife_left_minutes": {
+        "name": "Left relaxation duration",
+        "state": {
+          "5": "5 minutes",
+          "10": "10 minutes",
+          "20": "20 minutes",
+          "30": "30 minutes"
+        }
+      },
+      "smartlife_left_relief": {
+        "name": "Left pressure relief",
+        "state": {
+          "off": "Off",
+          "once": "Once",
+          "automatic": "Automatic"
+        }
+      },
+      "smartlife_right_minutes": {
+        "name": "Right relaxation duration",
+        "state": {
+          "5": "5 minutes",
+          "10": "10 minutes",
+          "20": "20 minutes",
+          "30": "30 minutes"
+        }
+      },
+      "smartlife_right_relief": {
+        "name": "Right pressure relief",
+        "state": {
+          "off": "Off",
+          "once": "Once",
+          "automatic": "Automatic"
+        }
+      },
+      "smartlife_combined_minutes": {
+        "name": "Combined relaxation duration",
+        "state": {
+          "5": "5 minutes",
+          "10": "10 minutes",
+          "20": "20 minutes",
+          "30": "30 minutes"
+        }
+      },
+      "smartlife_combined_relief": {
+        "name": "Combined pressure relief",
+        "state": {
+          "off": "Off",
+          "once": "Once",
+          "automatic": "Automatic"
         }
       },
       "ativita_side": {
@@ -12941,6 +13648,12 @@
       }
     },
     "climate": {
+      "sensai_left_pad": {
+        "name": "Left water pad"
+      },
+      "sensai_right_pad": {
+        "name": "Right water pad"
+      },
       "softide_335_waist_heat": {
         "name": "Waist heating"
       },
@@ -12974,6 +13687,45 @@
     }
   },
   "services": {
+    "sensai_set_sleep_window": {
+      "name": "Set SensAI sleep window",
+      "description": "Set the start and end of sleep for one side of the mattress.",
+      "fields": {
+        "device_id": {
+          "name": "Bed"
+        },
+        "side": {
+          "name": "Side"
+        },
+        "mattress_side": {
+          "name": "Mattress side"
+        },
+        "start_time": {
+          "name": "Start time"
+        },
+        "end_time": {
+          "name": "End time"
+        }
+      }
+    },
+    "sensai_set_firmness": {
+      "name": "Set SensAI mattress firmness",
+      "description": "Apply one level to selected mattress zones in a single adjustment.",
+      "fields": {
+        "device_id": {
+          "name": "Bed"
+        },
+        "side": {
+          "name": "Side"
+        },
+        "zones": {
+          "name": "Zones"
+        },
+        "level": {
+          "name": "Firmness"
+        }
+      }
+    },
     "sleep_assist_pro_timed_flat": {
       "name": "Schedule flat position",
       "description": "Lower the bed after the selected delay. Use 0 to cancel.",
@@ -18104,6 +18856,57 @@
         }
       }
     },
+    "adaptiq_profile": {
+      "name": "Adaptiq Sleep firmness profile",
+      "description": "Apply a comfort code, adjust the five zones or save posture presets on one mattress. Preview changes the mattress immediately. A new body shape and weight start a new profile.",
+      "fields": {
+        "device_id": {
+          "name": "Mattress"
+        },
+        "side": {
+          "name": "Bed side"
+        },
+        "operation": {
+          "name": "Profile action"
+        },
+        "posture": {
+          "name": "Sleeping posture"
+        },
+        "body": {
+          "name": "Body shape"
+        },
+        "weight_kg": {
+          "name": "Weight in kilograms"
+        },
+        "general": {
+          "name": "Overall firmness adjustment"
+        },
+        "adjustments": {
+          "name": "Five zone adjustments"
+        },
+        "zone": {
+          "name": "Zone"
+        },
+        "level": {
+          "name": "Firmness"
+        },
+        "comfort_code": {
+          "name": "Seven-digit comfort code"
+        },
+        "enabled": {
+          "name": "Enable detection during onboarding or profile selection"
+        },
+        "reapply": {
+          "name": "Reapply targets and all posture presets on every connection"
+        },
+        "assigned": {
+          "name": "Use this position for automatic detection when saving"
+        },
+        "confirmed": {
+          "name": "Confirm profile changes and preset overwrites"
+        }
+      }
+    },
     "bryte_firmness": {
       "name": "Adjust firmness (Bryte Balance)",
       "description": "Preview or restore eight zones, or save a firmness configuration.",
@@ -18272,6 +19075,60 @@
         }
       }
     },
+    "smartlife_command": {
+      "name": "Smartlife, iOBED Remote, Adaptive Sleep and Auto Pilot",
+      "description": "Read private history and alarms, change an alarm, schedule a self-check or run a tablet scenario step.",
+      "fields": {
+        "device_id": {
+          "name": "Device",
+          "description": "Choose one mattress."
+        },
+        "action": {
+          "name": "Action",
+          "description": "Use Set alarm to add an alarm."
+        },
+        "mattress_side": {
+          "name": "Mattress side",
+          "description": "Choose the side shown in the alarm list. Choose left or right for a self-check, status, side history or scenario step."
+        },
+        "keep_side": {
+          "name": "Keep only this side",
+          "description": "When editing a merged two-slot alarm, delete the other sleeper's alarm. Leave empty to keep both."
+        },
+        "time": {
+          "name": "Time",
+          "description": "Use whole minutes in local time."
+        },
+        "weekdays": {
+          "name": "Repeat on",
+          "description": "Choose the new alarm days. Leave empty for a single occurrence."
+        },
+        "slot": {
+          "name": "Alarm number",
+          "description": "Use a number from Read alarms. For a merged row, either number selects the whole row."
+        },
+        "enabled": {
+          "name": "Alarm enabled",
+          "description": "Required for toggles and KingKoil edits. Other apps keep the current setting."
+        },
+        "date": {
+          "name": "Date",
+          "description": "Day, month or first day of the turn history to read."
+        },
+        "end_date": {
+          "name": "End date",
+          "description": "Last day of the turn history to read."
+        },
+        "level": {
+          "name": "Firmness",
+          "description": "Target for a scenario step, from 1 to 9."
+        },
+        "confirmed": {
+          "name": "Confirm change",
+          "description": "Required to replace or delete an alarm or to calibrate pressure. Leave the mattress empty for calibration."
+        }
+      }
+    },
     "ormatek_smartbed_change_wake_up": {
       "name": "Change saved wake-up",
       "description": "Enable, disable or delete an OrmatekSmartBed wake-up saved through Set alarm.",
@@ -18296,6 +19153,30 @@
     }
   },
   "exceptions": {
+    "sensai_receiver": {
+      "message": "Check the selected Bluetooth name and address. The mattress must expose the SensAI control and notification channels."
+    },
+    "sensai_payload": {
+      "message": "This Bluetooth adapter cannot send the complete mattress command. Use a connection that supports larger writes."
+    },
+    "sensai_volume": {
+      "message": "Wait for the mattress to report its firmness before changing zones."
+    },
+    "sensai_warmth": {
+      "message": "Refresh settings and wait for this zone’s temperature and timer before changing either one."
+    },
+    "sensai_zones": {
+      "message": "Select zones on this mattress and a level from 15 to 100 in steps of 5."
+    },
+    "sensai_pad_disabled": {
+      "message": "Turn on this side of the water pad before changing its settings."
+    },
+    "sensai_alarms": {
+      "message": "Refresh settings and wait for all three alarms on this side before editing one."
+    },
+    "sensai_minutes": {
+      "message": "Use whole minutes for the start and end of the sleep window."
+    },
     "myisense_both": {
       "message": "Use the combined bed controls to move the shared foot of a Flex bed."
     },
@@ -21218,6 +22099,18 @@
     "langjue_control_cooldown": {
       "message": "Wait half a second before using this control again."
     },
+    "adaptiq_no_writer": {
+      "message": "The mattress is missing a required writable Bluetooth characteristic. Check the selected device and reconnect."
+    },
+    "adaptiq_assign_postures": {
+      "message": "Assign a firmness preset for side, back and stomach sleeping before enabling automatic detection."
+    },
+    "adaptiq_disable_detection": {
+      "message": "Turn off automatic posture detection before replacing the mattress profile."
+    },
+    "adaptiq_invalid_profile": {
+      "message": "Check the profile settings. Start with both body shape and weight, and supply a valid comfort code or zone and level for the selected operation."
+    },
     "bryte_receiver": {
       "message": "Check the mattress identity and the Bluetooth services for your Bryte Balance bed."
     },
@@ -21283,6 +22176,27 @@
     },
     "heka_posture": {
       "message": "The study stopped. Check your position and confirm the requested adjustment before restarting."
+    },
+    "smartlife_receiver": {
+      "message": "Check the mattress receiver and its Bluetooth connection. Wake the mattress, close the app and try again."
+    },
+    "smartlife_alarm": {
+      "message": "Read the alarm list again. Choose the current alarm number and mattress side, or a free place for a new alarm."
+    },
+    "smartlife_level": {
+      "message": "Choose a firmness level from 1 to 9 or refresh the saved firmness."
+    },
+    "smartlife_busy": {
+      "message": "Wait for the mattress to finish adjusting or calibrating and try again."
+    },
+    "smartlife_side": {
+      "message": "Choose a mattress side available in the current mode."
+    },
+    "smartlife_history": {
+      "message": "Choose dates within the available sleep history and try again."
+    },
+    "smartlife_profile": {
+      "message": "This action is unavailable for this mattress registration."
     },
     "homelink_capture": {
       "message": "HomeLink uses advertising only. GATT support capture is unavailable."
@@ -21719,6 +22633,22 @@
     }
   },
   "selector": {
+    "sensai_zone": {
+      "options": {
+        "left_shoulder": "Left shoulder",
+        "left_back": "Left back",
+        "left_waist": "Left waist",
+        "left_spine": "Left spine",
+        "left_hip": "Left hip",
+        "left_leg": "Left leg",
+        "right_shoulder": "Right shoulder",
+        "right_back": "Right back",
+        "right_waist": "Right waist",
+        "right_spine": "Right spine",
+        "right_hip": "Right hip",
+        "right_leg": "Right leg"
+      }
+    },
     "ai_bed_qc_item": {
       "options": {
         "head_lift": "Head lift",
@@ -23028,6 +23958,48 @@
         "6": "High"
       }
     },
+    "adaptiq_body": {
+      "options": {
+        "oval": "Oval",
+        "a_type": "A shape",
+        "hourglass": "Hourglass",
+        "square": "Square",
+        "v_type": "V shape",
+        "undefined": "Unspecified"
+      }
+    },
+    "adaptiq_posture": {
+      "options": {
+        "back": "Back",
+        "belly": "Stomach",
+        "side": "Side",
+        "undefined": "Unspecified"
+      }
+    },
+    "adaptiq_operation": {
+      "options": {
+        "apply": "Apply firmness",
+        "select_posture": "Select sleeping posture",
+        "edit_zone": "Edit zone and apply all zones",
+        "store_edit": "Apply one zone (store)",
+        "onboarding_edit": "Adjust initial setup slider",
+        "reset": "Reset all adjustments",
+        "reset_zones": "Reset zone adjustments",
+        "preview_code": "Preview comfort code on mattress",
+        "import_code": "Import comfort code",
+        "assign": "Assign posture preset",
+        "remove": "Delete saved posture",
+        "unassign": "Unassign posture preset",
+        "onboarding_assign": "Assign during initial setup",
+        "onboarding_remove": "Unassign during initial setup",
+        "onboarding_toggle": "Set detection during initial setup",
+        "save_main": "Save current position",
+        "save_position": "Save position and apply all zones",
+        "save_profile": "Save profile presets",
+        "select_profile": "Select profile and apply presets",
+        "generate": "Generate and save missing postures"
+      }
+    },
     "bedgear_operation": {
       "options": {
         "rgb": "Light color",
@@ -23715,6 +24687,27 @@
         "temperature": "Apply temperature setting",
         "study": "Run posture study",
         "status": "Check status"
+      }
+    },
+    "smartlife_action": {
+      "options": {
+        "alarms": "Read alarms",
+        "edit": "Replace alarm settings",
+        "toggle": "Turn alarm on or off",
+        "delete": "Delete alarm",
+        "self_check": "Schedule self-check",
+        "day": "Read daily sleep summary",
+        "month": "Read monthly sleep summary",
+        "year": "Read yearly sleep summary",
+        "status": "Select side and refresh status",
+        "save_firmness": "Apply the reported firmness (Auto Pilot)",
+        "overview": "Read the past week and previous month",
+        "turns": "Read hourly turns",
+        "scenario_start": "Start scenario relaxation",
+        "scenario_stop": "Stop scenario relaxation",
+        "scenario_level": "Set scenario firmness",
+        "stop_scenario": "Stop scenario on both sides",
+        "stop_and_calibrate": "Stop scenario and calibrate pressure"
       }
     },
     "ormatek_smartbed_wake_operation": {

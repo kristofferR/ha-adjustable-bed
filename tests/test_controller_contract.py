@@ -384,6 +384,11 @@ async def _create_controller_for_bed_type(
         from custom_components.adjustable_bed.profiles import ergosportive as ergosportive_app
         coordinator.entry.data.update({const.CONF_PROTOCOL_VARIANT: variant or "remote", const.CONF_PRODUCT_TYPE: "old_dsp_normal", "ergosportive_controls": list(ergosportive_app.CONTROLS)})
 
+    if bed_type == const.BED_TYPE_SMARTLIFE:
+        from custom_components.adjustable_bed.profiles import smartlife
+
+        profile = smartlife.MOBILE.get((variant or "auto", False), smartlife.COW)
+        coordinator.entry.data[const.CONF_PRODUCT_TYPE] = profile.key
     if bed_type == const.BED_TYPE_INTEX:
         coordinator.entry.data.update({const.CONF_PRODUCT_TYPE: "AIRBED-10", const.CONF_BLE_DEVICE_NAME: "AIRBED-10"})
     if bed_type == const.BED_TYPE_SMART_ZONE_BED:
@@ -422,6 +427,9 @@ async def _create_controller_for_bed_type(
     if bed_type == const.BED_TYPE_LINX:
         coordinator.entry.data.update({const.CONF_PRODUCT_TYPE: "quest", const.CONF_PROTOCOL_VARIANT: "a00a", const.CONF_BLE_DEVICE_NAME: "KSWF07D00000000"})
         return await create_controller(coordinator, bed_type, variant or "a00a", client)
+    if bed_type == const.BED_TYPE_SENSAI:
+        coordinator.entry.data[const.CONF_BLE_DEVICE_NAME] = "H126-012"
+        return await create_controller(coordinator, bed_type, None, client, device_name="H126-012")
     if bed_type == const.BED_TYPE_LUNA:
         return await create_controller(coordinator, bed_type, variant or "okin", client)
     if bed_type == const.BED_TYPE_SYMPHONY_SLEEP:

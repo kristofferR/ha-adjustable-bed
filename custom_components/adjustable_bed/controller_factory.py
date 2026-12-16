@@ -26,6 +26,7 @@ from .bed_traits import bed_traits
 from .beds.builder import BuildContext, ControllerBuilder
 from .const import (
     ATIVITA_BED_TYPES,
+    BED_TYPE_ADAPTIQ,
     BED_TYPE_ADJUSTABLE_BED,
     BED_TYPE_ADJUSTABLE_LIFT_BED,
     BED_TYPE_ADJUSTABLE_LUMBAR,
@@ -217,6 +218,7 @@ from .const import (
     BED_TYPE_SCOTT_LIVING,
     BED_TYPE_SEALY_SMART_LIFE,
     BED_TYPE_SECRET_MOTIONBED,
+    BED_TYPE_SENSAI,
     BED_TYPE_SERENITY,
     BED_TYPE_SERTA_MOTION_SIGNATURE,
     BED_TYPE_SHERWOOD,
@@ -510,6 +512,7 @@ _SIMPLE_CONTROLLERS: Final[dict[str, _ControllerSpec]] = {
     BED_TYPE_LIMOSS: _ControllerSpec("limoss.controller", "LimossController"),
     BED_TYPE_SILVERMOTION: _ControllerSpec("silvermotion.controller", "SilvermotionController"),
     BED_TYPE_LOGICDATA: _ControllerSpec("logicdata.controller", "LogicdataController"),
+    BED_TYPE_ADAPTIQ: _ControllerSpec("adaptiq.controller", "AdaptiqController"),
     BED_TYPE_LOGICDATA_AIR_PUMP: _ControllerSpec(
         "logicdata.air_pump", "LogicdataAirPumpController"
     ),
@@ -575,6 +578,7 @@ _BUILDERS: Final[dict[str, _BuilderSpec]] = {
     BED_TYPE_SLEEP_ASSIST_PRO: _BuilderSpec("keeson.sleep_assist_pro"),
     "onlysnore": _BuilderSpec("onlysnore.controller"),
     "aeroflex": _BuilderSpec("richmat.aeroflex_app"),
+    "smartlife": _BuilderSpec("smartlife.controller"),
     "intex": _BuilderSpec("intex"),
     "smart_zone_bed": _BuilderSpec("smart_zone_bed"),
     BED_TYPE_TALY: _BuilderSpec("taly.controller"),
@@ -606,6 +610,7 @@ _BUILDERS: Final[dict[str, _BuilderSpec]] = {
     BED_TYPE_LEVA: _BuilderSpec("leva"),
     BED_TYPE_EMONS: _BuilderSpec("emons"),
     BED_TYPE_HASTENS: _BuilderSpec("hastens"),
+    BED_TYPE_SENSAI: _BuilderSpec("sensai.controller"),
     BED_TYPE_LUNA: _BuilderSpec("luna.controller"),
     BED_TYPE_DAUPHIN: _BuilderSpec("dauphin"),
     BED_TYPE_DEWERT_SMART_REMOTE: _BuilderSpec("dewert_smart_remote"),

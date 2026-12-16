@@ -510,6 +510,7 @@ BED_TYPE_SMART_LIFE_BASE: Final = "smart_life_base"
 BED_TYPE_ONLYSNORE: Final = "onlysnore"
 BED_TYPE_AEROFLEX: Final = "aeroflex"
 CONF_AEROFLEX_CONFIRMED_ADDRESS: Final = "aeroflex_confirmed_address"
+BED_TYPE_SMARTLIFE: Final = "smartlife"
 BED_TYPE_INTEX: Final = "intex"
 BED_TYPE_SMART_ZONE_BED: Final = "smart_zone_bed"
 BED_TYPE_TSI_RFP: Final = "tsi_rfp"
@@ -779,6 +780,7 @@ BED_TYPE_DANDY_HOME: Final = "dandy_home"
 CONF_DANDY_HOME_CONFIRMED_ADDRESS: Final = "dandy_home_confirmed_address"
 BED_TYPE_MPE_V2: Final = "mpe_v2"
 BED_TYPE_HARLEQUIN: Final = "harlequin"
+BED_TYPE_SENSAI: Final = "sensai"
 BED_TYPE_STAREEP: Final = "stareep"
 CONF_STAREEP_APP_PROFILE: Final = "stareep_app_profile"
 STAREEP_APP_PROFILE_106: Final = "v106"
@@ -1062,6 +1064,7 @@ BED_TYPE_SMART_COMFORT_SYNARGY: Final = "smart_comfort_synargy"
 BED_TYPE_SMART_COMFORT_SYNERGY: Final = "smart_comfort_synergy"
 BED_TYPE_KAIDI: Final = "kaidi"  # Kaidi custom mesh-over-GATT protocol (Rize/Floyd/ISleep)
 BED_TYPE_LOGICDATA_APP: Final = "logicdata_app"
+BED_TYPE_ADAPTIQ: Final = "adaptiq"
 # Sleep Smart Air Mattress pump: a separate BLE device on the shared ffe0 service.
 BED_TYPE_LOGICDATA_AIR_PUMP: Final = "logicdata_air_pump"
 BED_TYPE_SILVERMOTION: Final = "silvermotion"
@@ -1153,6 +1156,7 @@ SUPPORTED_BED_TYPES: Final = [
     BED_TYPE_SLEEP_ASSIST_PRO,
     BED_TYPE_ONLYSNORE,
     BED_TYPE_AEROFLEX,
+    BED_TYPE_SMARTLIFE,
     BED_TYPE_INTEX,
     BED_TYPE_SMART_ZONE_BED,
     BED_TYPE_TSI_RFP,
@@ -1427,6 +1431,7 @@ SUPPORTED_BED_TYPES: Final = [
     BED_TYPE_ELECTROBED,
     BED_TYPE_DOUBLESLEEP,
     BED_TYPE_HARLEQUIN,
+    BED_TYPE_SENSAI,
     BED_TYPE_STAREEP,
     BED_TYPE_SLEEPTRACKER,
     # Rondure / 1500 Tilt Base
@@ -1457,6 +1462,7 @@ SUPPORTED_BED_TYPES: Final = [
     BED_TYPE_LOGICDATA,
     BED_TYPE_SILVERMOTION,
     BED_TYPE_LOGICDATA_APP,
+    BED_TYPE_ADAPTIQ,
     BED_TYPE_LOGICDATA_AIR_PUMP,
     BED_TYPE_STARCODE_ABM5_4,
     # BedJet PowerLayer adjustable frame
@@ -1575,6 +1581,7 @@ OFFLINE_CAPABILITY_SAFE_BED_TYPES: Final = frozenset(
         BED_TYPE_SHUDA,
         BED_TYPE_ESHINE,
         # Fixed pump controls; pressure is live-link state only.
+        BED_TYPE_ADAPTIQ,
         BED_TYPE_LOGICDATA_AIR_PUMP,
         # The constructor refuses offline UART catalogs whose nonpositive C
         # can gain controls from live manufacturer classification.
@@ -3357,6 +3364,7 @@ OKIN_64BIT_VARIANTS: Final = {
 # session Auth UUID before subscribing. Do not use connect(pair=True) for it:
 # the ordering differs, and re-pairing existing bonds caused failures in #318.
 BEDS_REQUIRING_PAIRING: Final[set[str]] = {
+    BED_TYPE_ADAPTIQ,
     BED_TYPE_SLEEP_NUMBER,
     BED_TYPE_OKIN_UUID,
     BED_TYPE_OKIN_CST,
@@ -3386,6 +3394,13 @@ BED_TYPE_VARIANTS_REQUIRING_PAIRING: Final[dict[str, set[str]]] = {
     BED_TYPE_OKIN_64BIT: {OKIN_64BIT_VARIANT_CUSTOM},
     BED_TYPE_LINAK: {LINAK_VARIANT_ILOOM},
 }
+
+
+def uses_route_native_bond(bed_type: str | None, protocol_variant: str | None) -> bool:
+    """Pair on the actual route when no authenticated GATT probe is known."""
+    return bed_type == BED_TYPE_ADAPTIQ or (
+        bed_type == BED_TYPE_AR_CONNECT and protocol_variant != "headboard"
+    )
 
 
 def requires_pairing(bed_type: str, protocol_variant: str | None = None) -> bool:

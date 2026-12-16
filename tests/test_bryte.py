@@ -786,6 +786,16 @@ async def test_cancelled_preview_or_partial_timeline_does_not_send_remaining_fra
     await ctrl.stop_notify()
 
 
+async def test_device_information_masks_bryte_serial_in_support_bundle(hass):
+    _, client, _ = await bed("bryte:v3")
+    runner = BLEDiagnosticRunner(hass, client.address, capture_duration=0)
+    runner._client = client
+    info = await runner._read_device_information()
+    assert info["manufacturer_name"] == "Bryte"
+    bundle = redact_bundle({"device_information": info})
+    assert bundle["device_information"]["serial_number"] == REDACTED
+
+
 @pytest.mark.parametrize("sid", ["bryte", "bryte:v3"])
 async def test_raw_capture_masks_both_channels_and_advertised_serial(hass, sid):
     ctrl, client, receiver = await bed(sid)

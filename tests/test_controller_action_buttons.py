@@ -1,5 +1,6 @@
 """Named remote actions retain their identity across controller reconnects."""
 
+import asyncio
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock
 
@@ -28,9 +29,28 @@ from custom_components.adjustable_bed.const import (
     CONF_LP_LEGACY_WRITE_UUID,
     DOMAIN,
 )
+from custom_components.adjustable_bed.errors import BedNotConnectedError
 from tests.state_helpers import published
 
 from .conftest import make_controller_mock
+
+
+async def test_detached_inspection_reports_late_connection_failure(hass, caplog):
+    release = asyncio.Event()
+
+    async def inspect(command, *, resource):
+        await release.wait()
+        raise BedNotConnectedError
+
+    coordinator = MagicMock(is_connected=False, capability_controller=None, entity_side=None)
+    coordinator.async_execute_controller_inspection = inspect
+    spec = ControllerButtonSpec("refresh", "Refresh", AsyncMock(), inspection=True, inspection_wait=0)
+    button = ControllerActionButton(coordinator, spec)
+    button.hass = hass
+    await button.async_press()
+    release.set()
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert "Background inspection failed (BedNotConnectedError)" in caplog.text
 
 
 async def test_remote_action_dispatches_to_current_controller(hass):

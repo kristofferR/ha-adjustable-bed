@@ -88,6 +88,9 @@
       "service_uuid": "45e25100-3171-4cfc-ae89-1d83cf8d8071"
     },
     {
+      "service_uuid": "4880c12c-fdcb-4077-8920-a450d7f9b907"
+    },
+    {
       "service_uuid": "518effe5-7e41-9710-0214-00adf8a7e5e8"
     },
     {
@@ -99,6 +102,9 @@
     },
     {
       "service_uuid": "62741523-52f9-8864-b1ab-3b3a8d65950b"
+    },
+    {
+      "service_uuid": "69a61cf1-4fa6-4734-83d1-b35e5a6d28c9"
     },
     {
       "service_uuid": "6e400001-b5a3-f393-e0a9-e50e24dcca9e",
@@ -817,10 +823,16 @@
       "local_name": "COR[MN]*"
     },
     {
+      "local_name": "COW*"
+    },
+    {
       "local_name": "COn[tT][rR][oO][lL]_[bB][oO][xX]*"
     },
     {
       "local_name": "COo[lL] [tT][oO][uU][cC][hH]*"
+    },
+    {
+      "local_name": "COw*"
     },
     {
       "local_name": "CPR[MN]*"
@@ -862,6 +874,9 @@
       "local_name": "CoO[lL] [tT][oO][uU][cC][hH]*"
     },
     {
+      "local_name": "CoW*"
+    },
+    {
       "local_name": "Con[tT][rR][oO][lL]_[bB][oO][xX]*"
     },
     {
@@ -869,6 +884,9 @@
     },
     {
       "local_name": "Cool*"
+    },
+    {
+      "local_name": "Cow*"
     },
     {
       "local_name": "D0RM*"
@@ -880,10 +898,58 @@
       "local_name": "D1r[Mm]*"
     },
     {
+      "local_name": "D21*"
+    },
+    {
+      "local_name": "D22*"
+    },
+    {
+      "local_name": "D23*"
+    },
+    {
+      "local_name": "D24*"
+    },
+    {
+      "local_name": "D25*"
+    },
+    {
+      "local_name": "D26*"
+    },
+    {
+      "local_name": "D27*"
+    },
+    {
+      "local_name": "D28*"
+    },
+    {
       "local_name": "D2R[MNm]*"
     },
     {
       "local_name": "D2r[Mm]*"
+    },
+    {
+      "local_name": "D31*"
+    },
+    {
+      "local_name": "D32*"
+    },
+    {
+      "local_name": "D33*"
+    },
+    {
+      "local_name": "D34*"
+    },
+    {
+      "local_name": "D35*"
+    },
+    {
+      "local_name": "D36*"
+    },
+    {
+      "local_name": "D37*"
+    },
+    {
+      "local_name": "D38*"
     },
     {
       "local_name": "D3R[MN]*"
@@ -1347,7 +1413,7 @@
       "local_name": "Gvr[Mm]*"
     },
     {
-      "local_name": "H122*"
+      "local_name": "H12[12345678]*"
     },
     {
       "local_name": "H2R[MN]*"
@@ -1984,6 +2050,33 @@
       "local_name": "M2R[MN]*"
     },
     {
+      "local_name": "M31S*"
+    },
+    {
+      "local_name": "M32S*"
+    },
+    {
+      "local_name": "M33S*"
+    },
+    {
+      "local_name": "M34S*"
+    },
+    {
+      "local_name": "M35S*"
+    },
+    {
+      "local_name": "M36S*"
+    },
+    {
+      "local_name": "M37S*"
+    },
+    {
+      "local_name": "M38S*"
+    },
+    {
+      "local_name": "M39S*"
+    },
+    {
       "local_name": "M3R[Mm]*"
     },
     {
@@ -1999,10 +2092,31 @@
       "local_name": "M5r[Mm]*"
     },
     {
-      "local_name": "M61S*"
+      "local_name": "M61*"
     },
     {
-      "local_name": "M62BS*"
+      "local_name": "M62*"
+    },
+    {
+      "local_name": "M63*"
+    },
+    {
+      "local_name": "M64*"
+    },
+    {
+      "local_name": "M65*"
+    },
+    {
+      "local_name": "M66*"
+    },
+    {
+      "local_name": "M67S*"
+    },
+    {
+      "local_name": "M68S*"
+    },
+    {
+      "local_name": "M69S*"
     },
     {
       "local_name": "M6R[MN]*"
@@ -2072,6 +2186,9 @@
     },
     {
       "local_name": "MMR[MNm]*"
+    },
+    {
+      "local_name": "MM_*"
     },
     {
       "local_name": "MMr[Mm]*"
@@ -3977,10 +4094,16 @@
       "local_name": "cOO[lL] [tT][oO][uU][cC][hH]*"
     },
     {
+      "local_name": "cOW*"
+    },
+    {
       "local_name": "cOn[tT][rR][oO][lL]_[bB][oO][xX]*"
     },
     {
       "local_name": "cOo[lL] [tT][oO][uU][cC][hH]*"
+    },
+    {
+      "local_name": "cOw*"
     },
     {
       "local_name": "coN[tT][rR][oO][lL]_[bB][oO][xX]*"
@@ -3989,10 +4112,16 @@
       "local_name": "coO[lL] [tT][oO][uU][cC][hH]*"
     },
     {
+      "local_name": "coW*"
+    },
+    {
       "local_name": "con[tT][rR][oO][lL]_[bB][oO][xX]*"
     },
     {
       "local_name": "coo[lL] [tT][oO][uU][cC][hH]*"
+    },
+    {
+      "local_name": "cow*"
     },
     {
       "local_name": "d1R[Mm]*"

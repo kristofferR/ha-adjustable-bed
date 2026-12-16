@@ -3656,6 +3656,7 @@ async def handle_generate_support_bundle(call: ServiceCall) -> None:
 
 def _import_service_registrars() -> tuple[Callable[[HomeAssistant], None], ...]:
     """Import the family action modules, which import this one, in the import executor."""
+    from .beds.adaptiq.services import register_services as register_adaptiq_services
     from .beds.ai_bed.services import register_services as register_ai_bed_services
     from .beds.ambient.services import async_register_ambient_services
     from .beds.ar_connect.services import register_services as register_ar_connect_services
@@ -3747,10 +3748,12 @@ def _import_service_registrars() -> tuple[Callable[[HomeAssistant], None], ...]:
     )
     from .beds.richmat_mh.services import async_register_richmat_mh_services
     from .beds.rmcontrol.services import async_register_rmcontrol_services
+    from .beds.sensai.services import register_services as register_sensai_services
     from .beds.shus.services import register_services as register_shus_services
     from .beds.sinca_comfort.services import register_services as register_sinca_comfort_services
     from .beds.sleep_number.services import async_register_sleep_number_services
     from .beds.sleeptracker.services import async_register_sleeptracker_services
+    from .beds.smartlife.services import register_services as register_smartlife_services
     from .beds.sonicsleep.services import async_register_sonicsleep_services
     from .beds.starcode.accessory_group import register_group_services
     from .beds.superior_sleep.services import register_services as register_superior_sleep_services
@@ -3773,12 +3776,14 @@ def _import_service_registrars() -> tuple[Callable[[HomeAssistant], None], ...]:
         async_register_bedgear_services,
         register_mline_services,
         register_meise_motion_services,
+        register_smartlife_services,
         register_sinca_comfort_services,
         register_instant_comfort_services,
         register_personal_comfort_services,
         async_register_mlily_classic_settings,
         register_mlily_remote_services,
         register_bedtech_services,
+        register_adaptiq_services,
         register_bryte_services,
         register_ergobq_services,
         register_ar_connect_services,
@@ -3850,6 +3855,7 @@ def _import_service_registrars() -> tuple[Callable[[HomeAssistant], None], ...]:
         register_onlysnore_services,
         register_taly_services,
         register_heka_services,
+        register_sensai_services,
         register_shus_services,
         register_customatic_demo_services,
         async_register_logicdata_app_services,

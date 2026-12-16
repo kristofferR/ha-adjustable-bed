@@ -925,6 +925,27 @@ its separate keyboard and memory release bursts. The shared keyboard
 controller handles current-link admission, ordered queries, local raw memories
 and playback. See [Caresse (Limoss)](../beds/limoss.md#caresse-limoss).
 
+## Adaptiq Sleep codec
+
+Adaptiq selects the operation by characteristic UUID. Its scalar firmness
+targets and five-value posture presets are bare little-endian binary32 values.
+The Linak helper rounds intermediate speed calculations and provides neither
+this characteristic mapping nor a preset encoder. The [Adaptiq codec](../../custom_components/adjustable_bed/codec/adaptiq.py)
+owns the values and their destinations. Its [profile](../../custom_components/adjustable_bed/profiles/adaptiq.py)
+owns the body, posture and comfort adjustments.
+
+## KingKoil Smartlife
+
+[Smartlife](../beds/smartlife.md) has one ASCII codec for four apps. Each command and each response ends at a closing angle bracket.
+The Keeson King Koil Bed layouts use binary packets. Smart Zone Bed uses
+line-terminated pump commands and separate status framing. Neither encoder
+can produce the Smartlife vectors. Registration selects the settings and
+history parsers. Side mode is live receiver state on KingKoil COW.
+iOBED Remote, Adaptive Sleep and Auto Pilot reproduce the same ASCII writes
+with right-side coverage and year keys added to the history encoder. They use
+a separate signal parser, fixed registration layouts and a mobile session
+worker. The Auto Pilot cache tests a saved row’s timestamp for completeness.
+
 ## stawett Remote
 
 The Limoss DD codec reproduces all 49 stawett Remote 1.3 vectors. An
