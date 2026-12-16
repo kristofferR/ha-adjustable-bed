@@ -54,6 +54,7 @@ app. Every guide follows the [bed guide format](BED_GUIDE_FORMAT.md).
 | [Flexispot](beds/flexispot.md) | Flexispot app, EB632, EB703, EB704 and EB803 models, and GhostBed app | |
 | [FurniMove / OKIN Smart Remote](beds/furnimove.md) | The FurniMove app, OKIN handset codes and the Dunlopillo app's offline controls | Shared |
 | [GM Control](beds/gmmotor.md) | The GM Control app and sleep modules | |
+| [HEKA](beds/heka.md) | Electric bases, smart mattresses and sleep reports | |
 | [HomeLink](beds/homelink.md) | LinkJapan electric bed over Bluetooth advertising | |
 | [Hush Base](beds/hush-base.md) | The Hush Base app, sleep sensors and remote finder | |
 | [iCtrl X1](beds/ictrl-x1.md) | Reclining, headrest and lumbar controls, Home and local memory positions | |

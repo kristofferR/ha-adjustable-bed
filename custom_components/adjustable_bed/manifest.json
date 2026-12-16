@@ -332,6 +332,9 @@
       "local_name": "ABR[MN]*"
     },
     {
+      "local_name": "AC-*"
+    },
+    {
       "local_name": "ACR[MN]*"
     },
     {
@@ -353,6 +356,15 @@
       "local_name": "AHRM*"
     },
     {
+      "local_name": "AI-*"
+    },
+    {
+      "local_name": "AIL-*"
+    },
+    {
+      "local_name": "AIR-*"
+    },
+    {
       "local_name": "AIRBED-01*"
     },
     {
@@ -362,13 +374,31 @@
       "local_name": "AIR[MN]*"
     },
     {
+      "local_name": "AIS-*"
+    },
+    {
+      "local_name": "AIl-*"
+    },
+    {
+      "local_name": "AIr-*"
+    },
+    {
+      "local_name": "AIs-*"
+    },
+    {
       "local_name": "AJR[MN]*"
     },
     {
       "local_name": "AKR[MN]*"
     },
     {
+      "local_name": "AL-*"
+    },
+    {
       "local_name": "ALR[MN]*"
+    },
+    {
+      "local_name": "AM-*"
     },
     {
       "local_name": "AMB[23]*"
@@ -392,13 +422,49 @@
       "local_name": "AQR[MN]*"
     },
     {
+      "local_name": "AR-*"
+    },
+    {
       "local_name": "ARR[MN]*"
+    },
+    {
+      "local_name": "AS-*"
+    },
+    {
+      "local_name": "ASL-*"
+    },
+    {
+      "local_name": "ASR-*"
     },
     {
       "local_name": "ASR[MN]*"
     },
     {
+      "local_name": "ASl-*"
+    },
+    {
+      "local_name": "ASr-*"
+    },
+    {
+      "local_name": "ATL-*"
+    },
+    {
+      "local_name": "ATR-*"
+    },
+    {
       "local_name": "ATR[MN]*"
+    },
+    {
+      "local_name": "ATS-*"
+    },
+    {
+      "local_name": "ATl-*"
+    },
+    {
+      "local_name": "ATr-*"
+    },
+    {
+      "local_name": "ATs-*"
     },
     {
       "local_name": "AUR[MN]*"
@@ -417,6 +483,72 @@
     },
     {
       "local_name": "AZR[MN]*"
+    },
+    {
+      "local_name": "Ac-*"
+    },
+    {
+      "local_name": "Ai-*"
+    },
+    {
+      "local_name": "AiL-*"
+    },
+    {
+      "local_name": "AiR-*"
+    },
+    {
+      "local_name": "AiS-*"
+    },
+    {
+      "local_name": "Ail-*"
+    },
+    {
+      "local_name": "Air-*"
+    },
+    {
+      "local_name": "Ais-*"
+    },
+    {
+      "local_name": "Al-*"
+    },
+    {
+      "local_name": "Am-*"
+    },
+    {
+      "local_name": "Ar-*"
+    },
+    {
+      "local_name": "As-*"
+    },
+    {
+      "local_name": "AsL-*"
+    },
+    {
+      "local_name": "AsR-*"
+    },
+    {
+      "local_name": "Asl-*"
+    },
+    {
+      "local_name": "Asr-*"
+    },
+    {
+      "local_name": "AtL-*"
+    },
+    {
+      "local_name": "AtR-*"
+    },
+    {
+      "local_name": "AtS-*"
+    },
+    {
+      "local_name": "Atl-*"
+    },
+    {
+      "local_name": "Atr-*"
+    },
+    {
+      "local_name": "Ats-*"
     },
     {
       "local_name": "B0RM*"
@@ -1807,16 +1939,25 @@
       "local_name": "L2RN*"
     },
     {
+      "local_name": "L3-*"
+    },
+    {
       "local_name": "L3R[MN]*"
     },
     {
       "local_name": "L4R[MN]*"
     },
     {
+      "local_name": "L5-*"
+    },
+    {
       "local_name": "L5R[MN]*"
     },
     {
       "local_name": "L6R[MN]*"
+    },
+    {
+      "local_name": "L7-*"
     },
     {
       "local_name": "L7R[MN]*"
@@ -3724,6 +3865,138 @@
     },
     {
       "local_name": "a7r[Mm]*"
+    },
+    {
+      "local_name": "aC-*"
+    },
+    {
+      "local_name": "aI-*"
+    },
+    {
+      "local_name": "aIL-*"
+    },
+    {
+      "local_name": "aIR-*"
+    },
+    {
+      "local_name": "aIS-*"
+    },
+    {
+      "local_name": "aIl-*"
+    },
+    {
+      "local_name": "aIr-*"
+    },
+    {
+      "local_name": "aIs-*"
+    },
+    {
+      "local_name": "aL-*"
+    },
+    {
+      "local_name": "aM-*"
+    },
+    {
+      "local_name": "aR-*"
+    },
+    {
+      "local_name": "aS-*"
+    },
+    {
+      "local_name": "aSL-*"
+    },
+    {
+      "local_name": "aSR-*"
+    },
+    {
+      "local_name": "aSl-*"
+    },
+    {
+      "local_name": "aSr-*"
+    },
+    {
+      "local_name": "aTL-*"
+    },
+    {
+      "local_name": "aTR-*"
+    },
+    {
+      "local_name": "aTS-*"
+    },
+    {
+      "local_name": "aTl-*"
+    },
+    {
+      "local_name": "aTr-*"
+    },
+    {
+      "local_name": "aTs-*"
+    },
+    {
+      "local_name": "ac-*"
+    },
+    {
+      "local_name": "ai-*"
+    },
+    {
+      "local_name": "aiL-*"
+    },
+    {
+      "local_name": "aiR-*"
+    },
+    {
+      "local_name": "aiS-*"
+    },
+    {
+      "local_name": "ail-*"
+    },
+    {
+      "local_name": "air-*"
+    },
+    {
+      "local_name": "ais-*"
+    },
+    {
+      "local_name": "al-*"
+    },
+    {
+      "local_name": "am-*"
+    },
+    {
+      "local_name": "ar-*"
+    },
+    {
+      "local_name": "as-*"
+    },
+    {
+      "local_name": "asL-*"
+    },
+    {
+      "local_name": "asR-*"
+    },
+    {
+      "local_name": "asl-*"
+    },
+    {
+      "local_name": "asr-*"
+    },
+    {
+      "local_name": "atL-*"
+    },
+    {
+      "local_name": "atR-*"
+    },
+    {
+      "local_name": "atS-*"
+    },
+    {
+      "local_name": "atl-*"
+    },
+    {
+      "local_name": "atr-*"
+    },
+    {
+      "local_name": "ats-*"
     },
     {
       "local_name": "b1R[Mm]*"

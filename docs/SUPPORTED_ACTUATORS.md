@@ -78,6 +78,7 @@ Devices & services > Adjustable Bed** and choose **Reconfigure**.
 | Good Vibe Sleep | [Good Vibe Sleep](beds/richmat.md#good-vibe-sleep) |
 | Hankook Gallery | [Okin](beds/okin-nframe.md) |
 | Harmoniq | [Reverie](beds/reverie.md) |
+| HEKA | [HEKA](beds/heka.md) |
 | HHC | [MotoSleep / Power Bob](beds/motomotion.md#motosleep-and-power-bob-family) |
 | HighClare | [AW MOTION](beds/richmat.md#aw-motion) |
 | HJBed | [HJBed](beds/richmat.md#hjbed) |

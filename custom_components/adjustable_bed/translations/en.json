@@ -6355,6 +6355,9 @@
       "lumbar_lower_down": {
         "name": "Lower lower lumbar"
       },
+      "heka_refresh": {
+        "name": "Refresh mattress"
+      },
       "adaptiq_soft": {
         "name": "Soft"
       },
@@ -9368,6 +9371,18 @@
       "bryte_right_pressure_8": {
         "name": "Right zone 8 pressure"
       },
+      "heka_version": {
+        "name": "Firmware version"
+      },
+      "heka_activation": {
+        "name": "Activation status",
+        "state": {
+          "inactive": "Inactive",
+          "active": "Active",
+          "closed": "Closed",
+          "locked": "Locked"
+        }
+      },
       "smartlife_left_firmness_memory": {
         "name": "Saved left firmness"
       },
@@ -10105,6 +10120,15 @@
       },
       "bryte_right_wake": {
         "name": "Right wake assist"
+      },
+      "heka_work": {
+        "name": "Automatic adjustment"
+      },
+      "heka_side_1": {
+        "name": "First side automatic adjustment"
+      },
+      "heka_side_2": {
+        "name": "Second side automatic adjustment"
       },
       "smartlife_left_relaxation": {
         "name": "Left relaxation"
@@ -11762,6 +11786,15 @@
       },
       "bryte_right_firmness": {
         "name": "Right firmness"
+      },
+      "heka_back": {
+        "name": "Back massage intensity"
+      },
+      "heka_legs": {
+        "name": "Leg massage intensity"
+      },
+      "heka_frequency": {
+        "name": "Massage frequency"
       },
       "smartlife_left_firmness": {
         "name": "Left firmness"
@@ -13522,6 +13555,14 @@
           "0": "0 minutes",
           "5": "5 minutes",
           "10": "10 minutes"
+        }
+      },
+      "heka_waist": {
+        "name": "Waist support",
+        "state": {
+          "gentle": "Gentle",
+          "balanced": "Balanced",
+          "power": "Power"
         }
       },
       "smartlife_left_minutes": {
@@ -19011,6 +19052,29 @@
         }
       }
     },
+    "heka_mattress": {
+      "name": "HEKA mattress",
+      "description": "Run a confirmed setup or sleep operation on a connected mattress. Private data is returned only to the caller.",
+      "fields": {
+        "device_id": {
+          "name": "Bed"
+        },
+        "side": {
+          "name": "Side"
+        },
+        "operation": {
+          "name": "Operation"
+        },
+        "settings": {
+          "name": "Settings",
+          "description": "Enter only the settings for this operation, as listed in the HEKA guide."
+        },
+        "confirmed": {
+          "name": "Confirm operation",
+          "description": "Confirm permission, clearance for movement and any changes or deletion of stored data."
+        }
+      }
+    },
     "smartlife_command": {
       "name": "Smartlife, iOBED Remote, Adaptive Sleep and Auto Pilot",
       "description": "Read private history and alarms, change an alarm, schedule a self-check or run a tablet scenario step.",
@@ -22089,6 +22153,30 @@
     "bryte_whole": {
       "message": "Select both sides for a change that affects the whole mattress."
     },
+    "heka_receiver": {
+      "message": "Check the selected HEKA receiver, model and Bluetooth connection."
+    },
+    "heka_cancelled": {
+      "message": "The mattress operation was interrupted. Check its state before trying again."
+    },
+    "heka_reply": {
+      "message": "The mattress did not return a valid response in time."
+    },
+    "heka_settings": {
+      "message": "Check the selected mattress, firmware, activation and operation settings."
+    },
+    "heka_clock": {
+      "message": "Check the mattress clock before reading the report. Use Sync clock to correct it."
+    },
+    "heka_binding": {
+      "message": "This operation needs an active compatible mattress and a ready sleep setup."
+    },
+    "heka_occupied": {
+      "message": "The mattress detected someone on the bed. Clear the bed before trying again."
+    },
+    "heka_posture": {
+      "message": "The study stopped. Check your position and confirm the requested adjustment before restarting."
+    },
     "smartlife_receiver": {
       "message": "Check the mattress receiver and its Bluetooth connection. Wake the mattress, close the app and try again."
     },
@@ -24577,6 +24665,28 @@
         "low": "Low",
         "medium": "Medium",
         "high": "High"
+      }
+    },
+    "heka_operation": {
+      "options": {
+        "bind": "Calibrate bound mattress",
+        "check_clock": "Check clock",
+        "read_report": "Read report",
+        "clear_report": "Clear report",
+        "monitor": "Monitor",
+        "scene": "Scene",
+        "activate": "Level and activate",
+        "prepare": "Level and prepare without activation",
+        "calibrate": "Calibrate mattress",
+        "exchange": "Exchange profiles",
+        "resume": "Restart after an update",
+        "lock": "Lock",
+        "unlock": "Unlock",
+        "profile": "Save profile",
+        "lumbar": "Apply lumbar settings",
+        "temperature": "Apply temperature setting",
+        "study": "Run posture study",
+        "status": "Check status"
       }
     },
     "smartlife_action": {

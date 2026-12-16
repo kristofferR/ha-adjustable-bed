@@ -86,6 +86,7 @@ from .const import (
     BED_TYPE_FURNIMOVE,
     BED_TYPE_HARLEQUIN,
     BED_TYPE_HASTENS,
+    BED_TYPE_HEKA,
     BED_TYPE_HILDING_ANDERS,
     BED_TYPE_HOMELINK,
     BED_TYPE_HUGEL,
@@ -1259,7 +1260,7 @@ def _position_config(
     )
     motor_configs: dict[str, dict[str, Any]]
     # Q-Plus reports back/legs only, within its pulse tables.
-    if bed_type in (BED_TYPE_ASKONA, BED_TYPE_SLEEP_NUMBER_MCR, BED_TYPE_SERTA_MP_REMOTE, BED_TYPE_QPLUS_APP, "active_sleep") or (
+    if bed_type in (BED_TYPE_ASKONA, BED_TYPE_HEKA, BED_TYPE_SLEEP_NUMBER_MCR, BED_TYPE_SERTA_MP_REMOTE, BED_TYPE_QPLUS_APP, "active_sleep") or (
         percentage_targets and (supports_direct_position_control or not specs)
     ):
         motor_configs = {
@@ -3681,6 +3682,7 @@ def _import_service_registrars() -> tuple[Callable[[HomeAssistant], None], ...]:
     from .beds.gmmotor.services import async_register_gmmotor_services
     from .beds.gmmotors_302.services import register_services as register_gmmotors_302_services
     from .beds.goodvibe.services import async_register_goodvibe_services
+    from .beds.heka.services import register_services as register_heka_services
     from .beds.hjbed.services import async_register_hjbed_services
     from .beds.ifit.services import register_services as register_ifit_services
     from .beds.instant_comfort.services import (
@@ -3852,6 +3854,7 @@ def _import_service_registrars() -> tuple[Callable[[HomeAssistant], None], ...]:
         register_askona_services,
         register_onlysnore_services,
         register_taly_services,
+        register_heka_services,
         register_sensai_services,
         register_shus_services,
         register_customatic_demo_services,

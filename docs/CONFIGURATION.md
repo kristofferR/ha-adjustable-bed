@@ -773,6 +773,7 @@ app, separate the beds, Reconfigure that bed, then combine them again.
 | GM Bed Control | Choose **Germany Motions GM Bed Control (3.0.0)** and confirm the [four-character screen code](beds/richmat.md#gm-bed-control) from the original Bluetooth name. |
 | GM Control | [The product, configuration and app side](beds/gmmotor.md#detection--setup). Sleep modules (MM or SXB) are added as their own beds. |
 | Good Vibe Sleep | [The exact product, configuration or remote alias](beds/richmat.md#good-vibe-sleep); sleep sensors (RM- or HJ-) are added as their own beds. Split beds use Left and Right controls on one address; light duration and snore settings are entities on the device. |
+| HEKA | Choose the [receiver and connection role](beds/heka.md#setup) matching the Bluetooth name and the HEKA app. |
 | HILDING ANDERS | [Choose the app and confirm the Bluetooth address](beds/okin-nframe.md#hilding-anders). Home Assistant checks the selected receiver before saving. |
 | HJBed | [The exact app product](beds/richmat.md#hjbed). |
 | Home Zone Adjustable | Choose the app and an explicit four-character bed layout (layout picker destinations are in the same field). Its exact Bluetooth name controls the refresh interval. See [Home Zone Adjustable](beds/richmat.md#home-zone-adjustable). |

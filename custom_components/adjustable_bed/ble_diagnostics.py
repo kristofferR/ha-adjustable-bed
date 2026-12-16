@@ -31,6 +31,7 @@ from .address_lock import async_get_connect_lock
 from .beds.kaidi.protocol import extract_kaidi_advertisement, kaidi_advertisement_to_dict
 from .codec import adaptiq
 from .codec import ativita as ativita_codec
+from .codec import heka as heka_codec
 from .codec import mline as mline_codec
 from .codec import richmat as richmat_codec
 from .codec import shus as shus_codec
@@ -77,7 +78,16 @@ from .diagnostic_payloads import (
     payload_ascii_preview,
     summarize_repeated_payloads,
 )
-from .profiles import ai_bed, avocado_plus, bryte, ergo_wellness, sensai, smart_zone_bed, smartlife
+from .profiles import (
+    ai_bed,
+    avocado_plus,
+    bryte,
+    ergo_wellness,
+    heka,
+    sensai,
+    smart_zone_bed,
+    smartlife,
+)
 from .redaction import (
     CREDENTIAL_PAYLOAD,
     REDACTED,
@@ -847,6 +857,7 @@ class BLEDiagnosticRunner:
                 self._private_sensai_channel(uuid)
                 or self._private_adaptiq_value(uuid)
                 or uuid in _PRIVATE_CHARACTERISTICS
+                or (uuid == heka.IO and heka_codec.private(bytes(value)))
                 or uuid == smartlife.CHANNEL
                 or self._private_bryte_channel(uuid)
                 or (
@@ -1217,6 +1228,7 @@ class BLEDiagnosticRunner:
         sensitive = (
             self._private_adaptiq_value(uuid)
             or uuid in _PRIVATE_CHARACTERISTICS
+            or (uuid == heka.IO and heka_codec.private(payload))
             or self._private_bryte_channel(uuid)
             or uuid == smartlife.CHANNEL
             or (uuid == ativita_codec.CHARACTERISTIC and payload.startswith(ativita_codec.RENAME))

@@ -118,6 +118,7 @@ from .const import (
     BED_TYPE_GOODVIBE,
     BED_TYPE_HARLEQUIN,
     BED_TYPE_HASTENS,
+    BED_TYPE_HEKA,
     BED_TYPE_HILDING_ANDERS,
     BED_TYPE_HJBED,
     BED_TYPE_HOMELINK,
@@ -442,6 +443,7 @@ from .profiles import (
     dewert_smart_remote,
     emons,
     gmmotors_302,
+    heka,
     lowrider,
     lp_control,
     luna,
@@ -1691,6 +1693,17 @@ def _classic_errors(data: Mapping[str, Any]) -> dict[str, str]:
     if layout in excluded or layout not in shipped:
         return {CONF_PRODUCT_TYPE: "richmat_classic_layout"}
     return {}
+
+
+def _heka_seed(
+    _hass: HomeAssistant, data: Mapping[str, Any], discovered: BluetoothServiceInfoBleak | None
+) -> dict[str, Any]:
+    from .bluetooth_transport import advertised_local_name
+
+    model = heka.advertised(advertised_local_name(discovered) or "")
+    if model and data.get(CONF_PROTOCOL_VARIANT) in (None, "auto"):
+        return {**data, CONF_PROTOCOL_VARIANT: model}
+    return dict(data)
 
 
 def _smart_base_seed(
@@ -4573,6 +4586,22 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
         },
         questions=(Question(CONF_PRODUCT_TYPE, _onlysnore_models, "unKnow", searchable=True),),
         seed=_onlysnore_seed,
+    ),
+    BED_TYPE_HEKA: SetupProfile(
+        owns={
+            CONF_MOTOR_COUNT: SET_BY_PROFILE,
+            CONF_HAS_MASSAGE: SET_BY_PROFILE,
+            CONF_DISABLE_ANGLE_SENSING: SET_BY_PROFILE,
+            CONF_MOTOR_PULSE_COUNT: SET_BY_PROFILE,
+            CONF_MOTOR_PULSE_DELAY_MS: SET_BY_PROFILE,
+        },
+        questions=(Question(CONF_PROTOCOL_VARIANT, heka.CHOICES, REQUIRED),),
+        seed=_heka_seed,
+        derive=lambda data: {
+            CONF_MOTOR_COUNT: len(heka.BASES.get(data.get(CONF_PROTOCOL_VARIANT), {})) or 2,
+            CONF_HAS_MASSAGE: data.get(CONF_PROTOCOL_VARIANT) in ("l5", "l7"),
+            CONF_DISABLE_ANGLE_SENSING: data.get(CONF_PROTOCOL_VARIANT) not in heka.BASES,
+        },
     ),
     BED_TYPE_SHUS: SetupProfile(
         owns={

@@ -91,6 +91,7 @@ from .const import (
     BED_TYPE_GOODVIBE,
     BED_TYPE_HARLEQUIN,
     BED_TYPE_HASTENS,
+    BED_TYPE_HEKA,
     BED_TYPE_HILDING_ANDERS,
     BED_TYPE_HJBED,
     BED_TYPE_HOMELINK,
@@ -482,6 +483,11 @@ _BED_TRAITS: Final[dict[str, BedTraits]] = {
     BED_TYPE_VIBRA_SONIC: replace(
         _NO_ANGLES_SCOPED, owns_device_info_reads=True, cancellation_only_stop=True,
         single_address_native_both=False, allow_position_estimates=False, connection_timeout=5,
+    ),
+    BED_TYPE_HEKA: replace(
+        _NO_ANGLES_SCOPED, owns_device_info_reads=True, single_address_native_both=False,
+        session_bound_stop=True, allow_position_estimates=False, persistent_connection=True,
+        cancellation_only_stop=True,
     ),
     BED_TYPE_SHUS: replace(
         _PERCENT_FEEDBACK_SCOPED, owns_device_info_reads=True, single_address_native_both=False,
@@ -1022,6 +1028,9 @@ def bed_traits(bed_type: str | None, protocol_variant: str | None = None) -> Bed
     bed_type, protocol_variant = resolve_folded_route(bed_type, protocol_variant)
     resolved = resolve_explicit_bed_type(bed_type, protocol_variant)
     traits = _BED_TRAITS.get(resolved, _NONE)
+    if resolved == BED_TYPE_HEKA and protocol_variant in ("l3", "l5", "l7"):
+        return replace(traits, no_angle_feedback=False, position_feedback=True, angle_sensors=True,
+                       cancellation_only_stop=False)
     if resolved == "smartlife":
         from .profiles.smartlife import MOBILE_APPS
 

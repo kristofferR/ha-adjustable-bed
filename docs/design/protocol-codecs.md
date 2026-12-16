@@ -66,6 +66,7 @@ docstring names its routes and their evidence.
 | S1 FFFF frame | `codec/ff_frame.py` | `profiles/ff_frame.py` | [FFFF frame](../beds/ff_frame.md) | `tests/ff_frame_vectors.py` |
 | L1 Limoss DD | `codec/limoss.py` | `profiles/limoss.py` | [Limoss](../beds/limoss.md) | `tests/limoss_vectors.py` |
 | Malouf (O2 Okin-like Malouf frames) | `codec/malouf.py` | `profiles/malouf.py` | [Malouf](../beds/malouf.md) | `tests/malouf_vectors.py` |
+| HEKA | `codec/aidi.py`, `codec/heka.py`, `codec/heka_report.py` | `profiles/heka.py` | [HEKA](../beds/heka.md) | `tests/heka_vectors.py` |
 | HHC `$#` frames: MotoMotion (from `main`), MotoSleep and Power Bob | `codec/motomotion.py` | `profiles/motomotion.py`, `profiles/motosleep.py` | [HHC `$#` frames](../beds/motomotion.md) | `tests/motomotion_vectors.py` |
 | BedJet PowerLayer `01` keys (from `main`) | `codec/bedjet_powerlayer.py` | `profiles/bedjet_powerlayer.py` | [BedJet PowerLayer](../beds/bedjet-powerlayer.md) | `tests/bedjet_powerlayer_vectors.py` |
 | Kaidi mesh: Rize Seat, Floyd Home and ISleep | `codec/kaidi.py` | `profiles/kaidi.py` | [Kaidi](../beds/kaidi.md) | `tests/kaidi_vectors.py` |
@@ -97,6 +98,18 @@ vectors are in `tests/test_sleep_envelope_vectors.py`.
 The standalone `svane` bed type builds its JMC400 route and both of its routes'
 lamp frames through `codec/jmc.py`, from the Svane Remote profile; its default
 route writes LinonPI frames, so its controller is not a profile over the codec.
+
+## HEKA
+
+The electric base uses Aidi fixed keys and 20-byte angle frames. HEKA adds
+eleven massage keys, a timed packet and a position parser that accepts the
+app's length and opcode checks. The existing strict Aidi parser stays separate.
+
+The mattress uses a three-byte head with a big-endian sum over a padded
+seven- or nine-byte body. The Jinyatu CRLF prefix would change those bytes.
+Stored reports and live monitoring use a second format with an EA EA prefix,
+an operation and XOR. Personal Comfort's XOR builder uses a different header.
+Both new formats share the mattress link and its notification owner.
 
 ## iCtrl X1
 

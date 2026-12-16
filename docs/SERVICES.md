@@ -90,6 +90,7 @@ For named raise/lower/stop voice commands and Apple Home controls, see
 | [`gmmotor`](#gmmotor) | GM Control: settings | Runs a GM Control setting or reading. Use the bed's buttons or Hold control for movement. |
 | [`galaxy`](#galaxy) | Galaxy: settings | Sets the alarm, light and anti-snore options of a Galaxy bed. |
 | [`goodvibe`](#goodvibe) | Good Vibe Sleep: settings | Sets the alarm, light, massage and anti-snore options of a Good Vibe Sleep bed or its sleep sensor. |
+| [`heka_mattress`](#heka_mattress) | HEKA mattress | Run a confirmed setup or sleep operation on a connected mattress. Private data is returned only to the caller. |
 | [`hjbed`](#hjbed) | HJBed: settings | Sets the alarm, light and other options of an HJBed bed. The bed must report the feature first. |
 | [`hush_base`](#hush_base) | Hush Base: settings | Sets the light, alarms and clock of a Hush Base, reads and sets its separate sleep sensor, or finds its remote. Only the options your product has can run. See the Hush Base guide. |
 | [`jerome_repeat_alarm`](#jerome_repeat_alarm) | Jerome’s Adjustable Base: manage repeat alarms | Refresh, enable or delete alarms on SH models. |
@@ -1685,6 +1686,55 @@ sleep report takes `operation: report`, a `date`, `part` and `report_type`; the
 status sensor keeps the reports and each side's live values. Use the bed's
 buttons for everyday controls and `hold_control` for held buttons. See the
 [Good Vibe Sleep guide](beds/richmat.md#good-vibe-sleep).
+
+## HEKA
+
+### `heka_mattress`
+
+Run one confirmed operation on a connected [HEKA mattress](beds/heka.md).
+Use an administrator account. Supply `device_id`, `operation` and
+`confirmed: true` and request response data. Send operation inputs in the
+`settings` object. Use `side` to select a single physical mattress on a pair.
+Group operations require both receivers connected at once and target both
+sides. Results are keyed by `primary` or `secondary`.
+
+**Confirm only when you have permission to change the bed or read its data.**
+Keep the mattress clear during leveling. Do not automate activation, erasure
+or study without supervision. A study requires the user on the mattress for
+the posture steps. The action can return private data. Avoid saving these
+responses in logs, traces or entity states. The action removes settings
+from Home Assistant's service event. Use a one-time call for personal
+measurements to avoid saving them in scripts or automation traces.
+
+| Operation | Settings and effect |
+|---|---|
+| `scene` | Group. Set `scene` to `display` or `home`. Home also sends the profile described below. Requires major 48 or the AC model. |
+| `profile` | Send adult profiles to one or both receivers. |
+| `exchange` | Group. Swap the supplied left and right profiles on an AL/AR pair. |
+| `prepare`, `activate` | Group. Check occupancy and level the mattress. On major 48 or AC, supply the scene settings too. Only `activate` also opens and starts the mattress. Failure during activation can send close. |
+| `calibrate` | Group. Level the bed and return available pressure measurements. Major 48 also initializes the new settings. |
+| `lock`, `unlock` | Change the selected mattress's activation lock. |
+| `study` | Primary only. Supply `study_side` 0 or 1. Use `confirm_adjustment: true` only if the bed may proceed when asked for confirmation. Returns the lumbar and posture measurements. |
+| `lumbar` | Primary only. Supply `lumbar` as five nonnegative integers. The first is 5, 6 or 7. Other values are capped at 255. |
+| `temperature` | On eligible AL, AR and AM primaries, pass the receiver's actual `production_date` (YYYY-MM-DD, from 2022-11-01). Turn on the flag only if the bed reports it off. |
+| `status`, `resume` | Check one receiver's ready flag, or send the status and restart sequence to the group. |
+| `bind` | Check activation and firmware, then synchronize the clock. Requires `companion_ready: true`. |
+| `check_clock` | Return whether the bed's time is within one hour of local time. |
+| `read_report` | Return stored mattress records. Requires `companion_ready: true`. Set `allow_invalid_clock: true` only to read despite an earlier clock warning. |
+| `clear_report` | Permanently erase the mattress's stored reports. Optionally set `calibrate_before_clear: true` to write the local time first. |
+| `monitor` | Set `companion_ready: true` and optionally `samples` from 1 to 60 (default 1). Synchronizes the clock, collects live mattress readings and stops the stream. |
+
+Adult profiles use `left` and `right` arrays with three integers each, in
+order of height in cm, weight in kg and leg ratio. A single receiver takes
+`left`. For one shared profile supply `left` and `same_profile: true`.
+For an AC home scene supply `child` with `gender` (`male` or `female`),
+`birth_year`, `height` in cm and `weight` in kg. The bed receives the
+age limited to 21 or 19 respectively. Values must fit the app's height and
+rounded BMI ranges.
+
+Only set `companion_ready` after confirming the matching devices are set
+up and available in the HEKA app. This is a local confirmation. The action
+cannot check the companion, account or permissions in the HEKA app itself.
 
 ## HJBed
 

@@ -821,6 +821,74 @@ def stawett_cases() -> Iterator[Case]:
         )
 
 
+def _heka_actions(controller: Any) -> Iterator[Operation]:
+    from datetime import date
+
+    from custom_components.adjustable_bed.beds.heka.electric import Electric
+
+    if isinstance(controller, Electric):
+        for axis in controller.offsets:
+            yield f"position:{axis}", lambda a=axis: controller.set_motor_position(a, 5)
+        if controller.supports_massage:
+            yield "start", lambda: controller.set_massage_timer(10)
+            for zone in ("back", "legs", "frequency"):
+                for value in range(int(zone == "frequency"), 4):
+                    yield f"{zone}:{value}", lambda z=zone, v=value: controller.set_level(z, v)
+        return
+    for op in ("bind", "monitor", "read_report", "clear_report"):
+        yield op, lambda o=op: controller.operation(o, {"companion_ready": True})
+    if controller.profile.ordinary:
+        for op in ("lock", "unlock", "status", "resume", "activate", "calibrate"):
+            yield op, lambda o=op: controller.operation(o, {"scene": "display"})
+        yield "scene", lambda: controller.operation("scene", {
+            "scene": "home", "left": [170, 65, 48],
+            "child": {"height": 125, "weight": 24, "birth_year": 2019, "gender": "female"},
+        })
+        if not controller.profile.secondary:
+            for i in range(2):
+                yield f"study:{i}", lambda side=i: controller.operation("study", {"study_side": side, "confirm_adjustment": True})
+            for row in ([5, 0, 1, 2, 3], [6, 15, 255, 0, 4], [7, 1, 2, 3, 4]):
+                yield f"lumbar:{row[0]}", lambda fields=row: controller.operation("lumbar", {"lumbar": fields})
+            if controller.profile.model in ("al", "ar", "am"):
+                yield "temperature", lambda: controller.operation("temperature", {"production_date": date(2022, 11, 1)})
+
+
+def heka_cases() -> Iterator[Case]:
+    """Each base menu and mattress route against the corresponding app literals."""
+    from tests.heka_vectors import VECTORS
+
+    for sid in scenario_ids("heka"):
+        setup = scenario(sid)
+        model = setup.protocol_variant
+        if model in ("l3", "l5", "l7"):
+            axes = {"l3": (2, 3), "l5": (2, 3, 4), "l7": (1, 2, 3, 4)}[model]
+            ids = [1, 2, 3, 4, 5, 17, *range(257, 312)]
+            ids += [i for i, (key, args, _) in enumerate(VECTORS, 1) if key == "angle" and args[0] in axes and args[1] == 5]
+            if model == "l3":
+                ids = [i for i in ids if VECTORS[i-1][0] != "massage"]
+            else:
+                ids.extend(range(6, 17))
+        else:
+            name, _, second = model.partition("_")
+            ids = [312 + int(name.endswith("r")), 314, 380, 383, 384, 388, 389, 390]
+            if name in ("al", "ar", "am", "as", "asl", "asr", "ac"):
+                ids += [315, 317, 319, 320 if second else 321, 324, *range(326, 332),
+                        334 if name == "ac" else 332, 337, 344, 346, 347, *range(349, 353), 379]
+                if name != "ac":
+                    ids.append(336)
+                if not second:
+                    ids += [339, 340, 341, 345, *range(353, 366), 368, *range(370, 379)]
+                    if name in ("am", "as"):
+                        ids += [318, 320, 325]
+                    if name in ("al", "ar", "am"):
+                        ids += [342, 343]
+        yield Case(
+            "heka", model, setup,
+            {f"V{i:04d} {VECTORS[i-1][0]}": bytes.fromhex(VECTORS[i-1][2]) for i in ids},
+            family_actions=_heka_actions,
+        )
+
+
 def ormatek_smartbed_cases() -> Iterator[Case]:
     """Touch the immediate entity routes using the frozen layout's literal controls."""
     from scripts.wire_beds.ormatek_smartbed import layouts, vectors
@@ -891,6 +959,7 @@ FAMILIES: tuple[Callable[[], Iterator[Case]], ...] = (
     intex_cases,
     smartlife_cases,
     alya_cases,
+    heka_cases,
     axisdrive_cases,
     sleeptone_cases,
     mlily_remote_cases,

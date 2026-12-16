@@ -797,6 +797,7 @@ BED_TYPE_RICHMAT_THOMAS: Final = "richmat_thomas"  # com.richmat.thomas
 BED_TYPE_POSH_LAVISH: Final = "posh_lavish"  # com.richmat.posh_lavish
 BED_TYPE_LOWRIDER: Final = "lowrider"
 BED_TYPE_LUNA: Final = "yuanfang_luna"
+BED_TYPE_HEKA: Final = "heka"
 VARIANT_REQUIRED_BED_TYPES: Final = frozenset(
     {
         BED_TYPE_GMCONTROL,
@@ -804,6 +805,7 @@ VARIANT_REQUIRED_BED_TYPES: Final = frozenset(
         BED_TYPE_ZINUS,
         BED_TYPE_GMMOTORS_302,
         BED_TYPE_LUNA,
+        BED_TYPE_HEKA,
         BED_TYPE_RICHMAT_THOMAS,
         BED_TYPE_POSH_LAVISH,
         "intellibed",
@@ -1336,6 +1338,7 @@ SUPPORTED_BED_TYPES: Final = [
     BED_TYPE_AMADA,
     BED_TYPE_N32_MOTION_BED,
     BED_TYPE_SHUDA,
+    BED_TYPE_HEKA,
     BED_TYPE_SHUS,
     BED_TYPE_COMFORT_ENHANCEMENTS,
     BED_TYPE_JD_JINGZAO,
