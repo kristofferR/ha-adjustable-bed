@@ -398,6 +398,7 @@ from .const import (
     KEESON_VARIANT_HEAL_EVERY_NIGHT,
     KEESON_VARIANT_INNOVA,
     KEESON_VARIANT_MAXCOIL_UNA,
+    KEESON_VARIANT_MMKDT,
     KEESON_VARIANT_OKIN_COMFORT_BED,
     KEESON_VARIANT_SIALIY,
     LOGICDATA_APP_FAMILIES,
@@ -4866,6 +4867,10 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
         f"{BED_TYPE_KEESON}:{KEESON_VARIANT_COMFORTFURNITURE}",
         owns={CONF_MOTOR_COUNT: 4, CONF_HAS_MASSAGE: True,
               CONF_DISABLE_ANGLE_SENSING: True, CONF_MOTOR_PULSE_DELAY_MS: 100},
+    ),
+    # Member's Mark's MMKDT remote: back, legs and head tilt, and its massage keys.
+    f"{BED_TYPE_KEESON}:{KEESON_VARIANT_MMKDT}": SetupProfile(
+        owns={CONF_MOTOR_COUNT: 3, CONF_HAS_MASSAGE: True},
     ),
     f"{BED_TYPE_KEESON}:{KEESON_VARIANT_SIALIY}": _asking(
         f"{BED_TYPE_KEESON}:{KEESON_VARIANT_SIALIY}",

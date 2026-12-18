@@ -21,7 +21,7 @@ from custom_components.adjustable_bed.beds.keeson.controller import (
     STATE_ADJUSTABLE_LITE_MASSAGE_TIMER,
     STATE_ADJUSTABLE_LITE_MASSAGE_TIMER_RAW,
     KeesonController,
-    parse_adjustable_lite_status,
+    parse_status_reply,
 )
 from custom_components.adjustable_bed.const import (
     BED_TYPE_KEESON,
@@ -38,6 +38,7 @@ from custom_components.adjustable_bed.const import (
 )
 from custom_components.adjustable_bed.controller_factory import create_controller
 from custom_components.adjustable_bed.coordinator import AdjustableBedCoordinator
+from custom_components.adjustable_bed.profiles import keeson as profiles
 from custom_components.adjustable_bed.state_keys import UNDER_BED_LIGHTS_ON
 from tests.error_helpers import raises_key
 
@@ -213,8 +214,8 @@ def test_parser_branch_vectors(length, raw, light_byte, light, indicator):
     data[3:5] = raw.to_bytes(2, "big")
     if length > 12:
         data[12] = light_byte
-    ksbt01c = parse_adjustable_lite_status(bytes(data), massage_timer=False)
-    ksbt03c = parse_adjustable_lite_status(bytes(data), massage_timer=True)
+    ksbt01c = parse_status_reply(profiles.ADJUSTABLE_LITE, bytes(data))
+    ksbt03c = parse_status_reply(profiles.ADJUSTABLE_LITE_KSBT03C, bytes(data))
     if light is None:
         assert ksbt01c is None
         assert ksbt03c is None

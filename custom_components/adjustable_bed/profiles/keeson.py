@@ -28,7 +28,9 @@ from . import betterliving2 as betterliving2_app
 from . import comfortbase as comfortbase_app
 
 Preset = Literal["flat", "zero_g", "lounge", "reading", "tv", "anti_snore"]
-Massage = Literal["step", "absolute", "zone_steps", "none"]
+Massage = Literal["step", "absolute", "zone_steps", "zone_keys", "none"]
+"""``zone_steps``: head and foot + and - with the timer; ``zone_keys``: one key each for
+all zones, head, foot and the timer."""
 Lights = Literal["toggle", "discrete"]
 Step = tuple[int, int | bytes]
 """Wait in ms after the previous write, then a word (in the profile's carrier) or literal frame."""
@@ -172,6 +174,8 @@ class KeesonProfile:
     position_feedback: bool = False
     status_poll_ms: int | None = None
     status_timer: bool = False
+    status_reply_bytes: int | None = None
+    """The only status reply length the app reads; None reads any over 12 bytes."""
     held_controls: Mapping[str, tuple[int, bool]] = MappingProxyType({})
     """App controls by name: (word, refreshed while held)."""
     motion_light: bool = False
@@ -400,6 +404,30 @@ ADJUSTABLE_LITE_KSBT03C: Final = replace(
     presets={**_BASE_PRESETS, "anti_snore": K.PRESET_ANTI_SNORE},
     massage="zone_steps",
     status_timer=True,
+)
+# Member's Mark Base Remote 1.0.9 (com.sfd.mm): its MMKDT remote style drives KSBT03C
+# boxes. Back, legs and head tilt, no lumbar; I and II recall memory. Holds refresh
+# every 400 ms and release only ends the refresh; a separate 00 B0 poll runs every
+# 400 ms while connected and lights the 10/20/30 timer from 16-byte replies.
+MMKDT: Final = KeesonProfile(
+    key="mmkdt",
+    execution=STREAM_HOLD,
+    carrier="p2",
+    transport="ksbt",
+    notify="ksbt",
+    fixed_write=True,
+    no_response=True,
+    hold=(3, 400),
+    release=Release(steps=()),
+    presets={**_BASE_PRESETS, "anti_snore": K.PRESET_ANTI_SNORE},
+    memory={1: K.PRESET_MEMORY_1, 2: K.PRESET_MEMORY_2},
+    memory_slots=2,
+    lights=None,
+    massage="zone_keys",
+    lumbar=False,
+    status_poll_ms=400,
+    status_timer=True,
+    status_reply_bytes=16,
 )
 # JD Jingzao 3.0.6 (20): both Bluetooth layouts bind the same four motor
 # gestures and five presets. Plus massage and the status query are separate.
@@ -716,6 +744,7 @@ PROFILES: Final[dict[str, KeesonProfile]] = {
         PURPLE_PLUS,
         ADJUSTABLE_LITE,
         ADJUSTABLE_LITE_KSBT03C,
+        MMKDT,
         JD_JINGZAO,
         RESTONIC_A,
         RESTONIC_B,

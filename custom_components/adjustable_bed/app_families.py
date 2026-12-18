@@ -154,6 +154,7 @@ from .const import (
     KEESON_VARIANT_INNOVA,
     KEESON_VARIANT_JSON,
     KEESON_VARIANT_MAXCOIL_UNA,
+    KEESON_VARIANT_MMKDT,
     KEESON_VARIANT_OKIN_SEATING,
     KEESON_VARIANT_PURPLE,
     KEESON_VARIANT_RESTONIC_A,
@@ -1008,6 +1009,7 @@ KEESON_FAMILY: Final = AppFamily(
             group=_keeson_group(
                 (BED_TYPE_KEESON, KEESON_VARIANT_PURPLE),
                 (BED_TYPE_KEESON, KEESON_VARIANT_BASE),
+                (BED_TYPE_KEESON, KEESON_VARIANT_MMKDT),
                 ("linx", None),
                 (BED_TYPE_KEESON, KEESON_VARIANT_JSON),
             ),

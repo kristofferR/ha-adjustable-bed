@@ -39,6 +39,7 @@ from ...const import (
     KEESON_VARIANT_KSBT04C,
     KEESON_VARIANT_KSBT_CR,
     KEESON_VARIANT_LEVA_SLEEP,
+    KEESON_VARIANT_MMKDT,
     KEESON_VARIANT_OKIN,
     KEESON_VARIANT_OKIN_SEATING,
     KEESON_VARIANT_PURPLE,
@@ -132,18 +133,20 @@ async def _wait_unless_cancelled(event: asyncio.Event, seconds: float) -> None:
         await asyncio.wait_for(event.wait(), seconds)
 
 
-def parse_adjustable_lite_status(data: bytes, *, massage_timer: bool) -> list[StateUpdate] | None:
-    """Decode an Adjustable Lite notification exactly as the app does.
+def parse_status_reply(profile: KeesonProfile, data: bytes) -> list[StateUpdate] | None:
+    """Decode a polled status notification exactly as the profile's app does.
 
-    Any payload longer than 12 bytes is used, with no header or checksum check.
-    Byte 12 equal to 1 lights the bulb icon. The KSBT03C remote also reads a
-    big-endian value from bytes 3-4 and shows the 30, 20 or 10 minute timer
-    image above 1200, 600 or 0. The app declares no unit for the raw value.
+    Adjustable Lite uses any payload longer than 12 bytes, with no header or
+    checksum check; byte 12 equal to 1 lights the bulb icon. Its KSBT03C remote
+    and Member's Mark's MMKDT remote (16-byte replies only, no light) read a
+    big-endian value from bytes 3-4 and show the 30, 20 or 10 minute timer
+    image above 1200, 600 or 0. The apps declare no unit for the raw value.
     """
-    if len(data) < _ADJUSTABLE_LITE_STATUS_MIN_LENGTH:
+    expected = profile.status_reply_bytes
+    if (len(data) != expected) if expected else (len(data) < _ADJUSTABLE_LITE_STATUS_MIN_LENGTH):
         return None
-    state = [UNDER_BED_LIGHTS_ON(data[12] == 1)]
-    if massage_timer:
+    state = [UNDER_BED_LIGHTS_ON(data[12] == 1)] if profile.lights is not None else []
+    if profile.status_timer:
         raw = (data[3] << 8) | data[4]
         state += [
             STATE_ADJUSTABLE_LITE_MASSAGE_TIMER_RAW(raw),
@@ -153,6 +156,15 @@ def parse_adjustable_lite_status(data: bytes, *, massage_timer: bool) -> list[St
         ]
     return state
 
+
+# The massage controls an app's remote limits a profile to. Adjustable Lite's
+# KSBT03C remote steps each zone up and down; Member's Mark's MMKDT remote has one
+# key each for all zones, the head and the foot. Both step the timer.
+_APP_MASSAGE: Final[dict[str, frozenset[str]]] = {
+    "none": frozenset(),
+    "zone_steps": frozenset({"zone_steps", "mode_step"}),
+    "zone_keys": frozenset({"toggle", "head_toggle", "foot_toggle", "mode_step"}),
+}
 
 _MOTOR_BITS: dict[str, tuple[int, int]] = {
     "head": (codec.HEAD_UP, codec.HEAD_DOWN),
@@ -429,52 +441,47 @@ class KeesonController(ProfileExecution[KeesonProfile], BedController):
         """Expose massage without opt-in when the Adjustable Lite KSBT03C remote shows it."""
         return self.profile.massage == "zone_steps"
 
-    @property
-    def _app_without_generic_massage(self) -> bool:
-        return self.profile.massage in ("none", "zone_steps")
+    def _offers_massage(self, control: str) -> bool:
+        """Whether the profile's app offers a massage control; step and absolute offer all."""
+        controls = _APP_MASSAGE.get(self.profile.massage)
+        return controls is None or control in controls
 
     @property
     def supports_massage_toggle_control(self) -> bool:
-        return not self._app_without_generic_massage and super().supports_massage_toggle_control
+        return self._offers_massage("toggle") and super().supports_massage_toggle_control
 
     @property
     def supports_massage_intensity_step_control(self) -> bool:
         return (
-            not self._app_without_generic_massage
+            self._offers_massage("intensity_steps")
             and super().supports_massage_intensity_step_control
         )
 
     @property
     def supports_head_massage_toggle_control(self) -> bool:
-        return (
-            not self._app_without_generic_massage
-            and super().supports_head_massage_toggle_control
-        )
+        return self._offers_massage("head_toggle") and super().supports_head_massage_toggle_control
 
     @property
     def supports_foot_massage_toggle_control(self) -> bool:
-        return (
-            not self._app_without_generic_massage
-            and super().supports_foot_massage_toggle_control
-        )
+        return self._offers_massage("foot_toggle") and super().supports_foot_massage_toggle_control
 
     @property
     def supports_head_massage_intensity_step_control(self) -> bool:
-        if self._app_without_generic_massage:
-            return self.profile.massage == "zone_steps"
-        return super().supports_head_massage_intensity_step_control
+        return (
+            self._offers_massage("zone_steps")
+            and super().supports_head_massage_intensity_step_control
+        )
 
     @property
     def supports_foot_massage_intensity_step_control(self) -> bool:
-        if self._app_without_generic_massage:
-            return self.profile.massage == "zone_steps"
-        return super().supports_foot_massage_intensity_step_control
+        return (
+            self._offers_massage("zone_steps")
+            and super().supports_foot_massage_intensity_step_control
+        )
 
     @property
     def supports_massage_mode_step_control(self) -> bool:
-        if self._app_without_generic_massage:
-            return self.profile.massage == "zone_steps"
-        return super().supports_massage_mode_step_control
+        return self._offers_massage("mode_step") and super().supports_massage_mode_step_control
 
     @property
     def supports_massage_timer(self) -> bool:
@@ -583,11 +590,11 @@ class KeesonController(ProfileExecution[KeesonProfile], BedController):
             response=self._write_with_response,
         )
 
-    # Adjustable Lite status: a 500 ms 00 B0 poll answered by notifications.
+    # Adjustable Lite and MMKDT status: a 00 B0 poll answered by notifications.
     @property
     def protocol_diagnostics(self) -> dict[str, Any]:
         """Record which Adjustable Lite remote the device name selected."""
-        if not self.profile.status_poll_ms:
+        if self._variant != KEESON_VARIANT_ADJUSTABLE_LITE:
             return {"variant": self._variant}
         return {
             "variant": self._variant,
@@ -610,16 +617,18 @@ class KeesonController(ProfileExecution[KeesonProfile], BedController):
 
     def invalidate_diagnostics(self) -> None:
         """Forget reported status when the BLE session ends."""
-        if self.profile.status_poll_ms:
-            self.forward_controller_state_updates(
-                UNDER_BED_LIGHTS_ON(None),
-                STATE_ADJUSTABLE_LITE_MASSAGE_TIMER(None),
-                STATE_ADJUSTABLE_LITE_MASSAGE_TIMER_RAW(None),
-            )
+        if not self.profile.status_poll_ms:
+            return
+        light = (UNDER_BED_LIGHTS_ON(None),) if self.profile.lights is not None else ()
+        self.forward_controller_state_updates(
+            *light,
+            STATE_ADJUSTABLE_LITE_MASSAGE_TIMER(None),
+            STATE_ADJUSTABLE_LITE_MASSAGE_TIMER_RAW(None),
+        )
 
     @property
     def controller_state_sensor_specs(self) -> tuple[ControllerStateSensorSpec, ...]:
-        """The KSBT03C remote's 10/20/30 minute massage timer indicator."""
+        """The KSBT03C and MMKDT remotes' 10/20/30 minute massage timer indicator."""
         if not self.profile.status_timer:
             return ()
         return (
@@ -657,10 +666,8 @@ class KeesonController(ProfileExecution[KeesonProfile], BedController):
             self._parse_purple_status(bytes(data))
             return
         if self.profile.status_poll_ms:
-            state = parse_adjustable_lite_status(
-                bytes(data), massage_timer=self.profile.status_timer
-            )
-            if state is not None:
+            state = parse_status_reply(self.profile, bytes(data))
+            if state:
                 self.forward_controller_state_updates(*state)
             return
         self._parse_notification(bytes(data))
@@ -1465,7 +1472,9 @@ _NAMED_VARIANTS = frozenset(
     }
 )
 # Variants whose controller takes no BLE name.
-_UNNAMED_VARIANTS = frozenset({KEESON_VARIANT_JSON, KEESON_VARIANT_ERGOMOTION})
+_UNNAMED_VARIANTS = frozenset(
+    {KEESON_VARIANT_JSON, KEESON_VARIANT_ERGOMOTION, KEESON_VARIANT_MMKDT}
+)
 
 
 async def build_controller(ctx: BuildContext) -> BedController:

@@ -107,6 +107,10 @@ class ComfortStatus:
             data = bytearray(13)
             data[3:5] = (self.timer * 600).to_bytes(2)
             data[12] = self.light
+        elif kind == "mmkdt":
+            # Member's Mark's MMKDT remote reads only 16-byte replies, with no bulb.
+            data = bytearray(16)
+            data[3:5] = (self.timer * 600).to_bytes(2)
         elif kind == "junasleep":
             if wire.carrier == "p2":
                 data = bytearray(16)

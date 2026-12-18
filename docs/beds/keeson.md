@@ -33,6 +33,7 @@ Brands using Keeson/Ergomotion actuators:
 - Serta, including Serta Motion Perfect III and other BLE-enabled, non-cloud Serta bases
 - Ergomotion
 - Ergomotion Rio 5.0 / Denver Mattress Hibernation Platinum (advertises as `KSBT03C...`; 3 motors: back, legs and lumbar, no head tilt)
+- Member's Mark bases with the MMKDT remote, such as the Member's Mark Premier (advertise as `KSBT03C...`; 3 motors: back, legs and head tilt, no lumbar)
 - Ergomotion Rio 6.0 (advertises as `KSBT04...`, works with KSBT protocol)
 - Tempur Zero G / Tempur Curve
 - Beautyrest Black
@@ -99,7 +100,7 @@ Beautyrest bases that use one of the Keeson Bluetooth routes still work.
 | ✅ | [Tempur Zero G Bed Base](https://play.google.com/store/apps/details?id=com.sfd.row) (ROW Control) | `com.sfd.row` | [ROW Control](#row-control); also [Ergomotion](#ergomotion) |
 | ✅ | Tempur Curve | `com.ore.tempur` | [Tempur Curve](#tempur-curve); also [Base](#base-basei4i5) |
 | ✅ | Tempur China 2.0.3 (9), not yet tested on hardware | `com.keeson.tempur_china` | [Tempur China](#tempur-china) |
-| ✅ | [Member's Mark Base Remote](https://play.google.com/store/apps/details?id=com.sfd.mm) | `com.sfd.mm` | [Base](#base-basei4i5) |
+| ✅ | [Member's Mark Base Remote](https://play.google.com/store/apps/details?id=com.sfd.mm) | `com.sfd.mm` | MMKD remote: [Base](#base-basei4i5); MMKDT remote: [Member's Mark MMKDT](#members-mark-mmkdt) |
 | ✅ | [Serta MP Remote](https://play.google.com/store/apps/details?id=com.ore.serta330) | `com.ore.serta330` | [Serta MP Remote](#serta-mp-remote) |
 | ✅ | [Sleep Harmony](https://play.google.com/store/apps/details?id=com.keeson.ssbaudio) | `com.keeson.ssbaudio` | [Sleep Harmony](#sleep-harmony-variant) |
 | ✅ | Ergomotion Sync | `cn.com.mancini` | [KSBT03C](#ksbt-family) |
@@ -200,7 +201,7 @@ them, asks which app or remote you use. Shared names and Bluetooth services neve
 | SIALIY app | The Bluetooth device and its 2M, 3M or 4M layout | [SIALIY](#sialiy) |
 | JD Jingzao app | The stock app and the Normal or Plus layout it shows | [JD Jingzao](#jd-jingzao) |
 | Adjustable Lite, Simon Li, Heal Every Night or OKIN-Seating app | The app | [Adjustable Lite](#adjustable-lite-profile), [Simon Li, Heal Every Night and OKIN-Seating](#simon-li-heal-every-night-and-okin-seating-profiles) |
-| Purple Smart Base, Member's Mark or Linx / Juna Sleep | Which of them | [Purple](#purple-variant), [Base](#base-basei4i5), [JSON/A00A](#jsona00a-variant-juna-linx-ergo-health) |
+| Purple Smart Base, Member's Mark or Linx / Juna Sleep | Which of them; Member's Mark has two remotes | [Purple](#purple-variant), [Base](#base-basei4i5), [Member's Mark MMKDT](#members-mark-mmkdt), [JSON/A00A](#jsona00a-variant-juna-linx-ergo-health) |
 | Cool Base app (with fan) | | [Cool Base](#cool-base) |
 | No app: another Keeson remote | The route and motor count; the Ergomotion route also asks whether to read positions | Any [Keeson route](#profile-summary), such as KSBT or KSBT03CR |
 | Keep the detected or saved controls | | The detected or chosen route |
@@ -246,6 +247,7 @@ only through **Reconfigure**, and the app review in Repairs opens it.
 | Purple Premium Plus | `keeson` `purple`: name starts with `KSBT04C`, or the Nordic UART service exists | P2 7-byte, `00` end | KSBT | toggle | step | no |
 | Adjustable Lite (KSBT01C) | `keeson` `adjustable_lite` | P2 6-byte | KSBT (fixed) | toggle | none | renewable lease |
 | Adjustable Lite (KSBT03C) | `keeson` `adjustable_lite`: name contains `KSBT03C` (case-sensitive) | P2 6-byte | KSBT (fixed) | toggle | zone_steps | renewable lease |
+| Member's Mark MMKDT | `keeson` `mmkdt` | P2 6-byte | KSBT (fixed) | none | zone_keys | renewable lease |
 | JD Jingzao | bed type `jd_jingzao` | P2 7-byte, `00` end | KSBT (fixed) | none | none | renewable lease |
 | Restonic BT remote A | `keeson` `restonic_a` | K1 `E5`, little-endian | BASE (fixed) | none | none | renewable lease |
 | Restonic BT remote B | `keeson` `restonic_b` | K1 `E5`, little-endian | BASE (fixed) | toggle | none | renewable lease |
@@ -319,6 +321,7 @@ release refreshes at its app interval until the lease ends or STOP arrives, up t
 | Purple Premium Plus | 10 × 100 ms | same | +0 ms `04 02 00 00 00 00 00` | `04 02 00 00 00 00 00` | yes | none |
 | Adjustable Lite (KSBT01C) | 4 × 300 ms | same | none | none | no | none |
 | Adjustable Lite (KSBT03C) | 4 × 300 ms | same | none | none | no | none |
+| Member's Mark MMKDT | 3 × 400 ms | same | none | none | no | none |
 | JD Jingzao | 1 × 100 ms per tap; 100 ms per refresh | same | +0 ms `04 02 00 00 00 00 00` (STOP ends the wait) | `04 02 00 00 00 00 00` | no | none |
 | Restonic BT remote A | 10 × 100 ms | same | +100 ms `E5 FE 16 00 00 00 00 06` (STOP ends the wait) | `E5 FE 16 00 00 00 00 06` | yes | none |
 | Restonic BT remote B | 10 × 100 ms | same | +100 ms `E5 FE 16 00 00 00 00 06` (STOP ends the wait) | `E5 FE 16 00 00 00 00 06` | yes | none |
@@ -367,6 +370,7 @@ Titan 1.0, Rondure, Scott Living, SIALIY, Simon Li, Sleepy's BOX15, アシステ
 | Purple Premium Plus | `0x08000000` | `0x00001000` | no | no | `0x00008000` | 1: `0x00010000`<br>2: `0x00002000`<br>3: `0x00004000` | 1: `0x00010000`<br>2: `0x00002000`<br>3: `0x00004000`<br>26 × 200 ms, waiting first |
 | Adjustable Lite (KSBT01C) | `0x08000000` | `0x00001000` | no | no | no | 1: `0x00010000`<br>2: `0x00002000`<br>3: `0x00004000` | none |
 | Adjustable Lite (KSBT03C) | `0x08000000` | `0x00001000` | no | no | `0x00008000` | 1: `0x00010000`<br>2: `0x00002000`<br>3: `0x00004000` | none |
+| Member's Mark MMKDT | `0x08000000` | `0x00001000` | no | no | `0x00008000` | 1: `0x00002000`<br>2: `0x00004000` | none |
 | JD Jingzao | `0x08000000` | `0x00001000` | no | `0x00004000` | `0x00008000` | none | none |
 | Restonic BT remote A | `0x08000000` | `0x00001000` (held) | no | no | no | none | none |
 | Restonic BT remote B | `0x08000000` | `0x00001000` | no | no | no | none | none |
@@ -440,7 +444,7 @@ query, the `EF 02` rename frame and the Ergomotion status parser.
 | Transport | Service | Write | Notify | Fallbacks (service / write) | Profiles |
 |---|---|---|---|---|---|
 | BASE | `0000ffe5-0000-1000-8000-00805f9b34fb` | `0000ffe9-0000-1000-8000-00805f9b34fb` | `0000ffe4-0000-1000-8000-00805f9b34fb` | `0000fff0-0000-1000-8000-00805f9b34fb` / `0000fff2-0000-1000-8000-00805f9b34fb`<br>`0000ffb0-0000-1000-8000-00805f9b34fb` / `0000ffb2-0000-1000-8000-00805f9b34fb` | Base (BaseI4/I5), Ergomotion, OKIN FFE, BetterLiving CB1322, Sino, BetterLiving, Sleep Harmony (base-i5), Purple Premium, Restonic BT remote A, Restonic BT remote B, INNOVA, Simon Li, OKIN-Seating, Heal Every Night, AMERICANSTAR, Avanti Bases, Bedsense Bases, Dynasty Bases, MaxCoil Una |
-| KSBT | `6e400001-b5a3-f393-e0a9-e50e24dcca9e` | `6e400002-b5a3-f393-e0a9-e50e24dcca9e` | `6e400003-b5a3-f393-e0a9-e50e24dcca9e` | `6e400020-b5a3-f393-e0a9-e50e24dcca9e` / `6e400021-b5a3-f393-e0a9-e50e24dcca9e`<br>`0000ffe5-0000-1000-8000-00805f9b34fb` / `0000ffe9-0000-1000-8000-00805f9b34fb`<br>`0000ffe0-0000-1000-8000-00805f9b34fb` / `0000ffe1-0000-1000-8000-00805f9b34fb` | KSBT, KSBT03C, KSBT03CR, KSBT04C, Sleep Harmony (KSBT04C), Purple Premium Plus, Adjustable Lite (KSBT01C), Adjustable Lite (KSBT03C), JD Jingzao |
+| KSBT | `6e400001-b5a3-f393-e0a9-e50e24dcca9e` | `6e400002-b5a3-f393-e0a9-e50e24dcca9e` | `6e400003-b5a3-f393-e0a9-e50e24dcca9e` | `6e400020-b5a3-f393-e0a9-e50e24dcca9e` / `6e400021-b5a3-f393-e0a9-e50e24dcca9e`<br>`0000ffe5-0000-1000-8000-00805f9b34fb` / `0000ffe9-0000-1000-8000-00805f9b34fb`<br>`0000ffe0-0000-1000-8000-00805f9b34fb` / `0000ffe1-0000-1000-8000-00805f9b34fb` | KSBT, KSBT03C, KSBT03CR, KSBT04C, Sleep Harmony (KSBT04C), Purple Premium Plus, Adjustable Lite (KSBT01C), Adjustable Lite (KSBT03C), Member's Mark MMKDT, JD Jingzao |
 | DYNASTY_P2 | `62741523-52f9-8864-b1ab-3b3a8d65950b` | `62741525-52f9-8864-b1ab-3b3a8d65950b` | `62741625-52f9-8864-b1ab-3b3a8d65950b` | none | none |
 | JSON | `0000a00a-0000-1000-8000-00805f9b34fb` | `0000b002-0000-1000-8000-00805f9b34fb` | `0000b004-0000-1000-8000-00805f9b34fb` | none | JSON/A00A |
 
@@ -476,7 +480,7 @@ family's codec exists.
 | K1 `E6`, little-endian | `header FE 16` + word + checksum | `E6 FE 16 01 00 00 00 04` | OKIN FFE, BetterLiving CB1322 |
 | K1 `E5`, big-endian | `header FE 16` + word + checksum | `E5 FE 16 00 00 00 01 05` | Sino, BetterLiving, Simon Li, OKIN-Seating, Heal Every Night, OKIN Comfort Bed, ComfortFurniture, ORE Ultramatic, Leva Sleep, AMERICANSTAR, Avanti Bases, Bedsense Bases, Dynasty Bases, MaxCoil Una, SIALIY, AdjustaMattress P2, BF, Cherish, OkimattMotion, Comfort Enhancements, BetterLiving2 P1, 2 motors, BetterLiving2 P1, 3 motors |
 | JSON | JSON envelope, see below | see JSON envelope | JSON/A00A |
-| P2 6-byte | `04 02` + big-endian word | `04 02 00 00 00 01` | KSBT, KSBT03C, Adjustable Lite (KSBT01C), Adjustable Lite (KSBT03C) |
+| P2 6-byte | `04 02` + big-endian word | `04 02 00 00 00 01` | KSBT, KSBT03C, Adjustable Lite (KSBT01C), Adjustable Lite (KSBT03C), Member's Mark MMKDT |
 | P2 7-byte (`05`) | `05 02` + big-endian word + `00` | `05 02 00 00 00 01 00` | KSBT03CR |
 | P2 7-byte, checksum end | `04 02` + big-endian word + checksum | `04 02 00 00 00 01 F8` | KSBT04C, Sleep Harmony (KSBT04C) |
 | P2 7-byte, `00` end | `04 02` + big-endian word + `00` | `04 02 00 00 00 01 00` | Purple Premium Plus, JD Jingzao |
@@ -930,12 +934,14 @@ layouts B/C only; that describes the remote UIs, not command support. The
 integration exposes anti-snore on all KSBT variants.
 
 **KSBT03C motor layout:** the KSBT03C remote (layout B) drives only three motors:
-head/back, feet/legs and lumbar. There are no head-tilt buttons, so KSBT03C beds
-have no tilt motor and the integration maps the third configured motor to lumbar.
+head/back, feet/legs and lumbar. There are no head-tilt buttons, so the KSBT03C
+profile has no tilt motor and the integration maps the third configured motor to lumbar.
 KSBT04C remotes (layouts A/C) additionally have the head-tilt buttons. That
 three-motor rule belongs to the direct six-byte KSBT profile. Sleep Harmony also
 accepts a `KSBT03C` name but uses its separate explicit profile and exposes head,
-foot, tilt/EJ and lumbar controls.
+foot, tilt/EJ and lumbar controls. Member's Mark's MMKDT remote drives head tilt
+and no lumbar on its `KSBT03C` boxes; choose the
+[Member's Mark MMKDT](#members-mark-mmkdt) profile for those.
 
 KSBT04C light, sound, light+sound and therapy controls are not mapped: the guessed
 mappings were unverified and field reports showed they were wrong or unsafe.
@@ -967,6 +973,86 @@ exists. The cadence, unacknowledged write mode and timer-cessation release are
 checked against the app from Ergomotion Sync 1.0.5 but remain hardware-unverified. A
 replacement STOP frame must not be guessed without new protocol details or a
 hardware capture.
+
+### Member's Mark MMKDT
+
+**App:** [Member's Mark Base Remote](https://play.google.com/store/apps/details?id=com.sfd.mm) 1.0.9, `com.sfd.mm`
+
+**Status:** Not yet tested on hardware
+
+Reported in [#1829](https://github.com/kristofferR/ha-adjustable-bed/issues/1829).
+The app's **Remote Style** setting offers two remotes: MMKD is the
+[Base (BaseI4/I5)](#base-basei4i5) route, and MMKDT, for `KSBT03C` boxes on
+Nordic UART, is this profile.
+
+#### Setup
+
+Choose **Member's Mark app, MMKDT remote (KSBT03C)** in the bed-type list, or
+the Keeson question's **Purple Smart Base, Member's Mark or Linx / Juna Sleep**
+answer and then that remote. Setup fixes three motors and turns massage on.
+Detection: none. Auto keeps the [KSBT03C](#ksbt-family) profile, whose
+Ergomotion Sync remote drives lumbar where this one drives head tilt.
+
+For this remote the app connects only to names starting with `KSBT03C`. It
+writes the six-byte KSBT frame to Nordic UART `6e400002`, with no checksum, and
+never sets a write type, so the integration writes without response when the
+characteristic offers it, as Android does by default.
+
+#### Controls
+
+<!-- generated:keeson-mmkdt -->
+<!-- Generated by scripts/generate_codec_docs.py from the codec and profile data. Edit those, not this block. -->
+
+| Control | Remote key | Word | Frame |
+|---|---|---|---|
+| Back up | Head up | `0x00000001` | `04 02 00 00 00 01` |
+| Back down | Head down | `0x00000002` | `04 02 00 00 00 02` |
+| Legs up | Foot up | `0x00000004` | `04 02 00 00 00 04` |
+| Legs down | Foot down | `0x00000008` | `04 02 00 00 00 08` |
+| Head up | Head reach | `0x00000010` | `04 02 00 00 00 10` |
+| Head down | Head indent | `0x00000020` | `04 02 00 00 00 20` |
+| Flat | Flat bar | `0x08000000` | `04 02 08 00 00 00` |
+| Zero G | ZERO G | `0x00001000` | `04 02 00 00 10 00` |
+| Anti-snore | zZZ | `0x00008000` | `04 02 00 00 80 00` |
+| Memory 1 | I | `0x00002000` | `04 02 00 00 20 00` |
+| Memory 2 | II | `0x00004000` | `04 02 00 00 40 00` |
+| Massage toggle | All-zone massage | `0x00000100` | `04 02 00 00 01 00` |
+| Massage mode | Massage timer | `0x00000200` | `04 02 00 00 02 00` |
+| Massage foot toggle | Foot massage | `0x00000400` | `04 02 00 00 04 00` |
+| Massage head toggle | Head massage | `0x00000800` | `04 02 00 00 08 00` |
+
+Status query: `00 B0`.
+<!-- /generated -->
+
+The covers are **Back**, **Legs** and **Head**; the remote's head reach and
+head indent keys move the head (pillow) tilt. Its I and II keys are memory
+slots 1 and 2. The app has no memory save, lounge, TV, lumbar, light, massage
+level or massage off control, and the profile exposes none of them.
+
+#### Timing
+
+Movement writes at once and refreshes every 400 ms while held. Release only
+ends the refresh: no STOP or release frame exists, so the integration sends
+none and offers no Stop button. One-shot controls are written once. See
+[Hold and release timing](#hold-and-release-timing).
+
+#### Notifications
+
+Once connected, the app polls the status query every 400 ms on its own timer;
+the integration polls at the same interval on a live connection, without
+keeping the link open. Only 16-byte notifications from `6e400003` are read:
+
+| Byte(s) | Meaning | Entity |
+|---------|---------|--------|
+| 3-4 | Big-endian value; above 1200, 600 or 0 shows the 30, 20 or 10 minute timer light, otherwise none | **Massage timer** sensor (0/10/20/30 min, raw value as attribute) |
+
+As with [Adjustable Lite](#adjustable-lite-profile), the timer stays current only while
+Home Assistant holds the connection.
+
+#### Evidence
+
+Based on Member's Mark Base Remote 1.0.9. The app does not establish whether
+the massage keys toggle or step a level, or the unit of the raw timer value.
 
 ### Sleep Harmony Variant
 

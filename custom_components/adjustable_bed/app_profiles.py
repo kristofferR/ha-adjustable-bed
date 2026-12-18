@@ -244,6 +244,7 @@ from .const import (
     KEESON_VARIANT_INNOVA,
     KEESON_VARIANT_LEVA_SLEEP,
     KEESON_VARIANT_MAXCOIL_UNA,
+    KEESON_VARIANT_MMKDT,
     KEESON_VARIANT_OKIN_COMFORT_BED,
     KEESON_VARIANT_OKIN_SEATING,
     KEESON_VARIANT_ORE_ULTRAMATIC,
@@ -706,6 +707,10 @@ _BY_VARIANT: Final[dict[tuple[str, str], SideProfile]] = {
     (BED_TYPE_KEESON, KEESON_VARIANT_INNOVA): SideProfile("INNOVA"),
     (BED_TYPE_KEESON, KEESON_VARIANT_MAXCOIL_UNA): SideProfile("MaxCoil Una"),
     (BED_TYPE_KEESON, KEESON_VARIANT_DYNASTY_BASES): SideProfile("Dynasty Bases"),
+    # The MMKDT remote fixes its own motors and massage.
+    (BED_TYPE_KEESON, KEESON_VARIANT_MMKDT): SideProfile(
+        "Member's Mark MMKDT remote", frozenset({CONF_MOTOR_COUNT, CONF_HAS_MASSAGE})
+    ),
 }
 
 

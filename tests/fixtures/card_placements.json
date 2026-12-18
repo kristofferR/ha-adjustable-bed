@@ -7624,6 +7624,9 @@
  "sensor:adaptiq_side_firmness": {
   "card_section": "hidden"
  },
+ "sensor:adjustable_lite_massage_timer": {
+  "card_section": "hidden"
+ },
  "sensor:adjustamattress_foot_intensity": {
   "card_section": "massage"
  },
