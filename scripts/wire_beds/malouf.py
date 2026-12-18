@@ -64,6 +64,7 @@ _WWR_PROBES = {
     "lumbar_stop",
     "memory_recall_1",
     "memory_program_1",
+    "async_refresh_diagnostics",
     "sync_clock",
     "lights_toggle",
     "lights_on",

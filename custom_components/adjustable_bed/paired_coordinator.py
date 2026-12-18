@@ -1338,13 +1338,14 @@ class SingleAddressSideCoordinator(EntityRuntimeView):
         self, query_fn: Callable[[BedController], Coroutine[object, object, T]],
         cancel_running: bool = False, skip_disconnect: bool = False,
         preemptible: bool = True, run_if: Callable[[], bool] | None = None,
+        preserve_idle_deadline: bool = False,
     ) -> T:
         async def bound(controller: BedController) -> T:
             with controller.side_scope(self._single_side):
                 return await query_fn(controller)
 
         result = await self._single_inner.async_execute_controller_query(
-            bound, cancel_running, skip_disconnect, preemptible, run_if
+            bound, cancel_running, skip_disconnect, preemptible, run_if, preserve_idle_deadline
         )
         self._sync_position_state()
         return result

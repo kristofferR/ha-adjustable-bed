@@ -104,6 +104,7 @@ class EntityRuntime(Protocol):
         skip_disconnect: bool = False,
         preemptible: bool = True,
         run_if: Callable[[], bool] | None = None,
+        preserve_idle_deadline: bool = False,
     ) -> T: ...
 
     async def async_refresh_bed_presence(self) -> None:
@@ -307,9 +308,15 @@ class EntityRuntimeView(ABC):
         skip_disconnect: bool = False,
         preemptible: bool = True,
         run_if: Callable[[], bool] | None = None,
+        preserve_idle_deadline: bool = False,
     ) -> T:
         return await self._entity_source.async_execute_controller_query(
-            query_fn, cancel_running, skip_disconnect, preemptible, run_if
+            query_fn,
+            cancel_running,
+            skip_disconnect,
+            preemptible,
+            run_if,
+            preserve_idle_deadline,
         )
 
     async def async_refresh_bed_presence(self) -> None:

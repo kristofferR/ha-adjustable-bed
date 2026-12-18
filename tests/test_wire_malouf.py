@@ -387,12 +387,23 @@ def test_feedback_and_recovery(snapshot: wire_store.Snapshot, instant: int, sid:
     trace = wire_contract.timeline(case, snapshot["chars"], instant)
     reports: dict[str, list[tuple[str, Updates]]] = defaultdict(list)
     subscription = 0
+    delivery_light: dict[int, Updates] = defaultdict(list)
     for index, (at, trigger, kind, char, payload, source) in enumerate(trace.device, 1):
         updates: Updates = []
         for ts, ordinal, stream, key, value in trace.published:
-            if ordinal == index:
-                assert (ts, stream) == (at, "state")
-                updates.append((key, value))
+            if ordinal != index:
+                continue
+            assert stream == "state"
+            if key == "malouf_massage_action_seq":
+                assert sid == _LEGACY and ts == at
+                continue
+            if ts != at:
+                # Toggle writes publish delivered light state 7 ms before the
+                # follow-up 00 B0 status query completes and delivers the reply.
+                assert sid == _NEW and key == _LIGHT
+                delivery_light[index + 1].append((key, value))
+                continue
+            updates.append((key, value))
         if kind == "disconnect":
             assert (trigger, char, payload, source) == (
                 "before:fault:link_loss",
@@ -401,17 +412,17 @@ def test_feedback_and_recovery(snapshot: wire_store.Snapshot, instant: int, sid:
                 "link_loss",
             )
             assert at == rows["fault:link_loss"]["at_ms"] + 50
-            assert updates == (
-                [(_LIGHT, None), (_MINUTES, None)] if sid == "dr_oz:p3" else [(_LIGHT, None)]
-            )
+            assert updates == [(_LIGHT, None), (_MINUTES, None)]
             subscription += 1
             continue
+        updates = [*delivery_light.pop(index, []), *updates]
         op = trace.operations[trigger - 1]
         assert (kind, char, source, at) == ("notify", rx, subscription, op.at_ms + 7)
         assert op.kind is True and op.characteristic == writer
         if sid == _NEW:
             assert op.payload.hex() == _QUERY
         reports[op.command].append((payload, updates))
+    assert not delivery_light
 
     if sid == _S750:
         assert _frames(trace, "lights_toggle") == ["04020002000000000000"]
@@ -471,6 +482,8 @@ def test_feedback_and_recovery(snapshot: wire_store.Snapshot, instant: int, sid:
     assert _frames(trace, "reconnect:fault:link_loss") == [""]
     if sid == _NEW:
         # A fresh read is required before deciding whether to toggle.
+        assert _frames(trace, "async_refresh_diagnostics") == [_QUERY]
+        assert reports.pop("async_refresh_diagnostics") == [(on, [])]
         assert _frames(trace, "light:reconnect") == [_QUERY, *toggle]
         assert reports.pop("light:reconnect") == [(on, first), (off, [(_LIGHT, False)])]
     else:
@@ -493,5 +506,5 @@ async def test_replay_uses_reported_light_and_timer() -> None:
     assert timer[4] == "00" * 10 + "02"
     timer[4] = "00" * 10 + "03"  # A valid 30-minute reply changes only the publication.
     failures = await wire_snapshot.replay(data, ids, require_full=True)
-    assert failures[_LEGACY] == "command lights_on status: ok != no_writes"
+    assert failures[_LEGACY].startswith("plan_end_ms:")
     assert failures[_S750].startswith("published at 0") and _MINUTES in failures[_S750]

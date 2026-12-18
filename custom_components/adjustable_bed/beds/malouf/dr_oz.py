@@ -187,6 +187,17 @@ class DrOzController(MaloufAppController):
         return self.supports_lights and self._verified_feedback
 
     @property
+    def light_state_poll_interval(self) -> float | None:
+        return None
+
+    @property
+    def light_state_retention_seconds(self) -> float | None:
+        return None
+
+    def _light_report_wait_seconds(self) -> float | None:
+        return None
+
+    @property
     def requires_notification_channel(self) -> bool:
         return self._link is not None and self._link.rx is not None
 
@@ -237,6 +248,9 @@ class DrOzController(MaloufAppController):
             await session.async_start_notify()
 
     def on_disconnect(self) -> None:
+        self._legacy_assembler.reset()
+        self._light_toggle_settle_until = 0.0
+        self._light_state_generation += 1
         if self._light_status is not None:
             self._light_status = None
             self.forward_controller_state_update(UNDER_BED_LIGHTS_ON, None)
