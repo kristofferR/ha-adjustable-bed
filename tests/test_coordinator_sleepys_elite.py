@@ -44,6 +44,7 @@ from custom_components.adjustable_bed.const import (
 )
 from custom_components.adjustable_bed.coordinator import AdjustableBedCoordinator
 from custom_components.adjustable_bed.cover import AdjustableBedCover, _build_cover_description
+from custom_components.adjustable_bed.light import LIGHT_DESCRIPTION, AdjustableBedOnOffLight
 from custom_components.adjustable_bed.number import (
     LIGHT_LEVEL_DESCRIPTION,
     MASSAGE_NUMBER_DESCRIPTIONS,
@@ -61,6 +62,7 @@ from custom_components.adjustable_bed.select import (
 )
 from custom_components.adjustable_bed.sensor import _sensor_entities_for
 from custom_components.adjustable_bed.services import _position_config, async_register_services
+from custom_components.adjustable_bed.state_keys import UNDER_BED_LIGHTS_ON
 from custom_components.adjustable_bed.switch import AdjustableBedControllerSwitch
 from tests.error_helpers import raises_key
 from tests.pair_mode import CONF_PAIR_CONNECTION_MODE
@@ -606,7 +608,7 @@ async def test_native_button_cover_number_and_select_use_bounded_paths(
 
         (color_spec,) = controller.controller_select_specs
         color = AdjustableBedControllerSelect(coordinator, color_spec)
-        controller._app_fields["field_0x47"] = True
+        controller.forward_controller_state_updates(UNDER_BED_LIGHTS_ON(True))
         # The fifth swatch, green, is color code 5.
         await clock.run_until(asyncio.create_task(color.async_select_option("green")))
 
@@ -620,8 +622,9 @@ async def test_native_button_cover_number_and_select_use_bounded_paths(
             coordinator,
             replace(LIGHT_LEVEL_DESCRIPTION, native_min_value=0, native_max_value=6),
         )
-        await clock.run_until(asyncio.create_task(level.async_set_native_value(0)))
+        # Zero turns the light off, which disables the slider after it.
         await clock.run_until(asyncio.create_task(level.async_set_native_value(6)))
+        await clock.run_until(asyncio.create_task(level.async_set_native_value(0)))
 
         massage = AdjustableBedMassageNumber(
             coordinator,
@@ -652,8 +655,8 @@ async def test_native_button_cover_number_and_select_use_bounded_paths(
     assert sum(payload == stop for _, payload in trace) == 2
     assert trace[8][1] == palette
     assert trace[9][1] == timer
-    assert trace[10][1] == light_off
-    assert trace[11][1] == light_level
+    assert trace[10][1] == light_level
+    assert trace[11][1] == light_off
     assert trace[12][1] == intensity
     # The slider asks where the bed is, then sends its one target frame.
     assert [payload for _, payload in trace[13:]] == [
@@ -668,6 +671,56 @@ async def test_native_button_cover_number_and_select_use_bounded_paths(
     assert sum(payload == intensity for _, payload in trace) == 1
     assert sum(payload == position_target for _, payload in trace) == 1
     assert sum(payload == voice_position for _, payload in trace) == 1
+    await coordinator.async_shutdown()
+
+
+async def test_light_turned_on_in_home_assistant_enables_color_and_level(
+    sleepys_runtime: SleepysRuntime,
+) -> None:
+    """Neither a status report nor the same link has to follow HA's own On (#1808)."""
+    hass, coordinator, controller, client = sleepys_runtime
+    writes: list[bytes] = []
+
+    async def write(_characteristic: object, payload: bytes, *, response: bool = True) -> None:
+        writes.append(bytes(payload))
+
+    def reconnect() -> None:
+        # Each connection builds a new controller, as the default release mode does.
+        fresh = SleepysEliteAppController(coordinator, "BOX25")
+        fresh._initialized = True
+        fresh._write_characteristic = controller._write_characteristic
+        coordinator._controller = fresh
+
+    client.write_gatt_char.side_effect = write
+    light = AdjustableBedOnOffLight(coordinator, LIGHT_DESCRIPTION)
+    (color_spec,) = controller.controller_select_specs
+    color = AdjustableBedControllerSelect(coordinator, color_spec)
+    level = AdjustableBedLevelNumber(
+        coordinator,
+        replace(LIGHT_LEVEL_DESCRIPTION, native_min_value=0, native_max_value=6),
+    )
+    with (
+        _ready_command_lane(coordinator),
+        patch.object(light, "async_write_ha_state"),
+        patch.object(level, "async_write_ha_state"),
+    ):
+        light.hass = hass
+        await light.async_turn_on()
+        reconnect()
+        await color.async_select_option("green")
+        reconnect()
+        await level.async_set_native_value(6)
+        await light.async_turn_off()
+        reconnect()
+        with pytest.raises(ValueError, match="enabled under-bed lighting"):
+            await color.async_select_option("red")
+
+    assert writes == [
+        controller._route("turnonUnderbedLighting").payload,
+        controller._value_route("light_color_code", 5).payload,
+        controller._value_route("light_level", 6).payload,
+        controller._route("turnoffUnderbedLighting").payload,
+    ]
     await coordinator.async_shutdown()
 
 
