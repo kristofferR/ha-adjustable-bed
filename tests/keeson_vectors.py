@@ -727,6 +727,28 @@ FROZEN_FRAMES: dict[str, frozenset[str]] = {
             "040208000000",
         }
     ),
+    # Member's Mark Base Remote 1.0.9 (com.sfd.mm), MMKDT remote: every
+    # buildMmkdtBluetoothPackage literal BedMmkdtView sends, and the 00 B0 query.
+    "mmkdt": frozenset(
+        {
+            "00b0",
+            "040200000001",
+            "040200000002",
+            "040200000004",
+            "040200000008",
+            "040200000010",
+            "040200000020",
+            "040200000100",
+            "040200000200",
+            "040200000400",
+            "040200000800",
+            "040200001000",
+            "040200002000",
+            "040200004000",
+            "040200008000",
+            "040208000000",
+        }
+    ),
     # com.keeson.restonicBT-1.2.0-2026-10-02-queue-903926b6-20261002-058-002
     "restonic_a": frozenset(
         {

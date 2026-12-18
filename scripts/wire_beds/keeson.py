@@ -7,8 +7,9 @@ App evidence comes from these frozen reports and their corrections:
 - Enso Remote 2.3, Ergo Wellness 1.0.0, ErgoGuest 2.1.1, ErgoSportive 2.5.5,
   Gardaflex 1.0.7, Hugel 1.4.0, Okin Comfortbed II N 2.0.2.
 - JD Jingzao 3.0.6, JunaSleep 1.0.3, Adjustable Lite 1.0.2,
-  ComfortFurniture 2.3, Heal Every Night 1.0, OKIN-Seating 1.0.1,
-  Restonic BT 1.2.0, SIALIY 1.0, Simon Li 1.0.1.
+  Member's Mark Base Remote 1.0.9 (MMKDT remote), ComfortFurniture 2.3,
+  Heal Every Night 1.0, OKIN-Seating 1.0.1, Restonic BT 1.2.0, SIALIY 1.0,
+  Simon Li 1.0.1.
 - King Koil Bed 1.0, KONFURT 1.0, LUFFABENZPRO3 1.0, Movita AI-1000 1.1.0,
   Ormatek TechnoSmart 1.2.0, PowersBedding 1.1.0, Sherwood Bedding 1.0,
   Sleep Assist Pro 1.1.3, Smartrest 1.1.3, Soflier 1.2.3, SomosBeds 1.0.0,
@@ -256,6 +257,7 @@ class Keeson:
             "junasleep",
             "kingkoil",
             "konfurt",
+            "mmkdt",
             "symphony_sleep",
             "titan_enso",
         }:

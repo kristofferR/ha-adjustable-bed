@@ -62,6 +62,7 @@ _KEESON_NAMES: dict[str, str] = {
     "jd_jingzao": "JD Jingzao",
     "adjustable_lite": "Adjustable Lite (KSBT01C)",
     "adjustable_lite_ksbt03c": "Adjustable Lite (KSBT03C)",
+    "mmkdt": "Member's Mark MMKDT",
     "restonic_a": "Restonic BT remote A",
     "restonic_b": "Restonic BT remote B",
     "innova": "INNOVA",
@@ -540,6 +541,36 @@ def render_keeson_adjustable_lite() -> str:
         ((label, _word(word), _kframe(lite, word), remotes) for label, word, remotes in rows),
     )
     return _block(table, f"Status query: {_hex(keeson_codec.STATUS_QUERY)}, both remotes.")
+
+
+# The MMKDT remote's own glyphs for the presets it shows.
+_MMKDT_PRESET_KEYS = {"flat": "Flat bar", "zero_g": "ZERO G", "anti_snore": "zZZ"}
+
+
+def render_keeson_mmkdt() -> str:
+    mmkdt = keeson_profiles.MMKDT
+    rows = [
+        ("Back up", "Head up", _K.MOTOR_HEAD_UP),
+        ("Back down", "Head down", _K.MOTOR_HEAD_DOWN),
+        ("Legs up", "Foot up", _K.MOTOR_FEET_UP),
+        ("Legs down", "Foot down", _K.MOTOR_FEET_DOWN),
+        ("Head up", "Head reach", _K.MOTOR_TILT_UP),
+        ("Head down", "Head indent", _K.MOTOR_TILT_DOWN),
+        *(
+            (keeson_profiles.PRESET_NAMES[preset], _MMKDT_PRESET_KEYS[preset], word)
+            for preset, word in mmkdt.presets.items()
+        ),
+        *((f"Memory {slot}", "I" * slot, word) for slot, word in mmkdt.memory.items()),
+        ("Massage toggle", "All-zone massage", _K.MASSAGE_STEP),
+        ("Massage mode", "Massage timer", _K.MASSAGE_TIMER_STEP),
+        ("Massage foot toggle", "Foot massage", _K.MASSAGE_FOOT_UP),
+        ("Massage head toggle", "Head massage", _K.MASSAGE_HEAD_UP),
+    ]
+    table = _table(
+        ("Control", "Remote key", "Word", "Frame"),
+        ((label, key, _word(word), _kframe(mmkdt, word)) for label, key, word in rows),
+    )
+    return _block(table, f"Status query: {_hex(keeson_codec.STATUS_QUERY)}.")
 
 
 def render_keeson_restonic() -> str:
@@ -1199,6 +1230,7 @@ BLOCKS: list[Block] = [
     (GUIDE, "keeson-keys", render_keeson_keys),
     (GUIDE, "keeson-sino", render_keeson_sino),
     (GUIDE, "keeson-adjustable-lite", render_keeson_adjustable_lite),
+    (GUIDE, "keeson-mmkdt", render_keeson_mmkdt),
     (GUIDE, "keeson-restonic", render_keeson_restonic),
     (GUIDE, "keeson-innova", render_keeson_innova),
     (GUIDE, "keeson-okin-apps", render_keeson_okin_apps),

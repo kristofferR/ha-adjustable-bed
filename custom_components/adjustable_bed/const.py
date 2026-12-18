@@ -2535,6 +2535,9 @@ KEESON_VARIANT_PURPLE: Final = "purple"
 KEESON_VARIANT_KSBT04C: Final = "ksbt04c"
 KEESON_VARIANT_SLEEP_HARMONY: Final = "sleep_harmony"
 KEESON_VARIANT_ADJUSTABLE_LITE: Final = "adjustable_lite"
+# Member's Mark Base Remote's MMKDT remote style (com.sfd.mm) for KSBT03C boxes:
+# explicit, never auto-selected, since other apps' KSBT03C boxes have lumbar.
+KEESON_VARIANT_MMKDT: Final = "mmkdt"
 # Okin apps on the big-endian E5 frame (com.okin.simon / com.okin.healeverynight /
 # com.okin.minghua.R): explicit, never auto-selected.
 KEESON_VARIANT_SIMON_LI: Final = "simon_li"
@@ -2596,6 +2599,7 @@ KEESON_VARIANTS: Final = {
     KEESON_VARIANT_KSBT04C: "KSBT04C receiver",
     KEESON_VARIANT_SLEEP_HARMONY: "Sleep Harmony app",
     KEESON_VARIANT_ADJUSTABLE_LITE: "Adjustable Lite app",
+    KEESON_VARIANT_MMKDT: "Member's Mark app, MMKDT remote (KSBT03C, pillow tilt)",
     KEESON_VARIANT_SIMON_LI: "Simon Li app (chair / love seat / sofa)",
     KEESON_VARIANT_HEAL_EVERY_NIGHT: "Heal Every Night app",
     KEESON_VARIANT_OKIN_SEATING: "OKIN-Seating app",

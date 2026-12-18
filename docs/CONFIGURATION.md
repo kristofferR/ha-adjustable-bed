@@ -623,7 +623,7 @@ lists the remotes.
 | **OKIN 13 or 15 series control box** | OKIN 13 and 15 series |
 | **BetterLiving base (Sino)** | Dynasty, BetterLiving |
 | **Purple Smart Base (Premium / Premium Plus)** | Purple Smart Base |
-| An app, such as **Sleep Harmony app**, **INNOVA app** or **Restonic BT app, remote A** | Beds you control with that app. Apps that offer 2M, 3M and 4M screens take the screen from the motor count |
+| An app, such as **Sleep Harmony app**, **INNOVA app**, **Restonic BT app, remote A** or **Member's Mark app, MMKDT remote (KSBT03C, pillow tilt)** | Beds you control with that app. Apps that offer 2M, 3M and 4M screens take the screen from the motor count |
 
 ### Leggett & Platt Models
 
