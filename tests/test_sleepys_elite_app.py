@@ -34,9 +34,11 @@ from custom_components.adjustable_bed.const import (
     SLEEPYS_ELITE_SELECTORS,
 )
 from custom_components.adjustable_bed.controller_factory import create_controller
+from custom_components.adjustable_bed.controller_state import ControllerState
 from custom_components.adjustable_bed.detection import BED_TYPE_DISPLAY_NAMES
 from custom_components.adjustable_bed.setup_questions import setup_profile
-from tests.state_helpers import published
+from custom_components.adjustable_bed.state_keys import UNDER_BED_LIGHTS_ON
+from tests.state_helpers import published, state_writer
 
 FIXTURES = Path(__file__).parent / "fixtures"
 _ROUTE_FIXTURE = FIXTURES / "sleepys_elite_routes_v2.tsv"
@@ -100,12 +102,14 @@ def _tsv(path: Path) -> list[dict[str, str]]:
 
 def _controller(selector: str, *, connected: bool = False) -> SleepysEliteAppController:
     client = SimpleNamespace(is_connected=True, services=[]) if connected else None
+    state = ControllerState()
     coordinator = SimpleNamespace(
         address="AA:BB:CC:DD:EE:FF",
         cancel_command=asyncio.Event(),
         client=client,
         record_command_trace=MagicMock(),
-        handle_controller_state_updates=MagicMock(),
+        controller_state=state,
+        handle_controller_state_updates=MagicMock(side_effect=state_writer(state)),
         # These tests drive frames only; nothing follows a move.
         disable_angle_sensing=True,
     )
@@ -546,7 +550,7 @@ async def test_brightness_ui_zero_is_off_but_controller_zero_is_brightness() -> 
 
     with pytest.raises(ValueError, match="enabled under-bed lighting"):
         await controller.set_light_slider_value(0)
-    controller._app_fields["field_0x47"] = True
+    controller.forward_controller_state_updates(UNDER_BED_LIGHTS_ON(True))
     await controller.set_light_slider_value(0)
     off = controller._write_route.await_args.args[0]
     assert off.builder == "turnoffUnderbedLighting"
@@ -595,6 +599,27 @@ async def test_light_controls_follow_the_reported_palette_not_brightness(
     await controller.set_massage_intensity("all", 4)
     await controller.set_massage_timer_code(2)
     assert controller._write_route.await_count == 2
+
+
+@pytest.mark.parametrize("selector", ["BOX25", "BOX25_STAR"])
+async def test_home_assistant_on_enables_light_controls_until_the_bed_reports_off(
+    selector: str,
+) -> None:
+    controller = _controller(selector, connected=True)
+    controller._write_route = AsyncMock()
+    characteristic = SimpleNamespace(uuid="6E400003-B5A3-F393-E0A9-E50E24DCCA9E")
+    controller._notify_characteristic = characteristic
+
+    await controller.lights_on()
+    await controller.set_light_color_code(7)
+    assert controller._write_route.await_args.args[0].builder == "changeLightColorLevel"
+
+    # A report after the On still decides, as it does in the app.
+    controller._handle_notification(
+        characteristic, bytearray.fromhex("a50b0000025804050600000000000010")
+    )
+    with pytest.raises(ValueError, match="enabled under-bed lighting"):
+        await controller.set_light_color_code(7)
 
 
 @pytest.mark.parametrize(("level", "wire_level"), [(0, 0), (1, 2), (7, 8)])
@@ -668,7 +693,7 @@ async def test_box25_dynamic_end_values_match_canonical_frames(
     controller = _controller("BOX25", connected=True)
     controller._write_route = AsyncMock()
     controller._app_fields["field_0x13"] = 1
-    controller._app_fields["field_0x47"] = True
+    controller.forward_controller_state_updates(UNDER_BED_LIGHTS_ON(True))
     operation = getattr(controller, operation_name)
     clock = _VirtualClock()
     with (
