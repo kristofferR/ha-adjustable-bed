@@ -725,6 +725,28 @@ async def test_bluez_read_echo_is_not_fed_twice() -> None:
     await target.bed.stop_notify()
 
 
+async def test_distinct_notification_during_read_is_kept() -> None:
+    """A different continuation notified during a read is fed before the read."""
+    target = Processor(restricted=True)
+    parts = list(p.frames(b'{"FSPVersion":"6.1.56"}', 8))
+    assert len(parts) >= 3
+
+    async def read(char):
+        if char.uuid == p.HELLO_UUID:
+            frame = parts.pop(0)
+            if len(parts) == 1 and (receive := target.receivers.get(char.uuid)):
+                # The middle frame arrives by notification; the read returns the last.
+                receive(char, bytearray(frame))
+                return parts.pop(0)
+            return frame
+        return b"1.0"
+
+    target.client.read_gatt_char.side_effect = read
+    await target.bed.start_notify()
+    assert not parts
+    await target.bed.stop_notify()
+
+
 async def test_old_callbacks_are_ignored_after_disconnect() -> None:
     target = Processor()
     await target.bed.start_notify()

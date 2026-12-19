@@ -184,9 +184,10 @@ class SleeptrackerController(BedController):
         self._pending: dict[str, asyncio.Future[bytes]] = {}
         self._buffers: dict[str, p.Reassembler] = {}
         self._reads: dict[str, asyncio.Task[None]] = {}
-        # Channels with a continuation read in flight. BlueZ reports a read's
-        # value as a notification too, so that copy must not be fed twice.
-        self._reading: set[str] = set()
+        # Non-start notifications held while a continuation read is in flight on
+        # their channel. BlueZ reports a read's value as a notification too; the
+        # read result decides which held frames are that echo and which are new.
+        self._reading: dict[str, list[bytes]] = {}
         self._state: dict[str, p.Json] = {}
         self._wave_settings = wave_settings or SleeptrackerWaveSettings()
         self._advertisement_metadata = p.manufacturer_metadata(
@@ -345,13 +346,18 @@ class SleeptrackerController(BedController):
             if generation != self._generation:
                 return
             client = self._current()
-            self._reading.add(uuid)
+            self._reading[uuid] = []
             try:
-                data = await client.read_gatt_char(self._characteristics[uuid])
+                data = bytes(await client.read_gatt_char(self._characteristics[uuid]))
             finally:
-                self._reading.discard(uuid)
+                held = self._reading.pop(uuid, [])
         if generation == self._generation and self.client is client and client.is_connected:
-            self._accept(uuid, bytes(data))
+            # Feed distinct held notifications in arrival order, then the read
+            # value once; a held copy equal to the read value is the echo.
+            for frame in held:
+                if frame != data:
+                    self._accept(uuid, frame)
+            self._accept(uuid, data)
 
     async def _continue_read(self, uuid: str, generation: int) -> None:
         try:
@@ -452,13 +458,14 @@ class SleeptrackerController(BedController):
                         and client.is_connected
                     ):
                         # On BlueZ a continuation read also arrives here as a
-                        # value change; the read result feeds it. A reply's
+                        # value change. Hold it for _read to reconcile. A reply's
                         # first frame (start bit) is always a real notification.
                         if (
-                            channel in self._reading
+                            (held := self._reading.get(channel)) is not None
                             and len(data) >= 2
                             and not int.from_bytes(data[:2], "little") & 0x8000
                         ):
+                            held.append(bytes(data))
                             return
                         self._accept(channel, bytes(data))
 
