@@ -706,6 +706,25 @@ async def test_read_continuation_uses_same_channel() -> None:
     await target.bed.stop_notify()
 
 
+async def test_bluez_read_echo_is_not_fed_twice() -> None:
+    """BlueZ reports a read's value as a notification too; feed it once."""
+    target = Processor(restricted=True)
+    parts = list(p.frames(b'{"FSPVersion":"6.1.56"}', 10))
+
+    async def read(char):
+        if char.uuid == p.HELLO_UUID:
+            frame = parts.pop(0)
+            if (receive := target.receivers.get(char.uuid)) is not None:
+                receive(char, bytearray(frame))
+            return frame
+        return b"1.0"
+
+    target.client.read_gatt_char.side_effect = read
+    await target.bed.start_notify()
+    assert not parts
+    await target.bed.stop_notify()
+
+
 async def test_old_callbacks_are_ignored_after_disconnect() -> None:
     target = Processor()
     await target.bed.start_notify()

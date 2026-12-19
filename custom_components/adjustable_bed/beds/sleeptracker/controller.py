@@ -184,6 +184,9 @@ class SleeptrackerController(BedController):
         self._pending: dict[str, asyncio.Future[bytes]] = {}
         self._buffers: dict[str, p.Reassembler] = {}
         self._reads: dict[str, asyncio.Task[None]] = {}
+        # Channels with a continuation read in flight. BlueZ reports a read's
+        # value as a notification too, so that copy must not be fed twice.
+        self._reading: set[str] = set()
         self._state: dict[str, p.Json] = {}
         self._wave_settings = wave_settings or SleeptrackerWaveSettings()
         self._advertisement_metadata = p.manufacturer_metadata(
@@ -342,7 +345,11 @@ class SleeptrackerController(BedController):
             if generation != self._generation:
                 return
             client = self._current()
-            data = await client.read_gatt_char(self._characteristics[uuid])
+            self._reading.add(uuid)
+            try:
+                data = await client.read_gatt_char(self._characteristics[uuid])
+            finally:
+                self._reading.discard(uuid)
         if generation == self._generation and self.client is client and client.is_connected:
             self._accept(uuid, bytes(data))
 
@@ -444,6 +451,15 @@ class SleeptrackerController(BedController):
                         and self.client is client
                         and client.is_connected
                     ):
+                        # On BlueZ a continuation read also arrives here as a
+                        # value change; the read result feeds it. A reply's
+                        # first frame (start bit) is always a real notification.
+                        if (
+                            channel in self._reading
+                            and len(data) >= 2
+                            and not int.from_bytes(data[:2], "little") & 0x8000
+                        ):
+                            return
                         self._accept(channel, bytes(data))
 
                 if "notify" in char.properties or "indicate" in char.properties:
