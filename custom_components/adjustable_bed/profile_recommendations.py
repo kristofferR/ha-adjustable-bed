@@ -81,6 +81,7 @@ from .const import (
     BED_TYPE_SUTA_KING_KOIL,
     BED_TYPE_TRUEMOTION,
     BED_TYPE_VISPRING,
+    BED_TYPE_XPBASE,
     BED_TYPE_YAMADA,
     CONF_BED_TYPE,
     CONF_PROTOCOL_VARIANT,
@@ -145,6 +146,7 @@ _GMMOTOR_APP_HINTS: Final = frozenset(
 _APP_HINTS: Final = _GMMOTOR_APP_HINTS | {
     "ar_connect",
     BED_TYPE_NORDIC_ERGO,
+    BED_TYPE_XPBASE,
     BED_TYPE_POSH_LAVISH,
     "softide",
     "ergosportive",
@@ -414,7 +416,7 @@ def recommend_profile(
         and signal not in (
             "name:mlily_app_candidate", "name:hjbed_app_candidate", "name:goodvibe_app_candidate", "name:galaxy_app_candidate",
             "name:bobpowerbase_app_candidate", "name:flexx_motion_app_candidate", "name:dreamsense_app_candidate", "name:likimio_app_candidate", "name:muuegm_app_candidate", "name:super_colchones_app_candidate", "name:thrivesleep_app_candidate",
-            "name:nordic_ergo_app_candidate", "name:gmmotors_302_app_candidate",
+            "name:nordic_ergo_app_candidate", "name:xpbase_app_candidate", "name:gmmotors_302_app_candidate",
             "name:eshine_okin_app_candidate", "name:richmat_classic_app_candidate",
             "name:sleeptime_app_candidate", "hint:sleeptone_app_candidate", "name:resident_app_candidate", "name:mline_app_candidate", "name:yamada_app_candidate",
             "name:n32_app_candidate", "name:betterliving2_app_candidate", "name:okimiki_app_candidate",

@@ -1,6 +1,7 @@
 """Independent literals for each Ativitá family app."""
 
 import json
+from dataclasses import replace
 from datetime import datetime
 from pathlib import Path
 
@@ -17,6 +18,10 @@ COUNTS = {
     "nippon_brasil": (217, 85),
     "probel_controle": (229, 82),
     "kenko_patto_relax": (202, 57),
+    "fisiosonno": (145, 77),
+    "bell_arte": (219, 83),
+    "takeda_colchoes": (184, 98),
+    "relaxmag_infinity": (263, 92),
 }
 VECTORS = {
     name: json.loads((Path(__file__).parent / "fixtures" / f"{name}_vectors.json").read_text())
@@ -47,6 +52,10 @@ def encode(profile: str, args: list) -> tuple[bytes, ...]:
             return app.routine_frames(
                 app.Routine(heat=heat, audio=(channel, intensity, minutes)), set()
             )
+        case ["scene_overlay", key, heat, channel, intensity, minutes]:
+            # A synthetic cache input to the builder, never a selectable routine.
+            card = replace(app.ROUTINES[key], heat=heat, audio=(channel, intensity, minutes))
+            return app.routine_frames(card, set())
         case ["synthetic_stop"]:
             # The isolated builder can append audio off. The live stop resets audio first.
             return (*app.STOP_ROUTINE, wire.setting("WV", 0))
@@ -59,7 +68,9 @@ def encode(profile: str, args: list) -> tuple[bytes, ...]:
                 )
             else:
                 card = app.ROUTINES[key]
-            return app.routine_frames(card, set(hidden))
+            return app.routine_frames(
+                card, set(hidden), independent_mode=app.PROFILES[profile].independent_routine_mode
+            )
         case [key, n]:
             return (wire.setting(key, n),)
         case _:
@@ -112,5 +123,26 @@ def test_notifications(profile: str) -> None:
         status = app.PROFILES[profile].new_status()
         for message in messages:
             status.receive(message.encode("latin1"))
+        if not expected:
+            assert status == app.PROFILES[profile].new_status(), messages
+            continue
         actual = observed(status)
         assert {k: actual[k] for k in expected} == expected, messages
+
+
+@pytest.mark.parametrize(
+    ("value", "channel"),
+    [
+        (b"0", 1),
+        (b"\t-0Xf!", -15),
+        (b"\xa0+0x10", 16),
+        (b"\t0x", None),
+        (b"\xa0-0Xz", None),
+        (b"\x1c1", None),
+        (b"\x1f1", None),
+    ],
+)
+def test_numeric_prefix_obeys_one_byte_whitespace_and_radix(value, channel):
+    status = wire.Status()
+    status.receive(b"I" + value)
+    assert status.values["I"] == channel
