@@ -3202,7 +3202,7 @@ async def _capture(
                     up=recipe.lease_up,
                     pulse=recipe.pulse_lease,
                 )
-                if recipe.renew:
+                if recipe.renew and leases:
                     duration, renewal = recipe.renew
                     for call in leases.values():
                         call.update(duration_ms=duration, renew_after_ms=renewal)

@@ -533,6 +533,7 @@ from .profiles.smart_base import NAME as SMART_BASE_NAME
 from .profiles.smart_sleep import advertisement as smart_sleep_advertisement
 from .profiles.smartlife import MOBILE_APPS as SMARTLIFE_APPS
 from .profiles.sophie import accepts_name as accepts_sophie_name
+from .profiles.vibrasonic import matches as vibrasonic_matches
 from .profiles.vivasleep import accepts_name as vivasleep_accepts_name
 from .profiles.vmatbasic import manufacturer_payload_matches
 from .profiles.zero_g import PREFIXES as ZERO_G_PREFIXES
@@ -1978,11 +1979,8 @@ def _detect_with_first_pass(
     service_data = getattr(service_info, "service_data", None) or {}
     if first.service("bryte") and bryte_identity(service_data):
         return DetectionResult("bryte", 0.99, ["service_data:bryte_balance"])
-    if first.service(BED_TYPE_VIBRASONIC):
-        from .profiles.vibrasonic import matches
-
-        if matches(service_info):
-            return DetectionResult(BED_TYPE_VIBRASONIC, 0.99, ["uuid:vibrasonic", "name:vibrasonic"])
+    if first.service(BED_TYPE_VIBRASONIC) and vibrasonic_matches(service_info):
+        return DetectionResult(BED_TYPE_VIBRASONIC, 0.99, ["uuid:vibrasonic", "name:vibrasonic"])
     if first.service(BED_TYPE_ADAPTIQ):
         return DetectionResult(BED_TYPE_ADAPTIQ, 1.0, ["service:adaptiq"])
     if first.name(BED_TYPE_INTEX):
