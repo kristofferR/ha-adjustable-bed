@@ -261,6 +261,7 @@ from .const import (
     BED_TYPE_VIBRA_SONIC,
     BED_TYPE_VIBRADORM,
     BED_TYPE_VIBRADORM_APP,
+    BED_TYPE_VIBRASONIC,
     BED_TYPE_VINDO,
     BED_TYPE_VISPRING,
     BED_TYPE_VIVASLEEP,
@@ -5704,6 +5705,13 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
     ),
     BED_TYPE_BEYOND_SLEEP: _beyond_sleep_profile(BED_TYPE_BEYOND_SLEEP),
     BED_TYPE_VIBRA_SONIC: _beyond_sleep_profile(BED_TYPE_VIBRA_SONIC),
+    BED_TYPE_VIBRASONIC: SetupProfile(owns={
+        CONF_MOTOR_COUNT: 2,
+        CONF_HAS_MASSAGE: True,
+        CONF_DISABLE_ANGLE_SENSING: True,
+        CONF_MOTOR_PULSE_COUNT: 1,
+        CONF_MOTOR_PULSE_DELAY_MS: SET_BY_PROFILE,
+    }),
     BED_TYPE_COMFORTBASE: _asking(
         BED_TYPE_COMFORTBASE,
         questions=(Question(CONF_PROTOCOL_VARIANT, _routes(BED_TYPE_COMFORTBASE)),),

@@ -3203,10 +3203,11 @@ async def _capture(
                     up=recipe.lease_up,
                     pulse=recipe.pulse_lease,
                 )
-                if recipe.renew:
+                if recipe.renew and leases:
                     duration, renewal = recipe.renew
                     for call in leases.values():
                         call.update(duration_ms=duration, renew_after_ms=renewal)
+                    leases["lease:expire"]["end_after_ms"] = duration + renewal
                 if recipe.stop_ms is not None:
                     leases["lease:stop"]["end_after_ms"] = recipe.stop_ms
                 setup_calls = {}

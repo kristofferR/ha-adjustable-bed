@@ -9218,6 +9218,9 @@
       "ergobq_hardware_version": {
         "name": "Hardware version"
       },
+      "vibrasonic_firmware_version": {
+        "name": "Firmware version"
+      },
       "ergobq_firmware_version": {
         "name": "Firmware version"
       },
@@ -19922,6 +19925,9 @@
     },
     "beyond_sleep_receiver": {
       "message": "Confirm the Bluetooth device you selected in Beyond Sleep in Reconfigure."
+    },
+    "vibrasonic_receiver": {
+      "message": "Choose the audio controller whose Bluetooth name starts with VibraSonic. Check that it is awake, in range and offers the expected Bluetooth service and write channel."
     },
     "beyond_sleep_gatt": {
       "message": "This Bluetooth device lacks the required Beyond Sleep services, write-without-response characteristic, or notification channel."

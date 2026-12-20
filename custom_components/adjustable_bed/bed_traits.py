@@ -225,6 +225,7 @@ from .const import (
     BED_TYPE_VIBRA_SONIC,
     BED_TYPE_VIBRADORM,
     BED_TYPE_VIBRADORM_APP,
+    BED_TYPE_VIBRASONIC,
     BED_TYPE_VINDO,
     BED_TYPE_VISPRING,
     BED_TYPE_VIVASLEEP,
@@ -507,6 +508,10 @@ _BED_TRAITS: Final[dict[str, BedTraits]] = {
     BED_TYPE_BEYOND_SLEEP: replace(
         _NO_ANGLES_SCOPED, owns_device_info_reads=True, session_bound_stop=True,
         single_address_native_both=False, connection_timeout=5,
+    ),
+    BED_TYPE_VIBRASONIC: replace(
+        _NO_ANGLES_SCOPED, owns_device_info_reads=True, cancellation_only_stop=True,
+        single_address_native_both=False, allow_position_estimates=False, connection_timeout=10,
     ),
     BED_TYPE_VIBRA_SONIC: replace(
         _NO_ANGLES_SCOPED, owns_device_info_reads=True, cancellation_only_stop=True,

@@ -43,7 +43,7 @@ app. Every guide follows the [bed guide format](BED_GUIDE_FORMAT.md).
 | [BANVILLE SMART CONTROL](beds/banville.md) | SmartBed and SmartBedD receivers, with two through five motors | |
 | [BedJet PowerLayer](beds/bedjet-powerlayer.md) | The BedJet PowerLayer adjustable frame | |
 | [BERUN](beds/berun.md) | BERUN versions 6–9 | Shared |
-| [Beyond Sleep](beds/beyond-sleep.md) | Beyond Sleep adjustable base and Vibra Sonic mattress | |
+| [Beyond Sleep](beds/beyond-sleep.md) | Beyond Sleep adjustable base and Vibra Sonic mattress, [vibrasonic](beds/beyond-sleep.md#vibrasonic-app) audio and vibration | Shared |
 | [Bryte Balance](beds/bryte.md) | Mattress firmness, motion timelines and wake settings | |
 | [Casper Base](beds/casper-base.md) | The Casper Base app, sleep sensors and remote finder | |
 | [CHEERS Smart Bed](beds/cheers-smart-bed.md) | CHEERS Smart Bed and 5-Star Mattress storage beds | Shared |

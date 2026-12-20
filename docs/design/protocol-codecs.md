@@ -20,6 +20,13 @@ vendor. Bed types that send identical bytes stay separate bed types so existing
 entries keep their identities; the wire snapshot (`tests/test_wire_snapshot.py`)
 captures every route's writes and shows the equality.
 
+The [vibrasonic app](../beds/beyond-sleep.md#vibrasonic-app) shares the
+Vibra Sonic encoder with Beyond Sleep. All fourteen key frames match. The
+version request uses a separate length and command envelope with the same
+additive checksum as `richmat.frame`. Its reply parser lives in the Vibra Sonic
+codec. Selection, press durations and the optional version channel belong to
+the vibrasonic profile and controller.
+
 Bryte Balance uses a separate codec. Its channel request, operation query
 and reachability query fail byte comparison with Active Sleep's length and
 XOR, AI Bed Adaptive's encrypted CRC format and SleepIQ's weighted checksum.

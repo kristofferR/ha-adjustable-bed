@@ -87,7 +87,7 @@ async function withKeyboard(run: () => Promise<void> | void) {
   }
 }
 
-test.each(["keyboard", "pointer"])("a real massage tile leases and releases by %s without Stop", async (input) => {
+test.each(["keyboard", "pointerup", "pointercancel"])("a real massage tile leases and releases by %s without Stop", async (input) => {
   await withKeyboard(async () => {
     const f = fixture();
     const id = "button.vibra_intensity_up";
@@ -124,7 +124,7 @@ test.each(["keyboard", "pointer"])("a real massage tile leases and releases by %
         const down = pointer("pointerdown");
         Object.defineProperty(down, "currentTarget", { value: { setPointerCapture() {} } });
         handler(button, "pointerdown")(down);
-        handler(button, "pointerup")(pointer("pointerup"));
+        handler(button, input)(pointer(input));
       }
       expect(f.calls).toEqual([
         { domain: "adjustable_bed", service: "hold_control", data: {
@@ -134,6 +134,7 @@ test.each(["keyboard", "pointer"])("a real massage tile leases and releases by %
         { domain: "adjustable_bed", service: "stop_all", data: {
           device_id: "mattress", hold_owner: f.calls[0].data.hold_owner,
           hold_generation: f.calls[0].data.hold_generation,
+          ...(input === "pointercancel" ? { hold_cancelled: true } : {}),
         } },
       ]);
     } finally {

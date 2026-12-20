@@ -361,6 +361,7 @@ from .const import (
     BED_TYPE_TSI_RFP,
     BED_TYPE_VIBRADORM,
     BED_TYPE_VIBRADORM_APP,
+    BED_TYPE_VIBRASONIC,
     BED_TYPE_VINDO,
     BED_TYPE_VISPRING,
     BED_TYPE_VIVASLEEP,
@@ -499,6 +500,7 @@ from .const import (
     SOLACE_VARIANT_SLEEP_SOPHIE,
     SOLACE_VARIANT_SOPHIE,
     SOLACE_VARIANT_WOOSA,
+    SONIC_RECEIVER_TYPES,
     STARCODE_APP_CONNECTION_TIMEOUT_SECONDS,
     STAREEP_APP_PROFILE_106,
     STRICT_IFLEX_RECEIVER_TYPES,
@@ -3595,7 +3597,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
         if staged is not None and _is_sialiy(staged):
             return True
         if staged is not None and staged.get(CONF_BED_TYPE) in (
-            BED_TYPE_AMBIENT, BED_TYPE_BANVILLE, *VERIFIED_A8RM_APPS, *BEYOND_SLEEP_BED_TYPES,
+            BED_TYPE_AMBIENT, BED_TYPE_BANVILLE, *VERIFIED_A8RM_APPS, *SONIC_RECEIVER_TYPES,
             BED_TYPE_BEYOSA, BED_TYPE_CALMA, BED_TYPE_DORSAL,
             BED_TYPE_QMS_TRIMIX, BED_TYPE_ADJUSTABLE_LIFT_BED, BED_TYPE_COMFORTBASE_ORE, BED_TYPE_DANDY_HOME,
             BED_TYPE_DAUPHIN, BED_TYPE_DUNLOPILLO_OFFLINE,
@@ -3621,6 +3623,11 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             from .bluetooth_transport import async_last_advertised_local_name
 
             select_receiver(client, data, async_last_advertised_local_name(self.hass, data[CONF_ADDRESS]))
+            return
+        if data.get(CONF_BED_TYPE) == BED_TYPE_VIBRASONIC:
+            from .beds.vibrasonic import select_receiver
+
+            select_receiver(self.hass, client, data[CONF_ADDRESS])
             return
         if data.get(CONF_BED_TYPE) in BEYOND_SLEEP_BED_TYPES:
             from .beds.beyond_sleep import select_receiver
@@ -3774,6 +3781,9 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
         if data.get(CONF_BED_TYPE) == BED_TYPE_AEROFLEX_BED:
             await async_import_modules(self.hass, "beds.richmat.aeroflex")
             return
+        if data.get(CONF_BED_TYPE) == BED_TYPE_VIBRASONIC:
+            await async_import_modules(self.hass, "beds.vibrasonic")
+            return
         if data.get(CONF_BED_TYPE) in BEYOND_SLEEP_BED_TYPES:
             await async_import_modules(self.hass, "beds.beyond_sleep")
             return
@@ -3844,7 +3854,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
         if self._pending_entry is None or (
             self._migration is None
             and self._pending_entry.get(CONF_BED_TYPE) not in (
-                BED_TYPE_AEROFLEX_BED, BED_TYPE_BEYOSA, *BEYOND_SLEEP_BED_TYPES, BED_TYPE_MLILY_CLASSIC, BED_TYPE_ZINUS,
+                BED_TYPE_AEROFLEX_BED, BED_TYPE_BEYOSA, *SONIC_RECEIVER_TYPES, BED_TYPE_MLILY_CLASSIC, BED_TYPE_ZINUS,
                 BED_TYPE_OKIN_REMOTE_BTS, *_ROLE_CHECK_TYPES, *OKIN_LEGACY_REMOTE_BED_TYPES,
             )
             and not _is_dr_oz(self._pending_entry)
@@ -8432,7 +8442,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
         ):
             self._operation = None
             return await self._finish_with_verify(data, title)
-        if bed_type in (*BEYOND_SLEEP_BED_TYPES, BED_TYPE_HARLEQUIN) and data is not self._pending_entry:
+        if bed_type in (*SONIC_RECEIVER_TYPES, BED_TYPE_HARLEQUIN) and data is not self._pending_entry:
             self._operation = None
             return await self._finish_with_verify(data, title)
         if bed_type == BED_TYPE_STAREEP:
@@ -8709,7 +8719,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             and entry_data.get(CONF_PROTOCOL_VARIANT) != OCTO_VARIANT_STAR2
         ) or entry_data.get(CONF_PROTOCOL_VARIANT) == DORSAL_ROOMI_S655_PLUS or (
             entry_data.get(CONF_BED_TYPE) in (
-                *VERIFIED_A8RM_APPS, *BEYOND_SLEEP_BED_TYPES, BED_TYPE_QMS_TRIMIX,
+                *VERIFIED_A8RM_APPS, *SONIC_RECEIVER_TYPES, BED_TYPE_QMS_TRIMIX,
                 BED_TYPE_AMINACH_CONTROL, BED_TYPE_BANVILLE, BED_TYPE_BEYOSA,
                 BED_TYPE_DEWERT_SMART_REMOTE, BED_TYPE_LOWRIDER, BED_TYPE_LUNA, BED_TYPE_AI_MATTRESS, BED_TYPE_SENSAI,
                 BED_TYPE_COMFORTBASE_ORE, BED_TYPE_DAUPHIN, BED_TYPE_DUROFLEX_WAVE, BED_TYPE_NEOMOTION, BED_TYPE_AVANTI_MOTION,
@@ -9136,7 +9146,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                 and report.axis_verified_receiver is None
             )
             or (
-                self._pending_entry.get(CONF_BED_TYPE) in BEYOND_SLEEP_BED_TYPES
+                self._pending_entry.get(CONF_BED_TYPE) in SONIC_RECEIVER_TYPES
                 and not report.beyond_sleep_receiver_valid
             )
             or (
@@ -10136,7 +10146,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                                 BED_TYPE_AEROFLEX, BED_TYPE_AMINACH_CONTROL, BED_TYPE_AXIS, BED_TYPE_SOFTIDE_335,
                                 "topcare", BED_TYPE_QMS_TRIMIX, BED_TYPE_ADJUSTABLE_LIFT_BED,
                                 BED_TYPE_AMBIENT, BED_TYPE_ATLAS_LIFT, BED_TYPE_BANVILLE, BED_TYPE_CALMA,
-                                *VERIFIED_A8RM_APPS, *BEYOND_SLEEP_BED_TYPES, BED_TYPE_BEYOSA,
+                                *VERIFIED_A8RM_APPS, *SONIC_RECEIVER_TYPES, BED_TYPE_BEYOSA,
                                 BED_TYPE_COMFORT_BED,
                                 BED_TYPE_DEWERT_SMART_REMOTE,
                                 BED_TYPE_COMFORTBASE_ORE, BED_TYPE_DANDY_HOME, BED_TYPE_DAUPHIN,
@@ -10978,7 +10988,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                         return report
                     if migration_check is not None:
                         migration_check(client)
-                        if bed_type in BEYOND_SLEEP_BED_TYPES:
+                        if bed_type in SONIC_RECEIVER_TYPES:
                             report.beyond_sleep_receiver_valid = True
                             report.service_count = len(list(client.services))
                             report.writable_count = 1
@@ -12281,7 +12291,10 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             or (bed_type == BED_TYPE_MORPHEUS and not report.morpheus_receiver_valid)
             or (bed_type == BED_TYPE_SLEEPTONE and report.sleeptone_gatt_valid is None)
             or (bed_type == BED_TYPE_ADJUSTABLE_LIFT_BED and (result is None or not result.succeeded))
-            or (bed_type in BEYOND_SLEEP_BED_TYPES and not report.beyond_sleep_receiver_valid)
+            or (
+                bed_type in SONIC_RECEIVER_TYPES
+                and (result is None or not result.succeeded or not report.beyond_sleep_receiver_valid)
+            )
             or flexx_link_unverified
             or stareep_unverified
             or zinus_unverified

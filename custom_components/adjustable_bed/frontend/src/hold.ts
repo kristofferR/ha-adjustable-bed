@@ -875,7 +875,7 @@ export class MotorHold {
       stopEntityId: this._stop ?? undefined,
     };
     if (started && hasMetadata) {
-      if (cancelled && releaseTarget.releaseButton) this._release(releaseTarget, true);
+      if (cancelled && (releaseTarget.lease || releaseTarget.releaseButton)) this._release(releaseTarget, true);
       else this._scheduleRelease();
     }
     this._reset();
