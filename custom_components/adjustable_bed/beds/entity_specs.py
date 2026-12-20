@@ -114,6 +114,8 @@ class ControllerNumberSpec:
     native_unit_of_measurement: str | None = None
     cancel_running: bool = field(default=True, kw_only=True)
     scheduler_resource: str | None = field(default=None, kw_only=True)
+    # Reject a queued value if the selected destination or its scale changed.
+    target_identity: object = field(default=None, kw_only=True)
     assumed_state: bool = field(default=False, kw_only=True)
     card: CardPlacement = field(default=CARD_UTILITY, kw_only=True)
     entity_category: EntityCategory | None = field(default=None, kw_only=True)
@@ -277,6 +279,8 @@ class ControllerHoldSpec:
     release_delay_ms: int = 0
     release_button_key: str | None = None
     tap_before_hold: bool = field(default=False, kw_only=True)
+    # A direct press runs until STOP. Assistive clicks need a bounded hold.
+    press_latches: bool = field(default=False, kw_only=True)
 
     def __post_init__(self) -> None:
         _validate_hold_metadata(self.control, self.start_delay_ms, self.release_delay_ms)
