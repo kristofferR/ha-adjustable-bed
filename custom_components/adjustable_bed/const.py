@@ -511,6 +511,7 @@ BED_TYPE_ONLYSNORE: Final = "onlysnore"
 BED_TYPE_AEROFLEX: Final = "aeroflex"
 CONF_AEROFLEX_CONFIRMED_ADDRESS: Final = "aeroflex_confirmed_address"
 BED_TYPE_SMARTLIFE: Final = "smartlife"
+BED_TYPE_AIRELOOM_ADAPT: Final = "aireloom_adapt"
 BED_TYPE_INTEX: Final = "intex"
 BED_TYPE_SMART_ZONE_BED: Final = "smart_zone_bed"
 BED_TYPE_TSI_RFP: Final = "tsi_rfp"
@@ -1157,6 +1158,7 @@ SUPPORTED_BED_TYPES: Final = [
     BED_TYPE_ONLYSNORE,
     BED_TYPE_AEROFLEX,
     BED_TYPE_SMARTLIFE,
+    BED_TYPE_AIRELOOM_ADAPT,
     BED_TYPE_INTEX,
     BED_TYPE_SMART_ZONE_BED,
     BED_TYPE_TSI_RFP,
@@ -1582,6 +1584,7 @@ OFFLINE_CAPABILITY_SAFE_BED_TYPES: Final = frozenset(
         BED_TYPE_ESHINE,
         # Fixed pump controls; pressure is live-link state only.
         BED_TYPE_ADAPTIQ,
+        BED_TYPE_AIRELOOM_ADAPT,
         BED_TYPE_LOGICDATA_AIR_PUMP,
         # The constructor refuses offline UART catalogs whose nonpositive C
         # can gain controls from live manufacturer classification.

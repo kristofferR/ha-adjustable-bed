@@ -961,3 +961,20 @@ packed clock frames with a modulo-255 complement over the entire message.
 `codec/intex.py` covers those frames and the notification stream.
 `profiles/intex.py` keeps the three name-selected key maps and timing.
 See [INTEX Air Mattress Remote](../beds/intex.md) and `tests/intex_vectors.py`.
+
+## Aireloom Adapt / React mattress codec
+
+The [mattress codec](../../custom_components/adjustable_bed/codec/aireloom_adapt.py)
+separates three envelopes. Serial places a little-endian sum before the opcode,
+the chamber message sums twelve already mapped big-endian words, and the clock
+sums four little-endian seconds bytes. The existing iCtrl and FF codecs put
+a different checksum at the end. Aidi and Taly also place their sums after
+the body, and the SmartLife clock uses text. None reproduced the full set of
+45 examples. The history request is a separate two-byte write.
+
+The [profile](../../custom_components/adjustable_bed/profiles/aireloom_adapt.py)
+owns the layout, time and pressure limits, calibration inputs and eligibility.
+The [controller](../../custom_components/adjustable_bed/beds/aireloom_adapt/controller.py)
+coordinates multipart replies, the supervised test and verification of a saved
+download before erasure. The [Aireloom Remote base](../beds/okin-nframe.md#aireloom-remote)
+keeps its independent controls.

@@ -27,6 +27,7 @@ from custom_components.adjustable_bed.discovery_hints._hints import (
     NameHint,
     ServiceHint,
 )
+from custom_components.adjustable_bed.discovery_hints.aireloom_adapt import MattressService
 from custom_components.adjustable_bed.profile_recommendations import recommend_profile
 from custom_components.adjustable_bed.profiles.richmat_mh_apps import SURFACE_IDS
 from scripts import generate_bluetooth_matchers as generator
@@ -65,6 +66,8 @@ def _gate() -> IntegrationMatcher:
 def _advertisements(hint: Hint) -> list[MagicMock]:
     """Advertisements that each carry exactly one of the hint's signals."""
     match hint:
+        case MattressService():
+            return []  # Masked UUIDs can only be recognized in the device picker.
         case ServiceHint():
             return [_info(service_uuids=(hint.uuid,))]
         case ManufacturerHint():
