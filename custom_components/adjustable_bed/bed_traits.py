@@ -21,6 +21,7 @@ from .const import (
     BED_TYPE_ADJUSTABLE_LUMBAR,
     BED_TYPE_ADJUSTAMATTRESS,
     BED_TYPE_AEROFLEX_BED,
+    BED_TYPE_AI_MATTRESS,
     BED_TYPE_ALYA,
     BED_TYPE_AMADA,
     BED_TYPE_AMBIENT,
@@ -894,6 +895,10 @@ _BED_TRAITS: Final[dict[str, BedTraits]] = {
     BED_TYPE_DEWERT_SMART_REMOTE: replace(
         _NO_ANGLES_SCOPED, owns_device_info_reads=True, single_address_native_both=False,
         session_bound_stop=True, scoped_hold_release=True, allow_position_estimates=False,
+    ),
+    BED_TYPE_AI_MATTRESS: replace(
+        _NO_ANGLES_SCOPED, owns_device_info_reads=True, single_address_native_both=False,
+        cancellation_only_stop=True, allow_position_estimates=False, persistent_connection=True,
     ),
     BED_TYPE_SENSAI: replace(
         _NO_ANGLES_SCOPED, owns_device_info_reads=True, single_address_native_both=False,

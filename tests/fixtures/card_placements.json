@@ -6415,6 +6415,9 @@
   "card_section": "motors",
   "card_motor": "back"
  },
+ "number:mattress_left_flat_timer": {
+  "card_section": "utility"
+ },
  "number:maxprime_lamp_seconds": {
   "card_section": "lighting"
  },
@@ -8710,6 +8713,36 @@
   "card_role": "timer"
  },
  "sensor:massage_timer_mode": {
+  "card_section": "hidden"
+ },
+ "sensor:mattress_left_1_schedule": {
+  "card_section": "hidden"
+ },
+ "sensor:mattress_left_2_schedule": {
+  "card_section": "hidden"
+ },
+ "sensor:mattress_left_air_remaining": {
+  "card_section": "hidden"
+ },
+ "sensor:mattress_left_flat_remaining": {
+  "card_section": "hidden"
+ },
+ "sensor:mattress_quality": {
+  "card_section": "hidden"
+ },
+ "sensor:mattress_restore_result": {
+  "card_section": "hidden"
+ },
+ "sensor:mattress_right_1_schedule": {
+  "card_section": "hidden"
+ },
+ "sensor:mattress_right_2_schedule": {
+  "card_section": "hidden"
+ },
+ "sensor:mattress_right_air_remaining": {
+  "card_section": "hidden"
+ },
+ "sensor:mattress_update": {
   "card_section": "hidden"
  },
  "sensor:mattresspoint_alarm_time": {

@@ -910,6 +910,12 @@
       "local_name": "Cow*"
     },
     {
+      "local_name": "D M*"
+    },
+    {
+      "local_name": "D m*"
+    },
+    {
       "local_name": "D0RM*"
     },
     {
@@ -1437,7 +1443,7 @@
       "local_name": "Gvr[Mm]*"
     },
     {
-      "local_name": "H12[12345678]*"
+      "local_name": "H12*"
     },
     {
       "local_name": "H2R[MN]*"
@@ -1904,7 +1910,13 @@
       "local_name": "KTR[MN]*"
     },
     {
+      "local_name": "KUK[aA] [sS]8*"
+    },
+    {
       "local_name": "KURM*"
+    },
+    {
+      "local_name": "KUk[aA] [sS]8*"
     },
     {
       "local_name": "KVR[MN]*"
@@ -1954,10 +1966,19 @@
       "connectable": true
     },
     {
+      "local_name": "KuK[aA] [sS]8*"
+    },
+    {
+      "local_name": "Kuk[aA] [sS]8*"
+    },
+    {
       "local_name": "L&P *"
     },
     {
       "local_name": "L&P-*"
+    },
+    {
+      "local_name": "L22*"
     },
     {
       "local_name": "L2RN*"
@@ -2134,13 +2155,13 @@
       "local_name": "M66*"
     },
     {
-      "local_name": "M67S*"
+      "local_name": "M67*"
     },
     {
-      "local_name": "M68S*"
+      "local_name": "M68*"
     },
     {
-      "local_name": "M69S*"
+      "local_name": "M69*"
     },
     {
       "local_name": "M6R[MN]*"
@@ -2316,6 +2337,12 @@
       "local_name": "MmR[Mm]*"
     },
     {
+      "local_name": "Mm_[iI][bB]*"
+    },
+    {
+      "local_name": "Mm_[iI][cC]*"
+    },
+    {
       "local_name": "Mmr[Mm]*"
     },
     {
@@ -2479,6 +2506,12 @@
       "local_name": "NERN*"
     },
     {
+      "local_name": "NEX*"
+    },
+    {
+      "local_name": "NEx*"
+    },
+    {
       "local_name": "NFRN*"
     },
     {
@@ -2519,6 +2552,12 @@
     },
     {
       "local_name": "NYRN*"
+    },
+    {
+      "local_name": "NeX*"
+    },
+    {
+      "local_name": "Nex*"
     },
     {
       "local_name": "O0RM*"
@@ -2852,6 +2891,12 @@
       "connectable": true
     },
     {
+      "local_name": "SOF[Aa]*"
+    },
+    {
+      "local_name": "SOf[Aa]*"
+    },
+    {
       "local_name": "STAR*"
     },
     {
@@ -2883,6 +2928,12 @@
       "connectable": true
     },
     {
+      "local_name": "SoF[Aa]*"
+    },
+    {
+      "local_name": "Sof[Aa]*"
+    },
+    {
       "local_name": "Star*"
     },
     {
@@ -2896,6 +2947,9 @@
     },
     {
       "local_name": "T1r[Mm]*"
+    },
+    {
+      "local_name": "T21*"
     },
     {
       "local_name": "T2RM*"
@@ -3711,6 +3765,9 @@
       "local_name": "Z0RM*"
     },
     {
+      "local_name": "Z12*"
+    },
+    {
       "local_name": "Z1RM*"
     },
     {
@@ -4148,16 +4205,70 @@
       "local_name": "cow*"
     },
     {
+      "local_name": "d M*"
+    },
+    {
+      "local_name": "d m*"
+    },
+    {
       "local_name": "d1R[Mm]*"
     },
     {
       "local_name": "d1r[Mm]*"
     },
     {
+      "local_name": "d21*"
+    },
+    {
+      "local_name": "d22*"
+    },
+    {
+      "local_name": "d23*"
+    },
+    {
+      "local_name": "d24*"
+    },
+    {
+      "local_name": "d25*"
+    },
+    {
+      "local_name": "d26*"
+    },
+    {
+      "local_name": "d27*"
+    },
+    {
+      "local_name": "d28*"
+    },
+    {
       "local_name": "d2R[Mm]*"
     },
     {
       "local_name": "d2r[Mm]*"
+    },
+    {
+      "local_name": "d31*"
+    },
+    {
+      "local_name": "d32*"
+    },
+    {
+      "local_name": "d33*"
+    },
+    {
+      "local_name": "d34*"
+    },
+    {
+      "local_name": "d35*"
+    },
+    {
+      "local_name": "d36*"
+    },
+    {
+      "local_name": "d37*"
+    },
+    {
+      "local_name": "d38*"
     },
     {
       "local_name": "d4R[Mm]*"
@@ -4210,6 +4321,9 @@
     },
     {
       "local_name": "gvr[Mm]*"
+    },
+    {
+      "local_name": "h12*"
     },
     {
       "local_name": "hHC*"
@@ -4329,6 +4443,12 @@
       "connectable": true
     },
     {
+      "local_name": "kUK[aA] [sS]8*"
+    },
+    {
+      "local_name": "kUk[aA] [sS]8*"
+    },
+    {
       "local_name": "ksB[Tt]*",
       "connectable": true
     },
@@ -4361,6 +4481,15 @@
       "connectable": true
     },
     {
+      "local_name": "kuK[aA] [sS]8*"
+    },
+    {
+      "local_name": "kuk[aA] [sS]8*"
+    },
+    {
+      "local_name": "l22*"
+    },
+    {
       "local_name": "limos*"
     },
     {
@@ -4374,6 +4503,33 @@
     },
     {
       "local_name": "m5r[Mm]*"
+    },
+    {
+      "local_name": "m61*"
+    },
+    {
+      "local_name": "m62*"
+    },
+    {
+      "local_name": "m63*"
+    },
+    {
+      "local_name": "m64*"
+    },
+    {
+      "local_name": "m65*"
+    },
+    {
+      "local_name": "m66*"
+    },
+    {
+      "local_name": "m67*"
+    },
+    {
+      "local_name": "m68*"
+    },
+    {
+      "local_name": "m69*"
     },
     {
       "local_name": "m9R[Mm]*"
@@ -4397,6 +4553,12 @@
     },
     {
       "local_name": "mMR[Mm]*"
+    },
+    {
+      "local_name": "mM_[iI][bB]*"
+    },
+    {
+      "local_name": "mM_[iI][cC]*"
     },
     {
       "local_name": "mMr[Mm]*"
@@ -4483,6 +4645,12 @@
       "local_name": "mmR[Mm]*"
     },
     {
+      "local_name": "mm_[iI][bB]*"
+    },
+    {
+      "local_name": "mm_[iI][cC]*"
+    },
+    {
       "local_name": "mmr[Mm]*"
     },
     {
@@ -4560,6 +4728,18 @@
     },
     {
       "local_name": "n32 motionbed*"
+    },
+    {
+      "local_name": "nEX*"
+    },
+    {
+      "local_name": "nEx*"
+    },
+    {
+      "local_name": "neX*"
+    },
+    {
+      "local_name": "nex*"
     },
     {
       "local_name": "o1rm*"
@@ -4704,6 +4884,12 @@
       "connectable": true
     },
     {
+      "local_name": "sOF[Aa]*"
+    },
+    {
+      "local_name": "sOf[Aa]*"
+    },
+    {
       "local_name": "sealymf*"
     },
     {
@@ -4722,6 +4908,12 @@
       "connectable": true
     },
     {
+      "local_name": "soF[Aa]*"
+    },
+    {
+      "local_name": "sof[Aa]*"
+    },
+    {
       "local_name": "star*"
     },
     {
@@ -4729,6 +4921,9 @@
     },
     {
       "local_name": "t1r[Mm]*"
+    },
+    {
+      "local_name": "t21*"
     },
     {
       "local_name": "t3R[Mm]*"
@@ -5094,6 +5289,9 @@
     },
     {
       "local_name": "y6r[Mm]*"
+    },
+    {
+      "local_name": "z12*"
     },
     {
       "local_name": "zr10*"

@@ -185,6 +185,7 @@ from .const import (
     BED_TYPE_ADJUSTABLE_LUMBAR,
     BED_TYPE_AEROFLEX,
     BED_TYPE_AEROFLEX_BED,
+    BED_TYPE_AI_MATTRESS,
     BED_TYPE_AIRELOOM_ADAPT,
     BED_TYPE_AIRELOOM_REMOTE,
     BED_TYPE_ALYA,
@@ -8710,7 +8711,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             entry_data.get(CONF_BED_TYPE) in (
                 *VERIFIED_A8RM_APPS, *BEYOND_SLEEP_BED_TYPES, BED_TYPE_QMS_TRIMIX,
                 BED_TYPE_AMINACH_CONTROL, BED_TYPE_BANVILLE, BED_TYPE_BEYOSA,
-                BED_TYPE_DEWERT_SMART_REMOTE, BED_TYPE_LOWRIDER, BED_TYPE_LUNA, BED_TYPE_SENSAI,
+                BED_TYPE_DEWERT_SMART_REMOTE, BED_TYPE_LOWRIDER, BED_TYPE_LUNA, BED_TYPE_AI_MATTRESS, BED_TYPE_SENSAI,
                 BED_TYPE_COMFORTBASE_ORE, BED_TYPE_DAUPHIN, BED_TYPE_DUROFLEX_WAVE, BED_TYPE_NEOMOTION, BED_TYPE_AVANTI_MOTION,
                 BED_TYPE_HILDING_ANDERS,
                 BED_TYPE_EASY_REST, BED_TYPE_ERGO_WELLNESS, BED_TYPE_HARLEQUIN, BED_TYPE_JD_JINGZAO,
@@ -9010,7 +9011,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             product_type=self._pending_entry.get(CONF_PRODUCT_TYPE),
             **(
                 {"sensai_name": self._pending_entry.get(CONF_BLE_DEVICE_NAME)}
-                if self._pending_entry.get(CONF_BED_TYPE) == BED_TYPE_SENSAI else {}
+                if self._pending_entry.get(CONF_BED_TYPE) in (BED_TYPE_AI_MATTRESS, BED_TYPE_SENSAI) else {}
             ),
             **(
                 {"sealy_smart_life_name": self._pending_entry.get(CONF_BLE_DEVICE_NAME)}
@@ -9608,7 +9609,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
         is_zinus = bed_type == BED_TYPE_ZINUS
         is_sialiy = bed_type == BED_TYPE_KEESON and protocol_variant == KEESON_VARIANT_SIALIY
         require_fresh_gatt = require_fresh_gatt or is_sialiy or is_luna or bed_type in (
-            BED_TYPE_AVOCADO_PLUS, BED_TYPE_LOWRIDER, BED_TYPE_SENSAI,
+            BED_TYPE_AVOCADO_PLUS, BED_TYPE_LOWRIDER, BED_TYPE_AI_MATTRESS, BED_TYPE_SENSAI,
         )
         is_moteck_adapter = bed_type in MOTECK_ADAPTER_BED_TYPES
         is_cheers_smart_butler = bed_type == BED_TYPE_CHEERS_SMART_BUTLER
@@ -9660,6 +9661,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                 BED_TYPE_FLEXX_LINK,
                 BED_TYPE_LOWRIDER,
                 BED_TYPE_MPE_V2,
+                BED_TYPE_AI_MATTRESS,
                 BED_TYPE_SENSAI,
                 BED_TYPE_SLEEPTONE,
             )
@@ -9693,6 +9695,8 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             if lift_bed_name is None:
                 report.error = str(BedNotConnectedError("adjustable_lift_bed_receiver"))
                 return report
+        if bed_type == BED_TYPE_AI_MATTRESS:
+            await async_import_modules(self.hass, "beds.ai_mattress.transport")
         if bed_type == BED_TYPE_SENSAI:
             await async_import_modules(self.hass, "beds.sensai.transport")
         if is_luna:
@@ -9773,6 +9777,12 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
         is_m_firm_900 = bed_type == BED_TYPE_M_FIRM_900
         route_kwargs: dict[str, Any] = {}
         lift_bed_gate = None
+        mattress_gate = None
+        if bed_type == BED_TYPE_AI_MATTRESS:
+            from .beds.ai_mattress.transport import gate_receiver as gate_mattress
+
+            mattress_gate = partial(gate_mattress, self.hass, address, sensai_name, preferred_adapter)
+            route_kwargs["gate"] = mattress_gate
         if lift_bed_name is not None:
             from .beds.bedgear.adjustable_lift_bed import gate_receiver
 
@@ -9874,7 +9884,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             evidence, device = power_bob_gate()
         elif tba5_routing is not None:
             evidence, device = tba5_routing.gate()
-        elif is_softide_335 or is_smart_air:
+        elif is_softide_335 or is_smart_air or bed_type == BED_TYPE_AI_MATTRESS:
             evidence, device = route_kwargs["gate"]()
         elif lift_bed_gate is not None:
             evidence, device = lift_bed_gate()
@@ -9902,10 +9912,11 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             # The gate reports an unresolvable device as its own status, so the
             # error key distinguishes "the bed is silent" from "we briefly lost
             # the handle to a bed that is advertising fine".
-            report.error = (
-                str(BedNotConnectedError("adjustable_lift_bed_receiver"))
-                if is_adjustable_lift_bed else evidence.error_key
-            )
+            report.error = evidence.error_key
+            if is_adjustable_lift_bed:
+                report.error = str(BedNotConnectedError("adjustable_lift_bed_receiver"))
+            elif bed_type == BED_TYPE_AI_MATTRESS:
+                report.error = str(BedNotConnectedError("ai_mattress_receiver"))
             _LOGGER.debug("Skipping the capability probe for %s: %s", address, evidence.status)
             return report
         if is_smartlife and device.address.casefold() != address.casefold():
@@ -9948,6 +9959,12 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
         probe_options: dict[str, Any] = (
             {"power_bob_route": power_bob_route} if power_bob_route is not None else {}
         )
+        if bed_type == BED_TYPE_AI_MATTRESS:
+            from .beds.ai_mattress.transport import MattressBleakClient
+
+            probe_client_class = MattressBleakClient
+            probe_options["source"] = evidence.source
+            report.predicted_path = evidence.path
         if tba5_routing is not None:
             probe_options["tba5_routing"] = tba5_routing
             report.predicted_path = evidence.path
@@ -10136,29 +10153,52 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                             **probe_options,
                         )
 
-                    try:
-                        client = await connect_probe(device)
-                    except BleakOutOfConnectionSlotsError:
-                        if not auto_iflex or evidence.source is None:
-                            raise
-                        alternate, available = iflex_alternative(iflex_full_sources() | {evidence.source})
-                        if available is None or alternate.source is None:
-                            raise
-                        evidence, device = alternate, available
-                        report.source, report.rssi = alternate.source, alternate.rssi
-                        report.via_proxy = (
-                            alternate.path is not None and alternate.path.transport is TransportClass.PROXY
-                        )
-                        if power_bob_route is not None:
-                            probe_options["power_bob_route"] = power_bob_route
-                        else:
-                            probe_options["source"] = alternate.source
-                        client = await connect_probe(device)
-                    if client_tracker is not None:
-                        # Registered before anything else can fail or be
-                        # cancelled, so the operation's cleanup owns this link
-                        # from the moment it exists.
-                        client_tracker(client)
+                    # A slot can disappear on the first connection or after
+                    # clearing a proxy cache. Allow one other qualified scanner.
+                    for attempt in range(2):
+                        try:
+                            client = await connect_probe(device)
+                            if client_tracker is not None:
+                                client_tracker(client)
+                            if mattress_gate is not None and (
+                                cleared := await async_prepare_fresh_proxy_gatt(
+                                    client, evidence.path, expected_peer=address, expected_source=evidence.source,
+                                )
+                            ) is not None:
+                                previous = client
+                                await previous.disconnect()
+                                if previous.is_connected:
+                                    raise BedNotConnectedError("fresh_gatt_proxy_cache")
+                                client = None
+                                if client_tracker is not None:
+                                    client_tracker(None)
+                                client = await connect_probe(device)
+                                if client_tracker is not None:
+                                    client_tracker(client)
+                                require_fresh_proxy_reconnect(client, previous, cleared, expected_peer=address)
+                            break
+                        except BleakOutOfConnectionSlotsError:
+                            if attempt or client is not None or evidence.source is None:
+                                raise
+                            if mattress_gate is not None:
+                                alternate, available = mattress_gate(excluded={evidence.source})
+                                report.predicted_path = alternate.path
+                            elif auto_iflex:
+                                alternate, available = iflex_alternative(iflex_full_sources() | {evidence.source})
+                            else:
+                                raise
+                            if available is None or alternate.source is None:
+                                raise
+                            evidence, device = alternate, available
+                            report.source, report.rssi = alternate.source, alternate.rssi
+                            report.via_proxy = (
+                                alternate.path is not None and alternate.path.transport is TransportClass.PROXY
+                            )
+                            if power_bob_route is not None:
+                                probe_options["power_bob_route"] = power_bob_route
+                            else:
+                                probe_options["source"] = alternate.source
+                    assert client is not None
                     report.connected = bool(client.is_connected)
                     if lift_bed_route is not None:
                         lift_bed_route.require_connected(client)
@@ -10265,7 +10305,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                         # The first link may have stale handles. Confirm only the refreshed link.
                         report.avocado_refresh_incomplete = True
                         report.connected = False
-                    if (require_fresh_gatt or is_zinus or is_okin_key_remote or is_svenson or bed_type in (
+                    if mattress_gate is None and (require_fresh_gatt or is_zinus or is_okin_key_remote or is_svenson or bed_type in (
                         BED_TYPE_ADJUSTABLE_LIFT_BED, BED_TYPE_AMINACH_CONTROL, BED_TYPE_AXIS,
                         BED_TYPE_BEYOSA, BED_TYPE_CHEERS_SMART_BUTLER, BED_TYPE_DEWERT_SMART_REMOTE,
                         BED_TYPE_DUNLOPILLO_OFFLINE, BED_TYPE_EMONS, BED_TYPE_HILDING_ANDERS,
@@ -10502,6 +10542,16 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                         await probe_receiver(
                             self.hass, client, address, once=bed_type in MOTECK_TBA3_BED_TYPES,
                         )
+                        report.writable_count = 1
+                        return report
+                    if bed_type == BED_TYPE_AI_MATTRESS:
+                        from .beds.ai_mattress.transport import fresh_selection
+                        from .beds.ai_mattress.transport import receiver as mattress_receiver
+
+                        if device.name != sensai_name:
+                            raise BedNotConnectedError("ai_mattress_receiver")
+                        fresh_selection(self.hass, address, client, device.name)
+                        mattress_receiver(client, address)
                         report.writable_count = 1
                         return report
                     if bed_type == BED_TYPE_SENSAI:
@@ -11434,7 +11484,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             if is_morpheus:
                 report.connected = False
                 report.morpheus_receiver_valid = False
-            if is_stareep or bed_type == BED_TYPE_SENSAI:
+            if is_stareep or bed_type in (BED_TYPE_AI_MATTRESS, BED_TYPE_SENSAI):
                 report.connected = False
             if bed_type == BED_TYPE_AXIS:
                 report.connected = False
@@ -12224,7 +12274,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             or ergo_wellness_unverified or movita_unverified or mpe_v2_unverified or titan_10_unverified
             or mlily_classic_unverified
             or aeroflex_unverified
-            or (bed_type in (BED_TYPE_LOWRIDER, BED_TYPE_LUNA, BED_TYPE_SENSAI) and (not report.connected or report.writable_count != 1))
+            or (bed_type in (BED_TYPE_LOWRIDER, BED_TYPE_LUNA, BED_TYPE_AI_MATTRESS, BED_TYPE_SENSAI) and (not report.connected or report.writable_count != 1))
             or (bed_type == BED_TYPE_SMARTLIFE and (result is None or not result.succeeded or not report.smartlife_verified))
             or smart_zone_unverified
             or tsi_rfp_unverified or motion_unverified

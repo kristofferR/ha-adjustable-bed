@@ -1,0 +1,235 @@
+{
+  "layouts": {
+    "ai_mattress": {
+      "services": {
+        "8653000a-43e6-47b7-9cb0-5fc21d4ae340": [
+          "8653000b-43e6-47b7-9cb0-5fc21d4ae340",
+          "8653000c-43e6-47b7-9cb0-5fc21d4ae340"
+        ]
+      },
+      "properties": {
+        "8653000c-43e6-47b7-9cb0-5fc21d4ae340": [
+          "write",
+          "write-without-response"
+        ],
+        "8653000b-43e6-47b7-9cb0-5fc21d4ae340": [
+          "notify"
+        ]
+      },
+      "service_scoped": true
+    }
+  },
+  "scenarios": {
+    "ai_mattress": {
+      "bed_type": "ai_mattress",
+      "entry_data": {
+        "ble_device_name": "H126-123"
+      },
+      "layout_id": "ai_mattress",
+      "factory_kwargs": {
+        "device_name": "H126-123",
+        "advertisement_local_name": "H126-123"
+      },
+      "receiver_options": {
+        "model": "H126",
+        "motors": 4,
+        "volume": 98
+      }
+    },
+    "ai_mattress:h126": {
+      "bed_type": "ai_mattress",
+      "entry_data": {
+        "ble_device_name": "H126-123"
+      },
+      "layout_id": "ai_mattress",
+      "factory_kwargs": {
+        "device_name": "H126-123",
+        "advertisement_local_name": "H126-123"
+      },
+      "receiver_options": {
+        "model": "H126",
+        "motors": 3,
+        "volume": 139
+      }
+    },
+    "ai_mattress:m36s": {
+      "bed_type": "ai_mattress",
+      "entry_data": {
+        "ble_device_name": "M36S-123"
+      },
+      "layout_id": "ai_mattress",
+      "factory_kwargs": {
+        "device_name": "M36S-123",
+        "advertisement_local_name": "D M36S"
+      },
+      "receiver_options": {
+        "model": "M36S",
+        "motors": 2,
+        "volume": 98
+      }
+    },
+    "ai_mattress:m66s": {
+      "bed_type": "ai_mattress",
+      "entry_data": {
+        "ble_device_name": "M66S-123"
+      },
+      "layout_id": "ai_mattress",
+      "factory_kwargs": {
+        "device_name": "M66S-123",
+        "advertisement_local_name": "M66S-123"
+      },
+      "receiver_options": {
+        "model": "M66S",
+        "motors": 2,
+        "volume": 139
+      }
+    },
+    "ai_mattress:m66": {
+      "bed_type": "ai_mattress",
+      "entry_data": {
+        "ble_device_name": "M66-123"
+      },
+      "layout_id": "ai_mattress",
+      "factory_kwargs": {
+        "device_name": "M66-123",
+        "advertisement_local_name": "M66-123"
+      },
+      "receiver_options": {
+        "model": "M66",
+        "motors": 3,
+        "volume": 98
+      }
+    },
+    "ai_mattress:d28": {
+      "bed_type": "ai_mattress",
+      "entry_data": {
+        "ble_device_name": "D28-123"
+      },
+      "layout_id": "ai_mattress",
+      "factory_kwargs": {
+        "device_name": "D28-123",
+        "advertisement_local_name": "D28-123"
+      },
+      "receiver_options": {
+        "model": "D28",
+        "motors": 4,
+        "volume": 98
+      }
+    },
+    "ai_mattress:d34": {
+      "bed_type": "ai_mattress",
+      "entry_data": {
+        "ble_device_name": "D34-123"
+      },
+      "layout_id": "ai_mattress",
+      "factory_kwargs": {
+        "device_name": "D34-123",
+        "advertisement_local_name": "D34-123"
+      },
+      "receiver_options": {
+        "model": "D34",
+        "motors": 2,
+        "volume": 98
+      }
+    },
+    "ai_mattress:l22": {
+      "bed_type": "ai_mattress",
+      "entry_data": {
+        "ble_device_name": "L22-123"
+      },
+      "layout_id": "ai_mattress",
+      "factory_kwargs": {
+        "device_name": "L22-123",
+        "advertisement_local_name": "L22-123"
+      },
+      "receiver_options": {
+        "model": "L22",
+        "motors": 2,
+        "volume": 98
+      }
+    },
+    "ai_mattress:mm": {
+      "bed_type": "ai_mattress",
+      "entry_data": {
+        "ble_device_name": "MM_IB_S"
+      },
+      "layout_id": "ai_mattress",
+      "factory_kwargs": {
+        "device_name": "MM_IB_S",
+        "advertisement_local_name": "MM_IB_S"
+      },
+      "receiver_options": {
+        "model": "MM",
+        "motors": 2,
+        "volume": 98
+      }
+    },
+    "ai_mattress:nex": {
+      "bed_type": "ai_mattress",
+      "entry_data": {
+        "ble_device_name": "NEX_123"
+      },
+      "layout_id": "ai_mattress",
+      "factory_kwargs": {
+        "device_name": "NEX_123",
+        "advertisement_local_name": "NEX_123"
+      },
+      "receiver_options": {
+        "model": "NEX",
+        "motors": 2,
+        "volume": 98
+      },
+      "restored_state": {
+        "dual": true
+      }
+    },
+    "ai_mattress:sofa": {
+      "bed_type": "ai_mattress",
+      "entry_data": {
+        "ble_device_name": "sofa_123"
+      },
+      "layout_id": "ai_mattress",
+      "factory_kwargs": {
+        "device_name": "sofa_123",
+        "advertisement_local_name": "sofa_123"
+      },
+      "receiver_options": {
+        "model": "sofa",
+        "motors": 2,
+        "volume": 98
+      }
+    },
+    "ai_mattress:s8": {
+      "bed_type": "ai_mattress",
+      "entry_data": {
+        "ble_device_name": "KUKA S8"
+      },
+      "layout_id": "ai_mattress",
+      "factory_kwargs": {
+        "device_name": "KUKA S8",
+        "advertisement_local_name": "KUKA S8"
+      },
+      "receiver_options": {
+        "model": "S8",
+        "motors": 4,
+        "volume": 98
+      }
+    },
+    "ai_mattress:t21": {
+      "bed_type": "ai_mattress",
+      "entry_data": {
+        "ble_device_name": "T21-123"
+      },
+      "layout_id": "ai_mattress",
+      "factory_kwargs": {
+        "device_name": "T21-123",
+        "advertisement_local_name": "T21-123"
+      },
+      "receiver_options": {
+        "model": "T21",
+        "motors": 2,
+        "volume": 98
+      }
+    }
+  }
+}
