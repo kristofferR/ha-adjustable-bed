@@ -44,6 +44,7 @@ from .const import (
     BED_TYPE_ADJUSTAMATTRESS,
     BED_TYPE_AEROFLEX,
     BED_TYPE_AEROFLEX_BED,
+    BED_TYPE_AIRELOOM_ADAPT,
     BED_TYPE_AIRELOOM_REMOTE,
     BED_TYPE_ALYA,
     BED_TYPE_AMADA,
@@ -1162,6 +1163,7 @@ BED_TYPE_DISPLAY_NAMES: dict[str, str] = {
     BED_TYPE_SILVERMOTION: "SILVERmotion Android (LOGICDATA)",
     BED_TYPE_LOGICDATA: "Logicdata SimplicityFrame (SILVERmotion)",
     BED_TYPE_LOGICDATA_APP: "MOTIONrelax and Sleep Smart apps (LOGICDATA)",
+    BED_TYPE_AIRELOOM_ADAPT: "Aireloom Adapt / React (mattress)",
     BED_TYPE_ADAPTIQ: "Adaptiq Sleep (Swiss Sense)",
     BED_TYPE_LOGICDATA_AIR_PUMP: "Logicdata Sleep Smart air mattress pump",
     BED_TYPE_MALOUF_APP: "Malouf Base / Lucid Base apps",
@@ -1992,6 +1994,8 @@ def _detect_with_first_pass(
         getattr(service_info.device, "name", None), advertised_local_name(service_info)
     ):
         return DetectionResult(BED_TYPE_NEUMA, 1.0, ["service:neuma", "name:neuma"])
+    if first.service(BED_TYPE_AIRELOOM_ADAPT):
+        return DetectionResult(BED_TYPE_AIRELOOM_ADAPT, 0.3, ["service:aireloom_adapt"])
     if first.service(BED_TYPE_ADAPTIQ):
         return DetectionResult(BED_TYPE_ADAPTIQ, 1.0, ["service:adaptiq"])
     if first.name(BED_TYPE_INTEX):

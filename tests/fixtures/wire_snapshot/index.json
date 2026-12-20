@@ -268,6 +268,13 @@
       "mpe_v2:m62bs",
       "mpe_v2:qrrm"
     ],
+    "aireloom_adapt": [
+      "aireloom_adapt",
+      "aireloom_adapt:F2",
+      "aireloom_adapt:F3",
+      "aireloom_adapt:F4",
+      "aireloom_adapt:single"
+    ],
     "alya": [
       "alya",
       "alya:bluetooth_2",
