@@ -18258,9 +18258,13 @@ parser and event timing. Hardware is not yet tested.
 
 #### Setup
 
-Choose **DoctorSleep** in the Richmat app list. Automatic matches the first
-four characters of the Bluetooth name, ignoring case. Use the picker for
-**QRRM**, **Cool Touch** or a short model such as **3I**. Select the exact code
+Choose **DoctorSleep** in the Richmat app list if that’s the app you use.
+Several apps recognize `QRRM`, so the Bluetooth name alone can’t tell you
+which app to choose.
+
+Within DoctorSleep, **Automatic** matches the first four characters of the
+Bluetooth name, ignoring case. Use the picker for **QRRM**, **Cool Touch**
+or a short model such as **3I**. Select the exact code
 if you saved a model in the app. On 47 receivers the controls change when
 there is no saved number. Automatic uses the unsaved layout on those names.
 You can choose either layout in Reconfigure.
