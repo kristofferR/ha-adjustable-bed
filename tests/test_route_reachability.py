@@ -1400,3 +1400,46 @@ def main() -> None:
 
 if __name__ == "__main__":
     main()
+
+
+@pytest.mark.parametrize("variant", ["reverie", "rev", "rev_lumbar"])
+def test_air_pedic_base_routes(variant: str) -> None:
+    from custom_components.adjustable_bed.profiles.air_pedic import (
+        OCTETS,
+        PROFILES,
+        XOR,
+        base_frame,
+    )
+
+    profile = PROFILES[variant]
+    actions = XOR.keys() if variant == "reverie" else OCTETS.keys()
+    drive = asyncio.run(entity_sends(scenario(f"air_pedic:{variant}")))
+    reached = {(s.char, s.payload) for s in drive.sends}
+    expected = {
+        base_frame(profile, name, level)
+        for name in actions
+        if not name.startswith("lumbar_") or "lumbar" in profile.axes
+        for level in (range(11) if name in {"massage_head", "massage_foot"} else [0])
+    }
+    assert not expected - reached
+    assert not reached - expected
+
+
+@pytest.mark.parametrize("variant", ["anm2", "anm4", "ras"])
+def test_air_pedic_mattress_routes(variant: str) -> None:
+    from custom_components.adjustable_bed.codec import air_pedic as wire
+
+    drive = asyncio.run(entity_sends(scenario(f"air_pedic:{variant}")))
+    reached = {(s.char, s.payload) for s in drive.sends}
+    if variant == "ras":
+        assert wire.ras_stop() in reached
+        for side in wire.SIDES:
+            assert wire.ras_target(side, wire.Pressure(99, 99)) in reached
+        return
+    ports = int(variant[-1])
+    for side in wire.SIDES:
+        assert (wire.ANM_WRITE, wire.anm(ports, wire.RESERVE, side)) in reached
+        assert (wire.ANM_WRITE, wire.anm(ports, wire.PRESSURE, side)) in reached
+        assert {payload[2] for _,payload in reached if payload[7] == wire.SIDES[side]} >= (
+            {1, 2} if ports == 2 else {3}
+        )

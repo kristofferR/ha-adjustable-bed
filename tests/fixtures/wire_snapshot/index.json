@@ -283,6 +283,14 @@
       "ai_mattress:sofa",
       "ai_mattress:t21"
     ],
+    "air_pedic": [
+      "air_pedic:anm2",
+      "air_pedic:anm4",
+      "air_pedic:ras",
+      "air_pedic:rev",
+      "air_pedic:rev_lumbar",
+      "air_pedic:reverie"
+    ],
     "aireloom_adapt": [
       "aireloom_adapt",
       "aireloom_adapt:F2",

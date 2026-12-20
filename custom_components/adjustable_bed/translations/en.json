@@ -2809,6 +2809,9 @@
   },
   "entity": {
     "button": {
+      "air_pedic_refresh": {
+        "name": "Refresh firmness"
+      },
       "sensai_lock": {
         "name": "Enable child lock"
       },
@@ -11811,6 +11814,18 @@
       "instant_comfort_right_lumbar_firmness": {
         "name": "Right lumbar firmness"
       },
+      "air_pedic_left_middle": {
+        "name": "Left middle firmness"
+      },
+      "air_pedic_left_ends": {
+        "name": "Left head and foot firmness"
+      },
+      "air_pedic_right_middle": {
+        "name": "Right middle firmness"
+      },
+      "air_pedic_right_ends": {
+        "name": "Right head and foot firmness"
+      },
       "personal_comfort_left_firmness": {
         "name": "Left firmness"
       },
@@ -18579,6 +18594,28 @@
         }
       }
     },
+    "air_pedic_firmness": {
+      "name": "Air-Pedic firmness",
+      "description": "Set one sleeper’s middle or shared head and foot firmness, or both together. ANM accepts 10 to 50 and RAS accepts 10 to 99.",
+      "fields": {
+        "device_id": {
+          "name": "Mattress",
+          "description": "One or more Air-Pedic mattresses."
+        },
+        "sleeper": {
+          "name": "Sleeper",
+          "description": "Side as seen from the foot of the bed."
+        },
+        "middle": {
+          "name": "Middle firmness",
+          "description": "Firmness under the middle of the body."
+        },
+        "head_foot": {
+          "name": "Head and foot firmness",
+          "description": "Shared firmness at both ends. Omit for a two-port mattress."
+        }
+      }
+    },
     "instant_comfort_firmness": {
       "name": "Instant Comfort: set firmness",
       "description": "Sets the main or lumbar firmness for one sleeper of an Instant Comfort air unit. When both change, the lumbar firmness is sent after the main adjustment has finished.",
@@ -19807,6 +19844,9 @@
     },
     "myisense_disconnect": {
       "message": "Flat was sent, but Home Assistant couldn't release the original Bluetooth connection. Check the connection before combining the bases."
+    },
+    "air_pedic_reply": {
+      "message": "The mattress did not report a usable pressure or pump status. Check the connection and try again."
     },
     "myisense_roles": {
       "message": "This device lacks the Bluetooth controls for the selected myisense product."

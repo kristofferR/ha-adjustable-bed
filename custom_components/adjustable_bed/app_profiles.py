@@ -443,6 +443,7 @@ _BY_BED_TYPE: Final[dict[str, SideProfile]] = {
     "silksnow": SideProfile("Silk & Snow product", variant_owned=True),
     "luuna": SideProfile("Luuna + product", variant_owned=True),
     "myisense": SideProfile("myisense", variant_owned=True),
+    "air_pedic": SideProfile("Air-Pedic Adjustable Air Bed", variant_owned=True),
     "instant_comfort": SideProfile("Instant Comfort", variant_owned=True),
     "personal_comfort": SideProfile("Personal Comfort", variant_owned=True),
     "mline": SideProfile("M Line protocol and layout", frozenset({CONF_BLE_DEVICE_NAME}), variant_owned=True),

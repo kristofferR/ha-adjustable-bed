@@ -713,6 +713,7 @@ _BUILDERS: Final[dict[str, _BuilderSpec]] = {
     "silksnow": _BuilderSpec("casper_base.silksnow"),
     "luuna": _BuilderSpec("luuna.controller"),
     "personal_comfort": _BuilderSpec("personal_comfort.controller"),
+    "air_pedic": _BuilderSpec("air_pedic.controller"),
     "instant_comfort": _BuilderSpec("instant_comfort.controller"),
     "mline": _BuilderSpec("mline.controller"),
     "meise_motion": _BuilderSpec("meise_motion.controller"),
