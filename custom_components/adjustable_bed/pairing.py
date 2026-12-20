@@ -265,6 +265,7 @@ PAIR_LAYOUT_CAPABILITY_KEY: Final = "pair_layout"
 _STANDALONE_ONLY_APP_NAMES: Final = {
     BED_TYPE_GMMOTORS_302: "Germany Motions GM Bed Control 3.0.2",
     "myisense_pump": "myisense mattress pump",
+    "neuma": "Neuma By Duroflex",
     BED_TYPE_ORMATEK_SMARTBED: "OrmatekSmartBed",
     "taly": "Taly Sleep",
     BED_TYPE_DUROFLEX_WAVE: "Duroflex Wave",

@@ -3781,6 +3781,27 @@
       "remote_action": {
         "name": "Remote action"
       },
+      "neuma_refresh": {
+        "name": "Refresh pressure"
+      },
+      "neuma_left_apply": {
+        "name": "Apply left firmness"
+      },
+      "neuma_left_save": {
+        "name": "Save left favorite"
+      },
+      "neuma_left_recall": {
+        "name": "Recall left favorite"
+      },
+      "neuma_right_apply": {
+        "name": "Apply right firmness"
+      },
+      "neuma_right_save": {
+        "name": "Save right favorite"
+      },
+      "neuma_right_recall": {
+        "name": "Recall right favorite"
+      },
       "myisense_firmness_action": {
         "name": "{action}"
       },
@@ -7153,6 +7174,24 @@
       },
       "sensai_right_sleep_window": {
         "name": "Right sleep window"
+      },
+      "neuma_left_pressure": {
+        "name": "Left pressure"
+      },
+      "neuma_left_favorite": {
+        "name": "Left favorite firmness"
+      },
+      "neuma_left_adjustment": {
+        "name": "Left firmness adjustment"
+      },
+      "neuma_right_pressure": {
+        "name": "Right pressure"
+      },
+      "neuma_right_favorite": {
+        "name": "Right favorite firmness"
+      },
+      "neuma_right_adjustment": {
+        "name": "Right firmness adjustment"
       },
       "myisense_head_level": {
         "name": "Head massage intensity"
@@ -10898,6 +10937,12 @@
       },
       "sensai_right_zone_2_timer": {
         "name": "Right heating zone 2 timer"
+      },
+      "neuma_left_target": {
+        "name": "Left target firmness"
+      },
+      "neuma_right_target": {
+        "name": "Right target firmness"
       },
       "myisense_left_firmness_shortcut": {
         "name": "Left firmness shortcut"
@@ -19188,6 +19233,24 @@
     },
     "myisense_disconnect": {
       "message": "Flat was sent, but Home Assistant couldn't release the original Bluetooth connection. Check the connection before combining the bases."
+    },
+    "neuma_receiver": {
+      "message": "Check that the selected Neuma mattress is advertising nearby and offers both firmness and pressure controls."
+    },
+    "neuma_busy": {
+      "message": "Wait for the current firmness adjustment to finish."
+    },
+    "neuma_missing_target": {
+      "message": "Choose a target firmness for this side first."
+    },
+    "neuma_missing_favorite": {
+      "message": "Save a favorite for this side first."
+    },
+    "neuma_pressure": {
+      "message": "The mattress did not return a valid pressure for this side. Refresh pressure and try again."
+    },
+    "neuma_save": {
+      "message": "Refresh pressure and match the target to the measured pressure before saving a favorite."
     },
     "myisense_roles": {
       "message": "This device lacks the Bluetooth controls for the selected myisense product."

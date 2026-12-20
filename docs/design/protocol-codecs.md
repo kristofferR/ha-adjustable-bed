@@ -48,6 +48,14 @@ The mattress pump shares service and characteristic roles with Personal
 Comfort RA, but the RA three-byte target cannot reproduce its one-byte
 pressure or stop writes. These belong to `codec/myisense.py`.
 
+[Neuma By Duroflex](../beds/neuma.md) uses `codec/neuma.py`. The Jiecang
+frame used by Duroflex Wave adds a header and checksum to every opcode.
+A myisense pump sends a pressure value to a side-specific characteristic.
+Neuma packs the chamber and level into a single opcode on one characteristic,
+then queries an unsigned byte on a second service. A raw byte writer can
+serialize a precomputed opcode, but neither the pressure encoder nor the
+status decoder matches the [Neuma vectors](../../tests/neuma_vectors.py).
+
 ## Codec families
 
 Each codec module's docstring describes its frame; each profile module's

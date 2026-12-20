@@ -173,6 +173,7 @@ from .const import (
     BED_TYPE_MYSIDE,
     BED_TYPE_N32_MOTION_BED,
     BED_TYPE_NEOMOTION,
+    BED_TYPE_NEUMA,
     BED_TYPE_NORDIC_ERGO,
     BED_TYPE_OCTO,
     BED_TYPE_OKIMATTMOTION,
@@ -4387,6 +4388,12 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
     "myisense": SetupProfile(
         questions=(Question(CONF_PROTOCOL_VARIANT, _routes("myisense")),),
         owns={CONF_MOTOR_COUNT: 2, CONF_HAS_MASSAGE: True, CONF_DISABLE_ANGLE_SENSING: True},
+    ),
+    BED_TYPE_NEUMA: SetupProfile(
+        questions=(Question(CONF_PRODUCT_TYPE, {"queen": "Queen", "king": "King"}),),
+        owns={CONF_MOTOR_COUNT: 2, CONF_HAS_MASSAGE: False, CONF_DISABLE_ANGLE_SENSING: True,
+              CONF_MOTOR_PULSE_COUNT: 1},
+        title=lambda _data: "Neuma By Duroflex",
     ),
     "myisense_pump": SetupProfile(
         owns={CONF_MOTOR_COUNT: 2, CONF_HAS_MASSAGE: False, CONF_DISABLE_ANGLE_SENSING: True,

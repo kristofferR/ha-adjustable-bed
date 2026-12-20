@@ -194,6 +194,7 @@ from .const import (
     BED_TYPE_MYSIDE,
     BED_TYPE_N32_MOTION_BED,
     BED_TYPE_NEOMOTION,
+    BED_TYPE_NEUMA,
     BED_TYPE_NORDIC_ERGO,
     BED_TYPE_OCTO,
     BED_TYPE_OKIMATTMOTION,
@@ -1114,6 +1115,7 @@ BED_TYPE_DISPLAY_NAMES: dict[str, str] = {
     BED_TYPE_DUROFLEX_WAVE: "Duroflex Wave app",
     BED_TYPE_AVANTI_MOTION: "Avanti Motion app",
     BED_TYPE_NEOMOTION: "NeomotionF app",
+    BED_TYPE_NEUMA: "Neuma By Duroflex",
     BED_TYPE_PROGRESSIVE_SLEEP: "Progressive Sleep app",
     BED_TYPE_DREAMOTION_SMART: "Dreamotion Smart (DreamMotion Pro app)",
     BED_TYPE_VINDO: "Vindö (Carpe Diem Beds)",
@@ -1976,6 +1978,11 @@ def _detect_with_first_pass(
     service_data = getattr(service_info, "service_data", None) or {}
     if first.service("bryte") and bryte_identity(service_data):
         return DetectionResult("bryte", 0.99, ["service_data:bryte_balance"])
+    if first.service(BED_TYPE_NEUMA):
+        from .profiles.neuma import NEUMA
+
+        if NEUMA.matches(getattr(service_info.device, "name", None), advertised_local_name(service_info)):
+            return DetectionResult(BED_TYPE_NEUMA, 1.0, ["service:neuma", "name:neuma"])
     if first.service(BED_TYPE_ADAPTIQ):
         return DetectionResult(BED_TYPE_ADAPTIQ, 1.0, ["service:adaptiq"])
     if first.name(BED_TYPE_INTEX):

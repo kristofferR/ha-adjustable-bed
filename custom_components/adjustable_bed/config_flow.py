@@ -290,6 +290,7 @@ from .const import (
     BED_TYPE_MYSIDE,
     BED_TYPE_N32_MOTION_BED,
     BED_TYPE_NEOMOTION,
+    BED_TYPE_NEUMA,
     BED_TYPE_NORDIC_ERGO,
     BED_TYPE_OCTO,
     BED_TYPE_OKIMIKI,
@@ -648,6 +649,7 @@ _LOGGER = logging.getLogger(__name__)
 CONFIGURED_RETRY_PREFIX = "configured_retry::"
 
 _MYISENSE_TYPES: Final = (BED_TYPE_MYISENSE, BED_TYPE_MYISENSE_PUMP)
+_ROLE_CHECK_TYPES: Final = (BED_TYPE_NEUMA, BED_TYPE_VISPRING, *_MYISENSE_TYPES)
 _OKIN_5A_RECEIVER_KEYS: Final = {
     BED_TYPE_RIZE_AVIADA: CONF_RIZE_AVIADA_RECEIVER,
     **IFLEX_RECEIVER_KEYS,
@@ -1718,6 +1720,7 @@ _DECLARED_QUESTION_ROUTES: Final = frozenset(
         BED_TYPE_MATTRESS1ST,
         BED_TYPE_LATTOFLEX,
         BED_TYPE_INTEX,
+        BED_TYPE_NEUMA,
         BED_TYPE_SMART_ZONE_BED,
         BED_TYPE_TSI_RFP,
         BED_TYPE_MORPHEUS,
@@ -3588,7 +3591,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             BED_TYPE_DUROFLEX_WAVE, BED_TYPE_EASY_REST, BED_TYPE_ELECTROBED, BED_TYPE_NEOMOTION, BED_TYPE_AVANTI_MOTION,
             BED_TYPE_EMONS, BED_TYPE_LATTOFLEX, BED_TYPE_MORPHEUS, BED_TYPE_SMARTLIFE, BED_TYPE_SMART_ZONE_BED, BED_TYPE_STAREEP,
             BED_TYPE_TSI_RFP, BED_TYPE_ZINUS, *OKIN_LEGACY_REMOTE_BED_TYPES, BED_TYPE_DEWERT_SMART_REMOTE,
-            BED_TYPE_AEROFLEX_BED, BED_TYPE_LP_COMFORT, *MOTECK_ADAPTER_BED_TYPES, BED_TYPE_OKIN_REMOTE_BTS, BED_TYPE_SEALY_SMART_LIFE, BED_TYPE_VISPRING, *_MYISENSE_TYPES,
+            BED_TYPE_AEROFLEX_BED, BED_TYPE_LP_COMFORT, *MOTECK_ADAPTER_BED_TYPES, BED_TYPE_OKIN_REMOTE_BTS, BED_TYPE_SEALY_SMART_LIFE, *_ROLE_CHECK_TYPES,
             BED_TYPE_ERGOGUEST, BED_TYPE_ERGO_WELLNESS, BED_TYPE_HARLEQUIN, BED_TYPE_HASTENS, BED_TYPE_HILDING_ANDERS, *OKIN_GATEWAY_APP_TYPES,
             BED_TYPE_JD_JINGZAO, BED_TYPE_LANGJUE, BED_TYPE_MATTRESS1ST, BED_TYPE_MLILY_CLASSIC, BED_TYPE_MOVITA, BED_TYPE_MPE_V2,
             *_OKIN_5A_RECEIVER_KEYS, *QUALIFIED_KEESON_RECEIVERS, *ORTHO_APP_BED_TYPES,
@@ -3632,6 +3635,13 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             from .beds.zinus import verify_receiver
 
             verify_receiver(client, data)
+            return
+        if data.get(CONF_BED_TYPE) == BED_TYPE_NEUMA:
+            from .beds.neuma import verify_receiver
+
+            address = data[CONF_ADDRESS]
+            info = bluetooth.async_last_service_info(self.hass, address, connectable=True)
+            verify_receiver(client, address, info)
             return
         if data.get(CONF_BED_TYPE) in _MYISENSE_TYPES:
             from .beds.myisense.session import validate_roles
@@ -3759,6 +3769,9 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
         if data.get(CONF_BED_TYPE) == BED_TYPE_ZINUS:
             await async_import_modules(self.hass, "beds.zinus")
             return
+        if data.get(CONF_BED_TYPE) == BED_TYPE_NEUMA:
+            await async_import_modules(self.hass, "beds.neuma")
+            return
         if data.get(CONF_BED_TYPE) in _MYISENSE_TYPES:
             await async_import_modules(self.hass, "beds.myisense.session")
             return
@@ -3813,7 +3826,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             self._migration is None
             and self._pending_entry.get(CONF_BED_TYPE) not in (
                 BED_TYPE_AEROFLEX_BED, BED_TYPE_BEYOSA, *BEYOND_SLEEP_BED_TYPES, BED_TYPE_MLILY_CLASSIC, BED_TYPE_ZINUS,
-                BED_TYPE_OKIN_REMOTE_BTS, BED_TYPE_VISPRING, *_MYISENSE_TYPES, *OKIN_LEGACY_REMOTE_BED_TYPES,
+                BED_TYPE_OKIN_REMOTE_BTS, *_ROLE_CHECK_TYPES, *OKIN_LEGACY_REMOTE_BED_TYPES,
             )
             and not _is_dr_oz(self._pending_entry)
             and not is_axisdrive(self._pending_entry)
@@ -8336,7 +8349,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             or not result.succeeded
         ):
             return self.async_abort(reason="dr_oz_verification_required")
-        if data.get(CONF_BED_TYPE) == BED_TYPE_VISPRING and (
+        if data.get(CONF_BED_TYPE) in (BED_TYPE_VISPRING, BED_TYPE_NEUMA) and (
             data is not self._pending_entry or self._operation is None
             or self._operation.address != data.get(CONF_ADDRESS)
             or self._operation.result is None or not self._operation.result.succeeded
@@ -8685,7 +8698,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                 BED_TYPE_MORPHEUS, BED_TYPE_ORTHO_TITAN_10, BED_TYPE_SMARTLIFE, BED_TYPE_SMART_ZONE_BED, BED_TYPE_STAREEP, BED_TYPE_TSI_RFP,
                 BED_TYPE_ZINUS,
                 BED_TYPE_ADJUSTABLE_LIFT_BED, BED_TYPE_AEROFLEX_BED, BED_TYPE_CHEERS_SMART_BUTLER, BED_TYPE_LP_COMFORT, *MOTECK_ADAPTER_BED_TYPES, BED_TYPE_SECRET_MOTIONBED,
-                BED_TYPE_SOFTIDE_335, BED_TYPE_VISPRING, *_MYISENSE_TYPES,
+                BED_TYPE_SOFTIDE_335, *_ROLE_CHECK_TYPES,
                 BED_TYPE_OKIN_REMOTE_BTS,
                 BED_TYPE_SEALY_SMART_LIFE,
                 *OKIN_LEGACY_REMOTE_BED_TYPES,
@@ -9399,7 +9412,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                 BED_TYPE_COMFORTBASE_ORE, BED_TYPE_LATTOFLEX, BED_TYPE_LUFFABENZPRO3, BED_TYPE_OKIN_COWAY,
                 BED_TYPE_MLILY_CLASSIC, BED_TYPE_SEALY_SMART_LIFE, BED_TYPE_SHERWOOD, BED_TYPE_TEMPUR_CHINA,
                 *VERIFIED_A8RM_APPS,
-                BED_TYPE_OKIN_REMOTE_BTS, *OKIN_LEGACY_REMOTE_BED_TYPES, BED_TYPE_VISPRING, *_MYISENSE_TYPES,
+                BED_TYPE_OKIN_REMOTE_BTS, *OKIN_LEGACY_REMOTE_BED_TYPES, *_ROLE_CHECK_TYPES,
             )
             and report.freshness is FreshnessStatus.FRESH
         ):
@@ -10061,7 +10074,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                                 *QUALIFIED_KEESON_RECEIVERS, *ORTHO_APP_BED_TYPES,
                                 *OKIN_GATEWAY_APP_TYPES, BED_TYPE_MORPHEUS, BED_TYPE_SMARTLIFE, BED_TYPE_SMART_ZONE_BED, BED_TYPE_STAREEP, BED_TYPE_TSI_RFP, BED_TYPE_VINDO,
                                 BED_TYPE_SEALY_SMART_LIFE,
-                                BED_TYPE_VISPRING, *_MYISENSE_TYPES, BED_TYPE_ZINUS,
+                                *_ROLE_CHECK_TYPES, BED_TYPE_ZINUS,
                             ),
                             **probe_options,
                         )
@@ -10200,7 +10213,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                         BED_TYPE_BEYOSA, BED_TYPE_CHEERS_SMART_BUTLER, BED_TYPE_DEWERT_SMART_REMOTE,
                         BED_TYPE_DUNLOPILLO_OFFLINE, BED_TYPE_EMONS, BED_TYPE_HILDING_ANDERS,
                         BED_TYPE_MATTRESS1ST, BED_TYPE_MORPHEUS, BED_TYPE_OKIN_REMOTE_BTS, BED_TYPE_ORTHO_TITAN_10,
-                        BED_TYPE_SMARTLIFE, BED_TYPE_SMART_ZONE_BED, BED_TYPE_SOFTIDE_335, BED_TYPE_STAREEP, BED_TYPE_TSI_RFP, BED_TYPE_VISPRING, *_MYISENSE_TYPES,
+                        BED_TYPE_SMARTLIFE, BED_TYPE_SMART_ZONE_BED, BED_TYPE_SOFTIDE_335, BED_TYPE_STAREEP, BED_TYPE_TSI_RFP, *_ROLE_CHECK_TYPES,
                     )) and (
                         proxy_source := await async_prepare_fresh_proxy_gatt(
                             client,
@@ -10861,7 +10874,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                             report.writable_count = 1
                             return report
                         if bed_type in (
-                            BED_TYPE_AEROFLEX_BED, BED_TYPE_OKIN_REMOTE_BTS, *OKIN_LEGACY_REMOTE_BED_TYPES, BED_TYPE_VISPRING, *_MYISENSE_TYPES, BED_TYPE_ZINUS,
+                            BED_TYPE_AEROFLEX_BED, BED_TYPE_OKIN_REMOTE_BTS, *OKIN_LEGACY_REMOTE_BED_TYPES, *_ROLE_CHECK_TYPES, BED_TYPE_ZINUS,
                         ):
                             report.service_count = len(list(client.services))
                             report.writable_count = 3 if bed_type == BED_TYPE_MYISENSE_PUMP else 1
@@ -12067,7 +12080,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             and (not report.connected or not report.jd_jingzao_receiver_valid)
         )
         legacy_remote_unverified = bed_type in (BED_TYPE_OKIN_REMOTE_BTS, *OKIN_LEGACY_REMOTE_BED_TYPES) and not report.connected
-        roles_unverified = bed_type in (BED_TYPE_VISPRING, *_MYISENSE_TYPES) and (
+        roles_unverified = bed_type in _ROLE_CHECK_TYPES and (
             result is None or not result.succeeded
         )
         emons_unverified = bed_type == BED_TYPE_EMONS and not report.emons_receiver_valid

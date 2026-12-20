@@ -59,7 +59,7 @@ Devices & services > Adjustable Bed** and choose **Reconfigure**.
 | Dr Oz Good Life | [Malouf / Lucid](beds/malouf.md#dr-oz-base) |
 | Dream Motion | [Jiecang](beds/jiecang.md) |
 | Dream Sense | [Dream Sense Bed](beds/richmat.md#dream-sense-bed) |
-| Duroflex | [Duroflex Wave](beds/jiecang.md#duroflex-wave) |
+| Duroflex | [Duroflex Wave](beds/jiecang.md#duroflex-wave), [Neuma By Duroflex](beds/neuma.md) |
 | EasyCtrl | [CheersSleep / EasyCtrl](beds/cheerssleep.md#easyctrl) |
 | Elda BTH / MEGAMAT | [Okin](beds/okin-nframe.md) |
 | Emons | [Emons Motion Bed](beds/emons.md) |
