@@ -938,6 +938,17 @@ this characteristic mapping nor a preset encoder. The [Adaptiq codec](../../cust
 owns the values and their destinations. Its [profile](../../custom_components/adjustable_bed/profiles/adaptiq.py)
 owns the body, posture and comfort adjustments.
 
+## PV20 air pumps
+
+[Smart Zone Bed and Saatva Solaire](../beds/smart-zone-bed.md) share
+`codec/smart_zone_bed.py`. The numeric pressure and first-memory encoders
+and ordinary status query reproduce eleven Solaire writes. Second-memory
+verbs, automatic fill and the extended query complete all eighteen in
+`tests/saatva_solaire_vectors.py`. The two apps use the same line framing.
+Each profile picks its own notification stream and GATT roles. Only Smart
+Zone Bed holds commands and sends a release. The Saatva adjustable base
+continues to use Richmat 6E.
+
 ## KingKoil Smartlife
 
 [Smartlife](../beds/smartlife.md) has one ASCII codec for four apps. Each command and each response ends at a closing angle bracket.

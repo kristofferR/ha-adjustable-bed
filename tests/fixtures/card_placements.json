@@ -9354,6 +9354,39 @@
   "card_section": "massage",
   "card_role": "timer"
  },
+ "sensor:solaire_active_side": {
+  "card_section": "hidden"
+ },
+ "sensor:solaire_maximum": {
+  "card_section": "hidden"
+ },
+ "sensor:solaire_side_1_memory_1": {
+  "card_section": "firmness"
+ },
+ "sensor:solaire_side_1_memory_2": {
+  "card_section": "firmness"
+ },
+ "sensor:solaire_side_1_pressure": {
+  "card_section": "firmness"
+ },
+ "sensor:solaire_side_2_memory_1": {
+  "card_section": "firmness"
+ },
+ "sensor:solaire_side_2_memory_2": {
+  "card_section": "firmness"
+ },
+ "sensor:solaire_side_2_pressure": {
+  "card_section": "firmness"
+ },
+ "sensor:solaire_single_memory_1": {
+  "card_section": "firmness"
+ },
+ "sensor:solaire_single_memory_2": {
+  "card_section": "firmness"
+ },
+ "sensor:solaire_single_pressure": {
+  "card_section": "firmness"
+ },
  "sensor:somos_timer": {
   "card_section": "massage",
   "card_role": "timer"
@@ -10238,6 +10271,9 @@
   "card_section": "utility"
  },
  "switch:smartlife_right_relief": {
+  "card_section": "utility"
+ },
+ "switch:solaire_auto_fill": {
   "card_section": "utility"
  },
  "switch:stareep_back_massage": {

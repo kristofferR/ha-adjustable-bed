@@ -253,6 +253,7 @@ from .const import (
     BED_TYPE_RONCO_MOTION,
     BED_TYPE_RONDURE,
     BED_TYPE_RUMMEL_REMOTE,
+    BED_TYPE_SAATVA_SOLAIRE,
     BED_TYPE_SCOTT_LIVING,
     BED_TYPE_SEALY_SMART_LIFE,
     BED_TYPE_SECRET_MOTIONBED,
@@ -532,6 +533,7 @@ from .profiles.smart_base import EASY_REST as EASY_REST_A8RM
 from .profiles.smart_base import EASY_REST_LAYOUTS, receiver_layout
 from .profiles.smart_base import NAME as SMART_BASE_NAME
 from .profiles.smart_sleep import advertisement as smart_sleep_advertisement
+from .profiles.smart_zone_bed import solaire_name
 from .profiles.smartlife import MOBILE_APPS as SMARTLIFE_APPS
 from .profiles.sophie import accepts_name as accepts_sophie_name
 from .profiles.vivasleep import accepts_name as vivasleep_accepts_name
@@ -847,6 +849,7 @@ BED_TYPE_DISPLAY_NAMES: dict[str, str] = {
     "smartlife": "KingKoil Smartlife",
     BED_TYPE_INTEX: "INTEX Air Mattress Remote",
     "smart_zone_bed": "Smart Zone Bed app",
+    BED_TYPE_SAATVA_SOLAIRE: "Saatva Solaire (air mattress)",
     "tsi_rfp": "TSI RFP app",
     BED_TYPE_ZINUS: "Zinus智能 app",
     "smart_comfort_synargy": "Smart Comfort by SYNARGY app",
@@ -2272,6 +2275,17 @@ def _detect_with_first_pass(
             result = DetectionResult(BED_TYPE_SMARTLIFE, 0.3, ["app_hint:smartlife", *result.signals])
         elif result.bed_type != BED_TYPE_SMARTLIFE:
             result.ambiguous_types = list(dict.fromkeys([*(result.ambiguous_types or ()), BED_TYPE_SMARTLIFE]))
+    if first.name(BED_TYPE_SAATVA_SOLAIRE) and solaire_name(device_name) and not any(
+        signal.startswith("excluded:") for signal in result.signals
+    ):
+        hint = "name:saatva_solaire_app_candidate"
+        if result.bed_type is None or (result.bed_type == BED_TYPE_OCTO and result.confidence == 0.5):
+            result = DetectionResult(BED_TYPE_SAATVA_SOLAIRE, 0.3, [hint, *result.signals])
+        elif result.bed_type != BED_TYPE_SAATVA_SOLAIRE:
+            result.ambiguous_types = list(dict.fromkeys([
+                *(result.ambiguous_types or ()), BED_TYPE_SAATVA_SOLAIRE,
+            ]))
+            result.signals.append(hint)
     if first.name(BED_TYPE_SMART_ZONE_BED) and not any(
         signal.startswith("excluded:") for signal in result.signals
     ):

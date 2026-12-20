@@ -945,6 +945,20 @@ def _ormatek_massage_modes(controller: Any) -> Iterator[Operation]:
         yield f"massage_mode:{mode}", run
 
 
+def solaire_cases() -> Iterator[Case]:
+    """All seven size choices, including both single and dual Queen."""
+    from custom_components.adjustable_bed.profiles.smart_zone_bed import SOLAIRE_LAYOUTS
+    from tests.saatva_solaire_vectors import TX
+
+    for size in SOLAIRE_LAYOUTS:
+        dual = size.startswith("dual_")
+        setup = scenario("saatva_solaire:dual" if dual else "saatva_solaire", entry_data={"product_type": size})
+        rows = {key: frame for key, frame in TX.items() if dual or not (
+            key.startswith("check_") or key.endswith("_1")
+        )}
+        yield Case("saatva_solaire", size, setup, rows)
+
+
 def myisense_cases() -> Iterator[Case]:
     from custom_components.adjustable_bed.codec.keeson import frame
     from custom_components.adjustable_bed.profiles.myisense import LAYOUTS, WORDS
@@ -960,6 +974,7 @@ FAMILIES: tuple[Callable[[], Iterator[Case]], ...] = (
     stawett_cases,
     ativita_cases,
     myisense_cases,
+    solaire_cases,
     bedtech_cases,
     homelink_cases,
     keeson_layout_app_cases,
