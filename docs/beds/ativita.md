@@ -6,7 +6,7 @@
 
 ## Known Models
 
-Choose the app you use with your bed. All six apps support beds with a single
+Choose the app you use with your bed. Each app supports beds with a single
 movement panel and beds with separate right and left panels. The bed reports
 which controls it offers after you connect.
 
@@ -20,20 +20,23 @@ which controls it offers after you connect.
 | ✅ | [NipponBrasil](https://play.google.com/store/apps/details?id=br.com.ativita.nipponbrasil) 2.2 | `br.com.ativita.nipponbrasil` | [NipponBrasil](#nipponbrasil) |
 | ✅ | [Probel Controle](https://play.google.com/store/apps/details?id=br.com.ativitaprobel) 1.0 | `br.com.ativitaprobel` | [Probel Controle](#probel-controle) |
 | ✅ | [Kenko Patto Relax](https://play.google.com/store/apps/details?id=br.com.ativita.kenkopatto) 2.2 | `br.com.ativita.kenkopatto` | [Kenko Patto Relax](#kenko-patto-relax) |
+| ✅ | [Fisiosonno](https://play.google.com/store/apps/details?id=br.com.ativita.fisiosonno) 2.0 | `br.com.ativita.fisiosonno` | [Fisiosonno](#fisiosonno) |
+| ✅ | [Bell’Arte](https://play.google.com/store/apps/details?id=br.com.ativitabarte) 2.0 | `br.com.ativitabarte` | [Bell’Arte](#bellarte) |
+| ✅ | [Takeda Colchões](https://play.google.com/store/apps/details?id=br.com.ativita.takeda) 1.1 | `br.com.ativita.takeda` | [Takeda Colchões](#takeda-colchões) |
+| ✅ | [RelaxMag Infinity](https://play.google.com/store/apps/details?id=br.com.ativita.relaxmag) 2.0 | `br.com.ativita.relaxmag` | [RelaxMag Infinity](#relaxmag-infinity) |
 
 ## Features
 
-| Feature | Ativitá | Sono Quality | Kenko Light | NipponBrasil | Probel Controle | Kenko Patto Relax |
-|---|---|---|---|---|---|---|
-| Head and legs on each available panel | Yes | Yes | Yes | Yes | Yes | Yes |
-| Movement feedback | Direction | Direction | Direction | Direction | Direction | Direction |
-| Massage and Audiovibe points | Numbered | Named | Numbered | Named | Numbered | Numbered |
-| Light on/off, color and timer | Manual | Manual | Manual | Manual | Manual | Routines only |
-| Heating and Quântica | Yes | Yes | Yes | Yes | Yes | Yes |
-| Built-in routines | Yes | Yes | Yes | Yes | Yes | Yes |
-| Apply current routine settings | Yes | Yes | No | No | No | No |
-| Clock, alarm and repeat days | Yes | Yes | Yes | Yes | Yes | Yes |
-| Bluetooth name | If offered | If offered | If offered | If offered | If offered | If offered |
+| Feature | Availability |
+|---|---|
+| Head and legs | Each available panel, with direction feedback |
+| Massage and Audiovibe points | Named in Sono Quality and NipponBrasil, numbered in the other apps |
+| Light on/off, color and timer | Manual controls in every app except Kenko Patto Relax, which uses routines only |
+| Heating and Quântica | All apps |
+| Built-in routines | All apps when the bed offers them |
+| Apply current routine settings | Ativitá and Sono Quality |
+| Clock, alarm and repeat days | All apps |
+| Bluetooth name | All apps when the bed offers it |
 
 ## Choosing a profile
 
@@ -52,6 +55,10 @@ one address.
 | nippon_brasil | NipponBrasil 2.2 (20) | Primary, plus left on ME | Named | Manual and routines | No | latched | 300 ms | 500 + 300 ms | 5 s | 13 UTF-16 units |
 | probel_controle | Probel Controle 1.0 (3) | Primary, plus left on ME | Numbered | Manual and routines | No | latched | 300 ms | 500 + 300 ms | 5 s | 13 UTF-16 units |
 | kenko_patto_relax | Kenko Patto Relax 2.2 (22) | Primary, plus left on ME | Numbered | Routines only | No | latched | 300 ms | 500 + 300 ms | 5 s | 13 UTF-16 units |
+| fisiosonno | Fisiosonno 2.0 (22) | Primary, plus left on ME | Numbered | Manual and routines | No | latched | 300 ms | 500 + 300 ms | 5 s | 13 UTF-16 units |
+| bell_arte | Bell’Arte 2.0 (6) | Primary, plus left on ME | Numbered | Manual and routines | No | latched | 300 ms | 500 + 300 ms | 5 s | 13 UTF-16 units |
+| takeda_colchoes | Takeda Colchões 1.1 (8) | Primary, plus left on ME | Numbered | Manual and routines | No | latched | 300 ms | 500 + 300 ms | 5 s | 13 UTF-16 units |
+| relaxmag_infinity | RelaxMag Infinity 2.0 (22) | Primary, plus left on ME | Numbered | Manual and routines | No | latched | 300 ms | 500 + 300 ms | 5 s | 13 UTF-16 units |
 <!-- /generated -->
 
 ## Wire codec
@@ -158,10 +165,13 @@ Each space separates writes. A routine sends the massage switch first, then
 the visible Quântica, lighting and heating switches. It enables Audiovibe
 only when the settings call for it. Enabled groups send their individual
 settings in order. The detail flags apply separately from the main switches.
+In Fisiosonno, Bell’Arte, Takeda Colchões and RelaxMag Infinity, a routine
+still sends its massage program when the bed hides manual massage controls.
+
 Ativitá and Sono Quality also offer **Apply current routine settings**,
 which uses the bed's current settings, including optional heating and
-Audiovibe. The built-in routines leave both off. Press the active routine again to stop it. Stopping leaves Audiovibe and
-movement alone.
+Audiovibe. The built-in routines leave both off. Press the active routine
+again to stop it. Stopping leaves Audiovibe and movement alone.
 
 #### Configuration, clock and alarm
 
@@ -189,7 +199,7 @@ sending the repeat flag.
 
 ### Responses
 
-All six profiles use the same parser. A leading W reports power for the named
+All profiles use the same parser. A leading W reports power for the named
 feature. WM raises the light prompt. The movement report uses offsets 2,
 5, 8 and 11 after the bank prefix. N hides a direction on both panels.
 Head up, head down, legs down and legs up take priority in that order.
@@ -227,7 +237,11 @@ The [codec tests](../../tests/test_ativita_vectors.py) use separate examples for
 [Kenko Light](../../tests/fixtures/kenko_light_vectors.json),
 [NipponBrasil](../../tests/fixtures/nippon_brasil_vectors.json),
 [Probel Controle](../../tests/fixtures/probel_controle_vectors.json),
-[Kenko Patto Relax](../../tests/fixtures/kenko_patto_relax_vectors.json).
+[Kenko Patto Relax](../../tests/fixtures/kenko_patto_relax_vectors.json),
+[Fisiosonno](../../tests/fixtures/fisiosonno_vectors.json),
+[Bell’Arte](../../tests/fixtures/bell_arte_vectors.json),
+[Takeda Colchões](../../tests/fixtures/takeda_colchoes_vectors.json),
+[RelaxMag Infinity](../../tests/fixtures/relaxmag_infinity_vectors.json).
 [Two-way scenarios](../../tests/test_wire_ativita.py) cover both layouts for each app.
 
 ## Profiles
@@ -331,6 +345,50 @@ sends the light-off command, even if the bed hides the lighting control.
 Read-only sensors show the reported light power, color or effect, and timer.
 A color report can change which fields a routine sends. It cannot unlock
 manual lighting.
+
+### Fisiosonno
+
+**App:** [Fisiosonno](https://play.google.com/store/apps/details?id=br.com.ativita.fisiosonno) 2.0 (22), `br.com.ativita.fisiosonno`
+
+**Status:** Not yet tested
+
+#### Controls
+
+Uses the [Ativitá family](#ativitá-family) controls with numbered massage
+and Audiovibe points and manual lighting.
+
+### Bell’Arte
+
+**App:** [Bell’Arte](https://play.google.com/store/apps/details?id=br.com.ativitabarte) 2.0 (6), `br.com.ativitabarte`
+
+**Status:** Not yet tested
+
+#### Controls
+
+Uses the [Ativitá family](#ativitá-family) controls with numbered massage
+and Audiovibe points and manual lighting.
+
+### Takeda Colchões
+
+**App:** [Takeda Colchões](https://play.google.com/store/apps/details?id=br.com.ativita.takeda) 1.1 (8), `br.com.ativita.takeda`
+
+**Status:** Not yet tested
+
+#### Controls
+
+Uses the [Ativitá family](#ativitá-family) controls with numbered massage
+and Audiovibe points and manual lighting.
+
+### RelaxMag Infinity
+
+**App:** [RelaxMag Infinity](https://play.google.com/store/apps/details?id=br.com.ativita.relaxmag) 2.0 (22), `br.com.ativita.relaxmag`
+
+**Status:** Not yet tested
+
+#### Controls
+
+Uses the [Ativitá family](#ativitá-family) controls with numbered massage
+and Audiovibe points and manual lighting.
 
 ## Notes
 

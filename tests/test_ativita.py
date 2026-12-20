@@ -38,6 +38,12 @@ from tests.test_config_flow import _advance_progress, form_fields
 from tests.test_controller_contract import _FactoryCoordinator
 from tests.test_detection import _make_service_info
 
+INDEPENDENT_MODE_APPS = {
+    "fisiosonno": "Fisiosonno",
+    "bell_arte": "Bell’Arte",
+    "takeda_colchoes": "Takeda Colchões",
+    "relaxmag_infinity": "RelaxMag Infinity",
+}
 APPS = {
     "ativita": "Ativitá",
     "sono_quality": "Sono Quality",
@@ -45,6 +51,7 @@ APPS = {
     "nippon_brasil": "NipponBrasil",
     "probel_controle": "Probel Controle",
     "kenko_patto_relax": "Kenko Patto Relax",
+    **INDEPENDENT_MODE_APPS,
 }
 
 
@@ -368,6 +375,63 @@ async def test_card_visibility_and_independent_detail_gates(bed):
     assert not card.available
     with pytest.raises(HomeAssistantError):
         await card.async_press()
+    assert not bed.sent()
+
+
+@pytest.mark.parametrize("bed", INDEPENDENT_MODE_APPS, indirect=True)
+async def test_hidden_home_tiles_leave_routine_program_and_color_available(bed):
+    program, color = bed.numbers()["program"], bed.selects()["color"]
+    bed.receive("#P1", "BN", "LN", "ON", "UN", "NN", "DN", "Y", "PN")
+    with pytest.raises(HomeAssistantError):
+        await program.async_set_native_value(1)
+    with pytest.raises(HomeAssistantError):
+        await color.async_select_option("Yellow")
+    await bed.buttons()["dormir_bem"].async_press()
+    assert bed.sent() == b"WB1 B1 C15 O2".split()
+
+
+async def test_cancelled_routine_does_not_continue_or_latch(bed):
+    bed.receive("#P1")
+    card = bed.buttons()["meditacao"]
+    bed.client.write_gatt_char.side_effect = lambda *_a, **_kw: bed.coord.cancel_command.set()
+    await card.async_press()
+    assert bed.sent() == [b"WB1"]
+    bed.coord.cancel_command.clear()
+    bed.client.write_gatt_char.side_effect = None
+    await card.async_press()
+    assert bed.sent() == b"WB1 WL1 WO0 WU0 N1 B1 D1 C20 L1".split()
+
+
+async def test_withdrawn_routine_stays_clear_after_final_write(bed):
+    bed.receive("#P1")
+    card = bed.buttons()["dormir_bem"]
+
+    def withdraw(_endpoint, frame, **_kwargs):
+        if frame == b"P15":
+            bed.receive("#PN", "#P1")
+
+    bed.client.write_gatt_char.side_effect = withdraw
+    await card.async_press()
+    assert bed.values["ativita_routine"] is None
+    first = bed.sent()
+    bed.client.write_gatt_char.side_effect = None
+    await card.async_press()
+    assert bed.sent() == first
+    assert bed.values["ativita_routine"] == "Dormir bem"
+
+
+async def test_late_layout_reports_invalidate_pending_edits(bed):
+    bed.receive("V2", "B1X", "L2H")
+    for report, edit in (
+        ("V1", bed.numbers()["sensitivity"].async_set_native_value(5)),
+        ("B1", bed.numbers()["program"].async_set_native_value(50)),
+        ("L15M", bed.selects()["quantum_timer"].async_select_option("2 h")),
+    ):
+        with (
+            patch.object(asyncio, "sleep", side_effect=lambda _, r=report: bed.receive(r)),
+            pytest.raises(HomeAssistantError),
+        ):
+            await edit
     assert not bed.sent()
 
 

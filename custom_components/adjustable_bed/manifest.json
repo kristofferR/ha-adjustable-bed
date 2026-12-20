@@ -4257,7 +4257,7 @@
       "local_name": "i9rm*"
     },
     {
-      "local_name": "iCtrl-*",
+      "local_name": "iCtrl*",
       "connectable": true
     },
     {
