@@ -38,6 +38,9 @@
       "service_uuid": "0000aa5c-0000-1000-8000-00805f9b34fb"
     },
     {
+      "service_uuid": "0000ab00-0000-1000-8000-00805f9b34fb"
+    },
+    {
       "service_uuid": "0000abcb-0000-1000-8000-00805f9b34fb"
     },
     {
@@ -3942,6 +3945,9 @@
     },
     {
       "local_name": "ZWRM*"
+    },
+    {
+      "local_name": "ZXA*"
     },
     {
       "local_name": "ZXRM*"

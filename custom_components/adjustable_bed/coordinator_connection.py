@@ -133,10 +133,10 @@ from .const import (
     BED_TYPE_TSI_RFP,
     BED_TYPE_VIBRA_SONIC,
     BED_TYPE_VIBRADORM_APP,
+    BED_TYPE_VIBRASONIC,
     BED_TYPE_VISPRING,
     BED_TYPE_VMATBASIC,
     BED_TYPE_ZINUS,
-    BEYOND_SLEEP_BED_TYPES,
     CONF_BLE_DEVICE_NAME,
     CONF_MALOUF_APP_PROFILE,
     CONF_PAIRLINK_ROLE,
@@ -155,6 +155,7 @@ from .const import (
     OKIN_LEGACY_REMOTE_BED_TYPES,
     PAIRLINK_ROLE_PERIPHERAL,
     PV20_BED_TYPES,
+    SONIC_RECEIVER_TYPES,
     STRICT_IFLEX_RECEIVER_TYPES,
     VIBRADORM_APP_ONBOARDING_TIMEOUT_SECONDS,
     VIBRADORM_VMAT_ONBOARDING_TIMEOUT_SECONDS,
@@ -1748,7 +1749,7 @@ class CoordinatorConnectionMixin:
                         BED_TYPE_AXIS,
                         BED_TYPE_SHUS,
                         *VERIFIED_A8RM_APPS,
-                        *BEYOND_SLEEP_BED_TYPES,
+                        *SONIC_RECEIVER_TYPES,
                         BED_TYPE_BEYOSA,
                         BED_TYPE_CHEERS_SMART_BUTLER,
                         BED_TYPE_COMFORT_BED,
@@ -2876,7 +2877,7 @@ class CoordinatorConnectionMixin:
         **kwargs: Any,
     ) -> BleakClient:
         """Fence an opt-in gesture without changing Bluetooth retry behavior."""
-        if self._bed_type != BED_TYPE_VIBRA_SONIC or client_class is not BleakClient:
+        if self._bed_type not in (BED_TYPE_VIBRA_SONIC, BED_TYPE_VIBRASONIC) or client_class is not BleakClient:
             return await establish_connection(
                 client_class, device, name, disconnected_callback=self._on_disconnect, **kwargs,
             )

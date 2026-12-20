@@ -82,6 +82,7 @@ from .const import (
     BED_TYPE_CHEERS_SMART_BED,
     BED_TYPE_CHEERS_SMART_BUTLER,
     BED_TYPE_CHERISH,
+    BED_TYPE_CNZXA,
     BED_TYPE_COMFORT_BED,
     BED_TYPE_COMFORT_ENHANCEMENT3,
     BED_TYPE_COMFORT_ENHANCEMENTS,
@@ -261,6 +262,7 @@ from .const import (
     BED_TYPE_VIBRA_SONIC,
     BED_TYPE_VIBRADORM,
     BED_TYPE_VIBRADORM_APP,
+    BED_TYPE_VIBRASONIC,
     BED_TYPE_VINDO,
     BED_TYPE_VISPRING,
     BED_TYPE_VIVASLEEP,
@@ -4114,6 +4116,28 @@ def _aeroflex_bed_errors(data: Mapping[str, Any]) -> dict[str, str]:
     return errors
 
 
+def _cnzxa_seed(
+    hass: HomeAssistant, data: Mapping[str, Any], discovered: BluetoothServiceInfoBleak | None,
+) -> dict[str, Any]:
+    from homeassistant.components import bluetooth
+
+    from .bluetooth_transport import advertised_local_name
+    from .profiles.cnzxa import receiver
+
+    address = data[CONF_ADDRESS]
+    if not discovered or discovered.address.casefold() != address.casefold():
+        discovered = bluetooth.async_last_service_info(hass, address, connectable=True)
+    token = receiver(discovered.name, advertised_local_name(discovered)) if discovered else ""
+    return {**data, CONF_BLE_DEVICE_NAME: token}
+
+
+def _cnzxa_models(data: Mapping[str, Any]) -> dict[str, str]:
+    from .profiles.cnzxa import PROFILES, matches
+
+    token = data.get(CONF_BLE_DEVICE_NAME)
+    return {p.key: p.label for p in PROFILES.values() if not token or matches(p, token)}
+
+
 def _intex_seed(
     hass: HomeAssistant, data: Mapping[str, Any], discovered: BluetoothServiceInfoBleak | None,
 ) -> dict[str, Any]:
@@ -5603,6 +5627,20 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
         questions=(Question(CONF_PRODUCT_TYPE, {k: v.title for k, v in aireloom_adapt.LAYOUTS.items()}),),
         owns={CONF_MOTOR_COUNT: 2, CONF_HAS_MASSAGE: False, CONF_DISABLE_ANGLE_SENSING: True},
     ),
+    BED_TYPE_CNZXA: _asking(
+        BED_TYPE_CNZXA,
+        questions=(Question(CONF_PRODUCT_TYPE, _cnzxa_models, REQUIRED, searchable=True),),
+        owns={CONF_HAS_MASSAGE: False, CONF_MOTOR_PULSE_COUNT: 1, CONF_MOTOR_PULSE_DELAY_MS: 0},
+        derive=lambda data: {
+            CONF_MOTOR_COUNT: 3 if data.get(CONF_PRODUCT_TYPE) in ("zxal", "zxap", "zxap2") else 2,
+            CONF_DISABLE_ANGLE_SENSING: data.get(CONF_PRODUCT_TYPE) not in ("zxal", "zxap", "zxap2"),
+        },
+        seed=_cnzxa_seed,
+        validate=lambda data: {} if (
+            data.get(CONF_BLE_DEVICE_NAME) and data.get(CONF_PRODUCT_TYPE) in _cnzxa_models(data)
+        ) else {CONF_PRODUCT_TYPE: "cnzxa_receiver"},
+        imports=("profiles.cnzxa",),
+    ),
     BED_TYPE_INTEX: _asking(
         BED_TYPE_INTEX,
         questions=(Question(CONF_PRODUCT_TYPE, _intex_models),),
@@ -5722,6 +5760,13 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
     ),
     BED_TYPE_BEYOND_SLEEP: _beyond_sleep_profile(BED_TYPE_BEYOND_SLEEP),
     BED_TYPE_VIBRA_SONIC: _beyond_sleep_profile(BED_TYPE_VIBRA_SONIC),
+    BED_TYPE_VIBRASONIC: SetupProfile(owns={
+        CONF_MOTOR_COUNT: 2,
+        CONF_HAS_MASSAGE: True,
+        CONF_DISABLE_ANGLE_SENSING: True,
+        CONF_MOTOR_PULSE_COUNT: 1,
+        CONF_MOTOR_PULSE_DELAY_MS: SET_BY_PROFILE,
+    }),
     BED_TYPE_COMFORTBASE: _asking(
         BED_TYPE_COMFORTBASE,
         questions=(Question(CONF_PROTOCOL_VARIANT, _routes(BED_TYPE_COMFORTBASE)),),

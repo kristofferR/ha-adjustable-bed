@@ -205,6 +205,7 @@ For named raise/lower/stop voice commands and Apple Home controls, see
 | [`sensai_set_firmness`](#sensai_set_firmness) | Set SensAI mattress firmness | Set several mattress zones to one level. |
 | [`sensai_set_sleep_window`](#sensai_set_sleep_window) | Set SensAI sleep window | Set sleep and wake times for one side. |
 | [`vibradorm_set_mood_color`](#vibradorm_set_mood_color) | Vibradorm: set mood light color | Set the RGB mood light color on Froli Control remotes 02 and 03. |
+| [`cnzxa_sleep_report`](#cnzxa_sleep_report) | ZXA sleep report | Read one private report from a connected bed. |
 
 # General actions
 ## Targeting a Bed or Side
@@ -3957,3 +3958,15 @@ remotes 02 and 03. Other app profiles are rejected. Set `device_id`, `rgb_color`
 optionally `side` (`left`, `right` or `both`). All targets are checked before
 any write. This changes color without claiming the mood light's power state
 and clears the palette selection to unknown.
+
+## ZXA
+
+<a id="cnzxa_sleep_report"></a>
+`adjustable_bed.cnzxa_sleep_report` reads one report from the bed's integrated
+sensors. Only an administrator can request the response. Give one `device_id`
+and choose the `sleeper` (`single`, `left` or `right`) for the configured
+monitoring sides. On ZXAM, ZXAO, ZXAN2 and frames, set `period` to `day`,
+`week` or `month` and optionally give a `date` (default today). A month
+starts on the first. On legacy air beds choose `single` and `hourly` or,
+where the bed uses daily archives, `daily`. Set `days_ago` from 0 to 2.
+The response contains the report text or hourly records. Keep it private.

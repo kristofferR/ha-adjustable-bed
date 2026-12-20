@@ -1000,6 +1000,38 @@ def _sensai_actions(controller: Any) -> Iterator[Operation]:
         yield "combined firmness", functools.partial(controller.firmness, zones, 15)
 
 
+def cnzxa_cases() -> Iterator[Case]:
+    """Check real entities against the side, scene and timer tables on every layout."""
+    from custom_components.adjustable_bed.profiles.cnzxa import PROFILES, SCENES
+
+    for sid in scenario_ids("cnzxa"):
+        setup = scenario(sid)
+        profile = PROFILES[setup.entry_data["product_type"]]
+        rows: dict[str, Frames] = {}
+        if profile.frame:
+            rows.update({k: bytes((2, 129, 0, code)) for k, (code, *_) in SCENES.items()})
+            rows["snore"] = bytes.fromhex("08810001")
+            rows["light"] = bytes.fromhex("0681000001")
+            if profile.mattress:
+                for side in (1, 2):
+                    for index, label in enumerate(profile.choices["left_timer"]):
+                        rows[f"timer:{side}:{label}"] = bytes((6, 130, 0, side, index, 0))
+                    rows[f"fit:{side}"] = bytes((2, 130, 0, side))
+        elif profile.side:
+            rows["fit"] = bytes((2, 162, 0, profile.side, 1))
+            rows["strength"] = bytes((2, 162, 0, profile.side, 0, 2, 1))
+        elif profile.key == "zxai":
+            rows["reset"] = bytes.fromhex("05a40003")
+        elif profile.key not in ("zxao", "zxam"):
+            rows["flat"] = bytes.fromhex("01a200")
+            rows["fit"] = bytes.fromhex("02a200")
+            if "heat" in profile.choices:
+                rows["smart heating"] = bytes.fromhex("19a300ff281e00010f")
+        if profile.reports:
+            rows.update(single=bytes.fromhex("02830001"), double=bytes.fromhex("02830002"))
+        yield Case("cnzxa", sid, setup, rows)
+
+
 def smart_air_bed_cases() -> Iterator[Case]:
     """Every distinct pressure layout exercises the selected side and chamber."""
     from custom_components.adjustable_bed.codec import smart_air_bed as codec
@@ -1293,6 +1325,7 @@ FAMILIES: tuple[Callable[[], Iterator[Case]], ...] = (
     gmcontrol_cases,
     flexispot_cases,
     gmmotors_302_cases,
+    cnzxa_cases,
     smart_air_bed_cases,
     intex_cases,
     smartlife_cases,
@@ -1325,6 +1358,9 @@ async def unreached(case: Case) -> tuple[list[str], list[str]]:
         family_actions=case.family_actions,
     )
     sent = {send.payload for send in drive.sends}
+    if case.family == "cnzxa":
+        # Remove only the changing sequence/checksum header, retaining option and body.
+        sent = {packet[7:] for packet in sent}
     if case.family == "homelink":
         from scripts.wire_beds.homelink import command
 

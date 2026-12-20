@@ -29,6 +29,13 @@ fixed trailing bytes, and Instant Comfort's text commands do not match.
 The Air-Pedic profile supplies its own base commands, including four memory
 slots, the light key and zone intensity scaling.
 
+The [vibrasonic app](../beds/beyond-sleep.md#vibrasonic-app) shares the
+Vibra Sonic encoder with Beyond Sleep. All fourteen key frames match. The
+version request uses a separate length and command envelope with the same
+additive checksum as `richmat.frame`. Its reply parser lives in the Vibra Sonic
+codec. Selection, press durations and the optional version channel belong to
+the vibrasonic profile and controller.
+
 Bryte Balance uses a separate codec. Its channel request, operation query
 and reachability query fail byte comparison with Active Sleep's length and
 XOR, AI Bed Adaptive's encrypted CRC format and SleepIQ's weighted checksum.
@@ -1044,3 +1051,11 @@ The [controller](../../custom_components/adjustable_bed/beds/aireloom_adapt/cont
 coordinates multipart replies, the supervised test and verification of a saved
 download before erasure. The [Aireloom Remote base](../beds/okin-nframe.md#aireloom-remote)
 keeps its independent controls.
+
+## ZXA
+
+The shared FFF0 service does not identify a receiver. No existing codec
+reproduces the A523 sequence and fixed-size exceptions together with the
+A521 and A601 CRC frames. The [ZXA codec](../beds/cnzxa.md) shares the
+envelope and uses the explicitly selected layout for the command set and
+notification handling. See `tests/cnzxa_vectors.py` for literal frames.
