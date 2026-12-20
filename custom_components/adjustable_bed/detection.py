@@ -518,6 +518,7 @@ from .profiles.moodbase import receiver_hint as moodbase_receiver_hint
 from .profiles.motionflex import CHOICES as MOTIONFLEX_CHOICES
 from .profiles.motomotion import eligible as motomotion_eligible
 from .profiles.myside import CHOICES as MYSIDE_PRODUCTS
+from .profiles.neuma import NEUMA
 from .profiles.okimiki import PROFILE_CHOICES as OKIMIKI_PROFILES
 from .profiles.okimiki import scan_matches as okimiki_scan_matches
 from .profiles.onlysnore import advertisement as onlysnore_advertisement
@@ -1978,11 +1979,10 @@ def _detect_with_first_pass(
     service_data = getattr(service_info, "service_data", None) or {}
     if first.service("bryte") and bryte_identity(service_data):
         return DetectionResult("bryte", 0.99, ["service_data:bryte_balance"])
-    if first.service(BED_TYPE_NEUMA):
-        from .profiles.neuma import NEUMA
-
-        if NEUMA.matches(getattr(service_info.device, "name", None), advertised_local_name(service_info)):
-            return DetectionResult(BED_TYPE_NEUMA, 1.0, ["service:neuma", "name:neuma"])
+    if first.service(BED_TYPE_NEUMA) and NEUMA.matches(
+        getattr(service_info.device, "name", None), advertised_local_name(service_info)
+    ):
+        return DetectionResult(BED_TYPE_NEUMA, 1.0, ["service:neuma", "name:neuma"])
     if first.service(BED_TYPE_ADAPTIQ):
         return DetectionResult(BED_TYPE_ADAPTIQ, 1.0, ["service:adaptiq"])
     if first.name(BED_TYPE_INTEX):
