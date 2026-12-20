@@ -104,7 +104,7 @@ open its guide. Each guide says whether the bed has been tested.
 | [AVEK Ergo System](docs/beds/avek.md) | AVEK Ergo System | AVEK |
 | [BedJet PowerLayer](docs/beds/bedjet-powerlayer.md) | BedJet PowerLayer adjustable frame | BedJet |
 | [BERUN](docs/beds/berun.md) | BERUN | OKIN, Smartbed |
-| [Beyond Sleep](docs/beds/beyond-sleep.md) | Beyond Sleep | Beyond Sleep, Vibra Sonic |
+| [Beyond Sleep](docs/beds/beyond-sleep.md) | Beyond Sleep, [vibrasonic](docs/beds/beyond-sleep.md#vibrasonic-app) | Beyond Sleep, Vibra Sonic |
 | [Bryte Balance](docs/beds/bryte.md) | Bryte Balance S1, S2, S4 and S5 | Bryte |
 | [Casper Base](docs/beds/casper-base.md) | Casper Base, [Casper Base remote finder](docs/beds/casper-base.md#remote-finder), [Casper Base sleep sensor](docs/beds/casper-base.md#separate-sleep-sensors-and-remote-finder) | Casper |
 | [CHEERS Smart Bed](docs/beds/cheers-smart-bed.md) | CHEERS Smart Bed / 芝华仕智能床, [CHEERS 5-Star Mattress / 芝华仕5星床垫](docs/beds/cheers-smart-bed.md#cheers-5-star-mattress) | CHEERS |
@@ -181,6 +181,7 @@ open its guide. Each guide says whether the bed has been tested.
 | [Vibradorm](docs/beds/vibradorm.md) | [Caresse Diamant](docs/beds/vibradorm.md#caresse-and-werkmeister), [Froli Control](docs/beds/vibradorm.md#froli-control), [Lattoflex](docs/beds/vibradorm.md#lattoflex), [V-MAT Basic](docs/beds/vibradorm.md#v-mat-basic), Vibradorm remotes, [VMAT](docs/beds/vibradorm.md#vmat), [Werkmeister](docs/beds/vibradorm.md#caresse-and-werkmeister) | Caresse, Lattoflex, Vibradorm, Werkmeister |
 | [Vindö](docs/beds/vindo.md) | Vindö | Carpe Diem Beds |
 | [Zinus智能](docs/beds/zinus.md) | Zinus智能 | Zinus |
+| [ZXA](docs/beds/cnzxa.md) | 众信安智能设备 | Zhong Xin An |
 
 When setup asks for an app or remote, choose the one that came with your bed.
 Some brands appear in more than one family: let setup detect the bed, or look

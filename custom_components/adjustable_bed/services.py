@@ -3674,6 +3674,7 @@ def _import_service_registrars() -> tuple[Callable[[HomeAssistant], None], ...]:
     from .beds.bryte.services import register_services as register_bryte_services
     from .beds.casper_base.services import async_register_casper_base_services
     from .beds.cheerssleep.services import register_services as register_cheerssleep_services
+    from .beds.cnzxa.services import register_services as register_cnzxa_services
     from .beds.comfort_enhancement3.services import register_services as register_apex_services
     from .beds.customatic.services import async_register_customatic_services
     from .beds.customatic_demo.services import (
@@ -3863,6 +3864,7 @@ def _import_service_registrars() -> tuple[Callable[[HomeAssistant], None], ...]:
         register_askona_services,
         register_onlysnore_services,
         register_taly_services,
+        register_cnzxa_services,
         register_heka_services,
         register_ai_mattress_services,
         register_sensai_services,

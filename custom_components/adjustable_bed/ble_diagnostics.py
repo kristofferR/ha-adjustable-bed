@@ -29,7 +29,7 @@ from .adapter import (
 )
 from .address_lock import async_get_connect_lock
 from .beds.kaidi.protocol import extract_kaidi_advertisement, kaidi_advertisement_to_dict
-from .codec import adaptiq, aireloom_adapt
+from .codec import adaptiq, aireloom_adapt, cnzxa
 from .codec import ativita as ativita_codec
 from .codec import heka as heka_codec
 from .codec import mline as mline_codec
@@ -97,9 +97,11 @@ from .redaction import (
 )
 
 if TYPE_CHECKING:
+    from bleak.backends.characteristic import BleakGATTCharacteristic
     from bleak.backends.service import BleakGATTService
 
     from .beds.base import BedController
+    from .beds.richmat.avocado_plus import AvocadoPlusController
     from .paired_coordinator import BedChild
 
 _LOGGER = logging.getLogger(__name__)
@@ -320,6 +322,44 @@ class BLEDiagnosticRunner:
         self._background_tasks: set[asyncio.Task[None]] = set()
         self._reconnect_count: int = 0
         self._read_deadline: float | None = None
+
+    def _avocado_controller(self) -> AvocadoPlusController | None:
+        owner = self.coordinator
+        if (
+            not self._using_coordinator_connection
+            or owner is None
+            or owner.address.upper() != self.address
+            or owner.bed_type not in (BED_TYPE_AVOCADO_2, BED_TYPE_AVOCADO_PLUS)
+        ):
+            return None
+
+        from .beds.richmat.avocado_plus import AvocadoPlusController
+
+        controller = owner.controller
+        return controller if isinstance(controller, AvocadoPlusController) else None
+
+    def _private_zxa_channel(
+        self, uuid: str, payload: bytes, *, read_target: BleakGATTCharacteristic | None = None
+    ) -> bool:
+        # Continuations can be headerless, including on a raw address capture.
+        if uuid != cnzxa.NOTIFY:
+            return False
+        if (
+            self.coordinator and self.coordinator.address.upper() == self.address
+            and self.coordinator.bed_type == "cnzxa"
+        ):
+            return True
+        services = self._safe_services()
+        if not services:
+            return True
+        if not any(s.uuid.lower() == cnzxa.SERVICE for s in services):
+            return False
+        controller = self._avocado_controller()
+        return not (
+            controller is not None
+            and self._client is not None
+            and controller.is_public_w4_reply(self._client, payload, read_target=read_target)
+        )
 
     def _private_sensai_channel(self, uuid: str) -> bool:
         # A raw capture cannot distinguish SensAI health data from an adaptive AI Bed.
@@ -853,8 +893,11 @@ class BLEDiagnosticRunner:
             return True
 
         try:
-            raw_value = await self._read_gatt_char(target)
             uuid = char_info.uuid.lower()
+            # An entire private record can arrive while this read is in flight.
+            avocado = self._avocado_controller() if uuid == cnzxa.NOTIFY else None
+            revision = avocado.privacy_revision if avocado is not None else None
+            raw_value = await self._read_gatt_char(target)
             value = (
                 self._redact_pump_id(uuid, raw_value)
                 if uuid in smart_zone_bed.NOTIFIERS
@@ -863,7 +906,10 @@ class BLEDiagnosticRunner:
             control_uuid = controller.control_characteristic_uuid.lower() if controller else None
             if (
                 self._private_sensai_channel(uuid)
+                # Track private fragments even when the shared channel already hides them.
                 or self._private_richmat_value(uuid, bytes(value), self._richmat_reads)
+                or (avocado is not None and avocado.privacy_revision != revision)
+                or self._private_zxa_channel(uuid, bytes(value), read_target=target)
                 or self._private_mattress_value(uuid)
                 or uuid in _PRIVATE_CHARACTERISTICS
                 or (uuid == heka.IO and heka_codec.private(bytes(value)))
@@ -1245,6 +1291,7 @@ class BLEDiagnosticRunner:
             or (uuid == ativita_codec.CHARACTERISTIC and payload.startswith(ativita_codec.RENAME))
             or (uuid == sleep_assistant_codec.NOTIFY and sleep_assistant_codec.private_notification(payload))
             # SHUS and SensAI can carry both sleepers' rates across multiple notifications.
+            or self._private_zxa_channel(uuid, payload)
             or uuid == shus_codec.NOTIFY_UUID.lower() or self._private_sensai_channel(uuid)
             # Both capture modes: a raw-address capture bypasses the controller.
             or CREDENTIAL_PAYLOAD.search(payload) is not None

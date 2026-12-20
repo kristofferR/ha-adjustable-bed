@@ -560,3 +560,99 @@ async def test_readable_notification_values_redact_private_records(hass, plus, c
     client.read_gatt_char = AsyncMock(return_value=bytearray(CLOCK))
     assert await capture._read_characteristic(char, info, client)
     assert info.read_result["hex"] == CLOCK.hex()
+
+
+@pytest.mark.parametrize("plus", ["w4"], indirect=True)
+async def test_w4_capture_only_shows_public_replies_on_the_configured_link(hass, plus):
+    coord, client, _ = plus
+    char = client.services[0].characteristics[1]
+    char.properties.append("read")
+    info = CharacteristicInfo(uuid=char.uuid, handle=char.handle, properties=char.properties)
+    capture = BLEDiagnosticRunner(hass, ADDRESS, coordinator=coord)
+    capture._client = client
+    capture._using_coordinator_connection = True
+
+    async def check(payload, expected):
+        client.read_gatt_char = AsyncMock(return_value=bytearray(payload))
+        assert await capture._read_characteristic(char, info, client)
+        assert info.read_error is None
+        assert info.read_result["hex"] == expected
+        await capture._handle_notification(char.uuid, payload)
+        assert capture._notifications[-1].data_hex == expected
+
+    version = bytes.fromhex("6e900001ff")
+    await check(CLOCK, CLOCK.hex())
+    await check(version, version.hex())
+    await check(version[:-1] + b"\x00", REDACTED)
+    await check(RECORD, REDACTED)
+    await check(b"continuation", REDACTED)
+    private = record_20_len(6, 3, 2, b"\x00" + CLOCK)
+    await check(private[:-6], REDACTED)
+    await check(CLOCK, REDACTED)
+    await check(private[-1:], REDACTED)
+    await check(CLOCK, CLOCK.hex())
+    capture._using_coordinator_connection = False
+    await check(CLOCK, REDACTED)
+    capture = BLEDiagnosticRunner(hass, "AA:BB:CC:DD:EE:31", coordinator=coord)
+    capture._client = client
+    capture._using_coordinator_connection = True
+    await check(CLOCK, REDACTED)
+    capture = BLEDiagnosticRunner(hass, ADDRESS)
+    capture._client = client
+    await check(version, REDACTED)
+
+
+@pytest.mark.parametrize("plus", ["w4"], indirect=True)
+async def test_w4_read_requires_the_selected_notifier(hass, plus):
+    coord, client, _ = plus
+    service = client.services[0]
+    selected = service.characteristics[1]
+    selected.properties.append("read")
+    duplicate = SimpleNamespace(uuid=selected.uuid, handle=4, properties=["read"])
+    service.characteristics.append(duplicate)
+    capture = BLEDiagnosticRunner(hass, ADDRESS, coordinator=coord)
+    capture._client = client
+    capture._using_coordinator_connection = True
+    client.read_gatt_char = AsyncMock(return_value=bytearray(CLOCK))
+
+    (result,) = await capture._enumerate_services()
+    _, public, private = result.characteristics
+    assert public.read_result["hex"] == CLOCK.hex()
+    assert private.read_result == {"hex": REDACTED, "length": len(CLOCK), "ascii_preview": None}
+
+
+@pytest.mark.parametrize("plus", ["w4"], indirect=True)
+@pytest.mark.parametrize("begin_during_read", [False, True])
+@pytest.mark.parametrize("finish_during_read", [False, True])
+async def test_w4_read_preserves_notifier_privacy(
+    hass, plus, begin_during_read, finish_during_read
+):
+    coord, client, _ = plus
+    char = client.services[0].characteristics[1]
+    char.properties.append("read")
+    private = record_20_len(6, 3, 2, b"\x00" + CLOCK)
+    if not begin_during_read:
+        emit(client, private[:-6])
+    capture = BLEDiagnosticRunner(hass, ADDRESS, coordinator=coord)
+    capture._client = client
+    capture._using_coordinator_connection = True
+
+    async def read(target):
+        assert target is char
+        if begin_during_read:
+            emit(client, private[:-6])
+        if finish_during_read:
+            emit(client, private[-6:])
+        return bytearray(CLOCK)
+
+    client.read_gatt_char = AsyncMock(side_effect=read)
+    info = CharacteristicInfo(uuid=char.uuid, handle=char.handle, properties=char.properties)
+    assert await capture._read_characteristic(char, info, client)
+    assert info.read_result == {"hex": REDACTED, "length": len(CLOCK), "ascii_preview": None}
+    if not finish_during_read:
+        framing = coord.controller.capture_filter()[1]
+        assert framing.feed(CLOCK) and framing.feed(private[-1:])
+        emit(client, private[-6:])
+    client.read_gatt_char = AsyncMock(return_value=bytearray(CLOCK))
+    assert await capture._read_characteristic(char, info, client)
+    assert info.read_result["hex"] == CLOCK.hex()

@@ -1,0 +1,8 @@
+{
+  "layouts": {
+    "vibrasonic": {"services": {"0000ab00-0000-1000-8000-00805f9b34fb": ["0000ab01-0000-1000-8000-00805f9b34fb", "0000ab02-0000-1000-8000-00805f9b34fb"]}, "properties": {"0000ab01-0000-1000-8000-00805f9b34fb": ["write-without-response"], "0000ab02-0000-1000-8000-00805f9b34fb": ["notify"]}}
+  },
+  "scenarios": {
+    "vibrasonic": {"bed_type": "vibrasonic", "entry_data": {"has_massage": true, "disable_angle_sensing": true}, "scanner": {"backend": "service_info", "source": "wire-snapshot", "rssi": -60, "connectable": true}, "startup": ["async_on_connect"], "advertisement_hex": "030300ab0b095669627261536f6e6963"}
+  }
+}

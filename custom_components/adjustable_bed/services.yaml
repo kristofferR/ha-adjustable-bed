@@ -7323,3 +7323,46 @@ aireloom_adapt:
     archive:
       selector:
         text:
+
+cnzxa_sleep_report:
+  name: ZXA sleep report
+  description: Read one report from the connected bed. Only administrators can request the private response.
+  fields:
+    device_id:
+      name: Bed
+      required: true
+      selector:
+        device:
+          integration: adjustable_bed
+    side:
+      name: Side
+      selector:
+        select:
+          options: [both, left, right]
+          translation_key: side
+    period:
+      name: Report period
+      required: true
+      selector:
+        select:
+          options: [day, week, month, daily, hourly]
+          translation_key: cnzxa_period
+    sleeper:
+      name: Sleeper
+      required: true
+      selector:
+        select:
+          options: [single, left, right]
+          translation_key: cnzxa_sleeper
+    date:
+      name: Report date
+      selector:
+        date:
+    days_ago:
+      name: Days ago for a legacy archive
+      default: 0
+      selector:
+        number:
+          min: 0
+          max: 2
+          step: 1

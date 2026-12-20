@@ -31,7 +31,7 @@ from ..entity_specs import (
     PositionNumberSpec,
 )
 from ..richmat_app import protocol
-from ..richmat_app.receive import EXACT
+from ..richmat_app.receive import EXACT, common
 from .alarms import next_repeat_alarm_slot
 from .fixed import FixedRichmatAppController, _Link
 from .jerome_alarm import RepeatAlarm
@@ -39,6 +39,7 @@ from .transport import select_app_link
 
 if TYPE_CHECKING:
     from bleak import BleakClient
+    from bleak.backends.characteristic import BleakGATTCharacteristic
 
     from ...coordinator import AdjustableBedCoordinator
     from ..lifecycle import ControllerSession
@@ -98,6 +99,7 @@ class AvocadoPlusController(FixedRichmatAppController):
         self._controls = tuple(key for pair in self._motors.values() for key in pair)
         self._buffer = codec.NextHeaderBuffer(resync_short_bed_records=True)
         self._privacy = codec.PrivateRecordFilter()
+        self._privacy_revision = 0
         self._expiry: asyncio.TimerHandle | None = None
         self._subscriptions: dict[str, bool] = {}
         self._records: dict[int, RepeatAlarm] = {}
@@ -150,6 +152,7 @@ class AvocadoPlusController(FixedRichmatAppController):
             self._expiry.cancel()
             self._expiry = None
         self._buffer.expire()
+        self._privacy_revision += 1
         if self._link is None or self.original_plus:
             self._privacy = codec.PrivateRecordFilter()
         self._subscriptions.clear()
@@ -174,9 +177,38 @@ class AvocadoPlusController(FixedRichmatAppController):
             return None
         return self._link.notify.uuid.lower(), copy(self._privacy)
 
+    @property
+    def privacy_revision(self) -> int:
+        """Changes when a private notification or session reset overlaps a read."""
+        return self._privacy_revision
+
+    def is_public_w4_reply(
+        self, client: BleakClient, data: bytes, *, read_target: BleakGATTCharacteristic | None
+    ) -> bool:
+        """Recognize complete status replies on the live W4 link shared with ZXA."""
+        link = self._link
+        w4 = codec.TRANSPORTS["w4"]
+        return (
+            link is not None
+            and link.client is client is self.client
+            and client.is_connected
+            and self._notifying
+            and link.tx.uuid.lower() == w4.write_uuid
+            and link.notify is not None
+            and link.notify.uuid.lower() == w4.notify_uuid
+            and len(data) == 5
+            and codec.is_valid(data)
+            and (data.hex() in EXACT or bool(common(data)))
+            and (
+                read_target is None
+                or (read_target is link.notify and not copy(self._privacy).feed(data))
+            )
+        )
+
     def _receive_notification(self, sender: str, data: bytes) -> None:
         # Keep private continuations private even after the parser's timeout.
-        self._privacy.feed(data)
+        if self._privacy.feed(data):
+            self._privacy_revision += 1
         self.forward_raw_notification(sender, data, log_payload=False)
         if self._expiry:
             if self._expiry.when() <= asyncio.get_running_loop().time():

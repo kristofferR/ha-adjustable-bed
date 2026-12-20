@@ -416,6 +416,9 @@ async def _drive(
                     from custom_components.adjustable_bed.profiles.homelink import CONTROL_WINDOW_S
 
                     await asyncio.sleep(CONTROL_WINDOW_S)
+                if scenario.bed_type == "cnzxa" and ":button:cnzxa_" in ":" + name:
+                    # Legacy air controls share a leading 1.1 s lock.
+                    await asyncio.sleep(1.5)
                 report()
 
                 result = await ws._run_command(
