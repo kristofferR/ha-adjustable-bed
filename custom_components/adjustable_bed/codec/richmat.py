@@ -117,6 +117,31 @@ class PrivateRecordFilter:
         return sensitive
 
 
+def _short_checked_payload(record: bytes) -> bool:
+    """An incomplete checked payload aborts XP dispatch after earlier replies."""
+    size = len(record)
+    if record[1] == 0x40:
+        if size >= 8 or not is_valid_crc(record) or record[4] != 1:
+            return False
+        return size < 7 or (record[6] in (2, 3) and record[5] in (1, 2, 3, 4, 5))
+    if not is_valid(record):
+        return False
+    if record[1] == 0x21:
+        return size < 6 and record[3] == 0x0F
+    if size < 6:
+        return True
+    group, command, operation = record[3:6]
+    if (group, command) == (5, 1):
+        return size < 12
+    if operation not in (2, 3):
+        return False
+    return (
+        (group == 6 and command == 3 and size < 8)
+        or (group == 6 and command == 5 and size == 8)
+        or (group == 11 and command in (1, 2, 4) and size < 8)
+    )
+
+
 class NextHeaderBuffer:
     """Passive receive envelope used by Flexx Motion's ordinary dispatcher.
 
@@ -141,12 +166,14 @@ class NextHeaderBuffer:
         resync_short_bed_records: bool = False,
         split_common_at_header: bool = True,
         recover_at_notification_boundary: bool = False,
+        strict_batch: bool = False,
     ) -> None:
         self.pending = bytearray()
         self._length_prefixed_non_bed = length_prefixed_non_bed
         self._resync_short_bed_records = resync_short_bed_records
         self._split_common_at_header = split_common_at_header
         self._recover_at_notification_boundary = recover_at_notification_boundary
+        self._strict_batch = strict_batch
 
     def feed(self, data: bytes) -> list[bytes]:
         """Return only common and checksum-valid bed records, without state decoding."""
@@ -160,6 +187,7 @@ class NextHeaderBuffer:
             self.pending.clear()
         self.pending.extend(data)
         records: list[bytes] = []
+        aborted = False
         while len(self.pending) >= 3:
             try:
                 start = self.pending.index(BED)
@@ -173,6 +201,8 @@ class NextHeaderBuffer:
             non_bed = self._length_prefixed_non_bed and kind in (0x21, 0x40)
             if non_bed and kind == 0x40:
                 if len(self.pending) < 4:
+                    if self._strict_batch:
+                        return []
                     break
                 size = int.from_bytes(self.pending[2:4], "big")
                 minimum = 6  # Header, type, two length bytes, two CRC bytes.
@@ -184,6 +214,14 @@ class NextHeaderBuffer:
                 size = len(self.pending) if next_header == -1 else next_header
                 minimum = 1
             if size < minimum:
+                # +XP BASE extracts a whole batch before dispatch. A positive
+                # short record still advances, but a stalled batch emits nothing.
+                if self._strict_batch:
+                    if not size:
+                        self.pending.clear()
+                        return []
+                    del self.pending[:size]
+                    continue
                 if self._resync_short_bed_records and kind == 0x20 and size > 0:
                     del self.pending[:size]
                     continue
@@ -193,7 +231,11 @@ class NextHeaderBuffer:
                 break
             record = bytes(self.pending[:size])
             del self.pending[:size]
-            if not non_bed and (kind != 0x20 or is_valid(record)):
+            if self._strict_batch and (non_bed or kind == 0x20) and _short_checked_payload(record):
+                # Extraction finishes before dispatch. Consume the rest of this
+                # batch without accepting a later capability or acknowledgement.
+                aborted = True
+            if not aborted and not non_bed and (kind != 0x20 or is_valid(record)):
                 records.append(record)
         return records
 
@@ -330,6 +372,11 @@ def local_group(name: str | None) -> bytes:
 def countdown(minutes: int, action: int, slot: int = 0) -> tuple[bytes, bytes]:
     """Countdown alarm: ``6E 05 low slot`` then ``6E 06 high action``; zero cancels."""
     return frame(BED, 0x05, minutes, slot), frame(BED, 0x06, minutes >> 8, action)
+
+
+def signed_countdown(minutes: int, action: int) -> tuple[bytes, bytes]:
+    """Dart divides restored delays toward zero before masking the high byte."""
+    return countdown(int(minutes / 256) << 8 | minutes & 0xFF, action)
 
 
 def fixed_length_repeat_alarm_list() -> bytes:

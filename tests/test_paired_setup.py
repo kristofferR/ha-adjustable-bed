@@ -4714,6 +4714,8 @@ class TestOfflineSafeBedTypes:
                 child.update({CONF_PROTOCOL_VARIANT: "p1", CONF_PRODUCT_TYPE: "fjora"})
             elif bed_type == "flexx_link":
                 child[CONF_PROTOCOL_VARIANT] = "RFRN"
+            elif bed_type == "xpbase":
+                child[CONF_PROTOCOL_VARIANT] = "FNRM"
             elif bed_type == BED_TYPE_NORDIC_ERGO:
                 from custom_components.adjustable_bed.profiles.nordic_ergo import AFEG200
 

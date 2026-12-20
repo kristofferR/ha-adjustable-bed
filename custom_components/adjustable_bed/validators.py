@@ -103,6 +103,7 @@ from .const import (
     BED_TYPE_STAR_ELEVATE,
     BED_TYPE_STAREEP,
     BED_TYPE_SVANE,
+    BED_TYPE_XPBASE,
     BED_TYPE_YAMADA,
     BED_TYPE_ZINUS,
     BED_TYPE_ZSERIES,
@@ -219,6 +220,7 @@ from .profiles.sven import CHOICES as SVEN_CHOICES
 from .profiles.symphony import SELECTORS as SYMPHONY_SELECTORS
 from .profiles.taly import PROFILES as TALY_PROFILES
 from .profiles.thrivesleep import VARIANTS as THRIVESLEEP_VARIANTS
+from .profiles.xpbase import CHOICES as XPBASE_CHOICES
 from .profiles.zinus import MODELS as ZINUS_MODELS
 
 _LOGGER = logging.getLogger(__name__)
@@ -285,6 +287,7 @@ VARIANTS_BY_BED_TYPE: dict[str, dict[str, str]] = {
     "ormatek": {"okin15": "Bluetooth name starts with Okin", "okin24": "Bluetooth name starts with SmartBed"},
     "leva": dict(LEVA_RECEIVERS),
     BED_TYPE_LIKIMIO: LIKIMIO_CHOICES,
+    BED_TYPE_XPBASE: XPBASE_CHOICES,
     BED_TYPE_NORDIC_ERGO: NORDIC_ERGO_CHOICES,
     "linx": LINX_TRANSPORTS,
     "nerum": {"p1": "Receiver type P1 (one memory)", "p2": "Receiver type P2 (two memories, alarms)", "p3": "Receiver type P3 (two memories, alarms)"},

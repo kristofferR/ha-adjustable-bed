@@ -1,4 +1,4 @@
-"""PV20 pressure commands and notifications from Smart Zone Bed."""
+"""PV20 pressure commands and notifications for Smart Zone Bed and Saatva Solaire."""
 
 import re
 from dataclasses import dataclass
@@ -7,6 +7,8 @@ from enum import StrEnum
 from typing import Final, Literal
 
 STATUS_QUERY: Final = b"R>SP\n"
+EXTENDED_QUERY: Final = b"R>SP2\n"
+AUTO_FILL: Final = {True: b"SET>AFILL>ON\n", False: b"SET>AFILL>OFF\n"}
 STOP: Final = b"C>STOPN\n"
 _STATUS_FRAME: Final = re.compile(rb"(RET>SP>[0-9A-F]{14}|RBD>SP>[0-9A-F]{22})\n")
 _EXTENDED_RET_FRAME: Final = re.compile(rb"RET>SP2>(?:[0-9A-F]{26}|[0-9A-F]{28}|[0-9A-F]{32})\n")
@@ -28,6 +30,8 @@ class SideCommand(StrEnum):
     AUTO_FILL = "FILL"
     RECALL = "MEMORY"
     SAVE = "MEM_S"
+    RECALL_SECOND = "MEMORY_X2"
+    SAVE_SECOND = "MEM_S_X2"
 
 
 def channel_frame(command: ChannelCommand, channel: Channel) -> bytes:
@@ -53,6 +57,13 @@ class ExtendedRetStatus:
     adc: tuple[int, int]
     extra_flag: int | None
     second_memory: tuple[int, int] | None
+
+
+@dataclass(frozen=True, slots=True)
+class ExtendedRbdStatus:
+    ordinary: PressureStatus
+    raw_pressures: tuple[int, ...]
+    adc: tuple[int, ...]
 
 
 @dataclass(frozen=True, slots=True)
@@ -148,6 +159,61 @@ class StatusStream:
         # RBD SP2 checks for LF inside a hex pair. Only RET has a complete
         # extended layout, so a malformed RBD extension cannot update state.
         return parse_status(frame) or parse_extended_ret(frame) or parse_diagnostic(frame)
+
+
+def _solaire_rbd(body: bytes) -> ExtendedRbdStatus | None:
+    # The receiver parser requires LF at offset 22, inside the first ADC
+    # pair. It converts that character with the same subtraction as a digit.
+    if len(body) < 55 or body[22] != 10:
+        return None
+    ordinary = parse_status(b"RBD>SP>" + body[:23])
+    if ordinary is None or not re.fullmatch(rb"[0-9A-F]{31}", body[23:54]):
+        return None
+    tail = bytes.fromhex((b"0" + body[23:54]).decode("ascii"))
+    words = [int.from_bytes(tail[i:i + 2]) for i in range(0, 16, 2)]
+    words[0] += (10 - ord("0")) * 4096
+    return ExtendedRbdStatus(ordinary, tuple(words[4:]), tuple(words[:4]))
+
+
+class SolaireStream:
+    """Assemble Solaire notifications and dispatch by style suffix."""
+
+    def __init__(self) -> None:
+        self._partial = b""
+
+    def feed(self, chunk: bytes) -> Reply | ExtendedRbdStatus | None:
+        if not chunk:
+            return None
+        text = chunk.partition(b"\0")[0]
+        if text.startswith((b"RET>", b"RBD>")):
+            self._partial = b""
+        if not chunk.endswith(b"\n"):
+            # The app replaces unfinished chunks. Once an extended pressure
+            # header is complete, also support links that need 20 + 20 + 1 bytes.
+            if self._partial.startswith((b"RET>SP2>", b"RBD>SP2>")):
+                text = self._partial + text
+            self._partial = text if len(text) <= _MAX_FRAME else b""
+            return None
+        frame, self._partial = self._partial + text, b""
+        if len(frame) > _MAX_FRAME or not frame.startswith((b"RET>", b"RBD>")):
+            return None
+        prefix = frame[:4]
+        style, sep, body = frame[4:].partition(b">")
+        if not sep:
+            return None
+        if style.endswith(b"SP"):
+            size = 15 if prefix == b"RET>" else 23
+            return parse_status(prefix + b"SP>" + body[:size])
+        if style.endswith(b"SP2"):
+            if prefix == b"RBD>":
+                return _solaire_rbd(body)
+            if len(body) == 28 and body[26] == 10:
+                body = body[:27]
+            return parse_extended_ret(prefix + b"SP2>" + body)
+        for suffix in (b"ID", b"MCNT", b"TIME_SYS"):
+            if style.endswith(suffix):
+                return parse_diagnostic(prefix + suffix + b">" + body)
+        return None
 
 
 class _PumpIdStream:
