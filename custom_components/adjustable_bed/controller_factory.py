@@ -589,6 +589,7 @@ _BUILDERS: Final[dict[str, _BuilderSpec]] = {
     "aireloom_adapt": _BuilderSpec("aireloom_adapt.controller"),
     "intex": _BuilderSpec("intex"),
     "saatva_solaire": _BuilderSpec("saatva_solaire"),
+    "smart_air_bed": _BuilderSpec("smart_air_bed.controller"),
     "smart_zone_bed": _BuilderSpec("smart_zone_bed"),
     BED_TYPE_TALY: _BuilderSpec("taly.controller"),
     "tsi_rfp": _BuilderSpec("tsi_rfp"),

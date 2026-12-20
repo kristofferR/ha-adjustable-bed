@@ -1,0 +1,20 @@
+{
+  "layouts": {
+    "smart_air_bed": {
+      "services": {"0000ffe0-0000-1000-8000-00805f9b34fb": ["0000ffe1-0000-1000-8000-00805f9b34fb", "0000ffe2-0000-1000-8000-00805f9b34fb"]},
+      "properties": {"0000ffe1-0000-1000-8000-00805f9b34fb": ["write-without-response"], "0000ffe2-0000-1000-8000-00805f9b34fb": ["notify"]}
+    },
+    "smart_air_bed:shared": {
+      "services": {"49535343-0000-1234-abcd-123456789abc": ["49535343-0001-1234-abcd-123456789abc"]},
+      "properties": {"*": ["write-without-response", "notify"]}
+    }
+  },
+  "scenarios": {
+    "smart_air_bed": {"bed_type": "smart_air_bed", "entry_data": {"product_type": "2312"}, "factory_kwargs": {"device_name": "2312-01"}},
+    "smart_air_bed:2608BS": {"bed_type": "smart_air_bed", "entry_data": {"product_type": "2608BS"}, "factory_kwargs": {"device_name": "2608BS-01"}, "layout_id": "smart_air_bed"},
+    "smart_air_bed:2808": {"bed_type": "smart_air_bed", "entry_data": {"product_type": "2808"}, "factory_kwargs": {"device_name": "2808-01"}, "layout_id": "smart_air_bed"},
+    "smart_air_bed:2602": {"bed_type": "smart_air_bed", "entry_data": {"product_type": "2602"}, "factory_kwargs": {"device_name": "2602-01"}, "layout_id": "smart_air_bed:shared"},
+    "smart_air_bed:2816B": {"bed_type": "smart_air_bed", "entry_data": {"product_type": "2816B"}, "factory_kwargs": {"device_name": "2816B-01"}, "layout_id": "smart_air_bed"},
+    "smart_air_bed:2816": {"bed_type": "smart_air_bed", "entry_data": {"product_type": "2816"}, "factory_kwargs": {"device_name": "2816-01"}, "layout_id": "smart_air_bed:shared"}
+  }
+}
