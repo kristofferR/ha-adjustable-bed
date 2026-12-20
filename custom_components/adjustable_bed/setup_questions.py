@@ -231,6 +231,7 @@ from .const import (
     BED_TYPE_SLEEPYS_BOX24,
     BED_TYPE_SLEEPYS_BOX25,
     BED_TYPE_SLEEPYS_ELITE_APP,
+    BED_TYPE_SMART_AIR_BED,
     BED_TYPE_SMART_LIFE_BASE,
     BED_TYPE_SMART_ZONE_BED,
     BED_TYPE_SMARTLIFE,
@@ -4115,6 +4116,23 @@ def _intex_models(data: Mapping[str, Any]) -> dict[str, str]:
     }
 
 
+def _smart_air_seed(
+    hass: HomeAssistant, data: Mapping[str, Any], discovered: BluetoothServiceInfoBleak | None,
+) -> dict[str, Any]:
+    from .profiles.smart_air_bed import model
+
+    if discovered is not None and discovered.address.casefold() == data[CONF_ADDRESS].casefold():
+        if prefix := model(discovered.device.name):
+            return {**data, CONF_PRODUCT_TYPE: prefix}
+    return dict(data)
+
+
+def _smart_air_models(_data: Mapping[str, Any]) -> dict[str, str]:
+    from .profiles.smart_air_bed import MODELS
+
+    return {prefix: prefix for prefix in MODELS}
+
+
 def _smart_zone_models(_data: Mapping[str, Any]) -> Mapping[str, str]:
     from .profiles.smart_zone_bed import MODELS
 
@@ -5567,6 +5585,12 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
         questions=(Question(CONF_PRODUCT_TYPE, {key: layout.label for key, layout in SOLAIRE_LAYOUTS.items()}),),
         owns={CONF_MOTOR_COUNT: 2, CONF_HAS_MASSAGE: False, CONF_DISABLE_ANGLE_SENSING: True,
               CONF_MOTOR_PULSE_COUNT: 1, CONF_MOTOR_PULSE_DELAY_MS: 0},
+    ),
+    BED_TYPE_SMART_AIR_BED: _asking(
+        BED_TYPE_SMART_AIR_BED,
+        questions=(Question(CONF_PRODUCT_TYPE, _smart_air_models),),
+        owns={CONF_MOTOR_COUNT: 2, CONF_HAS_MASSAGE: False, CONF_DISABLE_ANGLE_SENSING: True},
+        seed=_smart_air_seed, imports=("profiles.smart_air_bed",),
     ),
     BED_TYPE_SMART_ZONE_BED: _asking(
         BED_TYPE_SMART_ZONE_BED,
