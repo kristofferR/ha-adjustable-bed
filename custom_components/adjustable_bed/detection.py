@@ -44,6 +44,7 @@ from .const import (
     BED_TYPE_ADJUSTAMATTRESS,
     BED_TYPE_AEROFLEX,
     BED_TYPE_AEROFLEX_BED,
+    BED_TYPE_AI_MATTRESS,
     BED_TYPE_AIRELOOM_REMOTE,
     BED_TYPE_ALYA,
     BED_TYPE_AMADA,
@@ -1106,6 +1107,7 @@ BED_TYPE_DISPLAY_NAMES: dict[str, str] = {
     BED_TYPE_KOMFYD: "KomfyD app",
     BED_TYPE_COMFYDS: "ComfyDS app",
     BED_TYPE_KAIDI: "Rize app (older)",
+    BED_TYPE_AI_MATTRESS: "AI MATTRESS (Cloud Steward)",
     BED_TYPE_SENSAI: "TSC SensAI Mattress (Al Mattress)",
     BED_TYPE_LOWRIDER: "LowRider app (Customatic)",
     BED_TYPE_LUNA: "智眠Luna app",
@@ -2046,6 +2048,18 @@ def _detect_with_first_pass(
             elif result.bed_type != BED_TYPE_SENSAI:
                 result.ambiguous_types = list(dict.fromkeys([*(result.ambiguous_types or ()), BED_TYPE_SENSAI]))
                 result.signals.append("app_hint:sensai")
+    from .profiles import ai_mattress
+
+    if (first.name(BED_TYPE_AI_MATTRESS) or first.service(BED_TYPE_AI_MATTRESS)) and not any(
+        signal.startswith("excluded:") or signal == "name:suta_accessory" for signal in result.signals
+    ):
+        scan = advertised_local_name(service_info) or service_info.name
+        if ai_mattress.admits(scan) and ai_mattress.identify(getattr(service_info.device, "name", None) or scan):
+            if result.bed_type is None:
+                result = DetectionResult(BED_TYPE_AI_MATTRESS, 0.3, result.signals)
+            elif result.bed_type != BED_TYPE_AI_MATTRESS:
+                result.ambiguous_types = list(dict.fromkeys([*(result.ambiguous_types or ()), BED_TYPE_AI_MATTRESS]))
+            result.signals.append("app_hint:ai_mattress")
     from .profiles.ronco_motion import accepts_name as ronco_name
 
     if ronco_name(service_info.name or "") and not any(signal.startswith("excluded:") for signal in result.signals):

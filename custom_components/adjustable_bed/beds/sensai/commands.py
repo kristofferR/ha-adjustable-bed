@@ -17,6 +17,8 @@ from .state import Feedback
 
 
 class Commands(Feedback):
+    clock_after_alarm = True
+
     @property
     def supports_clock_sync(self) -> bool:
         return True
@@ -30,10 +32,13 @@ class Commands(Feedback):
         *updates: StateUpdate,
         pending: int | None = None,
         remember: Callable[[], None] | None = None,
+        check: Callable[[], None] | None = None,
     ) -> None:
         link = self._live()
 
         def submitted() -> None:
+            if check is not None:
+                check()
             if pending is not None:
                 # An echo can release feedback sooner. Keep a missed echo from
                 # hiding all future settings on a persistent connection.
@@ -215,7 +220,7 @@ class Commands(Feedback):
             # A synchronous notification during the write supersedes our local copy.
             if self.slots.get(side) is original:
                 self._alarms(side, bytes(data))
-            if enabled and original[offset] != 1:
+            if self.clock_after_alarm and enabled and original[offset] != 1:
                 self._send_later(lambda: protocol.clock(dt_util.now()), app.CLOCK_DELAY)
 
         await self._send(

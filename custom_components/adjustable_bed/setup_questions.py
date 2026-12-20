@@ -60,6 +60,7 @@ from .const import (
     BED_TYPE_ADJUSTAMATTRESS,
     BED_TYPE_AEROFLEX,
     BED_TYPE_AEROFLEX_BED,
+    BED_TYPE_AI_MATTRESS,
     BED_TYPE_ALYA,
     BED_TYPE_AMADA,
     BED_TYPE_AMBIENT,
@@ -613,6 +614,7 @@ _OWNED_BY_BED_TYPE: Final[dict[str, frozenset[str]]] = {
     "super_colchones": GENERIC_FIELDS - {CONF_PROTOCOL_VARIANT, CONF_MOTOR_PULSE_COUNT},
     "ergobq": GENERIC_FIELDS,
     "sonicsleep": GENERIC_FIELDS - {CONF_MOTOR_PULSE_COUNT},
+    BED_TYPE_AI_MATTRESS: _APP_DEFINED,
     BED_TYPE_SENSAI: _APP_DEFINED,
     "ai_bed": GENERIC_FIELDS,
     BED_TYPE_JD_JINGZAO: GENERIC_FIELDS,
@@ -2137,6 +2139,12 @@ def _sensai_seed(
     if discovered is None:
         return dict(data)
     return {**data, CONF_BLE_DEVICE_NAME: discovered.device.name or discovered.name}
+
+
+def _ai_mattress_errors(data: Mapping[str, Any]) -> dict[str, str]:
+    from .profiles.ai_mattress import identify
+
+    return {} if identify(data.get(CONF_BLE_DEVICE_NAME)) else {CONF_BLE_DEVICE_NAME: "ai_mattress_name"}
 
 
 def _sensai_errors(data: Mapping[str, Any]) -> dict[str, str]:
@@ -6695,6 +6703,11 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
         )
         for bed_type, app in okin_gateway_apps.PROFILES.items()
     },
+    BED_TYPE_AI_MATTRESS: SetupProfile(
+        owns={CONF_MOTOR_COUNT: 2, CONF_HAS_MASSAGE: False, CONF_DISABLE_ANGLE_SENSING: True},
+        questions=(Question(CONF_BLE_DEVICE_NAME, default="", text=True),),
+        seed=_sensai_seed, validate=_ai_mattress_errors, imports=("profiles.ai_mattress",),
+    ),
     BED_TYPE_SENSAI: SetupProfile(
         owns={CONF_MOTOR_COUNT: 2, CONF_HAS_MASSAGE: False, CONF_DISABLE_ANGLE_SENSING: True},
         questions=(Question(CONF_BLE_DEVICE_NAME, default="", text=True),),

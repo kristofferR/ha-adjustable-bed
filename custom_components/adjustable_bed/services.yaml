@@ -7230,3 +7230,29 @@ ormatek_smartbed_change_wake_up:
       default: false
       selector:
         boolean: {}
+
+ai_mattress:
+  fields:
+    device_id:
+      required: true
+      selector:
+        device:
+          integration: adjustable_bed
+    side:
+      selector:
+        select:
+          options: [both, left, right]
+          translation_key: side
+    action:
+      required: true
+      selector:
+        select:
+          options: [sleep_window, firmness, step_firmness, recall_pressure, recall_motor, recall_heat, heat_schedule, pad_temperature, reserve, edit_plan, toggle_plan, delete_plan, upload_curve]
+          translation_key: ai_mattress_action
+    settings:
+      required: true
+      selector:
+        object:
+    confirmed:
+      selector:
+        boolean:

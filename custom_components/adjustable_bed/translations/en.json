@@ -1534,7 +1534,8 @@
       "smartlife_registration": "The registration code does not match the selected Bluetooth name. Check the code and wake the mattress.",
       "smartlife_confirm": "Confirm the selected Bluetooth address.",
       "homelink_new_entry": "Add HomeLink as a new bed to verify its Bluetooth address and family.",
-      "homelink_invalid": "Confirm ownership, check the family key or ID and enter either an unused network address for an existing bed or the device ID for registration. Check that another setup does not own this device or address."
+      "homelink_invalid": "Confirm ownership, check the family key or ID and enter either an unused network address for an existing bed or the device ID for registration. Check that another setup does not own this device or address.",
+      "ai_mattress_name": "Enter the full Bluetooth device name for a supported AI MATTRESS model. Check the capitalization and suffix."
     }
   },
   "options": {
@@ -9544,6 +9545,78 @@
       },
       "ormatek_smartbed_massage_level": {
         "name": "Massage intensity"
+      },
+      "mattress_left_flat_remaining": {
+        "name": "Left time until flat"
+      },
+      "mattress_left_pressure": {
+        "name": "Left pressure"
+      },
+      "mattress_left_air_remaining": {
+        "name": "Left firmness time remaining"
+      },
+      "mattress_left_countdown": {
+        "name": "Left pad time remaining"
+      },
+      "mattress_left_1_schedule": {
+        "name": "Left zone 1 heat schedule"
+      },
+      "mattress_left_2_schedule": {
+        "name": "Left zone 2 heat schedule"
+      },
+      "mattress_left_plan_1": {
+        "name": "Left pad sleep plan 1"
+      },
+      "mattress_left_plan_2": {
+        "name": "Left pad sleep plan 2"
+      },
+      "mattress_left_plan_3": {
+        "name": "Left pad sleep plan 3"
+      },
+      "mattress_right_flat_remaining": {
+        "name": "Right time until flat"
+      },
+      "mattress_right_pressure": {
+        "name": "Right pressure"
+      },
+      "mattress_right_air_remaining": {
+        "name": "Right firmness time remaining"
+      },
+      "mattress_right_countdown": {
+        "name": "Right pad time remaining"
+      },
+      "mattress_right_1_schedule": {
+        "name": "Right zone 1 heat schedule"
+      },
+      "mattress_right_2_schedule": {
+        "name": "Right zone 2 heat schedule"
+      },
+      "mattress_right_plan_1": {
+        "name": "Right pad sleep plan 1"
+      },
+      "mattress_right_plan_2": {
+        "name": "Right pad sleep plan 2"
+      },
+      "mattress_right_plan_3": {
+        "name": "Right pad sleep plan 3"
+      },
+      "mattress_quality": {
+        "name": "Mattress quality test"
+      },
+      "mattress_restore_result": {
+        "name": "Restore result"
+      },
+      "mattress_update": {
+        "name": "Firmware update"
+      },
+      "mattress_room_temperature": {
+        "name": "Room temperature"
+      },
+      "mattress_error": {
+        "name": "Pad error"
+      },
+      "mattress_reservation": {
+        "name": "Anti-mite schedule"
       }
     },
     "light": {
@@ -10243,6 +10316,9 @@
       },
       "ormatek_smartbed_massage_active": {
         "name": "Massage"
+      },
+      "mattress_buzzer": {
+        "name": "Pad buzzer"
       }
     },
     "binary_sensor": {
@@ -10812,6 +10888,18 @@
       },
       "ativita_infinite": {
         "name": "Continuous massage option"
+      },
+      "mattress_left_heating": {
+        "name": "Left pad heating"
+      },
+      "mattress_right_heating": {
+        "name": "Right pad heating"
+      },
+      "mattress_belt_warning": {
+        "name": "Pad belt warning"
+      },
+      "mattress_dual": {
+        "name": "Separate pad zones"
       }
     },
     "number": {
@@ -11858,6 +11946,33 @@
       },
       "ativita_audio_power": {
         "name": "Audiovibe power"
+      },
+      "mattress_left_flat_timer": {
+        "name": "Left auto flat timer"
+      },
+      "mattress_left_firmness": {
+        "name": "Left firmness"
+      },
+      "mattress_left_hours": {
+        "name": "Left pad timer"
+      },
+      "mattress_right_flat_timer": {
+        "name": "Right auto flat timer"
+      },
+      "mattress_right_firmness": {
+        "name": "Right firmness"
+      },
+      "mattress_right_hours": {
+        "name": "Right pad timer"
+      },
+      "mattress_reminder": {
+        "name": "Sitting reminder"
+      },
+      "mattress_support": {
+        "name": "Support level"
+      },
+      "mattress_electric": {
+        "name": "Electric level"
       }
     },
     "select": {
@@ -13644,6 +13759,49 @@
           "feet": "Feet",
           "both": "Head and feet",
           "wave": "Wave"
+        }
+      },
+      "mattress_support_mode": {
+        "name": "Support mode",
+        "state": {
+          "off": "Off",
+          "massage": "Massage",
+          "relax": "Relax",
+          "gaming": "Gaming"
+        }
+      },
+      "mattress_electric_mode": {
+        "name": "Sofa position",
+        "state": {
+          "off": "Off",
+          "leisure": "Leisure",
+          "noon_nap": "Noon nap",
+          "lift": "Lift",
+          "movie": "Movie",
+          "zero_gravity": "Zero gravity"
+        }
+      },
+      "mattress_fan": {
+        "name": "Pad fan",
+        "state": {
+          "normal": "Normal",
+          "quiet": "Quiet",
+          "fast": "Fast"
+        }
+      },
+      "mattress_unit": {
+        "name": "Pad temperature unit",
+        "state": {
+          "celsius": "Celsius",
+          "fahrenheit": "Fahrenheit"
+        }
+      },
+      "mattress_anti_mite": {
+        "name": "Anti-mite cycle",
+        "state": {
+          "off": "Off",
+          "four_hours": "Four hours",
+          "two_hours": "Two hours"
         }
       }
     },
@@ -19150,6 +19308,27 @@
           "description": "Required to delete a wake-up or enable one that moves the bed to Memory 1 or Memory 2. Check that the saved position is safe before enabling it."
         }
       }
+    },
+    "ai_mattress": {
+      "name": "AI MATTRESS controls",
+      "description": "Edit zones, schedules or sleep plans, or recall settings. See Actions and Automations for the settings of each action.",
+      "fields": {
+        "device_id": {
+          "name": "Bed"
+        },
+        "side": {
+          "name": "Side"
+        },
+        "action": {
+          "name": "Action"
+        },
+        "settings": {
+          "name": "Settings"
+        },
+        "confirmed": {
+          "name": "Confirm schedule or plan changes"
+        }
+      }
     }
   },
   "exceptions": {
@@ -22224,6 +22403,18 @@
     },
     "ormatek_smartbed_wake_time": {
       "message": "Choose a quarter-hour within the next 24 hours."
+    },
+    "ai_mattress_receiver": {
+      "message": "Check the selected name and Bluetooth adapter. A fresh matching advertisement and the mattress control and notification channels are required."
+    },
+    "ai_mattress_sync": {
+      "message": "Refresh settings and wait for the current schedules from the mattress before making this change."
+    },
+    "ai_mattress_motion": {
+      "message": "Wait for the motor layout and an unlocked child lock report before adjusting this side."
+    },
+    "ai_mattress_fields": {
+      "message": "Check the settings for the selected AI MATTRESS action. Use whole minutes and the fields listed in Actions and Automations."
     }
   },
   "issues": {
@@ -24715,6 +24906,23 @@
         "enable": "Enable",
         "disable": "Disable",
         "delete": "Delete"
+      }
+    },
+    "ai_mattress_action": {
+      "options": {
+        "sleep_window": "Sleep window",
+        "firmness": "Firmness",
+        "step_firmness": "Step firmness",
+        "recall_pressure": "Recall pressure",
+        "recall_motor": "Recall motor",
+        "recall_heat": "Recall heat",
+        "heat_schedule": "Heat schedule",
+        "pad_temperature": "Pad temperature",
+        "reserve": "Reserve",
+        "edit_plan": "Edit plan",
+        "toggle_plan": "Toggle plan",
+        "delete_plan": "Delete plan",
+        "upload_curve": "Upload curve"
       }
     }
   }
