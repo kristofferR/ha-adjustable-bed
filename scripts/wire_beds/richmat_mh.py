@@ -24,6 +24,7 @@ from . import FiniteProbe, Notify, Recipe, Route
 _AUTO = ("revive", "idealbed", "best_mattress", "blvd_home", "harmony")
 _CATALOG = ("mlily_supreme", "nisco")
 BED_TYPES = (
+    "doctor_sleep",
     "posh_lavish",
     *(f"richmat_{app}" for app in (*_AUTO, *_CATALOG, "thomas", "sleep_receiver")),
 )
@@ -874,6 +875,10 @@ def _recipe(bed: MH) -> Recipe:
 
 
 def build(route: Route) -> Recipe | None:
+    if route.bed_type == "doctor_sleep":
+        from . import _doctor_sleep
+
+        return _doctor_sleep.build(route)
     if route.bed_type not in BED_TYPES:
         return None
     app = route.bed_type.removeprefix("richmat_")

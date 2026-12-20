@@ -42,7 +42,7 @@ def _render(apps: Iterable[str]) -> str:
 
 
 def render() -> str:
-    return _render(app for app in APPS if app not in ("bedtech_classic", POSH_LAVISH))
+    return _render(app for app in APPS if app not in ("bedtech_classic", "doctor_sleep", POSH_LAVISH))
 
 
 def render_posh_lavish() -> str:

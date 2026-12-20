@@ -163,6 +163,8 @@ class ControllerSwitchSpec:
     command_admission: Callable[[], AbstractContextManager[None]] | None = field(
         default=None, kw_only=True
     )
+    # Bind a mutable target (such as a reported alarm row) before queueing.
+    capture_set_fn: bool = field(default=False, kw_only=True)
     available_fn: Callable[[BedController], bool] | None = field(default=None, kw_only=True)
     # False leaves a running command (such as a movement) alone.
     cancel_running: bool = field(default=True, kw_only=True)
