@@ -85,6 +85,7 @@ def test_profile_catalogs_retain_all_routes_and_sampling() -> None:
     """Adding a product to a previously enumerated table must still require new inputs."""
     from custom_components.adjustable_bed.beds.richmat_mh.controller import selectable_models
     from custom_components.adjustable_bed.profiles import (
+        avocado_2,
         bobpowerbase,
         cheerssleep,
         comfort_enhancement3,
@@ -192,6 +193,11 @@ def test_profile_catalogs_retain_all_routes_and_sampling() -> None:
             for product in products
             for route in ("n1", "w1", "w2", "w3", "w4", "w5")
         )
+    expected.update(
+        f"avocado_2:{model}:{route}"
+        for model in avocado_2.PROFILES for route in ("n1", "w1")
+        if (model, route) != (scenarios["avocado_2"].protocol_variant, "n1")
+    )
     for product, profile in flexx_link.PROFILES.items():
         expected.update(
             f"flexx_link:{product}:gatt:{route}" for route in ((1,) if profile.side else (0, 1))

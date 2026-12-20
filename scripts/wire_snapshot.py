@@ -811,7 +811,7 @@ def plan_commands(
         # Keep older synthetic STOP rows stable.
         bed_type = controller._coordinator.bed_type
         scheduled = bed_type in {
-            "atlas_lift", "bedtech_bed_control", "calma", "comfort_bed", "easy_rest",
+            "atlas_lift", "avocado_2", "bedtech_bed_control", "calma", "comfort_bed", "easy_rest",
             "ergoguest", "gardaflex", "hugel", "mattress1st", "mlily_classic", "purely_sleep", "richmat_easy_rest", "shuda",
             "sherwood", "smart_base", "smartrest", "titan_enso", "topcare", "zinus",
         } or (bed_type == "stareep" and spec.hold is not None and spec.hold.stop_scope == "motor")

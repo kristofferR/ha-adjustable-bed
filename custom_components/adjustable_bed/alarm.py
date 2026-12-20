@@ -154,6 +154,8 @@ class AlarmCapability:
     requires_slot: bool = False
     # A sparse list cannot prove that an unreported slot is vacant.
     allows_slot_overwrite: bool = False
+    # A time and enabled=false program a disabled schedule instead of just disabling it.
+    writes_disabled_schedule: bool = False
     # The bed finds the alarm to turn off by its time, so turning one off needs a time too.
     time_to_turn_off: bool = False
     cancel_running: bool = False

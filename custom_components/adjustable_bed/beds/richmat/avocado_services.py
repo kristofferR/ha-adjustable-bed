@@ -51,8 +51,10 @@ async def handle_alarm(call: ServiceCall) -> None:
 
     async def validate(target: BedChild, controller: BedController) -> None:
         plus = controller_as(controller, AvocadoPlusController)
-        if plus is None:
+        if plus is None or plus.alarm_capability is None:
             raise invalid("feature_not_supported", device_name=target.name, feature="this action")
+        if not plus.original_plus and operation in ("list", "delete_and_refresh"):
+            raise invalid("avocado_2_no_list")
         if slot is not None and not sequential:
             records[plus] = await plus.prepare_record(slot)
 

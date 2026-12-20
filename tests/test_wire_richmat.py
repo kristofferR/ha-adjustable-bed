@@ -324,6 +324,8 @@ def test_all_remote_holds_and_release_order(snapshot: wire_store.Snapshot, insta
     # Top Care reverses the usual framing on all five WiLinke routes.
     top = (100, 100, 19, 13, 2000, 1375)
     check("avocado_plus", _N1, False, "25", "6e", top)
+    check("avocado_2 avocado_2:UTRM:n1 avocado_2:URRM:n1", _N1, False, "25", "6e", top)
+    check("avocado_2:P4RN:w1 avocado_2:UTRM:w1 avocado_2:URRM:w1", _W1, False, "6e01002594", _STOP, top)
     check("topcare", _N1, False, "6e01002594", _STOP, top)
     for i, link in enumerate((_W1, _W2, _W3, _W4, _W5), start=1):
         check(f"avocado_plus:w{i}", link, False, "6e01002594", _STOP, top)
@@ -507,7 +509,7 @@ def test_enabled_local_time_alarms_and_acks(snapshot: wire_store.Snapshot, insta
     }
     assert {
         sid for sid, v in snapshot["scenarios"].items() if "alarm" in v["info"]["time_controls"]
-    } == set(commands) | {_WAVE, "avocado_plus", *(f"avocado_plus:w{i}" for i in range(1, 6))}
+    } == set(commands) | {_WAVE, "avocado_2", "avocado_2:P4RN:w1", "avocado_plus", *(f"avocado_plus:w{i}" for i in range(1, 6))}
     for sid, expected in commands.items():
         t = _timeline(snapshot, sid, instant)
         assert _frames(t, "alarm:set") == expected, sid
@@ -682,3 +684,30 @@ def test_plus_clock_probe_gestures_and_repeat_alarm(snapshot: wire_store.Snapsho
             {"slot": 1, "hour": 6, "minute": 45, "wake_action": "tv",
              "weekdays": ["monday", "wednesday"], "enabled": False}
         ] in records
+
+
+@pytest.mark.parametrize("instant", [0, 1])
+def test_avocado_2_reports_and_framed_alarms(snapshot: wire_store.Snapshot, instant: int) -> None:
+    for sid in ("avocado_2", "avocado_2:P4RN:w1"):
+        timeline = _timeline(snapshot, sid, instant)
+        raw = sid == "avocado_2"
+        assert _frames(timeline, "connect")[1:3] == [
+            ("6e200c080201695735a5003f", "6e200c0802016a57eef00549")[instant],
+            ("6e200d080301380102030405ee", "6e200d08030138071002133843")[instant],
+        ]
+        assert _published(timeline, "avocado_clock") == ["available"]
+        assert _published(timeline, "avocado_check") == ["start", "stop"]
+        assert _frames(timeline, "massage_head_up") == ["4c" if raw else "6e01004cbb"]
+        assert _replies(timeline, "head_up") == [("6e" if raw else _STOP, "6e90302755")]
+        assert _replies(timeline, "head_down") == [("6e" if raw else _STOP, "6e90301e4c")]
+        for wake, suffix in (
+            ("tv", "58a1cf"), ("anti_snore", "46a1bd"), ("zero_g", "45a1bc"),
+            ("lounge", "59a1d0"), ("memory_1", "2ea1a5"), ("memory_2", "2fa1a6"),
+        ):
+            command = f"alarm:set:{wake}"
+            assert _frames(timeline, command) == ["6e200d0501010100062d" + suffix]
+            assert len(_replies(timeline, command)) == 1
+        assert _frames(timeline, "alarm:disable") == ["6e200d0501010100062d2fa0a5"]
+        assert _frames(timeline, "alarm:enable") == ["6e200d0501010100062d2fa1a6"]
+        assert _frames(timeline, "alarm:delete") == ["6e2008050201019f"]
+        assert _published(timeline, "avocado_alarms")[-1] == []

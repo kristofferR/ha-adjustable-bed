@@ -1214,6 +1214,15 @@ two seconds per side. Each side's **Bed alarm status** keeps the last list
 for display after disconnect.
 Changing a slot requires a fresh report on the new connection.
 
+[Avocado 2.0](beds/richmat.md#avocado-20) supports alarms only on the Plus
+model (P4RN). It receives schedules without a list request. Use `enable`,
+`disable` or `delete` with `confirmed: true` on a slot the bed has reported
+since connecting. Neither list operation is available. To write a schedule
+with [Set alarm](#set_alarm), supply the slot (1–7), time, wake action and
+`confirm_slot_overwrite: true`. Confirm a memory position separately with
+`confirm_custom_position: true`. With a time, `enabled: false` writes a
+disabled schedule. Without a time it disables the reported alarm in place.
+
 ```yaml
 action: adjustable_bed.avocado_alarm
 data:
