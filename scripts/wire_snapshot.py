@@ -297,6 +297,7 @@ HOLD_CAP_S = 50.0
 COMMAND_BUDGET_S = 60.0
 # Finite scenes with their own waits. Only the plan builder needs their labels.
 COMMAND_LIMITS: dict[str, dict[str, int | None]] = {
+    "aireloom:quality": {"hold_cap_ms": None, "budget_ms": 610000},
     "button:stareep_fi_flexible_help_stand": {"hold_cap_ms": 190000, "budget_ms": 195000},
     "button:softide_335_start_waist_care": {"hold_cap_ms": None, "budget_ms": 910000},
 }

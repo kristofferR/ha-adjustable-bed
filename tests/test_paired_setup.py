@@ -32,6 +32,7 @@ from custom_components.adjustable_bed import (
 )
 from custom_components.adjustable_bed.beds.lifecycle import CapabilitySnapshotPolicy
 from custom_components.adjustable_bed.const import (
+    BED_TYPE_AIRELOOM_ADAPT,
     BED_TYPE_AMADA,
     BED_TYPE_BEDTECH,
     BED_TYPE_DAUPHIN,
@@ -4683,6 +4684,8 @@ class TestOfflineSafeBedTypes:
             child[CONF_BED_TYPE] = bed_type
             if bed_type == BED_TYPE_SOLACE:
                 child[CONF_BLE_DEVICE_NAME] = "SealyMF Base"
+            elif bed_type == BED_TYPE_AIRELOOM_ADAPT:
+                child[CONF_PRODUCT_TYPE] = "2" if child[CONF_SIDE] == SIDE_LEFT else "3"
             elif bed_type == BED_TYPE_AMADA:
                 child[CONF_PRODUCT_TYPE] = "a" if child[CONF_SIDE] == SIDE_LEFT else "b"
             elif bed_type in ("bedgear", "ergobed", "l2motion", "moodbase", "vivasleep"):

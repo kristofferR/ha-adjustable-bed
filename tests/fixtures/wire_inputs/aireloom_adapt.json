@@ -1,0 +1,29 @@
+{
+  "layouts": {
+    "aireloom_adapt": {
+      "services": {
+        "00001800-0000-1000-8000-00805f9b34fb": ["00002a00-0000-1000-8000-00805f9b34fb"],
+        "0000180a-0000-1000-8000-00805f9b34fb": ["00002a27-0000-1000-8000-00805f9b34fb", "00002a26-0000-1000-8000-00805f9b34fb", "00002a28-0000-1000-8000-00805f9b34fb"],
+        "866f7780-5a90-11e4-bb37-0002a5d5c51b": ["aa40ed00-65c2-11e4-9de0-0002a5d5c51b"],
+        "3dfafd40-90ef-11e4-b4ef-0002a5d5c51b": ["def0d9a0-90ee-11e4-8e4a-0002a5d5c51b"],
+        "f3740520-86bf-11e4-a036-0002a5d5c51b": ["0ccd9540-86c0-11e4-9f08-0002a5d5c51b"],
+        "f2348740-5a80-11e4-86f7-0002a5d5c51b": ["96dcd8c0-5a8a-11e4-b07a-0002a5d5c51b", "83e26b60-5a8d-11e4-8a2e-0002a5d5c51b", "b6bab720-5f80-11e4-94d6-0002a5d5c51b"]
+      },
+      "properties": {
+        "*": ["read"],
+        "aa40ed00-65c2-11e4-9de0-0002a5d5c51b": ["read", "write", "notify"],
+        "0ccd9540-86c0-11e4-9f08-0002a5d5c51b": ["read", "write", "indicate"],
+        "96dcd8c0-5a8a-11e4-b07a-0002a5d5c51b": ["read", "write-without-response", "notify"],
+        "83e26b60-5a8d-11e4-8a2e-0002a5d5c51b": ["read", "notify"],
+        "b6bab720-5f80-11e4-94d6-0002a5d5c51b": ["read", "write", "notify"]
+      }
+    }
+  },
+  "scenarios": {
+    "aireloom_adapt": {"bed_type": "aireloom_adapt", "entry_data": {"product_type": "1"}},
+    "aireloom_adapt:F2": {"bed_type": "aireloom_adapt", "layout_id": "aireloom_adapt", "entry_data": {"product_type": "2"}},
+    "aireloom_adapt:F3": {"bed_type": "aireloom_adapt", "layout_id": "aireloom_adapt", "entry_data": {"product_type": "3"}},
+    "aireloom_adapt:F4": {"bed_type": "aireloom_adapt", "layout_id": "aireloom_adapt", "entry_data": {"product_type": "4"}},
+    "aireloom_adapt:single": {"bed_type": "aireloom_adapt", "layout_id": "aireloom_adapt", "entry_data": {"product_type": "5"}}
+  }
+}

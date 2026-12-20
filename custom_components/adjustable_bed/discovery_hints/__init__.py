@@ -170,6 +170,7 @@ def advertisement(service_info: BluetoothServiceInfoBleak) -> Advertisement:
     """Normalize the advertisement fields that hints match."""
     return Advertisement(
         name=service_info.name or "",
+        raw=raw if isinstance(raw := getattr(service_info, "raw", None), bytes) else b"",
         service_uuids=frozenset(str(uuid).lower() for uuid in service_info.service_uuids or ()),
         manufacturer_data=service_info.manufacturer_data or {},
         local_name=advertised_local_name(service_info),

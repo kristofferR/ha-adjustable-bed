@@ -60,6 +60,7 @@ from .const import (
     BED_TYPE_ADJUSTAMATTRESS,
     BED_TYPE_AEROFLEX,
     BED_TYPE_AEROFLEX_BED,
+    BED_TYPE_AIRELOOM_ADAPT,
     BED_TYPE_ALYA,
     BED_TYPE_AMADA,
     BED_TYPE_AMBIENT,
@@ -443,6 +444,7 @@ from .import_executor import async_import_modules
 from .profiles import (
     aeroflex,
     aeroflex_bed,
+    aireloom_adapt,
     avocado_2,
     bryte,
     cheers_smart_butler,
@@ -5546,6 +5548,11 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
     BED_TYPE_SMARTLIFE: SetupProfile(
         owns={CONF_MOTOR_COUNT: 2, CONF_HAS_MASSAGE: False, CONF_DISABLE_ANGLE_SENSING: True,
               CONF_MOTOR_PULSE_COUNT: 1, CONF_MOTOR_PULSE_DELAY_MS: 0},
+    ),
+    BED_TYPE_AIRELOOM_ADAPT: _asking(
+        BED_TYPE_AIRELOOM_ADAPT,
+        questions=(Question(CONF_PRODUCT_TYPE, {k: v.title for k, v in aireloom_adapt.LAYOUTS.items()}),),
+        owns={CONF_MOTOR_COUNT: 2, CONF_HAS_MASSAGE: False, CONF_DISABLE_ANGLE_SENSING: True},
     ),
     BED_TYPE_INTEX: _asking(
         BED_TYPE_INTEX,
