@@ -17,6 +17,14 @@
     "probel_controle": {"bed_type":"probel_controle", "layout_id":"ativita", "startup":["async_discover_capabilities","async_on_connect"]},
     "probel_controle:dual": {"bed_type":"probel_controle", "layout_id":"ativita", "receiver_options":{"dual":true}, "startup":["async_discover_capabilities","async_on_connect"]},
     "kenko_patto_relax": {"bed_type":"kenko_patto_relax", "layout_id":"ativita", "startup":["async_discover_capabilities","async_on_connect"]},
-    "kenko_patto_relax:dual": {"bed_type":"kenko_patto_relax", "layout_id":"ativita", "receiver_options":{"dual":true}, "startup":["async_discover_capabilities","async_on_connect"]}
+    "kenko_patto_relax:dual": {"bed_type":"kenko_patto_relax", "layout_id":"ativita", "receiver_options":{"dual":true}, "startup":["async_discover_capabilities","async_on_connect"]},
+    "fisiosonno": {"bed_type":"fisiosonno", "layout_id":"ativita", "startup":["async_discover_capabilities","async_on_connect"]},
+    "fisiosonno:dual": {"bed_type":"fisiosonno", "layout_id":"ativita", "receiver_options":{"dual":true}, "startup":["async_discover_capabilities","async_on_connect"]},
+    "bell_arte": {"bed_type":"bell_arte", "layout_id":"ativita", "startup":["async_discover_capabilities","async_on_connect"]},
+    "bell_arte:dual": {"bed_type":"bell_arte", "layout_id":"ativita", "receiver_options":{"dual":true}, "startup":["async_discover_capabilities","async_on_connect"]},
+    "takeda_colchoes": {"bed_type":"takeda_colchoes", "layout_id":"ativita", "startup":["async_discover_capabilities","async_on_connect"]},
+    "takeda_colchoes:dual": {"bed_type":"takeda_colchoes", "layout_id":"ativita", "receiver_options":{"dual":true}, "startup":["async_discover_capabilities","async_on_connect"]},
+    "relaxmag_infinity": {"bed_type":"relaxmag_infinity", "layout_id":"ativita", "startup":["async_discover_capabilities","async_on_connect"]},
+    "relaxmag_infinity:dual": {"bed_type":"relaxmag_infinity", "layout_id":"ativita", "receiver_options":{"dual":true}, "startup":["async_discover_capabilities","async_on_connect"]}
   }
 }

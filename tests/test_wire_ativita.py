@@ -86,6 +86,14 @@ def test_two_way_timing_status_and_reconnect(sid, instant):
         assert ("under_bed_lights_on", True) in published
         assert ("ativita_color", "Blue") in published
         assert ("light_timer_option", "5 min") in published
+    else:
+        colors = "Orange Yellow Green Turquoise Blue Violet Pink Red White F1 F2 F3 F4"
+        for number, name in enumerate(colors.split(), 1):
+            assert payloads("select:ativita_color=" + name) == [f"O{number}".encode()]
+            assert ("ativita_color", name) in published
+        assert payloads("lights_on") == [b"WO1"]
+        assert payloads("lights_off") == [b"WO0"]
+        assert payloads("light_timer_45 min") == [b"P45"]
     assert {key for key, v in case["commands"].items() if v["status"] == "error"} == {
         "fault:link_loss"
     }

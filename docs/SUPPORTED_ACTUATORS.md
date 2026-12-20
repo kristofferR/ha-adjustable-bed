@@ -36,6 +36,7 @@ Devices & services > Adjustable Bed** and choose **Reconfigure**.
 | Bedre Nætter | [Linak](beds/linak.md) |
 | BedSmart / X-Series | [Richmat](beds/richmat.md#bedsmart--x-series) |
 | BedTech | [BedTech, newer app](beds/richmat.md#bedtech), [Bed Tech, older app](beds/richmat.md#bed-tech) |
+| Bell’Arte | [Bell’Arte](beds/ativita.md#bellarte) |
 | BERUN | [BERUN](beds/berun.md) |
 | BetterLiving | [Keeson](beds/keeson.md#betterliving2) |
 | Beyond Sleep | [Beyond Sleep](beds/beyond-sleep.md) |
@@ -69,6 +70,7 @@ Devices & services > Adjustable Bed** and choose **Reconfigure**.
 | Ergomotion | [Keeson](beds/keeson.md) |
 | ErgoSportive | [Keeson](beds/keeson.md) |
 | eShine | [eShine E2000 to E5000](beds/okin-nframe.md#eshine), [eShine E6000](beds/richmat.md#eshine) |
+| Fisiosonno | [Fisiosonno](beds/ativita.md#fisiosonno) |
 | Flexispot | [Flexispot](beds/flexispot.md) |
 | Floyd | [Kaidi](beds/kaidi.md) |
 | Germany Motions | [GM Bed Control](beds/richmat.md#gm-bed-control) |
@@ -150,6 +152,7 @@ Devices & services > Adjustable Bed** and choose **Reconfigure**.
 | Purple | [Keeson](beds/keeson.md) |
 | QMS | [Solace](beds/ff_frame.md) |
 | Relax Motion | [Relax Motion](beds/relax-motion.md) |
+| RelaxMag | [RelaxMag Infinity](beds/ativita.md#relaxmag-infinity) |
 | Resident | [Okin](beds/okin-nframe.md), [Okin CST](beds/okin-nframe.md#okin-cst) |
 | Restonic | [Keeson](beds/keeson.md), [Restonic app](beds/restonic.md) |
 | Reverie | [Reverie](beds/reverie.md) |
@@ -192,6 +195,7 @@ Devices & services > Adjustable Bed** and choose **Reconfigure**.
 | Swiss Sense | [Adaptiq Sleep](beds/adaptiq.md) |
 | Symphony | [Okin](beds/okin-nframe.md) |
 | SYNARGY | [Smart Comfort seats](beds/smart-comfort.md) |
+| Takeda | [Takeda Colchões](beds/ativita.md#takeda-colchões) |
 | Taly Sleep | [Taly Sleep](beds/taly.md) |
 | Tempur | [Keeson](beds/keeson.md) |
 | Tempur ProSmart / ProSmart Air | [Tempur Sleeptracker-AI](beds/sleeptracker.md) |

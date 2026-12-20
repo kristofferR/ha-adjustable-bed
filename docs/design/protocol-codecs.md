@@ -742,9 +742,11 @@ See [Thrive Sleep](../beds/richmat.md#thrive-sleep).
 No existing codec reproduced the low-byte UTF-16 records with M and ME
 direction flags, layout-dependent E records and a combined alarm time and
 enable suffix. The Ativitá codec reproduces each app's literals independently,
-including Kenko Light, NipponBrasil, Probel Controle and Kenko Patto Relax.
-All six share timing and built-in routines. The profile chooses point labels,
-manual light access and whether current settings can be applied as a routine.
+including Kenko Light, NipponBrasil, Probel Controle, Kenko Patto Relax,
+Fisiosonno, Bell’Arte, Takeda Colchões and RelaxMag Infinity.
+The apps share timing and built-in routines. The profile chooses point labels,
+manual light access, whether hiding massage also suppresses the routine's
+program, and whether current settings can be applied as a routine.
 Kenko Patto Relax can report light settings even though only its built-in
 routines write them. The manual gate stays separate from the receiver flags
 that filter routine writes.
