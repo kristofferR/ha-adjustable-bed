@@ -9635,6 +9635,12 @@
  "sensor:vmatbasic_temperature": {
   "card_section": "hidden"
  },
+ "sensor:xpbase_alarm_confirmation": {
+  "card_section": "hidden"
+ },
+ "sensor:xpbase_strip_color": {
+  "card_section": "hidden"
+ },
  "sensor:yamada_alarm_1": {
   "card_section": "utility"
  },

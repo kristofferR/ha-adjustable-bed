@@ -199,6 +199,7 @@ from .const import (
     BED_TYPE_VIVASLEEP,
     BED_TYPE_VMATBASIC,
     BED_TYPE_WELLNESS_RETREAT,
+    BED_TYPE_XPBASE,
     BED_TYPE_YAMADA,
     BED_TYPE_ZINUS,
     BED_TYPE_ZSERIES,
@@ -470,6 +471,7 @@ _BY_BED_TYPE: Final[dict[str, SideProfile]] = {
     "majestichome": SideProfile("Majestic Home", variant_owned=True),
     BED_TYPE_OKIMIKI: SideProfile("Okimiki product", variant_owned=True),
     BED_TYPE_LIKIMIO: SideProfile("Likimio", variant_owned=True),
+    BED_TYPE_XPBASE: SideProfile("+XP BASE", frozenset(), variant_owned=True),
     BED_TYPE_NORDIC_ERGO: SideProfile("Nordic-Ergo", frozenset({CONF_HAS_MASSAGE}), variant_owned=True),
     "progressive_sleep": SideProfile(
         "Progressive Sleep", frozenset({CONF_MOTOR_COUNT, CONF_HAS_MASSAGE})

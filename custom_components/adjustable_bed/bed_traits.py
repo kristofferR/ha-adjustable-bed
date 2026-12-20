@@ -226,6 +226,7 @@ from .const import (
     BED_TYPE_VIVASLEEP,
     BED_TYPE_VMATBASIC,
     BED_TYPE_WELLNESS_RETREAT,
+    BED_TYPE_XPBASE,
     BED_TYPE_YAMADA,
     BED_TYPE_ZINUS,
     BED_TYPE_ZSERIES,
@@ -796,6 +797,9 @@ _BED_TRAITS: Final[dict[str, BedTraits]] = {
     "flexx_motion": replace(_NO_ANGLES_SCOPED, owns_device_info_reads=True, connection_timeout=5),
     "awmotion": replace(_NO_ANGLES_SCOPED, owns_device_info_reads=True, connection_timeout=5),
     "dreamsense": replace(_NO_ANGLES_SCOPED, owns_device_info_reads=True, connection_timeout=5),
+    BED_TYPE_XPBASE: replace(
+        _NO_ANGLES_SCOPED, owns_device_info_reads=True, connection_timeout=5, session_bound_stop=True,
+    ),
     BED_TYPE_NORDIC_ERGO: replace(
         _NO_ANGLES_SCOPED, owns_device_info_reads=True, connection_timeout=5, session_bound_stop=True,
     ),
@@ -1200,7 +1204,7 @@ MASSAGE_SETTING_UNUSED_BED_TYPES: Final = frozenset(
      "richmat_tx", "rize_home", "rize_remedy_ii", "row_control", "ruf_betten",
      "restful", "serenity", "serta_mp_remote", BED_TYPE_MINAMOTO, "simmons", "sleep_number", "sleepstar",
      "sleeptracker", "sleepys_box15", "sleepys_box24", "smart_comfort_synargy",
-     "awmotion", "dreamsense", BED_TYPE_NORDIC_ERGO, "dreamotion_smart", "smart_comfort_synergy", "solace", "saatva", "sonicsleep", "star_elevate", "starcode_abm5_4",
+     "awmotion", "dreamsense", BED_TYPE_NORDIC_ERGO, BED_TYPE_XPBASE, "dreamotion_smart", "smart_comfort_synergy", "solace", "saatva", "sonicsleep", "star_elevate", "starcode_abm5_4",
      "starcode_m1x12", "starcode_m5x5", "svane", "symphony", "symphony_sleep",
      "tempur_au", "tempur_curve", "timotion_ahf", "tranquil", "vmatbasic",
      "myisense", "myisense_pump",

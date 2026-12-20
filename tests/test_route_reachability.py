@@ -944,7 +944,23 @@ def myisense_cases() -> Iterator[Case]:
                    {name: frame(word) for name, word in WORDS.items()})
 
 
+def xpbase_cases() -> Iterator[Case]:
+    from custom_components.adjustable_bed.profiles.xpbase import PROFILES
+
+    for product, profile in PROFILES.items():
+        for route, single in (("dreamsense", True), ("dreamsense:gatt:1", False)):
+            rows = {
+                prefix + key.action: profile.frame(code, single=single)
+                for key in profile.controls
+                for prefix, code in (("", key.code), ("long:", key.save))
+                if code is not None
+            }
+            model = f"{product}:{route}"
+            yield Case("xpbase", model, scenario("xpbase:" + model), rows)
+
+
 FAMILIES: tuple[Callable[[], Iterator[Case]], ...] = (
+    xpbase_cases,
     sensai_cases,
     ictrl_x1_cases,
     stawett_cases,

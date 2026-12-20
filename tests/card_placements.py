@@ -242,6 +242,7 @@ def runtime_variants(controllers: Iterable[BedController]) -> Iterator[BedContro
     from custom_components.adjustable_bed.beds.dreamsense.flexx_motion import FlexxMotionController
     from custom_components.adjustable_bed.beds.dreamsense.likimio import LikimioController
     from custom_components.adjustable_bed.beds.dreamsense.muuegm import MuuegmController
+    from custom_components.adjustable_bed.beds.dreamsense.xpbase import XPBaseController
     from custom_components.adjustable_bed.beds.ergobq.controller import ErgoBQController
     from custom_components.adjustable_bed.beds.fsm_relax.caresse import KeyboardController
     from custom_components.adjustable_bed.beds.fsm_relax.controller import FsmRelaxSetup
@@ -455,6 +456,8 @@ def runtime_variants(controllers: Iterable[BedController]) -> Iterator[BedContro
         elif isinstance(controller, LikimioController):
             yield variant(controller, _known={"light"})
             yield variant(controller, profile=likimio.PROFILES[likimio.NO_PRODUCT], _known={"clock"})
+        elif isinstance(controller, XPBaseController):
+            yield variant(controller, _known={"light"})
         elif isinstance(controller, DreamSenseController):
             for profile in DREAMSENSE_PROFILES.values():
                 yield variant(controller, profile=profile, _known={"clock", "light", "music"})
