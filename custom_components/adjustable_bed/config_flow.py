@@ -185,6 +185,7 @@ from .const import (
     BED_TYPE_ADJUSTABLE_LUMBAR,
     BED_TYPE_AEROFLEX,
     BED_TYPE_AEROFLEX_BED,
+    BED_TYPE_AIRELOOM_ADAPT,
     BED_TYPE_AIRELOOM_REMOTE,
     BED_TYPE_ALYA,
     BED_TYPE_AMBIENT,
@@ -1722,6 +1723,7 @@ _DECLARED_QUESTION_ROUTES: Final = frozenset(
         BED_TYPE_DAUPHIN,
         BED_TYPE_MATTRESS1ST,
         BED_TYPE_LATTOFLEX,
+        BED_TYPE_AIRELOOM_ADAPT,
         BED_TYPE_INTEX,
         *PV20_BED_TYPES,
         BED_TYPE_TSI_RFP,
@@ -1908,6 +1910,7 @@ def _motor_count_options(
         BED_TYPE_CUSTOMATIC_JEROMES,
         # These air mattresses have no motors. Keep the stored count fixed and unused.
         BED_TYPE_ADAPTIQ,
+        BED_TYPE_AIRELOOM_ADAPT,
         BED_TYPE_LOGICDATA_AIR_PUMP,
     }:
         return [2]
@@ -2584,6 +2587,7 @@ TAP_COUNT_UNUSED: Final = frozenset(
         BED_TYPE_HILDING_ANDERS,
         BED_TYPE_EMONS,
         BED_TYPE_ADAPTIQ,
+        BED_TYPE_AIRELOOM_ADAPT,
         "paramount",
         BED_TYPE_GOODVIBE,
         BED_TYPE_GALAXY,

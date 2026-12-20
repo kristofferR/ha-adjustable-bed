@@ -743,6 +743,7 @@ app, separate the beds, Reconfigure that bed, then combine them again.
 | Adjustable bed 8.0 (QMS / Tri-mix) | [Confirm the app model and Bluetooth address](beds/ff_frame.md#adjustable-bed-80). |
 | Adjustable Lift Bed | Choose the app, enter the Bluetooth address you confirmed in the app and copy the exact Bluetooth name from its device picker. Use an adapter or proxy that supplies the raw advertisement for the live receiver check. See [Adjustable Lift Bed setup](beds/motomotion.md#adjustable-lift-bed). |
 | AdjustaMattress | [Choose the app, BLE model and product layout](beds/keeson.md#adjustamattress). Four models and seven layouts; the layout sets the controls. Each bed of a combined pair keeps its own. |
+| Aireloom Adapt / React | Select the [mattress layout](beds/aireloom-adapt.md#choosing-a-profile) by width and sleeper arrangement. Use [Aireloom Remote](beds/okin-nframe.md#aireloom-remote) for a motorized base. |
 | AR Connect | Choose Adjustable bed or Headboard, then the bed's actual sections. Native beds require a bond on the active Bluetooth route; headboards have their own light/routine capability read. See [AR Connect setup](beds/linak.md#ar-connect). |
 | Ativitá | Choose the [Ativitá app](beds/ativita.md#ativitá) and Bluetooth address. The bed reports the available controls. |
 | Avanti Motion | [Choose the model shown in the app](beds/jiecang.md#avanti-motion). The model sets the motors, massage and lighting. Choose direct entry only for the address-only screen with four motors and massage. |

@@ -6,6 +6,7 @@ for review. The same resolver executes the data during capture and replay.
 
 from __future__ import annotations
 
+import asyncio
 import datetime
 from collections.abc import Awaitable, Callable
 from dataclasses import asdict, dataclass, replace
@@ -193,6 +194,21 @@ def _service(call: Description, start: datetime.datetime) -> Operation:
         from custom_components.adjustable_bed.beds.taly.temperature import TemperatureAction
 
         return TemperatureAction(**data).execute
+    if name == "aireloom_adapt.archive":
+        async def archive(ctrl: Any) -> None:
+            response = await ctrl.download()
+            await ctrl.download(erase_saved=response["archive"])
+
+        return archive
+    if name == "aireloom_adapt.quality":
+        async def quality(ctrl: Any) -> None:
+            await ctrl.quality("quality_high")
+            await ctrl.quality("quality_wait")
+            await asyncio.sleep(data["seconds"])
+            await ctrl.quality("quality_compare")
+            await ctrl.quality("quality_low")
+
+        return quality
     if name == "mline.history_ack":
         async def acknowledge(ctrl: Any) -> None:
             history = await ctrl.read_history(**data)
