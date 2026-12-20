@@ -124,6 +124,8 @@ from .const import (
     BED_TYPE_HJBED,
     BED_TYPE_HOMELINK,
     BED_TYPE_HUGEL,
+    BED_TYPE_ICTRL_B1,
+    BED_TYPE_ICTRL_K1,
     BED_TYPE_ICTRL_X1,
     BED_TYPE_INTEX,
     BED_TYPE_ISLEEP,
@@ -207,6 +209,7 @@ from .const import (
     BED_TYPE_RIZE_HOME,
     BED_TYPE_RIZE_REMEDY_II,
     BED_TYPE_RONCO_MOTION,
+    BED_TYPE_SAATVA_SOLAIRE,
     BED_TYPE_SEALY_SMART_LIFE,
     BED_TYPE_SECRET_MOTIONBED,
     BED_TYPE_SENSAI,
@@ -260,6 +263,7 @@ from .const import (
     BED_TYPE_VIVASLEEP,
     BED_TYPE_VMATBASIC,
     BED_TYPE_WELLNESS_RETREAT,
+    BED_TYPE_XPBASE,
     BED_TYPE_YAMADA,
     BED_TYPE_ZINUS,
     BED_TYPE_ZSERIES,
@@ -464,6 +468,7 @@ from .profiles import (
     svenson,
     vispring,
     wellness_retreat,
+    xpbase,
 )
 from .profiles import aminach as aminach_app
 from .profiles import ar_connect as ar_connect_profiles
@@ -549,6 +554,7 @@ from .profiles.smart_base import app_layout as smart_base_layout
 from .profiles.smart_base import layout_choices as smart_base_layout_choices
 from .profiles.smart_base import receiver_layout as a8rm_receiver_layout
 from .profiles.smart_base import smart_base_receiver_layout
+from .profiles.smart_zone_bed import SOLAIRE_LAYOUTS
 from .validators import MLINE_PROTOCOL_LABELS, SMART_SLEEP_CONTROLS, get_variants_for_bed_type
 
 if TYPE_CHECKING:
@@ -663,6 +669,7 @@ _OWNED_BY_BED_TYPE: Final[dict[str, frozenset[str]]] = {
     "majestichome": GENERIC_FIELDS - {CONF_PROTOCOL_VARIANT, CONF_MOTOR_PULSE_COUNT},
     BED_TYPE_OKIMIKI: _APP_DEFINED - {CONF_PROTOCOL_VARIANT},
     BED_TYPE_LIKIMIO: _APP_DEFINED - {CONF_PROTOCOL_VARIANT},
+    BED_TYPE_XPBASE: _APP_DEFINED - {CONF_PROTOCOL_VARIANT},
     BED_TYPE_NORDIC_ERGO: _APP_DEFINED - {CONF_PROTOCOL_VARIANT},
     "progressive_sleep": GENERIC_FIELDS - {CONF_MOTOR_PULSE_COUNT},
     BED_TYPE_DUROFLEX_WAVE: GENERIC_FIELDS,
@@ -684,6 +691,8 @@ _OWNED_BY_BED_TYPE: Final[dict[str, frozenset[str]]] = {
     BED_TYPE_JALON: _APP_DEFINED - {CONF_MOTOR_PULSE_COUNT},
     BED_TYPE_GMMOTORS_302: _APP_DEFINED - {CONF_PROTOCOL_VARIANT, CONF_MOTOR_PULSE_COUNT},
     BED_TYPE_ENSO2: _APP_DEFINED - {CONF_PROTOCOL_VARIANT},
+    BED_TYPE_ICTRL_B1: _APP_DEFINED - {CONF_MOTOR_PULSE_COUNT},
+    BED_TYPE_ICTRL_K1: _APP_DEFINED - {CONF_MOTOR_PULSE_COUNT},
     BED_TYPE_ICTRL_X1: _APP_DEFINED - {CONF_MOTOR_PULSE_COUNT},
     BED_TYPE_AMINACH_CONTROL: _APP_DEFINED,
     BED_TYPE_JEROME_ADJUSTABLE_BASE: _APP_DEFINED - {CONF_PROTOCOL_VARIANT},
@@ -1207,11 +1216,14 @@ _DECLARED: Final[dict[str, SetupProfile]] = {
         ),
         title=lambda data: "SILVERmotion Android",
     ),
-    BED_TYPE_ICTRL_X1: SetupProfile(owns={
-        CONF_MOTOR_COUNT: 3,  # The entry reply selects the actual subset.
-        CONF_HAS_MASSAGE: False, CONF_DISABLE_ANGLE_SENSING: True,
-        CONF_MOTOR_PULSE_DELAY_MS: 50, CONF_PROTOCOL_VARIANT: VARIANT_AUTO,
-    }),
+    **{
+        app: SetupProfile(owns={
+            CONF_MOTOR_COUNT: count,  # Maximum visible controls, selected at entry.
+            CONF_HAS_MASSAGE: False, CONF_DISABLE_ANGLE_SENSING: True,
+            CONF_MOTOR_PULSE_DELAY_MS: 50, CONF_PROTOCOL_VARIANT: VARIANT_AUTO,
+        })
+        for app, count in ((BED_TYPE_ICTRL_X1, 3), (BED_TYPE_ICTRL_K1, 3), (BED_TYPE_ICTRL_B1, 1))
+    },
     **dict.fromkeys(("smart_comfort_synargy", "smart_comfort_synergy"), SetupProfile(owns={
         CONF_MOTOR_COUNT: 3, CONF_HAS_MASSAGE: False, CONF_MOTOR_PULSE_COUNT: 10,
         CONF_MOTOR_PULSE_DELAY_MS: 100, CONF_PROTOCOL_VARIANT: VARIANT_AUTO,
@@ -2640,6 +2652,17 @@ _CB24_SIDES: Final[Mapping[Any, str]] = {
     CB24_BED_SELECTION_A: "Side A / Left",
     CB24_BED_SELECTION_B: "Side B / Right",
 }
+
+
+def _xpbase_seed(
+    _hass: HomeAssistant, data: Mapping[str, Any], discovered: BluetoothServiceInfoBleak | None,
+) -> dict[str, Any]:
+    from .bluetooth_transport import advertised_local_name
+
+    name = advertised_local_name(discovered) if discovered else None
+    prefix = (name or "")[:4].upper()
+    # Shared names require an explicit product. Only a direct prefix suggests one.
+    return {**data, CONF_PROTOCOL_VARIANT: prefix} if prefix in xpbase.PROFILES else dict(data)
 
 
 def _discovered_name_seed(
@@ -5570,6 +5593,11 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
         ) else {CONF_PRODUCT_TYPE: "intex_receiver"},
         imports=("profiles.intex",),
     ),
+    BED_TYPE_SAATVA_SOLAIRE: SetupProfile(
+        questions=(Question(CONF_PRODUCT_TYPE, {key: layout.label for key, layout in SOLAIRE_LAYOUTS.items()}),),
+        owns={CONF_MOTOR_COUNT: 2, CONF_HAS_MASSAGE: False, CONF_DISABLE_ANGLE_SENSING: True,
+              CONF_MOTOR_PULSE_COUNT: 1, CONF_MOTOR_PULSE_DELAY_MS: 0},
+    ),
     BED_TYPE_SMART_ZONE_BED: _asking(
         BED_TYPE_SMART_ZONE_BED,
         questions=(Question(CONF_PRODUCT_TYPE, _smart_zone_models),),
@@ -5704,6 +5732,17 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
         questions=(Question(CONF_PROTOCOL_VARIANT, LIKIMIO_CHOICES, LIKIMIO_ABM10),),
         derive=lambda data: {CONF_HAS_MASSAGE: data[CONF_PROTOCOL_VARIANT] == LIKIMIO_ABM10},
         title=lambda _data: "Likimio",
+    ),
+    BED_TYPE_XPBASE: SetupProfile(
+        owns={
+            CONF_MOTOR_COUNT: 2,
+            CONF_HAS_MASSAGE: True,
+            CONF_DISABLE_ANGLE_SENSING: True,
+            CONF_MOTOR_PULSE_DELAY_MS: xpbase.TICK_MS,
+        },
+        questions=(Question(CONF_PROTOCOL_VARIANT, xpbase.CHOICES, REQUIRED),),
+        seed=_xpbase_seed,
+        title=lambda _data: "+XP BASE",
     ),
     BED_TYPE_NORDIC_ERGO: SetupProfile(
         owns={

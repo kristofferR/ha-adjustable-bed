@@ -50,10 +50,11 @@ def alarm(time: str, *, enable: bool) -> bytes:
 
 def _number(text: str) -> int | None:
     """Like parseInt, accept a numeric prefix. Invalid values stay unknown."""
-    match = re.match(r"\s*([+-]?)(0[xX][0-9a-fA-F]+|[0-9]+)", text)
-    if not match or match[2] == "0" and text.lstrip(" +-").lower().startswith("0x"):
+    # ECMAScript whitespace in the one-byte alphabet. A radix prefix commits to hex.
+    match = re.match(r"[\t-\r \xa0]*[+-]?(?:0[xX][0-9a-fA-F]+|(?!0[xX])[0-9]+)", text)
+    if not match:
         return None
-    return int(match[1] + match[2], 16 if "x" in match[2].lower() else 10)
+    return int(match[0], 16 if "x" in match[0].lower() else 10)
 
 
 @dataclass(slots=True)

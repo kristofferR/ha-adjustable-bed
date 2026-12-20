@@ -51,7 +51,6 @@ from .const import (
     BED_TYPE_OKIN_RF_ECO_BT,
     BED_TYPE_OKIN_UUID,
     BED_TYPE_SINCA_COMFORT,
-    BED_TYPE_SMART_ZONE_BED,
     COMFORT_MOTION_BTNAME_CHAR_UUID,
     COMFORT_MOTION_LIERDA3_BTNAME_CHAR_UUID,
     CONF_BED_TYPE,
@@ -62,6 +61,7 @@ from .const import (
     DOMAIN,
     KEESON_JSON_NOTIFY_CHAR_UUID,
     KEESON_JSON_WRITE_CHAR_UUID,
+    PV20_BED_TYPES,
     SUPPORTED_BED_TYPES,
 )
 from .detection import (
@@ -1335,7 +1335,7 @@ class BLEDiagnosticRunner:
         configured = self.coordinator.bed_type if self.coordinator is not None else None
         device = self._selected_ble_device
         if (
-            configured == BED_TYPE_SMART_ZONE_BED
+            configured in PV20_BED_TYPES
             or smart_zone_bed.is_receiver_name(device.name if device is not None else None)
             or any(
                 smart_zone_bed.is_receiver_name(snapshot.name)
@@ -1353,8 +1353,8 @@ class BLEDiagnosticRunner:
             result = detect_bed_type_detailed(snapshot)
             if (
                 result.bed_type in SUPPORTED_BED_TYPES
-                and result.bed_type not in (BED_TYPE_SMART_ZONE_BED, BED_TYPE_DIAGNOSTIC)
-                and BED_TYPE_SMART_ZONE_BED not in (result.ambiguous_types or ())
+                and result.bed_type not in (*PV20_BED_TYPES, BED_TYPE_DIAGNOSTIC)
+                and not set(PV20_BED_TYPES).intersection(result.ambiguous_types or ())
                 and not result.requires_characteristic_check
                 and (
                     result.confidence >= 0.9

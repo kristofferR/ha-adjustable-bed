@@ -242,6 +242,7 @@ def runtime_variants(controllers: Iterable[BedController]) -> Iterator[BedContro
     from custom_components.adjustable_bed.beds.dreamsense.flexx_motion import FlexxMotionController
     from custom_components.adjustable_bed.beds.dreamsense.likimio import LikimioController
     from custom_components.adjustable_bed.beds.dreamsense.muuegm import MuuegmController
+    from custom_components.adjustable_bed.beds.dreamsense.xpbase import XPBaseController
     from custom_components.adjustable_bed.beds.ergobq.controller import ErgoBQController
     from custom_components.adjustable_bed.beds.fsm_relax.caresse import KeyboardController
     from custom_components.adjustable_bed.beds.fsm_relax.controller import FsmRelaxSetup
@@ -318,7 +319,6 @@ def runtime_variants(controllers: Iterable[BedController]) -> Iterator[BedContro
     from custom_components.adjustable_bed.profiles.awmotion import PROFILES as AWMOTION_PROFILES
     from custom_components.adjustable_bed.profiles.dreamsense import PROFILES as DREAMSENSE_PROFILES
     from custom_components.adjustable_bed.profiles.enso import PROFILES as ENSO_PROFILES
-    from custom_components.adjustable_bed.profiles.ictrl_x1 import LAYOUTS as X1_LAYOUTS
     from custom_components.adjustable_bed.profiles.muuegm import PROFILES as MUUEGM_PROFILES
     from custom_components.adjustable_bed.profiles.simmons_blue import (
         LAYOUTS as SIMMONS_BLUE_LAYOUTS,
@@ -344,7 +344,7 @@ def runtime_variants(controllers: Iterable[BedController]) -> Iterator[BedContro
         if isinstance(controller, AvantiController):
             yield variant(controller, _layout_verified=True, _alarm_visible=True, _human_visible=controller.model.human)
         if isinstance(controller, ICtrlX1Controller):
-            yield variant(controller, session=replace(controller.session, layout=X1_LAYOUTS[4]))
+            yield variant(controller, session=replace(controller.session, layout=controller.profile.layouts[4]))
         if isinstance(controller, ErgoSportiveController):
             yield ErgoSportiveController(
                 controller._coordinator,
@@ -455,6 +455,8 @@ def runtime_variants(controllers: Iterable[BedController]) -> Iterator[BedContro
         elif isinstance(controller, LikimioController):
             yield variant(controller, _known={"light"})
             yield variant(controller, profile=likimio.PROFILES[likimio.NO_PRODUCT], _known={"clock"})
+        elif isinstance(controller, XPBaseController):
+            yield variant(controller, _known={"light"})
         elif isinstance(controller, DreamSenseController):
             for profile in DREAMSENSE_PROFILES.values():
                 yield variant(controller, profile=profile, _known={"clock", "light", "music"})

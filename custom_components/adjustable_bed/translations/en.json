@@ -5004,6 +5004,21 @@
       "adjustable_bed_speech": {
         "name": "{action}"
       },
+      "ictrl_main_up": {
+        "name": "Move up"
+      },
+      "ictrl_main_down": {
+        "name": "Move down"
+      },
+      "ictrl_motion_up": {
+        "name": "Open"
+      },
+      "ictrl_motion_down": {
+        "name": "Close"
+      },
+      "ictrl_clear_memory": {
+        "name": "Clear memory {slot}"
+      },
       "ictrl_reclining_up": {
         "name": "Recline"
       },
@@ -6808,6 +6823,12 @@
       },
       "paramount_gearing": {
         "name": "Linked motion"
+      },
+      "ictrl_main": {
+        "name": "Main movement"
+      },
+      "ictrl_motion": {
+        "name": "Open and close"
       },
       "ictrl_reclining": {
         "name": "Reclining"
@@ -9555,6 +9576,54 @@
       },
       "ormatek_smartbed_massage_level": {
         "name": "Massage intensity"
+      },
+      "solaire_active_side": {
+        "name": "Active side",
+        "state": {
+          "idle": "Idle",
+          "side_1": "Side 1",
+          "side_2": "Side 2"
+        }
+      },
+      "solaire_maximum": {
+        "name": "Maximum pressure"
+      },
+      "solaire_single_pressure": {
+        "name": "Mattress pressure"
+      },
+      "solaire_single_memory_1": {
+        "name": "Mattress pressure memory 1"
+      },
+      "solaire_single_memory_2": {
+        "name": "Mattress pressure memory 2"
+      },
+      "solaire_side_1_pressure": {
+        "name": "Side 1 pressure"
+      },
+      "solaire_side_1_memory_1": {
+        "name": "Side 1 pressure memory 1"
+      },
+      "solaire_side_1_memory_2": {
+        "name": "Side 1 pressure memory 2"
+      },
+      "solaire_side_2_pressure": {
+        "name": "Side 2 pressure"
+      },
+      "solaire_side_2_memory_1": {
+        "name": "Side 2 pressure memory 1"
+      },
+      "solaire_side_2_memory_2": {
+        "name": "Side 2 pressure memory 2"
+      },
+      "xpbase_strip_color": {
+        "name": "Saved strip color"
+      },
+      "xpbase_alarm_confirmation": {
+        "name": "Last alarm change",
+        "state": {
+          "saved": "Saved",
+          "cancelled": "Cancelled"
+        }
       }
     },
     "light": {
@@ -10266,6 +10335,9 @@
       },
       "ormatek_smartbed_massage_active": {
         "name": "Massage"
+      },
+      "solaire_auto_fill": {
+        "name": "Automatic fill"
       }
     },
     "binary_sensor": {
@@ -13896,29 +13968,98 @@
       "name": "Set ErgoSportive bed options",
       "description": "Configure the alarm timer, sleep data storage, anti-snore settings, or bed calibration over Bluetooth.",
       "fields": {
-        "device_id": {"name": "Bed", "description": "One or more ErgoSportive beds."},
-        "side": {"name": "Side", "description": "Which device in a Home Assistant pair to target."},
-        "operation": {"name": "Operation", "description": "Choose what to configure or read."},
-        "enabled": {"name": "Store sleep data", "description": "The requested sleep data storage state."},
-        "confirmed": {"name": "Confirm calibration", "description": "Confirm before replacing the bed's calibration."},
-        "minutes": {"name": "Flat timer", "description": "Choose 20, 40, 60, 80, 100, 120 or 240 minutes. Zero cancels."},
-        "massage_zone": {"name": "Massage zone", "description": "The zone whose massage timer to set, as a long press on its massage button does. All zones works only on beds whose firmware and control box offer it."},
-        "massage_minutes": {"name": "Massage minutes", "description": "The massage timer, from 1 to 30 minutes."},
-        "storage_side": {"name": "Storage side", "description": "Which side of the receiver stores data. Leave unset for both or a single bed."},
-        "bed_layout": {"name": "Bed layout", "description": "The receiver's single or double bed setting for head angle calibration."},
-        "level": {"name": "Sensitivity", "description": "Choose the anti-snore sensitivity or turn it off."},
-        "head_angle": {"name": "Head angle", "description": "Optional head lift during anti-snore, from 5° to 30°."},
-        "intensity": {"name": "Trigger intensity", "description": "The bed's trigger intensity for the selected sensitivity."},
-        "samples": {"name": "Trigger sample count", "description": "The bed's trigger sample count for the selected sensitivity."},
-        "period": {"name": "Trigger period", "description": "The bed's trigger period setting for the selected sensitivity."},
-        "movement": {"name": "Trigger movement", "description": "The bed's movement setting for the selected sensitivity."},
-        "lift_time": {"name": "Lift time", "description": "Lift time from the bed model's calibration."},
-        "lift_speed": {"name": "Lift speed", "description": "Lift speed from the bed model's calibration."},
-        "down_time": {"name": "Lowering time", "description": "Lowering time from the bed model's calibration."},
-        "down_speed": {"name": "Lowering speed", "description": "Lowering speed from the bed model's calibration."},
-        "magnitude": {"name": "Sensor magnitude", "description": "The two hexadecimal digits from the bed's magnitude calibration."},
-        "queen_parameters": {"name": "Queen bed parameters", "description": "The 16 hexadecimal digits from the Queen leave-bed calibration."},
-        "king_parameters": {"name": "King bed parameters", "description": "The 16 hexadecimal digits from the King leave-bed calibration."}
+        "device_id": {
+          "name": "Bed",
+          "description": "One or more ErgoSportive beds."
+        },
+        "side": {
+          "name": "Side",
+          "description": "Which device in a Home Assistant pair to target."
+        },
+        "operation": {
+          "name": "Operation",
+          "description": "Choose what to configure or read."
+        },
+        "enabled": {
+          "name": "Store sleep data",
+          "description": "The requested sleep data storage state."
+        },
+        "confirmed": {
+          "name": "Confirm calibration",
+          "description": "Confirm before replacing the bed's calibration."
+        },
+        "minutes": {
+          "name": "Flat timer",
+          "description": "Choose 20, 40, 60, 80, 100, 120 or 240 minutes. Zero cancels."
+        },
+        "massage_zone": {
+          "name": "Massage zone",
+          "description": "The zone whose massage timer to set, as a long press on its massage button does. All zones works only on beds whose firmware and control box offer it."
+        },
+        "massage_minutes": {
+          "name": "Massage minutes",
+          "description": "The massage timer, from 1 to 30 minutes."
+        },
+        "storage_side": {
+          "name": "Storage side",
+          "description": "Which side of the receiver stores data. Leave unset for both or a single bed."
+        },
+        "bed_layout": {
+          "name": "Bed layout",
+          "description": "The receiver's single or double bed setting for head angle calibration."
+        },
+        "level": {
+          "name": "Sensitivity",
+          "description": "Choose the anti-snore sensitivity or turn it off."
+        },
+        "head_angle": {
+          "name": "Head angle",
+          "description": "Optional head lift during anti-snore, from 5° to 30°."
+        },
+        "intensity": {
+          "name": "Trigger intensity",
+          "description": "The bed's trigger intensity for the selected sensitivity."
+        },
+        "samples": {
+          "name": "Trigger sample count",
+          "description": "The bed's trigger sample count for the selected sensitivity."
+        },
+        "period": {
+          "name": "Trigger period",
+          "description": "The bed's trigger period setting for the selected sensitivity."
+        },
+        "movement": {
+          "name": "Trigger movement",
+          "description": "The bed's movement setting for the selected sensitivity."
+        },
+        "lift_time": {
+          "name": "Lift time",
+          "description": "Lift time from the bed model's calibration."
+        },
+        "lift_speed": {
+          "name": "Lift speed",
+          "description": "Lift speed from the bed model's calibration."
+        },
+        "down_time": {
+          "name": "Lowering time",
+          "description": "Lowering time from the bed model's calibration."
+        },
+        "down_speed": {
+          "name": "Lowering speed",
+          "description": "Lowering speed from the bed model's calibration."
+        },
+        "magnitude": {
+          "name": "Sensor magnitude",
+          "description": "The two hexadecimal digits from the bed's magnitude calibration."
+        },
+        "queen_parameters": {
+          "name": "Queen bed parameters",
+          "description": "The 16 hexadecimal digits from the Queen leave-bed calibration."
+        },
+        "king_parameters": {
+          "name": "King bed parameters",
+          "description": "The 16 hexadecimal digits from the King leave-bed calibration."
+        }
       }
     },
     "sleep_assist_pro_motion_parameters": {
@@ -18555,7 +18696,7 @@
       }
     },
     "dreamsense_light": {
-      "name": "Dream Sense and Likimio lighting",
+      "name": "Dream Sense, Likimio and +XP BASE lighting",
       "description": "Set the bed light color or duration after the bed reports lighting support.",
       "fields": {
         "device_id": {
@@ -18568,7 +18709,7 @@
         },
         "seconds": {
           "name": "Duration",
-          "description": "0 keeps the light on; otherwise up to 900 seconds (15 minutes). On the Blue product: 30, 40 or 50 minutes or 1 to 8 hours, in seconds, or as before up to 300 seconds sent as given."
+          "description": "0 keeps the light on; otherwise up to 900 seconds (15 minutes). On +XP BASE, use whole minutes. On the Blue product: 30, 40 or 50 minutes or 1 to 8 hours, in seconds, or as before up to 300 seconds sent as given."
         },
         "side": {
           "name": "Side",
@@ -20308,7 +20449,7 @@
       "message": "{device_name} cannot save memory presets."
     },
     "ictrl_gatt_missing": {
-      "message": "The selected device lacks the Bluetooth controls required by iCtrl X1."
+      "message": "The selected device lacks the Bluetooth controls required by iCtrl."
     },
     "ictrl_no_reply": {
       "message": "The bed did not send a position report. Reconnect the bed and try again."
@@ -22328,6 +22469,15 @@
     },
     "ormatek_smartbed_wake_time": {
       "message": "Choose a quarter-hour within the next 24 hours."
+    },
+    "solaire_receiver": {
+      "message": "Choose the Solaire mattress receiver whose Bluetooth name starts with FAP and select the matching size and layout."
+    },
+    "solaire_gatt": {
+      "message": "The Solaire receiver does not provide the required Bluetooth write and notification channel."
+    },
+    "xpbase_product": {
+      "message": "Choose FMRM or FNRM in the +XP BASE setup."
     }
   },
   "issues": {
