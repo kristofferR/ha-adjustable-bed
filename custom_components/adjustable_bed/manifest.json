@@ -431,10 +431,13 @@
       "local_name": "AMR[MN]*"
     },
     {
-      "local_name": "ANM-*"
+      "local_name": "ANM*"
     },
     {
       "local_name": "ANR[MN]*"
+    },
+    {
+      "local_name": "ANm*"
     },
     {
       "local_name": "AORM*"
@@ -537,6 +540,12 @@
     },
     {
       "local_name": "Am-*"
+    },
+    {
+      "local_name": "AnM*"
+    },
+    {
+      "local_name": "Anm*"
     },
     {
       "local_name": "Ar-*"
@@ -2823,6 +2832,18 @@
       "local_name": "RARN*"
     },
     {
+      "local_name": "RAS*"
+    },
+    {
+      "local_name": "RAs*"
+    },
+    {
+      "local_name": "REV*"
+    },
+    {
+      "local_name": "REv*"
+    },
+    {
       "local_name": "RHRN*"
     },
     {
@@ -2841,6 +2862,12 @@
       "local_name": "RNRN*"
     },
     {
+      "local_name": "RPL[Cc]*"
+    },
+    {
+      "local_name": "RPl[Cc]*"
+    },
+    {
       "local_name": "RRRN*"
     },
     {
@@ -2856,8 +2883,22 @@
       "local_name": "RZT-*"
     },
     {
-      "local_name": "Reverie*",
-      "connectable": true
+      "local_name": "RaS*"
+    },
+    {
+      "local_name": "Ras*"
+    },
+    {
+      "local_name": "ReV*"
+    },
+    {
+      "local_name": "Rev*"
+    },
+    {
+      "local_name": "RpL[Cc]*"
+    },
+    {
+      "local_name": "Rpl[Cc]*"
     },
     {
       "local_name": "S4-6*"
@@ -3996,6 +4037,12 @@
       "local_name": "aM-*"
     },
     {
+      "local_name": "aNM*"
+    },
+    {
+      "local_name": "aNm*"
+    },
+    {
       "local_name": "aR-*"
     },
     {
@@ -4060,6 +4107,12 @@
     },
     {
       "local_name": "am-*"
+    },
+    {
+      "local_name": "anM*"
+    },
+    {
+      "local_name": "anm*"
     },
     {
       "local_name": "ar-*"
@@ -4883,6 +4936,42 @@
     },
     {
       "local_name": "r6r[Mm]*"
+    },
+    {
+      "local_name": "rAS*"
+    },
+    {
+      "local_name": "rAs*"
+    },
+    {
+      "local_name": "rEV*"
+    },
+    {
+      "local_name": "rEv*"
+    },
+    {
+      "local_name": "rPL[Cc]*"
+    },
+    {
+      "local_name": "rPl[Cc]*"
+    },
+    {
+      "local_name": "raS*"
+    },
+    {
+      "local_name": "ras*"
+    },
+    {
+      "local_name": "reV*"
+    },
+    {
+      "local_name": "rev*"
+    },
+    {
+      "local_name": "rpL[Cc]*"
+    },
+    {
+      "local_name": "rpl[Cc]*"
     },
     {
       "local_name": "s4-y-*"

@@ -20,6 +20,15 @@ vendor. Bed types that send identical bytes stay separate bed types so existing
 entries keep their identities; the wire snapshot (`tests/test_wire_snapshot.py`)
 captures every route's writes and shows the equality.
 
+[Air-Pedic](../beds/air-pedic.md) shares the Personal Comfort ANM envelope
+and REV characteristic writer and uses the Reverie XOR encoder. Its own
+mattress codec is needed for two-port direction and byte placement and for
+RAS targets with separate middle and shared end levels. Personal Comfort's
+ANM V3 uses the four-port layout, its RA target uses a different scale and
+fixed trailing bytes, and Instant Comfort's text commands do not match.
+The Air-Pedic profile supplies its own base commands, including four memory
+slots, the light key and zone intensity scaling.
+
 The [vibrasonic app](../beds/beyond-sleep.md#vibrasonic-app) shares the
 Vibra Sonic encoder with Beyond Sleep. All fourteen key frames match. The
 version request uses a separate length and command envelope with the same

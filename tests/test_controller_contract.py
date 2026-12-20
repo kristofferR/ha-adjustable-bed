@@ -156,6 +156,8 @@ class _FactoryCoordinator(SimpleNamespace):
 
 def _protocol_variant_for_bed_type(bed_type: str) -> str | None:
     """Return a deterministic protocol variant for factory-completeness tests."""
+    if bed_type == "air_pedic":
+        return "anm"
     if bed_type == "myisense":
         return "queen"
     if bed_type == "intellibed":

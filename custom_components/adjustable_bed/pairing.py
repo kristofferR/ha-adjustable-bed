@@ -159,6 +159,7 @@ from .const import (
 )
 from .errors import invalid
 from .profiles import truemotion
+from .profiles.air_pedic import BASES as AIR_PEDIC_BASES
 from .profiles.alya import PROFILES as ALYA_PROFILES
 from .profiles.bobpowerbase import PROFILE_CHOICES as BOB_PROFILES
 from .profiles.comfortbase import PRODUCTS as COMFORTBASE_PRODUCTS
@@ -178,6 +179,7 @@ from .profiles.saatva import TWO_RECEIVER_PROFILES as SAATVA_TWO_RECEIVER_PROFIL
 # independently; every member must build its controller without a client.
 OFFLINE_CAPABILITY_SAFE_VARIANTS: Final[dict[str, frozenset[str]]] = {
     "myisense": frozenset(MYISENSE_LAYOUTS),
+    "air_pedic": AIR_PEDIC_BASES,
     "instant_comfort": frozenset({"malouf", "reverie_v1", "reverie_v2"}),
     BED_TYPE_ADJUSTAMATTRESS: frozenset(v for v in ADJUSTAMATTRESS_VARIANTS if v != VARIANT_AUTO),
     BED_TYPE_COMFORT_ENHANCEMENTS: frozenset(COMFORT_ENHANCEMENTS_VARIANTS),
@@ -884,6 +886,12 @@ def build_pair_entry_data(
     for item in (left_data, right_data):
         if (app := standalone_only_app(item.get(CONF_BED_TYPE))) is not None:
             raise ValueError(f"{app} supports standalone entries only")
+    if "air_pedic" in (left_data.get(CONF_BED_TYPE), right_data.get(CONF_BED_TYPE)) and (
+        left_data.get(CONF_BED_TYPE) != right_data.get(CONF_BED_TYPE)
+        or left_data.get(CONF_PROTOCOL_VARIANT) not in AIR_PEDIC_BASES
+        or left_data.get(CONF_PROTOCOL_VARIANT) != right_data.get(CONF_PROTOCOL_VARIANT)
+    ):
+        raise invalid("action_rejected", reason="Choose two matching Air-Pedic bases")
     if "myisense" in (left_data.get(CONF_BED_TYPE), right_data.get(CONF_BED_TYPE)) and (
         left_data.get(CONF_BED_TYPE) != right_data.get(CONF_BED_TYPE)
         or left_data.get(CONF_PROTOCOL_VARIANT) not in MYISENSE_PAIRED

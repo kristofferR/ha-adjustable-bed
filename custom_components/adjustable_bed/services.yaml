@@ -4603,6 +4603,35 @@ baseremote_settings:
           options: [both, left, right]
           translation_key: side
 
+air_pedic_firmness:
+  fields:
+    device_id:
+      required: true
+      selector:
+        device:
+          integration: adjustable_bed
+          multiple: true
+    sleeper:
+      required: true
+      selector:
+        select:
+          translation_key: side
+          options:
+            - left
+            - right
+    middle:
+      selector:
+        number:
+          min: 10
+          max: 99
+          step: 1
+    head_foot:
+      selector:
+        number:
+          min: 10
+          max: 99
+          step: 1
+
 instant_comfort_firmness:
   fields:
     device_id:
