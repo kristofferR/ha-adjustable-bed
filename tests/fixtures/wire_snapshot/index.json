@@ -2918,6 +2918,10 @@
       "saatva:bt3000_standard",
       "saatva:bt3000fh_split_top"
     ],
+    "saatva_solaire": [
+      "saatva_solaire",
+      "saatva_solaire:dual"
+    ],
     "scott_living": [
       "scott_living",
       "scott_living:A",

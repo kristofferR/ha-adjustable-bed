@@ -129,7 +129,7 @@ def test_renewal_and_both_endings_on_every_motor_route(
         )
         # The explicit STOP invokes both the hold's cleanup and the independent
         # STOP operation. Some apps pace both writes, others just wait for GATT.
-        stop_times = [1375, 1382] if app in {"flexx_motion", "flexx_link"} else [1400, 1500]
+        stop_times = [1375, 1382] if app in {"flexx_motion", "flexx_link", "xpbase"} else [1400, 1500]
         # On the two short menus the final refresh wins the tie at 2000 ms.
         last_tick = setup["protocol_variant"] in {"BYRN", "JJRM"}
         expiry = (20, [2007 if app == "flexx_motion" else 2100]) if last_tick else (19, [2000])
@@ -522,3 +522,34 @@ async def test_replay_rejects_a_stale_alarm_confirmation(snapshot: wire_store.Sn
     assert events[-1][4] == "6e07010278"
     events[-1][4] = "6e07010177"  # Save confirmation while waiting for cancellation.
     assert sid in await wire_snapshot.replay(changed, [sid], require_full=True)
+
+
+@pytest.mark.parametrize("model", ["FMRM", "FNRM"])
+@pytest.mark.parametrize("layout", [0, 1])
+def test_xpbase_control_and_release_literals(snapshot, model, layout):
+    from tests.xpbase_vectors import KEYS
+
+    sid = f"xpbase:{model}:dreamsense" + (":gatt:1" if layout else "")
+    trace = _timeline(snapshot, sid)
+    commands = snapshot["scenarios"][sid]["commands"]
+    assert ("select:dreamsense_selected_side=right" in commands) == (model == "FNRM" and layout == 1)
+    assert ("button:MusicSwitchSoundTrack" in commands) == (model == "FNRM")
+    for route in ([1, 2] if layout and model == "FNRM" else [layout]):
+        right = route == 2
+        for key, frames in KEYS.items():
+            if key in ("ExitLimit", "CheckClock", "CheckLight", "Stop"):
+                continue
+            if key == "MusicSwitchSoundTrack" and model == "FMRM":
+                continue
+            if key == "MemoryPosition1":
+                command = "right:memory" if right else "memory_recall_1"
+            else:
+                command = _catalog_command(model, key, False, right=right)
+            writes = _writes(trace, command)
+            if key.startswith("save_") or key in (
+                "ZeroGravity", "AntiSnoring", "MemoryPosition1", "ControlBoxLock", "xpbase_lock_long"
+            ):
+                assert writes == [frames[route]], (sid, command)
+            else:
+                assert writes[-1] == KEYS["Stop"][route], (sid, command)
+                assert writes[:-1] and set(writes[:-1]) == {frames[route]}, (sid, command)

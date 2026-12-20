@@ -1,8 +1,14 @@
-"""Generate iCtrl X1 entry, timing, control and completion tables."""
+"""Generate iCtrl entry, timing, control and completion tables."""
 
 from custom_components.adjustable_bed.codec import ictrl_x1 as codec
-from custom_components.adjustable_bed.const import BED_TYPE_ICTRL_X1
-from custom_components.adjustable_bed.profiles.ictrl_x1 import LAYOUTS, SELECTORS, X1
+from custom_components.adjustable_bed.profiles.ictrl_x1 import (
+    B1,
+    K1,
+    LAYOUTS,
+    PRIMARY_KEYS,
+    PROFILES,
+    SELECTORS,
+)
 
 from ._common import Block, _block, _hex, _table
 
@@ -10,7 +16,7 @@ GUIDE = "docs/beds/ictrl-x1.md"
 
 
 def bed_types() -> dict[str, tuple[str, ...]]:
-    return {BED_TYPE_ICTRL_X1: (BED_TYPE_ICTRL_X1,)}
+    return {key: (key,) for key in PROFILES}
 
 
 def profiles() -> str:
@@ -18,10 +24,10 @@ def profiles() -> str:
         _table(
             ("Bed type", "Device name contains", "Startup", "Held key", "STOP"),
             [(
-                f"`{BED_TYPE_ICTRL_X1}`", f"`{X1.name_fragment}`",
-                "Query, then subscribe", f"{X1.interval_ms} ms between attempts",
-                f"{X1.stop_count} attempts, {X1.interval_ms} ms after each",
-            )],
+                f"`{app.bed_type}`", f"`{app.name_fragment}`",
+                "Query, then subscribe", f"{app.interval_ms} ms between attempts",
+                f"{app.stop_count} attempts, {app.interval_ms} ms after each",
+            ) for app in PROFILES.values()],
         ),
     )
 
@@ -36,10 +42,13 @@ def transports() -> str:
 
 def commands() -> str:
     return _block(_table(
-        ("Action", "Frame"),
+        ("Action or held key", "Frame"),
         [
             ("Entry or position query", _hex(codec.QUERY)),
-            *((key, _hex(codec.movement(key))) for key in codec.DIRECTIONS),
+            *((
+                ", ".join([key, *(alias for alias, wire in PRIMARY_KEYS.items() if wire == key)]),
+                _hex(codec.movement(key)),
+            ) for key in codec.DIRECTIONS),
             ("Global STOP", _hex(codec.STOP)),
             ("Recall six zero bytes (example)", _hex(codec.target(bytes(6)))),
         ],
@@ -50,11 +59,15 @@ def layouts() -> str:
     selectors = {number: _hex(raw) for raw, number in SELECTORS.items()}
     labels = {"back": "Reclining", "head": "headrest", "lumbar": "lumbar"}
     return _block(_table(
-        ("Layout", "Selection", "Motors", "Memories", "Home frame"),
+        ("Layout", "Selection", "X1 controls", "K1 controls", "X1 / K1 memories",
+         "B1 memories", "K1 Home release", "Home frame"),
         [
             (
                 str(n), selectors.get(n, "Fallback" if n == 0 else "Pair test"),
-                ", ".join(labels[m] for m in row.motors), str(row.slots),
+                ", ".join(labels[m] for m in row.motors),
+                ", ".join(labels.get(m, m) for m in K1.layouts[n].motors),
+                str(row.slots), str(B1.layouts[n].slots),
+                "Stop" if K1.layouts[n].hold_home else "None",
                 _hex(codec.target(row.home)) if row.home else "None",
             )
             for n, row in LAYOUTS.items()

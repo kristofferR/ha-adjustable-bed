@@ -1223,6 +1223,9 @@
       "local_name": "F9R[MN]*"
     },
     {
+      "local_name": "FAP*"
+    },
+    {
       "local_name": "FAR[MN]*"
     },
     {
@@ -4350,7 +4353,7 @@
       "local_name": "i9rm*"
     },
     {
-      "local_name": "iCtrl-*",
+      "local_name": "iCtrl*",
       "connectable": true
     },
     {

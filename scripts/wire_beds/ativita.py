@@ -1,4 +1,4 @@
-"""Independent text receiver for the six Ativitá family apps.
+"""Independent text receiver for the Ativitá family apps.
 
 Each app's movement, clock, alarm and settings tables use these same literals.
 Initial settings, write latency, status echoes and link loss are synthetic.
@@ -21,6 +21,10 @@ BED_TYPES = (
     "nippon_brasil",
     "probel_controle",
     "kenko_patto_relax",
+    "fisiosonno",
+    "bell_arte",
+    "takeda_colchoes",
+    "relaxmag_infinity",
 )
 SERVICE = "0000ffe0-0000-1000-8000-00805f9b34fb"
 UART = "0000ffe1-0000-1000-8000-00805f9b34fb"
