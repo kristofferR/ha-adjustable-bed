@@ -7733,6 +7733,48 @@
  "sensor:agingplace_version": {
   "card_section": "hidden"
  },
+ "sensor:aireloom_adapt_pressure_1": {
+  "card_section": "hidden"
+ },
+ "sensor:aireloom_adapt_pressure_10": {
+  "card_section": "hidden"
+ },
+ "sensor:aireloom_adapt_pressure_11": {
+  "card_section": "hidden"
+ },
+ "sensor:aireloom_adapt_pressure_12": {
+  "card_section": "hidden"
+ },
+ "sensor:aireloom_adapt_pressure_2": {
+  "card_section": "hidden"
+ },
+ "sensor:aireloom_adapt_pressure_3": {
+  "card_section": "hidden"
+ },
+ "sensor:aireloom_adapt_pressure_4": {
+  "card_section": "hidden"
+ },
+ "sensor:aireloom_adapt_pressure_5": {
+  "card_section": "hidden"
+ },
+ "sensor:aireloom_adapt_pressure_6": {
+  "card_section": "hidden"
+ },
+ "sensor:aireloom_adapt_pressure_7": {
+  "card_section": "hidden"
+ },
+ "sensor:aireloom_adapt_pressure_8": {
+  "card_section": "hidden"
+ },
+ "sensor:aireloom_adapt_pressure_9": {
+  "card_section": "hidden"
+ },
+ "sensor:aireloom_adapt_session_left": {
+  "card_section": "hidden"
+ },
+ "sensor:aireloom_adapt_session_right": {
+  "card_section": "hidden"
+ },
  "sensor:amada_alarm_kind": {
   "card_section": "hidden"
  },

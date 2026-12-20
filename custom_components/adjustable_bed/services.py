@@ -3658,6 +3658,7 @@ def _import_service_registrars() -> tuple[Callable[[HomeAssistant], None], ...]:
     """Import the family action modules, which import this one, in the import executor."""
     from .beds.adaptiq.services import register_services as register_adaptiq_services
     from .beds.ai_bed.services import register_services as register_ai_bed_services
+    from .beds.aireloom_adapt.services import register_services as register_aireloom_adapt_services
     from .beds.ambient.services import async_register_ambient_services
     from .beds.ar_connect.services import register_services as register_ar_connect_services
     from .beds.baseremote.services import register_services as register_baseremote_services
@@ -3785,6 +3786,7 @@ def _import_service_registrars() -> tuple[Callable[[HomeAssistant], None], ...]:
         register_mlily_remote_services,
         register_bedtech_services,
         register_adaptiq_services,
+        register_aireloom_adapt_services,
         register_bryte_services,
         register_ergobq_services,
         register_ar_connect_services,
