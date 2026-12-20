@@ -102,6 +102,7 @@ open its guide. Each guide says whether the bed has been tested.
 | [Alya Smart Furnishing](docs/beds/alya.md) | Alya Smart Furnishing | Alya |
 | [AMINACH Basic and Platinum](docs/beds/aminach.md) | AMINACH Basic, AMINACH Platinum | AMINACH |
 | [Ativitá family](docs/beds/ativita.md) | Ativitá, Sono Quality, Kenko Light, NipponBrasil, Probel Controle, Kenko Patto Relax, Fisiosonno, Bell’Arte, Takeda Colchões, RelaxMag Infinity | Ativitá, Sono Quality, Kenko Light, NipponBrasil, Probel, Kenko Patto, Fisiosonno, Bell’Arte, Takeda, RelaxMag |
+| [Auto Pilot 2.0](docs/beds/auto-pilot-2.md) | Auto Pilot 2.0 | Diamond Mattress |
 | [AVEK Ergo System](docs/beds/avek.md) | AVEK Ergo System | AVEK |
 | [BedJet PowerLayer](docs/beds/bedjet-powerlayer.md) | BedJet PowerLayer adjustable frame | BedJet |
 | [BERUN](docs/beds/berun.md) | BERUN | OKIN, Smartbed |

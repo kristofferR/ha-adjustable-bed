@@ -67,6 +67,7 @@ from .const import (
     BED_TYPE_AMBIENT,
     BED_TYPE_AMINACH_CONTROL,
     BED_TYPE_ATLAS_LIFT,
+    BED_TYPE_AUTO_PILOT_2,
     BED_TYPE_AVANTI_MOTION,
     BED_TYPE_AVOCADO_2,
     BED_TYPE_AVOCADO_PLUS,
@@ -283,6 +284,7 @@ from .const import (
     CONF_AGINGPLACE_BED_MODE,
     CONF_AGINGPLACE_BED_SIDE,
     CONF_AGINGPLACE_SELECTED_SIDE,
+    CONF_AUTO_PILOT_LAYOUT,
     CONF_BASEREMOTE_SINGLE_BASE,
     CONF_BED_TYPE,
     CONF_BEYOND_SLEEP_RECEIVER,
@@ -450,6 +452,7 @@ from .profiles import (
     aeroflex,
     aeroflex_bed,
     aireloom_adapt,
+    auto_pilot_2,
     avocado_2,
     bryte,
     cheers_smart_butler,
@@ -4118,6 +4121,14 @@ def _aeroflex_bed_errors(data: Mapping[str, Any]) -> dict[str, str]:
     return errors
 
 
+def _auto_pilot_seed(
+    _hass: HomeAssistant, data: Mapping[str, Any], discovered: BluetoothServiceInfoBleak | None,
+) -> dict[str, Any]:
+    if discovered and discovered.name and discovered.name.startswith(auto_pilot_2.PREFIXES):
+        return {CONF_PRODUCT_TYPE: auto_pilot_2.identify(discovered.name), **data}
+    return dict(data)
+
+
 def _cnzxa_seed(
     hass: HomeAssistant, data: Mapping[str, Any], discovered: BluetoothServiceInfoBleak | None,
 ) -> dict[str, Any]:
@@ -5623,6 +5634,16 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
     BED_TYPE_SMARTLIFE: SetupProfile(
         owns={CONF_MOTOR_COUNT: 2, CONF_HAS_MASSAGE: False, CONF_DISABLE_ANGLE_SENSING: True,
               CONF_MOTOR_PULSE_COUNT: 1, CONF_MOTOR_PULSE_DELAY_MS: 0},
+    ),
+    BED_TYPE_AUTO_PILOT_2: _asking(
+        BED_TYPE_AUTO_PILOT_2,
+        questions=(
+            Question(CONF_PRODUCT_TYPE, {**{k: k for k in auto_pilot_2.MODELS},
+                "IoT-MatT": "IoT-MatT / IoT-Mattress", "other": "Other (status only)"}),
+            Question(CONF_AUTO_PILOT_LAYOUT, auto_pilot_2.LAYOUTS),
+        ),
+        seed=_auto_pilot_seed,
+        owns={CONF_MOTOR_COUNT: 2, CONF_HAS_MASSAGE: False, CONF_DISABLE_ANGLE_SENSING: True},
     ),
     BED_TYPE_AIRELOOM_ADAPT: _asking(
         BED_TYPE_AIRELOOM_ADAPT,

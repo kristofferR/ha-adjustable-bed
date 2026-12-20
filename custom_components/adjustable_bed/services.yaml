@@ -7353,6 +7353,68 @@ aireloom_adapt:
       selector:
         text:
 
+auto_pilot_2:
+  fields:
+    device_id:
+      required: true
+      selector:
+        device:
+          integration: adjustable_bed
+    side:
+      selector:
+        select:
+          options: [left, right, both]
+          translation_key: side
+    operation:
+      required: true
+      selector:
+        select:
+          options: [status, pressures, stop_pressures, firmness, stop_firmness, fine, configure, rotate, calibrate_sensors, prepare, guided_levels, guided_fine, back, lateral, finish, save, discard, restore]
+          translation_key: auto_pilot_2_operation
+    mattress_side:
+      selector:
+        select:
+          options: [left, right, both]
+          translation_key: side
+    people:
+      selector:
+        object:
+    profiles:
+      selector:
+        object:
+    firmness:
+      selector:
+        select:
+          options: [soft, medium, medium_firm, firm, extra_firm]
+          translation_key: auto_pilot_2_firmness
+    offsets:
+      selector:
+        object:
+    levels:
+      selector:
+        object:
+    shoulder:
+      selector:
+        number:
+          min: -5
+          max: 5
+          step: 1
+    lumbar:
+      selector:
+        number:
+          min: -5
+          max: 5
+          step: 1
+    eligible:
+      selector:
+        boolean:
+    confirmed:
+      selector:
+        boolean:
+    empty:
+      selector:
+        boolean:
+
 cnzxa_sleep_report:
   name: ZXA sleep report
   description: Read one report from the connected bed. Only administrators can request the private response.

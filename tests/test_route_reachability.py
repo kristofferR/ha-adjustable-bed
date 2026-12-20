@@ -60,6 +60,94 @@ class Case:
         return f"{self.family}:{self.model}"
 
 
+@pytest.mark.parametrize(
+    ("model", "features"),
+    (
+        ("IoT-MatT", "SA"),
+        ("WTC-Matt", "SA"),
+        ("WTC-01", "SL"),
+        ("RZT-TP", "SLB"),
+        ("WTC-02", "SLB"),
+        ("WTC-03", "SLB"),
+        ("WTC-04", "SLB"),
+        ("WTC-X0A", "SAHV"),
+        ("WTC-X1", "M"),
+        ("WTC-X2", "F"),
+        ("WTC-X3", "SAF"),
+        ("WTC-X3H", "SAFH"),
+        ("WTC-X4A", "SAHVM"),
+        ("WTC-X4B", "SAFHV"),
+        ("WTC-X5", "SFB"),
+        ("WTC-X6A", "SBHVM"),
+        ("WTC-X6B", "SFBHV"),
+        ("WTC-XAB", "SFBM"),
+        ("WTC-X3AB", "SAFM"),
+        ("WTC-XABV", "SAFBM"),
+        ("WTC-BCG", "SB"),
+        ("BCG", "SB"),
+        ("other", ""),
+    ),
+)
+async def test_auto_pilot_2_routes(
+    model,
+    features,
+    hass,
+    mock_bleak_client,
+    mock_coordinator_connected,
+    enable_custom_integrations,
+    monkeypatch,
+):
+    """S setup, A sensors, L legacy, B BCG, F firmness, H heat, V vibration, M massage."""
+    from homeassistant.exceptions import ServiceValidationError
+
+    from scripts.wire_beds.auto_pilot_2 import USER
+    from tests import auto_pilot_2_vectors as v
+    from tests.auto_pilot_2_support import attach, writes
+
+    run, _, _, _, control = await attach(hass, mock_bleak_client, monkeypatch, model)
+    status = await run("status")
+    assert status["pic"] == "0.1.14"
+    assert bool(status["status"]["angles"]) == ("A" in features and "B" not in features)
+    assert bool(status["sleep"]) == ("B" in features)
+    if "S" in features:
+        person = {"weight": 80, "height": 180, "age": 40, "sex": "male"}
+        if "L" in features:
+            person["chambers"] = list(range(7))
+        await run("configure", mattress_side="right", people={"right": person}, confirmed=True)
+        assert writes(mock_bleak_client) == [v.T009] + ([v.T010] if "L" in features else [])
+    else:
+        with pytest.raises(ServiceValidationError):
+            await run("configure", people={"left": USER}, confirmed=True)
+    if "A" in features:
+        await run("calibrate_sensors", confirmed=True)
+        assert writes(mock_bleak_client) == [v.T016]
+    if "F" in features:
+        await run("firmness", mattress_side="left", firmness="soft")
+        assert writes(mock_bleak_client) == [v.T103]
+    else:
+        with pytest.raises(ServiceValidationError):
+            await run("firmness", firmness="soft")
+    if any(key in features for key in "HVM"):
+        await control("select", "auto_pilot_2_side", "left")
+    if "H" in features:
+        await control("select", "auto_pilot_2_duration", "5")
+        await control("switch", "auto_pilot_2_heater", True)
+        assert writes(mock_bleak_client) == [v.T039]
+        await control("switch", "auto_pilot_2_heater", False)
+        assert writes(mock_bleak_client) == [v.T046]
+    if "V" in features:
+        await control("number", "auto_pilot_2_intensity", 6)
+        await control("switch", "auto_pilot_2_vibration", True)
+        assert writes(mock_bleak_client) == [v.T040]
+        await control("switch", "auto_pilot_2_vibration", False)
+        assert writes(mock_bleak_client) == [v.T047]
+    if "M" in features:
+        await control("select", "massage_timer", "5 min")
+        assert writes(mock_bleak_client) == [v.T041]
+        await control("switch", "auto_pilot_2_massage", False)
+        assert writes(mock_bleak_client) == [v.T080]
+
+
 @pytest.mark.parametrize("key", ("1", "2", "3", "4", "5"))
 async def test_aireloom_adapt_routes(
     key, hass, mock_bleak_client, mock_coordinator_connected, enable_custom_integrations, monkeypatch,

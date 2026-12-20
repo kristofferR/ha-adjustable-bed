@@ -748,6 +748,7 @@ app, separate the beds, Reconfigure that bed, then combine them again.
 | Aireloom Adapt / React | Select the [mattress layout](beds/aireloom-adapt.md#choosing-a-profile) by width and sleeper arrangement. Use [Aireloom Remote](beds/okin-nframe.md#aireloom-remote) for a motorized base. |
 | AR Connect | Choose Adjustable bed or Headboard, then the bed's actual sections. Native beds require a bond on the active Bluetooth route; headboards have their own light/routine capability read. See [AR Connect setup](beds/linak.md#ar-connect). |
 | Ativitá | Choose the [Ativitá app](beds/ativita.md#ativitá) and Bluetooth address. The bed reports the available controls. |
+| Auto Pilot 2.0 | Select the exact [Diamond Mattress model](beds/auto-pilot-2.md#choosing-a-profile), sleeper arrangement and available sides. |
 | Avanti Motion | [Choose the model shown in the app](beds/jiecang.md#avanti-motion). The model sets the motors, massage and lighting. Choose direct entry only for the address-only screen with four motors and massage. |
 | BedSense | [Layout, or the Bluetooth-name layout rule](beds/ff_frame.md#bedsense). |
 | BedTech | [The exact model, or **Older BedTech controls, without a model**](beds/richmat.md#bedtech). Existing entries keep the legacy controls until you choose a model. |

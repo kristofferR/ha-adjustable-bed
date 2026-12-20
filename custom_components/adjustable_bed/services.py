@@ -3669,6 +3669,7 @@ def _import_service_registrars() -> tuple[Callable[[HomeAssistant], None], ...]:
     from .beds.aireloom_adapt.services import register_services as register_aireloom_adapt_services
     from .beds.ambient.services import async_register_ambient_services
     from .beds.ar_connect.services import register_services as register_ar_connect_services
+    from .beds.auto_pilot_2.services import register_services as register_auto_pilot_2_services
     from .beds.baseremote.services import register_services as register_baseremote_services
     from .beds.bedgear.services import async_register_bedgear_services
     from .beds.bedtech.services import register_services as register_bedtech_services
@@ -3796,6 +3797,7 @@ def _import_service_registrars() -> tuple[Callable[[HomeAssistant], None], ...]:
         register_bedtech_services,
         register_adaptiq_services,
         register_aireloom_adapt_services,
+        register_auto_pilot_2_services,
         register_bryte_services,
         register_ergobq_services,
         register_ar_connect_services,

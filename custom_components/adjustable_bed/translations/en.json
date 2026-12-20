@@ -682,6 +682,7 @@
           "morpheus_receiver": "Morpheus Bed Bluetooth receiver",
           "lattoflex_receiver": "Lattoflex Bluetooth receiver",
           "jd_jingzao_receiver": "Stock app Bluetooth receiver",
+          "auto_pilot_layout": "Sleepers and available sides",
           "product_type": "App product, model or layout",
           "shus_lift_layout": "Lift layout",
           "sleepys_elite_selector": "Control box the app lists",
@@ -812,6 +813,7 @@
           "morpheus_receiver": "Confirm the exact Bluetooth address controlled by your Morpheus Bed app. Home Assistant checks its Bluetooth service before saving.",
           "lattoflex_receiver": "Confirm that the Lattoflex app controls the selected address over Bluetooth.",
           "jd_jingzao_receiver": "Confirm that the stock JD Jingzao app controls this exact bed over Bluetooth. Select the Normal or Plus layout shown for the bed in the app.",
+          "auto_pilot_layout": "Match the app. Only include sides that are yours or unassigned.",
           "product_type": "The product, model or layout the app shows for this bed.",
           "shus_lift_layout": "Choose the lift layout shown in the SHUS app.",
           "has_massage": "Show the massage controls.",
@@ -1672,6 +1674,7 @@
           "morpheus_receiver": "Morpheus Bed Bluetooth receiver",
           "lattoflex_receiver": "Lattoflex Bluetooth receiver",
           "jd_jingzao_receiver": "Stock app Bluetooth receiver",
+          "auto_pilot_layout": "Sleepers and available sides",
           "product_type": "App product, model or layout",
           "shus_lift_layout": "Lift layout",
           "fsm_relax_memory_names": "Memory names",
@@ -1842,6 +1845,7 @@
           "morpheus_receiver": "Confirm the exact Bluetooth address controlled by your Morpheus Bed app. Home Assistant checks its Bluetooth service before saving.",
           "lattoflex_receiver": "Confirm that the Lattoflex app controls the selected address over Bluetooth.",
           "jd_jingzao_receiver": "Confirm that the stock JD Jingzao app controls this exact bed over Bluetooth. Select the Normal or Plus layout shown for the bed in the app.",
+          "auto_pilot_layout": "Match the app. Only include sides that are yours or unassigned.",
           "product_type": "The product, model or layout the app shows for this bed.",
           "shus_lift_layout": "Choose the lift layout shown in the SHUS app.",
           "sleeptracker_restricted": "Leave off. Turn on only if the app connects to this processor without signing in.",
@@ -1999,6 +2003,7 @@
           "lp_legacy_read_uuid": "Response characteristic ID",
           "lp_legacy_write_uuid": "Command characteristic ID",
           "motor_count": "Number of motors",
+          "auto_pilot_layout": "Sleepers and available sides",
           "product_type": "App product, model or layout",
           "shus_lift_layout": "Lift layout",
           "protocol_variant": "Bed model or remote",
@@ -2174,6 +2179,7 @@
           "preferred_adapter": "Select a specific Bluetooth adapter or proxy, or let Home Assistant choose automatically.",
           "sleeptracker_restricted": "Leave off. Turn on only if the app connects to this processor without signing in.",
           "furnimove_remote": "The handset ID printed on your remote or shown in the FurniMove / OKIN Smart Remote app.",
+          "auto_pilot_layout": "Match the app. Only include sides that are yours or unassigned.",
           "product_type": "The product, model or layout the app shows for this bed.",
           "shus_lift_layout": "Choose the lift layout shown in the SHUS app.",
           "gmmotor_side": "The side GM Control drives with this product. The product must offer that side.",
@@ -2311,6 +2317,7 @@
           "lp_legacy_read_uuid": "Response characteristic ID",
           "lp_legacy_write_uuid": "Command characteristic ID",
           "motor_count": "Number of motors",
+          "auto_pilot_layout": "Sleepers and available sides",
           "product_type": "App product, model or layout",
           "shus_lift_layout": "Lift layout",
           "protocol_variant": "Bed model or remote",
@@ -2486,6 +2493,7 @@
           "preferred_adapter": "Select a specific Bluetooth adapter or proxy, or let Home Assistant choose automatically.",
           "sleeptracker_restricted": "Leave off. Turn on only if the app connects to this processor without signing in.",
           "furnimove_remote": "The handset ID printed on your remote or shown in the FurniMove / OKIN Smart Remote app.",
+          "auto_pilot_layout": "Match the app. Only include sides that are yours or unassigned.",
           "product_type": "The product, model or layout the app shows for this bed.",
           "shus_lift_layout": "Choose the lift layout shown in the SHUS app.",
           "gmmotor_side": "The side GM Control drives with this product. The product must offer that side.",
@@ -9668,6 +9676,9 @@
       "ormatek_smartbed_massage_level": {
         "name": "Massage intensity"
       },
+      "auto_pilot_2_progress": {
+        "name": "Firmness progress"
+      },
       "solaire_active_side": {
         "name": "Active side",
         "state": {
@@ -10534,6 +10545,15 @@
       },
       "ormatek_smartbed_massage_active": {
         "name": "Massage"
+      },
+      "auto_pilot_2_heater": {
+        "name": "Mattress heating"
+      },
+      "auto_pilot_2_massage": {
+        "name": "Massage"
+      },
+      "auto_pilot_2_vibration": {
+        "name": "Vibration"
       },
       "solaire_auto_fill": {
         "name": "Automatic fill"
@@ -12209,6 +12229,12 @@
       },
       "ativita_audio_power": {
         "name": "Audiovibe power"
+      },
+      "auto_pilot_2_heat_level": {
+        "name": "Heating level"
+      },
+      "auto_pilot_2_intensity": {
+        "name": "Vibration intensity"
       },
       "smart_air_level": {
         "name": "Target pressure"
@@ -14067,6 +14093,50 @@
           "feet": "Feet",
           "both": "Head and feet",
           "wave": "Wave"
+        }
+      },
+      "auto_pilot_2_firmness": {
+        "name": "Firmness",
+        "state": {
+          "soft": "Soft",
+          "medium": "Medium",
+          "medium_firm": "Medium firm",
+          "firm": "Firm",
+          "extra_firm": "Extra firm"
+        }
+      },
+      "auto_pilot_2_side": {
+        "name": "Mattress side",
+        "state": {
+          "left": "Left",
+          "right": "Right",
+          "both": "Both"
+        }
+      },
+      "auto_pilot_2_duration": {
+        "name": "Heating and vibration duration",
+        "state": {
+          "3": "3 min",
+          "5": "5 min",
+          "10": "10 min",
+          "30": "30 min",
+          "60": "60 min"
+        }
+      },
+      "auto_pilot_2_program": {
+        "name": "Vibration program",
+        "state": {
+          "p1": "Program 1",
+          "p2": "Program 2",
+          "p3": "Program 3"
+        }
+      },
+      "auto_pilot_2_massage_program": {
+        "name": "Massage program",
+        "state": {
+          "yoga": "Yoga",
+          "relax": "Relax",
+          "stretch": "Stretch"
         }
       },
       "smart_air_side": {
@@ -19795,6 +19865,56 @@
         }
       }
     },
+    "auto_pilot_2": {
+      "name": "Auto Pilot 2.0 mattress",
+      "description": "Read one Diamond mattress or change its comfort profile. Keep personal measurements and the response private. Use only profiles you own.",
+      "fields": {
+        "device_id": {
+          "name": "Mattress"
+        },
+        "side": {
+          "name": "Bed side"
+        },
+        "operation": {
+          "name": "Action"
+        },
+        "mattress_side": {
+          "name": "Mattress side"
+        },
+        "people": {
+          "name": "Sleeper measurements by side",
+          "description": "Home Assistant includes these measurements in service events. Recorder can retain them."
+        },
+        "profiles": {
+          "name": "Calibrated profiles by side",
+          "description": "Home Assistant includes profile data in service events. Recorder can retain it."
+        },
+        "firmness": {
+          "name": "Firmness"
+        },
+        "offsets": {
+          "name": "Firmness levels by side or default"
+        },
+        "levels": {
+          "name": "Guided valve levels"
+        },
+        "shoulder": {
+          "name": "Shoulder adjustment"
+        },
+        "lumbar": {
+          "name": "Lumbar adjustment"
+        },
+        "eligible": {
+          "name": "The app allows calibration for this side"
+        },
+        "confirmed": {
+          "name": "I confirm this change to the mattress"
+        },
+        "empty": {
+          "name": "I have checked that the mattress is empty"
+        }
+      }
+    },
     "ai_mattress": {
       "name": "AI MATTRESS controls",
       "description": "Edit zones, schedules or sleep plans, or recall settings. See Actions and Automations for the settings of each action.",
@@ -22953,6 +23073,27 @@
     "ormatek_smartbed_wake_time": {
       "message": "Choose a quarter-hour within the next 24 hours."
     },
+    "auto_pilot_2_options": {
+      "message": "Choose an available model, side and settings for this action. Check the mattress firmware and the required profile fields."
+    },
+    "auto_pilot_2_channel": {
+      "message": "The required mattress Bluetooth channel is missing or cannot be used."
+    },
+    "auto_pilot_2_reply": {
+      "message": "The mattress did not confirm this adjustment. Check the mattress before trying again."
+    },
+    "auto_pilot_2_stop": {
+      "message": "The firmness stop could not be delivered. Check the mattress."
+    },
+    "auto_pilot_2_sample": {
+      "message": "No matching pressure samples arrived for this side. Repeat the measurement."
+    },
+    "auto_pilot_2_empty": {
+      "message": "Leave the mattress empty and confirm it is empty before changing the profile."
+    },
+    "auto_pilot_2_stage": {
+      "message": "Check side eligibility, completed measurements and changes to your calibrated profiles."
+    },
     "solaire_receiver": {
       "message": "Choose the Solaire mattress receiver whose Bluetooth name starts with FAP and select the matching size and layout."
     },
@@ -25537,6 +25678,37 @@
         "enable": "Enable",
         "disable": "Disable",
         "delete": "Delete"
+      }
+    },
+    "auto_pilot_2_operation": {
+      "options": {
+        "status": "Read status and samples",
+        "pressures": "Start live pressure readings",
+        "stop_pressures": "Stop live pressure readings",
+        "firmness": "Apply firmness",
+        "stop_firmness": "Stop the current firmness adjustment",
+        "fine": "Fine-tune shoulder and lumbar support",
+        "configure": "Set a sleeper profile",
+        "rotate": "Rotate sleeper profiles",
+        "calibrate_sensors": "Calibrate motion sensors",
+        "prepare": "Guided calibration · Prepare and measure empty bed",
+        "guided_levels": "Guided calibration · Apply levels",
+        "guided_fine": "Guided calibration · Fine-tune support",
+        "back": "Guided calibration · Measure on back",
+        "lateral": "Guided calibration · Measure on side",
+        "finish": "Guided calibration · Save empty bed",
+        "save": "Save realtime adjustments",
+        "discard": "Discard realtime adjustments",
+        "restore": "Restore baseline firmness"
+      }
+    },
+    "auto_pilot_2_firmness": {
+      "options": {
+        "soft": "Soft",
+        "medium": "Medium",
+        "medium_firm": "Medium firm",
+        "firm": "Firm",
+        "extra_firm": "Extra firm"
       }
     },
     "ai_mattress_action": {

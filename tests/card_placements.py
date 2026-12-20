@@ -231,6 +231,7 @@ def runtime_variants(controllers: Iterable[BedController]) -> Iterator[BedContro
     """
     from custom_components.adjustable_bed.beds.active_sleep.controller import ActiveSleepController
     from custom_components.adjustable_bed.beds.ativita.controller import AtivitaController
+    from custom_components.adjustable_bed.beds.auto_pilot_2.controller import AutoPilotController
     from custom_components.adjustable_bed.beds.baseremote.controller import BaseRemoteController
     from custom_components.adjustable_bed.beds.cheers_smart_butler.controller import (
         CheersSmartButlerController,
@@ -316,6 +317,7 @@ def runtime_variants(controllers: Iterable[BedController]) -> Iterator[BedContro
     )
     from custom_components.adjustable_bed.profiles import langjue as langjue_profiles
     from custom_components.adjustable_bed.profiles import vmatbasic as vmat_profiles
+    from custom_components.adjustable_bed.profiles.auto_pilot_2 import MODELS as AUTO_PILOT_MODELS
     from custom_components.adjustable_bed.profiles.awmotion import PROFILES as AWMOTION_PROFILES
     from custom_components.adjustable_bed.profiles.dreamsense import PROFILES as DREAMSENSE_PROFILES
     from custom_components.adjustable_bed.profiles.enso import PROFILES as ENSO_PROFILES
@@ -336,6 +338,8 @@ def runtime_variants(controllers: Iterable[BedController]) -> Iterator[BedContro
 
     dorsal_catalog_covered = False
     for controller in controllers:
+        if isinstance(controller, AutoPilotController):
+            yield variant(controller, profile=AUTO_PILOT_MODELS["WTC-X6A"])
         if isinstance(controller, AtivitaController):
             status = controller.profile.new_status()
             for frame in (b"MECC0CB0PC0PB0", b"V2", b"#P1"):

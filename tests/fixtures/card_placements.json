@@ -6033,6 +6033,12 @@
  "number:ativita_sensitivity": {
   "card_section": "audio"
  },
+ "number:auto_pilot_2_heat_level": {
+  "card_section": "utility"
+ },
+ "number:auto_pilot_2_intensity": {
+  "card_section": "massage"
+ },
  "number:auxiliary_1_position": {
   "card_section": "motors",
   "card_motor": "auxiliary_1"
@@ -7035,6 +7041,21 @@
  "select:ativita_side": {
   "card_section": "massage"
  },
+ "select:auto_pilot_2_duration": {
+  "card_section": "utility"
+ },
+ "select:auto_pilot_2_firmness": {
+  "card_section": "firmness"
+ },
+ "select:auto_pilot_2_massage_program": {
+  "card_section": "massage"
+ },
+ "select:auto_pilot_2_program": {
+  "card_section": "massage"
+ },
+ "select:auto_pilot_2_side": {
+  "card_section": "utility"
+ },
  "select:bedsmart_side": {
   "card_section": "motors"
  },
@@ -7908,6 +7929,9 @@
   "card_section": "hidden"
  },
  "sensor:ativita_routine": {
+  "card_section": "hidden"
+ },
+ "sensor:auto_pilot_2_progress": {
   "card_section": "hidden"
  },
  "sensor:avanti_alarm_time": {
@@ -10063,6 +10087,15 @@
   "card_section": "utility"
  },
  "switch:ativita_thighs": {
+  "card_section": "massage"
+ },
+ "switch:auto_pilot_2_heater": {
+  "card_section": "utility"
+ },
+ "switch:auto_pilot_2_massage": {
+  "card_section": "massage"
+ },
+ "switch:auto_pilot_2_vibration": {
   "card_section": "massage"
  },
  "switch:automatic_light": {

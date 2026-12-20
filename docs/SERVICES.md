@@ -35,6 +35,7 @@ For named raise/lower/stop voice commands and Apple Home controls, see
 | [`forget_memory`](#forget_memory) | Forget a favorite | Removes the local favorite and clears an alarm using it; does not erase the bed position. |
 | [`set_aroma_timers`](#set_aroma_timers) | Set aroma timers | Sets the aromatherapy run times and pause on compatible Smart Base, Bedtech and Easy Rest beds. |
 | [`adaptiq_profile`](#adaptiq_profile) | Adaptiq Sleep firmness profile | Apply firmness settings, import a comfort code or manage automatic posture presets on one mattress. |
+| [`auto_pilot_2`](#auto_pilot_2) | Auto Pilot 2.0 mattress | Adjust firmness, set profiles, calibrate or read live values. |
 | [`aireloom_adapt`](#aireloom_adapt) | Aireloom Adapt / React mattress | Apply firmness, read pressure, manage sleep recordings or test an empty mattress. |
 | [`aeroflex_aroma_timers`](#aeroflex_aroma_timers) | Set Aeroflex aroma timers | Sets aromatherapy durations after the receiver reports the accessory. |
 | [`set_alarm`](#set_alarm) | Set alarm | Sets or turns off the alarm stored in the bed. Each bed accepts only the options its own app offers; Home Assistant checks every selected bed before changing any. |
@@ -1096,6 +1097,101 @@ List and delete work while the bed is offline.
 
 The `list` response contains `positions`. Each entry contains `name`, `back`
 and `legs`, with both angles in degrees.
+
+## Auto Pilot 2.0
+
+<a id="auto_pilot_2"></a>
+
+Use `adjustable_bed.auto_pilot_2` on one [Diamond mattress](beds/auto-pilot-2.md).
+Capture its response. Home Assistant includes the `people` and `profiles`
+inputs in `call_service` events. By default Recorder can retain these even
+for a one-time call. Check event recording and access to automation traces
+before entering personal measurements. The integration does not contact
+a vendor service or store sleeper profiles in the configuration entry.
+
+```yaml
+action: adjustable_bed.auto_pilot_2
+data:
+  device_id: YOUR_DEVICE_ID
+  operation: firmness
+  mattress_side: left
+  firmness: medium_firm
+response_variable: adjustment
+```
+
+Use `mattress_side` for a side within the mattress. Omitting it uses the
+current selection. A one-person mattress always selects `both`.
+
+| Operation | Inputs and result |
+|-----------|-------------------|
+| `status` | Latest status, firmware, occupancy, sleep readings, live pressures and touched sides |
+| `pressures`, `stop_pressures` | Start a 30-second live stream or stop it early. Read the samples with `status`. |
+| `firmness` | Select `soft`, `medium`, `medium_firm`, `firm` or `extra_firm`. Optional `offsets` maps each side or `default` to all five named values. Complete sets are rounded and limited to 0–40. |
+| `stop_firmness` | Stop ordinary level application on the currently selected side, including both. Returns `idle` when inactive, `cancelled` before submission or `sent` after the stop write succeeds. |
+| `fine` | Set `shoulder` and `lumbar` to −5 through 5. Only the change from the previous setting is sent. |
+| `calibrate_sensors` | Confirm calibration of the mattress motion sensors. |
+| `configure`, `rotate` | Confirm and supply `people` as described below. |
+| `prepare`, `guided_levels`, `guided_fine`, `back`, `lateral`, `finish` | Run the guided measurements below on an eligible side. |
+| `save`, `discard`, `restore` | Finalize changed realtime profiles on an empty bed. |
+
+### Sleeper setup
+
+Set `confirmed: true` and provide `people` keyed by the selected side.
+Use the measurements shown in the app, for example
+`left: {weight: 70, height: 175, age: 36, sex: female}`. Software 0.1.5 and
+later requires age and sex. On a legacy model add the optional `chambers`
+list of up to twelve integers. Rotation accepts the owned left and/or right
+profiles, in their original positions. It puts the right user first and the
+left user second, using zeros for an absent sleeper.
+
+### Guided calibration
+
+Set `confirmed: true` and `eligible: true` for each step only after checking
+that the app allows calibration on that side. Stay on the same connection.
+
+1. Leave the mattress empty. Call `prepare` with `empty: true`.
+2. For guided adjustments use `guided_levels` with the four app `levels`
+   (default 2 each), or `guided_fine` with shoulder and lumbar values.
+   Guided fine settings are absolute.
+3. Call `back` when lying on your back and `lateral` when lying on your side.
+   Each call measures and stores that posture.
+4. When measurements are complete, leave the bed and call `finish` with
+   `empty: true`. For one person, measurements come from the left but
+   the stored selector remains both. Check `reply_received` in the response.
+
+### Realtime changes
+
+For `save`, `discard` or `restore`, check the bed is empty, then set
+`confirmed: true` and `empty: true`. The selected side's angle is checked
+once, even when earlier adjustments touched another side. Supply `profiles`
+for each touched key in `status`. Use real values from your existing
+calibration in place of these examples.
+
+```yaml
+profiles:
+  both:
+    owned: true
+    calibrated: true
+    identified: true
+    initial: soft
+    override: true
+    effective: [10, 10, 10, 10]
+    baseline: [12, 12, 12, 12]
+    current: [15, 15, 15, 15]
+    effective_levels: [1, 1, 1, 1]
+    baseline_levels: [2, 2, 2, 2]
+```
+
+All touched profiles must be yours and calibrated, with effective and
+baseline pressure arrays. A setting or pressure must have changed. Provide
+`initial` to count a change in firmness selection.
+Save also requires current pressures. Set `identified` only if the profile
+and device are both identified in the app. Leave out the identifiers
+themselves. Save skips unidentified sides and returns average pressures in
+first-touch order. For one person both sampling and storage use left.
+Discard replays effective levels. Restore requires an existing override
+and replays baseline levels. Neither operation stores calibration.
+A side without the corresponding levels is skipped.
 
 ## Avocado Adjustable Base
 

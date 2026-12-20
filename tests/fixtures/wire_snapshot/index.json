@@ -351,6 +351,14 @@
       "sono_quality",
       "sono_quality:dual"
     ],
+    "auto_pilot_2": [
+      "auto_pilot_2",
+      "auto_pilot_2:double",
+      "auto_pilot_2:legacy",
+      "auto_pilot_2:old",
+      "auto_pilot_2:single",
+      "auto_pilot_2:timed"
+    ],
     "avek": [
       "avek"
     ],

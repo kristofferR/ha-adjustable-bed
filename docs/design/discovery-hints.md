@@ -91,3 +91,8 @@ as uncertain: the flow then says it may not be a bed.
 Reviews of a configured bed's route use `detect_bed_type_detailed()`, without
 that rule. A new bed is saved under the current route, never a compatibility
 ID such as `dewertokin`; entries that already have one keep it.
+
+Auto Pilot 2.0 uses the case-sensitive name prefixes `WTC-`, `BCG`, `RZT-`
+and `IoT-`. They offer the app at low confidence. Only the exact trimmed
+model or the explicit IoT-Mattress alias seeds the model picker. Shared
+mattress services alone do not select this app.
