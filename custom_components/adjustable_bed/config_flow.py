@@ -361,6 +361,7 @@ from .const import (
     BED_TYPE_VISPRING,
     BED_TYPE_VIVASLEEP,
     BED_TYPE_VMATBASIC,
+    BED_TYPE_XPBASE,
     BED_TYPE_ZINUS,
     BED_TYPE_ZSERIES,
     BEYOND_SLEEP_BED_TYPES,
@@ -689,7 +690,7 @@ _EXPLICIT_APP_HINTS = frozenset(
         BED_TYPE_AVOCADO_PLUS,
         BED_TYPE_DUROFLEX_WAVE,
         BED_TYPE_NEOMOTION, BED_TYPE_AVANTI_MOTION,
-        BED_TYPE_COSYWORLD, "aminach", "sven", "ergosportive", "roewa", "avek", "active_sleep","topcare", "ai_bed", "intellibed", BED_TYPE_RONCO_MOTION, BED_TYPE_COMFORT_BED, BED_TYPE_ATLAS_LIFT, BED_TYPE_DORSAL, BED_TYPE_ENSO2, BED_TYPE_ERGOBED, BED_TYPE_LIKIMIO, BED_TYPE_NORDIC_ERGO, BED_TYPE_MOODBASE, BED_TYPE_VIVASLEEP, "thrivesleep", "super_colchones", "dreamsense", "muuegm", "awmotion", "flexx_motion", "saatva", "bobpowerbase", BED_TYPE_COMFORT_ENHANCEMENT3, BED_TYPE_ORMATEK_SMARTBED, BED_TYPE_MYSIDE, BED_TYPE_RICHMAT_APP_SLEEP, BED_TYPE_RICHMAT_APP, BED_TYPE_RICHMAT_CLASSIC_APPS, BED_TYPE_MOTOMOTION, BED_TYPE_MLILY, BED_TYPE_MLILY0, BED_TYPE_MLILY_CLASSIC, BED_TYPE_GALAXY, BED_TYPE_GOODVIBE, BED_TYPE_HJBED, BED_TYPE_ESHINE_OKIN, BED_TYPE_ISLEEP, BED_TYPE_KOMFYD, BED_TYPE_COMFYDS, BED_TYPE_RIZE, BED_TYPE_STARCODE_ABM5_4, BED_TYPE_MOTION_BED, BED_TYPE_VMATBASIC, BED_TYPE_FURNIMOVE,
+        BED_TYPE_COSYWORLD, "aminach", "sven", "ergosportive", "roewa", "avek", "active_sleep","topcare", "ai_bed", "intellibed", BED_TYPE_RONCO_MOTION, BED_TYPE_COMFORT_BED, BED_TYPE_ATLAS_LIFT, BED_TYPE_DORSAL, BED_TYPE_ENSO2, BED_TYPE_ERGOBED, BED_TYPE_LIKIMIO, BED_TYPE_NORDIC_ERGO, BED_TYPE_XPBASE, BED_TYPE_MOODBASE, BED_TYPE_VIVASLEEP, "thrivesleep", "super_colchones", "dreamsense", "muuegm", "awmotion", "flexx_motion", "saatva", "bobpowerbase", BED_TYPE_COMFORT_ENHANCEMENT3, BED_TYPE_ORMATEK_SMARTBED, BED_TYPE_MYSIDE, BED_TYPE_RICHMAT_APP_SLEEP, BED_TYPE_RICHMAT_APP, BED_TYPE_RICHMAT_CLASSIC_APPS, BED_TYPE_MOTOMOTION, BED_TYPE_MLILY, BED_TYPE_MLILY0, BED_TYPE_MLILY_CLASSIC, BED_TYPE_GALAXY, BED_TYPE_GOODVIBE, BED_TYPE_HJBED, BED_TYPE_ESHINE_OKIN, BED_TYPE_ISLEEP, BED_TYPE_KOMFYD, BED_TYPE_COMFYDS, BED_TYPE_RIZE, BED_TYPE_STARCODE_ABM5_4, BED_TYPE_MOTION_BED, BED_TYPE_VMATBASIC, BED_TYPE_FURNIMOVE,
         BED_TYPE_GMCONTROL,
         BED_TYPE_GMMOTORS_302,
         BED_TYPE_GMMOTOR, BED_TYPE_OKIMIKI, BED_TYPE_SIMMONS_BLUE, "gmmotor_sleep_mm", "gmmotor_sleep_sxb", "sealy_posturematic", "instant_comfort", BED_TYPE_TRUEMOTION,
@@ -3702,6 +3703,12 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             NordicErgoController.select_link(client, 0, data[CONF_PROTOCOL_VARIANT])
             return
 
+        if data.get(CONF_BED_TYPE) == BED_TYPE_XPBASE:
+            from .beds.dreamsense.xpbase import XPBaseController
+
+            XPBaseController.select_link(client, 0, data[CONF_PROTOCOL_VARIANT])
+            return
+
         if data.get(CONF_BED_TYPE) == "flexx_motion":
             from .beds.dreamsense.flexx_motion import select_link as select_flexx_link
 
@@ -3790,6 +3797,8 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             await async_import_modules(self.hass, "beds.dreamsense.flexx_link")
         if data.get(CONF_BED_TYPE) == BED_TYPE_NORDIC_ERGO:
             await async_import_modules(self.hass, "beds.dreamsense.nordic_ergo")
+        if data.get(CONF_BED_TYPE) == BED_TYPE_XPBASE:
+            await async_import_modules(self.hass, "beds.dreamsense.xpbase")
         if data.get(CONF_BED_TYPE) == "flexx_motion":
             await async_import_modules(self.hass, "beds.dreamsense.flexx_motion")
         if data.get(CONF_BED_TYPE) == "easyctrl":
@@ -10984,6 +10993,14 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                         report.nordic_ergo_transport_valid = False
                         NordicErgoController.select_link(client, 0, protocol_variant or VARIANT_AUTO)
                         report.nordic_ergo_transport_valid = True
+                        return report
+                    if bed_type == BED_TYPE_XPBASE:
+                        await async_import_modules(self.hass, "beds.dreamsense.xpbase")
+                        from .beds.dreamsense.xpbase import XPBaseController
+
+                        report.flexx_transport_valid = False
+                        XPBaseController.select_link(client, 0, protocol_variant or VARIANT_AUTO)
+                        report.flexx_transport_valid = True
                         return report
                     if bed_type == "flexx_motion":
                         await async_import_modules(self.hass, "beds.dreamsense.flexx_motion")

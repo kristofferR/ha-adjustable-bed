@@ -262,6 +262,7 @@ from .const import (
     BED_TYPE_VIVASLEEP,
     BED_TYPE_VMATBASIC,
     BED_TYPE_WELLNESS_RETREAT,
+    BED_TYPE_XPBASE,
     BED_TYPE_YAMADA,
     BED_TYPE_ZINUS,
     BED_TYPE_ZSERIES,
@@ -466,6 +467,7 @@ from .profiles import (
     svenson,
     vispring,
     wellness_retreat,
+    xpbase,
 )
 from .profiles import aminach as aminach_app
 from .profiles import ar_connect as ar_connect_profiles
@@ -666,6 +668,7 @@ _OWNED_BY_BED_TYPE: Final[dict[str, frozenset[str]]] = {
     "majestichome": GENERIC_FIELDS - {CONF_PROTOCOL_VARIANT, CONF_MOTOR_PULSE_COUNT},
     BED_TYPE_OKIMIKI: _APP_DEFINED - {CONF_PROTOCOL_VARIANT},
     BED_TYPE_LIKIMIO: _APP_DEFINED - {CONF_PROTOCOL_VARIANT},
+    BED_TYPE_XPBASE: _APP_DEFINED - {CONF_PROTOCOL_VARIANT},
     BED_TYPE_NORDIC_ERGO: _APP_DEFINED - {CONF_PROTOCOL_VARIANT},
     "progressive_sleep": GENERIC_FIELDS - {CONF_MOTOR_PULSE_COUNT},
     BED_TYPE_DUROFLEX_WAVE: GENERIC_FIELDS,
@@ -2648,6 +2651,17 @@ _CB24_SIDES: Final[Mapping[Any, str]] = {
     CB24_BED_SELECTION_A: "Side A / Left",
     CB24_BED_SELECTION_B: "Side B / Right",
 }
+
+
+def _xpbase_seed(
+    _hass: HomeAssistant, data: Mapping[str, Any], discovered: BluetoothServiceInfoBleak | None,
+) -> dict[str, Any]:
+    from .bluetooth_transport import advertised_local_name
+
+    name = advertised_local_name(discovered) if discovered else None
+    prefix = (name or "")[:4].upper()
+    # Shared names require an explicit product. Only a direct prefix suggests one.
+    return {**data, CONF_PROTOCOL_VARIANT: prefix} if prefix in xpbase.PROFILES else dict(data)
 
 
 def _discovered_name_seed(
@@ -5681,6 +5695,17 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
         questions=(Question(CONF_PROTOCOL_VARIANT, LIKIMIO_CHOICES, LIKIMIO_ABM10),),
         derive=lambda data: {CONF_HAS_MASSAGE: data[CONF_PROTOCOL_VARIANT] == LIKIMIO_ABM10},
         title=lambda _data: "Likimio",
+    ),
+    BED_TYPE_XPBASE: SetupProfile(
+        owns={
+            CONF_MOTOR_COUNT: 2,
+            CONF_HAS_MASSAGE: True,
+            CONF_DISABLE_ANGLE_SENSING: True,
+            CONF_MOTOR_PULSE_DELAY_MS: xpbase.TICK_MS,
+        },
+        questions=(Question(CONF_PROTOCOL_VARIANT, xpbase.CHOICES, REQUIRED),),
+        seed=_xpbase_seed,
+        title=lambda _data: "+XP BASE",
     ),
     BED_TYPE_NORDIC_ERGO: SetupProfile(
         owns={

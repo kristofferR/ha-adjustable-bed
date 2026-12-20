@@ -29,7 +29,7 @@ def action_frame(action: Action, side: int, legacy: bool, long: bool = False) ->
 def clock(minutes: int, code: int) -> tuple[bytes, bytes]:
     """Single-alarm countdown. The high byte truncates toward zero, so a past alarm's
     negative countdown keeps the bytes the pre-v5 builder sent."""
-    return codec.countdown(int(minutes / 256) << 8 | minutes & 0xFF, code)
+    return codec.signed_countdown(minutes, code)
 
 
 def light_duration(seconds: int) -> bytes:

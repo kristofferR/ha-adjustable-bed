@@ -172,6 +172,11 @@
     "nordic_ergo:AFEG200:dreamsense": {"bed_type": "nordic_ergo", "protocol_variant": "AFEG200", "entry_data": {"bed_type": "nordic_ergo", "protocol_variant": "AFEG200"}, "layout_id": "dreamsense"},
     "nordic_ergo:AFEG200:dreamsense:gatt:1": {"bed_type": "nordic_ergo", "protocol_variant": "AFEG200", "entry_data": {"bed_type": "nordic_ergo", "protocol_variant": "AFEG200"}, "layout_id": "dreamsense:gatt:1"},
     "nordic_ergo:AFEG300:dreamsense": {"bed_type": "nordic_ergo", "protocol_variant": "AFEG300", "entry_data": {"bed_type": "nordic_ergo", "protocol_variant": "AFEG300"}, "layout_id": "dreamsense"},
-    "nordic_ergo:AFEG300:dreamsense:gatt:1": {"bed_type": "nordic_ergo", "protocol_variant": "AFEG300", "entry_data": {"bed_type": "nordic_ergo", "protocol_variant": "AFEG300"}, "layout_id": "dreamsense:gatt:1"}
+    "nordic_ergo:AFEG300:dreamsense:gatt:1": {"bed_type": "nordic_ergo", "protocol_variant": "AFEG300", "entry_data": {"bed_type": "nordic_ergo", "protocol_variant": "AFEG300"}, "layout_id": "dreamsense:gatt:1"},
+    "xpbase": {"bed_type": "xpbase", "protocol_variant": "FMRM", "entry_data": {"bed_type": "xpbase", "protocol_variant": "FMRM", "has_massage": true, "disable_angle_sensing": true}, "layout_id": "dreamsense:gatt:5"},
+    "xpbase:FMRM:dreamsense": {"bed_type": "xpbase", "protocol_variant": "FMRM", "entry_data": {"bed_type": "xpbase", "protocol_variant": "FMRM", "has_massage": true, "disable_angle_sensing": true}, "layout_id": "dreamsense"},
+    "xpbase:FMRM:dreamsense:gatt:1": {"bed_type": "xpbase", "protocol_variant": "FMRM", "entry_data": {"bed_type": "xpbase", "protocol_variant": "FMRM", "has_massage": true, "disable_angle_sensing": true}, "layout_id": "dreamsense:gatt:1"},
+    "xpbase:FNRM:dreamsense": {"bed_type": "xpbase", "protocol_variant": "FNRM", "entry_data": {"bed_type": "xpbase", "protocol_variant": "FNRM", "has_massage": true, "disable_angle_sensing": true}, "layout_id": "dreamsense"},
+    "xpbase:FNRM:dreamsense:gatt:1": {"bed_type": "xpbase", "protocol_variant": "FNRM", "entry_data": {"bed_type": "xpbase", "protocol_variant": "FNRM", "has_massage": true, "disable_angle_sensing": true}, "layout_id": "dreamsense:gatt:1"}
   }
 }
