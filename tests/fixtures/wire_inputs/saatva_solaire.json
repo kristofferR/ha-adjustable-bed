@@ -1,0 +1,15 @@
+{
+  "layouts": {
+    "saatva_solaire": {
+      "services": {
+        "00001800-0000-1000-8000-00805f9b34fb": ["00002a00-0000-1000-8000-00805f9b34fb", "00002a01-0000-1000-8000-00805f9b34fb", "00002a04-0000-1000-8000-00805f9b34fb"],
+        "0000ffe0-0000-1000-8000-00805f9b34fb": ["0000ffe1-0000-1000-8000-00805f9b34fb"]
+      },
+      "properties": {"*": ["read"], "0000ffe1-0000-1000-8000-00805f9b34fb": ["write-without-response", "notify"]}
+    }
+  },
+  "scenarios": {
+    "saatva_solaire": {"bed_type": "saatva_solaire", "entry_data": {"product_type": "single_queen"}, "factory_kwargs": {"device_name": "FAP1"}},
+    "saatva_solaire:dual": {"bed_type": "saatva_solaire", "entry_data": {"product_type": "dual_queen"}, "factory_kwargs": {"device_name": "FAP2"}, "layout_id": "saatva_solaire", "properties": ["write"], "property_target": "0000ffe1-0000-1000-8000-00805f9b34fb"}
+  }
+}

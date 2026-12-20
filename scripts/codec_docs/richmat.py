@@ -2935,3 +2935,7 @@ BLOCKS.append((GUIDE, "nordic-ergo", _nordic_ergo.render))
 from scripts.codec_docs import _gmmotors_302  # noqa: E402
 
 BLOCKS.append((GUIDE, "gmmotors-302", _gmmotors_302.render))
+
+from scripts.codec_docs import _xpbase  # noqa: E402
+
+BLOCKS.append((GUIDE, "xpbase", _xpbase.render))

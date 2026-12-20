@@ -86,3 +86,52 @@ BLOCKS: list[Block] = [
     (GUIDE, "smart-zone-commands", commands),
     (GUIDE, "smart-zone-channels", channels),
 ]
+
+
+def solaire_layouts() -> str:
+    profile = app.SOLAIRE
+    return _block(
+        _table(
+            ("Solaire choice", "Pressure channels"),
+            (
+                (layout.label, ", ".join(f"{z.label} = {z.channel}" for z in layout.zones))
+                for layout in app.SOLAIRE_LAYOUTS.values()
+            ),
+        ),
+        _table(
+            ("Name prefix", "Minimum characteristics", "Write and notify", "Retry delay", "Poll interval"),
+            ((f"`{app.SOLAIRE_PREFIX}`", str(profile.min_characteristics), f"`{profile.notifiers[0]}`",
+              f"{(profile.subscribe_retry or 0) * 1000:g} ms", f"{app.POLL_INTERVAL * 1000:g} ms"),),
+        ),
+    )
+
+
+def solaire_commands() -> str:
+    rows = []
+    for ch, selector, scope in ((0, "0", "Single or side 2"), (1, "1", "Side 1")):
+        rows.extend((
+            ("Check pressure", "Side 1" if ch else "Side 2",
+             _hex(codec.channel_frame(codec.ChannelCommand.SELECT, ch))),
+            ("Increase pressure", scope, _hex(codec.channel_frame(codec.ChannelCommand.FILL, ch))),
+            ("Decrease pressure", scope, _hex(codec.channel_frame(codec.ChannelCommand.DEFLATE, ch))),
+        ))
+        for label, command in (
+            ("Recall memory 1", codec.SideCommand.RECALL),
+            ("Save memory 1", codec.SideCommand.SAVE),
+            ("Recall memory 2", codec.SideCommand.RECALL_SECOND),
+            ("Save memory 2", codec.SideCommand.SAVE_SECOND),
+        ):
+            rows.append((label, scope, _hex(codec.side_frame(command, selector))))
+    rows.extend((
+        ("Automatic fill on", "Mattress", _hex(codec.AUTO_FILL[True])),
+        ("Automatic fill off", "Mattress", _hex(codec.AUTO_FILL[False])),
+        ("Settings query", "Mattress", _hex(codec.STATUS_QUERY)),
+        ("Pressure query", "Mattress", _hex(codec.EXTENDED_QUERY)),
+    ))
+    return _block(_table(("Command", "Scope", "Frame"), rows))
+
+
+BLOCKS.extend([
+    (GUIDE, "solaire-layouts", solaire_layouts),
+    (GUIDE, "solaire-commands", solaire_commands),
+])

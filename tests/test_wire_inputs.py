@@ -119,6 +119,7 @@ def test_profile_catalogs_retain_all_routes_and_sampling() -> None:
         suta,
         symphony_sleep,
         vivasleep,
+        xpbase,
     )
 
     scenarios = wire_inputs.load_inputs().scenarios
@@ -177,6 +178,7 @@ def test_profile_catalogs_retain_all_routes_and_sampling() -> None:
         ("bobpowerbase", bobpowerbase.PROFILE_CHOICES, bobpowerbase.WIRE.transports),
         ("symphony_sleep", symphony_sleep.MODELS, symphony_sleep.PROFILES),
         ("mlily_classic", mlily_classic.LEGACY_FACEPLATES, ("w1", "n1")),
+        ("xpbase", xpbase.PROFILES, ("dreamsense", "dreamsense:gatt:1")),
         ("nordic_ergo", nordic_ergo.PROFILES, ("dreamsense", "dreamsense:gatt:1")),
         ("flexx_motion", flexx_motion.PROFILES, ("gatt:0", "gatt:1")),
     ):

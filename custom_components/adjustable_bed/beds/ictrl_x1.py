@@ -1,4 +1,4 @@
-"""iCtrl X1 receiver selection, held controls and per-device local positions."""
+"""iCtrl receiver selection, held controls and per-device local positions."""
 
 from __future__ import annotations
 
@@ -20,12 +20,24 @@ from ..codec import ictrl_x1 as codec
 from ..const import BED_TYPE_ICTRL_X1
 from ..controller_state import StateKey
 from ..errors import BedNotConnectedError, failed, invalid
-from ..profiles.ictrl_x1 import X1, Layout, X1Profile, select_layout
+from ..execution import LATCHED_HOLD_CEILING_MS
+from ..profiles.ictrl_x1 import (
+    B1,
+    K1,
+    MOTORS,
+    PRIMARY_KEYS,
+    PROFILES,
+    X1,
+    ICtrlProfile,
+    Layout,
+    select_layout,
+)
 from .base import BedController, ProfileExecution, require_controller
 from .cancellation import cancellable, settled
 from .catalog_buttons import save_button
 from .entity_specs import (
     ControllerButtonSpec,
+    ControllerHoldSpec,
     ControllerMotorHoldSpec,
     ControllerStateBinarySensorSpec,
     ControllerStateSensorSpec,
@@ -41,28 +53,37 @@ RECEIVED: Final = StateKey[datetime]("ictrl_position_received")
 PENDING: Final = StateKey[bool | None]("ictrl_preset_pending")
 # Bound HA's wait for a notification. The app has no effective reply timeout.
 _REPLY_TIMEOUT: Final = 5.0
+# Bound K1/B1 write commands. Response transactions must finish on their own.
+_WRITE_TIMEOUT: Final = 1.0
 
 
 @dataclass(slots=True)
 class _Session:
     layout: Layout | None = None
     slots: dict[int, bytes] = field(default_factory=dict)
+    can_release_home: bool = False
+
+    @property
+    def home(self) -> bytes | None:
+        if self.layout is None or (self.layout.hold_home and not self.can_release_home):
+            return None
+        return self.layout.home
 
 
-class ICtrlX1Controller(ProfileExecution[X1Profile], BedController):
+class ICtrlX1Controller(ProfileExecution[ICtrlProfile], BedController):
     """One device, with a layout selected at entry and one global release."""
 
-    profile = X1
-
-    def __init__(self, coordinator: AdjustableBedCoordinator) -> None:
+    def __init__(self, coordinator: AdjustableBedCoordinator, *, app: str = BED_TYPE_ICTRL_X1) -> None:
         super().__init__(coordinator)
-        self.session = app_session(coordinator.hass, coordinator.address, BED_TYPE_ICTRL_X1, _Session)
+        self.profile = PROFILES[app]
+        self.session = app_session(coordinator.hass, coordinator.address, app, _Session)
         self._link: BleakClient | None = None
         self._subscribed: BleakGATTCharacteristic | None = None
         self._entry: asyncio.Event | None = None
         self._capture: asyncio.Future[bytes | None] | None = None
         self._unanswered = False
         self._target_pending = False
+        self._home_cancel: asyncio.Event | None = None
         self._manual_disconnect = False
 
     @property
@@ -116,15 +137,31 @@ class ICtrlX1Controller(ProfileExecution[X1Profile], BedController):
     async def write_command(
         self, command: bytes, repeat_count: int = 1, repeat_delay_ms: int = 100,
         cancel_event: asyncio.Event | None = None,
-        *, on_submit: Callable[[], None] | None = None,
+        *, on_submit: Callable[[], None] | None = None, release: asyncio.Event | None = None,
     ) -> None:
         char = self._characteristic(codec.WRITE)
-        await self._write_gatt_with_retry(
+        response = "write" in char.properties and not (
+            self.profile is K1 and "write-without-response" in char.properties
+        )
+        # A pending ATT request can block Stop or leave a late reply for it,
+        # even after cancelling the caller. Only write commands allow Home UP.
+        if self._entry is not None and self.profile is K1:
+            self.session.can_release_home = not response
+        if release is not None and response:
+            raise self.not_supported("Home")
+        write = self._write_gatt_with_retry(
             codec.WRITE, command, repeat_count, repeat_delay_ms, cancel_event,
-            characteristic=char, response="write" in char.properties,
-            expected_client=self._link, settle_write=True,
+            characteristic=char, response=response,
+            expected_client=self._link, settle_write=release is None,
+            write_timeout=_WRITE_TIMEOUT if self.profile is not X1 and not response else None,
             track_command_write=self._entry is None, on_submit=on_submit,
         )
+        if release is None:
+            await write
+        else:
+            # Home UP can arrive during DOWN. Cancel and drain that write
+            # before Stop, including when a renewal shortens the lease.
+            await cancellable(write, release, preserve_error=True)
 
     async def async_on_connect(self, session: ControllerSession) -> None:
         self._link = session.client
@@ -133,7 +170,13 @@ class ICtrlX1Controller(ProfileExecution[X1Profile], BedController):
         self._entry = asyncio.Event()
         try:
             self._characteristic(codec.NOTIFY)
-            await self.write_command(codec.QUERY, cancel_event=asyncio.Event())
+            try:
+                await self.write_command(codec.QUERY, cancel_event=asyncio.Event())
+            except (BleakError, OSError):
+                # Only B1's Main write failure triggers Stop, never an editor failure.
+                if self.profile is B1 and self.client is session.client:
+                    await settled(self._stop(session.client))
+                raise
             await session.async_start_notify()
             async with asyncio.timeout(_REPLY_TIMEOUT):
                 await self._entry.wait()
@@ -161,7 +204,7 @@ class ICtrlX1Controller(ProfileExecution[X1Profile], BedController):
     def _notification(self, data: bytes) -> None:
         self.forward_raw_notification(codec.NOTIFY, data)
         if self._entry is not None:
-            layout = select_layout(data, self.session.layout)
+            layout = select_layout(data, self.session.layout, self.profile)
             if layout is not None:
                 self.session.layout = layout
                 self._entry.set()
@@ -179,6 +222,8 @@ class ICtrlX1Controller(ProfileExecution[X1Profile], BedController):
 
     def on_disconnect(self) -> None:
         self._link = self._subscribed = None
+        if self._home_cancel is not None:
+            self._home_cancel.set()
         if self._target_pending:
             self._target_pending = False
             self.forward_controller_state_updates(PENDING(None))
@@ -222,28 +267,32 @@ class ICtrlX1Controller(ProfileExecution[X1Profile], BedController):
         layout = self.session.layout
         if layout is None:
             return ()
-        return tuple(
-            MotorControlSpec(
-                key, label, up, down, lambda c: c.stop_all(),
-                available_fn=lambda ctrl, motor=key: f"{motor}_up" in ctrl.held_control_options,
+        motors = []
+        for key in layout.motors:
+            label, up, down = MOTORS[key]
+            motors.append(MotorControlSpec(
+                key, label,
+                lambda c, control=up: require_controller(c, ICtrlX1Controller)._move(control),
+                lambda c, control=down: require_controller(c, ICtrlX1Controller)._move(control),
+                lambda c: c.stop_all(),
+                available_fn=lambda ctrl, control=up: control in ctrl.held_control_options,
                 hold=ControllerMotorHoldSpec(
-                    f"{key}_up", f"{key}_down", stop_scope="side", press_hold_ms=None,
+                    up, down, stop_scope="side", press_hold_ms=None,
+                    timed_move=key not in ("main", "motion"),
                 ),
-            )
-            for key, label, up, down in (
-                ("back", "ictrl_reclining", lambda c: c.move_back_up(), lambda c: c.move_back_down()),
-                ("head", "ictrl_headrest", lambda c: c.move_head_up(), lambda c: c.move_head_down()),
-                ("lumbar", "lumbar", lambda c: c.move_lumbar_up(), lambda c: c.move_lumbar_down()),
-            )
-            if key in layout.motors
-        )
+            ))
+        return tuple(motors)
 
     @property
     def held_control_options(self) -> tuple[str, ...]:
         layout = self.session.layout
         if layout is None:
             return ()
-        return tuple(k for k in codec.DIRECTIONS if k.split("_")[0] in layout.motors)
+        # Preserve the shipped wire-key order independently of cover order.
+        directions = tuple(
+            control for motor in MOTORS if motor in layout.motors for control in MOTORS[motor][1:]
+        )
+        return (*directions, "home") if layout.hold_home and self.session.can_release_home else directions
 
     async def _move(self, control: str, duration_ms: int | None = None) -> None:
         if control not in self.held_control_options:
@@ -257,14 +306,21 @@ class ICtrlX1Controller(ProfileExecution[X1Profile], BedController):
         else:
             window = nullcontext()
             count = count or self._coordinator.motor_pulse_count
-        async with self.releasing(self._stop):
+        link = self._link
+        frame = codec.movement(PRIMARY_KEYS.get(control, control))
+        async with self.releasing(lambda: self._stop(link)):
             with suppress(GattWriteDeadlineExpired):
                 async with window:
-                    await self.write_command(codec.movement(control), count, interval)
+                    await self.write_command(frame, count, interval)
                     if not self._coordinator.cancel_command.is_set():
                         await asyncio.sleep(interval / 1000)
 
     async def hold_control(self, control: str, duration_ms: int) -> None:
+        if control == "home":
+            if "home" not in self.held_control_options:
+                raise NotImplementedError
+            await self.home(duration_ms)
+            return
         await self._move(control, duration_ms)
 
     async def move_back_up(self) -> None:
@@ -291,13 +347,15 @@ class ICtrlX1Controller(ProfileExecution[X1Profile], BedController):
     move_legs_down = move_feet_up = move_feet_down = move_legs_up
     move_legs_stop = move_feet_stop = move_legs_up
 
-    async def _stop(self) -> None:
+    async def _stop(self, link: BleakClient | None) -> None:
         error = None
         cancel = asyncio.Event()
         for _ in range(self.profile.stop_count):
+            if link is not self._link:
+                raise BedNotConnectedError
             try:
                 await self.write_command(codec.STOP, cancel_event=cancel)
-            except BleakError as exc:
+            except (BleakError, OSError) as exc:
                 # One rejected attempt must not suppress the remaining releases.
                 error = exc
             await asyncio.sleep(self.profile.interval_ms / 1000)
@@ -307,7 +365,7 @@ class ICtrlX1Controller(ProfileExecution[X1Profile], BedController):
         self.forward_controller_state_updates(PENDING(False))
 
     async def stop_all(self) -> None:
-        await settled(self._stop())
+        await settled(self._stop(self._link))
 
     move_head_stop = move_back_stop = move_lumbar_stop = stop_all
 
@@ -318,19 +376,45 @@ class ICtrlX1Controller(ProfileExecution[X1Profile], BedController):
     async def preset_flat(self) -> None:
         raise NotImplementedError
 
-    async def _target(self, position: bytes) -> None:
+    async def _target(self, position: bytes, *, release: asyncio.Event | None = None) -> None:
         # Completion or disconnect can arrive before the submitted write returns.
         def submitted() -> None:
             self._target_pending = True
 
         with self.sent_state(PENDING(True), is_current=lambda: self._target_pending):
-            await self.write_command(codec.target(position), on_submit=submitted)
+            await self.write_command(codec.target(position), on_submit=submitted, release=release)
 
-    async def home(self) -> None:
+    async def home(self, duration_ms: int | None = None) -> None:
         layout = self.session.layout
-        if layout is None or layout.home is None:
+        if layout is None or (target := self.session.home) is None:
             raise self.not_supported("Home")
-        await self._target(layout.home)
+        if not layout.hold_home:
+            await self._target(target)
+            return
+
+        # One DOWN, never refreshed. An ordinary HA press has no UP event,
+        # so use the configured tap window. Both windows include write latency.
+        if duration_ms is None:
+            duration_ms = self._coordinator.motor_pulse_count * self.profile.interval_ms
+        duration_ms = min(self.leased_hold_ms(duration_ms), LATCHED_HOLD_CEILING_MS)
+        deadline = asyncio.get_running_loop().time() + duration_ms / 1000
+        link = self._link
+        cancel = self._coordinator.cancel_command
+        async with self.releasing(lambda: self._stop(link)):
+            self._home_cancel = cancel
+            try:
+                async with asyncio.timeout_at(deadline):
+                    await self._target(target, release=cancel)
+                with suppress(TimeoutError):
+                    async with asyncio.timeout_at(deadline):
+                        await cancel.wait()
+            except asyncio.CancelledError:
+                # Lease expiry is a normal release, so a failed Stop must surface.
+                task = asyncio.current_task()
+                if not cancel.is_set() or task is None or task.cancelling():
+                    raise
+            finally:
+                self._home_cancel = None
 
     @property
     def memory_slot_count(self) -> int:
@@ -364,10 +448,14 @@ class ICtrlX1Controller(ProfileExecution[X1Profile], BedController):
         slots = {}
         for key, value in state.items():
             if key not in ("1", "2", "3", "4") or not isinstance(value, str) or len(value) != 12:
-                raise ValueError("Invalid iCtrl X1 memory")
+                raise ValueError("Invalid iCtrl memory")
+            # Only B1's uppercase database sentinel is unset. The same bytes
+            # in a captured, lower-case position are a valid recall target.
+            if self.profile is B1 and value == "FFFFFFFFFFFF":
+                continue
             position = bytes.fromhex(value)
             if len(position) != 6:
-                raise ValueError("Invalid iCtrl X1 position")
+                raise ValueError("Invalid iCtrl position")
             slots[int(key)] = position
         self.session.slots = slots
 
@@ -424,22 +512,39 @@ class ICtrlX1Controller(ProfileExecution[X1Profile], BedController):
     async def program_memory_confirmed(self, memory_num: int) -> None:
         if not self.memory_slot_count:
             raise NotImplementedError
+        await self._edit_memory(memory_num, clear=False)
+
+    async def _edit_memory(self, memory_num: int, *, clear: bool) -> None:
+        if clear and self.profile is not B1:
+            raise self.not_supported("Clear memory")
         self._check_slot(memory_num)
         position = await self._snapshot(stop=True)
-        candidate = {**self.persisted_app_state, str(memory_num): position.hex()}
+        candidate = self.persisted_app_state
+        if clear:
+            candidate.pop(str(memory_num), None)
+        else:
+            candidate[str(memory_num)] = position.hex()
 
         async def save() -> None:
             try:
                 await self._coordinator.async_write_app_state(self, candidate)
             except OSError as exc:
                 raise failed("ictrl_save_failed", preset=memory_num) from exc
-            self.session.slots[memory_num] = position
+            self.restore_persisted_app_state(candidate)
 
         await settled(save())
 
+    def controller_button_available(self, key: str) -> bool:
+        # A response-only reconnect changes availability, not the Home entity's identity.
+        return key != "ictrl_home" or self.session.home is not None
+
+    def validate_button_press(self, key: str) -> None:
+        if not self.controller_button_available(key):
+            raise self.not_supported("Home")
+
     @property
     def controller_button_specs(self) -> tuple[ControllerButtonSpec, ...]:
-        buttons = [
+        buttons = [] if self.profile is B1 else [
             ControllerButtonSpec(
                 "ictrl_snapshot", "Stop and refresh position",
                 lambda c: require_controller(c, ICtrlX1Controller).refresh(),
@@ -450,6 +555,7 @@ class ICtrlX1Controller(ProfileExecution[X1Profile], BedController):
             buttons.append(ControllerButtonSpec(
                 "ictrl_home", "Home", lambda c: require_controller(c, ICtrlX1Controller).home(),
                 translation_key="ictrl_home", card=CARD_PRESETS, invalidates_position=True,
+                hold=ControllerHoldSpec("home") if "home" in self.held_control_options else None,
             ))
         for slot in sorted(self.memory_slots_programmed_by_presets):
             buttons.append(save_button(
@@ -458,4 +564,14 @@ class ICtrlX1Controller(ProfileExecution[X1Profile], BedController):
                 confirmed_press_fn=lambda c, n=slot: c.program_memory_confirmed(n),
                 icon="mdi:content-save", requires_confirmation=True, enforce_confirmation=True,
             ))
+            if self.profile is B1:
+                buttons.append(ControllerButtonSpec(
+                    f"ictrl_clear_memory_{slot}", f"Clear memory {slot}",
+                    lambda c, n=slot: c.program_memory(n),
+                    confirmed_press_fn=lambda c, n=slot: require_controller(
+                        c, ICtrlX1Controller
+                    )._edit_memory(n, clear=True),
+                    translation_key="ictrl_clear_memory", translation_placeholders={"slot": str(slot)},
+                    icon="mdi:delete-outline", requires_confirmation=True, enforce_confirmation=True,
+                ))
         return tuple(buttons)
