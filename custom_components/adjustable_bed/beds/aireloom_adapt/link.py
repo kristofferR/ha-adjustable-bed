@@ -12,17 +12,17 @@ from typing import TYPE_CHECKING
 from bleak.exc import BleakError
 
 from ...codec import aireloom_adapt as wire
-from ...command_scheduler import note_frame_skipped
 from ...controller_state import StateKey
 from ...errors import BedNotConnectedError, failed, invalid
 from ...profiles import aireloom_adapt as app
-from ..base import BedController, ProfileExecution
+from ..base import ProfileExecution
 from ..cancellation import cancellable
 from ..entity_specs import (
     ControllerStateBinarySensorSpec,
     ControllerStateSensorSpec,
     sleep_flag_binary_sensor_spec,
 )
+from .mattress import MattressController
 
 if TYPE_CHECKING:
     from bleak import BleakClient
@@ -80,7 +80,7 @@ class Link:
                 self.samples.put_nowait(self.latest)
 
 
-class MattressLink(ProfileExecution[app.Layout], BedController):
+class MattressLink(ProfileExecution[app.Layout], MattressController):
     def __init__(self, coordinator: AdjustableBedCoordinator, profile: app.Layout) -> None:
         super().__init__(coordinator)
         self.profile = profile
@@ -91,15 +91,8 @@ class MattressLink(ProfileExecution[app.Layout], BedController):
         return wire.PROFILE
 
     @property
-    def requires_notification_channel(self) -> bool:
-        return True
-
-    @property
     def diagnostic_read_exclusions(self) -> frozenset[str]:
         return wire.PRIVATE
-
-    def _format_command_trace_payload(self, command: bytes) -> None:
-        return None
 
     @property
     def controller_state_sensor_specs(self) -> tuple[ControllerStateSensorSpec, ...]:
@@ -372,45 +365,3 @@ class MattressLink(ProfileExecution[app.Layout], BedController):
             ):
                 return
         raise failed("aireloom_adapt_reply")
-
-    @property
-    def supports_motor_control(self) -> bool:
-        return False
-
-    @property
-    def supports_single_address_pairing(self) -> bool:
-        return False
-
-    @property
-    def supports_stop_all(self) -> bool:
-        return False
-
-    @property
-    def supports_preset_flat(self) -> bool:
-        return False
-
-    @property
-    def motor_control_specs(self) -> tuple[()]:
-        return ()
-
-    async def stop_all(self) -> None:
-        """Cancellation only. Session termination is a separate, confirmed action."""
-
-    async def write_command(
-        self,
-        command: bytes,
-        repeat_count: int = 1,
-        repeat_delay_ms: int = 100,
-        cancel_event: asyncio.Event | None = None,
-    ) -> None:
-        await self._unsupported()
-
-    async def _unsupported(self, memory_num: int | None = None) -> None:
-        note_frame_skipped()
-        raise self.not_supported("adjustable base motors or position presets")
-
-    move_head_up = move_head_down = move_head_stop = _unsupported
-    move_back_up = move_back_down = move_back_stop = _unsupported
-    move_legs_up = move_legs_down = move_legs_stop = _unsupported
-    move_feet_up = move_feet_down = move_feet_stop = _unsupported
-    preset_flat = preset_memory = program_memory = _unsupported

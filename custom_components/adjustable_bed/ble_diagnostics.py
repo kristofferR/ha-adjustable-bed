@@ -29,7 +29,7 @@ from .adapter import (
 )
 from .address_lock import async_get_connect_lock
 from .beds.kaidi.protocol import extract_kaidi_advertisement, kaidi_advertisement_to_dict
-from .codec import adaptiq, aireloom_adapt
+from .codec import adaptiq, aireloom_adapt, auto_pilot_2
 from .codec import ativita as ativita_codec
 from .codec import heka as heka_codec
 from .codec import mline as mline_codec
@@ -105,6 +105,7 @@ _LOGGER = logging.getLogger(__name__)
 _PRIVATE_CHARACTERISTICS = {
     *SLEEPTRACKER_SECRET_CHARACTERISTICS,
     *aireloom_adapt.PRIVATE,
+    *auto_pilot_2.PRIVATE,
     COMFORT_MOTION_BTNAME_CHAR_UUID,
     COMFORT_MOTION_LIERDA3_BTNAME_CHAR_UUID,
 }
@@ -291,7 +292,7 @@ class BLEDiagnosticRunner:
         self.coordinator = coordinator
 
         self._client: BleakClient | None = None
-        self._aireloom_capture = coordinator is not None and coordinator.bed_type == "aireloom_adapt"
+        self._aireloom_capture = coordinator is not None and coordinator.bed_type in {"aireloom_adapt", "auto_pilot_2"}
         self._adaptiq_capture = coordinator is not None and coordinator.bed_type == "adaptiq"
         self._bryte_private_channels: set[str] = set()
         self._using_coordinator_connection: bool = False
@@ -760,7 +761,7 @@ class BLEDiagnosticRunner:
         # The standard serial UUID is shared. Identify raw-address captures
         # before a read or queued callback can outlive the service collection.
         self._aireloom_capture = self._aireloom_capture or any(
-            char.uuid.lower() in aireloom_adapt.PRIVATE
+            char.uuid.lower() in aireloom_adapt.PRIVATE or char.uuid.lower() in auto_pilot_2.PRIVATE
             for service in services_collection for char in service.characteristics
         )
         self._adaptiq_capture = self._adaptiq_capture or any(
@@ -1212,7 +1213,7 @@ class BLEDiagnosticRunner:
                     )
 
     def _private_mattress_value(self, uuid: str) -> bool:
-        if self._aireloom_capture and (uuid in aireloom_adapt.SERVICES or uuid in DEVICE_INFO_CHARS.values()):
+        if self._aireloom_capture and (uuid in aireloom_adapt.SERVICES or uuid in auto_pilot_2.PRIVATE or uuid in DEVICE_INFO_CHARS.values()):
             return True
         return uuid in adaptiq.PRIVATE and (uuid != adaptiq.SERIAL or self._adaptiq_capture)
 

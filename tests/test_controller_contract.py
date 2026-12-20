@@ -391,6 +391,8 @@ async def _create_controller_for_bed_type(
 
         profile = smartlife.MOBILE.get((variant or "auto", False), smartlife.COW)
         coordinator.entry.data[const.CONF_PRODUCT_TYPE] = profile.key
+    if bed_type == const.BED_TYPE_AUTO_PILOT_2:
+        coordinator.entry.data.update({const.CONF_PRODUCT_TYPE: "WTC-X3", const.CONF_AUTO_PILOT_LAYOUT: "shared"})
     if bed_type == const.BED_TYPE_AIRELOOM_ADAPT:
         coordinator.entry.data[const.CONF_PRODUCT_TYPE] = "4"
     if bed_type == const.BED_TYPE_INTEX:

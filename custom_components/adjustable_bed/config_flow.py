@@ -193,6 +193,7 @@ from .const import (
     BED_TYPE_AMINACH_BASIC,
     BED_TYPE_AMINACH_CONTROL,
     BED_TYPE_ATLAS_LIFT,
+    BED_TYPE_AUTO_PILOT_2,
     BED_TYPE_AVANTI_MOTION,
     BED_TYPE_AVOCADO_PLUS,
     BED_TYPE_AXIS,
@@ -1722,6 +1723,7 @@ _DECLARED_QUESTION_ROUTES: Final = frozenset(
         BED_TYPE_MATTRESS1ST,
         BED_TYPE_LATTOFLEX,
         BED_TYPE_AIRELOOM_ADAPT,
+        BED_TYPE_AUTO_PILOT_2,
         BED_TYPE_INTEX,
         *PV20_BED_TYPES,
         BED_TYPE_TSI_RFP,
@@ -1909,6 +1911,7 @@ def _motor_count_options(
         # These air mattresses have no motors. Keep the stored count fixed and unused.
         BED_TYPE_ADAPTIQ,
         BED_TYPE_AIRELOOM_ADAPT,
+        BED_TYPE_AUTO_PILOT_2,
         BED_TYPE_LOGICDATA_AIR_PUMP,
     }:
         return [2]
@@ -2586,6 +2589,7 @@ TAP_COUNT_UNUSED: Final = frozenset(
         BED_TYPE_EMONS,
         BED_TYPE_ADAPTIQ,
         BED_TYPE_AIRELOOM_ADAPT,
+        BED_TYPE_AUTO_PILOT_2,
         "paramount",
         BED_TYPE_GOODVIBE,
         BED_TYPE_GALAXY,

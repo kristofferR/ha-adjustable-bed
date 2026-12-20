@@ -995,3 +995,17 @@ The [controller](../../custom_components/adjustable_bed/beds/aireloom_adapt/cont
 coordinates multipart replies, the supervised test and verification of a saved
 download before erasure. The [Aireloom Remote base](../beds/okin-nframe.md#aireloom-remote)
 keeps its independent controls.
+
+## Auto Pilot 2.0
+
+[Diamond Mattress](../beds/auto-pilot-2.md) uses the Aireloom Adapt
+`serial`, `clock` and `profile` builders for the common envelopes. Its
+[codec](../../custom_components/adjustable_bed/codec/auto_pilot_2.py) adds the
+unframed paired and individual sleeper writes, pressure requests and 67-byte
+calibration records. None has the serial or chamber checksum header. Its A5
+events, unsigned software revisions, status and pressure decoders differ from
+Adapt even on shared characteristics. Only the base class for a mattress
+without motor controls is shared between controllers. The
+[profile](../../custom_components/adjustable_bed/profiles/auto_pilot_2.py)
+keeps model flags, side selection and software thresholds independent.
+[Auto Pilot](../beds/smartlife.md#auto-pilot) remains a Smartlife profile.

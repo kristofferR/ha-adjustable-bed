@@ -613,6 +613,9 @@
       "local_name": "BBR[MN]*"
     },
     {
+      "local_name": "BCG*"
+    },
+    {
       "local_name": "BCR[MN]*"
     },
     {
@@ -1645,6 +1648,9 @@
     },
     {
       "local_name": "Ifl[eE][xX]*"
+    },
+    {
+      "local_name": "IoT-*"
     },
     {
       "local_name": "J2R[MN]*"
@@ -2784,6 +2790,9 @@
       "local_name": "RXRN*"
     },
     {
+      "local_name": "RZT-*"
+    },
+    {
       "local_name": "Reverie*",
       "connectable": true
     },
@@ -3438,6 +3447,9 @@
     },
     {
       "local_name": "WSRM*"
+    },
+    {
+      "local_name": "WTC-*"
     },
     {
       "local_name": "WTRM*"
