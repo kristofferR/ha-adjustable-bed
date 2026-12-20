@@ -1383,6 +1383,29 @@ before a sequential pair releases that receiver's link.
 | `actions` | Motor directions | Back, legs and optionally lumbar, each set to up or down. Lumbar needs the Remedy remote. |
 | `duration` | Duration | How long to move, 0.1 to 60 seconds, then the motors stop. |
 
+## DoctorSleep
+
+Choose the [DoctorSleep profile](beds/richmat.md#doctorsleep) for one receiver.
+Use `richmat_mh_control` for a named press, a supported status query or a local
+transmit mode. Choose a mode while connected. It resets on disconnect.
+Use the confirmed entity for saving or resetting. A light page
+accepts `richmat_mh_light_color` and an aroma page accepts `richmat_mh_aroma`.
+
+Use `set_alarm` with a local time and an available wake action or massage.
+An ordinary countdown runs once. The 7IRM and AMRN feedback pages take
+slots 1–3 and recall the corresponding memories automatically. Omit the wake
+action there. With a powered waist panel choose `mattress_side`, intensity
+1–3 and either no weekdays or all seven.
+
+On AMRN, B1RN, KJRM, N2RM, N3RM, N4RM and N5RM the original page also
+supports weekly schedules. Set a slot from 1 to 7 to edit a reported row.
+A new schedule requires `confirm_slot_overwrite: true` because an incomplete
+reply can hide an occupied slot. Omit the slot to choose the first missing
+number. Choose a wake action and optional weekdays. A per-slot switch keeps
+the saved time and weekdays. The confirmed delete button removes the row.
+Refresh reloads the list. `sync_clock` sets the weekly clock or the clock
+on a feedback alarm page.
+
 ## Dorsal / Roomi
 
 Use [`hold_control`](#hold_control) for a held movement. Its control value is the

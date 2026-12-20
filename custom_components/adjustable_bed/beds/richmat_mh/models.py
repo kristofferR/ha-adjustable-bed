@@ -54,7 +54,7 @@ for _app in ("wsilver2", "americanstar", "tx"):
         for model in _RUF_MODEL_IDS[_app]
     })
 for _app in MH_APP_POLICIES:
-    if _app == POSH_LAVISH:
+    if _app == POSH_LAVISH or not MH_APP_POLICIES[_app].sleep_notify_attempts:
         RICHMAT_MH_VARIANTS_BY_APP[_app] = mh_app_variants(_app)
         continue
     RICHMAT_MH_VARIANTS_BY_APP[_app] = {

@@ -9740,6 +9740,27 @@
       "sensai_right_alarm_3": {
         "name": "Right alarm 3"
       },
+      "doctor_sleep_alarm_1": {
+        "name": "Weekly alarm 1"
+      },
+      "doctor_sleep_alarm_2": {
+        "name": "Weekly alarm 2"
+      },
+      "doctor_sleep_alarm_3": {
+        "name": "Weekly alarm 3"
+      },
+      "doctor_sleep_alarm_4": {
+        "name": "Weekly alarm 4"
+      },
+      "doctor_sleep_alarm_5": {
+        "name": "Weekly alarm 5"
+      },
+      "doctor_sleep_alarm_6": {
+        "name": "Weekly alarm 6"
+      },
+      "doctor_sleep_alarm_7": {
+        "name": "Weekly alarm 7"
+      },
       "bedtech_usb_music": {
         "name": "USB music"
       },
@@ -23310,6 +23331,7 @@
         "innova2": "Innova Control app",
         "bedsmart": "BedSmart / X-Series app",
         "bedtech_classic": "Bed Tech app",
+        "doctor_sleep": "DoctorSleep app",
         "jerome2": "Jerome's power base app",
         "jerome_adjustable_base": "Jerome's Adjustable Base app",
         "baseremote": "Base Remote app",

@@ -364,6 +364,7 @@ RICHMAT_MH: Final[dict[str, RichmatProfile]] = {
         "nisco",
         "mlily_supreme",
         "bedtech_classic",
+        "doctor_sleep",
     )
 }
 HJBED: Final = RichmatProfile(

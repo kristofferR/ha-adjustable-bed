@@ -125,7 +125,10 @@ async def handle_control(call: ServiceCall) -> None:
         return
 
     def validate(controller: RichmatMHAppController) -> None:
-        if action != "query":
+        if action == "query":
+            assert query is not None
+            controller.validate_query(QUERIES[query])
+        else:
             assert control is not None
             code = controller.control_named(control)
             controller.validate_control(code, remote_long=action == "remote_long")
@@ -133,6 +136,7 @@ async def handle_control(call: ServiceCall) -> None:
     async def execute(controller: RichmatMHAppController) -> None:
         if action == "query":
             assert query is not None
+            controller.validate_query(QUERIES[query])
             controller._classifier.rx_type = "INIT"
             await controller.write_command(QUERIES[query])
         else:
