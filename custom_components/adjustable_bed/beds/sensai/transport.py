@@ -10,7 +10,7 @@ from typing import TYPE_CHECKING
 
 from bleak.exc import BleakError
 
-from ...codec.stareep_mi import SensaiNotifications
+from ...codec.stareep_mi import MattressNotifications, SensaiNotifications
 from ...command_scheduler import note_frame_skipped
 from ...errors import BedNotConnectedError
 from ...profiles import sensai as app
@@ -27,7 +27,7 @@ if TYPE_CHECKING:
 
 
 def resolve_receiver(
-    client: BleakClient, address: str
+    client: BleakClient, address: str, *, allow_indicate: bool = False
 ) -> tuple[BleakGATTCharacteristic, BleakGATTCharacteristic]:
     """Require unique, usable roles inside the selected peer's service."""
     if not client.is_connected or client.address.casefold() != address.casefold():
@@ -40,7 +40,7 @@ def resolve_receiver(
     if (
         len(writers) != 1
         or len(readers) != 1
-        or "notify" not in readers[0].properties
+        or not ("notify" in readers[0].properties or (allow_indicate and "indicate" in readers[0].properties))
         or not {"write", "write-without-response"}.intersection(writers[0].properties)
     ):
         raise BedNotConnectedError("sensai_receiver")
@@ -162,12 +162,14 @@ class Transport(ProfileExecution[app.Profile], BedController):
     def _record(self, op: int, data: bytes) -> None:
         raise NotImplementedError
 
+    notification_stream: type[SensaiNotifications] | type[MattressNotifications] = SensaiNotifications
+
     async def start_notify(self, callback: Callable[[str, float], None] | None = None) -> None:
         link = self._live()
         if link.subscription is not None:
             return
         token = link.subscription = object()
-        stream = SensaiNotifications()
+        stream = self.notification_stream()
 
         def receive(sender: BleakGATTCharacteristic, data: bytearray) -> None:
             if (

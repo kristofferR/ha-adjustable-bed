@@ -1536,7 +1536,8 @@
       "smartlife_registration": "The registration code does not match the selected Bluetooth name. Check the code and wake the mattress.",
       "smartlife_confirm": "Confirm the selected Bluetooth address.",
       "homelink_new_entry": "Add HomeLink as a new bed to verify its Bluetooth address and family.",
-      "homelink_invalid": "Confirm ownership, check the family key or ID and enter either an unused network address for an existing bed or the device ID for registration. Check that another setup does not own this device or address."
+      "homelink_invalid": "Confirm ownership, check the family key or ID and enter either an unused network address for an existing bed or the device ID for registration. Check that another setup does not own this device or address.",
+      "ai_mattress_name": "Enter the full Bluetooth device name for a supported AI MATTRESS model. Check the capitalization and suffix."
     }
   },
   "options": {
@@ -3788,6 +3789,27 @@
       },
       "remote_action": {
         "name": "Remote action"
+      },
+      "neuma_refresh": {
+        "name": "Refresh pressure"
+      },
+      "neuma_left_apply": {
+        "name": "Apply left firmness"
+      },
+      "neuma_left_save": {
+        "name": "Save left favorite"
+      },
+      "neuma_left_recall": {
+        "name": "Recall left favorite"
+      },
+      "neuma_right_apply": {
+        "name": "Apply right firmness"
+      },
+      "neuma_right_save": {
+        "name": "Save right favorite"
+      },
+      "neuma_right_recall": {
+        "name": "Recall right favorite"
       },
       "myisense_firmness_action": {
         "name": "{action}"
@@ -9693,6 +9715,96 @@
           "deflating": "Deflating",
           "adjusting": "Adjusting"
         }
+      },
+      "neuma_left_pressure": {
+        "name": "Left pressure"
+      },
+      "neuma_left_favorite": {
+        "name": "Left favorite firmness"
+      },
+      "neuma_left_adjustment": {
+        "name": "Left firmness adjustment"
+      },
+      "neuma_right_pressure": {
+        "name": "Right pressure"
+      },
+      "neuma_right_favorite": {
+        "name": "Right favorite firmness"
+      },
+      "neuma_right_adjustment": {
+        "name": "Right firmness adjustment"
+      },
+      "mattress_left_flat_remaining": {
+        "name": "Left time until flat"
+      },
+      "mattress_left_pressure": {
+        "name": "Left pressure"
+      },
+      "mattress_left_air_remaining": {
+        "name": "Left firmness time remaining"
+      },
+      "mattress_left_countdown": {
+        "name": "Left pad time remaining"
+      },
+      "mattress_left_1_schedule": {
+        "name": "Left zone 1 heat schedule"
+      },
+      "mattress_left_2_schedule": {
+        "name": "Left zone 2 heat schedule"
+      },
+      "mattress_left_plan_1": {
+        "name": "Left pad sleep plan 1"
+      },
+      "mattress_left_plan_2": {
+        "name": "Left pad sleep plan 2"
+      },
+      "mattress_left_plan_3": {
+        "name": "Left pad sleep plan 3"
+      },
+      "mattress_right_flat_remaining": {
+        "name": "Right time until flat"
+      },
+      "mattress_right_pressure": {
+        "name": "Right pressure"
+      },
+      "mattress_right_air_remaining": {
+        "name": "Right firmness time remaining"
+      },
+      "mattress_right_countdown": {
+        "name": "Right pad time remaining"
+      },
+      "mattress_right_1_schedule": {
+        "name": "Right zone 1 heat schedule"
+      },
+      "mattress_right_2_schedule": {
+        "name": "Right zone 2 heat schedule"
+      },
+      "mattress_right_plan_1": {
+        "name": "Right pad sleep plan 1"
+      },
+      "mattress_right_plan_2": {
+        "name": "Right pad sleep plan 2"
+      },
+      "mattress_right_plan_3": {
+        "name": "Right pad sleep plan 3"
+      },
+      "mattress_quality": {
+        "name": "Mattress quality test"
+      },
+      "mattress_restore_result": {
+        "name": "Restore result"
+      },
+      "mattress_update": {
+        "name": "Firmware update"
+      },
+      "mattress_room_temperature": {
+        "name": "Room temperature"
+      },
+      "mattress_error": {
+        "name": "Pad error"
+      },
+      "mattress_reservation": {
+        "name": "Anti-mite schedule"
       }
     },
     "light": {
@@ -10404,6 +10516,30 @@
       },
       "auto_pilot_2_vibration": {
         "name": "Vibration"
+      },
+      "doctor_sleep_alarm_1": {
+        "name": "Weekly alarm 1"
+      },
+      "doctor_sleep_alarm_2": {
+        "name": "Weekly alarm 2"
+      },
+      "doctor_sleep_alarm_3": {
+        "name": "Weekly alarm 3"
+      },
+      "doctor_sleep_alarm_4": {
+        "name": "Weekly alarm 4"
+      },
+      "doctor_sleep_alarm_5": {
+        "name": "Weekly alarm 5"
+      },
+      "doctor_sleep_alarm_6": {
+        "name": "Weekly alarm 6"
+      },
+      "doctor_sleep_alarm_7": {
+        "name": "Weekly alarm 7"
+      },
+      "mattress_buzzer": {
+        "name": "Pad buzzer"
       }
     },
     "binary_sensor": {
@@ -10973,6 +11109,18 @@
       },
       "ativita_infinite": {
         "name": "Continuous massage option"
+      },
+      "mattress_left_heating": {
+        "name": "Left pad heating"
+      },
+      "mattress_right_heating": {
+        "name": "Right pad heating"
+      },
+      "mattress_belt_warning": {
+        "name": "Pad belt warning"
+      },
+      "mattress_dual": {
+        "name": "Separate pad zones"
       }
     },
     "number": {
@@ -12028,6 +12176,39 @@
       },
       "smart_air_level": {
         "name": "Target pressure"
+      },
+      "neuma_left_target": {
+        "name": "Left target firmness"
+      },
+      "neuma_right_target": {
+        "name": "Right target firmness"
+      },
+      "mattress_left_flat_timer": {
+        "name": "Left auto flat timer"
+      },
+      "mattress_left_firmness": {
+        "name": "Left firmness"
+      },
+      "mattress_left_hours": {
+        "name": "Left pad timer"
+      },
+      "mattress_right_flat_timer": {
+        "name": "Right auto flat timer"
+      },
+      "mattress_right_firmness": {
+        "name": "Right firmness"
+      },
+      "mattress_right_hours": {
+        "name": "Right pad timer"
+      },
+      "mattress_reminder": {
+        "name": "Sitting reminder"
+      },
+      "mattress_support": {
+        "name": "Support level"
+      },
+      "mattress_electric": {
+        "name": "Electric level"
       }
     },
     "select": {
@@ -13874,6 +14055,49 @@
           "zone_2": "Zone 2",
           "zone_3": "Zone 3"
         }
+      },
+      "mattress_support_mode": {
+        "name": "Support mode",
+        "state": {
+          "off": "Off",
+          "massage": "Massage",
+          "relax": "Relax",
+          "gaming": "Gaming"
+        }
+      },
+      "mattress_electric_mode": {
+        "name": "Sofa position",
+        "state": {
+          "off": "Off",
+          "leisure": "Leisure",
+          "noon_nap": "Noon nap",
+          "lift": "Lift",
+          "movie": "Movie",
+          "zero_gravity": "Zero gravity"
+        }
+      },
+      "mattress_fan": {
+        "name": "Pad fan",
+        "state": {
+          "normal": "Normal",
+          "quiet": "Quiet",
+          "fast": "Fast"
+        }
+      },
+      "mattress_unit": {
+        "name": "Pad temperature unit",
+        "state": {
+          "celsius": "Celsius",
+          "fahrenheit": "Fahrenheit"
+        }
+      },
+      "mattress_anti_mite": {
+        "name": "Anti-mite cycle",
+        "state": {
+          "off": "Off",
+          "four_hours": "Four hours",
+          "two_hours": "Two hours"
+        }
       }
     },
     "climate": {
@@ -14033,29 +14257,98 @@
       "name": "Set ErgoSportive bed options",
       "description": "Configure the alarm timer, sleep data storage, anti-snore settings, or bed calibration over Bluetooth.",
       "fields": {
-        "device_id": {"name": "Bed", "description": "One or more ErgoSportive beds."},
-        "side": {"name": "Side", "description": "Which device in a Home Assistant pair to target."},
-        "operation": {"name": "Operation", "description": "Choose what to configure or read."},
-        "enabled": {"name": "Store sleep data", "description": "The requested sleep data storage state."},
-        "confirmed": {"name": "Confirm calibration", "description": "Confirm before replacing the bed's calibration."},
-        "minutes": {"name": "Flat timer", "description": "Choose 20, 40, 60, 80, 100, 120 or 240 minutes. Zero cancels."},
-        "massage_zone": {"name": "Massage zone", "description": "The zone whose massage timer to set, as a long press on its massage button does. All zones works only on beds whose firmware and control box offer it."},
-        "massage_minutes": {"name": "Massage minutes", "description": "The massage timer, from 1 to 30 minutes."},
-        "storage_side": {"name": "Storage side", "description": "Which side of the receiver stores data. Leave unset for both or a single bed."},
-        "bed_layout": {"name": "Bed layout", "description": "The receiver's single or double bed setting for head angle calibration."},
-        "level": {"name": "Sensitivity", "description": "Choose the anti-snore sensitivity or turn it off."},
-        "head_angle": {"name": "Head angle", "description": "Optional head lift during anti-snore, from 5° to 30°."},
-        "intensity": {"name": "Trigger intensity", "description": "The bed's trigger intensity for the selected sensitivity."},
-        "samples": {"name": "Trigger sample count", "description": "The bed's trigger sample count for the selected sensitivity."},
-        "period": {"name": "Trigger period", "description": "The bed's trigger period setting for the selected sensitivity."},
-        "movement": {"name": "Trigger movement", "description": "The bed's movement setting for the selected sensitivity."},
-        "lift_time": {"name": "Lift time", "description": "Lift time from the bed model's calibration."},
-        "lift_speed": {"name": "Lift speed", "description": "Lift speed from the bed model's calibration."},
-        "down_time": {"name": "Lowering time", "description": "Lowering time from the bed model's calibration."},
-        "down_speed": {"name": "Lowering speed", "description": "Lowering speed from the bed model's calibration."},
-        "magnitude": {"name": "Sensor magnitude", "description": "The two hexadecimal digits from the bed's magnitude calibration."},
-        "queen_parameters": {"name": "Queen bed parameters", "description": "The 16 hexadecimal digits from the Queen leave-bed calibration."},
-        "king_parameters": {"name": "King bed parameters", "description": "The 16 hexadecimal digits from the King leave-bed calibration."}
+        "device_id": {
+          "name": "Bed",
+          "description": "One or more ErgoSportive beds."
+        },
+        "side": {
+          "name": "Side",
+          "description": "Which device in a Home Assistant pair to target."
+        },
+        "operation": {
+          "name": "Operation",
+          "description": "Choose what to configure or read."
+        },
+        "enabled": {
+          "name": "Store sleep data",
+          "description": "The requested sleep data storage state."
+        },
+        "confirmed": {
+          "name": "Confirm calibration",
+          "description": "Confirm before replacing the bed's calibration."
+        },
+        "minutes": {
+          "name": "Flat timer",
+          "description": "Choose 20, 40, 60, 80, 100, 120 or 240 minutes. Zero cancels."
+        },
+        "massage_zone": {
+          "name": "Massage zone",
+          "description": "The zone whose massage timer to set, as a long press on its massage button does. All zones works only on beds whose firmware and control box offer it."
+        },
+        "massage_minutes": {
+          "name": "Massage minutes",
+          "description": "The massage timer, from 1 to 30 minutes."
+        },
+        "storage_side": {
+          "name": "Storage side",
+          "description": "Which side of the receiver stores data. Leave unset for both or a single bed."
+        },
+        "bed_layout": {
+          "name": "Bed layout",
+          "description": "The receiver's single or double bed setting for head angle calibration."
+        },
+        "level": {
+          "name": "Sensitivity",
+          "description": "Choose the anti-snore sensitivity or turn it off."
+        },
+        "head_angle": {
+          "name": "Head angle",
+          "description": "Optional head lift during anti-snore, from 5° to 30°."
+        },
+        "intensity": {
+          "name": "Trigger intensity",
+          "description": "The bed's trigger intensity for the selected sensitivity."
+        },
+        "samples": {
+          "name": "Trigger sample count",
+          "description": "The bed's trigger sample count for the selected sensitivity."
+        },
+        "period": {
+          "name": "Trigger period",
+          "description": "The bed's trigger period setting for the selected sensitivity."
+        },
+        "movement": {
+          "name": "Trigger movement",
+          "description": "The bed's movement setting for the selected sensitivity."
+        },
+        "lift_time": {
+          "name": "Lift time",
+          "description": "Lift time from the bed model's calibration."
+        },
+        "lift_speed": {
+          "name": "Lift speed",
+          "description": "Lift speed from the bed model's calibration."
+        },
+        "down_time": {
+          "name": "Lowering time",
+          "description": "Lowering time from the bed model's calibration."
+        },
+        "down_speed": {
+          "name": "Lowering speed",
+          "description": "Lowering speed from the bed model's calibration."
+        },
+        "magnitude": {
+          "name": "Sensor magnitude",
+          "description": "The two hexadecimal digits from the bed's magnitude calibration."
+        },
+        "queen_parameters": {
+          "name": "Queen bed parameters",
+          "description": "The 16 hexadecimal digits from the Queen leave-bed calibration."
+        },
+        "king_parameters": {
+          "name": "King bed parameters",
+          "description": "The 16 hexadecimal digits from the King leave-bed calibration."
+        }
       }
     },
     "sleep_assist_pro_motion_parameters": {
@@ -19477,6 +19770,27 @@
           "name": "I have checked that the mattress is empty"
         }
       }
+    },
+    "ai_mattress": {
+      "name": "AI MATTRESS controls",
+      "description": "Edit zones, schedules or sleep plans, or recall settings. See Actions and Automations for the settings of each action.",
+      "fields": {
+        "device_id": {
+          "name": "Bed"
+        },
+        "side": {
+          "name": "Side"
+        },
+        "action": {
+          "name": "Action"
+        },
+        "settings": {
+          "name": "Settings"
+        },
+        "confirmed": {
+          "name": "Confirm schedule or plan changes"
+        }
+      }
     }
   },
   "exceptions": {
@@ -22614,6 +22928,42 @@
     },
     "smart_air_bed_gatt": {
       "message": "The selected pump lacks the Bluetooth write and notification characteristics required by Smart Air Bed."
+    },
+    "neuma_receiver": {
+      "message": "Check that the selected Neuma mattress is advertising nearby and offers both firmness and pressure controls."
+    },
+    "neuma_busy": {
+      "message": "Wait for the current firmness adjustment to finish."
+    },
+    "neuma_missing_target": {
+      "message": "Choose a target firmness for this side first."
+    },
+    "neuma_missing_favorite": {
+      "message": "Save a favorite for this side first."
+    },
+    "neuma_pressure": {
+      "message": "The mattress did not return a valid pressure for this side. Refresh pressure and try again."
+    },
+    "neuma_save": {
+      "message": "Refresh pressure and match the target to the measured pressure before saving a favorite."
+    },
+    "ai_mattress_receiver": {
+      "message": "Check the selected name and Bluetooth adapter. A fresh matching advertisement and the mattress control and notification channels are required."
+    },
+    "ai_mattress_layout": {
+      "message": "The pad zone change was interrupted. Refresh settings, then separate the zones again or link them before changing a side."
+    },
+    "ai_mattress_stop_unavailable": {
+      "message": "Home Assistant cancelled pending commands. AI MATTRESS has no Stop command. Movement already sent to the bed may continue."
+    },
+    "ai_mattress_sync": {
+      "message": "Refresh settings and wait for the current schedules from the mattress before making this change."
+    },
+    "ai_mattress_motion": {
+      "message": "Wait for the motor layout and an unlocked child lock report before adjusting this side."
+    },
+    "ai_mattress_fields": {
+      "message": "Check the settings for the selected AI MATTRESS action. Use whole minutes and the fields listed in Actions and Automations."
     }
   },
   "issues": {
@@ -23451,6 +23801,7 @@
         "innova2": "Innova Control app",
         "bedsmart": "BedSmart / X-Series app",
         "bedtech_classic": "Bed Tech app",
+        "doctor_sleep": "DoctorSleep app",
         "jerome2": "Jerome's power base app",
         "jerome_adjustable_base": "Jerome's Adjustable Base app",
         "baseremote": "Base Remote app",
@@ -25161,6 +25512,23 @@
         "medium_firm": "Medium firm",
         "firm": "Firm",
         "extra_firm": "Extra firm"
+      }
+    },
+    "ai_mattress_action": {
+      "options": {
+        "sleep_window": "Sleep window",
+        "firmness": "Firmness",
+        "step_firmness": "Step firmness",
+        "recall_pressure": "Recall pressure",
+        "recall_motor": "Recall motor",
+        "recall_heat": "Recall heat",
+        "heat_schedule": "Heat schedule",
+        "pad_temperature": "Pad temperature",
+        "reserve": "Reserve",
+        "edit_plan": "Edit plan",
+        "toggle_plan": "Toggle plan",
+        "delete_plan": "Delete plan",
+        "upload_curve": "Upload curve"
       }
     }
   }

@@ -65,6 +65,7 @@ from .const import (
     BED_TYPE_ADJUSTABLE_LUMBAR,
     BED_TYPE_AEROFLEX,
     BED_TYPE_AEROFLEX_BED,
+    BED_TYPE_AI_MATTRESS,
     BED_TYPE_AMINACH_CONTROL,
     BED_TYPE_ATLAS_LIFT,
     BED_TYPE_AVANTI_MOTION,
@@ -106,6 +107,7 @@ from .const import (
     BED_TYPE_MORPHEUS,
     BED_TYPE_MPE_V2,
     BED_TYPE_NEOMOTION,
+    BED_TYPE_NEUMA,
     BED_TYPE_OKIN_COWAY,
     BED_TYPE_OKIN_REMOTE_BTS,
     BED_TYPE_OKIN_RF_ECO_BT,
@@ -947,7 +949,7 @@ class CoordinatorConnectionMixin:
         if is_svenson and client.address.casefold() != self.address.casefold():
             raise BedNotConnectedError("svenson_receiver")
         check_cache_features = (
-            self._bed_type == BED_TYPE_SENSAI
+            self._bed_type in (BED_TYPE_AI_MATTRESS, BED_TYPE_SENSAI)
             or is_svenson
             or axisdrive
             or is_okin_key_remote
@@ -959,7 +961,7 @@ class CoordinatorConnectionMixin:
                 BED_TYPE_CHEERS_SMART_BUTLER, BED_TYPE_DEWERT_SMART_REMOTE,
                 BED_TYPE_DUNLOPILLO_OFFLINE, BED_TYPE_EMONS, BED_TYPE_HILDING_ANDERS,
                 BED_TYPE_LOWRIDER, BED_TYPE_LUNA, BED_TYPE_MATTRESS1ST, BED_TYPE_MORPHEUS, BED_TYPE_OKIN_REMOTE_BTS, BED_TYPE_ORTHO_TITAN_10,
-                BED_TYPE_SMARTLIFE, BED_TYPE_SMART_AIR_BED, *PV20_BED_TYPES, BED_TYPE_SOFTIDE_335, BED_TYPE_STAREEP, BED_TYPE_TSI_RFP, BED_TYPE_VISPRING, BED_TYPE_ZINUS,
+                BED_TYPE_SMARTLIFE, BED_TYPE_SMART_AIR_BED, *PV20_BED_TYPES, BED_TYPE_SOFTIDE_335, BED_TYPE_STAREEP, BED_TYPE_TSI_RFP, BED_TYPE_VISPRING, BED_TYPE_NEUMA, BED_TYPE_ZINUS,
             )
         )
         receiver = QUALIFIED_KEESON_RECEIVERS.get(self._bed_type)
@@ -1017,6 +1019,11 @@ class CoordinatorConnectionMixin:
 
             reconnect_client = MoteckTba5BleakClient
             reconnect_kwargs = {"tba5_routing": MoteckTba5Routing(self.hass, self.address, source)}
+        if self._bed_type == BED_TYPE_AI_MATTRESS:
+            from .beds.ai_mattress.transport import MattressBleakClient
+
+            reconnect_client = MattressBleakClient
+            reconnect_kwargs = {"source": source}
         if m_firm_scanner is not None:
             from .beds.m_firm_900 import MFirm900BleakClient, require_m_firm_900_device
 
@@ -1386,6 +1393,22 @@ class CoordinatorConnectionMixin:
                         )
                     else:
                         adapter_result = AdapterSelectionResult(None, None, None, None, [])
+                elif self._bed_type == BED_TYPE_AI_MATTRESS:
+                    await async_import_modules(self.hass, "beds.ai_mattress.transport")
+                    from .beds.ai_mattress.transport import MattressBleakClient
+                    from .beds.ai_mattress.transport import gate_receiver as mattress_gate
+
+                    connection_class = MattressBleakClient
+                    evidence, device = mattress_gate(
+                        self.hass, self._address, self.entry.data.get(CONF_BLE_DEVICE_NAME),
+                        stale_gatt_retry_source or self._preferred_adapter, excluded=exhausted_adapters,
+                    )
+                    adapter_result = AdapterSelectionResult(
+                        device, evidence.source, evidence.rssi, True if device is not None else None,
+                        [evidence.source] if evidence.source is not None else [],
+                    )
+                    if device is None:
+                        self._last_bed_admission_error = BedNotConnectedError("ai_mattress_receiver")
                 elif self._bed_type == BED_TYPE_M_FIRM_900:
                     await async_import_modules(self.hass, "beds.rize_contempo_iii")
                     from .beds.rize_contempo_iii import matches_iflex_name
@@ -1623,7 +1646,7 @@ class CoordinatorConnectionMixin:
 
                 ble_device_callback: Callable[[], BLEDevice] | None = (
                     None
-                    if self._bed_type in (BED_TYPE_M_FIRM_900, BED_TYPE_ADJUSTABLE_LIFT_BED)
+                    if self._bed_type in (BED_TYPE_AI_MATTRESS, BED_TYPE_M_FIRM_900, BED_TYPE_ADJUSTABLE_LIFT_BED)
                     or power_bob_route is not None or softide_335_route is not None or tba5_routing is not None
                     else _get_fresh_device_for_connection
                 )
@@ -1711,7 +1734,7 @@ class CoordinatorConnectionMixin:
                     is_svenson = svenson.is_route(self._bed_type, self._protocol_variant)
                     axisdrive = is_axisdrive(self.entry.data)
                     app_checks_gatt = (
-                        self._bed_type == BED_TYPE_SENSAI or dr_oz or is_svenson or axisdrive or self._protocol_variant == KEESON_VARIANT_SIALIY
+                        self._bed_type in (BED_TYPE_AI_MATTRESS, BED_TYPE_SENSAI) or dr_oz or is_svenson or axisdrive or self._protocol_variant == KEESON_VARIANT_SIALIY
                         or self._bed_type == BED_TYPE_AVOCADO_PLUS
                     )
                     disable_cache = receiver is not None or bed_requires_pairing or app_checks_gatt or self._bed_type in (
@@ -1763,7 +1786,7 @@ class CoordinatorConnectionMixin:
                         *PV20_BED_TYPES,
                         BED_TYPE_TSI_RFP,
                         BED_TYPE_MORPHEUS,
-                        BED_TYPE_VISPRING, BED_TYPE_ZINUS,
+                        BED_TYPE_VISPRING, BED_TYPE_NEUMA, BED_TYPE_ZINUS,
                     )
                     onboarding_deadline = (
                         asyncio.get_running_loop().time() + (
@@ -1785,7 +1808,9 @@ class CoordinatorConnectionMixin:
                         async with asyncio.timeout_at(connection_deadline):
                             connection_client = connection_class
                             connection_kwargs: dict[str, Any] = {}
-                            if softide_335_route is not None:
+                            if self._bed_type == BED_TYPE_AI_MATTRESS:
+                                connection_kwargs["source"] = adapter_result.source
+                            elif softide_335_route is not None:
                                 connection_kwargs["softide_335_route"] = softide_335_route
                             elif lift_bed_route is not None:
                                 connection_kwargs["lift_bed_route"] = lift_bed_route
@@ -1916,7 +1941,7 @@ class CoordinatorConnectionMixin:
                             BED_TYPE_HASTENS, BED_TYPE_HILDING_ANDERS, BED_TYPE_JD_JINGZAO, BED_TYPE_LATTOFLEX,
                             BED_TYPE_LOWRIDER, BED_TYPE_LUNA, *MOTECK_ADAPTER_BED_TYPES, BED_TYPE_MPE_V2, *OKIN_LEGACY_REMOTE_BED_TYPES,
                             BED_TYPE_MORPHEUS, BED_TYPE_OKIN_REMOTE_BTS, BED_TYPE_ORTHO_TITAN_10, BED_TYPE_RIZE_AVIADA,
-                            BED_TYPE_SMARTLIFE, BED_TYPE_SMART_AIR_BED, *PV20_BED_TYPES, BED_TYPE_SOFTIDE_335, BED_TYPE_STAREEP, BED_TYPE_TSI_RFP, BED_TYPE_VISPRING, BED_TYPE_ZINUS,
+                            BED_TYPE_SMARTLIFE, BED_TYPE_SMART_AIR_BED, *PV20_BED_TYPES, BED_TYPE_SOFTIDE_335, BED_TYPE_STAREEP, BED_TYPE_TSI_RFP, BED_TYPE_VISPRING, BED_TYPE_NEUMA, BED_TYPE_ZINUS,
                             *IFLEX_RECEIVER_KEYS,
                             *QUALIFIED_KEESON_RECEIVERS,
                             *OKIN_GATEWAY_APP_TYPES,
@@ -2392,7 +2417,15 @@ class CoordinatorConnectionMixin:
                     continue
 
                 manufacturer_data: dict[int, bytes] | None = None
-                if self._bed_type == BED_TYPE_HARLEQUIN:
+                if self._bed_type == BED_TYPE_AI_MATTRESS:
+                    await async_import_modules(self.hass, "beds.ai_mattress.transport")
+                    from .beds.ai_mattress.transport import fresh_selection
+
+                    advertisement_local_name, manufacturer_data = fresh_selection(
+                        self.hass, self._address, self._client, device.name
+                    )
+                    advertisement_name = advertisement_local_name
+                elif self._bed_type == BED_TYPE_HARLEQUIN:
                     harlequin_advertisement = harlequin_receiver_advertisement(
                         self.hass, self._address, self._protocol_variant,
                     )

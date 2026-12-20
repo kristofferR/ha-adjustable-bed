@@ -3121,6 +3121,27 @@
  "button:nerum_light": {
   "card_section": "lighting"
  },
+ "button:neuma_left_apply": {
+  "card_section": "utility"
+ },
+ "button:neuma_left_recall": {
+  "card_section": "utility"
+ },
+ "button:neuma_left_save": {
+  "card_section": "utility"
+ },
+ "button:neuma_refresh": {
+  "card_section": "hidden"
+ },
+ "button:neuma_right_apply": {
+  "card_section": "utility"
+ },
+ "button:neuma_right_recall": {
+  "card_section": "utility"
+ },
+ "button:neuma_right_save": {
+  "card_section": "utility"
+ },
  "button:octo_all_down": {
   "card_section": "utility"
  },
@@ -6400,6 +6421,9 @@
   "card_section": "motors",
   "card_motor": "back"
  },
+ "number:mattress_left_flat_timer": {
+  "card_section": "utility"
+ },
  "number:maxprime_lamp_seconds": {
   "card_section": "lighting"
  },
@@ -6520,6 +6544,12 @@
  },
  "number:neomotion_split_right_massage_intensity": {
   "card_section": "massage"
+ },
+ "number:neuma_left_target": {
+  "card_section": "firmness"
+ },
+ "number:neuma_right_target": {
+  "card_section": "firmness"
  },
  "number:octo_light_duration": {
   "card_section": "hidden"
@@ -8709,6 +8739,36 @@
  "sensor:massage_timer_mode": {
   "card_section": "hidden"
  },
+ "sensor:mattress_left_1_schedule": {
+  "card_section": "hidden"
+ },
+ "sensor:mattress_left_2_schedule": {
+  "card_section": "hidden"
+ },
+ "sensor:mattress_left_air_remaining": {
+  "card_section": "hidden"
+ },
+ "sensor:mattress_left_flat_remaining": {
+  "card_section": "hidden"
+ },
+ "sensor:mattress_quality": {
+  "card_section": "hidden"
+ },
+ "sensor:mattress_restore_result": {
+  "card_section": "hidden"
+ },
+ "sensor:mattress_right_1_schedule": {
+  "card_section": "hidden"
+ },
+ "sensor:mattress_right_2_schedule": {
+  "card_section": "hidden"
+ },
+ "sensor:mattress_right_air_remaining": {
+  "card_section": "hidden"
+ },
+ "sensor:mattress_update": {
+  "card_section": "hidden"
+ },
  "sensor:mattresspoint_alarm_time": {
   "card_section": "utility"
  },
@@ -8861,6 +8921,24 @@
  },
  "sensor:nerum_wave": {
   "card_section": "hidden"
+ },
+ "sensor:neuma_left_adjustment": {
+  "card_section": "firmness"
+ },
+ "sensor:neuma_left_favorite": {
+  "card_section": "firmness"
+ },
+ "sensor:neuma_left_pressure": {
+  "card_section": "firmness"
+ },
+ "sensor:neuma_right_adjustment": {
+  "card_section": "firmness"
+ },
+ "sensor:neuma_right_favorite": {
+  "card_section": "firmness"
+ },
+ "sensor:neuma_right_pressure": {
+  "card_section": "firmness"
  },
  "sensor:nordic_ergo_alarm_confirmation": {
   "card_section": "hidden"

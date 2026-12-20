@@ -137,6 +137,14 @@ def test_selection_and_rejection_cannot_follow_a_label() -> None:
     assert build(replace(_route(_IDEAL), bed_type="richmat_revive")) is None
     assert build(replace(_route(_REVIVE), layout={"services": {_N1: [_TX]}})) is None
     assert build(replace(_route(_SPLIT[1]), variant="model_garm")) is None
+    doctor = _route("doctor_sleep:model_3i")
+    assert build(doctor) is not None
+    assert build(replace(doctor, variant="model_qrrm")) is None
+    callback = _route("doctor_sleep:callback")
+    assert build(callback) is not None
+    # A legacy 7irm must not receive startup replies that switch it to callback controls.
+    assert build(replace(callback, receiver_options={})) is None
+    assert build(replace(doctor, layout={"services": {_N1: [_TX]}})) is None
     # The 3i name alone does not grant Thomas's VER2 angle parser to other apps.
     thomas = _route("richmat_thomas:model_3i")
     for sid in ("richmat_idealbed:model_3i", "richmat_mlily_supreme:advanced"):
@@ -165,7 +173,7 @@ def test_endpoints_modes_renewal_and_stop(snapshot: dict, instant: int) -> None:
         info = case["info"]
         app = info["bed_type"]
         tx, rx = (_W1, _R1) if sid == _IDEAL else (_TX, _RX)
-        response = app in ("richmat_mlily_supreme", "richmat_nisco") or sid in (
+        response = app in ("richmat_mlily_supreme", "richmat_nisco", "doctor_sleep") or sid in (
             _IDEAL,
             "richmat_idealbed:model_3i:props_write",
         )
@@ -198,8 +206,8 @@ def test_endpoints_modes_renewal_and_stop(snapshot: dict, instant: int) -> None:
             key, end = "6e01022495", "6e01026edf"
         elif (
             sid in (_REVIVE, _IDEAL, _NISCO)
-            or model in ("model_2i", "model_4i", "model_4i_2", "model_7irm")
-            or sid == "richmat_thomas:model_3i"
+            or model in ("model_2i", "model_4i", "model_4i_2")
+            or sid in ("richmat_thomas:model_3i", "richmat_thomas:model_7irm")
         ):
             key, end = "6e01002594", _END
         else:
@@ -212,7 +220,10 @@ def test_endpoints_modes_renewal_and_stop(snapshot: dict, instant: int) -> None:
             tick = 150 if sid in _FIXED else 100
             motion = [(ms, key) for ms in range(0, deadline, tick)]
             release = deadline + (0 if sid in _FIXED else 120)
-            if sid == "richmat_thomas:model_zqrm" and ending == "expire":
+            if (
+                sid in ("richmat_thomas:model_zqrm", "doctor_sleep", "doctor_sleep:callback")
+                and ending == "expire"
+            ):
                 # One submission precedes cancellation in the same rounded ms.
                 motion.append((2000, key))
                 release += 7
@@ -221,6 +232,43 @@ def test_endpoints_modes_renewal_and_stop(snapshot: dict, instant: int) -> None:
                 cleanup.append((release + 7, end))  # Explicit STOP after the gesture's own END.
             assert row["before_release"] == len(motion)
             assert _writes(trace, name) == motion + cleanup, sid
+
+
+def test_doctor_sleep_3i_countdown(snapshot: dict, instant: int) -> None:
+    _, trace = _run(snapshot, "doctor_sleep:model_3i", instant)
+    countdown = ("6e050a007d", "6e053600a9")[instant]
+    assert _writes(trace, "alarm:enable") == [(0, countdown), (307, "6e06012ea3")]
+    assert _feedback(trace, "alarm:enable", "6e06012ea3", "6e07010177")["richmat_mh_alarm"] == "set"
+    assert _writes(trace, "alarm:disable") == [(0, "6e05000073"), (307, "6e06000074")]
+    assert (
+        _feedback(trace, "alarm:disable", "6e06000074", "6e07010278")["richmat_mh_alarm"]
+        == "cancelled"
+    )
+
+
+def test_doctor_sleep_3i_rejects_second_memory_alarm(snapshot: dict) -> None:
+    bed = _connected(snapshot, "doctor_sleep:model_3i")
+    notify = Mock()
+    bed.respond("write", _TX, bytes.fromhex("6e050a007d"), 6000, notify)
+    with pytest.raises(ValueError, match="unexpected 3i write"):
+        bed.respond("write", _TX, bytes.fromhex("6e06012fa4"), 6307, notify)
+    notify.assert_not_called()
+
+
+def test_doctor_sleep_o2rm_combined_motion(snapshot: dict, instant: int) -> None:
+    _, trace = _run(snapshot, "doctor_sleep:model_o2rm", instant)
+    for direction, frame in (("open", "6e01002998"), ("close", "6e01002a99")):
+        assert _writes(trace, f"cover:head_feet_{direction}") == [
+            *((ms, frame) for ms in range(0, 1000, 100)),
+            (1120, _END),
+        ]
+        assert _writes(trace, f"stop:head_feet_{direction}") == [
+            (0, frame),
+            (100, frame),
+            (200, frame),
+            (420, _END),
+            (427, _END),
+        ]
 
 
 def test_revive_name_and_idealbed_picker_mount_typed_pages(snapshot: dict, instant: int) -> None:

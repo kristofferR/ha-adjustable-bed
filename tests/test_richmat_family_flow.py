@@ -58,6 +58,7 @@ APPS = [
     "nisco",
     "mlily_supreme",
     "bedtech_classic",
+    "doctor_sleep",
     "avocadoecobase",
     "coastersleep",
     "fortywinks",
