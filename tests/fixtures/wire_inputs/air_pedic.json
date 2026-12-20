@@ -208,6 +208,25 @@
     }
   },
   "scenarios": {
+    "air_pedic": {
+      "bed_type": "air_pedic",
+      "protocol_variant": "anm",
+      "entry_data": {
+        "has_massage": false,
+        "motor_count": 2
+      },
+      "factory_kwargs": {
+        "device_name": "ANM-01"
+      },
+      "receiver_options": {
+        "ports": 2
+      },
+      "layout_id": "air_pedic:anm2",
+      "property_target": "0000ffe9-0000-1000-8000-00805f9b34fb",
+      "properties": [
+        "write-without-response"
+      ]
+    },
     "air_pedic:anm2": {
       "bed_type": "air_pedic",
       "protocol_variant": "anm",

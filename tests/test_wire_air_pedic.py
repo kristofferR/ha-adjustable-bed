@@ -6,6 +6,21 @@ from scripts import wire_contract, wire_store
 
 
 @pytest.mark.parametrize("instant", [0, 1])
+def test_two_port_pump_selects_the_advertised_write_mode(instant):
+    snapshot = wire_store.load(family="air_pedic")
+
+    def writes(sid, response):
+        case = snapshot["scenarios"][sid]
+        wire_store.require_full(case)
+        trace = wire_contract.timeline(case, snapshot["chars"], instant)
+        frames = [op for op in trace.operations if isinstance(op.kind, bool)]
+        assert frames and all(op.kind is response for op in frames)
+        return [(op.command, op.at_ms, op.characteristic, op.payload) for op in frames]
+
+    assert writes("air_pedic", False) == writes("air_pedic:anm2", True)
+
+
+@pytest.mark.parametrize("instant", [0, 1])
 @pytest.mark.parametrize("variant", ["anm2", "anm4", "ras", "reverie", "rev", "rev_lumbar"])
 def test_air_pedic_replay(instant, variant):
     snapshot = wire_store.load(family="air_pedic")

@@ -6,6 +6,7 @@ from unittest.mock import AsyncMock, MagicMock, patch
 import pytest
 from homeassistant.exceptions import ServiceValidationError
 
+from custom_components.adjustable_bed import command_scheduler
 from custom_components.adjustable_bed.beds.air_pedic.services import register_services
 from custom_components.adjustable_bed.codec import air_pedic as wire
 from custom_components.adjustable_bed.config_flow import AdjustableBedConfigFlow
@@ -13,8 +14,9 @@ from custom_components.adjustable_bed.const import DOMAIN
 from custom_components.adjustable_bed.controller_factory import create_controller
 from custom_components.adjustable_bed.detection import detect_bed_type_detailed
 from custom_components.adjustable_bed.pairing import build_pair_entry_data
-from custom_components.adjustable_bed.profiles.air_pedic import BASES, PROFILES, route
+from custom_components.adjustable_bed.profiles.air_pedic import BASES, PROFILES, base_frame, route
 from scripts import wire_inputs, wire_snapshot
+from tests.state_helpers import massage_levels
 from tests.test_detection import _make_service_info
 from tests.test_personal_comfort import make
 
@@ -116,6 +118,75 @@ async def test_stop_settles_only_on_original_link(hass, clock, replacement):
     ] == [("db801020", b"\x01"), *([] if replacement else [("db801020", b"\x00")])]
     if replacement:
         c.client.write_gatt_char.assert_not_called()
+
+
+async def full_body(ctrl, step):
+    button = next(b for b in ctrl.controller_button_specs if b.key == f"air_pedic_full_{step}")
+    await button.press_fn(ctrl)
+
+
+@pytest.mark.parametrize("variant", sorted(BASES))
+@pytest.mark.parametrize(("step", "level"), [(1, 2), (2, 5), (3, 8), (4, 10)])
+async def test_full_body_sets_both_zones_for_the_next_adjustment(hass, clock, variant, step, level):
+    ctrl, c = await receiver(hass, variant)
+    await full_body(ctrl, step)
+    assert massage_levels(c.controller_state, "head", "foot") == {"head": level, "foot": level}
+    await ctrl.massage_head_up()
+    await ctrl.massage_foot_down()
+    assert [
+        (call.args[0].uuid, call.args[1]) for call in c.client.write_gatt_char.await_args_list
+    ] == [
+        base_frame(ctrl.profile, f"full_{step}"),
+        base_frame(ctrl.profile, "massage_head", min(level + 1, 10)),
+        base_frame(ctrl.profile, "massage_foot", level - 1),
+    ]
+
+
+async def test_failed_full_body_write_keeps_independent_levels(hass, clock):
+    ctrl, c = await receiver(hass, "rev")
+    await ctrl.set_massage_intensity("head", 3)
+    await ctrl.set_massage_intensity("foot", 8)
+    c.client.write_gatt_char.side_effect = RuntimeError("refused")
+    with pytest.raises(RuntimeError, match="refused"):
+        await full_body(ctrl, 4)
+    c.client.write_gatt_char.side_effect = None
+    assert massage_levels(c.controller_state, "head", "foot") == {"head": 3, "foot": 8}
+    await ctrl.massage_head_up()
+    await ctrl.massage_foot_down()
+    assert massage_levels(c.controller_state, "head", "foot") == {"head": 4, "foot": 7}
+
+
+@pytest.mark.parametrize("disconnect", [False, True])
+async def test_interruption_after_full_body_delivery_retains_levels(hass, clock, disconnect):
+    ctrl, c = await receiver(hass, "rev")
+
+    async def interrupt(_char, _frame, **_kwargs):
+        if disconnect:
+            c.client.is_connected = False
+        else:
+            c.cancel_command.set()
+
+    c.client.write_gatt_char.side_effect = interrupt
+    context = command_scheduler.CommandContext(
+        scheduler_token=object(),
+        cancel_event=c.cancel_command,
+        admitted_stop_epoch=0,
+        intent_id="air-pedic",
+        kind=command_scheduler.CommandKind.COMMAND,
+        group_id=None,
+        resources=frozenset(),
+    )
+    with (
+        command_scheduler._CURRENT_COMMAND_CONTEXT.set(context),
+        pytest.raises(ConnectionError if disconnect else asyncio.CancelledError),
+    ):
+        await full_body(ctrl, 4)
+    assert massage_levels(c.controller_state, "head", "foot") == {"head": 10, "foot": 10}
+    new_ctrl, new_c = await receiver(hass, "rev")
+    await new_ctrl.massage_head_down()
+    assert new_c.client.write_gatt_char.await_args.args[1] == bytes([90])
+    await new_ctrl.massage_foot_down()
+    assert new_c.client.write_gatt_char.await_args.args[1] == bytes([90])
 
 
 async def test_silent_test_releases_without_reversing(hass, clock):

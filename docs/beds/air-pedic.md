@@ -235,7 +235,8 @@ response and releases. **Wake up (raise head)** runs the head-raise sequence
 immediately. Schedule that button in an automation.
 
 Set head and foot massage independently from 0 to 10. Increasing from zero
-starts at 5. Full body buttons select 20%, 50%, 80% or 100%. Massage off
+starts at 5. The full body buttons set both zones to 20%, 50%, 80% or 100%.
+The next adjustment starts from that level in the selected zone. Massage off
 stops both zones. Light and massage levels are commanded values.
 
 #### Timing

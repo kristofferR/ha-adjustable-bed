@@ -3,12 +3,14 @@
 from __future__ import annotations
 
 import asyncio
-from collections.abc import Callable
+from collections.abc import Callable, Generator
+from contextlib import contextmanager
 from functools import partial
 from typing import TYPE_CHECKING, Final
 
 from ...app_session import app_session
 from ...card import memory_card
+from ...command_scheduler import Delivery, delivered
 from ...errors import invalid
 from ...profiles.air_pedic import BASES, PROFILES, Profile, base_frame, route
 from ...state_keys import UNDER_BED_LIGHTS_ON, massage_intensity
@@ -29,6 +31,7 @@ from .session import Session
 if TYPE_CHECKING:
     from ...coordinator import AdjustableBedCoordinator
 
+_FULL_LEVELS: Final = (2, 5, 8, 10)
 _STEPS: Final = tuple(
     f"massage_{zone}_{direction}" for zone in ("head", "foot") for direction in ("up", "down")
 )
@@ -36,7 +39,7 @@ _STEPS: Final = tuple(
 
 async def _full(controller: BedController, *, step: int) -> None:
     base = require_controller(controller, Base)
-    await base.action(base.capture(), f"full_{step}")
+    await base.set_full_body(step)
 
 
 class Base(Session):
@@ -380,10 +383,29 @@ class Base(Session):
     def massage_intensity_zones(self) -> list[str]:
         return ["head", "foot"]
 
+    @contextmanager
+    def _massage_state(self, level: int, zones: tuple[str, ...]) -> Generator[None]:
+        def remember(result: Delivery) -> None:
+            if result is Delivery.SENT:
+                for zone in zones:
+                    self._levels[zone] = level
+
+        updates = [massage_intensity(zone)(level) for zone in zones]
+        with self.sent_state(*updates), delivered(remember):
+            yield
+
+    async def _massage(self, owner: Owner, action: str, level: int, *zones: str) -> None:
+        await self.transmit(
+            owner,
+            *base_frame(self.profile, action, level),
+            delivery=self._massage_state(level, zones),
+        )
+
+    async def set_full_body(self, step: int) -> None:
+        await self._massage(self.capture(), f"full_{step}", _FULL_LEVELS[step - 1], "head", "foot")
+
     async def massage_off(self) -> None:
-        with self.sent_state(massage_intensity("head")(0), massage_intensity("foot")(0)):
-            await self.action(self.capture(), "massage_off")
-        self._levels.update(head=0, foot=0)
+        await self._massage(self.capture(), "massage_off", 0, "head", "foot")
 
     async def set_massage_intensity(self, zone: str, level: int) -> None:
         await self._level(self.capture(), zone, level)
@@ -393,9 +415,7 @@ class Base(Session):
             raise invalid(
                 "action_rejected", reason="Choose head or foot massage and a level from 0 to 10"
             )
-        with self.sent_state(massage_intensity(zone)(level)):
-            await self.action(owner, f"massage_{zone}", level)
-        self._levels[zone] = level
+        await self._massage(owner, f"massage_{zone}", level, zone)
 
     async def _step(self, owner: Owner, zone: str, up: bool) -> None:
         old = self._levels[zone]
@@ -459,10 +479,10 @@ class Base(Session):
             *(
                 massage_button(
                     f"air_pedic_full_{step}",
-                    f"Full body massage {percent}%",
+                    f"Full body massage {level * 10}%",
                     partial(_full, step=step),
                 )
-                for step, percent in enumerate((20, 50, 80, 100), 1)
+                for step, level in enumerate(_FULL_LEVELS, 1)
             ),
         )
 

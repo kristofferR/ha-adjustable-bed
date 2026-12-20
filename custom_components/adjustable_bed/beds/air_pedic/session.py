@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 from collections.abc import Callable
+from contextlib import AbstractContextManager, nullcontext
 from typing import TYPE_CHECKING
 
 from ...errors import invalid
@@ -52,27 +53,30 @@ class Session(ProfileExecution[Profile], PersonalComfortSession):
         command: bool = True,
         on_submit: Callable[[], None] | None = None,
         command_factory: Callable[[], bytes] | None = None,
+        delivery: AbstractContextManager[None] | None = None,
     ) -> bool:
         self.check_owner(owner, cleanup=cleanup)
         char = self.role(owner, uuid)
         response = "write-without-response" not in char.properties
-        await self._write_gatt_with_retry(
-            uuid,
-            packet,
-            response=response,
-            expected_client=owner.client,
-            characteristic=char,
-            cancel_event=asyncio.Event() if cleanup else owner.cancel,
-            before_write=lambda: self.check_owner(owner, cleanup=cleanup),
-            repeat_count=count,
-            repeat_delay_ms=interval,
-            wall_clock_pacing=True,
-            settle_write=True,
-            track_command_write=command,
-            write_timeout=5,
-            on_submit=on_submit,
-            command_factory=command_factory,
-        )
+        # Settle the write before a dropped link can fail the ownership check.
+        with delivery if delivery is not None else nullcontext():
+            await self._write_gatt_with_retry(
+                uuid,
+                packet,
+                response=response,
+                expected_client=owner.client,
+                characteristic=char,
+                cancel_event=asyncio.Event() if cleanup else owner.cancel,
+                before_write=lambda: self.check_owner(owner, cleanup=cleanup),
+                repeat_count=count,
+                repeat_delay_ms=interval,
+                wall_clock_pacing=True,
+                settle_write=True,
+                track_command_write=command,
+                write_timeout=5,
+                on_submit=on_submit,
+                command_factory=command_factory,
+            )
         self.check_owner(owner, cleanup=cleanup)
         return response
 
