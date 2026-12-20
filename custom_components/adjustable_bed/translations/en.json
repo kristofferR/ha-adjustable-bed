@@ -9740,6 +9740,21 @@
       },
       "mattress_reservation": {
         "name": "Anti-mite schedule"
+      },
+      "smart_air_pressure": {
+        "name": "Current pressure"
+      },
+      "smart_air_memory": {
+        "name": "Saved pressure"
+      },
+      "smart_air_activity": {
+        "name": "Pump activity",
+        "state": {
+          "idle": "Idle",
+          "inflating": "Inflating",
+          "deflating": "Deflating",
+          "adjusting": "Adjusting"
+        }
       }
     },
     "light": {
@@ -12099,6 +12114,9 @@
       },
       "mattress_electric": {
         "name": "Electric level"
+      },
+      "smart_air_level": {
+        "name": "Target pressure"
       }
     },
     "select": {
@@ -13928,6 +13946,21 @@
           "off": "Off",
           "four_hours": "Four hours",
           "two_hours": "Two hours"
+        }
+      },
+      "smart_air_side": {
+        "name": "Mattress side",
+        "state": {
+          "left": "Left",
+          "right": "Right"
+        }
+      },
+      "smart_air_zone": {
+        "name": "Pressure zone",
+        "state": {
+          "zone_1": "Zone 1",
+          "zone_2": "Zone 2",
+          "zone_3": "Zone 3"
         }
       }
     },
@@ -22631,6 +22664,12 @@
     },
     "ai_mattress_fields": {
       "message": "Check the settings for the selected AI MATTRESS action. Use whole minutes and the fields listed in Actions and Automations."
+    },
+    "smart_air_bed_receiver": {
+      "message": "Choose the matching Smart Air Bed model and move the Bluetooth adapter closer to the pump."
+    },
+    "smart_air_bed_gatt": {
+      "message": "The selected pump lacks the Bluetooth write and notification characteristics required by Smart Air Bed."
     }
   },
   "issues": {
