@@ -20,6 +20,15 @@ vendor. Bed types that send identical bytes stay separate bed types so existing
 entries keep their identities; the wire snapshot (`tests/test_wire_snapshot.py`)
 captures every route's writes and shows the equality.
 
+[Air-Pedic](../beds/air-pedic.md) shares the Personal Comfort ANM envelope
+and REV characteristic writer and uses the Reverie XOR encoder. Its own
+mattress codec is needed for two-port direction and byte placement and for
+RAS targets with separate middle and shared end levels. Personal Comfort's
+ANM V3 uses the four-port layout, its RA target uses a different scale and
+fixed trailing bytes, and Instant Comfort's text commands do not match.
+The Air-Pedic profile supplies its own base commands, including four memory
+slots, the light key and zone intensity scaling.
+
 Bryte Balance uses a separate codec. Its channel request, operation query
 and reachability query fail byte comparison with Active Sleep's length and
 XOR, AI Bed Adaptive's encrypted CRC format and SleepIQ's weighted checksum.

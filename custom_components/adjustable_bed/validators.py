@@ -140,6 +140,7 @@ from .const import (
     ZSERIES_VARIANTS,
 )
 from .profiles.ai_bed import ROUTE_CHOICES as AI_BED_VARIANTS
+from .profiles.air_pedic import ROUTES as AIR_PEDIC_ROUTES
 from .profiles.ambient import LAYOUTS as AMBIENT_LAYOUTS
 from .profiles.askona import MODEL_CHOICES as ASKONA_MODELS
 from .profiles.banville import CHOICES as BANVILLE_VARIANTS
@@ -339,6 +340,7 @@ VARIANTS_BY_BED_TYPE: dict[str, dict[str, str]] = {
     "super_colchones": SUPER_COLCHONES_VARIANTS,
     "myisense": MYISENSE_LAYOUTS,
     "personal_comfort": PERSONAL_COMFORT_ROUTES,
+    "air_pedic": AIR_PEDIC_ROUTES,
     "instant_comfort": INSTANT_COMFORT_ROUTES,
     "mlily_remote": MLILY_REMOTE_PROFILES,
     "mlily0": MLILY0_PROFILES,

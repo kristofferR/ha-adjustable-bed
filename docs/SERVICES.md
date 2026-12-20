@@ -28,6 +28,7 @@ For named raise/lower/stop voice commands and Apple Home controls, see
 | [`hold_control`](#hold_control) | Hold control | Holds one of the bed's controls for a set time, then releases it as the remote does. Every bed is checked before any moves; a control the bed does not have is refused with the list of controls it has. |
 | [`l2motion`](#l2motion) | L2 Motion: settings | Sets the light color of an L2 Motion bed, or switches its two bases between wired and wireless sync. |
 | [`instant_comfort_firmness`](#instant_comfort_firmness) | Instant Comfort: set firmness | Sets the main or lumbar firmness for one sleeper of an Instant Comfort air unit. |
+| [`air_pedic_firmness`](#air_pedic_firmness) | Air-Pedic firmness | Sets one or both firmness zones for one sleeper. |
 | [`personal_comfort_sequence`](#personal_comfort_sequence) | Personal Comfort / Instant Comfort: run sequence | Runs a full body massage, or moves one base of a pair to a preset while the other base lowers its feet for 30 seconds. |
 | [`sleepfunction_settings`](#sleepfunction_settings) | SleepFunction: set fan and aroma | Sets the head fan, foot fan or aroma of a SleepFunction bed. |
 | [`name_memory`](#name_memory) | Name a favorite | Saves the favorite label locally for apps that support editable favorites. |
@@ -881,6 +882,21 @@ action response to read `verdicts`, keyed by check. Each entry includes
 `result`, `reason`, and `presence`. Missing or incomplete feedback can return
 `untested` or `needsManual`. A receiver that reports the requested accessory
 as absent returns `notEquipped`.
+
+## Air-Pedic
+
+<a id="air_pedic_firmness"></a>
+**`air_pedic_firmness`** sets one sleeper's firmness in one adjustment.
+Supply at least one zone. The mattress is read first to preserve an omitted zone.
+
+| Field | Name | Meaning |
+|-------|------|---------|
+| `sleeper` | Sleeper | `left` or `right` viewed from the foot of the bed. |
+| `middle` | Middle firmness | A whole number from 10 to 50 for ANM or 10 to 99 for RAS. |
+| `head_foot` | Head and foot firmness | The same range, applied to both ends. Omit on two-port ANM. |
+
+Use [Stop](#movement-and-memory) to interrupt an adjustment. On RAS this stops the
+whole pump. See the [Air-Pedic guide](beds/air-pedic.md).
 
 ## AR Connect
 Choose the native-bed or independent headboard route in setup. These actions

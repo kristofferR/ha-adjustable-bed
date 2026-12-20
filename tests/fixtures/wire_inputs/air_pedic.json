@@ -1,0 +1,284 @@
+{
+  "layouts": {
+    "air_pedic:anm2": {
+      "services": {
+        "0000ffe0-0000-1000-8000-00805f9b34fb": [
+          "0000ffe4-0000-1000-8000-00805f9b34fb"
+        ],
+        "0000ffe5-0000-1000-8000-00805f9b34fb": [
+          "0000ffe9-0000-1000-8000-00805f9b34fb"
+        ]
+      },
+      "properties": {
+        "0000ffe4-0000-1000-8000-00805f9b34fb": [
+          "notify"
+        ],
+        "0000ffe9-0000-1000-8000-00805f9b34fb": [
+          "write",
+          "notify"
+        ]
+      }
+    },
+    "air_pedic:anm4": {
+      "services": {
+        "0000ffe0-0000-1000-8000-00805f9b34fb": [
+          "0000ffe4-0000-1000-8000-00805f9b34fb"
+        ],
+        "0000ffe5-0000-1000-8000-00805f9b34fb": [
+          "0000ffe9-0000-1000-8000-00805f9b34fb"
+        ]
+      },
+      "properties": {
+        "0000ffe4-0000-1000-8000-00805f9b34fb": [
+          "notify"
+        ],
+        "0000ffe9-0000-1000-8000-00805f9b34fb": [
+          "write",
+          "notify"
+        ]
+      }
+    },
+    "air_pedic:ras": {
+      "services": {
+        "57e34968-7076-417f-b645-4789bd9e02df": [
+          "a3cded49-47e6-4d77-8e10-3e2c5d6602df",
+          "0638f1b8-f242-4c47-b5b1-a07623cc02df",
+          "084103c2-3350-4fec-9900-84e468c702df",
+          "95ae8e50-29af-47bc-aa34-55daac0202df",
+          "ace41e3d-1e48-4fac-bcae-43d7e7d202df",
+          "ff8b5e76-a610-4ccd-9e7e-354f72c902df"
+        ]
+      },
+      "properties": {
+        "a3cded49-47e6-4d77-8e10-3e2c5d6602df": [
+          "read",
+          "notify"
+        ],
+        "0638f1b8-f242-4c47-b5b1-a07623cc02df": [
+          "read",
+          "notify"
+        ],
+        "084103c2-3350-4fec-9900-84e468c702df": [
+          "read",
+          "notify"
+        ],
+        "95ae8e50-29af-47bc-aa34-55daac0202df": [
+          "write"
+        ],
+        "ace41e3d-1e48-4fac-bcae-43d7e7d202df": [
+          "write"
+        ],
+        "ff8b5e76-a610-4ccd-9e7e-354f72c902df": [
+          "write"
+        ]
+      }
+    },
+    "air_pedic:reverie": {
+      "services": {
+        "1b1d9641-b942-4da8-89cc-98e6a58fbd93": [
+          "6af87926-dc79-412e-a3e0-5f85c2d55de2"
+        ]
+      },
+      "properties": {
+        "6af87926-dc79-412e-a3e0-5f85c2d55de2": [
+          "write",
+          "notify"
+        ]
+      }
+    },
+    "air_pedic:rev": {
+      "services": {
+        "db801000-f324-29c3-38d1-85c0c2e86885": [
+          "db801020-f324-29c3-38d1-85c0c2e86885",
+          "db801021-f324-29c3-38d1-85c0c2e86885",
+          "db801022-f324-29c3-38d1-85c0c2e86885",
+          "db801040-f324-29c3-38d1-85c0c2e86885",
+          "db801041-f324-29c3-38d1-85c0c2e86885",
+          "db801042-f324-29c3-38d1-85c0c2e86885",
+          "db801043-f324-29c3-38d1-85c0c2e86885",
+          "db801060-f324-29c3-38d1-85c0c2e86885",
+          "db801061-f324-29c3-38d1-85c0c2e86885",
+          "db801080-f324-29c3-38d1-85c0c2e86885",
+          "db8010a0-f324-29c3-38d1-85c0c2e86885",
+          "db8010d0-f324-29c3-38d1-85c0c2e86885",
+          "db8010e0-f324-29c3-38d1-85c0c2e86885"
+        ]
+      },
+      "properties": {
+        "db801020-f324-29c3-38d1-85c0c2e86885": [
+          "write-without-response"
+        ],
+        "db801021-f324-29c3-38d1-85c0c2e86885": [
+          "write-without-response"
+        ],
+        "db801022-f324-29c3-38d1-85c0c2e86885": [
+          "write-without-response"
+        ],
+        "db801040-f324-29c3-38d1-85c0c2e86885": [
+          "notify"
+        ],
+        "db801041-f324-29c3-38d1-85c0c2e86885": [
+          "notify"
+        ],
+        "db801042-f324-29c3-38d1-85c0c2e86885": [
+          "notify"
+        ],
+        "db801043-f324-29c3-38d1-85c0c2e86885": [
+          "notify"
+        ],
+        "db801060-f324-29c3-38d1-85c0c2e86885": [
+          "write-without-response"
+        ],
+        "db801061-f324-29c3-38d1-85c0c2e86885": [
+          "write-without-response"
+        ],
+        "db801080-f324-29c3-38d1-85c0c2e86885": [
+          "write-without-response"
+        ],
+        "db8010a0-f324-29c3-38d1-85c0c2e86885": [
+          "write-without-response"
+        ],
+        "db8010d0-f324-29c3-38d1-85c0c2e86885": [
+          "write-without-response"
+        ],
+        "db8010e0-f324-29c3-38d1-85c0c2e86885": [
+          "notify"
+        ]
+      }
+    },
+    "air_pedic:rev_lumbar": {
+      "services": {
+        "db801000-f324-29c3-38d1-85c0c2e86885": [
+          "db801020-f324-29c3-38d1-85c0c2e86885",
+          "db801021-f324-29c3-38d1-85c0c2e86885",
+          "db801022-f324-29c3-38d1-85c0c2e86885",
+          "db801040-f324-29c3-38d1-85c0c2e86885",
+          "db801041-f324-29c3-38d1-85c0c2e86885",
+          "db801042-f324-29c3-38d1-85c0c2e86885",
+          "db801043-f324-29c3-38d1-85c0c2e86885",
+          "db801060-f324-29c3-38d1-85c0c2e86885",
+          "db801061-f324-29c3-38d1-85c0c2e86885",
+          "db801080-f324-29c3-38d1-85c0c2e86885",
+          "db8010a0-f324-29c3-38d1-85c0c2e86885",
+          "db8010d0-f324-29c3-38d1-85c0c2e86885",
+          "db8010e0-f324-29c3-38d1-85c0c2e86885"
+        ]
+      },
+      "properties": {
+        "db801020-f324-29c3-38d1-85c0c2e86885": [
+          "write-without-response"
+        ],
+        "db801021-f324-29c3-38d1-85c0c2e86885": [
+          "write-without-response"
+        ],
+        "db801022-f324-29c3-38d1-85c0c2e86885": [
+          "write-without-response"
+        ],
+        "db801040-f324-29c3-38d1-85c0c2e86885": [
+          "notify"
+        ],
+        "db801041-f324-29c3-38d1-85c0c2e86885": [
+          "notify"
+        ],
+        "db801042-f324-29c3-38d1-85c0c2e86885": [
+          "notify"
+        ],
+        "db801043-f324-29c3-38d1-85c0c2e86885": [
+          "notify"
+        ],
+        "db801060-f324-29c3-38d1-85c0c2e86885": [
+          "write-without-response"
+        ],
+        "db801061-f324-29c3-38d1-85c0c2e86885": [
+          "write-without-response"
+        ],
+        "db801080-f324-29c3-38d1-85c0c2e86885": [
+          "write-without-response"
+        ],
+        "db8010a0-f324-29c3-38d1-85c0c2e86885": [
+          "write-without-response"
+        ],
+        "db8010d0-f324-29c3-38d1-85c0c2e86885": [
+          "write-without-response"
+        ],
+        "db8010e0-f324-29c3-38d1-85c0c2e86885": [
+          "notify"
+        ]
+      }
+    }
+  },
+  "scenarios": {
+    "air_pedic:anm2": {
+      "bed_type": "air_pedic",
+      "protocol_variant": "anm",
+      "entry_data": {
+        "has_massage": false,
+        "motor_count": 2
+      },
+      "factory_kwargs": {
+        "device_name": "ANM-01"
+      },
+      "receiver_options": {
+        "ports": 2
+      }
+    },
+    "air_pedic:anm4": {
+      "bed_type": "air_pedic",
+      "protocol_variant": "anm",
+      "entry_data": {
+        "has_massage": false,
+        "motor_count": 2
+      },
+      "factory_kwargs": {
+        "device_name": "ANM-01"
+      },
+      "receiver_options": {
+        "ports": 4
+      }
+    },
+    "air_pedic:ras": {
+      "bed_type": "air_pedic",
+      "protocol_variant": "ras",
+      "entry_data": {
+        "has_massage": false,
+        "motor_count": 2
+      },
+      "factory_kwargs": {
+        "device_name": "RAS-01"
+      }
+    },
+    "air_pedic:reverie": {
+      "bed_type": "air_pedic",
+      "protocol_variant": "reverie",
+      "entry_data": {
+        "has_massage": true,
+        "motor_count": 2
+      },
+      "factory_kwargs": {
+        "device_name": "RPLC-01"
+      }
+    },
+    "air_pedic:rev": {
+      "bed_type": "air_pedic",
+      "protocol_variant": "rev",
+      "entry_data": {
+        "has_massage": true,
+        "motor_count": 2
+      },
+      "factory_kwargs": {
+        "device_name": "REV-01"
+      }
+    },
+    "air_pedic:rev_lumbar": {
+      "bed_type": "air_pedic",
+      "protocol_variant": "rev_lumbar",
+      "entry_data": {
+        "has_massage": true,
+        "motor_count": 3
+      },
+      "factory_kwargs": {
+        "device_name": "Rev-01"
+      }
+    }
+  }
+}

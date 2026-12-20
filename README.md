@@ -97,6 +97,7 @@ open its guide. Each guide says whether the bed has been tested.
 | [Active Sleep](docs/beds/active-sleep.md) | [Active Sleep](docs/beds/active-sleep.md#active-sleep-profile) | Paramount |
 | [Adaptiq Sleep](docs/beds/adaptiq.md) | Adaptiq Sleep | Swiss Sense |
 | [AI Bed / MPE Smart Bedding](docs/beds/ai_bed.md) | AI Bed, [MPE Smart Bedding](docs/beds/ai_bed.md#mpe-smart-bedding) | AI Bed, MPE Smart Bedding |
+| [Air-Pedic](docs/beds/air-pedic.md) | Air-Pedic Adjustable Air Bed | Air-Pedic |
 | [Alya Smart Furnishing](docs/beds/alya.md) | Alya Smart Furnishing | Alya |
 | [AMINACH Basic and Platinum](docs/beds/aminach.md) | AMINACH Basic, AMINACH Platinum | AMINACH |
 | [Ativitá family](docs/beds/ativita.md) | Ativitá, Sono Quality, Kenko Light, NipponBrasil, Probel Controle, Kenko Patto Relax | Ativitá, Sono Quality, Kenko Light, NipponBrasil, Probel, Kenko Patto |
