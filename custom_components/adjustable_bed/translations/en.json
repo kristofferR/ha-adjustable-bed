@@ -1360,6 +1360,7 @@
     },
     "error": {
       "sensai_name": "Enter the exact Bluetooth name in TSC SensAI Mattress. It must start with H, M or D.",
+      "cnzxa_receiver": "Wake the ZXA bed and choose the layout that matches its Bluetooth name and controls.",
       "intex_receiver": "Wake the mattress and select the Bluetooth device that advertises the matching INTEX model.",
       "stareep_confirmation_required": "Confirm the address that the Stareep app uses to control your standalone bed.",
       "svenson_probe_release": "The last Bluetooth check still owns the connection to this bed. Select an app again to retry the release.",
@@ -2679,6 +2680,7 @@
       }
     },
     "error": {
+      "cnzxa_receiver": "Wake the ZXA bed and choose the layout that matches its Bluetooth name and controls.",
       "intex_receiver": "Wake the mattress and select the Bluetooth device that advertises the matching INTEX model.",
       "dandy_home_confirmation_required": "Confirm that the DANDY HOME Android app already controls this exact receiver.",
       "invalid_pairlink_role": "Choose how Home Assistant joins the Pairlink network.",
@@ -7079,6 +7081,15 @@
       }
     },
     "sensor": {
+      "cnzxa_status": {
+        "name": "Bed activity"
+      },
+      "cnzxa_wake": {
+        "name": "Wake alarm"
+      },
+      "cnzxa_sleep_report": {
+        "name": "Sleep report"
+      },
       "sensai_firmware": {
         "name": "Firmware version"
       },
@@ -9557,6 +9568,18 @@
       }
     },
     "switch": {
+      "cnzxa_snore": {
+        "name": "Anti-snore"
+      },
+      "cnzxa_get_up": {
+        "name": "Get-up detection"
+      },
+      "cnzxa_realtime": {
+        "name": "One-minute sleep test"
+      },
+      "cnzxa_automatic_air": {
+        "name": "Automatic adjustment"
+      },
       "sensai_left_auto": {
         "name": "Left automatic firmness"
       },
@@ -10815,6 +10838,15 @@
       }
     },
     "number": {
+      "cnzxa_intensity": {
+        "name": "Massage intensity"
+      },
+      "cnzxa_strength": {
+        "name": "Support strength"
+      },
+      "cnzxa_cycles": {
+        "name": "Massage cycles"
+      },
       "sensai_left_head": {
         "name": "Left head level"
       },
@@ -11861,6 +11893,42 @@
       }
     },
     "select": {
+      "cnzxa_zone": {
+        "name": "Time zone"
+      },
+      "cnzxa_partition": {
+        "name": "Sleep monitoring sides"
+      },
+      "cnzxa_heat": {
+        "name": "Heating"
+      },
+      "cnzxa_area": {
+        "name": "Massage area"
+      },
+      "cnzxa_frequency": {
+        "name": "Massage frequency"
+      },
+      "cnzxa_timer": {
+        "name": "Minutes to flatten"
+      },
+      "cnzxa_left_timer": {
+        "name": "Minutes to flatten left"
+      },
+      "cnzxa_right_timer": {
+        "name": "Minutes to flatten right"
+      },
+      "cnzxa_automatic": {
+        "name": "Adjustment before sleep"
+      },
+      "cnzxa_activity": {
+        "name": "Body movement adjustment"
+      },
+      "cnzxa_waist": {
+        "name": "Waist support position"
+      },
+      "cnzxa_sore_interval": {
+        "name": "Pressure relief interval in minutes"
+      },
       "sensai_left_intensity": {
         "name": "Left automatic firmness intensity",
         "state": {
@@ -13687,6 +13755,30 @@
     }
   },
   "services": {
+    "cnzxa_sleep_report": {
+      "name": "ZXA sleep report",
+      "description": "Read one report from the connected bed. Only administrators can request the private response.",
+      "fields": {
+        "device_id": {
+          "name": "Bed"
+        },
+        "side": {
+          "name": "Side"
+        },
+        "period": {
+          "name": "Report period"
+        },
+        "sleeper": {
+          "name": "Sleeper"
+        },
+        "date": {
+          "name": "Report date"
+        },
+        "days_ago": {
+          "name": "Days ago for a legacy archive"
+        }
+      }
+    },
     "sensai_set_sleep_window": {
       "name": "Set SensAI sleep window",
       "description": "Set the start and end of sleep for one side of the mattress.",
@@ -19153,6 +19245,9 @@
     }
   },
   "exceptions": {
+    "cnzxa_consent": {
+      "message": "Confirm manual air adjustment on this connection before pressing or holding an air control."
+    },
     "sensai_receiver": {
       "message": "Check the selected Bluetooth name and address. The mattress must expose the SensAI control and notification channels."
     },
@@ -19437,6 +19532,15 @@
     },
     "smart_zone_bed_receiver": {
       "message": "Choose the receiver used by Smart Zone Bed and the same model as in the app."
+    },
+    "cnzxa_gatt": {
+      "message": "Check the selected ZXA layout, receiver name and Bluetooth characteristics."
+    },
+    "cnzxa_state": {
+      "message": "Check the selected side, bed occupancy and current state before using this control."
+    },
+    "cnzxa_report": {
+      "message": "The bed could not complete this sleep report. Check the selected date, side and connection."
     },
     "intex_gatt": {
       "message": "Check the selected INTEX model and its Bluetooth write and notification characteristics."
@@ -22633,6 +22737,22 @@
     }
   },
   "selector": {
+    "cnzxa_period": {
+      "options": {
+        "day": "Day",
+        "week": "Week",
+        "month": "Month",
+        "daily": "Legacy daily archive",
+        "hourly": "Legacy hourly archive"
+      }
+    },
+    "cnzxa_sleeper": {
+      "options": {
+        "single": "Single",
+        "left": "Left",
+        "right": "Right"
+      }
+    },
     "sensai_zone": {
       "options": {
         "left_shoulder": "Left shoulder",

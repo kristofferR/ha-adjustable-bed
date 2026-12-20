@@ -78,6 +78,7 @@ from .const import (
     BED_TYPE_CHEERS_SMART_BED,
     BED_TYPE_CHEERS_SMART_BUTLER,
     BED_TYPE_CHERISH,
+    BED_TYPE_CNZXA,
     BED_TYPE_COMFORT_BED,
     BED_TYPE_COMFORT_ENHANCEMENT3,
     BED_TYPE_COMFORT_ENHANCEMENTS,
@@ -841,6 +842,7 @@ BED_TYPE_DISPLAY_NAMES: dict[str, str] = {
     "onlysnore": "Snore Monitor app",
     BED_TYPE_AEROFLEX: "Aeroflex app",
     "smartlife": "KingKoil Smartlife",
+    BED_TYPE_CNZXA: "众信安智能设备 (Zhong Xin An / ZXA)",
     BED_TYPE_INTEX: "INTEX Air Mattress Remote",
     "smart_zone_bed": "Smart Zone Bed app",
     "tsi_rfp": "TSI RFP app",
@@ -1998,6 +2000,15 @@ def _detect_with_first_pass(
         confidence = 0.9 if TALY_SERVICE in service_info.service_uuids else 0.65
         return DetectionResult(BED_TYPE_TALY, confidence, ["name:taly_sleep"])
     result = _detect_bed_type_with_app_candidates(service_info, first)
+    if first.name(BED_TYPE_CNZXA) and not any(s.startswith("excluded:") for s in result.signals):
+        from .profiles.cnzxa import receiver
+
+        if receiver(service_info.name, advertised_local_name(service_info)):
+            if result.bed_type is None:
+                result = DetectionResult(BED_TYPE_CNZXA, 0.3, result.signals)
+            elif result.bed_type != BED_TYPE_CNZXA:
+                result.ambiguous_types = list(dict.fromkeys([*(result.ambiguous_types or ()), BED_TYPE_CNZXA]))
+            result.signals.append("name:cnzxa")
     if first.name(BED_TYPE_HEKA) and not any(s.startswith("excluded:") for s in result.signals):
         if result.bed_type is None:
             result = DetectionResult(BED_TYPE_HEKA, 0.3, result.signals)

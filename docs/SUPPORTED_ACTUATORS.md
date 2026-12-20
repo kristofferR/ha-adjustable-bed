@@ -207,6 +207,7 @@ Devices & services > Adjustable Bed** and choose **Reconfigure**.
 | Vispring | [Vispring Remote](beds/okin-nframe.md#vispring-remote) |
 | Werkmeister | [Vibradorm](beds/vibradorm.md) |
 | Woosa | [Solace](beds/ff_frame.md) |
+| Zhong Xin An | [ZXA](beds/cnzxa.md) |
 | Zinus | [Zinus智能](beds/zinus.md), [Zinus智能 M666](beds/suta.md#zinus-m666) |
 
 DewertOkin controllers are sold under many more names; see

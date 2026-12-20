@@ -961,3 +961,11 @@ packed clock frames with a modulo-255 complement over the entire message.
 `codec/intex.py` covers those frames and the notification stream.
 `profiles/intex.py` keeps the three name-selected key maps and timing.
 See [INTEX Air Mattress Remote](../beds/intex.md) and `tests/intex_vectors.py`.
+
+## ZXA
+
+The shared FFF0 service does not identify a receiver. No existing codec
+reproduces the A523 sequence and fixed-size exceptions together with the
+A521 and A601 CRC frames. The [ZXA codec](../beds/cnzxa.md) shares the
+envelope and uses the explicitly selected layout for the command set and
+notification handling. See `tests/cnzxa_vectors.py` for literal frames.
