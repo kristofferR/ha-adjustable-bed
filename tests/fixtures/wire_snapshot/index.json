@@ -3124,6 +3124,14 @@
       "sleepys_elite_app",
       "sleepys_elite_app:box25_star"
     ],
+    "smart_air_bed": [
+      "smart_air_bed",
+      "smart_air_bed:2602",
+      "smart_air_bed:2608BS",
+      "smart_air_bed:2808",
+      "smart_air_bed:2816",
+      "smart_air_bed:2816B"
+    ],
     "smart_comfort": [
       "smart_comfort_synargy",
       "smart_comfort_synergy"
