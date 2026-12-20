@@ -64,11 +64,19 @@ def _active(plans: Plans) -> int:
     return next((i for i in (2, 1, 0) if (data := plans[i]) and data[10] == data[12] == 1), -1)
 
 
+def _restore_plans(slots: object) -> Plans | None:
+    if not isinstance(slots, list) or len(slots) != 3:
+        return None
+    return [bytes.fromhex(v) if isinstance(v, str) and len(v) == 28 else None for v in slots]
+
+
 class Pad(Feedback):
     def __init__(self, ctx: BuildContext, profile: app.MattressProfile) -> None:
         self.dual = False
+        self.separating = False
         self.firmware_component = 0
         self.plans: list[Plans] = [[None] * 3 for _ in SIDES]
+        self.right_copy: Plans | None = None
         super().__init__(ctx, profile)
 
     def _reset_state(self) -> None:
@@ -80,6 +88,7 @@ class Pad(Feedback):
         self.timer_after = 0.0
         self.short = False
         self.synced: set[int] = set()
+        self._copy_feedback: bytes | None = None
         self.expected: dict[int, tuple[int, float]] = {}
         self.curve_generation = 0
 
@@ -89,25 +98,28 @@ class Pad(Feedback):
             return None
         return {
             "dual": self.dual,
+            "separating": self.separating,
             "firmware": self.firmware_component,
             "plans": [[p.hex() if p else None for p in side] for side in self.plans],
+            "right_copy": (
+                [p.hex() if p else None for p in self.right_copy] if self.right_copy else None
+            ),
         }
 
     def restore_persisted_app_state(self, state: Mapping[str, object]) -> None:
         if not self.route.pad:
             return
         self.dual = not self.route.forced_single and state.get("dual") is True
+        self.separating = not self.route.forced_single and state.get("separating") is True
         version = state.get("firmware")
         if type(version) is int:
             self.firmware_component = version
+        self.right_copy = _restore_plans(state.get("right_copy"))
         plans = state.get("plans")
         if isinstance(plans, list) and len(plans) == 2:
             for i, slots in enumerate(plans):
-                if isinstance(slots, list) and len(slots) == 3:
-                    self.plans[i] = [
-                        bytes.fromhex(v) if isinstance(v, str) and len(v) == 28 else None
-                        for v in slots
-                    ]
+                if (restored := _restore_plans(slots)) is not None:
+                    self.plans[i] = restored
 
     @property
     def switchable(self) -> bool:
@@ -116,6 +128,8 @@ class Pad(Feedback):
         )
 
     def _pad_sides(self, side: Side) -> tuple[Side, ...]:
+        if self.separating:
+            raise invalid("ai_mattress_layout")
         if not self.route.pad or side not in SIDES or side == "right" and not self.dual:
             raise invalid("option_unavailable")
         return (side,) if self.dual else SIDES
@@ -132,7 +146,11 @@ class Pad(Feedback):
     async def pad_climate(self, side: Side, power: bool | None, target: float | None) -> None:
         sides = self._pad_sides(side)
         self._pad_check()
-        if power is not None and (not power or target is None or not self.pad_enabled.get(side)):
+        if power is not False and target is not None and not 16 <= target <= 40:
+            raise invalid("option_unavailable")
+        already_on = all(self.pad_enabled.get(zone) for zone in sides)
+        if power is not None and (not power or target is None or not already_on):
+            link = self._live()
 
             def remember() -> None:
                 for selected in sides:
@@ -147,8 +165,9 @@ class Pad(Feedback):
                 remember=remember,
                 check=self._pad_check,
             )
-            return
-        if target is None or not 16 <= target <= 40:
+            if not power or target is None or not self._owns(link):
+                return
+        if target is None:
             raise invalid("option_unavailable")
         await self.pad_target(side, round(target * 1.8 + 32 if self.fahrenheit else target))
 
@@ -160,7 +179,7 @@ class Pad(Feedback):
             self._pad_check()
             if unit != self.fahrenheit or not (60 <= level <= 104 if unit else 16 <= level <= 40):
                 raise invalid("option_unavailable")
-            if not self.pad_enabled.get(side):
+            if not all(self.pad_enabled.get(zone) for zone in sides):
                 raise invalid("sensai_pad_disabled")
 
         await self._change(
@@ -273,7 +292,12 @@ class Pad(Feedback):
         self.forward_controller_state_updates(*updates)
 
     def _plan_report(self, index: int, data: bytes) -> None:
+        if index == 1 and self._copy_feedback is not None:
+            # Even a full list may predate an in-flight copy.
+            self._copy_feedback = data
+            return
         width = 14 if len(data) >= 42 else 13 if len(data) >= 39 else 11
+        copied = self.right_copy if index == 1 else None
         merged = self.plans[index].copy()
         selected = -1
         for i, old in enumerate(merged):
@@ -282,35 +306,38 @@ class Pad(Feedback):
                 merged[i] = old[:10] + bytes((0, old[11], 0, old[13])) if old else None
             elif row[10] == 1:
                 defaults = old or (bytes(11) + b"\x7f\x01\x00")
+                if copied is not None and width < 14:
+                    # A shortened echo can omit weekdays, enable and AI. Never
+                    # fill those fields from an unrelated pre-copy right slot.
+                    source = copied[i]
+                    if source is None or not source.startswith(row):
+                        return
+                    defaults = source
                 merged[i] = row + defaults[width:]
                 if width < 13 or row[12] == 1:
                     selected = i
+            elif copied is not None:
+                return
         expected = self.expected.get(index)
         if expected and expected[0] != selected and asyncio.get_running_loop().time() < expected[1]:
             return
         self.expected.pop(index, None)
+        if index == 1:
+            self.right_copy = None
         self.plans[index] = merged
         self.synced.add(index)
         self._show_plans(index)
 
-    async def _write_plans(
-        self, changes: dict[int, Plans], *, copy_slot: int | None = None
-    ) -> None:
+    async def _write_plans(self, changes: dict[int, Plans]) -> None:
         previous = {i: self.plans[i] for i in changes}
-        records = []
-        for i, plans in changes.items():
-            rows = plans
-            if copy_slot is not None and (item := plans[copy_slot]):
-                rows = [None] * 3
-                rows[copy_slot] = item[:12] + bytes((1, item[13]))
-            records.append(wire.plan_record(i, rows))
+        records = [wire.plan_record(i, plans) for i, plans in changes.items()]
 
         def check() -> None:
             if any(self.plans[i] != old for i, old in previous.items()):
                 raise invalid("ai_mattress_sync")
             for i, plans in changes.items():
                 self.expected[i] = (
-                    copy_slot if copy_slot is not None else _active(plans),
+                    _active(plans),
                     asyncio.get_running_loop().time() + app.PLAN_PENDING,
                 )
 
@@ -356,28 +383,82 @@ class Pad(Feedback):
         await self._write_plans({i: rows.copy() for i in indices})
 
     async def change_layout(self, dual: bool) -> None:
-        if not self.route.pad or self.route.forced_single or self.dual == dual:
+        if (
+            not self.route.pad
+            or self.route.forced_single
+            or (not self.separating and self.dual == dual)
+        ):
             raise invalid("option_unavailable")
-        if dual and len(self.synced) != 2:
+        # An explicit retry replaces all right slots and needs no right-side defaults.
+        if dual and (0 not in self.synced or (1 not in self.synced and self.right_copy is None)):
             raise invalid("ai_mattress_sync")
+        link = self._live()
+        left, right = self.plans
+        switched = False
+        unconfirmed: Plans = [None] * 3
+
+        def begin() -> None:
+            if dual:
+                if self.plans != [left, right]:
+                    raise invalid("ai_mattress_sync")
+                # EB can reach the pad even when the plan transfer is interrupted.
+                self.separating = True
+                self.forward_controller_state_update(DUAL, None)
+            self.curve_generation += 1
 
         def remember() -> None:
-            self.dual = dual
-            self.curve_generation += 1
-            # Re-evaluate the right thermostat and timer when their side becomes independent.
-            self.forward_controller_state_updates(
-                s.POWER["right"](self.pad_enabled.get("right")), HOURS["right"](None)
-            )
+            nonlocal switched
+            switched = True
+
+        def start_copy() -> None:
+            if self.plans != [left, right]:
+                raise invalid("ai_mattress_sync")
+            # Only the next right report establishes which slots the pad kept.
+            self.synced.discard(1)
+            self.expected.pop(1, None)
+            # A failed transfer may have left either list on the device. Until
+            # delivery, no proposed value can supply missing fields in an echo.
+            self.right_copy = unconfirmed
+            self._copy_feedback = b""
+            self.forward_controller_state_updates(*(slot["right"](None) for slot in PLAN))
+
+        def copied() -> None:
+            if self.right_copy is unconfirmed:
+                self.right_copy = left.copy()
+                early, self._copy_feedback = self._copy_feedback, None
+                # Only an exact echo is safe before the write settles. A short
+                # reply may match both lists but omit different enable or AI flags.
+                if early == record[1:]:
+                    self._plan_report(1, early)
 
         await self._change(
-            wire.message(bytes((0xEB, dual))), DUAL(dual), pending=0xE7, remember=remember
+            wire.message(bytes((0xEB, dual))), pending=0xE7, check=begin, remember=remember
         )
-        if dual and self.dual:
-            for j, item in enumerate(self.plans[0]):
-                if item or self.plans[1][j]:
-                    right = self.plans[1].copy()
-                    right[j] = item
-                    await self._write_plans({1: right}, copy_slot=j if item else None)
+        if not switched or not self._owns(link):
+            return
+        if dual:
+            if self.plans != [left, right]:
+                raise invalid("ai_mattress_sync")
+            # One complete F3 list works even on a receiver that replaces every slot.
+            if any(left) or any(right) or self.right_copy is not None:
+                record = wire.plan_record(1, left)
+                try:
+                    await self._send(
+                        wire.message(record),
+                        on_submit=start_copy,
+                        on_write=copied,
+                    )
+                finally:
+                    self._copy_feedback = None
+                if not self._owns(link) or self._coordinator.cancel_command.is_set():
+                    return
+                if self.plans[0] != left:
+                    raise invalid("ai_mattress_sync")
+        self.dual = dual
+        self.separating = False
+        self.forward_controller_state_updates(
+            DUAL(dual), s.POWER["right"](self.pad_enabled.get("right")), HOURS["right"](None)
+        )
 
     async def upload_curve(self, side: Side, slot: int, points: list[float]) -> None:
         link = self._live()
@@ -405,16 +486,17 @@ class Pad(Feedback):
             case 0xE7 if (
                 len(data) >= 12 and all(v in (0, 1) for v in data[:2]) and 255 not in data[6:8]
             ):
-                self.pad_power = data[0] == 1
                 if pending:
                     return
+                self.pad_power = data[0] == 1
                 self.modes = list(data[6:8])
                 self.diagnostics["pad_modes"] = self.modes
                 mode = self.modes[0] if self.pad_power else 0
                 if mode == 14 and self.firmware_component < 49:
                     mode = 0
                 publish(
-                    MITE(next((k for k, v in MODES.items() if mode == v), "off")), DUAL(self.dual)
+                    MITE(next((k for k, v in MODES.items() if mode == v), "off")),
+                    DUAL(None if self.separating else self.dual),
                 )
                 for i, side in enumerate(SIDES):
                     self.pad_enabled[side] = data[i] == 1

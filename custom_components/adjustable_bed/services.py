@@ -77,6 +77,7 @@ from .command_target import (
     require_single_command_target,
 )
 from .const import (
+    BED_TYPE_AI_MATTRESS,
     BED_TYPE_ASKONA,
     BED_TYPE_AVOCADO_PLUS,
     BED_TYPE_COMFORTBASE_ORE,
@@ -1170,6 +1171,9 @@ async def handle_stop_all(call: ServiceCall) -> None:
             await coordinator.async_stop_command(side=side)
         else:
             await coordinator.async_stop_command()
+            if coordinator.bed_type == BED_TYPE_AI_MATTRESS:
+                # The scheduler has cancelled queued work. No packet can stop a submitted target.
+                raise invalid("ai_mattress_stop_unavailable")
 
     results = await asyncio.gather(
         *(_stop_one(coordinator, side) for coordinator, side in targets),

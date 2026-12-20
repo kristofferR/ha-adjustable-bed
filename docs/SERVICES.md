@@ -886,6 +886,9 @@ as absent returns `notEquipped`.
 
 ## AI MATTRESS
 
+`stop_all` cancels queued commands and reports that physical Stop is
+unavailable. A target already sent to the bed may keep moving.
+
 <a id="ai_mattress"></a>
 
 `adjustable_bed.ai_mattress` takes one `device_id`, an `action` and its
@@ -922,7 +925,8 @@ data:
 
 Prefix firmness zones with `left_` or `right_`. Choose `shoulder`, `waist`
 or `hip`. Six-zone models also have `back`, `spine` and `leg`. Heat tiles
-are `left_1`, `left_2`, `right_1` and `right_2`. Recall actions take the
+are `left_1`, `left_2`, `right_1` and `right_2`. The schedule editor uses
+all four tiles even on beds with one manual heat side. Recall actions take the
 settings themselves. No online library is needed.
 
 Set `confirmed: true` alongside `settings` to write a heat schedule, edit,

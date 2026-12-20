@@ -260,7 +260,9 @@ class Feedback(Transport):
                     publish(s.HEART[side](data[4 * i]), s.BREATH[side](data[4 * i + 1]))
             case 0x58 if p.settings and len(data) >= 8:
                 for i, side in enumerate(p.sides):
-                    publish(s.WINDOW[side](wire.describe(data[i * 4 :])))
+                    window = data[i * 4 : i * 4 + 4]
+                    if max(window[::2]) < 24 and max(window[1::2]) < 60:
+                        publish(s.WINDOW[side](wire.describe(window)))
             case 0x6A | 0x6B if len(data) >= 12:
                 super()._record(op, data[:12])
             case 0x66 if p.heat and len(data) >= 11:

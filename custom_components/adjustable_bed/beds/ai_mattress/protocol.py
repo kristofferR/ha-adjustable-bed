@@ -125,8 +125,9 @@ def plan(
 
 
 def plan_record(index: int, plans: list[bytes | None]) -> bytes:
+    # A hidden slot can still have local metadata. On the pad it is absent.
     return bytes((0xF2 + index,)) + b"".join(
-        data[:10] + b"\x01" + data[11:] if data else b"\xff" * 14 for data in plans
+        row if row and row[10] == 1 else b"\xff" * 14 for row in plans
     )
 
 

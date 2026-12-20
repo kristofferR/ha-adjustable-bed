@@ -108,6 +108,7 @@ class Mattress:
         self.levels = bytes((1, 2, 3, 4))
         self.pressure = [15 + 5 * i for i in range(12)]
         self.slots = [SLOTS, SLOTS]
+        self.preferences = {0x75: bytes.fromhex("0001"), 0x58: bytes.fromhex("161e07001700081e")}
         self.heat = {tile: bytes.fromhex("00160007007f2120003c") for tile in (16, 32, 1, 2)}
         self.pad = bytearray.fromhex("0101191a1b1c010201000100")
         self.plans = [PLAN, PLAN]
@@ -134,7 +135,7 @@ class Mattress:
         )
 
     def settings(self) -> list[bytes]:
-        rows = [bytes.fromhex("750001"), bytes.fromhex("58161e07001700081e")]
+        rows = [bytes([op]) + data for op, data in self.preferences.items()]
         if self.alarms:
             rows.extend(bytes([106 + i]) + self.slots[i] for i in range(self.sides))
         if "e" in self.flags:
@@ -200,8 +201,9 @@ class Mattress:
             return [b"\x14V1.0.49-200", b"\x15BT1"]
         if op in (0xB3, 0xEE, 0x12, 0x67, 0x74, 0x6D):
             return [ack]
-        if op in (0x58, 0x75):
-            return [ack, item]
+        if op in self.preferences:
+            self.preferences[op] = _merge(self.preferences[op], d)
+            return [ack, bytes([op]) + self.preferences[op]]
         if op in (106, 107) and self.alarms and op - 106 < self.sides:
             self.slots[op - 106] = d
             return [ack, item]

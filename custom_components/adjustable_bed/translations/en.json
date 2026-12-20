@@ -22407,6 +22407,12 @@
     "ai_mattress_receiver": {
       "message": "Check the selected name and Bluetooth adapter. A fresh matching advertisement and the mattress control and notification channels are required."
     },
+    "ai_mattress_layout": {
+      "message": "The pad zone change was interrupted. Refresh settings, then separate the zones again or link them before changing a side."
+    },
+    "ai_mattress_stop_unavailable": {
+      "message": "Home Assistant cancelled pending commands. AI MATTRESS has no Stop command. Movement already sent to the bed may continue."
+    },
     "ai_mattress_sync": {
       "message": "Refresh settings and wait for the current schedules from the mattress before making this change."
     },

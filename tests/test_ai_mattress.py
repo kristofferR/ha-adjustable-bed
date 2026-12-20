@@ -24,7 +24,7 @@ from custom_components.adjustable_bed.profiles import sensai as shared
 from custom_components.adjustable_bed.runtime_data import entry_runtime
 from custom_components.adjustable_bed.setup_questions import setup_profile
 from scripts import wire_contract, wire_store
-from scripts.wire_beds.ai_mattress import MODELS, PLAN, SLOTS, names
+from scripts.wire_beds.ai_mattress import MODELS, PLAN, SLOTS, Mattress, names
 from scripts.wire_beds.stareep import _mi_items, _mi_report
 from tests import test_adjustable_lift_bed as lift
 from tests.ai_mattress_vectors import VECTORS
@@ -327,6 +327,7 @@ async def live(
         )
 
     yield SimpleNamespace(
+        device_id=target,
         bed=bed,
         report=report,
         client=client,
@@ -518,7 +519,9 @@ async def test_pad_firmware_plans_and_timers(live, monkeypatch):
             await bed.change_layout(True)
     else:
         await bed.change_layout(True)
-        assert sent.await_args.args[1].hex() == VECTORS[210][1]
+        assert _mi_items(sent.await_args.args[1], full_crc=True) == (
+            bytes.fromhex(VECTORS[206][0].split()[1]),
+        )
         for i, side in enumerate(shared.SIDES):
             for slot in (1, 2, 3):
                 await live.action(
@@ -546,6 +549,282 @@ async def test_pad_firmware_plans_and_timers(live, monkeypatch):
     with pytest.raises(ServiceValidationError):
         await bed.fan("quiet")
     await bed.anti_mite("off")
+
+
+@pytest.mark.parametrize("live", ["NEX_012"], indirect=True)
+async def test_separate_pad_preserves_plan_slots_and_deletions(live):
+    bed, report, sent = live.bed, live.report, live.sent
+    blank = b"\xff" * 14
+    first = PLAN[:14]
+    second = bytes.fromhex("1700061e021c021f021c013e0101")
+    report(b"\xf2" + first + second + blank, b"\xf3" + blank * 3)
+    await bed.change_layout(True)
+    assert [_mi_items(c.args[1], full_crc=True) for c in sent.await_args_list] == [
+        (b"\xeb\x01",),
+        (b"\xf3" + first + second + blank,),
+    ]
+    # The pad subsequently removes the first plan. Editing slot three must keep it absent.
+    report(b"\xf3" + blank + second + blank)
+    await bed.edit_plan("right", 3, "edit", first)
+    assert _mi_items(sent.await_args.args[1], full_crc=True) == (b"\xf3" + blank + second + first,)
+
+
+@pytest.mark.parametrize("live", ["NEX_012"], indirect=True)
+@pytest.mark.parametrize("during_write", [False, True])
+async def test_pad_copy_waits_for_right_feedback_and_accepts_deleted_active(live, during_write):
+    bed, report, sent = live.bed, live.report, live.sent
+    blank = b"\xff" * 14
+    active = PLAN[:12] + b"\x01\x00"
+    report(b"\xf2" + active + blank * 2, b"\xf3" + blank * 3)
+    previous = bed.persisted_app_state["plans"][1]
+
+    async def clear_right(_tx, packet, **kwargs):
+        if during_write and _mi_items(packet, full_crc=True)[0][0] == 0xF3:
+            report(b"\xf3" + blank * 3)
+
+    sent.side_effect = clear_right
+    await bed.change_layout(True)
+    assert bed.dual and bed.persisted_app_state["plans"][1] == previous
+    with pytest.raises(ServiceValidationError) as err:
+        await bed.edit_plan("right", 2, "edit", PLAN[:14])
+    assert err.value.translation_key == "ai_mattress_sync"
+    assert sent.await_count == 2
+    report(b"\xf3" + blank * 3)
+    sent.side_effect = None
+    await bed.edit_plan("right", 2, "edit", PLAN[:14])
+    assert _mi_items(sent.await_args.args[1], full_crc=True) == (b"\xf3" + blank + PLAN[:14] + blank,)
+
+
+@pytest.mark.parametrize("live", ["NEX_012"], indirect=True)
+@pytest.mark.parametrize("width", [11, 13, 14])
+async def test_separation_preserves_copied_fields_in_short_feedback(live, width):
+    bed, report, sent = live.bed, live.report, live.sent
+    blank = b"\xff" * 14
+    active = PLAN[:11] + b"\x3e\x01\x01"
+    report(b"\xf2" + active + blank * 2, b"\xf3" + PLAN)
+    await bed.change_layout(True)
+    # The next report may arrive on a new connection after a different left-side edit.
+    await bed.edit_plan("left", 1, "delete")
+    saved = bed.persisted_app_state
+    bed.restore_persisted_app_state({})
+    bed.restore_persisted_app_state(saved)
+    report(b"\xf3" + active[:width] + blank[:width] * 2)
+    await bed.edit_plan("right", 2, "edit", PLAN[:14])
+    assert _mi_items(sent.await_args.args[1], full_crc=True) == (b"\xf3" + active + PLAN[:14] + blank,)
+
+
+@pytest.mark.parametrize("live", ["NEX_012"], indirect=True)
+@pytest.mark.parametrize("width", [11, 13])
+async def test_unrecognized_short_copy_report_cannot_seed_a_write(live, width):
+    bed, report, sent = live.bed, live.report, live.sent
+    blank = b"\xff" * 14
+    changed = bytes.fromhex("1700061e021c021f021c013e0101")
+    report(b"\xf2" + PLAN, b"\xf3" + blank * 3)
+    await bed.change_layout(True)
+    report(b"\xf3" + changed[:width] + blank[:width] * 2)
+    with pytest.raises(ServiceValidationError) as err:
+        await bed.edit_plan("right", 2, "edit", PLAN[:14])
+    assert err.value.translation_key == "ai_mattress_sync"
+    assert sent.await_count == 2
+    report(b"\xf3" + changed + blank * 2)
+    await bed.edit_plan("right", 2, "edit", PLAN[:14])
+    assert _mi_items(sent.await_args.args[1], full_crc=True) == (b"\xf3" + changed + PLAN[:14] + blank,)
+
+
+@pytest.mark.parametrize("live", ["NEX_012"], indirect=True)
+async def test_pad_separation_rechecks_left_and_can_retry(live):
+    bed, report, sent = live.bed, live.report, live.sent
+    report(b"\xf2" + PLAN, b"\xf3" + bytes(42))
+    changed = bytes.fromhex(VECTORS[210][0])[1:]
+
+    async def replace_left(_tx, packet, **kwargs):
+        if _mi_items(packet, full_crc=True) == (b"\xeb\x01",):
+            report(b"\xf2" + changed)
+
+    sent.side_effect = replace_left
+    with pytest.raises(ServiceValidationError):
+        await bed.change_layout(True)
+    assert sent.await_count == 1 and not bed.dual
+    saved = bed.persisted_app_state
+    bed.restore_persisted_app_state(saved)
+    with pytest.raises(ServiceValidationError):
+        await bed.edit_plan("left", 1, "delete")
+    sent.side_effect = None
+    report(b"\xf2" + changed, b"\xf3" + bytes(42))
+    await bed.change_layout(True)
+    assert bed.dual and sent.await_args.args[1].hex() == VECTORS[210][1]
+
+
+@pytest.mark.parametrize("live", ["NEX_012"], indirect=True)
+@pytest.mark.parametrize("power", ["0000", "0100", "0001", "0101"])
+async def test_pad_power_and_target_together(live, power):
+    bed, report, sent = live.bed, live.report, live.sent
+    report(bytes.fromhex(f"e7{power}191a1b1c010100000000"))
+    with pytest.raises(ServiceValidationError):
+        await bed.pad_climate("left", True, 41)
+    sent.assert_not_awaited()
+    await bed.pad_climate("left", True, 35)
+    expected = [] if power == "0101" else [(b"\xe0\x01\x01",)]
+    expected.append((b"\xe1\x00\x23", b"\xe1\x01\x23"))
+    assert [_mi_items(c.args[1], full_crc=True) for c in sent.await_args_list] == expected
+
+
+@pytest.mark.parametrize("live", ["NEX_012"], indirect=True)
+async def test_failed_plan_copy_leaves_sides_unavailable_until_linked(live):
+    bed, report, sent = live.bed, live.report, live.sent
+    report(b"\xf2" + PLAN, b"\xf3" + bytes(42))
+
+    async def interrupt(_tx, packet, **kwargs):
+        if _mi_items(packet, full_crc=True)[0][0] == 0xF3:
+            assert not bed.dual
+            raise BleakError("Write failed")
+
+    sent.side_effect = interrupt
+    with pytest.raises(BedCommandFailedError):
+        await live.coordinator.async_execute_controller_command(lambda c: c.change_layout(True))
+    assert not bed.dual
+    saved = bed.persisted_app_state
+    assert saved["separating"] and not saved["dual"]
+    sent.side_effect = None
+    sent.reset_mock()
+    for side in shared.SIDES:
+        with pytest.raises(ServiceValidationError) as err:
+            await bed.pad_climate(side, True, None)
+        assert err.value.translation_key == "ai_mattress_layout"
+    sent.assert_not_awaited()
+    await live.coordinator.async_execute_controller_command(lambda c: c.change_layout(False))
+    assert not bed.persisted_app_state["separating"]
+    assert _mi_items(sent.await_args.args[1], full_crc=True) == (b"\xeb\x00",)
+
+
+@pytest.mark.parametrize("live", ["NEX_012"], indirect=True)
+@pytest.mark.parametrize("width", [11, 13])
+@pytest.mark.parametrize("early", ["empty", "full", "short"])
+async def test_stale_report_during_successful_copy_cannot_replace_plan(live, width, early):
+    bed, report, sent = live.bed, live.report, live.sent
+    blank = b"\xff" * 14
+    copied = PLAN[:11] + b"\x3e\x01\x01" if width == 11 else PLAN[:13] + b"\x01"
+    short = copied[:width] + blank[:width] * 2
+    report(b"\xf2" + copied + blank * 2, b"\xf3" + PLAN)
+
+    async def stale(_tx, packet, **kwargs):
+        if _mi_items(packet, full_crc=True)[0][0] == 0xF3:
+            report(b"\xf3" + {"empty": blank[:width] * 3, "full": PLAN, "short": short}[early])
+
+    sent.side_effect = stale
+    await bed.change_layout(True)
+    sent.side_effect = None
+    with pytest.raises(ServiceValidationError) as err:
+        await live.action("delete_plan", confirmed=True, mattress_side="right", slot=2)
+    assert err.value.translation_key == "ai_mattress_sync"
+    assert sent.await_count == 2
+    report(b"\xf3" + short)
+    await live.action("delete_plan", confirmed=True, mattress_side="right", slot=2)
+    assert _mi_items(sent.await_args.args[1], full_crc=True) == (b"\xf3" + copied + blank * 2,)
+
+
+@pytest.mark.parametrize("live", ["NEX_012"], indirect=True)
+@pytest.mark.parametrize("width", [11, 13])
+@pytest.mark.parametrize("early", ["short", "empty", "full"])
+async def test_failed_copy_cannot_supply_omitted_fields(live, width, early):
+    bed, report, sent = live.bed, live.report, live.sent
+    blank = b"\xff" * 14
+    old = PLAN[:14]
+    proposed = old[:11] + b"\x3e\x01\x01" if width == 11 else old[:13] + b"\x01"
+    short_report = b"\xf3" + old[:width] + blank[:width] * 2
+    before_failure = {
+        "short": short_report,
+        "empty": b"\xf3" + blank[:width] * 3,
+        "full": b"\xf3" + PLAN,
+    }
+    report(b"\xf2" + proposed + blank * 2, b"\xf3" + PLAN)
+
+    async def interrupt(_tx, packet, **kwargs):
+        if _mi_items(packet, full_crc=True)[0][0] == 0xF3:
+            report(before_failure[early])
+            raise BleakError("Write failed")
+
+    sent.side_effect = interrupt
+    with pytest.raises(BedCommandFailedError):
+        await live.coordinator.async_execute_controller_command(lambda c: c.change_layout(True))
+    sent.side_effect = None
+    await live.coordinator.async_execute_controller_command(lambda c: c.change_layout(False))
+    saved = bed.persisted_app_state
+    bed.restore_persisted_app_state({})
+    bed.restore_persisted_app_state(saved)
+    report(short_report)
+    sent.reset_mock()
+    with pytest.raises(ServiceValidationError) as err:
+        await live.action("delete_plan", confirmed=True, mattress_side="left", slot=2)
+    assert err.value.translation_key == "ai_mattress_sync"
+    sent.assert_not_awaited()
+    if early == "full":
+
+        async def echo(_tx, packet, **kwargs):
+            if _mi_items(packet, full_crc=True)[0][0] == 0xF3:
+                report(b"\xf3" + proposed + blank * 2)
+
+        sent.side_effect = echo
+        await live.coordinator.async_execute_controller_command(lambda c: c.change_layout(True))
+        sent.side_effect = None
+        await live.action("delete_plan", confirmed=True, mattress_side="right", slot=2)
+        expected = proposed
+    else:
+        report(b"\xf3" + PLAN)
+        await live.action("delete_plan", confirmed=True, mattress_side="left", slot=2)
+        expected = old
+    assert _mi_items(sent.await_args.args[1], full_crc=True) == (b"\xf3" + expected + blank * 2,)
+
+
+@pytest.mark.parametrize("live", ["NEX_012"], indirect=True)
+async def test_pad_pending_survives_stale_power_and_rejected_change(live):
+    bed, report, sent = live.bed, live.report, live.sent
+    off = bytes.fromhex("e70000191a1b1c010100000000")
+    report(off)
+    await bed.anti_mite("four_hours")
+    report(off)
+    assert bed.pad_power and bed.modes[0] == 9
+    with pytest.raises(ServiceValidationError):
+        await bed.fan("quiet")
+    report(off)
+    with pytest.raises(ServiceValidationError):
+        await bed.fan("quiet")
+    assert sent.await_count == 1
+
+
+@pytest.mark.parametrize("live", ["D23-123"], indirect=True)
+async def test_single_heat_side_has_separate_four_tile_schedule(live):
+    # Manual controls follow the visible side. The scheduler has its own list of four tiles.
+    with pytest.raises(ServiceValidationError):
+        await live.bed.heat("right", 0, False, 31)
+    live.sent.assert_not_awaited()
+    await live.action(
+        "heat_schedule",
+        confirmed=True,
+        zone="right_1",
+        enabled=True,
+        start="22:00",
+        end="07:00",
+        weekdays=["tuesday"],
+        preset=33,
+        temperature=32,
+    )
+    assert _mi_items(live.sent.await_args.args[1], full_crc=True) == (
+        bytes.fromhex("66010116000700022120ffff"),
+    )
+
+
+def test_simulated_settings_merge_and_survive_refresh():
+    receiver = Mattress(
+        SimpleNamespace(receiver_options={"model": "H126", "motors": 4, "volume": 98})
+    )
+    receiver.replies(b"\x34\x00")
+    for edit, expected in (
+        ("58ffffffff161e0700", "58161e0700161e0700"),
+        ("7502ff", "750201"),
+    ):
+        assert receiver.replies(bytes.fromhex(edit))[-1] == bytes.fromhex(expected)
+        assert bytes.fromhex(expected) in receiver.replies(b"\x34\x00")
 
 
 @pytest.mark.parametrize("live", ["NEX_012"], indirect=True)
@@ -600,6 +879,17 @@ async def test_independent_pad_edits_and_linked_deletion(live, monkeypatch):
     ]
 
 
+async def test_explicit_stop_reports_cancellation_only(live, hass):
+    before = live.coordinator.cancel_counter
+    with pytest.raises(ServiceValidationError) as error:
+        await hass.services.async_call(
+            const.DOMAIN, "stop_all", {"device_id": live.device_id}, blocking=True
+        )
+    assert error.value.translation_key == "ai_mattress_stop_unavailable"
+    assert live.coordinator.cancel_counter > before
+    live.sent.assert_not_awaited()
+
+
 async def test_status_and_clock(live, monkeypatch, hass):
     from homeassistant.util import dt as dt_util
 
@@ -609,6 +899,9 @@ async def test_status_and_clock(live, monkeypatch, hass):
         await live.bed.sync_clock()
         assert live.sent.await_args.args[1].hex() == VECTORS[3 + offset][1]
     report = live.report
+    report(bytes.fromhex("58161e07001700081e"), bytes.fromhex("58ffffffff161e0700"))
+    assert live.values["sensai_left_sleep_window"] == "22:30 – 07:00"
+    assert live.values["sensai_right_sleep_window"] == "22:30 – 07:00"
     report(b"\x24\0\0", b"\x24\x01\x50", b"\x24\x01\x40")
     assert live.values["mattress_update"] == "Downloading (80%)"
     report(b"\x24\x02\x10", b"\x5b\x01\xb3")

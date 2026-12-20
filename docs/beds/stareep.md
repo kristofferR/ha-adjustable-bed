@@ -862,10 +862,18 @@ with NEX in any case selects a water pad. A pad name containing `_S` or
   L22 has one level per side. D2 offers calming massage, massage, traction
   and vibration with adjustable strength. D3 omits vibration.
 - Heated beds have two tiles per side. Set temperature or timer separately.
-  Schedules have their own four-tile list. Applying all schedules needs
-  complete settings for every tile.
+  Schedules have their own four-tile list, even when manual controls
+  only show one side. Applying all schedules needs complete settings
+  for every tile.
 - On a water pad, use the left thermostat when linked. Separating the
-  zones can overwrite the right plans with the left ones. Pad controls
+  zones sends the full left plan list to the right. Wait for the pad
+  to report the right plans before editing them. If the pad returns
+  a partial or conflicting list during the copy, refresh settings
+  after the transfer to confirm the plans.
+  If the transfer is interrupted, refresh settings and repeat the separation
+  or link the zones again before changing a side. If the right plan is
+  still incomplete, wait for a full report or repeat the copy before
+  editing any plan that affects the right side. Pad controls
   include timers, fan, buzzer, sleep plans and anti-mite cycles. Wait for
   the pad to report its mode before changing power or fan speed. Confirming
   a timer in separate mode turns the other zone off. Stop an
@@ -888,7 +896,10 @@ Writes use consecutive fragments that fit the live link. A receiver that
 rejects a long fragment can fall back to 20 bytes. Each adjustment sends
 one message. There is no movement release command. Cancelling a queued
 adjustment prevents submission. Once submitted, its fragments finish on
-the same connection or time out.
+the same connection or time out. The `stop_all` action cancels pending
+commands and returns an error because it cannot stop a submitted target.
+Turning on a pad and setting a temperature together sends power first,
+then the temperature on that connection.
 
 #### Notifications
 
