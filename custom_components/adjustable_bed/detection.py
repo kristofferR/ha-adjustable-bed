@@ -309,6 +309,7 @@ from .const import (
     BED_TYPE_VIBRA_SONIC,
     BED_TYPE_VIBRADORM,
     BED_TYPE_VIBRADORM_APP,
+    BED_TYPE_VIBRASONIC,
     BED_TYPE_VINDO,
     BED_TYPE_VISPRING,
     BED_TYPE_VIVASLEEP,
@@ -1094,6 +1095,7 @@ BED_TYPE_DISPLAY_NAMES: dict[str, str] = {
         "Glide and Lierda remotes"
     ),
     BED_TYPE_BEYOND_SLEEP: "Beyond Sleep app (adjustable base)",
+    BED_TYPE_VIBRASONIC: "vibrasonic app (audio and vibration)",
     BED_TYPE_VIBRA_SONIC: "Beyond Sleep app (Vibra Sonic mattress)",
     BED_TYPE_BEYOSA: "Beyosa app",
     BED_TYPE_JENSEN: "Jensen Adjustable Sleep app, JMC400 bed",
@@ -1976,6 +1978,11 @@ def _detect_with_first_pass(
     service_data = getattr(service_info, "service_data", None) or {}
     if first.service("bryte") and bryte_identity(service_data):
         return DetectionResult("bryte", 0.99, ["service_data:bryte_balance"])
+    if first.service(BED_TYPE_VIBRASONIC):
+        from .profiles.vibrasonic import matches
+
+        if matches(service_info):
+            return DetectionResult(BED_TYPE_VIBRASONIC, 0.99, ["uuid:vibrasonic", "name:vibrasonic"])
     if first.service(BED_TYPE_ADAPTIQ):
         return DetectionResult(BED_TYPE_ADAPTIQ, 1.0, ["service:adaptiq"])
     if first.name(BED_TYPE_INTEX):

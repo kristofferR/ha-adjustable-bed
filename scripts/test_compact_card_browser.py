@@ -584,13 +584,19 @@ async def main():
         leases = (
             "calls.filter(c=>c.service==='timed_move' && c.motor==='back' && c.direction==='up')"
         )
-        stopped = "calls.some(c=>c.entity_id==='cover.left_back' && c.service==='stop_cover')"
+        stopped = """cancelled => {
+          const lease = calls.find(c => c.service === 'timed_move');
+          return calls.some(c => c.domain === 'adjustable_bed' && c.service === 'stop_all'
+            && c.device_id === 'left' && c.side === 'left'
+            && c.hold_owner === lease.hold_owner && c.hold_generation === lease.hold_generation
+            && Boolean(c.hold_cancelled) === cancelled);
+        }"""
         await card.locator(".compact-graphic").click()
         await card.locator("dialog").get_by_role("button", name="Back up", exact=True).first.focus()
         await page.keyboard.down("Space")
         await page.wait_for_function(f"{leases}.length >= 3")
         await page.keyboard.up("Space")
-        await page.wait_for_function(stopped)
+        await page.wait_for_function(stopped, arg=False)
         assert await page.evaluate(f"new Set({leases}.map(c=>c.hold_owner)).size") == 1
         await card.locator("dialog").get_by_role("button", name="Close", exact=True).click()
         await card.locator("dialog").wait_for(state="detached")
@@ -604,7 +610,7 @@ async def main():
         assert await tap_up.get_attribute("aria-pressed") == "true"
         await page.keyboard.press("Escape")
         await card.locator("dialog").wait_for(state="detached")
-        await page.wait_for_function(stopped)
+        await page.wait_for_function(stopped, arg=True)
         renewals = await page.evaluate(f"{leases}.length")
         await page.wait_for_timeout(600)
         assert await page.evaluate(f"{leases}.length") == renewals

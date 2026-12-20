@@ -9608,6 +9608,9 @@
  "sensor:vibradorm_app_xmc_status": {
   "card_section": "hidden"
  },
+ "sensor:vibrasonic_firmware_version": {
+  "card_section": "hidden"
+ },
  "sensor:vivasleep_alarm_strength": {
   "card_section": "hidden"
  },

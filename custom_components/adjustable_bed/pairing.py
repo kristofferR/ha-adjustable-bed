@@ -101,6 +101,7 @@ from .const import (
     BED_TYPE_TRUEMOTION,
     BED_TYPE_TSI_RFP,
     BED_TYPE_VIBRA_SONIC,
+    BED_TYPE_VIBRASONIC,
     BED_TYPE_YAMADA,
     BED_TYPE_ZINUS,
     CB24_BED_SELECTION_A,
@@ -301,6 +302,7 @@ _STANDALONE_ONLY_APP_NAMES: Final = {
     BED_TYPE_ZINUS: "Zinus智能",
     BED_TYPE_BEYOND_SLEEP: "Beyond Sleep",
     BED_TYPE_VIBRA_SONIC: "Vibra Sonic",
+    BED_TYPE_VIBRASONIC: "vibrasonic",
 }
 SINGLE_ADDRESS_SIDE_AWARE_BED_TYPES: Final = frozenset(
     {

@@ -203,6 +203,7 @@ Devices & services > Adjustable Bed** and choose **Reconfigure**.
 | TSC | [TSC SensAI Mattress](beds/stareep.md#tsc-sensai-mattress) |
 | TSI RFP | [TSI RFP](beds/tsi-rfp.md) |
 | Ultra Series | [Leggett & Platt](beds/leggett-platt.md) |
+| Vibra Sonic | [Beyond Sleep](beds/beyond-sleep.md#beyond-sleep-app), [vibrasonic](beds/beyond-sleep.md#vibrasonic-app) |
 | Vibradorm | [Vibradorm](beds/vibradorm.md) |
 | Vispring | [Vispring Remote](beds/okin-nframe.md#vispring-remote) |
 | Werkmeister | [Vibradorm](beds/vibradorm.md) |
