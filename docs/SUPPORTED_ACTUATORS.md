@@ -37,6 +37,7 @@ Devices & services > Adjustable Bed** and choose **Reconfigure**.
 | Bedre Nætter | [Linak](beds/linak.md) |
 | BedSmart / X-Series | [Richmat](beds/richmat.md#bedsmart--x-series) |
 | BedTech | [BedTech, newer app](beds/richmat.md#bedtech), [Bed Tech, older app](beds/richmat.md#bed-tech) |
+| Bell’Arte | [Bell’Arte](beds/ativita.md#bellarte) |
 | BERUN | [BERUN](beds/berun.md) |
 | BetterLiving | [Keeson](beds/keeson.md#betterliving2) |
 | Beyond Sleep | [Beyond Sleep](beds/beyond-sleep.md) |
@@ -70,6 +71,7 @@ Devices & services > Adjustable Bed** and choose **Reconfigure**.
 | Ergomotion | [Keeson](beds/keeson.md) |
 | ErgoSportive | [Keeson](beds/keeson.md) |
 | eShine | [eShine E2000 to E5000](beds/okin-nframe.md#eshine), [eShine E6000](beds/richmat.md#eshine) |
+| Fisiosonno | [Fisiosonno](beds/ativita.md#fisiosonno) |
 | Flexispot | [Flexispot](beds/flexispot.md) |
 | Floyd | [Kaidi](beds/kaidi.md) |
 | Germany Motions | [GM Bed Control](beds/richmat.md#gm-bed-control) |
@@ -85,7 +87,7 @@ Devices & services > Adjustable Bed** and choose **Reconfigure**.
 | HJBed | [HJBed](beds/richmat.md#hjbed) |
 | HomeLink | [LinkJapan electric bed](beds/homelink.md) |
 | Hush | [Hush Base](beds/hush-base.md) (L200 to L500, S175 to S575 and SH split-head models) |
-| iCtrl X1 | [iCtrl X1](beds/ictrl-x1.md) |
+| iCtrl B1, iCtrl X1, iCtrlK1 | [iCtrl](beds/ictrl-x1.md) |
 | iFlex | [Mattress Firm 900 / iFlex](beds/okin-5a.md#mattress-firm-900--iflex) |
 | Instant Comfort | [Personal Comfort / Instant Comfort](beds/personal-comfort.md#instant-comfort) |
 | Intellibed | [Intellibed Sleep Genius OLD](beds/keeson.md#intellibed-sleep-genius-old), [Intellibed Sleep Genius HHC](beds/motomotion.md#intellibed-sleep-genius-hhc) |
@@ -151,13 +153,14 @@ Devices & services > Adjustable Bed** and choose **Reconfigure**.
 | Purple | [Keeson](beds/keeson.md) |
 | QMS | [Solace](beds/ff_frame.md) |
 | Relax Motion | [Relax Motion](beds/relax-motion.md) |
+| RelaxMag | [RelaxMag Infinity](beds/ativita.md#relaxmag-infinity) |
 | Resident | [Okin](beds/okin-nframe.md), [Okin CST](beds/okin-nframe.md#okin-cst) |
 | Restonic | [Keeson](beds/keeson.md), [Restonic app](beds/restonic.md) |
 | Reverie | [Reverie](beds/reverie.md) |
 | Rize | [Customatic](beds/okin-nframe.md#customatic-family) (Clarity, Remedy), [Kaidi](beds/kaidi.md) (Remedy III and newer Mouselet-based beds), [Okin](beds/okin-nframe.md), [Okin CST](beds/okin-nframe.md#okin-cst) (Sanctuary, Aviada, Bob, Contempo, II Carefree, II Clarity) |
 | Rondure | [Rt02 Rotobed (Rest Assist)](beds/langjue.md#rest-assist), [1500 Tilt Base](beds/keeson.md#rondure) |
 | Roomi | [Dorsal / Roomi](beds/richmat.md#dorsal--roomi), [ROOMI bed (S655 Plus)](beds/richmat.md#roomi-bed-s655-plus) |
-| Saatva | [Saatva](beds/richmat.md#saatva) |
+| Saatva | [Adjustable bases](beds/richmat.md#saatva) and [Solaire air mattresses](beds/smart-zone-bed.md#saatva-solaire) |
 | Sealy | [Solace](beds/ff_frame.md) (Sealy MotionFlex and [Sealy FlexiRest](beds/ff_frame.md#sealy-flexirest)), [Sealy Posturematic](beds/okin-5a.md#sealy-posturematic-cb35), [Sealy Smart Life China](beds/sealy-smart-life.md), [Taly Sleep](beds/taly.md) (Sealy Trial A12) |
 | Sealy Posturematic | [Sealy Posturematic (CB35)](beds/okin-5a.md#sealy-posturematic-cb35), [Sealy Posturematic app](beds/okin-5a.md#sealy-posturematic-app) |
 | SealyMF | [Solace](beds/ff_frame.md) |
@@ -193,6 +196,7 @@ Devices & services > Adjustable Bed** and choose **Reconfigure**.
 | Swiss Sense | [Adaptiq Sleep](beds/adaptiq.md) |
 | Symphony | [Okin](beds/okin-nframe.md) |
 | SYNARGY | [Smart Comfort seats](beds/smart-comfort.md) |
+| Takeda | [Takeda Colchões](beds/ativita.md#takeda-colchões) |
 | Taly Sleep | [Taly Sleep](beds/taly.md) |
 | Tempur | [Keeson](beds/keeson.md) |
 | Tempur ProSmart / ProSmart Air | [Tempur Sleeptracker-AI](beds/sleeptracker.md) |

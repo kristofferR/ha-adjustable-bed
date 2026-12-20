@@ -188,6 +188,8 @@ def _protocol_variant_for_bed_type(bed_type: str) -> str | None:
         return "p1"
     if bed_type == "dreamsense":
         return "blue"
+    if bed_type == const.BED_TYPE_XPBASE:
+        return "FNRM"
     if bed_type == const.BED_TYPE_NORDIC_ERGO:
         return "AFEG200"
     if bed_type == "saatva":
@@ -393,6 +395,9 @@ async def _create_controller_for_bed_type(
         coordinator.entry.data[const.CONF_PRODUCT_TYPE] = "4"
     if bed_type == const.BED_TYPE_INTEX:
         coordinator.entry.data.update({const.CONF_PRODUCT_TYPE: "AIRBED-10", const.CONF_BLE_DEVICE_NAME: "AIRBED-10"})
+    if bed_type == const.BED_TYPE_SAATVA_SOLAIRE:
+        coordinator.entry.data[const.CONF_PRODUCT_TYPE] = "dual_queen"
+        return await create_controller(coordinator, bed_type, variant, client, device_name="FAP1")
     if bed_type == const.BED_TYPE_SMART_ZONE_BED:
         coordinator.entry.data[const.CONF_PRODUCT_TYPE] = "6ZONE"
         return await create_controller(coordinator, bed_type, variant, client, device_name="6ZONE-123")

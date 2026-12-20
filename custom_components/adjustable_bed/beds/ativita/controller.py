@@ -63,6 +63,7 @@ class AtivitaController(ProfileExecution[app.AtivitaProfile], BedController):
         self._link: Link | None = None
         self._failed: Link | None = None
         self._routine: str | None = None
+        self._routine_generation = 0
         previous = coordinator.capability_controller
         self._pending_layout = (
             previous._reported_layout | previous._pending_layout
@@ -237,6 +238,8 @@ class AtivitaController(ProfileExecution[app.AtivitaProfile], BedController):
             # Re-evaluate light availability even before the first power report.
             updates.append(state.POWER["O"](self.status.enabled.get("O")))
         if key == "#" and not self.status.packages:
+            # A later #P1 cannot revive a batch interrupted by #PN.
+            self._routine_generation += 1
             self._routine = None
             updates.append(state.ROUTINE(None))
         self.forward_controller_state_updates(
@@ -903,9 +906,13 @@ class AtivitaController(ProfileExecution[app.AtivitaProfile], BedController):
 
     async def _play(self, name: str) -> None:
         link = self._live()
+        generation = self._routine_generation
+
+        def current() -> bool:
+            return self._link is link and self._routine_generation == generation
 
         def check() -> None:
-            if not self.controller_button_available(f"ativita_{name}"):
+            if not current() or not self.controller_button_available(f"ativita_{name}"):
                 raise invalid("option_unavailable")
 
         check()
@@ -914,16 +921,18 @@ class AtivitaController(ProfileExecution[app.AtivitaProfile], BedController):
             frames = app.STOP_ROUTINE
         else:
             card = self._current_card() if name == "current" else app.ROUTINES[name]
-            frames = app.routine_frames(card, self.status.hidden)
+            frames = app.routine_frames(
+                card, self.status.hidden, independent_mode=self.profile.independent_routine_mode
+            )
         with self.sent_state(
             state.ROUTINE(None if stop else app.ROUTINE_NAMES[name]),
-            is_current=lambda: self._link is link,
+            is_current=current,
         ):
             self._routine = None
             for frame in frames:
                 if not await self._send(link, frame, self._coordinator.cancel_command, check=check):
                     return
-            if not stop:
+            if not stop and current():
                 self._routine = name
 
     def controller_button_available(self, key: str) -> bool:

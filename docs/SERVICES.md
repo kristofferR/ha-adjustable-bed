@@ -81,7 +81,7 @@ For named raise/lower/stop voice commands and Apple Home controls, see
 | [`customatic_move_simultaneously`](#customatic_move_simultaneously) | Customatic: move motors together | Moves up to three motors together, then stops them. |
 | [`dreamsense_delete_alarm`](#dreamsense_delete_alarm) | Dream Sense: delete alarm | Deletes a repeating alarm from the bed's alarm list. |
 | [`muuegm_enable_alarm`](#muuegm_enable_alarm) | MUUEGM: enable alarm | Preserve an ABF07 alarm's reported fields while enabling or disabling it. |
-| [`dreamsense_light`](#dreamsense_light) | Dream Sense and Likimio lighting | Set the bed light color or duration after a Dream Sense Bed or Likimio receiver reports lighting support. |
+| [`dreamsense_light`](#dreamsense_light) | Dream Sense, Likimio and +XP BASE lighting | Set the bed light color or duration after a Dream Sense Bed, Likimio or +XP BASE receiver reports lighting support. |
 | [`fsm_relax_calibrate`](#fsm_relax_calibrate) | FSM Relax: calibrate | Calibrate the bed with its configured motor directions. Calibration is sent once; if Home Assistant reports an error, check the bed before you try again. |
 | [`floyd_action`](#floyd_action) | Floyd: settings | Moves to a preset, saves over a built-in preset, or links a bed to a room in the app. |
 | [`furnimove_action`](#furnimove_action) | FurniMove: press button | Presses one of the handset's buttons, optionally holding it. |
@@ -1433,12 +1433,12 @@ the **Alarm response** sensor's attributes. Every selected bed must have that
 alarm.
 
 <a id="dreamsense_light"></a>
-**`dreamsense_light`**: Set the bed light color or duration after a Dream Sense Bed or Likimio receiver reports lighting support.
+**`dreamsense_light`**: Set the bed light color or duration after a Dream Sense Bed, Likimio or +XP BASE receiver reports lighting support.
 
 | Field | Name | Meaning |
 |-------|------|---------|
 | `rgb_color` | Color | Red, green and blue, each 0–255. |
-| `seconds` | Duration | 0 keeps the light on; otherwise up to 900 seconds (15 minutes). On the Blue product: 30, 40 or 50 minutes or 1 to 8 hours, in seconds, or as before up to 300 seconds sent as given. |
+| `seconds` | Duration | 0 keeps the light on; otherwise up to 900 seconds (15 minutes). On +XP BASE, use whole minutes. On the Blue product: 30, 40 or 50 minutes or 1 to 8 hours, in seconds, or as before up to 300 seconds sent as given. |
 
 Give `rgb_color`, `seconds` or both. The bed must report lighting support first.
 
