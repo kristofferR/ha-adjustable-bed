@@ -29,7 +29,7 @@ from .adapter import (
 )
 from .address_lock import async_get_connect_lock
 from .beds.kaidi.protocol import extract_kaidi_advertisement, kaidi_advertisement_to_dict
-from .codec import adaptiq
+from .codec import adaptiq, aireloom_adapt
 from .codec import ativita as ativita_codec
 from .codec import heka as heka_codec
 from .codec import mline as mline_codec
@@ -104,6 +104,7 @@ if TYPE_CHECKING:
 _LOGGER = logging.getLogger(__name__)
 _PRIVATE_CHARACTERISTICS = {
     *SLEEPTRACKER_SECRET_CHARACTERISTICS,
+    *aireloom_adapt.PRIVATE,
     COMFORT_MOTION_BTNAME_CHAR_UUID,
     COMFORT_MOTION_LIERDA3_BTNAME_CHAR_UUID,
 }
@@ -290,6 +291,7 @@ class BLEDiagnosticRunner:
         self.coordinator = coordinator
 
         self._client: BleakClient | None = None
+        self._aireloom_capture = coordinator is not None and coordinator.bed_type == "aireloom_adapt"
         self._adaptiq_capture = coordinator is not None and coordinator.bed_type == "adaptiq"
         self._bryte_private_channels: set[str] = set()
         self._using_coordinator_connection: bool = False
@@ -757,6 +759,10 @@ class BLEDiagnosticRunner:
 
         # The standard serial UUID is shared. Identify raw-address captures
         # before a read or queued callback can outlive the service collection.
+        self._aireloom_capture = self._aireloom_capture or any(
+            char.uuid.lower() in aireloom_adapt.PRIVATE
+            for service in services_collection for char in service.characteristics
+        )
         self._adaptiq_capture = self._adaptiq_capture or any(
             char.uuid.lower() in adaptiq.MATTRESS_CHARACTERISTICS
             for service in services_collection
@@ -855,7 +861,7 @@ class BLEDiagnosticRunner:
             control_uuid = controller.control_characteristic_uuid.lower() if controller else None
             if (
                 self._private_sensai_channel(uuid)
-                or self._private_adaptiq_value(uuid)
+                or self._private_mattress_value(uuid)
                 or uuid in _PRIVATE_CHARACTERISTICS
                 or (uuid == heka.IO and heka_codec.private(bytes(value)))
                 or uuid == smartlife.CHANNEL
@@ -1032,7 +1038,7 @@ class BLEDiagnosticRunner:
             return info
 
         for name, uuid in DEVICE_INFO_CHARS.items():
-            if self._private_adaptiq_value(uuid) or self._private_bryte_channel(uuid):
+            if self._private_mattress_value(uuid) or self._private_bryte_channel(uuid):
                 info[name] = REDACTED
                 continue
             try:
@@ -1205,7 +1211,9 @@ class BLEDiagnosticRunner:
                         err,
                     )
 
-    def _private_adaptiq_value(self, uuid: str) -> bool:
+    def _private_mattress_value(self, uuid: str) -> bool:
+        if self._aireloom_capture and (uuid in aireloom_adapt.SERVICES or uuid in DEVICE_INFO_CHARS.values()):
+            return True
         return uuid in adaptiq.PRIVATE and (uuid != adaptiq.SERIAL or self._adaptiq_capture)
 
     def _private_keeson_indication(self, payload: bytes) -> bool:
@@ -1226,7 +1234,7 @@ class BLEDiagnosticRunner:
         payload = bytes(data)
         uuid = characteristic_uuid.lower()
         sensitive = (
-            self._private_adaptiq_value(uuid)
+            self._private_mattress_value(uuid)
             or uuid in _PRIVATE_CHARACTERISTICS
             or (uuid == heka.IO and heka_codec.private(payload))
             or self._private_bryte_channel(uuid)

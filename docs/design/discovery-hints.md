@@ -32,6 +32,12 @@ advertise (`TEST`, `SLEEP`, `1320`, `1520`). They stay in the hints, so
 detection still reads them, but get no matcher: they never start discovery on
 their own, and their apps stay selectable by hand.
 
+Aireloom Adapt uses a masked service with a device-specific suffix. Its hint
+checks the complete 128-bit list after the first advertising record, or the
+normalized UUID when the adapter omits raw data. It offers the app in the
+device picker. The manifest only accepts exact service UUIDs, so this hint
+contributes no automatic matcher.
+
 `_excluded.py` holds the shared service UUIDs and the name fragments of
 non-bed devices that advertise them. Detection rejects such a name only when
 nothing but those UUIDs and standard Bluetooth services (Battery, Device

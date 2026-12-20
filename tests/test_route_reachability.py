@@ -60,6 +60,44 @@ class Case:
         return f"{self.family}:{self.model}"
 
 
+@pytest.mark.parametrize("key", ("1", "2", "3", "4", "5"))
+async def test_aireloom_adapt_routes(
+    key, hass, mock_bleak_client, mock_coordinator_connected, enable_custom_integrations, monkeypatch,
+):
+    from custom_components.adjustable_bed.profiles.aireloom_adapt import LAYOUTS
+    from tests import aireloom_adapt_vectors as vectors
+    from tests.aireloom_adapt_support import attach, writes
+
+    run, _, _, _ = await attach(hass, mock_bleak_client, monkeypatch, key)
+    status = await run("status")
+    assert len(status["pressures"]) == 12
+    assert len(status["display"]["levels"]) == (16 if key == "4" else 8)
+    assert status["targets"][0] == {"value": -6, "unit": "s"}
+    assert (await run("configuration"))["left_calibration"] == -2
+    assert writes(mock_bleak_client) == [vectors.CONFIG]
+    downloaded = await run("correct", confirmed=True)
+    assert writes(mock_bleak_client)[1:] == [vectors.CORRECTIONS[key], "ff00"]
+    assert downloaded["sessions"][0]["targets"][0] == {"value": 10, "unit": "s"}
+    assert downloaded["sessions"][0]["movements"][0][1]["pressures"][0] == 138
+    result = await run("erase", confirmed=True, saved=True, archive=downloaded["archive"])
+    assert result["result"] == "erased"
+    assert writes(mock_bleak_client)[1:] == ["ff00", vectors.ERASE]
+    for side in LAYOUTS[key].sides:
+        response = await run("apply_profile", source="saved", mattress_side=side,
+                             levels="00112345", weight=75.8, height=180, confirmed=True)
+        assert response["result"] == "reported"
+        frames = writes(mock_bleak_client)
+        expected = {"left": vectors.LEFT, "right": vectors.RIGHT,
+                    "both": vectors.MIRROR if key == "1" else vectors.BOTH}
+        assert frames[-2] == expected[side] and frames[-1].startswith("0f0f")
+        assert frames[:-2] == [frame for target, weight, _, frame in vectors.CALIBRATION
+                               if weight == 75.8 and side in (target, "both")]
+        await run("stop_session", mattress_side=side, confirmed=True)
+        clock, stop = writes(mock_bleak_client)
+        assert clock.startswith("0f0f")
+        assert stop == vectors.STOPS["both" if key == "5" else side]
+
+
 def test_adaptiq_characteristic_routes() -> None:
     """The same bytes have different effects depending on the destination."""
     vectors = json.loads((FIXTURES / "adaptiq/vectors.json").read_text())
