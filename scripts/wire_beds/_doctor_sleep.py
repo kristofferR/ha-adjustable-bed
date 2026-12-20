@@ -10,6 +10,8 @@ _TX = "6e400002-b5a3-f393-e0a9-e50e24dcca9e"
 _RX = "6e400003-b5a3-f393-e0a9-e50e24dcca9e"
 _START = "6e9a000008 6e02010071 6e08010178 6e0a000179 6e1a000088 5e1a000179 5e1b00017a 6e2100008f 6e22000090 "
 _KEYS = {
+    "3i": "24 25 26 27 2b 2c 2d 2e 2f 30 31 45 62 66 b2 b3 f4 f5",
+    "o2rm": "24 25 26 27 29 2a 2b 2c 2e 2f 31 3c 45 48 4c 4e 58 59 5f 61 63 64 65 66",
     "garm": "24 25 26 27 2b 2e 31 3c 3f 40 41 42 48 4c 4e 5e 5f 61 63 71 72 75 84 d4 d5 d6 d8",
     "7irm": "24 25 26 27 2b 2c 2d 2e 2f 30 31 3c 3f 40 41 42 45 46 48 4c 4e 58 5e 5f 61 62 63 64 66 b2 b3 f4 f5",
     "kjrm": "24 25 26 27 2b 2c 2e 2f 31 3c 45 46 58 64 66 69",
@@ -56,10 +58,10 @@ class DoctorSleep:
                     self._angle(axis, notify)
             elif frame == "6e9aa000a8":
                 notify(_RX, _sum(bytes.fromhex("6e90a011")))
+        elif self.model in ("3i", "garm") and frame == "6e08010178":
+            notify(_RX, bytes.fromhex("6e09010078"))
         elif self.model == "garm":
-            if frame == "6e08010178":
-                notify(_RX, bytes.fromhex("6e09010078"))
-            elif frame == "6e0a000179":
+            if frame == "6e0a000179":
                 notify(_RX, bytes.fromhex("6e0e00037f"))
             elif frame == "5e1b00017a":
                 notify(_RX, _sum(bytes.fromhex("5e1b0001") + bytes(26)))
@@ -120,9 +122,13 @@ class DoctorSleep:
             self._press(a, b, now, notify)
         elif kind == 0x20 and self.model == "kjrm":
             self._calendar(data, notify)
-        elif kind == 5 and b == {"7irm": 2, "garm": 0}.get(self.model):
+        elif kind == 5 and b == {"7irm": 2, "garm": 0, "3i": 0}.get(self.model):
             self.due = 6
-        elif kind == 6 and self.due == 6 and b in (0, 0x2E, 0x2F):
+        elif (
+            kind == 6
+            and self.due == 6
+            and (a, b) in ((0, 0), (1, 0x2F if self.model == "7irm" else 0x2E))
+        ):
             self.due = None
             notify(_RX, _sum(bytes((0x6E, 7, 2 if self.model == "7irm" else 1, 1 if b else 2))))
         elif self.model == "7irm" and kind == 0x13 and a < 24 and b < 60:
@@ -173,19 +179,30 @@ class DoctorSleep:
         if (
             name == "sync_clock"
             and not declared
-            and self.model == "garm"
+            and self.model in ("garm", "3i", "o2rm")
             and error == "ServiceValidationError"
             and detail == "Contract Test Bed has no clock to set."
         ):
+            if self.model == "o2rm":
+                return "This layout has no alarm or clock"
             return "The legacy countdown has no clock synchronization"
         return None
 
 
 def build(route: Route) -> Recipe | None:
-    if route.sid not in ("doctor_sleep", "doctor_sleep:callback", "doctor_sleep:calendar"):
-        return None
     model = (route.variant or "").removeprefix("model_")
+    if (
+        not route.variant
+        or not route.variant.startswith("model_")
+        or model not in _KEYS
+        or route.layout.get("services") != {"6e400001-b5a3-f393-e0a9-e50e24dcca9e": [_TX, _RX]}
+        or route.layout.get("properties") != {_TX: ["write"], _RX: ["notify"]}
+        or route.receiver_options != ({"version": 1} if model == "7irm" else {})
+    ):
+        return None
     bed = DoctorSleep(model)
+    if model == "o2rm":
+        return Recipe(bed, renew=(1200, 800), lease_control="mh_24")
     extra = {}
     for enabled in (True, False):
         request = {
@@ -193,8 +210,8 @@ def build(route: Route) -> Recipe | None:
                 "enabled": enabled,
                 "hour": 7 if enabled else 0,
                 "minute": 30 if enabled else 0,
-                "slot": 1 if model == "garm" else 2,
-                "slot_provided": model != "garm",
+                "slot": 1 if model in ("garm", "3i") else 2,
+                "slot_provided": model not in ("garm", "3i"),
                 "wake_action": "memory_1" if enabled and model != "7irm" else "none",
                 "weekdays": [0, 6] if enabled and model == "kjrm" else [],
                 "reference_time": "local_start",

@@ -39,6 +39,7 @@ from .const import (
     BED_TYPE_BETTERLIVING2,
     BED_TYPE_COMFORT_ENHANCEMENT3,
     BED_TYPE_COSYWORLD,
+    BED_TYPE_DOCTOR_SLEEP,
     BED_TYPE_ENSO2,
     BED_TYPE_ERGOBED,
     BED_TYPE_ESHINE_OKIN,
@@ -433,9 +434,12 @@ def recommend_profile(
         *related_app_choices(detected.bed_type, observed_variant),
         *advertised_apps(detected.signals),
     ]
-    # Thomas Cole Sleep and Posh+ Lavish layouts come from the app's picker,
-    # independently of the receiver's Bluetooth identity.
-    receiver_apps = set(apps) - {BED_TYPE_RICHMAT_THOMAS, BED_TYPE_POSH_LAVISH}
+    # Shared receiver names cannot identify which of these apps the user chose.
+    receiver_apps = set(apps) - {
+        BED_TYPE_DOCTOR_SLEEP,
+        BED_TYPE_RICHMAT_THOMAS,
+        BED_TYPE_POSH_LAVISH,
+    }
     if current in apps or (current != bed_type and bed_type in matches):
         # An explicitly selected app already resolves this generic identity.
         return None

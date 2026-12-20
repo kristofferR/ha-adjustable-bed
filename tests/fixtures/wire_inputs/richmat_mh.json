@@ -25,8 +25,10 @@
   },
   "scenarios": {
     "doctor_sleep": {"bed_type":"doctor_sleep","protocol_variant":"model_garm","layout_id":"doctor_sleep"},
-    "doctor_sleep:callback": {"bed_type":"doctor_sleep","protocol_variant":"model_7irm","layout_id":"doctor_sleep"},
+    "doctor_sleep:callback": {"bed_type":"doctor_sleep","protocol_variant":"model_7irm","layout_id":"doctor_sleep","receiver_options":{"version":1}},
     "doctor_sleep:calendar": {"bed_type":"doctor_sleep","protocol_variant":"model_kjrm","layout_id":"doctor_sleep"},
+    "doctor_sleep:model_3i": {"bed_type":"doctor_sleep","protocol_variant":"model_3i","layout_id":"doctor_sleep"},
+    "doctor_sleep:model_o2rm": {"bed_type":"doctor_sleep","protocol_variant":"model_o2rm","layout_id":"doctor_sleep"},
     "posh_lavish": {"bed_type": "posh_lavish", "protocol_variant": "model_a7rm", "layout_id": "richmat_revive"},
     "posh_lavish:model_a7rm": {"bed_type": "posh_lavish", "protocol_variant": "model_a7rm", "entry_data": {"capabilities": {"richmat_mh": {}}}, "layout_id": "richmat_revive"},
     "posh_lavish:model_a7rm_split": {"bed_type": "posh_lavish", "protocol_variant": "model_a7rm_split", "entry_data": {"capabilities": {"richmat_mh": {"app": "posh_lavish", "model": "a7rm_split", "transmit_mode": 2}}}, "layout_id": "richmat_revive"},
