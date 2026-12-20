@@ -879,6 +879,27 @@ def _sensai_actions(controller: Any) -> Iterator[Operation]:
         yield "combined firmness", functools.partial(controller.firmness, zones, 15)
 
 
+def smart_air_bed_cases() -> Iterator[Case]:
+    """Every distinct pressure layout exercises the selected side and chamber."""
+    from custom_components.adjustable_bed.codec import smart_air_bed as codec
+    from custom_components.adjustable_bed.profiles.smart_air_bed import MODELS
+
+    for sid in scenario_ids("smart_air_bed"):
+        setup = scenario(sid)
+        prefix = setup.entry_data["product_type"]
+        layout = MODELS[prefix]
+        yield Case(
+            "smart_air_bed", prefix, setup,
+            {
+                "firm": codec.pump(0), "deflate": codec.pump(0, deflate=True),
+                "automatic": codec.pump(0, fast=True), "stop": codec.STOP,
+                "recall": codec.recall(0, whole=layout.zones > 1),
+                "target": codec.pressure(0, 0),
+                **{f"save:{ch}": codec.save(ch) for ch in layout.channels[0]},
+            },
+        )
+
+
 def intex_cases() -> Iterator[Case]:
     """Run every key pair for each screen, including the shared Stop route."""
     from custom_components.adjustable_bed.profiles.intex import PROFILES
@@ -1123,6 +1144,7 @@ FAMILIES: tuple[Callable[[], Iterator[Case]], ...] = (
     gmcontrol_cases,
     flexispot_cases,
     gmmotors_302_cases,
+    smart_air_bed_cases,
     intex_cases,
     smartlife_cases,
     alya_cases,

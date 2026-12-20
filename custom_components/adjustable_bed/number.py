@@ -590,6 +590,12 @@ class AdjustableBedControllerNumber(AdjustableBedEntity, NumberEntity):
                 self._spec_present = live is not None
                 changed = True
             if live is not None:
+                if self._spec.native_min_value != live.native_min_value:
+                    self._attr_native_min_value = live.native_min_value
+                    changed = True
+                if self._spec.native_step != live.native_step:
+                    self._attr_native_step = live.native_step
+                    changed = True
                 if self._spec.native_max_value != live.native_max_value:
                     self._attr_native_max_value = live.native_max_value
                     changed = True
@@ -608,11 +614,13 @@ class AdjustableBedControllerNumber(AdjustableBedEntity, NumberEntity):
         if not _valid_controller_number_value(self._spec, value):
             raise invalid("value_out_of_range", min=self._spec.native_min_value, max=self._spec.native_max_value, step=self._spec.native_step)
 
+        target = self._spec.target_identity
+
         async def set_value(ctrl: BedController) -> None:
             live = next(
                 (spec for spec in ctrl.controller_number_specs if spec.key == self._spec.key), None
             )
-            if live is None or not _valid_controller_number_value(live, value):
+            if live is None or live.target_identity != target or not _valid_controller_number_value(live, value):
                 raise invalid("option_unavailable")
             await live.set_fn(ctrl, value)
 

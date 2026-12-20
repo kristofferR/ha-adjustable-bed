@@ -280,6 +280,7 @@ from .const import (
     BED_TYPE_SLEEPYS_BOX24,
     BED_TYPE_SLEEPYS_BOX25,
     BED_TYPE_SLEEPYS_ELITE_APP,
+    BED_TYPE_SMART_AIR_BED,
     BED_TYPE_SMART_BASE,
     BED_TYPE_SMART_LIFE_BASE,
     BED_TYPE_SMART_ZONE_BED,
@@ -801,7 +802,7 @@ def _rests_on_shared_service(
         and not any(
             isinstance(hint, ManufacturerHint)
             or isinstance(hint, NameHint) and not hint.bed_types.issubset(
-                {"avek", BED_TYPE_AMINACH, BED_TYPE_AMINACH_BASIC, *MOTECK_ADAPTER_BED_TYPES, "softide"}
+                {"avek", BED_TYPE_AMINACH, BED_TYPE_AMINACH_BASIC, *MOTECK_ADAPTER_BED_TYPES, "softide", BED_TYPE_SMART_AIR_BED}
             )
             for hint in first.hints
         )
@@ -851,6 +852,7 @@ BED_TYPE_DISPLAY_NAMES: dict[str, str] = {
     BED_TYPE_AEROFLEX: "Aeroflex app",
     "smartlife": "KingKoil Smartlife",
     BED_TYPE_INTEX: "INTEX Air Mattress Remote",
+    "smart_air_bed": "Smart Air Bed app",
     "smart_zone_bed": "Smart Zone Bed app",
     BED_TYPE_SAATVA_SOLAIRE: "Saatva Solaire (air mattress)",
     "tsi_rfp": "TSI RFP app",
@@ -1894,7 +1896,7 @@ def detect_new_bed(service_info: BluetoothServiceInfoBleak) -> DetectionResult:
     if (service_info.name or "").startswith(("Headboard126", "Headboard265")):
         return DetectionResult("smartbed", 0.9, ["name:smartbed_headboard"])
     first = first_pass(service_info)
-    result = _detect_with_first_pass(service_info, first)
+    result = _detect_with_first_pass(service_info, first, new_device=True)
     shared_okin_ffe = result.bed_type == BED_TYPE_KEESON and result.variant == KEESON_VARIANT_OKIN
     movita_candidate = (
         (result.confidence < 0.8 or shared_okin_ffe)
@@ -1977,7 +1979,7 @@ def detect_bed_type_detailed(service_info: BluetoothServiceInfoBleak) -> Detecti
 
 
 def _detect_with_first_pass(
-    service_info: BluetoothServiceInfoBleak, first: FirstPass
+    service_info: BluetoothServiceInfoBleak, first: FirstPass, *, new_device: bool = False
 ) -> DetectionResult:
     """Offer Good Vibe Sleep without changing an existing receiver/app choice."""
     if first.manufacturer(BED_TYPE_HOMELINK):
@@ -2307,6 +2309,27 @@ def _detect_with_first_pass(
                 *(result.ambiguous_types or ()), BED_TYPE_SMART_ZONE_BED,
             ]))
             result.signals.append(hint)
+    air_match = first.name(BED_TYPE_SMART_AIR_BED)
+    if air_match and new_device:
+        from .profiles.smart_air_bed import observe
+
+        air_match = observe(service_info)
+    if air_match and not any(
+        signal.startswith("excluded:") for signal in result.signals
+    ):
+        # Only replace the shared FFE0 default when HA would suppress it for
+        # lack of a name. Named Octo receivers need their split-bed guidance.
+        if result.bed_type is None or (
+            new_device and result.bed_type == BED_TYPE_OCTO
+            and result.confidence == 0.5 and is_mac_like_name(service_info.name)
+        ):
+            alternatives = ([result.bed_type] if result.bed_type else []) + (result.ambiguous_types or [])
+            result = DetectionResult(
+                BED_TYPE_SMART_AIR_BED, 0.3, ["name:smart_air_bed", *result.signals],
+                ambiguous_types=list(dict.fromkeys(alternatives)) or None,
+            )
+        elif result.bed_type != BED_TYPE_SMART_AIR_BED:
+            result.ambiguous_types = list(dict.fromkeys([*(result.ambiguous_types or ()), BED_TYPE_SMART_AIR_BED]))
     # This app checks the first manufacturer VALUE, without a company-id gate.
     # Its shared name/UART route offers an explicit app choice, never an ORE alias.
     manufacturer_value = next(iter((service_info.manufacturer_data or {}).values()), b"")

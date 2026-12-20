@@ -312,6 +312,7 @@ _BY_BED_TYPE: Final[dict[str, SideProfile]] = {
     "aireloom_adapt": SideProfile("Aireloom Adapt / React"),
     "intex": SideProfile("INTEX Air Mattress Remote", frozenset({CONF_BLE_DEVICE_NAME})),
     "saatva_solaire": SideProfile("Saatva Solaire"),
+    "smart_air_bed": SideProfile("Smart Air Bed", frozenset({CONF_BLE_DEVICE_NAME})),
     "smart_zone_bed": SideProfile("Smart Zone Bed"),
     "smartbed": SideProfile("SmartBed", frozenset({CONF_HAS_MASSAGE}), variant_owned=True),
     "aminach": SideProfile("AMINACH Platinum"),

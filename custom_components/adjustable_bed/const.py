@@ -517,6 +517,7 @@ BED_TYPE_AUTO_PILOT_2: Final = "auto_pilot_2"
 CONF_AUTO_PILOT_LAYOUT: Final = "auto_pilot_layout"
 BED_TYPE_AIRELOOM_ADAPT: Final = "aireloom_adapt"
 BED_TYPE_INTEX: Final = "intex"
+BED_TYPE_SMART_AIR_BED: Final = "smart_air_bed"
 BED_TYPE_SMART_ZONE_BED: Final = "smart_zone_bed"
 BED_TYPE_SAATVA_SOLAIRE: Final = "saatva_solaire"
 PV20_BED_TYPES: Final = (BED_TYPE_SMART_ZONE_BED, BED_TYPE_SAATVA_SOLAIRE)
@@ -1178,6 +1179,7 @@ SUPPORTED_BED_TYPES: Final = [
     BED_TYPE_AIRELOOM_ADAPT,
     BED_TYPE_AUTO_PILOT_2,
     BED_TYPE_INTEX,
+    BED_TYPE_SMART_AIR_BED,
     *PV20_BED_TYPES,
     BED_TYPE_TSI_RFP,
     BED_TYPE_MORPHEUS,

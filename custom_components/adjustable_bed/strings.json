@@ -9678,6 +9678,21 @@
       },
       "auto_pilot_2_progress": {
         "name": "Firmness progress"
+      },
+      "smart_air_pressure": {
+        "name": "Current pressure"
+      },
+      "smart_air_memory": {
+        "name": "Saved pressure"
+      },
+      "smart_air_activity": {
+        "name": "Pump activity",
+        "state": {
+          "idle": "Idle",
+          "inflating": "Inflating",
+          "deflating": "Deflating",
+          "adjusting": "Adjusting"
+        }
       }
     },
     "light": {
@@ -12010,6 +12025,9 @@
       },
       "auto_pilot_2_intensity": {
         "name": "Vibration intensity"
+      },
+      "smart_air_level": {
+        "name": "Target pressure"
       }
     },
     "select": {
@@ -13840,6 +13858,21 @@
           "yoga": "Yoga",
           "relax": "Relax",
           "stretch": "Stretch"
+        }
+      },
+      "smart_air_side": {
+        "name": "Mattress side",
+        "state": {
+          "left": "Left",
+          "right": "Right"
+        }
+      },
+      "smart_air_zone": {
+        "name": "Pressure zone",
+        "state": {
+          "zone_1": "Zone 1",
+          "zone_2": "Zone 2",
+          "zone_3": "Zone 3"
         }
       }
     },
@@ -22575,6 +22608,12 @@
     },
     "auto_pilot_2_stage": {
       "message": "Check side eligibility, completed measurements and changes to your calibrated profiles."
+    },
+    "smart_air_bed_receiver": {
+      "message": "Choose the matching Smart Air Bed model and move the Bluetooth adapter closer to the pump."
+    },
+    "smart_air_bed_gatt": {
+      "message": "The selected pump lacks the Bluetooth write and notification characteristics required by Smart Air Bed."
     }
   },
   "issues": {
