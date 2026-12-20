@@ -5002,6 +5002,21 @@
       "adjustable_bed_speech": {
         "name": "{action}"
       },
+      "ictrl_main_up": {
+        "name": "Move up"
+      },
+      "ictrl_main_down": {
+        "name": "Move down"
+      },
+      "ictrl_motion_up": {
+        "name": "Open"
+      },
+      "ictrl_motion_down": {
+        "name": "Close"
+      },
+      "ictrl_clear_memory": {
+        "name": "Clear memory {slot}"
+      },
       "ictrl_reclining_up": {
         "name": "Recline"
       },
@@ -6806,6 +6821,12 @@
       },
       "paramount_gearing": {
         "name": "Linked motion"
+      },
+      "ictrl_main": {
+        "name": "Main movement"
+      },
+      "ictrl_motion": {
+        "name": "Open and close"
       },
       "ictrl_reclining": {
         "name": "Reclining"
@@ -20204,7 +20225,7 @@
       "message": "{device_name} cannot save memory presets."
     },
     "ictrl_gatt_missing": {
-      "message": "The selected device lacks the Bluetooth controls required by iCtrl X1."
+      "message": "The selected device lacks the Bluetooth controls required by iCtrl."
     },
     "ictrl_no_reply": {
       "message": "The bed did not send a position report. Reconnect the bed and try again."

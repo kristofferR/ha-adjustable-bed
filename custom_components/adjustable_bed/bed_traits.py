@@ -99,6 +99,8 @@ from .const import (
     BED_TYPE_HUSH_BASE,
     BED_TYPE_HUSH_SLEEP_MM,
     BED_TYPE_HUSH_SLEEP_SXB,
+    BED_TYPE_ICTRL_B1,
+    BED_TYPE_ICTRL_K1,
     BED_TYPE_ICTRL_X1,
     BED_TYPE_ISLEEP,
     BED_TYPE_JALON,
@@ -348,6 +350,10 @@ _NONE: Final = BedTraits()
 _NO_ANGLES: Final = BedTraits(no_angle_feedback=True)
 _SCOPED: Final = BedTraits(connection_scoped_state=True)
 _NO_ANGLES_SCOPED: Final = BedTraits(no_angle_feedback=True, connection_scoped_state=True)
+_ICTRL: Final = replace(
+    _NO_ANGLES_SCOPED, owns_device_info_reads=True, single_address_native_both=False,
+    session_bound_stop=True, scoped_hold_release=True, single_command_target=True,
+)
 _NO_ANGLES_PERSISTENT: Final = BedTraits(no_angle_feedback=True, persistent_connection=True)
 _PERCENT_FEEDBACK_SCOPED: Final = BedTraits(
     position_feedback=True, percentage_positions=True, connection_scoped_state=True
@@ -387,10 +393,9 @@ _BED_TRAITS: Final[dict[str, BedTraits]] = {
     "ormatek": replace(_NO_ANGLES_SCOPED, owns_device_info_reads=True, connection_timeout=5),
     "dorsal": replace(_NO_ANGLES_SCOPED, owns_device_info_reads=True, connection_timeout=5.0),
     "berun": replace(_NO_ANGLES_SCOPED, owns_device_info_reads=True, connection_timeout=5),
-    BED_TYPE_ICTRL_X1: replace(
-        _NO_ANGLES_SCOPED, owns_device_info_reads=True, single_address_native_both=False,
-        session_bound_stop=True, scoped_hold_release=True, single_command_target=True,
-    ),
+    BED_TYPE_ICTRL_B1: replace(_ICTRL, allow_position_estimates=False),
+    BED_TYPE_ICTRL_K1: replace(_ICTRL, allow_position_estimates=False),
+    BED_TYPE_ICTRL_X1: _ICTRL,
     "nerum": replace(_NO_ANGLES_SCOPED, owns_device_info_reads=True),
     "relax_motion": _NO_ANGLES_SCOPED,
     "easyctrl": replace(_NO_ANGLES_SCOPED, owns_device_info_reads=True, single_address_native_both=False),

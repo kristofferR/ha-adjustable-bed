@@ -243,6 +243,7 @@ from .const import (
     BED_TYPE_HILDING_ANDERS,
     BED_TYPE_HJBED,
     BED_TYPE_HOMELINK,
+    BED_TYPE_ICTRL_B1,
     BED_TYPE_IFIT,
     BED_TYPE_INTEX,
     BED_TYPE_ISLEEP,
@@ -1880,7 +1881,7 @@ def _motor_count_options(
         return [2]
     if bed_type == "ultramatic_smart_bed":
         return [2]  # Compatibility field; the app controls are declared explicitly.
-    if bed_type in {BED_TYPE_OKIN_RF_ECO_BT, BED_TYPE_CHEERS_SMART_BED}:
+    if bed_type in {BED_TYPE_OKIN_RF_ECO_BT, BED_TYPE_CHEERS_SMART_BED, BED_TYPE_ICTRL_B1}:
         return [1]
     if bed_type == BED_TYPE_FURNIMOVE:
         return [1, 2, 3, 4]

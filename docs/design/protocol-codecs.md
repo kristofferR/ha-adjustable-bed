@@ -113,7 +113,11 @@ Both new formats share the mattress link and its notification owner.
 
 ## iCtrl X1
 
-The [iCtrl X1](../beds/ictrl-x1.md) profile uses `codec/ictrl_x1.py`.
+[iCtrl X1, iCtrlK1 and iCtrl B1](../beds/ictrl-x1.md) share `codec/ictrl_x1.py`.
+It reproduces all three apps' query, direction, Stop, Home and recall frames.
+Each profile selects its own controls and memory slots. K1 streams directions
+but sends Home once and stops on release on layouts 10, 20, 30 and 40.
+B1 has only Open and Close, and a failed entry query triggers Stop.
 Its query, key and target frames start with a single FF and a count of
 remaining bytes. Only the payload contributes to the one-byte sum.
 The FFFF frame encoder adds a different header and length, and Richmat's

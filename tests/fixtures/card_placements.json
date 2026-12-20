@@ -2120,6 +2120,9 @@
   "card_role": "up",
   "card_motor": "hjbed_sofa_travel"
  },
+ "button:ictrl_clear_memory": {
+  "card_section": "utility"
+ },
  "button:ictrl_headrest_down": {
   "card_section": "motors",
   "card_role": "down",
@@ -2132,6 +2135,26 @@
  },
  "button:ictrl_home": {
   "card_section": "presets"
+ },
+ "button:ictrl_main_down": {
+  "card_section": "motors",
+  "card_role": "down",
+  "card_motor": "ictrl_main"
+ },
+ "button:ictrl_main_up": {
+  "card_section": "motors",
+  "card_role": "up",
+  "card_motor": "ictrl_main"
+ },
+ "button:ictrl_motion_down": {
+  "card_section": "motors",
+  "card_role": "down",
+  "card_motor": "ictrl_motion"
+ },
+ "button:ictrl_motion_up": {
+  "card_section": "motors",
+  "card_role": "up",
+  "card_motor": "ictrl_motion"
  },
  "button:ictrl_reclining_down": {
   "card_section": "motors",
@@ -5297,6 +5320,14 @@
  "cover:ictrl_headrest": {
   "card_section": "motors",
   "card_motor": "ictrl_headrest"
+ },
+ "cover:ictrl_main": {
+  "card_section": "motors",
+  "card_motor": "ictrl_main"
+ },
+ "cover:ictrl_motion": {
+  "card_section": "motors",
+  "card_motor": "ictrl_motion"
  },
  "cover:ictrl_reclining": {
   "card_section": "motors",
