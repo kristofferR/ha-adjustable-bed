@@ -34,6 +34,7 @@ For named raise/lower/stop voice commands and Apple Home controls, see
 | [`forget_memory`](#forget_memory) | Forget a favorite | Removes the local favorite and clears an alarm using it; does not erase the bed position. |
 | [`set_aroma_timers`](#set_aroma_timers) | Set aroma timers | Sets the aromatherapy run times and pause on compatible Smart Base, Bedtech and Easy Rest beds. |
 | [`adaptiq_profile`](#adaptiq_profile) | Adaptiq Sleep firmness profile | Apply firmness settings, import a comfort code or manage automatic posture presets on one mattress. |
+| [`aireloom_adapt`](#aireloom_adapt) | Aireloom Adapt / React mattress | Apply firmness, read pressure, manage sleep recordings or test an empty mattress. |
 | [`aeroflex_aroma_timers`](#aeroflex_aroma_timers) | Set Aeroflex aroma timers | Sets aromatherapy durations after the receiver reports the accessory. |
 | [`set_alarm`](#set_alarm) | Set alarm | Sets or turns off the alarm stored in the bed. Each bed accepts only the options its own app offers; Home Assistant checks every selected bed before changing any. |
 | [`baseremote_settings`](#baseremote_settings) | Base Remote: color and receiver group | Sets the light color of a Base Remote bed, or changes the Bluetooth group stored in its receiver. |
@@ -937,6 +938,79 @@ lists using the left side. Each plan has three `temperatures` from 16 to
 to `[2, 0, 0]`. With `ai: true`, choose 19, 24 or 28 for the first and last
 temperatures. The interval determines the durations. Supply any curve
 points separately.
+
+## Aireloom Adapt / React
+
+<a id="aireloom_adapt"></a>
+
+Use `adjustable_bed.aireloom_adapt` on one [pressure mattress](beds/aireloom-adapt.md).
+Choose the operation and save the response privately. Action inputs, responses,
+and enabled sensors can contain health data and can remain in Home Assistant
+history or automation traces. Avoid sharing them.
+
+```yaml
+action: adjustable_bed.aireloom_adapt
+data:
+  device_id: your_mattress_device_id
+  operation: status
+response_variable: mattress
+```
+
+- `status` returns pressures in mbar, presence, movement, session state, targets
+  with units, display levels and device information. `configuration` reads
+  calibration and model settings. Use the shared `sync_clock` action for time.
+- `measure` takes the third status sample as the baseline. It waits for five of
+  the next ten samples to show at least two selected chambers occupied. The
+  response gives nonnegative pressure changes, with each value repeated for
+  a one-sided measurement. Allow fresh readings to arrive within 30 seconds.
+- `apply_profile` requires `confirmed: true`. Choose `mattress_side` for F4
+  (`left`, `right`, or `both` for saved settings). Other layouts select their
+  own side. Supply `levels` as a **quoted string** of eight or twelve digits.
+  Manual entries use 1–6. For example, `"11223456"` applies the six levels
+  in order. Use 0–5 for `saved`, `edit`, `physical` or `virtual`. A mapped
+  result uses digits 2, 4 and 5–8. The other sources use 1, 3 and 5–8.
+  Mapping itself is external. The mattress reports settings before the clock
+  sync. Check actual pressure with `status`.
+- To calibrate during a profile change, include both `weight` and `height`
+  in kg and cm. Nonpositive inputs skip calibration. With `imperial: true`,
+  supply pounds, whole feet and `inches`. Mapped results convert to whole kg
+  and cm. **Fresh manual profiles send pounds and whole feet directly** and
+  require the inches field even though it is omitted on the wire. Saved and
+  edited profiles use the stored values as given. Calibration truncates to
+  one byte and replaces 255 with zero. A failed calibration halts the change.
+- `stop_session` requires `confirmed: true` and, on F4, `mattress_side`.
+  It synchronizes the clock and requests the end of sleep recording.
+- `download` synchronizes the clock and returns recording status, available
+  stop choices, proposed corrections when idle and sleep history. Use
+  `correct` with `confirmed: true` to apply needed corrections before download.
+  End an active session separately and wait for standby before correcting.
+- **Erase permanently removes sleep history.** Save the complete download
+  first. If the first session contains movements and recording is idle, copy
+  its `archive` value to a separate `erase` call with `saved: true` and
+  `confirmed: true`. The integration checks the same mattress again and
+  refuses to erase changed or incomplete data or proceed if it observes new
+  recording activity. Keep the mattress unused throughout. The device erases
+  all sessions and cannot lock a specific download. After a reload or a failed
+  check, download again. Check the response for `erased` or `erase_failed`.
+
+### Supervised pressure test
+
+Keep everyone off the mattress. The test changes pressure across both sides
+even on F2 or F3. On Single it changes the first six chambers only. Each step
+requires both `empty: true` and `confirmed: true`. Stay present throughout.
+Leaving the sequence early can leave the mattress at the high setting.
+
+1. Run `quality_high` to request 127 mbar. Read the returned baseline.
+   `SE` means at least one reading was below 140 mbar. Otherwise it returns `S`.
+2. Accept that result with `quality_wait`. Wait at least ten minutes.
+3. Run `quality_compare`. A drop greater than 10 mbar returns `X`, otherwise `E`.
+4. Accept the comparison with `quality_low` to request 10 mbar. Each active
+   returned setting must equal 10. A separate live reading determines whether
+   to retry chambers outside 5–14 mbar, up to three times. Check the result
+   and restore your preferred settings explicitly.
+
+Each step reconnects as needed. The baseline stays in memory for this mattress
+and layout. A reload loses it. No results are sent to an account or server.
 
 ## AR Connect
 Choose the native-bed or independent headboard route in setup. These actions

@@ -41,6 +41,7 @@ class Advertisement(NamedTuple):
     manufacturer_data: Mapping[int, bytes]
     local_name: str | None = None
     device_name: str | None = None
+    raw: bytes = b""
 
 
 def _bed_types(bed_types: Iterable[str]) -> frozenset[str]:

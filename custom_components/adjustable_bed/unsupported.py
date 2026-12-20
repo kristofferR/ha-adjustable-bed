@@ -76,7 +76,7 @@ class UnsupportedDeviceInfo:
             mfr_str = "  None"
 
         if self.service_uuids:
-            uuid_str = "\n".join(f"  - `{uuid}`" for uuid in self.service_uuids)
+            uuid_str = "\n".join(f"  - `{redact_text(uuid)}`" for uuid in self.service_uuids)
         else:
             uuid_str = "  None"
 
