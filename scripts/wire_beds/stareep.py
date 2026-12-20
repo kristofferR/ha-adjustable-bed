@@ -56,13 +56,13 @@ def _mi_report(*items: bytes) -> bytes:
     return frame + _crc(frame).to_bytes(2, "little")
 
 
-def _mi_items(frame: bytes) -> tuple[bytes, ...]:
+def _mi_items(frame: bytes, *, full_crc: bool = False) -> tuple[bytes, ...]:
     """Validate an Android write, including its BigInteger and short-CRC quirks."""
     if len(frame) < 6 or frame[:2] != b"\xaa\x10" or frame[2] != len(frame):
         raise ValueError("invalid MI length or header")
     crc = _crc(frame[:-2])
     # One prepended zero nibble. An unpaired final nibble is dropped.
-    if crc < 256:
+    if crc < 256 and not full_crc:
         trailer = bytes((0, crc if crc < 16 else crc >> 4))
     else:
         trailer = crc.to_bytes(2, "little")

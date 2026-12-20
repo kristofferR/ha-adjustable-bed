@@ -38,11 +38,13 @@ async def build_controller(ctx: BuildContext) -> SensaiController:
     return SensaiController(ctx, profile)
 
 
-def _bed(controller: BedController) -> SensaiController:
-    return require_controller(controller, SensaiController)
+def _bed(controller: BedController) -> MattressController:
+    return require_controller(controller, MattressController)
 
 
-class SensaiController(Commands):
+class MattressController(Commands):
+    """Shared entity shapes for the two mattress apps."""
+
     def __init__(self, ctx: BuildContext, profile: app.Profile) -> None:
         super().__init__(ctx, profile)
         self._reset_state()
@@ -360,3 +362,7 @@ class SensaiController(Commands):
                 yield sleep_rate_sensor_spec(
                     "breathing_rate", state.BREATH[side], state.BREATH[side], side
                 )
+
+
+class SensaiController(MattressController):
+    """TSC SensAI Mattress 1.9."""

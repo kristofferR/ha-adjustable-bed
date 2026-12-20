@@ -439,6 +439,9 @@ async def _create_controller_for_bed_type(
     if bed_type == const.BED_TYPE_LINX:
         coordinator.entry.data.update({const.CONF_PRODUCT_TYPE: "quest", const.CONF_PROTOCOL_VARIANT: "a00a", const.CONF_BLE_DEVICE_NAME: "KSWF07D00000000"})
         return await create_controller(coordinator, bed_type, variant or "a00a", client)
+    if bed_type == const.BED_TYPE_AI_MATTRESS:
+        coordinator.entry.data[const.CONF_BLE_DEVICE_NAME] = "H126-012"
+        return await create_controller(coordinator, bed_type, None, client, device_name="H126-012", advertisement_local_name="H126-012")
     if bed_type == const.BED_TYPE_SENSAI:
         coordinator.entry.data[const.CONF_BLE_DEVICE_NAME] = "H126-012"
         return await create_controller(coordinator, bed_type, None, client, device_name="H126-012")
