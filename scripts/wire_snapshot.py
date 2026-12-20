@@ -2916,6 +2916,13 @@ def _preparation(scenario: Scenario, controller: Any, name: str) -> dict[str, An
 
     if scenario.bed_type == "langjue" and scenario.protocol_variant == REST_ASSIST_VARIANT:
         return {"wait_ms": QUICK_TAP_COOLDOWN_MS}
+    if scenario.bed_type == "cnzxa" and (
+        name.startswith("switch:cnzxa_automatic_air") or name in {
+            "button:cnzxa_fit", "button:cnzxa_quick", "button:cnzxa_traction",
+            "button:cnzxa_massage", "button:cnzxa_sore",
+        }
+    ):
+        return {"wait_ms": 1500}
     if scenario.bed_type == "homelink" and name in {"cover:back_open", "hold_back_up"}:
         # These independent moves follow a Flat recall and a leg target respectively.
         from custom_components.adjustable_bed.profiles.homelink import CONTROL_WINDOW_S

@@ -29,7 +29,7 @@ from .adapter import (
 )
 from .address_lock import async_get_connect_lock
 from .beds.kaidi.protocol import extract_kaidi_advertisement, kaidi_advertisement_to_dict
-from .codec import adaptiq, aireloom_adapt
+from .codec import adaptiq, aireloom_adapt, cnzxa
 from .codec import ativita as ativita_codec
 from .codec import heka as heka_codec
 from .codec import mline as mline_codec
@@ -318,6 +318,18 @@ class BLEDiagnosticRunner:
         self._background_tasks: set[asyncio.Task[None]] = set()
         self._reconnect_count: int = 0
         self._read_deadline: float | None = None
+
+    def _private_zxa_channel(self, uuid: str) -> bool:
+        # Continuations can be headerless, including on a raw address capture.
+        if uuid != cnzxa.NOTIFY:
+            return False
+        if (
+            self.coordinator and self.coordinator.address.upper() == self.address
+            and self.coordinator.bed_type == "cnzxa"
+        ):
+            return True
+        services = self._safe_services()
+        return not services or any(s.uuid.lower() == cnzxa.SERVICE for s in services)
 
     def _private_sensai_channel(self, uuid: str) -> bool:
         # A raw capture cannot distinguish SensAI health data from an adaptive AI Bed.
@@ -860,7 +872,8 @@ class BLEDiagnosticRunner:
             )
             control_uuid = controller.control_characteristic_uuid.lower() if controller else None
             if (
-                self._private_sensai_channel(uuid)
+                self._private_zxa_channel(uuid)
+                or self._private_sensai_channel(uuid)
                 or self._private_mattress_value(uuid)
                 or uuid in _PRIVATE_CHARACTERISTICS
                 or (uuid == heka.IO and heka_codec.private(bytes(value)))
@@ -1242,6 +1255,7 @@ class BLEDiagnosticRunner:
             or (uuid == ativita_codec.CHARACTERISTIC and payload.startswith(ativita_codec.RENAME))
             or (uuid == sleep_assistant_codec.NOTIFY and sleep_assistant_codec.private_notification(payload))
             # SHUS and SensAI can carry both sleepers' rates across multiple notifications.
+            or self._private_zxa_channel(uuid)
             or uuid == shus_codec.NOTIFY_UUID.lower() or self._private_sensai_channel(uuid)
             # Both capture modes: a raw-address capture bypasses the controller.
             or CREDENTIAL_PAYLOAD.search(payload) is not None

@@ -1,0 +1,242 @@
+{
+  "layouts": {
+    "cnzxa": {
+      "services": {
+        "0000fff0-0000-1000-8000-00805f9b34fb": [
+          "0000fff1-0000-1000-8000-00805f9b34fb",
+          "0000fff2-0000-1000-8000-00805f9b34fb"
+        ]
+      },
+      "properties": {
+        "0000fff1-0000-1000-8000-00805f9b34fb": [
+          "notify"
+        ],
+        "0000fff2-0000-1000-8000-00805f9b34fb": [
+          "write"
+        ]
+      }
+    }
+  },
+  "scenarios": {
+    "cnzxa": {
+      "bed_type": "cnzxa",
+      "layout_id": "cnzxa",
+      "entry_data": {
+        "product_type": "zxaa",
+        "ble_device_name": "ZXAA"
+      },
+      "factory_kwargs": {
+        "device_name": "ZXAA-001"
+      }
+    },
+    "cnzxa:zxab": {
+      "bed_type": "cnzxa",
+      "layout_id": "cnzxa",
+      "entry_data": {
+        "product_type": "zxab",
+        "ble_device_name": "ZXAB"
+      },
+      "factory_kwargs": {
+        "device_name": "ZXAB-001"
+      }
+    },
+    "cnzxa:classic": {
+      "bed_type": "cnzxa",
+      "layout_id": "cnzxa",
+      "entry_data": {
+        "product_type": "classic",
+        "ble_device_name": "ZXAA"
+      },
+      "factory_kwargs": {
+        "device_name": "ZXAA-001"
+      }
+    },
+    "cnzxa:zxah": {
+      "bed_type": "cnzxa",
+      "layout_id": "cnzxa",
+      "entry_data": {
+        "product_type": "zxah",
+        "ble_device_name": "ZXA"
+      },
+      "factory_kwargs": {
+        "device_name": "ZXAH-001"
+      }
+    },
+    "cnzxa:hotel": {
+      "bed_type": "cnzxa",
+      "layout_id": "cnzxa",
+      "entry_data": {
+        "product_type": "hotel",
+        "ble_device_name": "ZXAA"
+      },
+      "factory_kwargs": {
+        "device_name": "ZXAA-001"
+      }
+    },
+    "cnzxa:zxag": {
+      "bed_type": "cnzxa",
+      "layout_id": "cnzxa",
+      "entry_data": {
+        "product_type": "zxag",
+        "ble_device_name": "ZXA"
+      },
+      "factory_kwargs": {
+        "device_name": "ZXAG-001"
+      }
+    },
+    "cnzxa:zxab2": {
+      "bed_type": "cnzxa",
+      "layout_id": "cnzxa",
+      "entry_data": {
+        "product_type": "zxab2",
+        "ble_device_name": "ZXAB"
+      },
+      "factory_kwargs": {
+        "device_name": "ZXAB-001"
+      }
+    },
+    "cnzxa:zxan": {
+      "bed_type": "cnzxa",
+      "layout_id": "cnzxa",
+      "entry_data": {
+        "product_type": "zxan",
+        "ble_device_name": "ZXAN"
+      },
+      "factory_kwargs": {
+        "device_name": "ZXAN-001"
+      }
+    },
+    "cnzxa:zxan2": {
+      "bed_type": "cnzxa",
+      "layout_id": "cnzxa",
+      "entry_data": {
+        "product_type": "zxan2",
+        "ble_device_name": "ZXAN"
+      },
+      "factory_kwargs": {
+        "device_name": "ZXAN-001"
+      }
+    },
+    "cnzxa:zxam": {
+      "bed_type": "cnzxa",
+      "layout_id": "cnzxa",
+      "entry_data": {
+        "product_type": "zxam",
+        "ble_device_name": "ZXAM"
+      },
+      "factory_kwargs": {
+        "device_name": "ZXAM-001"
+      }
+    },
+    "cnzxa:zxao": {
+      "bed_type": "cnzxa",
+      "layout_id": "cnzxa",
+      "entry_data": {
+        "product_type": "zxao",
+        "ble_device_name": "ZXAO"
+      },
+      "factory_kwargs": {
+        "device_name": "ZXAO-001"
+      }
+    },
+    "cnzxa:zxae_right": {
+      "bed_type": "cnzxa",
+      "layout_id": "cnzxa",
+      "entry_data": {
+        "product_type": "zxae_right",
+        "ble_device_name": "ZXAE"
+      },
+      "factory_kwargs": {
+        "device_name": "ZXAE-001"
+      }
+    },
+    "cnzxa:zxae_left": {
+      "bed_type": "cnzxa",
+      "layout_id": "cnzxa",
+      "entry_data": {
+        "product_type": "zxae_left",
+        "ble_device_name": "ZXAE"
+      },
+      "factory_kwargs": {
+        "device_name": "ZXAE-001"
+      }
+    },
+    "cnzxa:zxai": {
+      "bed_type": "cnzxa",
+      "layout_id": "cnzxa",
+      "entry_data": {
+        "product_type": "zxai",
+        "ble_device_name": "ZXAE"
+      },
+      "factory_kwargs": {
+        "device_name": "ZXAE-001"
+      }
+    },
+    "cnzxa:zxai_right": {
+      "bed_type": "cnzxa",
+      "layout_id": "cnzxa",
+      "entry_data": {
+        "product_type": "zxai_right",
+        "ble_device_name": "ZXAE"
+      },
+      "factory_kwargs": {
+        "device_name": "ZXAE-001"
+      }
+    },
+    "cnzxa:zxai_left": {
+      "bed_type": "cnzxa",
+      "layout_id": "cnzxa",
+      "entry_data": {
+        "product_type": "zxai_left",
+        "ble_device_name": "ZXAE"
+      },
+      "factory_kwargs": {
+        "device_name": "ZXAE-001"
+      }
+    },
+    "cnzxa:zxal": {
+      "bed_type": "cnzxa",
+      "layout_id": "cnzxa",
+      "entry_data": {
+        "product_type": "zxal",
+        "ble_device_name": "ZXAL"
+      },
+      "factory_kwargs": {
+        "device_name": "ZXAL-001"
+      }
+    },
+    "cnzxa:zxap": {
+      "bed_type": "cnzxa",
+      "layout_id": "cnzxa",
+      "entry_data": {
+        "product_type": "zxap",
+        "ble_device_name": "ZXAP"
+      },
+      "factory_kwargs": {
+        "device_name": "ZXAP-001"
+      }
+    },
+    "cnzxa:zxap2": {
+      "bed_type": "cnzxa",
+      "layout_id": "cnzxa",
+      "entry_data": {
+        "product_type": "zxap2",
+        "ble_device_name": "ZXAP2"
+      },
+      "factory_kwargs": {
+        "device_name": "ZXAP2-001"
+      }
+    },
+    "cnzxa:zxan2_summary": {
+      "bed_type": "cnzxa",
+      "layout_id": "cnzxa",
+      "entry_data": {
+        "product_type": "zxan2",
+        "ble_device_name": "ZXAP_ZXAN"
+      },
+      "factory_kwargs": {
+        "device_name": "ZXAP_ZXAN-001"
+      }
+    }
+  }
+}

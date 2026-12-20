@@ -6094,6 +6094,15 @@
  "number:cheerssleep_sonic_level": {
   "card_section": "massage"
  },
+ "number:cnzxa_cycles": {
+  "card_section": "utility"
+ },
+ "number:cnzxa_intensity": {
+  "card_section": "massage"
+ },
+ "number:cnzxa_strength": {
+  "card_section": "utility"
+ },
  "number:comfortbase_ore_intensity": {
   "card_section": "massage"
  },
@@ -7025,6 +7034,42 @@
  },
  "select:cheers_smart_butler_head_massage": {
   "card_section": "massage"
+ },
+ "select:cnzxa_activity": {
+  "card_section": "utility"
+ },
+ "select:cnzxa_area": {
+  "card_section": "massage"
+ },
+ "select:cnzxa_automatic": {
+  "card_section": "utility"
+ },
+ "select:cnzxa_frequency": {
+  "card_section": "massage"
+ },
+ "select:cnzxa_heat": {
+  "card_section": "utility"
+ },
+ "select:cnzxa_left_timer": {
+  "card_section": "utility"
+ },
+ "select:cnzxa_partition": {
+  "card_section": "utility"
+ },
+ "select:cnzxa_right_timer": {
+  "card_section": "utility"
+ },
+ "select:cnzxa_sore_interval": {
+  "card_section": "utility"
+ },
+ "select:cnzxa_timer": {
+  "card_section": "utility"
+ },
+ "select:cnzxa_waist": {
+  "card_section": "utility"
+ },
+ "select:cnzxa_zone": {
+  "card_section": "utility"
  },
  "select:comfort_bed_side": {
   "card_section": "utility"
@@ -8059,6 +8104,15 @@
   "card_section": "hidden"
  },
  "sensor:cheerssleep_right_snore_power": {
+  "card_section": "hidden"
+ },
+ "sensor:cnzxa_sleep_report": {
+  "card_section": "hidden"
+ },
+ "sensor:cnzxa_status": {
+  "card_section": "hidden"
+ },
+ "sensor:cnzxa_wake": {
   "card_section": "hidden"
  },
  "sensor:comfy_lock_status": {
@@ -10013,6 +10067,18 @@
  },
  "switch:casper_music_bluetooth": {
   "card_section": "audio"
+ },
+ "switch:cnzxa_automatic_air": {
+  "card_section": "utility"
+ },
+ "switch:cnzxa_get_up": {
+  "card_section": "utility"
+ },
+ "switch:cnzxa_realtime": {
+  "card_section": "utility"
+ },
+ "switch:cnzxa_snore": {
+  "card_section": "utility"
  },
  "switch:comfortfurniture_massage": {
   "card_section": "massage"

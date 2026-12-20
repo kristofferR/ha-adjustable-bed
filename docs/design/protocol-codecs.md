@@ -1042,3 +1042,11 @@ The [controller](../../custom_components/adjustable_bed/beds/aireloom_adapt/cont
 coordinates multipart replies, the supervised test and verification of a saved
 download before erasure. The [Aireloom Remote base](../beds/okin-nframe.md#aireloom-remote)
 keeps its independent controls.
+
+## ZXA
+
+The shared FFF0 service does not identify a receiver. No existing codec
+reproduces the A523 sequence and fixed-size exceptions together with the
+A521 and A601 CRC frames. The [ZXA codec](../beds/cnzxa.md) shares the
+envelope and uses the explicitly selected layout for the command set and
+notification handling. See `tests/cnzxa_vectors.py` for literal frames.

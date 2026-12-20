@@ -514,6 +514,7 @@ BED_TYPE_AEROFLEX: Final = "aeroflex"
 CONF_AEROFLEX_CONFIRMED_ADDRESS: Final = "aeroflex_confirmed_address"
 BED_TYPE_SMARTLIFE: Final = "smartlife"
 BED_TYPE_AIRELOOM_ADAPT: Final = "aireloom_adapt"
+BED_TYPE_CNZXA: Final = "cnzxa"
 BED_TYPE_INTEX: Final = "intex"
 BED_TYPE_SMART_AIR_BED: Final = "smart_air_bed"
 BED_TYPE_SMART_ZONE_BED: Final = "smart_zone_bed"
@@ -1181,6 +1182,7 @@ SUPPORTED_BED_TYPES: Final = [
     BED_TYPE_AEROFLEX,
     BED_TYPE_SMARTLIFE,
     BED_TYPE_AIRELOOM_ADAPT,
+    BED_TYPE_CNZXA,
     BED_TYPE_INTEX,
     BED_TYPE_SMART_AIR_BED,
     *PV20_BED_TYPES,
