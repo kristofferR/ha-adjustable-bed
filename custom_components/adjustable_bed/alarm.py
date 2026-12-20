@@ -51,6 +51,7 @@ WAKE_ACTIONS: Final = (
     "custom_position",
     "massage",
     "head_massage",
+    "head_massage_down",
     "foot_massage",
     "wave_massage",
     "light",

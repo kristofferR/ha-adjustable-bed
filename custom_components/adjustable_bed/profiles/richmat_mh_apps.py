@@ -10,6 +10,7 @@ from dataclasses import dataclass
 from typing import Final
 
 from ..const import AUTOMATIC_LABEL
+from . import doctor_sleep
 from .bedtech_classic import SURFACE_IDS as BEDTECH_MODELS
 from .posh_lavish import APP as POSH_LAVISH
 from .posh_lavish import LAYOUTS as POSH_LAVISH_LAYOUTS
@@ -44,6 +45,10 @@ APPS: Final = {
     POSH_LAVISH: AppProfile(
         POSH_LAVISH, "Posh+ Lavish", "com.richmat.posh_lavish", "2.8.4", 14,
         RICHMAT_MH[POSH_LAVISH], False, True, False, False, (14, 18, 19), 0,
+    ),
+    doctor_sleep.APP: AppProfile(
+        doctor_sleep.APP, "DoctorSleep", "com.richmat.doctor_sleep", "1.3.5", 9,
+        RICHMAT_MH[doctor_sleep.APP], True, True, False, False, (14, 18, 19), 0,
     ),
     "bedtech_classic": AppProfile(
         "bedtech_classic", "Bed Tech", "com.richmat.bed_tech", "2.8.3", 13,
@@ -96,6 +101,8 @@ def models(app: str) -> tuple[str, ...]:
     profile = APPS[app]
     if app == POSH_LAVISH:
         return tuple(POSH_LAVISH_LAYOUTS)
+    if app == doctor_sleep.APP:
+        return (*doctor_sleep.SURFACES, *(f"{key}_plain" for key in doctor_sleep.UNNUMBERED))
     if app == "bedtech_classic":
         return BEDTECH_MODELS
     return tuple(
@@ -109,6 +116,12 @@ def variants(app: str) -> dict[str, str]:
 
     if app == POSH_LAVISH:
         return {f"model_{model}": layout.name for model, layout in POSH_LAVISH_LAYOUTS.items()}
+    if app == doctor_sleep.APP:
+        return {
+            "auto": AUTOMATIC_LABEL,
+            **{f"model_{key}": key.upper() for key in doctor_sleep.SURFACES},
+            **{f"model_{key}_plain": f"{key.upper()} (no saved number)" for key in doctor_sleep.UNNUMBERED},
+        }
     labels = MODEL_LABELS if app == "bedtech_classic" else NAMED_MODELS
     choices = {
         "auto": AUTOMATIC_LABEL,

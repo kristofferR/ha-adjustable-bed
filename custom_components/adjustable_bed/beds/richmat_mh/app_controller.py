@@ -534,6 +534,9 @@ class RichmatMHAppController(RufRichmatController):
             raise ValueError("Choose a control by the name of its button")
         return codes.pop()
 
+    def validate_query(self, frame: bytes) -> None:
+        """Restrict a diagnostic request when the app has version-specific probes."""
+
     def validate_control(self, code: int, *, remote_long: bool = False) -> Control:
         control = next((control for control in self._controls() if control.code == code), None)
         if control is None:
@@ -803,6 +806,12 @@ class _HoldElapsed(Exception):
 
 async def build_controller(ctx: BuildContext) -> BedController:
     app = RICHMAT_MH_APP_CATALOGS[ctx.bed_type]
+    if app == "doctor_sleep":
+        await ctx.preload("richmat_mh.doctor_sleep")
+        from .doctor_sleep import DoctorSleepController
+
+        await ctx.coordinator.hass.async_add_executor_job(catalog, app)
+        return DoctorSleepController(ctx.coordinator, variant=ctx.variant or "auto", name=ctx.live_device_name)
     if app == "bedtech_classic":
         await ctx.preload("bedtech.classic")
         from ..bedtech.classic import build_classic_controller

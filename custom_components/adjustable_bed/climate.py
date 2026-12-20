@@ -540,6 +540,13 @@ class AdjustableBedTemperatureClimate(AdjustableBedEntity, ClimateEntity):
             self._coordinator.register_controller_state_callback(self._handle_state_update)
         )
 
+    @property
+    def available(self) -> bool:
+        controller = self._coordinator.capability_controller
+        return super().available and (
+            controller is None or self._spec.key not in controller.unavailable_controller_entity_keys
+        )
+
     @callback
     def _handle_state_update(self, state: ControllerState) -> None:
         if state.keys() & {
