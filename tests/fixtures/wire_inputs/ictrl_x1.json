@@ -129,6 +129,226 @@
       "receiver_options": {
         "entry": "000e00ffffffffffff"
       }
+    },
+    "ictrl_k1": {
+      "bed_type": "ictrl_k1",
+      "entry_data": {
+        "motor_count": 3,
+        "has_massage": false
+      },
+      "layout_id": "ictrl_x1",
+      "receiver_options": {
+        "entry": "0001"
+      }
+    },
+    "ictrl_k1:1": {
+      "bed_type": "ictrl_k1",
+      "entry_data": {
+        "motor_count": 3,
+        "has_massage": false
+      },
+      "layout_id": "ictrl_x1",
+      "receiver_options": {
+        "entry": "000e001234ff00ff00"
+      }
+    },
+    "ictrl_k1:2": {
+      "bed_type": "ictrl_k1",
+      "entry_data": {
+        "motor_count": 3,
+        "has_massage": false
+      },
+      "layout_id": "ictrl_x1",
+      "receiver_options": {
+        "entry": "000e0001feff008080"
+      }
+    },
+    "ictrl_k1:3": {
+      "bed_type": "ictrl_k1",
+      "entry_data": {
+        "motor_count": 3,
+        "has_massage": false
+      },
+      "layout_id": "ictrl_x1",
+      "receiver_options": {
+        "entry": "000e00abcd00feff00"
+      }
+    },
+    "ictrl_k1:4": {
+      "bed_type": "ictrl_k1",
+      "entry_data": {
+        "motor_count": 3,
+        "has_massage": false
+      },
+      "layout_id": "ictrl_x1",
+      "receiver_options": {
+        "entry": "000e00123456789abc"
+      }
+    },
+    "ictrl_k1:10": {
+      "bed_type": "ictrl_k1",
+      "entry_data": {
+        "motor_count": 3,
+        "has_massage": false
+      },
+      "layout_id": "ictrl_x1",
+      "receiver_options": {
+        "entry": "000e00ffffff00ff00"
+      },
+      "property_target": "0000fff3-0000-1000-8000-00805f9b34fb",
+      "properties": [
+        "write",
+        "write-without-response"
+      ]
+    },
+    "ictrl_k1:20": {
+      "bed_type": "ictrl_k1",
+      "entry_data": {
+        "motor_count": 3,
+        "has_massage": false
+      },
+      "layout_id": "ictrl_x1",
+      "receiver_options": {
+        "entry": "000e00ffffff00ffff"
+      },
+      "property_target": "0000fff3-0000-1000-8000-00805f9b34fb",
+      "properties": [
+        "write-without-response"
+      ]
+    },
+    "ictrl_k1:30": {
+      "bed_type": "ictrl_k1",
+      "entry_data": {
+        "motor_count": 3,
+        "has_massage": false
+      },
+      "layout_id": "ictrl_x1",
+      "receiver_options": {
+        "entry": "000e00ffffffffff00"
+      },
+      "property_target": "0000fff3-0000-1000-8000-00805f9b34fb",
+      "properties": [
+        "write-without-response"
+      ]
+    },
+    "ictrl_k1:40": {
+      "bed_type": "ictrl_k1",
+      "entry_data": {
+        "motor_count": 3,
+        "has_massage": false
+      },
+      "layout_id": "ictrl_x1",
+      "receiver_options": {
+        "entry": "000e00ffffffffffff"
+      },
+      "property_target": "0000fff3-0000-1000-8000-00805f9b34fb",
+      "properties": [
+        "write",
+        "write-without-response"
+      ]
+    },
+    "ictrl_b1": {
+      "bed_type": "ictrl_b1",
+      "entry_data": {
+        "motor_count": 1,
+        "has_massage": false
+      },
+      "layout_id": "ictrl_x1",
+      "receiver_options": {
+        "entry": "0001"
+      }
+    },
+    "ictrl_b1:1": {
+      "bed_type": "ictrl_b1",
+      "entry_data": {
+        "motor_count": 1,
+        "has_massage": false
+      },
+      "layout_id": "ictrl_x1",
+      "receiver_options": {
+        "entry": "ff0e001234ff00ff00"
+      }
+    },
+    "ictrl_b1:2": {
+      "bed_type": "ictrl_b1",
+      "entry_data": {
+        "motor_count": 1,
+        "has_massage": false
+      },
+      "layout_id": "ictrl_x1",
+      "receiver_options": {
+        "entry": "ff0e001234ff005678"
+      }
+    },
+    "ictrl_b1:3": {
+      "bed_type": "ictrl_b1",
+      "entry_data": {
+        "motor_count": 1,
+        "has_massage": false
+      },
+      "layout_id": "ictrl_x1",
+      "receiver_options": {
+        "entry": "ff0e0012345678ff00"
+      }
+    },
+    "ictrl_b1:4": {
+      "bed_type": "ictrl_b1",
+      "entry_data": {
+        "motor_count": 1,
+        "has_massage": false
+      },
+      "layout_id": "ictrl_x1",
+      "receiver_options": {
+        "entry": "ff0e00123456789abc"
+      }
+    },
+    "ictrl_b1:10": {
+      "bed_type": "ictrl_b1",
+      "entry_data": {
+        "motor_count": 1,
+        "has_massage": false
+      },
+      "layout_id": "ictrl_x1",
+      "receiver_options": {
+        "entry": "ff0e00ffffff00ff00"
+      }
+    },
+    "ictrl_b1:20": {
+      "bed_type": "ictrl_b1",
+      "entry_data": {
+        "motor_count": 1,
+        "has_massage": false
+      },
+      "layout_id": "ictrl_x1",
+      "receiver_options": {
+        "entry": "ff0e00ffffff00ffff"
+      },
+      "property_target": "0000fff3-0000-1000-8000-00805f9b34fb",
+      "properties": [
+        "write-without-response"
+      ]
+    },
+    "ictrl_b1:30": {
+      "bed_type": "ictrl_b1",
+      "entry_data": {
+        "motor_count": 1,
+        "has_massage": false
+      },
+      "layout_id": "ictrl_x1",
+      "receiver_options": {
+        "entry": "ff0e00ffffffffff00"
+      }
+    },
+    "ictrl_b1:40": {
+      "bed_type": "ictrl_b1",
+      "entry_data": {
+        "motor_count": 1,
+        "has_massage": false
+      },
+      "layout_id": "ictrl_x1",
+      "receiver_options": {
+        "entry": "ff0e00ffffffffffff"
+      }
     }
   }
 }

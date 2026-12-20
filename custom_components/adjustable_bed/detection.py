@@ -132,6 +132,8 @@ from .const import (
     BED_TYPE_HJBED,
     BED_TYPE_HOMELINK,
     BED_TYPE_HUGEL,
+    BED_TYPE_ICTRL_B1,
+    BED_TYPE_ICTRL_K1,
     BED_TYPE_ICTRL_X1,
     BED_TYPE_IFIT,
     BED_TYPE_INTEX,
@@ -821,6 +823,8 @@ BED_TYPE_DISPLAY_NAMES: dict[str, str] = {
     "topcare": "TOP CARE app",
     "dorsal": "Dorsal app / Roomi",
     "berun": "BERUN app",
+    BED_TYPE_ICTRL_B1: "iCtrl B1 app",
+    BED_TYPE_ICTRL_K1: "iCtrlK1 app",
     BED_TYPE_ICTRL_X1: "iCtrl X1 app",
     "nerum": "Nerum app",
     "relax_motion": "Relax Motion app",
@@ -2612,7 +2616,7 @@ def _detect_shared_app_candidates(
             result.ambiguous_types = list(dict.fromkeys([*(result.ambiguous_types or ()), "nerum"]))
     if not any(signal.startswith("excluded:") for signal in result.signals):
         for bed_type in (
-            BED_TYPE_ICTRL_X1,
+            BED_TYPE_ICTRL_X1, BED_TYPE_ICTRL_K1, BED_TYPE_ICTRL_B1,
             BED_TYPE_AMINACH, BED_TYPE_AMINACH_BASIC, BED_TYPE_AMINACH_CONTROL, *MOTECK_ADAPTER_BED_TYPES,
         ):
             if not first.name(bed_type):

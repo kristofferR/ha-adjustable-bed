@@ -84,7 +84,7 @@ Devices & services > Adjustable Bed** and choose **Reconfigure**.
 | HJBed | [HJBed](beds/richmat.md#hjbed) |
 | HomeLink | [LinkJapan electric bed](beds/homelink.md) |
 | Hush | [Hush Base](beds/hush-base.md) (L200 to L500, S175 to S575 and SH split-head models) |
-| iCtrl X1 | [iCtrl X1](beds/ictrl-x1.md) |
+| iCtrl B1, iCtrl X1, iCtrlK1 | [iCtrl](beds/ictrl-x1.md) |
 | iFlex | [Mattress Firm 900 / iFlex](beds/okin-5a.md#mattress-firm-900--iflex) |
 | Instant Comfort | [Personal Comfort / Instant Comfort](beds/personal-comfort.md#instant-comfort) |
 | Intellibed | [Intellibed Sleep Genius OLD](beds/keeson.md#intellibed-sleep-genius-old), [Intellibed Sleep Genius HHC](beds/motomotion.md#intellibed-sleep-genius-hhc) |

@@ -138,21 +138,31 @@ def ictrl_x1_cases() -> Iterator[Case]:
     """The entry reply picks the controls. Stored local slots supply the recall targets."""
     from dataclasses import replace
 
-    from tests.ictrl_x1_vectors import DIRECTIONS, LAYOUTS, MEMORIES, QUERY, STOP
+    from tests.ictrl_x1_vectors import (
+        B1_MEMORIES,
+        DIRECTIONS,
+        K1_MEMORIES,
+        LAYOUTS,
+        MEMORIES,
+        QUERY,
+        STOP,
+    )
 
-    for number, (_, motors, home) in LAYOUTS.items():
-        setup = scenario(f"ictrl_x1:{number}" if number else "ictrl_x1")
-        rows = {"query": bytes.fromhex(QUERY), "stop": bytes.fromhex(STOP)}
-        rows.update({
-            key: bytes.fromhex(frame) for key, frame in DIRECTIONS.items()
-            if key.split("_")[0] in motors
-        })
-        if home:
-            rows["home"] = bytes.fromhex(home)
-        if number < 10:
-            setup = replace(setup, restored_state={str(n): v[0] for n, v in MEMORIES.items()})
-            rows.update({f"recall_{n}": bytes.fromhex(v[1]) for n, v in MEMORIES.items()})
-        yield Case("ictrl_x1", str(number), setup, rows)
+    for app, slots in (("ictrl_x1", MEMORIES), ("ictrl_k1", K1_MEMORIES), ("ictrl_b1", B1_MEMORIES)):
+        for number, (_, motors, home) in LAYOUTS.items():
+            setup = scenario(f"{app}:{number}" if number else app)
+            rows = {"query": bytes.fromhex(QUERY), "stop": bytes.fromhex(STOP)}
+            axes = ("back",) if app == "ictrl_b1" else motors
+            rows.update({
+                key: bytes.fromhex(frame) for key, frame in DIRECTIONS.items()
+                if key.split("_")[0] in axes
+            })
+            if home:
+                rows["home"] = bytes.fromhex(home)
+            if number < 10 or app == "ictrl_b1":
+                setup = replace(setup, restored_state={str(n): v[0] for n, v in slots.items()})
+                rows.update({f"recall_{n}": bytes.fromhex(v[1]) for n, v in slots.items()})
+            yield Case(app, str(number), setup, rows)
 
 
 def bedtech_cases() -> Iterator[Case]:

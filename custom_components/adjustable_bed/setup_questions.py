@@ -123,6 +123,8 @@ from .const import (
     BED_TYPE_HJBED,
     BED_TYPE_HOMELINK,
     BED_TYPE_HUGEL,
+    BED_TYPE_ICTRL_B1,
+    BED_TYPE_ICTRL_K1,
     BED_TYPE_ICTRL_X1,
     BED_TYPE_INTEX,
     BED_TYPE_ISLEEP,
@@ -683,6 +685,8 @@ _OWNED_BY_BED_TYPE: Final[dict[str, frozenset[str]]] = {
     BED_TYPE_JALON: _APP_DEFINED - {CONF_MOTOR_PULSE_COUNT},
     BED_TYPE_GMMOTORS_302: _APP_DEFINED - {CONF_PROTOCOL_VARIANT, CONF_MOTOR_PULSE_COUNT},
     BED_TYPE_ENSO2: _APP_DEFINED - {CONF_PROTOCOL_VARIANT},
+    BED_TYPE_ICTRL_B1: _APP_DEFINED - {CONF_MOTOR_PULSE_COUNT},
+    BED_TYPE_ICTRL_K1: _APP_DEFINED - {CONF_MOTOR_PULSE_COUNT},
     BED_TYPE_ICTRL_X1: _APP_DEFINED - {CONF_MOTOR_PULSE_COUNT},
     BED_TYPE_AMINACH_CONTROL: _APP_DEFINED,
     BED_TYPE_JEROME_ADJUSTABLE_BASE: _APP_DEFINED - {CONF_PROTOCOL_VARIANT},
@@ -1206,11 +1210,14 @@ _DECLARED: Final[dict[str, SetupProfile]] = {
         ),
         title=lambda data: "SILVERmotion Android",
     ),
-    BED_TYPE_ICTRL_X1: SetupProfile(owns={
-        CONF_MOTOR_COUNT: 3,  # The entry reply selects the actual subset.
-        CONF_HAS_MASSAGE: False, CONF_DISABLE_ANGLE_SENSING: True,
-        CONF_MOTOR_PULSE_DELAY_MS: 50, CONF_PROTOCOL_VARIANT: VARIANT_AUTO,
-    }),
+    **{
+        app: SetupProfile(owns={
+            CONF_MOTOR_COUNT: count,  # Maximum visible controls, selected at entry.
+            CONF_HAS_MASSAGE: False, CONF_DISABLE_ANGLE_SENSING: True,
+            CONF_MOTOR_PULSE_DELAY_MS: 50, CONF_PROTOCOL_VARIANT: VARIANT_AUTO,
+        })
+        for app, count in ((BED_TYPE_ICTRL_X1, 3), (BED_TYPE_ICTRL_K1, 3), (BED_TYPE_ICTRL_B1, 1))
+    },
     **dict.fromkeys(("smart_comfort_synargy", "smart_comfort_synergy"), SetupProfile(owns={
         CONF_MOTOR_COUNT: 3, CONF_HAS_MASSAGE: False, CONF_MOTOR_PULSE_COUNT: 10,
         CONF_MOTOR_PULSE_DELAY_MS: 100, CONF_PROTOCOL_VARIANT: VARIANT_AUTO,

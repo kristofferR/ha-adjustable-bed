@@ -119,7 +119,7 @@ open its guide. Each guide says whether the bed has been tested.
 | [HEKA](docs/beds/heka.md) | HEKA | HEKA electric bases and mattresses |
 | [HomeLink](docs/beds/homelink.md) | HomeLink | LinkJapan |
 | [Hush Base](docs/beds/hush-base.md) | Hush Base, [Hush Base remote finder](docs/beds/hush-base.md#remote-finder), [Hush Base sleep sensor](docs/beds/hush-base.md#sleep-transport) | Hush |
-| [iCtrl X1](docs/beds/ictrl-x1.md) | iCtrl X1 | Receivers with `iCtrl-` in the Bluetooth name |
+| [iCtrl](docs/beds/ictrl-x1.md) | iCtrl X1, iCtrlK1 and iCtrl B1 | Choose the app for receivers with `iCtrl` in the Bluetooth name |
 | [Intellibed Sleep Genius](docs/beds/keeson.md#intellibed-sleep-genius-old) | [Silver remote](docs/beds/motomotion.md#intellibed-sleep-genius-hhc), White remote | Intellibed |
 | [INTEX Air Mattress Remote](docs/beds/intex.md) | INTEX Air Mattress Remote | INTEX |
 | [Jensen / Svane](docs/beds/jensen.md) | Jensen Adjustable Sleep, [Svane Remote](docs/beds/svane.md) | Jensen, Svane |
