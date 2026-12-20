@@ -32,6 +32,7 @@ from custom_components.adjustable_bed.paired_coordinator import (
 )
 from custom_components.adjustable_bed.pairing import build_pair_entry_data
 from custom_components.adjustable_bed.profile_id import resolve_profile_id
+from custom_components.adjustable_bed.profiles import avocado_2
 from custom_components.adjustable_bed.profiles import avocado_plus as app
 from custom_components.adjustable_bed.select import _select_entities_for
 from custom_components.adjustable_bed.sensor import _sensor_entities_for
@@ -377,12 +378,16 @@ async def test_plus_failed_proxy_refresh_never_confirms_stale_link(hass, monkeyp
 
 
 @pytest.mark.parametrize("setup", [True, False])
+@pytest.mark.parametrize("bed_type", [PLUS, const.BED_TYPE_AVOCADO_2])
 async def test_plus_only_uses_refreshed_proxy_handles(
-    hass, mock_coordinator_connected, mock_establish_connection, monkeypatch, setup
+    hass, mock_coordinator_connected, mock_establish_connection, monkeypatch, setup, bed_type
 ):
     stale, fresh = client_on(), client_on(service("w1"))
     _proxy_clients(monkeypatch, stale, fresh)
-    data = {CONF_ADDRESS: ADDRESS, CONF_NAME: "Plus", const.CONF_BED_TYPE: PLUS}
+    data = {CONF_ADDRESS: ADDRESS, CONF_NAME: "Plus", const.CONF_BED_TYPE: bed_type}
+    if bed_type == const.BED_TYPE_AVOCADO_2:
+        data[const.CONF_PROTOCOL_VARIANT] = "P4RN"
+        monkeypatch.setattr(avocado_2, "PROBE_INTERVAL", 0)
     if setup:
         flow = AdjustableBedConfigFlow()
         flow.hass, flow.context = hass, {}

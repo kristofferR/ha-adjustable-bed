@@ -22,7 +22,7 @@ from .beds.base import CONTROLLER_GESTURE_RELEASE, controller_as, require_contro
 from .beds.entity_specs import ProductButtonSpec
 from .beds.family_actions import MotionBedModuleActions, SolaceAudioActions, YogaPresetActions
 from .beds.limoss.remote_state import LIMOSS_REMOTE_MEMORY_NAMES
-from .beds.octo.runtime import octo_controller, octo_controls_locked
+from .beds.octo.runtime import octo_controller
 from .beds.remacro.discovery import remacro_side_lacks_global_stop
 from .card import (
     CARD_HIDDEN,
@@ -39,6 +39,7 @@ from .card import (
 )
 from .command_target import command_targets_allowed
 from .const import (
+    BED_TYPE_AVOCADO_2,
     BED_TYPE_LIMOSS_REMOTE,
     BED_TYPE_MOTION_BED,
     BED_TYPE_OCTO,
@@ -1370,7 +1371,7 @@ class AdjustableBedButton(AdjustableBedEntity, ButtonEntity):
             self.async_on_remove(
                 self._coordinator.register_capability_entity_callback(self.async_write_ha_state)
             )
-        if octo_controller(controller) is not None:
+        if octo_controller(controller) is not None or self._coordinator.bed_type == BED_TYPE_AVOCADO_2:
             self.async_on_remove(
                 self._coordinator.register_controller_state_callback(
                     lambda _state: self.async_write_ha_state()
@@ -1391,12 +1392,11 @@ class AdjustableBedButton(AdjustableBedEntity, ButtonEntity):
 
     @property
     def available(self) -> bool:
-        """Hide Octo's normal controls while its live PIN gate is locked."""
+        """Keep STOP and connection actions usable while the normal menu is locked."""
         if self.entity_description.key in {"stop", "connect", "disconnect"}:
             return super().available
-        return super().available and not octo_controls_locked(
-            self._coordinator.capability_controller
-        )
+        controller = self._coordinator.capability_controller
+        return super().available and (controller is None or controller.normal_controls_available)
 
     @property
     def name(self):
@@ -1481,6 +1481,9 @@ class AdjustableBedButton(AdjustableBedEntity, ButtonEntity):
             await self._coordinator.async_stop_command()
             return
 
+        controller = self._coordinator.capability_controller
+        if controller is not None and not controller.normal_controls_available:
+            controller.validate_button_press(self.entity_description.key)
         _LOGGER.debug("Executing button action: %s", self.entity_description.key)
         if self.entity_description.press_fn is None:
             _LOGGER.warning("No press function defined for button: %s", self.entity_description.key)
@@ -1821,11 +1824,11 @@ class PairedBedCombinedButton(RenamesInPlace, PlacedInCard, ButtonEntity):
 
     async def async_added_to_hass(self) -> None:
         await super().async_added_to_hass()
-        _follow_side_pin_locks(self, self._coordinator)
+        _follow_side_control_locks(self, self._coordinator)
 
     @property
     def available(self) -> bool:
-        """Hide combined actions when a Standard Octo side is PIN-locked."""
+        """Hide combined actions when either side blocks normal controls."""
         if (spec := self._spec) is not None:
             return all(
                 _child_combined_spec(child, spec) for child in self._coordinator.children.values()
@@ -1998,7 +2001,7 @@ class PairedBedCombinedMotorButton(RenamesInPlace, PlacedInCard, ButtonEntity):
                 lambda _connected: self.async_write_ha_state()
             )
         )
-        _follow_side_pin_locks(self, self._coordinator)
+        _follow_side_control_locks(self, self._coordinator)
 
     @property
     def extra_state_attributes(self) -> dict[str, Any]:
@@ -2043,11 +2046,13 @@ class PairedBedCombinedMotorButton(RenamesInPlace, PlacedInCard, ButtonEntity):
 
     @property
     def available(self) -> bool:
-        """Available unless a side is PIN-locked (the bed reconnects on demand)."""
+        """Available unless a side blocks normal controls."""
         return not _paired_controls_locked(self._coordinator)
 
     async def async_press(self) -> None:
         """Move this motor on both sides."""
+        if not self.available:
+            raise invalid("not_supported_by_bed", feature=self._motor_key)
         native_press_ms = _paired_native_press_ms(self._coordinator, self._motor_key)
         if self._hold_spec is not None and native_press_ms is not None:
             control = (
@@ -2088,15 +2093,16 @@ class PairedBedCombinedMotorButton(RenamesInPlace, PlacedInCard, ButtonEntity):
 
 
 def _paired_controls_locked(coordinator: PairedBedCoordinator) -> bool:
-    return octo_controls_locked(
-        *(child.capability_controller for child in coordinator.children.values())
+    return any(
+        (controller := child.capability_controller) is not None and not controller.normal_controls_available
+        for child in coordinator.children.values()
     )
 
 
-def _follow_side_pin_locks(entity: ButtonEntity, coordinator: PairedBedCoordinator) -> None:
-    """Refresh a combined button when an OCTO side reports a PIN lock change."""
+def _follow_side_control_locks(entity: ButtonEntity, coordinator: PairedBedCoordinator) -> None:
+    """Refresh a combined button when either side changes its normal menu."""
     for child in coordinator.children.values():
-        if child.bed_type == BED_TYPE_OCTO:
+        if child.bed_type in (BED_TYPE_OCTO, BED_TYPE_AVOCADO_2):
             entity.async_on_remove(
                 child.register_controller_state_callback(
                     lambda _state: entity.async_write_ha_state()

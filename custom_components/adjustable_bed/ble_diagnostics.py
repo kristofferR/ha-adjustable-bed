@@ -41,6 +41,7 @@ from .codec.smart_zone_bed import PumpIdRedactor
 from .const import (
     ADAPTER_AUTO,
     BED_TYPE_AI_BED,
+    BED_TYPE_AVOCADO_2,
     BED_TYPE_AVOCADO_PLUS,
     BED_TYPE_DIAGNOSTIC,
     BED_TYPE_ERGO_WELLNESS,
@@ -96,9 +97,11 @@ from .redaction import (
 )
 
 if TYPE_CHECKING:
+    from bleak.backends.characteristic import BleakGATTCharacteristic
     from bleak.backends.service import BleakGATTService
 
     from .beds.base import BedController
+    from .beds.richmat.avocado_plus import AvocadoPlusController
     from .paired_coordinator import BedChild
 
 _LOGGER = logging.getLogger(__name__)
@@ -302,6 +305,7 @@ class BLEDiagnosticRunner:
         self._notification_payloads: dict[str, deque[bytes]] = {}
         self._pump_id_capture: tuple[BleakClient | None, PumpIdRedactor | None] | None = None
         self._richmat_capture: dict[str, richmat_codec.PrivateRecordFilter] = {}
+        self._richmat_reads: dict[str, richmat_codec.PrivateRecordFilter] = {}
         self._mline_capture: tuple[BleakClient | None, dict[str, mline_codec.Assembler]] | None = (
             None
         )
@@ -319,7 +323,24 @@ class BLEDiagnosticRunner:
         self._reconnect_count: int = 0
         self._read_deadline: float | None = None
 
-    def _private_zxa_channel(self, uuid: str) -> bool:
+    def _avocado_controller(self) -> AvocadoPlusController | None:
+        owner = self.coordinator
+        if (
+            not self._using_coordinator_connection
+            or owner is None
+            or owner.address.upper() != self.address
+            or owner.bed_type not in (BED_TYPE_AVOCADO_2, BED_TYPE_AVOCADO_PLUS)
+        ):
+            return None
+
+        from .beds.richmat.avocado_plus import AvocadoPlusController
+
+        controller = owner.controller
+        return controller if isinstance(controller, AvocadoPlusController) else None
+
+    def _private_zxa_channel(
+        self, uuid: str, payload: bytes, *, read_target: BleakGATTCharacteristic | None = None
+    ) -> bool:
         # Continuations can be headerless, including on a raw address capture.
         if uuid != cnzxa.NOTIFY:
             return False
@@ -329,7 +350,16 @@ class BLEDiagnosticRunner:
         ):
             return True
         services = self._safe_services()
-        return not services or any(s.uuid.lower() == cnzxa.SERVICE for s in services)
+        if not services:
+            return True
+        if not any(s.uuid.lower() == cnzxa.SERVICE for s in services):
+            return False
+        controller = self._avocado_controller()
+        return not (
+            controller is not None
+            and self._client is not None
+            and controller.is_public_w4_reply(self._client, payload, read_target=read_target)
+        )
 
     def _private_sensai_channel(self, uuid: str) -> bool:
         # A raw capture cannot distinguish SensAI health data from an adaptive AI Bed.
@@ -863,8 +893,11 @@ class BLEDiagnosticRunner:
             return True
 
         try:
-            raw_value = await self._read_gatt_char(target)
             uuid = char_info.uuid.lower()
+            # An entire private record can arrive while this read is in flight.
+            avocado = self._avocado_controller() if uuid == cnzxa.NOTIFY else None
+            revision = avocado.privacy_revision if avocado is not None else None
+            raw_value = await self._read_gatt_char(target)
             value = (
                 self._redact_pump_id(uuid, raw_value)
                 if uuid in smart_zone_bed.NOTIFIERS
@@ -872,8 +905,11 @@ class BLEDiagnosticRunner:
             )
             control_uuid = controller.control_characteristic_uuid.lower() if controller else None
             if (
-                self._private_zxa_channel(uuid)
-                or self._private_sensai_channel(uuid)
+                self._private_sensai_channel(uuid)
+                # Track private fragments even when the shared channel already hides them.
+                or self._private_richmat_value(uuid, bytes(value), self._richmat_reads)
+                or (avocado is not None and avocado.privacy_revision != revision)
+                or self._private_zxa_channel(uuid, bytes(value), read_target=target)
                 or self._private_mattress_value(uuid)
                 or uuid in _PRIVATE_CHARACTERISTICS
                 or (uuid == heka.IO and heka_codec.private(bytes(value)))
@@ -1086,7 +1122,7 @@ class BLEDiagnosticRunner:
                     _LOGGER.debug(
                         "Registering raw notification callback with coordinator"
                     )
-                    if coordinator.bed_type == BED_TYPE_AVOCADO_PLUS:
+                    if coordinator.bed_type in (BED_TYPE_AVOCADO_2, BED_TYPE_AVOCADO_PLUS):
                         from .beds.richmat.avocado_plus import AvocadoPlusController
 
                         if isinstance(controller, AvocadoPlusController) and (state := controller.capture_filter()):
@@ -1255,7 +1291,7 @@ class BLEDiagnosticRunner:
             or (uuid == ativita_codec.CHARACTERISTIC and payload.startswith(ativita_codec.RENAME))
             or (uuid == sleep_assistant_codec.NOTIFY and sleep_assistant_codec.private_notification(payload))
             # SHUS and SensAI can carry both sleepers' rates across multiple notifications.
-            or self._private_zxa_channel(uuid)
+            or self._private_zxa_channel(uuid, payload)
             or uuid == shus_codec.NOTIFY_UUID.lower() or self._private_sensai_channel(uuid)
             # Both capture modes: a raw-address capture bypasses the controller.
             or CREDENTIAL_PAYLOAD.search(payload) is not None
@@ -1266,7 +1302,7 @@ class BLEDiagnosticRunner:
             )
         )
         async with self._notification_lock:
-            if self._private_richmat_notification(uuid, payload):
+            if self._private_richmat_value(uuid, payload, self._richmat_capture):
                 sensitive = True
             if self._private_mline_notification(uuid, payload):
                 sensitive = True
@@ -1290,10 +1326,12 @@ class BLEDiagnosticRunner:
             REDACTED if sensitive else payload.hex(),
         )
 
-    def _private_richmat_notification(self, uuid: str, payload: bytes) -> bool:
-        # The first notify characteristic can have any UUID. If discovery is
-        # unavailable during a disconnect, keep filtering fragments conservatively.
-        if uuid not in self._richmat_capture:
+    def _private_richmat_value(
+        self, uuid: str, payload: bytes, streams: dict[str, richmat_codec.PrivateRecordFilter]
+    ) -> bool:
+        # The notifier can have any UUID. A read must not consume the remaining
+        # private bytes of a fragmented notification (or vice versa).
+        if uuid not in streams:
             services = self._safe_services()
             if services and not any(
                 service.uuid.lower() in _RICHMAT_PRIVATE_SERVICES
@@ -1301,8 +1339,8 @@ class BLEDiagnosticRunner:
                 for service in services
             ):
                 return False
-            self._richmat_capture[uuid] = richmat_codec.PrivateRecordFilter()
-        return self._richmat_capture[uuid].feed(payload)
+            streams[uuid] = richmat_codec.PrivateRecordFilter()
+        return streams[uuid].feed(payload)
 
     def _private_mline_notification(self, uuid: str, payload: bytes) -> bool:
         """Hide M Line / meise.motion / Sinca physiological 0xA6 frames and continuations."""

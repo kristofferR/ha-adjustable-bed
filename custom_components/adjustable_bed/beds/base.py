@@ -1417,6 +1417,11 @@ class BedController(GattWriter):
         """
         return ()
 
+    @property
+    def normal_controls_available(self) -> bool:
+        """Whether the live session admits ordinary controls beyond STOP and connection."""
+        return True
+
     def controller_button_available(self, key: str) -> bool:
         """Whether a named action remains valid for current discovered capabilities."""
         return True

@@ -21,6 +21,7 @@ ADDRESS = "11:22:33:44:55:66"
 APPS = [
     "richmat_420",
     "atlas_lift",
+    "avocado_2",
     "avocado_plus",
     "purely_sleep",
     "topcare",

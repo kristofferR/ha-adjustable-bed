@@ -664,3 +664,34 @@ def test_avocado_plus_vectors() -> None:
                 case _:
                     pytest.fail(action)
             assert frame.hex() == literal, (action, row, single)
+
+
+def test_avocado_2_vectors() -> None:
+    """All 80 examples on each transport, including framed Nordic schedules."""
+    from datetime import datetime, timedelta, timezone
+
+    from custom_components.adjustable_bed.beds.richmat.jerome_alarm import RepeatAlarm
+    from custom_components.adjustable_bed.beds.richmat_app.protocol import delete_alarm
+
+    vectors = json.loads((Path(__file__).parent / "fixtures/avocado_2.json").read_text())
+    assert len(vectors) == 80
+    for name, _, row, framed, nordic in vectors:
+        for single, literal in ((False, framed), (True, nordic)):
+            match name:
+                case "sync":
+                    now = datetime.fromtimestamp(
+                        row["seconds"], timezone(timedelta(minutes=row["offset_minutes"]))
+                    )
+                    frame = b"".join(codec.time_sync(now, build=codec.record_20_len, first_hex=True))
+                case "alarm":
+                    frame = RepeatAlarm.edited(
+                        row["slot"], row["hour"], row["minute"], row["key"], tuple(row["days"])
+                    ).with_enabled(row["enabled"]).encode()
+                case "toggle":
+                    frame = RepeatAlarm(*row["row"]).with_enabled(row["enabled"]).encode()
+                case "delete":
+                    frame = delete_alarm(row["slot"])
+                case _:
+                    prefix = "deviceFunction" if name.startswith("VersionOne") else "deviceFunctionItem"
+                    frame = codec.function(row, single=single, action=prefix + name)
+            assert frame.hex() == literal, (name, row, single)

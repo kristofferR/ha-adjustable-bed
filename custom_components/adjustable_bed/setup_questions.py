@@ -68,6 +68,7 @@ from .const import (
     BED_TYPE_AMINACH_CONTROL,
     BED_TYPE_ATLAS_LIFT,
     BED_TYPE_AVANTI_MOTION,
+    BED_TYPE_AVOCADO_2,
     BED_TYPE_AVOCADO_PLUS,
     BED_TYPE_AXIS,
     BED_TYPE_BANVILLE,
@@ -449,6 +450,7 @@ from .profiles import (
     aeroflex,
     aeroflex_bed,
     aireloom_adapt,
+    avocado_2,
     bryte,
     cheers_smart_butler,
     dauphin,
@@ -6444,6 +6446,12 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
               CONF_DISABLE_ANGLE_SENSING: True, CONF_MOTOR_PULSE_DELAY_MS: 100,
               CONF_PROTOCOL_VARIANT: "auto"},
         derive=lambda _data: {CONF_PRODUCT_TYPE: "86"},
+    ),
+    BED_TYPE_AVOCADO_2: SetupProfile(
+        owns={CONF_MOTOR_COUNT: SET_BY_PROFILE, CONF_HAS_MASSAGE: True,
+              CONF_DISABLE_ANGLE_SENSING: True, CONF_MOTOR_PULSE_DELAY_MS: 100},
+        questions=(Question(CONF_PROTOCOL_VARIANT, avocado_2.PRODUCTS),),
+        derive=lambda data: {CONF_MOTOR_COUNT: avocado_2.MOTORS[str(data[CONF_PROTOCOL_VARIANT])]},
     ),
     BED_TYPE_AVOCADO_PLUS: SetupProfile(
         owns={

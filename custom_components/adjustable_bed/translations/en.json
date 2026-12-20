@@ -418,7 +418,7 @@
           "check_connected_via_proxy": "✅ Connected through Bluetooth proxy {source}",
           "check_topcare_transport_missing": "❌ TOP CARE needs a single supported Bluetooth service with a writable command channel.",
           "check_comfort_bed_transport_missing": "❌ Comfort Bed needs a single supported Bluetooth service with command and status channels.",
-          "check_avocado_transport_missing": "❌ Avocado Plus needs a writable command channel and notifications.",
+          "check_avocado_transport_missing": "❌ Avocado needs a writable command channel. The original Avocado Plus app also requires notifications.",
           "check_atlas_lift_transport_missing": "❌ Atlas Lift needs a single supported Bluetooth service with a writable command channel.",
           "check_sleeptime_uart_missing": "❌ The Bluetooth device lacks the command and status channels Sleeptime needs.",
           "check_truemotion_transport_missing": "⚠️ The receiver does not expose the trueMotion command and status channels.",
@@ -8633,6 +8633,15 @@
       "galaxy_status": {
         "name": "Status"
       },
+      "avocado_check": {
+        "name": "Bed self-test status",
+        "state": {
+          "start": "Running",
+          "stop": "Stopped",
+          "pause": "Paused",
+          "repeat": "Repeating"
+        }
+      },
       "avocado_clock": {
         "name": "Bed alarm status",
         "state": {
@@ -9913,6 +9922,9 @@
       },
       "lp_control_special_memory": {
         "name": "Non-synchronized memory mode"
+      },
+      "avocado_detection": {
+        "name": "Bed self-test"
       },
       "purely_sleep_detection": {
         "name": "Detection"
@@ -15525,7 +15537,7 @@
         },
         "confirm_slot_overwrite": {
           "name": "Allow replacing an unreported alarm",
-          "description": "Avocado Plus only. Select a slot and allow writing it even if the bed has not reported the existing schedule."
+          "description": "Select an Avocado Plus slot and allow replacing its schedule. Required for Avocado 2.0 schedule writes."
         },
         "confirm_custom_position": {
           "name": "Confirm saved position",
@@ -18886,7 +18898,7 @@
     },
     "avocado_alarm": {
       "name": "Manage Avocado Plus alarms",
-      "description": "Refresh stored alarms or change a reported alarm without replacing its schedule.",
+      "description": "Change an alarm reported by the bed. Only the original Avocado Adjustable Base app supports refreshing the list.",
       "fields": {
         "device_id": {
           "name": "Bed",
@@ -18894,7 +18906,7 @@
         },
         "operation": {
           "name": "Operation",
-          "description": "List, enable, disable or delete a stored alarm. Deleting from the alarm details also refreshes the list."
+          "description": "Enable, disable or delete a stored alarm. List and delete with refresh require the original Avocado Adjustable Base app."
         },
         "slot": {
           "name": "Alarm slot",
@@ -22419,11 +22431,29 @@
     "comfort_bed_gatt": {
       "message": "Comfort Bed needs exactly one supported Bluetooth service with its writable command characteristic and a notification channel."
     },
+    "avocado_2_model": {
+      "message": "Choose Eco V2, Eco Plus V2 or Avocado Plus Adjustable Base in the Avocado 2.0 model list."
+    },
+    "avocado_2_gatt": {
+      "message": "Avocado 2.0 needs a writable command channel. Check the selected bed and app."
+    },
+    "avocado_2_no_list": {
+      "message": "Avocado 2.0 cannot request an alarm list. Choose a reported alarm and enable, disable or delete it."
+    },
+    "avocado_2_version": {
+      "message": "The bed reported protocol version 1. Avocado 2.0 has no movement, preset or massage keys for that version."
+    },
+    "avocado_2_detection": {
+      "message": "The bed has not reported self-test support on this connection."
+    },
+    "avocado_2_confirm_slot": {
+      "message": "Choose an alarm slot and confirm that the schedule in it may be replaced."
+    },
     "avocado_gatt": {
       "message": "Avocado Plus needs a writable command channel and notifications. Check the selected bed and app."
     },
     "avocado_control": {
-      "message": "Choose a supported Avocado Plus control and duration."
+      "message": "Choose a supported Avocado control and duration."
     },
     "avocado_clock_missing": {
       "message": "The bed has not reported alarm support on this connection. Reconnect and try again."
@@ -22435,7 +22465,7 @@
       "message": "The bed cannot confirm a free slot. Refresh the alarm list, choose a slot and allow replacing an unreported alarm to write it."
     },
     "avocado_alarm_record": {
-      "message": "Refresh alarms and choose a current alarm with a valid time and position."
+      "message": "Choose a current, unambiguous alarm reported by the bed on this connection."
     },
     "atlas_lift_gatt": {
       "message": "Atlas Lift needs exactly one supported Bluetooth service with its writable command characteristic."
@@ -23775,6 +23805,7 @@
         "richmat_easy_rest": "Easy Rest app",
         "comfort_bed": "Comfort Bed (ComfortCareBed)",
         "thrivesleep": "Thrive Sleep app",
+        "avocado_2": "Avocado 2.0 (Eco V2, Eco Plus V2, Avocado Plus Adjustable Base)",
         "avocado_plus": "Avocado Adjustable Base (Plus)",
         "atlas_lift": "Atlas Lift (Cama Lift)",
         "purely_sleep": "Purely Sleep app",

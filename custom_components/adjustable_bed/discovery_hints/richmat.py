@@ -7,6 +7,7 @@ are wider than a matcher, so detection offers them only beside these hints.
 from ..const import (
     BED_TYPE_AEROFLEX_BED,
     BED_TYPE_ATLAS_LIFT,
+    BED_TYPE_AVOCADO_2,
     BED_TYPE_AVOCADO_PLUS,
     BED_TYPE_JEROME_ADJUSTABLE_BASE,
     BED_TYPE_LEGGETT_WILINKE,
@@ -16,6 +17,7 @@ from ..const import (
     RICHMAT_NORDIC_SERVICE_UUID,
     RICHMAT_WILINKE_W4_SERVICE_UUID,
 )
+from ..profiles.avocado_2 import SCAN_TERMS as AVOCADO_2_TERMS
 from ..profiles.avocado_plus import SCAN_TERMS as AVOCADO_SCAN_TERMS
 from ..profiles.jerome_adjustable_base import SCAN_TERMS
 from ..profiles.purely_sleep import SCAN_KEYWORDS as PURELY_SLEEP_SCAN_KEYWORDS
@@ -34,6 +36,7 @@ PURELY_SLEEP_NAME_HINT = names(
 )
 
 HINTS: tuple[Hint, ...] = (
+    names(*AVOCADO_2_TERMS, bed_types={BED_TYPE_AVOCADO_2}, anywhere=True, packet_name_only=True),
     names(*AVOCADO_SCAN_TERMS, bed_types={BED_TYPE_AVOCADO_PLUS}, anywhere=True, packet_name_only=True),
     ATLAS_LIFT_NAME_HINT,
     TOPCARE_NAME_HINT,
