@@ -55,6 +55,14 @@ The mattress pump shares service and characteristic roles with Personal
 Comfort RA, but the RA three-byte target cannot reproduce its one-byte
 pressure or stop writes. These belong to `codec/myisense.py`.
 
+[Neuma By Duroflex](../beds/neuma.md) uses `codec/neuma.py`. The Jiecang
+frame used by Duroflex Wave adds a header and checksum to every opcode.
+A myisense pump sends a pressure value to a side-specific characteristic.
+Neuma packs the chamber and level into a single opcode on one characteristic,
+then queries an unsigned byte on a second service. A raw byte writer can
+serialize a precomputed opcode, but neither the pressure encoder nor the
+status decoder matches the [Neuma vectors](../../tests/neuma_vectors.py).
+
 ## Codec families
 
 Each codec module's docstring describes its frame; each profile module's
@@ -69,6 +77,7 @@ docstring names its routes and their evidence.
 | O1 Okin N-frame | `codec/okin_nframe.py` | `profiles/okin_nframe.py` | [Okin N-frame](../beds/okin-nframe.md) | `tests/okin_nframe_vectors.py` |
 | O2 Okin 5A | `codec/okin_5a.py` | `profiles/okin_5a.py` | [Okin 5A](../beds/okin-5a.md) | `tests/okin_5a_vectors.py` |
 | R1 Richmat 6E | `codec/richmat.py` | `profiles/richmat.py`, `profiles/gmcontrol.py`, `profiles/casper.py`, `profiles/hush.py` | [Richmat](../beds/richmat.md) | `tests/richmat_vectors.py`, `tests/gmcontrol_vectors.py`, `tests/casper_base_vectors.py`, `tests/hush_vectors.py` |
+| AI MATTRESS | `codec/stareep_mi.py` | `profiles/ai_mattress.py` | [Stareep](../beds/stareep.md#ai-mattress) | `tests/ai_mattress_vectors.py` |
 | Taly Sleep | `codec/taly.py` | `profiles/taly.py` | [Taly Sleep](../beds/taly.md) | `tests/fixtures/taly_vectors.json` |
 | S1 FFFF frame | `codec/ff_frame.py` | `profiles/ff_frame.py` | [FFFF frame](../beds/ff_frame.md) | `tests/ff_frame_vectors.py` |
 | L1 Limoss DD | `codec/limoss.py` | `profiles/limoss.py` | [Limoss](../beds/limoss.md) | `tests/limoss_vectors.py` |
@@ -105,6 +114,15 @@ vectors are in `tests/test_sleep_envelope_vectors.py`.
 The standalone `svane` bed type builds its JMC400 route and both of its routes'
 lamp frames through `codec/jmc.py`, from the Svane Remote profile; its default
 route writes LinonPI frames, so its controller is not a profile over the codec.
+
+## AI MATTRESS
+
+All 215 complete writes match the existing Stareep MI encoder. This profile
+uses the minimal unsigned representation and always includes both checksum
+bytes. Its notification stream uses the declared length and checksum to
+separate messages. SensAI retains its own continuation rule. The two apps
+share the thermostat and level controls, with separate model selection,
+startup, feedback and app actions.
 
 ## HEKA
 
@@ -275,6 +293,15 @@ GM Bed Control 3.0.0 uses the Richmat bare-byte encoder through
 separate single-byte writes. Its profile owns screen selection and timing.
 It shares the single-link writer with the legacy apps, with a live ordered
 GATT lookup in place of a fixed Nordic UART service.
+
+## DoctorSleep
+
+[DoctorSleep](../beds/richmat.md#doctorsleep) uses the Richmat codec.
+Its 501 writes match the existing command, record and low-byte sum encoders.
+The profile retains the app's four-byte negative time zone with the original
+length field. The shared selected-layout controller owns the BLE link, gesture
+mode and release. DoctorSleep supplies its own model tables, initialization,
+reply gates and weekly alarm policy.
 
 ## Registering a family
 

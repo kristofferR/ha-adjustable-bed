@@ -268,6 +268,21 @@
       "mpe_v2:m62bs",
       "mpe_v2:qrrm"
     ],
+    "ai_mattress": [
+      "ai_mattress",
+      "ai_mattress:d28",
+      "ai_mattress:d34",
+      "ai_mattress:h126",
+      "ai_mattress:l22",
+      "ai_mattress:m36s",
+      "ai_mattress:m66",
+      "ai_mattress:m66s",
+      "ai_mattress:mm",
+      "ai_mattress:nex",
+      "ai_mattress:s8",
+      "ai_mattress:sofa",
+      "ai_mattress:t21"
+    ],
     "aireloom_adapt": [
       "aireloom_adapt",
       "aireloom_adapt:F2",
@@ -2332,6 +2347,10 @@
       "nerum:p3:3",
       "nerum:p3:4",
       "nerum:p3:nerum"
+    ],
+    "neuma": [
+      "neuma",
+      "neuma:king"
     ],
     "octo": [
       "cosyworld",

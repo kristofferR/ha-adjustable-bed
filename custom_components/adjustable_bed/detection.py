@@ -44,6 +44,7 @@ from .const import (
     BED_TYPE_ADJUSTAMATTRESS,
     BED_TYPE_AEROFLEX,
     BED_TYPE_AEROFLEX_BED,
+    BED_TYPE_AI_MATTRESS,
     BED_TYPE_AIRELOOM_ADAPT,
     BED_TYPE_AIRELOOM_REMOTE,
     BED_TYPE_ALYA,
@@ -197,6 +198,7 @@ from .const import (
     BED_TYPE_MYSIDE,
     BED_TYPE_N32_MOTION_BED,
     BED_TYPE_NEOMOTION,
+    BED_TYPE_NEUMA,
     BED_TYPE_NORDIC_ERGO,
     BED_TYPE_OCTO,
     BED_TYPE_OKIMATTMOTION,
@@ -524,6 +526,7 @@ from .profiles.moodbase import receiver_hint as moodbase_receiver_hint
 from .profiles.motionflex import CHOICES as MOTIONFLEX_CHOICES
 from .profiles.motomotion import eligible as motomotion_eligible
 from .profiles.myside import CHOICES as MYSIDE_PRODUCTS
+from .profiles.neuma import NEUMA
 from .profiles.okimiki import PROFILE_CHOICES as OKIMIKI_PROFILES
 from .profiles.okimiki import scan_matches as okimiki_scan_matches
 from .profiles.onlysnore import advertisement as onlysnore_advertisement
@@ -877,6 +880,7 @@ BED_TYPE_DISPLAY_NAMES: dict[str, str] = {
             ("richmat_nisco", "Nisco"),
             ("richmat_mlily_supreme", "MLILY Supreme"),
             ("bedtech_classic", "Bed Tech"),
+            ("doctor_sleep", "DoctorSleep"),
         )
     },
     "richmat_sleep_receiver": "W.Silver / AMERICANSTAR / Bailey / TX sleep receiver",
@@ -1121,6 +1125,7 @@ BED_TYPE_DISPLAY_NAMES: dict[str, str] = {
     BED_TYPE_KOMFYD: "KomfyD app",
     BED_TYPE_COMFYDS: "ComfyDS app",
     BED_TYPE_KAIDI: "Rize app (older)",
+    BED_TYPE_AI_MATTRESS: "AI MATTRESS (Cloud Steward)",
     BED_TYPE_SENSAI: "TSC SensAI Mattress (Al Mattress)",
     BED_TYPE_LOWRIDER: "LowRider app (Customatic)",
     BED_TYPE_LUNA: "智眠Luna app",
@@ -1129,6 +1134,7 @@ BED_TYPE_DISPLAY_NAMES: dict[str, str] = {
     BED_TYPE_DUROFLEX_WAVE: "Duroflex Wave app",
     BED_TYPE_AVANTI_MOTION: "Avanti Motion app",
     BED_TYPE_NEOMOTION: "NeomotionF app",
+    BED_TYPE_NEUMA: "Neuma By Duroflex",
     BED_TYPE_PROGRESSIVE_SLEEP: "Progressive Sleep app",
     BED_TYPE_DREAMOTION_SMART: "Dreamotion Smart (DreamMotion Pro app)",
     BED_TYPE_VINDO: "Vindö (Carpe Diem Beds)",
@@ -1994,6 +2000,10 @@ def _detect_with_first_pass(
         return DetectionResult("bryte", 0.99, ["service_data:bryte_balance"])
     if first.service(BED_TYPE_VIBRASONIC) and vibrasonic_matches(service_info):
         return DetectionResult(BED_TYPE_VIBRASONIC, 0.99, ["uuid:vibrasonic", "name:vibrasonic"])
+    if first.service(BED_TYPE_NEUMA) and NEUMA.matches(
+        getattr(service_info.device, "name", None), advertised_local_name(service_info)
+    ):
+        return DetectionResult(BED_TYPE_NEUMA, 1.0, ["service:neuma", "name:neuma"])
     if first.service(BED_TYPE_AIRELOOM_ADAPT):
         return DetectionResult(BED_TYPE_AIRELOOM_ADAPT, 0.3, ["service:aireloom_adapt"])
     if first.service(BED_TYPE_ADAPTIQ):
@@ -2066,6 +2076,18 @@ def _detect_with_first_pass(
             elif result.bed_type != BED_TYPE_SENSAI:
                 result.ambiguous_types = list(dict.fromkeys([*(result.ambiguous_types or ()), BED_TYPE_SENSAI]))
                 result.signals.append("app_hint:sensai")
+    from .profiles import ai_mattress
+
+    if (first.name(BED_TYPE_AI_MATTRESS) or first.service(BED_TYPE_AI_MATTRESS)) and not any(
+        signal.startswith("excluded:") or signal == "name:suta_accessory" for signal in result.signals
+    ):
+        scan = advertised_local_name(service_info) or service_info.name
+        if ai_mattress.admits(scan) and ai_mattress.identify(getattr(service_info.device, "name", None) or scan):
+            if result.bed_type is None:
+                result = DetectionResult(BED_TYPE_AI_MATTRESS, 0.3, result.signals)
+            elif result.bed_type != BED_TYPE_AI_MATTRESS:
+                result.ambiguous_types = list(dict.fromkeys([*(result.ambiguous_types or ()), BED_TYPE_AI_MATTRESS]))
+            result.signals.append("app_hint:ai_mattress")
     from .profiles.ronco_motion import accepts_name as ronco_name
 
     if ronco_name(service_info.name or "") and not any(signal.startswith("excluded:") for signal in result.signals):

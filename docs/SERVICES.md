@@ -184,6 +184,7 @@ For named raise/lower/stop voice commands and Apple Home controls, see
 | [`symphony_anti_snore`](#symphony_anti_snore) | Symphony: anti-snore | Turns anti-snore on or off for the head or the elevation, or runs a demonstration. Some beds take strengths 1, 3 and 6; others take 1, 2 and 3. |
 | [`symphony_set_light`](#symphony_set_light) | Symphony: set light | Sets the light color and brightness together. ES700 and SS800 only. |
 | [`ai_bed`](#ai_bed) | AI Bed controls | Configure AI Bed inflation, vibration, privacy PIN and Sleep Aid, or query settings. |
+| [`ai_mattress`](#ai_mattress) | AI MATTRESS controls | Set firmness, recall saved settings or edit heat schedules and water pad plans. |
 | [`ai_bed_qc`](#ai_bed_qc) | AI Bed production-line QC check | Run confirmed hardware checks on an ESP32 M3 AI Bed and return the verdicts. |
 | [`mpe_set_firmness`](#mpe_set_firmness) | Set mattress firmness | Apply several adaptive mattress zone settings in one command. |
 | [`mpe_set_sleep_schedule`](#mpe_set_sleep_schedule) | Set adaptive sleep schedule | Set the adaptive mattress sleep window. |
@@ -722,6 +723,7 @@ data:
 | ComfortBase (Elevation, Ascend, Triton, Regal, KD400, SS500) | `none`, `memory_1`, `memory_2` | Optional `massage_intensity` 1–3 and `massage_duration` 10/20/30. Intensity enables the massage options and wave uses the current bed control selection. Omit `massage`, and omit intensity to leave massage off |
 | Hestia Motion | `none`, `memory_1`, `memory_2` | Optional `massage`, `massage_intensity` 1–3 and `massage_duration` 10/20/30; wave uses the native selector. No weekdays. Native controls also support intensity zero |
 | Ultramatic (ORE) | `none`, `massage`, `memory_1`, `memory_2` on the older bed route; `tv`, `massage`, `zero_g` on the newer | `weekdays` or once. Turning it on needs a `wake_action`; connect once first so the route is known |
+| [AI MATTRESS](beds/stareep.md#ai-mattress) | None | On alarm models, choose a `slot` from 1 to 3 and a `mattress_side` (default left). Wait for that side’s list before editing. Optional `weekdays`. |
 | [TSC SensAI Mattress](beds/stareep.md#tsc-sensai-mattress) | None | On alarm models, choose `slot` 1 to 3 and `mattress_side` (default left). Optional `weekdays`. Wait for the alarm list before editing. The other slots stay unchanged. |
 | Ultramatic Smart Bed | `massage`, `zero_g`, `memory_1` (required to turn on) | `weekdays` or once. Left, Right and Both set the A, B and AB alarms; a standalone bed uses its configured side. Turning off without a time keeps the reported alarm's other fields; refresh the alarm first |
 | Yamada | By app version | `slot` 1–2, `weekdays`. Refresh the bed's alarms first |
@@ -882,6 +884,60 @@ action response to read `verdicts`, keyed by check. Each entry includes
 `result`, `reason`, and `presence`. Missing or incomplete feedback can return
 `untested` or `needsManual`. A receiver that reports the requested accessory
 as absent returns `notEquipped`.
+
+## AI MATTRESS
+
+`stop_all` cancels queued commands and reports that physical Stop is
+unavailable. A target already sent to the bed may keep moving.
+
+<a id="ai_mattress"></a>
+
+`adjustable_bed.ai_mattress` takes one `device_id`, an `action` and its
+`settings`. The [Bluetooth name](beds/stareep.md#ai-mattress-models)
+selects the controls. Times are local and use whole minutes. Use
+`mattress_side` for `left` or `right` on one mattress. Use `left` when
+pad zones are linked. Use full lowercase day names in `weekdays`.
+
+```yaml
+action: adjustable_bed.ai_mattress
+data:
+  device_id: YOUR_BED_DEVICE_ID
+  action: firmness
+  settings:
+    zones: [left_shoulder, left_waist]
+    level: 50
+```
+
+| Action | Settings |
+|---|---|
+| `sleep_window` | `mattress_side`, `start`, `end` |
+| `firmness` | `zones` and one `level` from 15 to 100 in steps of 5 |
+| `step_firmness` | One `zone` and `increase` (true or false). Steps by 5 from the reported value. |
+| `recall_pressure` | `levels` mapping zones to individual values from 15 to 100 |
+| `recall_motor` | `mattress_side`, `head` and `foot` levels from 0 to 20 |
+| `recall_heat` | `temperatures` mapping tiles to degrees Celsius from 30 to 42 |
+| `heat_schedule` | Tile `zone`, `enabled`, `start`, `end`, `weekdays`, `preset` and current `temperature` in degrees Celsius from 30 to 42 |
+| `pad_temperature` | `mattress_side` and `temperature` in the pad’s current unit, 16 to 40 °C or 60 to 104 °F. Turn the pad on first. |
+| `reserve` | `enabled`, `start` and `hours` (4, or 2 on eligible firmware) for the next anti-mite cycle |
+| `edit_plan` | `mattress_side`, `slot`, `start`, `end`, `weekdays`, `enabled`, `ai`, `temperatures` and optional `durations` |
+| `toggle_plan` | `mattress_side`, `slot`. Activating a plan disables the other slots. |
+| `delete_plan` | `mattress_side`, `slot`. Linked deletion affects both sides. |
+| `upload_curve` | `mattress_side`, `slot`, `points` (1 to 36 values from 0 to 6553.5, sent to one decimal place) |
+
+Prefix firmness zones with `left_` or `right_`. Choose `shoulder`, `waist`
+or `hip`. Six-zone models also have `back`, `spine` and `leg`. Heat tiles
+are `left_1`, `left_2`, `right_1` and `right_2`. The schedule editor uses
+all four tiles even on beds with one manual heat side. Recall actions take the
+settings themselves. No online library is needed.
+
+Set `confirmed: true` alongside `settings` to write a heat schedule, edit,
+toggle or delete a plan, or upload a curve. Wait for the pad to report its three
+slots before editing. Choose a `slot` from 1 to 3. Linked edits replace both
+lists using the left side. Each plan has three `temperatures` from 16 to
+40 °C. Manual plans take three integer `durations` from 0 to 255, defaulting
+to `[2, 0, 0]`. With `ai: true`, choose 19, 24 or 28 for the first and last
+temperatures. The interval determines the durations. Supply any curve
+points separately.
 
 ## Aireloom Adapt / React
 
@@ -1382,6 +1438,29 @@ before a sequential pair releases that receiver's link.
 |-------|------|---------|
 | `actions` | Motor directions | Back, legs and optionally lumbar, each set to up or down. Lumbar needs the Remedy remote. |
 | `duration` | Duration | How long to move, 0.1 to 60 seconds, then the motors stop. |
+
+## DoctorSleep
+
+Choose the [DoctorSleep profile](beds/richmat.md#doctorsleep) for one receiver.
+Use `richmat_mh_control` for a named press, a supported status query or a local
+transmit mode. Choose a mode while connected. It resets on disconnect.
+Use the confirmed entity for saving or resetting. A light page
+accepts `richmat_mh_light_color` and an aroma page accepts `richmat_mh_aroma`.
+
+Use `set_alarm` with a local time and an available wake action or massage.
+An ordinary countdown runs once. The 7IRM and AMRN feedback pages take
+slots 1–3 and recall the corresponding memories automatically. Omit the wake
+action there. With a powered waist panel choose `mattress_side`, intensity
+1–3 and either no weekdays or all seven.
+
+On AMRN, B1RN, KJRM, N2RM, N3RM, N4RM and N5RM the original page also
+supports weekly schedules. Set a slot from 1 to 7 to edit a reported row.
+A new schedule requires `confirm_slot_overwrite: true` because an incomplete
+reply can hide an occupied slot. Omit the slot to choose the first missing
+number. Choose a wake action and optional weekdays. A per-slot switch keeps
+the saved time and weekdays. The confirmed delete button removes the row.
+Refresh reloads the list. `sync_clock` sets the weekly clock or the clock
+on a feedback alarm page.
 
 ## Dorsal / Roomi
 

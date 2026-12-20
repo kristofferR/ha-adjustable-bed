@@ -1,4 +1,4 @@
-"""Bed Tech's effective controls and typed ranges, from its own catalog."""
+"""Selected Richmat MH controls and ranges from each app's own catalog."""
 
 from custom_components.adjustable_bed.beds.richmat_mh.app_catalog import catalog
 from custom_components.adjustable_bed.codec.richmat import command
@@ -6,8 +6,9 @@ from custom_components.adjustable_bed.codec.richmat import command
 from ._common import _block, _table
 
 
-def render() -> str:
-    records = catalog("bedtech_classic")
+def render(app: str = "bedtech_classic") -> str:
+    records = catalog(app)
+    doctor = app == "doctor_sleep"
     controls = sorted(
         {
             (c.route, c.kind, c.label, c.code, c.keep_ms)
@@ -16,12 +17,18 @@ def render() -> str:
         }
     )
     return _block(
-        f"{len(records)} selectable surfaces. Controls below are offered only by surfaces that declare them; entity pages require the receiver's version and initialization replies.",
+        f"{len(records)} selectable layouts including the named receivers without saved numbers. The feedback page needs both a version and an initialization reply."
+        if doctor
+        else f"{len(records)} selectable surfaces. Controls below are offered only by surfaces that declare them; entity pages require the receiver's version and initialization replies.",
         _table(
             ("Page", "Control", "Gesture", "Mode 0 bytes", "Refresh ms"),
             [
                 (
-                    "Entity" if route == "C" else "Button light" if route == "B" else "Generic",
+                    ("Feedback" if doctor else "Entity")
+                    if route == "C"
+                    else "Button light"
+                    if route == "B"
+                    else "Generic",
                     label,
                     kind,
                     command(code).hex(" ").upper(),
@@ -34,9 +41,11 @@ def render() -> str:
             ("Model", "Angle controls", "Massage levels"),
             [
                 (
-                    name.upper(),
+                    name.upper().replace("_PLAIN", " (unsaved)"),
                     "; ".join(
-                        f"{label}: {low}..{high}° (display offset {offset})"
+                        f"{label} {low}–{high}"
+                        if doctor
+                        else f"{label}: {low}..{high}° (display offset {offset})"
                         for _, label, low, high, offset in model.features.angles
                     ),
                     "; ".join(
@@ -51,4 +60,7 @@ def render() -> str:
     )
 
 
-BLOCKS = [("docs/beds/richmat.md", "bedtech-classic-controls", render)]
+BLOCKS = [
+    ("docs/beds/richmat.md", "bedtech-classic-controls", render),
+    ("docs/beds/richmat.md", "doctor-sleep-controls", lambda: render("doctor_sleep")),
+]

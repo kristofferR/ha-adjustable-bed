@@ -17,6 +17,8 @@ from .state import Feedback
 
 
 class Commands(Feedback):
+    clock_after_alarm = True
+
     @property
     def supports_clock_sync(self) -> bool:
         return True
@@ -30,22 +32,44 @@ class Commands(Feedback):
         *updates: StateUpdate,
         pending: int | None = None,
         remember: Callable[[], None] | None = None,
+        check: Callable[[], None] | None = None,
     ) -> None:
         link = self._live()
+        previous: float | None = None
+        deadline: float | None = None
 
         def submitted() -> None:
-            if pending is not None:
+            nonlocal previous, deadline
+            if check is not None:
+                check()
+            if pending is not None and deadline is None:
                 # An echo can release feedback sooner. Keep a missed echo from
                 # hiding all future settings on a persistent connection.
                 duration = app.PAD_PENDING if pending == 0xE7 else app.SETTING_PENDING
-                self.pending[pending] = asyncio.get_running_loop().time() + duration
+                previous = self.pending.get(pending)
+                deadline = asyncio.get_running_loop().time() + duration
+                self.pending[pending] = deadline
+
+        def written() -> None:
+            nonlocal deadline
+            deadline = None
+            if remember is not None:
+                remember()
 
         with self.sent_state(*updates, is_current=lambda: self._owns(link)):
             try:
-                await self._send(frame, on_submit=submitted, on_write=remember)
+                await self._send(frame, on_submit=submitted, on_write=written)
             except BaseException:
-                if pending is not None:
-                    self.pending.pop(pending, None)
+                # Rejection, cancellation or an echo must not remove a different write's guard.
+                if (
+                    pending is not None
+                    and deadline is not None
+                    and self.pending.get(pending) is deadline
+                ):
+                    if previous is None:
+                        self.pending.pop(pending)
+                    else:
+                        self.pending[pending] = previous
                 raise
 
     async def motor(self, side: app.Side, axis: str, level: float) -> None:
@@ -215,7 +239,7 @@ class Commands(Feedback):
             # A synchronous notification during the write supersedes our local copy.
             if self.slots.get(side) is original:
                 self._alarms(side, bytes(data))
-            if enabled and original[offset] != 1:
+            if self.clock_after_alarm and enabled and original[offset] != 1:
                 self._send_later(lambda: protocol.clock(dt_util.now()), app.CLOCK_DELAY)
 
         await self._send(
