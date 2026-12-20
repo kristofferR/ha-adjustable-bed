@@ -18,6 +18,7 @@ class AtivitaProfile:
     named_points: bool = False
     manual_light: bool = True
     apply_current: bool = False
+    independent_routine_mode: bool = False
     execution: ExecutionCapabilities = ExecutionCapabilities(hold="latched")
     write_delay_ms: int = 300
     config_delay_ms: int = 500
@@ -71,6 +72,18 @@ PROFILES: Final = {
     ),
     const.BED_TYPE_KENKO_PATTO_RELAX: AtivitaProfile(
         "Kenko Patto Relax", "br.com.ativita.kenkopatto", "2.2 (22)", manual_light=False
+    ),
+    const.BED_TYPE_FISIOSONNO: AtivitaProfile(
+        "Fisiosonno", "br.com.ativita.fisiosonno", "2.0 (22)", independent_routine_mode=True
+    ),
+    const.BED_TYPE_BELL_ARTE: AtivitaProfile(
+        "Bell’Arte", "br.com.ativitabarte", "2.0 (6)", independent_routine_mode=True
+    ),
+    const.BED_TYPE_TAKEDA_COLCHOES: AtivitaProfile(
+        "Takeda Colchões", "br.com.ativita.takeda", "1.1 (8)", independent_routine_mode=True
+    ),
+    const.BED_TYPE_RELAXMAG_INFINITY: AtivitaProfile(
+        "RelaxMag Infinity", "br.com.ativita.relaxmag", "2.0 (22)", independent_routine_mode=True
     ),
 }
 AXES: Final = {"head": ("CC", "CB"), "legs": ("PC", "PB")}
@@ -134,7 +147,9 @@ ROUTINES: Final = {
 STOP_ROUTINE: Final = tuple(wire.setting("W" + key, 0) for key in "BLUO")
 
 
-def routine_frames(card: Routine, hidden: set[str]) -> tuple[bytes, ...]:
+def routine_frames(
+    card: Routine, hidden: set[str], *, independent_mode: bool = False
+) -> tuple[bytes, ...]:
     fields = card.fields()
     frames = [
         wire.setting("W" + key, values is not None)
@@ -144,8 +159,9 @@ def routine_frames(card: Routine, hidden: set[str]) -> tuple[bytes, ...]:
     for key, values in fields.items():
         if values is not None:
             for field, value in zip(ROUTINE_FIELDS[key], values, strict=True):
-                # The L, O and U detail flags are independent of the main feature.
-                if (field + "Field" if field in "LOU" else field) not in hidden:
+                # Some apps also keep the program field when BN hides massage.
+                separate = field in "LOU" or (field == "B" and independent_mode)
+                if (field + "Field" if separate else field) not in hidden:
                     frames.append(wire.setting(field, value))
     return tuple(frames)
 

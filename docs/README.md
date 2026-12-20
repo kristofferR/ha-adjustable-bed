@@ -37,7 +37,7 @@ app. Every guide follows the [bed guide format](BED_GUIDE_FORMAT.md).
 | [AI Bed and MPE Smart Bedding](beds/ai_bed.md) | Numbered AI Bed and MPE Smart Bedding models, Limos, HJ001, QRRM and the H122, M62BS and M61S adaptive mattresses | Shared |
 | [Alya Smart Furnishing](beds/alya.md) | Alya app BLE types and twelve explicit layouts | |
 | [AMINACH Basic and Platinum](beds/aminach.md) | Basic and Platinum apps with one, two or three motors | Shared |
-| [Ativitá family](beds/ativita.md) | Ativitá, Sono Quality, Kenko Light, NipponBrasil, Probel Controle, Kenko Patto Relax | Shared |
+| [Ativitá family](beds/ativita.md) | Ativitá, Sono Quality, Kenko Light, NipponBrasil, Probel Controle, Kenko Patto Relax, Fisiosonno, Bell’Arte, Takeda Colchões, RelaxMag Infinity | Shared |
 | [AVEK Ergo System and MOTECK Bluetooth adapters](beds/avek.md) | AVEK firmness controls and MOTECK TBA5, BLE Adapter and UMEC BLE Adapter motor controls | Shared |
 | [BANVILLE SMART CONTROL](beds/banville.md) | SmartBed and SmartBedD receivers, with two through five motors | |
 | [BedJet PowerLayer](beds/bedjet-powerlayer.md) | The BedJet PowerLayer adjustable frame | |

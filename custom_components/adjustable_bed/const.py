@@ -881,6 +881,10 @@ BED_TYPE_KENKO_LIGHT: Final = "kenko_light"
 BED_TYPE_NIPPON_BRASIL: Final = "nippon_brasil"
 BED_TYPE_PROBEL_CONTROLE: Final = "probel_controle"
 BED_TYPE_KENKO_PATTO_RELAX: Final = "kenko_patto_relax"
+BED_TYPE_FISIOSONNO: Final = "fisiosonno"
+BED_TYPE_BELL_ARTE: Final = "bell_arte"
+BED_TYPE_TAKEDA_COLCHOES: Final = "takeda_colchoes"
+BED_TYPE_RELAXMAG_INFINITY: Final = "relaxmag_infinity"
 ATIVITA_BED_TYPES: Final = (
     BED_TYPE_ATIVITA,
     BED_TYPE_SONO_QUALITY,
@@ -888,6 +892,10 @@ ATIVITA_BED_TYPES: Final = (
     BED_TYPE_NIPPON_BRASIL,
     BED_TYPE_PROBEL_CONTROLE,
     BED_TYPE_KENKO_PATTO_RELAX,
+    BED_TYPE_FISIOSONNO,
+    BED_TYPE_BELL_ARTE,
+    BED_TYPE_TAKEDA_COLCHOES,
+    BED_TYPE_RELAXMAG_INFINITY,
 )
 BED_TYPE_OKIN_MOTIONBED: Final = "okin_motionbed"
 BED_TYPE_OKIMATTMOTION: Final = "okimattmotion"
