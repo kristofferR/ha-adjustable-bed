@@ -127,6 +127,7 @@ export interface HeldControl {
   releaseDelayMs: number;
   scopedRelease?: boolean;
   tapBeforeHold?: boolean;
+  pressLatches?: boolean;
 }
 
 // A renewable hold (#483) the controller declares. `motor` names the

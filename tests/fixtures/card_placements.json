@@ -6760,6 +6760,9 @@
  "number:sleepys_app_target_axis_2": {
   "card_section": "utility"
  },
+ "number:smart_air_level": {
+  "card_section": "firmness"
+ },
  "number:smart_base_fan_timer": {
   "card_section": "utility"
  },
@@ -7485,6 +7488,12 @@
  },
  "select:sleepys_app_massage_mode": {
   "card_section": "massage"
+ },
+ "select:smart_air_side": {
+  "card_section": "utility"
+ },
+ "select:smart_air_zone": {
+  "card_section": "utility"
  },
  "select:smart_comfort_seat": {
   "card_section": "utility"
@@ -9223,6 +9232,15 @@
  },
  "sensor:sleepys_app_position_axis_2": {
   "card_section": "utility"
+ },
+ "sensor:smart_air_activity": {
+  "card_section": "firmness"
+ },
+ "sensor:smart_air_memory": {
+  "card_section": "firmness"
+ },
+ "sensor:smart_air_pressure": {
+  "card_section": "firmness"
  },
  "sensor:smart_comfort_model": {
   "card_section": "hidden"

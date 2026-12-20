@@ -1724,6 +1724,8 @@ class ControllerActionButton(AdjustableBedEntity, ButtonEntity):
                 attributes["hold_release_button_key"] = hold.release_button_key
             if hold.tap_before_hold:
                 attributes["tap_before_hold"] = True
+            if hold.press_latches:
+                attributes["press_latches"] = True
         return attributes
 
 
