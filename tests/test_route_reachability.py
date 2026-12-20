@@ -138,21 +138,31 @@ def ictrl_x1_cases() -> Iterator[Case]:
     """The entry reply picks the controls. Stored local slots supply the recall targets."""
     from dataclasses import replace
 
-    from tests.ictrl_x1_vectors import DIRECTIONS, LAYOUTS, MEMORIES, QUERY, STOP
+    from tests.ictrl_x1_vectors import (
+        B1_MEMORIES,
+        DIRECTIONS,
+        K1_MEMORIES,
+        LAYOUTS,
+        MEMORIES,
+        QUERY,
+        STOP,
+    )
 
-    for number, (_, motors, home) in LAYOUTS.items():
-        setup = scenario(f"ictrl_x1:{number}" if number else "ictrl_x1")
-        rows = {"query": bytes.fromhex(QUERY), "stop": bytes.fromhex(STOP)}
-        rows.update({
-            key: bytes.fromhex(frame) for key, frame in DIRECTIONS.items()
-            if key.split("_")[0] in motors
-        })
-        if home:
-            rows["home"] = bytes.fromhex(home)
-        if number < 10:
-            setup = replace(setup, restored_state={str(n): v[0] for n, v in MEMORIES.items()})
-            rows.update({f"recall_{n}": bytes.fromhex(v[1]) for n, v in MEMORIES.items()})
-        yield Case("ictrl_x1", str(number), setup, rows)
+    for app, slots in (("ictrl_x1", MEMORIES), ("ictrl_k1", K1_MEMORIES), ("ictrl_b1", B1_MEMORIES)):
+        for number, (_, motors, home) in LAYOUTS.items():
+            setup = scenario(f"{app}:{number}" if number else app)
+            rows = {"query": bytes.fromhex(QUERY), "stop": bytes.fromhex(STOP)}
+            axes = ("back",) if app == "ictrl_b1" else motors
+            rows.update({
+                key: bytes.fromhex(frame) for key, frame in DIRECTIONS.items()
+                if key.split("_")[0] in axes
+            })
+            if home:
+                rows["home"] = bytes.fromhex(home)
+            if number < 10 or app == "ictrl_b1":
+                setup = replace(setup, restored_state={str(n): v[0] for n, v in slots.items()})
+                rows.update({f"recall_{n}": bytes.fromhex(v[1]) for n, v in slots.items()})
+            yield Case(app, str(number), setup, rows)
 
 
 def bedtech_cases() -> Iterator[Case]:
@@ -960,6 +970,20 @@ def neuma_cases() -> Iterator[Case]:
         yield Case("neuma", size, scenario("neuma" if size == "queen" else "neuma:king"), rows, family_actions=adjustments)
 
 
+def solaire_cases() -> Iterator[Case]:
+    """All seven size choices, including both single and dual Queen."""
+    from custom_components.adjustable_bed.profiles.smart_zone_bed import SOLAIRE_LAYOUTS
+    from tests.saatva_solaire_vectors import TX
+
+    for size in SOLAIRE_LAYOUTS:
+        dual = size.startswith("dual_")
+        setup = scenario("saatva_solaire:dual" if dual else "saatva_solaire", entry_data={"product_type": size})
+        rows = {key: frame for key, frame in TX.items() if dual or not (
+            key.startswith("check_") or key.endswith("_1")
+        )}
+        yield Case("saatva_solaire", size, setup, rows)
+
+
 def myisense_cases() -> Iterator[Case]:
     from custom_components.adjustable_bed.codec.keeson import frame
     from custom_components.adjustable_bed.profiles.myisense import LAYOUTS, WORDS
@@ -969,13 +993,30 @@ def myisense_cases() -> Iterator[Case]:
                    {name: frame(word) for name, word in WORDS.items()})
 
 
+def xpbase_cases() -> Iterator[Case]:
+    from custom_components.adjustable_bed.profiles.xpbase import PROFILES
+
+    for product, profile in PROFILES.items():
+        for route, single in (("dreamsense", True), ("dreamsense:gatt:1", False)):
+            rows = {
+                prefix + key.action: profile.frame(code, single=single)
+                for key in profile.controls
+                for prefix, code in (("", key.code), ("long:", key.save))
+                if code is not None
+            }
+            model = f"{product}:{route}"
+            yield Case("xpbase", model, scenario("xpbase:" + model), rows)
+
+
 FAMILIES: tuple[Callable[[], Iterator[Case]], ...] = (
+    xpbase_cases,
     sensai_cases,
     ictrl_x1_cases,
     stawett_cases,
     ativita_cases,
     myisense_cases,
     neuma_cases,
+    solaire_cases,
     bedtech_cases,
     homelink_cases,
     keeson_layout_app_cases,

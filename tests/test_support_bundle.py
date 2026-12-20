@@ -240,7 +240,7 @@ def test_capture_failure_warning_does_not_ask_for_remote_activity(services, expe
 class TestBleDiagnosticsRunner:
     """Test enriched BLE diagnostics output."""
 
-    @pytest.mark.parametrize("target_mode", ["unnamed", "advertised", "configured", "other_bed"])
+    @pytest.mark.parametrize("target_mode", ["unnamed", "advertised", "configured", "solaire", "other_bed"])
     async def test_bundle_redacts_pump_id_fragments_and_preserves_pressure(
         self, hass, caplog, enable_custom_integrations, target_mode,
     ):
@@ -291,14 +291,15 @@ class TestBleDiagnosticsRunner:
 
         client.start_notify.side_effect = subscribe
         coordinator = entry = None
-        if target_mode == "configured":
-            entry = MockConfigEntry(domain=DOMAIN, data={CONF_ADDRESS: info.address, CONF_BED_TYPE: BED_TYPE_SMART_ZONE_BED})
+        if target_mode in ("configured", "solaire"):
+            bed_type = "saatva_solaire" if target_mode == "solaire" else BED_TYPE_SMART_ZONE_BED
+            entry = MockConfigEntry(domain=DOMAIN, data={CONF_ADDRESS: info.address, CONF_BED_TYPE: bed_type})
             entry.add_to_hass(hass)
             controller = MagicMock(control_characteristic_uuid=second, diagnostic_read_exclusions=(), protocol_diagnostics={})
             controller._format_command_trace_payload.side_effect = lambda value: {"hex": value.hex()}
             coordinator = MagicMock(
                 address=info.address, name="Test bed", entry=entry, client=client, controller=controller,
-                bed_type=BED_TYPE_SMART_ZONE_BED, is_connected=True, is_connecting=False,
+                bed_type=bed_type, is_connected=True, is_connecting=False,
                 connection_source="proxy_1", connection_rssi=-55, disable_angle_sensing=False,
                 adapter_details={}, pairing_diagnostics={}, position_data={}, connection_history={},
                 connection_attempt_details=[], command_trace=[], command_timing={},

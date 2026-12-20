@@ -721,6 +721,8 @@ class CommandContext:
     pulse_count: int | None = None
     pulse_delay_ms: int | None = None
     cancel_reason: CommandOutcome | None = None
+    # Input timing belongs to the request, even when the writer is busy.
+    admitted_monotonic: float = field(default_factory=lambda: time.monotonic(), init=False)
     # A protocol cleanup frame belongs to the operation that is leaving the
     # lane. The immediately admitted replacement can use this acknowledgement
     # to avoid sending a duplicate STOP after it acquires the lane.
@@ -891,7 +893,6 @@ class CommandHandle:
     state: CommandState = CommandState.QUEUED
     outcome: CommandOutcome | None = None
     admitted_at: datetime = field(default_factory=lambda: datetime.now(UTC))
-    admitted_monotonic: float = field(default_factory=time.monotonic)
     started_at: datetime | None = None
     started_monotonic: float | None = None
     finished_at: datetime | None = None
@@ -1273,7 +1274,7 @@ class DeviceCommandScheduler:
                 handle.started_at.isoformat() if handle.started_at is not None else None
             ),
             "queue_wait_seconds": round(
-                (handle.started_monotonic or now) - handle.admitted_monotonic, 3
+                (handle.started_monotonic or now) - handle.context.admitted_monotonic, 3
             ),
             "active_duration_seconds": (
                 round(now - handle.started_monotonic, 3)
@@ -2365,7 +2366,7 @@ class DeviceCommandScheduler:
                 started_at=handle.started_at,
                 finished_at=finished_at,
                 outcome=outcome,
-                queue_wait_seconds=round(queue_finished_monotonic - handle.admitted_monotonic, 3),
+                queue_wait_seconds=round(queue_finished_monotonic - handle.context.admitted_monotonic, 3),
                 active_duration_seconds=(
                     round(finished_monotonic - started_monotonic, 3)
                     if started_monotonic is not None

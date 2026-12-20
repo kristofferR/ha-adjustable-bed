@@ -132,6 +132,8 @@ from .const import (
     BED_TYPE_HJBED,
     BED_TYPE_HOMELINK,
     BED_TYPE_HUGEL,
+    BED_TYPE_ICTRL_B1,
+    BED_TYPE_ICTRL_K1,
     BED_TYPE_ICTRL_X1,
     BED_TYPE_IFIT,
     BED_TYPE_INTEX,
@@ -252,6 +254,7 @@ from .const import (
     BED_TYPE_RONCO_MOTION,
     BED_TYPE_RONDURE,
     BED_TYPE_RUMMEL_REMOTE,
+    BED_TYPE_SAATVA_SOLAIRE,
     BED_TYPE_SCOTT_LIVING,
     BED_TYPE_SEALY_SMART_LIFE,
     BED_TYPE_SECRET_MOTIONBED,
@@ -315,6 +318,7 @@ from .const import (
     BED_TYPE_VIVASLEEP,
     BED_TYPE_VMATBASIC,
     BED_TYPE_WELLNESS_RETREAT,
+    BED_TYPE_XPBASE,
     BED_TYPE_YAMADA,
     BED_TYPE_ZERO_G,
     BED_TYPE_ZINUS,
@@ -532,6 +536,7 @@ from .profiles.smart_base import EASY_REST as EASY_REST_A8RM
 from .profiles.smart_base import EASY_REST_LAYOUTS, receiver_layout
 from .profiles.smart_base import NAME as SMART_BASE_NAME
 from .profiles.smart_sleep import advertisement as smart_sleep_advertisement
+from .profiles.smart_zone_bed import solaire_name
 from .profiles.smartlife import MOBILE_APPS as SMARTLIFE_APPS
 from .profiles.sophie import accepts_name as accepts_sophie_name
 from .profiles.vivasleep import accepts_name as vivasleep_accepts_name
@@ -823,6 +828,8 @@ BED_TYPE_DISPLAY_NAMES: dict[str, str] = {
     "topcare": "TOP CARE app",
     "dorsal": "Dorsal app / Roomi",
     "berun": "BERUN app",
+    BED_TYPE_ICTRL_B1: "iCtrl B1 app",
+    BED_TYPE_ICTRL_K1: "iCtrlK1 app",
     BED_TYPE_ICTRL_X1: "iCtrl X1 app",
     "nerum": "Nerum app",
     "relax_motion": "Relax Motion app",
@@ -845,6 +852,7 @@ BED_TYPE_DISPLAY_NAMES: dict[str, str] = {
     "smartlife": "KingKoil Smartlife",
     BED_TYPE_INTEX: "INTEX Air Mattress Remote",
     "smart_zone_bed": "Smart Zone Bed app",
+    BED_TYPE_SAATVA_SOLAIRE: "Saatva Solaire (air mattress)",
     "tsi_rfp": "TSI RFP app",
     BED_TYPE_ZINUS: "Zinus智能 app",
     "smart_comfort_synargy": "Smart Comfort by SYNARGY app",
@@ -1048,6 +1056,7 @@ BED_TYPE_DISPLAY_NAMES: dict[str, str] = {
     "dreamsense": "Dream Sense Bed",
     "muuegm": "MUUEGM app",
     BED_TYPE_LIKIMIO: "Likimio app",
+    BED_TYPE_XPBASE: "+XP BASE",
     BED_TYPE_NORDIC_ERGO: "Nordic-Ergo",
     "saatva": "Saatva app",
     "bobpowerbase": "Power Bob Base app",
@@ -1401,7 +1410,7 @@ PRODUCT_QUESTION_BED_TYPES: Final = frozenset(
         BED_TYPE_DUROFLEX_WAVE,
         BED_TYPE_NEOMOTION,
         BED_TYPE_AVANTI_MOTION,
-        BED_TYPE_DUNLOPILLO, BED_TYPE_DYNASTY_BASE_A, BED_TYPE_MOVITA, "softide", "ergosportive", BED_TYPE_ALYA, BED_TYPE_RONCO_MOTION, BED_TYPE_AMBIENT, BED_TYPE_RESTONIC, BED_TYPE_FLEXISPOT, "kingkoil", "konfurt", BED_TYPE_ENSO2, BED_TYPE_LIKIMIO, BED_TYPE_NORDIC_ERGO, "flexx_motion", "awmotion", "dreamsense", "muuegm", "saatva", "majestichome", BED_TYPE_LEVA, BED_TYPE_LINX, BED_TYPE_JUNASLEEP, BED_TYPE_SOMOS, "bobpowerbase", BED_TYPE_COMFORT_ENHANCEMENT3, BED_TYPE_ORMATEK_SMARTBED, BED_TYPE_SYMPHONY_SLEEP, BED_TYPE_YAMADA, BED_TYPE_MYSIDE, BED_TYPE_RICHMAT_APP, BED_TYPE_RICHMAT_APP_SLEEP, BED_TYPE_GALAXY, BED_TYPE_MLILY, BED_TYPE_MLILY0, BED_TYPE_MLILY_CLASSIC, BED_TYPE_MLILY_REMOTE, BED_TYPE_OKIMIKI, "luuna", BED_TYPE_GOODVIBE, BED_TYPE_HJBED, BED_TYPE_CASPER_BASE, BED_TYPE_COMFORT_ENHANCEMENTS, BED_TYPE_COMFORTBASE, "sleep_evolution", "wsilver_legacy", "zero_g", "personal_comfort", "instant_comfort"}
+        BED_TYPE_DUNLOPILLO, BED_TYPE_DYNASTY_BASE_A, BED_TYPE_MOVITA, "softide", "ergosportive", BED_TYPE_ALYA, BED_TYPE_RONCO_MOTION, BED_TYPE_AMBIENT, BED_TYPE_RESTONIC, BED_TYPE_FLEXISPOT, "kingkoil", "konfurt", BED_TYPE_ENSO2, BED_TYPE_LIKIMIO, BED_TYPE_NORDIC_ERGO, BED_TYPE_XPBASE, "flexx_motion", "awmotion", "dreamsense", "muuegm", "saatva", "majestichome", BED_TYPE_LEVA, BED_TYPE_LINX, BED_TYPE_JUNASLEEP, BED_TYPE_SOMOS, "bobpowerbase", BED_TYPE_COMFORT_ENHANCEMENT3, BED_TYPE_ORMATEK_SMARTBED, BED_TYPE_SYMPHONY_SLEEP, BED_TYPE_YAMADA, BED_TYPE_MYSIDE, BED_TYPE_RICHMAT_APP, BED_TYPE_RICHMAT_APP_SLEEP, BED_TYPE_GALAXY, BED_TYPE_MLILY, BED_TYPE_MLILY0, BED_TYPE_MLILY_CLASSIC, BED_TYPE_MLILY_REMOTE, BED_TYPE_OKIMIKI, "luuna", BED_TYPE_GOODVIBE, BED_TYPE_HJBED, BED_TYPE_CASPER_BASE, BED_TYPE_COMFORT_ENHANCEMENTS, BED_TYPE_COMFORTBASE, "sleep_evolution", "wsilver_legacy", "zero_g", "personal_comfort", "instant_comfort"}
 ).union({"sven", "roewa", "intellibed", BED_TYPE_PURELY_SLEEP, "motionflex", BED_TYPE_BETTERLIVING2, BED_TYPE_JEROME_ADJUSTABLE_BASE, BED_TYPE_SLEEPTIME, BED_TYPE_SLEEPTONE, BED_TYPE_HARLEQUIN, "sealy_posturematic", "askona", "mattresspoint"})
 # Routes named after their protocol, not an app or brand. They stay off the
 # bed-type list and are reached through detection, the brand list and Configure.
@@ -1865,7 +1874,7 @@ def detect_bed_type(service_info: BluetoothServiceInfoBleak) -> str | None:
         return None  # The shared prefix only suggests the app.
     if result.bed_type == BED_TYPE_PURELY_SLEEP:
         return None  # Purely Sleep always needs an explicit product choice.
-    if result.bed_type in ("sven", BED_TYPE_JUNASLEEP, "intellibed", "active_sleep", "roewa", "avek", BED_TYPE_RONCO_MOTION, BED_TYPE_AMBIENT, BED_TYPE_COMFORT_BED, BED_TYPE_SMART_BASE, BED_TYPE_ATLAS_LIFT, BED_TYPE_AVOCADO_PLUS, BED_TYPE_LIKIMIO, BED_TYPE_NORDIC_ERGO, "dorsal", BED_TYPE_SIMMONS_BLUE, "sleep_assistant", BED_TYPE_AXIS, BED_TYPE_SLEEP_ASSIST_PRO, "thrivesleep", "super_colchones", "bobpowerbase", BED_TYPE_GALAXY, BED_TYPE_GOODVIBE, BED_TYPE_MLILY, BED_TYPE_MLILY0, BED_TYPE_MLILY_CLASSIC, BED_TYPE_MLILY_REMOTE, BED_TYPE_MOTOMOTION, BED_TYPE_AMADA, BED_TYPE_N32_MOTION_BED, BED_TYPE_SYMPHONY, BED_TYPE_MLINE, BED_TYPE_OKIMIKI) and result.confidence < 0.7:
+    if result.bed_type in ("sven", BED_TYPE_JUNASLEEP, "intellibed", "active_sleep", "roewa", "avek", BED_TYPE_RONCO_MOTION, BED_TYPE_AMBIENT, BED_TYPE_COMFORT_BED, BED_TYPE_SMART_BASE, BED_TYPE_ATLAS_LIFT, BED_TYPE_AVOCADO_PLUS, BED_TYPE_LIKIMIO, BED_TYPE_NORDIC_ERGO, BED_TYPE_XPBASE, "dorsal", BED_TYPE_SIMMONS_BLUE, "sleep_assistant", BED_TYPE_AXIS, BED_TYPE_SLEEP_ASSIST_PRO, "thrivesleep", "super_colchones", "bobpowerbase", BED_TYPE_GALAXY, BED_TYPE_GOODVIBE, BED_TYPE_MLILY, BED_TYPE_MLILY0, BED_TYPE_MLILY_CLASSIC, BED_TYPE_MLILY_REMOTE, BED_TYPE_MOTOMOTION, BED_TYPE_AMADA, BED_TYPE_N32_MOTION_BED, BED_TYPE_SYMPHONY, BED_TYPE_MLINE, BED_TYPE_OKIMIKI) and result.confidence < 0.7:
         return None  # An app name hint requires an explicit product choice.
     return result.bed_type
 
@@ -2275,6 +2284,17 @@ def _detect_with_first_pass(
             result = DetectionResult(BED_TYPE_SMARTLIFE, 0.3, ["app_hint:smartlife", *result.signals])
         elif result.bed_type != BED_TYPE_SMARTLIFE:
             result.ambiguous_types = list(dict.fromkeys([*(result.ambiguous_types or ()), BED_TYPE_SMARTLIFE]))
+    if first.name(BED_TYPE_SAATVA_SOLAIRE) and solaire_name(device_name) and not any(
+        signal.startswith("excluded:") for signal in result.signals
+    ):
+        hint = "name:saatva_solaire_app_candidate"
+        if result.bed_type is None or (result.bed_type == BED_TYPE_OCTO and result.confidence == 0.5):
+            result = DetectionResult(BED_TYPE_SAATVA_SOLAIRE, 0.3, [hint, *result.signals])
+        elif result.bed_type != BED_TYPE_SAATVA_SOLAIRE:
+            result.ambiguous_types = list(dict.fromkeys([
+                *(result.ambiguous_types or ()), BED_TYPE_SAATVA_SOLAIRE,
+            ]))
+            result.signals.append(hint)
     if first.name(BED_TYPE_SMART_ZONE_BED) and not any(
         signal.startswith("excluded:") for signal in result.signals
     ):
@@ -2619,7 +2639,7 @@ def _detect_shared_app_candidates(
             result.ambiguous_types = list(dict.fromkeys([*(result.ambiguous_types or ()), "nerum"]))
     if not any(signal.startswith("excluded:") for signal in result.signals):
         for bed_type in (
-            BED_TYPE_ICTRL_X1,
+            BED_TYPE_ICTRL_X1, BED_TYPE_ICTRL_K1, BED_TYPE_ICTRL_B1,
             BED_TYPE_AMINACH, BED_TYPE_AMINACH_BASIC, BED_TYPE_AMINACH_CONTROL, *MOTECK_ADAPTER_BED_TYPES,
         ):
             if not first.name(bed_type):
@@ -2738,6 +2758,16 @@ def _detect_shared_app_candidates(
                 dict.fromkeys([*(result.ambiguous_types or ()), BED_TYPE_NORDIC_ERGO])
             )
         result.signals.append("name:nordic_ergo_app_candidate")
+    if first.name(BED_TYPE_XPBASE) and not any(
+        signal.startswith("excluded:") for signal in result.signals
+    ):
+        if result.bed_type is None:
+            result = DetectionResult(BED_TYPE_XPBASE, 0.3, result.signals)
+        elif result.bed_type != BED_TYPE_XPBASE:
+            result.ambiguous_types = list(
+                dict.fromkeys([*(result.ambiguous_types or ()), BED_TYPE_XPBASE])
+            )
+        result.signals.append("name:xpbase_app_candidate")
     if first.name("muuegm") and not any(signal.startswith("excluded:") for signal in result.signals):
         if result.bed_type is None:
             result = DetectionResult("muuegm", 0.3, [*result.signals, "name:muuegm_app_candidate"])

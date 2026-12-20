@@ -99,6 +99,8 @@ from .const import (
     BED_TYPE_HUSH_BASE,
     BED_TYPE_HUSH_SLEEP_MM,
     BED_TYPE_HUSH_SLEEP_SXB,
+    BED_TYPE_ICTRL_B1,
+    BED_TYPE_ICTRL_K1,
     BED_TYPE_ICTRL_X1,
     BED_TYPE_ISLEEP,
     BED_TYPE_JALON,
@@ -227,6 +229,7 @@ from .const import (
     BED_TYPE_VIVASLEEP,
     BED_TYPE_VMATBASIC,
     BED_TYPE_WELLNESS_RETREAT,
+    BED_TYPE_XPBASE,
     BED_TYPE_YAMADA,
     BED_TYPE_ZINUS,
     BED_TYPE_ZSERIES,
@@ -349,6 +352,10 @@ _NONE: Final = BedTraits()
 _NO_ANGLES: Final = BedTraits(no_angle_feedback=True)
 _SCOPED: Final = BedTraits(connection_scoped_state=True)
 _NO_ANGLES_SCOPED: Final = BedTraits(no_angle_feedback=True, connection_scoped_state=True)
+_ICTRL: Final = replace(
+    _NO_ANGLES_SCOPED, owns_device_info_reads=True, single_address_native_both=False,
+    session_bound_stop=True, scoped_hold_release=True, single_command_target=True,
+)
 _NO_ANGLES_PERSISTENT: Final = BedTraits(no_angle_feedback=True, persistent_connection=True)
 _PERCENT_FEEDBACK_SCOPED: Final = BedTraits(
     position_feedback=True, percentage_positions=True, connection_scoped_state=True
@@ -393,10 +400,9 @@ _BED_TRAITS: Final[dict[str, BedTraits]] = {
     "ormatek": replace(_NO_ANGLES_SCOPED, owns_device_info_reads=True, connection_timeout=5),
     "dorsal": replace(_NO_ANGLES_SCOPED, owns_device_info_reads=True, connection_timeout=5.0),
     "berun": replace(_NO_ANGLES_SCOPED, owns_device_info_reads=True, connection_timeout=5),
-    BED_TYPE_ICTRL_X1: replace(
-        _NO_ANGLES_SCOPED, owns_device_info_reads=True, single_address_native_both=False,
-        session_bound_stop=True, scoped_hold_release=True, single_command_target=True,
-    ),
+    BED_TYPE_ICTRL_B1: replace(_ICTRL, allow_position_estimates=False),
+    BED_TYPE_ICTRL_K1: replace(_ICTRL, allow_position_estimates=False),
+    BED_TYPE_ICTRL_X1: _ICTRL,
     "nerum": replace(_NO_ANGLES_SCOPED, owns_device_info_reads=True),
     "relax_motion": _NO_ANGLES_SCOPED,
     "easyctrl": replace(_NO_ANGLES_SCOPED, owns_device_info_reads=True, single_address_native_both=False),
@@ -441,6 +447,10 @@ _BED_TRAITS: Final[dict[str, BedTraits]] = {
         _NO_ANGLES_SCOPED, owns_device_info_reads=True, allow_position_estimates=False,
         single_address_native_both=False, single_command_target=True, session_bound_stop=True,
         scoped_hold_release=True, connection_timeout=10, persistent_connection=True,
+    ),
+    "saatva_solaire": replace(
+        _NO_ANGLES_SCOPED, owns_device_info_reads=True, allow_position_estimates=False,
+        cancellation_only_stop=True, single_address_native_both=False, single_command_target=True,
     ),
     "smart_zone_bed": replace(
         _NO_ANGLES_SCOPED, owns_device_info_reads=True, allow_position_estimates=False,
@@ -802,6 +812,9 @@ _BED_TRAITS: Final[dict[str, BedTraits]] = {
     "flexx_motion": replace(_NO_ANGLES_SCOPED, owns_device_info_reads=True, connection_timeout=5),
     "awmotion": replace(_NO_ANGLES_SCOPED, owns_device_info_reads=True, connection_timeout=5),
     "dreamsense": replace(_NO_ANGLES_SCOPED, owns_device_info_reads=True, connection_timeout=5),
+    BED_TYPE_XPBASE: replace(
+        _NO_ANGLES_SCOPED, owns_device_info_reads=True, connection_timeout=5, session_bound_stop=True,
+    ),
     BED_TYPE_NORDIC_ERGO: replace(
         _NO_ANGLES_SCOPED, owns_device_info_reads=True, connection_timeout=5, session_bound_stop=True,
     ),
@@ -1206,7 +1219,7 @@ MASSAGE_SETTING_UNUSED_BED_TYPES: Final = frozenset(
      "richmat_tx", "rize_home", "rize_remedy_ii", "row_control", "ruf_betten",
      "restful", "serenity", "serta_mp_remote", BED_TYPE_MINAMOTO, "simmons", "sleep_number", "sleepstar",
      "sleeptracker", "sleepys_box15", "sleepys_box24", "smart_comfort_synargy",
-     "awmotion", "dreamsense", BED_TYPE_NORDIC_ERGO, "dreamotion_smart", "smart_comfort_synergy", "solace", "saatva", "sonicsleep", "star_elevate", "starcode_abm5_4",
+     "awmotion", "dreamsense", BED_TYPE_NORDIC_ERGO, BED_TYPE_XPBASE, "dreamotion_smart", "smart_comfort_synergy", "solace", "saatva", "sonicsleep", "star_elevate", "starcode_abm5_4",
      "starcode_m1x12", "starcode_m5x5", "svane", "symphony", "symphony_sleep",
      "tempur_au", "tempur_curve", "timotion_ahf", "tranquil", "vmatbasic",
      "myisense", "myisense_pump", BED_TYPE_NEUMA,
