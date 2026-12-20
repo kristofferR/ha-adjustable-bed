@@ -1,9 +1,9 @@
-"""The three explicitly selected Smart Zone Bed receiver models."""
+"""Smart Zone Bed receivers and the single and dual Saatva Solaire layouts."""
 
 from dataclasses import dataclass
 from typing import Final
 
-from ..codec.smart_zone_bed import Channel, SideSelector
+from ..codec.smart_zone_bed import Channel, SideSelector, SolaireStream, StatusStream
 
 SERVICE: Final = "0000ffe0-0000-1000-8000-00805f9b34fb"
 WRITE: Final = "0000ffe1-0000-1000-8000-00805f9b34fb"
@@ -59,5 +59,50 @@ MODELS: Final = {
 }
 
 
+SOLAIRE_PREFIX: Final = "FAP"
+
+
+@dataclass(frozen=True, slots=True)
+class PumpProfile:
+    notifiers: tuple[str, ...]
+    stream: type[StatusStream] | type[SolaireStream]
+    receiver_error: str
+    gatt_error: str
+    min_characteristics: int = 0
+    subscribe_retry: float | None = None
+
+
+SMART_ZONE: Final = PumpProfile(
+    NOTIFIERS, StatusStream, "smart_zone_bed_receiver", "smart_zone_bed_gatt",
+)
+SOLAIRE: Final = PumpProfile(
+    (WRITE,), SolaireStream, "solaire_receiver", "solaire_gatt",
+    min_characteristics=4, subscribe_retry=0.1,
+)
+
+
+@dataclass(frozen=True, slots=True)
+class SolaireLayout:
+    label: str
+    zones: tuple[Zone, ...]
+
+
+_SINGLE = (Zone("single", "Mattress", 0),)
+_DUAL = (Zone("side_1", "Side 1", 1), Zone("side_2", "Side 2", 0))
+SOLAIRE_LAYOUTS: Final = {
+    "single_full": SolaireLayout("Single · Full", _SINGLE),
+    "single_twin_xl": SolaireLayout("Single · Twin XL", _SINGLE),
+    "single_twin": SolaireLayout("Single · Twin", _SINGLE),
+    "single_queen": SolaireLayout("Single · Queen", _SINGLE),
+    "dual_cking": SolaireLayout("Dual · CKing", _DUAL),
+    "dual_king": SolaireLayout("Dual · King", _DUAL),
+    "dual_queen": SolaireLayout("Dual · Queen", _DUAL),
+}
+
+
+def solaire_name(name: str | None) -> bool:
+    return isinstance(name, str) and name.startswith(SOLAIRE_PREFIX) and len(name) > len(SOLAIRE_PREFIX)
+
+
 def is_receiver_name(name: str | None) -> bool:
-    return any(model.accepts_name(name) for model in MODELS.values())
+    return solaire_name(name) or any(model.accepts_name(name) for model in MODELS.values())

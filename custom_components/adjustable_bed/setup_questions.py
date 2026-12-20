@@ -206,6 +206,7 @@ from .const import (
     BED_TYPE_RIZE_HOME,
     BED_TYPE_RIZE_REMEDY_II,
     BED_TYPE_RONCO_MOTION,
+    BED_TYPE_SAATVA_SOLAIRE,
     BED_TYPE_SEALY_SMART_LIFE,
     BED_TYPE_SECRET_MOTIONBED,
     BED_TYPE_SENSAI,
@@ -548,6 +549,7 @@ from .profiles.smart_base import app_layout as smart_base_layout
 from .profiles.smart_base import layout_choices as smart_base_layout_choices
 from .profiles.smart_base import receiver_layout as a8rm_receiver_layout
 from .profiles.smart_base import smart_base_receiver_layout
+from .profiles.smart_zone_bed import SOLAIRE_LAYOUTS
 from .validators import MLINE_PROTOCOL_LABELS, SMART_SLEEP_CONTROLS, get_variants_for_bed_type
 
 if TYPE_CHECKING:
@@ -5532,6 +5534,11 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
             and data.get(CONF_PRODUCT_TYPE) == data.get(CONF_BLE_DEVICE_NAME)
         ) else {CONF_PRODUCT_TYPE: "intex_receiver"},
         imports=("profiles.intex",),
+    ),
+    BED_TYPE_SAATVA_SOLAIRE: SetupProfile(
+        questions=(Question(CONF_PRODUCT_TYPE, {key: layout.label for key, layout in SOLAIRE_LAYOUTS.items()}),),
+        owns={CONF_MOTOR_COUNT: 2, CONF_HAS_MASSAGE: False, CONF_DISABLE_ANGLE_SENSING: True,
+              CONF_MOTOR_PULSE_COUNT: 1, CONF_MOTOR_PULSE_DELAY_MS: 0},
     ),
     BED_TYPE_SMART_ZONE_BED: _asking(
         BED_TYPE_SMART_ZONE_BED,

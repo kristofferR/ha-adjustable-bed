@@ -266,6 +266,10 @@ async def factory_controllers() -> list[BedController]:
         for name in ("2ZONE", "iZONE")
     )
 
+    coordinator = _FactoryCoordinator()
+    coordinator.entry.data[CONF_PRODUCT_TYPE] = "single_queen"
+    controllers.append(await create_controller(coordinator, "saatva_solaire", None, client=None))
+
     from custom_components.adjustable_bed.profiles.meise_motion import LAYOUTS as MEISE_LAYOUTS
 
     for layout in MEISE_LAYOUTS:

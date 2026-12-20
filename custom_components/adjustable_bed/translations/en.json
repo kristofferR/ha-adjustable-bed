@@ -8079,6 +8079,44 @@
       "logicdata_app_massage_mode": {
         "name": "Massage mode"
       },
+      "solaire_active_side": {
+        "name": "Active side",
+        "state": {
+          "idle": "Idle",
+          "side_1": "Side 1",
+          "side_2": "Side 2"
+        }
+      },
+      "solaire_maximum": {
+        "name": "Maximum pressure"
+      },
+      "solaire_single_pressure": {
+        "name": "Mattress pressure"
+      },
+      "solaire_single_memory_1": {
+        "name": "Mattress pressure memory 1"
+      },
+      "solaire_single_memory_2": {
+        "name": "Mattress pressure memory 2"
+      },
+      "solaire_side_1_pressure": {
+        "name": "Side 1 pressure"
+      },
+      "solaire_side_1_memory_1": {
+        "name": "Side 1 pressure memory 1"
+      },
+      "solaire_side_1_memory_2": {
+        "name": "Side 1 pressure memory 2"
+      },
+      "solaire_side_2_pressure": {
+        "name": "Side 2 pressure"
+      },
+      "solaire_side_2_memory_1": {
+        "name": "Side 2 pressure memory 1"
+      },
+      "solaire_side_2_memory_2": {
+        "name": "Side 2 pressure memory 2"
+      },
       "smart_zone_bed_pump_activity": {
         "name": "Pump activity",
         "state": {
@@ -9557,6 +9595,9 @@
       }
     },
     "switch": {
+      "solaire_auto_fill": {
+        "name": "Automatic fill"
+      },
       "sensai_left_auto": {
         "name": "Left automatic firmness"
       },
@@ -19434,6 +19475,12 @@
     },
     "aeroflex_pair": {
       "message": "Choose the two Aeroflex Double receivers in their configured Left and Right order."
+    },
+    "solaire_receiver": {
+      "message": "Choose the Solaire mattress receiver whose Bluetooth name starts with FAP and select the matching size and layout."
+    },
+    "solaire_gatt": {
+      "message": "The Solaire receiver does not provide the required Bluetooth write and notification channel."
     },
     "smart_zone_bed_receiver": {
       "message": "Choose the receiver used by Smart Zone Bed and the same model as in the app."

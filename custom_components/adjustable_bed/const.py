@@ -513,6 +513,8 @@ CONF_AEROFLEX_CONFIRMED_ADDRESS: Final = "aeroflex_confirmed_address"
 BED_TYPE_SMARTLIFE: Final = "smartlife"
 BED_TYPE_INTEX: Final = "intex"
 BED_TYPE_SMART_ZONE_BED: Final = "smart_zone_bed"
+BED_TYPE_SAATVA_SOLAIRE: Final = "saatva_solaire"
+PV20_BED_TYPES: Final = (BED_TYPE_SMART_ZONE_BED, BED_TYPE_SAATVA_SOLAIRE)
 BED_TYPE_TSI_RFP: Final = "tsi_rfp"
 CONF_TSI_RFP_RECEIVER: Final = "tsi_rfp_receiver"
 CONF_TSI_RFP_LAYOUT: Final = "tsi_rfp_layout"
@@ -1158,7 +1160,7 @@ SUPPORTED_BED_TYPES: Final = [
     BED_TYPE_AEROFLEX,
     BED_TYPE_SMARTLIFE,
     BED_TYPE_INTEX,
-    BED_TYPE_SMART_ZONE_BED,
+    *PV20_BED_TYPES,
     BED_TYPE_TSI_RFP,
     BED_TYPE_MORPHEUS,
     BED_TYPE_ZINUS,
