@@ -21,6 +21,7 @@ from .const import (
     BED_TYPE_ADJUSTABLE_LUMBAR,
     BED_TYPE_ADJUSTAMATTRESS,
     BED_TYPE_AEROFLEX_BED,
+    BED_TYPE_AI_MATTRESS,
     BED_TYPE_ALYA,
     BED_TYPE_AMADA,
     BED_TYPE_AMBIENT,
@@ -147,6 +148,7 @@ from .const import (
     BED_TYPE_MYSIDE,
     BED_TYPE_N32_MOTION_BED,
     BED_TYPE_NEOMOTION,
+    BED_TYPE_NEUMA,
     BED_TYPE_NORDIC_ERGO,
     BED_TYPE_OCTO,
     BED_TYPE_OKIMATTMOTION,
@@ -390,6 +392,11 @@ _BED_TRAITS: Final[dict[str, BedTraits]] = {
     "active_sleep": BedTraits(position_feedback=True, connection_scoped_state=True, persistent_connection=True, owns_device_info_reads=True),
     "paramount": BedTraits(position_feedback=True, connection_scoped_state=True, max_angles={"head": 75, "back": 75, "legs": 30, "feet": 30}),
     "myisense": replace(_NO_ANGLES_SCOPED, owns_device_info_reads=True, connection_timeout=15, cancellation_only_stop=True),
+    BED_TYPE_NEUMA: replace(
+        _NO_ANGLES_SCOPED, owns_device_info_reads=True, connection_timeout=20,
+        cancellation_only_stop=True, single_address_native_both=False,
+        allow_position_estimates=False, single_command_target=True,
+    ),
     "myisense_pump": replace(_NO_ANGLES_SCOPED, owns_device_info_reads=True, connection_timeout=10),
     "ormatek": replace(_NO_ANGLES_SCOPED, owns_device_info_reads=True, connection_timeout=5),
     "dorsal": replace(_NO_ANGLES_SCOPED, owns_device_info_reads=True, connection_timeout=5.0),
@@ -893,6 +900,10 @@ _BED_TRAITS: Final[dict[str, BedTraits]] = {
         _NO_ANGLES_SCOPED, owns_device_info_reads=True, single_address_native_both=False,
         session_bound_stop=True, scoped_hold_release=True, allow_position_estimates=False,
     ),
+    BED_TYPE_AI_MATTRESS: replace(
+        _NO_ANGLES_SCOPED, owns_device_info_reads=True, single_address_native_both=False,
+        cancellation_only_stop=True, allow_position_estimates=False, persistent_connection=True,
+    ),
     BED_TYPE_SENSAI: replace(
         _NO_ANGLES_SCOPED, owns_device_info_reads=True, single_address_native_both=False,
         cancellation_only_stop=True, allow_position_estimates=False, persistent_connection=True,
@@ -1232,7 +1243,7 @@ MASSAGE_SETTING_UNUSED_BED_TYPES: Final = frozenset(
      "awmotion", "dreamsense", BED_TYPE_NORDIC_ERGO, BED_TYPE_XPBASE, "dreamotion_smart", "smart_comfort_synergy", "solace", "saatva", "sonicsleep", "star_elevate", "starcode_abm5_4",
      "starcode_m1x12", "starcode_m5x5", "svane", "symphony", "symphony_sleep",
      "tempur_au", "tempur_curve", "timotion_ahf", "tranquil", "vmatbasic",
-     "myisense", "myisense_pump",
+     "myisense", "myisense_pump", BED_TYPE_NEUMA,
      "wsilver_products", "yamada", "ormatek", "konfurt", "softide", "powersbedding", "intellibed",
      *SOFTIDE_EEBB_BED_TYPES,
     }

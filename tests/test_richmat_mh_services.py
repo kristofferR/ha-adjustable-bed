@@ -50,6 +50,7 @@ def _target(name: str = "Bed") -> tuple[MagicMock, SimpleNamespace]:
     # The controller's own request mapping, on a mock bed.
     controller._multi_alarm = MagicMock(return_value=False)
     controller._waist_repeat = RichmatMhController._waist_repeat
+    controller._alarm_positions = RichmatMhController._alarm_positions
     controller.richmat_mh_alarm_massages = ("head_massage",)
     for name in ("_alarm_fields", "_massage_options", "validate_alarm", "configure_alarm"):
         setattr(

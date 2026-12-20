@@ -543,6 +543,7 @@ BED_TYPE_SYMPHONY_SLEEP: Final = "symphony_sleep"
 BED_TYPE_SYMPHONY: Final = "symphony"
 BED_TYPE_MYISENSE: Final = "myisense"
 BED_TYPE_MYISENSE_PUMP: Final = "myisense_pump"
+BED_TYPE_NEUMA: Final = "neuma"
 BED_TYPE_ORMATEK: Final = "ormatek"
 CONF_SYMPHONY_SIDE: Final = "symphony_side"
 BED_TYPE_BF: Final = "bf"
@@ -787,6 +788,7 @@ BED_TYPE_DANDY_HOME: Final = "dandy_home"
 CONF_DANDY_HOME_CONFIRMED_ADDRESS: Final = "dandy_home_confirmed_address"
 BED_TYPE_MPE_V2: Final = "mpe_v2"
 BED_TYPE_HARLEQUIN: Final = "harlequin"
+BED_TYPE_AI_MATTRESS: Final = "ai_mattress"
 BED_TYPE_SENSAI: Final = "sensai"
 BED_TYPE_STAREEP: Final = "stareep"
 CONF_STAREEP_APP_PROFILE: Final = "stareep_app_profile"
@@ -954,11 +956,13 @@ RUF_RICHMAT_APPS: Final[dict[str, str]] = {
 }
 BED_TYPE_RICHMAT_NISCO: Final = "richmat_nisco"
 BED_TYPE_RICHMAT_MLILY_SUPREME: Final = "richmat_mlily_supreme"
+BED_TYPE_DOCTOR_SLEEP: Final = "doctor_sleep"
 BED_TYPE_BEDTECH_CLASSIC: Final = "bedtech_classic"
 RICHMAT_MH_APP_CATALOGS: Final[dict[str, str]] = {
     BED_TYPE_RICHMAT_NISCO: "nisco",
     BED_TYPE_RICHMAT_MLILY_SUPREME: "mlily_supreme",
     BED_TYPE_BEDTECH_CLASSIC: "bedtech_classic",
+    BED_TYPE_DOCTOR_SLEEP: "doctor_sleep",
 }
 RICHMAT_MH_APPS: Final[dict[str, str]] = {
     BED_TYPE_RICHMAT_REVIVE: "revive",
@@ -1251,6 +1255,7 @@ SUPPORTED_BED_TYPES: Final = [
     BED_TYPE_SYMPHONY,
     BED_TYPE_MYISENSE,
     BED_TYPE_MYISENSE_PUMP,
+    BED_TYPE_NEUMA,
     BED_TYPE_ORMATEK,
     BED_TYPE_CHERISH,
     "casper_remote",
@@ -1453,6 +1458,7 @@ SUPPORTED_BED_TYPES: Final = [
     BED_TYPE_ELECTROBED,
     BED_TYPE_DOUBLESLEEP,
     BED_TYPE_HARLEQUIN,
+    BED_TYPE_AI_MATTRESS,
     BED_TYPE_SENSAI,
     BED_TYPE_STAREEP,
     BED_TYPE_SLEEPTRACKER,
@@ -1524,6 +1530,7 @@ OFFLINE_CAPABILITY_SAFE_BED_TYPES: Final = frozenset(
         BED_TYPE_FLEXX_LINK, BED_TYPE_FLEXX_MOTION, BED_TYPE_AWMOTION, BED_TYPE_DREAMSENSE, BED_TYPE_NORDIC_ERGO, BED_TYPE_XPBASE,
         BED_TYPE_MUUEGM,
         BED_TYPE_MYISENSE_PUMP,
+        BED_TYPE_NEUMA,
         BED_TYPE_PERSONAL_COMFORT,
         BED_TYPE_BEDGEAR,
         BED_TYPE_L2MOTION,

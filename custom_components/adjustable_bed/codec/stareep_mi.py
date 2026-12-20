@@ -348,3 +348,43 @@ class SensaiNotifications:
         if not 0 < size <= len(self._buffer) - 3:
             return ()
         return _decrypt(bytes(self._buffer[3:3 + size]), allow_partial=True, slice_total=True)
+
+
+def standard_trailer(packet: bytes) -> bytes:
+    """AI MATTRESS retains minimal unsigned ciphertext, but always sends both CRC bytes."""
+    return packet[:-2] + _crc(packet[:-2]).to_bytes(2, "little")
+
+
+class MattressNotifications:
+    """AI MATTRESS scans for AA10 and resynchronizes one byte after a bad checksum."""
+
+    def __init__(self) -> None:
+        self._buffer = bytearray()
+
+    def feed(self, data: bytes) -> Elements:
+        buf = self._buffer
+        if len(buf) > 1024:
+            buf.clear()
+        buf.extend(data)
+        records = []
+        while buf:
+            start = buf.find(_HEADER)
+            if start < 0:
+                del buf[:len(buf) - int(buf[-1] == 0xAA)]
+                break
+            del buf[:start]
+            if len(buf) < 3:
+                break
+            size = buf[2]
+            if size < 5:
+                del buf[:2]
+                continue
+            if len(buf) < size:
+                break
+            packet = bytes(buf[:size])
+            if standard_trailer(packet) != packet:
+                del buf[0]
+                continue
+            del buf[:size]
+            records.extend(_decrypt(packet[3:-2], allow_partial=True, slice_total=True))
+        return tuple(records)
