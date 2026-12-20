@@ -19,6 +19,7 @@ Devices & services > Adjustable Bed** and choose **Reconfigure**.
 | Aeroflex | [Aeroflex](beds/richmat.md#aeroflex), [Aeroflex Bed](beds/richmat.md#aeroflex-bed) |
 | AI Bed | [AI Bed](beds/ai_bed.md) |
 | Air-Pedic Adjustable Air Bed | [Air-Pedic](beds/air-pedic.md) |
+| Aireloom | [Adapt / React pressure mattress](beds/aireloom-adapt.md), [Aireloom Remote adjustable base](beds/okin-nframe.md#aireloom-remote) |
 | Alya | [Alya Smart Furnishing](beds/alya.md), [Alya Smart Bed (Affairs)](beds/langjue.md#alya-smart-bed) |
 | Amada | [SmartBed app](beds/smartbed.md), [Amada Smart](beds/okin-nframe.md#amada-smart) |
 | AMINACH | [AMINACH Basic and Platinum](beds/aminach.md), [Aminach Control](beds/richmat.md#aminach-control) |

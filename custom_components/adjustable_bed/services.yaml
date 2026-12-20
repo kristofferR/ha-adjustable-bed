@@ -7259,3 +7259,70 @@ ormatek_smartbed_change_wake_up:
       default: false
       selector:
         boolean: {}
+
+aireloom_adapt:
+  fields:
+    device_id:
+      required: true
+      selector:
+        device:
+          integration: adjustable_bed
+    side:
+      selector:
+        select:
+          options: [left, right, both]
+          translation_key: side
+    operation:
+      required: true
+      selector:
+        select:
+          translation_key: aireloom_adapt_operation
+          options: [status, configuration, measure, apply_profile, stop_session, download, correct, erase, quality_high, quality_wait, quality_compare, quality_low]
+    mattress_side:
+      selector:
+        select:
+          options: [left, right, both]
+          translation_key: side
+    source:
+      selector:
+        select:
+          translation_key: aireloom_adapt_source
+          options: [manual, physical, virtual, saved, edit]
+    levels:
+      selector:
+        text:
+    weight:
+      selector:
+        number:
+          mode: box
+          min: 0
+          max: 1000
+          step: any
+    height:
+      selector:
+        number:
+          mode: box
+          min: 0
+          max: 1000
+          step: any
+    imperial:
+      selector:
+        boolean:
+    inches:
+      selector:
+        number:
+          mode: box
+          min: 0
+          max: 11
+    confirmed:
+      selector:
+        boolean:
+    empty:
+      selector:
+        boolean:
+    saved:
+      selector:
+        boolean:
+    archive:
+      selector:
+        text:

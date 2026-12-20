@@ -276,6 +276,13 @@
       "air_pedic:rev_lumbar",
       "air_pedic:reverie"
     ],
+    "aireloom_adapt": [
+      "aireloom_adapt",
+      "aireloom_adapt:F2",
+      "aireloom_adapt:F3",
+      "aireloom_adapt:F4",
+      "aireloom_adapt:single"
+    ],
     "alya": [
       "alya",
       "alya:bluetooth_2",

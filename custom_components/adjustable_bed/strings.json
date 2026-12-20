@@ -9323,6 +9323,60 @@
       "langjue_alarm_time": {
         "name": "Alarm time"
       },
+      "aireloom_adapt_pressure_1": {
+        "name": "Left zone 1 pressure"
+      },
+      "aireloom_adapt_pressure_2": {
+        "name": "Left zone 2 pressure"
+      },
+      "aireloom_adapt_pressure_3": {
+        "name": "Left zone 3 pressure"
+      },
+      "aireloom_adapt_pressure_4": {
+        "name": "Left zone 4 pressure"
+      },
+      "aireloom_adapt_pressure_5": {
+        "name": "Left zone 5 pressure"
+      },
+      "aireloom_adapt_pressure_6": {
+        "name": "Left zone 6 pressure"
+      },
+      "aireloom_adapt_pressure_7": {
+        "name": "Right zone 1 pressure"
+      },
+      "aireloom_adapt_pressure_8": {
+        "name": "Right zone 2 pressure"
+      },
+      "aireloom_adapt_pressure_9": {
+        "name": "Right zone 3 pressure"
+      },
+      "aireloom_adapt_pressure_10": {
+        "name": "Right zone 4 pressure"
+      },
+      "aireloom_adapt_pressure_11": {
+        "name": "Right zone 5 pressure"
+      },
+      "aireloom_adapt_pressure_12": {
+        "name": "Right zone 6 pressure"
+      },
+      "aireloom_adapt_session_left": {
+        "name": "Left sleep session",
+        "state": {
+          "standby": "Standby",
+          "starting": "Starting",
+          "recording": "Recording",
+          "ending": "Ending"
+        }
+      },
+      "aireloom_adapt_session_right": {
+        "name": "Right sleep session",
+        "state": {
+          "standby": "Standby",
+          "starting": "Starting",
+          "recording": "Recording",
+          "ending": "Ending"
+        }
+      },
       "adaptiq_current_1": {
         "name": "Zone 1 current firmness"
       },
@@ -18965,6 +19019,54 @@
         }
       }
     },
+    "aireloom_adapt": {
+      "name": "Aireloom Adapt / React mattress",
+      "description": "Read a single mattress or explicitly change it. Keep the response private. A pressure test changes firmness on both sides of a wide mattress and does not restore it.",
+      "fields": {
+        "device_id": {
+          "name": "Mattress"
+        },
+        "side": {
+          "name": "Bed side"
+        },
+        "operation": {
+          "name": "Action"
+        },
+        "mattress_side": {
+          "name": "Mattress side for a profile, measurement or session stop"
+        },
+        "source": {
+          "name": "Profile source"
+        },
+        "levels": {
+          "name": "Profile digits (8 or 12 digits, manual 1–6, otherwise 0–5)"
+        },
+        "imperial": {
+          "name": "Imperial measurements (fresh manual sends pounds and whole feet)"
+        },
+        "weight": {
+          "name": "Optional calibration weight in kilograms or pounds"
+        },
+        "height": {
+          "name": "Calibration height in centimeters or feet"
+        },
+        "inches": {
+          "name": "Additional inches"
+        },
+        "confirmed": {
+          "name": "I confirm this action and its changes"
+        },
+        "empty": {
+          "name": "I have checked that the mattress is empty"
+        },
+        "saved": {
+          "name": "I have saved the entire download and want to erase all sessions"
+        },
+        "archive": {
+          "name": "Archive reference from the saved download"
+        }
+      }
+    },
     "adaptiq_profile": {
       "name": "Adaptiq Sleep firmness profile",
       "description": "Apply a comfort code, adjust the five zones or save posture presets on one mattress. Preview changes the mattress immediately. A new body shape and weight start a new profile.",
@@ -22220,6 +22322,33 @@
     "langjue_control_cooldown": {
       "message": "Wait half a second before using this control again."
     },
+    "aireloom_adapt_channel": {
+      "message": "Check the selected mattress. The required Bluetooth channel is missing, ambiguous or unavailable."
+    },
+    "aireloom_adapt_changed": {
+      "message": "Mattress readings changed during the pressure check. Review the current readings before correcting again."
+    },
+    "aireloom_adapt_busy": {
+      "message": "Wait for the current mattress action to finish."
+    },
+    "aireloom_adapt_revision": {
+      "message": "This action requires a supported software revision from the mattress."
+    },
+    "aireloom_adapt_reply": {
+      "message": "The mattress did not provide a complete response. Check its state before trying again."
+    },
+    "aireloom_adapt_stage": {
+      "message": "Complete the preceding pressure test step on this mattress and wait for the countdown to finish."
+    },
+    "aireloom_adapt_empty": {
+      "message": "Confirm that the mattress is empty and recording has stopped before each pressure test step."
+    },
+    "aireloom_adapt_archive": {
+      "message": "Save a complete download with movements, stop recording, then confirm its unchanged archive reference before erasing."
+    },
+    "aireloom_adapt_options": {
+      "message": "Check the layout, mattress side and profile values. For F4 choose a side. Only a saved profile can apply to both F4 sides."
+    },
     "adaptiq_no_writer": {
       "message": "The mattress is missing a required writable Bluetooth characteristic. Check the selected device and reconnect."
     },
@@ -24095,6 +24224,31 @@
         "belly": "Stomach",
         "side": "Side",
         "undefined": "Unspecified"
+      }
+    },
+    "aireloom_adapt_operation": {
+      "options": {
+        "status": "Read live readings and settings",
+        "configuration": "Download configuration",
+        "measure": "Measure pressure changes",
+        "apply_profile": "Apply profile and optional calibration",
+        "stop_session": "Stop sleep recording",
+        "download": "Download sleep sessions",
+        "correct": "Correct low pressures and download sessions",
+        "erase": "Erase saved sessions",
+        "quality_high": "Pressure test · Raise pressure",
+        "quality_wait": "Pressure test · Accept baseline and start ten-minute wait",
+        "quality_compare": "Pressure test · Compare after ten minutes",
+        "quality_low": "Pressure test · Accept comparison and lower pressure"
+      }
+    },
+    "aireloom_adapt_source": {
+      "options": {
+        "manual": "New manual profile",
+        "physical": "Physical mapping",
+        "virtual": "Virtual mapping",
+        "saved": "Saved profile",
+        "edit": "Edited profile"
       }
     },
     "adaptiq_operation": {
