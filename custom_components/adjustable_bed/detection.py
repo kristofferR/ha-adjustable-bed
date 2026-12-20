@@ -81,6 +81,7 @@ from .const import (
     BED_TYPE_CHEERS_SMART_BED,
     BED_TYPE_CHEERS_SMART_BUTLER,
     BED_TYPE_CHERISH,
+    BED_TYPE_CNZXA,
     BED_TYPE_COMFORT_BED,
     BED_TYPE_COMFORT_ENHANCEMENT3,
     BED_TYPE_COMFORT_ENHANCEMENTS,
@@ -317,6 +318,7 @@ from .const import (
     BED_TYPE_VIBRA_SONIC,
     BED_TYPE_VIBRADORM,
     BED_TYPE_VIBRADORM_APP,
+    BED_TYPE_VIBRASONIC,
     BED_TYPE_VINDO,
     BED_TYPE_VISPRING,
     BED_TYPE_VIVASLEEP,
@@ -543,6 +545,7 @@ from .profiles.smart_sleep import advertisement as smart_sleep_advertisement
 from .profiles.smart_zone_bed import solaire_name
 from .profiles.smartlife import MOBILE_APPS as SMARTLIFE_APPS
 from .profiles.sophie import accepts_name as accepts_sophie_name
+from .profiles.vibrasonic import matches as vibrasonic_matches
 from .profiles.vivasleep import accepts_name as vivasleep_accepts_name
 from .profiles.vmatbasic import manufacturer_payload_matches
 from .profiles.zero_g import PREFIXES as ZERO_G_PREFIXES
@@ -854,6 +857,7 @@ BED_TYPE_DISPLAY_NAMES: dict[str, str] = {
     "onlysnore": "Snore Monitor app",
     BED_TYPE_AEROFLEX: "Aeroflex app",
     "smartlife": "KingKoil Smartlife",
+    BED_TYPE_CNZXA: "众信安智能设备 (Zhong Xin An / ZXA)",
     BED_TYPE_INTEX: "INTEX Air Mattress Remote",
     "smart_air_bed": "Smart Air Bed app",
     "smart_zone_bed": "Smart Zone Bed app",
@@ -1111,6 +1115,7 @@ BED_TYPE_DISPLAY_NAMES: dict[str, str] = {
         "Glide and Lierda remotes"
     ),
     BED_TYPE_BEYOND_SLEEP: "Beyond Sleep app (adjustable base)",
+    BED_TYPE_VIBRASONIC: "vibrasonic app (audio and vibration)",
     BED_TYPE_VIBRA_SONIC: "Beyond Sleep app (Vibra Sonic mattress)",
     BED_TYPE_BEYOSA: "Beyosa app",
     BED_TYPE_JENSEN: "Jensen Adjustable Sleep app, JMC400 bed",
@@ -1997,6 +2002,8 @@ def _detect_with_first_pass(
     service_data = getattr(service_info, "service_data", None) or {}
     if first.service("bryte") and bryte_identity(service_data):
         return DetectionResult("bryte", 0.99, ["service_data:bryte_balance"])
+    if first.service(BED_TYPE_VIBRASONIC) and vibrasonic_matches(service_info):
+        return DetectionResult(BED_TYPE_VIBRASONIC, 0.99, ["uuid:vibrasonic", "name:vibrasonic"])
     if first.service(BED_TYPE_NEUMA) and NEUMA.matches(
         getattr(service_info.device, "name", None), advertised_local_name(service_info)
     ):
@@ -2027,6 +2034,15 @@ def _detect_with_first_pass(
         confidence = 0.9 if TALY_SERVICE in service_info.service_uuids else 0.65
         return DetectionResult(BED_TYPE_TALY, confidence, ["name:taly_sleep"])
     result = _detect_bed_type_with_app_candidates(service_info, first)
+    if first.name(BED_TYPE_CNZXA) and not any(s.startswith("excluded:") for s in result.signals):
+        from .profiles.cnzxa import receiver
+
+        if receiver(service_info.name, advertised_local_name(service_info)):
+            if result.bed_type is None:
+                result = DetectionResult(BED_TYPE_CNZXA, 0.3, result.signals)
+            elif result.bed_type != BED_TYPE_CNZXA:
+                result.ambiguous_types = list(dict.fromkeys([*(result.ambiguous_types or ()), BED_TYPE_CNZXA]))
+            result.signals.append("name:cnzxa")
     if first.name(BED_TYPE_HEKA) and not any(s.startswith("excluded:") for s in result.signals):
         if result.bed_type is None:
             result = DetectionResult(BED_TYPE_HEKA, 0.3, result.signals)

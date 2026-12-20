@@ -250,6 +250,14 @@ async def factory_controllers() -> list[BedController]:
 
     controllers.append(SmartlifeController(_FactoryCoordinator(), STANDARD))
 
+    from custom_components.adjustable_bed.beds.cnzxa.controller import Controller as ZxaController
+    from custom_components.adjustable_bed.profiles.cnzxa import PROFILES as ZXA_PROFILES
+
+    controllers.extend(
+        ZxaController(_FactoryCoordinator(), profile, "")
+        for profile in ZXA_PROFILES.values()
+    )
+
     from custom_components.adjustable_bed.beds.intex import IntexController
     from custom_components.adjustable_bed.profiles.intex import PROFILES as INTEX_PROFILES
 

@@ -80,6 +80,8 @@ from .const import (
     BED_TYPE_STARCODE_ABM5_4,
     BED_TYPE_SUTA_KING_KOIL,
     BED_TYPE_TRUEMOTION,
+    BED_TYPE_VIBRA_SONIC,
+    BED_TYPE_VIBRASONIC,
     BED_TYPE_VISPRING,
     BED_TYPE_XPBASE,
     BED_TYPE_YAMADA,
@@ -338,6 +340,9 @@ def recommend_profile(
         # Chosen by hand: no advertisement tells these receivers from the Okin routes.
         return None
     detected = detect_bed_type_detailed(info)
+    if bed_type == BED_TYPE_VIBRA_SONIC and detected.bed_type == BED_TYPE_VIBRASONIC:
+        # The same mattress can be explicitly selected in Beyond Sleep.
+        return None
     if bed_type in _APP_HINTS and bed_type in (detected.ambiguous_types or ()):
         return None  # The user's explicit companion app resolves this shared identity.
     if bed_type == detected.bed_type == BED_TYPE_OCTO:

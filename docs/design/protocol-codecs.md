@@ -20,6 +20,13 @@ vendor. Bed types that send identical bytes stay separate bed types so existing
 entries keep their identities; the wire snapshot (`tests/test_wire_snapshot.py`)
 captures every route's writes and shows the equality.
 
+The [vibrasonic app](../beds/beyond-sleep.md#vibrasonic-app) shares the
+Vibra Sonic encoder with Beyond Sleep. All fourteen key frames match. The
+version request uses a separate length and command envelope with the same
+additive checksum as `richmat.frame`. Its reply parser lives in the Vibra Sonic
+codec. Selection, press durations and the optional version channel belong to
+the vibrasonic profile and controller.
+
 Bryte Balance uses a separate codec. Its channel request, operation query
 and reachability query fail byte comparison with Active Sleep's length and
 XOR, AI Bed Adaptive's encrypted CRC format and SleepIQ's weighted checksum.
@@ -1049,3 +1056,11 @@ without motor controls is shared between controllers. The
 [profile](../../custom_components/adjustable_bed/profiles/auto_pilot_2.py)
 keeps model flags, side selection and software thresholds independent.
 [Auto Pilot](../beds/smartlife.md#auto-pilot) remains a Smartlife profile.
+
+## ZXA
+
+The shared FFF0 service does not identify a receiver. No existing codec
+reproduces the A523 sequence and fixed-size exceptions together with the
+A521 and A601 CRC frames. The [ZXA codec](../beds/cnzxa.md) shares the
+envelope and uses the explicitly selected layout for the command set and
+notification handling. See `tests/cnzxa_vectors.py` for literal frames.

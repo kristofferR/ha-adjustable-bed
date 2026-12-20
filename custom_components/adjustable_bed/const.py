@@ -516,6 +516,7 @@ BED_TYPE_SMARTLIFE: Final = "smartlife"
 BED_TYPE_AUTO_PILOT_2: Final = "auto_pilot_2"
 CONF_AUTO_PILOT_LAYOUT: Final = "auto_pilot_layout"
 BED_TYPE_AIRELOOM_ADAPT: Final = "aireloom_adapt"
+BED_TYPE_CNZXA: Final = "cnzxa"
 BED_TYPE_INTEX: Final = "intex"
 BED_TYPE_SMART_AIR_BED: Final = "smart_air_bed"
 BED_TYPE_SMART_ZONE_BED: Final = "smart_zone_bed"
@@ -531,7 +532,9 @@ BED_TYPE_ZINUS: Final = "zinus"
 CONF_ZINUS_RECEIVER: Final = "zinus_receiver"
 BED_TYPE_BEYOND_SLEEP: Final = "beyond_sleep"
 BED_TYPE_VIBRA_SONIC: Final = "vibra_sonic"
+BED_TYPE_VIBRASONIC: Final = "vibrasonic"
 BEYOND_SLEEP_BED_TYPES: Final = frozenset({BED_TYPE_BEYOND_SLEEP, BED_TYPE_VIBRA_SONIC})
+SONIC_RECEIVER_TYPES: Final = BEYOND_SLEEP_BED_TYPES | {BED_TYPE_VIBRASONIC}
 CONF_BEYOND_SLEEP_RECEIVER: Final = "beyond_sleep_receiver"
 BED_TYPE_JALON_BED: Final = "jalon_bed"
 BED_TYPE_ORTHO_FALCON: Final = "ortho_falcon"
@@ -1182,6 +1185,7 @@ SUPPORTED_BED_TYPES: Final = [
     BED_TYPE_SMARTLIFE,
     BED_TYPE_AIRELOOM_ADAPT,
     BED_TYPE_AUTO_PILOT_2,
+    BED_TYPE_CNZXA,
     BED_TYPE_INTEX,
     BED_TYPE_SMART_AIR_BED,
     *PV20_BED_TYPES,
@@ -1190,6 +1194,7 @@ SUPPORTED_BED_TYPES: Final = [
     BED_TYPE_ZINUS,
     BED_TYPE_BEYOND_SLEEP,
     BED_TYPE_VIBRA_SONIC,
+    BED_TYPE_VIBRASONIC,
     BED_TYPE_ASKONA,
     BED_TYPE_ENSO,
     BED_TYPE_TITAN_ENSO,
@@ -1519,7 +1524,7 @@ SUPPORTED_BED_TYPES: Final = [
 OFFLINE_CAPABILITY_SAFE_BED_TYPES: Final = frozenset(
     {
         BED_TYPE_OKIN_REMOTE_BTS,
-        *BEYOND_SLEEP_BED_TYPES,
+        *SONIC_RECEIVER_TYPES,
         BED_TYPE_RIZE_AVIADA,
         BED_TYPE_VISPRING,
         BED_TYPE_DAUPHIN,

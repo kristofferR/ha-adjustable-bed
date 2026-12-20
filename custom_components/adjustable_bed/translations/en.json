@@ -1362,6 +1362,7 @@
     },
     "error": {
       "sensai_name": "Enter the exact Bluetooth name in TSC SensAI Mattress. It must start with H, M or D.",
+      "cnzxa_receiver": "Wake the ZXA bed and choose the layout that matches its Bluetooth name and controls.",
       "intex_receiver": "Wake the mattress and select the Bluetooth device that advertises the matching INTEX model.",
       "stareep_confirmation_required": "Confirm the address that the Stareep app uses to control your standalone bed.",
       "svenson_probe_release": "The last Bluetooth check still owns the connection to this bed. Select an app again to retry the release.",
@@ -2688,6 +2689,7 @@
       }
     },
     "error": {
+      "cnzxa_receiver": "Wake the ZXA bed and choose the layout that matches its Bluetooth name and controls.",
       "intex_receiver": "Wake the mattress and select the Bluetooth device that advertises the matching INTEX model.",
       "dandy_home_confirmation_required": "Confirm that the DANDY HOME Android app already controls this exact receiver.",
       "invalid_pairlink_role": "Choose how Home Assistant joins the Pairlink network.",
@@ -7130,6 +7132,15 @@
       }
     },
     "sensor": {
+      "cnzxa_status": {
+        "name": "Bed activity"
+      },
+      "cnzxa_wake": {
+        "name": "Wake alarm"
+      },
+      "cnzxa_sleep_report": {
+        "name": "Sleep report"
+      },
       "sensai_firmware": {
         "name": "Firmware version"
       },
@@ -8130,44 +8141,6 @@
       "logicdata_app_massage_mode": {
         "name": "Massage mode"
       },
-      "solaire_active_side": {
-        "name": "Active side",
-        "state": {
-          "idle": "Idle",
-          "side_1": "Side 1",
-          "side_2": "Side 2"
-        }
-      },
-      "solaire_maximum": {
-        "name": "Maximum pressure"
-      },
-      "solaire_single_pressure": {
-        "name": "Mattress pressure"
-      },
-      "solaire_single_memory_1": {
-        "name": "Mattress pressure memory 1"
-      },
-      "solaire_single_memory_2": {
-        "name": "Mattress pressure memory 2"
-      },
-      "solaire_side_1_pressure": {
-        "name": "Side 1 pressure"
-      },
-      "solaire_side_1_memory_1": {
-        "name": "Side 1 pressure memory 1"
-      },
-      "solaire_side_1_memory_2": {
-        "name": "Side 1 pressure memory 2"
-      },
-      "solaire_side_2_pressure": {
-        "name": "Side 2 pressure"
-      },
-      "solaire_side_2_memory_1": {
-        "name": "Side 2 pressure memory 1"
-      },
-      "solaire_side_2_memory_2": {
-        "name": "Side 2 pressure memory 2"
-      },
       "smart_zone_bed_pump_activity": {
         "name": "Pump activity",
         "state": {
@@ -9110,16 +9083,6 @@
       "awmotion_status": {
         "name": "Bed status"
       },
-      "xpbase_strip_color": {
-        "name": "Saved strip color"
-      },
-      "xpbase_alarm_confirmation": {
-        "name": "Last alarm change",
-        "state": {
-          "saved": "Saved",
-          "cancelled": "Cancelled"
-        }
-      },
       "nordic_ergo_alarm_confirmation": {
         "name": "Alarm confirmation",
         "state": {
@@ -9207,6 +9170,9 @@
       },
       "ergobq_hardware_version": {
         "name": "Hardware version"
+      },
+      "vibrasonic_firmware_version": {
+        "name": "Firmware version"
       },
       "ergobq_firmware_version": {
         "name": "Firmware version"
@@ -9701,6 +9667,54 @@
       "auto_pilot_2_progress": {
         "name": "Firmness progress"
       },
+      "solaire_active_side": {
+        "name": "Active side",
+        "state": {
+          "idle": "Idle",
+          "side_1": "Side 1",
+          "side_2": "Side 2"
+        }
+      },
+      "solaire_maximum": {
+        "name": "Maximum pressure"
+      },
+      "solaire_single_pressure": {
+        "name": "Mattress pressure"
+      },
+      "solaire_single_memory_1": {
+        "name": "Mattress pressure memory 1"
+      },
+      "solaire_single_memory_2": {
+        "name": "Mattress pressure memory 2"
+      },
+      "solaire_side_1_pressure": {
+        "name": "Side 1 pressure"
+      },
+      "solaire_side_1_memory_1": {
+        "name": "Side 1 pressure memory 1"
+      },
+      "solaire_side_1_memory_2": {
+        "name": "Side 1 pressure memory 2"
+      },
+      "solaire_side_2_pressure": {
+        "name": "Side 2 pressure"
+      },
+      "solaire_side_2_memory_1": {
+        "name": "Side 2 pressure memory 1"
+      },
+      "solaire_side_2_memory_2": {
+        "name": "Side 2 pressure memory 2"
+      },
+      "xpbase_strip_color": {
+        "name": "Saved strip color"
+      },
+      "xpbase_alarm_confirmation": {
+        "name": "Last alarm change",
+        "state": {
+          "saved": "Saved",
+          "cancelled": "Cancelled"
+        }
+      },
       "smart_air_pressure": {
         "name": "Current pressure"
       },
@@ -9818,8 +9832,17 @@
       }
     },
     "switch": {
-      "solaire_auto_fill": {
-        "name": "Automatic fill"
+      "cnzxa_snore": {
+        "name": "Anti-snore"
+      },
+      "cnzxa_get_up": {
+        "name": "Get-up detection"
+      },
+      "cnzxa_realtime": {
+        "name": "One-minute sleep test"
+      },
+      "cnzxa_automatic_air": {
+        "name": "Automatic adjustment"
       },
       "sensai_left_auto": {
         "name": "Left automatic firmness"
@@ -10517,6 +10540,9 @@
       "auto_pilot_2_vibration": {
         "name": "Vibration"
       },
+      "solaire_auto_fill": {
+        "name": "Automatic fill"
+      },
       "doctor_sleep_alarm_1": {
         "name": "Weekly alarm 1"
       },
@@ -11124,6 +11150,15 @@
       }
     },
     "number": {
+      "cnzxa_intensity": {
+        "name": "Massage intensity"
+      },
+      "cnzxa_strength": {
+        "name": "Support strength"
+      },
+      "cnzxa_cycles": {
+        "name": "Massage cycles"
+      },
       "sensai_left_head": {
         "name": "Left head level"
       },
@@ -12212,6 +12247,42 @@
       }
     },
     "select": {
+      "cnzxa_zone": {
+        "name": "Time zone"
+      },
+      "cnzxa_partition": {
+        "name": "Sleep monitoring sides"
+      },
+      "cnzxa_heat": {
+        "name": "Heating"
+      },
+      "cnzxa_area": {
+        "name": "Massage area"
+      },
+      "cnzxa_frequency": {
+        "name": "Massage frequency"
+      },
+      "cnzxa_timer": {
+        "name": "Minutes to flatten"
+      },
+      "cnzxa_left_timer": {
+        "name": "Minutes to flatten left"
+      },
+      "cnzxa_right_timer": {
+        "name": "Minutes to flatten right"
+      },
+      "cnzxa_automatic": {
+        "name": "Adjustment before sleep"
+      },
+      "cnzxa_activity": {
+        "name": "Body movement adjustment"
+      },
+      "cnzxa_waist": {
+        "name": "Waist support position"
+      },
+      "cnzxa_sore_interval": {
+        "name": "Pressure relief interval in minutes"
+      },
       "sensai_left_intensity": {
         "name": "Left automatic firmness intensity",
         "state": {
@@ -14140,6 +14211,30 @@
     }
   },
   "services": {
+    "cnzxa_sleep_report": {
+      "name": "ZXA sleep report",
+      "description": "Read one report from the connected bed. Only administrators can request the private response.",
+      "fields": {
+        "device_id": {
+          "name": "Bed"
+        },
+        "side": {
+          "name": "Side"
+        },
+        "period": {
+          "name": "Report period"
+        },
+        "sleeper": {
+          "name": "Sleeper"
+        },
+        "date": {
+          "name": "Report date"
+        },
+        "days_ago": {
+          "name": "Days ago for a legacy archive"
+        }
+      }
+    },
     "sensai_set_sleep_window": {
       "name": "Set SensAI sleep window",
       "description": "Set the start and end of sleep for one side of the mattress.",
@@ -19794,6 +19889,9 @@
     }
   },
   "exceptions": {
+    "cnzxa_consent": {
+      "message": "Confirm manual air adjustment on this connection before pressing or holding an air control."
+    },
     "sensai_receiver": {
       "message": "Check the selected Bluetooth name and address. The mattress must expose the SensAI control and notification channels."
     },
@@ -20076,14 +20174,17 @@
     "aeroflex_pair": {
       "message": "Choose the two Aeroflex Double receivers in their configured Left and Right order."
     },
-    "solaire_receiver": {
-      "message": "Choose the Solaire mattress receiver whose Bluetooth name starts with FAP and select the matching size and layout."
-    },
-    "solaire_gatt": {
-      "message": "The Solaire receiver does not provide the required Bluetooth write and notification channel."
-    },
     "smart_zone_bed_receiver": {
       "message": "Choose the receiver used by Smart Zone Bed and the same model as in the app."
+    },
+    "cnzxa_gatt": {
+      "message": "Check the selected ZXA layout, receiver name and Bluetooth characteristics."
+    },
+    "cnzxa_state": {
+      "message": "Check the selected side, bed occupancy and current state before using this control."
+    },
+    "cnzxa_report": {
+      "message": "The bed could not complete this sleep report. Check the selected date, side and connection."
     },
     "intex_gatt": {
       "message": "Check the selected INTEX model and its Bluetooth write and notification characteristics."
@@ -20093,6 +20194,9 @@
     },
     "beyond_sleep_receiver": {
       "message": "Confirm the Bluetooth device you selected in Beyond Sleep in Reconfigure."
+    },
+    "vibrasonic_receiver": {
+      "message": "Choose the audio controller whose Bluetooth name starts with VibraSonic. Check that it is awake, in range and offers the expected Bluetooth service and write channel."
     },
     "beyond_sleep_gatt": {
       "message": "This Bluetooth device lacks the required Beyond Sleep services, write-without-response characteristic, or notification channel."
@@ -21236,9 +21340,6 @@
     },
     "alarm_mattress_vibrates_only": {
       "message": "The mattress alarm only vibrates. Remove the wake action and massage."
-    },
-    "xpbase_product": {
-      "message": "Choose FMRM or FNRM in the +XP BASE setup."
     },
     "nordic_ergo_product": {
       "message": "Choose AFEG200 or AFEG300 in the Nordic-Ergo setup."
@@ -22923,6 +23024,15 @@
     "auto_pilot_2_stage": {
       "message": "Check side eligibility, completed measurements and changes to your calibrated profiles."
     },
+    "solaire_receiver": {
+      "message": "Choose the Solaire mattress receiver whose Bluetooth name starts with FAP and select the matching size and layout."
+    },
+    "solaire_gatt": {
+      "message": "The Solaire receiver does not provide the required Bluetooth write and notification channel."
+    },
+    "xpbase_product": {
+      "message": "Choose FMRM or FNRM in the +XP BASE setup."
+    },
     "smart_air_bed_receiver": {
       "message": "Choose the matching Smart Air Bed model and move the Bluetooth adapter closer to the pump."
     },
@@ -23373,6 +23483,22 @@
     }
   },
   "selector": {
+    "cnzxa_period": {
+      "options": {
+        "day": "Day",
+        "week": "Week",
+        "month": "Month",
+        "daily": "Legacy daily archive",
+        "hourly": "Legacy hourly archive"
+      }
+    },
+    "cnzxa_sleeper": {
+      "options": {
+        "single": "Single",
+        "left": "Left",
+        "right": "Right"
+      }
+    },
     "sensai_zone": {
       "options": {
         "left_shoulder": "Left shoulder",
