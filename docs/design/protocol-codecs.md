@@ -946,6 +946,19 @@ with right-side coverage and year keys added to the history encoder. They use
 a separate signal parser, fixed registration layouts and a mobile session
 worker. The Auto Pilot cache tests a saved row’s timestamp for completeness.
 
+## Smart Air Bed
+
+[Smart Air Bed](../beds/smart-zone-bed.md#smart-air-bed) shares Smart Zone
+Bed's PV20 status query, stop, numeric fill and deflate, and channel and
+side recall. The existing typed encoders reproduce 13 of the 20 examples,
+including saves on channels 0 and 1. The companion module adds numeric
+saves through channel 3, fast fill, pressure targets and the scale query.
+Personal Comfort and Instant Comfort can reproduce individual pressure
+examples but their fixed conversions do not describe this pump's scale.
+The profile resolves that scale by receiver name and live response. Its
+stream has its own SP2 layouts, rotating updates and memory flags, so the
+Smart Zone Bed decoder and selectors stay unchanged.
+
 ## stawett Remote
 
 The Limoss DD codec reproduces all 49 stawett Remote 1.3 vectors. An

@@ -436,6 +436,12 @@ _BED_TRAITS: Final[dict[str, BedTraits]] = {
         single_address_native_both=False, single_command_target=True, session_bound_stop=True,
         scoped_hold_release=True, connection_timeout=10, persistent_connection=True,
     ),
+    "smart_air_bed": replace(
+        _NO_ANGLES_SCOPED, owns_device_info_reads=True, allow_position_estimates=False,
+        single_address_native_both=False, single_command_target=True, session_bound_stop=True,
+        scoped_hold_release=True, scoped_hold_requires_cleanup=True,
+        connection_timeout=5, persistent_connection=True,
+    ),
     "smart_zone_bed": replace(
         _NO_ANGLES_SCOPED, owns_device_info_reads=True, allow_position_estimates=False,
         cancellation_only_stop=True, single_address_native_both=False,
