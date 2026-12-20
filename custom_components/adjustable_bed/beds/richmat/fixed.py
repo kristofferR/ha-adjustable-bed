@@ -67,6 +67,7 @@ class FixedRichmatAppController(RichmatProfileController):
     """Fixed product controls with an encoder and characteristic tied to the connection."""
 
     _release_before_first_tick = False
+    _listen_during_enable = False
     _write_timeout_s: float | None = None
 
     def __init__(
@@ -160,8 +161,15 @@ class FixedRichmatAppController(RichmatProfileController):
                 ):
                     self._receive_notification(sender.uuid, bytes(data))
 
-            await link.client.start_notify(link.notify, receive)
-            self._current_link(link)
+            self._notifying = self._listen_during_enable
+            try:
+                await link.client.start_notify(link.notify, receive)
+                self._current_link(link)
+            except BaseException:
+                if self._link is link and self._notifying:
+                    self._notifying = False
+                    self._reset_notification_state()
+                raise
             self._notifying = True
 
     def _receive_notification(self, sender: str, data: bytes) -> None:

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import re
 from collections.abc import Mapping
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta, timezone
 
 from custom_components.adjustable_bed import const as _const
 from custom_components.adjustable_bed.beds.casper_base import controller as casper_bed
@@ -2305,6 +2305,66 @@ def render_avocado_plus() -> str:
 
 
 BLOCKS.append((GUIDE, "avocado-plus", render_avocado_plus))
+
+
+def render_avocado_2() -> str:
+    from custom_components.adjustable_bed.beds.richmat_app import protocol
+    from custom_components.adjustable_bed.profiles import avocado_2 as app
+    from custom_components.adjustable_bed.profiles import avocado_plus as shared
+
+    actions: dict[tuple[str, int, str], list[str]] = {}
+    for model, profile in app.PROFILES.items():
+        assert profile.codes and profile.stop
+        commands = [("Exit limit mode", 0, "deviceFunctionItemExitLimit")]
+        for prefix, probes in (("Item", app.PROBES), ("VersionOne", app.VERSION_ONE)):
+            for name, code in probes:
+                label = re.sub(r"(?<=[a-z0-9])(?=[A-Z])", " ", name).lower()
+                label = "Version 1, " + label if prefix == "VersionOne" else label.capitalize()
+                commands.append((label, code, f"deviceFunction{prefix}{name}"))
+        commands.extend((_BUTTON_LABELS[key], code, "") for key, code in profile.codes.items())
+        commands.append(("Stop motion", profile.stop, ""))
+        commands.extend((f"Massage {m} min", code, "") for m, code in shared.TIMERS.items())
+        commands.extend((f"Save {shared.LABELS[key]}", code, "")
+                        for key, (_, code) in shared.PRESETS.items() if key in profile.codes)
+        for slot, (recall, save) in enumerate(profile.memory, 1):
+            commands.extend([(f"Recall memory {slot}", recall, ""), (f"Save memory {slot}", save, "")])
+        commands.extend([("Start self-test", 16, "deviceFunctionItemSendStartDetection"),
+                         ("Stop self-test", 0, "")])
+        for command in commands:
+            actions.setdefault(command, []).append(model)
+
+    plus = app.PROFILES["P4RN"]
+    epoch, calendar = codec.time_sync(
+        datetime(2026, 12, 15, 6, 7, 8, tzinfo=UTC),
+        build=codec.record_20_len, first_hex=plus.epoch_first_hex,
+    )
+    return _block(
+        _table(("Model", "Services", "Motors", "Refresh interval"), (
+            (name, ", ".join(k.upper() for k in app.PROFILES[key].transports),
+             str(app.MOTORS[key]), f"{app.PROFILES[key].motor_repeat_ms} ms")
+            for key, name in app.PRODUCTS.items()
+        )),
+        _table(("Action", "Models", "Nordic", "Richmat 6E"), (
+            (label, "All" if len(models) == len(app.PROFILES) else ", ".join(models),
+             _hex(codec.function(code, single=True, action=selector)),
+             _hex(codec.function(code, action=selector)))
+            for (label, code, selector), models in actions.items()
+        )),
+        _table(("P4RN clock and alarm examples", "Both encodings"), (
+            ("Epoch and zone, 2026-12-15 06:07:08 UTC", _hex(epoch)),
+            ("Local calendar", _hex(calendar)),
+            *((f"Slot 3 at 07:30 Mon/Wed/Fri, `{name}`", _hex(protocol.repeat_alarm(
+                3, 0, 7, 30, code, protocol.repeat_mask((0, 2, 4), True),
+            ))) for name, code in shared.WAKE_ACTIONS.items()),
+            ("Disable that TV alarm", _hex(protocol.repeat_alarm(
+                3, 0, 7, 30, shared.WAKE_ACTIONS["tv"], protocol.repeat_mask((0, 2, 4), False),
+            ))),
+            ("Delete slot 3", _hex(protocol.delete_alarm(3))),
+        )),
+    )
+
+
+BLOCKS.append((GUIDE, "avocado-2", render_avocado_2))
 
 
 def render_atlas_lift() -> str:

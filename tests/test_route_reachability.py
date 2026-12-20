@@ -464,6 +464,19 @@ def _richmat_product_rows(
     return rows
 
 
+def avocado_2_cases() -> Iterator[Case]:
+    """Every normal key and confirmed save for each picker on each encoding."""
+    vectors = json.loads((FIXTURES / "avocado_2.json").read_text())
+    for model in ("UTRM", "URRM", "P4RN"):
+        for link, column in (("n1", 4), ("w1", 3)):
+            sid = "avocado_2" if (model, link) == ("P4RN", "n1") else f"avocado_2:{model}:{link}"
+            yield Case(
+                "avocado_2", sid, scenario(sid),
+                {row[0]: bytes.fromhex(row[column]) for row in vectors[17:55] if model in row[1]},
+                before=(bytes.fromhex("6e90c101c0"),),
+            )
+
+
 def avocado_plus_cases() -> Iterator[Case]:
     """Every Plus function key, including the alternative long gestures."""
     frozen = json.loads((FIXTURES / "avocado_plus.json").read_text())
@@ -964,6 +977,7 @@ FAMILIES: tuple[Callable[[], Iterator[Case]], ...] = (
     sleeptone_cases,
     mlily_remote_cases,
     avanti_cases,
+    avocado_2_cases,
     avocado_plus_cases,
     ormatek_smartbed_cases,
     casper_hush_cases,

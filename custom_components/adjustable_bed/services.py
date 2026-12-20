@@ -78,6 +78,7 @@ from .command_target import (
 )
 from .const import (
     BED_TYPE_ASKONA,
+    BED_TYPE_AVOCADO_2,
     BED_TYPE_AVOCADO_PLUS,
     BED_TYPE_COMFORTBASE_ORE,
     BED_TYPE_DEWERT_SMART_REMOTE,
@@ -2839,8 +2840,9 @@ def _check_alarm(
     wake_action = alarm.wake_action if "wake_action" in given else None
     if wake_action is not None and wake_action not in capability.wake_actions:
         raise invalid("alarm_wake_action_not_supported", device_name=device_name, wake_action=wake_action, wake_actions=", ".join(capability.wake_actions))
+    schedule = alarm.enabled or (alarm.time_provided and capability.writes_disabled_schedule)
     if (
-        alarm.enabled
+        schedule
         and capability.requires_wake_action
         and wake_action is None
         and "mattress_side" not in given
@@ -2877,7 +2879,7 @@ def _check_alarm(
             raise invalid("alarm_option_not_supported", device_name=device_name, option=name)
     resolved = _with_bed_defaults(alarm, capability, given)
     if (
-        resolved.enabled
+        schedule
         and resolved.wake_action in capability.confirm_actions
         and not resolved.confirm_custom_position
     ):
@@ -3093,7 +3095,7 @@ async def _write_checked_alarms(
         for (parent, _), group in groups
         if _pair_mode(parent) == PAIR_CONNECTION_MODE_SEQUENTIAL
         for child in group
-        if child.bed_type in (BED_TYPE_LANGJUE, BED_TYPE_AVOCADO_PLUS)
+        if child.bed_type in (BED_TYPE_LANGJUE, BED_TYPE_AVOCADO_2, BED_TYPE_AVOCADO_PLUS)
     }
     if same_cycle and sum(map(len, selection.children)) > 1:
         # These receivers must be written on the link that checked their records.

@@ -18,7 +18,7 @@ from ...command_scheduler import Delivery, current_command_context, delivered
 from ...controller_state import StateKey
 from ...errors import BedNotConnectedError, failed, invalid
 from ...profiles import avocado_plus as app
-from ...profiles.richmat import Button
+from ...profiles.richmat import Button, RichmatProfile
 from ...state_keys import MASSAGE_TIMER_MINUTES
 from ..base import BedController, require_controller
 from ..cancellation import cancellable
@@ -47,16 +47,20 @@ if TYPE_CHECKING:
 _REPLY_TIMEOUT: Final = 2.0
 CLOCK: Final = StateKey[str | None]("avocado_clock")
 ALARMS: Final = StateKey[list[dict[str, object]]]("avocado_alarms")
-_CONTROLS: Final = tuple(key for pair in app.MOTORS.values() for key in pair)
+_MOTORS: Final[dict[str, tuple[Button, Button]]] = {
+    **app.MOTORS,
+    "pillow": ("pillow_up", "pillow_down"),
+    "head_feet": ("head_feet_up", "head_feet_down"),
+}
 
 
-def select_link(client: BleakClient) -> _Link:
+def select_link(client: BleakClient, *, avocado_2: bool = False) -> _Link:
     """First writer and notifier, with framing from the last matching service."""
     try:
-        link = select_app_link(client, app.PROFILE.transports)
+        link = select_app_link(client, app.PROFILE.transports, first_instance=avocado_2)
     except ValueError as err:
-        raise failed("avocado_gatt") from err
-    if link.rx is None:
+        raise failed("avocado_2_gatt" if avocado_2 else "avocado_gatt") from err
+    if not avocado_2 and link.rx is None:
         raise failed("avocado_gatt")
     return _Link(client, link.tx, link.rx, link.query_single)
 
@@ -76,14 +80,22 @@ class AvocadoPlusController(FixedRichmatAppController):
     _release_before_first_tick = True
     _write_timeout_s = 15.0
 
-    def __init__(self, coordinator: AdjustableBedCoordinator) -> None:
+    original_plus = True
+
+    def __init__(
+        self, coordinator: AdjustableBedCoordinator, profile: RichmatProfile = app.PROFILE
+    ) -> None:
         super().__init__(
             coordinator,
-            app.PROFILE,
+            profile,
             app.STARTUP,
             gatt_error_key="avocado_gatt",
             immediate_timed_pulse=False,
         )
+        self._motors = {
+            axis: pair for axis, pair in _MOTORS.items() if pair[0] in (profile.codes or {})
+        }
+        self._controls = tuple(key for pair in self._motors.values() for key in pair)
         self._buffer = codec.NextHeaderBuffer(resync_short_bed_records=True)
         self._privacy = codec.PrivateRecordFilter()
         self._expiry: asyncio.TimerHandle | None = None
@@ -138,7 +150,8 @@ class AvocadoPlusController(FixedRichmatAppController):
             self._expiry.cancel()
             self._expiry = None
         self._buffer.expire()
-        self._privacy = codec.PrivateRecordFilter()
+        if self._link is None or self.original_plus:
+            self._privacy = codec.PrivateRecordFilter()
         self._subscriptions.clear()
         # An unrelated session (e.g. preset recall) has no alarm data to retire.
         clear_display = bool(self._records) and not self._keep_alarm_snapshot
@@ -166,40 +179,45 @@ class AvocadoPlusController(FixedRichmatAppController):
         self._privacy.feed(data)
         self.forward_raw_notification(sender, data, log_payload=False)
         if self._expiry:
+            if self._expiry.when() <= asyncio.get_running_loop().time():
+                self._buffer.expire()
             self._expiry.cancel()
             self._expiry = None
         for frame in self._buffer.feed(data):
-            event = EXACT.get(frame.hex())
-            if event in ("clock_available", "light_available", "music_available"):
-                self._subscriptions[event] = True
-                if event == "clock_available":
-                    self._reported.set()
-                    self.forward_controller_state_update(CLOCK, "available")
-            elif len(frame) >= 8 and frame[1] == 0x20 and frame[5] in (2, 3):
-                match frame[3:5]:
-                    case b"\x05\x01" if len(frame) >= 13:
-                        # Only these six fields go back on the wire, even on a switch.
-                        record = RepeatAlarm(*frame[6:12])
-                        if 1 <= record.slot <= 7:
-                            self._reported.set()
-                            self._vacant.discard(record.slot)
-                            self._occupied.add(record.slot)
-                            if record.hour < 24 and record.minute < 60:
-                                self._records[record.slot] = record
-                            else:
-                                self._records.pop(record.slot, None)
-                            # A list is a stream of independent slot reports.
-                            self._slot_revision[record.slot] += 1
-                            self._publish_records()
-                    case b"\x06\x01":
-                        self._subscriptions["anti_snore"] = frame[7] == 1
-                    case b"\x06\x03":
-                        # The companion name is private and has no control on Plus.
-                        self._subscriptions["sleep_name_present"] = len(frame) > 8
+            self._accept(frame)
         if self._buffer.pending:
             self._expiry = asyncio.get_running_loop().call_later(
                 app.RESIDUAL_EXPIRY_S, self._buffer.expire
             )
+
+    def _accept(self, frame: bytes) -> None:
+        event = EXACT.get(frame.hex())
+        if event in ("clock_available", "light_available", "music_available"):
+            self._subscriptions[event] = True
+            if event == "clock_available":
+                self._reported.set()
+                self.forward_controller_state_update(CLOCK, "available")
+        elif len(frame) >= 8 and frame[1] == 0x20 and frame[5] in (2, 3):
+            match frame[3:5]:
+                case b"\x05\x01" if len(frame) >= 13:
+                    # Only these six fields go back on the wire, even on a switch.
+                    record = RepeatAlarm(*frame[6:12])
+                    if 1 <= record.slot <= 7:
+                        self._reported.set()
+                        self._vacant.discard(record.slot)
+                        self._occupied.add(record.slot)
+                        if record.hour < 24 and record.minute < 60:
+                            self._records[record.slot] = record
+                        else:
+                            self._records.pop(record.slot, None)
+                        # A list is a stream of independent slot reports.
+                        self._slot_revision[record.slot] += 1
+                        self._publish_records()
+                case b"\x06\x01":
+                    self._subscriptions["anti_snore"] = frame[7] == 1
+                case b"\x06\x03":
+                    # The companion name is private and has no control on Plus.
+                    self._subscriptions["sleep_name_present"] = len(frame) > 8
 
     @property
     def protocol_diagnostics(self) -> dict[str, object]:
@@ -219,7 +237,7 @@ class AvocadoPlusController(FixedRichmatAppController):
             record = self._records[slot]
             attributes = record.attributes()
             del attributes["action_code"]
-            if record.raw_7 == 0:
+            if not self.original_plus or record.raw_7 == 0:
                 for name, action in app.WAKE_ACTIONS.items():
                     if action == record.action:
                         attributes["wake_action"] = name
@@ -229,15 +247,31 @@ class AvocadoPlusController(FixedRichmatAppController):
 
     @property
     def motor_control_specs(self) -> tuple[MotorControlSpec, ...]:
+        specs = super().motor_control_specs
+        if "head_feet" in self._motors:
+            specs += (
+                MotorControlSpec(
+                    key="head_feet",
+                    translation_key="head_feet",
+                    open_fn=lambda ctrl: require_controller(ctrl, AvocadoPlusController)._move(
+                        "head_feet_up"
+                    ),
+                    close_fn=lambda ctrl: require_controller(ctrl, AvocadoPlusController)._move(
+                        "head_feet_down"
+                    ),
+                    stop_fn=lambda ctrl: ctrl.stop_all(),
+                ),
+            )
         return tuple(
             replace(
                 spec,
+                available_fn=spec.available_fn if self.original_plus else lambda ctrl: ctrl.normal_controls_available,
                 hold=ControllerMotorHoldSpec(
-                    *app.MOTORS[spec.key], stop_scope="side", press_is_native=True
+                    *self._motors[spec.key], stop_scope="side", press_is_native=True
                 ),
             )
-            for spec in super().motor_control_specs
-            if spec.key in app.MOTORS
+            for spec in specs
+            if spec.key in self._motors
         )
 
     @property
@@ -246,11 +280,11 @@ class AvocadoPlusController(FixedRichmatAppController):
 
     @property
     def held_control_options(self) -> tuple[str, ...]:
-        return _CONTROLS
+        return self._controls
 
     def validate_hold_control(self, control: str, duration_ms: int) -> None:
         if (
-            control not in _CONTROLS
+            control not in self._controls
             or type(duration_ms) is not int
             or not 1 <= duration_ms <= 60000
         ):
@@ -258,7 +292,7 @@ class AvocadoPlusController(FixedRichmatAppController):
 
     async def hold_control(self, control: str, duration_ms: int) -> None:
         self.validate_hold_control(control, duration_ms)
-        key = next(key for key in _CONTROLS if key == control)
+        key = next(key for key in self._controls if key == control)
         await self._move_with_stop(self._code(key), duration_ms=duration_ms)
 
     @property
@@ -339,7 +373,7 @@ class AvocadoPlusController(FixedRichmatAppController):
 
     @property
     def memory_slots_programmed_by_presets(self) -> frozenset[int]:
-        return frozenset((1, 2))
+        return frozenset(range(1, self.memory_slot_count + 1))
 
     @property
     def controller_button_specs(self) -> tuple[ControllerButtonSpec, ...]:
@@ -355,24 +389,32 @@ class AvocadoPlusController(FixedRichmatAppController):
                 card=memory_card(slot, save=True),
             )
 
-        return (memory(1), memory(2)) + unique_buttons(
-            (
+        buttons: list[ControllerButtonSpec | None] = [memory(i) for i in range(1, self.memory_slot_count + 1)]
+        if "sleep_aid" in (self.profile.codes or {}):
+            buttons.append(
                 catalog_button(
                     "avocado_sleep_aid",
                     "Sleep aid",
                     partial(_press, code=self._code("sleep_aid")),
                     kind=Kind.PRESET,
-                ),
-                *(
-                    save_button(
-                        f"avocado_save_{key}",
-                        f"Save {app.LABELS[key]}",
-                        partial(_press, code=codes[1]),
-                        enforce_confirmation=True,
-                        combine_sides=False,
-                    )
-                    for key, codes in app.PRESETS.items()
-                ),
+                )
+            )
+        buttons.extend(
+            save_button(
+                f"avocado_save_{key}",
+                f"Save {app.LABELS[key]}",
+                partial(_press, code=codes[1]),
+                enforce_confirmation=True,
+                combine_sides=False,
+            )
+            for key, codes in app.PRESETS.items()
+            if key in (self.profile.codes or {})
+        )
+        if not self.original_plus:
+            return unique_buttons(buttons)
+        return unique_buttons(
+            (
+                *buttons,
                 *(
                     catalog_button(
                         f"avocado_long_{key}",
@@ -396,7 +438,9 @@ class AvocadoPlusController(FixedRichmatAppController):
         )
 
     @property
-    def alarm_capability(self) -> AlarmCapability:
+    def alarm_capability(self) -> AlarmCapability | None:
+        if not self.supports_clock_sync:
+            return None
         return AlarmCapability(
             wake_actions=tuple(app.WAKE_ACTIONS),
             weekdays=True,
@@ -406,6 +450,8 @@ class AvocadoPlusController(FixedRichmatAppController):
             live_check=True,
             live_slots=True,
             allows_slot_overwrite=True,
+            requires_slot=not self.original_plus,
+            writes_disabled_schedule=not self.original_plus,
         )
 
     def _require_clock(self) -> None:
@@ -448,6 +494,8 @@ class AvocadoPlusController(FixedRichmatAppController):
         return self.record_identity(slot)
 
     async def refresh_alarms(self, *, collect: bool = False) -> None:
+        if not self.original_plus:
+            raise invalid("avocado_2_no_list")
         link = await self._clock_link()
 
         previous = self._records.copy()
@@ -474,13 +522,18 @@ class AvocadoPlusController(FixedRichmatAppController):
         await self._wait_for_report(link, lambda: len(self._records) == 7)
         self._keep_alarm_snapshot = True
 
+    def _is_schedule(self, alarm: AlarmRequest) -> bool:
+        return alarm.enabled
+
     def validate_alarm(self, alarm: AlarmRequest) -> None:
-        if alarm.confirm_slot_overwrite and (not alarm.enabled or not alarm.slot_provided):
+        if alarm.confirm_slot_overwrite and (
+            not self._is_schedule(alarm) or not alarm.slot_provided
+        ):
             raise invalid("avocado_confirm_slot")
-        if not alarm.slot_provided and not alarm.enabled:
+        if not alarm.slot_provided and not self._is_schedule(alarm):
             raise invalid("alarm_slot_required", device_name=self._coordinator.name)
         if not 1 <= alarm.slot <= 7 or (
-            alarm.enabled
+            self._is_schedule(alarm)
             and (
                 alarm.wake_action not in app.WAKE_ACTIONS
                 or not 0 <= alarm.hour < 24
@@ -496,7 +549,7 @@ class AvocadoPlusController(FixedRichmatAppController):
         if alarm.slot_provided and not alarm.confirm_slot_overwrite:
             await self._read_slot(link, alarm.slot)
         if self.alarm_record_identity(alarm) is None:
-            if not alarm.enabled:
+            if not self._is_schedule(alarm) or not self.original_plus:
                 raise invalid("avocado_alarm_record")
             if not alarm.slot_provided and len(self._occupied) == 7:
                 raise invalid("richmat_repeat_alarm_full")
@@ -504,7 +557,11 @@ class AvocadoPlusController(FixedRichmatAppController):
 
     def alarm_record_identity(self, alarm: AlarmRequest) -> tuple[int, int] | None:
         if alarm.slot_provided:
-            if alarm.slot in self._records or alarm.enabled and alarm.confirm_slot_overwrite:
+            if (
+                alarm.slot in self._records
+                or self._is_schedule(alarm)
+                and alarm.confirm_slot_overwrite
+            ):
                 return alarm.slot, self._slot_revision[alarm.slot]
             return None
         # There is no list terminator. Silence cannot establish vacancy. Only
@@ -527,7 +584,7 @@ class AvocadoPlusController(FixedRichmatAppController):
         identity = alarm.record_identity or self.alarm_record_identity(alarm)
         if identity is None or self.alarm_record_identity(alarm) != identity:
             raise invalid("avocado_alarm_record")
-        if not alarm.enabled:
+        if not self._is_schedule(alarm):
             await self.change_alarm("disable", identity)
             return
         record = RepeatAlarm.edited(
@@ -536,8 +593,8 @@ class AvocadoPlusController(FixedRichmatAppController):
             alarm.minute,
             app.WAKE_ACTIONS[alarm.wake_action],
             alarm.weekdays,
-        )
-        await self._mutate(identity, record.encode(), refresh=True, delete=False)
+        ).with_enabled(alarm.enabled)
+        await self._mutate(identity, record.encode(), refresh=self.original_plus, delete=False)
 
     async def manage_alarm(self, operation: str, slot: int) -> None:
         """Read and modify a slot without releasing the receiver in between."""
@@ -552,10 +609,10 @@ class AvocadoPlusController(FixedRichmatAppController):
             raise invalid("avocado_alarm_record")
         if operation in ("enable", "disable"):
             record = self._records[slot].with_enabled(operation == "enable")
-            if record.raw_7 == 1:
+            if self.original_plus and record.raw_7 == 1:
                 record = replace(record, action=0)
             await self._mutate(identity, record.encode(), refresh=False, delete=False)
-        elif operation in ("delete", "delete_and_refresh"):
+        elif operation == "delete" or (self.original_plus and operation == "delete_and_refresh"):
             await self._mutate(
                 identity,
                 protocol.delete_alarm(slot),
@@ -564,6 +621,9 @@ class AvocadoPlusController(FixedRichmatAppController):
             )
         else:
             raise invalid("avocado_alarm_record")
+
+    def _admit_alarm_write(self, slot: int, packet: bytes, *, delete: bool) -> None:
+        """Hook for receivers that can report an updated row during the write."""
 
     async def _mutate(
         self, identity: tuple[int, int], packet: bytes, *, refresh: bool, delete: bool
@@ -578,6 +638,7 @@ class AvocadoPlusController(FixedRichmatAppController):
             self._require_clock()
             if revision != self._slot_revision[slot]:
                 raise invalid("avocado_alarm_record")
+            self._admit_alarm_write(slot, packet, delete=delete)
 
         def retire(delivery: Delivery) -> None:
             # A receiver may report the new schedule before Bleak returns.

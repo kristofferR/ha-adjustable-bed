@@ -193,6 +193,7 @@ from .const import (
     BED_TYPE_AMINACH_CONTROL,
     BED_TYPE_ATLAS_LIFT,
     BED_TYPE_AVANTI_MOTION,
+    BED_TYPE_AVOCADO_2,
     BED_TYPE_AVOCADO_PLUS,
     BED_TYPE_AXIS,
     BED_TYPE_BANVILLE,
@@ -684,7 +685,7 @@ _EXPLICIT_APP_HINTS = frozenset(
         *VERIFIED_A8RM_APPS,
         BED_TYPE_MPE_V2,
         BED_TYPE_PURELY_SLEEP,
-        BED_TYPE_AVOCADO_PLUS,
+        BED_TYPE_AVOCADO_2, BED_TYPE_AVOCADO_PLUS,
         BED_TYPE_DUROFLEX_WAVE,
         BED_TYPE_NEOMOTION, BED_TYPE_AVANTI_MOTION,
         BED_TYPE_COSYWORLD, "aminach", "sven", "ergosportive", "roewa", "avek", "active_sleep","topcare", "ai_bed", "intellibed", BED_TYPE_RONCO_MOTION, BED_TYPE_COMFORT_BED, BED_TYPE_ATLAS_LIFT, BED_TYPE_DORSAL, BED_TYPE_ENSO2, BED_TYPE_ERGOBED, BED_TYPE_LIKIMIO, BED_TYPE_NORDIC_ERGO, BED_TYPE_MOODBASE, BED_TYPE_VIVASLEEP, "thrivesleep", "super_colchones", "dreamsense", "muuegm", "awmotion", "flexx_motion", "saatva", "bobpowerbase", BED_TYPE_COMFORT_ENHANCEMENT3, BED_TYPE_ORMATEK_SMARTBED, BED_TYPE_MYSIDE, BED_TYPE_RICHMAT_APP_SLEEP, BED_TYPE_RICHMAT_APP, BED_TYPE_RICHMAT_CLASSIC_APPS, BED_TYPE_MOTOMOTION, BED_TYPE_MLILY, BED_TYPE_MLILY0, BED_TYPE_MLILY_CLASSIC, BED_TYPE_GALAXY, BED_TYPE_GOODVIBE, BED_TYPE_HJBED, BED_TYPE_ESHINE_OKIN, BED_TYPE_ISLEEP, BED_TYPE_KOMFYD, BED_TYPE_COMFYDS, BED_TYPE_RIZE, BED_TYPE_STARCODE_ABM5_4, BED_TYPE_MOTION_BED, BED_TYPE_VMATBASIC, BED_TYPE_FURNIMOVE,
@@ -835,7 +836,7 @@ _CHECK_FALLBACKS: Final[dict[str, str]] = {
         "command characteristic and a notification channel."
     ),
     "check_avocado_transport_missing": (
-        "❌ Avocado Plus needs a writable command channel and notifications."
+        "❌ Avocado needs a writable command channel. The original Avocado Plus app also requires notifications."
     ),
     "check_atlas_lift_transport_missing": (
         "❌ Atlas Lift needs exactly one supported Bluetooth service with its writable "
@@ -4949,7 +4950,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
         # confirmation of a result the user never saw.
         self._verify_form_shown: bool = False
         self._axis_receiver_errors: dict[str, str] = {}
-        self._avocado_disproved_addresses: set[str] = set()
+        self._avocado_disproved_addresses: set[tuple[str, str]] = set()
         self._easyctrl_disproved_addresses: set[str] = set()
         self._gmcontrol_disproved_addresses: set[str] = set()
         self._ortho_falcon_disproved_addresses: set[str] = set()
@@ -8698,9 +8699,9 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             bed_type == BED_TYPE_AXIS
             and (self._axis_requires_verification(entry_data) or self._verification_possible())
         ) or (
-            bed_type == BED_TYPE_AVOCADO_PLUS
+            bed_type in (BED_TYPE_AVOCADO_2, BED_TYPE_AVOCADO_PLUS)
             and isinstance(address, str)
-            and address.upper() in self._avocado_disproved_addresses
+            and (bed_type, address.upper()) in self._avocado_disproved_addresses
         ) or (
             entry_data.get(CONF_BED_TYPE) == BED_TYPE_EASYCTRL
             and isinstance(address, str)
@@ -9570,7 +9571,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
         is_zinus = bed_type == BED_TYPE_ZINUS
         is_sialiy = bed_type == BED_TYPE_KEESON and protocol_variant == KEESON_VARIANT_SIALIY
         require_fresh_gatt = require_fresh_gatt or is_sialiy or is_luna or bed_type in (
-            BED_TYPE_AVOCADO_PLUS, BED_TYPE_LOWRIDER, BED_TYPE_SENSAI,
+            BED_TYPE_AVOCADO_2, BED_TYPE_AVOCADO_PLUS, BED_TYPE_LOWRIDER, BED_TYPE_SENSAI,
         )
         is_moteck_adapter = bed_type in MOTECK_ADAPTER_BED_TYPES
         is_cheers_smart_butler = bed_type == BED_TYPE_CHEERS_SMART_BUTLER
@@ -10191,7 +10192,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                         )
 
                         require_dunlopillo_peer(client, address)
-                    if bed_type == BED_TYPE_AVOCADO_PLUS:
+                    if bed_type in (BED_TYPE_AVOCADO_2, BED_TYPE_AVOCADO_PLUS):
                         # The first link may have stale handles. Confirm only the refreshed link.
                         report.avocado_refresh_incomplete = True
                         report.connected = False
@@ -11068,7 +11069,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                         else:
                             report.comfort_bed_transport_valid = True
                         return report
-                    if bed_type == BED_TYPE_AVOCADO_PLUS and report.connected:
+                    if bed_type in (BED_TYPE_AVOCADO_2, BED_TYPE_AVOCADO_PLUS) and report.connected:
                         await async_import_modules(self.hass, "beds.richmat.avocado_plus")
                         from .beds.richmat.avocado_plus import select_link as select_avocado_link
 
@@ -11076,7 +11077,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                             report.connected = False
                             return report
                         try:
-                            select_avocado_link(client)
+                            select_avocado_link(client, avocado_2=bed_type == BED_TYPE_AVOCADO_2)
                         except HomeAssistantError as error:
                             report.avocado_transport_valid = False
                             report.error = str(error)
@@ -11839,8 +11840,8 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                 # A timeout cannot turn an incompatible writer into a valid one.
                 report.gmcontrol_writer_valid = False
 
-        if bed_type == BED_TYPE_AVOCADO_PLUS and isinstance(address, str):
-            receiver = address.upper()
+        if bed_type in (BED_TYPE_AVOCADO_2, BED_TYPE_AVOCADO_PLUS) and isinstance(address, str):
+            receiver = (bed_type, address.upper())
             if report.avocado_transport_valid is False:
                 self._avocado_disproved_addresses.add(receiver)
             elif report.avocado_transport_valid is True:

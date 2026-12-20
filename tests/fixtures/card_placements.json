@@ -7741,6 +7741,9 @@
  "sensor:avanti_alarm_time": {
   "card_section": "hidden"
  },
+ "sensor:avocado_check": {
+  "card_section": "hidden"
+ },
  "sensor:avocado_clock": {
   "card_section": "hidden"
  },
@@ -9783,6 +9786,9 @@
   "card_section": "massage"
  },
  "switch:automatic_light": {
+  "card_section": "utility"
+ },
+ "switch:avocado_detection": {
   "card_section": "utility"
  },
  "switch:awmotion_zen_mode": {

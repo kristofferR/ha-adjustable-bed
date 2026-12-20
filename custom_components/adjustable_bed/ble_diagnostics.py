@@ -41,6 +41,7 @@ from .codec.smart_zone_bed import PumpIdRedactor
 from .const import (
     ADAPTER_AUTO,
     BED_TYPE_AI_BED,
+    BED_TYPE_AVOCADO_2,
     BED_TYPE_AVOCADO_PLUS,
     BED_TYPE_DIAGNOSTIC,
     BED_TYPE_ERGO_WELLNESS,
@@ -300,6 +301,7 @@ class BLEDiagnosticRunner:
         self._notification_payloads: dict[str, deque[bytes]] = {}
         self._pump_id_capture: tuple[BleakClient | None, PumpIdRedactor | None] | None = None
         self._richmat_capture: dict[str, richmat_codec.PrivateRecordFilter] = {}
+        self._richmat_reads: dict[str, richmat_codec.PrivateRecordFilter] = {}
         self._mline_capture: tuple[BleakClient | None, dict[str, mline_codec.Assembler]] | None = (
             None
         )
@@ -855,6 +857,7 @@ class BLEDiagnosticRunner:
             control_uuid = controller.control_characteristic_uuid.lower() if controller else None
             if (
                 self._private_sensai_channel(uuid)
+                or self._private_richmat_value(uuid, bytes(value), self._richmat_reads)
                 or self._private_adaptiq_value(uuid)
                 or uuid in _PRIVATE_CHARACTERISTICS
                 or (uuid == heka.IO and heka_codec.private(bytes(value)))
@@ -1067,7 +1070,7 @@ class BLEDiagnosticRunner:
                     _LOGGER.debug(
                         "Registering raw notification callback with coordinator"
                     )
-                    if coordinator.bed_type == BED_TYPE_AVOCADO_PLUS:
+                    if coordinator.bed_type in (BED_TYPE_AVOCADO_2, BED_TYPE_AVOCADO_PLUS):
                         from .beds.richmat.avocado_plus import AvocadoPlusController
 
                         if isinstance(controller, AvocadoPlusController) and (state := controller.capture_filter()):
@@ -1244,7 +1247,7 @@ class BLEDiagnosticRunner:
             )
         )
         async with self._notification_lock:
-            if self._private_richmat_notification(uuid, payload):
+            if self._private_richmat_value(uuid, payload, self._richmat_capture):
                 sensitive = True
             if self._private_mline_notification(uuid, payload):
                 sensitive = True
@@ -1268,10 +1271,12 @@ class BLEDiagnosticRunner:
             REDACTED if sensitive else payload.hex(),
         )
 
-    def _private_richmat_notification(self, uuid: str, payload: bytes) -> bool:
-        # The first notify characteristic can have any UUID. If discovery is
-        # unavailable during a disconnect, keep filtering fragments conservatively.
-        if uuid not in self._richmat_capture:
+    def _private_richmat_value(
+        self, uuid: str, payload: bytes, streams: dict[str, richmat_codec.PrivateRecordFilter]
+    ) -> bool:
+        # The notifier can have any UUID. A read must not consume the remaining
+        # private bytes of a fragmented notification (or vice versa).
+        if uuid not in streams:
             services = self._safe_services()
             if services and not any(
                 service.uuid.lower() in _RICHMAT_PRIVATE_SERVICES
@@ -1279,8 +1284,8 @@ class BLEDiagnosticRunner:
                 for service in services
             ):
                 return False
-            self._richmat_capture[uuid] = richmat_codec.PrivateRecordFilter()
-        return self._richmat_capture[uuid].feed(payload)
+            streams[uuid] = richmat_codec.PrivateRecordFilter()
+        return streams[uuid].feed(payload)
 
     def _private_mline_notification(self, uuid: str, payload: bytes) -> bool:
         """Hide M Line / meise.motion / Sinca physiological 0xA6 frames and continuations."""

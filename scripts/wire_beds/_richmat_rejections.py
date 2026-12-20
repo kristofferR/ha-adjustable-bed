@@ -133,6 +133,9 @@ def rejection(
             "The bed no longer offers this option. Reload the bed, then try again."
         ):
             return f"The {product} catalog has no key for this action"
+    if app == "avocado_2" and product in {"UTRM", "URRM"}:
+        if name == "sync_clock" and detail == "Contract Test Bed has no clock to set.":
+            return f"Avocado 2.0 has no clock menu on {product}"
     if app == "purely_sleep" and product in {"JLRN", "JNRN", "VERM", "VJRM"}:
         if (
             name in {"lights_off", "light_color"}
