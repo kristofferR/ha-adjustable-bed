@@ -269,6 +269,15 @@ separate single-byte writes. Its profile owns screen selection and timing.
 It shares the single-link writer with the legacy apps, with a live ordered
 GATT lookup in place of a fixed Nordic UART service.
 
+## DoctorSleep
+
+[DoctorSleep](../beds/richmat.md#doctorsleep) uses the Richmat codec.
+Its 501 writes match the existing command, record and low-byte sum encoders.
+The profile retains the app's four-byte negative time zone with the original
+length field. The shared selected-layout controller owns the BLE link, gesture
+mode and release. DoctorSleep supplies its own model tables, initialization,
+reply gates and weekly alarm policy.
+
 ## Registering a family
 
 A family keeps its files to itself, so parallel family PRs do not touch a

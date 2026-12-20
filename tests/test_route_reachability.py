@@ -203,6 +203,28 @@ def ictrl_x1_cases() -> Iterator[Case]:
             yield Case(app, str(number), setup, rows)
 
 
+def doctor_sleep_cases() -> Iterator[Case]:
+    """Numbered and bare-name controls, then the reply-hydrated callback maps."""
+    from custom_components.adjustable_bed.beds.richmat_mh.app_catalog import catalog, details
+    from custom_components.adjustable_bed.codec.richmat import command
+
+    for key, model in catalog("doctor_sleep").items():
+        for route in ("L", "C") if model.features.call else ("L",):
+            rows = {
+                f"{control.group}:{control.kind}:{control.code:02x}": command(control.code)
+                for control in model.controls
+                if control.route == route or route == "L" and control.route == "B"
+            }
+            for source, target in details("doctor_sleep", key).speech:
+                rows[f"shortcut:{source:02x}"] = command(target)
+            before = ("6e900001ff", "6e09010078") if route == "C" else ("6e0e00037f",)
+            yield Case(
+                "doctor_sleep", f"{key}:{route}",
+                scenario("doctor_sleep", id="doctor_sleep:routes", protocol_variant=f"model_{key}"),
+                rows, before=tuple(bytes.fromhex(frame) for frame in before),
+            )
+
+
 def bedtech_cases() -> Iterator[Case]:
     """BedTech: every model's reachable UI routes, each command a frozen frame."""
     from tests.bedtech_vectors import ROUTES, VECTORS
@@ -1064,6 +1086,7 @@ FAMILIES: tuple[Callable[[], Iterator[Case]], ...] = (
     myisense_cases,
     solaire_cases,
     bedtech_cases,
+    doctor_sleep_cases,
     homelink_cases,
     keeson_layout_app_cases,
     gmcontrol_cases,

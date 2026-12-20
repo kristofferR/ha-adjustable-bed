@@ -9,17 +9,17 @@ from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 
-from custom_components.adjustable_bed.beds.bedtech.classic import (
-    SNORE_ENABLED,
-    BedTechClassicController,
-    Classifier,
-)
+from custom_components.adjustable_bed.beds.bedtech.classic import BedTechClassicController
 from custom_components.adjustable_bed.beds.richmat_mh import protocol as p
 from custom_components.adjustable_bed.beds.richmat_mh.app_catalog import catalog
 from custom_components.adjustable_bed.beds.richmat_mh.controller import (
     SMART_LIGHT_LOCK_KEY,
     SNORE_KEY,
     resolve_model,
+)
+from custom_components.adjustable_bed.beds.richmat_mh.selected import (
+    SNORE_ENABLED,
+    Classifier,
 )
 from custom_components.adjustable_bed.profiles.bedtech_classic import SURFACE_IDS
 from custom_components.adjustable_bed.profiles.richmat_mh_apps import variants
@@ -29,7 +29,7 @@ from tests.state_helpers import state_writer
 from tests.test_richmat_mh import sleeps as sleeps
 
 
-def make(model="5i", *, variant=None, snapshot=None):
+def make(model="5i", *, variant=None, snapshot=None, receiver=BedTechClassicController):
     c = MagicMock()
     c.cancel_command = asyncio.Event()
     c.stop_epoch = 0
@@ -44,7 +44,7 @@ def make(model="5i", *, variant=None, snapshot=None):
     c.client.write_gatt_char = AsyncMock()
     c.handle_controller_state_update.side_effect = c.controller_state.__setitem__
     c.handle_controller_state_updates.side_effect = state_writer(c.controller_state)
-    ctrl = BedTechClassicController(c, variant=variant or f"model_{model}")
+    ctrl = receiver(c, variant=variant or f"model_{model}")
     c.controller = ctrl
     ctrl._owner_client = c.client
     ctrl._write_char = MagicMock(uuid=p.GATT_MAPS[0][1], properties=["write"])
@@ -293,7 +293,7 @@ async def test_native_clock_sends_old_typed_clock_literals():
     ctrl._dev = {"alarm": True}
     ctrl._version, ctrl._call_page = "0001", True
     with patch(
-        "custom_components.adjustable_bed.beds.bedtech.classic.dt_util.now",
+        "custom_components.adjustable_bed.beds.richmat_mh.selected.dt_util.now",
         return_value=datetime(2026, 11, 19, 18, 2, 3, tzinfo=UTC),
     ):
         assert ctrl.supports_clock_sync
@@ -351,7 +351,7 @@ def calendar_model():
 
 
 def test_calendar_capacity_and_accessory_fields_are_reported_not_guessed():
-    from custom_components.adjustable_bed.beds.bedtech.classic import ACCESSORY, CALENDAR_ROWS
+    from custom_components.adjustable_bed.beds.richmat_mh.selected import ACCESSORY, CALENDAR_ROWS
 
     ctrl = calendar_model()
     assert ctrl.alarm_capability.live_check and ctrl.alarm_capability.live_slots
@@ -375,7 +375,7 @@ async def test_calendar_save_preserves_reported_bed_and_only_sends_actual_alarm(
     ctrl = calendar_model()
     ctrl._apply(p.Event("calendar", "6e20000501020201071e2e83"))
     with patch(
-        "custom_components.adjustable_bed.beds.bedtech.classic.dt_util.now",
+        "custom_components.adjustable_bed.beds.richmat_mh.selected.dt_util.now",
         return_value=datetime(2026, 11, 19, 18, 2, 3, tzinfo=UTC),
     ):
         await ctrl.configure_alarm(
@@ -898,7 +898,7 @@ async def test_music_keys_drive_the_bases_speaker(model, codes):
 
 
 async def test_usb_music_is_one_switch_that_sends_its_key_only_to_change_the_mode():
-    from custom_components.adjustable_bed.beds.bedtech.classic import USB_MUSIC
+    from custom_components.adjustable_bed.beds.richmat_mh.selected import USB_MUSIC
     from custom_components.adjustable_bed.card import CARD_AUDIO
 
     with virtual_clock():
@@ -945,7 +945,7 @@ async def test_usb_music_is_one_switch_that_sends_its_key_only_to_change_the_mod
 async def test_a_usb_key_without_its_release_waits_for_the_bed_to_report_again():
     from bleak.exc import BleakError
 
-    from custom_components.adjustable_bed.beds.bedtech.classic import USB_MUSIC
+    from custom_components.adjustable_bed.beds.richmat_mh.selected import USB_MUSIC
     from custom_components.adjustable_bed.command_scheduler import (
         CommandIntent,
         DeviceCommandScheduler,
@@ -981,7 +981,7 @@ async def test_a_usb_key_without_its_release_waits_for_the_bed_to_report_again()
 
 
 async def test_a_usb_report_before_the_key_is_submitted_holds_it_back():
-    from custom_components.adjustable_bed.beds.bedtech.classic import USB_MUSIC
+    from custom_components.adjustable_bed.beds.richmat_mh.selected import USB_MUSIC
 
     with virtual_clock():
         ctrl = make("d1rn")
@@ -1002,7 +1002,7 @@ async def test_a_usb_report_before_the_key_is_submitted_holds_it_back():
 @pytest.mark.parametrize(("model", "usb"), [("d1rn", True), ("garm", False)])
 async def test_usb_music_shows_the_reported_mode_and_is_queried_at_connect(model, usb, sleeps):
     from custom_components.adjustable_bed import command_scheduler as scheduler
-    from custom_components.adjustable_bed.beds.bedtech.classic import USB_MUSIC
+    from custom_components.adjustable_bed.beds.richmat_mh.selected import USB_MUSIC
     from tests.test_shown_state import _running_command
 
     ctrl = make(model)

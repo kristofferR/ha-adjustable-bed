@@ -146,7 +146,7 @@ _RICHMAT_NAMES = {
             (
                 *("Revive Control", "Best Mattress", "Blvd Home", "HARMONY", "Posh+ Lavish", "Idealbed", "Thomas Cole Sleep"),
                 *("RUF Betten", "W.Silver", "AMERICANSTAR", "Bailey", "TX"),
-                *("Nisco", "MLILY Supreme", "Bed Tech"),
+                *("Nisco", "MLILY Supreme", "Bed Tech", "DoctorSleep"),
             ),
             strict=True,
         )

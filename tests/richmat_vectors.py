@@ -13,6 +13,7 @@ from pathlib import Path
 
 from tests.bedtech_classic_vectors import FROZEN_FRAMES as BEDTECH_CLASSIC_FRAMES
 from tests.bedtech_vectors import FROZEN_FRAMES as BEDTECH_APP_FRAMES
+from tests.doctor_sleep_vectors import FROZEN_FRAMES as DOCTOR_SLEEP_FRAMES
 from tests.jerome_vectors import FROZEN_FRAMES as JEROME_FROZEN_FRAMES
 from tests.richmat_axisdrive_vectors import CATALOG as AXISDRIVE_CATALOG
 from tests.richmat_axisdrive_vectors import VECTORS as AXISDRIVE_VECTORS
@@ -2403,6 +2404,7 @@ FROZEN_FRAMES["richmat_classic_sleepfunction"] = _sleepfunction_frames()
 
 # Bed Tech has its own literals, separate from both modern and older sibling apps.
 FROZEN_FRAMES["richmat_mh_bedtech_classic"] = BEDTECH_CLASSIC_FRAMES
+FROZEN_FRAMES["richmat_mh_doctor_sleep"] = DOCTOR_SLEEP_FRAMES
 
 
 # L&P Adjustable Base 2.3.25, ordinary and direct literal writes.
