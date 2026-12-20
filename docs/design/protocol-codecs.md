@@ -120,7 +120,11 @@ Both new formats share the mattress link and its notification owner.
 
 ## iCtrl X1
 
-The [iCtrl X1](../beds/ictrl-x1.md) profile uses `codec/ictrl_x1.py`.
+[iCtrl X1, iCtrlK1 and iCtrl B1](../beds/ictrl-x1.md) share `codec/ictrl_x1.py`.
+It reproduces all three apps' query, direction, Stop, Home and recall frames.
+Each profile selects its own controls and memory slots. K1 streams directions
+but sends Home once and stops on release on layouts 10, 20, 30 and 40.
+B1 has only Open and Close, and a failed entry query triggers Stop.
 Its query, key and target frames start with a single FF and a count of
 remaining bytes. Only the payload contributes to the one-byte sum.
 The FFFF frame encoder adds a different header and length, and Richmat's
@@ -745,9 +749,11 @@ See [Thrive Sleep](../beds/richmat.md#thrive-sleep).
 No existing codec reproduced the low-byte UTF-16 records with M and ME
 direction flags, layout-dependent E records and a combined alarm time and
 enable suffix. The Ativitá codec reproduces each app's literals independently,
-including Kenko Light, NipponBrasil, Probel Controle and Kenko Patto Relax.
-All six share timing and built-in routines. The profile chooses point labels,
-manual light access and whether current settings can be applied as a routine.
+including Kenko Light, NipponBrasil, Probel Controle, Kenko Patto Relax,
+Fisiosonno, Bell’Arte, Takeda Colchões and RelaxMag Infinity.
+The apps share timing and built-in routines. The profile chooses point labels,
+manual light access, whether hiding massage also suppresses the routine's
+program, and whether current settings can be applied as a routine.
 Kenko Patto Relax can report light settings even though only its built-in
 routines write them. The manual gate stays separate from the receiver flags
 that filter routine writes.
@@ -940,6 +946,17 @@ The Linak helper rounds intermediate speed calculations and provides neither
 this characteristic mapping nor a preset encoder. The [Adaptiq codec](../../custom_components/adjustable_bed/codec/adaptiq.py)
 owns the values and their destinations. Its [profile](../../custom_components/adjustable_bed/profiles/adaptiq.py)
 owns the body, posture and comfort adjustments.
+
+## PV20 air pumps
+
+[Smart Zone Bed and Saatva Solaire](../beds/smart-zone-bed.md) share
+`codec/smart_zone_bed.py`. The numeric pressure and first-memory encoders
+and ordinary status query reproduce eleven Solaire writes. Second-memory
+verbs, automatic fill and the extended query complete all eighteen in
+`tests/saatva_solaire_vectors.py`. The two apps use the same line framing.
+Each profile picks its own notification stream and GATT roles. Only Smart
+Zone Bed holds commands and sends a release. The Saatva adjustable base
+continues to use Richmat 6E.
 
 ## KingKoil Smartlife
 

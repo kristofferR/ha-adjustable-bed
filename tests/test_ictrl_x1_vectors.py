@@ -3,8 +3,23 @@
 import pytest
 
 from custom_components.adjustable_bed.codec import ictrl_x1 as codec
-from custom_components.adjustable_bed.profiles.ictrl_x1 import LAYOUTS, select_layout
-from tests.ictrl_x1_vectors import DIRECTIONS, MEMORIES, QUERY, STOP
+from custom_components.adjustable_bed.profiles.ictrl_x1 import (
+    LAYOUTS,
+    PRIMARY_KEYS,
+    PROFILES,
+    select_layout,
+)
+from tests.ictrl_x1_vectors import (
+    B1_ENTRIES,
+    B1_MEMORIES,
+    B1_WRITES,
+    DIRECTIONS,
+    K1_MEMORIES,
+    K1_WRITES,
+    MEMORIES,
+    QUERY,
+    STOP,
+)
 from tests.ictrl_x1_vectors import LAYOUTS as CASES
 
 
@@ -50,3 +65,31 @@ def test_completion(marker: str, prefix: bool, suffix: bool) -> None:
     assert not codec.restores_controls(bytes(13) + value)
     assert not codec.restores_controls(b"")
     assert codec.restores_controls(b"\x01")
+
+
+@pytest.mark.parametrize("app,action,expected", [
+    *(("ictrl_k1", k, v) for k, v in K1_WRITES.items()),
+    *(("ictrl_b1", k, v) for k, v in B1_WRITES.items()),
+])
+def test_app_command_vectors(app: str, action: str, expected: str) -> None:
+    """K1 commands 1–23 and B1 commands 1–24, including each editor entry."""
+    b1 = app == "ictrl_b1"
+    kind, _, index = action.partition("_")
+    if kind in ("entry", "settings", "empty", "edit"):
+        frame = codec.QUERY
+    elif kind == "stop":
+        frame = codec.STOP
+    elif kind == "home":
+        number = int(index)
+        entry = B1_ENTRIES[number] if b1 else CASES[number][0]
+        layout = select_layout(bytes.fromhex(entry), None, PROFILES[app])
+        assert layout and layout.number == number and layout.home
+        frame = codec.target(layout.home)
+    elif kind == "recall":
+        position, _ = (B1_MEMORIES if b1 else K1_MEMORIES)[int(index)]
+        captured = codec.snapshot(bytes.fromhex(("ff0e00" if b1 else "000e00") + position))
+        assert captured
+        frame = codec.target(captured)
+    else:
+        frame = codec.movement(PRIMARY_KEYS.get(action, action))
+    assert frame.hex() == expected
