@@ -197,6 +197,7 @@ from .const import (
     BED_TYPE_MYSIDE,
     BED_TYPE_N32_MOTION_BED,
     BED_TYPE_NEOMOTION,
+    BED_TYPE_NEUMA,
     BED_TYPE_NORDIC_ERGO,
     BED_TYPE_OCTO,
     BED_TYPE_OKIMATTMOTION,
@@ -523,6 +524,7 @@ from .profiles.moodbase import receiver_hint as moodbase_receiver_hint
 from .profiles.motionflex import CHOICES as MOTIONFLEX_CHOICES
 from .profiles.motomotion import eligible as motomotion_eligible
 from .profiles.myside import CHOICES as MYSIDE_PRODUCTS
+from .profiles.neuma import NEUMA
 from .profiles.okimiki import PROFILE_CHOICES as OKIMIKI_PROFILES
 from .profiles.okimiki import scan_matches as okimiki_scan_matches
 from .profiles.onlysnore import advertisement as onlysnore_advertisement
@@ -1127,6 +1129,7 @@ BED_TYPE_DISPLAY_NAMES: dict[str, str] = {
     BED_TYPE_DUROFLEX_WAVE: "Duroflex Wave app",
     BED_TYPE_AVANTI_MOTION: "Avanti Motion app",
     BED_TYPE_NEOMOTION: "NeomotionF app",
+    BED_TYPE_NEUMA: "Neuma By Duroflex",
     BED_TYPE_PROGRESSIVE_SLEEP: "Progressive Sleep app",
     BED_TYPE_DREAMOTION_SMART: "Dreamotion Smart (DreamMotion Pro app)",
     BED_TYPE_VINDO: "Vindö (Carpe Diem Beds)",
@@ -1990,6 +1993,10 @@ def _detect_with_first_pass(
     service_data = getattr(service_info, "service_data", None) or {}
     if first.service("bryte") and bryte_identity(service_data):
         return DetectionResult("bryte", 0.99, ["service_data:bryte_balance"])
+    if first.service(BED_TYPE_NEUMA) and NEUMA.matches(
+        getattr(service_info.device, "name", None), advertised_local_name(service_info)
+    ):
+        return DetectionResult(BED_TYPE_NEUMA, 1.0, ["service:neuma", "name:neuma"])
     if first.service(BED_TYPE_AIRELOOM_ADAPT):
         return DetectionResult(BED_TYPE_AIRELOOM_ADAPT, 0.3, ["service:aireloom_adapt"])
     if first.service(BED_TYPE_ADAPTIQ):

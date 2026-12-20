@@ -826,6 +826,7 @@ app, separate the beds, Reconfigure that bed, then combine them again.
 | My Side | Choose **My Side app** and the Deep Relax Smart product (standard, with Sleep, with Coaxing, or with Coaxing and Sleep). Each receiver in a two-address pair keeps its own product choice. See [My Side](beds/richmat.md#my-side). |
 | myisense | Pick the [base layout](beds/keeson.md#myisense-base) explicitly. Add the [pump](beds/myisense.md) separately for both chambers. |
 | Nerum | See the [setup steps](beds/nerum.md#detection--setup). |
+| Neuma By Duroflex | Choose [Queen or King](beds/neuma.md#setup) for the local adjustment timer. Both chambers share one device. |
 | NipponBrasil | Choose the [NipponBrasil app](beds/ativita.md#nipponbrasil) and Bluetooth address. The bed reports the available controls. |
 | Nisco / MLILY Supreme | Select the app, then its model, or **Automatic (recommended)** from the Bluetooth name. MLILY Supreme also offers six short model names and a normal-mattress option. Add the separate HJ_Bed sleep receiver for sleep sensing. Which side the app sends to is set with the `richmat_mh_control` action. See [Nisco](beds/richmat.md#nisco) and [MLILY Supreme](beds/richmat.md#mlily-supreme). |
 | OkimattMotion | [Choose the app manually and select its layout](beds/keeson.md#okimattmotion). The extended layout adds combined movement and Book. |

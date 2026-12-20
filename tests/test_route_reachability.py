@@ -1026,6 +1026,31 @@ def _ormatek_massage_modes(controller: Any) -> Iterator[Operation]:
         yield f"massage_mode:{mode}", run
 
 
+def neuma_cases() -> Iterator[Case]:
+    from tests.neuma_vectors import FIRMNESS, QUERIES
+
+    def adjustments(controller: Any) -> Iterator[Operation]:
+        numbers = {n.key: n for n in controller.controller_number_specs}
+        buttons = {b.key: b for b in controller.controller_button_specs}
+
+        async def apply(side: str, level: int) -> None:
+            await numbers[f"neuma_{side}_target"].set_fn(controller, level)
+            await buttons[f"neuma_{side}_apply"].press_fn(controller)
+
+        for side in FIRMNESS:
+            for level in range(10, 101, 10):
+                yield f"apply:{side}:{level}", functools.partial(apply, side, level)
+
+    rows = {
+        f"{side}:{level * 10}": bytes([op])
+        for side, values in FIRMNESS.items() for level, op in enumerate(values, 1)
+    }
+    for side, (pressure, status, _) in QUERIES.items():
+        rows.update({f"{side}:pressure": pressure, f"{side}:status": status})
+    for size in ("queen", "king"):
+        yield Case("neuma", size, scenario("neuma" if size == "queen" else "neuma:king"), rows, family_actions=adjustments)
+
+
 def solaire_cases() -> Iterator[Case]:
     """All seven size choices, including both single and dual Queen."""
     from custom_components.adjustable_bed.profiles.smart_zone_bed import SOLAIRE_LAYOUTS
@@ -1071,6 +1096,7 @@ FAMILIES: tuple[Callable[[], Iterator[Case]], ...] = (
     stawett_cases,
     ativita_cases,
     myisense_cases,
+    neuma_cases,
     solaire_cases,
     bedtech_cases,
     doctor_sleep_cases,
