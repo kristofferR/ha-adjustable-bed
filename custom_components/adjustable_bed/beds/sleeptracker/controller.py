@@ -184,9 +184,8 @@ class SleeptrackerController(BedController):
         self._pending: dict[str, asyncio.Future[bytes]] = {}
         self._buffers: dict[str, p.Reassembler] = {}
         self._reads: dict[str, asyncio.Task[None]] = {}
-        # Non-start notifications held while a continuation read is in flight on
-        # their channel. BlueZ reports a read's value as a notification too; the
-        # read result decides which held frames are that echo and which are new.
+        # Frames notified while a read is in flight on their channel. BlueZ
+        # reports a read's value as a notification too, before the read returns.
         self._reading: dict[str, list[bytes]] = {}
         self._state: dict[str, p.Json] = {}
         self._wave_settings = wave_settings or SleeptrackerWaveSettings()
@@ -350,13 +349,13 @@ class SleeptrackerController(BedController):
             try:
                 data = bytes(await client.read_gatt_char(self._characteristics[uuid]))
             finally:
-                held = self._reading.pop(uuid, [])
-        if generation == self._generation and self.client is client and client.is_connected:
-            # Feed distinct held notifications in arrival order, then the read
-            # value once; a held copy equal to the read value is the echo.
-            for frame in held:
-                if frame != data:
-                    self._accept(uuid, frame)
+                notified = self._reading.pop(uuid)
+        if (
+            data not in notified
+            and generation == self._generation
+            and self.client is client
+            and client.is_connected
+        ):
             self._accept(uuid, data)
 
     async def _continue_read(self, uuid: str, generation: int) -> None:
@@ -457,17 +456,10 @@ class SleeptrackerController(BedController):
                         and self.client is client
                         and client.is_connected
                     ):
-                        # On BlueZ a continuation read also arrives here as a
-                        # value change. Hold it for _read to reconcile. A reply's
-                        # first frame (start bit) is always a real notification.
-                        if (
-                            (held := self._reading.get(channel)) is not None
-                            and len(data) >= 2
-                            and not int.from_bytes(data[:2], "little") & 0x8000
-                        ):
-                            held.append(bytes(data))
-                            return
-                        self._accept(channel, bytes(data))
+                        frame = bytes(data)
+                        if (notified := self._reading.get(channel)) is not None:
+                            notified.append(frame)
+                        self._accept(channel, frame)
 
                 if "notify" in char.properties or "indicate" in char.properties:
                     await client.start_notify(char, receive)

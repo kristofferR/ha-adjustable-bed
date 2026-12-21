@@ -725,25 +725,34 @@ async def test_bluez_read_echo_is_not_fed_twice() -> None:
     await target.bed.stop_notify()
 
 
-async def test_distinct_notification_during_read_is_kept() -> None:
-    """A different continuation notified during a read is fed before the read."""
-    target = Processor(restricted=True)
-    parts = list(p.frames(b'{"FSPVersion":"6.1.56"}', 8))
-    assert len(parts) >= 3
+async def test_bluez_echo_completes_a_command_reply_before_its_read_returns() -> None:
+    """The late read result must not reach the next command's reply."""
+    target = Processor(model="activebreeze_small")
+    await target.bed.start_notify()
+    receive = target.receivers[p.CONTROL_UUID]
+    parts: list[bytes] = []
+
+    def split_reply(char, data):
+        first, *rest = p.frames(bytes(data[2:]), 40)
+        parts.extend(rest)
+        receive(char, bytearray(first))
 
     async def read(char):
-        if char.uuid == p.HELLO_UUID:
-            frame = parts.pop(0)
-            if len(parts) == 1 and (receive := target.receivers.get(char.uuid)):
-                # The middle frame arrives by notification; the read returns the last.
-                receive(char, bytearray(frame))
-                return parts.pop(0)
-            return frame
-        return b"1.0"
+        frame = parts.pop(0)
+        receive(char, bytearray(frame))
+        for _ in range(5):
+            await asyncio.sleep(0)
+        return frame
 
+    target.receivers[p.CONTROL_UUID] = split_reply
     target.client.read_gatt_char.side_effect = read
-    await target.bed.start_notify()
-    assert not parts
+    for level in (1, 3):
+        await target.bed.async_execute_sleeptracker_request(
+            p.Request("climate", fan_side="left", level=level, heating=False, constant=False)
+        )
+        assert not parts
+    target.client.disconnect.assert_not_awaited()
+    assert target.bed.protocol_diagnostics["session_ready"] is True
     await target.bed.stop_notify()
 
 
