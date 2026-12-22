@@ -1,6 +1,6 @@
 # Langjue and Rondure beds
 
-**Status:** Not yet tested
+**Status:** Partly tested (Rt02 Rotobed with Comfort Smart Bed: presets work; the rest needs confirming)
 
 **Credit:** Reverse engineering by [kristofferR](https://github.com/kristofferR/ha-adjustable-bed)
 
@@ -23,7 +23,7 @@ The [Luna Okin route](luna.md) uses this codec with its own startup, movement fr
 
 | Feature | Supported |
 |---------|-----------|
-| Motor control | Head and foot plus the additional movements listed for your layout |
+| Motor control | Head and foot plus the additional movements listed for your layout. Several motors can move at once |
 | Position feedback | No angle or position reports |
 | Position presets | Flat, Relax to Sleep, Zero G, Reading, Anti-Snoring, Stretch, Backrest |
 | Memory presets | Three recall and save slots |
@@ -108,6 +108,11 @@ layout. A separate side can still be controlled on its own.
 <!-- /generated -->
 
 Unused ports stay neutral. The receiver's motor count sets the frame width.
+
+On the Rt02 Rotobed, Head moves the backrest and Foot moves the leg section.
+Stand tilts the seat up toward a standing position and lowers it back. Lift
+raises or lowers the whole deck. Rotate swings the seat sideways out of the
+bed and back in. Cover open and close use the app's up and down directions.
 
 ## Commands
 
@@ -261,10 +266,22 @@ On connection, the controller enables notifications, then sends the handshake.
 The version, release-date and light queries advance in response to the previous
 reply. A missing reply ends that sequence.
 
-Directional movement is serialized. Releasing the control, cancelling a move
-or reaching its time limit ends the refreshes and attempts one all-neutral STOP
-on the same connection. A completed preset tap sends a single frame. Physical
-STOP delivery and firmware behavior after a link loss remain unverified.
+Releasing the control, cancelling a move or reaching its time limit ends the
+refreshes and attempts one all-neutral STOP on the same connection. A completed
+preset tap sends a single frame. Physical STOP delivery and firmware behavior
+after a link loss remain unverified.
+
+### Moving several motors
+
+All three apps keep one direction per motor in a shared vector. A second press
+adds its motor to the frame, so both move at once. Cover presses, timed moves
+and holds on the dashboard card do the same. On a combined bed, each side moves
+one motor at a time.
+
+The frame can only stop every motor together. Letting go of a held control or
+pressing Stop on any motor therefore stops them all, as in the apps. When a
+press or timed move runs out, Home Assistant sends the all-neutral frame and
+then starts the motors that still have time left again.
 
 ## Notes
 
@@ -451,16 +468,10 @@ name. Set up the receivers separately if the other layout is unknown or differs.
 
 #### Controls
 
-On the Rt02 Rotobed, Head moves the backrest and Foot moves the leg section.
-Stand tilts the seat up toward a standing position and lowers it back. Lift
-raises or lowers the whole deck. Rotate swings the seat sideways out of the
-bed and back in. Cover open and close use the app's up and down directions.
-
 Each manual direction changes its own motor port. The bed reports the number
 of ports on connection, with two used when the report is zero. Movement
-starts after startup and uses only ports inside that count. Overlapping
-timed moves on one receiver share one full vector. Releasing any direction
-sends one neutral vector for the whole receiver, including unused ports.
+starts after startup and uses only ports inside that count. Motors
+[move together](#moving-several-motors) as in the other two apps.
 
 This profile uses marker `AA`. Byte 2 is `01` for manual motion and STOP, or
 `00` otherwise. Byte 5 is the argument, which is the vector width for motion.

@@ -80,6 +80,7 @@ from .const import (
     BED_TYPE_SOMOS,
     BED_TYPE_STARCODE_ABM5_4,
     BED_TYPE_SUTA_KING_KOIL,
+    BED_TYPE_SWISS_SENSE,
     BED_TYPE_TRUEMOTION,
     BED_TYPE_VIBRA_SONIC,
     BED_TYPE_VIBRASONIC,
@@ -350,6 +351,9 @@ def recommend_profile(
     detected = detect_bed_type_detailed(info)
     if bed_type == BED_TYPE_VIBRA_SONIC and detected.bed_type == BED_TYPE_VIBRASONIC:
         # The same mattress can be explicitly selected in Beyond Sleep.
+        return None
+    if bed_type == BED_TYPE_SWISS_SENSE and detected.bed_type == BED_TYPE_OCTO:
+        # The Star2 receiver these apps drive is detected as Octo.
         return None
     if bed_type in _APP_HINTS and bed_type in (detected.ambiguous_types or ()):
         return None  # The user's explicit companion app resolves this shared identity.

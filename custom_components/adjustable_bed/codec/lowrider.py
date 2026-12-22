@@ -1,4 +1,8 @@
-"""LowRider's five binary octets: AB, two constants, one action, BA."""
+"""The LowRider key frame: AB, two constants, one action, BA.
+
+``Key`` names LowRider's own actions. Other apps send the same frame with their
+own names for the codes, which their profiles hold.
+"""
 
 from enum import IntEnum
 from typing import Final
@@ -24,5 +28,5 @@ class Key(IntEnum):
     RELEASE = 0xC2
 
 
-def frame(key: Key) -> bytes:
+def frame(key: int) -> bytes:
     return bytes((0xAB, 1, 1, key, 0xBA))

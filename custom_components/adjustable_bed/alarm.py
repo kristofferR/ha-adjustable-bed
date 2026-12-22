@@ -57,6 +57,7 @@ WAKE_ACTIONS: Final = (
     "light",
     "heat",
     "sleep_aid",
+    "sleep",
     "deep_sleep",
     "get_up",
     "wake_up",

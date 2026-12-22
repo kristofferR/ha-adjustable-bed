@@ -97,12 +97,14 @@ from .const import (
     BED_TYPE_SLEEPTIME,
     BED_TYPE_SLEEPTONE,
     BED_TYPE_SLEEPYS_BOX25,
+    BED_TYPE_SMART_BED_LEA,
     BED_TYPE_SOFTIDE_335,
     BED_TYPE_SOLACE,
     BED_TYPE_SOMOS,
     BED_TYPE_STAR_ELEVATE,
     BED_TYPE_STAREEP,
     BED_TYPE_SVANE,
+    BED_TYPE_VITAPUR_RISEPRO,
     BED_TYPE_XPBASE,
     BED_TYPE_YAMADA,
     BED_TYPE_ZINUS,
@@ -167,7 +169,13 @@ from .profiles.harlequin import CHOICES as HARLEQUIN_VARIANTS
 from .profiles.heka import CHOICES as HEKA_VARIANTS
 from .profiles.hush import HUSH_BASE_VARIANTS
 from .profiles.instant_comfort import ROUTES as INSTANT_COMFORT_ROUTES
-from .profiles.jiecang import AVANTI_MODELS, DUROFLEX_LAYOUT_CHOICES, NEOMOTION
+from .profiles.jiecang import (
+    AVANTI_MODELS,
+    DUROFLEX_LAYOUT_CHOICES,
+    LEA_MODELS,
+    NEOMOTION,
+    VITAPUR_LAYOUT_CHOICES,
+)
 from .profiles.junasleep import CHOICES as JUNASLEEP_CHOICES
 from .profiles.kingkoil import CHOICES as KINGKOIL_CHOICES
 from .profiles.konfurt import CHOICES as KONFURT_CHOICES
@@ -333,6 +341,8 @@ VARIANTS_BY_BED_TYPE: dict[str, dict[str, str]] = {
     BED_TYPE_MPE_V2: MPE_MODELS,
     BED_TYPE_DUROFLEX_WAVE: DUROFLEX_LAYOUT_CHOICES,
     BED_TYPE_AVANTI_MOTION: {key: model.label for key, model in AVANTI_MODELS.items()},
+    BED_TYPE_VITAPUR_RISEPRO: {**VITAPUR_LAYOUT_CHOICES},
+    BED_TYPE_SMART_BED_LEA: {key: model.label for key, model in LEA_MODELS.items()},
     BED_TYPE_NEOMOTION: {
         key: "Legacy split with divided four-motor settings"
         if key == "split_after_bilateral" else JIECANG_APP_LAYOUTS[key]

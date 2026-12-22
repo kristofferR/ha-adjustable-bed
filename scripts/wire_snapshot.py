@@ -818,6 +818,7 @@ def plan_commands(
         # Stop between refresh ticks, during each profile's bounded tap.
         after_s = {
             "easy_rest": 0.15, "gardaflex": 0.05, "hugel": 0.35, "mattress1st": 0.05,
+            "kingtronic": 0.7,  # Its press waits up to 500 ms after the last frame.
             "mlily_classic": 0.1, "okimattmotion": 0.35, "sherwood": 0.05, "smartrest": 0.05, "titan_enso": 0.05,
             "zinus": 0.05,
         }.get(bed_type, STOP_AFTER_S)

@@ -570,3 +570,174 @@ AVANTI_VECTORS = (
 FROZEN_FRAMES["avanti_motion"] = frozenset(
     literal for _, _, literal in AVANTI_VECTORS if literal.startswith("f1f1") and literal.endswith("7e")
 )
+
+# Vitapur RisePro 1.0.1: every frame vector of the frozen report, by its report id.
+VITAPUR_VECTORS: dict[str, str] = {
+    "OLD-01": "f1f1010101037e",  # head up
+    "OLD-02": "f1f1020101047e",  # head down
+    "OLD-03": "f1f1030101057e",  # foot up
+    "OLD-04": "f1f1040101067e",  # foot down
+    "OLD-05": "f1f1050101077e",  # both up (hidden button)
+    "OLD-06": "f1f1060101087e",  # both down (hidden button)
+    "OLD-19": "f1f11901011b7e",  # neck / hi-low up
+    "OLD-1A": "f1f11a01011c7e",  # neck / hi-low down
+    "OLD-1B": "f1f11b01011d7e",  # lumbar up
+    "OLD-1C": "f1f11c01011e7e",  # lumbar down
+    "OLD-20": "f1f1200101227e",  # right head up
+    "OLD-21": "f1f1210101237e",  # right head down
+    "OLD-23": "f1f1230101257e",  # both heads up
+    "OLD-24": "f1f1240101267e",  # both heads down
+    "OLD-07": "f1f1070101097e",  # zero gravity
+    "OLD-08": "f1f10801010a7e",  # flat
+    "OLD-09": "f1f10901010b7e",  # anti snore
+    "OLD-28": "f1f1280200002a7e",  # yoga
+    "ANY-0A": "f1f10a0200000c7e",  # save memory 1
+    "ANY-0B": "f1f10b0200000d7e",  # recall memory 1
+    "ANY-0C": "f1f10c0200000e7e",  # save memory 2
+    "ANY-0D": "f1f10d0200000f7e",  # recall memory 2
+    "ANY-0F": "f1f10f020000117e",  # light toggle
+    "ANY-29": "f1f1290200002b7e",  # person-icon toggle
+    "ANY-4E0": "f1f14e004e7e",  # release
+    "OLD-11": "f1f11101081a7e",  # massage stop
+    "OLD-16": "f1f116010a217e",  # massage mode
+    "OLD-12-0": "f1f1120208001c7e",  # massage back/left level 0
+    "OLD-12-2": "f1f1120208021e7e",  # massage back/left level 2
+    "OLD-12-3": "f1f1120208031f7e",  # massage back/left level 3
+    "OLD-12-4": "f1f112020804207e",  # massage back/left level 4
+    "OLD-14-0": "f1f1140208001e7e",  # massage leg level 0
+    "OLD-14-2": "f1f114020802207e",  # massage leg level 2
+    "OLD-14-3": "f1f114020803217e",  # massage leg level 3
+    "OLD-14-4": "f1f114020804227e",  # massage leg level 4
+    "OLD-22-0": "f1f1220208002c7e",  # massage right level 0
+    "OLD-22-2": "f1f1220208022e7e",  # massage right level 2
+    "OLD-22-3": "f1f1220208032f7e",  # massage right level 3
+    "OLD-22-4": "f1f122020804307e",  # massage right level 4
+    "Q-software": "f1f100024000427e",  # query software config
+    "Q-light": "f1f100020100037e",  # query light status
+    "Q-actuator": "f1f1000150517e",  # query actuator status
+    "Q-hardware": "f1f1000140417e",  # query hardware config
+    "Q-vibration": "f1f1000108097e",  # query vibration intensity
+    "Q-alarm": "f1f1000110117e",  # query alarm config
+    "NEW-01": "f1f101020000037e",  # left head up
+    "NEW-02": "f1f102020000047e",  # left head down
+    "NEW-03": "f1f103020000057e",  # left foot up
+    "NEW-04": "f1f104020000067e",  # left foot down
+    "NEW-07": "f1f107020000097e",  # zero gravity
+    "NEW-08": "f1f1080200000a7e",  # flat
+    "NEW-09": "f1f1090200000b7e",  # anti snore
+    "NEW-0B": "f1f10b0200000d7e",  # memory 1
+    "NEW-0D": "f1f10d0200000f7e",  # memory 2
+    "NEW-0F": "f1f10f020000117e",  # light toggle
+    "NEW-11": "f1f111020000137e",  # massage stop
+    "NEW-16": "f1f116020000187e",  # massage mode
+    "NEW-20": "f1f120020000227e",  # right head up
+    "NEW-21": "f1f121020000237e",  # right head down
+    "NEW-23": "f1f123020000257e",  # both heads up
+    "NEW-24": "f1f124020000267e",  # both heads down
+    "NEW-28": "f1f1280200002a7e",  # yoga
+    "NEW-2A": "f1f12a0200002c7e",  # right foot up = SLEEP
+    "NEW-2B": "f1f12b0200002d7e",  # right foot down = WAKE UP
+    "NEW-2C": "f1f12c0200002e7e",  # both feet up
+    "NEW-2D": "f1f12d0200002f7e",  # both feet down
+    "NEW-4E": "f1f14e020000507e",  # touch release
+    "NEW-12-0": "f1f112020000147e",  # massage left level 0
+    "NEW-12-2": "f1f112020002167e",  # massage left level 2
+    "NEW-12-3": "f1f112020003177e",  # massage left level 3
+    "NEW-12-4": "f1f112020004187e",  # massage left level 4
+    "NEW-22-0": "f1f122020000247e",  # massage right level 0
+    "NEW-22-2": "f1f122020002267e",  # massage right level 2
+    "NEW-22-3": "f1f122020003277e",  # massage right level 3
+    "NEW-22-4": "f1f122020004287e",  # massage right level 4
+    "LIGHT-1": "f1f15207ffffff64000001bb7e",  # light button after connect: white, 100, no timer, on
+    "LIGHT-2": "f1f152070000ff32025801e57e",  # red, 50, slider 6 = 600 s, on
+    "LIGHT-3": "f1f15207ff000000070800677e",  # off, blue, 0, slider 10 = 1800 s
+    "TIME-1": "f1f15007380c1602150509d67e",  # 2026-12-22 (Tue) 21:05:09
+    "ALARM-1": "f1f151080100000700020101657e",  # defaults: on, once, 07:00, ZG, massage 1/1
+    "ALARM-2": "f1f1510800013e061e080003c77e",  # off, Mon-Fri, 06:30, wake up, 0/3
+    "ALARM-3": "f1f151080101fe173b030300b17e",  # on, every day, 23:59, memory 1, 3/0
+    "NAME-1": "01fc070442656431",  # rename Bed1 on FE63
+    "NAME-2": "01fc07104142434445464748494a4b4c4d4e4f50",  # rename 16 chars on FE63
+    "NAME-3": "42656431",  # rename Bed1 on FF06
+}
+# Synthetic bed replies laid out from the app's parser.
+VITAPUR_REPORTS: tuple[str, ...] = (
+    "f2f20f030000000f7e",
+    "f2f20e020600167e",
+    "f2f20e022000307e",
+    "f2f20e02e000f07e",
+    "f2f20e020700177e",
+    "f2f250010000517e",
+    "f2f206050200030040507e",
+    "f2f2050500000000000a7e",
+    "f2f252073060c032025801767e",
+    "f2f2510801013e061e080003c87e",
+    "f2f253010000547e",
+    "f2f253010100557e",
+)
+FROZEN_FRAMES["vitapur_risepro"] = frozenset(
+    frame for key, frame in VITAPUR_VECTORS.items() if not key.startswith("NAME")
+)
+
+
+# Smart Bed LEA 1.2: every live frame of the frozen report.
+LEA_VECTORS: dict[str, str] = {
+    "status_query": "f1f10000007e",
+    "actuator_status_query": "f1f1000101027e",
+    "massage_timer_query": "f1f1000102037e",
+    "massage_strength_query": "f1f1000108097e",
+    "back_up": "f1f1010101037e",
+    "back_down": "f1f1020101047e",
+    "foot_up": "f1f1030101057e",
+    "foot_down": "f1f1040101067e",
+    "back_and_foot_up": "f1f1050101077e",
+    "back_and_foot_down": "f1f1060101087e",
+    "zero_gravity": "f1f1070101097e",
+    "flat": "f1f10801010a7e",
+    "anti_snore": "f1f10901010b7e",
+    "save_memory_a": "f1f10a01010c7e",
+    "recall_memory_a": "f1f10b01010d7e",
+    "save_memory_b": "f1f10c01010e7e",
+    "recall_memory_b": "f1f10d01010f7e",
+    "save_memory_c": "f1f1170101197e",
+    "recall_memory_c": "f1f11801011a7e",
+    "light_toggle": "f1f10f0101117e",
+    "massage_timer_step": "f1f10e000e7e",
+    "massage_start": "f1f1100108197e",
+    "massage_stop": "f1f11101081a7e",
+    "massage_mode_step": "f1f116010a217e",
+    "head_massage_strength_0": "f1f1120208001c7e",
+    "head_massage_strength_1": "f1f1120208011d7e",
+    "head_massage_strength_2": "f1f1120208021e7e",
+    "head_massage_strength_3": "f1f1120208031f7e",
+    "head_massage_strength_4": "f1f112020804207e",
+    "head_massage_strength_5": "f1f112020805217e",
+    "head_massage_strength_6": "f1f112020806227e",
+    "head_massage_strength_7": "f1f112020807237e",
+    "foot_massage_strength_0": "f1f1140208001e7e",
+    "foot_massage_strength_1": "f1f1140208011f7e",
+    "foot_massage_strength_2": "f1f114020802207e",
+    "foot_massage_strength_3": "f1f114020803217e",
+    "foot_massage_strength_4": "f1f114020804227e",
+    "foot_massage_strength_5": "f1f114020805237e",
+    "foot_massage_strength_6": "f1f114020806247e",
+    "foot_massage_strength_7": "f1f114020807257e",
+}
+# Constants the app holds but never sends, and the desk commands it cannot reach.
+LEA_DEAD_FRAMES: frozenset[str] = frozenset({
+    "f1f100010b0c7e",  # Actuator+timer+vibration query, no reference
+    "f1f1160101187e",  # resetCmd, no reference
+    "f1f112020808247e",  # Head strength 8, slider max is 7
+    "f1f112020809257e",  # Head strength 9, slider max is 7
+    "f1f11202080a267e",  # Head strength 10, slider max is 7
+    "f1f114020808267e",  # Foot strength 8, slider max is 7
+    "f1f114020809277e",  # Foot strength 9, slider max is 7
+    "f1f11402080a287e",  # Foot strength 10, slider max is 7
+    "f1f10800087e",  # Desk password query
+    "f1f10100017e",  # Desk up
+    "f1f10200027e",  # Desk down
+    "f1f10a000a7e",  # Desk stop
+    "f1f10400047e",  # Store sit position
+    "f1f10300037e",  # Store stand position
+    "f1f10700077e",  # Desk query
+})
+FROZEN_FRAMES["smart_bed_lea"] = frozenset(LEA_VECTORS.values())

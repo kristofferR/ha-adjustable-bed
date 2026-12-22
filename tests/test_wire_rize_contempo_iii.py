@@ -1,4 +1,4 @@
-"""Frozen iFlex P1 literals, session order, and release across four apps."""
+"""Frozen iFlex P1 literals, session order, and release across five apps."""
 
 from collections import defaultdict
 from unittest.mock import Mock
@@ -13,22 +13,27 @@ _TEARDOWN = "5a0d00a5"
 _STOP = "5a010310300fa5"
 _FOOT_DOWN = "5a0103103003a5"
 
-# Contempo P1-01–P1-35, Clarity E09/E11, Jerome E08/E10, Power Bob P1-01–P1-36.
+# Contempo P1-01–P1-35, Clarity E09/E11, Jerome E08/E10, Power Bob P1-01–P1-36,
+# iFit Transformer E1.
 _ROUTES = (
-    pytest.param("rize_contempo_iii", "head", True, "4062 4063", 33, "3066", id="contempo"),
-    pytest.param("rize_clarity_ii", "back", False, "3066 3067", 29, "3006", id="clarity"),
-    pytest.param("jerome_c3", "head", True, "4062 4063", 34, "3073", id="jerome"),
+    pytest.param("rize_contempo_iii", "head", ("lumbar", "06", "07"), "4062 4063", 33, "3066", id="contempo"),
+    pytest.param("rize_clarity_ii", "back", None, "3066 3067", 29, "3006", id="clarity"),
+    pytest.param("jerome_c3", "head", ("lumbar", "06", "07"), "4062 4063", 34, "3073", id="jerome"),
     pytest.param(
-        "power_bob_ultra", "head", False, "3066 3067 3068 3069", 33, "3018", id="power-bob"
+        "power_bob_ultra", "head", None, "3066 3067 3068 3069", 33, "3018", id="power-bob"
+    ),
+    pytest.param(
+        "ifit_transformer", "head", ("legs", "04", "05"), "3066 3067 3068 3069", 40, "3006",
+        id="ifit-transformer",
     ),
 )
 
 
-@pytest.mark.parametrize("route,_back,_lumbar,massage,_literal_count,invalid", _ROUTES)
+@pytest.mark.parametrize("route,_back,_third,massage,_literal_count,invalid", _ROUTES)
 def test_receiver_rejects_wrong_route_bytes_and_early_refresh(
     route: str,
     _back: str,
-    _lumbar: bool,
+    _third: tuple[str, str, str] | None,
     massage: str,
     _literal_count: int,
     invalid: str,
@@ -64,12 +69,12 @@ def test_receiver_rejects_wrong_route_bytes_and_early_refresh(
 
 
 @pytest.mark.parametrize("instant", [0, 1])
-@pytest.mark.parametrize("route,back,lumbar,massage,literal_count,_invalid", _ROUTES)
+@pytest.mark.parametrize("route,back,third,massage,literal_count,_invalid", _ROUTES)
 def test_capture_lift_massage_and_release(
     instant: int,
     route: str,
     back: str,
-    lumbar: bool,
+    third: tuple[str, str, str] | None,
     massage: str,
     literal_count: int,
     _invalid: str,
@@ -108,7 +113,7 @@ def test_capture_lift_massage_and_release(
     assert writes["button:release_held_control"] == []
     assert writes["stop_all"] == [(0, _STOP)]
     for motor, up, down in [(back, "00", "01"), ("feet", "02", "03")] + (
-        [("lumbar", "06", "07")] if lumbar else []
+        [third] if third else []
     ):
         axis = "head" if motor == back else motor
         for direction, action, opcode in (("up", "open", up), ("down", "close", down)):
@@ -125,7 +130,7 @@ def test_capture_lift_massage_and_release(
             ]
 
     massage_holds = ["up", "down"]
-    if route == "power_bob_ultra":
+    if route in ("power_bob_ultra", "ifit_transformer"):
         massage_holds = ["head_up", "head_down", "foot_up", "foot_down"]
     for control, key in zip(massage_holds, massage.split(), strict=True):
         name = f"massage_{control}_held"

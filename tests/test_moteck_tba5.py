@@ -57,6 +57,7 @@ from custom_components.adjustable_bed.detection import detect_bed_type_detailed
 from custom_components.adjustable_bed.errors import BedNotConnectedError
 from custom_components.adjustable_bed.profiles import moteck_tba5 as app
 from custom_components.adjustable_bed.setup_questions import setup_profile_for
+from tests.form_helpers import finish_new_bed, select_options, suggested
 from tests.hold_lease_wire import virtual_clock
 
 ADDRESS = "AA:BB:CC:DD:EE:FF"
@@ -66,7 +67,8 @@ PROXY_SOURCE = "12:34:56:78:90:AB"
 DEVICE_PATH = "/org/bluez/hci0/dev_AA_BB_CC_DD_EE_FF"
 REPLY = bytes.fromhex("B1 07 00 02 11 22 33 44 55 B9")  # H01a
 REQUEST = bytes.fromhex("B0 02 01 01 B4")  # N01a
-REJECTED = ("B0 02 01 01 B5", "B0 02 01 01", "B0 02 01 01 B4 00")  # N01b–N01d
+# N01b–N01d and SIGMA BK V13.
+REJECTED = ("B0 02 01 01 B5", "B0 02 01 01", "B0 02 01 01 B4 00", "B1 01 00 B2")
 BACK_UP = bytes.fromhex("B0 05 10 00 C0 01 00 86")
 
 
@@ -229,6 +231,9 @@ async def test_exact_endpoint_write_mode_and_identity(hass, local_route, propert
     ]
     assert ctrl._format_command_trace_payload(REPLY) == {"redacted": True, "length": 10}
     assert runtime.adapter_response("02:80:FF:00:A5:7F") == bytes.fromhex("B1 07 00 02 80 FF 00 A5 7F 5D")
+    # SIGMA BK V08 and V09.
+    assert runtime.adapter_response("00:11:22:33:44:55") == bytes.fromhex("B1 07 00 00 11 22 33 44 55 B7")
+    assert runtime.adapter_response("AA:BB:CC:DD:EE:FF") == bytes.fromhex("B1 07 00 AA BB CC DD EE FF B3")
 
 
 async def test_lookalike_endpoints_and_rejected_packets_cannot_start(hass, local_route):
@@ -365,8 +370,62 @@ async def test_pending_refresh_is_not_redirected_when_connection_changes(hass, l
     assert frames(replacement) == []
 
 
+@pytest.mark.parametrize(
+    ("count", "vectors"),
+    [
+        (1, {"back_up": "B0 05 10 00 C0 01 00 86", "back_down": "B0 05 10 00 C0 02 00 87"}),
+        (
+            2,
+            {
+                "back_up": "B0 05 10 00 C0 01 00 86", "back_down": "B0 05 10 00 C0 02 00 87",
+                "legs_up": "B0 05 10 00 C0 04 00 89", "legs_down": "B0 05 10 00 C0 08 00 8D",
+            },
+        ),
+    ],
+)
+async def test_sigma_bk_setup_reaches_its_frozen_buttons(hass, local_route, count, vectors):
+    """SIGMA BK 1.0.1: any address, a motor choice, then buttons after the exchange (V01-V06, V24)."""
+    flow = config_flow.AdjustableBedConfigFlow()
+    flow.hass = hass
+    flow.context = {}
+    flow._finish_with_verify = AsyncMock()
+    choices = select_options(await flow.async_step_select_app(), CONF_BED_TYPE)
+    (choice,) = (label for label in choices.values() if "SIGMA BK" in label)
+    await flow.async_step_select_app({CONF_BED_TYPE: choice})
+    result = await flow.async_step_manual_entry({CONF_ADDRESS: ADDRESS})
+    assert result["step_id"] == "profile_questions"
+    assert suggested(result, CONF_MOTOR_COUNT) == 2
+    await finish_new_bed(
+        flow, await flow.async_step_profile_questions({CONF_MOTOR_COUNT: count})
+    )
+    saved = flow._finish_with_verify.await_args.args[0]
+    assert (saved[CONF_BED_TYPE], saved[CONF_MOTOR_COUNT]) == (BED_TYPE_MOTECK_TBA5, count)
+    unverified = await flow._async_create_selected_app_entry(title="Bed", data=saved)
+    assert unverified["reason"] == "moteck_adapter_verification_required"
+
+    client = receiver()
+    ctrl, _ = controller(hass, client, saved[CONF_MOTOR_COUNT])
+    assert set(ctrl.held_control_options) == set(vectors)
+    with pytest.raises(BedNotConnectedError):
+        await ctrl.hold_control("back_up", 200)
+    assert frames(client) == []
+    await ctrl.start_notify()
+    for control, literal in vectors.items():
+        sent = len(frames(client))
+        with virtual_clock():
+            await ctrl.hold_control(control, 200)
+        assert frames(client)[sent:] == [bytes.fromhex(literal)] * 3
+
+
+@pytest.mark.parametrize("name", ["tba5sb", "TBA5", "TBA-M1", ""])  # SIGMA BK V18-V21
+def test_names_the_app_does_not_list_are_no_hint(name):
+    info = SimpleNamespace(name=name, address=ADDRESS, service_uuids=[app.SERVICE], manufacturer_data={})
+    match = detect_bed_type_detailed(info)
+    assert BED_TYPE_MOTECK_TBA5 not in {match.bed_type, *(match.ambiguous_types or [])}
+
+
 def test_tba_names_supply_app_choices_only():
-    for name in ("TBA3-123", "TBA5SB123"):
+    for name in ("TBA3", "TBA3-123", "TBA5SB", "TBA5SB-01", "TBA5SB123"):
         info = SimpleNamespace(name=name, address=ADDRESS, service_uuids=[app.SERVICE], manufacturer_data={})
         match = detect_bed_type_detailed(info)
         assert BED_TYPE_MOTECK_TBA5 in {match.bed_type, *(match.ambiguous_types or [])}

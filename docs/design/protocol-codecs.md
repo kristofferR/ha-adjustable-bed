@@ -64,6 +64,14 @@ The mattress pump shares service and characteristic roles with Personal
 Comfort RA, but the RA three-byte target cannot reproduce its one-byte
 pressure or stop writes. These belong to `codec/myisense.py`.
 
+All 22 AHB MyBed 1.0.1 base frames, including the eight the app never sends,
+reproduce with the same little-endian Keeson encoder. Its 200 ms refresh, missing
+release frame and 16-byte status make it a [profile of its own](../beds/keeson.md#ahb-mybed-base).
+The [mattress pump](../beds/ahb-mybed.md) needs `codec/ahb_mybed.py`. It writes
+`SLb020` or `SR9` and a line feed. PV20 pumps with similar Bluetooth names use
+`C>SETP>` lines, and CHEERS sends unterminated `AT` commands. Neither builds
+the [pump vectors](../../tests/ahb_mybed_vectors.py) or reads their reports.
+
 [Neuma By Duroflex](../beds/neuma.md) uses `codec/neuma.py`. The Jiecang
 frame used by Duroflex Wave adds a header and checksum to every opcode.
 A myisense pump sends a pressure value to a side-specific characteristic.
@@ -71,6 +79,17 @@ Neuma packs the chamber and level into a single opcode on one characteristic,
 then queries an unsigned byte on a second service. A raw byte writer can
 serialize a precomputed opcode, but neither the pressure encoder nor the
 status decoder matches the [Neuma vectors](../../tests/neuma_vectors.py).
+
+Spirit Adaptix and Swiss Sense send seven keys in the frame the Octo Star2
+controller wrote as literals. Six of them equal its motor frames, so both now
+build through `codec/octo_star2.py`, and the seventh is the light key. The OCTO
+P1 packet escapes its payload and has other delimiters. The two apps share one
+profile because their frames, names, session and timing match. Star2 keeps its
+own field-tested tap timing.
+
+芝华仕智能床Z系 (CHEERS Z series) needs no codec. All 26 of its literals reproduce
+through `codec/motomotion.py`'s binary command with a zero parameter. The
+[profile](../beds/motomotion.md#cheers-z-series) holds the five remotes.
 
 ## Codec families
 
@@ -93,6 +112,7 @@ docstring names its routes and their evidence.
 | Malouf (O2 Okin-like Malouf frames) | `codec/malouf.py` | `profiles/malouf.py` | [Malouf](../beds/malouf.md) | `tests/malouf_vectors.py` |
 | HEKA | `codec/aidi.py`, `codec/heka.py`, `codec/heka_report.py` | `profiles/heka.py` | [HEKA](../beds/heka.md) | `tests/heka_vectors.py` |
 | HHC `$#` frames: MotoMotion (from `main`), MotoSleep and Power Bob | `codec/motomotion.py` | `profiles/motomotion.py`, `profiles/motosleep.py` | [HHC `$#` frames](../beds/motomotion.md) | `tests/motomotion_vectors.py` |
+| Octo Star2 `68`…`16` keys: Octo Remote Star2, Spirit Adaptix and Swiss Sense | `codec/octo_star2.py` | `profiles/swiss_sense.py` | [Octo Star2 receivers](../beds/octo-star2.md) | `tests/swiss_sense_vectors.py` |
 | BedJet PowerLayer `01` keys (from `main`) | `codec/bedjet_powerlayer.py` | `profiles/bedjet_powerlayer.py` | [BedJet PowerLayer](../beds/bedjet-powerlayer.md) | `tests/bedjet_powerlayer_vectors.py` |
 | Kaidi mesh: Rize Seat, Floyd Home and ISleep | `codec/kaidi.py` | `profiles/kaidi.py` | [Kaidi](../beds/kaidi.md) | `tests/kaidi_vectors.py` |
 | JMC400: Jensen Adjustable Sleep and Svane Remote | `codec/jmc.py` | `profiles/jmc.py` | [JMC400](../beds/jmc.md) | `tests/jmc_vectors.py` |
@@ -104,8 +124,10 @@ Each family's guide lists the bed types it backs.
 Rest Assist uses Langjue P1's payload sum, opcode and argument fields with an
 `AA` marker. It places motion width in the argument field and uses the same
 codec's vector builder. The catalog preserves motor ports across all three
-apps, including the unused ports in two layouts. Rest Assist can combine held
-directions in one frame. Releasing either direction clears the whole vector.
+apps, including the unused ports in two layouts. All three combine directions
+in one frame, and releasing any of them clears the whole vector. A press or
+timed move that only runs out is no release by the user: the controller sends
+the cleared vector and then presses the motors that still have time left again.
 
 `codec/okin_ore.py` builds the Okin ORE `A5 5A` frame for the `okin_ore`
 controller and the BOX1220 routes of Sleepy's Elite and AdjustableM5X4. No app
@@ -167,6 +189,21 @@ use Okin N-frame, whose header and trailer cannot encode these literals.
 No existing encoder produced the [LowRider vectors](../../tests/lowrider_vectors.py).
 The new codec owns this envelope. Its profile pairs each press with its release
 and carries the local Flat timers and massage levels.
+
+[iFLEX Remote](../beds/lowrider.md#iflex-remote) and
+[Power Bob Plus](../beds/lowrider.md#power-bob-plus) send the same envelope, so
+both are profiles on this codec: it reproduces all of their
+[frozen sequences](../../tests/key_remote_vectors.py). Which action bytes an app
+uses, what it calls them, how it releases them and how long it waits between
+frames is profile data. LowRider's Flat timers and massage levels stay its own.
+
+## iFit Transformer
+
+iFit Transformer 1.0 (4) reproduces all 40 of its command arrays through
+`codec/okin_5a.py`. It opens, repeats and closes a session as the other iFlex
+apps do, so it is a profile on their shared controller. iFit's keys are the
+same, but its refresh times, save gesture and light timing are not. See
+[iFit Transformer](../beds/okin-5a.md#ifit-transformer).
 
 ## Snore Monitor BED records
 
@@ -648,7 +685,8 @@ uses this codec. Its 277 vectors cover the empty XOR payload, the two
 big-endian light fields and every lift and massage target. Both apps use the
 same Remote controller. The Serta profile has unitless targets, applies the
 timer after every brightness change and runs the bed stages of a wake-up
-sequence on demand.
+sequence on demand. America's Sleep Specialists 1.3 has the same app code under
+another brand, so it is a second name on the Serta setup choice.
 
 ORE Ultramatic 1.0.5 selects the existing Keeson codec only after
 all 81 frozen transmit literals reproduce through its production encoders.
@@ -1035,6 +1073,11 @@ independent layout fixture matches every key and empty cell in the Caresse
 tables. The two apps share the keyboard and memory workflows. Each keeps
 its own counter, stored positions and control names. [stawett Remote](../beds/limoss.md#stawett-remote)
 selects FFE1 directly and requests writes without response.
+
+PM Control 1.4 runs on the same profile. The codec reproduces its 51 vectors,
+and its 20 key tables, intervals, releases and queries equal stawett Remote's.
+Only six chair keys mean something else, so it is a third answer to that
+profile's bed or chair question instead of another bed type.
 
 ## INTEX Air Mattress Remote
 

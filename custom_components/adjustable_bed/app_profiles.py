@@ -51,6 +51,7 @@ from .const import (
     BED_TYPE_CHEERS_RELAX,
     BED_TYPE_CHEERS_SMART_BED,
     BED_TYPE_CHEERS_SMART_BUTLER,
+    BED_TYPE_CHEERS_Z_SERIES,
     BED_TYPE_CHERISH,
     BED_TYPE_COMFORT_BED,
     BED_TYPE_COMFORT_ENHANCEMENT3,
@@ -94,6 +95,7 @@ from .const import (
     BED_TYPE_ICTRL_B1,
     BED_TYPE_ICTRL_K1,
     BED_TYPE_ICTRL_X1,
+    BED_TYPE_IFIT_TRANSFORMER,
     BED_TYPE_ISLEEP,
     BED_TYPE_JALON,
     BED_TYPE_JALON_BED,
@@ -104,6 +106,7 @@ from .const import (
     BED_TYPE_JUNASLEEP,
     BED_TYPE_KAIDI,
     BED_TYPE_KEESON,
+    BED_TYPE_KINGTRONIC,
     BED_TYPE_KOMFYD,
     BED_TYPE_LANGJUE,
     BED_TYPE_LEGGETT_LP_LEGACY,
@@ -148,6 +151,7 @@ from .const import (
     BED_TYPE_ORTHO_FALCON_102,
     BED_TYPE_ORTHO_TITAN,
     BED_TYPE_ORTHO_TITAN_10,
+    BED_TYPE_POWER_BOB_PLUS,
     BED_TYPE_POWER_BOB_ULTRA,
     BED_TYPE_PURELY_SLEEP,
     BED_TYPE_QMS_TRIMIX,
@@ -184,6 +188,7 @@ from .const import (
     BED_TYPE_SLEEPTRACKER,
     BED_TYPE_SLEEPYS_ELITE_APP,
     BED_TYPE_SMART_BASE,
+    BED_TYPE_SMART_BED_LEA,
     BED_TYPE_SMART_LIFE_BASE,
     BED_TYPE_SOFTIDE_335,
     BED_TYPE_SOLACE,
@@ -195,6 +200,7 @@ from .const import (
     BED_TYPE_STAWETT_REMOTE,
     BED_TYPE_SUPERIOR_SLEEP,
     BED_TYPE_SVANE,
+    BED_TYPE_SWISS_SENSE,
     BED_TYPE_SYMPHONY,
     BED_TYPE_SYMPHONY_SLEEP,
     BED_TYPE_TEMPUR_CHINA,
@@ -204,6 +210,7 @@ from .const import (
     BED_TYPE_UMEC_TBA3,
     BED_TYPE_VIBRADORM_APP,
     BED_TYPE_VINDO,
+    BED_TYPE_VITAPUR_RISEPRO,
     BED_TYPE_VIVASLEEP,
     BED_TYPE_VMATBASIC,
     BED_TYPE_WELLNESS_RETREAT,
@@ -216,6 +223,7 @@ from .const import (
     CONF_HAS_LIGHT,
     CONF_HAS_MASSAGE,
     CONF_HASTENS_RECEIVER_ADDRESS,
+    CONF_IFIT_TRANSFORMER_RECEIVER,
     CONF_JEROME_C3_RECEIVER,
     CONF_JIECANG_APP_PROFILE,
     CONF_KAIDI_PRODUCT_ID,
@@ -327,7 +335,7 @@ _BY_BED_TYPE: Final[dict[str, SideProfile]] = {
     BED_TYPE_AMINACH_CONTROL: SideProfile("Aminach Control"),
     BED_TYPE_AEROFLEX: SideProfile("Aeroflex"),
     BED_TYPE_AEROFLEX_BED: SideProfile("Aeroflex Bed"),
-    BED_TYPE_MOTECK_TBA5: SideProfile("MOTECK TBA5"),
+    BED_TYPE_MOTECK_TBA5: SideProfile("MOTECK TBA5 / SIGMA BK"),
     BED_TYPE_MOTECK_TBA3: SideProfile("BLE Adapter (MOTECK)", _MOTECK_MOTOR_KEYS),
     BED_TYPE_UMEC_TBA3: SideProfile("UMEC BLE Adapter", _MOTECK_MOTOR_KEYS),
     "ifit": SideProfile("iFit"),
@@ -345,6 +353,9 @@ _BY_BED_TYPE: Final[dict[str, SideProfile]] = {
         "Rize Clarity II", frozenset({CONF_RIZE_CLARITY_II_RECEIVER}),
     ),
     BED_TYPE_JEROME_C3: SideProfile("Jerome's C3", frozenset({CONF_JEROME_C3_RECEIVER})),
+    BED_TYPE_IFIT_TRANSFORMER: SideProfile(
+        "iFit Transformer", frozenset({CONF_IFIT_TRANSFORMER_RECEIVER}),
+    ),
     "easyctrl": SideProfile("EasyCtrl"),
     BED_TYPE_HOMELINK: SideProfile("HomeLink"),
     BED_TYPE_CHEERS_SMART_BED: SideProfile("CHEERS Smart Bed", variant_owned=True),
@@ -397,6 +408,8 @@ _BY_BED_TYPE: Final[dict[str, SideProfile]] = {
     BED_TYPE_AI_MATTRESS: SideProfile("AI MATTRESS"),
     BED_TYPE_SENSAI: SideProfile("TSC SensAI Mattress"),
     BED_TYPE_LOWRIDER: SideProfile("LowRider"),
+    BED_TYPE_KINGTRONIC: SideProfile("iFLEX Remote"),
+    BED_TYPE_POWER_BOB_PLUS: SideProfile("Power Bob Plus"),
     BED_TYPE_LUNA: SideProfile("智眠Luna", variant_owned=True),
     BED_TYPE_HILDING_ANDERS: SideProfile("HILDING ANDERS app"),
     "sven": SideProfile("Sven & Son", frozenset({CONF_MOTOR_COUNT, CONF_HAS_MASSAGE}), variant_owned=True),
@@ -416,6 +429,9 @@ _BY_BED_TYPE: Final[dict[str, SideProfile]] = {
         variant_owned=True,
     ),
     BED_TYPE_CHEERS_SMART_BUTLER: SideProfile("CHEERS Smart Butler"),
+    BED_TYPE_CHEERS_Z_SERIES: SideProfile(
+        "CHEERS Z series (Z007 to Z009)", frozenset({CONF_MOTOR_COUNT, CONF_HAS_MASSAGE}),
+    ),
     BED_TYPE_SECRET_MOTIONBED: SideProfile("Secret Motion Bed"),
     BED_TYPE_ZINUS: SideProfile("Zinus智能", variant_owned=True),
     BED_TYPE_OKIN_REMOTE_BTS: SideProfile(
@@ -451,6 +467,7 @@ _BY_BED_TYPE: Final[dict[str, SideProfile]] = {
     "silksnow": SideProfile("Silk & Snow product", variant_owned=True),
     "luuna": SideProfile("Luuna + product", variant_owned=True),
     "myisense": SideProfile("myisense", variant_owned=True),
+    "ahb_mybed": SideProfile("AHB MyBed"),
     "air_pedic": SideProfile("Air-Pedic Adjustable Air Bed", variant_owned=True),
     "instant_comfort": SideProfile("Instant Comfort", variant_owned=True),
     "personal_comfort": SideProfile("Personal Comfort", variant_owned=True),
@@ -502,6 +519,12 @@ _BY_BED_TYPE: Final[dict[str, SideProfile]] = {
     ),
     BED_TYPE_NEOMOTION: SideProfile(
         "NeomotionF", frozenset({CONF_MOTOR_COUNT}), variant_owned=True
+    ),
+    BED_TYPE_VITAPUR_RISEPRO: SideProfile(
+        "Vitapur RisePro", frozenset({CONF_MOTOR_COUNT}), variant_owned=True
+    ),
+    BED_TYPE_SMART_BED_LEA: SideProfile(
+        "Smart Bed LEA", frozenset({CONF_MOTOR_COUNT, CONF_HAS_MASSAGE, CONF_HAS_LIGHT}), variant_owned=True
     ),
     BED_TYPE_DUROFLEX_WAVE: SideProfile(
         "Duroflex Wave", frozenset({CONF_MOTOR_COUNT}), variant_owned=True
@@ -572,7 +595,7 @@ _BY_BED_TYPE: Final[dict[str, SideProfile]] = {
     BED_TYPE_QMS_TRIMIX: SideProfile("Adjustable bed (QMS / Tri-mix)", variant_owned=True),
     BED_TYPE_BEDSENSE: SideProfile("BedSense", frozenset({CONF_BLE_DEVICE_NAME}), variant_owned=True),
     BED_TYPE_CARESSE_LIMOSS: SideProfile("Caresse (Limoss)"),
-    BED_TYPE_STAWETT_REMOTE: SideProfile("stawett Remote"),
+    BED_TYPE_STAWETT_REMOTE: SideProfile("stawett Remote and PM Control"),
     BED_TYPE_FSM_RELAX: SideProfile("FSM Relax"),
     BED_TYPE_LIMOSS_REMOTE: SideProfile("Limoss Remote"),
     BED_TYPE_BANVILLE: SideProfile("BANVILLE SMART CONTROL", variant_owned=True),
@@ -650,7 +673,7 @@ _BY_BED_TYPE: Final[dict[str, SideProfile]] = {
     # The model sets the motors and massage; the model and angle sensing are asked.
     BED_TYPE_REVERIE: SideProfile("Reverie", frozenset({CONF_MOTOR_COUNT, CONF_HAS_MASSAGE})),
     BED_TYPE_REVERIE_REMOTE: SideProfile("Reverie Remote"),
-    BED_TYPE_SERTA_MOTION_SIGNATURE: SideProfile("Serta Motion Signature"),
+    BED_TYPE_SERTA_MOTION_SIGNATURE: SideProfile("Serta Motion Signature and America's Sleep Specialists"),
     # The model sets the motors and massage; the model and angle sensing are asked.
     BED_TYPE_REVERIE_NIGHTSTAND: SideProfile("Reverie Nightstand", frozenset({CONF_MOTOR_COUNT, CONF_HAS_MASSAGE})),
     BED_TYPE_REVERIE_PAIRLINK: SideProfile(
@@ -668,6 +691,7 @@ _BY_BED_TYPE: Final[dict[str, SideProfile]] = {
         ),
     ),
     BED_TYPE_SVANE: SideProfile("Svane Remote", variant_owned=True),
+    BED_TYPE_SWISS_SENSE: SideProfile("Spirit Adaptix / Swiss Sense"),
 }
 _BY_VARIANT: Final[dict[tuple[str, str], SideProfile]] = {
     (BED_TYPE_RICHMAT_CLASSIC_APPS, "innova2"): SideProfile("Innova Control", variant_owned=True),

@@ -313,6 +313,50 @@ def doctor_sleep_cases() -> Iterator[Case]:
             )
 
 
+def vitapur_cases() -> Iterator[Case]:
+    """Vitapur RisePro 1.0.1: the controls each of its seven layouts shows, as report vector ids."""
+    from tests.jiecang_vectors import VITAPUR_VECTORS
+
+    heads, feet = ("01", "02"), ("03", "04")
+    moves = {
+        "standard_2": (*heads, *feet),
+        "standard_3_neck": ("19", "1A", *heads, *feet),
+        "standard_3_lumbar": (*heads, "1B", "1C", *feet),
+        "standard_3_hi_low": (*heads, *feet, "19", "1A"),
+        "standard_3_split_upper": (*heads, "20", "21", "23", "24", *feet),
+        "standard_4_legacy": ("19", "1A", *heads, "1B", "1C", *feet),
+        "standard_4_bilateral": (*heads, "20", "21", "23", "24", *feet, "2A", "2B", "2C", "2D"),
+    }
+    for layout, opcodes in moves.items():
+        divided = layout == "standard_4_bilateral"
+        second = "22" if divided or layout == "standard_3_split_upper" else "14"
+        form = "NEW" if divided else "OLD"
+        labels = [
+            *(f"{form}-{opcode}" for opcode in (*opcodes, "07", "08", "09", "11", "16")),
+            *(f"{form}-{zone}-{level}" for zone in ("12", second) for level in (0, 2, 3, 4)),
+            "OLD-28", "NEW-2A", "NEW-2B", "ANY-0A", "ANY-0B", "ANY-0C", "ANY-0D", "ANY-0F", "ANY-4E0", "NEW-4E",
+        ]
+        if not divided:
+            labels.append("ANY-29")
+        sid = "vitapur_risepro" if layout == "standard_4_legacy" else f"vitapur_risepro:{layout}"
+        # The snapshot's lumbar bed fails the app's light test; a passing one offers every control.
+        yield Case(
+            "vitapur_risepro", layout, scenario(sid, receiver_options={"automatic_report": False}),
+            {label: bytes.fromhex(VITAPUR_VECTORS[label]) for label in labels},
+        )
+
+
+def smart_bed_lea_cases() -> Iterator[Case]:
+    """Smart Bed LEA 1.2: every live frame on both bed types; only Ecstasy shows the light button."""
+    from tests.jiecang_vectors import LEA_VECTORS
+
+    for model, sid in (("ecstasy", "smart_bed_lea"), ("opulence", "smart_bed_lea:opulence")):
+        yield Case("smart_bed_lea", model, scenario(sid), {
+            key: bytes.fromhex(frame) for key, frame in LEA_VECTORS.items()
+            if model == "ecstasy" or key != "light_toggle"
+        })
+
+
 def bedtech_cases() -> Iterator[Case]:
     """BedTech: every model's reachable UI routes, each command a frozen frame."""
     from tests.bedtech_vectors import ROUTES, VECTORS
@@ -1101,6 +1145,31 @@ def _sensai_actions(controller: Any) -> Iterator[Operation]:
         yield "combined firmness", functools.partial(controller.firmness, zones, 15)
 
 
+def cheers_z_series_cases() -> Iterator[Case]:
+    """Each model's remote, with its own motors and either presets or massage."""
+    from custom_components.adjustable_bed.codec.motomotion import binary_command
+    from custom_components.adjustable_bed.profiles import cheers_z_series as app
+
+    for model, remote in app.REMOTES.items():
+        codes = {"flat": app.FLAT, "stop": app.STOP}
+        for axis, (up, down) in remote.motors.items():
+            codes.update({f"{axis}_up": up, f"{axis}_down": down})
+        if remote.presets:
+            codes.update(app.PRESETS)
+        if remote.massage:
+            codes.update(head=app.MASSAGE_HEAD, foot=app.MASSAGE_FOOT, off=app.MASSAGE_OFF)
+        if remote.memory:
+            codes.update({f"recall_{n}": code for n, code in enumerate(app.MEMORY_RECALL)})
+            codes.update({f"save_{n}": code for n, code in enumerate(app.MEMORY_SAVE)})
+        if remote.light:
+            codes.update(light=app.LIGHT, prelude=app.PRELUDE)
+        sid = "cheers_z_series" if model == "Z009-A" else f"cheers_z_series:{model.lower()}"
+        yield Case(
+            "cheers_z_series", model, scenario(sid),
+            {name: binary_command(code) for name, code in codes.items()},
+        )
+
+
 def cnzxa_cases() -> Iterator[Case]:
     """Check real entities against the side, scene and timer tables on every layout."""
     from custom_components.adjustable_bed.profiles.cnzxa import PROFILES, SCENES
@@ -1293,7 +1362,6 @@ def stawett_cases() -> Iterator[Case]:
         product, count, *options = layout.split("/")
         features = int(options[0]) if options else 0
         settings = {
-            "product_type": "chair" if product == "chair" else "bed",
             "has_light": bool(features & 1),
             "has_massage": bool(features & 2),
         }
@@ -1305,11 +1373,16 @@ def stawett_cases() -> Iterator[Case]:
             axis = index * 16
             rows[f"save {index}"] = frames(bytes((axis,)) + bytes(4))
             rows[f"recall {index}"] = frames(bytes((axis + 1,)) + position.to_bytes(4, "big", signed=True))
-        yield Case(
-            "stawett_remote", layout,
-            scenario("stawett_remote", entry_data=settings, receiver_options={"key_count": int(count)}),
-            rows,
-        )
+        # The two apps name chair keys differently, so each app's chair reaches them itself.
+        for choice in ("chair", "pm_control_chair") if product == "chair" else ("bed",):
+            yield Case(
+                "stawett_remote", layout if choice != "pm_control_chair" else f"pm_control/{layout}",
+                scenario(
+                    "stawett_remote", entry_data={**settings, "product_type": choice},
+                    receiver_options={"key_count": int(count)},
+                ),
+                rows,
+            )
 
 
 def _heka_actions(controller: Any) -> Iterator[Operation]:
@@ -1474,6 +1547,18 @@ def myisense_cases() -> Iterator[Case]:
                    {name: frame(word) for name, word in WORDS.items()})
 
 
+def ahb_mybed_cases() -> Iterator[Case]:
+    from tests.ahb_mybed_vectors import BASE, PUMP_FIRMNESS, PUMP_STOP
+
+    yield Case("ahb_mybed", "base", scenario("ahb_mybed"),
+               {name: bytes.fromhex(frame) for name, (_, frame) in BASE.items()})
+    yield Case("ahb_mybed", "pump", scenario("ahb_mybed_pump"), {
+        **{f"stop:{side}": frame for side, frame in PUMP_STOP.items()},
+        **{f"{side}:{i * 2}": frame + b"\n"
+           for side, frames in PUMP_FIRMNESS.items() for i, frame in enumerate(frames)},
+    })
+
+
 def xpbase_cases() -> Iterator[Case]:
     from custom_components.adjustable_bed.profiles.xpbase import PROFILES
 
@@ -1497,6 +1582,7 @@ FAMILIES: tuple[Callable[[], Iterator[Case]], ...] = (
     stawett_cases,
     ativita_cases,
     myisense_cases,
+    ahb_mybed_cases,
     neuma_cases,
     solaire_cases,
     bedtech_cases,
@@ -1506,6 +1592,7 @@ FAMILIES: tuple[Callable[[], Iterator[Case]], ...] = (
     gmcontrol_cases,
     flexispot_cases,
     gmmotors_302_cases,
+    cheers_z_series_cases,
     cnzxa_cases,
     relax_remote_cases,
     smart_air_bed_cases,
@@ -1517,6 +1604,8 @@ FAMILIES: tuple[Callable[[], Iterator[Case]], ...] = (
     sleeptone_cases,
     mlily_remote_cases,
     avanti_cases,
+    vitapur_cases,
+    smart_bed_lea_cases,
     avocado_2_cases,
     avocado_plus_cases,
     ormatek_smartbed_cases,

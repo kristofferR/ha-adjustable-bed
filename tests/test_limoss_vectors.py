@@ -58,6 +58,9 @@ def test_profile_sends_only_frozen_bodies(key):
     if key == "legacy":
         # Without a report, the pre-v5 controller's bodies are the complete set.
         assert census == FROZEN_BODIES[key]
+    if key == "stawett_remote":
+        # PM Control runs on this profile.
+        assert census <= FROZEN_BODIES["pm_control"]
 
 
 @pytest.mark.parametrize(
