@@ -650,7 +650,8 @@ uses this codec. Its 277 vectors cover the empty XOR payload, the two
 big-endian light fields and every lift and massage target. Both apps use the
 same Remote controller. The Serta profile has unitless targets, applies the
 timer after every brightness change and runs the bed stages of a wake-up
-sequence on demand.
+sequence on demand. America's Sleep Specialists 1.3 has the same app code under
+another brand, so it is a second name on the Serta setup choice.
 
 ORE Ultramatic 1.0.5 selects the existing Keeson codec only after
 all 81 frozen transmit literals reproduce through its production encoders.
