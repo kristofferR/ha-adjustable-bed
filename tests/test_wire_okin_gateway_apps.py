@@ -196,7 +196,14 @@ def _check_feedback(trace: wire_contract.Timeline, *, bico: bool, swiss: bool, p
         for _, n, kind, key, value in trace.published
         if kind == "diagnostic" and key == "app_indicators"
     }
-    assert all(row[2] == "diagnostic" for row in trace.published)
+    states = [row for row in trace.published if row[2] != "diagnostic"]
+    # Each swissflex report sets the binary sensor of the indicator it names.
+    assert {key for _, _, _, key, _ in states} == (
+        {f"okin_gateway_{role}" for role in ("light", "sync", "plug", "child_lock")} if swiss else set()
+    )
+    for _, n, kind, key, value in states:
+        assert kind == "state"
+        assert value is (indicators[n][key.removeprefix("okin_gateway_")] == "red")
     status = {key: value for _, _, _, key, value in trace.published}
     assert status["device_information"] == (
         {"model": "Example"} if p2 else {"manufacturer": "Demo", "model": "Example"}
@@ -374,3 +381,92 @@ async def test_stale_report_changes_replay(sid: str, old: str, new: str) -> None
     target[4] = earlier[4]
     failures = await wire_snapshot.replay(data, [sid], require_full=True)
     assert failures[sid].startswith("plan_end_ms:" if sid == "swissflex" else "published at ")
+
+
+@pytest.mark.parametrize("instant", (0, 1))
+@pytest.mark.parametrize("sid", ("ruf_betten_motor", "ruf_betten_motor:p2"))
+def test_ruf_betten_motor_moves_in_the_format_the_table_selects(sid: str, instant: int) -> None:
+    """A315's seven frames per format, eleven idle writes and both setup sequences."""
+    data = wire_store.load(family=_FAMILY)
+    case = data["scenarios"][sid]
+    info = case["info"]
+    wire_store.require_full(case)
+    delta = info["second"] if instant else {}
+    rows = dict(wire_contract.ordered(case["commands"], delta.get("commands", {})))
+    trace = wire_contract.timeline(case, data["chars"], instant)
+    p2 = sid.endswith("p2")
+    idle = "040200000000" if p2 else _IDLE
+    writes, setup = defaultdict(list), defaultdict(list)
+    for op in trace.operations:
+        if op.characteristic == _TX:
+            assert op.kind is (not p2)
+            writes[op.command].append((op.at_ms - rows[op.command]["at_ms"], op.payload.hex()))
+        else:
+            setup[op.command].append((op.characteristic, op.kind, op.payload.hex()))
+
+    expected = (
+        [
+            (_RANGE, "notify", ""), (_QUERY, True, "0102"), (_RX, "notify", ""),
+            (_MODEL, "read", ""), (_MODEL, "read", ""),
+        ]
+        if p2
+        else [(_RX, "notify", ""), *[(_MAKER, "read", "")] * 2, (_MODEL, "read", "")]
+    )
+    name = (_QUERY, True, "0304426564") if p2 else (_NAME, True, "426564")
+    assert setup == {
+        "connect": expected, "rename_device": [name], **({_AGAIN: expected} if p2 else {})
+    }
+    assert "connect" not in writes  # No lock check and no keys before the first press.
+
+    def held(frame: str, end: int) -> list[tuple[int, str]]:
+        return _hold(frame, idle, end)[:-1]
+
+    assert {key for key in rows if key.startswith("cover:") and key.endswith("_open")} == {
+        "cover:back_open", "cover:legs_open", "cover:combined_open"
+    }
+    for axis in ("back", "legs", "combined"):
+        frames = _MOTORS[axis][2:] if p2 else _MOTORS[axis][:2]
+        for direction, action, frame in zip(("up", "down"), ("open", "close"), frames, strict=True):
+            assert writes[f"cover:{axis}_{action}"] == held(frame, 360)
+            assert writes[f"hold_{axis}_{direction}"] == held(frame, 1000)
+    up, down = _MOTORS["back"][2:] if p2 else _MOTORS["back"][:2]
+    assert writes["lease:expire"] == held(up, 2000)
+    assert writes["lease:stop"] == held(up, 1375)
+    assert not any("memory" in key and row["writes"] for key, row in rows.items())
+    assert not any(key.startswith("button:") for key in rows)
+    status = {}
+    for _at, _source, kind, key, value in trace.published:
+        assert kind == "diagnostic"
+        status.setdefault(key, []).append(value)
+    # The masked state at connect, then cleared once the first movement was released.
+    assert status["receiver_state_raw"][:2] == [0x4000000, 0]
+    assert set(status["wire_mode"]) == {"P2" if p2 else "P1"}
+    assert set(status["feedback_status"]) == {0x7F}
+    assert set(status.get("receiver_range_raw", [])) == ({-40} if p2 else set())
+    if p2:
+        assert rows[_FAULT]["error"] == "BedNotConnectedError"
+        assert writes[_FAULT] == [(0, down), (90, down)]
+        assert writes["after_reconnect:legs_up"] == held(_MOTORS["legs"][2], 360)
+
+
+async def test_ruf_receiver_rejects_foreign_keys_and_a_twelfth_idle_write() -> None:
+    recipe = build(_route("ruf_betten_motor"))
+    assert recipe
+    bed, notify = recipe.bed, Mock()
+
+    def send(frame: str) -> None:
+        bed.respond("write", _TX, bytes.fromhex(frame), 0, notify)
+
+    bed.respond("subscribe", _RX, b"", 0, notify)
+    for uuid in (_MAKER, _MAKER, _MODEL):
+        bed.respond("read", uuid, b"", 0, notify)
+    for foreign in ("e5fe1600000010f6", "e5fe1600001000f6", "040200000001", _ARM):
+        with pytest.raises(ValueError):
+            send(foreign)
+    send("e5fe160000000105")
+    for _ in range(10):
+        send(_IDLE)
+    with pytest.raises(ValueError, match="release"):
+        bed.respond("before", "-", b"", 0, notify)
+    send(_IDLE)
+    bed.respond("before", "-", b"", 0, notify)

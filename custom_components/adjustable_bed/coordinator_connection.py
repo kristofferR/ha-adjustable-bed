@@ -148,12 +148,12 @@ from .const import (
     DOMAIN,
     IDLE_DISCONNECT_KEEP_CONNECTED,
     IFLEX_RECEIVER_KEYS,
-    KEESON_VARIANT_SIALIY,
     MOTECK_ADAPTER_BED_TYPES,
     OKIMAT_SERVICE_UUID,
     OKIN_GATEWAY_APP_TYPES,
     OKIN_KEY_REMOTE_BED_TYPES,
     OKIN_LEGACY_REMOTE_BED_TYPES,
+    ORE_CHECKED_VARIANTS,
     PAIRLINK_ROLE_PERIPHERAL,
     PV20_BED_TYPES,
     SONIC_RECEIVER_TYPES,
@@ -957,7 +957,7 @@ class CoordinatorConnectionMixin:
             or is_okin_key_remote
             or self._is_dr_oz_profile()
             or self._bed_type in (BED_TYPE_AVOCADO_2, BED_TYPE_AVOCADO_PLUS)
-            or self._protocol_variant == KEESON_VARIANT_SIALIY
+            or self._protocol_variant in ORE_CHECKED_VARIANTS
             or self._bed_type in (
                 BED_TYPE_ADJUSTABLE_LIFT_BED, BED_TYPE_AEROFLEX_BED, BED_TYPE_AMINACH_CONTROL, BED_TYPE_AXIS, BED_TYPE_BEYOSA,
                 BED_TYPE_CHEERS_SMART_BUTLER, BED_TYPE_DEWERT_SMART_REMOTE,
@@ -1741,7 +1741,7 @@ class CoordinatorConnectionMixin:
                     is_svenson = svenson.is_route(self._bed_type, self._protocol_variant)
                     axisdrive = is_axisdrive(self.entry.data)
                     app_checks_gatt = (
-                        self._bed_type in (BED_TYPE_AI_MATTRESS, BED_TYPE_SENSAI) or dr_oz or is_svenson or axisdrive or self._protocol_variant == KEESON_VARIANT_SIALIY
+                        self._bed_type in (BED_TYPE_AI_MATTRESS, BED_TYPE_SENSAI) or dr_oz or is_svenson or axisdrive or self._protocol_variant in ORE_CHECKED_VARIANTS
                         or self._bed_type in (BED_TYPE_AVOCADO_2, BED_TYPE_AVOCADO_PLUS)
                     )
                     disable_cache = receiver is not None or bed_requires_pairing or app_checks_gatt or self._bed_type in (

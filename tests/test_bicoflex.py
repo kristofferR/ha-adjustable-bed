@@ -110,7 +110,7 @@ def test_role_admission_rejects_ambiguous_routes(failure):
     elif failure == "aux mode":
         table.get_characteristic(codec.SETTINGS_WRITE_UUID).properties.append("write-without-response")
     with pytest.raises(BedNotConnectedError):
-        select_roles(client, ADDRESS, bicoflex=True)
+        select_roles(client, ADDRESS, app.BICOFLEX)
     client.write_gatt_char.assert_not_called()
 
 

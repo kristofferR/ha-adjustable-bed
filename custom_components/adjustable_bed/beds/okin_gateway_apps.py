@@ -4,15 +4,18 @@ from __future__ import annotations
 
 import asyncio
 from collections import Counter
-from collections.abc import Callable
-from dataclasses import dataclass, field
-from typing import TYPE_CHECKING, Any
+from collections.abc import AsyncGenerator, Callable
+from contextlib import asynccontextmanager
+from dataclasses import dataclass, field, replace
+from typing import TYPE_CHECKING, Any, Final
 
 from bleak.exc import BleakError
 
 from ..card import CARD_LIGHTING, memory_card
 from ..codec import okin_nframe as codec
 from ..command_scheduler import (
+    StreamCleanupDeferred,
+    StreamMember,
     capture_caller_cancellation,
     current_command_context,
     note_frame_skipped,
@@ -26,12 +29,14 @@ from ..const import (
 from ..errors import BedNotConnectedError, invalid
 from ..execution import HOLD_CEILING_MS, STREAM_HOLD, ExecutionCapabilities
 from ..profiles import okin_gateway_apps as profile
+from ..state_keys import StateKey
 from .base import BedController, require_controller
 from .bluez_write import native_bluez_backend, write_bluez_with_admission
 from .entity_specs import (
     ControllerButtonSpec,
     ControllerHoldSpec,
     ControllerMotorHoldSpec,
+    ControllerStateBinarySensorSpec,
     MotorControlSpec,
 )
 
@@ -50,6 +55,17 @@ _WRITE_TIMEOUT = 1.0
 _NOTIFY_TIMEOUT = 3.0
 _RECALL_MS = 1000
 _SYNC_SHORTCUT = "sync_shortcut"
+
+# Reported key states by the feedback role that carries them, with their icons.
+STATUS: Final = {
+    role: (StateKey[bool | None](f"okin_gateway_{role}"), icon)
+    for role, icon in (
+        ("light", "mdi:lightbulb"),
+        ("sync", "mdi:link-variant"),
+        ("plug", "mdi:power-socket-eu"),
+        ("child_lock", "mdi:lock"),
+    )
+}
 
 
 @dataclass(frozen=True, slots=True)
@@ -72,17 +88,19 @@ class Roles(Channels):
         return codec.frame(mask) if self.plain else codec.gateway_frame(mask)
 
 
-def _write_mode(tx: BleakGATTCharacteristic, rx: BleakGATTCharacteristic) -> bool:
+def _write_mode(
+    tx: BleakGATTCharacteristic, rx: BleakGATTCharacteristic, app: profile.GatewayApp,
+) -> bool:
     modes = {"write", "write-without-response"}.intersection(tx.properties)
     if (
-        tx.handle == rx.handle or len(modes) != 1
+        tx.handle == rx.handle or not modes or (len(modes) > 1 and not app.default_write_mode)
         or {"notify", "indicate"}.intersection(rx.properties) != {"notify"}
     ):
         raise BedNotConnectedError(RECEIVER_ERROR)
-    return "write" in modes
+    return "write-without-response" not in modes
 
 
-def _bicoflex_roles(table: BleakGATTServiceCollection) -> Roles:
+def _smart_remote_roles(table: BleakGATTServiceCollection, app: profile.GatewayApp) -> Roles:
     """Select the documented roles within their exact services."""
     def find_service(uuid: str) -> BleakGATTService | None:
         services = [service for service in table if service.uuid.lower() == uuid]
@@ -111,7 +129,7 @@ def _bicoflex_roles(table: BleakGATTServiceCollection) -> Roles:
         assert tx is not None and rx is not None
         if sum(desc.uuid.lower() == profile.CCCD for desc in rx.descriptors) != 1:
             raise BedNotConnectedError(RECEIVER_ERROR)
-        return Channels(tx, rx, _write_mode(tx, rx))
+        return Channels(tx, rx, _write_mode(tx, rx, app))
 
     control = find_service(codec.SERVICE_UUID)
     if control is None:
@@ -139,12 +157,12 @@ def _bicoflex_roles(table: BleakGATTServiceCollection) -> Roles:
     return Roles(main.write, main.feedback, main.response, information, plain, auxiliary, table, name)
 
 
-def select_roles(client: BleakClient, address: str, *, bicoflex: bool = False) -> Roles:
+def select_roles(client: BleakClient, address: str, app: profile.GatewayApp) -> Roles:
     """Find unique exact roles across the peer's discovered services."""
     if not client.is_connected or client.address.upper() != address.upper():
         raise BedNotConnectedError(RECEIVER_ERROR)
-    if bicoflex:
-        return _bicoflex_roles(client.services)
+    if app.smart_remote:
+        return _smart_remote_roles(client.services, app)
     chars = [char for service in client.services for char in service.characteristics]
     tx = [char for char in chars if char.uuid.lower() == profile.WRITE_UUID]
     rx = [char for char in chars if char.uuid.lower() == profile.FEEDBACK_UUID]
@@ -154,7 +172,7 @@ def select_roles(client: BleakClient, address: str, *, bicoflex: bool = False) -
     counts = Counter(char.uuid.lower() for char in info)
     name = [char for char in chars if char.uuid.lower() == profile.NAME_WRITE]
     return Roles(
-        tx[0], rx[0], _write_mode(tx[0], rx[0]),
+        tx[0], rx[0], _write_mode(tx[0], rx[0], app),
         tuple(char for char in info if counts[char.uuid.lower()] == 1 and "read" in char.properties),
         name=name[0] if len(name) == 1 else None,
     )
@@ -188,10 +206,11 @@ class OkinGatewayAppController(BedController):
     ) -> None:
         super().__init__(coordinator)
         self._app = app
-        self._bicoflex = app is profile.BICOFLEX
+        self._smart_remote = app.smart_remote
         self._layout = layout
         self._address = address
         self._link: _Link | None = None
+        self._stream_link: _Link | None = None
         self._name_write: bytes | None = None
         self._controls = {
             f"{motor}_{direction}": mask
@@ -218,7 +237,7 @@ class OkinGatewayAppController(BedController):
 
     @property
     def startup_verifies_control_access(self) -> bool:
-        return not self._bicoflex
+        return not self._smart_remote
 
     @property
     def supports_single_address_pairing(self) -> bool:
@@ -240,7 +259,7 @@ class OkinGatewayAppController(BedController):
         writer = link.roles.name
         if writer is None or not {"write", "write-without-response"}.intersection(writer.properties):
             raise invalid("device_rename_not_supported", device_name=self._coordinator.name)
-        if self._bicoflex:
+        if self._smart_remote:
             css = link.roles.auxiliary is not None
             try:
                 return codec.smart_remote_name(name, css=css)
@@ -280,14 +299,14 @@ class OkinGatewayAppController(BedController):
 
     @property
     def supports_lights(self) -> bool:
-        return not self._bicoflex
+        return not self._smart_remote
 
     @property
     def supports_light_toggle_control(self) -> bool:
-        return not self._bicoflex
+        return not self._smart_remote
 
     async def lights_toggle(self) -> None:
-        if self._bicoflex:
+        if self._smart_remote:
             raise self.not_supported("Light toggle")
         await self._press_icon(20)
 
@@ -299,7 +318,11 @@ class OkinGatewayAppController(BedController):
 
     @property
     def execution(self) -> ExecutionCapabilities:
-        return STREAM_HOLD
+        if not self._app.concurrent:
+            return STREAM_HOLD
+        return replace(
+            STREAM_HOLD, concurrent=frozenset(f"motor:{motor}" for motor in self._layout.motors)
+        )
 
     def _check_link(self, link: _Link) -> None:
         if (
@@ -323,12 +346,12 @@ class OkinGatewayAppController(BedController):
         client = session.client
         if client is None or session.address.upper() != self._address:
             raise BedNotConnectedError(RECEIVER_ERROR)
-        link = _Link(client, select_roles(client, self._address, bicoflex=self._bicoflex), session.is_current)
+        link = _Link(client, select_roles(client, self._address, self._app), session.is_current)
         self._link = link
-        if self._bicoflex:
+        if self._smart_remote:
             await self.start_notify()
         await self._read_information(link)
-        if not self._bicoflex:
+        if not self._smart_remote:
             await self.start_notify()
         session.store_device_info(link.information.get("manufacturer"), link.information.get("model"))
 
@@ -388,7 +411,7 @@ class OkinGatewayAppController(BedController):
                 if target is not link.roles.feedback:
                     if (value := codec.parse_bicoflex_range(data)) is not None:
                         link.auxiliary_range = value
-                elif self._bicoflex:
+                elif self._smart_remote:
                     parsed = codec.parse_bicoflex_feedback(data, link.memory_mask or 0, plain=link.roles.plain)
                     if parsed is not None:
                         link.memory_mask, status = parsed
@@ -397,6 +420,8 @@ class OkinGatewayAppController(BedController):
                 elif state := self._app.feedback.get(data[2:7]):
                     role, appearance = state
                     link.icons[role] = appearance
+                    if self._app.status_sensors:
+                        self.forward_controller_state_updates(STATUS[role][0](appearance == "red"))
             return receive
 
         async with self._ble_lock:
@@ -468,9 +493,12 @@ class OkinGatewayAppController(BedController):
             "app_indicators": dict(link.icons),
             "device_information": {key: value for key, value in link.information.items() if key != "serial"},
         }
-        if self._bicoflex:
+        if self._smart_remote:
             result["wire_mode"] = "P2" if link.roles.plain else "P1"
-            if link.memory_mask is not None:
+            if link.memory_mask is not None and not self._app.memory_keys:
+                # No key of this app shows the reported state, so keep it as reported.
+                result["receiver_state_raw"] = link.memory_mask
+            elif link.memory_mask is not None:
                 result["app_indicators"] = {
                     f"memory_{slot}": bool(link.memory_mask & mask)
                     for slot, mask in enumerate(self._app.memory_keys, 1)
@@ -484,7 +512,7 @@ class OkinGatewayAppController(BedController):
     async def _write(
         self, link: _Link, mask: int, cancel: asyncio.Event, *,
         deadline: float | None = None, cleanup: bool = False, owns_release: bool = False,
-        startup: bool = False,
+        startup: bool = False, members: tuple[StreamMember, ...] = (),
     ) -> float | None:
         self._check_link(link)
         # A hold can expire while the connection it opened is still starting.
@@ -501,6 +529,7 @@ class OkinGatewayAppController(BedController):
             if (
                 cancel.is_set() or caller_is_cancelling()
                 or (deadline is not None and now >= deadline)
+                or any(member.outcome is not None or now >= member.deadline for member in members)
                 or (context is not None and (
                     (context.hold_deadline is not None and now >= context.hold_deadline)
                     or (context.caller_is_cancelling is not None and context.caller_is_cancelling())
@@ -546,7 +575,8 @@ class OkinGatewayAppController(BedController):
         delivered = False
         failure: BleakError | TimeoutError | None = None
         # Both the synchronous idle and the first timer idle are due at release.
-        for tick in range(profile.RELEASE_TICKS + 1):
+        ticks = self._app.release_ticks
+        for tick in range(ticks + 1):
             started = loop.time()
             try:
                 submitted = await self._write(link, 0, fresh, cleanup=True)
@@ -562,7 +592,7 @@ class OkinGatewayAppController(BedController):
                 if submitted is not None:
                     delivered = True
                     started = submitted
-            if 0 < tick < profile.RELEASE_TICKS:
+            if 0 < tick < ticks:
                 await self._wait(fresh, started + _INTERVAL)
         if not delivered:
             if failure is not None:
@@ -571,6 +601,46 @@ class OkinGatewayAppController(BedController):
         link.pending_release = False
         if (context := current_command_context()) is not None:
             context.cleanup_stop_sent = True
+
+    @property
+    def stream_tick_s(self) -> float:
+        return _INTERVAL
+
+    @asynccontextmanager
+    async def stream_session(self) -> AsyncGenerator[None]:
+        """Keep every composed frame and the final release on one link."""
+        link = self._live()
+        if link.pending_release:
+            raise invalid("okin_gateway_release_pending")
+        self._stream_link = link
+        try:
+            yield
+        finally:
+            self._stream_link = None
+
+    async def write_stream_tick(self, members: tuple[StreamMember, ...]) -> None:
+        link = self._stream_link
+        assert link is not None
+        mask = 0
+        for member in members:
+            mask |= self._controls[f"{member.motor}_{member.action}"]
+        try:
+            await self._write(
+                link, mask, self._coordinator.cancel_command, owns_release=True, members=members,
+            )
+        except _CommandEnded:
+            return
+
+    async def end_stream_member(
+        self, member: StreamMember, remaining: tuple[StreamMember, ...],
+    ) -> None:
+        if remaining:
+            # The next refresh drops this motor's bits.
+            raise StreamCleanupDeferred
+
+    async def release_stream(self) -> None:
+        if self._stream_link is not None:
+            await self._release(self._stream_link)
 
     async def stop_all(self) -> None:
         link = self._live()
@@ -689,7 +759,7 @@ class OkinGatewayAppController(BedController):
 
     @property
     def supports_memory_presets(self) -> bool:
-        return True
+        return bool(self._layout.slots)
 
     @property
     def memory_slot_count(self) -> int:
@@ -697,7 +767,7 @@ class OkinGatewayAppController(BedController):
 
     @property
     def supports_memory_programming(self) -> bool:
-        return not self._bicoflex
+        return not self._smart_remote
 
     @property
     def memory_programming_requires_confirmation(self) -> bool:
@@ -719,7 +789,7 @@ class OkinGatewayAppController(BedController):
         raise invalid("button_confirmation_required")
 
     async def program_memory_confirmed(self, memory_num: int) -> None:
-        if self._bicoflex:
+        if self._smart_remote:
             raise self.not_supported("Program memory slot")
         mask = self._memory_number(memory_num)
         link = self._live()
@@ -754,7 +824,9 @@ class OkinGatewayAppController(BedController):
 
     @property
     def controller_button_specs(self) -> tuple[ControllerButtonSpec, ...]:
-        if self._bicoflex:
+        if self._app is profile.RUF_BETTEN_MOTOR:
+            return ()
+        if self._smart_remote:
             return (
                 ControllerButtonSpec(
                     key="memory_save_key", name="Memory save key",
@@ -802,6 +874,15 @@ class OkinGatewayAppController(BedController):
         return (*memory_saves, *accessory_presses, sync_shortcut)
 
     @property
+    def controller_state_binary_sensor_specs(self) -> tuple[ControllerStateBinarySensorSpec, ...]:
+        if not self._app.status_sensors:
+            return ()
+        return tuple(
+            ControllerStateBinarySensorSpec(str(key), str(key), key, icon)
+            for key, icon in STATUS.values()
+        )
+
+    @property
     def memory_slots_programmed_by_presets(self) -> frozenset[int]:
         return frozenset(range(1, self.memory_slot_count + 1)) if self.supports_memory_programming else frozenset()
 
@@ -809,15 +890,17 @@ class OkinGatewayAppController(BedController):
     def motor_control_specs(self) -> tuple[MotorControlSpec, ...]:
         def spec(motor: str) -> MotorControlSpec:
             up, down = f"{motor}_up", f"{motor}_down"
+            own = f"motor:{motor}" in self.execution.concurrent
             return MotorControlSpec(
                 key=motor, translation_key="combined_movement" if motor == "combined" else motor,
                 open_fn=lambda c: require_controller(c, OkinGatewayAppController)._tap(up),
                 close_fn=lambda c: require_controller(c, OkinGatewayAppController)._tap(down),
                 stop_fn=lambda c: c.stop_all(),
                 timed_move_fn=lambda c, raising, ms: c.hold_control(up if raising else down, ms),
-                scheduler_resource="*",
+                scheduler_resource=f"motor:{motor}" if own else "*",
                 hold=ControllerMotorHoldSpec(
-                    up, down, stop_scope="side", press_hold_ms=None if self._bicoflex else _RECALL_MS,
+                    up, down, stop_scope="motor" if own else "side",
+                    press_hold_ms=None if self._smart_remote else _RECALL_MS,
                 ),
             )
         return tuple(spec(motor) for motor in (*self._layout.motors, "combined"))

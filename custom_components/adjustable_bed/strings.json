@@ -3777,6 +3777,9 @@
       "calma_reset_memory": {
         "name": "Reset saved positions"
       },
+      "cheers_remote_reset_memory": {
+        "name": "Reset saved positions"
+      },
       "sleepstar_reset_memory": {
         "name": "Reset saved positions"
       },
@@ -10780,6 +10783,18 @@
         "name": "Synchronized"
       },
       "furnimove_child_lock": {
+        "name": "Child lock"
+      },
+      "okin_gateway_light": {
+        "name": "Light"
+      },
+      "okin_gateway_sync": {
+        "name": "Synchronized"
+      },
+      "okin_gateway_plug": {
+        "name": "Power outlet"
+      },
+      "okin_gateway_child_lock": {
         "name": "Child lock"
       },
       "dunlopillo_under_bed_light": {
