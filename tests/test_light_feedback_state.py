@@ -136,6 +136,7 @@ async def test_retained_feedback_light_survives_disconnect_and_expires_after_ttl
     light.async_write_ha_state = MagicMock()
 
     # Bed reports ON on a live link.
+    controller.light_state_reported_at = loop.time()
     state[UNDER_BED_LIGHTS_ON] = True
     light._handle_controller_state_update(state)
     assert light.is_on is True
@@ -143,6 +144,7 @@ async def test_retained_feedback_light_survives_disconnect_and_expires_after_ttl
     def close_link() -> None:
         state[UNDER_BED_LIGHTS_ON] = None
         light._handle_controller_state_update(state)
+        controller.light_state_reported_at = None
         runtime.controller = None
         light._handle_connection_state_update(False)
 
@@ -201,6 +203,7 @@ async def test_retained_fast_toggle_flips_immediately_without_waiting_for_teleme
     light._async_send = AsyncMock(side_effect=fake_send)  # type: ignore[method-assign]
 
     # Seed retained OFF state from an earlier link, then disconnect.
+    controller.light_state_reported_at = asyncio.get_running_loop().time()
     state[UNDER_BED_LIGHTS_ON] = False
     light._handle_controller_state_update(state)
     state[UNDER_BED_LIGHTS_ON] = None
@@ -215,10 +218,10 @@ async def test_retained_fast_toggle_flips_immediately_without_waiting_for_teleme
     assert controller.lights_on.await_count == 0
     assert light.is_on is True
 
-    # Brief stale OFF frame during settle window is ignored; matching ON clears it.
+    # A published report always wins; the controller already dropped stale ones.
     state[UNDER_BED_LIGHTS_ON] = False
     light._handle_controller_state_update(state)
-    assert light.is_on is True
+    assert light.is_on is False
 
     state[UNDER_BED_LIGHTS_ON] = True
     light._handle_controller_state_update(state)
@@ -270,8 +273,10 @@ async def test_blind_toggle_does_not_renew_trust_in_an_old_report(blind: str) ->
     controller.lights_set_from_retained = AsyncMock(side_effect=send_from_retained)
     controller.lights_off = AsyncMock()
     light._async_send = AsyncMock(side_effect=send)  # type: ignore[method-assign]
+    controller.light_state_reported_at = loop.time()
     publish(UNDER_BED_LIGHTS_ON, False)
     publish(UNDER_BED_LIGHTS_ON, None)
+    controller.light_state_reported_at = None
 
     loop.advance(30)
     if blind == "fast":
@@ -286,6 +291,30 @@ async def test_blind_toggle_does_not_renew_trust_in_an_old_report(blind: str) ->
     await light.async_turn_off()
     controller.lights_set_from_retained.assert_not_awaited()
     controller.lights_off.assert_awaited_once_with()
+
+
+@pytest.mark.parametrize(("report_age", "asks"), [(44, False), (46, True)])
+async def test_quick_toggle_counts_from_the_report_not_the_disconnect(
+    report_age: float, asks: bool
+) -> None:
+    state = ControllerState()
+    runtime = _runtime(state)
+    controller = runtime.controller = runtime.capability_controller
+    controller.light_state_retention_seconds = 180.0
+    light = AdjustableBedOnOffLight(runtime, LIGHT_DESCRIPTION)
+    loop = ManualLoop()
+    light.hass = SimpleNamespace(loop=loop)  # type: ignore[assignment]
+    light.async_write_ha_state = MagicMock()
+
+    controller.light_state_reported_at = loop.time()
+    state[UNDER_BED_LIGHTS_ON] = False
+    light._handle_controller_state_update(state)
+    loop.advance(report_age)
+    state[UNDER_BED_LIGHTS_ON] = None
+    light._handle_controller_state_update(state)
+
+    assert light.is_on is False
+    assert light._can_fast_toggle(controller, True) is not asks
 
 
 async def test_native_light_toggle_flips_retained_feedback_light_immediately() -> None:

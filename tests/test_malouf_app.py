@@ -3,10 +3,12 @@
 from __future__ import annotations
 
 import asyncio
+import contextlib
 from datetime import datetime
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
+from bleak.exc import BleakError
 
 from custom_components.adjustable_bed.beds.malouf.app import MaloufAppController
 from custom_components.adjustable_bed.codec.malouf import (
@@ -17,6 +19,7 @@ from custom_components.adjustable_bed.codec.malouf import (
 )
 from custom_components.adjustable_bed.profiles.malouf import APP_PROFILES, MALOUF_APP_MODELS
 from custom_components.adjustable_bed.state_keys import UNDER_BED_LIGHTS_ON
+from tests.hold_lease_wire import virtual_clock
 from tests.state_helpers import published
 
 
@@ -1158,6 +1161,161 @@ async def test_unchanged_inflight_status_report_preserves_delivered_toggle_state
     # A second turn_on before the post-toggle notification arrives must be a no-op.
     await ctrl.lights_on()
     assert written(ctrl) == []
+
+
+@pytest.mark.parametrize(("answer", "toggles"), [("01", 0), ("00", 1), (None, 0)])
+async def test_a_report_disputing_a_fresh_toggle_is_asked_again(
+    answer: str | None, toggles: int
+) -> None:
+    ctrl = make_controller("okin_new", "S750")
+    sender = MagicMock(uuid=TRANSPORTS["okin_new"].notify_characteristic)
+
+    def report(light: str) -> None:
+        ctrl._notification_handler(sender, bytearray.fromhex(f"000b00000000000000{light}"))
+
+    async def reply(_uuid: str, data: bytes, *, response: bool = True) -> None:
+        if data == b"\x00\xb0" and answer is not None:
+            report(answer)
+
+    with virtual_clock():
+        report("00")
+        await ctrl.lights_on()
+        report("00")
+        report("00")
+        ctrl.client.write_gatt_char.reset_mock()
+        ctrl.client.write_gatt_char.side_effect = reply
+        with contextlib.nullcontext() if answer else pytest.raises(ValueError, match="unknown"):
+            await ctrl.lights_on()
+
+    assert written(ctrl)[0] == b"\x00\xb0"
+    assert written(ctrl).count(bytes.fromhex("0502000200000000")) == toggles
+
+
+async def test_native_toggle_does_not_trust_a_disputed_report() -> None:
+    ctrl = make_controller("okin_new", "S750")
+    sender = MagicMock(uuid=TRANSPORTS["okin_new"].notify_characteristic)
+    off = bytearray.fromhex("000b0000000000000000")
+
+    async def reply(_uuid: str, data: bytes, *, response: bool = True) -> None:
+        if data == b"\x00\xb0":
+            ctrl._notification_handler(sender, off)
+
+    with virtual_clock():
+        ctrl._notification_handler(sender, off)
+        await ctrl.lights_on()
+        ctrl._notification_handler(sender, off)
+        await ctrl.lights_toggle()
+        ctrl.client.write_gatt_char.reset_mock()
+        ctrl.client.write_gatt_char.side_effect = reply
+        await ctrl.lights_off()
+
+    assert written(ctrl) == [b"\x00\xb0"]
+
+
+@pytest.mark.parametrize(("delay", "trusted"), [(0.3, False), (0.4, True)])
+async def test_streamed_report_right_after_a_blind_toggle_is_not_a_confirmation(
+    delay: float, trusted: bool
+) -> None:
+    ctrl = make_controller("okin_legacy", "S750")
+    sender = MagicMock(uuid=TRANSPORTS["okin_legacy"].notify_characteristic)
+    with virtual_clock():
+        await ctrl.lights_toggle()
+        await asyncio.sleep(delay)
+        ctrl._notification_handler(sender, bytearray(10))
+    assert (ctrl.light_state_reported_at is not None) is trusted
+
+
+@pytest.mark.parametrize("during_write", ["01", None])
+async def test_native_toggle_with_an_open_result_is_asked_after_the_window(
+    during_write: str | None,
+) -> None:
+    ctrl = make_controller("okin_new", "S750")
+    sender = MagicMock(uuid=TRANSPORTS["okin_new"].notify_characteristic)
+
+    def report(light: str) -> None:
+        ctrl._notification_handler(sender, bytearray.fromhex(f"000b00000000000000{light}"))
+
+    async def write(_uuid: str, data: bytes, *, response: bool = True) -> None:
+        if data != b"\x00\xb0" and during_write is not None:
+            report(during_write)
+
+    async def reply(_uuid: str, data: bytes, *, response: bool = True) -> None:
+        if data == b"\x00\xb0":
+            report("00")
+
+    with virtual_clock():
+        ctrl.client.write_gatt_char.side_effect = write
+        await ctrl.lights_toggle()
+        ctrl.client.write_gatt_char.reset_mock()
+        ctrl.client.write_gatt_char.side_effect = reply
+        await ctrl.lights_off()
+
+    assert written(ctrl) == [b"\x00\xb0"]
+
+
+@pytest.mark.parametrize(("later", "toggles"), [(0x40, 0), (0x00, 1), (None, 1)])
+async def test_streamed_reports_around_a_blind_toggle_decide_after_the_window(
+    later: int | None, toggles: int
+) -> None:
+    """A receiver may stream on, or report once and stay silent."""
+    ctrl = make_controller("okin_legacy", "S750")
+    sender = MagicMock(uuid=TRANSPORTS["okin_legacy"].notify_characteristic)
+
+    def report(light: int) -> None:
+        payload = bytearray(10)
+        payload[7] = light
+        ctrl._notification_handler(sender, payload)
+
+    async def write(_uuid: str, _data: bytes, *, response: bool = True) -> None:
+        report(0x00)
+
+    with virtual_clock():
+        ctrl.client.write_gatt_char.side_effect = write
+        await ctrl.lights_toggle()
+        report(0x00)
+        assert ctrl.light_state_reported_at is None
+        ctrl.client.write_gatt_char.reset_mock(side_effect=True)
+        if later is not None:
+            asyncio.get_running_loop().call_later(0.25, report, later)
+        await ctrl.lights_on()
+
+    assert len(written(ctrl)) == toggles
+
+
+@pytest.mark.parametrize("transport", ["okin_new", "okin_legacy"])
+async def test_a_report_confirming_the_toggle_during_its_write_settles_it(transport: str) -> None:
+    ctrl = make_controller(transport, "S750")
+    sender = MagicMock(uuid=TRANSPORTS[transport].notify_characteristic)
+    off, on = bytearray(10), bytearray(10)
+    off[1] = on[1] = 11
+    on[7 if transport == "okin_legacy" else 9] = 0x40 if transport == "okin_legacy" else 1
+
+    async def write(_uuid: str, data: bytes, *, response: bool = True) -> None:
+        if data != b"\x00\xb0":
+            ctrl._notification_handler(sender, on)
+
+    with virtual_clock() as clock:
+        ctrl._notification_handler(sender, off)
+        ctrl.client.write_gatt_char.side_effect = write
+        await ctrl.lights_on()
+        ctrl.client.write_gatt_char.reset_mock()
+        started = clock.now
+        await ctrl.lights_on()
+        assert clock.now == started
+    assert written(ctrl) == []
+
+
+async def test_a_toggle_that_was_not_sent_keeps_the_previous_window() -> None:
+    ctrl = make_controller("okin_legacy", "S750")
+    sender = MagicMock(uuid=TRANSPORTS["okin_legacy"].notify_characteristic)
+    with virtual_clock():
+        ctrl._notification_handler(sender, bytearray(10))
+        await ctrl.lights_on()
+        ctrl.client.write_gatt_char.side_effect = BleakError("not sent")
+        with pytest.raises(BleakError):
+            await ctrl.lights_off()
+        ctrl._notification_handler(sender, bytearray(10))
+    assert ctrl._light_status == 1
 
 
 async def test_legacy_app_reassembles_split_f4_frames_during_lights_off() -> None:

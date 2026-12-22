@@ -19,7 +19,7 @@ STATUS_QUERY_INTERVAL_SECONDS: Final = 45.0
 # How long the last report stays shown after the link closes.
 LIGHT_STATE_RETENTION_SECONDS: Final = 180.0
 
-# Legacy OKIN streams F4 FE 16 every ~100 ms and takes ~150-250 ms after a
-# toggle write before the telemetry bit flips; ignore stale in-flight frames
-# during this brief settle window to avoid UI bounce.
-LEGACY_LIGHT_TOGGLE_SETTLE_SECONDS: Final = 0.35
+# A report this soon after a toggle may predate it. Legacy OKIN streams F4 FE 16
+# every ~100 ms and flips its bit ~150-250 ms after the write, so a stale frame
+# is ignored. A route that can be asked is asked again before the next toggle.
+LIGHT_TOGGLE_SETTLE_SECONDS: Final = 0.35

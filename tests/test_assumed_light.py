@@ -227,3 +227,23 @@ async def test_unknown_capabilities_preserve_existing_assumed_light(
 
     assert _light_entities_for(hass, toggle_runtime) == []
     assert registry.async_get(existing.entity_id) is not None
+
+
+@pytest.mark.parametrize("target", [True, False])
+async def test_a_bed_that_turns_out_to_report_its_light_decides_the_toggle(
+    toggle_runtime, target: bool
+) -> None:
+    """The estimate may be wrong until the feedback light replaces this one."""
+    controller = toggle_runtime.controller
+    controller.supports_light_state_feedback = True
+    controller.lights_on = AsyncMock()
+    controller.lights_off = AsyncMock()
+    light = AdjustableBedAssumedLight(toggle_runtime)
+    light.async_write_ha_state = MagicMock()
+    light._attr_is_on = not target
+
+    await (light.async_turn_on() if target else light.async_turn_off())
+
+    controller.lights_toggle.assert_not_awaited()
+    (controller.lights_on if target else controller.lights_off).assert_awaited_once_with()
+    assert light.is_on is target

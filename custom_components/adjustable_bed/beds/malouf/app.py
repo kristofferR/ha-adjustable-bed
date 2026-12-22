@@ -104,6 +104,9 @@ class MaloufAppController(ProfileExecution[MaloufAppProfile], BedController):
         self._light_status: int | None = None
         self._light_state_generation = 0
         self._light_toggle_settle_until = 0.0
+        self._light_toggled_to: bool | None = None
+        self._light_disputed = False
+        self._light_reported_at: float | None = None
         self._legacy_assembler = codec.LegacyOkinNotificationAssembler()
         self._first_report = FirstReport(coordinator)
         self._connect_query_at = float("-inf")
@@ -652,6 +655,10 @@ class MaloufAppController(ProfileExecution[MaloufAppProfile], BedController):
         return None
 
     @property
+    def light_state_reported_at(self) -> float | None:
+        return self._light_reported_at
+
+    @property
     def light_state_uses_retained_fast_toggle(self) -> bool:
         return (
             self.supports_light_state_feedback
@@ -682,16 +689,22 @@ class MaloufAppController(ProfileExecution[MaloufAppProfile], BedController):
                 await self.write_command(codec.STATUS_QUERY)
 
             query = ask if self._route.status_query else None
+            if self._light_disputed:
+                # What the bed reports from here on cannot predate the toggle.
+                await asyncio.sleep(max(0.0, self._light_toggle_settle_until - self._loop_time()))
+                if query is None:
+                    # Its last report stands: it cannot be asked for another.
+                    self._light_disputed = False
             if (
                 not await self.await_report(
-                    lambda: self._light_status is not None,
+                    lambda: self._light_status is not None and not self._light_disputed,
                     query,
                     timeout=self._light_report_wait_seconds(),
                 )
                 and self._coordinator.cancel_command.is_set()
             ):
                 return False
-        if self._light_status is None:
+        if self._light_status is None or self._light_disputed:
             raise ValueError("Light state is unknown; use the native light toggle")
         return True
 
@@ -709,18 +722,27 @@ class MaloufAppController(ProfileExecution[MaloufAppProfile], BedController):
         self._require_function("light")
         frame = self._frame("light")
         query_after = self._route.status_query and "light" in self.profile.status_actions
-        previous = self._light_status
+        previous = None if self._light_disputed else self._light_status
         target = (not previous) if previous is not None else expected_target
         generation = self._light_state_generation
         client = self.client
         conn_generation = getattr(self._coordinator, "connection_generation", None)
 
-        def is_current() -> bool:
+        def same_link() -> bool:
             return (
-                self._light_state_generation == generation
-                and self.client is client
+                self.client is client
                 and (client is None or client.is_connected)
                 and getattr(self._coordinator, "connection_generation", None) == conn_generation
+            )
+
+        def is_current() -> bool:
+            return self._light_state_generation == generation and same_link()
+
+        def settle(result: bool | None) -> None:
+            """Expect reports from before the toggle; None if they cannot be told apart."""
+            self._light_toggled_to = result
+            self._light_toggle_settle_until = (
+                self._loop_time() + malouf_state.LIGHT_TOGGLE_SETTLE_SECONDS
             )
 
         updates: tuple[StateUpdate, ...]
@@ -734,21 +756,24 @@ class MaloufAppController(ProfileExecution[MaloufAppProfile], BedController):
             updates = ()
 
         def remember(delivery: Delivery) -> None:
-            if not is_current():
+            if not same_link():
+                return
+            if delivery is Delivery.NONE:
+                self._light_toggled_to, self._light_toggle_settle_until = before
                 return
             self._hold_link_for_report(delivery)
-            if target is None:
-                return
-            if delivery is Delivery.SENT:
-                self._light_status = 1 if target else 0
-                if self._transport == "okin_legacy":
-                    self._light_toggle_settle_until = (
-                        self._loop_time() + malouf_state.LEGACY_LIGHT_TOGGLE_SETTLE_SECONDS
-                    )
-            elif delivery is Delivery.PARTIAL:
-                self._light_status = None
-                self._light_toggle_settle_until = 0.0
+            # A report against the target during the write leaves the result open.
+            current = is_current()
+            agreed = current or bool(self._light_status) is target
+            result = target if agreed and delivery is Delivery.SENT else None
+            settle(result)
+            self._light_disputed = result is None
+            if current and target is not None:
+                # A partly sent toggle publishes the light as unknown.
+                self._light_status = None if result is None else int(result)
 
+        before = self._light_toggled_to, self._light_toggle_settle_until
+        settle(target)
         with self.sent_state(*updates, is_current=is_current), delivered(remember):
             await self.write_command(frame)
         if query_after:
@@ -998,15 +1023,17 @@ class MaloufAppController(ProfileExecution[MaloufAppProfile], BedController):
             updates.append(MASSAGE_REMAINING_MINUTES(self._massage_remaining))
         if self._transport != "okin_custom":
             old_light = self._light_status
-            if (
-                old_light is not None
-                and bool(state.light_status) != bool(old_light)
-                and self._loop_time() < self._light_toggle_settle_until
-            ):
-                pass
-            else:
-                if old_light is not None and bool(state.light_status) == bool(old_light):
+            passive = not self._can_query_status
+            disputed = (
+                self._loop_time() < self._light_toggle_settle_until
+                and bool(state.light_status) != self._light_toggled_to
+            )
+            if not (disputed and passive and self._light_toggled_to is not None):
+                if passive and not disputed:
                     self._light_toggle_settle_until = 0.0
+                self._light_disputed = disputed
+                if not disputed:
+                    self._light_reported_at = self._loop_time()
                 self._light_status = state.light_status
                 if old_light is None or bool(self._light_status) != bool(old_light):
                     self._light_state_generation += 1
@@ -1031,6 +1058,7 @@ class MaloufAppController(ProfileExecution[MaloufAppProfile], BedController):
             updates.append(MASSAGE_REMAINING_MINUTES(None))
         if updates:
             self.forward_controller_state_updates(*updates)
+        self._light_reported_at = None  # The light reads it in the update above.
 
 
 def require_app_transport(

@@ -50,7 +50,6 @@ if TYPE_CHECKING:
     from .beds.octo.controller import OctoController
 
 _LOGGER = logging.getLogger(__name__)
-_FAST_TOGGLE_SETTLE_SECONDS: Final = 0.35
 # Older retained state may have been changed with the remote, and a blind
 # toggle would then switch the light the wrong way.
 _FAST_TOGGLE_MAX_AGE_SECONDS: Final = 45.0
@@ -223,7 +222,13 @@ class AdjustableBedAssumedLight(AdjustableBedEntity, RestoreEntity, LightEntity)
         """Check and update the estimate inside the coordinator's command lock."""
 
         async def set_state(ctrl: BedController) -> None:
-            if self._attr_is_on != is_on:
+            if ctrl.supports_light_state_feedback:
+                # This bed reports its light after all. The feedback light
+                # replaces this one once the link closes.
+                await (ctrl.lights_on() if is_on else ctrl.lights_off())
+                self._attr_is_on = is_on
+                self.async_write_ha_state()
+            elif self._attr_is_on != is_on:
                 await self._async_toggle_to(ctrl, is_on)
 
         await self._coordinator.async_execute_controller_command(set_state, cancel_running=False)
@@ -868,10 +873,8 @@ class AdjustableBedOnOffLight(AdjustableBedEntity, RestoreEntity, LightEntity):
         self._auto_off_timer: asyncio.TimerHandle | None = None
         self._auto_off_seconds: int | None = None
         self._retention_timer: asyncio.TimerHandle | None = None
-        self._reported_on_link = False
-        # When the bed last confirmed the state; a toggle sent blind does not count.
+        # When the bed last reported the state; a toggle sent blind does not count.
         self._confirmed_at = float("-inf")
-        self._fast_toggle_settle_until = 0.0
         raw_toggle_seq = coordinator.controller_state.get(UNDER_BED_LIGHTS_TOGGLED)
         self._seen_light_toggle_seq: int = raw_toggle_seq if type(raw_toggle_seq) is int else 0
         # Counts published light state, so a command's assumed result never
@@ -977,24 +980,14 @@ class AdjustableBedOnOffLight(AdjustableBedEntity, RestoreEntity, LightEntity):
             and self._retention_timer is not None
         )
 
-    def _note_confirmed(self) -> None:
-        hass = getattr(self, "hass", None)
-        if hass is not None:
-            self._confirmed_at = hass.loop.time()
-
-    async def _fast_toggle(self, ctrl: BedController, target: bool) -> None:
-        """Toggle from retained state, which the sent value does not confirm."""
-        confirmed_at = self._confirmed_at
-        try:
-            await ctrl.lights_set_from_retained(target)
-        finally:
-            self._confirmed_at = confirmed_at
-            self._reported_on_link = False
-
-    def _arm_fast_toggle_settle(self) -> None:
-        hass = getattr(self, "hass", None)
-        if hass is not None:
-            self._fast_toggle_settle_until = hass.loop.time() + _FAST_TOGGLE_SETTLE_SECONDS
+    def _note_confirmed(self) -> bool:
+        """Remember when the bed last reported the light; False if not on this link."""
+        controller = self._coordinator.controller
+        reported_at = controller.light_state_reported_at if controller is not None else None
+        if reported_at is None:
+            return False
+        self._confirmed_at = reported_at
+        return True
 
     def _can_fast_toggle(self, ctrl: BedController, target: bool) -> bool:
         """Return True when retained state lets a slow passive link toggle immediately."""
@@ -1014,7 +1007,6 @@ class AdjustableBedOnOffLight(AdjustableBedEntity, RestoreEntity, LightEntity):
     def _handle_connection_state_update(self, connected: bool) -> None:
         """Invalidate feedback across disconnects unless retained with a staleness TTL."""
         if not connected:
-            self._fast_toggle_settle_until = 0.0
             if self._retained_across_disconnect():
                 return
             self._attr_is_on = None
@@ -1064,32 +1056,15 @@ class AdjustableBedOnOffLight(AdjustableBedEntity, RestoreEntity, LightEntity):
                     assert self._attr_is_on is not None
                     self._attr_is_on = not self._attr_is_on
                     self._arm_retention_timer()
-                    self._arm_fast_toggle_settle()
                 elif self._retained_across_disconnect():
-                    if self._reported_on_link:
-                        # The bed reported until this link closed.
-                        self._reported_on_link = False
-                        self._note_confirmed()
-                        self._arm_retention_timer()
+                    if self._note_confirmed():
+                        self._arm_retention_timer()  # Counts from the link's end.
                     return
                 else:
                     self._cancel_retention_timer()
                     self._attr_is_on = None
             else:
-                reported = bool(value)
-                hass = getattr(self, "hass", None)
-                if (
-                    self._feedback_only
-                    and self._attr_is_on is not None
-                    and reported != self._attr_is_on
-                    and hass is not None
-                    and hass.loop.time() < self._fast_toggle_settle_until
-                ):
-                    return
-                if reported == self._attr_is_on:
-                    self._fast_toggle_settle_until = 0.0
-                self._attr_is_on = reported
-                self._reported_on_link = True
+                self._attr_is_on = bool(value)
                 self._note_confirmed()
                 if self._feedback_only and self._retention_seconds is not None:
                     self._arm_retention_timer()
@@ -1149,7 +1124,7 @@ class AdjustableBedOnOffLight(AdjustableBedEntity, RestoreEntity, LightEntity):
             generation = self._state_generation
             if self._can_fast_toggle(ctrl, True):
                 fast_toggled = True
-                await self._fast_toggle(ctrl, True)
+                await ctrl.lights_set_from_retained(True)
             else:
                 await ctrl.lights_on()
 
@@ -1165,7 +1140,6 @@ class AdjustableBedOnOffLight(AdjustableBedEntity, RestoreEntity, LightEntity):
                     self._attr_is_on = True
                     if fast_toggled:
                         self._arm_retention_timer()
-                        self._arm_fast_toggle_settle()
                 else:
                     if fast_toggled:
                         self._cancel_retention_timer()
@@ -1190,7 +1164,7 @@ class AdjustableBedOnOffLight(AdjustableBedEntity, RestoreEntity, LightEntity):
             generation = self._state_generation
             if self._can_fast_toggle(ctrl, False):
                 fast_toggled = True
-                await self._fast_toggle(ctrl, False)
+                await ctrl.lights_set_from_retained(False)
             else:
                 await ctrl.lights_off()
 
@@ -1206,7 +1180,6 @@ class AdjustableBedOnOffLight(AdjustableBedEntity, RestoreEntity, LightEntity):
                     self._cancel_auto_off()
                     if fast_toggled:
                         self._arm_retention_timer()
-                        self._arm_fast_toggle_settle()
                 else:
                     if fast_toggled:
                         self._cancel_retention_timer()

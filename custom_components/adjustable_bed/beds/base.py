@@ -1160,6 +1160,11 @@ class BedController(GattWriter):
         return None
 
     @property
+    def light_state_reported_at(self) -> float | None:
+        """Loop time of the bed's last light report on this link, if it retains state."""
+        return None
+
+    @property
     def light_state_uses_retained_fast_toggle(self) -> bool:
         """Toggle immediately from retained state on slow passive feedback links."""
         return False
