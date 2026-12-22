@@ -8381,7 +8381,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             if self._pending_entry != data or result is None or not result.succeeded:
                 return self.async_abort(reason=(
                     "moteck_adapter_verification_required"
-                    if data[CONF_BED_TYPE] in MOTECK_TBA3_BED_TYPES
+                    if data[CONF_BED_TYPE] in MOTECK_ADAPTER_BED_TYPES
                     else f"{data[CONF_BED_TYPE]}_verification_required"
                 ))
         if _is_dr_oz(data) and (

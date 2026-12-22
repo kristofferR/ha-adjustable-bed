@@ -1,4 +1,4 @@
-"""One- and two-motor layouts from MOTECK TBA5MTK 1.0.2."""
+"""One- and two-motor layouts from MOTECK TBA5 1.0.2 and its earlier SIGMA BK 1.0.1 release."""
 
 from dataclasses import dataclass
 from typing import Final

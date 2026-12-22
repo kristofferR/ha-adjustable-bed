@@ -143,7 +143,7 @@ open its guide. Each guide says whether the bed has been tested.
 | [M3 Ambient](docs/beds/ambient.md) | M3 Ambient | M3 Ambient |
 | [Malouf / Lucid](docs/beds/malouf.md) | [Dr Oz Base](docs/beds/malouf.md#dr-oz-base), [Lucid Base](docs/beds/malouf.md#lucid-base), [Malouf Base](docs/beds/malouf.md#malouf-base), [Malouf remotes](docs/beds/malouf.md#choosing-a-profile) | Dr Oz Good Life, Lucid, Malouf, Structures |
 | [MOTECK BLE Adapter / UMEC BLE Adapter](docs/beds/avek.md#ble-adapter-and-umec-ble-adapter) | MOTECK BLE Adapter, UMEC BLE Adapter | MOTECK, UMEC |
-| [MOTECK TBA5](docs/beds/avek.md#moteck-tba5) | MOTECK TBA5 | MOTECK |
+| [MOTECK TBA5](docs/beds/avek.md#moteck-tba5) | MOTECK TBA5, SIGMA BK | MOTECK, SIGMA BK |
 | [MotoMotion](docs/beds/motomotion.md) | [Adjustable Lift Bed](docs/beds/motomotion.md#adjustable-lift-bed), [Bedgear](docs/beds/motomotion.md#bedgear), [ErgoBed Control](docs/beds/motomotion.md#ergobed-control), [L2 Motion](docs/beds/motomotion.md#l2-motion), [MoodBase](docs/beds/motomotion.md#moodbase), MotoMotion, [VivaSleep](docs/beds/motomotion.md#vivasleep) | Bedgear, Bob Mills Furniture, Leon's, MotoMotion |
 | [MotoSleep / Power Bob](docs/beds/motomotion.md#motosleep-and-power-bob-family) | MotoSleep / Power Bob | HHC, Power Bob |
 | [myisense](docs/beds/myisense.md) | [myisense adjustable base](docs/beds/keeson.md#myisense-base), myisense mattress pump | iSense |
