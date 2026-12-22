@@ -910,6 +910,18 @@ value. A malformed saved quad selector has codec proof only and no user control.
 See [Cosyworld Smart Control](../beds/octo.md#cosyworld-smart-control).
 
 
+## Early Richmat remote apps
+
+AppRMControl 18.2.5, Bailey's Bed Control 2.1.2, INNOVA 1.0.0, LP 2.0.0 and
+W.Silver Products 1.1.0 share one engine. The unchanged Richmat codec reproduces
+every key, release, greeting and alarm frame, bare and framed, so they are one
+profile (`profiles/richmat_early.py`) over one key table with per-app rules. The
+table keeps the tokens the apps store. A layout resolves to plain codes for the
+connected bed, and keys without a framed code drop out there. They are not the
+newer apps' profiles: those always frame, hold at other intervals and find the
+service by UUID. See
+[Early Richmat remote apps](../beds/richmat.md#early-richmat-remote-apps).
+
 ## TSS Remote
 
 TSS Remote 1.0.4 uses the unchanged Richmat raw-command, additive function,

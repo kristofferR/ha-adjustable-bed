@@ -279,6 +279,7 @@ from .const import (
 from .profiles import moteck_tba3
 from .profiles.ativita import PROFILES as ATIVITA_PROFILES
 from .profiles.lp_control import VARIANT as LP_CONTROL_VARIANT
+from .profiles.richmat_early import APPS as RICHMAT_EARLY_APPS
 
 
 def hidden_generic_fields(bed_type: str | None, variant: str | None) -> frozenset[str]:
@@ -693,6 +694,10 @@ _BY_VARIANT: Final[dict[tuple[str, str], SideProfile]] = {
         "Home Zone Adjustable", variant_owned=True
     ),
     (BED_TYPE_RICHMAT_CLASSIC_APPS, "svenson"): SideProfile("SVEN & SON (older)", variant_owned=True),
+    **{
+        (BED_TYPE_RICHMAT_CLASSIC_APPS, app): SideProfile(profile.name, variant_owned=True)
+        for app, profile in RICHMAT_EARLY_APPS.items()
+    },
     ("linak", "carpe_diem"): SideProfile("Carpe Diem Beds", frozenset({CONF_MOTOR_COUNT, CONF_HAS_MASSAGE}), variant_owned=True),
     ("linak", "iloom"): SideProfile("iloom bed control"),
     ("linak", "aa_control_my_bed"): SideProfile(

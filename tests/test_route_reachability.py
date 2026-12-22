@@ -666,6 +666,40 @@ def _richmat_product_rows(
     return rows
 
 
+def richmat_early_cases() -> Iterator[Case]:
+    """Every distinct key row of the five early Richmat apps, on each connection it works on."""
+    from custom_components.adjustable_bed.codec import richmat as codec
+    from custom_components.adjustable_bed.profiles import richmat_early as early
+    from custom_components.adjustable_bed.profiles.richmat_early_data import ROWS
+
+    apps = {app.letter: key for key, app in early.APPS.items()}
+    for letters, codes, _keys in ROWS:
+        app, layout = apps[letters[0]], codes.split()[0]
+        for link in ("bare", "framed") if early.APPS[app].framed else ("bare",):
+            keys = early.remote(app, layout, nordic=link == "bare")
+            if not keys:
+                continue
+            commands = {
+                **{f"{axis}:{way}": code for axis, pair in keys.axes.items()
+                   for way, code in zip(("up", "down"), pair, strict=True)},
+                **{f"{name}:recall": preset.recall.code for name, preset in keys.presets.items()},
+                **{f"{name}:save": preset.save.code for name, preset in keys.presets.items() if preset.save},
+                **{name: command.code for name, command in keys.buttons.items()},
+                **{f"{minutes} minutes": code for minutes, code in keys.timers.items()},
+            }
+            yield Case(
+                "richmat_early", f"{app}:{layout}:{link}",
+                scenario(
+                    "richmat_classic_apps:apprmcontrol:V4RM:" + link,
+                    protocol_variant=app, entry_data={"product_type": layout},
+                ),
+                {
+                    name: codec.encode("nordic", code) if link == "bare" else codec.frame(codec.BED, 1, 0, code)
+                    for name, code in commands.items() if code is not None
+                },
+            )
+
+
 def avocado_2_cases() -> Iterator[Case]:
     """Every normal key and confirmed save for each picker on each encoding."""
     vectors = json.loads((FIXTURES / "avocado_2.json").read_text())
@@ -1495,6 +1529,7 @@ def xpbase_cases() -> Iterator[Case]:
 
 
 FAMILIES: tuple[Callable[[], Iterator[Case]], ...] = (
+    richmat_early_cases,
     ai_mattress_cases,
     xpbase_cases,
     sensai_cases,

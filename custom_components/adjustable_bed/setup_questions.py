@@ -477,6 +477,7 @@ from .profiles import (
     okin_gateway_apps,
     okin_remote_bts,
     ormatek_smartbed,
+    richmat_early,
     sealy_smart_life,
     secret_motionbed,
     sleeptone,
@@ -1836,6 +1837,27 @@ def _svenson_seed(
 def _svenson_layout_choices(data: Mapping[str, Any]) -> Mapping[str, str]:
     choices = svenson.layouts_for_name(data.get(CONF_BLE_DEVICE_NAME)) or tuple(svenson.LAYOUTS)
     return {code: code for code in choices}
+
+
+def _early_layout_choices(data: Mapping[str, Any]) -> Mapping[str, str]:
+    """The app's layouts, or the few its chooser offers for this Bluetooth name."""
+    app = str(data[CONF_PROTOCOL_VARIANT])
+    named = richmat_early.layouts_for_name(app, data.get(CONF_BLE_DEVICE_NAME))
+    codes = named if len(named) > 1 else sorted(richmat_early.layouts(app))
+    return {code: code for code in codes}
+
+
+def _early_layout_default(data: Mapping[str, Any]) -> Any:
+    named = richmat_early.layouts_for_name(
+        str(data[CONF_PROTOCOL_VARIANT]), data.get(CONF_BLE_DEVICE_NAME)
+    )
+    return named[0] if len(named) == 1 else REQUIRED
+
+
+def _early_errors(data: Mapping[str, Any]) -> dict[str, str]:
+    if data.get(CONF_PRODUCT_TYPE) in richmat_early.layouts(str(data[CONF_PROTOCOL_VARIANT])):
+        return {}
+    return {CONF_PRODUCT_TYPE: "richmat_classic_layout"}
 
 
 def _mlily_classic_seed(
@@ -5235,6 +5257,26 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
         title=_classic_title,
         seed=_svenson_seed,
     ),
+    # The early apps read the layout from the Bluetooth name, or ask for it.
+    **{
+        f"{BED_TYPE_RICHMAT_CLASSIC_APPS}:{app}": SetupProfile(
+            owns={
+                CONF_MOTOR_COUNT: 2,
+                CONF_HAS_MASSAGE: False,
+                CONF_DISABLE_ANGLE_SENSING: True,
+                CONF_MOTOR_PULSE_DELAY_MS: richmat_early.TICK_MS,
+            },
+            questions=(
+                Question(
+                    CONF_PRODUCT_TYPE, _early_layout_choices, _early_layout_default, searchable=True
+                ),
+            ),
+            validate=_early_errors,
+            title=_classic_title,
+            seed=_svenson_seed,
+        )
+        for app in richmat_early.APPS
+    },
     # The Jensen / Svane family step picks the app and bed, and the form before
     # it was drawn for Svane, which sets these itself. The JMC400 box asks for
     # its PIN (empty uses the default PIN) and the generic settings its old row

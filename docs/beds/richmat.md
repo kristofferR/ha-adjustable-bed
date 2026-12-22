@@ -113,6 +113,11 @@ Bluetooth name does not tell which layout a bed has, so you pick it in setup (se
 | ✅ | [Richmat](https://play.google.com/store/apps/details?id=com.richmat.richmat) 4.2.0 (42006) | `com.richmat.richmat` | [Richmat 4.2.0](#richmat-420) |
 | Partial | [Germany Motions GM Bed Control](https://play.google.com/store/apps/details?id=com.desarketing.gmcontrol) 3.0.0 (3) | `com.desarketing.gmcontrol` | [GM Bed Control](#gm-bed-control) |
 | 🧪 | [Garvee](https://play.google.com/store/apps/details?id=com.richmat.garvee) 1.0.2 (10200) | `com.richmat.garvee` | [Garvee (CNRN)](#garvee) |
+| ✅ | AppRMControl 18.2.5 (67) | `com.richmat.AppRMControl` | [Early Richmat remote apps](#early-richmat-remote-apps) |
+| ✅ | Bailey's Bed Control 2.1.2 (5) | `com.richmat.baileys` | [Early Richmat remote apps](#early-richmat-remote-apps) |
+| ✅ | INNOVA 1.0.0 (1) | `com.richmat.appinnova` | [Early Richmat remote apps](#early-richmat-remote-apps) |
+| ✅ | LP Adjustable Base 2.0.0 (2) | `com.richmat.LP` | [Early Richmat remote apps](#early-richmat-remote-apps) |
+| ✅ | W.Silver Products 1.1.0 (20) | `com.richmat.w.silver` | [Early Richmat remote apps](#early-richmat-remote-apps) |
 | ✅ | [RMControl](https://play.google.com/store/apps/details?id=com.richmat.rmcontrol2) 21.3.7 | `com.richmat.rmcontrol2` | [RMControl](#rmcontrol); the [Richmat remotes](#richmat-remotes) cover the same beds |
 | ✅ | [DoctorSleep](https://play.google.com/store/apps/details?id=com.richmat.doctor_sleep) 1.3.5 (9) | `com.richmat.doctor_sleep` | [DoctorSleep](#doctorsleep) |
 | ✅ | [BedTech](https://play.google.com/store/apps/details?id=com.bedtech) 7.1.3 (14) | `com.bedtech` | [BedTech](#bedtech) |
@@ -211,7 +216,11 @@ Setup then asks which app you use; the bed's name and services never decide it.
    [Classic Richmat apps](#classic-richmat-apps)).
 4. **SleepFunction Bed Control:** choose the four-character layout under
    [SleepFunction Bed Control](#sleepfunction-bed-control).
-5. **No app: Richmat remote:** choose the remote
+5. **RMControl app (older)**, **Bailey's Bed Control app (older)**, **INNOVA app
+   (Richmat)**, **LP Adjustable Base app (2.0)** or **W.Silver Products app (1.1)**:
+   confirm the layout read from the Bluetooth name, or choose it (see
+   [Early Richmat remote apps](#early-richmat-remote-apps)).
+6. **No app: Richmat remote:** choose the remote
    code. A code the Bluetooth name carries is preselected (see
    [Richmat remotes](#richmat-remotes)).
 
@@ -265,6 +274,7 @@ sends STOP.
 | Lunio Smart+ | `luniosmart` | platform GATT order | fixed two-axis layout | 100 ms stream and explicit release |
 | SonicSleep | `sonicsleep` | platform GATT order | fixed IQRM product | renewable lease; no release packet |
 | MLILY 1.0.3 | `mlily_classic` | W1, W2, N1, W4 | explicit remote layout | renewable lease |
+| Early remote apps | `richmat_classic_apps` | third service, by position | per-layout keys | renewable lease |
 | HJBed | `hjbed` | W1, N1, W5, W4, W3, W2 | per-product catalog | renewable lease |
 | Richmat 4.2.0 | `richmat_app` | N1, W1, W2, W3, W4, W5 | per-model catalog | renewable lease |
 | Garvee (CNRN) | `richmat_app` | platform GATT order | CNRN catalog | renewable lease |
@@ -3687,6 +3697,398 @@ control's number and name, and `alarm_actions` lists the names an alarm accepts.
 #### Evidence
 
 Based on the five classic apps. Not yet tested on hardware.
+
+### Early Richmat remote apps
+
+**App:** AppRMControl 18.2.5 (`com.richmat.AppRMControl`), Bailey's Bed Control 2.1.2 (`com.richmat.baileys`), INNOVA 1.0.0 (`com.richmat.appinnova`), LP Adjustable Base 2.0.0 (`com.richmat.LP`) and W.Silver Products 1.1.0 (`com.richmat.w.silver`)
+
+**Status:** Not yet tested
+
+These are older packages than the apps of the same names, which have rows of their
+own. They share one remote with a key table per layout, and send single characters
+to older beds. No other Richmat profile changes.
+
+#### Setup
+
+- Choose the row of the app you use: **RMControl app (older)**, **Bailey's Bed
+  Control app (older)**, **INNOVA app (Richmat)**, **LP Adjustable Base app (2.0)**
+  or **W.Silver Products app (1.1)**. The phone may show AppRMControl as RMControl.
+- Setup then asks for the remote layout. The first four characters of the Bluetooth
+  name preselect it, whatever their case. The aliases and choosers in the table
+  below count only at the start of the name.
+- Detection: none. A matching name only adds these apps as candidates beside the
+  detected Richmat route.
+- **Connection:** the apps take the third Bluetooth service and its first two
+  characteristics by position, and read no UUID. If the second characteristic has
+  the Write property, the bed takes bare characters there. Otherwise it takes
+  frames on the first one. INNOVA and LP know only bare characters. Home Assistant
+  follows the same rule, and counts the generic services that some adapters hide.
+- Keys with no framed code exist only on a bare connection. Home Assistant remembers
+  the connection a bed has, and lists the keys that work on it. If none of a
+  layout's keys do, the bed reports that the remote does not fit it.
+
+#### Controls
+
+Each layout has the motors, presets, memories, light, massage keys and timers its
+remote shows, listed in the table below.
+
+- **Motors** are named by the section the app's picture fills. BERM and I5RM draw
+  head and back on one pair of keys and the back alone on another. Where the
+  pictures contradict each other or show no section, the motor keeps a number:
+  V9RM, VMRM and VNRM (**Motor 1** and **Motor 3**), UNRM (**Motor 3**) and U3RM
+  (**Motor 3**, **4** and **5**). The same key can move another section on another
+  remote. GMRM prints only GM1 to GM6, so its motors are named from the same six
+  codes on the other Richmat remotes.
+- **U3RM** has one pair of arrows whose motor follows the last preset pressed, and
+  starts on head and lumbar. **GVRM** starts in head mode and has a leg mode. Both
+  choices only live in the phone, so Home Assistant offers every motor and massage
+  key directly.
+- **Saving** a preset or memory, programming a position on ONRM and THRM, and
+  resetting the bed's settings ask for confirmation. On U3RM the reset is a long
+  press of Flat in the app.
+- On a framed bed AppRMControl recalls a preset again right after saving it. Home
+  Assistant only saves, so that a save never starts a movement.
+- A2RM's older apps swap the save keys of memory 2 and 3. Home Assistant saves each
+  memory to the slot it recalls.
+- **Light** is a toggle. I1RM, ZRA0 and U5RM (INNOVA, LP and W.Silver) have separate
+  on and off keys and get a light. IBRM only has the off key.
+- B8RM's plus and minus and ONRM's P keep the names on the remote. P may program a
+  position, so it starts disabled and asks for confirmation.
+- V8RM and ZR50 have no 30 minute timer on a framed bed in AppRMControl, nor V8RM in
+  Bailey's: the app would send the factory reset there. BERM's Massage heading also
+  sends that byte and is not offered. V8RM's framed TV key is left out of the same two
+  apps, because its code belongs to no preset.
+
+A preset the remote repeats while held, and the raise-only key of U8RM, V5RM, V6RM
+and VARM, accept a [renewable hold](../SERVICES.md#renewable-holds) and
+[Hold control](../SERVICES.md#hold_control). A press of one sends the configured
+number of pulses.
+
+<!-- generated:richmat-early -->
+<!-- Generated by scripts/generate_codec_docs.py from the codec and profile data. Edit those, not this block. -->
+
+Letters mark each app in the key table.
+
+| App | Layouts | Bed connections | Name prefixes | Recall and save | Alarm layouts |
+|---|---|---|---|---|---|
+| RMControl (older) (A) | 116 | bare and framed | ZRS0 offers B8TT, B9TT; ZRS1 offers ZRI0, I4RM, I5RM; ZRS2 offers ZR00, ZR01 | 1 write and a release; framed: 2 recall writes, no release | I3RM, U4RM, V4RM, X1RM, ZR10, ZR50 |
+| Bailey's Bed Control (older) (B) | 127 | bare and framed | ZR12 opens UMRM; ZR90 opens S9RM; ZRS0 offers B8TT, B9TT; ZRS1 offers ZRI0, I4RM, I5RM; ZRS2 offers ZR00, ZR01 | 1 write and a release; framed: 1 recall write, no release | I3RM, IGRM, U4RM, V4RM, X1RM, ZR10, ZR50 |
+| INNOVA (Richmat) (I) | 49 | bare only | layout code only | 3 writes and a release | none |
+| LP Adjustable Base (2.0) (L) | 61 | bare only | layout code only | 3 writes and a release | none |
+| W.Silver Products (1.1) (W) | 135 | bare and framed | ZR12 opens UMRM; ZR90 opens S9RM; ZRS0 offers B8TT, B9TT; ZRS1 offers ZRI0, I4RM, I5RM; ZRS2 offers ZR00, ZR01 | 1 write and a release; framed: 1 recall write, no release | I3RM, IGRM, M3RM, O1RM, O4RM, U2RM, U4RM, ULRM, V2RM, V4RM, W2RM, X1RM, Y3RM, ZR10, ZR50 |
+
+| Step | Bytes and time |
+|---|---|
+| Framed greeting | `6E 02 01 00 71` once notifications are on, then 500 ms |
+| Held key | every 100 ms, then one release |
+| Tap | one write, then a release 100 ms later |
+| Release | `6E` bare, `6E 01 00 6E DD` framed |
+| BERM and THRM press | `6D` before the first write |
+| Alarm query and answer | `6E 08 01 01 78`, `6E 09 01 00 78` within 5000 ms |
+| Alarm in 90 minutes, zero gravity with massage | `6E 05 5A 00 CD`, 50 ms, `6E 06 00 79 ED` |
+| Alarm off | `6E 05 00 00 73`, `6E 06 00 00 74` |
+
+Keys show the byte a bare connection takes, and the code in the frame where it
+differs (`34→24`). A key marked `!` has no framed code, so it exists only on a
+bare connection. `*` is a preset the remote repeats while held. Two codes are up
+and down, or recall and save.
+
+| Layouts | Apps | Keys |
+|---|---|---|
+| 6BRM | AIL | Back `34!/37!`; Legs `36!/41!`; Back and legs `38!/39!` |
+| 6BRM | BW | Back `34→24/37→25`; Legs `36→26/41→27`; Back and legs `38→29/39→2A` |
+| A2RM | ABIL | Back `24!/25!`; Legs `26!/27!`; Back and legs `29!/2A!`; Memory 1 `2E!/2B!`; Memory 2 `2F!/2C!`; Memory 3 `30!/2D!`; Head massage `32!`; Foot massage `33!`; Massage intensity up `34!`; Massage intensity down `35!`; Massage speed up `36!`; Massage speed down `37!`; Massage wave `39!`; Pulse massage `38!`; Constant massage `3A!` |
+| A2RM | W | Back `24/25`; Legs `26/27`; Back and legs `29/2A`; Memory 1 `2E/2B`; Memory 2 `2F/2C`; Memory 3 `30/2D`; Head massage `32`; Foot massage `33`; Massage intensity up `34`; Massage intensity down `35`; Massage speed up `36`; Massage speed down `37`; Massage wave `39`; Pulse massage `38`; Constant massage `3A` |
+| A3RM | ABW | Back `35!/38!`; Legs `37!/41!`; Back and legs `36!/39!`; Flat `31!`; Zero gravity `34!*`; TV `33!*`; Lounge `32!*`; Memory 1 `42!/43!`; Memory 2 `44!/45!`; Light `46!`; Massage intensity up `48!`; Massage intensity down `4B!`; Massage mode `4A!`; Massage timer / all on `4C!`; Timer 10 `5F!`; Timer 20 `63!`; Timer 30 `61!` |
+| A3RM | IL | Back `35!/38!`; Legs `37!/41!`; Back and legs `36!/39!`; Flat `31!*`; Zero gravity `34!*`; TV `33!*`; Lounge `32!*`; Memory 1 `42!/43!`; Memory 2 `44!/45!`; Light `46!`; Massage intensity up `48!`; Massage intensity down `4B!`; Massage mode `4A!`; Massage timer / all on `4C!`; Timer 10 `4C!`; Timer 20 `4D!`; Timer 30 `4E!` |
+| A6RM | ABIL | Back `24!/25!`; Legs `26!/27!`; Flat `31!*`; Zero gravity `45!/66!` |
+| A6RM | W | Back `24/25`; Legs `26/27`; Flat `31*`; Zero gravity `45/66!` |
+| A7RM, VJRM | ABW | Back `24/25`; Legs `26/27`; Flat `31`; Memory 1 `2E/2B` |
+| A7RM | IL | Back `24!/25!`; Legs `26!/27!`; Flat `31!`; Memory 1 `2E!/2B!` |
+| B1RM | ABIL | Back `24!/25!`; Legs `26!/27!`; Flat `31!*`; Light `3C!`; Head massage `32!`; Foot massage `33!`; Low massage `67!`; High massage `68!`; Massage off `5A!` |
+| B1RM | W | Back `24/25`; Legs `26/27`; Flat `31`; Light `3C`; Head massage `32`; Foot massage `33`; Low massage `67`; High massage `68`; Massage off `5A` |
+| B2RM | ABL | Back `24!/25!` |
+| B2RM | W | Back `24/25` |
+| B6RM, B6RU | ABILW | Back `24!/25!`; Legs `26!/27!`; Back and legs `29!/2A!` |
+| B7RM | ABIL | Back `24!/25!`; Legs `26!/27!`; Back and legs `29!/2A!`; Flat `31!*` |
+| B7RM | W | Back `24/25`; Legs `26/27`; Back and legs `29/2A`; Flat `31*` |
+| B8RM | ABW | Back `24!/25!`; Legs `26!/27!`; Flat `31!`; Zero gravity `45!/66!`; Massage plus `48!`; Massage minus `4B!` |
+| B8TT | ABW | Back `24/25`; Legs `26/27`; Flat `31`; Zero gravity `45/66`; Foot massage up `4E`; Foot massage down `4F` |
+| B9TT | ABW | Back `24/25`; Legs `26/27`; Flat `31`; Zero gravity `45/66`; Memory 1 `2E/2B`; Foot massage up `4E`; Foot massage down `4F`; Massage on/off `5D`; Massage off `47`; Reset `62` |
+| BERM | ABW | Back `42!/43!`; Legs `37!/41!`; Head and back `35!/38!`; Pillow `44!/45!`; Flat `31!*`; Zero gravity `34!*`; TV `33!*`; Lounge `32!*`; Light `36!`; Head massage up `46!`; Head massage down `49!`; Foot massage up `48!`; Foot massage down `4B!`; Massage mode `4A!`; Massage off `47!`; Timer 15 `5F!`; Timer 20 `63!`; Timer 30 `61!` |
+| BERM | IL | Back `42!/43!`; Legs `37!/41!`; Head and back `35!/38!`; Pillow `44!/45!`; Flat `31!*`; Zero gravity `34!*`; TV `33!*`; Lounge `32!*`; Light `36!`; Head massage up `46!`; Head massage down `49!`; Foot massage up `48!`; Foot massage down `4B!`; Massage mode `4A!`; Massage off `47!`; Timer 15 `4C!`; Timer 20 `4D!`; Timer 30 `4E!` |
+| BZRM | ABILW | Back `24!/25!`; Legs `26!/27!`; Flat `31!*`; Zero gravity `45!/66!`; TV `58!/64!`; Lounge `59!/65!`; Memory 1 `2E!/2B!`; Memory 2 `30!/2D!`; Memory 3 `2F!/2C!`; Relax position `70!*`; Light `3C!`; Massage intensity up `34!`; Massage intensity down `35!`; Massage mode `48!`; Massage off `5F!`; Timer 10 `5F!`; Timer 20 `63!`; Timer 30 `61!` |
+| D0RM | W | Back `24/25`; Legs `26/27`; Flat `31`; Zero gravity `45/66`; Anti-snore `46/69`; Memory 1 `2E/2B`; Memory 2 `2F/2C`; Light `3C`; Head massage `4C`; Foot massage `4E`; Massage mode `48`; Massage off `5E`; Timer 120 `5F`; Timer 180 `63`; Timer 300 `61` |
+| D2RM | ABIL | Back `24!/25!`; Legs `26!/27!`; Back and legs `29!/2A!`; Flat `31!*`; Zero gravity `45!*`; TV `58!*`; Memory 1 `2E!/2B!`; Memory 2 `2F!/2C!`; Light `3C!`; Head massage `4C!`; Foot massage `4E!`; Massage mode `48!`; Massage off `5F!` |
+| D2RM | W | Back `24/25`; Legs `26/27`; Back and legs `29/2A`; Memory 1 `2E/2B`; Memory 2 `2F/2C` |
+| D4RM | A | Back `24/25`; Legs `26/27`; Lumbar `41/42`; Tilt `3F/40`; Flat `31`; Zero gravity `45`; Anti-snore `46`; TV `58`; Memory 1 `2E/2B`; Memory 2 `2F/2C`; Light `3C`; Head massage `4C`; Foot massage `4E`; Massage mode `48`; Massage off `5F` |
+| D4RM | BW | Back `24/25`; Legs `26/27`; Lumbar `41/42`; Tilt `3F/40`; Flat `31`; Zero gravity `45/66`; Anti-snore `46/69`; TV `58/64`; Memory 1 `2E/2B`; Memory 2 `2F/2C`; Light `3C`; Head massage `4C`; Foot massage `4E`; Massage mode `48`; Massage off `5F` |
+| D4RM | IL | Back `24!/25!`; Legs `26!/27!`; Lumbar `41!/42!`; Tilt `3F!/40!`; Flat `31!*`; Zero gravity `45!*`; Anti-snore `46!*`; TV `58!*`; Memory 1 `2E!/2B!`; Memory 2 `2F!/2C!`; Light `3C!`; Head massage `4C!`; Foot massage `4E!`; Massage mode `48!`; Massage off `5F!` |
+| GMRM | ABW | Back `34!/37!`; Legs `36!/41!`; Back and legs `38!/39!` |
+| GVRM | ABILW | Legs `33!/34!`; Head `31!/32!`; Flat `45!*`; Zero gravity `44!*`; TV `42!*`; Lounge `43!*`; Light `46!`; Head massage on/off `35!`; Foot massage on/off `36!`; Head massage up `37!`; Head massage down `38!`; Foot massage up `39!`; Foot massage down `41!`; Massage off `47!` |
+| I1RM | ABW | Back `24!/25!`; Legs `26!/27!`; Flat `31!*`; Zero gravity `45!/66!`; Anti-snore `46!/69!`; TV `58!/64!`; Memory 1 `2E!/2B!`; Memory 2 `2F!/2C!`; Light `3C!`; Light off `75!`; Head massage `4C!`; Foot massage `4E!`; Massage mode `48!`; Massage off `5E!`; Timer 10 `5F!`; Timer 20 `63!`; Timer 30 `61!` |
+| I1RM | L | Legs `26!/27!`; Pillow `3F!/40!`; Flat `31!*`; Zero gravity `45!/66!`; Anti-snore `46!/69!`; TV `58!/64!`; Memory 1 `2E!/2B!`; Memory 2 `2F!/2C!`; Light `3C!`; Light off `75!`; Head massage `4C!`; Foot massage `4E!`; Massage mode `48!`; Massage off `5E!`; Timer 10 `5F!`; Timer 20 `63!`; Timer 30 `61!` |
+| I2RM | ABW | Back `24/25`; Legs `26/27`; Back and legs `29/2A`; Flat `31`; Zero gravity `45/66`; Anti-snore `46/69`; TV `58/64`; Memory 1 `2E/2B`; Memory 2 `2F/2C`; Light `3C`; Head massage `4C`; Foot massage `4E`; Massage mode `48`; Massage on/off `5D` |
+| I2RM | L | Back `24!/25!`; Legs `26!/27!`; Back and legs `29!/2A!`; Flat `31!`; Zero gravity `45!/66!`; Anti-snore `46!/69!`; TV `58!/64!`; Memory 1 `2E!/2B!`; Memory 2 `2F!/2C!`; Light `3C!`; Head massage `4C!`; Foot massage `4E!`; Massage mode `48!`; Massage on/off `5D!` |
+| I3RM | ABW | Back `24/25`; Legs `26/27`; Back and legs `29/2A`; Flat `31`; Zero gravity `45/66`; Anti-snore `46/69`; TV `58/64`; Lounge `59/65`; Memory 1 `2E/2B`; Memory 2 `2F/2C` |
+| I3RM | L | Back `24!/25!`; Legs `26!/27!`; Back and legs `29!/2A!`; Flat `31!*`; Zero gravity `45!/66!`; Anti-snore `46!/69!`; TV `58!/64!`; Lounge `59!/65!`; Memory 1 `2E!/2B!`; Memory 2 `2F!/2C!` |
+| I4RM | ABW | Back `24/25`; Legs `26/27`; Pillow `3F/40`; Flat `31`; Zero gravity `45/66`; Anti-snore `46/69`; Memory 1 `2E/2B`; Light `3C`; Head massage up `4C`; Head massage down `4D`; Foot massage up `4E`; Foot massage down `4F`; Massage wave `39`; Massage off `47`; Reset `62` |
+| I5RM | ABW | Back `41/42`; Legs `26/27`; Head and back `24/25`; Pillow `3F/40`; Flat `31`; Zero gravity `45/66`; Anti-snore `46/69`; Memory 1 `2E/2B`; Memory 2 `2F/2C`; Light `3C`; Head massage up `4C`; Head massage down `4D`; Foot massage up `4E`; Foot massage down `4F`; Massage wave `39`; Massage off `47`; Reset `62` |
+| I6RM | ABW | Memory 1 `2E!/2B!`; Memory 2 `2F!/2C!` |
+| I7RM | ABW | Back `24/25`; Legs `26/27`; Flat `31`; Zero gravity `45/66`; Anti-snore `46/69`; Memory 1 `2E/2B`; Light `3C`; Head massage `4C`; Foot massage `4E`; Massage mode `48`; Massage on/off `5D` |
+| I8RM | ABW | Back `24!/25!`; Legs `26!/27!`; Pillow `3F!/40!`; Flat `31!`; Anti-snore `46!/69!`; Memory 1 `2E!/2B!`; Light `3C!`; Head massage `4C!`; Foot massage `4E!`; Massage mode `48!`; Massage on/off `5D!` |
+| I9RM | ABW | Back `24/25`; Legs `26/27`; Flat `31`; Anti-snore `46/69`; Memory 1 `2E/2B`; Head massage on/off `32` |
+| IARM | ABW | Back `24/25`; Legs `26/27`; Back and legs `29/2A`; Flat `31`; Zero gravity `45/66`; TV `58/64`; Memory 1 `2E/2B`; Memory 2 `2F/2C`; Light `3C`; Head massage `4C`; Foot massage `4E`; Massage mode `48`; Massage off `5F` |
+| IBRM | ABW | Back `24!/25!`; Legs `26!/27!`; Flat `31!*`; Zero gravity `45!/66!`; Anti-snore `46!/69!`; TV `58!/64!`; Memory 1 `2E!/2B!`; Light off `75!`; Head massage `4C!`; Foot massage `4E!`; Massage mode `48!`; Massage off `5E!`; Timer 10 `5F!`; Timer 20 `63!`; Timer 30 `61!` |
+| ICRM | ABW | Back `24!/25!`; Legs `26!/27!`; Pillow `3F!/40!`; Flat `31!`; Zero gravity `45!/66!`; Anti-snore `46!/69!`; Memory 1 `2E!/2B!`; Light `3C!`; Head massage `4C!`; Foot massage `4E!`; Massage mode `48!`; Massage on/off `5D!` |
+| IDRM | ABW | Back `24!/25!`; Legs `26!/27!`; Back and legs `29!/2A!`; Flat `31!`; Zero gravity `45!/66!`; TV `58!/64!`; Memory 1 `2E!/2B!`; Light `3C!` |
+| IERM | ABW | Back `24!/25!`; Legs `26!/27!`; Flat `31!`; Zero gravity `45!/66!`; Anti-snore `46!/69!`; Memory 1 `2E!`; Light `3C!`; Head massage `4C!`; Foot massage `4E!`; Massage mode `48!`; Massage on/off `5D!`; Massage off `5E!` |
+| IFRM | ABW | Back `24/25`; Legs `26/27`; Flat `31`; Anti-snore `46/69`; Memory 1 `2E/2B`; Massage on/off `5D` |
+| IGRM | BW | Back `24/25`; Legs `26/27`; Pillow `3F/40`; Flat `31`; Zero gravity `45/66`; Anti-snore `46/69`; TV `58/64`; Lounge `59/65`; Light `3C`; Head massage up `4C`; Foot massage up `4E`; Massage mode `48`; Massage off `5E` |
+| M3RM | AB | Back `24!/25!`; Legs `26!/27!`; Pillow `3F/40`; Flat `31!`; Zero gravity `45!/66!`; TV `58!/64!`; Lounge `59!/65!`; Memory 1 `2E!/2B!`; Memory 2 `2F!/2C!`; Light `3C!`; Head massage `4C!`; Foot massage `4E!`; Massage mode `48!`; Massage off `5F!`; Timer 10 `5F!`; Timer 20 `63!`; Timer 30 `61!` |
+| M3RM | IL | Back `24!/25!`; Legs `26!/27!`; Pillow `3F!/40!`; Flat `31!*`; Zero gravity `45!/66!`; TV `58!/64!`; Lounge `59!/65!`; Memory 1 `2E!/2B!`; Memory 2 `2F!/2C!`; Light `3C!`; Head massage `4C!`; Foot massage `4E!`; Massage mode `48!`; Massage off `5F!`; Timer 10 `5F!`; Timer 20 `63!`; Timer 30 `61!` |
+| M3RM | W | Back `24/25`; Legs `26/27`; Pillow `3F/40`; Flat `31`; Zero gravity `45/66`; TV `58/64`; Lounge `59/65`; Memory 1 `2E/2B`; Memory 2 `2F/2C`; Light `3C`; Head massage `4C`; Foot massage `4E`; Massage mode `48`; Massage off `5F`; Timer 10 `5F`; Timer 20 `63`; Timer 30 `61` |
+| M5RM | ABILW | Back `24!/25!`; Legs `26!/27!`; Headrest `73!/74!`; Lumbar `71!/72!`; Zero gravity motor `3F!/40!`; TV `58!/64!`; Lounge `59!/65!`; Memory 1 `2E!/2B!`; Memory 2 `2F!/2C!`; Memory 3 `30!/2D!`; Relax position `45!/66!`; Light `3C!` |
+| M9RM | ABW | Back `24/25`; Legs `26/27`; Flat `31`; Zero gravity `6B/6A`; Memory 1 `2E/2B`; Reset `62` |
+| M9RM | IL | Back `24!/25!`; Legs `26!/27!`; Flat `31!*`; Zero gravity `6B!/6A!`; Memory 1 `2E!/2B!`; Reset `62!` |
+| MLRM | A | Back `24/25`; Legs `26/27`; Flat `31`; Zero gravity `45/66`; Anti-snore `46/69`; Memory 1 `2E/2B`; Light `3C`; Head massage up `4C`; Head massage down `4D`; Foot massage up `4E`; Foot massage down `4F`; Massage wave `39`; Timer 15 `5F`; Timer 30 `61`; Reset `62` |
+| MLRM | BW | Back `24/25`; Legs `26/27`; Flat `31`; Zero gravity `45/66`; Anti-snore `46/69`; Memory 1 `2E/2B`; Light `3C`; Head massage up `4C`; Head massage down `4D`; Foot massage up `4E`; Foot massage down `4F`; Massage wave `39`; Massage off `47`; Timer 15 `5F`; Timer 30 `61`; Reset `62` |
+| MLRM | IL | Back `24!/25!`; Legs `26!/27!`; Flat `31!*`; Zero gravity `45!/66!`; Anti-snore `46!/69!`; Memory 1 `2E!/2B!`; Light `3C!`; Head massage up `4C!`; Head massage down `4D!`; Foot massage up `4E!`; Foot massage down `4F!`; Massage wave `39!`; Timer 15 `5F!`; Timer 30 `63!`; Reset `62!` |
+| MMRM | ABW | Back `35!/38!`; Legs `37!/41!`; Back and legs `36!/39!`; Flat `31!*`; Zero gravity `34!*`; TV `32!*`; Lounge `33!*`; Memory 1 `42!*/43!`; Memory 2 `44!*/45!`; Light `46!`; Massage intensity up `48!`; Massage intensity down `4B!`; Massage mode `4A!`; Massage timer / all off `49!`; Timer 10 `5F!`; Timer 20 `63!`; Timer 30 `61!` |
+| MMRM | IL | Back `35!/38!`; Legs `37!/41!`; Back and legs `36!/39!`; Flat `31!*`; Zero gravity `34!*`; TV `32!*`; Lounge `33!*`; Memory 1 `42!*/43!`; Memory 2 `44!*/45!`; Light `46!`; Massage intensity up `48!`; Massage intensity down `4B!`; Massage mode `4A!`; Massage timer / all off `49!`; Timer 10 `4C!`; Timer 20 `4D!`; Timer 30 `4E!` |
+| MRRM | ABILW | Back `24!/25!`; Legs `26!/27!`; Pillow `40!/3F!`; Flat `31!*`; Zero gravity `45!/66!`; TV `58!/64!`; Lounge `59!/65!`; Memory 1 `2E!/2B!`; Memory 2 `2F!/2C!`; Light `3C!`; Head massage `4C!`; Foot massage `4E!`; Massage mode `48!`; Massage off `5F!`; Timer 10 `5F!`; Timer 20 `63!`; Timer 30 `61!` |
+| O1RM | A | Back `24!/25!`; Legs `26!/27!`; Pillow `3F!/40!`; Flat `31!`; Zero gravity `45!/66!`; Anti-snore `46!/69!`; TV `58!/64!`; Memory 1 `2E!/2B!`; Memory 2 `2F!/2C!`; Light `3C!`; Head massage `4C!`; Foot massage `4E!`; Massage mode `48!`; Massage timer / all off `5F!`; Timer 10 `5F!`; Timer 20 `63!`; Timer 30 `61!` |
+| O1RM | B | Back `24!/25!`; Legs `26!/27!`; Pillow `3F!/40!`; Flat `31`; Zero gravity `45!/66!`; Anti-snore `46/69`; TV `58!/64!`; Memory 1 `2E!/2B!`; Memory 2 `2F!/2C!`; Light `3C!`; Head massage `4C!`; Foot massage `4E!`; Massage mode `48!`; Massage timer / all off `5F!`; Timer 10 `5F!`; Timer 20 `63!`; Timer 30 `61!` |
+| O1RM | W | Back `24/25`; Legs `26/27`; Pillow `3F/40`; Flat `31`; Zero gravity `45/66`; Anti-snore `46/69`; TV `58/64`; Memory 1 `2E/2B`; Memory 2 `2F/2C`; Light `3C`; Head massage `4C`; Foot massage `4E`; Massage mode `48`; Massage timer / all off `5F`; Timer 10 `5F`; Timer 20 `63`; Timer 30 `61` |
+| O2RM | AB | Back `24!/25!`; Legs `26!/27!`; Back and legs `29!/2A!`; Flat `31!*`; Zero gravity `45!/66!`; TV `58!*`; Lounge `59!*`; Memory 1 `2E!/2B!`; Memory 2 `2F!/2C!`; Light `3C!`; Massage intensity up `34!`; Massage intensity down `35!`; Massage mode `48!`; Massage timer / all off `5F!`; Timer 10 `5F!`; Timer 20 `63!`; Timer 30 `61!` |
+| O2RM | W | Back `24/25`; Legs `26/27`; Back and legs `29/2A`; Flat `31`; Zero gravity `45`; TV `58`; Lounge `59`; Memory 1 `2E/2B`; Memory 2 `2F/2C`; Light `3C`; Massage intensity up `34`; Massage intensity down `35`; Massage mode `48`; Massage timer / all off `5F`; Timer 10 `5F`; Timer 20 `63`; Timer 30 `61` |
+| O3RM | AB | Back `24!/25!`; Legs `26!/27!`; Back and legs `29!/2A!`; Flat `31!`; Zero gravity `45!/66!`; TV `58!/64!`; Lounge `59!/65!`; Memory 1 `2E!/2B!`; Memory 2 `2F!/2C!`; Memory 3 `30!/2D!`; Head massage `4C!`; Foot massage `4E!`; Massage mode `48!`; Massage timer / all off `5F!`; Timer 10 `5F!`; Timer 20 `63!`; Timer 30 `61!` |
+| O3RM | W | Back `24/25`; Legs `26/27`; Back and legs `29/2A`; Flat `31`; Zero gravity `45/66`; TV `58/64`; Lounge `59/65`; Memory 1 `2E/2B`; Memory 2 `2F/2C`; Memory 3 `30/2D`; Head massage `4C`; Foot massage `4E`; Massage mode `48`; Massage timer / all off `5F`; Timer 10 `5F`; Timer 20 `63`; Timer 30 `61` |
+| O4RM | AB | Back `24!/25!`; Legs `26!/27!`; Flat `31!`; Zero gravity `45!`; Anti-snore `46!`; TV `58!`; Memory 1 `2E/2B`; Memory 2 `2F/2C`; Light `3C!`; Head massage up `4C!`; Head massage down `4D!`; Foot massage up `4E!`; Foot massage down `4F!`; Massage speed up `36!`; Massage speed down `37!`; Massage mode `48!`; Massage off `47!` |
+| O4RM | W | Back `24/25`; Legs `26/27`; Flat `31`; Zero gravity `45/66`; Anti-snore `46/69`; TV `58/64`; Memory 1 `2E/2B`; Memory 2 `2F/2C`; Light `3C`; Head massage up `4C`; Head massage down `4D`; Foot massage up `4E`; Foot massage down `4F`; Massage speed up `36`; Massage speed down `37`; Massage mode `48`; Massage off `47` |
+| OMRM | AB | Back `24!/25!`; Legs `26!/27!`; Flat `31!`; Memory 1 `2E!/2B!`; Position 1 `21!`; Position 2 `23!`; Position 3 `22!`; Light `3C!`; Head massage on/off `32!`; Foot massage on/off `33!`; Massage intensity up `34!`; Massage intensity down `35!`; Massage speed up `36!`; Massage speed down `37!`; Massage wave `39!`; Pulse massage `38!`; Constant massage `3A!` |
+| OMRM | W | Back `24/25`; Legs `26/27`; Flat `31`; Memory 1 `2E/2B`; Position 1 `21`; Position 2 `23`; Position 3 `22`; Light `3C`; Head massage on/off `32`; Foot massage on/off `33`; Massage intensity up `34`; Massage intensity down `35`; Massage speed up `36`; Massage speed down `37`; Massage wave `39`; Pulse massage `38`; Constant massage `3A` |
+| ONRM | ABILW | Back `34!/37!`; Legs `36!/41!`; Flat `38!*`; Position 1 `31!*`; Position 2 `32!*`; Position 3 `33!*`; Program a position `35!`; Remote key P `39!`; Light `43!`; Head massage on/off `42!`; Foot massage on/off `44!`; Massage intensity up `4A!`; Massage intensity down `4B!`; Massage speed up `48!`; Massage speed down `49!`; Massage wave `45!`; Pulse massage `46!`; Constant massage `47!` |
+| OORM | AB | Back `24/25`; Legs `26/27`; Flat `31`; Memory 1 `2E/2B`; Position 1 `21!`; Position 2 `22!`; Position 3 `23!`; Light `3C`; Head massage on/off `32`; Foot massage on/off `33`; Massage intensity up `34`; Massage intensity down `35`; Massage speed up `36`; Massage speed down `37`; Massage wave `39`; Pulse massage `38`; Constant massage `3A` |
+| OORM | W | Back `24/25`; Legs `26/27`; Flat `31`; Memory 1 `2E/2B`; Position 1 `21`; Position 2 `22`; Position 3 `23`; Light `3C`; Head massage on/off `32`; Foot massage on/off `33`; Massage intensity up `34`; Massage intensity down `35`; Massage speed up `36`; Massage speed down `37`; Massage wave `39`; Pulse massage `38`; Constant massage `3A` |
+| OPRM | BW | Back `24/25`; Legs `26/27`; Back and legs `29/2A`; Flat `31`; Zero gravity `45/66`; Anti-snore `46/69`; TV `58/64`; Memory 1 `2E/2B`; Memory 2 `2F/2C`; Light `3C`; Head massage `4C`; Foot massage `4E`; Massage mode `48`; Massage timer / all off `5F`; Timer 10 `5F`; Timer 20 `63`; Timer 30 `61` |
+| OQRM | W | Back `24/25`; Legs `26/27`; Back and legs `29/2A`; Flat `31`; Zero gravity `45/66`; Anti-snore `46/69`; TV `58/64`; Memory 1 `2E/2B`; Memory 2 `2F/2C`; Memory 3 `30/2D`; Head massage `4C`; Foot massage `4E`; Massage mode `48`; Massage timer / all off `5F`; Timer 10 `5F`; Timer 20 `63`; Timer 30 `61` |
+| P9RM | ABIL | Back `24!/25!`; Legs `26!/27!`; Flat `31!*`; Memory 1 `2E!/2B!`; Memory 2 `2F!/2C!` |
+| P9RM | W | Back `24/25`; Legs `26/27`; Flat `31*`; Memory 1 `2E/2B`; Memory 2 `2F/2C` |
+| R2RM | ABLW | Back `35!/38!`; Legs `37!/41!`; Back and legs `36!/39!`; Flat `31!*`; Zero gravity `34!*`; TV `33!*`; Lounge `32!*`; Memory 1 `42!*/43!`; Memory 2 `44!*/45!`; Light `46!`; Head massage up `49!`; Head massage down `4A!`; Foot massage up `48!`; Foot massage down `4B!`; Low massage `4C!`; Medium massage `4D!`; High massage `4E!`; Massage off `50!` |
+| R5RM | ABW | Back `24/25`; Legs `26/27`; Back and legs `29/2A`; Flat `31`; Zero gravity `45/66`; TV `58/64`; Lounge `59/65`; Memory 1 `2E/2B`; Memory 2 `2F/2C`; Light `3C`; Head massage `4C`; Foot massage `4E`; Massage mode `48`; Massage off `5F`; Timer 10 `5F`; Timer 20 `63`; Timer 30 `61` |
+| R5RM, UFRM | IL | Back `24!/25!`; Legs `26!/27!`; Back and legs `29!/2A!`; Flat `31!*`; Zero gravity `45!/66!`; TV `58!/64!`; Lounge `59!/65!`; Memory 1 `2E!/2B!`; Memory 2 `2F!/2C!`; Light `3C!`; Head massage `4C!`; Foot massage `4E!`; Massage mode `48!`; Massage timer / all on `5F!`; Timer 10 `5F!`; Timer 20 `63!`; Timer 30 `61!` |
+| R6RM | ABILW | Back `24!/25!`; Legs `26!/27!`; Back and legs `29!/2A!`; Flat `31!*`; Position 1 `2E!/2B!`; Position 2 `2F!/2C!`; Position 3 `30!/2D!`; Head massage on/off `32!`; Foot massage on/off `33!`; Massage intensity up `34!`; Massage intensity down `35!`; Massage speed up `36!`; Massage speed down `37!`; Massage wave `39!`; Pulse massage `38!`; Constant massage `3A!` |
+| S9RM | ABW | Back `24/25`; Legs `26/27`; Flat `31`; Zero gravity `45/66`; Anti-snore `46/69`; Reset `62` |
+| S9RM | IL | Back `24!/25!`; Legs `26!/27!`; Flat `31!*`; Zero gravity `45!/66!`; Anti-snore `46!/69!`; Reset `62!` |
+| SARM | BW | Back `24/25`; Legs `26/27`; Flat `31`; Zero gravity `45/66`; Anti-snore `46/69` |
+| T0RM | BW | Back `24/25`; Legs `26/27`; Zero gravity motor `3F/40`; Flat `31` |
+| T1RM | ABILW | Back `26!/27!`; Pillow `24!/25!`; Thighs `3F!/40!`; Lower legs `41!/42!`; Memory 1 `2E!/2B!`; Memory 2 `2F!/2C!`; Light `3C!` |
+| T2RM | BW | Back `24/25`; Legs `26/27`; Pillow `3F/40`; Flat `31` |
+| THRM | ABILW | Back `34!/37!`; Legs `36!/41!`; Back and legs `38!/39!`; Position 1 `31!*`; Position 2 `32!*`; Position 3 `33!*`; Program a position `35!`; Light `43!`; Head massage on/off `42!`; Foot massage on/off `44!`; Massage intensity up `4A!`; Massage intensity down `4B!`; Massage speed up `48!`; Massage speed down `49!`; Massage wave `45!`; Pulse massage `46!`; Constant massage `47!` |
+| TLRM | ABW | Back `24/25`; Legs `26/27`; Back and legs `29/2A`; Light `3C` |
+| TLRM | IL | Back `24!/25!`; Legs `26!/27!` |
+| TWRM | AIL | Back `34!/37!`; Legs `36!/41!`; Back and legs `38!/39!`; Flat `32!*`; Light `31!` |
+| TWRM | BW | Back `34→24/37→25`; Legs `36→26/41→27`; Back and legs `38→29/39→2A`; Flat `32→31` |
+| TZRM | ABILW | Back `34!/37!`; Legs `36!/41!`; Zero gravity motor `42!/43!`; Flat `32!*` |
+| U1RM | ABW | Back `24/25`; Legs `26/27`; Back and legs `29/2A`; Flat `31`; Zero gravity `45/66`; TV `58/64`; Lounge `59/65`; Memory 1 `2E/2B`; Memory 2 `2F/2C`; Light `3C`; Massage intensity up `34`; Massage intensity down `35`; Massage mode `48`; Massage off `5F`; Timer 10 `5F`; Timer 20 `63`; Timer 30 `61` |
+| U1RM | IL | Back `24!/25!`; Legs `26!/27!`; Back and legs `29!/2A!`; Flat `31!*`; Zero gravity `45!/none`; TV `58!*`; Lounge `59!*`; Memory 1 `2E!/2B!`; Memory 2 `2F!/2C!`; Light `3C!`; Massage intensity up `34!`; Massage intensity down `35!`; Massage mode `48!`; Massage off `5F!`; Timer 10 `5F!`; Timer 20 `63!` |
+| U2RM | ABIL | Back `24!/25!`; Legs `26!/27!`; Zero gravity motor `3F!/40!`; Flat `31!*`; Zero gravity `45!/66!`; TV `58!/64!`; Lounge `59!/65!`; Memory 1 `2E!/2B!`; Memory 2 `2F!/2C!`; Light `3C!`; Massage intensity up `34!`; Massage intensity down `35!`; Massage mode `48!`; Massage off `5F!`; Timer 10 `5F!`; Timer 20 `63!`; Timer 30 `61!` |
+| U2RM | W | Back `24/25`; Legs `26/27`; Zero gravity motor `3F/40`; Flat `31`; Zero gravity `45/66`; TV `58/64`; Lounge `59/65`; Memory 1 `2E/2B`; Memory 2 `2F/2C`; Light `3C`; Massage intensity up `34`; Massage intensity down `35`; Massage mode `48`; Massage off `5F`; Timer 10 `5F`; Timer 20 `63`; Timer 30 `61` |
+| U3RM | AB | Back `24!/25!`; Legs `26!/27!`; Motor 3 `3F!/40!`; Motor 4 `41!/42!`; Motor 5 `71!/72!`; Flat `31!`; Zero gravity `45!/66!`; Anti-snore `46!/69!`; Lounge `59!/65!`; Memory 1 `2E!/2B!`; Tilt position `58!/64!`; Head and lumbar position `6B!/6A!`; Light `3C!`; Head massage `4C!`; Foot massage `4E!`; Massage mode `48!`; Massage timer / all off `5F!`; Timer 10 `5F!`; Timer 20 `63!`; Timer 30 `61!`; Reset `62!` |
+| U3RM | IL | Back `24!/25!`; Legs `26!/27!`; Motor 3 `3F!/40!`; Motor 4 `41!/42!`; Motor 5 `71!/72!`; Flat `31!*`; Lounge `59!*`; Memory 1 `2E!/2B!`; Memory 2 `2F!/2C!`; Light `3C!`; Head massage `4C!`; Foot massage `4E!`; Massage mode `48!`; Massage off `5F!`; Timer 10 `5F!`; Timer 20 `63!`; Timer 30 `61!` |
+| U3RM | W | Back `24/25`; Legs `26/27`; Motor 3 `3F/40`; Motor 4 `41/42`; Motor 5 `71/72`; Flat `31`; Zero gravity `45/66`; Anti-snore `46/69`; Lounge `59/65`; Memory 1 `2E/2B`; Tilt position `58/64`; Head and lumbar position `6B/6A`; Light `3C`; Head massage `4C`; Foot massage `4E`; Massage mode `48`; Massage timer / all off `5F`; Timer 10 `5F`; Timer 20 `63`; Timer 30 `61`; Reset `62` |
+| U4RM | ABW | Back `24/25`; Legs `26/27`; Back and legs `29/2A`; Flat `31`; Zero gravity `45/66`; Anti-snore `46/69`; TV `58/64`; Lounge `59/65`; Memory 1 `2E/2B`; Light `3C`; Head massage up `4C`; Foot massage up `4E`; Massage mode `48`; Massage off `5E`; Timer 10 `5F`; Timer 20 `63`; Timer 30 `61` |
+| U5RM | AB | Back `24/25`; Legs `26/27`; Pillow `3F/40`; Lumbar `41/42`; Flat `31*`; Zero gravity `45/66`; Anti-snore `46/69`; TV `58/64`; Memory 1 `2E/2B`; Memory 2 `2F/2C`; Light `3C`; Head massage `4C`; Foot massage `4E`; Massage mode `48`; Massage off `5E`; Timer 10 `5F`; Timer 20 `63`; Timer 30 `61` |
+| U5RM | IL | Back `24!/25!`; Legs `26!/27!`; Pillow `3F!/40!`; Lumbar `41!/42!`; Flat `31!*`; Zero gravity `45!/66!`; Anti-snore `46!/69!`; TV `58!/64!`; Memory 1 `2E!/2B!`; Memory 2 `2F!/2C!`; Light `3C!`; Light off `75!`; Head massage `4C!`; Foot massage `4E!`; Massage mode `48!`; Massage off `5E!`; Timer 10 `5F!`; Timer 20 `63!`; Timer 30 `61!` |
+| U5RM | W | Back `24/25`; Legs `26/27`; Pillow `3F/40`; Lumbar `41/42`; Flat `31`; Zero gravity `45/66`; Anti-snore `46/69`; TV `58/64`; Memory 1 `2E/2B`; Memory 2 `2F/2C`; Light `3C`; Light off `75`; Head massage `4C`; Foot massage `4E`; Massage mode `48`; Massage off `5E`; Timer 10 `5F`; Timer 20 `63`; Timer 30 `61` |
+| U7RM | A | Back `24/25`; Legs `26/27`; Flat `31*`; Zero gravity `45/66`; Anti-snore `46/69`; Memory 1 `2E/2B`; Light `3C`; Reset `62` |
+| U7RM | BW | Back `24/25`; Legs `26/27`; Flat `31`; Zero gravity `45/66`; Anti-snore `46/69`; Memory 1 `2E/2B`; Light `3C`; Reset `62` |
+| U7RM | IL | Back `24!/25!`; Legs `26!/27!`; Flat `31!*`; Zero gravity `45!/66!`; Anti-snore `46!/69!`; Memory 1 `2E!/2B!`; Light `3C!`; Reset `62!` |
+| U8RM | A | Back `24/25`; Legs `26/27`; Back and legs `29/none`; Flat `31*`; Zero gravity `45/66`; Anti-snore `46/69`; Memory 1 `2E/2B`; Light `3C`; Reset `62` |
+| U8RM | BW | Back `24/25`; Legs `26/27`; Back and legs `29/none`; Flat `31`; Zero gravity `45/66`; Anti-snore `46/69`; Memory 1 `2E/2B`; Light `3C`; Reset `62` |
+| U8RM | IL | Back `24!/25!`; Legs `26!/27!`; Back and legs `29!/none`; Flat `31!*`; Zero gravity `45!/66!`; Anti-snore `46!/69!`; Memory 1 `2E!/2B!`; Light `3C!`; Reset `62!` |
+| U9RM | A | Back `24/25`; Legs `26/27`; Pillow `3F/40`; Seat `41/42`; Flat `31`; Zero gravity `45/66`; Light `3C`; Head massage up `4C`; Head massage down `4D`; Foot massage up `4E`; Foot massage down `4F`; Massage wave `39`; Reset `62` |
+| U9RM | BW | Back `24/25`; Legs `26/27`; Pillow `3F/40`; Seat `41/42`; Flat `31`; Zero gravity `45/66`; Light `3C`; Head massage up `4C`; Head massage down `4D`; Foot massage up `4E`; Foot massage down `4F`; Massage wave `39`; Massage off `47`; Reset `62` |
+| U9RM | IL | Back `24!/25!`; Legs `26!/27!`; Pillow `3F!/40!`; Seat `41!/42!`; Flat `31!*`; Zero gravity `45!/66!`; Light `3C!`; Head massage up `4C!`; Head massage down `4D!`; Foot massage up `4E!`; Foot massage down `4F!`; Massage wave `39!`; Reset `62!` |
+| UARM | A | Back `24/25`; Legs `26/27`; Pillow `3F/40`; Flat `31`; Zero gravity `45/66`; Anti-snore `46/69`; Light `3C`; Head massage up `4C`; Head massage down `4D`; Foot massage up `4E`; Foot massage down `4F`; Massage wave `39`; Massage off `47!`; Timer 15 `5F`; Timer 30 `61`; Reset `62` |
+| UARM | BW | Back `24/25`; Legs `26/27`; Pillow `3F/40`; Flat `31`; Zero gravity `45/66`; Anti-snore `46/69`; Light `3C`; Head massage up `4C`; Head massage down `4D`; Foot massage up `4E`; Foot massage down `4F`; Massage wave `39`; Massage off `47`; Timer 10 `5F`; Timer 20 `61`; Reset `62` |
+| UARM | IL | Back `24!/25!`; Legs `26!/27!`; Pillow `3F!/40!`; Flat `31!*`; Zero gravity `45!/66!`; Anti-snore `46!/69!`; Light `3C!`; Head massage up `4C!`; Head massage down `4D!`; Foot massage up `4E!`; Foot massage down `4F!`; Massage wave `39!`; Timer 15 `5F!`; Timer 30 `63!`; Reset `62!` |
+| UBRM | A | Back `24/25`; Legs `26/27`; Bed tilt `3F/40`; Flat `31`; Zero gravity `45/66`; Anti-snore `46/69`; Light `3C`; Head massage up `4C`; Head massage down `4D`; Foot massage up `4E`; Foot massage down `4F`; Massage wave `39`; Timer 15 `5F`; Timer 30 `61`; Reset `62` |
+| UBRM | BW | Back `24/25`; Legs `26/27`; Bed tilt `3F/40`; Flat `31`; Zero gravity `45/66`; Anti-snore `46/69`; Light `3C`; Head massage up `4C`; Head massage down `4D`; Foot massage up `4E`; Foot massage down `4F`; Massage wave `39`; Massage off `47`; Timer 15 `5F`; Timer 30 `61`; Reset `62` |
+| UBRM | IL | Back `24!/25!`; Legs `26!/27!`; Bed tilt `3F!/40!`; Flat `31!*`; Zero gravity `45!/66!`; Anti-snore `46!/69!`; Light `3C!`; Head massage up `4C!`; Head massage down `4D!`; Foot massage up `4E!`; Foot massage down `4F!`; Massage wave `39!`; Timer 15 `5F!`; Timer 30 `63!`; Reset `62!` |
+| UCRM | ABW | Back `24!/25!`; Legs `26!/27!`; Back and legs `29!/2A!`; Flat `31!`; Zero gravity `45!/66!`; Anti-snore `46!/69!`; TV `58!/64!`; Lounge `59!/65!` |
+| UERM | ABILW | Back `24!/25!`; Legs `26!/27!`; Pillow `3F!/40!`; Flat `31!*`; Zero gravity `45!/66!`; TV `58!/64!`; Lounge `59!/65!`; Memory 1 `2E!/2B!`; Memory 2 `2F!/2C!`; Memory 3 `30!/2D!`; Head massage `4C!`; Foot massage `4E!`; Massage mode `48!`; Massage timer / all on `5F!`; Timer 10 `5F!`; Timer 20 `63!`; Timer 30 `61!` |
+| UFRM | ABW | Back `24/25`; Legs `26/27`; Back and legs `29/2A`; Flat `31`; Zero gravity `45/66`; TV `58/64`; Lounge `59/65`; Memory 1 `2E/2B`; Memory 2 `2F/2C`; Light `3C`; Head massage `4C`; Foot massage `4E`; Massage mode `48`; Massage timer / all off `5F`; Timer 10 `5F`; Timer 20 `63`; Timer 30 `61` |
+| UGRM | ABILW | Head left `26!/27!`; Head right `24!/25!`; Auxiliary `3F!/40!`; Flat `31!*`; Zero gravity `45!/66!`; Anti-snore `46!/69!`; TV `58!/64!`; Memory 1 `2E!/2B!`; Memory 2 `2F!/2C!`; Light `3C!`; Head massage `4C!`; Foot massage `4E!`; Massage mode `48!`; Massage timer / all on `5F!`; Timer 10 `5F!`; Timer 20 `63!`; Timer 30 `61!` |
+| UHRM | ABILW | Back `24!/25!`; Legs `26!/27!`; Lumbar `3F!/40!`; Lumbar in/out `41!/42!`; Flat `31!*`; Zero gravity `45!/66!`; TV `58!/64!`; Lounge `59!/65!`; Light `3C!`; Head massage `4C!`; Foot massage `4E!`; Massage mode `48!`; Massage timer / all on `5F!`; Timer 10 `5F!`; Timer 20 `63!`; Timer 30 `61!` |
+| UIRM | ABW | Back `24/25`; Legs `26/27`; Flat `31`; Zero gravity `45/66`; Anti-snore `46/69`; TV `58/64`; Lounge `59/65`; Memory 1 `2E/2B`; Memory 2 `2F/2C` |
+| UJRM | ABW | Back `24!/25!`; Legs `26!/27!`; Back and legs `29!/2A!`; Flat `31!*`; Zero gravity `45!/66!`; Anti-snore `46!/69!`; Light `3C!`; Head massage up `4C!`; Head massage down `4D!`; Foot massage up `4E!`; Foot massage down `4F!`; Massage wave `39!`; Massage off `47!`; Timer 15 `5F!`; Timer 30 `61!`; Reset `62!` |
+| UKRM | AB | Back `24!/25!`; Legs `26!/27!`; Back and legs `29!/2A!`; Flat `31!`; Zero gravity `45!`; Anti-snore `46!/none`; Memory 1 `2E!/2B!`; Memory 2 `2F!/2C!`; Memory 3 `30!/2D!`; Light `3C!`; Massage intensity up `34!`; Massage intensity down `35!`; Massage mode `48!`; Massage timer / all off `5F!`; Timer 10 `5F!`; Timer 20 `63!`; Timer 30 `61!` |
+| UKRM | W | Back `24/25`; Legs `26/27`; Back and legs `29/2A`; Flat `31`; Zero gravity `45`; Anti-snore `46`; Memory 1 `2E/2B`; Memory 2 `2F/2C`; Memory 3 `30/2D`; Light `3C`; Massage intensity up `34`; Massage intensity down `35`; Massage mode `48!`; Massage timer / all off `5F`; Timer 10 `5F`; Timer 20 `63`; Timer 30 `61` |
+| ULRM | AB | Back `24!/25!`; Legs `26!/27!`; Back and legs `29!/2A!`; Flat `31!`; Zero gravity `45!/66!`; Anti-snore `46!/69!`; Memory 1 `2E!/2B!`; Memory 2 `2F!/2C!`; Memory 3 `30!/2D!`; Light `3C!`; Head massage `4C!`; Foot massage `4E!`; Massage mode `48!`; Massage off `47` |
+| ULRM | W | Back `24/25`; Legs `26/27`; Back and legs `29/2A`; Flat `31`; Zero gravity `45/66`; Anti-snore `46/69`; Memory 1 `2E/2B`; Memory 2 `2F/2C`; Memory 3 `30/2D`; Light `3C`; Head massage `4C`; Foot massage `4E`; Massage mode `48`; Massage off `47` |
+| UMRM | ABW | Back `24/25`; Legs `26/27`; Flat `31`; Zero gravity `45/66`; TV `58/64`; Lounge `59/65`; Memory 1 `2E/2B`; Memory 2 `2F/2C`; Light `3C` |
+| UNRM | ABW | Back `24/25`; Legs `26/27`; Motor 3 `3F/40`; Flat `31`; Zero gravity `45/66`; Anti-snore `46/69`; TV `58/64`; Memory 1 `2E/2B`; Memory 2 `2F/2C`; Light `3C`; Head massage `4C`; Foot massage `4E`; Massage mode `48`; Massage timer / all off `5F`; Timer 10 `5F`; Timer 20 `63`; Timer 30 `61`; Reset `62` |
+| UORM | BW | Back `24/25`; Legs `26/27`; Flat `31`; Zero gravity `45/66`; Anti-snore `46/69`; TV `58/64`; Memory 1 `2E/2B`; Memory 2 `2F/2C`; Light `3C` |
+| UPRM | BW | Back `24/25`; Legs `26/27`; Back and legs `29/2A`; Flat `31`; Zero gravity `45/66`; TV `58/64`; Lounge `59/65`; Light `3C` |
+| V1RM | ABW | Back `24/25`; Legs `26/27`; Flat `31`; Zero gravity `45/66`; Anti-snore `46/69`; Memory 1 `2E/2B` |
+| V1RM | IL | Back `24!/25!`; Legs `26!/27!`; Flat `31!*`; Zero gravity `45!/66!`; Anti-snore `46!/69!`; Memory 1 `2E!/2B!` |
+| V2RM | ABIL | Back `24!/25!`; Legs `26!/27!`; Pillow `41!/42!`; Lumbar `3F!/40!`; Flat `31!*`; Zero gravity `45!/66!`; TV `58!/64!`; Lounge `59!/65!`; Light `3C!`; Head massage `4C!`; Foot massage `4E!`; Massage mode `48!`; Massage timer / all on `5F!`; Timer 10 `5F!`; Timer 20 `63!`; Timer 30 `61!` |
+| V2RM | W | Back `24/25`; Legs `26/27`; Pillow `41/42`; Lumbar `3F/40`; Flat `31`; Zero gravity `45/66`; TV `58/64`; Lounge `59/65`; Light `3C`; Head massage `4C`; Foot massage `4E`; Massage mode `48`; Massage timer / all on `5F`; Timer 10 `5F`; Timer 20 `63`; Timer 30 `61` |
+| V3RM | ABLW | Back `34!/37!`; Legs `36!/41!`; Back and legs `38!/39!`; Memory 1 `2E!*`; Light `3C!` |
+| V4RM | ABW | Back `24/25`; Legs `26/27`; Back and legs `29/2A`; Flat `31`; Zero gravity `45/66`; Anti-snore `46/69`; TV `58/64`; Memory 1 `2E/2B`; Memory 2 `2F/2C`; Light `3C`; Head massage `4C`; Foot massage `4E`; Massage mode `48`; Massage timer / all off `5F`; Timer 10 `5F`; Timer 20 `63`; Timer 30 `61` |
+| V4RM | L | Back `24!/25!`; Legs `26!/27!`; Back and legs `29!/2A!`; Flat `31!*`; Zero gravity `45!/66!`; Anti-snore `46!/69!`; TV `58!/64!`; Memory 1 `2E!/2B!`; Memory 2 `2F!/2C!`; Light `3C!`; Head massage `4C!`; Foot massage `4E!`; Massage mode `48!`; Massage timer / all on `5F!`; Timer 10 `5F!`; Timer 20 `63!`; Timer 30 `61!` |
+| V5RM | ABW | Back `24!/25!`; Legs `26!/27!`; Back and legs `29!/none`; Flat `31!`; Light `3C!` |
+| V5RM | L | Back `24!/25!`; Legs `26!/27!`; Back and legs `29!/none`; Flat `31!*`; Light `3C!` |
+| V6RM | ABLW | Back `24!/25!`; Legs `26!/27!`; Back and legs `29!/none`; Flat `31!*`; Zero gravity `45!/66!`; Anti-snore `46!/69!`; Light `3C!`; Head massage `4C!`; Foot massage `4E!`; Massage off `47!`; Reset `62!` |
+| V7RM | ABW | Back `24!/25!`; Legs `26!/27!`; Pillow `3F!/40!`; Flat `31!`; Zero gravity `45!/66!`; Anti-snore `46!/69!`; Memory 1 `2E!/2B!`; Memory 2 `2F!/2C!`; Memory 3 `30!/2D!`; Light `3C!`; Head massage up `4C!`; Head massage down `4D!`; Foot massage up `4E!`; Foot massage down `4F!`; Massage wave `39!`; Massage off `47!`; Reset `62!` |
+| V7RM | L | Back `24!/25!`; Legs `26!/27!`; Pillow `3F!/40!`; Flat `31!*`; Zero gravity `45!/66!`; Anti-snore `46!/69!`; Memory 1 `2E!/2B!`; Memory 2 `2F!/2C!`; Memory 3 `30!/2D!`; Light `3C!`; Head massage up `4C!`; Head massage down `4D!`; Foot massage up `4E!`; Foot massage down `4F!`; Massage wave `39!`; Massage off `47!`; Reset `62!` |
+| V8RM | AB | Back `24/25`; Legs `26/27`; Pillow `3F/40`; Flat `31`; Zero gravity `45`; TV `58!`; Lounge `59`; Memory 1 `2E/2B`; Memory 2 `2F/2C`; Light `3C`; Head massage `4C`; Foot massage `4E`; Massage mode `48`; Massage timer / all off `5F`; Timer 10 `5F`; Timer 20 `63`; Timer 30 `61!` |
+| V8RM | L | Back `24!/25!`; Legs `26!/27!`; Pillow `3F!/40!`; Flat `31!*`; Zero gravity `45!/66!`; TV `58!/64!`; Lounge `59!/65!`; Memory 1 `2E!/2B!`; Memory 2 `2F!/2C!`; Light `3C!`; Head massage `4C!`; Foot massage `4E!`; Massage mode `48!`; Massage off `5F!`; Timer 10 `5F!`; Timer 20 `63!`; Timer 30 `61!` |
+| V8RM | W | Back `24/25`; Legs `26/27`; Pillow `3F/40`; Flat `31`; Zero gravity `45`; TV `58`; Lounge `59`; Memory 1 `2E/2B`; Memory 2 `2F/2C`; Light `3C`; Head massage `4C`; Foot massage `4E`; Massage mode `48`; Massage timer / all off `5F`; Timer 10 `5F`; Timer 20 `63`; Timer 30 `61` |
+| V9RM | ABW | Legs `26!/27!`; Motor 1 `24!/25!`; Motor 3 `3F!/40!`; Flat `31!`; Zero gravity `45!/66!`; Anti-snore `46!/69!`; TV `58!/64!`; Memory 1 `2E!/2B!`; Memory 2 `2F!/2C!`; Light `3C!`; Head massage `4C!`; Foot massage `4E!`; Massage mode `48!`; Massage on/off `5D!` |
+| V9RM | L | Legs `26!/27!`; Motor 1 `24!/25!`; Motor 3 `3F!/40!`; Flat `31!*`; Zero gravity `45!/66!`; Anti-snore `46!/69!`; TV `58!/64!`; Memory 1 `2E!/2B!`; Memory 2 `2F!/2C!`; Light `3C!`; Head massage `4C!`; Foot massage `4E!`; Massage mode `48!`; Massage timer / all on `5D!` |
+| VARM | ABW | Back `24!/25!`; Legs `26!/27!`; Back and legs `29!/none`; Flat `31!*`; Zero gravity `45!/66!`; Anti-snore `46!/69!`; Light `3C!`; Reset `62!` |
+| VBRM | ABW | Back `24/25`; Legs `26/27`; Flat `31`; Zero gravity `45/66`; Anti-snore `46/69`; TV `58/64`; Lounge `59/65`; Memory 1 `2E/2B`; Memory 2 `2F/2C`; Light `3C`; Head massage `4C`; Foot massage `4E`; Massage mode `48`; Massage off `5E` |
+| VCRM | ABW | Back `24/25`; Legs `26/27`; Tilt `3F/40`; Flat `31`; Zero gravity `45/66`; TV `58/64`; Lounge `59/65`; Memory 1 `2E/2B`; Memory 2 `2F/2C`; Light `3C`; Head massage `4C`; Foot massage `4E`; Massage mode `48`; Massage timer / all off `5F`; Timer 10 `5F`; Timer 20 `63`; Timer 30 `61` |
+| VDRM | ABW | Back `24!/25!`; Legs `26!/27!`; Tilt `3F!/40!`; Flat `31!*`; Zero gravity `45!/66!`; TV `58!/64!`; Memory 1 `2E!/2B!`; Memory 2 `2F!/2C!`; Light `3C!`; Head massage `4C!`; Foot massage `4E!`; Massage mode `48!`; Massage off `5F!` |
+| VERM | ABW | Back `24/25`; Legs `26/27`; Lumbar `41/42`; Tilt `3F/40`; Flat `31`; Zero gravity `45/66`; Anti-snore `46/69`; TV `58/64`; Memory 1 `2E/2B`; Memory 2 `2F/2C`; Light `3C`; Head massage `4C`; Foot massage `4E`; Massage mode `48`; Massage off `5F` |
+| VFRM | ABW | Back `24/25`; Legs `26/27`; Lumbar `41/42`; Tilt `3F/40`; Flat `31`; Zero gravity `45/66`; TV `58/64`; Memory 1 `2E/2B`; Light `3C`; Head massage `4C`; Foot massage `4E`; Massage mode `48`; Massage timer / all off `5F`; Timer 10 `5F`; Timer 20 `63`; Timer 30 `61` |
+| VGRM | AB | Back `24!/25!`; Legs `26!/27!`; Flat `31!*`; Zero gravity `45!/66!`; Anti-snore `46!/69!`; Head massage on/off `32!` |
+| VGRM | W | Back `24/25`; Legs `26/27`; Flat `31`; Zero gravity `45/66`; Anti-snore `46/69`; Head massage on/off `32` |
+| VHRM | AB | Back `24!/25!`; Legs `26!/27!`; Flat `31!*`; Zero gravity `45!/66!`; Anti-snore `46!/69!`; TV `58!/64!`; Memory 1 `2E!/2B!` |
+| VHRM | W | Back `24/25`; Legs `26/27`; Flat `31`; Zero gravity `45/66`; Anti-snore `46/69`; TV `58/64`; Memory 1 `2E/2B` |
+| VIRM | ABW | Back `24/25`; Legs `26/27`; Pillow `3F/40`; Lumbar `41/42`; Flat `31`; Zero gravity `45/66`; Anti-snore `46/69`; Memory 1 `2E/2B!`; Light `3C`; Head massage `4C`; Foot massage `4E`; Massage mode `48`; Massage on/off `5D` |
+| VKRM | AB | Back `24!/25!`; Legs `26!/27!`; Flat `31!`; Zero gravity `45!/66!`; Anti-snore `46!/69!`; TV `58!/64!`; Memory 1 `2E!/2B!`; Memory 2 `2F!/2C!`; Light `3C!`; Head massage `4C!`; Foot massage `4E!`; Massage mode `48!`; Massage off `5E!`; Reset `62!` |
+| VKRM | W | Back `24/25`; Legs `26/27`; Flat `31`; Zero gravity `45/66`; Anti-snore `46/69`; TV `58/64`; Memory 1 `2E/2B`; Memory 2 `2F/2C`; Light `3C`; Head massage `4C`; Foot massage `4E`; Massage mode `48`; Massage off `5E`; Reset `62` |
+| VLRM | AB | Back `24!/25!`; Legs `26!/27!`; Pillow `3F!/40!`; Flat `31!`; Zero gravity `45!/66!`; Anti-snore `46!/69!`; Memory 1 `2E!/2B!`; Memory 2 `2F!/2C!`; Light `3C!`; Head massage `4C!`; Foot massage `4E!`; Massage mode `48!`; Massage off `5E!` |
+| VLRM | W | Back `24/25`; Legs `26/27`; Pillow `3F/40`; Flat `31`; Zero gravity `45/66`; Anti-snore `46/69`; Memory 1 `2E/2B`; Memory 2 `2F/2C`; Light `3C`; Head massage `4C`; Foot massage `4E`; Massage mode `48`; Massage off `5E` |
+| VMRM | AB | Legs `26!/27!`; Motor 1 `24!/25!`; Motor 3 `3F!/40!`; Flat `31!`; Zero gravity `45!/66!`; Anti-snore `46!/69!`; TV `58!/64!`; Memory 1 `2E!/2B!`; Memory 2 `2F!/2C!`; Light `3C!` |
+| VMRM | W | Legs `26/27`; Motor 1 `24/25`; Motor 3 `3F/40`; Flat `31`; Zero gravity `45!/66!`; Anti-snore `46/69`; TV `58/64`; Memory 1 `2E/2B`; Memory 2 `2F/2C`; Light `3C` |
+| VNRM | AB | Legs `26!/27!`; Motor 1 `24!/25!`; Motor 3 `3F!/40!`; Flat `31!`; Zero gravity `45!/66!`; Anti-snore `46!/69!`; Memory 1 `2E!/2B!`; Memory 2 `2F!/2C!`; Light `3C!`; Head massage `4C!`; Foot massage `4E!`; Massage mode `48!`; Massage on/off `5D` |
+| VNRM | W | Legs `26/27`; Motor 1 `24/25`; Motor 3 `3F/40`; Flat `31`; Zero gravity `45/66`; Anti-snore `46/69`; Memory 1 `2E/2B`; Memory 2 `2F/2C`; Light `3C`; Head massage `4C`; Foot massage `4E`; Massage mode `48`; Massage on/off `5D` |
+| VORM | BW | Back `24/25`; Legs `26/27`; Tilt `3F/40`; Auxiliary `41/42`; Flat `31`; Zero gravity `45/66`; Anti-snore `46/69`; TV `58/64`; Memory 1 `2E/2B`; Memory 2 `2F/2C`; Light `3C`; Head massage `4C`; Foot massage `4E`; Massage mode `48`; Massage off `5F` |
+| VPRM | W | Back `24/25`; Legs `26/27`; Pillow `3F/40`; Lumbar `41/42`; Flat `31`; Memory 1 `2E/2B`; Memory 2 `2F/2C`; Light `3C`; Head massage `4C`; Foot massage `4E`; Massage mode `48`; Massage off `5E` |
+| VQRM | W | Back `24/25`; Legs `26/27`; Flat `31`; Zero gravity `45/66`; Memory 1 `2E/2B`; Head massage up `4C`; Head massage down `4D`; Foot massage up `4E`; Foot massage down `4F` |
+| VRRM | W | Back `24/25`; Legs `26/27`; Bed height `43/44`; Head end tilt `3F/40`; Foot end tilt `41/42`; Flat `31`; Second flat position `6C`; Memory 1 `2E/2B`; Light `3C`; Head massage `4C`; Foot massage `4E`; Massage mode `48`; Massage timer / all off `5F`; Timer 10 `5F`; Timer 20 `63`; Timer 30 `61` |
+| VSRM | W | Back `24/25`; Legs `26/27`; Pillow `3F/40`; Lumbar `41/42`; Flat `31`; Zero gravity `45/66`; TV `58/64`; Memory 1 `2E/2B`; Light `3C`; Head massage `4C`; Foot massage `4E`; Massage mode `48`; Massage off `5E` |
+| VTRM | W | Back `24/25`; Legs `26/27`; Pillow `3F/40`; Lumbar `41/42`; Flat `31`; Zero gravity `45/66`; TV `58/64`; Light `3C`; Head massage `4C`; Foot massage `4E`; Massage mode `48`; Massage off `5E`; Timer 10 `5F`; Timer 20 `63`; Timer 30 `61` |
+| VURM | W | Back `24/25`; Legs `26/27`; Pillow `3F/40`; Lumbar `41/42`; Flat `31`; Zero gravity `45/66`; TV `58/64`; Light `3C`; Head massage `4C`; Foot massage `4E`; Massage mode `48`; Massage off `5E` |
+| W2RM | ABIL | Back `24!/25!`; Legs `26!/27!`; Back and legs `29!/2A!`; Flat `31!*`; Zero gravity `45!/66!`; TV `58!/64!`; Lounge `59!/65!`; Memory 1 `2E!/2B!`; Memory 2 `2F!/2C!`; Light `3C!`; Head massage `4C!`; Foot massage `4E!`; Massage mode `48!`; Massage off `5F!`; Timer 10 `5F!`; Timer 20 `63!`; Timer 30 `61!` |
+| W2RM | W | Back `24/25`; Legs `26/27`; Back and legs `29/2A`; Flat `31`; Zero gravity `45/66`; TV `58/64`; Lounge `59/65`; Memory 1 `2E/2B`; Memory 2 `2F/2C`; Light `3C`; Head massage `4C`; Foot massage `4E`; Massage mode `48`; Massage off `5F`; Timer 10 `5F`; Timer 20 `63`; Timer 30 `61` |
+| X1RM, ZR40 | ABW | Back `24/25`; Legs `26/27`; Flat `31`; Zero gravity `45/66`; Anti-snore `46/69` |
+| X1RM | IL | Back `24!/25!`; Legs `26!/27!`; Flat `31!*`; Zero gravity `45!/66!`; Anti-snore `46!/69!` |
+| Y2RM | ABIL | Back `24!/25!`; Legs `26!/27!`; Flat `31!*`; Zero gravity `45!/2D!`; Light `3C!`; Massage on/off `6F!` |
+| Y2RM | W | Back `24/25`; Legs `26/27`; Zero gravity `45/2D`; Light `3C`; Massage on/off `6F` |
+| Y3RM | AB | Back `24!/25!`; Legs `26!/27!`; Back and legs `29!/2A!`; Bed tilt `3F!/40!`; Flat `31!*`; Zero gravity `45!/66!`; TV `58!/64!`; Light `3C!`; Head massage up `4C!`; Head massage down `4D!`; Foot massage up `4E!`; Foot massage down `4F!`; Massage off `5F!` |
+| Y3RM | IL | Back `24!/25!`; Legs `26!/27!`; Back and legs `29!/2A!`; Bed tilt `3F!/40!`; Flat `31!*`; Zero gravity `45!/66!`; TV `58!/64!`; Light `3C!`; Head massage up `4C!`; Head massage down `4D!`; Foot massage up `4E!`; Foot massage down `4F!`; Massage off `5A!` |
+| Y3RM | W | Back `24/25`; Legs `26/27`; Back and legs `29/2A`; Bed tilt `3F/40`; Flat `31`; Zero gravity `45/66`; TV `58/64`; Light `3C`; Head massage up `4C`; Head massage down `4D`; Foot massage up `4E`; Foot massage down `4F`; Massage off `5F` |
+| ZR00 | ABW | Back `24/25`; Legs `26/27` |
+| ZR01 | ABW | Back `24/25` |
+| ZR10 | ABW | Back `24/25`; Legs `26/27`; Back and legs `29/2A`; Flat `31`; Zero gravity `45/66`; TV `58/64`; Memory 1 `2E/2B`; Light `3C` |
+| ZR11 | BW | Back `24/25`; Legs `26/27`; Pillow `3F/40`; Flat `31`; Zero gravity `45`; TV `58`; Lounge `59`; Light `3C` |
+| ZR20, ZR30 | ABW | Back `24/25`; Legs `26/27`; Back and legs `29/2A` |
+| ZR21 | B | Back `24/25`; Legs `26/27`; Flat `31`; Zero gravity `45/66` |
+| ZR21 | W | Back `24/25`; Legs `26/27`; Flat `31`; Zero gravity `45/66`; Reset `62` |
+| ZR50 | A | Back `24/25`; Legs `26/27`; Pillow `3F/40`; Lumbar `41/42`; Flat `31`; Zero gravity `45/66`; Anti-snore `46/69`; TV `58/64`; Lounge `59/65`; Memory 1 `2E/2B`; Memory 2 `2F/none`; Light `3C`; Head massage `4C`; Foot massage `4E`; Massage mode `48`; Massage off `5E`; Timer 10 `5F`; Timer 20 `63`; Timer 30 `61!` |
+| ZR50 | BW | Back `24/25`; Legs `26/27`; Pillow `3F/40`; Lumbar `41/42`; Flat `31`; Zero gravity `45/66`; Anti-snore `46/69`; TV `58/64`; Lounge `59/65`; Memory 1 `2E/2B`; Memory 2 `2F/2C`; Light `3C`; Head massage `4C`; Foot massage `4E`; Massage mode `48`; Massage off `5E`; Timer 10 `5F`; Timer 20 `63`; Timer 30 `61` |
+| ZR60 | ABW | Back `24/25`; Legs `26/27`; Flat `31`; Zero gravity `45/66`; Memory 1 `2E/2B`; Light `3C` |
+| ZR70 | ABW | Back `24/25`; Legs `26/27`; Back and legs `29/2A`; Bed height `43/44`; Bed tilt `5B/5C` |
+| ZR80 | ABW | Back `24/25`; Legs `26/27`; Back and legs `29/2A`; Bed height `43/44`; Bed tilt `5C/5B`; Memory 1 `2E/2B`; Memory 2 `2F/2C` |
+| ZRA0 | BW | Back `24/25`; Legs `26/27`; Back and legs `29/2A`; Bed height `3F/40`; Bed tilt `41/42`; Zero gravity `45/66`; Anti-snore `46/69`; TV `58/64`; Lounge `59/65`; Light `3C`; Light off `75` |
+| ZRI0 | ABW | Back `24/25`; Legs `26/27`; Bed tilt `3F/40`; Flat `31`; Zero gravity `45/66`; Anti-snore `46/69`; Memory 1 `2E/2B`; Light `3C`; Head massage up `4C`; Head massage down `4D`; Foot massage up `4E`; Foot massage down `4F`; Massage wave `39`; Massage off `47`; Reset `62` |
+
+Each framed code as it is sent:
+
+| Code | Frame |
+|---|---|
+| `21` | `6E 01 00 21 90` |
+| `22` | `6E 01 00 22 91` |
+| `23` | `6E 01 00 23 92` |
+| `24` | `6E 01 00 24 93` |
+| `25` | `6E 01 00 25 94` |
+| `26` | `6E 01 00 26 95` |
+| `27` | `6E 01 00 27 96` |
+| `29` | `6E 01 00 29 98` |
+| `2A` | `6E 01 00 2A 99` |
+| `2B` | `6E 01 00 2B 9A` |
+| `2C` | `6E 01 00 2C 9B` |
+| `2D` | `6E 01 00 2D 9C` |
+| `2E` | `6E 01 00 2E 9D` |
+| `2F` | `6E 01 00 2F 9E` |
+| `30` | `6E 01 00 30 9F` |
+| `31` | `6E 01 00 31 A0` |
+| `32` | `6E 01 00 32 A1` |
+| `33` | `6E 01 00 33 A2` |
+| `34` | `6E 01 00 34 A3` |
+| `35` | `6E 01 00 35 A4` |
+| `36` | `6E 01 00 36 A5` |
+| `37` | `6E 01 00 37 A6` |
+| `38` | `6E 01 00 38 A7` |
+| `39` | `6E 01 00 39 A8` |
+| `3A` | `6E 01 00 3A A9` |
+| `3C` | `6E 01 00 3C AB` |
+| `3F` | `6E 01 00 3F AE` |
+| `40` | `6E 01 00 40 AF` |
+| `41` | `6E 01 00 41 B0` |
+| `42` | `6E 01 00 42 B1` |
+| `43` | `6E 01 00 43 B2` |
+| `44` | `6E 01 00 44 B3` |
+| `45` | `6E 01 00 45 B4` |
+| `46` | `6E 01 00 46 B5` |
+| `47` | `6E 01 00 47 B6` |
+| `48` | `6E 01 00 48 B7` |
+| `4C` | `6E 01 00 4C BB` |
+| `4D` | `6E 01 00 4D BC` |
+| `4E` | `6E 01 00 4E BD` |
+| `4F` | `6E 01 00 4F BE` |
+| `58` | `6E 01 00 58 C7` |
+| `59` | `6E 01 00 59 C8` |
+| `5A` | `6E 01 00 5A C9` |
+| `5B` | `6E 01 00 5B CA` |
+| `5C` | `6E 01 00 5C CB` |
+| `5D` | `6E 01 00 5D CC` |
+| `5E` | `6E 01 00 5E CD` |
+| `5F` | `6E 01 00 5F CE` |
+| `61` | `6E 01 00 61 D0` |
+| `62` | `6E 01 00 62 D1` |
+| `63` | `6E 01 00 63 D2` |
+| `64` | `6E 01 00 64 D3` |
+| `65` | `6E 01 00 65 D4` |
+| `66` | `6E 01 00 66 D5` |
+| `67` | `6E 01 00 67 D6` |
+| `68` | `6E 01 00 68 D7` |
+| `69` | `6E 01 00 69 D8` |
+| `6A` | `6E 01 00 6A D9` |
+| `6B` | `6E 01 00 6B DA` |
+| `6C` | `6E 01 00 6C DB` |
+| `6F` | `6E 01 00 6F DE` |
+| `71` | `6E 01 00 71 E0` |
+| `72` | `6E 01 00 72 E1` |
+| `75` | `6E 01 00 75 E4` |
+<!-- /generated -->
+
+#### Timing
+
+See the table above. A framed preset or save ends without a release, as in the
+apps. AppRMControl also recalls a preset right after saving it, which Home
+Assistant leaves out because the bed is already there.
+
+#### Notifications
+
+INNOVA and LP never listen. The others recognize three whole messages: the alarm is
+available, stored or cleared. None reports a position, a motor, massage or light.
+
+#### Services
+
+[Set alarm](../SERVICES.md#set_alarm) works on the layouts listed above, once the
+bed has answered that it has an alarm. The wake actions are the layout's presets,
+and V4RM can add massage. The alarm runs once, at the next occurrence of the time.
+
+#### Evidence
+
+Based on the five app versions above.
 
 ### Dynasty DM9000
 

@@ -84,6 +84,7 @@ from scripts.codec_docs import (
     _motionflex,
     _muuegm,
     _okimiki,
+    _richmat_early,
     _richmat_legacy,
     _richmat_mh_apps,
     _sleepfunction,
@@ -361,6 +362,8 @@ def render_richmat_profiles() -> str:
             ("MLILY 1.0.3", "`mlily_classic`",
              ", ".join(key.upper() for key in richmat_profiles.CLASSIC_TRANSPORTS),
              "explicit remote layout", "renewable lease"),
+            ("Early remote apps", "`richmat_classic_apps`", "third service, by position",
+             "per-layout keys", "renewable lease"),
             *(
                 (
                     _RICHMAT_NAMES[key],
@@ -2083,6 +2086,7 @@ BLOCKS += _sleepfunction.BLOCKS
 BLOCKS += _bedtech_classic.BLOCKS
 BLOCKS += _dreamlab.BLOCKS
 BLOCKS += _tss_remote.BLOCKS
+BLOCKS += _richmat_early.BLOCKS
 
 
 BLOCKS += LP2_BLOCKS

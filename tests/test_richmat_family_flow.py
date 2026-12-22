@@ -88,6 +88,11 @@ APPS = [
     "thrivesleep",
     "tss_remote",
     "axisdrive",
+    "apprmcontrol",
+    "baileys",
+    "appinnova",
+    "lp",
+    "w_silver",
 ]
 
 

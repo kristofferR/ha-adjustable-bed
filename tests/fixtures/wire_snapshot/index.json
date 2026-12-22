@@ -2814,6 +2814,24 @@
       "richmat_classic_apps:zerogravity:6BRM",
       "richmat_classic_apps:zerogravity:6BRM:nordic"
     ],
+    "richmat_early": [
+      "richmat_classic_apps:appinnova:MLRM:bare",
+      "richmat_classic_apps:appinnova:U3RM:bare",
+      "richmat_classic_apps:apprmcontrol:I1RM:bare",
+      "richmat_classic_apps:apprmcontrol:V4RM:bare",
+      "richmat_classic_apps:apprmcontrol:V4RM:framed",
+      "richmat_classic_apps:apprmcontrol:ZR50:framed",
+      "richmat_classic_apps:baileys:6BRM:bare",
+      "richmat_classic_apps:baileys:6BRM:framed",
+      "richmat_classic_apps:baileys:BERM:bare",
+      "richmat_classic_apps:baileys:VARM:bare",
+      "richmat_classic_apps:lp:GVRM:bare",
+      "richmat_classic_apps:lp:ONRM:bare",
+      "richmat_classic_apps:w_silver:D0RM:bare",
+      "richmat_classic_apps:w_silver:I5RM:framed",
+      "richmat_classic_apps:w_silver:U3RM:framed",
+      "richmat_classic_apps:w_silver:VRRM:framed"
+    ],
     "richmat_legacy": [
       "sleep_evolution",
       "sleep_evolution:6B",

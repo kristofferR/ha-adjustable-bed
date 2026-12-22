@@ -87,6 +87,9 @@ async def factory_controllers() -> list[BedController]:
     from custom_components.adjustable_bed.beds.comfort_enhancement3.controller import (
         ComfortEnhancement3Controller,
     )
+    from custom_components.adjustable_bed.beds.richmat_early.controller import (
+        EarlyRemoteController,
+    )
     from custom_components.adjustable_bed.beds.sleep_number.mcr import SleepNumberMcrController
     from custom_components.adjustable_bed.beds.sleep_number.mcr_protocol import (
         FoundationFeatures,
@@ -97,11 +100,12 @@ async def factory_controllers() -> list[BedController]:
         BED_TYPE_DAUPHIN,
         BED_TYPE_ELECTROBED,
         BED_TYPE_LP_COMFORT,
+        BED_TYPE_RICHMAT_CLASSIC_APPS,
         BED_TYPE_TALY,
         OKIN_GATEWAY_APP_TYPES,
     )
     from custom_components.adjustable_bed.controller_factory import create_controller
-    from custom_components.adjustable_bed.profiles import dauphin
+    from custom_components.adjustable_bed.profiles import dauphin, richmat_early
     from custom_components.adjustable_bed.profiles.comfort_enhancement3 import REMOTES
     from custom_components.adjustable_bed.profiles.ff_frame import ELECTROBED_SCAN_NAMES
     from custom_components.adjustable_bed.profiles.keeson import JD_JINGZAO_LAYOUTS
@@ -218,6 +222,17 @@ async def factory_controllers() -> list[BedController]:
         for variant in get_variants_for_bed_type(bed_type) or ():
             if variant == VARIANT_AUTO:
                 # Auto selection needs a live advertisement; the default covers it.
+                continue
+            if bed_type == BED_TYPE_RICHMAT_CLASSIC_APPS and variant in richmat_early.APPS:
+                # These layouts have every entity between them, on the bare connection.
+                sample = (
+                    "A2RM", "GVRM", "I5RM", "IBRM", "M5RM", "T1RM", "U3RM", "U8RM",
+                    "U9RM", "UGRM", "UHRM", "V9RM", "VORM", "VRRM", "ZR70",
+                )
+                controllers.extend(
+                    EarlyRemoteController(_FactoryCoordinator(), app=variant, layout=layout, nordic=True)
+                    for layout in sample if layout in richmat_early.layouts(variant)
+                )
                 continue
             if bed_type in (BED_TYPE_TALY, "smartlife") or bed_type in OKIN_GATEWAY_APP_TYPES:
                 controllers.append(await _create_controller_for_bed_type(bed_type, variant))
