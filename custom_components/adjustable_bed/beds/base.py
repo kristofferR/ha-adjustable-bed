@@ -1160,21 +1160,6 @@ class BedController(GattWriter):
         return None
 
     @property
-    def light_state_reported_at(self) -> float | None:
-        """Loop time of the bed's last light report on this link, if it retains state."""
-        return None
-
-    @property
-    def light_state_uses_retained_fast_toggle(self) -> bool:
-        """Toggle immediately from retained state on slow passive feedback links."""
-        return False
-
-    async def lights_set_from_retained(self, target: bool) -> None:
-        """Toggle immediately toward ``target`` using retained entity state."""
-        del target
-        await self.lights_toggle()
-
-    @property
     def exposes_light_toggle_beside_light(self) -> bool:
         """Offer the native toggle alongside a discrete or colour light, as the app does."""
         return False

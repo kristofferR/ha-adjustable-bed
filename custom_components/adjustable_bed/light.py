@@ -7,7 +7,7 @@ import logging
 import math
 from collections.abc import Callable, Mapping
 from functools import partial
-from typing import TYPE_CHECKING, Any, Final
+from typing import TYPE_CHECKING, Any
 
 from bleak.exc import BleakError
 from homeassistant.components.light import (
@@ -50,9 +50,6 @@ if TYPE_CHECKING:
     from .beds.octo.controller import OctoController
 
 _LOGGER = logging.getLogger(__name__)
-# Older retained state may have been changed with the remote, and a blind
-# toggle would then switch the light the wrong way.
-_FAST_TOGGLE_MAX_AGE_SECONDS: Final = 45.0
 
 
 LIGHT_DESCRIPTION = LightEntityDescription(
@@ -873,8 +870,7 @@ class AdjustableBedOnOffLight(AdjustableBedEntity, RestoreEntity, LightEntity):
         self._auto_off_timer: asyncio.TimerHandle | None = None
         self._auto_off_seconds: int | None = None
         self._retention_timer: asyncio.TimerHandle | None = None
-        # When the bed last reported the state; a toggle sent blind does not count.
-        self._confirmed_at = float("-inf")
+        self._reported_on_link = False
         raw_toggle_seq = coordinator.controller_state.get(UNDER_BED_LIGHTS_TOGGLED)
         self._seen_light_toggle_seq: int = raw_toggle_seq if type(raw_toggle_seq) is int else 0
         # Counts published light state, so a command's assumed result never
@@ -980,29 +976,6 @@ class AdjustableBedOnOffLight(AdjustableBedEntity, RestoreEntity, LightEntity):
             and self._retention_timer is not None
         )
 
-    def _note_confirmed(self) -> bool:
-        """Remember when the bed last reported the light; False if not on this link."""
-        controller = self._coordinator.controller
-        reported_at = controller.light_state_reported_at if controller is not None else None
-        if reported_at is None:
-            return False
-        self._confirmed_at = reported_at
-        return True
-
-    def _can_fast_toggle(self, ctrl: BedController, target: bool) -> bool:
-        """Return True when retained state lets a slow passive link toggle immediately."""
-        return (
-            self._feedback_only
-            and ctrl.light_state_uses_retained_fast_toggle
-            and ctrl.supports_light_toggle_control
-            and self._retained_across_disconnect()
-            and self.hass.loop.time() - self._confirmed_at <= _FAST_TOGGLE_MAX_AGE_SECONDS
-            and self._attr_is_on is (not target)
-            and not isinstance(
-                self._reported_light_state(self._coordinator.controller_state), bool
-            )
-        )
-
     @callback
     def _handle_connection_state_update(self, connected: bool) -> None:
         """Invalidate feedback across disconnects unless retained with a staleness TTL."""
@@ -1057,7 +1030,8 @@ class AdjustableBedOnOffLight(AdjustableBedEntity, RestoreEntity, LightEntity):
                     self._attr_is_on = not self._attr_is_on
                     self._arm_retention_timer()
                 elif self._retained_across_disconnect():
-                    if self._note_confirmed():
+                    if self._reported_on_link:
+                        self._reported_on_link = False
                         self._arm_retention_timer()  # Counts from the link's end.
                     return
                 else:
@@ -1065,7 +1039,7 @@ class AdjustableBedOnOffLight(AdjustableBedEntity, RestoreEntity, LightEntity):
                     self._attr_is_on = None
             else:
                 self._attr_is_on = bool(value)
-                self._note_confirmed()
+                self._reported_on_link = True
                 if self._feedback_only and self._retention_seconds is not None:
                     self._arm_retention_timer()
         self._state_generation += 1
@@ -1116,34 +1090,22 @@ class AdjustableBedOnOffLight(AdjustableBedEntity, RestoreEntity, LightEntity):
 
         generation = self._state_generation
         owner: BedController | None = None
-        fast_toggled = False
 
         async def _turn_on(ctrl: BedController) -> None:
-            nonlocal generation, owner, fast_toggled
+            nonlocal generation, owner
             owner = ctrl
             generation = self._state_generation
-            if self._can_fast_toggle(ctrl, True):
-                fast_toggled = True
-                await ctrl.lights_set_from_retained(True)
-            else:
-                await ctrl.lights_on()
+            await ctrl.lights_on()
 
         def show(delivery: Delivery) -> None:
             # Published state wins; a value sent only in part is unknown.
             if (
-                (not self._feedback_only or fast_toggled)
+                not self._feedback_only
                 and owner is self._coordinator.controller
                 and delivery is not Delivery.NONE
                 and generation == self._state_generation
             ):
-                if delivery is Delivery.SENT:
-                    self._attr_is_on = True
-                    if fast_toggled:
-                        self._arm_retention_timer()
-                else:
-                    if fast_toggled:
-                        self._cancel_retention_timer()
-                    self._attr_is_on = None
+                self._attr_is_on = True if delivery is Delivery.SENT else None
                 self.async_write_ha_state()
             if owner is self._coordinator.controller and delivery is Delivery.SENT and self._attr_is_on:
                 self._schedule_auto_off(restart=True)
@@ -1156,34 +1118,23 @@ class AdjustableBedOnOffLight(AdjustableBedEntity, RestoreEntity, LightEntity):
 
         generation = self._state_generation
         owner: BedController | None = None
-        fast_toggled = False
 
         async def _turn_off(ctrl: BedController) -> None:
-            nonlocal generation, owner, fast_toggled
+            nonlocal generation, owner
             owner = ctrl
             generation = self._state_generation
-            if self._can_fast_toggle(ctrl, False):
-                fast_toggled = True
-                await ctrl.lights_set_from_retained(False)
-            else:
-                await ctrl.lights_off()
+            await ctrl.lights_off()
 
         def show(delivery: Delivery) -> None:
             if (
-                (not self._feedback_only or fast_toggled)
+                not self._feedback_only
                 and owner is self._coordinator.controller
                 and delivery is not Delivery.NONE
                 and generation == self._state_generation
             ):
+                self._attr_is_on = False if delivery is Delivery.SENT else None
                 if delivery is Delivery.SENT:
-                    self._attr_is_on = False
                     self._cancel_auto_off()
-                    if fast_toggled:
-                        self._arm_retention_timer()
-                else:
-                    if fast_toggled:
-                        self._cancel_retention_timer()
-                    self._attr_is_on = None
                 self.async_write_ha_state()
 
         await self._async_send(_turn_off, on_delivery=show, cancel_running=False)

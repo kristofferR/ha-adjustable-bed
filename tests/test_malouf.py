@@ -783,8 +783,11 @@ class TestMaloufStateFeedback:
             for sensor in sensors
         )
 
-        # Light on/off still toggles rather than failing indefinitely without feedback.
-        await coordinator.controller.lights_on()
+        # The feedback light, until it is replaced, must not toggle blindly.
+        with raises_key("light_state_unknown"):
+            await coordinator.controller.lights_on()
+        assert mock_bleak_client.write_gatt_char.call_args_list == []
+        await coordinator.controller.lights_toggle()
         assert len(mock_bleak_client.write_gatt_char.call_args_list) == 1
 
     async def test_legacy_ffe5_only_gatt_services_keep_assumed_light_and_no_snapshot_reload(
@@ -1255,7 +1258,6 @@ class TestMaloufStateFeedback:
         ctrl = coordinator.controller
         assert ctrl.diagnostic_poll_interval is None  # It streams; there is nothing to ask.
         assert ctrl.light_state_retention_seconds == 180.0
-        assert ctrl.light_state_uses_retained_fast_toggle is True
 
         sender = MagicMock(uuid=ffe4_char.uuid)
         off_chunk = bytearray.fromhex("f4fe1600000000000000001000000000000000ff")
@@ -1286,10 +1288,9 @@ class TestMaloufStateFeedback:
         assert coordinator.controller_state[UNDER_BED_LIGHTS_ON] is None
         await ctrl.lights_toggle()
         assert coordinator.controller_state[UNDER_BED_LIGHTS_TOGGLED] == 2
-        # The light's state was unknown, so a report this soon is shown but not trusted.
+        # The light's state was unknown, so a report this soon is only shown.
         ctrl._notification_handler(sender, off_chunk)
         assert coordinator.controller_state[UNDER_BED_LIGHTS_ON] is False
-        assert ctrl.light_state_reported_at is None
 
         # massage_off immediately publishes 0 and suppresses a brief in-flight
         # nonzero frame during its settle window.
@@ -1313,16 +1314,4 @@ class TestMaloufStateFeedback:
             sender, bytearray.fromhex("f4fe160000000000000000100000000000000001")
         )
         assert coordinator.controller_state[MASSAGE_REMAINING_MINUTES] == 10
-
-        # Retained-state fast toggle synchronizes controller _light_status and settle window
-        # so an immediate stale OFF frame does not cause a second turn_on to double-toggle.
-        ctrl.on_disconnect()
-        mock_bleak_client.write_gatt_char.reset_mock()
-        await ctrl.lights_set_from_retained(True)
-        assert coordinator.controller_state[UNDER_BED_LIGHTS_ON] is True
-        ctrl._notification_handler(sender, off_chunk)
-        assert coordinator.controller_state[UNDER_BED_LIGHTS_ON] is True
-        mock_bleak_client.write_gatt_char.reset_mock()
-        await ctrl.lights_on()
-        assert mock_bleak_client.write_gatt_char.call_args_list == []
 

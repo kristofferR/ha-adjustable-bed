@@ -629,11 +629,11 @@ report arrives, for at most 6 s. It never connects just to read the state, so
 the [**Bluetooth connection**](../CONFIGURATION.md) setting stays in charge. A
 change made with the remote or the vendor app shows up at the next connection.
 The light keeps its last reported state for 3 minutes after the connection
-closes, then becomes unknown. Within 45 s of that report, turning the light on or
-off sends the toggle at once instead of waiting for a new report. The `Massage
-remaining time` sensor is kept for the same 3 minutes. Between reports, which
-come in 10-minute steps, it counts down by the minute, and `Massage off` sets it
-to `0`.
+closes, then becomes unknown. That state is only shown: the remote may have
+changed the light since, so turning it on or off waits for a new report. The
+native toggle button never waits. The `Massage remaining time` sensor is kept
+for the same 3 minutes. Between reports, which come in 10-minute steps, it
+counts down by the minute, and `Massage off` sets it to `0`.
 Receivers without FFE0/FFE4 keep the opt-in assumed light and native toggle
 button.
 

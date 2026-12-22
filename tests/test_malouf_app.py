@@ -1217,19 +1217,6 @@ async def test_native_toggle_does_not_trust_a_disputed_report() -> None:
     assert written(ctrl) == [b"\x00\xb0"]
 
 
-@pytest.mark.parametrize(("delay", "trusted"), [(0.3, False), (0.4, True)])
-async def test_streamed_report_right_after_a_blind_toggle_is_not_a_confirmation(
-    delay: float, trusted: bool
-) -> None:
-    ctrl = make_controller("okin_legacy", "S750")
-    sender = MagicMock(uuid=TRANSPORTS["okin_legacy"].notify_characteristic)
-    with virtual_clock():
-        await ctrl.lights_toggle()
-        await asyncio.sleep(delay)
-        ctrl._notification_handler(sender, bytearray(10))
-    assert (ctrl.light_state_reported_at is not None) is trusted
-
-
 @pytest.mark.parametrize("during_write", ["01", None])
 async def test_native_toggle_with_an_open_result_is_asked_after_the_window(
     during_write: str | None,
@@ -1278,7 +1265,6 @@ async def test_streamed_reports_around_a_blind_toggle_decide_after_the_window(
         ctrl.client.write_gatt_char.side_effect = write
         await ctrl.lights_toggle()
         report(0x00)
-        assert ctrl.light_state_reported_at is None
         ctrl.client.write_gatt_char.reset_mock(side_effect=True)
         if later is not None:
             asyncio.get_running_loop().call_later(0.25, report, later)
@@ -1308,19 +1294,6 @@ async def test_a_report_confirming_the_toggle_during_its_write_settles_it(transp
         await ctrl.lights_on()
         assert clock.now == started
     assert written(ctrl) == []
-
-
-async def test_a_toggle_that_was_not_sent_keeps_the_previous_window() -> None:
-    ctrl = make_controller("okin_legacy", "S750")
-    sender = MagicMock(uuid=TRANSPORTS["okin_legacy"].notify_characteristic)
-    with virtual_clock():
-        ctrl._notification_handler(sender, bytearray(10))
-        await ctrl.lights_on()
-        ctrl.client.write_gatt_char.side_effect = BleakError("not sent")
-        with pytest.raises(BleakError):
-            await ctrl.lights_off()
-        ctrl._notification_handler(sender, bytearray(10))
-    assert ctrl._light_status == 1
 
 
 def light_controllers(transport: str) -> list[Any]:
@@ -1369,6 +1342,30 @@ async def test_a_stale_report_during_an_unsent_toggle_is_not_trusted(transport: 
         assert [data for data in written(ctrl) if data != b"\x00\xb0"] == []
 
 
+@pytest.mark.parametrize("transport", ["okin_new", "okin_legacy"])
+async def test_an_interrupted_toggle_may_still_have_reached_the_bed(transport: str) -> None:
+    for ctrl in light_controllers(transport):
+
+        async def interrupt(_uuid: str, _data: bytes, *, response: bool = True) -> None:
+            raise BleakError("no acknowledgement")
+
+        async def answer(_uuid: str, data: bytes, *, response: bool = True, ctrl=ctrl) -> None:
+            if data == b"\x00\xb0":
+                light_report(ctrl, transport, True)
+
+        with virtual_clock():
+            light_report(ctrl, transport, False)
+            ctrl.client.write_gatt_char.side_effect = interrupt
+            with pytest.raises(BleakError):
+                await ctrl.lights_on()
+            ctrl.client.write_gatt_char.reset_mock()
+            ctrl.client.write_gatt_char.side_effect = answer
+            if transport == "okin_legacy":
+                asyncio.get_running_loop().call_later(0.3, light_report, ctrl, transport, True)
+            await ctrl.lights_on()
+        assert [data for data in written(ctrl) if data != b"\x00\xb0"] == []
+
+
 async def test_a_matching_stale_report_does_not_close_the_window() -> None:
     """Two quick toggles: the stream still replays off and on from before the last one."""
     for ctrl in light_controllers("okin_legacy"):
@@ -1412,16 +1409,3 @@ async def test_legacy_app_reassembles_split_f4_frames_during_lights_off() -> Non
     (timer,) = make_controller("okin_legacy", "M455").controller_state_sensor_specs
     assert timer.retention_seconds == 180.0
     assert make_controller("okin_custom", "S750").light_state_retention_seconds is None
-
-    # Retained-state fast toggle synchronizes controller _light_status and settle window
-    # so a stale OFF notification does not cause a follow-up lights_on() to double-toggle.
-    ctrl.on_disconnect()
-    ctrl.client.write_gatt_char.reset_mock()
-    await ctrl.lights_set_from_retained(True)
-    assert written(ctrl) == [bytes.fromhex("e6fe16000002000003")]
-    ctrl._notification_handler(
-        sender, bytearray.fromhex("f4fe1600000000000000001000000000000000ff")
-    )
-    ctrl.client.write_gatt_char.reset_mock()
-    await ctrl.lights_on()
-    assert written(ctrl) == []

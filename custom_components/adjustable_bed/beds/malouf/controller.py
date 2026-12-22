@@ -277,7 +277,6 @@ class _MaloufOkinFeedbackController(BedController):
         self._light_toggle_settle_until = 0.0
         self._light_toggled_to: bool | None = None
         self._light_disputed = False
-        self._light_reported_at: float | None = None
         self._legacy_assembler = malouf_codec.LegacyOkinNotificationAssembler()
         self._first_report = FirstReport(coordinator)
         stored = capability_snapshot.get("feedback_channel") if capability_snapshot else None
@@ -336,15 +335,6 @@ class _MaloufOkinFeedbackController(BedController):
         if self.supports_light_state_feedback:
             return malouf_state.LIGHT_STATE_RETENTION_SECONDS
         return None
-
-    @property
-    def light_state_reported_at(self) -> float | None:
-        return self._light_reported_at
-
-    @property
-    def light_state_uses_retained_fast_toggle(self) -> bool:
-        """Toggle immediately from retained state on passive links without status query."""
-        return self.supports_light_state_feedback and self._light_status_query() is None
 
     @property
     def newly_enabled_entities(self) -> frozenset[tuple[str, str]]:
@@ -426,11 +416,17 @@ class _MaloufOkinFeedbackController(BedController):
 
     def _hold_link_for_report(self, delivery: Delivery) -> None:
         """Keep a passive link until the bed reports what the action changed."""
-        if delivery is not Delivery.NONE and self.light_state_uses_retained_fast_toggle:
+        if (
+            delivery is not Delivery.NONE
+            and self.supports_light_state_feedback
+            and self._light_status_query() is None
+        ):
             self._first_report.hold_link()
 
     async def _light_known(self) -> bool:
         """Wait briefly for light state (asking when supported); False on STOP."""
+        if not self.supports_light_state_feedback:
+            raise invalid("light_state_unknown")
         query = self._light_status_query()
         timeout = None if query is not None else malouf_state.LEGACY_LIGHT_REPORT_WAIT_SECONDS
         if self._light_disputed:
@@ -453,14 +449,11 @@ class _MaloufOkinFeedbackController(BedController):
         return True
 
     async def _write_light_toggle_with_state(
-        self,
-        write_toggle: Callable[[], Awaitable[None]],
-        *,
-        expected_target: bool | None = None,
+        self, write_toggle: Callable[[], Awaitable[None]]
     ) -> None:
         """Deliver one light toggle and synchronize cached state on delivery."""
         previous = None if self._light_disputed else self._light_status
-        target = (not previous) if previous is not None else expected_target
+        target = None if previous is None else not previous
         generation = self._light_state_generation
         client = self.client
         conn_generation = getattr(self._coordinator, "connection_generation", None)
@@ -495,39 +488,30 @@ class _MaloufOkinFeedbackController(BedController):
         def remember(delivery: Delivery) -> None:
             if not same_link():
                 return
-            if delivery is Delivery.NONE:
-                self._light_toggled_to, self._light_toggle_settle_until = before
-                return
             self._hold_link_for_report(delivery)
-            # A report against the target during the write leaves the result open.
+            # A report against the target during the write leaves the result open,
+            # and so does an interrupted write, which may still reach the bed.
             current = is_current()
             agreed = current or bool(self._light_status) is target
             result = target if agreed and delivery is Delivery.SENT else None
             settle(result)
             self._light_disputed = result is None
-            if current and target is not None:
+            if current and target is not None and delivery is not Delivery.NONE:
                 # A partly sent toggle publishes the light as unknown.
                 self._light_status = None if result is None else int(result)
 
-        before = self._light_toggled_to, self._light_toggle_settle_until
         if target is None:
             settle(None)  # A known target leaves the last toggle's window in place.
         with self.sent_state(*updates, is_current=is_current), delivered(remember):
             await write_toggle()
 
     async def lights_on(self) -> None:
-        """Turn on under-bed light using reported bed state when feedback is available."""
-        if not self.supports_light_state_feedback:
-            await self.lights_toggle()
-            return
+        """Turn on under-bed light from the state the bed reports."""
         if await self._light_known() and not self._light_status:
             await self.lights_toggle()
 
     async def lights_off(self) -> None:
-        """Turn off under-bed light using reported bed state when feedback is available."""
-        if not self.supports_light_state_feedback:
-            await self.lights_toggle()
-            return
+        """Turn off under-bed light from the state the bed reports."""
         if await self._light_known() and self._light_status:
             await self.lights_toggle()
 
@@ -616,8 +600,6 @@ class _MaloufOkinFeedbackController(BedController):
             )
             if not (disputed and passive and self._light_toggled_to is not None):
                 self._light_disputed = disputed
-                if not disputed:
-                    self._light_reported_at = self._loop_time()
                 self._light_status = state.light_status
                 if old_light is None or bool(self._light_status) != bool(old_light):
                     self._light_state_generation += 1
@@ -641,7 +623,6 @@ class _MaloufOkinFeedbackController(BedController):
             updates.append(MASSAGE_REMAINING_MINUTES(None))
         if updates:
             self.forward_controller_state_updates(*updates)
-        self._light_reported_at = None  # The light reads it in the update above.
 
 
 class MaloufNewOkinController(ProfileExecution[MaloufRouteProfile], _MaloufOkinFeedbackController):
@@ -1222,13 +1203,6 @@ class MaloufLegacyOkinController(
         """Toggle lights."""
         await self._write_light_toggle_with_state(
             lambda: self.write_command(self._build_command(MaloufCommands.LIGHT_SWITCH))
-        )
-
-    async def lights_set_from_retained(self, target: bool) -> None:
-        """Toggle lights immediately toward retained target state."""
-        await self._write_light_toggle_with_state(
-            lambda: self.write_command(self._build_command(MaloufCommands.LIGHT_SWITCH)),
-            expected_target=target,
         )
 
     # Massage control
