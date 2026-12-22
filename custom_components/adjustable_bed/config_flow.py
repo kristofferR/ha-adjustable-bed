@@ -492,6 +492,7 @@ from .const import (
     PAIRLINK_ROLE_PERIPHERAL,
     PRODUCT_TYPES,
     PV20_BED_TYPES,
+    RICHMAT_LEGACY_BED_TYPES,
     RICHMAT_MH_APPS,
     RICHMAT_MH_BED_TYPES,
     RICHMAT_VARIANT_NORDIC,
@@ -1255,9 +1256,7 @@ def _bed_type_selector(
             "sonicsleep",
             "majestichome",
             "suta",
-            "sleep_evolution",
-            "wsilver_legacy",
-            "zero_g",
+            *RICHMAT_LEGACY_BED_TYPES,
             BED_TYPE_MLILY,
             BED_TYPE_OKIMIKI,
             BED_TYPE_MLILY_REMOTE,
@@ -1827,8 +1826,8 @@ def _name_rule_setup_name(bed_type: str | None, name: str | None) -> dict[str, s
         bed_type not in NAME_RULE_VARIANTS_BY_BED_TYPE
         and bed_type not in (
             BED_TYPE_GMCONTROL, BED_TYPE_GMMOTOR, BED_TYPE_MOTOMOTION, "bedgear", "l2motion", BED_TYPE_MOODBASE,
-            BED_TYPE_VIVASLEEP, "suta", BED_TYPE_TRUEMOTION, "sleep_evolution", "wsilver_legacy",
-            "zero_g", BED_TYPE_RICHMAT_THOMAS, BED_TYPE_ERGOGUEST,
+            BED_TYPE_VIVASLEEP, "suta", BED_TYPE_TRUEMOTION, *RICHMAT_LEGACY_BED_TYPES,
+            BED_TYPE_RICHMAT_THOMAS, BED_TYPE_ERGOGUEST,
         )
     ) or name is None or is_mac_like_name(name):
         return {}

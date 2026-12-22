@@ -432,6 +432,7 @@ from .const import (
     ORE_GATT_ROUTED_VARIANTS,
     PAIR_MODE_SINGLE_ADDRESS,
     PRODUCT_TYPES,
+    RICHMAT_LEGACY_BED_TYPES,
     RICHMAT_MH_APPS,
     RICHMAT_MH_BED_TYPES,
     RICHMAT_REMOTE_AUTO,
@@ -628,6 +629,8 @@ _OWNED_BY_BED_TYPE: Final[dict[str, frozenset[str]]] = {
     "sleep_evolution": GENERIC_FIELDS,
     "wsilver_legacy": GENERIC_FIELDS,
     "zero_g": GENERIC_FIELDS,
+    "mlily_legacy": GENERIC_FIELDS,
+    "rmcontrol_legacy": GENERIC_FIELDS,
     "thrivesleep": GENERIC_FIELDS - {CONF_PROTOCOL_VARIANT, CONF_MOTOR_PULSE_COUNT},
     "super_colchones": GENERIC_FIELDS - {CONF_PROTOCOL_VARIANT, CONF_MOTOR_PULSE_COUNT},
     "ergobq": GENERIC_FIELDS,
@@ -4027,7 +4030,7 @@ def _legacy_title(data: Mapping[str, Any]) -> str:
     app = data[CONF_BED_TYPE]
     app_label = "W.Silver Products (older)" if app == "wsilver_legacy" else APP_NAMES[app]
     variant = data.get(CONF_PROTOCOL_VARIANT)
-    return f"{app_label} {variant}" if variant else app_label
+    return f"{app_label} {_legacy_choices(data).get(variant, variant)}" if variant else app_label
 
 
 def _legacy_errors(data: Mapping[str, Any]) -> dict[str, str]:
@@ -6230,7 +6233,7 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
             title=_legacy_title,
             imports=("profiles.richmat_legacy",),
         )
-        for app in ("sleep_evolution", "wsilver_legacy", "zero_g")
+        for app in RICHMAT_LEGACY_BED_TYPES
     },
     "ergobq": SetupProfile(
         owns={CONF_MOTOR_COUNT: SET_BY_PROFILE, CONF_HAS_MASSAGE: True,

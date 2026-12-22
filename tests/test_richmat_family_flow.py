@@ -36,6 +36,8 @@ APPS = [
     "sleep_evolution",
     "wsilver_legacy",
     "zero_g",
+    "mlily_legacy",
+    "rmcontrol_legacy",
     "sonicsleep",
     "super_colchones",
     "mlily",
