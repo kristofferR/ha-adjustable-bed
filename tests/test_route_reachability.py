@@ -1213,7 +1213,6 @@ def stawett_cases() -> Iterator[Case]:
         product, count, *options = layout.split("/")
         features = int(options[0]) if options else 0
         settings = {
-            "product_type": "chair" if product == "chair" else "bed",
             "has_light": bool(features & 1),
             "has_massage": bool(features & 2),
         }
@@ -1225,11 +1224,16 @@ def stawett_cases() -> Iterator[Case]:
             axis = index * 16
             rows[f"save {index}"] = frames(bytes((axis,)) + bytes(4))
             rows[f"recall {index}"] = frames(bytes((axis + 1,)) + position.to_bytes(4, "big", signed=True))
-        yield Case(
-            "stawett_remote", layout,
-            scenario("stawett_remote", entry_data=settings, receiver_options={"key_count": int(count)}),
-            rows,
-        )
+        # The two apps name chair keys differently, so each app's chair reaches them itself.
+        for choice in ("chair", "pm_control_chair") if product == "chair" else ("bed",):
+            yield Case(
+                "stawett_remote", layout if choice != "pm_control_chair" else f"pm_control/{layout}",
+                scenario(
+                    "stawett_remote", entry_data={**settings, "product_type": choice},
+                    receiver_options={"key_count": int(count)},
+                ),
+                rows,
+            )
 
 
 def _heka_actions(controller: Any) -> Iterator[Operation]:

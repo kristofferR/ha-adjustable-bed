@@ -1,4 +1,4 @@
-"""Caresse and stawett Remote keyboards on the shared Limoss DD session."""
+"""Caresse, stawett Remote and PM Control keyboards on the shared Limoss DD session."""
 
 from __future__ import annotations
 
@@ -22,7 +22,7 @@ from ...errors import BedNotConnectedError, invalid
 from ...profiles.limoss import (
     CARESSE,
     CARESSE_CONTROLS,
-    STAWETT_CHAIR_CONTROLS,
+    STAWETT_CHAIRS,
     STAWETT_CONTROLS,
     STAWETT_REMOTE,
     STAWETT_TWO_KEY_BED,
@@ -204,6 +204,8 @@ class CaresseController(KeyboardController):
 
 
 class StawettRemoteController(KeyboardController):
+    """stawett Remote and PM Control, which differ only in their chair keys."""
+
     profile = STAWETT_REMOTE
     _prefix = "stawett"
 
@@ -213,8 +215,8 @@ class StawettRemoteController(KeyboardController):
             self._publish({"recall_reply_raw": int.from_bytes(body[1:], "big", signed=True)})
 
     def _control(self, opcode: int) -> tuple[str, str]:
-        if self.setup.layout == "chair":
-            return STAWETT_CHAIR_CONTROLS[opcode]
+        if (chair := STAWETT_CHAIRS.get(self.setup.layout)) is not None:
+            return chair[opcode]
         if self.key_count == 2 and opcode in STAWETT_TWO_KEY_BED:
             return STAWETT_TWO_KEY_BED[opcode]
         return STAWETT_CONTROLS[opcode]

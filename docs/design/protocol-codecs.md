@@ -1027,6 +1027,11 @@ tables. The two apps share the keyboard and memory workflows. Each keeps
 its own counter, stored positions and control names. [stawett Remote](../beds/limoss.md#stawett-remote)
 selects FFE1 directly and requests writes without response.
 
+PM Control 1.4 runs on the same profile. The codec reproduces its 51 vectors,
+and its 20 key tables, intervals, releases and queries equal stawett Remote's.
+Only six chair keys mean something else, so it is a third answer to that
+profile's bed or chair question instead of another bed type.
+
 ## INTEX Air Mattress Remote
 
 No existing codec reproduces the INTEX length-counted key, side-pressure and

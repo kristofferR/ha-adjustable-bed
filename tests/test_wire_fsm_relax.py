@@ -1,4 +1,4 @@
-"""Independent FSM Relax 1.9, Caresse 1.3 and stawett Remote 1.3 examples and recorded exchanges."""
+"""Independent FSM Relax 1.9, Caresse 1.3, stawett Remote 1.3 and PM Control 1.4 examples and recorded exchanges."""
 
 from __future__ import annotations
 
@@ -46,7 +46,7 @@ _TABLES = {
 type Writes = dict[str, list[tuple[int, str]]]
 
 
-@pytest.mark.parametrize("profile", ["fsm_relax", "caresse_limoss", "stawett_remote"])
+@pytest.mark.parametrize("profile", ["fsm_relax", "caresse_limoss", "stawett_remote", "pm_control"])
 def test_report_vectors(profile: str) -> None:
     # FSM V043 is a cipher example only. It is never a live hardware query.
     for body, counter, frame in WIRE_FRAMES[profile]:
@@ -389,11 +389,17 @@ async def test_saved_position_changes_the_next_recall(sid: str) -> None:
     failure = await wire_snapshot.replay(snapshot, [sid], require_full=True)
     assert "command recall_memory_1 write 0" in failure[sid]
 
+
+_PM_CHAIR = "stawett_remote:pm_control_chair"
+
+
 @pytest.mark.parametrize("instant", [0, 1])
-@pytest.mark.parametrize("sid", ("stawett_remote", "stawett_remote:chair", "stawett_remote:incline"))
+@pytest.mark.parametrize(
+    "sid", ("stawett_remote", "stawett_remote:chair", "stawett_remote:incline", _PM_CHAIR)
+)
 def test_stawett_keyboard_and_memory_have_different_releases(sid: str, instant: int) -> None:
     rows, writes, wire = _traffic(sid, instant)
-    flags = "01000101" if sid == "stawett_remote" else "00000000"
+    flags = {"stawett_remote": "01000101", _PM_CHAIR: "00010001"}.get(sid, "00000000")
     release = "80" + flags
     assert writes["lease:expire"] == _series("12" + flags, count=33) + _series(release, 2100)
     assert writes["lease:stop"] == (
@@ -401,7 +407,7 @@ def test_stawett_keyboard_and_memory_have_different_releases(sid: str, instant: 
     )
     assert rows["calibration:unconfirmed"]["intended"] and not writes["calibration:unconfirmed"]
     assert writes["calibrate"] == writes["button:stawett_calibrate"] == [(0, "05" + flags)]
-    axes = 3 if sid.endswith(":incline") else 4
+    axes = 3 if sid.endswith(":incline") or sid == _PM_CHAIR else 4
     original = [48, -96, 144, 192][:axes]
     moved = -3367 if sid == "stawett_remote" else 3463
     positions = [value for _, _, _, key, value in wire.published if key.endswith("_raw") and "motor" in key]
@@ -413,3 +419,21 @@ def test_stawett_keyboard_and_memory_have_different_releases(sid: str, instant: 
         (i * 60, f"{i}1{raw & 0xFFFFFFFF:08x}") for i, raw in enumerate(original, 1)
     ] + _series("0300000000", 4560)
     assert {value for _, _, _, key, value in wire.published if key == "fsm_relax_recall_reply_raw"} == {original[-1]}
+
+
+@pytest.mark.parametrize("instant", [0, 1])
+def test_pm_control_chair_sends_each_key_with_its_own_release(instant: int) -> None:
+    rows, writes, _ = _traffic(_PM_CHAIR, instant)
+    flags, release = "00010001", "8000010001"
+    # A312 section 6: the six-key chair in screen order, named by the app's chair pictures.
+    keys = {
+        "chair_back_down": "12", "chair_back_up": "13", "footrest_up": "22", "footrest_down": "23",
+        "recline": "50", "upright": "51", "stand_up_lift_up": "32", "stand_up_lift_down": "33",
+    }
+    assert [name for name in rows if name.startswith("hold_")] == [f"hold_{key}" for key in keys]
+    for control, key in keys.items():
+        assert writes[f"hold_{control}"] == _series(key + flags, count=16) + _series(release, 1027)
+        assert writes[f"button:stawett_{control}"] == (
+            _series(key + flags, count=10) + _series(release, 667)
+        )
+    assert rows["lease:expire"]["call"]["move"]["args"] == ["chair_back_down", 30000]
