@@ -160,7 +160,7 @@ For named raise/lower/stop voice commands and Apple Home controls, see
 | [`ergosportive_settings`](#ergosportive) | ErgoSportive bed settings | Sets the Flat timer, sleep data storage, anti-snore settings or calibration. |
 | [`mlily_remote`](#mlily_remote) | MLILY Remote: settings | Sets the countdown alarm of an MLILY MS600 remote, or runs the anti-snore movement of an MS300-SH remote on the left side. Set the clock with Set bed clock. |
 | [`rize_program_preset`](#rize_program_preset) | Rize: set default preset | Store the current position as a default preset on one physical Rize bed. Select one side of a combined bed and explicitly confirm. |
-| [`serta_wake_up`](#serta_wake_up) | Serta Motion Signature wake-up | Run selected massage and lift steps, optionally flattening the bed and stopping massage afterwards. |
+| [`serta_wake_up`](#serta_wake_up) | Serta Motion Signature and America's Sleep Specialists wake-up | Run selected massage and lift steps, optionally flattening the bed and stopping massage afterwards. |
 | [`smartlife_command`](#kingkoil-smartlife) | KingKoil Smartlife, iOBED Remote, Adaptive Sleep, Auto Pilot | Read sleep history, manage alarms, schedule a self-check or run a relaxation step. |
 | [`sleep_number_command`](#sleep_number_command) | Sleep Number: run control | Runs a Sleep Number control or reading. Readings return their results. See the actions guide for each command's options. |
 | [`sleep_assist_pro_timed_flat`](#sleep-assist-pro) | Schedule flat position | Lower a Sleep Assist Pro P3 bed after a delay or cancel its existing timer. |
@@ -3499,10 +3499,11 @@ received acknowledgement. See [Ronco Motion](beds/richmat.md#ronco-motion).
 ## Serta Motion Signature
 
 <a id="serta_wake_up"></a>
-**`serta_wake_up`** runs a wake-up sequence now. Use a Home Assistant
-automation to choose the start time. Target one bed by `device_id` and optionally
-choose `side`. To run on both King receivers together, use a combined bed
-that can keep both connections open.
+**`serta_wake_up`** runs a wake-up sequence now, on a Serta Motion Signature
+or America's Sleep Specialists bed. Use a Home Assistant automation to choose
+the start time. Target one bed by `device_id` and optionally choose `side`. To
+run on both King receivers together, use a combined bed that can keep both
+connections open.
 
 | Optional field | What it does |
 |---|---|

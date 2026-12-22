@@ -70,15 +70,31 @@ def test_frozen_frames():
         assert frame == bytes.fromhex(expected), (site, inputs)
 
 
+def test_americas_sleep_specialists_frames_are_all_serta_frames():
+    """America's Sleep Specialists 1.3 (3) is the same app, so it adds no frame."""
+    data = json.loads((Path(__file__).parent / "fixtures/serta_motion_signature.json").read_text())
+    frames = {
+        "550154", "550257", "550356", "550451", "55ffaa", "550550", "551540", "551643",
+        "551144", "551247", "551346", "551441", "552174", "552277", "552376", "552471",
+        "553164", "553267", "553366", "553461", "550055", "553560", "554114", "554217",
+        "55540a0b", "55530a0c", "5555", "55530503", "55540504", "55530107", "55540100",
+        "5551191d", "55510004", "55516460", "55520a0d", "55520007", "55526463",
+        "555f0000", "555f003c", "555f012c", "555f0e10", "555fffff",
+        "555a00f4", "555a018d", "555a0287", "555a041e", "555a06b4", "555a0aeb",
+        "555a11c7", "555a1cf3", "555a2f24", "555a4cc3", "555a7cfe",
+    }  # fmt: skip
+    assert len(frames) == 53
+    assert frames <= {expected.replace(" ", "").lower() for _, _, expected in data["vectors"]}
+
+
 @pytest.mark.parametrize("name", ["Reverie", "reverie", "Reverie Plus"])
 @pytest.mark.parametrize("services", [[], [SERVICE]])
 def test_shared_advertisement_offers_explicit_choice(name, services):
     result = detect_bed_type_detailed(_make_service_info(name=name, service_uuids=services))
     assert (APP in (result.ambiguous_types or ())) == (name == "Reverie")
     assert _confident_auto_detect(result) == (const.BED_TYPE_REVERIE if services else None)
-    assert APP in {
-        row["value"] for row in get_bed_type_options() if "Serta Motion Signature" in row["label"]
-    }
+    for app in ("Serta Motion Signature", "America's Sleep Specialists"):
+        assert [row["value"] for row in get_bed_type_options() if app in row["label"]] == [APP]
     assert not supports_single_address_pairing(APP)
 
 

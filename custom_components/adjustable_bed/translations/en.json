@@ -17397,12 +17397,12 @@
       }
     },
     "serta_wake_up": {
-      "name": "Serta Motion Signature wake-up",
+      "name": "Serta Motion Signature and America's Sleep Specialists wake-up",
       "description": "Run the selected massage and lift steps now. Use an automation to choose the start time. Stop cancels the remaining steps.",
       "fields": {
         "device_id": {
           "name": "Bed",
-          "description": "The Serta Motion Signature bed or combined bed."
+          "description": "The Serta Motion Signature or America's Sleep Specialists bed or combined bed."
         },
         "side": {
           "name": "Side",

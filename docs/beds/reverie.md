@@ -7,7 +7,8 @@
 ## Known Models
 
 - Reverie 9T / 8Q / 7S and other Reverie adjustable bases.
-- Serta Motion Signature with one Bluetooth receiver or a split King pair.
+- Serta Motion Signature and America's Sleep Specialists beds with one Bluetooth
+  receiver or a split King pair.
 - Protocol 110 beds ask for your model in setup, with the app's 44 choices: 3E, 5D, 7S, 8Q, 3E Low Pro, 3ET, 3EW, 3EM, 3EMT, 4M,
   4M Low Pro, 4MM, 6S, 7T, 7HT, 8X, 8T, 9T, STK, O300, O300T, O350LP, O400,
   R350LP, R400, R450, Harmoniq Upgrade, R450HT, R550, R510L, R550L, R650,
@@ -23,6 +24,7 @@
 | ✅ | [Reverie Nightstand](https://play.google.com/store/apps/details?id=com.reverie.reverie) 3.3.3.8 | `com.reverie.reverie` |
 | ✅ | [Mattress1st Remote 1.3 (3)](#mattress1st-remote) | `com.reverie.Mattress1st_Remote` |
 | ✅ | [Serta Motion Signature Remote 1.8 (9)](#serta-motion-signature) | `com.reverie.Serta_Remote` |
+| ✅ | [America's Sleep Specialists 1.3 (3)](#serta-motion-signature) | `com.reverie.AmericasSleepSpecialists` |
 
 ## Features
 
@@ -65,7 +67,7 @@ controls. Neither remote reports positions.
 | Route | GATT write mode |
 | --- | --- |
 | Reverie app (Protocol 108), Protocol 110 / STK | Write with response |
-| Reverie Remote 1.2 and Serta Motion Signature 1.8 | Without response when advertised, otherwise with response |
+| Reverie Remote 1.2, Serta Motion Signature 1.8 and America's Sleep Specialists 1.3 | Without response when advertised, otherwise with response |
 | Pairlink central | Write without response; the exact target session determines fragmentation |
 | Pairlink local | Verified peer `AcquireNotify` socket, separate from central GATT writes |
 
@@ -320,16 +322,19 @@ Based on the Normal and King/Cal King layouts in Reverie Remote 1.2.
 
 ### Serta Motion Signature
 
-**App:** Serta Motion Signature Remote 1.8 (9), `com.reverie.Serta_Remote`.
+**App:** Serta Motion Signature Remote 1.8 (9), `com.reverie.Serta_Remote`, and
+America's Sleep Specialists 1.3 (3), `com.reverie.AmericasSleepSpecialists`.
+They are the same app under two brands and share one setup choice.
 
 **Status:** Not yet tested
 
 #### Setup
 
-Choose **Serta Motion Signature Remote app**. Several apps share the exact
-Bluetooth name `Reverie` and the Protocol 108 service. You can also enter an
-address directly. The connection needs the writable Protocol 108 characteristic
-in that service. Setup sends no control commands and needs no PIN.
+Choose **Serta Motion Signature Remote and America's Sleep Specialists apps**.
+Several other apps share the exact Bluetooth name `Reverie` and the Protocol
+108 service. You can also enter an address directly. The connection needs the
+writable Protocol 108 characteristic in that service. Setup sends no control
+commands and needs no PIN.
 
 For **Normal**, add the one receiver you use. For **King**, add each receiver
 separately and combine the two entries. You can use just one half on its own.
@@ -425,7 +430,8 @@ The **Flatten and stop massage** button also runs the final step on its own.
 
 #### Evidence
 
-Based on Serta Motion Signature Remote 1.8 (9), Normal and King layouts.
+Based on Serta Motion Signature Remote 1.8 (9) and America's Sleep Specialists
+1.3 (3), Normal and King layouts.
 
 ### Protocol 108
 
