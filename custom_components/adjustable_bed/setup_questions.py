@@ -240,6 +240,7 @@ from .const import (
     BED_TYPE_SLEEPYS_BOX25,
     BED_TYPE_SLEEPYS_ELITE_APP,
     BED_TYPE_SMART_AIR_BED,
+    BED_TYPE_SMART_BED_LEA,
     BED_TYPE_SMART_LIFE_BASE,
     BED_TYPE_SMART_ZONE_BED,
     BED_TYPE_SMARTLIFE,
@@ -270,6 +271,7 @@ from .const import (
     BED_TYPE_VIBRASONIC,
     BED_TYPE_VINDO,
     BED_TYPE_VISPRING,
+    BED_TYPE_VITAPUR_RISEPRO,
     BED_TYPE_VIVASLEEP,
     BED_TYPE_VMATBASIC,
     BED_TYPE_WELLNESS_RETREAT,
@@ -691,6 +693,8 @@ _OWNED_BY_BED_TYPE: Final[dict[str, frozenset[str]]] = {
     BED_TYPE_DUROFLEX_WAVE: GENERIC_FIELDS,
     BED_TYPE_AVANTI_MOTION: GENERIC_FIELDS,
     BED_TYPE_NEOMOTION: GENERIC_FIELDS,
+    BED_TYPE_VITAPUR_RISEPRO: GENERIC_FIELDS,
+    BED_TYPE_SMART_BED_LEA: GENERIC_FIELDS,
     "dreamotion_smart": GENERIC_FIELDS - {CONF_MOTOR_PULSE_COUNT},
     BED_TYPE_FLEXX_LINK: _APP_DEFINED - {CONF_PROTOCOL_VARIANT},
     "flexx_motion": _APP_DEFINED - {CONF_PROTOCOL_VARIANT},
@@ -3688,6 +3692,11 @@ def _avanti_settings(data: Mapping[str, Any]) -> Mapping[str, Any]:
         CONF_HAS_LIGHT: model.light,
         CONF_HAS_MASSAGE: model.massage,
     }
+
+
+def _lea_settings(data: Mapping[str, Any]) -> Mapping[str, Any]:
+    model = jiecang_profiles.LEA_MODELS.get(str(data.get(CONF_PROTOCOL_VARIANT)))
+    return {} if model is None else {CONF_HAS_LIGHT: model.light}
 
 
 def _a80_models(_data: Mapping[str, Any]) -> Mapping[str, str]:
@@ -6741,6 +6750,31 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
         derive=lambda data: {
             CONF_MOTOR_COUNT: jiecang_profiles.NEOMOTION_MOTOR_COUNTS.get(data.get(CONF_PROTOCOL_VARIANT), 2),
         },
+    ),
+    BED_TYPE_VITAPUR_RISEPRO: SetupProfile(
+        owns={
+            CONF_MOTOR_COUNT: SET_BY_PROFILE,
+            CONF_DISABLE_ANGLE_SENSING: True,
+            CONF_MOTOR_PULSE_DELAY_MS: 100,
+        },
+        questions=(
+            Question(CONF_PROTOCOL_VARIANT, _routes(BED_TYPE_VITAPUR_RISEPRO), lambda _data: REQUIRED),
+            Question(CONF_HAS_MASSAGE, default=False),
+            Question(CONF_HAS_LIGHT, default=False),
+        ),
+        derive=lambda data: {
+            CONF_MOTOR_COUNT: jiecang_profiles.motor_count(str(data.get(CONF_PROTOCOL_VARIANT, "standard_2"))),
+        },
+    ),
+    BED_TYPE_SMART_BED_LEA: SetupProfile(
+        owns={
+            CONF_MOTOR_COUNT: 2,
+            CONF_HAS_MASSAGE: True,
+            CONF_DISABLE_ANGLE_SENSING: True,
+            CONF_MOTOR_PULSE_DELAY_MS: 200,
+        },
+        questions=(Question(CONF_PROTOCOL_VARIANT, _routes(BED_TYPE_SMART_BED_LEA), lambda _data: REQUIRED),),
+        derive=_lea_settings,
     ),
     BED_TYPE_DUROFLEX_WAVE: SetupProfile(
         owns={

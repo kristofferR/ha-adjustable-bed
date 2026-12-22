@@ -12,6 +12,7 @@ Which shape, timing and command set an app uses belongs to its profile
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Final, Literal
@@ -44,6 +45,8 @@ Axis = Literal[
 ]
 Preset = Literal["flat", "zero_g", "anti_snore", "yoga"]
 Wake = Literal["flat", "anti_snore", "zero_g", "memory_1", "memory_2", "yoga"]
+# Vitapur RisePro stores two more wake positions than the apps before it.
+StoredWake = Wake | Literal["sleep", "wake_up"]
 MassageZone = Literal["back", "legs", "right"]
 
 
@@ -136,7 +139,6 @@ WAKE_CODES: Final[dict[Wake, int]] = {
     "memory_2": 4,
     "yoga": 6,
 }
-_CODE_TO_WAKE: Final[dict[int, Wake]] = {code: wake for wake, code in WAKE_CODES.items()}
 
 
 def motion(axis: Axis, up: bool, payload: bytes = STANDARD) -> bytes:
@@ -311,7 +313,7 @@ class AlarmState:
     weekdays: tuple[bool, ...]
     hour: int
     minute: int
-    wake: Wake | None
+    wake: StoredWake | None
     back_level: int
     leg_level: int
 
@@ -332,13 +334,15 @@ class Notification:
 
 
 def parse_notification(
-    data: bytes, *, massage_levels: tuple[int, ...], max_alarm_level: int = 3
+    data: bytes, *, massage_levels: tuple[int, ...], max_alarm_level: int = 3,
+    wake_codes: Mapping[StoredWake, int] | None = None,
 ) -> Notification | None:
     """Parse one callback without reading incomplete fields or trusting invalid ranges.
 
     No response checksum is required: the apps accept bad trailers. Status
     replies 05/06 dispatch on byte 2 under any header. Massage levels outside
-    ``massage_levels`` are dropped rather than reported.
+    ``massage_levels`` are dropped rather than reported. ``wake_codes`` is the
+    app's own table where it stores more wake positions than ``WAKE_CODES``.
     """
     prefix = data[:3]
     if prefix == b"\xf2\xf2\x50" and len(data) >= 6:
@@ -360,7 +364,7 @@ def parse_notification(
                 tuple(bool(data[6] & (1 << bit)) for bit in range(1, 8)),
                 data[7],
                 data[8],
-                _CODE_TO_WAKE.get(data[9]),
+                next((wake for wake, code in (wake_codes or WAKE_CODES).items() if code == data[9]), None),
                 data[10],
                 data[11],
             ),
@@ -399,3 +403,45 @@ def parse_sendinfo_record(data: bytes) -> tuple[int, bytes] | None:
     if size is None or len(data) < 5 + size:
         return None
     return data[2], data[5:5 + size]
+
+
+@dataclass(frozen=True)
+class LevelReport:
+    """One Smart Bed LEA status value. ``None`` leaves that reading unchanged."""
+
+    actuators: bool
+    light_on: bool
+    back_step: int | None = None
+    legs_step: int | None = None
+    timer_minutes: int | None = None
+    head_level: int | None = None
+    foot_level: int | None = None
+
+
+def _massage_strength(value: int) -> int | None:
+    """Read strength as the app does: low nibble A is the maximum, other hex letters are invalid."""
+    if value & 0x0F == 0x0A:
+        return 7
+    return value if value <= 7 else None
+
+
+def parse_level_report(data: bytes) -> LevelReport | None:
+    """Read Smart Bed LEA's fixed offsets, which differ from the Dream apps' ``05``/``06`` replies.
+
+    The app checks only the length: never the header, checksum or trailer.
+    Every value carries the light bit, whatever its opcode.
+    """
+    if len(data) < 11:
+        return None
+    opcode, first, second = data[2], data[4], data[6]
+    steps = opcode == 0x01
+    strengths = opcode == 0x04
+    return LevelReport(
+        actuators=steps,
+        light_on=bool(data[8] & 0x08),
+        back_step=first & 0x0F if steps and first & 0x0F in range(1, 5) else None,
+        legs_step=second & 0x0F if steps and second & 0x0F in range(1, 5) else None,
+        timer_minutes=(first & 0x0F) * 10 if opcode == 0x02 and first & 0x0F <= 3 else None,
+        head_level=_massage_strength(first) if strengths else None,
+        foot_level=_massage_strength(second) if strengths else None,
+    )
