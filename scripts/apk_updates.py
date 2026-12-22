@@ -625,13 +625,20 @@ def _read_method(
     # What the method mentions, in no order: a newer compiler moves code around.
     shape: set[int | str] = set()
     called: Counter[str] = Counter()
+    cases: set[int] = set()
     at = 0
     while at < length:
         unit = units[at]
         opcode = unit & 0xFF
-        if unit == 0x100:  # the tables of a switch
+        if unit == 0x100:  # a switch over a range of values
+            first = units[at + 2] | units[at + 3] << 16
+            cases.update(range(first, first + units[at + 1]))
             at += units[at + 1] * 2 + 4
-        elif unit == 0x200:
+        elif unit == 0x200:  # a switch over listed values
+            listed = units[at + 2 : at + 2 + 2 * units[at + 1]]
+            cases.update(
+                low | high << 16 for low, high in zip(listed[::2], listed[1::2], strict=True)
+            )
             at += units[at + 1] * 4 + 2
         elif unit == 0x300:  # the contents of an array
             size = units[at + 1] * (units[at + 2] | units[at + 3] << 16)
@@ -662,8 +669,9 @@ def _read_method(
     numbers = {item for item in shape if isinstance(item, int)}
     large = {number for number in numbers if number > 0xFFFF}
     build.numbers |= {f"0x{n:08x}" for n in large if not _is_resource_colour_or_float(n)}
+    shape |= cases
     # Every build renumbers its resources, and 0, 1 and -1 are everywhere.
-    shape -= {n for n in numbers if n >> 24 == 0x7F or n in (0, 1, 0xF, 0xFF, 0xFFFF)}
+    shape -= {n for n in numbers | cases if n >> 24 == 0x7F or n in (0, 1, 0xF, 0xFF, 0xFFFF)}
     # Counted, because sending a release twice instead of once is a change too.
     shape |= {f"{name} x{times}" for name, times in called.items() if name}
     if shape:

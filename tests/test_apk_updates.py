@@ -291,17 +291,29 @@ def test_a_dropped_release_call_shows_its_class() -> None:
     assert updates.compare(old, gone, noise=set()).classes == ["a/Remote"]
 
 
-def test_a_repeated_call_changes_the_method() -> None:
-    def shape(times: int) -> set[tuple[str, int]]:
-        units = [0x106E, 0, 0] * times + [0x0E]  # invoke-virtual method 0, then return
-        code = struct.pack("<4H2I", 1, 1, 1, 0, 0, len(units)) + struct.pack(
-            f"<{len(units)}H", *units
-        )
-        build = Build()
-        updates._read_method(code, 0, [], ["sendStop"], "La/Remote;", build)
-        return build.classes
+def method_shape(units: list[int]) -> set[tuple[str, int]]:
+    code = struct.pack("<4H2I", 1, 1, 1, 0, 0, len(units)) + struct.pack(f"<{len(units)}H", *units)
+    build = Build()
+    updates._read_method(code, 0, [], ["sendStop"], "La/Remote;", build)
+    return build.classes
 
-    assert shape(1) == shape(1) != shape(2)
+
+def test_a_repeated_call_changes_the_method() -> None:
+    def calls(times: int) -> list[int]:
+        return [0x106E, 0, 0] * times + [0x0E]  # invoke-virtual method 0, then return
+
+    assert method_shape(calls(1)) == method_shape(calls(1)) != method_shape(calls(2))
+
+
+def test_changed_switch_cases_change_the_method() -> None:
+    def listed(first: int, second: int) -> list[int]:
+        return [0x0E, 0x200, 2, first, 0, second, 0, 4, 0, 8, 0]
+
+    def ranged(first: int) -> list[int]:
+        return [0x0E, 0x100, 2, first, 0, 4, 0, 8, 0]
+
+    assert method_shape(listed(5, 9)) != method_shape(listed(5, 12))
+    assert method_shape(ranged(5)) == method_shape(listed(5, 6)) != method_shape(ranged(7))
 
 
 def test_classes_shared_by_vendors_come_last() -> None:
