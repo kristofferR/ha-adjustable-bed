@@ -230,9 +230,9 @@ new transport's `days` keeps bits 1-6 and moves Sunday to bit 0.
 Notification parsing preserves signed bytes and exact length/offset guards; it
 does not infer angles or claim position feedback. Both the OKIN app profiles and
 the `malouf_new_okin` / `malouf_legacy_okin` routes subscribe to their notify
-characteristic when available. On OKIN new, `00 B0` is sent on connect and after
-light and massage actions to interrogate the current light and massage timer
-state.
+characteristic when available. On OKIN new, `00 B0` asks for the current light
+and massage timer state on connect, after light and massage actions, and every
+45 s while a connection is already open.
 
 | Transport | Accepted frames | Massage time | Light status |
 |-----------|-----------------|--------------|--------------|
@@ -622,15 +622,18 @@ Those devices are treated as this route. When the FFE0/FFE4 notify
 characteristic is present, this route subscribes and parses 10-, 16-, 20- and
 23-byte (including split `F4 FE 16` MTU-23) status notifications for under-bed
 light state (exposing a stateful light entity alongside the native light toggle
-button) and remaining massage time. To keep the light switch stateful without
-holding BLE open against vendor phone apps, the light entity polls briefly every
-45 s, retains its last reported on/off state for up to 3 minutes before
-reverting to unknown, and uses that retained state to toggle immediately on
-opposite-state taps instead of waiting ~4 s for the passive FFE4 telemetry
-stream to warm up. The `Massage remaining time` sensor shares that 3-minute
-retention TTL, counts down minute-by-minute between reported 10-minute buckets
-(snapping when a new bucket or `0` arrives, or immediately to `0` on `Massage
-off`), and triggers a debounced background refresh after massage button presses.
+button) and remaining massage time. This receiver cannot be asked for its state:
+it starts streaming it about 4 s after connecting. After a light or massage
+press, Home Assistant therefore keeps the connection it used until the first
+report arrives, for at most 6 s. It never connects just to read the state, so
+the [**Bluetooth connection**](../CONFIGURATION.md) setting stays in charge. A
+change made with the remote or the vendor app shows up at the next connection.
+The light keeps its last reported state for 3 minutes after the connection
+closes, then becomes unknown. Within 45 s of that report, turning the light on or
+off sends the toggle at once instead of waiting for a new report. The `Massage
+remaining time` sensor is kept for the same 3 minutes. Between reports, which
+come in 10-minute steps, it counts down by the minute, and `Massage off` sets it
+to `0`.
 Receivers without FFE0/FFE4 keep the opt-in assumed light and native toggle
 button.
 

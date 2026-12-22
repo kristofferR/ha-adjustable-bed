@@ -60,6 +60,7 @@ def make_controller(
     coordinator.client.write_gatt_char = AsyncMock()
     coordinator.client.start_notify = AsyncMock()
     coordinator.client.stop_notify = AsyncMock()
+    coordinator.entry.async_create_background_task = lambda _hass, coro, _name: coro.close()
     return MaloufAppController(
         coordinator, app_profile=app_profile, model=model, transport=transport, primary=primary
     )
@@ -1180,9 +1181,13 @@ async def test_legacy_app_reassembles_split_f4_frames_during_lights_off() -> Non
 
     assert written(ctrl) == [bytes.fromhex("e6fe16000002000003")]
     assert ctrl.protocol_diagnostics["massage_remaining_minutes"] == 10
-    assert ctrl.light_state_poll_interval == 45.0
+    assert ctrl.diagnostic_poll_interval is None  # It streams; there is nothing to ask.
     assert ctrl.light_state_retention_seconds == 180.0
-    assert make_controller("richmat_framed", "S750").light_state_poll_interval is None
+    assert make_controller("richmat_framed", "S750").diagnostic_poll_interval is None
+    assert make_controller("okin_new", "S750").diagnostic_poll_interval == 45.0
+    # M455 has massage but no light; its timer is kept all the same.
+    (timer,) = make_controller("okin_legacy", "M455").controller_state_sensor_specs
+    assert timer.retention_seconds == 180.0
     assert make_controller("okin_custom", "S750").light_state_retention_seconds is None
 
     # Retained-state fast toggle synchronizes controller _light_status and settle window

@@ -50,8 +50,10 @@ if TYPE_CHECKING:
     from .beds.octo.controller import OctoController
 
 _LOGGER = logging.getLogger(__name__)
-_INITIAL_LIGHT_POLL_DELAY: Final = 2.0
 _FAST_TOGGLE_SETTLE_SECONDS: Final = 0.35
+# Older retained state may have been changed with the remote, and a blind
+# toggle would then switch the light the wrong way.
+_FAST_TOGGLE_MAX_AGE_SECONDS: Final = 45.0
 
 
 LIGHT_DESCRIPTION = LightEntityDescription(
@@ -843,12 +845,6 @@ class AdjustableBedOnOffLight(AdjustableBedEntity, RestoreEntity, LightEntity):
         self._attr_is_on: bool | None = None
         controller = coordinator.capability_controller
         self._feedback_only = controller is not None and controller.supports_light_state_feedback
-        raw_poll = controller.light_state_poll_interval if controller is not None else None
-        self._poll_interval: float | None = (
-            float(raw_poll)
-            if isinstance(raw_poll, (int, float)) and not isinstance(raw_poll, bool) and raw_poll > 0
-            else None
-        )
         raw_retention = (
             controller.light_state_retention_seconds if controller is not None else None
         )
@@ -872,7 +868,9 @@ class AdjustableBedOnOffLight(AdjustableBedEntity, RestoreEntity, LightEntity):
         self._auto_off_timer: asyncio.TimerHandle | None = None
         self._auto_off_seconds: int | None = None
         self._retention_timer: asyncio.TimerHandle | None = None
-        self._poll_task: asyncio.Task[None] | None = None
+        self._reported_on_link = False
+        # When the bed last confirmed the state; a toggle sent blind does not count.
+        self._confirmed_at = float("-inf")
         self._fast_toggle_settle_until = 0.0
         raw_toggle_seq = coordinator.controller_state.get(UNDER_BED_LIGHTS_TOGGLED)
         self._seen_light_toggle_seq: int = raw_toggle_seq if type(raw_toggle_seq) is int else 0
@@ -914,11 +912,6 @@ class AdjustableBedOnOffLight(AdjustableBedEntity, RestoreEntity, LightEntity):
             )
             if self._coordinator.controller is not None:
                 self._handle_controller_state_update(self._coordinator.controller_state)
-            if self._poll_interval is not None:
-                self._poll_task = self.hass.async_create_background_task(
-                    self._async_light_poll_loop(),
-                    name=f"adjustable_bed_light_poll_{self._coordinator.address}",
-                )
         if self._initialize_off:
             # Establish a known physical state once per entity load, not on BLE
             # reconnects. A failed write must leave the light unknown.
@@ -935,9 +928,6 @@ class AdjustableBedOnOffLight(AdjustableBedEntity, RestoreEntity, LightEntity):
 
     async def async_will_remove_from_hass(self) -> None:
         """Clean up controller-state callback registration."""
-        poll_task, self._poll_task = self._poll_task, None
-        if poll_task is not None:
-            poll_task.cancel()
         self._cancel_retention_timer()
         self._cancel_auto_off()
         if self._unregister_callback is not None:
@@ -987,6 +977,20 @@ class AdjustableBedOnOffLight(AdjustableBedEntity, RestoreEntity, LightEntity):
             and self._retention_timer is not None
         )
 
+    def _note_confirmed(self) -> None:
+        hass = getattr(self, "hass", None)
+        if hass is not None:
+            self._confirmed_at = hass.loop.time()
+
+    async def _fast_toggle(self, ctrl: BedController, target: bool) -> None:
+        """Toggle from retained state, which the sent value does not confirm."""
+        confirmed_at = self._confirmed_at
+        try:
+            await ctrl.lights_set_from_retained(target)
+        finally:
+            self._confirmed_at = confirmed_at
+            self._reported_on_link = False
+
     def _arm_fast_toggle_settle(self) -> None:
         hass = getattr(self, "hass", None)
         if hass is not None:
@@ -999,53 +1003,12 @@ class AdjustableBedOnOffLight(AdjustableBedEntity, RestoreEntity, LightEntity):
             and ctrl.light_state_uses_retained_fast_toggle
             and ctrl.supports_light_toggle_control
             and self._retained_across_disconnect()
+            and self.hass.loop.time() - self._confirmed_at <= _FAST_TOGGLE_MAX_AGE_SECONDS
             and self._attr_is_on is (not target)
             and not isinstance(
                 self._reported_light_state(self._coordinator.controller_state), bool
             )
         )
-
-    async def _async_light_poll_loop(self) -> None:
-        """Periodically poll light state across disconnects without holding BLE open."""
-        assert self._poll_interval is not None
-        delay = _INITIAL_LIGHT_POLL_DELAY
-        try:
-            while True:
-                await asyncio.sleep(delay)
-                delay = self._poll_interval
-                await self._async_poll_light_once()
-        except asyncio.CancelledError:
-            raise
-        finally:
-            if self._poll_task is asyncio.current_task():
-                self._poll_task = None
-
-    async def _async_poll_light_once(self) -> None:
-        """Run one preemptible light-state poll, swallowing transient BLE contention."""
-        if self._coordinator.is_connecting:
-            return
-        already_connected = self._coordinator.is_connected
-        try:
-            await self._coordinator.async_execute_controller_query(
-                lambda ctrl: ctrl.async_poll_light_state(),
-                cancel_running=False,
-                skip_disconnect=already_connected,
-                preemptible=True,
-                preserve_idle_deadline=already_connected,
-            )
-        except asyncio.CancelledError:
-            task = asyncio.current_task()
-            if task is not None and task.cancelling():
-                raise
-            _LOGGER.debug("Background light poll preempted for %s", self._coordinator.address)
-            return
-        except (HomeAssistantError, BleakError, ConnectionError, TimeoutError, RuntimeError) as err:
-            _LOGGER.debug("Background light poll skipped for %s: %s", self._coordinator.address, err)
-            return
-        if self._retention_seconds is not None and isinstance(
-            self._reported_light_state(self._coordinator.controller_state), bool
-        ):
-            self._arm_retention_timer()
 
     @callback
     def _handle_connection_state_update(self, connected: bool) -> None:
@@ -1103,6 +1066,11 @@ class AdjustableBedOnOffLight(AdjustableBedEntity, RestoreEntity, LightEntity):
                     self._arm_retention_timer()
                     self._arm_fast_toggle_settle()
                 elif self._retained_across_disconnect():
+                    if self._reported_on_link:
+                        # The bed reported until this link closed.
+                        self._reported_on_link = False
+                        self._note_confirmed()
+                        self._arm_retention_timer()
                     return
                 else:
                     self._cancel_retention_timer()
@@ -1121,6 +1089,8 @@ class AdjustableBedOnOffLight(AdjustableBedEntity, RestoreEntity, LightEntity):
                 if reported == self._attr_is_on:
                     self._fast_toggle_settle_until = 0.0
                 self._attr_is_on = reported
+                self._reported_on_link = True
+                self._note_confirmed()
                 if self._feedback_only and self._retention_seconds is not None:
                     self._arm_retention_timer()
         self._state_generation += 1
@@ -1179,7 +1149,7 @@ class AdjustableBedOnOffLight(AdjustableBedEntity, RestoreEntity, LightEntity):
             generation = self._state_generation
             if self._can_fast_toggle(ctrl, True):
                 fast_toggled = True
-                await ctrl.lights_set_from_retained(True)
+                await self._fast_toggle(ctrl, True)
             else:
                 await ctrl.lights_on()
 
@@ -1220,7 +1190,7 @@ class AdjustableBedOnOffLight(AdjustableBedEntity, RestoreEntity, LightEntity):
             generation = self._state_generation
             if self._can_fast_toggle(ctrl, False):
                 fast_toggled = True
-                await ctrl.lights_set_from_retained(False)
+                await self._fast_toggle(ctrl, False)
             else:
                 await ctrl.lights_off()
 

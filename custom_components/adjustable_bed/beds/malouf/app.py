@@ -7,6 +7,7 @@ timing and app gates from ``profiles/malouf.py``. See ``docs/beds/malouf.md``.
 from __future__ import annotations
 
 import asyncio
+import contextlib
 from collections.abc import Callable, Mapping, Sequence
 from datetime import timedelta
 from types import SimpleNamespace
@@ -46,6 +47,7 @@ from ..entity_specs import (
     massage_timer_sensor_spec,
 )
 from . import state as malouf_state
+from .first_report import FirstReport
 from .state import MASSAGE_REMAINING_MINUTES
 
 if TYPE_CHECKING:
@@ -103,6 +105,8 @@ class MaloufAppController(ProfileExecution[MaloufAppProfile], BedController):
         self._light_state_generation = 0
         self._light_toggle_settle_until = 0.0
         self._legacy_assembler = codec.LegacyOkinNotificationAssembler()
+        self._first_report = FirstReport(coordinator)
+        self._connect_query_at = float("-inf")
 
     @property
     def transport(self) -> TransportKey | None:
@@ -227,34 +231,20 @@ class MaloufAppController(ProfileExecution[MaloufAppProfile], BedController):
         return codec.command(transport, commands[action], selector=selector)
 
     async def _action(self, action: str) -> None:
-        if (
-            action in {"massage_head", "massage_foot", "massage_timer_step", "massage_wave"}
-            and self._transport == "okin_legacy"
-            and self.light_state_retention_seconds is not None
-        ):
-            client = self.client
-            conn_generation = getattr(self._coordinator, "connection_generation", None)
-
-            def is_current() -> bool:
-                return (
-                    self.client is client
-                    and (client is None or client.is_connected)
-                    and getattr(self._coordinator, "connection_generation", None)
-                    == conn_generation
-                )
-
-            prev_seq = self._coordinator.controller_state.get(
-                malouf_state.MASSAGE_ACTION_SEQUENCE
-            )
-            next_seq = prev_seq + 1 if type(prev_seq) is int else 1
-            with self.sent_state(
-                malouf_state.MASSAGE_ACTION_SEQUENCE(next_seq), is_current=is_current
-            ):
-                await self.write_command(self._frame(action))
-        else:
+        massage = action in {"massage_head", "massage_foot", "massage_timer_step", "massage_wave"}
+        with delivered(self._hold_link_for_report) if massage else contextlib.nullcontext():
             await self.write_command(self._frame(action))
         if self._route.status_query and action in self.profile.status_actions:
             await self.write_command(codec.STATUS_QUERY)
+
+    def _hold_link_for_report(self, delivery: Delivery) -> None:
+        """Keep a passive link until the bed reports what the action changed."""
+        if (
+            delivery is not Delivery.NONE
+            and self._transport == "okin_legacy"
+            and self.light_state_retention_seconds is not None
+        ):
+            self._first_report.hold_link()
 
     async def _send_stop(self) -> None:
         await self.write_command(self._frame("stop"), cancel_event=asyncio.Event())
@@ -655,14 +645,9 @@ class MaloufAppController(ProfileExecution[MaloufAppProfile], BedController):
         return True
 
     @property
-    def light_state_poll_interval(self) -> float | None:
-        if self.supports_light_state_feedback:
-            return malouf_state.LIGHT_STATE_POLL_INTERVAL_SECONDS
-        return None
-
-    @property
     def light_state_retention_seconds(self) -> float | None:
-        if self.supports_light_state_feedback:
+        # Some models report massage time without having a light.
+        if self._transport in {"okin_legacy", "okin_new"}:
             return malouf_state.LIGHT_STATE_RETENTION_SECONDS
         return None
 
@@ -679,24 +664,6 @@ class MaloufAppController(ProfileExecution[MaloufAppProfile], BedController):
             return asyncio.get_running_loop().time()
         except RuntimeError:
             return 0.0
-
-    async def async_poll_light_state(self) -> None:
-        if not self.supports_light_state_feedback:
-            return
-
-        async def ask() -> None:
-            await self.write_command(codec.STATUS_QUERY)
-
-        query = ask if self._route.status_query else None
-        if self._light_status is not None and self._massage_remaining is not None:
-            if query is not None:
-                await query()
-            return
-        await self.await_report(
-            lambda: self._light_status is not None and self._massage_remaining is not None,
-            query,
-            timeout=self._light_report_wait_seconds(),
-        )
 
     @property
     def requires_notification_channel(self) -> bool:
@@ -767,7 +734,10 @@ class MaloufAppController(ProfileExecution[MaloufAppProfile], BedController):
             updates = ()
 
         def remember(delivery: Delivery) -> None:
-            if target is None or not is_current():
+            if not is_current():
+                return
+            self._hold_link_for_report(delivery)
+            if target is None:
                 return
             if delivery is Delivery.SENT:
                 self._light_status = 1 if target else 0
@@ -954,15 +924,9 @@ class MaloufAppController(ProfileExecution[MaloufAppProfile], BedController):
                     "malouf_massage_remaining",
                     MASSAGE_REMAINING_MINUTES,
                     retention_seconds=retention,
-                    poll_interval_seconds=self.light_state_poll_interval,
                     countdown_bucket_minutes=(
                         malouf_state.MASSAGE_COUNTDOWN_BUCKET_MINUTES
                         if retention is not None
-                        else None
-                    ),
-                    refresh_trigger_key=(
-                        malouf_state.MASSAGE_ACTION_SEQUENCE
-                        if self._transport == "okin_legacy" and retention is not None
                         else None
                     ),
                 ),
@@ -991,9 +955,20 @@ class MaloufAppController(ProfileExecution[MaloufAppProfile], BedController):
                 await client.stop_notify(uuid)
         self._notify_callback = None
 
+    @property
+    def _can_query_status(self) -> bool:
+        return self._transport is not None and self.profile.routes[self._transport].status_query
+
+    @property
+    def diagnostic_poll_interval(self) -> float | None:
+        """Follow the remote and the app while a link is already open."""
+        return malouf_state.STATUS_QUERY_INTERVAL_SECONDS if self._can_query_status else None
+
     async def async_refresh_diagnostics(self) -> None:
         """Interrogate light and massage timer state on OKIN new transports."""
-        if self._transport is not None and self.profile.routes[self._transport].status_query:
+        if self._loop_time() - self._connect_query_at < 1:
+            return  # Polling starts right after the connect query.
+        if self._can_query_status:
             await self.write_command(codec.STATUS_QUERY, cancel_event=asyncio.Event())
 
     async def async_on_connect(self, session: ControllerSession) -> None:
@@ -1001,6 +976,7 @@ class MaloufAppController(ProfileExecution[MaloufAppProfile], BedController):
         await session.async_start_notify()
         if self._notify_uuid is not None:
             await self.async_refresh_diagnostics()
+            self._connect_query_at = self._loop_time()
 
     def _notification_handler(self, sender: BleakGATTCharacteristic, data: bytearray) -> None:
         raw = bytes(data)
@@ -1015,6 +991,7 @@ class MaloufAppController(ProfileExecution[MaloufAppProfile], BedController):
         state = codec.parse_notification(self._transport, payload)
         if state is None:
             return
+        self._first_report.arrived()
         updates: list[StateUpdate] = []
         if state.massage_remaining_minutes != self._massage_remaining:
             self._massage_remaining = state.massage_remaining_minutes
@@ -1042,6 +1019,7 @@ class MaloufAppController(ProfileExecution[MaloufAppProfile], BedController):
     def on_disconnect(self) -> None:
         """Forget the light and massage timer reports of the dropped link."""
         self._legacy_assembler.reset()
+        self._first_report.link_lost()
         self._light_toggle_settle_until = 0.0
         self._light_state_generation += 1
         updates: list[StateUpdate] = []

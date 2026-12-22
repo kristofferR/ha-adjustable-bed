@@ -187,10 +187,6 @@ class DrOzController(MaloufAppController):
         return self.supports_lights and self._verified_feedback
 
     @property
-    def light_state_poll_interval(self) -> float | None:
-        return None
-
-    @property
     def light_state_retention_seconds(self) -> float | None:
         return None
 

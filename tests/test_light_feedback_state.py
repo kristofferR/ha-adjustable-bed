@@ -8,7 +8,6 @@ from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock
 
 import pytest
-from bleak.exc import BleakError
 
 from custom_components.adjustable_bed.beds.base import BedController
 from custom_components.adjustable_bed.codec.malouf import TRANSPORTS
@@ -21,6 +20,7 @@ from custom_components.adjustable_bed.state_keys import (
 )
 from tests import test_leggett_app_controller as leggett
 from tests import test_malouf_app as malouf
+from tests.manual_loop import ManualLoop
 from tests.state_helpers import state_writer
 
 
@@ -119,8 +119,7 @@ async def test_retained_feedback_light_survives_disconnect_and_expires_after_ttl
         light_switch_follows_level_intent=False,
         light_state_is_assumed=False,
         light_auto_off_seconds=None,
-        light_state_poll_interval=45.0,
-        light_state_retention_seconds=0.05,
+        light_state_retention_seconds=180.0,
     )
     runtime = MagicMock(
         capability_controller=controller,
@@ -132,7 +131,8 @@ async def test_retained_feedback_light_survives_disconnect_and_expires_after_ttl
     )
     runtime.entity_unique_id.side_effect = lambda key: f"bed_{key}"
     light = AdjustableBedOnOffLight(runtime, LIGHT_DESCRIPTION)
-    light.hass = SimpleNamespace(loop=asyncio.get_running_loop())  # type: ignore[assignment]
+    loop = ManualLoop()
+    light.hass = SimpleNamespace(loop=loop)  # type: ignore[assignment]
     light.async_write_ha_state = MagicMock()
 
     # Bed reports ON on a live link.
@@ -140,81 +140,26 @@ async def test_retained_feedback_light_survives_disconnect_and_expires_after_ttl
     light._handle_controller_state_update(state)
     assert light.is_on is True
 
-    # Disconnect clears controller state, but light retains ON until TTL expires.
-    state[UNDER_BED_LIGHTS_ON] = None
-    light._handle_controller_state_update(state)
-    runtime.controller = None
-    runtime.is_connected = False
-    light._handle_connection_state_update(False)
-    assert light.is_on is True
-
-    # After TTL without any fresh report, state expires to unknown.
-    await asyncio.sleep(0.08)
-    assert light.is_on is None
-
-
-async def test_retained_feedback_light_poll_updates_state_and_handles_contention() -> None:
-    """Background polling refreshes state on disconnect and swallows BLE contention."""
-    state = ControllerState()
-    controller = MagicMock(
-        supports_light_state_feedback=True,
-        light_state_starts_off=False,
-        light_switch_follows_level_intent=False,
-        light_state_is_assumed=False,
-        light_auto_off_seconds=None,
-        light_state_poll_interval=45.0,
-        light_state_retention_seconds=0.1,
-    )
-    controller.async_poll_light_state = AsyncMock()
-    runtime = MagicMock(
-        capability_controller=controller,
-        controller=None,
-        controller_state=state,
-        controller_side=None,
-        is_connected=False,
-        is_connecting=False,
-    )
-    runtime.entity_unique_id.side_effect = lambda key: f"bed_{key}"
-
-    async def run_query(query_fn, **_kwargs):
-        runtime.controller = controller
-        runtime.is_connected = True
-        await query_fn(controller)
-        state[UNDER_BED_LIGHTS_ON] = False
+    def close_link() -> None:
+        state[UNDER_BED_LIGHTS_ON] = None
         light._handle_controller_state_update(state)
         runtime.controller = None
-        runtime.is_connected = False
         light._handle_connection_state_update(False)
 
-    runtime.async_execute_controller_query = AsyncMock(side_effect=run_query)
-    light = AdjustableBedOnOffLight(runtime, LIGHT_DESCRIPTION)
-    light.hass = SimpleNamespace(loop=asyncio.get_running_loop())  # type: ignore[assignment]
-    light.async_write_ha_state = MagicMock()
+    # The TTL starts when the link closes, not at the last change.
+    loop.advance(100)
+    close_link()
+    loop.advance(100)
+    assert light.is_on is True
 
-    await light._async_poll_light_once()
-    assert light.is_on is False
-    assert runtime.async_execute_controller_query.await_args.kwargs["skip_disconnect"] is False
-    assert (
-        runtime.async_execute_controller_query.await_args.kwargs["preserve_idle_deadline"]
-        is False
-    )
-
-    # Polling on an already-open link preserves the existing idle disconnect deadline.
-    runtime.is_connected = True
+    # A later link without a report does not extend it.
     runtime.controller = controller
-    await light._async_poll_light_once()
-    assert runtime.async_execute_controller_query.await_args.kwargs["skip_disconnect"] is True
-    assert (
-        runtime.async_execute_controller_query.await_args.kwargs["preserve_idle_deadline"] is True
-    )
-    runtime.is_connected = False
-    runtime.controller = None
-
-    # Contention (e.g. vendor phone app connected) is swallowed quietly while retaining state.
-    runtime.async_execute_controller_query.side_effect = BleakError("Device busy")
-    await light._async_poll_light_once()
-    assert light.is_on is False
-    light._cancel_retention_timer()
+    light._handle_connection_state_update(True)
+    close_link()
+    loop.advance(79)
+    assert light.is_on is True
+    loop.advance(1)
+    assert light.is_on is None
 
 
 async def test_retained_fast_toggle_flips_immediately_without_waiting_for_telemetry() -> None:
@@ -227,7 +172,6 @@ async def test_retained_fast_toggle_flips_immediately_without_waiting_for_teleme
         light_switch_follows_level_intent=False,
         light_state_is_assumed=False,
         light_auto_off_seconds=None,
-        light_state_poll_interval=45.0,
         light_state_retention_seconds=180.0,
         light_state_uses_retained_fast_toggle=True,
     )
@@ -256,7 +200,7 @@ async def test_retained_fast_toggle_flips_immediately_without_waiting_for_teleme
 
     light._async_send = AsyncMock(side_effect=fake_send)  # type: ignore[method-assign]
 
-    # Seed retained OFF state from a previous poll, then disconnect.
+    # Seed retained OFF state from an earlier link, then disconnect.
     state[UNDER_BED_LIGHTS_ON] = False
     light._handle_controller_state_update(state)
     state[UNDER_BED_LIGHTS_ON] = None
@@ -298,6 +242,52 @@ async def test_retained_fast_toggle_flips_immediately_without_waiting_for_teleme
     light._cancel_retention_timer()
 
 
+@pytest.mark.parametrize("blind", ["fast", "native"])
+async def test_blind_toggle_does_not_renew_trust_in_an_old_report(blind: str) -> None:
+    """Once the last report is too old, the bed is asked before toggling."""
+    state = ControllerState()
+    runtime = _runtime(state)
+    controller = runtime.controller = runtime.capability_controller
+    controller.light_state_retention_seconds = 180.0
+    light = AdjustableBedOnOffLight(runtime, LIGHT_DESCRIPTION)
+    loop = ManualLoop()
+    light.hass = SimpleNamespace(loop=loop)  # type: ignore[assignment]
+    light.async_write_ha_state = MagicMock()
+
+    def publish(key: object, value: object) -> None:
+        state[key] = value
+        light._handle_controller_state_update(state)
+
+    async def send_from_retained(target: bool) -> None:
+        publish(UNDER_BED_LIGHTS_ON, target)
+
+    async def send(fn, *, on_delivery, cancel_running=False) -> None:
+        del cancel_running
+        await fn(controller)
+        on_delivery(Delivery.SENT)
+        publish(UNDER_BED_LIGHTS_ON, None)  # The link closes without a report.
+
+    controller.lights_set_from_retained = AsyncMock(side_effect=send_from_retained)
+    controller.lights_off = AsyncMock()
+    light._async_send = AsyncMock(side_effect=send)  # type: ignore[method-assign]
+    publish(UNDER_BED_LIGHTS_ON, False)
+    publish(UNDER_BED_LIGHTS_ON, None)
+
+    loop.advance(30)
+    if blind == "fast":
+        await light.async_turn_on()
+        controller.lights_set_from_retained.assert_awaited_once_with(True)
+    else:
+        publish(UNDER_BED_LIGHTS_TOGGLED, 1)
+    assert light.is_on is True
+
+    loop.advance(30)
+    controller.lights_set_from_retained.reset_mock()
+    await light.async_turn_off()
+    controller.lights_set_from_retained.assert_not_awaited()
+    controller.lights_off.assert_awaited_once_with()
+
+
 async def test_native_light_toggle_flips_retained_feedback_light_immediately() -> None:
     """Native toggle button / light.toggle updates a retained feedback light right away."""
     state = ControllerState()
@@ -308,7 +298,6 @@ async def test_native_light_toggle_flips_retained_feedback_light_immediately() -
         light_switch_follows_level_intent=False,
         light_state_is_assumed=False,
         light_auto_off_seconds=None,
-        light_state_poll_interval=45.0,
         light_state_retention_seconds=180.0,
         light_state_uses_retained_fast_toggle=True,
     )

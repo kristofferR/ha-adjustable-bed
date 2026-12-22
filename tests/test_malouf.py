@@ -1122,14 +1122,14 @@ class TestMaloufStateFeedback:
                 await coordinator.controller.lights_on()
         assert err.value.translation_key == "light_state_unknown"
 
-    async def test_legacy_okin_poll_capabilities_and_stale_toggle_bounce_suppression(
+    async def test_legacy_okin_retention_and_stale_toggle_bounce_suppression(
         self,
         hass: HomeAssistant,
         mock_malouf_legacy_config_entry,
         mock_coordinator_connected,
         mock_bleak_client: MagicMock,
     ):
-        """Legacy OKIN exposes poll/retention TTLs and ignores brief in-flight stale frames."""
+        """Legacy OKIN keeps its last report for a while and ignores brief in-flight stale frames."""
         ffe0_service = MagicMock(uuid="0000ffe0-0000-1000-8000-00805f9b34fb")
         ffe4_char = MagicMock(
             uuid="0000ffe4-0000-1000-8000-00805f9b34fb", properties=["notify"]
@@ -1142,7 +1142,7 @@ class TestMaloufStateFeedback:
         coordinator = AdjustableBedCoordinator(hass, mock_malouf_legacy_config_entry)
         assert await coordinator.async_connect() is True
         ctrl = coordinator.controller
-        assert ctrl.light_state_poll_interval == 45.0
+        assert ctrl.diagnostic_poll_interval is None  # It streams; there is nothing to ask.
         assert ctrl.light_state_retention_seconds == 180.0
         assert ctrl.light_state_uses_retained_fast_toggle is True
 
@@ -1174,18 +1174,8 @@ class TestMaloufStateFeedback:
         await ctrl.lights_toggle()
         assert coordinator.controller_state[UNDER_BED_LIGHTS_TOGGLED] == 2
 
-        # Massage actions trigger debounced refresh; massage_off immediately publishes 0
-        # and suppresses a brief in-flight nonzero frame during its settle window.
-        from custom_components.adjustable_bed.beds.malouf.state import (
-            MASSAGE_ACTION_SEQUENCE,
-            MASSAGE_REMAINING_MINUTES,
-        )
-
-        await ctrl.massage_head_up()
-        assert coordinator.controller_state[MASSAGE_ACTION_SEQUENCE] == 1
-        await ctrl.massage_toggle()
-        assert coordinator.controller_state[MASSAGE_ACTION_SEQUENCE] == 2
-
+        # massage_off immediately publishes 0 and suppresses a brief in-flight
+        # nonzero frame during its settle window.
         ctrl._notification_handler(
             sender, bytearray.fromhex("f4fe160000000000000000100000000000000002")
         )
