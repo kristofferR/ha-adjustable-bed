@@ -184,6 +184,9 @@ class SleeptrackerController(BedController):
         self._pending: dict[str, asyncio.Future[bytes]] = {}
         self._buffers: dict[str, p.Reassembler] = {}
         self._reads: dict[str, asyncio.Task[None]] = {}
+        # Frames notified while a read is in flight on their channel. BlueZ
+        # reports a read's value as a notification too, before the read returns.
+        self._reading: dict[str, list[bytes]] = {}
         self._state: dict[str, p.Json] = {}
         self._wave_settings = wave_settings or SleeptrackerWaveSettings()
         self._advertisement_metadata = p.manufacturer_metadata(
@@ -342,9 +345,18 @@ class SleeptrackerController(BedController):
             if generation != self._generation:
                 return
             client = self._current()
-            data = await client.read_gatt_char(self._characteristics[uuid])
-        if generation == self._generation and self.client is client and client.is_connected:
-            self._accept(uuid, bytes(data))
+            self._reading[uuid] = []
+            try:
+                data = bytes(await client.read_gatt_char(self._characteristics[uuid]))
+            finally:
+                notified = self._reading.pop(uuid)
+        if (
+            data not in notified
+            and generation == self._generation
+            and self.client is client
+            and client.is_connected
+        ):
+            self._accept(uuid, data)
 
     async def _continue_read(self, uuid: str, generation: int) -> None:
         try:
@@ -444,7 +456,10 @@ class SleeptrackerController(BedController):
                         and self.client is client
                         and client.is_connected
                     ):
-                        self._accept(channel, bytes(data))
+                        frame = bytes(data)
+                        if (notified := self._reading.get(channel)) is not None:
+                            notified.append(frame)
+                        self._accept(channel, frame)
 
                 if "notify" in char.properties or "indicate" in char.properties:
                     await client.start_notify(char, receive)
