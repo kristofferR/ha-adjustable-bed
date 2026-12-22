@@ -17,11 +17,8 @@ if (( ${#declarations[@]} != 1 )); then
 fi
 
 declaration=${declarations[0]%$'\r'}
-if [[ "$declaration" == "None" ]]; then
-  exit 0
-fi
-
-if [[ "$declaration" == *"[replace"* || ! "$declaration" =~ [[:digit:]] ]]; then
-  echo "List the AI model names and versions, or use 'AI models used: None'." >&2
+# Some models have no version, so any filled-in name passes.
+if [[ "$declaration" == *"[replace"* || ! "$declaration" =~ [[:alnum:]] ]]; then
+  echo "Name the AI models used, or use 'AI models used: None'." >&2
   exit 1
 fi

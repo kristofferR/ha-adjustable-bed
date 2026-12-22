@@ -1,0 +1,9 @@
+{
+  "layouts": {"homelink": {"pool": []}},
+  "scenarios": {
+    "homelink": {"bed_type":"homelink","entry_data":{"homelink_address":17,"homelink_key":"10203040","homelink_did":"010203040506"},"startup":["homelink_setup","start_notify"]},
+    "homelink:boundary": {"bed_type":"homelink","entry_data":{"homelink_address":256,"homelink_key":"abcd01ef"},"layout_id":"homelink","startup":["homelink_setup","start_notify"]},
+    "homelink:extended": {"bed_type":"homelink","entry_data":{"homelink_address":273,"homelink_key":"abcd01ef"},"layout_id":"homelink","startup":["homelink_setup","start_notify"]},
+    "homelink:high": {"bed_type":"homelink","entry_data":{"homelink_address":529,"homelink_key":"abcd01ef"},"layout_id":"homelink","startup":["homelink_setup","start_notify"]}
+  }
+}

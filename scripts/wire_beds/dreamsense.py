@@ -4,7 +4,7 @@ Dream Sense Bed 1.0.4 (variant bindings and December 5 corrections), Flexx
 Motion 2.0.1 (accepted full contract), AW MOTION 1.0.1 and Likimio 1.0.2.
 Use only the covered routes of the partial MUUEGM 1.0.2 and FLEXX LINK
 1.0.0 reports with their December 5 addenda, and Nordic-Ergo 1.0.0's
-rechecked candidate. The bed guide supplements the speaker controls.
+rechecked candidate. +XP BASE 1.0.1 supplies two remotes. The bed guide supplements the speaker controls.
 
 The selected GATT properties, capability availability, stored slot 3,
 initial mode, motor samples, immediate delivery and loss are synthetic.
@@ -27,6 +27,7 @@ BED_TYPES = (
     "muuegm",
     "flexx_link",
     "nordic_ergo",
+    "xpbase",
 )
 
 _NORDIC = "6e400001-b5a3-f393-e0a9-e50e24dcca9e"
@@ -116,6 +117,10 @@ _CATALOGS = {
     },
     "flexx_link": _LINK,
     "nordic_ergo": _ERGO,
+    "xpbase": {
+        "FMRM": "24252627313c 484c4e5e5f6163 2b2e45466669 d984 d2d3d4d5d6d7d8",
+        "FNRM": "24252627313c 484c4e5e5f6163 2b2e45466669 d984 d2d3d4d5d6d7d8c4",
+    },
 }
 _SINGLE = {"HC800", "SN300", "SN500", "blue", "green", "orange", "yellow", "PB450", "ABF03"}
 _REPEAT = {"ABF07", "AFEG300", "PB325", "Series 3", "VIP 3.0", "VIP 3.0-SH"}
@@ -183,6 +188,9 @@ class _Features:
 
 
 def _features(app: str, product: str) -> _Features:
+    if app == "xpbase":
+        dual = product == "FNRM"
+        return _Features(sync=dual, single=dual, side=dual, light=True)
     if app == "nordic_ergo":
         return _Features(sync=product == "AFEG200", single=product == "AFEG200")
     if app == "flexx_link":
@@ -249,7 +257,7 @@ class _Bed:
         self.connected = False
         self.lost = False
         self.probe = 0
-        self.probe_count = 3 if app == "nordic_ergo" else 4
+        self.probe_count = 3 if app in {"nordic_ergo", "xpbase"} else 4
         self.synced = False
         self.followup: bytes | None = None
         self.capabilities: set[str] = set()
@@ -452,7 +460,7 @@ class _Bed:
         if (
             code == 0x75
             and "light" in self.capabilities
-            and self.app != "flexx_link"
+            and self.app not in {"flexx_link", "xpbase"}
             and not (self.app == "muuegm" and self.product != "ABF03")
             and not side
         ):
@@ -473,6 +481,7 @@ class _Bed:
             raise ValueError(f"unknown {self.app} {self.product} key {code:02x}")
         if (
             code in _MOTION
+            or (self.app == "xpbase" and (0xD2 <= code <= 0xD8 or code == 0xC4))
             or (code in _MASSAGE and self.app != "nordic_ergo")
             or (code in (0x31, 0x3C, 0x50) and self.app not in ("flexx_link", "nordic_ergo"))
         ):
@@ -731,11 +740,22 @@ def _right_side(bed: _Bed) -> dict[str, Description]:
                 0x86: "CoaxingSleepMode",
             }
         )
+    if bed.app == "xpbase":
+        del buttons[0x2E]  # Shared memory recall, not a catalog button.
+        buttons.update({
+            0xD9: "ControlBoxLock", 0x84: "xpbase_lock_long",
+            0xD2: "MusicPreviousSong", 0xD3: "MusicNextSong",
+            0xD4: "MusicVolumuUp", 0xD5: "MusicVolumuDown",
+            0xD6: "MusicShakeMode", 0xD7: "MusicPausePlay",
+            0xD8: "MusicBlueToothSwitch", 0xC4: "MusicSwitchSoundTrack",
+        })
     extra = {f"right:{name}": press(name) for code, name in buttons.items() if code in bed.keys}
+    if bed.app == "xpbase":
+        extra["right:memory"] = method("preset_memory", 1)
     if bed.app != "flexx_link":
         for minutes in (10, 20, 30):
             extra[f"right:timer:{minutes}"] = method("set_massage_timer", minutes)
-        if bed.feature.light:
+        if bed.feature.light and bed.app != "xpbase":
             extra["right:close_light"] = method("close_light")
     return extra
 

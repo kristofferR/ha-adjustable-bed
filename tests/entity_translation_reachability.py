@@ -154,6 +154,17 @@ async def factory_controllers() -> list[BedController]:
 
     controllers.extend(CheersSmartBedController(_FactoryCoordinator(), part) for part in MOVING_PARTS)
     for bed_type in SUPPORTED_BED_TYPES:
+        if bed_type == "sensai":
+            from custom_components.adjustable_bed.beds.sensai.controller import SensaiController
+
+            for name in ("H126-012", "D28-012", "MM_012"):
+                coordinator = _FactoryCoordinator()
+                coordinator.entry.data[CONF_BLE_DEVICE_NAME] = name
+                mattress = await create_controller(coordinator, bed_type, None, client=None)
+                assert isinstance(mattress, SensaiController)
+                mattress.motor_count = 4
+                controllers.append(mattress)
+            continue
         if bed_type == BED_TYPE_ELECTROBED:
             for title in ELECTROBED_SCAN_NAMES:
                 coordinator = _FactoryCoordinator()
@@ -208,7 +219,7 @@ async def factory_controllers() -> list[BedController]:
             if variant == VARIANT_AUTO:
                 # Auto selection needs a live advertisement; the default covers it.
                 continue
-            if bed_type == BED_TYPE_TALY or bed_type in OKIN_GATEWAY_APP_TYPES:
+            if bed_type in (BED_TYPE_TALY, "smartlife") or bed_type in OKIN_GATEWAY_APP_TYPES:
                 controllers.append(await _create_controller_for_bed_type(bed_type, variant))
                 continue
             for motor_count in _motor_count_options(bed_type, variant):
@@ -234,6 +245,19 @@ async def factory_controllers() -> list[BedController]:
                         device_name=coordinator.entry.data.get(CONF_BLE_DEVICE_NAME),
                     )
                 )
+    from custom_components.adjustable_bed.beds.smartlife.controller import SmartlifeController
+    from custom_components.adjustable_bed.profiles.smartlife import STANDARD
+
+    controllers.append(SmartlifeController(_FactoryCoordinator(), STANDARD))
+
+    from custom_components.adjustable_bed.beds.cnzxa.controller import Controller as ZxaController
+    from custom_components.adjustable_bed.profiles.cnzxa import PROFILES as ZXA_PROFILES
+
+    controllers.extend(
+        ZxaController(_FactoryCoordinator(), profile, "")
+        for profile in ZXA_PROFILES.values()
+    )
+
     from custom_components.adjustable_bed.beds.intex import IntexController
     from custom_components.adjustable_bed.profiles.intex import PROFILES as INTEX_PROFILES
 
@@ -249,6 +273,10 @@ async def factory_controllers() -> list[BedController]:
         SmartZoneBedController(_FactoryCoordinator(), SMART_ZONE_MODELS[name])
         for name in ("2ZONE", "iZONE")
     )
+
+    coordinator = _FactoryCoordinator()
+    coordinator.entry.data[CONF_PRODUCT_TYPE] = "single_queen"
+    controllers.append(await create_controller(coordinator, "saatva_solaire", None, client=None))
 
     from custom_components.adjustable_bed.profiles.meise_motion import LAYOUTS as MEISE_LAYOUTS
 

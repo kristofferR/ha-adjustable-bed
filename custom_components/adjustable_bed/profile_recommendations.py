@@ -33,15 +33,19 @@ from .const import (
     BED_TYPE_AEROFLEX_BED,
     BED_TYPE_AMADA,
     BED_TYPE_AMINACH_CONTROL,
+    BED_TYPE_AVOCADO_2,
+    BED_TYPE_AVOCADO_PLUS,
     BED_TYPE_AXIS,
     BED_TYPE_BEDTECH_BED_CONTROL,
     BED_TYPE_BETTERLIVING2,
     BED_TYPE_COMFORT_ENHANCEMENT3,
     BED_TYPE_COSYWORLD,
+    BED_TYPE_DOCTOR_SLEEP,
     BED_TYPE_ENSO2,
     BED_TYPE_ERGOBED,
     BED_TYPE_ESHINE_OKIN,
     BED_TYPE_GALAXY,
+    BED_TYPE_GMMOTORS_302,
     BED_TYPE_GOODVIBE,
     BED_TYPE_HJBED,
     BED_TYPE_IFIT,
@@ -77,7 +81,10 @@ from .const import (
     BED_TYPE_STARCODE_ABM5_4,
     BED_TYPE_SUTA_KING_KOIL,
     BED_TYPE_TRUEMOTION,
+    BED_TYPE_VIBRA_SONIC,
+    BED_TYPE_VIBRASONIC,
     BED_TYPE_VISPRING,
+    BED_TYPE_XPBASE,
     BED_TYPE_YAMADA,
     CONF_BED_TYPE,
     CONF_PROTOCOL_VARIANT,
@@ -136,10 +143,13 @@ from .validators import get_variants_for_bed_type
 
 # These name hints ask the user which companion app they use. They are not
 # competing receiver signatures for an already configured physical device.
-_GMMOTOR_APP_HINTS: Final = frozenset({"gmmotor", "gmmotor_sleep_mm", "gmmotor_sleep_sxb"})
+_GMMOTOR_APP_HINTS: Final = frozenset(
+    {"gmmotor", "gmmotor_sleep_mm", "gmmotor_sleep_sxb", BED_TYPE_GMMOTORS_302}
+)
 _APP_HINTS: Final = _GMMOTOR_APP_HINTS | {
     "ar_connect",
     BED_TYPE_NORDIC_ERGO,
+    BED_TYPE_XPBASE,
     BED_TYPE_POSH_LAVISH,
     "softide",
     "ergosportive",
@@ -150,12 +160,15 @@ _APP_HINTS: Final = _GMMOTOR_APP_HINTS | {
     "smart_base",
     BED_TYPE_AEROFLEX_BED,
     BED_TYPE_AMINACH_CONTROL,
+    BED_TYPE_AVOCADO_2,
+    BED_TYPE_AVOCADO_PLUS,
     BED_TYPE_BEDTECH_BED_CONTROL,
     BED_TYPE_RICHMAT_EASY_REST,
     BED_TYPE_VISPRING,
     "ai_bed",
     BED_TYPE_MPE_V2,
     BED_TYPE_PURELY_SLEEP,
+    "air_pedic",
     "instant_comfort", "berun", BED_TYPE_SIMMONS_BLUE, "dorsal", BED_TYPE_ENSO2, BED_TYPE_MOODBASE,
     BED_TYPE_ERGOBED, BED_TYPE_TRUEMOTION, BED_TYPE_SUTA_KING_KOIL, BED_TYPE_AXIS, BED_TYPE_SLEEP_ASSIST_PRO, BED_TYPE_RONCO_MOTION,
     BED_TYPE_SEALY_SMART_LIFE,
@@ -330,6 +343,9 @@ def recommend_profile(
         # Chosen by hand: no advertisement tells these receivers from the Okin routes.
         return None
     detected = detect_bed_type_detailed(info)
+    if bed_type == BED_TYPE_VIBRA_SONIC and detected.bed_type == BED_TYPE_VIBRASONIC:
+        # The same mattress can be explicitly selected in Beyond Sleep.
+        return None
     if bed_type in _APP_HINTS and bed_type in (detected.ambiguous_types or ()):
         return None  # The user's explicit companion app resolves this shared identity.
     if bed_type == detected.bed_type == BED_TYPE_OCTO:
@@ -408,7 +424,7 @@ def recommend_profile(
         and signal not in (
             "name:mlily_app_candidate", "name:hjbed_app_candidate", "name:goodvibe_app_candidate", "name:galaxy_app_candidate",
             "name:bobpowerbase_app_candidate", "name:flexx_motion_app_candidate", "name:dreamsense_app_candidate", "name:likimio_app_candidate", "name:muuegm_app_candidate", "name:super_colchones_app_candidate", "name:thrivesleep_app_candidate",
-            "name:nordic_ergo_app_candidate",
+            "name:nordic_ergo_app_candidate", "name:xpbase_app_candidate", "name:gmmotors_302_app_candidate",
             "name:eshine_okin_app_candidate", "name:richmat_classic_app_candidate",
             "name:sleeptime_app_candidate", "hint:sleeptone_app_candidate", "name:resident_app_candidate", "name:mline_app_candidate", "name:yamada_app_candidate",
             "name:n32_app_candidate", "name:betterliving2_app_candidate", "name:okimiki_app_candidate",
@@ -428,9 +444,12 @@ def recommend_profile(
         *related_app_choices(detected.bed_type, observed_variant),
         *advertised_apps(detected.signals),
     ]
-    # Thomas Cole Sleep and Posh+ Lavish layouts come from the app's picker,
-    # independently of the receiver's Bluetooth identity.
-    receiver_apps = set(apps) - {BED_TYPE_RICHMAT_THOMAS, BED_TYPE_POSH_LAVISH}
+    # Shared receiver names cannot identify which of these apps the user chose.
+    receiver_apps = set(apps) - {
+        BED_TYPE_DOCTOR_SLEEP,
+        BED_TYPE_RICHMAT_THOMAS,
+        BED_TYPE_POSH_LAVISH,
+    }
     if current in apps or (current != bed_type and bed_type in matches):
         # An explicitly selected app already resolves this generic identity.
         return None

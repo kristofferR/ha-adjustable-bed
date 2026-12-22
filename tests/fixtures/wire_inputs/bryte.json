@@ -1,0 +1,84 @@
+{
+  "layouts": {
+    "bryte": {
+      "services": {
+        "0000681e-0000-1000-8000-00805f9b34fb": [
+          "4d7c694a-8068-4f46-9469-b623559a3e98",
+          "c110e1db-ef2a-45ce-ab5c-de73552ebc21",
+          "27ddd266-7539-42de-b6ac-e0264f0cfadc",
+          "11111111-2222-4333-8444-555555555555"
+        ],
+        "6a0b94d0-0676-459e-8e63-619bdf56b67a": [
+          "e62856c0-3633-427a-9071-8f7689334267",
+          "19cf6a2e-f2cc-4254-80f4-7148789e513e",
+          "85249068-b12f-4db7-a4ca-629ae8aa237d",
+          "bd98b491-e20b-4f53-9b90-dc3093676d7e"
+        ]
+      },
+      "properties": {
+        "*": [
+          "read",
+          "notify"
+        ],
+        "4d7c694a-8068-4f46-9469-b623559a3e98": [
+          "write"
+        ]
+      }
+    },
+    "bryte:v3": {
+      "services": {
+        "00001234-0000-1000-8000-00805f9b34fb": [
+          "00000002-0000-1000-8000-00805f9b34fb",
+          "00000001-0000-1000-8000-00805f9b34fb",
+          "00000003-0000-1000-8000-00805f9b34fb",
+          "00000004-0000-1000-8000-00805f9b34fb"
+        ],
+        "0000180a-0000-1000-8000-00805f9b34fb": [
+          "00002a24-0000-1000-8000-00805f9b34fb",
+          "00002a25-0000-1000-8000-00805f9b34fb",
+          "00002a29-0000-1000-8000-00805f9b34fb",
+          "00002a26-0000-1000-8000-00805f9b34fb",
+          "00002a28-0000-1000-8000-00805f9b34fb"
+        ]
+      },
+      "properties": {
+        "*": [
+          "read",
+          "notify"
+        ],
+        "00000002-0000-1000-8000-00805f9b34fb": [
+          "write-without-response"
+        ]
+      }
+    }
+  },
+  "scenarios": {
+    "bryte": {
+      "bed_type": "bryte",
+      "entry_data": {
+        "product_type": "S5",
+        "bryte_serial": "11223344556677",
+        "bryte_developer": true,
+        "bryte_registered": true,
+        "bryte_license": "TEST"
+      },
+      "startup": [
+        "async_on_connect",
+        "async_after_connect"
+      ]
+    },
+    "bryte:v3": {
+      "bed_type": "bryte",
+      "entry_data": {
+        "product_type": "S2",
+        "bryte_serial": "11223344556677",
+        "bryte_developer": true,
+        "bryte_registered": true
+      },
+      "startup": [
+        "async_on_connect",
+        "async_after_connect"
+      ]
+    }
+  }
+}

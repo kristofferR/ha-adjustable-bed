@@ -30,8 +30,11 @@ from .const import (
     ADJUSTAMATTRESS_VARIANTS,
     BED_TYPE_ADJUSTAMATTRESS,
     BED_TYPE_AEROFLEX,
+    BED_TYPE_AI_MATTRESS,
+    BED_TYPE_AIRELOOM_ADAPT,
     BED_TYPE_ALYA,
     BED_TYPE_AMBIENT,
+    BED_TYPE_AUTO_PILOT_2,
     BED_TYPE_AXIS,
     BED_TYPE_BETTERLIVING2,
     BED_TYPE_BEYOND_SLEEP,
@@ -51,9 +54,11 @@ from .const import (
     BED_TYPE_GARDAFLEX,
     BED_TYPE_GLIDEAWAY_MOTION,
     BED_TYPE_GMMOTOR,
+    BED_TYPE_GMMOTORS_302,
     BED_TYPE_GOODVIBE,
     BED_TYPE_HARLEQUIN,
     BED_TYPE_HJBED,
+    BED_TYPE_HOMELINK,
     BED_TYPE_HUGEL,
     BED_TYPE_INTEX,
     BED_TYPE_ISLEEP,
@@ -82,11 +87,15 @@ from .const import (
     BED_TYPE_RIZE,
     BED_TYPE_ROEWA_LEGACY,
     BED_TYPE_RONDURE,
+    BED_TYPE_SAATVA_SOLAIRE,
+    BED_TYPE_SENSAI,
     BED_TYPE_SHERWOOD,
     BED_TYPE_SLEEP_ASSIST_PRO,
     BED_TYPE_SLEEP_ASSISTANT,
     BED_TYPE_SLEEP_NUMBER,
+    BED_TYPE_SMART_AIR_BED,
     BED_TYPE_SMART_ZONE_BED,
+    BED_TYPE_SMARTLIFE,
     BED_TYPE_SMARTREST,
     BED_TYPE_SOFLIER,
     BED_TYPE_SOFTIDE_335,
@@ -97,6 +106,7 @@ from .const import (
     BED_TYPE_TRUEMOTION,
     BED_TYPE_TSI_RFP,
     BED_TYPE_VIBRA_SONIC,
+    BED_TYPE_VIBRASONIC,
     BED_TYPE_YAMADA,
     BED_TYPE_ZINUS,
     CB24_BED_SELECTION_A,
@@ -149,12 +159,15 @@ from .const import (
 )
 from .errors import invalid
 from .profiles import truemotion
+from .profiles.air_pedic import BASES as AIR_PEDIC_BASES
 from .profiles.alya import PROFILES as ALYA_PROFILES
 from .profiles.bobpowerbase import PROFILE_CHOICES as BOB_PROFILES
 from .profiles.comfortbase import PRODUCTS as COMFORTBASE_PRODUCTS
 from .profiles.majestichome import PROFILE_CHOICES as MAJESTICHOME_PROFILES
 from .profiles.mlily_choices import PROFILE_CHOICES as MLILY_PROFILES
 from .profiles.mlily_remote import VARIANTS as MLILY_REMOTE_PROFILES
+from .profiles.myisense import LAYOUTS as MYISENSE_LAYOUTS
+from .profiles.myisense import PAIRED as MYISENSE_PAIRED
 from .profiles.okimiki import PROFILE_CHOICES as OKIMIKI_PROFILES
 from .profiles.saatva import CHOICES as SAATVA_PROFILES
 from .profiles.saatva import TWO_RECEIVER_PROFILES as SAATVA_TWO_RECEIVER_PROFILES
@@ -165,6 +178,8 @@ from .profiles.saatva import TWO_RECEIVER_PROFILES as SAATVA_TWO_RECEIVER_PROFIL
 # offline. Each bed type contributes its own frozenset, so profiles extend this
 # independently; every member must build its controller without a client.
 OFFLINE_CAPABILITY_SAFE_VARIANTS: Final[dict[str, frozenset[str]]] = {
+    "myisense": frozenset(MYISENSE_LAYOUTS),
+    "air_pedic": AIR_PEDIC_BASES,
     "instant_comfort": frozenset({"malouf", "reverie_v1", "reverie_v2"}),
     BED_TYPE_ADJUSTAMATTRESS: frozenset(v for v in ADJUSTAMATTRESS_VARIANTS if v != VARIANT_AUTO),
     BED_TYPE_COMFORT_ENHANCEMENTS: frozenset(COMFORT_ENHANCEMENTS_VARIANTS),
@@ -256,13 +271,19 @@ KEY_SINGLE_ADDRESS_ORIGIN_ENTITY_UNIQUE_IDS: Final = (
 )
 PAIR_LAYOUT_CAPABILITY_KEY: Final = "pair_layout"
 _STANDALONE_ONLY_APP_NAMES: Final = {
+    BED_TYPE_GMMOTORS_302: "Germany Motions GM Bed Control 3.0.2",
+    "myisense_pump": "myisense mattress pump",
+    "neuma": "Neuma By Duroflex",
     BED_TYPE_ORMATEK_SMARTBED: "OrmatekSmartBed",
     "taly": "Taly Sleep",
     BED_TYPE_DUROFLEX_WAVE: "Duroflex Wave",
     BED_TYPE_HARLEQUIN: "Harlequin adjustable mattress",
+    BED_TYPE_AI_MATTRESS: "AI MATTRESS",
+    BED_TYPE_SENSAI: "TSC SensAI Mattress",
     BED_TYPE_STAREEP: "Stareep app",
     BED_TYPE_AMBIENT: "M3 Ambient",
     BED_TYPE_DANDY_HOME: "DANDY HOME",
+    BED_TYPE_HOMELINK: "HomeLink",
     BED_TYPE_EMONS: "Emons Motion Bed",
     BED_TYPE_JD_JINGZAO: "JD Jingzao",
     BED_TYPE_LATTOFLEX: "Lattoflex",
@@ -281,14 +302,20 @@ _STANDALONE_ONLY_APP_NAMES: Final = {
     BED_TYPE_AXIS: "Axis Adjustable Base",
     BED_TYPE_SLEEP_ASSIST_PRO: "Sleep Assist Pro",
     BED_TYPE_SLEEP_ASSISTANT: "Sleep Assist",
+    BED_TYPE_SMARTLIFE: "KingKoil Smartlife",
+    BED_TYPE_AUTO_PILOT_2: "Auto Pilot 2.0 (Diamond Mattress)",
+    BED_TYPE_AIRELOOM_ADAPT: "Aireloom Adapt / React",
     BED_TYPE_INTEX: "INTEX Air Mattress Remote",
+    BED_TYPE_SMART_AIR_BED: "Smart Air Bed",
     BED_TYPE_SMART_ZONE_BED: "Smart Zone Bed",
+    BED_TYPE_SAATVA_SOLAIRE: "Saatva Solaire",
     BED_TYPE_SOFTIDE_335: "Softide (舒福德)",
     BED_TYPE_TSI_RFP: "TSI RFP",
     BED_TYPE_MORPHEUS: "Morpheus Bed",
     BED_TYPE_ZINUS: "Zinus智能",
     BED_TYPE_BEYOND_SLEEP: "Beyond Sleep",
     BED_TYPE_VIBRA_SONIC: "Vibra Sonic",
+    BED_TYPE_VIBRASONIC: "vibrasonic",
 }
 SINGLE_ADDRESS_SIDE_AWARE_BED_TYPES: Final = frozenset(
     {
@@ -859,6 +886,18 @@ def build_pair_entry_data(
     for item in (left_data, right_data):
         if (app := standalone_only_app(item.get(CONF_BED_TYPE))) is not None:
             raise ValueError(f"{app} supports standalone entries only")
+    if "air_pedic" in (left_data.get(CONF_BED_TYPE), right_data.get(CONF_BED_TYPE)) and (
+        left_data.get(CONF_BED_TYPE) != right_data.get(CONF_BED_TYPE)
+        or left_data.get(CONF_PROTOCOL_VARIANT) not in AIR_PEDIC_BASES
+        or left_data.get(CONF_PROTOCOL_VARIANT) != right_data.get(CONF_PROTOCOL_VARIANT)
+    ):
+        raise invalid("action_rejected", reason="Choose two matching Air-Pedic bases")
+    if "myisense" in (left_data.get(CONF_BED_TYPE), right_data.get(CONF_BED_TYPE)) and (
+        left_data.get(CONF_BED_TYPE) != right_data.get(CONF_BED_TYPE)
+        or left_data.get(CONF_PROTOCOL_VARIANT) not in MYISENSE_PAIRED
+        or left_data.get(CONF_PROTOCOL_VARIANT) != right_data.get(CONF_PROTOCOL_VARIANT)
+    ):
+        raise invalid("myisense_pair")
     if any(item.get(CONF_BED_TYPE) == "personal_comfort" for item in (left_data, right_data)) and any(
         item.get(CONF_BED_TYPE) != "personal_comfort"
         or item.get(CONF_PROTOCOL_VARIANT) not in {"malouf", "reverie_v1", "reverie_v2"}

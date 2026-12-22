@@ -1,0 +1,28 @@
+{
+  "layouts": {
+    "heka": {"services": {"0000ffe0-0000-1000-8000-00805f9b34fb": ["0000ffe1-0000-1000-8000-00805f9b34fb"]}, "properties": {"0000ffe1-0000-1000-8000-00805f9b34fb": ["write", "notify"]}}
+  },
+  "scenarios": {
+    "heka": {"bed_type": "heka", "protocol_variant": "l3", "layout_id": "heka", "startup": ["async_discover_capabilities", "async_on_connect"], "cache_updates": true, "environment": {"disable_angle_sensing": false, "motor_count": 2}},
+    "heka:l5": {"bed_type": "heka", "protocol_variant": "l5", "layout_id": "heka", "startup": ["async_discover_capabilities", "async_on_connect"], "cache_updates": true, "environment": {"disable_angle_sensing": false, "motor_count": 3}},
+    "heka:l7": {"bed_type": "heka", "protocol_variant": "l7", "layout_id": "heka", "startup": ["async_discover_capabilities", "async_on_connect"], "cache_updates": true, "environment": {"disable_angle_sensing": false, "motor_count": 4}},
+    "heka:al": {"bed_type": "heka", "protocol_variant": "al", "layout_id": "heka", "startup": ["async_discover_capabilities", "async_on_connect"], "cache_updates": true},
+    "heka:ar": {"bed_type": "heka", "protocol_variant": "ar", "layout_id": "heka", "startup": ["async_discover_capabilities", "async_on_connect"], "cache_updates": true},
+    "heka:am": {"bed_type": "heka", "protocol_variant": "am", "layout_id": "heka", "startup": ["async_discover_capabilities", "async_on_connect"], "cache_updates": true},
+    "heka:as": {"bed_type": "heka", "protocol_variant": "as", "layout_id": "heka", "startup": ["async_discover_capabilities", "async_on_connect"], "cache_updates": true},
+    "heka:asl": {"bed_type": "heka", "protocol_variant": "asl", "layout_id": "heka", "startup": ["async_discover_capabilities", "async_on_connect"], "cache_updates": true},
+    "heka:asr": {"bed_type": "heka", "protocol_variant": "asr", "layout_id": "heka", "startup": ["async_discover_capabilities", "async_on_connect"], "cache_updates": true},
+    "heka:ac": {"bed_type": "heka", "protocol_variant": "ac", "layout_id": "heka", "startup": ["async_discover_capabilities", "async_on_connect"], "cache_updates": true},
+    "heka:al_secondary": {"bed_type": "heka", "protocol_variant": "al_secondary", "layout_id": "heka", "startup": ["async_discover_capabilities", "async_on_connect"], "cache_updates": true},
+    "heka:ar_secondary": {"bed_type": "heka", "protocol_variant": "ar_secondary", "layout_id": "heka", "startup": ["async_discover_capabilities", "async_on_connect"], "cache_updates": true},
+    "heka:am_secondary": {"bed_type": "heka", "protocol_variant": "am_secondary", "layout_id": "heka", "startup": ["async_discover_capabilities", "async_on_connect"], "cache_updates": true},
+    "heka:as_secondary": {"bed_type": "heka", "protocol_variant": "as_secondary", "layout_id": "heka", "startup": ["async_discover_capabilities", "async_on_connect"], "cache_updates": true},
+    "heka:ai": {"bed_type": "heka", "protocol_variant": "ai", "layout_id": "heka", "startup": ["async_discover_capabilities", "async_on_connect"], "cache_updates": true},
+    "heka:ail": {"bed_type": "heka", "protocol_variant": "ail", "layout_id": "heka", "startup": ["async_discover_capabilities", "async_on_connect"], "cache_updates": true},
+    "heka:air": {"bed_type": "heka", "protocol_variant": "air", "layout_id": "heka", "startup": ["async_discover_capabilities", "async_on_connect"], "cache_updates": true},
+    "heka:ais": {"bed_type": "heka", "protocol_variant": "ais", "layout_id": "heka", "startup": ["async_discover_capabilities", "async_on_connect"], "cache_updates": true},
+    "heka:atl": {"bed_type": "heka", "protocol_variant": "atl", "layout_id": "heka", "startup": ["async_discover_capabilities", "async_on_connect"], "cache_updates": true},
+    "heka:atr": {"bed_type": "heka", "protocol_variant": "atr", "layout_id": "heka", "startup": ["async_discover_capabilities", "async_on_connect"], "cache_updates": true},
+    "heka:ats": {"bed_type": "heka", "protocol_variant": "ats", "layout_id": "heka", "startup": ["async_discover_capabilities", "async_on_connect"], "cache_updates": true}
+  }
+}

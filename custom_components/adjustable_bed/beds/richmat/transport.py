@@ -21,6 +21,7 @@ def select_app_link(
     client: BleakClient,
     transports: Iterable[TransportKey],
     *,
+    first_instance: bool = False,
     same_service: bool = False,
     unique_service: bool = False,
 ) -> AppLink:
@@ -28,12 +29,14 @@ def select_app_link(
 
     By default the first writer, first notify and last matched query selector
     are independent. With same_service, the writer's service supplies all three.
+    With first_instance, only the first occurrence of a service supplies roles.
     With unique_service, a second matching service rejects the route.
     """
     routes = {TRANSPORTS[key].service_uuid.lower(): TRANSPORTS[key] for key in transports}
     tx = rx = None
     single = False
     matched = False
+    seen: set[str] = set()
     for service in client.services:
         route = routes.get(service.uuid.lower())
         if route is None:
@@ -42,6 +45,10 @@ def select_app_link(
             raise ValueError("More than one supported app service is present")
         matched = True
         single = route.single
+        if first_instance:
+            if route.service_uuid in seen:
+                continue
+            seen.add(route.service_uuid)
         service_rx = None
         for characteristic in service.characteristics:
             if (

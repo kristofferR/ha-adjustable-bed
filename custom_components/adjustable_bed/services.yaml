@@ -338,7 +338,7 @@ set_alarm:
     wake_action:
       selector:
         select:
-          options: [none, flat, flat_reset, flat_sleep, all_up, head_up, foot_up, zero_g, zero_g_2, zero_g_left, zero_g_right, anti_snore, lounge, tv, reading, stretch, backrest, yoga, memory_1, memory_2, memory_3, memory_4, memory_5, custom_position, massage, head_massage, foot_massage, wave_massage, light, heat, sleep_aid, deep_sleep, get_up, wake_up, wake_mode_1, wake_mode_2, last_saved]
+          options: [none, flat, flat_reset, flat_sleep, all_up, head_up, foot_up, zero_g, zero_g_2, zero_g_left, zero_g_right, anti_snore, lounge, tv, reading, stretch, backrest, yoga, memory_1, memory_2, memory_3, memory_4, memory_5, custom_position, massage, head_massage, head_massage_down, foot_massage, wave_massage, light, heat, sleep_aid, deep_sleep, get_up, wake_up, wake_mode_1, wake_mode_2, last_saved]
           translation_key: set_alarm_wake_action
     slot:
       selector:
@@ -421,6 +421,9 @@ set_alarm:
         select:
           options: [both, left, right]
           translation_key: side
+    confirm_slot_overwrite:
+      selector:
+        boolean:
     confirm_custom_position:
       selector:
         boolean:
@@ -4376,6 +4379,35 @@ bedsmart:
           - voice_stop_request
           translation_key: bedsmart_command
 
+avocado_alarm:
+  fields:
+    device_id:
+      required: true
+      selector:
+        device:
+          integration: adjustable_bed
+          multiple: true
+    operation:
+      required: true
+      selector:
+        select:
+          options: [list, enable, disable, delete, delete_and_refresh]
+          translation_key: avocado_alarm_operation
+    slot:
+      selector:
+        number:
+          min: 1
+          max: 7
+          mode: box
+    confirmed:
+      selector:
+        boolean:
+    side:
+      selector:
+        select:
+          options: [both, left, right]
+          translation_key: side
+
 jerome_repeat_alarm:
   fields:
     device_id:
@@ -4571,6 +4603,35 @@ baseremote_settings:
           options: [both, left, right]
           translation_key: side
 
+air_pedic_firmness:
+  fields:
+    device_id:
+      required: true
+      selector:
+        device:
+          integration: adjustable_bed
+          multiple: true
+    sleeper:
+      required: true
+      selector:
+        select:
+          translation_key: side
+          options:
+            - left
+            - right
+    middle:
+      selector:
+        number:
+          min: 10
+          max: 99
+          step: 1
+    head_foot:
+      selector:
+        number:
+          min: 10
+          max: 99
+          step: 1
+
 instant_comfort_firmness:
   fields:
     device_id:
@@ -4681,6 +4742,52 @@ dorsal_alarm:
     confirm_custom_position:
       selector:
         boolean:
+
+gmmotors_302_key:
+  fields:
+    device_id:
+      required: true
+      selector:
+        device:
+          integration: adjustable_bed
+    key:
+      required: true
+      selector:
+        number:
+          min: 1
+          max: 23
+          mode: box
+
+gmmotors_302_recording:
+  fields:
+    device_id:
+      required: true
+      selector:
+        device:
+          integration: adjustable_bed
+    operation:
+      required: true
+      selector:
+        select:
+          translation_key: gmmotors_302_operation
+          options: [record, finish, play, pause, stop, clear, head_up, head_down, pillow_up, pillow_down, foot_up, foot_down, flat, lumbar_up, lumbar_down, head_massage_up, head_massage_down, foot_massage_up, foot_massage_down]
+    confirmed:
+      selector:
+        boolean: {}
+    duration:
+      selector:
+        number:
+          min: 0
+          max: 65534
+          mode: box
+          unit_of_measurement: s
+    gap:
+      selector:
+        number:
+          min: 0
+          max: 65534
+          mode: box
+          unit_of_measurement: s
 
 enso2_light_color:
   fields:
@@ -4935,6 +5042,228 @@ linak_move_sections:
         select:
           options: [both, left, right]
           translation_key: side
+
+bryte_firmness:
+  fields:
+    device_id:
+      required: true
+      selector:
+        device:
+          integration: adjustable_bed
+          multiple: true
+    side:
+      selector:
+        select:
+          options:
+          - both
+          - left
+          - right
+          translation_key: side
+    surface:
+      required: true
+      selector:
+        select:
+          options:
+          - left
+          - right
+          - both
+    mode:
+      required: true
+      selector:
+        select:
+          options:
+          - preview
+          - restore
+          - save
+          - equalize
+          - accentuate
+    zones:
+      selector:
+        object: {}
+    target:
+      selector:
+        number:
+          min: 0
+          max: 100
+          step: 1
+          mode: box
+    level:
+      selector:
+        number:
+          min: 0
+          max: 25.5
+          step: 0.1
+          mode: box
+    code:
+      selector:
+        text: {}
+    confirmed:
+      selector:
+        boolean: {}
+bryte_timeline:
+  fields:
+    device_id:
+      required: true
+      selector:
+        device:
+          integration: adjustable_bed
+          multiple: true
+    side:
+      selector:
+        select:
+          options:
+          - both
+          - left
+          - right
+          translation_key: side
+    surface:
+      required: true
+      selector:
+        select:
+          options:
+          - left
+          - right
+          - both
+    operation:
+      required: true
+      selector:
+        select:
+          options:
+          - start
+          - stop
+    content_id:
+      selector:
+        text: {}
+    device:
+      selector:
+        text: {}
+    timeline:
+      selector:
+        text:
+          multiline: true
+    duration:
+      selector:
+        number:
+          min: 0
+          max: 65535
+          step: 1
+          mode: box
+bryte_preferences:
+  fields:
+    device_id:
+      required: true
+      selector:
+        device:
+          integration: adjustable_bed
+          multiple: true
+    side:
+      selector:
+        select:
+          options:
+          - both
+          - left
+          - right
+          translation_key: side
+    surface:
+      required: true
+      selector:
+        select:
+          options:
+          - left
+          - right
+          - both
+    bed_name:
+      selector:
+        text: {}
+    time_zone:
+      selector:
+        text: {}
+    profile:
+      selector:
+        text: {}
+    privacy:
+      selector:
+        boolean: {}
+    country:
+      selector:
+        text: {}
+    adaptive:
+      selector:
+        boolean: {}
+    mode:
+      selector:
+        select:
+          options:
+          - zones
+          - equalize
+          - accentuate
+    wake_assist:
+      selector:
+        boolean: {}
+    wake_surface:
+      selector:
+        select:
+          options:
+          - none
+          - wave
+    offset:
+      selector:
+        number:
+          min: 0
+          max: 10
+          step: 5
+          mode: box
+    days:
+      selector:
+        object: {}
+    confirmed:
+      selector:
+        boolean: {}
+bryte_control:
+  fields:
+    device_id:
+      required: true
+      selector:
+        device:
+          integration: adjustable_bed
+          multiple: true
+    side:
+      selector:
+        select:
+          options:
+          - both
+          - left
+          - right
+          translation_key: side
+    surface:
+      required: true
+      selector:
+        select:
+          options:
+          - left
+          - right
+          - both
+    action:
+      required: true
+      selector:
+        select:
+          options:
+          - refresh
+          - stop_motion
+          - stop_wake
+          - stop_surface
+          - package
+          - restart
+          - reset_side
+          - reset
+          - bed_info
+          - occupied
+          - empty
+          - rebalance
+          - disable_rebalancing
+    confirmed:
+      selector:
+        boolean: {}
 
 ergobq_scene:
   fields:
@@ -5437,6 +5766,87 @@ myside:
       default: true
       selector:
         boolean:
+
+sensai_set_firmness:
+  name: Set SensAI mattress firmness
+  description: Apply one level to selected mattress zones in a single adjustment.
+  fields:
+    device_id:
+      name: Bed
+      required: true
+      selector:
+        device:
+          integration: adjustable_bed
+          multiple: true
+    side:
+      name: Side
+      selector:
+        select:
+          options: [both, left, right]
+          translation_key: side
+    zones:
+      name: Zones
+      required: true
+      selector:
+        select:
+          translation_key: sensai_zone
+          multiple: true
+          options:
+            - left_shoulder
+            - left_back
+            - left_waist
+            - left_spine
+            - left_hip
+            - left_leg
+            - right_shoulder
+            - right_back
+            - right_waist
+            - right_spine
+            - right_hip
+            - right_leg
+    level:
+      name: Firmness
+      required: true
+      selector:
+        number:
+          min: 15
+          max: 100
+          step: 5
+
+sensai_set_sleep_window:
+  name: Set SensAI sleep window
+  description: Set the start and end of sleep for one side of the mattress.
+  fields:
+    device_id:
+      name: Bed
+      required: true
+      selector:
+        device:
+          integration: adjustable_bed
+          multiple: true
+    side:
+      name: Side
+      selector:
+        select:
+          options: [both, left, right]
+          translation_key: side
+    mattress_side:
+      name: Mattress side
+      required: true
+      selector:
+        select:
+          options: [left, right]
+          translation_key: side
+    start_time:
+      name: Start time
+      required: true
+      selector:
+        time:
+    end_time:
+      name: End time
+      required: true
+      selector:
+        time:
 
 mpe_set_firmness:
   name: Set mattress firmness
@@ -6637,6 +7047,190 @@ sleep_assist_pro_motion_parameters:
       selector:
         boolean: {}
 
+heka_mattress:
+  name: HEKA mattress
+  description: Run a confirmed setup or sleep operation on a connected mattress. Private data is returned only to the caller.
+  fields:
+    device_id:
+      name: Bed
+      required: true
+      selector:
+        device:
+          integration: adjustable_bed
+    side:
+      name: Side
+      selector:
+        select:
+          options: [both, left, right]
+          translation_key: side
+    operation:
+      name: Operation
+      required: true
+      selector:
+        select:
+          options: [bind, check_clock, read_report, clear_report, monitor, scene, activate, prepare, calibrate, exchange, resume, lock, unlock, profile, lumbar, temperature, study, status]
+          translation_key: heka_operation
+    settings:
+      name: Settings
+      description: Enter only the settings for this operation, as listed in the HEKA guide.
+      selector:
+        object:
+    confirmed:
+      name: Confirm operation
+      description: Confirm permission, clearance for movement and any changes or deletion of stored data.
+      required: true
+      selector:
+        boolean:
+
+adaptiq_profile:
+  fields:
+    device_id:
+      required: true
+      selector:
+        device:
+          integration: adjustable_bed
+    side:
+      selector:
+        select:
+          options: [left, right, both]
+          translation_key: side
+    operation:
+      required: true
+      selector:
+        select:
+          translation_key: adaptiq_operation
+          options:
+            - apply
+            - select_posture
+            - edit_zone
+            - store_edit
+            - onboarding_edit
+            - reset
+            - reset_zones
+            - preview_code
+            - import_code
+            - assign
+            - remove
+            - onboarding_assign
+            - onboarding_remove
+            - onboarding_toggle
+            - unassign
+            - save_main
+            - save_position
+            - save_profile
+            - select_profile
+            - generate
+    posture:
+      selector:
+        select:
+          translation_key: adaptiq_posture
+          options: [back, belly, side, undefined]
+    body:
+      selector:
+        select:
+          translation_key: adaptiq_body
+          options: [oval, a_type, hourglass, square, v_type, undefined]
+    weight_kg:
+      selector:
+        number:
+          min: 0
+          mode: box
+          unit_of_measurement: kg
+    general:
+      selector:
+        number:
+          min: -5
+          max: 5
+          step: 1
+    adjustments:
+      selector:
+        object:
+    zone:
+      selector:
+        number:
+          min: 1
+          max: 5
+          step: 1
+    level:
+      selector:
+        number:
+          min: 0
+          max: 1
+          step: 0.1
+    comfort_code:
+      selector:
+        text:
+          type: password
+    enabled:
+      selector:
+        boolean:
+    reapply:
+      selector:
+        boolean:
+    assigned:
+      selector:
+        boolean:
+    confirmed:
+      selector:
+        boolean:
+
+smartlife_command:
+  fields:
+    device_id:
+      required: true
+      selector:
+        device:
+          integration: adjustable_bed
+    action:
+      required: true
+      selector:
+        select:
+          options: [alarms, edit, toggle, delete, self_check, day, month, year, status, save_firmness, overview, turns, scenario_start, scenario_stop, scenario_level, stop_scenario, stop_and_calibrate]
+          translation_key: smartlife_action
+    mattress_side:
+      selector:
+        select:
+          options: [left, right, both]
+          translation_key: side
+    keep_side:
+      selector:
+        select:
+          options: [left, right]
+          translation_key: side
+    time:
+      selector:
+        time:
+    weekdays:
+      selector:
+        select:
+          multiple: true
+          options: [monday, tuesday, wednesday, thursday, friday, saturday, sunday]
+          translation_key: weekday
+    slot:
+      selector:
+        number:
+          min: 1
+          max: 99
+          mode: box
+    enabled:
+      selector:
+        boolean:
+    date:
+      selector:
+        date:
+    end_date:
+      selector:
+        date:
+    level:
+      selector:
+        number:
+          min: 1
+          max: 9
+    confirmed:
+      default: false
+      selector:
+        boolean:
+
 ormatek_smartbed_change_wake_up:
   fields:
     device_id:
@@ -6665,3 +7259,201 @@ ormatek_smartbed_change_wake_up:
       default: false
       selector:
         boolean: {}
+
+ai_mattress:
+  fields:
+    device_id:
+      required: true
+      selector:
+        device:
+          integration: adjustable_bed
+    side:
+      selector:
+        select:
+          options: [both, left, right]
+          translation_key: side
+    action:
+      required: true
+      selector:
+        select:
+          options: [sleep_window, firmness, step_firmness, recall_pressure, recall_motor, recall_heat, heat_schedule, pad_temperature, reserve, edit_plan, toggle_plan, delete_plan, upload_curve]
+          translation_key: ai_mattress_action
+    settings:
+      required: true
+      selector:
+        object:
+    confirmed:
+      selector:
+        boolean:
+
+aireloom_adapt:
+  fields:
+    device_id:
+      required: true
+      selector:
+        device:
+          integration: adjustable_bed
+    side:
+      selector:
+        select:
+          options: [left, right, both]
+          translation_key: side
+    operation:
+      required: true
+      selector:
+        select:
+          translation_key: aireloom_adapt_operation
+          options: [status, configuration, measure, apply_profile, stop_session, download, correct, erase, quality_high, quality_wait, quality_compare, quality_low]
+    mattress_side:
+      selector:
+        select:
+          options: [left, right, both]
+          translation_key: side
+    source:
+      selector:
+        select:
+          translation_key: aireloom_adapt_source
+          options: [manual, physical, virtual, saved, edit]
+    levels:
+      selector:
+        text:
+    weight:
+      selector:
+        number:
+          mode: box
+          min: 0
+          max: 1000
+          step: any
+    height:
+      selector:
+        number:
+          mode: box
+          min: 0
+          max: 1000
+          step: any
+    imperial:
+      selector:
+        boolean:
+    inches:
+      selector:
+        number:
+          mode: box
+          min: 0
+          max: 11
+    confirmed:
+      selector:
+        boolean:
+    empty:
+      selector:
+        boolean:
+    saved:
+      selector:
+        boolean:
+    archive:
+      selector:
+        text:
+
+auto_pilot_2:
+  fields:
+    device_id:
+      required: true
+      selector:
+        device:
+          integration: adjustable_bed
+    side:
+      selector:
+        select:
+          options: [left, right, both]
+          translation_key: side
+    operation:
+      required: true
+      selector:
+        select:
+          options: [status, pressures, stop_pressures, firmness, stop_firmness, fine, configure, rotate, calibrate_sensors, prepare, guided_levels, guided_fine, back, lateral, finish, save, discard, restore]
+          translation_key: auto_pilot_2_operation
+    mattress_side:
+      selector:
+        select:
+          options: [left, right, both]
+          translation_key: side
+    people:
+      selector:
+        object:
+    profiles:
+      selector:
+        object:
+    firmness:
+      selector:
+        select:
+          options: [soft, medium, medium_firm, firm, extra_firm]
+          translation_key: auto_pilot_2_firmness
+    offsets:
+      selector:
+        object:
+    levels:
+      selector:
+        object:
+    shoulder:
+      selector:
+        number:
+          min: -5
+          max: 5
+          step: 1
+    lumbar:
+      selector:
+        number:
+          min: -5
+          max: 5
+          step: 1
+    eligible:
+      selector:
+        boolean:
+    confirmed:
+      selector:
+        boolean:
+    empty:
+      selector:
+        boolean:
+
+cnzxa_sleep_report:
+  name: ZXA sleep report
+  description: Read one report from the connected bed. Only administrators can request the private response.
+  fields:
+    device_id:
+      name: Bed
+      required: true
+      selector:
+        device:
+          integration: adjustable_bed
+    side:
+      name: Side
+      selector:
+        select:
+          options: [both, left, right]
+          translation_key: side
+    period:
+      name: Report period
+      required: true
+      selector:
+        select:
+          options: [day, week, month, daily, hourly]
+          translation_key: cnzxa_period
+    sleeper:
+      name: Sleeper
+      required: true
+      selector:
+        select:
+          options: [single, left, right]
+          translation_key: cnzxa_sleeper
+    date:
+      name: Report date
+      selector:
+        date:
+    days_ago:
+      name: Days ago for a legacy archive
+      default: 0
+      selector:
+        number:
+          min: 0
+          max: 2
+          step: 1

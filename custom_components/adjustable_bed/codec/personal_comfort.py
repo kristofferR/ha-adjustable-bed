@@ -36,17 +36,21 @@ LEGACY_FIRMWARE: Final = frozenset(f"71RU2265.0{i}" for i in range(4))
 
 
 def anm3(op: int, head_foot: int = 0, middle: int = 0, side: int = 0) -> bytes:
+    return anm_frame(4, op, head_foot, middle, side)
+
+
+def anm_frame(ports: int, op: int, first: int, second: int, side: int) -> bytes:
     return bytes(
         (
             0x55,
-            4,
+            ports,
             op & 255,
-            head_foot & 255,
-            middle & 255,
+            first & 255,
+            second & 255,
             0,
             0,
             side & 255,
-            (89 + op + head_foot + middle + side) & 255,
+            (85 + ports + op + first + second + side) & 255,
             0xAA,
         )
     )
@@ -126,6 +130,10 @@ def base6(action: str, *, wave: int = 1, light_on: bool = False) -> tuple[str, b
         prefix, value = "db801080", wave
     else:
         prefix, value = BASE6[action]
+    return base_octet(prefix, value)
+
+
+def base_octet(prefix: str, value: int) -> tuple[str, bytes]:
     return reverie_uuid(prefix), bytes((value,))
 
 

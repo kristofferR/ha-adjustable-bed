@@ -32,6 +32,12 @@ advertise (`TEST`, `SLEEP`, `1320`, `1520`). They stay in the hints, so
 detection still reads them, but get no matcher: they never start discovery on
 their own, and their apps stay selectable by hand.
 
+Aireloom Adapt uses a masked service with a device-specific suffix. Its hint
+checks the complete 128-bit list after the first advertising record, or the
+normalized UUID when the adapter omits raw data. It offers the app in the
+device picker. The manifest only accepts exact service UUIDs, so this hint
+contributes no automatic matcher.
+
 `_excluded.py` holds the shared service UUIDs and the name fragments of
 non-bed devices that advertise them. Detection rejects such a name only when
 nothing but those UUIDs and standard Bluetooth services (Battery, Device
@@ -43,7 +49,10 @@ advertised.
 `scripts/generate_bluetooth_matchers.py` writes the manifest's `bluetooth` list
 from the hints: service UUIDs, then manufacturer records, then names, sorted.
 Families may declare the same signal, but must agree on `connectable`. A name a
-shorter declared prefix already admits gets no matcher of its own. CI runs
+shorter declared prefix already admits gets no matcher of its own. Four-character
+names with the same three literal index characters and the same connection
+requirement share a glob for the fourth character. For example, `ABCR*` and
+`ABCS*` become `ABC[RS]*`. Detection still uses the individual family hints. CI runs
 the script with `--check`, and `tests/test_bluetooth_matchers.py` checks that:
 
 - the manifest holds exactly the hints' matchers, less the covered prefixes;
@@ -82,3 +91,8 @@ as uncertain: the flow then says it may not be a bed.
 Reviews of a configured bed's route use `detect_bed_type_detailed()`, without
 that rule. A new bed is saved under the current route, never a compatibility
 ID such as `dewertokin`; entries that already have one keep it.
+
+Auto Pilot 2.0 uses the case-sensitive name prefixes `WTC-`, `BCG`, `RZT-`
+and `IoT-`. They offer the app at low confidence. Only the exact trimmed
+model or the explicit IoT-Mattress alias seeds the model picker. Shared
+mattress services alone do not select this app.

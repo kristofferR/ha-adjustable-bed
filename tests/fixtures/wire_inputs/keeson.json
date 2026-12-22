@@ -125,6 +125,7 @@
     "keeson:ksbt:props_write": {"bed_type": "keeson", "protocol_variant": "ksbt", "layout_id": "keeson:ksbt", "properties": ["read", "write", "notify", "indicate"]},
     "keeson:ksbt:props_wwr": {"bed_type": "keeson", "protocol_variant": "ksbt", "layout_id": "keeson:ksbt", "properties": ["read", "write-without-response", "notify", "indicate"]},
     "keeson:ksbt_cr": {"bed_type": "keeson", "protocol_variant": "ksbt_cr"},
+    "keeson:mmkdt": {"bed_type": "keeson", "protocol_variant": "mmkdt", "layout_id": "keeson:adjustable_lite", "entry_data": {"motor_count": 3, "has_massage": true}},
     "keeson:okin": {"bed_type": "keeson", "protocol_variant": "okin"},
     "keeson:okin:7x150": {"bed_type": "keeson", "protocol_variant": "okin", "layout_id": "keeson:okin", "pulse": [7, 150]},
     "keeson:okin_seating": {"bed_type": "keeson", "protocol_variant": "okin_seating"},

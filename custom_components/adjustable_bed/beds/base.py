@@ -424,6 +424,11 @@ class BedController(GattWriter):
         return False
 
     @property
+    def uses_ble_connection(self) -> bool:
+        """Whether connection controls and a BLE connection sensor make sense."""
+        return True
+
+    @property
     def requires_disconnected_transport(self) -> bool:
         """Return True when the selected operation uses a non-central role.
 
@@ -1411,6 +1416,11 @@ class BedController(GattWriter):
         Retaining an entity's registry identity does not authorize its commands.
         """
         return ()
+
+    @property
+    def normal_controls_available(self) -> bool:
+        """Whether the live session admits ordinary controls beyond STOP and connection."""
+        return True
 
     def controller_button_available(self, key: str) -> bool:
         """Whether a named action remains valid for current discovered capabilities."""

@@ -33,6 +33,7 @@ KEESON_VARIANTS = frozenset(
         "auto",
         "json",
         "adjustable_lite",
+        "mmkdt",
         "ksbt",
         "ksbt04c",
         "ksbt_cr",
@@ -117,7 +118,7 @@ def channel(route: Route) -> Channel:
     if kind == "kingkoil" or kind == "junasleep" and variant != "b":
         return Channel(UART_WRITE, UART_STATUS, "p2")
     if kind == "keeson":
-        if variant in {"adjustable_lite", "ksbt"}:
+        if variant in {"adjustable_lite", "ksbt", "mmkdt"}:
             return Channel(UART_WRITE, UART_STATUS, "p2")
         if variant in {"ksbt04c", "sleep_harmony"}:
             return Channel(UART_WRITE, UART_STATUS, "p2sum")
@@ -266,7 +267,7 @@ _LITERALS = {
     "purple": {_STATUS_QUERY, b"\x01\xc0\x00", b"\x01\x05\x00", b"\x01\x05\x01"},
     "tempur_china": {bytes.fromhex("04020000000000")},
     **dict.fromkeys(
-        ("junasleep", "kingkoil", "jd_jingzao", "somos", "adjustable_lite", "ksbt"),
+        ("junasleep", "kingkoil", "jd_jingzao", "somos", "adjustable_lite", "ksbt", "mmkdt"),
         frozenset({_STATUS_QUERY}),
     ),
 }

@@ -721,6 +721,8 @@ class CommandContext:
     pulse_count: int | None = None
     pulse_delay_ms: int | None = None
     cancel_reason: CommandOutcome | None = None
+    # Input timing belongs to the request, even when the writer is busy.
+    admitted_monotonic: float = field(default_factory=lambda: time.monotonic(), init=False)
     # A protocol cleanup frame belongs to the operation that is leaving the
     # lane. The immediately admitted replacement can use this acknowledgement
     # to avoid sending a duplicate STOP after it acquires the lane.
@@ -891,7 +893,6 @@ class CommandHandle:
     state: CommandState = CommandState.QUEUED
     outcome: CommandOutcome | None = None
     admitted_at: datetime = field(default_factory=lambda: datetime.now(UTC))
-    admitted_monotonic: float = field(default_factory=time.monotonic)
     started_at: datetime | None = None
     started_monotonic: float | None = None
     finished_at: datetime | None = None
@@ -1180,8 +1181,9 @@ class DeviceCommandScheduler:
 
     strategy_name: Final = "serial_opaque"
 
-    def __init__(self, name: str) -> None:
+    def __init__(self, name: str, *, preserve_unrelated_on_stop: bool = False) -> None:
         self._name = name
+        self._preserve_unrelated_on_stop = preserve_unrelated_on_stop
         self._token = object()
         self._lock = asyncio.Lock()
         self._queue: deque[CommandHandle] = deque()
@@ -1272,7 +1274,7 @@ class DeviceCommandScheduler:
                 handle.started_at.isoformat() if handle.started_at is not None else None
             ),
             "queue_wait_seconds": round(
-                (handle.started_monotonic or now) - handle.admitted_monotonic, 3
+                (handle.started_monotonic or now) - handle.context.admitted_monotonic, 3
             ),
             "active_duration_seconds": (
                 round(now - handle.started_monotonic, 3)
@@ -1712,6 +1714,17 @@ class DeviceCommandScheduler:
             invalidated_stop_epoch=self._stop_epoch,
             spare_streams=not wide,
         )
+        if self._preserve_unrelated_on_stop and "*" not in resources:
+            # The worker may already have taken the next ticket to wait at
+            # the barrier. Carry only current, unaffected work across it.
+            for handle in (self._active, *self._queue):
+                if (
+                    handle is not None
+                    and handle.started_at is None
+                    and handle.context.admitted_stop_epoch == self._stop_epoch - 1
+                    and not _resources_overlap(handle.intent.resources, resources)
+                ):
+                    handle.context.admitted_stop_epoch = self._stop_epoch
         return self._stop_epoch
 
     @staticmethod
@@ -2181,7 +2194,11 @@ class DeviceCommandScheduler:
                             self._active = None
                     continue
 
-                await self._stop_barrier.wait()
+                while (
+                    not self._stop_barrier.is_set()
+                    and handle.context.admitted_stop_epoch == self._stop_epoch
+                ):
+                    await self._stop_barrier.wait()
                 if (
                     handle.context.cancel_event.is_set()
                     or handle.context.admitted_stop_epoch != self._stop_epoch
@@ -2349,7 +2366,7 @@ class DeviceCommandScheduler:
                 started_at=handle.started_at,
                 finished_at=finished_at,
                 outcome=outcome,
-                queue_wait_seconds=round(queue_finished_monotonic - handle.admitted_monotonic, 3),
+                queue_wait_seconds=round(queue_finished_monotonic - handle.context.admitted_monotonic, 3),
                 active_duration_seconds=(
                     round(finished_monotonic - started_monotonic, 3)
                     if started_monotonic is not None

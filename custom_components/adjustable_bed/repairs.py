@@ -78,6 +78,7 @@ from .const import (
     RUNTIME_BOND_KEYS,
     grants_one_connection_per_pairing_window,
     requires_pairing_after_service_discovery,
+    uses_route_native_bond,
 )
 from .pairing import (
     effective_child_data,
@@ -1199,10 +1200,10 @@ class PairingRequiredRepairFlow(BluetoothOperationMixin, RepairsFlow):
 
         client: BleakClient | None = None
         bed_type, variant = self._bed_type()
-        native_ar = bed_type == "ar_connect" and variant != "headboard"
+        route_native = uses_route_native_bond(bed_type, variant)
         pair_after_discovery = (
             pair and bed_type is not None
-            and (native_ar or requires_pairing_after_service_discovery(bed_type, variant))
+            and (route_native or requires_pairing_after_service_discovery(bed_type, variant))
         )
         reload_entry_id: str | None = None
         verified_owner: BondOwner | None = None
@@ -1238,14 +1239,14 @@ class PairingRequiredRepairFlow(BluetoothOperationMixin, RepairsFlow):
                     )
                     return False
                 path = async_path_for_source(self.hass, source) if source else None
-                if native_ar and (
+                if route_native and (
                     path is None or path.transport not in (TransportClass.LOCAL, TransportClass.PROXY)
                     or not source or source == "unknown"
                 ):
                     return False
                 pair_error: Exception | None = None
                 if pair and (expected_source or pair_after_discovery):
-                    if native_ar:
+                    if route_native:
                         data = dict(self._target_data())
                         data[CONF_BLE_BOND_ESTABLISHED] = False
                         data.pop(CONF_BLE_BOND_CONTEXT, None)
@@ -1253,8 +1254,8 @@ class PairingRequiredRepairFlow(BluetoothOperationMixin, RepairsFlow):
                         self._persist_target_bond_data(data, claim_internal_update=True)
                     try:
                         paired = await client.pair()
-                        if native_ar and paired is False:
-                            raise ConnectionError("Native AR pairing was refused")
+                        if route_native and paired is False:
+                            raise ConnectionError("Native Bluetooth pairing was refused")
                     except (NotImplementedError, TypeError) as err:
                         self._retry_pairing_not_supported = True
                         _LOGGER.warning(
@@ -1273,7 +1274,7 @@ class PairingRequiredRepairFlow(BluetoothOperationMixin, RepairsFlow):
                 bed_type, variant = self._bed_type()
                 proven_bond = False
                 native_evidence: BondEvidence | None = None
-                if native_ar:
+                if route_native:
                     native_evidence = await async_verify_native_bond(
                         self._address, path=path, operation="repair_native_pairing"
                     )

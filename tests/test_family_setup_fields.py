@@ -109,7 +109,12 @@ def _finishing(flow: AdjustableBedConfigFlow):
         raise _Finished(kwargs.get("data") or flow._pending_entry or flow._manual_data or {})
 
     stack = ExitStack()
-    for name in ("async_step_setup_progress", "async_step_manual_pairing", "_async_create_selected_app_entry"):
+    for name in (
+        "async_step_setup_progress",
+        "async_step_manual_pairing",
+        "async_step_smartlife_register",
+        "_async_create_selected_app_entry",
+    ):
         stack.enter_context(patch.object(flow, name, side_effect=finish))
     return stack
 
@@ -489,6 +494,23 @@ def _plain_rows() -> list[str]:
     )
 
 
+async def test_gmmotors_manual_setup_saves_the_resolved_layout(hass):
+    """A manual address still needs the app's layout question before final settings."""
+    from custom_components.adjustable_bed.profiles import gmmotors_302 as app
+
+    flow = _new_flow(hass, const.BED_TYPE_GMMOTORS_302)
+    form = await flow.async_step_manual_entry({CONF_ADDRESS: ADDRESS})
+    assert form["step_id"] == "profile_questions"
+    form = await flow.async_step_profile_questions(
+        {const.CONF_PROTOCOL_VARIANT: "QRRM_scan", app.CODE: "mlrm private suffix"}
+    )
+    assert form["step_id"] == "finish_settings"
+    with _finishing(flow), pytest.raises(_Finished) as finished:
+        await flow.async_step_finish_settings(_answers(form))
+    assert finished.value.data[const.CONF_PROTOCOL_VARIANT] == "MLRM"
+    assert app.CODE not in finished.value.data
+
+
 @pytest.mark.parametrize("row", _plain_rows())
 @pytest.mark.parametrize("disable", [None, True], ids=["left", "disabled"])
 async def test_the_final_settings_save_each_beds_angle_sensing(hass, row, disable):
@@ -507,6 +529,8 @@ async def test_the_final_settings_save_each_beds_angle_sensing(hass, row, disabl
         answers[const.CONF_AEROFLEX_CONFIRMED_ADDRESS] = ADDRESS
     if bed_type == const.BED_TYPE_TALY:
         answers[const.CONF_BLE_DEVICE_NAME] = "TL-B-A1234567"
+    elif bed_type in (const.BED_TYPE_AI_MATTRESS, const.BED_TYPE_SENSAI):
+        answers[const.CONF_BLE_DEVICE_NAME] = "H126-012"
     elif bed_type == const.BED_TYPE_WELLNESS_RETREAT:
         answers[const.CONF_BLE_DEVICE_NAME] = "Bed12345678"
     if bed_type == const.BED_TYPE_SHUS:
@@ -550,6 +574,7 @@ _QUIET_BED_TYPES = (
     const.BED_TYPE_COOLBASE,
     const.BED_TYPE_DOUBLESLEEP,
     const.BED_TYPE_FURNIMOVE,
+    const.BED_TYPE_HEKA,
     const.BED_TYPE_ISLEEP,
     const.BED_TYPE_KOMFYD,
     const.BED_TYPE_COMFYDS,
@@ -604,6 +629,7 @@ async def test_the_quiet_bed_types_are_those_whose_controller_reads_positions(ha
             continue
         if bed_type in (
             const.BED_TYPE_KONFURT,
+            const.BED_TYPE_MYISENSE,
             const.BED_TYPE_DYNASTY_BASE_A,
             const.BED_TYPE_MOVITA,
             const.BED_TYPE_JD_JINGZAO,

@@ -447,9 +447,9 @@ class AdjustableBedCoordinator(
         self._max_retries: int = profile_settings.max_retries
         self._retry_base_delay: float = profile_settings.retry_base_delay
         self._retry_jitter: float = profile_settings.retry_jitter
+        traits = bed_traits(self._bed_type, self._protocol_variant)
         self._connection_timeout: float = (
-            bed_traits(self._bed_type, self._protocol_variant).connection_timeout
-            or profile_settings.connection_timeout
+            traits.connection_timeout or profile_settings.connection_timeout
         )
         if entry.data.get(CONF_VIBRADORM_APP_PROFILE) in ("vmat", "froli"):
             self._connection_timeout = 10.0
@@ -523,7 +523,10 @@ class AdjustableBedCoordinator(
         self._lock = asyncio.Lock()
         self._command_lock = asyncio.Lock()  # Separate lock for command serialization
         self._command_connection_holds = 0
-        self._command_scheduler = DeviceCommandScheduler(self._address.replace(":", "_"))
+        self._command_scheduler = DeviceCommandScheduler(
+            self._address.replace(":", "_"),
+            preserve_unrelated_on_stop=traits.preserve_unrelated_on_stop,
+        )
         # Keep the release owner when disconnect clears the live controller.
         self._unconfirmed_stop_link: tuple[BleakClient, int] | None = None
         self._failed_hold_release: Callable[[], Awaitable[None]] | None = None
@@ -1063,6 +1066,11 @@ class AdjustableBedCoordinator(
         return self._position_connection_generation
 
     @property
+    def ready_connection_generation(self) -> int | None:
+        """Identify an established session only after controller startup has finished."""
+        return self.connection_generation if self.is_connected and self._link_ready else None
+
+    @property
     def cancel_counter(self) -> int:
         """Return a count that advances with every cancellation request."""
         return self._cancel_counter
@@ -1373,7 +1381,7 @@ class AdjustableBedCoordinator(
             )
             self._offline_controller = None
 
-    def cache_capability_controller(self) -> None:
+    def cache_capability_controller(self, *, allow_partial: bool = False) -> None:
         """Retain the current live controller as the client-free offline
         capability controller, so its discovered capabilities survive a
         disconnect.
@@ -1385,10 +1393,12 @@ class AdjustableBedCoordinator(
         discovery replaces an older cache, while an incomplete discovery only
         fills an empty cache. This preserves known capabilities across transient
         probe failures while allowing a later successful fallback connection to
-        refresh them.
+        refresh them. A stream without a final report can opt into caching
+        the current connection while its controls are still arriving.
         """
         if self._controller is not None and (
-            self._offline_controller is None
+            allow_partial
+            or self._offline_controller is None
             or self._controller.controller_entity_discovery_complete
         ):
             self._offline_controller = self._controller
@@ -1964,6 +1974,12 @@ class AdjustableBedCoordinator(
             }
         )
 
+    async def async_start_local_controller(self, controller: BedController) -> None:
+        """Bind a scanner-backed controller without inventing a GATT connection."""
+        self._controller = controller
+        self.cache_capability_controller()
+        await controller.start_notify(self._handle_position_update)
+
     async def async_shutdown(self) -> None:
         """Stop background tasks and disconnect the coordinator."""
         self._shutting_down = True
@@ -1984,6 +2000,12 @@ class AdjustableBedCoordinator(
                             if runtime._sdk_exit_callback is not None:
                                 await runtime._sdk_exit_callback()
                     finally:
+                        if (
+                            self._controller is not None
+                            and self._controller.requires_disconnected_transport is True
+                            and runtime is None
+                        ):
+                            self._controller.on_disconnect()
                         await self.async_disconnect()
                 finally:
                     runtime = self._pairlink_runtime
@@ -3284,11 +3306,13 @@ class AdjustableBedCoordinator(
         controller = self.capability_controller
         shared_timer = controller is not None and controller.commands_share_timer is True
         inspection = kind is CommandKind.INSPECTION
-        cancel_running = (
-            not inspection
-            and (cancel_running or shared_timer)
-            and not bed_traits(self._bed_type).queue_conflicting_commands
-        )
+        cancel_running = not inspection and (cancel_running or shared_timer)
+        if cancel_running and bed_traits(
+            self._bed_type, self._protocol_variant
+        ).queue_conflicting_commands:
+            # User actions queue in order but can still interrupt a background poll.
+            self._interrupt_diagnostic_poll()
+            cancel_running = False
         if (
             kind is not CommandKind.SAFETY
             and cancel_running

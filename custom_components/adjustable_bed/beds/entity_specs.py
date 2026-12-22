@@ -36,6 +36,8 @@ class ControllerButtonSpec:
     scheduler_resource: str | None = field(default=None, kw_only=True)
     # A read-only action queues without replacing admitted work.
     inspection: bool = field(default=False, kw_only=True)
+    # Limit the wait from the button press, including time in the queue.
+    inspection_wait: float | None = field(default=None, kw_only=True)
     hold: ControllerHoldSpec | None = field(default=None, kw_only=True)
     # The parent of a separate-address pair offers the action when both sides
     # have it. False keeps it per side, where evidence rules out a Both press.
@@ -92,6 +94,7 @@ class ControllerSelectSpec:
     available_fn: Callable[[BedController], bool] | None = field(default=None, kw_only=True)
     # False queues the choice behind a running movement instead of cancelling it.
     cancel_running: bool = field(default=True, kw_only=True)
+    scheduler_resource: str | None = field(default=None, kw_only=True)
     card: CardPlacement = field(default=CARD_UTILITY, kw_only=True)
     entity_category: EntityCategory | None = field(default=None, kw_only=True)
     entity_registry_enabled_default: bool = field(default=True, kw_only=True)
@@ -110,6 +113,9 @@ class ControllerNumberSpec:
     set_fn: Callable[[BedController, float], Awaitable[None]]
     native_unit_of_measurement: str | None = None
     cancel_running: bool = field(default=True, kw_only=True)
+    scheduler_resource: str | None = field(default=None, kw_only=True)
+    # Reject a queued value if the selected destination or its scale changed.
+    target_identity: object = field(default=None, kw_only=True)
     assumed_state: bool = field(default=False, kw_only=True)
     card: CardPlacement = field(default=CARD_UTILITY, kw_only=True)
     entity_category: EntityCategory | None = field(default=None, kw_only=True)
@@ -159,9 +165,12 @@ class ControllerSwitchSpec:
     command_admission: Callable[[], AbstractContextManager[None]] | None = field(
         default=None, kw_only=True
     )
+    # Bind a mutable target (such as a reported alarm row) before queueing.
+    capture_set_fn: bool = field(default=False, kw_only=True)
     available_fn: Callable[[BedController], bool] | None = field(default=None, kw_only=True)
     # False leaves a running command (such as a movement) alone.
     cancel_running: bool = field(default=True, kw_only=True)
+    scheduler_resource: str | None = field(default=None, kw_only=True)
     entity_registry_enabled_default: bool = field(default=True, kw_only=True)
     entity_category: EntityCategory | None = field(default=None, kw_only=True)
     # Fills a translated name template, e.g. ``{side}``.
@@ -272,6 +281,8 @@ class ControllerHoldSpec:
     release_delay_ms: int = 0
     release_button_key: str | None = None
     tap_before_hold: bool = field(default=False, kw_only=True)
+    # A direct press runs until STOP. Assistive clicks need a bounded hold.
+    press_latches: bool = field(default=False, kw_only=True)
 
     def __post_init__(self) -> None:
         _validate_hold_metadata(self.control, self.start_delay_ms, self.release_delay_ms)
@@ -336,6 +347,8 @@ class MotorControlSpec:
     reconnect_direction_state: StateKey[bool] | None = field(default=None, kw_only=True)
     # A nonempty cleanup marker keeps STOP callable after direction controls go offline.
     stop_only_state: AnyStateKey | None = field(default=None, kw_only=True)
+    # A two-link pair may only operate this motor through the parent.
+    combined_only: bool = field(default=False, kw_only=True)
     # Logical sides drive the same physical actuator on a single receiver.
     shared_across_sides: bool = field(default=False, kw_only=True)
     # Timed move (up, duration in ms) when the motor owns timing and release.
@@ -376,6 +389,7 @@ class PositionNumberSpec:
     stop_fn: MotorCommandCallable
     # The motor (its cover's translation key) the slider sits with in the card.
     motor: str = field(kw_only=True)
+    native_step: int = field(default=1, kw_only=True)
 
 
 @dataclass(frozen=True, slots=True)
@@ -604,6 +618,7 @@ def build_position_number_spec(
     *,
     max_value: float,
     unit: str,
+    step: int = 1,
     position_key: str | None = None,
     key: str | None = None,
     icon: str | None = None,
@@ -626,4 +641,5 @@ def build_position_number_spec(
         close_fn=close_fn,
         stop_fn=stop_fn,
         motor=axis,
+        native_step=step,
     )

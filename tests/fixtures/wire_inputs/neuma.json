@@ -1,0 +1,28 @@
+{
+  "layouts": {
+    "neuma": {
+      "services": {
+        "1b7e8251-2877-41c3-b46e-cf057c562023": ["5e9bf2a8-f93f-4481-a67e-3b2f4a07891a"],
+        "0000180f-0000-1000-8000-00805f9b34fb": ["00002a19-0000-1000-8000-00805f9b34fb"]
+      },
+      "properties": {
+        "5e9bf2a8-f93f-4481-a67e-3b2f4a07891a": ["write"],
+        "00002a19-0000-1000-8000-00805f9b34fb": ["read"]
+      }
+    }
+  },
+  "scenarios": {
+    "neuma": {
+      "bed_type": "neuma", "layout_id": "neuma",
+      "entry_data": {"product_type": "queen"},
+      "restored_state": {"neuma_left_target": 60, "neuma_right_target": 80},
+      "factory_kwargs": {"device_name": "Neuma"}
+    },
+    "neuma:king": {
+      "bed_type": "neuma", "layout_id": "neuma",
+      "entry_data": {"product_type": "king"},
+      "restored_state": {"neuma_left_target": 60, "neuma_right_target": 80},
+      "factory_kwargs": {"device_name": "Neuma"}
+    }
+  }
+}

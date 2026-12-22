@@ -16,6 +16,7 @@ from custom_components.adjustable_bed.const import DOMAIN
 from custom_components.adjustable_bed.detection import detect_bed_type_detailed, detect_new_bed
 from custom_components.adjustable_bed.discovery_hints import (
     HINTS_BY_FAMILY,
+    _compact_names,
     first_pass,
     manifest_matchers,
 )
@@ -26,6 +27,7 @@ from custom_components.adjustable_bed.discovery_hints._hints import (
     NameHint,
     ServiceHint,
 )
+from custom_components.adjustable_bed.discovery_hints.aireloom_adapt import MattressService
 from custom_components.adjustable_bed.profile_recommendations import recommend_profile
 from custom_components.adjustable_bed.profiles.richmat_mh_apps import SURFACE_IDS
 from scripts import generate_bluetooth_matchers as generator
@@ -64,6 +66,8 @@ def _gate() -> IntegrationMatcher:
 def _advertisements(hint: Hint) -> list[MagicMock]:
     """Advertisements that each carry exactly one of the hint's signals."""
     match hint:
+        case MattressService():
+            return []  # Masked UUIDs can only be recognized in the device picker.
         case ServiceHint():
             return [_info(service_uuids=(hint.uuid,))]
         case ManufacturerHint():
@@ -204,9 +208,32 @@ def test_cheers_mattress_discovery_requires_more_than_a_numeric_prefix() -> None
         assert DOMAIN in gate.match_domains(_info(name=name))
 
 
+def test_compact_names_preserve_connection_requirements() -> None:
+    rows = [
+        {"local_name": "ABCM*"},
+        {"local_name": "ABC[mM]*"},
+        {"local_name": "ABCN*"},
+        {"local_name": "ABCn*", "connectable": False},
+        {"local_name": "ABCP*", "connectable": True},
+        {"local_name": "ABCQZ*"},
+    ]
+    compact = _compact_names(rows)
+    assert len(compact) == 4
+    assert {key for m in compact for key in _literal_keys(m)} == {
+        key for m in rows for key in _literal_keys(m)
+    }
+
+
+def _literal_keys(matcher: dict) -> set[str]:
+    """Expand short HA name classes without changing other matcher fields."""
+    if match := re.fullmatch(r"(.{3})\[([A-Za-z0-9]+)\]\*", matcher.get("local_name", "")):
+        return {_key({**matcher, "local_name": f"{match[1]}{letter}*"}) for letter in match[2]}
+    return {_key(matcher)}
+
+
 def test_every_manifest_matcher_maps_to_a_declared_hint() -> None:
-    declared = {_key(matcher) for _, hint in HINTS for matcher in hint.matchers()}
-    assert [m for m in _manifest_matchers() if _key(m) not in declared] == []
+    declared = {key for _, hint in HINTS for m in hint.matchers() for key in _literal_keys(m)}
+    assert {key for m in _manifest_matchers() for key in _literal_keys(m)} <= declared
 
 
 @pytest.mark.parametrize(
@@ -254,7 +281,7 @@ def test_matcher_count_stays_bounded() -> None:
         if isinstance(hint, NameHint):
             bound = 8 if hint.case is Case.IGNORE_CASE else 2
             assert len(hint.matchers()) <= bound * len(hint.patterns), family
-    assert len(manifest_matchers()) <= 2000
+    assert len(manifest_matchers()) <= 3000
 
 
 @pytest.mark.parametrize(

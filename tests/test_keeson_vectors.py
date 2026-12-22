@@ -74,6 +74,7 @@ APP_REPORTED = frozenset(
         *E6_CONTROLLERS,
         "adjustable_lite",
         "adjustable_lite_ksbt03c",
+        "mmkdt",
         "restonic_a",
         "restonic_b",
         "innova",
@@ -164,6 +165,8 @@ def _keeson_census(profile: KeesonProfile, *, exposed: bool) -> set[bytes]:
         words |= {S.MASSAGE_HEAD_INTENSITY_BASE + level for level in range(11)}
         words |= {S.MASSAGE_FOOT_INTENSITY_BASE + level for level in range(11)}
         words |= {S.MASSAGE_HEAD_WAVE_BASE + pattern for pattern in range(1, 11)}
+    elif profile.massage == "zone_keys" and exposed:
+        words |= {K.MASSAGE_STEP, K.MASSAGE_HEAD_UP, K.MASSAGE_FOOT_UP, K.MASSAGE_TIMER_STEP}
     elif profile.massage == "zone_steps" or not exposed or profile.massage == "step":
         words |= {*_STEP_MASSAGE, K.MASSAGE_TIMER_STEP}
         if profile.massage != "zone_steps" or not exposed:
@@ -489,3 +492,11 @@ def test_kingkoil_frozen_literals_use_existing_p2_codec(row) -> None:
     encoded = (codec.p2(int.from_bytes(bytes(value & 255 for value in parameters), "big"))
                if parameters is not None else codec.STATUS_QUERY)
     assert encoded == bytes.fromhex(row["expected_bytes"])
+
+
+def test_myisense_base_uses_unmodified_k1_frames() -> None:
+    from custom_components.adjustable_bed.profiles.myisense import BASE, WORDS
+    from tests.keeson_vectors import MYISENSE_FRAMES
+
+    for word, literal in zip(WORDS.values(), MYISENSE_FRAMES, strict=True):
+        assert profiles.encode(BASE, word) == codec.frame(word) == bytes.fromhex(literal)

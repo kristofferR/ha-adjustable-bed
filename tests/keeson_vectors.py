@@ -727,6 +727,28 @@ FROZEN_FRAMES: dict[str, frozenset[str]] = {
             "040208000000",
         }
     ),
+    # Member's Mark Base Remote 1.0.9 (com.sfd.mm), MMKDT remote: every
+    # buildMmkdtBluetoothPackage literal BedMmkdtView sends, and the 00 B0 query.
+    "mmkdt": frozenset(
+        {
+            "00b0",
+            "040200000001",
+            "040200000002",
+            "040200000004",
+            "040200000008",
+            "040200000010",
+            "040200000020",
+            "040200000100",
+            "040200000200",
+            "040200000400",
+            "040200000800",
+            "040200001000",
+            "040200002000",
+            "040200004000",
+            "040200008000",
+            "040208000000",
+        }
+    ),
     # com.keeson.restonicBT-1.2.0-2026-10-02-queue-903926b6-20261002-058-002
     "restonic_a": frozenset(
         {
@@ -2028,4 +2050,12 @@ FROZEN_FRAMES["leva_sleep"] = frozenset(
     row["expected_bytes"].replace(" ", "")
     for row in json.loads((Path(__file__).parent / "fixtures/leva_sleep/vectors.json").read_text())
     if row["inputs"]["kind"] != "parser"
+)
+
+# com.isensesleep 5.0.3, P1-001 through P1-016, in report order.
+MYISENSE_FRAMES = (
+    "e5fe160100000005", "e5fe160200000004", "e5fe160400000002", "e5fe1608000000fe",
+    "e5fe1600100000f6", "e5fe1600400000c6", "e5fe160080000086", "e5fe1600000008fe",
+    "e5fe1600100008ee", "e5fe1600080000fe", "e5fe160000800086", "e5fe160004000002",
+    "e5fe160000000105", "e5fe160000020004", "e5fe160002000004", "e5fe160000000006",
 )

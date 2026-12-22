@@ -1,0 +1,30 @@
+{
+  "layouts": {
+    "ativita": {
+      "services": {"0000ffe0-0000-1000-8000-00805f9b34fb": ["0000ffe1-0000-1000-8000-00805f9b34fb"]},
+      "properties": {"0000ffe1-0000-1000-8000-00805f9b34fb": ["notify", "write-without-response"]}
+    }
+  },
+  "scenarios": {
+    "ativita": {"bed_type":"ativita", "startup":["async_discover_capabilities","async_on_connect"]},
+    "ativita:dual": {"bed_type":"ativita", "layout_id":"ativita", "receiver_options":{"dual":true}, "startup":["async_discover_capabilities","async_on_connect"]},
+    "sono_quality": {"bed_type":"sono_quality", "layout_id":"ativita", "startup":["async_discover_capabilities","async_on_connect"]},
+    "sono_quality:dual": {"bed_type":"sono_quality", "layout_id":"ativita", "receiver_options":{"dual":true}, "startup":["async_discover_capabilities","async_on_connect"]},
+    "kenko_light": {"bed_type":"kenko_light", "layout_id":"ativita", "startup":["async_discover_capabilities","async_on_connect"]},
+    "kenko_light:dual": {"bed_type":"kenko_light", "layout_id":"ativita", "receiver_options":{"dual":true}, "startup":["async_discover_capabilities","async_on_connect"]},
+    "nippon_brasil": {"bed_type":"nippon_brasil", "layout_id":"ativita", "startup":["async_discover_capabilities","async_on_connect"]},
+    "nippon_brasil:dual": {"bed_type":"nippon_brasil", "layout_id":"ativita", "receiver_options":{"dual":true}, "startup":["async_discover_capabilities","async_on_connect"]},
+    "probel_controle": {"bed_type":"probel_controle", "layout_id":"ativita", "startup":["async_discover_capabilities","async_on_connect"]},
+    "probel_controle:dual": {"bed_type":"probel_controle", "layout_id":"ativita", "receiver_options":{"dual":true}, "startup":["async_discover_capabilities","async_on_connect"]},
+    "kenko_patto_relax": {"bed_type":"kenko_patto_relax", "layout_id":"ativita", "startup":["async_discover_capabilities","async_on_connect"]},
+    "kenko_patto_relax:dual": {"bed_type":"kenko_patto_relax", "layout_id":"ativita", "receiver_options":{"dual":true}, "startup":["async_discover_capabilities","async_on_connect"]},
+    "fisiosonno": {"bed_type":"fisiosonno", "layout_id":"ativita", "startup":["async_discover_capabilities","async_on_connect"]},
+    "fisiosonno:dual": {"bed_type":"fisiosonno", "layout_id":"ativita", "receiver_options":{"dual":true}, "startup":["async_discover_capabilities","async_on_connect"]},
+    "bell_arte": {"bed_type":"bell_arte", "layout_id":"ativita", "startup":["async_discover_capabilities","async_on_connect"]},
+    "bell_arte:dual": {"bed_type":"bell_arte", "layout_id":"ativita", "receiver_options":{"dual":true}, "startup":["async_discover_capabilities","async_on_connect"]},
+    "takeda_colchoes": {"bed_type":"takeda_colchoes", "layout_id":"ativita", "startup":["async_discover_capabilities","async_on_connect"]},
+    "takeda_colchoes:dual": {"bed_type":"takeda_colchoes", "layout_id":"ativita", "receiver_options":{"dual":true}, "startup":["async_discover_capabilities","async_on_connect"]},
+    "relaxmag_infinity": {"bed_type":"relaxmag_infinity", "layout_id":"ativita", "startup":["async_discover_capabilities","async_on_connect"]},
+    "relaxmag_infinity:dual": {"bed_type":"relaxmag_infinity", "layout_id":"ativita", "receiver_options":{"dual":true}, "startup":["async_discover_capabilities","async_on_connect"]}
+  }
+}

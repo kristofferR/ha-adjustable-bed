@@ -1,4 +1,58 @@
 {
+ "binary_sensor:adaptiq_adjusting": {
+  "card_section": "firmness"
+ },
+ "binary_sensor:adaptiq_bluetooth": {
+  "card_section": "hidden"
+ },
+ "binary_sensor:adaptiq_board_high": {
+  "card_section": "hidden"
+ },
+ "binary_sensor:adaptiq_board_overheated": {
+  "card_section": "hidden"
+ },
+ "binary_sensor:adaptiq_internal": {
+  "card_section": "hidden"
+ },
+ "binary_sensor:adaptiq_motor_controllers": {
+  "card_section": "hidden"
+ },
+ "binary_sensor:adaptiq_motor_high": {
+  "card_section": "hidden"
+ },
+ "binary_sensor:adaptiq_motor_overheated": {
+  "card_section": "hidden"
+ },
+ "binary_sensor:adaptiq_motor_protection": {
+  "card_section": "hidden"
+ },
+ "binary_sensor:adaptiq_overpressure": {
+  "card_section": "hidden"
+ },
+ "binary_sensor:adaptiq_possible_leak": {
+  "card_section": "hidden"
+ },
+ "binary_sensor:adaptiq_pressure_sensors": {
+  "card_section": "hidden"
+ },
+ "binary_sensor:adaptiq_temperature_sensors": {
+  "card_section": "hidden"
+ },
+ "binary_sensor:adaptiq_underpressure": {
+  "card_section": "hidden"
+ },
+ "binary_sensor:adaptiq_valve": {
+  "card_section": "hidden"
+ },
+ "binary_sensor:adaptiq_valve_high": {
+  "card_section": "hidden"
+ },
+ "binary_sensor:adaptiq_valve_overheated": {
+  "card_section": "hidden"
+ },
+ "binary_sensor:adaptiq_valve_protection": {
+  "card_section": "hidden"
+ },
  "binary_sensor:adjustamattress_busy": {
   "card_section": "utility"
  },
@@ -15,6 +69,15 @@
   "card_section": "hidden"
  },
  "binary_sensor:aminach_control_light_available": {
+  "card_section": "hidden"
+ },
+ "binary_sensor:ativita_infinite": {
+  "card_section": "hidden"
+ },
+ "binary_sensor:ativita_light": {
+  "card_section": "hidden"
+ },
+ "binary_sensor:ativita_light_prompt": {
   "card_section": "hidden"
  },
  "binary_sensor:banville_massage_active": {
@@ -173,6 +236,9 @@
  "binary_sensor:furnimove_sync": {
   "card_section": "hidden"
  },
+ "binary_sensor:gmmotors_302_alarm": {
+  "card_section": "hidden"
+ },
  "binary_sensor:hastens_preset_1_selected": {
   "card_section": "hidden"
  },
@@ -272,6 +338,9 @@
  "binary_sensor:movita_massage_active": {
   "card_section": "hidden"
  },
+ "binary_sensor:myisense_adjusting": {
+  "card_section": "firmness"
+ },
  "binary_sensor:nerum_massage": {
   "card_section": "hidden"
  },
@@ -320,6 +389,27 @@
  "binary_sensor:roewa_memory_store": {
   "card_section": "hidden"
  },
+ "binary_sensor:sensai_child_lock": {
+  "card_section": "hidden"
+ },
+ "binary_sensor:sensai_left_water_alert": {
+  "card_section": "hidden"
+ },
+ "binary_sensor:sensai_left_zone_1_heating": {
+  "card_section": "hidden"
+ },
+ "binary_sensor:sensai_left_zone_2_heating": {
+  "card_section": "hidden"
+ },
+ "binary_sensor:sensai_right_water_alert": {
+  "card_section": "hidden"
+ },
+ "binary_sensor:sensai_right_zone_1_heating": {
+  "card_section": "hidden"
+ },
+ "binary_sensor:sensai_right_zone_2_heating": {
+  "card_section": "hidden"
+ },
  "binary_sensor:sinca_alarm_enabled": {
   "card_section": "hidden"
  },
@@ -354,6 +444,21 @@
   "card_section": "hidden"
  },
  "binary_sensor:smartbed_alarm_on": {
+  "card_section": "hidden"
+ },
+ "binary_sensor:smartlife_calibrating": {
+  "card_section": "hidden"
+ },
+ "binary_sensor:smartlife_combined": {
+  "card_section": "hidden"
+ },
+ "binary_sensor:smartlife_combined_adjusting": {
+  "card_section": "hidden"
+ },
+ "binary_sensor:smartlife_left_adjusting": {
+  "card_section": "hidden"
+ },
+ "binary_sensor:smartlife_right_adjusting": {
   "card_section": "hidden"
  },
  "binary_sensor:snoring_left": {
@@ -430,6 +535,12 @@
  },
  "button:active_sleep_refresh": {
   "card_section": "hidden"
+ },
+ "button:adaptiq_firm": {
+  "card_section": "firmness"
+ },
+ "button:adaptiq_soft": {
+  "card_section": "firmness"
  },
  "button:adjustable_bed_speech": {
   "card_section": "utility"
@@ -646,6 +757,9 @@
  "button:ai_bed_wake_up_recall": {
   "card_section": "presets"
  },
+ "button:air_pedic_refresh": {
+  "card_section": "hidden"
+ },
  "button:all_motors_down": {
   "card_section": "motors",
   "card_role": "down",
@@ -747,6 +861,24 @@
  "button:apex_tilt": {
   "card_section": "presets"
  },
+ "button:ativita_anti_stress": {
+  "card_section": "presets"
+ },
+ "button:ativita_current": {
+  "card_section": "presets"
+ },
+ "button:ativita_despertar": {
+  "card_section": "presets"
+ },
+ "button:ativita_dormir_bem": {
+  "card_section": "presets"
+ },
+ "button:ativita_free": {
+  "card_section": "presets"
+ },
+ "button:ativita_meditacao": {
+  "card_section": "presets"
+ },
  "button:auxiliary_1_down": {
   "card_section": "motors",
   "card_role": "down",
@@ -769,6 +901,15 @@
  },
  "button:auxiliary_action": {
   "card_section": "utility"
+ },
+ "button:avanti_automatic_light": {
+  "card_section": "lighting"
+ },
+ "button:avanti_refresh": {
+  "card_section": "hidden"
+ },
+ "button:avanti_refresh_light": {
+  "card_section": "hidden"
  },
  "button:avek_release": {
   "card_section": "hidden"
@@ -975,6 +1116,16 @@
  "button:bf_query_alarm": {
   "card_section": "hidden"
  },
+ "button:both_backs_down": {
+  "card_section": "motors",
+  "card_role": "down",
+  "card_motor": "both_backs"
+ },
+ "button:both_backs_up": {
+  "card_section": "motors",
+  "card_role": "up",
+  "card_motor": "both_backs"
+ },
  "button:both_down": {
   "card_section": "motors",
   "card_role": "down",
@@ -989,6 +1140,16 @@
   "card_section": "motors",
   "card_role": "up",
   "card_motor": "both_heads"
+ },
+ "button:both_legs_down": {
+  "card_section": "motors",
+  "card_role": "down",
+  "card_motor": "both_legs"
+ },
+ "button:both_legs_up": {
+  "card_section": "motors",
+  "card_role": "up",
+  "card_motor": "both_legs"
  },
  "button:both_tilts_down": {
   "card_section": "motors",
@@ -1920,6 +2081,9 @@
   "card_role": "up",
   "card_motor": "headrest"
  },
+ "button:heka_refresh": {
+  "card_section": "hidden"
+ },
  "button:hestia_cancel_preset": {
   "card_section": "utility"
  },
@@ -1959,6 +2123,9 @@
   "card_role": "up",
   "card_motor": "hjbed_sofa_travel"
  },
+ "button:ictrl_clear_memory": {
+  "card_section": "utility"
+ },
  "button:ictrl_headrest_down": {
   "card_section": "motors",
   "card_role": "down",
@@ -1971,6 +2138,26 @@
  },
  "button:ictrl_home": {
   "card_section": "presets"
+ },
+ "button:ictrl_main_down": {
+  "card_section": "motors",
+  "card_role": "down",
+  "card_motor": "ictrl_main"
+ },
+ "button:ictrl_main_up": {
+  "card_section": "motors",
+  "card_role": "up",
+  "card_motor": "ictrl_main"
+ },
+ "button:ictrl_motion_down": {
+  "card_section": "motors",
+  "card_role": "down",
+  "card_motor": "ictrl_motion"
+ },
+ "button:ictrl_motion_up": {
+  "card_section": "motors",
+  "card_role": "up",
+  "card_motor": "ictrl_motion"
  },
  "button:ictrl_reclining_down": {
   "card_section": "motors",
@@ -2882,6 +3069,9 @@
  "button:mpe_read_settings": {
   "card_section": "hidden"
  },
+ "button:myisense_firmness_action": {
+  "card_section": "utility"
+ },
  "button:n32_cervical_down": {
   "card_section": "motors",
   "card_role": "down",
@@ -2933,6 +3123,27 @@
  },
  "button:nerum_light": {
   "card_section": "lighting"
+ },
+ "button:neuma_left_apply": {
+  "card_section": "utility"
+ },
+ "button:neuma_left_recall": {
+  "card_section": "utility"
+ },
+ "button:neuma_left_save": {
+  "card_section": "utility"
+ },
+ "button:neuma_refresh": {
+  "card_section": "hidden"
+ },
+ "button:neuma_right_apply": {
+  "card_section": "utility"
+ },
+ "button:neuma_right_recall": {
+  "card_section": "utility"
+ },
+ "button:neuma_right_save": {
+  "card_section": "utility"
  },
  "button:octo_all_down": {
   "card_section": "utility"
@@ -3462,6 +3673,16 @@
   "card_role": "up",
   "card_motor": "right_head"
  },
+ "button:right_legs_down": {
+  "card_section": "motors",
+  "card_role": "down",
+  "card_motor": "right_legs"
+ },
+ "button:right_legs_up": {
+  "card_section": "motors",
+  "card_role": "up",
+  "card_motor": "right_legs"
+ },
  "button:right_tilt_down": {
   "card_section": "motors",
   "card_role": "down",
@@ -3570,6 +3791,18 @@
   "card_section": "motors",
   "card_role": "up",
   "card_motor": "selected_motor"
+ },
+ "button:sensai_lock": {
+  "card_section": "utility"
+ },
+ "button:sensai_settings": {
+  "card_section": "hidden"
+ },
+ "button:sensai_unlock": {
+  "card_section": "utility"
+ },
+ "button:sensai_versions": {
+  "card_section": "hidden"
  },
  "button:set_back_reference": {
   "card_section": "motors",
@@ -4033,6 +4266,18 @@
  },
  "button:smartbed_alarm_refresh": {
   "card_section": "hidden"
+ },
+ "button:smartlife_calibrate": {
+  "card_section": "utility"
+ },
+ "button:smartlife_combine": {
+  "card_section": "utility"
+ },
+ "button:smartlife_refresh": {
+  "card_section": "hidden"
+ },
+ "button:smartlife_split": {
+  "card_section": "utility"
  },
  "button:smartrest_all_sections_down": {
   "card_section": "motors",
@@ -4735,6 +4980,12 @@
  "climate:footwarming_climate_right": {
   "card_section": "climate"
  },
+ "climate:sensai_left_pad": {
+  "card_section": "climate"
+ },
+ "climate:sensai_right_pad": {
+  "card_section": "climate"
+ },
  "climate:sleep_number_thermal_climate": {
   "card_section": "climate"
  },
@@ -4842,9 +5093,17 @@
   "card_section": "motors",
   "card_motor": "both"
  },
+ "cover:both_backs": {
+  "card_section": "motors",
+  "card_motor": "both_backs"
+ },
  "cover:both_heads": {
   "card_section": "motors",
   "card_motor": "both_heads"
+ },
+ "cover:both_legs": {
+  "card_section": "motors",
+  "card_motor": "both_legs"
  },
  "cover:both_tilts": {
   "card_section": "motors",
@@ -5062,6 +5321,10 @@
   "card_section": "motors",
   "card_motor": "head_feet"
  },
+ "cover:head_left": {
+  "card_section": "motors",
+  "card_motor": "head_left"
+ },
  "cover:head_tilt": {
   "card_section": "motors",
   "card_motor": "head_tilt"
@@ -5081,6 +5344,14 @@
  "cover:ictrl_headrest": {
   "card_section": "motors",
   "card_motor": "ictrl_headrest"
+ },
+ "cover:ictrl_main": {
+  "card_section": "motors",
+  "card_motor": "ictrl_main"
+ },
+ "cover:ictrl_motion": {
+  "card_section": "motors",
+  "card_motor": "ictrl_motion"
  },
  "cover:ictrl_reclining": {
   "card_section": "motors",
@@ -5390,6 +5661,10 @@
   "card_section": "motors",
   "card_motor": "right_head"
  },
+ "cover:right_legs": {
+  "card_section": "motors",
+  "card_motor": "right_legs"
+ },
  "cover:right_tilt": {
   "card_section": "motors",
   "card_motor": "right_tilt"
@@ -5618,6 +5893,24 @@
  "number:active_sleep_firmness_shoulder": {
   "card_section": "utility"
  },
+ "number:adaptiq_intensity": {
+  "card_section": "massage"
+ },
+ "number:adaptiq_zone_1": {
+  "card_section": "firmness"
+ },
+ "number:adaptiq_zone_2": {
+  "card_section": "firmness"
+ },
+ "number:adaptiq_zone_3": {
+  "card_section": "firmness"
+ },
+ "number:adaptiq_zone_4": {
+  "card_section": "firmness"
+ },
+ "number:adaptiq_zone_5": {
+  "card_section": "firmness"
+ },
  "number:adjustable_lift_bed_light_timer": {
   "card_section": "lighting"
  },
@@ -5652,6 +5945,18 @@
  },
  "number:ai_bed_waist_right": {
   "card_section": "utility"
+ },
+ "number:air_pedic_left_ends": {
+  "card_section": "firmness"
+ },
+ "number:air_pedic_left_middle": {
+  "card_section": "firmness"
+ },
+ "number:air_pedic_right_ends": {
+  "card_section": "firmness"
+ },
+ "number:air_pedic_right_middle": {
+  "card_section": "firmness"
  },
  "number:ambient_feet": {
   "card_section": "utility"
@@ -5708,6 +6013,30 @@
   "card_section": "climate"
  },
  "number:ambient_shoulder_massage": {
+  "card_section": "massage"
+ },
+ "number:ativita_audio_power": {
+  "card_section": "audio"
+ },
+ "number:ativita_channel": {
+  "card_section": "audio"
+ },
+ "number:ativita_intensity": {
+  "card_section": "audio"
+ },
+ "number:ativita_massage_power": {
+  "card_section": "massage"
+ },
+ "number:ativita_program": {
+  "card_section": "massage"
+ },
+ "number:ativita_sensitivity": {
+  "card_section": "audio"
+ },
+ "number:auto_pilot_2_heat_level": {
+  "card_section": "utility"
+ },
+ "number:auto_pilot_2_intensity": {
   "card_section": "massage"
  },
  "number:auxiliary_1_position": {
@@ -5774,11 +6103,26 @@
  "number:bf_cherish_wave": {
   "card_section": "massage"
  },
+ "number:bryte_left_firmness": {
+  "card_section": "firmness"
+ },
+ "number:bryte_right_firmness": {
+  "card_section": "firmness"
+ },
  "number:cheerssleep_bass": {
   "card_section": "utility"
  },
  "number:cheerssleep_sonic_level": {
   "card_section": "massage"
+ },
+ "number:cnzxa_cycles": {
+  "card_section": "utility"
+ },
+ "number:cnzxa_intensity": {
+  "card_section": "massage"
+ },
+ "number:cnzxa_strength": {
+  "card_section": "utility"
  },
  "number:comfortbase_ore_intensity": {
   "card_section": "massage"
@@ -5897,6 +6241,15 @@
   "card_section": "motors",
   "card_role": "estimate",
   "card_motor": "head"
+ },
+ "number:heka_back": {
+  "card_section": "massage"
+ },
+ "number:heka_frequency": {
+  "card_section": "massage"
+ },
+ "number:heka_legs": {
+  "card_section": "massage"
  },
  "number:innova_control_aroma_pause_3": {
   "card_section": "utility"
@@ -6092,6 +6445,9 @@
   "card_section": "motors",
   "card_motor": "back"
  },
+ "number:mattress_left_flat_timer": {
+  "card_section": "utility"
+ },
  "number:maxprime_lamp_seconds": {
   "card_section": "lighting"
  },
@@ -6195,11 +6551,29 @@
  "number:mpe_right_waist_firmness": {
   "card_section": "utility"
  },
+ "number:myisense_left_firmness": {
+  "card_section": "firmness"
+ },
+ "number:myisense_left_firmness_shortcut": {
+  "card_section": "firmness"
+ },
+ "number:myisense_right_firmness": {
+  "card_section": "firmness"
+ },
+ "number:myisense_right_firmness_shortcut": {
+  "card_section": "firmness"
+ },
  "number:neomotion_split_left_massage_intensity": {
   "card_section": "massage"
  },
  "number:neomotion_split_right_massage_intensity": {
   "card_section": "massage"
+ },
+ "number:neuma_left_target": {
+  "card_section": "firmness"
+ },
+ "number:neuma_right_target": {
+  "card_section": "firmness"
  },
  "number:octo_light_duration": {
   "card_section": "hidden"
@@ -6301,6 +6675,90 @@
   "card_section": "motors",
   "card_motor": "right_back"
  },
+ "number:sensai_left_back_firmness": {
+  "card_section": "firmness"
+ },
+ "number:sensai_left_foot": {
+  "card_section": "utility"
+ },
+ "number:sensai_left_head": {
+  "card_section": "utility"
+ },
+ "number:sensai_left_hip_firmness": {
+  "card_section": "firmness"
+ },
+ "number:sensai_left_leg_firmness": {
+  "card_section": "firmness"
+ },
+ "number:sensai_left_pad_timer": {
+  "card_section": "climate"
+ },
+ "number:sensai_left_shoulder_firmness": {
+  "card_section": "firmness"
+ },
+ "number:sensai_left_spine_firmness": {
+  "card_section": "firmness"
+ },
+ "number:sensai_left_vibration_level": {
+  "card_section": "massage"
+ },
+ "number:sensai_left_waist_firmness": {
+  "card_section": "firmness"
+ },
+ "number:sensai_left_zone_1_temperature": {
+  "card_section": "climate"
+ },
+ "number:sensai_left_zone_1_timer": {
+  "card_section": "climate"
+ },
+ "number:sensai_left_zone_2_temperature": {
+  "card_section": "climate"
+ },
+ "number:sensai_left_zone_2_timer": {
+  "card_section": "climate"
+ },
+ "number:sensai_right_back_firmness": {
+  "card_section": "firmness"
+ },
+ "number:sensai_right_foot": {
+  "card_section": "utility"
+ },
+ "number:sensai_right_head": {
+  "card_section": "utility"
+ },
+ "number:sensai_right_hip_firmness": {
+  "card_section": "firmness"
+ },
+ "number:sensai_right_leg_firmness": {
+  "card_section": "firmness"
+ },
+ "number:sensai_right_pad_timer": {
+  "card_section": "climate"
+ },
+ "number:sensai_right_shoulder_firmness": {
+  "card_section": "firmness"
+ },
+ "number:sensai_right_spine_firmness": {
+  "card_section": "firmness"
+ },
+ "number:sensai_right_vibration_level": {
+  "card_section": "massage"
+ },
+ "number:sensai_right_waist_firmness": {
+  "card_section": "firmness"
+ },
+ "number:sensai_right_zone_1_temperature": {
+  "card_section": "climate"
+ },
+ "number:sensai_right_zone_1_timer": {
+  "card_section": "climate"
+ },
+ "number:sensai_right_zone_2_temperature": {
+  "card_section": "climate"
+ },
+ "number:sensai_right_zone_2_timer": {
+  "card_section": "climate"
+ },
  "number:shus_heat": {
   "card_section": "climate"
  },
@@ -6362,6 +6820,9 @@
  "number:sleepys_app_target_axis_2": {
   "card_section": "utility"
  },
+ "number:smart_air_level": {
+  "card_section": "firmness"
+ },
  "number:smart_base_fan_timer": {
   "card_section": "utility"
  },
@@ -6388,6 +6849,51 @@
  },
  "number:smartbed_wave": {
   "card_section": "massage"
+ },
+ "number:smartlife_combined_firmness": {
+  "card_section": "firmness"
+ },
+ "number:smartlife_combined_hip_firmness": {
+  "card_section": "firmness"
+ },
+ "number:smartlife_combined_leg_firmness": {
+  "card_section": "firmness"
+ },
+ "number:smartlife_combined_shoulder_firmness": {
+  "card_section": "firmness"
+ },
+ "number:smartlife_combined_waist_firmness": {
+  "card_section": "firmness"
+ },
+ "number:smartlife_left_firmness": {
+  "card_section": "firmness"
+ },
+ "number:smartlife_left_hip_firmness": {
+  "card_section": "firmness"
+ },
+ "number:smartlife_left_leg_firmness": {
+  "card_section": "firmness"
+ },
+ "number:smartlife_left_shoulder_firmness": {
+  "card_section": "firmness"
+ },
+ "number:smartlife_left_waist_firmness": {
+  "card_section": "firmness"
+ },
+ "number:smartlife_right_firmness": {
+  "card_section": "firmness"
+ },
+ "number:smartlife_right_hip_firmness": {
+  "card_section": "firmness"
+ },
+ "number:smartlife_right_leg_firmness": {
+  "card_section": "firmness"
+ },
+ "number:smartlife_right_shoulder_firmness": {
+  "card_section": "firmness"
+ },
+ "number:smartlife_right_waist_firmness": {
+  "card_section": "firmness"
  },
  "number:starcode_abm5_4_light_level": {
   "card_section": "lighting",
@@ -6493,6 +6999,9 @@
  "select:active_sleep_speed": {
   "card_section": "utility"
  },
+ "select:adaptiq_relaxation": {
+  "card_section": "massage"
+ },
  "select:adjustamattress_alarm_draft_type": {
   "card_section": "utility"
  },
@@ -6511,14 +7020,92 @@
  "select:ar_headboard_mood_delay": {
   "card_section": "lighting"
  },
+ "select:ativita_audio_side": {
+  "card_section": "audio"
+ },
+ "select:ativita_audio_timer": {
+  "card_section": "audio"
+ },
+ "select:ativita_color": {
+  "card_section": "lighting"
+ },
+ "select:ativita_heat_side": {
+  "card_section": "climate"
+ },
+ "select:ativita_heat_timer": {
+  "card_section": "climate"
+ },
+ "select:ativita_quantum_timer": {
+  "card_section": "utility"
+ },
+ "select:ativita_side": {
+  "card_section": "massage"
+ },
+ "select:auto_pilot_2_duration": {
+  "card_section": "utility"
+ },
+ "select:auto_pilot_2_firmness": {
+  "card_section": "firmness"
+ },
+ "select:auto_pilot_2_massage_program": {
+  "card_section": "massage"
+ },
+ "select:auto_pilot_2_program": {
+  "card_section": "massage"
+ },
+ "select:auto_pilot_2_side": {
+  "card_section": "utility"
+ },
  "select:bedsmart_side": {
   "card_section": "motors"
+ },
+ "select:bryte_left_offset": {
+  "card_section": "utility"
+ },
+ "select:bryte_right_offset": {
+  "card_section": "utility"
  },
  "select:cheers_smart_butler_foot_massage": {
   "card_section": "massage"
  },
  "select:cheers_smart_butler_head_massage": {
   "card_section": "massage"
+ },
+ "select:cnzxa_activity": {
+  "card_section": "utility"
+ },
+ "select:cnzxa_area": {
+  "card_section": "massage"
+ },
+ "select:cnzxa_automatic": {
+  "card_section": "utility"
+ },
+ "select:cnzxa_frequency": {
+  "card_section": "massage"
+ },
+ "select:cnzxa_heat": {
+  "card_section": "utility"
+ },
+ "select:cnzxa_left_timer": {
+  "card_section": "utility"
+ },
+ "select:cnzxa_partition": {
+  "card_section": "utility"
+ },
+ "select:cnzxa_right_timer": {
+  "card_section": "utility"
+ },
+ "select:cnzxa_sore_interval": {
+  "card_section": "utility"
+ },
+ "select:cnzxa_timer": {
+  "card_section": "utility"
+ },
+ "select:cnzxa_waist": {
+  "card_section": "utility"
+ },
+ "select:cnzxa_zone": {
+  "card_section": "utility"
  },
  "select:comfort_bed_side": {
   "card_section": "utility"
@@ -6657,6 +7244,9 @@
  },
  "select:heat_level": {
   "card_section": "climate"
+ },
+ "select:heka_waist": {
+  "card_section": "utility"
  },
  "select:hestia_hour": {
   "card_section": "utility"
@@ -6923,6 +7513,36 @@
  "select:ruf_richmat_sleep_mode": {
   "card_section": "utility"
  },
+ "select:sensai_left_air_mode": {
+  "card_section": "firmness"
+ },
+ "select:sensai_left_intensity": {
+  "card_section": "utility"
+ },
+ "select:sensai_left_knead": {
+  "card_section": "massage"
+ },
+ "select:sensai_left_pad_direction": {
+  "card_section": "climate"
+ },
+ "select:sensai_left_pad_mode": {
+  "card_section": "climate"
+ },
+ "select:sensai_right_air_mode": {
+  "card_section": "firmness"
+ },
+ "select:sensai_right_intensity": {
+  "card_section": "utility"
+ },
+ "select:sensai_right_knead": {
+  "card_section": "massage"
+ },
+ "select:sensai_right_pad_direction": {
+  "card_section": "climate"
+ },
+ "select:sensai_right_pad_mode": {
+  "card_section": "climate"
+ },
  "select:shus_mode": {
   "card_section": "utility"
  },
@@ -6980,6 +7600,12 @@
  "select:sleepys_app_massage_mode": {
   "card_section": "massage"
  },
+ "select:smart_air_side": {
+  "card_section": "utility"
+ },
+ "select:smart_air_zone": {
+  "card_section": "utility"
+ },
  "select:smart_comfort_seat": {
   "card_section": "utility"
  },
@@ -7008,6 +7634,24 @@
  "select:smartbed_sonic_timer": {
   "card_section": "massage",
   "card_role": "timer"
+ },
+ "select:smartlife_combined_minutes": {
+  "card_section": "utility"
+ },
+ "select:smartlife_combined_relief": {
+  "card_section": "utility"
+ },
+ "select:smartlife_left_minutes": {
+  "card_section": "utility"
+ },
+ "select:smartlife_left_relief": {
+  "card_section": "utility"
+ },
+ "select:smartlife_right_minutes": {
+  "card_section": "utility"
+ },
+ "select:smartlife_right_relief": {
+  "card_section": "utility"
  },
  "select:softide_335_massage_mode": {
   "card_section": "massage"
@@ -7098,6 +7742,42 @@
  "sensor:active_sleep_ventilation_remaining": {
   "card_section": "climate"
  },
+ "sensor:adaptiq_back_firmness": {
+  "card_section": "hidden"
+ },
+ "sensor:adaptiq_belly_firmness": {
+  "card_section": "hidden"
+ },
+ "sensor:adaptiq_current_1": {
+  "card_section": "firmness"
+ },
+ "sensor:adaptiq_current_2": {
+  "card_section": "firmness"
+ },
+ "sensor:adaptiq_current_3": {
+  "card_section": "firmness"
+ },
+ "sensor:adaptiq_current_4": {
+  "card_section": "firmness"
+ },
+ "sensor:adaptiq_current_5": {
+  "card_section": "firmness"
+ },
+ "sensor:adaptiq_firmware": {
+  "card_section": "hidden"
+ },
+ "sensor:adaptiq_progress": {
+  "card_section": "hidden"
+ },
+ "sensor:adaptiq_remaining": {
+  "card_section": "massage"
+ },
+ "sensor:adaptiq_side_firmness": {
+  "card_section": "hidden"
+ },
+ "sensor:adjustable_lite_massage_timer": {
+  "card_section": "hidden"
+ },
  "sensor:adjustamattress_foot_intensity": {
   "card_section": "massage"
  },
@@ -7126,6 +7806,48 @@
   "card_section": "hidden"
  },
  "sensor:agingplace_version": {
+  "card_section": "hidden"
+ },
+ "sensor:aireloom_adapt_pressure_1": {
+  "card_section": "hidden"
+ },
+ "sensor:aireloom_adapt_pressure_10": {
+  "card_section": "hidden"
+ },
+ "sensor:aireloom_adapt_pressure_11": {
+  "card_section": "hidden"
+ },
+ "sensor:aireloom_adapt_pressure_12": {
+  "card_section": "hidden"
+ },
+ "sensor:aireloom_adapt_pressure_2": {
+  "card_section": "hidden"
+ },
+ "sensor:aireloom_adapt_pressure_3": {
+  "card_section": "hidden"
+ },
+ "sensor:aireloom_adapt_pressure_4": {
+  "card_section": "hidden"
+ },
+ "sensor:aireloom_adapt_pressure_5": {
+  "card_section": "hidden"
+ },
+ "sensor:aireloom_adapt_pressure_6": {
+  "card_section": "hidden"
+ },
+ "sensor:aireloom_adapt_pressure_7": {
+  "card_section": "hidden"
+ },
+ "sensor:aireloom_adapt_pressure_8": {
+  "card_section": "hidden"
+ },
+ "sensor:aireloom_adapt_pressure_9": {
+  "card_section": "hidden"
+ },
+ "sensor:aireloom_adapt_session_left": {
+  "card_section": "hidden"
+ },
+ "sensor:aireloom_adapt_session_right": {
   "card_section": "hidden"
  },
  "sensor:amada_alarm_kind": {
@@ -7190,6 +7912,36 @@
  },
  "sensor:ar_headboard_status": {
   "card_section": "lighting"
+ },
+ "sensor:ativita_alarm_time": {
+  "card_section": "hidden"
+ },
+ "sensor:ativita_color": {
+  "card_section": "hidden"
+ },
+ "sensor:ativita_left_movement": {
+  "card_section": "hidden"
+ },
+ "sensor:ativita_light_timer": {
+  "card_section": "hidden"
+ },
+ "sensor:ativita_movement": {
+  "card_section": "hidden"
+ },
+ "sensor:ativita_routine": {
+  "card_section": "hidden"
+ },
+ "sensor:auto_pilot_2_progress": {
+  "card_section": "hidden"
+ },
+ "sensor:avanti_alarm_time": {
+  "card_section": "hidden"
+ },
+ "sensor:avocado_check": {
+  "card_section": "hidden"
+ },
+ "sensor:avocado_clock": {
+  "card_section": "hidden"
  },
  "sensor:back_angle": {
   "card_section": "motors",
@@ -7276,6 +8028,93 @@
  "sensor:breathing_rate_right": {
   "card_section": "utility"
  },
+ "sensor:bryte_left_adjustment": {
+  "card_section": "hidden"
+ },
+ "sensor:bryte_left_climate_mode": {
+  "card_section": "hidden"
+ },
+ "sensor:bryte_left_motion": {
+  "card_section": "hidden"
+ },
+ "sensor:bryte_left_occupancy": {
+  "card_section": "hidden"
+ },
+ "sensor:bryte_left_pressure_1": {
+  "card_section": "hidden"
+ },
+ "sensor:bryte_left_pressure_2": {
+  "card_section": "hidden"
+ },
+ "sensor:bryte_left_pressure_3": {
+  "card_section": "hidden"
+ },
+ "sensor:bryte_left_pressure_4": {
+  "card_section": "hidden"
+ },
+ "sensor:bryte_left_pressure_5": {
+  "card_section": "hidden"
+ },
+ "sensor:bryte_left_pressure_6": {
+  "card_section": "hidden"
+ },
+ "sensor:bryte_left_pressure_7": {
+  "card_section": "hidden"
+ },
+ "sensor:bryte_left_pressure_8": {
+  "card_section": "hidden"
+ },
+ "sensor:bryte_left_remaining": {
+  "card_section": "hidden"
+ },
+ "sensor:bryte_package": {
+  "card_section": "hidden"
+ },
+ "sensor:bryte_reachable": {
+  "card_section": "hidden"
+ },
+ "sensor:bryte_recovery": {
+  "card_section": "hidden"
+ },
+ "sensor:bryte_right_adjustment": {
+  "card_section": "hidden"
+ },
+ "sensor:bryte_right_climate_mode": {
+  "card_section": "hidden"
+ },
+ "sensor:bryte_right_motion": {
+  "card_section": "hidden"
+ },
+ "sensor:bryte_right_occupancy": {
+  "card_section": "hidden"
+ },
+ "sensor:bryte_right_pressure_1": {
+  "card_section": "hidden"
+ },
+ "sensor:bryte_right_pressure_2": {
+  "card_section": "hidden"
+ },
+ "sensor:bryte_right_pressure_3": {
+  "card_section": "hidden"
+ },
+ "sensor:bryte_right_pressure_4": {
+  "card_section": "hidden"
+ },
+ "sensor:bryte_right_pressure_5": {
+  "card_section": "hidden"
+ },
+ "sensor:bryte_right_pressure_6": {
+  "card_section": "hidden"
+ },
+ "sensor:bryte_right_pressure_7": {
+  "card_section": "hidden"
+ },
+ "sensor:bryte_right_pressure_8": {
+  "card_section": "hidden"
+ },
+ "sensor:bryte_right_remaining": {
+  "card_section": "hidden"
+ },
  "sensor:calma_alarm_time": {
   "card_section": "hidden"
  },
@@ -7307,6 +8146,15 @@
   "card_section": "hidden"
  },
  "sensor:cheerssleep_right_snore_power": {
+  "card_section": "hidden"
+ },
+ "sensor:cnzxa_sleep_report": {
+  "card_section": "hidden"
+ },
+ "sensor:cnzxa_status": {
+  "card_section": "hidden"
+ },
+ "sensor:cnzxa_wake": {
   "card_section": "hidden"
  },
  "sensor:comfy_lock_status": {
@@ -7663,7 +8511,40 @@
  "sensor:heart_rate_right": {
   "card_section": "utility"
  },
+ "sensor:heka_activation": {
+  "card_section": "hidden"
+ },
+ "sensor:heka_version": {
+  "card_section": "hidden"
+ },
  "sensor:hjbed_status": {
+  "card_section": "hidden"
+ },
+ "sensor:homelink_apnea_count": {
+  "card_section": "hidden"
+ },
+ "sensor:homelink_auto_drive": {
+  "card_section": "hidden"
+ },
+ "sensor:homelink_body_move": {
+  "card_section": "hidden"
+ },
+ "sensor:homelink_error": {
+  "card_section": "hidden"
+ },
+ "sensor:homelink_on_bed": {
+  "card_section": "hidden"
+ },
+ "sensor:homelink_ota_version": {
+  "card_section": "hidden"
+ },
+ "sensor:homelink_sleep_depth": {
+  "card_section": "hidden"
+ },
+ "sensor:homelink_sleep_state": {
+  "card_section": "hidden"
+ },
+ "sensor:homelink_weight": {
   "card_section": "hidden"
  },
  "sensor:hugel_head_massage_intensity": {
@@ -7930,6 +8811,36 @@
  "sensor:massage_timer_mode": {
   "card_section": "hidden"
  },
+ "sensor:mattress_left_1_schedule": {
+  "card_section": "hidden"
+ },
+ "sensor:mattress_left_2_schedule": {
+  "card_section": "hidden"
+ },
+ "sensor:mattress_left_air_remaining": {
+  "card_section": "hidden"
+ },
+ "sensor:mattress_left_flat_remaining": {
+  "card_section": "hidden"
+ },
+ "sensor:mattress_quality": {
+  "card_section": "hidden"
+ },
+ "sensor:mattress_restore_result": {
+  "card_section": "hidden"
+ },
+ "sensor:mattress_right_1_schedule": {
+  "card_section": "hidden"
+ },
+ "sensor:mattress_right_2_schedule": {
+  "card_section": "hidden"
+ },
+ "sensor:mattress_right_air_remaining": {
+  "card_section": "hidden"
+ },
+ "sensor:mattress_update": {
+  "card_section": "hidden"
+ },
  "sensor:mattresspoint_alarm_time": {
   "card_section": "utility"
  },
@@ -8044,6 +8955,15 @@
  "sensor:mpe_right_adaptive_countdown": {
   "card_section": "hidden"
  },
+ "sensor:myisense_foot_level": {
+  "card_section": "massage"
+ },
+ "sensor:myisense_head_level": {
+  "card_section": "massage"
+ },
+ "sensor:myisense_remaining": {
+  "card_section": "massage"
+ },
  "sensor:n32_alarm_1": {
   "card_section": "utility"
  },
@@ -8073,6 +8993,24 @@
  },
  "sensor:nerum_wave": {
   "card_section": "hidden"
+ },
+ "sensor:neuma_left_adjustment": {
+  "card_section": "firmness"
+ },
+ "sensor:neuma_left_favorite": {
+  "card_section": "firmness"
+ },
+ "sensor:neuma_left_pressure": {
+  "card_section": "firmness"
+ },
+ "sensor:neuma_right_adjustment": {
+  "card_section": "firmness"
+ },
+ "sensor:neuma_right_favorite": {
+  "card_section": "firmness"
+ },
+ "sensor:neuma_right_pressure": {
+  "card_section": "firmness"
  },
  "sensor:nordic_ergo_alarm_confirmation": {
   "card_section": "hidden"
@@ -8281,6 +9219,81 @@
  "sensor:self_check_status": {
   "card_section": "hidden"
  },
+ "sensor:sensai_bluetooth": {
+  "card_section": "hidden"
+ },
+ "sensor:sensai_firmware": {
+  "card_section": "hidden"
+ },
+ "sensor:sensai_left_alarm_1": {
+  "card_section": "hidden"
+ },
+ "sensor:sensai_left_alarm_2": {
+  "card_section": "hidden"
+ },
+ "sensor:sensai_left_alarm_3": {
+  "card_section": "hidden"
+ },
+ "sensor:sensai_left_back_pressure": {
+  "card_section": "hidden"
+ },
+ "sensor:sensai_left_hip_pressure": {
+  "card_section": "hidden"
+ },
+ "sensor:sensai_left_leg_pressure": {
+  "card_section": "hidden"
+ },
+ "sensor:sensai_left_preset": {
+  "card_section": "hidden"
+ },
+ "sensor:sensai_left_shoulder_pressure": {
+  "card_section": "hidden"
+ },
+ "sensor:sensai_left_sleep_window": {
+  "card_section": "hidden"
+ },
+ "sensor:sensai_left_spine_pressure": {
+  "card_section": "hidden"
+ },
+ "sensor:sensai_left_waist_pressure": {
+  "card_section": "hidden"
+ },
+ "sensor:sensai_motor_count": {
+  "card_section": "hidden"
+ },
+ "sensor:sensai_right_alarm_1": {
+  "card_section": "hidden"
+ },
+ "sensor:sensai_right_alarm_2": {
+  "card_section": "hidden"
+ },
+ "sensor:sensai_right_alarm_3": {
+  "card_section": "hidden"
+ },
+ "sensor:sensai_right_back_pressure": {
+  "card_section": "hidden"
+ },
+ "sensor:sensai_right_hip_pressure": {
+  "card_section": "hidden"
+ },
+ "sensor:sensai_right_leg_pressure": {
+  "card_section": "hidden"
+ },
+ "sensor:sensai_right_preset": {
+  "card_section": "hidden"
+ },
+ "sensor:sensai_right_shoulder_pressure": {
+  "card_section": "hidden"
+ },
+ "sensor:sensai_right_sleep_window": {
+  "card_section": "hidden"
+ },
+ "sensor:sensai_right_spine_pressure": {
+  "card_section": "hidden"
+ },
+ "sensor:sensai_right_waist_pressure": {
+  "card_section": "hidden"
+ },
  "sensor:shuda_alarm_1": {
   "card_section": "utility"
  },
@@ -8391,6 +9404,15 @@
  "sensor:sleepys_app_position_axis_2": {
   "card_section": "utility"
  },
+ "sensor:smart_air_activity": {
+  "card_section": "firmness"
+ },
+ "sensor:smart_air_memory": {
+  "card_section": "firmness"
+ },
+ "sensor:smart_air_pressure": {
+  "card_section": "firmness"
+ },
  "sensor:smart_comfort_model": {
   "card_section": "hidden"
  },
@@ -8466,6 +9488,96 @@
  "sensor:smartbed_alarm_time": {
   "card_section": "hidden"
  },
+ "sensor:smartlife_alarm_count": {
+  "card_section": "hidden"
+ },
+ "sensor:smartlife_combined_firmness_memory": {
+  "card_section": "hidden"
+ },
+ "sensor:smartlife_combined_hip_firmness_memory": {
+  "card_section": "hidden"
+ },
+ "sensor:smartlife_combined_leg_firmness_memory": {
+  "card_section": "hidden"
+ },
+ "sensor:smartlife_combined_relaxation": {
+  "card_section": "hidden"
+ },
+ "sensor:smartlife_combined_shoulder_firmness_memory": {
+  "card_section": "hidden"
+ },
+ "sensor:smartlife_combined_waist_firmness_memory": {
+  "card_section": "hidden"
+ },
+ "sensor:smartlife_firmware": {
+  "card_section": "hidden"
+ },
+ "sensor:smartlife_left_check_time": {
+  "card_section": "hidden"
+ },
+ "sensor:smartlife_left_firmness_memory": {
+  "card_section": "hidden"
+ },
+ "sensor:smartlife_left_hip_firmness_memory": {
+  "card_section": "hidden"
+ },
+ "sensor:smartlife_left_hip_pressure": {
+  "card_section": "hidden"
+ },
+ "sensor:smartlife_left_leg_firmness_memory": {
+  "card_section": "hidden"
+ },
+ "sensor:smartlife_left_leg_pressure": {
+  "card_section": "hidden"
+ },
+ "sensor:smartlife_left_relaxation": {
+  "card_section": "hidden"
+ },
+ "sensor:smartlife_left_shoulder_firmness_memory": {
+  "card_section": "hidden"
+ },
+ "sensor:smartlife_left_shoulder_pressure": {
+  "card_section": "hidden"
+ },
+ "sensor:smartlife_left_waist_firmness_memory": {
+  "card_section": "hidden"
+ },
+ "sensor:smartlife_left_waist_pressure": {
+  "card_section": "hidden"
+ },
+ "sensor:smartlife_right_check_time": {
+  "card_section": "hidden"
+ },
+ "sensor:smartlife_right_firmness_memory": {
+  "card_section": "hidden"
+ },
+ "sensor:smartlife_right_hip_firmness_memory": {
+  "card_section": "hidden"
+ },
+ "sensor:smartlife_right_hip_pressure": {
+  "card_section": "hidden"
+ },
+ "sensor:smartlife_right_leg_firmness_memory": {
+  "card_section": "hidden"
+ },
+ "sensor:smartlife_right_leg_pressure": {
+  "card_section": "hidden"
+ },
+ "sensor:smartlife_right_relaxation": {
+  "card_section": "hidden"
+ },
+ "sensor:smartlife_right_shoulder_firmness_memory": {
+  "card_section": "hidden"
+ },
+ "sensor:smartlife_right_shoulder_pressure": {
+  "card_section": "hidden"
+ },
+ "sensor:smartlife_right_waist_firmness_memory": {
+  "card_section": "hidden"
+ },
+ "sensor:smartlife_right_waist_pressure": {
+  "card_section": "hidden"
+ },
  "sensor:softide_movement": {
   "card_section": "utility"
  },
@@ -8475,6 +9587,39 @@
  "sensor:softide_timer": {
   "card_section": "massage",
   "card_role": "timer"
+ },
+ "sensor:solaire_active_side": {
+  "card_section": "hidden"
+ },
+ "sensor:solaire_maximum": {
+  "card_section": "hidden"
+ },
+ "sensor:solaire_side_1_memory_1": {
+  "card_section": "firmness"
+ },
+ "sensor:solaire_side_1_memory_2": {
+  "card_section": "firmness"
+ },
+ "sensor:solaire_side_1_pressure": {
+  "card_section": "firmness"
+ },
+ "sensor:solaire_side_2_memory_1": {
+  "card_section": "firmness"
+ },
+ "sensor:solaire_side_2_memory_2": {
+  "card_section": "firmness"
+ },
+ "sensor:solaire_side_2_pressure": {
+  "card_section": "firmness"
+ },
+ "sensor:solaire_single_memory_1": {
+  "card_section": "firmness"
+ },
+ "sensor:solaire_single_memory_2": {
+  "card_section": "firmness"
+ },
+ "sensor:solaire_single_pressure": {
+  "card_section": "firmness"
  },
  "sensor:somos_timer": {
   "card_section": "massage",
@@ -8761,6 +9906,9 @@
  "sensor:vibradorm_app_xmc_status": {
   "card_section": "hidden"
  },
+ "sensor:vibrasonic_firmware_version": {
+  "card_section": "hidden"
+ },
  "sensor:vivasleep_alarm_strength": {
   "card_section": "hidden"
  },
@@ -8788,6 +9936,12 @@
  "sensor:vmatbasic_temperature": {
   "card_section": "hidden"
  },
+ "sensor:xpbase_alarm_confirmation": {
+  "card_section": "hidden"
+ },
+ "sensor:xpbase_strip_color": {
+  "card_section": "hidden"
+ },
  "sensor:yamada_alarm_1": {
   "card_section": "utility"
  },
@@ -8808,6 +9962,9 @@
  },
  "switch:active_sleep_ventilation": {
   "card_section": "climate"
+ },
+ "switch:adaptiq_detection": {
+  "card_section": "firmness"
  },
  "switch:adjustamattress_alarm": {
   "card_section": "utility"
@@ -8845,7 +10002,106 @@
  "switch:ar_headboard_repeat": {
   "card_section": "lighting"
  },
+ "switch:ativita_alarm": {
+  "card_section": "utility"
+ },
+ "switch:ativita_alarm_friday": {
+  "card_section": "utility"
+ },
+ "switch:ativita_alarm_monday": {
+  "card_section": "utility"
+ },
+ "switch:ativita_alarm_saturday": {
+  "card_section": "utility"
+ },
+ "switch:ativita_alarm_sunday": {
+  "card_section": "utility"
+ },
+ "switch:ativita_alarm_thursday": {
+  "card_section": "utility"
+ },
+ "switch:ativita_alarm_tuesday": {
+  "card_section": "utility"
+ },
+ "switch:ativita_alarm_wednesday": {
+  "card_section": "utility"
+ },
+ "switch:ativita_audio_calves": {
+  "card_section": "audio"
+ },
+ "switch:ativita_audio_lumbar": {
+  "card_section": "audio"
+ },
+ "switch:ativita_audio_neck": {
+  "card_section": "audio"
+ },
+ "switch:ativita_audio_point_1": {
+  "card_section": "audio"
+ },
+ "switch:ativita_audio_point_2": {
+  "card_section": "audio"
+ },
+ "switch:ativita_audio_point_3": {
+  "card_section": "audio"
+ },
+ "switch:ativita_audio_point_4": {
+  "card_section": "audio"
+ },
+ "switch:ativita_audio_thighs": {
+  "card_section": "audio"
+ },
+ "switch:ativita_audiovibe": {
+  "card_section": "audio"
+ },
+ "switch:ativita_automatic": {
+  "card_section": "massage"
+ },
+ "switch:ativita_calves": {
+  "card_section": "massage"
+ },
+ "switch:ativita_heat": {
+  "card_section": "climate"
+ },
+ "switch:ativita_lumbar": {
+  "card_section": "massage"
+ },
+ "switch:ativita_massage": {
+  "card_section": "massage"
+ },
+ "switch:ativita_neck": {
+  "card_section": "massage"
+ },
+ "switch:ativita_point_1": {
+  "card_section": "massage"
+ },
+ "switch:ativita_point_2": {
+  "card_section": "massage"
+ },
+ "switch:ativita_point_3": {
+  "card_section": "massage"
+ },
+ "switch:ativita_point_4": {
+  "card_section": "massage"
+ },
+ "switch:ativita_quantica": {
+  "card_section": "utility"
+ },
+ "switch:ativita_thighs": {
+  "card_section": "massage"
+ },
+ "switch:auto_pilot_2_heater": {
+  "card_section": "utility"
+ },
+ "switch:auto_pilot_2_massage": {
+  "card_section": "massage"
+ },
+ "switch:auto_pilot_2_vibration": {
+  "card_section": "massage"
+ },
  "switch:automatic_light": {
+  "card_section": "utility"
+ },
+ "switch:avocado_detection": {
   "card_section": "utility"
  },
  "switch:awmotion_zen_mode": {
@@ -8857,8 +10113,26 @@
  "switch:bedtech_usb_music": {
   "card_section": "audio"
  },
+ "switch:bryte_left_wake": {
+  "card_section": "utility"
+ },
+ "switch:bryte_right_wake": {
+  "card_section": "utility"
+ },
  "switch:casper_music_bluetooth": {
   "card_section": "audio"
+ },
+ "switch:cnzxa_automatic_air": {
+  "card_section": "utility"
+ },
+ "switch:cnzxa_get_up": {
+  "card_section": "utility"
+ },
+ "switch:cnzxa_realtime": {
+  "card_section": "utility"
+ },
+ "switch:cnzxa_snore": {
+  "card_section": "utility"
  },
  "switch:comfortfurniture_massage": {
   "card_section": "massage"
@@ -8940,6 +10214,15 @@
  },
  "switch:harlequin_massage": {
   "card_section": "massage"
+ },
+ "switch:heka_side_1": {
+  "card_section": "utility"
+ },
+ "switch:heka_side_2": {
+  "card_section": "utility"
+ },
+ "switch:heka_work": {
+  "card_section": "utility"
  },
  "switch:hestia_alarm": {
   "card_section": "utility"
@@ -9125,6 +10408,48 @@
  "switch:sealy_massage": {
   "card_section": "massage"
  },
+ "switch:sensai_left_alarm_1": {
+  "card_section": "utility"
+ },
+ "switch:sensai_left_alarm_2": {
+  "card_section": "utility"
+ },
+ "switch:sensai_left_alarm_3": {
+  "card_section": "utility"
+ },
+ "switch:sensai_left_anti_snore": {
+  "card_section": "firmness"
+ },
+ "switch:sensai_left_auto": {
+  "card_section": "firmness"
+ },
+ "switch:sensai_left_calm": {
+  "card_section": "massage"
+ },
+ "switch:sensai_left_vibration": {
+  "card_section": "massage"
+ },
+ "switch:sensai_right_alarm_1": {
+  "card_section": "utility"
+ },
+ "switch:sensai_right_alarm_2": {
+  "card_section": "utility"
+ },
+ "switch:sensai_right_alarm_3": {
+  "card_section": "utility"
+ },
+ "switch:sensai_right_anti_snore": {
+  "card_section": "firmness"
+ },
+ "switch:sensai_right_auto": {
+  "card_section": "firmness"
+ },
+ "switch:sensai_right_calm": {
+  "card_section": "massage"
+ },
+ "switch:sensai_right_vibration": {
+  "card_section": "massage"
+ },
  "switch:shus_left_traction": {
   "card_section": "utility"
  },
@@ -9190,6 +10515,33 @@
  },
  "switch:smartbed_sonic_usb": {
   "card_section": "audio"
+ },
+ "switch:smartlife_combined_relaxation": {
+  "card_section": "utility"
+ },
+ "switch:smartlife_fast": {
+  "card_section": "utility"
+ },
+ "switch:smartlife_left_check": {
+  "card_section": "utility"
+ },
+ "switch:smartlife_left_relaxation": {
+  "card_section": "utility"
+ },
+ "switch:smartlife_left_relief": {
+  "card_section": "utility"
+ },
+ "switch:smartlife_right_check": {
+  "card_section": "utility"
+ },
+ "switch:smartlife_right_relaxation": {
+  "card_section": "utility"
+ },
+ "switch:smartlife_right_relief": {
+  "card_section": "utility"
+ },
+ "switch:solaire_auto_fill": {
+  "card_section": "utility"
  },
  "switch:stareep_back_massage": {
   "card_section": "massage"

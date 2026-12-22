@@ -386,11 +386,14 @@ class AdjustableBedControllerSwitch(AdjustableBedEntity, SwitchEntity):
         with self._side_scope():
             return self._spec.available_fn(controller)
 
+    def _current_spec(self) -> ControllerSwitchSpec | None:
+        controller = self._coordinator.capability_controller
+        specs = controller.controller_switch_specs if controller is not None else ()
+        return next((spec for spec in specs if spec.key == self._spec.key), None)
+
     async def _async_set(self, on: bool) -> None:
         if not on and self._spec.local_off_fn is not None:
-            controller = self._coordinator.capability_controller
-            specs = controller.controller_switch_specs if controller is not None else ()
-            live = next((spec for spec in specs if spec.key == self._spec.key), None)
+            live = self._current_spec()
             if live is None or live.local_off_fn is None:
                 raise invalid("option_unavailable")
             live.local_off_fn()
@@ -398,15 +401,19 @@ class AdjustableBedControllerSwitch(AdjustableBedEntity, SwitchEntity):
             return
         if self._spec.local_set_fn is not None:
             # No frame is sent, so do not take the bed's single BLE link.
-            controller = self._coordinator.capability_controller
-            specs = controller.controller_switch_specs if controller is not None else ()
-            live = next((spec for spec in specs if spec.key == self._spec.key), None)
+            live = self._current_spec()
             if live is None or live.local_set_fn is None:
                 raise invalid("option_unavailable")
             live.local_set_fn(on)
             return
 
         offs = self._local_offs
+        captured = None
+        if self._spec.capture_set_fn:
+            with self._side_scope():
+                captured = self._current_spec()
+            if captured is None:
+                raise invalid("option_unavailable")
 
         async def apply(ctrl: BedController) -> None:
             if on and offs != self._local_offs:
@@ -425,12 +432,12 @@ class AdjustableBedControllerSwitch(AdjustableBedEntity, SwitchEntity):
                     self.async_write_ha_state()
 
             with delivered(show):
-                await live.set_fn(ctrl, on)
+                await (captured or live).set_fn(ctrl, on)
 
         admission = self._spec.command_admission
         with admission() if admission is not None else nullcontext():
             await self._coordinator.async_execute_controller_command(
-                apply, cancel_running=self._spec.cancel_running
+                apply, cancel_running=self._spec.cancel_running, resource=self._spec.scheduler_resource
             )
 
     async def async_turn_on(self, **kwargs: Any) -> None:

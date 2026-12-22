@@ -156,6 +156,10 @@ class _FactoryCoordinator(SimpleNamespace):
 
 def _protocol_variant_for_bed_type(bed_type: str) -> str | None:
     """Return a deterministic protocol variant for factory-completeness tests."""
+    if bed_type == "air_pedic":
+        return "anm"
+    if bed_type == "myisense":
+        return "queen"
     if bed_type == "intellibed":
         return "old"
     if bed_type == "meisemobell":
@@ -178,12 +182,16 @@ def _protocol_variant_for_bed_type(bed_type: str) -> str | None:
         return "ABF03"
     if bed_type == "mattresspoint":
         return "BOX2422"
+    if bed_type == const.BED_TYPE_HEKA:
+        return "l3"
     if bed_type == const.BED_TYPE_BANVILLE:
         return "p1_2"
     if bed_type == const.BED_TYPE_MINAMOTO:
         return "p1"
     if bed_type == "dreamsense":
         return "blue"
+    if bed_type == const.BED_TYPE_XPBASE:
+        return "FNRM"
     if bed_type == const.BED_TYPE_NORDIC_ERGO:
         return "AFEG200"
     if bed_type == "saatva":
@@ -198,6 +206,8 @@ def _protocol_variant_for_bed_type(bed_type: str) -> str | None:
         return "Y6RM"
     if bed_type == const.BED_TYPE_CASPER_BASE:
         return "casperpro"
+    if bed_type == const.BED_TYPE_AVOCADO_2:
+        return "P4RN"
     if bed_type == const.BED_TYPE_PURELY_SLEEP:
         return "JLRN"
     if bed_type == const.BED_TYPE_JEROME_ADJUSTABLE_BASE:
@@ -329,6 +339,8 @@ async def _create_controller_for_bed_type(
         coordinator.entry.data[const.CONF_OKIN_GATEWAY_RECEIVER] = receiver_confirmation(
             bed_type, variant, coordinator.address,
         )
+    if bed_type == const.BED_TYPE_HEKA:
+        return await create_controller(coordinator, bed_type, variant or "l3", client=None)
     if bed_type == const.BED_TYPE_BANVILLE:
         return await create_controller(coordinator, bed_type, variant or "p1_2", client=None)
     if bed_type == const.BED_TYPE_LP_COMFORT:
@@ -350,6 +362,8 @@ async def _create_controller_for_bed_type(
     if bed_type == const.BED_TYPE_DEWERT_SMART_REMOTE:
         coordinator.entry.data[const.CONF_DEWERT_SMART_REMOTE_RECEIVER] = coordinator.address
         variant = variant or "bed 4mot 10 buttons"
+    if bed_type == const.BED_TYPE_AVANTI_MOTION and variant in (None, VARIANT_AUTO):
+        variant = "livwell"
     if bed_type == const.BED_TYPE_NEOMOTION and variant in (None, VARIANT_AUTO):
         variant = "standard_2"
     if bed_type == const.BED_TYPE_DUROFLEX_WAVE and variant in (None, VARIANT_AUTO):
@@ -376,8 +390,26 @@ async def _create_controller_for_bed_type(
         from custom_components.adjustable_bed.profiles import ergosportive as ergosportive_app
         coordinator.entry.data.update({const.CONF_PROTOCOL_VARIANT: variant or "remote", const.CONF_PRODUCT_TYPE: "old_dsp_normal", "ergosportive_controls": list(ergosportive_app.CONTROLS)})
 
+    if bed_type == const.BED_TYPE_SMARTLIFE:
+        from custom_components.adjustable_bed.profiles import smartlife
+
+        profile = smartlife.MOBILE.get((variant or "auto", False), smartlife.COW)
+        coordinator.entry.data[const.CONF_PRODUCT_TYPE] = profile.key
+    if bed_type == const.BED_TYPE_AUTO_PILOT_2:
+        coordinator.entry.data.update({const.CONF_PRODUCT_TYPE: "WTC-X3", const.CONF_AUTO_PILOT_LAYOUT: "shared"})
+    if bed_type == const.BED_TYPE_AIRELOOM_ADAPT:
+        coordinator.entry.data[const.CONF_PRODUCT_TYPE] = "4"
+    if bed_type == const.BED_TYPE_CNZXA:
+        coordinator.entry.data.update({const.CONF_PRODUCT_TYPE: "zxaa", const.CONF_BLE_DEVICE_NAME: "ZXAA"})
+        return await create_controller(coordinator, bed_type, variant, client, device_name="ZXAA")
     if bed_type == const.BED_TYPE_INTEX:
         coordinator.entry.data.update({const.CONF_PRODUCT_TYPE: "AIRBED-10", const.CONF_BLE_DEVICE_NAME: "AIRBED-10"})
+    if bed_type == const.BED_TYPE_SAATVA_SOLAIRE:
+        coordinator.entry.data[const.CONF_PRODUCT_TYPE] = "dual_queen"
+        return await create_controller(coordinator, bed_type, variant, client, device_name="FAP1")
+    if bed_type == const.BED_TYPE_SMART_AIR_BED:
+        coordinator.entry.data[const.CONF_PRODUCT_TYPE] = "2816"
+        return await create_controller(coordinator, bed_type, variant, client, device_name="2816-123")
     if bed_type == const.BED_TYPE_SMART_ZONE_BED:
         coordinator.entry.data[const.CONF_PRODUCT_TYPE] = "6ZONE"
         return await create_controller(coordinator, bed_type, variant, client, device_name="6ZONE-123")
@@ -414,6 +446,12 @@ async def _create_controller_for_bed_type(
     if bed_type == const.BED_TYPE_LINX:
         coordinator.entry.data.update({const.CONF_PRODUCT_TYPE: "quest", const.CONF_PROTOCOL_VARIANT: "a00a", const.CONF_BLE_DEVICE_NAME: "KSWF07D00000000"})
         return await create_controller(coordinator, bed_type, variant or "a00a", client)
+    if bed_type == const.BED_TYPE_AI_MATTRESS:
+        coordinator.entry.data[const.CONF_BLE_DEVICE_NAME] = "H126-012"
+        return await create_controller(coordinator, bed_type, None, client, device_name="H126-012", advertisement_local_name="H126-012")
+    if bed_type == const.BED_TYPE_SENSAI:
+        coordinator.entry.data[const.CONF_BLE_DEVICE_NAME] = "H126-012"
+        return await create_controller(coordinator, bed_type, None, client, device_name="H126-012")
     if bed_type == const.BED_TYPE_LUNA:
         return await create_controller(coordinator, bed_type, variant or "okin", client)
     if bed_type == const.BED_TYPE_SYMPHONY_SLEEP:
@@ -435,6 +473,8 @@ async def _create_controller_for_bed_type(
     if bed_type in ("sleep_evolution", "wsilver_legacy"):
         coordinator.entry.data.update({const.CONF_BED_TYPE: bed_type, const.CONF_PROTOCOL_VARIANT: variant or "A1"})
         variant = variant or "A1"
+    if bed_type == const.BED_TYPE_GMCONTROL:
+        variant = variant or "A7RM"
     if bed_type == const.BED_TYPE_ZERO_G:
         variant = variant or "V1"
         coordinator.entry.data[const.CONF_PROTOCOL_VARIANT] = variant
@@ -472,6 +512,13 @@ async def _create_controller_for_bed_type(
 
     if bed_type == "sealy_posturematic":
         coordinator.entry.data[const.CONF_PRODUCT_TYPE] = "0"
+
+    if bed_type == const.BED_TYPE_GMMOTORS_302:
+        variant = variant or "B8TT"
+        coordinator.entry.data[const.CONF_PROTOCOL_VARIANT] = variant
+        # The entity sweep reuses this receiver with each resolved remote.
+        coordinator.entry.data[const.CONF_BLE_DEVICE_NAME] = "QRRM"
+        return await create_controller(coordinator, bed_type, variant, client, device_name="QRRM")
 
     if bed_type == const.BED_TYPE_ENSO2:
         variant = variant or "E3RM"

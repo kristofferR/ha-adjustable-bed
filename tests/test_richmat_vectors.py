@@ -606,3 +606,92 @@ def test_super_colchones_complete_frozen_wire_corpus():
             single=args["mode"] == "raw",
         )
         assert actual == bytes.fromhex(row["expected_bytes"]), row["id"]
+
+
+def test_gmmotors_302_frozen_frames() -> None:
+    """The first glyph and the two hex slices are independent operands."""
+    from custom_components.adjustable_bed.profiles import gmmotors_302 as app
+
+    vectors = json.loads((Path(__file__).parent / "fixtures/gmmotors_302.json").read_text())
+    for token, cases in vectors["tokens"].items():
+        if "P1" in cases:
+            assert app.frame(token, raw=True).hex() == cases["P1"]
+        if "P2" in cases:
+            assert app.frame(token, raw=False).hex() == cases["P2"]
+    assert app.ALARM_QUERY.hex() == "6e08010178"
+    assert app.ALARM_ACTIONS.keys() == vectors["alarms"].keys()
+    for model, rows in vectors["alarms"].items():
+        for _now, _target, wake, massage, minutes, first, second in rows:
+            actions = app.V4RM_WITH_MASSAGE if massage else app.ALARM_ACTIONS[model]
+            assert [f.hex() for f in codec.countdown(minutes, actions[wake])] == [first, second]
+    assert app.READY.hex() == "6e02010071"
+    assert app.RECOVER.hex() == "6e03010072"
+    assert app.CLEAR[0].hex() == "6e05000073"
+    assert app.CLEAR[1].hex() == "6e06000074"
+    assert codec.frame(codec.BED, 5, 0x77, 0).hex() == "6e057700ea"
+    assert codec.frame(codec.BED, 6, 0x12, 0x34).hex() == "6e061234ba"
+
+
+def test_avocado_plus_vectors() -> None:
+    """All 52 cases on each encoding, including repeated gestures and switch variants."""
+    from datetime import datetime
+
+    vectors = json.loads((Path(__file__).parent / "fixtures/avocado_plus.json").read_text())
+    for key, roles in vectors["routes"].items():
+        route = codec.TRANSPORTS[key]
+        assert [route.service_uuid, route.write_uuid, route.notify_uuid] == roles
+    assert len(vectors["commands"]) == 52
+    for action, row, nordic, framed in vectors["commands"]:
+        for single, literal in ((True, nordic), (False, framed)):
+            match row["kind"]:
+                case "function":
+                    frame = codec.function(
+                        row["opcode"], row["side"], single=single, action="deviceFunctionItem" + action
+                    )
+                case "sync":
+                    frame = codec.calendar(datetime(*row["local"]), build=codec.record_20_len)
+                case "list":
+                    frame = codec.record_20_len(5, 1, 0, (0,))
+                case "delete":
+                    frame = codec.record_20_len(5, 2, 1, (row["slot"],))
+                case "save":
+                    mask = int(row["enabled"]) | sum(0x80 >> d for d in row["days"])
+                    mode = 0 if row["type"] == 1 else row["mode"]
+                    frame = codec.record_20_len(
+                        5, 1, 1,
+                        (row["slot"], row["type"], row["hour"], row["minute"], mode, mask, *row["tail"]),
+                    )
+                case _:
+                    pytest.fail(action)
+            assert frame.hex() == literal, (action, row, single)
+
+
+def test_avocado_2_vectors() -> None:
+    """All 80 examples on each transport, including framed Nordic schedules."""
+    from datetime import datetime, timedelta, timezone
+
+    from custom_components.adjustable_bed.beds.richmat.jerome_alarm import RepeatAlarm
+    from custom_components.adjustable_bed.beds.richmat_app.protocol import delete_alarm
+
+    vectors = json.loads((Path(__file__).parent / "fixtures/avocado_2.json").read_text())
+    assert len(vectors) == 80
+    for name, _, row, framed, nordic in vectors:
+        for single, literal in ((False, framed), (True, nordic)):
+            match name:
+                case "sync":
+                    now = datetime.fromtimestamp(
+                        row["seconds"], timezone(timedelta(minutes=row["offset_minutes"]))
+                    )
+                    frame = b"".join(codec.time_sync(now, build=codec.record_20_len, first_hex=True))
+                case "alarm":
+                    frame = RepeatAlarm.edited(
+                        row["slot"], row["hour"], row["minute"], row["key"], tuple(row["days"])
+                    ).with_enabled(row["enabled"]).encode()
+                case "toggle":
+                    frame = RepeatAlarm(*row["row"]).with_enabled(row["enabled"]).encode()
+                case "delete":
+                    frame = delete_alarm(row["slot"])
+                case _:
+                    prefix = "deviceFunction" if name.startswith("VersionOne") else "deviceFunctionItem"
+                    frame = codec.function(row, single=single, action=prefix + name)
+            assert frame.hex() == literal, (name, row, single)

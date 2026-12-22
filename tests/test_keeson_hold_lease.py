@@ -40,6 +40,8 @@ CASES: dict[str, tuple[int, tuple[str, ...]]] = {
     "keeson:sialiy": (100, (ZERO,)),
     # Adjustable Lite releases by ending the refresh; there is no release frame.
     "keeson:adjustable_lite": (300, ()),
+    # So does Member's Mark's MMKDT remote, at its own 400 ms interval.
+    "keeson:mmkdt": (400, ()),
     # Direct P2 remotes end by refresh cessation, then poll status three times.
     "keeson:ksbt": (100, ("00b0",) * 3),
     # Cool Base refreshes at the entry's pulse delay, as it always has.

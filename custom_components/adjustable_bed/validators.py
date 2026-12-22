@@ -28,6 +28,7 @@ from .const import (
     BED_TYPE_ADJUSTAMATTRESS,
     BED_TYPE_ALYA,
     BED_TYPE_AMBIENT,
+    BED_TYPE_AVANTI_MOTION,
     BED_TYPE_BANVILLE,
     BED_TYPE_BEDSENSE,
     BED_TYPE_BETTERLIVING2,
@@ -47,9 +48,12 @@ from .const import (
     BED_TYPE_FLEXX_LINK,
     BED_TYPE_GALAXY,
     BED_TYPE_GLIDEAWAY_MOTION,
+    BED_TYPE_GMCONTROL,
+    BED_TYPE_GMMOTORS_302,
     BED_TYPE_GOODVIBE,
     BED_TYPE_HARLEQUIN,
     BED_TYPE_HASTENS,
+    BED_TYPE_HEKA,
     BED_TYPE_HJBED,
     BED_TYPE_JOBS,
     BED_TYPE_JUNASLEEP,
@@ -99,6 +103,7 @@ from .const import (
     BED_TYPE_STAR_ELEVATE,
     BED_TYPE_STAREEP,
     BED_TYPE_SVANE,
+    BED_TYPE_XPBASE,
     BED_TYPE_YAMADA,
     BED_TYPE_ZINUS,
     BED_TYPE_ZSERIES,
@@ -136,6 +141,7 @@ from .const import (
     ZSERIES_VARIANTS,
 )
 from .profiles.ai_bed import ROUTE_CHOICES as AI_BED_VARIANTS
+from .profiles.air_pedic import ROUTES as AIR_PEDIC_ROUTES
 from .profiles.ambient import LAYOUTS as AMBIENT_LAYOUTS
 from .profiles.askona import MODEL_CHOICES as ASKONA_MODELS
 from .profiles.banville import CHOICES as BANVILLE_VARIANTS
@@ -154,10 +160,13 @@ from .profiles.enso2 import LAYOUT_CHOICES as ENSO2_LAYOUT_CHOICES
 from .profiles.ergosportive import VARIANTS as ERGOSPORTIVE_CHOICES
 from .profiles.flexx_link import CHOICES as FLEXX_LINK_CHOICES
 from .profiles.flexx_motion import CHOICES as FLEXX_CHOICES
+from .profiles.gmcontrol import CHOICES as GMCONTROL_CHOICES
+from .profiles.gmmotors_302 import LAYOUTS as GMMOTORS_302_LAYOUTS
 from .profiles.harlequin import CHOICES as HARLEQUIN_VARIANTS
+from .profiles.heka import CHOICES as HEKA_VARIANTS
 from .profiles.hush import HUSH_BASE_VARIANTS
 from .profiles.instant_comfort import ROUTES as INSTANT_COMFORT_ROUTES
-from .profiles.jiecang import DUROFLEX_LAYOUT_CHOICES, NEOMOTION
+from .profiles.jiecang import AVANTI_MODELS, DUROFLEX_LAYOUT_CHOICES, NEOMOTION
 from .profiles.junasleep import CHOICES as JUNASLEEP_CHOICES
 from .profiles.kingkoil import CHOICES as KINGKOIL_CHOICES
 from .profiles.konfurt import CHOICES as KONFURT_CHOICES
@@ -177,6 +186,7 @@ from .profiles.mlily_remote import VARIANTS as MLILY_REMOTE_PROFILES
 from .profiles.motionflex import CHOICES as MOTIONFLEX_CHOICES
 from .profiles.movita import LAYOUTS as MOVITA_LAYOUTS
 from .profiles.mpe_v2 import MODEL_CHOICES as MPE_MODELS
+from .profiles.myisense import LAYOUTS as MYISENSE_LAYOUTS
 from .profiles.myside import CHOICES as MYSIDE_PRODUCTS
 from .profiles.nordic_ergo import CHOICES as NORDIC_ERGO_CHOICES
 from .profiles.okimiki import PROFILE_CHOICES as OKIMIKI_PROFILES
@@ -200,6 +210,7 @@ from .profiles.silksnow import CHOICES as SILKSNOW_CHOICES
 from .profiles.sinca_comfort import PROTOCOL_LABELS as SINCA_RECEIVERS
 from .profiles.sleeptime import SELECTORS as SLEEPTIME_SELECTORS
 from .profiles.sleeptone import CHOICES as SLEEPTONE_CHOICES
+from .profiles.smartlife import MOBILE_APPS as SMARTLIFE_APPS
 from .profiles.softide import MODELS as SOFTIDE_CHOICES
 from .profiles.softide_335 import CHOICES as SOFTIDE_335_CHOICES
 from .profiles.somos import CHOICES as SOMOS_CHOICES
@@ -209,6 +220,7 @@ from .profiles.sven import CHOICES as SVEN_CHOICES
 from .profiles.symphony import SELECTORS as SYMPHONY_SELECTORS
 from .profiles.taly import PROFILES as TALY_PROFILES
 from .profiles.thrivesleep import VARIANTS as THRIVESLEEP_VARIANTS
+from .profiles.xpbase import CHOICES as XPBASE_CHOICES
 from .profiles.zinus import MODELS as ZINUS_MODELS
 
 _LOGGER = logging.getLogger(__name__)
@@ -267,6 +279,7 @@ VARIANTS_BY_BED_TYPE: dict[str, dict[str, str]] = {
     "intellibed": {"old": "Old / white remote", "hhc": "HHC / silver remote"},
     BED_TYPE_AMBIENT: AMBIENT_LAYOUTS,
     "berun": {key: f"Version {profile.version}" for key, profile in BERUN_PROFILES.items()},
+    BED_TYPE_GMCONTROL: GMCONTROL_CHOICES,
     BED_TYPE_SLEEPTIME: dict(SLEEPTIME_SELECTORS),
     BED_TYPE_SLEEPTONE: dict(SLEEPTONE_CHOICES),
     "mattresspoint": {"BOX2422": "BOX2422", "BOX2442": "BOX2442"},
@@ -274,6 +287,7 @@ VARIANTS_BY_BED_TYPE: dict[str, dict[str, str]] = {
     "ormatek": {"okin15": "Bluetooth name starts with Okin", "okin24": "Bluetooth name starts with SmartBed"},
     "leva": dict(LEVA_RECEIVERS),
     BED_TYPE_LIKIMIO: LIKIMIO_CHOICES,
+    BED_TYPE_XPBASE: XPBASE_CHOICES,
     BED_TYPE_NORDIC_ERGO: NORDIC_ERGO_CHOICES,
     "linx": LINX_TRANSPORTS,
     "nerum": {"p1": "Receiver type P1 (one memory)", "p2": "Receiver type P2 (two memories, alarms)", "p3": "Receiver type P3 (two memories, alarms)"},
@@ -284,6 +298,7 @@ VARIANTS_BY_BED_TYPE: dict[str, dict[str, str]] = {
     "symphony_sleep": {"box1": "Box 1 (P1)", "box2": "Box 2 (P2)", "fallback": "Box 1, without position readings"},
     "bedtech": BEDTECH_VARIANTS,
     BED_TYPE_GALAXY: GALAXY_PROFILES,
+    BED_TYPE_GMMOTORS_302: {key: key for key in GMMOTORS_302_LAYOUTS},
     BED_TYPE_GOODVIBE: GOODVIBE_PROFILES,
     BED_TYPE_MLILY: MLILY_PROFILES,
     "majestichome": MAJESTICHOME_PROFILES,
@@ -304,6 +319,7 @@ VARIANTS_BY_BED_TYPE: dict[str, dict[str, str]] = {
     BED_TYPE_DOUBLESLEEP: DOUBLESLEEP_VARIANTS,
     BED_TYPE_BANVILLE: BANVILLE_VARIANTS,
     BED_TYPE_HARLEQUIN: HARLEQUIN_VARIANTS,
+    BED_TYPE_HEKA: HEKA_VARIANTS,
     BED_TYPE_STAREEP: STAREEP_VARIANTS,
     "symphony": {"auto": AUTOMATIC_LABEL, **SYMPHONY_SELECTORS},
     BED_TYPE_GLIDEAWAY_MOTION: GLIDEAWAY_MOTION_MODELS,
@@ -315,6 +331,7 @@ VARIANTS_BY_BED_TYPE: dict[str, dict[str, str]] = {
     "ai_bed": AI_BED_VARIANTS,
     BED_TYPE_MPE_V2: MPE_MODELS,
     BED_TYPE_DUROFLEX_WAVE: DUROFLEX_LAYOUT_CHOICES,
+    BED_TYPE_AVANTI_MOTION: {key: model.label for key, model in AVANTI_MODELS.items()},
     BED_TYPE_NEOMOTION: {
         key: "Legacy split with divided four-motor settings"
         if key == "split_after_bilateral" else JIECANG_APP_LAYOUTS[key]
@@ -324,7 +341,9 @@ VARIANTS_BY_BED_TYPE: dict[str, dict[str, str]] = {
     "luuna": LUUNA_VARIANTS,
     "thrivesleep": THRIVESLEEP_VARIANTS,
     "super_colchones": SUPER_COLCHONES_VARIANTS,
+    "myisense": MYISENSE_LAYOUTS,
     "personal_comfort": PERSONAL_COMFORT_ROUTES,
+    "air_pedic": AIR_PEDIC_ROUTES,
     "instant_comfort": INSTANT_COMFORT_ROUTES,
     "mlily_remote": MLILY_REMOTE_PROFILES,
     "mlily0": MLILY0_PROFILES,
@@ -363,6 +382,7 @@ VARIANTS_BY_BED_TYPE: dict[str, dict[str, str]] = {
     "softide": SOFTIDE_CHOICES,
     BED_TYPE_SOFTIDE_335: SOFTIDE_335_CHOICES,
     "kingkoil": KINGKOIL_CHOICES,
+    "smartlife": {VARIANT_AUTO: "KingKoil Smartlife", **SMARTLIFE_APPS},
     BED_TYPE_DUNLOPILLO: DUNLOPILLO_CHOICES,
     BED_TYPE_JUNASLEEP: JUNASLEEP_CHOICES,
     BED_TYPE_DYNASTY_BASE_A: DYNASTY_BASE_A_CHOICES,

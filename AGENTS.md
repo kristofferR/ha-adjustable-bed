@@ -5,7 +5,8 @@
 - PRs from contributors other than `kristofferR` must include `AI models used: None`
   if no AI helped create or edit the contribution. Otherwise, list every
   model used to create or edit code, tests, or PR text by its most specific
-  available name and version, for example `AI models used: GPT-6 Astra`.
+  available name, with its version if it has one, for example
+  `AI models used: GPT-6 Astra`.
 - Include each model's reasoning level or effort when the tool exposes it, for
   example `Reasoning levels: GPT-6 Astra: high`. If unavailable, say
   `Reasoning levels: Unavailable (not exposed by tool)`. Never guess.
@@ -642,3 +643,10 @@ wire snapshot. Check by hand what CI cannot:
   diagnostics, logs and raw-address captures.
 - **Names:** every entity name passes rule 12 of
   [Adding a New Bed Type](#adding-a-new-bed-type).
+- **Wire snapshot:** after a fix, the wire snapshot pins the fixed behavior,
+  not the old one. Regenerate the scenarios the fix changes
+  (`uv run --no-sync python scripts/wire_snapshot.py`), check that each changed
+  frame is one the fix meant to change, and correct anything the fix shows is
+  wrong, such as a fake bed's reply or a fixed path no scenario covers. If a
+  fix merges without this, or merged fixes leave the snapshot on `main` out of
+  date, correct it straight away, usually in its own PR.

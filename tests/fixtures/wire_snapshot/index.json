@@ -223,6 +223,10 @@
     "active_sleep": [
       "active_sleep"
     ],
+    "adaptiq": [
+      "adaptiq",
+      "adaptiq:restore"
+    ],
     "adjustable_lumbar": [
       "adjustable_bed",
       "adjustable_bed:adjustable_bed_okin",
@@ -263,6 +267,36 @@
       "mpe_v2:limos",
       "mpe_v2:m62bs",
       "mpe_v2:qrrm"
+    ],
+    "ai_mattress": [
+      "ai_mattress",
+      "ai_mattress:d28",
+      "ai_mattress:d34",
+      "ai_mattress:h126",
+      "ai_mattress:l22",
+      "ai_mattress:m36s",
+      "ai_mattress:m66",
+      "ai_mattress:m66s",
+      "ai_mattress:mm",
+      "ai_mattress:nex",
+      "ai_mattress:s8",
+      "ai_mattress:sofa",
+      "ai_mattress:t21"
+    ],
+    "air_pedic": [
+      "air_pedic:anm2",
+      "air_pedic:anm4",
+      "air_pedic:ras",
+      "air_pedic:rev",
+      "air_pedic:rev_lumbar",
+      "air_pedic:reverie"
+    ],
+    "aireloom_adapt": [
+      "aireloom_adapt",
+      "aireloom_adapt:F2",
+      "aireloom_adapt:F3",
+      "aireloom_adapt:F4",
+      "aireloom_adapt:single"
     ],
     "alya": [
       "alya",
@@ -310,6 +344,20 @@
       "ar_connect:headboard_99",
       "ar_connect:standard",
       "ar_connect:td3"
+    ],
+    "ativita": [
+      "ativita",
+      "ativita:dual",
+      "sono_quality",
+      "sono_quality:dual"
+    ],
+    "auto_pilot_2": [
+      "auto_pilot_2",
+      "auto_pilot_2:double",
+      "auto_pilot_2:legacy",
+      "auto_pilot_2:old",
+      "auto_pilot_2:single",
+      "auto_pilot_2:timed"
     ],
     "avek": [
       "avek"
@@ -539,6 +587,10 @@
       "bf:duplicate_roles",
       "cherish"
     ],
+    "bryte": [
+      "bryte",
+      "bryte:v3"
+    ],
     "calma": [
       "calma",
       "calma:light-silent"
@@ -626,6 +678,28 @@
       "cheerssleep:54",
       "cheerssleep:55",
       "cheerssleep:57"
+    ],
+    "cnzxa": [
+      "cnzxa",
+      "cnzxa:classic",
+      "cnzxa:hotel",
+      "cnzxa:zxab",
+      "cnzxa:zxab2",
+      "cnzxa:zxae_left",
+      "cnzxa:zxae_right",
+      "cnzxa:zxag",
+      "cnzxa:zxah",
+      "cnzxa:zxai",
+      "cnzxa:zxai_left",
+      "cnzxa:zxai_right",
+      "cnzxa:zxal",
+      "cnzxa:zxam",
+      "cnzxa:zxan",
+      "cnzxa:zxan2",
+      "cnzxa:zxan2_summary",
+      "cnzxa:zxao",
+      "cnzxa:zxap",
+      "cnzxa:zxap2"
     ],
     "comfort_bed": [
       "comfort_bed",
@@ -1054,6 +1128,19 @@
       "gmmotor_sleep_mm",
       "gmmotor_sleep_sxb"
     ],
+    "gmmotors_302": [
+      "gmmotors_302",
+      "gmmotors_302:p1:b8tt",
+      "gmmotors_302:p1:berm",
+      "gmmotors_302:p1:gvrm",
+      "gmmotors_302:p1:i1rm",
+      "gmmotors_302:p1:t1rm",
+      "gmmotors_302:p1:u3rm",
+      "gmmotors_302:p1:ukrm",
+      "gmmotors_302:p2:i4rm",
+      "gmmotors_302:p2:te00",
+      "gmmotors_302:p2:v8rm"
+    ],
     "goodvibe": [
       "bobpowerbase",
       "bobpowerbase:elite:link_loss",
@@ -1121,6 +1208,29 @@
       "hastens:he150:p2",
       "hastens:rf-eco-bt:p2"
     ],
+    "heka": [
+      "heka",
+      "heka:ac",
+      "heka:ai",
+      "heka:ail",
+      "heka:air",
+      "heka:ais",
+      "heka:al",
+      "heka:al_secondary",
+      "heka:am",
+      "heka:am_secondary",
+      "heka:ar",
+      "heka:ar_secondary",
+      "heka:as",
+      "heka:as_secondary",
+      "heka:asl",
+      "heka:asr",
+      "heka:atl",
+      "heka:atr",
+      "heka:ats",
+      "heka:l5",
+      "heka:l7"
+    ],
     "hestia": [
       "comfortbase_ore",
       "comfortbase_ore:1",
@@ -1139,6 +1249,12 @@
       "hjbed:props_write",
       "hjbed:props_wwr",
       "hjbed:restored_rfrn_nordic"
+    ],
+    "homelink": [
+      "homelink",
+      "homelink:boundary",
+      "homelink:extended",
+      "homelink:high"
     ],
     "hush_base": [
       "hush_base",
@@ -2215,6 +2331,15 @@
       "motosleep:power_bob_a15",
       "motosleep:power_bob_wr1140"
     ],
+    "myisense": [
+      "myisense",
+      "myisense:flex",
+      "myisense:king",
+      "myisense:queen",
+      "myisense:split",
+      "myisense:twin",
+      "myisense_pump"
+    ],
     "myside": [
       "myside",
       "myside:76:n1",
@@ -2260,6 +2385,10 @@
       "nerum:p3:3",
       "nerum:p3:4",
       "nerum:p3:nerum"
+    ],
+    "neuma": [
+      "neuma",
+      "neuma:king"
     ],
     "octo": [
       "cosyworld",
@@ -2838,6 +2967,10 @@
       "saatva:bt3000_standard",
       "saatva:bt3000fh_split_top"
     ],
+    "saatva_solaire": [
+      "saatva_solaire",
+      "saatva_solaire:dual"
+    ],
     "scott_living": [
       "scott_living",
       "scott_living:A",
@@ -2863,6 +2996,21 @@
       "secret_motionbed",
       "secret_motionbed:retry",
       "secret_motionbed:secondary"
+    ],
+    "sensai": [
+      "sensai",
+      "sensai:d28",
+      "sensai:d34",
+      "sensai:h1268b",
+      "sensai:h127b",
+      "sensai:m36s",
+      "sensai:m36s8b",
+      "sensai:m66",
+      "sensai:m668b",
+      "sensai:m69s",
+      "sensai:m69s8b",
+      "sensai:mm",
+      "sensai:other"
     ],
     "serenity": [
       "customatic_zseries",
@@ -3011,6 +3159,14 @@
       "sleepys_elite_app",
       "sleepys_elite_app:box25_star"
     ],
+    "smart_air_bed": [
+      "smart_air_bed",
+      "smart_air_bed:2602",
+      "smart_air_bed:2608BS",
+      "smart_air_bed:2808",
+      "smart_air_bed:2816",
+      "smart_air_bed:2816B"
+    ],
     "smart_comfort": [
       "smart_comfort_synargy",
       "smart_comfort_synergy"
@@ -3049,6 +3205,11 @@
       "smartbed:headboard265",
       "smartbed:sonic",
       "smartbed:standard"
+    ],
+    "smartlife": [
+      "smartlife",
+      "smartlife:combined",
+      "smartlife:cow"
     ],
     "softide_eebb": [
       "luxury_20_remote",
@@ -3309,6 +3470,9 @@
       "vibradorm_app",
       "vibradorm_app:caresse_restored",
       "vibradorm_app:werkmeister_7"
+    ],
+    "vibrasonic": [
+      "vibrasonic"
     ],
     "vindo": [
       "vindo"

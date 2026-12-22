@@ -136,8 +136,13 @@ On `BOX25` and `BOX25_STAR`, lights and massage follow the app's actual callers.
 The brightness number spans `0..6`: positive values send one brightness
 frame, while zero uses the separate light-off route. The controller brightness
 setter still supports the distinct source value-zero brightness frame. Slider
-and palette changes require a nonzero reported color code. Brightness can
-be zero while the light remains enabled. HA commits require the active BLE
+and palette changes require the light to be on. Either the bed's report sets
+that state, through a nonzero color code, or Home Assistant's own light On or
+Off does, including the slider's zero, until the bed reports again: Home
+Assistant does not always receive a report after its own command (#1808).
+Brightness can be zero while the light remains enabled. The **Under-bed
+lights** entity shows this state, which outlasts the connection.
+HA commits require the active BLE
 controller session but do not reproduce the app's UI-only debounce or local
 preview. Combined massage intensity spans `0..7` and maps to builder value
 `0` or `2..8`. The **Massage timer** select offers 10, 20 and 30 minutes

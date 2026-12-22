@@ -1,12 +1,31 @@
-"""Generate references from the Beyond Sleep codecs and profile."""
+"""Generate the Beyond Sleep and vibrasonic references."""
 
 from custom_components.adjustable_bed.codec import okin_5a, vibra_sonic
-from custom_components.adjustable_bed.const import DEVICE_INFO_CHARS, DEVICE_INFO_SERVICE_UUID
+from custom_components.adjustable_bed.const import (
+    BED_TYPE_BEYOND_SLEEP,
+    BED_TYPE_VIBRA_SONIC,
+    BED_TYPE_VIBRASONIC,
+    DEVICE_INFO_CHARS,
+    DEVICE_INFO_SERVICE_UUID,
+)
 from custom_components.adjustable_bed.profiles import beyond_sleep as app
+from custom_components.adjustable_bed.profiles import vibrasonic
 
 from ._common import Block, _block, _hex, _table
 
 GUIDE = "docs/beds/beyond-sleep.md"
+
+
+def profiles() -> str:
+    return _block(_table(
+        ("App", "Bed type", "Selection", "Startup"),
+        (
+            ("Beyond Sleep", f"`{BED_TYPE_BEYOND_SLEEP}`", "Manual, base", "Revision, subscribe, wake, manufacturer"),
+            ("Beyond Sleep", f"`{BED_TYPE_VIBRA_SONIC}`", "Manual, mattress", "Subscribe"),
+            ("vibrasonic", f"`{BED_TYPE_VIBRASONIC}`", f"Mattress service and `{vibrasonic.NAME_PREFIX}` prefix",
+             "Subscribe when available, query version"),
+        ),
+    ))
 
 
 def gatt() -> str:
@@ -48,6 +67,28 @@ def vibration_frames() -> str:
     ))
 
 
+def audio_frames() -> str:
+    return _block(_table(
+        ("Button", "Frame"),
+        (
+            *((key.label, _hex(vibra_sonic.command(key.word))) for key in vibrasonic.KEYS.values()),
+            ("Refresh firmware version", _hex(vibra_sonic.VERSION_QUERY)),
+        ),
+    ))
+
+
+def audio_timing() -> str:
+    return _block(_table(
+        ("Held control", "Short press", "Threshold", "At threshold"),
+        (
+            (f"`{control}`", vibrasonic.KEYS[control].label,
+             f"{vibrasonic.POWER_MS if action is None else vibrasonic.LONG_MS} ms",
+             "No command" if action is None else vibrasonic.KEYS[action].label)
+            for control, action in vibrasonic.LONG_ACTIONS.items()
+        ),
+    ))
+
+
 def timing() -> str:
     return _block(_table(
         ("Operation", "Timing"),
@@ -62,8 +103,11 @@ def timing() -> str:
 
 
 BLOCKS: list[Block] = [
+    (GUIDE, "beyond-sleep-profiles", profiles),
     (GUIDE, "beyond-sleep-gatt", gatt),
     (GUIDE, "beyond-sleep-base", base_frames),
     (GUIDE, "beyond-sleep-vibration", vibration_frames),
     (GUIDE, "beyond-sleep-timing", timing),
+    (GUIDE, "vibrasonic-frames", audio_frames),
+    (GUIDE, "vibrasonic-timing", audio_timing),
 ]

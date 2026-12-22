@@ -1,7 +1,17 @@
 """Horizon 3.6.2, the frozen hello/auth and BLE status/control addenda.
 
 The documented ActiveBreeze example seeds state. Use synthetic challenge,
-token, timing and fragmentation, with no hardware position or timer claims.
+token, timing and fragmentation, with no timer claims.
+
+The frozen report's remote parser reads no motor position. Pulse counts and
+wireless sync follow the ActiveBreeze STS-60 capture and owner tests in
+issue #1668, as the bed guide records them: status replies carry each motor's
+count, a target ends exactly on its count or at the motor's limit, Stop All
+halts it, and any other command during that move ends it and is itself
+ignored. Like the captured base, the model has no lumbar motor. The head speed comes from #1668's Stop All example.
+The foot speed, the travel of one movement increment and the counts after
+reconnecting are synthetic. Preset recalls and the local animation run no
+motor here, because no report gives their positions.
 """
 
 from __future__ import annotations
@@ -9,6 +19,7 @@ from __future__ import annotations
 import asyncio
 import base64
 import json
+from dataclasses import dataclass
 from typing import Any
 
 import bcrypt
@@ -20,6 +31,24 @@ CONFIG = "a5a25fb5-500f-436b-8d36-447bc5f30a29"
 CONTROL = "3d91d13b-2310-43d1-b991-9e915b047653"
 _MAC = "aabbccddeeff"
 _STRENGTH = (0, 4, 6, 8)
+# #1668: the captured counts, and the fully raised limits on the same base.
+_START = {"head": 5609, "foot": 10882, "lumbar": 0}
+_TOP = {"head": 13902, "foot": 13370, "lumbar": 0}
+_SPEED = 0.488  # Pulses per ms: a head move covered 3133 to 5084 in 4 s (#1668).
+_INCREMENT_MS = 100
+
+
+@dataclass(frozen=True)
+class _Run:
+    origin: int
+    target: int
+    started: int
+    until: int | None  # A movement increment's end. None for a pulse-count target.
+
+
+def _stops_all(request: dict[str, Any]) -> bool:
+    """Stop All, not Massage off, which shares the stop request."""
+    return request.get("stop", {}).get("action") == "all"
 
 
 def _reply(value: dict[str, Any]) -> list[bytes]:
@@ -45,16 +74,37 @@ class Sleeptracker:
         self.challenge = ""
         self.token: str | None = None
         self.ready = False
+        self.runs: dict[str, _Run] = {}
         self.snapshot: dict[str, Any] = {
             "side": 0, "massagePattern": 2,
-            "head": {"massage": {"strength": 6}},
-            "foot": {"massage": {"strength": 8}},
-            "speakerSync": False, "safetyLightOn": True, "windDownMode": 1,
+            "head": {"massage": {"strength": 6}, "motor": {"pulseCount": _START["head"]}},
+            "foot": {"massage": {"strength": 8}, "motor": {"pulseCount": _START["foot"]}},
+            "lumbar": {"motor": {"pulseCount": _START["lumbar"]}},
+            "speakerSync": False, "wirelessSync": False, "safetyLightOn": True, "windDownMode": 1,
             "fan": {
                 "leftIsHeating": False, "leftLevel": 3,
                 "rightIsHeating": True, "rightLevel": 1,
             },
         }
+
+    def count(self, axis: str) -> int:
+        return self.snapshot[axis]["motor"]["pulseCount"]
+
+    def _settle(self, now: int) -> None:
+        for axis, run in list(self.runs.items()):
+            end = now if run.until is None else min(now, run.until)
+            travel = min(abs(run.target - run.origin), round((end - run.started) * _SPEED))
+            count = run.origin + (travel if run.target >= run.origin else -travel)
+            self.snapshot[axis]["motor"]["pulseCount"] = count
+            if count == run.target or end != now:
+                del self.runs[axis]
+
+    def _interrupt(self, *, stopping: bool) -> bool:
+        """End a running target, as any command does (#1668). Report whether to ignore this one."""
+        if not any(run.until is None for run in self.runs.values()):
+            return False
+        self.runs.clear()
+        return not stopping
 
     def respond(
         self, action: str, uuid: str, data: bytes, now_ms: int, notify: Notify,
@@ -101,7 +151,7 @@ class Sleeptracker:
             self.token = f"wire-{self.link}"
             response = {"details": {"token": self.token, "validUntil": 2000000000}}
         elif uuid == CONTROL:
-            response = self._control(request)
+            response = self._control(request, now_ms)
         else:
             raise ValueError("unexpected Horizon channel")
         chunks = _reply(response)
@@ -120,11 +170,13 @@ class Sleeptracker:
             send()
         return b""
 
-    def _control(self, envelope: dict[str, Any]) -> dict[str, Any]:
+    def _control(self, envelope: dict[str, Any], now: int) -> dict[str, Any]:
         if not self.token:
             raise ValueError("control before authentication")
+        self._settle(now)
         if self.ready and envelope.get("command") == "light":
-            self._light(envelope["params"]["operation"])
+            if not self._interrupt(stopping=False):
+                self._light(envelope["params"]["operation"])
         elif envelope.get("authToken") != self.token:
             raise ValueError("missing or stale processor token")
         elif envelope.get("wsCommand") == "motor-status":
@@ -144,15 +196,21 @@ class Sleeptracker:
                 raise ValueError("incorrect Horizon command envelope")
             if "movement" in request:
                 move = request["movement"]
-                if move["action"] not in {"up", "down", "stop"} or move["position"]["location"] not in {
-                    "head", "foot", "lumbar",
-                }:
+                axis = move["position"]["location"]
+                if move["action"] not in {"up", "down", "stop"} or axis not in _TOP:
                     raise ValueError("unknown Horizon axis movement")
                 if move["action"] != "stop" and (move["ticks"] != 4 or move["waitForResponse"] is not False):
                     raise ValueError("invalid increments for Horizon movement")
-                # No measured position in the remote status parser.
+                stopping = move["action"] == "stop"
+                if stopping:
+                    self._interrupt(stopping=True)
+                    self.runs.pop(axis, None)
+                elif not self._interrupt(stopping=False):
+                    target = _TOP[axis] if move["action"] == "up" else 0
+                    self.runs[axis] = _Run(self.count(axis), target, now, now + _INCREMENT_MS)
                 return {"details": {"body": {}}}
-            self._apply(request)
+            if not self._interrupt(stopping=_stops_all(request)):
+                self._apply(request, now)
         return {"details": {"body": {
             "snapshots": [self.snapshot],
             "invariants": [{"type": "controller", "model": "ACTIVE_BREEZE_BIG", "version": 97}],
@@ -161,9 +219,20 @@ class Sleeptracker:
     def _light(self, operation: str) -> None:
         self.snapshot["safetyLightOn"] = operation == "toggle" and not self.snapshot["safetyLightOn"]
 
-    def _apply(self, request: dict[str, Any]) -> None:
+    def _apply(self, request: dict[str, Any], now: int) -> None:
         state = self.snapshot
-        if "massage" in request:
+        if "statement" in request:
+            statements = request["statement"]["statements"]
+            first = statements[0]["command"].get("pulseCounts")
+            # Only a lone immediate target runs. See the module docstring.
+            if first is not None and len(statements) == 1 and statements[0]["startDelayMs"] == 0:
+                if first["position"] != {"side": 0}:
+                    raise ValueError("pulse counts address the bed's own side")
+                for setting in first["pulseCountSettings"]:
+                    axis, count = setting["location"], setting["pulseCount"]
+                    target = max(0, min(_TOP[axis], count))
+                    self.runs[axis] = _Run(self.count(axis), target, now, None)
+        elif "massage" in request:
             massage = request["massage"]
             if massage["action"] == "step":
                 zone = state[massage["position"]["location"]]["massage"]
@@ -174,6 +243,8 @@ class Sleeptracker:
                     for key in ("head", "foot"):
                         state[key]["massage"]["strength"] = 4 * pattern
         elif "stop" in request:
+            if _stops_all(request):
+                self.runs.clear()
             state["massagePattern"] = state["windDownMode"] = 0
             for key in ("head", "foot"):
                 state[key]["massage"]["strength"] = 0
@@ -195,7 +266,7 @@ class Sleeptracker:
             state["windDownMode"] = request["windDown"]["mode"]
         elif "speakerSync" in request:
             state["speakerSync"] = request["speakerSync"]["action"] == "on"
-        elif not request.keys() & {"preset", "savePreset", "statement"}:
+        elif not request.keys() & {"preset", "savePreset"}:
             raise ValueError("unknown Horizon request")
 
     def intended(self, name: str, error: str, detail: str, *, declared: bool) -> str | None:

@@ -286,6 +286,24 @@ test("ordinary covers, buttons and unsupported directions keep their finite acti
   ]);
 });
 
+test("assistive activation of a latching button sends one finite hold without a renewable lease", async () => {
+  const calls: unknown[] = [];
+  const entityId = "button.firm";
+  const hass = placed({
+    entities: { [entityId]: { device_id: "pump" } },
+    states: { [entityId]: { attributes: {
+      held_control: "firm", hold_start_delay_ms: 500, hold_release_delay_ms: 0,
+      hold_lease_mode: "latched", press_latches: true,
+    } } },
+    callService: async (...args: unknown[]) => { calls.push(args); },
+  } as HomeAssistant);
+  activateWithoutPointer(hass, heldButtonMotor(hass, entityId)!, "up");
+  await tick();
+  expect(calls).toEqual([["adjustable_bed", "hold_control", {
+    device_id: ["pump"], control: "firm", duration: 0.75,
+  }]]);
+});
+
 test("assistive click uses the controller bounded hold route", async () => {
   const calls: unknown[] = [];
   const hass = placed({ callService: async (...args: unknown[]) => { calls.push(args); } } as HomeAssistant);

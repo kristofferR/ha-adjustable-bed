@@ -168,12 +168,13 @@ def test_issues194_504_560_695_review_unresolved_qrrm_layout_without_overriding_
         assert not remote_choices
 
 
-def test_nordic_ergo_packet_hint_preserves_the_existing_lp_qrrm_repair_rule():
+@pytest.mark.parametrize("app", ["nordic_ergo", "avocado_2"])
+def test_packet_hint_preserves_the_existing_lp_qrrm_repair_rule(app):
     from custom_components.adjustable_bed.detection import detect_bed_type_detailed
     from tests.test_atlas_lift import packet_info
 
     info = packet_info("QRRM106475", "QRRM106475")
-    assert "nordic_ergo" in (detect_bed_type_detailed(info).ambiguous_types or ())
+    assert app in (detect_bed_type_detailed(info).ambiguous_types or ())
     result = recommend_profile(
         {CONF_BED_TYPE: "richmat", CONF_PROTOCOL_VARIANT: "auto", "richmat_remote": "LP-QRRM"},
         info,
@@ -182,7 +183,7 @@ def test_nordic_ergo_packet_hint_preserves_the_existing_lp_qrrm_repair_rule():
     assert result is not None
     assert result.current == "richmat" and result.suggested is None
     assert result.rule == "profile_ambiguous_5f57e69d036457ec7d0f"
-    assert "nordic_ergo" not in result.choices
+    assert app not in result.choices
 
 
 def test_posh_lavish_name_hint_remains_a_setup_choice():
