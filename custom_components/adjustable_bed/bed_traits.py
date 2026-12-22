@@ -270,6 +270,7 @@ from .const import (
     QPLUS_HEAD_MAX_ANGLE,
     REVERIE_BACK_MAX_ANGLE,
     RICHMAT_MH_BED_TYPES,
+    RICHMAT_REMOTE_APPS,
     SERTA_MP_REMOTE_BACK_MAX_ANGLE,
     SERTA_MP_REMOTE_LEGS_MAX_ANGLE,
     SOFTIDE_EEBB_BED_TYPES,
@@ -278,7 +279,7 @@ from .const import (
     resolve_explicit_bed_type,
     resolve_folded_route,
 )
-from .profiles import heka
+from .profiles import heka, richmat_remote_apps
 from .profiles.ai_bed import ADAPTIVE_MODELS
 from .profiles.homelink import MAX_ANGLES as HOMELINK_MAX_ANGLES
 from .profiles.stareep import MI_MOTOR_MODELS
@@ -817,6 +818,7 @@ _BED_TRAITS: Final[dict[str, BedTraits]] = {
     BED_TYPE_GMMOTOR_SLEEP_MM: _NO_ANGLES_PERSISTENT,
     BED_TYPE_GMMOTOR_SLEEP_SXB: _NO_ANGLES_PERSISTENT,
     BED_TYPE_GALAXY: _NO_ANGLES,
+    **dict.fromkeys(RICHMAT_REMOTE_APPS, replace(_NO_ANGLES_SCOPED, connection_timeout=5)),
     BED_TYPE_ATLAS_LIFT: _NO_ANGLES,
     BED_TYPE_AVOCADO_2: replace(
         _NO_ANGLES_SCOPED, connection_timeout=5, owns_device_info_reads=True,
@@ -1195,6 +1197,14 @@ _VARIANT_KINDS: Final[dict[tuple[str, str], DeviceKind]] = {
     },
     (BED_TYPE_RICHMAT_APP, "FWRM"): DeviceKind.DESK,
     (BED_TYPE_RICHMAT_APP, "WFRM"): DeviceKind.DESK,
+    **{
+        (app, product): kind
+        for app in RICHMAT_REMOTE_APPS
+        for kind, products in (
+            (DeviceKind.SEAT, richmat_remote_apps.SEATS), (DeviceKind.LIFT, richmat_remote_apps.STANDS),
+        )
+        for product in products
+    },
     # A receiver used only for the powered waist pad.
     ("richmat_thomas", "model_waist"): DeviceKind.MATTRESS,
     **{
@@ -1266,6 +1276,10 @@ def _route_traits(resolved: str, protocol_variant: str | None) -> BedTraits:
             cancellation_only_stop=True,
             stop_after_cleanup_error=protocol_variant in MI_MOTOR_MODELS,
         )
+    if resolved in RICHMAT_REMOTE_APPS:
+        remote = richmat_remote_apps.products(resolved).get(protocol_variant or "")
+        # Only a few products have a key that moves both sides at once.
+        return replace(traits, single_address_native_both=remote is not None and remote.sides == 3)
     if resolved == BED_TYPE_RICHMAT_APP:
         from .profiles.richmat import GARVEE_VARIANT
 
@@ -1407,7 +1421,7 @@ MASSAGE_SETTING_UNUSED_BED_TYPES: Final = frozenset(
      "casper_sleep_mm", "casper_sleep_sxb", "cherish", "comfort_enhancement3",
      "comfortbase", "coolbase", "customatic_clarity", "customatic_jeromes", BED_TYPE_CUSTOMATIC_DEMO,
      "customatic_remedy", "customatic_zseries", "diagnostic", "doublesleep", "ergo_slim",
-     "enso2", "ergomotion_4", "ergomotion_app", "eshine", "fsm_relax", "galaxy",
+     "enso2", "ergomotion_4", "ergomotion_app", "eshine", "fsm_relax", "galaxy", *RICHMAT_REMOTE_APPS,
      BED_TYPE_GMMOTORS_302,
      "glideaway_motion", "gmmotor", "gmmotor_sleep_mm", "gmmotor_sleep_sxb", "goodvibe",
      "hjbed", "hush_base", "hush_remote", "hush_sleep_mm", "hush_sleep_sxb", "jalon",

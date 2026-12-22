@@ -2720,6 +2720,8 @@
       "garvee:p2",
       "richmat_app",
       "richmat_app:7IRM:v1",
+      "richmat_app:A5RN",
+      "richmat_app:AERM",
       "richmat_app_sleep"
     ],
     "richmat_classic": [
@@ -2928,9 +2930,14 @@
       "rize_home:remedy_iii"
     ],
     "rmcontrol": [
+      "longlife",
+      "longlife:BURM:w4",
+      "longlife:RNRN:w2",
       "rmcontrol:ADRM:right:w1",
       "rmcontrol:HNRN:n1",
-      "rmcontrol:MXRN:w1"
+      "rmcontrol:MXRN:w1",
+      "sleepmor",
+      "sleepmor:MMRM:n1"
     ],
     "roewa": [
       "roewa",

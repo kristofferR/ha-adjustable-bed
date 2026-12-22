@@ -59,6 +59,7 @@ Devices & services > Adjustable Bed** and choose **Reconfigure**.
 | Dewert | [DEWERT smart remote](beds/okin-nframe.md#dewert-smart-remote) |
 | DewertOkin | [DewertOkin ELEVATE](beds/okin-5a.md#dewertokin-elevate), [Okin](beds/okin-nframe.md) |
 | Diamond Mattress | [Auto Pilot](beds/smartlife.md#auto-pilot), [Auto Pilot 2.0](beds/auto-pilot-2.md) |
+| DOCK 86 | [Richmat](beds/richmat.md#richmat-420) |
 | Dorsal | [Dorsal / Roomi](beds/richmat.md#dorsal--roomi) |
 | Dr Oz Good Life | [Malouf / Lucid](beds/malouf.md#dr-oz-base) |
 | Dream Motion | [Jiecang](beds/jiecang.md) |
@@ -115,6 +116,7 @@ Devices & services > Adjustable Bed** and choose **Reconfigure**.
 | Limoss | [Limoss / Stawett](beds/limoss.md) |
 | Linx | [Linx](beds/linx.md) |
 | LOGICDATA | [Jiecang](beds/jiecang.md), [LOGICDATA](beds/logicdata.md) |
+| Longlife (朗乐福) | [Longlife](beds/richmat.md#longlife) |
 | Lucid | [Malouf / Lucid](beds/malouf.md), [Okin](beds/okin-nframe.md) |
 | Lunio | [Lunio Smart+](beds/richmat.md#lunio-smart) |
 | Luuna | [Richmat](beds/richmat.md) |
@@ -179,6 +181,7 @@ Devices & services > Adjustable Bed** and choose **Reconfigure**.
 | Sinca | [Sinca Comfort Bed](beds/mline.md#sinca-comfort-bed) |
 | Sleep Number | [Sleep Number](beds/sleep_number.md) |
 | Sleep Smart Vienna / Toronto / Middle Rail | [Sleep Smart Air Mattress](beds/jiecang.md#sleep-smart-air-mattress-bed) |
+| SleepMor | [SleepMor](beds/richmat.md#sleepmor) |
 | SleepSpa | [SleepSpa S9000AI](beds/sleepstar.md) |
 | Sleepy's | [Sleepy's Elite](beds/sleepys.md) |
 | Slumberland | [Remacro](beds/remacro.md) |

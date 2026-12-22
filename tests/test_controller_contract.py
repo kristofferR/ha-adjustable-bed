@@ -614,6 +614,8 @@ async def _create_controller_for_bed_type(
         return await create_controller(coordinator, bed_type, selected, client)
     if bed_type == const.BED_TYPE_GOODVIBE:
         return await create_controller(coordinator, bed_type, variant or "selector-0001", client)
+    if bed_type in const.RICHMAT_REMOTE_APPS:
+        return await create_controller(coordinator, bed_type, variant or "A6RN", client)
     if bed_type == const.BED_TYPE_ESHINE_OKIN:
         return await create_controller(coordinator, bed_type, variant or "eshine_e5000", client)
     if bed_type == const.BED_TYPE_POSH_LAVISH:

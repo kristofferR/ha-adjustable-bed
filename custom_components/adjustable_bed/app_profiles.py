@@ -268,6 +268,7 @@ from .const import (
     OKIN_CST_VARIANT_NECTAR_MOVE,
     OKIN_GATEWAY_APP_TYPES,
     RICHMAT_MH_BED_TYPES,
+    RICHMAT_REMOTE_APPS,
     SOFTIDE_EEBB_BED_TYPES,
     SOLACE_VARIANT_FLEXIREST,
     SOLACE_VARIANT_HOMEKOBO,
@@ -279,6 +280,7 @@ from .const import (
 from .profiles import moteck_tba3
 from .profiles.ativita import PROFILES as ATIVITA_PROFILES
 from .profiles.lp_control import VARIANT as LP_CONTROL_VARIANT
+from .profiles.richmat_remote_apps import APPS as REMOTE_APPS
 
 
 def hidden_generic_fields(bed_type: str | None, variant: str | None) -> frozenset[str]:
@@ -498,6 +500,7 @@ _BY_BED_TYPE: Final[dict[str, SideProfile]] = {
         "Comfort Enhancements", frozenset({CONF_HAS_MASSAGE}), variant_owned=True
     ),
     BED_TYPE_GALAXY: SideProfile("Galaxy Bed Control", variant_owned=True),
+    **{app: SideProfile(REMOTE_APPS[app].name, variant_owned=True) for app in RICHMAT_REMOTE_APPS},
     BED_TYPE_GOODVIBE: SideProfile("Good Vibe Sleep", variant_owned=True),
     BED_TYPE_MLILY: SideProfile("MLILY Control", variant_owned=True),
     "majestichome": SideProfile("Majestic Home", variant_owned=True),

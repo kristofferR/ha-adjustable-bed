@@ -129,6 +129,7 @@ from .const import (
     QPLUS_VARIANTS,
     REMACRO_VARIANTS,
     RICHMAT_MH_APPS,
+    RICHMAT_REMOTE_APPS,
     RICHMAT_VARIANTS,
     RONDURE_VARIANTS,
     SIMMONS_VARIANTS,
@@ -211,6 +212,7 @@ from .profiles.restonic import BRANCH_CHOICES as RESTONIC_BRANCHES
 from .profiles.richmat import BEDTECH_VARIANTS, GARVEE_LABEL, GARVEE_VARIANT
 from .profiles.richmat_legacy import APP_NAMES as LEGACY_APPS
 from .profiles.richmat_legacy import choices as legacy_choices
+from .profiles.richmat_remote_apps import choices as remote_app_choices
 from .profiles.roewa import LAYOUTS as ROEWA_LAYOUTS
 from .profiles.ronco_motion import CHOICES as RONCO_MOTION_VARIANTS
 from .profiles.saatva import CHOICES as SAATVA_CHOICES
@@ -306,6 +308,7 @@ VARIANTS_BY_BED_TYPE: dict[str, dict[str, str]] = {
     "symphony_sleep": {"box1": "Box 1 (P1)", "box2": "Box 2 (P2)", "fallback": "Box 1, without position readings"},
     "bedtech": BEDTECH_VARIANTS,
     BED_TYPE_GALAXY: GALAXY_PROFILES,
+    **{app: remote_app_choices(app) for app in RICHMAT_REMOTE_APPS},
     BED_TYPE_GMMOTORS_302: {key: key for key in GMMOTORS_302_LAYOUTS},
     BED_TYPE_GOODVIBE: GOODVIBE_PROFILES,
     BED_TYPE_MLILY: MLILY_PROFILES,
