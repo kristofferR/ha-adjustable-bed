@@ -815,6 +815,7 @@ app, separate the beds, Reconfigure that bed, then combine them again.
 | Kenko Patto Relax | Choose the [Kenko Patto Relax app](beds/ativita.md#kenko-patto-relax) and Bluetooth address. The bed reports the available controls. |
 | King Koil (SUTA) app | [One M510 control layout](beds/suta.md#king-koil-suta), explicitly selected by app; Back/Foot control, no position feedback. Combine two physical receivers for side controls. |
 | King Koil Bed | Choose the [remote layout](beds/keeson.md#king-koil-bed) by its visible controls. |
+| KINGKOIL King Care | Choose [S5 or S7](beds/king-care.md#choosing-a-profile), for one or two sleepers. Setup selects it from the Bluetooth name or the product code when it can. One receiver serves both sides. |
 | KingKoil Smartlife | Select the mattress address and enter its 18-character registration code once. The [registration](beds/smartlife.md#setup) selects standard or COW controls. One receiver serves both sides. |
 | KomfyD / ComfyDS | See the [setup steps](beds/kaidi.md#komfyd-and-comfyds). |
 | KONFURT | Choose the [2-, 3- or 4-motor app layout](beds/keeson.md#konfurt). All layouts include light and massage; no position sensing or app inference from advertisements. |

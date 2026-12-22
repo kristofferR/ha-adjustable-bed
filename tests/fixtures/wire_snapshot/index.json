@@ -1537,6 +1537,15 @@
       "power_bob_plus",
       "power_bob_plus:write"
     ],
+    "king_care": [
+      "king_care",
+      "king_care:combined",
+      "king_care:s5_double",
+      "king_care:s5_single",
+      "king_care:s7_single",
+      "king_care:wrapped",
+      "king_care:wrapped_s5"
+    ],
     "langjue": [
       "langjue",
       "langjue:5515",

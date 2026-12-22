@@ -157,6 +157,7 @@ from .const import (
     BED_TYPE_JUNASLEEP,
     BED_TYPE_KAIDI,
     BED_TYPE_KEESON,
+    BED_TYPE_KING_CARE,
     BED_TYPE_KINGTRONIC,
     BED_TYPE_KOMFYD,
     BED_TYPE_LANGJUE,
@@ -512,6 +513,7 @@ from .profiles.easy_rest import advertised_receiver as advertised_easy_rest_rece
 from .profiles.easyctrl import advertised_model as easyctrl_model
 from .profiles.ergobq import product as ergobq_product
 from .profiles.flexirest import accepts_name as accepts_flexirest_name
+from .profiles.king_care import identify as king_care_model
 from .profiles.kingtronic import SCAN_SERVICE as KINGTRONIC_SCAN_SERVICE
 from .profiles.langjue import (
     ALYA_LABEL,
@@ -875,6 +877,7 @@ BED_TYPE_DISPLAY_NAMES: dict[str, str] = {
     "onlysnore": "Snore Monitor app",
     BED_TYPE_AEROFLEX: "Aeroflex app",
     "smartlife": "KingKoil Smartlife",
+    BED_TYPE_KING_CARE: "KINGKOIL King Care",
     BED_TYPE_CNZXA: "众信安智能设备 (Zhong Xin An / ZXA)",
     BED_TYPE_INTEX: "INTEX Air Mattress Remote",
     "smart_air_bed": "Smart Air Bed app",
@@ -2410,6 +2413,17 @@ def _detect_with_first_pass(
             result = DetectionResult(BED_TYPE_SMARTLIFE, 0.3, ["app_hint:smartlife", *result.signals])
         elif result.bed_type != BED_TYPE_SMARTLIFE:
             result.ambiguous_types = list(dict.fromkeys([*(result.ambiguous_types or ()), BED_TYPE_SMARTLIFE]))
+    # A King Care product code arrives under the shared test company id 0xFFFF.
+    if (first.name(BED_TYPE_KING_CARE) or king_care_model(None, service_info.manufacturer_data)) and not any(
+        signal.startswith("excluded:") for signal in result.signals
+    ):
+        hint = "app_hint:king_care"
+        if result.bed_type is None:
+            result = DetectionResult(BED_TYPE_KING_CARE, 0.3, [hint, *result.signals])
+        elif result.bed_type != BED_TYPE_KING_CARE:
+            # KingKoil Smartlife registers the same COWAY names.
+            result.ambiguous_types = list(dict.fromkeys([*(result.ambiguous_types or ()), BED_TYPE_KING_CARE]))
+            result.signals.append(hint)
     if first.name(BED_TYPE_SAATVA_SOLAIRE) and solaire_name(device_name) and not any(
         signal.startswith("excluded:") for signal in result.signals
     ):

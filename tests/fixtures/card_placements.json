@@ -269,6 +269,30 @@
  "binary_sensor:jobs_wake_enabled": {
   "card_section": "hidden"
  },
+ "binary_sensor:king_care_adjusting": {
+  "card_section": "hidden"
+ },
+ "binary_sensor:king_care_combined_adjusting": {
+  "card_section": "hidden"
+ },
+ "binary_sensor:king_care_left_adjusting": {
+  "card_section": "hidden"
+ },
+ "binary_sensor:king_care_left_waking": {
+  "card_section": "hidden"
+ },
+ "binary_sensor:king_care_resetting": {
+  "card_section": "hidden"
+ },
+ "binary_sensor:king_care_right_adjusting": {
+  "card_section": "hidden"
+ },
+ "binary_sensor:king_care_right_waking": {
+  "card_section": "hidden"
+ },
+ "binary_sensor:king_care_waking": {
+  "card_section": "hidden"
+ },
  "binary_sensor:kingkoil_light_report": {
   "card_section": "lighting"
  },
@@ -2328,6 +2352,18 @@
   "card_role": "up",
   "card_motor": "keeson_legs"
  },
+ "button:king_care_delete_sleep_data": {
+  "card_section": "utility"
+ },
+ "button:king_care_dismiss_alarm": {
+  "card_section": "utility"
+ },
+ "button:king_care_refresh": {
+  "card_section": "hidden"
+ },
+ "button:king_care_reset_cells": {
+  "card_section": "utility"
+ },
  "button:kingkoil_feet_down": {
   "card_section": "motors",
   "card_role": "down",
@@ -2440,6 +2476,16 @@
  "button:lea_massage_timer": {
   "card_section": "massage"
  },
+ "button:left_back_down": {
+  "card_section": "motors",
+  "card_role": "down",
+  "card_motor": "left_back"
+ },
+ "button:left_back_up": {
+  "card_section": "motors",
+  "card_role": "up",
+  "card_motor": "left_back"
+ },
  "button:left_head_down": {
   "card_section": "motors",
   "card_role": "down",
@@ -2449,6 +2495,16 @@
   "card_section": "motors",
   "card_role": "up",
   "card_motor": "left_head"
+ },
+ "button:left_legs_down": {
+  "card_section": "motors",
+  "card_role": "down",
+  "card_motor": "left_legs"
+ },
+ "button:left_legs_up": {
+  "card_section": "motors",
+  "card_role": "up",
+  "card_motor": "left_legs"
  },
  "button:left_tilt_down": {
   "card_section": "motors",
@@ -5425,9 +5481,17 @@
   "card_section": "motors",
   "card_motor": "langjue_head_tilt"
  },
+ "cover:left_back": {
+  "card_section": "motors",
+  "card_motor": "left_back"
+ },
  "cover:left_head": {
   "card_section": "motors",
   "card_motor": "left_head"
+ },
+ "cover:left_legs": {
+  "card_section": "motors",
+  "card_motor": "left_legs"
  },
  "cover:left_tilt": {
   "card_section": "motors",
@@ -6313,6 +6377,66 @@
  },
  "number:jerome_massage_intensity": {
   "card_section": "massage"
+ },
+ "number:king_care_combined_firmness": {
+  "card_section": "firmness"
+ },
+ "number:king_care_combined_hip_firmness": {
+  "card_section": "firmness"
+ },
+ "number:king_care_combined_leg_firmness": {
+  "card_section": "firmness"
+ },
+ "number:king_care_combined_shoulder_firmness": {
+  "card_section": "firmness"
+ },
+ "number:king_care_combined_waist_firmness": {
+  "card_section": "firmness"
+ },
+ "number:king_care_firmness": {
+  "card_section": "firmness"
+ },
+ "number:king_care_hip_firmness": {
+  "card_section": "firmness"
+ },
+ "number:king_care_left_firmness": {
+  "card_section": "firmness"
+ },
+ "number:king_care_left_hip_firmness": {
+  "card_section": "firmness"
+ },
+ "number:king_care_left_leg_firmness": {
+  "card_section": "firmness"
+ },
+ "number:king_care_left_shoulder_firmness": {
+  "card_section": "firmness"
+ },
+ "number:king_care_left_waist_firmness": {
+  "card_section": "firmness"
+ },
+ "number:king_care_leg_firmness": {
+  "card_section": "firmness"
+ },
+ "number:king_care_right_firmness": {
+  "card_section": "firmness"
+ },
+ "number:king_care_right_hip_firmness": {
+  "card_section": "firmness"
+ },
+ "number:king_care_right_leg_firmness": {
+  "card_section": "firmness"
+ },
+ "number:king_care_right_shoulder_firmness": {
+  "card_section": "firmness"
+ },
+ "number:king_care_right_waist_firmness": {
+  "card_section": "firmness"
+ },
+ "number:king_care_shoulder_firmness": {
+  "card_section": "firmness"
+ },
+ "number:king_care_waist_firmness": {
+  "card_section": "firmness"
  },
  "number:l2motion_bass": {
   "card_section": "utility"
@@ -7304,6 +7428,43 @@
  },
  "select:jerome_adjustable_base_side": {
   "card_section": "motors"
+ },
+ "select:king_care_care_rounds": {
+  "card_section": "utility"
+ },
+ "select:king_care_combined_relax_time": {
+  "card_section": "massage",
+  "card_role": "timer"
+ },
+ "select:king_care_combined_relief": {
+  "card_section": "utility"
+ },
+ "select:king_care_left_care_rounds": {
+  "card_section": "utility"
+ },
+ "select:king_care_left_relax_time": {
+  "card_section": "massage",
+  "card_role": "timer"
+ },
+ "select:king_care_left_relief": {
+  "card_section": "utility"
+ },
+ "select:king_care_relax_time": {
+  "card_section": "massage",
+  "card_role": "timer"
+ },
+ "select:king_care_relief": {
+  "card_section": "utility"
+ },
+ "select:king_care_right_care_rounds": {
+  "card_section": "utility"
+ },
+ "select:king_care_right_relax_time": {
+  "card_section": "massage",
+  "card_role": "timer"
+ },
+ "select:king_care_right_relief": {
+  "card_section": "utility"
  },
  "select:l2motion_sound_mode": {
   "card_section": "utility"
@@ -8659,6 +8820,192 @@
  "sensor:junasleep_timer": {
   "card_section": "massage",
   "card_role": "timer"
+ },
+ "sensor:king_care_alarm_count": {
+  "card_section": "hidden"
+ },
+ "sensor:king_care_back_care": {
+  "card_section": "hidden"
+ },
+ "sensor:king_care_back_level": {
+  "card_section": "hidden"
+ },
+ "sensor:king_care_combined_firmness_saved": {
+  "card_section": "hidden"
+ },
+ "sensor:king_care_combined_hip_firmness_saved": {
+  "card_section": "hidden"
+ },
+ "sensor:king_care_combined_leg_firmness_saved": {
+  "card_section": "hidden"
+ },
+ "sensor:king_care_combined_relax": {
+  "card_section": "hidden"
+ },
+ "sensor:king_care_combined_shoulder_firmness_saved": {
+  "card_section": "hidden"
+ },
+ "sensor:king_care_combined_waist_firmness_saved": {
+  "card_section": "hidden"
+ },
+ "sensor:king_care_firmness_saved": {
+  "card_section": "hidden"
+ },
+ "sensor:king_care_flat_progress": {
+  "card_section": "hidden"
+ },
+ "sensor:king_care_flat_remaining": {
+  "card_section": "hidden"
+ },
+ "sensor:king_care_head_care": {
+  "card_section": "hidden"
+ },
+ "sensor:king_care_head_level": {
+  "card_section": "hidden"
+ },
+ "sensor:king_care_hip_firmness_saved": {
+  "card_section": "hidden"
+ },
+ "sensor:king_care_hip_pressure": {
+  "card_section": "hidden"
+ },
+ "sensor:king_care_left_back_care": {
+  "card_section": "hidden"
+ },
+ "sensor:king_care_left_back_level": {
+  "card_section": "hidden"
+ },
+ "sensor:king_care_left_firmness_saved": {
+  "card_section": "hidden"
+ },
+ "sensor:king_care_left_flat_progress": {
+  "card_section": "hidden"
+ },
+ "sensor:king_care_left_flat_remaining": {
+  "card_section": "hidden"
+ },
+ "sensor:king_care_left_head_care": {
+  "card_section": "hidden"
+ },
+ "sensor:king_care_left_head_level": {
+  "card_section": "hidden"
+ },
+ "sensor:king_care_left_hip_firmness_saved": {
+  "card_section": "hidden"
+ },
+ "sensor:king_care_left_hip_pressure": {
+  "card_section": "hidden"
+ },
+ "sensor:king_care_left_leg_firmness_saved": {
+  "card_section": "hidden"
+ },
+ "sensor:king_care_left_leg_pressure": {
+  "card_section": "hidden"
+ },
+ "sensor:king_care_left_legs_care": {
+  "card_section": "hidden"
+ },
+ "sensor:king_care_left_legs_level": {
+  "card_section": "hidden"
+ },
+ "sensor:king_care_left_relax": {
+  "card_section": "hidden"
+ },
+ "sensor:king_care_left_shoulder_firmness_saved": {
+  "card_section": "hidden"
+ },
+ "sensor:king_care_left_shoulder_pressure": {
+  "card_section": "hidden"
+ },
+ "sensor:king_care_left_waist_firmness_saved": {
+  "card_section": "hidden"
+ },
+ "sensor:king_care_left_waist_pressure": {
+  "card_section": "hidden"
+ },
+ "sensor:king_care_leg_firmness_saved": {
+  "card_section": "hidden"
+ },
+ "sensor:king_care_leg_pressure": {
+  "card_section": "hidden"
+ },
+ "sensor:king_care_legs_care": {
+  "card_section": "hidden"
+ },
+ "sensor:king_care_legs_level": {
+  "card_section": "hidden"
+ },
+ "sensor:king_care_relax": {
+  "card_section": "hidden"
+ },
+ "sensor:king_care_right_back_care": {
+  "card_section": "hidden"
+ },
+ "sensor:king_care_right_back_level": {
+  "card_section": "hidden"
+ },
+ "sensor:king_care_right_firmness_saved": {
+  "card_section": "hidden"
+ },
+ "sensor:king_care_right_flat_progress": {
+  "card_section": "hidden"
+ },
+ "sensor:king_care_right_flat_remaining": {
+  "card_section": "hidden"
+ },
+ "sensor:king_care_right_head_care": {
+  "card_section": "hidden"
+ },
+ "sensor:king_care_right_head_level": {
+  "card_section": "hidden"
+ },
+ "sensor:king_care_right_hip_firmness_saved": {
+  "card_section": "hidden"
+ },
+ "sensor:king_care_right_hip_pressure": {
+  "card_section": "hidden"
+ },
+ "sensor:king_care_right_leg_firmness_saved": {
+  "card_section": "hidden"
+ },
+ "sensor:king_care_right_leg_pressure": {
+  "card_section": "hidden"
+ },
+ "sensor:king_care_right_legs_care": {
+  "card_section": "hidden"
+ },
+ "sensor:king_care_right_legs_level": {
+  "card_section": "hidden"
+ },
+ "sensor:king_care_right_relax": {
+  "card_section": "hidden"
+ },
+ "sensor:king_care_right_shoulder_firmness_saved": {
+  "card_section": "hidden"
+ },
+ "sensor:king_care_right_shoulder_pressure": {
+  "card_section": "hidden"
+ },
+ "sensor:king_care_right_waist_firmness_saved": {
+  "card_section": "hidden"
+ },
+ "sensor:king_care_right_waist_pressure": {
+  "card_section": "hidden"
+ },
+ "sensor:king_care_shoulder_firmness_saved": {
+  "card_section": "hidden"
+ },
+ "sensor:king_care_shoulder_pressure": {
+  "card_section": "hidden"
+ },
+ "sensor:king_care_version": {
+  "card_section": "hidden"
+ },
+ "sensor:king_care_waist_firmness_saved": {
+  "card_section": "hidden"
+ },
+ "sensor:king_care_waist_pressure": {
+  "card_section": "hidden"
  },
  "sensor:kingkoil_timer_ui": {
   "card_section": "massage"
@@ -10298,6 +10645,72 @@
  },
  "switch:jerome_synchronization": {
   "card_section": "utility"
+ },
+ "switch:king_care_back_care": {
+  "card_section": "massage"
+ },
+ "switch:king_care_check": {
+  "card_section": "utility"
+ },
+ "switch:king_care_combined": {
+  "card_section": "utility"
+ },
+ "switch:king_care_combined_relax": {
+  "card_section": "massage"
+ },
+ "switch:king_care_flat": {
+  "card_section": "utility"
+ },
+ "switch:king_care_head_care": {
+  "card_section": "massage"
+ },
+ "switch:king_care_left_back_care": {
+  "card_section": "massage"
+ },
+ "switch:king_care_left_check": {
+  "card_section": "utility"
+ },
+ "switch:king_care_left_flat": {
+  "card_section": "utility"
+ },
+ "switch:king_care_left_head_care": {
+  "card_section": "massage"
+ },
+ "switch:king_care_left_legs_care": {
+  "card_section": "massage"
+ },
+ "switch:king_care_left_relax": {
+  "card_section": "massage"
+ },
+ "switch:king_care_left_relax_fast": {
+  "card_section": "massage"
+ },
+ "switch:king_care_legs_care": {
+  "card_section": "massage"
+ },
+ "switch:king_care_relax": {
+  "card_section": "massage"
+ },
+ "switch:king_care_right_back_care": {
+  "card_section": "massage"
+ },
+ "switch:king_care_right_check": {
+  "card_section": "utility"
+ },
+ "switch:king_care_right_flat": {
+  "card_section": "utility"
+ },
+ "switch:king_care_right_head_care": {
+  "card_section": "massage"
+ },
+ "switch:king_care_right_legs_care": {
+  "card_section": "massage"
+ },
+ "switch:king_care_right_relax": {
+  "card_section": "massage"
+ },
+ "switch:king_care_right_relax_fast": {
+  "card_section": "massage"
  },
  "switch:konfurt_massage": {
   "card_section": "massage"
