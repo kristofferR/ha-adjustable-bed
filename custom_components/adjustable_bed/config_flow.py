@@ -26,6 +26,7 @@ from homeassistant.components import bluetooth
 from homeassistant.components.bluetooth import (
     BluetoothServiceInfoBleak,
 )
+from homeassistant.components.repairs import repairs_flow_manager
 from homeassistant.config_entries import (
     SOURCE_IGNORE,
     ConfigEntry,
@@ -41,6 +42,7 @@ from homeassistant.core import HomeAssistant, callback
 from homeassistant.data_entry_flow import FlowResultType, section
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import entity_registry as er
+from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers.field_visibility import (
     ConditionOperator,
     ConditionValue,
@@ -563,17 +565,21 @@ from .errors import (
 )
 from .fitting_apps import connected_service_uuids, fitting_app_choices
 from .import_executor import async_import_modules
+from .paired_devices import receiver_names
+from .paired_registry import async_swap_sides
 from .pairing import (
     KEY_SINGLE_ADDRESS_ORIGIN_ENTITY_UNIQUE_IDS,
     SPLIT_RETAINED_KEYS,
     aeroflex_pair_supported,
     build_pair_entry_data,
     build_single_address_pair_entry_data,
+    can_swap_sides,
     effective_child_data,
     get_child,
     inheritable_child_fields,
     is_paired,
     iter_children,
+    name_after_swap,
     pair_layouts_match,
     pair_member_addresses,
     rebuild_pair_entry_data,
@@ -13241,6 +13247,8 @@ class AdjustableBedOptionsFlow(
         if is_paired(data):
             if data.get(CONF_PAIR_MODE) == PAIR_MODE_SEPARATE_ADDRESS:
                 menu_options.extend(["left_settings", "right_settings"])
+            if can_swap_sides(data, self.config_entry.options):
+                menu_options.append("swap_sides")
             menu_options.append(
                 "revert_sides" if data.get(CONF_PAIR_MODE) == PAIR_MODE_SINGLE_ADDRESS else "unpair"
             )
@@ -13491,6 +13499,63 @@ class AdjustableBedOptionsFlow(
         return self.async_show_form(
             step_id=step_id,
             data_schema=vol.Schema({vol.Required("confirm", default=False): bool}),
+        )
+
+    def _close_other_dialogs(self) -> None:
+        """Close every other open dialog of this entry.
+
+        One opened before a swap still means the old sides, so it would save to
+        the wrong receiver, or swap the sides straight back.
+        """
+        entry_id = self.config_entry.entry_id
+        entries = self.hass.config_entries
+        for flow in entries.options.async_progress_by_handler(entry_id):
+            if flow["flow_id"] != self.flow_id:
+                entries.options.async_abort(flow["flow_id"])
+        for flow in entries.flow.async_progress_by_handler(
+            DOMAIN, match_context={"entry_id": entry_id}
+        ):
+            entries.flow.async_abort(flow["flow_id"])
+        issues = ir.async_get(self.hass)
+        # Home Assistant 2026.11 types this as optional.
+        if (repairs := repairs_flow_manager(self.hass)) is None:
+            return
+        for flow in repairs.async_progress_by_handler(DOMAIN):
+            issue = issues.async_get_issue(DOMAIN, flow["context"]["issue_id"])
+            if issue is not None and issue.config_entry_id == entry_id:
+                repairs.async_abort(flow["flow_id"])
+
+    async def async_step_swap_sides(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Confirm making the left receiver the right one, and the reverse."""
+        entry = self.config_entry
+        if user_input is not None and user_input.get("confirm"):
+
+            async def finish_swap() -> None:
+                try:
+                    await async_swap_sides(self.hass, entry)
+                except Exception:
+                    _LOGGER.exception("Could not swap the sides of %s", entry.entry_id)
+
+            self._close_other_dialogs()
+            # The swap unloads the entry this flow belongs to, so it runs once
+            # the flow has finished. The options stay as they are.
+            self.hass.async_create_task(
+                finish_swap(), f"adjustable_bed_swap_sides_{entry.entry_id}"
+            )
+            return self.async_create_entry(title="", data=dict(entry.options))
+
+        names = receiver_names(self.hass, entry)
+        return self.async_show_form(
+            step_id="swap_sides",
+            data_schema=vol.Schema({vol.Required("confirm", default=False): bool}),
+            description_placeholders={
+                "left": names[SIDE_LEFT],
+                "right": names[SIDE_RIGHT],
+                "new_left": name_after_swap(names[SIDE_RIGHT], SIDE_RIGHT),
+                "new_right": name_after_swap(names[SIDE_LEFT], SIDE_LEFT),
+            },
         )
 
     async def async_step_pair_sides(

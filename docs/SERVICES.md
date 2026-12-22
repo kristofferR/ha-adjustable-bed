@@ -224,6 +224,9 @@ combined bed. A side that disagrees with a selected side's device, including
 call acts on both sides together. The two sides may not start at exactly the
 same moment. If a combined movement fails, both sides are stopped.
 
+If left and right are the wrong way round, [swap the
+sides](CONFIGURATION.md#swapping-left-and-right).
+
 `generate_support_bundle` is different: it accepts exactly one `device_id` or
 `target_address` and has no `side` parameter. For a combined bed with two
 receivers, select one side's device. See [support capture](GETTING_HELP.md#generating-a-support-bundle).

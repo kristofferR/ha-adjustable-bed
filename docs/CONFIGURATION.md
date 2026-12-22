@@ -1120,6 +1120,35 @@ automation that targeted the combined controls.
 Use the [service targeting rules](SERVICES.md#targeting-a-bed-or-side) for
 automations. A child device defaults to its side; a parent defaults to both.
 
+#### Swapping left and right
+
+If you picked the sides the wrong way round, open **Configure > Swap left and
+right** on the combined bed. The two receivers trade sides without being
+separated or set up again:
+
+- **Changes sides:** the card's left and right, `side` in actions, **Change left
+  side settings** and **Change right side settings**, and the **Move left to
+  match right** and **Move right to match left** buttons. An action with
+  `side: left` moves the other bed after the swap. An action that names both a
+  side's device and its old `side` is refused until you change the `side`.
+- **Stays with each bed:** its entities with their entity IDs, custom names,
+  history and areas, its device, app, settings, Bluetooth bond and adapter, and
+  its calibration and saved positions. An automation that uses an entity or a
+  side's device keeps moving the same bed. An entity ID that contains `left` or
+  `right` keeps that word, so rename it if you want it to match.
+- **Device names:** a device name with the word "left" or "right" follows the
+  swap, so "Bed left" becomes "Bed right". Other names stay.
+
+A running movement stops first, both beds reconnect, and other open settings and
+repair dialogs for the Dual Bed close. If the bed cannot start with its sides
+swapped, the old sides come back. Swap again to undo it.
+
+The option is not shown for a bed with one Bluetooth address, where left and
+right are part of the bed's own commands. It is also not shown for Aeroflex,
+TrueMotion, Tempur Relax Control and AA Control My Bed pairs, where the app gives
+the left receiver a role of its own. To change those, separate the beds and
+combine them again.
+
 If a sync cable or the bed's firmware already makes either frame control both
 sides, keep a single entry rather than combining those frames as independent
 sides.

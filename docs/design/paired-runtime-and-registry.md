@@ -134,6 +134,44 @@ cannot change to it in place. `tests/test_reconfigure_changes.py` covers both
 pair modes, the refusals, a failed check on the second receiver and switching
 back.
 
+## Swapping sides
+
+`async_swap_sides()` exchanges the receivers of a two-address pair. A receiver's
+device, entities, app state, calibration and saved positions are all keyed by its
+Bluetooth address, so no registry row changes hands: entities follow their
+receiver and keep their IDs and history. Moving them to the other receiver
+instead would record two beds in one history, make a tested automation move the
+other person's bed, and drop the entities only one receiver has. What names a
+side follows the side: `side` in actions, the `bed_side` attribute the card
+reads, and the match buttons on the parent.
+
+`swap_pair_sides()` moves each descriptor whole, with its bond and provenance,
+together with the parent's own by-side records: the physical device metadata, the
+migration record and the member order. A previous setup remembered before the
+swap is read with its receivers on their current sides, or switching back would
+undo the swap. A name changes only when it says the side its receiver leaves.
+
+Confirming a swap closes the entry's other open Configure, Reconfigure and repair
+dialogs. They remember a side, so they would save to the wrong receiver.
+
+The whole swap holds the entry's setup lock, so no reload can start in between.
+The pair is unloaded first. That stops a running movement on the receiver it was
+started for and ends the runtime whose callbacks persist by side. The change is
+then one config-entry write. A pair that ends in anything but loaded or
+Home Assistant's own setup retry gets its old data and device names back.
+
+`can_swap_sides()` hides the option where left and right are more than names. On
+one address the side is in the frames, in the side's unique IDs and in the
+descriptors' selectors, so a swap would have to remap every protocol's selector
+or break the entity identities. Aeroflex, TrueMotion and the ordered Linak apps
+(`SideProfile.ordered_pair`) tie models, controls or saved favorites to the left
+receiver, so a swap would change what each bed offers. An app that only orders
+its frames by side, such as Secret Motion Bed, runs a swapped pair exactly like
+one combined in that order.
+
+`tests/test_swap_sides.py` covers the swap from the Configure menu and back, a
+running movement, and each failure.
+
 ## Stale entity rows
 
 Entity builders only build. Every platform records the unique IDs it creates in
