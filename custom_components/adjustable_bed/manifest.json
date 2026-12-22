@@ -260,7 +260,13 @@
       "local_name": "3605*"
     },
     {
+      "local_name": "3I_2*"
+    },
+    {
       "local_name": "400[Ii]*"
+    },
+    {
+      "local_name": "4I_2*"
     },
     {
       "local_name": "6BR[Mm]*"
@@ -1250,7 +1256,7 @@
       "local_name": "F5R[MN]*"
     },
     {
-      "local_name": "F6RM*"
+      "local_name": "F6R[MN]*"
     },
     {
       "local_name": "F7R[MN]*"
@@ -3409,7 +3415,7 @@
       "local_name": "VGRM*"
     },
     {
-      "local_name": "VHRM*"
+      "local_name": "VHR[MN]*"
     },
     {
       "local_name": "VIRM*"

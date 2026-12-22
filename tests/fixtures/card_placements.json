@@ -7495,6 +7495,9 @@
  "select:rize_home_source": {
   "card_section": "utility"
  },
+ "select:rmbed_control_mode": {
+  "card_section": "utility"
+ },
  "select:ruf_richmat_legacy_command_mode": {
   "card_section": "utility"
  },

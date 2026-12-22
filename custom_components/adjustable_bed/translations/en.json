@@ -13178,6 +13178,16 @@
           "right": "Right"
         }
       },
+      "rmbed_control_mode": {
+        "name": "Control mode",
+        "state": {
+          "left": "Left",
+          "right": "Right",
+          "mode1": "Mode 1",
+          "mode2": "Mode 2",
+          "mode3": "Mode 3"
+        }
+      },
       "ruf_richmat_legacy_command_mode": {
         "name": "Legacy command mode",
         "state": {
@@ -13583,7 +13593,8 @@
           "sleep": "Sleep",
           "wake": "Wake",
           "decompress": "Decompress",
-          "leg": "Leg"
+          "leg": "Leg",
+          "lumbar": "Lumbar"
         }
       },
       "ruf_richmat_mattress_left_pillow_duration": {
@@ -13647,7 +13658,8 @@
           "sleep": "Sleep",
           "wake": "Wake",
           "decompress": "Decompress",
-          "leg": "Leg"
+          "leg": "Leg",
+          "lumbar": "Lumbar"
         }
       },
       "ruf_richmat_mattress_right_pillow_duration": {
@@ -24146,6 +24158,8 @@
         "bedsmart": "BedSmart / X-Series app",
         "bedtech_classic": "Bed Tech app",
         "doctor_sleep": "DoctorSleep app",
+        "rmbed": "RMBed app",
+        "rm_smart_bed": "RMSmart Bed app",
         "jerome2": "Jerome's power base app",
         "jerome_adjustable_base": "Jerome's Adjustable Base app",
         "baseremote": "Base Remote app",

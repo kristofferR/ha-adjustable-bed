@@ -349,6 +349,15 @@ length field. The shared selected-layout controller owns the BLE link, gesture
 mode and release. DoctorSleep supplies its own model tables, initialization,
 reply gates and weekly alarm policy.
 
+## RMBed and RMSmart Bed
+
+[RMBed and RMSmart Bed](../beds/richmat.md#rmbed-and-rmsmart-bed) use the Richmat
+codec: its encoders reproduce every frozen frame of both apps. The apps are two
+builds of one program, so they share one catalog and one controller. The catalog
+holds each distinct layout once, with a list per build of the layouts only that
+build draws its own way. The controller extends DoctorSleep's with the version 2
+pages, the air mattress and this program's 80 ms refresh.
+
 ## Registering a family
 
 A family keeps its files to itself, so parallel family PRs do not touch a

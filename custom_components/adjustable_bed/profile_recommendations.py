@@ -72,6 +72,8 @@ from .const import (
     BED_TYPE_RICHMAT_CLASSIC_APPS,
     BED_TYPE_RICHMAT_EASY_REST,
     BED_TYPE_RICHMAT_THOMAS,
+    BED_TYPE_RM_SMART_BED,
+    BED_TYPE_RMBED,
     BED_TYPE_RONCO_MOTION,
     BED_TYPE_SEALY_SMART_LIFE,
     BED_TYPE_SIMMONS_BLUE,
@@ -453,6 +455,8 @@ def recommend_profile(
         BED_TYPE_DOCTOR_SLEEP,
         BED_TYPE_RICHMAT_THOMAS,
         BED_TYPE_POSH_LAVISH,
+        BED_TYPE_RMBED,
+        BED_TYPE_RM_SMART_BED,
     }
     if current in apps or (current != bed_type and bed_type in matches):
         # An explicitly selected app already resolves this generic identity.

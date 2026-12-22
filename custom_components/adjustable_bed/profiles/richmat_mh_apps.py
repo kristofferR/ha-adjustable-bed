@@ -10,7 +10,7 @@ from dataclasses import dataclass
 from typing import Final
 
 from ..const import AUTOMATIC_LABEL
-from . import doctor_sleep
+from . import doctor_sleep, rmbed
 from .bedtech_classic import SURFACE_IDS as BEDTECH_MODELS
 from .posh_lavish import APP as POSH_LAVISH
 from .posh_lavish import LAYOUTS as POSH_LAVISH_LAYOUTS
@@ -53,6 +53,14 @@ APPS: Final = {
     "bedtech_classic": AppProfile(
         "bedtech_classic", "Bed Tech", "com.richmat.bed_tech", "2.8.3", 13,
         RICHMAT_MH["bedtech_classic"], True, True, True, False, (14, 18, 19), 3,
+    ),
+    rmbed.RMBED: AppProfile(
+        rmbed.RMBED, "RMBed", "com.richmat.rmbed", "1.1.5", 9,
+        RICHMAT_MH[rmbed.RMBED], True, True, False, False, (14, 18, 19), 0,
+    ),
+    rmbed.RM_SMART_BED: AppProfile(
+        rmbed.RM_SMART_BED, "RMSmart Bed", "com.richmat.smartbed", "1.0.2", 3,
+        RICHMAT_MH[rmbed.RM_SMART_BED], True, True, False, False, (14, 18, 19), 0,
     ),
 }
 
@@ -103,6 +111,8 @@ def models(app: str) -> tuple[str, ...]:
         return tuple(POSH_LAVISH_LAYOUTS)
     if app == doctor_sleep.APP:
         return (*doctor_sleep.SURFACES, *(f"{key}_plain" for key in doctor_sleep.UNNUMBERED))
+    if app in rmbed.BUILDS:
+        return rmbed.models(app)
     if app == "bedtech_classic":
         return BEDTECH_MODELS
     return tuple(
@@ -116,11 +126,15 @@ def variants(app: str) -> dict[str, str]:
 
     if app == POSH_LAVISH:
         return {f"model_{model}": layout.name for model, layout in POSH_LAVISH_LAYOUTS.items()}
-    if app == doctor_sleep.APP:
+    if app == doctor_sleep.APP or app in rmbed.BUILDS:
         return {
             "auto": AUTOMATIC_LABEL,
-            **{f"model_{key}": key.upper() for key in doctor_sleep.SURFACES},
-            **{f"model_{key}_plain": f"{key.upper()} (no saved number)" for key in doctor_sleep.UNNUMBERED},
+            **{
+                f"model_{model}": f"{model.removesuffix('_plain').upper()} (no saved number)"
+                if model.endswith("_plain")
+                else model.upper()
+                for model in models(app)
+            },
         }
     labels = MODEL_LABELS if app == "bedtech_classic" else NAMED_MODELS
     choices = {

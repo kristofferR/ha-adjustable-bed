@@ -152,6 +152,10 @@ _RUF_RICHMAT_QUERIES: dict[str, set[bytes]] = {
     "americanstar": {*ruf_richmat.INIT_VER2, ruf_richmat.MUSIC_QUERY, _CALENDAR_QUERY},
     "bailey2": {*ruf_richmat.INIT_VER2, ruf_richmat.MUSIC_QUERY, _CALENDAR_QUERY},
     "tx": {_CALENDAR_QUERY},
+    **dict.fromkeys(
+        ("rmbed", "rm_smart_bed"),
+        {*ruf_richmat.INIT_VER2, ruf_richmat.MUSIC_QUERY, _CALENDAR_QUERY},
+    ),
 }
 
 

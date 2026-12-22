@@ -986,12 +986,16 @@ RUF_RICHMAT_APPS: Final[dict[str, str]] = {
 BED_TYPE_RICHMAT_NISCO: Final = "richmat_nisco"
 BED_TYPE_RICHMAT_MLILY_SUPREME: Final = "richmat_mlily_supreme"
 BED_TYPE_DOCTOR_SLEEP: Final = "doctor_sleep"
+BED_TYPE_RMBED: Final = "rmbed"  # com.richmat.rmbed
+BED_TYPE_RM_SMART_BED: Final = "rm_smart_bed"  # com.richmat.smartbed
 BED_TYPE_BEDTECH_CLASSIC: Final = "bedtech_classic"
 RICHMAT_MH_APP_CATALOGS: Final[dict[str, str]] = {
     BED_TYPE_RICHMAT_NISCO: "nisco",
     BED_TYPE_RICHMAT_MLILY_SUPREME: "mlily_supreme",
     BED_TYPE_BEDTECH_CLASSIC: "bedtech_classic",
     BED_TYPE_DOCTOR_SLEEP: "doctor_sleep",
+    BED_TYPE_RMBED: "rmbed",
+    BED_TYPE_RM_SMART_BED: "rm_smart_bed",
 }
 RICHMAT_MH_APPS: Final[dict[str, str]] = {
     BED_TYPE_RICHMAT_REVIVE: "revive",
@@ -3739,6 +3743,7 @@ BED_MOTOR_PULSE_DEFAULTS: Final = {
     # Richmat MH apps: KEEP repeats at each control's own interval (100 ms for
     # every motor); the count bounds an HA hold.
     **dict.fromkeys(RICHMAT_MH_APPS, (10, 100)),
+    **dict.fromkeys((BED_TYPE_RMBED, BED_TYPE_RM_SMART_BED), (12, 80)),  # 80 ms KEEP refresh
     # Malouf New OKIN (Nordic): 100ms delay → 10 repeats = 1.0s total
     # Source: com.malouf.bedbase / com.lucid.bedbase ANALYSIS.md
     BED_TYPE_MALOUF_NEW_OKIN: (10, 100),

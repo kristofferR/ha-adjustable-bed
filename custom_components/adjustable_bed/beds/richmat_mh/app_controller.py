@@ -16,6 +16,7 @@ from ...command_scheduler import current_command_context
 from ...const import RICHMAT_MH_APP_CATALOGS
 from ...controller_state import StateKey
 from ...execution import HOLD_CEILING_MS
+from ...profiles import rmbed
 from ...profiles.richmat_mh_apps import APPS
 from ..base import BedController
 from ..builder import BuildContext
@@ -132,6 +133,9 @@ class RichmatMHAppController(RufRichmatController):
     waist_mattress = False
     subscribe_all_matches = False
     preserve_gesture_mode = False
+    # The release after a tap, and the refresh of a held voice phrase.
+    tap_release_s = 0.12
+    voice_refresh_ms = 120
     excluded_init_frames = (protocol.TX_AROMA, protocol.TX_SPEECH)
 
     def __init__(
@@ -446,7 +450,7 @@ class RichmatMHAppController(RufRichmatController):
                 else:
                     await self._dispatch(codec.command(code, mode))
             finally:
-                delay = 0.15 if self._fixed_remote else 0.12
+                delay = 0.15 if self._fixed_remote else self.tap_release_s
                 if mode is None:
                     await self._release(delay)
                 else:
@@ -562,12 +566,12 @@ class RichmatMHAppController(RufRichmatController):
         if control.code == codec.STOP:
             await self._release()
         elif control.keep_ms:
-            await self._held(control._replace(keep_ms=120))
+            await self._held(control._replace(keep_ms=self.voice_refresh_ms))
         else:
             try:
                 await self.write_command(codec.command(control.code))
             finally:
-                await self._release()
+                await self._release(self.tap_release_s)
 
     @property
     def controller_state_binary_sensor_specs(self) -> tuple[ControllerStateBinarySensorSpec, ...]:
@@ -812,6 +816,14 @@ async def build_controller(ctx: BuildContext) -> BedController:
 
         await ctx.coordinator.hass.async_add_executor_job(catalog, app)
         return DoctorSleepController(ctx.coordinator, variant=ctx.variant or "auto", name=ctx.live_device_name)
+    if app in rmbed.BUILDS:
+        await ctx.preload("richmat_mh.rmbed")
+        from .rmbed import RMBedController
+
+        await ctx.coordinator.hass.async_add_executor_job(catalog, app)
+        return RMBedController(
+            ctx.coordinator, app=app, variant=ctx.variant or "auto", name=ctx.live_device_name
+        )
     if app == "bedtech_classic":
         await ctx.preload("bedtech.classic")
         from ..bedtech.classic import build_classic_controller
