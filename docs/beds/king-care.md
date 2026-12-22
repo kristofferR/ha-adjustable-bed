@@ -229,8 +229,9 @@ the mattress may keep moving, because no stop can reach it.
 
 [Frozen frames and replies](../../tests/king_care_vectors.py), their
 [tests](../../tests/test_king_care_vectors.py) and
-[complete sessions](../../tests/test_wire_king_care.py) for every model on both
-routes.
+[complete sessions](../../tests/test_wire_king_care.py) for every model and both
+routes. The [Home Assistant tests](../../tests/test_king_care.py) run every model
+on each route.
 
 ## Profiles
 
