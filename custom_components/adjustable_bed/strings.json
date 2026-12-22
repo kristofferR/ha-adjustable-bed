@@ -617,9 +617,23 @@
           "confirm": "I confirmed this address in the Power Bob Ultra app"
         }
       },
+      "ifit_transformer_confirm": {
+        "title": "Confirm your iFit Transformer receiver",
+        "description": "Confirm that the **iFit Transformer** app controls your bed at Bluetooth address `{address}`. Other adjustable beds can also advertise an iFlex name.",
+        "data": {
+          "confirm": "I confirmed this address in the iFit Transformer app"
+        }
+      },
       "retry_power_bob_ultra_receiver": {
         "title": "Verify your Power Bob Ultra receiver",
         "description": "The Bluetooth adapter needs a recent packet with a complete iFlex name and a compatible control channel for **{name}**. Disconnect the app to free the Bluetooth connection, wake the bed, and try again.\n\n{capabilities}",
+        "data": {
+          "action": "What would you like to do?"
+        }
+      },
+      "retry_ifit_transformer_receiver": {
+        "title": "Verify your iFit Transformer receiver",
+        "description": "Home Assistant needs a recent Bluetooth packet with an iFlex name and a compatible control channel for **{name}**. Disconnect the app to free the Bluetooth connection, wake the bed, and try again.\n\n{capabilities}",
         "data": {
           "action": "What would you like to do?"
         }
@@ -1168,7 +1182,7 @@
       },
       "limoss_family": {
         "title": "Which app controls this Limoss receiver?",
-        "description": "Choose the app you use on your phone. Limoss Remote, FSM Relax, Caresse and stawett Remote can use the same Bluetooth service. Choose the older controls if you use no app.",
+        "description": "Choose the app you use on your phone. Limoss Remote, FSM Relax, Caresse, stawett Remote and PM Control can use the same Bluetooth service. Choose the older controls if you use no app.",
         "data": {
           "choice": "App"
         }
@@ -1323,7 +1337,6 @@
       "dr_oz_verification_required": "Home Assistant must verify this Dr Oz Base receiver before saving it.",
       "adjustable_lift_bed_verification_required": "Verify the Adjustable Lift Bed Bluetooth connection before saving this receiver.",
       "moteck_adapter_verification_required": "Verify the Bluetooth connection before saving this receiver.",
-      "moteck_tba5_verification_required": "Verify the MOTECK TBA5 Bluetooth connection before saving this receiver.",
       "beyosa_verification_required": "Home Assistant needs to verify the selected Beyosa receiver before it can save these controls.",
       "ergoguest_receiver_mismatch": "The Bluetooth device lacks a channel ErgoGuest needs. Check the selected device, the app and its sleep sensor choice.",
       "gmmotors_302_receiver_mismatch": "The Bluetooth device does not match the selected GM Bed Control remote. Check the address and remote name.",
@@ -1341,6 +1354,7 @@
       "jerome_c3_receiver": "Home Assistant could not verify the selected Jerome's C3 receiver.",
       "okin_gateway_receiver": "Home Assistant could not verify the receiver's address and Bluetooth control channels.",
       "power_bob_ultra_receiver": "Home Assistant could not verify the selected Power Bob Ultra receiver.",
+      "ifit_transformer_receiver": "Home Assistant could not verify the selected iFit Transformer receiver.",
       "hastens_receiver_mismatch": "Home Assistant could not verify the selected Hästens receiver. Check its Bluetooth address and the exact model shown in the app.",
       "vindo_receiver_mismatch": "This device is missing the Bluetooth control or position channels required by Vindö. Check the device or select the app you use with it.",
       "discovery_disabled": "Finding new beds automatically is turned off. To turn it back on, add the integration and choose Find new beds automatically.",
@@ -1375,6 +1389,7 @@
       "jerome_c3_confirm": "Confirm that this is the address of the receiver you control with the Jerome's C3 app.",
       "okin_gateway_confirmation_required": "Confirm that the selected app and layout control this receiver.",
       "power_bob_ultra_confirm": "Confirm that this is the address of the receiver you control with the Power Bob Ultra app.",
+      "ifit_transformer_confirm": "Confirm that this is the address of the receiver you control with the iFit Transformer app.",
       "hastens_confirmation_required": "Confirm that the stock app moves this receiver before continuing.",
       "emons_model_required": "Select the model shown in the Emons app.",
       "emons_address_confirmation": "Enter the selected Bluetooth address to confirm that the Emons app controls this bed.",
@@ -7219,6 +7234,41 @@
       "sensai_right_sleep_window": {
         "name": "Right sleep window"
       },
+      "ahb_mybed_body_massage_level": {
+        "name": "Whole-body massage level",
+        "state": {
+          "off": "Off",
+          "low": "Low",
+          "medium": "Medium",
+          "high": "High"
+        }
+      },
+      "ahb_mybed_left_pressure": {
+        "name": "Left pressure"
+      },
+      "ahb_mybed_left_firmness_level": {
+        "name": "Left firmness level",
+        "state": {
+          "plush": "Plush",
+          "medium_plush": "Medium plush",
+          "medium": "Medium",
+          "medium_firm": "Medium firm",
+          "firm": "Firm"
+        }
+      },
+      "ahb_mybed_right_pressure": {
+        "name": "Right pressure"
+      },
+      "ahb_mybed_right_firmness_level": {
+        "name": "Right firmness level",
+        "state": {
+          "plush": "Plush",
+          "medium_plush": "Medium plush",
+          "medium": "Medium",
+          "medium_firm": "Medium firm",
+          "firm": "Firm"
+        }
+      },
       "myisense_head_level": {
         "name": "Head massage intensity"
       },
@@ -10605,6 +10655,12 @@
       "sensai_right_zone_2_heating": {
         "name": "Right zone 2 heating"
       },
+      "ahb_mybed_left_adjusting": {
+        "name": "Left side adjusting"
+      },
+      "ahb_mybed_right_adjusting": {
+        "name": "Right side adjusting"
+      },
       "myisense_adjusting": {
         "name": "Adjusting firmness"
       },
@@ -11263,6 +11319,12 @@
       },
       "myisense_right_firmness_shortcut": {
         "name": "Right firmness shortcut"
+      },
+      "ahb_mybed_left_firmness": {
+        "name": "Left firmness"
+      },
+      "ahb_mybed_right_firmness": {
+        "name": "Right firmness"
       },
       "myisense_left_firmness": {
         "name": "Left firmness"
@@ -17397,12 +17459,12 @@
       }
     },
     "serta_wake_up": {
-      "name": "Serta Motion Signature wake-up",
+      "name": "Serta Motion Signature and America's Sleep Specialists wake-up",
       "description": "Run the selected massage and lift steps now. Use an automation to choose the start time. Stop cancels the remaining steps.",
       "fields": {
         "device_id": {
           "name": "Bed",
-          "description": "The Serta Motion Signature bed or combined bed."
+          "description": "The Serta Motion Signature or America's Sleep Specialists bed or combined bed."
         },
         "side": {
           "name": "Side",
@@ -20019,6 +20081,12 @@
     "lowrider_flat_busy": {
       "message": "Wait for the previous LowRider preset timer to finish before choosing Flat."
     },
+    "kingtronic_receiver": {
+      "message": "Select a Bluetooth device whose name contains RLBLE: and that has the control channel the iFLEX Remote app uses."
+    },
+    "power_bob_plus_receiver": {
+      "message": "Select a named Bluetooth device with the control channel the Power Bob Plus app uses."
+    },
     "luna_receiver": {
       "message": "The selected Luna route did not find a writable characteristic on this receiver."
     },
@@ -20563,6 +20631,18 @@
       "message": "Choose a head or foot movement or massage intensity hold."
     },
     "power_bob_ultra_hold_duration": {
+      "message": "Choose a hold duration from 1 to {limit} milliseconds."
+    },
+    "ifit_transformer_native_backend": {
+      "message": "iFit Transformer cannot use this Bluetooth adapter. Select a compatible Bluetooth proxy or adapter."
+    },
+    "ifit_transformer_receiver": {
+      "message": "Home Assistant could not verify the selected address, recent iFlex name and Bluetooth control channel for the iFit Transformer receiver."
+    },
+    "ifit_transformer_hold_control": {
+      "message": "Choose a head, foot or leg movement or a massage intensity hold."
+    },
+    "ifit_transformer_hold_duration": {
       "message": "Choose a hold duration from 1 to {limit} milliseconds."
     },
     "hastens_receiver_mismatch": {
@@ -23775,7 +23855,7 @@
         "ergomotion_apps": "Ergomotion, Ergomotion 4.0 or Serta MP Remote app",
         "ore_apps": "Avanti, AMERICANSTAR, Bedsense Bases, ComfortFurniture, INNOVA, MaxCoil Una or Dynasty app",
         "okin_seating_apps": "Adjustable Lite, Simon Li, Heal Every Night or OKIN-Seating app",
-        "purple_base_json": "Purple Smart Base, Member's Mark or Linx / Juna Sleep",
+        "purple_base_json": "Purple Smart Base, Member's Mark, AHB MyBed or Linx / Juna Sleep",
         "coolbase": "Cool Base app (with fan)",
         "other_route": "No app: another Keeson remote",
         "another": "Another app or remote: search every app",
@@ -23886,7 +23966,7 @@
         "limoss_remote": "Limoss Remote app: bed or chair layouts and eight local memories",
         "fsm_relax": "FSM Relax app: bed or chair profile with app-labelled controls",
         "caresse_limoss": "Caresse app: bed or chair with local memory positions",
-        "stawett_remote": "stawett Remote app for beds and chairs",
+        "stawett_remote": "stawett Remote or PM Control app for beds and chairs",
         "generic": "No app: Stawett or older Limoss controls",
         "another": "Another app or remote: search every app",
         "keep": "Keep the detected or saved controls"

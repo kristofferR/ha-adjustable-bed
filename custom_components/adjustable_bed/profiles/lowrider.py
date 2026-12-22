@@ -1,5 +1,9 @@
-"""Customatic LowRider 2.4 (7), one Bed Lift layout and one massage zone."""
+"""Customatic LowRider 2.4 (7), one Bed Lift layout and one massage zone.
 
+``Press`` and ``KeyRemote`` also describe the other apps on this codec.
+"""
+
+from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Final
 
@@ -12,16 +16,31 @@ TAP_MS: Final = 500
 
 
 @dataclass(frozen=True, slots=True)
-class Motion:
-    press: Key
-    release: Key
+class Press:
+    """One key: its press, and every frame that lets it go. No release: a plain click."""
+
+    press: int
+    releases: tuple[int, ...] = ()
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class KeyRemote:
+    """An app whose every button is one ``Press``."""
+
+    key: str
+    axes: tuple[str, ...]
+    controls: Mapping[str, Press]
+    write_gap_ms: int = 0
+    """The app's wait after each write, before the next frame."""
+    card_holds: bool = False
+    """The app holds every button from finger down to finger up."""
 
 
 MOTIONS: Final = {
-    "head_up": Motion(Key.HEAD_UP, Key.RELEASE_HEAD_UP),
-    "head_down": Motion(Key.HEAD_DOWN, Key.RELEASE),
-    "feet_up": Motion(Key.FOOT_UP, Key.RELEASE),
-    "feet_down": Motion(Key.FOOT_DOWN, Key.RELEASE),
+    "head_up": Press(Key.HEAD_UP, (Key.RELEASE_HEAD_UP,)),
+    "head_down": Press(Key.HEAD_DOWN, (Key.RELEASE,)),
+    "feet_up": Press(Key.FOOT_UP, (Key.RELEASE,)),
+    "feet_down": Press(Key.FOOT_DOWN, (Key.RELEASE,)),
 }
 FLAT_GUARD_MS: Final = {
     Key.ANTI_SNORE: 6000,

@@ -1,6 +1,7 @@
 """Shared mattress capabilities. Neither app controls adjustable base motors."""
 
 import asyncio
+from typing import Any
 
 from ...command_scheduler import note_frame_skipped
 from ..base import BedController
@@ -11,7 +12,7 @@ class MattressController(BedController):
     def requires_notification_channel(self) -> bool:
         return True
 
-    def _format_command_trace_payload(self, command: bytes) -> None:
+    def _format_command_trace_payload(self, command: bytes) -> dict[str, Any] | None:
         return None
 
     @property

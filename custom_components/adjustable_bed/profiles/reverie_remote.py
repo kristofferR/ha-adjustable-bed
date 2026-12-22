@@ -1,4 +1,4 @@
-"""Reverie Remote 1.2 and Serta Motion Signature 1.8, Normal and King."""
+"""Reverie Remote 1.2, Serta Motion Signature 1.8 and America's Sleep Specialists 1.3."""
 
 from dataclasses import dataclass
 from typing import Final
@@ -20,8 +20,11 @@ class RemoteProfile:
 
 
 REVERIE: Final = RemoteProfile("Reverie Remote app", target_unit="%", initial_light_timer=None)
+# America's Sleep Specialists 1.3 is the same app under another brand.
 SERTA: Final = RemoteProfile(
-    "Serta Motion Signature Remote app", target_unit=None, initial_light_timer="Off"
+    "Serta Motion Signature Remote and America's Sleep Specialists apps",
+    target_unit=None,
+    initial_light_timer="Off",
 )
 SERTA_MASSAGE_TO_LIFT_SECONDS: Final = 2
 SERTA_HEAD_TO_FOOT_SECONDS: Final = 30

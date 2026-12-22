@@ -5,6 +5,7 @@ from ..const import (
     BED_TYPE_CUSTOMATIC_DEMO,
     BED_TYPE_EASY_REST,
     BED_TYPE_IFIT,
+    BED_TYPE_IFIT_TRANSFORMER,
     BED_TYPE_LEGGETT_OKIN,
     BED_TYPE_OKIN_7BYTE,
     BED_TYPE_OKIN_REMOTE_BTS,
@@ -29,7 +30,8 @@ HINTS: tuple[Hint, ...] = (
         device_name_only=True,
     ),
     names(
-        NAME_FRAGMENT, bed_types={BED_TYPE_RIZE_CONTEMPO_III, BED_TYPE_POWER_BOB_ULTRA},
+        NAME_FRAGMENT,
+        bed_types={BED_TYPE_RIZE_CONTEMPO_III, BED_TYPE_POWER_BOB_ULTRA, BED_TYPE_IFIT_TRANSFORMER},
         anywhere=True, packet_name_only=True,
     ),
     names(*SMARTBED, bed_types={BED_TYPE_EASY_REST}, connectable=True),

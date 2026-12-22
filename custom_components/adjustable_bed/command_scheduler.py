@@ -1429,6 +1429,9 @@ class DeviceCommandScheduler:
                     prepared=False,
                 )
                 handle.stream = stream
+                # The stream outlives its first caller. A cancelled caller only
+                # retires its own member, below.
+                handle.context.caller_is_cancelling = None
                 stream.handle = handle
                 # Members carry the failure; nobody awaits the streamer itself.
                 handle.future.add_done_callback(_consume_failure)

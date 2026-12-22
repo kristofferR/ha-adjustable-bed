@@ -249,6 +249,10 @@
       "adjustamattress:P4_L6",
       "adjustamattress:props_wwr"
     ],
+    "ahb_mybed": [
+      "ahb_mybed",
+      "ahb_mybed_pump"
+    ],
     "ai_bed": [
       "ai_bed",
       "ai_bed:201",
@@ -1519,8 +1523,15 @@
       "yamada",
       "yamada:p2"
     ],
+    "key_remote": [
+      "kingtronic",
+      "kingtronic:write",
+      "power_bob_plus",
+      "power_bob_plus:write"
+    ],
     "langjue": [
       "langjue",
+      "langjue:5515",
       "langjue:alya_smart_bed",
       "langjue:head_foot",
       "langjue:rest_assist",
@@ -2897,6 +2908,7 @@
       "rize_aviada"
     ],
     "rize_contempo_iii": [
+      "ifit_transformer",
       "jerome_c3",
       "power_bob_ultra",
       "rize_clarity_ii",
