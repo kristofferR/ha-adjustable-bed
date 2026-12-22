@@ -17,6 +17,7 @@ shared by the pairing wizard, paired coordinator, and lossless unpair path.
 from __future__ import annotations
 
 import hashlib
+import re
 from collections.abc import Collection, Iterable, Mapping
 from typing import Any, Final, TypedDict, cast
 
@@ -270,6 +271,8 @@ KEY_SINGLE_ADDRESS_ORIGIN_ENTITY_UNIQUE_IDS: Final = (
     "single_address_origin_entity_unique_ids"
 )
 PAIR_LAYOUT_CAPABILITY_KEY: Final = "pair_layout"
+# Hardware details of each side's device, by side (paired_devices.py).
+KEY_PHYSICAL_DEVICES: Final = "pair_physical_devices"
 _STANDALONE_ONLY_APP_NAMES: Final = {
     BED_TYPE_GMMOTORS_302: "Germany Motions GM Bed Control 3.0.2",
     "myisense_pump": "myisense mattress pump",
@@ -635,6 +638,84 @@ def with_updated_child(
     new_data = dict(entry_data)
     new_data[CONF_PAIR_CHILDREN] = updated
     return new_data
+
+
+_OTHER_SIDE: Final = {SIDE_LEFT: SIDE_RIGHT, SIDE_RIGHT: SIDE_LEFT}
+# The left receiver's model or layout decides what these apps offer on each side.
+_LEFT_RECEIVER_ROLE_BED_TYPES: Final = frozenset({BED_TYPE_AEROFLEX, BED_TYPE_TRUEMOTION})
+
+
+def can_swap_sides(
+    entry_data: Mapping[str, Any], options: Mapping[str, Any] | None = None
+) -> bool:
+    """Return whether left and right are only names for a pair's two receivers.
+
+    On one address the side is part of the commands and of every entity's
+    identity, and some apps keep features such as memory on the left receiver.
+    """
+    from .app_profiles import pair_profile
+    from .profile_id import entry_profile_id, profile_route
+
+    if entry_data.get(CONF_PAIR_MODE) != PAIR_MODE_SEPARATE_ADDRESS:
+        return False
+    for side in PAIR_SIDES:
+        if get_child(entry_data, side) is None:
+            return False
+        route = profile_route(entry_profile_id(effective_child_data(entry_data, side, options)))
+        profile = pair_profile(route.bed_type, route.variant)
+        if route.bed_type in _LEFT_RECEIVER_ROLE_BED_TYPES or (
+            profile is not None and profile.ordered_pair
+        ):
+            return False
+    return True
+
+
+def name_after_swap(name: str, side: str) -> str:
+    """Return a receiver's name once it leaves ``side``.
+
+    Only a name that says the side changes: "Bed left" becomes "Bed right",
+    while "RC2" stays.
+    """
+    other = _OTHER_SIDE[side]
+    for old, new in ((side, other), (side.title(), other.title()), (side.upper(), other.upper())):
+        name = re.sub(rf"(?<![^\W_]){old}(?![^\W_])", new, name)
+    return name
+
+
+def swap_pair_sides(entry_data: Mapping[str, Any]) -> dict[str, Any]:
+    """Return a two-address pair's data with its receivers on each other's side.
+
+    Each descriptor moves whole, so a receiver keeps its app, settings, bond
+    and provenance. Everything the parent stores by side moves with it.
+    """
+    moved: dict[str, dict[str, Any]] = {}
+    for side, other in _OTHER_SIDE.items():
+        child: dict[str, Any] = {**(get_child(entry_data, side) or {}), CONF_SIDE: other}
+        for key in (CONF_NAME, KEY_ORIGIN_TITLE):
+            if isinstance(name := child.get(key), str):
+                child[key] = name_after_swap(name, side)
+        origin = child.get(KEY_ORIGIN_DATA)
+        if isinstance(origin, Mapping) and isinstance(name := origin.get(CONF_NAME), str):
+            child[KEY_ORIGIN_DATA] = {**origin, CONF_NAME: name_after_swap(name, side)}
+        moved[other] = child
+
+    def by_new_side(values: Mapping[str, Any]) -> dict[str, Any]:
+        return {_OTHER_SIDE.get(side, side): value for side, value in values.items()}
+
+    data = dict(entry_data)
+    data[CONF_PAIR_CHILDREN] = [moved[side] for side in PAIR_SIDES]
+    data[CONF_PAIR_MEMBER_ADDRESSES] = [
+        str(moved[side][CONF_ADDRESS]).upper() for side in PAIR_SIDES
+    ]
+    # The shared bed type is the left side's, as build_pair_entry_data sets it.
+    if CONF_BED_TYPE in moved[SIDE_LEFT]:
+        data[CONF_BED_TYPE] = moved[SIDE_LEFT][CONF_BED_TYPE]
+    if isinstance(devices := data.get(KEY_PHYSICAL_DEVICES), Mapping):
+        data[KEY_PHYSICAL_DEVICES] = by_new_side(devices)
+    record = data.get(CONF_PROFILE_MIGRATION)
+    if isinstance(record, Mapping) and isinstance(sides := record.get("sides"), Mapping):
+        data[CONF_PROFILE_MIGRATION] = {**record, "sides": by_new_side(sides)}
+    return data
 
 
 # Pair-only keys live on the parent and must never appear in a child descriptor

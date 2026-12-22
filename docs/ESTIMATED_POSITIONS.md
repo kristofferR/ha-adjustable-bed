@@ -229,6 +229,8 @@ buttons keep their entity IDs. If both beds have a position with the same name,
 choose the side or use the position's ID. Separating gives each bed back its
 own part of every position. A position of one side keeps its button, with its
 entity ID and settings; a position of both sides gets a new button on each bed.
+[Swapping left and right](CONFIGURATION.md#swapping-left-and-right) keeps them
+with each bed too.
 Removing a bed deletes its calibration and saved positions.
 
 ## Actions

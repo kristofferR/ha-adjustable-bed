@@ -1550,6 +1550,7 @@
           "settings": "Change settings",
           "pair_sides": "Add Left, Right and Both controls",
           "revert_sides": "Remove Left, Right and Both controls",
+          "swap_sides": "Swap left and right",
           "unpair": "Separate into two beds",
           "remove_bond": "Remove the Bluetooth bond",
           "left_settings": "Change left side settings",
@@ -1916,6 +1917,13 @@
       "remove_bond_result": {
         "title": "Bluetooth bond",
         "description": "{outcome}"
+      },
+      "swap_sides": {
+        "title": "Swap left and right",
+        "description": "Use this when the two beds ended up on the wrong sides.\n\n**{right}** becomes the left side and is shown as **{new_left}**. **{left}** becomes the right side and is shown as **{new_right}**.\n\n**Changes sides:** the card's left and right, the `side` field in actions, and the buttons that move one side to match the other. An action with `side: left` moves the other bed after the swap, so check automations that use it.\n\n**Stays with each bed:** its entities with their IDs, names, history and areas, its app and settings, its Bluetooth bond, and its calibration and saved positions. Automations that use an entity or a side's device keep moving the same bed.\n\nA running movement stops, and both beds reconnect. You can swap them back the same way.",
+        "data": {
+          "confirm": "Swap the sides"
+        }
       },
       "unpair": {
         "title": "Separate the Dual Bed",
@@ -21949,7 +21957,7 @@
       "message": "The {side} side of the combined bed did not disconnect, so nothing more was sent. It may still be connected; try again."
     },
     "pair_change_failed": {
-      "message": "Combining or separating the beds could not finish ({reason}). Try again, and reload the integration if it keeps failing."
+      "message": "Combining, separating or swapping the beds could not finish ({reason}). Try again, and reload the integration if it keeps failing."
     },
     "setup_connect_failed": {
       "message": "Could not connect to {name}. Check that it is powered on and in range of a Bluetooth adapter or proxy.{hint}"

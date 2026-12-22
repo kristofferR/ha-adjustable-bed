@@ -555,17 +555,21 @@ from .errors import (
 )
 from .fitting_apps import connected_service_uuids, fitting_app_choices
 from .import_executor import async_import_modules
+from .paired_devices import receiver_names
+from .paired_registry import async_swap_sides
 from .pairing import (
     KEY_SINGLE_ADDRESS_ORIGIN_ENTITY_UNIQUE_IDS,
     SPLIT_RETAINED_KEYS,
     aeroflex_pair_supported,
     build_pair_entry_data,
     build_single_address_pair_entry_data,
+    can_swap_sides,
     effective_child_data,
     get_child,
     inheritable_child_fields,
     is_paired,
     iter_children,
+    name_after_swap,
     pair_layouts_match,
     pair_member_addresses,
     rebuild_pair_entry_data,
@@ -13209,6 +13213,8 @@ class AdjustableBedOptionsFlow(
         if is_paired(data):
             if data.get(CONF_PAIR_MODE) == PAIR_MODE_SEPARATE_ADDRESS:
                 menu_options.extend(["left_settings", "right_settings"])
+            if can_swap_sides(data, self.config_entry.options):
+                menu_options.append("swap_sides")
             menu_options.append(
                 "revert_sides" if data.get(CONF_PAIR_MODE) == PAIR_MODE_SINGLE_ADDRESS else "unpair"
             )
@@ -13459,6 +13465,38 @@ class AdjustableBedOptionsFlow(
         return self.async_show_form(
             step_id=step_id,
             data_schema=vol.Schema({vol.Required("confirm", default=False): bool}),
+        )
+
+    async def async_step_swap_sides(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Confirm making the left receiver the right one, and the reverse."""
+        entry = self.config_entry
+        if user_input is not None and user_input.get("confirm"):
+
+            async def finish_swap() -> None:
+                try:
+                    await async_swap_sides(self.hass, entry)
+                except Exception:
+                    _LOGGER.exception("Could not swap the sides of %s", entry.entry_id)
+
+            # The swap unloads the entry this flow belongs to, so it runs once
+            # the flow has finished. The options stay as they are.
+            self.hass.async_create_task(
+                finish_swap(), f"adjustable_bed_swap_sides_{entry.entry_id}"
+            )
+            return self.async_create_entry(title="", data=dict(entry.options))
+
+        names = receiver_names(self.hass, entry)
+        return self.async_show_form(
+            step_id="swap_sides",
+            data_schema=vol.Schema({vol.Required("confirm", default=False): bool}),
+            description_placeholders={
+                "left": names[SIDE_LEFT],
+                "right": names[SIDE_RIGHT],
+                "new_left": name_after_swap(names[SIDE_RIGHT], SIDE_RIGHT),
+                "new_right": name_after_swap(names[SIDE_LEFT], SIDE_LEFT),
+            },
         )
 
     async def async_step_pair_sides(
