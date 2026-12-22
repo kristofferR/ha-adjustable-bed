@@ -248,6 +248,24 @@ async def test_a_second_cover_press_moves_its_motor_alongside_the_first(hass):
     ]
 
 
+async def test_cancelling_a_finished_press_leaves_the_other_motor_moving(hass):
+    async with rotobed_covers(hass) as (covers, frames):
+
+        async def script():
+            await covers["back"].async_open_cover()
+            await asyncio.Event().wait()
+
+        running = asyncio.create_task(script())
+        await asyncio.sleep(1.1)
+        lift = asyncio.create_task(covers["lift"].async_open_cover())
+        await asyncio.sleep(1)
+        running.cancel()
+        await lift
+    assert frames[5:] == [
+        (2, RELEASE), *((at, LIFT_UP) for at in (2, 2.5, 3)), (3.1, RELEASE),
+    ]
+
+
 async def test_reversing_a_cover_releases_the_motor_first(hass):
     async with rotobed_covers(hass) as (covers, frames):
         down = asyncio.create_task(covers["back"].async_close_cover())
@@ -270,7 +288,7 @@ async def test_stopping_one_cover_stops_every_motor(hass):
         await asyncio.gather(*presses)
         await asyncio.sleep(3)
     assert frames[:2] == [(0, HEAD_UP), (0.1, HEAD_AND_LIFT_UP)]
-    assert set(frames[2:]) == {(0.2, RELEASE)}
+    assert frames[2:] == [(0.2, RELEASE)]
 
 
 async def test_a_press_on_a_missing_motor_leaves_the_others_moving(hass):
