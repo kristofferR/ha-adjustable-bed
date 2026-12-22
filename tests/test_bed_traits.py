@@ -8,6 +8,9 @@ from homeassistant.core import HomeAssistant
 from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.adjustable_bed.bed_traits import (
+    _KINDS,
+    _VARIANT_KINDS,
+    DeviceKind,
     bed_traits,
     default_connection_mode,
     reads_positions,
@@ -40,13 +43,83 @@ from custom_components.adjustable_bed.const import (
     KEESON_VARIANT_ERGOMOTION,
     KEESON_VARIANT_OKIN,
     STARCODE_APP_CONNECTION_TIMEOUT_SECONDS,
+    SUPPORTED_BED_TYPES,
     VARIANT_AUTO,
 )
 from custom_components.adjustable_bed.coordinator import AdjustableBedCoordinator
+from custom_components.adjustable_bed.validators import is_valid_variant_for_bed_type
 
 
 def disconnect_after_command_default_enabled(bed_type: str, variant: str | None = None) -> bool:
     return default_connection_mode(bed_type, variant) == CONNECTION_MODE_RELEASE
+
+
+@pytest.mark.parametrize(
+    ("bed_type", "variant", "kind"),
+    [
+        (BED_TYPE_LINAK, None, DeviceKind.BED),
+        ("smart_comfort_synergy", None, DeviceKind.SEAT),
+        (BED_TYPE_KEESON, "okin_seating", DeviceKind.SEAT),
+        (BED_TYPE_KEESON, KEESON_VARIANT_OKIN, DeviceKind.BED),
+        ("okin_remote_bts", "seating-3", DeviceKind.SEAT),
+        ("richmat_app", "FWRM", DeviceKind.DESK),
+        ("richmat_app", VARIANT_AUTO, DeviceKind.BED),
+        (BED_TYPE_OKIN_RF_ECO_BT, None, DeviceKind.LIFT),
+        ("intex", None, DeviceKind.MATTRESS),
+        ("myisense_pump", None, DeviceKind.MATTRESS),
+        ("myisense", None, DeviceKind.BED),
+        ("smartlife", "iobed_remote", DeviceKind.MATTRESS),
+        ("air_pedic", "ras", DeviceKind.MATTRESS),
+        ("air_pedic", "rev", DeviceKind.BED),
+        ("heka", "al_secondary", DeviceKind.MATTRESS),
+        ("heka", "ai", DeviceKind.MATTRESS),
+        ("heka", "l5", DeviceKind.BED),
+        ("richmat_thomas", "model_waist", DeviceKind.MATTRESS),
+        ("taly", "airbag-a6", DeviceKind.MATTRESS),
+        ("taly", "mono-v1", DeviceKind.MATTRESS),
+        ("taly", "hub-a6", DeviceKind.BED),
+        ("mpe_v2", "h122", DeviceKind.MATTRESS),
+        ("ar_connect", "headboard", DeviceKind.HEADBOARD),
+        ("smartbed", "headboard126", DeviceKind.BED),
+        ("smartbed", "headboard265", DeviceKind.BED),
+        ("cheers_smart_bed", "storage_101", DeviceKind.BED),
+        ("cheers_smart_bed", "five_star", DeviceKind.BED),
+        (BED_TYPE_DOUBLESLEEP, "p3", DeviceKind.SENSOR),
+        ("casper_sleep_mm", None, DeviceKind.SENSOR),
+        (BED_TYPE_GOODVIBE, "sleep_rm", DeviceKind.SENSOR),
+        (BED_TYPE_GOODVIBE, VARIANT_AUTO, DeviceKind.BED),
+        ("hush_remote", None, DeviceKind.REMOTE),
+    ],
+)
+def test_kind_follows_the_bed_type_and_its_variant(
+    bed_type: str, variant: str | None, kind: DeviceKind
+) -> None:
+    """A variant's kind overrides its bed type's; everything unlisted is a bed (#1671)."""
+    assert bed_traits(bed_type, variant).kind is kind
+
+
+@pytest.mark.parametrize("bed_type", ["okin_remote_bts", "okin_uuid"])
+def test_numbered_okin_handsets_distinguish_seats_from_beds(bed_type: str) -> None:
+    for handset in ("84562", "84563", "84564", "84582"):
+        assert bed_traits(bed_type, handset).kind is DeviceKind.SEAT
+    assert bed_traits(bed_type, "84173").kind is DeviceKind.BED
+
+
+def test_kind_is_added_to_the_variant_traits() -> None:
+    """A separate sleep receiver is a sensor and still holds its link."""
+    traits = bed_traits("richmat_nisco", "sleep")
+    assert traits.kind is DeviceKind.SENSOR
+    assert traits.persistent_connection
+
+
+def test_kind_tables_name_real_bed_types_and_variants() -> None:
+    """A misspelled key would silently leave its product a bed."""
+    assert set(_KINDS) <= set(SUPPORTED_BED_TYPES)
+    unknown = [
+        key for key in _VARIANT_KINDS
+        if key[0] not in SUPPORTED_BED_TYPES or not is_valid_variant_for_bed_type(*key)
+    ]
+    assert not unknown
 
 
 @pytest.mark.parametrize("variant", [VARIANT_AUTO, "both", "side_a", "side_b"])

@@ -204,6 +204,9 @@ A new app is normally a profile plus its vectors, not a new controller.
    Its UUIDs, names and other protocol values belong to its profile
    (`profiles/<family>.py`) or codec, not to `const.py`. Hints and detection
    import them from there.
+   A product that is not an adjustable bed, such as a seat, desk, lift, mattress
+   unit or sleep sensor, gets its `DeviceKind` in `bed_traits.py`: `_KINDS` for
+   the bed type, `_VARIANT_KINDS` for a protocol variant.
 
 4. **Wire the controller in `beds/`.** A profile over an existing codec usually
    needs only its family controller and the profile's key. A new family adds a
