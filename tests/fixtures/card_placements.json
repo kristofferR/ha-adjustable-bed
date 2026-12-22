@@ -8220,6 +8220,12 @@
  "sensor:dauphin_alarm_time": {
   "card_section": "hidden"
  },
+ "sensor:deep_sleep_left": {
+  "card_section": "utility"
+ },
+ "sensor:deep_sleep_right": {
+  "card_section": "utility"
+ },
  "sensor:desk_height": {
   "card_section": "utility"
  },
@@ -8670,6 +8676,12 @@
  "sensor:legs_angle": {
   "card_section": "motors",
   "card_motor": "legs"
+ },
+ "sensor:light_sleep_left": {
+  "card_section": "utility"
+ },
+ "sensor:light_sleep_right": {
+  "card_section": "utility"
  },
  "sensor:limoss_remote_hardware_version": {
   "card_section": "hidden"
@@ -9398,6 +9410,12 @@
   "card_section": "massage",
   "card_role": "timer"
  },
+ "sensor:sleep_score_left": {
+  "card_section": "utility"
+ },
+ "sensor:sleep_score_right": {
+  "card_section": "utility"
+ },
  "sensor:sleeptime_alarm_status": {
   "card_section": "hidden"
  },
@@ -9881,6 +9899,12 @@
  },
  "sensor:timotion_ahf_status": {
   "card_section": "hidden"
+ },
+ "sensor:tossing_left": {
+  "card_section": "utility"
+ },
+ "sensor:tossing_right": {
+  "card_section": "utility"
  },
  "sensor:truemotion_firmware": {
   "card_section": "hidden"

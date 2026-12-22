@@ -36,6 +36,7 @@ from .codec import mline as mline_codec
 from .codec import richmat as richmat_codec
 from .codec import shus as shus_codec
 from .codec import sleep_assistant as sleep_assistant_codec
+from .codec import smartlife as smartlife_codec
 from .codec.keeson import parse_json_indication
 from .codec.smart_zone_bed import PumpIdRedactor
 from .const import (
@@ -52,6 +53,7 @@ from .const import (
     BED_TYPE_OKIN_RF_ECO_BT,
     BED_TYPE_OKIN_UUID,
     BED_TYPE_SINCA_COMFORT,
+    BED_TYPE_SMARTLIFE,
     COMFORT_MOTION_BTNAME_CHAR_UUID,
     COMFORT_MOTION_LIERDA3_BTNAME_CHAR_UUID,
     CONF_BED_TYPE,
@@ -297,6 +299,11 @@ class BLEDiagnosticRunner:
         self._client: BleakClient | None = None
         self._aireloom_capture = coordinator is not None and coordinator.bed_type in {"aireloom_adapt", "auto_pilot_2"}
         self._adaptiq_capture = coordinator is not None and coordinator.bed_type == "adaptiq"
+        self._iobed_capture = (
+            coordinator is not None
+            and coordinator.bed_type == BED_TYPE_SMARTLIFE
+            and coordinator.entry.data.get(CONF_PROTOCOL_VARIANT) == smartlife.IOBED
+        )
         self._bryte_private_channels: set[str] = set()
         self._using_coordinator_connection: bool = False
         self._notifications: deque[CapturedNotification] = deque(maxlen=MAX_CAPTURED_NOTIFICATIONS)
@@ -306,6 +313,7 @@ class BLEDiagnosticRunner:
         self._notification_payloads: dict[str, deque[bytes]] = {}
         self._pump_id_capture: tuple[BleakClient | None, PumpIdRedactor | None] | None = None
         self._richmat_capture: dict[str, richmat_codec.PrivateRecordFilter] = {}
+        self._smartlife_capture: dict[str, smartlife_codec.PrivateText] = {}
         self._richmat_reads: dict[str, richmat_codec.PrivateRecordFilter] = {}
         self._mline_capture: tuple[BleakClient | None, dict[str, mline_codec.Assembler]] | None = (
             None
@@ -915,6 +923,7 @@ class BLEDiagnosticRunner:
                 or uuid in _PRIVATE_CHARACTERISTICS
                 or (uuid == heka.IO and heka_codec.private(bytes(value)))
                 or uuid == smartlife.CHANNEL
+                or self._private_iobed_value(bytes(value), smartlife_codec.PrivateText())
                 or self._private_bryte_channel(uuid)
                 or (
                     uuid in {KEESON_JSON_WRITE_CHAR_UUID, KEESON_JSON_NOTIFY_CHAR_UUID}
@@ -1307,6 +1316,10 @@ class BLEDiagnosticRunner:
                 sensitive = True
             if self._private_mline_notification(uuid, payload):
                 sensitive = True
+            if self._private_iobed_value(
+                payload, self._smartlife_capture.setdefault(uuid, smartlife_codec.PrivateText())
+            ):
+                sensitive = True
             if uuid in smart_zone_bed.NOTIFIERS:
                 payload = self._redact_pump_id(uuid, payload)
             if sensitive:
@@ -1326,6 +1339,11 @@ class BLEDiagnosticRunner:
             characteristic_uuid,
             REDACTED if sensitive else payload.hex(),
         )
+
+    def _private_iobed_value(self, payload: bytes, text: smartlife_codec.PrivateText) -> bool:
+        """The iOBED app picks its characteristics at run time, so no UUID names them."""
+        private = text.feed(payload)
+        return private or self._iobed_capture
 
     def _private_richmat_value(
         self, uuid: str, payload: bytes, streams: dict[str, richmat_codec.PrivateRecordFilter]

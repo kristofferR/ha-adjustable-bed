@@ -94,7 +94,7 @@ Devices & services > Adjustable Bed** and choose **Reconfigure**.
 | Instant Comfort | [Personal Comfort / Instant Comfort](beds/personal-comfort.md#instant-comfort) |
 | Intellibed | [Intellibed Sleep Genius OLD](beds/keeson.md#intellibed-sleep-genius-old), [Intellibed Sleep Genius HHC](beds/motomotion.md#intellibed-sleep-genius-hhc) |
 | INTEX | [INTEX Air Mattress Remote](beds/intex.md) |
-| iOBED | [iOBED Remote](beds/smartlife.md#iobed-remote) |
+| iOBED | [iOBED](beds/smartlife.md#iobed), [iOBED Remote](beds/smartlife.md#iobed-remote) |
 | iSense | [myisense base](beds/keeson.md#myisense-base), [myisense mattress pump](beds/myisense.md) |
 | Jensen | [Jensen / Svane](beds/jensen.md) (JMC400, LinON Entry, LinOn), [Linak](beds/linak.md) |
 | Jerome's | [Customatic](beds/okin-nframe.md#customatic-family), [Remacro](beds/remacro.md), [Richmat](beds/richmat.md) |

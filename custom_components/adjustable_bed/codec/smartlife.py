@@ -138,6 +138,10 @@ def summary(side: str, day: date, month: bool) -> Request:
     return summary_for(side, int(day.strftime("%Y%m" if month else "%Y%m%d")))
 
 
+def today(side: str) -> Request:
+    return _request("QG" + side, "QR" + side)
+
+
 def turns(side: str, start: date, end: date) -> Request:
     return _request(f"DG{side}{start:%y%m%d}{end:%y%m%d}")
 
@@ -190,6 +194,23 @@ class Stream:
                 yield raw.decode("ascii") + ">"
             elif (self.preserve_spaces or byte != 32) and len(self.buffer) <= 64:
                 self.buffer.append(byte)
+
+
+# Sleep, schedules and Wi-Fi names in replies.
+_PRIVATE: Final = re.compile(rb"<(?:QR|D[GRS]|A[RL]|LT|WL|SSC)")
+
+
+class PrivateText:
+    """Spot private replies on any characteristic, also when split over notifications."""
+
+    def __init__(self) -> None:
+        self._open = b""
+
+    def feed(self, chunk: bytes) -> bool:
+        text = self._open + chunk
+        start = text.rfind(b"<")
+        self._open = text[start:][:64] if start > text.rfind(b">") else b""
+        return _PRIVATE.search(text) is not None
 
 
 @dataclass(slots=True)
@@ -319,6 +340,7 @@ def mobile_signal(request: Request) -> str:
         b"AG": "AR",
         b"DC": "DS",
         b"DG": "DR",
+        b"QG": "QR",
     }.get(data[1:3], "AK")
 
 

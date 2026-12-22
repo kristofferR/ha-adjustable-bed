@@ -442,9 +442,16 @@ async def test_manual_setup_preserves_registration_route_only(
     from tests.test_okin_family_flow import finish_check
 
     if profile.mobile:
-        client = _client(MobileMattress(profile.single))
+        from scripts.wire_beds._smartlife_iobed import IobedMattress
+        from tests.test_smartlife_iobed import iobed_client
+
+        client = (
+            _client(MobileMattress(profile.single))
+            if profile.history
+            else iobed_client(IobedMattress(profile.single))
+        )
         code = "ZZZx" + ("C" if profile.single else "c") + CODE[5:-5] + "abc01"
-        client.name = "other-ABC01"
+        client.name = "other-C-ABC01"
         assert app.registration(code, "other-12345", profile.variant) is None
         assert app.registration(code + "x", client.name, profile.variant) is None
     else:
@@ -580,7 +587,9 @@ async def test_alarm_changes_check_both_sides_before_writing(action, monkeypatch
     await ctrl.stop_notify()
 
 
-@pytest.mark.parametrize("profile", app.MOBILE.values(), ids=lambda profile: profile.key)
+@pytest.mark.parametrize(
+    "profile", [p for p in app.MOBILE.values() if p.history], ids=lambda profile: profile.key
+)
 async def test_mobile_ha_controls(
     hass,
     monkeypatch,

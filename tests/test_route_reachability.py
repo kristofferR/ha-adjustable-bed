@@ -1172,11 +1172,15 @@ def intex_cases() -> Iterator[Case]:
 
 def smartlife_cases() -> Iterator[Case]:
     """The registration chooses the settings. The receiver chooses the firmness sides."""
-    for variant in ("iobed_remote", "adaptive_sleep", "auto_pilot"):
+    for variant in ("iobed_remote", "adaptive_sleep", "auto_pilot", "iobed"):
         for layout, sides in (("single", "L"), ("dual", "LR")):
             rows = {"calibrate": b"<INST>", "right relief query": b"<BRR>"}
+            reads = ()
+            if variant == "iobed":
+                rows |= {"calibration query": b"<ING0>", "firmware": b"<VG>", "alarms": b"<AG>"}
+                reads = ("RX{}G0", "BR{}", "CT{}0", "RT{}G0", "QG{}")
             for side in sides:
-                for op in ("RX{}ST", "RX{}ED", "BP{}EN", "BP{}DS", "LG{}"):
+                for op in ("RX{}ST", "RX{}ED", "BP{}EN", "BP{}DS", "LG{}", *reads):
                     key = op.format(side)
                     rows[key] = f"<{key}>".encode()
                 for command, values in (("CT", range(1, 10)), ("RT", (5, 10, 20, 30))):
