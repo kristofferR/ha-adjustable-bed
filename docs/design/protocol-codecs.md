@@ -80,12 +80,13 @@ then queries an unsigned byte on a second service. A raw byte writer can
 serialize a precomputed opcode, but neither the pressure encoder nor the
 status decoder matches the [Neuma vectors](../../tests/neuma_vectors.py).
 
-Spirit Adaptix and Swiss Sense send seven keys in the frame the Octo Star2
-controller wrote as literals. Six of them equal its motor frames, so both now
-build through `codec/octo_star2.py`, and the seventh is the light key. The OCTO
-P1 packet escapes its payload and has other delimiters. The two apps share one
-profile because their frames, names, session and timing match. Star2 keeps its
-own field-tested tap timing.
+Spirit Adaptix, Swiss Sense and OCTO-Intelligent Home send seven keys in the
+frame the Octo Star2 controller wrote as literals. Six of them equal its motor
+frames, so all build through `codec/octo_star2.py`, and the seventh is the light
+key. The OCTO P1 packet escapes its payload and has other delimiters. Spirit
+Adaptix and Swiss Sense share one profile; OCTO-Intelligent Home adds a second
+profile over the same controller for its 100 ms motor refresh, single-shot light
+key and DIS firmware revision read. Star2 keeps its own field-tested tap timing.
 
 芝华仕智能床Z系 (CHEERS Z series) needs no codec. All 26 of its literals reproduce
 through `codec/motomotion.py`'s binary command with a zero parameter. The
@@ -112,7 +113,7 @@ docstring names its routes and their evidence.
 | Malouf (O2 Okin-like Malouf frames) | `codec/malouf.py` | `profiles/malouf.py` | [Malouf](../beds/malouf.md) | `tests/malouf_vectors.py` |
 | HEKA | `codec/aidi.py`, `codec/heka.py`, `codec/heka_report.py` | `profiles/heka.py` | [HEKA](../beds/heka.md) | `tests/heka_vectors.py` |
 | HHC `$#` frames: MotoMotion (from `main`), MotoSleep and Power Bob | `codec/motomotion.py` | `profiles/motomotion.py`, `profiles/motosleep.py` | [HHC `$#` frames](../beds/motomotion.md) | `tests/motomotion_vectors.py` |
-| Octo Star2 `68`…`16` keys: Octo Remote Star2, Spirit Adaptix and Swiss Sense | `codec/octo_star2.py` | `profiles/swiss_sense.py` | [Octo Star2 receivers](../beds/octo-star2.md) | `tests/swiss_sense_vectors.py` |
+| Octo Star2 `68`…`16` keys: Octo Remote Star2, Spirit Adaptix, Swiss Sense and OCTO-Intelligent Home | `codec/octo_star2.py` | `profiles/swiss_sense.py` | [Octo Star2 receivers](../beds/octo-star2.md) | `tests/swiss_sense_vectors.py` |
 | BedJet PowerLayer `01` keys (from `main`) | `codec/bedjet_powerlayer.py` | `profiles/bedjet_powerlayer.py` | [BedJet PowerLayer](../beds/bedjet-powerlayer.md) | `tests/bedjet_powerlayer_vectors.py` |
 | Kaidi mesh: Rize Seat, Floyd Home and ISleep | `codec/kaidi.py` | `profiles/kaidi.py` | [Kaidi](../beds/kaidi.md) | `tests/kaidi_vectors.py` |
 | JMC400: Jensen Adjustable Sleep and Svane Remote | `codec/jmc.py` | `profiles/jmc.py` | [JMC400](../beds/jmc.md) | `tests/jmc_vectors.py` |

@@ -1,4 +1,4 @@
-"""The Spirit Adaptix and Swiss Sense remotes: seven repeated keys and no STOP."""
+"""The Spirit Adaptix, Swiss Sense and OCTO-Intelligent Home remotes."""
 
 from __future__ import annotations
 
@@ -53,9 +53,20 @@ def _writers(client: BleakClient, service_uuid: str) -> Iterable[BleakGATTCharac
 class SwissSenseController(BedController):
     """Repeat a key while it is held. Its motors stop when the frames end."""
 
-    def __init__(self, coordinator: AdjustableBedCoordinator) -> None:
+    def __init__(
+        self,
+        coordinator: AdjustableBedCoordinator,
+        *,
+        profile: app.Profile = app.SWISS_SENSE,
+    ) -> None:
         super().__init__(coordinator)
+        self._profile = profile
         self._link: _Link | None = None
+        self._firmware: str | None = None
+
+    @property
+    def protocol_diagnostics(self) -> dict[str, object]:
+        return {"firmware": self._firmware} if self._firmware is not None else {}
 
     @property
     def execution(self) -> ExecutionCapabilities:
@@ -91,8 +102,39 @@ class SwissSenseController(BedController):
         writers = tuple(_writers(client, OCTO_STAR2_SERVICE_UUID))
         if not writers:
             raise BedNotConnectedError("bed_missing_service")
-        self._link = _Link(client, writers)
+        link = _Link(client, writers)
+        self._link = link
+        self._firmware = None
+        if self._profile.read_firmware:
+            await self._read_firmware(session, link)
+            if not session.is_current() or self._link is not link or not client.is_connected:
+                raise BedNotConnectedError
         await session.async_start_notify()
+
+    async def _read_firmware(self, session: ControllerSession, link: _Link) -> None:
+        """Read DIS Firmware Revision before notifications when the profile requests it."""
+        char = next(
+            (
+                candidate
+                for service in link.client.services
+                for candidate in service.characteristics
+                if candidate.uuid.lower() == app.FIRMWARE_CHAR
+                and "read" in candidate.properties
+            ),
+            None,
+        )
+        if char is None:
+            return
+        try:
+            async with asyncio.timeout(5.0):
+                raw = await link.client.read_gatt_char(char)
+        except (BleakError, TimeoutError, OSError):
+            _LOGGER.debug("Firmware revision read unavailable", exc_info=True)
+            return
+        if not session.is_current() or self._link is not link:
+            return
+        version = bytes(raw).decode("latin1").rstrip("\x00")
+        self._firmware = version or None
 
     async def start_notify(self, callback: Callable[[str, float], None] | None = None) -> None:
         """Subscribe as the apps do. Keys work without it and no reply is decoded."""
@@ -127,6 +169,7 @@ class SwissSenseController(BedController):
 
     def on_disconnect(self) -> None:
         self._link = None
+        self._firmware = None
 
     async def _write(
         self,
@@ -154,12 +197,13 @@ class SwissSenseController(BedController):
         self,
         command: bytes,
         repeat_count: int = 1,
-        repeat_delay_ms: int = app.REFRESH_MS,
+        repeat_delay_ms: int | None = None,
         cancel_event: asyncio.Event | None = None,
     ) -> None:
         """Send each refresh to every control characteristic, in discovery order."""
         link = self._live()
         cancel = self._coordinator.cancel_command if cancel_event is None else cancel_event
+        delay_ms = self._profile.refresh_ms if repeat_delay_ms is None else repeat_delay_ms
         loop = asyncio.get_running_loop()
         next_refresh = loop.time()
         for _ in range(repeat_count):
@@ -171,17 +215,20 @@ class SwissSenseController(BedController):
             if cancel.is_set():
                 note_frame_skipped()
                 return
-            next_refresh = loop.time() + repeat_delay_ms / 1000
+            next_refresh = loop.time() + delay_ms / 1000
             for char in link.writers:
                 await self._write(link.client, char, command, cancel)
 
     def motor_pulse_settings(self) -> tuple[int, int]:
-        return super().motor_pulse_settings()[0], app.REFRESH_MS
+        return super().motor_pulse_settings()[0], self._profile.refresh_ms
 
     async def _move(self, motor: str, up: bool) -> None:
         key = app.MOTORS[motor][0 if up else 1]
-        refreshes = self.leased_hold_refreshes(app.REFRESH_MS) or self.motor_pulse_settings()[0]
-        await self.write_command(key_frame(key), refreshes)
+        refreshes = (
+            self.leased_hold_refreshes(self._profile.refresh_ms)
+            or self.motor_pulse_settings()[0]
+        )
+        await self.write_command(key_frame(key), refreshes, self._profile.refresh_ms)
 
     async def stop_all(self) -> None:
         """Nothing to send: STOP ends the refresh, and that stops the motors."""
@@ -244,18 +291,24 @@ class SwissSenseController(BedController):
 
     @property
     def held_control_options(self) -> tuple[str, ...]:
-        return ("light",)
+        return ("light",) if self._profile.light_hold_tap_ms is not None else ()
 
     def standard_button_hold_spec(self, key: str) -> ControllerHoldSpec | None:
-        if key == "toggle_light":
-            return ControllerHoldSpec("light", app.TAP_MS, tap_before_hold=True)
+        if key == "toggle_light" and self._profile.light_hold_tap_ms is not None:
+            return ControllerHoldSpec(
+                "light", self._profile.light_hold_tap_ms, tap_before_hold=True
+            )
         return None
 
     async def hold_control(self, control: str, duration_ms: int) -> None:
-        if control != "light":
+        if control != "light" or self._profile.light_hold_tap_ms is None:
             raise self.not_supported(control)
         hold_ms = self.leased_hold_ms(duration_ms)
         deadline = asyncio.get_running_loop().time() + hold_ms / 1000
         with suppress(GattWriteDeadlineExpired):
             async with gatt_write_deadline(deadline):
-                await self.write_command(key_frame(Key.LIGHT), ceil(hold_ms / app.REFRESH_MS))
+                await self.write_command(
+                    key_frame(Key.LIGHT),
+                    ceil(hold_ms / self._profile.refresh_ms),
+                    self._profile.refresh_ms,
+                )

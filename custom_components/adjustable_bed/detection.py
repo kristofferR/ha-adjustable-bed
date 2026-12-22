@@ -207,6 +207,7 @@ from .const import (
     BED_TYPE_NEUMA,
     BED_TYPE_NORDIC_ERGO,
     BED_TYPE_OCTO,
+    BED_TYPE_OCTO_INTELLIGENT_HOME,
     BED_TYPE_OKIMATTMOTION,
     BED_TYPE_OKIMIKI,
     BED_TYPE_OKIN_7BYTE,
@@ -824,7 +825,8 @@ def _rests_on_shared_service(
             or isinstance(hint, NameHint) and not hint.bed_types.issubset(
                 {
                     "avek", BED_TYPE_AMINACH, BED_TYPE_AMINACH_BASIC, *MOTECK_ADAPTER_BED_TYPES,
-                    "softide", BED_TYPE_SMART_AIR_BED, BED_TYPE_CHEERS_Z_SERIES, BED_TYPE_SWISS_SENSE,
+                    "softide", BED_TYPE_SMART_AIR_BED, BED_TYPE_CHEERS_Z_SERIES,
+                    BED_TYPE_SWISS_SENSE, BED_TYPE_OCTO_INTELLIGENT_HOME,
                 }
             )
             for hint in first.hints
@@ -1180,6 +1182,7 @@ BED_TYPE_DISPLAY_NAMES: dict[str, str] = {
     BED_TYPE_OCTO: "OCTO Smart Control",
     BED_TYPE_COSYWORLD: "Cosyworld Smart Control",
     BED_TYPE_SWISS_SENSE: "Spirit Adaptix / Swiss Sense app",
+    BED_TYPE_OCTO_INTELLIGENT_HOME: "OCTO-Intelligent Home",
     BED_TYPE_REVERIE: "Reverie app",
     BED_TYPE_REVERIE_REMOTE: reverie_remote.REVERIE.label,
     BED_TYPE_SERTA_MOTION_SIGNATURE: reverie_remote.SERTA.label,
@@ -2050,12 +2053,22 @@ def _offer_name_rule_apps(
         # The Star2 receiver, whichever of its apps the bed came with.
         if result.bed_type is None:
             result.bed_type, result.confidence = BED_TYPE_SWISS_SENSE, 0.3
+            result.ambiguous_types = list(dict.fromkeys([
+                *(result.ambiguous_types or ()), BED_TYPE_OCTO_INTELLIGENT_HOME,
+            ]))
         elif result.bed_type == BED_TYPE_OCTO:
             result.confidence = min(result.confidence, 0.5)
-            result.ambiguous_types = [*(result.ambiguous_types or ()), BED_TYPE_SWISS_SENSE]
+            result.ambiguous_types = list(dict.fromkeys([
+                *(result.ambiguous_types or ()),
+                BED_TYPE_SWISS_SENSE,
+                BED_TYPE_OCTO_INTELLIGENT_HOME,
+            ]))
         else:
             return
-        result.signals.append("name:swiss_sense_app_candidate")
+        result.signals.extend((
+            "name:swiss_sense_app_candidate",
+            "name:octo_intelligent_home_app_candidate",
+        ))
     elif cheers_z_series.remote_from_name(service_info.name) and (
         result.bed_type in (None, BED_TYPE_TOPCARE)
         # An FFE0 receiver no name rule knows, which is only guessed to be an Octo.

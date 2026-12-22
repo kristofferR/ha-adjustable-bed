@@ -186,6 +186,7 @@ from .const import (
     BED_TYPE_NEUMA,
     BED_TYPE_NORDIC_ERGO,
     BED_TYPE_OCTO,
+    BED_TYPE_OCTO_INTELLIGENT_HOME,
     BED_TYPE_OKIMATTMOTION,
     BED_TYPE_OKIMIKI,
     BED_TYPE_OKIN_COWAY,
@@ -5717,6 +5718,12 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
         seed=_cheers_z_seed,
     ),
     BED_TYPE_SWISS_SENSE: SetupProfile(owns={
+        CONF_MOTOR_COUNT: 2,
+        CONF_HAS_MASSAGE: False,
+        CONF_DISABLE_ANGLE_SENSING: True,
+        CONF_MOTOR_PULSE_DELAY_MS: SET_BY_PROFILE,
+    }),
+    BED_TYPE_OCTO_INTELLIGENT_HOME: SetupProfile(owns={
         CONF_MOTOR_COUNT: 2,
         CONF_HAS_MASSAGE: False,
         CONF_DISABLE_ANGLE_SENSING: True,

@@ -1,13 +1,13 @@
 # Octo Star2 receivers
 
-**Status:** Partly tested (motors on a DA1458x receiver with Octo Remote Star2 keys; the light and the Spirit Adaptix and Swiss Sense profile need testing)
+**Status:** Partly tested (motors on a DA1458x receiver with Octo Remote Star2 keys; the light and the app profiles need testing)
 
 **Credit:** Reverse engineering by [kristofferR](https://github.com/kristofferR/ha-adjustable-bed), [goedh452](https://community.home-assistant.io/t/how-to-setup-esphome-to-control-my-bluetooth-controlled-octocontrol-bed/540790/10)
 
 ## Known Models
 
 - Receivers named `DA1458x`, or with `xtc` in the name
-- Beds that came with the Spirit Adaptix or Swiss Sense remote app
+- Beds that came with the Spirit Adaptix, Swiss Sense or OCTO-Intelligent Home app
 - Beds that came with Octo Remote Star2
 
 Other Swiss Sense beds use [OCTO Smart Control](octo.md), and Swiss Sense air
@@ -19,23 +19,25 @@ mattresses use [Adaptiq Sleep](adaptiq.md).
 |----------|-----|------------|---------|
 | ✅ | Spirit Adaptix 2.070601.18.20 (5) | `con.spirit.adaptix` | [Spirit Adaptix and Swiss Sense](#spirit-adaptix-and-swiss-sense) |
 | ✅ | Swiss Sense 2.070601.18.20 (5) | `com.swiss.sense` | [Spirit Adaptix and Swiss Sense](#spirit-adaptix-and-swiss-sense) |
+| ✅ | OCTO-Intelligent Home 1.1.3 (13) | `com.ute.octo` | [OCTO-Intelligent Home](#octo-intelligent-home) |
 | ❌ | Octo Remote Star2 | | [Octo Remote Star2](#octo-remote-star2) |
 
 ## Features
 
-| Feature | Spirit Adaptix and Swiss Sense | Octo Remote Star2 |
-|---------|--------------------------------|-------------------|
-| Motor Control | ✅ Back, legs, and both together | ✅ Back, legs, and both together |
-| Hold until release | ✅ | ❌ |
-| Lights | ✅ One button that toggles; the bed does not report its light | ❌ |
-| Presets, memory, massage | ❌ The remotes have none | ❌ |
-| Position Feedback | ❌ | ❌ |
-| [Estimated Positions](../ESTIMATED_POSITIONS.md) | ✅ (opt-in; not yet tested on hardware) | ✅ (opt-in; not yet tested on hardware) |
+| Feature | Spirit Adaptix and Swiss Sense | OCTO-Intelligent Home | Octo Remote Star2 |
+|---------|--------------------------------|-----------------------|-------------------|
+| Motor Control | ✅ Back, legs, and both together | ✅ Back, legs, and both together | ✅ Back, legs, and both together |
+| Hold until release | ✅ | ✅ | ❌ |
+| Lights | ✅ One button that toggles; the bed does not report its light | ✅ One button that toggles on tap; the bed does not report its light | ❌ |
+| Presets, memory, massage | ❌ The remotes have none | ❌ The remote has none | ❌ |
+| Position Feedback | ❌ | ❌ | ❌ |
+| [Estimated Positions](../ESTIMATED_POSITIONS.md) | ✅ (opt-in; not yet tested on hardware) | ✅ (opt-in; not yet tested on hardware) | ✅ (opt-in; not yet tested on hardware) |
 
 ## Choosing a profile
 
-Choose **Spirit Adaptix / Swiss Sense app** if your bed came with one of those
-apps. It adds the light and hold-to-move to what the Star2 variant offers. A bed
+Choose **Spirit Adaptix / Swiss Sense app** or **OCTO-Intelligent Home** to match
+the app that came with your bed. Both add the light and hold-to-move to what the
+Star2 variant offers, with their own refresh timing and light behavior. A bed
 already set up as Octo Remote Star2 keeps working as it is; choose
 **Reconfigure** to change its app.
 
@@ -46,11 +48,12 @@ already set up as Octo Remote Star2 keeps working as it is; choose
 |---|---|---|---|---|
 | Octo Remote Star2 | `octo`, variant `star2` | 50 ms | 3 frames | Not sent |
 | Spirit Adaptix and Swiss Sense | `swiss_sense` | 60 ms | 17 frames | One frame per press |
+| OCTO-Intelligent Home | `octo_intelligent_home` | 100 ms | 10 frames | Single-shot on tap |
 <!-- /generated -->
 
 ## Wire codec
 
-`codec/octo_star2.py` builds every frame of both profiles.
+`codec/octo_star2.py` builds every frame of all profiles.
 
 ### Transports
 
@@ -59,10 +62,11 @@ already set up as Octo Remote Star2 keeps working as it is; choose
 
 | Role | UUID | Used by |
 |---|---|---|
-| Control service | `0000aa5c-0000-1000-8000-00805f9b34fb` | Both |
-| Write characteristic | `00005a55-0000-1000-8000-00805f9b34fb` | Star2 by name; the two apps write every writable characteristic of the service |
-| Notify characteristic | `00005a33-0000-1000-8000-00805f9b34fb` | Spirit Adaptix and Swiss Sense, in any service |
-| Immediate Alert service | `00001802-0000-1000-8000-00805f9b34fb` | Spirit Adaptix and Swiss Sense, when present |
+| Control service | `0000aa5c-0000-1000-8000-00805f9b34fb` | All |
+| Write characteristic | `00005a55-0000-1000-8000-00805f9b34fb` | Star2 by name; the app profiles write every writable characteristic of the service |
+| Notify characteristic | `00005a33-0000-1000-8000-00805f9b34fb` | Spirit Adaptix, Swiss Sense and OCTO-Intelligent Home, in any service |
+| Firmware revision characteristic | `00002a26-0000-1000-8000-00805f9b34fb` | OCTO-Intelligent Home, read on connect before notifications when present |
+| Immediate Alert service | `00001802-0000-1000-8000-00805f9b34fb` | Spirit Adaptix, Swiss Sense and OCTO-Intelligent Home, when present |
 <!-- /generated -->
 
 ### Framing and checksum
@@ -109,8 +113,9 @@ the repeats is what stops it. **Stop** ends the repeats and sends nothing.
 
 ### Vectors
 
-`tests/swiss_sense_vectors.py` holds the frames of both apps. `tests/test_swiss_sense.py`
-checks them against the codec and against the Star2 controller.
+`tests/swiss_sense_vectors.py` holds the frames of all three apps.
+`tests/test_swiss_sense.py` and `tests/test_octo_intelligent_home.py` check them
+against the codec and against the Star2 controller.
 
 ## Profiles
 
@@ -161,6 +166,56 @@ Based on Spirit Adaptix and Swiss Sense 2.070601.18.20. The key names come from
 the apps' icons. The apps do not show whether the light key switches once per
 press or on every repeat.
 
+### OCTO-Intelligent Home
+
+**App:** OCTO-Intelligent Home 1.1.3, `com.ute.octo`
+
+**Status:** Not yet tested
+
+Uses the same seven keys, scan names and disconnect alert as Spirit Adaptix and
+Swiss Sense, with a slower motor hold refresh, a single-shot light button and a
+firmware revision read on connect.
+
+#### Setup
+
+- Detection: a name containing `da1458` or `xtc`, in any case. Setup then asks
+  which app matches the bed, because both names and the service fit OCTO Smart
+  Control, Spirit Adaptix / Swiss Sense and OCTO-Intelligent Home. A receiver
+  that advertises `FFE0` is a standard OCTO one.
+- Automatic discovery starts from the `0000aa5c` service or a name starting with
+  `XTC` (case-insensitive); a receiver named `DA1458x` or with `xtc` later in
+  its name starts discovery by its `0000aa5c` service, because `DA1458` is the
+  default name of a common Bluetooth chip.
+- No pairing, PIN or other question.
+
+#### Controls
+
+| Control | Key |
+|---------|-----|
+| **Back** up and down | Back up, Back down |
+| **Legs** up and down | Legs up, Legs down |
+| **Back + legs** up and down | Back legs up, Back legs down |
+| **Toggle light** | Light |
+
+Each frame goes to every writable characteristic of the control service, in the
+order the receiver lists them. The write has no response where the characteristic
+allows that, otherwise it is a write request.
+
+#### Timing
+
+The first motor frame goes out at once and repeats at the interval in
+[the table](#choosing-a-profile) until the key is released. **Toggle light**
+sends one frame on tap and does not repeat while held.
+
+On connect, Home Assistant reads the Device Information firmware revision
+characteristic (`00002a26`) before subscribing to notifications when present,
+and reports the version string in diagnostics. Before closing the connection, it
+writes `04` to the Immediate Alert service when present.
+
+#### Evidence
+
+Based on OCTO-Intelligent Home 1.1.3. The key names come from the app's icons.
+
 ### Octo Remote Star2
 
 **Status:** Partly tested (a DA1458x receiver)
@@ -172,5 +227,6 @@ detection and tap timing.
 
 ### Analysis provenance
 
-Based on Spirit Adaptix 2.070601.18.20 (`con.spirit.adaptix`) and Swiss Sense
-2.070601.18.20 (`com.swiss.sense`).
+Based on Spirit Adaptix 2.070601.18.20 (`con.spirit.adaptix`), Swiss Sense
+2.070601.18.20 (`com.swiss.sense`) and OCTO-Intelligent Home 1.1.3
+(`com.ute.octo`).
