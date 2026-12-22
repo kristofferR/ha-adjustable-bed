@@ -857,9 +857,9 @@ class TestSleepNumberMcrCoordinatorLifecycle:
             assert connect.await_count == (1 if recovers else 0)
         coordinator._cancel_auto_reconnect()
 
-    @pytest.mark.parametrize("command_running", [False, True])
+    @pytest.mark.parametrize("command", ["none", "running", "arrives"])
     async def test_auto_reconnect_ignores_stop_left_over_from_idle(
-        self, hass: HomeAssistant, command_running: bool
+        self, hass: HomeAssistant, command: str
     ):
         """An idle STOP must not cancel the next auto-reconnect's initialization."""
         entry = MockConfigEntry(
@@ -884,13 +884,20 @@ class TestSleepNumberMcrCoordinatorLifecycle:
             return True
 
         coordinator._async_connect_link_locked = _connect
-        if command_running:
+        if command == "running":
             async with coordinator._command_lock:
                 await coordinator._async_auto_reconnect()
+        elif command == "arrives":
+            async with coordinator._lock:
+                reconnect = asyncio.create_task(coordinator._async_auto_reconnect())
+                await asyncio.sleep(0)
+                await coordinator._command_lock.acquire()
+            await reconnect
+            coordinator._command_lock.release()
         else:
             await coordinator._async_auto_reconnect()
         # A running command still owns the event and its pending cancel.
-        assert seen == [command_running]
+        assert seen == [command == "running"]
 
     async def test_connect_after_stop_initializes_the_link(
         self,

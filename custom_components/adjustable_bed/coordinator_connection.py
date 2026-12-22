@@ -3095,6 +3095,11 @@ class CoordinatorConnectionMixin:
             _LOGGER.debug("Skipping auto-reconnect: already connected or connecting")
             return
 
+        # Clear a leftover STOP before waiting for the connection too: a command
+        # that takes the lock meanwhile would keep _async_connect_locked from it.
+        if not self._command_lock.locked():
+            self._cancel_command.clear()
+
         bounded = self._idle_recovery_is_bounded()
         if bounded and (
             not self._idle_window_allows_recovery()
