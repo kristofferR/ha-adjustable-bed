@@ -772,6 +772,8 @@ async def async_swap_sides(hass: HomeAssistant, entry: ConfigEntry) -> None:
             # A pair that never loaded on this version still has its estimates by side.
             if not await async_migrate_entry_store(hass, entry.entry_id, estimate_bed_keys(data)):
                 raise failed("pair_change_failed", reason="Could not move the estimated positions")
+            # Nothing awaits from here to the write, so no save is lost.
+            data = dict(entry.data)
             for side, device in receiver_devices(hass, entry).items():
                 name = device.name_by_user
                 if name is not None and (new_name := name_after_swap(name, side)) != name:

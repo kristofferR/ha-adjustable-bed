@@ -1130,8 +1130,9 @@ separated or set up again:
 - **Device names:** a device name with the word "left" or "right" follows the
   swap, so "Bed left" becomes "Bed right". Other names stay.
 
-A running movement stops first, and both beds reconnect. If the bed cannot start
-with its sides swapped, the old sides come back. Swap again to undo it.
+A running movement stops first, both beds reconnect, and other open settings and
+repair dialogs for the Dual Bed close. If the bed cannot start with its sides
+swapped, the old sides come back. Swap again to undo it.
 
 The option is not shown for a bed with one Bluetooth address, where left and
 right are part of the bed's own commands. It is also not shown for Aeroflex,

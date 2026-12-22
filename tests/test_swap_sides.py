@@ -8,16 +8,20 @@ from typing import Any
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
-from homeassistant.config_entries import ConfigEntryState
+from homeassistant.components.repairs import repairs_flow_manager
+from homeassistant.config_entries import SOURCE_RECONFIGURE, ConfigEntryState
 from homeassistant.const import CONF_ADDRESS, CONF_NAME
 from homeassistant.core import HomeAssistant
-from homeassistant.data_entry_flow import FlowResultType
+from homeassistant.data_entry_flow import FlowResultType, UnknownFlow
 from homeassistant.exceptions import ConfigEntryError, HomeAssistantError
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
+from homeassistant.helpers import issue_registry as ir
+from homeassistant.setup import async_setup_component
 from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.adjustable_bed import position_estimate as pe
+from custom_components.adjustable_bed.beds.furnimove.repair import ISSUE_PREFIX
 from custom_components.adjustable_bed.beds.linak.controller import LinakCommands
 from custom_components.adjustable_bed.const import (
     CONF_BACK_MAX_ANGLE,
@@ -45,6 +49,7 @@ from custom_components.adjustable_bed.pairing import (
     get_child,
     name_after_swap,
     swap_pair_sides,
+    with_updated_child,
 )
 from custom_components.adjustable_bed.previous_setup import (
     async_previous_setup,
@@ -199,6 +204,7 @@ async def pair(
 ) -> MockConfigEntry:
     """A loaded pair whose receivers differ in everything a swap must not mix up."""
     del writes, enable_custom_integrations
+    assert await async_setup_component(hass, "repairs", {})
     for address, up_s in ((A, 20.0), (B, 30.0)):
         hass_storage[pe.storage_key(address)] = _estimate_store(address, up_s)
     entry = _paired_entry(hass)
@@ -338,6 +344,55 @@ async def test_swap_moves_the_side_and_keeps_everything_else_with_its_receiver(
     assert _side_device(hass, pair, B).name_by_user == "My right bed"
 
 
+async def test_a_confirmed_swap_closes_the_beds_other_dialogs(
+    hass: HomeAssistant, pair: MockConfigEntry
+) -> None:
+    """They were opened for the old sides, so they would save to the wrong bed."""
+    options, config = hass.config_entries.options, hass.config_entries.flow
+    repairs = repairs_flow_manager(hass)
+    other = MockConfigEntry(domain=DOMAIN, data={CONF_ADDRESS: "AA:BB:CC:DD:EE:09"})
+    other.add_to_hass(hass)
+
+    async def open_dialog(step: str) -> str:
+        menu = await options.async_init(pair.entry_id)
+        form = await options.async_configure(menu["flow_id"], {"next_step_id": step})
+        assert form["type"] is FlowResultType.FORM
+        return form["flow_id"]
+
+    async def open_repair(entry: MockConfigEntry, side: str | None) -> str:
+        issue_id = f"{ISSUE_PREFIX}{entry.entry_id}"
+        ir.async_create_issue(
+            hass,
+            DOMAIN,
+            issue_id,
+            config_entry_id=entry.entry_id,
+            is_fixable=True,
+            severity=ir.IssueSeverity.WARNING,
+            translation_key="furnimove_layout",
+            data={"entry_id": entry.entry_id, "side": side},
+        )
+        form = await repairs.async_init(DOMAIN, context={"issue_id": issue_id})
+        assert form["type"] is FlowResultType.FORM
+        return form["flow_id"]
+
+    await open_dialog("left_settings")
+    stale_swap = await open_dialog("swap_sides")
+    await config.async_init(
+        DOMAIN, context={"source": SOURCE_RECONFIGURE, "entry_id": pair.entry_id}
+    )
+    await open_repair(pair, SIDE_LEFT)
+    others_repair = await open_repair(other, None)
+
+    await _swap_from_the_menu(hass, pair)
+
+    assert not options.async_progress()
+    assert not config.async_progress_by_handler(DOMAIN)
+    assert [flow["flow_id"] for flow in repairs.async_progress()] == [others_repair]
+    with pytest.raises(UnknownFlow):
+        await options.async_configure(stale_swap, {"confirm": True})
+    assert _runtime(hass, pair).children[SIDE_LEFT].address == B
+
+
 async def test_a_running_movement_stops_on_its_own_bed_before_the_swap(
     hass: HomeAssistant, pair: MockConfigEntry, writes: Writes
 ) -> None:
@@ -381,6 +436,24 @@ async def test_a_reload_during_the_swap_waits_for_it(
         await async_swap_sides(hass, pair)
     assert await reloads[0]
     assert _runtime(hass, pair).children[SIDE_LEFT].address == B
+
+
+async def test_a_save_accepted_during_the_swap_is_kept(
+    hass: HomeAssistant, pair: MockConfigEntry
+) -> None:
+    async def migrate(*_args: Any) -> bool:
+        hass.config_entries.async_update_entry(
+            pair, data=with_updated_child(pair.data, SIDE_LEFT, {CONF_MOTOR_PULSE_COUNT: 3})
+        )
+        return True
+
+    with patch(
+        "custom_components.adjustable_bed.paired_registry.async_migrate_entry_store", migrate
+    ):
+        await async_swap_sides(hass, pair)
+    moved = get_child(pair.data, SIDE_RIGHT)
+    assert moved is not None
+    assert (moved["address"], moved.get(CONF_MOTOR_PULSE_COUNT)) == (A, 3)
 
 
 async def test_a_swap_before_the_integration_has_started_finishes(

@@ -151,6 +151,9 @@ migration record and the member order. A previous setup remembered before the
 swap is read with its receivers on their current sides, or switching back would
 undo the swap. A name changes only when it says the side its receiver leaves.
 
+Confirming a swap closes the entry's other open Configure, Reconfigure and repair
+dialogs. They remember a side, so they would save to the wrong receiver.
+
 The whole swap holds the entry's setup lock, so no reload can start in between.
 The pair is unloaded first. That stops a running movement on the receiver it was
 started for and ends the runtime whose callbacks persist by side. The change is

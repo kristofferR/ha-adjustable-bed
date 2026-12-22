@@ -26,6 +26,7 @@ from homeassistant.components import bluetooth
 from homeassistant.components.bluetooth import (
     BluetoothServiceInfoBleak,
 )
+from homeassistant.components.repairs import repairs_flow_manager
 from homeassistant.config_entries import (
     SOURCE_IGNORE,
     ConfigEntry,
@@ -41,6 +42,7 @@ from homeassistant.core import HomeAssistant, callback
 from homeassistant.data_entry_flow import FlowResultType, section
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import entity_registry as er
+from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers.field_visibility import (
     ConditionOperator,
     ConditionValue,
@@ -13467,6 +13469,28 @@ class AdjustableBedOptionsFlow(
             data_schema=vol.Schema({vol.Required("confirm", default=False): bool}),
         )
 
+    def _close_other_dialogs(self) -> None:
+        """Close every other open dialog of this entry.
+
+        One opened before a swap still means the old sides, so it would save to
+        the wrong receiver, or swap the sides straight back.
+        """
+        entry_id = self.config_entry.entry_id
+        entries = self.hass.config_entries
+        for flow in entries.options.async_progress_by_handler(entry_id):
+            if flow["flow_id"] != self.flow_id:
+                entries.options.async_abort(flow["flow_id"])
+        for flow in entries.flow.async_progress_by_handler(
+            DOMAIN, match_context={"entry_id": entry_id}
+        ):
+            entries.flow.async_abort(flow["flow_id"])
+        issues = ir.async_get(self.hass)
+        repairs = repairs_flow_manager(self.hass)
+        for flow in repairs.async_progress_by_handler(DOMAIN):
+            issue = issues.async_get_issue(DOMAIN, flow["context"]["issue_id"])
+            if issue is not None and issue.config_entry_id == entry_id:
+                repairs.async_abort(flow["flow_id"])
+
     async def async_step_swap_sides(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
@@ -13480,6 +13504,7 @@ class AdjustableBedOptionsFlow(
                 except Exception:
                     _LOGGER.exception("Could not swap the sides of %s", entry.entry_id)
 
+            self._close_other_dialogs()
             # The swap unloads the entry this flow belongs to, so it runs once
             # the flow has finished. The options stay as they are.
             self.hass.async_create_task(

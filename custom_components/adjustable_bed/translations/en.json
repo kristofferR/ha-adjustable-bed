@@ -1920,7 +1920,7 @@
       },
       "swap_sides": {
         "title": "Swap left and right",
-        "description": "Use this when the two beds ended up on the wrong sides.\n\n**{right}** becomes the left side and is shown as **{new_left}**. **{left}** becomes the right side and is shown as **{new_right}**.\n\n**Changes sides:** the card's left and right, the `side` field in actions, and the buttons that move one side to match the other. An action with `side: left` moves the other bed after the swap, so check automations that use it.\n\n**Stays with each bed:** its entities with their IDs, names, history and areas, its app and settings, its Bluetooth bond, and its calibration and saved positions. Automations that use an entity or a side's device keep moving the same bed.\n\nA running movement stops, and both beds reconnect. You can swap them back the same way.",
+        "description": "Use this when the two beds ended up on the wrong sides.\n\n**{right}** becomes the left side and is shown as **{new_left}**. **{left}** becomes the right side and is shown as **{new_right}**.\n\n**Changes sides:** the card's left and right, the `side` field in actions, and the buttons that move one side to match the other. An action with `side: left` moves the other bed after the swap, so check automations that use it.\n\n**Stays with each bed:** its entities with their IDs, names, history and areas, its app and settings, its Bluetooth bond, and its calibration and saved positions. Automations that use an entity or a side's device keep moving the same bed.\n\nA running movement stops, both beds reconnect, and other open dialogs for this Dual Bed close. You can swap them back the same way.",
         "data": {
           "confirm": "Swap the sides"
         }
