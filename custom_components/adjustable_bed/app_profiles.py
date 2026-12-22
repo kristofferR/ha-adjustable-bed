@@ -324,7 +324,7 @@ _BY_BED_TYPE: Final[dict[str, SideProfile]] = {
     BED_TYPE_AMINACH_CONTROL: SideProfile("Aminach Control"),
     BED_TYPE_AEROFLEX: SideProfile("Aeroflex"),
     BED_TYPE_AEROFLEX_BED: SideProfile("Aeroflex Bed"),
-    BED_TYPE_MOTECK_TBA5: SideProfile("MOTECK TBA5"),
+    BED_TYPE_MOTECK_TBA5: SideProfile("MOTECK TBA5 / SIGMA BK"),
     BED_TYPE_MOTECK_TBA3: SideProfile("BLE Adapter (MOTECK)", _MOTECK_MOTOR_KEYS),
     BED_TYPE_UMEC_TBA3: SideProfile("UMEC BLE Adapter", _MOTECK_MOTOR_KEYS),
     "ifit": SideProfile("iFit"),

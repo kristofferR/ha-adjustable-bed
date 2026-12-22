@@ -169,6 +169,7 @@ Devices & services > Adjustable Bed** and choose **Reconfigure**.
 | Serta | [Keeson](beds/keeson.md), [Reverie for Motion Signature](beds/reverie.md#serta-motion-signature) |
 | Sherwood Bedding | [Keeson](beds/keeson.md#sherwood-bedding) (select the app and address manually) |
 | SHUS | [SHUS](beds/shus.md) |
+| SIGMA BK | [MOTECK TBA5](beds/avek.md#moteck-tba5) |
 | SilentNight | [AW MOTION](beds/richmat.md#aw-motion) |
 | Silk & Snow | [Silk & Snow](beds/richmat.md#silk--snow) |
 | SILVERmotion | [LOGICDATA](beds/logicdata.md) |

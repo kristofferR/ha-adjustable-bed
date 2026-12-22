@@ -1323,7 +1323,6 @@
       "dr_oz_verification_required": "Home Assistant must verify this Dr Oz Base receiver before saving it.",
       "adjustable_lift_bed_verification_required": "Verify the Adjustable Lift Bed Bluetooth connection before saving this receiver.",
       "moteck_adapter_verification_required": "Verify the Bluetooth connection before saving this receiver.",
-      "moteck_tba5_verification_required": "Verify the MOTECK TBA5 Bluetooth connection before saving this receiver.",
       "beyosa_verification_required": "Home Assistant needs to verify the selected Beyosa receiver before it can save these controls.",
       "ergoguest_receiver_mismatch": "The Bluetooth device lacks a channel ErgoGuest needs. Check the selected device, the app and its sleep sensor choice.",
       "gmmotors_302_receiver_mismatch": "The Bluetooth device does not match the selected GM Bed Control remote. Check the address and remote name.",

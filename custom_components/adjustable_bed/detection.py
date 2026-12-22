@@ -832,7 +832,7 @@ BED_TYPE_DISPLAY_NAMES: dict[str, str] = {
     BED_TYPE_AMINACH_BASIC: "AMINACH Basic",
     BED_TYPE_AMINACH_CONTROL: "Aminach Control app",
     BED_TYPE_AEROFLEX_BED: "Aeroflex Bed app",
-    BED_TYPE_MOTECK_TBA5: "MOTECK TBA5",
+    BED_TYPE_MOTECK_TBA5: "MOTECK TBA5 / SIGMA BK",
     BED_TYPE_MOTECK_TBA3: "BLE Adapter (MOTECK)",
     BED_TYPE_UMEC_TBA3: "UMEC BLE Adapter",
     "ifit": "iFit app",
