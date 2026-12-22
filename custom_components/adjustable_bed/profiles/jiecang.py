@@ -3,14 +3,14 @@
 ``LEGACY`` serves the ``jiecang`` bed type. The ``jiecang_app`` bed type selects
 one of ``APP_PROFILES``: Comfort Motion 2.2.1, Dreamask (ERGOBALANCE) 1.0.8,
 Dreamotion 1.0.5 and Dream Motion HD 1.0.4, each from its accepted APK Protocol
-Audit report.
+Audit report. The other profiles here belong to apps with their own bed type.
 """
 
 from __future__ import annotations
 
 import re
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Final, Literal
 
 from ..codec import jiecang as codec
@@ -93,6 +93,8 @@ class JiecangProfile:
     bootstrap: Schedule = ()
     """Queries sent after notifications start."""
     name_rule: NameRule | None = None
+    wake_codes: Mapping[codec.StoredWake, int] = field(default_factory=lambda: {**codec.WAKE_CODES})
+    """Wake positions the bed's stored alarm accepts."""
 
 
 def _repeat_pairs(*offsets: tuple[int, bytes]) -> Schedule:
@@ -333,6 +335,101 @@ AVANTI_DATA_NOTIFY_MS: Final = 1000
 AVANTI_PICKER_DELAY_MS: Final = 100
 AVANTI_RESUME: Final = _repeat_pairs((0, QUERY_SOFTWARE), (200, QUERY_LIGHT))
 AVANTI_TOGGLE: Final = (200, codec.light_toggle(BILATERAL))
+
+
+# Vitapur RisePro 1.0.1. The owner answers the app's motor questions; nothing
+# on the bed reports the layout. The two-motor screen hides its combined button.
+VITAPUR_LAYOUT_CHOICES: Final[dict[Layout, str]] = {
+    "standard_2": "2 motors: head and foot",
+    "standard_3_neck": "3 motors: neck, head and foot",
+    "standard_3_lumbar": "3 motors: head, lumbar and foot",
+    "standard_3_hi_low": "3 motors: head, foot and height (Hi Low)",
+    "standard_3_split_upper": "3 motors: separate left and right head, one foot (Top Split)",
+    "standard_4_legacy": "4 motors, old type: neck, head, lumbar and foot",
+    "standard_4_bilateral": "4 motors, new type: separate left and right head and foot",
+}
+VITAPUR: Final = JiecangProfile(
+    key="vitapur_risepro",
+    execution=STREAM_HOLD,
+    layouts={
+        "standard_2": ("back", "legs"),
+        "standard_3_neck": ("head", "back", "legs"),
+        "standard_3_lumbar": ("back", "lumbar", "legs"),
+        "standard_3_hi_low": ("back", "legs", "bed_height"),
+        "standard_3_split_upper": ("back", "both_backs", "right_back", "legs"),
+        "standard_4_legacy": ("head", "back", "lumbar", "legs"),
+        "standard_4_bilateral": ("back", "both_backs", "right_back", "legs", "both_legs", "right_legs"),
+    },
+    transports=("g1", "g3", "g2"),
+    hold=Hold(
+        repeat_ms=100,
+        final_frame=True,
+        releases=((100, codec.SHORT_RELEASE), (800, codec.LONG_RELEASE)),
+    ),
+    recall=Tap(release_after_ms=800, release=codec.LONG_RELEASE),
+    memory_save=Tap(repeats=3, repeat_ms=30),
+    memory_slots=2,
+    memory_payload=BILATERAL,
+    massage_levels=(0, 2, 3, 4),
+    bootstrap=_DREAM_BOOTSTRAP,
+    name_rule=_DREAM_NAME,
+    wake_codes={**codec.WAKE_CODES, "sleep": 7, "wake_up": 8},
+)
+VITAPUR_DATA_NOTIFY_MS: Final = 1000
+# On every layout, including the four-motor new type, where the same bytes are
+# one press of the right foot's up and down arrows.
+VITAPUR_SLEEP: Final = codec.motion("right_legs", True, BILATERAL)
+VITAPUR_WAKE_UP: Final = codec.motion("right_legs", False, BILATERAL)
+# The four-motor new type releases after a massage level; the other layouts do not.
+VITAPUR_DIVIDED_MASSAGE: Final = Tap(release_after_ms=800, release=codec.LONG_RELEASE)
+VITAPUR_RESUME: Final = _repeat_pairs((0, QUERY_SOFTWARE), (200, QUERY_LIGHT))
+
+
+@dataclass(frozen=True, slots=True)
+class LeaModel:
+    label: str
+    light: bool
+
+
+# Smart Bed LEA 1.2. Its two bed types differ only in the light button.
+LEA_MODELS: Final = {
+    "ecstasy": LeaModel("Ecstasy Bed (with light)", True),
+    "opulence": LeaModel("Opulence Bed (no light)", False),
+}
+# The app calls this frame "get status". It writes it whenever a finger lifts
+# from a movement, preset, memory or light button, and has no stop frame.
+LEA_TOUCH_UP: Final = codec.query()
+LEA_QUERY_ACTUATORS: Final = codec.query(b"\x01")
+LEA_QUERY_TIMER: Final = codec.query(b"\x02")
+LEA_LIGHT_TOGGLE: Final = codec.light_toggle(STANDARD)
+LEA_MASSAGE_TIMER: Final = codec.frame(0x0E)
+LEA_TIMER_QUERY_MS: Final = 100
+LEA_STRENGTH_SETTLE_MS: Final = 1000
+"""Reported strength is ignored this long after a slider is released."""
+LEA_CONNECT_TIMEOUT_S: Final = 8.0
+LEA_MASSAGE_PAGE: Final[Schedule] = (
+    (0, LEA_QUERY_ACTUATORS), (0, LEA_QUERY_ACTUATORS),
+    (50, QUERY_VIBRATION), (150, QUERY_VIBRATION), (250, QUERY_VIBRATION),
+    (300, LEA_QUERY_TIMER), (500, LEA_QUERY_TIMER),
+)
+"""Queries the app sends when its massage page opens."""
+SMART_BED_LEA: Final = JiecangProfile(
+    key="smart_bed_lea",
+    execution=STREAM_HOLD,
+    layouts={"standard_2": ("back", "both", "legs")},
+    transports=("g1",),
+    hold=Hold(repeat_ms=200, releases=((0, LEA_TOUCH_UP),)),
+    recall=Tap(),
+    memory_save=Tap(release=LEA_TOUCH_UP),
+    memory_slots=3,
+    memory_payload=STANDARD,
+    massage_levels=tuple(range(8)),
+    bootstrap=tuple((offset, LEA_QUERY_ACTUATORS) for offset in (0, 100, 200)),
+    name_rule=NameRule(
+        r"[._0-9A-Za-z]{1,28}",
+        "Use a name of 1 to 28 characters, using only unaccented letters, digits, dots and underscores",
+    ),
+)
 
 
 DREAMASK: Final = JiecangProfile(

@@ -566,8 +566,8 @@ def test_review_text_is_translated_identically() -> None:
     ("data", "advertised", "apps"),
     [
         # The LOGICDATA app's Sleep Smart beds advertise only the G1 or G3 service.
-        ({CONF_BED_TYPE: const.BED_TYPE_JIECANG}, ("Glide 1234", const.COMFORT_MOTION_SERVICE_UUID), ["avanti_motion", "logicdata_app"]),
-        ({CONF_BED_TYPE: const.BED_TYPE_JIECANG}, ("Glide 1234", const.COMFORT_MOTION_LIERDA3_SERVICE_UUID), ["avanti_motion", "logicdata_app"]),
+        ({CONF_BED_TYPE: const.BED_TYPE_JIECANG}, ("Glide 1234", const.COMFORT_MOTION_SERVICE_UUID), ["avanti_motion", "vitapur_risepro", "smart_bed_lea", "logicdata_app"]),
+        ({CONF_BED_TYPE: const.BED_TYPE_JIECANG}, ("Glide 1234", const.COMFORT_MOTION_LIERDA3_SERVICE_UUID), ["avanti_motion", "vitapur_risepro", "logicdata_app"]),
         ({CONF_BED_TYPE: const.BED_TYPE_JIECANG}, ("Glide 1234",), []),
         # Simmons beds share the OKIN 13 and 15 series receivers' names.
         (

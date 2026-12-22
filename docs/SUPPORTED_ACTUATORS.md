@@ -179,6 +179,7 @@ Devices & services > Adjustable Bed** and choose **Reconfigure**.
 | SleepSpa | [SleepSpa S9000AI](beds/sleepstar.md) |
 | Sleepy's | [Sleepy's Elite](beds/sleepys.md) |
 | Slumberland | [Remacro](beds/remacro.md) |
+| Smart Bed LEA | [Smart Bed LEA](beds/jiecang.md#smart-bed-lea) (Ecstasy Bed and Opulence Bed) |
 | Smart Comfort | [Smart Comfort seats](beds/smart-comfort.md) |
 | Smart Zone Bed | [Smart Zone Bed](beds/smart-zone-bed.md) (2ZONE, iZONE, 6ZONE), [Smart Air Bed](beds/smart-zone-bed.md#smart-air-bed) (single and dual pumps) |
 | Smartbed | [SmartBed app](beds/smartbed.md) |
@@ -212,6 +213,7 @@ Devices & services > Adjustable Bed** and choose **Reconfigure**.
 | Vibra Sonic | [Beyond Sleep](beds/beyond-sleep.md#beyond-sleep-app), [vibrasonic](beds/beyond-sleep.md#vibrasonic-app) |
 | Vibradorm | [Vibradorm](beds/vibradorm.md) |
 | Vispring | [Vispring Remote](beds/okin-nframe.md#vispring-remote) |
+| Vitapur | [Vitapur RisePro](beds/jiecang.md#vitapur-risepro) |
 | Werkmeister | [Vibradorm](beds/vibradorm.md) |
 | Woosa | [Solace](beds/ff_frame.md) |
 | Zhong Xin An | [ZXA](beds/cnzxa.md) |
