@@ -34,6 +34,7 @@ from ...codec.octo import (
     OctoPacketCodec,
     _encode_capability_value,
 )
+from ...codec.octo_star2 import Key, key_frame
 from ...command_scheduler import Delivery, delivered
 from ...const import (
     CONF_OCTO_MOTOR_COUNT_OVERRIDE,
@@ -2540,28 +2541,14 @@ class OctoStar2Controller(BedController):
 
     _write_with_response = True
 
-    # Star2 fixed command bytes
-    # Protocol reverse-engineered by goedh452
+    # Star2 keys, reverse-engineered by goedh452
     # (https://community.home-assistant.io/t/how-to-setup-esphome-to-control-my-bluetooth-controlled-octocontrol-bed/540790/10)
-    # Format: starts with 0x68, ends with 0x16
-    CMD_HEAD_UP = bytes(
-        [0x68, 0x30, 0x31, 0x30, 0x30, 0x30, 0x30, 0x30, 0x30, 0x31, 0x30, 0x36, 0x31, 0x38, 0x16]
-    )
-    CMD_HEAD_DOWN = bytes(
-        [0x68, 0x30, 0x31, 0x30, 0x30, 0x30, 0x30, 0x30, 0x30, 0x31, 0x30, 0x39, 0x31, 0x3B, 0x16]
-    )
-    CMD_FEET_UP = bytes(
-        [0x68, 0x30, 0x31, 0x30, 0x30, 0x30, 0x30, 0x30, 0x30, 0x31, 0x30, 0x34, 0x31, 0x36, 0x16]
-    )
-    CMD_FEET_DOWN = bytes(
-        [0x68, 0x30, 0x31, 0x30, 0x30, 0x30, 0x30, 0x30, 0x30, 0x31, 0x30, 0x37, 0x31, 0x39, 0x16]
-    )
-    CMD_BOTH_UP = bytes(
-        [0x68, 0x30, 0x31, 0x30, 0x30, 0x30, 0x30, 0x30, 0x30, 0x31, 0x32, 0x37, 0x31, 0x3B, 0x16]
-    )
-    CMD_BOTH_DOWN = bytes(
-        [0x68, 0x30, 0x31, 0x30, 0x30, 0x30, 0x30, 0x30, 0x30, 0x31, 0x32, 0x38, 0x31, 0x3C, 0x16]
-    )
+    CMD_HEAD_UP = key_frame(Key.BACK_UP)
+    CMD_HEAD_DOWN = key_frame(Key.BACK_DOWN)
+    CMD_FEET_UP = key_frame(Key.LEGS_UP)
+    CMD_FEET_DOWN = key_frame(Key.LEGS_DOWN)
+    CMD_BOTH_UP = key_frame(Key.BACK_LEGS_UP)
+    CMD_BOTH_DOWN = key_frame(Key.BACK_LEGS_DOWN)
 
     def __init__(self, coordinator: AdjustableBedCoordinator) -> None:
         """Initialize the Octo Star2 controller."""

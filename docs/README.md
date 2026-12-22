@@ -80,12 +80,13 @@ app. Every guide follows the [bed guide format](BED_GUIDE_FORMAT.md).
 | [M Line, Sinca Comfort Bed and meise.motion](beds/mline.md) | The M Line, Sinca Comfort Bed and meise.motion apps | Shared |
 | [M3 Ambient](beds/ambient.md) | The M3 Ambient app, one-piece and split beds | |
 | [Malouf / Lucid](beds/malouf.md) | Malouf Base, Lucid Base, Dr Oz Base and Malouf/Lucid receivers | Shared |
-| [MotoMotion, MotoSleep and others](beds/motomotion.md) | MotoMotion, MotoSleep, Power Bob, Bedgear, L2 Motion, MoodBase, ErgoBed Control, Adjustable Lift Bed and VivaSleep | Shared |
+| [MotoMotion, MotoSleep and others](beds/motomotion.md) | MotoMotion, MotoSleep, Power Bob, Bedgear, L2 Motion, MoodBase, ErgoBed Control, Adjustable Lift Bed, VivaSleep and CHEERS Z series | Shared |
 | [myisense](beds/myisense.md) | [Adjustable base](beds/keeson.md#myisense-base) and two-chamber mattress pump | |
 | [Nectar, Mattress Firm 900 and Sealy (Okin)](beds/okin-5a.md) | Nectar, Mattress Firm 900 / iFlex, Sealy Posturematic (the CB35 receiver and the Sealy Posturematic app), DewertOkin ELEVATE, Rize Contempo III, Rize Clarity II, Jerome's C3, Power Bob Ultra and Rize Aviada | Shared |
 | [Nerum](beds/nerum.md) | The Nerum app | |
 | [Neuma By Duroflex](beds/neuma.md) | Two-chamber air mattresses with firmness controls and pressure readings | |
 | [OCTO Smart Control](beds/octo.md) | OCTO receivers, the RTV TV lift, Octo Remote Star2 and Cosyworld Smart Control | |
+| [Octo Star2 receivers](beds/octo-star2.md) | Spirit Adaptix and Swiss Sense remotes, and the Star2 key frames | Shared |
 | [Okin and DewertOkin](beds/okin-nframe.md) | Flex Remote, DANDY HOME, HILDING ANDERS, Easy Rest ER-800, BicoFlex, OKIN smart remote 2.1, swissflex, rummel remote, RÖWA Fernbedienung, Okimat, DewertOkin, DEWERT smart remote, Okin CST and DOT, Leggett & Platt Okin, Customatic, Jordan's, SIMMONS, Simmons Blue, SleepEase, Harlequin adjustable mattress, StarCode AdjustableM5X4, Shuda, Okin 64-Bit, eShine E2000 to E5000, Superior sleep, Leva Bed Remote and other Okin apps | Shared |
 | [Okin CB37](beds/okin-cb37.md) | CB37 receivers selected by the Calma app | |
 | [OKIN Smart Sleep](beds/smart-sleep.md) | The OKIN Smart Sleep app | |

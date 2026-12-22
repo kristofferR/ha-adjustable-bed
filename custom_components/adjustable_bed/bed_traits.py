@@ -50,6 +50,7 @@ from .const import (
     BED_TYPE_CASPER_SLEEP_SXB,
     BED_TYPE_CHEERS_SMART_BED,
     BED_TYPE_CHEERS_SMART_BUTLER,
+    BED_TYPE_CHEERS_Z_SERIES,
     BED_TYPE_CHERISH,
     BED_TYPE_COMFORT_BED,
     BED_TYPE_COMFORT_ENHANCEMENT3,
@@ -217,6 +218,7 @@ from .const import (
     BED_TYPE_SUTA,
     BED_TYPE_SUTA_KING_KOIL,
     BED_TYPE_SVANE,
+    BED_TYPE_SWISS_SENSE,
     BED_TYPE_SYMPHONY,
     BED_TYPE_SYMPHONY_SLEEP,
     BED_TYPE_TALY,
@@ -628,6 +630,10 @@ _BED_TRAITS: Final[dict[str, BedTraits]] = {
         single_address_native_both=False, scoped_hold_release=True, single_command_target=True,
         scoped_hold_requires_cleanup=True, allow_position_estimates=False,
     ),
+    BED_TYPE_CHEERS_Z_SERIES: replace(
+        _NO_ANGLES, owns_device_info_reads=True, single_address_native_both=False,
+        connection_timeout=10,
+    ),
     BED_TYPE_OKIN_REMOTE_BTS: replace(
         _NO_ANGLES_SCOPED, owns_device_info_reads=True, single_address_native_both=False,
         cancellation_only_stop=True, session_bound_stop=True, allow_position_estimates=False, single_command_target=True,
@@ -1003,6 +1009,9 @@ _BED_TRAITS: Final[dict[str, BedTraits]] = {
     BED_TYPE_MOTOMOTION: _NO_ANGLES,
     BED_TYPE_OCTO: _SCOPED,
     BED_TYPE_COSYWORLD: replace(_NO_ANGLES_SCOPED, owns_device_info_reads=True, connection_timeout=7, cancellation_only_stop=True),
+    BED_TYPE_SWISS_SENSE: replace(
+        _NO_ANGLES, cancellation_only_stop=True, single_address_native_both=False,
+    ),
     # Saved as okin_cb24 until schema 5.7; earlier migration steps read its defaults.
     "okin_cb24": _SCOPED,
     "smartbed": replace(_SCOPED, no_angle_feedback=True),

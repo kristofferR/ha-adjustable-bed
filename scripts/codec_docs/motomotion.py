@@ -2,6 +2,7 @@
 
 from custom_components.adjustable_bed.codec import motomotion as codec
 from custom_components.adjustable_bed.profiles.bedgear import BedgearProfile
+from scripts.codec_docs._cheers_z_series import BLOCKS as CHEERS_Z_SERIES_BLOCKS
 from scripts.codec_docs._common import _block, _hex, _table
 from scripts.codec_docs._hhc_music import sound_rows
 from scripts.codec_docs._vivasleep import BLOCKS as VIVASLEEP_BLOCKS
@@ -413,4 +414,5 @@ BLOCKS.extend([
     (GUIDE, "adjustable-lift-bed-layouts", lambda: ergobed_layouts(adjustable_lift_bed=True)),
     (GUIDE, "adjustable-lift-bed-controls", lambda: ergobed_controls(adjustable_lift_bed=True)),
     (GUIDE, "adjustable-lift-bed-settings", lambda: ergobed_settings(adjustable_lift_bed=True)),
+    *CHEERS_Z_SERIES_BLOCKS,
 ])

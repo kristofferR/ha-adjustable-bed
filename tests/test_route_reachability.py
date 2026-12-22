@@ -1101,6 +1101,30 @@ def _sensai_actions(controller: Any) -> Iterator[Operation]:
         yield "combined firmness", functools.partial(controller.firmness, zones, 15)
 
 
+def cheers_z_series_cases() -> Iterator[Case]:
+    """Each model's remote, with its own motors and either presets or massage."""
+    from custom_components.adjustable_bed.codec.motomotion import binary_command
+    from custom_components.adjustable_bed.profiles import cheers_z_series as app
+
+    for model, remote in app.REMOTES.items():
+        codes = {"flat": app.FLAT, "stop": app.STOP}
+        for axis, (up, down) in remote.motors.items():
+            codes.update({f"{axis}_up": up, f"{axis}_down": down})
+        if remote.presets:
+            codes.update(app.PRESETS)
+        if remote.massage:
+            codes.update(head=app.MASSAGE_HEAD, foot=app.MASSAGE_FOOT, off=app.MASSAGE_OFF)
+        if remote.memory:
+            codes.update({f"recall_{n}": code for n, code in enumerate(app.MEMORY_RECALL)})
+            codes.update({f"save_{n}": code for n, code in enumerate(app.MEMORY_SAVE)})
+        if remote.light:
+            codes.update(light=app.LIGHT, prelude=app.PRELUDE)
+        yield Case(
+            "cheers_z_series", model, scenario(f"cheers_z_series:{model.lower()}"),
+            {name: binary_command(code) for name, code in codes.items()},
+        )
+
+
 def cnzxa_cases() -> Iterator[Case]:
     """Check real entities against the side, scene and timer tables on every layout."""
     from custom_components.adjustable_bed.profiles.cnzxa import PROFILES, SCENES
@@ -1426,6 +1450,7 @@ FAMILIES: tuple[Callable[[], Iterator[Case]], ...] = (
     gmcontrol_cases,
     flexispot_cases,
     gmmotors_302_cases,
+    cheers_z_series_cases,
     cnzxa_cases,
     smart_air_bed_cases,
     intex_cases,
