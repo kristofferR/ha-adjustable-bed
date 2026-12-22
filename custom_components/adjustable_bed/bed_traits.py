@@ -274,7 +274,7 @@ from .const import (
     resolve_explicit_bed_type,
     resolve_folded_route,
 )
-from .profiles import heka
+from .profiles import heka, relax_remote
 from .profiles.ai_bed import ADAPTIVE_MODELS
 from .profiles.homelink import MAX_ANGLES as HOMELINK_MAX_ANGLES
 from .profiles.stareep import MI_MOTOR_MODELS
@@ -452,6 +452,10 @@ _BED_TRAITS: Final[dict[str, BedTraits]] = {
     BED_TYPE_CHEERS_SMART_BED: replace(
         _NO_ANGLES_SCOPED, owns_device_info_reads=True, cancellation_only_stop=True,
         single_address_native_both=False, allow_position_estimates=False,
+    ),
+    **dict.fromkeys(
+        relax_remote.MODELS,
+        replace(_NO_ANGLES_SCOPED, owns_device_info_reads=True, single_address_native_both=False),
     ),
     "cheerssleep": replace(_NO_ANGLES_SCOPED, owns_device_info_reads=True, single_address_native_both=False),
     "smart_sleep": replace(_NO_ANGLES_SCOPED, owns_device_info_reads=True, connection_timeout=5),
@@ -1170,6 +1174,13 @@ _VARIANT_KINDS: Final[dict[tuple[str, str], DeviceKind]] = {
         (bed_type, handset): DeviceKind.SEAT
         for bed_type in (BED_TYPE_OKIN_REMOTE_BTS, BED_TYPE_OKIN_UUID)
         for handset in ("84562", "84563", "84564", "84582")
+    },
+    # The sofas of the RMT-Relax and GERBRSI apps.
+    **{
+        (bed_type, str(number)): DeviceKind.SEAT
+        for bed_type, models in relax_remote.MODELS.items()
+        for number, model in models.items()
+        if model.seat
     },
     (BED_TYPE_RICHMAT_APP, "FWRM"): DeviceKind.DESK,
     (BED_TYPE_RICHMAT_APP, "WFRM"): DeviceKind.DESK,

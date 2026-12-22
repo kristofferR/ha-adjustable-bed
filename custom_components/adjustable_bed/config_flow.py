@@ -607,7 +607,7 @@ from .profile_migration import (
 from .profiles import aeroflex as aeroflex_profile
 from .profiles import cheers_smart_bed as cheers
 from .profiles import ergoguest as ergoguest_app
-from .profiles import gmmotors_302, lp_control, sealy_smart_life, svenson
+from .profiles import gmmotors_302, lp_control, relax_remote, sealy_smart_life, svenson
 from .profiles import langjue as langjue_app
 from .profiles.axisdrive import is_axisdrive
 from .profiles.harlequin import receiver_advertisement as harlequin_receiver_advertisement
@@ -4181,7 +4181,27 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                     right[key] = copy.deepcopy(left[key])
         if left.get(CONF_BED_TYPE) == BED_TYPE_LANGJUE:
             self._stage_langjue_right_layout(right, saved_right)
+        if left.get(CONF_BED_TYPE) in relax_remote.MODELS:
+            self._stage_relax_remote_right_model(right, saved_right)
         return right
+
+    def _stage_relax_remote_right_model(
+        self, right: dict[str, Any], saved: Mapping[str, Any]
+    ) -> None:
+        """Use the right receiver's saved or advertised model, never the left one's."""
+        bed_type = right[CONF_BED_TYPE]
+        variant = saved.get(CONF_PROTOCOL_VARIANT) if saved.get(CONF_BED_TYPE) == bed_type else None
+        if relax_remote.model(bed_type, variant) is None:
+            info = bluetooth.async_last_service_info(
+                self.hass, saved[CONF_ADDRESS], connectable=False
+            )
+            variant = str(relax_remote.advertised(info.manufacturer_data)) if info else None
+        right.pop(CONF_PROTOCOL_VARIANT, None)
+        if relax_remote.model(bed_type, variant) is not None:
+            right[CONF_PROTOCOL_VARIANT] = variant
+            profile = setup_profile(bed_type)
+            assert profile is not None
+            right.update(profile.settled(right))
 
     def _stage_langjue_right_layout(
         self, right: dict[str, Any], saved: Mapping[str, Any],
@@ -4262,6 +4282,8 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             and self._switch_back_right is None
             and right.get(CONF_PRODUCT_TYPE) is None
         ):
+            return "each_receiver", names
+        if bed_type in relax_remote.MODELS and CONF_PROTOCOL_VARIANT not in right:
             return "each_receiver", names
         setups = {SIDE_LEFT: left, SIDE_RIGHT: right}
         addresses = {str(setup.get(CONF_ADDRESS, "")).upper() for setup in setups.values()}

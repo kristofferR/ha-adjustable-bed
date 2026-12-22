@@ -469,6 +469,7 @@ from .profiles import (
     okin_gateway_apps,
     okin_remote_bts,
     ormatek_smartbed,
+    relax_remote,
     sealy_smart_life,
     secret_motionbed,
     sleeptone,
@@ -3970,6 +3971,37 @@ def _easyctrl_settings(data: Mapping[str, Any]) -> dict[str, Any]:
     return {CONF_MOTOR_COUNT: model.motor_count if model else 2, CONF_HAS_MASSAGE: bool(model and model.massage)}
 
 
+def _relax_remote_seed(
+    bed_type: str,
+    hass: HomeAssistant,
+    data: Mapping[str, Any],
+    discovered: BluetoothServiceInfoBleak | None,
+) -> dict[str, Any]:
+    """Fill in the model the bed advertises, as the apps read it."""
+    from homeassistant.components import bluetooth
+
+    address = data.get(CONF_ADDRESS)
+    if isinstance(address, str) and (
+        discovered is None or discovered.address.casefold() != address.casefold()
+    ):
+        discovered = bluetooth.async_last_service_info(hass, address, connectable=True)
+    company = relax_remote.advertised(discovered.manufacturer_data) if discovered else None
+    if (
+        relax_remote.model(bed_type, data.get(CONF_PROTOCOL_VARIANT)) is None
+        and company in relax_remote.MODELS[bed_type]
+    ):
+        return {**data, CONF_PROTOCOL_VARIANT: str(company)}
+    return dict(data)
+
+
+def _relax_remote_settings(bed_type: str, data: Mapping[str, Any]) -> dict[str, Any]:
+    model = relax_remote.model(bed_type, data.get(CONF_PROTOCOL_VARIANT))
+    return {
+        CONF_MOTOR_COUNT: model.motor_count if model else 2,
+        CONF_HAS_MASSAGE: bool(model and model.page.massage),
+    }
+
+
 def _cheerssleep_models(data: Mapping[str, Any]) -> Mapping[str, str]:
     from .beds.cheerssleep.catalog import MODELS
 
@@ -4576,6 +4608,27 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
         validate=lambda data: {} if str(data.get(CONF_PRODUCT_TYPE, "")) in _easyctrl_models(data) else {CONF_PRODUCT_TYPE: "easyctrl_model"},
         derive=_easyctrl_settings, imports=("profiles.easyctrl",),
     ),
+    **{
+        bed_type: SetupProfile(
+            owns={
+                CONF_MOTOR_COUNT: SET_BY_PROFILE,
+                CONF_HAS_MASSAGE: SET_BY_PROFILE,
+                CONF_DISABLE_ANGLE_SENSING: True,
+                CONF_MOTOR_PULSE_DELAY_MS: 100,
+            },
+            questions=(
+                Question(
+                    CONF_PROTOCOL_VARIANT,
+                    relax_remote.choices(bed_type),
+                    REQUIRED,
+                    searchable=True,
+                ),
+            ),
+            seed=partial(_relax_remote_seed, bed_type),
+            derive=partial(_relax_remote_settings, bed_type),
+        )
+        for bed_type in relax_remote.MODELS
+    },
     "cheerssleep": SetupProfile(
         owns={CONF_MOTOR_COUNT: SET_BY_PROFILE, CONF_HAS_MASSAGE: SET_BY_PROFILE, CONF_DISABLE_ANGLE_SENSING: True, CONF_PROTOCOL_VARIANT: "auto", CONF_MOTOR_PULSE_DELAY_MS: 100},
         questions=(Question(CONF_PRODUCT_TYPE, _cheerssleep_models, "45", searchable=True),),

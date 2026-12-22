@@ -392,6 +392,10 @@ def runtime_variants(controllers: Iterable[BedController]) -> Iterator[BedContro
             from custom_components.adjustable_bed.profiles.easyctrl import MODELS
             for profile in MODELS.values():
                 yield variant(controller, profile=profile)
+        if type(controller).__name__ == "RelaxRemoteController":
+            from custom_components.adjustable_bed.profiles.relax_remote import MODELS as REMOTES
+            for model in REMOTES[controller.profile.app.bed_type].values():
+                yield variant(controller, profile=model)
         if type(controller).__name__ == "DunlopilloController":
             from custom_components.adjustable_bed.profiles.dunlopillo import (
                 PROFILES as DUNLOPILLO_PROFILES,

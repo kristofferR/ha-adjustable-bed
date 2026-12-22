@@ -115,6 +115,7 @@ For named raise/lower/stop voice commands and Apple Home controls, see
 | [`logicdata_hold_preset`](#logicdata_hold_preset) | LOGICDATA: hold preset | Holds a flat, preset or memory button for a set time, then releases it. |
 | [`luuna`](#luuna) | Luuna: settings | Sets the light of a Luuna bed, or reads the name of its sleep sensor. Set its alarm with Set alarm and its clock with Set bed clock. Only the options your bed reports can run. |
 | [`richmat_rise`](#richmat_rise) | Luuna Rise and Power Cool: settings | Sets light, aromatherapy and massage timers for a Luuna Rise or Power Cool bed. Set its alarm with Set alarm. Light and aromatherapy settings require a capability reply from the bed. |
+| [`rmt_relax_password`](#rmt_relax_password) | RMT-Relax storage bed password | Enter or change the password of an RMT-Relax storage bed. |
 | [`sinca_comfort_command`](#sinca_comfort_command) | Sinca Comfort Bed controls | Refresh settings, read or disable the alarm, adjust automatic anti-snore, or consume local history. |
 | [`meise_motion_sleep`](#meise_motion_sleep) | meise.motion sleep settings | Configure automatic anti-snore or read local history on Sleep receivers. |
 | [`mline_command`](#mline_command) | M Line: settings | Sets sleep privacy or anti-snore, reads the current settings or alarm, or downloads sleep history. |
@@ -3488,6 +3489,17 @@ side's device or give `side: left` or `side: right`; Both is refused.
 | `enabled` | Enabled | Required for Turn on or off: turn anti-snore on or off. |
 | `mode` | Response type | Required for Settings: respond with a number of nudges, or for a duration. One of `count` (Number of nudges) or `time` (Duration). |
 | `value` | Nudges or duration | Required for Settings: how many nudges, or how long, depending on the response type, 0 to 255. |
+
+## RMT-Relax
+
+<a id="rmt_relax_password"></a>
+**`rmt_relax_password`**: Enter or change the password of an RMT-Relax storage bed (model 16). The action fails when the bed refuses the password or does not answer.
+
+| Field | Name | Meaning |
+|-------|------|---------|
+| `password` | Password | Six digits. Leave it empty for a bed without a password. |
+| `change` | Change password | Save this as the bed's new password. Do this within five minutes after turning on the bed's power. |
+| `password_confirmation` | Confirm new password | The same password again, needed when you change it. |
 
 ## Ronco Motion
 Use `adjustable_bed.set_alarm` with a Ronco Motion `device_id` and optional paired
