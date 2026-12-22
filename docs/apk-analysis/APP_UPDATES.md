@@ -55,6 +55,8 @@ brackets in the first line of its digest.
   contains it, but this app's users may still not get it. A rewritten app, or one that
   could not be compared, is queued too.
 - **Skip** when nothing a user would notice is new. Give the reason in a few words.
+  How the phone scans, asks for permission or reconnects does not matter, unless the
+  names or services it looks for changed.
 - **Look at the code first** when a native app lists classes of its own for
   Bluetooth, the protocol, the remote or a control page, and no text explains why. A
   changed delay, repeat or release leaves no new text, and an update that changes
@@ -74,7 +76,7 @@ every SDK update and do not matter.
 
 A code or model name counts when it plausibly belongs to a bed or its controller.
 Phone models and constants of image, video and encryption libraries turn up in the same
-lists. Search the full text list for what stands around a name you cannot place.
+lists. The full text list is sorted, so search it for related names, not for neighbours.
 
 A Flutter or React Native digest lists texts only, so a change in timing alone does
 not show there.

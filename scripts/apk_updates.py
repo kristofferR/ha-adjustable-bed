@@ -701,7 +701,7 @@ _MAYBE_BED = re.compile(
     re.I,
 )
 _JUNK = re.compile(
-    r"\$|^\(?\[*L[\w/]+;|^[gs]et:|[<{]|https?:|androidx|google|exception|@\d+L\d|\.(java|kt)\b",
+    r"\$|^\(?\[*L[\w/]+;|^[gs]et:|[<{]|https?:|androidx|google|exception|PressBack|@\d+L\d|\.(java|kt)\b",
     re.I,
 )
 
@@ -966,7 +966,11 @@ def prepare(package: str, update: Update, state: State, runs: list[Run], noise: 
         new = read_build(packages_in(target))
         before = old_build(package, update.known, state, runs, library())
         old = read_build(before[1]) if before else Build(stack=new.stack)
-        facts.append(f"{new.stack} app" + (f", compared with build {before[0]}" if before else ""))
+        fact = f"{new.stack} app"
+        if before:
+            fact += "" if old.stack == new.stack else f", rewritten: it was {old.stack}"
+            fact += f", compared with build {before[0]}"
+        facts.append(fact)
         noise.learn(package, new.everything() | old.everything())
         candidates = new.everything() - old.everything()
         candidates |= {f"L{name};" for name, _ in new.classes ^ old.classes}

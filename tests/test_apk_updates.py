@@ -62,7 +62,14 @@ def test_codes_models_and_bed_words_survive_the_noise_filter() -> None:
 
 
 def test_backup_and_repeated_digits_are_not_finds() -> None:
-    texts = {"removeBackupDev", "maxbackup", "00000000", "0123456789abcdef", "SHA-256"}
+    texts = {
+        "removeBackupDev",
+        "maxbackup",
+        "mLongPressBackDown",
+        "00000000",
+        "0123456789abcdef",
+        "SHA-256",
+    }
     finds = updates.compare(Build(), Build(texts=texts), noise=set())
     assert not finds.bed_words
     assert not finds.codes
