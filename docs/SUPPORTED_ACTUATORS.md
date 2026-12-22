@@ -148,6 +148,7 @@ Devices & services > Adjustable Bed** and choose **Reconfigure**.
 | OKIN FFE 13/15 series | [Keeson](beds/keeson.md) |
 | Paramount | [Active Sleep](beds/active-sleep.md), [Paramount](beds/paramount.md) |
 | Personal Comfort | [Personal Comfort](beds/personal-comfort.md) |
+| PMT | [PMT](beds/octo-star2.md#pmt) |
 | Power Bob | [MotoSleep / Power Bob](beds/motomotion.md#motosleep-and-power-bob-family), [Okin CST](beds/okin-nframe.md#okin-cst), [Power Bob Base](beds/richmat.md#power-bob-base), [Power Bob Plus](beds/lowrider.md#power-bob-plus), [Power Bob Ultra](beds/okin-5a.md#power-bob-ultra) |
 | Probel | [Probel Controle](beds/ativita.md#probel-controle) |
 | Prodigy 4 | [Leggett & Platt](beds/leggett-platt.md) |

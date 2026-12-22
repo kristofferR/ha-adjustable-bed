@@ -164,6 +164,7 @@ from .const import (
     BED_TYPE_OKIN_RF_ECO_BT,
     BED_TYPE_OKIN_UUID,
     BED_TYPE_ORMATEK_SMARTBED,
+    BED_TYPE_PMT,
     BED_TYPE_PURELY_SLEEP,
     BED_TYPE_QMS_TRIMIX,
     BED_TYPE_QPLUS_APP,
@@ -1024,6 +1025,12 @@ _BED_TRAITS: Final[dict[str, BedTraits]] = {
     BED_TYPE_SWISS_SENSE: replace(
         _NO_ANGLES, cancellation_only_stop=True, single_address_native_both=False,
     ),
+    BED_TYPE_PMT: replace(
+        _NO_ANGLES,
+        cancellation_only_stop=True,
+        single_address_native_both=False,
+        allow_position_estimates=False,
+    ),
     # Saved as okin_cb24 until schema 5.7; earlier migration steps read its defaults.
     "okin_cb24": _SCOPED,
     "smartbed": replace(_SCOPED, no_angle_feedback=True),
@@ -1148,6 +1155,7 @@ _KINDS: Final[dict[str, DeviceKind]] = {
     "smart_comfort_synargy": DeviceKind.SEAT,
     "smart_comfort_synergy": DeviceKind.SEAT,
     BED_TYPE_MOTOMOTION: DeviceKind.SEAT,
+    BED_TYPE_PMT: DeviceKind.SEAT,
     # A loft stair, and the ELEVATE lift that raises a whole bed.
     BED_TYPE_OKIN_RF_ECO_BT: DeviceKind.LIFT,
     "star_elevate": DeviceKind.LIFT,

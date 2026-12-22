@@ -646,6 +646,7 @@ BED_TYPE_BEYOSA: Final = "beyosa"
 BED_TYPE_OCTO: Final = "octo"
 BED_TYPE_COSYWORLD: Final = "cosyworld"
 BED_TYPE_SWISS_SENSE: Final = "swiss_sense"
+BED_TYPE_PMT: Final = "pmt"
 BED_TYPE_MALOUF_NEW_OKIN: Final = "malouf_new_okin"
 BED_TYPE_MALOUF_LEGACY_OKIN: Final = "malouf_legacy_okin"
 BED_TYPE_MALOUF_APP: Final = "malouf_app"
@@ -1360,6 +1361,7 @@ SUPPORTED_BED_TYPES: Final = [
     BED_TYPE_OCTO,
     BED_TYPE_COSYWORLD,
     BED_TYPE_SWISS_SENSE,
+    BED_TYPE_PMT,
     # Saved by 4.x; the connected bed picks the Gen2 or MlRM route.
     BED_TYPE_LEGGETT_PLATT,
     BED_TYPE_CARESSE_LIMOSS,
@@ -3781,6 +3783,7 @@ BED_MOTOR_PULSE_DEFAULTS: Final = {
     BED_TYPE_COSYWORLD: (3, 350),
     # The apps refresh every 60 ms for as long as a key is held.
     BED_TYPE_SWISS_SENSE: (17, 60),
+    BED_TYPE_PMT: (17, 60),
     # Jiecang: 100ms delay → 10 repeats = 1.0s total
     # Source: com.jiecang.app.android.jiecangbed ANALYSIS.md
     BED_TYPE_JIECANG: (10, 100),

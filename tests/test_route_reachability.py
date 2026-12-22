@@ -1170,6 +1170,23 @@ def cheers_z_series_cases() -> Iterator[Case]:
         )
 
 
+def pmt_cases() -> Iterator[Case]:
+    """Each PMT button-count layout sends only its own motors plus light."""
+    from custom_components.adjustable_bed.codec.octo_star2 import Key, key_frame
+    from custom_components.adjustable_bed.profiles import pmt as app
+
+    for key, layout in app.LAYOUTS.items():
+        codes = {"light": Key.LIGHT}
+        for axis, (up, down) in layout.motors.items():
+            codes[f"{axis}_open"] = up
+            codes[f"{axis}_close"] = down
+        sid = "pmt" if key == app.DEFAULT_LAYOUT else f"pmt:{key}"
+        yield Case(
+            "pmt", key, scenario(sid),
+            {name: key_frame(code) for name, code in codes.items()},
+        )
+
+
 def cnzxa_cases() -> Iterator[Case]:
     """Check real entities against the side, scene and timer tables on every layout."""
     from custom_components.adjustable_bed.profiles.cnzxa import PROFILES, SCENES
@@ -1513,6 +1530,7 @@ FAMILIES: tuple[Callable[[], Iterator[Case]], ...] = (
     flexispot_cases,
     gmmotors_302_cases,
     cheers_z_series_cases,
+    pmt_cases,
     cnzxa_cases,
     smart_air_bed_cases,
     intex_cases,

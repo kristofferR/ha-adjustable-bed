@@ -228,6 +228,7 @@ from .const import (
     BED_TYPE_ORTHO_FALCON_102,
     BED_TYPE_ORTHO_TITAN,
     BED_TYPE_ORTHO_TITAN_10,
+    BED_TYPE_PMT,
     BED_TYPE_POSH_LAVISH,
     BED_TYPE_POWER_BOB_PLUS,
     BED_TYPE_POWER_BOB_ULTRA,
@@ -493,7 +494,7 @@ from .discovery_hints import (
 from .discovery_hints._hints import ManufacturerHint, NameHint
 from .discovery_hints.linak import matches_vindo_advertisement
 from .discovery_hints.richmat import ATLAS_LIFT_NAME_HINT, PURELY_SLEEP_NAME_HINT, TOPCARE_NAME_HINT
-from .profiles import aeroflex_bed, ahb_mybed, cheers_z_series, reverie_remote, swiss_sense
+from .profiles import aeroflex_bed, ahb_mybed, cheers_z_series, pmt, reverie_remote, swiss_sense
 from .profiles import cheers_smart_bed as cheers_smart_bed_app
 from .profiles.aeroflex import SCAN_NAME as AEROFLEX_SCAN_NAME
 from .profiles.ai_bed import ADAPTIVE_MODELS as AI_BED_ADAPTIVE_MODELS
@@ -824,7 +825,8 @@ def _rests_on_shared_service(
             or isinstance(hint, NameHint) and not hint.bed_types.issubset(
                 {
                     "avek", BED_TYPE_AMINACH, BED_TYPE_AMINACH_BASIC, *MOTECK_ADAPTER_BED_TYPES,
-                    "softide", BED_TYPE_SMART_AIR_BED, BED_TYPE_CHEERS_Z_SERIES, BED_TYPE_SWISS_SENSE,
+                    "softide", BED_TYPE_SMART_AIR_BED, BED_TYPE_CHEERS_Z_SERIES,
+                    BED_TYPE_SWISS_SENSE, BED_TYPE_PMT,
                 }
             )
             for hint in first.hints
@@ -1180,6 +1182,7 @@ BED_TYPE_DISPLAY_NAMES: dict[str, str] = {
     BED_TYPE_OCTO: "OCTO Smart Control",
     BED_TYPE_COSYWORLD: "Cosyworld Smart Control",
     BED_TYPE_SWISS_SENSE: "Spirit Adaptix / Swiss Sense app",
+    BED_TYPE_PMT: "PMT (SMART CONTROL) app",
     BED_TYPE_REVERIE: "Reverie app",
     BED_TYPE_REVERIE_REMOTE: reverie_remote.REVERIE.label,
     BED_TYPE_SERTA_MOTION_SIGNATURE: reverie_remote.SERTA.label,
@@ -2046,16 +2049,19 @@ def _offer_name_rule_apps(
     if any(signal.startswith("excluded:") for signal in result.signals):
         return
     ffe0 = SOLACE_SERVICE_UUID.lower() in service_uuids
-    if swiss_sense.matches_name(service_info.name) and not ffe0:
-        # The Star2 receiver, whichever of its apps the bed came with.
+    if (swiss_sense.matches_name(service_info.name) or pmt.matches_name(service_info.name)) and not ffe0:
+        # The Star2 receiver, whichever of its apps the bed or recliner came with.
         if result.bed_type is None:
             result.bed_type, result.confidence = BED_TYPE_SWISS_SENSE, 0.3
+            result.ambiguous_types = [*(result.ambiguous_types or ()), BED_TYPE_PMT]
         elif result.bed_type == BED_TYPE_OCTO:
             result.confidence = min(result.confidence, 0.5)
-            result.ambiguous_types = [*(result.ambiguous_types or ()), BED_TYPE_SWISS_SENSE]
+            result.ambiguous_types = [
+                *(result.ambiguous_types or ()), BED_TYPE_SWISS_SENSE, BED_TYPE_PMT,
+            ]
         else:
             return
-        result.signals.append("name:swiss_sense_app_candidate")
+        result.signals.extend(("name:swiss_sense_app_candidate", "name:pmt_app_candidate"))
     elif cheers_z_series.remote_from_name(service_info.name) and (
         result.bed_type in (None, BED_TYPE_TOPCARE)
         # An FFE0 receiver no name rule knows, which is only guessed to be an Octo.

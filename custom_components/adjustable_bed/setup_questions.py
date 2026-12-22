@@ -194,6 +194,7 @@ from .const import (
     BED_TYPE_OKIN_REMOTE_BTS,
     BED_TYPE_OKIN_UUID,
     BED_TYPE_ORMATEK_SMARTBED,
+    BED_TYPE_PMT,
     BED_TYPE_POSH_LAVISH,
     BED_TYPE_POWER_BOB_PLUS,
     BED_TYPE_POWER_BOB_ULTRA,
@@ -477,6 +478,7 @@ from .profiles import (
     okin_gateway_apps,
     okin_remote_bts,
     ormatek_smartbed,
+    pmt,
     sealy_smart_life,
     secret_motionbed,
     sleeptone,
@@ -5722,6 +5724,27 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
         CONF_DISABLE_ANGLE_SENSING: True,
         CONF_MOTOR_PULSE_DELAY_MS: SET_BY_PROFILE,
     }),
+    BED_TYPE_PMT: SetupProfile(
+        questions=(
+            Question(
+                CONF_PRODUCT_TYPE,
+                {key: layout.label for key, layout in pmt.LAYOUTS.items()},
+                pmt.DEFAULT_LAYOUT,
+            ),
+        ),
+        owns={
+            CONF_MOTOR_COUNT: SET_BY_PROFILE,
+            CONF_HAS_MASSAGE: False,
+            CONF_DISABLE_ANGLE_SENSING: True,
+            CONF_MOTOR_PULSE_DELAY_MS: SET_BY_PROFILE,
+        },
+        derive=lambda data: {
+            CONF_MOTOR_COUNT: pmt.LAYOUTS.get(
+                str(data.get(CONF_PRODUCT_TYPE) or pmt.DEFAULT_LAYOUT),
+                pmt.LAYOUTS[pmt.DEFAULT_LAYOUT],
+            ).motor_count,
+        },
+    ),
     BED_TYPE_CNZXA: _asking(
         BED_TYPE_CNZXA,
         questions=(Question(CONF_PRODUCT_TYPE, _cnzxa_models, REQUIRED, searchable=True),),
