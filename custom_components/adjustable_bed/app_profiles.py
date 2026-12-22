@@ -566,7 +566,7 @@ _BY_BED_TYPE: Final[dict[str, SideProfile]] = {
     BED_TYPE_QMS_TRIMIX: SideProfile("Adjustable bed (QMS / Tri-mix)", variant_owned=True),
     BED_TYPE_BEDSENSE: SideProfile("BedSense", frozenset({CONF_BLE_DEVICE_NAME}), variant_owned=True),
     BED_TYPE_CARESSE_LIMOSS: SideProfile("Caresse (Limoss)"),
-    BED_TYPE_STAWETT_REMOTE: SideProfile("stawett Remote"),
+    BED_TYPE_STAWETT_REMOTE: SideProfile("stawett Remote and PM Control"),
     BED_TYPE_FSM_RELAX: SideProfile("FSM Relax"),
     BED_TYPE_LIMOSS_REMOTE: SideProfile("Limoss Remote"),
     BED_TYPE_BANVILLE: SideProfile("BANVILLE SMART CONTROL", variant_owned=True),

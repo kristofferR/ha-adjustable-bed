@@ -2955,7 +2955,9 @@ def _m1x12_errors(data: Mapping[str, Any]) -> dict[str, str]:
     return {}
 
 
-def _limoss_keyboard(title: str, reversals: tuple[str, ...]) -> SetupProfile:
+def _limoss_keyboard(
+    title: str, reversals: tuple[str, ...], products: Mapping[Any, str] = PRODUCT_TYPES
+) -> SetupProfile:
     return SetupProfile(
         owns={
             CONF_MOTOR_COUNT: 2,
@@ -2963,7 +2965,7 @@ def _limoss_keyboard(title: str, reversals: tuple[str, ...]) -> SetupProfile:
             CONF_MOTOR_PULSE_DELAY_MS: 60,
         },
         questions=(
-            Question(CONF_PRODUCT_TYPE, {"bed": "Bed", "chair": "Chair"}),
+            Question(CONF_PRODUCT_TYPE, products),
             Question(CONF_HAS_LIGHT, default=False, when={"field": CONF_PRODUCT_TYPE, "value": "bed"}),
             Question(CONF_HAS_MASSAGE, default=False, when={"field": CONF_PRODUCT_TYPE, "value": "bed"}),
             *(Question(key, default=False) for key in reversals),
@@ -7277,7 +7279,11 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
     # The app's bed or chair, its optional controls, reversals and the eight
     # memory names. Shared advertisements do not identify the app.
     BED_TYPE_CARESSE_LIMOSS: _limoss_keyboard("Caresse (Limoss)", CONF_REVERSE_MOTORS[:2]),
-    BED_TYPE_STAWETT_REMOTE: _limoss_keyboard("stawett Remote", CONF_REVERSE_MOTORS),
+    # The two apps run beds alike. Their chair keys move different parts.
+    BED_TYPE_STAWETT_REMOTE: _limoss_keyboard(
+        "stawett Remote and PM Control", CONF_REVERSE_MOTORS,
+        {"bed": "Bed", "chair": "Chair (stawett Remote)", "pm_control_chair": "Chair (PM Control)"},
+    ),
     BED_TYPE_FSM_RELAX: SetupProfile(
         owns={
             CONF_MOTOR_COUNT: SET_BY_PROFILE,

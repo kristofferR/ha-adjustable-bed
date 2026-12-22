@@ -936,7 +936,7 @@ BED_TYPE_DISPLAY_NAMES: dict[str, str] = {
     "casper_sleep_sxb": "Casper Base sleep sensor (name starts with HJ-)",
 
     BED_TYPE_CARESSE_LIMOSS: "Caresse app (Limoss)",
-    BED_TYPE_STAWETT_REMOTE: "stawett Remote",
+    BED_TYPE_STAWETT_REMOTE: "stawett Remote and PM Control apps",
     BED_TYPE_FSM_RELAX: "FSM Relax app",
 
     BED_TYPE_STARCODE_M5X5: "AdjustableM5X5 app",

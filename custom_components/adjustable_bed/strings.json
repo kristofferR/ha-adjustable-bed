@@ -1168,7 +1168,7 @@
       },
       "limoss_family": {
         "title": "Which app controls this Limoss receiver?",
-        "description": "Choose the app you use on your phone. Limoss Remote, FSM Relax, Caresse and stawett Remote can use the same Bluetooth service. Choose the older controls if you use no app.",
+        "description": "Choose the app you use on your phone. Limoss Remote, FSM Relax, Caresse, stawett Remote and PM Control can use the same Bluetooth service. Choose the older controls if you use no app.",
         "data": {
           "choice": "App"
         }
@@ -23886,7 +23886,7 @@
         "limoss_remote": "Limoss Remote app: bed or chair layouts and eight local memories",
         "fsm_relax": "FSM Relax app: bed or chair profile with app-labelled controls",
         "caresse_limoss": "Caresse app: bed or chair with local memory positions",
-        "stawett_remote": "stawett Remote app for beds and chairs",
+        "stawett_remote": "stawett Remote or PM Control app for beds and chairs",
         "generic": "No app: Stawett or older Limoss controls",
         "another": "Another app or remote: search every app",
         "keep": "Keep the detected or saved controls"

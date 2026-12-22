@@ -1,4 +1,4 @@
-"""stawett Remote setup changes and receiver-gated controls."""
+"""stawett Remote and PM Control setup changes and receiver-gated controls."""
 
 from types import SimpleNamespace
 from unittest.mock import AsyncMock
@@ -31,10 +31,10 @@ def test_stawett_discovery_offers_an_explicit_choice(name, raw, offered):
     assert (const.BED_TYPE_STAWETT_REMOTE in (result.ambiguous_types or ())) == offered
 
 
-async def _keyboard(hass):
+async def _keyboard(hass, **settings):
     coordinator = actual_coordinator(
-        hass, bed_type=const.BED_TYPE_STAWETT_REMOTE, has_light=True, has_massage=True,
-        reverse_motor_4=True,
+        hass, bed_type=const.BED_TYPE_STAWETT_REMOTE,
+        **{"has_light": True, "has_massage": True, "reverse_motor_4": True, **settings},
     )
     controller = await create_controller(
         coordinator, const.BED_TYPE_STAWETT_REMOTE, None, coordinator.client
@@ -121,3 +121,40 @@ async def test_split_capability_and_unsolicited_serial_gate_the_right_entities(h
     assert [decode_dd(c.args[1])[0].hex() for c in coordinator.client.write_gatt_char.await_args_list] == [
         "0500000001", "0500000001",
     ]
+
+
+# PM Control 1.4's chair pictures: the first motor moves the back, not the footrest.
+_PM_CONTROL_CHAIR = {
+    0x12: ("chair_back_down", "Recline chair back"),
+    0x13: ("chair_back_up", "Raise chair back"),
+    0x22: ("footrest_up", "Footrest up"),
+    0x23: ("footrest_down", "Footrest down"),
+    0x50: ("recline", "Recline chair"),
+    0x51: ("upright", "Sit upright"),
+    0x32: ("stand_up_lift_up", "Raise stand-up lift"),
+    0x33: ("stand_up_lift_down", "Lower stand-up lift"),
+}
+
+
+@pytest.mark.parametrize(("keys", "opcodes"), [
+    (2, [0x50, 0x51]),
+    (4, [0x12, 0x13, 0x22, 0x23, 0x50, 0x51]),
+    (6, list(_PM_CONTROL_CHAIR)),
+    (8, list(_PM_CONTROL_CHAIR)),
+])
+async def test_pm_control_chair_buttons_move_the_part_they_name(hass, keys, opcodes):
+    coordinator, controller, receive = await _keyboard(
+        hass, **{const.CONF_PRODUCT_TYPE: "pm_control_chair"}
+    )
+    receive(None, bytearray(dd_frame(bytes((2, keys, 0, 0, 1)), 1)))
+    buttons = [spec for spec in controller.controller_button_specs if spec.hold is not None]
+    named = [_PM_CONTROL_CHAIR[opcode] for opcode in opcodes]
+    assert [
+        (spec.key, spec.translation_placeholders["action"]) for spec in buttons
+    ] == [(f"stawett_{key}", label) for key, label in named]
+    for spec, opcode in zip(buttons, opcodes, strict=True):
+        coordinator.client.write_gatt_char.reset_mock()
+        with virtual_clock():
+            await controller.hold_control(spec.hold.control, 60)
+        sent = [decode_dd(c.args[1])[0].hex() for c in coordinator.client.write_gatt_char.await_args_list]
+        assert sent == [f"{opcode:02x}00000001"] + ["8000000001"] * 5

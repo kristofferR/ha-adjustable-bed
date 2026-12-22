@@ -54,14 +54,14 @@ def _state_key(field: str) -> StateKey[object]:
 class FsmRelaxSetup:
     """The entry's explicit app layout, independent of shared advertisements."""
 
-    layout: Literal["chair", "bed"] = "chair"
+    layout: Literal["chair", "bed", "pm_control_chair"] = "chair"
     light_enabled: bool = False
     massage_enabled: bool = False
     reversals: tuple[bool, bool, bool, bool] = (False, False, False, False)
 
     def __post_init__(self) -> None:
         if (
-            self.layout not in ("chair", "bed")
+            self.layout not in ("chair", "bed", "pm_control_chair")
             or type(self.light_enabled) is not bool
             or type(self.massage_enabled) is not bool
         ):
@@ -219,7 +219,7 @@ class FsmRelaxController(ProfileExecution[LimossProfile], BedController):
         if self._known_capabilities is None:
             return ()
         layout = fsm_relax_layout(
-            self.setup.layout == "chair",
+            self.setup.layout != "bed",
             self.key_count,
             self.setup.light_enabled,
             self.setup.massage_enabled,
