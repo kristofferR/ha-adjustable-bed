@@ -23,12 +23,14 @@ from .beds.entity_specs import ControllerMotorHoldSpec
 from .beds.octo.runtime import octo_controller, octo_controls_locked
 from .card import motor_card
 from .controller_state import AnyStateKey, StateKey
+from .coordinator import AdjustableBedCoordinator
 from .entity import AdjustableBedEntity, hold_lease_attributes
 from .entity_discovery import async_setup_dynamic_entities
 from .entity_runtime import EntityRuntime
 from .entity_sweep import PlatformEntities, records_entities
+from .errors import rejected
 from .paired_coordinator import entity_runtimes
-from .position_estimate import track_motor_command
+from .position_estimate import track_motor_command, track_stream_member
 from .runtime_data import entry_runtime
 
 if TYPE_CHECKING:
@@ -574,7 +576,7 @@ class AdjustableBedCover(AdjustableBedEntity, CoverEntity):
                     bounded_movement,
                     resource=self._motor_resource,
                 )
-            else:
+            elif not await self._async_press_in_stream("up" if direction == "open" else "down"):
                 movement = track_motor_command(
                     self.hass,
                     self.entity_description.key,
@@ -603,6 +605,39 @@ class AdjustableBedCover(AdjustableBedEntity, CoverEntity):
                 self._is_moving = False
                 self._move_direction = None
                 self.async_write_ha_state()
+
+    async def _async_press_in_stream(self, direction: str) -> bool:
+        """Move this motor alongside the ones already moving, where the bed can.
+
+        Returns False when the press must run as its own serial command.
+        """
+        coordinator = self._coordinator
+        # Paired beds stay serial: a side has no stream of its own.
+        if not isinstance(coordinator, AdjustableBedCoordinator):
+            return False
+        controller = coordinator.capability_controller
+        if (
+            controller is None
+            or (press_ms := controller.stream_press_ms) is None
+            or self._motor_resource not in (coordinator.stream_resources() or ())
+        ):
+            return False
+        motor = self.entity_description.key
+        try:
+            # Refuse here: a member that fails in the stream ends every motor in it.
+            controller.validate_timed_movement(motor, direction, press_ms)
+        except ValueError as err:
+            raise rejected(err) from err
+        tracker = track_stream_member(self.hass, controller, motor, direction)
+        await coordinator.async_execute_stream_member(
+            motor=motor,
+            resource=self._motor_resource,
+            action=direction,
+            duration_s=press_ms / 1000,
+            on_wire=tracker.started if tracker is not None else None,
+            on_left=tracker.finished if tracker is not None else None,
+        )
+        return True
 
     async def _async_stop_movement(self) -> None:
         """Stop the cover movement."""

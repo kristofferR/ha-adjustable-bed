@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import json
-from contextlib import AsyncExitStack, ExitStack
+from contextlib import AsyncExitStack, ExitStack, asynccontextmanager
 from datetime import datetime
 from pathlib import Path
 from types import SimpleNamespace
@@ -43,6 +43,7 @@ from custom_components.adjustable_bed.const import (
 )
 from custom_components.adjustable_bed.controller_factory import create_controller
 from custom_components.adjustable_bed.coordinator import AdjustableBedCoordinator
+from custom_components.adjustable_bed.cover import AdjustableBedCover, _build_cover_description
 from custom_components.adjustable_bed.detection import bed_type_choice, detect_bed_type_detailed
 from custom_components.adjustable_bed.paired_coordinator import (
     PairedBedCoordinator,
@@ -193,6 +194,114 @@ async def make_controller(hass, client, *, address=ADDRESS, **config):
     assert isinstance(controller, runtime.LangjueController)
     coordinator._controller = controller
     return coordinator, controller
+
+
+HEAD_UP = "5591050001018583838383"
+HEAD_DOWN = "5574050001016883838383"
+LIFT_UP = "5591050001018383838583"
+HEAD_AND_LIFT_UP = "5593050001018583838583"
+RELEASE = "558f050001018383838383"
+
+
+@asynccontextmanager
+async def rotobed_covers(hass, count=5):
+    """The Rt02 Rotobed of #1504 in the Comfort app, with two-second presses."""
+    client = make_client(count)
+    coord, ctrl = await make_controller(
+        hass, client, product_type="5515", motor_pulse_count=4, motor_pulse_delay_ms=500
+    )
+    covers = {}
+    for spec in ctrl.motor_control_specs:
+        cover = covers[spec.key] = AdjustableBedCover(coord, _build_cover_description(spec))
+        cover.hass, cover.async_write_ha_state = hass, MagicMock()
+    try:
+        with (
+            virtual_clock() as clock,
+            patch.object(coord, "async_ensure_connected", AsyncMock(return_value=True)),
+        ):
+            await ctrl.start_notify()
+            started, frames = clock.now, []
+
+            async def record(_char, frame, *, response):
+                assert not response
+                frames.append((round(clock.now - started, 3), frame.hex()))
+
+            client.write_gatt_char.side_effect = record
+            yield covers, frames
+    finally:
+        await coord.async_shutdown()
+
+
+async def test_a_second_cover_press_moves_its_motor_alongside_the_first(hass):
+    async with rotobed_covers(hass) as (covers, frames):
+        head = asyncio.create_task(covers["back"].async_open_cover())
+        await asyncio.sleep(1.1)
+        await covers["lift"].async_open_cover()
+        assert head.done()
+    assert frames == [
+        *((at, HEAD_UP) for at in (0, 0.5, 1)),
+        *((at, HEAD_AND_LIFT_UP) for at in (1.1, 1.6)),
+        # Head's press is over. Lift still runs its own two seconds.
+        (2, RELEASE),
+        *((at, LIFT_UP) for at in (2, 2.5, 3)),
+        (3.1, RELEASE),
+    ]
+
+
+async def test_cancelling_a_finished_press_leaves_the_other_motor_moving(hass):
+    async with rotobed_covers(hass) as (covers, frames):
+
+        async def script():
+            await covers["back"].async_open_cover()
+            await asyncio.Event().wait()
+
+        running = asyncio.create_task(script())
+        await asyncio.sleep(1.1)
+        lift = asyncio.create_task(covers["lift"].async_open_cover())
+        await asyncio.sleep(1)
+        running.cancel()
+        await lift
+    assert frames[5:] == [
+        (2, RELEASE), *((at, LIFT_UP) for at in (2, 2.5, 3)), (3.1, RELEASE),
+    ]
+
+
+async def test_reversing_a_cover_releases_the_motor_first(hass):
+    async with rotobed_covers(hass) as (covers, frames):
+        down = asyncio.create_task(covers["back"].async_close_cover())
+        await asyncio.sleep(0.2)
+        up = asyncio.create_task(covers["back"].async_open_cover())
+        await asyncio.sleep(0.2)
+        await covers["back"].async_stop_cover()
+        await asyncio.gather(down, up)
+    assert frames[:3] == [(0, HEAD_DOWN), (0.2, RELEASE), (0.2, HEAD_UP)]
+    assert {frame for _, frame in frames[3:]} == {RELEASE}
+
+
+async def test_stopping_one_cover_stops_every_motor(hass):
+    async with rotobed_covers(hass) as (covers, frames):
+        presses = [asyncio.create_task(covers["back"].async_open_cover())]
+        await asyncio.sleep(0.1)
+        presses.append(asyncio.create_task(covers["lift"].async_open_cover()))
+        await asyncio.sleep(0.1)
+        await covers["lift"].async_stop_cover()
+        await asyncio.gather(*presses)
+        await asyncio.sleep(3)
+    assert frames[:2] == [(0, HEAD_UP), (0.1, HEAD_AND_LIFT_UP)]
+    assert frames[2:] == [(0.2, RELEASE)]
+
+
+async def test_a_press_on_a_missing_motor_leaves_the_others_moving(hass):
+    async with rotobed_covers(hass, count=2) as (covers, frames):
+        head = asyncio.create_task(covers["back"].async_open_cover())
+        await asyncio.sleep(0.1)
+        with pytest.raises(ServiceValidationError) as refused:
+            await covers["rotate"].async_open_cover()
+        assert refused.value.translation_key == "langjue_motor_slot_unavailable"
+        await head
+    assert frames == [
+        *((at, "5508020001018583") for at in (0, 0.5, 1, 1.5)), (2, "5506020001018383"),
+    ]
 
 
 async def test_massage_writes_publish_state_without_notifications(hass):
