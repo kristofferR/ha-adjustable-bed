@@ -122,16 +122,40 @@ def test_packed_or_missing_code_is_reported(tmp_path: Path, files: dict[str, byt
 @pytest.mark.parametrize(
     ("new", "expected"),
     [
-        (b'{"on":  "7", "flat": "2"}', '(changed): adds "on": "7"; drops "on": "1"'),
-        (b'{"on": "1"}', '(changed): drops "flat": "2"'),
-        (b'{"flat": "2", "on": "1"}', "(changed): same values, moved"),
-        (None, '(gone): drops "flat": "2"; "on": "1"'),
+        (b'{"on":  "7", "flat": "2"}', '(changed): adds on: "7"; drops on: "1"'),
+        (b'{"on": "1"}', '(changed): drops flat: "2"'),
+        (b'{"flat": "2", "on": "1"}', "(changed): only order or layout"),
+        (None, '(gone): drops flat: "2"; on: "1"'),
     ],
 )
 def test_every_table_change_is_listed(new: bytes | None, expected: str) -> None:
     after = {} if new is None else {"a.json": new}
     changes = updates.table_changes({"a.json": b'{"on": "1", "flat": "2"}'}, after)
     assert changes == [f"a.json {expected}"]
+
+
+def test_values_swapped_between_models_are_listed() -> None:
+    old = {
+        "a.json": b'{"A": {"cmd": "01"}, "B": {"cmd": "02"}}',
+        "b.json": b'[{"id": 1, "cmd": 5}]',
+    }
+    new = {
+        "a.json": b'{"A": {"cmd": "02"}, "B": {"cmd": "01"}}',
+        "b.json": b'[{"id": 7, "cmd": 9}, {"id": 1, "cmd": 5}]',
+    }
+    first, second = updates.table_changes(old, new)
+    assert 'adds A.cmd: "02"; B.cmd: "01"' in first
+    assert second == "b.json (changed): adds [7].cmd: 9; [7].id: 7"
+
+
+def test_a_changed_native_library_is_listed(tmp_path: Path) -> None:
+    def build(name: str, command_library: bytes) -> updates.Build:
+        files = {"classes.dex": dex(["hello"]), "lib/arm64-v8a/libsame.so": b"same"}
+        files["lib/arm64-v8a/libcommands.so"] = command_library
+        return updates.read_build([apk(tmp_path / name, files)])
+
+    finds = updates.compare(build("old.apk", b"one"), build("new.apk", b"two"), noise=set())
+    assert finds.libraries == ["libcommands.so"]
 
 
 MERGED = "| 024 | MERGED | Bed · `com.a.bed` | 1.0 (10) | [PR #1](x) |"
@@ -163,11 +187,17 @@ def test_cluster_members_keep_their_own_versions(monkeypatch, tmp_path) -> None:
 def test_audited_judged_and_open_builds_are_not_new(monkeypatch, tmp_path) -> None:
     body = f"{MERGED}\n{CLUSTER}"
     others = {"com.b.one": 3, "com.b.two": 7}
-    runs = {"com.a.bed": [(20, tmp_path)]}
+    runs = {"com.a.bed": [updates.Run(20, tmp_path, analyzed=True)]}
     assert newer(monkeypatch, tmp_path, body, runs) == others
     assert newer(monkeypatch, tmp_path, body, judged={"com.a.bed": {"code": 20}}) == others
-    runs = {"com.c.early": [(5, tmp_path)]}
+    runs = {"com.c.early": [updates.Run(5, tmp_path, analyzed=True)]}
     assert newer(monkeypatch, tmp_path, body, runs) == {**others, "com.a.bed": 10, "com.c.early": 5}
+    # Input that was only collected says nothing about what we know.
+    runs = {
+        package: [updates.Run(20, tmp_path, analyzed=False)]
+        for package in ("com.a.bed", "com.d.new")
+    }
+    assert newer(monkeypatch, tmp_path, body, runs) == {**others, "com.a.bed": 10}
     queued = "| A9 | QUEUED | Bed · `com.a.bed` | — | 1.5 (15) | Update of 024: x |"
     assert newer(monkeypatch, tmp_path, f"{body}\n{queued}") == others
 
@@ -175,9 +205,12 @@ def test_audited_judged_and_open_builds_are_not_new(monkeypatch, tmp_path) -> No
 def test_a_partial_play_answer_stops_the_run(monkeypatch, tmp_path) -> None:
     monkeypatch.setattr(updates, "play_listings", lambda packages: {"com.a.bed": listing(10)})
     state = updates.State(tmp_path)
-    state.on_play = 300
-    with pytest.raises(RuntimeError, match="Play returned 1 apps"):
-        updates.newer_builds(updates.tracker_rows(MERGED), {}, state)
+    state.on_play = ["com.a.bed", "com.b.one", "com.b.two"]
+    with pytest.raises(RuntimeError, match="left out 2 of 3"):
+        updates.newer_builds(updates.tracker_rows(f"{MERGED}\n{CLUSTER}"), {}, state)
+    # Apps that wait in the queue are not asked for, so they are not missing.
+    updates.newer_builds(updates.tracker_rows(MERGED), {}, state)
+    assert state.on_play == ["com.a.bed"]
 
 
 def update(code: int, known: int) -> updates.Update:

@@ -104,7 +104,7 @@ class State:
         # Per package: the update that could not be downloaded, and since when.
         self.missing: dict[str, dict] = data.get("missing", {})
         self.last_success: str = data.get("last_success") or now()
-        self.on_play: int = data.get("on_play", 0)
+        self.on_play: list[str] = data.get("on_play", [])
         self.reported_broken: bool = data.get("reported_broken", False)
 
     def save(self) -> None:
@@ -292,21 +292,32 @@ def from_mirror(package: str, folder: Path) -> None:
 _CODE = re.compile(r'"version_?code"\s*:\s*"?(\d+)', re.I)
 
 
-def audited_runs(evidence: Path) -> dict[str, list[tuple[int, Path]]]:
-    """Audit runs by package, as (version code, folder)."""
-    runs: dict[str, list[tuple[int, Path]]] = {}
+_REPORTS = ("report/analysis.json", "report/final/analysis.json", "final-report/analysis.json")
+
+
+@dataclass(frozen=True)
+class Run:
+    code: int
+    folder: Path
+    # A run can also stop after only collecting its input.
+    analyzed: bool
+
+
+def audit_runs(evidence: Path) -> dict[str, list[Run]]:
+    runs: dict[str, list[Run]] = {}
     for folder in (evidence / "phase4-early").iterdir():
         package = folder.name.partition("-")[0]
         if "." not in package:
             continue
-        for name in ("input/identity.json", "report/analysis.json"):
+        analyzed = any((folder / name).exists() for name in _REPORTS)
+        for name in ("input/identity.json", *_REPORTS):
             try:
                 with open(folder / name, errors="replace") as file:
                     found = _CODE.search(file.read(300_000))
             except OSError:
                 continue
             if found:
-                runs.setdefault(package, []).append((int(found[1]), folder))
+                runs.setdefault(package, []).append(Run(int(found[1]), folder, analyzed))
                 break
     return runs
 
@@ -321,10 +332,10 @@ def packages_in(folder: Path) -> list[Path]:
 
 
 def old_build(
-    package: str, newest: int, state: State, runs: list[tuple[int, Path]], evidence: Path
+    package: str, newest: int, state: State, runs: list[Run], evidence: Path
 ) -> tuple[int, list[Path]] | None:
     """The latest build on disk up to `newest`, the last one analyzed or judged."""
-    folders = [(code, folder / "input") for code, folder in runs if code <= newest]
+    folders = [(run.code, run.folder / "input") for run in runs if run.code <= newest]
     kept = state.folder / "builds" / package
     if kept.is_dir():
         folders += [(int(p.name), p) for p in kept.iterdir() if int(p.name) <= newest]
@@ -360,10 +371,12 @@ class Build:
     methods: Counter[int] = field(default_factory=Counter)
     classes: set[tuple[str, int]] = field(default_factory=set)
     tables: dict[str, bytes] = field(default_factory=dict)
+    # Per native library, its checksum for each processor.
+    libraries: dict[str, dict[str, bytes]] = field(default_factory=dict)
     unreadable: str = ""
 
     def everything(self) -> set[str]:
-        return self.texts | self.arrays | self.numbers
+        return self.texts | self.arrays | self.numbers | self.libraries.keys()
 
 
 _PACKERS = re.compile(
@@ -388,11 +401,11 @@ def members(files: Iterable[Path]) -> Iterator[tuple[str, bytes]]:
             if info.filename.endswith(".apk") and "/" not in info.filename:
                 with zipfile.ZipFile(io.BytesIO(archive.read(info))) as inner:
                     yield from walk(inner)
-            elif info.filename.startswith(("classes", "assets/", "lib/")) or (
-                info.filename == "resources.arsc"
-            ):
-                wanted = not info.filename.startswith("lib/") or info.filename.endswith("libapp.so")
-                yield info.filename, archive.read(info) if wanted else b""
+            elif info.filename.startswith("lib/") and not info.filename.endswith("/libapp.so"):
+                # Other native code is not read, only checked for changes.
+                yield info.filename, info.CRC.to_bytes(4)
+            elif info.filename.startswith(("classes", "assets/", "lib/", "resources.arsc")):
+                yield info.filename, archive.read(info)
 
     for file in files:
         with zipfile.ZipFile(file) as archive:
@@ -419,6 +432,9 @@ def read_build(files: Iterable[Path]) -> Build:
             build.tables[name.removeprefix("assets/")] = data
         elif _PACKERS.search(name):
             build.unreadable = f"packed code ({name.rsplit('/', 1)[-1]})"
+        elif name.startswith("lib/") and name.endswith(".so"):
+            _, processor, library_name = name.split("/", 2)
+            build.libraries.setdefault(library_name, {})[processor] = data
     if dart:
         build.stack = "Flutter"
         # Texts do not depend on the processor, so any one library will do.
@@ -701,6 +717,7 @@ class Finds:
     arrays: list[str] = field(default_factory=list)
     numbers: list[str] = field(default_factory=list)
     tables: list[str] = field(default_factory=list)
+    libraries: list[str] = field(default_factory=list)
     methods: str = ""
     classes: list[str] = field(default_factory=list)
     texts: list[str] = field(default_factory=list)
@@ -743,17 +760,48 @@ def compare(old: Build, new: Build, noise: set[str]) -> Finds:
         arrays=sorted(new.arrays - old.arrays, key=lambda text: (text in noise, text)),
         numbers=sorted(new.numbers - old.numbers - noise),
         tables=table_changes(old.tables, new.tables),
+        libraries=sorted(library_changes(old, new), key=lambda name: (name in noise, name)),
         methods=methods,
         classes=classes,
         texts=sorted((texts - noise) | codes | models | bed),
     )
 
 
+def library_changes(old: Build, new: Build) -> list[str]:
+    def same(before: dict[str, bytes], after: dict[str, bytes]) -> bool:
+        shared = before.keys() & after.keys()
+        return bool(shared) and all(before[key] == after[key] for key in shared)
+
+    return [
+        name
+        for name in old.libraries.keys() | new.libraries.keys()
+        if not same(old.libraries.get(name, {}), new.libraries.get(name, {}))
+    ]
+
+
+def json_entries(value: object, path: str = "") -> Iterator[str]:
+    """Each value with its place, so that values swapped between two models show up."""
+    if isinstance(value, dict):
+        for key, item in value.items():
+            yield from json_entries(item, f"{path}.{key}" if path else str(key))
+    elif isinstance(value, list):
+        # Name a record after its first value, so an inserted one does not move the rest.
+        labels = [str(next(iter(v.values()), "")) if isinstance(v, dict) else "" for v in value]
+        if len(set(labels)) < len(labels):
+            labels = [str(index) for index in range(len(value))]
+        for label, item in zip(labels, value, strict=True):
+            yield from json_entries(item, f"{path}[{label[:30]}]")
+    else:
+        yield f"{path}: {json.dumps(value, ensure_ascii=False)}"
+
+
 def table_changes(old: dict[str, bytes], new: dict[str, bytes]) -> list[str]:
     def entries(data: bytes) -> set[str]:
-        text = data.decode("utf-8", "replace")
-        pairs = re.findall(r'"[^"\n]+"\s*:\s*(?:"[^"\n]*"|-?[\d.]+|true|false)', text)
-        return {re.sub(r"\s*:\s*", ": ", pair) for pair in pairs} or set(text.split())
+        text = data.decode("utf-8-sig", "replace")
+        try:
+            return set(json_entries(json.loads(text)))
+        except ValueError:
+            return {line.strip() for line in text.splitlines()}
 
     changes = []
     for name in sorted(old.keys() | new.keys()):
@@ -766,7 +814,7 @@ def table_changes(old: dict[str, bytes], new: dict[str, bytes]) -> list[str]:
             if items
         ]
         state = "gone" if name not in new else "changed" if name in old else "new"
-        changes.append(f"{name} ({state}): {'; '.join(parts) or 'same values, moved'}")
+        changes.append(f"{name} ({state}): {'; '.join(parts) or 'only order or layout'}")
     return changes
 
 
@@ -839,6 +887,7 @@ def render(title: str, facts: list[str], finds: Finds, known: dict[str, list[str
         ("Byte arrays", finds.arrays, 30),
         ("Numbers", finds.numbers, 30),
         ("Tables", finds.tables, 12),
+        ("Changed native libraries, not read", finds.libraries, 20),
         (f"Classes with changed methods, {finds.methods}", finds.classes, 30),
     )
     lines = [f"## {title}", "", *(f"- {fact}" for fact in facts if fact)]
@@ -867,24 +916,29 @@ class Update:
 
 
 def newer_builds(
-    rows: dict[str, list[Row]], runs: dict[str, list[tuple[int, Path]]], state: State
+    rows: dict[str, list[Row]], runs: dict[str, list[Run]], state: State
 ) -> dict[str, Update]:
     """Builds on Play that are newer than every build we analyzed or judged."""
     known: dict[str, tuple[int, str]] = {}
     for package in rows.keys() | runs.keys():
         found = rows.get(package, [])
         codes = [(row.code, row.order) for row in found if row.code is not None]
-        # An app audited before the queues existed has no row at all.
-        if any(row.status in OPEN_STATUSES for row in found) or (found and not codes):
+        # An app audited before the queues existed has a report but no row.
+        analyzed = [(run.code, "") for run in runs.get(package, []) if run.analyzed]
+        if any(row.status in OPEN_STATUSES for row in found) or not (codes or analyzed):
             continue
-        code, order = max(codes, default=(0, ""))
-        others = [code for code, _ in runs.get(package, [])]
-        known[package] = (max(code, *others, state.judged.get(package, {}).get("code", 0)), order)
+        if found and not codes:
+            continue
+        order = max(codes, default=(0, ""))[1]
+        judged = state.judged.get(package, {}).get("code", 0)
+        known[package] = (max(judged, *(code for code, _ in codes + analyzed)), order)
     listings = play_listings(sorted(known))
     # Play answers "not found" for apps that exist when it gets too many requests.
-    if len(listings) < 0.95 * state.on_play or not listings:
-        raise RuntimeError(f"Play returned {len(listings)} apps, {state.on_play} last time")
-    state.on_play = len(listings)
+    expected = known.keys() & set(state.on_play)
+    missing = expected - listings.keys()
+    if not listings or len(missing) > 0.05 * len(expected):
+        raise RuntimeError(f"Play left out {len(missing)} of {len(expected)} apps it had last time")
+    state.on_play = sorted(listings)
     return {
         package: Update(**asdict(found), order=known[package][1], known=known[package][0])
         for package, found in listings.items()
@@ -892,9 +946,7 @@ def newer_builds(
     }
 
 
-def prepare(
-    package: str, update: Update, state: State, runs: list[tuple[int, Path]], noise: Noise
-) -> None:
+def prepare(package: str, update: Update, state: State, runs: list[Run], noise: Noise) -> None:
     """Download and compare one update, and put its digest in line for a verdict."""
     target = state.build_dir(package, update.code)
     if not fetch(package, update.code, target):
@@ -972,7 +1024,7 @@ def start_thread(title: str, message: str) -> None:
 def command_run() -> None:
     with locked_state() as state:
         try:
-            runs = audited_runs(library())
+            runs = audit_runs(library())
             # Play may no longer list an update that could not be downloaded.
             updates = {name: Update(**record["update"]) for name, record in state.missing.items()}
             updates |= newer_builds(all_rows(), runs, state)
@@ -999,7 +1051,7 @@ def command_run() -> None:
 
 def command_check() -> None:
     with locked_state() as state:
-        newer = newer_builds(all_rows(), audited_runs(library()), state)
+        newer = newer_builds(all_rows(), audit_runs(library()), state)
     for package, new in sorted(newer.items()):
         build = f"{new.known} -> {new.name} ({new.code})"
         print(new.order, package, build, new.updated, new.notes[:90], sep="\t")
@@ -1027,7 +1079,7 @@ def command_code(package: str, classes: list[str]) -> None:
     """A changed delay or release leaves no new text, so the judge has to see the code."""
     with locked_state() as state:
         update = Update(**state.waiting[package])
-        runs = audited_runs(library()).get(package, [])
+        runs = audit_runs(library()).get(package, [])
         before = old_build(package, update.known, state, runs, library())
         if not before:
             raise SystemExit("there is no old build on disk")

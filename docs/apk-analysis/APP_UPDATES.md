@@ -68,6 +68,10 @@ brackets in the first line of its digest.
   differ, and leaves the files to read. A newer compiler moves values around, so read
   the code before calling a difference real. If it is still unclear, queue it.
 
+Native libraries are only checked for changes. Queue the update when a changed one could
+belong to the bed's own code. Player, camera and app-framework libraries change with
+every SDK update and do not matter.
+
 A code or model name counts when it plausibly belongs to a bed or its controller.
 Phone models and constants of image, video and encryption libraries turn up in the same
 lists. Search the full text list for what stands around a name you cannot place.
