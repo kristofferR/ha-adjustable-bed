@@ -33,6 +33,7 @@ from tests.test_rize_contempo_iii import (
     MFIRM,
     POWER_BOB,
     RIGHT,
+    TRANSFORMER,
     packet,
     receiver,
     scanner_device,
@@ -87,7 +88,7 @@ async def test_catalog_and_entity_surface(hass):
     }
 
 
-@pytest.mark.parametrize("bed_type", (CLARITY, JEROME, MFIRM))
+@pytest.mark.parametrize("bed_type", (CLARITY, JEROME, MFIRM, TRANSFORMER))
 @pytest.mark.parametrize("lookalike", [b"iFlex", b"iflex"])
 async def test_reconfigure_requires_new_owner_confirmation_and_live_probe(
     hass, enable_custom_integrations, lookalike, bed_type,
@@ -150,7 +151,7 @@ async def test_reconfigure_requires_new_owner_confirmation_and_live_probe(
     client.start_notify.assert_not_awaited()
 
 
-@pytest.mark.parametrize("bed_type", (CLARITY, JEROME))
+@pytest.mark.parametrize("bed_type", (CLARITY, JEROME, TRANSFORMER))
 @pytest.mark.parametrize("confirmation", (None, RIGHT))
 async def test_runtime_cannot_borrow_contempo_confirmation(
     hass, monkeypatch, mock_coordinator_connected, mock_establish_connection,
@@ -171,7 +172,7 @@ async def test_runtime_cannot_borrow_contempo_confirmation(
     await coordinator.async_shutdown()
 
 
-@pytest.mark.parametrize("bed_type", (CLARITY, JEROME, MFIRM, POWER_BOB))
+@pytest.mark.parametrize("bed_type", (CLARITY, JEROME, MFIRM, POWER_BOB, TRANSFORMER))
 @pytest.mark.parametrize("runtime", (False, True), ids=("setup", "runtime"))
 @pytest.mark.parametrize("outcome", ("fresh", "wrong_source", "wrong_role", "host_cache_only"))
 async def test_admission_uses_only_fresh_proxy_table(

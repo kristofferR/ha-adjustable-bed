@@ -1523,6 +1523,12 @@
       "yamada",
       "yamada:p2"
     ],
+    "key_remote": [
+      "kingtronic",
+      "kingtronic:write",
+      "power_bob_plus",
+      "power_bob_plus:write"
+    ],
     "langjue": [
       "langjue",
       "langjue:5515",
@@ -2902,6 +2908,7 @@
       "rize_aviada"
     ],
     "rize_contempo_iii": [
+      "ifit_transformer",
       "jerome_c3",
       "power_bob_ultra",
       "rize_clarity_ii",

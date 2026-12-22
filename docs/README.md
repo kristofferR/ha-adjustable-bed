@@ -76,14 +76,14 @@ app. Every guide follows the [bed guide format](BED_GUIDE_FORMAT.md).
 | [Linx](beds/linx.md) | The Linx app | |
 | [LOGICDATA SimplicityFrame](beds/logicdata.md) | SILVERmotion / SimplicityFrame | |
 | [LOGICDATA Sleep Smart](beds/logicdata-sleep-smart.md) | The Sleep Smart air mattress pump | |
-| [LowRider](beds/lowrider.md) | Customatic LowRider | |
+| [LowRider](beds/lowrider.md) | Customatic LowRider, iFLEX Remote (Kingtronic) and Power Bob Plus | Shared |
 | [Luna](beds/luna.md) | AiDi, Jinyatu, Okin, Sino and Xiaomeng frames, Meimeng and Sino mattresses | |
 | [M Line, Sinca Comfort Bed and meise.motion](beds/mline.md) | The M Line, Sinca Comfort Bed and meise.motion apps | Shared |
 | [M3 Ambient](beds/ambient.md) | The M3 Ambient app, one-piece and split beds | |
 | [Malouf / Lucid](beds/malouf.md) | Malouf Base, Lucid Base, Dr Oz Base and Malouf/Lucid receivers | Shared |
 | [MotoMotion, MotoSleep and others](beds/motomotion.md) | MotoMotion, MotoSleep, Power Bob, Bedgear, L2 Motion, MoodBase, ErgoBed Control, Adjustable Lift Bed and VivaSleep | Shared |
 | [myisense](beds/myisense.md) | [Adjustable base](beds/keeson.md#myisense-base) and two-chamber mattress pump | |
-| [Nectar, Mattress Firm 900 and Sealy (Okin)](beds/okin-5a.md) | Nectar, Mattress Firm 900 / iFlex, Sealy Posturematic (the CB35 receiver and the Sealy Posturematic app), DewertOkin ELEVATE, Rize Contempo III, Rize Clarity II, Jerome's C3, Power Bob Ultra and Rize Aviada | Shared |
+| [Nectar, Mattress Firm 900 and Sealy (Okin)](beds/okin-5a.md) | Nectar, Mattress Firm 900 / iFlex, Sealy Posturematic (the CB35 receiver and the Sealy Posturematic app), DewertOkin ELEVATE, Rize Contempo III, Rize Clarity II, Jerome's C3, Power Bob Ultra, iFit Transformer and Rize Aviada | Shared |
 | [Nerum](beds/nerum.md) | The Nerum app | |
 | [Neuma By Duroflex](beds/neuma.md) | Two-chamber air mattresses with firmness controls and pressure readings | |
 | [OCTO Smart Control](beds/octo.md) | OCTO receivers, the RTV TV lift, Octo Remote Star2 and Cosyworld Smart Control | |

@@ -1,9 +1,13 @@
-"""LowRider lift gestures, fixed presets and massage on a selected C002 writer."""
+"""LowRider lift gestures, fixed presets and massage on a selected C002 writer.
+
+``KeyFrameController`` is the press and release gesture every app on this codec
+shares. ``key_remote.py`` builds the other apps' controllers on it.
+"""
 
 from __future__ import annotations
 
 import asyncio
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Final
 from weakref import WeakKeyDictionary
@@ -15,6 +19,7 @@ from ..command_scheduler import CommandOutcome, current_command_context, note_fr
 from ..errors import BedNotConnectedError, failed, invalid
 from ..execution import LATCHED_HOLD_CEILING_MS, ExecutionCapabilities
 from ..profiles import lowrider as app
+from ..profiles.lowrider import Press
 from ..state_keys import MASSAGE_ACTIVE, massage_intensity
 from .base import BedController
 from .entity_specs import (
@@ -35,21 +40,34 @@ _FLAT_BLOCKED: WeakKeyDictionary[AdjustableBedCoordinator, asyncio.Event] = Weak
 _INTENSITY: Final = massage_intensity("all")
 
 
-def resolve_writer(client: BleakClient, address: str) -> BleakGATTCharacteristic:
-    """The last matching C002 wins, even when an earlier one was writable."""
+def require_peer(client: BleakClient, address: str, error: str) -> None:
+    """Accept only a live link to the chosen receiver."""
     if not client.is_connected or client.address.casefold() != address.casefold():
-        raise BedNotConnectedError("lowrider_receiver")
+        raise BedNotConnectedError(error)
+
+
+def require_writable(
+    selected: BleakGATTCharacteristic | None, error: str
+) -> BleakGATTCharacteristic:
+    if selected is None or not {"write", "write-without-response"}.intersection(
+        selected.properties
+    ):
+        raise BedNotConnectedError(error)
+    return selected
+
+
+def resolve_writer(
+    client: BleakClient, address: str, error: str = "lowrider_receiver"
+) -> BleakGATTCharacteristic:
+    """The last matching C002 wins, even when an earlier one was writable."""
+    require_peer(client, address, error)
     selected = None
     for service in client.services:
         if codec.SERVICE_FRAGMENT in service.uuid.lower():
             for char in service.characteristics:
                 if char.uuid.lower() == codec.WRITE:
                     selected = char
-    if selected is None or not {"write", "write-without-response"}.intersection(
-        selected.properties
-    ):
-        raise BedNotConnectedError("lowrider_receiver")
-    return selected
+    return require_writable(selected, error)
 
 
 @dataclass(frozen=True, slots=True)
@@ -59,10 +77,27 @@ class _Link:
     is_current: Callable[[], bool]
 
 
-class LowRiderController(BedController):
-    """One press, no refresh, then the direction's own release."""
+class KeyFrameController(BedController):
+    """One press, no refresh, then the control's own release."""
+
+    axes: tuple[str, ...]
+    # Every key that can be held, with the frames that let it go.
+    holds: Mapping[str, Press]
+    write_gap_ms = 0
 
     _link: _Link | None = None
+    _next_write_at = 0.0
+
+    def _resolve_writer(self, client: BleakClient, address: str) -> BleakGATTCharacteristic:
+        raise NotImplementedError
+
+    def _releases(self, control: str, *, replaced: bool) -> tuple[int, ...]:
+        """The frames that end a hold, by whether another command replaced it."""
+        return self.holds[control].releases
+
+    def _moves(self, control: str) -> bool:
+        """Whether a lost release may leave the bed moving."""
+        return True
 
     @property
     def control_characteristic_uuid(self) -> str:
@@ -85,7 +120,10 @@ class LowRiderController(BedController):
         client = session.client
         if client is None or not session.is_current():
             raise BedNotConnectedError
-        self._link = _Link(client, resolve_writer(client, session.address), session.is_current)
+        self._next_write_at = 0.0
+        self._link = _Link(
+            client, self._resolve_writer(client, session.address), session.is_current
+        )
 
     async def async_read_device_info(self, session: ControllerSession) -> bool:
         return True  # This app performs no reads.
@@ -102,25 +140,38 @@ class LowRiderController(BedController):
     async def _send(
         self,
         link: _Link,
-        key: Key,
+        key: int,
         cancel: asyncio.Event,
         *,
         cleanup: bool = False,
         on_submit: Callable[[], None] | None = None,
     ) -> None:
+        loop = asyncio.get_running_loop()
+        if (gap := self._next_write_at - loop.time()) > 0:
+            try:
+                async with asyncio.timeout(gap):
+                    await cancel.wait()
+            except TimeoutError:
+                pass
+
         def check_link() -> None:
             if self._live() is not link:
                 raise BedNotConnectedError
 
+        def submitted() -> None:
+            self._next_write_at = loop.time() + self.write_gap_ms / 1000
+            if on_submit is not None:
+                on_submit()
+
         await self._write_gatt_with_retry(
-            codec.WRITE,
+            link.writer.uuid,
             codec.frame(key),
             cancel_event=cancel,
             response="write-without-response" not in link.writer.properties,
             characteristic=link.writer,
             expected_client=link.client,
             before_write=check_link,
-            on_submit=on_submit,
+            on_submit=submitted,
             settle_write=True,
             write_timeout=1.0,
             track_command_write=not cleanup,
@@ -155,18 +206,23 @@ class LowRiderController(BedController):
                     f"{k}_{'up' if up else 'down'}", ms
                 ),
             )
-            for axis in ("head", "feet")
+            for axis in self.axes
         )
 
     @property
     def held_control_options(self) -> tuple[str, ...]:
-        return tuple(app.MOTIONS)
+        return tuple(self.holds)
 
     def validate_hold_control(self, control: str, duration_ms: int) -> None:
-        if control not in app.MOTIONS:
+        if control not in self.holds:
             raise self.not_supported(control)
         if type(duration_ms) is not int or not 1 <= duration_ms <= LATCHED_HOLD_CEILING_MS:
             raise invalid("hold_lease_duration", min=1, max=LATCHED_HOLD_CEILING_MS)
+        if self._moves(control):
+            self._require_released()
+
+    def _require_released(self) -> None:
+        """Refuse new movement while an earlier release is unconfirmed."""
         if self._coordinator.has_failed_hold_release:
             raise failed("bed_stop_unconfirmed")
 
@@ -175,7 +231,7 @@ class LowRiderController(BedController):
 
     async def hold_control(self, control: str, duration_ms: int) -> None:
         self.validate_hold_control(control, duration_ms)
-        motion = app.MOTIONS[control]
+        press = self.holds[control].press
         link = self._live()
         context = current_command_context()
         cancel = self._coordinator.cancel_command
@@ -191,20 +247,30 @@ class LowRiderController(BedController):
         async def release() -> None:
             if release_at is None:
                 return
-            # A replacement Lift press/click explicitly clears a prior hold with C2.
             replaced = context is not None and context.cancel_reason == CommandOutcome.REPLACED
-            key = Key.RELEASE if replaced else motion.release
+            keys = self._releases(control, replaced=replaced)
 
             async def send_release() -> None:
-                try:
-                    await self._send(link, key, asyncio.Event(), cleanup=True)
-                except Exception as err:
-                    raise BedNotConnectedError("bed_stop_unconfirmed") from err
+                # Each frame gets its try: one lost write must not hold back the next.
+                delivered: set[int] = set()
+                error: Exception | None = None
+                for key in keys:
+                    try:
+                        await self._send(link, key, asyncio.Event(), cleanup=True)
+                        delivered.add(key)
+                    except Exception as err:
+                        error = err
+                if error is None or delivered.issuperset(keys):
+                    return  # A repeat of a lost frame lets go of the same key.
+                if not self._moves(control):
+                    raise error
+                raise BedNotConnectedError("bed_stop_unconfirmed") from error
 
             try:
                 await send_release()
             except Exception as err:
-                self._coordinator.retain_failed_hold_release(send_release)
+                if self._moves(control):
+                    self._coordinator.retain_failed_hold_release(send_release)
                 if context is not None:
                     context.hold_cleanup_error = err
                 raise
@@ -212,7 +278,7 @@ class LowRiderController(BedController):
                 context.cleanup_stop_sent = True
 
         async with self.releasing(release):
-            await self._send(link, motion.press, cancel, on_submit=mark_submitted)
+            await self._send(link, press, cancel, on_submit=mark_submitted)
             if release_at is not None:
                 try:
                     async with asyncio.timeout_at(release_at):
@@ -241,6 +307,29 @@ class LowRiderController(BedController):
     move_legs_down = move_feet_down
     move_head_stop = move_back_stop = move_legs_stop = move_feet_stop = stop_all
 
+    async def preset_memory(self, memory_num: int) -> None:
+        raise self.not_supported("memory presets")
+
+    program_memory = preset_memory
+
+    @property
+    def supports_massage(self) -> bool:
+        return True
+
+
+class LowRiderController(KeyFrameController):
+    """LowRider's lift page, its Flat guard and one massage zone."""
+
+    axes = ("head", "feet")
+    holds = app.MOTIONS
+
+    def _resolve_writer(self, client: BleakClient, address: str) -> BleakGATTCharacteristic:
+        return resolve_writer(client, address)
+
+    def _releases(self, control: str, *, replaced: bool) -> tuple[int, ...]:
+        # A replacement Lift press/click explicitly clears a prior hold with C2.
+        return (Key.RELEASE,) if replaced else super()._releases(control, replaced=replaced)
+
     @property
     def supports_preset_anti_snore(self) -> bool:
         return True
@@ -254,8 +343,7 @@ class LowRiderController(BedController):
         return True
 
     async def _preset(self, key: Key) -> None:
-        if self._coordinator.has_failed_hold_release:
-            raise failed("bed_stop_unconfirmed")
+        self._require_released()
         blocked = _FLAT_BLOCKED.setdefault(self._coordinator, asyncio.Event())
         if key == Key.FLAT and blocked.is_set():
             note_frame_skipped()
@@ -280,15 +368,6 @@ class LowRiderController(BedController):
 
     async def preset_lounge(self) -> None:
         await self._preset(Key.LOUNGE)
-
-    async def preset_memory(self, memory_num: int) -> None:
-        raise self.not_supported("memory presets")
-
-    program_memory = preset_memory
-
-    @property
-    def supports_massage(self) -> bool:
-        return True
 
     @property
     def controller_switch_specs(self) -> tuple[ControllerSwitchSpec, ...]:

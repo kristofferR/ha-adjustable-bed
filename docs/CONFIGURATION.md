@@ -482,6 +482,7 @@ actions; its bounded `hold_control` behavior has separate timing in the
 | iCtrl X1 app | `ictrl_x1` | 20 | 50 ms |
 | iCtrlK1 app | `ictrl_k1` | 20 | 50 ms |
 | iFit app | `ifit` | 10 | 220 ms |
+| iFit Transformer app | `ifit_transformer` | 3 | 200 ms |
 | Jensen Adjustable Sleep app, JMC400 bed | `jensen` | 4 | 300 ms |
 | Jerome's C3 app | `jerome_c3` | 3 | 200 ms |
 | JobsAI智能助眠床 / Jobs AI app | `jobs` | 10 | 200 ms |

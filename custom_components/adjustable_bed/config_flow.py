@@ -250,6 +250,7 @@ from .const import (
     BED_TYPE_HOMELINK,
     BED_TYPE_ICTRL_B1,
     BED_TYPE_IFIT,
+    BED_TYPE_IFIT_TRANSFORMER,
     BED_TYPE_INTEX,
     BED_TYPE_ISLEEP,
     BED_TYPE_JD_JINGZAO,
@@ -258,6 +259,7 @@ from .const import (
     BED_TYPE_JEROME_C3,
     BED_TYPE_KAIDI,
     BED_TYPE_KEESON,
+    BED_TYPE_KINGTRONIC,
     BED_TYPE_KOMFYD,
     BED_TYPE_LANGJUE,
     BED_TYPE_LATTOFLEX,
@@ -314,6 +316,7 @@ from .const import (
     BED_TYPE_ORMATEK_SMARTBED,
     BED_TYPE_ORTHO_TITAN_10,
     BED_TYPE_POSH_LAVISH,
+    BED_TYPE_POWER_BOB_PLUS,
     BED_TYPE_POWER_BOB_ULTRA,
     BED_TYPE_PURELY_SLEEP,
     BED_TYPE_QMS_TRIMIX,
@@ -473,6 +476,7 @@ from .const import (
     KEESON_VARIANT_SIALIY,
     LEGGETT_APP_MOTOR_COUNTS,
     LEGGETT_APP_PROFILES,
+    LOWRIDER_CODEC_BED_TYPES,
     MAX_IDLE_DISCONNECT_SECONDS,
     MOTECK_ADAPTER_BED_TYPES,
     MOTECK_TBA3_BED_TYPES,
@@ -1920,6 +1924,7 @@ def _motor_count_options(
         BED_TYPE_SIMMONS,
         BED_TYPE_VINDO,
         BED_TYPE_LOWRIDER,
+        BED_TYPE_POWER_BOB_PLUS,
         BED_TYPE_CUSTOMATIC_CLARITY,
         BED_TYPE_CUSTOMATIC_JEROMES,
         # These air mattresses have no motors. Keep the stored count fixed and unused.
@@ -1929,7 +1934,7 @@ def _motor_count_options(
         BED_TYPE_LOGICDATA_AIR_PUMP,
     }:
         return [2]
-    if bed_type in {BED_TYPE_CUSTOMATIC_REMEDY, BED_TYPE_ADJUSTABLE_LUMBAR, BED_TYPE_ADJUSTABLE_BED, BED_TYPE_N32_MOTION_BED}:
+    if bed_type in {BED_TYPE_CUSTOMATIC_REMEDY, BED_TYPE_KINGTRONIC, BED_TYPE_ADJUSTABLE_LUMBAR, BED_TYPE_ADJUSTABLE_BED, BED_TYPE_N32_MOTION_BED}:
         return [3]
     if bed_type in RICHMAT_MH_BED_TYPES:
         # The selected app model's catalog fixes the axes; the count is unused.
@@ -8731,7 +8736,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             entry_data.get(CONF_BED_TYPE) in (
                 *VERIFIED_A8RM_APPS, *SONIC_RECEIVER_TYPES, BED_TYPE_QMS_TRIMIX,
                 BED_TYPE_AMINACH_CONTROL, BED_TYPE_BANVILLE, BED_TYPE_BEYOSA,
-                BED_TYPE_DEWERT_SMART_REMOTE, BED_TYPE_LOWRIDER, BED_TYPE_LUNA, BED_TYPE_AI_MATTRESS, BED_TYPE_SENSAI,
+                BED_TYPE_DEWERT_SMART_REMOTE, *LOWRIDER_CODEC_BED_TYPES, BED_TYPE_LUNA, BED_TYPE_AI_MATTRESS, BED_TYPE_SENSAI,
                 BED_TYPE_COMFORTBASE_ORE, BED_TYPE_DAUPHIN, BED_TYPE_DUROFLEX_WAVE, BED_TYPE_NEOMOTION, BED_TYPE_AVANTI_MOTION,
                 BED_TYPE_HILDING_ANDERS,
                 BED_TYPE_EASY_REST, BED_TYPE_ERGO_WELLNESS, BED_TYPE_HARLEQUIN, BED_TYPE_JD_JINGZAO,
@@ -8939,6 +8944,11 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
         self, user_input: dict[str, Any] | None = None,
     ) -> ConfigFlowResult:
         return await self._async_confirm_iflex_receiver(BED_TYPE_POWER_BOB_ULTRA, user_input)
+
+    async def async_step_ifit_transformer_confirm(
+        self, user_input: dict[str, Any] | None = None,
+    ) -> ConfigFlowResult:
+        return await self._async_confirm_iflex_receiver(BED_TYPE_IFIT_TRANSFORMER, user_input)
 
     async def _async_confirm_iflex_receiver(
         self, bed_type: str, user_input: dict[str, Any] | None,
@@ -9164,7 +9174,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                 and report.lp_comfort_product is None
             )
             or (self._pending_entry.get(CONF_BED_TYPE) == BED_TYPE_SMARTLIFE and not report.smartlife_verified)
-            or (self._pending_entry.get(CONF_BED_TYPE) in (BED_TYPE_LOWRIDER, BED_TYPE_TSI_RFP) and report.writable_count != 1)
+            or (self._pending_entry.get(CONF_BED_TYPE) in (*LOWRIDER_CODEC_BED_TYPES, BED_TYPE_TSI_RFP) and report.writable_count != 1)
             or (self._pending_entry.get(CONF_BED_TYPE) == BED_TYPE_MORPHEUS and not report.morpheus_receiver_valid)
             or (self._pending_entry.get(CONF_BED_TYPE) in MOTECK_ADAPTER_BED_TYPES and report.writable_count != 1)
             or (
@@ -9629,7 +9639,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
         is_zinus = bed_type == BED_TYPE_ZINUS
         is_sialiy = bed_type == BED_TYPE_KEESON and protocol_variant == KEESON_VARIANT_SIALIY
         require_fresh_gatt = require_fresh_gatt or is_sialiy or is_luna or bed_type in (
-            BED_TYPE_AVOCADO_2, BED_TYPE_AVOCADO_PLUS, BED_TYPE_LOWRIDER, BED_TYPE_AI_MATTRESS, BED_TYPE_SENSAI,
+            BED_TYPE_AVOCADO_2, BED_TYPE_AVOCADO_PLUS, *LOWRIDER_CODEC_BED_TYPES, BED_TYPE_AI_MATTRESS, BED_TYPE_SENSAI,
         )
         is_moteck_adapter = bed_type in MOTECK_ADAPTER_BED_TYPES
         is_cheers_smart_butler = bed_type == BED_TYPE_CHEERS_SMART_BUTLER
@@ -9679,7 +9689,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                 BED_TYPE_EASY_REST,
                 BED_TYPE_EMONS,
                 BED_TYPE_FLEXX_LINK,
-                BED_TYPE_LOWRIDER,
+                *LOWRIDER_CODEC_BED_TYPES,
                 BED_TYPE_MPE_V2,
                 BED_TYPE_AI_MATTRESS,
                 BED_TYPE_SENSAI,
@@ -10582,15 +10592,15 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                         resolve_receiver(client, address)
                         report.writable_count = 1
                         return report
-                    if bed_type == BED_TYPE_LOWRIDER:
-                        await async_import_modules(self.hass, "beds.lowrider")
-                        from .beds.lowrider import resolve_writer as resolve_lowrider_writer
+                    if bed_type in LOWRIDER_CODEC_BED_TYPES:
+                        await async_import_modules(self.hass, "beds.key_remote")
+                        from .beds.key_remote import check_receiver
 
-                        # The picker requires a name, but has no brand or prefix filter.
                         names = (device.name, async_last_advertised_local_name(self.hass, address))
-                        if not any(name and name.casefold() != address.casefold() for name in names):
-                            raise BedNotConnectedError("lowrider_receiver")
-                        resolve_lowrider_writer(client, address)
+                        check_receiver(
+                            bed_type, client, address,
+                            [name for name in names if name and name.casefold() != address.casefold()],
+                        )
                         report.writable_count = 1
                         return report
                     if is_luna:
@@ -11519,7 +11529,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                 BED_TYPE_AMBIENT, BED_TYPE_CHEERS_SMART_BED, BED_TYPE_COMFORTBASE_ORE, BED_TYPE_DORSAL,
                 BED_TYPE_DUNLOPILLO_OFFLINE, BED_TYPE_DUROFLEX_WAVE, BED_TYPE_ERGO_WELLNESS, BED_TYPE_HASTENS,
                 *OKIN_GATEWAY_APP_TYPES,
-                BED_TYPE_JD_JINGZAO, BED_TYPE_LANGJUE, BED_TYPE_LOWRIDER, BED_TYPE_MPE_V2, BED_TYPE_RESTFUL,
+                BED_TYPE_JD_JINGZAO, BED_TYPE_LANGJUE, *LOWRIDER_CODEC_BED_TYPES, BED_TYPE_MPE_V2, BED_TYPE_RESTFUL,
                 BED_TYPE_AMINACH_CONTROL, BED_TYPE_SEALY_SMART_LIFE, BED_TYPE_SHUS,
                 *QUALIFIED_KEESON_RECEIVERS, BED_TYPE_VINDO, "ergosportive", "kingkoil", "konfurt", "roewa",
             ):
@@ -11558,7 +11568,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                         BED_TYPE_AXIS,
                         BED_TYPE_BANVILLE,
                         BED_TYPE_CHEERS_SMART_BED,
-                        BED_TYPE_LOWRIDER,
+                        *LOWRIDER_CODEC_BED_TYPES,
                         BED_TYPE_LUFFABENZPRO3,
                         BED_TYPE_OKIN_COWAY,
                         BED_TYPE_MLILY_CLASSIC,
@@ -12294,7 +12304,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             or ergo_wellness_unverified or movita_unverified or mpe_v2_unverified or titan_10_unverified
             or mlily_classic_unverified
             or aeroflex_unverified
-            or (bed_type in (BED_TYPE_LOWRIDER, BED_TYPE_LUNA, BED_TYPE_AI_MATTRESS, BED_TYPE_SENSAI) and (not report.connected or report.writable_count != 1))
+            or (bed_type in (*LOWRIDER_CODEC_BED_TYPES, BED_TYPE_LUNA, BED_TYPE_AI_MATTRESS, BED_TYPE_SENSAI) and (not report.connected or report.writable_count != 1))
             or (bed_type == BED_TYPE_SMARTLIFE and (result is None or not result.succeeded or not report.smartlife_verified))
             or smart_zone_unverified
             or tsi_rfp_unverified or motion_unverified
@@ -12678,6 +12688,11 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
         return await self.async_step_verify_connection(user_input)
 
     async def async_step_retry_power_bob_ultra_receiver(
+        self, user_input: dict[str, Any] | None = None,
+    ) -> ConfigFlowResult:
+        return await self.async_step_verify_connection(user_input)
+
+    async def async_step_retry_ifit_transformer_receiver(
         self, user_input: dict[str, Any] | None = None,
     ) -> ConfigFlowResult:
         return await self.async_step_verify_connection(user_input)
