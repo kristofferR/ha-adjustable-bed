@@ -67,7 +67,8 @@ PROXY_SOURCE = "12:34:56:78:90:AB"
 DEVICE_PATH = "/org/bluez/hci0/dev_AA_BB_CC_DD_EE_FF"
 REPLY = bytes.fromhex("B1 07 00 02 11 22 33 44 55 B9")  # H01a
 REQUEST = bytes.fromhex("B0 02 01 01 B4")  # N01a
-REJECTED = ("B0 02 01 01 B5", "B0 02 01 01", "B0 02 01 01 B4 00")  # N01b–N01d
+# N01b–N01d and SIGMA BK V13.
+REJECTED = ("B0 02 01 01 B5", "B0 02 01 01", "B0 02 01 01 B4 00", "B1 01 00 B2")
 BACK_UP = bytes.fromhex("B0 05 10 00 C0 01 00 86")
 
 
@@ -399,6 +400,8 @@ async def test_sigma_bk_setup_reaches_its_frozen_buttons(hass, local_route, coun
     )
     saved = flow._finish_with_verify.await_args.args[0]
     assert (saved[CONF_BED_TYPE], saved[CONF_MOTOR_COUNT]) == (BED_TYPE_MOTECK_TBA5, count)
+    unverified = await flow._async_create_selected_app_entry(title="Bed", data=saved)
+    assert unverified["reason"] == "moteck_adapter_verification_required"
 
     client = receiver()
     ctrl, _ = controller(hass, client, saved[CONF_MOTOR_COUNT])
