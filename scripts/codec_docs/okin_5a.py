@@ -14,6 +14,7 @@ from custom_components.adjustable_bed.profiles import rize_aviada as aviada
 from custom_components.adjustable_bed.profiles import rize_contempo_iii as rize
 from custom_components.adjustable_bed.profiles import sealy
 from custom_components.adjustable_bed.profiles.ifit import IFIT
+from custom_components.adjustable_bed.profiles.ifit_transformer import IFIT_TRANSFORMER
 from custom_components.adjustable_bed.profiles.jerome_c3 import JEROME_C3
 from custom_components.adjustable_bed.profiles.m_firm_900 import M_FIRM_900
 from custom_components.adjustable_bed.profiles.power_bob_ultra import POWER_BOB_ULTRA
@@ -377,6 +378,7 @@ BLOCKS += [
     (GUIDE, "rize-clarity-ii-commands", lambda: _render_iflex_commands(RIZE_CLARITY_II)),
     (GUIDE, "jerome-c3-commands", lambda: _render_iflex_commands(JEROME_C3)),
     (GUIDE, "power-bob-ultra-commands", lambda: _render_iflex_commands(POWER_BOB_ULTRA)),
+    (GUIDE, "ifit-transformer-commands", lambda: _render_iflex_commands(IFIT_TRANSFORMER)),
 ]
 
 

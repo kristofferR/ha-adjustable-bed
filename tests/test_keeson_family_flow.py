@@ -116,7 +116,7 @@ async def test_an_app_row_skips_the_question(hass):
 async def test_each_purple_base_or_json_answer_selects_its_route(hass, choice, variant):
     flow = setup_flow(hass, const.BED_TYPE_KEESON)
     result = await flow.async_step_keeson_family({"choice": "purple_base_json"})
-    assert options(result) == ["keeson:purple", "keeson:base", "keeson:mmkdt", "linx", "keeson:json"]
+    assert options(result) == ["keeson:purple", "keeson:base", "keeson:mmkdt", "ahb_mybed", "linx", "keeson:json"]
     with patch.object(flow, "_finish_with_verify", new=AsyncMock()) as finish:
         await flow.async_step_keeson_app({"choice": choice})
     assert finish.call_args.args[0][const.CONF_PROTOCOL_VARIANT] == variant

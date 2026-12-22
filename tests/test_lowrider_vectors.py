@@ -8,7 +8,7 @@ from tests.lowrider_vectors import FRAMES
 def test_lowrider_frames() -> None:
     actions = {
         **{control: motion.press for control, motion in MOTIONS.items()},
-        **{f"{control}_release": motion.release for control, motion in MOTIONS.items()},
+        **{f"{control}_release": motion.releases[0] for control, motion in MOTIONS.items()},
         "pre_release": Key.RELEASE,
         "flat": Key.FLAT,
         **{key.name.lower(): key for key in FLAT_GUARD_MS},

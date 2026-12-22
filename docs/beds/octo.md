@@ -15,7 +15,9 @@
 - Cozyworld Cozy2Go
 - One-motor products of the same protocol family: the official `RTV` **Lift 1M**
   is supported as a separate TV Lift device
-- Octo Remote Star2 receivers (separate [Star2 variant](#star2-variant-octo-remote-star2))
+- Octo Remote Star2 receivers (separate [Star2 variant](#star2-variant-octo-remote-star2)).
+  Beds that came with the Spirit Adaptix or Swiss Sense app have
+  [their own profile](octo-star2.md#spirit-adaptix-and-swiss-sense) for these receivers
 
 ### Bed brands that ship OCTO actuators
 
@@ -196,7 +198,10 @@ Star2 uses a distinct GATT endpoint and its own fixed command protocol. It does
 not declare the Standard P1 session requirement, PIN workflow, dynamic lights or
 memory features. The Standard-only session gate does not apply to Star2.
 
-**Note:** Star2 variant does not support lights or PIN authentication.
+**Note:** Star2 variant does not support lights or PIN authentication. The
+[Spirit Adaptix and Swiss Sense profile](octo-star2.md#spirit-adaptix-and-swiss-sense)
+controls the light of the same receivers. [Octo Star2 receivers](octo-star2.md#wire-codec)
+describes the frames.
 
 ## Detection
 

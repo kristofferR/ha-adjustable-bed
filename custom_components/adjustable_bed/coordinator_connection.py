@@ -68,7 +68,6 @@ from .const import (
     BED_TYPE_AI_MATTRESS,
     BED_TYPE_AMINACH_CONTROL,
     BED_TYPE_ATLAS_LIFT,
-    BED_TYPE_AVANTI_MOTION,
     BED_TYPE_AVOCADO_2,
     BED_TYPE_AVOCADO_PLUS,
     BED_TYPE_AXIS,
@@ -98,7 +97,6 @@ from .const import (
     BED_TYPE_LEGGETT_OKIN,
     BED_TYPE_LEGGETT_PLATT,
     BED_TYPE_LIMOSS_REMOTE,
-    BED_TYPE_LOWRIDER,
     BED_TYPE_LP_COMFORT,
     BED_TYPE_LUFFABENZPRO3,
     BED_TYPE_LUNA,
@@ -107,7 +105,6 @@ from .const import (
     BED_TYPE_MATTRESS1ST,
     BED_TYPE_MORPHEUS,
     BED_TYPE_MPE_V2,
-    BED_TYPE_NEOMOTION,
     BED_TYPE_NEUMA,
     BED_TYPE_OKIN_COWAY,
     BED_TYPE_OKIN_REMOTE_BTS,
@@ -148,6 +145,8 @@ from .const import (
     DOMAIN,
     IDLE_DISCONNECT_KEEP_CONNECTED,
     IFLEX_RECEIVER_KEYS,
+    JIECANG_MOTION_APPS,
+    LOWRIDER_CODEC_BED_TYPES,
     MOTECK_ADAPTER_BED_TYPES,
     OKIMAT_SERVICE_UUID,
     OKIN_GATEWAY_APP_TYPES,
@@ -887,10 +886,8 @@ class CoordinatorConnectionMixin:
             raise BedNotConnectedError("hilding_anders_receiver")
         if self._bed_type == BED_TYPE_DUROFLEX_WAVE and client.address.casefold() != self.address.casefold():
             raise BedNotConnectedError("duroflex_address")
-        if self._bed_type == BED_TYPE_AVANTI_MOTION and client.address.casefold() != self.address.casefold():
-            raise BedNotConnectedError("avanti_address")
-        if self._bed_type == BED_TYPE_NEOMOTION and client.address.casefold() != self.address.casefold():
-            raise BedNotConnectedError("neomotion_address")
+        if (motion_app := JIECANG_MOTION_APPS.get(self._bed_type)) and client.address.casefold() != self.address.casefold():
+            raise BedNotConnectedError(f"{motion_app}_address")
         if self._bed_type == BED_TYPE_AXIS:
             await async_import_modules(self.hass, "beds.keeson.axis")
             from .beds.keeson.axis import require_transport
@@ -962,7 +959,7 @@ class CoordinatorConnectionMixin:
                 BED_TYPE_ADJUSTABLE_LIFT_BED, BED_TYPE_AEROFLEX_BED, BED_TYPE_AMINACH_CONTROL, BED_TYPE_AXIS, BED_TYPE_BEYOSA,
                 BED_TYPE_CHEERS_SMART_BUTLER, BED_TYPE_DEWERT_SMART_REMOTE,
                 BED_TYPE_DUNLOPILLO_OFFLINE, BED_TYPE_EMONS, BED_TYPE_HILDING_ANDERS,
-                BED_TYPE_LOWRIDER, BED_TYPE_LUNA, BED_TYPE_MATTRESS1ST, BED_TYPE_MORPHEUS, BED_TYPE_OKIN_REMOTE_BTS, BED_TYPE_ORTHO_TITAN_10,
+                *LOWRIDER_CODEC_BED_TYPES, BED_TYPE_LUNA, BED_TYPE_MATTRESS1ST, BED_TYPE_MORPHEUS, BED_TYPE_OKIN_REMOTE_BTS, BED_TYPE_ORTHO_TITAN_10,
                 BED_TYPE_SMARTLIFE, BED_TYPE_SMART_AIR_BED, *PV20_BED_TYPES, BED_TYPE_SOFTIDE_335, BED_TYPE_STAREEP, BED_TYPE_TSI_RFP, BED_TYPE_VISPRING, BED_TYPE_NEUMA, BED_TYPE_ZINUS,
             )
         )
@@ -1778,13 +1775,13 @@ class CoordinatorConnectionMixin:
                         BED_TYPE_JD_JINGZAO,
                         BED_TYPE_MATTRESS1ST,
                         BED_TYPE_LP_COMFORT,
-                        BED_TYPE_LOWRIDER, BED_TYPE_LUNA,
+                        *LOWRIDER_CODEC_BED_TYPES, BED_TYPE_LUNA,
                         *MOTECK_ADAPTER_BED_TYPES,
                         BED_TYPE_RIZE_AVIADA,
                         *IFLEX_RECEIVER_KEYS,
                         BED_TYPE_MPE_V2,
                         BED_TYPE_DUROFLEX_WAVE,
-                        BED_TYPE_AVANTI_MOTION, BED_TYPE_NEOMOTION,
+                        *JIECANG_MOTION_APPS,
                         BED_TYPE_ORTHO_TITAN,
                         BED_TYPE_ORTHO_TITAN_10,
                         BED_TYPE_AEROFLEX,
@@ -1944,9 +1941,9 @@ class CoordinatorConnectionMixin:
                             BED_TYPE_AMINACH_CONTROL, BED_TYPE_AXIS, BED_TYPE_BEYOSA, BED_TYPE_CHEERS_SMART_BUTLER,
                             BED_TYPE_COMFORTBASE_ORE, BED_TYPE_DANDY_HOME, BED_TYPE_DEWERT_SMART_REMOTE,
                             BED_TYPE_DUNLOPILLO_OFFLINE, BED_TYPE_DUROFLEX_WAVE, BED_TYPE_EASY_REST,
-                            BED_TYPE_EMONS, *OKIN_KEY_REMOTE_BED_TYPES, BED_TYPE_NEOMOTION, BED_TYPE_AVANTI_MOTION,
+                            BED_TYPE_EMONS, *OKIN_KEY_REMOTE_BED_TYPES, *JIECANG_MOTION_APPS,
                             BED_TYPE_HASTENS, BED_TYPE_HILDING_ANDERS, BED_TYPE_JD_JINGZAO, BED_TYPE_LATTOFLEX,
-                            BED_TYPE_LOWRIDER, BED_TYPE_LUNA, *MOTECK_ADAPTER_BED_TYPES, BED_TYPE_MPE_V2, *OKIN_LEGACY_REMOTE_BED_TYPES,
+                            *LOWRIDER_CODEC_BED_TYPES, BED_TYPE_LUNA, *MOTECK_ADAPTER_BED_TYPES, BED_TYPE_MPE_V2, *OKIN_LEGACY_REMOTE_BED_TYPES,
                             BED_TYPE_MORPHEUS, BED_TYPE_OKIN_REMOTE_BTS, BED_TYPE_ORTHO_TITAN_10, BED_TYPE_RIZE_AVIADA,
                             BED_TYPE_SMARTLIFE, BED_TYPE_SMART_AIR_BED, *PV20_BED_TYPES, BED_TYPE_SOFTIDE_335, BED_TYPE_STAREEP, BED_TYPE_TSI_RFP, BED_TYPE_VISPRING, BED_TYPE_NEUMA, BED_TYPE_ZINUS,
                             *IFLEX_RECEIVER_KEYS,

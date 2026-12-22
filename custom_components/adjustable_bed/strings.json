@@ -617,9 +617,23 @@
           "confirm": "I confirmed this address in the Power Bob Ultra app"
         }
       },
+      "ifit_transformer_confirm": {
+        "title": "Confirm your iFit Transformer receiver",
+        "description": "Confirm that the **iFit Transformer** app controls your bed at Bluetooth address `{address}`. Other adjustable beds can also advertise an iFlex name.",
+        "data": {
+          "confirm": "I confirmed this address in the iFit Transformer app"
+        }
+      },
       "retry_power_bob_ultra_receiver": {
         "title": "Verify your Power Bob Ultra receiver",
         "description": "The Bluetooth adapter needs a recent packet with a complete iFlex name and a compatible control channel for **{name}**. Disconnect the app to free the Bluetooth connection, wake the bed, and try again.\n\n{capabilities}",
+        "data": {
+          "action": "What would you like to do?"
+        }
+      },
+      "retry_ifit_transformer_receiver": {
+        "title": "Verify your iFit Transformer receiver",
+        "description": "Home Assistant needs a recent Bluetooth packet with an iFlex name and a compatible control channel for **{name}**. Disconnect the app to free the Bluetooth connection, wake the bed, and try again.\n\n{capabilities}",
         "data": {
           "action": "What would you like to do?"
         }
@@ -1168,7 +1182,7 @@
       },
       "limoss_family": {
         "title": "Which app controls this Limoss receiver?",
-        "description": "Choose the app you use on your phone. Limoss Remote, FSM Relax, Caresse and stawett Remote can use the same Bluetooth service. Choose the older controls if you use no app.",
+        "description": "Choose the app you use on your phone. Limoss Remote, FSM Relax, Caresse, stawett Remote and PM Control can use the same Bluetooth service. Choose the older controls if you use no app.",
         "data": {
           "choice": "App"
         }
@@ -1323,7 +1337,6 @@
       "dr_oz_verification_required": "Home Assistant must verify this Dr Oz Base receiver before saving it.",
       "adjustable_lift_bed_verification_required": "Verify the Adjustable Lift Bed Bluetooth connection before saving this receiver.",
       "moteck_adapter_verification_required": "Verify the Bluetooth connection before saving this receiver.",
-      "moteck_tba5_verification_required": "Verify the MOTECK TBA5 Bluetooth connection before saving this receiver.",
       "beyosa_verification_required": "Home Assistant needs to verify the selected Beyosa receiver before it can save these controls.",
       "ergoguest_receiver_mismatch": "The Bluetooth device lacks a channel ErgoGuest needs. Check the selected device, the app and its sleep sensor choice.",
       "gmmotors_302_receiver_mismatch": "The Bluetooth device does not match the selected GM Bed Control remote. Check the address and remote name.",
@@ -1341,6 +1354,7 @@
       "jerome_c3_receiver": "Home Assistant could not verify the selected Jerome's C3 receiver.",
       "okin_gateway_receiver": "Home Assistant could not verify the receiver's address and Bluetooth control channels.",
       "power_bob_ultra_receiver": "Home Assistant could not verify the selected Power Bob Ultra receiver.",
+      "ifit_transformer_receiver": "Home Assistant could not verify the selected iFit Transformer receiver.",
       "hastens_receiver_mismatch": "Home Assistant could not verify the selected Hästens receiver. Check its Bluetooth address and the exact model shown in the app.",
       "vindo_receiver_mismatch": "This device is missing the Bluetooth control or position channels required by Vindö. Check the device or select the app you use with it.",
       "discovery_disabled": "Finding new beds automatically is turned off. To turn it back on, add the integration and choose Find new beds automatically.",
@@ -1375,6 +1389,7 @@
       "jerome_c3_confirm": "Confirm that this is the address of the receiver you control with the Jerome's C3 app.",
       "okin_gateway_confirmation_required": "Confirm that the selected app and layout control this receiver.",
       "power_bob_ultra_confirm": "Confirm that this is the address of the receiver you control with the Power Bob Ultra app.",
+      "ifit_transformer_confirm": "Confirm that this is the address of the receiver you control with the iFit Transformer app.",
       "hastens_confirmation_required": "Confirm that the stock app moves this receiver before continuing.",
       "emons_model_required": "Select the model shown in the Emons app.",
       "emons_address_confirmation": "Enter the selected Bluetooth address to confirm that the Emons app controls this bed.",
@@ -3659,6 +3674,24 @@
       },
       "avanti_refresh_light": {
         "name": "Refresh light settings"
+      },
+      "vitapur_sleep": {
+        "name": "Sleep"
+      },
+      "vitapur_wake_up": {
+        "name": "Wake up"
+      },
+      "vitapur_automatic_light": {
+        "name": "Toggle automatic light"
+      },
+      "vitapur_refresh": {
+        "name": "Refresh bed settings"
+      },
+      "lea_massage_start": {
+        "name": "Start massage"
+      },
+      "lea_massage_timer": {
+        "name": "Cycle massage timer"
       },
       "toggle_light": {
         "name": "Toggle light"
@@ -6345,6 +6378,36 @@
       "easyctrl_seat_4_down": {
         "name": "Seat 4 down"
       },
+      "relax_remote_back_middle_feet_up": {
+        "name": "Back, middle and feet up"
+      },
+      "relax_remote_back_middle_feet_down": {
+        "name": "Back, middle and feet down"
+      },
+      "relax_remote_head_back_middle_up": {
+        "name": "Head, back and middle up"
+      },
+      "relax_remote_head_back_middle_down": {
+        "name": "Head, back and middle down"
+      },
+      "relax_remote_head_back_feet_up": {
+        "name": "Head, back and feet up"
+      },
+      "relax_remote_head_back_feet_down": {
+        "name": "Head, back and feet down"
+      },
+      "relax_remote_back_feet_up": {
+        "name": "Back and feet up"
+      },
+      "relax_remote_back_feet_down": {
+        "name": "Back and feet down"
+      },
+      "relax_remote_back_middle_up": {
+        "name": "Back and middle up"
+      },
+      "relax_remote_back_middle_down": {
+        "name": "Back and middle down"
+      },
       "easyctrl_save_light": {
         "name": "Save light settings"
       },
@@ -7118,6 +7181,21 @@
       "easyctrl_seat_4": {
         "name": "Seat 4"
       },
+      "relax_remote_back_middle_feet": {
+        "name": "Back, middle and feet"
+      },
+      "relax_remote_head_back_middle": {
+        "name": "Head, back and middle"
+      },
+      "relax_remote_head_back_feet": {
+        "name": "Head, back and feet"
+      },
+      "relax_remote_back_feet": {
+        "name": "Back and feet"
+      },
+      "relax_remote_back_middle": {
+        "name": "Back and middle"
+      },
       "langjue_foot": {
         "name": "Foot"
       },
@@ -7221,6 +7299,41 @@
       },
       "sensai_right_sleep_window": {
         "name": "Right sleep window"
+      },
+      "ahb_mybed_body_massage_level": {
+        "name": "Whole-body massage level",
+        "state": {
+          "off": "Off",
+          "low": "Low",
+          "medium": "Medium",
+          "high": "High"
+        }
+      },
+      "ahb_mybed_left_pressure": {
+        "name": "Left pressure"
+      },
+      "ahb_mybed_left_firmness_level": {
+        "name": "Left firmness level",
+        "state": {
+          "plush": "Plush",
+          "medium_plush": "Medium plush",
+          "medium": "Medium",
+          "medium_firm": "Medium firm",
+          "firm": "Firm"
+        }
+      },
+      "ahb_mybed_right_pressure": {
+        "name": "Right pressure"
+      },
+      "ahb_mybed_right_firmness_level": {
+        "name": "Right firmness level",
+        "state": {
+          "plush": "Plush",
+          "medium_plush": "Medium plush",
+          "medium": "Medium",
+          "medium_firm": "Medium firm",
+          "firm": "Firm"
+        }
       },
       "myisense_head_level": {
         "name": "Head massage intensity"
@@ -9262,6 +9375,18 @@
       "avanti_alarm_time": {
         "name": "Wake alarm"
       },
+      "vitapur_alarm_time": {
+        "name": "Wake alarm"
+      },
+      "lea_back_step": {
+        "name": "Back position step"
+      },
+      "lea_legs_step": {
+        "name": "Legs position step"
+      },
+      "lea_massage_timer": {
+        "name": "Massage timer"
+      },
       "calma_alarm_time": {
         "name": "Bed alarm time"
       },
@@ -10608,6 +10733,12 @@
       "sensai_right_zone_2_heating": {
         "name": "Right zone 2 heating"
       },
+      "ahb_mybed_left_adjusting": {
+        "name": "Left side adjusting"
+      },
+      "ahb_mybed_right_adjusting": {
+        "name": "Right side adjusting"
+      },
       "myisense_adjusting": {
         "name": "Adjusting firmness"
       },
@@ -11278,6 +11409,12 @@
       },
       "myisense_right_firmness_shortcut": {
         "name": "Right firmness shortcut"
+      },
+      "ahb_mybed_left_firmness": {
+        "name": "Left firmness"
+      },
+      "ahb_mybed_right_firmness": {
+        "name": "Right firmness"
       },
       "myisense_left_firmness": {
         "name": "Left firmness"
@@ -12109,6 +12246,12 @@
       },
       "easyctrl_foot_power": {
         "name": "Foot massage strength"
+      },
+      "relax_remote_massage_strength": {
+        "name": "Massage strength"
+      },
+      "relax_remote_light_time": {
+        "name": "Light time"
       },
       "easyctrl_sleep_minutes": {
         "name": "Sleep countdown"
@@ -13968,6 +14111,23 @@
           "mode_1": "Mode 1",
           "mode_2": "Mode 2",
           "mode_3": "Mode 3"
+        }
+      },
+      "relax_remote_massage_mode": {
+        "name": "Massage mode",
+        "state": {
+          "off": "Off",
+          "mode_1": "Mode 1",
+          "mode_2": "Mode 2",
+          "mode_3": "Mode 3"
+        }
+      },
+      "relax_remote_heat": {
+        "name": "Heat level",
+        "state": {
+          "off": "Off",
+          "level_1": "Level 1",
+          "level_2": "Level 2"
         }
       },
       "easyctrl_swing_timer": {
@@ -17412,12 +17572,12 @@
       }
     },
     "serta_wake_up": {
-      "name": "Serta Motion Signature wake-up",
+      "name": "Serta Motion Signature and America's Sleep Specialists wake-up",
       "description": "Run the selected massage and lift steps now. Use an automation to choose the start time. Stop cancels the remaining steps.",
       "fields": {
         "device_id": {
           "name": "Bed",
-          "description": "The Serta Motion Signature bed or combined bed."
+          "description": "The Serta Motion Signature or America's Sleep Specialists bed or combined bed."
         },
         "side": {
           "name": "Side",
@@ -18538,6 +18698,32 @@
         "sleeper": {
           "name": "Side to move",
           "description": "For Move one side: left or right. It must match the selected side."
+        }
+      }
+    },
+    "rmt_relax_password": {
+      "name": "RMT-Relax storage bed password",
+      "description": "Enter or change the password of an RMT-Relax storage bed (model 16). The action fails when the bed refuses it.",
+      "fields": {
+        "device_id": {
+          "name": "Bed",
+          "description": "The storage bed."
+        },
+        "password": {
+          "name": "Password",
+          "description": "Six digits. Leave it empty for a bed without a password."
+        },
+        "change": {
+          "name": "Change password",
+          "description": "Save this as the bed's new password. Do this within five minutes after turning on the bed's power."
+        },
+        "password_confirmation": {
+          "name": "Confirm new password",
+          "description": "Enter the same password again when you change it."
+        },
+        "side": {
+          "name": "Side",
+          "description": "Which bed of a combined pair to use."
         }
       }
     },
@@ -20034,6 +20220,12 @@
     "lowrider_flat_busy": {
       "message": "Wait for the previous LowRider preset timer to finish before choosing Flat."
     },
+    "kingtronic_receiver": {
+      "message": "Select a Bluetooth device whose name contains RLBLE: and that has the control channel the iFLEX Remote app uses."
+    },
+    "power_bob_plus_receiver": {
+      "message": "Select a named Bluetooth device with the control channel the Power Bob Plus app uses."
+    },
     "luna_receiver": {
       "message": "The selected Luna route did not find a writable characteristic on this receiver."
     },
@@ -20144,6 +20336,33 @@
     },
     "avanti_layout_report": {
       "message": "The Avanti Motion receiver did not report that it was ready. Close the app, wake the bed and try again."
+    },
+    "vitapur_address": {
+      "message": "Bluetooth connected to a different address than the Vitapur RisePro bed you selected."
+    },
+    "vitapur_gatt": {
+      "message": "The selected device needs one complete Vitapur RisePro Bluetooth service (FF12, FE60 or 8812)."
+    },
+    "vitapur_layout": {
+      "message": "Choose the motor layout you picked in the Vitapur RisePro app."
+    },
+    "vitapur_layout_report": {
+      "message": "The Vitapur RisePro bed did not report that it was ready. Close the app, wake the bed and try again."
+    },
+    "lea_address": {
+      "message": "Bluetooth connected to a different address than the Smart Bed LEA bed you selected."
+    },
+    "lea_gatt": {
+      "message": "The selected device needs the complete Smart Bed LEA Bluetooth service (FF12)."
+    },
+    "lea_model": {
+      "message": "Choose the bed type you picked in the Smart Bed LEA app."
+    },
+    "lea_status_report": {
+      "message": "The Smart Bed LEA bed did not report its position. Close the app, wake the bed and try again."
+    },
+    "lea_name": {
+      "message": "Use 1 to 28 letters (A–Z, a–z), digits, dots or underscores for the Bluetooth name."
     },
     "neomotion_address": {
       "message": "The Bluetooth connection did not reach the selected NeomotionF address."
@@ -20578,6 +20797,18 @@
       "message": "Choose a head or foot movement or massage intensity hold."
     },
     "power_bob_ultra_hold_duration": {
+      "message": "Choose a hold duration from 1 to {limit} milliseconds."
+    },
+    "ifit_transformer_native_backend": {
+      "message": "iFit Transformer cannot use this Bluetooth adapter. Select a compatible Bluetooth proxy or adapter."
+    },
+    "ifit_transformer_receiver": {
+      "message": "Home Assistant could not verify the selected address, recent iFlex name and Bluetooth control channel for the iFit Transformer receiver."
+    },
+    "ifit_transformer_hold_control": {
+      "message": "Choose a head, foot or leg movement or a massage intensity hold."
+    },
+    "ifit_transformer_hold_duration": {
       "message": "Choose a hold duration from 1 to {limit} milliseconds."
     },
     "hastens_receiver_mismatch": {
@@ -22920,6 +23151,36 @@
     "easyctrl_alarm_repeat": {
       "message": "Choose at least one repeat day for the EasyCtrl wake alarm."
     },
+    "relax_remote_gatt": {
+      "message": "This Bluetooth device lacks the control channels this app needs. Check the device and app selection."
+    },
+    "relax_remote_control": {
+      "message": "Choose a control, value and duration this model supports."
+    },
+    "relax_remote_model": {
+      "message": "Choose the model in Reconfigure before connecting."
+    },
+    "relax_remote_clock_repeat": {
+      "message": "Choose at least one weekday for this alarm."
+    },
+    "relax_remote_sleep_clock": {
+      "message": "Alarm 2 is the sleep clock. It takes a time and weekdays, but no wake action or massage."
+    },
+    "relax_remote_password_format": {
+      "message": "The password must be six digits, or empty."
+    },
+    "relax_remote_password_confirmation": {
+      "message": "Enter the same password twice to change it."
+    },
+    "relax_remote_password_no_answer": {
+      "message": "The storage bed did not answer the password. Try again."
+    },
+    "relax_remote_password_refused": {
+      "message": "The storage bed refused the password."
+    },
+    "relax_remote_password_timeout": {
+      "message": "The storage bed did not change its password. Turn its power off and on, then try again within five minutes."
+    },
     "mpe_adaptive_checksum": {
       "message": "The mattress protocol cannot encode these settings. Choose a different firmness level or time."
     },
@@ -23761,6 +24022,8 @@
       "options": {
         "avanti_motion": "Avanti Motion app",
         "beyosa": "Beyosa app",
+        "smart_bed_lea": "Smart Bed LEA app",
+        "vitapur_risepro": "Vitapur RisePro app",
         "dreamask": "ERGOBALANCE app (Dreamask)",
         "dreamotion": "Dream Motion app",
         "dreamhd": "Dream Motion HD app",
@@ -23790,7 +24053,7 @@
         "ergomotion_apps": "Ergomotion, Ergomotion 4.0 or Serta MP Remote app",
         "ore_apps": "Avanti, AMERICANSTAR, Bedsense Bases, ComfortFurniture, INNOVA, MaxCoil Una or Dynasty app",
         "okin_seating_apps": "Adjustable Lite, Simon Li, Heal Every Night or OKIN-Seating app",
-        "purple_base_json": "Purple Smart Base, Member's Mark or Linx / Juna Sleep",
+        "purple_base_json": "Purple Smart Base, Member's Mark, AHB MyBed or Linx / Juna Sleep",
         "coolbase": "Cool Base app (with fan)",
         "other_route": "No app: another Keeson remote",
         "another": "Another app or remote: search every app",
@@ -23901,7 +24164,7 @@
         "limoss_remote": "Limoss Remote app: bed or chair layouts and eight local memories",
         "fsm_relax": "FSM Relax app: bed or chair profile with app-labelled controls",
         "caresse_limoss": "Caresse app: bed or chair with local memory positions",
-        "stawett_remote": "stawett Remote app for beds and chairs",
+        "stawett_remote": "stawett Remote or PM Control app for beds and chairs",
         "generic": "No app: Stawett or older Limoss controls",
         "another": "Another app or remote: search every app",
         "keep": "Keep the detected or saved controls"
@@ -25085,6 +25348,7 @@
         "light": "Light",
         "heat": "Heat",
         "sleep_aid": "Sleep aid",
+        "sleep": "Sleep",
         "deep_sleep": "Deep sleep",
         "get_up": "Help getting up",
         "wake_up": "Wake-up",

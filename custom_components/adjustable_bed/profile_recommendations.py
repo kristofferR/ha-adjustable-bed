@@ -80,6 +80,7 @@ from .const import (
     BED_TYPE_SOMOS,
     BED_TYPE_STARCODE_ABM5_4,
     BED_TYPE_SUTA_KING_KOIL,
+    BED_TYPE_SWISS_SENSE,
     BED_TYPE_TRUEMOTION,
     BED_TYPE_VIBRA_SONIC,
     BED_TYPE_VIBRASONIC,
@@ -139,6 +140,7 @@ from .profile_review import (
     profile_review_mark,
     related_app_choices,
 )
+from .profiles import relax_remote
 from .validators import get_variants_for_bed_type
 
 # These name hints ask the user which companion app they use. They are not
@@ -309,6 +311,10 @@ def recommend_profile(
         return None
     if data.get("bed_type") == "roewa":
         return None
+    if relax_remote.advertised(info.manufacturer_data) in relax_remote.MODELS.get(
+        str(data.get("bed_type")), ()
+    ):
+        return None  # The bed still advertises a model of the app its owner chose.
     if (data.get("bed_type") == BED_TYPE_BETTERLIVING2
         and data.get("protocol_variant") in ("p1", "p2", "p3")
         and data.get("product_type") in ("2", "3")):
@@ -345,6 +351,9 @@ def recommend_profile(
     detected = detect_bed_type_detailed(info)
     if bed_type == BED_TYPE_VIBRA_SONIC and detected.bed_type == BED_TYPE_VIBRASONIC:
         # The same mattress can be explicitly selected in Beyond Sleep.
+        return None
+    if bed_type == BED_TYPE_SWISS_SENSE and detected.bed_type == BED_TYPE_OCTO:
+        # The Star2 receiver these apps drive is detected as Octo.
         return None
     if bed_type in _APP_HINTS and bed_type in (detected.ambiguous_types or ()):
         return None  # The user's explicit companion app resolves this shared identity.

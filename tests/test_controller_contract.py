@@ -364,8 +364,10 @@ async def _create_controller_for_bed_type(
         variant = variant or "bed 4mot 10 buttons"
     if bed_type == const.BED_TYPE_AVANTI_MOTION and variant in (None, VARIANT_AUTO):
         variant = "livwell"
-    if bed_type == const.BED_TYPE_NEOMOTION and variant in (None, VARIANT_AUTO):
+    if bed_type in (const.BED_TYPE_NEOMOTION, const.BED_TYPE_VITAPUR_RISEPRO) and variant in (None, VARIANT_AUTO):
         variant = "standard_2"
+    if bed_type == const.BED_TYPE_SMART_BED_LEA and variant in (None, VARIANT_AUTO):
+        variant = "ecstasy"
     if bed_type == const.BED_TYPE_DUROFLEX_WAVE and variant in (None, VARIANT_AUTO):
         from custom_components.adjustable_bed.profiles.jiecang import DUROFLEX_STANDARD
 
@@ -399,6 +401,8 @@ async def _create_controller_for_bed_type(
         coordinator.entry.data.update({const.CONF_PRODUCT_TYPE: "WTC-X3", const.CONF_AUTO_PILOT_LAYOUT: "shared"})
     if bed_type == const.BED_TYPE_AIRELOOM_ADAPT:
         coordinator.entry.data[const.CONF_PRODUCT_TYPE] = "4"
+    if bed_type == const.BED_TYPE_CHEERS_Z_SERIES:
+        coordinator.entry.data[const.CONF_PRODUCT_TYPE] = "Z009-A"
     if bed_type == const.BED_TYPE_CNZXA:
         coordinator.entry.data.update({const.CONF_PRODUCT_TYPE: "zxaa", const.CONF_BLE_DEVICE_NAME: "ZXAA"})
         return await create_controller(coordinator, bed_type, variant, client, device_name="ZXAA")
@@ -470,6 +474,8 @@ async def _create_controller_for_bed_type(
         coordinator.entry.data[const.CONF_PRODUCT_TYPE] = "100"
     if bed_type == "cheerssleep":
         coordinator.entry.data[const.CONF_PRODUCT_TYPE] = "45"
+    if bed_type in (const.BED_TYPE_RMT_RELAX, const.BED_TYPE_CHEERS_RELAX, const.BED_TYPE_GERBRSI):
+        variant = variant or ("100" if bed_type == const.BED_TYPE_GERBRSI else "11")
     if bed_type in ("sleep_evolution", "wsilver_legacy"):
         coordinator.entry.data.update({const.CONF_BED_TYPE: bed_type, const.CONF_PROTOCOL_VARIANT: variant or "A1"})
         variant = variant or "A1"

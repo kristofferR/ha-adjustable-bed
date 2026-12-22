@@ -19,12 +19,22 @@ _COMFORT = "langjue:head_foot"
 _ALYA = "langjue:alya_smart_bed"
 _ROTOBED = "langjue:rest_assist"
 _LUMBAR = "langjue:rest_assist:4442"
+_COMFORT_ROTOBED = "langjue:5515"
 # Up, down, all-neutral. Comfort's byte 2 is the width, Alya's byte 5 is.
 _MOTION = {
     _COMFORT: ("5508020001018583", "55eb020001016883", "5506020001018383"),
     _ALYA: ("5508010001028583", "55eb010001026883", "5506010001028383"),
     _ROTOBED: ("aa91010001058583838383", "aa74010001056883838383", "aa8f010001058383838383"),
     _LUMBAR: ("aa0e0100010485838383", "aaf10100010468838383", "aa0c0100010483838383"),
+    _COMFORT_ROTOBED: ("5591050001018583838383", "5574050001016883838383", "558f050001018383838383"),
+}
+# Foot down alone, then with the second motor up, then that motor alone.
+_OVERLAP = {
+    _COMFORT: ("55eb020001018368", "55ed020001018568", "5508020001018583"),
+    _ALYA: ("55eb010001028368", "55ed010001028568", "5508010001028583"),
+    _ROTOBED: ("aa74010001058368838383", "aa76010001058368838385", "aa91010001058383838385"),
+    _LUMBAR: ("aaf10100010483688383", "aaf30100010485688383", "aa0e0100010485838383"),
+    _COMFORT_ROTOBED: ("5574050001018368838383", "5576050001018368838385", "5591050001018383838385"),
 }
 _LOCAL = (datetime(2026, 1, 2, 3, 4, 5), datetime(2026, 7, 16, 2, 19, 56))
 
@@ -168,7 +178,7 @@ def test_startup_settings_and_live_alarm(sid: str, instant: int) -> None:
         (1014, header + "8300"),
         (1021, header + "1808"),
     ]
-    width = {_ROTOBED: 5, _LUMBAR: 4}.get(sid, 2)
+    width = {_ROTOBED: 5, _LUMBAR: 4, _COMFORT_ROTOBED: 5}.get(sid, 2)
     assert trace.device[0][4] == marker + "0000008101" + f"{width:02x}"
     if not alya:
         assert [
@@ -295,20 +305,18 @@ def test_complete_release_and_link_loss(sid: str, instant: int) -> None:
         row = rows[f"lease:{end}"]
         assert (row["ended_ms"], row["before_release"]) == (ms, count)
         assert (row["call"]["duration_ms"], row["call"]["renew_after_ms"]) == (1200, 800)
-        assert writes[f"lease:{end}"] == [(i * 500, down if rest else up) for i in range(count)] + [
+        assert writes[f"lease:{end}"] == [(i * 500, down) for i in range(count)] + [
             (ms, stop)
         ]
+    first, both, second = _OVERLAP[sid]
+    assert writes["overlap:two_slots"] == [
+        (0, first), (100, both), (600, both), (900, stop), (907, second), (1100, stop),
+    ]
     if rest:
         assert len(intended) == 22
         for probe in intended - {"fault:link_loss"}:
             assert rows[probe]["status"] == "unsupported" and rows[probe]["inputs"]
             assert rows[probe]["call"]["before"] == {"wait_ms": 500}
-        first, both = (
-            ("aa74010001058368838383", "aa76010001058368838385")
-            if sid == _ROTOBED
-            else ("aaf10100010483688383", "aaf30100010485688383")
-        )
-        assert writes["overlap:two_slots"] == [(0, first), (100, both), (600, both), (900, stop)]
         if sid == _LUMBAR:
             assert writes["cover:lumbar_open"][0] == (0, "aa0e0100010483838385")
             assert "lumbar_up" in intended

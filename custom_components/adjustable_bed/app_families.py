@@ -1013,6 +1013,7 @@ KEESON_FAMILY: Final = AppFamily(
                 (BED_TYPE_KEESON, KEESON_VARIANT_PURPLE),
                 (BED_TYPE_KEESON, KEESON_VARIANT_BASE),
                 (BED_TYPE_KEESON, KEESON_VARIANT_MMKDT),
+                ("ahb_mybed", None),
                 ("linx", None),
                 (BED_TYPE_KEESON, KEESON_VARIANT_JSON),
             ),
@@ -1351,12 +1352,13 @@ STARCODE_FAMILY: Final = AppFamily(
 # characteristic, so a change to it checks the link first. The generic Limoss
 # route and FSM Relax write the shared command characteristic and switch
 # unchecked, as Configure switched them. Leaving enabled accessories on Limoss
-# Remote, Caresse or stawett Remote sends the OFF commands before saving (config_flow).
+# Remote, Caresse, stawett Remote or PM Control sends the OFF commands before saving
+# (config_flow).
 LIMOSS_FAMILY: Final = AppFamily(
     step="limoss_family",
     row=BED_TYPE_LIMOSS,
     name="Limoss / Stawett",
-    apps="Limoss Remote, FSM Relax, Caresse and stawett Remote apps, Stawett and older Limoss controls",
+    apps="Limoss Remote, FSM Relax, Caresse, stawett Remote and PM Control apps, Stawett and older Limoss controls",
     answers={
         "limoss_remote": Answer(BED_TYPE_LIMOSS_REMOTE),
         "fsm_relax": Answer(BED_TYPE_FSM_RELAX),

@@ -1917,6 +1917,8 @@ class PairedBedCombinedButton(RenamesInPlace, PlacedInCard, ButtonEntity):
                     hold_release_delay_ms=held.release_delay_ms,
                     hold_release_button_key=held.release_button_key or "stop_both", **lease,
                 )
+                if held.tap_before_hold:
+                    attributes["tap_before_hold"] = True
                 return attributes
         motor = next(
             (candidate for candidate in ("head", "legs") if action.startswith(f"{candidate}_")),

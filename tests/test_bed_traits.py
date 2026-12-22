@@ -67,6 +67,8 @@ def disconnect_after_command_default_enabled(bed_type: str, variant: str | None 
         (BED_TYPE_OKIN_RF_ECO_BT, None, DeviceKind.LIFT),
         ("intex", None, DeviceKind.MATTRESS),
         ("myisense_pump", None, DeviceKind.MATTRESS),
+        ("ahb_mybed_pump", None, DeviceKind.MATTRESS),
+        ("ahb_mybed", None, DeviceKind.BED),
         ("myisense", None, DeviceKind.BED),
         ("smartlife", "iobed_remote", DeviceKind.MATTRESS),
         ("air_pedic", "ras", DeviceKind.MATTRESS),

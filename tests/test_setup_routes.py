@@ -399,7 +399,8 @@ def _cst(variant: str) -> str:
         ("KomfyD", {const.BED_TYPE_KOMFYD}),
         ("ComfyDS", {const.BED_TYPE_COMFYDS}),
         ("Bed Connect", {const.BED_TYPE_LINAK}),
-        # POWER BOB ULTRA-O (Okin CST) and Power Bob Ultra (iFlex) are separate apps.
+        # POWER BOB ULTRA-O (Okin CST), Power Bob Ultra (iFlex) and Power Bob Plus
+        # (LowRider's codec) are separate apps.
         (
             "Power Bob",
             {
@@ -407,6 +408,7 @@ def _cst(variant: str) -> str:
                 _cst(const.OKIN_CST_VARIANT_BOB),
                 const.BED_TYPE_BOBPOWERBASE,
                 const.BED_TYPE_POWER_BOB_ULTRA,
+                const.BED_TYPE_POWER_BOB_PLUS,
             },
         ),
         *(

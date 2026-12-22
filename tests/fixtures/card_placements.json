@@ -59,6 +59,12 @@
  "binary_sensor:adjustamattress_demonstration": {
   "card_section": "utility"
  },
+ "binary_sensor:ahb_mybed_left_adjusting": {
+  "card_section": "firmness"
+ },
+ "binary_sensor:ahb_mybed_right_adjusting": {
+  "card_section": "firmness"
+ },
  "binary_sensor:amada_alarm_enabled": {
   "card_section": "hidden"
  },
@@ -2444,6 +2450,12 @@
  "button:lattoflex_undo_position": {
   "card_section": "presets"
  },
+ "button:lea_massage_start": {
+  "card_section": "massage"
+ },
+ "button:lea_massage_timer": {
+  "card_section": "massage"
+ },
  "button:left_head_down": {
   "card_section": "motors",
   "card_role": "down",
@@ -3522,6 +3534,56 @@
   "card_section": "motors",
   "card_role": "up",
   "card_motor": "qms_trimix_waist"
+ },
+ "button:relax_remote_back_feet_down": {
+  "card_section": "motors",
+  "card_role": "down",
+  "card_motor": "relax_remote_back_feet"
+ },
+ "button:relax_remote_back_feet_up": {
+  "card_section": "motors",
+  "card_role": "up",
+  "card_motor": "relax_remote_back_feet"
+ },
+ "button:relax_remote_back_middle_down": {
+  "card_section": "motors",
+  "card_role": "down",
+  "card_motor": "relax_remote_back_middle"
+ },
+ "button:relax_remote_back_middle_feet_down": {
+  "card_section": "motors",
+  "card_role": "down",
+  "card_motor": "relax_remote_back_middle_feet"
+ },
+ "button:relax_remote_back_middle_feet_up": {
+  "card_section": "motors",
+  "card_role": "up",
+  "card_motor": "relax_remote_back_middle_feet"
+ },
+ "button:relax_remote_back_middle_up": {
+  "card_section": "motors",
+  "card_role": "up",
+  "card_motor": "relax_remote_back_middle"
+ },
+ "button:relax_remote_head_back_feet_down": {
+  "card_section": "motors",
+  "card_role": "down",
+  "card_motor": "relax_remote_head_back_feet"
+ },
+ "button:relax_remote_head_back_feet_up": {
+  "card_section": "motors",
+  "card_role": "up",
+  "card_motor": "relax_remote_head_back_feet"
+ },
+ "button:relax_remote_head_back_middle_down": {
+  "card_section": "motors",
+  "card_role": "down",
+  "card_motor": "relax_remote_head_back_middle"
+ },
+ "button:relax_remote_head_back_middle_up": {
+  "card_section": "motors",
+  "card_role": "up",
+  "card_motor": "relax_remote_head_back_middle"
  },
  "button:release_held_control": {
   "card_section": "hidden"
@@ -4924,6 +4986,18 @@
  "button:vindo_preset_work": {
   "card_section": "presets"
  },
+ "button:vitapur_automatic_light": {
+  "card_section": "lighting"
+ },
+ "button:vitapur_refresh": {
+  "card_section": "hidden"
+ },
+ "button:vitapur_sleep": {
+  "card_section": "presets"
+ },
+ "button:vitapur_wake_up": {
+  "card_section": "presets"
+ },
  "button:vmatbasic_floor_hold": {
   "card_section": "lighting",
   "card_role": "toggle"
@@ -5637,6 +5711,26 @@
   "card_section": "motors",
   "card_motor": "qms_trimix_waist"
  },
+ "cover:relax_remote_back_feet": {
+  "card_section": "motors",
+  "card_motor": "relax_remote_back_feet"
+ },
+ "cover:relax_remote_back_middle": {
+  "card_section": "motors",
+  "card_motor": "relax_remote_back_middle"
+ },
+ "cover:relax_remote_back_middle_feet": {
+  "card_section": "motors",
+  "card_motor": "relax_remote_back_middle_feet"
+ },
+ "cover:relax_remote_head_back_feet": {
+  "card_section": "motors",
+  "card_motor": "relax_remote_head_back_feet"
+ },
+ "cover:relax_remote_head_back_middle": {
+  "card_section": "motors",
+  "card_motor": "relax_remote_head_back_middle"
+ },
  "cover:richmat_app_all_motor": {
   "card_section": "motors",
   "card_motor": "richmat_app_all_motor"
@@ -5945,6 +6039,12 @@
  },
  "number:agingplace_motion_minutes": {
   "card_section": "lighting"
+ },
+ "number:ahb_mybed_left_firmness": {
+  "card_section": "firmness"
+ },
+ "number:ahb_mybed_right_firmness": {
+  "card_section": "firmness"
  },
  "number:ai_bed_heat": {
   "card_section": "climate"
@@ -6635,6 +6735,12 @@
  },
  "number:relax_motion_snore_interval": {
   "card_section": "utility"
+ },
+ "number:relax_remote_light_time": {
+  "card_section": "lighting"
+ },
+ "number:relax_remote_massage_strength": {
+  "card_section": "massage"
  },
  "number:reverie_body_tilt": {
   "card_section": "motors",
@@ -7412,6 +7518,12 @@
  "select:purely_sleep_side": {
   "card_section": "motors"
  },
+ "select:relax_remote_heat": {
+  "card_section": "climate"
+ },
+ "select:relax_remote_massage_mode": {
+  "card_section": "massage"
+ },
  "select:remacro_control_side": {
   "card_section": "motors"
  },
@@ -7823,6 +7935,21 @@
  },
  "sensor:agingplace_version": {
   "card_section": "hidden"
+ },
+ "sensor:ahb_mybed_body_massage_level": {
+  "card_section": "massage"
+ },
+ "sensor:ahb_mybed_left_firmness_level": {
+  "card_section": "firmness"
+ },
+ "sensor:ahb_mybed_left_pressure": {
+  "card_section": "firmness"
+ },
+ "sensor:ahb_mybed_right_firmness_level": {
+  "card_section": "firmness"
+ },
+ "sensor:ahb_mybed_right_pressure": {
+  "card_section": "firmness"
  },
  "sensor:aireloom_adapt_pressure_1": {
   "card_section": "hidden"
@@ -8648,6 +8775,15 @@
   "card_section": "hidden"
  },
  "sensor:langjue_alarm_time": {
+  "card_section": "hidden"
+ },
+ "sensor:lea_back_step": {
+  "card_section": "hidden"
+ },
+ "sensor:lea_legs_step": {
+  "card_section": "hidden"
+ },
+ "sensor:lea_massage_timer": {
   "card_section": "hidden"
  },
  "sensor:leggett_led_mask": {
@@ -9923,6 +10059,9 @@
   "card_section": "hidden"
  },
  "sensor:vibrasonic_firmware_version": {
+  "card_section": "hidden"
+ },
+ "sensor:vitapur_alarm_time": {
   "card_section": "hidden"
  },
  "sensor:vivasleep_alarm_strength": {

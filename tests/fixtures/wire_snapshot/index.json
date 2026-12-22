@@ -249,6 +249,10 @@
       "adjustamattress:P4_L6",
       "adjustamattress:props_wwr"
     ],
+    "ahb_mybed": [
+      "ahb_mybed",
+      "ahb_mybed_pump"
+    ],
     "ai_bed": [
       "ai_bed",
       "ai_bed:201",
@@ -639,6 +643,14 @@
       "cheers_smart_butler:725",
       "cheers_smart_butler:9",
       "cheers_smart_butler:mattress"
+    ],
+    "cheers_z_series": [
+      "cheers_z_series",
+      "cheers_z_series:z007",
+      "cheers_z_series:z008-a",
+      "cheers_z_series:z008-b",
+      "cheers_z_series:z009-b",
+      "cheers_z_series:z009-b:write"
     ],
     "cheerssleep": [
       "cheerssleep",
@@ -1519,8 +1531,15 @@
       "yamada",
       "yamada:p2"
     ],
+    "key_remote": [
+      "kingtronic",
+      "kingtronic:write",
+      "power_bob_plus",
+      "power_bob_plus:write"
+    ],
     "langjue": [
       "langjue",
+      "langjue:5515",
       "langjue:alya_smart_bed",
       "langjue:head_foot",
       "langjue:rest_assist",
@@ -2593,6 +2612,70 @@
       "relax_motion:relax:500",
       "relax_motion:relax:725"
     ],
+    "relax_remote": [
+      "cheers_relax",
+      "cheers_relax:11",
+      "cheers_relax:12",
+      "cheers_relax:13",
+      "cheers_relax:14",
+      "cheers_relax:15",
+      "cheers_relax:22",
+      "cheers_relax:3",
+      "cheers_relax:4",
+      "cheers_relax:5",
+      "cheers_relax:6",
+      "cheers_relax:9",
+      "gerbrsi",
+      "gerbrsi:1",
+      "gerbrsi:1000",
+      "gerbrsi:1001",
+      "gerbrsi:1002",
+      "gerbrsi:1003",
+      "gerbrsi:1004",
+      "gerbrsi:1005",
+      "gerbrsi:1006",
+      "gerbrsi:1009",
+      "gerbrsi:1012",
+      "gerbrsi:1015",
+      "gerbrsi:1018",
+      "gerbrsi:102",
+      "gerbrsi:1021",
+      "gerbrsi:1024",
+      "gerbrsi:1025",
+      "gerbrsi:103",
+      "gerbrsi:106",
+      "gerbrsi:1066",
+      "gerbrsi:1084",
+      "gerbrsi:109",
+      "gerbrsi:11",
+      "gerbrsi:112",
+      "gerbrsi:115",
+      "gerbrsi:118",
+      "gerbrsi:13",
+      "gerbrsi:14",
+      "gerbrsi:15",
+      "gerbrsi:2",
+      "gerbrsi:3",
+      "gerbrsi:4",
+      "gerbrsi:5",
+      "rmt_relax",
+      "rmt_relax:1",
+      "rmt_relax:1066",
+      "rmt_relax:1077",
+      "rmt_relax:1084",
+      "rmt_relax:11",
+      "rmt_relax:13",
+      "rmt_relax:14",
+      "rmt_relax:15",
+      "rmt_relax:16",
+      "rmt_relax:3",
+      "rmt_relax:31",
+      "rmt_relax:4",
+      "rmt_relax:43",
+      "rmt_relax:5",
+      "rmt_relax:6",
+      "rmt_relax:61"
+    ],
     "remacro": [
       "remacro",
       "remacro:jeromes",
@@ -2897,6 +2980,7 @@
       "rize_aviada"
     ],
     "rize_contempo_iii": [
+      "ifit_transformer",
       "jerome_c3",
       "power_bob_ultra",
       "rize_clarity_ii",
@@ -3365,6 +3449,10 @@
       "svane:props_write",
       "svane:props_wwr",
       "svane:svane_remote_jmc"
+    ],
+    "swiss_sense": [
+      "swiss_sense",
+      "swiss_sense:alert"
     ],
     "symphony": [
       "symphony",
