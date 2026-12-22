@@ -291,6 +291,19 @@ def test_a_dropped_release_call_shows_its_class() -> None:
     assert updates.compare(old, gone, noise=set()).classes == ["a/Remote"]
 
 
+def test_a_repeated_call_changes_the_method() -> None:
+    def shape(times: int) -> set[tuple[str, int]]:
+        units = [0x106E, 0, 0] * times + [0x0E]  # invoke-virtual method 0, then return
+        code = struct.pack("<4H2I", 1, 1, 1, 0, 0, len(units)) + struct.pack(
+            f"<{len(units)}H", *units
+        )
+        build = Build()
+        updates._read_method(code, 0, [], ["sendStop"], "La/Remote;", build)
+        return build.classes
+
+    assert shape(1) == shape(1) != shape(2)
+
+
 def test_classes_shared_by_vendors_come_last() -> None:
     new = Build(classes={("lib/Shared", 1), ("lib/Shared", 2), ("a/Remote", 3)})
     finds = updates.compare(Build(), new, noise={"Llib/Shared;"})

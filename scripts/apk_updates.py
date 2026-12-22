@@ -624,6 +624,7 @@ def _read_method(
     units = struct.unpack_from(f"<{length}H", data, code + 16)
     # What the method mentions, in no order: a newer compiler moves code around.
     shape: set[int | str] = set()
+    called: Counter[str] = Counter()
     at = 0
     while at < length:
         unit = units[at]
@@ -656,13 +657,15 @@ def _read_method(
             elif 0xD8 <= opcode <= 0xE2:
                 shape.add(units[at + 1] >> 8)
             elif 0x6E <= opcode <= 0x72 or 0x74 <= opcode <= 0x78:
-                shape.add(calls[units[at + 1]])
+                called[calls[units[at + 1]]] += 1
             at += _WIDTH[opcode]
     numbers = {item for item in shape if isinstance(item, int)}
     large = {number for number in numbers if number > 0xFFFF}
     build.numbers |= {f"0x{n:08x}" for n in large if not _is_resource_colour_or_float(n)}
     # Every build renumbers its resources, and 0, 1 and -1 are everywhere.
-    shape -= {n for n in numbers if n >> 24 == 0x7F or n in (0, 1, 0xF, 0xFF, 0xFFFF)} | {""}
+    shape -= {n for n in numbers if n >> 24 == 0x7F or n in (0, 1, 0xF, 0xFF, 0xFFFF)}
+    # Counted, because sending a release twice instead of once is a change too.
+    shape |= {f"{name} x{times}" for name, times in called.items() if name}
     if shape:
         digest = blake2b(repr(sorted(map(str, shape))).encode(), digest_size=8).digest()
         build.methods[int.from_bytes(digest)] += 1
