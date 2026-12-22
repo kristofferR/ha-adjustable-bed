@@ -376,7 +376,7 @@ Open **Reconfigure** and answer the
 
 | Bed | Answer |
 |-----|--------|
-| Member's Mark or Purple Smart Base | **Purple Smart Base, Member's Mark or Linx / Juna Sleep**, then which one |
+| Member's Mark or Purple Smart Base | **Purple Smart Base, Member's Mark, AHB MyBed or Linx / Juna Sleep**, then which one |
 | A BaseI4/BaseI5 remote, or a `KSBT03*` / `KSBT04*` Nordic UART bed, without an app | **No app: another Keeson remote**, then Base or KSBT to match |
 | Commands partially work on a remote route | The same answer with the other route |
 

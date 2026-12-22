@@ -404,6 +404,8 @@ _SIMPLE_CONTROLLERS: Final[dict[str, _ControllerSpec]] = {
     "bryte": _ControllerSpec("bryte.controller", "BryteController"),
     BED_TYPE_HOMELINK: _ControllerSpec("homelink.controller", "HomeLinkController"),
     "myisense_pump": _ControllerSpec("myisense.pump", "Pump"),
+    "ahb_mybed": _ControllerSpec("ahb_mybed.base", "MyBedBase"),
+    "ahb_mybed_pump": _ControllerSpec("ahb_mybed.pump", "MyBedPump"),
     BED_TYPE_VISPRING: _ControllerSpec("vispring", "VispringController"),
     BED_TYPE_REVERIE_REMOTE: _ControllerSpec("reverie.remote", "ReverieRemoteController"),
     BED_TYPE_SERTA_MOTION_SIGNATURE: _ControllerSpec(

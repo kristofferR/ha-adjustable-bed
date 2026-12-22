@@ -34,6 +34,7 @@ app. Every guide follows the [bed guide format](BED_GUIDE_FORMAT.md).
 |-------|--------|--------|
 | [Active Sleep](beds/active-sleep.md) | Active Sleep (Paramount) | |
 | [Adaptiq Sleep](beds/adaptiq.md) | Swiss Sense air mattresses with five firmness zones | |
+| [AHB MyBed](beds/ahb-mybed.md) | [Adjustable base](beds/keeson.md#ahb-mybed-base) and mattress pump with a firmness per side | |
 | [AI Bed and MPE Smart Bedding](beds/ai_bed.md) | Numbered AI Bed and MPE Smart Bedding models, Limos, HJ001, QRRM and the H122, M62BS and M61S adaptive mattresses | Shared |
 | [Air-Pedic](beds/air-pedic.md) | ANM and RAS mattresses, Reverie, RPLC and REV bases | Shared |
 | [Aireloom Adapt / React](beds/aireloom-adapt.md) | Pressure mattresses with chamber controls and sleep recording | |

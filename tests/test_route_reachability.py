@@ -1394,6 +1394,18 @@ def myisense_cases() -> Iterator[Case]:
                    {name: frame(word) for name, word in WORDS.items()})
 
 
+def ahb_mybed_cases() -> Iterator[Case]:
+    from tests.ahb_mybed_vectors import BASE, PUMP_FIRMNESS, PUMP_STOP
+
+    yield Case("ahb_mybed", "base", scenario("ahb_mybed"),
+               {name: bytes.fromhex(frame) for name, (_, frame) in BASE.items()})
+    yield Case("ahb_mybed", "pump", scenario("ahb_mybed_pump"), {
+        **{f"stop:{side}": frame for side, frame in PUMP_STOP.items()},
+        **{f"{side}:{i * 2}": frame + b"\n"
+           for side, frames in PUMP_FIRMNESS.items() for i, frame in enumerate(frames)},
+    })
+
+
 def xpbase_cases() -> Iterator[Case]:
     from custom_components.adjustable_bed.profiles.xpbase import PROFILES
 
@@ -1417,6 +1429,7 @@ FAMILIES: tuple[Callable[[], Iterator[Case]], ...] = (
     stawett_cases,
     ativita_cases,
     myisense_cases,
+    ahb_mybed_cases,
     neuma_cases,
     solaire_cases,
     bedtech_cases,
