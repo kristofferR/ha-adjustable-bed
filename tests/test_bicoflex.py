@@ -23,7 +23,7 @@ from custom_components.adjustable_bed.profiles import okin_gateway_apps as app
 from scripts import wire_inputs
 from scripts.wire_snapshot import FakeClock, FakeServices, virtual_time
 from tests.test_okin_family_flow import ADDRESS, entry_for, finish_check
-from tests.test_okin_gateway_apps import load_receiver, session
+from tests.test_okin_gateway_apps import load_receiver, overlapping_holds, runs, session
 from tests.test_okin_gateway_apps import make_client as make_gateway_client
 from tests.test_vibradorm_family_flow import bluetooth_patches
 
@@ -272,6 +272,21 @@ async def test_public_controls_and_session_order(hass, route, layout):
             assert controller.protocol_diagnostics == {}
     finally:
         await coordinator.async_shutdown()
+
+
+@pytest.mark.parametrize(("route", "chord"), [
+    ("p1", "e5fe160000000501"), ("p2", "040200000005"),
+])
+async def test_buttons_held_together_share_one_frame(hass, route, chord):
+    client = make_client(route)
+    coordinator, device_id = await load_receiver(hass, BED_TYPE, "layout2", client)
+    try:
+        sent = runs(await overlapping_holds(hass, client, device_id, "legs_up"))
+    finally:
+        await coordinator.async_shutdown()
+    frames = tuple(map(bytes.fromhex, FRAMES[route]))
+    assert [frame for frame, _ in sent] == [frames[0], bytes.fromhex(chord), frames[2], frames[-1]]
+    assert sent[-1] == (frames[-1], 12)
 
 
 @pytest.mark.parametrize("route", ["p1", "p2"])

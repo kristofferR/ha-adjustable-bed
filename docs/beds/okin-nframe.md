@@ -8533,6 +8533,8 @@ supported GATT write mode, and each feedback channel requires notifications.
 
 Back and leg controls are available on every layout. The selected layout
 determines whether Home Assistant also shows individual head and foot controls.
+You can hold several sections at the same time, and letting one go leaves the
+others moving.
 Combined movement sends the app's **All up** or **All down** key on every
 layout. **Memory 1** through **Memory 4** send the corresponding numbered
 keys. **Memory save key** sends the app's separate Save key after confirmation.
@@ -8940,7 +8942,9 @@ The command characteristic must offer one supported write mode.
 
 Use the individual sections and memory slots listed for your layout.
 **Combined movement** uses the same mask on every layout, including bits for
-sections that may lack an individual control. Confirm memory saves in the
+sections that may lack an individual control. You can hold several sections at the same time, and letting one go leaves the
+others moving.
+Confirm memory saves in the
 dashboard card or use `confirmed: true` with `adjustable_bed.save_preset`.
 
 Use **Toggle light** for the under-bed light. Enable the synchronization,

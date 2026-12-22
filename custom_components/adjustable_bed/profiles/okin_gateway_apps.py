@@ -68,17 +68,12 @@ class GatewayApp:
     an optional settings service reports the range, and feedback is a key mask."""
     default_write_mode: bool = False
     """Android picks the write mode, so a writer may offer both; without response wins."""
-    concurrent: bool = False
-    """Buttons held together send one frame with all their key bits; letting one go
-    leaves the others moving."""
     status_sensors: bool = False
     """Show the light, sync, outlet and child lock states the receiver reports."""
 
     @property
     def concurrent_controls(self) -> frozenset[str]:
-        """Held movement controls that may overlap."""
-        if not self.concurrent:
-            return frozenset()
+        """Held controls that may overlap: each app sends the OR of its held keys."""
         return frozenset(
             f"{motor}_{direction}" for motor in self.motion_keys for direction in ("up", "down")
         )
@@ -111,7 +106,6 @@ SWISSFLEX: Final = GatewayApp(
     save_lock_icon="child_lock",
     startup_lock_delay_ms=1710,
     default_write_mode=True,
-    concurrent=True,
     status_sensors=True,
 )
 
@@ -179,7 +173,6 @@ RUF_BETTEN_MOTOR: Final = GatewayApp(
     release_ticks=10,
     smart_remote=True,
     default_write_mode=True,
-    concurrent=True,
 )
 
 PROFILES: Final = {

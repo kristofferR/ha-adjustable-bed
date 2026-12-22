@@ -724,14 +724,16 @@ def runs(writes):
     return [tuple(run) for run in result]
 
 
-@pytest.mark.parametrize(("layout", "second", "chord", "alone"), [
-    ("81", "legs_up", "e5fe160000000501", MOTION[2]),
-    ("82", "head_down", "e5fe1600000021e5", MOTION[5]),
-    ("84", "feet_up", "e5fe1600000041c5", MOTION[6]),
+@pytest.mark.parametrize(("bed_type", "layout", "second", "chord", "alone"), [
+    (SWISS, "81", "legs_up", "e5fe160000000501", MOTION[2]),
+    (SWISS, "82", "head_down", "e5fe1600000021e5", MOTION[5]),
+    (SWISS, "84", "feet_up", "e5fe1600000041c5", MOTION[6]),
+    (RUMMEL, "typ2", "legs_up", "e5fe160000000501", MOTION[2]),
+    (RUMMEL, "typ4", "feet_up", "e5fe1600000041c5", MOTION[6]),
 ])
-async def test_buttons_held_together_share_one_frame(hass, layout, second, chord, alone):
+async def test_buttons_held_together_share_one_frame(hass, bed_type, layout, second, chord, alone):
     client = make_client()
-    coordinator, device_id = await load_receiver(hass, SWISS, layout, client)
+    coordinator, device_id = await load_receiver(hass, bed_type, layout, client)
     try:
         sent = runs(await overlapping_holds(hass, client, device_id, second))
     finally:
@@ -775,12 +777,9 @@ async def test_stopping_one_cover_leaves_the_other_section_moving(hass):
 
 
 @pytest.mark.parametrize("app", p.PROFILES.values(), ids=p.PROFILES)
-def test_only_apps_with_proven_overlaps_declare_them(gateway_link, app):
+def test_combined_movement_never_overlaps_its_own_motors(gateway_link, app):
     controller, _client, _cancel = gateway_link(app)
-    motors = {spec.key: spec for spec in controller.motor_control_specs}
-    concurrent = app in (p.SWISSFLEX, p.RUF_BETTEN_MOTOR)
-    assert controller.execution.concurrent == (
-        {f"motor:{motor}" for motor in motors if motor != "combined"} if concurrent else frozenset()
-    )
-    assert motors["combined"].scheduler_resource == "*"
-    assert motors["back"].scheduler_resource == ("motor:back" if concurrent else "*")
+    resources = {spec.key: spec.scheduler_resource for spec in controller.motor_control_specs}
+    assert resources.pop("combined") == "*"
+    assert resources == {motor: f"motor:{motor}" for motor in resources}
+    assert controller.execution.concurrent == set(resources.values())

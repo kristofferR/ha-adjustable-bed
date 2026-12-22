@@ -318,8 +318,6 @@ class OkinGatewayAppController(BedController):
 
     @property
     def execution(self) -> ExecutionCapabilities:
-        if not self._app.concurrent:
-            return STREAM_HOLD
         return replace(
             STREAM_HOLD, concurrent=frozenset(f"motor:{motor}" for motor in self._layout.motors)
         )
