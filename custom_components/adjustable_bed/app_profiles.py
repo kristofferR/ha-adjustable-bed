@@ -413,7 +413,7 @@ _BY_BED_TYPE: Final[dict[str, SideProfile]] = {
     ),
     BED_TYPE_CHEERS_SMART_BUTLER: SideProfile("CHEERS Smart Butler"),
     BED_TYPE_CHEERS_Z_SERIES: SideProfile(
-        "CHEERS Z series", frozenset({CONF_MOTOR_COUNT, CONF_HAS_MASSAGE}),
+        "CHEERS Z series (Z007 to Z009)", frozenset({CONF_MOTOR_COUNT, CONF_HAS_MASSAGE}),
     ),
     BED_TYPE_SECRET_MOTIONBED: SideProfile("Secret Motion Bed"),
     BED_TYPE_ZINUS: SideProfile("Zinus智能", variant_owned=True),

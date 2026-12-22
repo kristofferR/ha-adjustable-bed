@@ -761,7 +761,7 @@ app, separate the beds, Reconfigure that bed, then combine them again.
 | Casper Base | [PRO/MAX product](beds/casper-base.md#home-assistant-setup); sleep sensors and the RCRM handset are separate entries. |
 | CHEERS 5-Star Mattress | Choose the [storage bed receiver](beds/cheers-smart-bed.md#cheers-5-star-mattress) shown in the app. Setup checks it over Bluetooth. |
 | CHEERS Smart Butler | The exact Bluetooth address and numeric model, or [Adjustable mattress](beds/cheers-smart-butler.md#detection--setup). |
-| CHEERS Z series | Your [bed's model](beds/motomotion.md#cheers-z-series), filled in from its Bluetooth name when Home Assistant can see it. |
+| CHEERS Z series (Z007 to Z009) | Your [bed's model](beds/motomotion.md#cheers-z-series), filled in from its Bluetooth name when Home Assistant can see it. |
 | CheersSleep | See the [setup steps](beds/cheerssleep.md#cheerssleep-profile). |
 | Comfort Enhancement 3 / Comfort Plus3 | See the [setup steps](beds/okin-nframe.md#comfort-enhancement-3). |
 | Comfort Enhancements | [Choose MC2/MC3/MC4/MC5](beds/keeson.md#comfort-enhancements). The layout sets the controls, massage, light and memories. Each bed of a combined pair keeps its own. |

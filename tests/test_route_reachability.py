@@ -1119,8 +1119,9 @@ def cheers_z_series_cases() -> Iterator[Case]:
             codes.update({f"save_{n}": code for n, code in enumerate(app.MEMORY_SAVE)})
         if remote.light:
             codes.update(light=app.LIGHT, prelude=app.PRELUDE)
+        sid = "cheers_z_series" if model == "Z009-A" else f"cheers_z_series:{model.lower()}"
         yield Case(
-            "cheers_z_series", model, scenario(f"cheers_z_series:{model.lower()}"),
+            "cheers_z_series", model, scenario(sid),
             {name: binary_command(code) for name, code in codes.items()},
         )
 

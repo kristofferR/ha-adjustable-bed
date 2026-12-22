@@ -47,7 +47,7 @@ Devices & services > Adjustable Bed** and choose **Reconfigure**.
 | Caresse | [Vibradorm](beds/vibradorm.md) |
 | Carpe Diem Beds | [Linak](beds/linak.md), [Vindö](beds/vindo.md) |
 | Casper | [Casper Base](beds/casper-base.md), [Richmat](beds/richmat.md) |
-| CHEERS | [CHEERS 5-Star Mattress](beds/cheers-smart-bed.md#cheers-5-star-mattress), [CHEERS Smart Bed](beds/cheers-smart-bed.md), [CHEERS Smart Butler](beds/cheers-smart-butler.md), [CHEERS Z series](beds/motomotion.md#cheers-z-series) |
+| CHEERS | [CHEERS 5-Star Mattress](beds/cheers-smart-bed.md#cheers-5-star-mattress), [CHEERS Smart Bed](beds/cheers-smart-bed.md), [CHEERS Smart Butler](beds/cheers-smart-butler.md), [CHEERS Z series (Z007 to Z009)](beds/motomotion.md#cheers-z-series) |
 | CheersSleep | [CheersSleep](beds/cheerssleep.md) |
 | Costco | [Keeson](beds/keeson.md) |
 | Cosyworld | [OCTO Smart Control](beds/octo.md#cosyworld-smart-control) |

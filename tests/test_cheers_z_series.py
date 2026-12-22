@@ -156,7 +156,8 @@ async def test_a_typed_address_must_choose_the_model(hass):
 
 @pytest.mark.parametrize("model", list(app.REMOTES))
 async def test_every_key_of_a_model_is_an_entity_and_no_other(model):
-    drive = await entity_sends(scenario(f"cheers_z_series:{model.lower()}"))
+    sid = BED if model == "Z009-A" else f"{BED}:{model.lower()}"
+    drive = await entity_sends(scenario(sid))
     sent = {}
     for send in drive.sends:
         assert send.char == WRITE
