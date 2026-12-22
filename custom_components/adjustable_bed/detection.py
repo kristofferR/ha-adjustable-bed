@@ -513,6 +513,9 @@ from .profiles.langjue import (
     NORDIC_MANUFACTURER_ID as LANGJUE_NORDIC_MANUFACTURER_ID,
 )
 from .profiles.langjue import (
+    SERVICE as LANGJUE_SERVICE,
+)
+from .profiles.langjue import (
     model_from_name as langjue_model_from_name,
 )
 from .profiles.luna import AIDI_NAME as LUNA_AIDI_NAME
@@ -1543,6 +1546,16 @@ def detect_bed_type_from_gatt_services(
         and DEWERTOKIN_RF_GATEWAY_DEVICE_NAME_CHAR_UUID.lower() in characteristic_uuids
     )
     has_nordic_dfu = NORDIC_DFU_SERVICE_UUID.lower() in service_uuids
+
+    if LANGJUE_SERVICE in service_uuids and langjue_model_from_name(device_name) is not None:
+        # The advertisement names only the shared Smartbed prefix and Nordic's
+        # company ID. Luna drives the same service with its own framing.
+        return DetectionResult(
+            bed_type=BED_TYPE_LANGJUE,
+            confidence=0.9,
+            signals=["gatt_service:langjue", "name:langjue_catalog"],
+            ambiguous_types=[BED_TYPE_LUNA],
+        )
 
     if has_dewertokin_rf_gateway:
         return DetectionResult(

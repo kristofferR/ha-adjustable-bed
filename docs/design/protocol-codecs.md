@@ -104,8 +104,10 @@ Each family's guide lists the bed types it backs.
 Rest Assist uses Langjue P1's payload sum, opcode and argument fields with an
 `AA` marker. It places motion width in the argument field and uses the same
 codec's vector builder. The catalog preserves motor ports across all three
-apps, including the unused ports in two layouts. Rest Assist can combine held
-directions in one frame. Releasing either direction clears the whole vector.
+apps, including the unused ports in two layouts. All three combine directions
+in one frame, and releasing any of them clears the whole vector. A press or
+timed move that only runs out is no release by the user: the controller sends
+the cleared vector and then presses the motors that still have time left again.
 
 `codec/okin_ore.py` builds the Okin ORE `A5 5A` frame for the `okin_ore`
 controller and the BOX1220 routes of Sleepy's Elite and AdjustableM5X4. No app

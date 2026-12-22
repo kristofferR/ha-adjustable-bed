@@ -113,7 +113,9 @@ opts in through `ExecutionCapabilities.hold`, or per held control through its
 A controller whose app holds independent motors together (#516) lists them in
 `ExecutionCapabilities.concurrent`. On a standalone bed, a `timed_move` on one
 of those motors joins a merged stream instead of running as a serial command.
-Paired beds stay serial.
+A cover press joins it too when the controller gives the press a length in
+`BedController.stream_press_ms`; otherwise it stays a serial command. Paired
+beds stay serial.
 
 - One streamer per device owns the writer as a single `CommandKind.STREAM`
   intent. Each tick the controller composes every live member into its frames.

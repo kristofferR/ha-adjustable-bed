@@ -265,7 +265,7 @@ Configure the PIN in the integration's options.
 **Solutions:**
 1. **Improve signal:** Move Bluetooth adapter/proxy closer to the bed
 2. **Compare connected and cold commands:** A cold connection may need authentication and several proxy attempts. With **Bluetooth connection** set to "Release right after each command", commands within the one-second handoff window reuse the link.
-3. **Use Stop all when movement must end:** STOP invalidates queued movement and interrupts active movement and position reads. A replacement movement for the same motor supersedes the older request; independent motor commands are serialized.
+3. **Use Stop all when movement must end:** STOP invalidates queued movement and interrupts active movement and position reads. A replacement movement for the same motor supersedes the older request. On most beds, a press on another motor waits for the first one to finish; the bed's guide says when several motors can move at once.
 4. **Inspect connection diagnostics:** Repeated failures on the strongest proxy can delay access to a working alternative. Multiple paths receive a bounded extra retry budget; this cannot repair an unusable proxy or an unreachable bed. A Linak bed refuses a proxy it has not paired with: the first command after Home Assistant or the proxy restarts can then spend a few attempts on it (two in the tested setup) before another proxy is used. See [Bed is discovered but won't connect](#bed-is-discovered-but-wont-connect).
 
 Timed Move uses the requested elapsed movement limit. Connection preparation and
