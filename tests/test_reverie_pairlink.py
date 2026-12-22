@@ -844,6 +844,34 @@ async def test_pairlink_held_axis_has_one_press_and_same_axis_release(
     )
 
 
+@pytest.mark.parametrize("release_fails", [False, True])
+async def test_pairlink_cancel_event_alone_ends_a_hold_on_its_axis(release_fails: bool) -> None:
+    controller, client, runtime, tasks = _controller()
+    await _join_central(controller, client, runtime, tasks)
+    pressed = asyncio.Event()
+    sent: list[bytes] = []
+
+    async def send(payload: bytes, **_kwargs: object) -> None:
+        sent.append(payload)
+        pressed.set()
+        if release_fails and len(sent) == 2:
+            raise ConnectionError("Release failed")
+
+    controller.async_send_payload = send
+    hold = asyncio.create_task(controller.hold_control("legs_up", 60_000))
+    try:
+        async with asyncio.timeout(2):
+            await pressed.wait()
+        controller._coordinator.cancel_command.set()
+        # A timeout here must not cancel the hold itself.
+        await asyncio.wait({hold}, timeout=1)
+        assert hold.cancelled()
+        assert sent == [bytes.fromhex("0104FF00"), bytes.fromhex("01060000")]
+    finally:
+        hold.cancel()
+        await asyncio.gather(hold, return_exceptions=True)
+
+
 async def test_central_disconnect_invalidates_session_but_retains_event_key_history() -> None:
     pytest.importorskip("cryptography")
     controller, client, runtime, tasks = _controller()

@@ -37,6 +37,7 @@ from ...state_keys import (
 )
 from ..base import BedController
 from ..builder import BuildContext
+from ..cancellation import cancellable
 from ..entity_specs import (
     POSITION_UNIT_PERCENT,
     ControllerMotorHoldSpec,
@@ -2297,27 +2298,16 @@ class ReveriePairlinkController(BedController, PairlinkComfortActions):
             "lumbar_up": (7, 9),
             "lumbar_down": (8, 9),
         }[control]
-        try:
+        async with self.releasing(
+            lambda: self._async_release_to_captured_target(
+                dashboard_payload(stop_command, 0), captured
+            )
+        ):
             await self.async_send_payload(
                 dashboard_payload(start_command, 0xFF),
                 prepared_snapshot=captured,
             )
-            await asyncio.sleep(duration_ms / 1000)
-        except BaseException as operation_error:
-            try:
-                await self._async_release_to_captured_target(
-                    dashboard_payload(stop_command, 0), captured
-                )
-            except BaseException as release_error:
-                raise BaseExceptionGroup(
-                    "Pairlink held command and release both failed",
-                    [operation_error, release_error],
-                ) from operation_error
-            raise
-        else:
-            await self._async_release_to_captured_target(
-                dashboard_payload(stop_command, 0), captured
-            )
+            await cancellable(asyncio.sleep(duration_ms / 1000), self._coordinator.cancel_command)
 
     async def _move(self, command: int, value: int = 0xFF) -> None:
         await self.async_send_payload(dashboard_payload(command, value))

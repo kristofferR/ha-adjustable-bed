@@ -48,6 +48,7 @@ from ...state_keys import (
 )
 from ..base import BedController
 from ..builder import BuildContext
+from ..cancellation import cancellable
 from ..entity_specs import (
     POSITION_UNIT_PERCENT,
     ControllerMotorHoldSpec,
@@ -1169,24 +1170,13 @@ class ReverieNightstandController(BedController, ReverieComfortActions):
             else:
                 await self.move_lumbar_stop()
 
-        try:
+        async with self.releasing(release):
             if stk_side is not None and stk_side != 1:
                 self._active_stk_motion_side = stk_side
                 await self._write_stk_command(0x01 if is_up else 0x03, side=stk_side)
             else:
                 await start()
-            await asyncio.sleep(duration_ms / 1000)
-        except BaseException as operation_error:
-            try:
-                await release()
-            except BaseException as release_error:
-                raise BaseExceptionGroup(
-                    "Reverie Nightstand hold and release both failed",
-                    [operation_error, release_error],
-                ) from operation_error
-            raise
-        else:
-            await release()
+            await cancellable(asyncio.sleep(duration_ms / 1000), self._coordinator.cancel_command)
 
     # Preset methods
     async def preset_flat(self) -> None:

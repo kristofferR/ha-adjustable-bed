@@ -14,7 +14,6 @@ Position notifications are 9-byte packets containing head/foot position and wave
 from __future__ import annotations
 
 import asyncio
-import contextlib
 import logging
 from collections import deque
 from collections.abc import Callable
@@ -30,6 +29,7 @@ from ...execution import ExecutionCapabilities
 from ...state_keys import massage_intensity
 from ..base import BedController
 from ..builder import BuildContext
+from ..cancellation import cancellable
 from ..entity_specs import (
     POSITION_UNIT_DEGREES,
     ControllerMotorHoldSpec,
@@ -836,22 +836,10 @@ class ReverieController(BedController, ReverieComfortActions):
             "legs_up": ReverieCommands.FOOT_UP,
             "legs_down": ReverieCommands.FOOT_DOWN,
         }[control]
-        try:
+        async with self.releasing(self._send_stop):
             await self._move_linear(command)
             # STOP, a replacement or a renewable hold's expiry ends the wait.
-            with contextlib.suppress(TimeoutError):
-                await asyncio.wait_for(self._coordinator.cancel_command.wait(), duration_ms / 1000)
-        except BaseException as operation_error:
-            try:
-                await self._send_stop()
-            except BaseException as release_error:
-                raise BaseExceptionGroup(
-                    "Reverie hold and STOP both failed",
-                    [operation_error, release_error],
-                ) from operation_error
-            raise
-        else:
-            await self._send_stop()
+            await cancellable(asyncio.sleep(duration_ms / 1000), self._coordinator.cancel_command)
 
     # Motor control methods - uses linear commands (ref: Service108.java)
     async def move_head_up(self) -> None:
