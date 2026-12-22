@@ -69,24 +69,43 @@ def test_backup_and_repeated_digits_are_not_finds() -> None:
     assert not finds.models
 
 
-def test_a_dart_text_with_a_changed_trailing_byte_is_not_new() -> None:
-    old = Build(stack="Flutter", texts={"Massage typer", "Lumbar Up"})
-    new = Build(stack="Flutter", texts={"Massage type", "Lumbar Up1", "Lumbar Down"})
-    assert updates.compare(old, new, noise=set()).bed_words == ["Lumbar Down"]
+def packed(*texts: str) -> bytes:
+    """Texts as a 64-bit Dart snapshot stores them: each behind its length."""
+    data = bytes(4)
+    for text in texts:
+        value = len(text) << 1
+        data += bytes([value | 0x80]) if value < 0x80 else bytes([value & 0x7F, value >> 7 | 0x80])
+        data += text.encode("latin-1")
+    return data + b"\x80"
 
 
 def test_reads_a_page_aligned_flutter_library_inside_an_xapk(tmp_path: Path) -> None:
-    library = elf(b"Zero gravity\0_state@123456\0", align=16384)
+    long = "Please open the head or foot massage first, then try again. " * 2
+    texts = ["Zero gravity", "_state@123456", long, "Mode détente\nactif", "Lumbar"]
+    # Bytes that look like a text, but have no length in front.
+    data = packed(*texts, *(f"text number {n}" for n in range(1000))) + b"\x07\x0cQX08-L08\xae\x01"
     apk(tmp_path / "base.apk", {"classes.dex": dex(["hello"])})
-    apk(tmp_path / "config.apk", {"lib/arm64-v8a/libapp.so": library})
+    apk(tmp_path / "config.apk", {"lib/arm64-v8a/libapp.so": elf(data, align=16384)})
     bundle = apk(
         tmp_path / "app.xapk",
         {name: (tmp_path / name).read_bytes() for name in ("base.apk", "config.apk")},
     )
     build = updates.read_build([bundle])
     assert build.stack == "Flutter"
-    assert {"hello", "Zero gravity", "_state"} <= build.texts
     assert not build.unreadable
+    assert {"hello", "Zero gravity", "_state", long, "Mode détente\nactif", "Lumbar"} <= build.texts
+    assert not any("L08" in text for text in build.texts)
+
+
+def test_reads_texts_of_a_32_bit_dart_snapshot() -> None:
+    data = b"\x32\xe5\x05\x00" + struct.pack("<II", 0x43B29814, 24) + b"Zero Gravity" + b"\x72\xe6"
+    assert updates._dart_length(data, 12) == 12
+
+
+def test_an_unknown_dart_layout_is_reported(tmp_path: Path) -> None:
+    library = elf(b"\0Massage on\0" * 2000, align=4096)
+    files = {"classes.dex": dex(["hello"]), "lib/arm64-v8a/libapp.so": library}
+    assert updates.read_build([apk(tmp_path / "base.apk", files)]).unreadable
 
 
 @pytest.mark.parametrize(

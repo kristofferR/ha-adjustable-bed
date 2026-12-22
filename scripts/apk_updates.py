@@ -422,7 +422,10 @@ def read_build(files: Iterable[Path]) -> Build:
     if dart:
         build.stack = "Flutter"
         # Texts do not depend on the processor, so any one library will do.
-        build.texts |= dart_texts(dart[min(dart, key=lambda name: "arm64" not in name)])
+        texts = dart_texts(dart[min(dart, key=lambda name: "arm64" not in name)])
+        build.texts |= texts
+        if len(texts) < 1000:
+            build.unreadable = "unknown Dart text layout"
     if not code and not build.unreadable:
         build.unreadable = "no code found"
     return build
@@ -452,9 +455,40 @@ def dart_texts(library_file: bytes) -> set[str]:
         if kind == 1 and not flags & 4 and length > best[1]:
             best = (offset, length)
     data = library_file[best[0] : sum(best)]
-    found = (text.decode() for text in re.findall(rb"[\x20-\x7e]{4,200}", data))
-    # Private names end in a library number that changes with every build.
-    return {re.sub(r"@\d+.*$", "", text) for text in found}
+    texts = set()
+    for run in re.finditer(rb"[\x20-\x7e]{4,}", data):
+        if length := _dart_length(data, run.start()):
+            text = data[run.start() : run.start() + length].decode("latin-1")
+            # Private names end in a library number that changes with every build.
+            texts.add(re.sub(r"@\d+.*$", "", text, flags=re.S)[:200])
+    return texts
+
+
+# A text of one byte per character: ASCII, line breaks and accented letters.
+_DART_TEXT = re.compile(rb"[\n\r\t\x20-\x7e\xa0-\xff]+")
+
+
+def _dart_length(data: bytes, at: int) -> int:
+    """The stored length of the text at `at`, or 0 for bytes that only look like one."""
+    if at < 4:
+        return 0
+    # 64-bit: seven bits per byte, the last one marked, and the next text follows at once.
+    low = data[at - 1] & 0x7F
+    packed = [low, low << 7 | data[at - 2]] if data[at - 2] < 0x80 else [low]
+    for value in packed if data[at - 1] >= 0x80 else ():
+        end = at + (value >> 1)
+        if (
+            not value & 1  # set for texts of two bytes per character
+            and value >= 8
+            and any(byte >= 0x80 for byte in data[end : end + 2])
+            and _DART_TEXT.fullmatch(data, at, end)
+        ):
+            return value >> 1
+    # 32-bit: a plain number.
+    value = struct.unpack_from("<I", data, at - 4)[0]
+    if not value & 1 and 8 <= value < 1 << 16 and _DART_TEXT.fullmatch(data, at, at + value // 2):
+        return value >> 1
+    return 0
 
 
 def resource_texts(data: bytes) -> set[str]:
@@ -633,7 +667,9 @@ _MODEL = re.compile(r"(?=.*[A-Z])(?=(.*\d){2})[A-Z][A-Z0-9]*([-_ ][A-Z0-9]+){0,2
 _NOT_A_MODEL = re.compile(
     r"(SHA|AES|HMAC|MD\d|UTF|ISO|U?INT|S?FIXED|SINT|ECDSA|ED25|RSA|DSA|[HREP]S\d{3}|A\d{3}|P-\d"
     r"|BASE|HTML|RFC|SDK|ANDROID|API|HTTP|NV\d|YV|HDR|TLS|SSL|X\d{3,5}$|GB\d|ASCII|CP\d|WINDOWS"
-    r"|KOI|EUC|BIG5|MPEG|H26|VP\d|AV1|DES|PKCS|TYPE_|ERROR|STATUS_|CODE_)"
+    r"|KOI|EUC|BIG5|MPEG|H26|VP\d|AV1|DES|PKCS|TYPE_|ERROR|STATUS_|CODE_"
+    r"|LIGHT_SOURCE|MARKER_|EDITION_|METADATA_|HOUR_CYCLE|V0\d\d_|BT\d{3}|WHITE_POINT|WIDTH_|CAM16"
+    r"|XYZ|WIRETYPE|IBM\d|MACHINE_|PATTERN_|FINGERPRINT|RATIO_|ARGB|RGBA|AARCH|ARM\d|X86)"
 )
 # Words that only bed code uses.
 _BED = re.compile(
@@ -676,29 +712,15 @@ def is_code(text: str) -> bool:
     return bool(_UUID.fullmatch(text) or _HEX.fullmatch(text))
 
 
-def is_model(text: str, stack: str) -> bool:
-    # A Dart snapshot is full of random short runs that look like a model.
-    shortest = 5 if stack == "Flutter" else 4
-    return bool(
-        shortest <= len(text) <= 16 and _MODEL.fullmatch(text) and not _NOT_A_MODEL.match(text)
-    )
-
-
-def new_texts(old: Build, new: Build) -> set[str]:
-    texts = new.texts - old.texts
-    if new.stack == "Flutter":
-        # The byte after a Dart string can look like one more letter of it.
-        clipped = {text[:-1] for text in old.texts}
-        texts = {t for t in texts if t not in clipped and t[:-1] not in old.texts}
-        texts = {t for t in texts if re.fullmatch(r"[\w .,:/'&()+-]+", t)}
-    return texts
+def is_model(text: str) -> bool:
+    return bool(4 <= len(text) <= 16 and _MODEL.fullmatch(text) and not _NOT_A_MODEL.match(text))
 
 
 def compare(old: Build, new: Build, noise: set[str]) -> Finds:
     """List what is new. `noise` holds what unrelated apps also contain."""
-    texts = new_texts(old, new)
+    texts = new.texts - old.texts
     codes = {text for text in texts if is_code(text)}
-    models = {text for text in texts - codes if is_model(text, new.stack)}
+    models = {text for text in texts - codes if is_model(text)}
     words = {t for t in texts - codes - models if 4 < len(t) < 80 and not _JUNK.search(t)}
     bed = {text for text in words if _BED.search(text)}
     other = {t for t in words - bed if _MAYBE_BED.search(t) and t not in noise}
