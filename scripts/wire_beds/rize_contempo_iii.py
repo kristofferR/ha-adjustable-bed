@@ -2,7 +2,8 @@
 
 Rize Contempo III 3.1 (9), corrected E-GATT/E-LIFT/E-MASSAGE/E-SPEECH;
 Rize Clarity II 2.2 (7), E06–E13; Jerome's C3 1.8 (7), E06–E14;
-Power Bob Ultra 1.1 (5), P1-01–P1-33. Each app has its own command table.
+Power Bob Ultra 1.1 (5), P1-01–P1-33; iFit Transformer 1.0 (4), E1–E12.
+Each app has its own command table.
 The fixture's GATT properties and renewed lease times are synthetic. The
 200 ms stream tracks refresh requests only. Receiver travel, watchdog
 duration, preset contents and accessory feedback are unknown.
@@ -23,6 +24,7 @@ _MASSAGE_OFF = bytes.fromhex("306f")
 
 _HEAD_FEET = bytes.fromhex("00 01 02 03")
 _WITH_LUMBAR = _HEAD_FEET + bytes.fromhex("06 07")
+_WITH_LEGS = _HEAD_FEET + bytes.fromhex("04 05")
 _RECALLS = bytes.fromhex("10 13 16 17")
 _SAVES = bytes.fromhex("23 27")
 _ACCESSORIES = bytes.fromhex("52 53 54 6f 70 74")
@@ -62,6 +64,13 @@ _CATALOGS = {
         b"\x60\x61\x62\x63",
         b"\x66\x67\x68\x69",
         b"\x51\x73",
+    ),
+    "ifit_transformer": _Catalog(
+        _WITH_LEGS,
+        0x30,
+        b"\x60\x61\x62\x63",
+        b"\x66\x67\x68\x69",
+        b"\x14\x18\x19\x28\x73",
     ),
 }
 BED_TYPES = tuple(_CATALOGS)

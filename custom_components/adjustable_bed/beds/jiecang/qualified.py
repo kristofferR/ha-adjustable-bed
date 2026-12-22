@@ -166,6 +166,7 @@ class QualifiedJiecangController[SessionT: _Session](JiecangProfileController):
     layout_error: str
     readiness_error: str
     name_notify_ms = MOTION_NAME_NOTIFY_MS
+    startup_timeout = _STARTUP_TIMEOUT
     use_android_write_type = False
 
     def __init__(
@@ -235,7 +236,9 @@ class QualifiedJiecangController[SessionT: _Session](JiecangProfileController):
             session.subscribed = True
 
     def _receive_report(self, session: SessionT, payload: bytes) -> None:
-        report = codec.parse_notification(payload, massage_levels=self.profile.massage_levels)
+        report = codec.parse_notification(
+            payload, massage_levels=self.profile.massage_levels, wake_codes=self.profile.wake_codes,
+        )
         if report is not None:
             if report.reapply_layout:
                 session.layout_seen.set()
@@ -272,7 +275,7 @@ class QualifiedJiecangController[SessionT: _Session](JiecangProfileController):
         # The shared 8812 endpoint never produces the app's startup event.
         bootstrap = self.profile.bootstrap if session.receiver.name is not None else ()
         try:
-            async with asyncio.timeout(_STARTUP_TIMEOUT):
+            async with asyncio.timeout(self.startup_timeout):
                 for offset, command in bootstrap:
                     if await self._pause(offset - (loop.time() - start) * 1000, cancel):
                         raise BedNotConnectedError(self.readiness_error)
@@ -657,7 +660,7 @@ class QualifiedJiecangController[SessionT: _Session](JiecangProfileController):
 
     @property
     def memory_slots_programmed_by_presets(self) -> frozenset[int]:
-        return frozenset({1, 2})
+        return frozenset(range(1, self.profile.memory_slots + 1))
 
     def controller_button_available(self, key: str) -> bool:
         return self._layout_verified
@@ -678,4 +681,4 @@ class QualifiedJiecangController[SessionT: _Session](JiecangProfileController):
                 card=memory_card(slot, save=True),
             )
 
-        return (save(1), save(2)) if self._layout_verified else ()
+        return tuple(save(slot) for slot in range(1, self.memory_slot_count + 1))

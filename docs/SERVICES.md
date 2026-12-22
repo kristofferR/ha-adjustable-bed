@@ -160,7 +160,7 @@ For named raise/lower/stop voice commands and Apple Home controls, see
 | [`ergosportive_settings`](#ergosportive) | ErgoSportive bed settings | Sets the Flat timer, sleep data storage, anti-snore settings or calibration. |
 | [`mlily_remote`](#mlily_remote) | MLILY Remote: settings | Sets the countdown alarm of an MLILY MS600 remote, or runs the anti-snore movement of an MS300-SH remote on the left side. Set the clock with Set bed clock. |
 | [`rize_program_preset`](#rize_program_preset) | Rize: set default preset | Store the current position as a default preset on one physical Rize bed. Select one side of a combined bed and explicitly confirm. |
-| [`serta_wake_up`](#serta_wake_up) | Serta Motion Signature wake-up | Run selected massage and lift steps, optionally flattening the bed and stopping massage afterwards. |
+| [`serta_wake_up`](#serta_wake_up) | Serta Motion Signature and America's Sleep Specialists wake-up | Run selected massage and lift steps, optionally flattening the bed and stopping massage afterwards. |
 | [`smartlife_command`](#kingkoil-smartlife) | KingKoil Smartlife, iOBED Remote, Adaptive Sleep, Auto Pilot | Read sleep history, manage alarms, schedule a self-check or run a relaxation step. |
 | [`sleep_number_command`](#sleep_number_command) | Sleep Number: run control | Runs a Sleep Number control or reading. Readings return their results. See the actions guide for each command's options. |
 | [`sleep_assist_pro_timed_flat`](#sleep-assist-pro) | Schedule flat position | Lower a Sleep Assist Pro P3 bed after a delay or cancel its existing timer. |
@@ -249,7 +249,7 @@ Other beds can store the memory in the bed itself.
 
 `goto_preset` accepts an optional `duration`, 0.1 to 60 seconds, on beds that
 recall a memory by holding its button, such as Bedgear, Caresse (Limoss), FSM Relax, stawett Remote, Limoss
-Remote, M Line, MoodBase, MotoMotion, Nerum, Octo, Paramount, Sealy and Symphony Sleep.
+Remote, M Line, MoodBase, MotoMotion, Nerum, Octo, Paramount, PM Control, Sealy and Symphony Sleep.
 Other beds refuse it before any bed moves. Leave it unset to use the bed's own
 recall.
 
@@ -493,7 +493,7 @@ entities, including the light colors, are separate.
 | [Svane Remote](beds/svane.md) | `head_up`, `head_down`, `feet_up`, `feet_down`, the four `head_*_feet_*` combinations, `light_adjust` | See [Svane Remote held controls](#svane-remote-held-controls) |
 | [Limoss Remote](beds/limoss.md#limoss-remote) | The controls of the remote's layout | |
 | [Relax Motion](beds/relax-motion.md) | The motors your model has: `back_up/down`, `legs_up/down`, `lumbar_up/down` or `all_motors_up/down` | |
-| [stawett Remote](beds/limoss.md#stawett-remote) | The [held controls](beds/limoss.md#stawett-remote-controls) on your bed or chair layout | Release ends the active key. Memory recall has its own release. |
+| [stawett Remote](beds/limoss.md#stawett-remote) and [PM Control](beds/limoss.md#pm-control) | The [held controls](beds/limoss.md#stawett-remote-controls) on your bed or chair layout | Release ends the active key. Memory recall has its own release. |
 | [FSM Relax](beds/limoss.md#fsm-relax) | `command_` plus an opcode from your configuration's row in the [FSM Relax key tables](beds/limoss.md#fsm-relax-key-tables), such as `command_12` | The bed does not confirm that it moved |
 | [TiMOTION AHF](beds/timotion-ahf.md) | `control_1_up`/`control_1_down` through `control_5_up`/`control_5_down`, `night`, `light`, `chair` | |
 
@@ -729,6 +729,7 @@ data:
 | [AI MATTRESS](beds/stareep.md#ai-mattress) | None | On alarm models, choose a `slot` from 1 to 3 and a `mattress_side` (default left). Wait for that side’s list before editing. Optional `weekdays`. |
 | [TSC SensAI Mattress](beds/stareep.md#tsc-sensai-mattress) | None | On alarm models, choose `slot` 1 to 3 and `mattress_side` (default left). Optional `weekdays`. Wait for the alarm list before editing. The other slots stay unchanged. |
 | Ultramatic Smart Bed | `massage`, `zero_g`, `memory_1` (required to turn on) | `weekdays` or once. Left, Right and Both set the A, B and AB alarms; a standalone bed uses its configured side. Turning off without a time keeps the reported alarm's other fields; refresh the alarm first |
+| [Vitapur RisePro](beds/jiecang.md#vitapur-risepro) | `flat`, `zero_g`, `anti_snore`, `yoga`, `sleep`, `wake_up`, `memory_1`, `memory_2` | `weekdays` or once. Massage levels 0–3 when fitted; on left and right layouts head is the right side and foot the left. |
 | Yamada | By app version | `slot` 1–2, `weekdays`. Refresh the bed's alarms first |
 | Casper Base, classic Richmat apps, Galaxy Bed Control, GM Control, Good Vibe Sleep, HJBed, Hush Base, Majestic Home, MLILY, MLILY Remote, OKIN SleepEase, Okimiki, Power Bob Base, Richmat app (`richmat_app` bed type), Snore Monitor, SonicSleep | Use the bed's own action | See [Casper Base](#casper_base), [classic Richmat apps](#richmat_classic), [Galaxy](#galaxy), [GM Control](#gmmotor), [Good Vibe Sleep](#good-vibe-sleep), [HJBed](#hjbed), [Hush Base](#hush_base), [Majestic Home](#majestichome), [MLILY](#mlily), [MLILY Remote](#mlily-remote), [OKIN SleepEase](#doublesleep_configure), [Okimiki](#okimiki), [Power Bob Base](#bobpowerbase), [Richmat app](#richmat_app), [`onlysnore_set_alarm`](#onlysnore_set_alarm) and [SonicSleep](#sonicsleep) |
 
@@ -2233,7 +2234,9 @@ data:
 [Avanti Motion](beds/jiecang.md#avanti-motion) supports the immediate wake
 actions below. For its stored alarm, use [set_alarm](#set_alarm). On a split
 Livlt, the stored alarm’s head level controls the right side and its foot
-level controls the left side.
+level controls the left side. The same goes for [Vitapur
+RisePro](beds/jiecang.md#vitapur-risepro) beds with left and right massage, which
+have a stored alarm but no immediate wake actions.
 
 <a id="jiecang_stop_wake"></a>
 **`jiecang_stop_wake`**: Stop active wake massage without disabling the stored weekly clock alarm.
@@ -3499,10 +3502,11 @@ received acknowledgement. See [Ronco Motion](beds/richmat.md#ronco-motion).
 ## Serta Motion Signature
 
 <a id="serta_wake_up"></a>
-**`serta_wake_up`** runs a wake-up sequence now. Use a Home Assistant
-automation to choose the start time. Target one bed by `device_id` and optionally
-choose `side`. To run on both King receivers together, use a combined bed
-that can keep both connections open.
+**`serta_wake_up`** runs a wake-up sequence now, on a Serta Motion Signature
+or America's Sleep Specialists bed. Use a Home Assistant automation to choose
+the start time. Target one bed by `device_id` and optionally choose `side`. To
+run on both King receivers together, use a combined bed that can keep both
+connections open.
 
 | Optional field | What it does |
 |---|---|

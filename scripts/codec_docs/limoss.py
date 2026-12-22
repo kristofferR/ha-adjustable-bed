@@ -33,7 +33,7 @@ def bed_types() -> dict[str, tuple[str, ...]]:
 
 _LIMOSS_NAMES = {
     "legacy": "Legacy route", "limoss_remote": "Limoss Remote", "fsm_relax": "FSM Relax",
-    "caresse_limoss": "Caresse", "stawett_remote": "stawett Remote",
+    "caresse_limoss": "Caresse", "stawett_remote": "stawett Remote and PM Control",
 }
 _LIMOSS_COUNTERS = {
     "controller": "per controller; repeats resend one frame",
@@ -153,12 +153,13 @@ def render_limoss_profiles() -> str:
         "features is 0 none, 1 light, 2 massage, 3 both.",
         layouts(limoss_profiles.FSM_RELAX),
         "### Caresse key tables",
-        "Caresse and stawett Remote use the same key tables. The last number on bed "
+        "Caresse, stawett Remote and PM Control use the same key tables. The last number on bed "
         "rows selects neither accessory (0), light (1), massage (2) or both (3).",
         layouts(limoss_profiles.CARESSE),
         "### stawett Remote controls",
         "Use the keys below with `hold_control`. On two-key beds, the bed up and "
-        "down keys replace the back keys. Accessory keys keep their usual names.",
+        "down keys replace the back keys. Accessory keys keep their usual names. The "
+        "apps share the bed keys, but some chair keys move different parts.",
         _table(
             ("Layout", "Opcode", "Button", "Held control"),
             (
@@ -166,7 +167,8 @@ def render_limoss_profiles() -> str:
                 for layout, controls in (
                     ("Bed", limoss_profiles.STAWETT_CONTROLS),
                     ("Two-key bed", limoss_profiles.STAWETT_TWO_KEY_BED),
-                    ("Chair", limoss_profiles.STAWETT_CHAIR_CONTROLS),
+                    ("Chair (stawett Remote)", limoss_profiles.STAWETT_CHAIR_CONTROLS),
+                    ("Chair (PM Control)", limoss_profiles.PM_CONTROL_CHAIR_CONTROLS),
                 )
                 for opcode, (key, label) in controls.items()
             ),

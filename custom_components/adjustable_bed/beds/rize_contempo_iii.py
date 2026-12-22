@@ -29,10 +29,11 @@ from ..const import (
     BED_TYPE_RIZE_CONTEMPO_III,
     IFLEX_RECEIVER_KEYS,
 )
-from ..controller_state import StateUpdate
+from ..controller_state import AnyStateKey, StateUpdate
 from ..errors import BedNotConnectedError, invalid
 from ..execution import HOLD_CEILING_MS
 from ..profiles import rize_contempo_iii as profile
+from ..profiles.ifit_transformer import IFIT_TRANSFORMER
 from ..profiles.jerome_c3 import JEROME_C3
 from ..profiles.okin_5a import Action, Okin5AProfile
 from ..profiles.power_bob_ultra import POWER_BOB_ULTRA
@@ -71,6 +72,8 @@ if TYPE_CHECKING:
 
 _RELEASE_KEY: Final = "release_held_control"
 _CARD_LONG_PRESS_MS: Final = 500
+# Every section an app in this family moves. Each profile's frames say which it has.
+_AXES: Final = ("head", "feet", "legs", "lumbar")
 
 
 def matches_iflex_name(raw: bytes) -> bool:
@@ -440,7 +443,7 @@ class _IFlexController(Okin5ASessionController):
                     press_is_native=True,
                 ),
             )
-            for axis in profile.MOTORS
+            for axis in _AXES
             if f"{axis}_up" in self._hold_controls
         )
 
@@ -468,10 +471,10 @@ class _IFlexController(Okin5ASessionController):
                 translation_placeholders={"action": "Turn off under-bed light"},
                 card=CARD_LIGHTING,
             ))
-        for action in profile.MAX_ACTIONS:
+        for axis, direction in ((axis, way) for axis in _AXES for way in ("up", "down")):
+            action = cast(Action, f"{axis}_{direction}_max")
             if action not in self.profile.frames:
                 continue
-            axis, direction, _ = action.split("_")
             part = "Foot" if axis == "feet" else (
                 self._back_axis if axis == "head" else axis
             ).capitalize()
@@ -539,9 +542,11 @@ class RizeClarityIIController(_IFlexController):
         super().__init__(coordinator, RIZE_CLARITY_II)
 
 
-class PowerBobUltraController(_IFlexController):
-    """Power Bob Ultra's two-zone massage and discrete under-bed lighting."""
+class _ZoneIFlexController(_IFlexController):
+    """Two massage zones and a light with its own on and off, but no lumbar section."""
 
+    # What Home Assistant remembers sending, forgotten when the link drops.
+    _assumed_state: tuple[AnyStateKey, ...] = (UNDER_BED_LIGHTS_ON,)
     _massage_holds = (
         ("massage_head_up_held", "Hold to increase head massage intensity"),
         ("massage_head_down_held", "Hold to decrease head massage intensity"),
@@ -552,6 +557,110 @@ class PowerBobUltraController(_IFlexController):
     move_lumbar_up = BedController.move_lumbar_up
     move_lumbar_down = BedController.move_lumbar_down
     move_lumbar_stop = BedController.move_lumbar_stop
+
+    @property
+    def light_state_is_assumed(self) -> bool:
+        return True
+
+    def on_disconnect(self) -> None:
+        was_active = self._active
+        super().on_disconnect()
+        # Intentional teardown already deactivates the owning session.
+        if was_active:
+            self.forward_controller_state_updates(
+                *(StateUpdate(key, None) for key in self._assumed_state)
+            )
+
+    async def _send_accessory(self, action: Action, update: StateUpdate) -> None:
+        link = self._live()
+        with self.sent_state(
+            update, is_current=lambda: self._link is link and self._active and link.is_current()
+        ):
+            await self._send(action)
+
+    async def lights_on(self) -> None:
+        await self._send_accessory("light_on", UNDER_BED_LIGHTS_ON(True))
+
+    async def lights_off(self) -> None:
+        await self._send_accessory("light_off", UNDER_BED_LIGHTS_ON(False))
+
+    async def massage_head_up(self) -> None:
+        await self._send("massage_head_up")
+
+    async def massage_head_down(self) -> None:
+        await self._send("massage_head_down")
+
+    async def massage_foot_up(self) -> None:
+        await self._send("massage_foot_up")
+
+    async def massage_foot_down(self) -> None:
+        await self._send("massage_foot_down")
+
+    def _paired_accessories(self) -> tuple[ControllerButtonSpec, ...]:
+        """On and off for both sides of a pair, as one command.
+
+        The paired parent admits both links together. A pair of separate entity
+        calls could deliver to one receiver before the other qualifies.
+        """
+        return tuple(
+            ControllerButtonSpec(
+                f"{self.profile.key}_{action}", label, press,
+                translation_key=translation_key,
+                translation_placeholders={"action": label},
+                card=card, combined_only=True,
+                cancel_movement=card == CARD_MASSAGE,
+            )
+            for action, label, translation_key, card, press in _PAIRED_ACCESSORIES
+            if action in self.profile.frames
+            # A standard button already offers this to both sides.
+            and not (action == "massage_off" and self.supports_massage_off_control)
+        )
+
+
+_EXTRA_PRESETS: Final[tuple[tuple[Action, str], ...]] = (
+    ("inverse", "Inverse"), ("stretch", "Stretch"),
+)
+
+
+class IfitTransformerController(_ZoneIFlexController):
+    """iFit Transformer's separate leg section, extra presets and light toggle."""
+
+    def __init__(self, coordinator: AdjustableBedCoordinator) -> None:
+        super().__init__(coordinator, IFIT_TRANSFORMER)
+
+    @property
+    def exposes_light_toggle_beside_light(self) -> bool:
+        return True
+
+    async def lights_toggle(self) -> None:
+        known = self._coordinator.controller_state.get(UNDER_BED_LIGHTS_ON)
+        after = not known if isinstance(known, bool) else None
+        await self._send_accessory("light_toggle", UNDER_BED_LIGHTS_ON(after))
+
+    # The parent moves the foot section for legs, which this bed has apart.
+    async def move_legs_up(self) -> None:
+        await self._move("legs_up")
+
+    async def move_legs_down(self) -> None:
+        await self._move("legs_down")
+
+    @property
+    def controller_button_specs(self) -> tuple[ControllerButtonSpec, ...]:
+        presets: list[ControllerButtonSpec] = []
+        for action, label in _EXTRA_PRESETS:
+            spec = catalog_button(
+                f"{self.profile.key}_{action}", label, _press(action),
+                kind=Kind.PRESET, invalidates_position=True, scheduler_resource="*",
+            )
+            assert spec is not None
+            presets.append(spec)
+        return (*super().controller_button_specs, *presets, *self._paired_accessories())
+
+
+class PowerBobUltraController(_ZoneIFlexController):
+    """Power Bob Ultra's qualified scanner route, massage switch and light color."""
+
+    _assumed_state = (UNDER_BED_LIGHTS_ON, MASSAGE_ACTIVE)
 
     def __init__(self, coordinator: AdjustableBedCoordinator) -> None:
         super().__init__(coordinator, POWER_BOB_ULTRA)
@@ -586,49 +695,11 @@ class PowerBobUltraController(_IFlexController):
     def supports_massage_off_control(self) -> bool:
         return False  # The massage switch sends the separate on and off frames.
 
-    @property
-    def light_state_is_assumed(self) -> bool:
-        return True
-
-    def on_disconnect(self) -> None:
-        was_active = self._active
-        super().on_disconnect()
-        # Intentional teardown already deactivates the owning session.
-        if was_active:
-            self.forward_controller_state_updates(
-                UNDER_BED_LIGHTS_ON(None), StateUpdate(MASSAGE_ACTIVE, None)
-            )
-
-    async def _send_accessory(self, action: Action, update: StateUpdate) -> None:
-        link = self._live()
-        with self.sent_state(
-            update, is_current=lambda: self._link is link and self._active and link.is_current()
-        ):
-            await self._send(action)
-
-    async def lights_on(self) -> None:
-        await self._send_accessory("light_on", UNDER_BED_LIGHTS_ON(True))
-
-    async def lights_off(self) -> None:
-        await self._send_accessory("light_off", UNDER_BED_LIGHTS_ON(False))
-
     async def massage_on(self) -> None:
         await self._send_accessory("massage_on", MASSAGE_ACTIVE(True))
 
     async def massage_off(self) -> None:
         await self._send_accessory("massage_off", MASSAGE_ACTIVE(False))
-
-    async def massage_head_up(self) -> None:
-        await self._send("massage_head_up")
-
-    async def massage_head_down(self) -> None:
-        await self._send("massage_head_down")
-
-    async def massage_foot_up(self) -> None:
-        await self._send("massage_foot_up")
-
-    async def massage_foot_down(self) -> None:
-        await self._send("massage_foot_down")
 
     @property
     def controller_switch_specs(self) -> tuple[ControllerSwitchSpec, ...]:
@@ -651,18 +722,7 @@ class PowerBobUltraController(_IFlexController):
                 card=CardPlacement(CardSection.LIGHTING, CardRole.CYCLE),
                 cancel_movement=False,
             ),
-            # The paired parent admits both links together. A pair of separate
-            # entity calls could deliver to one receiver before the other qualifies.
-            *(
-                ControllerButtonSpec(
-                    f"{self.profile.key}_{action}", label, press,
-                    translation_key=translation_key,
-                    translation_placeholders={"action": label},
-                    card=card, combined_only=True,
-                    cancel_movement=card == CARD_MASSAGE,
-                )
-                for action, label, translation_key, card, press in _PAIRED_ACCESSORIES
-            ),
+            *self._paired_accessories(),
         )
 
 
@@ -704,6 +764,11 @@ async def build_clarity_ii_controller(ctx: BuildContext) -> RizeClarityIIControl
 async def build_jerome_c3_controller(ctx: BuildContext) -> _IFlexController:
     require_address_confirmation(ctx, JEROME_C3.key)
     return _IFlexController(ctx.coordinator, JEROME_C3)
+
+
+async def build_ifit_transformer_controller(ctx: BuildContext) -> IfitTransformerController:
+    require_address_confirmation(ctx, IFIT_TRANSFORMER.key)
+    return IfitTransformerController(ctx.coordinator)
 
 
 async def build_power_bob_ultra_controller(ctx: BuildContext) -> PowerBobUltraController:

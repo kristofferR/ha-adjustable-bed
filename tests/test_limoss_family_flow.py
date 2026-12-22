@@ -75,7 +75,7 @@ def choices(result) -> list[str]:
 def test_one_row_names_the_apps_and_the_generic_controls():
     rows = {option["value"]: option["label"] for option in get_bed_type_options()}
     label = rows[const.BED_TYPE_LIMOSS]
-    for name in ("Limoss Remote", "FSM Relax", "Caresse", "stawett Remote", "Stawett"):
+    for name in ("Limoss Remote", "FSM Relax", "Caresse", "stawett Remote", "PM Control", "Stawett"):
         assert name in label
     assert not {const.BED_TYPE_LIMOSS_REMOTE, const.BED_TYPE_FSM_RELAX, const.BED_TYPE_CARESSE_LIMOSS, const.BED_TYPE_STAWETT_REMOTE} & set(rows)
 

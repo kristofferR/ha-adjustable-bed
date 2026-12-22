@@ -1,6 +1,8 @@
-"""MOTECK TBA5, com.moteck.TBA5MTK 1.0.2, repaired A72 P1 and recheck.
+"""MOTECK TBA5, com.moteck.TBA5MTK 1.0.2, repaired A72 P1 and recheck, and
+SIGMA BK, com.moteck.TBA5SB 1.0.1, A321 P1 and recheck.
 
-M01-M06 and H01/N01 supply the live arrows and adapter exchange. The
+M01-M06 and H01/N01 supply the live arrows and adapter exchange. A321
+V01-V13 repeat them, and its buttons unlock only after the exchange. The
 corrected rename matcher is unused. A150-A154 independently show the same
 UART roles, challenge and checksum. Only the adapters require the reply
 before motion in these HA sessions. Properties, identity, exact delivery

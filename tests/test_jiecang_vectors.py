@@ -108,3 +108,67 @@ def test_avanti_motion_vectors():
         else:
             assert args
             assert codec.frame(args[0], bytes(args[1:])) == expected
+
+
+def test_vitapur_risepro_vectors():
+    """The profile sends every frozen frame except the app's hidden combined button."""
+    from datetime import datetime
+
+    from tests.jiecang_vectors import VITAPUR_VECTORS as V
+
+    profile = profiles.VITAPUR
+    presets = {
+        profiles.preset_command(layout, preset).hex()
+        for layout in profile.layouts for preset in ("flat", "zero_g", "anti_snore", "yoga")
+    }
+    fixed = _census(profile) | presets | {
+        frame.hex() for frame in (
+            codec.SHORT_RELEASE, profiles.NEOMOTION_LIGHT_FALLBACK,
+            profiles.VITAPUR_SLEEP, profiles.VITAPUR_WAKE_UP,
+        )
+    }
+    fixed.discard(codec.light_toggle().hex())  # The census toggle is another app's.
+    computed = {
+        "LIGHT-1": codec.rgb(255, 255, 255, 100, 0, True),
+        "LIGHT-2": codec.rgb(255, 0, 0, 50, 600, True),
+        "LIGHT-3": codec.rgb(0, 0, 255, 0, 1800, False),
+        "TIME-1": codec.clock(datetime(2026, 12, 22, 21, 5, 9)),
+        "ALARM-1": codec.alarm_for_code(True, (False,) * 7, 7, 0, profile.wake_codes["zero_g"], 1, 1),
+        "ALARM-2": codec.alarm_for_code(
+            False, (True,) * 5 + (False,) * 2, 6, 30, profile.wake_codes["wake_up"], 0, 3,
+        ),
+        "ALARM-3": codec.alarm_for_code(True, (True,) * 7, 23, 59, profile.wake_codes["memory_1"], 3, 0),
+        "NAME-1": codec.g3_name(b"Bed1"),
+        "NAME-2": codec.g3_name(b"ABCDEFGHIJKLMNOP"),
+        "NAME-3": b"Bed1",
+    }
+    for key, frame in computed.items():
+        assert frame.hex() == V[key], key
+    hidden = {V["OLD-05"], V["OLD-06"]}
+    assert fixed == {frame for key, frame in V.items() if key not in computed} - hidden
+
+
+def test_smart_bed_lea_vectors():
+    """The profile sends every live frame of the app and none of its dead ones."""
+    from tests.jiecang_vectors import LEA_DEAD_FRAMES, LEA_VECTORS
+
+    profile = profiles.SMART_BED_LEA
+    frames = {
+        frame.hex() for frame in (
+            profiles.LEA_TOUCH_UP, profiles.LEA_LIGHT_TOGGLE, profiles.LEA_MASSAGE_TIMER,
+            codec.massage_start(), codec.massage_stop(), codec.massage_mode(),
+            *(frame for _, frame in profile.bootstrap + profiles.LEA_MASSAGE_PAGE),
+        )
+    }
+    for up in (True, False):
+        frames |= {profiles.motion_command(profile, "standard_2", axis, up).hex() for axis in ("back", "both", "legs")}
+    frames |= {profiles.preset_command("standard_2", preset).hex() for preset in ("flat", "zero_g", "anti_snore")}
+    frames |= {
+        profiles.memory_command(profile, slot, save=save).hex() for slot in (1, 2, 3) for save in (True, False)
+    }
+    frames |= {
+        profiles.massage_command(profile, "standard_2", zone, level).hex()
+        for zone in ("back", "legs") for level in range(8)
+    }
+    assert frames == set(LEA_VECTORS.values())
+    assert not frames & LEA_DEAD_FRAMES

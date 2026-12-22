@@ -59,6 +59,12 @@
  "binary_sensor:adjustamattress_demonstration": {
   "card_section": "utility"
  },
+ "binary_sensor:ahb_mybed_left_adjusting": {
+  "card_section": "firmness"
+ },
+ "binary_sensor:ahb_mybed_right_adjusting": {
+  "card_section": "firmness"
+ },
  "binary_sensor:amada_alarm_enabled": {
   "card_section": "hidden"
  },
@@ -2427,6 +2433,12 @@
  },
  "button:lattoflex_undo_position": {
   "card_section": "presets"
+ },
+ "button:lea_massage_start": {
+  "card_section": "massage"
+ },
+ "button:lea_massage_timer": {
+  "card_section": "massage"
  },
  "button:left_head_down": {
   "card_section": "motors",
@@ -4908,6 +4920,18 @@
  "button:vindo_preset_work": {
   "card_section": "presets"
  },
+ "button:vitapur_automatic_light": {
+  "card_section": "lighting"
+ },
+ "button:vitapur_refresh": {
+  "card_section": "hidden"
+ },
+ "button:vitapur_sleep": {
+  "card_section": "presets"
+ },
+ "button:vitapur_wake_up": {
+  "card_section": "presets"
+ },
  "button:vmatbasic_floor_hold": {
   "card_section": "lighting",
   "card_role": "toggle"
@@ -5929,6 +5953,12 @@
  },
  "number:agingplace_motion_minutes": {
   "card_section": "lighting"
+ },
+ "number:ahb_mybed_left_firmness": {
+  "card_section": "firmness"
+ },
+ "number:ahb_mybed_right_firmness": {
+  "card_section": "firmness"
  },
  "number:ai_bed_heat": {
   "card_section": "climate"
@@ -7808,6 +7838,21 @@
  "sensor:agingplace_version": {
   "card_section": "hidden"
  },
+ "sensor:ahb_mybed_body_massage_level": {
+  "card_section": "massage"
+ },
+ "sensor:ahb_mybed_left_firmness_level": {
+  "card_section": "firmness"
+ },
+ "sensor:ahb_mybed_left_pressure": {
+  "card_section": "firmness"
+ },
+ "sensor:ahb_mybed_right_firmness_level": {
+  "card_section": "firmness"
+ },
+ "sensor:ahb_mybed_right_pressure": {
+  "card_section": "firmness"
+ },
  "sensor:aireloom_adapt_pressure_1": {
   "card_section": "hidden"
  },
@@ -8632,6 +8677,15 @@
   "card_section": "hidden"
  },
  "sensor:langjue_alarm_time": {
+  "card_section": "hidden"
+ },
+ "sensor:lea_back_step": {
+  "card_section": "hidden"
+ },
+ "sensor:lea_legs_step": {
+  "card_section": "hidden"
+ },
+ "sensor:lea_massage_timer": {
   "card_section": "hidden"
  },
  "sensor:leggett_led_mask": {
@@ -9907,6 +9961,9 @@
   "card_section": "hidden"
  },
  "sensor:vibrasonic_firmware_version": {
+  "card_section": "hidden"
+ },
+ "sensor:vitapur_alarm_time": {
   "card_section": "hidden"
  },
  "sensor:vivasleep_alarm_strength": {

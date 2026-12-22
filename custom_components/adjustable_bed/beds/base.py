@@ -326,6 +326,14 @@ class BedController(GattWriter):
         raise NotImplementedError("This controller does not compose concurrent motors")
 
     @property
+    def stream_press_ms(self) -> int | None:
+        """How long a cover press moves its motor as a stream member.
+
+        ``None`` runs the press as its own serial command, behind any other motor.
+        """
+        return None
+
+    @property
     def stream_deadline(self) -> float | None:
         """Absolute expiry when the profile limits the whole merged stream."""
         return None

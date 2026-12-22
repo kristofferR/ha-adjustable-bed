@@ -17,6 +17,7 @@ remain opaque. A settings report does not imply an acknowledgment.
 from __future__ import annotations
 
 import re
+from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import datetime
 
@@ -33,6 +34,8 @@ BED_TYPES = (
     "neomotion",
     "progressive_sleep",
     "dreamotion_smart",
+    "vitapur_risepro",
+    "smart_bed_lea",
 )
 
 
@@ -616,6 +619,8 @@ def _alarm_call(app: str) -> Description:
         "avanti_motion": ([0, 2, 6], "zero_g", 1, 3),
         "avanti_plain": ([0, 2, 6], "zero_g", 0, 0),
         "neomotion": ([0, 2, 6], "zero_g", 1, 3),
+        "vitapur_risepro": ([0, 2, 6], "wake_up", 1, 3),
+        "vitapur_plain": ([0, 2, 6], "sleep", 0, 0),
     }[app]
     return method(
         "configure_alarm",
@@ -818,9 +823,269 @@ def _avanti_recipe(route: Route) -> Recipe | None:
     )
 
 
+# Vitapur RisePro 1.0.1: up and down opcodes per layout the owner can pick.
+_VITAPUR = {
+    "standard_2": "01 02 03 04",
+    "standard_3_neck": "01 02 03 04 19 1a",
+    "standard_3_lumbar": "01 02 03 04 1b 1c",
+    "standard_3_hi_low": "01 02 03 04 19 1a",
+    "standard_3_split_upper": "01 02 03 04 20 21 23 24",
+    "standard_4_legacy": "01 02 03 04 19 1a 1b 1c",
+    "standard_4_bilateral": "01 02 03 04 20 21 23 24 2a 2b 2c 2d",
+}
+
+
+class Vitapur(Receiver):
+    """No positions. Opcode 0F opens the controls; reply timing is synthetic."""
+
+    def __init__(self, link: Link, layout: str, *, light: bool, massage: bool, options: Mapping[str, object]) -> None:
+        self.divided = layout == "standard_4_bilateral"
+        self.payload = b"\0\0" if self.divided else b"\x01"
+        super().__init__(link, bytes.fromhex(_VITAPUR[layout]), self.payload, (SHORT, LONG))
+        self.startup = () if link == G2 else tuple(q for q in _PHONE for _ in range(2))
+        self.light, self.massage = light, massage
+        self.second = 0x22 if self.divided or layout == "standard_3_split_upper" else 0x14
+        # 07 passes the app's light test and 06 fails it. Both carry the Yoga bit.
+        self.features = 0x07 if options.get("light_test", True) else 0x06
+        self.reports_automatic = light and not self.divided and options.get("automatic_report", True)
+        self.alarm = bytes.fromhex("010082061e030003")
+        self.rgb = bytes.fromhex("33221164012c01")
+        self.levels = [2, 4]
+        self.human = 1
+        self.clock_requested = False
+        self.last: tuple[bytes, int] = (b"", 0)
+        self.repeated = False
+
+    def respond(self, action: str, uuid: str, data: bytes, now_ms: int, notify: Notify) -> bytes:
+        if action == "subscribe" and uuid == G3.name and self.link == G3 and self.subscribed and not self.remaining:
+            return b""
+        result = super().respond(action, uuid, data, now_ms, notify)
+        if action == "subscribe" and self.link == G2:
+            # The app sends this receiver no queries; it must report unasked.
+            for op, payload in ((15, b"\0"), (14, bytes((self.features,))), (81, self.alarm), (80, b"")):
+                notify(uuid, _report(op, payload))
+        return result
+
+    def rename(self, data: bytes) -> None:
+        if self.link == G3:
+            if data[:3] != b"\x01\xfc\x07" or len(data) < 5 or data[3] != len(data) - 4 or 10 <= data[3] <= 15:
+                raise ValueError("Invalid Vitapur name envelope")
+            data = data[4:]
+        if self.link == G2 or not re.fullmatch(rb"[0-9A-Za-z]{1,20}", data):
+            raise ValueError("Invalid Vitapur name")
+
+    def _expect(self, key: bytes, *releases: bytes) -> None:
+        self.pressed, self.pending = key, releases
+
+    def validate_next(self, key: bytes, now_ms: int) -> None:
+        self.repeated = key == self.last[0] and now_ms - self.last[1] <= 100
+        self.last = key, now_ms
+        if key == LONG and self.pending == self.releases and self.pressed in (b"\x2a\0\0", b"\x2b\0\0"):
+            # Sleep and Wake up equal the right foot arrows here, but end with the long release alone.
+            self.pending = (LONG,)
+
+    def refresh(self, key: bytes) -> None:
+        # A held Flat repeats every 100 ms and has no release of its own.
+        if key[0] == 0x08:
+            self.pending = ()
+
+    def command(self, key: bytes, now_ms: int, notify: Notify) -> None:
+        rx, op, fields = self.link.rx, key[0], key[1:]
+        if key == b"\x00\x40\x00":
+            notify(rx, _report(14, bytes((self.features,))))
+            if self.reports_automatic:
+                notify(rx, _report(0x53, bytes((self.human,))))
+            if not self.remaining and not self.clock_requested:
+                self.clock_requested = True
+                notify(rx, _report(0x50))
+        elif key == b"\x00\x40":
+            notify(rx, _report(15, b"\0"))
+        elif key == b"\x00\x01\x00":
+            notify(rx, _report(0x52, self.rgb))
+        elif key == b"\x00\x08":
+            self.status(notify, 6, *self.levels, bool(self.rgb[-1]))
+        elif key == b"\x00\x10":
+            notify(rx, _report(0x51, self.alarm))
+        elif key == b"\x00\x50":
+            return
+        elif op == 0x50:
+            _clock(fields)
+        elif op == 0x51:
+            if fields[5] in (7, 8):
+                _alarm(fields[:5] + b"\0" + fields[6:])
+            else:
+                _alarm(fields, yoga=True)
+            self.alarm = fields
+            notify(rx, _report(0x51, self.alarm))
+        elif op == 0x08 and fields == self.payload:
+            if not self.repeated:
+                self._expect(key, LONG)
+        elif op in (0x07, 0x09) and fields == self.payload or op in (0x0B, 0x0D, 0x28, 0x2A, 0x2B) and fields == b"\0\0":
+            self._expect(key, LONG)
+        elif op in (0x0A, 0x0C) and fields == b"\0\0":
+            return
+        elif key == b"\x29\0\0" and self.light and not self.divided:
+            self.human ^= 1
+            if self.reports_automatic:
+                notify(rx, _report(0x53, bytes((self.human,))))
+        elif op == 0x52 and self.light and len(fields) == 7 and fields[3] <= 100 and fields[-1] in (0, 1):
+            self.rgb = fields
+            notify(rx, _report(0x52, self.rgb))
+        elif key == b"\x0f\0\0" and self.light:
+            self.status(notify, 5, 0, 0, bool(self.rgb[-1]))
+            self._expect(key, SHORT, LONG)
+        elif self.massage and key == (b"\x11\0\0" if self.divided else b"\x11\x08"):
+            self.levels = [0, 0]
+            self.status(notify, 6, 0, 0, bool(self.rgb[-1]))
+        elif self.massage and key == (b"\x16\0\0" if self.divided else b"\x16\x0a"):
+            self._expect(key, LONG)
+        elif (
+            self.massage and op in (0x12, self.second) and len(fields) == 2
+            and fields[0] == (0 if self.divided else 8) and fields[1] in (0, 2, 3, 4)
+        ):
+            self.levels[int(op == self.second)] = fields[1]
+            self.status(notify, 6, *self.levels, bool(self.rgb[-1]))
+            if self.divided:
+                self._expect(key, LONG)
+        else:
+            super().command(key, now_ms, notify)
+
+    def intended(self, name: str, error: str, detail: str, *, declared: bool) -> str | None:
+        if declared or error != "ServiceValidationError":
+            return None
+        light_state = "Wait for the bed to report its light settings before changing them."
+        unavailable = dict.fromkeys(("light_color", *_AUTO), light_state)
+        if not self.light:
+            unavailable |= dict.fromkeys(
+                ("lights_toggle", "lights_on", "lights_off"),
+                "The selected bed does not support changing the under-bed light.",
+            )
+        if not self.massage:
+            unavailable |= {
+                "massage_off": "The selected bed does not support stopping massage.",
+                "massage_mode_step": "The selected bed does not support changing massage mode.",
+            }
+        if self.link == G2:
+            unavailable["rename_device"] = "The selected bed does not support changing the Bluetooth name."
+        if unavailable.get(name) == detail:
+            return "The owner's answers, the bed's light test or the shared channel omit this control."
+        return None
+
+
+def _vitapur_recipe(route: Route) -> Recipe | None:
+    link = next((candidate for candidate in (G1, G2, G3) if candidate.present(route)), None)
+    if not link or route.variant not in _VITAPUR:
+        return None
+    data = route.entry_data
+    bed = Vitapur(
+        link, route.variant, light=bool(data.get("has_light")), massage=bool(data.get("has_massage")),
+        options=route.receiver_options,
+    )
+    return Recipe(
+        bed, renew=(1200, 800), stop_ms=1350, timed_lease=True,
+        extra={"alarm:enabled": _alarm_call("vitapur_risepro" if bed.massage else "vitapur_plain")},
+        observe_after={"alarm:enabled": ("alarm",)},
+    )
+
+
+class Lea(Receiver):
+    """Smart Bed LEA 1.2: 11-byte status values with back and foot steps 1 to 4.
+
+    The app has no stop frame. Its status query ends a hold or a memory save and
+    comes before every tapped preset, memory or light frame. Reply timing, the
+    step a refresh moves and the timer order are synthetic.
+    """
+
+    MOVES = {1: (1, 0), 2: (-1, 0), 3: (0, 1), 4: (0, -1), 5: (1, 1), 6: (-1, -1)}
+    TOUCH_UP = b"\x00"
+    TAPS = (7, 8, 9, 0x0B, 0x0D, 0x18)
+
+    def __init__(self, *, light: bool) -> None:
+        super().__init__(G1, bytes(self.MOVES), b"\x01", (self.TOUCH_UP,))
+        actuators, timer, strength = b"\x00\x01", b"\x00\x02", b"\x00\x08"
+        self.startup = (actuators,) * 5 + (strength,) * 3 + (timer,) * 2
+        self.light, self.on = light, False
+        self.steps = [1, 1]
+        self.levels = [2, 3]
+        self.timer = 0
+        self.tapped = False
+
+    def _value(self, notify: Notify, op: int, first: int, second: int) -> None:
+        notify(self.link.rx, _report(op, bytes((first, 0, second, 0, 0x08 if self.on else 0))))
+
+    def respond(self, action: str, uuid: str, data: bytes, now_ms: int, notify: Notify) -> bytes:
+        if action == "before" and self.tapped:
+            raise ValueError("Touch-up without its tapped command")
+        if action == "disconnect":
+            self.tapped = False
+        return super().respond(action, uuid, data, now_ms, notify)
+
+    def _frame(self, data: bytes, now_ms: int, notify: Notify) -> None:
+        # Outside a hold or a save, the touch-up belongs to the tap that follows it.
+        tap = data[2:-2] == b"\0\0" and not self.pending and not self.remaining
+        super()._frame(data, now_ms, notify)
+        if tap:
+            self.tapped = True
+        elif self.pressed is not None and data[2:3] == self.pressed[:1]:
+            if self.tapped:
+                raise ValueError("A hold has no touch-up before its first frame")
+            moves = self.MOVES[data[2]]
+            self.steps = [min(4, max(1, step + move)) for step, move in zip(self.steps, moves, strict=True)]
+            self._value(notify, 1, *self.steps)
+
+    def command(self, key: bytes, now_ms: int, notify: Notify) -> None:
+        op, fields = key[0], key[1:]
+        if self.tapped:
+            self.tapped = False
+            if op in self.TAPS and fields == b"\x01":
+                return
+            if key == b"\x0f\x01" and self.light:
+                self.on = not self.on
+                self._value(notify, 1, *self.steps)
+                return
+            raise ValueError("A touch-up must come before a preset, memory or light frame")
+        if key == b"\x00\x01":
+            self._value(notify, 1, *self.steps)
+        elif key == b"\x00\x02":
+            self._value(notify, 2, self.timer, 0)
+        elif key == b"\x00\x08":
+            self._value(notify, 4, *self.levels)
+        elif op in (0x0A, 0x0C, 0x17) and fields == b"\x01":
+            self.pending = (self.TOUCH_UP,)
+        elif key == b"\x0e":
+            self.timer = (self.timer + 1) % 4
+        elif key in (b"\x10\x08", b"\x16\x0a"):
+            return
+        elif key == b"\x11\x08":
+            self.levels = [0, 0]
+            self._value(notify, 4, 0, 0)
+        elif op in (0x12, 0x14) and len(fields) == 2 and fields[0] == 8 and fields[1] <= 7:
+            self.levels[int(op == 0x14)] = fields[1]
+            self._value(notify, 4, *self.levels)
+        else:
+            super().command(key, now_ms, notify)
+
+    def rename(self, data: bytes) -> None:
+        if not re.fullmatch(rb"[._0-9A-Za-z]{1,28}", data):
+            raise ValueError("Invalid LEA name")
+
+    def intended(self, name: str, error: str, detail: str, *, declared: bool) -> str | None:
+        if declared or self.light or error != "ServiceValidationError":
+            return None
+        if name in ("lights_toggle", "lights_on", "lights_off"):
+            return "Opulence beds have no light button."
+        return None
+
+
 def build(route: Route) -> Recipe | None:
     if route.bed_type == "avanti_motion":
         return _avanti_recipe(route)
+    if route.bed_type == "vitapur_risepro":
+        return _vitapur_recipe(route)
+    if route.bed_type == "smart_bed_lea":
+        if route.variant not in ("ecstasy", "opulence") or not G1.present(route):
+            return None
+        return Recipe(Lea(light=route.variant == "ecstasy"), renew=(1200, 800), stop_ms=1350, timed_lease=True)
     if route.bed_type == "jiecang":
         for link in (G3, G1):
             if link.tx in route.layout.get("services", {}).get(link.service, ()):

@@ -250,6 +250,8 @@ def runtime_variants(controllers: Iterable[BedController]) -> Iterator[BedContro
     from custom_components.adjustable_bed.beds.harlequin import HarlequinController
     from custom_components.adjustable_bed.beds.ictrl_x1 import ICtrlX1Controller
     from custom_components.adjustable_bed.beds.jiecang.avanti import AvantiController
+    from custom_components.adjustable_bed.beds.jiecang.lea import LeaController
+    from custom_components.adjustable_bed.beds.jiecang.vitapur import VitapurController
     from custom_components.adjustable_bed.beds.keeson.enso import EnsoController
     from custom_components.adjustable_bed.beds.keeson.ergosportive import ErgoSportiveController
     from custom_components.adjustable_bed.beds.langjue import LangjueController
@@ -347,6 +349,13 @@ def runtime_variants(controllers: Iterable[BedController]) -> Iterator[BedContro
             yield variant(controller, status=status)
         if isinstance(controller, AvantiController):
             yield variant(controller, _layout_verified=True, _alarm_visible=True, _human_visible=controller.model.human)
+        if isinstance(controller, VitapurController):
+            yield variant(
+                controller, _layout_verified=True, _alarm_visible=True, _human_visible=True,
+                _has_light=True, _has_massage=True,
+            )
+        if isinstance(controller, LeaController):
+            yield variant(controller, _layout_verified=True)
         if isinstance(controller, ICtrlX1Controller):
             yield variant(controller, session=replace(controller.session, layout=controller.profile.layouts[4]))
         if isinstance(controller, ErgoSportiveController):

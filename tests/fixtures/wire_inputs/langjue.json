@@ -5,6 +5,7 @@
   },
   "scenarios": {
     "langjue": {"bed_type": "langjue"},
+    "langjue:5515": {"bed_type": "langjue", "entry_data": {"product_type": "5515", "motor_count": 5}, "layout_id": "langjue"},
     "langjue:alya_smart_bed": {"bed_type": "langjue", "protocol_variant": "alya_smart_bed", "entry_data": {"product_type": "head_foot", "has_light": true, "has_massage": true}, "layout_id": "langjue"},
     "langjue:head_foot": {"bed_type": "langjue", "entry_data": {"product_type": "head_foot", "has_light": true, "has_massage": true}, "layout_id": "langjue"},
     "langjue:rest_assist": {"bed_type": "langjue", "protocol_variant": "rest_assist", "entry_data": {"product_type": "5515", "motor_count": 5}, "layout_id": "langjue"},
