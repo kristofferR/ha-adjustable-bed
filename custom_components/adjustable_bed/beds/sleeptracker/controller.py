@@ -29,6 +29,7 @@ from ...const import (
 from ...controller_state import StateKey, StateUpdate
 from ..base import BedController
 from ..builder import BuildContext
+from ..cancellation import settled as settle_cancellation
 from ..catalog_buttons import as_save
 from ..entity_specs import (
     ControllerButtonSpec,
@@ -52,6 +53,8 @@ if TYPE_CHECKING:
 _LOGGER = logging.getLogger(__name__)
 
 REPLY_TIMEOUT = 60.0
+# STOP waits for a command's own release. Past this, a new link serves it sooner.
+RELEASE_TIMEOUT = 10.0
 # The processor reports positions only when asked (#1668), so a target move
 # reads status until the motor settles. Home Assistant timing, not the app's.
 SEEK_POLL_SECONDS = 2.0
@@ -635,6 +638,20 @@ class SleeptrackerController(BedController):
             if self._tainted and self.client is not None:
                 await self.client.disconnect()
 
+    async def _finish_release(self, axis: p.Axis | None = None) -> None:
+        """Send a command's own release in full, even when STOP cancels the command.
+
+        A release is many frames. STOP can wake the command, which starts one, and
+        cancel it a moment later. STOP then waits for it, so a dead link must not
+        hold it up.
+        """
+
+        async def release() -> None:
+            async with asyncio.timeout(RELEASE_TIMEOUT):
+                await self._release(axis)
+
+        await settle_cancellation(release())
+
     async def _control(
         self, payload: bytes, *, fast: bool = False, cancel: asyncio.Event | None = None
     ) -> None:
@@ -645,7 +662,7 @@ class SleeptrackerController(BedController):
             self._update_status(result)
         except BaseException:
             self._tainted = True
-            await self._release()
+            await self._finish_release()
             raise
 
     async def write_command(
@@ -700,7 +717,7 @@ class SleeptrackerController(BedController):
             self._tainted = True
             raise
         finally:
-            await self._release(axis)
+            await self._finish_release(axis)
 
     async def _seek(self, axis: p.Axis, count: int) -> None:
         """Send an absolute target, then read status until the motor stops.
@@ -738,7 +755,7 @@ class SleeptrackerController(BedController):
             # while the motor may still travel. Stop it so the next command is
             # not ignored.
             if not settled:
-                await self._release()
+                await self._finish_release()
 
     @property
     def position_number_specs(self) -> tuple[PositionNumberSpec, ...]:
