@@ -1245,11 +1245,14 @@ async def test_native_toggle_with_an_open_result_is_asked_after_the_window(
     assert written(ctrl) == [b"\x00\xb0"]
 
 
-@pytest.mark.parametrize(("later", "toggles"), [(0x40, 0), (0x00, 1), (None, 1)])
+@pytest.mark.parametrize(
+    ("later", "delay", "toggles"),
+    [(0x40, 0.25, 0), (0x00, 0.25, 1), (0x40, 0.45, 0), (None, 0, 1)],
+)
 async def test_streamed_reports_around_a_blind_toggle_decide_after_the_window(
-    later: int | None, toggles: int
+    later: int | None, delay: float, toggles: int
 ) -> None:
-    """A receiver may stream on, or report once and stay silent."""
+    """A receiver may stream on, lose a report, or report once and stay silent."""
     ctrl = make_controller("okin_legacy", "S750")
     sender = MagicMock(uuid=TRANSPORTS["okin_legacy"].notify_characteristic)
 
@@ -1267,7 +1270,7 @@ async def test_streamed_reports_around_a_blind_toggle_decide_after_the_window(
         report(0x00)
         ctrl.client.write_gatt_char.reset_mock(side_effect=True)
         if later is not None:
-            asyncio.get_running_loop().call_later(0.25, report, later)
+            asyncio.get_running_loop().call_later(delay, report, later)
         await ctrl.lights_on()
 
     assert len(written(ctrl)) == toggles

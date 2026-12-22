@@ -432,9 +432,6 @@ class _MaloufOkinFeedbackController(BedController):
         if self._light_disputed:
             # What the bed reports from here on cannot predate the toggle.
             await asyncio.sleep(max(0.0, self._light_toggle_settle_until - self._loop_time()))
-            if query is None:
-                # Its last report stands: it cannot be asked for another.
-                self._light_disputed = False
         if (
             not await self.await_report(
                 lambda: self._light_status is not None and not self._light_disputed,
@@ -444,6 +441,9 @@ class _MaloufOkinFeedbackController(BedController):
             and self._coordinator.cancel_command.is_set()
         ):
             return False
+        if query is None:
+            # It cannot be asked, so its last report stands if no newer one came.
+            self._light_disputed = False
         if self._light_status is None or self._light_disputed:
             raise invalid("light_state_unknown")
         return True
