@@ -36,6 +36,7 @@ from .codec import mline as mline_codec
 from .codec import richmat as richmat_codec
 from .codec import shus as shus_codec
 from .codec import sleep_assistant as sleep_assistant_codec
+from .codec import zleep as zleep_codec
 from .codec.keeson import parse_json_indication
 from .codec.smart_zone_bed import PumpIdRedactor
 from .const import (
@@ -914,6 +915,7 @@ class BLEDiagnosticRunner:
                 or self._private_mattress_value(uuid)
                 or uuid in _PRIVATE_CHARACTERISTICS
                 or (uuid == heka.IO and heka_codec.private(bytes(value)))
+                or self._private_property_channel(uuid)
                 or uuid == smartlife.CHANNEL
                 or self._private_bryte_channel(uuid)
                 or (
@@ -1261,6 +1263,10 @@ class BLEDiagnosticRunner:
                         err,
                     )
 
+    def _private_property_channel(self, uuid: str) -> bool:
+        """Sleep readings share these channels. A controller filters its own messages first."""
+        return uuid in zleep_codec.ROLES.values() and not self._using_coordinator_connection
+
     def _private_mattress_value(self, uuid: str) -> bool:
         if self._aireloom_capture and (uuid in aireloom_adapt.SERVICES or uuid in auto_pilot_2.PRIVATE or uuid in DEVICE_INFO_CHARS.values()):
             return True
@@ -1287,6 +1293,7 @@ class BLEDiagnosticRunner:
             self._private_mattress_value(uuid)
             or uuid in _PRIVATE_CHARACTERISTICS
             or (uuid == heka.IO and heka_codec.private(payload))
+            or self._private_property_channel(uuid)
             or self._private_bryte_channel(uuid)
             or uuid == smartlife.CHANNEL
             or (uuid == ativita_codec.CHARACTERISTIC and payload.startswith(ativita_codec.RENAME))

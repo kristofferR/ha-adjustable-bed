@@ -108,6 +108,7 @@ from .const import (
     BED_TYPE_XPBASE,
     BED_TYPE_YAMADA,
     BED_TYPE_ZINUS,
+    BED_TYPE_ZLEEP,
     BED_TYPE_ZSERIES,
     BEDSENSE_VARIANTS,
     COMFORT_ENHANCEMENTS_VARIANTS,
@@ -230,6 +231,7 @@ from .profiles.taly import PROFILES as TALY_PROFILES
 from .profiles.thrivesleep import VARIANTS as THRIVESLEEP_VARIANTS
 from .profiles.xpbase import CHOICES as XPBASE_CHOICES
 from .profiles.zinus import MODELS as ZINUS_MODELS
+from .profiles.zleep import CHOICES as ZLEEP_VARIANTS
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -328,6 +330,7 @@ VARIANTS_BY_BED_TYPE: dict[str, dict[str, str]] = {
     BED_TYPE_BANVILLE: BANVILLE_VARIANTS,
     BED_TYPE_HARLEQUIN: HARLEQUIN_VARIANTS,
     BED_TYPE_HEKA: HEKA_VARIANTS,
+    BED_TYPE_ZLEEP: ZLEEP_VARIANTS,
     BED_TYPE_STAREEP: STAREEP_VARIANTS,
     "symphony": {"auto": AUTOMATIC_LABEL, **SYMPHONY_SELECTORS},
     BED_TYPE_GLIDEAWAY_MOTION: GLIDEAWAY_MOTION_MODELS,

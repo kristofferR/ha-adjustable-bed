@@ -337,6 +337,7 @@ from .const import (
     BED_TYPE_YAMADA,
     BED_TYPE_ZERO_G,
     BED_TYPE_ZINUS,
+    BED_TYPE_ZLEEP,
     BED_TYPE_ZSERIES,
     # Detection constants
     BEDJET_ADVERTISED_SERVICE_UUID,
@@ -993,6 +994,7 @@ BED_TYPE_DISPLAY_NAMES: dict[str, str] = {
     BED_TYPE_N32_MOTION_BED: "N32 Motion Bed app",
     BED_TYPE_SHUDA: "Shuda app",
     BED_TYPE_HEKA: "HEKA app (electric base or mattress)",
+    BED_TYPE_ZLEEP: "ZLEEP AI app (bed, mattress or pillow)",
     BED_TYPE_SHUS: "SHUS app (mattress comfort)",
     BED_TYPE_SIMMONS_BLUE: "Simmons Blue app",
     BED_TYPE_RESIDENT: "Resident Adjustable Base app",
@@ -1431,6 +1433,7 @@ PRODUCT_QUESTION_BED_TYPES: Final = frozenset(
         BED_TYPE_GMCONTROL,
         BED_TYPE_GMMOTORS_302,
         BED_TYPE_HEKA,
+        BED_TYPE_ZLEEP,
         BED_TYPE_LUNA,
         BED_TYPE_SOFTIDE_335,
         BED_TYPE_QMS_TRIMIX,
@@ -1946,6 +1949,16 @@ def detect_new_bed(service_info: BluetoothServiceInfoBleak) -> DetectionResult:
         return DetectionResult("smartbed", 0.9, ["name:smartbed_headboard"])
     first = first_pass(service_info)
     result = _detect_with_first_pass(service_info, first, new_device=True)
+    if first.service_data(BED_TYPE_ZLEEP):
+        from .profiles.zleep import identify as zleep_product
+
+        if zleep_product(service_info.service_data) is not None:
+            # Luna reads another field of the same record, so a new setup asks
+            # which app runs the bed. A configured bed is reviewed as before.
+            return DetectionResult(
+                BED_TYPE_ZLEEP, 0.6, ["service_data:zleep_program"],
+                ambiguous_types=[BED_TYPE_LUNA],
+            )
     shared_okin_ffe = result.bed_type == BED_TYPE_KEESON and result.variant == KEESON_VARIANT_OKIN
     movita_candidate = (
         (result.confidence < 0.8 or shared_okin_ffe)

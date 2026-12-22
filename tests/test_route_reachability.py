@@ -1373,6 +1373,60 @@ def heka_cases() -> Iterator[Case]:
         )
 
 
+def _zleep_actions(controller: Any) -> Iterator[Operation]:
+    """Position targets, alarms and the live-link reads, which no entity operation runs here."""
+    from datetime import UTC, datetime
+
+    from custom_components.adjustable_bed.alarm import AlarmRequest
+
+    yield "read settings", controller.async_refresh_diagnostics
+    yield "refresh", controller.async_refresh_diagnostics
+    if controller.supports_motor_control:
+        for axis in ("back", "legs", "lumbar"):
+            yield f"position:{axis}", lambda a=axis: controller.set_motor_position(a, 30)
+    capability = controller.alarm_capability
+
+    async def alarm(day: int, hour: int, **fields: Any) -> None:
+        await controller.configure_alarm(AlarmRequest(
+            hour=7, minute=30, reference_time=datetime(2026, 1, 4 + day, hour, tzinfo=UTC), **fields,
+        ))
+
+    for side in capability.mattress_sides or (None,):
+        weekly = {"enabled": True, "weekdays": (0, 1, 2, 3, 4), "mattress_side": side}
+        for slot in range(1, 6):
+            action = {"zero_g": "zero_g", "wave": "breath"}.get(next(iter(capability.wake_actions), ""), "none")
+            yield f"alarm:{side}:{slot}", lambda w=weekly, s=slot, a=action: alarm(2, 20, slot=s, wake_action=a, **w)
+        yield f"alarm off:{side}", lambda s=side: alarm(2, 20, enabled=False, slot=1, mattress_side=s)
+        for action in capability.wake_actions:
+            yield f"alarm:{side}:{action}", lambda w=weekly, a=action: alarm(2, 20, slot=1, wake_action=a, **w)
+        # Bed: Tuesday evening. Mattress: Tuesday morning. Pillow: Saturday evening.
+        for day, hour, action in ((2, 20, "zero_g"), (2, 6, "wave"), (6, 20, "none")):
+            if action in (*capability.wake_actions, "none"):
+                yield f"alarm once:{side}:{action}", lambda d=day, h=hour, a=action, s=side: alarm(
+                    d, h, enabled=True, slot=1, wake_action=a, mattress_side=s
+                )
+
+
+def zleep_cases() -> Iterator[Case]:
+    """Every message each product's pages send, except one-sided refreshes and serial numbers."""
+    from custom_components.adjustable_bed.profiles.zleep import PROFILES
+    from tests.zleep_vectors import FRAMES
+
+    for sid in scenario_ids("zleep"):
+        setup = scenario(sid)
+        profile = PROFILES[setup.protocol_variant]
+        rows = {
+            label: frame.encode() + b"\r\n"
+            for label, (models, frame) in FRAMES.items()
+            if profile.key in models.split(",")
+            # A frozen instant; tests/test_zleep.py sets the clock.
+            and not label.endswith(("_time", "_timezone_utc2"))
+            # The app reads one side while its page shows one. Home Assistant shows both.
+            and not (len(profile.sides) == 2 and label.startswith(("mat_left_refresh", "mat_right_refresh")))
+        }
+        yield Case("zleep", profile.key, setup, rows, family_actions=_zleep_actions)
+
+
 def ormatek_smartbed_cases() -> Iterator[Case]:
     """Touch the immediate entity routes using the frozen layout's literal controls."""
     from scripts.wire_beds.ormatek_smartbed import layouts, vectors
@@ -1519,6 +1573,7 @@ FAMILIES: tuple[Callable[[], Iterator[Case]], ...] = (
     smartlife_cases,
     alya_cases,
     heka_cases,
+    zleep_cases,
     axisdrive_cases,
     sleeptone_cases,
     mlily_remote_cases,

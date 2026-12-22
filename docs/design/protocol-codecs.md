@@ -1116,3 +1116,18 @@ reproduces the A523 sequence and fixed-size exceptions together with the
 A521 and A601 CRC frames. The [ZXA codec](../beds/cnzxa.md) shares the
 envelope and uses the explicitly selected layout for the command set and
 notification handling. See `tests/cnzxa_vectors.py` for literal frames.
+
+## ZLEEP AI
+
+[ZLEEP AI](../beds/zleep.md) writes numbered properties as compact JSON. Luna's
+Sino codec addresses the same kind of property, but its write carries no device
+id and orders its fields differently, its read numbers the properties instead
+of naming them as text, and it has no action message. No frozen write or read
+of this app comes out of it. `codec/zleep.py` therefore owns the envelope, the
+XOR handshake, the alarm record and the bracket-balanced parser, over the shared
+`compact_json`. The profile holds every property address and range. One link
+module serves the bed, mattress and pillow controllers.
+
+A started motor runs until its stop, with no refresh. The stops a lost link left
+unsent are kept by address outside the controller, and the next connection sends
+them right after its handshake.

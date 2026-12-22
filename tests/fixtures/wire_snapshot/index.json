@@ -3517,6 +3517,14 @@
     "zinus": [
       "zinus",
       "zinus:b800_b900"
+    ],
+    "zleep": [
+      "zleep",
+      "zleep:a12",
+      "zleep:a6",
+      "zleep:a8",
+      "zleep:p1",
+      "zleep:p2"
     ]
   },
   "schema": 4

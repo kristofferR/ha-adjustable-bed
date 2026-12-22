@@ -553,6 +553,7 @@ from .detection import (
     is_mac_like_name,
     resolve_bed_type_choice,
 )
+from .discovery_hints import started_by_foreign_service_data
 from .discovery_log import async_get_discovery_log
 from .discovery_settings import (
     async_is_discovery_disabled,
@@ -5500,7 +5501,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
         _LOGGER.debug("  Name: %s", discovery_info.name)
         _LOGGER.debug("  Service UUIDs: %s", discovery_info.service_uuids)
         _LOGGER.debug("  Manufacturer IDs: %s", list(discovery_info.manufacturer_data or {}))
-        _LOGGER.debug("  Service data: %s", discovery_info.service_data)
+        _LOGGER.debug("  Service data UUIDs: %s", list(discovery_info.service_data or {}))
 
         # Normalize address to uppercase to prevent duplicates from case mismatches
         # between Bluetooth discovery (may be lowercase) and manual entry (normalized)
@@ -5516,6 +5517,9 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
         # Use detailed detection to get confidence and ambiguity info
         detection_result = detect_new_bed(discovery_info)
         bed_type = detection_result.bed_type
+        if bed_type is not None and started_by_foreign_service_data(discovery_info, bed_type):
+            # Any maker's record passes that matcher, so it offers only its own app.
+            bed_type = None
 
         if bed_type is None:
             # Devices that match our broad Bluetooth manifest matchers but aren't

@@ -222,6 +222,7 @@ Devices & services > Adjustable Bed** and choose **Reconfigure**.
 | Woosa | [Solace](beds/ff_frame.md) |
 | Zhong Xin An | [ZXA](beds/cnzxa.md) |
 | Zinus | [Zinus智能](beds/zinus.md), [Zinus智能 M666](beds/suta.md#zinus-m666) |
+| ZLEEP | [ZLEEP AI](beds/zleep.md) |
 
 DewertOkin controllers are sold under many more names; see
 [DewertOkin brands](beds/okin-nframe.md#dewertokin-brands).
