@@ -13485,7 +13485,9 @@ class AdjustableBedOptionsFlow(
         ):
             entries.flow.async_abort(flow["flow_id"])
         issues = ir.async_get(self.hass)
-        repairs = repairs_flow_manager(self.hass)
+        # Home Assistant 2026.11 types this as optional.
+        if (repairs := repairs_flow_manager(self.hass)) is None:
+            return
         for flow in repairs.async_progress_by_handler(DOMAIN):
             issue = issues.async_get_issue(DOMAIN, flow["context"]["issue_id"])
             if issue is not None and issue.config_entry_id == entry_id:

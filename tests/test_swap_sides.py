@@ -350,6 +350,7 @@ async def test_a_confirmed_swap_closes_the_beds_other_dialogs(
     """They were opened for the old sides, so they would save to the wrong bed."""
     options, config = hass.config_entries.options, hass.config_entries.flow
     repairs = repairs_flow_manager(hass)
+    assert repairs is not None
     other = MockConfigEntry(domain=DOMAIN, data={CONF_ADDRESS: "AA:BB:CC:DD:EE:09"})
     other.add_to_hass(hass)
 
