@@ -323,8 +323,9 @@ Based on the Normal and King/Cal King layouts in Reverie Remote 1.2.
 ### Serta Motion Signature
 
 **App:** Serta Motion Signature Remote 1.8 (9), `com.reverie.Serta_Remote`, and
-America's Sleep Specialists 1.3 (3), `com.reverie.AmericasSleepSpecialists`.
-They are the same app under two brands and share one setup choice.
+America's Sleep Specialists 1.3 (3), `com.reverie.AmericasSleepSpecialists`,
+which the phone shows as **America's Sleep Specialist Remote**. They are the
+same app under two brands and share one setup choice.
 
 **Status:** Not yet tested
 
