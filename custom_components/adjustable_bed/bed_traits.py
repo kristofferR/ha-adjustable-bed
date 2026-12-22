@@ -1156,6 +1156,8 @@ _KINDS: Final[dict[str, DeviceKind]] = {
     "hush_remote": DeviceKind.REMOTE,
 }
 # Protocol variants whose kind differs from their bed type's.
+# SmartBed headboards recall bed positions and CHEERS storage platforms are
+# part of the bed itself, so both keep BED.
 _VARIANT_KINDS: Final[dict[tuple[str, str], DeviceKind]] = {
     (BED_TYPE_KEESON, KEESON_VARIANT_SIMON_LI): DeviceKind.SEAT,
     (BED_TYPE_KEESON, KEESON_VARIANT_OKIN_SEATING): DeviceKind.SEAT,
