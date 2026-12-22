@@ -28,7 +28,7 @@ from ..command_scheduler import (
 from ..const import CONF_BLE_DEVICE_NAME, CONF_HAS_LIGHT, CONF_HAS_MASSAGE, CONF_PRODUCT_TYPE
 from ..controller_state import StateKey
 from ..errors import invalid, rejected
-from ..execution import NO_EXECUTION_CAPABILITIES, ExecutionCapabilities
+from ..execution import NO_EXECUTION_CAPABILITIES, STREAM_HOLD, ExecutionCapabilities
 from ..profiles import langjue as app
 from ..runtime_data import DomainKey, domain_registry
 from ..state_keys import (
@@ -44,7 +44,6 @@ from .cancellation import cancellable, settled
 from .catalog_buttons import PRESET_KEY, massage_button
 from .entity_specs import (
     ControllerButtonSpec,
-    ControllerMotorHoldSpec,
     ControllerSelectSpec,
     ControllerStateSensorSpec,
     ControllerSwitchSpec,
@@ -146,6 +145,8 @@ class LangjueController(BedController):
         )
         slots = self._layout.slots if self._layout else app.HEAD_FOOT_SLOTS if self._head_foot else ()
         self._axes = {motor: axis for axis, motor in enumerate(slots) if motor is not None}
+        self._stream_link: _Link | None = None
+        self._stream_submitted = False
 
     @property
     def supports_single_address_pairing(self) -> bool:
@@ -407,24 +408,21 @@ class LangjueController(BedController):
 
     @property
     def execution(self) -> ExecutionCapabilities:
-        return self._profile.execution if self._axes else NO_EXECUTION_CAPABILITIES
+        if not self._axes:
+            return NO_EXECUTION_CAPABILITIES
+        # All three apps keep one direction per motor in a shared vector, so a
+        # second press adds its motor to the ones already moving.
+        return replace(STREAM_HOLD, concurrent=frozenset(f"motor:{motor}" for motor in self._axes))
 
     @property
     def motor_control_specs(self) -> tuple[MotorControlSpec, ...]:
+        names = {"back": "head", "legs": "langjue_foot", "pillow": "langjue_head_tilt"}
         if self._head_foot and self._profile is not app.REST_ASSIST:
-            return tuple(
-                replace(
-                    spec,
-                    hold=ControllerMotorHoldSpec(
-                        f"{spec.key}_up", f"{spec.key}_down", stop_scope="side", press_hold_ms=None,
-                    ),
-                )
-                for spec in super().motor_control_specs[:2]
-            )
+            names = {}
         return tuple(
             MotorControlSpec(
                 motor,
-                {"back": "head", "legs": "langjue_foot", "pillow": "langjue_head_tilt"}.get(motor, motor),
+                names.get(motor, motor),
                 lambda ctrl, axis=axis: cast(LangjueController, ctrl)._move(axis, up=True),
                 lambda ctrl, axis=axis: cast(LangjueController, ctrl)._move(axis, up=False),
                 lambda ctrl: ctrl.stop_all(),
@@ -462,8 +460,9 @@ class LangjueController(BedController):
 
     def validate_timed_movement(self, motor: str, direction: str, duration_ms: int) -> None:
         super().validate_timed_movement(motor, direction, duration_ms)
-        if self._profile is app.REST_ASSIST and self._link is not None and self._link.ready:
-            self._validate_axis(self._link, self._axes[motor])
+        link = self._link
+        if link is not None and link.motor_count and self._axes[motor] >= link.motor_count:
+            raise invalid("langjue_motor_slot_unavailable")
 
     async def _send_motion_frame(
         self,
@@ -569,6 +568,64 @@ class LangjueController(BedController):
             except TimeoutError:
                 if not timeout.expired():
                     raise
+
+    @property
+    def stream_press_ms(self) -> int:
+        return self.motor_pulse_settings()[0] * app.MOTOR_REFRESH_MS
+
+    @property
+    def stream_tick_s(self) -> float:
+        return app.MOTOR_REFRESH_MS / 1000
+
+    @asynccontextmanager
+    async def stream_session(self) -> AsyncGenerator[None]:
+        self._stream_link = self._live(motion=True)
+        self._stream_submitted = False
+        try:
+            yield
+        finally:
+            self._stream_link = None
+
+    async def write_stream_tick(self, members: tuple[StreamMember, ...]) -> None:
+        link = self._stream_link
+        assert link is not None
+        axes = {self._axes[member.motor]: member.action == "up" for member in members}
+        for axis in axes:
+            self._validate_axis(link, axis)
+
+        def submitted() -> None:
+            self._stream_submitted = True
+
+        await self._send_motion_frame(
+            link,
+            codec.motion_vector(link.motor_count, axes, wire=self._profile.wire),
+            self._coordinator.cancel_command,
+            submitted,
+            caller_is_cancelling=capture_caller_cancellation(),
+            deadline=min(member.deadline for member in members),
+        )
+
+    async def end_stream_member(
+        self, member: StreamMember, remaining: tuple[StreamMember, ...],
+    ) -> None:
+        if not remaining:
+            return  # release_stream follows.
+        replaced = member.outcome is CommandOutcome.REPLACED
+        if member.lease is None and (replaced or member.outcome is CommandOutcome.EXPIRED):
+            # A press or timed move that ran its time is no let-go, so the others
+            # finish theirs. The apps only drop a motor by releasing them all, so
+            # send that release; the next tick presses the others again.
+            link = self._stream_link
+            if self._stream_submitted and link is not None:
+                await self._send(
+                    link, codec.motion(link.motor_count, wire=self._profile.wire), asyncio.Event()
+                )
+        elif not replaced:
+            raise StreamReleaseRequired
+
+    async def release_stream(self) -> None:
+        if self._stream_submitted and self._stream_link is not None:
+            await self._release(self._stream_link)
 
     async def _release(self, link: _Link) -> None:
         if not self._is_current(link):
@@ -1094,68 +1151,5 @@ class LangjueController(BedController):
         ),)
 
 
-class RestAssistController(LangjueController):
-    """Compose overlapping directions on one original receiver link."""
-
-    def __init__(self, coordinator: AdjustableBedCoordinator) -> None:
-        super().__init__(coordinator, app.REST_ASSIST)
-        self._stream_link: _Link | None = None
-        self._stream_submitted = False
-
-    @property
-    def execution(self) -> ExecutionCapabilities:
-        execution = super().execution
-        return replace(execution, concurrent=frozenset(f"motor:{motor}" for motor in self._axes))
-
-    @property
-    def stream_tick_s(self) -> float:
-        return app.MOTOR_REFRESH_MS / 1000
-
-    @asynccontextmanager
-    async def stream_session(self) -> AsyncGenerator[None]:
-        self._stream_link = self._live(motion=True)
-        self._stream_submitted = False
-        try:
-            yield
-        finally:
-            self._stream_link = None
-
-    async def write_stream_tick(self, members: tuple[StreamMember, ...]) -> None:
-        link = self._stream_link
-        assert link is not None
-        axes = {self._axes[member.motor]: member.action == "up" for member in members}
-        for axis in axes:
-            self._validate_axis(link, axis)
-
-        def submitted() -> None:
-            self._stream_submitted = True
-
-        await self._send_motion_frame(
-            link,
-            codec.motion_vector(link.motor_count, axes, wire=self._profile.wire),
-            self._coordinator.cancel_command,
-            submitted,
-            caller_is_cancelling=capture_caller_cancellation(),
-            deadline=min(member.deadline for member in members),
-        )
-
-    async def end_stream_member(
-        self, member: StreamMember, remaining: tuple[StreamMember, ...],
-    ) -> None:
-        # An opposite press replaces the slot; any actual let-go releases all slots.
-        if remaining and not (
-            member.outcome is CommandOutcome.REPLACED
-            and any(other.resource == member.resource for other in remaining)
-        ):
-            raise StreamReleaseRequired
-
-    async def release_stream(self) -> None:
-        if self._stream_submitted and self._stream_link is not None:
-            await self._release(self._stream_link)
-
-
 async def build_controller(ctx: BuildContext) -> LangjueController:
-    profile = app.selected_profile(ctx.variant)
-    if profile is app.REST_ASSIST:
-        return RestAssistController(ctx.coordinator)
-    return LangjueController(ctx.coordinator, profile)
+    return LangjueController(ctx.coordinator, app.selected_profile(ctx.variant))

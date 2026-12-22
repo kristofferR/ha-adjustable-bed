@@ -1,7 +1,9 @@
 """FSM Relax 1.9/20 (075, accepted repair-001 E03–E14), Caresse 1.3/13
-(A155, E04–E16) and stawett Remote 1.3/10 (142, E3–E10) share FFE1, DD encoding,
-signed position queries and 03 recall release. Keyboard release is FF on
-FSM Relax and 80 on Caresse and stawett Remote. Slots live on the handset.
+(A155, E04–E16), stawett Remote 1.3/10 (142, E3–E10) and PM Control 1.4/10
+(A312, E01–E10) share FFE1, DD encoding, signed position queries and 03 recall
+release. Keyboard release is FF on FSM Relax and 80 on the others. Slots live
+on the handset. PM Control has stawett Remote's tables, timing and replies, so
+it runs on that receiver with its own chair product.
 
 The fixtures default to eight keys and two memories. Initial values, reply
 counters, missed queries, immediate replies, link failures and travel at one
@@ -32,7 +34,7 @@ _CARESSE_NORMALIZED = bytes.fromhex("dde4a752e7ea08cc76d5")
 _CARESSE_CALIBRATION = bytes.fromhex("dd6f6ff906b1a73ac612")
 
 
-# stawett Remote 1.3 in display order, including unpopulated cells.
+# stawett Remote 1.3 and PM Control 1.4 (A312 section 6) in display order, including unpopulated cells.
 STAWETT_LAYOUTS = {
     "keyboard/02/0": (0x12, 0x13),
     "keyboard/02/1": (0x12, 0x13, 0x70, None),
@@ -64,7 +66,7 @@ class _Receiver:
     def __init__(self, route: Route) -> None:
         self.stawett = route.bed_type == "stawett_remote"
         self.keyboard = self.stawett or route.bed_type == "caresse_limoss"
-        chair = route.entry_data.get("product_type", "bed" if self.keyboard else "chair") == "chair"
+        chair = route.entry_data.get("product_type", "bed" if self.keyboard else "chair") != "bed"
         light = not chair and route.entry_data.get("has_light", False)
         massage = not chair and route.entry_data.get("has_massage", False)
         self.key_count = route.receiver_options.get("key_count", 8)
@@ -249,8 +251,10 @@ def build(route: Route) -> Recipe | None:
     save = "program_memory_confirmed" if bed.keyboard else "program_memory"
     control = "back_up" if bed.keyboard else "command_12"
     if bed.stawett:
-        if route.entry_data.get("product_type") == "chair":
-            control = "footrest_up" if 0x12 in bed.keys else "recline"
+        product = route.entry_data.get("product_type")
+        if product in ("chair", "pm_control_chair"):
+            first = "footrest_up" if product == "chair" else "chair_back_down"
+            control = first if 0x12 in bed.keys else "recline"
         elif bed.key_count == 2:
             control = "bed_up"
     extra = {

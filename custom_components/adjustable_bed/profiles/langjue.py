@@ -5,7 +5,6 @@ from typing import Final, Literal
 
 from ..codec.langjue import Op, WireFormat
 from ..const import CONF_HAS_LIGHT, CONF_HAS_MASSAGE, CONF_MOTOR_COUNT
-from ..execution import STREAM_HOLD, ExecutionCapabilities
 
 SERVICE: Final = "5a020001-c591-e131-0eb8-a30e24fe1275"
 ALYA_VARIANT: Final = "alya_smart_bed"
@@ -55,7 +54,6 @@ class Profile:
     memory_modes: tuple[int, ...]
     massage_start: tuple[tuple[int, MassageSetting, int], ...]
     massage_queries: tuple[tuple[int, Op, bytes], ...]
-    execution: ExecutionCapabilities = STREAM_HOLD
 
 
 COMFORT: Final = Profile(
@@ -139,9 +137,6 @@ REST_ASSIST: Final = Profile(
         (100, Op.READ_MASSAGE_LEVEL, b"\x02"),
         (200, Op.READ_MASSAGE_STATE, b""),
         (300, Op.READ_MASSAGE_TIME, b""),
-    ),
-    execution=ExecutionCapabilities(
-        hold="stream", concurrent=frozenset(f"motor:{motor}" for motor in MOTOR_LABELS)
     ),
 )
 

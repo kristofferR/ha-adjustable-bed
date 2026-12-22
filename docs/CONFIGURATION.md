@@ -246,9 +246,9 @@ label wherever it appears:
 
 | Setting | Offered by | Description |
 |---------|------------|-------------|
-| **Enable light controls** (`has_light`) | Logicdata and Jiecang bed apps (default on), Caresse (Limoss), FSM Relax, Limoss Remote and stawett Remote (default off) | Expose the app's light controls |
-| **App product, model or layout** (`product_type`) | Caresse (Limoss), FSM Relax, Limoss Remote, stawett Remote | The product chosen in the app |
-| **Reverse motor 1** to **Reverse motor 4** (`reverse_motor_1` to `reverse_motor_4`) | FSM Relax, Limoss Remote, stawett Remote, Caresse (Limoss, first two only) | The app's per-channel direction flags, sent with every movement |
+| **Enable light controls** (`has_light`) | Logicdata and Jiecang bed apps (default on), Caresse (Limoss), FSM Relax, Limoss Remote, stawett Remote and PM Control (default off) | Expose the app's light controls |
+| **App product, model or layout** (`product_type`) | Caresse (Limoss), FSM Relax, Limoss Remote, stawett Remote and PM Control | The product chosen in the app |
+| **Reverse motor 1** to **Reverse motor 4** (`reverse_motor_1` to `reverse_motor_4`) | FSM Relax, Limoss Remote, stawett Remote and PM Control, Caresse (Limoss, first two only) | The app's per-channel direction flags, sent with every movement |
 | **Exact Bluetooth name** (`ble_device_name`) | Motion Bed, MotoMotion, AdjustableM5X5, Adjustable Comfort M1X12 | The unchanged advertised name that identifies the app profile |
 
 The adapter choice is a preference. Home Assistant can select another path when
@@ -442,6 +442,7 @@ actions; its bounded `hold_control` behavior has separate timing in the
 | AdjustaMattress app | `adjustamattress` | 5 | 200 ms |
 | Aeroflex app | `aeroflex` | 1 | 70 ms |
 | Aging in Place / Dawn House app | `agingplace` | 5 | 200 ms |
+| AHB MyBed app (adjustable base) | `ahb_mybed` | 5 | 200 ms |
 | Aireloom Remote | `aireloom_remote` | 2 | 90 ms |
 | Alya Smart Furnishing app | `alya` | 10 | 300 ms |
 | AMINACH Basic | `aminach_basic` | 10 | 170 ms |
@@ -481,6 +482,7 @@ actions; its bounded `hold_control` behavior has separate timing in the
 | iCtrl X1 app | `ictrl_x1` | 20 | 50 ms |
 | iCtrlK1 app | `ictrl_k1` | 20 | 50 ms |
 | iFit app | `ifit` | 10 | 220 ms |
+| iFit Transformer app | `ifit_transformer` | 3 | 200 ms |
 | Jensen Adjustable Sleep app, JMC400 bed | `jensen` | 4 | 300 ms |
 | Jerome's C3 app | `jerome_c3` | 3 | 200 ms |
 | JobsAI智能助眠床 / Jobs AI app | `jobs` | 10 | 200 ms |
@@ -506,7 +508,7 @@ actions; its bounded `hold_control` behavior has separate timing in the
 | Mattress1st Remote app | `mattress1st` | 1 | 100 ms |
 | meise.motion app | `meise_motion` | 1 | 200 ms |
 | Morpheus Bed app | `morpheus` | 1 | 300 ms |
-| MOTECK TBA5 | `moteck_tba5` | 10 | 80 ms |
+| MOTECK TBA5 / SIGMA BK | `moteck_tba5` | 10 | 80 ms |
 | myisense app (adjustable base) | `myisense` | 1 | 150 ms |
 | N32 Motion Bed app | `n32_motion_bed` | 5 | 200 ms |
 | NeomotionF app | `neomotion` | 1 | 100 ms |
@@ -551,7 +553,7 @@ actions; its bounded `hold_control` behavior has separate timing in the
 | Softide BLE M | `softide_ble_m` | 3 | 190 ms |
 | Somos / SomosBeds app | `somos` | 10 | 300 ms |
 | Sono Quality app | `sono_quality` | 1 | 300 ms |
-| stawett Remote | `stawett_remote` | 10 | 60 ms |
+| stawett Remote and PM Control apps | `stawett_remote` | 10 | 60 ms |
 | SUTA Smart Home app | `suta` | 7 | 150 ms |
 | Sven & Son app | `sven` | 1 | 50 ms |
 | Swissflex | `swissflex` | 4 | 90 ms |
@@ -745,6 +747,7 @@ app, separate the beds, Reconfigure that bed, then combine them again.
 | Adjustable bed 8.0 (QMS / Tri-mix) | [Confirm the app model and Bluetooth address](beds/ff_frame.md#adjustable-bed-80). |
 | Adjustable Lift Bed | Choose the app, enter the Bluetooth address you confirmed in the app and copy the exact Bluetooth name from its device picker. Use an adapter or proxy that supplies the raw advertisement for the live receiver check. See [Adjustable Lift Bed setup](beds/motomotion.md#adjustable-lift-bed). |
 | AdjustaMattress | [Choose the app, BLE model and product layout](beds/keeson.md#adjustamattress). Four models and seven layouts; the layout sets the controls. Each bed of a combined pair keeps its own. |
+| AHB MyBed | Add the [base](beds/keeson.md#ahb-mybed-base) and the [mattress pump](beds/ahb-mybed.md) as separate devices. A split king has two bases to combine. |
 | AI MATTRESS | Select the app and exact Bluetooth name. The live name and the [model table](beds/stareep.md#ai-mattress-models) determine the available controls. The scanner must pass through the raw advertisement. |
 | Air-Pedic Adjustable Air Bed | Select the [mattress or base receiver](beds/air-pedic.md). ANM detects the port count. For REV choose whether the base has lumbar controls. |
 | Aireloom Adapt / React | Select the [mattress layout](beds/aireloom-adapt.md#choosing-a-profile) by width and sleeper arrangement. Use [Aireloom Remote](beds/okin-nframe.md#aireloom-remote) for a motorized base. |
@@ -816,7 +819,7 @@ app, separate the beds, Reconfigure that bed, then combine them again.
 | L2 Motion | See the [setup steps](beds/motomotion.md#l2-motion). |
 | Leggett & Platt | Answer the [L&P question](beds/leggett-platt.md#home-assistant-setup) with your app: [Prodigy CE, Prodigy 2, Prodigy 2L or U Series](beds/okin-nframe.md#leggett-okin-family) sets the layout; LP Control and the L&P Adjustable Base app also name the receiver or remote. [L&P legacy](beds/richmat.md#lp-legacy-app): model, connection mode and characteristic IDs. |
 | Leva Bed Remote (Leva Smart App) | Choose the model and Bluetooth receiver for each bed. See the [setup steps](beds/okin-nframe.md#leva-bed-remote). |
-| Limoss | [One question](beds/limoss.md#home-assistant-setup) offers [Limoss Remote](beds/limoss.md#limoss-remote), FSM Relax, [Caresse](beds/limoss.md#caresse-limoss), [stawett Remote](beds/limoss.md#stawett-remote) and the older controls. Choose the app for its bed or chair layout, accessories and motor directions. Change an existing bed's app with **Reconfigure**. |
+| Limoss | [One question](beds/limoss.md#home-assistant-setup) offers [Limoss Remote](beds/limoss.md#limoss-remote), FSM Relax, [Caresse](beds/limoss.md#caresse-limoss), [stawett Remote](beds/limoss.md#stawett-remote), [PM Control](beds/limoss.md#pm-control) and the older controls. Choose the app for its bed or chair layout, accessories and motor directions. Change an existing bed's app with **Reconfigure**. |
 | Linx | See the [setup steps](beds/linx.md#setup). |
 | LOGICDATA | One question for the app ([SILVERmotion / SimplicityFrame](beds/logicdata.md), [MOTIONrelax phone or tablet](beds/jiecang.md#motionrelax-phone-and-tablet), or [Sleep Smart](beds/jiecang.md#sleep-smart-air-mattress-bed) bed base or [separate air pump](beds/logicdata-sleep-smart.md)), then the app's command family, the layouts it offers, the light and the connection. Configure keeps the light; another app or layout goes through Reconfigure. |
 | M Line | See the [setup steps](beds/mline.md#m-line-family). |
@@ -861,7 +864,7 @@ app, separate the beds, Reconfigure that bed, then combine them again.
 | RÖWA Fernbedienung | Select the two-, three- or four-motor remote during setup or **Reconfigure**. The layout controls which motor rows appear independently of generic motor count. See [RÖWA Fernbedienung](beds/okin-nframe.md#röwa-fernbedienung). |
 | Scott Living | [A (8 buttons), B (13 buttons), or C (17 buttons)](beds/keeson.md#scott-living). Existing entries default to A. The layout sets the motors and utility controls. |
 | Sealy Posturematic | [Element, Ascent or Apex](beds/okin-5a.md#sealy-posturematic-app), stored per physical side. |
-| Serta Motion Signature | Select [Serta Motion Signature Remote](beds/reverie.md#serta-motion-signature) for each receiver. For King, combine the two entries. |
+| Serta Motion Signature, America's Sleep Specialists | Select [Serta Motion Signature Remote and America's Sleep Specialists apps](beds/reverie.md#serta-motion-signature) for each receiver. For King, combine the two entries. |
 | Shuda | Choose the [Shuda app](beds/okin-nframe.md#shuda). The profile sets the fixed head and foot layout. |
 | SILVERmotion Android | Choose the LOGICDATA row, then **SILVERmotion app: SimplicityFrame bed with zero gravity and anti-snore presets**, then product type (Queen, King, Twin XL; default Queen) and **Massage controls** (default enabled). Each physical entry retains its own size and massage setting in a pair. See [SILVERmotion Android](beds/silvermotion.md). |
 | SIMMONS | [Regular/inclined bed and packet format](beds/okin-nframe.md#simmons). |

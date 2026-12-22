@@ -22,6 +22,7 @@ from custom_components.adjustable_bed.const import (
     BED_TYPE_LEGGETT_WILINKE,
     BED_TYPE_LIMOSS,
     BED_TYPE_LINAK,
+    BED_TYPE_LUNA,
     BED_TYPE_MALOUF_LEGACY_OKIN,
     BED_TYPE_MALOUF_NEW_OKIN,
     BED_TYPE_MOTOSLEEP,
@@ -118,6 +119,7 @@ from custom_components.adjustable_bed.detection import (
     refine_okin_shared_uuid_protocol_from_gatt,
     refine_qrrm_protocol_from_device_info,
 )
+from custom_components.adjustable_bed.profiles.langjue import SERVICE as LANGJUE_SERVICE
 
 
 def _make_service_info(
@@ -1237,6 +1239,17 @@ class TestOkinUUIDDisambiguation:
         assert result.confidence == 0.9
         assert BED_TYPE_FURNIMOVE in result.ambiguous_types
         assert "uuid:dewertokin_rf_gateway" in result.signals
+
+    def test_langjue_service_settles_a_catalogued_smartbed_name(self):
+        """A connected #1504 receiver is no longer reported as SmartBed."""
+        gatt_services = [SimpleNamespace(uuid=LANGJUE_SERVICE.upper(), characteristics=[])]
+
+        result = detect_bed_type_from_gatt_services(gatt_services, "Smartbed5515000031")
+        assert result.bed_type == BED_TYPE_LANGJUE
+        assert result.ambiguous_types == [BED_TYPE_LUNA]
+        # Neither signal is enough alone: Luna shares the service, SmartBed the name.
+        assert detect_bed_type_from_gatt_services(gatt_services, "Smartbed").bed_type is None
+        assert detect_bed_type_from_gatt_services([], "Smartbed5515000031").bed_type is None
 
     def test_dewertokin_rf_gateway_gatt_signature_is_detected(self):
         """Connected RF-Gateway services should identify DewertOkin."""

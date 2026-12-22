@@ -32,6 +32,10 @@ _REST_AXIS_PROBES = {
 }
 
 
+# Catalog layouts with a scenario, by the motor count their bed reports.
+_WIDTHS = {"5515": 5, "4442": 4}
+
+
 class Langjue:
     loss_deadline_ms = 500
 
@@ -41,9 +45,10 @@ class Langjue:
         self.alya = route.variant == _ALYA
         self.marker = 0xAA if self.rest else 0x55
         self.width = width
-        self.confirmed = self.rest or route.entry_data.get("product_type") == "head_foot"
-        self.light = self.rest or route.entry_data.get("has_light") is True
-        self.massage = self.rest or route.entry_data.get("has_massage") is True
+        self.catalog = route.entry_data.get("product_type") in _WIDTHS
+        self.confirmed = self.catalog or route.entry_data.get("product_type") == "head_foot"
+        self.light = self.catalog or route.entry_data.get("has_light") is True
+        self.massage = self.catalog or route.entry_data.get("has_massage") is True
         self.memory = {1, 2, 3} if self.alya else {5, 6, 7}
         self.subscribed = self.lost_held = False
         self.startup = 0
@@ -116,15 +121,13 @@ class Langjue:
             return
         if not self.confirmed or (self.width == 4 and vector[2] != 0x83):
             raise ValueError("Unconfigured motor slot")
-        if not self.rest and vector.count(0x83) != self.width - 1:
-            raise ValueError("Expected a single direction")
-        if self.motion:
-            # Rest Assist can replace an active direction or add a slot.
-            # Releasing any slot clears the entire vector.
-            if (not self.rest and vector != self.motion) or any(
-                old != 0x83 and new == 0x83 for old, new in zip(self.motion, vector, strict=True)
-            ):
-                raise ValueError("Motor dropped before full release")
+        # All three apps edit one slot of a shared vector per press, so a press
+        # can replace an active direction or add a slot (A18 un_down_btn.dart
+        # 0x5c3708, A34 0x60c014, A197 E20). Releasing any slot clears them all.
+        if self.motion and any(
+            old != 0x83 and new == 0x83 for old, new in zip(self.motion, vector, strict=True)
+        ):
+            raise ValueError("Motor dropped before full release")
         self.motion = vector
 
     def _exchange(self, op: int, arg: int, payload: bytes) -> bytes:
@@ -248,11 +251,9 @@ def build(route: Route) -> Recipe | None:
         return None
     rest = route.variant == _REST
     product = route.entry_data.get("product_type")
-    if rest:
-        if product not in ("5515", "4442"):
-            return None
-        width = 5 if product == "5515" else 4
-    elif product in ("head_foot", "bed"):
+    if product in _WIDTHS and route.variant != _ALYA:
+        width = _WIDTHS[product]
+    elif product in ("head_foot", "bed") and not rest:
         width = 2
     else:
         return None
@@ -295,6 +296,7 @@ def build(route: Route) -> Recipe | None:
     if rest:
         extra["alarm:disable_weekly"] = set_value("switch", "langjue_alarm_enabled", False)
         extra["alarm:enable_weekly"] = set_value("switch", "langjue_alarm_enabled", True)
+    if bed.confirmed:
         extra["overlap:two_slots"] = {
             "overlap": [
                 {"motor": "legs", "action": "down", "at_ms": 0, "duration_ms": 900},
@@ -314,7 +316,7 @@ def build(route: Route) -> Recipe | None:
     extra["after_reconnect:alarm"] = press("langjue_alarm_refresh")
     return Recipe(
         bed,
-        timed_lease=rest,
+        timed_lease=True,
         renew=(1200, 800),
         loss_after_ms=150,
         extra=extra,

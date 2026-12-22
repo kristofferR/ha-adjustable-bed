@@ -94,7 +94,6 @@ from .const import (
     BED_TYPE_LIMOSS,
     BED_TYPE_LIMOSS_REMOTE,
     BED_TYPE_LINAK,
-    BED_TYPE_LOWRIDER,
     BED_TYPE_MALOUF_LEGACY_OKIN,
     BED_TYPE_MALOUF_NEW_OKIN,
     BED_TYPE_MATTRESS1ST,
@@ -174,6 +173,7 @@ from .const import (
     KEESON_VARIANT_OKIN,
     LEGGETT_OKIN_SUPERSEDED_PULSE_DEFAULTS,
     LINAK_VARIANT_PERFORMANCE,
+    LOWRIDER_CODEC_BED_TYPES,
     NAME_RULE_VARIANTS_BY_BED_TYPE,
     OCTO_VARIANT_STAR2,
     OFFLINE_CAPABILITY_SAFE_BED_TYPES,
@@ -2080,7 +2080,7 @@ class AdjustableBedCoordinator(
 
     def has_active_sequential_release(self) -> bool:
         """Keep a submitted release eligible for paired STOP after link loss."""
-        if self._bed_type not in (BED_TYPE_CHEERS_SMART_BED, BED_TYPE_LOWRIDER):
+        if self._bed_type not in (BED_TYPE_CHEERS_SMART_BED, *LOWRIDER_CODEC_BED_TYPES):
             return self.has_active_dr_oz_release()
         active = self.command_scheduler.active
         return (

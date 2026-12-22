@@ -7,7 +7,7 @@
 ## Known Models
 
 - AVEK Ergo System Shoulder and Hip firmness controls
-- MOTECK TBA5 receivers with one motor or separate back and foot motors
+- MOTECK TBA5 and SIGMA BK receivers with one motor or separate back and foot motors
 - BLE Adapter and UMEC BLE Adapter receivers with two- and three-motor layouts
 
 ## Apps
@@ -16,12 +16,13 @@
 |----------|-----|------------|---------|
 | ✅ | [AVEK Ergo System](https://play.google.com/store/apps/details?id=com.moteck.TBA4AK) 2.0.2 | `com.moteck.TBA4AK` | [AVEK](#avek) |
 | ✅ | [MOTECK TBA5](https://play.google.com/store/apps/details?id=com.moteck.TBA5MTK) 1.0.2 | `com.moteck.TBA5MTK` | [MOTECK TBA5](#moteck-tba5) |
+| ✅ | [SIGMA BK](https://apkpure.com/tba5-sigma-bk/com.moteck.TBA5SB) 1.0.1 | `com.moteck.TBA5SB` | [MOTECK TBA5](#moteck-tba5) |
 | ✅ | [BLE Adapter](https://play.google.com/store/apps/details?id=com.moteck.MoteckTBA3) 1.2.3 | `com.moteck.MoteckTBA3` | [BLE Adapter and UMEC BLE Adapter](#ble-adapter-and-umec-ble-adapter) |
 | ✅ | [UMEC BLE Adapter](https://play.google.com/store/apps/details?id=com.moteck.UmecTBA3) 1.21 | `com.moteck.UmecTBA3` | [BLE Adapter and UMEC BLE Adapter](#ble-adapter-and-umec-ble-adapter) |
 
 ## Features
 
-| Feature | AVEK | MOTECK TBA5 | BLE Adapter / UMEC BLE Adapter |
+| Feature | AVEK | MOTECK TBA5 / SIGMA BK | BLE Adapter / UMEC BLE Adapter |
 |---------|------|-------------| ------------------------------- |
 | Firmness | Shoulder hard/soft and Hip hard/soft | No | No |
 | Articulation | No head/leg covers | One motor, or separate Back and Foot | Back, Foot and All, with Head on three-motor layouts |
@@ -179,14 +180,17 @@ Based on AVEK Ergo System 2.0.2 (210722202).
 
 ### MOTECK TBA5
 
-**App:** [MOTECK TBA5](https://play.google.com/store/apps/details?id=com.moteck.TBA5MTK) 1.0.2, `com.moteck.TBA5MTK`
+**Apps:** [MOTECK TBA5](https://play.google.com/store/apps/details?id=com.moteck.TBA5MTK) 1.0.2, `com.moteck.TBA5MTK` and [SIGMA BK](https://apkpure.com/tba5-sigma-bk/com.moteck.TBA5SB) 1.0.1, `com.moteck.TBA5SB`
 
 **Status:** Not yet tested
 
 #### Setup
 
-Select the receiver's Bluetooth address, choose **MOTECK TBA5**, then select
-**One motor** or **Back and foot**. You can enter the address
+SIGMA BK is an earlier release of the MOTECK TBA5 app under another name. Both
+control the receiver the same way and share one choice.
+
+Select the receiver's Bluetooth address, choose **MOTECK TBA5 / SIGMA BK**, then
+select **One motor** or **Back and foot**. You can enter the address
 manually if the receiver advertises without a name.
 
 Use a BlueZ adapter or an active ESPHome proxy that reports its Bluetooth
@@ -244,7 +248,7 @@ controls through this app.
 
 #### Evidence
 
-Based on MOTECK TBA5 1.0.2 (171123102).
+Based on MOTECK TBA5 1.0.2 (171123102) and SIGMA BK 1.0.1 (161107101).
 
 ### BLE Adapter and UMEC BLE Adapter
 

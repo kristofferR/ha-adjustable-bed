@@ -8,7 +8,6 @@ from .okin_5a import Action, Okin5AProfile, Tap
 
 NAME_FRAGMENT: Final = "iFlex"
 REFRESH_MS: Final = 200
-MOTORS: Final = ("head", "feet", "lumbar")
 DIRECTIONS: Final[dict[Action, int]] = {
     "head_up": 0x00,
     "head_down": 0x01,
