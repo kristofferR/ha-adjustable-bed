@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import importlib.util
+import json
+import sqlite3
 import struct
 import sys
 import zipfile
@@ -153,6 +155,29 @@ def test_values_swapped_between_models_are_listed() -> None:
     first, second = updates.table_changes(old, new)
     assert 'adds A.cmd: "02"; B.cmd: "01"' in first
     assert second == "b.json (changed): adds [7].cmd: 9; [7].id: 7"
+
+
+def test_shipped_databases_are_read_and_other_binaries_reported() -> None:
+    def database(command: str) -> bytes:
+        with sqlite3.connect(":memory:") as connection:
+            connection.execute("create table models (name text, command blob)")
+            connection.execute("insert into models values ('A1', ?)", (bytes.fromhex(command),))
+            connection.commit()
+            return connection.serialize()
+
+    old = {"beds.db": database("0100ff"), "beds.dat.txt": b"\0\x80"}
+    new = {"beds.db": database("0100fe"), "beds.dat.txt": b"\0\x81"}
+    unread, read = updates.table_changes(old, new)
+    assert unread == "beds.dat.txt (changed): **could not be read**"
+    assert "adds models: ('A1', b'\\x01\\x00\\xfe')" in read
+
+
+def test_the_full_text_list_holds_every_table_change() -> None:
+    table = {f"model {number}": number for number in range(60)}
+    new = Build(tables={"models.json": json.dumps(table).encode()})
+    finds = updates.compare(Build(), new, noise=set())
+    assert "35 more" in finds.tables[0]
+    assert all(f"model {number}: {number}" in finds.full_tables[0] for number in range(60))
 
 
 def test_a_changed_native_library_is_listed(tmp_path: Path) -> None:

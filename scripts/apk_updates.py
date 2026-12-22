@@ -35,7 +35,7 @@ import zipfile
 from collections import Counter
 from collections.abc import Collection, Generator, Iterable, Iterator
 from concurrent.futures import ThreadPoolExecutor
-from contextlib import contextmanager
+from contextlib import closing, contextmanager
 from dataclasses import asdict, dataclass, field
 from datetime import UTC, datetime, timedelta
 from hashlib import blake2b
@@ -428,7 +428,9 @@ def read_build(files: Iterable[Path]) -> Build:
             build.texts |= script_texts(data)
             if name.endswith("index.android.bundle"):
                 build.stack = "React Native"
-        elif _TABLE.fullmatch(name) and "Manifest" not in name and len(data) < 2_000_000:
+        elif _TABLE.fullmatch(name) and "Manifest" not in name:
+            if len(data) > 20_000_000:  # too big to list, but a change must still show
+                data = b"\0" + blake2b(data).digest()
             build.tables[name.removeprefix("assets/")] = data
         elif _PACKERS.search(name):
             build.unreadable = f"packed code ({name.rsplit('/', 1)[-1]})"
@@ -754,6 +756,7 @@ class Finds:
     arrays: list[str] = field(default_factory=list)
     numbers: list[str] = field(default_factory=list)
     tables: list[str] = field(default_factory=list)
+    full_tables: list[str] = field(default_factory=list)
     libraries: list[str] = field(default_factory=list)
     methods: str = ""
     classes: list[str] = field(default_factory=list)
@@ -797,6 +800,7 @@ def compare(old: Build, new: Build, noise: set[str]) -> Finds:
         arrays=sorted(new.arrays - old.arrays, key=lambda text: (text in noise, text)),
         numbers=sorted(new.numbers - old.numbers - noise),
         tables=table_changes(old.tables, new.tables),
+        full_tables=table_changes(old.tables, new.tables, most=100_000, width=1000),
         libraries=sorted(library_changes(old, new), key=lambda name: (name in noise, name)),
         methods=methods,
         classes=classes,
@@ -832,25 +836,46 @@ def json_entries(value: object, path: str = "") -> Iterator[str]:
         yield f"{path}: {json.dumps(value, ensure_ascii=False)}"
 
 
-def table_changes(old: dict[str, bytes], new: dict[str, bytes]) -> list[str]:
-    def entries(data: bytes) -> set[str]:
-        text = data.decode("utf-8-sig", "replace")
+def table_entries(data: bytes) -> set[str] | None:
+    """The values of a shipped table, or None if it cannot be read."""
+    if data.startswith(b"SQLite format 3\0"):
         try:
-            return set(json_entries(json.loads(text)))
-        except ValueError:
-            return {line.strip() for line in text.splitlines()}
+            with closing(sqlite3.connect(":memory:")) as database:
+                database.deserialize(data)
+                names = database.execute("select name from sqlite_master where type = 'table'")
+                return {
+                    f"{name}: {row}"
+                    for (name,) in names.fetchall()
+                    for row in database.execute(f'select * from "{name}"')
+                }
+        except sqlite3.Error:
+            return None
+    if b"\0" in data:
+        return None
+    text = data.decode("utf-8-sig", "replace")
+    try:
+        return set(json_entries(json.loads(text)))
+    except ValueError:
+        return {line.strip() for line in text.splitlines()}
 
+
+def table_changes(
+    old: dict[str, bytes], new: dict[str, bytes], most: int = 25, width: int = 100
+) -> list[str]:
     changes = []
     for name in sorted(old.keys() | new.keys()):
         if new.get(name) == old.get(name):
             continue
-        before, after = entries(old.get(name, b"")), entries(new.get(name, b""))
+        state = "gone" if name not in new else "changed" if name in old else "new"
+        before, after = table_entries(old.get(name, b"")), table_entries(new.get(name, b""))
+        if before is None or after is None:
+            changes.append(f"{name} ({state}): **could not be read**")
+            continue
         parts = [
-            f"{label} {listing(sorted(items), 25, 100)}"
+            f"{label} {listing(sorted(items), most, width)}"
             for label, items in (("adds", after - before), ("drops", before - after))
             if items
         ]
-        state = "gone" if name not in new else "changed" if name in old else "new"
         changes.append(f"{name} ({state}): {'; '.join(parts) or 'only order or layout'}")
     return changes
 
@@ -1023,7 +1048,7 @@ def prepare(package: str, update: Update, state: State, runs: list[Run], noise: 
     text = render(f"{update.title} · {package}", facts, finds, known_here(finds))
     if finds.texts or finds.tables:
         full = state.digest(package).with_suffix(".txt")
-        full.write_text("\n".join([*finds.tables, *finds.texts]))
+        full.write_text("\n".join([*finds.full_tables, *finds.texts]))
         text += f"- Every table change and new text: `{full}`\n"
     state.digest(package).write_text(text)
     state.missing.pop(package, None)
