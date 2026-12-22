@@ -1020,6 +1020,9 @@ of the app you use:
 See [the button and action names](#stawett-remote-controls). If a chair's back and
 footrest buttons are swapped, choose the other app's chair in **Configure**.
 
+Calibration moves the bed or chair and sends one frame. The app has no command that
+cancels it, so Home Assistant asks for confirmation first.
+
 #### Evidence
 
 Based on PM Control 1.4 (10). The chair and bed key names come from its button
