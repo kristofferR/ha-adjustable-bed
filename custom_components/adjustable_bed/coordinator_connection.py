@@ -1104,6 +1104,11 @@ class CoordinatorConnectionMixin:
         ):
             self._last_connection_error = self._last_connection_error_type = None
         self._last_bed_admission_error = None
+        # A STOP or replacement leaves the shared cancel event set. With no
+        # command holding the lock there is nothing left to cancel, so it must
+        # not abort this link's startup.
+        if not self._command_lock.locked():
+            self._cancel_command.clear()
         with command_frames_not_counted():
             return await self._async_connect_link_locked(reset_timer)
 
@@ -3089,12 +3094,6 @@ class CoordinatorConnectionMixin:
         if self._connecting or (self._client is not None and self._client.is_connected):
             _LOGGER.debug("Skipping auto-reconnect: already connected or connecting")
             return
-
-        # A STOP sent while no command ran leaves the shared cancel event set.
-        # With no command holding the lock there is nothing left to cancel, so it
-        # must not abort this reconnect's connect-time initialization.
-        if not self._command_lock.locked():
-            self._cancel_command.clear()
 
         bounded = self._idle_recovery_is_bounded()
         if bounded and (
