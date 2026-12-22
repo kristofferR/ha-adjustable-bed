@@ -132,7 +132,6 @@ from .const import (
     BED_TYPE_LINX,
     BED_TYPE_LOGICDATA_AIR_PUMP,
     BED_TYPE_LOGICDATA_APP,
-    BED_TYPE_LOWRIDER,
     BED_TYPE_LP_COMFORT,
     BED_TYPE_LUFFABENZPRO3,
     BED_TYPE_LUNA,
@@ -255,6 +254,7 @@ from .const import (
     KEESON_VARIANT_SIALIY,
     KEESON_VARIANT_SIMON_LI,
     KEESON_VARIANT_SINO,
+    LOWRIDER_CODEC_BED_TYPES,
     MOTECK_ADAPTER_BED_TYPES,
     OKIN_GATEWAY_APP_TYPES,
     OKIN_KEY_REMOTE_BED_TYPES,
@@ -969,10 +969,10 @@ _BED_TRAITS: Final[dict[str, BedTraits]] = {
         _NO_ANGLES_SCOPED, owns_device_info_reads=True, single_address_native_both=False,
         cancellation_only_stop=True, allow_position_estimates=False, persistent_connection=True,
     ),
-    BED_TYPE_LOWRIDER: replace(
+    **dict.fromkeys(LOWRIDER_CODEC_BED_TYPES, replace(
         _NO_ANGLES_SCOPED, owns_device_info_reads=True, cancellation_only_stop=True,
         single_address_native_both=False, allow_position_estimates=False,
-    ),
+    )),
     BED_TYPE_LUNA: replace(
         _NO_ANGLES_SCOPED, owns_device_info_reads=True, single_address_native_both=False,
         session_bound_stop=True, scoped_hold_release=True, allow_position_estimates=False,

@@ -617,9 +617,23 @@
           "confirm": "I confirmed this address in the Power Bob Ultra app"
         }
       },
+      "ifit_transformer_confirm": {
+        "title": "Confirm your iFit Transformer receiver",
+        "description": "Confirm that the **iFit Transformer** app controls your bed at Bluetooth address `{address}`. Other adjustable beds can also advertise an iFlex name.",
+        "data": {
+          "confirm": "I confirmed this address in the iFit Transformer app"
+        }
+      },
       "retry_power_bob_ultra_receiver": {
         "title": "Verify your Power Bob Ultra receiver",
         "description": "The Bluetooth adapter needs a recent packet with a complete iFlex name and a compatible control channel for **{name}**. Disconnect the app to free the Bluetooth connection, wake the bed, and try again.\n\n{capabilities}",
+        "data": {
+          "action": "What would you like to do?"
+        }
+      },
+      "retry_ifit_transformer_receiver": {
+        "title": "Verify your iFit Transformer receiver",
+        "description": "Home Assistant needs a recent Bluetooth packet with an iFlex name and a compatible control channel for **{name}**. Disconnect the app to free the Bluetooth connection, wake the bed, and try again.\n\n{capabilities}",
         "data": {
           "action": "What would you like to do?"
         }
@@ -1341,6 +1355,7 @@
       "jerome_c3_receiver": "Home Assistant could not verify the selected Jerome's C3 receiver.",
       "okin_gateway_receiver": "Home Assistant could not verify the receiver's address and Bluetooth control channels.",
       "power_bob_ultra_receiver": "Home Assistant could not verify the selected Power Bob Ultra receiver.",
+      "ifit_transformer_receiver": "Home Assistant could not verify the selected iFit Transformer receiver.",
       "hastens_receiver_mismatch": "Home Assistant could not verify the selected Hästens receiver. Check its Bluetooth address and the exact model shown in the app.",
       "vindo_receiver_mismatch": "This device is missing the Bluetooth control or position channels required by Vindö. Check the device or select the app you use with it.",
       "discovery_disabled": "Finding new beds automatically is turned off. To turn it back on, add the integration and choose Find new beds automatically.",
@@ -1375,6 +1390,7 @@
       "jerome_c3_confirm": "Confirm that this is the address of the receiver you control with the Jerome's C3 app.",
       "okin_gateway_confirmation_required": "Confirm that the selected app and layout control this receiver.",
       "power_bob_ultra_confirm": "Confirm that this is the address of the receiver you control with the Power Bob Ultra app.",
+      "ifit_transformer_confirm": "Confirm that this is the address of the receiver you control with the iFit Transformer app.",
       "hastens_confirmation_required": "Confirm that the stock app moves this receiver before continuing.",
       "emons_model_required": "Select the model shown in the Emons app.",
       "emons_address_confirmation": "Enter the selected Bluetooth address to confirm that the Emons app controls this bed.",
@@ -20019,6 +20035,12 @@
     "lowrider_flat_busy": {
       "message": "Wait for the previous LowRider preset timer to finish before choosing Flat."
     },
+    "kingtronic_receiver": {
+      "message": "Select a Bluetooth device whose name contains RLBLE: and that has the control channel the iFLEX Remote app uses."
+    },
+    "power_bob_plus_receiver": {
+      "message": "Select a named Bluetooth device with the control channel the Power Bob Plus app uses."
+    },
     "luna_receiver": {
       "message": "The selected Luna route did not find a writable characteristic on this receiver."
     },
@@ -20563,6 +20585,18 @@
       "message": "Choose a head or foot movement or massage intensity hold."
     },
     "power_bob_ultra_hold_duration": {
+      "message": "Choose a hold duration from 1 to {limit} milliseconds."
+    },
+    "ifit_transformer_native_backend": {
+      "message": "iFit Transformer cannot use this Bluetooth adapter. Select a compatible Bluetooth proxy or adapter."
+    },
+    "ifit_transformer_receiver": {
+      "message": "Home Assistant could not verify the selected address, recent iFlex name and Bluetooth control channel for the iFit Transformer receiver."
+    },
+    "ifit_transformer_hold_control": {
+      "message": "Choose a head, foot or leg movement or a massage intensity hold."
+    },
+    "ifit_transformer_hold_duration": {
       "message": "Choose a hold duration from 1 to {limit} milliseconds."
     },
     "hastens_receiver_mismatch": {

@@ -51,7 +51,7 @@ Devices & services > Adjustable Bed** and choose **Reconfigure**.
 | CheersSleep | [CheersSleep](beds/cheerssleep.md) |
 | Costco | [Keeson](beds/keeson.md) |
 | Cosyworld | [OCTO Smart Control](beds/octo.md#cosyworld-smart-control) |
-| Customatic | [Customatic](beds/okin-nframe.md#customatic-family), [Independence (Customatic Demo)](beds/okin-nframe.md#independence-customatic-demo), [LowRider](beds/lowrider.md) |
+| Customatic | [Customatic](beds/okin-nframe.md#customatic-family), [Independence (Customatic Demo)](beds/okin-nframe.md#independence-customatic-demo), [LowRider](beds/lowrider.md), [Power Bob Plus](beds/lowrider.md#power-bob-plus), [iFit Transformer](beds/okin-5a.md#ifit-transformer) |
 | CVB | [Okin](beds/okin-nframe.md) |
 | DAUPHIN / FJORA | [DAUPHIN SMART CONTROL](beds/dauphin.md) (FJORA, FJORA CONFORT, FJORA SIGNATURE, FJORA DUO) |
 | Dawn House | [Aging in Place / Dawn House](beds/keeson.md#aging-in-place--dawn-house) |
@@ -103,6 +103,7 @@ Devices & services > Adjustable Bed** and choose **Reconfigure**.
 | Kenko Light | [Kenko Light](beds/ativita.md#kenko-light) |
 | Kenko Patto Relax | [Kenko Patto Relax](beds/ativita.md#kenko-patto-relax) |
 | King Koil | [Keeson](beds/keeson.md), [King Koil (SUTA)](beds/suta.md#king-koil-suta), [KingKoil Smartlife](beds/smartlife.md) |
+| Kingtronic | [iFLEX Remote](beds/lowrider.md#iflex-remote) |
 | KONFURT | [Keeson](beds/keeson.md#konfurt) (select the app layout manually) |
 | Langjue | [Langjue](beds/langjue.md) |
 | Lattoflex | [Lattoflex app](beds/vibradorm.md#lattoflex), [Okin OKIMAT 4 IPS/M](beds/okin-nframe.md) |
@@ -146,7 +147,7 @@ Devices & services > Adjustable Bed** and choose **Reconfigure**.
 | OKIN FFE 13/15 series | [Keeson](beds/keeson.md) |
 | Paramount | [Active Sleep](beds/active-sleep.md), [Paramount](beds/paramount.md) |
 | Personal Comfort | [Personal Comfort](beds/personal-comfort.md) |
-| Power Bob | [MotoSleep / Power Bob](beds/motomotion.md#motosleep-and-power-bob-family), [Okin CST](beds/okin-nframe.md#okin-cst), [Power Bob Base](beds/richmat.md#power-bob-base) |
+| Power Bob | [MotoSleep / Power Bob](beds/motomotion.md#motosleep-and-power-bob-family), [Okin CST](beds/okin-nframe.md#okin-cst), [Power Bob Base](beds/richmat.md#power-bob-base), [Power Bob Plus](beds/lowrider.md#power-bob-plus), [Power Bob Ultra](beds/okin-5a.md#power-bob-ultra) |
 | Probel | [Probel Controle](beds/ativita.md#probel-controle) |
 | Prodigy 4 | [Leggett & Platt](beds/leggett-platt.md) |
 | Prodigy Comfort Elite | [Leggett & Platt](beds/leggett-platt.md) |

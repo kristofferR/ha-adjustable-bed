@@ -168,6 +168,21 @@ No existing encoder produced the [LowRider vectors](../../tests/lowrider_vectors
 The new codec owns this envelope. Its profile pairs each press with its release
 and carries the local Flat timers and massage levels.
 
+[iFLEX Remote](../beds/lowrider.md#iflex-remote) and
+[Power Bob Plus](../beds/lowrider.md#power-bob-plus) send the same envelope, so
+both are profiles on this codec: it reproduces all of their
+[frozen sequences](../../tests/key_remote_vectors.py). Which action bytes an app
+uses, what it calls them, how it releases them and how long it waits between
+frames is profile data. LowRider's Flat timers and massage levels stay its own.
+
+## iFit Transformer
+
+iFit Transformer 1.0 (4) reproduces all 40 of its command arrays through
+`codec/okin_5a.py`. It opens, repeats and closes a session as the other iFlex
+apps do, so it is a profile on their shared controller. iFit's keys are the
+same, but its refresh times, save gesture and light timing are not. See
+[iFit Transformer](../beds/okin-5a.md#ifit-transformer).
+
 ## Snore Monitor BED records
 
 Snore Monitor 2.3.8's literals require `codec/onlysnore.py`.

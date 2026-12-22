@@ -131,6 +131,7 @@ from .const import (
     BED_TYPE_ICTRL_B1,
     BED_TYPE_ICTRL_K1,
     BED_TYPE_ICTRL_X1,
+    BED_TYPE_IFIT_TRANSFORMER,
     BED_TYPE_INTEX,
     BED_TYPE_ISLEEP,
     BED_TYPE_JALON,
@@ -144,6 +145,7 @@ from .const import (
     BED_TYPE_JUNASLEEP,
     BED_TYPE_KAIDI,
     BED_TYPE_KEESON,
+    BED_TYPE_KINGTRONIC,
     BED_TYPE_KOMFYD,
     BED_TYPE_LANGJUE,
     BED_TYPE_LATTOFLEX,
@@ -192,6 +194,7 @@ from .const import (
     BED_TYPE_OKIN_UUID,
     BED_TYPE_ORMATEK_SMARTBED,
     BED_TYPE_POSH_LAVISH,
+    BED_TYPE_POWER_BOB_PLUS,
     BED_TYPE_POWER_BOB_ULTRA,
     BED_TYPE_PROGRESSIVE_SLEEP,
     BED_TYPE_PURELY_SLEEP,
@@ -6586,7 +6589,7 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
             CONF_MOTOR_PULSE_DELAY_MS: 200,
         },
     ),
-    **dict.fromkeys((BED_TYPE_RIZE_CONTEMPO_III, BED_TYPE_JEROME_C3), SetupProfile(
+    **dict.fromkeys((BED_TYPE_RIZE_CONTEMPO_III, BED_TYPE_JEROME_C3, BED_TYPE_IFIT_TRANSFORMER), SetupProfile(
         owns={
             CONF_MOTOR_COUNT: 3,
             CONF_HAS_MASSAGE: True,
@@ -6887,16 +6890,21 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
         questions=(Question(CONF_BLE_DEVICE_NAME, default="", text=True),),
         seed=_sensai_seed, validate=_sensai_errors, imports=("profiles.sensai",),
     ),
-    BED_TYPE_LOWRIDER: SetupProfile(
-        owns={
-            CONF_MOTOR_COUNT: 2,
-            CONF_HAS_MASSAGE: True,
-            CONF_DISABLE_ANGLE_SENSING: True,
-            CONF_MOTOR_PULSE_COUNT: 1,
-            CONF_MOTOR_PULSE_DELAY_MS: lowrider.TAP_MS,
-            CONF_PROTOCOL_VARIANT: "auto",
-        },
-    ),
+    **{
+        bed_type: SetupProfile(
+            owns={
+                CONF_MOTOR_COUNT: motors,
+                CONF_HAS_MASSAGE: True,
+                CONF_DISABLE_ANGLE_SENSING: True,
+                CONF_MOTOR_PULSE_COUNT: 1,
+                CONF_MOTOR_PULSE_DELAY_MS: lowrider.TAP_MS,
+                CONF_PROTOCOL_VARIANT: "auto",
+            },
+        )
+        for bed_type, motors in (
+            (BED_TYPE_LOWRIDER, 2), (BED_TYPE_KINGTRONIC, 3), (BED_TYPE_POWER_BOB_PLUS, 2),
+        )
+    },
     BED_TYPE_LUNA: SetupProfile(
         owns={
             CONF_MOTOR_COUNT: 2,

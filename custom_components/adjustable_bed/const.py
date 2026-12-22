@@ -770,6 +770,7 @@ CONF_RIZE_CONTEMPO_III_RECEIVER: Final = "rize_contempo_iii_receiver"
 CONF_RIZE_CLARITY_II_RECEIVER: Final = "rize_clarity_ii_receiver"
 CONF_JEROME_C3_RECEIVER: Final = "jerome_c3_receiver"
 CONF_POWER_BOB_ULTRA_RECEIVER: Final = "power_bob_ultra_receiver"
+CONF_IFIT_TRANSFORMER_RECEIVER: Final = "ifit_transformer_receiver"
 CONF_HASTENS_RECEIVER_ADDRESS: Final = "hastens_receiver_address"
 BED_TYPE_LANGJUE: Final = "langjue"
 BED_TYPE_LINX: Final = "linx"
@@ -811,6 +812,10 @@ CONF_ROEWA_LEGACY_RECEIVER: Final = "roewa_legacy_receiver"
 BED_TYPE_RICHMAT_THOMAS: Final = "richmat_thomas"  # com.richmat.thomas
 BED_TYPE_POSH_LAVISH: Final = "posh_lavish"  # com.richmat.posh_lavish
 BED_TYPE_LOWRIDER: Final = "lowrider"
+BED_TYPE_KINGTRONIC: Final = "kingtronic"  # iFLEX Remote (com.reidea.kingtronic)
+BED_TYPE_POWER_BOB_PLUS: Final = "power_bob_plus"
+# The apps that send LowRider's key frame on service FF02.
+LOWRIDER_CODEC_BED_TYPES: Final = (BED_TYPE_LOWRIDER, BED_TYPE_KINGTRONIC, BED_TYPE_POWER_BOB_PLUS)
 BED_TYPE_LUNA: Final = "yuanfang_luna"
 BED_TYPE_HEKA: Final = "heka"
 BED_TYPE_AIR_PEDIC: Final = "air_pedic"
@@ -877,16 +882,21 @@ BED_TYPE_RIZE_CONTEMPO_III: Final = "rize_contempo_iii"
 BED_TYPE_RIZE_CLARITY_II: Final = "rize_clarity_ii"
 BED_TYPE_JEROME_C3: Final = "jerome_c3"
 BED_TYPE_POWER_BOB_ULTRA: Final = "power_bob_ultra"
+BED_TYPE_IFIT_TRANSFORMER: Final = "ifit_transformer"
 IFLEX_RECEIVER_KEYS: Final = {
     BED_TYPE_M_FIRM_900: CONF_M_FIRM_900_RECEIVER,
     BED_TYPE_RIZE_CONTEMPO_III: CONF_RIZE_CONTEMPO_III_RECEIVER,
     BED_TYPE_RIZE_CLARITY_II: CONF_RIZE_CLARITY_II_RECEIVER,
     BED_TYPE_JEROME_C3: CONF_JEROME_C3_RECEIVER,
     BED_TYPE_POWER_BOB_ULTRA: CONF_POWER_BOB_ULTRA_RECEIVER,
+    BED_TYPE_IFIT_TRANSFORMER: CONF_IFIT_TRANSFORMER_RECEIVER,
 }
 # Check identity before connecting and require a new client after proxy cache clearing.
 STRICT_IFLEX_RECEIVER_TYPES: Final = frozenset(
-    {BED_TYPE_M_FIRM_900, BED_TYPE_RIZE_CLARITY_II, BED_TYPE_JEROME_C3, BED_TYPE_POWER_BOB_ULTRA}
+    {
+        BED_TYPE_M_FIRM_900, BED_TYPE_RIZE_CLARITY_II, BED_TYPE_JEROME_C3, BED_TYPE_POWER_BOB_ULTRA,
+        BED_TYPE_IFIT_TRANSFORMER,
+    }
 )
 BED_TYPE_RIZE_HOME: Final = "rize_home"
 BED_TYPE_FLEX_REMOTE: Final = "flex_remote"
@@ -1292,7 +1302,7 @@ SUPPORTED_BED_TYPES: Final = [
     BED_TYPE_SUPER_COLCHONES,
     BED_TYPE_SONICSLEEP,
     BED_TYPE_ERGOBQ,
-    BED_TYPE_LOWRIDER,
+    *LOWRIDER_CODEC_BED_TYPES,
     BED_TYPE_LUNIOSMART,
     BED_TYPE_SILKSNOW, BED_TYPE_HUSH_BASE, BED_TYPE_HUSH_SLEEP_MM, BED_TYPE_HUSH_SLEEP_SXB,
     # Protocol-based types (new naming)
@@ -1356,6 +1366,7 @@ SUPPORTED_BED_TYPES: Final = [
     BED_TYPE_RIZE_CLARITY_II,
     BED_TYPE_JEROME_C3,
     BED_TYPE_POWER_BOB_ULTRA,
+    BED_TYPE_IFIT_TRANSFORMER,
     BED_TYPE_SUPERIOR_SLEEP,
     BED_TYPE_SLEEPTIME,
     BED_TYPE_SLEEPTONE,
@@ -1561,7 +1572,7 @@ OFFLINE_CAPABILITY_SAFE_BED_TYPES: Final = frozenset(
         BED_TYPE_SUPER_COLCHONES,
         BED_TYPE_SONICSLEEP,
         BED_TYPE_ERGOBQ,
-        BED_TYPE_LOWRIDER,
+        *LOWRIDER_CODEC_BED_TYPES,
         BED_TYPE_LUNIOSMART,
         BED_TYPE_MOTOMOTION,
         BED_TYPE_RICHMAT_CLASSIC_APPS,
