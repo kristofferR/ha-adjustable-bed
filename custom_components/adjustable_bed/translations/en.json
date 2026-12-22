@@ -7218,6 +7218,41 @@
       "sensai_right_sleep_window": {
         "name": "Right sleep window"
       },
+      "ahb_mybed_body_massage_level": {
+        "name": "Whole-body massage level",
+        "state": {
+          "off": "Off",
+          "low": "Low",
+          "medium": "Medium",
+          "high": "High"
+        }
+      },
+      "ahb_mybed_left_pressure": {
+        "name": "Left pressure"
+      },
+      "ahb_mybed_left_firmness_level": {
+        "name": "Left firmness level",
+        "state": {
+          "plush": "Plush",
+          "medium_plush": "Medium plush",
+          "medium": "Medium",
+          "medium_firm": "Medium firm",
+          "firm": "Firm"
+        }
+      },
+      "ahb_mybed_right_pressure": {
+        "name": "Right pressure"
+      },
+      "ahb_mybed_right_firmness_level": {
+        "name": "Right firmness level",
+        "state": {
+          "plush": "Plush",
+          "medium_plush": "Medium plush",
+          "medium": "Medium",
+          "medium_firm": "Medium firm",
+          "firm": "Firm"
+        }
+      },
       "myisense_head_level": {
         "name": "Head massage intensity"
       },
@@ -10604,6 +10639,12 @@
       "sensai_right_zone_2_heating": {
         "name": "Right zone 2 heating"
       },
+      "ahb_mybed_left_adjusting": {
+        "name": "Left side adjusting"
+      },
+      "ahb_mybed_right_adjusting": {
+        "name": "Right side adjusting"
+      },
       "myisense_adjusting": {
         "name": "Adjusting firmness"
       },
@@ -11262,6 +11303,12 @@
       },
       "myisense_right_firmness_shortcut": {
         "name": "Right firmness shortcut"
+      },
+      "ahb_mybed_left_firmness": {
+        "name": "Left firmness"
+      },
+      "ahb_mybed_right_firmness": {
+        "name": "Right firmness"
       },
       "myisense_left_firmness": {
         "name": "Left firmness"
@@ -23774,7 +23821,7 @@
         "ergomotion_apps": "Ergomotion, Ergomotion 4.0 or Serta MP Remote app",
         "ore_apps": "Avanti, AMERICANSTAR, Bedsense Bases, ComfortFurniture, INNOVA, MaxCoil Una or Dynasty app",
         "okin_seating_apps": "Adjustable Lite, Simon Li, Heal Every Night or OKIN-Seating app",
-        "purple_base_json": "Purple Smart Base, Member's Mark or Linx / Juna Sleep",
+        "purple_base_json": "Purple Smart Base, Member's Mark, AHB MyBed or Linx / Juna Sleep",
         "coolbase": "Cool Base app (with fan)",
         "other_route": "No app: another Keeson remote",
         "another": "Another app or remote: search every app",

@@ -13,7 +13,7 @@ Devices & services > Adjustable Bed** and choose **Reconfigure**.
 
 | Brand | Bed family |
 |-------|------------|
-| A H Beard | [Okin](beds/okin-nframe.md) |
+| A H Beard | [Okin](beds/okin-nframe.md), [AHB MyBed base](beds/keeson.md#ahb-mybed-base), [AHB MyBed mattress pump](beds/ahb-mybed.md) |
 | ActiveBreeze | [Tempur Sleeptracker-AI](beds/sleeptracker.md) |
 | Adaptive Sleep | [Adaptive Sleep](beds/smartlife.md#adaptive-sleep) |
 | Aeroflex | [Aeroflex](beds/richmat.md#aeroflex), [Aeroflex Bed](beds/richmat.md#aeroflex-bed) |

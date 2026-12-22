@@ -548,6 +548,8 @@ BED_TYPE_SYMPHONY_SLEEP: Final = "symphony_sleep"
 BED_TYPE_SYMPHONY: Final = "symphony"
 BED_TYPE_MYISENSE: Final = "myisense"
 BED_TYPE_MYISENSE_PUMP: Final = "myisense_pump"
+BED_TYPE_AHB_MYBED: Final = "ahb_mybed"
+BED_TYPE_AHB_MYBED_PUMP: Final = "ahb_mybed_pump"
 BED_TYPE_NEUMA: Final = "neuma"
 BED_TYPE_ORMATEK: Final = "ormatek"
 CONF_SYMPHONY_SIDE: Final = "symphony_side"
@@ -1264,6 +1266,8 @@ SUPPORTED_BED_TYPES: Final = [
     BED_TYPE_SYMPHONY,
     BED_TYPE_MYISENSE,
     BED_TYPE_MYISENSE_PUMP,
+    BED_TYPE_AHB_MYBED,
+    BED_TYPE_AHB_MYBED_PUMP,
     BED_TYPE_NEUMA,
     BED_TYPE_ORMATEK,
     BED_TYPE_CHERISH,
@@ -1540,6 +1544,8 @@ OFFLINE_CAPABILITY_SAFE_BED_TYPES: Final = frozenset(
         BED_TYPE_FLEXX_LINK, BED_TYPE_FLEXX_MOTION, BED_TYPE_AWMOTION, BED_TYPE_DREAMSENSE, BED_TYPE_NORDIC_ERGO, BED_TYPE_XPBASE,
         BED_TYPE_MUUEGM,
         BED_TYPE_MYISENSE_PUMP,
+        BED_TYPE_AHB_MYBED,
+        BED_TYPE_AHB_MYBED_PUMP,
         BED_TYPE_NEUMA,
         BED_TYPE_PERSONAL_COMFORT,
         BED_TYPE_BEDGEAR,
@@ -3595,6 +3601,8 @@ OCTO_STAR2_PULSE_DEFAULTS: Final = (3, 50)
 # Target: ~1.0 second total motor movement duration (repeat_count = 1000ms / delay_ms)
 BED_MOTOR_PULSE_DEFAULTS: Final = {
     BED_TYPE_MYISENSE: (1, 150),
+    # The app refreshes a held key every 200 ms: 5 repeats = 1 s
+    BED_TYPE_AHB_MYBED: (5, 200),
     BED_TYPE_AEROFLEX: (1, 70),
     **dict.fromkeys(ORTHO_APP_BED_TYPES, (10, 100)),
     BED_TYPE_MEISE_MOTION: (1, 200),

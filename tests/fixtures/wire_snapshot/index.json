@@ -249,6 +249,10 @@
       "adjustamattress:P4_L6",
       "adjustamattress:props_wwr"
     ],
+    "ahb_mybed": [
+      "ahb_mybed",
+      "ahb_mybed_pump"
+    ],
     "ai_bed": [
       "ai_bed",
       "ai_bed:201",

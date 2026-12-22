@@ -675,6 +675,8 @@ _NAME_ONLY_CONFIDENCE = 0.3
 # Explicit app candidates offered beside a confident match are hints, not ambiguity.
 _EXPLICIT_APP_HINTS = frozenset(
     {
+        "ahb_mybed",
+        "ahb_mybed_pump",
         "air_pedic",
         "ar_connect",
         "bryte",

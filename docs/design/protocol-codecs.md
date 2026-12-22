@@ -64,6 +64,14 @@ The mattress pump shares service and characteristic roles with Personal
 Comfort RA, but the RA three-byte target cannot reproduce its one-byte
 pressure or stop writes. These belong to `codec/myisense.py`.
 
+All 22 AHB MyBed 1.0.1 base frames, including the eight the app never sends,
+reproduce with the same little-endian Keeson encoder. Its 200 ms refresh, missing
+release frame and 16-byte status make it a [profile of its own](../beds/keeson.md#ahb-mybed-base).
+The [mattress pump](../beds/ahb-mybed.md) needs `codec/ahb_mybed.py`. It writes
+`SLb020` or `SR9` and a line feed. PV20 pumps with similar Bluetooth names use
+`C>SETP>` lines, and CHEERS sends unterminated `AT` commands. Neither builds
+the [pump vectors](../../tests/ahb_mybed_vectors.py) or reads their reports.
+
 [Neuma By Duroflex](../beds/neuma.md) uses `codec/neuma.py`. The Jiecang
 frame used by Duroflex Wave adds a header and checksum to every opcode.
 A myisense pump sends a pressure value to a side-specific characteristic.

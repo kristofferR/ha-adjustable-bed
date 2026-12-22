@@ -442,6 +442,7 @@ actions; its bounded `hold_control` behavior has separate timing in the
 | AdjustaMattress app | `adjustamattress` | 5 | 200 ms |
 | Aeroflex app | `aeroflex` | 1 | 70 ms |
 | Aging in Place / Dawn House app | `agingplace` | 5 | 200 ms |
+| AHB MyBed app (adjustable base) | `ahb_mybed` | 5 | 200 ms |
 | Aireloom Remote | `aireloom_remote` | 2 | 90 ms |
 | Alya Smart Furnishing app | `alya` | 10 | 300 ms |
 | AMINACH Basic | `aminach_basic` | 10 | 170 ms |
@@ -743,6 +744,7 @@ app, separate the beds, Reconfigure that bed, then combine them again.
 | Adjustable bed 8.0 (QMS / Tri-mix) | [Confirm the app model and Bluetooth address](beds/ff_frame.md#adjustable-bed-80). |
 | Adjustable Lift Bed | Choose the app, enter the Bluetooth address you confirmed in the app and copy the exact Bluetooth name from its device picker. Use an adapter or proxy that supplies the raw advertisement for the live receiver check. See [Adjustable Lift Bed setup](beds/motomotion.md#adjustable-lift-bed). |
 | AdjustaMattress | [Choose the app, BLE model and product layout](beds/keeson.md#adjustamattress). Four models and seven layouts; the layout sets the controls. Each bed of a combined pair keeps its own. |
+| AHB MyBed | Add the [base](beds/keeson.md#ahb-mybed-base) and the [mattress pump](beds/ahb-mybed.md) as separate devices. A split king has two bases to combine. |
 | AI MATTRESS | Select the app and exact Bluetooth name. The live name and the [model table](beds/stareep.md#ai-mattress-models) determine the available controls. The scanner must pass through the raw advertisement. |
 | Air-Pedic Adjustable Air Bed | Select the [mattress or base receiver](beds/air-pedic.md). ANM detects the port count. For REV choose whether the base has lumbar controls. |
 | Aireloom Adapt / React | Select the [mattress layout](beds/aireloom-adapt.md#choosing-a-profile) by width and sleeper arrangement. Use [Aireloom Remote](beds/okin-nframe.md#aireloom-remote) for a motorized base. |

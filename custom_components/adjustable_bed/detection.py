@@ -484,7 +484,7 @@ from .discovery_hints import (
 from .discovery_hints._hints import ManufacturerHint, NameHint
 from .discovery_hints.linak import matches_vindo_advertisement
 from .discovery_hints.richmat import ATLAS_LIFT_NAME_HINT, PURELY_SLEEP_NAME_HINT, TOPCARE_NAME_HINT
-from .profiles import aeroflex_bed, reverie_remote
+from .profiles import aeroflex_bed, ahb_mybed, reverie_remote
 from .profiles import cheers_smart_bed as cheers_smart_bed_app
 from .profiles.aeroflex import SCAN_NAME as AEROFLEX_SCAN_NAME
 from .profiles.ai_bed import ADAPTIVE_MODELS as AI_BED_ADAPTIVE_MODELS
@@ -1091,6 +1091,8 @@ BED_TYPE_DISPLAY_NAMES: dict[str, str] = {
     BED_TYPE_SYMPHONY: "Symphony Sleep Sense app",
     "myisense": "myisense app (adjustable base)",
     "myisense_pump": "myisense app (mattress pump)",
+    "ahb_mybed": "AHB MyBed app (adjustable base)",
+    "ahb_mybed_pump": "AHB MyBed app (mattress pump)",
     BED_TYPE_ORMATEK: "OrmatekTechnoSmart app",
     BED_TYPE_JEROME_ADJUSTABLE_BASE: "Jerome's Adjustable Base app",
     BED_TYPE_MYSIDE: "My Side app",
@@ -1997,6 +1999,19 @@ def detect_new_bed(service_info: BluetoothServiceInfoBleak) -> DetectionResult:
             *(result.ambiguous_types or ()), BED_TYPE_CUSTOMATIC_DEMO,
         ]))
         result.signals.append("name:customatic_demo_app_candidate")
+    if not any(signal.startswith("excluded:") for signal in result.signals):
+        # Each name belongs to several apps, and the app also wants its service.
+        for app, service in (
+            ("ahb_mybed", ahb_mybed.BASE_ADVERTISED_SERVICE),
+            ("ahb_mybed_pump", ahb_mybed.PUMP_ADVERTISED_SERVICE),
+        ):
+            if not first.name(app) or service not in service_uuids:
+                continue
+            if result.bed_type is None:
+                result = DetectionResult(app, 0.3, result.signals)
+            else:
+                result.ambiguous_types = list(dict.fromkeys([*(result.ambiguous_types or ()), app]))
+            result.signals.append(f"name:{app}_app_candidate")
     return result
 
 

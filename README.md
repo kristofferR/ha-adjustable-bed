@@ -96,6 +96,7 @@ open its guide. Each guide says whether the bed has been tested.
 |--------|-----------------------------|--------|
 | [Active Sleep](docs/beds/active-sleep.md) | [Active Sleep](docs/beds/active-sleep.md#active-sleep-profile) | Paramount |
 | [Adaptiq Sleep](docs/beds/adaptiq.md) | Adaptiq Sleep | Swiss Sense |
+| [AHB MyBed](docs/beds/ahb-mybed.md) | [AHB MyBed adjustable base](docs/beds/keeson.md#ahb-mybed-base), AHB MyBed mattress pump | A H Beard |
 | [AI Bed / MPE Smart Bedding](docs/beds/ai_bed.md) | AI Bed, [MPE Smart Bedding](docs/beds/ai_bed.md#mpe-smart-bedding) | AI Bed, MPE Smart Bedding |
 | [Air-Pedic](docs/beds/air-pedic.md) | Air-Pedic Adjustable Air Bed | Air-Pedic |
 | [Aireloom Adapt / React](docs/beds/aireloom-adapt.md) | Aireloom Adapt / React | Aireloom pressure mattresses |

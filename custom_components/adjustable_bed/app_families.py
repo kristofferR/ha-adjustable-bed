@@ -1011,6 +1011,7 @@ KEESON_FAMILY: Final = AppFamily(
                 (BED_TYPE_KEESON, KEESON_VARIANT_PURPLE),
                 (BED_TYPE_KEESON, KEESON_VARIANT_BASE),
                 (BED_TYPE_KEESON, KEESON_VARIANT_MMKDT),
+                ("ahb_mybed", None),
                 ("linx", None),
                 (BED_TYPE_KEESON, KEESON_VARIANT_JSON),
             ),

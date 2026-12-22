@@ -434,6 +434,8 @@ _BED_TRAITS: Final[dict[str, BedTraits]] = {
     "active_sleep": BedTraits(position_feedback=True, connection_scoped_state=True, persistent_connection=True, owns_device_info_reads=True),
     "paramount": BedTraits(position_feedback=True, connection_scoped_state=True, max_angles={"head": 75, "back": 75, "legs": 30, "feet": 30}),
     "myisense": replace(_NO_ANGLES_SCOPED, owns_device_info_reads=True, connection_timeout=15, cancellation_only_stop=True),
+    "ahb_mybed": replace(_NO_ANGLES_SCOPED, owns_device_info_reads=True, cancellation_only_stop=True),
+    "ahb_mybed_pump": replace(_NO_ANGLES_SCOPED, owns_device_info_reads=True, allow_position_estimates=False),
     BED_TYPE_NEUMA: replace(
         _NO_ANGLES_SCOPED, owns_device_info_reads=True, connection_timeout=20,
         cancellation_only_stop=True, single_address_native_both=False,
@@ -1131,6 +1133,7 @@ _KINDS: Final[dict[str, DeviceKind]] = {
     BED_TYPE_OKIN_RF_ECO_BT: DeviceKind.LIFT,
     "star_elevate": DeviceKind.LIFT,
     BED_TYPE_ADAPTIQ: DeviceKind.MATTRESS,
+    "ahb_mybed_pump": DeviceKind.MATTRESS,
     "aireloom_adapt": DeviceKind.MATTRESS,
     "auto_pilot_2": DeviceKind.MATTRESS,
     "bryte": DeviceKind.MATTRESS,
@@ -1402,7 +1405,7 @@ MASSAGE_SETTING_UNUSED_BED_TYPES: Final = frozenset(
      "awmotion", "dreamsense", BED_TYPE_NORDIC_ERGO, BED_TYPE_XPBASE, "dreamotion_smart", "smart_comfort_synergy", "solace", "saatva", "sonicsleep", "star_elevate", "starcode_abm5_4",
      "starcode_m1x12", "starcode_m5x5", "svane", "symphony", "symphony_sleep",
      "tempur_au", "tempur_curve", "timotion_ahf", "tranquil", "vmatbasic",
-     "myisense", "myisense_pump", BED_TYPE_NEUMA,
+     "myisense", "myisense_pump", BED_TYPE_NEUMA, "ahb_mybed", "ahb_mybed_pump",
      "wsilver_products", "yamada", "ormatek", "konfurt", "softide", "powersbedding", "intellibed",
      *SOFTIDE_EEBB_BED_TYPES,
     }
