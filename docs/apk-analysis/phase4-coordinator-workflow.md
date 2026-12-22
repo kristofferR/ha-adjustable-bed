@@ -199,7 +199,9 @@ Then:
    the fixed claims and what depends on them. Anything still unresolved after
    that recheck becomes `DEFERRED`; accept the rest.
 4. An accepted report reopens only for a concrete protocol defect or a changed
-   input, with a scoped repair and a scoped recheck, never a fresh full run.
+   input, with a scoped repair and a scoped recheck, never a fresh full run. A
+   newer build of the app is a changed input: see
+   [Updates to audited apps](APP_UPDATES.md#audit-an-update).
 
 ## Reconcile clusters by command table
 

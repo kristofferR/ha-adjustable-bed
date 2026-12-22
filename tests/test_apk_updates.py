@@ -1,0 +1,274 @@
+"""The app update check keeps what matters and never drops what it could not read."""
+
+from __future__ import annotations
+
+import importlib.util
+import struct
+import sys
+import zipfile
+from pathlib import Path
+
+import pytest
+
+_PATH = Path(__file__).resolve().parents[1] / "scripts" / "apk_updates.py"
+_SPEC = importlib.util.spec_from_file_location("apk_updates", _PATH)
+assert _SPEC and _SPEC.loader
+updates = importlib.util.module_from_spec(_SPEC)
+sys.modules[_SPEC.name] = updates
+_SPEC.loader.exec_module(updates)
+
+Build = updates.Build
+
+
+def elf(texts: bytes, *, align: int) -> bytes:
+    """A 64-bit library whose read-only data starts at a page boundary."""
+    data_at = align
+    table_at = data_at + len(texts)
+    header = bytearray(64)
+    header[:5] = b"\x7fELF\x02"
+    struct.pack_into("<Q", header, 0x28, table_at)
+    struct.pack_into("<2H", header, 0x3A, 64, 2)
+    code = struct.pack("<IIQQQQ", 0, 1, 4, 0, 0, 999_999) + bytes(24)
+    data = struct.pack("<IIQQQQ", 0, 1, 2, 0, data_at, len(texts)) + bytes(24)
+    return bytes(header).ljust(data_at, b"\0") + texts + code + data
+
+
+def dex(texts: list[str]) -> bytes:
+    """A dex file with strings and no classes."""
+    offsets, pool = [], b""
+    start = 0x70 + 4 * len(texts)
+    for text in texts:
+        offsets.append(start + len(pool))
+        pool += bytes([len(text)]) + text.encode() + b"\0"
+    header = bytearray(0x70)
+    struct.pack_into("<2I", header, 0x38, len(texts), 0x70)
+    return bytes(header) + struct.pack(f"<{len(texts)}I", *offsets) + pool
+
+
+def apk(path: Path, files: dict[str, bytes]) -> Path:
+    with zipfile.ZipFile(path, "w") as archive:
+        for name, data in files.items():
+            archive.writestr(name, data)
+    return path
+
+
+def test_codes_models_and_bed_words_survive_the_noise_filter() -> None:
+    fresh = {"QX4417702", "0a1b2c3d4e", "footMassageUp", "blinkTimer"}
+    finds = updates.compare(Build(), Build(texts=fresh), noise=fresh)
+    assert finds.models == ["QX4417702"]
+    assert finds.codes == ["0a1b2c3d4e"]
+    assert finds.bed_words == ["footMassageUp"]
+    assert finds.other_words == []
+
+
+def test_backup_and_repeated_digits_are_not_finds() -> None:
+    texts = {"removeBackupDev", "maxbackup", "00000000", "0123456789abcdef", "SHA-256"}
+    finds = updates.compare(Build(), Build(texts=texts), noise=set())
+    assert not finds.bed_words
+    assert not finds.codes
+    assert not finds.models
+
+
+def test_a_dart_text_with_a_changed_trailing_byte_is_not_new() -> None:
+    old = Build(stack="Flutter", texts={"Massage typer", "Lumbar Up"})
+    new = Build(stack="Flutter", texts={"Massage type", "Lumbar Up1", "Lumbar Down"})
+    assert updates.compare(old, new, noise=set()).bed_words == ["Lumbar Down"]
+
+
+def test_reads_a_page_aligned_flutter_library_inside_an_xapk(tmp_path: Path) -> None:
+    library = elf(b"Zero gravity\0_state@123456\0", align=16384)
+    apk(tmp_path / "base.apk", {"classes.dex": dex(["hello"])})
+    apk(tmp_path / "config.apk", {"lib/arm64-v8a/libapp.so": library})
+    bundle = apk(
+        tmp_path / "app.xapk",
+        {name: (tmp_path / name).read_bytes() for name in ("base.apk", "config.apk")},
+    )
+    build = updates.read_build([bundle])
+    assert build.stack == "Flutter"
+    assert {"hello", "Zero gravity", "_state"} <= build.texts
+    assert not build.unreadable
+
+
+@pytest.mark.parametrize(
+    "files",
+    [
+        {"classes.dex": dex(["stub"]), "lib/arm64-v8a/libjiagu.so": b"x"},
+        {"assets/readme.txt": b"no code"},
+    ],
+)
+def test_packed_or_missing_code_is_reported(tmp_path: Path, files: dict[str, bytes]) -> None:
+    assert updates.read_build([apk(tmp_path / "base.apk", files)]).unreadable
+
+
+@pytest.mark.parametrize(
+    ("new", "expected"),
+    [
+        (b'{"on":  "7", "flat": "2"}', '(changed): adds "on": "7"; drops "on": "1"'),
+        (b'{"on": "1"}', '(changed): drops "flat": "2"'),
+        (b'{"flat": "2", "on": "1"}', "(changed): same values, moved"),
+        (None, '(gone): drops "flat": "2"; "on": "1"'),
+    ],
+)
+def test_every_table_change_is_listed(new: bytes | None, expected: str) -> None:
+    after = {} if new is None else {"a.json": new}
+    changes = updates.table_changes({"a.json": b'{"on": "1", "flat": "2"}'}, after)
+    assert changes == [f"a.json {expected}"]
+
+
+MERGED = "| 024 | MERGED | Bed · `com.a.bed` | 1.0 (10) | [PR #1](x) |"
+CLUSTER = "| 061 | MERGED | `cluster-003` · `com.b.one`, `com.b.two` | 1.1 (3), 2.0 (7) | x |"
+
+
+def listing(code: int) -> updates.Listing:
+    return updates.Listing(title="Bed", code=code, name="9", updated="Dec 1, 2026", notes="")
+
+
+def newer(monkeypatch: pytest.MonkeyPatch, tmp_path: Path, body: str, runs=(), judged=None):
+    monkeypatch.setattr(
+        updates, "play_listings", lambda packages: {name: listing(20) for name in packages}
+    )
+    state = updates.State(tmp_path)
+    state.judged = judged or {}
+    found = updates.newer_builds(updates.tracker_rows(body), dict(runs), state)
+    return {package: update.known for package, update in found.items()}
+
+
+def test_cluster_members_keep_their_own_versions(monkeypatch, tmp_path) -> None:
+    assert newer(monkeypatch, tmp_path, f"{MERGED}\n{CLUSTER}") == {
+        "com.a.bed": 10,
+        "com.b.one": 3,
+        "com.b.two": 7,
+    }
+
+
+def test_audited_judged_and_open_builds_are_not_new(monkeypatch, tmp_path) -> None:
+    body = f"{MERGED}\n{CLUSTER}"
+    others = {"com.b.one": 3, "com.b.two": 7}
+    runs = {"com.a.bed": [(20, tmp_path)]}
+    assert newer(monkeypatch, tmp_path, body, runs) == others
+    assert newer(monkeypatch, tmp_path, body, judged={"com.a.bed": {"code": 20}}) == others
+    runs = {"com.c.early": [(5, tmp_path)]}
+    assert newer(monkeypatch, tmp_path, body, runs) == {**others, "com.a.bed": 10, "com.c.early": 5}
+    queued = "| A9 | QUEUED | Bed · `com.a.bed` | — | 1.5 (15) | Update of 024: x |"
+    assert newer(monkeypatch, tmp_path, f"{body}\n{queued}") == others
+
+
+def test_a_partial_play_answer_stops_the_run(monkeypatch, tmp_path) -> None:
+    monkeypatch.setattr(updates, "play_listings", lambda packages: {"com.a.bed": listing(10)})
+    state = updates.State(tmp_path)
+    state.on_play = 300
+    with pytest.raises(RuntimeError, match="Play returned 1 apps"):
+        updates.newer_builds(updates.tracker_rows(MERGED), {}, state)
+
+
+def update(code: int, known: int) -> updates.Update:
+    return updates.Update("Bed", code, "9", "Dec 1, 2026", "", order="024", known=known)
+
+
+@pytest.fixture
+def state(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> updates.State:
+    monkeypatch.setattr(updates, "library", lambda: tmp_path)
+    monkeypatch.setattr(updates, "fetch", lambda package, code, target: target.is_dir())
+    monkeypatch.setattr(updates, "known_here", lambda finds: {})
+    (tmp_path / "digests").mkdir()
+    return updates.State(tmp_path)
+
+
+def add_build(state: updates.State, code: int, texts: list[str]) -> None:
+    folder = state.build_dir("com.a.bed", code)
+    folder.mkdir(parents=True)
+    apk(folder / "base.apk", {"classes.dex": dex(texts)})
+
+
+def prepare(state: updates.State, new: updates.Update) -> str:
+    updates.prepare("com.a.bed", new, state, [], updates.Noise(state.folder / "noise.sqlite"))
+    digest = state.digest("com.a.bed")
+    return digest.read_text() if digest.exists() else ""
+
+
+def test_a_newer_build_does_not_hide_an_unjudged_one(state: updates.State) -> None:
+    add_build(state, 10, ["footUpLeft"])
+    add_build(state, 11, ["footUpLeft", "lumbarNew"])
+    add_build(state, 12, ["footUpLeft", "lumbarNew", "pillowNew"])
+    assert "lumbarNew" in prepare(state, update(11, known=10))
+    digest = prepare(state, update(12, known=10))
+    assert "lumbarNew" in digest and "pillowNew" in digest and "footUpLeft" not in digest
+
+
+def test_an_unreadable_build_is_reported_and_does_not_stop_the_run(state: updates.State) -> None:
+    folder = state.build_dir("com.a.bed", 11)
+    folder.mkdir(parents=True)
+    (folder / "base.apk").write_bytes(b"not a zip")
+    assert "**Could not compare**: BadZipFile" in prepare(state, update(11, known=10))
+    assert state.waiting["com.a.bed"]["code"] == 11
+
+
+def test_a_refused_download_is_retried_before_it_is_reported(state: updates.State) -> None:
+    assert prepare(state, update(11, known=10)) == ""
+    assert not state.waiting
+    state.missing["com.a.bed"]["since"] = "2026-01-01T00:00:00+00:00"
+    assert "**Could not compare**" in prepare(state, update(11, known=10))
+    assert state.waiting["com.a.bed"]["code"] == 11
+    assert not state.missing
+
+
+def test_a_missing_old_build_is_not_a_clean_comparison(state: updates.State) -> None:
+    add_build(state, 11, ["lumbarNew"])
+    digest = prepare(state, update(11, known=10))
+    assert "**Could not compare**: no old build" in digest and "lumbarNew" in digest
+
+
+def test_a_dropped_release_call_shows_its_class() -> None:
+    def build(*shapes: tuple[str, int]) -> updates.Build:
+        methods = updates.Counter(shape for _, shape in shapes)
+        return Build(methods=methods, classes=set(shapes))
+
+    # The same shape in another class must not hide the change.
+    old = build(("a/Remote", 1), ("a/Other", 2))
+    new = build(("a/Remote", 2), ("a/Other", 2))
+    assert updates.compare(old, new, noise=set()).classes == ["a/Remote"]
+    # Nothing replaces a deleted method.
+    gone = build(("a/Other", 2))
+    assert updates.compare(old, gone, noise=set()).classes == ["a/Remote"]
+
+
+def test_classes_shared_by_vendors_come_last() -> None:
+    new = Build(classes={("lib/Shared", 1), ("lib/Shared", 2), ("a/Remote", 3)})
+    finds = updates.compare(Build(), new, noise={"Llib/Shared;"})
+    assert finds.classes == ["a/Remote", "lib/Shared"]
+
+
+def test_a_repeated_verdict_reuses_the_queue_row(monkeypatch: pytest.MonkeyPatch) -> None:
+    row = "| A9 | QUEUED | Bed · `com.a.bed` | — | 9 (11) | Update of 024: pillow |"
+    monkeypatch.setattr(updates, "tracker_body", lambda issue: f"{MERGED}\n{row}")
+    monkeypatch.setattr(updates, "run", lambda *_, **__: pytest.fail("edited the tracker"))
+    assert updates.add_to_queue("com.a.bed", {"code": 11}, "pillow") == "A9"
+
+
+def test_queue_row_goes_after_the_last_row_only() -> None:
+    body = f"## Queue\n\n{MERGED}\n{CLUSTER}\n<!-- end -->\n\n## Definition of done\n"
+    result = updates.with_queue_row(body, "A9", ["QUEUED", "Bed"]).splitlines()
+    assert result.index("| A9 | QUEUED | Bed |") == result.index(CLUSTER) + 1
+    assert len(result) == len(body.splitlines()) + 1
+
+
+def test_parses_a_play_details_block() -> None:
+    text = """=== com.a.bed
+title: Some(
+    "Bed",
+),
+version_code: Some(
+    24,
+),
+version_string: Some(
+    "1.2.0",
+),
+recent_changes_html: Some(
+    "New bed type<br>It\\'s faster &amp; better",
+),
+=== com.gone.app
+NONE
+"""
+    assert updates.parse_details(text) == {
+        "com.a.bed": updates.Listing("Bed", 24, "1.2.0", "", "New bed type / It's faster & better")
+    }
