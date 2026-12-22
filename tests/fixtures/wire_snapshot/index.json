@@ -644,6 +644,14 @@
       "cheers_smart_butler:9",
       "cheers_smart_butler:mattress"
     ],
+    "cheers_z_series": [
+      "cheers_z_series",
+      "cheers_z_series:z007",
+      "cheers_z_series:z008-a",
+      "cheers_z_series:z008-b",
+      "cheers_z_series:z009-b",
+      "cheers_z_series:z009-b:write"
+    ],
     "cheerssleep": [
       "cheerssleep",
       "cheerssleep:134",
@@ -3377,6 +3385,10 @@
       "svane:props_write",
       "svane:props_wwr",
       "svane:svane_remote_jmc"
+    ],
+    "swiss_sense": [
+      "swiss_sense",
+      "swiss_sense:alert"
     ],
     "symphony": [
       "symphony",

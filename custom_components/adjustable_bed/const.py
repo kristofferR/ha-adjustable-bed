@@ -500,6 +500,7 @@ BED_TYPE_EMONS: Final = "emons"
 CONF_EMONS_CONFIRMED_ADDRESS: Final = "emons_confirmed_address"
 BED_TYPE_CHEERS_SMART_BED: Final = "cheers_smart_bed"
 BED_TYPE_CHEERS_SMART_BUTLER: Final = "cheers_smart_butler"
+BED_TYPE_CHEERS_Z_SERIES: Final = "cheers_z_series"
 BED_TYPE_CHEERSSLEEP: Final = "cheerssleep"
 BED_TYPE_SMART_SLEEP: Final = "smart_sleep"
 BED_TYPE_AXIS: Final = "axis"
@@ -644,6 +645,7 @@ BED_TYPE_JIECANG_APP: Final = "jiecang_app"
 BED_TYPE_BEYOSA: Final = "beyosa"
 BED_TYPE_OCTO: Final = "octo"
 BED_TYPE_COSYWORLD: Final = "cosyworld"
+BED_TYPE_SWISS_SENSE: Final = "swiss_sense"
 BED_TYPE_MALOUF_NEW_OKIN: Final = "malouf_new_okin"
 BED_TYPE_MALOUF_LEGACY_OKIN: Final = "malouf_legacy_okin"
 BED_TYPE_MALOUF_APP: Final = "malouf_app"
@@ -1191,6 +1193,7 @@ SUPPORTED_BED_TYPES: Final = [
     BED_TYPE_SMARTBED,
     BED_TYPE_HOMELINK,
     BED_TYPE_CHEERS_SMART_BED,
+    BED_TYPE_CHEERS_Z_SERIES,
     BED_TYPE_CHEERSSLEEP,
     BED_TYPE_AGINGPLACE,
     BED_TYPE_ERGO_WELLNESS,
@@ -1356,6 +1359,7 @@ SUPPORTED_BED_TYPES: Final = [
     BED_TYPE_BEYOSA,
     BED_TYPE_OCTO,
     BED_TYPE_COSYWORLD,
+    BED_TYPE_SWISS_SENSE,
     # Saved by 4.x; the connected bed picks the Gen2 or MlRM route.
     BED_TYPE_LEGGETT_PLATT,
     BED_TYPE_CARESSE_LIMOSS,
@@ -3775,6 +3779,8 @@ BED_MOTOR_PULSE_DEFAULTS: Final = {
     BED_TYPE_OCTO: (3, 350),
     # Cosyworld has an unbounded 350-ms hold; 3 is the HA tap safety bound.
     BED_TYPE_COSYWORLD: (3, 350),
+    # The apps refresh every 60 ms for as long as a key is held.
+    BED_TYPE_SWISS_SENSE: (17, 60),
     # Jiecang: 100ms delay → 10 repeats = 1.0s total
     # Source: com.jiecang.app.android.jiecangbed ANALYSIS.md
     BED_TYPE_JIECANG: (10, 100),

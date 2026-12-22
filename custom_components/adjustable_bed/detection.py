@@ -81,6 +81,7 @@ from .const import (
     BED_TYPE_CASPER_SLEEP_SXB,
     BED_TYPE_CHEERS_SMART_BED,
     BED_TYPE_CHEERS_SMART_BUTLER,
+    BED_TYPE_CHEERS_Z_SERIES,
     BED_TYPE_CHERISH,
     BED_TYPE_CNZXA,
     BED_TYPE_COMFORT_BED,
@@ -310,6 +311,7 @@ from .const import (
     BED_TYPE_SUTA,
     BED_TYPE_SUTA_KING_KOIL,
     BED_TYPE_SVANE,
+    BED_TYPE_SWISS_SENSE,
     BED_TYPE_SWISSFLEX,
     BED_TYPE_SYMPHONY,
     BED_TYPE_SYMPHONY_SLEEP,
@@ -317,6 +319,7 @@ from .const import (
     BED_TYPE_TEMPUR_CHINA,
     BED_TYPE_TIMOTION_AHF,
     BED_TYPE_TITAN_ENSO,
+    BED_TYPE_TOPCARE,
     BED_TYPE_TRANQUIL,
     BED_TYPE_TRUEMOTION,
     BED_TYPE_UMEC_TBA3,
@@ -490,7 +493,7 @@ from .discovery_hints import (
 from .discovery_hints._hints import ManufacturerHint, NameHint
 from .discovery_hints.linak import matches_vindo_advertisement
 from .discovery_hints.richmat import ATLAS_LIFT_NAME_HINT, PURELY_SLEEP_NAME_HINT, TOPCARE_NAME_HINT
-from .profiles import aeroflex_bed, ahb_mybed, reverie_remote
+from .profiles import aeroflex_bed, ahb_mybed, cheers_z_series, reverie_remote, swiss_sense
 from .profiles import cheers_smart_bed as cheers_smart_bed_app
 from .profiles.aeroflex import SCAN_NAME as AEROFLEX_SCAN_NAME
 from .profiles.ai_bed import ADAPTIVE_MODELS as AI_BED_ADAPTIVE_MODELS
@@ -819,7 +822,10 @@ def _rests_on_shared_service(
         and not any(
             isinstance(hint, ManufacturerHint)
             or isinstance(hint, NameHint) and not hint.bed_types.issubset(
-                {"avek", BED_TYPE_AMINACH, BED_TYPE_AMINACH_BASIC, *MOTECK_ADAPTER_BED_TYPES, "softide", BED_TYPE_SMART_AIR_BED}
+                {
+                    "avek", BED_TYPE_AMINACH, BED_TYPE_AMINACH_BASIC, *MOTECK_ADAPTER_BED_TYPES,
+                    "softide", BED_TYPE_SMART_AIR_BED, BED_TYPE_CHEERS_Z_SERIES, BED_TYPE_SWISS_SENSE,
+                }
             )
             for hint in first.hints
         )
@@ -857,6 +863,7 @@ BED_TYPE_DISPLAY_NAMES: dict[str, str] = {
     "ergo_wellness": "Ergo Wellness app",
     "smart_sleep": "OKIN Smart Sleep app",
     BED_TYPE_CHEERS_SMART_BUTLER: "CHEERS Smart Butler (芝华仕智能管家) app",
+    BED_TYPE_CHEERS_Z_SERIES: "CHEERS Z series, Z007 to Z009 models (芝华仕智能床Z系) app",
     BED_TYPE_SECRET_MOTIONBED: "Secret Motion Bed (시크릿 모션베드) app",
     BED_TYPE_OKIN_REMOTE_BTS: "OKIN smart remote app (DewertOkin)",
     "sleep_assistant": "Sleep Assist",
@@ -1172,6 +1179,7 @@ BED_TYPE_DISPLAY_NAMES: dict[str, str] = {
     BED_TYPE_RONCO_MOTION: "Ronco Motion app (ECONOMY / PREMIUM)",
     BED_TYPE_OCTO: "OCTO Smart Control",
     BED_TYPE_COSYWORLD: "Cosyworld Smart Control",
+    BED_TYPE_SWISS_SENSE: "Spirit Adaptix / Swiss Sense app",
     BED_TYPE_REVERIE: "Reverie app",
     BED_TYPE_REVERIE_REMOTE: reverie_remote.REVERIE.label,
     BED_TYPE_SERTA_MOTION_SIGNATURE: reverie_remote.SERTA.label,
@@ -2010,6 +2018,7 @@ def detect_new_bed(service_info: BluetoothServiceInfoBleak) -> DetectionResult:
             *(result.ambiguous_types or ()), BED_TYPE_CUSTOMATIC_DEMO,
         ]))
         result.signals.append("name:customatic_demo_app_candidate")
+    _offer_name_rule_apps(service_info, service_uuids, result)
     if not any(signal.startswith("excluded:") for signal in result.signals):
         # Each name belongs to several apps, and the app also wants its service.
         for app, service in (
@@ -2024,6 +2033,38 @@ def detect_new_bed(service_info: BluetoothServiceInfoBleak) -> DetectionResult:
                 result.ambiguous_types = list(dict.fromkeys([*(result.ambiguous_types or ()), app]))
             result.signals.append(f"name:{app}_app_candidate")
     return result
+
+
+def _offer_name_rule_apps(
+    service_info: BluetoothServiceInfoBleak, service_uuids: list[str], result: DetectionResult
+) -> None:
+    """Offer a new bed two apps whose loose name rules also fit other receivers.
+
+    Both rules accept a token anywhere in the name, on a service that several
+    beds share, so they only add a choice. A bed already set up never sees them.
+    """
+    if any(signal.startswith("excluded:") for signal in result.signals):
+        return
+    ffe0 = SOLACE_SERVICE_UUID.lower() in service_uuids
+    if swiss_sense.matches_name(service_info.name) and not ffe0:
+        # The Star2 receiver, whichever of its apps the bed came with.
+        if result.bed_type is None:
+            result.bed_type, result.confidence = BED_TYPE_SWISS_SENSE, 0.3
+        elif result.bed_type == BED_TYPE_OCTO:
+            result.confidence = min(result.confidence, 0.5)
+            result.ambiguous_types = [*(result.ambiguous_types or ()), BED_TYPE_SWISS_SENSE]
+        else:
+            return
+        result.signals.append("name:swiss_sense_app_candidate")
+    elif cheers_z_series.remote_from_name(service_info.name) and (
+        result.bed_type in (None, BED_TYPE_TOPCARE)
+        # An FFE0 receiver no name rule knows, which is only guessed to be an Octo.
+        or ffe0 and result.bed_type == BED_TYPE_OCTO and result.confidence <= 0.5
+    ):
+        others = [result.bed_type] if result.bed_type else []
+        result.ambiguous_types = [*others, *(result.ambiguous_types or ())] or None
+        result.bed_type, result.confidence = BED_TYPE_CHEERS_Z_SERIES, 0.3
+        result.signals.append("name:cheers_z_series_app_candidate")
 
 
 def detect_bed_type_detailed(service_info: BluetoothServiceInfoBleak) -> DetectionResult:

@@ -48,7 +48,7 @@ Devices & services > Adjustable Bed** and choose **Reconfigure**.
 | Caresse | [Vibradorm](beds/vibradorm.md) |
 | Carpe Diem Beds | [Linak](beds/linak.md), [Vindö](beds/vindo.md) |
 | Casper | [Casper Base](beds/casper-base.md), [Richmat](beds/richmat.md) |
-| CHEERS | [CHEERS 5-Star Mattress](beds/cheers-smart-bed.md#cheers-5-star-mattress), [CHEERS Smart Bed](beds/cheers-smart-bed.md), [CHEERS Smart Butler](beds/cheers-smart-butler.md) |
+| CHEERS | [CHEERS 5-Star Mattress](beds/cheers-smart-bed.md#cheers-5-star-mattress), [CHEERS Smart Bed](beds/cheers-smart-bed.md), [CHEERS Smart Butler](beds/cheers-smart-butler.md), [CHEERS Z series (Z007 to Z009)](beds/motomotion.md#cheers-z-series) |
 | CheersSleep | [CheersSleep](beds/cheerssleep.md) |
 | Costco | [Keeson](beds/keeson.md) |
 | Cosyworld | [OCTO Smart Control](beds/octo.md#cosyworld-smart-control) |
@@ -188,6 +188,7 @@ Devices & services > Adjustable Bed** and choose **Reconfigure**.
 | Smartbed | [SmartBed app](beds/smartbed.md) |
 | Solace | [Solace](beds/ff_frame.md) |
 | Sono Quality | [Sono Quality](beds/ativita.md#sono-quality) |
+| Spirit | [Spirit Adaptix and Swiss Sense](beds/octo-star2.md#spirit-adaptix-and-swiss-sense) |
 | Star International | [Galaxy Bed Control](beds/richmat.md#galaxy-bed-control) |
 | StarCode | [StarCode](beds/okin-nframe.md#adjustablem5x4) |
 | Stareep | [Stareep](beds/stareep.md) |
@@ -198,7 +199,7 @@ Devices & services > Adjustable Bed** and choose **Reconfigure**.
 | SUTA | [SUTA Smart Home](beds/suta.md) |
 | Svane | [Jensen / Svane](beds/jensen.md) |
 | Sven & Son | [Richmat](beds/richmat.md) |
-| Swiss Sense | [Adaptiq Sleep](beds/adaptiq.md) |
+| Swiss Sense | [Adaptiq Sleep](beds/adaptiq.md), [Spirit Adaptix and Swiss Sense](beds/octo-star2.md#spirit-adaptix-and-swiss-sense) |
 | Symphony | [Okin](beds/okin-nframe.md) |
 | SYNARGY | [Smart Comfort seats](beds/smart-comfort.md) |
 | Takeda | [Takeda Colchões](beds/ativita.md#takeda-colchões) |

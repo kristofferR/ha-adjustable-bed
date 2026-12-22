@@ -50,6 +50,7 @@ from .const import (
     BED_TYPE_CARESSE_LIMOSS,
     BED_TYPE_CHEERS_SMART_BED,
     BED_TYPE_CHEERS_SMART_BUTLER,
+    BED_TYPE_CHEERS_Z_SERIES,
     BED_TYPE_CHERISH,
     BED_TYPE_COMFORT_BED,
     BED_TYPE_COMFORT_ENHANCEMENT3,
@@ -196,6 +197,7 @@ from .const import (
     BED_TYPE_STAWETT_REMOTE,
     BED_TYPE_SUPERIOR_SLEEP,
     BED_TYPE_SVANE,
+    BED_TYPE_SWISS_SENSE,
     BED_TYPE_SYMPHONY,
     BED_TYPE_SYMPHONY_SLEEP,
     BED_TYPE_TEMPUR_CHINA,
@@ -421,6 +423,9 @@ _BY_BED_TYPE: Final[dict[str, SideProfile]] = {
         variant_owned=True,
     ),
     BED_TYPE_CHEERS_SMART_BUTLER: SideProfile("CHEERS Smart Butler"),
+    BED_TYPE_CHEERS_Z_SERIES: SideProfile(
+        "CHEERS Z series (Z007 to Z009)", frozenset({CONF_MOTOR_COUNT, CONF_HAS_MASSAGE}),
+    ),
     BED_TYPE_SECRET_MOTIONBED: SideProfile("Secret Motion Bed"),
     BED_TYPE_ZINUS: SideProfile("Zinus智能", variant_owned=True),
     BED_TYPE_OKIN_REMOTE_BTS: SideProfile(
@@ -680,6 +685,7 @@ _BY_BED_TYPE: Final[dict[str, SideProfile]] = {
         ),
     ),
     BED_TYPE_SVANE: SideProfile("Svane Remote", variant_owned=True),
+    BED_TYPE_SWISS_SENSE: SideProfile("Spirit Adaptix / Swiss Sense"),
 }
 _BY_VARIANT: Final[dict[tuple[str, str], SideProfile]] = {
     (BED_TYPE_RICHMAT_CLASSIC_APPS, "innova2"): SideProfile("Innova Control", variant_owned=True),

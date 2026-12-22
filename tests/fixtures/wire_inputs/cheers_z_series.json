@@ -1,0 +1,13 @@
+{
+  "layouts": {
+    "cheers_z_series": {"services": {"0000ffe0-0000-1000-8000-00805f9b34fb": ["0000ffe1-0000-1000-8000-00805f9b34fb"]}, "properties": {"*": ["write", "write-without-response", "notify"]}}
+  },
+  "scenarios": {
+    "cheers_z_series": {"bed_type": "cheers_z_series", "entry_data": {"product_type": "Z009-A", "motor_count": 3, "has_massage": false, "disable_angle_sensing": true}, "startup": ["async_on_connect"]},
+    "cheers_z_series:z007": {"bed_type": "cheers_z_series", "entry_data": {"product_type": "Z007", "motor_count": 2, "has_massage": false, "disable_angle_sensing": true}, "startup": ["async_on_connect"], "layout_id": "cheers_z_series"},
+    "cheers_z_series:z008-a": {"bed_type": "cheers_z_series", "entry_data": {"product_type": "Z008-A", "motor_count": 2, "has_massage": false, "disable_angle_sensing": true}, "startup": ["async_on_connect"], "layout_id": "cheers_z_series"},
+    "cheers_z_series:z008-b": {"bed_type": "cheers_z_series", "entry_data": {"product_type": "Z008-B", "motor_count": 2, "has_massage": true, "disable_angle_sensing": true}, "startup": ["async_on_connect"], "layout_id": "cheers_z_series"},
+    "cheers_z_series:z009-b": {"bed_type": "cheers_z_series", "entry_data": {"product_type": "Z009-B", "motor_count": 3, "has_massage": true, "disable_angle_sensing": true}, "startup": ["async_on_connect"], "layout_id": "cheers_z_series"},
+    "cheers_z_series:z009-b:write": {"bed_type": "cheers_z_series", "entry_data": {"product_type": "Z009-B", "motor_count": 3, "has_massage": true, "disable_angle_sensing": true}, "startup": ["async_on_connect"], "layout_id": "cheers_z_series", "properties": ["write"]}
+  }
+}

@@ -901,6 +901,9 @@
       "local_name": "CYR[MN]*"
     },
     {
+      "local_name": "CZJM*RMT*"
+    },
+    {
       "local_name": "CZR[MN]*"
     },
     {
@@ -2856,7 +2859,7 @@
       "local_name": "RMRN*"
     },
     {
-      "local_name": "RMTC*"
+      "local_name": "RMT*"
     },
     {
       "local_name": "RNRN*"
@@ -3681,6 +3684,9 @@
     },
     {
       "local_name": "XSRM*"
+    },
+    {
+      "local_name": "XTC*"
     },
     {
       "local_name": "XTRM*"
@@ -5378,6 +5384,9 @@
     },
     {
       "local_name": "x1r[Mm]*"
+    },
+    {
+      "local_name": "xtc*"
     },
     {
       "local_name": "y2R[Mm]*"
