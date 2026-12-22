@@ -1247,33 +1247,29 @@ async def test_native_toggle_with_an_open_result_is_asked_after_the_window(
 
 @pytest.mark.parametrize(
     ("later", "delay", "toggles"),
-    [(0x40, 0.25, 0), (0x00, 0.25, 1), (0x40, 0.45, 0), (None, 0, 1)],
+    [(True, 0.25, 0), (False, 0.25, 1), (True, 0.45, 0), (None, 0, 1)],
 )
 async def test_streamed_reports_around_a_blind_toggle_decide_after_the_window(
-    later: int | None, delay: float, toggles: int
+    later: bool | None, delay: float, toggles: int
 ) -> None:
     """A receiver may stream on, lose a report, or report once and stay silent."""
-    ctrl = make_controller("okin_legacy", "S750")
-    sender = MagicMock(uuid=TRANSPORTS["okin_legacy"].notify_characteristic)
+    for ctrl in light_controllers("okin_legacy"):
 
-    def report(light: int) -> None:
-        payload = bytearray(10)
-        payload[7] = light
-        ctrl._notification_handler(sender, payload)
+        async def write(_uuid: str, _data: bytes, *, response: bool = True, ctrl=ctrl) -> None:
+            light_report(ctrl, "okin_legacy", False)
 
-    async def write(_uuid: str, _data: bytes, *, response: bool = True) -> None:
-        report(0x00)
+        with virtual_clock():
+            ctrl.client.write_gatt_char.side_effect = write
+            await ctrl.lights_toggle()
+            light_report(ctrl, "okin_legacy", False)
+            ctrl.client.write_gatt_char.reset_mock(side_effect=True)
+            if later is not None:
+                asyncio.get_running_loop().call_later(
+                    delay, light_report, ctrl, "okin_legacy", later
+                )
+            await ctrl.lights_on()
 
-    with virtual_clock():
-        ctrl.client.write_gatt_char.side_effect = write
-        await ctrl.lights_toggle()
-        report(0x00)
-        ctrl.client.write_gatt_char.reset_mock(side_effect=True)
-        if later is not None:
-            asyncio.get_running_loop().call_later(delay, report, later)
-        await ctrl.lights_on()
-
-    assert len(written(ctrl)) == toggles
+        assert len(written(ctrl)) == toggles
 
 
 @pytest.mark.parametrize("transport", ["okin_new", "okin_legacy"])
