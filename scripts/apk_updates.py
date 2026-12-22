@@ -54,6 +54,11 @@ QUEUE = 1670
 OPEN_STATUSES = {"QUEUED", "IN PROGRESS", "IN REVIEW"}
 # Play refuses some older apps to a new phone, so an older one is tried next.
 DEVICES = ("px_9a", "sm_a13_5g", "hw_mate20")
+# Who judges the updates. The second one steps in when a model is retired or refused.
+JUDGES = (
+    ("codex", "gpt-6.2-sol", "reasoningEffort=medium"),
+    ("claudeAgent", "claude-opus-5-6", "effort=medium"),
+)
 # The weekly check has failed for good once it misses two weeks in a row.
 BROKEN_AFTER = timedelta(days=13)
 # Play refuses apps for other countries. Mirrors usually get the build within weeks.
@@ -930,8 +935,16 @@ check fails" in docs/apk-analysis/APP_UPDATES.md, find the cause and fix it. The
 
 def start_thread(title: str, message: str) -> None:
     project = library().parents[1]
-    run("t3", "thread", "start", "--worktree", REF, "--title", title, project, "-",
-        stdin=message)  # fmt: skip
+    errors = []
+    for provider, model, option in JUDGES:
+        try:
+            run("t3", "thread", "start", "--worktree", REF, "--title", title,
+                "--provider", provider, "--model", model, "--option", option,
+                project, "-", stdin=message)  # fmt: skip
+            return
+        except RuntimeError as error:
+            errors.append(str(error))
+    raise RuntimeError("; ".join(errors))
 
 
 def command_run() -> None:

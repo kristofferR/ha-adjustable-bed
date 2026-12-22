@@ -97,15 +97,16 @@ analyst's input.
 
 ## When the check fails
 
-The timer retries a failed run twice. After two weeks without a finished run it
-starts a thread to repair the check. Look at the log first:
+The timer retries a failed run twice, and shows a desktop notification when that does
+not help. After two weeks without a finished run it starts a thread to repair the check.
+Look at the log first:
 
 ```sh
 journalctl --user -u apk-updates.service -n 100
 ```
 
-The usual causes are an expired Play login, a changed Play response, or a tracker
-table that no longer parses. If only Kristoffer can renew the login, say exactly what
+The usual causes are an expired Play login, a changed Play response, a tracker table
+that no longer parses, or retired models in the script's `JUDGES`. If only Kristoffer can renew the login, say exactly what
 is needed.
 
 ## Setup
@@ -116,6 +117,7 @@ an update to any checkout. It needs:
 - `~/.local/share/apk-play/` with `apkeep`, `gpdetails/gpdetails` and the Play
   credentials in `.cred/`. Never print or copy the credentials.
 - `gh`, `t3`, `aapt` and `git` on the path.
-- `~/.config/systemd/user/apk-updates.service` and `apk-updates.timer`.
+- `apk-updates.timer`, `apk-updates.service` and `apk-updates-failed.service` in
+  `~/.config/systemd/user/`.
 
 `apk_updates.py check` lists newer builds without downloading anything.
