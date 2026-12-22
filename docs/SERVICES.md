@@ -85,6 +85,7 @@ For named raise/lower/stop voice commands and Apple Home controls, see
 | [`muuegm_enable_alarm`](#muuegm_enable_alarm) | MUUEGM: enable alarm | Preserve an ABF07 alarm's reported fields while enabling or disabling it. |
 | [`dreamsense_light`](#dreamsense_light) | Dream Sense, Likimio and +XP BASE lighting | Set the bed light color or duration after a Dream Sense Bed, Likimio or +XP BASE receiver reports lighting support. |
 | [`fsm_relax_calibrate`](#fsm_relax_calibrate) | FSM Relax: calibrate | Calibrate the bed with its configured motor directions. Calibration is sent once; if Home Assistant reports an error, check the bed before you try again. |
+| [`fitbed_mattress`](#fitbed_mattress) | FitBed mattress | Sends a body profile, measures or stores body pressure, or reads sleep records. Private data is returned only to the caller. |
 | [`floyd_action`](#floyd_action) | Floyd: settings | Moves to a preset, saves over a built-in preset, or links a bed to a room in the app. |
 | [`furnimove_action`](#furnimove_action) | FurniMove: press button | Presses one of the handset's buttons, optionally holding it. |
 | [`furnimove_massage_duration`](#furnimove_massage_duration) | FurniMove: massage duration | Sets the massage duration shown in Home Assistant. It is not sent to the bed, so massage does not stop when the time is up. |
@@ -116,6 +117,7 @@ For named raise/lower/stop voice commands and Apple Home controls, see
 | [`luuna`](#luuna) | Luuna: settings | Sets the light of a Luuna bed, or reads the name of its sleep sensor. Set its alarm with Set alarm and its clock with Set bed clock. Only the options your bed reports can run. |
 | [`richmat_rise`](#richmat_rise) | Luuna Rise and Power Cool: settings | Sets light, aromatherapy and massage timers for a Luuna Rise or Power Cool bed. Set its alarm with Set alarm. Light and aromatherapy settings require a capability reply from the bed. |
 | [`sinca_comfort_command`](#sinca_comfort_command) | Sinca Comfort Bed controls | Refresh settings, read or disable the alarm, adjust automatic anti-snore, or consume local history. |
+| [`mattress_self_check`](#mattress_self_check) | Mattress self-check | Runs the self-check of a Smart Bed, MLS Sleep, 瑞梦思Sleep or FitBed mattress and returns what it finds. It can take 20 minutes. |
 | [`meise_motion_sleep`](#meise_motion_sleep) | meise.motion sleep settings | Configure automatic anti-snore or read local history on Sleep receivers. |
 | [`mline_command`](#mline_command) | M Line: settings | Sets sleep privacy or anti-snore, reads the current settings or alarm, or downloads sleep history. |
 | [`mlily`](#mlily) | MLILY: settings | Sets the alarm, light, massage and anti-snore options of an MLILY bed, or reads and sets its separate sleep sensor. |
@@ -1735,6 +1737,51 @@ selected `bed_layout` (single by default) to choose the lift time. Provide
 the model's `lift_speed`, `down_time`, and `down_speed` when they differ
 from the app's defaults of 50, 1800, and 50.
 
+## FitBed
+
+### `fitbed_mattress`
+
+Run one confirmed operation on a connected [FitBed](beds/fitbed.md) mattress.
+Use an administrator account, supply `device_id`, `operation` and
+`confirmed: true`, and request response data. Send inputs in `settings`.
+
+**The profile, pressure and records are private.** They are returned only to
+the caller and removed from Home Assistant's service event. Use a one-time
+call, since scripts and automation traces keep what you type.
+
+| Operation | Settings and effect |
+|---|---|
+| `send_profile` | Sends any of the three groups below to the mattress. |
+| `level` | Levels the mattress for up to 60 seconds before a measurement. Returns `level`. Keep the bed empty. |
+| `capture_pressure` | Measures the person lying in `posture`: `back`, `left_side` or `right_side`. Returns 30 `pressures`, in five rows of six. |
+| `upload_pressure` | Stores 30 `pressures` for a `posture`, for example ones measured before. `levels` optionally adds the high and low value, each from 0 to 99, that the mattress reported for a saved position. |
+| `read_records` | Returns the stored in and out of bed, movement and pressure records with their times, then sets the clock. |
+| `erase_records` | Permanently erases the stored records. Read them first. |
+
+The record operations need **Adjustment speed and sleep records** in the bed's
+settings. A record's `mode` and `value` are the mattress's own numbers.
+
+| Profile group | Fields |
+|---|---|
+| `body` | `sex` (`male` or `female`), `height` 50 to 200 cm, `weight` 20 to 200 kg, `age` |
+| `bedding` | `pillow_height` (`high`, `medium`, `low`), `pillow_firmness`, `mattress_feel`, `shoulder_preference`, `waist_preference` and `leg_preference` (`firm`, `medium`, `soft`), all `medium` unless set, and a list of `conditions` |
+| `clothing` | `shirt` from `xxs` to `xxxxl`, `trousers` 0 to 100 inches |
+
+The conditions are `cervical_spondylosis`, `left_shoulder_periarthritis`,
+`right_shoulder_periarthritis`, `lumbar_pain`, `lumbar_muscle_strain`,
+`lumbar_disc_herniation`, `left_rib_pain` and `right_rib_pain`.
+
+```yaml
+action: adjustable_bed.fitbed_mattress
+data:
+  device_id: YOUR_DEVICE_ID
+  operation: capture_pressure
+  settings:
+    posture: back
+  confirmed: true
+response_variable: pressure
+```
+
 ## Flexx Motion
 
 <a id="flexx_motion_enable_alarm"></a><a id="flexx_motion_delete_alarm"></a>
@@ -1863,6 +1910,29 @@ it is. Galaxy has no separate sleep sensor.
 
 ## GhostBed
 GhostBed app beds support `set_alarm` slots 1–4 with weekdays and `wake_mode_1` (Basic) or `wake_mode_2` (Pro). Both bank reports must be available before editing. `sync_clock` writes HA local time. Confirmed native Delete alarm buttons compact the four records; see [GhostBed](beds/flexispot.md#ghostbed).
+
+## Glamour and FitBed mattresses
+
+### `mattress_self_check`
+
+Runs the self-check of a [Smart Bed, MLS Sleep or 瑞梦思Sleep](beds/glamour.md)
+or [FitBed](beds/fitbed.md) mattress and returns its findings. Set
+`confirmed: true` and request response data. Choose one receiver of a combined
+bed with `side`.
+
+**Clear the bed first.** The mattress inflates and deflates its zones, for up
+to 20 minutes on a Smart Bed, MLS Sleep or 瑞梦思Sleep mattress. A new command
+to the same mattress ends the check.
+
+| Field | Meaning |
+|---|---|
+| `check` | `empty` (default), or `load` on a FitBed with a person lying still |
+| `ignore_warnings` | Go on when someone is found on the bed, or when the load check warns. Off by default, which ends the check with an error |
+
+On a Smart Bed, MLS Sleep or 瑞梦思Sleep mattress the result lists the faults
+and values of the zones, sensors and pumps. `unanswered` names the parts the
+mattress did not finish. A FitBed returns its temperature, sensor, switch and
+motor faults, or the load, movement and torque findings.
 
 ## GM Bed Control 3.0.2
 

@@ -110,6 +110,7 @@ from .const import (
     BED_TYPE_ERGOBED,
     BED_TYPE_ESHINE,
     BED_TYPE_ESHINE_OKIN,
+    BED_TYPE_FITBED,
     BED_TYPE_FLEXISPOT,
     BED_TYPE_FLEXX_LINK,
     BED_TYPE_FSM_RELAX,
@@ -310,6 +311,7 @@ from .const import (
     CONF_ERGO_WELLNESS_BED_ID,
     CONF_ERGO_WELLNESS_DUAL_READINGS,
     CONF_ERGO_WELLNESS_TIMED_MODES,
+    CONF_FITBED_EXTRAS,
     CONF_FSM_RELAX_MEMORY_NAMES,
     CONF_FURNIMOVE_REMOTE,
     CONF_GARDAFLEX_CONFIRMED_ADDRESS,
@@ -467,6 +469,8 @@ from .profiles import (
     dauphin,
     dewert_smart_remote,
     emons,
+    fitbed,
+    glamour,
     gmmotors_302,
     heka,
     lowrider,
@@ -598,6 +602,15 @@ _APP_DEFINED: Final = GENERIC_FIELDS
 _ALWAYS_MASSAGE: Final = frozenset({CONF_HAS_MASSAGE})
 # The pulse count stays visible: it bounds each HA movement at the app's cadence.
 _NECTAR_MOVE: Final = _FIXED_LAYOUT | _ALWAYS_MASSAGE | {CONF_DISABLE_ANGLE_SENSING}
+
+# A mattress without motors or massage, whose settings are single writes.
+_MATTRESS_ONLY: Final[Mapping[str, Any]] = {
+    CONF_MOTOR_COUNT: 2,
+    CONF_HAS_MASSAGE: False,
+    CONF_DISABLE_ANGLE_SENSING: True,
+    CONF_MOTOR_PULSE_COUNT: 1,
+    CONF_MOTOR_PULSE_DELAY_MS: 0,
+}
 
 _OWNED_BY_BED_TYPE: Final[dict[str, frozenset[str]]] = {
     BED_TYPE_DUNLOPILLO: _APP_DEFINED - {CONF_PROTOCOL_VARIANT, CONF_MOTOR_PULSE_COUNT},
@@ -1740,6 +1753,31 @@ def _heka_seed(
     model = heka.advertised(advertised_local_name(discovered) or "")
     if model and data.get(CONF_PROTOCOL_VARIANT) in (None, "auto"):
         return {**data, CONF_PROTOCOL_VARIANT: model}
+    return dict(data)
+
+
+def _fitbed_seed(
+    _hass: HomeAssistant, data: Mapping[str, Any], discovered: BluetoothServiceInfoBleak | None
+) -> dict[str, Any]:
+    from .bluetooth_transport import advertised_local_name
+
+    kind = fitbed.advertised(advertised_local_name(discovered))
+    if kind and data.get(CONF_PROTOCOL_VARIANT) in (None, "auto"):
+        return {**data, CONF_PROTOCOL_VARIANT: kind}
+    return dict(data)
+
+
+def _glamour_seed(
+    app: glamour.App,
+    _hass: HomeAssistant,
+    data: Mapping[str, Any],
+    discovered: BluetoothServiceInfoBleak | None,
+) -> dict[str, Any]:
+    from .bluetooth_transport import advertised_local_name
+
+    receiver = app.receiver(advertised_local_name(discovered))
+    if receiver and data.get(CONF_PROTOCOL_VARIANT) in (None, "auto"):
+        return {**data, CONF_PROTOCOL_VARIANT: receiver}
     return dict(data)
 
 
@@ -4762,6 +4800,22 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
             CONF_DISABLE_ANGLE_SENSING: data.get(CONF_PROTOCOL_VARIANT) not in heka.BASES,
         },
     ),
+    BED_TYPE_FITBED: SetupProfile(
+        owns=_MATTRESS_ONLY,
+        questions=(
+            Question(CONF_PROTOCOL_VARIANT, fitbed.TYPES, REQUIRED),
+            Question(CONF_FITBED_EXTRAS, default=False),
+        ),
+        seed=_fitbed_seed,
+    ),
+    **{
+        bed_type: SetupProfile(
+            owns=_MATTRESS_ONLY,
+            questions=(Question(CONF_PROTOCOL_VARIANT, glamour.choices(bed_type), REQUIRED),),
+            seed=partial(_glamour_seed, app),
+        )
+        for bed_type, app in glamour.APPS.items()
+    },
     BED_TYPE_SHUS: SetupProfile(
         owns={
             CONF_MOTOR_COUNT: SET_BY_PROFILE,

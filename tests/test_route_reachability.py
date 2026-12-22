@@ -1494,7 +1494,116 @@ def xpbase_cases() -> Iterator[Case]:
             yield Case("xpbase", model, scenario("xpbase:" + model), rows)
 
 
+def _glamour_actions(controller: Any) -> Iterator[Operation]:
+    yield "check", lambda: controller.self_check(load=False, proceed=True)
+    if controller.app.feel:
+        # The selects end on strong, so soft is a change again.
+        yield "soft", lambda: controller.set_feel("soft")
+
+
+def glamour_cases() -> Iterator[Case]:
+    """Each receiver of the three Glamour mattress apps against its own app's literals.
+
+    An interrupted check and a failed activation send one more frame each, which
+    ``tests/test_glamour.py`` covers.
+    """
+    from custom_components.adjustable_bed.profiles.glamour import APPS
+    from tests.glamour_vectors import CONTROL, SHORT
+
+    failure_only = {("8e5a60", (0,)), ("8e5a45", (2,))}
+    mode_pushes = ("8e5a38", "8e5a39", "8e5a3a", "8e5a3d")
+    for sid in (sid for bed_type in APPS for sid in scenario_ids(bed_type)):
+        setup = scenario(sid)
+        role = APPS[setup.bed_type].receivers[setup.protocol_variant]
+        rows = {}
+        for apps, head, fields, frame in (*CONTROL, *SHORT):
+            sides = {
+                "8e5a31": role.modes,
+                "8e5a30": (*role.modes, role.side),
+                "8e5a32": (role.side,),
+                "a5a50d": (role.side,),
+            }
+            if (
+                setup.bed_type not in apps
+                or (head, fields) in failure_only
+                or (head in sides and fields[0] not in sides[head])
+                # The fake bed pushes these after a mode change on the same link.
+                or (head in mode_pushes and not role.modes)
+            ):
+                continue
+            rows[f"{head} {fields}"] = bytes.fromhex(frame)
+        yield Case(
+            setup.bed_type, setup.protocol_variant, setup, rows, family_actions=_glamour_actions
+        )
+
+
+def _fitbed_actions(controller: Any) -> Iterator[Operation]:
+    from custom_components.adjustable_bed.profiles import fitbed as app
+
+    def steps(label: str) -> Iterator[Operation]:
+        for key, *_ in app.STEPS:
+            yield f"{label}:{key}", lambda k=key: controller.step(k)
+        yield f"{label}:recommend", controller.recommend
+
+    yield "on", lambda: controller.set_power(True)
+    yield "manual", lambda: controller.set_mode("manual")
+    yield from steps("manual")
+    for posture in app.POSTURES:
+        yield f"custom:{posture}", lambda: controller.set_mode("custom")
+
+        async def choose(value: str = posture) -> None:
+            controller.choose_posture(value)
+
+        yield f"choose:{posture}", choose
+        yield from steps(posture)
+        yield f"save:{posture}", controller.save_posture
+        yield (
+            f"capture:{posture}",
+            lambda p=posture: controller.operation("capture_pressure", {"posture": p}),
+        )
+    yield "level", lambda: controller.operation("level", {})
+    for load in (False, True):
+        yield f"check:{load}", lambda value=load: controller.self_check(load=value, proceed=True)
+    if controller.extras:
+        for value in app.SPEEDS:
+            yield f"speed:{value}", lambda v=value: controller.set_speed(v)
+        yield "read", lambda: controller.operation("read_records", {})
+        yield "erase", lambda: controller.operation("erase_records", {})
+
+
+def fitbed_cases() -> Iterator[Case]:
+    """Every fixed FitBed frame on every side its mattress type has.
+
+    Frames that carry a user's value or a record number are in ``tests/test_fitbed.py``.
+    """
+    from tests.fitbed_vectors import VECTORS
+
+    valued = {
+        "inputSHWToDevice", "inputInformationToDevice", "inputChiMaToDevice", "setRtcTimeToDev",
+        "sendCustomInfoToDevice", "sendCustomInfoToDevice2", "sendCustomInfozishiToDevice",
+        "getBedNumData", "getBedMoveUpData", "getBedTiyaData",
+    }  # fmt: skip
+    # Only mattresses the app's account marks as having them.
+    extras = {
+        "getAdjustValueToDevice", "setAdjustValueToDevice", "getBedDataAddress", "getBedMacId",
+        "getBedRtcTime", "stopGetReportData", "clearBedData",
+    }  # fmt: skip
+    for sid in scenario_ids("fitbed"):
+        setup = scenario(sid)
+        double = setup.protocol_variant == "double"
+        rows = {}
+        for name, args, frame in VECTORS:
+            data = bytes.fromhex(frame)
+            sided = data[:2] in (b"\x1e\x30", b"\x1e\x31") or "AdjustValue" in name
+            if name in valued or (not double and (name in extras or (sided and data[6]))):
+                continue
+            rows[f"{name}{args}"] = data
+        yield Case("fitbed", setup.protocol_variant, setup, rows, family_actions=_fitbed_actions)
+
+
 FAMILIES: tuple[Callable[[], Iterator[Case]], ...] = (
+    glamour_cases,
+    fitbed_cases,
     ai_mattress_cases,
     xpbase_cases,
     sensai_cases,

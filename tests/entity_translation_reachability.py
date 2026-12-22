@@ -28,6 +28,7 @@ from custom_components.adjustable_bed.climate import (
     _build_side_thermal_climate_description,
 )
 from custom_components.adjustable_bed.const import (
+    BED_TYPE_FITBED,
     BED_TYPE_HARLEQUIN,
     BED_TYPE_JD_JINGZAO,
     BED_TYPE_MEISE_MOTION,
@@ -35,6 +36,7 @@ from custom_components.adjustable_bed.const import (
     BED_TYPE_SLEEP_NUMBER_MCR,
     CONF_BED_TYPE,
     CONF_BLE_DEVICE_NAME,
+    CONF_FITBED_EXTRAS,
     CONF_JD_JINGZAO_RECEIVER,
     CONF_PRODUCT_TYPE,
     CONF_PROTOCOL_VARIANT,
@@ -231,6 +233,8 @@ async def factory_controllers() -> list[BedController]:
                 if bed_type == "dorsal":
                     coordinator.entry.data["product_type"] = "A3RM" if variant == "restored" else ""
                     coordinator.entry.data[CONF_BLE_DEVICE_NAME] = "QRRM0001"
+                if bed_type == BED_TYPE_FITBED:
+                    coordinator.entry.data[CONF_FITBED_EXTRAS] = True
                 if bed_type == "instant_comfort":
                     coordinator.entry.data["product_type"] = "two" if variant == "anm5" else "pf4"
                 coordinator.entry.options = {}

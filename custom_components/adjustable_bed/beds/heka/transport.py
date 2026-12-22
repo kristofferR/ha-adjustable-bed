@@ -1,17 +1,22 @@
-"""One subscribed HEKA receiver. Transactions never follow a reconnect."""
+"""One subscribed FFE1 receiver of a Glamour app. Transactions never follow a reconnect.
+
+HEKA, Smart Bed, MLS Sleep, 瑞梦思Sleep and FitBed share this link.
+"""
 
 from __future__ import annotations
 
 import asyncio
 from collections.abc import Callable, Generator
-from contextlib import contextmanager
+from contextlib import contextmanager, suppress
 from dataclasses import dataclass, field
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, ClassVar
 
+from bleak.exc import BleakError
 from homeassistant.exceptions import ServiceValidationError
+from homeassistant.util.json import JsonObjectType
 
 from ...codec import heka
-from ...command_scheduler import note_frame_skipped
+from ...command_scheduler import copy_context_without_command, note_frame_skipped
 from ...errors import BedNotConnectedError, invalid
 from ...profiles import heka as app
 from ..base import BedController
@@ -33,6 +38,9 @@ class Link:
     ready: bool = False
     occupied: bool = False
     replies: asyncio.Queue[bytes] = field(default_factory=lambda: asyncio.Queue(128))
+    # Answers to pushes, written in order outside any command.
+    answers: asyncio.Queue[Callable[[], bytes]] = field(default_factory=asyncio.Queue)
+    answering: asyncio.Task[None] | None = None
 
     def clear(self) -> None:
         while not self.replies.empty():
@@ -40,6 +48,16 @@ class Link:
 
 
 class Receiver(BedController):
+    # The error for a missing channel or a receiver that is not the selected one.
+    receiver_error: ClassVar[str] = "heka_receiver"
+    # Which write to use when the channel offers both kinds.
+    acknowledged: ClassVar[bool] = True
+
+    @staticmethod
+    def private(data: bytes) -> bool:
+        """Whether traces and logs must hide this frame."""
+        return heka.private(data)
+
     def __init__(self, coordinator: AdjustableBedCoordinator) -> None:
         super().__init__(coordinator)
         self._link: Link | None = None
@@ -98,7 +116,7 @@ class Receiver(BedController):
         return True
 
     def _format_command_trace_payload(self, command: bytes) -> dict[str, Any] | None:
-        return None if heka.private(command) else super()._format_command_trace_payload(command)
+        return None if self.private(command) else super()._format_command_trace_payload(command)
 
     @property
     def address(self) -> str:
@@ -140,7 +158,7 @@ class Receiver(BedController):
             or "notify" not in chars[0].properties
             or not {"write", "write-without-response"}.intersection(chars[0].properties)
         ):
-            raise BedNotConnectedError("heka_receiver")
+            raise BedNotConnectedError(self.receiver_error)
         self._link = link = Link(client, chars[0], session.is_current)
         await session.async_start_notify()
         self.check(link)
@@ -164,7 +182,7 @@ class Receiver(BedController):
         def receive(sender: BleakGATTCharacteristic, payload: bytearray) -> None:
             if self.owns(link) and sender.handle == link.char.handle:
                 data = bytes(payload)
-                self.forward_raw_notification(app.IO, data, log_payload=not heka.private(data))
+                self.forward_raw_notification(app.IO, data, log_payload=not self.private(data))
                 self.receive(link, data)
 
         async with self._ble_lock, asyncio.timeout(3):
@@ -182,6 +200,8 @@ class Receiver(BedController):
     def on_disconnect(self) -> None:
         if link := self._link:
             link.ready = False
+            if link.answering is not None:
+                link.answering.cancel()
             link.clear()
             link.replies.put_nowait(b"")
         self._link = None
@@ -226,7 +246,8 @@ class Receiver(BedController):
         await self._write_gatt_with_retry(
             app.IO,
             data,
-            response="write" in link.char.properties,
+            response="write" in link.char.properties
+            and (self.acknowledged or "write-without-response" not in link.char.properties),
             expected_client=link.client,
             characteristic=link.char,
             before_write=lambda: self.check(link),
@@ -239,6 +260,90 @@ class Receiver(BedController):
         )
         if not cleanup:
             self.check_cancel(link)
+
+    async def wait(
+        self,
+        link: Link,
+        match: Callable[[bytes], bool],
+        timeout: float,
+        *,
+        cleanup: bool = False,
+    ) -> bytes:
+        """Filter in the receiving session, under the original deadline."""
+
+        async def receive_matching() -> bytes:
+            while True:
+                data = await link.replies.get()
+                self.check(link)
+                if match(data):
+                    return data
+
+        async with asyncio.timeout(timeout):
+            if cleanup:
+                return await receive_matching()
+            self.check_cancel(link)
+            reply = asyncio.create_task(receive_matching())
+            cancel = asyncio.create_task(self._coordinator.cancel_command.wait())
+            try:
+                await asyncio.wait((reply, cancel), return_when=asyncio.FIRST_COMPLETED)
+            finally:
+                for task in (reply, cancel):
+                    task.cancel()
+                await asyncio.gather(reply, cancel, return_exceptions=True)
+            self.check_cancel(link)
+            return reply.result()
+
+    async def submit(
+        self, link: Link, data: bytes, on_submit: Callable[[], None] | None = None
+    ) -> None:
+        """Send one setting. A STOP or a newer command ends it without an error."""
+        with self.finish_on_stop():
+            await self.send(link, data, on_submit=on_submit)
+
+    async def ask(
+        self,
+        link: Link,
+        data: bytes,
+        *,
+        length: int = 1,
+        timeout: float = 2,
+        attempts: int = 1,
+        track: bool = True,
+    ) -> bytes:
+        """Return the payload of the reply with the request's head."""
+        for _ in range(attempts):
+            link.clear()
+            await self.send(link, data, track=track)
+            try:
+                reply = await self.wait(
+                    link, lambda d: d[:3] == data[:3] and len(d) >= 3 + length, timeout
+                )
+            except TimeoutError:
+                continue
+            return reply[3:]
+        raise invalid("heka_reply")
+
+    def answer(self, link: Link, build: Callable[[], bytes]) -> None:
+        """Queue the app's immediate answer to a push. ``build`` runs when it is sent."""
+        link.answers.put_nowait(build)
+        if link.answering is None or link.answering.done():
+
+            def start() -> asyncio.Task[None]:
+                return self._coordinator.entry.async_create_background_task(
+                    self._coordinator.hass, self._send_answers(link), "mattress_answers"
+                )
+
+            link.answering = copy_context_without_command().run(start)
+
+    async def _send_answers(self, link: Link) -> None:
+        with suppress(BedNotConnectedError):
+            while not link.answers.empty():
+                with suppress(BleakError, TimeoutError):
+                    await self.send(link, link.answers.get_nowait()(), cleanup=True, track=False)
+
+    async def self_check(self, *, load: bool, proceed: bool) -> JsonObjectType:
+        """Run the app's self-check and return its findings."""
+        raise self.not_supported("a self-check")
 
     async def write_command(
         self,

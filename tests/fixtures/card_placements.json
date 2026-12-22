@@ -1971,6 +1971,30 @@
   "card_role": "up",
   "card_motor": "feet"
  },
+ "button:fitbed_back_down": {
+  "card_section": "firmness"
+ },
+ "button:fitbed_back_up": {
+  "card_section": "firmness"
+ },
+ "button:fitbed_head_down": {
+  "card_section": "firmness"
+ },
+ "button:fitbed_head_up": {
+  "card_section": "firmness"
+ },
+ "button:fitbed_legs_down": {
+  "card_section": "firmness"
+ },
+ "button:fitbed_legs_up": {
+  "card_section": "firmness"
+ },
+ "button:fitbed_recommend": {
+  "card_section": "firmness"
+ },
+ "button:fitbed_save_posture": {
+  "card_section": "firmness"
+ },
  "button:flex_light": {
   "card_section": "lighting"
  },
@@ -2715,6 +2739,15 @@
  },
  "button:massage_wave_previous": {
   "card_section": "massage"
+ },
+ "button:mattress_activate": {
+  "card_section": "utility"
+ },
+ "button:mattress_calibrate": {
+  "card_section": "utility"
+ },
+ "button:mattress_refresh": {
+  "card_section": "hidden"
  },
  "button:mattresspoint_disable_alarm": {
   "card_section": "utility"
@@ -7215,6 +7248,15 @@
  "select:ergobq_side": {
   "card_section": "utility"
  },
+ "select:fitbed_mode": {
+  "card_section": "firmness"
+ },
+ "select:fitbed_posture": {
+  "card_section": "firmness"
+ },
+ "select:fitbed_speed": {
+  "card_section": "firmness"
+ },
  "select:flexispot_left_angle": {
   "card_section": "utility"
  },
@@ -7368,6 +7410,15 @@
  "select:massage_timer": {
   "card_section": "massage",
   "card_role": "timer"
+ },
+ "select:mattress_feel": {
+  "card_section": "firmness"
+ },
+ "select:mattress_range": {
+  "card_section": "firmness"
+ },
+ "select:mattress_speed": {
+  "card_section": "firmness"
  },
  "select:maxprime_axis": {
   "card_section": "utility"
@@ -8479,6 +8530,12 @@
   "card_section": "motors",
   "card_motor": "feet"
  },
+ "sensor:fitbed_activity": {
+  "card_section": "firmness"
+ },
+ "sensor:fitbed_firmware": {
+  "card_section": "hidden"
+ },
  "sensor:flexirest_fault": {
   "card_section": "hidden"
  },
@@ -8863,6 +8920,12 @@
   "card_role": "timer"
  },
  "sensor:massage_timer_mode": {
+  "card_section": "hidden"
+ },
+ "sensor:mattress_activation": {
+  "card_section": "hidden"
+ },
+ "sensor:mattress_firmware": {
   "card_section": "hidden"
  },
  "sensor:mattress_left_1_schedule": {
@@ -10245,6 +10308,12 @@
  "switch:ergobq_massage_sync": {
   "card_section": "massage"
  },
+ "switch:fitbed_deep": {
+  "card_section": "utility"
+ },
+ "switch:fitbed_power": {
+  "card_section": "firmness"
+ },
  "switch:flexispot_left_snore": {
   "card_section": "utility"
  },
@@ -10352,6 +10421,15 @@
  },
  "switch:massage": {
   "card_section": "massage"
+ },
+ "switch:mattress_smart_mode": {
+  "card_section": "firmness"
+ },
+ "switch:mattress_smart_mode_left": {
+  "card_section": "firmness"
+ },
+ "switch:mattress_smart_mode_right": {
+  "card_section": "firmness"
  },
  "switch:mattresspoint_massage": {
   "card_section": "massage"

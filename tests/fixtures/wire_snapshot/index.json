@@ -1085,6 +1085,10 @@
       "eshine_okin:eshine_e30003100",
       "eshine_okin:eshine_e5000"
     ],
+    "fitbed": [
+      "fitbed",
+      "fitbed:double"
+    ],
     "flex_remote": [
       "aireloom_remote",
       "aireloom_remote:p2",
@@ -1124,6 +1128,16 @@
       "furnimove:props_wwr",
       "furnimove:rf",
       "furnimove:unknown_handset"
+    ],
+    "glamour": [
+      "glamour_smart_bed",
+      "glamour_smart_bed:right",
+      "mls_sleep",
+      "mls_sleep:right",
+      "ruimengsi_sleep",
+      "ruimengsi_sleep:left_pair",
+      "ruimengsi_sleep:right",
+      "ruimengsi_sleep:right_pair"
     ],
     "glideaway_motion": [
       "glideaway_motion",

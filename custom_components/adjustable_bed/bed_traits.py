@@ -81,6 +81,7 @@ from .const import (
     BED_TYPE_ERGOMOTION_4,
     BED_TYPE_ESHINE,
     BED_TYPE_ESHINE_OKIN,
+    BED_TYPE_FITBED,
     BED_TYPE_FLEXISPOT,
     BED_TYPE_FLEXX_LINK,
     BED_TYPE_FSM_RELAX,
@@ -143,6 +144,7 @@ from .const import (
     BED_TYPE_MLILY0,
     BED_TYPE_MLILY_CLASSIC,
     BED_TYPE_MLILY_REMOTE,
+    BED_TYPE_MLS_SLEEP,
     BED_TYPE_MOODBASE,
     BED_TYPE_MOTION_BED,
     BED_TYPE_MOTOMOTION,
@@ -250,6 +252,7 @@ from .const import (
     CONNECTION_MODE_ALWAYS,
     CONNECTION_MODE_IDLE,
     CONNECTION_MODE_RELEASE,
+    GLAMOUR_BED_TYPES,
     IFLEX_RECEIVER_KEYS,
     KEESON_LAYOUT_APP_BED_TYPES,
     KEESON_VARIANT_COMFORTFURNITURE,
@@ -399,6 +402,11 @@ _NONE: Final = BedTraits()
 _NO_ANGLES: Final = BedTraits(no_angle_feedback=True)
 _SCOPED: Final = BedTraits(connection_scoped_state=True)
 _NO_ANGLES_SCOPED: Final = BedTraits(no_angle_feedback=True, connection_scoped_state=True)
+_GLAMOUR: Final = BedTraits(
+    no_angle_feedback=True, connection_scoped_state=True, owns_device_info_reads=True,
+    single_address_native_both=False, session_bound_stop=True, allow_position_estimates=False,
+    persistent_connection=True, cancellation_only_stop=True, connection_timeout=10,
+)
 _ICTRL: Final = replace(
     _NO_ANGLES_SCOPED, owns_device_info_reads=True, single_address_native_both=False,
     session_bound_stop=True, scoped_hold_release=True, single_command_target=True,
@@ -580,6 +588,10 @@ _BED_TRAITS: Final[dict[str, BedTraits]] = {
         session_bound_stop=True, allow_position_estimates=False, persistent_connection=True,
         cancellation_only_stop=True,
     ),
+    # The apps hold the link to answer the mattress. Settings are single writes.
+    **dict.fromkeys((BED_TYPE_FITBED, *GLAMOUR_BED_TYPES), _GLAMOUR),
+    BED_TYPE_FITBED: replace(_GLAMOUR, single_address_native_both=True, connection_timeout=20),
+    BED_TYPE_MLS_SLEEP: replace(_GLAMOUR, connection_timeout=6),
     BED_TYPE_SHUS: replace(
         _PERCENT_FEEDBACK_SCOPED, owns_device_info_reads=True, single_address_native_both=False,
         cancellation_only_stop=True,
@@ -1153,6 +1165,8 @@ _KINDS: Final[dict[str, DeviceKind]] = {
     "star_elevate": DeviceKind.LIFT,
     BED_TYPE_ADAPTIQ: DeviceKind.MATTRESS,
     "ahb_mybed_pump": DeviceKind.MATTRESS,
+    BED_TYPE_FITBED: DeviceKind.MATTRESS,
+    **dict.fromkeys(GLAMOUR_BED_TYPES, DeviceKind.MATTRESS),
     "aireloom_adapt": DeviceKind.MATTRESS,
     "auto_pilot_2": DeviceKind.MATTRESS,
     "bryte": DeviceKind.MATTRESS,

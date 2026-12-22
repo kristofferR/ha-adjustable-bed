@@ -699,6 +699,7 @@
           "auto_pilot_layout": "Sleepers and available sides",
           "product_type": "App product, model or layout",
           "shus_lift_layout": "Lift layout",
+          "fitbed_extras": "Adjustment speed and sleep records",
           "sleepys_elite_selector": "Control box the app lists",
           "logicdata_app_profile": "Bed app",
           "logicdata_app_family": "Command family",
@@ -830,6 +831,7 @@
           "auto_pilot_layout": "Match the app. Only include sides that are yours or unassigned.",
           "product_type": "The product, model or layout the app shows for this bed.",
           "shus_lift_layout": "Choose the lift layout shown in the SHUS app.",
+          "fitbed_extras": "Turn on if the FitBed app shows an adjustment speed button for this mattress.",
           "has_massage": "Show the massage controls.",
           "sleepys_elite_selector": "The control box the MFRM Sleepy's Elite app shows for this bed. Choose none if it names none.",
           "logicdata_app_profile": "The app you use with this bed.",
@@ -1693,6 +1695,7 @@
           "auto_pilot_layout": "Sleepers and available sides",
           "product_type": "App product, model or layout",
           "shus_lift_layout": "Lift layout",
+          "fitbed_extras": "Adjustment speed and sleep records",
           "fsm_relax_memory_names": "Memory names",
           "moteck_head_motor_3": "Motor for the head section",
           "moteck_head_motor_5": "Motor for the head section",
@@ -1864,6 +1867,7 @@
           "auto_pilot_layout": "Match the app. Only include sides that are yours or unassigned.",
           "product_type": "The product, model or layout the app shows for this bed.",
           "shus_lift_layout": "Choose the lift layout shown in the SHUS app.",
+          "fitbed_extras": "Turn on if the FitBed app shows an adjustment speed button for this mattress.",
           "sleeptracker_restricted": "Leave off. Turn on only if the app connects to this processor without signing in.",
           "kaidi_sofa_acu_no": "Filled in from the bed. Change it only if the side controls are wrong.",
           "kaidi_room_id": "A bed that is already set up keeps its room number, so keep the number shown. For a new bed, choose its room, then use the enrollment action after setup.",
@@ -2029,6 +2033,7 @@
           "auto_pilot_layout": "Sleepers and available sides",
           "product_type": "App product, model or layout",
           "shus_lift_layout": "Lift layout",
+          "fitbed_extras": "Adjustment speed and sleep records",
           "protocol_variant": "Bed model or remote",
           "sleepys_elite_selector": "Control box the app lists",
           "vibradorm_control_type": "App control layout",
@@ -2205,6 +2210,7 @@
           "auto_pilot_layout": "Match the app. Only include sides that are yours or unassigned.",
           "product_type": "The product, model or layout the app shows for this bed.",
           "shus_lift_layout": "Choose the lift layout shown in the SHUS app.",
+          "fitbed_extras": "Turn on if the FitBed app shows an adjustment speed button for this mattress.",
           "gmmotor_side": "The side GM Control drives with this product. The product must offer that side.",
           "kaidi_room_id": "A bed that is already set up keeps its room number, so keep the number shown. For a new bed, choose its room, then use the enrollment action after setup.",
           "kaidi_sofa_acu_no": "Filled in from the bed. Change it only if the side controls are wrong.",
@@ -2343,6 +2349,7 @@
           "auto_pilot_layout": "Sleepers and available sides",
           "product_type": "App product, model or layout",
           "shus_lift_layout": "Lift layout",
+          "fitbed_extras": "Adjustment speed and sleep records",
           "protocol_variant": "Bed model or remote",
           "sleepys_elite_selector": "Control box the app lists",
           "vibradorm_control_type": "App control layout",
@@ -2519,6 +2526,7 @@
           "auto_pilot_layout": "Match the app. Only include sides that are yours or unassigned.",
           "product_type": "The product, model or layout the app shows for this bed.",
           "shus_lift_layout": "Choose the lift layout shown in the SHUS app.",
+          "fitbed_extras": "Turn on if the FitBed app shows an adjustment speed button for this mattress.",
           "gmmotor_side": "The side GM Control drives with this product. The product must offer that side.",
           "kaidi_room_id": "A bed that is already set up keeps its room number, so keep the number shown. For a new bed, choose its room, then use the enrollment action after setup.",
           "kaidi_sofa_acu_no": "Filled in from the bed. Change it only if the side controls are wrong.",
@@ -6449,6 +6457,39 @@
       "heka_refresh": {
         "name": "Refresh mattress"
       },
+      "mattress_refresh": {
+        "name": "Refresh mattress"
+      },
+      "mattress_activate": {
+        "name": "Activate mattress"
+      },
+      "mattress_calibrate": {
+        "name": "Calibrate sensors"
+      },
+      "fitbed_head_down": {
+        "name": "Lower head, raise shoulder"
+      },
+      "fitbed_head_up": {
+        "name": "Raise head, lower shoulder"
+      },
+      "fitbed_back_up": {
+        "name": "Raise back and waist, lower hip"
+      },
+      "fitbed_back_down": {
+        "name": "Lower back and waist, raise hip"
+      },
+      "fitbed_legs_up": {
+        "name": "Increase leg pressure"
+      },
+      "fitbed_legs_down": {
+        "name": "Decrease leg pressure"
+      },
+      "fitbed_recommend": {
+        "name": "Recommended firmness"
+      },
+      "fitbed_save_posture": {
+        "name": "Save sleep position"
+      },
       "adaptiq_soft": {
         "name": "Soft"
       },
@@ -9602,6 +9643,26 @@
           "locked": "Locked"
         }
       },
+      "mattress_firmware": {
+        "name": "Firmware version"
+      },
+      "mattress_activation": {
+        "name": "Activation status",
+        "state": {
+          "active": "Active",
+          "inactive": "Inactive"
+        }
+      },
+      "fitbed_activity": {
+        "name": "Firmness adjustment",
+        "state": {
+          "adjusting": "Adjusting",
+          "idle": "Idle"
+        }
+      },
+      "fitbed_firmware": {
+        "name": "Firmware version"
+      },
       "smartlife_left_firmness_memory": {
         "name": "Saved left firmness"
       },
@@ -10519,6 +10580,21 @@
       },
       "heka_side_2": {
         "name": "Second side automatic adjustment"
+      },
+      "mattress_smart_mode": {
+        "name": "Smart mode"
+      },
+      "mattress_smart_mode_left": {
+        "name": "Left smart mode"
+      },
+      "mattress_smart_mode_right": {
+        "name": "Right smart mode"
+      },
+      "fitbed_power": {
+        "name": "Power"
+      },
+      "fitbed_deep": {
+        "name": "Deep personalization"
       },
       "smartlife_left_relaxation": {
         "name": "Left relaxation"
@@ -14112,6 +14188,54 @@
           "gentle": "Gentle",
           "balanced": "Balanced",
           "power": "Power"
+        }
+      },
+      "mattress_range": {
+        "name": "Adjustment range",
+        "state": {
+          "small": "Small",
+          "medium": "Medium",
+          "large": "Large"
+        }
+      },
+      "mattress_speed": {
+        "name": "Adjustment speed",
+        "state": {
+          "very_slow": "Very slow",
+          "slow": "Slow",
+          "moderate": "Moderate"
+        }
+      },
+      "mattress_feel": {
+        "name": "Mattress feel",
+        "state": {
+          "soft": "Soft",
+          "strong": "Strong"
+        }
+      },
+      "fitbed_mode": {
+        "name": "Firmness mode",
+        "state": {
+          "adaptive": "Adaptive",
+          "custom": "Custom",
+          "manual": "Manual",
+          "flat": "Flat"
+        }
+      },
+      "fitbed_posture": {
+        "name": "Custom sleep position",
+        "state": {
+          "back": "Back",
+          "left_side": "Left side",
+          "right_side": "Right side"
+        }
+      },
+      "fitbed_speed": {
+        "name": "Adjustment speed",
+        "state": {
+          "slow": "Slow",
+          "moderate": "Moderate",
+          "fast": "Fast"
         }
       },
       "smartlife_left_minutes": {
@@ -19889,6 +20013,53 @@
         }
       }
     },
+    "mattress_self_check": {
+      "name": "Mattress self-check",
+      "description": "Runs the self-check of a Smart Bed, MLS Sleep, 瑞梦思Sleep or FitBed mattress and returns what it finds. It can take 20 minutes.",
+      "fields": {
+        "device_id": {
+          "name": "Bed"
+        },
+        "side": {
+          "name": "Side"
+        },
+        "check": {
+          "name": "Check",
+          "description": "The load check is for FitBed only and needs a person lying still."
+        },
+        "ignore_warnings": {
+          "name": "Ignore warnings",
+          "description": "Go on when the mattress finds someone on the bed, or a problem with the load."
+        },
+        "confirmed": {
+          "name": "Confirm",
+          "description": "Confirm that the bed is clear, or ready for the load check."
+        }
+      }
+    },
+    "fitbed_mattress": {
+      "name": "FitBed mattress",
+      "description": "Sends a body profile, measures or stores body pressure, or reads sleep records. Private data is returned only to the caller.",
+      "fields": {
+        "device_id": {
+          "name": "Bed"
+        },
+        "side": {
+          "name": "Side"
+        },
+        "operation": {
+          "name": "Operation"
+        },
+        "settings": {
+          "name": "Settings",
+          "description": "Enter only the settings for this operation, as listed in the FitBed guide."
+        },
+        "confirmed": {
+          "name": "Confirm operation",
+          "description": "Confirm sending or measuring private data, and any change or deletion of stored data."
+        }
+      }
+    },
     "smartlife_command": {
       "name": "Smartlife, iOBED Remote, Adaptive Sleep and Auto Pilot",
       "description": "Read private history and alarms, change an alarm, schedule a self-check or run a tablet scenario step.",
@@ -23170,6 +23341,48 @@
     "heka_posture": {
       "message": "The study stopped. Check your position and confirm the requested adjustment before restarting."
     },
+    "mattress_receiver": {
+      "message": "Check the selected mattress, its side and its Bluetooth connection."
+    },
+    "mattress_firmware_unsupported": {
+      "message": "The Smart Bed app does not support this mattress firmware."
+    },
+    "mattress_inactive": {
+      "message": "Activate the mattress before changing its mode."
+    },
+    "mattress_feel_download": {
+      "message": "This mattress changes its feel through a firmware update. Use the mattress app for that."
+    },
+    "mattress_calibration": {
+      "message": "The mattress did not finish calibrating. Clear the bed and try again."
+    },
+    "fitbed_off": {
+      "message": "Turn on the mattress first."
+    },
+    "fitbed_step_mode": {
+      "message": "Select manual or custom mode before adjusting the firmness."
+    },
+    "fitbed_custom_mode": {
+      "message": "Select custom mode before saving a sleep position."
+    },
+    "fitbed_limit": {
+      "message": "The mattress is already at the end of this adjustment."
+    },
+    "fitbed_refused": {
+      "message": "The mattress did not accept the data. Check the values and try again."
+    },
+    "fitbed_load": {
+      "message": "The mattress found nobody on the bed, movement or too much weight. Lie still, or ignore warnings to go on."
+    },
+    "fitbed_capture": {
+      "message": "The mattress could not measure the pressure. Lie still in the chosen position and try again."
+    },
+    "fitbed_extras": {
+      "message": "Turn on adjustment speed and sleep records in the bed's settings before using this operation."
+    },
+    "fitbed_settings": {
+      "message": "Check the settings for this operation. The FitBed guide lists them."
+    },
     "smartlife_receiver": {
       "message": "Check the mattress receiver and its Bluetooth connection. Wake the mattress, close the app and try again."
     },
@@ -25798,6 +26011,22 @@
         "temperature": "Apply temperature setting",
         "study": "Run posture study",
         "status": "Check status"
+      }
+    },
+    "fitbed_operation": {
+      "options": {
+        "send_profile": "Send body profile",
+        "level": "Level for measuring",
+        "capture_pressure": "Measure body pressure",
+        "upload_pressure": "Store body pressure",
+        "read_records": "Read sleep records",
+        "erase_records": "Erase sleep records"
+      }
+    },
+    "mattress_check": {
+      "options": {
+        "empty": "Empty bed",
+        "load": "Load"
       }
     },
     "smartlife_action": {

@@ -74,10 +74,12 @@ Devices & services > Adjustable Bed** and choose **Reconfigure**.
 | ErgoSportive | [Keeson](beds/keeson.md) |
 | eShine | [eShine E2000 to E5000](beds/okin-nframe.md#eshine), [eShine E6000](beds/richmat.md#eshine) |
 | Fisiosonno | [Fisiosonno](beds/ativita.md#fisiosonno) |
+| FitBed | [FitBed](beds/fitbed.md) |
 | Flexispot | [Flexispot](beds/flexispot.md) |
 | Floyd | [Kaidi](beds/kaidi.md) |
 | Germany Motions | [GM Bed Control](beds/richmat.md#gm-bed-control) |
 | GhostBed | [Keeson](beds/keeson.md), [GhostBed app](beds/flexispot.md#ghostbed) |
+| Glamour | [Smart Bed](beds/glamour.md#smart-bed) |
 | Glideaway | [Jiecang](beds/jiecang.md), [Keeson](beds/keeson.md) |
 | GM Control | [GM Control](beds/gmmotor.md) |
 | Good Vibe Sleep | [Good Vibe Sleep](beds/richmat.md#good-vibe-sleep) |
@@ -127,6 +129,7 @@ Devices & services > Adjustable Bed** and choose **Reconfigure**.
 | meise.motion | [meise.motion](beds/mline.md#meisemotion) |
 | Member's Mark | [Keeson](beds/keeson.md) |
 | MLILY | [MLILY 1.0.3](beds/richmat.md#mlily-103), [MLILY 3.1.1](beds/richmat.md#mlily-311), [MLILY Control](beds/richmat.md#mlily-control), [MLILY Remote](beds/richmat.md#mlily-remote), [MLILY Supreme](beds/richmat.md#mlily-supreme), [Richmat](beds/richmat.md) |
+| MLS | [MLS Sleep](beds/glamour.md#mls-sleep) |
 | Morpheus | [Morpheus Bed](beds/okin-nframe.md#morpheus-bed) |
 | MOTECK TBA5 | [MOTECK TBA5](beds/avek.md#moteck-tba5) |
 | MotionFlex | [MotionFlex](beds/richmat.md#motionflex) |
@@ -163,6 +166,7 @@ Devices & services > Adjustable Bed** and choose **Reconfigure**.
 | Rize | [Customatic](beds/okin-nframe.md#customatic-family) (Clarity, Remedy), [Kaidi](beds/kaidi.md) (Remedy III and newer Mouselet-based beds), [Okin](beds/okin-nframe.md), [Okin CST](beds/okin-nframe.md#okin-cst) (Sanctuary, Aviada, Bob, Contempo, II Carefree, II Clarity) |
 | Rondure | [Rt02 Rotobed (Rest Assist)](beds/langjue.md#rest-assist), [1500 Tilt Base](beds/keeson.md#rondure) |
 | Roomi | [Dorsal / Roomi](beds/richmat.md#dorsal--roomi), [ROOMI bed (S655 Plus)](beds/richmat.md#roomi-bed-s655-plus) |
+| Ruimengsi | [瑞梦思Sleep](beds/glamour.md#瑞梦思sleep) |
 | Saatva | [Adjustable bases](beds/richmat.md#saatva) and [Solaire air mattresses](beds/smart-zone-bed.md#saatva-solaire) |
 | Sealy | [Solace](beds/ff_frame.md) (Sealy MotionFlex and [Sealy FlexiRest](beds/ff_frame.md#sealy-flexirest)), [Sealy Posturematic](beds/okin-5a.md#sealy-posturematic-cb35), [Sealy Smart Life China](beds/sealy-smart-life.md), [Taly Sleep](beds/taly.md) (Sealy Trial A12) |
 | Sealy Posturematic | [Sealy Posturematic (CB35)](beds/okin-5a.md#sealy-posturematic-cb35), [Sealy Posturematic app](beds/okin-5a.md#sealy-posturematic-app) |
