@@ -316,6 +316,28 @@ def test_changed_switch_cases_change_the_method() -> None:
     assert method_shape(ranged(5)) == method_shape(listed(5, 6)) != method_shape(ranged(7))
 
 
+def test_a_changed_starting_value_of_a_field_shows_its_class() -> None:
+    def build(name: str, delay: int) -> updates.Build:
+        header = bytearray(0x70)
+        struct.pack_into("<4I", header, 0x38, 1, 0x70, 1, 0x74)  # one string, one type
+        struct.pack_into("<2I", header, 0x60, 1, 0x78)  # one class
+        record = struct.pack("<8I", 0, 1, 0, 0, 0, 0, 0x98, 0x9C)
+        no_methods, one_integer = bytes(4), bytes([1, 0x04, delay, 0])
+        text = bytes([len(name)]) + name.encode() + b"\0"
+        data = (
+            bytes(header) + struct.pack("<2I", 0xA0, 0) + record + no_methods + one_integer + text
+        )
+        result = Build()
+        updates.read_dex(data, result)
+        return result
+
+    # An app may keep its own code below net/ or org/.
+    for package in ("com/bed", "net/bed", "org/bed"):
+        name = f"{package}/Timing"
+        finds = updates.compare(build(f"L{name};", 50), build(f"L{name};", 100), noise=set())
+        assert finds.classes == [name]
+
+
 def test_classes_shared_by_vendors_come_last() -> None:
     new = Build(classes={("lib/Shared", 1), ("lib/Shared", 2), ("a/Remote", 3)})
     finds = updates.compare(Build(), new, noise={"Llib/Shared;"})

@@ -33,7 +33,7 @@ import urllib.parse
 import urllib.request
 import zipfile
 from collections import Counter
-from collections.abc import Generator, Iterable, Iterator
+from collections.abc import Collection, Generator, Iterable, Iterator
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
 from dataclasses import asdict, dataclass, field
@@ -551,7 +551,10 @@ for _width, _opcodes in (
 
 # Classes that are never an app's own. Unlisted libraries only add noise.
 _LIBRARY = re.compile(
-    r"L(android|androidx|kotlin|kotlinx|java|javax|dalvik|okhttp3|okio|retrofit2|rx|dagger|org|net"
+    r"L(android|androidx|kotlin|kotlinx|java|javax|dalvik|okhttp3|okio|retrofit2|rx|dagger"
+    r"|org/(apache|json|greenrobot|intellij|jetbrains|bouncycastle|xmlpull|eclipse|joda|slf4j|xml"
+    r"|reactivestreams|webrtc|chromium|tensorflow|conscrypt|threeten|jsoup|w3c|koin|litepal|junit|codehaus)"
+    r"|net/(sqlcipher|sourceforge|lingala|openid|jpountz|zetetic|danlew|minidev)"
     r"|butterknife|bolts|coil|timber|io/(reactivex|flutter|netty|sentry|realm|grpc|socket|objectbox)"
     r"|com/(google|android|facebook|bumptech|squareup|tencent|alibaba|alipay|huawei|umeng|amazonaws"
     r"|amazon|airbnb|scwang|github|bigkoo|luck|blankj|sina|xiaomi|vivo|meizu|taobao|baidu|amap"
@@ -591,6 +594,10 @@ def read_dex(data: bytes, build: Build) -> None:
         name = pool[descriptors[record[0]]]
         if not record[6] or _LIBRARY.match(name):
             continue
+        values = sorted(_static_values(data, record[7])) if record[7] else []
+        # BuildConfig only holds the version.
+        if values and not name.endswith("/BuildConfig;"):
+            _add_method(set(values), name, build)
         at, counts = record[6], []
         for _ in range(4):
             count, at = _uleb(data, at)
@@ -603,6 +610,21 @@ def read_dex(data: bytes, build: Build) -> None:
             code, at = _uleb(data, at)
             if code:
                 _read_method(data, code, pool, calls, name, build)
+
+
+def _static_values(data: bytes, at: int) -> Iterator[str]:
+    """The starting values of a class's fields, such as a delay, without resource numbers."""
+    count, at = _uleb(data, at)
+    for _ in range(count):
+        kind, size = data[at] & 0x1F, (data[at] >> 5) + 1
+        if kind in (0x1C, 0x1D):  # arrays and annotations do not occur here in practice
+            return
+        if kind in (0x1E, 0x1F):  # null, or a boolean kept in the first byte
+            size = 0
+        raw = data[at + 1 : at + 1 + size]
+        if kind < 0x15 and raw.strip(b"\0") and not (size == 4 and raw[3] == 0x7F):
+            yield f"{kind}:{raw.hex()}"
+        at += 1 + size
 
 
 def own_calls(data: bytes, pool: list[str], descriptors: tuple[int, ...]) -> list[str]:
@@ -674,6 +696,10 @@ def _read_method(
     shape -= {n for n in numbers | cases if n >> 24 == 0x7F or n in (0, 1, 0xF, 0xFF, 0xFFFF)}
     # Counted, because sending a release twice instead of once is a change too.
     shape |= {f"{name} x{times}" for name, times in called.items() if name}
+    _add_method(shape, name, build)
+
+
+def _add_method(shape: Collection[int | str], name: str, build: Build) -> None:
     if shape:
         digest = blake2b(repr(sorted(map(str, shape))).encode(), digest_size=8).digest()
         build.methods[int.from_bytes(digest)] += 1
