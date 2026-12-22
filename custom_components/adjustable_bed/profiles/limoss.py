@@ -1,8 +1,8 @@
 """Profiles over the Limoss DD codec.
 
 ``LEGACY`` serves the ``limoss`` bed type, from the pre-v5 controller.
-``LIMOSS_REMOTE`` (7.1.8), ``FSM_RELAX`` (1.9), ``CARESSE`` (1.3) and ``STAWETT_REMOTE`` (1.3) come from
-their accepted APK Protocol Audit reports.
+``LIMOSS_REMOTE`` (7.1.8), ``FSM_RELAX`` (1.9), ``CARESSE`` (1.3) and ``STAWETT_REMOTE`` (stawett Remote
+1.3 and PM Control 1.4) come from their accepted APK Protocol Audit reports.
 """
 
 from __future__ import annotations
@@ -297,8 +297,9 @@ CARESSE_CONTROLS: Final = {
     0x65: ("both_massage_down", "Both massage zones decrease"),
     0x70: ("under_bed_light", "Toggle under-bed light"),
 }
-# stawett Remote 1.3 has the same 154 cells, including the empty keys.
-# Keep its transport and timing explicit and verify its own table independently.
+# stawett Remote 1.3 and PM Control 1.4 have the same 154 cells, including the
+# empty keys, and share every frame and interval. Only their chair keys differ.
+# Keep the transport and timing explicit and verify each app's table independently.
 STAWETT_REMOTE: Final = LimossProfile(
     key="stawett_remote",
     execution=ExecutionCapabilities(hold="stream"),
@@ -348,6 +349,20 @@ STAWETT_CHAIR_CONTROLS: Final = {
     0x50: ("recline", "Recline chair"),
     0x51: ("upright", "Sit upright"),
 }
+# PM Control's first chair motor moves the back, where stawett Remote's moves the
+# footrest, and its third is a stand-up lift instead of a headrest.
+PM_CONTROL_CHAIR_CONTROLS: Final = {
+    0x12: ("chair_back_down", "Recline chair back"),
+    0x13: ("chair_back_up", "Raise chair back"),
+    0x22: ("footrest_up", "Footrest up"),
+    0x23: ("footrest_down", "Footrest down"),
+    0x32: ("stand_up_lift_up", "Raise stand-up lift"),
+    0x33: ("stand_up_lift_down", "Lower stand-up lift"),
+    0x50: ("recline", "Recline chair"),
+    0x51: ("upright", "Sit upright"),
+}
+# Chair keys by the product chosen in setup.
+STAWETT_CHAIRS: Final = {"chair": STAWETT_CHAIR_CONTROLS, "pm_control_chair": PM_CONTROL_CHAIR_CONTROLS}
 KEYBOARD_SCAN_NAME: Final = "limoss"
 
 PROFILES: Final = {profile.key: profile for profile in (LEGACY, LIMOSS_REMOTE, FSM_RELAX, CARESSE, STAWETT_REMOTE)}

@@ -174,10 +174,14 @@ async def test_public_ffe0_discovery_requires_choice_only_for_exact_app_candidat
     hass.config_entries.flow.async_abort(result["flow_id"])
 
 
-@pytest.mark.parametrize("app", (const.BED_TYPE_FSM_RELAX, const.BED_TYPE_STAWETT_REMOTE))
+@pytest.mark.parametrize(("app", "product"), (
+    (const.BED_TYPE_FSM_RELAX, "bed"),
+    (const.BED_TYPE_STAWETT_REMOTE, "bed"),
+    (const.BED_TYPE_STAWETT_REMOTE, "pm_control_chair"),
+))
 @pytest.mark.parametrize("route", ("manual", "bluetooth"))
 async def test_public_explicit_profile_finishes_without_pairing_backend(
-    hass, enable_custom_integrations, mock_bluetooth_service_info, route, app,
+    hass, enable_custom_integrations, mock_bluetooth_service_info, route, app, product,
 ):
     from homeassistant.config_entries import SOURCE_BLUETOOTH, SOURCE_USER
     from homeassistant.const import CONF_ADDRESS
@@ -220,7 +224,10 @@ async def test_public_explicit_profile_finishes_without_pairing_backend(
             )
         assert result["step_id"] == "profile_questions"
         result = await hass.config_entries.flow.async_configure(result["flow_id"], user_input={
-            key: value for key, value in data().items() if key != const.CONF_BED_TYPE
+            key: value for key, value in {**data(), const.CONF_PRODUCT_TYPE: product}.items()
+            # Only a bed asks for light and massage.
+            if key != const.CONF_BED_TYPE
+            and (product == "bed" or key not in (const.CONF_HAS_LIGHT, const.CONF_HAS_MASSAGE))
         })
         # The app sets its layout, so only the bed's own settings remain.
         assert result["step_id"] == "finish_settings"
@@ -235,9 +242,9 @@ async def test_public_explicit_profile_finishes_without_pairing_backend(
         assert result["type"] == FlowResultType.CREATE_ENTRY
         saved = result["data"]
         assert saved[const.CONF_BED_TYPE] == app
-        assert saved[const.CONF_PRODUCT_TYPE] == "bed"
+        assert saved[const.CONF_PRODUCT_TYPE] == product
         assert [saved[key] for key in const.CONF_REVERSE_MOTORS] == [True, False, True, False]
-        assert saved[const.CONF_HAS_LIGHT] and saved[const.CONF_HAS_MASSAGE]
+        assert bool(saved.get(const.CONF_HAS_LIGHT)) == bool(saved.get(const.CONF_HAS_MASSAGE)) == (product == "bed")
         assert saved[const.CONF_FSM_RELAX_MEMORY_NAMES][0] == "Sleep"
         assert not reads_positions(saved)
         assert app not in const.BEDS_REQUIRING_PAIRING

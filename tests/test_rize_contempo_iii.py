@@ -69,6 +69,7 @@ from custom_components.adjustable_bed.switch import (
 )
 from scripts.wire_snapshot import FakeServices
 from tests.hold_lease_wire import leased_hold, virtual_clock
+from tests.ifit_transformer_vectors import VECTORS as TRANSFORMER_VECTORS
 from tests.jerome_c3_vectors import VECTORS as JEROME_VECTORS
 from tests.m_firm_900_vectors import VECTORS as MFIRM_VECTORS
 from tests.power_bob_ultra_vectors import VECTORS as POWER_BOB_VECTORS
@@ -83,6 +84,8 @@ POWER_BOB = const.BED_TYPE_POWER_BOB_ULTRA
 JEROME = const.BED_TYPE_JEROME_C3
 MFIRM = const.BED_TYPE_M_FIRM_900
 IFLEX_APPS = (BED, CLARITY, JEROME, MFIRM)
+TRANSFORMER = const.BED_TYPE_IFIT_TRANSFORMER
+QUALIFIED_APPS = (*IFLEX_APPS, POWER_BOB, TRANSFORMER)
 RIGHT = "11:22:33:44:55:67"
 NUS = TRANSPORTS["nus"]
 FRAMES = {action: bytes.fromhex(frame) for _, action, frame in VECTORS}
@@ -98,6 +101,7 @@ APP_FRAMES = {
     JEROME: JEROME_FRAMES,
     MFIRM: MFIRM_FRAMES,
     POWER_BOB: POWER_BOB_FRAMES,
+    TRANSFORMER: {action: bytes.fromhex(frame) for _, action, frame in TRANSFORMER_VECTORS},
 }
 
 
@@ -220,7 +224,7 @@ def test_packet_name_offers_a_choice_without_auto_selecting_rize():
         "wrong_address",
     ],
 )
-@pytest.mark.parametrize("bed_type", (*IFLEX_APPS, POWER_BOB))
+@pytest.mark.parametrize("bed_type", QUALIFIED_APPS)
 def test_rejects_unqualified_advertisement(hass, case, bed_type):
     info = packet()
     if case == "stale":
@@ -252,7 +256,7 @@ def test_rejects_unqualified_advertisement(hass, case, bed_type):
 @pytest.mark.parametrize(
     "case", ["missing", "wrong_service", "not_writable", "duplicate", "wrong_address"]
 )
-@pytest.mark.parametrize("bed_type", (*IFLEX_APPS, POWER_BOB))
+@pytest.mark.parametrize("bed_type", QUALIFIED_APPS)
 def test_write_role_must_be_unique_on_the_selected_address(case, bed_type):
     client = receiver(properties=("read",) if case == "not_writable" else ("write",))
     service = client.services.get_service(NUS.service_uuid)
@@ -284,7 +288,7 @@ async def test_factory_cannot_use_another_receivers_confirmation(hass):
     assert not supports_single_address_pairing(BED)
 
 
-@pytest.mark.parametrize("bed_type", (*IFLEX_APPS, POWER_BOB))
+@pytest.mark.parametrize("bed_type", QUALIFIED_APPS)
 @pytest.mark.parametrize("receiver_mode", ("writable", "read_only", "native_management"))
 async def test_manual_setup_requires_confirmation_and_a_read_only_probe(
     hass, enable_custom_integrations, receiver_mode, bed_type,

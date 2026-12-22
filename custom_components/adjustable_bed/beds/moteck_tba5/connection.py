@@ -129,4 +129,4 @@ class MoteckTba5BleakClient(HaBleakClientWrapper):
             if manager.async_scanner_by_source(scanner.source) is scanner:
                 if backend := self._async_get_backend_for_ble_device(manager, scanner, candidate.device):
                     return backend
-        raise BleakOutOfConnectionSlotsError("No connection slot on an eligible MOTECK TBA5 adapter")
+        raise BleakOutOfConnectionSlotsError("No connection slot on an eligible Bluetooth adapter")
