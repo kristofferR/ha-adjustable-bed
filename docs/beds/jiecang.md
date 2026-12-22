@@ -26,6 +26,8 @@ Brands using Jiecang actuators:
 - Beyosa standard and split layouts with two, three or four motors
 - Duroflex Wave standard two-, three- and four-motor layouts and top split
 - NeomotionF beds with the app's two-, three-, or four-motor layouts
+- Smart Bed LEA Ecstasy Bed and Opulence Bed
+- Vitapur RisePro beds with two, three or four motors
 - ERGOBALANCE beds (app package name: Dreamask)
 - Glide adjustable beds
 - LOGICDATA MOTIONrelax beds, standard (P1) and middle-motor (P2) families
@@ -44,6 +46,8 @@ the same over Bluetooth, so pick the app you use in setup (see
 |----------|-----|------------|---------|
 | ✅ | [Dreamotion Smart](https://play.google.com/store/apps/details?id=com.sendinfo.dreammotionpro) 1.1.8 (8) | `com.sendinfo.dreammotionpro` | [Dreamotion Smart](#dreamotion-smart) |
 | ✅ | Avanti Motion 1.2.9 (12) | `com.avanti.motion.app.android.bed1` | [Avanti Motion](#avanti-motion) |
+| ✅ | Vitapur RisePro 1.0.1 (2) | `com.vitapur.app.android.bed` | [Vitapur RisePro](#vitapur-risepro) |
+| ✅ | Smart Bed LEA 1.2 (3) | `com.lea.app.android.bed` | [Smart Bed LEA](#smart-bed-lea) |
 | ✅ | NeomotionF 1.0.1 (3) | `com.neomotion.app.android` | [NeomotionF](#neomotionf) |
 | ✅ | Duroflex Wave 1.0.2 (3) | `com.droflex.app.android.bed` | [Duroflex Wave](#duroflex-wave) |
 | ◐ | Progressive Sleep 1.4.8 (148) | `progressive.app` | [Progressive Sleep A80](#progressive-sleep-a80) |
@@ -250,9 +254,9 @@ times them. Every frame table in this section is generated from the codec.
 
 | Selection | Service | Write | Notify | Name | Profiles |
 |---|---|---|---|---|---|
-| G1 (Lierda1 / Comfort Motion) | `0000ff12-0000-1000-8000-00805f9b34fb` | `0000ff01-0000-1000-8000-00805f9b34fb` | `0000ff02-0000-1000-8000-00805f9b34fb` | `0000ff06-0000-1000-8000-00805f9b34fb` | Legacy route, Comfort Motion, ERGOBALANCE (Dreamask), Dream Motion, Dream Motion HD, Avanti Motion |
-| G2 | `88121427-11e2-52a2-4615-ff00dec16800` | `88121427-11e2-52a2-4615-ff00dec16801` | same as write | none | Comfort Motion, ERGOBALANCE (Dreamask), Dream Motion, Dream Motion HD, Avanti Motion |
-| G3 (Lierda3 / LOGICDATA) | `0000fe60-0000-1000-8000-00805f9b34fb` | `0000fe61-0000-1000-8000-00805f9b34fb` | `0000fe62-0000-1000-8000-00805f9b34fb` | `0000fe63-0000-1000-8000-00805f9b34fb` | Legacy route, ERGOBALANCE (Dreamask), Dream Motion, Dream Motion HD, Avanti Motion |
+| G1 (Lierda1 / Comfort Motion) | `0000ff12-0000-1000-8000-00805f9b34fb` | `0000ff01-0000-1000-8000-00805f9b34fb` | `0000ff02-0000-1000-8000-00805f9b34fb` | `0000ff06-0000-1000-8000-00805f9b34fb` | Legacy route, Comfort Motion, ERGOBALANCE (Dreamask), Dream Motion, Dream Motion HD, Avanti Motion, Vitapur RisePro, Smart Bed LEA |
+| G2 | `88121427-11e2-52a2-4615-ff00dec16800` | `88121427-11e2-52a2-4615-ff00dec16801` | same as write | none | Comfort Motion, ERGOBALANCE (Dreamask), Dream Motion, Dream Motion HD, Avanti Motion, Vitapur RisePro |
+| G3 (Lierda3 / LOGICDATA) | `0000fe60-0000-1000-8000-00805f9b34fb` | `0000fe61-0000-1000-8000-00805f9b34fb` | `0000fe62-0000-1000-8000-00805f9b34fb` | `0000fe63-0000-1000-8000-00805f9b34fb` | Legacy route, ERGOBALANCE (Dreamask), Dream Motion, Dream Motion HD, Avanti Motion, Vitapur RisePro |
 <!-- /generated -->
 
 The LOGICDATA profiles drive all three, which their apps call T1, T2 and T3. Each
@@ -2279,3 +2283,288 @@ position and two massage levels on the alarm time sensor.
 Avanti Motion 1.2.9 (12). Tests compare the app's command bytes and timing
 with simulated responses on the three Bluetooth routes. Physical operation
 has yet to be confirmed.
+
+### Vitapur RisePro
+
+**App:** Vitapur RisePro 1.0.1 (2), `com.vitapur.app.android.bed`
+
+**Status:** Not yet tested
+
+#### Setup
+
+Choose **Vitapur RisePro app**, select the bed's Bluetooth address, then give
+the same answers you gave the app: the number of motors and what they move, and
+whether the bed has massage and a light. The bed does not report its layout,
+and its FF12 and FE60 services are shared with other apps, so Home Assistant
+cannot choose for you. For four motors, the new type has a separate left and
+right side for both head and foot.
+
+There is no PIN or name prefix. A receiver that offers only the shared 8812
+service has to be entered by address. Setup checks the address and the
+Bluetooth services without moving the bed. See the [transport table](#transports).
+When several complete services exist, the last one in discovery order gets the
+commands.
+
+#### Controls
+
+- The app's head and foot sections are **Back** and **Legs** in Home Assistant,
+  with left, right and both on split layouts.
+- Every layout has Flat, Zero gravity, Anti-snore, Yoga, **Sleep**, **Wake up**
+  and two memory positions. Saving a memory needs confirmation.
+- On the four-motor new type, **Sleep** and **Wake up** send the same bytes as
+  one press of the right foot's up and down arrows. The app shows both buttons on
+  that layout too.
+- Massage has three levels per zone, a mode button and a stop button.
+- The light turns on and off on every layout with a light. Color, brightness and
+  the light timer appear when the bed reports that it supports them, never on the
+  four-motor new type.
+- **Toggle automatic light** appears once the bed reports color support, and is
+  replaced by a switch when the bed reports the setting. The app shows this
+  control only as an icon of a person.
+- **Refresh bed settings**, disabled by default, repeats the queries the app
+  sends when it is reopened.
+
+#### Timing
+
+A tap sends one movement frame. Holding repeats it, adds one last frame when you
+let go, and ends with both releases. Holding Flat repeats it without any release.
+The app has no stop button. **Stop** in Home Assistant sends the same two releases
+as letting go.
+A light change sends the color frame, the toggle after 150 ms and both releases
+80 ms later. On the four-motor new type a massage level is followed by the long
+release after 800 ms. A massage mode change is followed by it after 1000 ms on
+every layout.
+
+<!-- generated:vitapur-risepro -->
+<!-- Generated by scripts/generate_codec_docs.py from the codec and profile data. Edit those, not this block. -->
+
+| Layout | Movement | Massage |
+|---|---|---|
+| 2 motors: head and foot | head, foot | head and foot |
+| 3 motors: neck, head and foot | neck, head, foot | head and foot |
+| 3 motors: head, lumbar and foot | head, lumbar, foot | head and foot |
+| 3 motors: head, foot and height (Hi Low) | head, foot, height | head and foot |
+| 3 motors: separate left and right head, one foot (Top Split) | left head, both heads, right head, foot | left and right |
+| 4 motors, old type: neck, head, lumbar and foot | neck, head, lumbar, foot | head and foot |
+| 4 motors, new type: separate left and right head and foot | left head, both heads, right head, left foot, both feet, right foot | left and right |
+
+| Movement | Payload | Up | Down |
+|---|---|---|---|
+| Head, left head | `01` | `F1 F1 01 01 01 03 7E` | `F1 F1 02 01 01 04 7E` |
+| Foot | `01` | `F1 F1 03 01 01 05 7E` | `F1 F1 04 01 01 06 7E` |
+| Neck, height | `01` | `F1 F1 19 01 01 1B 7E` | `F1 F1 1A 01 01 1C 7E` |
+| Lumbar | `01` | `F1 F1 1B 01 01 1D 7E` | `F1 F1 1C 01 01 1E 7E` |
+| Both heads | `01` | `F1 F1 23 01 01 25 7E` | `F1 F1 24 01 01 26 7E` |
+| Right head | `01` | `F1 F1 20 01 01 22 7E` | `F1 F1 21 01 01 23 7E` |
+| Left head | `00 00` | `F1 F1 01 02 00 00 03 7E` | `F1 F1 02 02 00 00 04 7E` |
+| Both heads | `00 00` | `F1 F1 23 02 00 00 25 7E` | `F1 F1 24 02 00 00 26 7E` |
+| Right head | `00 00` | `F1 F1 20 02 00 00 22 7E` | `F1 F1 21 02 00 00 23 7E` |
+| Left foot | `00 00` | `F1 F1 03 02 00 00 05 7E` | `F1 F1 04 02 00 00 06 7E` |
+| Both feet | `00 00` | `F1 F1 2C 02 00 00 2E 7E` | `F1 F1 2D 02 00 00 2F 7E` |
+| Right foot | `00 00` | `F1 F1 2A 02 00 00 2C 7E` | `F1 F1 2B 02 00 00 2D 7E` |
+
+| Massage zone | Off | Low | Medium | High |
+|---|---|---|---|---|
+| Head, left | `F1 F1 12 02 08 00 1C 7E` | `F1 F1 12 02 08 02 1E 7E` | `F1 F1 12 02 08 03 1F 7E` | `F1 F1 12 02 08 04 20 7E` |
+| Foot | `F1 F1 14 02 08 00 1E 7E` | `F1 F1 14 02 08 02 20 7E` | `F1 F1 14 02 08 03 21 7E` | `F1 F1 14 02 08 04 22 7E` |
+| Right | `F1 F1 22 02 08 00 2C 7E` | `F1 F1 22 02 08 02 2E 7E` | `F1 F1 22 02 08 03 2F 7E` | `F1 F1 22 02 08 04 30 7E` |
+| Left (4 motors, new type) | `F1 F1 12 02 00 00 14 7E` | `F1 F1 12 02 00 02 16 7E` | `F1 F1 12 02 00 03 17 7E` | `F1 F1 12 02 00 04 18 7E` |
+| Right (4 motors, new type) | `F1 F1 22 02 00 00 24 7E` | `F1 F1 22 02 00 02 26 7E` | `F1 F1 22 02 00 03 27 7E` | `F1 F1 22 02 00 04 28 7E` |
+
+| Control or example | Bytes (hex) | 4 motors, new type |
+|---|---|---|
+| Flat | `F1 F1 08 01 01 0A 7E` | `F1 F1 08 02 00 00 0A 7E` |
+| Zero g | `F1 F1 07 01 01 09 7E` | `F1 F1 07 02 00 00 09 7E` |
+| Anti snore | `F1 F1 09 01 01 0B 7E` | `F1 F1 09 02 00 00 0B 7E` |
+| Yoga | `F1 F1 28 02 00 00 2A 7E` | same |
+| Sleep | `F1 F1 2A 02 00 00 2C 7E` | same |
+| Wake up | `F1 F1 2B 02 00 00 2D 7E` | same |
+| Recall memory 1 | `F1 F1 0B 02 00 00 0D 7E` | same |
+| Save memory 1 | `F1 F1 0A 02 00 00 0C 7E` | same |
+| Recall memory 2 | `F1 F1 0D 02 00 00 0F 7E` | same |
+| Save memory 2 | `F1 F1 0C 02 00 00 0E 7E` | same |
+| Stop massage | `F1 F1 11 01 08 1A 7E` | `F1 F1 11 02 00 00 13 7E` |
+| Change massage mode | `F1 F1 16 01 0A 21 7E` | `F1 F1 16 02 00 00 18 7E` |
+| Light on, white, full brightness, no timer | `F1 F1 52 07 FF FF FF 64 00 00 01 BB 7E` | same |
+| Light toggle | `F1 F1 0F 02 00 00 11 7E` | same |
+| Short release | `F1 F1 4E 00 4E 7E` | same |
+| Long release | `F1 F1 4E 02 00 00 50 7E` | same |
+| Automatic light toggle | `F1 F1 29 02 00 00 2B 7E` | not offered |
+| Clock, 2026-12-22 21:05:09 | `F1 F1 50 07 38 0C 16 02 15 05 09 D6 7E` | same |
+| Alarm, weekdays 06:30, wake up, massage off and high | `F1 F1 51 08 01 01 3E 06 1E 08 00 03 C8 7E` | same |
+| FF06 name Bed1 | `42 65 64 31` | same |
+| FE63 name Bed1 | `01 FC 07 04 42 65 64 31` | same |
+
+Wake positions are flat `00`, anti snore `01`, zero g `02`, memory 1 `03`, memory
+2 `04`, yoga `06`, sleep `07`, wake up `08`. Light timers in minutes are 0, 1, 2,
+3, 4, 5, 10, 15, 20, 25, 30.
+
+| Gesture | Milliseconds |
+|---|---|
+| Subscribe to data after discovery | 1000 |
+| Subscribe to FE63 after data | 3000 |
+| Movement and held Flat repeat | 100 |
+| Release after the last movement frame | short at 100, then long at 800 |
+| Long release after a preset, memory or Flat tap | 800 |
+| Memory save | 0, 30, 60 |
+| Repeat the Bluetooth name | 500 |
+| Refresh bed settings | 0, 100, 200, 300 |
+
+| First and second send after subscribing (ms) | Startup query |
+|---|---|
+| 0, 100 | `F1 F1 00 02 40 00 42 7E` |
+| 800, 900 | `F1 F1 00 02 01 00 03 7E` |
+| 1000, 1100 | `F1 F1 00 01 50 51 7E` |
+| 1200, 1300 | `F1 F1 00 01 40 41 7E` |
+| 1400, 1500 | `F1 F1 00 01 08 09 7E` |
+| 1600, 1700 | `F1 F1 00 01 10 11 7E` |
+| 1800, 1900 | `F1 F1 00 02 40 00 42 7E` |
+<!-- /generated -->
+
+#### Notifications
+
+The controls appear after the bed sends `0F`. A failed light test in `0E` hides
+color for the rest of the connection, unless a `53` report follows. The rest is
+the [Dream app parser](#dream-app-parser), except that the alarm also has the wake
+positions Sleep and Wake up. There is no position feedback.
+
+The live massage report gives left before right on the split layouts. The alarm
+report gives right before left.
+
+#### Services
+
+- `adjustable_bed.hold_control` holds Flat.
+- `adjustable_bed.set_alarm` stores the bed's wake alarm once the bed has sent
+  an alarm report. Wake actions are the presets above and both memories. On the two
+  layouts with left and right massage, `head_massage_level` sets the right side and
+  `foot_massage_level` the left side; the **Wake alarm** sensor names the sides.
+  Without massage the bed keeps the levels it reported.
+- `adjustable_bed.sync_clock` works after the bed asks for the time. Home
+  Assistant also answers each request by itself.
+- `adjustable_bed.rename` takes 1 to 20 ASCII letters or digits. A receiver with
+  only FE60 refuses names of 10 to 15 characters.
+
+#### Evidence
+
+Vitapur RisePro 1.0.1 (2). Tests compare the app's bytes and timing with
+simulated replies on the three Bluetooth routes. No owner has confirmed them yet.
+
+### Smart Bed LEA
+
+**App:** Smart Bed LEA 1.2 (3), `com.lea.app.android.bed`
+
+**Status:** Not yet tested
+
+> [!WARNING]
+> This app has no stop command. Letting go of a movement button ends the repeats
+> and sends a status query. What that query does to a moving bed is not known.
+> The app has no button to stop a preset that has started, so this bed gets no
+> Stop button entity. The stop control on a movement cover and on the dashboard
+> card only ends a movement you are holding. Keep the original remote within reach.
+
+#### Setup
+
+Choose **Smart Bed LEA app**, select the bed's Bluetooth address and pick
+**Ecstasy Bed** or **Opulence Bed**, as in the app. They differ only in the light.
+The app finds beds by the FF12 service, which other apps share, and uses no name
+prefix or PIN. Setup needs the complete FF12 service and ignores the others.
+
+#### Controls
+
+- Back, legs, and both together, Flat, Zero gravity and Anti-snore.
+- Three memory positions. Saving one needs confirmation.
+- Head and foot massage strength from 0 to 7, with start, stop, mode and timer
+  buttons. The timer button steps through off, 10, 20 and 30 minutes.
+- The light on an Ecstasy Bed. The app only has a toggle, so Home Assistant checks
+  the light's state before turning it on or off.
+
+#### Timing
+
+Holding a movement button repeats its frame, and letting go sends the touch-up
+frame once. A single press in Home Assistant holds for one repeat interval. Presets,
+memory recall and the light send the touch-up first and then their own frame.
+Saving a memory sends its frame first and then the touch-up. Massage buttons
+send no touch-up.
+
+<!-- generated:smart-bed-lea -->
+<!-- Generated by scripts/generate_codec_docs.py from the codec and profile data. Edit those, not this block. -->
+
+| Bed type | Light |
+|---|---|
+| Ecstasy Bed | yes |
+| Opulence Bed | no |
+
+| Movement | Up | Down |
+|---|---|---|
+| Back | `F1 F1 01 01 01 03 7E` | `F1 F1 02 01 01 04 7E` |
+| Back and legs | `F1 F1 05 01 01 07 7E` | `F1 F1 06 01 01 08 7E` |
+| Legs | `F1 F1 03 01 01 05 7E` | `F1 F1 04 01 01 06 7E` |
+
+| Control | Bytes (hex) |
+|---|---|
+| Flat | `F1 F1 08 01 01 0A 7E` |
+| Zero g | `F1 F1 07 01 01 09 7E` |
+| Anti snore | `F1 F1 09 01 01 0B 7E` |
+| Recall memory 1 (app: A) | `F1 F1 0B 01 01 0D 7E` |
+| Save memory 1 (app: A) | `F1 F1 0A 01 01 0C 7E` |
+| Recall memory 2 (app: B) | `F1 F1 0D 01 01 0F 7E` |
+| Save memory 2 (app: B) | `F1 F1 0C 01 01 0E 7E` |
+| Recall memory 3 (app: C) | `F1 F1 18 01 01 1A 7E` |
+| Save memory 3 (app: C) | `F1 F1 17 01 01 19 7E` |
+| Light toggle | `F1 F1 0F 01 01 11 7E` |
+| Start massage | `F1 F1 10 01 08 19 7E` |
+| Stop massage | `F1 F1 11 01 08 1A 7E` |
+| Change massage mode | `F1 F1 16 01 0A 21 7E` |
+| Cycle massage timer | `F1 F1 0E 00 0E 7E` |
+| Touch-up (status query) | `F1 F1 00 00 00 7E` |
+
+| Massage strength | Head | Foot |
+|---|---|---|
+| 0 | `F1 F1 12 02 08 00 1C 7E` | `F1 F1 14 02 08 00 1E 7E` |
+| 1 | `F1 F1 12 02 08 01 1D 7E` | `F1 F1 14 02 08 01 1F 7E` |
+| 2 | `F1 F1 12 02 08 02 1E 7E` | `F1 F1 14 02 08 02 20 7E` |
+| 3 | `F1 F1 12 02 08 03 1F 7E` | `F1 F1 14 02 08 03 21 7E` |
+| 4 | `F1 F1 12 02 08 04 20 7E` | `F1 F1 14 02 08 04 22 7E` |
+| 5 | `F1 F1 12 02 08 05 21 7E` | `F1 F1 14 02 08 05 23 7E` |
+| 6 | `F1 F1 12 02 08 06 22 7E` | `F1 F1 14 02 08 06 24 7E` |
+| 7 | `F1 F1 12 02 08 07 23 7E` | `F1 F1 14 02 08 07 25 7E` |
+
+| Gesture | Milliseconds |
+|---|---|
+| Movement repeat while held | 200 |
+| Touch-up after letting go | 0 |
+| Timer query after a massage timer step | 100 |
+| Ignore reported strength after a change | 1000 |
+
+| Query | Bytes (hex) | After subscribing (ms) | After the first position report (ms) |
+|---|---|---|---|
+| Positions and light | `F1 F1 00 01 01 02 7E` | 0, 100, 200 | 0, 0 |
+| Massage strength | `F1 F1 00 01 08 09 7E` | none | 50, 150, 250 |
+| Massage timer | `F1 F1 00 01 02 03 7E` | none | 300, 500 |
+<!-- /generated -->
+
+#### Notifications
+
+The controls appear after the first position report. The app reads values of 11
+bytes or more by offset and does not check the header or checksum:
+
+| Byte 2 | Meaning |
+|--------|---------|
+| `01` | Low digit of byte 4: back step 1 to 4. Low digit of byte 6: legs step 1 to 4 |
+| `02` | Low digit of byte 4: massage timer, `0` off, `1` to `3` for 10, 20 and 30 minutes |
+| `04` | Byte 4: head strength 0 to 7. Byte 6: foot strength 0 to 7. A low digit of `A` means the maximum |
+| any | Bit 3 of byte 8: light on |
+
+Other values leave the reading unchanged. The steps are the app's four pictures
+of the back and the legs, not an angle or a percentage. They appear as the **Back
+position step** and **Legs position step** sensors.
+
+#### Services
+
+`adjustable_bed.rename` writes the bare name to FF06 once. It takes 1 to 28 ASCII
+letters, digits, dots or underscores.
+
+#### Evidence
+
+Smart Bed LEA 1.2 (3). Tests compare the app's bytes and timing with simulated
+replies. No owner has confirmed them yet.
