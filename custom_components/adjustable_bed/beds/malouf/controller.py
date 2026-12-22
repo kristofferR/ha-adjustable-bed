@@ -510,7 +510,8 @@ class _MaloufOkinFeedbackController(BedController):
                 self._light_status = None if result is None else int(result)
 
         before = self._light_toggled_to, self._light_toggle_settle_until
-        settle(target)
+        if target is None:
+            settle(None)  # A known target leaves the last toggle's window in place.
         with self.sent_state(*updates, is_current=is_current), delivered(remember):
             await write_toggle()
 
@@ -614,8 +615,6 @@ class _MaloufOkinFeedbackController(BedController):
                 and bool(state.light_status) != self._light_toggled_to
             )
             if not (disputed and passive and self._light_toggled_to is not None):
-                if passive and not disputed:
-                    self._light_toggle_settle_until = 0.0
                 self._light_disputed = disputed
                 if not disputed:
                     self._light_reported_at = self._loop_time()

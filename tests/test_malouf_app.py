@@ -5,12 +5,17 @@ from __future__ import annotations
 import asyncio
 import contextlib
 from datetime import datetime
+from typing import Any
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 from bleak.exc import BleakError
 
 from custom_components.adjustable_bed.beds.malouf.app import MaloufAppController
+from custom_components.adjustable_bed.beds.malouf.controller import (
+    MaloufLegacyOkinController,
+    MaloufNewOkinController,
+)
 from custom_components.adjustable_bed.codec.malouf import (
     TRANSPORTS,
     alarm,
@@ -1316,6 +1321,66 @@ async def test_a_toggle_that_was_not_sent_keeps_the_previous_window() -> None:
             await ctrl.lights_off()
         ctrl._notification_handler(sender, bytearray(10))
     assert ctrl._light_status == 1
+
+
+def light_controllers(transport: str) -> list[Any]:
+    """The controllers of both bed types that share the light rule."""
+    app = make_controller(transport, "S750")
+    base = MaloufNewOkinController if transport == "okin_new" else MaloufLegacyOkinController
+    return [
+        app,
+        base(make_controller(transport, "S750")._coordinator, feedback_channel_available=True),
+    ]
+
+
+def light_report(ctrl: Any, transport: str, on: bool) -> None:
+    payload = bytearray(10)
+    if transport == "okin_legacy":
+        payload[7] = 0x40 if on else 0
+    else:
+        payload[1], payload[9] = 11, int(on)
+    ctrl._notification_handler(
+        MagicMock(uuid=TRANSPORTS[transport].notify_characteristic), payload
+    )
+
+
+@pytest.mark.parametrize("transport", ["okin_new", "okin_legacy"])
+async def test_a_stale_report_during_an_unsent_toggle_is_not_trusted(transport: str) -> None:
+    """The light is on: the first toggle worked and the second was never sent."""
+    for ctrl in light_controllers(transport):
+
+        async def fail(_uuid: str, _data: bytes, *, response: bool = True, ctrl=ctrl) -> None:
+            light_report(ctrl, transport, False)
+            raise BleakError("not sent")
+
+        async def answer(_uuid: str, data: bytes, *, response: bool = True, ctrl=ctrl) -> None:
+            if data == b"\x00\xb0":
+                light_report(ctrl, transport, True)
+
+        with virtual_clock():
+            light_report(ctrl, transport, False)
+            await ctrl.lights_on()
+            ctrl.client.write_gatt_char.side_effect = fail
+            with pytest.raises(BleakError):
+                await ctrl.lights_off()
+            ctrl.client.write_gatt_char.reset_mock()
+            ctrl.client.write_gatt_char.side_effect = answer
+            await ctrl.lights_on()
+        assert [data for data in written(ctrl) if data != b"\x00\xb0"] == []
+
+
+async def test_a_matching_stale_report_does_not_close_the_window() -> None:
+    """Two quick toggles: the stream still replays off and on from before the last one."""
+    for ctrl in light_controllers("okin_legacy"):
+        with virtual_clock():
+            light_report(ctrl, "okin_legacy", False)
+            await ctrl.lights_on()
+            await ctrl.lights_off()
+            light_report(ctrl, "okin_legacy", False)
+            light_report(ctrl, "okin_legacy", True)
+            ctrl.client.write_gatt_char.reset_mock()
+            await ctrl.lights_on()
+        assert len(written(ctrl)) == 1
 
 
 async def test_legacy_app_reassembles_split_f4_frames_during_lights_off() -> None:

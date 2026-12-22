@@ -1269,10 +1269,12 @@ class TestMaloufStateFeedback:
         ctrl._notification_handler(sender, off_chunk)
         assert coordinator.controller_state[UNDER_BED_LIGHTS_ON] is True
 
-        # Matching ON report clears settle window; subsequent OFF report is accepted immediately.
+        # A matching ON report may itself be stale, so OFF counts only after the window.
         ctrl._notification_handler(sender, on_chunk)
-        assert coordinator.controller_state[UNDER_BED_LIGHTS_ON] is True
         ctrl._notification_handler(sender, off_chunk)
+        assert coordinator.controller_state[UNDER_BED_LIGHTS_ON] is True
+        with patch.object(ctrl, "_loop_time", return_value=ctrl._loop_time() + 1):
+            ctrl._notification_handler(sender, off_chunk)
         assert coordinator.controller_state[UNDER_BED_LIGHTS_ON] is False
 
         # Stateless lights_toggle after disconnect publishes monotonic toggle sequence.
