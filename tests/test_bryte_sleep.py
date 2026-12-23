@@ -1131,6 +1131,58 @@ async def test_a_preview_replaced_before_its_answer_is_not_built_on():
     assert receiver.preview[0] == bytes(z + 10 for z in bryte_sleep.FIRMNESS["soft"])
 
 
+async def test_a_refresh_keeps_the_active_preview():
+    ctrl, _, receiver = await bed()
+    sitting = bryte_sleep.FIRMNESS["sitting"]
+    await ctrl.adjust(Side.LEFT, sitting)
+    await ctrl.refresh()
+    assert state(ctrl)[LEFT.contour] == "sitting" and state(ctrl)[RIGHT.contour] == "soft"
+    await ctrl.set_level(Side.LEFT, 50)
+    assert receiver.preview[0] == bytes(z + 10 for z in sitting)
+    # The saved zones are still the ones to restore.
+    await ctrl.firmness(Side.LEFT, "restore")
+    assert receiver.preview[0] == bytes(bryte_sleep.FIRMNESS["soft"])
+    # Zones saved elsewhere replace the preview on the mattress.
+    receiver.settings[0, 14] = bytes([50] * 8)
+    await ctrl.refresh()
+    assert state(ctrl)[LEFT.contour] == "medium"
+
+
+async def test_an_uncertain_preview_stays_unknown_after_a_refresh(short_answers):
+    ctrl, _, receiver = await bed()
+    respond = lose_answer(receiver, 22)
+    with raises_key("bryte_reply"):
+        await command(ctrl, lambda: ctrl.adjust(Side.LEFT, [70] * 8))
+    receiver.respond = respond
+    await ctrl.refresh()
+    assert state(ctrl)[LEFT.firmness] is None
+    await ctrl.adjust(Side.LEFT, [60] * 8, save=True)
+    await ctrl.refresh()
+    assert state(ctrl)[LEFT.firmness] == 60
+
+
+async def test_a_lost_start_is_asked_about_until_the_mattress_answers():
+    ctrl, _, receiver = await bed()
+    unlisted(receiver)
+    await ctrl.set_temperature(Side.LEFT, "heat")
+    receiver.running.clear()
+    tasks = []
+    ctrl._coordinator.hass.async_create_task = tasks.append
+    receiver.refuse = {46}
+    for expected in ("heat", "off"):
+        timer = ctrl._settle_timer
+        assert timer
+        timer._callback(*timer._args)
+        timer.cancel()
+        await tasks.pop()
+        assert state(ctrl)[LEFT.temperature] == expected
+        receiver.refuse = set()
+    assert not ctrl._settle_timer
+    receiver.sent.clear()
+    await ctrl.set_temperature(Side.LEFT, "off")
+    assert [op for op, _ in receiver.sent] == [46]
+
+
 async def test_settings_with_a_lost_answer_are_unknown(short_answers):
     ctrl, _, receiver = await bed()
     lose_answer(receiver, 23)

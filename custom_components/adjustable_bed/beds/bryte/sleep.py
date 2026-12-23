@@ -100,6 +100,8 @@ class BryteSleepController(BryteMattress):
         self._settle_timer: asyncio.TimerHandle | None = None
         self._saved: dict[Side, tuple[int, ...]] = {}
         self._firmness: dict[Side, tuple[int, ...]] = {}
+        # Sides whose surface may differ from the saved zones.
+        self._previewed: set[Side] = set()
         self._coils_off: set[Side] = set()
         self._results: dict[int, dict[str, int]] = {}
         self._checking: set[int] = set()
@@ -120,6 +122,7 @@ class BryteSleepController(BryteMattress):
         self._forget_programs()
         self._saved.clear()
         self._firmness.clear()
+        self._previewed.clear()
         self._coils_off.clear()
 
     def _forget_programs(self) -> None:
@@ -247,8 +250,13 @@ class BryteSleepController(BryteMattress):
             for side in sides(reported):
                 surface = SLEEP[side]
                 if key == Setting.FIRMNESS and len(value) == 8:
-                    self._saved[side] = self._firmness[side] = tuple(value)
-                    updates += self._firmness_updates(side)
+                    before = self._saved.get(side)
+                    saved = self._saved[side] = tuple(value)
+                    # Reading the saved zones does not end a preview. Saving others does.
+                    if side not in self._previewed or before not in (None, saved):
+                        self._previewed.discard(side)
+                        self._firmness[side] = saved
+                        updates += self._firmness_updates(side)
                 elif key == Setting.DYNAMIC_COILS:
                     (self._coils_off.discard if value[0] == 1 else self._coils_off.add)(side)
                 elif key == Setting.BEFORE_BED:
@@ -655,6 +663,10 @@ class BryteSleepController(BryteMattress):
                     zones.pop(target, None)
                     if delivery is Delivery.SENT:
                         zones[target] = tuple(values)
+                if not save:
+                    self._previewed.add(target)
+                elif delivery is Delivery.SENT:
+                    self._previewed.discard(target)
                 self.forward_controller_state_updates(*self._firmness_updates(target))
 
         # The next step builds on these zones, so they follow the state shown.
@@ -773,6 +785,7 @@ class BryteSleepController(BryteMattress):
         for target in sides(side):
             self._saved.pop(target, None)
             self._firmness.pop(target, None)
+            self._previewed.discard(target)
             self._coils_off.discard(target)
             surface = SLEEP[target]
             self.forward_controller_state_updates(
