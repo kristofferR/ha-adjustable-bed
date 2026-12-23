@@ -601,10 +601,10 @@ def test_no_product_sends_a_known_reset_from_another_action(coordinator):
         c = controller(coordinator, product)
         for version in (0, 1):
             c.version = version
-            offered = {ACTIONS[d]["enum"]: ACTIONS[d] for d in (*c._allowed(), *c.alarm_actions)}
+            offered = [ACTIONS[d] for d in (*c._allowed(), *c.alarm_actions)]
             assert not [
-                enum for enum, action in offered.items()
-                if "Relieve" not in enum and resets & {action["short"], action["long"]}
+                action for action in offered
+                if "Relieve" not in action["enum"] and resets & {action["short"], action["long"]}
             ], product
         for action in (enum for enum, code in ENUM_CODES.items() if code in resets):
             with pytest.raises(ValueError, match="factory reset"):
