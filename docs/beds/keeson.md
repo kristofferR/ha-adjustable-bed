@@ -37,10 +37,12 @@ Brands using Keeson/Ergomotion actuators:
 - Ergomotion Rio 6.0 (advertises as `KSBT04...`, works with KSBT protocol)
 - Tempur Zero G / Tempur Curve
 - Beautyrest Black
+- Simmons China beds that use the SIMMONS+ app (advertise as `KSBT01C...` or `KSBT05C...`)
 - ENSO
 - Dawn House
 - Restonic
 - Omazz Adjusto
+- Lotus Slimflex III
 - King Koil
 - SomosBeds
 - Purple adjustable bases
@@ -108,7 +110,9 @@ Beautyrest bases that use one of the Keeson Bluetooth routes still work.
 | ✅ | Linx | `com.keeson.connectedbed` | [JSON/A00A](#jsona00a-variant-juna-linx-ergo-health) |
 | ✅ | Juna Sleep | `com.keeson.junasleep` | [JSON/A00A](#jsona00a-variant-juna-linx-ergo-health) |
 | ✅ | [Purple Smart Base](https://play.google.com/store/apps/details?id=com.keeson.purpleBase) | `com.keeson.purpleBase` | [Purple](#purple-variant) |
+| ✅ | Lotus Slimflex III 1.0 (5), not yet tested on hardware | `com.sfd.LotusRemote` | [Lotus Slimflex III](#lotus-slimflex-iii) |
 | ✅ | JD Jingzao | `com.keeson.jd_smartbed` | [JD Jingzao](#jd-jingzao) |
+| ✅ | SIMMONS+ 1.1.0 (10), not yet tested on hardware | `com.keeson.ximengsi` | [SIMMONS+](#simmons) |
 | ✅ | [Adjustable Lite](https://play.google.com/store/apps/details?id=com.keeson.adjustablelite) | `com.keeson.adjustablelite` | [Adjustable Lite](#adjustable-lite-profile) |
 | ✅ | Restonic BT Remote | `com.keeson.restonicBT` | [Restonic BT](#restonic-bt-profiles) |
 | ✅ | INNOVA | `com.ore.sfm` | [INNOVA](#innova-profile) |
@@ -149,9 +153,9 @@ Bluetooth, so it is not supported. It is a different app from ComfortBase II
 that uses Bluetooth follows its own route, such as [BaseI4/I5](#base-basei4i5)
 for the GlideAway ComfortBase Odessa, which owners have confirmed.
 
-The eight apps of the [Keeson layout app family](#keeson-layout-app-family) (Tempur
+The nine apps of the [Keeson layout app family](#keeson-layout-app-family) (Tempur
 Curve, Q-Plus, Serta MP Remote, Omazz Adjusto III, Ergomotion, ROW Control, Ergo
-Slim and TEMPUR AU) are also their own bed types with their app's own keys and
+Slim, TEMPUR AU and Lotus Slimflex III) are also their own bed types with their app's own keys and
 layouts; the "also" routes are the generic Keeson variants that drive the same beds.
 
 
@@ -397,6 +401,7 @@ sections.
 |-------------------|----------|
 | `base` / `base-i5` | Ambiguous: Auto keeps the Base profile; Purple Premium uses E5/8-byte and Sleep Harmony uses E6/9-byte, so select either profile explicitly. Restonic BT (`base-i4` / `base-i5`) users select their remote's profile |
 | `KSBT01C` | Nordic UART with 6-byte packets; select the Adjustable Lite profile for that app |
+| `KSBT01C`, `KSBT05C` | Also used by [SIMMONS+](#simmons), which a new bed with either name is offered beside Keeson |
 | `KSBT03C` | Nordic UART with 6-byte packets (3 motors: no head tilt; e.g. Ergomotion Rio 5.0); Adjustable Lite users select its profile |
 | `KSBT04` | Nordic UART with 6-byte packets (confirmed Rio 6.0 family) |
 | `KSBT04C` | Ambiguous: Auto keeps the legacy generic checksum profile; Purple Plus uses a trailing zero and Sleep Harmony uses app-specific checksum/release behavior, so select either profile explicitly |
@@ -2107,7 +2112,7 @@ need testing by owners.
 
 ### Keeson layout app family
 
-Eight apps share one controller (`beds/keeson/layout_app.py`) and the profile type
+Nine apps share one controller (`beds/keeson/layout_app.py`) and the profile type
 `AppProfile`. Each app is its own bed type, chosen by hand with the layout its
 app shows; nothing in an advertisement selects one, except that a Serta name
 suggests [Serta MP Remote](#serta-mp-remote). Each app has
@@ -2127,6 +2132,7 @@ equivalence between apps.
 | [ROW Control](#row-control) | `row_control` | **Elevate**, Lifestyle, Curve, Lifestyle Plus, Zero-G Box | K1 `E5`, little-endian | FFE9 / FFE4 | 15 UTF-16 units, trimmed | 2 s after connect, and on demand | 2 × `E1 80 04 9A`, 400 ms apart | wake byte `0x03`, marker `0x80`, 3 per table | renewable lease |
 | [Ergo Slim](#ergo-slim) | `ergo_slim` | **A**, B, C | K1 `E5`, little-endian | FFE9 / FFE4 | 14 UTF-16 units, trimmed | at connect, and on demand | 4 × `E1 80 04 9A`, 200 ms apart | wake byte `0x03`, marker `0x80`, 3 per table | renewable lease |
 | [TEMPUR AU](#tempur-au) | `tempur_au` | B1, **B2**, C1, D1, E1 | K1 `E5`, little-endian | FFE9 / FFE4 | 14 UTF-16 units, trimmed | 2 s after connect, and on demand | 2 × `E1 80 04 9A`, 400 ms apart | wake byte `0x03`, marker `0x80`, 3 per table | renewable lease |
+| [Lotus Slimflex III](#lotus-slimflex-iii) | `lotus_slimflex` | **standard** | K1 `E5`, little-endian | FFE9 / FFE4 | 14 UTF-16 units, trimmed | none | none | none | renewable lease |
 <!-- /generated -->
 
 #### Setup
@@ -2147,7 +2153,8 @@ Choose the exact app in the bed-type picker: [Tempur Curve](#tempur-curve),
 [Q-Plus Adjustable Remote](#q-plus-adjustable-remote),
 [Serta MP Remote](#serta-mp-remote), [Omazz Adjusto III](#omazz-adjusto-iii),
 [Ergomotion](#ergomotion-app), [ROW Control](#row-control),
-[Ergo Slim](#ergo-slim), or [TEMPUR AU](#tempur-au).
+[Ergo Slim](#ergo-slim), [TEMPUR AU](#tempur-au) or
+[Lotus Slimflex III](#lotus-slimflex-iii).
 Shared Bluetooth names, UUIDs and manufacturer data do not identify these apps.
 Select the bed address manually when automatic discovery cannot disambiguate it.
 
@@ -2174,8 +2181,8 @@ targeting and side conflicts follow the existing
 paired rules. Only Q-Plus has a one-address left and right mapping; the app
 itself gives A and B no physical side.
 
-All eight profiles require both current-session write and notification roles.
-The six profiles without position feedback keep angle sensing disabled and
+All nine profiles require both current-session write and notification roles.
+The seven profiles without position feedback keep angle sensing disabled and
 still subscribe for the app's timer state. Q-Plus reports head and foot angles
 on its P1 layouts, and Serta MP exposes calibrated angle feedback and direct
 pulse targets. Hardware behavior remains unverified.
@@ -2266,7 +2273,7 @@ else 10, 20 or 30 for timer 1, 2 or 3. Status byte `0xFF` is off; other values
 leave the sensor unchanged. Packets are not reassembled, and nothing else (acknowledgement,
 battery, motor count, light state) is inferred.
 
-| Length | Tempur Curve, ROW Control, TEMPUR AU | Ergomotion app | Omazz | Ergo Slim | Q-Plus | Serta MP Remote |
+| Length | Tempur Curve, ROW Control, TEMPUR AU | Ergomotion app | Omazz | Ergo Slim | Q-Plus | Serta MP Remote, Lotus Slimflex III |
 |---|---|---|---|---|---|---|
 | 16 | byte 14 if byte 13 bit 5 is clear | same | same | byte 14 if byte 13 bit 5 is clear and bytes 7-9 are zero | as Ergo Slim; a frame starting `A5 0B 0D` first maps its big-endian seconds (bytes 3-4) 1-600/601-1200/1201-1800 to 1/2/3, else off | byte 14 if byte 13 bit 5 is clear |
 | 19 | byte 15 if byte 14 bit 5 is clear | byte 14 when byte 0 is `F1`, else byte 15 | ignored | byte 14 (`F1`) or 15 (`F4`); other markers ignored | byte 15 if byte 16 bit 1 is clear and bytes 7-9 are zero | ignored |
@@ -2313,6 +2320,7 @@ Actual bed effects and firmware interpretation are unverified.
 | ROW Control | `com.sfd.row` | 2.0 |
 | Ergo Slim | `com.sfd.slim` | 1.3 |
 | TEMPUR AU | `com.sfd.tempur_au` | 1.6 |
+| Lotus Slimflex III | `com.sfd.LotusRemote` | 1.0 |
 
 ### Tempur Curve
 
@@ -2840,6 +2848,63 @@ Bed type `tempur_au`. Memory Level 1-3 on B2 are opaque keys.
 | Anti Snooze | `anti_snooze` | `0x8000` | `E5 FE 16 00 80 00 00 86` | `single` | E1 |
 | Music | `music` | `0x10000` | `E5 FE 16 00 00 01 00 05` | `single` | E1 |
 <!-- /generated -->
+
+### Lotus Slimflex III
+
+**App:** Lotus Slimflex III 1.0 (5), `com.sfd.LotusRemote`
+
+**Status:** Not yet tested
+
+Bed type `lotus_slimflex`, one layout. Behaves as the
+[Keeson layout app family](#keeson-layout-app-family), except as below.
+
+#### Setup
+
+Choose **Lotus Slimflex III app** and the address of your bed. Detection: none.
+The app lists every Bluetooth device, so nothing in an advertisement points to it.
+
+#### Controls
+
+<!-- generated:keeson-app-lotus-slimflex -->
+<!-- Generated by scripts/generate_codec_docs.py from the codec and profile data. Edit those, not this block. -->
+
+| App label | Key | Mask | Frame | Behavior |
+|---|---|---|---|---|
+| Head up (Back cover) | `head_up` | `0x1` | `E5 FE 16 01 00 00 00 05` | `held` |
+| Head down (Back cover) | `head_down` | `0x2` | `E5 FE 16 02 00 00 00 04` | `held` |
+| Foot up (Legs cover) | `foot_up` | `0x4` | `E5 FE 16 04 00 00 00 02` | `held` |
+| Foot down (Legs cover) | `foot_down` | `0x8` | `E5 FE 16 08 00 00 00 FE` | `held` |
+| Flat | `flat` | `0x8000000` | `E5 FE 16 00 00 00 08 FE` | `single` |
+| Zero G | `zero_g` | `0x1000` | `E5 FE 16 00 10 00 00 F6` | `single` |
+| I | `position_i` | `0x8000` | `E5 FE 16 00 80 00 00 86` | `held` |
+| II | `position_ii` | `0x2000` | `E5 FE 16 00 20 00 00 E6` | `held` |
+| III | `position_iii` | `0x4000` | `E5 FE 16 00 40 00 00 C6` | `held` |
+| M | `memory` | `0x10000` | `E5 FE 16 00 00 01 00 05` | `held` |
+| Light bulb | `ubb` | `0x20000` | `E5 FE 16 00 00 02 00 04` | `single` |
+| Head massage | `massage_head` | `0x800` | `E5 FE 16 00 08 00 00 FE` | `single` |
+| Foot massage | `massage_foot` | `0x400` | `E5 FE 16 00 04 00 00 02` | `single` |
+| Massage all | `massage_all` | `0x100` | `E5 FE 16 00 01 00 00 05` | `single` |
+| Massage timer | `massage_timer` | `0x200` | `E5 FE 16 00 02 00 00 04` | `single` |
+<!-- /generated -->
+
+- The remote's I, II, III and M keys are the **Position I**, **Position II**,
+  **Position III** and **Memory** buttons.
+- The app has no save command and does not say how the bed stores a position, so
+  Home Assistant offers no save. **Memory** sends the M key and nothing else.
+- The app's alarm clock and sleep sounds run on the phone, so the bed has no alarm
+  or clock here.
+- The app can also use Bluetooth Classic, which Home Assistant does not support.
+
+#### Timing
+
+Only the held keys end with the zero key frame. Flat, Zero G, the light and the
+massage keys are one frame each, with no release.
+
+#### Notifications
+
+The app reads the massage timer but never turns notifications on at the bed. Home
+Assistant asks for them. If the bed refuses, every control still works and the
+**Massage timer** sensor stays unknown.
 
 ### Controller profiles
 
@@ -9904,6 +9969,121 @@ mask. The receiver does not offer a separate clock sync operation.
 Based on LUFFABENZPRO3 1.0 (1). Offline vectors and mocked Home Assistant tests
 cover the commands, address and endpoint checks, release, and alarm calendar
 boundaries.
+
+### SIMMONS+
+
+**App:** SIMMONS+ 1.1.0 (10), `com.keeson.ximengsi`
+
+**Status:** Not yet tested
+
+#### Setup
+
+Discovery finds beds named `KSBT01C…` and `KSBT05C…`. Other Keeson apps use the
+same names, so setup asks which app the bed uses. Choose **SIMMONS+ app**, then the
+remote the app shows:
+
+| Remote | Controls | Bluetooth name |
+|---|---|---|
+| Basic | Head, foot, Flat and Zero G | `KSBT01C…` |
+| Full | Also TV, Read, Memory, Anti-snore, two programs, leg massage and the under-bed light | `KSBT05C…`, or any name with a Hong Kong account |
+
+Setup suggests the remote from the name. Pick the full one if your app shows it.
+Change it later with **Reconfigure**. No pairing or PIN is needed.
+
+#### Controls
+
+The motors are the back and the legs, and both can move at the same time.
+Pressing **Stop** on either one stops both, as letting go of one button does in
+the app.
+
+The lull and post-exercise programs stop when you press them again. The leg
+massage level, massage mode and massage timer buttons step to the next choice.
+Memory recalls a saved position. The app has no button that saves one.
+
+The app listens for snoring through the phone and then lifts the head slightly.
+Home Assistant does not listen. The basic remote has no Anti-snore button, so
+its **Anti-snore** preset sends the message the app sends when it hears snoring.
+The app lowers the bed with **Flat** 28 minutes later. Use an automation for that.
+
+<!-- generated:keeson-simmons-plus -->
+<!-- Generated by scripts/generate_codec_docs.py from the codec and profile data. Edit those, not this block. -->
+
+| Control | Remote | Frame |
+|---|---|---|
+| Back up / down | Both | `04 02 00 00 00 01 00` / `04 02 00 00 00 02 00` |
+| Legs up / down | Both | `04 02 00 00 00 04 00` / `04 02 00 00 00 08 00` |
+| Flat | Both | `04 02 08 00 00 00 00` |
+| Zero G | Both | `04 02 00 00 10 00 00` |
+| Anti-snore | Full | `04 02 00 00 80 00 00` |
+| Anti-snore | Basic | `06 03 00 00 80 00 5A 19` |
+| Memory 1 | Full | `04 02 00 01 00 00 00` |
+| TV | Full | `04 02 00 00 40 00 00` |
+| Reading | Full | `04 02 00 00 20 00 00` |
+| Lull program | Full | `04 02 40 00 00 00 00` |
+| Post-exercise program | Full | `04 02 80 00 00 00 00` |
+| Cycle leg massage level | Full | `04 02 00 00 04 00 00` |
+| Cycle massage mode | Full | `04 02 04 00 00 00 00` |
+| Cycle massage timer | Full | `04 02 00 00 02 00 00` |
+| Under-bed light on/off | Full | `04 02 00 02 00 00 00` |
+| Release / STOP | Both | `04 02 00 00 00 00 00` |
+| Status query | Full | `00 B0` |
+
+| Alarm table | Frame |
+|---|---|
+| Slot 1 weekdays 07:30 head up, slot 3 once 22:05 Zero G | `ED 80 03 07 1E BE 90 00 00 00 00 16 05 7F 80 02` |
+| No alarms | `ED 80 03 00 00 00 00 00 00 00 00 00 00 00 00 8F` |
+
+| Timing | Value |
+|---|---|
+| Refresh of a held motor | 100 ms |
+| Release after a motor | 2 writes |
+| Release after any other key | 1 write, 100 ms after the key |
+| Status query | Every 1000 ms while connected |
+<!-- /generated -->
+
+Two held motors each repeat their own frame every 100 ms, so the frames alternate.
+The app never combines them in one frame.
+
+#### Alarms and clock
+
+Home Assistant sets the bed's clock on every connection, and with
+[`sync_clock`](../SERVICES.md#sync_clock).
+
+The bed stores three wake-up alarms. Set them with
+[`set_alarm`](../SERVICES.md#set_alarm): `slot` 1 to 3, a time, `weekdays` or
+once, and `wake_action` `zero_g` or `head_up`. `head_up` lifts the head to 15
+degrees. The app says that some beds then also vibrate at the feet.
+
+> [!WARNING]
+> The bed takes all three alarms in one message and never reports them back. The
+> first change from Home Assistant, also turning one alarm off, erases every alarm
+> set in the app. It is refused until you add `confirm_slot_overwrite: true`. Later
+> changes do not need it, also after a restart. The app replaces the alarms from Home
+> Assistant when you open its alarm page, so use one of the two.
+
+#### Notifications
+
+Only the full remote on a `KSBT05C…` bed reads status. On other names it has the same
+buttons, no sensors, and a light whose state Home Assistant can only assume.
+
+<!-- generated:keeson-simmons-plus-status -->
+<!-- Generated by scripts/generate_codec_docs.py from the codec and profile data. Edit those, not this block. -->
+
+| Offset | Field | Home Assistant |
+|---|---|---|
+| 0-1 | `A5 0B` |  |
+| 3-4 | Massage time left in seconds, big-endian | Massage timer, in minutes |
+| 5 | Massage mode: 1 fascia wave, 2 microcirculation wave, 3 rhythmic wave, anything else off | Massage mode |
+| 7 | Leg massage: 0 off, 1-2 level 1, 3-4 level 2, 5 and up level 3 | Leg massage level |
+| 11 | Running program: 1 lull, 2 soothe, anything else none | Program |
+| 12 | Under-bed light: 1 on | Under-bed light |
+| 16-17 | Program time so far in seconds, big-endian (lull 885 s, soothe 595 s in all) | Program time left, in minutes, and the program's phase |
+<!-- /generated -->
+
+#### Evidence
+
+Based on SIMMONS+ 1.1.0 (10). What the bed does with two alternating keys is not
+tested on hardware.
 
 ### Smartrest Motion Bed
 

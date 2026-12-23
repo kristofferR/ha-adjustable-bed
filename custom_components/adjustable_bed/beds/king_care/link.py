@@ -9,7 +9,7 @@ from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any, Final
 
 from ...codec import king_care as wire
-from ...codec.smartlife import Alarm
+from ...codec.smartlife import Alarm, Stream
 from ...command_scheduler import note_frame_skipped
 from ...controller_state import AnyStateKey, StateUpdate
 from ...diagnostic_payloads import format_payload
@@ -61,6 +61,8 @@ class Link:
     alarms: dict[int, Alarm] | None = None
     incoming: dict[int, Alarm] | None = None
     listed: asyncio.Event = field(default_factory=asyncio.Event)
+    # King Care reads each notification on its own. BEREX joins them.
+    stream: Stream = field(default_factory=Stream)
     turns: wire.TurnStream | None = None
     finished: asyncio.Event = field(default_factory=asyncio.Event)
 
@@ -123,6 +125,14 @@ class KingCareLink(MattressController):
             note_frame_skipped()
             raise BedNotConnectedError
 
+    def _open(self, client: BleakClient) -> Link:
+        """Find this connection's characteristics."""
+        transport = route(client, self._ble_name)
+        write, notify = _first(client, transport.write), _first(client, transport.notify)
+        if write is None or notify is None:
+            raise BedNotConnectedError("king_care_receiver")
+        return Link(client, self._coordinator.connection_generation, transport, write, notify)
+
     async def start_notify(self, callback: Callable[[str, float], None] | None = None) -> None:
         async with self.ble_lock:
             if self._link is not None and self.current(self._link):
@@ -131,20 +141,14 @@ class KingCareLink(MattressController):
             client = self.client
             if client is None or not client.is_connected:
                 raise BedNotConnectedError
-            transport = route(client, self._ble_name)
-            write, notify = _first(client, transport.write), _first(client, transport.notify)
-            if write is None or notify is None:
-                raise BedNotConnectedError("king_care_receiver")
-            link = self._link = Link(
-                client, self._coordinator.connection_generation, transport, write, notify
-            )
+            link = self._link = self._open(client)
 
             def receive(_sender: BleakGATTCharacteristic, data: bytearray) -> None:
                 if self.current(link):
                     self._receive(link, bytes(data))
 
             try:
-                await client.start_notify(notify, receive)
+                await client.start_notify(link.notify, receive)
                 self._check(link)
             except BaseException:
                 self.on_disconnect()
@@ -179,26 +183,33 @@ class KingCareLink(MattressController):
         if payload is None:
             return
         for reply in wire.parse(payload.decode("utf-8", "replace")):
-            if reply.op == "AR":
-                count = link.alarm(reply.value)
-                if count is not None:
-                    self.forward_controller_state_updates(state.ALARMS(count))
-            elif reply.op == "DG":
-                if link.turns is not None and isinstance(reply.value, str):
-                    try:
-                        if link.turns.feed(reply.value):
-                            link.finished.set()
-                    except ValueError:
-                        # Never put the record or its parse error in the log.
-                        continue
-            else:
-                if reply.op == "SR":
-                    link.busy = reply.value is True
-                self.report(link, *state.updates(reply, self.model))
-            for key in ((reply.op, reply.side), (reply.op, "")):
-                future = link.pending.pop(key, None)
-                if future is not None and not future.done():
-                    future.set_result(reply.value)
+            self._accept(link, reply)
+
+    def _updates(self, reply: wire.Reply) -> list[StateUpdate]:
+        return state.updates(reply, self.model)
+
+    def _accept(self, link: Link, reply: wire.Reply) -> None:
+        """Take one decoded reply, then wake the query that waits for it."""
+        if reply.op == "AR":
+            count = link.alarm(reply.value)
+            if count is not None:
+                self.forward_controller_state_updates(state.ALARMS(count))
+        elif reply.op == "DG":
+            if link.turns is not None and isinstance(reply.value, str):
+                try:
+                    if link.turns.feed(reply.value):
+                        link.finished.set()
+                except ValueError:
+                    # Never put the record or its parse error in the log.
+                    return
+        else:
+            if reply.op == "SR":
+                link.busy = reply.value is True
+            self.report(link, *self._updates(reply))
+        for key in ((reply.op, reply.side), (reply.op, "")):
+            future = link.pending.pop(key, None)
+            if future is not None and not future.done():
+                future.set_result(reply.value)
 
     def report(self, link: Link, *updates: StateUpdate) -> None:
         link.reported.update(update.key for update in updates)

@@ -40,7 +40,7 @@ from ...state_keys import (
     massage_intensity,
 )
 from ..base import require_controller
-from ..entity_specs import ControllerHoldSpec, ControllerNumberSpec
+from ..entity_specs import ControllerNumberSpec
 from ..family_actions import YogaPresetActions
 from .qualified import QualifiedJiecangController, Receiver, _Session, receiver_roles
 
@@ -295,12 +295,6 @@ class MotionController(QualifiedJiecangController[_Session], YogaPresetActions):
     def supports_preset_yoga(self) -> bool:
         return self._layout_verified and self._yoga
 
-    def standard_button_hold_spec(self, key: str) -> ControllerHoldSpec | None:
-        control = key.removeprefix("preset_")
-        if control != key and control in self.held_control_options:
-            return ControllerHoldSpec(control)
-        return None
-
     @property
     def _alarm_actions(self) -> tuple[str, ...]:
         if not self._layout_verified:
@@ -310,10 +304,6 @@ class MotionController(QualifiedJiecangController[_Session], YogaPresetActions):
     @property
     def held_control_options(self) -> tuple[str, ...]:
         return self._alarm_actions
-
-    def validate_hold_control(self, control: str, duration_ms: int) -> None:
-        if not 1 <= duration_ms <= 60_000:
-            raise invalid("neomotion_hold_duration")
 
     @property
     def _divided(self) -> bool:

@@ -56,4 +56,7 @@ class MattressController(BedController):
     move_back_up = move_back_down = move_back_stop = _unsupported
     move_legs_up = move_legs_down = move_legs_stop = _unsupported
     move_feet_up = move_feet_down = move_feet_stop = _unsupported
-    preset_flat = preset_memory = program_memory = _unsupported
+    preset_memory = program_memory = _unsupported
+
+    async def preset_flat(self) -> None:
+        await self._unsupported()
