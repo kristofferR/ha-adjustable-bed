@@ -96,7 +96,7 @@ class TestReverieNightstandCommands:
 
     def test_led_control_values(self):
         """LED control values should be correct."""
-        assert ReverieNightstandCommands.LED_ON == 64
+        assert ReverieNightstandCommands.LED_ON == 0x64
         assert ReverieNightstandCommands.LED_OFF == 0x00
 
     def test_preset_mode_values(self):
@@ -113,11 +113,11 @@ class TestReverieNightstandCommands:
         assert ReverieNightstandCommands.memory_preset(4) == 0x07
 
     def test_store_memory_calculation(self):
-        """Store values use the source's decimal slot-plus-83 conversion."""
-        assert ReverieNightstandCommands.store_memory(1) == 0x54
-        assert ReverieNightstandCommands.store_memory(2) == 0x55
-        assert ReverieNightstandCommands.store_memory(3) == 0x56
-        assert ReverieNightstandCommands.store_memory(4) == 0x57
+        """The app sends the text "84" to "87" read as hex."""
+        assert ReverieNightstandCommands.store_memory(1) == 0x84
+        assert ReverieNightstandCommands.store_memory(2) == 0x85
+        assert ReverieNightstandCommands.store_memory(3) == 0x86
+        assert ReverieNightstandCommands.store_memory(4) == 0x87
 
 
 # -----------------------------------------------------------------------------
@@ -645,7 +645,7 @@ class TestReverieNightstandPresets:
         mock_reverie_nightstand_config_entry,
         mock_coordinator_connected,
     ):
-        """program_memory(1) writes the accepted 0x54 slot byte."""
+        """program_memory(1) writes the 0x84 slot byte."""
         coordinator = AdjustableBedCoordinator(
             hass, mock_reverie_nightstand_config_entry
         )
@@ -657,7 +657,7 @@ class TestReverieNightstandPresets:
         calls = mock_client.write_gatt_char.call_args_list
         first_call = calls[0]
         assert first_call[0][0] == REVERIE_NIGHTSTAND_PRESETS_UUID
-        assert first_call[0][1] == bytes([0x54])
+        assert first_call[0][1] == bytes([0x84])
 
     async def test_program_memory_4_writes_store_value(
         self,
@@ -665,7 +665,7 @@ class TestReverieNightstandPresets:
         mock_reverie_nightstand_config_entry,
         mock_coordinator_connected,
     ):
-        """program_memory(4) writes the accepted 0x57 slot byte."""
+        """program_memory(4) writes the 0x87 slot byte."""
         coordinator = AdjustableBedCoordinator(
             hass, mock_reverie_nightstand_config_entry
         )
@@ -677,7 +677,7 @@ class TestReverieNightstandPresets:
         calls = mock_client.write_gatt_char.call_args_list
         first_call = calls[0]
         assert first_call[0][0] == REVERIE_NIGHTSTAND_PRESETS_UUID
-        assert first_call[0][1] == bytes([0x57])
+        assert first_call[0][1] == bytes([0x87])
 
 
 class TestReverieNightstandLights:
@@ -689,7 +689,7 @@ class TestReverieNightstandLights:
         mock_reverie_nightstand_config_entry,
         mock_coordinator_connected,
     ):
-        """lights_on restores known brightness, or falls back to 64."""
+        """lights_on restores known brightness, or falls back to the app's 100."""
         coordinator = AdjustableBedCoordinator(
             hass, mock_reverie_nightstand_config_entry
         )

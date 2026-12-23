@@ -104,9 +104,9 @@ def test_dewertokin_keys_releases_and_rebound_writer(instant: int) -> None:
         "lights_on": _LIGHT,
         "lights_off": _LIGHT,
         "massage_toggle": "040280000000",
-        "massage_off": "040202000000",
+        "massage_off": "040200000400",
         "massage_head_toggle": "040200000800",
-        "massage_foot_toggle": "040200000400",
+        "massage_foot_toggle": "040200400000",
         "after_reconnect:light": _LIGHT,
     }.items():
         assert writes.pop(name) == [(0, frame)]

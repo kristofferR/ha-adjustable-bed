@@ -332,15 +332,15 @@ class OkinMotionBedController(ProfileExecution[OkinNFrameProfile], OkinNFrameCon
 
     @property
     def controller_switch_specs(self) -> tuple[ControllerSwitchSpec, ...]:
-        # The app names parameter 0 its light-on frame and 1 light-off; the
-        # physical polarity is unverified. The bed reports no light state, so
-        # the switch shows the last command.
+        # The app's constant names call parameter 0 "on", but its button sends 1
+        # first and 0 on the next tap, and every other app with this pair uses 1
+        # for on. The bed reports no light state: the switch shows the last command.
         return (
             ControllerSwitchSpec(
                 "motionbed_light",
                 "motionbed_light",
                 lambda ctrl, on: cast(OkinMotionBedController, ctrl)._action(
-                    f"light_parameter_{int(not on)}"
+                    f"light_parameter_{int(on)}"
                 ),
                 icon="mdi:lightbulb-outline",
                 card=CARD_LIGHTING,

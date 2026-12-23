@@ -22,6 +22,7 @@ from custom_components.adjustable_bed.beds.alya.protocol import (
     require_roles,
 )
 from custom_components.adjustable_bed.profiles.alya import PROFILES, commands
+from tests.hold_lease_wire import virtual_clock
 from tests.state_helpers import state_writer
 
 FIXTURES = Path(__file__).parent / "fixtures"
@@ -131,7 +132,42 @@ async def test_axis_and_preset_release_counts(pauses):
     c.client.write_gatt_char.reset_mock()
     await c.preset_flat()
     assert frames(c) == ["05020800000000"] * 2 + ["05020000000000"]
-    assert not c.supports_memory_programming
+
+
+async def test_a_long_recall_ends_before_the_app_saves_and_save_holds_long_enough():
+    c = make()
+    await c.async_discover_capabilities()
+    at = []
+
+    async def held(act, slow_first_write=0.0):
+        """Milliseconds from the first key the bed gets to the first Stop."""
+        at.clear()
+        with virtual_clock() as clock:
+
+            async def write(_char, data, **_kwargs):
+                if not at:
+                    await asyncio.sleep(slow_first_write)
+                at.append((round(clock.now * 1000), bytes(data).hex()))
+
+            c.client.write_gatt_char.side_effect = write
+            await act
+        return next(ms for ms, frame in at if frame == "05020000000000") - at[0][0]
+
+    m1, zero_g = "05020001000000", "05020000100000"
+    # The app says "Memory save success" after holding the key for 5.2 seconds.
+    assert await held(c.hold_control("m1", 30000)) == 3800 and at[0][1] == m1
+    assert await held(c.recall_memory(1, hold_ms=30000)) == 3800
+    assert await held(c.hold_control("flat", 7000)) == 7300
+    assert await held(c.program_memory(1)) == 6300 and at[0][1] == m1
+    assert await held(c.program_memory(1), slow_first_write=1.5) >= 6000
+    buttons = {spec.key: spec for spec in c.controller_button_specs}
+    # The confirmed button replaces the plain one of the same key.
+    assert c.memory_slots_programmed_by_presets == {1, 2}
+    assert c.memory_programming_requires_confirmation  # for the save_preset action
+    for key, frame in (("alya_save_zg", zero_g), ("program_memory_1", m1)):
+        save = buttons[key]
+        assert save.enforce_confirmation and save.hold is None
+        assert await held(save.press_fn(c)) == 6300 and at[0][1] == frame
 
 
 async def test_cancel_before_submission_sends_nothing(pauses):

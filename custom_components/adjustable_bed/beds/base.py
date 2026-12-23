@@ -32,7 +32,7 @@ if TYPE_CHECKING:
 
     from ..command_scheduler import StreamMember
     from ..coordinator import AdjustableBedCoordinator
-    from .richmat.fans import FanRemote
+    from .richmat.key_names import KeyNames
 
 from ..alarm import AlarmCapability, AlarmRequest
 from ..alarm_table import (
@@ -3144,10 +3144,10 @@ class BedController(GattWriter):
         return await self.read_bed_presence()
 
     @property
-    def fan_remote(self) -> FanRemote | None:
-        """The fans a Richmat remote runs with massage codes, or None.
+    def key_names(self) -> KeyNames | None:
+        """What the keys of this bed's Richmat remote show, where that is not their usual name.
 
-        They decide only how the massage buttons and timer of this bed read.
+        It decides only how the buttons and the massage timer read.
         """
         return None
 

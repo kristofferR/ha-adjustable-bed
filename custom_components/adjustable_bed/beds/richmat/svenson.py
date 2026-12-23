@@ -33,8 +33,8 @@ from ..richmat_classic.receive import MalformedFrame, ReceiveState
 from ..richmat_classic.requests import BEFORE_SETTINGS_WRITE, Request
 from ..richmat_classic.resource_protocol import alarm_action
 from ..richmat_classic.transport import ROUTES
-from .fans import FanRemote, fan_remote
 from .fixed import FixedRichmatAppController, _Link
+from .key_names import KeyNames, key_names
 
 if TYPE_CHECKING:
     from collections.abc import Mapping
@@ -114,8 +114,8 @@ class SvenSonController(FixedRichmatAppController):
         self._lamp_on: bool | None = None
 
     @property
-    def fan_remote(self) -> FanRemote | None:
-        return fan_remote(self.layout)
+    def key_names(self) -> KeyNames | None:
+        return key_names(self.layout, drawn=True)
 
     @property
     def persisted_app_state_key(self) -> str:
@@ -835,15 +835,18 @@ class SvenSonController(FixedRichmatAppController):
                 label,
                 partial(self._button, code=code, long_press=code == 0x47),
                 kind=Kind.MASSAGE,
+                key_code=code,
             ):
                 buttons.append(spec)
         for extra in self.panel.extras:
             press = partial(self._press_extra, key=extra.key)
             if extra.kind is Kind.SAVE:
-                buttons.append(save_button(extra.key, extra.label, press, enforce_confirmation=True))
+                buttons.append(save_button(
+                    extra.key, extra.label, press, enforce_confirmation=True, key_code=extra.framed,
+                ))
                 continue
             spec = catalog_button(
-                extra.key, extra.label, press, kind=extra.kind,
+                extra.key, extra.label, press, kind=extra.kind, key_code=extra.framed,
                 hold=ControllerHoldSpec(extra.key) if extra.gesture == "hold" else None,
                 locks=extra.key == "svenson_control_lock",
             )
@@ -857,7 +860,7 @@ class SvenSonController(FixedRichmatAppController):
             ):
                 spec = catalog_button(
                     f"svenson_{key}", label, partial(self._button, code=code),
-                    kind=Kind.EXTRA,
+                    kind=Kind.EXTRA, key_code=code,
                 )
                 assert spec is not None
                 buttons.append(replace(spec, invalidates_position=True))

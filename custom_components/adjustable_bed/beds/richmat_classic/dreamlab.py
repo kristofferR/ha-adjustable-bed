@@ -403,6 +403,7 @@ class DreamlabController(SessionController):
             hold=hold,
             requires_confirmation=save,
             enabled=button.tag in ("51", "52") or shape is not None and shape.enabled,
+            key_code=button.code(long=long),
         )
 
     @property

@@ -348,10 +348,6 @@ class Alya:
                 and self.motors != 4
             ):
                 return "This preset menu uses M1 and M2 instead of TV and lounge"
-        if name in {"memory_program_1", "memory_program_2"} and detail == (
-            _UNAVAILABLE + "The Alya app has no memory save command"
-        ):
-            return "The delayed save callback after recall has no programming frame"
         if (
             name == "sync_clock"
             and detail == _UNAVAILABLE + "This layout has no clock"
