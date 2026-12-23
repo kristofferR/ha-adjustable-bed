@@ -143,6 +143,7 @@ from .const import (
     BED_TYPE_ICTRL_K1,
     BED_TYPE_ICTRL_X1,
     BED_TYPE_IFIT_TRANSFORMER,
+    BED_TYPE_INNOVA_SLEEP,
     BED_TYPE_INTEX,
     BED_TYPE_ISLEEP,
     BED_TYPE_JALON,
@@ -499,6 +500,7 @@ from .profiles import (
     gmmotors_302,
     heka,
     ibedflex,
+    innova_sleep,
     king_care,
     lowrider,
     lp_control,
@@ -6187,6 +6189,24 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
             CONF_HAS_MASSAGE: remote.massage,
         },
         seed=_cheers_z_seed,
+    ),
+    BED_TYPE_INNOVA_SLEEP: SetupProfile(
+        questions=(
+            # The same key moves a different part on each type, so setup never guesses one.
+            Question(
+                CONF_PRODUCT_TYPE,
+                {key: bed.label for key, bed in innova_sleep.BED_TYPES.items()},
+            ),
+        ),
+        owns={
+            CONF_MOTOR_COUNT: SET_BY_PROFILE,
+            CONF_HAS_MASSAGE: True,
+            CONF_DISABLE_ANGLE_SENSING: True,
+            CONF_MOTOR_PULSE_DELAY_MS: SET_BY_PROFILE,
+        },
+        derive=lambda data: {
+            CONF_MOTOR_COUNT: len(innova_sleep.BED_TYPES[data[CONF_PRODUCT_TYPE]].motors),
+        },
     ),
     BED_TYPE_SWISS_SENSE: SetupProfile(owns={
         CONF_MOTOR_COUNT: 2,

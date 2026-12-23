@@ -68,6 +68,7 @@ app. Every guide follows the [bed guide format](BED_GUIDE_FORMAT.md).
 | [HomeLink](beds/homelink.md) | LinkJapan electric bed over Bluetooth advertising | |
 | [Hush Base](beds/hush-base.md) | The Hush Base app, sleep sensors and remote finder | |
 | [iCtrl](beds/ictrl-x1.md) | iCtrl X1, iCtrlK1 and iCtrl B1 controls, Home and local memory positions | Shared |
+| [INNOVA Sleep System](beds/innova-sleep-system.md) | The INNOVA Sleep System app and its eight bed types | |
 | [INTEX Air Mattress Remote](beds/intex.md) | Simple, two-sided and Medium air mattresses | Shared |
 | [Jensen](beds/jensen.md) | The Jensen Adjustable Sleep app | |
 | [Jiecang](beds/jiecang.md) | Jiecang remotes, Avanti Motion, Beyosa, Comfort Motion, the Dream and LOGICDATA apps, NeomotionF, Smart Bed, Smart Bed LEA and Vitapur RisePro | Shared |

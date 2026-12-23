@@ -1368,6 +1368,17 @@
       "keeson:innova:props_write",
       "keeson:innova:props_wwr"
     ],
+    "innova_sleep": [
+      "innova_sleep",
+      "innova_sleep:m7v",
+      "innova_sleep:m7w",
+      "innova_sleep:m9i",
+      "innova_sleep:m9lr",
+      "innova_sleep:m9p",
+      "innova_sleep:m9rb",
+      "innova_sleep:m9w",
+      "innova_sleep:write"
+    ],
     "instant_comfort": [
       "instant_comfort",
       "instant_comfort:anm5:four"

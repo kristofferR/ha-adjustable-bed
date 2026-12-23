@@ -108,6 +108,15 @@ Star2 keeps its own field-tested tap timing.
 through `codec/motomotion.py`'s binary command with a zero parameter. The
 [profile](../beds/motomotion.md#cheers-z-series) holds the five remotes.
 
+[INNOVA Sleep System](../beds/innova-sleep-system.md) needs `codec/innova_sleep.py`.
+Its `A5 5A` start is shared with Okin ORE, Sleepy's BOX and HomeLink, but Okin ORE
+puts the checksum third and has no counter, BOX has a fixed header and HomeLink
+masks its bytes. No encoder builds the [key vectors](../../tests/innova_sleep_vectors.py)
+with their running counter. Only Keeson's inverted sum matches, so the codec uses it
+as its trailer. Innova Control sends Richmat frames and the INNOVA app Keeson
+frames. The profile holds the eight bed types, because the opcodes 1005 to 1008
+change meaning between them.
+
 TEC MOON and Shindo are one remote: all 31 frames are identical apart from the
 example unit id, so they share one bed type. Their text is the compact record
 Linx and AR Connect build, from `codec/json_record.py`, but no existing codec
@@ -147,6 +156,7 @@ docstring names its routes and their evidence.
 | Ortho-Well and OrthoWell Smart | `codec/orthowell.py` on `codec/ahb_mybed.py`, `codec/smart_air_bed.py` and `codec/smart_zone_bed.py` | `profiles/orthowell.py` | [Ortho-Well air mattresses](../beds/orthowell.md) | `tests/orthowell_vectors.py` |
 | HHC `$#` frames: MotoMotion (from `main`), MotoSleep and Power Bob | `codec/motomotion.py` | `profiles/motomotion.py`, `profiles/motosleep.py` | [HHC `$#` frames](../beds/motomotion.md) | `tests/motomotion_vectors.py` |
 | Octo Star2 `68`…`16` keys: Octo Remote Star2, Spirit Adaptix, Swiss Sense, OCTO-Intelligent Home and PMT | `codec/octo_star2.py` | `profiles/swiss_sense.py`, `profiles/pmt.py` | [Octo Star2 receivers](../beds/octo-star2.md) | `tests/swiss_sense_vectors.py` |
+| INNOVA Sleep System `A5 5A 01 01` keys | `codec/innova_sleep.py` | `profiles/innova_sleep.py` | [INNOVA Sleep System](../beds/innova-sleep-system.md) | `tests/innova_sleep_vectors.py` |
 | BedJet PowerLayer `01` keys (from `main`) | `codec/bedjet_powerlayer.py` | `profiles/bedjet_powerlayer.py` | [BedJet PowerLayer](../beds/bedjet-powerlayer.md) | `tests/bedjet_powerlayer_vectors.py` |
 | Kaidi mesh: Rize Seat, Floyd Home and ISleep | `codec/kaidi.py` | `profiles/kaidi.py` | [Kaidi](../beds/kaidi.md) | `tests/kaidi_vectors.py` |
 | Sleep Smarter (Ormatek) | `codec/sleep_smarter.py` | `profiles/sleep_smarter.py` | [Sleep Smarter](../beds/sleep-smarter.md) | `tests/sleep_smarter_vectors.py` |

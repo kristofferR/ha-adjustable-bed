@@ -114,6 +114,7 @@ from .const import (
     BED_TYPE_ICTRL_B1,
     BED_TYPE_ICTRL_K1,
     BED_TYPE_ICTRL_X1,
+    BED_TYPE_INNOVA_SLEEP,
     BED_TYPE_ISLEEP,
     BED_TYPE_JALON,
     BED_TYPE_JALON_BED,
@@ -731,6 +732,10 @@ _BED_TRAITS: Final[dict[str, BedTraits]] = {
     BED_TYPE_CHEERS_Z_SERIES: replace(
         _NO_ANGLES, owns_device_info_reads=True, single_address_native_both=False,
         connection_timeout=10,
+    ),
+    BED_TYPE_INNOVA_SLEEP: replace(
+        _NO_ANGLES, owns_device_info_reads=True, single_address_native_both=False,
+        allow_position_estimates=False,
     ),
     BED_TYPE_OKIN_REMOTE_BTS: replace(
         _NO_ANGLES_SCOPED, owns_device_info_reads=True, single_address_native_both=False,

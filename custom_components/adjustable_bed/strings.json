@@ -9824,6 +9824,9 @@
       "calma_alarm_time": {
         "name": "Bed alarm time"
       },
+      "innova_sleep_alarm_time": {
+        "name": "Bed alarm time"
+      },
       "easy_rest_alarm_time": {
         "name": "Bed alarm time",
         "state_attributes": {
@@ -22849,6 +22852,12 @@
     },
     "hilding_anders_receiver": {
       "message": "Home Assistant needs the selected HILDING ANDERS Bluetooth address and one matching control characteristic with a single supported write mode. Close the phone app and check the receiver again."
+    },
+    "innova_sleep_receiver": {
+      "message": "This device does not have the Bluetooth service the INNOVA Sleep System app uses. Check that you chose the right bed and app."
+    },
+    "innova_sleep_bed_type": {
+      "message": "Choose the bed type shown in the INNOVA Sleep System app. Open Reconfigure on the bed to set it."
     },
     "dauphin_receiver": {
       "message": "Check the DAUPHIN Bluetooth address and receiver route, then close the phone app and try again."

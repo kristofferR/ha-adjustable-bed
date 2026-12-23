@@ -158,6 +158,7 @@ from .const import (
     BED_TYPE_ICTRL_X1,
     BED_TYPE_IFIT,
     BED_TYPE_IFIT_TRANSFORMER,
+    BED_TYPE_INNOVA_SLEEP,
     BED_TYPE_INTEX,
     BED_TYPE_ISLEEP,
     BED_TYPE_JALON,
@@ -924,6 +925,7 @@ BED_TYPE_DISPLAY_NAMES: dict[str, str] = {
     "ergo_wellness": "Ergo Wellness app",
     "smart_sleep": "OKIN Smart Sleep app",
     BED_TYPE_CHEERS_SMART_BUTLER: "CHEERS Smart Butler (芝华仕智能管家) app",
+    BED_TYPE_INNOVA_SLEEP: "INNOVA Sleep System app",
     BED_TYPE_CHEERS_Z_SERIES: "CHEERS Z series, Z007 to Z009 models (芝华仕智能床Z系) app",
     BED_TYPE_SECRET_MOTIONBED: "Secret Motion Bed (시크릿 모션베드) app",
     BED_TYPE_OKIN_REMOTE_BTS: "OKIN smart remote app (DewertOkin)",
@@ -2155,6 +2157,10 @@ def detect_new_bed(service_info: BluetoothServiceInfoBleak) -> DetectionResult:
         ]))
         result.signals.append("name:customatic_demo_app_candidate")
     _offer_name_rule_apps(service_info, service_uuids, result)
+    if first.service(BED_TYPE_INNOVA_SLEEP) and result.bed_type == BED_TYPE_JIECANG:
+        # The app has no rule for its beds. Offer it wherever only the shared service led here.
+        result.ambiguous_types = [*(result.ambiguous_types or ()), BED_TYPE_INNOVA_SLEEP]
+        result.signals.append("service:innova_sleep_app_candidate")
     if first.name(BED_TYPE_BEVMARKS) and result.bed_type is not None:
         # GhostBed and Flexispot answer to the same name, and one of them is
         # already suggested. A bed already set up on either is not questioned.

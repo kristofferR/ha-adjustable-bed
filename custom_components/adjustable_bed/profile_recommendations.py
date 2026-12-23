@@ -50,6 +50,8 @@ from .const import (
     BED_TYPE_HJBED,
     BED_TYPE_HOLLYWOOD_DREAMS,
     BED_TYPE_IFIT,
+    BED_TYPE_INNOVA_SLEEP,
+    BED_TYPE_JIECANG,
     BED_TYPE_KEESON,
     BED_TYPE_LIKIMIO,
     BED_TYPE_MLILY,
@@ -363,6 +365,9 @@ def recommend_profile(
         and detected.bed_type == BED_TYPE_OCTO
     ):
         # The Star2 receiver these apps drive is detected as Octo.
+        return None
+    if bed_type == BED_TYPE_INNOVA_SLEEP and detected.bed_type == BED_TYPE_JIECANG:
+        # The app's receiver only shows the service it shares with Jiecang beds.
         return None
     if bed_type in _APP_HINTS and bed_type in (detected.ambiguous_types or ()):
         return None  # The user's explicit companion app resolves this shared identity.
