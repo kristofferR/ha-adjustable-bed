@@ -52,7 +52,7 @@ class KingCareRecords(KingCareLink):
         return combined is None or combined == (side == "C")
 
     @property
-    def alarm_capability(self) -> AlarmCapability:
+    def alarm_capability(self) -> AlarmCapability | None:
         return AlarmCapability(
             weekdays=True, mattress_sides=() if self.model.single else tuple(SIDES)
         )
@@ -125,7 +125,7 @@ class KingCareRecords(KingCareLink):
         if self.model.single:
             alarm = replace(alarm, side="L")
         if action == "delete":
-            await self._write_alarm(link, alarms, wire.delete_alarm(alarm))
+            await self._write_alarm(link, alarms, self._delete_request(alarm))
             return
         if action == "toggle":
             if enabled is None or at is not None or days is not None:
@@ -145,6 +145,10 @@ class KingCareRecords(KingCareLink):
             self._check_schedule(changed.at, changed.days)
             self._check_overlap(changed, alarms)
         await self._write_alarm(link, alarms, wire.write_alarm(changed))
+
+    @staticmethod
+    def _delete_request(alarm: Alarm) -> wire.Request:
+        return wire.delete_alarm(alarm)
 
     async def _write_alarm(
         self, link: Link, alarms: dict[int, Alarm], request: wire.Request

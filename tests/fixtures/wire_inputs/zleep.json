@@ -23,6 +23,12 @@
     "zleep:a8": {"bed_type": "zleep", "protocol_variant": "a8", "layout_id": "zleep:both", "environment": {"queue_empty": true}},
     "zleep:a6": {"bed_type": "zleep", "protocol_variant": "a6", "layout_id": "zleep", "environment": {"queue_empty": true}},
     "zleep:p1": {"bed_type": "zleep", "protocol_variant": "p1", "layout_id": "zleep", "environment": {"queue_empty": true}},
-    "zleep:p2": {"bed_type": "zleep", "protocol_variant": "p2", "layout_id": "zleep", "environment": {"queue_empty": true}}
+    "zleep:p2": {"bed_type": "zleep", "protocol_variant": "p2", "layout_id": "zleep", "environment": {"queue_empty": true}},
+    "sleepone": {"bed_type": "sleepone", "protocol_variant": "k1", "layout_id": "zleep", "environment": {"reconnect_on_disconnect": true, "preserve_hass_data": true, "disable_angle_sensing": false, "queue_empty": true}},
+    "sleepone:a12": {"bed_type": "sleepone", "protocol_variant": "a12", "layout_id": "zleep", "environment": {"queue_empty": true}},
+    "sleepone:a8": {"bed_type": "sleepone", "protocol_variant": "a8", "layout_id": "zleep:both", "environment": {"queue_empty": true}},
+    "sleepone:a6": {"bed_type": "sleepone", "protocol_variant": "a6", "layout_id": "zleep", "environment": {"queue_empty": true}},
+    "sleepone:p1": {"bed_type": "sleepone", "protocol_variant": "p1", "layout_id": "zleep", "environment": {"queue_empty": true}},
+    "sleepone:p2": {"bed_type": "sleepone", "protocol_variant": "p2", "layout_id": "zleep", "environment": {"queue_empty": true}}
   }
 }

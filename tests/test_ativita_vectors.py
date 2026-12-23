@@ -22,6 +22,14 @@ COUNTS = {
     "bell_arte": (219, 83),
     "takeda_colchoes": (184, 98),
     "relaxmag_infinity": (263, 92),
+    "vida_mais": (121, 85),
+    "haiflex": (248, 81),
+    "sleep_az": (114, 84),
+    "damie": (309, 86),
+    "trinomio": (244, 87),
+    "plenosono": (119, 106),
+    "seven_connect": (59, 24),
+    "ativita_lite": (52, 34),
 }
 VECTORS = {
     name: json.loads((Path(__file__).parent / "fixtures" / f"{name}_vectors.json").read_text())
@@ -35,6 +43,18 @@ def encode(profile: str, args: list) -> tuple[bytes, ...]:
             return (wire.CONFIG,)
         case ["move", bank, direction]:
             return (wire.motion(bank, direction),)
+        case ["motion", bank, directions, absent]:
+            return (wire.motion(bank, *directions, absent=absent),)
+        case ["routine", key, reports]:
+            # The reports that arrived first decide which frames are left out.
+            status = app.PROFILES[profile].new_status()
+            for report in reports:
+                status.receive(report.encode())
+            return app.routine_frames(
+                app.ROUTINES[key],
+                status.hidden,
+                independent_mode=app.PROFILES[profile].independent_routine_mode,
+            )
         case ["points", layout, selected]:
             return (wire.points(layout, set(selected)),)
         case ["rename", name]:
@@ -86,6 +106,9 @@ def test_all_writes(profile: str) -> None:
 
 
 def observed(status: wire.Status) -> dict[str, object]:
+    def moving(bank: str) -> str | None:
+        return "".join(status.running[bank]) if bank in status.running else None
+
     return {
         **{
             key if key != "@U" else "@": value if value is not None else "NaN"
@@ -93,12 +116,14 @@ def observed(status: wire.Status) -> dict[str, object]:
         },
         **{"enabled" + key: value for key, value in status.enabled.items()},
         **{"tile" + key: key not in status.hidden for key in "MVIHTJFBDCLOPUKGNQ"},
+        # Ativitá Lite hides these rows. The other apps only leave them out of routines.
+        **{"tile" + key: status.hidden.isdisjoint((key, key + "Field")) for key in "JN"},
         "tile@": "@U" not in status.hidden,
         "tileLTime": "LField" not in status.hidden,
         "MAvailable": list(status.directions.get("M", ())),
         "MEAvailable": list(status.directions.get("ME", ())),
-        "MActive": status.active.get("M"),
-        "MEActive": status.active.get("ME"),
+        "MActive": moving("M"),
+        "MEActive": moving("ME"),
         "dual": "ME" in status.directions,
         "limit": status.limit,
         "unit": status.unit,
@@ -110,6 +135,8 @@ def observed(status: wire.Status) -> dict[str, object]:
         "automatic": bool(status.values["N"]),
         "label": "infinito" if status.infinite else "",
         "sendPower": status.send_power,
+        "repeat": status.repeat,
+        "complete": status.complete,
         "G": status.alarm_time,
         "days": [wire.DAYS[i] for i in (6, 0, 1, 2, 3, 4, 5) if i in status.days],
     }

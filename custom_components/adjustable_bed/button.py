@@ -1597,7 +1597,7 @@ class ControllerActionButton(AdjustableBedEntity, ButtonEntity):
     async def async_press(self) -> None:
         """Execute the named action with its declared replacement policy."""
         if self._spec.enforce_confirmation or self._current_spec().enforce_confirmation:
-            raise invalid("button_confirmation_required")
+            raise invalid(self._spec.confirmation_key or "button_confirmation_required")
         await self._async_press(self._spec.press_fn)
 
     async def _async_press(
@@ -1705,6 +1705,8 @@ class ControllerActionButton(AdjustableBedEntity, ButtonEntity):
         confirm = self._spec.requires_confirmation or spec.requires_confirmation
         if confirm:
             attributes["requires_confirmation"] = True
+            if self._spec.confirmation_key is not None:
+                attributes["confirmation_key"] = self._spec.confirmation_key
         if self._spec.card.role in (CardRole.UP, CardRole.DOWN):
             # An app's motor action is pressed, never replaced by a timed motor move.
             attributes["timed_move"] = False

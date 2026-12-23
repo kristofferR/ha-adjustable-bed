@@ -1,4 +1,4 @@
-"""RMT-Relax, CHEERS Z series and GERBRSI model, motor and command tables."""
+"""RMT-Relax, CHEERS Z series, GERBRSI and Enwo model, motor and command tables."""
 
 from custom_components.adjustable_bed.codec import relax_remote as codec
 from custom_components.adjustable_bed.codec.cheerssleep import p1
@@ -13,6 +13,10 @@ _PRESETS = {
     "zero_g": "Zero gravity",
     "deep_sleep": "Deep sleep",
     "sleep": "Automatic sleep",
+    "lull": "Lull to sleep",
+    "lull_left": "Left lull to sleep",
+    "lull_right": "Right lull to sleep",
+    "yoga": "Yoga",
 }
 
 
@@ -35,17 +39,99 @@ def _timing() -> str:
                     press(remote),
                     release(remote),
                     "Counts before every command; settings send 0"
-                    if remote is app.GERBRSI
+                    if remote in (app.GERBRSI, app.ENWO)
                     else "Counts after a command; settings have their own",
                 )
                 for name, remote in (
                     ("RMT-Relax", app.RMT_RELAX),
                     ("CHEERS Z series", app.CHEERS_RELAX),
                     ("GERBRSI", app.GERBRSI),
+                    ("Enwo", app.ENWO),
                 )
             ),
         )
     )
+
+
+def _enwo_models() -> str:
+    def row(model: app.Model) -> tuple[str, ...]:
+        page = model.page
+        readings = ["temperature, humidity"] if page.climate else []
+        readings += ["heart and breathing rates"] if model.sleep_rates else []
+        controls = [_PRESETS[name] for name in page.presets if name.startswith(("lull_", "yoga"))]
+        controls += ["Color light"] if page.light else []
+        controls += ["Heat on the left and right, off and three levels"] if page.heat else []
+        zones = ", ".join("whole" if zone == "all" else zone for zone in page.massage)
+        return (
+            str(model.number),
+            model.name,
+            model.page_name,
+            ", ".join(axis.label for axis in model.axes) or "None",
+            str(page.memory),
+            zones.capitalize() or "No",
+            ", ".join(controls) or "None",
+            ", ".join(readings).capitalize() or "None",
+        )
+
+    return _block(
+        _table(
+            ("ID", "App name", "Page", "Motors", "Memories", "Massage", "Extra controls", "Readings"),
+            (row(model) for model in app.MODELS["enwo"].values()),
+        )
+    )
+
+
+def _enwo_commands() -> str:
+    def control(code: int, value: int = 0) -> str:
+        return _hex(p1(1, codec.CONTROL, code, value))
+
+    models = app.MODELS["enwo"]
+    rows = [
+        (
+            "Keep moving",
+            control(app.KEEP),
+            f"{app.ENWO.keeps} times, each {app.KEEP_DELAY_MS} ms later, after a tapped Flat",
+        )
+    ]
+    for zone, forces in models[115].page.forces.items():
+        name = "Whole-bed" if zone == "all" else zone.capitalize()
+        for level, force in enumerate(forces, 1):
+            note = f"{app.ENWO.force_delay_ms[zone]} ms after the mode"
+            rows.append((f"{name} massage strength {level}", control(*force), note))
+    rows += [
+        (f"Whole-bed massage strength {level}", control(*force), "Model 316")
+        for level, force in enumerate(models[316].page.forces["all"], 1)
+    ]
+    color = 0xFF1020C8
+    delay = app.ENWO.light_save_delay_ms
+    time = _hex(p1(0, codec.SET_PARAMETER, app.LIGHT_TIME, app.LIGHT_TIMES[0]))
+    rows += [
+        ("Light off", control(app.LIGHT_OFF, color), "Repeats the color"),
+        ("Light time", time, "Always this frame, with serial 0"),
+        ("Light save", control(app.LIGHT_SAVE, color), f"{delay} ms after the time"),
+    ]
+    countdown, function, delete = app.SLEEP_TIMER
+    rows += [
+        ("Sleep countdown", control(countdown, 1800), "Minutes × 60, 1 to 120 minutes"),
+        (
+            "Sleep countdown function",
+            control(function, app.SLEEP_CLOCK_FUNCTION),
+            f"{app.CLOCK_DELAY_MS} ms after the countdown",
+        ),
+        ("Sleep countdown off", control(delete), ""),
+    ]
+    for zone, codes in models[1200].page.heat.items():
+        for level, code in enumerate(codes):
+            label = f"level {level}" if level else "off"
+            rows.append((f"{zone.capitalize()} heat {label}", control(code), "Model 1200"))
+        rows.append(
+            (
+                f"Read {zone} heat",
+                _hex(p1(1, 4, app.HEAT_STATUS[zone])),
+                "Model 1200, after connecting",
+            )
+        )
+    return _block(_table(("Command", "Frame (serial 1)", "Notes"), rows))
 
 
 def _models(remote: app.App) -> str:
@@ -115,7 +201,9 @@ def _commands() -> str:
         for direction, code in (("up", axis.up), ("down", axis.down), ("STOP", axis.stop))
     ]
     rows.append(("Flat", control(app.FLAT), "The all-motors Down, once"))
-    rows += [(name, control(code), "") for name, code in presets.items()]
+    rows += [
+        (name, control(code, app.PARAMETERS.get(code, 0)), "") for name, code in presets.items()
+    ]
     rows += [
         (f"Memory {slot} {verb}", control(codes[slot - 1]), "")
         for slot in (1, 2, 3)
@@ -194,4 +282,6 @@ BLOCKS: list[Block] = [
     (GUIDE, "rmt-relax-models", lambda: _models(app.RMT_RELAX)),
     (GUIDE, "cheers-relax-models", lambda: _models(app.CHEERS_RELAX)),
     (GUIDE, "gerbrsi-models", lambda: _models(app.GERBRSI)),
+    (GUIDE, "enwo-models", _enwo_models),
+    (GUIDE, "enwo-commands", _enwo_commands),
 ]

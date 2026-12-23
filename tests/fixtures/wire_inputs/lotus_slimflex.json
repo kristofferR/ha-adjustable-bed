@@ -1,0 +1,27 @@
+{
+  "layouts": {
+    "lotus_slimflex": {
+      "services": {"0000ffff-0000-1000-8000-00805f9b34fb": ["0000ffe4-0000-1000-8000-00805f9b34fb", "0000ffe9-0000-1000-8000-00805f9b34fb"]},
+      "properties": {
+        "0000ffe4-0000-1000-8000-00805f9b34fb": ["notify"],
+        "0000ffe9-0000-1000-8000-00805f9b34fb": ["write"]
+      }
+    },
+    "lotus_slimflex:split_wwr": {
+      "service_scoped": true,
+      "services": {
+        "0000fff0-0000-1000-8000-00805f9b34fb": ["0000ffe4-0000-1000-8000-00805f9b34fb", "0000ffe9-0000-1000-8000-00805f9b34fb"],
+        "0000fff1-0000-1000-8000-00805f9b34fb": ["0000ffe9-0000-1000-8000-00805f9b34fb"],
+        "0000fff2-0000-1000-8000-00805f9b34fb": ["0000ffe4-0000-1000-8000-00805f9b34fb"]
+      },
+      "properties": {
+        "0000ffe4-0000-1000-8000-00805f9b34fb": ["notify"],
+        "0000ffe9-0000-1000-8000-00805f9b34fb": ["write-without-response"]
+      }
+    }
+  },
+  "scenarios": {
+    "lotus_slimflex": {"bed_type": "lotus_slimflex", "entry_data": {"product_type": "standard"}},
+    "lotus_slimflex:split_wwr": {"bed_type": "lotus_slimflex", "entry_data": {"product_type": "standard"}}
+  }
+}

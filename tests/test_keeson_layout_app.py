@@ -49,6 +49,7 @@ from tests.state_helpers import state_writer
 
 FIXTURES = json.loads((Path(__file__).parent / "fixtures/keeson_layout_app/vectors.json").read_text())
 APPS = tuple(APP_LAYOUTS)
+ALARM_APPS = tuple(app for app in APPS if app not in ("serta_mp_remote", "lotus_slimflex"))
 NOW = datetime(2026, 10, 27, 10, 0, tzinfo=ZoneInfo("Europe/Oslo"))
 
 
@@ -193,7 +194,7 @@ async def test_rename_trace_keeps_the_typed_name_out(app):
 
 
 
-@pytest.mark.parametrize("app", [a for a in APPS if a != "serta_mp_remote"])
+@pytest.mark.parametrize("app", ALARM_APPS)
 def test_alarm_exact_weekday_wake_fields_and_disabled_rows(app):
     spec = app_profile(app).alarm
     value = AlarmTableSchedule(
@@ -217,7 +218,7 @@ def test_alarm_exact_weekday_wake_fields_and_disabled_rows(app):
     assert (sum(weekly) & 255) == (sum(one_time) & 255) == 255
 
 
-@pytest.mark.parametrize("app", [a for a in APPS if a != "serta_mp_remote"])
+@pytest.mark.parametrize("app", ALARM_APPS)
 @pytest.mark.parametrize("dispatch", ["both", "weekly", "one_time"])
 @pytest.mark.parametrize("table", ["weekly", "one_time"])
 async def test_either_table_overflow_aborts_before_checksum_and_send(app, dispatch, table):
@@ -239,7 +240,7 @@ async def test_either_table_overflow_aborts_before_checksum_and_send(app, dispat
     assert packets(coord) == []
 
 
-@pytest.mark.parametrize("app", [a for a in APPS if a != "serta_mp_remote"])
+@pytest.mark.parametrize("app", ALARM_APPS)
 @pytest.mark.parametrize(
     "dispatch,headers,waits",
     [("both", [3, 2], [500, 500]), ("weekly", [3], [500]), ("one_time", [2], [500])],
@@ -256,7 +257,7 @@ def alarm(slot, enabled=True, **fields):
     return AlarmRequest(enabled=enabled, slot=slot, reference_time=fields.pop("now", NOW), **fields)
 
 
-@pytest.mark.parametrize("app", [a for a in APPS if a != "serta_mp_remote"])
+@pytest.mark.parametrize("app", ALARM_APPS)
 async def test_alarm_slots_keep_three_repeating_and_three_one_time(app):
     ctrl, coord = await ready(app)
     assert ctrl.alarm_capability.slots == 6
@@ -306,7 +307,7 @@ async def test_a_one_time_alarm_from_an_earlier_day_is_not_sent_again():
     assert set(ctrl.persisted_app_state["alarms"]) == {"2"}
 
 
-@pytest.mark.parametrize("app", [a for a in APPS if a != "serta_mp_remote"])
+@pytest.mark.parametrize("app", ALARM_APPS)
 async def test_alarm_slots_refuse_a_fourth_alarm_of_one_kind(app):
     ctrl, coord = await ready(app)
     for slot in (1, 2, 3):
@@ -752,6 +753,7 @@ async def test_serta_angle_edit_holds_locally_then_sends_one_bounded_target_on_r
         ("omazz_adjusto_iii", [], []),
         ("ergomotion_app", [], []),
         ("serta_mp_remote", [], []),
+        ("lotus_slimflex", [], []),
     ],
 )
 async def test_initialization_source_frames_and_gates(app, expected, waits):
