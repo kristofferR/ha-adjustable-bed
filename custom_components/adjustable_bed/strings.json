@@ -10875,6 +10875,12 @@
       "auto_pilot_2_massage": {
         "name": "Massage"
       },
+      "tec_moon_massage": {
+        "name": "Massage"
+      },
+      "tec_moon_zone": {
+        "name": "Massage zone {zone}"
+      },
       "auto_pilot_2_vibration": {
         "name": "Vibration"
       },
@@ -12579,6 +12585,24 @@
       },
       "neuma_right_target": {
         "name": "Right target firmness"
+      },
+      "tec_moon_intensity": {
+        "name": "Massage intensity"
+      },
+      "tec_moon_speed": {
+        "name": "Massage speed"
+      },
+      "tec_moon_zone_1_level": {
+        "name": "Massage zone 1 level"
+      },
+      "tec_moon_zone_2_level": {
+        "name": "Massage zone 2 level"
+      },
+      "tec_moon_zone_3_level": {
+        "name": "Massage zone 3 level"
+      },
+      "tec_moon_zone_4_level": {
+        "name": "Massage zone 4 level"
       },
       "mattress_left_flat_timer": {
         "name": "Left auto flat timer"
@@ -14532,6 +14556,17 @@
           "yoga": "Yoga",
           "relax": "Relax",
           "stretch": "Stretch"
+        }
+      },
+      "tec_moon_program": {
+        "name": "Massage program",
+        "state": {
+          "off": "Off",
+          "detox": "Detox",
+          "relax": "Relax",
+          "pain_relief": "Pain relief",
+          "lymphatic": "Lymphatic",
+          "muscle_release": "Muscle release"
         }
       },
       "smart_air_side": {
@@ -23667,6 +23702,33 @@
     },
     "neuma_save": {
       "message": "Refresh pressure and match the target to the measured pressure before saving a favorite."
+    },
+    "tec_moon_unit": {
+      "message": "This device is not a TEC MOON or Shindo massage unit. Its Bluetooth name starts with \"MC-\"."
+    },
+    "tec_moon_update_mode": {
+      "message": "The massage unit is waiting for a firmware update. Finish the update in its app, or unplug the unit and plug it back in, then try again."
+    },
+    "tec_moon_pairing": {
+      "message": "The massage unit did not give out its ID. It does so only for about a minute after it gets power. Close its app, unplug the unit, plug it back in and try again right away."
+    },
+    "tec_moon_id_refused": {
+      "message": "The massage unit does not accept its saved ID. Delete this bed from Home Assistant, unplug the unit, plug it back in and add it again right away."
+    },
+    "tec_moon_no_reply": {
+      "message": "The massage unit did not answer. Try again."
+    },
+    "tec_moon_refused": {
+      "message": "The massage unit refused the command."
+    },
+    "tec_moon_unconfirmed": {
+      "message": "The massage unit did not report the new setting. Check its state and try again."
+    },
+    "tec_moon_massage_off": {
+      "message": "Start a massage program first."
+    },
+    "tec_moon_no_level": {
+      "message": "The running massage program does not have this setting."
     },
     "ai_mattress_receiver": {
       "message": "Check the selected name and Bluetooth adapter. A fresh matching advertisement and the mattress control and notification channels are required."

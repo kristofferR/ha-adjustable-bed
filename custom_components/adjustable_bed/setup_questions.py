@@ -263,6 +263,7 @@ from .const import (
     BED_TYPE_SYMPHONY,
     BED_TYPE_SYMPHONY_SLEEP,
     BED_TYPE_TALY,
+    BED_TYPE_TEC_MOON,
     BED_TYPE_TEMPUR_CHINA,
     BED_TYPE_TIMOTION_AHF,
     BED_TYPE_TITAN_ENSO,
@@ -4622,6 +4623,11 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
         owns={CONF_MOTOR_COUNT: 2, CONF_HAS_MASSAGE: False, CONF_DISABLE_ANGLE_SENSING: True,
               CONF_MOTOR_PULSE_COUNT: 1},
         title=lambda _data: "Neuma By Duroflex",
+    ),
+    BED_TYPE_TEC_MOON: SetupProfile(
+        owns={CONF_MOTOR_COUNT: 2, CONF_HAS_MASSAGE: False, CONF_DISABLE_ANGLE_SENSING: True,
+              CONF_MOTOR_PULSE_COUNT: 1},
+        title=lambda _data: "TEC MOON / Shindo",
     ),
     "myisense_pump": SetupProfile(
         owns={CONF_MOTOR_COUNT: 2, CONF_HAS_MASSAGE: False, CONF_DISABLE_ANGLE_SENSING: True,

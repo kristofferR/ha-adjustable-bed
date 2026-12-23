@@ -552,6 +552,7 @@ BED_TYPE_MYISENSE_PUMP: Final = "myisense_pump"
 BED_TYPE_AHB_MYBED: Final = "ahb_mybed"
 BED_TYPE_AHB_MYBED_PUMP: Final = "ahb_mybed_pump"
 BED_TYPE_NEUMA: Final = "neuma"
+BED_TYPE_TEC_MOON: Final = "tec_moon"
 BED_TYPE_ORMATEK: Final = "ormatek"
 CONF_SYMPHONY_SIDE: Final = "symphony_side"
 BED_TYPE_BF: Final = "bf"
@@ -1323,6 +1324,7 @@ SUPPORTED_BED_TYPES: Final = [
     BED_TYPE_AHB_MYBED,
     BED_TYPE_AHB_MYBED_PUMP,
     BED_TYPE_NEUMA,
+    BED_TYPE_TEC_MOON,
     BED_TYPE_ORMATEK,
     BED_TYPE_CHERISH,
     "casper_remote",
@@ -1610,6 +1612,7 @@ OFFLINE_CAPABILITY_SAFE_BED_TYPES: Final = frozenset(
         BED_TYPE_AHB_MYBED,
         BED_TYPE_AHB_MYBED_PUMP,
         BED_TYPE_NEUMA,
+        BED_TYPE_TEC_MOON,
         BED_TYPE_PERSONAL_COMFORT,
         BED_TYPE_BEDGEAR,
         BED_TYPE_L2MOTION,

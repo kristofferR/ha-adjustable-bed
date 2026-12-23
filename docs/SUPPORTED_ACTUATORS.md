@@ -176,6 +176,7 @@ Devices & services > Adjustable Bed** and choose **Reconfigure**.
 | SealyMF | [Solace](beds/ff_frame.md) |
 | Serta | [Keeson](beds/keeson.md), [Reverie for Motion Signature](beds/reverie.md#serta-motion-signature) |
 | Sherwood Bedding | [Keeson](beds/keeson.md#sherwood-bedding) (select the app and address manually) |
+| Shindo | [TEC MOON and Shindo](beds/tec-moon.md) |
 | SHUS | [SHUS](beds/shus.md) |
 | SIGMA BK | [MOTECK TBA5](beds/avek.md#moteck-tba5) |
 | SilentNight | [AW MOTION](beds/richmat.md#aw-motion) |
@@ -212,6 +213,7 @@ Devices & services > Adjustable Bed** and choose **Reconfigure**.
 | SYNARGY | [Smart Comfort seats](beds/smart-comfort.md) |
 | Takeda | [Takeda Colchões](beds/ativita.md#takeda-colchões) |
 | Taly Sleep | [Taly Sleep](beds/taly.md) |
+| TEC MOON | [TEC MOON and Shindo](beds/tec-moon.md) |
 | Tempur | [Keeson](beds/keeson.md) |
 | Tempur ProSmart / ProSmart Air | [Tempur Sleeptracker-AI](beds/sleeptracker.md) |
 | Tempur-Pedic | [Linak](beds/linak.md) |

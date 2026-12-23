@@ -29,6 +29,7 @@ from .adapter import (
 )
 from .address_lock import async_get_connect_lock
 from .beds.kaidi.protocol import extract_kaidi_advertisement, kaidi_advertisement_to_dict
+from .bluetooth_transport import async_last_advertised_name
 from .codec import adaptiq, aireloom_adapt, auto_pilot_2, cnzxa
 from .codec import ativita as ativita_codec
 from .codec import fitbed as fitbed_codec
@@ -38,6 +39,7 @@ from .codec import richmat as richmat_codec
 from .codec import shus as shus_codec
 from .codec import sleep_assistant as sleep_assistant_codec
 from .codec import smartlife as smartlife_codec
+from .codec import tec_moon as tec_moon_codec
 from .codec.keeson import parse_json_indication
 from .codec.smart_zone_bed import PumpIdRedactor
 from .const import (
@@ -82,6 +84,7 @@ from .diagnostic_payloads import (
     payload_ascii_preview,
     summarize_repeated_payloads,
 )
+from .errors import BedNotConnectedError
 from .profiles import (
     ai_bed,
     avocado_plus,
@@ -92,6 +95,7 @@ from .profiles import (
     smart_zone_bed,
     smartlife,
 )
+from .profiles.tec_moon import TEC_MOON
 from .redaction import (
     CREDENTIAL_PAYLOAD,
     REDACTED,
@@ -723,6 +727,12 @@ class BLEDiagnosticRunner:
                 # already holds it for this capture, the reentrant lock makes
                 # this a no-op for the same task.
                 async with async_get_connect_lock(self.hass, self.address):
+                    if TEC_MOON.never_connect(
+                        async_last_advertised_name(self.hass, self.address),
+                        self.address,
+                        self.coordinator.bed_type if self.coordinator is not None else None,
+                    ):
+                        raise BedNotConnectedError("tec_moon_update_mode")
                     self._client = await establish_connection(
                         BleakClient,
                         device,
@@ -927,6 +937,7 @@ class BLEDiagnosticRunner:
                     and (heka_codec.private(bytes(value)) or fitbed_codec.private(bytes(value)))
                 )
                 or uuid == smartlife.CHANNEL
+                or (uuid == tec_moon_codec.NOTIFY and tec_moon_codec.private(bytes(value)))
                 or self._private_iobed_value(bytes(value), smartlife_codec.PrivateText())
                 or self._private_bryte_channel(uuid)
                 or (
@@ -1305,6 +1316,7 @@ class BLEDiagnosticRunner:
             )
             or self._private_bryte_channel(uuid)
             or uuid == smartlife.CHANNEL
+            or (uuid == tec_moon_codec.NOTIFY and tec_moon_codec.private(payload))
             or (uuid == ativita_codec.CHARACTERISTIC and payload.startswith(ativita_codec.RENAME))
             or (uuid == sleep_assistant_codec.NOTIFY and sleep_assistant_codec.private_notification(payload))
             # SHUS and SensAI can carry both sleepers' rates across multiple notifications.

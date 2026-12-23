@@ -181,6 +181,7 @@ open its guide. Each guide says whether the bed has been tested.
 | [Stareep](docs/beds/stareep.md) | Stareep, [TSC SensAI Mattress](docs/beds/stareep.md#tsc-sensai-mattress), [AI MATTRESS](docs/beds/stareep.md#ai-mattress) | Stareep, TSC |
 | [SUTA](docs/beds/suta.md) | [King Koil](docs/beds/suta.md#king-koil-suta), SUTA Smart Home, [trueMotion](docs/beds/suta.md#truemotion), [Zinus智能](docs/beds/suta.md#zinus-m666) | King Koil, SUTA, Zinus |
 | [Taly Sleep](docs/beds/taly.md) | Taly Sleep | Sealy, Taly Sleep, Trimix |
+| [TEC MOON and Shindo](docs/beds/tec-moon.md) | Shindo, TEC MOON | Shindo, TEC MOON |
 | [Tempur Sleeptracker-AI](docs/beds/sleeptracker.md) | Sleeptracker-AI | ActiveBreeze, Tempur ProSmart |
 | [TiMOTION AHF](docs/beds/timotion-ahf.md) | TiMOTION AHF | TiMOTION |
 | [TSI RFP](docs/beds/tsi-rfp.md) | TSI RFP | TSI RFP |

@@ -216,6 +216,8 @@
     "db8010a0": "db8010a0-f324-29c3-38d1-85c0c2e86885",
     "db8010a7": "db8010a7-f324-29c3-38d1-85c0c2e86885",
     "db8010d0": "db8010d0-f324-29c3-38d1-85c0c2e86885",
+    "eef9b4a7": "eef9b4a7-947d-45dd-9562-622958bd2d2a",
+    "f4320c41": "f4320c41-5031-410f-a4c4-83743594b086",
     "ffffd1fd-388d-938b-344a-939d1f6efee1": "ffffd1fd-388d-938b-344a-939d1f6efee1",
     "ffffd1fd-388d-938b-344a-939d1f6efee2": "ffffd1fd-388d-938b-344a-939d1f6efee2"
   },
@@ -3460,6 +3462,9 @@
       "taly:mono-v2",
       "taly:sealy-trial",
       "taly:stereo-v2"
+    ],
+    "tec_moon": [
+      "tec_moon"
     ],
     "tempur_au": [
       "tempur_au",
