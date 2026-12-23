@@ -1,4 +1,7 @@
-"""Solaire 2.0.0 (5) PV20 writes and synthetic notification probes."""
+"""Solaire 2.0.0 (5) PV20 writes and synthetic notification probes.
+
+Digital Sleep 2.0.0 (10) sends exactly the same 18 writes.
+"""
 
 TX = {
     "check_0": b"C>TPCH>0\n",
@@ -40,3 +43,14 @@ RX = (
     (b"RET>\n",),
     (b"RET>SP>0000420A141E28\x00\n",),
 )
+
+# Digital Sleep's reply layouts, each with the raw pressures and memories it holds.
+DIGITAL_SLEEP_RX = (
+    (b"RET>SP>0081632123211B\n", (33, 35), (33, 27), None),
+    (b"RET>SP2>0001632123211B212301000101\n", (33, 35), (33, 27), None),
+    (b"RET>SP2>010204632123211B212301000101\n", (33, 35), (33, 27), None),
+    (b"RET>SP2>018000632123211B2123010001011B1B\n", (33, 35), (33, 27), (27, 27)),
+    (b"RBD>SP>0000632122232421222324\n", (33, 34, 35, 36), (33, 34, 35, 36), None),
+)
+# A 2618BD pump's extended reply. The app reads no field from it.
+UNREADABLE = b"RBD>SP2>" + b"00" * 27 + b"\n"

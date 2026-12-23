@@ -26995,10 +26995,13 @@
       "message": "Check side eligibility, completed measurements and changes to your calibrated profiles."
     },
     "solaire_receiver": {
-      "message": "Choose the Solaire mattress receiver whose Bluetooth name starts with FAP and select the matching size and layout."
+      "message": "Choose the mattress receiver whose Bluetooth name starts with FAP and select the matching size and layout."
+    },
+    "solaire_stop_unavailable": {
+      "message": "Home Assistant cancelled what had not been sent. This pump has no Stop command, so it may still be running. Its instructions say that pressing any button ends the adjustment. Press Increase or Decrease once, then check the pump activity."
     },
     "solaire_gatt": {
-      "message": "The Solaire receiver does not provide the required Bluetooth write and notification channel."
+      "message": "The mattress receiver does not provide the required Bluetooth write and notification channel."
     },
     "xpbase_product": {
       "message": "Choose FMRM or FNRM in the +XP BASE setup."

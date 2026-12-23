@@ -67,6 +67,7 @@ Devices & services > Adjustable Bed** and choose **Reconfigure**.
 | Dewert | [DEWERT smart remote](beds/okin-nframe.md#dewert-smart-remote) |
 | DewertOkin | [DewertOkin ELEVATE](beds/okin-5a.md#dewertokin-elevate), [Okin](beds/okin-nframe.md) |
 | Diamond Mattress | [AF-DM05 and AF-DM06 adjustable bases](beds/richmat.md#diamond-mattress), [Auto Pilot](beds/smartlife.md#auto-pilot) and [Auto Pilot 2.0](beds/auto-pilot-2.md) mattresses |
+| Digital Sleep | [Air mattresses](beds/smart-zone-bed.md#saatva-solaire) |
 | DOCK 86 | [Richmat](beds/richmat.md#richmat-420) |
 | Dorsal | [Dorsal / Roomi](beds/richmat.md#dorsal--roomi) |
 | Dr Oz Good Life | [Malouf / Lucid](beds/malouf.md#dr-oz-base) |
