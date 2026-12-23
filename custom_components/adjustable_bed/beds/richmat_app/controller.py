@@ -176,7 +176,7 @@ class RichmatAppController(ProfileExecution[RichmatProfile], BedController):
 
     @property
     def key_names(self) -> KeyNames | None:
-        return key_names(self.product_key)
+        return key_names(self.product_key, words=True)
 
     @property
     def control_characteristic_uuid(self) -> str:
@@ -923,6 +923,7 @@ class RichmatAppController(ProfileExecution[RichmatProfile], BedController):
                 meaning=meaning,
                 combine_sides=not lock,
                 enabled=clear and not lock,
+                key_code=ACTIONS[detail]["short"],
             )
             rows.append(spec if clear or spec is None else own_label(spec))
             if spec is not None and self._saves(detail):
@@ -936,6 +937,7 @@ class RichmatAppController(ProfileExecution[RichmatProfile], BedController):
                         partial(_press, detail=detail, save=True),
                         kind=Kind.SAVE,
                         meaning="Save " + meaning,
+                        key_code=ACTIONS[detail]["long"],
                     )
                 )
         rows.append(
@@ -969,6 +971,7 @@ class RichmatAppController(ProfileExecution[RichmatProfile], BedController):
                     press_is_native=True,
                 ),
                 opens_only=ACTIONS[str(down)]["enum"] == _NONE,
+                key_codes=(ACTIONS[str(up)]["short"], ACTIONS[str(down)]["short"]),
             )
             for menu, up, down, *_ in self.route["motors"]
         )

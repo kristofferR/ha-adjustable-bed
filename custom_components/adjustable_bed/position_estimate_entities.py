@@ -38,6 +38,7 @@ from .position_estimate import (
     async_recall_position,
     match_motors,
     position_estimates,
+    shown_motor,
 )
 from .runtime_data import entry_runtime
 
@@ -56,6 +57,9 @@ ESTIMATED_MOTOR_ICONS = {
     "legs": "mdi:human-handsdown",
     "head": "mdi:head",
     "feet": "mdi:foot-print",
+    "left_head": "mdi:head",
+    "right_head": "mdi:head",
+    "lp_control_second_head": "mdi:head",
 }
 
 
@@ -105,14 +109,15 @@ class EstimatedPositionNumber(_ListensToEstimates, AdjustableBedEntity, NumberEn
         bed: BedEstimate,
         motor: str,
     ) -> None:
-        super().__init__(runtime, motor_card(motor, CardRole.ESTIMATE))
+        shown = shown_motor(runtime.capability_controller, motor)
+        super().__init__(runtime, motor_card(shown, CardRole.ESTIMATE))
         self._manager = manager
         self._bed = bed
         self._motor = motor
-        key = f"{motor}_position_estimated"
-        self._attr_unique_id = runtime.entity_unique_id(key)
-        self._attr_translation_key = key
-        self._attr_icon = ESTIMATED_MOTOR_ICONS.get(motor, "mdi:arrow-up-down")
+        self._max_angle_option = MAX_ANGLE_OPTIONS.get(shown)
+        self._attr_unique_id = runtime.entity_unique_id(f"{motor}_position_estimated")
+        self._attr_translation_key = f"{shown}_position_estimated"
+        self._attr_icon = ESTIMATED_MOTOR_ICONS.get(shown, "mdi:arrow-up-down")
 
     @property
     def available(self) -> bool:
@@ -144,7 +149,7 @@ class EstimatedPositionNumber(_ListensToEstimates, AdjustableBedEntity, NumberEn
             full_travel_down_s=estimate.down_s,
             moves_since_reference=estimate.moves_since_reference,
         )
-        option = MAX_ANGLE_OPTIONS.get(self._motor)
+        option = self._max_angle_option
         entry = self._coordinator.entry
         configured = None if option is None else entry.options.get(option, entry.data.get(option))
         if isinstance(configured, int | float) and not isinstance(configured, bool):
@@ -168,13 +173,13 @@ class SetReferenceButton(_ListensToEstimates, AdjustableBedEntity, ButtonEntity)
         bed: BedEstimate,
         motor: str,
     ) -> None:
-        super().__init__(runtime, motor_card(motor, CardRole.REFERENCE))
+        shown = shown_motor(runtime.capability_controller, motor)
+        super().__init__(runtime, motor_card(shown, CardRole.REFERENCE))
         self._manager = manager
         self._bed = bed
         self._motor = motor
-        key = f"set_{motor}_reference"
-        self._attr_unique_id = runtime.entity_unique_id(key)
-        self._attr_translation_key = key
+        self._attr_unique_id = runtime.entity_unique_id(f"set_{motor}_reference")
+        self._attr_translation_key = f"set_{shown}_reference"
 
     @property
     def available(self) -> bool:
