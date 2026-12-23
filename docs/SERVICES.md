@@ -462,6 +462,7 @@ entities, including the light colors, are separate.
 | Bed | Controls | Notes |
 |-----|----------|-------|
 | [Leva Bed Remote](beds/okin-nframe.md#leva-bed-remote) | `back_up`, `back_down`, `legs_up`, `legs_down`; Ascent, Evolution LX and Quest Elite with Nordic UART also have `pillow_up`, `pillow_down`, `lumbar_up` and `lumbar_down` | Remote motor directions only. Presets, light and massage run once. |
+| [Sleep Smarter](beds/sleep-smarter.md#controls) | `head_up`, `head_down`, `feet_up`, `feet_down` | At most 10 seconds. Presets, light and massage run once |
 | [Super Colchones](beds/richmat.md#super-colchones) | `head_up`, `head_down`, `foot_up`, `foot_down`; AFEG350 also `lumbar_up`, `lumbar_down` | |
 | [BedSmart / X-Series](beds/richmat.md#bedsmart--x-series) | The `richmat_classic_<node>` controls of the selected remote layout that can be held | Saves cannot be held |
 | [Early Richmat remote apps](beds/richmat.md#early-richmat-remote-apps) | The presets the layout repeats while held (`flat`, `tv`, `memory_1` and so on), and `back_legs_up` on U8RM, V5RM, V6RM and VARM | Saves and massage keys cannot be held |
@@ -522,7 +523,7 @@ the name against its own rules before any name changes:
 | [Linak Bed Control](beds/linak.md) | Up to 17 UTF-8 bytes. The bed then disconnects so it can show the new name |
 | [AA Control My Bed](beds/linak.md#aa-control-my-bed) | Up to 17 UTF-16 code units. Most characters use one unit and supplementary characters such as emoji use two |
 | [LOGICDATA app profiles](beds/jiecang.md#logicdata-app-family) | Phone and tablet: 1 to 255 plain letters, digits, spaces and punctuation. Sleep Smart [beds](beds/jiecang.md#sleep-smart-air-mattress-bed) and [pumps](beds/logicdata-sleep-smart.md): 1 to 20 letters, digits, ä, ö, ü or ß |
-| [ERGOBALANCE](beds/jiecang.md#ergobalance-dreamask), [Dream Motion](beds/jiecang.md#dream-motion-dreamotion) and [Dream Motion 2](beds/jiecang.md#dream-motion-2) | 1 to 20 plain letters or digits |
+| [ERGOBALANCE](beds/jiecang.md#ergobalance-dreamask), [Dream Motion](beds/jiecang.md#dream-motion-dreamotion), [Dream Motion 2](beds/jiecang.md#dream-motion-2) and [Dream Relax](beds/jiecang.md#dream-relax) | 1 to 20 plain letters or digits |
 | [Dream Motion HD](beds/jiecang.md#dream-motion-hd) | 1 to 20 plain letters, digits, spaces and punctuation |
 | [Ativitá family](beds/ativita.md) | 1 to 13 UTF-16 code units after the bed reports rename support. Only the low byte of each unit is sent |
 | [Comfort Motion app](beds/jiecang.md#comfort-motion-app) | 1 to 18 plain letters, digits, dots or underscores, on beds that report a renameable name |

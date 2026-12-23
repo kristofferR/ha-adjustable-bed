@@ -149,6 +149,9 @@
       "service_uuid": "b9934c43-5c91-462b-80a1-30fccc29d758"
     },
     {
+      "service_uuid": "c1457816-ce55-48a1-aa97-42cf9db791e3"
+    },
+    {
       "service_uuid": "d44bc439-abfd-45a2-b575-925416129600"
     },
     {
@@ -450,6 +453,9 @@
     },
     {
       "local_name": "AORM*"
+    },
+    {
+      "local_name": "APEX BLE Bedding*"
     },
     {
       "local_name": "APR[MN]*"
@@ -2258,6 +2264,9 @@
     },
     {
       "local_name": "MBR[MN]*"
+    },
+    {
+      "local_name": "MC-*"
     },
     {
       "local_name": "MCR[MN]*"
@@ -4664,6 +4673,9 @@
     },
     {
       "local_name": "l22*"
+    },
+    {
+      "local_name": "lenart-wallbed*"
     },
     {
       "local_name": "limos*"

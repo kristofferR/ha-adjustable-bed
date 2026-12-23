@@ -107,6 +107,7 @@ from .const import (
     BED_TYPE_DORSAL,
     BED_TYPE_DOUBLESLEEP,
     BED_TYPE_DREAM_MOTION,
+    BED_TYPE_DREAM_RELAX,
     BED_TYPE_DREAMOTION_SMART,
     BED_TYPE_DUNLOPILLO,
     BED_TYPE_DUNLOPILLO_OFFLINE,
@@ -176,6 +177,7 @@ from .const import (
     BED_TYPE_LEGGETT_OKIN,
     BED_TYPE_LEGGETT_PLATT,
     BED_TYPE_LEGGETT_WILINKE,
+    BED_TYPE_LENART_WALL_BED,
     BED_TYPE_LEVA,
     BED_TYPE_LIKIMIO,
     BED_TYPE_LIMOSS,
@@ -298,6 +300,7 @@ from .const import (
     BED_TYPE_SLEEP_ASSIST_PRO,
     BED_TYPE_SLEEP_NUMBER,
     BED_TYPE_SLEEP_NUMBER_MCR,
+    BED_TYPE_SLEEP_SMARTER,
     BED_TYPE_SLEEPSTAR,
     BED_TYPE_SLEEPTIME,
     BED_TYPE_SLEEPTONE,
@@ -334,6 +337,7 @@ from .const import (
     BED_TYPE_SYMPHONY,
     BED_TYPE_SYMPHONY_SLEEP,
     BED_TYPE_TALY,
+    BED_TYPE_TEC_MOON,
     BED_TYPE_TEMPUR_CHINA,
     BED_TYPE_TERALIFE,
     BED_TYPE_TIMOTION_AHF,
@@ -520,9 +524,11 @@ from .profiles import (
     aeroflex_bed,
     ahb_mybed,
     cheers_z_series,
+    lenart_wall_bed,
     pmt,
     relax_remote,
     reverie_remote,
+    sleep_smarter,
     swiss_sense,
 )
 from .profiles import cheers_smart_bed as cheers_smart_bed_app
@@ -594,6 +600,7 @@ from .profiles.smart_sleep import advertisement as smart_sleep_advertisement
 from .profiles.smart_zone_bed import solaire_name
 from .profiles.smartlife import MOBILE_APPS as SMARTLIFE_APPS
 from .profiles.sophie import accepts_name as accepts_sophie_name
+from .profiles.tec_moon import TEC_MOON
 from .profiles.teralife import TERALIFE
 from .profiles.vibrasonic import matches as vibrasonic_matches
 from .profiles.vivasleep import accepts_name as vivasleep_accepts_name
@@ -962,6 +969,7 @@ BED_TYPE_DISPLAY_NAMES: dict[str, str] = {
     'row_control': 'ROW Control app',
     'ergo_slim': 'Ergo Slim app',
     'tempur_au': 'TEMPUR AU app',
+    "lotus_slimflex": "Lotus Slimflex III app",
     BED_TYPE_QMS_TRIMIX: "Adjustable bed app (QMS / Tri-mix)",
     BED_TYPE_BEDSENSE: "BedSense app",
     BED_TYPE_BF: "BF app",
@@ -1212,6 +1220,8 @@ BED_TYPE_DISPLAY_NAMES: dict[str, str] = {
     BED_TYPE_LOWRIDER: "LowRider app (Customatic)",
     BED_TYPE_KINGTRONIC: "iFLEX Remote app (Kingtronic)",
     BED_TYPE_POWER_BOB_PLUS: "Power Bob Plus / Bob Remote app",
+    BED_TYPE_SLEEP_SMARTER: "Sleep Smarter app (Ormatek)",
+    BED_TYPE_LENART_WALL_BED: "Lenart Electric Bed Concept app (wall bed)",
     BED_TYPE_LUNA: "智眠Luna app",
     BED_TYPE_LINAK: "Linak (Bed Control, Bed Connect and Performance Series apps)",
     BED_TYPE_AMBIENT: "M3 Ambient app",
@@ -1221,8 +1231,10 @@ BED_TYPE_DISPLAY_NAMES: dict[str, str] = {
     BED_TYPE_VITAPUR_RISEPRO: "Vitapur RisePro app",
     BED_TYPE_SMART_BED_LEA: "Smart Bed and Smart Bed LEA apps",
     BED_TYPE_DREAM_MOTION: "Dream Motion app (version 2)",
+    BED_TYPE_DREAM_RELAX: "Dream Relax app",
     BED_TYPE_NEUMA: "Neuma By Duroflex",
     BED_TYPE_TERALIFE: "Teralife app (Bioquantico massage mattress)",
+    BED_TYPE_TEC_MOON: "TEC MOON / Shindo",
     BED_TYPE_PROGRESSIVE_SLEEP: "Progressive Sleep app",
     BED_TYPE_DREAMOTION_SMART: "Dreamotion Smart (DreamMotion Pro app)",
     BED_TYPE_VINDO: "Vindö (Carpe Diem Beds)",
@@ -2244,6 +2256,15 @@ def _detect_with_first_pass(
         return DetectionResult(BED_TYPE_NEUMA, 1.0, ["service:neuma", "name:neuma"])
     if first.name(BED_TYPE_TERALIFE) and service_info.name == TERALIFE.name:
         return DetectionResult(BED_TYPE_TERALIFE, 0.9, ["name:teralife"])
+    if first.name(BED_TYPE_TEC_MOON) and TEC_MOON.advertised(
+        service_info.name, service_info.address, first.service(BED_TYPE_TEC_MOON)
+    ):
+        return DetectionResult(BED_TYPE_TEC_MOON, 1.0, ["name:tec_moon"])
+    # Both apps accept exactly one name.
+    if first.name(BED_TYPE_SLEEP_SMARTER) and service_info.name == sleep_smarter.NAME:
+        return DetectionResult(BED_TYPE_SLEEP_SMARTER, 0.99, ["name:sleep_smarter"])
+    if first.name(BED_TYPE_LENART_WALL_BED) and service_info.name == lenart_wall_bed.NAME:
+        return DetectionResult(BED_TYPE_LENART_WALL_BED, 0.99, ["name:lenart_wall_bed"])
     if first.name(BED_TYPE_AUPING):
         return DetectionResult(BED_TYPE_AUPING, 0.9, ["name:auping"])
     if first.service(BED_TYPE_AIRELOOM_ADAPT):

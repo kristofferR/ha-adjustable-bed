@@ -108,6 +108,12 @@ Star2 keeps its own field-tested tap timing.
 through `codec/motomotion.py`'s binary command with a zero parameter. The
 [profile](../beds/motomotion.md#cheers-z-series) holds the five remotes.
 
+TEC MOON and Shindo are one remote: all 31 frames are identical apart from the
+example unit id, so they share one bed type. Their text is the compact record
+Linx and AR Connect build, from `codec/json_record.py`, but no existing codec
+pads a record to a fixed 240-byte frame or reads their status replies.
+`codec/tec_moon.py` adds those.
+
 [Auping](../beds/auping.md) needs `codec/auping.py`. Its movement frame is four
 section positions and four speeds without a header, opcode or checksum, the side
 is the characteristic, and the alarm counts signed seconds from Monday in UTC. No
@@ -130,6 +136,7 @@ docstring names its routes and their evidence.
 | R1 Richmat 6E | `codec/richmat.py` | `profiles/richmat.py`, `profiles/gmcontrol.py`, `profiles/casper.py`, `profiles/hush.py` | [Richmat](../beds/richmat.md) | `tests/richmat_vectors.py`, `tests/gmcontrol_vectors.py`, `tests/casper_base_vectors.py`, `tests/hush_vectors.py` |
 | AI MATTRESS | `codec/stareep_mi.py` | `profiles/ai_mattress.py` | [Stareep](../beds/stareep.md#ai-mattress) | `tests/ai_mattress_vectors.py` |
 | Taly Sleep | `codec/taly.py` | `profiles/taly.py` | [Taly Sleep](../beds/taly.md) | `tests/fixtures/taly_vectors.json` |
+| TEC MOON and Shindo | `codec/tec_moon.py` on `codec/json_record.py` | `profiles/tec_moon.py` | [TEC MOON and Shindo](../beds/tec-moon.md) | `tests/tec_moon_vectors.py` |
 | S1 FFFF frame | `codec/ff_frame.py` | `profiles/ff_frame.py` | [FFFF frame](../beds/ff_frame.md) | `tests/ff_frame_vectors.py` |
 | L1 Limoss DD | `codec/limoss.py` | `profiles/limoss.py` | [Limoss](../beds/limoss.md) | `tests/limoss_vectors.py` |
 | Malouf (O2 Okin-like Malouf frames) | `codec/malouf.py` | `profiles/malouf.py` | [Malouf](../beds/malouf.md) | `tests/malouf_vectors.py` |
@@ -141,6 +148,8 @@ docstring names its routes and their evidence.
 | Octo Star2 `68`…`16` keys: Octo Remote Star2, Spirit Adaptix, Swiss Sense, OCTO-Intelligent Home and PMT | `codec/octo_star2.py` | `profiles/swiss_sense.py`, `profiles/pmt.py` | [Octo Star2 receivers](../beds/octo-star2.md) | `tests/swiss_sense_vectors.py` |
 | BedJet PowerLayer `01` keys (from `main`) | `codec/bedjet_powerlayer.py` | `profiles/bedjet_powerlayer.py` | [BedJet PowerLayer](../beds/bedjet-powerlayer.md) | `tests/bedjet_powerlayer_vectors.py` |
 | Kaidi mesh: Rize Seat, Floyd Home and ISleep | `codec/kaidi.py` | `profiles/kaidi.py` | [Kaidi](../beds/kaidi.md) | `tests/kaidi_vectors.py` |
+| Sleep Smarter (Ormatek) | `codec/sleep_smarter.py` | `profiles/sleep_smarter.py` | [Sleep Smarter](../beds/sleep-smarter.md) | `tests/sleep_smarter_vectors.py` |
+| Lenart wall bed | `codec/lenart_wall_bed.py` | `profiles/lenart_wall_bed.py` | [Lenart wall bed](../beds/lenart-wall-bed.md) | `tests/lenart_wall_bed_vectors.py` |
 | JMC400: Jensen Adjustable Sleep and Svane Remote | `codec/jmc.py` | `profiles/jmc.py` | [JMC400](../beds/jmc.md) | `tests/jmc_vectors.py` |
 | Vibradorm VMAT: generic route, Caresse, Werkmeister, VMAT, Froli Control and V-MAT Basic | `codec/vibradorm.py` | `profiles/vibradorm.py`, `profiles/vmatbasic.py` | [Vibradorm](../beds/vibradorm.md) | `tests/vibradorm_vectors.py` |
 | Langjue P1: Comfort Smart Bed, Alya Smart Bed and Rest Assist | `codec/langjue.py` | `profiles/langjue.py` | [Langjue](../beds/langjue.md) | `tests/test_langjue.py`, `tests/test_langjue_rest_assist.py` |
@@ -450,6 +459,7 @@ Two payload shapes address the controller: `STANDARD` (`01`) and `BILATERAL`
 | `recall` | Presets and memory recall: repeats, release delay and release frame |
 | `memory_save`, `memory_slots`, `memory_payload` | Memory programming and capacity |
 | `massage_levels` | Wire byte for each user-facing level |
+| `motion_payload` | Payload of every motor frame, for an app that picks it by bed instead of layout |
 | `fixed_rate` | Repeats keep absolute offsets instead of waiting after each write |
 | `bootstrap` | Queries sent after notifications start |
 | `name_rule` | Device names the app accepts |
@@ -462,6 +472,7 @@ Two payload shapes address the controller: `STANDARD` (`01`) and `BILATERAL`
 | `DREAMOTION` | Dreamotion 1.0.5 |
 | `DREAMHD` | Dream Motion HD 1.0.4 |
 | `DREAM_MOTION` | Dream Motion 2.4.3 (bed type `dream_motion`) |
+| `DREAM_RELAX`, `DREAM_RELAX_MIDDLE_RAIL` | Dream Relax 1.0.1 (bed type `dream_relax`) |
 
 Bed types, transports, layouts, hold and release timing, recall and save timing,
 memory slots and massage levels are generated from these definitions into the
@@ -1150,6 +1161,20 @@ examples but their fixed conversions do not describe this pump's scale.
 The profile resolves that scale by receiver name and live response. Its
 stream has its own SP2 layouts, rotating updates and memory flags, so the
 Smart Zone Bed decoder and selectors stay unchanged.
+
+## Sleep Smarter and the Lenart wall bed
+
+[Sleep Smarter](../beds/sleep-smarter.md) is an Ormatek app, but its 20-byte frames
+carry an ASCII tag. OrmatekSmartBed sends Okin N-frames and OrmatekTechnoSmart
+sends Keeson E5 or E6 words, and none of its frames passes either checksum or
+layout. Flexispot's 20-byte records start with `9B` or `9D` and end in a CRC, and
+Aidi's end in a 16-bit sum. Richmat's sum helper matches only when it is handed a
+finished body, so it is no encoder for these tags.
+
+The [Lenart wall bed](../beds/lenart-wall-bed.md) writes a bare opcode to one
+characteristic and the UTC time to another. No other app pairs a command with a
+clock. Its cover is the first with `MotorControlSpec.single_press`: one press runs
+until Stop, so the card neither repeats it nor stops it on release.
 
 ## stawett Remote
 

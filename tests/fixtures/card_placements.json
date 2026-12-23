@@ -2649,6 +2649,12 @@
   "card_role": "up",
   "card_motor": "legs"
  },
+ "button:lenart_wall_bed_calibrate": {
+  "card_section": "utility"
+ },
+ "button:lenart_wall_bed_read_records": {
+  "card_section": "hidden"
+ },
  "button:leva_home_anti_snore": {
   "card_section": "presets"
  },
@@ -5359,6 +5365,16 @@
  "button:wake_controller": {
   "card_section": "utility"
  },
+ "button:wall_bed_down": {
+  "card_section": "motors",
+  "card_role": "down",
+  "card_motor": "wall_bed"
+ },
+ "button:wall_bed_up": {
+  "card_section": "motors",
+  "card_role": "up",
+  "card_motor": "wall_bed"
+ },
  "button:yamada_query_alarms": {
   "card_section": "utility"
  },
@@ -6384,6 +6400,10 @@
  "cover:waist": {
   "card_section": "motors",
   "card_motor": "waist"
+ },
+ "cover:wall_bed": {
+  "card_section": "motors",
+  "card_motor": "wall_bed"
  },
  "cover:zero_gravity": {
   "card_section": "motors",
@@ -7553,6 +7573,24 @@
  "number:symphony_prompt_volume": {
   "card_section": "utility"
  },
+ "number:tec_moon_intensity": {
+  "card_section": "massage"
+ },
+ "number:tec_moon_speed": {
+  "card_section": "massage"
+ },
+ "number:tec_moon_zone_1_level": {
+  "card_section": "massage"
+ },
+ "number:tec_moon_zone_2_level": {
+  "card_section": "massage"
+ },
+ "number:tec_moon_zone_3_level": {
+  "card_section": "massage"
+ },
+ "number:tec_moon_zone_4_level": {
+  "card_section": "massage"
+ },
  "number:teralife_a_intensity": {
   "card_section": "massage"
  },
@@ -8315,6 +8353,9 @@
  "select:sleep_assistant_palette": {
   "card_section": "lighting"
  },
+ "select:sleep_smarter_wave": {
+  "card_section": "massage"
+ },
  "select:sleepiq_auto_light_level": {
   "card_section": "lighting"
  },
@@ -8449,6 +8490,9 @@
  },
  "select:symphony_light_color": {
   "card_section": "lighting"
+ },
+ "select:tec_moon_program": {
+  "card_section": "massage"
  },
  "select:thermal_timer": {
   "card_section": "climate"
@@ -9658,6 +9702,12 @@
   "card_section": "motors",
   "card_motor": "legs"
  },
+ "sensor:lenart_wall_bed_cycles": {
+  "card_section": "hidden"
+ },
+ "sensor:lenart_wall_bed_version": {
+  "card_section": "hidden"
+ },
  "sensor:light_sleep_left": {
   "card_section": "utility"
  },
@@ -10417,6 +10467,9 @@
  },
  "sensor:sleep_score_right": {
   "card_section": "utility"
+ },
+ "sensor:sleep_smarter_firmware": {
+  "card_section": "hidden"
  },
  "sensor:sleeptime_alarm_status": {
   "card_section": "hidden"
@@ -11880,6 +11933,12 @@
  },
  "switch:taly_temperature_power": {
   "card_section": "climate"
+ },
+ "switch:tec_moon_massage": {
+  "card_section": "massage"
+ },
+ "switch:tec_moon_zone": {
+  "card_section": "massage"
  },
  "switch:teralife_a_power": {
   "card_section": "massage"

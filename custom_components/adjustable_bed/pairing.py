@@ -73,6 +73,7 @@ from .const import (
     BED_TYPE_KING_CARE,
     BED_TYPE_KOMFYD,
     BED_TYPE_LATTOFLEX,
+    BED_TYPE_LENART_WALL_BED,
     BED_TYPE_LEVA,
     BED_TYPE_LIMOSS_REMOTE,
     BED_TYPE_LUFFABENZPRO3,
@@ -344,6 +345,7 @@ _STANDALONE_ONLY_APP_NAMES: Final = {
     BED_TYPE_BEYOND_SLEEP: "Beyond Sleep",
     BED_TYPE_VIBRA_SONIC: "Vibra Sonic",
     BED_TYPE_VIBRASONIC: "vibrasonic",
+    BED_TYPE_LENART_WALL_BED: "Lenart Electric Bed Concept",
 }
 SINGLE_ADDRESS_SIDE_AWARE_BED_TYPES: Final = frozenset(
     {

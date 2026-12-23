@@ -70,6 +70,7 @@ from .const import (
     BED_TYPE_DEWERT_SMART_REMOTE,
     BED_TYPE_DOUBLESLEEP,
     BED_TYPE_DREAM_MOTION,
+    BED_TYPE_DREAM_RELAX,
     BED_TYPE_DREAMOTION_SMART,
     BED_TYPE_DUNLOPILLO,
     BED_TYPE_DUNLOPILLO_OFFLINE,
@@ -130,6 +131,7 @@ from .const import (
     BED_TYPE_LEGGETT_LP_LEGACY,
     BED_TYPE_LEGGETT_PLATT,
     BED_TYPE_LEGGETT_WILINKE,
+    BED_TYPE_LENART_WALL_BED,
     BED_TYPE_LIKIMIO,
     BED_TYPE_LIMOSS,
     BED_TYPE_LIMOSS_REMOTE,
@@ -207,6 +209,7 @@ from .const import (
     BED_TYPE_SLEEP_ASSIST_PRO,
     BED_TYPE_SLEEP_NUMBER,
     BED_TYPE_SLEEP_NUMBER_MCR,
+    BED_TYPE_SLEEP_SMARTER,
     BED_TYPE_SLEEPSTAR,
     BED_TYPE_SLEEPTRACKER,
     BED_TYPE_SLEEPYS_BOX25,
@@ -231,6 +234,7 @@ from .const import (
     BED_TYPE_SYMPHONY,
     BED_TYPE_SYMPHONY_SLEEP,
     BED_TYPE_TALY,
+    BED_TYPE_TEC_MOON,
     BED_TYPE_TEMPUR_CHINA,
     BED_TYPE_TERALIFE,
     BED_TYPE_TITAN_ENSO,
@@ -317,6 +321,8 @@ class DeviceKind(StrEnum):
     COUNTER_LIFT = "counter_lift"
     # Any other single lift: a loft stair, a lift under a bed.
     LIFT = "lift"
+    # A bed that folds up into the wall as a whole.
+    WALL_BED = "wall_bed"
     # A mattress or its unit with no frame motors: air, firmness, vibration or temperature.
     MATTRESS = "mattress"
     # A pillow with its own air bags.
@@ -474,6 +480,10 @@ _BED_TRAITS: Final[dict[str, BedTraits]] = {
     BED_TYPE_TERALIFE: replace(
         _NO_ANGLES_SCOPED, cancellation_only_stop=True, single_address_native_both=False,
         allow_position_estimates=False, single_command_target=True,
+    ),
+    BED_TYPE_TEC_MOON: replace(
+        _NO_ANGLES_SCOPED, owns_device_info_reads=True, connection_timeout=10, reconnect_delay=1,
+        cancellation_only_stop=True, allow_position_estimates=False,
     ),
     "myisense_pump": replace(_NO_ANGLES_SCOPED, owns_device_info_reads=True, connection_timeout=10),
     "ormatek": replace(_NO_ANGLES_SCOPED, owns_device_info_reads=True, connection_timeout=5),
@@ -1010,6 +1020,10 @@ _BED_TRAITS: Final[dict[str, BedTraits]] = {
         _NO_ANGLES_SCOPED, owns_device_info_reads=True, single_address_native_both=False,
         cancellation_only_stop=True, single_command_target=True,
     ),
+    BED_TYPE_DREAM_RELAX: replace(
+        _NO_ANGLES_SCOPED, owns_device_info_reads=True, single_address_native_both=False,
+        cancellation_only_stop=True, single_command_target=True,
+    ),
     BED_TYPE_SMART_BED_LEA: replace(
         _NO_ANGLES_SCOPED, owns_device_info_reads=True, single_address_native_both=False,
         cancellation_only_stop=True, single_command_target=True,
@@ -1051,6 +1065,16 @@ _BED_TRAITS: Final[dict[str, BedTraits]] = {
         _NO_ANGLES_SCOPED, owns_device_info_reads=True, cancellation_only_stop=True,
         single_address_native_both=False, allow_position_estimates=False,
     )),
+    # Presets run on after their frames, so the link stays up for Stop.
+    BED_TYPE_SLEEP_SMARTER: replace(
+        _NO_ANGLES_SCOPED, owns_device_info_reads=True, single_address_native_both=False,
+        allow_position_estimates=False,
+    ),
+    # Open and Close run on after their frame, so the link stays up for Stop.
+    BED_TYPE_LENART_WALL_BED: replace(
+        _NO_ANGLES_SCOPED, owns_device_info_reads=True, single_address_native_both=False,
+        allow_position_estimates=False, connection_timeout=5,
+    ),
     BED_TYPE_LUNA: replace(
         _NO_ANGLES_SCOPED, owns_device_info_reads=True, single_address_native_both=False,
         session_bound_stop=True, scoped_hold_release=True, allow_position_estimates=False,
@@ -1221,6 +1245,7 @@ _KINDS: Final[dict[str, DeviceKind]] = {
     # A loft stair, and the ELEVATE lift that raises a whole bed.
     BED_TYPE_OKIN_RF_ECO_BT: DeviceKind.LIFT,
     "star_elevate": DeviceKind.LIFT,
+    BED_TYPE_LENART_WALL_BED: DeviceKind.WALL_BED,
     BED_TYPE_ADAPTIQ: DeviceKind.MATTRESS,
     "ahb_mybed_pump": DeviceKind.MATTRESS,
     BED_TYPE_ORTHO_WELL: DeviceKind.MATTRESS,
@@ -1235,6 +1260,7 @@ _KINDS: Final[dict[str, DeviceKind]] = {
     "myisense_pump": DeviceKind.MATTRESS,
     BED_TYPE_NEUMA: DeviceKind.MATTRESS,
     BED_TYPE_TERALIFE: DeviceKind.MATTRESS,
+    BED_TYPE_TEC_MOON: DeviceKind.MATTRESS,
     "saatva_solaire": DeviceKind.MATTRESS,
     "smart_air_bed": DeviceKind.MATTRESS,
     "smart_zone_bed": DeviceKind.MATTRESS,
@@ -1512,7 +1538,7 @@ MASSAGE_SETTING_UNUSED_BED_TYPES: Final = frozenset(
      BED_TYPE_GMMOTORS_302,
      "glideaway_motion", "gmmotor", "gmmotor_sleep_mm", "gmmotor_sleep_sxb", "goodvibe",
      "hjbed", "hush_base", "hush_remote", "hush_sleep_mm", "hush_sleep_sxb", "jalon",
-     "leggett_lp_legacy", BED_TYPE_ADAPTIQ, "logicdata_air_pump", "luuna", "malouf_app", "mlily", BED_TYPE_MLILY_CLASSIC,
+     "leggett_lp_legacy", BED_TYPE_ADAPTIQ, "logicdata_air_pump", "lotus_slimflex", "luuna", "malouf_app", "mlily", BED_TYPE_MLILY_CLASSIC,
      BED_TYPE_COSYWORLD, "motion_bed", "motomotion", "motosleep", "octo", "okin_motionbed", "okin_rf_eco_bt",
      "air_pedic", "kingsdown",
      "sven", "sinca_comfort", "omazz_adjusto_iii", "personal_comfort", "instant_comfort", "roewa", "avek", "bryte", "active_sleep", "paramount", "qplus_app", "remacro", "resident", "reverie",
@@ -1525,7 +1551,7 @@ MASSAGE_SETTING_UNUSED_BED_TYPES: Final = frozenset(
      "awmotion", "dreamsense", BED_TYPE_NORDIC_ERGO, BED_TYPE_XPBASE, "dreamotion_smart", "smart_comfort_synergy", "solace", "saatva", "sonicsleep", "star_elevate", "starcode_abm5_4",
      "starcode_m1x12", "starcode_m5x5", "svane", "symphony", "symphony_sleep",
      "tempur_au", "tempur_curve", "timotion_ahf", "tranquil", "vmatbasic",
-     BED_TYPE_AUPING, "myisense", "myisense_pump", BED_TYPE_NEUMA, BED_TYPE_TERALIFE, "ahb_mybed", "ahb_mybed_pump", BED_TYPE_ZLEEP,
+     BED_TYPE_AUPING, "myisense", "myisense_pump", BED_TYPE_NEUMA, BED_TYPE_TERALIFE, BED_TYPE_TEC_MOON, "ahb_mybed", "ahb_mybed_pump", BED_TYPE_ZLEEP,
      BED_TYPE_ORTHO_WELL, BED_TYPE_ORTHOWELL_SMART,
      "wsilver_products", "yamada", "ormatek", "konfurt", "softide", "powersbedding", "intellibed",
      *SOFTIDE_EEBB_BED_TYPES,

@@ -68,6 +68,7 @@ from .const import (
     BED_TYPE_DEWERT_SMART_REMOTE,
     BED_TYPE_DOUBLESLEEP,
     BED_TYPE_DREAM_MOTION,
+    BED_TYPE_DREAM_RELAX,
     BED_TYPE_DUNLOPILLO,
     BED_TYPE_DUNLOPILLO_OFFLINE,
     BED_TYPE_DUROFLEX_WAVE,
@@ -194,6 +195,7 @@ from .const import (
     BED_TYPE_SIMMONS,
     BED_TYPE_SIMMONS_BLUE,
     BED_TYPE_SLEEP_ASSIST_PRO,
+    BED_TYPE_SLEEP_SMARTER,
     BED_TYPE_SLEEPTRACKER,
     BED_TYPE_SLEEPYS_ELITE_APP,
     BED_TYPE_SMART_BASE,
@@ -212,6 +214,7 @@ from .const import (
     BED_TYPE_SWISS_SENSE,
     BED_TYPE_SYMPHONY,
     BED_TYPE_SYMPHONY_SLEEP,
+    BED_TYPE_TEC_MOON,
     BED_TYPE_TEMPUR_CHINA,
     BED_TYPE_TERALIFE,
     BED_TYPE_TITAN_ENSO,
@@ -297,6 +300,7 @@ from .profiles.ativita import PROFILES as ATIVITA_PROFILES
 from .profiles.lp_control import VARIANT as LP_CONTROL_VARIANT
 from .profiles.richmat_early import APPS as RICHMAT_EARLY_APPS
 from .profiles.richmat_remote_apps import APPS as REMOTE_APPS
+from .profiles.tec_moon import CONF_TEC_MOON_UNIT_ID
 
 
 def hidden_generic_fields(bed_type: str | None, variant: str | None) -> frozenset[str]:
@@ -427,6 +431,7 @@ _BY_BED_TYPE: Final[dict[str, SideProfile]] = {
     BED_TYPE_LOWRIDER: SideProfile("LowRider"),
     BED_TYPE_KINGTRONIC: SideProfile("iFLEX Remote"),
     BED_TYPE_POWER_BOB_PLUS: SideProfile("Power Bob Plus"),
+    BED_TYPE_SLEEP_SMARTER: SideProfile("Sleep Smarter"),
     BED_TYPE_LUNA: SideProfile("智眠Luna", variant_owned=True),
     BED_TYPE_HILDING_ANDERS: SideProfile("HILDING ANDERS app"),
     "sven": SideProfile("Sven & Son", frozenset({CONF_MOTOR_COUNT, CONF_HAS_MASSAGE}), variant_owned=True),
@@ -440,6 +445,7 @@ _BY_BED_TYPE: Final[dict[str, SideProfile]] = {
     "bryte": SideProfile("Bryte Balance", frozenset({CONF_PRODUCT_TYPE, "bryte_serial"})),
     BED_TYPE_NEUMA: SideProfile("Neuma By Duroflex"),
     BED_TYPE_TERALIFE: SideProfile("Teralife"),
+    BED_TYPE_TEC_MOON: SideProfile("TEC MOON / Shindo", frozenset({CONF_TEC_MOON_UNIT_ID})),
     "active_sleep": SideProfile("Active Sleep"),
     BED_TYPE_LANGJUE: SideProfile(
         "Langjue bed app",
@@ -479,6 +485,7 @@ _BY_BED_TYPE: Final[dict[str, SideProfile]] = {
     "row_control": SideProfile("ROW Control"),
     "ergo_slim": SideProfile("Ergo Slim"),
     "tempur_au": SideProfile("TEMPUR AU"),
+    "lotus_slimflex": SideProfile("Lotus Slimflex III"),
     "scott_living": SideProfile("Scott Living", frozenset({CONF_MOTOR_COUNT, CONF_BLE_DEVICE_NAME})),
     "casper_base": SideProfile("Casper Base product", variant_owned=True),
     "ronco_motion": SideProfile("Ronco Motion layout", variant_owned=True),
@@ -548,6 +555,9 @@ _BY_BED_TYPE: Final[dict[str, SideProfile]] = {
     ),
     BED_TYPE_DREAM_MOTION: SideProfile(
         "Dream Motion 2", frozenset({CONF_MOTOR_COUNT}), variant_owned=True
+    ),
+    BED_TYPE_DREAM_RELAX: SideProfile(
+        "Dream Relax", frozenset({CONF_MOTOR_COUNT, CONF_HAS_MASSAGE, CONF_HAS_LIGHT}), variant_owned=True
     ),
     BED_TYPE_SMART_BED_LEA: SideProfile(
         "Smart Bed or Smart Bed LEA", frozenset({CONF_MOTOR_COUNT, CONF_HAS_MASSAGE, CONF_HAS_LIGHT}), variant_owned=True

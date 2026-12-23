@@ -216,6 +216,8 @@
     "db8010a0": "db8010a0-f324-29c3-38d1-85c0c2e86885",
     "db8010a7": "db8010a7-f324-29c3-38d1-85c0c2e86885",
     "db8010d0": "db8010d0-f324-29c3-38d1-85c0c2e86885",
+    "eef9b4a7": "eef9b4a7-947d-45dd-9562-622958bd2d2a",
+    "f4320c41": "f4320c41-5031-410f-a4c4-83743594b086",
     "ffffd1fd-388d-938b-344a-939d1f6efee1": "ffffd1fd-388d-938b-344a-939d1f6efee1",
     "ffffd1fd-388d-938b-344a-939d1f6efee2": "ffffd1fd-388d-938b-344a-939d1f6efee2"
   },
@@ -1616,6 +1618,9 @@
       "lp_comfort:8",
       "lp_comfort:9"
     ],
+    "lenart_wall_bed": [
+      "lenart_wall_bed"
+    ],
     "leva": [
       "leva",
       "leva:ascent:dual",
@@ -1672,6 +1677,10 @@
       "logicdata_app:tablet:p1:split_series:t3",
       "logicdata_app:tablet:p1:standard_2:t1",
       "logicdata_app:tablet:p2:middle:t1"
+    ],
+    "lotus_slimflex": [
+      "lotus_slimflex",
+      "lotus_slimflex:split_wwr"
     ],
     "lowrider": [
       "lowrider",
@@ -3298,6 +3307,10 @@
       "sleep_number:unbonded",
       "sleep_number_mcr"
     ],
+    "sleep_smarter": [
+      "sleep_smarter",
+      "sleep_smarter:write"
+    ],
     "sleepstar": [
       "sleepstar"
     ],
@@ -3559,6 +3572,9 @@
       "taly:mono-v2",
       "taly:sealy-trial",
       "taly:stereo-v2"
+    ],
+    "tec_moon": [
+      "tec_moon"
     ],
     "tempur_au": [
       "tempur_au",

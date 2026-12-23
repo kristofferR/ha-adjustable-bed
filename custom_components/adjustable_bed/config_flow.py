@@ -157,6 +157,7 @@ from .bluetooth_transport import (
     async_describe_actual,
     async_describe_prediction,
     async_last_advertised_local_name,
+    async_last_advertised_name,
     async_path_for_source,
     async_predict_path,
     async_prepare_fresh_proxy_gatt,
@@ -229,6 +230,7 @@ from .const import (
     BED_TYPE_DORSAL,
     BED_TYPE_DOUBLESLEEP,
     BED_TYPE_DREAM_MOTION,
+    BED_TYPE_DREAM_RELAX,
     BED_TYPE_DUNLOPILLO_OFFLINE,
     BED_TYPE_DUROFLEX_WAVE,
     BED_TYPE_EASY_REST,
@@ -273,6 +275,7 @@ from .const import (
     BED_TYPE_LEGGETT_OKIN,
     BED_TYPE_LEGGETT_PLATT,
     BED_TYPE_LEGGETT_WILINKE,
+    BED_TYPE_LENART_WALL_BED,
     BED_TYPE_LEVA,
     BED_TYPE_LIKIMIO,
     BED_TYPE_LIMOSS_REMOTE,
@@ -368,6 +371,7 @@ from .const import (
     BED_TYPE_STAWETT_REMOTE,
     BED_TYPE_SUTA,
     BED_TYPE_SVANE,
+    BED_TYPE_TEC_MOON,
     BED_TYPE_TEMPUR_CHINA,
     BED_TYPE_TITAN_ENSO,
     BED_TYPE_TRUEMOTION,
@@ -638,6 +642,7 @@ from .profiles.okin_nframe import hilding_anders_confirms_address
 from .profiles.richmat import GARVEE_VARIANT
 from .profiles.richmat_remote_apps import needs_hardware_pairing
 from .profiles.smart_base import VERIFIED_APPS as VERIFIED_A8RM_APPS
+from .profiles.tec_moon import CONF_TEC_MOON_UNIT_ID, TEC_MOON
 from .runtime_data import loaded_runtime
 from .setup_operation import (
     BluetoothOperationMixin,
@@ -682,7 +687,7 @@ _LOGGER = logging.getLogger(__name__)
 CONFIGURED_RETRY_PREFIX = "configured_retry::"
 
 _MYISENSE_TYPES: Final = (BED_TYPE_MYISENSE, BED_TYPE_MYISENSE_PUMP)
-_ROLE_CHECK_TYPES: Final = (BED_TYPE_NEUMA, BED_TYPE_VISPRING, *_MYISENSE_TYPES)
+_ROLE_CHECK_TYPES: Final = (BED_TYPE_NEUMA, BED_TYPE_TEC_MOON, BED_TYPE_VISPRING, *_MYISENSE_TYPES)
 _OKIN_5A_RECEIVER_KEYS: Final = {
     BED_TYPE_RIZE_AVIADA: CONF_RIZE_AVIADA_RECEIVER,
     **IFLEX_RECEIVER_KEYS,
@@ -1425,6 +1430,7 @@ _RECEIVER_OWN_KEYS: Final = frozenset(
         *SPLIT_RETAINED_KEYS,
         CONF_OCTO_PIN,
         CONF_JENSEN_PIN,
+        CONF_TEC_MOON_UNIT_ID,
         CONF_KAIDI_RESOLVED_VARIANT,
         CONF_LIMOSS_REMOTE_STATE,
         "capabilities",
@@ -1763,6 +1769,7 @@ _DECLARED_QUESTION_ROUTES: Final = frozenset(
         BED_TYPE_INTEX,
         BED_TYPE_KING_CARE,
         BED_TYPE_NEUMA,
+        BED_TYPE_TEC_MOON,
         BED_TYPE_SMART_AIR_BED,
         *PV20_BED_TYPES,
         BED_TYPE_TSI_RFP,
@@ -1928,7 +1935,10 @@ def _motor_count_options(
         return [2]
     if bed_type == "ultramatic_smart_bed":
         return [2]  # Compatibility field; the app controls are declared explicitly.
-    if bed_type in {BED_TYPE_OKIN_RF_ECO_BT, BED_TYPE_CHEERS_SMART_BED, BED_TYPE_ICTRL_B1}:
+    if bed_type in {
+        BED_TYPE_OKIN_RF_ECO_BT, BED_TYPE_CHEERS_SMART_BED, BED_TYPE_ICTRL_B1,
+        BED_TYPE_LENART_WALL_BED,
+    }:
         return [1]
     if bed_type == BED_TYPE_FURNIMOVE:
         return [1, 2, 3, 4]
@@ -3708,6 +3718,11 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             info = bluetooth.async_last_service_info(self.hass, address, connectable=True)
             verify_receiver(client, address, info)
             return
+        if data.get(CONF_BED_TYPE) == BED_TYPE_TEC_MOON:
+            from .beds.tec_moon import select_link
+
+            select_link(client, data[CONF_ADDRESS])
+            return
         if data.get(CONF_BED_TYPE) in _MYISENSE_TYPES:
             from .beds.myisense.session import validate_roles
 
@@ -3846,6 +3861,9 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             return
         if data.get(CONF_BED_TYPE) == BED_TYPE_NEUMA:
             await async_import_modules(self.hass, "beds.neuma")
+            return
+        if data.get(CONF_BED_TYPE) == BED_TYPE_TEC_MOON:
+            await async_import_modules(self.hass, "beds.tec_moon")
             return
         if data.get(CONF_BED_TYPE) in _MYISENSE_TYPES:
             await async_import_modules(self.hass, "beds.myisense.session")
@@ -8474,7 +8492,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             or not result.succeeded
         ):
             return self.async_abort(reason="dr_oz_verification_required")
-        if data.get(CONF_BED_TYPE) in (BED_TYPE_VISPRING, BED_TYPE_NEUMA) and (
+        if data.get(CONF_BED_TYPE) in (BED_TYPE_VISPRING, BED_TYPE_NEUMA, BED_TYPE_TEC_MOON) and (
             data is not self._pending_entry or self._operation is None
             or self._operation.address != data.get(CONF_ADDRESS)
             or self._operation.result is None or not self._operation.result.succeeded
@@ -10029,6 +10047,12 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             return report
         if is_smartlife and device.address.casefold() != address.casefold():
             return report
+        if bed_type == BED_TYPE_TEC_MOON:
+            if (error := TEC_MOON.refusal(async_last_advertised_name(self.hass, address))) is not None:
+                report.error = await _async_translation(
+                    self.hass, "exceptions", f"{error}.message", str(BedNotConnectedError(error)),
+                )
+                return report
         if bed_type == BED_TYPE_GMMOTORS_302:
             if device.address.casefold() != address.casefold():
                 report.gmmotors_302_mismatch = ""
@@ -10718,6 +10742,12 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                             )
 
                             select_dream_motion_receiver(client, address)
+                        elif bed_type == BED_TYPE_DREAM_RELAX:
+                            from .beds.jiecang.dream_relax import (
+                                select_receiver as select_dream_relax_receiver,
+                            )
+
+                            select_dream_relax_receiver(client, address)
                         elif bed_type == BED_TYPE_SMART_BED_LEA:
                             from .beds.jiecang.lea import select_receiver as select_lea_receiver
 
@@ -11106,6 +11136,14 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                             report.service_count = len(list(client.services))
                             report.writable_count = 1
                             return report
+                        if bed_type == BED_TYPE_TEC_MOON:
+                            from .beds.tec_moon import claim_unit
+
+                            assert self._pending_entry is not None
+                            _report(SetupAction.READING_CAPABILITIES)
+                            self._pending_entry[CONF_TEC_MOON_UNIT_ID] = await claim_unit(
+                                client, address, self._pending_entry.get(CONF_TEC_MOON_UNIT_ID)
+                            )
                         if is_checked_ore:
                             report.writable_count = 1
                             return report
@@ -11668,6 +11706,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                         BED_TYPE_MLILY_CLASSIC,
                         BED_TYPE_OKIN_REMOTE_BTS,
                         BED_TYPE_SHERWOOD,
+                        BED_TYPE_TEC_MOON,
                         *OKIN_LEGACY_REMOTE_BED_TYPES,
                     )
                 )

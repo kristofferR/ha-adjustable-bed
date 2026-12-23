@@ -560,6 +560,7 @@ BED_TYPE_ORTHO_WELL: Final = "ortho_well"
 BED_TYPE_ORTHOWELL_SMART: Final = "orthowell_smart"
 BED_TYPE_NEUMA: Final = "neuma"
 BED_TYPE_TERALIFE: Final = "teralife"
+BED_TYPE_TEC_MOON: Final = "tec_moon"
 BED_TYPE_ORMATEK: Final = "ormatek"
 CONF_SYMPHONY_SIDE: Final = "symphony_side"
 BED_TYPE_BF: Final = "bf"
@@ -595,6 +596,7 @@ BED_TYPE_NEOMOTION: Final = "neomotion"
 BED_TYPE_VITAPUR_RISEPRO: Final = "vitapur_risepro"
 BED_TYPE_SMART_BED_LEA: Final = "smart_bed_lea"
 BED_TYPE_DREAM_MOTION: Final = "dream_motion"
+BED_TYPE_DREAM_RELAX: Final = "dream_relax"
 # Apps on one verified Jiecang receiver: their module in beds/jiecang, which is
 # also the prefix of their receiver errors.
 JIECANG_MOTION_APPS: Final = {
@@ -603,6 +605,7 @@ JIECANG_MOTION_APPS: Final = {
     BED_TYPE_VITAPUR_RISEPRO: "vitapur",
     BED_TYPE_SMART_BED_LEA: "lea",
     BED_TYPE_DREAM_MOTION: "dream_motion",
+    BED_TYPE_DREAM_RELAX: "dream_relax",
 }
 BED_TYPE_DUROFLEX_WAVE: Final = "duroflex_wave"
 BED_TYPE_ALYA: Final = "alya"
@@ -848,6 +851,8 @@ BED_TYPE_POSH_LAVISH: Final = "posh_lavish"  # com.richmat.posh_lavish
 BED_TYPE_LOWRIDER: Final = "lowrider"
 BED_TYPE_KINGTRONIC: Final = "kingtronic"  # iFLEX Remote (com.reidea.kingtronic)
 BED_TYPE_POWER_BOB_PLUS: Final = "power_bob_plus"
+BED_TYPE_SLEEP_SMARTER: Final = "sleep_smarter"  # Ormatek (com.reidea.ormatek)
+BED_TYPE_LENART_WALL_BED: Final = "lenart_wall_bed"
 # The apps that send LowRider's key frame on service FF02.
 LOWRIDER_CODEC_BED_TYPES: Final = (BED_TYPE_LOWRIDER, BED_TYPE_KINGTRONIC, BED_TYPE_POWER_BOB_PLUS)
 BED_TYPE_LUNA: Final = "yuanfang_luna"
@@ -1212,7 +1217,8 @@ BED_TYPE_ERGOMOTION_4: Final = "ergomotion_4"
 BED_TYPE_ROW_CONTROL: Final = 'row_control'
 BED_TYPE_ERGO_SLIM: Final = 'ergo_slim'
 BED_TYPE_TEMPUR_AU: Final = 'tempur_au'
-KEESON_LAYOUT_APP_BED_TYPES: Final = frozenset({BED_TYPE_TEMPUR_CURVE, BED_TYPE_QPLUS_APP, BED_TYPE_SERTA_MP_REMOTE, BED_TYPE_OMAZZ_ADJUSTO_III, BED_TYPE_ERGOMOTION_APP, BED_TYPE_ROW_CONTROL, BED_TYPE_ERGO_SLIM, BED_TYPE_TEMPUR_AU})
+BED_TYPE_LOTUS_SLIMFLEX: Final = "lotus_slimflex"
+KEESON_LAYOUT_APP_BED_TYPES: Final = frozenset({BED_TYPE_TEMPUR_CURVE, BED_TYPE_QPLUS_APP, BED_TYPE_SERTA_MP_REMOTE, BED_TYPE_OMAZZ_ADJUSTO_III, BED_TYPE_ERGOMOTION_APP, BED_TYPE_ROW_CONTROL, BED_TYPE_ERGO_SLIM, BED_TYPE_TEMPUR_AU, BED_TYPE_LOTUS_SLIMFLEX})
 
 BED_TYPE_MATTRESSPOINT: Final = "mattresspoint"
 BED_TYPE_INTELLIBED: Final = "intellibed"
@@ -1354,6 +1360,7 @@ SUPPORTED_BED_TYPES: Final = [
     BED_TYPE_ORTHOWELL_SMART,
     BED_TYPE_NEUMA,
     BED_TYPE_TERALIFE,
+    BED_TYPE_TEC_MOON,
     BED_TYPE_ORMATEK,
     BED_TYPE_CHERISH,
     "casper_remote",
@@ -1385,6 +1392,8 @@ SUPPORTED_BED_TYPES: Final = [
     BED_TYPE_SONICSLEEP,
     BED_TYPE_ERGOBQ,
     *LOWRIDER_CODEC_BED_TYPES,
+    BED_TYPE_SLEEP_SMARTER,
+    BED_TYPE_LENART_WALL_BED,
     BED_TYPE_LUNIOSMART,
     BED_TYPE_SILKSNOW, BED_TYPE_HUSH_BASE, BED_TYPE_HUSH_SLEEP_MM, BED_TYPE_HUSH_SLEEP_SXB,
     # Protocol-based types (new naming)
@@ -1412,6 +1421,7 @@ SUPPORTED_BED_TYPES: Final = [
     BED_TYPE_VITAPUR_RISEPRO,
     BED_TYPE_SMART_BED_LEA,
     BED_TYPE_DREAM_MOTION,
+    BED_TYPE_DREAM_RELAX,
     BED_TYPE_DUROFLEX_WAVE,
     BED_TYPE_RICHMAT,
     BED_TYPE_SOLACE,
@@ -1648,6 +1658,7 @@ OFFLINE_CAPABILITY_SAFE_BED_TYPES: Final = frozenset(
         BED_TYPE_ORTHO_WELL,
         BED_TYPE_NEUMA,
         BED_TYPE_TERALIFE,
+        BED_TYPE_TEC_MOON,
         BED_TYPE_PERSONAL_COMFORT,
         BED_TYPE_BEDGEAR,
         BED_TYPE_L2MOTION,
@@ -1671,6 +1682,8 @@ OFFLINE_CAPABILITY_SAFE_BED_TYPES: Final = frozenset(
         BED_TYPE_SONICSLEEP,
         BED_TYPE_ERGOBQ,
         *LOWRIDER_CODEC_BED_TYPES,
+        BED_TYPE_SLEEP_SMARTER,
+        BED_TYPE_LENART_WALL_BED,
         BED_TYPE_LUNIOSMART,
         BED_TYPE_MOTOMOTION,
         BED_TYPE_RICHMAT_CLASSIC_APPS,
@@ -3886,6 +3899,7 @@ BED_MOTOR_PULSE_DEFAULTS: Final = {
     BED_TYPE_VITAPUR_RISEPRO: (1, 100),
     BED_TYPE_SMART_BED_LEA: (1, 200),
     BED_TYPE_DREAM_MOTION: (1, 100),
+    BED_TYPE_DREAM_RELAX: (1, 100),
     BED_TYPE_DUROFLEX_WAVE: (1, 100),
     BED_TYPE_PROGRESSIVE_SLEEP: (4, 200),
     BED_TYPE_DREAMOTION_SMART: (4, 300),  # Bounded HA press; app refreshes every 300 ms.

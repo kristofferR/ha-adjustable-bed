@@ -46,6 +46,7 @@ from .const import (
     SLEEP_NUMBER_AUTH_CHAR_UUID,
 )
 from .profiles import aireloom_adapt, bryte
+from .profiles.tec_moon import CONF_TEC_MOON_UNIT_ID
 
 if TYPE_CHECKING:
     from homeassistant.core import HomeAssistant
@@ -60,6 +61,7 @@ _CREDENTIAL_KEYS = {
     CONF_PAIRLINK_PASSWORD_TEXT,
     "bryte_license",
     "bryte_serial",
+    CONF_TEC_MOON_UNIT_ID,
     bryte.V4.service,  # Service data contains the serial even before setup.
     zleep.ADVERTISEMENT,  # Service data contains the device's address.
     "registration",
