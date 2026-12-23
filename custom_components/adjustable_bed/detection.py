@@ -330,6 +330,7 @@ from .const import (
     BED_TYPE_SMARTLIFE,
     BED_TYPE_SMARTREST,
     BED_TYPE_SMATIC,
+    BED_TYPE_SOFASIS_HOME,
     BED_TYPE_SOFLIER,
     BED_TYPE_SOFTIDE_335,
     BED_TYPE_SOFTIDE_BLE_H,
@@ -1109,6 +1110,7 @@ BED_TYPE_DISPLAY_NAMES: dict[str, str] = {
     BED_TYPE_CHEERS_SMART_BED: cheers_smart_bed_app.APP_LABEL,
     BED_TYPE_HOMELINK: "HomeLink app (LinkJapan electric bed)",
     BED_TYPE_AUPING: "Auping Connect app (Smart Base remote)",
+    BED_TYPE_SOFASIS_HOME: "Sofasis Home app (also Sofasis Home Bluetooth)",
     BED_TYPE_MOK_PLANET: "Mok Planet app (莫克星球, SDC100 bed)",
     BED_TYPE_EMONS: "Emons Motion Bed app",
     BED_TYPE_LANGJUE: "Comfort Smart Bed app",
@@ -2381,6 +2383,8 @@ def _detect_with_first_pass(
         return DetectionResult(BED_TYPE_SLEEP_SMARTER, 0.99, ["name:sleep_smarter"])
     if first.name(BED_TYPE_LENART_WALL_BED) and service_info.name == lenart_wall_bed.NAME:
         return DetectionResult(BED_TYPE_LENART_WALL_BED, 0.99, ["name:lenart_wall_bed"])
+    if first.name(BED_TYPE_SOFASIS_HOME):
+        return DetectionResult(BED_TYPE_SOFASIS_HOME, 0.9, ["name:sofasis"])
     if first.name(BED_TYPE_AUPING):
         return DetectionResult(BED_TYPE_AUPING, 0.9, ["name:auping"])
     if first.manufacturer(BED_TYPE_MOK_PLANET):

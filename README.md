@@ -188,6 +188,7 @@ open its guide. Each guide says whether the bed has been tested.
 | [Smart Zone Bed](docs/beds/smart-zone-bed.md) | [Saatva Solaire](docs/beds/smart-zone-bed.md#saatva-solaire), Smart Zone Bed, Smart Air Bed | Saatva, Smart Zone Bed, [Smart Air Bed](docs/beds/smart-zone-bed.md#smart-air-bed) |
 | [SmartBed](docs/beds/smartbed.md) | SmartBed | Amada, Lucid, OKIN |
 | [Snore Monitor](docs/beds/onlysnore.md) | Snore Monitor | OKIN |
+| [Sofasis](docs/beds/sofasis.md) | Sofasis Home, Sofasis Home Bluetooth | Sofasis sofa beds, recliners and bars |
 | [Softide BLE remotes](docs/beds/softide-eebb.md) | Luxury 2.0 Remote, Softide BLE H, Softide BLE M | Softide |
 | [Solace](docs/beds/ff_frame.md) | [Adjustable bed](docs/beds/ff_frame.md#adjustable-bed-80), [BedSense](docs/beds/ff_frame.md#bedsense), [ELECTROBED](docs/beds/ff_frame.md#electrobed-s3-4), [HomeKobo](docs/beds/ff_frame.md#solace-name-routes), [Motion Bed](docs/beds/ff_frame.md#motion-bed), [Sealy FlexiRest](docs/beds/ff_frame.md#sealy-flexirest), [Sealy MotionFlex](docs/beds/ff_frame.md#solace-name-routes), [Sleep Sophie](docs/beds/ff_frame.md#sleep-sophie), [Solace remotes](docs/beds/ff_frame.md#solace-name-routes), [Sophie](docs/beds/ff_frame.md#sophie), [Sweet Night](docs/beds/ff_frame.md#solace-name-routes), [Woosa Sleep](docs/beds/ff_frame.md#woosa-sleep) | Sealy, Solace, Woosa |
 | [StarCode](docs/beds/okin-nframe.md#adjustablem5x4) | [Adjustable Comfort M1X12](docs/beds/starcode-m1x12.md), AdjustableM5X4, [AdjustableM5X5](docs/beds/starcode-m5x5.md) | StarCode |

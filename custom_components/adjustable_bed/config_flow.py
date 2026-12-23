@@ -373,6 +373,7 @@ from .const import (
     BED_TYPE_SMART_AIR_BED,
     BED_TYPE_SMART_BED_LEA,
     BED_TYPE_SMARTLIFE,
+    BED_TYPE_SOFASIS_HOME,
     BED_TYPE_SOFTIDE_335,
     BED_TYPE_SOLACE,
     BED_TYPE_SS_SLEEP,
@@ -1958,7 +1959,7 @@ def _motor_count_options(
         return [2]  # Compatibility field; the app controls are declared explicitly.
     if bed_type in {
         BED_TYPE_OKIN_RF_ECO_BT, BED_TYPE_CHEERS_SMART_BED, BED_TYPE_ICTRL_B1,
-        BED_TYPE_LENART_WALL_BED,
+        BED_TYPE_LENART_WALL_BED, BED_TYPE_SOFASIS_HOME,
     }:
         return [1]
     if bed_type == BED_TYPE_FURNIMOVE:
@@ -2678,6 +2679,7 @@ TAP_COUNT_UNUSED: Final = frozenset(
         BED_TYPE_HASTENS,
         BED_TYPE_HILDING_ANDERS,
         BED_TYPE_AUPING,
+        BED_TYPE_SOFASIS_HOME,
         BED_TYPE_MOK_PLANET,
         BED_TYPE_EMONS,
         BED_TYPE_ADAPTIQ,

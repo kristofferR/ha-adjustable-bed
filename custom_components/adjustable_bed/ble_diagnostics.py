@@ -42,6 +42,7 @@ from .codec import richmat as richmat_codec
 from .codec import shus as shus_codec
 from .codec import sleep_assistant as sleep_assistant_codec
 from .codec import smartlife as smartlife_codec
+from .codec import sofasis as sofasis_codec
 from .codec import tec_moon as tec_moon_codec
 from .codec import zleep as zleep_codec
 from .codec.keeson import parse_json_indication
@@ -124,6 +125,7 @@ _PRIVATE_CHARACTERISTICS = {
     *auping.PRIVATE,
     *auto_pilot_2.PRIVATE,
     *emma_motion_codec.PRIVATE,
+    *sofasis_codec.PRIVATE,
     # King Care's wrapped alarms and sleep records. Its plain route is Smartlife's channel.
     king_care.WRAPPED.notify,
     king_care.WRAPPED.write,

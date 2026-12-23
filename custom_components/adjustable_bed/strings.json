@@ -6876,6 +6876,18 @@
       },
       "zleep_pillow_height_high": {
         "name": "High pillow height"
+      },
+      "sofasis_main_unit_up": {
+        "name": "Open main unit"
+      },
+      "sofasis_main_unit_down": {
+        "name": "Close main unit"
+      },
+      "sofasis_unit_up": {
+        "name": "Open unit"
+      },
+      "sofasis_unit_down": {
+        "name": "Close unit"
       }
     },
     "cover": {
@@ -7628,6 +7640,12 @@
       },
       "richmat_remote_firmness_4": {
         "name": "Firmness 4"
+      },
+      "sofasis_main_unit": {
+        "name": "Main unit"
+      },
+      "sofasis_unit": {
+        "name": "Unit {number}"
       },
       "richmat_remote_knee": {
         "name": "Knee"
@@ -11086,6 +11104,9 @@
       },
       "zleep_pillow_right_current_height": {
         "name": "Right pillow current height"
+      },
+      "sofasis_firmware": {
+        "name": "Firmware version"
       }
     },
     "light": {
@@ -26253,6 +26274,36 @@
     },
     "richmat_remote_anti_snore": {
       "message": "Choose 1 to 30 interventions, or 5 to 30 minutes in steps of 5."
+    },
+    "sofasis_service_missing": {
+      "message": "This device does not have the Sofasis furniture controls. Check that you chose the main unit."
+    },
+    "sofasis_handset": {
+      "message": "A button on the furniture's own handset is pressed. Release it, then try again."
+    },
+    "sofasis_busy": {
+      "message": "The furniture's motor is busy. Try again in a moment."
+    },
+    "sofasis_refused": {
+      "message": "The furniture's main unit refused the command."
+    },
+    "sofasis_unit_unavailable": {
+      "message": "The main unit cannot reach this unit. Check its power and that it is still added in the Sofasis Home app."
+    },
+    "sofasis_jam": {
+      "message": "The motor stopped because something blocks it. Clear the way, then try again."
+    },
+    "sofasis_overcurrent": {
+      "message": "The motor stopped because it drew too much current."
+    },
+    "sofasis_no_current": {
+      "message": "The motor drew no current. Check the motor and its cable."
+    },
+    "sofasis_duty_limit": {
+      "message": "The motor has run for too long and is resting. Try again later."
+    },
+    "sofasis_driver_fault": {
+      "message": "The motor stopped because of a fault in its control unit."
     },
     "btvibro_massage_off": {
       "message": "Turn on the massage first."

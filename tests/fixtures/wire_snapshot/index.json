@@ -3489,6 +3489,11 @@
     "smatic": [
       "smatic"
     ],
+    "sofasis": [
+      "sofasis_home",
+      "sofasis_home:older",
+      "sofasis_home:single"
+    ],
     "softide_eebb": [
       "luxury_20_remote",
       "softide_ble_h",

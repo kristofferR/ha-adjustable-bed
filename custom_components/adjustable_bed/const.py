@@ -497,6 +497,7 @@ BED_TYPE_EASYCTRL: Final = "easyctrl"
 BED_TYPE_EASY_REST: Final = "easy_rest"
 BED_TYPE_HOMELINK: Final = "homelink"
 BED_TYPE_EMONS: Final = "emons"
+BED_TYPE_SOFASIS_HOME: Final = "sofasis_home"  # Sofasis Home and Sofasis Home Bluetooth
 BED_TYPE_AUPING: Final = "auping"  # Auping Connect with the Smart Base remote
 BED_TYPE_MOK_PLANET: Final = "mok_planet"  # 莫克星球, SDC100 anti-snoring bed
 CONF_EMONS_CONFIRMED_ADDRESS: Final = "emons_confirmed_address"
@@ -1526,6 +1527,7 @@ SUPPORTED_BED_TYPES: Final = [
     BED_TYPE_CALMA,
     BED_TYPE_DANDY_HOME,
     BED_TYPE_EASY_REST,
+    BED_TYPE_SOFASIS_HOME,
     BED_TYPE_AUPING,
     BED_TYPE_MOK_PLANET,
     BED_TYPE_EMONS,

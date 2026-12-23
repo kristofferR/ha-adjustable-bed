@@ -227,6 +227,7 @@ from .const import (
     BED_TYPE_SMART_LIFE_BASE,
     BED_TYPE_SMARTREST,
     BED_TYPE_SMATIC,
+    BED_TYPE_SOFASIS_HOME,
     BED_TYPE_SOFLIER,
     BED_TYPE_SOFTIDE_335,
     BED_TYPE_SOMOS,
@@ -925,6 +926,8 @@ _BED_TRAITS: Final[dict[str, BedTraits]] = {
         position_feedback=True, owns_device_info_reads=True, single_command_target=True,
         allow_position_estimates=False, max_angles=HOMELINK_MAX_ANGLES,
     ),
+    # Unit list, end of travel and motion are known only while connected.
+    BED_TYPE_SOFASIS_HOME: replace(_NO_ANGLES_SCOPED, owns_device_info_reads=True),
     # The app holds its link, and a saved position keeps moving the bed after its one frame.
     BED_TYPE_AUPING: replace(_NO_ANGLES_SCOPED, owns_device_info_reads=True),
     # The app holds its link too, and its modes run on after their one frame.
@@ -1307,6 +1310,7 @@ _KINDS: Final[dict[str, DeviceKind]] = {
     "smart_comfort_synergy": DeviceKind.SEAT,
     BED_TYPE_MOTOMOTION: DeviceKind.SEAT,
     BED_TYPE_PMT: DeviceKind.SEAT,
+    BED_TYPE_SOFASIS_HOME: DeviceKind.SEAT,
     # A loft stair, and the ELEVATE lift that raises a whole bed.
     BED_TYPE_OKIN_RF_ECO_BT: DeviceKind.LIFT,
     "star_elevate": DeviceKind.LIFT,
@@ -1649,7 +1653,7 @@ MASSAGE_SETTING_UNUSED_BED_TYPES: Final = frozenset(
      "awmotion", "dreamsense", BED_TYPE_NORDIC_ERGO, BED_TYPE_XPBASE, "dreamotion_smart", "smart_comfort_synergy", "solace", "saatva", "sonicsleep", "star_elevate", "starcode_abm5_4",
      "starcode_m1x12", "starcode_m5x5", "svane", "symphony", "symphony_sleep",
      "tempur_au", "tempur_curve", "timotion_ahf", "tranquil", "vmatbasic",
-     BED_TYPE_AUPING, BED_TYPE_MOK_PLANET, "myisense", "myisense_pump", BED_TYPE_NEUMA, BED_TYPE_TERALIFE, BED_TYPE_TEC_MOON, BED_TYPE_EMMA_MOTION, BED_TYPE_SMATIC, "ahb_mybed", "ahb_mybed_pump", *ZLEEP_BED_TYPES,
+     BED_TYPE_AUPING, BED_TYPE_SOFASIS_HOME, BED_TYPE_MOK_PLANET, "myisense", "myisense_pump", BED_TYPE_NEUMA, BED_TYPE_TERALIFE, BED_TYPE_TEC_MOON, BED_TYPE_EMMA_MOTION, BED_TYPE_SMATIC, "ahb_mybed", "ahb_mybed_pump", *ZLEEP_BED_TYPES,
      BED_TYPE_ORTHO_WELL, BED_TYPE_ORTHOWELL_SMART,
      "wsilver_products", "yamada", "ormatek", "konfurt", "softide", "powersbedding", "intellibed",
      *SOFTIDE_EEBB_BED_TYPES,

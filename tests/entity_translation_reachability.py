@@ -300,6 +300,14 @@ async def factory_controllers() -> list[BedController]:
         for model in KING_CARE_MODELS.values()
     )
 
+    from custom_components.adjustable_bed.beds.sofasis import SofasisController
+    from custom_components.adjustable_bed.profiles.sofasis import CONF_UNITS
+
+    # A main unit that has listed additional units.
+    controllers.append(SofasisController(
+        _FactoryCoordinator(), {CONF_UNITS: ["AA:BB:CC:DD:EE:02", "AA:BB:CC:DD:EE:03"]}
+    ))
+
     from custom_components.adjustable_bed.beds.smartlife.berex import BerexController
     from custom_components.adjustable_bed.profiles.berex import MODELS as BEREX_MODELS
 

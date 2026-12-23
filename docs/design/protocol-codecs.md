@@ -156,6 +156,12 @@ is the characteristic, and the alarm counts signed seconds from Monday in UTC. N
 other bed in the wire snapshot sends any of its movement, STOP, recall or
 anti-snore [frames](../../tests/auping_vectors.py).
 
+[Sofasis](../beds/sofasis.md) sends compact JSON text that `codec/json_record.py`
+already writes byte for byte, so `codec/sofasis.py` only adds its typed movement and
+unit list records and the parsers for the list, status and information replies. No
+other JSON bed uses these fields. Both apps' [frames](../../tests/sofasis_vectors.py)
+are the same, so they share one profile and one bed type.
+
 [Mok Planet](../beds/mok-planet.md) needs `codec/mok_planet.py`. None of the existing
 encoders reproduces any of its app's 43 frames. Only Bryte and Sleep Number also use
 CRC-32. Bryte's is a check of a whole transfer and Sleep Number's envelope has other

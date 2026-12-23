@@ -4830,6 +4830,26 @@
  "button:smatic_recalibrate": {
   "card_section": "utility"
  },
+ "button:sofasis_main_unit_down": {
+  "card_section": "motors",
+  "card_role": "down",
+  "card_motor": "sofasis_main_unit"
+ },
+ "button:sofasis_main_unit_up": {
+  "card_section": "motors",
+  "card_role": "up",
+  "card_motor": "sofasis_main_unit"
+ },
+ "button:sofasis_unit_down": {
+  "card_section": "motors",
+  "card_role": "down",
+  "card_motor": "sofasis_unit"
+ },
+ "button:sofasis_unit_up": {
+  "card_section": "motors",
+  "card_role": "up",
+  "card_motor": "sofasis_unit"
+ },
  "button:softide_section_a_down": {
   "card_section": "motors",
   "card_role": "down",
@@ -6443,6 +6463,14 @@
  "cover:smartrest_all_sections": {
   "card_section": "motors",
   "card_motor": "smartrest_all_sections"
+ },
+ "cover:sofasis_main_unit": {
+  "card_section": "motors",
+  "card_motor": "sofasis_main_unit"
+ },
+ "cover:sofasis_unit": {
+  "card_section": "motors",
+  "card_motor": "sofasis_unit"
  },
  "cover:softide_section_a": {
   "card_section": "motors",
@@ -11133,6 +11161,9 @@
   "card_section": "hidden"
  },
  "sensor:smartlife_right_waist_pressure": {
+  "card_section": "hidden"
+ },
+ "sensor:sofasis_firmware": {
   "card_section": "hidden"
  },
  "sensor:softide_movement": {

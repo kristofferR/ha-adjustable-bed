@@ -2852,3 +2852,26 @@ def test_kingsdown_pump_routes() -> None:
     # The four presets are entities of their own.
     presets = {s.payload[3] for s in drive.sends if s.source.startswith("select:") and s.payload[2] == 3}
     assert presets == {10, 24, 37, 50}
+
+
+@pytest.mark.parametrize("sid", ["sofasis_home", "sofasis_home:single", "sofasis_home:older"])
+def test_sofasis_routes(sid: str) -> None:
+    """Forward, reverse and STOP reach every unit the main unit lists, and nothing else is sent."""
+    from scripts.wire_beds.sofasis import COMMAND, MAIN, motors
+
+    setup = scenario(sid)
+    drive = asyncio.run(entity_sends(setup))
+    reached = set()
+    for send in drive.sends:
+        assert send.char == COMMAND
+        frame = json.loads(send.payload)
+        del frame["id"]
+        # A run time only bounds the same movement.
+        frame.pop("dur", None)
+        reached.add(json.dumps(frame))
+    expected = {'{"op": "GET_LIST"}'} | {
+        json.dumps({"t": "MASTER", "ch": "MOTOR1", "act": act} if unit.mac == MAIN
+                   else {"t": "NODE", "ch": "MOTOR1", "act": act, "mac": unit.mac})
+        for unit in motors(setup.receiver_options["units"]) for act in ("FWD", "REV", "STOP")
+    }
+    assert reached == expected
