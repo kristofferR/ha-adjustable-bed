@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import logging
 import time
 from collections.abc import Callable, Collection, Coroutine
@@ -267,6 +268,19 @@ class CoordinatorPositionsMixin:
         self: AdjustableBedCoordinator, position: str, policy: PositionSeekPolicy, *, after: float | None = None
     ) -> float | None:
         """Read this axis without promoting retained display state to feedback."""
+        if policy.requires_confirmed_position_read:
+            controller = self._controller
+            if controller is None:
+                return None
+            try:
+                async with asyncio.timeout(POSITION_FEEDBACK_TIMEOUT):
+                    return await controller.async_read_confirmed_position(position)
+            except TimeoutError:
+                _LOGGER.debug("Confirmed position read timed out for %s", position)
+                return None
+            except Exception as err:
+                _LOGGER.debug("Failed to read confirmed position for %s: %s", position, err)
+                return None
 
         def has_fresh_notification() -> bool:
             updated = self._position_data_updated_monotonic.get(position)
@@ -585,6 +599,8 @@ class CoordinatorPositionsMixin:
         move_stop_fn: Callable[[BedController], Coroutine[Any, Any, None]],
         *,
         resources: Collection[str] | None = None,
+        side: str | None = None,
+        feedback_key: str | None = None,
     ) -> None:
         """Schedule one position target with axis-scoped replacement."""
 
@@ -596,6 +612,8 @@ class CoordinatorPositionsMixin:
                     move_up_fn,
                     move_down_fn,
                     move_stop_fn,
+                    side=side,
+                    feedback_key=feedback_key,
                 )
 
         await self._async_schedule_command_operation(
@@ -631,6 +649,9 @@ class CoordinatorPositionsMixin:
         move_up_fn: Callable[[BedController], Coroutine[Any, Any, None]],
         move_down_fn: Callable[[BedController], Coroutine[Any, Any, None]],
         move_stop_fn: Callable[[BedController], Coroutine[Any, Any, None]],
+        *,
+        side: str | None = None,
+        feedback_key: str | None = None,
     ) -> None:
         """Seek to a target position using feedback loop control.
 
@@ -678,153 +699,48 @@ class CoordinatorPositionsMixin:
                     controller = self._controller
                     await self._async_refresh_controller_auth()
 
-                supports_direct_position_control = controller.supports_direct_position_control
-
-                policy = controller.position_seek_policy
-
-                async def read_initial_position() -> float | None:
-                    # Readiness has its own controller-owned budget. Do not
-                    # spend the position-read timeout waiting for cold setup.
-                    await controller.prepare_for_position_read()
-                    return await self._async_read_seek_position(position_key, policy)
-
-                # Session membership alone does not establish freshness, even
-                # before the first movement or an already-at-target decision.
-                current_angle = await self._async_wait_for_controller_operation(
-                    asyncio.create_task(read_initial_position()),
-                    cancel_event=cancel_event,
-                    operation_name="initial position read",
-                    raise_on_cancel=False,
+                split_sides = (
+                    controller.standalone_seek_sides()
+                    if side is None and feedback_key is None
+                    else None
                 )
-                if cancel_event.is_set():
-                    self._record_seek_result(
-                        SeekResult(
-                            position_key=position_key,
-                            target=target_angle,
-                            outcome=SeekOutcome.CANCELLED,
-                            final_angle=None,
-                            final_direction=None,
-                            duration=0.0,
+                if split_sides:
+                    for split_side in split_sides:
+                        if cancel_event.is_set():
+                            self._record_seek_result(
+                                SeekResult(
+                                    position_key=f"{split_side}:{position_key}",
+                                    target=target_angle,
+                                    outcome=SeekOutcome.CANCELLED,
+                                    final_angle=None,
+                                    final_direction=None,
+                                    duration=0.0,
+                                )
+                            )
+                            return
+                        await self._async_seek_one_side(
+                            controller,
+                            position_key,
+                            target_angle,
+                            move_up_fn,
+                            move_down_fn,
+                            move_stop_fn,
+                            cancel_event=cancel_event,
+                            side=split_side,
+                            feedback_key=f"{split_side}_{position_key}",
                         )
-                    )
-                    return
-                if current_angle is None and not supports_direct_position_control:
-                    raise PositionFeedbackError("position_feedback_missing", motor=position_key)
-
-                # Check if already at target (per the policy's completion band)
-                if current_angle is not None and policy.accepts_position(
-                    SeekSample(
-                        position_key=position_key,
-                        target=target_angle,
-                        current=current_angle,
-                        previous=None,
-                        moving_up=target_angle > current_angle,
-                        elapsed=0.0,
-                    )
-                ):
-                    _LOGGER.debug(
-                        "Position %s already at target: %.1f (target: %.1f)",
-                        position_key,
-                        current_angle,
-                        target_angle,
-                    )
-                    self._record_seek_result(
-                        SeekResult(
-                            position_key=position_key,
-                            target=target_angle,
-                            outcome=SeekOutcome.ALREADY_AT_TARGET,
-                            final_angle=current_angle,
-                            final_direction=None,
-                            duration=0.0,
-                        )
-                    )
-                    return  # finally block handles disconnect
-
-                if current_angle is None:
-                    _LOGGER.info(
-                        "Seeking position %s to %.1f without current feedback",
-                        position_key,
-                        target_angle,
-                    )
                 else:
-                    _LOGGER.info(
-                        "Seeking position %s from %.1f to %.1f",
+                    await self._async_seek_one_side(
+                        controller,
                         position_key,
-                        current_angle,
                         target_angle,
+                        move_up_fn,
+                        move_down_fn,
+                        move_stop_fn,
+                        cancel_event=cancel_event,
+                        side=side,
+                        feedback_key=feedback_key,
                     )
-
-                # Check if controller supports direct position control (e.g., Reverie)
-                # This bypasses the incremental seek loop for beds that can set positions directly
-                if supports_direct_position_control:
-                    native_position = controller.angle_to_native_position(
-                        position_key, target_angle
-                    )
-                    _LOGGER.debug(
-                        "Using direct position control: %s -> %d",
-                        position_key,
-                        native_position,
-                    )
-                    await controller.set_motor_position(position_key, native_position)
-                    self._record_seek_result(
-                        SeekResult(
-                            position_key=position_key,
-                            target=target_angle,
-                            outcome=SeekOutcome.DIRECT_SET,
-                            final_angle=None,
-                            final_direction=None,
-                            duration=0.0,
-                        )
-                    )
-                    return  # finally block handles disconnect timer
-
-                # Only direct-position controllers may reach this point without a
-                # current reading, and they returned above.
-                feedback_after = time.monotonic()
-
-                async def issue_seek_step(direction_up: bool) -> None:
-                    """Execute one seek movement step through the protocol policy."""
-                    nonlocal feedback_after
-                    feedback_after = time.monotonic()
-                    move_fn = move_up_fn if direction_up else move_down_fn
-                    await policy.async_issue_step(
-                        position_key, direction_up, lambda: move_fn(controller)
-                    )
-
-                async def read_position() -> float | None:
-                    nonlocal feedback_after
-                    # Active-read fallback may consume a notification once, but
-                    # cannot turn one pre-movement report into repeated samples.
-                    # Explicit notification policies retain their own age rules.
-                    result = await self._async_read_seek_position(
-                        position_key,
-                        policy,
-                        after=None if policy.prefers_cached_position_feedback else feedback_after,
-                    )
-                    if result is not None:
-                        feedback_after = self._position_data_updated_monotonic[position_key]
-                    return result
-
-                runner = PositionSeekRunner(
-                    position_key=position_key,
-                    target_angle=target_angle,
-                    policy=policy,
-                    cancel_event=cancel_event,
-                    read_position=read_position,
-                    issue_step=issue_seek_step,
-                    stop=lambda: move_stop_fn(controller),
-                    previous_motion=self._last_seek_motion.get(position_key),
-                )
-                try:
-                    result = await runner.async_run(cast(float, current_angle))
-                except SeekTimeoutError as err:
-                    self._record_seek_result(err.result)
-                    raise
-                self._record_seek_result(result)
-                if result.outcome is SeekOutcome.POSITION_LOST:
-                    # The runner has completed protocol-owned cleanup before
-                    # paired/service callers receive this failure.
-                    raise PositionFeedbackError("position_feedback_lost", motor=position_key)
 
             finally:
                 # Seeks own their lock lifecycle instead of going through
@@ -847,3 +763,193 @@ class CoordinatorPositionsMixin:
                         await self._async_release_command_connection()
                     else:
                         self._reset_disconnect_timer()
+
+    async def _async_seek_one_side(
+        self: AdjustableBedCoordinator,
+        controller: BedController,
+        position_key: str,
+        target_angle: float,
+        move_up_fn: Callable[[BedController], Coroutine[Any, Any, None]],
+        move_down_fn: Callable[[BedController], Coroutine[Any, Any, None]],
+        move_stop_fn: Callable[[BedController], Coroutine[Any, Any, None]],
+        *,
+        cancel_event: asyncio.Event,
+        side: str | None,
+        feedback_key: str | None,
+    ) -> None:
+        """Execute one feedback- or direct-position seek for one logical side."""
+        data_key = feedback_key or position_key
+        result_key = f"{side}:{position_key}" if side is not None else position_key
+
+        with (
+            controller.side_scope(side)
+            if side is not None
+            else contextlib.nullcontext()
+        ):
+            supports_direct_position_control = controller.supports_direct_position_control
+
+            policy = controller.position_seek_policy
+
+            async def read_initial_position() -> float | None:
+                # Readiness has its own controller-owned budget. Do not
+                # spend the position-read timeout waiting for cold setup.
+                await controller.prepare_for_position_read()
+                return await self._async_read_seek_position(data_key, policy)
+
+            # Session membership alone does not establish freshness, even
+            # before the first movement or an already-at-target decision.
+            current_angle = await self._async_wait_for_controller_operation(
+                asyncio.create_task(read_initial_position()),
+                cancel_event=cancel_event,
+                operation_name="initial position read",
+                raise_on_cancel=False,
+            )
+            if cancel_event.is_set():
+                self._record_seek_result(
+                    SeekResult(
+                        position_key=result_key,
+                        target=target_angle,
+                        outcome=SeekOutcome.CANCELLED,
+                        final_angle=None,
+                        final_direction=None,
+                        duration=0.0,
+                    )
+                )
+                return
+            if current_angle is None and not supports_direct_position_control:
+                raise PositionFeedbackError("position_feedback_missing", motor=position_key)
+
+            # Check if already at target (per the policy's completion band)
+            if current_angle is not None and policy.accepts_position(
+                SeekSample(
+                    position_key=position_key,
+                    target=target_angle,
+                    current=current_angle,
+                    previous=None,
+                    moving_up=target_angle > current_angle,
+                    elapsed=0.0,
+                )
+            ):
+                _LOGGER.debug(
+                    "Position %s already at target: %.1f (target: %.1f)",
+                    result_key,
+                    current_angle,
+                    target_angle,
+                )
+                self._record_seek_result(
+                    SeekResult(
+                        position_key=result_key,
+                        target=target_angle,
+                        outcome=SeekOutcome.ALREADY_AT_TARGET,
+                        final_angle=current_angle,
+                        final_direction=None,
+                        duration=0.0,
+                    )
+                )
+                return
+
+            if current_angle is None:
+                _LOGGER.info(
+                    "Seeking position %s to %.1f without current feedback",
+                    result_key,
+                    target_angle,
+                )
+            else:
+                _LOGGER.info(
+                    "Seeking position %s from %.1f to %.1f",
+                    result_key,
+                    current_angle,
+                    target_angle,
+                )
+
+            # Check if controller supports direct position control (e.g., Reverie)
+            # This bypasses the incremental seek loop for beds that can set positions directly
+            if supports_direct_position_control:
+                native_position = controller.angle_to_native_position(
+                    position_key, target_angle
+                )
+                _LOGGER.debug(
+                    "Using direct position control: %s -> %d",
+                    result_key,
+                    native_position,
+                )
+                await controller.set_motor_position(position_key, native_position)
+                self._record_seek_result(
+                    SeekResult(
+                        position_key=result_key,
+                        target=target_angle,
+                        outcome=SeekOutcome.DIRECT_SET,
+                        final_angle=None,
+                        final_direction=None,
+                        duration=0.0,
+                    )
+                )
+                return
+
+            # Only direct-position controllers may reach this point without a
+            # current reading, and they returned above.
+            feedback_after = time.monotonic()
+
+            async def issue_seek_step(direction_up: bool) -> None:
+                """Execute one seek movement step through the protocol policy."""
+                nonlocal feedback_after
+                feedback_after = time.monotonic()
+                move_fn = move_up_fn if direction_up else move_down_fn
+                await policy.async_issue_step(
+                    position_key, direction_up, lambda: move_fn(controller)
+                )
+
+            async def read_position() -> float | None:
+                nonlocal feedback_after
+                # Active-read fallback may consume a notification once, but
+                # cannot turn one pre-movement report into repeated samples.
+                # Explicit notification policies retain their own age rules.
+                result = await self._async_read_seek_position(
+                    data_key,
+                    policy,
+                    after=None if policy.prefers_cached_position_feedback else feedback_after,
+                )
+                if result is not None:
+                    feedback_after = self._position_data_updated_monotonic.get(
+                        data_key, time.monotonic()
+                    )
+                return result
+
+            runner = PositionSeekRunner(
+                position_key=position_key,
+                target_angle=target_angle,
+                policy=policy,
+                cancel_event=cancel_event,
+                read_position=read_position,
+                issue_step=issue_seek_step,
+                stop=lambda: move_stop_fn(controller),
+                previous_motion=self._last_seek_motion.get(result_key),
+            )
+            try:
+                result = await runner.async_run(cast(float, current_angle))
+            except SeekTimeoutError as err:
+                self._record_seek_result(
+                    SeekResult(
+                        position_key=result_key,
+                        target=err.result.target,
+                        outcome=err.result.outcome,
+                        final_angle=err.result.final_angle,
+                        final_direction=err.result.final_direction,
+                        duration=err.result.duration,
+                    )
+                )
+                raise
+            self._record_seek_result(
+                SeekResult(
+                    position_key=result_key,
+                    target=result.target,
+                    outcome=result.outcome,
+                    final_angle=result.final_angle,
+                    final_direction=result.final_direction,
+                    duration=result.duration,
+                )
+            )
+            if result.outcome is SeekOutcome.POSITION_LOST:
+                # The runner has completed protocol-owned cleanup before
+                # paired/service callers receive this failure.
+                raise PositionFeedbackError("position_feedback_lost", motor=position_key)

@@ -3554,6 +3554,12 @@
       "suta:fallback",
       "suta:short-name"
     ],
+    "suta_intretech": [
+      "suta_intretech:500i",
+      "suta_intretech:900i",
+      "suta_intretech:legacy_500i",
+      "suta_intretech:legacy_900i"
+    ],
     "suta_king_koil": [
       "suta_king_koil"
     ],

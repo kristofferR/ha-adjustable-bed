@@ -496,8 +496,9 @@ class PairTopology(ABC):
     def cancellation_targets(self, targets: list[PairTarget]) -> list[PairTarget]:
         return self.targets_for(SIDE_BOTH) if self.shared_command_timer else targets
 
-    def targets_for(self, side: str) -> list[PairTarget]:
+    def targets_for(self, side: str, *, split_both: bool = False) -> list[PairTarget]:
         """Resolve a logical side to the children it reaches, left first."""
+        del split_both
         if side not in (SIDE_LEFT, SIDE_RIGHT, SIDE_BOTH):
             raise ValueError(f"Unknown side {side!r}")
         if side in (SIDE_LEFT, SIDE_RIGHT) and side not in self._children:
@@ -1825,15 +1826,15 @@ class SingleLinkSideAwareTopology(_SideLaneTopology):
         controller = self._single.inner.capability_controller
         return controller is not None and controller.commands_share_timer is True
 
-    def targets_for(self, side: str) -> list[PairTarget]:
+    def targets_for(self, side: str, *, split_both: bool = False) -> list[PairTarget]:
         targets = super().targets_for(side)
-        if side == SIDE_BOTH and self.native_both:
+        if side == SIDE_BOTH and self.native_both and not split_both:
             both = self._single._single_both
             return [(SIDE_LEFT, both), (SIDE_RIGHT, both)]
         return targets
 
     def _is_native_group(self, targets: Collection[PairTarget]) -> bool:
-        return self.native_both and len({child for _, child in targets}) == 1
+        return self.native_both and len({id(child) for _, child in targets}) == 1
 
     async def _run_linked(
         self,
@@ -1894,7 +1895,7 @@ class SingleLinkSideAwareTopology(_SideLaneTopology):
     async def stop_children(self, targets: list[PairTarget]) -> dict[str, BaseException]:
         from .paired_coordinator import SingleAddressSideCoordinator
 
-        if self.native_both and len(targets) > 1 and len({child for _, child in targets}) == 1:
+        if self.native_both and len(targets) > 1 and len({id(child) for _, child in targets}) == 1:
             targets = [(SIDE_BOTH, targets[0][1])]
         elif len(targets) > 1 and all(
             isinstance(child, SingleAddressSideCoordinator) for _, child in targets

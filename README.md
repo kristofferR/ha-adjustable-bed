@@ -186,6 +186,7 @@ open its guide. Each guide says whether the bed has been tested.
 | [StarCode](docs/beds/okin-nframe.md#adjustablem5x4) | [Adjustable Comfort M1X12](docs/beds/starcode-m1x12.md), AdjustableM5X4, [AdjustableM5X5](docs/beds/starcode-m5x5.md) | StarCode |
 | [Stareep](docs/beds/stareep.md) | Stareep, [TSC SensAI Mattress](docs/beds/stareep.md#tsc-sensai-mattress), [AI MATTRESS](docs/beds/stareep.md#ai-mattress) | Stareep, TSC |
 | [SUTA](docs/beds/suta.md) | [King Koil](docs/beds/suta.md#king-koil-suta), SUTA Smart Home, [trueMotion](docs/beds/suta.md#truemotion), [Zinus智能](docs/beds/suta.md#zinus-m666) | King Koil, SUTA, Zinus |
+| [SUTA (Intretech)](docs/beds/suta-intretech.md) | SUTA (Intretech) | SUTA |
 | [Taly Sleep](docs/beds/taly.md) | Taly Sleep | Sealy, Taly Sleep, Trimix |
 | [TEC MOON and Shindo](docs/beds/tec-moon.md) | Shindo, TEC MOON | Shindo, TEC MOON |
 | [Tempur Sleeptracker-AI](docs/beds/sleeptracker.md) | Sleeptracker-AI | ActiveBreeze, Tempur ProSmart |

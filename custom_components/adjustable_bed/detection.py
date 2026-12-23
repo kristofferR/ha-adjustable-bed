@@ -333,6 +333,7 @@ from .const import (
     BED_TYPE_STAWETT_REMOTE,
     BED_TYPE_SUPERIOR_SLEEP,
     BED_TYPE_SUTA,
+    BED_TYPE_SUTA_INTRETECH,
     BED_TYPE_SUTA_KING_KOIL,
     BED_TYPE_SVANE,
     BED_TYPE_SWISS_SENSE,
@@ -1302,6 +1303,7 @@ BED_TYPE_DISPLAY_NAMES: dict[str, str] = {
     BED_TYPE_JD_JINGZAO: "JD Jingzao app",
     BED_TYPE_MPE_V2: "MPE Smart Bedding app",
     BED_TYPE_SUTA: "SUTA Smart Home app",
+    BED_TYPE_SUTA_INTRETECH: "SUTA (Intretech) app",
     BED_TYPE_TRUEMOTION: "trueMotion app",
     BED_TYPE_SUTA_KING_KOIL: "King Koil (SUTA) app",
     "sven": "Sven & Son app",
@@ -2436,6 +2438,32 @@ def _detect_with_first_pass(
         else:
             result.ambiguous_types = list(dict.fromkeys([*(result.ambiguous_types or ()), BED_TYPE_AMBIENT]))
             result.signals.append(signal)
+    # SUTA (Intretech) scans case-insensitively for "suta" while excluding "suta voice*".
+    from .profiles import suta_intretech as suta_intretech_app
+
+    if (
+        first.name(BED_TYPE_SUTA_INTRETECH)
+        and suta_intretech_app.matches_scan_name(service_info.name)
+        and not any(
+            signal.startswith("excluded:") or signal == "name:suta_accessory"
+            for signal in result.signals
+        )
+    ):
+        is_suta_at_name = (service_info.name or "").startswith("SUTA-")
+        intretech_mac = suta_intretech_app.is_intretech_mac(service_info.address)
+        if result.bed_type is None:
+            result = DetectionResult(
+                BED_TYPE_SUTA_INTRETECH,
+                0.5 if intretech_mac else 0.3,
+                [*result.signals, "app_hint:suta_intretech"],
+            )
+        elif result.bed_type != BED_TYPE_SUTA_INTRETECH and (
+            not is_suta_at_name or intretech_mac
+        ):
+            result.ambiguous_types = list(
+                dict.fromkeys([*(result.ambiguous_types or ()), BED_TYPE_SUTA_INTRETECH])
+            )
+            result.signals.append("app_hint:suta_intretech")
     # King Koil uses this scan prefix without a name-selected product layout.
     if first.name(BED_TYPE_SUTA_KING_KOIL) and not any(
         signal.startswith("excluded:") or signal == "name:suta_accessory"
@@ -4184,6 +4212,27 @@ def _detect_bed_type_detailed(
             bed_type=BED_TYPE_REMACRO,
             confidence=1.0,
             signals=signals,
+        )
+
+    # SUTA (Intretech) explicitly excludes "suta voice*" accessories and routes six exact prefixes.
+    from .codec import suta_intretech as suta_intretech_wire
+    from .profiles import suta_intretech as suta_intretech_app
+
+    if (service_info.name or "").lower().startswith(suta_intretech_app.SCAN_EXCLUDED_PREFIX):
+        return DetectionResult(
+            bed_type=None, confidence=0.0, signals=[*signals, "excluded:suta_voice"]
+        )
+    if suta_intretech_app.has_exact_model_prefix(service_info.name):
+        signals.append("name:suta_intretech")
+        confidence = 0.85
+        if suta_intretech_app.is_intretech_mac(service_info.address):
+            signals.append("mac:suta_intretech")
+            confidence = 0.9
+        if suta_intretech_wire.SERVICE_UUID in service_uuids:
+            signals.append("uuid:suta_intretech_ff00")
+            confidence = 0.9
+        return DetectionResult(
+            bed_type=BED_TYPE_SUTA_INTRETECH, confidence=confidence, signals=signals
         )
 
     # SUTA's scan gate is case-sensitive and independent of advertised UUIDs.

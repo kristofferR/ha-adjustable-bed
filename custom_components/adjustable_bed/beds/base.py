@@ -889,6 +889,15 @@ class BedController(GattWriter):
         """Reject live protocol constraints before any service target starts moving."""
         return None
 
+    def standalone_seek_sides(self) -> tuple[str, ...] | None:
+        """Return sides to seek independently when standalone selection covers both sides."""
+        return None
+
+    async def async_read_confirmed_position(self, position_key: str) -> float | None:
+        """Query ``position_key`` and return only a confirmed post-submit reading."""
+        del position_key
+        return None
+
     def angle_to_native_position(self, motor: str, angle: float) -> int:
         """Convert an angle value to the bed's native position format.
 

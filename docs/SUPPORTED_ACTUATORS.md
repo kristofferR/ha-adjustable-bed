@@ -223,7 +223,7 @@ Devices & services > Adjustable Bed** and choose **Reconfigure**.
 | Structures | [Malouf / Lucid](beds/malouf.md) |
 | Super Colchones | [Super Colchones](beds/richmat.md#super-colchones) |
 | Superior Sleep | [Superior sleep SS350 / SS650](beds/okin-nframe.md#superior-sleep-ss350--ss650), [Superior app](beds/richmat.md#classic-richmat-apps) |
-| SUTA | [SUTA Smart Home](beds/suta.md) |
+| SUTA | [SUTA Smart Home](beds/suta.md), [SUTA (Intretech)](beds/suta-intretech.md) |
 | Svane | [Jensen / Svane](beds/jensen.md) |
 | Sven & Son | [Richmat](beds/richmat.md) |
 | Swiss Sense | [Adaptiq Sleep](beds/adaptiq.md), [Spirit Adaptix and Swiss Sense](beds/octo-star2.md#spirit-adaptix-and-swiss-sense) |
@@ -288,6 +288,7 @@ diagnostics, often points to its family:
 - `APEX BLE Bedding` → [Sleep Smarter](beds/sleep-smarter.md) (Ormatek)
 - `lenart-wallbed` → [Lenart wall bed](beds/lenart-wall-bed.md)
 - `SUTA-*` → [SUTA Smart Home](beds/suta.md)
+- `SUTA 200i*`, `SUTA i200*`, `SUTA 500i*`, `SUTA 800l*`, `SUTA 800h*`, `SUTA 900i*` → [SUTA (Intretech)](beds/suta-intretech.md)
 - `AHF*` → TiMOTION AHF
 - `Bioquantico` (exact name) → [Teralife](beds/teralife.md)
 - `Limoss*`, `Stawett*` → Limoss

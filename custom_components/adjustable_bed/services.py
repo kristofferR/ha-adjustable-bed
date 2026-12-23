@@ -104,6 +104,7 @@ from .const import (
     BED_TYPE_SLEEP_NUMBER_MCR,
     BED_TYPE_SLEEPYS_ELITE_APP,
     BED_TYPE_STARCODE_M1X12,
+    BED_TYPE_SUTA_INTRETECH,
     BED_TYPE_SVANE,
     BED_TYPE_SYMPHONY,
     BED_TYPE_ULTRAMATIC_SMART_BED,
@@ -187,11 +188,13 @@ def _capture_command_admission(
     coordinator: BedTarget,
     side: str,
     resources: Collection[str] = ALL_COMMAND_RESOURCES,
+    *,
+    split_both: bool = False,
 ) -> _CommandAdmission:
     """Capture the selected physical owners before live validation/connect waits."""
     scope = command_resources(*resources)
     if isinstance(coordinator, PairedBedCoordinator):
-        targets = coordinator.targets_for(side)
+        targets = coordinator.targets_for(side, split_both=split_both)
         pair_generations = {
             target_side: coordinator.pair_cancel_generation(target_side, scope)
             for target_side, _child in targets
@@ -1238,7 +1241,7 @@ def _position_config(
     if (
         not bed_type_has_position_feedback(bed_type, protocol_variant)
         or (
-            bed_type in (BED_TYPE_QPLUS_APP, BED_TYPE_OKIN_UUID)
+            bed_type in (BED_TYPE_QPLUS_APP, BED_TYPE_OKIN_UUID, BED_TYPE_SUTA_INTRETECH)
             and not controller.supports_position_feedback
         )
         or (
@@ -1265,8 +1268,16 @@ def _position_config(
         and all(spec.native_unit_of_measurement == POSITION_UNIT_PERCENT for spec in specs)
     )
     motor_configs: dict[str, dict[str, Any]]
-    # Q-Plus reports back/legs only, within its pulse tables.
-    if bed_type in (BED_TYPE_ASKONA, BED_TYPE_HEKA, BED_TYPE_SLEEP_NUMBER_MCR, BED_TYPE_SERTA_MP_REMOTE, BED_TYPE_QPLUS_APP, "active_sleep") or (
+    # Q-Plus and SUTA (Intretech) report only the axes their position_number_specs declare.
+    if bed_type in (
+        BED_TYPE_ASKONA,
+        BED_TYPE_HEKA,
+        BED_TYPE_SLEEP_NUMBER_MCR,
+        BED_TYPE_SERTA_MP_REMOTE,
+        BED_TYPE_QPLUS_APP,
+        BED_TYPE_SUTA_INTRETECH,
+        "active_sleep",
+    ) or (
         percentage_targets and (supports_direct_position_control or not specs)
     ):
         motor_configs = {
@@ -1525,13 +1536,16 @@ async def _execute_position_requests(
                 return
             # Captured with no await since the STOP check above.
             if isinstance(coordinator, PairedBedCoordinator):
-                pair_targets = coordinator.targets_for(side)
+                split_both = side == SIDE_BOTH and coordinator.splits_both_seek()
+                pair_targets = coordinator.targets_for(side, split_both=split_both)
                 group = {
                     item
                     for target in _command_targets(coordinator, side)
                     for item in resources(target)
                 }
-                admission = _capture_command_admission(coordinator, side, group)
+                admission = _capture_command_admission(
+                    coordinator, side, group, split_both=split_both
+                )
                 await coordinator.async_run_child_operation(
                     "set positions",
                     seek_all({id(child): child.stop_epoch for _, child in pair_targets}),
@@ -1539,6 +1553,7 @@ async def _execute_position_requests(
                     resources=group,
                     expected_pair_generations=admission.expected_pair_generations,
                     expected_stop_epochs=admission.expected_stop_epochs,
+                    split_both=split_both,
                 )
             else:
                 await seek_all({id(coordinator): coordinator.stop_epoch})(coordinator)
@@ -3783,6 +3798,9 @@ def _import_service_registrars() -> tuple[Callable[[HomeAssistant], None], ...]:
     from .beds.starcode.accessory_group import register_group_services
     from .beds.superior_sleep.services import register_services as register_superior_sleep_services
     from .beds.suta.services import register_services as register_suta_services
+    from .beds.suta_intretech.services import (
+        async_register_suta_intretech_services,
+    )
     from .beds.suta_king_koil.services import register_services as register_suta_king_koil_services
     from .beds.svane.services import async_register_svane_services
     from .beds.symphony.services import register_services as register_symphony_sense_services
@@ -3866,6 +3884,7 @@ def _import_service_registrars() -> tuple[Callable[[HomeAssistant], None], ...]:
         async_register_majestichome_services,
         register_ai_bed_services,
         register_suta_services,
+        async_register_suta_intretech_services,
         register_suta_king_koil_services,
         async_register_leggett_okin_services,
         async_register_floyd_services,

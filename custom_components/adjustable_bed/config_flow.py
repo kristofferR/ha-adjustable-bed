@@ -4325,7 +4325,12 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
         variant = staged.get(CONF_PROTOCOL_VARIANT)
         names = {"selection": self._migration_selection_label(staged)}
         if self._pair_mode == PAIR_MODE_SINGLE_ADDRESS:
-            if single_address_pairing_needs_proof(bed_type, variant) or not (
+            if single_address_pairing_needs_proof(
+                bed_type,
+                variant,
+                address=staged.get(CONF_ADDRESS),
+                capabilities=staged.get("capabilities"),
+            ) or not (
                 supports_single_address_pairing(
                     bed_type,
                     variant,
@@ -4333,6 +4338,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                     capabilities=staged.get("capabilities"),
                     product_type=staged.get(CONF_PRODUCT_TYPE),
                     ble_device_name=staged.get(CONF_BLE_DEVICE_NAME),
+                    address=staged.get(CONF_ADDRESS),
                 )
             ):
                 return "no_sides", names
@@ -13382,6 +13388,7 @@ class AdjustableBedOptionsFlow(
             capabilities=data.get("capabilities"),
             product_type=data.get(CONF_PRODUCT_TYPE),
             ble_device_name=data.get(CONF_BLE_DEVICE_NAME),
+            address=data.get(CONF_ADDRESS),
         ):
             menu_options.append("pair_sides")
         menu_options.extend(self.estimate_menu_options())
@@ -13694,6 +13701,8 @@ class AdjustableBedOptionsFlow(
         needs_transport_proof = single_address_pairing_needs_proof(
             self.config_entry.data.get(CONF_BED_TYPE),
             self.config_entry.data.get(CONF_PROTOCOL_VARIANT),
+            address=self.config_entry.data.get(CONF_ADDRESS),
+            capabilities=self.config_entry.data.get("capabilities"),
         )
         transport_not_connected = False
         if needs_transport_proof and self._side_transport_supported is None:
@@ -14218,6 +14227,7 @@ class AdjustableBedOptionsFlow(
                 capabilities=current_data.get("capabilities"),
                 product_type=user_input.get(CONF_PRODUCT_TYPE, current_data.get(CONF_PRODUCT_TYPE)),
                 ble_device_name=user_input.get(CONF_BLE_DEVICE_NAME, current_data.get(CONF_BLE_DEVICE_NAME)),
+                address=current_data.get(CONF_ADDRESS),
             ):
                 return self.async_show_form(
                     step_id=step_id,

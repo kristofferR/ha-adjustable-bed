@@ -30,7 +30,7 @@ from .const import (
     CONF_PROTOCOL_VARIANT,
     DEFAULT_MOTOR_COUNT,
 )
-from .controller_state import ControllerState, StateKey
+from .controller_state import ControllerState, StateKey, sided
 from .entity import AdjustableBedEntity
 from .entity_discovery import async_setup_dynamic_entities
 from .entity_runtime import EntityRuntime
@@ -301,9 +301,12 @@ class AdjustableBedMassageSensor(AdjustableBedEntity, SensorEntity):
     @property
     def native_value(self) -> str | int | None:
         """Return the value the controller last published."""
-        key = self.entity_description.state_key
+        base_key = self.entity_description.state_key
         state = self._coordinator.controller_state
-        if key != MASSAGE_TIMER_MINUTES:
+        key = sided(base_key, self._coordinator.controller_side)
+        if key not in state:
+            key = base_key
+        if base_key != MASSAGE_TIMER_MINUTES:
             # Like the massage number, a connected bed with no report yet shows zero.
             if key not in state:
                 return None if self._coordinator.controller is None else 0
@@ -354,14 +357,22 @@ class AdjustableBedControllerStateSensor(AdjustableBedEntity, SensorEntity):
     @callback
     def _handle_controller_state_update(self, state: ControllerState) -> None:
         """Refresh when this sensor or one of its attributes changed."""
-        watched = {self._spec.state_key, *self._spec.attribute_keys}
+        watched = {
+            self._spec.state_key,
+            sided(self._spec.state_key, self._coordinator.controller_side),
+            *self._spec.attribute_keys,
+        }
         if watched.intersection(state):
             self.async_write_ha_state()
 
     @property
     def native_value(self) -> str | int | float | datetime | None:
         """Return the latest controller-published value."""
-        value = self._coordinator.controller_state.get(self._spec.state_key)
+        state = self._coordinator.controller_state
+        key = sided(self._spec.state_key, self._coordinator.controller_side)
+        if key not in state:
+            key = self._spec.state_key
+        value = state.get(key)
         return value if isinstance(value, (str, int, float, datetime)) else None
 
     @property

@@ -110,6 +110,7 @@ from .const import (
     BED_TYPE_SOFTIDE_335,
     BED_TYPE_SOMOS,
     BED_TYPE_STAREEP,
+    BED_TYPE_SUTA_INTRETECH,
     BED_TYPE_SYMPHONY,
     BED_TYPE_TEMPUR_CHINA,
     BED_TYPE_TRUEMOTION,
@@ -376,6 +377,7 @@ SINGLE_ADDRESS_SIDE_AWARE_BED_TYPES: Final = frozenset(
         "silksnow",
         BED_TYPE_GMMOTOR,
         BED_TYPE_MOTOMOTION,
+        BED_TYPE_SUTA_INTRETECH,
         BED_TYPE_SYMPHONY,
     }
 )
@@ -386,6 +388,16 @@ def standalone_only_app(bed_type: object) -> str | None:
     return _STANDALONE_ONLY_APP_NAMES.get(bed_type) if isinstance(bed_type, str) else None
 
 
+def _suta_intretech_bed_count(capabilities: object) -> int | None:
+    if not isinstance(capabilities, Mapping):
+        return None
+    snapshot = capabilities.get(BED_TYPE_SUTA_INTRETECH)
+    if not isinstance(snapshot, Mapping):
+        return None
+    count = snapshot.get("bed_count")
+    return count if type(count) is int and count in (1, 2) else None
+
+
 def supports_single_address_pairing(
     bed_type: str | None,
     protocol_variant: str | None = None,
@@ -394,6 +406,7 @@ def supports_single_address_pairing(
     capabilities: object = None,
     product_type: str | None = None,
     ble_device_name: str | None = None,
+    address: str | None = None,
 ) -> bool:
     """Return whether a bed can expose the Phase 3 single-address surface."""
     if bed_type == "richmat_classic_apps":
@@ -483,6 +496,14 @@ def supports_single_address_pairing(
         return protocol_variant == "cb24_ab" or (
             protocol_variant in (None, VARIANT_AUTO) and verified_ab(capabilities)
         )
+    if bed_type == BED_TYPE_SUTA_INTRETECH:
+        from .profiles.suta_intretech import is_intretech_mac
+
+        if address is not None and not is_intretech_mac(address):
+            return True
+        # Framed receivers reporting a single bed cannot be single-address paired.
+        # Unknown count stays eligible for the live probe in single_address_pairing_needs_proof().
+        return _suta_intretech_bed_count(capabilities) != 1
     return True
 
 
@@ -1114,6 +1135,7 @@ def build_single_address_pair_entry_data(
     resolved_variant = cast(
         "str | None", single_data.get(CONF_KAIDI_RESOLVED_VARIANT)
     )
+    address = cast("str", single_data[CONF_ADDRESS])
     if not supports_single_address_pairing(
         bed_type,
         protocol_variant,
@@ -1121,13 +1143,23 @@ def build_single_address_pair_entry_data(
         capabilities=single_data.get("capabilities"),
         product_type=single_data.get(CONF_PRODUCT_TYPE),
         ble_device_name=single_data.get(CONF_BLE_DEVICE_NAME),
+        address=address,
     ):
         raise ValueError(f"{bed_type!r} does not support single-address pairing")
 
     if bed_type == "richmat_classic_apps" and not transport_proven:
         raise ValueError("Jerome side routing requires live framed transport proof")
-
-    address = cast("str", single_data[CONF_ADDRESS])
+    if (
+        bed_type == BED_TYPE_SUTA_INTRETECH
+        and single_address_pairing_needs_proof(
+            bed_type,
+            protocol_variant,
+            address=address,
+            capabilities=single_data.get("capabilities"),
+        )
+        and not transport_proven
+    ):
+        raise ValueError("SUTA (Intretech) single-address pairing requires a two-bed receiver")
     left = _descriptor_from_single(
         single_data,
         SIDE_LEFT,
@@ -1228,8 +1260,20 @@ def pair_layouts_match(
     return without_pillow(left) == without_pillow(right)
 
 
-def single_address_pairing_needs_proof(bed_type: object, variant: object) -> bool:
+def single_address_pairing_needs_proof(
+    bed_type: object,
+    variant: object,
+    *,
+    address: str | None = None,
+    capabilities: object = None,
+) -> bool:
     """Whether Left and Right controls need a check on the connected receiver first."""
+    if bed_type == BED_TYPE_SUTA_INTRETECH:
+        from .profiles.suta_intretech import is_intretech_mac
+
+        if address is not None and not is_intretech_mac(address):
+            return False
+        return _suta_intretech_bed_count(capabilities) != 2
     return bed_type in {"casper_base", "hush_base", "silksnow"} or (
         bed_type == "richmat_classic_apps" and variant in ("jerome2", "dreamlab2")
     )
