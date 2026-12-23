@@ -117,6 +117,7 @@ docstring names its routes and their evidence.
 | HEKA | `codec/aidi.py`, `codec/heka.py`, `codec/heka_report.py` | `profiles/heka.py` | [HEKA](../beds/heka.md) | `tests/heka_vectors.py` |
 | Glamour: Smart Bed, MLS Sleep and 瑞梦思Sleep | `codec/glamour.py` on `codec/heka.py` | `profiles/glamour.py` | [Glamour air mattresses](../beds/glamour.md) | `tests/glamour_vectors.py` |
 | FitBed | `codec/fitbed.py` | `profiles/fitbed.py` | [FitBed](../beds/fitbed.md) | `tests/fitbed_vectors.py` |
+| Ortho-Well and OrthoWell Smart | `codec/orthowell.py` on `codec/ahb_mybed.py`, `codec/smart_air_bed.py` and `codec/smart_zone_bed.py` | `profiles/orthowell.py` | [Ortho-Well air mattresses](../beds/orthowell.md) | `tests/orthowell_vectors.py` |
 | HHC `$#` frames: MotoMotion (from `main`), MotoSleep and Power Bob | `codec/motomotion.py` | `profiles/motomotion.py`, `profiles/motosleep.py` | [HHC `$#` frames](../beds/motomotion.md) | `tests/motomotion_vectors.py` |
 | Octo Star2 `68`…`16` keys: Octo Remote Star2, Spirit Adaptix, Swiss Sense, OCTO-Intelligent Home and PMT | `codec/octo_star2.py` | `profiles/swiss_sense.py`, `profiles/pmt.py` | [Octo Star2 receivers](../beds/octo-star2.md) | `tests/swiss_sense_vectors.py` |
 | BedJet PowerLayer `01` keys (from `main`) | `codec/bedjet_powerlayer.py` | `profiles/bedjet_powerlayer.py` | [BedJet PowerLayer](../beds/bedjet-powerlayer.md) | `tests/bedjet_powerlayer_vectors.py` |
@@ -1141,6 +1142,21 @@ PM Control 1.4 runs on the same profile. The codec reproduces its 51 vectors,
 and its 20 key tables, intervals, releases and queries equal stawett Remote's.
 Only six chair keys mean something else, so it is a third answer to that
 profile's bed or chair question instead of another bed type.
+
+## Ortho-Well and OrthoWell Smart
+
+[Two apps from one maker](../beds/orthowell.md) drive the same kind of pump in
+two dialects. All targets already reproduce: `DG-` pumps take AHB MyBed's
+`SLb025` line, and `DG+` pumps take Smart Air Bed's `C>SETP>` line and Smart
+Zone Bed's channel and status queries. `codec/orthowell.py` builds them through
+those codecs and adds only what none of them has: the `DG-` stop, raise, lower
+and end lines, which differ from AHB MyBed's `SL9`, and the reports. AHB MyBed
+takes lowercase hex in the `EX` state and stops at 40, and the PV20 parsers want
+more bytes than OrthoWell Smart does.
+
+Ortho-Well and OrthoWell Smart send a `DG-` pump the same lines but mean other
+chambers by them, read its reports by different rules and stop it differently.
+They are two profiles and two small controllers on one shared base.
 
 ## INTEX Air Mattress Remote
 

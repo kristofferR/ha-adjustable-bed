@@ -1834,6 +1834,21 @@ def ahb_mybed_cases() -> Iterator[Case]:
     })
 
 
+def orthowell_cases() -> Iterator[Case]:
+    """Every pressure and query on both apps, and on both pumps of OrthoWell Smart."""
+    from tests.orthowell_vectors import ORTHO_WELL, SMART_QUERIES
+
+    letters = {f"{z}:{v}": f"S{z}b{v:03d}\n".encode() for z in "LR" for v in range(61)}
+    channels = {f"{c}:{v}": f"C>SETP>{c}>{v}\n".encode() for c in (0, 1) for v in range(61)}
+    yield Case("orthowell", "ortho_well", scenario("ortho_well"), {**ORTHO_WELL, **letters})
+    for dialect, sid, targets in (
+        ("dg_plus", "orthowell_smart", channels),
+        ("dg_minus", "orthowell_smart:dg_minus", letters),
+    ):
+        queries = {f"query:{i}": line for i, line in enumerate(SMART_QUERIES[dialect])}
+        yield Case("orthowell", dialect, scenario(sid), {**queries, **targets})
+
+
 def xpbase_cases() -> Iterator[Case]:
     from custom_components.adjustable_bed.profiles.xpbase import PROFILES
 
@@ -2004,6 +2019,7 @@ FAMILIES: tuple[Callable[[], Iterator[Case]], ...] = (
     ativita_cases,
     myisense_cases,
     ahb_mybed_cases,
+    orthowell_cases,
     neuma_cases,
     solaire_cases,
     bedtech_cases,

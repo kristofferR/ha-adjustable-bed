@@ -392,6 +392,9 @@
  "binary_sensor:ormatek_massage": {
   "card_section": "massage"
  },
+ "binary_sensor:orthowell_moving": {
+  "card_section": "firmness"
+ },
  "binary_sensor:powersbedding_alarm_enabled": {
   "card_section": "utility"
  },
@@ -7128,6 +7131,18 @@
  "number:okimiki_light_seconds": {
   "card_section": "lighting"
  },
+ "number:orthowell_left_target": {
+  "card_section": "firmness"
+ },
+ "number:orthowell_pelvic_target": {
+  "card_section": "firmness"
+ },
+ "number:orthowell_right_target": {
+  "card_section": "firmness"
+ },
+ "number:orthowell_shoulder_target": {
+  "card_section": "firmness"
+ },
  "number:paramount_gearing_max": {
   "card_section": "utility"
  },
@@ -10007,6 +10022,18 @@
  },
  "sensor:ormatek_smartbed_wake_count": {
   "card_section": "hidden"
+ },
+ "sensor:orthowell_left_pressure": {
+  "card_section": "firmness"
+ },
+ "sensor:orthowell_pelvic_pressure": {
+  "card_section": "firmness"
+ },
+ "sensor:orthowell_right_pressure": {
+  "card_section": "firmness"
+ },
+ "sensor:orthowell_shoulder_pressure": {
+  "card_section": "firmness"
  },
  "sensor:paramount_capabilities": {
   "card_section": "hidden"

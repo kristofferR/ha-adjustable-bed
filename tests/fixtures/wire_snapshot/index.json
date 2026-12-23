@@ -2593,6 +2593,11 @@
       "ortho_titan_10",
       "ortho_titan_10:scoped_wwr"
     ],
+    "orthowell": [
+      "ortho_well",
+      "orthowell_smart",
+      "orthowell_smart:dg_minus"
+    ],
     "paramount": [
       "paramount"
     ],
