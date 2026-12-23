@@ -395,7 +395,7 @@ the receiver saves on that press is still unverified on hardware.
 | Read all history | `01 B1 01` |
 | Acknowledge history | `01 B3 01` |
 | Disable automatic anti-snore | `04 0B 00 00 00` |
-| Enable automatic anti-snore (head, medium) | `04 0B 01 01 03` |
+| Enable automatic anti-snore (head, medium) | `04 0B 01 03 01` |
 | Demonstrate anti-snore (elevation) | `04 0B 02 01 02` |
 <!-- /generated -->
 
@@ -574,7 +574,7 @@ readings.
 | OKIN alarm clear | `ED 80 03 00 00 00 00 00 00 00 00 00 00 00 00 8F` |
 | Raw alarm set (M1, Monday and Tuesday at 07:42) | `07 05 86 05 07 2A 00 01 01` |
 | OKIN alarm set (M1, Monday and Tuesday at 07:42) | `ED 80 03 86 11 07 2A 00 00 00 00 00 00 00 00 C7` |
-| Enable automatic anti-snore (head, medium) | `04 0B 01 01 03` |
+| Enable automatic anti-snore (head, medium) | `04 0B 01 03 01` |
 | Disable automatic anti-snore | `04 0B 00 00 00` |
 | Test anti-snore head | `04 0B 02 01 01` |
 | Test anti-snore elevation | `04 0B 02 01 02` |

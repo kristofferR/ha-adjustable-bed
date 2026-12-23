@@ -47,8 +47,8 @@ def test_global_release_and_requests():
 @pytest.mark.parametrize(
     ("local_time", "expected"),
     [
-        (datetime(2026, 12, 1, 7, 8, 9), "07 04 02 01 07 08 09 1a 0c"),
-        (datetime(2028, 1, 2, 23, 59, 58), "07 04 00 02 17 3b 3a 1c 01"),
+        (datetime(2026, 12, 1, 7, 8, 9), "07 04 1a 0c 01 02 07 08 09"),
+        (datetime(2028, 1, 2, 23, 59, 58), "07 04 1c 01 02 00 17 3b 3a"),
     ],
 )
 def test_clock_uses_morpheus_field_order(local_time, expected):
@@ -58,11 +58,11 @@ def test_clock_uses_morpheus_field_order(local_time, expected):
 @pytest.mark.parametrize(
     ("mask", "wake", "hour", "minute", "enabled", "expected"),
     [
-        (0x3E, "zero_g", 7, 30, True, "07 05 3e 01 07 1e 00 00 00"),
-        (0x06, "none", 22, 15, False, "07 05 06 00 16 0f 00 01 00"),
-        (0x80, "massage", 23, 31, True, "07 05 40 08 17 1f 00 00 00"),
-        (0x80, "reading", 23, 30, True, "07 05 01 02 17 1e 00 00 00"),
-        (0x80, "flat", 7, 0, True, "07 05 01 09 07 00 00 00 00"),
+        (0x3E, "zero_g", 7, 30, True, "07 05 3e 01 07 1e 00 01 00"),
+        (0x06, "none", 22, 15, False, "07 05 06 00 16 0f 00 00 00"),
+        (0x80, "massage", 23, 31, True, "07 05 40 08 17 1f 00 01 00"),
+        (0x80, "reading", 23, 30, True, "07 05 01 02 17 1e 00 01 00"),
+        (0x80, "flat", 7, 0, True, "07 05 01 09 07 00 00 01 00"),
     ],
     ids=["recurring", "disabled", "once-today", "once-equal", "once-past"],
 )

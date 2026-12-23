@@ -256,8 +256,8 @@ DEWERTOKIN: Final = OkinNFrameProfile(
             "memory_2": 0x00002000,
             "massage_wave": 0x80000000,
             "massage_head": 0x00000800,
-            "massage_foot": 0x00000400,
-            "massage_off": 0x02000000,
+            "massage_foot": 0x00400000,
+            "massage_off": 0x00000400,
             "light": 0x00020000,
         }
     ),

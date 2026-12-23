@@ -300,8 +300,8 @@ class SleeptimeController(ProfileExecution[OkinNFrameProfile], OkinUartControlle
         link, cancel = self._live(), self._coordinator.cancel_command
         if alarm.enabled:
             frame = app.alarm(
-                app.WAKE_MODES[alarm.wake_action],
                 app.day_mask(alarm),
+                app.WAKE_MODES[alarm.wake_action],
                 alarm.hour,
                 alarm.minute,
                 True,
@@ -329,7 +329,7 @@ class SleeptimeController(ProfileExecution[OkinNFrameProfile], OkinUartControlle
                 raise ValueError("Sleeptime returned unsupported alarm settings")
             if days == 0x80:
                 days = app.once_mask(alarm.reference_time, hour, minute)
-            frame = app.alarm(mode, days, hour, minute, False)
+            frame = app.alarm(days, mode, hour, minute, False)
         loop = asyncio.get_running_loop()
         start = loop.time()
         for delay, action in app.ALARM_WRITES:

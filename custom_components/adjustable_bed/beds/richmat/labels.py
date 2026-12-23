@@ -356,6 +356,14 @@ FAN_KEYS: Final[dict[str, dict[int, str]]] = {
 }
 
 
+def key_code(framed: int | None, raw: int | None) -> int | None:
+    """The code a key goes by, whichever operand the connection sends.
+
+    BERM's off key sends the code of its 15 minute timer; its older code is Massage off.
+    """
+    return raw if (framed, raw) == (0x5F, 0x47) else framed
+
+
 # ---------------------------------------------------------------- MH family
 #
 # The Richmat MH-family apps (Revive, Nisco, MLILY Supreme, the RUF apps and

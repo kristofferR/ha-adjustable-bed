@@ -32,7 +32,7 @@ if TYPE_CHECKING:
 
     from ..command_scheduler import StreamMember
     from ..coordinator import AdjustableBedCoordinator
-    from .richmat.fans import FanRemote
+    from .richmat.key_names import KeyNames
 
 from ..alarm import AlarmCapability, AlarmRequest
 from ..alarm_table import (
@@ -57,7 +57,7 @@ from ..controller_state import (
     StateKey,
     StateUpdate,
 )
-from ..errors import BedNotConnectedError, invalid
+from ..errors import BedCommandTimedOutError, BedNotConnectedError, invalid
 from ..execution import (
     HOLD_CEILING_MS,
     NO_EXECUTION_CAPABILITIES,
@@ -67,7 +67,7 @@ from ..execution import (
 from ..position_estimate import notify_release_failed
 from ..position_seek import PositionSeekPolicy
 from ..state_keys import UNDER_BED_LIGHTS_ON
-from .cancellation import settled
+from .cancellation import settled, settled_within
 from .entity_specs import (
     POSITION_UNIT_DEGREES,
     ControllerButtonSpec,
@@ -99,6 +99,8 @@ _FOLLOW_QUIET_SECONDS = 2.0
 _FOLLOW_REPLY_SECONDS = 1.0
 _FOLLOW_ASKS = 2
 _FOLLOW_BOUND_SECONDS = 90.0
+# How long the next command waits for the answer to a release already under way.
+_RELEASE_ANSWER_SECONDS = 0.5
 
 CONTROLLER_GESTURE_RELEASE: ContextVar[bool] = ContextVar("controller_gesture_release", default=False)
 
@@ -733,6 +735,34 @@ class BedController(GattWriter):
         except Exception:
             notify_release_failed(self._coordinator)
             raise
+
+    async def _settle_release(self, release: Coroutine[Any, Any, object]) -> None:
+        """Finish a ``release`` that the caller's cancellation meets under way.
+
+        For a hold that ends itself on the cancel event: the coordinator's own
+        cancellation comes a moment later. A bed that never answers holds STOP or
+        the next command back for half a second at most. A release that fails or
+        stays unanswered is reported, and the cancellation still ends the hold.
+        """
+        failure: Exception | None = BedCommandTimedOutError()
+
+        async def run() -> None:
+            nonlocal failure
+            try:
+                await release
+                failure = None
+            except Exception as err:  # noqa: BLE001 - raised or reported below
+                failure = err
+
+        try:
+            await settled_within(run(), _RELEASE_ANSWER_SECONDS)
+        except asyncio.CancelledError:
+            if failure is not None:
+                notify_release_failed(self._coordinator)
+                note_release_failed(failure)
+            raise
+        if failure is not None:
+            raise failure
 
     def _hold_interrupted(self) -> asyncio.Event:
         """Return the event that ends the app's pause before a release.
@@ -3144,10 +3174,10 @@ class BedController(GattWriter):
         return await self.read_bed_presence()
 
     @property
-    def fan_remote(self) -> FanRemote | None:
-        """The fans a Richmat remote runs with massage codes, or None.
+    def key_names(self) -> KeyNames | None:
+        """What the keys of this bed's Richmat remote show, where that is not their usual name.
 
-        They decide only how the massage buttons and timer of this bed read.
+        It decides only how the buttons and the massage timer read.
         """
         return None
 

@@ -112,13 +112,13 @@ def clock_frame(now: datetime) -> bytes:
     """Encode the receiver clock in binary local calendar fields."""
     return codec.clock(
         (
-            (now.weekday() + 1) % 7,
+            (now.year - 2000) & 0xFF,
+            now.month,
             now.day,
+            now.isoweekday() % 7,
             now.hour,
             now.minute,
             now.second,
-            (now.year - 2000) & 0xFF,
-            now.month,
         )
     )
 
@@ -145,7 +145,7 @@ def alarm_frame(
         weekday = (now.weekday() + 1 + (target <= now)) % 7
         weekday_mask = 1 << weekday
     return codec.alarm(
-        (weekday_mask, WAKE_CODES[wake_action], hour, minute, 0, int(not enabled), SELECTOR)
+        (weekday_mask, WAKE_CODES[wake_action], hour, minute, 0, int(enabled), SELECTOR)
     )
 
 

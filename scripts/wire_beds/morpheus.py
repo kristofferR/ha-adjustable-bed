@@ -68,7 +68,7 @@ class _Receiver:
         if self.held is not None and data not in (self.held, _STOP):
             raise ValueError("Morpheus changed keys before STOP")
         if len(data) == 9 and data[:2] == b"\x07\x04":
-            weekday, day, hour, minute, second, year, month = data[2:]
+            year, month, day, weekday, hour, minute, second = data[2:]
             local = datetime(2000 + year, month, day, hour, minute, second)
             if local.isoweekday() % 7 != weekday:
                 raise ValueError("Invalid Morpheus clock weekday")
@@ -93,19 +93,18 @@ class _Receiver:
             other = b"\x02" + self.alarm[1:] if self.two_records else bytes(7)
             notify(_RX, b"\xa5\x0c\x0e" + self.alarm + other)
         elif len(data) == 9 and data[:2] == b"\x07\x05":
-            week, wake, hour, minute, zero, off, selector = data[2:]
+            week, wake, hour, minute, zero, enabled, selector = data[2:]
             if (
                 not week & 127
                 or wake not in (0, 1, 2, 3, 4, 5, 8, 9)
                 or hour >= 24
                 or minute >= 60
                 or zero
-                or off > 1
+                or enabled > 1
                 or selector != 0
             ):
                 raise ValueError("Invalid Morpheus alarm fields")
-            # The switch bit is inverted on writes only.
-            self.alarm = bytes((1, week, wake, hour, minute, 0, 1 - off))
+            self.alarm = bytes((1, week, wake, hour, minute, 0, enabled))
         else:
             self._massage(data.hex())
 

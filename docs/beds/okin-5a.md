@@ -257,7 +257,7 @@ request. The codec builds all of them for the standalone StarCode controllers:
 | Setting | `5A E0 04 [parameter] [value] [value 2] [value 3] A5` | `5A E0 04 06 03 03 00 A5` |
 | Position target | `5A F0 03 [axis] [target] 00 A5` | `5A F0 03 02 32 00 A5` |
 | Request | `5A [code] 00 A5` | `5A B0 00 A5` |
-| Clock | `5A 14 07 [seven field bytes] A5` | `5A 14 07 1A 07 10 0D 2D 1E 04 A5` |
+| Clock | `5A 14 07 [seven field bytes] A5` | `5A 14 07 4A 07 10 04 0D 2D 1E A5` |
 <!-- /generated -->
 
 - [SleepSpa S9000AI (SLEEPSTAR)](sleepstar.md) sends every StarCode frame inside

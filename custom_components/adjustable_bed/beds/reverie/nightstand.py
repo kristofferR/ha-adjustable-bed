@@ -90,6 +90,8 @@ MASSAGE_FOOT_INTENSITY: Final = massage_intensity("foot")
 BODY_TILT: Final = StateKey[float | None]("reverie_body_tilt")
 STK_HEAD_POSITION: Final = StateKey[int]("reverie_stk_head_position")
 STK_HEAD2_POSITION: Final = StateKey[int]("reverie_stk_head2_position")
+# Sides started since their last delivered release. Kept across a reconnect.
+_STK_STARTED_SIDES: Final = StateKey[tuple[int, ...]]("reverie_stk_started_sides")
 
 
 def _wave_pattern(level: int) -> str:
@@ -110,7 +112,7 @@ class ReverieNightstandCommands:
     MOTOR_STOP: int = 0x00
 
     # LED control values
-    LED_ON: int = 64
+    LED_ON: int = 0x64
     LED_OFF: int = 0x00
 
     # Preset mode values (write to PRESETS characteristic)
@@ -132,10 +134,10 @@ class ReverieNightstandCommands:
     def store_memory(memory_num: int) -> int:
         """Get command value to store current position to memory (1-4).
 
-        The source adds decimal 83 before converting the resulting number to a
-        byte, so slots 1-4 map to 0x54-0x57.
+        The app writes slot plus 83 as text, "84" to "87", and sends that text
+        read as hex.
         """
-        return memory_num + 83
+        return memory_num + 0x83
 
 
 class ReverieNightstandController(BedController, ReverieComfortActions):
@@ -178,8 +180,6 @@ class ReverieNightstandController(BedController, ReverieComfortActions):
         retained_side = coordinator.controller_state.get(STK_SIDE, "1")
         self._stk_selected_side = retained_side if retained_side in ("1", "2", "3") else "1"
         self._stk_head_positions: dict[str, int] = {}
-        # Release retains its target even when the initial GATT write fails.
-        self._active_stk_motion_side: int | None = None
         self._routine_timer: asyncio.TimerHandle | None = None
         self._routine_steps: list[tuple[ReverieComfortRequest, int]] = []
         self._routine_generation = 0
@@ -657,7 +657,6 @@ class ReverieNightstandController(BedController, ReverieComfortActions):
 
     def on_disconnect(self) -> None:
         self._cancel_protocol_timers()
-        self._active_stk_motion_side = None
         self._stk_head_positions.clear()
         super().on_disconnect()
 
@@ -741,7 +740,7 @@ class ReverieNightstandController(BedController, ReverieComfortActions):
             await self._apply_composer_values(request)
             return
         state = self._coordinator.controller_state
-        selected_side = int(self._stk_selected_side)
+        selected_side = self._start_selected_side()
         current_head = state.get(STK_HEAD_POSITION)
         current_head2 = state.get(STK_HEAD2_POSITION)
         payload = build_stk_composer_payload(
@@ -926,14 +925,12 @@ class ReverieNightstandController(BedController, ReverieComfortActions):
         }.get(motor)
         if axis is None:
             raise ValueError(f"Unsupported Reverie position axis: {motor}")
-        if self.model.tandem and self._stk_selected_side != "1":
-            if axis == "back":
-                side = int(self._stk_selected_side)
-                await self._write_bytes_to_char(
-                    STK_SIDE_DATA_UUID,
-                    bytes((side, 0x51, self._position_byte(position))),
-                )
-                return
+        if axis == "back" and (side := self._start_selected_side()) != 1:
+            await self._write_bytes_to_char(
+                STK_SIDE_DATA_UUID,
+                bytes((side, 0x51, self._position_byte(position))),
+            )
+            return
         if axis == "lumbar" and not self.model.lumbar and not self.model.body_tilt:
             raise ValueError(f"Model {self.model_id} has no lumbar position")
         if axis == "back":
@@ -971,62 +968,69 @@ class ReverieNightstandController(BedController, ReverieComfortActions):
     # Motor control methods
     async def move_head_up(self) -> None:
         """Move head up."""
-        if self.model.tandem and self._stk_selected_side != "1":
-            self._active_stk_motion_side = int(self._stk_selected_side)
-            await self._write_stk_command(0x01, side=self._active_stk_motion_side)
+        if (side := self._start_selected_side()) != 1:
+            await self._write_stk_command(0x01, side=side)
             return
-        if self.model.tandem:
-            self._active_stk_motion_side = 1
         await self._move_linear(
             REVERIE_NIGHTSTAND_LINEAR_HEAD_UUID, ReverieNightstandCommands.MOTOR_UP
         )
 
     async def move_head_down(self) -> None:
         """Move head down."""
-        if self.model.tandem and self._stk_selected_side != "1":
-            self._active_stk_motion_side = int(self._stk_selected_side)
-            await self._write_stk_command(0x03, side=self._active_stk_motion_side)
+        if (side := self._start_selected_side()) != 1:
+            await self._write_stk_command(0x03, side=side)
             return
-        if self.model.tandem:
-            self._active_stk_motion_side = 1
         await self._move_linear(
             REVERIE_NIGHTSTAND_LINEAR_HEAD_UUID, ReverieNightstandCommands.MOTOR_DOWN
         )
 
     async def move_head_stop(self) -> None:
-        """Stop head motor."""
+        """Stop the selected STK side and every side started before it."""
         if not self.model.positions:
             raise ValueError(f"Model {self.model_id} has no motor controls")
-        stop_side = self._active_stk_motion_side
+        sides = (1,)
         if self.model.tandem:
-            side = stop_side
-            if side is None and self._stk_selected_side != "1":
-                side = int(self._stk_selected_side)
-            if side is not None and side != 1:
-                try:
-                    await self._write_stk_command(
-                        0xFF,
-                        side=side,
-                        cancel_event=asyncio.Event(),
-                    )
-                finally:
-                    self._active_stk_motion_side = None
-                return
-            if side == 1:
-                try:
-                    await self._write_to_char(
-                        REVERIE_NIGHTSTAND_LINEAR_HEAD_UUID,
-                        ReverieNightstandCommands.MOTOR_STOP,
-                        cancel_event=asyncio.Event(),
-                    )
-                finally:
-                    self._active_stk_motion_side = None
-                return
-        await self._write_to_char(
-            REVERIE_NIGHTSTAND_LINEAR_HEAD_UUID,
-            ReverieNightstandCommands.MOTOR_STOP,
-            cancel_event=asyncio.Event(),
-        )
+            sides = tuple(dict.fromkeys((*self._started_sides, int(self._stk_selected_side))))
+        failures: list[Exception] = []
+        for side in sides:
+            try:
+                await self._release_head(side)
+            except Exception as err:
+                failures.append(err)
+        if failures:
+            raise failures[0]
+
+    @property
+    def _started_sides(self) -> tuple[int, ...]:
+        return self._coordinator.controller_state.get(_STK_STARTED_SIDES, ())
+
+    def _start_selected_side(self) -> int:
+        """Return the side a head command goes to, remembered until it is released.
+
+        The selector can change while that head still moves, so Stop cannot read
+        its target from it. Beds without the STK selector have one head, side 1.
+        """
+        if not self.model.tandem:
+            return 1
+        side = int(self._stk_selected_side)
+        if side not in self._started_sides:
+            self.forward_controller_state_updates(_STK_STARTED_SIDES((*self._started_sides, side)))
+        return side
+
+    async def _release_head(self, side: int) -> None:
+        """Release one side, forgetting it only once the bed took the release."""
+        if side == 1:
+            await self._write_to_char(
+                REVERIE_NIGHTSTAND_LINEAR_HEAD_UUID,
+                ReverieNightstandCommands.MOTOR_STOP,
+                cancel_event=asyncio.Event(),
+            )
+        else:
+            await self._write_stk_command(0xFF, side=side, cancel_event=asyncio.Event())
+        if side in self._started_sides:
+            self.forward_controller_state_updates(
+                _STK_STARTED_SIDES(tuple(other for other in self._started_sides if other != side))
+            )
 
     async def move_back_up(self) -> None:
         """Move back up (same as head)."""
@@ -1146,11 +1150,7 @@ class ReverieNightstandController(BedController, ReverieComfortActions):
         self.validate_hold_control(control, duration_ms)
         is_up = control.endswith("_up")
         axis = control.rsplit("_", 1)[0]
-        stk_side = (
-            int(self._stk_selected_side)
-            if self.model.tandem and axis == "back"
-            else None
-        )
+        side = int(self._stk_selected_side) if self.model.tandem else 1
         start = {
             ("back", True): self.move_back_up,
             ("back", False): self.move_back_down,
@@ -1161,21 +1161,15 @@ class ReverieNightstandController(BedController, ReverieComfortActions):
         }[(axis, is_up)]
 
         async def release() -> None:
-            if stk_side is not None and stk_side != 1:
-                await self.move_head_stop()
-            elif axis == "back":
-                await self.move_back_stop()
+            if axis == "back":
+                await self._release_head(side)
             elif axis == "legs":
                 await self.move_legs_stop()
             else:
                 await self.move_lumbar_stop()
 
         async with self.releasing(release):
-            if stk_side is not None and stk_side != 1:
-                self._active_stk_motion_side = stk_side
-                await self._write_stk_command(0x01 if is_up else 0x03, side=stk_side)
-            else:
-                await start()
+            await start()
             # STOP or a replacement ends the wait, so a failed release still raises.
             with contextlib.suppress(TimeoutError):
                 await asyncio.wait_for(self._coordinator.cancel_command.wait(), duration_ms / 1000)
@@ -1198,8 +1192,8 @@ class ReverieNightstandController(BedController, ReverieComfortActions):
             raise ValueError("Reverie preset mode must be 1, 2, or 3")
         if not self.model.presets:
             raise ValueError(f"Model {self.model_id} has no preset modes")
-        if self.model.tandem and self._stk_selected_side != "1":
-            await self._write_stk_command({1: 0x15, 2: 0x16}.get(mode, 0x05))
+        if (side := self._start_selected_side()) != 1:
+            await self._write_stk_command({1: 0x15, 2: 0x16}.get(mode, 0x05), side=side)
             return
         if self.model.body_tilt:
             command = {
@@ -1223,8 +1217,8 @@ class ReverieNightstandController(BedController, ReverieComfortActions):
             or not 1 <= memory_num <= 4
         ):
             raise ValueError("This model does not support the requested memory slot")
-        if self.model.tandem and self._stk_selected_side != "1":
-            await self._write_stk_command(memory_num + 16)
+        if (side := self._start_selected_side()) != 1:
+            await self._write_stk_command(memory_num + 16, side=side)
             return
         command = ReverieNightstandCommands.memory_preset(memory_num)
         await self._write_to_char(REVERIE_NIGHTSTAND_PRESETS_UUID, command)
@@ -1249,7 +1243,7 @@ class ReverieNightstandController(BedController, ReverieComfortActions):
         """Turn on under-bed lights."""
         if not self.model.nightlight:
             raise ValueError(f"Model {self.model_id} has no under-bed lights")
-        value = self._light_brightness or self._last_nonzero_light_brightness or 64
+        value = self._light_brightness or self._last_nonzero_light_brightness or ReverieNightstandCommands.LED_ON
 
         def show(delivery: Delivery) -> None:
             if delivery is Delivery.NONE:

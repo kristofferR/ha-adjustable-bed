@@ -42,6 +42,7 @@ from custom_components.adjustable_bed.const import (
     REVERIE_STK_SIDE_NO_DATA_UUID,
 )
 from custom_components.adjustable_bed.coordinator import AdjustableBedCoordinator
+from tests.hold_lease_wire import virtual_clock
 
 # -----------------------------------------------------------------------------
 # Test Fixtures
@@ -95,7 +96,7 @@ class TestReverieNightstandCommands:
 
     def test_led_control_values(self):
         """LED control values should be correct."""
-        assert ReverieNightstandCommands.LED_ON == 64
+        assert ReverieNightstandCommands.LED_ON == 0x64
         assert ReverieNightstandCommands.LED_OFF == 0x00
 
     def test_preset_mode_values(self):
@@ -112,11 +113,11 @@ class TestReverieNightstandCommands:
         assert ReverieNightstandCommands.memory_preset(4) == 0x07
 
     def test_store_memory_calculation(self):
-        """Store values use the source's decimal slot-plus-83 conversion."""
-        assert ReverieNightstandCommands.store_memory(1) == 0x54
-        assert ReverieNightstandCommands.store_memory(2) == 0x55
-        assert ReverieNightstandCommands.store_memory(3) == 0x56
-        assert ReverieNightstandCommands.store_memory(4) == 0x57
+        """The app sends the text "84" to "87" read as hex."""
+        assert ReverieNightstandCommands.store_memory(1) == 0x84
+        assert ReverieNightstandCommands.store_memory(2) == 0x85
+        assert ReverieNightstandCommands.store_memory(3) == 0x86
+        assert ReverieNightstandCommands.store_memory(4) == 0x87
 
 
 # -----------------------------------------------------------------------------
@@ -439,13 +440,10 @@ class TestReverieNightstandMovement:
         controller._set_stk_side("2")
         await controller.move_head_stop()
 
-        assert [call.args[0] for call in client.write_gatt_char.call_args_list] == [
-            REVERIE_NIGHTSTAND_LINEAR_HEAD_UUID,
-            REVERIE_NIGHTSTAND_LINEAR_HEAD_UUID,
-        ]
-        assert [call.args[1] for call in client.write_gatt_char.call_args_list] == [
-            b"\x01",
-            b"\x00",
+        assert [call.args for call in client.write_gatt_char.call_args_list] == [
+            (REVERIE_NIGHTSTAND_LINEAR_HEAD_UUID, b"\x01"),
+            (REVERIE_NIGHTSTAND_LINEAR_HEAD_UUID, b"\x00"),
+            (REVERIE_STK_SIDE_NO_DATA_UUID, b"\x02\xff"),
         ]
 
     async def test_stk_side_drift_releases_the_captured_p3_route(
@@ -470,6 +468,7 @@ class TestReverieNightstandMovement:
         assert [(call.args[0], call.args[1]) for call in calls] == [
             (REVERIE_STK_SIDE_NO_DATA_UUID, bytes((2, 0x01))),
             (REVERIE_STK_SIDE_NO_DATA_UUID, bytes((2, 0xFF))),
+            (REVERIE_NIGHTSTAND_LINEAR_HEAD_UUID, b"\x00"),
         ]
 
     @pytest.mark.parametrize("side", ["1", "2", "3"])
@@ -530,7 +529,7 @@ class TestReverieNightstandMovement:
                     (REVERIE_STK_SIDE_NO_DATA_UUID, bytes((int(side), 0xFF))),
                 ]
             assert writes == expected
-            assert controller._active_stk_motion_side is None
+            assert controller._started_sides == ()
             assert controller._stk_selected_side == changed_side
         finally:
             if not hold.done():
@@ -646,7 +645,7 @@ class TestReverieNightstandPresets:
         mock_reverie_nightstand_config_entry,
         mock_coordinator_connected,
     ):
-        """program_memory(1) writes the accepted 0x54 slot byte."""
+        """program_memory(1) writes the 0x84 slot byte."""
         coordinator = AdjustableBedCoordinator(
             hass, mock_reverie_nightstand_config_entry
         )
@@ -658,7 +657,7 @@ class TestReverieNightstandPresets:
         calls = mock_client.write_gatt_char.call_args_list
         first_call = calls[0]
         assert first_call[0][0] == REVERIE_NIGHTSTAND_PRESETS_UUID
-        assert first_call[0][1] == bytes([0x54])
+        assert first_call[0][1] == bytes([0x84])
 
     async def test_program_memory_4_writes_store_value(
         self,
@@ -666,7 +665,7 @@ class TestReverieNightstandPresets:
         mock_reverie_nightstand_config_entry,
         mock_coordinator_connected,
     ):
-        """program_memory(4) writes the accepted 0x57 slot byte."""
+        """program_memory(4) writes the 0x87 slot byte."""
         coordinator = AdjustableBedCoordinator(
             hass, mock_reverie_nightstand_config_entry
         )
@@ -678,7 +677,7 @@ class TestReverieNightstandPresets:
         calls = mock_client.write_gatt_char.call_args_list
         first_call = calls[0]
         assert first_call[0][0] == REVERIE_NIGHTSTAND_PRESETS_UUID
-        assert first_call[0][1] == bytes([0x57])
+        assert first_call[0][1] == bytes([0x87])
 
 
 class TestReverieNightstandLights:
@@ -690,7 +689,7 @@ class TestReverieNightstandLights:
         mock_reverie_nightstand_config_entry,
         mock_coordinator_connected,
     ):
-        """lights_on restores known brightness, or falls back to 64."""
+        """lights_on restores known brightness, or falls back to the app's 100."""
         coordinator = AdjustableBedCoordinator(
             hass, mock_reverie_nightstand_config_entry
         )
@@ -975,3 +974,56 @@ class TestReverieNightstandMultiCharacteristic:
 
         client.write_gatt_char.assert_not_awaited()
         controller._cancel_routine()
+
+
+@pytest.mark.parametrize("before_stop", ["nothing", "reconnect", "failed_stop"])
+async def test_stk_stop_reaches_a_preset_on_a_head_no_longer_selected(
+    hass: HomeAssistant,
+    mock_reverie_nightstand_config_entry_data: dict,
+    mock_coordinator_connected,
+    before_stop: str,
+) -> None:
+    """A hold releases its own head; Stop covers every head still started."""
+    data = {**mock_reverie_nightstand_config_entry_data, CONF_PROTOCOL_VARIANT: "STK"}
+    entry = MockConfigEntry(domain=DOMAIN, data=data, unique_id=data[CONF_ADDRESS])
+    entry.add_to_hass(hass)
+    coordinator = AdjustableBedCoordinator(hass, entry)
+    await coordinator.async_connect()
+    client = coordinator.client
+    client.write_gatt_char.reset_mock()
+
+    def written() -> list[tuple[str, bytes]]:
+        calls = [call.args for call in client.write_gatt_char.call_args_list]
+        client.write_gatt_char.reset_mock()
+        return calls
+
+    with virtual_clock():
+        coordinator.controller._set_stk_side("2")
+        await coordinator.async_execute_controller_command(lambda ctrl: ctrl.preset_flat())
+        coordinator.controller._set_stk_side("1")
+        await coordinator.async_execute_controller_command(
+            lambda ctrl: ctrl.hold_control("back_up", 200)
+        )
+        assert written() == [
+            (REVERIE_STK_SIDE_NO_DATA_UUID, b"\x02\x05"),
+            (REVERIE_NIGHTSTAND_LINEAR_HEAD_UUID, b"\x01"),
+            (REVERIE_NIGHTSTAND_LINEAR_HEAD_UUID, b"\x00"),
+        ]
+        if before_stop == "reconnect":
+            replaced = coordinator.controller
+            coordinator._on_disconnect(client)
+            assert await coordinator.async_connect()
+            assert coordinator.controller is not replaced
+        elif before_stop == "failed_stop":
+            client.write_gatt_char.side_effect = BleakError("not delivered")
+            with pytest.raises(ExceptionGroup):
+                await coordinator.async_stop_command()
+            client.write_gatt_char.side_effect = None
+        written()
+        await coordinator.async_stop_command()
+        assert written() == [
+            (REVERIE_STK_SIDE_NO_DATA_UUID, b"\x02\xff"),
+            (REVERIE_NIGHTSTAND_LINEAR_HEAD_UUID, b"\x00"),
+            (REVERIE_NIGHTSTAND_LINEAR_FOOT_UUID, b"\x00"),
+        ]
+    await coordinator.async_shutdown()

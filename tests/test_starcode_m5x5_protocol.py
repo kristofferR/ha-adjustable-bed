@@ -373,11 +373,11 @@ def test_manufacturer_exact_character_code_selector(raw: bytes, expected: str) -
 
 def test_accepted_clock_vector_keeps_local_components() -> None:
     local = datetime(2026, 9, 30, 13, 14, 15, tzinfo=timezone(timedelta(hours=9)))
-    assert clock_packet(local) == bytes.fromhex("5a 14 07 1a 09 1e 0d 0e 0f 03 a5")
+    assert clock_packet(local) == bytes.fromhex("5a 14 07 4a 09 1e 03 0d 0e 0f a5")
     monday = datetime(2026, 9, 28, 23, 59, 58)
     sunday = datetime(2026, 10, 4, 0, 0, 0)
-    assert clock_packet(monday)[9] == 1
-    assert clock_packet(sunday)[9] == 7
+    assert clock_packet(monday)[6] == 1
+    assert clock_packet(sunday)[6] == 7
 
 
 @pytest.mark.parametrize("profile", ("cb25", "f23", "kneading"))

@@ -185,20 +185,20 @@ def build_cb37_time(now: datetime) -> bytes:
             (local.year - 2000) & 0xFF,
             local.month,
             local.day,
+            local.isoweekday(),
             local.hour,
             local.minute,
             local.second,
-            local.isoweekday(),
             timezone_hours & 0xFF,
         ]
     )
 
 
 def build_wrapped_star_time(now: datetime) -> bytes:
-    """Build the demo device's transparent StarCode time calibration frame."""
+    """Build the demo device's StarCode clock. The app subtracts 2000 from the year twice."""
     local = _as_local_datetime(now)
-    fields = (local.month, local.day, local.hour, local.minute, local.second, local.isoweekday())
-    return wrap_control_box(star.clock(((local.year - 2000) & 0xFF, *fields)))
+    fields = (local.month, local.day, local.isoweekday(), local.hour, local.minute, local.second)
+    return wrap_control_box(star.clock(((local.year - 4000) & 0xFF, *fields)))
 
 
 def build_sleep_query_config() -> bytes:

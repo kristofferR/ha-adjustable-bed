@@ -67,7 +67,7 @@ class Ultramatic:
             1: bytearray.fromhex("01025803020100"),
             2: bytearray.fromhex("0204b001030200"),
         }
-        self.alarms = {1: bytes.fromhex("017f0106300001"), 2: bytes.fromhex("02020322450000")}
+        self.alarms = {1: bytes.fromhex("01ff0106300001"), 2: bytes.fromhex("02020322450000")}
         self.subscribed = self.ready = self.lost_hold = False
         self.held = b""
         self.pending: tuple[bytes, ...] = ()
@@ -126,7 +126,8 @@ class Ultramatic:
         elif len(data) == 9 and data.startswith(b"\x07\x05"):
             # UMS-A001: wake type at byte 3, selector at byte 8. RX starts with side.
             if (
-                (not 1 <= data[2] <= 127 and data[2] != 255)
+                # Bit 7 repeats the chosen days. Without it one day is set, once.
+                (data[2] <= 0x80 and data[2] not in (1, 2, 4, 8, 16, 32, 64))
                 or data[3] not in (1, 2, 3)
                 or data[6]
                 or data[7] > 1

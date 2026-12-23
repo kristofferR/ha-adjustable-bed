@@ -243,7 +243,7 @@ def test_sleep_settings_history_and_fragment_dispatch(sid: str, instant: int) ->
         ),
         (
             "anti_snore:enable",
-            "040b010206",
+            "040b010602",
             off[:30] + "0106000000",
             "meise_motion_anti_snore_level",
             "High",

@@ -35,13 +35,6 @@ _ALARM_ACTIONS: Final = {
 }
 
 
-def anti_snore(position: int, angle: int) -> bytes:
-    """Enable automatic anti-snore. Position precedes angle on this profile."""
-    if position not in (1, 2) or angle not in _ANGLES:
-        raise ValueError("Invalid anti-snore position or level")
-    return bytes((4, 11, 1, position, angle))
-
-
 def newer_sensor(protocol: str | None, firmware: str | None) -> bool | None:
     """Select the privacy bit from exact metadata, without guessing malformed versions."""
     if protocol != "SENSOR_VOICE":

@@ -730,6 +730,7 @@ class JeromeController(RichmatClassicController):
                 hold = ControllerHoldSpec(f"jerome_{key}", release_button_key="jerome_release")
             spec = catalog_button(
                 f"jerome_{key}", action.name, partial(_press, key=key), hold=hold,
+                key_code=self._button(action.node).code(long=action.long_press),
                 requires_confirmation=action.long_press,
             )
             if spec is not None and action.long_press:

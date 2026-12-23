@@ -532,11 +532,11 @@
     "kind": "alarm",
     "inputs": {
       "type_index": 0,
-      "week": 127,
+      "week": 255,
       "hour": 7,
       "minute": 30
     },
-    "expected_bytes": "07 05 7f 01 07 1e 00 01 01"
+    "expected_bytes": "07 05 ff 01 07 1e 00 01 01"
   },
   {
     "id": "alarm_type_1",
@@ -545,11 +545,11 @@
     "kind": "alarm",
     "inputs": {
       "type_index": 1,
-      "week": 127,
+      "week": 255,
       "hour": 7,
       "minute": 30
     },
-    "expected_bytes": "07 05 7f 09 07 1e 00 01 01"
+    "expected_bytes": "07 05 ff 09 07 1e 00 01 01"
   },
   {
     "id": "alarm_type_2",
@@ -558,11 +558,11 @@
     "kind": "alarm",
     "inputs": {
       "type_index": 2,
-      "week": 127,
+      "week": 255,
       "hour": 7,
       "minute": 30
     },
-    "expected_bytes": "07 05 7f 05 07 1e 00 01 01"
+    "expected_bytes": "07 05 ff 05 07 1e 00 01 01"
   },
   {
     "id": "alarm_type_3",
@@ -571,11 +571,11 @@
     "kind": "alarm",
     "inputs": {
       "type_index": 3,
-      "week": 127,
+      "week": 255,
       "hour": 7,
       "minute": 30
     },
-    "expected_bytes": "07 05 7f 06 07 1e 00 01 01"
+    "expected_bytes": "07 05 ff 06 07 1e 00 01 01"
   },
   {
     "id": "alarm_type_4",
@@ -584,11 +584,11 @@
     "kind": "alarm",
     "inputs": {
       "type_index": 4,
-      "week": 127,
+      "week": 255,
       "hour": 7,
       "minute": 30
     },
-    "expected_bytes": "07 05 7f 08 07 1e 00 01 01"
+    "expected_bytes": "07 05 ff 08 07 1e 00 01 01"
   },
   {
     "id": "alarm_close",
@@ -605,14 +605,14 @@
     "kind": "alarm3",
     "inputs": {
       "index": 0,
-      "week": 127,
+      "week": 255,
       "action_code": 5,
       "hour": 8,
       "minute": 15,
       "open": 1,
       "soft": 1
     },
-    "expected_bytes": "07 05 7f 05 08 0f 00 01 00 01"
+    "expected_bytes": "07 05 ff 05 08 0f 00 01 00 01"
   },
   {
     "id": "alarm3_2",

@@ -77,7 +77,7 @@ class Amada:
         elif self.held is not None:
             raise ValueError("Amada request before STOP")
         elif data.startswith(b"\x07\x04"):
-            month, year, day, weekday, hour, minute, second = data[2:]
+            year, month, day, weekday, hour, minute, second = data[2:]
             local = datetime(2000 + year, month, day, hour, minute, second)
             if weekday != local.isoweekday() % 7:
                 raise ValueError("Wrong Amada local weekday")

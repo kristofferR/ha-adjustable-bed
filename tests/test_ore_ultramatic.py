@@ -167,6 +167,17 @@ async def test_p2_native_buttons_and_held_preset(hass, target):
     with virtual_clock():
         await coordinator.async_execute_controller_command(lambda c: c.hold_preset("tv", 201))
     assert _written(client) == ["e6fe160040000000c5"] * 3 + ["e6fe16000000000005"]
+    # The apps' save timer runs 5.2 seconds after such a key goes down, but not for Flat.
+    for preset in ("tv", "flat"):
+        client.write_gatt_char.reset_mock()
+        at: list[float] = []
+        client.write_gatt_char.side_effect = lambda *_a, **_k: at.append(clock.now)  # noqa: B023
+        with virtual_clock() as clock:
+            await coordinator.async_execute_controller_command(
+                lambda c, preset=preset: c.hold_preset(preset, 6000)
+            )
+        # The last write is the release.
+        assert at[-1] - at[0] == pytest.approx(3.6 if preset == "tv" else 6.1, abs=0.11)
     client.write_gatt_char.reset_mock()
     with pytest.raises(ValueError), virtual_clock():
         await ctrl.program_memory(1)

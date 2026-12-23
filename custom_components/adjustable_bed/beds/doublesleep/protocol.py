@@ -276,7 +276,7 @@ def binary_command(
             )
         if index == 49:
             hour, minute, days, preset, massage = values
-            return u8([7, 5, massage, preset, hour, minute, 0, 1, 1, days])
+            return u8([7, 5, days, preset, hour, minute, 0, 1, 1, massage])
         amount, mode = values[:2]
         return u8([2, 11, amount, 3 if mode == 2 else 6 if mode == 3 else 1, 1])
     if index in RELATIVE:

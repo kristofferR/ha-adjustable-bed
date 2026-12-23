@@ -87,7 +87,9 @@ Optional manufacturer is `00002a29-…`.
 
 - Star CB25/F23/kneading enqueue one `5a0b00a5` initialization frame on the
   next 100 ms tick. Legacy CB25/F23/kneading do not unconditionally wake.
-- F23/kneading then send local-clock correction.
+- F23/kneading then send the local clock, `5a 14 07 year month day weekday hour
+  minute second a5`. The weekday is Monday 1 through Sunday 7, and the app takes
+  2000 from the year twice, so 2026 is `4a`.
 - RGB query follows settled manufacturer selection.
 - Every session owns its callbacks; old subscriptions cannot publish into a
   replacement session.

@@ -1,4 +1,4 @@
-"""Local comfort guards run after the acquired peer writer becomes available."""
+"""Local send guards run after the acquired peer writer becomes available."""
 
 import asyncio
 
@@ -7,6 +7,7 @@ import pytest
 from custom_components.adjustable_bed.beds.reverie.comfort import ReverieComfortRequest
 from custom_components.adjustable_bed.beds.reverie.pairlink_protocol import (
     PAIRLINK_BROADCAST_ADDRESS,
+    dashboard_payload,
     decrypt_user_frame,
     encrypt_user_frame,
 )
@@ -17,10 +18,13 @@ from custom_components.adjustable_bed.const import DOMAIN
 from tests.test_reverie_pairlink_production import (
     _PEER_PATH,
     _device_for_address,
+    _peer_path,
     _send_peer_write,
     _send_state_selector,
+    _subscribe_peer,
 )
 from tests.test_reverie_pairlink_sdk_wiring import _local_canonical, _read_available
+from tests.test_reverie_pairlink_transport import _device
 
 VALUES = {
     "head_position": 35,
@@ -158,3 +162,44 @@ async def test_local_comfort_preflight_stays_strict_before_first_send(
         with pytest.raises(PairlinkRuntimeNotReadyError):
             await controller.async_set_comfort(request, prepared_plan=plan)
         assert not _read_available(socket)
+
+
+async def test_stop_waiting_for_the_peer_writer_accepts_a_position_report(
+    hass, monkeypatch, enable_custom_integrations
+):
+    """A second hub's subscription holds the writer while the moving bed reports."""
+    async with _local_canonical(hass, monkeypatch) as (controller, bus, socket, _entry):
+        captured = controller._runtime.prepare_send()
+        _read_available(socket)
+        second = "22:33:44:55:66:77"
+        path = _peer_path("hci3", second)
+        bus.managed_objects[path] = _device(second)
+        lookup = bus.async_get_managed_objects
+        looking_up, finish_lookup = asyncio.Event(), asyncio.Event()
+
+        async def first_lookup_waits():
+            if not looking_up.is_set():
+                looking_up.set()
+                await finish_lookup.wait()
+            return await lookup()
+
+        monkeypatch.setattr(bus, "async_get_managed_objects", first_lookup_waits)
+        subscribing = asyncio.create_task(_subscribe_peer(bus, path))
+        await looking_up.wait()
+        stop = asyncio.create_task(controller._coordinator.async_stop_command())
+        writer = controller._runtime.peripheral_backend._lock
+        async with asyncio.timeout(2):
+            while not writer._waiters:
+                await asyncio.sleep(0)
+            await _send_state_selector(bus, _PEER_PATH, controller._runtime, 1, 20)
+            while controller._state.get("back_position") != 20:
+                await asyncio.sleep(0)
+            finish_lookup.set()
+            (await subscribing).close()
+            await stop
+        assert [
+            decrypt_user_frame(
+                value, event_key=captured.event_key, device_key=captured.device_key
+            )[10:]
+            for value in _read_available(socket)
+        ] == [dashboard_payload(axis, 0) for axis in (3, 6, 9)]
