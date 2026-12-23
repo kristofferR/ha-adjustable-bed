@@ -18,7 +18,11 @@ from unittest.mock import MagicMock
 import pytest
 
 from custom_components.adjustable_bed.beds.richmat.key_names import key_names
-from custom_components.adjustable_bed.button import _combined_motor_buttons_for
+from custom_components.adjustable_bed.button import (
+    BUTTON_DESCRIPTIONS,
+    _combined_motor_buttons_for,
+    _shown_description,
+)
 from custom_components.adjustable_bed.position_estimate import shown_motor
 from custom_components.adjustable_bed.position_estimate_entities import (
     EstimatedPositionNumber,
@@ -154,12 +158,11 @@ def test_no_cover_or_button_contradicts_the_picture(name: str) -> None:
                     text in label or text == f"{label}, one touch" for text in wanted
                 ), (name, remote, domain, shown, way, f"{code:02X}", wanted)
                 checked += 1
-        # One control, one name, each side of a bed for itself.
-        sides = drive.controller.supports_single_address_pairing
-        names = Counter((domain, shown) for domain, _key, shown in rows)
+        # One control, one name. A drive lists each side of a split bed again.
+        names = Counter((domain, shown) for domain, _key, shown in dict.fromkeys(rows))
         if (name, remote) == ("dorsal", "ONRM"):
             names["button", "Flat"] -= 1  # Its position 1 sends the flat code, and is Flat too.
-        assert sides or max(names.values()) == 1, (name, remote, names.most_common(3))
+        assert max(names.values()) == 1, (name, remote, names.most_common(3))
     assert checked
 
 
@@ -302,6 +305,32 @@ def test_a_cover_and_what_hangs_on_it_name_the_part_that_moves(
         f"pair_abc123_{key}_{way}_both": f"{name} {way}"
         for key, (name, _icon) in covers.items() for way in ("up", "down")
     }
+
+
+def test_two_different_remotes_share_a_name_only_when_they_agree() -> None:
+    def names_of(*remotes: str) -> list[str | None]:
+        names = [key_names(remote, words=True) for remote in remotes]
+        return [
+            _shown_description(next(d for d in BUTTON_DESCRIPTIONS if d.key == key), names).translation_key
+            for key in ("preset_tv", "preset_lounge")
+        ]
+
+    # The TV key recalls position 1 on O6RM and OMRM and position 3 on ONRM.
+    assert names_of("O6RM", "ONRM") == ["preset_tv", "preset_lounge"]
+    assert names_of("OMRM", "ONRM") == ["preset_tv", "catalog_preset"]
+    assert names_of("ONRM", "THRM") == ["catalog_preset", "catalog_preset"]
+
+
+def test_a_slot_name_from_the_catalog_does_not_hide_the_key() -> None:
+    drive = asyncio.run(entity_sends(
+        APPS["bedtech_classic"].setup("WPRM", 0), only=lambda domain, _entity: domain == "button",
+    ))
+    memory = [
+        entity for _domain, entity in drive.entities
+        if getattr(getattr(entity, "entity_description", None), "memory_slot", None) == 2
+    ]
+    assert len(memory) == 2
+    assert [getattr(entity, "_attr_name", None) for entity in memory] == [None, None]
 
 
 def test_the_estimated_position_of_a_right_head_is_not_the_feet() -> None:

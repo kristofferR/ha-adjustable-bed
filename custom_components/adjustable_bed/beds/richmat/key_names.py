@@ -16,6 +16,7 @@ from functools import cache
 from typing import Any, Final, NamedTuple
 
 from ...card import CARD_CLIMATE, CardPlacement, CardRole, motor_card
+from ...profiles.richmat import RICHMAT_CODES, RICHMAT_MEMORY
 from ...profiles.richmat_drawn_names import CODE_NAMES, corrected_names
 from ..catalog_buttons import CLIMATE_KEY, EXTRA_KEY, Kind, classify
 from ..entity_specs import ControllerButtonSpec, MotorControlSpec
@@ -47,10 +48,11 @@ _CODES: Final[Mapping[str, int]] = {
 }
 # The code a shared preset button sends, unless its controller names another.
 _PRESETS: Final[Mapping[str, int]] = {
-    "preset_flat": 0x31, "preset_zero_g": 0x45, "preset_anti_snore": 0x46, "preset_tv": 0x58,
-    "preset_lounge": 0x59, "preset_memory_1": 0x2E, "preset_memory_2": 0x2F,
-    "preset_memory_3": 0x30, "program_memory_1": 0x2B, "program_memory_2": 0x2C,
-    "program_memory_3": 0x2D,
+    "preset_flat": RICHMAT_CODES["flat"], "preset_zero_g": RICHMAT_CODES["zero_g"],
+    "preset_anti_snore": RICHMAT_CODES["anti_snore"], "preset_tv": RICHMAT_CODES["tv"],
+    "preset_lounge": RICHMAT_CODES["lounge"],
+    **{f"preset_memory_{slot}": recall for slot, (recall, _save) in enumerate(RICHMAT_MEMORY, 1)},
+    **{f"program_memory_{slot}": save for slot, (_recall, save) in enumerate(RICHMAT_MEMORY, 1)},
 }
 # The timer codes by the minutes most apps give them.
 _TIMERS: Final[Mapping[int, int]] = {10: 0x5F, 20: 0x63, 30: 0x61}
@@ -68,7 +70,8 @@ _EXTRAS: Final = frozenset({
 })
 # One motor. A sofa key that moves two parts in opposite directions stays a tile of its own.
 _MOTOR: Final = re.compile(r"(?P<part>(?!.* and ).+) (?P<way>up|down)(?P<second> 2)?")
-# The cover of each part. "Lumbar" is left out: a motor is called that only beside "Motor 3".
+# The cover of each part. "Lumbar" is left out: the dashboard card moves a cover it finds in a row
+# of that name as the motor "lumbar", and "Motor 3" is not wrong.
 _COVERS: Final[Mapping[str, str]] = {
     "Head": "head", "Head 2": "lp_control_second_head", "Left head": "left_head",
     "Right head": "right_head", "Foot": "feet", "Left foot": "left_feet",
@@ -197,8 +200,8 @@ class KeyNames:
         named = self.fans and "fan" in label.lower().split()
         look = _fan(label) if named else self._shown(code)
         # A shared preset shows its usual name, whatever the app's label says.
-        usual = _PRESETS.get(spec.translation_key or "")
-        name = spec.name if usual is None else CODE_NAMES[usual]
+        usual = CODE_NAMES.get(_PRESETS.get(spec.translation_key or "", -1))
+        name = usual or spec.name
         if look is None or not self.fans and (
             # It says so already, for one side of the bed.
             (said := _SIDE.sub("", name).strip().lower()) == (drawn := look.name.lower())

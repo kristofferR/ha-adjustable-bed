@@ -267,7 +267,7 @@ def test_a_pair_shows_a_fan_when_both_remotes_run_it(right: str, names: tuple[st
         assert (_shown_description(description, remotes).placeholders or {}).get("action") == name
         spec = catalog_button("node", "Massage off" if key.endswith("off") else "Massage head up", AsyncMock())
         assert spec is not None and spec.translation_key == key
-        shown = _shown_spec(spec, remotes)
+        shown = _shown_spec((spec, names) for names in remotes)
         assert (shown.translation_placeholders or {}).get("action") == name
 
 

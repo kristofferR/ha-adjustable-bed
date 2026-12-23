@@ -129,22 +129,34 @@ def _key_names(runtimes: Iterable[EntityRuntime]) -> list[KeyNames | None]:
     ]
 
 
-def _shown_spec(
-    spec: ControllerButtonSpec, remotes: Iterable[KeyNames | None]
-) -> ControllerButtonSpec:
-    """The button as the first of these remotes draws it, if all of them draw another key."""
-    shown = [names.button(spec) if names is not None else spec for names in remotes]
-    return spec if any(item is spec for item in shown) else shown[0]
+def _shown_spec(buttons: Iterable[tuple[ControllerButtonSpec, KeyNames | None]]) -> ControllerButtonSpec:
+    """One button of one or more remotes, named after its key if they agree on another name.
+
+    Fans can differ in name, but a fan is never shown as a massage.
+    """
+    pairs = tuple(buttons)
+    shown = [names.button(spec) if names is not None else spec for spec, names in pairs]
+    first = shown[0]
+    if any(item is spec for item, (spec, _names) in zip(shown, pairs, strict=True)):
+        return pairs[0][0]
+    same = all(
+        (item.translation_key, item.translation_placeholders)
+        == (first.translation_key, first.translation_placeholders)
+        for item in shown
+    )
+    return first if same or all(names is not None and names.fans for _spec, names in pairs) else pairs[0][0]
 
 
 def _shown_description(
-    description: AdjustableBedButtonEntityDescription, remotes: Iterable[KeyNames | None]
+    description: AdjustableBedButtonEntityDescription, remotes: Sequence[KeyNames | None]
 ) -> AdjustableBedButtonEntityDescription:
     """The same for a shared button."""
     shown = [
         names.shared_button(description.key) if names is not None else None for names in remotes
     ]
     if None in shown or (look := shown[0]) is None:
+        return description
+    if any(other != look for other in shown) and not all(names and names.fans for names in remotes):
         return description
     return replace(
         description,
@@ -1019,7 +1031,7 @@ def _button_entities_for(hass: HomeAssistant, coordinator: EntityRuntime) -> lis
         )
         entities.extend(AdjustableBedProductButton(coordinator, spec) for spec in specs)
         entities.extend(
-            ControllerActionButton(coordinator, _shown_spec(spec, remotes))
+            ControllerActionButton(coordinator, _shown_spec([(spec, remotes[0])]))
             for spec in controller.controller_button_specs
             if not isinstance(spec, ProductButtonSpec) and not spec.combined_only
         )
@@ -1132,9 +1144,10 @@ def _combined_controller_buttons_for(
         specs = controller.controller_button_specs
     remotes = _key_names(children)
     for spec in specs:
-        if not spec.combine_sides or not all(
-            _child_combined_spec(child, spec) for child in children
-        ):
+        if not spec.combine_sides:
+            continue
+        matches = [match for child in children if (match := _child_combined_spec(child, spec))]
+        if len(matches) != len(children):
             continue
 
         async def press(ctrl: BedController, common: ControllerButtonSpec = spec) -> None:
@@ -1143,7 +1156,7 @@ def _combined_controller_buttons_for(
                 raise invalid("not_supported_by_bed", feature=common.name)
             await (current.confirmed_press_fn or current.press_fn)(ctrl)
 
-        shown = _shown_spec(spec, remotes)
+        shown = _shown_spec(zip(matches, remotes, strict=True))
         yield PairedBedCombinedButton(
             coordinator,
             AdjustableBedButtonEntityDescription(
@@ -1378,7 +1391,8 @@ def _discovered_memory_slot_name(
     """Return the bed-reported name for a memory button, if there is one."""
     slot = description.memory_slot
     controller = coordinator.controller or coordinator.capability_controller
-    if slot is None or controller is None:
+    # A button that shows its key's own name has a card placement of its own.
+    if slot is None or controller is None or description.card is not None:
         return None
 
     names = controller.memory_slot_names

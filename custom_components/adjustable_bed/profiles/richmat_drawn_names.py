@@ -487,10 +487,10 @@ CORRECTED: Final = (
 
 # Those of them that an app with words of its own keeps as it is. SleepMor and Longlife, the two
 # such apps that lay each remote out by itself, agree with the pictures on the other keys. On
-# these they say something else, or the usual name already says what the picture shows.
+# these they say something else or nothing, or the usual name already says what the picture shows.
 PICTURES_ONLY: Final = (
     "A6RM.6.45 ABRM.2.2E AERM.13.91 ALRM.13.91 CERM.1.2E CERM.15.31 D0RM.17.5F D0RM.18.63 "
-    "D0RM.19.61 F8RM.5.31 LMRM.2.47 LNRM.1.24 LNRM.3.25 LNRM.4.26 LNRM.6.27 O6RM.2.59 O6RM.3.45 "
+    "D0RM.19.61 F8RM.5.31 GVRM.4.31 GVRM.8.32 LMRM.2.47 LNRM.1.24 LNRM.3.25 LNRM.4.26 LNRM.6.27 O6RM.2.59 O6RM.3.45 "
     "OARM.10.2E OARM.12.31 U0RM.12.30 UYRM.6.3B VPRM.18.5E VURM.14.4C VURM.16.4E VVRM.11.4C "
     "VVRM.13.4E VWRM.11.4C VWRM.13.4E VYRM.11.3B W7RM.7.31 WPRM.9.58 WYRM.1.58 WYRM.5.21 "
     "XFRM.6.3D XGRM.9.3D XLRM.5.3D XWRM.2.29 XWRM.5.2A YIRM.11.3D YORM.11.3D ZDRM.1.2E ZVRM.10.5E"

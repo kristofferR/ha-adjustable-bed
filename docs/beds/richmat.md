@@ -638,13 +638,13 @@ its **20 min** for the second key that prints 30.
 | Foot up | `3F` | DARM, WXRM, Z6RM, ZRRM, ZSRM | - |
 | Head and lumbar | `6B` | U3RM | - |
 | Head down | `25` | B8RM, C6RM, EZRM, M9RM, ZRRM | - |
-| Head down | `32` | GVRM | - |
+| Head down | `32` | - | GVRM |
 | Head down 2 | `27` | EZRM, ZRRM | - |
 | Head down 2 | `40` | C6RM | - |
 | Head down, one touch | `22` | OWRM | - |
 | Head massage intensity up | `4E` | - | VURM, VVRM, VWRM |
 | Head up | `24` | C6RM, EZRM, ZRRM | - |
-| Head up | `31` | GVRM | - |
+| Head up | `31` | - | GVRM |
 | Head up 2 | `26` | EZRM, ZRRM | - |
 | Head up 2 | `3F` | C6RM | - |
 | Headrest down | `25` | - | LNRM |
