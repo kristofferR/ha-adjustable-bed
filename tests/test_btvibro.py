@@ -486,7 +486,7 @@ async def test_a_move_is_one_line_and_always_ends_with_stop(link, control, end):
 
 
 @pytest.mark.parametrize("failure", ["link", "write"])
-async def test_a_bed_that_lost_the_link_is_stopped_on_a_new_one(hass, link, failure):
+async def test_a_bed_that_lost_the_link_is_stopped_on_a_new_one(link, failure):
     coordinator = await link()
     old = coordinator.client
     old.write_gatt_char.reset_mock()
@@ -517,7 +517,10 @@ async def test_a_bed_that_lost_the_link_is_stopped_on_a_new_one(hass, link, fail
             old.is_connected = False
         with pytest.raises(HomeAssistantError):
             await task
-        await hass.async_block_till_done()
+        for _ in range(100):
+            if len(_sent(new)) == 2:
+                break
+            await asyncio.sleep(0.01)
     assert _sent(new) == [wire.clock(dt_util.now()), line(frozen.STOP)]
 
 
