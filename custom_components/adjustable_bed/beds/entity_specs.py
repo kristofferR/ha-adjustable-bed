@@ -193,6 +193,8 @@ class ControllerMediaPlayerSpec:
     power_key: StateKey[bool | None] | None = field(default=None, kw_only=True)
     # Reported playing (True) or paused (False).
     playing_key: StateKey[bool | None] | None = field(default=None, kw_only=True)
+    # Reported name of the current track.
+    title_key: StateKey[str | None] | None = field(default=None, kw_only=True)
     # Reported volume in the bed's own steps, ``volume_min`` to ``volume_max``.
     volume_key: StateKey[int | None] | None = field(default=None, kw_only=True)
     volume_min: int = field(default=0, kw_only=True)

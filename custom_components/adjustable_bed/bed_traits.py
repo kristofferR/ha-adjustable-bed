@@ -45,6 +45,7 @@ from .const import (
     BED_TYPE_BEYOSA,
     BED_TYPE_BF,
     BED_TYPE_BOBPOWERBASE,
+    BED_TYPE_BTVIBRO,
     BED_TYPE_CALMA,
     BED_TYPE_CARESSE_LIMOSS,
     BED_TYPE_CASPER_BASE,
@@ -299,6 +300,7 @@ from .const import (
 )
 from .profiles import heka, relax_remote, richmat_remote_apps, zleep
 from .profiles.ai_bed import ADAPTIVE_MODELS
+from .profiles.btvibro import MATTRESSES as BTVIBRO_MATTRESSES
 from .profiles.homelink import MAX_ANGLES as HOMELINK_MAX_ANGLES
 from .profiles.stareep import MI_MOTOR_MODELS
 from .profiles.taly import PROFILES as TALY_PROFILES
@@ -563,6 +565,18 @@ _BED_TRAITS: Final[dict[str, BedTraits]] = {
         cancellation_only_stop=True, single_command_target=True, single_address_native_both=False,
         connection_timeout=10,
     ),
+    # A firmness change reports its progress for minutes, on the link that started it.
+    "ibedflex": replace(
+        _NO_ANGLES_SCOPED, owns_device_info_reads=True, allow_position_estimates=False,
+        cancellation_only_stop=True, single_command_target=True, single_address_native_both=False,
+        connection_timeout=10, persistent_connection=True,
+    ),
+    # Losing the link does not stop the pump, so it is held to keep STOP at hand.
+    "airwavy": replace(
+        _NO_ANGLES_SCOPED, owns_device_info_reads=True, allow_position_estimates=False,
+        single_command_target=True, single_address_native_both=False,
+        connection_timeout=10, persistent_connection=True,
+    ),
     "cnzxa": BedTraits(
         position_feedback=True, connection_scoped_state=True, owns_device_info_reads=True,
         allow_position_estimates=False, single_address_native_both=False, single_command_target=True,
@@ -634,6 +648,11 @@ _BED_TRAITS: Final[dict[str, BedTraits]] = {
     BED_TYPE_VIBRA_SONIC: replace(
         _NO_ANGLES_SCOPED, owns_device_info_reads=True, cancellation_only_stop=True,
         single_address_native_both=False, allow_position_estimates=False, connection_timeout=5,
+    ),
+    # The apps send absolute settings and hear nothing back, so each command can reconnect.
+    BED_TYPE_BTVIBRO: replace(
+        _NO_ANGLES, owns_device_info_reads=True, allow_position_estimates=False,
+        single_address_native_both=False,
     ),
     BED_TYPE_HEKA: replace(
         _NO_ANGLES_SCOPED, owns_device_info_reads=True, single_address_native_both=False,
@@ -1264,6 +1283,8 @@ _KINDS: Final[dict[str, DeviceKind]] = {
     BED_TYPE_SLEEP_AZ: DeviceKind.MATTRESS,
     **dict.fromkeys(GLAMOUR_BED_TYPES, DeviceKind.MATTRESS),
     "aireloom_adapt": DeviceKind.MATTRESS,
+    "ibedflex": DeviceKind.MATTRESS,
+    "airwavy": DeviceKind.MATTRESS,
     "auto_pilot_2": DeviceKind.MATTRESS,
     "bryte": DeviceKind.MATTRESS,
     "intex": DeviceKind.MATTRESS,
@@ -1338,6 +1359,7 @@ _VARIANT_KINDS: Final[dict[tuple[str, str], DeviceKind]] = {
         for bed_type in ("ai_bed", BED_TYPE_MPE_V2)
         for model in ADAPTIVE_MODELS
     },
+    **{(BED_TYPE_BTVIBRO, app): DeviceKind.MATTRESS for app in BTVIBRO_MATTRESSES},
     (BED_TYPE_LUNA, "meimeng"): DeviceKind.MATTRESS,
     (BED_TYPE_LUNA, "sino_mattress"): DeviceKind.MATTRESS,
     # The air units, as opposed to the bases the same apps control.
@@ -1390,6 +1412,9 @@ def _route_traits(resolved: str, protocol_variant: str | None) -> BedTraits:
     if resolved == BED_TYPE_HEKA and protocol_variant in heka.BASES:
         return replace(traits, no_angle_feedback=False, position_feedback=True, angle_sensors=True,
                        cancellation_only_stop=False)
+    if resolved == BED_TYPE_BTVIBRO and protocol_variant in BTVIBRO_MATTRESSES:
+        # Nothing moves, and no setting replaces another.
+        return replace(traits, cancellation_only_stop=True, queue_conflicting_commands=True)
     if resolved == BED_TYPE_ZLEEP and protocol_variant == "k1":
         return replace(traits, no_angle_feedback=False, position_feedback=True,
                        percentage_positions=True, cancellation_only_stop=False)
@@ -1559,7 +1584,7 @@ MASSAGE_SETTING_UNUSED_BED_TYPES: Final = frozenset(
      "hjbed", "hush_base", "hush_remote", "hush_sleep_mm", "hush_sleep_sxb", "jalon",
      "leggett_lp_legacy", BED_TYPE_ADAPTIQ, "logicdata_air_pump", "lotus_slimflex", "luuna", "malouf_app", "mlily", BED_TYPE_MLILY_CLASSIC,
      BED_TYPE_COSYWORLD, "motion_bed", "motomotion", "motosleep", "octo", "okin_motionbed", "okin_rf_eco_bt",
-     "air_pedic", "kingsdown",
+     "air_pedic", "kingsdown", BED_TYPE_BTVIBRO,
      "sven", "sinca_comfort", "omazz_adjusto_iii", "personal_comfort", "instant_comfort", "roewa", "avek", "bryte", "active_sleep", "paramount", "qplus_app", "remacro", "resident", "reverie",
      BED_TYPE_REVERIE_REMOTE, BED_TYPE_SERTA_MOTION_SIGNATURE, "reverie_nightstand", "richmat_americanstar", "myside", "richmat_app", "richmat_app_sleep",
      "richmat_best_mattress", "richmat_blvd_home", "richmat_classic_apps",

@@ -57,6 +57,7 @@ from .const import (
     BED_TYPE_BEYOSA,
     BED_TYPE_BF,
     BED_TYPE_BOBPOWERBASE,
+    BED_TYPE_BTVIBRO,
     BED_TYPE_CALMA,
     BED_TYPE_CARESSE_LIMOSS,
     BED_TYPE_CASPER_BASE,
@@ -431,6 +432,7 @@ class _BuilderSpec:
 # plus fixed kwargs".
 _SIMPLE_CONTROLLERS: Final[dict[str, _ControllerSpec]] = {
     "bryte": _ControllerSpec("bryte.controller", "BryteController"),
+    "airwavy": _ControllerSpec("airwavy", "AirWavyController"),
     "fangchuibo": _ControllerSpec("fangchuibo", "FangchuiboController"),
     BED_TYPE_HOMELINK: _ControllerSpec("homelink.controller", "HomeLinkController"),
     "myisense_pump": _ControllerSpec("myisense.pump", "Pump"),
@@ -647,6 +649,7 @@ _BUILDERS: Final[dict[str, _BuilderSpec]] = {
     "king_care": _BuilderSpec("king_care.controller"),
     "auto_pilot_2": _BuilderSpec("auto_pilot_2.controller"),
     "aireloom_adapt": _BuilderSpec("aireloom_adapt.controller"),
+    "ibedflex": _BuilderSpec("ibedflex.controller"),
     "cnzxa": _BuilderSpec("cnzxa.controller"),
     "intex": _BuilderSpec("intex"),
     "saatva_solaire": _BuilderSpec("saatva_solaire"),
@@ -657,6 +660,7 @@ _BUILDERS: Final[dict[str, _BuilderSpec]] = {
     BED_TYPE_ZINUS: _BuilderSpec("zinus"),
     BED_TYPE_BEYOND_SLEEP: _BuilderSpec("beyond_sleep"),
     BED_TYPE_VIBRA_SONIC: _BuilderSpec("beyond_sleep"),
+    BED_TYPE_BTVIBRO: _BuilderSpec("btvibro.controller"),
     BED_TYPE_COMFORT_ENHANCEMENT3: _BuilderSpec("comfort_enhancement3.controller"),
     BED_TYPE_ORMATEK_SMARTBED: _BuilderSpec("ormatek_smartbed.controller"),
     BED_TYPE_AMADA: _BuilderSpec("amada.controller"),

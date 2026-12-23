@@ -20,6 +20,7 @@ Devices & services > Adjustable Bed** and choose **Reconfigure**.
 | AI Bed | [AI Bed](beds/ai_bed.md) |
 | Air-Pedic Adjustable Air Bed | [Air-Pedic](beds/air-pedic.md) |
 | Aireloom | [Adapt / React pressure mattress](beds/aireloom-adapt.md), [Aireloom Remote adjustable base](beds/okin-nframe.md#aireloom-remote) |
+| AirWavy | [AirWavy](beds/airwavy.md) |
 | Alya | [Alya Smart Furnishing](beds/alya.md), [Alya Smart Bed (Affairs)](beds/langjue.md#alya-smart-bed) |
 | Amada | [SmartBed app](beds/smartbed.md), [Amada Smart](beds/okin-nframe.md#amada-smart) |
 | America's Sleep Specialists | [Reverie](beds/reverie.md#serta-motion-signature) |
@@ -33,6 +34,7 @@ Devices & services > Adjustable Bed** and choose **Reconfigure**.
 | Axis / Corsicana Mancini | [Axis Adjustable Base](beds/keeson.md#axis-adjustable-base) (Rio 5.0 and Rio 6.0) |
 | AxisDrive | [AxisDrive Bed Control](beds/richmat.md#axisdrive-bed-control) |
 | Banville | [BANVILLE SMART CONTROL](beds/banville.md) |
+| Beaumont | [Beaumont BTvibro](beds/btvibro.md#massage-mattress-apps) |
 | Beautyrest | [Keeson](beds/keeson.md) |
 | Bed Tech | [Bed Tech, older app](beds/richmat.md#bed-tech) |
 | Bedgear | [Bedgear](beds/motomotion.md#bedgear) |
@@ -83,6 +85,7 @@ Devices & services > Adjustable Bed** and choose **Reconfigure**.
 | Fangchuibo (纺锤波) | [Fangchuibo](beds/fangchuibo.md) |
 | Fisiosonno | [Fisiosonno](beds/ativita.md#fisiosonno) |
 | FitBed | [FitBed](beds/fitbed.md) |
+| Flex | [iBedFLEX](beds/aireloom-adapt.md#ibedflex) |
 | Flexispot | [Flexispot](beds/flexispot.md) |
 | Floyd | [Kaidi](beds/kaidi.md) |
 | GERBRSI | [GERBRSI](beds/cheerssleep.md#gerbrsi-and-sofaland) |
@@ -114,7 +117,8 @@ Devices & services > Adjustable Bed** and choose **Reconfigure**.
 | Jiecang | [Jiecang](beds/jiecang.md) |
 | JobsAI | [JobsAI](beds/okin-nframe.md#jobsai) |
 | Jordan's | [Jordan's](beds/okin-nframe.md#jordans-serenity) |
-| Kenko Light | [Kenko Light](beds/ativita.md#kenko-light) |
+| Keiko | [Keiko BTvibro](beds/btvibro.md#massage-mattress-apps) |
+| Kenko Light | [Kenko Light](beds/ativita.md#kenko-light), [KenkoLight BTvibro](beds/btvibro.md#massage-mattress-apps) |
 | Kenko Patto Relax | [Kenko Patto Relax](beds/ativita.md#kenko-patto-relax) |
 | King Koil | [Keeson](beds/keeson.md), [King Koil (SUTA)](beds/suta.md#king-koil-suta), [King Care](beds/king-care.md), [KingKoil Smartlife](beds/smartlife.md) |
 | Kingsdown | [Kingsdown SleepSmart](beds/air-pedic.md#kingsdown-sleepsmart) (mattress pump, Reverie and ZedBed bases) |
@@ -142,6 +146,7 @@ Devices & services > Adjustable Bed** and choose **Reconfigure**.
 | Mattress Firm 900-O | [Okin CST](beds/okin-nframe.md#okin-cst) |
 | meise.motion | [meise.motion](beds/mline.md#meisemotion) |
 | Member's Mark | [Keeson](beds/keeson.md) |
+| Mills | [mills power](beds/btvibro.md#massage-mattress-apps) |
 | MLILY | [MLILY 1.0.3](beds/richmat.md#mlily-103), [MLILY 3.1.1](beds/richmat.md#mlily-311), [MLILY Control](beds/richmat.md#mlily-control), [MLILY Remote](beds/richmat.md#mlily-remote), [MLILY Supreme](beds/richmat.md#mlily-supreme), [Richmat](beds/richmat.md) |
 | MLS | [MLS Sleep](beds/glamour.md#mls-sleep) |
 | Morpheus | [Morpheus Bed](beds/okin-nframe.md#morpheus-bed) |
@@ -163,10 +168,13 @@ Devices & services > Adjustable Bed** and choose **Reconfigure**.
 | Okimiki | [Okimiki](beds/richmat.md#okimiki) |
 | OKIN | [M Line](beds/mline.md), [OKIN Smart Sleep](beds/smart-sleep.md), [Snore Monitor](beds/onlysnore.md), [BERUN](beds/berun.md) |
 | OKIN FFE 13/15 series | [Keeson](beds/keeson.md) |
+| Olpe | [Olpe BTvibro](beds/btvibro.md#massage-mattress-apps) |
 | Ormatek | [Sleep Smarter](beds/sleep-smarter.md), [OrmatekSmartBed](beds/okin-nframe.md#ormateksmartbed), [OrmatekTechnoSmart](beds/keeson.md#ormatek-technosmart) |
 | Ortho-Well | [Ortho-Well](beds/orthowell.md#ortho-well), [OrthoWell Smart](beds/orthowell.md#orthowell-smart) |
 | Paramount | [Active Sleep](beds/active-sleep.md), [Paramount](beds/paramount.md) |
+| Perfect Spine | [Perfect Spine BTvibro](beds/btvibro.md#massage-mattress-apps) |
 | Personal Comfort | [Personal Comfort](beds/personal-comfort.md) |
+| Photon | [Photon BTvibro](beds/btvibro.md#massage-mattress-apps) |
 | Plenosono | [Plenosono](beds/ativita.md#plenosono) |
 | PMT | [PMT](beds/octo-star2.md#pmt) |
 | Power Bob | [MotoSleep / Power Bob](beds/motomotion.md#motosleep-and-power-bob-family), [Okin CST](beds/okin-nframe.md#okin-cst), [Power Bob Base](beds/richmat.md#power-bob-base), [Power Bob Plus](beds/lowrider.md#power-bob-plus), [Power Bob Ultra](beds/okin-5a.md#power-bob-ultra) |
@@ -213,6 +221,7 @@ Devices & services > Adjustable Bed** and choose **Reconfigure**.
 | Smart Comfort | [Smart Comfort seats](beds/smart-comfort.md) |
 | Smart Zone Bed | [Smart Zone Bed](beds/smart-zone-bed.md) (2ZONE, iZONE, 6ZONE), [Smart Air Bed](beds/smart-zone-bed.md#smart-air-bed) (single and dual pumps) |
 | Smartbed | [SmartBed app](beds/smartbed.md) |
+| Sol | [Sol BTvibro](beds/btvibro.md#massage-mattress-apps) |
 | Solace | [Solace](beds/ff_frame.md) |
 | Sono Quality | [Sono Quality](beds/ativita.md#sono-quality) |
 | Spirit | [Spirit Adaptix and Swiss Sense](beds/octo-star2.md#spirit-adaptix-and-swiss-sense) |
@@ -237,6 +246,7 @@ Devices & services > Adjustable Bed** and choose **Reconfigure**.
 | Tempur-Pedic | [Linak](beds/linak.md) |
 | Teralife | [Teralife](beds/teralife.md) |
 | The Brick | [Remacro](beds/remacro.md) |
+| Therapy | [Therapy BTvibro](beds/btvibro.md#therapy-btvibro) |
 | Thomas Cole | [Thomas Cole Sleep](beds/richmat.md#thomas-cole-sleep) |
 | TiMOTION | [TiMOTION AHF](beds/timotion-ahf.md) |
 | TL | [Solace](beds/ff_frame.md) |
@@ -247,6 +257,7 @@ Devices & services > Adjustable Bed** and choose **Reconfigure**.
 | Vibra Sonic | [Beyond Sleep](beds/beyond-sleep.md#beyond-sleep-app), [vibrasonic](beds/beyond-sleep.md#vibrasonic-app) |
 | Vibradorm | [Vibradorm](beds/vibradorm.md) |
 | Vida Mais | [Vida Mais](beds/ativita.md#vida-mais) |
+| Vida&Saúde | [Vida&Saúde BTvibro](beds/btvibro.md#massage-mattress-apps) |
 | Vispring | [Vispring Remote](beds/okin-nframe.md#vispring-remote) |
 | Vitapur | [Vitapur RisePro](beds/jiecang.md#vitapur-risepro) |
 | Werkmeister | [Vibradorm](beds/vibradorm.md) |

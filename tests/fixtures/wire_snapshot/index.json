@@ -304,6 +304,9 @@
       "aireloom_adapt:F4",
       "aireloom_adapt:single"
     ],
+    "airwavy": [
+      "airwavy"
+    ],
     "alya": [
       "alya",
       "alya:bluetooth_2",
@@ -610,6 +613,20 @@
     "bryte": [
       "bryte",
       "bryte:v3"
+    ],
+    "btvibro": [
+      "btvibro",
+      "btvibro:beaumont",
+      "btvibro:keiko",
+      "btvibro:kenko",
+      "btvibro:mills",
+      "btvibro:mills:other_first",
+      "btvibro:olpe",
+      "btvibro:perfect_spine",
+      "btvibro:photon",
+      "btvibro:sol",
+      "btvibro:sol:other_first",
+      "btvibro:vida_saude"
     ],
     "calma": [
       "calma",
@@ -1315,6 +1332,17 @@
       "hush_sleep_sxb",
       "hush_sleep_sxb:props_write",
       "hush_sleep_sxb:props_wwr"
+    ],
+    "ibedflex": [
+      "ibedflex",
+      "ibedflex:4_tubes",
+      "ibedflex:4_tubes_one_sleeper",
+      "ibedflex:left",
+      "ibedflex:one_sleeper",
+      "ibedflex:own_code",
+      "ibedflex:right",
+      "ibedflex:single",
+      "ibedflex:wifi"
     ],
     "ictrl_x1": [
       "ictrl_x1",

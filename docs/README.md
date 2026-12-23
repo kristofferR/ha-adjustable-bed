@@ -37,7 +37,8 @@ app. Every guide follows the [bed guide format](BED_GUIDE_FORMAT.md).
 | [AHB MyBed](beds/ahb-mybed.md) | [Adjustable base](beds/keeson.md#ahb-mybed-base) and mattress pump with a firmness per side | |
 | [AI Bed and MPE Smart Bedding](beds/ai_bed.md) | Numbered AI Bed and MPE Smart Bedding models, Limos, HJ001, QRRM and the H122, M62BS and M61S adaptive mattresses | Shared |
 | [Air-Pedic and Kingsdown SleepSmart](beds/air-pedic.md) | ANM and RAS mattresses, Reverie, RPLC and REV bases, SleepSmart pump and ZedBed bases | Shared |
-| [Aireloom Adapt / React](beds/aireloom-adapt.md) | Pressure mattresses with chamber controls and sleep recording | |
+| [Aireloom Adapt / React and iBedFLEX](beds/aireloom-adapt.md) | Pressure mattresses with chamber controls and sleep recording | Shared |
+| [AirWavy](beds/airwavy.md) | Air mattress with pressure, vibration and a speaker | |
 | [Alya Smart Furnishing](beds/alya.md) | Alya app BLE types and twelve explicit layouts | |
 | [AMINACH Basic and Platinum](beds/aminach.md) | Basic and Platinum apps with one, two or three motors | Shared |
 | [Ativitá family](beds/ativita.md) | Ativitá, Sono Quality, Kenko Light, NipponBrasil, Probel Controle, Kenko Patto Relax, Fisiosonno, Bell’Arte, Takeda Colchões, RelaxMag Infinity, Vida Mais, Haiflex, Sleep AZ, Damie, Trinomio, Plenosono, 7Connect, Ativitá Lite | Shared |
@@ -49,6 +50,7 @@ app. Every guide follows the [bed guide format](BED_GUIDE_FORMAT.md).
 | [BERUN](beds/berun.md) | BERUN versions 6–9 | Shared |
 | [Beyond Sleep](beds/beyond-sleep.md) | Beyond Sleep adjustable base and Vibra Sonic mattress, [vibrasonic](beds/beyond-sleep.md#vibrasonic-app) audio and vibration | Shared |
 | [Bryte Balance](beds/bryte.md) | Mattress firmness, motion timelines and wake settings | |
+| [BTvibro massage mattresses](beds/btvibro.md) | Ten Brazilian massage apps: programs, sides, heating, light, alarm, and the Therapy BTvibro base | Shared |
 | [Casper Base](beds/casper-base.md) | The Casper Base app, sleep sensors and remote finder | |
 | [CHEERS Smart Bed](beds/cheers-smart-bed.md) | CHEERS Smart Bed and 5-Star Mattress storage beds | Shared |
 | [CHEERS Smart Butler](beds/cheers-smart-butler.md) | Adjustable mattress and numbered motor receivers | |

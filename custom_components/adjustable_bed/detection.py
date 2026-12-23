@@ -48,6 +48,7 @@ from .const import (
     BED_TYPE_AI_MATTRESS,
     BED_TYPE_AIRELOOM_ADAPT,
     BED_TYPE_AIRELOOM_REMOTE,
+    BED_TYPE_AIRWAVY,
     BED_TYPE_ALYA,
     BED_TYPE_AMADA,
     BED_TYPE_AMBIENT,
@@ -77,6 +78,7 @@ from .const import (
     BED_TYPE_BEYOSA,
     BED_TYPE_BF,
     BED_TYPE_BICOFLEX,
+    BED_TYPE_BTVIBRO,
     BED_TYPE_CALMA,
     BED_TYPE_CARESSE_LIMOSS,
     BED_TYPE_CASPER_BASE,
@@ -150,6 +152,7 @@ from .const import (
     BED_TYPE_HOLLYWOOD_DREAMS,
     BED_TYPE_HOMELINK,
     BED_TYPE_HUGEL,
+    BED_TYPE_IBEDFLEX,
     BED_TYPE_ICTRL_B1,
     BED_TYPE_ICTRL_K1,
     BED_TYPE_ICTRL_X1,
@@ -526,6 +529,7 @@ from .discovery_hints.richmat import ATLAS_LIFT_NAME_HINT, PURELY_SLEEP_NAME_HIN
 from .profiles import (
     aeroflex_bed,
     ahb_mybed,
+    btvibro,
     cheers_z_series,
     lenart_wall_bed,
     pmt,
@@ -1210,6 +1214,7 @@ BED_TYPE_DISPLAY_NAMES: dict[str, str] = {
     ),
     BED_TYPE_BEYOND_SLEEP: "Beyond Sleep app (adjustable base)",
     BED_TYPE_VIBRASONIC: "vibrasonic app (audio and vibration)",
+    BED_TYPE_BTVIBRO: "Therapy BTvibro app (massage bed)",
     BED_TYPE_VIBRA_SONIC: "Beyond Sleep app (Vibra Sonic mattress)",
     BED_TYPE_BEYOSA: "Beyosa app",
     BED_TYPE_JENSEN: "Jensen Adjustable Sleep app, JMC400 bed",
@@ -1285,6 +1290,8 @@ BED_TYPE_DISPLAY_NAMES: dict[str, str] = {
     BED_TYPE_LOGICDATA_APP: "MOTIONrelax and Sleep Smart apps (LOGICDATA)",
     BED_TYPE_AUTO_PILOT_2: "Auto Pilot 2.0 (Diamond Mattress)",
     BED_TYPE_AIRELOOM_ADAPT: "Aireloom Adapt / React (mattress)",
+    BED_TYPE_IBEDFLEX: "iBedFLEX app (tube mattress)",
+    BED_TYPE_AIRWAVY: "AirWavy app (air mattress)",
     BED_TYPE_ADAPTIQ: "Adaptiq Sleep (Swiss Sense)",
     BED_TYPE_LOGICDATA_AIR_PUMP: "Logicdata Sleep Smart air mattress pump",
     BED_TYPE_MALOUF_APP: "Malouf Base / Lucid Base apps",
@@ -1342,6 +1349,7 @@ def is_jensen_linon_name(name: str | None) -> bool:
 # variant selects; see AGENTS.md "Adding a New Bed Type".
 APP_VARIANT_CHOICES: dict[tuple[str, str], str] = {
     **{(BED_TYPE_SMARTLIFE, key): name for key, name in SMARTLIFE_APPS.items()},
+    **{(BED_TYPE_BTVIBRO, key): f"{btvibro.APPS[key].label} app (massage mattress)" for key in btvibro.MATTRESSES},
     **{(BED_TYPE_CHEERS_SMART_BED, key): label for key, label in cheers_smart_bed_app.STORAGE_APPS.items()},
     **{(BED_TYPE_LUNA, variant): f"智眠Luna ({label})" for variant, label in LUNA_CHOICES.items()},
     (BED_TYPE_LANGJUE, ALYA_VARIANT): ALYA_LABEL,
@@ -2241,6 +2249,19 @@ def _offer_name_rule_apps(
         result.ambiguous_types = [*others, *(result.ambiguous_types or ())] or None
         result.bed_type, result.confidence = BED_TYPE_CHEERS_Z_SERIES, 0.3
         result.signals.append("name:cheers_z_series_app_candidate")
+    elif (
+        service_info.name in btvibro.SCAN_NAMES
+        and result.bed_type == BED_TYPE_OCTO
+        and result.confidence <= 0.5
+    ):
+        # Many Bluetooth modules carry these names, so the massage apps only join the
+        # choices of a device already offered. "BTVibro" is the apps' own.
+        if service_info.name.startswith("BTVibro"):
+            result.ambiguous_types = [BED_TYPE_OCTO, *(result.ambiguous_types or ())]
+            result.bed_type, result.confidence = BED_TYPE_BTVIBRO, 0.3
+        else:
+            result.ambiguous_types = [*(result.ambiguous_types or ()), BED_TYPE_BTVIBRO]
+        result.signals.append("name:btvibro_app_candidate")
 
 
 def suggested_app(service_info: BluetoothServiceInfoBleak) -> str | None:
@@ -2294,7 +2315,15 @@ def _detect_with_first_pass(
     if first.name(BED_TYPE_AUPING):
         return DetectionResult(BED_TYPE_AUPING, 0.9, ["name:auping"])
     if first.service(BED_TYPE_AIRELOOM_ADAPT):
-        return DetectionResult(BED_TYPE_AIRELOOM_ADAPT, 0.3, ["service:aireloom_adapt"])
+        apps = [BED_TYPE_AIRELOOM_ADAPT]
+        if new_device:
+            # Both apps know this service. Only iBedFLEX tells mattress types apart by name.
+            apps.insert(0 if first.name(BED_TYPE_IBEDFLEX) else 1, BED_TYPE_IBEDFLEX)
+        return DetectionResult(
+            apps[0], 0.3, [f"service:{apps[0]}"], ambiguous_types=apps[1:] or None
+        )
+    if first.name(BED_TYPE_AIRWAVY):
+        return DetectionResult(BED_TYPE_AIRWAVY, 0.9, ["name:airwavy"])
     if first.name(BED_TYPE_AUTO_PILOT_2):
         return DetectionResult(BED_TYPE_AUTO_PILOT_2, 0.3, ["name:auto_pilot_2"])
     if first.service(BED_TYPE_ADAPTIQ):

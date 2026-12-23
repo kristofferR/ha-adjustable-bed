@@ -62,6 +62,7 @@ from .const import (
     BED_TYPE_AEROFLEX_BED,
     BED_TYPE_AI_MATTRESS,
     BED_TYPE_AIRELOOM_ADAPT,
+    BED_TYPE_AIRWAVY,
     BED_TYPE_ALYA,
     BED_TYPE_AMADA,
     BED_TYPE_AMBIENT,
@@ -80,6 +81,7 @@ from .const import (
     BED_TYPE_BEYOND_SLEEP,
     BED_TYPE_BEYOSA,
     BED_TYPE_BF,
+    BED_TYPE_BTVIBRO,
     BED_TYPE_CALMA,
     BED_TYPE_CARESSE_LIMOSS,
     BED_TYPE_CASPER_BASE,
@@ -136,6 +138,7 @@ from .const import (
     BED_TYPE_HOLLYWOOD_DREAMS,
     BED_TYPE_HOMELINK,
     BED_TYPE_HUGEL,
+    BED_TYPE_IBEDFLEX,
     BED_TYPE_ICTRL_B1,
     BED_TYPE_ICTRL_K1,
     BED_TYPE_ICTRL_X1,
@@ -494,6 +497,7 @@ from .profiles import (
     glamour,
     gmmotors_302,
     heka,
+    ibedflex,
     king_care,
     lowrider,
     lp_control,
@@ -4414,6 +4418,15 @@ def _auto_pilot_seed(
     return dict(data)
 
 
+def _ibedflex_seed(
+    _hass: HomeAssistant, data: Mapping[str, Any], discovered: BluetoothServiceInfoBleak | None,
+) -> dict[str, Any]:
+    """Preselect the type the app opens for the mattress's Bluetooth name."""
+    if discovered and discovered.name:
+        return {CONF_PRODUCT_TYPE: ibedflex.model_for(discovered.name), **data}
+    return dict(data)
+
+
 def _cheers_z_seed(
     hass: HomeAssistant, data: Mapping[str, Any], discovered: BluetoothServiceInfoBleak | None,
 ) -> dict[str, Any]:
@@ -6084,6 +6097,21 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
         questions=(Question(CONF_PRODUCT_TYPE, {k: v.title for k, v in aireloom_adapt.LAYOUTS.items()}),),
         owns={CONF_MOTOR_COUNT: 2, CONF_HAS_MASSAGE: False, CONF_DISABLE_ANGLE_SENSING: True},
     ),
+    # The user code is asked for only when the mattress refuses the default one.
+    BED_TYPE_IBEDFLEX: _asking(
+        BED_TYPE_IBEDFLEX,
+        questions=(
+            Question(CONF_PRODUCT_TYPE, {k: v.title for k, v in ibedflex.MODELS.items()}),
+            Question(
+                ibedflex.CONF_LAYOUT, {k: v.title for k, v in ibedflex.LAYOUTS.items()}
+            ),
+        ),
+        seed=_ibedflex_seed,
+        owns={CONF_MOTOR_COUNT: 2, CONF_HAS_MASSAGE: False, CONF_DISABLE_ANGLE_SENSING: True},
+    ),
+    BED_TYPE_AIRWAVY: SetupProfile(
+        owns={CONF_MOTOR_COUNT: 2, CONF_HAS_MASSAGE: False, CONF_DISABLE_ANGLE_SENSING: True},
+    ),
     BED_TYPE_CHEERS_Z_SERIES: SetupProfile(
         questions=(
             Question(
@@ -6271,6 +6299,13 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
     ),
     BED_TYPE_BEYOND_SLEEP: _beyond_sleep_profile(BED_TYPE_BEYOND_SLEEP),
     BED_TYPE_VIBRA_SONIC: _beyond_sleep_profile(BED_TYPE_VIBRA_SONIC),
+    BED_TYPE_BTVIBRO: SetupProfile(owns={
+        CONF_MOTOR_COUNT: 2,
+        CONF_HAS_MASSAGE: True,
+        CONF_DISABLE_ANGLE_SENSING: True,
+        CONF_MOTOR_PULSE_COUNT: 1,
+        CONF_MOTOR_PULSE_DELAY_MS: 0,
+    }),
     BED_TYPE_VIBRASONIC: SetupProfile(owns={
         CONF_MOTOR_COUNT: 2,
         CONF_HAS_MASSAGE: True,

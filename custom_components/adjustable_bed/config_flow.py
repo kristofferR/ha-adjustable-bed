@@ -126,6 +126,7 @@ from .bed_traits import (
     supports_passive_position_reconciliation,
 )
 from .beds.homelink import setup as homelink
+from .beds.ibedflex.code import CodeStatus, async_check_code
 from .beds.kaidi.metadata import add_kaidi_entry_metadata, resolve_kaidi_advertisement
 from .beds.octo.auth import OctoPinStatus, async_verify_octo_pin
 from .beds.remacro.discovery import remacro_entry_problem, remacro_manufacturer_data
@@ -191,6 +192,7 @@ from .const import (
     BED_TYPE_AI_MATTRESS,
     BED_TYPE_AIRELOOM_ADAPT,
     BED_TYPE_AIRELOOM_REMOTE,
+    BED_TYPE_AIRWAVY,
     BED_TYPE_ALYA,
     BED_TYPE_AMBIENT,
     BED_TYPE_AMINACH,
@@ -256,6 +258,7 @@ from .const import (
     BED_TYPE_HJBED,
     BED_TYPE_HOLLYWOOD_DREAMS,
     BED_TYPE_HOMELINK,
+    BED_TYPE_IBEDFLEX,
     BED_TYPE_ICTRL_B1,
     BED_TYPE_IFIT,
     BED_TYPE_IFIT_TRANSFORMER,
@@ -639,6 +642,8 @@ from .profiles import gmmotors_302, lp_control, relax_remote, sealy_smart_life, 
 from .profiles import langjue as langjue_app
 from .profiles.axisdrive import is_axisdrive
 from .profiles.harlequin import receiver_advertisement as harlequin_receiver_advertisement
+from .profiles.ibedflex import CONF_USER_CODE as CONF_IBEDFLEX_USER_CODE
+from .profiles.ibedflex import valid_code as valid_ibedflex_code
 from .profiles.keeson_qualified import RECEIVERS as QUALIFIED_KEESON_RECEIVERS
 from .profiles.luna import Route as LunaRoute
 from .profiles.okin_nframe import hilding_anders_confirms_address
@@ -1767,6 +1772,7 @@ _DECLARED_QUESTION_ROUTES: Final = frozenset(
         BED_TYPE_MATTRESS1ST,
         BED_TYPE_LATTOFLEX,
         BED_TYPE_AIRELOOM_ADAPT,
+        BED_TYPE_IBEDFLEX,
         BED_TYPE_AUTO_PILOT_2,
         BED_TYPE_CNZXA,
         BED_TYPE_INTEX,
@@ -1969,6 +1975,8 @@ def _motor_count_options(
         # These air mattresses have no motors. Keep the stored count fixed and unused.
         BED_TYPE_ADAPTIQ,
         BED_TYPE_AIRELOOM_ADAPT,
+        BED_TYPE_IBEDFLEX,
+        BED_TYPE_AIRWAVY,
         BED_TYPE_AUTO_PILOT_2,
         BED_TYPE_FANGCHUIBO,
         BED_TYPE_KING_CARE,
@@ -2650,6 +2658,8 @@ TAP_COUNT_UNUSED: Final = frozenset(
         BED_TYPE_EMONS,
         BED_TYPE_ADAPTIQ,
         BED_TYPE_AIRELOOM_ADAPT,
+        BED_TYPE_IBEDFLEX,
+        BED_TYPE_AIRWAVY,
         BED_TYPE_AUTO_PILOT_2,
         BED_TYPE_FANGCHUIBO,
         BED_TYPE_KING_CARE,
@@ -2995,6 +3005,7 @@ class CapabilityReport:
     # pairing window does to an adapter it has not paired with.
     connection_aborted: bool = False
     octo_pin_status: OctoPinStatus | None = None
+    ibedflex_code_status: CodeStatus | None = None
     leva_receiver_valid: bool | None = None
     hastens_receiver_valid: bool | None = None
     aeroflex_receiver_valid: bool = False
@@ -4439,7 +4450,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
         self._migration_preview = {}
         self._migration_failed_from = None
         self._verify_form_shown = False
-        self._octo_pin_form_shown = False
+        self._pin_form_shown = False
         self._recheck_answers = False
         self._asking = None
         self._narrowing = None
@@ -5094,7 +5105,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
         self._easyctrl_disproved_addresses: set[str] = set()
         self._gmcontrol_disproved_addresses: set[str] = set()
         self._ortho_falcon_disproved_addresses: set[str] = set()
-        self._octo_pin_form_shown: bool = False
+        self._pin_form_shown: bool = False
         # The result step whose guided-change check failed; the failure form
         # hands its Try again or Keep back to it.
         self._migration_failed_from: Literal["verify_connection", "pairing_result"] | None = None
@@ -8912,7 +8923,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             self._operation = None
         self._pending_entry = entry_data
         self._pending_title = title
-        self._octo_pin_form_shown = False
+        self._pin_form_shown = False
         if entry_data.get(CONF_BED_TYPE) == BED_TYPE_EASY_REST:
             self._async_start_probe_operation()
         return await self.async_step_setup_progress()
@@ -9155,6 +9166,10 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                 if self._pending_entry.get(CONF_BED_TYPE) == BED_TYPE_SEALY_SMART_LIFE else {}
             ),
             octo_pin=self._pending_entry.get(CONF_OCTO_PIN, ""),
+            **(
+                {"ibedflex_code": self._pending_entry.get(CONF_IBEDFLEX_USER_CODE)}
+                if self._pending_entry.get(CONF_BED_TYPE) == BED_TYPE_IBEDFLEX else {}
+            ),
             starcode_transport_selector=starcode_transport,
             neomotion_transport=(
                 self._pending_entry.get(CONF_JIECANG_APP_TRANSPORT, "auto")
@@ -9449,7 +9464,10 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             outcome = OperationOutcome.CONNECTION_FAILED
         elif report.octo_pin_status is OctoPinStatus.INCONCLUSIVE:
             outcome = OperationOutcome.PIN_VERIFICATION_INCONCLUSIVE
-        elif report.octo_pin_status in (OctoPinStatus.REQUIRED, OctoPinStatus.REJECTED):
+        elif (
+            report.octo_pin_status in (OctoPinStatus.REQUIRED, OctoPinStatus.REJECTED)
+            or report.ibedflex_code_status is CodeStatus.REFUSED
+        ):
             outcome = OperationOutcome.AUTHENTICATION_FAILED
         else:
             outcome = OperationOutcome.SUCCESS
@@ -9480,6 +9498,8 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                 "verify_octo_pin"
                 if self._pending_entry.get(CONF_BED_TYPE) == BED_TYPE_OCTO
                 and self._pending_entry.get(CONF_PROTOCOL_VARIANT) != OCTO_VARIANT_STAR2
+                else "verify_ibedflex_code"
+                if self._pending_entry.get(CONF_BED_TYPE) == BED_TYPE_IBEDFLEX
                 else "verify_connection"
             ),
             description_placeholders=self._migration_check_placeholders(self._pending_entry),
@@ -9647,6 +9667,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
         path_reporter: Callable[[ConnectionPath | None], None] | None = None,
         client_tracker: Callable[[BleakClient | None], None] | None = None,
         octo_pin: str = "",
+        ibedflex_code: str | None = None,
         starcode_transport_selector: str | None = None,
         leva_profile: LevaProfile | None = None,
         ergo_wellness_bed_id: str | None = None,
@@ -11564,6 +11585,11 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                         report.octo_pin_status = await async_verify_octo_pin(
                             client, octo_pin, protocol_variant
                         )
+                    if bed_type == BED_TYPE_IBEDFLEX:
+                        _report(SetupAction.VERIFYING_PIN)
+                        report.ibedflex_code_status = await async_check_code(
+                            client, address, ibedflex_code
+                        )
                 except SmartrestManagementBackendError as err:
                     report.smartrest_backend_error = err
                     raise
@@ -12870,7 +12896,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             else OctoPinStatus.INCONCLUSIVE
         )
         errors: dict[str, str] = {}
-        if user_input is not None and self._octo_pin_form_shown:
+        if user_input is not None and self._pin_form_shown:
             title = self._pending_title or self._pending_entry.get(CONF_NAME, "Adjustable Bed")
             if status.allows_setup:
                 if self._migration is not None:
@@ -12894,7 +12920,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                 return self.async_create_entry(title=title, data=self._pending_entry)
             else:
                 self._pending_entry[CONF_OCTO_PIN] = pin
-                self._octo_pin_form_shown = False
+                self._pin_form_shown = False
                 self._async_start_probe_operation()
                 return await self.async_step_setup_progress()
 
@@ -12916,7 +12942,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                     translation_key="verify_action",
                 )
             )
-        self._octo_pin_form_shown = True
+        self._pin_form_shown = True
         return self.async_show_form(
             step_id="verify_octo_pin",
             data_schema=vol.Schema(schema),
@@ -12929,6 +12955,44 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                     f"step.verify_octo_pin.data_description.outcome_{status.value}",
                     _OCTO_PIN_MESSAGES[status],
                 ),
+            },
+        )
+
+    async def async_step_verify_ibedflex_code(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Ask for the user code only when the mattress refuses the default one."""
+        assert self._pending_entry is not None
+        result = self.operation.result
+        report = result.payload if result is not None else None
+        if (
+            not isinstance(report, CapabilityReport)
+            or report.ibedflex_code_status is not CodeStatus.REFUSED
+        ):
+            return await self.async_step_verify_connection()
+        # A code of the user's own was refused, not just the default.
+        errors = {"base": "ibedflex_code"} if CONF_IBEDFLEX_USER_CODE in self._pending_entry else {}
+        if user_input is not None and self._pin_form_shown:
+            code = user_input.get(CONF_IBEDFLEX_USER_CODE)
+            if valid_ibedflex_code(code):
+                self._pending_entry[CONF_IBEDFLEX_USER_CODE] = code
+                self._pin_form_shown = False
+                self._async_start_probe_operation()
+                return await self.async_step_setup_progress()
+            errors = {CONF_IBEDFLEX_USER_CODE: "invalid_pin"}
+        self._pin_form_shown = True
+        return self.async_show_form(
+            step_id="verify_ibedflex_code",
+            data_schema=vol.Schema(
+                {
+                    vol.Required(CONF_IBEDFLEX_USER_CODE): TextSelector(
+                        TextSelectorConfig(type=TextSelectorType.PASSWORD)
+                    )
+                }
+            ),
+            errors=errors,
+            description_placeholders={
+                "name": self._pending_title or self._pending_entry.get(CONF_NAME, "Adjustable Bed"),
             },
         )
 

@@ -99,7 +99,8 @@ open its guide. Each guide says whether the bed has been tested.
 | [AHB MyBed](docs/beds/ahb-mybed.md) | [AHB MyBed adjustable base](docs/beds/keeson.md#ahb-mybed-base), AHB MyBed mattress pump | A H Beard |
 | [AI Bed / MPE Smart Bedding](docs/beds/ai_bed.md) | AI Bed, [MPE Smart Bedding](docs/beds/ai_bed.md#mpe-smart-bedding) | AI Bed, MPE Smart Bedding |
 | [Air-Pedic and Kingsdown SleepSmart](docs/beds/air-pedic.md) | Air-Pedic Adjustable Air Bed, [Kingsdown SleepSmart](docs/beds/air-pedic.md#kingsdown-sleepsmart) | Air-Pedic, Kingsdown, ZedBed |
-| [Aireloom Adapt / React](docs/beds/aireloom-adapt.md) | Aireloom Adapt / React | Aireloom pressure mattresses |
+| [Aireloom Adapt / React](docs/beds/aireloom-adapt.md) | Aireloom Adapt / React, [iBedFLEX](docs/beds/aireloom-adapt.md#ibedflex) | Aireloom pressure mattresses, Flex iBedFLEX Smart and Smart Pro mattresses |
+| [AirWavy](docs/beds/airwavy.md) | AirWavy | AirWavy air mattresses |
 | [Alya Smart Furnishing](docs/beds/alya.md) | Alya Smart Furnishing | Alya |
 | [AMINACH Basic and Platinum](docs/beds/aminach.md) | AMINACH Basic, AMINACH Platinum | AMINACH |
 | [Ativitá family](docs/beds/ativita.md) | Ativitá, Sono Quality, Kenko Light, NipponBrasil, Probel Controle, Kenko Patto Relax, Fisiosonno, Bell’Arte, Takeda Colchões, RelaxMag Infinity, Vida Mais, Haiflex, Sleep AZ, Damie, Trinomio, Plenosono, 7Connect, Ativitá Lite | Ativitá, Sono Quality, Kenko Light, NipponBrasil, Probel, Kenko Patto, Fisiosonno, Bell’Arte, Takeda, RelaxMag, Vida Mais, Haiflex, Sleep AZ, Damie, Trinomio, Plenosono, Eko’7 |
@@ -110,6 +111,7 @@ open its guide. Each guide says whether the bed has been tested.
 | [BERUN](docs/beds/berun.md) | BERUN | OKIN, Smartbed |
 | [Beyond Sleep](docs/beds/beyond-sleep.md) | Beyond Sleep, [vibrasonic](docs/beds/beyond-sleep.md#vibrasonic-app) | Beyond Sleep, Vibra Sonic |
 | [Bryte Balance](docs/beds/bryte.md) | Bryte Balance S1, S2, S4 and S5 | Bryte |
+| [BTvibro massage mattresses](docs/beds/btvibro.md) | Therapy BTvibro, Keiko BTvibro, Vida&Saúde BTvibro, KenkoLight BTvibro, mills power, Photon BTvibro, Perfect Spine BTvibro, Sol BTvibro, Olpe BTvibro, Beaumont BTvibro | Therapy, Keiko, Vida&Saúde, Kenko Light, Mills, Photon, Perfect Spine, Sol, Olpe, Beaumont |
 | [Casper Base](docs/beds/casper-base.md) | Casper Base, [Casper Base remote finder](docs/beds/casper-base.md#remote-finder), [Casper Base sleep sensor](docs/beds/casper-base.md#separate-sleep-sensors-and-remote-finder) | Casper |
 | [CHEERS Smart Bed](docs/beds/cheers-smart-bed.md) | CHEERS Smart Bed / 芝华仕智能床, [CHEERS 5-Star Mattress / 芝华仕5星床垫](docs/beds/cheers-smart-bed.md#cheers-5-star-mattress) | CHEERS |
 | [CHEERS Smart Butler](docs/beds/relax-motion.md#cheers-smart-butler-motors) | CHEERS Smart Butler / 芝华仕智能管家, [CHEERS Smart Butler adjustable mattress](docs/beds/cheers-smart-butler.md) | CHEERS |

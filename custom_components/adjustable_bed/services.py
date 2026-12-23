@@ -3706,6 +3706,7 @@ def _import_service_registrars() -> tuple[Callable[[HomeAssistant], None], ...]:
     from .beds.goodvibe.services import async_register_goodvibe_services
     from .beds.heka.services import register_services as register_heka_services
     from .beds.hjbed.services import async_register_hjbed_services
+    from .beds.ibedflex.services import register_services as register_ibedflex_services
     from .beds.ifit.services import register_services as register_ifit_services
     from .beds.instant_comfort.services import (
         register_services as register_instant_comfort_services,
@@ -3813,6 +3814,7 @@ def _import_service_registrars() -> tuple[Callable[[HomeAssistant], None], ...]:
         register_bedtech_services,
         register_adaptiq_services,
         register_aireloom_adapt_services,
+        register_ibedflex_services,
         register_auto_pilot_2_services,
         register_bryte_services,
         register_ergobq_services,

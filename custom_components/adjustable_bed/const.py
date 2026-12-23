@@ -524,6 +524,8 @@ BED_TYPE_FANGCHUIBO: Final = "fangchuibo"
 BED_TYPE_AUTO_PILOT_2: Final = "auto_pilot_2"
 CONF_AUTO_PILOT_LAYOUT: Final = "auto_pilot_layout"
 BED_TYPE_AIRELOOM_ADAPT: Final = "aireloom_adapt"
+BED_TYPE_IBEDFLEX: Final = "ibedflex"
+BED_TYPE_AIRWAVY: Final = "airwavy"
 BED_TYPE_CNZXA: Final = "cnzxa"
 BED_TYPE_INTEX: Final = "intex"
 BED_TYPE_SMART_AIR_BED: Final = "smart_air_bed"
@@ -541,6 +543,7 @@ CONF_ZINUS_RECEIVER: Final = "zinus_receiver"
 BED_TYPE_BEYOND_SLEEP: Final = "beyond_sleep"
 BED_TYPE_VIBRA_SONIC: Final = "vibra_sonic"
 BED_TYPE_VIBRASONIC: Final = "vibrasonic"
+BED_TYPE_BTVIBRO: Final = "btvibro"
 BEYOND_SLEEP_BED_TYPES: Final = frozenset({BED_TYPE_BEYOND_SLEEP, BED_TYPE_VIBRA_SONIC})
 SONIC_RECEIVER_TYPES: Final = BEYOND_SLEEP_BED_TYPES | {BED_TYPE_VIBRASONIC}
 CONF_BEYOND_SLEEP_RECEIVER: Final = "beyond_sleep_receiver"
@@ -1297,6 +1300,8 @@ SUPPORTED_BED_TYPES: Final = [
     BED_TYPE_KING_CARE,
     BED_TYPE_FANGCHUIBO,
     BED_TYPE_AIRELOOM_ADAPT,
+    BED_TYPE_IBEDFLEX,
+    BED_TYPE_AIRWAVY,
     BED_TYPE_AUTO_PILOT_2,
     BED_TYPE_CNZXA,
     BED_TYPE_INTEX,
@@ -1308,6 +1313,7 @@ SUPPORTED_BED_TYPES: Final = [
     BED_TYPE_BEYOND_SLEEP,
     BED_TYPE_VIBRA_SONIC,
     BED_TYPE_VIBRASONIC,
+    BED_TYPE_BTVIBRO,
     BED_TYPE_ASKONA,
     BED_TYPE_ENSO,
     BED_TYPE_TITAN_ENSO,
@@ -1768,6 +1774,8 @@ OFFLINE_CAPABILITY_SAFE_BED_TYPES: Final = frozenset(
         # Fixed pump controls; pressure is live-link state only.
         BED_TYPE_ADAPTIQ,
         BED_TYPE_AIRELOOM_ADAPT,
+        BED_TYPE_IBEDFLEX,
+        BED_TYPE_AIRWAVY,
         BED_TYPE_AUTO_PILOT_2,
         BED_TYPE_LOGICDATA_AIR_PUMP,
         # The constructor refuses offline UART catalogs whose nonpositive C

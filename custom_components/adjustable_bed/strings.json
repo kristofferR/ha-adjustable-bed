@@ -701,6 +701,7 @@
           "lattoflex_receiver": "Lattoflex Bluetooth receiver",
           "jd_jingzao_receiver": "Stock app Bluetooth receiver",
           "auto_pilot_layout": "Sleepers and available sides",
+          "ibedflex_layout": "Who sleeps where",
           "product_type": "App product, model or layout",
           "shus_lift_layout": "Lift layout",
           "fitbed_extras": "Adjustment speed and sleep records",
@@ -833,6 +834,7 @@
           "lattoflex_receiver": "Confirm that the Lattoflex app controls the selected address over Bluetooth.",
           "jd_jingzao_receiver": "Confirm that the stock JD Jingzao app controls this exact bed over Bluetooth. Select the Normal or Plus layout shown for the bed in the app.",
           "auto_pilot_layout": "Match the app. Only include sides that are yours or unassigned.",
+          "ibedflex_layout": "Choose the same as in the iBedFLEX app. It decides which sides Home Assistant can adjust.",
           "product_type": "The product, model or layout the app shows for this bed.",
           "shus_lift_layout": "Choose the lift layout shown in the SHUS app.",
           "fitbed_extras": "Turn on if the FitBed app shows an adjustment speed button for this mattress.",
@@ -992,6 +994,16 @@
           "outcome_required": "The bed requires a PIN. Enter it below and submit to check again.",
           "outcome_rejected": "The bed rejected the PIN. Correct it below and submit to check again.",
           "outcome_inconclusive": "The PIN could not be checked. This does not mean the PIN is wrong. Wake the bed, close other apps connected to it and choose **Check again**, or choose **Finish setup anyway**. If the PIN turns out to be wrong, the bed ignores commands until you correct it under **Configure**."
+        }
+      },
+      "verify_ibedflex_code": {
+        "title": "Enter the bed key",
+        "description": "**{name}** is protected with a bed key. Enter the four-digit key you use in the iBedFLEX app.\n\nIf nobody remembers it, reset the bed key in the app first, then start again.",
+        "data": {
+          "ibedflex_user_code": "Bed key"
+        },
+        "data_description": {
+          "ibedflex_user_code": "Four digits. Home Assistant saves it and enters it each time it connects."
         }
       },
       "vibradorm": {
@@ -1564,7 +1576,8 @@
       "smartlife_confirm": "Confirm the selected Bluetooth address.",
       "homelink_new_entry": "Add HomeLink as a new bed to verify its Bluetooth address and family.",
       "homelink_invalid": "Confirm ownership, check the family key or ID and enter either an unused network address for an existing bed or the device ID for registration. Check that another setup does not own this device or address.",
-      "ai_mattress_name": "Enter the full Bluetooth device name for a supported AI MATTRESS model. Check the capitalization and suffix."
+      "ai_mattress_name": "Enter the full Bluetooth device name for a supported AI MATTRESS model. Check the capitalization and suffix.",
+      "ibedflex_code": "The mattress refused this bed key. Check it and try again."
     }
   },
   "options": {
@@ -1702,6 +1715,7 @@
           "lattoflex_receiver": "Lattoflex Bluetooth receiver",
           "jd_jingzao_receiver": "Stock app Bluetooth receiver",
           "auto_pilot_layout": "Sleepers and available sides",
+          "ibedflex_layout": "Who sleeps where",
           "product_type": "App product, model or layout",
           "shus_lift_layout": "Lift layout",
           "fitbed_extras": "Adjustment speed and sleep records",
@@ -1874,6 +1888,7 @@
           "lattoflex_receiver": "Confirm that the Lattoflex app controls the selected address over Bluetooth.",
           "jd_jingzao_receiver": "Confirm that the stock JD Jingzao app controls this exact bed over Bluetooth. Select the Normal or Plus layout shown for the bed in the app.",
           "auto_pilot_layout": "Match the app. Only include sides that are yours or unassigned.",
+          "ibedflex_layout": "Choose the same as in the iBedFLEX app. It decides which sides Home Assistant can adjust.",
           "product_type": "The product, model or layout the app shows for this bed.",
           "shus_lift_layout": "Choose the lift layout shown in the SHUS app.",
           "fitbed_extras": "Turn on if the FitBed app shows an adjustment speed button for this mattress.",
@@ -2040,6 +2055,7 @@
           "lp_legacy_write_uuid": "Command characteristic ID",
           "motor_count": "Number of motors",
           "auto_pilot_layout": "Sleepers and available sides",
+          "ibedflex_layout": "Who sleeps where",
           "product_type": "App product, model or layout",
           "shus_lift_layout": "Lift layout",
           "fitbed_extras": "Adjustment speed and sleep records",
@@ -2217,6 +2233,7 @@
           "sleeptracker_restricted": "Leave off. Turn on only if the app connects to this processor without signing in.",
           "furnimove_remote": "The handset ID printed on your remote or shown in the FurniMove / OKIN Smart Remote app.",
           "auto_pilot_layout": "Match the app. Only include sides that are yours or unassigned.",
+          "ibedflex_layout": "Choose the same as in the iBedFLEX app. It decides which sides Home Assistant can adjust.",
           "product_type": "The product, model or layout the app shows for this bed.",
           "shus_lift_layout": "Choose the lift layout shown in the SHUS app.",
           "fitbed_extras": "Turn on if the FitBed app shows an adjustment speed button for this mattress.",
@@ -2356,6 +2373,7 @@
           "lp_legacy_write_uuid": "Command characteristic ID",
           "motor_count": "Number of motors",
           "auto_pilot_layout": "Sleepers and available sides",
+          "ibedflex_layout": "Who sleeps where",
           "product_type": "App product, model or layout",
           "shus_lift_layout": "Lift layout",
           "fitbed_extras": "Adjustment speed and sleep records",
@@ -2533,6 +2551,7 @@
           "sleeptracker_restricted": "Leave off. Turn on only if the app connects to this processor without signing in.",
           "furnimove_remote": "The handset ID printed on your remote or shown in the FurniMove / OKIN Smart Remote app.",
           "auto_pilot_layout": "Match the app. Only include sides that are yours or unassigned.",
+          "ibedflex_layout": "Choose the same as in the iBedFLEX app. It decides which sides Home Assistant can adjust.",
           "product_type": "The product, model or layout the app shows for this bed.",
           "shus_lift_layout": "Choose the lift layout shown in the SHUS app.",
           "fitbed_extras": "Turn on if the FitBed app shows an adjustment speed button for this mattress.",
@@ -6665,6 +6684,24 @@
       "fitbed_recommend": {
         "name": "Recommended firmness"
       },
+      "ibedflex_end_session": {
+        "name": "End sleep session"
+      },
+      "ibedflex_end_session_left": {
+        "name": "End left sleep session"
+      },
+      "ibedflex_end_session_right": {
+        "name": "End right sleep session"
+      },
+      "ibedflex_refill": {
+        "name": "Refill soft zones"
+      },
+      "ibedflex_leak_test": {
+        "name": "Test for air leaks"
+      },
+      "ibedflex_send_layout": {
+        "name": "Send sleeping arrangement"
+      },
       "fitbed_save_posture": {
         "name": "Save sleep position"
       },
@@ -9891,6 +9928,41 @@
           "ending": "Ending"
         }
       },
+      "ibedflex_activity": {
+        "name": "Firmness adjustment",
+        "state": {
+          "idle": "Idle",
+          "adjusting": "Adjusting",
+          "testing": "Testing for leaks",
+          "failed": "Failed"
+        }
+      },
+      "ibedflex_progress": {
+        "name": "Firmness progress"
+      },
+      "ibedflex_leak_test": {
+        "name": "Air leak test",
+        "state": {
+          "passed": "Passed",
+          "leak": "Leak found",
+          "sensor_fault": "Sensor fault",
+          "fault": "Fault found",
+          "failed": "Failed"
+        }
+      },
+      "ibedflex_firmware": {
+        "name": "Firmware"
+      },
+      "airwavy_pressure": {
+        "name": "Current air pressure"
+      },
+      "airwavy_pump": {
+        "name": "Pump activity",
+        "state": {
+          "running": "Running",
+          "idle": "Idle"
+        }
+      },
       "adaptiq_current_1": {
         "name": "Zone 1 current firmness"
       },
@@ -11616,6 +11688,33 @@
       },
       "mattress_buzzer": {
         "name": "Pad buzzer"
+      },
+      "btvibro_massage": {
+        "name": "Massage"
+      },
+      "btvibro_automatic": {
+        "name": "Automatic massage"
+      },
+      "btvibro_turbo": {
+        "name": "Turbo massage"
+      },
+      "btvibro_sleep": {
+        "name": "Sleep mode"
+      },
+      "btvibro_sound": {
+        "name": "8D sound"
+      },
+      "btvibro_left_side": {
+        "name": "Left side massage"
+      },
+      "btvibro_right_side": {
+        "name": "Right side massage"
+      },
+      "btvibro_upper_massage": {
+        "name": "Upper body massage"
+      },
+      "btvibro_lower_massage": {
+        "name": "Leg massage"
       },
       "king_care_left_relax": {
         "name": "Left relax massage"
@@ -13457,6 +13556,12 @@
       "auto_pilot_2_intensity": {
         "name": "Vibration intensity"
       },
+      "airwavy_target": {
+        "name": "Air pressure"
+      },
+      "airwavy_vibration": {
+        "name": "Vibration"
+      },
       "smart_air_level": {
         "name": "Target pressure"
       },
@@ -13528,6 +13633,12 @@
       },
       "mattress_electric": {
         "name": "Electric level"
+      },
+      "btvibro_dynamic": {
+        "name": "Massage dynamic"
+      },
+      "btvibro_program": {
+        "name": "Massage program"
       },
       "king_care_left_firmness": {
         "name": "Left firmness"
@@ -15642,6 +15753,39 @@
           "extra_firm": "Extra firm"
         }
       },
+      "ibedflex_firmness": {
+        "name": "Firmness",
+        "state": {
+          "supersoft": "Supersoft",
+          "very_soft": "Very soft",
+          "soft": "Soft",
+          "medium": "Medium",
+          "firm": "Firm",
+          "extra_firm": "Extra firm"
+        }
+      },
+      "ibedflex_firmness_left": {
+        "name": "Left firmness",
+        "state": {
+          "supersoft": "Supersoft",
+          "very_soft": "Very soft",
+          "soft": "Soft",
+          "medium": "Medium",
+          "firm": "Firm",
+          "extra_firm": "Extra firm"
+        }
+      },
+      "ibedflex_firmness_right": {
+        "name": "Right firmness",
+        "state": {
+          "supersoft": "Supersoft",
+          "very_soft": "Very soft",
+          "soft": "Soft",
+          "medium": "Medium",
+          "firm": "Firm",
+          "extra_firm": "Extra firm"
+        }
+      },
       "auto_pilot_2_side": {
         "name": "Mattress side",
         "state": {
@@ -15743,6 +15887,71 @@
           "off": "Off",
           "four_hours": "Four hours",
           "two_hours": "Two hours"
+        }
+      },
+      "btvibro_quantum": {
+        "name": "Quantum energy",
+        "state": {
+          "off": "Off",
+          "2": "2",
+          "4": "4",
+          "8": "8",
+          "10": "10",
+          "12": "12"
+        }
+      },
+      "btvibro_light": {
+        "name": "Light color or effect",
+        "state": {
+          "off": "Off",
+          "yellow": "Yellow",
+          "blue": "Blue",
+          "white": "White",
+          "gray": "Gray",
+          "orange": "Orange",
+          "brown": "Brown",
+          "gold": "Gold",
+          "pink": "Pink",
+          "purple": "Purple",
+          "turquoise": "Turquoise",
+          "green": "Green",
+          "red": "Red",
+          "variable_1": "Variable 1",
+          "variable_2": "Variable 2",
+          "variable_3": "Variable 3",
+          "variable_4": "Variable 4"
+        }
+      },
+      "btvibro_heat": {
+        "name": "Heating timer",
+        "state": {
+          "off": "Off",
+          "5": "5 min",
+          "10": "10 min",
+          "15": "15 min",
+          "20": "20 min",
+          "25": "25 min",
+          "30": "30 min",
+          "35": "35 min",
+          "40": "40 min",
+          "45": "45 min",
+          "50": "50 min",
+          "55": "55 min",
+          "60": "60 min",
+          "65": "65 min",
+          "70": "70 min",
+          "75": "75 min",
+          "80": "80 min",
+          "85": "85 min",
+          "90": "90 min"
+        }
+      },
+      "btvibro_heat_side": {
+        "name": "Heating side",
+        "state": {
+          "both": "Both sides",
+          "right": "Right",
+          "left": "Left"
         }
       },
       "king_care_left_relax_time": {
@@ -21322,6 +21531,29 @@
         }
       }
     },
+    "ibedflex_mattress": {
+      "name": "iBedFLEX mattress",
+      "description": "Sets the firmness of each zone, copies one side to the other, or changes the bed key.",
+      "fields": {
+        "device_id": {
+          "name": "Bed"
+        },
+        "side": {
+          "name": "Side"
+        },
+        "operation": {
+          "name": "Operation"
+        },
+        "settings": {
+          "name": "Settings",
+          "description": "Enter only the settings for this operation, as listed in the iBedFLEX guide."
+        },
+        "confirmed": {
+          "name": "Confirm",
+          "description": "Needed to set or remove the bed key."
+        }
+      }
+    },
     "adaptiq_profile": {
       "name": "Adaptiq Sleep firmness profile",
       "description": "Apply a comfort code, adjust the five zones or save posture presets on one mattress. Preview changes the mattress immediately. A new body shape and weight start a new profile.",
@@ -24920,6 +25152,45 @@
     "aireloom_adapt_options": {
       "message": "Check the layout, mattress side and profile values. For F4 choose a side. Only a saved profile can apply to both F4 sides."
     },
+    "ibedflex_code": {
+      "message": "The mattress refused the bed key. Enter the right one under **Settings > System > Repairs**."
+    },
+    "ibedflex_code_format": {
+      "message": "Choose a new key of four digits. The mattress does not accept its own default key."
+    },
+    "ibedflex_busy": {
+      "message": "The mattress is still changing its firmness, which can take up to 13 minutes. Wait for it to finish."
+    },
+    "ibedflex_refused": {
+      "message": "The mattress refused this change. Its firmness stays as it was."
+    },
+    "ibedflex_long_write": {
+      "message": "This Bluetooth connection cannot carry a firmness change. Connect through another adapter or proxy."
+    },
+    "ibedflex_occupied": {
+      "message": "Get off the mattress first. This only works on an empty one."
+    },
+    "ibedflex_refill": {
+      "message": "No zone needs a refill."
+    },
+    "ibedflex_copy": {
+      "message": "Copying a side needs a Smart Pro mattress set to one sleeper across both sides, with a saved firmness on that side."
+    },
+    "ibedflex_zones": {
+      "message": "Give one firmness for each zone, from head to foot. This mattress has {count} zones on each side."
+    },
+    "ibedflex_settings": {
+      "message": "Check the settings for this operation in the iBedFLEX guide."
+    },
+    "airwavy_receiver": {
+      "message": "The AirWavy mattress did not answer. Check that the address is right and that the AirWavy app is closed."
+    },
+    "airwavy_pump": {
+      "message": "The pump did not stop. Press Stop, then try again."
+    },
+    "airwavy_source": {
+      "message": "{source} audio is not connected to the mattress."
+    },
     "adaptiq_no_writer": {
       "message": "The mattress is missing a required writable Bluetooth characteristic. Check the selected device and reconnect."
     },
@@ -25336,6 +25607,18 @@
     },
     "richmat_remote_anti_snore": {
       "message": "Choose 1 to 30 interventions, or 5 to 30 minutes in steps of 5."
+    },
+    "btvibro_massage_off": {
+      "message": "Turn on the massage first."
+    },
+    "btvibro_massage_on": {
+      "message": "Turn off the massage before you turn on sleep mode."
+    },
+    "btvibro_sleep_mode": {
+      "message": "Turn off sleep mode first."
+    },
+    "btvibro_heating_off": {
+      "message": "Choose a heating time first."
     }
   },
   "issues": {
@@ -25450,6 +25733,26 @@
         "abort": {
           "entry_missing": "This bed is no longer set up.",
           "pin_saved": "A PIN is already saved for this bed, or it is no longer an Octo bed. Nothing was changed."
+        }
+      }
+    },
+    "ibedflex_code": {
+      "title": "Bed key needed for {name}",
+      "fix_flow": {
+        "step": {
+          "init": {
+            "title": "Enter the bed key for {name}",
+            "description": "**{name}** refused the bed key Home Assistant uses, so its controls do not work. Enter the four-digit key from the iBedFLEX app. Home Assistant saves it and reconnects.\n\nIf nobody remembers it, reset it in the app or with the **iBedFLEX mattress** action.",
+            "data": {
+              "ibedflex_user_code": "Bed key"
+            }
+          }
+        },
+        "error": {
+          "invalid_pin": "Enter exactly four digits."
+        },
+        "abort": {
+          "entry_missing": "This mattress is no longer set up."
         }
       }
     },
@@ -27135,6 +27438,14 @@
         "quality_wait": "Pressure test · Accept baseline and start ten-minute wait",
         "quality_compare": "Pressure test · Compare after ten minutes",
         "quality_low": "Pressure test · Accept comparison and lower pressure"
+      }
+    },
+    "ibedflex_operation": {
+      "options": {
+        "set_zones": "Set zone firmness",
+        "copy_side": "Copy one side to the other",
+        "set_user_code": "Set the bed key",
+        "reset_user_code": "Remove the bed key"
       }
     },
     "aireloom_adapt_source": {

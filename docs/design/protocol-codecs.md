@@ -142,6 +142,7 @@ docstring names its routes and their evidence.
 | Malouf (O2 Okin-like Malouf frames) | `codec/malouf.py` | `profiles/malouf.py` | [Malouf](../beds/malouf.md) | `tests/malouf_vectors.py` |
 | HEKA | `codec/aidi.py`, `codec/heka.py`, `codec/heka_report.py` | `profiles/heka.py` | [HEKA](../beds/heka.md) | `tests/heka_vectors.py` |
 | Glamour: Smart Bed, MLS Sleep and 瑞梦思Sleep | `codec/glamour.py` on `codec/heka.py` | `profiles/glamour.py` | [Glamour air mattresses](../beds/glamour.md) | `tests/glamour_vectors.py` |
+| BTvibro massage apps | `codec/btvibro.py` on `codec/suta.py` | `profiles/btvibro.py` | [BTvibro massage mattresses](../beds/btvibro.md) | `tests/btvibro_vectors.py` |
 | FitBed | `codec/fitbed.py` | `profiles/fitbed.py` | [FitBed](../beds/fitbed.md) | `tests/fitbed_vectors.py` |
 | Ortho-Well and OrthoWell Smart | `codec/orthowell.py` on `codec/ahb_mybed.py`, `codec/smart_air_bed.py` and `codec/smart_zone_bed.py` | `profiles/orthowell.py` | [Ortho-Well air mattresses](../beds/orthowell.md) | `tests/orthowell_vectors.py` |
 | HHC `$#` frames: MotoMotion (from `main`), MotoSleep and Power Bob | `codec/motomotion.py` | `profiles/motomotion.py`, `profiles/motosleep.py` | [HHC `$#` frames](../beds/motomotion.md) | `tests/motomotion_vectors.py` |
@@ -189,6 +190,16 @@ bytes. Its notification stream uses the declared length and checksum to
 separate messages. SensAI retains its own continuation rule. The two apps
 share the thermostat and level controls, with separate model selection,
 startup, feedback and app actions.
+
+## BTvibro
+
+The ten [BTvibro massage apps](../beds/btvibro.md) are one app sold under ten names
+and send the same bytes. Their line, text plus CR LF, is `codec/suta.py`'s, so
+`codec/btvibro.py` builds on it and adds the letters, the digit widths and the digit
+orders, which SUTA's word commands lack. Ativitá's settings carry no `AT+`, padding or
+line end, and CHEERS writes unterminated `AT+IO` commands. Neither builds the
+[frozen lines](../../tests/btvibro_vectors.py). What an app shows and where it writes
+are fields of its row in `profiles/btvibro.py`.
 
 ## HEKA
 
@@ -1261,6 +1272,23 @@ The [controller](../../custom_components/adjustable_bed/beds/aireloom_adapt/cont
 coordinates multipart replies, the supervised test and verification of a saved
 download before erasure. The [Aireloom Remote base](../beds/okin-nframe.md#aireloom-remote)
 keeps its independent controls.
+
+iBedFLEX comes from the same maker and sends the same serial, clock and firmness
+envelopes to the same channels, so it is a profile on this codec. All of its
+firmness, clock, body data and session frames match byte for byte. The codec gains
+the user code and leak test opcodes and the 28-byte stored firmness read. Its
+[profile](../../custom_components/adjustable_bed/profiles/ibedflex.py) owns the
+three tube types, the sleeping arrangements, both pressure tables and the refill
+limits. Its status frame names the sides in the opposite order from Adapt, and the
+progress formula is the one Auto Pilot 2.0 already uses.
+
+## AirWavy text codec
+
+AirWavy sends bare text such as `BAR=5` and `PON`. Among the text codecs,
+`codec/ascii_io.py` writes `AT+IO` outputs and `codec/instant_comfort.py` ends each
+line and separates its fields with `>`. Neither reproduces a single frame, so
+[`codec/airwavy.py`](../../custom_components/adjustable_bed/codec/airwavy.py) covers
+the commands and reports. See [AirWavy](../beds/airwavy.md) and `tests/test_airwavy.py`.
 
 ## Auto Pilot 2.0
 

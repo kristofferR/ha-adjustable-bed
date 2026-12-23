@@ -157,6 +157,7 @@ from .profiles.askona import MODEL_CHOICES as ASKONA_MODELS
 from .profiles.banville import CHOICES as BANVILLE_VARIANTS
 from .profiles.berun import PROFILES as BERUN_PROFILES
 from .profiles.bobpowerbase import PROFILE_CHOICES as BOB_PROFILES
+from .profiles.btvibro import APPS as BTVIBRO_APPS
 from .profiles.casper import CASPER_BASE_VARIANTS
 from .profiles.cheers_smart_bed import FIVE_STAR, FIVE_STAR_LABEL, STORAGE_101
 from .profiles.comfort_enhancement3 import CHOICES as APEX_CHOICES
@@ -347,6 +348,7 @@ VARIANTS_BY_BED_TYPE: dict[str, dict[str, str]] = {
     BED_TYPE_HEKA: HEKA_VARIANTS,
     BED_TYPE_ZLEEP: ZLEEP_VARIANTS,
     BED_TYPE_FITBED: FITBED_TYPES,
+    "btvibro": {key: app.label for key, app in BTVIBRO_APPS.items()},
     BED_TYPE_ORTHOWELL_SMART: ORTHOWELL_DIALECTS,
     **{bed_type: glamour_choices(bed_type) for bed_type in GLAMOUR_BED_TYPES},
     BED_TYPE_STAREEP: STAREEP_VARIANTS,
