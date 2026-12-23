@@ -870,15 +870,17 @@ the bed keeps moving until it arrives or you press Stop.
 | Memory 2 save | `01 01 12 03 00 00 00 00` |  |
 | Memory 3 recall | `01 01 15 03 00 00 00 00` |  |
 | Memory 3 save | `01 01 14 03 00 00 00 00` |  |
-| Head massage mode 1 | `01 01 01 02 00 00 00 00` | Minutes × 60 on timed pages, else 0 |
-| Head massage mode 2 | `01 01 02 02 00 00 00 00` | Minutes × 60 on timed pages, else 0 |
-| Head massage mode 3 | `01 01 03 02 00 00 00 00` | Minutes × 60 on timed pages, else 0 |
-| Foot massage mode 1 | `01 01 04 02 00 00 00 00` | Minutes × 60 on timed pages, else 0 |
-| Foot massage mode 2 | `01 01 05 02 00 00 00 00` | Minutes × 60 on timed pages, else 0 |
-| Foot massage mode 3 | `01 01 06 02 00 00 00 00` | Minutes × 60 on timed pages, else 0 |
-| Whole-bed massage mode 1 | `01 01 07 02 58 02 00 00` | Minutes × 60 on timed pages, else 0 |
-| Whole-bed massage mode 2 | `01 01 08 02 58 02 00 00` | Minutes × 60 on timed pages, else 0 |
-| Whole-bed massage mode 3 | `01 01 09 02 58 02 00 00` | Minutes × 60 on timed pages, else 0 |
+| Head massage mode 1 | `01 01 01 02 00 00 00 00` | Beds; minutes × 60 on timed pages, else 0 |
+| Head massage mode 2 | `01 01 02 02 00 00 00 00` | Beds; minutes × 60 on timed pages, else 0 |
+| Head massage mode 3 | `01 01 03 02 00 00 00 00` | Beds; minutes × 60 on timed pages, else 0 |
+| Foot massage mode 1 | `01 01 04 02 00 00 00 00` | Beds; minutes × 60 on timed pages, else 0 |
+| Foot massage mode 2 | `01 01 05 02 00 00 00 00` | Beds; minutes × 60 on timed pages, else 0 |
+| Foot massage mode 3 | `01 01 06 02 00 00 00 00` | Beds; minutes × 60 on timed pages, else 0 |
+| Whole-bed massage mode 1 | `01 01 07 02 58 02 00 00` | Beds; minutes × 60 on timed pages |
+| Whole-bed massage mode 2 | `01 01 08 02 58 02 00 00` | Beds; minutes × 60 on timed pages |
+| Whole-bed massage mode 3 | `01 01 09 02 58 02 00 00` | Beds; minutes × 60 on timed pages |
+| Sofa massage mode 1 | `01 01 01 02 00 00 00 00` | Pages TenOne, Ten, SofaoneML3Btn |
+| Sofa massage mode 2 | `01 01 02 02 00 00 00 00` | Pages TenOne, Ten |
 | Whole-bed massage strength | `01 01 10 02 05 00 00 00` | 5, 8, 10; sent 100 ms after the mode |
 | Head massage strength | `01 01 11 02 05 00 00 00` | 5, 8, 10; sent 200 ms after the mode |
 | Foot massage strength | `01 01 12 02 05 00 00 00` | 5, 8, 10; sent 200 ms after the mode |
@@ -902,6 +904,7 @@ the bed keeps moving until it arrives or you press Stop.
 <!-- /generated -->
 
 - **Massage:** Off stops every zone.
+- **Memory saves** ask for confirmation, as the apps do.
 - **Light level, Light time and Save light settings:** the level or color shows
   at once. Save sends the time and then stores the light. The apps do not say
   what unit the time has.

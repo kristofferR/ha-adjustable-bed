@@ -1249,7 +1249,9 @@ def relax_remote_cases() -> Iterator[Case]:
 
 def _relax_remote_actions(controller: Any) -> Iterator[Operation]:
     """Massage settings together, ``set_alarm``'s clocks and the password action."""
-    from datetime import datetime
+    from datetime import timedelta
+
+    from homeassistant.util import dt as dt_util
 
     from custom_components.adjustable_bed.alarm import AlarmRequest
 
@@ -1262,12 +1264,14 @@ def _relax_remote_actions(controller: Any) -> Iterator[Operation]:
                     yield f"{minutes} min", functools.partial(controller.set_massage_timer, minutes)
             for force in (1, 2, 3):
                 yield f"{zone} {force}", functools.partial(controller.massage_force, zone, force)
-    now = datetime(2026, 12, 21, 7)
     if controller.profile.clocks:
+        now = dt_util.now()
+        ring = now + timedelta(hours=1)
         for slot in (1, 2):
             for enabled in (True, False):
                 request = AlarmRequest(
-                    enabled=enabled, hour=8, weekdays=(0,), slot=slot, reference_time=now,
+                    enabled=enabled, hour=ring.hour, minute=ring.minute,
+                    weekdays=(ring.weekday(),), slot=slot, reference_time=now,
                     wake_action="backrest" if slot == 1 else "none", massage=slot == 1,
                 )
                 yield (

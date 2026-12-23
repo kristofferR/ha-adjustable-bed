@@ -6,9 +6,11 @@ import asyncio
 import sys
 from collections.abc import Callable
 from dataclasses import dataclass, field
+from functools import partial
 from typing import TYPE_CHECKING, Any, Final
 
 from bleak import BleakClient
+from homeassistant.util import dt as dt_util
 
 from ...alarm import AlarmCapability, AlarmRequest
 from ...app_session import app_session
@@ -25,10 +27,10 @@ from ...state_keys import (
     UNDER_BED_LIGHTS_ON,
     UNDER_BED_LIGHTS_RGB,
 )
-from ..base import ProfileExecution, require_controller
+from ..base import BedController, ProfileExecution, require_controller
 from ..builder import BuildContext
 from ..cancellation import cancellable
-from ..catalog_buttons import Kind, catalog_button
+from ..catalog_buttons import Kind, catalog_button, save_button
 from ..entity_specs import (
     ControllerButtonSpec,
     ControllerMotorHoldSpec,
@@ -113,6 +115,10 @@ def select_link(client: BleakClient, remote: app.App) -> Link:
     ):
         raise BedNotConnectedError("relax_remote_gatt")
     return Link(client, write, notify)
+
+
+async def _save_memory(slot: int, controller: BedController) -> None:
+    await controller.program_memory_confirmed(slot)
 
 
 class RelaxRemoteController(ProfileExecution[app.Model], SynDataController):
@@ -401,11 +407,12 @@ class RelaxRemoteController(ProfileExecution[app.Model], SynDataController):
             # A repeated serial could pass for the last release's own STOP.
             counters.held = 0
         first = self.profile.app.release_ms[0]
-        await self._release_burst(
+        if not await self._release_burst(
             self._live(),
             lambda: self.local.counters.control(app.STOP, cached=cached),
             tuple(at - first for at in self.profile.app.release_ms),
-        )
+        ):
+            raise BedNotConnectedError
 
     move_head_stop = stop_all
     move_back_stop = stop_all
@@ -438,7 +445,19 @@ class RelaxRemoteController(ProfileExecution[app.Model], SynDataController):
         self.validate_memory_recall(memory_num)
         await self._control(app.MEMORY_RECALL[memory_num - 1])
 
+    # The apps save after a long press and an OK, so a save here asks first.
+    @property
+    def memory_programming_requires_confirmation(self) -> bool:
+        return True
+
+    @property
+    def memory_slots_programmed_by_presets(self) -> frozenset[int]:
+        return frozenset(range(1, self.memory_slot_count + 1))
+
     async def program_memory(self, memory_num: int) -> None:
+        raise invalid("button_confirmation_required")
+
+    async def program_memory_confirmed(self, memory_num: int) -> None:
         self.validate_memory_recall(memory_num)
         await self._control(app.MEMORY_SAVE[memory_num - 1])
 
@@ -637,15 +656,22 @@ class RelaxRemoteController(ProfileExecution[app.Model], SynDataController):
         if not alarm.enabled:
             await self._control(delete, link=link)
             return
-        seconds, days = easyctrl.alarm_values(
-            alarm.hour, alarm.minute, alarm.weekdays, alarm.reference_time
-        )
+        days = 0
+
+        def time_left() -> bytes:
+            # Connecting or a queued command can delay this frame, so count from now.
+            nonlocal days
+            seconds, days = easyctrl.alarm_values(
+                alarm.hour, alarm.minute, alarm.weekdays, dt_util.now()
+            )
+            return self.local.counters.control(countdown, seconds)
+
         chosen = (
             app.SLEEP_CLOCK_FUNCTION
             if alarm.slot == 2
             else _FUNCTION[alarm.wake_action == "backrest", alarm.massage]
         )
-        await self._control(countdown, seconds, link=link)
+        await self._send(time_left, link)
         await self._pause(app.CLOCK_DELAY_MS)
         await self._control(function, chosen | days << 8, link=link)
 
@@ -698,6 +724,15 @@ class RelaxRemoteController(ProfileExecution[app.Model], SynDataController):
                     kind=Kind.PRESET,
                 )
             )
+        ]
+        buttons += [
+            save_button(
+                f"program_memory_{slot}",
+                f"Save memory {slot}",
+                partial(_save_memory, slot),
+                enforce_confirmation=True,
+            )
+            for slot in range(1, self.memory_slot_count + 1)
         ]
         if self.profile.light_settings:
             buttons.append(

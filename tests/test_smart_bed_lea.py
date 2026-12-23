@@ -237,7 +237,7 @@ async def test_a_repeated_light_command_never_flips_it_back(pushes, reply_after)
 
 async def test_a_failed_toggle_write_asks_for_the_state_before_trying_again():
     client, _, data, _ = lea_receiver()
-    _, controller = await make_controller(client)
+    co, controller = await make_controller(client)
     with virtual_clock():
         await admit(controller)
         lit = False
@@ -255,8 +255,10 @@ async def test_a_failed_toggle_write_asks_for_the_state_before_trying_again():
         client.emit = bed
         with pytest.raises(BleakError):
             await controller.lights_on()
+        assert co.controller_state["under_bed_lights_on"] is None
         client.writes.clear()
         await controller.lights_on()
+        assert co.controller_state["under_bed_lights_on"] is True
     assert lit
     assert [frame for _, _, frame, _ in client.writes] == [W["actuator_status_query"]]
 

@@ -102,6 +102,13 @@ def _commands() -> str:
                     label = "Zero gravity (GERBRSI pages Two and Three)"
                 presets.setdefault(label, code)
     timed = app.MODELS["gerbrsi"][100].page.massage
+    # Sofa pages number their own massage from the first head code.
+    sofas: dict[int, list[str]] = {}
+    for model in app.MODELS["gerbrsi"].values():
+        for code in () if "head" in model.page.massage else model.page.massage.get("all", ()):
+            pages = sofas.setdefault(code, [])
+            if model.page_name not in pages:
+                pages.append(model.page_name)
     rows = [
         (f"{name} {direction}", control(code), "")
         for name, axis in motors.items()
@@ -118,10 +125,14 @@ def _commands() -> str:
         (
             f"{'Whole-bed' if zone == 'all' else zone.capitalize()} massage mode {mode}",
             control(code, 600 if zone == "all" else 0),
-            "Minutes × 60 on timed pages, else 0",
+            f"Beds; minutes × 60 on timed pages{'' if zone == 'all' else ', else 0'}",
         )
         for zone, codes in timed.items()
         for mode, code in enumerate(codes, 1)
+    ]
+    rows += [
+        (f"Sofa massage mode {mode}", control(code), f"Pages {', '.join(pages)}")
+        for mode, (code, pages) in enumerate(sofas.items(), 1)
     ]
     rows += [
         (

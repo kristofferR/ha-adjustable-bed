@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import json
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock
@@ -411,6 +411,67 @@ async def test_a_stop_lost_with_its_link_is_reported_and_never_sent_late(bed_typ
     assert len(frames(coordinator)) == 1
 
 
+@pytest.mark.parametrize("bed_type", list(app.MODELS))
+async def test_an_explicit_stop_that_sends_nothing_is_reported(bed_type):
+    controller, coordinator = make(bed_type, 2)
+    await controller.start_notify()
+    # The link goes after the call starts, before its first STOP.
+    asyncio.get_running_loop().call_soon(controller.on_disconnect)
+    with virtual_clock(), pytest.raises(BedNotConnectedError):
+        await controller.move_back_stop()
+    assert not frames(coordinator)
+
+
+# Memory
+
+
+@pytest.mark.parametrize("bed_type", list(app.MODELS))
+async def test_a_memory_save_needs_confirmation(bed_type):
+    controller, coordinator = make(bed_type, 2)
+    await controller.start_notify()
+    with raises_key("button_confirmation_required"):
+        await controller.program_memory(1)
+    assert not frames(coordinator)
+    for slot in (1, 2):
+        await controller.program_memory_confirmed(slot)
+    with pytest.raises(ValueError):
+        await controller.program_memory_confirmed(3)
+    assert [frame[2:] for frame in frames(coordinator)] == ["01100300000000", "01120300000000"]
+    saves = [s for s in controller.controller_button_specs if s.key.startswith("program_memory_")]
+    assert [s.key for s in saves] == ["program_memory_1", "program_memory_2"]
+    assert all(s.requires_confirmation and s.enforce_confirmation for s in saves)
+
+
+async def test_the_save_action_asks_before_overwriting_a_memory(
+    hass, mock_coordinator_connected, enable_custom_integrations, mock_bleak_client
+):
+    _, device = await loaded_bed(hass, mock_bleak_client, "gerbrsi", "2")
+
+    async def save(**confirmation):
+        await hass.services.async_call(
+            DOMAIN, "save_preset", {"device_id": device, "preset": 1, **confirmation}, blocking=True
+        )
+        return [c.args[1].hex() for c in mock_bleak_client.write_gatt_char.await_args_list]
+
+    with raises_key("button_confirmation_required"):
+        await save()
+    assert await save(confirmed=True) == ["0201100300000000"]
+
+    (button,) = [
+        row.entity_id
+        for row in er.async_entries_for_device(er.async_get(hass), device)
+        if row.unique_id.endswith("program_memory_2")
+    ]
+    with raises_key("button_confirmation_required"):
+        await hass.services.async_call("button", "press", {"entity_id": button}, blocking=True)
+    mock_bleak_client.write_gatt_char.reset_mock()
+    await hass.services.async_call(
+        DOMAIN, "press_confirmed", {"entity_id": button, "confirmed": True}, blocking=True
+    )
+    (sent,) = mock_bleak_client.write_gatt_char.await_args_list
+    assert sent.args[1].hex() == "0301120300000000"
+
+
 async def test_the_storage_page_taps_run_until_stop():
     controller, coordinator = make("rmt_relax", 14)
     await controller.start_notify()
@@ -580,19 +641,33 @@ def clock(**changes):
     )
 
 
-async def test_both_clocks_send_a_countdown_then_their_function():
+@pytest.fixture
+def set_now(monkeypatch):
+    """Set the wall clock, which then runs with the event loop's."""
+
+    def set_now(now):
+        loop = asyncio.get_running_loop()
+        start = loop.time()
+        monkeypatch.setattr(
+            bed.dt_util, "now", lambda: now + timedelta(seconds=loop.time() - start)
+        )
+
+    return set_now
+
+
+async def test_both_clocks_send_a_countdown_then_their_function(monkeypatch):
     controller, coordinator = make("gerbrsi", 7)
     await controller.start_notify()
 
     async def program():
         # The report's own examples: V087 to V094.
+        monkeypatch.setattr(bed.dt_util, "now", lambda: datetime(2026, 12, 21, 7))
         await controller.configure_alarm(clock(wake_action="backrest", massage=True))
         await controller.configure_alarm(
             clock(hour=6, weekdays=tuple(range(7)), wake_action="backrest")
         )
-        await controller.configure_alarm(
-            clock(slot=2, weekdays=(6,), reference_time=datetime(2026, 12, 26, 7))
-        )
+        monkeypatch.setattr(bed.dt_util, "now", lambda: datetime(2026, 12, 26, 7))
+        await controller.configure_alarm(clock(slot=2, weekdays=(6,)))
         await controller.configure_alarm(clock(enabled=False))
         await controller.configure_alarm(clock(enabled=False, slot=2))
 
@@ -600,6 +675,23 @@ async def test_both_clocks_send_a_countdown_then_their_function():
     frozen = [row[2][2:] for row in REPORTS["gerbrsi"]["vectors"] if "V087" <= row[0] <= "V094"]
     assert [frame[2:] for _, frame in sent] == frozen
     assert [at for at, _ in sent] == [0, 150, 150, 300, 300, 450, 450, 450]
+
+
+async def test_a_delayed_clock_counts_from_the_moment_it_is_sent(set_now):
+    controller, coordinator = make("rmt_relax", 61)
+    await controller.start_notify()
+    with virtual_clock():
+        # Monday night, with ten seconds left of the day when the action was called.
+        called = datetime(2026, 12, 21, 23, 59, 50)
+        set_now(called)
+        request = clock(hour=0, minute=1, weekdays=(1,), reference_time=called)
+        async with controller._ble_lock:
+            task = asyncio.create_task(controller.configure_alarm(request))
+            await asyncio.sleep(30)
+        await task
+    countdown, function = frames(coordinator)
+    # 00:00:20 on Tuesday: 40 seconds left, and Tuesday is now the first day.
+    assert (countdown[4:], function[4:]) == ("100428000000", "110400010000")
 
 
 @pytest.mark.parametrize(
@@ -772,6 +864,27 @@ async def test_the_password_action(
     assert frame is None or frame not in trace
     if frame:
         assert "redacted" in trace
+
+
+async def test_a_stop_while_the_password_action_loads_cancels_it(
+    hass, mock_coordinator_connected, enable_custom_integrations, mock_bleak_client, monkeypatch
+):
+    from custom_components.adjustable_bed.beds.relax_remote import services
+    from custom_components.adjustable_bed.runtime_data import entry_runtime
+
+    entry, device = await loaded_bed(hass, mock_bleak_client, "rmt_relax", "16", "018103f000000000")
+    original = services.async_import_modules
+
+    async def stopped(*args):
+        await entry_runtime(hass, entry.entry_id).async_stop_command()
+        await original(*args)
+
+    monkeypatch.setattr(services, "async_import_modules", stopped)
+    await hass.services.async_call(
+        DOMAIN, "rmt_relax_password", {"device_id": device, "password": "123456"}, blocking=True
+    )
+    sent = [c.args[1].hex() for c in mock_bleak_client.write_gatt_char.await_args_list]
+    assert sent == ["0101010000000000"]  # Only the STOP.
 
 
 async def test_only_the_password_model_takes_a_password():

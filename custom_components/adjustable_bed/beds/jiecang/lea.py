@@ -263,7 +263,13 @@ class LeaController(QualifiedJiecangController[_Session]):
             UNDER_BED_LIGHTS_ON(target), is_current=lambda: self._current(session) and self._light_on is target,
         ):
             await self._write(session, LEA_TOUCH_UP, cancel, command_frame=False)
-            await self._write(session, LEA_LIGHT_TOGGLE, cancel, on_submit=submitted, on_written=written)
+            try:
+                await self._write(session, LEA_LIGHT_TOGGLE, cancel, on_submit=submitted, on_written=written)
+            except BaseException:
+                # Unknown until the next report, unless a newer connection already asked.
+                if self._light_on is None and self._coordinator.connection_generation == session.generation:
+                    self.forward_controller_state_updates(UNDER_BED_LIGHTS_ON(None))
+                raise
 
     async def _set_light(self, on: bool) -> None:
         session = self._live()
