@@ -84,10 +84,12 @@ from scripts.codec_docs import (
     _motionflex,
     _muuegm,
     _okimiki,
+    _richmat_early,
     _richmat_legacy,
     _richmat_mh_apps,
     _richmat_brand_apps,
     _richmat_remote_apps,
+    _rmbed,
     _sleepfunction,
     _tss_remote,
 )
@@ -148,7 +150,7 @@ _RICHMAT_NAMES = {
             (
                 *("Revive Control", "Best Mattress", "Blvd Home", "HARMONY", "Posh+ Lavish", "Idealbed", "Thomas Cole Sleep"),
                 *("RUF Betten", "W.Silver", "AMERICANSTAR", "Bailey", "TX"),
-                *("Nisco", "MLILY Supreme", "Bed Tech", "DoctorSleep"),
+                *("Nisco", "MLILY Supreme", "Bed Tech", "DoctorSleep", "RMBed", "RMSmart Bed"),
             ),
             strict=True,
         )
@@ -363,6 +365,8 @@ def render_richmat_profiles() -> str:
             ("MLILY 1.0.3", "`mlily_classic`",
              ", ".join(key.upper() for key in richmat_profiles.CLASSIC_TRANSPORTS),
              "explicit remote layout", "renewable lease"),
+            ("Early remote apps", "`richmat_classic_apps`", "third service, by position",
+             "per-layout keys", "renewable lease"),
             *(
                 (
                     _RICHMAT_NAMES[key],
@@ -2085,8 +2089,10 @@ BLOCKS.append((GUIDE, "mlily-remote-commands", render_mlily_remote))
 BLOCKS += _sleepfunction.BLOCKS
 
 BLOCKS += _bedtech_classic.BLOCKS
+BLOCKS += _rmbed.BLOCKS
 BLOCKS += _dreamlab.BLOCKS
 BLOCKS += _tss_remote.BLOCKS
+BLOCKS += _richmat_early.BLOCKS
 
 
 BLOCKS += LP2_BLOCKS

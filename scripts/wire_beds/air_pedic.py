@@ -1,12 +1,16 @@
 """Air-Pedic Adjustable Air Bed 1.2.238, ANM, RAS and both base layouts.
 
+The ``comfort_*`` and ``instant_*`` models follow Instant Comfort and Personal
+Comfort 1.6.219: a two-port target in both value bytes, a port request that
+names a side, and a base with a pillow motor and a stored pillow setting.
+
 The pressures, travel duration, notify echoes and GATT properties are synthetic.
 The bases never report motor positions. Neither pump has a held motor gesture.
 """
 
 from __future__ import annotations
 
-from scripts.wire_calls import method
+from scripts.wire_calls import method, set_value
 
 from . import FiniteProbe, Notify, Recipe, Route
 
@@ -26,8 +30,9 @@ class Receiver:
 
 
 class Air(Receiver):
-    def __init__(self, ports: int = 0) -> None:
+    def __init__(self, ports: int = 0, *, comfort: bool = False) -> None:
         self.ports = ports
+        self.comfort = comfort
         self.pressures = [[25, 30], [35, 40]]
         self.reserved = 0
         self.busy = False
@@ -92,7 +97,10 @@ class Air(Receiver):
         ports, op, first, second = data[1:5]
         side = data[7]
         if op == 0x92:
-            if ports not in (self.ports, 4) or side != 1:
+            if (
+                ports not in (self.ports, 2 if self.comfort else 4)
+                or (side in (2, 3)) != self.comfort
+            ):
                 raise ValueError("Invalid ports request")
         elif ports != self.ports or side not in (2, 3):
             raise ValueError("Incorrect ANM pressure layout or side")
@@ -124,7 +132,9 @@ class Air(Receiver):
             reply(op)
         elif self.reserved == side and 10 <= second <= 50:
             if ports == 2:
-                if first or op != (1 if second > self.pressures[side - 2][0] else 2):
+                if first != (second if self.comfort else 0) or op != (
+                    1 if second > self.pressures[side - 2][0] else 2
+                ):
                     raise ValueError("Wrong two-port direction")
                 self.target = (side, second, 0)
             elif op == 3 and 10 <= first <= 50:
@@ -181,7 +191,7 @@ class Base(Receiver):
             self.variant != "reverie"
             and uuid.startswith("db8010")
             and uuid[8:] == _SUFFIX
-            and len(data) == 1
+            and (len(data) == 1 or uuid[6:8] == "e0")
         ):
             key = uuid[6:8]
             values = {
@@ -193,9 +203,14 @@ class Base(Receiver):
                 "a0": (0, 100),
                 "d0": (*range(1, 8), *range(132, 136)),
             }
-            if self.variant == "rev_lumbar":
+            if self.variant in ("rev_lumbar", "instant_base_pillow"):
                 values["20"] = range(3)
-            if data[0] not in values.get(key, ()):
+            elif self.variant == "instant_base":
+                values["20"] = (0,)
+            if key == "e0" and self.variant.startswith("instant_"):
+                if data != bytes((1, 10, self.variant == "instant_base_pillow", 0)):
+                    raise ValueError("Unexpected pillow setting")
+            elif data[0] not in values.get(key, ()):
                 raise ValueError("Unexpected REV value or destination")
             if key in ("20", "21", "22"):
                 if self.moving not in (None, uuid):
@@ -220,6 +235,22 @@ def build(route: Route) -> Recipe | None:
                 "right:refresh": method("async_refresh_diagnostics"),
             },
         )
-    if route.variant in ("reverie", "rev", "rev_lumbar"):
+    if route.variant in ("comfort_anm", "comfort_ras"):
+        two = route.receiver_options.get("ports") == 2
+        zones = {"middle": (22, 33)} if two else {"middle": (22, 33), "ends": (37, 42)}
+        return Recipe(
+            Air(**route.receiver_options, comfort=True),
+            finite=FiniteProbe(method("set_pressures", "right", 29, None), 400, 200),
+            extra={
+                **{
+                    f"{side}:{zone}": set_value("number", f"air_pedic_{side}_{zone}", levels[index])
+                    for index, side in enumerate(("left", "right"))
+                    for zone, levels in zones.items()
+                },
+                "right:stop": method("stop_all"),
+                "right:refresh": method("async_refresh_diagnostics"),
+            },
+        )
+    if route.variant in ("reverie", "rev", "rev_lumbar", "instant_base", "instant_base_pillow"):
         return Recipe(Base(route.variant), lease_control="head_up", renew=(1200, 800))
     return None

@@ -62,16 +62,22 @@ def _trailer(body: bytes) -> bytes:
 
 def frame(*elements: bytes, preserve_ciphertext: bool = False) -> bytes:
     body = b"".join(bytes((len(element) + 1,)) + element for element in elements)
-    plain = bytes((len(body) + 1,)) + body
+    return seal(bytes((len(body) + 1,)) + body, preserve_ciphertext=preserve_ciphertext)
+
+
+def seal(
+    plain: bytes, *, preserve_ciphertext: bool = False, cipher: Cipher[modes.ECB] = _CIPHER
+) -> bytes:
+    """Encrypt plaintext that already carries its lengths. SleepyQ has its own key."""
     padder = padding.PKCS7(128).padder()
-    encryptor = _CIPHER.encryptor()
-    cipher = encryptor.update(padder.update(plain) + padder.finalize()) + encryptor.finalize()
+    encryptor = cipher.encryptor()
+    sealed = encryptor.update(padder.update(plain) + padder.finalize()) + encryptor.finalize()
     if preserve_ciphertext:
-        frame = _HEADER + bytes((len(cipher) + 5,)) + cipher
+        frame = _HEADER + bytes((len(sealed) + 5,)) + sealed
         return frame + _crc(frame).to_bytes(2, "little")
     # The app converts through an unsigned BigInteger before writing the carrier.
-    cipher = cipher.lstrip(b"\x00") or b"\x00"
-    frame = _HEADER + bytes((len(cipher) + 5,)) + cipher
+    sealed = sealed.lstrip(b"\x00") or b"\x00"
+    frame = _HEADER + bytes((len(sealed) + 5,)) + sealed
     return frame + _trailer(frame)
 
 
@@ -219,12 +225,23 @@ def _elements(frame: bytes, *, allow_partial: bool = False) -> Elements:
     return _decrypt(frame[3:-2], allow_partial=allow_partial)
 
 
-def _decrypt(cipher: bytes, *, allow_partial: bool, slice_total: bool = False) -> Elements:
-    if not cipher or len(cipher) % _BLOCK_BYTES:
+def unseal(frame: bytes, cipher: Cipher[modes.ECB]) -> Elements:
+    """The elements of one complete frame under another app's key."""
+    return _decrypt(frame[3:-2], allow_partial=True, slice_total=True, cipher=cipher)
+
+
+def _decrypt(
+    sealed: bytes,
+    *,
+    allow_partial: bool,
+    slice_total: bool = False,
+    cipher: Cipher[modes.ECB] = _CIPHER,
+) -> Elements:
+    if not sealed or len(sealed) % _BLOCK_BYTES:
         return ()
     try:
-        decryptor = _CIPHER.decryptor()
-        padded = decryptor.update(cipher) + decryptor.finalize()
+        decryptor = cipher.decryptor()
+        padded = decryptor.update(sealed) + decryptor.finalize()
         unpadder = padding.PKCS7(128).unpadder()
         plain = unpadder.update(padded) + unpadder.finalize()
     except ValueError:

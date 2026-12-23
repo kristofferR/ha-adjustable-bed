@@ -15,6 +15,7 @@ from .beds.reverie.pairlink_protocol import (
     PAIRLINK_NOTIFY_UUID,
     PAIRLINK_WRITE_UUID,
 )
+from .codec import zleep
 from .const import (
     BED_TYPE_REVERIE_PAIRLINK,
     BED_TYPE_SLEEP_NUMBER,
@@ -45,6 +46,7 @@ from .const import (
     SLEEP_NUMBER_AUTH_CHAR_UUID,
 )
 from .profiles import aireloom_adapt, bryte
+from .profiles.tec_moon import CONF_TEC_MOON_UNIT_ID
 
 if TYPE_CHECKING:
     from homeassistant.core import HomeAssistant
@@ -59,7 +61,9 @@ _CREDENTIAL_KEYS = {
     CONF_PAIRLINK_PASSWORD_TEXT,
     "bryte_license",
     "bryte_serial",
+    CONF_TEC_MOON_UNIT_ID,
     bryte.V4.service,  # Service data contains the serial even before setup.
+    zleep.ADVERTISEMENT,  # Service data contains the device's address.
     "registration",
     "homelink_key",
     "homelink_did",
@@ -69,6 +73,8 @@ _CREDENTIAL_KEYS = {
     "ergobq_stamp",
     "ergobq_serial",
     "taly_pin",
+    "sleepyq_account",
+    "ibedflex_user_code",
     "octo_pin_confirmation",
     "authcode",
     "authtoken",
@@ -121,8 +127,8 @@ MAC_ADDRESS_PATTERN = re.compile(
 _HEALTH_KEY = re.compile(
     r"_(?:heart|heartbeat|breath|breathing|respiration|respiratory|apnea|hrv|occupancy"
     r"|occupied|presence|inbed|onbed|outbed|awake|awakening|snoring|in_bed|on_bed|out_bed"
-    r"|bed_exit|leave_bed|body_move|body_movement|body_revolve|snore_duration"
-    r"|movement_samples|motion_window|smartlife|aireloom_adapt|auto_pilot_2|homelink_(?:weight|sleep_depth|sleep_state)"
+    r"|bed_exit|leave_bed|body_move|body_movements?|body_revolve|snore_duration|snore_count"
+    r"|movement_samples|motion_window|smartlife|(?:king_care|sleepyq)_[a-z_]+_pressure|aireloom_adapt|ibedflex|auto_pilot_2|homelink_(?:weight|sleep_depth|sleep_state)"
     r"|sleep_(?:report|data|stage|score|history|status|quality)|report_cache)_"
 )
 

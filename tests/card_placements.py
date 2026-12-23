@@ -250,6 +250,8 @@ def runtime_variants(controllers: Iterable[BedController]) -> Iterator[BedContro
     from custom_components.adjustable_bed.beds.harlequin import HarlequinController
     from custom_components.adjustable_bed.beds.ictrl_x1 import ICtrlX1Controller
     from custom_components.adjustable_bed.beds.jiecang.avanti import AvantiController
+    from custom_components.adjustable_bed.beds.jiecang.dream_motion import DreamMotionController
+    from custom_components.adjustable_bed.beds.jiecang.dream_relax import DreamRelaxController
     from custom_components.adjustable_bed.beds.jiecang.lea import LeaController
     from custom_components.adjustable_bed.beds.jiecang.vitapur import VitapurController
     from custom_components.adjustable_bed.beds.keeson.enso import EnsoController
@@ -307,6 +309,7 @@ def runtime_variants(controllers: Iterable[BedController]) -> Iterator[BedContro
     from custom_components.adjustable_bed.beds.truemotion.controller import TrueMotionController
     from custom_components.adjustable_bed.beds.vibradorm.app import VibradormAppController
     from custom_components.adjustable_bed.beds.vmatbasic.controller import VMatBasicController
+    from custom_components.adjustable_bed.beds.zleep.controller import ZleepController
     from custom_components.adjustable_bed.codec import active_sleep as active_sleep_codec
     from custom_components.adjustable_bed.const import DORSAL_ROOMI_S655_PLUS
     from custom_components.adjustable_bed.profiles import (
@@ -329,6 +332,7 @@ def runtime_variants(controllers: Iterable[BedController]) -> Iterator[BedContro
         LAYOUTS as SIMMONS_BLUE_LAYOUTS,
     )
     from custom_components.adjustable_bed.profiles.suta import ROUTES as SUTA_ROUTES
+    from custom_components.adjustable_bed.profiles.zleep import Feature as ZleepFeature
 
     def variant(controller: BedController, **attributes: object) -> BedController:
         clone = copy.copy(controller)
@@ -345,17 +349,24 @@ def runtime_variants(controllers: Iterable[BedController]) -> Iterator[BedContro
             yield variant(controller, profile=AUTO_PILOT_MODELS["WTC-X6A"])
         if isinstance(controller, AtivitaController):
             status = controller.profile.new_status()
-            for frame in (b"MECC0CB0PC0PB0", b"V2", b"#P1"):
+            reports = b"MECC0CB0PC0PB0 V2 #P1"
+            if controller.profile.unreported:  # Nothing shows before its report.
+                reports = b"MCC0CB0PC0PB0 B1 C15 D1 F1 N0 G1500 L2 V1 I1 H8 J15 O1 P15 U15 ES1L1C1P1"
+            for frame in reports.split():
                 status.receive(frame)
             yield variant(controller, status=status)
+            if controller.profile.points == "drawn":  # Two zones have names of their own.
+                status = copy.deepcopy(status)
+                status.receive(b"Es1L0C0P1")
+                yield variant(controller, status=status)
         if isinstance(controller, AvantiController):
             yield variant(controller, _layout_verified=True, _alarm_visible=True, _human_visible=controller.model.human)
-        if isinstance(controller, VitapurController):
+        if isinstance(controller, (DreamMotionController, VitapurController)):
             yield variant(
                 controller, _layout_verified=True, _alarm_visible=True, _human_visible=True,
                 _has_light=True, _has_massage=True,
             )
-        if isinstance(controller, LeaController):
+        if isinstance(controller, (DreamRelaxController, LeaController)):
             yield variant(controller, _layout_verified=True)
         if isinstance(controller, ICtrlX1Controller):
             yield variant(controller, session=replace(controller.session, layout=controller.profile.layouts[4]))
@@ -417,6 +428,8 @@ def runtime_variants(controllers: Iterable[BedController]) -> Iterator[BedContro
         yield controller
         if isinstance(controller, ErgoBQController):
             yield variant(controller, axes=(1, 2, 3, 4))
+        if isinstance(controller, ZleepController):
+            yield variant(controller, features=set(ZleepFeature))
         if isinstance(controller, RestonicController):
             for layout in ("lombar", "infinity"):
                 yield RestonicController(controller._coordinator, branch="box24", layout=layout)

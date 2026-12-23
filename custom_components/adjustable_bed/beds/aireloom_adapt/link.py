@@ -7,12 +7,12 @@ import time
 from collections.abc import Callable
 from contextlib import suppress
 from dataclasses import dataclass, field, replace
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Protocol
 
 from bleak.exc import BleakError
 
 from ...codec import aireloom_adapt as wire
-from ...controller_state import StateKey
+from ...controller_state import StateKey, StateUpdate
 from ...errors import BedNotConnectedError, failed, invalid
 from ...profiles import aireloom_adapt as app
 from ..base import ProfileExecution
@@ -30,6 +30,7 @@ if TYPE_CHECKING:
     from bleak.backends.service import BleakGATTServiceCollection
 
     from ...coordinator import AdjustableBedCoordinator
+    from ...execution import ExecutionCapabilities
     from ..lifecycle import ControllerSession
 
 PRESSURES = tuple(StateKey[int | None](f"aireloom_adapt_pressure_{i + 1}") for i in range(12))
@@ -37,6 +38,16 @@ RECORDING = tuple(StateKey[str | None](f"aireloom_adapt_session_{i}") for i in (
 MOVEMENT = StateKey[bool | None]("aireloom_adapt_body_movement")
 PRESENCE = tuple(StateKey[bool | None](f"aireloom_adapt_presence_{i}") for i in ("left", "right"))
 STATES = ("standby", "starting", "recording", "ending")
+
+
+class Profile(Protocol):
+    """What the link needs from an app's mattress layout."""
+
+    @property
+    def zones(self) -> range: ...
+
+    @property
+    def execution(self) -> ExecutionCapabilities: ...
 
 
 @dataclass(slots=True)
@@ -80,8 +91,8 @@ class Link:
                 self.samples.put_nowait(self.latest)
 
 
-class MattressLink(ProfileExecution[app.Layout], MattressController):
-    def __init__(self, coordinator: AdjustableBedCoordinator, profile: app.Layout) -> None:
+class MattressLink[P: Profile](ProfileExecution[P], MattressController):
+    def __init__(self, coordinator: AdjustableBedCoordinator, profile: P) -> None:
         super().__init__(coordinator)
         self.profile = profile
         self._link: Link | None = None
@@ -146,23 +157,24 @@ class MattressLink(ProfileExecution[app.Layout], MattressController):
             return
         if uuid != wire.STATUS and link.revision == previous:
             return
-        if (sample := link.latest) is not None:
-            eligible = app.eligible(link.revision)
-            self.forward_controller_state_updates(
-                *(
-                    PRESSURES[i](sample.pressures[i] if eligible else None)
-                    for i in self.profile.zones
-                ),
-                *(
-                    key(STATES[s] if eligible else None)
-                    for key, s in zip(RECORDING, sample.states, strict=True)
-                ),
-                *(
-                    key(p if eligible else None)
-                    for key, p in zip(PRESENCE, sample.presence, strict=True)
-                ),
-                MOVEMENT(sample.moving if eligible else None),
-            )
+        if link.latest is not None:
+            self.forward_controller_state_updates(*self.readings(link, link.latest))
+
+    def readings(self, link: Link, sample: wire.Status) -> tuple[StateUpdate, ...]:
+        """The state one live sample publishes."""
+        eligible = app.eligible(link.revision)
+        return (
+            *(PRESSURES[i](sample.pressures[i] if eligible else None) for i in self.profile.zones),
+            *(
+                key(STATES[s] if eligible else None)
+                for key, s in zip(RECORDING, sample.states, strict=True)
+            ),
+            *(
+                key(p if eligible else None)
+                for key, p in zip(PRESENCE, sample.presence, strict=True)
+            ),
+            MOVEMENT(sample.moving if eligible else None),
+        )
 
     async def read(self, link: Link, uuid: str) -> None:
         char = self.live(link).channels.get(uuid)
@@ -275,7 +287,9 @@ class MattressLink(ProfileExecution[app.Layout], MattressController):
         parse: Callable[[bytes], T | None],
         *,
         guard: Callable[[Link], None] | None = None,
+        track: bool = True,
     ) -> T:
+        """Write one frame and parse its reply. Startup frames are not a command's own."""
         self.require(self.live(link), uuid)
         char = link.channels[uuid]
         if "read" in char.properties:
@@ -314,6 +328,7 @@ class MattressLink(ProfileExecution[app.Layout], MattressController):
                 before_write=admit,
                 settle_write=True,
                 write_timeout=10,
+                track_command_write=track,
             )
             self.live(link)
             if link.pending is not receive or self._coordinator.cancel_command.is_set():
@@ -355,6 +370,9 @@ class MattressLink(ProfileExecution[app.Layout], MattressController):
         return True
 
     async def sync_clock(self) -> None:
+        await self.set_clock()
+
+    async def set_clock(self, *, track: bool = True) -> None:
         link = self.live()
         for _ in range(app.ATTEMPTS):
             if await self.exchange(
@@ -362,6 +380,7 @@ class MattressLink(ProfileExecution[app.Layout], MattressController):
                 wire.CLOCK,
                 app.clock_frame(int(time.time())),
                 lambda data: wire.clock_reply(data)[0],
+                track=track,
             ):
                 return
         raise failed("aireloom_adapt_reply")

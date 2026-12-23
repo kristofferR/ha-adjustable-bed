@@ -42,6 +42,8 @@ APPS = [
     "sleep_evolution",
     "wsilver_legacy",
     "zero_g",
+    "mlily_legacy",
+    "rmcontrol_legacy",
     "sonicsleep",
     "super_colchones",
     "mlily",
@@ -66,6 +68,8 @@ APPS = [
     "mlily_supreme",
     "bedtech_classic",
     "doctor_sleep",
+    "rmbed",
+    "rm_smart_bed",
     "avocadoecobase",
     "coastersleep",
     "fortywinks",
@@ -94,6 +98,11 @@ APPS = [
     "thrivesleep",
     "tss_remote",
     "axisdrive",
+    "apprmcontrol",
+    "baileys",
+    "appinnova",
+    "lp",
+    "w_silver",
 ]
 
 

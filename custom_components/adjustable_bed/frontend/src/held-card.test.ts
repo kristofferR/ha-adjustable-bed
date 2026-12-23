@@ -199,13 +199,45 @@ test("a confirming button on a motor arrow is one click through the dialog", () 
     (card as unknown as { _config: object })._config = { type: "custom:adjustable-bed-card", tap_to_move: tapToMove };
     const lumbar = bedEntitiesForDevice(f.hass, "right-child").motors.find((m) => m.key === "lumbar")!;
     const arrow = card._motorDirection(lumbar, "up", "button.right_stop");
-    for (const event of ["pointerdown", "keydown"]) {
-      expect(arrow.strings.some((s) => s.endsWith(`@${event}=`))).toBe(false);
-    }
+    expect(arrow.strings.some((s) => s.endsWith("@pointerdown="))).toBe(false);
     handler(arrow, "click")(new Event("click"));
     expect(f.calls).toEqual([]);
     expect(card._estimateDialog).toEqual({ kind: "confirm", entityId: "button.lumbar_up" });
   }
+});
+
+test.each([false, true])("a cover that runs on by itself is pressed once and never released (tap to move %p)", (tapToMove) => {
+  const f = fixture();
+  const id = "cover.wall_bed";
+  f.hass.entities[id] = { entity_id: id, platform: "adjustable_bed", device_id: "wall", translation_key: "wall_bed" };
+  f.hass.states[id] = { entity_id: id, state: "unknown", attributes: {
+    card_section: "motors", card_motor: "wall_bed", single_press: true, held_stop_scope: "side",
+    supported_features: 11,
+  } } as unknown as HomeAssistant["states"][string];
+  const card = f.card as unknown as CardUnderTest & {
+    _config: object;
+    _motorDirection(motor: MotorEntity, dir: "up" | "down", stop?: string): TemplateResult;
+  };
+  card._config = { type: "custom:adjustable-bed-card", tap_to_move: tapToMove };
+  const wall = bedEntitiesForDevice(f.hass, "wall").motors.find((m) => m.key === "wall_bed")!;
+  for (const direction of ["up", "down"] as const) {
+    const arrow = card._motorDirection(wall, direction, "button.wall_stop");
+    for (const event of ["pointerdown", "pointerup", "pointercancel", "keyup", "blur"]) {
+      expect(arrow.strings.some((s) => s.endsWith(`@${event}=`))).toBe(false);
+    }
+    // The browser clicks once per keydown, so a repeated one must not get that far.
+    for (const repeat of [false, true]) {
+      const key = Object.assign(new Event("keydown", { cancelable: true }), { key: "Enter", repeat });
+      handler(arrow, "keydown")(key);
+      expect(key.defaultPrevented).toBe(repeat);
+    }
+    handler(arrow, "click")(new Event("click"));
+  }
+  expect(f.calls).toEqual([
+    { domain: "cover", service: "open_cover", data: { entity_id: id } },
+    { domain: "cover", service: "close_cover", data: { entity_id: id } },
+  ]);
+  expect(card._hold.heldKey).toBeNull();
 });
 
 test("real card page abandonment cancels a pending utility hold on its owning side", async () => {

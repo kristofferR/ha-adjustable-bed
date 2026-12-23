@@ -9,14 +9,19 @@ from functools import cache
 from pathlib import Path
 from typing import Final, NotRequired, TypedDict, cast
 
-from ..const import BED_TYPE_ZERO_G
+from ..const import BED_TYPE_MLILY_LEGACY, BED_TYPE_RMCONTROL_LEGACY, BED_TYPE_ZERO_G
 from ..execution import NO_EXECUTION_CAPABILITIES, ExecutionCapabilities
 
 _LEGACY_APP_NAMES: Final = {
     "sleep_evolution": "SleepEvolution",
     "wsilver_legacy": "W.Silver Products (3.x)",
 }
-APP_NAMES: Final = {**_LEGACY_APP_NAMES, BED_TYPE_ZERO_G: "ZERO G"}
+APP_NAMES: Final = {
+    **_LEGACY_APP_NAMES,
+    BED_TYPE_ZERO_G: "ZERO G",
+    BED_TYPE_MLILY_LEGACY: "MLILY 3.3.5",
+    BED_TYPE_RMCONTROL_LEGACY: "RMControl 5",
+}
 
 
 class BranchData(TypedDict):
@@ -76,6 +81,8 @@ class Action:
     delayed_save: tuple[int, str] | None = None
     repositions: bool = False
     destructive: bool = False
+    # The app does not say what the key does: the action can run it, no entity shows it.
+    action_only: bool = False
 
     @property
     def programmable(self) -> bool:
@@ -121,6 +128,10 @@ class LegacyProfile:
     single_tick_press: bool = False
     prefer_unacknowledged: bool = False
     stop_control: str | None = None
+    # A save or reset needs confirmation, and a cancelled press never recalls.
+    strict: bool = False
+    # The setup choice, where the code alone does not tell two layouts apart.
+    label: str = ""
 
     execution: ExecutionCapabilities = field(init=False)
 
@@ -192,19 +203,20 @@ def profiles() -> dict[str, LegacyProfile]:
             actions=primary.actions
             + tuple(replace(a, key="massage_" + a.key) for a in massage.actions),
         )
+    from .richmat_ascii_apps import ascii_app_profiles
     from .zero_g import zero_g_profiles
 
-    return result | zero_g_profiles()
+    return result | zero_g_profiles() | ascii_app_profiles(result)
 
 
 def choices(app: str) -> dict[str, str]:
-    return {p.code: p.code for p in profiles().values() if p.app == app}
+    return {p.code: p.label or p.code for p in profiles().values() if p.app == app}
 
 
 def matching_profile(app: str, name: str | None) -> str:
     """Exact two-character case-sensitive source gates, only after app selection."""
-    if name is not None:
-        for profile in profiles().values():
-            if profile.app == app and name.startswith(profile.routes):
-                return profile.code
-    return ""
+    if name is None:
+        return ""
+    codes = [p.code for p in profiles().values() if p.app == app and name.startswith(p.routes)]
+    # Two versions of an app can list one prefix with different commands: ask.
+    return codes[0] if len(codes) == 1 else ""

@@ -85,6 +85,9 @@ def _pair(**both: Any) -> dict[str, Any]:
         (_pair(**{CONF_PROTOCOL_VARIANT: "aa_control_my_bed"}), False),
         (_pair(**{CONF_BED_TYPE: "truemotion"}), False),
         (_pair(**{CONF_BED_TYPE: "aeroflex"}), False),
+        # Each receiver is built as the left or the right one.
+        (_pair(**{CONF_BED_TYPE: "mls_sleep", CONF_PROTOCOL_VARIANT: "left"}), False),
+        (_pair(**{CONF_BED_TYPE: "ruimengsi_sleep", CONF_PROTOCOL_VARIANT: "left_pair"}), False),
     ],
 )
 def test_swap_needs_sides_that_are_only_names(data: dict[str, Any], allowed: bool) -> None:

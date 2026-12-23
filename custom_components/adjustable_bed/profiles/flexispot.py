@@ -21,6 +21,7 @@ class FlexispotProfile:
     memories: tuple[tuple[str, int], ...]
     light: bool
     split: bool = False
+    massage: bool = True
     execution: ExecutionCapabilities = STREAM_HOLD
 
 

@@ -5272,6 +5272,210 @@
       "attempted_frames_300ms_adapter": [
         "e5fe1600100000f6"
       ]
+    },
+    {
+      "id": "lotus_slimflex/standard/head_up",
+      "app": "lotus_slimflex",
+      "layout": "standard",
+      "key": "head_up",
+      "label": "Head up",
+      "mask": "0x1",
+      "mode": "held",
+      "attempted_frames_300ms_adapter": [
+        "e5fe160100000005",
+        "e5fe160100000005",
+        "e5fe160100000005",
+        "e5fe160000000006"
+      ]
+    },
+    {
+      "id": "lotus_slimflex/standard/head_down",
+      "app": "lotus_slimflex",
+      "layout": "standard",
+      "key": "head_down",
+      "label": "Head down",
+      "mask": "0x2",
+      "mode": "held",
+      "attempted_frames_300ms_adapter": [
+        "e5fe160200000004",
+        "e5fe160200000004",
+        "e5fe160200000004",
+        "e5fe160000000006"
+      ]
+    },
+    {
+      "id": "lotus_slimflex/standard/foot_up",
+      "app": "lotus_slimflex",
+      "layout": "standard",
+      "key": "foot_up",
+      "label": "Foot up",
+      "mask": "0x4",
+      "mode": "held",
+      "attempted_frames_300ms_adapter": [
+        "e5fe160400000002",
+        "e5fe160400000002",
+        "e5fe160400000002",
+        "e5fe160000000006"
+      ]
+    },
+    {
+      "id": "lotus_slimflex/standard/foot_down",
+      "app": "lotus_slimflex",
+      "layout": "standard",
+      "key": "foot_down",
+      "label": "Foot down",
+      "mask": "0x8",
+      "mode": "held",
+      "attempted_frames_300ms_adapter": [
+        "e5fe1608000000fe",
+        "e5fe1608000000fe",
+        "e5fe1608000000fe",
+        "e5fe160000000006"
+      ]
+    },
+    {
+      "id": "lotus_slimflex/standard/flat",
+      "app": "lotus_slimflex",
+      "layout": "standard",
+      "key": "flat",
+      "label": "Flat",
+      "mask": "0x8000000",
+      "mode": "single",
+      "attempted_frames_300ms_adapter": [
+        "e5fe1600000008fe"
+      ]
+    },
+    {
+      "id": "lotus_slimflex/standard/zero_g",
+      "app": "lotus_slimflex",
+      "layout": "standard",
+      "key": "zero_g",
+      "label": "Zero G",
+      "mask": "0x1000",
+      "mode": "single",
+      "attempted_frames_300ms_adapter": [
+        "e5fe1600100000f6"
+      ]
+    },
+    {
+      "id": "lotus_slimflex/standard/position_ii",
+      "app": "lotus_slimflex",
+      "layout": "standard",
+      "key": "position_ii",
+      "label": "Preset II (id lounge)",
+      "mask": "0x2000",
+      "mode": "held",
+      "attempted_frames_300ms_adapter": [
+        "e5fe1600200000e6",
+        "e5fe1600200000e6",
+        "e5fe1600200000e6",
+        "e5fe160000000006"
+      ]
+    },
+    {
+      "id": "lotus_slimflex/standard/position_iii",
+      "app": "lotus_slimflex",
+      "layout": "standard",
+      "key": "position_iii",
+      "label": "Preset III (id TV)",
+      "mask": "0x4000",
+      "mode": "held",
+      "attempted_frames_300ms_adapter": [
+        "e5fe1600400000c6",
+        "e5fe1600400000c6",
+        "e5fe1600400000c6",
+        "e5fe160000000006"
+      ]
+    },
+    {
+      "id": "lotus_slimflex/standard/position_i",
+      "app": "lotus_slimflex",
+      "layout": "standard",
+      "key": "position_i",
+      "label": "Preset I (id antisnore)",
+      "mask": "0x8000",
+      "mode": "held",
+      "attempted_frames_300ms_adapter": [
+        "e5fe160080000086",
+        "e5fe160080000086",
+        "e5fe160080000086",
+        "e5fe160000000006"
+      ]
+    },
+    {
+      "id": "lotus_slimflex/standard/memory",
+      "app": "lotus_slimflex",
+      "layout": "standard",
+      "key": "memory",
+      "label": "M key (id music)",
+      "mask": "0x10000",
+      "mode": "held",
+      "attempted_frames_300ms_adapter": [
+        "e5fe160000010005",
+        "e5fe160000010005",
+        "e5fe160000010005",
+        "e5fe160000000006"
+      ]
+    },
+    {
+      "id": "lotus_slimflex/standard/ubb",
+      "app": "lotus_slimflex",
+      "layout": "standard",
+      "key": "ubb",
+      "label": "Under-bed light",
+      "mask": "0x20000",
+      "mode": "single",
+      "attempted_frames_300ms_adapter": [
+        "e5fe160000020004"
+      ]
+    },
+    {
+      "id": "lotus_slimflex/standard/massage_all",
+      "app": "lotus_slimflex",
+      "layout": "standard",
+      "key": "massage_all",
+      "label": "Massage all / level",
+      "mask": "0x100",
+      "mode": "single",
+      "attempted_frames_300ms_adapter": [
+        "e5fe160001000005"
+      ]
+    },
+    {
+      "id": "lotus_slimflex/standard/massage_timer",
+      "app": "lotus_slimflex",
+      "layout": "standard",
+      "key": "massage_timer",
+      "label": "Massage timer",
+      "mask": "0x200",
+      "mode": "single",
+      "attempted_frames_300ms_adapter": [
+        "e5fe160002000004"
+      ]
+    },
+    {
+      "id": "lotus_slimflex/standard/massage_foot",
+      "app": "lotus_slimflex",
+      "layout": "standard",
+      "key": "massage_foot",
+      "label": "Massage foot",
+      "mask": "0x400",
+      "mode": "single",
+      "attempted_frames_300ms_adapter": [
+        "e5fe160004000002"
+      ]
+    },
+    {
+      "id": "lotus_slimflex/standard/massage_head",
+      "app": "lotus_slimflex",
+      "layout": "standard",
+      "key": "massage_head",
+      "label": "Massage head",
+      "mask": "0x800",
+      "mode": "single",
+      "attempted_frames_300ms_adapter": [
+        "e5fe1600080000fe"
+      ]
     }
   ]
 }

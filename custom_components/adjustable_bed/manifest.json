@@ -28,6 +28,9 @@
       "service_uuid": "00001527-9f03-0de5-96c5-b8f4f3081186"
     },
     {
+      "service_uuid": "00003589-0000-1000-8000-00805f9b34fb"
+    },
+    {
       "service_uuid": "0000681e-0000-1000-8000-00805f9b34fb"
     },
     {
@@ -149,6 +152,9 @@
       "service_uuid": "b9934c43-5c91-462b-80a1-30fccc29d758"
     },
     {
+      "service_uuid": "c1457816-ce55-48a1-aa97-42cf9db791e3"
+    },
+    {
       "service_uuid": "d44bc439-abfd-45a2-b575-925416129600"
     },
     {
@@ -160,6 +166,9 @@
     },
     {
       "service_uuid": "ffffd1fd-388d-938b-344a-939d1f6efee0"
+    },
+    {
+      "service_data_uuid": "0000fec5-0000-1000-8000-00805f9b34fb"
     },
     {
       "manufacturer_id": 89
@@ -260,7 +269,13 @@
       "local_name": "3605*"
     },
     {
+      "local_name": "3I_2*"
+    },
+    {
       "local_name": "400[Ii]*"
+    },
+    {
+      "local_name": "4I_2*"
     },
     {
       "local_name": "6BR[Mm]*"
@@ -395,6 +410,9 @@
       "local_name": "AIRBED-10*"
     },
     {
+      "local_name": "AIRWAVY*"
+    },
+    {
       "local_name": "AIR[MN]*"
     },
     {
@@ -441,6 +459,9 @@
     },
     {
       "local_name": "AORM*"
+    },
+    {
+      "local_name": "APEX BLE Bedding*"
     },
     {
       "local_name": "APR[MN]*"
@@ -492,6 +513,9 @@
     },
     {
       "local_name": "ATs-*"
+    },
+    {
+      "local_name": "AUPING_CM*"
     },
     {
       "local_name": "AUR[MN]*"
@@ -759,6 +783,9 @@
     },
     {
       "local_name": "Ber[Mm]*"
+    },
+    {
+      "local_name": "Bioquantico*"
     },
     {
       "local_name": "BzR[Mm]*"
@@ -1042,6 +1069,12 @@
       "local_name": "DFR[MN]*"
     },
     {
+      "local_name": "DG+*"
+    },
+    {
+      "local_name": "DG-*"
+    },
+    {
       "local_name": "DGR[MN]*"
     },
     {
@@ -1205,6 +1238,9 @@
       "local_name": "EQRM*"
     },
     {
+      "local_name": "ERA-TP*"
+    },
+    {
       "local_name": "ERRM*"
     },
     {
@@ -1250,7 +1286,7 @@
       "local_name": "F5R[MN]*"
     },
     {
-      "local_name": "F6RM*"
+      "local_name": "F6R[MN]*"
     },
     {
       "local_name": "F7R[MN]*"
@@ -1272,6 +1308,9 @@
     },
     {
       "local_name": "FC200*"
+    },
+    {
+      "local_name": "FCB*"
     },
     {
       "local_name": "FCR[MN]*"
@@ -1301,6 +1340,9 @@
       "local_name": "FKR[MN]*"
     },
     {
+      "local_name": "FL1*"
+    },
+    {
       "local_name": "FLR[MN]*"
     },
     {
@@ -1316,7 +1358,13 @@
       "local_name": "FQR[MN]*"
     },
     {
+      "local_name": "FR1*"
+    },
+    {
       "local_name": "FRR[MN]*"
+    },
+    {
+      "local_name": "FS1*"
     },
     {
       "local_name": "FSR[MN]*"
@@ -1341,6 +1389,9 @@
     },
     {
       "local_name": "FZR[MN]*"
+    },
+    {
+      "local_name": "FangChuiBo*"
     },
     {
       "local_name": "Fc200*"
@@ -1955,6 +2006,18 @@
       "local_name": "KZRN*"
     },
     {
+      "local_name": "King-IK*"
+    },
+    {
+      "local_name": "King-IS*"
+    },
+    {
+      "local_name": "King-WK*"
+    },
+    {
+      "local_name": "King-WS*"
+    },
+    {
       "local_name": "KsB[Tt]*",
       "connectable": true
     },
@@ -2218,6 +2281,9 @@
       "local_name": "MBR[MN]*"
     },
     {
+      "local_name": "MC-*"
+    },
+    {
       "local_name": "MCR[MN]*"
     },
     {
@@ -2243,6 +2309,9 @@
     },
     {
       "local_name": "MKRN*"
+    },
+    {
+      "local_name": "ML-*"
     },
     {
       "local_name": "MLR[MNm]*"
@@ -2301,6 +2370,9 @@
     },
     {
       "local_name": "MQR[MN]*"
+    },
+    {
+      "local_name": "MR-*"
     },
     {
       "local_name": "MRR[MNm]*"
@@ -2536,7 +2608,16 @@
       "local_name": "NFRN*"
     },
     {
+      "local_name": "NGM-LC*"
+    },
+    {
+      "local_name": "NGM-WF*"
+    },
+    {
       "local_name": "NGRN*"
+    },
+    {
+      "local_name": "NGmatt*"
     },
     {
       "local_name": "NHRN*"
@@ -3448,7 +3529,7 @@
       "local_name": "VGRM*"
     },
     {
-      "local_name": "VHRM*"
+      "local_name": "VHR[MN]*"
     },
     {
       "local_name": "VIRM*"
@@ -3684,6 +3765,9 @@
     },
     {
       "local_name": "XFRM*"
+    },
+    {
+      "local_name": "XG0B*"
     },
     {
       "local_name": "XGRM*"
@@ -4565,6 +4649,18 @@
       "local_name": "kUk[aA] [sS]8*"
     },
     {
+      "local_name": "king-ik*"
+    },
+    {
+      "local_name": "king-is*"
+    },
+    {
+      "local_name": "king-wk*"
+    },
+    {
+      "local_name": "king-ws*"
+    },
+    {
       "local_name": "ksB[Tt]*",
       "connectable": true
     },
@@ -4604,6 +4700,9 @@
     },
     {
       "local_name": "l22*"
+    },
+    {
+      "local_name": "lenart-wallbed*"
     },
     {
       "local_name": "limos*"
