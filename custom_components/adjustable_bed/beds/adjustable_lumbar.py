@@ -46,6 +46,7 @@ from .builder import BuildContext
 from .cancellation import settled
 from .catalog_buttons import as_save
 from .entity_specs import ControllerButtonSpec, MotorCommandCallable, MotorControlSpec
+from .running_position import RunningPosition
 
 if TYPE_CHECKING:
     from bleak.backends.characteristic import BleakGATTCharacteristic
@@ -155,6 +156,11 @@ def control_frame(table: Table, action: str) -> bytes:
     return okin_nframe.frame(ADJUSTABLE_LUMBAR_KEYS[action], 8)
 
 
+def _motion_frames(*actions: str) -> frozenset[bytes]:
+    tables: tuple[Table, ...] = ("25_42_02", "35_22_01")  # 36_33_04a shares the first's words.
+    return frozenset(control_frame(table, action) for table in tables for action in actions)
+
+
 def check_massage_frame(table: Table) -> bytes:
     """Return the raw massage-page query for ``table``."""
     return _CHECK_MASSAGE[table]
@@ -199,9 +205,14 @@ def _action(name: str) -> MotorCommandCallable:
 
 
 class AdjustableLumbarController(
-    ProfileExecution[OkinNFrameProfile | AdjustableAppProfile | None], BedController
+    ProfileExecution[OkinNFrameProfile | AdjustableAppProfile | None], RunningPosition
 ):
     """Faithful Adjustable bed (Lumbar) app controls for all three tables."""
+
+    position_frames = _motion_frames("flat", "zero_g", "lounge", "incline", "anti_snore")
+    motor_frames = _motion_frames(
+        "head_up", "head_down", "feet_up", "feet_down", "lumbar_up", "lumbar_down"
+    )
 
     def __init__(
         self,
@@ -446,8 +457,13 @@ class AdjustableLumbarController(
             raise ConnectionError("Adjustable bed (Lumbar) command table is not resolved")
         return control_frame(self._table, action)
 
-    async def _release(self) -> None:
-        """Send STOP now and at +300 ms, both attempted and never cancelled."""
+    async def _release(self, *, interrupt: bool = False) -> None:
+        """Send STOP now and at +300 ms, both attempted and never cancelled.
+
+        ``interrupt`` sends the star box's stopVoice right after each. It goes last,
+        because STOP is also what sets a recalled position moving there.
+        """
+        actions = ("stop", "voice_stop") if interrupt else ("stop",)
 
         async def release() -> None:
             failure: Exception | None = None
@@ -455,10 +471,11 @@ class AdjustableLumbarController(
             started = loop.time()
             for offset in RELEASE_STOP_OFFSETS_S:
                 await asyncio.sleep(max(0, started + offset - loop.time()))
-                try:
-                    await self.write_command(self._frame("stop"), cancel_event=asyncio.Event())
-                except Exception as error:
-                    failure = failure or error
+                for action in actions:
+                    try:
+                        await self.write_command(self._frame(action), cancel_event=asyncio.Event())
+                    except Exception as error:
+                        failure = failure or error
             if failure is not None:
                 raise failure
 
@@ -520,7 +537,7 @@ class AdjustableLumbarController(
         await self._move("head_down")
 
     async def move_head_stop(self) -> None:
-        await self._release()
+        await self.stop_all()
 
     async def move_back_up(self) -> None:
         await self._move("head_up")
@@ -529,7 +546,7 @@ class AdjustableLumbarController(
         await self._move("head_down")
 
     async def move_back_stop(self) -> None:
-        await self._release()
+        await self.stop_all()
 
     async def move_feet_up(self) -> None:
         await self._move("feet_up")
@@ -538,7 +555,7 @@ class AdjustableLumbarController(
         await self._move("feet_down")
 
     async def move_feet_stop(self) -> None:
-        await self._release()
+        await self.stop_all()
 
     async def move_legs_up(self) -> None:
         await self._move("feet_up")
@@ -547,7 +564,7 @@ class AdjustableLumbarController(
         await self._move("feet_down")
 
     async def move_legs_stop(self) -> None:
-        await self._release()
+        await self.stop_all()
 
     async def move_lumbar_up(self) -> None:
         await self._move("lumbar_up")
@@ -556,10 +573,22 @@ class AdjustableLumbarController(
         await self._move("lumbar_down")
 
     async def move_lumbar_stop(self) -> None:
-        await self._release()
+        await self.stop_all()
 
     async def stop_all(self) -> None:
-        await self._release()
+        """Stop, and end a position the bed runs by itself.
+
+        The app sends stopVoice to the star box for a spoken "stop" and before every
+        other spoken command. The other tables get its ordinary STOP, which only lets a
+        key go, so a motor key ends the position there.
+        """
+        if self._table == "35_22_01":
+            await self._release(interrupt=True)
+            return
+        await self._press_then_stop(
+            lambda: self.write_command(self._frame("head_up"), cancel_event=asyncio.Event()),
+            self._release,
+        )
 
     async def preset_flat(self) -> None:
         await self.tap("flat")
@@ -704,6 +733,7 @@ class AdjustableBedAppController(AdjustableLumbarController):
 
     async def _voice_move(self, action: str, duration_ms: int) -> None:
         """Bound the app's otherwise unbounded speech movement, then release."""
+        self._position_ended()
         try:
             await self.write_command(self._frame("voice_stop"))
             if self._table == "35_22_01":
@@ -747,10 +777,7 @@ class AdjustableBedAppController(AdjustableLumbarController):
         if action in VOICE_MOTORS:
             await self._voice_move(action, self._coordinator.motor_pulse_count * REFRESH_MS)
         elif action == "voice_stop":
-            try:
-                await self.write_command(self._frame("voice_stop"), cancel_event=asyncio.Event())
-            finally:
-                await self._release()
+            await self.stop_all()
         elif action.removeprefix("voice_") in VOICE_FINITE and action.startswith("voice_"):
             await self.write_command(self._frame("voice_stop"))
             await self.write_command(

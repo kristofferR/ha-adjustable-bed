@@ -27,6 +27,8 @@ STAR_HEAD_UP = okin_5a.command(0x00)
 WORD_STOP = okin_nframe.frame40(0)
 WORD_HEAD_UP = okin_nframe.frame40(1)
 BOX25_INTERRUPT = okin_nframe.position_target(7, 0)
+LONG_STOP = okin_nframe.frame(0, 8)
+LONG_HEAD_UP = okin_nframe.frame(1 << 32, 8)
 MANUFACTURER = "00002a29"
 STAR = {"maker": b"star"}
 
@@ -100,7 +102,7 @@ async def head_up(controller: Any) -> None:
     if isinstance(controller, SleepysEliteAppController):
         await controller.hold_control("headUp", 300)
     else:
-        await controller.move_head_up()
+        await controller.move_back_up()
 
 
 # Beds whose app has an interrupt command: scenario, its options, STOP, the interrupt, and
@@ -121,6 +123,23 @@ INTERRUPTED = [
         WORD_STOP, BOX25_INTERRUPT, False, id="elite-box25",
     ),
 ]
+
+
+@pytest.mark.parametrize(
+    ("scenario", "options"),
+    [
+        pytest.param("adjustable_lumbar:adjustable_lumbar_star", {"maker": b"STAR"}, id="lumbar"),
+        pytest.param("adjustable_bed:adjustable_bed_star_5a", {}, id="adjustable"),
+    ],
+)
+async def test_the_star_table_interrupts_after_each_of_its_two_stops(
+    scenario: str, options: dict[str, Any]
+) -> None:
+    async with bed(scenario, **options) as made:
+        for step in (flat, stop, head_up):
+            sent = await made.sent(step)
+            assert sent[-1] == (STAR_INTERRUPT if step is stop else STAR_STOP)
+            assert await made.sent(stop) == [STAR_STOP, STAR_INTERRUPT] * 2
 
 
 @pytest.mark.parametrize(("scenario", "options", "ordinary", "interrupt", "idle"), INTERRUPTED)
@@ -158,8 +177,20 @@ async def test_a_position_waiting_for_its_release_is_interrupted_last(
         assert made.recorder.events[-1][3] == interrupt
 
 
-# Beds whose app has none, so a motor key ends the position: scenario, STOP, the key.
+# Beds that end a position with a key press: the app's own, or a motor key where it has
+# none. Scenario, its options, STOP, the key.
 TAPPED = [
+    pytest.param(
+        "superior_sleep:ss350:nordic", {}, WORD_STOP, okin_nframe.frame40(3), id="superior"
+    ),
+    pytest.param(
+        "rize_home:remedy_iii", {}, bytes.fromhex("050200000000"),
+        bytes.fromhex("05020000000300"), id="rize-home",
+    ),
+    pytest.param(
+        "adjustable_lumbar:adjustable_lumbar_star", {}, LONG_STOP, LONG_HEAD_UP, id="lumbar-star"
+    ),
+    pytest.param("adjustable_bed:adjustable_bed_okin", {}, LONG_STOP, LONG_HEAD_UP, id="adjustable"),
     pytest.param("starcode_abm5_4:box25", STAR, STAR_STOP, STAR_HEAD_UP, id="m5x4-star"),
     pytest.param("starcode_abm5_4", {}, WORD_STOP, WORD_HEAD_UP, id="m5x4-box3633"),
     pytest.param(

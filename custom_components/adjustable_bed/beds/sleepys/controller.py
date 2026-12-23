@@ -382,7 +382,7 @@ class SleepysBox24Controller(RunningPosition):
                 self._build_command(motor_cmd), cancel_event=asyncio.Event()
             )
 
-        await self._tap_then_stop(
+        await self._press_then_stop(
             send(SleepysBox24Commands.HEAD_UP), send(SleepysBox24Commands.STOP)
         )
 

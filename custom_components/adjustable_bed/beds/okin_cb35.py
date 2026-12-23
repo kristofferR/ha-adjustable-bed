@@ -50,6 +50,7 @@ class OkinCB35Controller(RunningPosition, Okin7ByteController):
 
     position_frames = frozenset(OKIN_CB35.frame(action) for action in _POSITIONS)
     motor_frames = frozenset(OKIN_CB35.frame(action) for action in _MOTORS)
+    tap_hold_s = 0  # The sequence tested on the bed.
 
     def __init__(self, coordinator: AdjustableBedCoordinator) -> None:
         super().__init__(coordinator, profile=OKIN_CB35)
@@ -88,7 +89,7 @@ class OkinCB35Controller(RunningPosition, Okin7ByteController):
         while one may be in flight. Outside that window send STOP alone so an
         idle stop does not nudge the bed.
         """
-        await self._tap_then_stop(
+        await self._press_then_stop(
             lambda: self.write_command(self.profile.frame("head_up"), cancel_event=asyncio.Event()),
             self._send_stop,
         )

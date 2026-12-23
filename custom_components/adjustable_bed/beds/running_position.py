@@ -26,10 +26,21 @@ class RunningPosition(BedController):
 
     # Longer than any preset's full travel on the tested Sealy Element (~30 s).
     position_window_s: ClassVar[float] = 45.0
-    # Frames the shared writer recognizes as starting a position, or moving a motor.
-    # A controller that sends another way calls the two methods below.
+    # The apps' own refresh interval. Without it an Okin box missed a key (#368).
+    tap_hold_s: ClassVar[float] = 0.1
+    # Frames that start a position, or move a motor. A controller that does not send
+    # through the shared writer reports them to the two methods below.
     position_frames: frozenset[bytes] = frozenset()
     motor_frames: frozenset[bytes] = frozenset()
+
+    def _frame_submitted(self, frame: bytes) -> None:
+        """A recall counts from here: a failed write may still have reached the bed."""
+        if frame in self.position_frames:
+            self._position_started()
+
+    def _frame_written(self, frame: bytes) -> None:
+        if frame in self.motor_frames:
+            self._position_ended()
 
     def _position_started(self) -> None:
         self._coordinator.position_started_at = asyncio.get_running_loop().time()
@@ -53,14 +64,11 @@ class RunningPosition(BedController):
     async def _write_gatt_with_retry(
         self, char_uuid: str, command: bytes, *args: Any, **kwargs: Any
     ) -> None:
-        # A recall counts once it is submitted, a motor key once it was written.
-        if command in self.position_frames:
-            kwargs["on_submit"] = _both(self._position_started, kwargs.get("on_submit"))
-        elif command in self.motor_frames:
-            kwargs["on_write"] = _both(self._position_ended, kwargs.get("on_write"))
+        kwargs["on_submit"] = _both(self._frame_submitted, command, kwargs.get("on_submit"))
+        kwargs["on_write"] = _both(self._frame_written, command, kwargs.get("on_write"))
         await super()._write_gatt_with_retry(char_uuid, command, *args, **kwargs)
 
-    async def _tap_then_stop(self, tap: _Send, stop: _Send) -> None:
+    async def _press_then_stop(self, tap: _Send, stop: _Send) -> None:
         """While a position may run, end it with a key press, which ``stop`` then releases.
 
         The key also replaces a position still waiting for its release.
@@ -73,6 +81,7 @@ class RunningPosition(BedController):
         async def press() -> None:
             try:
                 await tap()
+                await asyncio.sleep(self.tap_hold_s)
             finally:
                 self._coordinator.position_started_at = started
 
@@ -88,12 +97,12 @@ class RunningPosition(BedController):
         await settled(attempt_all((stop, interrupt)))
 
 
-def _both(first: Callable[[], None], then: Callable[[], None] | None) -> Callable[[], None]:
-    if then is None:
-        return first
-
+def _both(
+    note: Callable[[bytes], None], frame: bytes, then: Callable[[], None] | None
+) -> Callable[[], None]:
     def call() -> None:
-        first()
-        then()
+        note(frame)
+        if then is not None:
+            then()
 
     return call

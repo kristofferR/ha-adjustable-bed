@@ -853,7 +853,7 @@ class StarcodeAbm5_4Controller(ProfileExecution[OkinNFrameProfile | None], Runni
             await stop()
         else:
             # The app has no interrupt for these, only the STOP that lets a key go.
-            await self._tap_then_stop(send(build_frame(self.command_selector, "headUp")), stop)
+            await self._press_then_stop(send(build_frame(self.command_selector, "headUp")), stop)
 
     def _assumed_light(self, on: bool) -> tuple[StateUpdate, ...]:
         """What the assumed on/off light shows; a reporting bed shows only its reports."""
