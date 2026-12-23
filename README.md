@@ -98,7 +98,7 @@ open its guide. Each guide says whether the bed has been tested.
 | [Adaptiq Sleep](docs/beds/adaptiq.md) | Adaptiq Sleep | Swiss Sense |
 | [AHB MyBed](docs/beds/ahb-mybed.md) | [AHB MyBed adjustable base](docs/beds/keeson.md#ahb-mybed-base), AHB MyBed mattress pump | A H Beard |
 | [AI Bed / MPE Smart Bedding](docs/beds/ai_bed.md) | AI Bed, [MPE Smart Bedding](docs/beds/ai_bed.md#mpe-smart-bedding) | AI Bed, MPE Smart Bedding |
-| [Air-Pedic](docs/beds/air-pedic.md) | Air-Pedic Adjustable Air Bed | Air-Pedic |
+| [Air-Pedic and Kingsdown SleepSmart](docs/beds/air-pedic.md) | Air-Pedic Adjustable Air Bed, [Kingsdown SleepSmart](docs/beds/air-pedic.md#kingsdown-sleepsmart) | Air-Pedic, Kingsdown, ZedBed |
 | [Aireloom Adapt / React](docs/beds/aireloom-adapt.md) | Aireloom Adapt / React | Aireloom pressure mattresses |
 | [Alya Smart Furnishing](docs/beds/alya.md) | Alya Smart Furnishing | Alya |
 | [AMINACH Basic and Platinum](docs/beds/aminach.md) | AMINACH Basic, AMINACH Platinum | AMINACH |

@@ -91,7 +91,7 @@ class ZedBedBase(_WriteOnly, MotorBase):
                 "smart_sleep_headrest",
                 partial(_hold_headrest, direction="up"),
                 partial(_hold_headrest, direction="down"),
-                partial(_act, action="headrest_stop"),
+                lambda ctrl: ctrl.stop_all(),
                 hold=ControllerMotorHoldSpec(
                     "headrest_up", "headrest_down", press_is_native=True, stop_scope="side"
                 ),

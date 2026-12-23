@@ -7528,6 +7528,12 @@
  "select:jerome_adjustable_base_side": {
   "card_section": "motors"
  },
+ "select:kingsdown_left_preset": {
+  "card_section": "firmness"
+ },
+ "select:kingsdown_right_preset": {
+  "card_section": "firmness"
+ },
  "select:l2motion_sound_mode": {
   "card_section": "utility"
  },

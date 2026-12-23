@@ -237,6 +237,8 @@ class Pump(Link):
             self.check_owner(owner)
             assert request.reply is not None
             return request.reply
+        except TimeoutError as err:
+            raise failed("air_pedic_reply") from err
         finally:
             self._request = None
 
