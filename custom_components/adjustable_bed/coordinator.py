@@ -843,6 +843,8 @@ class AdjustableBedCoordinator(
             child_for_side = getattr(loaded, "child_for_side", None)
             side = self.entry.data.get(CONF_SIDE)
             owns_loaded_child = callable(child_for_side) and child_for_side(side) is self
+        elif loaded is not None and getattr(loaded, "inner", None) is self:
+            owns_loaded_child = True
         if loaded is not self and not owns_loaded_child:
             return None
         if self.is_connected:
@@ -1613,6 +1615,8 @@ class AdjustableBedCoordinator(
             child_for_side = getattr(loaded, "child_for_side", None)
             side = self.entry.data.get(CONF_SIDE)
             owns_loaded_child = callable(child_for_side) and child_for_side(side) is self
+        elif loaded is not None and getattr(loaded, "inner", None) is self:
+            owns_loaded_child = True
         if loaded is not self and not owns_loaded_child:
             self._pending_internal_bond_marker = None
             return
@@ -1630,6 +1634,14 @@ class AdjustableBedCoordinator(
         self._pending_internal_bond_marker = None
         current_data = self.entry.data if isinstance(self.entry, ChildEntryView) else entry.data
         return bool(current_data.get(CONF_BLE_BOND_ESTABLISHED, False)) is pending
+
+    def persist_internal_entry_data(self, updates: Mapping[str, Any]) -> None:
+        """Persist entry data updates without triggering a mid-command reload."""
+        if not updates:
+            return
+        self._begin_internal_entry_update(self._ble_bond_established)
+        self._offline_controller = None
+        self._async_persist_config({**self.entry.data, **updates}, keys=set(updates))
 
     def remember_sleep_number_mcr_client_id(self, identifier: int) -> None:
         """Persist the local BLE client identity on the correct paired side."""

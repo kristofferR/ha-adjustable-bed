@@ -40,9 +40,9 @@ _MOTION = (*_BALANCE, "second_up", "second_down", "flat", "relax", "tv", "anti_s
 _COMBINED = (*_MOTION, "combined_up", "combined_down")
 
 NOW = datetime(2026, 11, 24, 13, 45, 6)
-CLOCK = bytes.fromhex("05 02 07 04 1a 0b 18 02 0d 2d 06 00")
+CLOCK = bytes.fromhex("07 04 1a 0b 18 02 0d 2d 06")
 ALARM_2 = bytes.fromhex("a5 0d 00 00 82 06 08 0f 00 01")
-DISABLE_2 = bytes.fromhex("05 02 07 06 00 09 08 0f 00 00 00 00")
+DISABLE_2 = bytes.fromhex("07 06 82 06 08 0f 00 00 00")
 QUERY_2 = b"\x00\xd0"
 STOP = bytes.fromhex("05 02 00 00 00 00 00")
 
@@ -280,19 +280,28 @@ async def test_disable_preserves_fresh_time_and_queries_same_slot():
     callback = client.start_notify.await_args.args[1]
     notify = client.services[0].characteristics[1]
 
+    report = bytearray(ALARM_2)
+
     def reply(_char, data, *, response):
         assert response
         if data == QUERY_2:
-            callback(notify, bytearray(ALARM_2))
+            callback(notify, bytearray(report))
+        else:
+            # The bed keeps what it was sent; the report ends with the enabled byte.
+            report[4:8], report[9] = data[2:6], data[7]
 
     client.write_gatt_char.side_effect = reply
     request = AlarmRequest(enabled=False, slot=2, reference_time=NOW)
     await controller.check_alarm(request)
-    await controller.configure_alarm(request)
-    assert _frames(client) == [QUERY_2, DISABLE_2, QUERY_2]
+    # Off a second time, from the bed's own report, still keeps days and action.
+    for _ in range(2):
+        client.write_gatt_char.reset_mock()
+        await controller.configure_alarm(request)
+        assert _frames(client) == [DISABLE_2, QUERY_2]
+    client.write_gatt_char.reset_mock()
     with pytest.raises(ServiceValidationError, match="slot"):
         await controller.configure_alarm(AlarmRequest(enabled=False, slot=0, reference_time=NOW))
-    assert _frames(client) == [QUERY_2, DISABLE_2, QUERY_2]
+    client.write_gatt_char.assert_not_awaited()
 
 
 async def test_native_alarm_action_targets_one_physical_side(hass):
@@ -311,7 +320,7 @@ async def test_native_alarm_action_targets_one_physical_side(hass):
         left, right = pair.items
         assert _frames(left.client) == []
         assert _frames(right.client) == [
-            bytes.fromhex("05 02 07 05 82 05 07 1e 00 01 00 00"),
+            bytes.fromhex("07 05 82 05 07 1e 00 01 00"),
             bytes.fromhex("00 c0"),
         ]
 

@@ -11,8 +11,8 @@ from scripts.wire_beds.shuda import Shuda
 WRITE = "6e400002-b5a3-f393-e0a9-e50e24dcca9e"
 NOTIFY = "6e400003-b5a3-f393-e0a9-e50e24dcca9e"
 # Literal clock, edited-week write and weekday reply from the frozen P1 vectors.
-CLOCK = "050207041a0b18020e252a00"
-ENABLE = "05020705be05071e00010000"
+CLOCK = "07041a0b18020e252a"
+ENABLE = "0705be05071e000100"
 EMPTY_SLOT_1 = "a50c0000000000000000"  # Existing capture input.
 ACTIVE_SLOT_2 = "a50d00ffbe0116050001"
 HEAD_UP = bytes.fromhex("05 02 00 00 00 01 00")
@@ -30,12 +30,12 @@ def test_receiver_keeps_alarm_slots_independent_and_rejects_invalid_fields() -> 
     send(CLOCK)
     assert bed.clock == datetime(2026, 11, 24, 14, 37, 42)
     with pytest.raises(ValueError, match="ISO weekday"):
-        send("050207041a0b18030e252a00")
+        send("07041a0b18030e252a")
     assert bed.clock == datetime(2026, 11, 24, 14, 37, 42)
 
     send(ENABLE)
     with pytest.raises(ValueError, match="alarm setup"):
-        send("05020705be05073c00010000")  # Minute 60 instead of 30.
+        send("0705be05073c000100")  # Minute 60 instead of 30.
     notify.assert_not_called()
     send("00c0")
     notify.assert_called_once_with(NOTIFY, bytes.fromhex("a50c0000be05071e0001"))
@@ -48,7 +48,7 @@ def test_receiver_keeps_alarm_slots_independent_and_rejects_invalid_fields() -> 
 
     bed.respond("write", WRITE, HEAD_UP, 0, notify)
     assert bed.active_key == "head_up"
-    with pytest.raises(ValueError, match="unknown Shuda command"):
+    with pytest.raises(ValueError, match="invalid Shuda frame"):
         send("05020000001000")  # An unregistered key must not release the gesture.
     assert bed.active_key == "head_up"
     bed.respond("write", WRITE, STOP, 200, notify)
@@ -58,9 +58,9 @@ def test_receiver_keeps_alarm_slots_independent_and_rejects_invalid_fields() -> 
 @pytest.mark.parametrize(
     ("instant", "ready_clock", "manual_clock"),
     [
-        (0, "050207041a01020503040500", "050207041a01020503041600"),
+        (0, "07041a010205030405", "07041a010205030416"),
         # Wednesday UTC is already Thursday in Kathmandu (UTC+05:45).
-        (1, "050207041a07100402133800", "050207041a07100402140d00"),
+        (1, "07041a071004021338", "07041a07100402140d"),
     ],
 )
 def test_capture_clock_and_alarm_exchange(
@@ -74,7 +74,7 @@ def test_capture_clock_and_alarm_exchange(
         ("connect", [ready_clock, "00c0", "00d0"]),
         ("sync_clock", [manual_clock]),
         ("shuda_alarm_weekdays", [ENABLE, "00c0"]),
-        ("shuda_alarm_disable", ["05020706be01160500000000", "00d0"]),
+        ("shuda_alarm_disable", ["0706be011605000000", "00d0"]),
     ):
         assert [
             (op.characteristic, op.kind, op.payload.hex())
@@ -152,7 +152,7 @@ def test_reconnect_resubscribes_and_queries_the_persisted_receiver() -> None:
         if op.command == "reconnect:fault:link_loss"
     ] == [
         ("notify", ""),
-        (True, "050207041a01020503043300"),
+        (True, "07041a010205030433"),
         (True, "00c0"),
         (True, "00d0"),
     ]

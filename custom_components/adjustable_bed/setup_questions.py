@@ -289,6 +289,7 @@ from .const import (
     BED_TYPE_STAREEP,
     BED_TYPE_STAWETT_REMOTE,
     BED_TYPE_SUPERIOR_SLEEP,
+    BED_TYPE_SUTA_INTRETECH,
     BED_TYPE_SVANE,
     BED_TYPE_SWISS_SENSE,
     BED_TYPE_SYMPHONY,
@@ -419,6 +420,7 @@ from .const import (
     CONF_STARCODE_UI_SELECTOR,
     CONF_STAREEP_APP_PROFILE,
     CONF_STAREEP_RECEIVER,
+    CONF_SUTA_INTRETECH_PIN,
     CONF_SYMPHONY_SIDE,
     CONF_TEMPUR_CHINA_CONFIRMED_ADDRESS,
     CONF_TITAN_ENSO_CONFIRMED_ADDRESS,
@@ -570,6 +572,7 @@ from .profiles import sleep_assist_pro as sleep_assist_pro_app
 from .profiles import sleep_assistant as sleep_assistant_app
 from .profiles import softide as softide_app
 from .profiles import stareep as stareep_app
+from .profiles import suta_intretech as suta_intretech_app
 from .profiles import taly as taly_app
 from .profiles import tsi_rfp as tsi_rfp_app
 from .profiles.ai_bed import ROUTE_CHOICES as AI_BED_ROUTES
@@ -2936,6 +2939,39 @@ _OCTO_MOTOR_OVERRIDES: Final[Mapping[Any, str]] = {
     "3": "3 motors",
     "4": "4 motors",
 }
+
+
+def _suta_intretech_normalize(
+    previous: Mapping[str, Any], answers: Mapping[str, Any]
+) -> dict[str, Any]:
+    data = {**previous, **answers}
+    if CONF_SUTA_INTRETECH_PIN in answers:
+        raw = answers[CONF_SUTA_INTRETECH_PIN]
+        data[CONF_SUTA_INTRETECH_PIN] = "" if raw is None else str(raw).strip()
+    return data
+
+
+def _suta_intretech_errors(data: Mapping[str, Any]) -> dict[str, str]:
+    pin = data.get(CONF_SUTA_INTRETECH_PIN, "")
+    if pin and not suta_intretech_app.is_valid_pin(pin):
+        return {CONF_SUTA_INTRETECH_PIN: "suta_intretech_invalid_pin"}
+    return {}
+
+
+def _suta_intretech_settings(data: Mapping[str, Any]) -> dict[str, Any]:
+    address = data.get(CONF_ADDRESS)
+    intretech = suta_intretech_app.is_intretech_mac(address if isinstance(address, str) else None)
+    variant = data.get(CONF_PROTOCOL_VARIANT)
+    ble_name = data.get(CONF_BLE_DEVICE_NAME)
+    layout = suta_intretech_app.resolve_layout(
+        variant if isinstance(variant, str) else None,
+        ble_name if isinstance(ble_name, str) else None,
+        intretech=intretech,
+    )
+    return {
+        CONF_MOTOR_COUNT: len(layout.motors),
+        CONF_HAS_MASSAGE: layout.has_massage,
+    }
 
 
 def _octo_normalize(previous: Mapping[str, Any], answers: Mapping[str, Any]) -> dict[str, Any]:
@@ -6262,6 +6298,24 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
         derive=lambda data: {CONF_HAS_MASSAGE: data.get(CONF_PRODUCT_TYPE) in ("A3RM", "U3RM")},
         validate=_aeroflex_bed_errors,
         title=lambda _data: aeroflex_bed.NAME,
+    ),
+    BED_TYPE_SUTA_INTRETECH: _asking(
+        BED_TYPE_SUTA_INTRETECH,
+        questions=(
+            Question(CONF_PROTOCOL_VARIANT, suta_intretech_app.MODEL_CHOICES, VARIANT_AUTO),
+            Question(CONF_SUTA_INTRETECH_PIN, default="", text=True),
+        ),
+        owns={
+            CONF_MOTOR_COUNT: SET_BY_PROFILE,
+            CONF_HAS_MASSAGE: SET_BY_PROFILE,
+            CONF_MOTOR_PULSE_COUNT: 1,
+            CONF_MOTOR_PULSE_DELAY_MS: 300,
+        },
+        seed=_discovered_name_seed,
+        normalize=_suta_intretech_normalize,
+        validate=_suta_intretech_errors,
+        derive=_suta_intretech_settings,
+        title=lambda _data: suta_intretech_app.APP_NAME,
     ),
     BED_TYPE_ZINUS: _asking(
         BED_TYPE_ZINUS,

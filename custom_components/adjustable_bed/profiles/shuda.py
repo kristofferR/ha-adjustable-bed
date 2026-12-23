@@ -57,17 +57,15 @@ SHUDA: Final = OkinNFrameProfile(
 
 def clock_frame(now: datetime) -> bytes:
     """Encode local time with an ISO weekday and the year offset from 2000."""
-    return codec.wrapped_setting(
-        codec.clock(
-            (
-                (now.year - 2000) & 0xFF,
-                now.month,
-                now.day,
-                now.isoweekday(),
-                now.hour,
-                now.minute,
-                now.second,
-            )
+    return codec.clock(
+        (
+            (now.year - 2000) & 0xFF,
+            now.month,
+            now.day,
+            now.isoweekday(),
+            now.hour,
+            now.minute,
+            now.second,
         )
     )
 
@@ -81,9 +79,7 @@ def edited_week(days: Iterable[int]) -> int:
 def alarm_frame(row: codec.ShortAlarmReport) -> bytes:
     """Serialize the model's actual week byte without modifying it."""
     slot = row.slot if row.slot in (2, 3) else 1
-    return codec.wrapped_setting(
-        codec.alarm((row.week, row.mode, row.hour, row.minute, 0, row.enabled, 0), slot)
-    )
+    return codec.alarm((row.week, row.mode, row.hour, row.minute, 0, row.enabled, 0), slot)
 
 
 def query_frame(slot: int) -> bytes:

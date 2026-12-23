@@ -1316,7 +1316,8 @@ def _holds_motion_within(active: Collection[str], stop: Collection[str]) -> bool
     return _resources_overlap(active, _motion_scope(stop))
 
 
-def _resources_overlap(left: Collection[str], right: Collection[str]) -> bool:
+def resources_overlap(left: Collection[str], right: Collection[str]) -> bool:
+    """Return whether two resource scopes overlap."""
     if "*" in left or "*" in right:
         return True
 
@@ -1330,6 +1331,9 @@ def _resources_overlap(left: Collection[str], right: Collection[str]) -> bool:
         for left_resource in left
         for right_resource in right
     )
+
+
+_resources_overlap = resources_overlap
 
 
 class DeviceCommandScheduler:
