@@ -16,8 +16,10 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import CONF_ADDRESS
 from homeassistant.core import HomeAssistant
 
+from .beds.btvibro.timers import watch_timers
 from .beds.furnimove.repair import async_load_offline_furnimove_entry
 from .beds.homelink.setup import setup_local as setup_homelink
+from .beds.ibedflex.code import async_clear_code_issue
 from .beds.kaidi.metadata import async_cache_kaidi_entry_metadata
 from .beds.octo.runtime import async_refresh_octo_pin_issue
 from .beds.remacro.discovery import async_prepare_remacro_entry
@@ -27,6 +29,7 @@ from .beds.richmat_classic.removed_layouts import async_load_removed_layout_entr
 from .beds.smartbed.setup import validate_entry as validate_smartbed_entry
 from .beds.smartlife.sleep_day import watch_sleep_day
 from .const import (
+    BED_TYPE_BTVIBRO,
     BED_TYPE_DIAGNOSTIC,
     BED_TYPE_FURNIMOVE,
     BED_TYPE_HOMELINK,
@@ -94,6 +97,7 @@ ENTRY_PREPARE_STEPS: Final[tuple[PrepareEntry, ...]] = (
     async_cache_kaidi_entry_metadata,
     async_prepare_remacro_entry,
     async_refresh_octo_pin_issue,
+    async_clear_code_issue,
 )
 
 _ENTRY_HOOKS: Final[Mapping[str, EntryHooks]] = {
@@ -104,6 +108,7 @@ _ENTRY_HOOKS: Final[Mapping[str, EntryHooks]] = {
     BED_TYPE_REVERIE_PAIRLINK: EntryHooks(setup_local=async_setup_pairlink_local_entry),
     BED_TYPE_RICHMAT_CLASSIC_APPS: EntryHooks(setup_local=async_load_removed_layout_entry),
     BED_TYPE_SMARTLIFE: EntryHooks(watch=watch_sleep_day),
+    BED_TYPE_BTVIBRO: EntryHooks(watch=watch_timers),
 }
 _NO_HOOKS: Final = EntryHooks()
 

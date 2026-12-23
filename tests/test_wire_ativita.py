@@ -6,13 +6,22 @@ from unittest.mock import Mock
 import pytest
 
 from scripts import wire_contract, wire_store
-from scripts.wire_beds.ativita import BED_TYPES, UART, Receiver
+from scripts.wire_beds.ativita import BED_TYPES, LATCHED, UART, LiteReceiver, Receiver
+
+OWN_TESTS = ("sleep_az", "ativita_lite")
+
+
+@pytest.fixture(scope="module")
+def snap():
+    return wire_store.load(family="ativita")
 
 
 @pytest.mark.parametrize("instant", [0, 1])
-@pytest.mark.parametrize("sid", [key + suffix for key in BED_TYPES for suffix in ("", ":dual")])
-def test_two_way_timing_status_and_reconnect(sid, instant):
-    snap = wire_store.load(family="ativita")
+@pytest.mark.parametrize(
+    "sid",
+    [key + suffix for key in BED_TYPES if key not in OWN_TESTS for suffix in ("", ":dual")],
+)
+def test_two_way_timing_status_and_reconnect(snap, sid, instant):
     case = snap["scenarios"][sid]
     trace = wire_contract.timeline(case, snap["chars"], instant)
 
@@ -99,8 +108,100 @@ def test_two_way_timing_status_and_reconnect(sid, instant):
     }
     assert case["commands"]["fault:link_loss"]["intended"]
     assert payloads("fault:link_loss") == [b"MCC1CB0PC0PB0"]
-    assert payloads("reconnect:fault:link_loss")[-1] == b"Z1"
+    reconnect = payloads("reconnect:fault:link_loss")
+    assert reconnect[-1] == b"Z1"
+    # The newer rows stop a motor that may still run before anything else.
+    assert (reconnect[1] == b"MCC0CB0PC0PB0") is (sid.partition(":")[0] in LATCHED)
     assert payloads("after_reconnect:hold") == [b"MCC0CB0PC0PB1", b"MCC0CB0PC0PB0"]
+
+
+def _trace(snap, sid, instant):
+    case = snap["scenarios"][sid]
+    trace = wire_contract.timeline(case, snap["chars"], instant)
+    writes: dict[str, list[bytes]] = {}
+    for op in trace.operations:
+        if op.kind is False:
+            writes.setdefault(op.command, []).append(op.payload)
+    published = [(k, v) for _, _, event, k, v in trace.published if event == "state"]
+    failed = {k: v for k, v in case["commands"].items() if v["status"] == "error"}
+    assert all(row["intended"] for row in failed.values())
+    return trace, writes, published, set(failed)
+
+
+@pytest.mark.parametrize("instant", [0, 1])
+@pytest.mark.parametrize("sid", ["sleep_az", "sleep_az:dual"])
+def test_sleep_az_never_moves_and_sends_english_days(snap, sid, instant):
+    trace, writes, published, failed = _trace(snap, sid, instant)
+    clock = (b"WT0304056", b"WT0219565")[instant]
+    assert writes["connect"] == [clock, b"Z1"]
+    assert not [op for op in trace.operations if op.payload.startswith((b"M", b"WV", b"WU1"))]
+    assert failed == {
+        f"{axis}_{way}" for axis in ("head", "back", "legs", "feet") for way in ("up", "down")
+    }
+    days = [frame for frame in writes["alarm:enable"] if frame[:1] == b"R" and frame[:3] != b"RRE"]
+    assert days == b"RMO1 RTU0 RWE0 RTH0 RFR0 RSA0 RSU1".split()
+    assert ("ativita_alarm_monday", True) in published
+    assert writes["button:ativita_dormir_bem"] == b"WB1 WL1 WO1 WU0 N1 B1 D1 C15 L8 O2 P15".split()
+    assert writes["button:ativita_free"] == b"WB0 WL0 WU0 WO0".split()
+
+
+@pytest.mark.parametrize("instant", [0, 1])
+def test_lite_asks_for_the_status_before_it_sets_the_clock(snap, instant):
+    trace, writes, published, _ = _trace(snap, "ativita_lite", instant)
+    clock = (b"WT0304056", b"WT0219565")[instant]
+    assert writes["connect"] == [b"Z1", clock]
+    stop = b"MCC0CB0PC0PB0"
+    for command, frame in {
+        "cover:head_open": b"MCC1CB0PC0PB0",
+        "cover:head_legs_open": b"MCC1CB0PC1PB0",
+        "cover:head_legs_close": b"MCC0CB1PC0PB1",
+        "hold_head_up_legs_down": b"MCC1CB0PC0PB1",
+        "hold_head_down_legs_up": b"MCC0CB1PC1PB0",
+    }.items():
+        assert writes[command] == [frame, stop]
+    for value in ("Head up, legs down", "Stopped"):
+        assert ("ativita_movement", value) in published
+    assert writes["switch:ativita_alarm=on"] == [b"G1500", b"WG1"]
+    assert writes["switch:ativita_alarm_repeat=off"] == [b"RRE0"]
+    alarm = [frame for frame in writes["alarm:enable"] if frame[:2] != b"WT"]
+    assert alarm == b"G0605 RSI1 RTE0 RQA0 RQI0 RSE0 RSB0 RDO1 RRE1 G0605 WG1".split()
+    assert writes["fault:link_loss"] == [b"MCC1CB0PC0PB0"]
+    assert writes["reconnect:fault:link_loss"][:2] == [stop, b"Z1"]
+    for name, end in (("lease:stop", 825), ("lease:expire", 2000)):
+        start, clear, *_ = [op for op in trace.operations if op.command == name]
+        assert clear.payload == stop and clear.at_ms - start.at_ms == end
+
+
+@pytest.mark.parametrize("instant", [0, 1])
+def test_lite_board_without_legs_keeps_its_n_slots(snap, instant):
+    trace, writes, _, _ = _trace(snap, "ativita_lite:partial", instant)
+    motion = {op.payload for op in trace.operations if op.payload.startswith(b"M")}
+    assert motion == set(b"MCC1CB0PCNPBN MCC0CB1PCNPBN MCC0CB0PCNPBN".split())
+    assert writes["reconnect:fault:link_loss"][0] == b"MCC0CB0PCNPBN"
+    points = {op.payload for op in trace.operations if op.payload.startswith(b"E")}
+    assert points == {b"Es1L0C0P1", b"Es0L0C0P1"}
+    assert not any(command.startswith(("alarm", "switch:ativita_alarm")) for command in writes)
+
+
+def test_lite_fake_board_rejects_the_newer_startup():
+    board, notify = LiteReceiver(False), Mock()
+    board.respond("subscribe", UART, b"", 0, notify)
+    with pytest.raises(ValueError):
+        board.respond("write", UART, b"WT0304056", 0, notify)
+    board.respond("write", UART, b"Z1", 0, notify)
+    assert notify.call_args.args == (UART, b"ZM")
+    board.respond("write", UART, b"WT0304056", 7, notify)
+    for invalid in (
+        b"MCC1CB1PC0PB0",
+        b"MECC1CB0PC0PB0",
+        b"J99",
+        b"U50",
+        b"B21",
+        b"G0605WG1",
+        b"@U1",
+    ):
+        with pytest.raises(ValueError):
+            board.respond("write", UART, invalid, 14, notify)
 
 
 def test_fake_bed_rejects_wrong_route_or_layout():

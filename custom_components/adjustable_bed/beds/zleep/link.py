@@ -1,4 +1,4 @@
-"""One authenticated ZLEEP AI link: roles, handshake, paced writes and replies."""
+"""One link to a product: roles, handshake, paced writes and replies."""
 
 from __future__ import annotations
 
@@ -12,6 +12,7 @@ from typing import TYPE_CHECKING, Any, Final
 
 from bleak.exc import BleakError
 from homeassistant.components import bluetooth
+from homeassistant.exceptions import HomeAssistantError
 
 from ...codec import zleep as codec
 from ...codec.zleep import Property, Value
@@ -55,12 +56,15 @@ class Link:
     values: dict[Property, Any] = field(default_factory=dict)
     # Counts and announces reports, for a read that waits for its reply.
     seen: dict[Property, int] = field(default_factory=dict)
+    # When each property was last reported, and how many reads were answered.
+    heard: dict[Property, float] = field(default_factory=dict)
+    answers: int = 0
     changed: asyncio.Event = field(default_factory=asyncio.Event)
     lane: asyncio.Lock = field(default_factory=asyncio.Lock)
     next_write: float = 0.0
 
 
-def resolve(client: BleakClient) -> BleakGATTCharacteristic:
+def resolve(client: BleakClient, name: str = app.ZLEEP.name) -> BleakGATTCharacteristic:
     """Return the control characteristic; the last control service listed wins."""
     found = None
     for service in client.services:
@@ -71,7 +75,7 @@ def resolve(client: BleakClient) -> BleakGATTCharacteristic:
         or not {"notify", "indicate"}.intersection(found.properties)
         or not {"write", "write-without-response"}.intersection(found.properties)
     ):
-        raise BedNotConnectedError("zleep_receiver")
+        raise BedNotConnectedError("zleep_receiver", app=name)
     return found
 
 
@@ -82,8 +86,11 @@ async def _wait(event: asyncio.Event) -> None:
 class ZleepLink(BedController):
     """Own one session; the product controllers interpret its reports."""
 
-    def __init__(self, coordinator: AdjustableBedCoordinator, profile: app.Profile) -> None:
+    def __init__(
+        self, coordinator: AdjustableBedCoordinator, source: app.App, profile: app.Profile
+    ) -> None:
         super().__init__(coordinator)
+        self.app = source
         self.profile = profile
         self._link: Link | None = None
 
@@ -115,17 +122,18 @@ class ZleepLink(BedController):
             _LOGGER.debug("Could not disconnect after a refused stop", exc_info=True)
 
     def _advertised(self) -> codec.Advertised:
-        """The device's own record, whose address the handshake proves."""
+        """The device's own record, which holds the address a handshake proves."""
         info = bluetooth.async_last_service_info(
             self._coordinator.hass, self._coordinator.address, connectable=True
         )
-        found = (
-            app.identify(info.service_data, info.manufacturer_data) if info is not None else None
+        record = None if info is None else codec.advertised(
+            # SLEEPONE AI reads the address from the service data alone.
+            info.service_data, info.manufacturer_data if self.app.handshake else None
         )
-        if found is None:
-            raise BedNotConnectedError("zleep_advertisement")
-        product, record = found
-        if product is not self.profile:
+        product = None if record is None else app.trusted_product(self.app, record)
+        if record is None or (product is None and self.app.handshake):
+            raise BedNotConnectedError("zleep_advertisement", app=self.app.name)
+        if product not in (None, self.profile):
             raise BedNotConnectedError("zleep_model", model=product.label)
         return record
 
@@ -154,7 +162,7 @@ class ZleepLink(BedController):
             raise BedNotConnectedError
         record = self._advertised()
         self._link = link = Link(
-            client, resolve(client), session.is_current, record.address,
+            client, resolve(client, self.app.name), session.is_current, record.address,
             read_size=app.READ_SIZE if record.main else 1,
         )
         await self._learn_capacity(link)
@@ -183,6 +191,9 @@ class ZleepLink(BedController):
         await self.async_refresh_auth()
 
     async def _authenticate(self, link: Link) -> None:
+        if not self.app.handshake:
+            link.ready = True
+            return
         while not link.handshake.empty():
             link.handshake.get_nowait()
         await asyncio.sleep(app.NOTIFY_SETTLE_S)
@@ -198,9 +209,9 @@ class ZleepLink(BedController):
                 while (accepted := codec.handshake_result(await link.handshake.get())) is None:
                     pass
         except TimeoutError as err:
-            raise BedNotConnectedError("zleep_handshake") from err
+            raise BedNotConnectedError("zleep_handshake", app=self.app.name) from err
         if not accepted:
-            raise BedNotConnectedError("zleep_handshake")
+            raise BedNotConnectedError("zleep_handshake", app=self.app.name)
         self._check(link)
         link.ready = True
 
@@ -242,20 +253,44 @@ class ZleepLink(BedController):
         """Clear the state this link reported."""
 
     def _receive(self, link: Link, data: bytes) -> None:
-        if not link.ready and not link.replies.pending and data[:1] in (b"\x81", b"\x83"):
-            # Handshake frames prove the device's address, so they are not forwarded.
+        handshake = data[:1] in (b"\x81", b"\x83")
+        # Handshake frames prove the device's address, so they are not forwarded.
+        if handshake and not self.app.handshake:
+            self._coordinator.entry.async_create_background_task(
+                self._coordinator.hass, self._verify(link, data), "zleep_verify"
+            )
+            return
+        if handshake and not link.ready and not link.replies.pending:
             if not link.handshake.full():
                 link.handshake.put_nowait(data)
             return
-        for raw, message in link.replies.feed(data, asyncio.get_running_loop().time()):
+        now = asyncio.get_running_loop().time()
+        # A message in pieces, which a small MTU can cause, is still put together.
+        whole = codec.whole_message(data) if self.app.one_at_a_time else None
+        if whole is not None:
+            link.replies = codec.Replies()
+        for raw, message in link.replies.feed(data, now) if whole is None else (whole,):
             found = codec.reports(message)
             if not any(app.is_private(item.target, self.profile.family) for item in found):
                 self.forward_raw_notification(link.io.uuid, raw)
             for item in found:
                 link.seen[item.target] = link.seen.get(item.target, 0) + 1
+                link.heard[item.target] = now
                 self._report(link, item.target, item.value)
-            if found:
-                link.changed.set()
+            link.answers += codec.is_answer(message)
+            link.changed.set()
+
+    async def _verify(self, link: Link, data: bytes) -> None:
+        """Answer a device that asks for its address, and leave one that refuses it."""
+        try:
+            if codec.is_challenge(data):
+                await self._write(
+                    link, codec.answer(link.address, data), asyncio.Event(), track=False
+                )
+            elif not codec.handshake_result(data):
+                await self._drop(link)
+        except (BleakError, OSError, TimeoutError, HomeAssistantError):
+            _LOGGER.debug("Could not answer the device's handshake", exc_info=True)
 
     def _report(self, link: Link, target: Property, value: object) -> None:
         """Consume one reported property."""
@@ -269,17 +304,20 @@ class ZleepLink(BedController):
         track: bool = True,
         gap: float | None = None,
         yields: bool = False,
+        at_once: bool = False,
         on_submit: Callable[[], None] | None = None,
         on_write: Callable[[], None] | None = None,
     ) -> None:
         """Send one whole message, spaced from the last one as the app spaces them.
 
-        One that ``yields`` stays unsent when a command waits for the link.
+        One that ``yields`` stays unsent when a command waits for the link. One
+        sent ``at_once`` is not spaced.
         """
         loop = asyncio.get_running_loop()
         async with link.lane:
             try:
-                await cancellable(asyncio.sleep(max(0.0, link.next_write - loop.time())), cancel)
+                wait = 0.0 if at_once else max(0.0, link.next_write - loop.time())
+                await cancellable(asyncio.sleep(wait), cancel)
             except asyncio.CancelledError:
                 if track:
                     note_frame_skipped()
@@ -294,7 +332,7 @@ class ZleepLink(BedController):
             ):
                 # The app never splits a message and asks for a large MTU instead.
                 if "write" not in link.io.properties:
-                    raise BedNotConnectedError("zleep_message_size")
+                    raise BedNotConnectedError("zleep_message_size", app=self.app.name)
                 response = True
             try:
                 await self._write_gatt_with_retry(
@@ -335,26 +373,42 @@ class ZleepLink(BedController):
         """Read properties, as many per message as this module takes."""
         cancel = self._cancel_event
         for batch in batched(targets, link.read_size, strict=False):
+            before = link.answers
             await self._write(link, codec.query(batch), cancel, track=False)
+            if (
+                self.app.one_at_a_time
+                and not await self._answered(link, before)
+                and link.read_size == 1
+            ):
+                return
 
-    async def _ask(self, link: Link, targets: tuple[Property, ...]) -> bool:
-        """Read properties and wait until each was reported; False on no answer."""
+    async def _answered(self, link: Link, before: int) -> bool:
+        """Wait for the answer to one read; False without one."""
+        return await self._until(link, lambda: link.answers > before)
+
+    async def _until(self, link: Link, done: Callable[[], bool]) -> bool:
+        """Wait for a report that settles ``done``; False after the reply timeout."""
         cancel = self._cancel_event
-        before = {target: link.seen.get(target, 0) for target in targets}
-        await self._query(link, targets)
-
-        def answered() -> bool:
-            return all(link.seen.get(target, 0) > count for target, count in before.items())
-
         try:
             async with asyncio.timeout(app.REPLY_TIMEOUT_S):
-                while not answered():
+                while not done():
                     link.changed.clear()
                     await cancellable(_wait(link.changed), cancel)
                     self._check(link)
         except TimeoutError:
             return False
         return True
+
+    async def _ask(self, link: Link, targets: tuple[Property, ...]) -> bool:
+        """Read properties and wait until each was reported; False on no answer."""
+        before = {target: link.seen.get(target, 0) for target in targets}
+        await self._query(link, targets)
+
+        def reported() -> bool:
+            return all(link.seen.get(target, 0) > count for target, count in before.items())
+
+        # Reads sent one at a time have already waited for their answers.
+        return reported() if self.app.one_at_a_time else await self._until(link, reported)
 
     @property
     def _cancel_event(self) -> asyncio.Event:

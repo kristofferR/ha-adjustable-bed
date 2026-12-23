@@ -61,6 +61,7 @@ CASES: dict[str, tuple[int, tuple[str, ...]]] = {
     "row_control": (100, (ZERO,)),
     "ergo_slim": (100, (ZERO,)),
     "tempur_au": (100, (ZERO,)),
+    "lotus_slimflex": (100, (ZERO,)),
     "ergomotion_4": (100, (ZERO,)),
 }
 END_AFTER_S = 5

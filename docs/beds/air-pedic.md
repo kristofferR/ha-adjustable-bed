@@ -1,4 +1,4 @@
-# Air-Pedic Adjustable Air Bed
+# Air-Pedic and Kingsdown SleepSmart
 
 **Status:** Not yet tested on hardware
 
@@ -9,13 +9,26 @@
 Air-Pedic mattresses with ANM or RAS air units and separately controlled
 Reverie, RPLC or REV bases. Add the air unit and each base separately.
 
+Instant Comfort and Personal Comfort beds that use the 1.6 version of their app
+work the same way. Beds that use version 2 of those apps have their
+[own guide](personal-comfort.md).
+
+Kingsdown SleepSmart mattresses with an air pump (Bluetooth name `ANM-…`), and the
+Reverie or ZedBed (Epitome, Body Motion, Lifted) base under them. A ZedBed base has
+`U3RM` in its Bluetooth name. Each is added as its own device.
+
 ## Apps
 
-| Analyzed | App | Package ID |
-|----------|-----|------------|
-| ✅ | [Air-Pedic Adjustable Air Bed](https://play.google.com/store/apps/details?id=com.reliefmart.airpedic2021) 1.2.238 (238) | `com.reliefmart.airpedic2021` |
+| Analyzed | App | Package ID | Profile |
+|----------|-----|------------|---------|
+| ✅ | [Air-Pedic Adjustable Air Bed](https://play.google.com/store/apps/details?id=com.reliefmart.airpedic2021) 1.2.238 (238) | `com.reliefmart.airpedic2021` | [Air-Pedic](#air-pedic-adjustable-air-bed) |
+| ✅ | [Instant Comfort](https://play.google.com/store/apps/details?id=com.americannationalmfg.instantcomfort) 1.6.219 (219) | `com.americannationalmfg.instantcomfort` | [Instant Comfort 1.6](#instant-comfort-16) |
+| ✅ | [Personal Comfort](https://play.google.com/store/apps/details?id=com.personalcomfort) 1.6.219 (219) | `com.personalcomfort` | [Personal Comfort 1.6](#personal-comfort-16) |
+| ✅ | [Kingsdown SleepSmart](https://play.google.com/store/apps/details?id=com.kingsdown.sleepsmart) 1.0.27 (27) | `com.kingsdown.sleepsmart` | [SleepSmart](#kingsdown-sleepsmart) |
 
 ## Features
+
+Air-Pedic:
 
 | Feature | ANM | RAS | Reverie / RPLC | Other REV |
 |---|---|---|---|---|
@@ -24,12 +37,29 @@ Reverie, RPLC or REV bases. Add the air unit and each base separately.
 | Pump feedback | Adjustment | Zone and direction | No | No |
 | Back and legs | No | No | Yes | Yes |
 | Lumbar | No | No | No | Optional |
-| Presets, massage and wake-up | No | No | Yes | Yes |
+| Pillow | No | No | No | Instant Comfort 1.6, optional |
+| Presets, four memories and massage | No | No | Yes | Yes |
+| Wake-up | No | No | Yes | Not on Instant Comfort 1.6 |
 | Light | No | No | Toggle | On and off |
+
+Kingsdown SleepSmart:
+
+| Feature | Pump | Reverie | ZedBed Epitome | ZedBed Body Motion / Lifted |
+|---|---|---|---|---|
+| Firmness by side | 5–50 | No | No | No |
+| Separate middle and shared ends | Yes | No | No | No |
+| Firmness presets | 4 | No | No | No |
+| Back and legs | No | Yes | Yes | Yes |
+| Headrest | No | No | Yes | No |
+| Presets | No | Flat, zero gravity, anti-snore | Flat, zero gravity, anti-snore, TV | Flat |
+| Saved positions | No | 4 | 2, plus anti-snore and TV | No |
+| Massage | No | Head and foot levels | Head, foot, mode and timer keys | No |
+| Light | No | No | Toggle | Toggle |
 
 ## Choosing a profile
 
-Choose **Air-Pedic Adjustable Air Bed app** for each address. Shared Bluetooth
+Choose **Air-Pedic, Instant Comfort 1.6 and Personal Comfort 1.6 apps** for each
+address, then the choice that names your app. Shared Bluetooth
 names can also suggest other apps. Check the receiver in the app before pairing.
 Only choose lumbar if your REV base has that control.
 
@@ -41,8 +71,12 @@ Only choose lumbar if your REV base has that control.
 | anm | ANM mattress (automatic port detection) | Firmness only |
 | ras | RAS mattress | Firmness only |
 | reverie | Reverie or RPLC base | head, feet |
-| rev | Other REV base | head, feet |
-| rev_lumbar | Other REV base with lumbar controls | head, feet, lumbar |
+| rev | Other REV base, or a Personal Comfort 1.6 base | head, feet |
+| rev_lumbar | Other REV base, or a Personal Comfort 1.6 base, with lumbar controls | head, feet, lumbar |
+| comfort_anm | ANM air unit used with Instant Comfort 1.6 or Personal Comfort 1.6 | Firmness only |
+| comfort_ras | RAS air unit used with Instant Comfort 1.6 or Personal Comfort 1.6 | Firmness only |
+| instant_base | Instant Comfort 1.6 base | head, feet |
+| instant_base_pillow | Instant Comfort 1.6 base with adjustable pillow | head, feet, pillow |
 <!-- /generated -->
 
 ## Wire codec
@@ -63,6 +97,10 @@ notification channel. RAS uses explicit reads as well.
 | reverie | `1b1d9641-b942-4da8-89cc-98e6a58fbd93` | `6af87926-dc79-412e-a3e0-5f85c2d55de2` | `6af87926-dc79-412e-a3e0-5f85c2d55de2` |
 | rev | `db801000-f324-29c3-38d1-85c0c2e86885` | `db8010d0-f324-29c3-38d1-85c0c2e86885` | `db801040-f324-29c3-38d1-85c0c2e86885`<br>`db801041-f324-29c3-38d1-85c0c2e86885`<br>`db801042-f324-29c3-38d1-85c0c2e86885`<br>`db801043-f324-29c3-38d1-85c0c2e86885`<br>`db8010e0-f324-29c3-38d1-85c0c2e86885` |
 | rev_lumbar | `db801000-f324-29c3-38d1-85c0c2e86885` | `db8010d0-f324-29c3-38d1-85c0c2e86885` | `db801040-f324-29c3-38d1-85c0c2e86885`<br>`db801041-f324-29c3-38d1-85c0c2e86885`<br>`db801042-f324-29c3-38d1-85c0c2e86885`<br>`db801043-f324-29c3-38d1-85c0c2e86885`<br>`db8010e0-f324-29c3-38d1-85c0c2e86885` |
+| instant_base | `db801000-f324-29c3-38d1-85c0c2e86885` | `db8010d0-f324-29c3-38d1-85c0c2e86885` | `db801040-f324-29c3-38d1-85c0c2e86885`<br>`db801041-f324-29c3-38d1-85c0c2e86885`<br>`db801042-f324-29c3-38d1-85c0c2e86885`<br>`db801043-f324-29c3-38d1-85c0c2e86885`<br>`db8010e0-f324-29c3-38d1-85c0c2e86885` |
+| instant_base_pillow | `db801000-f324-29c3-38d1-85c0c2e86885` | `db8010d0-f324-29c3-38d1-85c0c2e86885` | `db801040-f324-29c3-38d1-85c0c2e86885`<br>`db801041-f324-29c3-38d1-85c0c2e86885`<br>`db801042-f324-29c3-38d1-85c0c2e86885`<br>`db801043-f324-29c3-38d1-85c0c2e86885`<br>`db8010e0-f324-29c3-38d1-85c0c2e86885` |
+| comfort_anm | `0000ffe5-0000-1000-8000-00805f9b34fb` | `0000ffe9-0000-1000-8000-00805f9b34fb` | `0000ffe0-0000-1000-8000-00805f9b34fb` / `0000ffe4-0000-1000-8000-00805f9b34fb`<br>`0000ffe9-0000-1000-8000-00805f9b34fb` |
+| comfort_ras | `57e34968-7076-417f-b645-4789bd9e02df` | `ff8b5e76-a610-4ccd-9e7e-354f72c902df` | `a3cded49-47e6-4d77-8e10-3e2c5d6602df`<br>`0638f1b8-f242-4c47-b5b1-a07623cc02df`<br>`084103c2-3350-4fec-9900-84e468c702df` |
 <!-- /generated -->
 
 ### Framing and checksum
@@ -71,6 +109,10 @@ ANM sends ten bytes with a start marker, layout, operation, four data bytes,
 side, low byte of the sum so far and end marker. RAS sends the shared end
 level on either side of the middle level. Reverie uses an XOR check byte.
 Other REV bases receive one byte on a command-specific characteristic.
+
+The 1.6 apps put the firmness of a two-port pump in both value bytes, where
+Air-Pedic leaves the first at zero. They also send the pump's own port count and
+name a side in the port request.
 
 ### Command encoders
 
@@ -104,6 +146,35 @@ Sides below are receiver sides. The four-port example sets head and foot to 10.
 | 4 | right | Stop | `55 04 04 00 00 00 00 02 5F AA` |
 | 4 | right | Middle 15 to 20 | `55 04 03 14 0A 00 00 02 7C AA` |
 
+#### ANM air unit with the 1.6 apps
+
+A two-port target fills both value bytes and the port request names a side.
+
+| Ports | Side | Action | Frame |
+|---|---|---|---|
+| 2 | left | Ports | `55 02 92 00 00 00 00 03 EC AA` |
+| 2 | left | Pressure | `55 02 83 00 00 00 00 03 DD AA` |
+| 2 | left | Reserve | `55 02 69 00 00 00 00 03 C3 AA` |
+| 2 | left | Stop | `55 02 04 00 00 00 00 03 5E AA` |
+| 2 | left | Middle 15 to 20 | `55 02 01 14 14 00 00 03 83 AA` |
+| 2 | left | Middle 25 to 20 | `55 02 02 14 14 00 00 03 84 AA` |
+| 2 | right | Ports | `55 02 92 00 00 00 00 02 EB AA` |
+| 2 | right | Pressure | `55 02 83 00 00 00 00 02 DC AA` |
+| 2 | right | Reserve | `55 02 69 00 00 00 00 02 C2 AA` |
+| 2 | right | Stop | `55 02 04 00 00 00 00 02 5D AA` |
+| 2 | right | Middle 15 to 20 | `55 02 01 14 14 00 00 02 82 AA` |
+| 2 | right | Middle 25 to 20 | `55 02 02 14 14 00 00 02 83 AA` |
+| 4 | left | Ports | `55 04 92 00 00 00 00 03 EE AA` |
+| 4 | left | Pressure | `55 04 83 00 00 00 00 03 DF AA` |
+| 4 | left | Reserve | `55 04 69 00 00 00 00 03 C5 AA` |
+| 4 | left | Stop | `55 04 04 00 00 00 00 03 60 AA` |
+| 4 | left | Middle 15 to 20 | `55 04 03 14 0A 00 00 03 7D AA` |
+| 4 | right | Ports | `55 04 92 00 00 00 00 02 ED AA` |
+| 4 | right | Pressure | `55 04 83 00 00 00 00 02 DE AA` |
+| 4 | right | Reserve | `55 04 69 00 00 00 00 02 C4 AA` |
+| 4 | right | Stop | `55 04 04 00 00 00 00 02 5F AA` |
+| 4 | right | Middle 15 to 20 | `55 04 03 14 0A 00 00 02 7C AA` |
+
 #### RAS mattress
 
 This example sets the middle to 33 and both ends to 44.
@@ -119,7 +190,8 @@ This example sets the middle to 33 and both ends to 44.
 
 #### Base commands
 
-Zone massage examples use level 5. Lumbar rows require the lumbar layout.
+Zone massage examples use level 5. Lumbar rows require the lumbar layout. The
+Instant Comfort 1.6 bases send the REV rows plus their own.
 
 | Route | Control | Characteristic | Frame |
 |---|---|---|---|
@@ -179,6 +251,11 @@ Zone massage examples use level 5. Lumbar rows require the lumbar layout.
 | rev_lumbar | full_2 | `db801080-f324-29c3-38d1-85c0c2e86885` | `02` |
 | rev_lumbar | full_3 | `db801080-f324-29c3-38d1-85c0c2e86885` | `03` |
 | rev_lumbar | full_4 | `db801080-f324-29c3-38d1-85c0c2e86885` | `04` |
+| instant_base_pillow | pillow_stop | `db801020-f324-29c3-38d1-85c0c2e86885` | `00` |
+| instant_base_pillow | pillow_up | `db801020-f324-29c3-38d1-85c0c2e86885` | `01` |
+| instant_base_pillow | pillow_down | `db801020-f324-29c3-38d1-85c0c2e86885` | `02` |
+| instant_base | pillow_setup | `db8010e0-f324-29c3-38d1-85c0c2e86885` | `01 0A 00 00` |
+| instant_base_pillow | pillow_setup | `db8010e0-f324-29c3-38d1-85c0c2e86885` | `01 0A 01 00` |
 <!-- /generated -->
 
 ### Responses
@@ -195,7 +272,10 @@ a motor's direction. Base write echoes do not report position.
 A mattress Stop keeps the selected sleeper throughout four requests spaced
 300 ms apart and refreshes after one second. RAS stops the whole pump. An ANM
 running reply starts a 90-second watchdog that sends a direct Stop and refresh.
-Adjustments have a two-minute limit.
+Adjustments have a two-minute limit. A change that is cancelled, fails or
+reaches a limit is stopped and never starts again by itself. With the 1.6 apps'
+air units this includes a change that was still waiting for the pump to answer
+or whose firmness could not be read.
 
 A direction latches on press. Release follows 100 ms after the hold ends,
 including cancellation. Reverie releases all motion and REV releases the
@@ -204,7 +284,9 @@ selected motor. Cleanup stays on the original connection.
 ### Vectors
 
 See [receiver examples](../../tests/air_pedic_vectors.py) and their
-[encoder tests](../../tests/test_air_pedic_vectors.py).
+[encoder tests](../../tests/test_air_pedic_vectors.py). The 1.6 apps have
+[their own](../../tests/comfort_air_vectors.py), with
+[pump and base tests](../../tests/test_comfort_air.py).
 
 ## Profiles
 
@@ -217,8 +299,9 @@ See [receiver examples](../../tests/air_pedic_vectors.py) and their
 #### Setup
 
 Bluetooth names starting with ANM or RAS suggest the matching mattress.
-Reverie and RPLC select the XOR base before the broader REV match. Names
-ignore case. ANM discovers the port count on connection. Two matching bases
+Reverie and RPLC suggest the XOR base before the broader REV match. Names
+ignore case. The REV and Instant Comfort 1.6 choices accept all three base
+names, and the base must offer the chosen control service. ANM discovers the port count on connection. Two matching bases
 can be combined. Choose one side or the pair for each command.
 
 #### Controls
@@ -266,9 +349,232 @@ or both zones together and [stop_all](../SERVICES.md#movement-and-memory) to sto
 Android version 1.2.238, build 238. All six layouts have simulated two-way
 replay. Physical effects remain unverified.
 
+### Instant Comfort 1.6
+
+**App:** [Instant Comfort](https://play.google.com/store/apps/details?id=com.americannationalmfg.instantcomfort) 1.6.219, `com.americannationalmfg.instantcomfort`
+
+**Status:** Not yet tested on hardware
+
+Behaves as the [Air-Pedic app](#air-pedic-adjustable-air-bed), except as below.
+
+#### Setup
+
+For the air unit choose **ANM air unit** or **RAS air unit** used with Instant
+Comfort 1.6, matching the Bluetooth name. For the base choose **Instant Comfort
+1.6 base**, with or without adjustable pillow. The app uses this choice for every
+Reverie, RPLC and REV name, so ignore a suggested Reverie base unless setup
+reports that the base does not match.
+
+A base first set up with an older version of the app can use the XOR format. For
+that one choose **Reverie or RPLC base**.
+
+#### Controls
+
+Left and right are the sides as the app shows them, which is the pump's own
+left and right. The back, feet and optional pillow each have a cover. The base
+has the same presets, memories, massage and light as other REV bases, but no
+wake-up button.
+
+**Set up base with adjustable pillow** or **without adjustable pillow** tells the
+base which kind it is. The app does this once during setup. The button asks for
+confirmation and is disabled by default. Enable it only for a base that was
+never set up in the app.
+
+A four-port pump gets both the middle and the head and foot firmness you set.
+The app sends only the head and foot level.
+
+#### Timing
+
+Connection sends a pillow release, then a feet release one second later.
+
+An air unit reads its firmness on the current connection before every change. On
+a two-port pump that reading decides whether to inflate or deflate. If you change
+one zone and the other reads outside the allowed range, the nearest allowed level
+is sent for it.
+
+#### Evidence
+
+Based on Instant Comfort 1.6.219. All new layouts have simulated two-way replay.
+Physical effects remain unverified.
+
+### Personal Comfort 1.6
+
+**App:** [Personal Comfort](https://play.google.com/store/apps/details?id=com.personalcomfort) 1.6.219, `com.personalcomfort`
+
+**Status:** Not yet tested on hardware
+
+Behaves as the [Air-Pedic app](#air-pedic-adjustable-air-bed), except as below.
+
+#### Setup
+
+For the air unit choose **ANM air unit** or **RAS air unit** used with Personal
+Comfort 1.6. For the base choose **Other REV base, or a Personal Comfort 1.6
+base**, with lumbar controls if your base has them, also when its name starts
+with Reverie or RPLC. An older saved base can need **Reverie or RPLC base**.
+
+#### Controls
+
+The air units behave as with [Instant Comfort 1.6](#instant-comfort-16). The app
+itself shows only the middle firmness. Home Assistant also offers the head and
+foot level where the pump has one. The base sends the same commands as with
+Air-Pedic. The wake-up button comes from the Air-Pedic app.
+
+#### Evidence
+
+Based on Personal Comfort 1.6.219. Physical effects remain unverified.
+
+### Kingsdown SleepSmart
+
+**App:** [Kingsdown SleepSmart](https://play.google.com/store/apps/details?id=com.kingsdown.sleepsmart) 1.0.27, `com.kingsdown.sleepsmart`
+
+**Status:** Not yet tested on hardware
+
+#### Setup
+
+Choose **Kingsdown SleepSmart app**, then the device at this address. A name
+starting with `anm-` suggests the pump and one starting with `reverie` the Reverie
+base. A name containing `u3rm` is a ZedBed base, but does not tell the three models
+apart, so choose yours. Case does not matter. Other apps use the same names, so setup offers
+them too. Beds that are already set up are not asked.
+
+<!-- generated:kingsdown-devices -->
+<!-- Generated by scripts/generate_codec_docs.py from the codec and profile data. Edit those, not this block. -->
+
+| Device | Motion | Service | Write characteristic | Held direction |
+|---|---|---|---|---|
+| SleepSmart mattress pump | Firmness only | `0000ffe5-0000-1000-8000-00805f9b34fb` | `0000ffe9-0000-1000-8000-00805f9b34fb` |  |
+| Reverie base | head, feet | `1b1d9641-b942-4da8-89cc-98e6a58fbd93` | `6af87926-dc79-412e-a3e0-5f85c2d55de2` | Once |
+| ZedBed Epitome base | head, feet, headrest | `6e400001-b5a3-f393-e0a9-e50e24dcca9e` | `6e400002-b5a3-f393-e0a9-e50e24dcca9e` | Every 500 ms |
+| ZedBed Body Motion base | head, feet | `1b1d9641-b942-4da8-89cc-98e6a58fbd93` | `6af87926-dc79-412e-a3e0-5f85c2d55de2` | Every 500 ms |
+| ZedBed Lifted base | head, feet | `1b1d9641-b942-4da8-89cc-98e6a58fbd93` | `6af87926-dc79-412e-a3e0-5f85c2d55de2` | Every 500 ms |
+<!-- /generated -->
+
+> [!WARNING]
+> It is unverified which commands a ZedBed Body Motion or Lifted base accepts. Right
+> after setup the app sends the framed commands shown here. Once it restarts, it shows
+> the Epitome screen and sends that model's one-byte commands to the same base. If your
+> base does not respond, choose **ZedBed Epitome base** in Reconfigure.
+
+For a split bed, add both bases and combine them. Both must be the same model. Check
+which one is left and which is right: the app swaps the two when you assign sides.
+
+#### Controls
+
+The pump takes one level for the middle and one for the head and foot of each side.
+Changing one zone reads the mattress first and keeps the other zone where it is.
+The firmness presets set both zones of a side. To recall your own levels, save them
+in a Home Assistant script.
+
+<!-- generated:kingsdown-pump -->
+<!-- Generated by scripts/generate_codec_docs.py from the codec and profile data. Edit those, not this block. -->
+
+| Side | Action | Frame |
+|---|---|---|
+| left | Read | `55 04 83 00 00 00 00 03 DF AA` |
+| left | Reserve | `55 04 69 00 00 00 00 03 C5 AA` |
+| left | Stop | `55 04 04 00 00 00 00 03 60 AA` |
+| left | Plush (10) | `55 04 03 0A 0A 00 00 03 73 AA` |
+| left | Plush/medium (24) | `55 04 03 18 18 00 00 03 8F AA` |
+| left | Medium (37) | `55 04 03 25 25 00 00 03 A9 AA` |
+| left | Firm (50) | `55 04 03 32 32 00 00 03 C3 AA` |
+| left | Middle 20, ends 30 | `55 04 03 14 1E 00 00 03 91 AA` |
+| right | Read | `55 04 83 00 00 00 00 02 DE AA` |
+| right | Reserve | `55 04 69 00 00 00 00 02 C4 AA` |
+| right | Stop | `55 04 04 00 00 00 00 02 5F AA` |
+| right | Plush (10) | `55 04 03 0A 0A 00 00 02 72 AA` |
+| right | Plush/medium (24) | `55 04 03 18 18 00 00 02 8E AA` |
+| right | Medium (37) | `55 04 03 25 25 00 00 02 A8 AA` |
+| right | Firm (50) | `55 04 03 32 32 00 00 02 C2 AA` |
+| right | Middle 20, ends 30 | `55 04 03 14 1E 00 00 02 90 AA` |
+<!-- /generated -->
+
+On the bases, use the covers to move and the preset buttons for the positions.
+Saving a position asks for confirmation. On ZedBed Epitome, the head, foot, mode and
+timer massage buttons each send one key, and the base reports no level or time. The
+app labels the timer key Timer / All off. The third motor's up button is labelled
+Headrest in the app and its down button Lumbar.
+
+<!-- generated:kingsdown-bases -->
+<!-- Generated by scripts/generate_codec_docs.py from the codec and profile data. Edit those, not this block. -->
+
+Massage levels are shown at 5 for the Reverie base.
+
+| Control | Reverie base | ZedBed Epitome base | ZedBed Body Motion base | ZedBed Lifted base |
+|---|---|---|---|---|
+| head_up | `55 01 54` | `24` | `55 01 54` | `55 01 54` |
+| head_down | `55 03 56` | `25` | `55 03 56` | `55 03 56` |
+| head_stop | `55 FF AA` | `6E` | `55 FF AA` | `55 FF AA` |
+| feet_up | `55 02 57` | `26` | `55 02 57` | `55 02 57` |
+| feet_down | `55 04 51` | `27` | `55 04 51` | `55 04 51` |
+| feet_stop | `55 FF AA` | `6E` | `55 FF AA` | `55 FF AA` |
+| zero_g | `55 15 40` | `45` | No | No |
+| anti_snore | `55 16 43` | `46` | No | No |
+| flat | `55 05 50` | `31` | `55 05 50` | `55 05 50` |
+| massage_head | `55 53 05 03` | `4C` | No | No |
+| massage_foot | `55 54 05 04` | `4E` | No | No |
+| massage_off | `55 35 60` | No | No | No |
+| memory_1 | `55 11 44` | `2E` | No | No |
+| memory_2 | `55 12 47` | `58` | No | No |
+| memory_3 | `55 13 46` | No | No | No |
+| memory_4 | `55 14 41` | No | No | No |
+| save_1 | `55 21 74` | `2B` | No | No |
+| save_2 | `55 22 77` | `64` | No | No |
+| save_3 | `55 23 76` | No | No | No |
+| save_4 | `55 24 71` | No | No | No |
+| full_1 | `55 41 14` | No | No | No |
+| full_2 | `55 42 17` | No | No | No |
+| full_3 | `55 43 16` | No | No | No |
+| full_4 | `55 44 11` | No | No | No |
+| headrest_up | No | `3F` | No | No |
+| headrest_down | No | `40` | No | No |
+| headrest_stop | No | `6E` | No | No |
+| tv | No | `59` | No | No |
+| save_anti_snore | No | `69` | No | No |
+| save_tv | No | `65` | No | No |
+| light_toggle | No | `3C` | `55 5B 0E` | `55 5B 0E` |
+| massage_timer | No | `5F` | No | No |
+| massage_mode | No | `48` | No | No |
+<!-- /generated -->
+
+The combined head and feet buttons of Body Motion and the headrest buttons of Lifted
+are left out. The app sends the same empty command for both directions.
+
+#### Timing
+
+The pump adjusts one side at a time. A change first reserves the side. Levels are
+only sent once the pump grants it, and a busy pump ends the change with an error.
+The next change waits until the pump reports that it is done. After five minutes
+without that report, Home Assistant stops the pump. Stop, a cancelled change or a
+missing answer sends the pump's stop command. If the link drops during a change, the
+stop is sent on the next connection. Stop covers both sides.
+
+A held direction on the Reverie base is one command, and on a ZedBed base it repeats.
+The stop command follows 100 ms after the hold ends, also when it is cancelled.
+Every other ZedBed key is sent right after a stop command.
+
+#### Notifications
+
+The pump reports both zones of a side. A side counts only when both readings are above
+zero. Readings refresh every two seconds while connected and clear on disconnect. The
+bases report nothing, so massage levels are the last ones sent.
+
+#### Services
+
+Use [kingsdown_firmness](../SERVICES.md#kingsdown_firmness) to set both zones of a side
+together and [stop_all](../SERVICES.md#movement-and-memory) to stop.
+
+#### Evidence
+
+Based on Kingsdown SleepSmart 1.0.27, build 27. Its Bed Match questionnaire, mattress
+presets and sleep sensor are not part of the integration.
+
 ## Notes
 
 ### Analysis provenance
 
-The Android app supplies the Bluetooth commands and response layouts. Its
+Based on Air-Pedic Adjustable Air Bed 1.2.238 (`com.reliefmart.airpedic2021`) and
+Kingsdown SleepSmart 1.0.27 (`com.kingsdown.sleepsmart`).
+
+The Air-Pedic Android app supplies the Bluetooth commands and response layouts. Its
 alarm schedule, nicknames and three firmness favorites per side live on the phone.
+Instant Comfort and Personal Comfort 1.6.219 are earlier builds of the same app.

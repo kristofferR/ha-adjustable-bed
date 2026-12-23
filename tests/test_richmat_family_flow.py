@@ -21,6 +21,7 @@ ADDRESS = "11:22:33:44:55:66"
 APPS = [
     "richmat_420",
     "atlas_lift",
+    "diamond_mattress",
     "avocado_2",
     "avocado_plus",
     "purely_sleep",
@@ -33,6 +34,10 @@ APPS = [
     "rmcontrol",
     "sleepmor",
     "longlife",
+    "nisco_base",
+    "position_beds",
+    "velocity_sleep",
+    "perdormire",
     "luuna",
     "luniosmart",
     "sleep_evolution",
