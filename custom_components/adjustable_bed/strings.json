@@ -9050,6 +9050,9 @@
       "starcode_m1x12_kneading_mode": {
         "name": "Kneading mode"
       },
+      "ergomotion4_massage_wave": {
+        "name": "Massage wave"
+      },
       "app_timer_status": {
         "name": "Current massage timer"
       },
