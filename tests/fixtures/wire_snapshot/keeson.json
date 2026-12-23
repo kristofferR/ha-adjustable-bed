@@ -14,6 +14,9 @@
 [26606,191,"notify","0000b004-0000-1000-8000-00805f9b34fb","7b2264617461223a207b224d4143223a202241413a42423a43433a44443a45453a4646222c2022766572223a203131332c20226265646d64223a20302c202264737073656e223a20317d7d",0]
 ],
 "published": [
+[26578,1,"state","agingplace_circulation_remaining",5280],
+[26585,2,"state","agingplace_sleep_remaining",810],
+[26592,3,"state","agingplace_relax_cycle_remaining",480],
 [26592,3,"state","agingplace_diagnostic_status","waiting"],
 [26599,4,"state","agingplace_head_connected",true],
 [26599,4,"state","agingplace_foot_connected",true],
