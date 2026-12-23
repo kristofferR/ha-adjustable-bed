@@ -1,4 +1,4 @@
-# Okin SoundWave, Symphony Sleep Sense and Secret Motion Bed
+# Okin SoundWave: Symphony Sleep Sense, Secret Motion Bed and MOBE Motion Bed
 
 **Status:** Not yet tested
 
@@ -7,6 +7,9 @@
 ## Known Models
 
 Secret Motion Bed has one back-and-legs layout. Confirm the address of each receiver you control with the app.
+
+MOBE Motion Bed (MOBE 모션베드) has one layout with a back and a legs section. Its
+Bluetooth name starts with `Smartbed`, like that of many other beds.
 
 For Symphony Sleep Sense, choose the product in the following table during setup.
 
@@ -39,22 +42,23 @@ For Symphony Sleep Sense, choose the product in the following table during setup
 |---|---|---|---|
 | ✅ | [Symphony Sleep Sense](https://play.google.com/store/apps/details?id=com.okin.ist) 2.8.0 (194) | `com.okin.ist` | [Symphony Sleep Sense](#symphony-sleep-sense) |
 | ✅ | [Secret Motion Bed (시크릿 모션베드)](https://play.google.com/store/apps/details?id=com.secret.motionbed) 1.0.2 (7) | `com.secret.motionbed` | [Secret Motion Bed](#secret-motion-bed) |
+| ✅ | [MOBE Motion Bed (MOBE 모션베드)](https://play.google.com/store/apps/details?id=com.mobe.motionbed) 1.0.13 (32) | `com.mobe.motionbed` | [MOBE Motion Bed](#mobe-motion-bed) |
 
 ## Features
 
-| Feature | Symphony Sleep Sense | Secret Motion Bed |
-|---|---|---|
-| Motor control | Each motor and combined moves, by product, including the SS800's fifth motor | Back and legs |
-| Position feedback | ❌ | ❌ |
-| Presets | Recall by product; save on ES700, SS800 and HILO | Flat, Zero gravity, Anti-snore and timed TV position |
-| Memory | Two recalls normally, one on HILO, none on ST800 | Home Assistant saved positions after calibration |
-| Massage | By product; sonic massage with control box selectors 8 and 9, whatever the product, beside the product's own massage on/off where the product's **Legacy massage** is `normal`, `premier`, `ss400` or `kgd` | ❌ |
-| Speaker | Track keys, prompt sound volume and speaker reset with control box selectors 8 and 9 | ❌ |
-| Lights | Toggle on most products; on/off, color and brightness on ES700/SS800; none on 400E/HILO | ❌ |
-| Bed alarm | Mode, clock and date by product, per side on split beds | Home Assistant automations can schedule movement |
-| Privacy | Settings actions with control box selectors 2 and 9 | ❌ |
-| Automatic anti-snore | Head or elevation, strength and a demonstration | Anti-snore preset for use in automations |
-| Device information | Firmware and device details, including the privacy setting | Bluetooth session state |
+| Feature | Symphony Sleep Sense | Secret Motion Bed | MOBE Motion Bed |
+|---|---|---|---|
+| Motor control | Each motor and combined moves, by product, including the SS800's fifth motor | Back and legs | Back and legs |
+| Position feedback | ❌ | ❌ | ❌ |
+| Presets | Recall by product; save on ES700, SS800 and HILO | Flat, Zero gravity, Anti-snore and timed TV position | Flat, TV, Zero gravity, Anti-snore and Wake up. All but Flat can be overwritten |
+| Memory | Two recalls normally, one on HILO, none on ST800 | Home Assistant saved positions after calibration | One position (M1) |
+| Massage | By product; sonic massage with control box selectors 8 and 9, whatever the product, beside the product's own massage on/off where the product's **Legacy massage** is `normal`, `premier`, `ss400` or `kgd` | ❌ | ❌ |
+| Speaker | Track keys, prompt sound volume and speaker reset with control box selectors 8 and 9 | ❌ | ❌ |
+| Lights | Toggle on most products; on/off, color and brightness on ES700/SS800; none on 400E/HILO | ❌ | ❌ |
+| Bed alarm | Mode, clock and date by product, per side on split beds | Home Assistant automations can schedule movement | Home Assistant automations can schedule movement |
+| Privacy | Settings actions with control box selectors 2 and 9 | ❌ | ❌ |
+| Automatic anti-snore | Head or elevation, strength and a demonstration | Anti-snore preset for use in automations | Anti-snore preset for use in automations |
+| Device information | Firmware and device details, including the privacy setting | Bluetooth session state | ❌ |
 
 ## Choosing a profile
 
@@ -79,7 +83,9 @@ product and unknown selector retain the app's explicitly labelled fallbacks.
 <!-- /generated -->
 
 Secret Motion Bed owners choose **Secret Motion Bed (시크릿 모션베드) app** and
-confirm the exact address. Both apps share the Nordic UART service.
+confirm the exact address. MOBE owners choose **MOBE Motion Bed (MOBE 모션베드) app**.
+All three apps share the Nordic UART service, and the last two the name `Smartbed`,
+so Home Assistant offers them as choices and never picks one by itself.
 
 ### Aliases
 
@@ -118,7 +124,9 @@ length assembler. Its light operation's size is not its payload byte count.
 
 The Secret Motion Bed profile uses the AA/2A record builder with the 2A marker
 for motion, preset and startup records, and AA for STOP. Its transport and
-encoder output are listed in the profile below.
+encoder output are listed in the profile below. MOBE Motion Bed uses the AA marker
+for everything but its startup record, with the Symphony preset and save numbers,
+and adds a frame that releases the motors.
 
 <!-- generated:symphony-commands -->
 <!-- Generated by scripts/generate_codec_docs.py from the codec and profile data. Edit those, not this block. -->
@@ -224,6 +232,10 @@ and session cleanup. These are simulated BLE results.
 
 `tests/test_secret_motionbed.py` checks the Secret Motion Bed frames, notification
 predicates, and two-receiver command routes.
+
+The [MOBE frames](../../tests/mobe_motionbed_vectors.py) are checked by the
+[setup, control and link tests](../../tests/test_mobe_motionbed.py) and the
+[timing tests](../../tests/test_wire_mobe_motionbed.py).
 
 ## Profiles
 
@@ -472,6 +484,96 @@ distinct STOP after connection startup. Its second receiver uses a separate
 Nordic UART session. The vector tests exercise the shipped integration paths
 with simulated links.
 
+### MOBE Motion Bed
+
+**App:** [MOBE Motion Bed (MOBE 모션베드)](https://play.google.com/store/apps/details?id=com.mobe.motionbed) 1.0.13 (32), `com.mobe.motionbed`
+
+**Status:** Not yet tested
+
+#### Setup
+
+Choose **MOBE Motion Bed (MOBE 모션베드) app** and the bed's Bluetooth address. There
+are no other questions, no PIN and no pairing. The app shows the last four
+characters of the Bluetooth name as the bed's serial number.
+
+On connecting, Home Assistant sends the start message until the bed answers. A bed
+that never answers takes no commands, and Home Assistant says so. Close the MOBE
+app on every phone, and check that the bed really uses that app.
+
+#### Controls
+
+- **Back** and **Legs** move while held. The app calls them upper and lower body.
+- **Flat**, **TV**, **Zero gravity**, **Anti-snore**, **Wake up** and **Memory 1**
+  (the app's M1) start with one press and run until the bed gets there. Press
+  **Stop** to end one early.
+- The save buttons store the bed's current position in its control box and ask
+  first, because they overwrite what was there. For TV, Zero gravity and Anti-snore
+  that is the angle the bed came with, so Home Assistant also refuses while a preset
+  still runs. Flat cannot be changed.
+
+<!-- generated:mobe-motionbed-commands -->
+<!-- Generated by scripts/generate_codec_docs.py from the codec and profile data. Edit those, not this block. -->
+
+| Action | Frame |
+|---|---|
+| Start the session | `2A 00 00 05 81 09 01 FF FF 00 00 22 25 12 4B` |
+| Raise back | `AA 00 00 01 01 04 01 00 00 00` |
+| Lower back | `AA 00 00 01 01 04 02 00 00 00` |
+| Raise legs | `AA 00 00 01 01 04 04 00 00 00` |
+| Lower legs | `AA 00 00 01 01 04 08 00 00 00` |
+| Release the motors | `AA 00 00 01 01 04 00 00 00 00` |
+| Stop | `AA 00 00 01 02 00` |
+
+| Position | Recall | Save |
+|---|---|---|
+| Flat | `AA 00 00 01 03 01 09` | None |
+| Zero gravity | `AA 00 00 01 03 01 01` | `AA 00 00 01 05 01 21` |
+| Memory 1 | `AA 00 00 01 03 01 02` | `AA 00 00 01 05 01 22` |
+| TV | `AA 00 00 01 03 01 03` | `AA 00 00 01 05 01 23` |
+| Anti-snore | `AA 00 00 01 03 01 04` | `AA 00 00 01 05 01 24` |
+| Wake up | `AA 00 00 01 03 01 05` | `AA 00 00 01 05 01 25` |
+<!-- /generated -->
+
+#### Timing
+
+<!-- generated:mobe-motionbed-timing -->
+<!-- Generated by scripts/generate_codec_docs.py from the codec and profile data. Edit those, not this block. -->
+
+| Operation | Timing |
+|---|---|
+| First start message after subscribing | 250 ms |
+| Start messages without an answer | 3, 1.5 seconds apart |
+| Held movement refresh | 300 ms |
+| Maximum hold | 30 seconds |
+| STOP after the release | 150 ms |
+| STOP repeats until the bed echoes it | Every 300 ms, 8 at most |
+| Second try of a refused preset | 700 ms after the refusal |
+| A preset without an arrival report counts as over | 60 seconds |
+<!-- /generated -->
+
+Every movement ends with the release frame and then STOP. If the connection drops
+during a movement, Home Assistant reconnects to send STOP and reports an error when
+it cannot. A new command also ends a running hold this way, where the app switches
+straight to the new one.
+
+#### Notifications
+
+| Report | Meaning |
+|---|---|
+| Starts with `2A 00 00 05 81` | The session has started |
+| Starts with the STOP frame | STOP arrived, or a preset sent more than a second ago has reached its position |
+| `2A` or `AA`, then `40` at byte 1, `01` at byte 3 and `03` at byte 4, at least 7 bytes | The bed was busy and refused the preset |
+
+**Preset in progress** is on from the press until the bed reports that it arrived,
+gets STOP or a minute has passed, as in the app. A preset the bed refuses twice ends
+with an error. The bed reports no position.
+
+#### Evidence
+
+The app's phone-side extras send the frames above: spoken commands, the wake-up alarm,
+the deep sleep routine and the automatic anti-snore position. Use Home Assistant
+automations with the same buttons instead.
+
 ## Notes
 
 Wi-Fi provisioning, network administration, cloud/accounts, OTA transfers,
@@ -499,4 +601,4 @@ available.
 
 ### Analysis provenance
 
-Based on Symphony Sleep Sense 2.8.0 (`com.okin.ist`).
+Based on Symphony Sleep Sense 2.8.0 (`com.okin.ist`) and MOBE Motion Bed 1.0.13 (`com.mobe.motionbed`).
