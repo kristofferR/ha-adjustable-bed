@@ -81,6 +81,7 @@
           "transport_all_busy": "⚠️ Every adapter that can see this device is currently out of free Bluetooth connections.",
           "transport_actual": "Connected over: {kind} · {scanner}{signal}",
           "transport_actual_differs": "Home Assistant used a different path than predicted ({predicted}).",
+          "auping_smart_base": "Choose this only for Auping's **Smart Base** remote. The Regular and Royal remotes use Wi-Fi and do not work here. If the bed does not connect, press the connect button on the back of the remote for one second and try again.",
           "ergoguest_receiver": "Continue only if you already know this receiver works with ErgoGuest and you have permission to control it.",
           "report_misidentified": "Wrong device, or not a bed? [Report a misidentified device]({url}). The report opens as a public GitHub issue, so check what it shares before you submit it.",
           "read_positions": "Show the bed's position and allow moving to a set position. Turn off if reading the position stops the physical remote from working.",
@@ -3848,6 +3849,9 @@
       },
       "remote_action": {
         "name": "Remote action"
+      },
+      "auping_anti_snore_nudge": {
+        "name": "Anti-snore nudge"
       },
       "neuma_refresh": {
         "name": "Refresh pressure"
@@ -9661,6 +9665,12 @@
       "adaptiq_belly_firmness": {
         "name": "Stomach sleeping firmness"
       },
+      "auping_software": {
+        "name": "Software version"
+      },
+      "auping_serial": {
+        "name": "Serial number"
+      },
       "adaptiq_firmware": {
         "name": "Firmware version"
       },
@@ -10184,6 +10194,9 @@
       },
       "symphony_bed_massage": {
         "name": "Bed massage"
+      },
+      "auping_anti_snore_lift": {
+        "name": "Anti-snore lift"
       },
       "emons_massage": {
         "name": "Massage"
@@ -20829,6 +20842,9 @@
     },
     "roewa_setup_required": {
       "message": "The bed must provide model, firmware, movement and feedback characteristics before RÖWA setup can finish."
+    },
+    "auping_bed_information": {
+      "message": "The bed did not report its motors and sides, so its controls are not known. Check that this is an Auping bed with the Smart Base remote."
     },
     "emons_receiver": {
       "message": "Home Assistant needs the confirmed Emons Bluetooth address, its advertised service, and one live write-without-response characteristic."
