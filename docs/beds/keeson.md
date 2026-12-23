@@ -9150,8 +9150,7 @@ response. There is no app initialization write or bond handshake.
 | massage foot down | `0x01000000` | `E6 FE 16 00 00 00 01 00 04` |
 | massage head up | `0x00000800` | `E6 FE 16 00 08 00 00 00 FD` |
 | massage head down | `0x00800000` | `E6 FE 16 00 00 80 00 00 85` |
-| massage wave next | `0x00400000` | `E6 FE 16 00 00 40 00 00 C5` |
-| massage wave previous | `0x10000000` | `E6 FE 16 00 00 00 10 00 F5` |
+| massage wave | `0x10000000` | `E6 FE 16 00 00 00 10 00 F5` |
 
 | App version | Motor count | Memory A | Memory B | Complete 23-byte report |
 |---|---|---|---|---|
@@ -9179,9 +9178,9 @@ card can hold each of the five presets. A held preset repeats the recall frame.
 Whether a full hold stores a position on the receiver remains unverified.
 
 The bed light and massage master each have a toggle button. Head and foot
-massage provide increase and decrease buttons. Wave and timer buttons step
-through the bed's choices. There are no absolute lighting, massage or timer
-settings.
+massage provide increase and decrease buttons. One wave button and one timer
+button step through the bed's choices. There are no absolute lighting, massage
+or timer settings.
 
 #### Timing
 
@@ -9275,7 +9274,7 @@ available, and subscribes to reports before accepting commands.
 | massage foot down | `0x01000000` | `E6 FE 16 00 00 00 01 00 04` |
 | massage head up | `0x00000800` | `E6 FE 16 00 08 00 00 00 FD` |
 | massage head down | `0x00800000` | `E6 FE 16 00 00 80 00 00 85` |
-| Wave | `0x10000000` | `E6 FE 16 00 00 00 10 00 F5` |
+| massage wave | `0x10000000` | `E6 FE 16 00 00 00 10 00 F5` |
 
 | App version | Motor count | Memory A | Memory B | Complete 23-byte report |
 |---|---|---|---|---|

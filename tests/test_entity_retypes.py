@@ -226,13 +226,21 @@ async def test_a_pairs_combined_bluetooth_button_becomes_its_combined_switch(
     assert registry.async_get(old.entity_id) is None
 
 
-@pytest.mark.parametrize(("bed_type", "moves"), [(BED_TYPE_KAIDI, True), ("linak", False)])
-async def test_only_a_kaidi_pairs_position_sliders_become_massage_strength(
-    hass: HomeAssistant, bed_type: str, moves: bool
+@pytest.mark.parametrize(
+    ("bed_type", "domain", "old", "new"),
+    [
+        (BED_TYPE_KAIDI, "number", "back_position", "massage_head_intensity"),
+        ("linak", "number", "back_position", "back_position"),
+        ("ortho_falcon", "button", "massage_wave_previous", "massage_wave"),
+        ("keeson", "button", "massage_wave_previous", "massage_wave_previous"),
+    ],
+)
+async def test_a_pairs_shared_entity_moves_only_on_its_own_bed_type(
+    hass: HomeAssistant, bed_type: str, domain: str, old: str, new: str
 ) -> None:
     registry = er.async_get(hass)
     entry = _entry(hass)
-    _row(registry, entry, "number", "back_position_both", "bed_back_position")
+    _row(registry, entry, domain, f"{old}_both", "bed_shared")
     pair = MagicMock(spec=PairedBedCoordinator)
     pair.entity_unique_id.side_effect = lambda key: f"{ADDRESS}_{key}"
     sides = (_runtime(bed_type, "_left"), _runtime(bed_type, "_right"))
@@ -240,10 +248,9 @@ async def test_only_a_kaidi_pairs_position_sliders_become_massage_strength(
         "custom_components.adjustable_bed.entity_retypes.entity_runtimes", return_value=sides
     ):
         async_carry_over_retyped_entities(hass, entry, pair)
-    row = registry.async_get("number.bed_back_position")
+    row = registry.async_get(f"{domain}.bed_shared")
     assert row is not None
-    key = "massage_head_intensity_both" if moves else "back_position_both"
-    assert row.unique_id == f"{ADDRESS}_{key}"
+    assert row.unique_id == f"{ADDRESS}_{new}_both"
 
 
 async def test_text_sleep_sensor_becomes_a_binary_sensor(hass: HomeAssistant) -> None:
@@ -383,6 +390,19 @@ async def test_kaidi_position_sliders_become_the_massage_strengths_they_set(
     row = registry.async_get("number.bed_legs_position")
     assert row is not None
     assert (row.id, row.unique_id) == (old.id, f"{ADDRESS}_massage_foot_intensity")
+
+
+@pytest.mark.parametrize("bed_type", ["ortho_falcon", "ortho_falcon_102"])
+async def test_the_wave_button_that_worked_becomes_the_only_one(
+    hass: HomeAssistant, bed_type: str
+) -> None:
+    registry = er.async_get(hass)
+    entry = _entry(hass)
+    old = _row(registry, entry, "button", "massage_wave_previous", "bed_previous_wave")
+    async_carry_over_retyped_entities(hass, entry, _runtime(bed_type))
+    row = registry.async_get("button.bed_previous_wave")
+    assert row is not None
+    assert (row.id, row.unique_id) == (old.id, f"{ADDRESS}_massage_wave")
 
 
 @pytest.mark.parametrize("has_massage", [False, True])

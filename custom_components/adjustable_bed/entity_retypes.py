@@ -29,6 +29,8 @@ from .const import (
     BED_TYPE_DREAMSENSE,
     BED_TYPE_KAIDI,
     BED_TYPE_OCTO,
+    BED_TYPE_ORTHO_FALCON,
+    BED_TYPE_ORTHO_FALCON_102,
     BED_TYPE_REVERIE,
     BED_TYPE_REVERIE_NIGHTSTAND,
     BED_TYPE_RICHMAT_CLASSIC_APPS,
@@ -274,6 +276,12 @@ RETYPES: Final[tuple[Retype, ...]] = (
         "select",
         "controller_select_reverie_massage_wave",
         only_on=frozenset({BED_TYPE_REVERIE, BED_TYPE_REVERIE_NIGHTSTAND}),
+    ),
+    # The Ortho Falcon app has one wave button, and it sends what "previous" sent.
+    Retype(
+        "button", "massage_wave_previous", "button", "massage_wave",
+        only_on=frozenset({BED_TYPE_ORTHO_FALCON, BED_TYPE_ORTHO_FALCON_102}),
+        identity_only=True, pair_parent=True,
     ),
     # Richmat massage sliders that were a 0-5 number are the app's four stops.
     *(
