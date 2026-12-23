@@ -464,6 +464,7 @@ _BY_BED_TYPE: Final[dict[str, SideProfile]] = {
     BED_TYPE_ROEWA_LEGACY: SideProfile("RÖWA remote", variant_owned=True),
     "avek": SideProfile("AVEK Ergo System"),
     "bryte": SideProfile("Bryte Balance", frozenset({CONF_PRODUCT_TYPE, "bryte_serial"})),
+    "bryte_sleep": SideProfile("BRYTE Bed & Sleep Service"),
     BED_TYPE_NEUMA: SideProfile("Neuma By Duroflex"),
     BED_TYPE_EMMA_MOTION: SideProfile("Emma Remote Control"),
     BED_TYPE_SMATIC: SideProfile("S-Matic 2.0"),

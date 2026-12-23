@@ -187,6 +187,7 @@ from .const import (
     SOLACE_VARIANT_SLEEP_SOPHIE,
     SOLACE_VARIANT_WOOSA,
     STARCODE_GROUP_BED_TYPES,
+    VIBRADORM_NORDIC_APPS,
     get_motor_pulse_defaults,
     get_richmat_motor_count,
     resolve_richmat_remote_code,
@@ -451,7 +452,7 @@ class AdjustableBedCoordinator(
         self._connection_timeout: float = (
             traits.connection_timeout or profile_settings.connection_timeout
         )
-        if entry.data.get(CONF_VIBRADORM_APP_PROFILE) in ("vmat", "froli"):
+        if entry.data.get(CONF_VIBRADORM_APP_PROFILE) in VIBRADORM_NORDIC_APPS:
             self._connection_timeout = 10.0
         self._post_connect_delay: float = profile_settings.post_connect_delay
 
@@ -1684,7 +1685,7 @@ class AdjustableBedCoordinator(
         stored = self.entry.data.get(CONF_VIBRADORM_APP_METADATA)
         merged: dict[str, str | None] = {}
         fields = ("model", "firmware", "software", "main_firmware_article")
-        if self.entry.data.get(CONF_VIBRADORM_APP_PROFILE) in ("vmat", "froli"):
+        if self.entry.data.get(CONF_VIBRADORM_APP_PROFILE) in VIBRADORM_NORDIC_APPS:
             fields += ("xmc_status", "opmode", "device_name", "revision_id", "revision_string", "variant")
         for field in fields:
             old = stored.get(field) if isinstance(stored, dict) else None
@@ -1699,7 +1700,7 @@ class AdjustableBedCoordinator(
         if self._bed_type != BED_TYPE_VIBRADORM_APP:
             raise ValueError("App metadata requires an explicit Vibradorm app profile")
         fields = {"model", "firmware", "software", "main_firmware_article"}
-        if self.entry.data.get(CONF_VIBRADORM_APP_PROFILE) in ("vmat", "froli"):
+        if self.entry.data.get(CONF_VIBRADORM_APP_PROFILE) in VIBRADORM_NORDIC_APPS:
             from .profiles.vibradorm import VMAT_METADATA_FIELDS
 
             fields.update(VMAT_METADATA_FIELDS)

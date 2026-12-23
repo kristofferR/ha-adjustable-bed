@@ -19,9 +19,9 @@ from homeassistant.exceptions import HomeAssistantError
 from homeassistant.util.hass_dict import HassKey
 
 from ...codec import mianchong as codec
-from ...command_scheduler import note_frame_skipped
+from ...command_scheduler import CommandKind, current_command_context, note_frame_skipped
 from ...const import DOMAIN
-from ...errors import failed, invalid, keyed
+from ...errors import BedNotConnectedError, failed, invalid, keyed
 from ...execution import LATCHED_HOLD_CEILING_MS, ExecutionCapabilities
 from ...profiles import mianchong as app
 from ...state_keys import AUTOMATIC_LIGHT, massage_intensity
@@ -178,14 +178,21 @@ class BedBase(MianchongController):
     async def async_refresh_auth(self) -> None:
         # Runs before every command, so an owed stop goes out first.
         if self._link is not None and self.current(self._link):
-            await self._send_owed(self._link)
+            try:
+                await self._send_owed(self._link)
+            except (BleakError, OSError):
+                # Stop goes on, since it can use a new link. Nothing else may start now.
+                context = current_command_context()
+                if context is None or context.kind is not CommandKind.STOP:
+                    raise
 
     async def stop_keepalive(self) -> None:
         """Leave nothing moving behind. The replies still arrive at this point."""
         await super().stop_keepalive()
-        if self._link is not None and self.current(self._link):
+        link = self._link
+        if link is not None and self.current(link) and not link.stalled:
             self._preset = None
-            await self._send_owed(self._link)
+            await self._send_owed(link)
 
     async def _send_owed(self, link: Link) -> None:
         """Repeat the stops the bed has not confirmed.
@@ -244,15 +251,30 @@ class BedBase(MianchongController):
         raise StopUnconfirmed
 
     async def _end(self, link: Link, *operations: int) -> None:
-        """Stop on this link, or at once on a new one, whose startup sends what is owed."""
+        """Stop on this link, or at once on a new one, whose startup sends what is owed.
+
+        A working link on which the bed reports that it still moves is kept: a new one
+        would not help, so that is an error of its own.
+        """
         try:
             self.check(link)
             await self._halt(link, *operations)
-        except (BleakError, ConnectionError, TimeoutError):
-            if self.current(link):
-                raise
-            if not await self._coordinator.async_ensure_connected(reset_timer=False):
-                raise
+            return
+        except (BleakError, OSError):
+            _LOGGER.debug("Could not stop on this link, reconnecting", exc_info=True)
+        await self._reconnect(link)
+        if self._owed:
+            raise StopUnconfirmed
+
+    async def _reconnect(self, link: Link) -> BedBase:
+        """Replace a link that takes no stop with a new one."""
+        link.stalled = True
+        try:
+            controller = _bed(await self.reconnect_to_stop(link.client))
+        except (BleakError, OSError) as err:
+            raise BedNotConnectedError("bed_stop_unconfirmed") from err
+        controller._vibration_due |= self._vibration_due
+        return controller
 
     def _settle(self) -> None:
         """Nothing this controller started is still moving."""
@@ -263,13 +285,29 @@ class BedBase(MianchongController):
         for left in reversed(range(app.STOP_ATTEMPTS)):
             try:
                 await self.send(link, data, cancel=asyncio.Event())
+                link.stalled = False
                 return
-            except (BleakError, TimeoutError):
-                if not left or not self.current(link):
+            except (BleakError, TimeoutError) as err:
+                # Another try on a link that did not even answer only costs time.
+                if isinstance(err, TimeoutError) or not left or not self.current(link):
+                    link.stalled = True
                     raise
 
     async def stop_all(self) -> None:
         link = self.live()
+        if not link.stalled:
+            try:
+                await self._stop_everything(link)
+                return
+            except (BleakError, OSError):
+                _LOGGER.debug("Could not stop on this link, reconnecting", exc_info=True)
+        controller = await self._reconnect(link)
+        try:
+            await controller._stop_everything(controller.live())
+        except (BleakError, OSError) as err:
+            raise BedNotConnectedError("bed_stop_unconfirmed") from err
+
+    async def _stop_everything(self, link: Link) -> None:
         # What Home Assistant started needs no question first.
         for frame in dict.fromkeys(map(self._stop_frame, self._owed)):
             await self._write_stop(link, frame)

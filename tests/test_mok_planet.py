@@ -25,6 +25,7 @@ from homeassistant.helpers import entity_registry as er
 from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.adjustable_bed import const
+from custom_components.adjustable_bed.beds import mok_planet
 from custom_components.adjustable_bed.ble_diagnostics import BLEDiagnosticRunner
 from custom_components.adjustable_bed.codec import mok_planet as codec
 from custom_components.adjustable_bed.command_scheduler import HoldLease
@@ -78,6 +79,7 @@ class Link:
         self.address, self.mtu_size = ADDRESS, 517
         self.buffer = b""
         self.reports_errors = True
+        self.stalled = False
         self.notify: Callable[[Any, bytearray], None] | None = None
         self.services = [
             SimpleNamespace(uuid=service, characteristics=[
@@ -94,6 +96,8 @@ class Link:
 
     async def stop_notify(self, char) -> None:
         assert char.uuid == NOTIFY
+        if self.stalled:
+            await asyncio.Event().wait()
         self.notify = None
 
     async def read_gatt_char(self, char, **_kwargs) -> bytearray:
@@ -105,6 +109,8 @@ class Link:
         if not self.is_connected:
             raise BleakError("Not connected")
         await asyncio.sleep(0)
+        if self.stalled:
+            await asyncio.Event().wait()
         if self.bed.refuse(bytes(data)):
             if self.reports_errors:
                 raise BleakError("Refused")
@@ -372,6 +378,22 @@ async def test_a_lost_link_is_reopened_to_send_stop(hass, bed, lease):
     assert bed.links[0] is lost and bed.links[1] is not lost
     # The app counts on across connections.
     assert bed.sequences == [0, 1]
+
+
+async def test_a_link_that_stops_answering_is_replaced_to_send_stop(hass, bed, monkeypatch):
+    monkeypatch.setattr(mok_planet, "_WRITE_TIMEOUT", 0.05)
+    entry = await setup(hass, bed)
+    task = asyncio.create_task(entry_runtime(hass, entry.entry_id).async_execute_controller_command(
+        lambda ctrl: ctrl.hold_control("back_up", 100)
+    ))
+    await bed.saw(1)
+    stalled = bed.link
+    assert stalled is not None and stalled.is_connected
+    stalled.stalled = True
+    async with asyncio.timeout(3):
+        await task
+    assert bed.writes == [BACK_UP, STOP_BACK]
+    assert not stalled.is_connected and bed.links[1] is not stalled
 
 
 async def test_an_unreachable_bed_reports_that_stop_was_not_sent(hass, bed, caplog):

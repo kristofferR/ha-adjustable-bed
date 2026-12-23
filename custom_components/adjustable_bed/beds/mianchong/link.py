@@ -48,6 +48,8 @@ class Link:
     clock_tries: int = app.ATTEMPTS
     pair_tries: int = app.ATTEMPTS
     accepted: bool | None = None
+    # A stop could not be written, although the link may still say it is connected.
+    stalled: bool = False
 
 
 class MianchongController(BedController):
@@ -213,7 +215,7 @@ class MianchongController(BedController):
         async with self.ble_lock:
             link = self._link
             self.on_disconnect()
-            if link is not None and link.client.is_connected:
+            if link is not None and link.client.is_connected and not link.stalled:
                 await link.client.stop_notify(link.notify)
 
     async def stop_keepalive(self) -> None:

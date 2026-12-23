@@ -19,6 +19,7 @@ from homeassistant.helpers import entity_registry as er
 from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.adjustable_bed import const
+from custom_components.adjustable_bed.beds import auping
 from custom_components.adjustable_bed.beds.auping import AupingController
 from custom_components.adjustable_bed.ble_diagnostics import BLEDiagnosticRunner, CharacteristicInfo
 from custom_components.adjustable_bed.codec import auping as codec
@@ -54,6 +55,7 @@ class Link:
         self.is_connected = True
         self.address = ADDRESS
         self.mtu_size = 517
+        self.stalled = False
         self.services: list[Any] = []
 
     async def read_gatt_char(self, char, **_kwargs) -> bytearray:
@@ -67,6 +69,8 @@ class Link:
         frame = (str(char)[:8], bytes(data).hex())
         if self.bed.refuse(frame):
             raise BleakError("Refused")
+        if self.stalled:
+            await asyncio.Event().wait()
         await asyncio.sleep(self.bed.latency)
         self.bed.links.append(self)
         self.bed.writes.append(frame)
@@ -310,6 +314,22 @@ async def test_a_lost_link_is_reopened_to_send_stop(hass, bed):
     assert error.value.translation_key == "bed_not_connected"
     assert bed.writes == both(BACK_UP) + both(STOP)
     assert bed.links[:2] == [lost] * 2 and lost not in bed.links[2:]
+
+
+async def test_a_link_that_stops_answering_is_replaced_to_send_stop(hass, bed, monkeypatch):
+    monkeypatch.setattr(auping, "_WRITE_TIMEOUT", 0.05)
+    entry = await setup(hass, bed)
+    hold = asyncio.create_task(entry_runtime(hass, entry.entry_id).async_execute_controller_command(
+        lambda c: c.hold_control("back_up", 100)
+    ))
+    await bed.moving(2)
+    stalled = bed.link
+    assert stalled is not None and stalled.is_connected
+    stalled.stalled = True
+    async with asyncio.timeout(3):
+        await hold
+    assert bed.writes == both(BACK_UP) + both(STOP)
+    assert not stalled.is_connected and stalled not in bed.links[2:]
 
 
 async def test_a_leased_hold_that_loses_its_link_is_stopped_on_a_new_one(hass, bed):

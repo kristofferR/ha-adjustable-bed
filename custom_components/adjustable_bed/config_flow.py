@@ -548,6 +548,7 @@ from .const import (
     VIBRADORM_APP_CONFIG_KEYS,
     VIBRADORM_APP_ONBOARDING_TIMEOUT_SECONDS,
     VIBRADORM_APP_PROFILES,
+    VIBRADORM_NORDIC_APPS,
     VIBRADORM_RESTORED_CONTROLS,
     VIBRADORM_VMAT_ONBOARDING_TIMEOUT_SECONDS,
     VIBRADORM_WERKMEISTER_CONTROLS,
@@ -728,6 +729,7 @@ _EXPLICIT_APP_HINTS = frozenset(
         "mianchong_sleep",
         "ar_connect",
         "bryte",
+        "bryte_sleep",
         BED_TYPE_AMINACH_BASIC,
         BED_TYPE_AMINACH_CONTROL,
         BED_TYPE_AEROFLEX_BED,
@@ -2192,8 +2194,8 @@ def _vibradorm_app_data(
     app = data.get(CONF_VIBRADORM_APP_PROFILE)
     restored = data.get(CONF_VIBRADORM_RESTORED, False) if app == "caresse" else False
     data[CONF_VIBRADORM_RESTORED] = restored
-    if app in ("vmat", "froli"):
-        from .profiles.vibradorm import app_remotes
+    if app in VIBRADORM_NORDIC_APPS:
+        from .profiles.vibradorm import app_remotes, fresh_floor_default
 
         remotes = app_remotes(app)
 
@@ -2210,9 +2212,9 @@ def _vibradorm_app_data(
                 data[key] = flag
             if data.get(CONF_VIBRADORM_VMAT_REMOTE) != previous.get(CONF_VIBRADORM_VMAT_REMOTE):
                 data.pop(CONF_VIBRADORM_APP_METADATA, None)
-                data[CONF_VIBRADORM_FLOOR_DEFAULT] = 6 if selected.light_extension else 8
+                data[CONF_VIBRADORM_FLOOR_DEFAULT] = fresh_floor_default(app, selected)
             else:
-                data.setdefault(CONF_VIBRADORM_FLOOR_DEFAULT, 6 if selected.light_extension else 8)
+                data.setdefault(CONF_VIBRADORM_FLOOR_DEFAULT, fresh_floor_default(app, selected))
         return data
     data.pop(CONF_VIBRADORM_VMAT_REMOTE, None)
     if not restored:
@@ -2254,7 +2256,7 @@ def _vibradorm_app_errors(data: Mapping[str, Any]) -> dict[str, str]:
     stored_control = data.get(CONF_VIBRADORM_CONTROL_TYPE)
     if isinstance(stored_control, bool) or not isinstance(stored_control, (int, str)):
         return {CONF_VIBRADORM_CONTROL_TYPE: "vibradorm_app_invalid"}
-    if data[CONF_VIBRADORM_APP_PROFILE] in ("vmat", "froli"):
+    if data[CONF_VIBRADORM_APP_PROFILE] in VIBRADORM_NORDIC_APPS:
         from .profiles.vibradorm import app_remotes
 
         if data.get(CONF_VIBRADORM_VMAT_REMOTE) not in app_remotes(data[CONF_VIBRADORM_APP_PROFILE]):
@@ -2264,7 +2266,7 @@ def _vibradorm_app_errors(data: Mapping[str, Any]) -> dict[str, str]:
         if data[CONF_VIBRADORM_APP_PROFILE] == "werkmeister"
         else VIBRADORM_RESTORED_CONTROLS
     )
-    if data[CONF_VIBRADORM_APP_PROFILE] not in ("vmat", "froli") and stored_control not in choices:
+    if data[CONF_VIBRADORM_APP_PROFILE] not in VIBRADORM_NORDIC_APPS and stored_control not in choices:
         return {CONF_VIBRADORM_CONTROL_TYPE: "vibradorm_app_invalid"}
     floor_default = data.get(CONF_VIBRADORM_FLOOR_DEFAULT)
     if (
@@ -3486,6 +3488,10 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             )
             if problem == "not_in_app":
                 return "remacro_model_not_in_app"
+        # A route without questions has no form of its own to refuse the bed on.
+        profile = setup_profile_for({**data, CONF_BED_TYPE: bed_type, CONF_PROTOCOL_VARIANT: variant})
+        if profile is not None and not profile.questions and profile.check is not None:
+            return next(iter(profile.check(FlowContext(self.hass), data).values()), None)
         return None
 
     async def _async_reconfigure_chosen(
@@ -6212,6 +6218,8 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                 entry.update(questions.settled(entry))
         elif (profile := setup_profile_for(entry)) is not None and not profile.questions:
             # A fixed app still owns its defaults when it has no questions to ask.
+            if profile.check is not None:
+                errors.update(profile.check(FlowContext(self.hass), entry))
             entry.update(profile.settled(entry))
         read = submitted.get(CONF_READ_POSITIONS)
         store_read_positions(
@@ -7729,7 +7737,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             return await self.async_step_migration_keep()
         evidence = result.payload if result is not None else None
         succeeded = result is not None and result.succeeded
-        native_bond_required = self._manual_data.get(CONF_VIBRADORM_APP_PROFILE) in ("vmat", "froli")
+        native_bond_required = self._manual_data.get(CONF_VIBRADORM_APP_PROFILE) in VIBRADORM_NORDIC_APPS
         native_bond_verified = isinstance(evidence, BondEvidence) and evidence.proves_bond
         if native_bond_required:
             succeeded = succeeded and native_bond_verified
@@ -8064,7 +8072,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
         native_app_profile = (
             bed_type == BED_TYPE_VIBRADORM_APP
             and self._manual_data is not None
-            and self._manual_data.get(CONF_VIBRADORM_APP_PROFILE) in ("vmat", "froli")
+            and self._manual_data.get(CONF_VIBRADORM_APP_PROFILE) in VIBRADORM_NORDIC_APPS
         )
         froli = bool(
             bed_type == BED_TYPE_VIBRADORM_APP and self._manual_data is not None
@@ -8122,7 +8130,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                 onboarding_deadline = asyncio.get_running_loop().time() + (
                     VIBRADORM_VMAT_ONBOARDING_TIMEOUT_SECONDS
                     if self._manual_data is not None
-                    and self._manual_data.get(CONF_VIBRADORM_APP_PROFILE) in ("vmat", "froli")
+                    and self._manual_data.get(CONF_VIBRADORM_APP_PROFILE) in VIBRADORM_NORDIC_APPS
                     else VIBRADORM_APP_ONBOARDING_TIMEOUT_SECONDS
                 )
                 await budget.enter_async_context(asyncio.timeout_at(onboarding_deadline))
@@ -8153,7 +8161,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                     else 5.0
                     if request_bond
                     and self._manual_data is not None
-                    and self._manual_data.get(CONF_VIBRADORM_APP_PROFILE) in ("vmat", "froli")
+                    and self._manual_data.get(CONF_VIBRADORM_APP_PROFILE) in VIBRADORM_NORDIC_APPS
                     else CONNECTION_SETTINGS.connection_timeout
                 ),
                 **connect_kwargs,
@@ -8270,7 +8278,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                             )
                             self._manual_data[CONF_VIBRADORM_APP_METADATA] = retained
 
-                        app_setup_started = self._manual_data[CONF_VIBRADORM_APP_PROFILE] in ("vmat", "froli")
+                        app_setup_started = self._manual_data[CONF_VIBRADORM_APP_PROFILE] in VIBRADORM_NORDIC_APPS
                         metadata = await async_prepare_vibradorm_app_pairing(
                             client,
                             self._manual_data[CONF_VIBRADORM_APP_PROFILE],
@@ -8377,7 +8385,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                             bed_type == BED_TYPE_VIBRADORM_APP
                             and app_setup_started
                             and self._manual_data is not None
-                            and self._manual_data.get(CONF_VIBRADORM_APP_PROFILE) in ("vmat", "froli")
+                            and self._manual_data.get(CONF_VIBRADORM_APP_PROFILE) in VIBRADORM_NORDIC_APPS
                             and client.is_connected
                         ):
                             if self._manual_data.get(CONF_VIBRADORM_APP_PROFILE) == "froli":
@@ -8790,7 +8798,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
 
             if (
                 data.get(CONF_VIBRADORM_RESTORED, False)
-                or data.get(CONF_VIBRADORM_APP_PROFILE) in ("vmat", "froli")
+                or data.get(CONF_VIBRADORM_APP_PROFILE) in VIBRADORM_NORDIC_APPS
             ):
                 clear_vibradorm_app_session_intent(self.hass, data[CONF_ADDRESS])
             else:
@@ -14479,7 +14487,7 @@ class AdjustableBedOptionsFlow(
                         clear_vibradorm_app_session_intent(self.hass, address)
                         if (
                             bed_type == BED_TYPE_VIBRADORM_APP
-                            and new_data.get(CONF_VIBRADORM_APP_PROFILE) not in ("vmat", "froli")
+                            and new_data.get(CONF_VIBRADORM_APP_PROFILE) not in VIBRADORM_NORDIC_APPS
                             and not new_data.get(CONF_VIBRADORM_RESTORED, False)
                         ):
                             control = new_data[CONF_VIBRADORM_CONTROL_TYPE]

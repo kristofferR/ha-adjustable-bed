@@ -14,11 +14,10 @@ from homeassistant.util import dt as dt_util
 from ...card import CARD_FIRMNESS
 from ...codec import bryte as wire
 from ...codec.bryte import Side
-from ...command_scheduler import copy_context_without_command, note_frame_skipped
-from ...errors import BedNotConnectedError, invalid
+from ...errors import invalid
 from ...profiles import bryte as app
 from ..base import BedController, require_controller
-from ..cancellation import cancellable, settled
+from ..cancellation import cancellable
 from ..catalog_buttons import Kind, catalog_button, unique_buttons
 from ..entity_specs import (
     ControllerButtonSpec,
@@ -26,8 +25,8 @@ from ..entity_specs import (
     ControllerSelectSpec,
     ControllerStateSensorSpec,
     ControllerSwitchSpec,
-    MotorControlSpec,
 )
+from .base import BryteMattress, sides
 from .operations import Activity, Operations, Playback, StopTarget
 from .services import preview_resource
 from .session import Link
@@ -42,61 +41,23 @@ def _bed(ctrl: BedController) -> BryteController:
     return require_controller(ctrl, BryteController)
 
 
-def _sides(side: Side) -> tuple[Side, ...]:
-    return (Side.LEFT, Side.RIGHT) if side == Side.BOTH else (side,)
-
-
 def _percent(values: Sequence[int]) -> int:
     return (sum(values) // 8 + 2) // 5 * 5
 
 
-class BryteController(BedController):
+class BryteController(BryteMattress):
     def __init__(self, coordinator: AdjustableBedCoordinator) -> None:
         super().__init__(coordinator)
-        self._link: Link | None = None
-        self._broadcasts = wire.Receiver()
         self._ops = Operations()
         self._saved: dict[Side, tuple[int, ...]] = {}
         self._preview: dict[Side, tuple[int, ...]] = {}
         self._waiting: dict[tuple[Side, int], Callable[[wire.Operation], None]] = {}
         self._timers: dict[tuple[Side, int], tuple[Playback | None, asyncio.TimerHandle]] = {}
         self._premium = False
-        self._details: dict[str, object] = {}
-
-    @property
-    def motor_control_specs(self) -> tuple[MotorControlSpec, ...]:
-        return ()
-
-    @property
-    def supports_motor_control(self) -> bool:
-        return False
-
-    @property
-    def supports_preset_flat(self) -> bool:
-        return False
 
     @property
     def supports_clock_sync(self) -> bool:
         return True
-
-    @property
-    def requires_notification_channel(self) -> bool:
-        return True
-
-    @property
-    def control_characteristic_uuid(self) -> str:
-        return self._link.route.writer if self._link else app.V4.writer
-
-    @property
-    def stop_session_token(self) -> object | None:
-        return self._link
-
-    @property
-    def protocol_diagnostics(self) -> dict[str, Any]:
-        return dict(self._details)
-
-    def _format_command_trace_payload(self, command: bytes) -> None:
-        return None
 
     @property
     def persisted_app_state(self) -> Mapping[str, Any]:
@@ -112,45 +73,16 @@ class BryteController(BedController):
             ):
                 self._saved[side] = tuple(row)
 
-    def _live(self) -> Link:
-        if not self._link or not self._link.ready:
-            raise BedNotConnectedError()
-        self._link.check()
-        return self._link
-
-    async def start_notify(self, callback: Callable[[str, float], None] | None = None) -> None:
-        client = self.client
-        if not client:
-            raise BedNotConnectedError()
-        if self._link:
-            self._live()
-            return
+    async def _open(self, link: Link) -> None:
         data = self._coordinator.entry.data
         if data.get("product_type") not in app.MODELS or not data.get("bryte_serial"):
             raise invalid("bryte_receiver")
-        link = Link(
-            client,
-            self.ble_lock,
-            lambda: self._link is link and self.client is client,
-            self._broadcast,
+        await link.open(
+            data["bryte_serial"],
+            data.get("bryte_license", ""),
+            data.get("bryte_environment", "prod"),
         )
-        self._link = link
-        try:
-            await link.open(
-                data["bryte_serial"],
-                data.get("bryte_license", ""),
-                data.get("bryte_environment", "prod"),
-            )
-            self.forward_controller_state_updates(
-                RECOVERY(link.recovery), REACHABLE(link.reachable)
-            )
-        except BaseException as err:
-            if self._link is link:
-                self.on_disconnect()
-                await settled(link.close())
-            if isinstance(err, ValueError):
-                raise invalid("bryte_reply") from None
-            raise
+        self.forward_controller_state_updates(RECOVERY(link.recovery), REACHABLE(link.reachable))
 
     async def async_on_connect(self, session: ControllerSession) -> None:
         await session.async_start_notify()
@@ -186,20 +118,9 @@ class BryteController(BedController):
             PACKAGE(("premium" if self._premium else "standard") if known else None)
         )
 
-    async def stop_notify(self) -> None:
-        link = self._link
-        self.on_disconnect()
-        if link:
-            await link.close()
-
-    def on_disconnect(self) -> None:
-        if self._link:
-            self._link.invalidate()
-        self._link = None
+    def _reset_session(self) -> None:
         self._premium = False
         self._clear_operations()
-        self._broadcasts = wire.Receiver()
-        self._details.clear()
 
     def _clear_operations(self) -> None:
         self._ops.clear()
@@ -270,7 +191,7 @@ class BryteController(BedController):
 
         def expired() -> None:
             self._timers.pop(key, None)
-            for target in _sides(side):
+            for target in sides(side):
                 surface = SURFACES[target]
                 self.forward_controller_state_updates(
                     (surface.adjustment if code == wire.QUICK else surface.motion)("unconfirmed")
@@ -420,21 +341,6 @@ class BryteController(BedController):
         if 5 in settings:
             self._details["firmware_tag"] = settings[5].decode("latin1")
 
-    def _queue(self, link: Link, action: Callable[[], Any]) -> None:
-        async def run(ctrl: BedController) -> None:
-            if ctrl is self and self._link is link:
-                await action()
-
-        async def ordered() -> None:
-            await self._coordinator.async_execute_controller_command(
-                run,
-                cancel_running=False,
-                resource="configuration",
-                admit_if=lambda: self._link is link,
-            )
-
-        copy_context_without_command().run(self._coordinator.hass.async_create_task, ordered())
-
     async def _release_marked(self, link: Link, activity: Activity) -> None:
         key = activity.row.key
         await link.exchange(
@@ -464,7 +370,7 @@ class BryteController(BedController):
             self._ops.retire_surface(side)
             for target in Side if side == Side.BOTH else (side,):
                 self._confirmation(target, wire.TIMELINE, start=False)
-            for target in _sides(side):
+            for target in sides(side):
                 self._publish_motion(target)
 
         await self._live().exchange(wire.surface_stop(side), asyncio.Event(), on_ack=acknowledged)
@@ -479,7 +385,7 @@ class BryteController(BedController):
         # Select each surface before sending anything. Both can refer to the
         # same whole-bed operation, and the first ACK can change the cache.
         selected: dict[tuple[int, int], StopTarget] = {}
-        for target in _sides(side):
+        for target in sides(side):
             if device is not None:
                 op = self._ops.player(target, device or link.serial)
             elif wake_only:
@@ -582,7 +488,7 @@ class BryteController(BedController):
             raise invalid("bryte_firmness")
         if len(set(values)) > 1 and not self._premium:
             raise invalid("bryte_feature")
-        if any(self._ops.motion(target) or self._ops.player(target) for target in _sides(side)):
+        if any(self._ops.motion(target) or self._ops.player(target) for target in sides(side)):
             raise invalid("bryte_busy")
 
     async def adjust(
@@ -598,12 +504,12 @@ class BryteController(BedController):
             self._check_firmness(side, values)
         request = wire.quick(side, values, code, restore=restore)
         with self.sent_state(
-            *(SURFACES[key].firmness(_percent(values)) for key in _sides(side)),
+            *(SURFACES[key].firmness(_percent(values)) for key in sides(side)),
             is_current=lambda: self._link is link,
         ):
             data = await self._confirmed_exchange(side, wire.QUICK, request, cancel)
         self._details["firmness_operation"] = data[0]
-        for target in _sides(side):
+        for target in sides(side):
             self._preview[target] = tuple(values)
 
     async def set_level(self, side: Side, value: float) -> None:
@@ -623,10 +529,10 @@ class BryteController(BedController):
     ) -> None:
         if mode in ("preview", "restore"):
             if mode == "restore" and not values:
-                saved = {self._saved.get(key) for key in _sides(side)}
+                saved = {self._saved.get(key) for key in sides(side)}
                 if len(saved) != 1 or None in saved:
                     raise invalid("bryte_no_saved")
-                values = self._saved[_sides(side)[0]]
+                values = self._saved[sides(side)[0]]
             await self.adjust(side, values, restore=mode == "restore", code=code)
             return
         link = self._live()
@@ -641,11 +547,11 @@ class BryteController(BedController):
             )
         else:
             with self.sent_state(
-                *(SURFACES[key].firmness(_percent(values)) for key in _sides(side)),
+                *(SURFACES[key].firmness(_percent(values)) for key in sides(side)),
                 is_current=lambda: self._link is link,
             ):
                 await link.exchange(wire.zones(side, values), self._coordinator.cancel_command)
-            for key in _sides(side):
+            for key in sides(side):
                 self._preview[key] = self._saved[key] = tuple(values)
             self._coordinator.save_app_state(self)
 
@@ -694,7 +600,7 @@ class BryteController(BedController):
             )
         if rows:
             updates = []
-            for key in _sides(side):
+            for key in sides(side):
                 if "offset" in settings:
                     updates.append(SURFACES[key].offset(str(settings["offset"])))
                 if "wake_assist" in settings:
@@ -718,7 +624,7 @@ class BryteController(BedController):
         with self.sent_state(REPORTING(enabled), is_current=lambda: self._link is link):
             await link.exchange(wire.reporting(enabled), self._coordinator.cancel_command)
 
-    async def control(self, side: Side, action: str) -> None:
+    async def control(self, side: Side, action: str, *, minutes: int = 0) -> None:
         link = self._live()
         cancel = self._coordinator.cancel_command
         if action == "stop_motion" or action == "stop_wake":
@@ -735,7 +641,7 @@ class BryteController(BedController):
             await self.stop_all()
             await link.exchange(wire.RESET if action == "reset" else wire.reset_side(side), cancel)
             self._clear_operations()
-            for target in _sides(Side.BOTH if action == "reset" else side):
+            for target in sides(Side.BOTH if action == "reset" else side):
                 self._saved.pop(target, None)
             self._coordinator.save_app_state(self)
         elif self._developer and action == "bed_info":
@@ -846,22 +752,3 @@ class BryteController(BedController):
                 ),
             )
         return specs
-
-    async def write_command(
-        self,
-        command: bytes,
-        repeat_count: int = 1,
-        repeat_delay_ms: int = 100,
-        cancel_event: asyncio.Event | None = None,
-    ) -> None:
-        await self._unsupported()
-
-    async def _unsupported(self, memory_num: int | None = None) -> None:
-        note_frame_skipped()
-        raise self.not_supported("adjustable base motors or position presets")
-
-    move_head_up = move_head_down = move_head_stop = _unsupported
-    move_back_up = move_back_down = move_back_stop = _unsupported
-    move_legs_up = move_legs_down = move_legs_stop = _unsupported
-    move_feet_up = move_feet_down = move_feet_stop = _unsupported
-    preset_flat = preset_memory = program_memory = _unsupported

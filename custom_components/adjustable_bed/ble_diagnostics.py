@@ -33,6 +33,7 @@ from .bluetooth_transport import async_last_advertised_name
 from .codec import adaptiq, aireloom_adapt, auping, auto_pilot_2, cnzxa
 from .codec import ativita as ativita_codec
 from .codec import cheerssleep as cheerssleep_codec
+from .codec import emma_motion as emma_motion_codec
 from .codec import fitbed as fitbed_codec
 from .codec import heka as heka_codec
 from .codec import mline as mline_codec
@@ -123,6 +124,7 @@ _PRIVATE_CHARACTERISTICS = {
     *aireloom_adapt.PRIVATE,
     *auping.PRIVATE,
     *auto_pilot_2.PRIVATE,
+    *emma_motion_codec.PRIVATE,
     *sofasis_codec.PRIVATE,
     # King Care's wrapped alarms and sleep records. Its plain route is Smartlife's channel.
     king_care.WRAPPED.notify,

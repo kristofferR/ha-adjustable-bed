@@ -1,18 +1,21 @@
 """Emma Motion: discovery, both hardware versions, the smart mode toggle and reports."""
 
 import asyncio
-from unittest.mock import AsyncMock, patch
+import logging
+from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 from bleak.exc import BleakError
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 
 from custom_components.adjustable_bed import const
+from custom_components.adjustable_bed.ble_diagnostics import BLEDiagnosticRunner, CharacteristicInfo
 from custom_components.adjustable_bed.codec import emma_motion as wire
 from custom_components.adjustable_bed.config_flow import AdjustableBedConfigFlow
 from custom_components.adjustable_bed.detection import detect_bed_type_detailed, detect_new_bed
 from custom_components.adjustable_bed.errors import BedNotConnectedError
 from custom_components.adjustable_bed.pairing import standalone_only_app
+from custom_components.adjustable_bed.redaction import REDACTED, redact_data
 from tests.emma_motion_vectors import (
     COMMANDS,
     EMPTY_CALIBRATING,
@@ -306,6 +309,62 @@ async def test_another_receiver_is_refused():
     with pytest.raises(BedNotConnectedError) as err:
         await bed.connect()
     assert err.value.translation_key == "emma_motion_receiver"
+
+
+async def test_the_debug_log_hides_who_is_in_bed(caplog):
+    with virtual_clock(), caplog.at_level(logging.DEBUG):
+        bed = await connected()
+        bed.push(ERROR, "04")
+    assert bed.sensor("emma_motion_posture").native_value == "side"
+    assert SIDE_SLEEPER not in caplog.text
+    assert "7 bytes" in caplog.text
+    # Other reports stay readable.
+    assert f"{ERROR}): 04" in caplog.text
+
+
+async def test_a_configured_capture_hides_who_is_in_bed(hass, caplog):
+    with virtual_clock():
+        bed = await connected(state=None)
+    runner = BLEDiagnosticRunner(hass, bed.owner.address, coordinator=bed.owner)
+    runner._client, runner._using_coordinator_connection = bed.client, True
+    bed.ctrl.set_raw_notify_callback(runner._raw_notify_callback)
+    with caplog.at_level(logging.DEBUG):
+        bed.push(STATE, SIDE_SLEEPER)
+        bed.push(ERROR, "04")
+        await asyncio.gather(*runner._background_tasks)
+    assert [(n.characteristic, n.data_hex) for n in runner._notifications] == [
+        (STATE, REDACTED), (ERROR, "04")
+    ]
+    assert SIDE_SLEEPER not in caplog.text
+    assert bytes.fromhex(SIDE_SLEEPER) not in runner._notification_payloads[STATE]
+    assert bed.sensor("emma_motion_posture").native_value == "side"
+    assert bed.flag("emma_motion_occupied").is_on is True
+
+
+async def test_a_raw_address_capture_hides_who_is_in_bed(hass, caplog):
+    """It has no controller, and reads every readable characteristic."""
+    runner = BLEDiagnosticRunner(hass, "AA:BB:CC:DD:EE:FF")
+    client = MagicMock(is_connected=True)
+    client.read_gatt_char = AsyncMock(return_value=bytearray.fromhex(SIDE_SLEEPER))
+    runner._client = client
+    runner._ensure_connected = AsyncMock(return_value=True)
+    info = CharacteristicInfo(uuid=STATE.upper(), handle=1, properties=["read", "notify"])
+    with caplog.at_level(logging.DEBUG):
+        assert await runner._read_characteristic(MagicMock(uuid=STATE), info, client)
+        await runner._handle_notification(STATE.upper(), bytes.fromhex(SIDE_SLEEPER))
+    assert info.read_result == {"hex": REDACTED, "length": 7, "ascii_preview": None}
+    assert runner._notifications[-1].data_hex == REDACTED
+    assert SIDE_SLEEPER not in caplog.text
+
+
+async def test_state_and_stored_data_carry_no_readings():
+    with virtual_clock():
+        bed = await connected()
+        shown = redact_data(dict(bed.owner.controller_state))
+        assert shown["emma_motion_posture"] == "<str>"
+        assert shown["emma_motion_occupied"] == "<bool>"
+        assert bed.ctrl.persisted_app_state is None
+        assert bed.ctrl.protocol_diagnostics == {"hardware": "V2"}
 
 
 def test_malformed_setup_replies_are_ignored():
