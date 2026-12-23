@@ -59,6 +59,26 @@ async def attempt_all(steps: Iterable[Callable[[], Awaitable[object]]]) -> None:
         raise failure
 
 
+async def settled_within[T](operation: Coroutine[object, object, T], seconds: float) -> T:
+    """Give a cancelled ``operation`` up to ``seconds`` to finish, then re-raise.
+
+    A failure in that time is raised instead: its release may not have gone out.
+    """
+    task = asyncio.create_task(operation)
+    try:
+        await asyncio.wait((task,))
+    except asyncio.CancelledError:
+        try:
+            await asyncio.wait((task,), timeout=seconds)
+        finally:
+            task.cancel()
+        await asyncio.gather(task, return_exceptions=True)
+        if not task.cancelled() and (error := task.exception()) is not None:
+            raise error from None
+        raise
+    return task.result()
+
+
 async def cancellable[T](
     operation: Coroutine[object, object, T],
     event: asyncio.Event | None,

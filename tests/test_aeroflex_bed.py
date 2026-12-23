@@ -1084,8 +1084,14 @@ async def test_app_buttons_the_catalog_had_dropped():
     assert [frame for _, frame, _ in writes(target)] == ["38", "6e"]
     target = client(N)
     gvrm = model_controller(target, "GVRM", "n1")
-    names = {spec.name for spec in gvrm.controller_button_specs}
-    assert {"Program", "Massage 1 off"} <= names
+    listed = {spec.key: spec for spec in gvrm.controller_button_specs}
+    # Named after what the app draws; 43 and 45 are other remotes' memory saves.
+    assert {key: listed[f"aeroflex_catalog_{key}"].name for key in (2, 3, 4, 5, 6, 7, 8, 9, 10, 12)} == {
+        2: "Massage 1 intensity up", 3: "TV", 4: "Motor 1 up", 5: "Massage 1 on/off", 6: "Lounge",
+        7: "Zero Gravity", 8: "Motor 1 down", 9: "Massage 1 intensity down", 10: "Flat",
+        12: "Underbed light on/off",
+    }
+    assert all(listed[f"aeroflex_catalog_{key}"].hold is not None for key in (6, 10))
     with patch.object(aeroflex, "async_last_advertised_local_name", return_value="GVRM-bed"), virtual_clock():
         await gvrm.start_notify()
         off = next(spec for spec in gvrm.controller_button_specs if spec.name == "Massage 1 off")

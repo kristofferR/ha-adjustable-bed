@@ -86,10 +86,9 @@ class KaidiCommandProfile:
     # Extended presets
     preset_book: int | None = None
     preset_leisure: int | None = None
-    # Direct position targeting; the parameter byte carries the 0-100 target
-    head_setting: int | None = None
-    leg_setting: int | None = None
-    # Massage
+    # Massage; the strength commands carry 0-100 in the parameter byte
+    head_massage: int | None = None
+    leg_massage: int | None = None
     massage_start: int | None = None
     massage_stop: int | None = None
     massage_timer_15: int | None = None
@@ -141,10 +140,9 @@ SEAT_1: Final = KaidiCommandProfile(
     # Extended presets
     preset_book=0x9E,  # SEAT_1_BOOK = 158
     preset_leisure=0xA1,  # SEAT_1_LEISURE = 161
-    # Direct position targeting
-    head_setting=0x4D,  # SEAT_1_HEAD_SETTING = 77
-    leg_setting=0x4F,  # SEAT_1_LEG_SETTING = 79
     # Massage
+    head_massage=0x4D,  # SEAT_1_HEAD_MASSAGE_SETTING = 77
+    leg_massage=0x4F,  # SEAT_1_LEG_MASSAGE_SETTING = 79
     massage_start=0x47,  # SEAT_1_MASSAGE_START = 71
     massage_stop=0x48,  # SEAT_1_MASSAGE_STOP = 72
     massage_timer_15=0x53,  # SEAT_1_MASSAGE_15 = 83
@@ -183,10 +181,9 @@ SEAT_2: Final = KaidiCommandProfile(
     # Extended presets
     preset_book=0x9F,  # SEAT_2_BOOK = 159
     preset_leisure=0xA2,  # SEAT_2_LEISURE = 162
-    # Direct position targeting
-    head_setting=0x4E,  # SEAT_2_HEAD_SETTING = 78
-    leg_setting=0x50,  # SEAT_2_LEG_SETTING = 80
     # Massage
+    head_massage=0x4E,  # SEAT_2_HEAD_MASSAGE_SETTING = 78
+    leg_massage=0x50,  # SEAT_2_LEG_MASSAGE_SETTING = 80
     massage_start=0x49,  # SEAT_2_MASSAGE_START = 73
     massage_stop=0x4A,  # SEAT_2_MASSAGE_STOP = 74
     massage_timer_15=0x56,  # SEAT_2_MASSAGE_15 = 86

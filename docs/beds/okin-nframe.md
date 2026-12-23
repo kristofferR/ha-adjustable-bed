@@ -2815,7 +2815,7 @@ corresponding physical preset; Flat has no save action.
 | 28 | Massage on / toggle | `05 02 00 00 01 00 00` | `AA 00 00 02 01 01 40` |
 | 29 | Massage off / toggle | `05 02 00 00 01 00 00` | `AA 00 00 02 01 01 41` |
 | 31 | Massage time up | `05 02 00 00 02 00 00` | See dynamic table |
-| 32 | Massage time down | See dynamic table | See dynamic table |
+| 32 | Massage time down | Unavailable: the app's button sends nothing | See dynamic table |
 | 35 | Head massage up | `05 02 00 00 08 00 00` | See dynamic table |
 | 36 | Head massage down | `05 02 00 80 00 00 00` | See dynamic table |
 | 37 | Foot massage up | `05 02 00 00 04 00 00` | See dynamic table |

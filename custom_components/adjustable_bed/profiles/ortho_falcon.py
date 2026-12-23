@@ -22,8 +22,8 @@ ACCESSORIES: Final = {
     "massage_foot_down": 0x01000000,
     "massage_head_up": 0x00000800,
     "massage_head_down": 0x00800000,
-    "massage_wave_next": 0x00400000,
-    "massage_wave_previous": 0x10000000,
+    # The only wave button any of the four apps connects, labelled "WAVE +".
+    "massage_wave": 0x10000000,
 }
 
 
@@ -32,7 +32,6 @@ class FalconProfile:
     wire: KeesonProfile
     version: str
     report_mode: FalconReportMode
-    wave_word: int | None = None
 
     @property
     def motor_count(self) -> int:
@@ -49,12 +48,8 @@ class FalconProfile:
 PROFILES: Final = {
     ORTHO_FALCON.key: FalconProfile(ORTHO_FALCON, "1.0 (1)", FalconReportMode.SPLIT),
     ORTHO_FALCON_102.key: FalconProfile(ORTHO_FALCON_102, "1.0.2 (3)", FalconReportMode.COMPLETE_OR_SPLIT),
-    ORTHO_TITAN.key: FalconProfile(
-        ORTHO_TITAN, "1.0.2 (4)", FalconReportMode.COMPLETE_OR_SPLIT, wave_word=0x10000000,
-    ),
-    ORTHO_TITAN_10.key: FalconProfile(
-        ORTHO_TITAN_10, "1.0 (1)", FalconReportMode.REPEATED_PREFIX, wave_word=0x10000000,
-    ),
+    ORTHO_TITAN.key: FalconProfile(ORTHO_TITAN, "1.0.2 (4)", FalconReportMode.COMPLETE_OR_SPLIT),
+    ORTHO_TITAN_10.key: FalconProfile(ORTHO_TITAN_10, "1.0 (1)", FalconReportMode.REPEATED_PREFIX),
 }
 
 

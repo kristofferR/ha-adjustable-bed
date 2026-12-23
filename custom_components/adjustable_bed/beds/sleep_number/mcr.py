@@ -11,9 +11,9 @@ import contextlib
 import logging
 import secrets
 import struct
-import time
 import zlib
 from collections.abc import AsyncGenerator, Callable, Mapping
+from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING, Final
 
 from bleak.exc import BleakError
@@ -188,6 +188,15 @@ class _ResponseTimeout(TimeoutError):
 _McrFrame = codec.McrFrame
 
 
+@dataclass(frozen=True, slots=True)
+class _Unanswered:
+    """A written request whose answer may still arrive before ``reply_due``."""
+
+    node: int
+    key: tuple[int, int]
+    reply_due: float
+
+
 def _normalize_sleep_number_setting(value: int) -> int:
     """Clamp and snap Sleep Number firmness to the supported 5-point scale."""
     normalized = max(5, min(100, value))
@@ -259,17 +268,7 @@ class SleepNumberMcrController(BedController, SleepNumberActions):
         # sent. ``None`` means no request is in flight.
         self._outstanding_request_key: tuple[int, int] | None = None
         self._outstanding_node: int | None = None
-        # During the connection-priming init handshake, accept ANY notification
-        # from the bed as confirmation, bypassing the strict per-frame
-        # correlation below. Older BAM/MCR firmware echoes the init frame
-        # without the response bit set (byte 8 & 0x80) or with a different side
-        # nibble, which the strict matcher would otherwise discard — leaving the
-        # handshake to time out and the connection stuck in a reconnect loop.
-        # When an optional response times out, a delayed notification for the
-        # same request key must not satisfy the next command. Keep the key
-        # quarantined for a full timeout window after the miss so late replies
-        # are drained before the key can be reused.
-        self._quarantined_response_keys: dict[tuple[int, int], float] = {}
+        self._unanswered: list[_Unanswered] = []
         self._sleep_numbers: dict[str, int | None] = {"left": None, "right": None}
         self._under_bed_lights_on: bool | None = None
 
@@ -494,7 +493,6 @@ class SleepNumberMcrController(BedController, SleepNumberActions):
         self._response_buffer.clear()
         self._response_frames.clear()
         self._response_event.clear()
-        self._quarantined_response_keys.clear()
         self._clear_switch_state()
         if link is not None and link.client.is_connected and was_started and self._link.owns(self):
             with contextlib.suppress(Exception):
@@ -1839,11 +1837,10 @@ class SleepNumberMcrController(BedController, SleepNumberActions):
     ) -> list[_McrFrame]:
         """Write an MCR frame and wait for the matching notification response.
 
-        Replies are correlated to the outstanding request via
-        ``(function_code, side)``. When an optional response times out,
-        the same request key is quarantined for a full timeout window so
-        a delayed reply cannot satisfy the next command that reuses that
-        key.
+        A reply names its node and function code, not its command: a halt
+        and a position target get the same acknowledgement. Like the app, a
+        request that stops waiting keeps its place in line until its own
+        timeout, so its late reply cannot confirm the command after it.
 
         The response wait races ``_response_event`` against the caller's
         ``cancel_event`` and the coordinator's cancel signal so that a
@@ -1865,14 +1862,27 @@ class SleepNumberMcrController(BedController, SleepNumberActions):
             client_address=self._client_address,
         )
         request_key = self._request_key(function_code, side)
-        await self._async_wait_for_response_quarantine(
-            request_key, function_code=function_code, side=side, cancel_event=cancel_event
-        )
+        reply_due: float | None = None
+
+        def written() -> None:
+            nonlocal reply_due
+            now = asyncio.get_running_loop().time()
+            reply_due = now + timeout
+            # While this request waits, a slow earlier reply can still arrive in its place.
+            self._unanswered = [
+                replace(request, reply_due=max(request.reply_due, reply_due))
+                if (request.node, request.key[0]) == (command_type, request_key[0])
+                else request
+                for request in self._unanswered
+                if request.reply_due > now
+            ]
+
         # Set correlation BEFORE clearing state, so any in-flight notification
         # parsing on the event loop sees the new key.
         self._outstanding_request_key = request_key
         self._outstanding_node = command_type
-        self._response_buffer.clear()
+        # Like the app, keep a half-received answer to an earlier request. Without
+        # its first half, the second half would swallow this request's own answer.
         self._response_frames.clear()
         self._response_event.clear()
 
@@ -1885,7 +1895,10 @@ class SleepNumberMcrController(BedController, SleepNumberActions):
                 and payload[:4] in (b"MFHL", b"MFHR")
             )
             await self._async_write_frame(
-                frame, cancel_event=cancel_event, track_command_write=own_frame
+                frame,
+                cancel_event=cancel_event,
+                track_command_write=own_frame,
+                on_written=written,
             )
 
             coordinator_cancel = (
@@ -1898,8 +1911,9 @@ class SleepNumberMcrController(BedController, SleepNumberActions):
                 async with asyncio.timeout(response_timeout):
                     await cancellable(self._response_event.wait(), coordinator_cancel)
             except TimeoutError as err:
+                # Whatever is still incomplete now has lost its remainder.
+                self._response_buffer.clear()
                 if not require_response:
-                    self._quarantine_response_key(request_key, deadline=time.monotonic() + timeout)
                     return list(self._response_frames)
                 raise _ResponseTimeout(
                     f"Timed out waiting for Sleep Number MCR response func={function_code}"
@@ -1908,6 +1922,8 @@ class SleepNumberMcrController(BedController, SleepNumberActions):
         finally:
             self._outstanding_request_key = None
             self._outstanding_node = None
+            if reply_due is not None and not self._response_event.is_set():
+                self._unanswered.append(_Unanswered(command_type, request_key, reply_due))
 
     async def _async_write_frame(
         self,
@@ -1915,6 +1931,7 @@ class SleepNumberMcrController(BedController, SleepNumberActions):
         *,
         cancel_event: asyncio.Event | None = None,
         track_command_write: bool = True,
+        on_written: Callable[[], None] | None = None,
     ) -> None:
         """Preserve proxy-compatible writes and fragment at the negotiated ATT MTU."""
         client = self.client
@@ -1940,6 +1957,8 @@ class SleepNumberMcrController(BedController, SleepNumberActions):
                         await write_chunks()
                 else:
                     await write_chunks()
+            if on_written is not None:
+                on_written()
 
         async def write_chunks() -> None:
             for offset in range(0, len(frame), size):
@@ -2012,20 +2031,22 @@ class SleepNumberMcrController(BedController, SleepNumberActions):
         """Handle an MCR notification frame."""
         raw = bytes(data)
         self.forward_raw_notification(SLEEP_NUMBER_MCR_TX_CHAR_UUID, raw)
-        complete = self._merger.feed(raw)
+        # An answer that is whole on its own must not be glued to a half-received one.
+        if self._parse_frame(raw) is not None:
+            complete: bytes | None = raw
+        else:
+            complete = self._merger.feed(raw)
         frames = [] if complete is None else [self._parse_frame(complete)]
         parsed_frame = False
         for frame in frames:
             if frame is None:
                 continue
             parsed_frame = True
-            if (quarantined_key := self._matching_quarantined_request_key(frame)) is not None:
+            if self._answers_earlier_request(frame):
                 _LOGGER.debug(
-                    "Ignoring late Sleep Number MCR notification for quarantined request "
-                    "(func=%s side=%s quarantined=%s)",
+                    "Ignoring late Sleep Number MCR reply to an earlier request (func=%s side=%s)",
                     frame.function_code,
                     frame.side,
-                    quarantined_key,
                 )
                 continue
             if not self._frame_matches_outstanding_request(frame):
@@ -2047,20 +2068,28 @@ class SleepNumberMcrController(BedController, SleepNumberActions):
 
     def _frame_matches_outstanding_request(self, frame: _McrFrame) -> bool:
         """Return True when ``frame`` is the response to the in-flight request."""
-        if self._outstanding_request_key is None:
+        if self._outstanding_request_key is None or self._outstanding_node is None:
             return False
-        return self._frame_matches_request_key(frame, self._outstanding_request_key)
+        return self._frame_matches_request(
+            frame, self._outstanding_node, self._outstanding_request_key
+        )
 
-    def _frame_matches_request_key(
-        self,
-        frame: _McrFrame,
-        request_key: tuple[int, int],
+    def _answers_earlier_request(self, frame: _McrFrame) -> bool:
+        """Consume the reply a request that stopped waiting is still owed."""
+        now = asyncio.get_running_loop().time()
+        self._unanswered = [request for request in self._unanswered if request.reply_due > now]
+        for request in self._unanswered:
+            if self._frame_matches_request(frame, request.node, request.key):
+                self._unanswered.remove(request)
+                return True
+        return False
+
+    def _frame_matches_request(
+        self, frame: _McrFrame, node: int, request_key: tuple[int, int]
     ) -> bool:
         """Match negotiated addresses and opcode, plus SE chunk selectors."""
         expected_func, expected_side = request_key
-        if self._outstanding_node is not None and (frame.command_type & 0xF0) != (
-            self._outstanding_node & 0xF0
-        ):
+        if (frame.command_type & 0xF0) != (node & 0xF0):
             return False
         if not frame.is_response or frame.sub_address != self._client_address:
             return False
@@ -2076,66 +2105,6 @@ class SleepNumberMcrController(BedController, SleepNumberActions):
     def _request_key(function_code: int, side: int) -> tuple[int, int]:
         """Normalize the request correlation tuple."""
         return (function_code & 0x7F, side & 0x0F)
-
-    def _prune_response_quarantine(self) -> None:
-        """Drop expired quarantined request keys."""
-        now = time.monotonic()
-        expired_keys = [
-            request_key
-            for request_key, deadline in self._quarantined_response_keys.items()
-            if deadline <= now
-        ]
-        for request_key in expired_keys:
-            self._quarantined_response_keys.pop(request_key, None)
-
-    def _quarantine_response_key(self, request_key: tuple[int, int], *, deadline: float) -> None:
-        """Ignore late replies for ``request_key`` until ``deadline``."""
-        current_deadline = self._quarantined_response_keys.get(request_key)
-        if current_deadline is None or deadline > current_deadline:
-            self._quarantined_response_keys[request_key] = deadline
-
-    def _matching_quarantined_request_key(self, frame: _McrFrame) -> tuple[int, int] | None:
-        """Return the quarantined request key that ``frame`` matches, if any."""
-        self._prune_response_quarantine()
-        for request_key in self._quarantined_response_keys:
-            if self._frame_matches_request_key(frame, request_key):
-                return request_key
-        return None
-
-    async def _async_wait_for_response_quarantine(
-        self,
-        request_key: tuple[int, int],
-        *,
-        function_code: int,
-        side: int,
-        cancel_event: asyncio.Event | None,
-    ) -> None:
-        """Wait until a timed-out optional request key is safe to reuse."""
-        while True:
-            self._prune_response_quarantine()
-            deadline = self._quarantined_response_keys.get(request_key)
-            if deadline is None:
-                return
-
-            remaining = deadline - time.monotonic()
-            if remaining <= 0:
-                self._quarantined_response_keys.pop(request_key, None)
-                return
-
-            _LOGGER.debug(
-                "Waiting %.3fs before reusing Sleep Number MCR request key "
-                "(func=%s side=%s) after an optional timeout",
-                remaining,
-                function_code,
-                side,
-            )
-
-            coordinator_cancel = (
-                cancel_event if cancel_event is not None else self._coordinator.cancel_command
-            )
-            await cancellable(asyncio.sleep(remaining), coordinator_cancel)
-            self._quarantined_response_keys.pop(request_key, None)
-            return
 
     def _extract_response_frames(self) -> list[_McrFrame]:
         """Decode one already accumulated frame (kept for diagnostic callers)."""

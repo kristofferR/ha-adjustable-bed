@@ -291,12 +291,12 @@ async def test_feedback_and_relative_levels_remain_unknown_until_report(hass):
     assert coord.controller_state[ctrl.MODE] is None
 
 
-async def test_snore_preserves_packed_settings_and_source_crossed_angle_rule(hass):
+async def test_snore_setting_keeps_the_other_sides_settings(hass):
     coord, bed, client = await target(hass, "eb803")
     notify(bed)
     # Sensitivity pair5 -> (1,1); angle pair9 -> (2,2).
     await coord.async_execute_controller_command(lambda c: c.set_snore("right", "angle", "8"))
-    assert frames(client) == [codec.snore(3, codec.pair(1, 0), 5)]
+    assert frames(client) == [codec.snore(3, codec.pair(2, 0), 5)]
     assert coord.controller_state[ctrl.GLOBAL_SNORE] is None
     with pytest.raises(ServiceValidationError):
         await bed.set_snore("left", "enabled", False)

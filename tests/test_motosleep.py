@@ -215,6 +215,21 @@ def test_motosleep_hhc_selector_matrix(name: str, profile_id: str) -> None:
     assert resolve_motosleep_profile(name.lower()).profile_id == profile_id
 
 
+@pytest.mark.parametrize(
+    ("name", "profile_id"),
+    [
+        ("HHC000000000000", "motosleep_hhc_one"),
+        ("HHC0000000000000", "motosleep_hhc_one"),
+        ("HHC00000000000009", "motosleep_hhc_nine"),
+        ("HHC000000000000090", "motosleep_hhc_nine"),
+    ],
+)
+def test_hhc_names_without_the_selector_characters(name: str, profile_id: str) -> None:
+    controller, _client = _controller(name)
+
+    assert controller.profile.profile_id == profile_id
+
+
 def test_hhc_raw_and_wrapped_transport_selection() -> None:
     """Name index 22 selects the APK's raw HHC write path."""
     raw = resolve_motosleep_profile(_hhc_name("G"))

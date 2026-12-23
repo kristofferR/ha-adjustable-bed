@@ -206,6 +206,7 @@ class Receiver(ProfileExecution[app.Profile], BedController):
         cleanup: bool = False,
         automatic: bool = False,
         on_submit: Callable[[], None] | None = None,
+        on_write: Callable[[], None] | None = None,
     ) -> None:
         self.live(link)
         path = path or self.profile.path
@@ -232,6 +233,8 @@ class Receiver(ProfileExecution[app.Profile], BedController):
             written = True
             if op == Op.PARTITION:
                 link.partition = data[0]
+            if on_write is not None:
+                on_write()
 
         await self._write_gatt_with_retry(
             codec.WRITE,
@@ -279,11 +282,14 @@ class Receiver(ProfileExecution[app.Profile], BedController):
     ) -> None:
         if old := link.timers.pop(key, None):
             old.cancel()
+        started = False
 
         def current() -> bool:
             return self.current(link) and link.timers.get(key) is timer
 
         async def run(controller: BedController) -> None:
+            nonlocal started
+            started = True
             if controller is not self or not current():
                 return
             if link.transfer:
@@ -306,16 +312,20 @@ class Receiver(ProfileExecution[app.Profile], BedController):
                 if attempts > 1 and current() and link.partition is None:
                     self.schedule(link, key, 5, op, attempts=attempts - 1)
 
+        async def submit() -> None:
+            await self._coordinator.async_execute_controller_command(
+                run,
+                admit_if=current,
+                cancel_running=False,
+                read_positions_after_operation=False,
+            )
+            # Stop or a newer command drops a queued job before it runs.
+            if not started and current():
+                self.schedule(link, key, 1, op, data, attempts=attempts)
+
         def fire() -> None:
             if current():
-                self._coordinator.hass.async_create_task(
-                    self._coordinator.async_execute_controller_command(
-                        run,
-                        admit_if=current,
-                        cancel_running=False,
-                        read_positions_after_operation=False,
-                    )
-                )
+                self._coordinator.hass.async_create_task(submit())
 
         timer = link.timers[key] = asyncio.get_running_loop().call_later(delay, fire)
 

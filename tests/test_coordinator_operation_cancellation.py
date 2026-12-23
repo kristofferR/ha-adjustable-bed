@@ -249,3 +249,19 @@ async def test_real_vmat_poll_terminates_when_cancelled_during_waiter_drain(
                     task.cancel()
             await asyncio.gather(poll, advertisement, return_exceptions=True)
             coordinator._cancel_diagnostic_polling()
+
+
+async def test_link_lost_while_a_reply_is_awaited_fails_the_command(
+    coordinator: AdjustableBedCoordinator,
+) -> None:
+    """A lost link cancels the awaited reply. The caller must not read that as success."""
+
+    async def await_reply(_controller: object) -> None:
+        reply = asyncio.get_running_loop().create_future()
+        with patch.object(coordinator.client, "is_connected", new=False):
+            coordinator._on_disconnect(coordinator.client)
+            reply.cancel()
+            await reply
+
+    with pytest.raises(BedNotConnectedError):
+        await coordinator.async_execute_controller_command(await_reply)

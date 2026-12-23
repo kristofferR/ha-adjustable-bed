@@ -237,8 +237,9 @@ time displays as time plus one, matching the app. Zero is a timer value, not a
 proven massage-off command. Use the separate massage power switch to turn it off.
 
 EB803 snore controls require valid current-link settings to preserve the other
-side. The angle setting uses the other side's sensitivity in its packed pair,
-as this version of the app does. Global enable/disable sends zero angle and
+side. Each side keeps its own angle. The app's angle setter overwrites the other
+side's angle with that side's sensitivity; the integration keeps the angle the
+bed reported. Global enable/disable sends zero angle and
 sensitivity pairs. Settings remain unknown until another report after a change.
 
 #### Timing

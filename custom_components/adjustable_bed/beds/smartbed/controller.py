@@ -459,7 +459,7 @@ class SmartBedController(BedController):
                 axes += (("head_tilt", "head_tilt", F.TILT),)
             if self._motors in (4, 5):
                 axes += (("lumbar", "lumbar", F.LUMBAR),)
-            if self._motors == 5 and self.protocol != 2:
+            if self._motors == 5 and self.protocol not in (1, 2):
                 axes += (("hip", "hip", F.HIPS),)
         return tuple(
             MotorControlSpec(

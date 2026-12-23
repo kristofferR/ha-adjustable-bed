@@ -13,7 +13,6 @@ from dataclasses import replace
 from typing import TYPE_CHECKING, Final
 
 from ..codec import keeson as codec
-from ..command_scheduler import CommandKind, CommandOutcome, current_command_context
 from ..const import (
     CONF_PRODUCT_TYPE,
     SERTA_MP_REMOTE_BACK_MAX_ANGLE,
@@ -192,7 +191,6 @@ class SertaMPRemoteController(AppController):
         self._memory_target: tuple[int, int] | None = None
         self._memory_active = False
         self._setters: list[asyncio.TimerHandle] = []
-        self._local_release_stop: tuple[object, int, asyncio.Event] | None = None
 
     @property
     def supports_direct_position_control(self) -> bool:
@@ -266,7 +264,6 @@ class SertaMPRemoteController(AppController):
         )
 
     async def hold_control(self, control: str, duration_ms: int) -> None:
-        self._local_release_stop = None
         if "_target_" not in control:
             await super().hold_control(control, duration_ms)
             return
@@ -276,8 +273,6 @@ class SertaMPRemoteController(AppController):
         target = self._angles[0 if motor == "back" else 1]
         maximum = 60 if motor == "back" else 45
         elapsed = 0
-        context = current_command_context()
-        session = self._session_cancel
         try:
             while elapsed < duration_ms and not self._coordinator.cancel_command.is_set():
                 target = max(0, min(maximum, target + (1 if control.endswith("_up") else -1)))
@@ -289,8 +284,6 @@ class SertaMPRemoteController(AppController):
             # Local editing sends no intermediate movement or zero-key frame.
             # A valid current session receives one pulse target on release.
             if not self._session_cancel.is_set():
-                scheduler = self._coordinator.command_scheduler
-                stop_epoch = scheduler.stop_epoch
                 table = HEAD_TABLE if motor == "back" else FOOT_TABLE
                 await self.write_command(
                     codec.position_target(
@@ -299,42 +292,6 @@ class SertaMPRemoteController(AppController):
                     ),
                     cancel_event=asyncio.Event(),
                 )
-                if (
-                    context is not None
-                    and context.kind in (CommandKind.COMMAND, CommandKind.GROUP, CommandKind.HOLD)
-                    and context.scheduler_token is scheduler.token
-                    and context.cancel_reason is CommandOutcome.STOPPED
-                    and context.cancel_event.is_set()
-                    and session is self._session_cancel
-                    and not session.is_set()
-                    and self.client is self._session_client
-                    and self.client is not None
-                    and self.client.is_connected
-                ):
-                    # Only the STOP that cancelled this edit may acknowledge
-                    # its successful target write. Completion, replacement or
-                    # failed writes cannot suppress a later global movement STOP.
-                    self._local_release_stop = (context.scheduler_token, stop_epoch, session)
-
-    async def stop_all(self) -> None:
-        acknowledgement, self._local_release_stop = self._local_release_stop, None
-        context = current_command_context()
-        if (
-            acknowledgement is not None
-            and context is not None
-            and context.kind is CommandKind.STOP
-            # Only the bed-wide release STOP; a cover's own Stop keeps its zero.
-            and "*" in context.resources
-            and context.scheduler_token is acknowledgement[0]
-            and context.admitted_stop_epoch == acknowledgement[1]
-            and self._session_cancel is acknowledgement[2]
-            and not self._session_cancel.is_set()
-            and self.client is self._session_client
-            and self.client is not None
-            and self.client.is_connected
-        ):
-            return
-        await super().stop_all()
 
     async def set_motor_position(self, motor: str, position: int) -> None:
         if motor not in ("back", "legs"):
@@ -377,7 +334,6 @@ class SertaMPRemoteController(AppController):
         await self.follow_autonomous_move()
 
     def on_disconnect(self) -> None:
-        self._local_release_stop = None
         for setter in self._setters:
             setter.cancel()
         self._setters = []

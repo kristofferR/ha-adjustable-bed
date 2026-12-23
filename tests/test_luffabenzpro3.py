@@ -320,6 +320,23 @@ async def test_cover_stop_stops_a_pending_preset(runtime):
     assert written(client) == [FRAMES["flat"], FRAMES["position-stop"]]
 
 
+@pytest.mark.parametrize("moved", [False, True])
+async def test_stop_after_a_reconnect_also_stops_a_preset(runtime, moved):
+    target, client = runtime
+    _gatt(client)
+    await target.async_execute_controller_command(lambda ctrl: ctrl.preset_flat())
+    await target.async_disconnect()
+    _gatt(client)
+    client.is_connected = True
+    assert await target.async_connect()
+    with virtual_clock():
+        if moved:  # Proves nothing about the preset.
+            await target.async_execute_controller_command(lambda ctrl: ctrl.move_head_up())
+        await target.async_stop_command()
+    assert written(client)[0] == FRAMES["flat"]
+    assert written(client)[-3:] == [FRAMES[k] for k in ("position-stop", "driver-stop", "driver-stop")]
+
+
 async def test_save_preserves_repeat_recall_stop(runtime):
     target, client = runtime
     _gatt(client)
@@ -375,7 +392,8 @@ async def test_stop_settles_the_move_and_never_writes_on_a_new_link(runtime, rep
             await stopped
             await movement
     assert written(client) == [
-        FRAMES["head-up"], *([] if replace_link else [FRAMES["driver-stop"]] * 2),
+        FRAMES["head-up"],
+        *([] if replace_link else map(FRAMES.get, ("driver-stop", "driver-stop", "position-stop"))),
     ]
     replacement.write_gatt_char.assert_not_awaited()
 

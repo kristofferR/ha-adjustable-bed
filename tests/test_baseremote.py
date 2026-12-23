@@ -230,7 +230,7 @@ def test_old_only_controls_are_unavailable_on_framed_and_never_get_fallback_byte
     assert not ctrl.controller_button_available(key)
     ctrl._session = replace(ctrl._session, wire="RAW")
     assert ctrl.controller_button_available(key)
-    assert next(g.label for g in ctrl._contexts() if g.node == 3) == "M1"
+    assert next(g.label for g in ctrl._contexts() if g.node == 3) == "TV"
 
 
 def test_translated_rejections_for_excluded_layouts_and_bad_controls():

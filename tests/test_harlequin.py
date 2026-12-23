@@ -571,7 +571,7 @@ async def test_split_status_updates_follow_the_selected_side_and_clear_on_discon
     assert state[ALARM_TIME] == "06:45"
     assert state[ALARM_WEEKDAYS] == ()
     assert state[MASSAGE_ACTIVE] is True
-    assert state[MASSAGE_TIMER_MINUTES] == 2
+    assert state[MASSAGE_TIMER_MINUTES] == 20
     controller.on_disconnect()
     assert all(state[key] is None for key in (ALARM_TIME, ALARM_ENABLED, MASSAGE_ACTIVE, MASSAGE_TIMER_MINUTES))
 

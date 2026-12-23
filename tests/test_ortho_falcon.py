@@ -89,8 +89,7 @@ TAP_COMMANDS = {
     "massageFeetMinus": "massage_foot_down",
     "massageHead": "massage_head_up",
     "massageHeadMinus": "massage_head_down",
-    "massageWaist": "massage_wave_next",
-    "massageWaistMinus": "massage_wave_previous",
+    "massageWaistMinus": "press_wave",
     "clock-query": "refresh_alarm",
 }
 
@@ -331,8 +330,6 @@ async def test_normal_runtime_uses_the_frozen_operations(
             await getattr(ctrl, method)()
         assert wire(client) == [LITERALS[vector], LITERALS[vector], STOP, STOP]
     for vector, method in TAP_COMMANDS.items():
-        if route == TITAN_10 and method.startswith("massage_wave_"):
-            continue
         client.write_gatt_char.reset_mock()
         await getattr(ctrl, method)()
         assert wire(client) == [LITERALS[vector]]
@@ -362,11 +359,13 @@ async def test_normal_runtime_uses_the_frozen_operations(
 @pytest.mark.parametrize(
     ("route", "wave_frame", "memory_a", "memory_b"),
     [
+        (V1, LITERALS["massageWaistMinus"], LITERALS["memoryA"], LITERALS["memoryB"]),
+        (V102, LITERALS["massageWaistMinus"], LITERALS_102["memory-a"], LITERALS_102["memory-b"]),
         (TITAN, TITAN_LITERALS["massage-wave-minus"], TITAN_LITERALS["memory-a"], TITAN_LITERALS["memory-b"]),
         (TITAN_10, TITAN_10_LITERALS["V19"], TITAN_10_LITERALS["V10"], TITAN_10_LITERALS["V11"]),
     ],
 )
-async def test_titan_wave_and_memory_controls(offline_controller, route, wave_frame, memory_a, memory_b):
+async def test_one_wave_button_and_memory_controls(offline_controller, route, wave_frame, memory_a, memory_b):
     coordinator, _ = offline_controller
     ctrl = OrthoFalconController(coordinator, app_key=route)
     client = fake_client()
