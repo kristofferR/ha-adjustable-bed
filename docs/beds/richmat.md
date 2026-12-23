@@ -12814,14 +12814,14 @@ widgets are local app actions and do not create BLE buttons.
 | 190811c7ee7a | deviceFunctionItemMassageInstensityStrengthen / shortPress | `6E 01 00 34 A3` / `6E 01 00 00 6F` | `34` / `00` |
 | 1ab43b1645a6 | deviceFunctionItemMotor3Up / shortAndLongPress | `6E 01 00 71 E0` / `6E 01 00 00 6F` | `71` / `00` |
 | 1c2ed3d5f48f | deviceFunctionItemHeadUp / sustainPress | `6E 01 00 24 93` / `6E 01 00 00 6F` | `35` / `00` |
-| 1dfe8744e8a5 | deviceFunctionItemMassageModeAllOff / shortPress | `6E 01 00 BE 2D` / `6E 01 00 00 6F` | `BE` / `00` |
+| 1dfe8744e8a5 | deviceFunctionItemMassageModeAllOff / shortPress | `6E 01 00 5F CE` / `6E 01 00 00 6F` | `5F` / `00` |
 | 1fa0bf876809 | deviceFunctionItemMassageSpeedStrengthen / shortPress | `6E 01 00 36 A5` / `6E 01 00 00 6F` | `36` / `00` |
 | 1fd044951f81 | deviceFunctionItemVoice / shortPress (local) | no BLE | no BLE |
 | 20a47df7a9fe | deviceFunctionItemDeepSleepPosition / shortAndLongPress | `6E 01 00 F7 66` / `6E 01 00 F6 65` | `F7` / `F6` |
 | 20da93b5e0d8 | deviceFunctionItemControlBoxLock / shortAndLongPress | `6E 01 00 D9 48` / `6E 01 00 84 F3` | `D9` / `84` |
 | 20fbf4502a1c | deviceFunctionItemMassageModeAllOff / shortPress | `6E 01 00 5F CE` / `6E 01 00 00 6F` | `39` / `00` |
 | 2244dc2953c1 | deviceFunctionItemMassage30MinuteTimer / shortPress | `6E 01 00 90 FF` / `6E 01 00 00 6F` | `90` / `00` |
-| 22cd0b23a7a4 | deviceFunctionItemYogaPosition / shortAndLongPress | `6E 01 00 E0 4F` / `6E 01 00 E2 51` | `E0` / `E2` |
+| 22cd0b23a7a4 | deviceFunctionItemYogaPosition / shortAndLongPress | `6E 01 00 F0 5F` / `6E 01 00 F1 60` | `F0` / `F1` |
 | 23a6bfbf3393 | deviceFunctionItemMassageModePulse / shortPress | `6E 01 00 38 A7` / `6E 01 00 00 6F` | `38` / `00` |
 | 2456fd1de9c0 | deviceFunctionItemUnWindPosition / shortAndLongPress | `6E 01 00 8C FB` / `6E 01 00 8D FC` | `8C` / `8D` |
 | 25356be8c511 | deviceFunctionItemWakeUpPosition / shortAndLongPress | `6E 01 00 93 02` / `6E 01 00 94 03` | `93` / `94` |
@@ -12871,9 +12871,9 @@ widgets are local app actions and do not create BLE buttons.
 | 460eaa0c9c06 | deviceFunctionItemTVPosition / shortAndLongPress | `6E 01 00 58 C7` / `6E 01 00 64 D3` | `58` / `64` |
 | 4744e2125604 | deviceFunctionItemMassage30MinuteTimer / shortPress | `6E 01 00 61 D0` / `6E 01 00 00 6F` | `61` / `00` |
 | 4819f56ca2b9 | deviceFunctionItemAllMotorUp / shortPress | `6E 01 00 56 C5` / `6E 01 00 00 6F` | `56` / `00` |
-| 48b8677df3f3 | deviceFunctionItemMassageModeChange / shortPress | `6E 01 00 72 E1` / `6E 01 00 00 6F` | `72` / `00` |
+| 48b8677df3f3 | deviceFunctionItemMassageModeChange / shortPress | `6E 01 00 39 A8` / `6E 01 00 00 6F` | `39` / `00` |
 | 490439c2e818 | deviceFunctionItemLoungePosition / sustainPress | `6E 01 00 59 C8` / `6E 01 00 65 D4` | `59` / `65` |
-| 494aeb2a2642 | deviceFunctionItemAllMotorUp / sustainPress | `6E 01 00 B6 25` / `6E 01 00 00 6F` | `B6` / `00` |
+| 494aeb2a2642 | deviceFunctionItemAllMotorUp / sustainPress | `6E 01 00 5B CA` / `6E 01 00 00 6F` | `5B` / `00` |
 | 496bd06c72a3 | deviceFunctionItemMusicClose / shortPress | `6E 01 00 B9 28` / `6E 01 00 00 6F` | `B9` / `00` |
 | 4a1fd16956e2 | deviceFunctionItemMassageLumbarInstensityStrengthen / shortPress | `6E 01 00 E0 4F` / `6E 01 00 00 6F` | `E0` / `00` |
 | 4a3a0b986abd | deviceFunctionItemMassageSwitch / shortPress | `6E 01 00 5D CC` / `6E 01 00 00 6F` | `5D` / `00` |
@@ -12899,9 +12899,9 @@ widgets are local app actions and do not create BLE buttons.
 | 5ae3ab06338c | deviceFunctionItemNone / sustainPress | `6E 01 00 00 6F` / `6E 01 00 00 6F` | `00` / `00` |
 | 5dc6c04ba291 | deviceFunctionSofaLumbarUp / sustainPress | `6E 01 00 3F AE` / `6E 01 00 00 6F` | `3F` / `00` |
 | 5ddc7f0c8188 | deviceFunctionItemPillowUp / sustainPress | `6E 01 00 3F AE` / `6E 01 00 00 6F` | `3F` / `00` |
-| 5ed2bfd209c8 | deviceFunctionItemPillowUp / sustainPress | `6E 01 00 7E ED` / `6E 01 00 00 6F` | `7E` / `00` |
+| 5ed2bfd209c8 | deviceFunctionItemPillowUp / sustainPress | `6E 01 00 3F AE` / `6E 01 00 00 6F` | `3F` / `00` |
 | 5f6dc4efbe19 | deviceFunctionItemMassageSpeedWeaken / shortPress | `6E 01 00 37 A6` / `6E 01 00 00 6F` | `37` / `00` |
-| 6087a67a0ea8 | deviceFunctionItemAllMotorDown / sustainPress | `6E 01 00 B8 27` / `6E 01 00 00 6F` | `B8` / `00` |
+| 6087a67a0ea8 | deviceFunctionItemAllMotorDown / sustainPress | `6E 01 00 5C CB` / `6E 01 00 00 6F` | `5C` / `00` |
 | 60b2ef6a572f | deviceFunctionItemFootUpAndHeadDown / sustainPress | `6E 01 00 22 91` / `6E 01 00 00 6F` | `22` / `00` |
 | 60cc184338e1 | deviceFunctionItemControlBoxLock / shortPress | `6E 01 00 84 F3` / `6E 01 00 84 F3` | `84` / `84` |
 | 620bd72350b8 | deviceFunctionItemAllMotorDown / shortPress | `6E 01 00 57 C6` / `6E 01 00 00 6F` | `57` / `00` |
@@ -12985,7 +12985,7 @@ widgets are local app actions and do not create BLE buttons.
 | 9f2152edb06d | deviceFunctionItemHeadDown / shortPress | `6E 01 00 31 A0` / `6E 01 00 00 6F` | `31` / `00` |
 | 9f51b232b380 | deviceFunctionItemMassageHeadOff / shortPress | `6E 01 00 98 07` / `6E 01 00 00 6F` | `98` / `00` |
 | a01900db2834 | deviceFunctionItemMassage15MinuteSpineGuard / shortPress | `6E 01 00 76 E5` / `6E 01 00 00 6F` | `76` / `00` |
-| a186fa8a102b | deviceFunctionItemPillowDown / sustainPress | `6E 01 00 80 EF` / `6E 01 00 00 6F` | `80` / `00` |
+| a186fa8a102b | deviceFunctionItemPillowDown / sustainPress | `6E 01 00 40 AF` / `6E 01 00 00 6F` | `40` / `00` |
 | a1da564a9027 | deviceFunctionItemTVPosition / shortPress | `6E 01 00 58 C7` / `6E 01 00 64 D3` | `33` / `64` |
 | a3873cba2a70 | deviceFunctionSofaSitPosition / sustainPress | `6E 01 00 E5 54` / `6E 01 00 00 6F` | `E5` / `00` |
 | a3b39b7b566f | deviceFunctionItemMotorReset / shortPress | `6E 01 00 31 A0` / `6E 01 00 00 6F` | `31` / `00` |
@@ -12998,7 +12998,7 @@ widgets are local app actions and do not create BLE buttons.
 | a90aac0dab9b | deviceFunctionItemDeepSleepPosition / shortAndLongPress | `6E 01 00 F6 65` / `6E 01 00 F7 66` | `F6` / `F7` |
 | a932d7d08150 | deviceFunctionItemMassage20MinuteTimer / shortPress | `6E 01 00 A2 11` / `6E 01 00 00 6F` | `A2` / `00` |
 | aa1e731452e0 | deviceFunctionItemHeadUp / shortPress | `6E 01 00 24 93` / `6E 01 00 00 6F` | `24` / `00` |
-| aa91f303c38d | deviceFunctionItemMassageModeAllOff / shortPress | `6E 01 00 BA 29` / `6E 01 00 00 6F` | `BA` / `00` |
+| aa91f303c38d | deviceFunctionItemMassageModeAllOff / shortPress | `6E 01 00 5D CC` / `6E 01 00 00 6F` | `5D` / `00` |
 | ab5952b9edf7 | deviceFunctionSofaPillowDown / sustainPress | `6E 01 00 42 B1` / `6E 01 00 00 6F` | `42` / `00` |
 | ab65d2e4193c | deviceFunctionItemYogaPosition / shortPress | `6E 01 00 6B DA` / `6E 01 00 6A D9` | `6B` / `6A` |
 | ac2104a8d1f6 | deviceFunctionItemRelaxPosition / shortAndLongPress | `6E 01 00 70 DF` / `6E 01 00 95 04` | `70` / `95` |
@@ -13029,7 +13029,7 @@ widgets are local app actions and do not create BLE buttons.
 | bfde3a3a34b4 | deviceFunctionItemMemoryPosition3 / shortPress | `6E 01 00 2D 9C` / `6E 01 00 2D 9C` | `2D` / `2D` |
 | c03b8e2a8fbb | deviceFunctionItemTVPosition / sustainPress | `6E 01 00 58 C7` / `6E 01 00 64 D3` | `58` / `64` |
 | c0c739d85916 | deviceFunctionItemHeadUpAndFootDown / sustainPress | `6E 01 00 21 90` / `6E 01 00 00 6F` | `21` / `00` |
-| c1ee3907b355 | deviceFunctionItemAllMotorDown / sustainPress | `6E 01 00 88 F7` / `6E 01 00 00 6F` | `88` / `00` |
+| c1ee3907b355 | deviceFunctionItemAllMotorDown / sustainPress | `6E 01 00 44 B3` / `6E 01 00 00 6F` | `44` / `00` |
 | c2112226b40f | deviceFunctionItemMassageModeAllOff / shortPress | `6E 01 00 5F CE` / `6E 01 00 00 6F` | `49` / `00` |
 | c2fb85dff51a | deviceFunctionItemFootDown / sustainPress | `6E 01 00 27 96` / `6E 01 00 00 6F` | `41` / `00` |
 | c3b474f99c00 | deviceFunctionItemSyncOff / shortPress | `6E 01 00 BD 2C` / `6E 01 00 BD 2C` | `BD` / `BD` |
@@ -13045,7 +13045,7 @@ widgets are local app actions and do not create BLE buttons.
 | cbaf3b6f4035 | deviceFunctionItemLoungePosition / shortAndLongPress | `6E 01 00 59 C8` / `6E 01 00 65 D4` | `32` / `65` |
 | cbb374ca38ea | deviceFunctionItemHeadAndFootDown / shortPress | `6E 01 00 2A 99` / `6E 01 00 00 6F` | `2A` / `00` |
 | cc068f3311b4 | deviceFunctionItemLumberAndPillowDown / sustainPress | `6E 01 00 44 B3` / `6E 01 00 00 6F` | `44` / `00` |
-| ccbaa9322b74 | deviceFunctionItemLumberUp / sustainPress | `6E 01 00 82 F1` / `6E 01 00 00 6F` | `82` / `00` |
+| ccbaa9322b74 | deviceFunctionItemLumberUp / sustainPress | `6E 01 00 41 B0` / `6E 01 00 00 6F` | `41` / `00` |
 | ccc2a945e831 | deviceFunctionItemAdjustVolume / shortPress | `6E 01 00 B7 26` / `6E 01 00 00 6F` | `B7` / `00` |
 | cdfa48e8574e | deviceFunctionSofaZeroGravityMotorUp / sustainPress | `6E 01 00 71 E0` / `6E 01 00 00 6F` | `71` / `00` |
 | ce185a33a177 | deviceFunctionItemMemoryPosition2 / shortAndLongPress | `6E 01 00 2F 9E` / `6E 01 00 2C 9B` | `44` / `2C` |
@@ -13072,7 +13072,7 @@ widgets are local app actions and do not create BLE buttons.
 | dd64ad4208ed | deviceFunctionItemLumberUp / sustainPress | `6E 01 00 41 B0` / `6E 01 00 00 6F` | `41` / `00` |
 | de11c48d4569 | deviceFunctionItemAllMotorUp / sustainPress | `6E 01 00 43 B2` / `6E 01 00 00 6F` | `43` / `00` |
 | de16c1ec2bc9 | deviceFunctionItemMassageFootInstensityStrengthen / shortPress | `6E 01 00 4E BD` / `6E 01 00 00 6F` | `48` / `00` |
-| de3277b9f758 | deviceFunctionItemHeadAndFootDown / sustainPress | `6E 01 00 2A 99` / `6E 01 00 00 6F` | `72` / `00` |
+| de3277b9f758 | deviceFunctionItemHeadAndFootDown / sustainPress | `6E 01 00 2A 99` / `6E 01 00 00 6F` | `39` / `00` |
 | de82af361206 | deviceFunctionItemMassageHeadInstensityWeaken / shortPress | `6E 01 00 4D BC` / `6E 01 00 00 6F` | `4D` / `00` |
 | deb93f913eee | deviceFunctionItemMassageInstensitySecondGear / shortPress | `6E 01 00 4D BC` / `6E 01 00 00 6F` | `4D` / `00` |
 | e16e0cd9d82a | deviceFunctionItemCoaxingSleepMode / shortPress | `6E 01 00 86 F5` / `6E 01 00 89 F8` | `86` / `89` |
@@ -13080,8 +13080,8 @@ widgets are local app actions and do not create BLE buttons.
 | e2a8e5e02a7e | deviceFunctionItemPillow2Down / shortAndLongPress | `6E 01 00 7B EA` / `6E 01 00 00 6F` | `7B` / `00` |
 | e2e430d20566 | deviceFunctionItemMassageModeWave / shortPress | `6E 01 00 39 A8` / `6E 01 00 00 6F` | `45` / `00` |
 | e33a14c3a7fb | deviceFunctionItemMassageFootInstensityStrengthen / shortPress | `6E 01 00 4E BD` / `6E 01 00 00 6F` | `44` / `00` |
-| e367c085fcec | deviceFunctionItemLumberDown / sustainPress | `6E 01 00 84 F3` / `6E 01 00 00 6F` | `84` / `00` |
-| e45fa296fec6 | deviceFunctionItemAllMotorUp / sustainPress | `6E 01 00 86 F5` / `6E 01 00 00 6F` | `86` / `00` |
+| e367c085fcec | deviceFunctionItemLumberDown / sustainPress | `6E 01 00 42 B1` / `6E 01 00 00 6F` | `42` / `00` |
+| e45fa296fec6 | deviceFunctionItemAllMotorUp / sustainPress | `6E 01 00 43 B2` / `6E 01 00 00 6F` | `43` / `00` |
 | e4c73fd5e987 | deviceFunctionSofaHeadDown / sustainPress | `6E 01 00 25 94` / `6E 01 00 00 6F` | `25` / `00` |
 | e50dd75b517b | deviceFunctionItemMotorReset / shortAndLongPress | `6E 01 00 31 A0` / `6E 01 00 00 6F` | `31` / `00` |
 | e527904360a5 | deviceFunctionItemMemoryPosition4 / shortPress | `6E 01 00 B2 21` / `6E 01 00 B3 22` | `B2` / `B3` |
