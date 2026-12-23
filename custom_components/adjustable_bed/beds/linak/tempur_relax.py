@@ -565,11 +565,11 @@ class TempurRelaxController(LinakController):
         self._raw_protocol_data[LINAK_ERROR_CHAR_UUID] = bytes(data).hex()
         code = int.from_bytes(data[2:3], signed=True) if len(data) >= 3 else 0
         if len(data) >= 3 and (int.from_bytes(data[:2], "little", signed=True) != 1
-                              or not 0 <= code <= len(LINAK_ERROR_NAMES)):
+                              or code and code not in LINAK_ERROR_NAMES):
             self._parsed["control_error"] = "IllegalStateException"
             return
         self.forward_controller_state_updates(
-            PROTOCOL_ERROR(LINAK_ERROR_NAMES[code - 1] if code else "none"),
+            PROTOCOL_ERROR(LINAK_ERROR_NAMES[code] if code else "none"),
             PROTOCOL_ERROR_CODE(code), PROTOCOL_ERROR_PAYLOAD(bytes(data[2:]).hex() if code else ""),
         )
 

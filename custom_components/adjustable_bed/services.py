@@ -97,6 +97,7 @@ from .const import (
     BED_TYPE_LIMOSS_REMOTE,
     BED_TYPE_LINAK,
     BED_TYPE_MINAMOTO,
+    BED_TYPE_NISCO_BASE,
     BED_TYPE_OKIN_REMOTE_BTS,
     BED_TYPE_OKIN_UUID,
     BED_TYPE_QPLUS_APP,
@@ -1131,6 +1132,13 @@ async def _cancel_held_button(entity: Entity, _call: ServiceCall) -> None:
     await entity.async_cancel_hold()
 
 
+# Beds that only take absolute targets: Stop can cancel what waits, nothing more.
+_NO_STOP_COMMAND: Final = {
+    BED_TYPE_AI_MATTRESS: "ai_mattress_stop_unavailable",
+    "sleepyq": "sleepyq_stop_unavailable",
+}
+
+
 async def handle_stop_all(call: ServiceCall) -> None:
     """Handle stop_all service call."""
     hass = call.hass
@@ -1173,9 +1181,9 @@ async def handle_stop_all(call: ServiceCall) -> None:
             await coordinator.async_stop_command(side=side)
         else:
             await coordinator.async_stop_command()
-            if coordinator.bed_type == BED_TYPE_AI_MATTRESS:
+            if (error := _NO_STOP_COMMAND.get(coordinator.bed_type)) is not None:
                 # The scheduler has cancelled queued work. No packet can stop a submitted target.
-                raise invalid("ai_mattress_stop_unavailable")
+                raise invalid(error)
 
     results = await asyncio.gather(
         *(_stop_one(coordinator, side) for coordinator, side in targets),
@@ -1265,8 +1273,9 @@ def _position_config(
         and all(spec.native_unit_of_measurement == POSITION_UNIT_PERCENT for spec in specs)
     )
     motor_configs: dict[str, dict[str, Any]]
-    # Q-Plus reports back/legs only, within its pulse tables.
-    if bed_type in (BED_TYPE_ASKONA, BED_TYPE_HEKA, BED_TYPE_SLEEP_NUMBER_MCR, BED_TYPE_SERTA_MP_REMOTE, BED_TYPE_QPLUS_APP, "active_sleep") or (
+    # Q-Plus reports back/legs only, within its pulse tables. Nisco Base's one
+    # product with positions reports percentages.
+    if bed_type in (BED_TYPE_ASKONA, BED_TYPE_HEKA, BED_TYPE_SLEEP_NUMBER_MCR, BED_TYPE_SERTA_MP_REMOTE, BED_TYPE_QPLUS_APP, BED_TYPE_NISCO_BASE, "active_sleep") or (
         percentage_targets and (supports_direct_position_control or not specs)
     ):
         motor_configs = {
@@ -3706,6 +3715,7 @@ def _import_service_registrars() -> tuple[Callable[[HomeAssistant], None], ...]:
     from .beds.goodvibe.services import async_register_goodvibe_services
     from .beds.heka.services import register_services as register_heka_services
     from .beds.hjbed.services import async_register_hjbed_services
+    from .beds.ibedflex.services import register_services as register_ibedflex_services
     from .beds.ifit.services import register_services as register_ifit_services
     from .beds.instant_comfort.services import (
         register_services as register_instant_comfort_services,
@@ -3727,6 +3737,7 @@ def _import_service_registrars() -> tuple[Callable[[HomeAssistant], None], ...]:
     )
     from .beds.keeson.somos_services import register_services as register_somos_services
     from .beds.king_care.services import register_services as register_king_care_services
+    from .beds.kingsdown.services import register_services as register_kingsdown_services
     from .beds.leggett.okin_services import async_register_leggett_okin_services
     from .beds.limoss.remote_services import async_register_limoss_remote_services
     from .beds.linak.services import async_register_linak_services
@@ -3777,6 +3788,7 @@ def _import_service_registrars() -> tuple[Callable[[HomeAssistant], None], ...]:
     from .beds.sinca_comfort.services import register_services as register_sinca_comfort_services
     from .beds.sleep_number.services import async_register_sleep_number_services
     from .beds.sleeptracker.services import async_register_sleeptracker_services
+    from .beds.sleepyq.services import register_services as register_sleepyq_services
     from .beds.smartlife.services import register_services as register_smartlife_services
     from .beds.sonicsleep.services import async_register_sonicsleep_services
     from .beds.starcode.accessory_group import register_group_services
@@ -3802,8 +3814,10 @@ def _import_service_registrars() -> tuple[Callable[[HomeAssistant], None], ...]:
         register_meise_motion_services,
         register_smartlife_services,
         register_king_care_services,
+        register_sleepyq_services,
         register_sinca_comfort_services,
         register_air_pedic_services,
+        register_kingsdown_services,
         register_instant_comfort_services,
         register_personal_comfort_services,
         async_register_mlily_classic_settings,
@@ -3811,6 +3825,7 @@ def _import_service_registrars() -> tuple[Callable[[HomeAssistant], None], ...]:
         register_bedtech_services,
         register_adaptiq_services,
         register_aireloom_adapt_services,
+        register_ibedflex_services,
         register_auto_pilot_2_services,
         register_bryte_services,
         register_ergobq_services,

@@ -33,13 +33,16 @@ from .const import (
     BED_TYPE_AEROFLEX,
     BED_TYPE_AI_MATTRESS,
     BED_TYPE_AIRELOOM_ADAPT,
+    BED_TYPE_AIRWAVY,
     BED_TYPE_ALYA,
     BED_TYPE_AMBIENT,
+    BED_TYPE_AUPING,
     BED_TYPE_AUTO_PILOT_2,
     BED_TYPE_AXIS,
     BED_TYPE_BETTERLIVING2,
     BED_TYPE_BEYOND_SLEEP,
     BED_TYPE_BEYOSA,
+    BED_TYPE_BTVIBRO,
     BED_TYPE_CASPER_BASE,
     BED_TYPE_COMFORT_ENHANCEMENTS,
     BED_TYPE_COMFORTBASE,
@@ -48,9 +51,11 @@ from .const import (
     BED_TYPE_COSYWORLD,
     BED_TYPE_DANDY_HOME,
     BED_TYPE_DUROFLEX_WAVE,
+    BED_TYPE_EMMA_MOTION,
     BED_TYPE_EMONS,
     BED_TYPE_ERGOMOTION_4,
     BED_TYPE_ESHINE_OKIN,
+    BED_TYPE_FANGCHUIBO,
     BED_TYPE_FITBED,
     BED_TYPE_FROLI_REMOTE,
     BED_TYPE_GARDAFLEX,
@@ -63,6 +68,7 @@ from .const import (
     BED_TYPE_HJBED,
     BED_TYPE_HOMELINK,
     BED_TYPE_HUGEL,
+    BED_TYPE_IBEDFLEX,
     BED_TYPE_INTEX,
     BED_TYPE_ISLEEP,
     BED_TYPE_JD_JINGZAO,
@@ -72,6 +78,7 @@ from .const import (
     BED_TYPE_KING_CARE,
     BED_TYPE_KOMFYD,
     BED_TYPE_LATTOFLEX,
+    BED_TYPE_LENART_WALL_BED,
     BED_TYPE_LEVA,
     BED_TYPE_LIMOSS_REMOTE,
     BED_TYPE_LUFFABENZPRO3,
@@ -84,6 +91,8 @@ from .const import (
     BED_TYPE_OKIMIKI,
     BED_TYPE_OKIN_COWAY,
     BED_TYPE_ORMATEK_SMARTBED,
+    BED_TYPE_ORTHO_WELL,
+    BED_TYPE_ORTHOWELL_SMART,
     BED_TYPE_QPLUS_APP,
     BED_TYPE_RESTONIC,
     BED_TYPE_RICHMAT_APP,
@@ -97,6 +106,7 @@ from .const import (
     BED_TYPE_SLEEP_ASSIST_PRO,
     BED_TYPE_SLEEP_ASSISTANT,
     BED_TYPE_SLEEP_NUMBER,
+    BED_TYPE_SLEEPYQ,
     BED_TYPE_SMART_AIR_BED,
     BED_TYPE_SMART_ZONE_BED,
     BED_TYPE_SMARTLIFE,
@@ -170,14 +180,22 @@ from .profiles.bobpowerbase import PROFILE_CHOICES as BOB_PROFILES
 from .profiles.comfortbase import PRODUCTS as COMFORTBASE_PRODUCTS
 from .profiles.fitbed import TYPES as FITBED_TYPES
 from .profiles.glamour import APPS as GLAMOUR_APPS
+from .profiles.kingsdown import BASES as KINGSDOWN_BASES
 from .profiles.majestichome import PROFILE_CHOICES as MAJESTICHOME_PROFILES
 from .profiles.mlily_choices import PROFILE_CHOICES as MLILY_PROFILES
 from .profiles.mlily_remote import VARIANTS as MLILY_REMOTE_PROFILES
 from .profiles.myisense import LAYOUTS as MYISENSE_LAYOUTS
 from .profiles.myisense import PAIRED as MYISENSE_PAIRED
 from .profiles.okimiki import PROFILE_CHOICES as OKIMIKI_PROFILES
+from .profiles.orthowell import DIALECTS as ORTHOWELL_DIALECTS
 from .profiles.saatva import CHOICES as SAATVA_PROFILES
 from .profiles.saatva import TWO_RECEIVER_PROFILES as SAATVA_TWO_RECEIVER_PROFILES
+
+# Apps whose split bed is two bases of one model. Their mattress pumps never pair.
+MATCHED_BASES: Final[dict[str, frozenset[str]]] = {
+    "air_pedic": AIR_PEDIC_BASES,
+    "kingsdown": KINGSDOWN_BASES,
+}
 
 # Explicit protocol variants whose entity-gating capabilities depend only on stored
 # config, for bed types that are not offline-safe as a whole (a Keeson "auto" entry
@@ -186,8 +204,9 @@ from .profiles.saatva import TWO_RECEIVER_PROFILES as SAATVA_TWO_RECEIVER_PROFIL
 # independently; every member must build its controller without a client.
 OFFLINE_CAPABILITY_SAFE_VARIANTS: Final[dict[str, frozenset[str]]] = {
     "myisense": frozenset(MYISENSE_LAYOUTS),
-    "air_pedic": AIR_PEDIC_BASES,
+    **MATCHED_BASES,
     BED_TYPE_FITBED: frozenset(FITBED_TYPES),
+    BED_TYPE_ORTHOWELL_SMART: frozenset(ORTHOWELL_DIALECTS),
     **{bed_type: frozenset(app.receivers) for bed_type, app in GLAMOUR_APPS.items()},
     "instant_comfort": frozenset({"malouf", "reverie_v1", "reverie_v2"}),
     BED_TYPE_ADJUSTAMATTRESS: frozenset(v for v in ADJUSTAMATTRESS_VARIANTS if v != VARIANT_AUTO),
@@ -285,7 +304,11 @@ _STANDALONE_ONLY_APP_NAMES: Final = {
     BED_TYPE_GMMOTORS_302: "Germany Motions GM Bed Control 3.0.2",
     "myisense_pump": "myisense mattress pump",
     "ahb_mybed_pump": "AHB MyBed mattress pump",
+    BED_TYPE_ORTHO_WELL: "Ortho-Well mattress",
+    BED_TYPE_ORTHOWELL_SMART: "OrthoWell Smart mattress",
     "neuma": "Neuma By Duroflex",
+    BED_TYPE_EMMA_MOTION: "Emma Remote Control",
+    "teralife": "Teralife",
     BED_TYPE_ORMATEK_SMARTBED: "OrmatekSmartBed",
     "taly": "Taly Sleep",
     BED_TYPE_DUROFLEX_WAVE: "Duroflex Wave",
@@ -316,8 +339,12 @@ _STANDALONE_ONLY_APP_NAMES: Final = {
     BED_TYPE_SLEEP_ASSISTANT: "Sleep Assist",
     BED_TYPE_SMARTLIFE: "KingKoil Smartlife",
     BED_TYPE_KING_CARE: "KINGKOIL King Care",
+    BED_TYPE_SLEEPYQ: "SleepyQ (星港智能)",
+    BED_TYPE_FANGCHUIBO: "纺锤波 (Fangchuibo)",
     BED_TYPE_AUTO_PILOT_2: "Auto Pilot 2.0 (Diamond Mattress)",
     BED_TYPE_AIRELOOM_ADAPT: "Aireloom Adapt / React",
+    BED_TYPE_IBEDFLEX: "iBedFLEX and BlueTec",
+    BED_TYPE_AIRWAVY: "AirWavy",
     BED_TYPE_INTEX: "INTEX Air Mattress Remote",
     BED_TYPE_SMART_AIR_BED: "Smart Air Bed",
     BED_TYPE_SMART_ZONE_BED: "Smart Zone Bed",
@@ -329,10 +356,13 @@ _STANDALONE_ONLY_APP_NAMES: Final = {
     BED_TYPE_BEYOND_SLEEP: "Beyond Sleep",
     BED_TYPE_VIBRA_SONIC: "Vibra Sonic",
     BED_TYPE_VIBRASONIC: "vibrasonic",
+    BED_TYPE_BTVIBRO: "BTvibro",
+    BED_TYPE_LENART_WALL_BED: "Lenart Electric Bed Concept",
 }
 SINGLE_ADDRESS_SIDE_AWARE_BED_TYPES: Final = frozenset(
     {
         BED_TYPE_ALYA,
+        BED_TYPE_AUPING,
         "cheerssleep",
         "ultramatic_smart_bed",
         "bobpowerbase",
@@ -393,6 +423,13 @@ def supports_single_address_pairing(
     if bed_type == BED_TYPE_ALYA:
         profile = ALYA_PROFILES.get(protocol_variant or "")
         return profile is not None and profile.side_controls
+    if bed_type == BED_TYPE_AUPING:
+        from .profiles.auping import stored_layout
+
+        layout = stored_layout(
+            capabilities.get(BED_TYPE_AUPING) if isinstance(capabilities, Mapping) else None
+        )
+        return layout is not None and layout.two_sided
     if bed_type == BED_TYPE_FITBED:
         return protocol_variant == "double"
     if bed_type == "cheerssleep":
@@ -984,12 +1021,13 @@ def build_pair_entry_data(
     for item in (left_data, right_data):
         if (app := standalone_only_app(item.get(CONF_BED_TYPE))) is not None:
             raise ValueError(f"{app} supports standalone entries only")
-    if "air_pedic" in (left_data.get(CONF_BED_TYPE), right_data.get(CONF_BED_TYPE)) and (
-        left_data.get(CONF_BED_TYPE) != right_data.get(CONF_BED_TYPE)
-        or left_data.get(CONF_PROTOCOL_VARIANT) not in AIR_PEDIC_BASES
-        or left_data.get(CONF_PROTOCOL_VARIANT) != right_data.get(CONF_PROTOCOL_VARIANT)
-    ):
-        raise invalid("action_rejected", reason="Choose two matching Air-Pedic bases")
+    for app, bases in MATCHED_BASES.items():
+        if app in (left_data.get(CONF_BED_TYPE), right_data.get(CONF_BED_TYPE)) and (
+            left_data.get(CONF_BED_TYPE) != right_data.get(CONF_BED_TYPE)
+            or left_data.get(CONF_PROTOCOL_VARIANT) not in bases
+            or left_data.get(CONF_PROTOCOL_VARIANT) != right_data.get(CONF_PROTOCOL_VARIANT)
+        ):
+            raise invalid("action_rejected", reason="Choose two bases of the same model")
     if "myisense" in (left_data.get(CONF_BED_TYPE), right_data.get(CONF_BED_TYPE)) and (
         left_data.get(CONF_BED_TYPE) != right_data.get(CONF_BED_TYPE)
         or left_data.get(CONF_PROTOCOL_VARIANT) not in MYISENSE_PAIRED

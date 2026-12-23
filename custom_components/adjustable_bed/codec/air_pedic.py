@@ -1,4 +1,4 @@
-"""Air-Pedic air chamber requests, stream framing and pressure replies."""
+"""ANM and RAS air chamber requests, stream framing and pressure replies."""
 
 from collections.abc import Iterator
 from dataclasses import dataclass
@@ -12,8 +12,10 @@ ANM_NOTIFY: Final = bluetooth_uuid("ffe4")
 PORTS: Final = 0x92
 PRESSURE: Final = 0x83
 RESERVE: Final = 0x69
+TARGET: Final = 0x03
 STOP: Final = 0x04
 COMPLETE: Final = 0x85
+BUSY: Final = 0x88
 RUNNING: Final = 0x99
 SIDES: Final[dict[Side, int]] = {"left": 3, "right": 2}
 
@@ -39,7 +41,7 @@ def anm(ports: int, op: int, side: Side = "left", target: Pressure | None = None
 
 def anm_target(ports: int, side: Side, target: Pressure, current: Pressure) -> bytes:
     direction = 1 if target.middle > current.middle else 2
-    return anm(ports, direction if ports == 2 else 3, side, target)
+    return anm(ports, direction if ports == 2 else TARGET, side, target)
 
 
 def packets(buffer: bytearray, chunk: bytes) -> Iterator[bytes]:

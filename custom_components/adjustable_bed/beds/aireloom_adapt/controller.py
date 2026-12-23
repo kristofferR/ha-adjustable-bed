@@ -34,7 +34,7 @@ _TESTS: WeakKeyDictionary[AdjustableBedCoordinator, TestRun] = WeakKeyDictionary
 _DOWNLOADS: WeakKeyDictionary[AdjustableBedCoordinator, str] = WeakKeyDictionary()
 
 
-class AireloomAdaptController(MattressLink):
+class AireloomAdaptController(MattressLink[app.Layout]):
     def _gate(self, link: Link) -> None:
         if not app.eligible(self.live(link).revision):
             raise invalid("aireloom_adapt_revision")

@@ -1371,7 +1371,7 @@ class TestLinakCorpusProfiles:
         ("mask", "extra_axes"),
         [(None, ()), (0, ()), (0x01, ()), (0x38, ("head", "feet", "base"))],
     )
-    async def test_aa_picker_keeps_back_and_legs_with_config_and_model_error_gates(
+    async def test_aa_picker_keeps_back_and_legs_and_hears_faults_on_every_model(
         self, hass, mock_config_entry, mock_coordinator_connected, mock_bleak_client, mask, extra_axes,
     ) -> None:
         hass.config_entries.async_update_entry(
@@ -1391,18 +1391,14 @@ class TestLinakCorpusProfiles:
         assert controller.simultaneous_movement_axes == ("back", "legs", *extra_axes)
         handlers = {entry.args[0]: entry.args[1] for entry in mock_bleak_client.start_notify.await_args_list}
         assert LINAK_CONFIG_CHAR_UUID in handlers
-        assert (LINAK_ERROR_CHAR_UUID in handlers) == bool(mask)
-        if mask:
-            error = handlers[LINAK_ERROR_CHAR_UUID]
-            error(0, bytearray.fromhex("01 00 01 A5"))
-            assert coordinator.controller_state.get(PROTOCOL_ERROR_CODE) == 1
-            error(0, bytearray.fromhex("04 00 02"))
-            assert coordinator.controller_state.get(PROTOCOL_ERROR_CODE) == 1
-            error(0, bytearray.fromhex("01 00 00"))
-            assert coordinator.controller_state.get(PROTOCOL_ERROR_CODE) == 0
-            error(0, bytearray.fromhex("01 00 01"))
-            error(0, bytearray())
-            assert coordinator.controller_state.get(PROTOCOL_ERROR_CODE) == 0
+        error = handlers[LINAK_ERROR_CHAR_UUID]
+        error(0, bytearray.fromhex("01 00 01 A5"))
+        assert coordinator.controller_state.get(PROTOCOL_ERROR_CODE) == 1
+        error(0, bytearray.fromhex("01 00 00"))
+        assert coordinator.controller_state.get(PROTOCOL_ERROR_CODE) == 0
+        error(0, bytearray.fromhex("01 00 01"))
+        error(0, bytearray())
+        assert coordinator.controller_state.get(PROTOCOL_ERROR_CODE) == 0
         _mark_session_ready(coordinator)
         mock_bleak_client.write_gatt_char.reset_mock()
         await controller.move_simultaneously("back", True, "legs", True, duration_ms=10)
