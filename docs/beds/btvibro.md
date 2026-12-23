@@ -6,15 +6,15 @@
 
 ## Known Models
 
-Brazilian vibration massage mattresses sold with one of the apps below. The
-Therapy BTvibro app also moves an adjustable base. The Bluetooth module usually
-calls itself `BTVibro`, `HMSoft`, `UP 5.0` or `BLE_DRIVE1`.
+Brazilian vibration massage mattresses sold with one of the apps below. Five
+of the apps also move an adjustable base. The Bluetooth module usually calls
+itself `BTVibro`, `HMSoft`, `UP 5.0` or `BLE_DRIVE1`.
 
 ## Apps
 
 | Analyzed | App | Package ID | Profile |
 |----------|-----|------------|---------|
-| ✅ | [Therapy BTvibro](https://play.google.com/store/apps/details?id=com.therapy.controltherapy) 1.8.1 | `com.therapy.controltherapy` | [Therapy BTvibro](#therapy-btvibro) |
+| ✅ | [Therapy BTvibro](https://play.google.com/store/apps/details?id=com.therapy.controltherapy) 1.8.1 | `com.therapy.controltherapy` | [Adjustable base apps](#adjustable-base-apps) |
 | ✅ | [Keiko BTvibro](https://play.google.com/store/apps/details?id=com.therapy.controltherapy.keiko) 1.7.3 | `com.therapy.controltherapy.keiko` | [Massage mattress apps](#massage-mattress-apps) |
 | ✅ | [Vida&Saúde BTvibro](https://play.google.com/store/apps/details?id=com.therapy.controltherapy.vidaesaude) 1.7.3 | `com.therapy.controltherapy.vidaesaude` | [Massage mattress apps](#massage-mattress-apps) |
 | ✅ | [KenkoLight BTvibro](https://play.google.com/store/apps/details?id=com.therapy.controltherapy.kenko) 1.7.3 | `com.therapy.controltherapy.kenko` | [Massage mattress apps](#massage-mattress-apps) |
@@ -24,16 +24,21 @@ calls itself `BTVibro`, `HMSoft`, `UP 5.0` or `BLE_DRIVE1`.
 | ✅ | [Sol BTvibro](https://play.google.com/store/apps/details?id=com.therapy.controltherapy.sol) 1.9.0 | `com.therapy.controltherapy.sol` | [Massage mattress apps](#massage-mattress-apps) |
 | ✅ | [Olpe BTvibro](https://play.google.com/store/apps/details?id=com.therapy.controltherapy.olpe) 1.9.0 | `com.therapy.controltherapy.olpe` | [Massage mattress apps](#massage-mattress-apps) |
 | ✅ | [Beaumont BTvibro](https://play.google.com/store/apps/details?id=com.therapy.controltherapy.beaumont) 1.9.0 | `com.therapy.controltherapy.beaumont` | [Massage mattress apps](#massage-mattress-apps) |
+| ✅ | [Eko'7](https://play.google.com/store/apps/details?id=com.therapy.controltherapy.eko7btvibroenterprise) 1.7.3 | `com.therapy.controltherapy.eko7btvibroenterprise` | [Adjustable base apps](#adjustable-base-apps) |
+| ✅ | [Relaxtek BTvibro](https://play.google.com/store/apps/details?id=com.therapy.controltherapy.relaxtek) 1.9.0 | `com.therapy.controltherapy.relaxtek` | [Adjustable base apps](#adjustable-base-apps) |
+| ✅ | [Maca Desejo BTvibro](https://play.google.com/store/apps/details?id=com.therapy.controltherapy.macadesejo) 1.9.0 | `com.therapy.controltherapy.macadesejo` | [Adjustable base apps](#adjustable-base-apps) |
+| ✅ | [Ciclo do Sono BTvibro](https://play.google.com/store/apps/details?id=com.therapy.controltherapy.ciclodosono) 1.9.0 | `com.therapy.controltherapy.ciclodosono` | [Adjustable base apps](#adjustable-base-apps) |
+| ✅ | [Revigore BTvibro](https://play.google.com/store/apps/details?id=com.therapy.controltherapy.revigore) 1.9.0 | `com.therapy.controltherapy.revigore` | [Massage mattress apps](#massage-mattress-apps) |
 
 ## Features
 
-| Feature | Therapy BTvibro | Massage mattress apps |
+| Feature | Adjustable base apps | Massage mattress apps |
 |---------|-----------------|-----------------------|
 | Massage | ✅ (intensity, dynamic, 2,000 numbered programs, automatic, turbo, timer) | ✅ (the same) |
 | Massage of each side, and of the upper body and legs | ✅ | ✅ |
-| Heating with a timer and a side | ✅ | Keiko and Vida&Saúde |
+| Heating with a timer and a side | All but Eko'7 | Keiko and Vida&Saúde |
 | Light colors and effects | ✅ | Keiko, Vida&Saúde, KenkoLight and mills power |
-| 8D sound | ✅ | Keiko and Vida&Saúde |
+| 8D sound | All but Eko'7 | Keiko and Vida&Saúde |
 | Quantum energy | ✅ | All but Beaumont |
 | Sleep mode, weekly alarm and clock | ✅ | ✅ |
 | Back and legs movement | ✅ | ❌ |
@@ -62,6 +67,11 @@ each shows its own controls, and Home Assistant offers exactly those.
 | Sol BTvibro | `btvibro` / `sol` | – | Yes | – | – | – |
 | Olpe BTvibro | `btvibro` / `olpe` | – | Yes | – | – | – |
 | Beaumont BTvibro | `btvibro` / `beaumont` | – | – | – | – | – |
+| Eko'7 | `btvibro` / `eko7` | Yes | Yes | Yes | – | – |
+| Relaxtek BTvibro | `btvibro` / `relaxtek` | Yes | Yes | Yes | Yes | Yes |
+| Maca Desejo BTvibro | `btvibro` / `maca_desejo` | Yes | Yes | Yes | Yes | Yes |
+| Ciclo do Sono BTvibro | `btvibro` / `ciclo_do_sono` | Yes | Yes | Yes | Yes | Yes |
+| Revigore BTvibro | `btvibro` / `revigore` | – | Yes | – | – | – |
 <!-- /generated -->
 
 ## Wire codec
@@ -83,6 +93,11 @@ each shows its own controls, and Home Assistant offers exactly those.
 | Sol BTvibro | First that takes writes without response | `HMSoft`, `UP␠5.0`, `BTVibro`, `BLE_DRIVE1`, `BTVibro␠␠` |
 | Olpe BTvibro | First that takes writes without response | `HMSoft`, `UP␠5.0`, `BTVibro`, `BLE_DRIVE1`, `BTVibro␠␠` |
 | Beaumont BTvibro | First that takes writes without response | `HMSoft`, `UP␠5.0`, `BTVibro`, `BLE_DRIVE1`, `BTVibro␠␠` |
+| Eko'7 | First that takes writes without response | `HMSoft`, `UP␠5.0`, `BTVibro`, `BLE_DRIVE1`, `BTVibro␠␠` |
+| Relaxtek BTvibro | First that takes writes without response | `HMSoft`, `UP␠5.0`, `BTVibro`, `BLE_DRIVE1`, `BTVibro␠␠` |
+| Maca Desejo BTvibro | First that takes writes without response | `HMSoft`, `UP␠5.0`, `BTVibro`, `BLE_DRIVE1`, `BTVibro␠␠` |
+| Ciclo do Sono BTvibro | First that takes writes without response | `HMSoft`, `UP␠5.0`, `BTVibro`, `BLE_DRIVE1`, `BTVibro␠␠` |
+| Revigore BTvibro | First that takes writes without response | `HMSoft`, `UP␠5.0`, `BTVibro`, `BLE_DRIVE1`, `BTVibro␠␠` |
 <!-- /generated -->
 
 The first characteristic is taken in the order of the mattress's own table. A
@@ -145,14 +160,14 @@ The [frozen lines](../../tests/btvibro_vectors.py) and the
 
 ## Profiles
 
-### Therapy BTvibro
+### Adjustable base apps
 
-**App:** [Therapy BTvibro](https://play.google.com/store/apps/details?id=com.therapy.controltherapy) 1.8.1, `com.therapy.controltherapy`
+**App:** Therapy, Relaxtek, Maca Desejo and Ciclo do Sono BTvibro, and Eko'7
 
 **Status:** Not yet tested
 
-Has every control of the [massage mattress apps](#massage-mattress-apps), and
-moves an adjustable base.
+These have every control of the [massage mattress apps](#massage-mattress-apps), and
+move an adjustable base. Eko'7 has no heating or 8D sound.
 
 #### Setup
 
@@ -160,7 +175,7 @@ As for the [massage mattress apps](#massage-mattress-apps).
 
 #### Controls
 
-Back, legs and both together. The app has no presets and shows no position.
+Back, legs and both together. The apps have no presets and show no position.
 
 #### Timing
 
@@ -170,7 +185,7 @@ dashboard card moves it for up to ten seconds, and
 
 ### Massage mattress apps
 
-**App:** Keiko, Vida&Saúde, KenkoLight, Photon, Perfect Spine, Sol, Olpe and Beaumont BTvibro, and mills power
+**App:** Keiko, Vida&Saúde, KenkoLight, Photon, Perfect Spine, Sol, Olpe, Beaumont and Revigore BTvibro, and mills power
 
 **Status:** Not yet tested
 

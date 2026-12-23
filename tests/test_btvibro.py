@@ -111,12 +111,11 @@ async def test_each_app_sends_exactly_what_it_shows(variant):
     assert all(payload[3:4] in b"BJN" for payload in others)
 
 
-def test_only_the_app_with_a_base_is_a_bed():
+def test_only_the_apps_with_a_base_are_beds():
     assert bed_traits(BED).kind is DeviceKind.BED
-    assert bed_traits(BED, "auto").kind is DeviceKind.BED
-    for variant in app.MATTRESSES:
-        assert bed_traits(BED, variant).kind is DeviceKind.MATTRESS
-    assert {key for key, item in app.APPS.items() if item.movement} == {"auto"}
+    for variant, shown in frozen.APPS.items():
+        kind = DeviceKind.BED if "moves" in shown else DeviceKind.MATTRESS
+        assert bed_traits(BED, variant).kind is kind
 
 
 # Setup

@@ -1,4 +1,4 @@
-"""BTvibro massage mattresses, and the adjustable base of the Therapy BTvibro app."""
+"""BTvibro massage mattresses, and the adjustable base some of the apps move."""
 
 from __future__ import annotations
 
