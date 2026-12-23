@@ -139,6 +139,7 @@ from .const import (
     BED_TYPE_GARDAFLEX,
     BED_TYPE_GERBRSI,
     BED_TYPE_GHOSTBED,
+    BED_TYPE_GHOSTBED_TOPPER,
     BED_TYPE_GLAMOUR_SMART_BED,
     BED_TYPE_GLIDEAWAY_MOTION,
     BED_TYPE_GMCONTROL,
@@ -1127,6 +1128,7 @@ BED_TYPE_DISPLAY_NAMES: dict[str, str] = {
     BED_TYPE_SOFTIDE_BLE_M: "Softide BLE M",
     BED_TYPE_TALY: "Taly Sleep (Taly, Trimix and Sealy Trial)",
     BED_TYPE_GHOSTBED: "GhostBed app",
+    BED_TYPE_GHOSTBED_TOPPER: "GhostBed Massage Topper app",
     BED_TYPE_BEVMARKS: "Bevmarks app",
     BED_TYPE_DIAMOND_MATTRESS: "Diamond Mattress app (AF-DM05 and AF-DM06 bases)",
     "kingkoil": "King Koil Bed app",
@@ -2189,6 +2191,12 @@ def detect_new_bed(service_info: BluetoothServiceInfoBleak) -> DetectionResult:
         # The app has no rule for its beds. Offer it wherever only the shared service led here.
         result.ambiguous_types = [*(result.ambiguous_types or ()), BED_TYPE_INNOVA_SLEEP]
         result.signals.append("service:innova_sleep_app_candidate")
+    if first.name(BED_TYPE_GHOSTBED_TOPPER) and result.bed_type not in (None, BED_TYPE_GHOSTBED_TOPPER):
+        # Another service or name led elsewhere. Only a new setup is offered the topper app.
+        result.ambiguous_types = list(dict.fromkeys([
+            *(result.ambiguous_types or ()), BED_TYPE_GHOSTBED_TOPPER,
+        ]))
+        result.signals.append("name:ghostbed_topper_app_candidate")
     if first.name(BED_TYPE_BEVMARKS) and result.bed_type is not None:
         # GhostBed and Flexispot answer to the same name, and one of them is
         # already suggested. A bed already set up on either is not questioned.
@@ -2786,6 +2794,9 @@ def _detect_with_first_pass(
             # KingKoil Smartlife registers the same COWAY names.
             result.ambiguous_types = list(dict.fromkeys([*(result.ambiguous_types or ()), BED_TYPE_KING_CARE]))
             result.signals.append(hint)
+    if first.name(BED_TYPE_GHOSTBED_TOPPER) and result.bed_type is None:
+        # Its service is shared and no other app reads this name.
+        result = DetectionResult(BED_TYPE_GHOSTBED_TOPPER, 0.9, ["name:ghostbed_topper", *result.signals])
     if first.name(BED_TYPE_FANGCHUIBO) and not any(
         signal.startswith("excluded:") for signal in result.signals
     ):

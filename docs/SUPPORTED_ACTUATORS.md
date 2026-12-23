@@ -94,7 +94,7 @@ Devices & services > Adjustable Bed** and choose **Reconfigure**.
 | Floyd | [Kaidi](beds/kaidi.md) |
 | GERBRSI | [GERBRSI](beds/cheerssleep.md#gerbrsi-and-sofaland) |
 | Germany Motions | [GM Bed Control](beds/richmat.md#gm-bed-control) |
-| GhostBed | [Keeson](beds/keeson.md), [GhostBed app](beds/flexispot.md#ghostbed) |
+| GhostBed | [Keeson](beds/keeson.md), [GhostBed app](beds/flexispot.md#ghostbed), [Massage Topper](beds/ghostbed-topper.md) |
 | Glamour | [Smart Bed](beds/glamour.md#smart-bed) |
 | Glideaway | [Jiecang](beds/jiecang.md), [Keeson](beds/keeson.md) |
 | GM Control | [GM Control](beds/gmmotor.md) |

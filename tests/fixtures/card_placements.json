@@ -6991,6 +6991,12 @@
  "number:ghostbed_feet_massage": {
   "card_section": "massage"
  },
+ "number:ghostbed_topper_intensity": {
+  "card_section": "massage"
+ },
+ "number:ghostbed_topper_vibration": {
+  "card_section": "massage"
+ },
  "number:ghostbed_upper_massage": {
   "card_section": "massage"
  },
@@ -8267,6 +8273,9 @@
  },
  "select:ghostbed_sensitivity": {
   "card_section": "utility"
+ },
+ "select:ghostbed_topper_program": {
+  "card_section": "massage"
  },
  "select:goodvibe_side": {
   "card_section": "motors"
@@ -9738,6 +9747,9 @@
  },
  "sensor:ghostbed_alarms": {
   "card_section": "utility"
+ },
+ "sensor:ghostbed_topper_temperature": {
+  "card_section": "climate"
  },
  "sensor:glideaway_motion_alarm": {
   "card_section": "hidden"
@@ -11982,6 +11994,15 @@
  },
  "switch:ghostbed_snore_left": {
   "card_section": "utility"
+ },
+ "switch:ghostbed_topper_heating": {
+  "card_section": "climate"
+ },
+ "switch:ghostbed_topper_paused": {
+  "card_section": "massage"
+ },
+ "switch:ghostbed_topper_power": {
+  "card_section": "massage"
  },
  "switch:harlequin_anti_snore": {
   "card_section": "utility"

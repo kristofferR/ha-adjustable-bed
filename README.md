@@ -125,6 +125,7 @@ open its guide. Each guide says whether the bed has been tested.
 | [Fangchuibo](docs/beds/fangchuibo.md) | 纺锤波 | Fangchuibo mattresses |
 | [FitBed](docs/beds/fitbed.md) | FitBed | FitBed AI Mattress |
 | [Flexispot](docs/beds/flexispot.md) | [Bevmarks](docs/beds/flexispot.md#bevmarks), Flexispot, [GhostBed](docs/beds/flexispot.md#ghostbed) | Bevmarks, Flexispot, GhostBed |
+| [GhostBed Massage Topper](docs/beds/ghostbed-topper.md) | GhostBed - Massage Topper | GhostBed |
 | [Glamour air mattresses](docs/beds/glamour.md) | [Smart Bed (Glamour)](docs/beds/glamour.md#smart-bed), [MLS Sleep](docs/beds/glamour.md#mls-sleep), [瑞梦思Sleep](docs/beds/glamour.md#瑞梦思sleep) | Glamour, MLS, Ruimengsi |
 | [GM Control](docs/beds/gmmotor.md) | GM Control, [GM Control sleep module](docs/beds/gmmotor.md#sleep-modules) | GM Control |
 | [HEKA](docs/beds/heka.md) | HEKA | HEKA electric bases and mattresses |

@@ -567,6 +567,11 @@ _BED_TRAITS: Final[dict[str, BedTraits]] = {
         _NO_ANGLES_SCOPED, owns_device_info_reads=True, allow_position_estimates=False,
         single_command_target=True, single_address_native_both=False, connection_timeout=10,
     ),
+    # A newer setting waits for the steps of the one before it. Stop and Power off do not lose it.
+    "ghostbed_topper": replace(
+        _NO_ANGLES_SCOPED, allow_position_estimates=False, single_address_native_both=False,
+        queue_conflicting_commands=True, connection_timeout=10,
+    ),
     "sleepyq": replace(
         _PERCENT_FEEDBACK_SCOPED, owns_device_info_reads=True, allow_position_estimates=False,
         cancellation_only_stop=True, single_command_target=True, single_address_native_both=False,
@@ -1340,6 +1345,7 @@ _KINDS: Final[dict[str, DeviceKind]] = {
     "smart_zone_bed": DeviceKind.MATTRESS,
     "smartlife": DeviceKind.MATTRESS,
     "king_care": DeviceKind.MATTRESS,
+    "ghostbed_topper": DeviceKind.MATTRESS,
     "fangchuibo": DeviceKind.MATTRESS,
     BED_TYPE_VIBRA_SONIC: DeviceKind.MATTRESS,
     BED_TYPE_VIBRASONIC: DeviceKind.MATTRESS,

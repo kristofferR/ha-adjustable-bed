@@ -493,6 +493,7 @@ _SIMPLE_CONTROLLERS: Final[dict[str, _ControllerSpec]] = {
         "richmat.diamond_mattress", "DiamondMattressController"
     ),
     BED_TYPE_GHOSTBED: _ControllerSpec("flexispot.ghostbed", "GhostBedController"),
+    "ghostbed_topper": _ControllerSpec("ghostbed_topper.controller", "GhostBedTopperController"),
     BED_TYPE_FLEXISPOT: _ControllerSpec("flexispot.controller", "FlexispotController"),
     BED_TYPE_JALON_BED: _ControllerSpec("jalon_bed.controller", "JalonBedController"),
     BED_TYPE_ORTHO_FALCON: _ControllerSpec(

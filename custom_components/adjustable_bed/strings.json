@@ -11105,6 +11105,9 @@
       "zleep_pillow_right_current_height": {
         "name": "Right pillow current height"
       },
+      "ghostbed_topper_temperature": {
+        "name": "Temperature"
+      },
       "sofasis_firmware": {
         "name": "Firmware version"
       }
@@ -12055,6 +12058,15 @@
       },
       "zleep_large_adjustments": {
         "name": "Large adjustments"
+      },
+      "ghostbed_topper_power": {
+        "name": "Power"
+      },
+      "ghostbed_topper_paused": {
+        "name": "Pause"
+      },
+      "ghostbed_topper_heating": {
+        "name": "Heating"
       }
     },
     "binary_sensor": {
@@ -14096,6 +14108,12 @@
       },
       "zleep_led_brightness": {
         "name": "LED brightness"
+      },
+      "ghostbed_topper_vibration": {
+        "name": "Vibration"
+      },
+      "ghostbed_topper_intensity": {
+        "name": "Massage intensity"
       }
     },
     "select": {
@@ -16571,6 +16589,18 @@
           "relaxation": "Neck relaxation",
           "traction": "Neck traction",
           "breath": "Neck breath"
+        }
+      },
+      "ghostbed_topper_program": {
+        "name": "Massage program",
+        "state": {
+          "sleep": "Sleep",
+          "stretch": "Stretch",
+          "wave": "Wave",
+          "shoulder_back": "Shoulder and back",
+          "thigh_lumbar": "Thigh and lumbar",
+          "legs": "Legs",
+          "meditate": "Meditate"
         }
       }
     },
@@ -22436,6 +22466,36 @@
         }
       }
     },
+    "ghostbed_topper_start": {
+      "name": "GhostBed Massage Topper: start program",
+      "description": "Turns the topper on and starts a massage program with all its settings at once. It replaces a program that is already running.",
+      "fields": {
+        "device_id": {
+          "name": "Topper",
+          "description": "One or more massage toppers to control."
+        },
+        "program": {
+          "name": "Program",
+          "description": "The massage program to run."
+        },
+        "vibration": {
+          "name": "Vibration",
+          "description": "Vibration level from 0 (off) to 3."
+        },
+        "heating": {
+          "name": "Heating",
+          "description": "Whether the topper heats while the program runs."
+        },
+        "intensity": {
+          "name": "Massage intensity",
+          "description": "Massage intensity from 1 to 3."
+        },
+        "duration": {
+          "name": "Duration",
+          "description": "How long the topper runs. The topper itself ends the program."
+        }
+      }
+    },
     "king_care": {
       "name": "King Care or BEREX mattress",
       "description": "Read or change the alarms of a King Care or BEREX mattress, or read the tossing and turning it has stored. Keep the response private.",
@@ -26062,6 +26122,18 @@
     "ai_mattress_fields": {
       "message": "Check the settings for the selected AI MATTRESS action. Use whole minutes and the fields listed in Actions and Automations."
     },
+    "ghostbed_topper_receiver": {
+      "message": "This Bluetooth device does not offer the massage topper controls. Close the app and check that you chose the right device."
+    },
+    "ghostbed_topper_off": {
+      "message": "Turn on the massage topper first."
+    },
+    "ghostbed_topper_no_program": {
+      "message": "Start a massage program first."
+    },
+    "ghostbed_topper_unconfirmed": {
+      "message": "The massage topper did not confirm the change. Check the topper before you try again."
+    },
     "king_care_receiver": {
       "message": "This Bluetooth device does not offer the King Care controls. Wake the mattress, close the app and check that you chose the right device."
     },
@@ -28968,6 +29040,24 @@
         "toggle_plan": "Toggle plan",
         "delete_plan": "Delete plan",
         "upload_curve": "Upload curve"
+      }
+    },
+    "ghostbed_topper_program": {
+      "options": {
+        "sleep": "Sleep",
+        "stretch": "Stretch",
+        "wave": "Wave",
+        "shoulder_back": "Shoulder and back",
+        "thigh_lumbar": "Thigh and lumbar",
+        "legs": "Legs",
+        "meditate": "Meditate"
+      }
+    },
+    "ghostbed_topper_duration": {
+      "options": {
+        "10": "10 minutes",
+        "20": "20 minutes",
+        "30": "30 minutes"
       }
     },
     "king_care_action": {
