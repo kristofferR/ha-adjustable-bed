@@ -1386,7 +1386,11 @@ def is_jensen_linon_name(name: str | None) -> bool:
 # variant selects; see AGENTS.md "Adding a New Bed Type".
 APP_VARIANT_CHOICES: dict[tuple[str, str], str] = {
     **{(BED_TYPE_SMARTLIFE, key): name for key, name in SMARTLIFE_APPS.items()},
-    **{(BED_TYPE_BTVIBRO, key): f"{btvibro.APPS[key].label} app (massage mattress)" for key in btvibro.MATTRESSES},
+    **{
+        (BED_TYPE_BTVIBRO, key): f"{item.label} app (massage {'bed' if item.movement else 'mattress'})"
+        for key, item in btvibro.APPS.items()
+        if key != VARIANT_AUTO
+    },
     **{(BED_TYPE_CHEERS_SMART_BED, key): label for key, label in cheers_smart_bed_app.STORAGE_APPS.items()},
     **{(BED_TYPE_LUNA, variant): f"智眠Luna ({label})" for variant, label in LUNA_CHOICES.items()},
     (BED_TYPE_LANGJUE, ALYA_VARIANT): ALYA_LABEL,
