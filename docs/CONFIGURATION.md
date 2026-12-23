@@ -315,7 +315,9 @@ toggle button if you need direct control without an estimated state. For a
 combined bed, each side has its own optional light and estimate.
 
 This option uses the existing toggle command. It does not add physical state
-feedback or change which commands a bed supports.
+feedback or change which commands a bed supports. On Linak beds set up for the
+AA Control My Bed or Tempur Relax Control app it sends separate on and off
+commands, so a wrong estimate cannot invert the light.
 
 ---
 

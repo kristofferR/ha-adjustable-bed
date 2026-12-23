@@ -121,6 +121,7 @@ def tempur_controls() -> str:
         ("All up (TD3)", build_simultaneous_command("back", True, "legs", True)),
         ("Direct STOP API (see release table)", LinakCommands.MOVE_STOP),
         ("Wake", LinakCommands.WAKE), ("Light toggle", LinakCommands.LIGHTS_TOGGLE),
+        ("Light on", LinakCommands.LIGHTS_ON), ("Light off", LinakCommands.LIGHTS_OFF),
         ("Reset defaults", LinakCommands.RESET_DEFAULTS),
         ("Massage off", LinakCommands.MASSAGE_ALL_OFF),
         ("Next massage mode", LinakCommands.MASSAGE_MODE_STEP),

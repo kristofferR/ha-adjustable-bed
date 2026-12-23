@@ -28,8 +28,10 @@ connects. A retail brand or model name does not select the app profile.
 | ✅ | [Linak Bed Control](https://play.google.com/store/apps/details?id=com.linak.linakbed.ble.memory) 6.0.9 (`264`) | `com.linak.linakbed.ble.memory` |
 | ✅ | [Bed Connect](https://play.google.com/store/apps/details?id=com.linak.bedconnect.iot) 5.2.4 (`253`) | `com.linak.bedconnect.iot` |
 | ✅ | [AA Control My Bed](https://play.google.com/store/apps/details?id=com.americanAdjustables.AmericanAdjustablesRemote) 6.1.3 (`269`) | `com.americanAdjustables.AmericanAdjustablesRemote` |
+| ✅ | AA Control My Bed 4.0.5 (`132`), [older app](#aa-control-my-bed-405) | `com.americanAdjustables.AmericanAdjustableRemote` |
 | ✅ | [iloom bed control](https://play.google.com/store/apps/details?id=com.linak.linakbed.ble.iloom) 1.0.17, [profile](#iloom-bed-control) | `com.linak.linakbed.ble.iloom` |
 | ✅ | [Tempur Relax Control](https://play.google.com/store/apps/details?id=fr.tempur.relaxcontrol) 6.1.3 (`269`), [profile](#tempur-relax-control) | `fr.tempur.relaxcontrol` |
+| ✅ | Tempur Relax Control 2.2.0 (`23`), [older app](#tempur-relax-control-220) | `fr.tempursealy.relaxcontrol` |
 | ✅ | [Carpe Diem Beds](https://play.google.com/store/apps/details?id=se.carpediembeds.controller.iot) 5.2.5 (`254`) | `se.carpediembeds.controller.iot` |
 | ✅ | [Performance Series](https://play.google.com/store/apps/details?id=com.linak.leggettandplatt) 1.0 (`124`) | `com.linak.leggettandplatt` |
 | ✅ | [AR Connect](https://play.google.com/store/apps/details?id=com.pulpsoft.arcommand) 3.2.2 (`118`), [native bed and headboard](#ar-connect) | `com.pulpsoft.arcommand` |
@@ -47,14 +49,14 @@ not inherit the other apps' capability, timing or calibration choices.
 | All up | ✅ | ✅ | ❌ |
 | Four memory recalls and stores | TD3/Advanced only | TD3/Advanced only | ✅ |
 | Position, reported speed and four status flags | Advanced only | Advanced only | ❌ |
-| Error messages | All 104 error codes | All 104 error codes | ❌ |
-| Massage | Off, modes, zones and intensity | Off, modes, zones and intensity | Toggle, wave/frequency, intensity and impulse |
-| AUX/under-bed light | On/off light entity | Toggle button | Toggle button |
+| Fault messages | All 104 fault codes | All 104 fault codes, and faults without a code | ❌ |
+| Massage | Off, modes, zones and intensity | Off, modes, zones and intensity; power buttons for the older app | Toggle, wave/frequency, intensity and impulse |
+| AUX/under-bed light | On/off light entity | Toggle button, or an on/off light you can enable | Toggle button |
 | Automatic drive configuration | ✅ | Alarm model only | ❌ |
 | BLE device rename | ✅ | ✅ | ❌ |
 | Alarms | Once, alarm model only | Once or 24-hour recurrence, alarm model only | ❌ |
 | Reset defaults (`4E 00`) | ✅, disabled by default | ✅, disabled by default | ✅ |
-| Configuration factory reset (`7F 3E 80`) | ✅, disabled by default | ❌ | ❌ |
+| Configuration factory reset | ✅ (`7F 3E 80`), disabled by default | TD3/Advanced only (`7F 18 80`), asks first, disabled by default | ❌ |
 | Wake command | ✅ | ❌ | ❌ |
 | Hold until release | [Renewable](../SERVICES.md#renewable-holds), 100 ms refresh | Renewable, 100 ms refresh | Renewable, 300 ms refresh |
 
@@ -165,10 +167,13 @@ select AA Control My Bed and Performance Series.
 ### AA Control My Bed
 
 The TD3 profile uses `37 00` for All up and `34 00` for Flat. Both group Back
-and Legs. These preset commands require a confirmed zero actuator mask.
+and Legs. These preset commands require a confirmed zero actuator mask and a
+two-motor setup. With three or four motors they send `01 00` and `00 00`, so
+Head and Feet move too.
 For `adjustable_bed.linak_move_simultaneously`, Back and Legs are available
-on Standard, TD3 and Advanced models. Head, Feet and Base require their
-respective Advanced mask bits. On a two-receiver bed, a single side uses its
+on Standard, TD3 and Advanced models. On Advanced, Head, Feet and Base require
+their respective mask bits. Standard and TD3 report no motors, so Head and Feet
+follow the number of motors you chose in setup. On a two-receiver bed, a single side uses its
 own axes. Both beds uses the primary receiver's axes and sends the same
 movement to the primary, then the secondary. Home Assistant releases movement
 with `FF 00`.
@@ -203,6 +208,39 @@ receiver when targeting Both beds. The AUX light toggle sends one write to
 each selected receiver, starting with the primary when targeting both.
 The massage controls select Back, Legs or both on the receiver addressed by
 the Home Assistant entity. Press the active selection again to turn massage off.
+
+### AA Control My Bed 4.0.5
+
+Choose **AA Control My Bed app** for this older app too, and set the number of
+motors and massage as you did in the app. It moves the same bed with the same
+commands. These controls come from it:
+
+| Control | Bytes | Where |
+|---------|-------|-------|
+| Under-bed light on / off | `92 00` / `93 00` | **Under-bed lights** light, disabled by default |
+| Massage power, both zones | `91 00` | Button, disabled by default |
+| Massage power, back | `A6 00` | Button, disabled by default |
+| Massage power, legs | `A7 00` | Button, disabled by default |
+| Factory reset | `7F 18 80` to the configuration characteristic | Button that asks first, disabled by default |
+
+- A massage power button starts massage, or stops it when it is already
+  running. The ordinary massage buttons select a zone outright. Use the power
+  buttons only if the ordinary ones do nothing on your bed.
+- Factory reset and the massage power buttons need the Reference Output
+  service, like the four favorites. The app forgets its favorites and alarm when
+  it resets the bed, so expect to save your favorites again.
+- Every model reports faults in the **Protocol error** sensor. A report whose
+  type is not 1 has no code and shows as `unspecified_fault`. A code outside the
+  list ends the fault, as in the app. The app hides
+  overload codes on a Standard bed, but the sensor shows them.
+- The app repeats movement every 300 ms and favorites every 200 ms, and sends
+  one more movement frame before `FF 00`. Home Assistant keeps its 100 ms
+  refresh and sends `FF 00` directly.
+- The app refuses movement while a fault is active. Home Assistant reports the
+  fault and leaves movement available, so you can still lower the bed.
+- On two beds the app sends favorites, massage and factory reset to the first
+  bed only. In Home Assistant each side has its own controls.
+- Its alarm runs on the phone. Use a Home Assistant automation instead.
 
 ### Unreadable actuator mask
 
@@ -337,7 +375,8 @@ Reference notifications are exactly four little-endian bytes:
 - The integration exposes an axis speed sensor with raw speed, direction,
   extension and every status flag as attributes.
 - It also exposes an aggregate position-feedback fault binary sensor and a
-  diagnostic sensor for all 104 app-defined error codes.
+  diagnostic sensor for all 104 app-defined error codes. They are numbered 1 to
+  19, 23 to 96 and 100 to 110.
 - Extension is converted to the configured angle range for the position entities;
   the read-only angle sensors are omitted because they would duplicate those same
   values.
@@ -672,6 +711,22 @@ Favorites, massage, automatic drive, reset and alarms belong to the primary.
 The secondary exposes its movement and light controls. Cleanup on both receivers
 uses the primary's alarm/TD3 flags.
 
+#### Tempur Relax Control 2.2.0
+
+Choose **Tempur Relax Control app** for this older app too, with two motors and
+no massage. It has the same back, legs, combined, favorite, light and rename
+commands. Its light uses separate on and off frames, which the **Under-bed
+lights** light entity sends once you enable it.
+
+- Without favorites, the app's **Flat position** button holds the Back and Legs
+  down frame, `34 00`. **Flat** sends `00 00` on a Standard bed, which lowers
+  every section. `adjustable_bed.linak_move_sections` sends `34 00`.
+- The app always releases with `FF 00`. On TD3 and Advanced with Alarm, Home
+  Assistant keeps the release of the current app, shown under Timing.
+- The app repeats every 300 ms. Home Assistant keeps the current app's 100 ms.
+- The app turns the light off each time its control screen opens. Home
+  Assistant never does.
+
 #### Controls
 
 | Feature | Available |
@@ -679,7 +734,7 @@ uses the primary's alarm/TD3 flags.
 | Movement | Individual and selected sections, held flat and all up |
 | Favorites | Four recalls and stores on TD3 and Advanced; none on Standard |
 | Massage | Back, legs or both, off, next mode and intensity steps |
-| Under-bed light | Toggle button |
+| Under-bed light | Toggle button, or an on/off light you can enable |
 | Automatic drive | Commanded-state switch, disabled by default |
 | Device name | Generic rename action, up to 17 UTF-16 code units |
 | Wake and reset defaults | Shared buttons; reset disabled by default |
@@ -709,6 +764,8 @@ uses the primary's alarm/TD3 flags.
 | Direct STOP API (see release table) | `FF 00` |
 | Wake | `FE 00` |
 | Light toggle | `94 00` |
+| Light on | `92 00` |
+| Light off | `93 00` |
 | Reset defaults | `4E 00` |
 | Massage off | `80 00` |
 | Next massage mode | `81 00` |
@@ -855,7 +912,7 @@ accepts matching directions. Both retain physical side targets.
 
 #### Evidence
 
-Based on Tempur Relax Control 6.1.3 (`269`). Command, sequence, parser, routing and discovery
+Based on Tempur Relax Control 6.1.3 (`269`) and 2.2.0 (`23`). Command, sequence, parser, routing and discovery
 cases are covered by the Tempur vector and runtime tests, with the full 256-byte
 mask census. Physical effects, units and firmware behavior remain unverified.
 
