@@ -35,6 +35,7 @@ from ..entity_specs import (
 )
 from ..richmat.alarms import alarm_list_settled, next_repeat_alarm_slot
 from ..richmat.transport import AppLink, select_app_link
+from ..richmat_stop import RichmatStop, ends_position
 from .protocol import ALARM_QUERY, NAME_QUERY, Alarm, parse, repeat_mask
 
 if TYPE_CHECKING:
@@ -64,7 +65,7 @@ async def _press(controller: BedController, *, control: str, save: bool = False)
     await require_controller(controller, MySideController).press(control, save=save)
 
 
-class MySideController(ProfileExecution[app.MySideProfile], BedController):
+class MySideController(ProfileExecution[app.MySideProfile], RichmatStop):
     def __init__(self, coordinator: AdjustableBedCoordinator, *, product: str) -> None:
         super().__init__(coordinator)
         if product not in app.PROFILES:
@@ -215,7 +216,9 @@ class MySideController(ProfileExecution[app.MySideProfile], BedController):
             )
             self._last_write = monotonic()
             # The app removes FIFO items before writing, without a retransmission.
+            self._frame_submitted(data)
             await settled(link.client.write_gatt_char(link.tx, data, response=response))
+            self._frame_written(data)
             self._live(link)
             note_frame_written(event)
             return True
@@ -455,6 +458,11 @@ class MySideController(ProfileExecution[app.MySideProfile], BedController):
             code = app.PRESETS[control][0] if control == "flat" else app.MASSAGE[control]
             await self._send(self._ordinary(code, link), link, event)
 
+    async def _write_stop_key(self, code: int) -> None:
+        link = self._live()
+        await self._send(self._ordinary(code, link), link, asyncio.Event())
+
+    @ends_position
     async def stop_all(self) -> None:
         if not CONTROLLER_GESTURE_RELEASE.get():
             await self._release(self._live())

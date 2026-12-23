@@ -21,6 +21,7 @@ from ..entity_specs import (
 )
 from ..lifecycle import ControllerSession
 from ..richmat.transport import AppLink, select_app_link
+from ..richmat_stop import RichmatStop, ends_position
 from .receive import Receiver, Value, decode
 
 if TYPE_CHECKING:
@@ -37,7 +38,7 @@ class Session:
     owner: AdjustableBedCoordinator
 
 
-class LunioSmartController(ProfileExecution[LunioSmartProfile], BedController):
+class LunioSmartController(ProfileExecution[LunioSmartProfile], RichmatStop):
     def __init__(self, coordinator: AdjustableBedCoordinator) -> None:
         super().__init__(coordinator)
         self.profile = PROFILE
@@ -218,7 +219,9 @@ class LunioSmartController(ProfileExecution[LunioSmartProfile], BedController):
                     link.tx.uuid, packet, response=response, characteristic=link.tx
                 )
                 async with asyncio.timeout(WRITE_TIMEOUT_S):
+                    self._frame_submitted(packet)
                     await link.client.write_gatt_char(link.tx, packet, response=response)
+                    self._frame_written(packet)
                     note_frame_written(cancel)
 
         await _settle(asyncio.create_task(write()))
@@ -264,6 +267,10 @@ class LunioSmartController(ProfileExecution[LunioSmartProfile], BedController):
         finally:
             await self._release(session)
 
+    async def _write_stop_key(self, code: int) -> None:
+        await self._send(self._live(), codec.command(code), release=True, delay=0)
+
+    @ends_position
     async def stop_all(self) -> None:
         await self._release(self._live())
 

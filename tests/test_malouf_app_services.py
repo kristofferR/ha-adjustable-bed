@@ -146,6 +146,7 @@ async def test_explicit_split_head_actions_route_main_dual_and_partner_foot(hass
         coordinator.bed_type = BED_TYPE_MALOUF_APP
         coordinator.observed_ble_device_name = "X1RM"
         coordinator.cancel_command = asyncio.Event()
+        coordinator.position_started_at = coordinator.position_side = None
         coordinator.motor_pulse_count = 7
         coordinator.entry = SimpleNamespace(data={"motor_count": 4})
         spec = TRANSPORTS["richmat_framed"]

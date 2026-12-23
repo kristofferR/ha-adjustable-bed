@@ -42,6 +42,7 @@ from ..entity_specs import (
     MotorControlSpec,
 )
 from ..lifecycle import ControllerSession
+from ..richmat_stop import RichmatStop, ends_position
 from .receive import Receiver, decode
 
 if TYPE_CHECKING:
@@ -69,7 +70,7 @@ class Link:
     product: str
 
 
-class SuperColchonesController(ProfileExecution[SuperColchonesProfile], BedController):
+class SuperColchonesController(ProfileExecution[SuperColchonesProfile], RichmatStop):
     def __init__(self, coordinator: AdjustableBedCoordinator, *, product: str | None = None) -> None:
         super().__init__(coordinator)
         self._configured_variant = coordinator.entry.data.get(CONF_PROTOCOL_VARIANT)
@@ -289,7 +290,9 @@ class SuperColchonesController(ProfileExecution[SuperColchonesProfile], BedContr
                 if before_write is not None:
                     before_write()
                 async with asyncio.timeout(5):
+                    self._frame_submitted(packet)
                     await link.client.write_gatt_char(link.write, packet, response=response)
+                    self._frame_written(packet)
                 if count:
                     note_frame_written(cancel)
                 else:
@@ -357,6 +360,12 @@ class SuperColchonesController(ProfileExecution[SuperColchonesProfile], BedContr
                     context.cleanup_stop_sent = True
                     self._cleanup_context = context
 
+    async def _write_stop_key(self, code: int) -> None:
+        link = self._live()
+        frame = self.profile.frame(code, raw=link.raw)
+        await self._send(link, frame, asyncio.Event(), count=False)
+
+    @ends_position
     async def stop_all(self) -> None:
         """A scheduler STOP cancels/drains its owner; local STOP never cancels a pair."""
         link = self._live()

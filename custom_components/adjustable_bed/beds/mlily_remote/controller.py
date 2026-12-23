@@ -33,6 +33,7 @@ from ..entity_specs import (
     MotorControlSpec,
 )
 from ..goodvibe.controller import Link, select_link
+from ..richmat_stop import ends_position
 from .receive import Receiver
 
 if TYPE_CHECKING:
@@ -221,7 +222,9 @@ class MlilyRemoteController(CasperBaseController):
         self, link: Link, packet: bytes, *, response: bool,
         cleanup: bool, cancel_event: asyncio.Event,
     ) -> None:
+        self._frame_submitted(packet)
         await link.client.write_gatt_char(link.tx, packet, response=response)
+        self._frame_written(packet)
         # Count completion here, inside any settling task, before it propagates
         # caller cancellation. The parent must not count the same frame again.
         if cleanup:
@@ -560,11 +563,15 @@ class MlilyRemoteController(CasperBaseController):
     async def sync_clock(self) -> None:
         await self.async_execute_casper_base_request(Request("time_sync"))
 
-    async def stop_all(self) -> None:
+    async def _write_stop_key(self, code: int) -> None:
         link = self._current()
         await self._write(
-            codec.function(codec.STOP, self._side(link), single=link.legacy), link, cleanup=True
+            codec.function(code, self._side(link), single=link.legacy), link, cleanup=True
         )
+
+    @ends_position
+    async def stop_all(self) -> None:
+        await self._write_stop_key(codec.STOP)
 
     move_head_stop = stop_all
     move_back_stop = stop_all

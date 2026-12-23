@@ -19,6 +19,7 @@ from ...codec import richmat as codec
 from ...command_scheduler import note_frame_skipped, note_frame_written
 from ...controller_state import StateKey, sided
 from ...profiles.richmat import HJBED, RichmatProfile
+from ...profiles.richmat_stop import StopKeys, stop_keys
 from ...state_keys import MASSAGE_TIMER_MINUTES
 from ..base import CONTROLLER_GESTURE_RELEASE, BedController, ProfileExecution, require_controller
 from ..builder import BuildContext
@@ -40,6 +41,7 @@ from ..entity_specs import (
     MotorControlSpec,
 )
 from ..richmat.labels import function_label
+from ..richmat_stop import RichmatStop, ends_position
 from .catalog import ACTIONS, MUSIC_ACTIONS, PRODUCTS, Action
 from .protocol import (
     Alarm,
@@ -148,7 +150,7 @@ AVAILABLE_ALARM_SLOTS: Final = StateKey[list[int]]("hjbed_available_alarm_slots"
 REJECTION: Final = StateKey[str | None]("hjbed_rejection")
 
 
-class HJBedController(ProfileExecution[RichmatProfile], BedController):
+class HJBedController(ProfileExecution[RichmatProfile], RichmatStop):
     """Opt-in product profile; shared UUIDs never select an HJBed layout."""
 
     def __init__(self, coordinator: AdjustableBedCoordinator, *, profile: str) -> None:
@@ -478,7 +480,9 @@ class HJBedController(ProfileExecution[RichmatProfile], BedController):
             self._last_write = monotonic()
             if on_attempt is not None:
                 on_attempt()
+            self._frame_submitted(frame)
             await session.client.write_gatt_char(session.write, frame, response=response)
+            self._frame_written(frame)
             note_frame_written(cancel)
         return True
 
@@ -773,9 +777,14 @@ class HJBedController(ProfileExecution[RichmatProfile], BedController):
     async def move_feet_stop(self) -> None:
         await self.stop_all()
 
-    async def stop_all(self) -> None:
-        if CONTROLLER_GESTURE_RELEASE.get():
-            return
+    @property
+    def stop_keys(self) -> StopKeys | None:
+        if self.product.sofa:
+            return None
+        controls = (*self.product.motor, *self.product.preset, *self.product.massage)
+        return stop_keys((ACTIONS[control].code for control in controls), sends_all_off=False)
+
+    async def _write_stop_key(self, code: int) -> None:
         session = self._current_session()
         if self.command_side != "both":
             sides = (self._side(),)
@@ -784,12 +793,17 @@ class HJBedController(ProfileExecution[RichmatProfile], BedController):
         await attempt_all(
             partial(
                 self._send,
-                function("deviceFunctionItemStop", 110, side, session.single),
+                codec.function(code, side, single=session.single),
                 session,
                 asyncio.Event(),
             )
             for side in sides
         )
+
+    @ends_position
+    async def stop_all(self) -> None:
+        if not CONTROLLER_GESTURE_RELEASE.get():
+            await self._write_stop_key(codec.STOP)
 
     async def preset_flat(self) -> None:
         await self._move("MotorReset")

@@ -19,6 +19,7 @@ from tests.test_wire_snapshot import _load_tool
 def make(route="malouf", model="pf4"):
     coordinator = MagicMock()
     coordinator.cancel_command = asyncio.Event()
+    coordinator.position_started_at = None
     coordinator.stop_epoch = 0
     coordinator.motor_count = 2
     coordinator.motor_pulse_count = 5
@@ -449,6 +450,7 @@ async def test_notification_ack_owns_new_epoch_not_completed_command(clock):
 
     async def query(operation, **_kwargs):
         c.cancel_command = asyncio.Event()
+        c.position_started_at = None
         await operation(ctrl)
 
     c.async_execute_controller_query = AsyncMock(side_effect=query)

@@ -11,6 +11,7 @@ from ...const import CONF_PRODUCT_TYPE
 from ...controller_state import StateUpdate
 from ...profiles.personal_comfort import MODELS, PROFILES, PersonalComfortProfile
 from ...profiles.richmat import Button
+from ...profiles.richmat_stop import StopKeys
 from ...state_keys import UNDER_BED_LIGHTS_ON
 from ..base import BedController, require_controller
 from ..builder import BuildContext
@@ -330,6 +331,14 @@ class PersonalComfortBase(RichmatProfileController, PersonalComfortSession):
             characteristic, packet = codec.release_axis(axis)
             await self.send(owner, characteristic, packet, cleanup=True)
 
+    @property
+    def stop_keys(self) -> StopKeys | None:
+        # The Reverie bases have a Stop of their own.
+        return super().stop_keys if self.profile.key == "malouf" else None
+
+    async def _write_stop_key(self, code: int) -> None:
+        await self.send(self.capture(), self.profile.write, self.profile.frame(code), cleanup=True)
+
     async def _send_stop(self) -> None:
         if not self.supports_stop_all:
             return
@@ -353,13 +362,16 @@ class PersonalComfortBase(RichmatProfileController, PersonalComfortSession):
         await _settled(release())
 
     async def _stop_axis(self, button: Button) -> None:
-        await self.release_axis(self.capture(), button.rsplit("_", 1)[0])
+        await self._stop_one(button.rsplit("_", 1)[0])
+
+    async def _stop_one(self, axis: str) -> None:
+        await self._end_position(lambda: self.release_axis(self.capture(), axis))
 
     async def move_head_stop(self) -> None:
-        await self.release_axis(self.capture(), "head")
+        await self._stop_one("head")
 
     async def move_legs_stop(self) -> None:
-        await self.release_axis(self.capture(), "feet")
+        await self._stop_one("feet")
 
     move_feet_stop = move_legs_stop
 

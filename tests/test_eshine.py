@@ -54,6 +54,7 @@ def service(row=GATT_MAPS[1], *, response=True, notify_uuid=None):
 def make(*services):
     coordinator = MagicMock()
     coordinator.cancel_command = asyncio.Event()
+    coordinator.position_started_at = None
     coordinator.motor_pulse_count = 3
     coordinator.motor_pulse_delay_ms = 999  # Ignored: fixed artifact interval.
     coordinator.controller_state = {}

@@ -92,8 +92,10 @@ async def test_routes_exact_startup_roles_and_all_public_commands(clock, route, 
         assert frames(c) == expected
         assert all(call.kwargs["response"] is response for call in c.client.write_gatt_char.call_args_list)
         c.client.write_gatt_char.reset_mock()
+    # The app has no Stop. The last recall may still run, so Head up ends it.
     await ctrl.stop_all()
-    assert frames(c) == []
+    expected = [codec.function(code, single=raw).hex() for code in (0x24, 0x6E)]
+    assert frames(c) == expected
 
 
 async def test_write_without_response_only_is_not_a_route(clock):

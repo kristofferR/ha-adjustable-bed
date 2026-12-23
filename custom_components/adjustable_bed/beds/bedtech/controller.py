@@ -3,11 +3,13 @@
 from __future__ import annotations
 
 import asyncio
+from dataclasses import replace
 from typing import TYPE_CHECKING
 
 from ...codec import richmat as codec
 from ...const import BEDTECH_WRITE_CHAR_UUID, CONF_PROTOCOL_VARIANT, SIDE_LEFT, SIDE_RIGHT
 from ...profiles.richmat import BEDTECH, BEDTECH_APP_PROFILES, Button
+from ...profiles.richmat_stop import StopKeys
 from ...state_keys import MASSAGE_TIMER_MINUTES
 from ..builder import BuildContext
 from ..entity_specs import MotorControlSpec
@@ -51,6 +53,13 @@ class BedTechController(RichmatProfileController):
     def auto_stops_on_idle(self) -> bool:
         # The app ends the refresh, with no release frame. Hardware is unverified.
         return self.profile.stop is None
+
+    @property
+    def stop_keys(self) -> StopKeys | None:
+        keys = super().stop_keys
+        if keys is None or not self.app_model:
+            return None  # ``5E``, which already ends a position on a real bed (#194).
+        return replace(keys, tap=codec.COMPAT_STOP) if self.model == "bt6500" else keys
 
     def _build_command(self, command_byte: int) -> bytes:
         if not self.supports_single_address_pairing:

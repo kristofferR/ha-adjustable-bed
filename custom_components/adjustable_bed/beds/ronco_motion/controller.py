@@ -34,6 +34,7 @@ from ...profiles.ronco_motion import (
 from ..base import BedController, ProfileExecution
 from ..builder import BuildContext
 from ..entity_specs import ControllerButtonSpec, ControllerStateSensorSpec, MotorControlSpec
+from ..richmat_stop import RichmatStop, ends_position
 from .protocol import parse_notification
 from .state import ALARM
 
@@ -57,7 +58,7 @@ async def motor(controller: BedController, key: str, up: bool) -> None:
     await cast(RoncoMotionController, controller).move(key, up)
 
 
-class RoncoMotionController(ProfileExecution[RoncoMotionProfile], BedController):
+class RoncoMotionController(ProfileExecution[RoncoMotionProfile], RichmatStop):
     def __init__(self, coordinator: AdjustableBedCoordinator, profile: RoncoMotionProfile) -> None:
         super().__init__(coordinator)
         self.profile = profile
@@ -75,7 +76,7 @@ class RoncoMotionController(ProfileExecution[RoncoMotionProfile], BedController)
 
     @property
     def supports_stop_all(self) -> bool:
-        return True  # Cancels refresh through HA's scheduler; sends no packet.
+        return True  # Cancels refresh through HA's scheduler, and ends a running position.
 
     @property
     def supports_preset_zero_g(self) -> bool:
@@ -228,6 +229,7 @@ class RoncoMotionController(ProfileExecution[RoncoMotionProfile], BedController)
         self._record_command_trace(
             link.write.uuid, data, response=response, characteristic=link.write
         )
+        self._frame_submitted(data)
         task = asyncio.create_task(
             link.client.write_gatt_char(link.write, data, response=response), eager_start=True
         )
@@ -238,6 +240,7 @@ class RoncoMotionController(ProfileExecution[RoncoMotionProfile], BedController)
             except asyncio.CancelledError:
                 cancelled = True
         task.result()
+        self._frame_written(data)
         if event is None:
             note_write_not_counted()
         else:
@@ -355,8 +358,14 @@ class RoncoMotionController(ProfileExecution[RoncoMotionProfile], BedController)
             repeat_delay_ms=self.profile.refresh_ms,
         )
 
+    async def _write_stop_key(self, code: int) -> None:
+        link = self._resolve_link()
+        async with self._ble_lock:
+            await self._settle_write(link, codec.command(code), asyncio.Event())
+
+    @ends_position
     async def stop_all(self) -> None:
-        return None
+        """The app only stops refreshing, so nothing else is sent."""
 
     async def move_head_up(self) -> None:
         await self.move("head", True)
