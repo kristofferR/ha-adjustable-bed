@@ -708,6 +708,7 @@ class Enso2Controller(BedController):
                             hold=ControllerHoldSpec(key) if held else None,
                             requires_confirmation=control.is_save or control.label == "Reset",
                             enforce_confirmation=control.label == "Reset",
+                            locks=control.label == "Child lock",
                             enabled=control.label != "Reset",
                             invalidates_position=held or moves,
                             scheduler_resource="*",
@@ -723,6 +724,7 @@ class Enso2Controller(BedController):
                         control.alternate_label,
                         partial(_press, key=key, alternate=True),
                         requires_confirmation=control.alternate_label.startswith("Save "),
+                        locks=control.alternate_label == "Child lock",
                         scheduler_resource="*",
                         key_code=control.alternate,
                     )

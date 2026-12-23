@@ -37,7 +37,7 @@ from ...state_keys import (
 )
 from ..base import LIGHT_REPORT_WAIT_SECONDS, BedController, require_controller
 from ..cancellation import cancellable
-from ..catalog_buttons import MUSIC_KEYS, catalog_button, unique_buttons
+from ..catalog_buttons import MUSIC_KEYS, catalog_button, child_lock_button, unique_buttons
 from ..entity_specs import (
     ControllerButtonSpec,
     ControllerHoldSpec,
@@ -560,6 +560,10 @@ class SmartBaseController(AtlasLiftController):
     def supports_child_lock(self) -> bool:
         return self._has("child_lock")
 
+    @property
+    def replaced_standard_button_keys(self) -> frozenset[str]:
+        return super().replaced_standard_button_keys | {"child_lock_toggle"}
+
     async def child_lock_toggle(self) -> None:
         if not self.supports_child_lock:
             raise NotImplementedError("Child lock is unavailable on this panel")
@@ -755,6 +759,8 @@ class SmartBaseController(AtlasLiftController):
                     key_code=None if action.removeprefix("save_") in _PRESETS else binding.framed,
                 ):
                     specs.append(spec)
+        if self.supports_child_lock:
+            specs.append(child_lock_button())
         if self._alarm_admitted:
             specs.append(
                 ControllerButtonSpec(

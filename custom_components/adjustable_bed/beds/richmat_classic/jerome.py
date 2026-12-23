@@ -388,6 +388,8 @@ class JeromeController(RichmatClassicController):
                 raise invalid("jerome_hold")
         if action.name == "Factory reset" and not confirm:
             raise invalid("confirmation_required", action="reset the bed")
+        if action.name == "Lock" and not confirm:
+            raise invalid("confirmation_required", action="lock or unlock the bed")
         if keep and not (
             action.keep or button.hold_affected and not button.view_id.endswith("Long")
         ):
@@ -729,6 +731,7 @@ class JeromeController(RichmatClassicController):
             spec = catalog_button(
                 f"jerome_{key}", action.name, partial(_press, key=key), hold=hold,
                 key_code=self._button(action.node).code(long=action.long_press),
+                requires_confirmation=action.long_press,
             )
             if spec is not None and action.long_press:
                 spec = replace(spec, requires_confirmation=spec.card.section != "memory", hold=None)

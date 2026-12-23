@@ -586,6 +586,12 @@ def test_a_demo_cannot_run_a_factory_reset(coordinator):
         assert accepts("H2RN", anti_pinch, version)  # this remote has the setting
 
 
+def test_a_demo_cannot_lock_the_bed(coordinator):
+    step = DemoStep("deviceFunctionItemControlBoxLock", False, 0, 0)
+    with pytest.raises(ValueError, match="cannot lock"):
+        controller(coordinator, "A5RN").validate_request(Request("demo", steps=(step,)))
+
+
 def test_no_product_sends_a_known_reset_from_another_action(coordinator):
     """No button or alarm shares a reset's code, and a demo refuses every action that does."""
     for product, row in PRODUCTS.items():

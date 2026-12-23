@@ -1146,8 +1146,11 @@ async def test_handset_massage_and_lock_keys_use_the_shared_buttons(code, keys, 
         spec.key: spec for spec in BUTTON_DESCRIPTIONS
         if _should_add_button(spec, controller, controller.auto_enable_massage)
     }
+    # The lock asks first, so the controller supplies that shared button.
+    assert "child_lock_toggle" not in controls
+    supplied = {spec.key: spec for spec in controller.controller_button_specs}
     for key in keys:
-        press = controls[key].press_fn
+        press = (controls.get(key) or supplied[key]).press_fn
         assert press is not None
         await press(controller)
     assert frames(c.client) == [frame for byte in sent for frame in (byte, "6e")]

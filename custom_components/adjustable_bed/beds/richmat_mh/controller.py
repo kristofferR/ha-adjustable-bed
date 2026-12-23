@@ -1080,6 +1080,9 @@ class RichmatMhController(ProfileExecution[RichmatProfile], BedController, YogaP
                     icon="mdi:lock-outline",
                     translation_key="richmat_mh_toggle_smart_set_lock",
                     cancel_movement=False,
+                    requires_confirmation=True,
+                    enforce_confirmation=True,
+                    combine_confirmed=True,
                 )
             )
         if self._detection_page():

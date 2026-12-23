@@ -1887,7 +1887,7 @@ The selected panel defines which motors, recall and save controls, massage
 and bed-light buttons appear. The original A8RM panel has two motors, Flat,
 Zero gravity and a light toggle. Layouts with remote modes offer a numbered
 mode selection on framed transports. Child lock, synchronization and reset
-are offered where the panel binds them. Reset requires confirmation.
+are offered where the panel binds them. Child lock and reset require confirmation.
 The bed speaker's keys are buttons too:
 CWRM's volume, track and music-off keys (`B7`–`B9`) and the previous, next,
 volume, music massage, play/pause and Bluetooth music keys (`D2`–`D8`) of
@@ -2001,7 +2001,8 @@ panel's separate save command.
 
 Every other layout shows the keys its app panel draws: numbered motors and
 grouped moves, presets and their saves, massage keys and timers, the light,
-child lock, reset and the bed speaker's keys. These include
+child lock, reset and the bed speaker's keys. Child lock and reset require
+confirmation. The speaker's keys include
 CWRM's volume, track and music-off keys (`B7`–`B9`) and the previous, next,
 volume, music massage, play/pause and Bluetooth music keys (`D2`–`D8`) of
 F4RM, FGRM, FMRM, FNRM and G7RM, as each panel draws them (the music lock key's
@@ -3882,7 +3883,7 @@ Answer the Richmat question with the app your phone uses, for example **Revive C
 | Presets, memories, massage, motor-page buttons | Standard presets and memory slots, buttons named for what their command does (below) | Tap: one frame, STOP 120 ms later |
 | LED page | Colour (RGB light when the motor page has the light toggle, else the colour action), light timeout 0–300 s (0 = always on) | `6e0c ff R s 6e0d G B s`, `6e 0b HH LL` |
 | Button-light page | Colour as above, timeout (Blvd Home: 0–15 min); **Button light off** only in Revive Control and Best Mattress, the apps with an emitting OFF button | as above, OFF `75` |
-| Smart set lock | **Toggle smart set lock** button, **Smart set lock** state | `6e 01 M 84` once |
+| Smart set lock | **Toggle smart set lock** button (asks first), **Smart set lock** state | `6e 01 M 84` once |
 | Snore intervention | Select: off, anti-snore, zero gravity (the model's list) | `6e 13 M code` |
 | Detection | Start/stop buttons (diagnostic, disabled by default), **Component check** sensor with per-device results | `6e88c210c8`, `6e88c220d8` |
 | VER1 angles | Back/foot/pillow angle numbers in the model's range | `6e 88 (30\|bits<<2) angle`, 100 ms after release |
@@ -4730,9 +4731,11 @@ visibility, current mode and short or long gesture decide what it sends. Local
 mode, head/foot, memory-arm and Hold/Release selectors appear where the layout
 has them.
 
-The key the app draws as Factory Reset is **Factory reset**. It starts disabled
-and is only sent after a confirmation: the card asks, and an automation uses
-[`press_confirmed`](../SERVICES.md#press_confirmed).
+The key the app draws as Factory Reset is **Factory reset**, and the key that
+locks the control box is **Lock**. Both start disabled and are only sent after a
+confirmation: the card asks, and an automation uses
+[`press_confirmed`](../SERVICES.md#press_confirmed). K2RM has no lock key of its
+own. A long press of its Flat locks, so that button, **Save Flat**, asks as well.
 
 On a Nordic UART (RAW) bed, eight layouts send a legacy operand that the app
 names differently from the current one for some keys: A3RM, BERM, MMRM, ONRM,
@@ -7086,6 +7089,7 @@ toggles, the massage toggle, massage off, **Child lock** and the
 **Synchronized movement** switch on E3RM and DXRM. The app sends the AORM and
 E9RM lock and the DXRM sync keys only on a long press. Home Assistant sends
 them the same way and ends them as the app does when the key is let go.
+**Child lock** asks first.
 
 On P1, layouts with Left and Right tabs offer **Control side**. Layouts
 with three numbered tabs offer **Control mode**. The command and its release

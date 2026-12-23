@@ -201,7 +201,7 @@ is separate from recall; a long-code field alone never enables a held command.
 | Light timeout | `6e0b HH LL SUM8`; `HH LL=ffff` for always on | LED page 0–300 seconds; button-light page 0–15 minutes |
 | Start diagnostics | `6e88c210c8` | Diagnostic capability reply |
 | Stop diagnostics | `6e88c220d8` | Diagnostic capability reply |
-| Smart set lock toggle | `6e010084f3`, no release | Model's legacy smart-set-lock control |
+| Smart set lock toggle, after a confirmation | `6e010084f3`, no release | Model's legacy smart-set-lock control |
 | Aroma timing | `6e 1b/1c/1d value 00 SUM8`, 150 ms between writes | Model and aroma reply |
 
 Massage buttons, timers, heat, resets and additional app-labelled actions use

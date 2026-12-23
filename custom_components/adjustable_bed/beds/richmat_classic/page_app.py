@@ -262,7 +262,7 @@ class PageAppController(InnovaControlController):
         if self._long_only(control):
             key += "_long"
             press = partial(_press_long, layout=self.layout, node=control.node)
-        if code in SAVES or code == LOCK or name == "Program":
+        if code in SAVES or name == "Program":
             guarded: list[ControllerButtonSpec | None] = [
                 catalog_button(
                     key,
@@ -293,11 +293,12 @@ class PageAppController(InnovaControlController):
                 key,
                 name,
                 press,
-                kind=_kind(control, name),
+                kind=Kind.EXTRA if code == LOCK else _kind(control, name),
                 enabled=control.node < VOICE_NODE,
                 hold=ControllerHoldSpec(key, release_button_key=RELEASE_KEY)
                 if held and self._keeps(control, self._selection)
                 else None,
+                combine_sides=code != LOCK,
             )
         ]
         if control.hold_affected:
@@ -335,11 +336,8 @@ class PageAppController(InnovaControlController):
                 catalog_button(
                     f"{key}_long",
                     drawn_name("", 0, long) or name,
-                    _refuse,
+                    partial(_press_long, layout=self.layout, node=control.node),
                     kind=Kind.EXTRA,
-                    confirmed_press_fn=partial(_press_long, layout=self.layout, node=control.node),
-                    requires_confirmation=True,
-                    enforce_confirmation=True,
                     combine_sides=False,
                 )
             )
