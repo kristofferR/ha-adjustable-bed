@@ -4,8 +4,9 @@ from __future__ import annotations
 
 import asyncio
 import json
-from contextlib import AsyncExitStack, ExitStack, asynccontextmanager
+from contextlib import AsyncExitStack, ExitStack, asynccontextmanager, nullcontext
 from datetime import datetime
+from functools import partial
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock, patch
@@ -106,32 +107,75 @@ def test_frozen_writes():
 
 
 def test_alya_frozen_p1_writes():
-    wire = codec.WireFormat.ALYA
     quick = [
-        *(codec.motion(2, axis, up=up, wire=wire) for axis in range(2) for up in (True, False)),
-        codec.motion(2, wire=wire),
+        *(codec.motion(2, axis, up=up) for axis in range(2) for up in (True, False)),
+        codec.motion(2),
         *(codec.preset(mode) for mode in app.PRESETS.values()),
-        *(codec.preset(mode, save=save) for mode in app.ALYA.memory_modes for save in (False, True)),
+        *(codec.preset(mode, save=save) for mode in app.MEMORY_MODES for save in (False, True)),
         codec.light(True),
         codec.light(False),
     ]
     assert quick == [ALYA_WIRE[f"tx-{i:02}"] for i in range(1, 21)]
     for vector in ALYA_VECTORS[20:]:
         args = vector["inputs"]
-        assert codec.bed_frame(
-            Op(args["opcode"]), args["count"], bytes(args["payload"]), wire=wire
-        ) == ALYA_WIRE[vector["id"]]
-    assert codec.motion(3, 1, up=True, wire=wire) == bytes.fromhex("558b01000103838583")
-    assert codec.motion(3, wire=wire) == bytes.fromhex("558901000103838383")
-    assert codec.clock(datetime(2026, 1, 2, 7, 8, 9), wire=wire) == bytes.fromhex(
-        "551c000000300404070809"
-    )
-    assert codec.alarm(4, (0, 6), 6, 30, wire=wire) == bytes.fromhex(
-        "556c00000031080001020441061e00"
-    )
+        frame = codec.frame(Op(args["opcode"]), args["count"], bytes(args["payload"]))
+        assert frame == ALYA_WIRE[vector["id"]]
 
 
-def make_client(count=2, *, alarm=ALARM, writer_props=("write", "write-without-response"), alya=False):
+@pytest.mark.parametrize("variant", ["auto", app.ALYA_VARIANT, app.REST_ASSIST_VARIANT])
+async def test_the_three_apps_send_the_same_frames(hass, variant):
+    """Their apps share one frame writer, so a bed gets the same bytes from each."""
+    client = make_client(5)
+    coordinator, controller = await make_controller(
+        hass, client, protocol_variant=variant, product_type="5515",
+        motor_pulse_count=1, motor_pulse_delay_ms=500,
+    )
+    sent = {}
+    with virtual_clock():
+        await controller.start_notify()
+        setup = writes(client)
+        for name, call in {
+            "head_up": controller.move_back_up,
+            "foot_down": controller.move_legs_down,
+            "stop": controller.stop_all,
+            "flat": controller.preset_flat,
+            "memory_1": partial(controller.preset_memory, 1),
+            "save_memory_2": partial(controller.program_memory, 2),
+            "light_on": controller.lights_on,
+            "head_massage": partial(controller.set_massage_intensity, "head", 2),
+            "massage_timer": partial(controller.set_massage_timer, 20),
+            "massage_start": controller._start_massage,
+            "massage_refresh": controller._read_massage,
+        }.items():
+            await asyncio.sleep(0.5)  # Rest Assist refuses a second quick tap sooner.
+            client.write_gatt_char.reset_mock()
+            await call()
+            sent[name] = [frame.hex() for frame, _response in writes(client)]
+    await coordinator.async_shutdown()
+
+    assert setup == [
+        (bytes.fromhex(frame), True)
+        for frame in ("558d00008108000200007efa1cf7", "550000008200", "550000008300", "550000001808")
+    ]
+    stop = "558f010001058383838383"
+    assert sent == {
+        "head_up": ["5591010001058583838383", stop],
+        "foot_down": ["5574010001058368838383", stop],
+        "stop": [stop],
+        "flat": ["55800000020180"],
+        "memory_1": ["55050000020105"],
+        "save_memory_2": ["55060000040106"],
+        "light_on": ["55010000100101"],
+        "head_massage": ["5503000020020102"],
+        "massage_timer": ["5502000022020002"],
+        "massage_start": [
+            "5502000020020101", "5503000020020201", "5501000021020001", "5501000022020001",
+        ],
+        "massage_refresh": ["55010000280101", "55020000280102", "550000002a00", "550000002900"],
+    }
+
+
+def make_client(count=2, *, alarm=ALARM, writer_props=("write", "write-without-response")):
     # Synthetic IDs deliberately differ from the service and from each other.
     writer = SimpleNamespace(
         uuid="00000001-0000-0000-0000-000000000000",
@@ -155,9 +199,6 @@ def make_client(count=2, *, alarm=ALARM, writer_props=("write", "write-without-r
         WIRE["P1-W03"]: bytes.fromhex(VECTORS["notifications"][2]["bytes"]),
         WIRE["P1-W16"]: alarm,
     }
-    if alya:
-        replies = dict(zip((ALYA_WIRE[f"tx-{i:02}"] for i in (21, 22, 23, 24, 35)),
-                           replies.values(), strict=True))
     client.replies = replies
 
     async def write(char, frame, *, response):
@@ -196,11 +237,11 @@ async def make_controller(hass, client, *, address=ADDRESS, **config):
     return coordinator, controller
 
 
-HEAD_UP = "5591050001018583838383"
-HEAD_DOWN = "5574050001016883838383"
-LIFT_UP = "5591050001018383838583"
-HEAD_AND_LIFT_UP = "5593050001018583838583"
-RELEASE = "558f050001018383838383"
+HEAD_UP = "5591010001058583838383"
+HEAD_DOWN = "5574010001056883838383"
+LIFT_UP = "5591010001058383838583"
+HEAD_AND_LIFT_UP = "5593010001058583838583"
+RELEASE = "558f010001058383838383"
 
 
 @asynccontextmanager
@@ -300,7 +341,7 @@ async def test_a_press_on_a_missing_motor_leaves_the_others_moving(hass):
         assert refused.value.translation_key == "langjue_motor_slot_unavailable"
         await head
     assert frames == [
-        *((at, "5508020001018583") for at in (0, 0.5, 1, 1.5)), (2, "5506020001018383"),
+        *((at, "5508010001028583") for at in (0, 0.5, 1, 1.5)), (2, "5506010001028383"),
     ]
 
 
@@ -404,7 +445,7 @@ async def test_session_sequence_and_corrected_notifications(hass):
 
 @pytest.mark.parametrize("alya", [False, True])
 async def test_unmapped_replies_are_connection_scoped_diagnostics(hass, alya):
-    client = make_client(alya=alya)
+    client = make_client()
     version_write = ALYA_WIRE["tx-22"] if alya else WIRE["P1-W02"]
     date_write = ALYA_WIRE["tx-23"] if alya else bytes.fromhex("550000008300")
     # Synthetic payloads exercise byte preservation, with no assumed format.
@@ -478,7 +519,7 @@ async def test_direction_and_stop_require_the_right_live_count(hass, count, conf
     else:
         await ctrl.preset_anti_snore()
         await ctrl.stop_all()
-        expected_stop = WIRE["P1-W08"] if count == 2 else bytes.fromhex("558903000101838383")
+        expected_stop = WIRE["P1-W08"] if count == 2 else bytes.fromhex("558901000103838383")
         assert writes(client) == [(bytes.fromhex("55040000020104"), False), (expected_stop, False)]
 
 
@@ -486,7 +527,7 @@ async def test_direction_and_stop_require_the_right_live_count(hass, count, conf
 @pytest.mark.parametrize("replace_link", [False, True])
 @pytest.mark.parametrize("operation", ["hold", "flat"])
 async def test_cancelled_write_settles_before_stop(hass, alya, replace_link, operation):
-    client = make_client(alya=alya)
+    client = make_client()
     coord, ctrl = await make_controller(
         hass, client, product_type=app.HEAD_FOOT,
         protocol_variant=app.ALYA_VARIANT if alya else "auto",
@@ -529,7 +570,7 @@ async def test_cancelled_write_settles_before_stop(hass, alya, replace_link, ope
 
 
 async def test_alya_startup_hold_memory_and_light(hass):
-    client = make_client(alya=True)
+    client = make_client()
     coord, ctrl = await make_controller(
         hass, client, protocol_variant=app.ALYA_VARIANT, product_type=app.HEAD_FOOT,
         has_light=True,
@@ -552,7 +593,7 @@ async def test_alya_startup_hold_memory_and_light(hass):
     ("count", "missing", "written"), [(0, None, 1), (2, 21, 1), (2, 22, 2), (2, 23, 3)]
 )
 async def test_alya_requires_usable_count_and_completed_startup(hass, count, missing, written):
-    client = make_client(count, alya=True)
+    client = make_client(count)
     if missing is not None:
         client.replies.pop(ALYA_WIRE[f"tx-{missing:02}"])
     _, ctrl = await make_controller(
@@ -569,7 +610,7 @@ async def test_alya_requires_usable_count_and_completed_startup(hass, count, mis
 
 
 async def test_alya_massage_and_alarm_use_app_sequences(hass):
-    client = make_client(alya=True)
+    client = make_client()
     coord, ctrl = await make_controller(
         hass, client, protocol_variant=app.ALYA_VARIANT, product_type=app.PRESETS_ONLY,
         has_massage=True,
@@ -582,8 +623,8 @@ async def test_alya_massage_and_alarm_use_app_sequences(hass):
         await ctrl._read_massage()
         await ctrl._set_alarm_enabled(False)
     assert writes(client) == [
-        *((ALYA_WIRE[f"tx-{i:02}"], True) for i in (31, 32, 33, 34, 29, 30, 28, 27, 26, 25, 35)),
-        (bytes.fromhex("550c00000031080000010300080000"), True),
+        *((ALYA_WIRE[f"tx-{i:02}"], True) for i in (31, 32, 34, 33, 29, 30, 28, 27, 26, 25, 35)),
+        (bytes.fromhex("550c000031080000010300080000"), True),
         (ALYA_WIRE["tx-35"], True),
     ]
     sender, emit = client.start_notify.await_args.args
@@ -594,7 +635,7 @@ async def test_alya_massage_and_alarm_use_app_sequences(hass):
 
 
 async def test_alya_programming_corrects_clock_before_writing_alarm(hass):
-    client = make_client(alya=True)
+    client = make_client()
     _, ctrl = await make_controller(
         hass, client, protocol_variant=app.ALYA_VARIANT, product_type=app.PRESETS_ONLY,
     )
@@ -606,8 +647,8 @@ async def test_alya_programming_corrects_clock_before_writing_alarm(hass):
         await ctrl.check_alarm(alarm)
         await ctrl.configure_alarm(alarm)
     assert writes(client) == [
-        (codec.clock(now, wire=app.ALYA.wire), True),
-        (codec.alarm(app.ALARM_ACTIONS["flat"], (), 8, 0, wire=app.ALYA.wire), True),
+        (codec.clock(now), True),
+        (codec.alarm(app.ALARM_ACTIONS["flat"], (), 8, 0), True),
         (ALYA_WIRE["tx-35"], True),
     ]
 
@@ -685,7 +726,9 @@ async def test_alarm_action_disables_using_live_alarm_record(hass):
                 },
                 blocking=True,
             )
-            assert writes(client) == [(WIRE["P1-W19"], True), (WIRE["P1-W16"], True)]
+            # The clock goes first, as in the apps.
+            assert writes(client)[0][0][4] == Op.CLOCK
+            assert writes(client)[1:] == [(WIRE["P1-W19"], True), (WIRE["P1-W16"], True)]
     finally:
         await coord.async_shutdown()
 
@@ -801,7 +844,7 @@ async def test_alya_is_explicit_and_saves_its_own_profile(hass):
     ]
     await flow.async_step_profile_questions({CONF_PRODUCT_TYPE: app.HEAD_FOOT})
     assert flow._manual_data[CONF_PROTOCOL_VARIANT] == app.ALYA_VARIANT
-    client = make_client(alya=True)
+    client = make_client()
     with patch.object(flow, "_verification_possible", return_value=True), setup_probe(client):
         progress = await flow.async_step_finish_settings({})
         result = await finish_probe(flow, progress)
@@ -1085,6 +1128,29 @@ async def test_scheduler_lease_expires_while_waiting_for_gatt(hass):
         client.write_gatt_char.assert_not_awaited()
     finally:
         await coord.async_shutdown()
+
+
+@pytest.mark.parametrize("variant", ["auto", app.REST_ASSIST_VARIANT])
+async def test_a_reply_without_the_first_byte_is_ignored(hass, variant):
+    """A stray report must not set the motor count that sizes Stop."""
+    client = make_client()
+    client.replies[WIRE["P1-W01"]] = bytes.fromhex("aa000000810103")
+    _, ctrl = await make_controller(
+        hass, client, protocol_variant=variant, product_type=app.HEAD_FOOT
+    )
+    refused = pytest.raises(ServiceValidationError) if variant != "auto" else nullcontext()
+    with virtual_clock(), refused:
+        await ctrl.start_notify()
+    assert ctrl._link is None or ctrl._link.motor_count == 0
+
+
+@pytest.mark.parametrize("variant", ["auto", app.ALYA_VARIANT, app.REST_ASSIST_VARIANT])
+def test_an_alarm_record_keeps_its_extra_bytes(variant):
+    record = bytes.fromhex("0001020441072d00aa")
+    rest_assist = app.selected_profile(variant) is app.REST_ASSIST
+    assert codec.alarm_enabled(record, False, rest_assist=rest_assist) == bytes.fromhex(
+        "5525000031080000020441072d00aa"
+    )
 
 
 async def test_alarm_disable_uses_latest_record_at_gatt_admission(hass):
@@ -1535,7 +1601,7 @@ async def test_alarm_refresh_shows_the_stored_record(hass, alya):
     from custom_components.adjustable_bed.state_keys import ALARM_WAKE_ACTION, ALARM_WEEKDAYS
 
     # The app's clock page reads the record and shows its time, days and action.
-    client = make_client(alya=alya)
+    client = make_client()
     config = {"protocol_variant": app.ALYA_VARIANT, "product_type": app.PRESETS_ONLY} if alya else {}
     coord, ctrl = await make_controller(hass, client, **config)
     with virtual_clock():
@@ -1556,7 +1622,7 @@ async def test_alarm_refresh_shows_the_stored_record(hass, alya):
 async def test_an_empty_alarm_record_shows_no_alarm_time(hass, alya):
     from custom_components.adjustable_bed.beds.langjue import ALARM_TIME
 
-    client = make_client(alarm=bytes.fromhex("5500000032080000000000000000"), alya=alya)
+    client = make_client(alarm=bytes.fromhex("5500000032080000000000000000"))
     config = {"protocol_variant": app.ALYA_VARIANT, "product_type": app.PRESETS_ONLY} if alya else {}
     coord, ctrl = await make_controller(hass, client, **config)
     with virtual_clock():
