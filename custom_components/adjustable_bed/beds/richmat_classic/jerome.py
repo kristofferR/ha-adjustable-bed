@@ -386,6 +386,8 @@ class JeromeController(RichmatClassicController):
                 raise invalid("jerome_confirm")
             if keep:
                 raise invalid("jerome_hold")
+        if action.name == "Factory reset" and not confirm:
+            raise invalid("confirmation_required", action="reset the bed")
         if keep and not (
             action.keep or button.hold_affected and not button.view_id.endswith("Long")
         ):

@@ -42,6 +42,7 @@ _FIELDS: dict[vol.Marker, object] = {
     vol.Required("action"): vol.In(("press", "remote_long", "query", "app_mode")),
     # A control's name, as its button shows it; each model resolves its own.
     vol.Optional("control"): cv.string,
+    vol.Optional("confirmed", default=False): cv.boolean,
     vol.Optional("query"): vol.In(tuple(QUERIES)),
     # The app's local pickers, applied by later commands; "app_mode" sends nothing itself.
     vol.Optional("transmit_mode"): vol.In(("mode_0", "mode_1", "mode_2")),
@@ -85,6 +86,7 @@ async def handle_control(call: ServiceCall) -> None:
         raise invalid("field_required", field="a setting to read, or a control to run")
     await async_import_modules(call.hass, "beds.richmat_mh.app_controller")
     from .app_controller import RichmatMHAppController
+    from .controller import FACTORY_RESET_CODE
 
     if action == "app_mode":
         await async_import_modules(call.hass, "beds.richmat_mh.thomas")
@@ -132,6 +134,8 @@ async def handle_control(call: ServiceCall) -> None:
             assert control is not None
             code = controller.control_named(control)
             controller.validate_control(code, remote_long=action == "remote_long")
+            if code == FACTORY_RESET_CODE and not call.data["confirmed"]:
+                raise invalid("confirmation_required", action="reset the bed")
 
     async def execute(controller: RichmatMHAppController) -> None:
         if action == "query":

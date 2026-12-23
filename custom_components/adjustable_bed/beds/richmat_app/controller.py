@@ -120,9 +120,6 @@ _HEAT: Final = {
     "deviceFunctionItemHeatingMiddleGear": "medium",
     "deviceFunctionItemHeatingHighGear": "high",
 }
-_RESETS: Final = frozenset(
-    {"deviceFunctionItemRelieveZeroGravitySetting", "deviceFunctionItemRelieveSnoreSetting"}
-)
 _NONE: Final = "deviceFunctionItemNone"
 _LOCK: Final = "deviceFunctionItemControlBoxLock"
 _LOCK_DETAIL: Final = next(detail for detail, action in ACTIONS.items() if action["enum"] == _LOCK)
@@ -913,17 +910,15 @@ class RichmatAppController(ProfileExecution[RichmatProfile], BedController):
                     name = preset_name(meaning)
             else:
                 name, clear = richmat_app_name(enum, label)
-            # The app's "relieve setting" actions reset a stored position: they ask first.
-            # So does the lock, which toggles without saying which way.
-            reset = enum in _RESETS or enum == _LOCK
+            # The lock toggles without saying which way, so it asks first.
+            lock = enum == _LOCK
             spec = catalog_button(
                 "richmat_app_" + detail,
                 name,
                 partial(_press, detail=detail),
                 meaning=meaning,
-                requires_confirmation=reset,
-                enforce_confirmation=enum == _LOCK,
-                enabled=clear and not reset,
+                enforce_confirmation=lock,
+                enabled=clear and not lock,
             )
             rows.append(spec if clear or spec is None else own_label(spec))
             if spec is not None and self._saves(detail):

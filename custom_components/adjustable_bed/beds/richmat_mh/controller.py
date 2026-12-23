@@ -1060,8 +1060,6 @@ class RichmatMhController(ProfileExecution[RichmatProfile], BedController, YogaP
                 _tap_action(tap.code),
                 kind=_TAP_KINDS.get(tap.translation_key),
                 icon="mdi:content-save" if tap.translation_key == "richmat_mh_save" else "mdi:gesture-tap",
-                # A factory reset forgets every saved position.
-                requires_confirmation=tap.code == FACTORY_RESET_CODE,
                 # The speaker's keys start disabled, as they did under the app's labels.
                 enabled=tap.clear and tap.code not in MUSIC_KEYS,
             )

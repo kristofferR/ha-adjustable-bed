@@ -162,6 +162,8 @@ def actions(layout: str, raw: bool = False) -> dict[str, Action]:
             app_keys = button.app_resource_keys or button.resource_keys
             released = replace(button, resource_keys=app_keys, app_resource_keys=None)
             key = slug(label(released, long=save, raw=raw))
+            if key == "factory_reset":
+                key = "reset"
             previous = result.get(key)
             # Prefer the explicitly exposed dedicated save, which needs no long wait.
             if previous is None or saving and not save:

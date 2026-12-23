@@ -387,7 +387,7 @@ class ThomasController(RichmatMhController):
                     translation_key="factory_reset", icon="mdi:restart-alert",
                     confirmed_press_fn=_confirmed_reset, requires_confirmation=True,
                     enforce_confirmation=True, combine_sides=False,
-                    scheduler_resource="configuration",
+                    scheduler_resource="configuration", entity_registry_enabled_default=False,
                 ),
             )
         if self._lock_code is not None:

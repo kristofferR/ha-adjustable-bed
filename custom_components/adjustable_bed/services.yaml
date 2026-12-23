@@ -4038,6 +4038,10 @@ richmat_mh_control:
     control:
       selector:
         text:
+    confirmed:
+      default: false
+      selector:
+        boolean:
     query:
       selector:
         select:

@@ -30,6 +30,9 @@ _NAMES: Final[dict[str, str]] = {
     "Send Stop Detection": "Stop detection",
     "Forward": "Sofa forward",
     "Backward": "Sofa backward",
+    # The apps draw "Factory Reset" on both controls.
+    "Relieve Zero Gravity Setting": "Factory reset",
+    "Relieve Snore Setting": "Factory reset",
 }
 
 # Misspellings and literal translations in the shared vocabulary.
@@ -223,6 +226,9 @@ _RESOURCE_NAMES: Final[dict[str, str]] = {
     "com_msg_ubl_on_off_old": "Underbed light on/off",
 }
 
+# The apps draw "Factory Reset" on all of these: EQRM's is the snore one, GXRM's the motor one.
+_RESET_RESOURCES: Final = frozenset({"com_reset", "k_reset", "k_snore_reset", "k_motor_reset"})
+
 # The music keys drive the bed's own speaker: named as ``MH_CODES`` names their
 # command codes. Only for buttons keyed by node; Jerome keys its buttons by
 # name, so renaming them would change their unique IDs.
@@ -249,6 +255,8 @@ def resource_label(name: str) -> str:
         return "Button " + name.removeprefix("Control ")
     if (named := _RESOURCE_NAMES.get(name)) is not None:
         return named
+    if name.replace(" ", "_") in _RESET_RESOURCES:
+        return "Factory reset"
     words = name.replace("_", " ").split()
     save = any(w in ("set", "save") for w in words)
     out: list[str] = []
@@ -588,7 +596,6 @@ def preset_name(label: str, *, slot: int | None = None) -> str:
 # The Richmat app names its actions by enum. These read as the MH family's names
 # for the same controls; every other enum reads well as ``function_label`` gives it.
 _APP_NAMES: Final[dict[str, str]] = {
-    "RelieveZeroGravitySetting": "Factory reset",
     "MassageModeChange": "Massage mode",
     "MassageModeAllOff": "Massage off",
     "MassageModeAllOn": "Massage on",
