@@ -23,6 +23,8 @@ LEVEL: Final = _uuid("2006")
 SMART_MODE_V1: Final = _uuid("2005")
 RESET_V1: Final = _uuid("2003")
 REMOVE_DEVICES_V1: Final = _uuid("2007")
+# Says who is in bed and how they lie, so captures and logs hide it.
+PRIVATE: Final = frozenset({STATE})
 
 INVENTORY_REQUEST: Final = b"\x08"
 _INVENTORY: Final = 0x25
