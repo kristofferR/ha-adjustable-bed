@@ -543,7 +543,12 @@ class Ergomotion4Controller(AppController):
                     if kind == "p2"
                     else codec.custom_massage(value)
                 )
-                await self.write_command(frame, cancel_event=asyncio.Event() if cleanup else None)
+                if cleanup:
+                    await self._settle_release(
+                        self.write_command(frame, cancel_event=asyncio.Event())
+                    )
+                else:
+                    await self.write_command(frame)
 
     async def _queries(self, offsets: tuple[int, ...], *, cleanup: bool = False) -> None:
         session = self._session_cancel

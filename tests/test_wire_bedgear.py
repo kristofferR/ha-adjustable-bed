@@ -98,14 +98,7 @@ def test_alarm_bytes_and_status_at_both_instants(snapshot: dict, instant: int) -
         app = case["info"]["bed_type"]
         run = timeline(case, snapshot["chars"], instant)
         command = "alarm:enabled_0645" if app in {"bedgear", "l2motion"} else "set_alarm:1"
-        # Alarm builder reports give 6+4 for Bedgear/L2/Mood/VivaSleep,
-        # versus 4+6 in the ErgoBed and Lift Bed alarm vectors.
-        alarm = (
-            b"$#011806450000015R\r"
-            if app in {"ergobed", "adjustable_lift_bed"}
-            else b"$#064500011800015R\r"
-        )
-        assert _writes(run, command) == [b"$z", alarm]
+        assert _writes(run, command) == [b"$z", b"$#064500011800015R\r"]
         marker, scheduled = _operations(run, command)
         assert scheduled.at_ms - marker.at_ms == 57
         fields, values = _feedback(run, command)
@@ -175,8 +168,8 @@ def test_startup_clock_uses_the_instant_and_product_gate(
         ("bedgear:flags:DE0", "alarm:0000_0", b"$#000000001700006R\r"),
         ("bedgear:flags:DE0", "alarm:0830_2", b"$#083000021900001R\r"),
         ("moodbase:alarm", "alarm:0730_0", b"$#073000001700002R\r"),
-        ("ergobed", "alarm:2345_2", b"$#021923450000010R\r"),
-        ("adjustable_lift_bed:mood_alarm", "alarm:2359_2", b"$#021923590000007R\r"),
+        ("ergobed", "alarm:2345_2", b"$#234500021900010R\r"),
+        ("adjustable_lift_bed:mood_alarm", "alarm:2359_2", b"$#235900021900007R\r"),
         ("l2motion:flags:DE0", "alarm:0630_1", b"$#063000011800013R\r"),
         ("vivasleep", "alarm:2359_2", b"$#235900021900007R\r"),
     ],

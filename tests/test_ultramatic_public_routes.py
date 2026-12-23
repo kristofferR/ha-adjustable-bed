@@ -155,7 +155,7 @@ async def test_native_parent_both_alarm_dispatches_one_combined_plan(
                 else {}
             ),
         )
-    frame = bytes.fromhex("070502022109000000" if operation == "set" else "07057f010630000000")
+    frame = bytes.fromhex("070582022109000000" if operation == "set" else "07057f010630000000")
     assert writes(client) == (
         [frame] * 2 + [app.QUERY_ALARM] * 3
     )
@@ -224,7 +224,7 @@ async def test_idle_registered_set_connects_actual_owner(
             await alarm(hass, operation, **fields)
         assert coord.is_connected and isinstance(coord.controller, UltramaticController)
         tail = (
-            [bytes.fromhex("0705020221090000") + bytes([2 if native else 0])] * 2
+            [bytes.fromhex("0705820221090000") + bytes([2 if native else 0])] * 2
             + [app.QUERY_ALARM] * 3
             if operation == "set"
             else [app.QUERY_ALARM] * 2
@@ -327,7 +327,7 @@ async def test_concurrent_parent_both_alarm_owns_only_its_sibling_generation_adv
         )
     for client, selector in ((left_client, 0), (right_client, 2)):
         frame = (
-            bytes.fromhex("0705020221090000")
+            bytes.fromhex("0705820221090000")
             if operation == "set"
             else bytes.fromhex("07057f0106300000")
         ) + bytes([selector])
@@ -486,7 +486,7 @@ async def test_sequential_finite_both_connects_operates_and_releases_one_receive
                 app.control("STOP")
             ]
         else:
-            frame = bytes.fromhex("0705020221090000") + bytes([selector])
+            frame = bytes.fromhex("0705820221090000") + bytes([selector])
             assert writes(client) == (
                 [frame] * 2 + [app.QUERY_ALARM] * 3
             )

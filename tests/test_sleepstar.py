@@ -115,8 +115,8 @@ def test_frozen_clean_room_vectors(actual: bytes, expected: str) -> None:
 def test_time_calibration_frames() -> None:
     """Both CB37 and tunneled Star date/time frames use local wall-clock fields."""
     local = datetime(2026, 7, 16, 13, 45, 30, tzinfo=timezone(timedelta(hours=2)))
-    assert build_cb37_time(local).hex().upper() == "AA00000301081A07100D2D1E0402"
-    assert build_wrapped_star_time(local).hex().upper() == "AA000009020B5A14071A07100D2D1E04A5"
+    assert build_cb37_time(local).hex().upper() == "AA00000301081A0710040D2D1E02"
+    assert build_wrapped_star_time(local).hex().upper() == "AA000009020B5A14074A0710040D2D1EA5"
 
 
 def _reference_crc16_modbus(data: bytes) -> int:

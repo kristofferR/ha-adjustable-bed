@@ -18,7 +18,7 @@ SETTINGS_INTERVAL_MS: Final = 50
 COLOR_COMMANDS: Final = (315, 316, 317)
 TIMER_COMMAND: Final = 319
 TIMER_MAX_SECONDS: Final = 540
-ALARM_HEADERS: Final = ("0017", "0118", "0219")
+ALARM_CODES: Final = ("0017", "0118", "0219")
 LAYOUT_EXAMPLES: Final = (
     "01",
     "11",
@@ -80,7 +80,7 @@ def timer_frame(seconds: float) -> bytes:
 
 
 def alarm_frame(hour: int, minute: int, strength: int) -> bytes:
-    return motomotion.decimal_fields(ALARM_HEADERS[strength], f"{hour:02d}{minute:02d}00")
+    return motomotion.decimal_fields(f"{hour:02d}{minute:02d}00", ALARM_CODES[strength])
 
 
 class ErgoBedProfile(HhcLetterLayout):

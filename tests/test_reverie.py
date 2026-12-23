@@ -21,6 +21,7 @@ from custom_components.adjustable_bed.beds.reverie.controller import (
     ReverieController,
 )
 from custom_components.adjustable_bed.beds.reverie.nightstand import ReverieNightstandController
+from custom_components.adjustable_bed.beds.reverie.wave import WAVE_PATTERN
 from custom_components.adjustable_bed.command_scheduler import CommandKind, HoldLease
 from custom_components.adjustable_bed.const import (
     BED_TYPE_REVERIE,
@@ -508,17 +509,18 @@ class TestReverieMassage:
         mock_coordinator_connected,
         mock_bleak_client: MagicMock,
     ):
-        """Test massage wave mode step."""
+        """The step stays within the app's four wave patterns."""
         coordinator = AdjustableBedCoordinator(hass, mock_reverie_config_entry)
         await coordinator.async_connect()
+        mock_bleak_client.write_gatt_char.reset_mock()
 
-        await coordinator.controller.massage_mode_step()
+        for _press in range(5):
+            await coordinator.controller.massage_mode_step()
 
-        # Wave level should increment from 0 to 1
-        expected = coordinator.controller._build_command(ReverieCommands.massage_wave(1))
-        mock_bleak_client.write_gatt_char.assert_called_with(
-            REVERIE_CHAR_UUID, expected, response=True
-        )
+        assert [call.args[1].hex() for call in mock_bleak_client.write_gatt_char.call_args_list] == [
+            "554114", "554217", "554316", "554411", "554114",
+        ]
+        assert coordinator.controller_state[WAVE_PATTERN] == "1"
 
     def test_wave_builder_matches_only_the_accepted_zero_to_one_vector(self):
         assert ReverieCommands.massage_wave(1) == "41"

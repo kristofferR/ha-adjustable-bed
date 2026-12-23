@@ -63,7 +63,7 @@ def test_cb37_only_and_held_key_boundaries() -> None:
     with pytest.raises(ValueError, match="startup"):
         write(HEAD_UP)
     # The local July 16, 13:45:30 +02 clock pair in the independent tests.
-    for frame in _startup("aa00000301081a07100d2d1e0402", "aa000009020b5a14071a07100d2d1e04a5"):
+    for frame in _startup("aa00000301081a0710040d2d1e02", "aa000009020b5a14074a0710040d2d1ea5"):
         write(frame)
     assert notify.call_count == 2
     for bad in ("5a0103103001a5", "aa00000902065a0103103001a5", "aa00000903075a0103103001a5"):
@@ -148,13 +148,14 @@ def test_tunneled_controls_and_loss(instant: int) -> None:
                 local.year - 2000,
                 local.month,
                 local.day,
+                local.isoweekday(),
                 local.hour,
                 local.minute,
                 local.second,
-                local.isoweekday(),
             )
         ).hex()
-        wrapped = f"aa000009020b5a1407{fields}a5"
+        # The Star clock's year has 2000 taken off twice: 4A for 2026.
+        wrapped = f"aa000009020b5a14074a{fields[2:]}a5"
         if name in subscriptions:
             raw = f"aa0000030108{fields}{('00', '05')[instant]}"
             assert writes[name] == [

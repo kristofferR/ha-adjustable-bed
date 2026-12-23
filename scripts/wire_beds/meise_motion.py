@@ -89,10 +89,10 @@ class _MeiseMotion(Receiver):
         elif self.variant == "sleep" and data in (HISTORY_NEW, HISTORY_ALL, HISTORY_ACK):
             self.history(data, now_ms, notify, idle_ms=1000, repeat_ms=107)
         elif self.variant == "sleep" and len(data) == 5 and data[:2] == b"\x04\x0b":
-            enabled, position, level = data[2:]
+            enabled, level, position = data[2:]
             if data[2:] == bytes(3) or (enabled == 1 and position in (1, 2) and level in (1, 3, 6)):
                 self.snore_angle = level
-            elif enabled == 2 and position == 1 and level in (1, 2):
+            elif enabled == 2 and level == 1 and position in (1, 2):
                 self.press(data, now_ms, 307)
             else:
                 raise ValueError("Invalid meise.motion anti-snore settings")

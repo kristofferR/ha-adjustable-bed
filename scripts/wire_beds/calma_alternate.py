@@ -160,7 +160,7 @@ class Alternate(Calma):
         if self.receiver == "cb37":
             if not data.startswith(bytes.fromhex("aa0000030108")) or len(data) != 14:
                 return False
-            year, month, weekday, day, hour, minute, second = data[6:13]
+            year, month, day, weekday, hour, minute, second = data[6:13]
             year += 2000
         else:
             star = (
@@ -178,7 +178,7 @@ class Alternate(Calma):
                 data = data[2:-1]
             if len(data) != 8 or data[0] != 7:
                 return False
-            year, month, weekday, day, hour, minute, second = data[1:]
+            year, month, day, weekday, hour, minute, second = data[1:]
             # The app and the builder each subtract 2000 before low-byte coercion.
             year = 2000 + ((year + 2000) & 255)
         return datetime(year, month, day, hour, minute, second).isoweekday() == weekday
@@ -186,7 +186,7 @@ class Alternate(Calma):
     def _set_cb37(self, data: bytes) -> None:
         if len(data) != 14 or data[6] or data[12:] != b"\0\0":
             raise ValueError("invalid CB37 alarm slot or padding")
-        wake, repeat, enabled, hour, minute = data[7:12]
+        repeat, wake, enabled, hour, minute = data[7:12]
         if (
             enabled > 1
             or hour >= 24

@@ -48,7 +48,7 @@ from ..entity_specs import (
     ControllerStateSensorSpec,
     MotorControlSpec,
 )
-from ..richmat.fans import FanRemote, fan_remote
+from ..richmat.key_names import KeyNames, key_names
 from ..richmat.labels import remote_music_name, resource_label
 from . import rise
 from .caller import RETAIN, Selection, effective_status, nordic_label, transition
@@ -174,8 +174,8 @@ class RichmatClassicController(BedController):
         self._lamp_seconds: int | None = None
 
     @property
-    def fan_remote(self) -> FanRemote | None:
-        return fan_remote(self.layout)
+    def key_names(self) -> KeyNames | None:
+        return key_names(self.layout, drawn=True)
 
     @property
     def control_characteristic_uuid(self) -> str:
@@ -782,15 +782,16 @@ class RichmatClassicController(BedController):
             label = self._control_label(button)
             press = partial(_press, node=button.node, raw=legacy is not None)
             control = classify(label)
+            code, long_code = button.code(), button.code(long=True)
             if not button.excluded_short:
                 result.append(catalog_button(
-                key, label, press,
+                key, label, press, key_code=code,
                 hold=ControllerHoldSpec(key, release_button_key="richmat_classic_release") if button.status == 1 or button.mem_special and not self._selection.armed else None,
                 ))
             if button.hold_affected and not button.view_id.endswith("Long"):
                 held_key = key + "_hold"
                 result.append(catalog_button(
-                    held_key, f"{label} (hold)", press,
+                    held_key, f"{label} (hold)", press, key_code=code,
                     kind=control.kind if control is not None else None,
                     hold=ControllerHoldSpec(held_key, release_button_key="richmat_classic_release"),
                 ))
@@ -798,15 +799,15 @@ class RichmatClassicController(BedController):
                 long = partial(press, long=True)
                 if button.excluded_short or button.short is None and button.short_old is None:
                     # The long press is this button's only action.
-                    result.append(catalog_button(key + "_long", label, long))
+                    result.append(catalog_button(key + "_long", label, long, key_code=long_code))
                 elif control is not None and control.kind in (Kind.PRESET, Kind.MEMORY):
                     # A preset's long press saves the position there.
                     # K2RM's Flat locks the control box instead.
                     locks = button.resource_keys.get("press_long") == "@string/k_lock"
-                    result.append(catalog_button(key + "_long", "Save " + label, long, kind=Kind.SAVE, requires_confirmation=locks, locks=locks))
+                    result.append(catalog_button(key + "_long", "Save " + label, long, kind=Kind.SAVE, requires_confirmation=locks, locks=locks, key_code=long_code))
                 elif button.long != button.short:
                     # Another long operand's effect is unnamed: there to enable.
-                    result.append(catalog_button(key + "_long", self._long_press_label(button, label), long, enabled=False))
+                    result.append(catalog_button(key + "_long", self._long_press_label(button, label), long, enabled=False, key_code=long_code))
         result.append(RELEASE_BUTTON)
         return unique_buttons(result)
 

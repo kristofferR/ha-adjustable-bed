@@ -167,12 +167,11 @@ def once_mask(now: datetime, hour: int, minute: int) -> int:
 
 
 def day_mask(request: AlarmRequest) -> int:
+    """Sunday is bit zero and bit 7 repeats; a one-time alarm is the next day's bit alone."""
     if not request.weekdays:
         return once_mask(request.reference_time, request.hour, request.minute)
-    if len(request.weekdays) == 7:
-        return 0xFF
-    return sum(1 << ((day + 1) % 7) for day in request.weekdays)
+    return 0x80 | sum(1 << ((day + 1) % 7) for day in request.weekdays)
 
 
-def alarm(mode: int, days: int, hour: int, minute: int, enabled: bool) -> bytes:
-    return codec.alarm((mode, days, hour, minute, 0, int(enabled), 0))
+def alarm(days: int, mode: int, hour: int, minute: int, enabled: bool) -> bytes:
+    return codec.alarm((days, mode, hour, minute, 0, int(enabled), 0))

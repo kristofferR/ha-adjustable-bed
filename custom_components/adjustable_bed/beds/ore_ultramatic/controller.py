@@ -213,6 +213,11 @@ class OreDualRouteController(OreComfortBedController):
         deadline = loop.time() + (
             duration_ms / 1000 if duration_ms is not None else count * interval / 1000
         )
+        recall = link.route == "P2" and any(
+            word == value for name, value in self._p2_presets.items() if name != "flat"
+        )
+        # A position key held longer may save over the position.
+        limit = loop.time() + app.RECALL_LIMIT_MS / 1000 if recall else None
         context = current_command_context()
         try:
             while not self._coordinator.cancel_command.is_set():
@@ -221,6 +226,8 @@ class OreDualRouteController(OreComfortBedController):
                     if context and context.hold_deadline is not None
                     else deadline
                 )
+                if limit is not None:
+                    effective = min(effective, limit)
                 if loop.time() >= effective:
                     break
                 await self._write_link(link, frame)

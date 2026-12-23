@@ -6,6 +6,7 @@ repository from its accepted APK Protocol Audit report; no generator is checked 
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass, replace
 from functools import lru_cache
 from pathlib import Path
@@ -16,7 +17,7 @@ from ...profiles import axisdrive, dreamlab, richmat_page_apps, svenson, tss_rem
 from ...profiles.richmat_early import APPS as EARLY_APPS
 from ...profiles.richmat_page_apps import APPS as PAGE_APPS
 from ...profiles.richmat_resource_apps import APPS as RESOURCE_APPS
-from ..richmat.labels import REUSED_CODES
+from ..richmat.labels import REUSED_CODES, key_code
 
 DATA_DIR: Final = Path(__file__).with_name("data")
 
@@ -99,6 +100,17 @@ class Control:
         if value:
             return value.removeprefix("@string/").replace("_", " ")
         return self.view_id or f"Control {self.node}"
+
+
+    def code(self, *, long: bool = False) -> int | None:
+        """The code of the key's tap or long press, whichever operand the connection sends."""
+
+        def operand(value: str | None) -> int | None:
+            return int(value, 16) if value and re.fullmatch(r"[0-9A-F]{2}", value) else None
+
+        if long:
+            return operand(self.long)
+        return key_code(operand(self.short or self.short_old), operand(self.short_old))
 
 
 @dataclass(frozen=True, slots=True)

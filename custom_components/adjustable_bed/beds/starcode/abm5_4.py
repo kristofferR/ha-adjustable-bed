@@ -690,13 +690,16 @@ class StarcodeAbm5_4Controller(ProfileExecution[OkinNFrameProfile | None], Runni
                         client=client,
                     )
 
-            if release == "massage" and owned():
+            async def pause_and_stop() -> None:
                 await asyncio.sleep(0.1)
-                await attempt_all((stop, query))
+                await stop()
+
+            if release == "massage" and owned():
+                await attempt_all((lambda: self._settle_release(pause_and_stop()), query))
             elif release == "stop" or (
                 release == "preset" and self.ui_selector in ("BOX25", "BOX25_STAR")
             ):
-                await stop()
+                await self._settle_release(stop())
 
             if self._active_release is not None and self._active_release[2] == operation:
                 self._active_release = None

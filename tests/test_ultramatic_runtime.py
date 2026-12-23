@@ -348,7 +348,7 @@ async def test_alarm_service_correct_byte_order_and_mutable_buffer_schedule(runt
             },
             blocking=True,
         )
-    assert writes(client) == [bytes.fromhex("070502022109000000")] * 2 + [app.QUERY_ALARM] * 3
+    assert writes(client) == [bytes.fromhex("070582022109000000")] * 2 + [app.QUERY_ALARM] * 3
     assert coord.controller_state[SIDES["AB"].alarm] is None
     assert all(call.kwargs["response"] is False for call in client.write_gatt_char.await_args_list)
 
@@ -597,7 +597,7 @@ async def test_two_address_pair_preserves_physical_selectors_and_rejects_sequent
         assert not writes(left_client)
         assert (
             writes(right_client)
-            == [bytes.fromhex("07057f032359000102")] * 2 + [app.QUERY_ALARM] * 3
+            == [bytes.fromhex("0705ff032359000102")] * 2 + [app.QUERY_ALARM] * 3
         )
     finally:
         await right.async_shutdown()

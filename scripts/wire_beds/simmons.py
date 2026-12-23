@@ -10,6 +10,7 @@ does not decode motor position or receive acknowledgments for controls.
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from datetime import datetime
 from typing import Literal
 
 from scripts.wire_beds import Notify, Recipe, Route
@@ -161,16 +162,18 @@ class _Receiver:
         if self.okin:
             if len(data) != 10 or sum(data) % 256 != 255:
                 raise ValueError("invalid SIMMONS OKIN clock")
-            fields = data[3:9]
+            # The low byte of the year since 1900, and months from zero.
+            _, month, day, hour, minute, second = data[3:9]
+            month += 1
         else:
-            if len(data) != 9 or not 1 <= data[8] <= 7:
+            if len(data) != 9:
                 raise ValueError("invalid SIMMONS SmartBed clock")
-            fields = data[2:8]
-        # The app sends only the low byte of year since 1900.
-        _, month, day, hour, minute, second = fields
-        if month > 11 or not 1 <= day <= 31 or hour > 23 or minute > 59 or second > 59:
+            year, month, day, weekday, hour, minute, second = data[2:]
+            if datetime(2000 + year, month, day).isoweekday() != weekday:
+                raise ValueError("invalid SIMMONS SmartBed weekday")
+        if not 1 <= month <= 12 or not 1 <= day <= 31 or hour > 23 or minute > 59 or second > 59:
             raise ValueError("invalid SIMMONS clock fields")
-        self.clock = fields
+        self.clock = data
 
     def _store_alarms(self, records: list[_Alarm]) -> None:
         if self.clock is None:

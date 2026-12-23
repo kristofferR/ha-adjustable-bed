@@ -141,7 +141,7 @@ def test_frozen_sleeptime_vectors(vector):
         )
         assert (
             app.alarm(
-                inputs["mode"], days, inputs["hour"], inputs["minute"], bool(inputs["enabled"])
+                days, inputs["mode"], inputs["hour"], inputs["minute"], bool(inputs["enabled"])
             )
             == expected
         )
@@ -661,16 +661,16 @@ async def test_alarm_writes_keep_their_payload_and_use_the_disabled_editor_field
         wake_action="reading",
         hour=23,
         minute=59,
-        weekdays=tuple(range(7)),
+        weekdays=(0, 1, 2, 3, 4),
         reference_time=datetime(2026, 11, 28, 9),
     )
     with virtual_clock():
         await controller.configure_alarm(request)
-        enabled = bytes.fromhex("07 05 02 ff 17 3b 00 01 00")
+        enabled = bytes.fromhex("07 05 be 02 17 3b 00 01 00")
         assert _writes(client) == [enabled, enabled, *([app.ALARM_QUERY] * 3)]
         client.write_gatt_char.reset_mock()
         await controller.configure_alarm(replace(request, enabled=False))
-        disabled = bytes.fromhex("07 05 08 04 06 1e 00 00 00")
+        disabled = bytes.fromhex("07 05 04 08 06 1e 00 00 00")
         assert _writes(client) == [app.ALARM_QUERY, disabled, disabled, *([app.ALARM_QUERY] * 3)]
 
 
