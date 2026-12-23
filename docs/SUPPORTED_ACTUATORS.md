@@ -76,8 +76,7 @@ Devices & services > Adjustable Bed** and choose **Reconfigure**.
 | Dream Sense | [Dream Sense Bed](beds/richmat.md#dream-sense-bed) |
 | Duroflex | [Duroflex Wave](beds/jiecang.md#duroflex-wave), [Neuma By Duroflex](beds/neuma.md) |
 | EasyCtrl | [CheersSleep / EasyCtrl](beds/cheerssleep.md#easyctrl) |
-| Eko'7 | [Eko'7](beds/btvibro.md#adjustable-base-apps) |
-| Eko’7 | [7Connect](beds/ativita.md#7connect) |
+| Eko’7 | [7Connect](beds/ativita.md#7connect), [Eko'7](beds/btvibro.md#adjustable-base-apps) |
 | Elda BTH / MEGAMAT | [Okin](beds/okin-nframe.md) |
 | Emma | [Emma Motion](beds/emma-motion.md) |
 | Emons | [Emons Motion Bed](beds/emons.md) |

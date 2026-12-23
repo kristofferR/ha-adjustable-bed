@@ -160,6 +160,8 @@ The [frozen lines](../../tests/btvibro_vectors.py) and the
 
 ## Profiles
 
+<a id="therapy-btvibro"></a>
+
 ### Adjustable base apps
 
 **App:** Therapy, Relaxtek, Maca Desejo and Ciclo do Sono BTvibro, and Eko'7
