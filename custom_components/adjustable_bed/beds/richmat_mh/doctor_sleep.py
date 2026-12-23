@@ -50,6 +50,8 @@ _SHORTCUTS: Final = {
     0x25: "Back down",
     0x26: "Feet up",
     0x27: "Feet down",
+    0x29: "Back and feet up",
+    0x2A: "Back and feet down",
     0x3F: "Pillow up",
     0x40: "Pillow down",
     0x41: "Lumbar up",
@@ -69,7 +71,7 @@ _SHORTCUTS: Final = {
     0x4E: "Increase foot massage",
     0x5E: "Massage off",
 }
-_ARROWS: Final = frozenset((0x24, 0x25, 0x26, 0x27, 0x3F, 0x40, 0x41, 0x42, 0x71, 0x72))
+_ARROWS: Final = frozenset((0x24, 0x25, 0x26, 0x27, 0x29, 0x2A, 0x3F, 0x40, 0x41, 0x42, 0x71, 0x72))
 
 
 _SLOTS: Final = {slot: StateKey[bool | None](f"doctor_sleep_alarm_{slot}") for slot in range(1, 8)}
@@ -136,6 +138,7 @@ class DoctorSleepController(SelectedSurfaceController):
     button_prefix = app.APP
     waist_mattress = True
     subscribe_all_matches = True
+    weekly_models = app.WEEKLY
     _alarm_positions = {
         **_ALARM_POSITIONS,
         "head_up": "head_up",
@@ -196,7 +199,7 @@ class DoctorSleepController(SelectedSurfaceController):
         return bool(
             self.model
             and self.route == "L"
-            and self.model.model_id.removesuffix("_plain") in app.WEEKLY
+            and self.model.model_id.removesuffix("_plain") in self.weekly_models
         )
 
     def _reset_mode(self) -> None:
@@ -241,10 +244,13 @@ class DoctorSleepController(SelectedSurfaceController):
         await super()._run_session_setup()
         self._ready_generation = generation
 
+    def _calendar_clock(self) -> tuple[bytes, bytes]:
+        return calendar_clock(dt_util.now())
+
     async def _finish_setup(self) -> None:
         if self._calendar_page():
             await self._write_query(codec.record_20_len(5, 1, 0, (0,)))
-            for frame in calendar_clock(dt_util.now()):
+            for frame in self._calendar_clock():
                 await asyncio.sleep(0.2)
                 await self._write_query(frame)
         elif self._clock_pending and self._alarm_page():
@@ -284,7 +290,7 @@ class DoctorSleepController(SelectedSurfaceController):
             raise failed("bed_changed")
 
     @property
-    def persisted_app_state_key(self) -> None:
+    def persisted_app_state_key(self) -> str | None:
         return None
 
     def _legacy_command_mode_table(self, model_id: str) -> Mapping[str, int]:
@@ -451,7 +457,7 @@ class DoctorSleepController(SelectedSurfaceController):
             "shortcut",
             _SHORTCUTS[source],
             self._speech[source],
-            120 if source in _ARROWS else 0,
+            self.voice_refresh_ms if source in _ARROWS else 0,
         )
 
     async def hold_control(self, control: str, duration_ms: int) -> None:
@@ -470,6 +476,10 @@ class DoctorSleepController(SelectedSurfaceController):
     async def write_massage_intensity(self, zone: str, value: int) -> None:
         await self._intensity_write(zone, value, 0)
 
+    def _intensity_frame(self, zone: str, level: int) -> bytes:
+        levels = {**self._intensity, zone: level}
+        return wire.massage_intensity_frame(levels["head"], levels["foot"])
+
     async def _intensity_write(self, zone: str, value: int | None, delta: int) -> None:
         if (
             not any(row[0] == zone for row in self._intensities())
@@ -484,8 +494,7 @@ class DoctorSleepController(SelectedSurfaceController):
             selected = value if value is not None else min(7, max(0, self._intensity[zone] + delta))
 
             def packet() -> bytes:
-                levels = {**self._intensity, zone: selected}
-                return wire.massage_intensity_frame(levels["head"], levels["foot"])
+                return self._intensity_frame(zone, selected)
 
             with self.sent_state(
                 INTENSITY_KEYS[zone](selected),
@@ -584,9 +593,10 @@ class DoctorSleepController(SelectedSurfaceController):
 
     @property
     def controller_switch_specs(self) -> tuple[ControllerSwitchSpec, ...]:
+        specs = super().controller_switch_specs
         if not self._calendar_page():
-            return ()
-        return tuple(
+            return specs
+        return specs + tuple(
             ControllerSwitchSpec(
                 key,
                 key,
@@ -760,4 +770,4 @@ class DoctorSleepController(SelectedSurfaceController):
         if not self._calendar_page():
             return await super().sync_clock()
         with self._operation():
-            await self._write_sequence(calendar_clock(dt_util.now()), 0.2)
+            await self._write_sequence(self._calendar_clock(), 0.2)

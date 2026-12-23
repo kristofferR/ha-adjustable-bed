@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Any, Final
 
@@ -88,10 +89,10 @@ _ALLOWED = {
 
 @dataclass(frozen=True, slots=True, repr=False)
 class _PrivateSettings:
-    values: setup.Options
+    values: Mapping[str, Any]
 
 
-class _MattressSchema(vol.Schema):
+class PrivateSettingsSchema(vol.Schema):
     """Keep settings off the call_service event, including on admin rejection."""
 
     def __call__(self, data: dict[str, Any], **kwargs: Any) -> dict[str, Any]:
@@ -192,7 +193,7 @@ def register_services(hass: HomeAssistant) -> None:
         DOMAIN,
         "heka_mattress",
         handle,
-        schema=_MattressSchema(
+        schema=PrivateSettingsSchema(
             {
                 vol.Required(CONF_DEVICE_ID): DEVICE_IDS,
                 vol.Required("operation"): vol.In(ACTIONS),

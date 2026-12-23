@@ -26,6 +26,7 @@ from homeassistant.components import bluetooth
 from homeassistant.components.bluetooth import (
     BluetoothServiceInfoBleak,
 )
+from homeassistant.components.repairs import repairs_flow_manager
 from homeassistant.config_entries import (
     SOURCE_IGNORE,
     ConfigEntry,
@@ -41,6 +42,7 @@ from homeassistant.core import HomeAssistant, callback
 from homeassistant.data_entry_flow import FlowResultType, section
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import entity_registry as er
+from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers.field_visibility import (
     ConditionOperator,
     ConditionValue,
@@ -316,6 +318,7 @@ from .const import (
     BED_TYPE_OKIN_UUID,
     BED_TYPE_ORMATEK_SMARTBED,
     BED_TYPE_ORTHO_TITAN_10,
+    BED_TYPE_PMT,
     BED_TYPE_POSH_LAVISH,
     BED_TYPE_POWER_BOB_PLUS,
     BED_TYPE_POWER_BOB_ULTRA,
@@ -500,8 +503,10 @@ from .const import (
     PAIRLINK_ROLE_PERIPHERAL,
     PRODUCT_TYPES,
     PV20_BED_TYPES,
+    RICHMAT_LEGACY_BED_TYPES,
     RICHMAT_MH_APPS,
     RICHMAT_MH_BED_TYPES,
+    RICHMAT_REMOTE_APPS,
     RICHMAT_VARIANT_NORDIC,
     RICHMAT_VARIANT_WILINKE,
     RUNTIME_BOND_KEYS,
@@ -551,6 +556,7 @@ from .detection import (
     is_mac_like_name,
     resolve_bed_type_choice,
 )
+from .discovery_hints import started_by_foreign_service_data
 from .discovery_log import async_get_discovery_log
 from .discovery_settings import (
     async_is_discovery_disabled,
@@ -563,17 +569,21 @@ from .errors import (
 )
 from .fitting_apps import connected_service_uuids, fitting_app_choices
 from .import_executor import async_import_modules
+from .paired_devices import receiver_names
+from .paired_registry import async_swap_sides
 from .pairing import (
     KEY_SINGLE_ADDRESS_ORIGIN_ENTITY_UNIQUE_IDS,
     SPLIT_RETAINED_KEYS,
     aeroflex_pair_supported,
     build_pair_entry_data,
     build_single_address_pair_entry_data,
+    can_swap_sides,
     effective_child_data,
     get_child,
     inheritable_child_fields,
     is_paired,
     iter_children,
+    name_after_swap,
     pair_layouts_match,
     pair_member_addresses,
     rebuild_pair_entry_data,
@@ -623,6 +633,7 @@ from .profiles.keeson_qualified import RECEIVERS as QUALIFIED_KEESON_RECEIVERS
 from .profiles.luna import Route as LunaRoute
 from .profiles.okin_nframe import hilding_anders_confirms_address
 from .profiles.richmat import GARVEE_VARIANT
+from .profiles.richmat_remote_apps import needs_hardware_pairing
 from .profiles.smart_base import VERIFIED_APPS as VERIFIED_A8RM_APPS
 from .runtime_data import loaded_runtime
 from .setup_operation import (
@@ -711,7 +722,7 @@ _EXPLICIT_APP_HINTS = frozenset(
         BED_TYPE_AVOCADO_2, BED_TYPE_AVOCADO_PLUS,
         BED_TYPE_DUROFLEX_WAVE,
         *JIECANG_MOTION_APPS,
-        BED_TYPE_COSYWORLD, "aminach", "sven", "ergosportive", "roewa", "avek", "active_sleep","topcare", "ai_bed", "intellibed", BED_TYPE_RONCO_MOTION, BED_TYPE_COMFORT_BED, BED_TYPE_ATLAS_LIFT, BED_TYPE_DORSAL, BED_TYPE_ENSO2, BED_TYPE_ERGOBED, BED_TYPE_LIKIMIO, BED_TYPE_NORDIC_ERGO, BED_TYPE_XPBASE, BED_TYPE_MOODBASE, BED_TYPE_VIVASLEEP, "thrivesleep", "super_colchones", "dreamsense", "muuegm", "awmotion", "flexx_motion", "saatva", "bobpowerbase", BED_TYPE_COMFORT_ENHANCEMENT3, BED_TYPE_ORMATEK_SMARTBED, BED_TYPE_MYSIDE, BED_TYPE_RICHMAT_APP_SLEEP, BED_TYPE_RICHMAT_APP, BED_TYPE_RICHMAT_CLASSIC_APPS, BED_TYPE_MOTOMOTION, BED_TYPE_MLILY, BED_TYPE_MLILY0, BED_TYPE_MLILY_CLASSIC, BED_TYPE_GALAXY, BED_TYPE_GOODVIBE, BED_TYPE_HJBED, BED_TYPE_ESHINE_OKIN, BED_TYPE_ISLEEP, BED_TYPE_KOMFYD, BED_TYPE_COMFYDS, BED_TYPE_RIZE, BED_TYPE_STARCODE_ABM5_4, BED_TYPE_MOTION_BED, BED_TYPE_VMATBASIC, BED_TYPE_FURNIMOVE,
+        BED_TYPE_COSYWORLD, "aminach", "sven", "ergosportive", "roewa", "avek", "active_sleep","topcare", "ai_bed", "intellibed", BED_TYPE_RONCO_MOTION, BED_TYPE_COMFORT_BED, BED_TYPE_ATLAS_LIFT, BED_TYPE_DORSAL, BED_TYPE_ENSO2, BED_TYPE_ERGOBED, BED_TYPE_LIKIMIO, BED_TYPE_NORDIC_ERGO, BED_TYPE_XPBASE, BED_TYPE_MOODBASE, BED_TYPE_VIVASLEEP, "thrivesleep", "super_colchones", "dreamsense", "muuegm", "awmotion", "flexx_motion", "saatva", "bobpowerbase", BED_TYPE_COMFORT_ENHANCEMENT3, BED_TYPE_ORMATEK_SMARTBED, BED_TYPE_MYSIDE, BED_TYPE_RICHMAT_APP_SLEEP, BED_TYPE_RICHMAT_APP, BED_TYPE_RICHMAT_CLASSIC_APPS, BED_TYPE_MOTOMOTION, BED_TYPE_MLILY, BED_TYPE_MLILY0, BED_TYPE_MLILY_CLASSIC, BED_TYPE_GALAXY, *RICHMAT_REMOTE_APPS, BED_TYPE_GOODVIBE, BED_TYPE_HJBED, BED_TYPE_ESHINE_OKIN, BED_TYPE_ISLEEP, BED_TYPE_KOMFYD, BED_TYPE_COMFYDS, BED_TYPE_RIZE, BED_TYPE_STARCODE_ABM5_4, BED_TYPE_MOTION_BED, BED_TYPE_VMATBASIC, BED_TYPE_FURNIMOVE,
         BED_TYPE_GMCONTROL,
         BED_TYPE_GMMOTORS_302,
         BED_TYPE_GMMOTOR, BED_TYPE_OKIMIKI, BED_TYPE_SIMMONS_BLUE, "gmmotor_sleep_mm", "gmmotor_sleep_sxb", "sealy_posturematic", "instant_comfort", BED_TYPE_TRUEMOTION,
@@ -1265,10 +1276,9 @@ def _bed_type_selector(
             "sonicsleep",
             "majestichome",
             "suta",
-            "sleep_evolution",
-            "wsilver_legacy",
-            "zero_g",
+            *RICHMAT_LEGACY_BED_TYPES,
             BED_TYPE_MLILY,
+            *RICHMAT_REMOTE_APPS,
             BED_TYPE_OKIMIKI,
             BED_TYPE_MLILY_REMOTE,
             BED_TYPE_JENSEN,
@@ -1781,6 +1791,7 @@ _DECLARED_QUESTION_ROUTES: Final = frozenset(
         BED_TYPE_LANGJUE,
         BED_TYPE_CHEERS_SMART_BUTLER,
         BED_TYPE_CHEERS_Z_SERIES,
+        BED_TYPE_PMT,
         BED_TYPE_SECRET_MOTIONBED,
         BED_TYPE_SEALY_SMART_LIFE,
         BED_TYPE_COMFORT_ENHANCEMENT3,
@@ -1838,8 +1849,8 @@ def _name_rule_setup_name(bed_type: str | None, name: str | None) -> dict[str, s
         bed_type not in NAME_RULE_VARIANTS_BY_BED_TYPE
         and bed_type not in (
             BED_TYPE_GMCONTROL, BED_TYPE_GMMOTOR, BED_TYPE_MOTOMOTION, "bedgear", "l2motion", BED_TYPE_MOODBASE,
-            BED_TYPE_VIVASLEEP, "suta", BED_TYPE_TRUEMOTION, "sleep_evolution", "wsilver_legacy",
-            "zero_g", BED_TYPE_RICHMAT_THOMAS, BED_TYPE_ERGOGUEST,
+            BED_TYPE_VIVASLEEP, "suta", BED_TYPE_TRUEMOTION, *RICHMAT_LEGACY_BED_TYPES,
+            BED_TYPE_RICHMAT_THOMAS, BED_TYPE_ERGOGUEST,
         )
     ) or name is None or is_mac_like_name(name):
         return {}
@@ -1892,7 +1903,7 @@ def _motor_count_options(
         return [MOTOR_COUNTS.get(protocol_variant, DEFAULT_MOTOR_COUNT)]
     if bed_type in MOTECK_TBA3_BED_TYPES:
         return [2, 3]
-    if bed_type == BED_TYPE_MOTECK_TBA5:
+    if bed_type in {BED_TYPE_MOTECK_TBA5, BED_TYPE_PMT}:
         return [1, 2]
     if bed_type == BED_TYPE_ZINUS:
         from .profiles.zinus import B800
@@ -2398,7 +2409,7 @@ def _configure_questions(
         BED_TYPE_QMS_TRIMIX, BED_TYPE_ADJUSTABLE_LIFT_BED,
         BED_TYPE_JD_JINGZAO, BED_TYPE_COMFORTBASE_ORE, BED_TYPE_LATTOFLEX,
         BED_TYPE_LUFFABENZPRO3, BED_TYPE_OKIN_COWAY, BED_TYPE_MLILY_CLASSIC, BED_TYPE_SEALY_SMART_LIFE,
-        BED_TYPE_AEROFLEX_BED, BED_TYPE_TEMPUR_CHINA,
+        BED_TYPE_AEROFLEX_BED, BED_TYPE_TEMPUR_CHINA, BED_TYPE_PMT,
         # Setup and Reconfigure check the status channel an ErgoGuest sleep page needs.
         BED_TYPE_ERGOGUEST,
     ):
@@ -2617,6 +2628,7 @@ TAP_COUNT_UNUSED: Final = frozenset(
         "paramount",
         BED_TYPE_GOODVIBE,
         BED_TYPE_GALAXY,
+        *RICHMAT_REMOTE_APPS,
         BED_TYPE_MLILY,
         BED_TYPE_BOBPOWERBASE,
         BED_TYPE_MOTOMOTION,
@@ -3985,6 +3997,8 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             )
         if self._pending_entry.get(CONF_BED_TYPE) == BED_TYPE_ERGOGUEST:
             summary += "\n\n" + await self._ergoguest_receiver_note()
+        if needs_hardware_pairing(self._pending_entry):
+            summary += "\n\n" + await self._richmat_pairing_note()
         if self._pending_entry.get(CONF_BED_TYPE) == BED_TYPE_MATTRESS1ST:
             result = self.operation.result
             report = result.payload if result is not None else None
@@ -5516,7 +5530,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
         _LOGGER.debug("  Name: %s", discovery_info.name)
         _LOGGER.debug("  Service UUIDs: %s", discovery_info.service_uuids)
         _LOGGER.debug("  Manufacturer IDs: %s", list(discovery_info.manufacturer_data or {}))
-        _LOGGER.debug("  Service data: %s", discovery_info.service_data)
+        _LOGGER.debug("  Service data UUIDs: %s", list(discovery_info.service_data or {}))
 
         # Normalize address to uppercase to prevent duplicates from case mismatches
         # between Bluetooth discovery (may be lowercase) and manual entry (normalized)
@@ -5532,6 +5546,9 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
         # Use detailed detection to get confidence and ambiguity info
         detection_result = detect_new_bed(discovery_info)
         bed_type = detection_result.bed_type
+        if bed_type is not None and started_by_foreign_service_data(discovery_info, bed_type):
+            # Any maker's record passes that matcher, so it offers only its own app.
+            bed_type = None
 
         if bed_type is None:
             # Devices that match our broad Bluetooth manifest matchers but aren't
@@ -6134,6 +6151,12 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             "Continue only if you already know this receiver works with ErgoGuest and you have permission to control it.",
         )
 
+    async def _richmat_pairing_note(self) -> str:
+        return await self._get_config_translation(
+            "step.finish_settings.data_description.richmat_hardware_pairing",
+            "Pair this bed's remote, control box and Bluetooth module with each other first.",
+        )
+
     async def _new_bed_settings_notes(
         self, user_input: Mapping[str, Any] | None
     ) -> dict[str, str]:
@@ -6166,6 +6189,8 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             notes["setup_note"] = f"\n\n{octo_split_note}"
         if bed_type == BED_TYPE_ERGOGUEST:
             notes["setup_note"] = "\n\n" + await self._ergoguest_receiver_note()
+        if needs_hardware_pairing(data):
+            notes["setup_note"] = "\n\n" + await self._richmat_pairing_note()
         if info is not None and self._new_bed_origin == "discovered":
             # A one-click "this isn't my bed" report. The issue is public, so
             # build_misidentified_issue_url keeps only the address prefix.
@@ -10569,10 +10594,9 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                         report.writable_count = 1
                         return report
                     if is_smartlife:
-                        from .beds.smartlife.link import channel
-                        from .profiles.smartlife import MOBILE_APPS
+                        from .beds.smartlife.link import endpoints
 
-                        channel(client, address, mobile=protocol_variant in MOBILE_APPS)
+                        endpoints(client, address, protocol_variant)
                         report.smartlife_verified = True
                         report.writable_count = 1
                         return report
@@ -13263,6 +13287,8 @@ class AdjustableBedOptionsFlow(
         if is_paired(data):
             if data.get(CONF_PAIR_MODE) == PAIR_MODE_SEPARATE_ADDRESS:
                 menu_options.extend(["left_settings", "right_settings"])
+            if can_swap_sides(data, self.config_entry.options):
+                menu_options.append("swap_sides")
             menu_options.append(
                 "revert_sides" if data.get(CONF_PAIR_MODE) == PAIR_MODE_SINGLE_ADDRESS else "unpair"
             )
@@ -13513,6 +13539,63 @@ class AdjustableBedOptionsFlow(
         return self.async_show_form(
             step_id=step_id,
             data_schema=vol.Schema({vol.Required("confirm", default=False): bool}),
+        )
+
+    def _close_other_dialogs(self) -> None:
+        """Close every other open dialog of this entry.
+
+        One opened before a swap still means the old sides, so it would save to
+        the wrong receiver, or swap the sides straight back.
+        """
+        entry_id = self.config_entry.entry_id
+        entries = self.hass.config_entries
+        for flow in entries.options.async_progress_by_handler(entry_id):
+            if flow["flow_id"] != self.flow_id:
+                entries.options.async_abort(flow["flow_id"])
+        for flow in entries.flow.async_progress_by_handler(
+            DOMAIN, match_context={"entry_id": entry_id}
+        ):
+            entries.flow.async_abort(flow["flow_id"])
+        issues = ir.async_get(self.hass)
+        # Home Assistant 2026.11 types this as optional.
+        if (repairs := repairs_flow_manager(self.hass)) is None:
+            return
+        for flow in repairs.async_progress_by_handler(DOMAIN):
+            issue = issues.async_get_issue(DOMAIN, flow["context"]["issue_id"])
+            if issue is not None and issue.config_entry_id == entry_id:
+                repairs.async_abort(flow["flow_id"])
+
+    async def async_step_swap_sides(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Confirm making the left receiver the right one, and the reverse."""
+        entry = self.config_entry
+        if user_input is not None and user_input.get("confirm"):
+
+            async def finish_swap() -> None:
+                try:
+                    await async_swap_sides(self.hass, entry)
+                except Exception:
+                    _LOGGER.exception("Could not swap the sides of %s", entry.entry_id)
+
+            self._close_other_dialogs()
+            # The swap unloads the entry this flow belongs to, so it runs once
+            # the flow has finished. The options stay as they are.
+            self.hass.async_create_task(
+                finish_swap(), f"adjustable_bed_swap_sides_{entry.entry_id}"
+            )
+            return self.async_create_entry(title="", data=dict(entry.options))
+
+        names = receiver_names(self.hass, entry)
+        return self.async_show_form(
+            step_id="swap_sides",
+            data_schema=vol.Schema({vol.Required("confirm", default=False): bool}),
+            description_placeholders={
+                "left": names[SIDE_LEFT],
+                "right": names[SIDE_RIGHT],
+                "new_left": name_after_swap(names[SIDE_RIGHT], SIDE_RIGHT),
+                "new_right": name_after_swap(names[SIDE_LEFT], SIDE_LEFT),
+            },
         )
 
     async def async_step_pair_sides(

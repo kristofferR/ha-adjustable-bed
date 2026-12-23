@@ -17,6 +17,7 @@ shared by the pairing wizard, paired coordinator, and lossless unpair path.
 from __future__ import annotations
 
 import hashlib
+import re
 from collections.abc import Collection, Iterable, Mapping
 from typing import Any, Final, TypedDict, cast
 
@@ -50,8 +51,10 @@ from .const import (
     BED_TYPE_EMONS,
     BED_TYPE_ERGOMOTION_4,
     BED_TYPE_ESHINE_OKIN,
+    BED_TYPE_FITBED,
     BED_TYPE_FROLI_REMOTE,
     BED_TYPE_GARDAFLEX,
+    BED_TYPE_GLAMOUR_SMART_BED,
     BED_TYPE_GLIDEAWAY_MOTION,
     BED_TYPE_GMMOTOR,
     BED_TYPE_GMMOTORS_302,
@@ -136,6 +139,7 @@ from .const import (
     CONF_SIDE,
     CONF_VMATBASIC_PROFILE,
     ESHINE_OKIN_PROFILES,
+    GLAMOUR_BED_TYPES,
     GLIDEAWAY_MOTION_MODELS,
     KAIDI_VARIANT_SEAT_1,
     KAIDI_VARIANT_SEAT_1_2,
@@ -163,6 +167,8 @@ from .profiles.air_pedic import BASES as AIR_PEDIC_BASES
 from .profiles.alya import PROFILES as ALYA_PROFILES
 from .profiles.bobpowerbase import PROFILE_CHOICES as BOB_PROFILES
 from .profiles.comfortbase import PRODUCTS as COMFORTBASE_PRODUCTS
+from .profiles.fitbed import TYPES as FITBED_TYPES
+from .profiles.glamour import APPS as GLAMOUR_APPS
 from .profiles.majestichome import PROFILE_CHOICES as MAJESTICHOME_PROFILES
 from .profiles.mlily_choices import PROFILE_CHOICES as MLILY_PROFILES
 from .profiles.mlily_remote import VARIANTS as MLILY_REMOTE_PROFILES
@@ -180,6 +186,8 @@ from .profiles.saatva import TWO_RECEIVER_PROFILES as SAATVA_TWO_RECEIVER_PROFIL
 OFFLINE_CAPABILITY_SAFE_VARIANTS: Final[dict[str, frozenset[str]]] = {
     "myisense": frozenset(MYISENSE_LAYOUTS),
     "air_pedic": AIR_PEDIC_BASES,
+    BED_TYPE_FITBED: frozenset(FITBED_TYPES),
+    **{bed_type: frozenset(app.receivers) for bed_type, app in GLAMOUR_APPS.items()},
     "instant_comfort": frozenset({"malouf", "reverie_v1", "reverie_v2"}),
     BED_TYPE_ADJUSTAMATTRESS: frozenset(v for v in ADJUSTAMATTRESS_VARIANTS if v != VARIANT_AUTO),
     BED_TYPE_COMFORT_ENHANCEMENTS: frozenset(COMFORT_ENHANCEMENTS_VARIANTS),
@@ -270,6 +278,8 @@ KEY_SINGLE_ADDRESS_ORIGIN_ENTITY_UNIQUE_IDS: Final = (
     "single_address_origin_entity_unique_ids"
 )
 PAIR_LAYOUT_CAPABILITY_KEY: Final = "pair_layout"
+# Hardware details of each side's device, by side (paired_devices.py).
+KEY_PHYSICAL_DEVICES: Final = "pair_physical_devices"
 _STANDALONE_ONLY_APP_NAMES: Final = {
     BED_TYPE_GMMOTORS_302: "Germany Motions GM Bed Control 3.0.2",
     "myisense_pump": "myisense mattress pump",
@@ -327,6 +337,8 @@ SINGLE_ADDRESS_SIDE_AWARE_BED_TYPES: Final = frozenset(
         "bedtech",
         BED_TYPE_MLILY_REMOTE,
         BED_TYPE_ERGOMOTION_4,
+        BED_TYPE_FITBED,
+        BED_TYPE_GLAMOUR_SMART_BED,
         BED_TYPE_KEESON,
         BED_TYPE_QPLUS_APP,
         BED_TYPE_RONDURE,
@@ -379,6 +391,8 @@ def supports_single_address_pairing(
     if bed_type == BED_TYPE_ALYA:
         profile = ALYA_PROFILES.get(protocol_variant or "")
         return profile is not None and profile.side_controls
+    if bed_type == BED_TYPE_FITBED:
+        return protocol_variant == "double"
     if bed_type == "cheerssleep":
         return str(product_type) in {"51", "52", "140", "141", "172"}
     if bed_type == BED_TYPE_MLILY_REMOTE:
@@ -636,6 +650,87 @@ def with_updated_child(
     new_data = dict(entry_data)
     new_data[CONF_PAIR_CHILDREN] = updated
     return new_data
+
+
+_OTHER_SIDE: Final = {SIDE_LEFT: SIDE_RIGHT, SIDE_RIGHT: SIDE_LEFT}
+# The left receiver's model or layout decides what these apps offer on each side,
+# or, for the Glamour mattresses, each receiver is built as the left or right one.
+_LEFT_RECEIVER_ROLE_BED_TYPES: Final = frozenset(
+    {BED_TYPE_AEROFLEX, BED_TYPE_TRUEMOTION, *GLAMOUR_BED_TYPES}
+)
+
+
+def can_swap_sides(
+    entry_data: Mapping[str, Any], options: Mapping[str, Any] | None = None
+) -> bool:
+    """Return whether left and right are only names for a pair's two receivers.
+
+    On one address the side is part of the commands and of every entity's
+    identity, and some apps keep features such as memory on the left receiver.
+    """
+    from .app_profiles import pair_profile
+    from .profile_id import entry_profile_id, profile_route
+
+    if entry_data.get(CONF_PAIR_MODE) != PAIR_MODE_SEPARATE_ADDRESS:
+        return False
+    for side in PAIR_SIDES:
+        if get_child(entry_data, side) is None:
+            return False
+        route = profile_route(entry_profile_id(effective_child_data(entry_data, side, options)))
+        profile = pair_profile(route.bed_type, route.variant)
+        if route.bed_type in _LEFT_RECEIVER_ROLE_BED_TYPES or (
+            profile is not None and profile.ordered_pair
+        ):
+            return False
+    return True
+
+
+def name_after_swap(name: str, side: str) -> str:
+    """Return a receiver's name once it leaves ``side``.
+
+    Only a name that says the side changes: "Bed left" becomes "Bed right",
+    while "RC2" stays.
+    """
+    other = _OTHER_SIDE[side]
+    for old, new in ((side, other), (side.title(), other.title()), (side.upper(), other.upper())):
+        name = re.sub(rf"(?<![^\W_]){old}(?![^\W_])", new, name)
+    return name
+
+
+def swap_pair_sides(entry_data: Mapping[str, Any]) -> dict[str, Any]:
+    """Return a two-address pair's data with its receivers on each other's side.
+
+    Each descriptor moves whole, so a receiver keeps its app, settings, bond
+    and provenance. Everything the parent stores by side moves with it.
+    """
+    moved: dict[str, dict[str, Any]] = {}
+    for side, other in _OTHER_SIDE.items():
+        child: dict[str, Any] = {**(get_child(entry_data, side) or {}), CONF_SIDE: other}
+        for key in (CONF_NAME, KEY_ORIGIN_TITLE):
+            if isinstance(name := child.get(key), str):
+                child[key] = name_after_swap(name, side)
+        origin = child.get(KEY_ORIGIN_DATA)
+        if isinstance(origin, Mapping) and isinstance(name := origin.get(CONF_NAME), str):
+            child[KEY_ORIGIN_DATA] = {**origin, CONF_NAME: name_after_swap(name, side)}
+        moved[other] = child
+
+    def by_new_side(values: Mapping[str, Any]) -> dict[str, Any]:
+        return {_OTHER_SIDE.get(side, side): value for side, value in values.items()}
+
+    data = dict(entry_data)
+    data[CONF_PAIR_CHILDREN] = [moved[side] for side in PAIR_SIDES]
+    data[CONF_PAIR_MEMBER_ADDRESSES] = [
+        str(moved[side][CONF_ADDRESS]).upper() for side in PAIR_SIDES
+    ]
+    # The shared bed type is the left side's, as build_pair_entry_data sets it.
+    if CONF_BED_TYPE in moved[SIDE_LEFT]:
+        data[CONF_BED_TYPE] = moved[SIDE_LEFT][CONF_BED_TYPE]
+    if isinstance(devices := data.get(KEY_PHYSICAL_DEVICES), Mapping):
+        data[KEY_PHYSICAL_DEVICES] = by_new_side(devices)
+    record = data.get(CONF_PROFILE_MIGRATION)
+    if isinstance(record, Mapping) and isinstance(sides := record.get("sides"), Mapping):
+        data[CONF_PROFILE_MIGRATION] = {**record, "sides": by_new_side(sides)}
+    return data
 
 
 # Pair-only keys live on the parent and must never appear in a child descriptor
