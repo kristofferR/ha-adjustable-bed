@@ -4554,7 +4554,7 @@ def _nowsleep_seed(
     if info is None:
         return dict(data)
     # The apps read the advertised name first, as a renamed bed can have an old one cached.
-    name = advertised_local_name(info) or info.name
+    name = nowsleep.app_name(advertised_local_name(info), info.name)
     choice = nowsleep.CHOOSE[bed_type](
         # Home Assistant names a nameless bed after its address, which proves nothing.
         None if is_mac_like_name(name) else name, info.service_uuids or ()

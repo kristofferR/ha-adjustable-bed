@@ -112,6 +112,11 @@ def sighting(mock_bluetooth_service_info):
         # The apps list any name starting with NORA. That alone is no bed.
         ("Nora's phone", [], None, set()),
         ("Kitchen", [NUS], None, set()),
+        # Names other apps claim.
+        ("prefixW_LeGe123", [], const.BED_TYPE_GHOSTBED, set()),
+        ("seat-iCtrl-1", [], None, set()),
+        ("bediCtrl123", [], const.BED_TYPE_ICTRL_B1, set()),
+        ("MLRM123456", [W1.replace("fee9", "ffe0")], None, set()),
     ],
 )
 def test_the_apps_only_join_an_open_question(sighting, name, uuids, lead, apps):

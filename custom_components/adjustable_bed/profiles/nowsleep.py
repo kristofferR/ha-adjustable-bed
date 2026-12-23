@@ -171,6 +171,11 @@ _OKIN_SERVICES: Final = frozenset({
 })
 
 
+def app_name(advertised: object, cached: str | None) -> str | None:
+    """The name the apps read: the advertised one, or else the device's cached one."""
+    return advertised if isinstance(advertised, str) and advertised else cached
+
+
 def control_box(name: str | None, services: Iterable[str] = ()) -> str | None:
     """The Nowsleep choice an advertisement shows, or None when only the user can tell.
 

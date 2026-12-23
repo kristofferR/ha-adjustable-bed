@@ -2405,12 +2405,12 @@ def _offer_nowsleep(service_info: BluetoothServiceInfoBleak, result: DetectionRe
     Other apps list the same names. A receiver that was recognized keeps its setup,
     so these only join a question setup asks anyway or name a device nothing knows.
     """
-    name = advertised_local_name(service_info) or service_info.name
+    name = nowsleep.app_name(advertised_local_name(service_info), service_info.name)
     box = nowsleep.control_box(name)
     if (
         box is None
         or result.confidence >= 0.7
-        or result.bed_type is None and name.strip().upper().startswith(nowsleep.BROAD_NAME)
+        or result.bed_type is None and (name or "").strip().upper().startswith(nowsleep.BROAD_NAME)
     ):
         return
     apps = [BED_TYPE_NOWSLEEP] if box == "richmat" else [BED_TYPE_NOWSLEEP, BED_TYPE_WHALE_SLEEP]
