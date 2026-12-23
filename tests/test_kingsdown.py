@@ -11,6 +11,7 @@ from custom_components.adjustable_bed.codec import air_pedic as wire
 from custom_components.adjustable_bed.config_flow import AdjustableBedConfigFlow
 from custom_components.adjustable_bed.const import DOMAIN
 from custom_components.adjustable_bed.controller_factory import create_controller
+from custom_components.adjustable_bed.coordinator import AdjustableBedCoordinator
 from custom_components.adjustable_bed.detection import detect_bed_type_detailed, detect_new_bed
 from custom_components.adjustable_bed.pairing import build_pair_entry_data
 from custom_components.adjustable_bed.profiles.kingsdown import BASES, PROFILES, ROUTES, route
@@ -228,6 +229,29 @@ async def test_a_reverie_direction_is_sent_once_and_stops_when_cancelled(hass, c
     with pytest.raises(asyncio.CancelledError):
         await hold
     assert sent(c) == ["550257", "55ffaa"]
+
+
+@pytest.mark.parametrize("variant", ["pump", "reverie"])
+async def test_the_stop_button_reconnects_first(hass, clock, mock_config_entry, variant):
+    hass.config_entries.async_update_entry(
+        mock_config_entry,
+        data={**mock_config_entry.data, "bed_type": "kingsdown", "protocol_variant": variant},
+    )
+    bed = AdjustableBedCoordinator(hass, mock_config_entry)
+    ctrl, c = await device(hass, variant)
+
+    async def connect(**_kwargs):
+        ctrl._coordinator = bed
+        bed._client, bed._controller = c.client, ctrl
+        c.client.address = bed.address
+        return True
+
+    bed.async_ensure_connected = AsyncMock(side_effect=connect)
+    await bed.async_stop_command()
+    bed.async_ensure_connected.assert_awaited()
+    assert sent(c) == (
+        ["550404000000000360aa", "55040400000000025faa"] if variant == "pump" else ["55ffaa"]
+    )
 
 
 async def test_a_stop_never_reaches_a_replacement_link(hass, clock):

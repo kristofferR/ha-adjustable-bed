@@ -27,13 +27,12 @@ from .const import (
     STARCODE_GROUP_BED_TYPES,
 )
 from .pairing import (
+    MATCHED_BASES,
     is_paired,
     pair_member_addresses,
     standalone_only_app,
     truemotion_pair_supported,
 )
-from .profiles.air_pedic import BASES as AIR_PEDIC_BASES
-from .profiles.kingsdown import BASES as KINGSDOWN_BASES
 from .profiles.myisense import PAIRED as MYISENSE_PAIRED
 from .profiles.saatva import TWO_RECEIVER_PROFILES as SAATVA_TWO_RECEIVER_PROFILES
 
@@ -75,10 +74,9 @@ def active_pairing_candidates(hass: HomeAssistant) -> list[ConfigEntry]:
         and not is_paired(entry.data)
         and standalone_only_app(entry.data.get(CONF_BED_TYPE)) is None
         and standalone_only_app(entry.options.get(CONF_BED_TYPE)) is None
-        and not (entry.data.get(CONF_BED_TYPE) == "air_pedic"
-                 and entry.data.get(CONF_PROTOCOL_VARIANT) not in AIR_PEDIC_BASES)
-        and not (entry.data.get(CONF_BED_TYPE) == "kingsdown"
-                 and entry.data.get(CONF_PROTOCOL_VARIANT) not in KINGSDOWN_BASES)
+        and not (entry.data.get(CONF_BED_TYPE) in MATCHED_BASES
+                 and entry.data.get(CONF_PROTOCOL_VARIANT)
+                 not in MATCHED_BASES[entry.data[CONF_BED_TYPE]])
         and not (entry.data.get(CONF_BED_TYPE) == "myisense"
                  and entry.data.get(CONF_PROTOCOL_VARIANT) not in MYISENSE_PAIRED)
         and not (entry.data.get(CONF_BED_TYPE) in {"personal_comfort", "instant_comfort"}
@@ -95,7 +93,7 @@ def active_pairing_candidates(hass: HomeAssistant) -> list[ConfigEntry]:
     protocols = Counter(_protocol(entry) for entry in standalone)
     return [
         entry for entry in standalone if protocols[_protocol(entry)] >= 2 and (
-            _protocol(entry) not in (BED_TYPE_TRUEMOTION, "myisense", "air_pedic", "kingsdown") or any(
+            _protocol(entry) not in (BED_TYPE_TRUEMOTION, "myisense", *MATCHED_BASES) or any(
                 other is not entry and (_can_pair(entry, other) or _can_pair(other, entry))
                 for other in standalone
             )
@@ -104,12 +102,9 @@ def active_pairing_candidates(hass: HomeAssistant) -> list[ConfigEntry]:
 
 
 def _can_pair(left: ConfigEntry, right: ConfigEntry) -> bool:
-    if _protocol(left) == _protocol(right) == "air_pedic":
+    if (app := _protocol(left)) == _protocol(right) and app in MATCHED_BASES:
         layout = left.data.get(CONF_PROTOCOL_VARIANT)
-        return layout in AIR_PEDIC_BASES and layout == right.data.get(CONF_PROTOCOL_VARIANT)
-    if _protocol(left) == _protocol(right) == "kingsdown":
-        layout = left.data.get(CONF_PROTOCOL_VARIANT)
-        return layout in KINGSDOWN_BASES and layout == right.data.get(CONF_PROTOCOL_VARIANT)
+        return layout in MATCHED_BASES[app] and layout == right.data.get(CONF_PROTOCOL_VARIANT)
     if _protocol(left) == _protocol(right) == "myisense":
         layout = left.data.get(CONF_PROTOCOL_VARIANT)
         return layout in MYISENSE_PAIRED and layout == right.data.get(CONF_PROTOCOL_VARIANT)
