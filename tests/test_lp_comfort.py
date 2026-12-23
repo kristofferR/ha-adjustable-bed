@@ -1380,10 +1380,13 @@ async def test_ha_wave_selects_and_last_zone_cleanup_follow_signed_delays(
     head = entity_id(hass, "number", "massage_head_intensity")
     foot = entity_id(hass, "number", "massage_foot_intensity")
 
-    report = bytes([0x22]) + ON_STATE[1:]
-    receiver.notify(profile.STATE, report)
+    # The high half is the wave speed, the low half the massage mode.
+    receiver.notify(profile.STATE, b"\x10" + ON_STATE[1:])
+    assert hass.states.get(mode).state == "wave"
+    assert hass.states.get(speed).state == "2"
+    receiver.notify(profile.STATE, b"\x02" + ON_STATE[1:])
     assert hass.states.get(mode).state == "regular"
-    assert hass.states.get(speed).state == "3"
+    assert hass.states.get(speed).state == "1"
     with raises_key("lp_comfort_wave_inactive"):
         await hass.services.async_call(
             "select",
@@ -1444,7 +1447,7 @@ async def test_delayed_massage_frames_stay_with_the_originating_link(hass, wave_
         if wave_start
         else (controller.set_massage_intensity("foot", 0))
     )
-    receiver.notify(profile.STATE, bytes.fromhex("200000820000a311223380000000"))
+    receiver.notify(profile.STATE, bytes.fromhex("020000820000a311223380000000"))
     with virtual_clock():
         task = asyncio.create_task(operation)
         await asyncio.sleep(0.1)

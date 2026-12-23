@@ -249,9 +249,9 @@ def test_sleep_settings_and_history_follow_writes(instant: int) -> None:
     assert _state(run, "switch:sinca_privacy=on", "sinca_privacy") == [True, True]
     assert _state(run, "switch:sinca_privacy=off", "sinca_privacy") == [False, False]
     for command, control, level in (
-        ("settings:anti_snore", "040b010206", "high"),
-        ("settings:head_medium", "040b010103", "medium"),
-        ("settings:elevation_low", "040b010201", "low"),
+        ("settings:anti_snore", "040b010602", "high"),
+        ("settings:head_medium", "040b010301", "medium"),
+        ("settings:elevation_low", "040b010102", "low"),
     ):
         assert _window(run, command) == [(0, control), (300, control), (307, "00b0"), (607, "00b0")]
         assert _state(run, command, "sinca_anti_snore_level") == [level, level]

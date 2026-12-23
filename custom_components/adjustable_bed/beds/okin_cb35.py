@@ -25,6 +25,7 @@ from typing import TYPE_CHECKING
 from bleak.exc import BleakError
 
 from ..profiles.okin_5a import OKIN_CB35
+from .base import CONTROLLER_GESTURE_RELEASE
 from .entity_specs import MotorControlSpec
 from .okin_7byte import Okin7ByteController
 
@@ -57,6 +58,19 @@ class OkinCB35Controller(Okin7ByteController):
 
     # Longer than any preset's full travel on the tested bed (~30 s).
     _PRESET_INTERRUPT_WINDOW_S = 45.0
+
+    @property
+    def _preset_may_run(self) -> bool:
+        started = self._preset_started_at
+        return (
+            started is not None
+            and asyncio.get_running_loop().time() - started < self._PRESET_INTERRUPT_WINDOW_S
+        )
+
+    @property
+    def reconnect_for_explicit_stop(self) -> bool:
+        """A preset runs on when a pair closes this side's link."""
+        return self._preset_may_run and not CONTROLLER_GESTURE_RELEASE.get()
 
     def _record_preset_write(self) -> None:
         """Remember a transmitted preset, including partially cancelled taps."""
@@ -98,23 +112,19 @@ class OkinCB35Controller(Okin7ByteController):
         while one may be in flight. Outside that window send STOP alone so an
         idle stop does not nudge the bed.
         """
-        preset_started_at = self._preset_started_at
-        if preset_started_at is None:
-            await self._send_stop()
-            return
-
-        if asyncio.get_running_loop().time() - preset_started_at >= self._PRESET_INTERRUPT_WINDOW_S:
+        if not self._preset_may_run:
             self._preset_started_at = None
             await self._send_stop()
             return
 
+        # The bed takes keys without confirming them, so this one can get lost. The
+        # window stays open: a second Stop has to tap again.
         interrupt_succeeded = False
         try:
             await self.write_command(
                 self.profile.frame("head_up"), repeat_count=1, cancel_event=asyncio.Event()
             )
             interrupt_succeeded = True
-            self._preset_started_at = None
         finally:
             try:
                 await self._send_stop()
@@ -122,6 +132,13 @@ class OkinCB35Controller(Okin7ByteController):
                 _LOGGER.debug("Failed to send STOP after preset interrupt", exc_info=True)
                 if interrupt_succeeded:
                     raise
+
+    # A running preset moves every motor, and a cover's Stop has to end it as well.
+    move_head_stop = stop_all
+    move_feet_stop = stop_all
+    move_lumbar_stop = stop_all
+    move_neck_stop = stop_all
+    move_tilt_stop = stop_all
 
     # ─── Extra capability properties ──────────────────────────────────
 
@@ -190,9 +207,6 @@ class OkinCB35Controller(Okin7ByteController):
     async def move_neck_down(self) -> None:
         await self._move("neck_down")
 
-    async def move_neck_stop(self) -> None:
-        await self._send_stop()
-
     # ─── Hips motor via tilt surface ───────────────────────────────────
 
     async def move_tilt_up(self) -> None:
@@ -200,9 +214,6 @@ class OkinCB35Controller(Okin7ByteController):
 
     async def move_tilt_down(self) -> None:
         await self._move("hips_down")
-
-    async def move_tilt_stop(self) -> None:
-        await self._send_stop()
 
     # ─── Light brightness / color ─────────────────────────────────────
 

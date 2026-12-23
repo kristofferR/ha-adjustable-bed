@@ -109,7 +109,7 @@ def test_lease_timing_voice_stop_and_screen_hold_thresholds(instant: int) -> Non
         name = f"lease:{end}"
         movement = [(at, _UP) for at in range(0, deadline, 220)]
         # V-stopCommand is the explicit voice STOP. A screen release is silence.
-        stop = [(deadline + offset, _STOP) for offset in (250, 500, 750)]
+        stop = [(deadline + offset, _STOP) for offset in (0, 250, 500)]
         assert commands[name]["call"]["duration_ms"] == 1200
         assert commands[name]["call"]["renew_after_ms"] == 800
         assert commands[name]["ended_ms"] == deadline

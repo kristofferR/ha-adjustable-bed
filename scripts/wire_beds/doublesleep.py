@@ -170,7 +170,7 @@ class DoubleSleep:
             self.alarm = bytes(6)
         else:
             if p1:
-                massage, preset, hour, minute, pad, flag, enabled, days = data
+                days, preset, hour, minute, pad, flag, enabled, massage = data
                 if flag != 1:
                     raise ValueError("wrong P1 alarm flag")
             else:

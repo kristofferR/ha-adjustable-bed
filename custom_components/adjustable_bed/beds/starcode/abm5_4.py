@@ -41,6 +41,7 @@ from ...profiles.okin_nframe import (
 from ...state_keys import MASSAGE_TIMER_MINUTES, UNDER_BED_LIGHTS_ON
 from ..base import BedController, ProfileExecution
 from ..builder import BuildContext
+from ..cancellation import attempt_all
 from ..catalog_buttons import as_save
 from ..entity_specs import (
     ControllerButtonSpec,
@@ -656,33 +657,39 @@ class StarcodeAbm5_4Controller(ProfileExecution[OkinNFrameProfile | None], BedCo
                 if delay and not await self._wait(delay, event):
                     break
         finally:
-            if operation == self._operation_generation and self._session_valid(client, session):
-                fresh = asyncio.Event()
-                if release == "massage":
-                    await asyncio.sleep(0.1)
-                    if operation == self._operation_generation and self._session_valid(
-                        client, session
-                    ):
-                        await self._send_refresh(
-                            build_frame(self.command_selector, "stop"), fresh, client=client
-                        )
-                        await asyncio.sleep(0.2)
-                        if operation == self._operation_generation and self._session_valid(
-                            client, session
-                        ):
-                            await self._send_refresh(
-                                build_frame(self.command_selector, "queryMassage"),
-                                fresh,
-                                client=client,
-                            )
-                elif (
-                    release == "stop"
-                    or release == "preset"
-                    and self.ui_selector in ("BOX25", "BOX25_STAR")
-                ):
-                    await self._send_refresh(
-                        build_frame(self.command_selector, "stop"), fresh, client=client
+
+            def owned() -> bool:
+                return operation == self._operation_generation and self._session_valid(
+                    client, session
+                )
+
+            async def stop() -> None:
+                # Unlike a missed refresh, a lost release leaves the bed running.
+                if owned():
+                    await self._send(
+                        build_frame(self.command_selector, "stop"), asyncio.Event(), client=client
                     )
+
+            async def query() -> None:
+                if owned():
+                    await asyncio.sleep(0.2)
+                if owned():
+                    await self._send_refresh(
+                        build_frame(self.command_selector, "queryMassage"),
+                        asyncio.Event(),
+                        client=client,
+                    )
+
+            async def pause_and_stop() -> None:
+                await asyncio.sleep(0.1)
+                await stop()
+
+            if release == "massage" and owned():
+                await attempt_all((lambda: self._settle_release(pause_and_stop()), query))
+            elif release == "stop" or (
+                release == "preset" and self.ui_selector in ("BOX25", "BOX25_STAR")
+            ):
+                await self._settle_release(stop())
 
             if self._active_release is not None and self._active_release[2] == operation:
                 self._active_release = None

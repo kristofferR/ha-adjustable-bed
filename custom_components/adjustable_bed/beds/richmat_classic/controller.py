@@ -48,6 +48,7 @@ from ..entity_specs import (
     ControllerStateSensorSpec,
     MotorControlSpec,
 )
+from ..richmat.key_names import KeyNames, key_names
 from ..richmat.labels import remote_music_name, resource_label
 from . import rise
 from .caller import RETAIN, Selection, effective_status, nordic_label, transition
@@ -126,6 +127,13 @@ REJECTION: Final = StateKey[str | None]("richmat_classic_rejection")
 LAMP_SECONDS: Final = StateKey[int | None]("richmat_rise_lamp_seconds")
 
 
+# Ends a held key; the card's hold gesture presses it.
+RELEASE_BUTTON: Final = ControllerButtonSpec(
+    "richmat_classic_release", "Release", lambda c: c.stop_all(),
+    translation_key="richmat_classic_release", release_only=True, card=CARD_HIDDEN,
+)
+
+
 def _selection_key(kind: str) -> StateKey[str | None]:
     return StateKey[str | None]("richmat_classic_" + kind)
 
@@ -164,6 +172,10 @@ class RichmatClassicController(BedController):
         self._pending_alarm: str | None = None
         self._unit_switch = False
         self._lamp_seconds: int | None = None
+
+    @property
+    def key_names(self) -> KeyNames | None:
+        return key_names(self.layout, drawn=True)
 
     @property
     def control_characteristic_uuid(self) -> str:
@@ -770,15 +782,16 @@ class RichmatClassicController(BedController):
             label = self._control_label(button)
             press = partial(_press, node=button.node, raw=legacy is not None)
             control = classify(label)
+            code, long_code = button.code(), button.code(long=True)
             if not button.excluded_short:
                 result.append(catalog_button(
-                key, label, press,
+                key, label, press, key_code=code,
                 hold=ControllerHoldSpec(key, release_button_key="richmat_classic_release") if button.status == 1 or button.mem_special and not self._selection.armed else None,
                 ))
             if button.hold_affected and not button.view_id.endswith("Long"):
                 held_key = key + "_hold"
                 result.append(catalog_button(
-                    held_key, f"{label} (hold)", press,
+                    held_key, f"{label} (hold)", press, key_code=code,
                     kind=control.kind if control is not None else None,
                     hold=ControllerHoldSpec(held_key, release_button_key="richmat_classic_release"),
                 ))
@@ -786,17 +799,16 @@ class RichmatClassicController(BedController):
                 long = partial(press, long=True)
                 if button.excluded_short or button.short is None and button.short_old is None:
                     # The long press is this button's only action.
-                    result.append(catalog_button(key + "_long", label, long))
+                    result.append(catalog_button(key + "_long", label, long, key_code=long_code))
                 elif control is not None and control.kind in (Kind.PRESET, Kind.MEMORY):
                     # A preset's long press saves the position there.
-                    result.append(catalog_button(key + "_long", "Save " + label, long, kind=Kind.SAVE))
+                    # K2RM's Flat locks the control box instead.
+                    locks = button.resource_keys.get("press_long") == "@string/k_lock"
+                    result.append(catalog_button(key + "_long", "Save " + label, long, kind=Kind.SAVE, requires_confirmation=locks, locks=locks, key_code=long_code))
                 elif button.long != button.short:
                     # Another long operand's effect is unnamed: there to enable.
-                    result.append(catalog_button(key + "_long", self._long_press_label(button, label), long, enabled=False))
-        result.append(ControllerButtonSpec(
-            "richmat_classic_release", "Release", lambda c: c.stop_all(),
-            translation_key="richmat_classic_release", release_only=True, card=CARD_HIDDEN,
-        ))
+                    result.append(catalog_button(key + "_long", self._long_press_label(button, label), long, enabled=False, key_code=long_code))
+        result.append(RELEASE_BUTTON)
         return unique_buttons(result)
 
     def _select(self, kind: str, value: str) -> None:
@@ -1125,6 +1137,7 @@ async def build_controller(ctx: BuildContext) -> BedController:
     """Build the controller after loading the app's gzip catalog off the event loop."""
     from ...profiles import axisdrive
     from ...profiles.richmat_early import APPS as EARLY_APPS
+    from ...profiles.richmat_page_apps import APPS as PAGE_APPS
     from ...profiles.svenson import APP as SVENSON
     from .profiles import load_catalog
 
@@ -1151,6 +1164,11 @@ async def build_controller(ctx: BuildContext) -> BedController:
             app=axisdrive.APP,
             device_name=ctx.advertisement_local_name or ctx.live_device_name,
         )
+    if (page_app := PAGE_APPS.get(ctx.variant or "")) is not None:
+        await ctx.preload("richmat_classic.page_app")
+        from .page_app import PageAppController
+
+        return PageAppController(ctx.coordinator, app=page_app.key, device_name=ctx.device_name)
     if ctx.variant == "innova2":
         await ctx.preload("richmat_classic.innova_control")
         from .innova_control import InnovaControlController

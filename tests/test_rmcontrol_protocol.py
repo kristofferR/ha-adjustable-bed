@@ -53,30 +53,30 @@ def test_single_alarm_is_countdown_not_wall_clock() -> None:
 
 def test_repeat_alarm_crud_vectors() -> None:
     alarm = RepeatAlarm(3, 7, 30, 16, 0x83)
-    assert build_repeat_alarm(alarm) == bytes.fromhex("6e0d200501010300071e10835d")
-    assert delete_repeat_alarm(3) == bytes.fromhex("6e082005020103a1")
-    assert query_repeat_alarms() == bytes.fromhex("6e0820050100009c")
+    assert build_repeat_alarm(alarm) == bytes.fromhex("6e200d0501010300071e10835d")
+    assert delete_repeat_alarm(3) == bytes.fromhex("6e200805020103a1")
+    assert query_repeat_alarms() == bytes.fromhex("6e2008050100009c")
 
 
 def test_time_sync_both_frames_and_whole_hour_zone() -> None:
     assert build_alarm_time_sync(datetime(1970, 1, 1, tzinfo=UTC)) == (
-        bytes.fromhex("6e0c200802010000000000a5"),
-        bytes.fromhex("6e0d20080301000101000000a9"),
+        bytes.fromhex("6e200c0802010000000000a5"),
+        bytes.fromhex("6e200d080301000101000000a9"),
     )
     local = datetime(1970, 1, 2, tzinfo=timezone(timedelta(hours=-3, minutes=-30)))
     unix, calendar = build_alarm_time_sync(local)
-    assert unix == bytes.fromhex("6e0c20080201000182b8fddd")
-    assert calendar == bytes.fromhex("6e0d20080301000102000000aa")
+    assert unix == bytes.fromhex("6e200c080201000182b8fddd")
+    assert calendar == bytes.fromhex("6e200d080301000102000000aa")
 
 
 def test_anti_snore_mode_not_boolean() -> None:
-    assert build_anti_snore_config("count", 4) == bytes.fromhex("6e0a20060501010004a9")
-    assert build_anti_snore_config("time", 20) == bytes.fromhex("6e0a20060501020014ba")
-    assert build_anti_snore_switch(True) == bytes.fromhex("6e09200601010001a0")
-    assert build_anti_snore_switch(False) == bytes.fromhex("6e092006010100009f")
-    assert query_anti_snore_config() == bytes.fromhex("6e09200605000000a2")
-    assert query_anti_snore_switch() == bytes.fromhex("6e0820060100009d")
-    assert query_sleep_advertisement() == bytes.fromhex("6e0820060300009f")
+    assert build_anti_snore_config("count", 4) == bytes.fromhex("6e200a060501010004a9")
+    assert build_anti_snore_config("time", 20) == bytes.fromhex("6e200a060501020014ba")
+    assert build_anti_snore_switch(True) == bytes.fromhex("6e20090601010001a0")
+    assert build_anti_snore_switch(False) == bytes.fromhex("6e200906010100009f")
+    assert query_anti_snore_config() == bytes.fromhex("6e20090605000000a2")
+    assert query_anti_snore_switch() == bytes.fromhex("6e2008060100009d")
+    assert query_sleep_advertisement() == bytes.fromhex("6e2008060300009f")
 
 
 @pytest.mark.parametrize("value", [-1, 65536, True, 1.5])
@@ -155,7 +155,7 @@ def test_stream_fragmentation_coalescing_and_checksum_resync() -> None:
 
 @pytest.mark.parametrize(
     "frame",
-    ["", "6e", "6e09010000", "6e20060401009b", "6e2009040102009e", "6e0b20040103001234564d"],
+    ["", "6e", "6e09010000", "6e20060401009b", "6e2009040102009e", "6e200b040103001234564d"],
 )
 def test_malformed_unknown_and_outbound_are_ignored(frame: str) -> None:
     assert decode_notification(bytes.fromhex(frame)) is None

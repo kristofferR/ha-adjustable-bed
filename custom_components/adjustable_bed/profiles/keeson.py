@@ -800,6 +800,13 @@ PROFILES: Final[dict[str, KeesonProfile]] = {
 # separate package receipts, not inferred family equivalence.
 
 
+# These remotes save the current position over a favorite whose key is held for five
+# seconds (Serta Motion Perfect III manual, "To program"). The apps hold exactly
+# these keys and only tap Flat and Zero G. A recall ends well before that; one frame
+# is enough to start it.
+RECALL_LIMIT_MS: Final = 3500
+
+
 @dataclass(frozen=True, slots=True)
 class AppAction:
     key: str
@@ -1183,10 +1190,8 @@ _ACTIONS: Final[dict[tuple[str, str], tuple[AppAction, ...]]] = {
         AppAction("zero_g", "Zero G", 0x1000, "single"),
         AppAction("light", "Light", 0x20000, "single"),
         AppAction("timer", "Timer", 0x200, "pulse"),
-        # The app's code calls these massage, but this remote draws the whole bed tilting.
-        # The keys stay, because released entities use them.
-        AppAction("massage_head", "Whole bed tilt up", 0x50, "held"),
-        AppAction("massage_foot", "Whole bed tilt down", 0xA0, "held"),
+        AppAction("massage_head", "Massage Head", 0x50, "held"),
+        AppAction("massage_foot", "Massage Foot", 0xA0, "held"),
     ),
     ("qplus_app", "H"): (
         AppAction("head_up", "Head Up", 0x1, "held"),

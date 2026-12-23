@@ -103,6 +103,7 @@ from .const import (
     BED_TYPE_DEWERT_SMART_REMOTE,
     BED_TYPE_DIAMOND_MATTRESS,
     BED_TYPE_DOUBLESLEEP,
+    BED_TYPE_DREAM_COMFORT,
     BED_TYPE_DREAM_MOTION,
     BED_TYPE_DREAM_RELAX,
     BED_TYPE_DREAMOTION_SMART,
@@ -163,6 +164,7 @@ from .const import (
     BED_TYPE_KING_CARE,
     BED_TYPE_KINGTRONIC,
     BED_TYPE_KOMFYD,
+    BED_TYPE_LACLOUD_PHARAOH,
     BED_TYPE_LANGJUE,
     BED_TYPE_LATTOFLEX,
     BED_TYPE_LEGGETT_LP_LEGACY,
@@ -190,6 +192,7 @@ from .const import (
     BED_TYPE_MLILY0,
     BED_TYPE_MLILY_CLASSIC,
     BED_TYPE_MLILY_REMOTE,
+    BED_TYPE_MOBE_MOTIONBED,
     BED_TYPE_MOK_PLANET,
     BED_TYPE_MOODBASE,
     BED_TYPE_MORPHEUS,
@@ -286,6 +289,7 @@ from .const import (
     BED_TYPE_STAREEP,
     BED_TYPE_STAWETT_REMOTE,
     BED_TYPE_SUPERIOR_SLEEP,
+    BED_TYPE_SUTA_INTRETECH,
     BED_TYPE_SVANE,
     BED_TYPE_SWISS_SENSE,
     BED_TYPE_SYMPHONY,
@@ -416,6 +420,7 @@ from .const import (
     CONF_STARCODE_UI_SELECTOR,
     CONF_STAREEP_APP_PROFILE,
     CONF_STAREEP_RECEIVER,
+    CONF_SUTA_INTRETECH_PIN,
     CONF_SYMPHONY_SIDE,
     CONF_TEMPUR_CHINA_CONFIRMED_ADDRESS,
     CONF_TITAN_ENSO_CONFIRMED_ADDRESS,
@@ -481,6 +486,7 @@ from .const import (
     RICHMAT_REMOTES,
     RICHMAT_VARIANT_NORDIC,
     RICHMAT_VARIANT_WILINKE,
+    SIMMONS_PLUS_VARIANT_HK,
     SLEEPYS_ELITE_SELECTORS,
     STAR_ELEVATE_VARIANT_M1X12,
     SVANE_VARIANT_JENSEN_LINON,
@@ -516,8 +522,10 @@ from .profiles import (
     lowrider,
     lp_control,
     luna,
+    mobe_motionbed,
     moteck_tba3,
     moteck_tba5,
+    nowsleep,
     okin_gateway_apps,
     okin_remote_bts,
     ormatek_smartbed,
@@ -525,6 +533,7 @@ from .profiles import (
     pmt,
     relax_remote,
     richmat_early,
+    richmat_page_apps,
     sealy_smart_life,
     secret_motionbed,
     simmons_plus,
@@ -563,6 +572,7 @@ from .profiles import sleep_assist_pro as sleep_assist_pro_app
 from .profiles import sleep_assistant as sleep_assistant_app
 from .profiles import softide as softide_app
 from .profiles import stareep as stareep_app
+from .profiles import suta_intretech as suta_intretech_app
 from .profiles import taly as taly_app
 from .profiles import tsi_rfp as tsi_rfp_app
 from .profiles.ai_bed import ROUTE_CHOICES as AI_BED_ROUTES
@@ -766,6 +776,7 @@ _OWNED_BY_BED_TYPE: Final[dict[str, frozenset[str]]] = {
     BED_TYPE_VITAPUR_RISEPRO: GENERIC_FIELDS,
     BED_TYPE_SMART_BED_LEA: GENERIC_FIELDS,
     BED_TYPE_DREAM_MOTION: GENERIC_FIELDS,
+    BED_TYPE_DREAM_COMFORT: GENERIC_FIELDS,
     BED_TYPE_DREAM_RELAX: GENERIC_FIELDS,
     "dreamotion_smart": GENERIC_FIELDS - {CONF_MOTOR_PULSE_COUNT},
     BED_TYPE_FLEXX_LINK: _APP_DEFINED - {CONF_PROTOCOL_VARIANT},
@@ -1963,6 +1974,17 @@ def _classic_seed(
             if layout not in innova_control.EXCLUDED_LAYOUTS:
                 seeded.setdefault(CONF_PRODUCT_TYPE, layout)
         return seeded
+    if (page_app := richmat_page_apps.APPS.get(str(variant))) is not None:
+        name = advertised_local_name(discovered)
+        if name is None or not page_app.scan_matches(name):
+            return dict(data)
+        seeded = {**data, CONF_BLE_DEVICE_NAME: name}
+        layout = page_app.layout_for_name(
+            name, russian=hass.config.language.partition("-")[0] == "ru"
+        )
+        if layout is not None:
+            seeded.setdefault(CONF_PRODUCT_TYPE, layout)
+        return seeded
     if variant != maxprime.APP:
         return dict(data)
     seeded = _discovered_name_seed(hass, data, discovered)
@@ -2917,6 +2939,39 @@ _OCTO_MOTOR_OVERRIDES: Final[Mapping[Any, str]] = {
     "3": "3 motors",
     "4": "4 motors",
 }
+
+
+def _suta_intretech_normalize(
+    previous: Mapping[str, Any], answers: Mapping[str, Any]
+) -> dict[str, Any]:
+    data = {**previous, **answers}
+    if CONF_SUTA_INTRETECH_PIN in answers:
+        raw = answers[CONF_SUTA_INTRETECH_PIN]
+        data[CONF_SUTA_INTRETECH_PIN] = "" if raw is None else str(raw).strip()
+    return data
+
+
+def _suta_intretech_errors(data: Mapping[str, Any]) -> dict[str, str]:
+    pin = data.get(CONF_SUTA_INTRETECH_PIN, "")
+    if pin and not suta_intretech_app.is_valid_pin(pin):
+        return {CONF_SUTA_INTRETECH_PIN: "suta_intretech_invalid_pin"}
+    return {}
+
+
+def _suta_intretech_settings(data: Mapping[str, Any]) -> dict[str, Any]:
+    address = data.get(CONF_ADDRESS)
+    intretech = suta_intretech_app.is_intretech_mac(address if isinstance(address, str) else None)
+    variant = data.get(CONF_PROTOCOL_VARIANT)
+    ble_name = data.get(CONF_BLE_DEVICE_NAME)
+    layout = suta_intretech_app.resolve_layout(
+        variant if isinstance(variant, str) else None,
+        ble_name if isinstance(ble_name, str) else None,
+        intretech=intretech,
+    )
+    return {
+        CONF_MOTOR_COUNT: len(layout.motors),
+        CONF_HAS_MASSAGE: layout.has_massage,
+    }
 
 
 def _octo_normalize(previous: Mapping[str, Any], answers: Mapping[str, Any]) -> dict[str, Any]:
@@ -3968,7 +4023,7 @@ def _linx_errors(data: Mapping[str, Any]) -> dict[str, str]:
 
 
 def _jiecang_layout_app(bed_type: str) -> SetupProfile:
-    """Vitapur RisePro and Dream Motion ask for the motor layout, massage and light."""
+    """Vitapur RisePro, Dream Motion and Dream Comfort ask for the motor layout, massage and light."""
     return SetupProfile(
         owns={
             CONF_MOTOR_COUNT: SET_BY_PROFILE,
@@ -4505,6 +4560,7 @@ def _simmons_plus_seed(
 
 
 def _ibedflex_seed(
+    models: Mapping[str, ibedflex.Model],
     _hass: HomeAssistant, data: Mapping[str, Any], discovered: BluetoothServiceInfoBleak | None,
 ) -> dict[str, Any]:
     """Preselect the type the app opens for the mattress's Bluetooth name."""
@@ -4512,7 +4568,7 @@ def _ibedflex_seed(
 
     # Home Assistant's own name can be an older or chosen one.
     if discovered and (name := advertised_local_name(discovered) or discovered.name):
-        return {CONF_PRODUCT_TYPE: ibedflex.model_for(name), **data}
+        return {CONF_PRODUCT_TYPE: ibedflex.model_for(name, models), **data}
     return dict(data)
 
 
@@ -4533,6 +4589,32 @@ def _model_from_name_seed(
     info = discovered or bluetooth.async_last_service_info(hass, data[CONF_ADDRESS])
     model = info and (rule(info.name) or rule(advertised_local_name(info)))
     return {**data, CONF_PRODUCT_TYPE: model} if model else dict(data)
+
+
+def _nowsleep_seed(
+    bed_type: str,
+    hass: HomeAssistant,
+    data: Mapping[str, Any],
+    discovered: BluetoothServiceInfoBleak | None,
+) -> dict[str, Any]:
+    """Preselect the control box the advertisement shows."""
+    from homeassistant.components import bluetooth
+
+    from .bluetooth_transport import advertised_local_name
+    from .detection import is_mac_like_name
+
+    if data.get(CONF_PRODUCT_TYPE) in nowsleep.APPS[bed_type]:
+        return dict(data)
+    info = discovered or bluetooth.async_last_service_info(hass, data[CONF_ADDRESS])
+    if info is None:
+        return dict(data)
+    # The apps read the advertised name first, as a renamed bed can have an old one cached.
+    name = nowsleep.app_name(advertised_local_name(info), info.name)
+    choice = nowsleep.CHOOSE[bed_type](
+        # Home Assistant names a nameless bed after its address, which proves nothing.
+        None if is_mac_like_name(name) else name, info.service_uuids or ()
+    )
+    return {**data, CONF_PRODUCT_TYPE: choice} if choice else dict(data)
 
 
 def _cnzxa_seed(
@@ -5754,7 +5836,7 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
                 default=OPTIONAL,
                 text=True,
                 advanced=True,
-                when={"field": CONF_PROTOCOL_VARIANT, "operator": ConditionOperator.IN, "value": ["dreamlab2", "tss_remote", "homezone", "innova2"]},
+                when={"field": CONF_PROTOCOL_VARIANT, "operator": ConditionOperator.IN, "value": ["dreamlab2", "tss_remote", "homezone", "innova2", *richmat_page_apps.APPS]},
             ),
         ),
         normalize=_classic_normalize,
@@ -6217,6 +6299,24 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
         validate=_aeroflex_bed_errors,
         title=lambda _data: aeroflex_bed.NAME,
     ),
+    BED_TYPE_SUTA_INTRETECH: _asking(
+        BED_TYPE_SUTA_INTRETECH,
+        questions=(
+            Question(CONF_PROTOCOL_VARIANT, suta_intretech_app.MODEL_CHOICES, VARIANT_AUTO),
+            Question(CONF_SUTA_INTRETECH_PIN, default="", text=True),
+        ),
+        owns={
+            CONF_MOTOR_COUNT: SET_BY_PROFILE,
+            CONF_HAS_MASSAGE: SET_BY_PROFILE,
+            CONF_MOTOR_PULSE_COUNT: 1,
+            CONF_MOTOR_PULSE_DELAY_MS: 300,
+        },
+        seed=_discovered_name_seed,
+        normalize=_suta_intretech_normalize,
+        validate=_suta_intretech_errors,
+        derive=_suta_intretech_settings,
+        title=lambda _data: suta_intretech_app.APP_NAME,
+    ),
     BED_TYPE_ZINUS: _asking(
         BED_TYPE_ZINUS,
         questions=(
@@ -6285,17 +6385,20 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
         owns={CONF_MOTOR_COUNT: 2, CONF_HAS_MASSAGE: False, CONF_DISABLE_ANGLE_SENSING: True},
     ),
     # The user code is asked for only when the mattress refuses the default one.
-    BED_TYPE_IBEDFLEX: _asking(
-        BED_TYPE_IBEDFLEX,
-        questions=(
-            Question(CONF_PRODUCT_TYPE, {k: v.title for k, v in ibedflex.MODELS.items()}),
-            Question(
-                ibedflex.CONF_LAYOUT, {k: v.title for k, v in ibedflex.LAYOUTS.items()}
+    **{
+        BED_TYPE_IBEDFLEX if variant == VARIANT_AUTO else f"{BED_TYPE_IBEDFLEX}:{variant}": _asking(
+            BED_TYPE_IBEDFLEX,
+            questions=(
+                Question(CONF_PRODUCT_TYPE, {k: v.title for k, v in app.models.items()}),
+                Question(
+                    ibedflex.CONF_LAYOUT, {k: v.title for k, v in ibedflex.LAYOUTS.items()}
+                ),
             ),
-        ),
-        seed=_ibedflex_seed,
-        owns={CONF_MOTOR_COUNT: 2, CONF_HAS_MASSAGE: False, CONF_DISABLE_ANGLE_SENSING: True},
-    ),
+            seed=partial(_ibedflex_seed, app.models),
+            owns={CONF_MOTOR_COUNT: 2, CONF_HAS_MASSAGE: False, CONF_DISABLE_ANGLE_SENSING: True},
+        )
+        for variant, app in ibedflex.APPS.items()
+    },
     BED_TYPE_AIRWAVY: SetupProfile(
         owns={CONF_MOTOR_COUNT: 2, CONF_HAS_MASSAGE: False, CONF_DISABLE_ANGLE_SENSING: True},
     ),
@@ -6322,6 +6425,21 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
             _model_from_name_seed, cheers_z_series.remote_from_name, cheers_z_series.REMOTES
         ),
     ),
+    **{
+        bed_type: SetupProfile(
+            questions=(
+                Question(CONF_PRODUCT_TYPE, {key: box.label for key, box in boxes.items()}),
+            ),
+            owns={
+                CONF_MOTOR_COUNT: 2,
+                CONF_HAS_MASSAGE: False,
+                CONF_DISABLE_ANGLE_SENSING: True,
+                CONF_MOTOR_PULSE_DELAY_MS: SET_BY_PROFILE,
+            },
+            seed=partial(_nowsleep_seed, bed_type),
+        )
+        for bed_type, boxes in nowsleep.APPS.items()
+    },
     BED_TYPE_SS_SLEEP: SetupProfile(
         questions=(
             Question(
@@ -7428,11 +7546,20 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
             CONF_MOTOR_PULSE_DELAY_MS: 200,
         },
     ),
+    BED_TYPE_LACLOUD_PHARAOH: SetupProfile(
+        owns={
+            CONF_MOTOR_COUNT: 3,
+            CONF_HAS_MASSAGE: False,
+            CONF_DISABLE_ANGLE_SENSING: True,
+            CONF_MOTOR_PULSE_DELAY_MS: SET_BY_PROFILE,
+        },
+    ),
     BED_TYPE_SIMMONS_PLUS: SetupProfile(
         owns={
             CONF_MOTOR_COUNT: 2,
             CONF_HAS_MASSAGE: False,
             CONF_DISABLE_ANGLE_SENSING: True,
+            CONF_PROTOCOL_VARIANT: VARIANT_AUTO,
             CONF_MOTOR_PULSE_DELAY_MS: SET_BY_PROFILE,
         },
         questions=(
@@ -7443,6 +7570,17 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
             ),
         ),
         seed=_simmons_plus_seed,
+    ),
+    f"{BED_TYPE_SIMMONS_PLUS}:{SIMMONS_PLUS_VARIANT_HK}": SetupProfile(
+        owns={
+            CONF_MOTOR_COUNT: 2,
+            CONF_HAS_MASSAGE: False,
+            CONF_DISABLE_ANGLE_SENSING: True,
+            CONF_PROTOCOL_VARIANT: SIMMONS_PLUS_VARIANT_HK,
+            CONF_MOTOR_PULSE_DELAY_MS: SET_BY_PROFILE,
+        },
+        seed=_simmons_plus_seed,
+        title=lambda _data: "SIMMONS HK app",
     ),
     BED_TYPE_SIMMONS_BLUE: SetupProfile(
         owns={
@@ -7524,6 +7662,7 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
     ),
     BED_TYPE_VITAPUR_RISEPRO: _jiecang_layout_app(BED_TYPE_VITAPUR_RISEPRO),
     BED_TYPE_DREAM_MOTION: _jiecang_layout_app(BED_TYPE_DREAM_MOTION),
+    BED_TYPE_DREAM_COMFORT: _jiecang_layout_app(BED_TYPE_DREAM_COMFORT),
     BED_TYPE_SMART_BED_LEA: _jiecang_model_app(BED_TYPE_SMART_BED_LEA, jiecang_profiles.LEA_MODELS, 200),
     BED_TYPE_DREAM_RELAX: _jiecang_model_app(BED_TYPE_DREAM_RELAX, jiecang_profiles.DREAM_RELAX_MODELS, 100),
     BED_TYPE_DUROFLEX_WAVE: SetupProfile(
@@ -7645,6 +7784,14 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
             )
             else {CONF_SECRET_MOTIONBED_RECEIVER: "secret_motionbed_confirm_receiver"}
         ),
+    ),
+    BED_TYPE_MOBE_MOTIONBED: SetupProfile(
+        owns={
+            CONF_MOTOR_COUNT: 2,
+            CONF_HAS_MASSAGE: False,
+            CONF_DISABLE_ANGLE_SENSING: True,
+            CONF_MOTOR_PULSE_DELAY_MS: mobe_motionbed.REFRESH_MS,
+        },
     ),
     BED_TYPE_MOK_PLANET: SetupProfile(
         owns={CONF_MOTOR_COUNT: 2, CONF_HAS_MASSAGE: False, CONF_DISABLE_ANGLE_SENSING: True,

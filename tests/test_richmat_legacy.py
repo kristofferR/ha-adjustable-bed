@@ -8,6 +8,7 @@ from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
+from homeassistant.exceptions import ServiceValidationError
 
 from custom_components.adjustable_bed import const
 from custom_components.adjustable_bed.app_profiles import per_side_profile
@@ -211,7 +212,12 @@ async def test_all_profile_controls_run_on_captured_gatt_and_expose_specs(clock,
         assert all(bool(b.hold) == action.motion for b in buttons if not b.key.endswith("_save"))
         assert ctrl.execution.hold_for(action.key) == ("stream" if action.motion else None)
         c.client.write_gatt_char.reset_mock()
-        await ctrl.action(action.key, duration_ms=1)
+        reset = bed._resets(action)
+        if reset:
+            assert all(b.enforce_confirmation for b in buttons)
+            with pytest.raises(ServiceValidationError):
+                ctrl.validate_request(action.key, 1)
+        await ctrl.action(action.key, duration_ms=1, confirmed=reset)
         assert all(len(call.args[1]) == 1 for call in c.client.write_gatt_char.call_args_list)
         if action.programmable:
             c.client.write_gatt_char.reset_mock()

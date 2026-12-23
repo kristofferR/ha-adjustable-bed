@@ -173,7 +173,9 @@ class Receiver:
             raise ValueError("Unavailable BED alarm slot")
         close = not self.triple and data[2:] == bytes(7)
         if not close and (
-            data[3] not in (1, 9, 5, 6, 8)
+            # Bit 7 repeats the chosen days. Without it one day is set, once.
+            (data[2] <= 0x80 and data[2] not in (1, 2, 4, 8, 16, 32, 64))
+            or data[3] not in (1, 9, 5, 6, 8)
             or data[4] > 23
             or data[5] > 59
             or data[6]
@@ -224,7 +226,7 @@ def _alarm(
     enabled: bool = True,
     hour: int = 7,
     minute: int = 30,
-    week: int = 127,
+    week: int = 255,
     action: int = 0,
     soft: bool = False,
 ) -> Description:
@@ -280,7 +282,7 @@ def build(route: Route) -> Recipe | None:
         for action in range(5):
             extra[f"alarm:action_{action}"] = _alarm(1, action=action)
     extra["alarm:slot_3"] = _alarm(3, action=2)
-    extra["alarm:repeat"] = _alarm(1, week=65)
+    extra["alarm:repeat"] = _alarm(1, week=193)
     extra["alarm:once"] = _alarm(2 if bed.triple else 1, hour=2, minute=45, week=0)
     if bed.triple:
         extra["alarm:close_once"] = _alarm(1, enabled=False, hour=2, minute=45, week=128)

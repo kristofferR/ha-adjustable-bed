@@ -37,11 +37,11 @@ app. Every guide follows the [bed guide format](BED_GUIDE_FORMAT.md).
 | [AHB MyBed](beds/ahb-mybed.md) | [Adjustable base](beds/keeson.md#ahb-mybed-base) and mattress pump with a firmness per side | |
 | [AI Bed and MPE Smart Bedding](beds/ai_bed.md) | Numbered AI Bed and MPE Smart Bedding models, Limos, HJ001, QRRM and the H122, M62BS and M61S adaptive mattresses | Shared |
 | [Air-Pedic and Kingsdown SleepSmart](beds/air-pedic.md) | Air-Pedic, Instant Comfort 1.6 and Personal Comfort 1.6: ANM and RAS mattresses, Reverie, RPLC and REV bases, SleepSmart pump and ZedBed bases | Shared |
-| [Aireloom Adapt / React, iBedFLEX and BlueTec](beds/aireloom-adapt.md) | Pressure mattresses with chamber controls and sleep recording | Shared |
+| [Aireloom Adapt / React, iBedFLEX, BlueTec, Rezet and NGmatt](beds/aireloom-adapt.md) | Pressure mattresses with chamber controls and sleep recording | Shared |
 | [AirWavy](beds/airwavy.md) | Air mattress with pressure, vibration and a speaker | |
 | [Alya Smart Furnishing](beds/alya.md) | Alya app BLE types and twelve explicit layouts | |
 | [AMINACH Basic and Platinum](beds/aminach.md) | Basic and Platinum apps with one, two or three motors | Shared |
-| [Ativitá family](beds/ativita.md) | Ativitá, Sono Quality, Kenko Light, NipponBrasil, Probel Controle, Kenko Patto Relax, Fisiosonno, Bell’Arte, Takeda Colchões, RelaxMag Infinity, Vida Mais, Haiflex, Sleep AZ, Damie, Trinomio, Plenosono, 7Connect, Ativitá Lite | Shared |
+| [Ativitá family](beds/ativita.md) | Ativitá, Sono Quality, Kenko Light, NipponBrasil, Probel Controle, Kenko Patto Relax, Fisiosonno, Bell’Arte, Takeda Colchões, RelaxMag Infinity, Vida Mais, Haiflex, Sleep AZ, Damie, Trinomio, Plenosono, 7Connect, Baroni, Ativitá Lite | Shared |
 | [Auping](beds/auping.md) | Auping Connect with the Smart Base remote: one to three motors, single, double and large beds | |
 | [Auto Pilot 2.0](beds/auto-pilot-2.md) | Diamond Mattress firmness, heating, vibration, massage and sleep readings | |
 | [AVEK Ergo System and MOTECK Bluetooth adapters](beds/avek.md) | AVEK firmness controls and MOTECK TBA5 / SIGMA BK, BLE Adapter and UMEC BLE Adapter motor controls | Shared |
@@ -50,7 +50,7 @@ app. Every guide follows the [bed guide format](BED_GUIDE_FORMAT.md).
 | [BERUN](beds/berun.md) | BERUN versions 6–9 | Shared |
 | [Beyond Sleep](beds/beyond-sleep.md) | Beyond Sleep adjustable base and Vibra Sonic mattress, [vibrasonic](beds/beyond-sleep.md#vibrasonic-app) audio and vibration | Shared |
 | [Bryte](beds/bryte.md) | Bryte Balance and BRYTE Bed & Sleep Service mattress firmness, heating and cooling, waves and wake settings | |
-| [BTvibro massage mattresses](beds/btvibro.md) | Ten Brazilian massage apps: programs, sides, heating, light, alarm, and the Therapy BTvibro base | Shared |
+| [BTvibro massage mattresses](beds/btvibro.md) | Fifteen Brazilian massage apps: programs, sides, heating, light, alarm, and an adjustable base in five of them | Shared |
 | [Casper Base](beds/casper-base.md) | The Casper Base app, sleep sensors and remote finder | |
 | [CHEERS Smart Bed](beds/cheers-smart-bed.md) | CHEERS Smart Bed and 5-Star Mattress storage beds | Shared |
 | [CHEERS Smart Butler](beds/cheers-smart-butler.md) | Adjustable mattress and numbered motor receivers | |
@@ -100,12 +100,13 @@ app. Every guide follows the [bed guide format](BED_GUIDE_FORMAT.md).
 | [Nectar, Mattress Firm 900 and Sealy (Okin)](beds/okin-5a.md) | Nectar, Mattress Firm 900 / iFlex, Sealy Posturematic (the CB35 receiver and the Sealy Posturematic app), DewertOkin ELEVATE, Rize Contempo III, Rize Clarity II, Jerome's C3, Power Bob Ultra, iFit Transformer and Rize Aviada | Shared |
 | [Nerum](beds/nerum.md) | The Nerum app | |
 | [Neuma By Duroflex](beds/neuma.md) | Two-chamber air mattresses with firmness controls and pressure readings | |
+| [Nowsleep and whaleSLEEP](beds/nowsleep.md) | The Nowsleep, Nova & Sleep, Bed Stay, Motion Shop and whaleSLEEP remotes from Korea | |
 | [OCTO Smart Control](beds/octo.md) | OCTO receivers, the RTV TV lift, Octo Remote Star2 and Cosyworld Smart Control | |
 | [Octo Star2 receivers](beds/octo-star2.md) | Spirit Adaptix, Swiss Sense, OCTO-Intelligent Home and PMT remotes, and the Star2 key frames | Shared |
 | [Okin and DewertOkin](beds/okin-nframe.md) | Flex Remote, DANDY HOME, HILDING ANDERS, Easy Rest ER-800, BicoFlex, OKIN smart remote 2.1, swissflex, Grand Luxe, rummel remote, RUF Betten Motor, RÖWA Fernbedienung, Okimat, DewertOkin, DEWERT smart remote, Okin CST and DOT, Leggett & Platt Okin, Customatic, Jordan's, SIMMONS, Simmons Blue, SleepEase, Harlequin adjustable mattress, StarCode AdjustableM5X4, Shuda, Okin 64-Bit, eShine E2000 to E5000, Superior sleep, Leva Bed Remote and other Okin apps | Shared |
 | [Okin CB37](beds/okin-cb37.md) | CB37 receivers selected by the Calma app | |
 | [OKIN Smart Sleep](beds/smart-sleep.md) | The OKIN Smart Sleep app | |
-| [Okin SoundWave](beds/okin-soundwave.md) | Symphony Sleep Sense and Secret Motion Bed | Shared |
+| [Okin SoundWave](beds/okin-soundwave.md) | Symphony Sleep Sense, Secret Motion Bed and MOBE Motion Bed | Shared |
 | [Ortho-Well air mattresses](beds/orthowell.md) | Shoulder and pelvic zones, or a left and a right side | Shared |
 | [Paramount](beds/paramount.md) | The Paramount bed operation app | |
 | [Personal Comfort / Instant Comfort](beds/personal-comfort.md) | Personal Comfort and Instant Comfort ANM and RA air units, Malouf and Reverie bases | |
@@ -114,7 +115,7 @@ app. Every guide follows the [bed guide format](BED_GUIDE_FORMAT.md).
 | [Restonic](beds/restonic.md) | The Restonic app, Prime, Lombar and Infinity layouts | |
 | [Reverie](beds/reverie.md) | Reverie Nightstand, Reverie Remote, Mattress1st Remote, Serta Motion Signature and America's Sleep Specialists | Shared |
 | [Reverie Pairlink](beds/reverie-pairlink-sdk.md) | Reverie Pairlink (R510L / Harmoniq) | |
-| [Richmat](beds/richmat.md) | Sven & Son (Classic, Harmony, Bliss, Platinum), Richmat remotes, GM Bed Control, RMControl, Avocado 2.0, Avocado Adjustable Base (Plus), Avocado Eco Base, Smart Base and Bedtech Bed Control (200IV2 / A8RM), Richmat Easy Rest (A8RM), Maxprime, BedTech and Bed Tech, DoctorSleep, RMBed and RMSmart Bed, BedSmart / X-Series, L&P MlRM and both L&P Adjustable Base apps, the Richmat MH apps, Thomas Cole Sleep, ENSO Sleep Control, HJBed, eShine E6000, Good Vibe Sleep, Lunio, Luuna, Majestic Home, MLILY, Saatva, Dream Sense Bed, Dreamlab Control, TSS Remote, the older RMControl, Bailey's Bed Control, INNOVA, LP Adjustable Base and W.Silver apps, Super Colchones, SleepEvolution, S&S Base (Silk & Snow), Likimio, FLEXX LINK, Germany Motions GM Bed Control, Nordic-Ergo, +XP BASE, Dorsal / Roomi and other Richmat-based apps, SleepMor, 朗乐福 (Longlife), Nisco Base, Position Beds, Velocity Sleep, 普托米亚 (Perdormire), DOCK 86, Diamond Mattress | Shared |
+| [Richmat](beds/richmat.md) | Sven & Son (Classic, Harmony, Bliss, Platinum), Richmat remotes, GM Bed Control, RMControl, Avocado 2.0, Avocado Adjustable Base (Plus), Avocado Eco Base, Smart Base and Bedtech Bed Control (200IV2 / A8RM), Richmat Easy Rest (A8RM), Maxprime, BedTech and Bed Tech, DoctorSleep, RMBed and RMSmart Bed, BedSmart / X-Series, L&P MlRM and both L&P Adjustable Base apps, the Richmat MH apps, Thomas Cole Sleep, ENSO Sleep Control, HJBed, eShine E6000, Good Vibe Sleep, Lunio, Luuna, Majestic Home, MLILY, Saatva, Dream Sense Bed, Dreamlab Control, TSS Remote, the older RMControl, Bailey's Bed Control, INNOVA, LP Adjustable Base and W.Silver apps, Super Colchones, SleepEvolution, S&S Base (Silk & Snow), Likimio, FLEXX LINK, Germany Motions GM Bed Control, Nordic-Ergo, +XP BASE, Dorsal / Roomi and other Richmat-based apps, SleepMor, 朗乐福 (Longlife), Nisco Base, Position Beds, Velocity Sleep, 普托米亚 (Perdormire), DOCK 86, Diamond Mattress, iLift, 造作 (ZaoZuo), 福乐 (Fule), Brentwood Base, Platinum by MLILY, Dezzen, MIKA, OHKAWA, 花花卡莎 (Fafacasa) | Shared |
 | [RUF and related apps](beds/ruf-richmat-apps.md) | RUF Betten, W.Silver Products, AMERICANSTAR, Bailey's Bed Control and TX | |
 | [S-Matic](beds/smatic.md) | The S-Matic 2.0 app and Starsprings mattresses with two firmness zones | |
 | [Sealy Smart Life China](beds/sealy-smart-life.md) | The Sealy Smart Life China direct Bluetooth remote | |
@@ -129,7 +130,7 @@ app. Every guide follows the [bed guide format](BED_GUIDE_FORMAT.md).
 | [Sleepy's Elite](beds/sleepys.md) | The MFRM Sleepy's Elite app and the BOX15, BOX24 and BOX25 receivers | |
 | [SleepyQ](beds/sleepyq.md) | Air bed firmness, lift positions, anti-snore and wake-up alarms | Shared |
 | [Smart Comfort seats](beds/smart-comfort.md) | Smart Comfort by SYNARGY and Smart Comfort (SYNERGY) | |
-| [Smart Zone Bed](beds/smart-zone-bed.md) | 2ZONE, iZONE, 6ZONE, [Saatva Solaire](beds/smart-zone-bed.md#saatva-solaire) and [Smart Air Bed](beds/smart-zone-bed.md#smart-air-bed) mattress pressure controls | Shared |
+| [Smart Zone Bed](beds/smart-zone-bed.md) | 2ZONE, iZONE, 6ZONE, [Saatva Solaire and Digital Sleep](beds/smart-zone-bed.md#saatva-solaire) and [Smart Air Bed](beds/smart-zone-bed.md#smart-air-bed) mattress pressure controls | Shared |
 | [SmartBed app](beds/smartbed.md) | SmartBed receiver profiles and headboards | |
 | [Snore Monitor](beds/onlysnore.md) | The Snore Monitor app | |
 | [Sofasis](beds/sofasis.md) | Sofasis Home and Sofasis Home Bluetooth: sofa beds, recliners and bars with one motor per unit | |
@@ -139,6 +140,7 @@ app. Every guide follows the [bed guide format](BED_GUIDE_FORMAT.md).
 | [StarCode AdjustableM5X5](beds/starcode-m5x5.md) | The AdjustableM5X5 app | |
 | [Stareep](beds/stareep.md) | R3 and S3 motor bases, S3 mattresses, MI 70 temperature control, TSC SensAI Mattress and AI MATTRESS | |
 | [SUTA](beds/suta.md) | SUTA Smart Home, trueMotion, King Koil (SUTA) and Zinus智能 M666 | Shared |
+| [SUTA (Intretech)](beds/suta-intretech.md) | SUTA 200i, 500i, 800l, 800h and 900i (Intretech framed and legacy 5-byte) | |
 | [Svane Remote](beds/svane.md) | The Svane Remote app | |
 | [Taly Sleep](beds/taly.md) | Taly frames, Trimix hubs and air chambers, Sealy Trial A12, and Taly temperature units | Shared |
 | [TEC MOON and Shindo](beds/tec-moon.md) | Massage mattresses with five programs, four zones and heat | |

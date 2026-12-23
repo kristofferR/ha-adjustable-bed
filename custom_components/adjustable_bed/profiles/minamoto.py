@@ -109,12 +109,12 @@ def p1_alarm_frame(target: AlarmReport, sibling: AlarmReport) -> bytes:
 
 
 def p2_alarm_frame(target: AlarmReport) -> bytes:
-    """Encode Minamoto's independent slot write (opcodes 05 and 07)."""
+    """Encode Minamoto's independent slot write (opcodes 05 and 06)."""
     fields = (
         (target.weekdays, target.mode, target.hour, target.minute, 0, 1, 1)
         if target.enabled else (0,) * 7
     )
-    return okin_nframe.record({1: 0x05, 2: 0x07}[target.slot], fields)
+    return okin_nframe.record({1: 0x05, 2: 0x06}[target.slot], fields)
 
 
 def alarm_reports(route: str, data: bytes) -> tuple[AlarmReport, ...]:

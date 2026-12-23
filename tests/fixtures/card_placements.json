@@ -302,6 +302,9 @@
  "binary_sensor:konfurt_alarm_on": {
   "card_section": "hidden"
  },
+ "binary_sensor:lacloud_pharaoh_alarm_enabled": {
+  "card_section": "hidden"
+ },
  "binary_sensor:leggett_alarm_indicator": {
   "card_section": "hidden"
  },
@@ -348,6 +351,9 @@
   "card_section": "hidden"
  },
  "binary_sensor:mline_privacy": {
+  "card_section": "hidden"
+ },
+ "binary_sensor:mobe_motionbed_preset_running": {
   "card_section": "hidden"
  },
  "binary_sensor:morpheus_alarm_enabled": {
@@ -1683,6 +1689,9 @@
   "card_role": "up",
   "card_motor": "dorsal_zero_gravity"
  },
+ "button:dream_comfort_refresh": {
+  "card_section": "hidden"
+ },
  "button:dream_motion_automatic_light": {
   "card_section": "lighting"
  },
@@ -2676,6 +2685,9 @@
  },
  "button:konfurt_query_alarm": {
   "card_section": "utility"
+ },
+ "button:lacloud_pharaoh_refresh_alarm": {
+  "card_section": "hidden"
  },
  "button:langjue_alarm_refresh": {
   "card_section": "hidden"
@@ -5143,6 +5155,9 @@
   "card_role": "up",
   "card_motor": "storage_platform"
  },
+ "button:suta_intretech_refresh_diagnostics": {
+  "card_section": "hidden"
+ },
  "button:suta_king_koil_alarms": {
   "card_section": "hidden"
  },
@@ -6111,10 +6126,6 @@
  "cover:lumbar_lower": {
   "card_section": "motors",
   "card_motor": "lumbar_lower"
- },
- "cover:lumbar_pillow": {
-  "card_section": "motors",
-  "card_motor": "lumbar_pillow"
  },
  "cover:lumbar_upper": {
   "card_section": "motors",
@@ -7777,7 +7788,7 @@
   "card_section": "firmness"
  },
  "number:smart_base_fan_timer": {
-  "card_section": "utility"
+  "card_section": "climate"
  },
  "number:smart_base_lamp_seconds": {
   "card_section": "lighting"
@@ -8495,7 +8506,7 @@
   "card_section": "firmness"
  },
  "select:innova_control_timer_progress": {
-  "card_section": "massage"
+  "card_section": "climate"
  },
  "select:intellibed_hhc_light_color": {
   "card_section": "lighting"
@@ -8730,8 +8741,11 @@
  "select:richmat_classic_program": {
   "card_section": "utility"
  },
- "select:richmat_easy_rest_timer": {
+ "select:richmat_classic_side": {
   "card_section": "utility"
+ },
+ "select:richmat_easy_rest_timer": {
+  "card_section": "climate"
  },
  "select:richmat_mh_motor_mode": {
   "card_section": "utility"
@@ -9059,6 +9073,9 @@
  },
  "select:stareep_snore_sensitivity": {
   "card_section": "utility"
+ },
+ "select:suta_intretech_controlled_side": {
+  "card_section": "motors"
  },
  "select:suta_king_koil_massage_mode": {
   "card_section": "massage"
@@ -9766,6 +9783,9 @@
  "sensor:doublesleep_use_side": {
   "card_section": "utility"
  },
+ "sensor:dream_comfort_alarm_time": {
+  "card_section": "hidden"
+ },
  "sensor:dream_motion_alarm_time": {
   "card_section": "hidden"
  },
@@ -9878,6 +9898,9 @@
  },
  "sensor:ergoguest_anti_snore_sensitivity": {
   "card_section": "hidden"
+ },
+ "sensor:ergomotion4_massage_wave": {
+  "card_section": "massage"
  },
  "sensor:ergosportive_anti_snore_angle": {
   "card_section": "hidden"
@@ -10400,6 +10423,9 @@
   "card_role": "timer"
  },
  "sensor:konfurt_wave": {
+  "card_section": "hidden"
+ },
+ "sensor:lacloud_pharaoh_alarm_time": {
   "card_section": "hidden"
  },
  "sensor:langjue_alarm_time": {
@@ -11816,6 +11842,20 @@
  },
  "sensor:superior_sleep_timer_seconds": {
   "card_section": "hidden"
+ },
+ "sensor:suta_intretech_bed_count": {
+  "card_section": "hidden"
+ },
+ "sensor:suta_intretech_firmware_version": {
+  "card_section": "hidden"
+ },
+ "sensor:suta_intretech_lumbar_extension": {
+  "card_section": "motors",
+  "card_role": "position",
+  "card_motor": "lumbar"
+ },
+ "sensor:suta_intretech_massage_timer": {
+  "card_section": "massage"
  },
  "sensor:svane_firmware": {
   "card_section": "hidden"

@@ -1,7 +1,7 @@
 """AW MOTION tables generated from its own typed product profiles."""
 
 from custom_components.adjustable_bed.beds.dreamsense.protocol import light_seconds
-from custom_components.adjustable_bed.beds.dreamsense.transport import LIKIMIO_ROUTES
+from custom_components.adjustable_bed.beds.dreamsense.transport import ROUTES
 from custom_components.adjustable_bed.codec import richmat as codec
 from custom_components.adjustable_bed.profiles.awmotion import CHOICES, PROFILES, SCAN_WORDS
 from custom_components.adjustable_bed.profiles.dreamsense import PROBE_MS, TICK_MS
@@ -46,7 +46,7 @@ def render() -> str:
             ("Service", "Write", "Basic commands"),
             (
                 (f"`{service}`", f"`{write}`", "Raw" if single else "Framed")
-                for service, write, single in LIKIMIO_ROUTES
+                for service, write, single in ROUTES
             ),
         ),
         "##### Startup, release and settings",

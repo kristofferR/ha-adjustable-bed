@@ -131,10 +131,13 @@ _MOTORS: Final[dict[str, str]] = {
     "all motor": "all_motors",
     "all motors": "all_motors",
     "whole bed": "all_motors",
-    "bed height": "bed_height",
+    # display_label drops the leading "Bed" of "Bed height".
+    "height": "bed_height",
     "whole bed tilt": "bed_tilt",
     "head tilt": "head_tilt",
     "foot tilt": "foot_tilt",
+    "head end tilt": "head_end_tilt",
+    "foot end tilt": "foot_end_tilt",
     "headrest": "headrest",
     "head rest": "headrest",
     "mid-body": "mid_body",
@@ -207,6 +210,14 @@ _EXTRA_WORDS: Final = re.compile(
     re.IGNORECASE,
 )
 _CLOCK: Final = re.compile(r"\bclock\b", re.IGNORECASE)
+_FACTORY_RESET: Final = re.compile(r"\bfactory reset\b", re.IGNORECASE)
+# The names the Richmat apps' remotes give the key that locks the control box.
+# Other makers' locks have other names and do not ask.
+_BOX_LOCK: Final = re.compile(
+    r"(?:(?:left|right|both) )?(?:(?:control box|controller|smart set) )?lock"
+    r"(?: on/off)?(?: \(.+\)| (?:left|right|both|mode \d+))?",
+    re.IGNORECASE,
+)
 # Both ends moving in opposite directions: a one-touch position, not a motor row.
 _COMBO: Final = re.compile(
     r"(?:head|foot) (?:up|down)(?: and)? (?:head|foot) (?:up|down|stop)", re.IGNORECASE
@@ -390,6 +401,7 @@ def catalog_button(
     *,
     kind: Kind | None = None,
     meaning: str | None = None,
+    locks: bool = False,
     **kwargs: Any,
 ) -> ControllerButtonSpec | None:
     """Build the button a catalog action is, or None for a placeholder slot.
@@ -397,6 +409,7 @@ def catalog_button(
     ``meaning`` is the catalog's own name for the control (an app enum) when
     ``label`` is a terse or translated screen label: it decides the shape, and
     ``label`` stays the name unless the shared description names it.
+    ``locks`` marks a key that locks the control box under another name.
     """
     control = classify(meaning if meaning is not None else label, kind=kind)
     if control is None:
@@ -424,6 +437,14 @@ def catalog_button(
             else {"action": name}
         )
         control = replace(control, name=name, placeholders=placeholders)
+    if _FACTORY_RESET.search(control.name):
+        # It wipes what the bed has stored, whichever app or remote lists it.
+        kwargs |= {"enforce_confirmation": True, "combine_confirmed": True, "enabled": False}
+    elif locks or _BOX_LOCK.fullmatch(control.name):
+        # It locks or unlocks the whole bed without saying which. A pair keeps the
+        # shared button it has: one that already asked never had any.
+        asked = kwargs.get("requires_confirmation") or kwargs.get("enforce_confirmation")
+        kwargs |= {"enforce_confirmation": True, "combine_confirmed": not asked}
     requires_confirmation = (
         kwargs.pop("requires_confirmation", False)
         # A button that refuses an ordinary press must offer the confirmed one.
@@ -447,6 +468,20 @@ def catalog_button(
         requires_confirmation=requires_confirmation,
         entity_registry_enabled_default=kwargs.pop("enabled", True) and control.enabled,
         **kwargs,
+    )
+
+
+def child_lock_button() -> ControllerButtonSpec:
+    """The standard Child lock button, for a bed whose lock key must ask first."""
+    return ControllerButtonSpec(
+        "child_lock_toggle",
+        "Child lock",
+        lambda controller: controller.child_lock_toggle(),
+        icon="mdi:lock",
+        translation_key="child_lock_toggle",
+        requires_confirmation=True,
+        enforce_confirmation=True,
+        combine_confirmed=True,
     )
 
 

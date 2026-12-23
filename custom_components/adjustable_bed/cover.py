@@ -320,6 +320,7 @@ def _build_cover_description(
         name_placeholders=spec.translation_placeholders,
         opens_only=spec.opens_only,
         single_press=spec.single_press,
+        entity_registry_enabled_default=spec.entity_registry_enabled_default,
     )
 
 

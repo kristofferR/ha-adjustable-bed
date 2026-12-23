@@ -166,7 +166,8 @@ MI_WHOLE_RIGHT_TARGET = (
     (37.7, "aa101563bef0e245e2198c4a18b8f00930d8e47200"),
 )
 
-# Synthetic opcode 50 values through the sender that SensAI and AI MATTRESS keep.
+# Synthetic opcode 50 values as the apps' own senders write them. The first is whole, the
+# second a byte short and the last two have a wrong checksum.
 MI_SHORT_FORMAT = (
     ("500004", "aa1015c0432b6b1ea166be2521904dfc5fe45cd904"),
     ("500107", "aa10142a61fa74855b7102c6d72d826b2bd36de6"),

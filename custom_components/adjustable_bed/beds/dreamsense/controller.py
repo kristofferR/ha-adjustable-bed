@@ -71,7 +71,7 @@ from ..entity_specs import (
     MotorControlSpec,
 )
 from ..lifecycle import CapabilitySnapshotPolicy, ControllerSession
-from ..richmat.alarms import next_repeat_alarm_slot
+from ..richmat.alarms import alarm_list_settled, next_repeat_alarm_slot
 from . import protocol as p
 from .receive import Alarm, Receive
 from .transport import ROUTES, GattRoute, Session, select
@@ -210,7 +210,8 @@ class DreamSenseController(BedController):
         self._active_action = False
         self._local_stop = asyncio.Event()
         saved = capability_snapshot or {}
-        single = saved.get("single")
+        # Dream Sense stored the opposite under "single" before its routes were corrected.
+        single = saved.get("bare_keys")
         if (
             self._selection.single is None
             and saved.get("product") == product
@@ -571,7 +572,7 @@ class DreamSenseController(BedController):
     def capability_snapshot(self) -> dict[str, object]:
         return {
             "product": self.profile.product,
-            "single": self._selection.single,
+            "bare_keys": self._selection.single,
             **{k: k in self._known for k in ("clock", "light", "music")},
         }
 
@@ -1203,6 +1204,15 @@ class DreamSenseController(BedController):
         if self.profile.repeat:
             if self._allocates_repeat_alarms and not alarm.slot_provided:
                 session = self._live()
+                if not self._receive.alarm_list_read:
+                    # The app adds from its alarm page, which has read the list.
+                    with self._transaction():
+                        await self._request_alarm_list(own=False)
+                        await alarm_list_settled(
+                            lambda: self._receive.alarm_revision, self._coordinator.cancel_command
+                        )
+                        self._live()
+                    self._receive.alarm_list_read = True
                 number = next_repeat_alarm_slot(self._receive.occupied_alarm_slots)
                 if number is None:
                     raise invalid("richmat_repeat_alarm_full")
@@ -1261,14 +1271,14 @@ class DreamSenseController(BedController):
 
     def _repeat_alarm_add(self, alarm: AlarmRequest, number: int) -> bytes:
         mask = 1 | sum(1 << (7 - day) for day in set(alarm.weekdays))
-        return p.alarm_add(number, mask, self._alarm_code(alarm), alarm.hour, alarm.minute)
+        return p.alarm_add(number, alarm.hour, alarm.minute, self._alarm_code(alarm), mask)
 
     def _repeat_alarm_update(self, alarm: AlarmRequest, previous: Alarm) -> bytes:
         if alarm.enabled:
             return self._repeat_alarm_add(alarm, previous.number)
         return p.alarm_add(
-            previous.number, previous.repeat & 0xFE, previous.mode,
-            previous.hour, previous.minute, previous.second,
+            previous.number, previous.hour, previous.minute, previous.mode,
+            previous.repeat & 0xFE, previous.reserved,
         )
 
     async def configure_alarm(self, alarm: AlarmRequest) -> None:

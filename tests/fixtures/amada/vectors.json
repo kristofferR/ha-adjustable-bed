@@ -1183,7 +1183,7 @@
       "minute": 9,
       "second": 10
     },
-    "expected_bytes": "07 04 0b 1a 1b 05 08 09 0a",
+    "expected_bytes": "07 04 1a 0b 1b 05 08 09 0a",
     "evidence": [
       "E15",
       "E11"
@@ -1203,7 +1203,7 @@
       "minute": 59,
       "second": 58
     },
-    "expected_bytes": "07 04 01 1b 03 00 17 3b 3a",
+    "expected_bytes": "07 04 1b 01 03 00 17 3b 3a",
     "evidence": [
       "E15",
       "E11"

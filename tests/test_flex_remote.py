@@ -699,7 +699,12 @@ async def test_proxy_keeps_late_response_with_its_movement_or_fences_handle(hass
                         "device_id": [device.id],
                     }, blocking=True)
                 assert failure.value.translation_key == "bed_stop_unconfirmed"
-                assert receiver.frames == [vector("back_up", False)]
+                # The hold's release and the later STOP both went out on this link.
+                sent = [vector("back_up", False)] + [idle] * 24
+                assert receiver.frames == sent
+                with pytest.raises(BedNotConnectedError):
+                    await controller.hold_control("back_up", 90)
+                assert receiver.frames == sent
                 lock = async_get_connect_lock(hass, ADDRESS)
                 assert lock.proxy_disconnect_pending
 
@@ -797,7 +802,8 @@ async def test_scoped_stop_reports_original_zero_result(hass, acknowledge_first_
             if acknowledge_first_zero:
                 assert stop_result is None
                 assert async_get_connect_lock(hass, ADDRESS).proxy_disconnect_pending
-                assert zero_count == 2
+                # The lost repeat does not hold back the rest of the release.
+                assert zero_count == 11
                 await hass.services.async_call(const.DOMAIN, "stop_all", lease, blocking=True)
             else:
                 assert isinstance(stop_result, BedNotConnectedError)
@@ -1128,7 +1134,7 @@ async def test_scoped_stop_waits_for_neutral_after_rejected_survivor(hass, expir
             assert lock.proxy_disconnect_pending is (not native and fallback != "all_rejected")
             if fallback == "ack_then_timeout":
                 assert stopped is None
-                assert zero_writes == 2
+                assert zero_writes == 11
                 await call("stop_all", back_lease)
             else:
                 assert isinstance(stopped, BedNotConnectedError)

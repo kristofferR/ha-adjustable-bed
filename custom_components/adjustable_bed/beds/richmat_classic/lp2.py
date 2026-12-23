@@ -20,12 +20,12 @@ from ...card import CARD_HIDDEN, CARD_MASSAGE, CARD_UTILITY
 from ...codec import richmat as codec
 from ...command_scheduler import current_command_context, note_frame_skipped
 from ...controller_state import StateKey
-from ...errors import invalid
+from ...errors import BedNotConnectedError, invalid
 from ...execution import ExecutionCapabilities
 from ...profiles.lp2 import ALARM_COMBINATIONS
 from ...state_keys import MASSAGE_TIMER_MINUTES
-from ..base import BedController
-from ..cancellation import settled
+from ..base import CONTROLLER_GESTURE_RELEASE, BedController
+from ..cancellation import attempt_all, settled
 from ..catalog_buttons import MUSIC_LOCK_CODE, Kind, catalog_button, classify, unique_buttons
 from ..entity_specs import (
     ControllerButtonSpec,
@@ -41,6 +41,7 @@ from .protocol import (
     ALARM_QUERY,
     AROMA_QUERY,
     DESK_QUERY,
+    HELD_RELEASE_MS,
     INITIALIZE,
     LAMP_QUERY,
     Wire,
@@ -112,6 +113,11 @@ class Gesture:
     def once(self) -> bool:
         """Sent once per press, never held: a save, or the Set key that arms one."""
         return self.saves or self.resource.removeprefix("@string/") in _SET_KEYS
+
+    @property
+    def asks(self) -> bool:
+        """Whether it resets the bed or locks the control box."""
+        return self.resource.removeprefix("@string/") in ("com_reset", "k_lock")
 
     @property
     def key(self) -> str:
@@ -309,6 +315,20 @@ class Lp2Controller(RichmatClassicController):
                 await self._send(release(session.wire, self._mode if mode is None else mode))
 
         await settled(cleanup())
+
+    async def stop_all(self) -> None:
+        """Release every base: an action names its own, and nothing remembers it."""
+        self._worker.cancel()
+        if CONTROLLER_GESTURE_RELEASE.get():
+            return
+        session = self._session
+        framed = session is not None and session.wire == "FRAMED"
+        await attempt_all(
+            partial(self._release, HELD_RELEASE_MS, mode=mode)
+            for mode in (self._model.modes if framed else (0,))
+        )
+        if self._session is not session:
+            raise BedNotConnectedError  # A release after the lost link was left out.
 
     async def execute_action(
         self,
@@ -643,6 +663,7 @@ class Lp2Controller(RichmatClassicController):
                     if gesture.status == 1 and not gesture.once and not gesture.long
                     else None,
                     requires_confirmation=gesture.once or gesture.long,
+                    key_code=self._button(gesture.node).code(long=gesture.long),
                 )
             )
         result.append(

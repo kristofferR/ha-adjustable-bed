@@ -130,11 +130,7 @@ class DauphinController(OkinUartController):
             for axis in app.LAYOUTS[model]
             for direction, up in (("up", True), ("down", False))
         }
-        self._presets = {
-            preset: app.recall(route, preset)
-            for preset in app.PRESETS
-            if self.memory_slot_count or not preset.startswith("preset_memory_")
-        }
+        self._presets = {preset: app.recall(route, preset) for preset in app.PRESETS}
 
     @property
     def execution(self) -> ExecutionCapabilities:
@@ -327,11 +323,11 @@ class DauphinController(OkinUartController):
 
     @property
     def memory_slot_count(self) -> int:
-        return 0 if self.model == "fjora" else 2
+        return 2
 
     @property
     def supports_memory_presets(self) -> bool:
-        return self.memory_slot_count > 0
+        return True
 
     def standard_button_hold_spec(self, key: str) -> ControllerHoldSpec | None:
         return ControllerHoldSpec(key) if self.route == "p1" and key in self._presets else None
@@ -372,7 +368,7 @@ class DauphinController(OkinUartController):
 
     @property
     def supports_memory_programming(self) -> bool:
-        return self.route == "p2" and self.memory_slot_count > 0
+        return self.route == "p2"
 
     @property
     def memory_programming_requires_confirmation(self) -> bool:

@@ -319,7 +319,7 @@ async def test_settings_and_startup_use_current_link(runtime, clock):
         {"device_id": ["bed"], "enabled": False, "time": "07:30:00"},
         blocking=True,
     )
-    assert writes(co)[-4:] == [b"$z", b"$#003190012000008R\r", b"$z", b"$#001707300000002R\r"]
+    assert writes(co)[-4:] == [b"$z", b"$#003190012000008R\r", b"$z", b"$#073000001700002R\r"]
     assert timer_frame(119.5) == timer_frame(120)
 
     await bed.async_after_connect(session)
@@ -446,7 +446,7 @@ async def test_alarm_off_keeps_observed_time_or_requires_explicit_time(runtime, 
     status(start=True)
     await turn_off()
     await turn_off(time="00:00:00")
-    assert writes(co) == [b"$z", b"$#001707300000002R\r", b"$z", b"$#001700000000006R\r"]
+    assert writes(co) == [b"$z", b"$#073000001700002R\r", b"$z", b"$#000000001700006R\r"]
     status(hour="bad")
     co.client.write_gatt_char.reset_mock()
     with pytest.raises(ServiceValidationError) as invalid_time:

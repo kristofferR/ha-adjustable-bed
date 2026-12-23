@@ -37,7 +37,8 @@ Brands using Keeson/Ergomotion actuators:
 - Ergomotion Rio 6.0 (advertises as `KSBT04...`, works with KSBT protocol)
 - Tempur Zero G / Tempur Curve
 - Beautyrest Black
-- Simmons China beds that use the SIMMONS+ app (advertise as `KSBT01C...` or `KSBT05C...`)
+- Simmons beds from China and Hong Kong that use the SIMMONS+ or SIMMONS HK app (advertise as `KSBT01C...` or `KSBT05C...`)
+- BODYFRIEND LACLOUD Pharaoh (라클라우드 파라오, advertises with `OKIN` in its name)
 - ENSO
 - Dawn House
 - Restonic
@@ -113,6 +114,8 @@ Beautyrest bases that use one of the Keeson Bluetooth routes still work.
 | ✅ | Lotus Slimflex III 1.0 (5), not yet tested on hardware | `com.sfd.LotusRemote` | [Lotus Slimflex III](#lotus-slimflex-iii) |
 | ✅ | JD Jingzao | `com.keeson.jd_smartbed` | [JD Jingzao](#jd-jingzao) |
 | ✅ | SIMMONS+ 1.1.0 (10), not yet tested on hardware | `com.keeson.ximengsi` | [SIMMONS+](#simmons) |
+| ✅ | [SIMMONS HK](https://play.google.com/store/apps/details?id=com.keeson.ximengsi_hk) 1.1.1 (11), not yet tested on hardware | `com.keeson.ximengsi_hk` | [SIMMONS HK](#simmons-hk) |
+| ✅ | [라클라우드 파라오 모션케어](https://play.google.com/store/apps/details?id=com.bodyfriend.pharaohbed) 1.10, not yet tested on hardware | `com.bodyfriend.pharaohbed` | [LACLOUD Pharaoh](#lacloud-pharaoh) |
 | ✅ | [Adjustable Lite](https://play.google.com/store/apps/details?id=com.keeson.adjustablelite) | `com.keeson.adjustablelite` | [Adjustable Lite](#adjustable-lite-profile) |
 | ✅ | Restonic BT Remote | `com.keeson.restonicBT` | [Restonic BT](#restonic-bt-profiles) |
 | ✅ | INNOVA | `com.ore.sfm` | [INNOVA](#innova-profile) |
@@ -401,7 +404,8 @@ sections.
 |-------------------|----------|
 | `base` / `base-i5` | Ambiguous: Auto keeps the Base profile; Purple Premium uses E5/8-byte and Sleep Harmony uses E6/9-byte, so select either profile explicitly. Restonic BT (`base-i4` / `base-i5`) users select their remote's profile |
 | `KSBT01C` | Nordic UART with 6-byte packets; select the Adjustable Lite profile for that app |
-| `KSBT01C`, `KSBT05C` | Also used by [SIMMONS+](#simmons), which a new bed with either name is offered beside Keeson |
+| `KSBT01C`, `KSBT05C` | Also used by [SIMMONS+](#simmons) and [SIMMONS HK](#simmons-hk), which a new bed with either name is offered beside Keeson |
+| `OKIN` anywhere | Shared by many apps. A new bed is also offered [LACLOUD Pharaoh](#lacloud-pharaoh) |
 | `KSBT03C` | Nordic UART with 6-byte packets (3 motors: no head tilt; e.g. Ergomotion Rio 5.0); Adjustable Lite users select its profile |
 | `KSBT04` | Nordic UART with 6-byte packets (confirmed Rio 6.0 family) |
 | `KSBT04C` | Ambiguous: Auto keeps the legacy generic checksum profile; Purple Plus uses a trailing zero and Sleep Harmony uses app-specific checksum/release behavior, so select either profile explicitly |
@@ -2168,8 +2172,7 @@ controls instead change one degree every 200 ms and send only on release.
 
 Q-Plus's **Both/Side A/Side B** setting controls its P1 packet selector. When
 one address is shown as left and right sides, the left side sends A, the right
-side B and the pair Both, whatever that setting says. MX Memory1 is an
-opaque app-labelled action, with no invented physical save/recall meaning.
+side B and the pair Both, whatever that setting says.
 Serta MP's four configurable local head/foot memory targets are likewise
 separate from the remote M4 key and from physical memory programming.
 
@@ -2191,16 +2194,22 @@ pulse targets. Hardware behavior remains unverified.
 #### Controls
 
 - Head and foot keys drive the **Back** and **Legs** covers. Every other key is
-  an app-labelled button; held keys also accept
+  a button named after what the remote's screen shows. The app's code often calls
+  it something else; the tables below list both. Held keys also accept
   [`hold_control`](../SERVICES.md#hold_control). Physical effects are unverified.
 - Cover stop and **Stop all** send the zero key frame (MX: the release queries).
-- Opaque app keys such as *Memory Level 1* or *M4* are buttons, not memory slots:
-  no app has a physical memory-save command.
-- **Music** recalls a stored position: the apps hold it like TV and Lounge
-  (TEMPUR AU E1 taps it once) and send a preset key (`0x10000`, or `0x4000` on
-  Q-Plus H and M1). It plays nothing, so it is a preset button in the card's
-  presets. An earlier release created it disabled; startup enables it unless
-  you disabled it yourself.
+- Keys printed I, II or III are **Position I** to **Position III**, and a printed M
+  is **Memory** (MI and M1 are **Memory 1**, M2 is **Memory 2**). They are presets,
+  not memory slots: no app has a key of its own that saves a position.
+- Holding a position key saves over it. The Serta Motion Perfect III manual says to
+  hold a favorite for at least five seconds, and these apps hold exactly the
+  positions that can be changed and only tap Flat and Zero G. A held position is
+  therefore released after 3.5 seconds; the bed finishes the move alone. Home
+  Assistant offers no save on these remotes.
+- An X among the massage keys is **Massage off**. Waves over the whole bed are
+  **Massage all**.
+- An earlier release created some of these buttons disabled. Startup enables them
+  unless you disabled them yourself.
 - Each app's key table, generated from its profile, is in its section below.
 
 #### Timing
@@ -2337,22 +2346,22 @@ Bed type `tempur_curve`, one layout. Shared behavior is in the
 <!-- generated:keeson-app-tempur-curve -->
 <!-- Generated by scripts/generate_codec_docs.py from the codec and profile data. Edit those, not this block. -->
 
-| App label | Key | Mask | Frame | Behavior |
-|---|---|---|---|---|
-| Head Up (Back cover) | `head_up` | `0x1` | `E5 FE 16 01 00 00 00 05` | `held` |
-| Head Down (Back cover) | `head_down` | `0x2` | `E5 FE 16 02 00 00 00 04` | `held` |
-| Foot Up (Legs cover) | `foot_up` | `0x4` | `E5 FE 16 04 00 00 00 02` | `held` |
-| Foot Down (Legs cover) | `foot_down` | `0x8` | `E5 FE 16 08 00 00 00 FE` | `held` |
-| Massage Timer | `massage_timer` | `0x200` | `E5 FE 16 00 02 00 00 04` | `pulse` |
-| Massage Foot Add | `massage_foot_add` | `0x400` | `E5 FE 16 00 04 00 00 02` | `pulse` |
-| Massage Head Add | `massage_head_add` | `0x800` | `E5 FE 16 00 08 00 00 FE` | `pulse` |
-| Zero G | `zero_g` | `0x1000` | `E5 FE 16 00 10 00 00 F6` | `single` |
-| Tv Iii | `tv_III` | `0x4000` | `E5 FE 16 00 40 00 00 C6` | `held` |
-| Anti Snore I | `anti_snore_I` | `0x8000` | `E5 FE 16 00 80 00 00 86` | `held` |
-| Light | `light` | `0x20000` | `E5 FE 16 00 00 02 00 04` | `single` |
-| Flat | `flat` | `0x8000000` | `E5 FE 16 00 00 00 08 FE` | `single` |
-| Reset | `reset` | `0x8001000` | `E5 FE 16 00 10 00 08 EE` | `held` |
-| Lounge Ii | `lounge_II` | `0x2000` | `E5 FE 16 00 20 00 00 E6` | `held` |
+| App label | HA name | Key | Mask | Frame | Behavior |
+|---|---|---|---|---|---|
+| Head Up | Back cover | `head_up` | `0x1` | `E5 FE 16 01 00 00 00 05` | `held` |
+| Head Down | Back cover | `head_down` | `0x2` | `E5 FE 16 02 00 00 00 04` | `held` |
+| Foot Up | Legs cover | `foot_up` | `0x4` | `E5 FE 16 04 00 00 00 02` | `held` |
+| Foot Down | Legs cover | `foot_down` | `0x8` | `E5 FE 16 08 00 00 00 FE` | `held` |
+| Massage Timer | Massage timer | `massage_timer` | `0x200` | `E5 FE 16 00 02 00 00 04` | `pulse` |
+| Massage Foot Add | Massage foot up | `massage_foot_add` | `0x400` | `E5 FE 16 00 04 00 00 02` | `pulse` |
+| Massage Head Add | Massage head up | `massage_head_add` | `0x800` | `E5 FE 16 00 08 00 00 FE` | `pulse` |
+| Zero G | Zero gravity | `zero_g` | `0x1000` | `E5 FE 16 00 10 00 00 F6` | `single` |
+| Tv Iii | Position III | `tv_III` | `0x4000` | `E5 FE 16 00 40 00 00 C6` | `held` |
+| Anti Snore I | Position I | `anti_snore_I` | `0x8000` | `E5 FE 16 00 80 00 00 86` | `held` |
+| Light | Light | `light` | `0x20000` | `E5 FE 16 00 00 02 00 04` | `single` |
+| Flat | Flat | `flat` | `0x8000000` | `E5 FE 16 00 00 00 08 FE` | `single` |
+| Reset | Reset | `reset` | `0x8001000` | `E5 FE 16 00 10 00 08 EE` | `held` |
+| Lounge Ii | Position II | `lounge_II` | `0x2000` | `E5 FE 16 00 20 00 00 E6` | `held` |
 <!-- /generated -->
 
 ### Q-Plus Adjustable Remote
@@ -2402,51 +2411,58 @@ pick it in **Configure**.
 <!-- generated:keeson-app-qplus-app -->
 <!-- Generated by scripts/generate_codec_docs.py from the codec and profile data. Edit those, not this block. -->
 
-| App label | Key | Mask | Frame | Behavior | Layouts |
-|---|---|---|---|---|---|
-| Head Up (Back cover) | `head_up` | `0x1` | `E5 FE 16 01 00 00 00 05` | `held` | H, M1, M2, M3 |
-| Head Down (Back cover) | `head_down` | `0x2` | `E5 FE 16 02 00 00 00 04` | `held` | H, M1, M2, M3 |
-| Foot Up (Legs cover) | `foot_up` | `0x4` | `E5 FE 16 04 00 00 00 02` | `held` | H, M1, M2, M3 |
-| Foot Down (Legs cover) | `foot_down` | `0x8` | `E5 FE 16 08 00 00 00 FE` | `held` | H, M1, M2, M3 |
-| Tilt Up | `tilt_up` | `0x10` | `E5 FE 16 10 00 00 00 F6` | `held` | H, M2 |
-| Tilt Down | `tilt_down` | `0x20` | `E5 FE 16 20 00 00 00 E6` | `held` | H, M2 |
-| Lumbar Up | `lumbar_up` | `0x40` | `E5 FE 16 40 00 00 00 C6` | `held` | H |
-| Lumbar Down | `lumbar_down` | `0x80` | `E5 FE 16 80 00 00 00 86` | `held` | H |
-| Level | `level` | `0x100` | `E5 FE 16 00 01 00 00 05` | `single` | H, M1, M2, M3 |
-| Zero_G | `zero_g` | `0x1000` | `E5 FE 16 00 10 00 00 F6` | `single` | H, M1, M2, M3 |
-| Read | `read` | `0x2000` | `E5 FE 16 00 20 00 00 E6` | `held` | H, M1, M2, M3 |
-| Flat | `flat` | `0x8000000` | `E5 FE 16 00 00 00 08 FE` | `single` | H, M1, M2, M3 |
-| Reset | `reset` | `0x8001000` | `E5 FE 16 00 10 00 08 EE` | `held` | H, M1, M2, M3 |
-| Massage Head | `massage_head` | `0x800` | `E5 FE 16 00 08 00 00 FE` | `single` | H, M1, M2 |
-| Massage Foot | `massage_foot` | `0x400` | `E5 FE 16 00 04 00 00 02` | `single` | H, M1, M2 |
-| Music | `music` | `0x4000` | `E5 FE 16 00 40 00 00 C6` | `held` | H, M1 |
-| TV | `tv` | `0x8000` | `E5 FE 16 00 80 00 00 86` | `held` | H, M1 |
-| Light | `light` | `0x20000` | `E5 FE 16 00 00 02 00 04` | `single` | H, M1 |
-| Lumbar Massage | `lumbar_massage` | `0x400000` | `E5 FE 16 00 00 40 00 C6` | `single` | H, M1 |
-| Massage Mode 3 | `massage_mode_3` | `0x80000` | `E5 FE 16 00 00 08 00 FE` | `single` | H |
-| Massage Mode 1 | `massage_mode_1` | `0x100000` | `E5 FE 16 00 00 10 00 F6` | `single` | H |
-| Massage Mode 2 | `massage_mode_2` | `0x200000` | `E5 FE 16 00 00 20 00 E6` | `single` | H |
-| TV | `tv` | `0x4000` | `E5 FE 16 00 40 00 00 C6` | `held` | M2 |
-| Anti-snore | `anti_snore` | `0x8000` | `E5 FE 16 00 80 00 00 86` | `single` | M2 |
-| Head Up (Back cover) | `head_up` | `0x1` | `04 02 00 00 00 01` | `held` | MX |
-| Head Down (Back cover) | `head_down` | `0x2` | `04 02 00 00 00 02` | `held` | MX |
-| Foot Up (Legs cover) | `foot_up` | `0x4` | `04 02 00 00 00 04` | `held` | MX |
-| Foot Down (Legs cover) | `foot_down` | `0x8` | `04 02 00 00 00 08` | `held` | MX |
-| Tilt Up | `tilt_up` | `0x10` | `04 02 00 00 00 10` | `held` | MX |
-| Tilt Down | `tilt_down` | `0x20` | `04 02 00 00 00 20` | `held` | MX |
-| Anti-snore | `anti_snore` | `0x8000` | `04 02 00 00 80 00` | `held` | MX |
-| MX Memory 1 | `mx_memory1` | `0x10000` | `04 02 00 01 00 00` | `held` | MX |
-| Zero_G | `zero_g` | `0x1000` | `04 02 00 00 10 00` | `single` | MX |
-| Flat | `flat` | `0x8000000` | `04 02 08 00 00 00` | `single` | MX |
-| Light | `light` | `0x4000` | `04 02 00 00 40 00` | `single` | MX |
-| Massage head | `massage_head` | `0x800` | `04 02 00 00 08 00` | `pulse` | MX |
-| Massage foot | `massage_foot` | `0x400` | `04 02 00 00 04 00` | `pulse` | MX |
-| Massage timer | `massage_timer` | `0x200` | `04 02 00 00 02 00` | `pulse` | MX |
+| App label | HA name | Key | Mask | Frame | Behavior | Layouts |
+|---|---|---|---|---|---|---|
+| Head Up | Back cover | `head_up` | `0x1` | `E5 FE 16 01 00 00 00 05` | `held` | H, M1, M2, M3 |
+| Head Down | Back cover | `head_down` | `0x2` | `E5 FE 16 02 00 00 00 04` | `held` | H, M1, M2, M3 |
+| Foot Up | Legs cover | `foot_up` | `0x4` | `E5 FE 16 04 00 00 00 02` | `held` | H, M1, M2, M3 |
+| Foot Down | Legs cover | `foot_down` | `0x8` | `E5 FE 16 08 00 00 00 FE` | `held` | H, M1, M2, M3 |
+| Tilt Up | Head tilt up | `tilt_up` | `0x10` | `E5 FE 16 10 00 00 00 F6` | `held` | H, M2 |
+| Tilt Down | Head tilt down | `tilt_down` | `0x20` | `E5 FE 16 20 00 00 00 E6` | `held` | H, M2 |
+| Lumbar Up | Lumbar up | `lumbar_up` | `0x40` | `E5 FE 16 40 00 00 00 C6` | `held` | H |
+| Lumbar Down | Lumbar down | `lumbar_down` | `0x80` | `E5 FE 16 80 00 00 00 86` | `held` | H |
+| Level | Massage off | `level` | `0x100` | `E5 FE 16 00 01 00 00 05` | `single` | H, M1 |
+| Zero_G | Zero gravity | `zero_g` | `0x1000` | `E5 FE 16 00 10 00 00 F6` | `single` | H, M1, M2, M3 |
+| Read | Position II | `read` | `0x2000` | `E5 FE 16 00 20 00 00 E6` | `held` | H, M1 |
+| Flat | Flat | `flat` | `0x8000000` | `E5 FE 16 00 00 00 08 FE` | `single` | H, M1, M2, M3 |
+| Reset | Reset | `reset` | `0x8001000` | `E5 FE 16 00 10 00 08 EE` | `held` | H, M1, M2, M3 |
+| Massage Head | Massage head up | `massage_head` | `0x800` | `E5 FE 16 00 08 00 00 FE` | `single` | H, M1, M2 |
+| Massage Foot | Massage foot up | `massage_foot` | `0x400` | `E5 FE 16 00 04 00 00 02` | `single` | H, M1, M2 |
+| Music | Position III | `music` | `0x4000` | `E5 FE 16 00 40 00 00 C6` | `held` | H, M1 |
+| TV | Position I | `tv` | `0x8000` | `E5 FE 16 00 80 00 00 86` | `held` | H, M1 |
+| Light | Light | `light` | `0x20000` | `E5 FE 16 00 00 02 00 04` | `single` | H, M1 |
+| Lumbar Massage | Lumbar massage | `lumbar_massage` | `0x400000` | `E5 FE 16 00 00 40 00 C6` | `single` | H, M1 |
+| Massage Mode 3 | Massage mode 3 | `massage_mode_3` | `0x80000` | `E5 FE 16 00 00 08 00 FE` | `single` | H |
+| Massage Mode 1 | Massage mode 1 | `massage_mode_1` | `0x100000` | `E5 FE 16 00 00 10 00 F6` | `single` | H |
+| Massage Mode 2 | Massage mode 2 | `massage_mode_2` | `0x200000` | `E5 FE 16 00 00 20 00 E6` | `single` | H |
+| Level | Massage all | `level` | `0x100` | `E5 FE 16 00 01 00 00 05` | `single` | M2, M3 |
+| Read | Memory 2 | `read` | `0x2000` | `E5 FE 16 00 20 00 00 E6` | `held` | M2 |
+| TV | Memory 1 | `tv` | `0x4000` | `E5 FE 16 00 40 00 00 C6` | `held` | M2 |
+| Anti-snore | Anti-snore | `anti_snore` | `0x8000` | `E5 FE 16 00 80 00 00 86` | `single` | M2 |
+| Read | Memory | `read` | `0x2000` | `E5 FE 16 00 20 00 00 E6` | `held` | M3 |
+| Head Up | Back cover | `head_up` | `0x1` | `04 02 00 00 00 01` | `held` | MX |
+| Head Down | Back cover | `head_down` | `0x2` | `04 02 00 00 00 02` | `held` | MX |
+| Foot Up | Legs cover | `foot_up` | `0x4` | `04 02 00 00 00 04` | `held` | MX |
+| Foot Down | Legs cover | `foot_down` | `0x8` | `04 02 00 00 00 08` | `held` | MX |
+| Tilt Up | Head tilt up | `tilt_up` | `0x10` | `04 02 00 00 00 10` | `held` | MX |
+| Tilt Down | Head tilt down | `tilt_down` | `0x20` | `04 02 00 00 00 20` | `held` | MX |
+| Anti-snore | Anti-snore | `anti_snore` | `0x8000` | `04 02 00 00 80 00` | `held` | MX |
+| MX Memory 1 | Memory 1 | `mx_memory1` | `0x10000` | `04 02 00 01 00 00` | `held` | MX |
+| Zero_G | Zero gravity | `zero_g` | `0x1000` | `04 02 00 00 10 00` | `single` | MX |
+| Flat | Flat | `flat` | `0x8000000` | `04 02 08 00 00 00` | `single` | MX |
+| Light | TV | `light` | `0x4000` | `04 02 00 00 40 00` | `single` | MX |
+| Massage head | Massage head up | `massage_head` | `0x800` | `04 02 00 00 08 00` | `pulse` | MX |
+| Massage foot | Massage foot up | `massage_foot` | `0x400` | `04 02 00 00 04 00` | `pulse` | MX |
+| Massage timer | Massage timer | `massage_timer` | `0x200` | `04 02 00 00 02 00` | `pulse` | MX |
 <!-- /generated -->
 
 - MX uses the six-byte P2 builder with no checksum and no zero-key release.
-  **MX Memory 1** is an opaque held key, not a save or recall: it repeats every
-  100 ms and its release only queries `00 B0`.
+- The remote prints MI on `mx_memory1`, so it is the **Memory 1** preset. The app
+  repeats the key every 100 ms while it is held and only queries `00 B0` on
+  release. It has no key that saves a position, and what this one does on the bed
+  is unverified.
+- MX's key `light` is the **TV** preset. Only the app's code calls it a light; the
+  remote draws a TV, and the key moves the bed.
 - Single MX keys query at +500 and +800 ms; MX massage waits 300 ms before its
   release queries.
 
@@ -2547,28 +2563,28 @@ from the older Serta Motion Perfect bed type, an automation that used Memory 1,
 <!-- generated:keeson-app-serta-mp-remote -->
 <!-- Generated by scripts/generate_codec_docs.py from the codec and profile data. Edit those, not this block. -->
 
-| App label | Key | Mask | Frame | Behavior |
-|---|---|---|---|---|
-| Flat | `flat` | `0x8000000` | `E5 FE 16 00 00 00 08 FE` | `single` |
-| Foot down (Legs cover) | `foot_down` | `0x8` | `E5 FE 16 08 00 00 00 FE` | `held` |
-| Foot up (Legs cover) | `foot_up` | `0x4` | `E5 FE 16 04 00 00 00 02` | `held` |
-| Head down (Back cover) | `head_down` | `0x2` | `E5 FE 16 02 00 00 00 04` | `held` |
-| Head up (Back cover) | `head_up` | `0x1` | `E5 FE 16 01 00 00 00 05` | `held` |
-| Massage pattern icon (btnLevel) | `level` | `0x100` | `E5 FE 16 00 01 00 00 05` | `single` |
-| Lounge preset icon | `lounge` | `0x2000` | `E5 FE 16 00 20 00 00 E6` | `held` |
-| Lumbar down (unlabeled touch area) | `lumbardown` | `0x80` | `E5 FE 16 80 00 00 00 86` | `held` |
-| Lumbar up (unlabeled touch area) | `lumbarup` | `0x40` | `E5 FE 16 40 00 00 00 C6` | `held` |
-| Preset M4 icon (distinct from local memory slot 4) | `m4` | `0x8000` | `E5 FE 16 00 80 00 00 86` | `single` |
-| Foot massage increase | `masfootadd` | `0x400` | `E5 FE 16 00 04 00 00 02` | `single` |
-| Foot massage decrease | `masfootmin` | `0x1000000` | `E5 FE 16 00 00 00 01 05` | `single` |
-| Head massage increase | `masheadadd` | `0x800` | `E5 FE 16 00 08 00 00 FE` | `single` |
-| Head massage decrease | `masheadmin` | `0x800000` | `E5 FE 16 00 00 80 00 86` | `single` |
-| RESET-labeled remote action | `reset` | `0x8001000` | `E5 FE 16 00 10 00 08 EE` | `held` |
-| Tilt down (unlabeled touch area) | `tiltdown` | `0x20` | `E5 FE 16 20 00 00 00 E6` | `held` |
-| Tilt up (unlabeled touch area) | `tiltup` | `0x10` | `E5 FE 16 10 00 00 00 F6` | `held` |
-| Massage TIMER / ALL OFF | `timer` | `0x200` | `E5 FE 16 00 02 00 00 04` | `single` |
-| TV preset icon | `tv` | `0x4000` | `E5 FE 16 00 40 00 00 C6` | `held` |
-| ZERO-G preset | `zg` | `0x1000` | `E5 FE 16 00 10 00 00 F6` | `single` |
+| App label | HA name | Key | Mask | Frame | Behavior |
+|---|---|---|---|---|---|
+| Flat | Flat | `flat` | `0x8000000` | `E5 FE 16 00 00 00 08 FE` | `single` |
+| Foot down | Legs cover | `foot_down` | `0x8` | `E5 FE 16 08 00 00 00 FE` | `held` |
+| Foot up | Legs cover | `foot_up` | `0x4` | `E5 FE 16 04 00 00 00 02` | `held` |
+| Head down | Back cover | `head_down` | `0x2` | `E5 FE 16 02 00 00 00 04` | `held` |
+| Head up | Back cover | `head_up` | `0x1` | `E5 FE 16 01 00 00 00 05` | `held` |
+| Massage pattern icon (btnLevel) | Massage pattern | `level` | `0x100` | `E5 FE 16 00 01 00 00 05` | `single` |
+| Lounge preset icon | Lounge | `lounge` | `0x2000` | `E5 FE 16 00 20 00 00 E6` | `held` |
+| Lumbar down (unlabeled touch area) | Lumbar down | `lumbardown` | `0x80` | `E5 FE 16 80 00 00 00 86` | `held` |
+| Lumbar up (unlabeled touch area) | Lumbar up | `lumbarup` | `0x40` | `E5 FE 16 40 00 00 00 C6` | `held` |
+| Preset M4 icon (distinct from local memory slot 4) | M4 | `m4` | `0x8000` | `E5 FE 16 00 80 00 00 86` | `single` |
+| Foot massage increase | Massage foot up | `masfootadd` | `0x400` | `E5 FE 16 00 04 00 00 02` | `single` |
+| Foot massage decrease | Massage foot down | `masfootmin` | `0x1000000` | `E5 FE 16 00 00 00 01 05` | `single` |
+| Head massage increase | Massage head up | `masheadadd` | `0x800` | `E5 FE 16 00 08 00 00 FE` | `single` |
+| Head massage decrease | Massage head down | `masheadmin` | `0x800000` | `E5 FE 16 00 00 80 00 86` | `single` |
+| RESET-labeled remote action | Reset | `reset` | `0x8001000` | `E5 FE 16 00 10 00 08 EE` | `held` |
+| Tilt down (unlabeled touch area) | Tilt down | `tiltdown` | `0x20` | `E5 FE 16 20 00 00 00 E6` | `held` |
+| Tilt up (unlabeled touch area) | Tilt up | `tiltup` | `0x10` | `E5 FE 16 10 00 00 00 F6` | `held` |
+| Massage TIMER / ALL OFF | Massage timer | `timer` | `0x200` | `E5 FE 16 00 02 00 00 04` | `single` |
+| TV preset icon | TV | `tv` | `0x4000` | `E5 FE 16 00 40 00 00 C6` | `held` |
+| ZERO-G preset | Zero gravity | `zg` | `0x1000` | `E5 FE 16 00 10 00 00 F6` | `single` |
 <!-- /generated -->
 
 The **M4** icon is a remote key, separate from local memory slot 4.
@@ -2670,23 +2686,23 @@ so rename is unavailable.
 <!-- generated:keeson-app-omazz-adjusto-iii -->
 <!-- Generated by scripts/generate_codec_docs.py from the codec and profile data. Edit those, not this block. -->
 
-| App label | Key | Mask | Frame | Behavior |
-|---|---|---|---|---|
-| Head Up (Back cover) | `head_up` | `0x1` | `E5 FE 16 01 00 00 00 05` | `held` |
-| Head Down (Back cover) | `head_down` | `0x2` | `E5 FE 16 02 00 00 00 04` | `held` |
-| Foot Up (Legs cover) | `foot_up` | `0x4` | `E5 FE 16 04 00 00 00 02` | `held` |
-| Foot Down (Legs cover) | `foot_down` | `0x8` | `E5 FE 16 08 00 00 00 FE` | `held` |
-| Lounge | `lounge` | `0x2000` | `E5 FE 16 00 20 00 00 E6` | `held` |
-| Demonstration | `demonstration` | `0x40000000` | `E5 FE 16 00 00 00 40 C6` | `held` |
-| Tv | `TV` | `0x4000` | `E5 FE 16 00 40 00 00 C6` | `held` |
-| Music | `music` | `0x10000` | `E5 FE 16 00 00 01 00 05` | `held` |
-| Flat | `flat` | `0x8000000` | `E5 FE 16 00 00 00 08 FE` | `single` |
-| Zg | `zg` | `0x1000` | `E5 FE 16 00 10 00 00 F6` | `single` |
-| Ubb | `ubb` | `0x20000` | `E5 FE 16 00 00 02 00 04` | `single` |
-| Massage Head | `massage_head` | `0x800` | `E5 FE 16 00 08 00 00 FE` | `pulse` |
-| Massage Timer | `massage_timer` | `0x200` | `E5 FE 16 00 02 00 00 04` | `pulse` |
-| Massage Foot | `massage_foot` | `0x400` | `E5 FE 16 00 04 00 00 02` | `pulse` |
-| Massage All | `massage_all` | `0x100` | `E5 FE 16 00 01 00 00 05` | `pulse` |
+| App label | HA name | Key | Mask | Frame | Behavior |
+|---|---|---|---|---|---|
+| Head Up | Back cover | `head_up` | `0x1` | `E5 FE 16 01 00 00 00 05` | `held` |
+| Head Down | Back cover | `head_down` | `0x2` | `E5 FE 16 02 00 00 00 04` | `held` |
+| Foot Up | Legs cover | `foot_up` | `0x4` | `E5 FE 16 04 00 00 00 02` | `held` |
+| Foot Down | Legs cover | `foot_down` | `0x8` | `E5 FE 16 08 00 00 00 FE` | `held` |
+| Lounge | Position I | `lounge` | `0x2000` | `E5 FE 16 00 20 00 00 E6` | `held` |
+| Demonstration | Demonstration | `demonstration` | `0x40000000` | `E5 FE 16 00 00 00 40 C6` | `held` |
+| Tv | Position II | `TV` | `0x4000` | `E5 FE 16 00 40 00 00 C6` | `held` |
+| Music | Memory | `music` | `0x10000` | `E5 FE 16 00 00 01 00 05` | `held` |
+| Flat | Flat | `flat` | `0x8000000` | `E5 FE 16 00 00 00 08 FE` | `single` |
+| Zg | Zero gravity | `zg` | `0x1000` | `E5 FE 16 00 10 00 00 F6` | `single` |
+| Ubb | Under-bed light | `ubb` | `0x20000` | `E5 FE 16 00 00 02 00 04` | `single` |
+| Massage Head | Massage head up | `massage_head` | `0x800` | `E5 FE 16 00 08 00 00 FE` | `pulse` |
+| Massage Timer | Massage timer | `massage_timer` | `0x200` | `E5 FE 16 00 02 00 00 04` | `pulse` |
+| Massage Foot | Massage foot up | `massage_foot` | `0x400` | `E5 FE 16 00 04 00 00 02` | `pulse` |
+| Massage All | Massage all | `massage_all` | `0x100` | `E5 FE 16 00 01 00 00 05` | `pulse` |
 <!-- /generated -->
 
 ### Ergomotion app
@@ -2703,31 +2719,31 @@ the `keeson` `ergomotion` variant, which uses the [Ergomotion](#ergomotion) prof
 <!-- generated:keeson-app-ergomotion-app -->
 <!-- Generated by scripts/generate_codec_docs.py from the codec and profile data. Edit those, not this block. -->
 
-| App label | Key | Mask | Frame | Behavior | Layouts |
-|---|---|---|---|---|---|
-| HeadUp (Back cover) | `head_up` | `0x1` | `E5 FE 16 01 00 00 00 05` | `held` | B1, B2, C1, D1 |
-| HeadDown (Back cover) | `head_down` | `0x2` | `E5 FE 16 02 00 00 00 04` | `held` | B1, B2, C1, D1 |
-| FootUp (Legs cover) | `foot_up` | `0x4` | `E5 FE 16 04 00 00 00 02` | `held` | B1, B2, C1, D1 |
-| FootDown (Legs cover) | `foot_down` | `0x8` | `E5 FE 16 08 00 00 00 FE` | `held` | B1, B2, C1, D1 |
-| Flat | `flat` | `0x8000000` | `E5 FE 16 00 00 00 08 FE` | `tap_zeros` | B1, B2, C1, D1 |
-| Timer | `timer` | `0x200` | `E5 FE 16 00 02 00 00 04` | `tap_zeros` | B1, B2, C1, D1 |
-| Zg | `zg` | `0x1000` | `E5 FE 16 00 10 00 00 F6` | `tap_zeros` | B1, B2, C1, D1 |
-| MasHeadAdd | `masheadadd` | `0x800` | `E5 FE 16 00 08 00 00 FE` | `tap_zeros` | B1, B2, C1, D1 |
-| MasFootAdd | `masfootadd` | `0x400` | `E5 FE 16 00 04 00 00 02` | `tap_zeros` | B1, B2, C1, D1 |
-| Reset | `reset` | `0x8001000` | `E5 FE 16 00 10 00 08 EE` | `held_zeros` | B1, B2, C1, D1 |
-| Level | `level` | `0x100` | `E5 FE 16 00 01 00 00 05` | `tap_zeros` | B1, C1, D1 |
-| Lounge | `lounge` | `0x2000` | `E5 FE 16 00 20 00 00 E6` | `held_zeros` | B1, C1, D1 |
-| Tv | `tv` | `0x4000` | `E5 FE 16 00 40 00 00 C6` | `held_zeros` | B1, C1, D1 |
-| Level1 | `level1` | `0x80000` | `E5 FE 16 00 00 08 00 FE` | `tap_zeros` | B2 |
-| Level2 | `level2` | `0x100000` | `E5 FE 16 00 00 10 00 F6` | `tap_zeros` | B2 |
-| Level3 | `level3` | `0x200000` | `E5 FE 16 00 00 20 00 E6` | `tap_zeros` | B2 |
-| Light | `light` | `0x20000` | `E5 FE 16 00 00 02 00 04` | `tap_zeros` | C1, D1 |
-| MasFootMin | `masfootmin` | `0x1000000` | `E5 FE 16 00 00 00 01 05` | `tap_zeros` | C1, D1 |
-| MasHeadMin | `masheadmin` | `0x800000` | `E5 FE 16 00 00 80 00 86` | `tap_zeros` | C1, D1 |
-| TiltUp | `tiltup` | `0x10` | `E5 FE 16 10 00 00 00 F6` | `held_zeros` | D1 |
-| TiltDown | `tiltdown` | `0x20` | `E5 FE 16 20 00 00 00 E6` | `held_zeros` | D1 |
-| LumbarUp | `lumbarup` | `0x40` | `E5 FE 16 40 00 00 00 C6` | `held_zeros` | D1 |
-| LumbarDown | `lumbardown` | `0x80` | `E5 FE 16 80 00 00 00 86` | `held_zeros` | D1 |
+| App label | HA name | Key | Mask | Frame | Behavior | Layouts |
+|---|---|---|---|---|---|---|
+| HeadUp | Back cover | `head_up` | `0x1` | `E5 FE 16 01 00 00 00 05` | `held` | B1, B2, C1, D1 |
+| HeadDown | Back cover | `head_down` | `0x2` | `E5 FE 16 02 00 00 00 04` | `held` | B1, B2, C1, D1 |
+| FootUp | Legs cover | `foot_up` | `0x4` | `E5 FE 16 04 00 00 00 02` | `held` | B1, B2, C1, D1 |
+| FootDown | Legs cover | `foot_down` | `0x8` | `E5 FE 16 08 00 00 00 FE` | `held` | B1, B2, C1, D1 |
+| Flat | Flat | `flat` | `0x8000000` | `E5 FE 16 00 00 00 08 FE` | `tap_zeros` | B1, B2, C1, D1 |
+| Timer | Massage timer | `timer` | `0x200` | `E5 FE 16 00 02 00 00 04` | `tap_zeros` | B1, B2, C1, D1 |
+| Zg | Zero gravity | `zg` | `0x1000` | `E5 FE 16 00 10 00 00 F6` | `tap_zeros` | B1, B2, C1, D1 |
+| MasHeadAdd | Massage head up | `masheadadd` | `0x800` | `E5 FE 16 00 08 00 00 FE` | `tap_zeros` | B1, B2, C1, D1 |
+| MasFootAdd | Massage foot up | `masfootadd` | `0x400` | `E5 FE 16 00 04 00 00 02` | `tap_zeros` | B1, B2, C1, D1 |
+| Reset | Reset | `reset` | `0x8001000` | `E5 FE 16 00 10 00 08 EE` | `held_zeros` | B1, B2, C1, D1 |
+| Level | Massage all | `level` | `0x100` | `E5 FE 16 00 01 00 00 05` | `tap_zeros` | B1, C1, D1 |
+| Lounge | Lounge | `lounge` | `0x2000` | `E5 FE 16 00 20 00 00 E6` | `held_zeros` | B1, C1, D1 |
+| Tv | TV | `tv` | `0x4000` | `E5 FE 16 00 40 00 00 C6` | `held_zeros` | B1, C1, D1 |
+| Level1 | Massage level 1 | `level1` | `0x80000` | `E5 FE 16 00 00 08 00 FE` | `tap_zeros` | B2 |
+| Level2 | Massage level 2 | `level2` | `0x100000` | `E5 FE 16 00 00 10 00 F6` | `tap_zeros` | B2 |
+| Level3 | Massage level 3 | `level3` | `0x200000` | `E5 FE 16 00 00 20 00 E6` | `tap_zeros` | B2 |
+| Light | Light | `light` | `0x20000` | `E5 FE 16 00 00 02 00 04` | `tap_zeros` | C1, D1 |
+| MasFootMin | Massage foot down | `masfootmin` | `0x1000000` | `E5 FE 16 00 00 00 01 05` | `tap_zeros` | C1, D1 |
+| MasHeadMin | Massage head down | `masheadmin` | `0x800000` | `E5 FE 16 00 00 80 00 86` | `tap_zeros` | C1, D1 |
+| TiltUp | Tilt up | `tiltup` | `0x10` | `E5 FE 16 10 00 00 00 F6` | `held_zeros` | D1 |
+| TiltDown | Tilt down | `tiltdown` | `0x20` | `E5 FE 16 20 00 00 00 E6` | `held_zeros` | D1 |
+| LumbarUp | Lumbar up | `lumbarup` | `0x40` | `E5 FE 16 40 00 00 00 C6` | `held_zeros` | D1 |
+| LumbarDown | Lumbar down | `lumbardown` | `0x80` | `E5 FE 16 80 00 00 00 86` | `held_zeros` | D1 |
 <!-- /generated -->
 
 ### ROW Control
@@ -2745,25 +2761,29 @@ the app's code calls them massage; the remote on screen shows a tilting bed.
 <!-- generated:keeson-app-row-control -->
 <!-- Generated by scripts/generate_codec_docs.py from the codec and profile data. Edit those, not this block. -->
 
-| App label | Key | Mask | Frame | Behavior | Layouts |
-|---|---|---|---|---|---|
-| Reset | `reset` | `0x8001000` | `E5 FE 16 00 10 00 08 EE` | `held` | Elevate, Lifestyle, Curve |
-| Head Up (Back cover) | `head_up` | `0x1` | `E5 FE 16 01 00 00 00 05` | `held` | Elevate, Lifestyle, Curve, Lifestyle Plus, Zero-G Box |
-| Head Down (Back cover) | `head_down` | `0x2` | `E5 FE 16 02 00 00 00 04` | `held` | Elevate, Lifestyle, Curve, Lifestyle Plus, Zero-G Box |
-| Foot Up (Legs cover) | `foot_up` | `0x4` | `E5 FE 16 04 00 00 00 02` | `held` | Elevate, Lifestyle, Curve, Lifestyle Plus, Zero-G Box |
-| Foot Down (Legs cover) | `foot_down` | `0x8` | `E5 FE 16 08 00 00 00 FE` | `held` | Elevate, Lifestyle, Curve, Lifestyle Plus, Zero-G Box |
-| Anti Snore | `anti_snore` | `0x8000` | `E5 FE 16 00 80 00 00 86` | `held` | Elevate, Lifestyle, Curve, Lifestyle Plus, Zero-G Box |
-| Tv | `tv` | `0x4000` | `E5 FE 16 00 40 00 00 C6` | `held` | Elevate, Lifestyle, Curve, Lifestyle Plus, Zero-G Box |
-| Lounge | `lounge` | `0x2000` | `E5 FE 16 00 20 00 00 E6` | `held` | Elevate, Lifestyle, Curve, Lifestyle Plus |
-| Flat | `flat` | `0x8000000` | `E5 FE 16 00 00 00 08 FE` | `single` | Elevate, Lifestyle, Curve, Lifestyle Plus, Zero-G Box |
-| Zero G | `zero_g` | `0x1000` | `E5 FE 16 00 10 00 00 F6` | `single` | Elevate, Lifestyle, Curve, Lifestyle Plus, Zero-G Box |
-| Timer | `timer` | `0x200` | `E5 FE 16 00 02 00 00 04` | `pulse` | Elevate, Lifestyle, Curve, Lifestyle Plus, Zero-G Box |
-| Massage Head | `massage_head` | `0x800` | `E5 FE 16 00 08 00 00 FE` | `pulse` | Elevate, Lifestyle, Curve, Lifestyle Plus |
-| Massage Foot | `massage_foot` | `0x400` | `E5 FE 16 00 04 00 00 02` | `pulse` | Elevate, Lifestyle, Curve, Lifestyle Plus |
-| Light | `light` | `0x20000` | `E5 FE 16 00 00 02 00 04` | `single` | Curve, Lifestyle Plus, Zero-G Box |
-| Lounge | `lounge` | `0x10000` | `E5 FE 16 00 00 01 00 05` | `held` | Zero-G Box |
-| Whole bed tilt up | `massage_head` | `0x50` | `E5 FE 16 50 00 00 00 B6` | `held` | Zero-G Box |
-| Whole bed tilt down | `massage_foot` | `0xa0` | `E5 FE 16 A0 00 00 00 66` | `held` | Zero-G Box |
+| App label | HA name | Key | Mask | Frame | Behavior | Layouts |
+|---|---|---|---|---|---|---|
+| Reset | Reset | `reset` | `0x8001000` | `E5 FE 16 00 10 00 08 EE` | `held` | Elevate, Lifestyle, Curve |
+| Head Up | Back cover | `head_up` | `0x1` | `E5 FE 16 01 00 00 00 05` | `held` | Elevate, Lifestyle, Curve, Lifestyle Plus, Zero-G Box |
+| Head Down | Back cover | `head_down` | `0x2` | `E5 FE 16 02 00 00 00 04` | `held` | Elevate, Lifestyle, Curve, Lifestyle Plus, Zero-G Box |
+| Foot Up | Legs cover | `foot_up` | `0x4` | `E5 FE 16 04 00 00 00 02` | `held` | Elevate, Lifestyle, Curve, Lifestyle Plus, Zero-G Box |
+| Foot Down | Legs cover | `foot_down` | `0x8` | `E5 FE 16 08 00 00 00 FE` | `held` | Elevate, Lifestyle, Curve, Lifestyle Plus, Zero-G Box |
+| Anti Snore | Position I | `anti_snore` | `0x8000` | `E5 FE 16 00 80 00 00 86` | `held` | Elevate, Lifestyle, Curve |
+| Tv | Position III | `tv` | `0x4000` | `E5 FE 16 00 40 00 00 C6` | `held` | Elevate, Lifestyle, Curve |
+| Lounge | Position II | `lounge` | `0x2000` | `E5 FE 16 00 20 00 00 E6` | `held` | Elevate, Lifestyle, Curve |
+| Flat | Flat | `flat` | `0x8000000` | `E5 FE 16 00 00 00 08 FE` | `single` | Elevate, Lifestyle, Curve, Lifestyle Plus, Zero-G Box |
+| Zero G | Zero gravity | `zero_g` | `0x1000` | `E5 FE 16 00 10 00 00 F6` | `single` | Elevate, Lifestyle, Curve, Lifestyle Plus, Zero-G Box |
+| Timer | Massage timer | `timer` | `0x200` | `E5 FE 16 00 02 00 00 04` | `pulse` | Elevate, Lifestyle, Curve, Lifestyle Plus, Zero-G Box |
+| Massage Head | Massage head up | `massage_head` | `0x800` | `E5 FE 16 00 08 00 00 FE` | `pulse` | Elevate, Lifestyle, Curve, Lifestyle Plus |
+| Massage Foot | Massage foot up | `massage_foot` | `0x400` | `E5 FE 16 00 04 00 00 02` | `pulse` | Elevate, Lifestyle, Curve, Lifestyle Plus |
+| Light | Light | `light` | `0x20000` | `E5 FE 16 00 00 02 00 04` | `single` | Curve, Lifestyle Plus, Zero-G Box |
+| Anti Snore | Anti-snore | `anti_snore` | `0x8000` | `E5 FE 16 00 80 00 00 86` | `held` | Lifestyle Plus, Zero-G Box |
+| Tv | Position II | `tv` | `0x4000` | `E5 FE 16 00 40 00 00 C6` | `held` | Lifestyle Plus |
+| Lounge | Position I | `lounge` | `0x2000` | `E5 FE 16 00 20 00 00 E6` | `held` | Lifestyle Plus |
+| Tv | TV | `tv` | `0x4000` | `E5 FE 16 00 40 00 00 C6` | `held` | Zero-G Box |
+| Lounge | Position I | `lounge` | `0x10000` | `E5 FE 16 00 00 01 00 05` | `held` | Zero-G Box |
+| Massage Head | Bed tilt up | `massage_head` | `0x50` | `E5 FE 16 50 00 00 00 B6` | `held` | Zero-G Box |
+| Massage Foot | Bed tilt down | `massage_foot` | `0xa0` | `E5 FE 16 A0 00 00 00 66` | `held` | Zero-G Box |
 <!-- /generated -->
 
 ### Ergo Slim
@@ -2780,33 +2800,35 @@ no delay before it, so the clock is written at connect.
 <!-- generated:keeson-app-ergo-slim -->
 <!-- Generated by scripts/generate_codec_docs.py from the codec and profile data. Edit those, not this block. -->
 
-| App label | Key | Mask | Frame | Behavior | Layouts |
-|---|---|---|---|---|---|
-| Reset | `reset` | `0x8001000` | `E5 FE 16 00 10 00 08 EE` | `held` | A |
-| Head Up (Back cover) | `head_up` | `0x1` | `E5 FE 16 01 00 00 00 05` | `held` | A, B, C |
-| Head Down (Back cover) | `head_down` | `0x2` | `E5 FE 16 02 00 00 00 04` | `held` | A, B, C |
-| Foot Up (Legs cover) | `foot_up` | `0x4` | `E5 FE 16 04 00 00 00 02` | `held` | A, B, C |
-| Foot Down (Legs cover) | `foot_down` | `0x8` | `E5 FE 16 08 00 00 00 FE` | `held` | A, B, C |
-| Massage Head Min | `massage_head_min` | `0x800000` | `E5 FE 16 00 00 80 00 86` | `pulse` | A |
-| Massage Foot Min | `massage_foot_min` | `0x1000000` | `E5 FE 16 00 00 00 01 05` | `pulse` | A |
-| Level | `level` | `0x2000000` | `E5 FE 16 00 00 00 02 04` | `single` | A |
-| Zero Gravity | `zero_gravity` | `0x1000` | `E5 FE 16 00 10 00 00 F6` | `single` | A, B, C |
-| Flat | `flat` | `0x8000000` | `E5 FE 16 00 00 00 08 FE` | `pulse` | A, B, C |
-| Tv | `tv` | `0x4000` | `E5 FE 16 00 40 00 00 C6` | `held` | A, B |
-| Lounge | `lounge` | `0x2000` | `E5 FE 16 00 20 00 00 E6` | `held` | A, B |
-| Light | `light` | `0x20000` | `E5 FE 16 00 00 02 00 04` | `single` | A |
-| Massage Head | `massage_head` | `0x800` | `E5 FE 16 00 08 00 00 FE` | `pulse` | B, C |
-| Massage Timer | `massage_timer` | `0x200` | `E5 FE 16 00 02 00 00 04` | `pulse` | B, C |
-| Massage Foot | `massage_foot` | `0x400` | `E5 FE 16 00 04 00 00 02` | `pulse` | B, C |
-| Ubb | `ubb` | `0x20000` | `E5 FE 16 00 00 02 00 04` | `single` | B, C |
-| Massage All | `massage_all` | `0x100` | `E5 FE 16 00 01 00 00 05` | `pulse` | B |
-| Music | `music` | `0x10000` | `E5 FE 16 00 00 01 00 05` | `held` | B |
-| Anti Snore | `anti_snore` | `0x8000` | `E5 FE 16 00 80 00 00 86` | `held` | B |
-| M3 Out | `m3_out` | `0x10` | `E5 FE 16 10 00 00 00 F6` | `held` | C |
-| M3 In | `m3_in` | `0x20` | `E5 FE 16 20 00 00 00 E6` | `held` | C |
-| Memory 4 | `memory_4` | `0x8000` | `E5 FE 16 00 80 00 00 86` | `held` | C |
-| Memory 2 | `memory_2` | `0x2000` | `E5 FE 16 00 20 00 00 E6` | `held` | C |
-| Memory 3 | `memory_3` | `0x4000` | `E5 FE 16 00 40 00 00 C6` | `held` | C |
+| App label | HA name | Key | Mask | Frame | Behavior | Layouts |
+|---|---|---|---|---|---|---|
+| Reset | Reset | `reset` | `0x8001000` | `E5 FE 16 00 10 00 08 EE` | `held` | A |
+| Head Up | Back cover | `head_up` | `0x1` | `E5 FE 16 01 00 00 00 05` | `held` | A, B, C |
+| Head Down | Back cover | `head_down` | `0x2` | `E5 FE 16 02 00 00 00 04` | `held` | A, B, C |
+| Foot Up | Legs cover | `foot_up` | `0x4` | `E5 FE 16 04 00 00 00 02` | `held` | A, B, C |
+| Foot Down | Legs cover | `foot_down` | `0x8` | `E5 FE 16 08 00 00 00 FE` | `held` | A, B, C |
+| Massage Head Min | Massage head down | `massage_head_min` | `0x800000` | `E5 FE 16 00 00 80 00 86` | `pulse` | A |
+| Massage Foot Min | Massage foot down | `massage_foot_min` | `0x1000000` | `E5 FE 16 00 00 00 01 05` | `pulse` | A |
+| Level | Massage off | `level` | `0x2000000` | `E5 FE 16 00 00 00 02 04` | `single` | A |
+| Zero Gravity | Zero gravity | `zero_gravity` | `0x1000` | `E5 FE 16 00 10 00 00 F6` | `single` | A, B, C |
+| Flat | Flat | `flat` | `0x8000000` | `E5 FE 16 00 00 00 08 FE` | `pulse` | A, B, C |
+| Tv | Position II | `tv` | `0x4000` | `E5 FE 16 00 40 00 00 C6` | `held` | A |
+| Lounge | Position I | `lounge` | `0x2000` | `E5 FE 16 00 20 00 00 E6` | `held` | A |
+| Light | Light | `light` | `0x20000` | `E5 FE 16 00 00 02 00 04` | `single` | A |
+| Massage Head | Massage head up | `massage_head` | `0x800` | `E5 FE 16 00 08 00 00 FE` | `pulse` | B, C |
+| Massage Timer | Massage timer | `massage_timer` | `0x200` | `E5 FE 16 00 02 00 00 04` | `pulse` | B, C |
+| Massage Foot | Massage foot up | `massage_foot` | `0x400` | `E5 FE 16 00 04 00 00 02` | `pulse` | B, C |
+| Ubb | Under-bed light | `ubb` | `0x20000` | `E5 FE 16 00 00 02 00 04` | `single` | B, C |
+| Massage All | Massage all | `massage_all` | `0x100` | `E5 FE 16 00 01 00 00 05` | `pulse` | B |
+| Music | Memory | `music` | `0x10000` | `E5 FE 16 00 00 01 00 05` | `held` | B |
+| Anti Snore | Position I | `anti_snore` | `0x8000` | `E5 FE 16 00 80 00 00 86` | `held` | B |
+| Lounge | Position II | `lounge` | `0x2000` | `E5 FE 16 00 20 00 00 E6` | `held` | B |
+| Tv | Position III | `tv` | `0x4000` | `E5 FE 16 00 40 00 00 C6` | `held` | B |
+| M3 Out | Head tilt up | `m3_out` | `0x10` | `E5 FE 16 10 00 00 00 F6` | `held` | C |
+| M3 In | Head tilt down | `m3_in` | `0x20` | `E5 FE 16 20 00 00 00 E6` | `held` | C |
+| Memory 4 | Position I | `memory_4` | `0x8000` | `E5 FE 16 00 80 00 00 86` | `held` | C |
+| Memory 2 | Position II | `memory_2` | `0x2000` | `E5 FE 16 00 20 00 00 E6` | `held` | C |
+| Memory 3 | Position III | `memory_3` | `0x4000` | `E5 FE 16 00 40 00 00 C6` | `held` | C |
 <!-- /generated -->
 
 ### TEMPUR AU
@@ -2815,40 +2837,45 @@ no delay before it, so the clock is written at connect.
 
 **Status:** Not yet tested
 
-Bed type `tempur_au`. Memory Level 1-3 on B2 are opaque keys.
+Bed type `tempur_au`. The app's code calls three B2 keys memory levels, but the
+remote draws one, two and three waves on them among its massage keys: they are
+**Massage level 1** to **3**. C1 prints AUX on its **Light** key, which sends the
+same code as the light key of the other remotes.
 
 #### Controls
 
 <!-- generated:keeson-app-tempur-au -->
 <!-- Generated by scripts/generate_codec_docs.py from the codec and profile data. Edit those, not this block. -->
 
-| App label | Key | Mask | Frame | Behavior | Layouts |
-|---|---|---|---|---|---|
-| Head Up (Back cover) | `head_up` | `0x1` | `E5 FE 16 01 00 00 00 05` | `held` | B1, B2, C1, D1, E1 |
-| Head Down (Back cover) | `head_down` | `0x2` | `E5 FE 16 02 00 00 00 04` | `held` | B1, B2, C1, D1, E1 |
-| Foot Up (Legs cover) | `foot_up` | `0x4` | `E5 FE 16 04 00 00 00 02` | `held` | B1, B2, C1, D1, E1 |
-| Foot Down (Legs cover) | `foot_down` | `0x8` | `E5 FE 16 08 00 00 00 FE` | `held` | B1, B2, C1, D1, E1 |
-| Level | `level` | `0x100` | `E5 FE 16 00 01 00 00 05` | `single` | B1, C1, D1 |
-| Timer | `timer` | `0x200` | `E5 FE 16 00 02 00 00 04` | `pulse` | B1, B2, C1, D1, E1 |
-| Massage Foot Add | `massage_foot_add` | `0x400` | `E5 FE 16 00 04 00 00 02` | `pulse` | B1, B2, C1, D1, E1 |
-| Massage Head Add | `massage_head_add` | `0x800` | `E5 FE 16 00 08 00 00 FE` | `pulse` | B1, B2, C1, D1, E1 |
-| Zero G | `zero_g` | `0x1000` | `E5 FE 16 00 10 00 00 F6` | `single` | B1, B2, C1, D1, E1 |
-| Lounge | `lounge` | `0x2000` | `E5 FE 16 00 20 00 00 E6` | `held` | B1, C1, D1, E1 |
-| Tv | `tv` | `0x4000` | `E5 FE 16 00 40 00 00 C6` | `held` | B1, C1, D1, E1 |
-| Flat | `flat` | `0x8000000` | `E5 FE 16 00 00 00 08 FE` | `single` | B1, B2, C1, D1, E1 |
-| Reset | `reset` | `0x8001000` | `E5 FE 16 00 10 00 08 EE` | `held` | B1, B2, C1, D1, E1 |
-| Memory Level 1 | `memory_level_1` | `0x80000` | `E5 FE 16 00 00 08 00 FE` | `single` | B2 |
-| Memory Level 2 | `memory_level_2` | `0x100000` | `E5 FE 16 00 00 10 00 F6` | `single` | B2 |
-| Memory Level 3 | `memory_level_3` | `0x200000` | `E5 FE 16 00 00 20 00 E6` | `single` | B2 |
-| Light | `light` | `0x20000` | `E5 FE 16 00 00 02 00 04` | `single` | C1, D1, E1 |
-| Massage Head Decrease | `massage_head_decrease` | `0x800000` | `E5 FE 16 00 00 80 00 86` | `pulse` | C1, D1 |
-| Massage Foot Decrease | `massage_foot_decrease` | `0x1000000` | `E5 FE 16 00 00 00 01 05` | `pulse` | C1, D1 |
-| Tilt Up | `tilt_up` | `0x10` | `E5 FE 16 10 00 00 00 F6` | `held` | D1 |
-| Tilt Down | `tilt_down` | `0x20` | `E5 FE 16 20 00 00 00 E6` | `held` | D1 |
-| Lumbar Up | `lumbar_up` | `0x40` | `E5 FE 16 40 00 00 00 C6` | `held` | D1, E1 |
-| Lumbar Down | `lumbar_down` | `0x80` | `E5 FE 16 80 00 00 00 86` | `held` | D1, E1 |
-| Anti Snooze | `anti_snooze` | `0x8000` | `E5 FE 16 00 80 00 00 86` | `single` | E1 |
-| Music | `music` | `0x10000` | `E5 FE 16 00 00 01 00 05` | `single` | E1 |
+| App label | HA name | Key | Mask | Frame | Behavior | Layouts |
+|---|---|---|---|---|---|---|
+| Head Up | Back cover | `head_up` | `0x1` | `E5 FE 16 01 00 00 00 05` | `held` | B1, B2, C1, D1, E1 |
+| Head Down | Back cover | `head_down` | `0x2` | `E5 FE 16 02 00 00 00 04` | `held` | B1, B2, C1, D1, E1 |
+| Foot Up | Legs cover | `foot_up` | `0x4` | `E5 FE 16 04 00 00 00 02` | `held` | B1, B2, C1, D1, E1 |
+| Foot Down | Legs cover | `foot_down` | `0x8` | `E5 FE 16 08 00 00 00 FE` | `held` | B1, B2, C1, D1, E1 |
+| Level | Massage all | `level` | `0x100` | `E5 FE 16 00 01 00 00 05` | `single` | B1, C1, D1 |
+| Timer | Massage timer | `timer` | `0x200` | `E5 FE 16 00 02 00 00 04` | `pulse` | B1, B2, C1, D1, E1 |
+| Massage Foot Add | Massage foot up | `massage_foot_add` | `0x400` | `E5 FE 16 00 04 00 00 02` | `pulse` | B1, B2, C1, D1, E1 |
+| Massage Head Add | Massage head up | `massage_head_add` | `0x800` | `E5 FE 16 00 08 00 00 FE` | `pulse` | B1, B2, C1, D1, E1 |
+| Zero G | Zero gravity | `zero_g` | `0x1000` | `E5 FE 16 00 10 00 00 F6` | `single` | B1, B2, C1, D1, E1 |
+| Lounge | Lounge | `lounge` | `0x2000` | `E5 FE 16 00 20 00 00 E6` | `held` | B1, C1, D1 |
+| Tv | TV | `tv` | `0x4000` | `E5 FE 16 00 40 00 00 C6` | `held` | B1, C1, D1 |
+| Flat | Flat | `flat` | `0x8000000` | `E5 FE 16 00 00 00 08 FE` | `single` | B1, B2, C1, D1, E1 |
+| Reset | Reset | `reset` | `0x8001000` | `E5 FE 16 00 10 00 08 EE` | `held` | B1, B2, C1, D1, E1 |
+| Memory Level 1 | Massage level 1 | `memory_level_1` | `0x80000` | `E5 FE 16 00 00 08 00 FE` | `single` | B2 |
+| Memory Level 2 | Massage level 2 | `memory_level_2` | `0x100000` | `E5 FE 16 00 00 10 00 F6` | `single` | B2 |
+| Memory Level 3 | Massage level 3 | `memory_level_3` | `0x200000` | `E5 FE 16 00 00 20 00 E6` | `single` | B2 |
+| Light | Light | `light` | `0x20000` | `E5 FE 16 00 00 02 00 04` | `single` | C1, D1, E1 |
+| Massage Head Decrease | Massage head down | `massage_head_decrease` | `0x800000` | `E5 FE 16 00 00 80 00 86` | `pulse` | C1, D1 |
+| Massage Foot Decrease | Massage foot down | `massage_foot_decrease` | `0x1000000` | `E5 FE 16 00 00 00 01 05` | `pulse` | C1, D1 |
+| Tilt Up | Tilt up | `tilt_up` | `0x10` | `E5 FE 16 10 00 00 00 F6` | `held` | D1 |
+| Tilt Down | Tilt down | `tilt_down` | `0x20` | `E5 FE 16 20 00 00 00 E6` | `held` | D1 |
+| Lumbar Up | Lumbar up | `lumbar_up` | `0x40` | `E5 FE 16 40 00 00 00 C6` | `held` | D1, E1 |
+| Lumbar Down | Lumbar down | `lumbar_down` | `0x80` | `E5 FE 16 80 00 00 00 86` | `held` | D1, E1 |
+| Lounge | Position I | `lounge` | `0x2000` | `E5 FE 16 00 20 00 00 E6` | `held` | E1 |
+| Tv | Position III | `tv` | `0x4000` | `E5 FE 16 00 40 00 00 C6` | `held` | E1 |
+| Anti Snooze | Position II | `anti_snooze` | `0x8000` | `E5 FE 16 00 80 00 00 86` | `single` | E1 |
+| Music | Memory | `music` | `0x10000` | `E5 FE 16 00 00 01 00 05` | `single` | E1 |
 <!-- /generated -->
 
 ### Lotus Slimflex III
@@ -2870,23 +2897,23 @@ The app lists every Bluetooth device, so nothing in an advertisement points to i
 <!-- generated:keeson-app-lotus-slimflex -->
 <!-- Generated by scripts/generate_codec_docs.py from the codec and profile data. Edit those, not this block. -->
 
-| App label | Key | Mask | Frame | Behavior |
-|---|---|---|---|---|
-| Head up (Back cover) | `head_up` | `0x1` | `E5 FE 16 01 00 00 00 05` | `held` |
-| Head down (Back cover) | `head_down` | `0x2` | `E5 FE 16 02 00 00 00 04` | `held` |
-| Foot up (Legs cover) | `foot_up` | `0x4` | `E5 FE 16 04 00 00 00 02` | `held` |
-| Foot down (Legs cover) | `foot_down` | `0x8` | `E5 FE 16 08 00 00 00 FE` | `held` |
-| Flat | `flat` | `0x8000000` | `E5 FE 16 00 00 00 08 FE` | `single` |
-| Zero G | `zero_g` | `0x1000` | `E5 FE 16 00 10 00 00 F6` | `single` |
-| I | `position_i` | `0x8000` | `E5 FE 16 00 80 00 00 86` | `held` |
-| II | `position_ii` | `0x2000` | `E5 FE 16 00 20 00 00 E6` | `held` |
-| III | `position_iii` | `0x4000` | `E5 FE 16 00 40 00 00 C6` | `held` |
-| M | `memory` | `0x10000` | `E5 FE 16 00 00 01 00 05` | `held` |
-| Light bulb | `ubb` | `0x20000` | `E5 FE 16 00 00 02 00 04` | `single` |
-| Head massage | `massage_head` | `0x800` | `E5 FE 16 00 08 00 00 FE` | `single` |
-| Foot massage | `massage_foot` | `0x400` | `E5 FE 16 00 04 00 00 02` | `single` |
-| Massage all | `massage_all` | `0x100` | `E5 FE 16 00 01 00 00 05` | `single` |
-| Massage timer | `massage_timer` | `0x200` | `E5 FE 16 00 02 00 00 04` | `single` |
+| App label | HA name | Key | Mask | Frame | Behavior |
+|---|---|---|---|---|---|
+| Head up | Back cover | `head_up` | `0x1` | `E5 FE 16 01 00 00 00 05` | `held` |
+| Head down | Back cover | `head_down` | `0x2` | `E5 FE 16 02 00 00 00 04` | `held` |
+| Foot up | Legs cover | `foot_up` | `0x4` | `E5 FE 16 04 00 00 00 02` | `held` |
+| Foot down | Legs cover | `foot_down` | `0x8` | `E5 FE 16 08 00 00 00 FE` | `held` |
+| Flat | Flat | `flat` | `0x8000000` | `E5 FE 16 00 00 00 08 FE` | `single` |
+| Zero G | Zero gravity | `zero_g` | `0x1000` | `E5 FE 16 00 10 00 00 F6` | `single` |
+| I | Position I | `position_i` | `0x8000` | `E5 FE 16 00 80 00 00 86` | `held` |
+| II | Position II | `position_ii` | `0x2000` | `E5 FE 16 00 20 00 00 E6` | `held` |
+| III | Position III | `position_iii` | `0x4000` | `E5 FE 16 00 40 00 00 C6` | `held` |
+| M | Memory | `memory` | `0x10000` | `E5 FE 16 00 00 01 00 05` | `held` |
+| Light bulb | Under-bed light | `ubb` | `0x20000` | `E5 FE 16 00 00 02 00 04` | `single` |
+| Head massage | Massage head up | `massage_head` | `0x800` | `E5 FE 16 00 08 00 00 FE` | `single` |
+| Foot massage | Massage foot up | `massage_foot` | `0x400` | `E5 FE 16 00 04 00 00 02` | `single` |
+| Massage all | Massage all | `massage_all` | `0x100` | `E5 FE 16 00 01 00 00 05` | `single` |
+| Massage timer | Massage timer | `massage_timer` | `0x200` | `E5 FE 16 00 02 00 00 04` | `single` |
 <!-- /generated -->
 
 - The remote's I, II, III and M keys are the **Position I**, **Position II**,
@@ -3072,9 +3099,10 @@ The app's calendar encoding is kept as shipped:
 - The clock frame carries year minus 1900, zero-based month, day minus one and
   hour minus one (midnight becomes `FF`), then minute and second.
 - The alarm frame is `ED 80 03`, hour, minute, weekday bit, wake byte, eight
-  zeros and the checksum. The public hour is the wire hour (0-23); the app's
-  1-12 wheel sends its zero-based index plus AM/PM × 12.
-- For weekday `d` (Sunday 1 to Saturday 7), a time at or before now uses bit
+  zeros and the checksum. The hour is one behind the chosen hour, like the
+  clock's: the app's 1-12 wheel sends its zero-based index plus AM/PM × 12, so
+  7 AM is `06`. The alarm sensor adds the hour back.
+- For weekday `d` (Sunday 1 to Saturday 7), a sent time at or before now uses bit
   `d-1` and a later time bit `d%7`. There is no weekday selector.
 - Wake bytes are `00` (none), `11` (Memory A) and `13` (Memory B). Disabling
   writes zero fields.
@@ -3253,6 +3281,12 @@ keeps its [own guide](furnimove.md), because its handset catalog is its profile.
 
 - 1500 Tilt Base (internal name: Rondure Hump)
 
+The app offers two remotes. This profile speaks the protocol of **SBKDT**: head,
+foot and tilt, flat, zero-G, anti-snore, one stored position, a light and head,
+foot or whole-bed massage. **SBKDT2** uses the six-byte KSBT frames instead.
+Lumbar, lumbar massage and massage modes 1 to 3 come from older remotes the app
+still contains but no longer offers, so a bed may not react to them.
+
 #### Apps
 
 | Analyzed | App | Package ID |
@@ -3267,7 +3301,7 @@ keeps its [own guide](furnimove.md), because its handset catalog is its profile.
 | Split-King | ✅ (independent side control) |
 | Position Feedback | ❌ |
 | Memory Presets | ❌ |
-| Factory Presets | ✅ (Flat, Zero-G, TV/Anti-Snore) |
+| Factory Presets | ✅ (Flat, Zero-G, Anti-snore) |
 | Massage | ✅ (head, foot, lumbar zones) |
 | Lights | ✅ |
 
@@ -3334,10 +3368,10 @@ Commands are 32-bit values sent in little-endian byte order.
 |--------|---------|-------|
 | Flat | `0x08000000` | Go to flat position |
 | Zero-G | `0x00001000` | Zero gravity position |
-| TV/Anti-Snore | `0x00008000` | TV or anti-snore position |
-| Timer/Level | `0x00000100` | Timer toggle |
-| Read Preset | `0x00002000` | Reading position |
-| Music/Memory | `0x00004000` | Music or memory preset |
+| Anti-snore | `0x00008000` | The key the SBKDT remote prints zZZ |
+| Massage all | `0x00000100` | Not exposed |
+| Position II | `0x00002000` | Older remotes only; not exposed |
+| Position I | `0x00004000` | Held; not exposed |
 
 ##### Massage Control
 
@@ -3993,13 +4027,13 @@ alarm. It accepts the usual `device_id` and optional paired `side`, plus:
 | Alarm field | Values |
 |-------------|--------|
 | `day` | Current weekday, Sunday = 0 |
-| `mask` | Current-day bit (`1 << day`) |
+| `mask` | Bit of the day the alarm goes off, Sunday = bit 0 |
 | `massage0 massage1` | Enabled `11 33`, disabled `00 00` |
 | `memory` | `F8/F9/F3/FF`: A, B, single Memory, none |
 
-- The app's alarm includes a current-day mask, even if the chosen time has
-  already passed today. HA preserves that packet behavior; it does not invent
-  weekly or next-day scheduling.
+- An alarm goes off once. When the chosen time has already passed today, HA
+  names tomorrow in `mask`. The app keeps today's bit there while its own phone
+  alarm moves to tomorrow.
 - MC3's alarm massage checkbox is independent of its hidden massage control
   page. Hardware interpretation is unverified.
 - Disabling needs no time and sends the complete all-FF disable template: FF at
@@ -4262,28 +4296,39 @@ separately advertising receivers, use the ordinary two-address combined bed.
 
 | Feature | Supported |
 |---------|-----------|
-| Motor control | ✅ Exact product-labelled held buttons, including dual-head and tilt/waist layouts |
-| Hold until release | ✅ Every held button, as a [renewable hold](../SERVICES.md#renewable-holds) through `hold_control` |
+| Motor control | ✅ Exact product-labelled held buttons, including dual-head, tilt and lumbar layouts |
+| Hold until release | ✅ Every held button, as a [renewable hold](../SERVICES.md#renewable-holds) through `hold_control`. A position key ends after 3.5 seconds, before the bed saves over it |
 | Split sides | ✅ Opt-in Left / Right / Both for P1 products, one Bluetooth address |
 | P2 split sides | ❌ No side field in this six-byte protocol |
 | Presets and memory | ✅ Product-labelled buttons; no invented memory slots or programming |
 | Massage | ✅ Product-specific steps, modes, timer, stop and nine custom patterns |
 | Lights | ✅ One light where the status reports it (RGB, M16, M19 and custom products), otherwise the product's toggle button; RGB and three brightness levels on eligible products |
 | Position feedback | ❌ No measured motor positions in this app |
-| Reported state | ✅ Massage timer, light state and RGB where reported |
+| Reported state | ✅ Massage timer (massage wave on M10), light state and RGB where reported |
 | Local bed configuration | ✅ Rename, clock sync, two three-slot alarm tables and wake-vibration dismissal |
 | Meditation | ✅ BLE start/stop on the four eligible product/name routes; repeat using HA automations |
 
 ##### Ergomotion 4.0 commands
 
 Every control below is exposed as a named HA button. Motion, preset, massage
-and light buttons start enabled in their card section; reset, music,
-demonstration and meditation start disabled. The Label column is the app's own,
-often an icon name; HA names a control by what it moves: simple and double
-heads and feet, a waist layout's head and a dual-head bed's first head are
-**Head** and **Foot**, its second head is **Head 2**, Level is **Massage level**
-and Timer is **Massage timer**. Held controls include hold metadata and work with
-`adjustable_bed.hold_control`. The control key is shown for automation use.
+and light buttons start enabled in their card section; reset, demonstration,
+meditation and M4's **M** start disabled. HA names a control after what the
+remote's screen shows, because the app's code often calls it something else:
+
+- Keys printed I, II or III are **Position I** to **Position III**. A printed M
+  is **Memory**, except on M4, whose M sends a key of unknown meaning.
+- Lumbar and head tilt follow the picture. M5's third motor and H's second pair
+  are the **Head tilt**; M21's extra motor is the **Lumbar**.
+- M6 draws the whole flat bed: **Head end tilt**, **Foot end tilt** and, for both
+  ends together, **Bed height**.
+- Dual-head products say Side A and Side B, and so do their buttons.
+- M10's star is **Star** and its wave key is **Massage wave**. M22's moon is
+  **Sleep**.
+- The key `100` is an X on H and M1, **Massage off**, and the whole bed on M2,
+  M3, M4 and M12, **Massage all**.
+
+Held controls include hold metadata and work with `adjustable_bed.hold_control`.
+The control key is shown for automation use.
 The table contains exactly the frames and sequences shipped in the controller.
 P1 examples show Both; a side-bound action replaces every P1 frame, including
 release, with the nine-byte frame for that same side.
@@ -4293,45 +4338,45 @@ then every 100 ms until the bounded hold ends. A regular button/cover-sized
 burst uses motor pulse count ×100 ms; `hold_control` accepts 1–60000 ms.
 A source reset chord is exposed as its own held **Reset chord** button.
 
-| Source control | HA control key | Label | Press bytes / sequence | Release |
+| Source control | HA control key | HA name | Press bytes / sequence | Release |
 |----------------|----------------|-------|------------------------|---------|
-| C001 | `c001` | Foot down | hold `04 02 00 00 00 08` | query ×3 |
-| C002 | `c002` | Foot down double | hold `04 02 00 00 00 20` | query ×3 |
-| C003 | `c003` | Foot down simple | hold `04 02 00 00 00 08` | query ×3 |
+| C001 | `c001` | Feet down | hold `04 02 00 00 00 08` | query ×3 |
+| C002 | `c002` | Feet down | hold `04 02 00 00 00 20` | query ×3 |
+| C003 | `c003` | Feet down | hold `04 02 00 00 00 08` | query ×3 |
 | C004 | `c004` | Foot tilt down | hold `04 02 00 00 00 A0` | query ×3 |
 | C005 | `c005` | Foot tilt up | hold `04 02 00 00 00 50` | query ×3 |
-| C006 | `c006` | Foot up | hold `04 02 00 00 00 04` | query ×3 |
-| C007 | `c007` | Foot up double | hold `04 02 00 00 00 10` | query ×3 |
-| C008 | `c008` | Foot up simple | hold `04 02 00 00 00 04` | query ×3 |
+| C006 | `c006` | Feet up | hold `04 02 00 00 00 04` | query ×3 |
+| C007 | `c007` | Feet up | hold `04 02 00 00 00 10` | query ×3 |
+| C008 | `c008` | Feet up | hold `04 02 00 00 00 04` | query ×3 |
 | C009 | `c009` | Head down | hold `04 02 00 00 00 02` | query ×3 |
-| C010 | `c010` | Head down side1 | hold `04 02 00 00 00 02` | query ×3 |
-| C011 | `c011` | Head down side2 | hold `04 02 00 00 00 08` | query ×3 |
-| C012 | `c012` | Head down simple | hold `04 02 00 00 00 02` | query ×3 |
+| C010 | `c010` | Side A head down | hold `04 02 00 00 00 02` | query ×3 |
+| C011 | `c011` | Side B head down | hold `04 02 00 00 00 08` | query ×3 |
+| C012 | `c012` | Head down | hold `04 02 00 00 00 02` | query ×3 |
 | C013 | `c013` | Head tilt down | hold `04 02 00 00 00 20` | query ×3 |
 | C014 | `c014` | Head tilt up | hold `04 02 00 00 00 10` | query ×3 |
 | C015 | `c015` | Head up | hold `04 02 00 00 00 01` | query ×3 |
-| C016 | `c016` | Head up side1 | hold `04 02 00 00 00 01` | query ×3 |
-| C017 | `c017` | Head up side2 | hold `04 02 00 00 00 04` | query ×3 |
-| C018 | `c018` | Head up simple | hold `04 02 00 00 00 01` | query ×3 |
-| C019 | `c019` | Waist down | hold `04 02 00 00 00 80` | query ×3 |
-| C020 | `c020` | Waist head down | hold `04 02 00 00 00 02` | query ×3 |
-| C021 | `c021` | Waist head up | hold `04 02 00 00 00 01` | query ×3 |
-| C022 | `c022` | Waist up | hold `04 02 00 00 00 40` | query ×3 |
-| C023 | `c023` | Foot massage down | `04 02 01 00 00 00`; wait 300 ms; query ×3 | none |
-| C024 | `c024` | Foot massage up | `04 02 00 00 04 00`; wait 300 ms; query ×3 | none |
-| C025 | `c025` | Head massage down | `04 02 00 80 00 00`; wait 300 ms; query ×3 | none |
-| C026 | `c026` | Head massage up | `04 02 00 00 08 00`; wait 300 ms; query ×3 | none |
+| C016 | `c016` | Side A head up | hold `04 02 00 00 00 01` | query ×3 |
+| C017 | `c017` | Side B head up | hold `04 02 00 00 00 04` | query ×3 |
+| C018 | `c018` | Head up | hold `04 02 00 00 00 01` | query ×3 |
+| C019 | `c019` | Lumbar down | hold `04 02 00 00 00 80` | query ×3 |
+| C020 | `c020` | Head down | hold `04 02 00 00 00 02` | query ×3 |
+| C021 | `c021` | Head up | hold `04 02 00 00 00 01` | query ×3 |
+| C022 | `c022` | Lumbar up | hold `04 02 00 00 00 40` | query ×3 |
+| C023 | `c023` | Massage foot down | `04 02 01 00 00 00`; wait 300 ms; query ×3 | none |
+| C024 | `c024` | Massage foot up | `04 02 00 00 04 00`; wait 300 ms; query ×3 | none |
+| C025 | `c025` | Massage head down | `04 02 00 80 00 00`; wait 300 ms; query ×3 | none |
+| C026 | `c026` | Massage head up | `04 02 00 00 08 00`; wait 300 ms; query ×3 | none |
 | C027 | `c027` | Brightness high | RGB at 100% | none |
 | C028 | `c028` | Brightness low | RGB at 20% | none |
 | C029 | `c029` | Brightness medium | RGB at 60% | none |
 | C030 | `c030` | Flat | `04 02 08 00 00 00`; wait 500 ms; query ×3 | none |
-| C031 | `c031` | Flat double | `04 02 08 00 00 00`; wait 500 ms; query ×3 | none |
-| C032 | `c032` | Flat simple | `04 02 08 00 00 00`; wait 500 ms; query ×3 | none |
-| C033 | `c033` | Waist flat | `04 02 08 00 00 00`; wait 500 ms; query ×3 | none |
-| C034 | `c034` | Waist Zero G | `04 02 00 00 10 00` | none |
-| C035 | `c035` | Zero G | `04 02 00 00 10 00` | none |
-| C036 | `c036` | Zero G double | `04 02 00 00 10 00` | none |
-| C037 | `c037` | Light toggle | `04 02 00 02 00 00`; wait 300 ms; query ×3 | none |
+| C031 | `c031` | Flat | `04 02 08 00 00 00`; wait 500 ms; query ×3 | none |
+| C032 | `c032` | Flat | `04 02 08 00 00 00`; wait 500 ms; query ×3 | none |
+| C033 | `c033` | Flat | `04 02 08 00 00 00`; wait 500 ms; query ×3 | none |
+| C034 | `c034` | Zero gravity | `04 02 00 00 10 00` | none |
+| C035 | `c035` | Zero gravity | `04 02 00 00 10 00` | none |
+| C036 | `c036` | Zero gravity | `04 02 00 00 10 00` | none |
+| C037 | `c037` | Under-bed light entity | `04 02 00 02 00 00`; wait 300 ms; query ×3 | none |
 | C038 | `c038` | Foot massage | `04 02 00 00 04 00`; wait 300 ms; query ×3 | none |
 | C039 | `c039` | Foot massage | `04 02 00 00 04 00`; wait 300 ms; query ×3 | none |
 | C040 | `c040` | Head massage | `04 02 00 00 08 00`; wait 300 ms; query ×3 | none |
@@ -4341,337 +4386,337 @@ A source reset chord is exposed as its own held **Reset chord** button.
 | C044 | `c044` | Memory | hold `04 02 00 01 00 00` | query ×3 |
 | C045 | `c045` | Relax | hold `04 02 00 00 20 00` | query ×3 |
 | C046 | `c046` | TV | hold `04 02 00 00 40 00` | query ×3 |
-| C047 | `c047` | Foot down | hold `04 02 00 00 00 08` | query ×3 |
-| C048 | `c048` | Foot up | hold `04 02 00 00 00 04` | query ×3 |
-| C049 | `c049` | Anti Snore | hold `E5 FE 16 00 80 00 00 86` | `E5 FE 16 00 00 00 00 06` |
+| C047 | `c047` | Feet down | hold `04 02 00 00 00 08` | query ×3 |
+| C048 | `c048` | Feet up | hold `04 02 00 00 00 04` | query ×3 |
+| C049 | `c049` | Position I | hold `E5 FE 16 00 80 00 00 86` | `E5 FE 16 00 00 00 00 06` |
 | C050 | `c050` | Flat | `E5 FE 16 00 00 00 08 FE` | none |
-| C051 | `c051` | Foot Down | hold `E5 FE 16 08 00 00 00 FE` | `E5 FE 16 00 00 00 00 06` |
-| C052 | `c052` | Foot Up | hold `E5 FE 16 04 00 00 00 02` | `E5 FE 16 00 00 00 00 06` |
-| C053 | `c053` | Head Down | hold `E5 FE 16 02 00 00 00 04` | `E5 FE 16 00 00 00 00 06` |
-| C054 | `c054` | Head Up | hold `E5 FE 16 01 00 00 00 05` | `E5 FE 16 00 00 00 00 06` |
-| C055 | `c055` | Level | `E5 FE 16 00 01 00 00 05` | none |
-| C056 | `c056` | Light | `E5 FE 16 00 00 02 00 04` | none |
-| C057 | `c057` | Lumbar Down | hold `E5 FE 16 80 00 00 00 86` | `E5 FE 16 00 00 00 00 06` |
-| C058 | `c058` | Lumbar Up | hold `E5 FE 16 40 00 00 00 C6` | `E5 FE 16 00 00 00 00 06` |
-| C059 | `c059` | Massage Foot Add | `E5 FE 16 00 04 00 00 02`; wait 300 ms; `E5 FE 16 00 00 00 00 06` | none |
-| C060 | `c060` | Massage Head Add | `E5 FE 16 00 08 00 00 FE`; wait 300 ms; `E5 FE 16 00 00 00 00 06` | none |
-| C061 | `c061` | Massage Lumbar Add | `E5 FE 16 00 00 40 00 C6`; wait 300 ms; `E5 FE 16 00 00 00 00 06` | none |
-| C062 | `c062` | Massage Mode1 | wait 300 ms; `E5 FE 16 00 00 00 00 06`; `E5 FE 16 00 00 10 00 F6` | none |
-| C063 | `c063` | Massage Mode2 | `E5 FE 16 00 00 20 00 E6`; wait 300 ms; `E5 FE 16 00 00 00 00 06` | none |
-| C064 | `c064` | Massage Mode3 | `E5 FE 16 00 00 08 00 FE`; wait 300 ms; `E5 FE 16 00 00 00 00 06` | none |
-| C065 | `c065` | Read | hold `E5 FE 16 00 20 00 00 E6` | `E5 FE 16 00 00 00 00 06` |
+| C051 | `c051` | Feet down | hold `E5 FE 16 08 00 00 00 FE` | `E5 FE 16 00 00 00 00 06` |
+| C052 | `c052` | Feet up | hold `E5 FE 16 04 00 00 00 02` | `E5 FE 16 00 00 00 00 06` |
+| C053 | `c053` | Head down | hold `E5 FE 16 02 00 00 00 04` | `E5 FE 16 00 00 00 00 06` |
+| C054 | `c054` | Head up | hold `E5 FE 16 01 00 00 00 05` | `E5 FE 16 00 00 00 00 06` |
+| C055 | `c055` | Massage off | `E5 FE 16 00 01 00 00 05` | none |
+| C056 | `c056` | Toggle light | `E5 FE 16 00 00 02 00 04` | none |
+| C057 | `c057` | Lumbar down | hold `E5 FE 16 80 00 00 00 86` | `E5 FE 16 00 00 00 00 06` |
+| C058 | `c058` | Lumbar up | hold `E5 FE 16 40 00 00 00 C6` | `E5 FE 16 00 00 00 00 06` |
+| C059 | `c059` | Massage foot up | `E5 FE 16 00 04 00 00 02`; wait 300 ms; `E5 FE 16 00 00 00 00 06` | none |
+| C060 | `c060` | Massage head up | `E5 FE 16 00 08 00 00 FE`; wait 300 ms; `E5 FE 16 00 00 00 00 06` | none |
+| C061 | `c061` | Massage lumbar add | `E5 FE 16 00 00 40 00 C6`; wait 300 ms; `E5 FE 16 00 00 00 00 06` | none |
+| C062 | `c062` | Massage mode 1 | wait 300 ms; `E5 FE 16 00 00 00 00 06`; `E5 FE 16 00 00 10 00 F6` | none |
+| C063 | `c063` | Massage mode 2 | `E5 FE 16 00 00 20 00 E6`; wait 300 ms; `E5 FE 16 00 00 00 00 06` | none |
+| C064 | `c064` | Massage mode 3 | `E5 FE 16 00 00 08 00 FE`; wait 300 ms; `E5 FE 16 00 00 00 00 06` | none |
+| C065 | `c065` | Position II | hold `E5 FE 16 00 20 00 00 E6` | `E5 FE 16 00 00 00 00 06` |
 | C066 | `c066` | Reset | hold `E5 FE 16 00 10 00 08 EE` | `E5 FE 16 00 00 00 00 06` |
-| C067 | `c067` | Tilt Down | hold `E5 FE 16 20 00 00 00 E6` | `E5 FE 16 00 00 00 00 06` |
-| C068 | `c068` | Tilt Up | hold `E5 FE 16 10 00 00 00 F6` | `E5 FE 16 00 00 00 00 06` |
-| C069 | `c069` | Tv | hold `E5 FE 16 00 40 00 00 C6` | `E5 FE 16 00 00 00 00 06` |
-| C070 | `c070` | Zero G | `E5 FE 16 00 10 00 00 F6` | none |
-| C071 | `c071` | Anti Snore | hold `04 02 00 00 80 00` | query ×3 |
+| C067 | `c067` | Head tilt down | hold `E5 FE 16 20 00 00 00 E6` | `E5 FE 16 00 00 00 00 06` |
+| C068 | `c068` | Head tilt up | hold `E5 FE 16 10 00 00 00 F6` | `E5 FE 16 00 00 00 00 06` |
+| C069 | `c069` | Position III | hold `E5 FE 16 00 40 00 00 C6` | `E5 FE 16 00 00 00 00 06` |
+| C070 | `c070` | Zero gravity | `E5 FE 16 00 10 00 00 F6` | none |
+| C071 | `c071` | Anti-snore | hold `04 02 00 00 80 00` | query ×3 |
 | C072 | `c072` | Flat | `04 02 08 00 00 00` | none |
-| C073 | `c073` | Foot Down | hold `04 02 00 00 00 08` | query ×3 |
-| C074 | `c074` | Foot Up | hold `04 02 00 00 00 04` | query ×3 |
-| C075 | `c075` | Head Down | hold `04 02 00 00 00 02` | query ×3 |
-| C076 | `c076` | Head Up | hold `04 02 00 00 00 01` | query ×3 |
-| C077 | `c077` | Light | `04 02 00 02 00 00` | none |
-| C078 | `c078` | Lounge | hold `04 02 00 01 00 00` | query ×3 |
-| C079 | `c079` | Massage Foot Add | `04 02 00 00 04 00`; wait 300 ms; query ×3 | none |
-| C080 | `c080` | Massage Head Add | `04 02 00 00 08 00`; wait 300 ms; query ×3 | none |
+| C073 | `c073` | Feet down | hold `04 02 00 00 00 08` | query ×3 |
+| C074 | `c074` | Feet up | hold `04 02 00 00 00 04` | query ×3 |
+| C075 | `c075` | Head down | hold `04 02 00 00 00 02` | query ×3 |
+| C076 | `c076` | Head up | hold `04 02 00 00 00 01` | query ×3 |
+| C077 | `c077` | Toggle light | `04 02 00 02 00 00` | none |
+| C078 | `c078` | Star | hold `04 02 00 01 00 00` | query ×3 |
+| C079 | `c079` | Massage foot up | `04 02 00 00 04 00`; wait 300 ms; query ×3 | none |
+| C080 | `c080` | Massage head up | `04 02 00 00 08 00`; wait 300 ms; query ×3 | none |
 | C081 | `c081` | Reset | hold `04 02 08 00 10 00` | query ×3 |
-| C082 | `c082` | Timer | `04 02 04 00 00 00`; wait 300 ms; query ×3 | none |
-| C083 | `c083` | Tv | hold `04 02 00 00 40 00` | query ×3 |
-| C084 | `c084` | Zero G | `04 02 00 00 10 00` | none |
+| C082 | `c082` | Massage wave | `04 02 04 00 00 00`; wait 300 ms; query ×3 | none |
+| C083 | `c083` | TV | hold `04 02 00 00 40 00` | query ×3 |
+| C084 | `c084` | Zero gravity | `04 02 00 00 10 00` | none |
 | C085 | `c085` | Flat | `04 02 08 00 00 00` | none |
 | C085_reset | `c085_reset` | Reset chord | hold `04 02 08 00 10 00` | query ×3 |
-| C086 | `c086` | Foot Down | hold `04 02 00 00 00 08` | query ×3 |
-| C087 | `c087` | Foot Up | hold `04 02 00 00 00 04` | query ×3 |
-| C088 | `c088` | Head Down | hold `04 02 00 00 00 02` | query ×3 |
-| C089 | `c089` | Head Up | hold `04 02 00 00 00 01` | query ×3 |
-| C090 | `c090` | Light | `04 02 00 02 00 00` | none |
-| C091 | `c091` | Lounge | hold `04 02 00 00 20 00` | query ×3 |
-| C092 | `c092` | Massage Foot Add | `04 02 00 00 04 00`; wait 300 ms; query ×3 | none |
-| C093 | `c093` | Massage Head Add | `04 02 00 00 08 00`; wait 300 ms; query ×3 | none |
-| C094 | `c094` | Massage Stop | `04 02 02 00 00 00` | none |
-| C095 | `c095` | Music | hold `04 02 00 01 00 00` | query ×3 |
-| C096 | `c096` | Zero G | `04 02 00 00 10 00` | none |
-| C096_reset | `c096_reset` | Reset chord | hold `04 02 08 00 10 00` | query ×3 |
+| C086 | `c086` | Feet down | hold `04 02 00 00 00 08` | query ×3 |
+| C087 | `c087` | Feet up | hold `04 02 00 00 00 04` | query ×3 |
+| C088 | `c088` | Head down | hold `04 02 00 00 00 02` | query ×3 |
+| C089 | `c089` | Head up | hold `04 02 00 00 00 01` | query ×3 |
+| C090 | `c090` | Toggle light | `04 02 00 02 00 00` | none |
+| C091 | `c091` | Position II | hold `04 02 00 00 20 00` | query ×3 |
+| C092 | `c092` | Massage foot up | `04 02 00 00 04 00`; wait 300 ms; query ×3 | none |
+| C093 | `c093` | Massage head up | `04 02 00 00 08 00`; wait 300 ms; query ×3 | none |
+| C094 | `c094` | Massage stop | `04 02 02 00 00 00` | none |
+| C095 | `c095` | Position I | hold `04 02 00 01 00 00` | query ×3 |
+| C096 | `c096` | Zero gravity | `04 02 00 00 10 00` | none |
+| C096_reset | `c096_reset` | Reset chord 2 | hold `04 02 08 00 10 00` | query ×3 |
 | C097 | `c097` | Flat | `E5 FE 16 00 00 00 08 FE` | none |
 | C097_reset | `c097_reset` | Reset chord | hold `E5 FE 16 00 10 00 08 EE` | `E5 FE 16 00 00 00 00 06` |
-| C098 | `c098` | Foot Down | hold `E5 FE 16 08 00 00 00 FE` | `E5 FE 16 00 00 00 00 06` |
-| C099 | `c099` | Foot Up | hold `E5 FE 16 04 00 00 00 02` | `E5 FE 16 00 00 00 00 06` |
-| C100 | `c100` | Head Down | hold `E5 FE 16 02 00 00 00 04` | `E5 FE 16 00 00 00 00 06` |
-| C101 | `c101` | Head Up | hold `E5 FE 16 01 00 00 00 05` | `E5 FE 16 00 00 00 00 06` |
-| C102 | `c102` | Light | `E5 FE 16 00 00 02 00 04` | none |
-| C103 | `c103` | Lounge | hold `E5 FE 16 00 40 00 00 C6` | `E5 FE 16 00 00 00 00 06` |
-| C104 | `c104` | Massage Foot Add | `E5 FE 16 00 04 00 00 02`; wait 300 ms; `E5 FE 16 00 00 00 00 06` | none |
-| C105 | `c105` | Massage Head Add | `E5 FE 16 00 08 00 00 FE`; wait 300 ms; `E5 FE 16 00 00 00 00 06` | none |
-| C106 | `c106` | Massage Stop | `E5 FE 16 00 00 00 02 04` | none |
-| C107 | `c107` | Music | hold `E5 FE 16 00 20 00 00 E6` | `E5 FE 16 00 00 00 00 06` |
-| C108 | `c108` | Zero G | `E5 FE 16 00 10 00 00 F6` | none |
-| C108_reset | `c108_reset` | Reset chord | hold `E5 FE 16 00 10 00 08 EE` | `E5 FE 16 00 00 00 00 06` |
+| C098 | `c098` | Feet down | hold `E5 FE 16 08 00 00 00 FE` | `E5 FE 16 00 00 00 00 06` |
+| C099 | `c099` | Feet up | hold `E5 FE 16 04 00 00 00 02` | `E5 FE 16 00 00 00 00 06` |
+| C100 | `c100` | Head down | hold `E5 FE 16 02 00 00 00 04` | `E5 FE 16 00 00 00 00 06` |
+| C101 | `c101` | Head up | hold `E5 FE 16 01 00 00 00 05` | `E5 FE 16 00 00 00 00 06` |
+| C102 | `c102` | Toggle light | `E5 FE 16 00 00 02 00 04` | none |
+| C103 | `c103` | Position II | hold `E5 FE 16 00 40 00 00 C6` | `E5 FE 16 00 00 00 00 06` |
+| C104 | `c104` | Massage foot up | `E5 FE 16 00 04 00 00 02`; wait 300 ms; `E5 FE 16 00 00 00 00 06` | none |
+| C105 | `c105` | Massage head up | `E5 FE 16 00 08 00 00 FE`; wait 300 ms; `E5 FE 16 00 00 00 00 06` | none |
+| C106 | `c106` | Massage stop | `E5 FE 16 00 00 00 02 04` | none |
+| C107 | `c107` | Position I | hold `E5 FE 16 00 20 00 00 E6` | `E5 FE 16 00 00 00 00 06` |
+| C108 | `c108` | Zero gravity | `E5 FE 16 00 10 00 00 F6` | none |
+| C108_reset | `c108_reset` | Reset chord 2 | hold `E5 FE 16 00 10 00 08 EE` | `E5 FE 16 00 00 00 00 06` |
 | C110 | `c110` | Flat | `04 02 08 00 00 00` | none |
-| C111 | `c111` | Foot Up | hold `04 02 00 00 00 04` | query ×3 |
-| C112 | `c112` | Head Down | hold `04 02 00 00 00 02` | query ×3 |
-| C113 | `c113` | Head Up | hold `04 02 00 00 00 01` | query ×3 |
-| C114 | `c114` | Light | `04 02 00 02 00 00` | none |
-| C115 | `c115` | Massage Foot Add | `04 02 00 00 04 00`; wait 300 ms; query ×3 | none |
-| C116 | `c116` | Massage Head Add | `04 02 00 00 08 00`; wait 300 ms; query ×3 | none |
-| C117 | `c117` | Read | hold `04 02 00 00 20 00` | query ×3 |
-| C118 | `c118` | TV | hold `04 02 00 00 40 00` | query ×3 |
-| C119 | `c119` | Timer | `04 02 00 00 02 00`; wait 300 ms; query ×3 | none |
-| C120 | `c120` | Zero G | `04 02 00 00 10 00` | none |
-| C121 | `c121` | Foot down | hold `04 02 00 00 00 08` | query ×3 |
-| C122 | `c122` | Anti snore | hold `04 02 00 00 80 00` | query ×3 |
+| C111 | `c111` | Feet up | hold `04 02 00 00 00 04` | query ×3 |
+| C112 | `c112` | Head down | hold `04 02 00 00 00 02` | query ×3 |
+| C113 | `c113` | Head up | hold `04 02 00 00 00 01` | query ×3 |
+| C114 | `c114` | Toggle light | `04 02 00 02 00 00` | none |
+| C115 | `c115` | Massage foot up | `04 02 00 00 04 00`; wait 300 ms; query ×3 | none |
+| C116 | `c116` | Massage head up | `04 02 00 00 08 00`; wait 300 ms; query ×3 | none |
+| C117 | `c117` | Position I | hold `04 02 00 00 20 00` | query ×3 |
+| C118 | `c118` | Position II | hold `04 02 00 00 40 00` | query ×3 |
+| C119 | `c119` | Massage timer | `04 02 00 00 02 00`; wait 300 ms; query ×3 | none |
+| C120 | `c120` | Zero gravity | `04 02 00 00 10 00` | none |
+| C121 | `c121` | Feet down | hold `04 02 00 00 00 08` | query ×3 |
+| C122 | `c122` | Anti-snore | hold `04 02 00 00 80 00` | query ×3 |
 | C123 | `c123` | Flat | `04 02 08 00 00 00` | none |
-| C124 | `c124` | Foot down | hold `04 02 00 00 00 08` | query ×3 |
-| C125 | `c125` | Foot up | hold `04 02 00 00 00 04` | query ×3 |
+| C124 | `c124` | Feet down | hold `04 02 00 00 00 08` | query ×3 |
+| C125 | `c125` | Feet up | hold `04 02 00 00 00 04` | query ×3 |
 | C126 | `c126` | Head down | hold `04 02 00 00 00 02` | query ×3 |
 | C127 | `c127` | Head up | hold `04 02 00 00 00 01` | query ×3 |
 | C128 | `c128` | Massage all | `04 02 00 00 01 00`; wait 300 ms; query ×3 | none |
 | C129 | `c129` | Massage foot | `04 02 00 00 04 00`; wait 300 ms; query ×3 | none |
 | C130 | `c130` | Massage head | `04 02 00 00 08 00`; wait 300 ms; query ×3 | none |
 | C131 | `c131` | Massage timer | `04 02 00 00 02 00`; wait 300 ms; query ×3 | none |
-| C132 | `c132` | Tv | hold `04 02 00 00 40 00` | query ×3 |
-| C133 | `c133` | Zero G | `04 02 00 00 10 00` | none |
+| C132 | `c132` | TV | hold `04 02 00 00 40 00` | query ×3 |
+| C133 | `c133` | Zero gravity | `04 02 00 00 10 00` | none |
 | C134 | `c134` | Flat | `04 02 08 00 00 00` | none |
-| C135 | `c135` | Foot Up | hold `04 02 00 00 00 04` | query ×3 |
-| C136 | `c136` | Head Down | hold `04 02 00 00 00 02` | query ×3 |
-| C137 | `c137` | Head Up | hold `04 02 00 00 00 01` | query ×3 |
-| C138 | `c138` | Light | `04 02 00 02 00 00`; wait 300 ms; query ×3 | none |
-| C139 | `c139` | Massage Foot Add | `04 02 00 00 04 00`; wait 300 ms; query ×3 | none |
-| C140 | `c140` | Massage Head Add | `04 02 00 00 08 00`; wait 300 ms; query ×3 | none |
-| C141 | `c141` | Read | hold `04 02 00 00 20 00` | query ×3 |
-| C142 | `c142` | TV | hold `04 02 00 00 40 00` | query ×3 |
-| C143 | `c143` | Timer | `04 02 00 00 02 00`; wait 300 ms; query ×3 | none |
+| C135 | `c135` | Feet up | hold `04 02 00 00 00 04` | query ×3 |
+| C136 | `c136` | Head down | hold `04 02 00 00 00 02` | query ×3 |
+| C137 | `c137` | Head up | hold `04 02 00 00 00 01` | query ×3 |
+| C138 | `c138` | Under-bed light entity | `04 02 00 02 00 00`; wait 300 ms; query ×3 | none |
+| C139 | `c139` | Massage foot up | `04 02 00 00 04 00`; wait 300 ms; query ×3 | none |
+| C140 | `c140` | Massage head up | `04 02 00 00 08 00`; wait 300 ms; query ×3 | none |
+| C141 | `c141` | Position I | hold `04 02 00 00 20 00` | query ×3 |
+| C142 | `c142` | Position II | hold `04 02 00 00 40 00` | query ×3 |
+| C143 | `c143` | Massage timer | `04 02 00 00 02 00`; wait 300 ms; query ×3 | none |
 | C144 | `c144` | Brightness high | RGB at 100% | none |
 | C145 | `c145` | Brightness low | RGB at 20% | none |
 | C146 | `c146` | Brightness medium | RGB at 60% | none |
-| C147 | `c147` | Foot down | hold `04 02 00 00 00 08` | query ×3 |
-| C148 | `c148` | Anti Snore | hold `04 02 00 00 80 00` | query ×3 |
+| C147 | `c147` | Feet down | hold `04 02 00 00 00 08` | query ×3 |
+| C148 | `c148` | Anti-snore | hold `04 02 00 00 80 00` | query ×3 |
 | C149 | `c149` | Flat | `04 02 08 00 00 00`; wait 300 ms; query ×3 | none |
-| C150 | `c150` | Foot Up | hold `04 02 00 00 00 04` | query ×3 |
-| C151 | `c151` | Head Down | hold `04 02 00 00 00 02` | query ×3 |
-| C152 | `c152` | Head Up | hold `04 02 00 00 00 01` | query ×3 |
-| C153 | `c153` | Light | `04 02 00 02 00 00` | none |
-| C154 | `c154` | Lumbar Down | hold `04 02 00 00 00 80` | query ×3 |
-| C155 | `c155` | Lumbar Up | hold `04 02 00 00 00 40` | query ×3 |
-| C156 | `c156` | Massage Foot Add | `04 02 00 00 04 00`; wait 300 ms; query ×3 | none |
-| C157 | `c157` | Massage Head Add | `04 02 00 00 08 00`; wait 300 ms; query ×3 | none |
-| C158 | `c158` | Read | hold `04 02 00 00 20 00` | query ×3 |
-| C159 | `c159` | TV | hold `04 02 00 00 40 00` | query ×3 |
-| C160 | `c160` | Timer | `04 02 00 00 02 00`; wait 300 ms; query ×3 | none |
-| C161 | `c161` | Zero G | `04 02 00 00 10 00` | none |
-| C162 | `c162` | Foot down | hold `04 02 00 00 00 08` | query ×3 |
-| C163 | `c163` | Music | hold `04 02 00 01 00 00` | query ×3 |
+| C150 | `c150` | Feet up | hold `04 02 00 00 00 04` | query ×3 |
+| C151 | `c151` | Head down | hold `04 02 00 00 00 02` | query ×3 |
+| C152 | `c152` | Head up | hold `04 02 00 00 00 01` | query ×3 |
+| C153 | `c153` | Toggle light | `04 02 00 02 00 00` | none |
+| C154 | `c154` | Lumbar down | hold `04 02 00 00 00 80` | query ×3 |
+| C155 | `c155` | Lumbar up | hold `04 02 00 00 00 40` | query ×3 |
+| C156 | `c156` | Massage foot up | `04 02 00 00 04 00`; wait 300 ms; query ×3 | none |
+| C157 | `c157` | Massage head up | `04 02 00 00 08 00`; wait 300 ms; query ×3 | none |
+| C158 | `c158` | Position I | hold `04 02 00 00 20 00` | query ×3 |
+| C159 | `c159` | Position II | hold `04 02 00 00 40 00` | query ×3 |
+| C160 | `c160` | Massage timer | `04 02 00 00 02 00`; wait 300 ms; query ×3 | none |
+| C161 | `c161` | Zero gravity | `04 02 00 00 10 00` | none |
+| C162 | `c162` | Feet down | hold `04 02 00 00 00 08` | query ×3 |
+| C163 | `c163` | Position I | hold `04 02 00 01 00 00` | query ×3 |
 | C164 | `c164` | Flat | `04 02 08 00 00 00`; wait 500 ms; query ×3 | none |
-| C165 | `c165` | Foot down | hold `04 02 00 00 00 08` | query ×3 |
-| C166 | `c166` | Foot up | hold `04 02 00 00 00 04` | query ×3 |
+| C165 | `c165` | Feet down | hold `04 02 00 00 00 08` | query ×3 |
+| C166 | `c166` | Feet up | hold `04 02 00 00 00 04` | query ×3 |
 | C167 | `c167` | Head down | hold `04 02 00 00 00 02` | query ×3 |
 | C168 | `c168` | Head up | hold `04 02 00 00 00 01` | query ×3 |
-| C169 | `c169` | Light | `04 02 00 02 00 00` | none |
+| C169 | `c169` | Toggle light | `04 02 00 02 00 00` | none |
 | C170 | `c170` | Massage foot | `04 02 00 00 04 00`; wait 300 ms; query ×3 | none |
-| C171 | `c171` | Read | hold `04 02 00 00 20 00` | query ×3 |
-| C172 | `c172` | Tv | hold `04 02 00 00 40 00` | query ×3 |
-| C173 | `c173` | Zero G | `04 02 00 00 10 00` | none |
-| C174 | `c174` | Music | hold `04 02 00 00 80 00` | query ×3 |
+| C171 | `c171` | Position II | hold `04 02 00 00 20 00` | query ×3 |
+| C172 | `c172` | Position III | hold `04 02 00 00 40 00` | query ×3 |
+| C173 | `c173` | Zero gravity | `04 02 00 00 10 00` | none |
+| C174 | `c174` | Position I | hold `04 02 00 00 80 00` | query ×3 |
 | C175 | `c175` | Flat | `04 02 08 00 00 00`; wait 500 ms; query ×3 | none |
-| C176 | `c176` | Foot down | hold `04 02 00 00 00 08` | query ×3 |
-| C177 | `c177` | Foot up | hold `04 02 00 00 00 04` | query ×3 |
+| C176 | `c176` | Feet down | hold `04 02 00 00 00 08` | query ×3 |
+| C177 | `c177` | Feet up | hold `04 02 00 00 00 04` | query ×3 |
 | C178 | `c178` | Head down | hold `04 02 00 00 00 02` | query ×3 |
 | C179 | `c179` | Head up | hold `04 02 00 00 00 01` | query ×3 |
-| C180 | `c180` | Light | `04 02 00 02 00 00`; wait 300 ms; query ×3 | none |
-| C181 | `c181` | Read | hold `04 02 00 00 20 00` | query ×3 |
-| C182 | `c182` | Tv | hold `04 02 00 00 40 00` | query ×3 |
-| C183 | `c183` | Zero G | `04 02 00 00 10 00` | none |
+| C180 | `c180` | Under-bed light entity | `04 02 00 02 00 00`; wait 300 ms; query ×3 | none |
+| C181 | `c181` | Position II | hold `04 02 00 00 20 00` | query ×3 |
+| C182 | `c182` | Position III | hold `04 02 00 00 40 00` | query ×3 |
+| C183 | `c183` | Zero gravity | `04 02 00 00 10 00` | none |
 | C184 | `c184` | Brightness high | RGB at 100% | none |
 | C185 | `c185` | Brightness low | RGB at 20% | none |
 | C186 | `c186` | Brightness medium | RGB at 60% | none |
 | C187 | `c187` | Flat | `04 02 08 00 00 00`; wait 500 ms; query ×3 | none |
-| C188 | `c188` | Foot down | hold `04 02 00 00 00 08` | query ×3 |
-| C189 | `c189` | Foot up | hold `04 02 00 00 00 04` | query ×3 |
+| C188 | `c188` | Feet down | hold `04 02 00 00 00 08` | query ×3 |
+| C189 | `c189` | Feet up | hold `04 02 00 00 00 04` | query ×3 |
 | C190 | `c190` | Head down | hold `04 02 00 00 00 02` | query ×3 |
 | C191 | `c191` | Head up | hold `04 02 00 00 00 01` | query ×3 |
-| C192 | `c192` | Zero G | `04 02 00 00 10 00` | none |
-| C193 | `c193` | Music | hold `04 02 00 01 00 00` | query ×3 |
-| C194 | `c194` | Anti snore | hold `04 02 00 00 80 00` | query ×3 |
+| C192 | `c192` | Zero gravity | `04 02 00 00 10 00` | none |
+| C193 | `c193` | Position I | hold `04 02 00 01 00 00` | query ×3 |
+| C194 | `c194` | Anti-snore | hold `04 02 00 00 80 00` | query ×3 |
 | C195 | `c195` | Flat | `04 02 08 00 00 00`; wait 500 ms; query ×3 | none |
-| C196 | `c196` | Foot down | hold `04 02 00 00 00 08` | query ×3 |
-| C197 | `c197` | Foot tilt down | hold `04 02 00 00 00 80` | query ×3 |
-| C198 | `c198` | Foot tilt up | hold `04 02 00 00 00 40` | query ×3 |
-| C199 | `c199` | Foot up | hold `04 02 00 00 00 04` | query ×3 |
+| C196 | `c196` | Feet down | hold `04 02 00 00 00 08` | query ×3 |
+| C197 | `c197` | Lumbar down | hold `04 02 00 00 00 80` | query ×3 |
+| C198 | `c198` | Lumbar up | hold `04 02 00 00 00 40` | query ×3 |
+| C199 | `c199` | Feet up | hold `04 02 00 00 00 04` | query ×3 |
 | C200 | `c200` | Head down | hold `04 02 00 00 00 02` | query ×3 |
 | C201 | `c201` | Head up | hold `04 02 00 00 00 01` | query ×3 |
-| C202 | `c202` | Light | `04 02 00 02 00 00` | none |
+| C202 | `c202` | Toggle light | `04 02 00 02 00 00` | none |
 | C203 | `c203` | Massage foot | `04 02 00 00 04 00`; wait 300 ms; query ×3 | none |
-| C204 | `c204` | Read | hold `04 02 00 00 20 00` | query ×3 |
-| C205 | `c205` | Tv | hold `04 02 00 00 40 00` | query ×3 |
-| C206 | `c206` | Zero G | `04 02 00 00 10 00` | none |
-| C207 | `c207` | Custom Massage0 | `07 D0 04 04 00 00 10 00 00` | none |
-| C208 | `c208` | Custom Massage1 | `07 D0 02 06 00 00 09 00 01` | none |
-| C209 | `c209` | Custom Massage2 | `07 D0 02 04 00 00 09 00 02` | none |
-| C210 | `c210` | Custom Massage3 | `07 D0 02 04 00 00 09 00 03` | none |
-| C211 | `c211` | Custom Massage4 | `07 D0 02 04 00 00 09 00 04` | none |
-| C212 | `c212` | Custom Massage5 | `07 D0 04 06 00 00 09 00 05` | none |
-| C213 | `c213` | Custom Massage6 | `07 D0 04 06 00 00 09 00 06` | none |
-| C214 | `c214` | Custom Massage7 | `07 D0 04 06 00 00 09 00 07` | none |
-| C215 | `c215` | Custom Massage8 | `07 D0 04 06 00 00 09 00 08` | none |
+| C204 | `c204` | Position II | hold `04 02 00 00 20 00` | query ×3 |
+| C205 | `c205` | Position III | hold `04 02 00 00 40 00` | query ×3 |
+| C206 | `c206` | Zero gravity | `04 02 00 00 10 00` | none |
+| C207 | `c207` | Custom massage 0 | `07 D0 04 04 00 00 10 00 00` | none |
+| C208 | `c208` | Custom massage 1 | `07 D0 02 06 00 00 09 00 01` | none |
+| C209 | `c209` | Custom massage 2 | `07 D0 02 04 00 00 09 00 02` | none |
+| C210 | `c210` | Custom massage 3 | `07 D0 02 04 00 00 09 00 03` | none |
+| C211 | `c211` | Custom massage 4 | `07 D0 02 04 00 00 09 00 04` | none |
+| C212 | `c212` | Custom massage 5 | `07 D0 04 06 00 00 09 00 05` | none |
+| C213 | `c213` | Custom massage 6 | `07 D0 04 06 00 00 09 00 06` | none |
+| C214 | `c214` | Custom massage 7 | `07 D0 04 06 00 00 09 00 07` | none |
+| C215 | `c215` | Custom massage 8 | `07 D0 04 06 00 00 09 00 08` | none |
 | C216 | `c216` | Flat | `04 02 08 00 00 00`; wait 500 ms; query ×3 | none |
-| C217 | `c217` | Foot massage down | `04 02 01 00 00 00`; wait 300 ms; query ×3 | none |
-| C218 | `c218` | Foot massage up | `04 02 00 00 04 00`; wait 300 ms; query ×3 | none |
-| C219 | `c219` | Head massage down | `04 02 00 80 00 00`; wait 300 ms; query ×3 | none |
-| C220 | `c220` | Head massage up | `04 02 00 00 08 00`; wait 300 ms; query ×3 | none |
-| C221 | `c221` | Lounge | hold `04 02 00 00 20 00` | query ×3 |
+| C217 | `c217` | Massage foot down | `04 02 01 00 00 00`; wait 300 ms; query ×3 | none |
+| C218 | `c218` | Massage foot up | `04 02 00 00 04 00`; wait 300 ms; query ×3 | none |
+| C219 | `c219` | Massage head down | `04 02 00 80 00 00`; wait 300 ms; query ×3 | none |
+| C220 | `c220` | Massage head up | `04 02 00 00 08 00`; wait 300 ms; query ×3 | none |
+| C221 | `c221` | Sleep | hold `04 02 00 00 20 00` | query ×3 |
 | C222 | `c222` | Massage all | `04 02 00 00 01 00`; wait 300 ms; query ×3 | none |
 | C223 | `c223` | Massage all stop | `04 02 02 00 00 00`; wait 300 ms; query ×3 | none |
-| C224 | `c224` | Zero G | `04 02 00 00 10 00` | none |
-| C225 | `c225` | Anti Snore | hold `E5 FE 16 00 80 00 00 86` | `E5 FE 16 00 00 00 00 06` |
+| C224 | `c224` | Zero gravity | `04 02 00 00 10 00` | none |
+| C225 | `c225` | Anti-snore | hold `E5 FE 16 00 80 00 00 86` | `E5 FE 16 00 00 00 00 06` |
 | C226 | `c226` | Flat | `E5 FE 16 00 00 00 08 FE` | none |
-| C227 | `c227` | Foot Down | hold `E5 FE 16 08 00 00 00 FE` | `E5 FE 16 00 00 00 00 06` |
-| C228 | `c228` | Foot Up | hold `E5 FE 16 04 00 00 00 02` | `E5 FE 16 00 00 00 00 06` |
-| C229 | `c229` | Head Down | hold `E5 FE 16 02 00 00 00 04` | `E5 FE 16 00 00 00 00 06` |
-| C230 | `c230` | Head Up | hold `E5 FE 16 01 00 00 00 05` | `E5 FE 16 00 00 00 00 06` |
-| C231 | `c231` | Level | `E5 FE 16 00 01 00 00 05` | none |
-| C232 | `c232` | Light | `E5 FE 16 00 00 02 00 04` | none |
-| C233 | `c233` | Massage Foot Add | `E5 FE 16 00 04 00 00 02`; wait 300 ms; `E5 FE 16 00 00 00 00 06` | none |
-| C234 | `c234` | Massage Head Add | `E5 FE 16 00 08 00 00 FE`; wait 300 ms; `E5 FE 16 00 00 00 00 06` | none |
-| C235 | `c235` | Music | hold `E5 FE 16 00 00 01 00 05` | `E5 FE 16 00 00 00 00 06` |
-| C236 | `c236` | Read | hold `E5 FE 16 00 20 00 00 E6` | `E5 FE 16 00 00 00 00 06` |
+| C227 | `c227` | Feet down | hold `E5 FE 16 08 00 00 00 FE` | `E5 FE 16 00 00 00 00 06` |
+| C228 | `c228` | Feet up | hold `E5 FE 16 04 00 00 00 02` | `E5 FE 16 00 00 00 00 06` |
+| C229 | `c229` | Head down | hold `E5 FE 16 02 00 00 00 04` | `E5 FE 16 00 00 00 00 06` |
+| C230 | `c230` | Head up | hold `E5 FE 16 01 00 00 00 05` | `E5 FE 16 00 00 00 00 06` |
+| C231 | `c231` | Massage all | `E5 FE 16 00 01 00 00 05` | none |
+| C232 | `c232` | Toggle light | `E5 FE 16 00 00 02 00 04` | none |
+| C233 | `c233` | Massage foot up | `E5 FE 16 00 04 00 00 02`; wait 300 ms; `E5 FE 16 00 00 00 00 06` | none |
+| C234 | `c234` | Massage head up | `E5 FE 16 00 08 00 00 FE`; wait 300 ms; `E5 FE 16 00 00 00 00 06` | none |
+| C235 | `c235` | Position I | hold `E5 FE 16 00 00 01 00 05` | `E5 FE 16 00 00 00 00 06` |
+| C236 | `c236` | Position II | hold `E5 FE 16 00 20 00 00 E6` | `E5 FE 16 00 00 00 00 06` |
 | C237 | `c237` | Reset | hold `E5 FE 16 00 10 00 08 EE` | `E5 FE 16 00 00 00 00 06` |
-| C238 | `c238` | Tv | hold `E5 FE 16 00 40 00 00 C6` | `E5 FE 16 00 00 00 00 06` |
-| C239 | `c239` | Zero G | `E5 FE 16 00 10 00 00 F6` | none |
-| C240 | `c240` | Anti Snore | hold `E5 FE 16 00 80 00 00 86` | `E5 FE 16 00 00 00 00 06` |
+| C238 | `c238` | Position III | hold `E5 FE 16 00 40 00 00 C6` | `E5 FE 16 00 00 00 00 06` |
+| C239 | `c239` | Zero gravity | `E5 FE 16 00 10 00 00 F6` | none |
+| C240 | `c240` | Anti-snore | hold `E5 FE 16 00 80 00 00 86` | `E5 FE 16 00 00 00 00 06` |
 | C241 | `c241` | Flat | `E5 FE 16 00 00 00 08 FE`; wait 300 ms; `E5 FE 16 00 00 00 00 06` | none |
-| C242 | `c242` | Foot Down | hold `E5 FE 16 08 00 00 00 FE` | `E5 FE 16 00 00 00 00 06` |
-| C243 | `c243` | Foot Up | hold `E5 FE 16 04 00 00 00 02` | `E5 FE 16 00 00 00 00 06` |
-| C244 | `c244` | Head Down | hold `E5 FE 16 02 00 00 00 04` | `E5 FE 16 00 00 00 00 06` |
-| C245 | `c245` | Head Up | hold `E5 FE 16 01 00 00 00 05` | `E5 FE 16 00 00 00 00 06` |
-| C246 | `c246` | Level | `E5 FE 16 00 01 00 00 05` | none |
-| C247 | `c247` | Light | `E5 FE 16 00 00 02 00 04` | none |
-| C248 | `c248` | Massage Foot Add | `E5 FE 16 00 04 00 00 02`; wait 300 ms; `E5 FE 16 00 00 00 00 06` | none |
-| C249 | `c249` | Massage Head Add | `E5 FE 16 00 08 00 00 FE`; wait 300 ms; `E5 FE 16 00 00 00 00 06` | none |
-| C250 | `c250` | Music | hold `E5 FE 16 00 00 01 00 05` | `E5 FE 16 00 00 00 00 06` |
-| C251 | `c251` | Read | hold `E5 FE 16 00 20 00 00 E6` | `E5 FE 16 00 00 00 00 06` |
+| C242 | `c242` | Feet down | hold `E5 FE 16 08 00 00 00 FE` | `E5 FE 16 00 00 00 00 06` |
+| C243 | `c243` | Feet up | hold `E5 FE 16 04 00 00 00 02` | `E5 FE 16 00 00 00 00 06` |
+| C244 | `c244` | Head down | hold `E5 FE 16 02 00 00 00 04` | `E5 FE 16 00 00 00 00 06` |
+| C245 | `c245` | Head up | hold `E5 FE 16 01 00 00 00 05` | `E5 FE 16 00 00 00 00 06` |
+| C246 | `c246` | Massage all | `E5 FE 16 00 01 00 00 05` | none |
+| C247 | `c247` | Toggle light | `E5 FE 16 00 00 02 00 04` | none |
+| C248 | `c248` | Massage foot up | `E5 FE 16 00 04 00 00 02`; wait 300 ms; `E5 FE 16 00 00 00 00 06` | none |
+| C249 | `c249` | Massage head up | `E5 FE 16 00 08 00 00 FE`; wait 300 ms; `E5 FE 16 00 00 00 00 06` | none |
+| C250 | `c250` | Position I | hold `E5 FE 16 00 00 01 00 05` | `E5 FE 16 00 00 00 00 06` |
+| C251 | `c251` | Position II | hold `E5 FE 16 00 20 00 00 E6` | `E5 FE 16 00 00 00 00 06` |
 | C252 | `c252` | Reset | hold `E5 FE 16 00 10 00 08 EE` | `E5 FE 16 00 00 00 00 06` |
-| C253 | `c253` | Tv | hold `E5 FE 16 00 40 00 00 C6` | `E5 FE 16 00 00 00 00 06` |
-| C254 | `c254` | Zero G | `E5 FE 16 00 10 00 00 F6` | none |
+| C253 | `c253` | Position III | hold `E5 FE 16 00 40 00 00 C6` | `E5 FE 16 00 00 00 00 06` |
+| C254 | `c254` | Zero gravity | `E5 FE 16 00 10 00 00 F6` | none |
 | C255 | `c255` | Head down | hold `04 02 00 00 00 02` | query ×3 |
 | C256 | `c256` | Head up | hold `04 02 00 00 00 01` | query ×3 |
 | C257 | `c257` | Flat | `E5 FE 16 00 00 00 08 FE` | none |
-| C258 | `c258` | Foot Down | hold `E5 FE 16 08 00 00 00 FE` | `E5 FE 16 00 00 00 00 06` |
-| C259 | `c259` | Foot Up | hold `E5 FE 16 04 00 00 00 02` | `E5 FE 16 00 00 00 00 06` |
-| C260 | `c260` | Head Down | hold `E5 FE 16 02 00 00 00 04` | `E5 FE 16 00 00 00 00 06` |
-| C261 | `c261` | Head Up | hold `E5 FE 16 01 00 00 00 05` | `E5 FE 16 00 00 00 00 06` |
-| C262 | `c262` | Level | `E5 FE 16 00 01 00 00 05` | none |
-| C263 | `c263` | Read | hold `E5 FE 16 00 20 00 00 E6` | `E5 FE 16 00 00 00 00 06` |
+| C258 | `c258` | Feet down | hold `E5 FE 16 08 00 00 00 FE` | `E5 FE 16 00 00 00 00 06` |
+| C259 | `c259` | Feet up | hold `E5 FE 16 04 00 00 00 02` | `E5 FE 16 00 00 00 00 06` |
+| C260 | `c260` | Head down | hold `E5 FE 16 02 00 00 00 04` | `E5 FE 16 00 00 00 00 06` |
+| C261 | `c261` | Head up | hold `E5 FE 16 01 00 00 00 05` | `E5 FE 16 00 00 00 00 06` |
+| C262 | `c262` | Massage all | `E5 FE 16 00 01 00 00 05` | none |
+| C263 | `c263` | Memory | hold `E5 FE 16 00 20 00 00 E6` | `E5 FE 16 00 00 00 00 06` |
 | C264 | `c264` | Reset | hold `E5 FE 16 00 10 00 08 EE` | `E5 FE 16 00 00 00 00 06` |
-| C265 | `c265` | Zero G | `E5 FE 16 00 10 00 00 F6` | none |
-| C266 | `c266` | Anti Snore | hold `E5 FE 16 00 80 00 00 86` | `E5 FE 16 00 00 00 00 06` |
+| C265 | `c265` | Zero gravity | `E5 FE 16 00 10 00 00 F6` | none |
+| C266 | `c266` | Anti-snore | hold `E5 FE 16 00 80 00 00 86` | `E5 FE 16 00 00 00 00 06` |
 | C267 | `c267` | Flat | `E5 FE 16 00 00 00 08 FE` | none |
-| C268 | `c268` | Foot Down | hold `E5 FE 16 08 00 00 00 FE` | `E5 FE 16 00 00 00 00 06` |
-| C269 | `c269` | Foot Up | hold `E5 FE 16 04 00 00 00 02` | `E5 FE 16 00 00 00 00 06` |
-| C270 | `c270` | Head Down | hold `E5 FE 16 02 00 00 00 04` | `E5 FE 16 00 00 00 00 06` |
-| C271 | `c271` | Head Up | hold `E5 FE 16 01 00 00 00 05` | `E5 FE 16 00 00 00 00 06` |
-| C272 | `c272` | Level | `E5 FE 16 00 01 00 00 05` | none |
+| C268 | `c268` | Feet down | hold `E5 FE 16 08 00 00 00 FE` | `E5 FE 16 00 00 00 00 06` |
+| C269 | `c269` | Feet up | hold `E5 FE 16 04 00 00 00 02` | `E5 FE 16 00 00 00 00 06` |
+| C270 | `c270` | Head down | hold `E5 FE 16 02 00 00 00 04` | `E5 FE 16 00 00 00 00 06` |
+| C271 | `c271` | Head up | hold `E5 FE 16 01 00 00 00 05` | `E5 FE 16 00 00 00 00 06` |
+| C272 | `c272` | Massage all | `E5 FE 16 00 01 00 00 05` | none |
 | C273 | `c273` | M | hold `E5 FE 16 00 00 00 40 C6` | `E5 FE 16 00 00 00 00 06` |
-| C274 | `c274` | Massage Foot Add | `E5 FE 16 00 04 00 00 02`; wait 300 ms; `E5 FE 16 00 00 00 00 06` | none |
-| C275 | `c275` | Massage Head Add | `E5 FE 16 00 08 00 00 FE`; wait 300 ms; `E5 FE 16 00 00 00 00 06` | none |
-| C276 | `c276` | Music | hold `E5 FE 16 00 00 01 00 05` | `E5 FE 16 00 00 00 00 06` |
-| C277 | `c277` | Read | hold `E5 FE 16 00 20 00 00 E6` | `E5 FE 16 00 00 00 00 06` |
+| C274 | `c274` | Massage foot up | `E5 FE 16 00 04 00 00 02`; wait 300 ms; `E5 FE 16 00 00 00 00 06` | none |
+| C275 | `c275` | Massage head up | `E5 FE 16 00 08 00 00 FE`; wait 300 ms; `E5 FE 16 00 00 00 00 06` | none |
+| C276 | `c276` | Position I | hold `E5 FE 16 00 00 01 00 05` | `E5 FE 16 00 00 00 00 06` |
+| C277 | `c277` | Position II | hold `E5 FE 16 00 20 00 00 E6` | `E5 FE 16 00 00 00 00 06` |
 | C278 | `c278` | Reset | hold `E5 FE 16 00 10 00 08 EE` | `E5 FE 16 00 00 00 00 06` |
-| C279 | `c279` | Tv | hold `E5 FE 16 00 40 00 00 C6` | `E5 FE 16 00 00 00 00 06` |
-| C280 | `c280` | Zero G | `E5 FE 16 00 10 00 00 F6` | none |
-| C281 | `c281` | Anti Snore | hold `E5 FE 16 00 80 00 00 86` | `E5 FE 16 00 00 00 00 06` |
+| C279 | `c279` | Position III | hold `E5 FE 16 00 40 00 00 C6` | `E5 FE 16 00 00 00 00 06` |
+| C280 | `c280` | Zero gravity | `E5 FE 16 00 10 00 00 F6` | none |
+| C281 | `c281` | Anti-snore | hold `E5 FE 16 00 80 00 00 86` | `E5 FE 16 00 00 00 00 06` |
 | C282 | `c282` | Flat | `E5 FE 16 00 00 00 08 FE` | none |
-| C283 | `c283` | Foot Up | hold `E5 FE 16 04 00 00 00 02` | `E5 FE 16 00 00 00 00 06` |
-| C284 | `c284` | Head Down | hold `E5 FE 16 02 00 00 00 04` | `E5 FE 16 00 00 00 00 06` |
-| C285 | `c285` | Head Up | hold `E5 FE 16 01 00 00 00 05` | `E5 FE 16 00 00 00 00 06` |
-| C286 | `c286` | Light | `E5 FE 16 00 00 02 00 04` | none |
-| C287 | `c287` | Lumbar Down | hold `E5 FE 16 80 00 00 00 86` | `E5 FE 16 00 00 00 00 06` |
-| C288 | `c288` | Lumbar Up | hold `E5 FE 16 40 00 00 00 C6` | `E5 FE 16 00 00 00 00 06` |
-| C289 | `c289` | Massage Foot Add | `E5 FE 16 00 04 00 00 02`; wait 300 ms; `E5 FE 16 00 00 00 00 06` | none |
-| C290 | `c290` | Massage Head Add | `E5 FE 16 00 08 00 00 FE`; wait 300 ms; `E5 FE 16 00 00 00 00 06` | none |
-| C291 | `c291` | Music | hold `E5 FE 16 00 20 00 00 E6` | `E5 FE 16 00 00 00 00 06` |
-| C292 | `c292` | Read | hold `E5 FE 16 00 40 00 00 C6` | `E5 FE 16 00 00 00 00 06` |
-| C293 | `c293` | Timer | `E5 FE 16 00 02 00 00 04`; wait 300 ms; `E5 FE 16 00 00 00 00 06` | none |
-| C294 | `c294` | Zero G | `E5 FE 16 00 10 00 00 F6` | none |
-| C295 | `c295` | Foot down | hold `E5 FE 16 08 00 00 00 FE` | `E5 FE 16 00 00 00 00 06` |
-| C296 | `c296` | Anti snore | hold `E5 FE 16 00 80 00 00 86` | `E5 FE 16 00 00 00 00 06` |
+| C283 | `c283` | Feet up | hold `E5 FE 16 04 00 00 00 02` | `E5 FE 16 00 00 00 00 06` |
+| C284 | `c284` | Head down | hold `E5 FE 16 02 00 00 00 04` | `E5 FE 16 00 00 00 00 06` |
+| C285 | `c285` | Head up | hold `E5 FE 16 01 00 00 00 05` | `E5 FE 16 00 00 00 00 06` |
+| C286 | `c286` | Toggle light | `E5 FE 16 00 00 02 00 04` | none |
+| C287 | `c287` | Head tilt down | hold `E5 FE 16 80 00 00 00 86` | `E5 FE 16 00 00 00 00 06` |
+| C288 | `c288` | Head tilt up | hold `E5 FE 16 40 00 00 00 C6` | `E5 FE 16 00 00 00 00 06` |
+| C289 | `c289` | Massage foot up | `E5 FE 16 00 04 00 00 02`; wait 300 ms; `E5 FE 16 00 00 00 00 06` | none |
+| C290 | `c290` | Massage head up | `E5 FE 16 00 08 00 00 FE`; wait 300 ms; `E5 FE 16 00 00 00 00 06` | none |
+| C291 | `c291` | Position I | hold `E5 FE 16 00 20 00 00 E6` | `E5 FE 16 00 00 00 00 06` |
+| C292 | `c292` | Position II | hold `E5 FE 16 00 40 00 00 C6` | `E5 FE 16 00 00 00 00 06` |
+| C293 | `c293` | Massage timer | `E5 FE 16 00 02 00 00 04`; wait 300 ms; `E5 FE 16 00 00 00 00 06` | none |
+| C294 | `c294` | Zero gravity | `E5 FE 16 00 10 00 00 F6` | none |
+| C295 | `c295` | Feet down | hold `E5 FE 16 08 00 00 00 FE` | `E5 FE 16 00 00 00 00 06` |
+| C296 | `c296` | Anti-snore | hold `E5 FE 16 00 80 00 00 86` | `E5 FE 16 00 00 00 00 06` |
 | C297 | `c297` | Flat | `E5 FE 16 00 00 00 08 FE` | none |
-| C298 | `c298` | Foot down | hold `E5 FE 16 08 00 00 00 FE` | `E5 FE 16 00 00 00 00 06` |
-| C299 | `c299` | Foot tilt down | hold `E5 FE 16 80 00 00 00 86` | `E5 FE 16 00 00 00 00 06` |
-| C300 | `c300` | Foot tilt up | hold `E5 FE 16 40 00 00 00 C6` | `E5 FE 16 00 00 00 00 06` |
-| C301 | `c301` | Foot up | hold `E5 FE 16 04 00 00 00 02` | `E5 FE 16 00 00 00 00 06` |
+| C298 | `c298` | Feet down | hold `E5 FE 16 08 00 00 00 FE` | `E5 FE 16 00 00 00 00 06` |
+| C299 | `c299` | Foot end tilt down | hold `E5 FE 16 80 00 00 00 86` | `E5 FE 16 00 00 00 00 06` |
+| C300 | `c300` | Foot end tilt up | hold `E5 FE 16 40 00 00 00 C6` | `E5 FE 16 00 00 00 00 06` |
+| C301 | `c301` | Feet up | hold `E5 FE 16 04 00 00 00 02` | `E5 FE 16 00 00 00 00 06` |
 | C302 | `c302` | Head down | hold `E5 FE 16 02 00 00 00 04` | `E5 FE 16 00 00 00 00 06` |
-| C303 | `c303` | Head foot down | hold `E5 FE 16 A0 00 00 00 66` | `E5 FE 16 00 00 00 00 06` |
-| C304 | `c304` | Head foot up | hold `E5 FE 16 50 00 00 00 B6` | `E5 FE 16 00 00 00 00 06` |
-| C305 | `c305` | Head tilt down | hold `E5 FE 16 20 00 00 00 E6` | `E5 FE 16 00 00 00 00 06` |
-| C306 | `c306` | Head tilt up | hold `E5 FE 16 10 00 00 00 F6` | `E5 FE 16 00 00 00 00 06` |
+| C303 | `c303` | Bed height down | hold `E5 FE 16 A0 00 00 00 66` | `E5 FE 16 00 00 00 00 06` |
+| C304 | `c304` | Bed height up | hold `E5 FE 16 50 00 00 00 B6` | `E5 FE 16 00 00 00 00 06` |
+| C305 | `c305` | Head end tilt down | hold `E5 FE 16 20 00 00 00 E6` | `E5 FE 16 00 00 00 00 06` |
+| C306 | `c306` | Head end tilt up | hold `E5 FE 16 10 00 00 00 F6` | `E5 FE 16 00 00 00 00 06` |
 | C307 | `c307` | Head up | hold `E5 FE 16 01 00 00 00 05` | `E5 FE 16 00 00 00 00 06` |
-| C308 | `c308` | Light | `E5 FE 16 00 00 02 00 04` | none |
+| C308 | `c308` | Toggle light | `E5 FE 16 00 00 02 00 04` | none |
 | C309 | `c309` | Massage foot | `E5 FE 16 00 04 00 00 02`; wait 300 ms; `E5 FE 16 00 00 00 00 06` | none |
 | C310 | `c310` | Massage head | `E5 FE 16 00 08 00 00 FE`; wait 300 ms; `E5 FE 16 00 00 00 00 06` | none |
 | C311 | `c311` | Massage timer | `E5 FE 16 00 02 00 00 04`; wait 300 ms; `E5 FE 16 00 00 00 00 06` | none |
-| C312 | `c312` | Read | hold `E5 FE 16 00 20 00 00 E6` | `E5 FE 16 00 00 00 00 06` |
-| C313 | `c313` | Tv | hold `E5 FE 16 00 40 00 00 C6` | `E5 FE 16 00 00 00 00 06` |
-| C314 | `c314` | Zero G | `E5 FE 16 00 10 00 00 F6` | none |
-| C315 | `c315` | All Massage | `E5 FE 16 00 01 00 00 05`; wait 300 ms; `E5 FE 16 00 00 00 00 06` | none |
-| C316 | `c316` | Anti Snore | hold `E5 FE 16 00 80 00 00 86` | `E5 FE 16 00 00 00 00 06` |
+| C312 | `c312` | Position I | hold `E5 FE 16 00 20 00 00 E6` | `E5 FE 16 00 00 00 00 06` |
+| C313 | `c313` | Position II | hold `E5 FE 16 00 40 00 00 C6` | `E5 FE 16 00 00 00 00 06` |
+| C314 | `c314` | Zero gravity | `E5 FE 16 00 10 00 00 F6` | none |
+| C315 | `c315` | All massage | `E5 FE 16 00 01 00 00 05`; wait 300 ms; `E5 FE 16 00 00 00 00 06` | none |
+| C316 | `c316` | Position I | hold `E5 FE 16 00 80 00 00 86` | `E5 FE 16 00 00 00 00 06` |
 | C317 | `c317` | Flat | `E5 FE 16 00 00 00 08 FE` | none |
-| C318 | `c318` | Foot Up | hold `E5 FE 16 04 00 00 00 02` | `E5 FE 16 00 00 00 00 06` |
-| C319 | `c319` | Head Down | hold `E5 FE 16 02 00 00 00 04` | `E5 FE 16 00 00 00 00 06` |
-| C320 | `c320` | Head Up | hold `E5 FE 16 01 00 00 00 05` | `E5 FE 16 00 00 00 00 06` |
-| C321 | `c321` | Light | `E5 FE 16 00 00 02 00 04` | none |
-| C322 | `c322` | Massage Foot Add | `E5 FE 16 00 04 00 00 02`; wait 300 ms; `E5 FE 16 00 00 00 00 06` | none |
-| C323 | `c323` | Massage Head Add | `E5 FE 16 00 08 00 00 FE`; wait 300 ms; `E5 FE 16 00 00 00 00 06` | none |
-| C324 | `c324` | Music | hold `E5 FE 16 00 00 01 00 05` | `E5 FE 16 00 00 00 00 06` |
-| C325 | `c325` | Read | hold `E5 FE 16 00 20 00 00 E6` | `E5 FE 16 00 00 00 00 06` |
-| C326 | `c326` | TV | hold `E5 FE 16 00 40 00 00 C6` | `E5 FE 16 00 00 00 00 06` |
-| C327 | `c327` | Timer | `E5 FE 16 00 02 00 00 04`; wait 300 ms; `E5 FE 16 00 00 00 00 06` | none |
-| C328 | `c328` | Zero G | `E5 FE 16 00 10 00 00 F6` | none |
-| C329 | `c329` | Foot down | hold `E5 FE 16 08 00 00 00 FE` | `E5 FE 16 00 00 00 00 06` |
-| C330 | `c330` | Anti snore | hold `04 02 00 00 80 00` | query ×3 |
+| C318 | `c318` | Feet up | hold `E5 FE 16 04 00 00 00 02` | `E5 FE 16 00 00 00 00 06` |
+| C319 | `c319` | Head down | hold `E5 FE 16 02 00 00 00 04` | `E5 FE 16 00 00 00 00 06` |
+| C320 | `c320` | Head up | hold `E5 FE 16 01 00 00 00 05` | `E5 FE 16 00 00 00 00 06` |
+| C321 | `c321` | Toggle light | `E5 FE 16 00 00 02 00 04` | none |
+| C322 | `c322` | Massage foot up | `E5 FE 16 00 04 00 00 02`; wait 300 ms; `E5 FE 16 00 00 00 00 06` | none |
+| C323 | `c323` | Massage head up | `E5 FE 16 00 08 00 00 FE`; wait 300 ms; `E5 FE 16 00 00 00 00 06` | none |
+| C324 | `c324` | Memory | hold `E5 FE 16 00 00 01 00 05` | `E5 FE 16 00 00 00 00 06` |
+| C325 | `c325` | Position II | hold `E5 FE 16 00 20 00 00 E6` | `E5 FE 16 00 00 00 00 06` |
+| C326 | `c326` | Position III | hold `E5 FE 16 00 40 00 00 C6` | `E5 FE 16 00 00 00 00 06` |
+| C327 | `c327` | Massage timer | `E5 FE 16 00 02 00 00 04`; wait 300 ms; `E5 FE 16 00 00 00 00 06` | none |
+| C328 | `c328` | Zero gravity | `E5 FE 16 00 10 00 00 F6` | none |
+| C329 | `c329` | Feet down | hold `E5 FE 16 08 00 00 00 FE` | `E5 FE 16 00 00 00 00 06` |
+| C330 | `c330` | Position I | hold `04 02 00 00 80 00` | query ×3 |
 | C331 | `c331` | Flat | `04 02 08 00 00 00` | none |
-| C332 | `c332` | Foot down | hold `04 02 00 00 00 08` | query ×3 |
-| C333 | `c333` | Foot up | hold `04 02 00 00 00 04` | query ×3 |
+| C332 | `c332` | Feet down | hold `04 02 00 00 00 08` | query ×3 |
+| C333 | `c333` | Feet up | hold `04 02 00 00 00 04` | query ×3 |
 | C334 | `c334` | Head down | hold `04 02 00 00 00 02` | query ×3 |
 | C335 | `c335` | Head tilt down | hold `04 02 00 00 00 20` | query ×3 |
 | C336 | `c336` | Head tilt up | hold `04 02 00 00 00 10` | query ×3 |
 | C337 | `c337` | Head up | hold `04 02 00 00 00 01` | query ×3 |
-| C338 | `c338` | Light | `04 02 00 02 00 00` | none |
-| C339 | `c339` | M | hold `04 02 00 01 00 00` | query ×3 |
+| C338 | `c338` | Toggle light | `04 02 00 02 00 00` | none |
+| C339 | `c339` | Memory | hold `04 02 00 01 00 00` | query ×3 |
 | C340 | `c340` | Massage foot | `04 02 00 00 04 00`; wait 300 ms; query ×3 | none |
 | C341 | `c341` | Massage head | `04 02 00 00 08 00`; wait 300 ms; query ×3 | none |
 | C342 | `c342` | Massage timer | `04 02 00 00 02 00`; wait 300 ms; query ×3 | none |
-| C343 | `c343` | Read | hold `04 02 00 00 20 00` | query ×3 |
-| C344 | `c344` | Tv | hold `04 02 00 00 40 00` | query ×3 |
-| C345 | `c345` | Zero G | `04 02 00 00 10 00` | none |
+| C343 | `c343` | Position II | hold `04 02 00 00 20 00` | query ×3 |
+| C344 | `c344` | Position III | hold `04 02 00 00 40 00` | query ×3 |
+| C345 | `c345` | Zero gravity | `04 02 00 00 10 00` | none |
 | C346 | `c346` | Demonstration | hold `04 02 40 00 00 00` | query ×3 |
-| C348 | `c348` | Anti Snore | hold `04 02 00 00 80 00` | query ×3 |
+| C348 | `c348` | Anti-snore | hold `04 02 00 00 80 00` | query ×3 |
 | C349 | `c349` | Flat | `04 02 08 00 00 00` | none |
-| C350 | `c350` | Foot Up | hold `04 02 00 00 00 04` | query ×3 |
-| C351 | `c351` | Head Down | hold `04 02 00 00 00 02` | query ×3 |
-| C352 | `c352` | Head Up | hold `04 02 00 00 00 01` | query ×3 |
-| C353 | `c353` | Light | `04 02 00 02 00 00` | none |
-| C354 | `c354` | Massage Foot Add | `04 02 00 00 04 00`; wait 300 ms; query ×3 | none |
-| C355 | `c355` | Massage Head Add | `04 02 00 00 08 00`; wait 300 ms; query ×3 | none |
-| C356 | `c356` | Read | hold `04 02 00 00 20 00` | query ×3 |
-| C357 | `c357` | TV | hold `04 02 00 00 40 00` | query ×3 |
-| C358 | `c358` | Timer | `04 02 00 00 02 00`; wait 300 ms; query ×3 | none |
-| C359 | `c359` | Zero G | `04 02 00 00 10 00` | none |
-| C360 | `c360` | Foot down | hold `04 02 00 00 00 08` | query ×3 |
-| C361 | `c361` | Anti Snore | hold `E5 FE 16 00 80 00 00 86` | `E5 FE 16 00 00 00 00 06` |
+| C350 | `c350` | Feet up | hold `04 02 00 00 00 04` | query ×3 |
+| C351 | `c351` | Head down | hold `04 02 00 00 00 02` | query ×3 |
+| C352 | `c352` | Head up | hold `04 02 00 00 00 01` | query ×3 |
+| C353 | `c353` | Toggle light | `04 02 00 02 00 00` | none |
+| C354 | `c354` | Massage foot up | `04 02 00 00 04 00`; wait 300 ms; query ×3 | none |
+| C355 | `c355` | Massage head up | `04 02 00 00 08 00`; wait 300 ms; query ×3 | none |
+| C356 | `c356` | Reading | hold `04 02 00 00 20 00` | query ×3 |
+| C357 | `c357` | Memory | hold `04 02 00 00 40 00` | query ×3 |
+| C358 | `c358` | Massage timer | `04 02 00 00 02 00`; wait 300 ms; query ×3 | none |
+| C359 | `c359` | Zero gravity | `04 02 00 00 10 00` | none |
+| C360 | `c360` | Feet down | hold `04 02 00 00 00 08` | query ×3 |
+| C361 | `c361` | Position I | hold `E5 FE 16 00 80 00 00 86` | `E5 FE 16 00 00 00 00 06` |
 | C362 | `c362` | Flat | `E5 FE 16 00 00 00 08 FE` | none |
-| C363 | `c363` | Foot Down | hold `E5 FE 16 08 00 00 00 FE` | `E5 FE 16 00 00 00 00 06` |
-| C364 | `c364` | Foot Up | hold `E5 FE 16 04 00 00 00 02` | `E5 FE 16 00 00 00 00 06` |
-| C365 | `c365` | Head Down | hold `E5 FE 16 02 00 00 00 04` | `E5 FE 16 00 00 00 00 06` |
-| C366 | `c366` | Head Up | hold `E5 FE 16 01 00 00 00 05` | `E5 FE 16 00 00 00 00 06` |
-| C367 | `c367` | Level | `E5 FE 16 00 01 00 00 05` | none |
-| C368 | `c368` | Light | `E5 FE 16 00 00 02 00 04` | none |
-| C369 | `c369` | Massage Foot Add | `E5 FE 16 00 04 00 00 02`; wait 300 ms; `E5 FE 16 00 00 00 00 06` | none |
-| C370 | `c370` | Massage Head Add | `E5 FE 16 00 08 00 00 FE`; wait 300 ms; `E5 FE 16 00 00 00 00 06` | none |
-| C371 | `c371` | Massage Lumbar Add | `E5 FE 16 00 00 40 00 C6` | none |
-| C372 | `c372` | Read | hold `E5 FE 16 00 20 00 00 E6` | `E5 FE 16 00 00 00 00 06` |
+| C363 | `c363` | Feet down | hold `E5 FE 16 08 00 00 00 FE` | `E5 FE 16 00 00 00 00 06` |
+| C364 | `c364` | Feet up | hold `E5 FE 16 04 00 00 00 02` | `E5 FE 16 00 00 00 00 06` |
+| C365 | `c365` | Head down | hold `E5 FE 16 02 00 00 00 04` | `E5 FE 16 00 00 00 00 06` |
+| C366 | `c366` | Head up | hold `E5 FE 16 01 00 00 00 05` | `E5 FE 16 00 00 00 00 06` |
+| C367 | `c367` | Massage off | `E5 FE 16 00 01 00 00 05` | none |
+| C368 | `c368` | Toggle light | `E5 FE 16 00 00 02 00 04` | none |
+| C369 | `c369` | Massage foot up | `E5 FE 16 00 04 00 00 02`; wait 300 ms; `E5 FE 16 00 00 00 00 06` | none |
+| C370 | `c370` | Massage head up | `E5 FE 16 00 08 00 00 FE`; wait 300 ms; `E5 FE 16 00 00 00 00 06` | none |
+| C371 | `c371` | Massage lumbar add | `E5 FE 16 00 00 40 00 C6` | none |
+| C372 | `c372` | Position II | hold `E5 FE 16 00 20 00 00 E6` | `E5 FE 16 00 00 00 00 06` |
 | C373 | `c373` | Reset | hold `E5 FE 16 00 10 00 08 EE` | `E5 FE 16 00 00 00 00 06` |
-| C374 | `c374` | Tv | hold `E5 FE 16 00 40 00 00 C6` | `E5 FE 16 00 00 00 00 06` |
-| C375 | `c375` | Zero G | `E5 FE 16 00 10 00 00 F6` | none |
+| C374 | `c374` | Position III | hold `E5 FE 16 00 40 00 00 C6` | `E5 FE 16 00 00 00 00 06` |
+| C375 | `c375` | Zero gravity | `E5 FE 16 00 10 00 00 F6` | none |
 
 ###### Ergomotion 4.0 shared configuration and meditation
 
@@ -4733,7 +4778,7 @@ P1 held controls release with a same-side zero frame. P2 releases cancel the
 refresh and issue queries, without inventing a motor STOP frame. One-shot
 buttons retain their individual waits and release sequences from the table.
 H's mode 1 specifically waits 300 ms, writes zero, then writes the mode key.
-M10's massage timer sends key `04000000`, not a substituted common timer key.
+M10 has a massage wave key, `04000000`, and no timer key.
 
 Cancellation and failed pulse writes still attempt the recovered cleanup with
 a fresh cancellation event. Cleanup stays on its original session and side;
@@ -4749,7 +4794,7 @@ remain owned by Home Assistant. No firmware watchdog timing is inferred.
 |-----------------|--------------|
 | 11 bytes | No state update |
 | 18 / `A5 0B 0F` | Timer seconds `[3:5]` big-endian, light byte 12 |
-| 16 / `A5 0B 0D` | M10 signed timer byte 5; otherwise seconds `[3:5]`, with light byte 12 on M16/M19/generic |
+| 16 / `A5 0B 0D` | M10 massage wave in byte 5; otherwise seconds `[3:5]`, with light byte 12 on M16/M19/generic |
 | 16 / other | Ignore when byte 13 bit 5 is set; otherwise signed timer byte 14 |
 | 19 / `A5 0D 10` | No state update |
 | 19 / other, M19/generic | Seconds `[3:5]`, light byte 12, RGB bytes 15–17 |
@@ -4761,6 +4806,8 @@ remain owned by Home Assistant. No firmware watchdog timing is inferred.
 | 31 / other | Seconds `[2:4]` |
 | Other lengths/prefixes | Ignored |
 
+M10 lights its wave step 1, 2 or 3 above the wave key; 0 is off and other values
+change nothing. Its sensor is **Massage wave** instead of **Massage timer**.
 Seconds 1–600 map to timer status 1, 601–1200 to 2, 1201–1800 to 3,
 otherwise -1. Raw signed byte values are retained. Side bit 1 selects Right;
 bit 0 without bit 1 rejects Right; no side bits admit all sides. Side-bound
@@ -6823,8 +6870,9 @@ and lumbar. Motor position feedback is unavailable.
 P1 recalls and programs Flat, Zero Gravity, M1 and M2. A second press of the
 same recalled preset sends STOP, except after **Stop** or a save. P1 also provides separate head, foot and
 wave massage levels, massage start and stop, three timer durations, and
-light on and off with assumed state. P2 holds Flat, Zero Gravity, M1 and M2
-and provides held massage toggle, timer, wave, head and foot controls. P2 has
+light on and off with assumed state. P2 holds Flat, Zero Gravity, M1 and M2,
+all but Flat for 3.5 seconds at most, because the app starts a save timer of 5.2
+seconds for them. P2 also provides held massage toggle, timer, wave, head and foot controls. P2 has
 a light toggle and no save control.
 
 <!-- generated:keeson-leva-sleep -->
@@ -7091,7 +7139,9 @@ Alarm examples use local2026-11-17 07:06:05, alarm07:30, repeat130.
 #### Timing
 
 The generated table gives app timing. Motor, P2 preset and P2 massage holds use
-elapsed deadlines and renewable HA leases, up to 30 seconds. Cancellation drains
+elapsed deadlines and renewable HA leases, up to 30 seconds. A P2 preset other
+than Flat ends after 3.5 seconds: the app starts a 5.2 second save timer when such
+a key goes down, so a longer hold may save over the position. Cancellation drains
 the zero-word release on the captured connection. A replacement session
 never receives old movement, settings or release packets. P1 one-shot presets,
 settings and sequences do not gain an added trailing STOP. HA supplies
@@ -8250,10 +8300,10 @@ feedback. Timer indicators show 10, 20 or 30 minutes, rather than setting them.
 | B | head down | `E5 FE 16 02 00 00 00 04` | held, 80 ms |
 | B | feet up | `E5 FE 16 04 00 00 00 02` | held, 80 ms |
 | B | feet down | `E5 FE 16 08 00 00 00 FE` | held, 80 ms |
-| B | tilt up | `E5 FE 16 20 00 00 00 E6` | held, 80 ms |
-| B | tilt down | `E5 FE 16 10 00 00 00 F6` | held, 80 ms |
-| B | lumbar up | `E5 FE 16 80 00 00 00 86` | held, 80 ms |
-| B | lumbar down | `E5 FE 16 40 00 00 00 C6` | held, 80 ms |
+| B | tilt up | `E5 FE 16 10 00 00 00 F6` | held, 80 ms |
+| B | tilt down | `E5 FE 16 20 00 00 00 E6` | held, 80 ms |
+| B | lumbar up | `E5 FE 16 40 00 00 00 C6` | held, 80 ms |
+| B | lumbar down | `E5 FE 16 80 00 00 00 86` | held, 80 ms |
 | B | flat | `E5 FE 16 00 00 00 08 FE` | once |
 | B | zero_g | `E5 FE 16 00 10 00 00 F6` | once |
 | B | Position 1 | `E5 FE 16 00 20 00 00 E6` | once |
@@ -8447,8 +8497,9 @@ Use `adjustable_bed.hold_control` for the controls above, `sync_clock` to set th
 bed's local clock, and the **Refresh bed alarm** diagnostic button to request
 its stored alarm (enable the button in Home Assistant first). `set_alarm`
 supports wake actions `none`, `massage` and `memory_1`.
-Enabling always programs **today's weekday**, even if its selected time has
-passed, matching the app. Arbitrary weekday lists are rejected. Disabling clears
+Enabling programs the weekday the alarm goes off: today, or tomorrow when the
+selected time has passed, where the app keeps today's. Arbitrary weekday lists
+are rejected. Disabling clears
 the bed alarm. The enable sequence syncs current local time, including seconds,
 then programs the alarm after the source delay. Multi-target requests validate
 every selected layout/capability before writing.
@@ -9881,7 +9932,8 @@ and use different movement and STOP frames. The write mode follows Android's def
 characteristic. Home Assistant uses Write Command when the live characteristic
 offers it and Write Request otherwise. Active ESPHome proxies support both
 write modes. When a write response is uncertain, further commands wait for
-the original proxy to confirm disconnection. The Home Assistant HCI
+the original proxy to confirm disconnection. Release and Stop still go out on
+the open connection, without confirmation. The Home Assistant HCI
 management backend can queue writes beyond the movement window.
 
 #### Controls
@@ -9982,6 +10034,97 @@ Based on LUFFABENZPRO3 1.0 (1). Offline vectors and mocked Home Assistant tests
 cover the commands, address and endpoint checks, release, and alarm calendar
 boundaries.
 
+### LACLOUD Pharaoh
+
+**App:** [라클라우드 파라오 모션케어](https://play.google.com/store/apps/details?id=com.bodyfriend.pharaohbed) 1.10, `com.bodyfriend.pharaohbed`
+
+**Status:** Not yet tested
+
+#### Setup
+
+The app connects to any bed with `OKIN` in its Bluetooth name. Many other beds have
+such a name, so setup asks which app the bed uses, unless another service already
+identifies the bed. Choose **라클라우드 파라오
+모션케어 app (BODYFRIEND LACLOUD Pharaoh)**. No pairing or PIN is needed.
+
+The app also controls a separate LACLOUD bedside speaker with a mood light. That
+speaker is not part of the bed and is not supported.
+
+#### Controls
+
+The bed has three motors: back, legs and head. One moves at a time, and **Stop** on
+any of them stops the bed.
+
+| App button | Home Assistant |
+|---|---|
+| 숨 편한 | Breathing comfort |
+| ZERO G | Zero G |
+| 속 편한 | Stomach comfort |
+| 허리 편한 | Waist comfort |
+| 다리 편한 | Leg comfort |
+| Flat bed picture | Flat |
+| Memory A / B | Memory A / Memory B |
+
+Memory A and B only recall a position. Save it with the bed's own remote: hold
+**MEMORY** for 5 seconds until its light blinks, then press **A** or **B**.
+
+<!-- generated:keeson-lacloud-pharaoh -->
+<!-- Generated by scripts/generate_codec_docs.py from the codec and profile data. Edit those, not this block. -->
+
+| Control | Frame |
+|---|---|
+| Back up / down | `E6 FE 16 01 00 00 00 00 04` / `E6 FE 16 02 00 00 00 00 03` |
+| Legs up / down | `E6 FE 16 04 00 00 00 00 01` / `E6 FE 16 08 00 00 00 00 FD` |
+| Head up / down | `E6 FE 16 10 00 00 00 00 F5` / `E6 FE 16 20 00 00 00 00 E5` |
+| Release / STOP | `E6 FE 16 00 00 00 00 05` |
+| Flat | `E6 FE 16 00 00 00 08 00 FD` |
+| Zero G | `E6 FE 16 00 10 00 00 00 F5` |
+| Breathing comfort | `E6 FE 16 00 00 04 00 00 01` |
+| Stomach comfort | `E6 FE 16 00 00 00 04 00 01` |
+| Waist comfort | `E6 FE 16 00 20 00 00 00 E5` |
+| Leg comfort | `E6 FE 16 00 40 00 00 00 C5` |
+| Memory A | `E6 FE 16 00 80 00 00 00 85` |
+| Memory B | `E6 FE 16 00 00 01 00 00 04` |
+| Clock, 23 December 2026 13:41:30 | `E7 80 01 7E 0C 17 0D 29 1E A2` |
+| Read the alarm | `E1 80 03 9B` |
+| Alarm 07:30, memory A | `ED 80 03 07 1E FF 10 00 00 00 00 00 00 00 00 5B` |
+| Alarm 22:05, memory B | `ED 80 03 16 05 FF 11 00 00 00 00 00 00 00 00 64` |
+| Alarm off | `ED 80 03 00 00 00 00 00 00 00 00 00 00 00 00 8F` |
+| Answer to a clock or alarm report | `E1 80 00 9E` |
+
+| Timing | Value |
+|---|---|
+| Refresh of a held motor | 120 ms |
+| Release after a motor | 1 write |
+| Breathing comfort key | 2 writes, 50 ms apart |
+| Any other position key | 1 write, no release |
+<!-- /generated -->
+
+The release is one byte shorter than a key. The app sends no release after a
+position key and leaves the movement to the bed.
+
+#### Pharaoh alarm and clock
+
+Home Assistant sets the bed's clock on every connection, and with
+[`sync_clock`](../SERVICES.md#sync_clock).
+
+The bed stores one alarm, which rings every day and moves the bed to memory A or B.
+Set it with [`set_alarm`](../SERVICES.md#set_alarm): a time, all seven `weekdays`,
+`wake_action` `memory_1` (A) or `memory_2` (B), and
+`confirm_custom_position: true` after you have checked the saved position.
+
+#### Notifications
+
+The bed answers a clock or alarm message with a report, and Home Assistant
+acknowledges it as the app does. An alarm report fills the **Alarm time** and
+**Alarm enabled** entities. Press **Refresh alarm** to read an alarm set in the
+app. All three are off by default.
+
+#### Evidence
+
+Based on 라클라우드 파라오 모션케어 1.10. How the bed moves for each position key is
+not tested on hardware.
+
 ### SIMMONS+
 
 **App:** SIMMONS+ 1.1.0 (10), `com.keeson.ximengsi`
@@ -9991,7 +10134,8 @@ boundaries.
 #### Setup
 
 Discovery finds beds named `KSBT01C…` and `KSBT05C…`. Other Keeson apps use the
-same names, so setup asks which app the bed uses. Choose **SIMMONS+ app**, then the
+same names, so setup asks which app the bed uses. Choose **SIMMONS+ or SIMMONS HK
+app**, then **SIMMONS+ app** ([SIMMONS HK](#simmons-hk) has its own section) and the
 remote the app shows:
 
 | Remote | Controls | Bluetooth name |
@@ -10096,6 +10240,64 @@ buttons, no sensors, and a light whose state Home Assistant can only assume.
 
 Based on SIMMONS+ 1.1.0 (10). What the bed does with two alternating keys is not
 tested on hardware.
+
+### SIMMONS HK
+
+**App:** [SIMMONS HK](https://play.google.com/store/apps/details?id=com.keeson.ximengsi_hk) 1.1.1 (11), `com.keeson.ximengsi_hk`
+
+**Status:** Not yet tested
+
+Sends the same frames as [SIMMONS+](#simmons) with the full remote, except as below.
+
+#### Setup
+
+Discovery finds the same names, `KSBT01C…` and `KSBT05C…`. Choose **SIMMONS+ or
+SIMMONS HK app**, then **SIMMONS HK app**.
+It has one remote, so setup asks no more about it. **Reconfigure** switches a bed
+between SIMMONS HK and SIMMONS+. No pairing or PIN is needed.
+
+#### Controls
+
+The back and the legs, Flat, Zero G, TV, Reading, Anti-snore, Memory 1, the two
+programs, the leg massage and the under-bed light work as on the
+[full SIMMONS+ remote](#simmons). Only one motor moves at a time: starting the other
+one stops the first.
+
+The app can also lift the head when the phone hears snoring, and lowers the bed with
+**Flat** 28 minutes later. Home Assistant does not listen. Use an automation with the
+Anti-snore and Flat presets for that.
+
+The clock and the three alarms work as in
+[SIMMONS+](#alarms-and-clock). The first alarm change also needs
+`confirm_slot_overwrite: true`.
+
+#### Timing
+
+<!-- generated:keeson-simmons-hk -->
+<!-- Generated by scripts/generate_codec_docs.py from the codec and profile data. Edit those, not this block. -->
+
+| Timing | Value |
+|---|---|
+| Refresh of a held motor | 200 ms |
+| Release after a motor | 1 write |
+| Release after any other key | 1 write, 100 ms after the key |
+| `00 B0` | Every 1000 ms while connected |
+| Between two writes | At least 100 ms |
+<!-- /generated -->
+
+#### Notifications
+
+Beds named `KSBT05C…` report the light, massage and running program in the same
+status frame as [SIMMONS+](#simmons). The app ignores what `KSBT01C…` beds report,
+so those have no sensors and Home Assistant can only assume the light's state.
+
+Home Assistant sends `00 B0` every second to both, as the app does, but not while
+another command is running. The app does not say what that frame is for.
+
+#### Evidence
+
+Based on SIMMONS HK 1.1.1 (11). The app does not say what the bed does with each frame,
+so the physical effects are untested.
 
 ### Smartrest Motion Bed
 

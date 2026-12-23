@@ -61,7 +61,8 @@
           "read_positions": "Read bed position",
           "connection_mode": "Bluetooth connection",
           "idle_disconnect_seconds": "Seconds to stay connected",
-          "richmat_hardware_pairing": "Hardware pairing"
+          "richmat_hardware_pairing": "Hardware pairing",
+          "suta_intretech_pin": "Bluetooth PIN"
         },
         "data_description": {
           "motor_count": "How many motors the bed has. If the app has 2M, 3M and 4M screens, choose the screen you use.",
@@ -89,7 +90,8 @@
           "connection_mode": "How long Home Assistant keeps the Bluetooth link after a command. Most beds accept one connection at a time, so releasing it lets the remote and the bed's app connect again.",
           "idle_disconnect_seconds": "How long the link stays open after the last command, from 1 to 300 seconds.",
           "has_massage": "Show the massage controls.",
-          "richmat_hardware_pairing": "This bed needs a pairing step on the hardware before it answers an app. Hold Head Down and Foot Up on the remote, press the Pair button on the control box, then press the button on the C8 Bluetooth module. You only do this once."
+          "richmat_hardware_pairing": "This bed needs a pairing step on the hardware before it answers an app. Hold Head Down and Foot Up on the remote, press the Pair button on the control box, then press the button on the C8 Bluetooth module. You only do this once.",
+          "suta_intretech_pin": "Six-digit Bluetooth PIN for SUTA (Intretech) beds (MAC prefix A4:0D:BC). Leave empty to use the factory default 123456."
         },
         "sections": {
           "advanced": {
@@ -794,7 +796,8 @@
           "bryte_license": "Existing Bryte authorization input",
           "bryte_registered": "This mattress has an assigned bed ID",
           "bryte_developer": "Enable local development controls",
-          "bryte_environment": "Bed environment"
+          "bryte_environment": "Bed environment",
+          "suta_intretech_pin": "Bluetooth PIN"
         },
         "data_description": {
           "dandy_home_confirmed_address": "Confirm only if the DANDY HOME Android app already moves the head and foot of this exact single-address receiver. The Bluetooth connection check verifies the write channel.",
@@ -835,7 +838,7 @@
           "lattoflex_receiver": "Confirm that the Lattoflex app controls the selected address over Bluetooth.",
           "jd_jingzao_receiver": "Confirm that the stock JD Jingzao app controls this exact bed over Bluetooth. Select the Normal or Plus layout shown for the bed in the app.",
           "auto_pilot_layout": "Match the app. Only include sides that are yours or unassigned.",
-          "ibedflex_layout": "Choose the same as in the iBedFLEX or BlueTec app. It decides which sides Home Assistant can adjust.",
+          "ibedflex_layout": "Choose the same as in your mattress app. It decides which sides Home Assistant can adjust.",
           "product_type": "The product, model or layout the app shows for this bed.",
           "shus_lift_layout": "Choose the lift layout shown in the SHUS app.",
           "fitbed_extras": "Turn on if the FitBed app shows an adjustment speed button for this mattress.",
@@ -912,7 +915,8 @@
           "bryte_license": "Enter the local authorization input you are entitled to use for your mattress. Software 4.0 and later requires it. Leave blank for earlier software. Home Assistant stores this with the entry.",
           "bryte_registered": "Enable feature package checks for a registered mattress. No account details or ID are needed.",
           "bryte_developer": "Only enable if you use the app’s development controls. These can change occupancy and pressure reporting.",
-          "bryte_environment": "Leave Production selected unless your bed was assigned a different environment. This checks the bed without changing it."
+          "bryte_environment": "Leave Production selected unless your bed was assigned a different environment. This checks the bed without changing it.",
+          "suta_intretech_pin": "Six-digit Bluetooth PIN for SUTA (Intretech) beds (MAC prefix A4:0D:BC). Leave empty to use the factory default 123456."
         },
         "sections": {
           "advanced": {
@@ -1000,7 +1004,7 @@
       },
       "verify_ibedflex_code": {
         "title": "Enter the bed key",
-        "description": "**{name}** is protected with a bed key. Enter the four-digit key you use in the iBedFLEX or BlueTec app.\n\nIf nobody remembers it, reset the bed key in the app first, then start again.",
+        "description": "**{name}** is protected with a bed key. Enter the four-digit key you use in your mattress app.\n\nIf nobody remembers it, reset the bed key in the app first, then start again.",
         "data": {
           "ibedflex_user_code": "Bed key"
         },
@@ -1581,7 +1585,8 @@
       "homelink_invalid": "Confirm ownership, check the family key or ID and enter either an unused network address for an existing bed or the device ID for registration. Check that another setup does not own this device or address.",
       "ai_mattress_name": "Enter the full Bluetooth device name for a supported AI MATTRESS model. Check the capitalization and suffix.",
       "ibedflex_code": "The mattress refused this bed key. Check it and try again.",
-      "sleepyq_account": "Enter the full phone number, digits only, such as an 11-digit Chinese mobile number. Shorter numbers do not fit the bed's clock message."
+      "sleepyq_account": "Enter the full phone number, digits only, such as an 11-digit Chinese mobile number. Shorter numbers do not fit the bed's clock message.",
+      "suta_intretech_invalid_pin": "PIN must be empty or exactly six digits."
     }
   },
   "options": {
@@ -1786,7 +1791,8 @@
           "bryte_license": "Existing Bryte authorization input",
           "bryte_registered": "This mattress has an assigned bed ID",
           "bryte_developer": "Enable local development controls",
-          "bryte_environment": "Bed environment"
+          "bryte_environment": "Bed environment",
+          "suta_intretech_pin": "Bluetooth PIN"
         },
         "data_description": {
           "dandy_home_confirmed_address": "Confirm only if the DANDY HOME Android app already moves the head and foot of this exact single-address receiver. The Bluetooth connection check verifies the write channel.",
@@ -1893,7 +1899,7 @@
           "lattoflex_receiver": "Confirm that the Lattoflex app controls the selected address over Bluetooth.",
           "jd_jingzao_receiver": "Confirm that the stock JD Jingzao app controls this exact bed over Bluetooth. Select the Normal or Plus layout shown for the bed in the app.",
           "auto_pilot_layout": "Match the app. Only include sides that are yours or unassigned.",
-          "ibedflex_layout": "Choose the same as in the iBedFLEX or BlueTec app. It decides which sides Home Assistant can adjust.",
+          "ibedflex_layout": "Choose the same as in your mattress app. It decides which sides Home Assistant can adjust.",
           "product_type": "The product, model or layout the app shows for this bed.",
           "shus_lift_layout": "Choose the lift layout shown in the SHUS app.",
           "fitbed_extras": "Turn on if the FitBed app shows an adjustment speed button for this mattress.",
@@ -1941,7 +1947,8 @@
           "bryte_license": "Enter the local authorization input you are entitled to use for your mattress. Software 4.0 and later requires it. Leave blank for earlier software. Home Assistant stores this with the entry.",
           "bryte_registered": "Enable feature package checks for a registered mattress. No account details or ID are needed.",
           "bryte_developer": "Only enable if you use the app’s development controls. These can change occupancy and pressure reporting.",
-          "bryte_environment": "Leave Production selected unless your bed was assigned a different environment. This checks the bed without changing it."
+          "bryte_environment": "Leave Production selected unless your bed was assigned a different environment. This checks the bed without changing it.",
+          "suta_intretech_pin": "Six-digit Bluetooth PIN for SUTA (Intretech) beds (MAC prefix A4:0D:BC). Leave empty to use the factory default 123456."
         }
       },
       "remove_bond": {
@@ -2167,7 +2174,8 @@
           "bryte_license": "Existing Bryte authorization input",
           "bryte_registered": "This mattress has an assigned bed ID",
           "bryte_developer": "Enable local development controls",
-          "bryte_environment": "Bed environment"
+          "bryte_environment": "Bed environment",
+          "suta_intretech_pin": "Bluetooth PIN"
         },
         "data_description": {
           "dandy_home_confirmed_address": "Confirm only if the DANDY HOME Android app already moves the head and foot of this exact single-address receiver. The Bluetooth connection check verifies the write channel.",
@@ -2240,7 +2248,7 @@
           "sleeptracker_restricted": "Leave off. Turn on only if the app connects to this processor without signing in.",
           "furnimove_remote": "The handset ID printed on your remote or shown in the FurniMove / OKIN Smart Remote app.",
           "auto_pilot_layout": "Match the app. Only include sides that are yours or unassigned.",
-          "ibedflex_layout": "Choose the same as in the iBedFLEX or BlueTec app. It decides which sides Home Assistant can adjust.",
+          "ibedflex_layout": "Choose the same as in your mattress app. It decides which sides Home Assistant can adjust.",
           "product_type": "The product, model or layout the app shows for this bed.",
           "shus_lift_layout": "Choose the lift layout shown in the SHUS app.",
           "fitbed_extras": "Turn on if the FitBed app shows an adjustment speed button for this mattress.",
@@ -2312,7 +2320,8 @@
           "bryte_license": "Enter the local authorization input you are entitled to use for your mattress. Software 4.0 and later requires it. Leave blank for earlier software. Home Assistant stores this with the entry.",
           "bryte_registered": "Enable feature package checks for a registered mattress. No account details or ID are needed.",
           "bryte_developer": "Only enable if you use the app’s development controls. These can change occupancy and pressure reporting.",
-          "bryte_environment": "Leave Production selected unless your bed was assigned a different environment. This checks the bed without changing it."
+          "bryte_environment": "Leave Production selected unless your bed was assigned a different environment. This checks the bed without changing it.",
+          "suta_intretech_pin": "Six-digit Bluetooth PIN for SUTA (Intretech) beds (MAC prefix A4:0D:BC). Leave empty to use the factory default 123456."
         }
       },
       "right_settings": {
@@ -2487,7 +2496,8 @@
           "bryte_license": "Existing Bryte authorization input",
           "bryte_registered": "This mattress has an assigned bed ID",
           "bryte_developer": "Enable local development controls",
-          "bryte_environment": "Bed environment"
+          "bryte_environment": "Bed environment",
+          "suta_intretech_pin": "Bluetooth PIN"
         },
         "data_description": {
           "dandy_home_confirmed_address": "Confirm only if the DANDY HOME Android app already moves the head and foot of this exact single-address receiver. The Bluetooth connection check verifies the write channel.",
@@ -2560,7 +2570,7 @@
           "sleeptracker_restricted": "Leave off. Turn on only if the app connects to this processor without signing in.",
           "furnimove_remote": "The handset ID printed on your remote or shown in the FurniMove / OKIN Smart Remote app.",
           "auto_pilot_layout": "Match the app. Only include sides that are yours or unassigned.",
-          "ibedflex_layout": "Choose the same as in the iBedFLEX or BlueTec app. It decides which sides Home Assistant can adjust.",
+          "ibedflex_layout": "Choose the same as in your mattress app. It decides which sides Home Assistant can adjust.",
           "product_type": "The product, model or layout the app shows for this bed.",
           "shus_lift_layout": "Choose the lift layout shown in the SHUS app.",
           "fitbed_extras": "Turn on if the FitBed app shows an adjustment speed button for this mattress.",
@@ -2632,7 +2642,8 @@
           "bryte_license": "Enter the local authorization input you are entitled to use for your mattress. Software 4.0 and later requires it. Leave blank for earlier software. Home Assistant stores this with the entry.",
           "bryte_registered": "Enable feature package checks for a registered mattress. No account details or ID are needed.",
           "bryte_developer": "Only enable if you use the app’s development controls. These can change occupancy and pressure reporting.",
-          "bryte_environment": "Leave Production selected unless your bed was assigned a different environment. This checks the bed without changing it."
+          "bryte_environment": "Leave Production selected unless your bed was assigned a different environment. This checks the bed without changing it.",
+          "suta_intretech_pin": "Six-digit Bluetooth PIN for SUTA (Intretech) beds (MAC prefix A4:0D:BC). Leave empty to use the factory default 123456."
         }
       },
       "estimated_positions": {
@@ -2860,7 +2871,8 @@
       "homelink_confirm": "Select a saved position and confirm the change.",
       "homelink_name": "Enter a name of up to 12 ASCII or six Japanese characters.",
       "homelink_unavailable": "Wait until the bed reports its angles.",
-      "sleepyq_account": "Enter the full phone number, digits only, such as an 11-digit Chinese mobile number. Shorter numbers do not fit the bed's clock message."
+      "sleepyq_account": "Enter the full phone number, digits only, such as an 11-digit Chinese mobile number. Shorter numbers do not fit the bed's clock message.",
+      "suta_intretech_invalid_pin": "PIN must be empty or exactly six digits."
     },
     "progress": {
       "connecting": "Connecting over Bluetooth…",
@@ -3065,6 +3077,9 @@
       },
       "combined_movement_down": {
         "name": "Lower sections together"
+      },
+      "lacloud_pharaoh_refresh_alarm": {
+        "name": "Refresh alarm"
       },
       "okin_coway_refresh_alarm": {
         "name": "Refresh alarm"
@@ -3571,7 +3586,7 @@
         "name": "Swing"
       },
       "auxiliary_action": {
-        "name": "Auxiliary action"
+        "name": "Save anti-snore"
       },
       "preset_incline": {
         "name": "Incline"
@@ -3769,6 +3784,9 @@
         "name": "Toggle automatic light"
       },
       "dream_motion_refresh": {
+        "name": "Refresh bed settings"
+      },
+      "dream_comfort_refresh": {
         "name": "Refresh bed settings"
       },
       "lea_massage_start": {
@@ -6370,16 +6388,16 @@
         "name": "Refresh bed status"
       },
       "junasleep_tilt_up": {
-        "name": "Auxiliary head in"
-      },
-      "junasleep_tilt_down": {
         "name": "Auxiliary head out"
       },
+      "junasleep_tilt_down": {
+        "name": "Auxiliary head in"
+      },
       "junasleep_lumbar_up": {
-        "name": "Waist in"
+        "name": "Waist out"
       },
       "junasleep_lumbar_down": {
-        "name": "Waist out"
+        "name": "Waist in"
       },
       "mattresspoint_on": {
         "name": "Start massage"
@@ -6914,6 +6932,9 @@
       },
       "stareep_refresh": {
         "name": "Refresh alarms and bedtime"
+      },
+      "suta_intretech_refresh_diagnostics": {
+        "name": "Refresh electronic diagnostics"
       }
     },
     "cover": {
@@ -6949,9 +6970,6 @@
       },
       "head_legs": {
         "name": "Head + legs"
-      },
-      "lumbar_pillow": {
-        "name": "Lumbar and pillow"
       },
       "tilt": {
         "name": "Tilt"
@@ -8098,6 +8116,9 @@
       "falcon_massage_foot_level": {
         "name": "Foot massage intensity"
       },
+      "lacloud_pharaoh_alarm_time": {
+        "name": "Alarm time"
+      },
       "okin_coway_alarm_time": {
         "name": "Alarm time"
       },
@@ -9040,6 +9061,9 @@
       },
       "starcode_m1x12_kneading_mode": {
         "name": "Kneading mode"
+      },
+      "ergomotion4_massage_wave": {
+        "name": "Massage wave"
       },
       "app_timer_status": {
         "name": "Current massage timer"
@@ -10183,6 +10207,9 @@
         "name": "Wake alarm"
       },
       "dream_motion_alarm_time": {
+        "name": "Wake alarm"
+      },
+      "dream_comfort_alarm_time": {
         "name": "Wake alarm"
       },
       "lea_back_step": {
@@ -11464,6 +11491,18 @@
       },
       "stareep_music_remaining": {
         "name": "Music time left"
+      },
+      "suta_intretech_lumbar_extension": {
+        "name": "Lumbar extension"
+      },
+      "suta_intretech_firmware_version": {
+        "name": "Firmware version"
+      },
+      "suta_intretech_bed_count": {
+        "name": "Split bed count"
+      },
+      "suta_intretech_massage_timer": {
+        "name": "Massage timer"
       }
     },
     "light": {
@@ -12667,6 +12706,9 @@
       "falcon_massage_on": {
         "name": "Massage running"
       },
+      "lacloud_pharaoh_alarm_enabled": {
+        "name": "Alarm enabled"
+      },
       "okin_coway_alarm_enabled": {
         "name": "Alarm enabled"
       },
@@ -12997,6 +13039,9 @@
       "ergobq_fault_foot_motor": {
         "name": "Foot motor fault"
       },
+      "mobe_motionbed_preset_running": {
+        "name": "Preset in progress"
+      },
       "ictrl_preset_pending": {
         "name": "Preset in progress"
       },
@@ -13185,6 +13230,42 @@
       },
       "stareep_child_lock": {
         "name": "Child lock"
+      },
+      "suta_intretech_left_control_box": {
+        "name": "Left control box"
+      },
+      "suta_intretech_left_remote": {
+        "name": "Left remote"
+      },
+      "suta_intretech_left_head_actuator": {
+        "name": "Left head actuator"
+      },
+      "suta_intretech_left_lumbar_actuator": {
+        "name": "Left lumbar actuator"
+      },
+      "suta_intretech_left_back_actuator": {
+        "name": "Left back actuator"
+      },
+      "suta_intretech_left_foot_actuator": {
+        "name": "Left foot actuator"
+      },
+      "suta_intretech_right_control_box": {
+        "name": "Right control box"
+      },
+      "suta_intretech_right_remote": {
+        "name": "Right remote"
+      },
+      "suta_intretech_right_head_actuator": {
+        "name": "Right head actuator"
+      },
+      "suta_intretech_right_lumbar_actuator": {
+        "name": "Right lumbar actuator"
+      },
+      "suta_intretech_right_back_actuator": {
+        "name": "Right back actuator"
+      },
+      "suta_intretech_right_foot_actuator": {
+        "name": "Right foot actuator"
       }
     },
     "number": {
@@ -14917,7 +14998,7 @@
         }
       },
       "richmat_easy_rest_timer": {
-        "name": "Timer",
+        "name": "Fan timer",
         "state": {
           "0": "Off",
           "2": "2 hours",
@@ -15303,14 +15384,14 @@
         }
       },
       "innova_control_timer_progress": {
-        "name": "Massage timer",
+        "name": "Fan timer",
         "state": {
-          "0": "0",
+          "0": "Off",
           "1": "1",
-          "2": "2",
-          "3": "3",
+          "2": "2 hours",
+          "3": "3 hours",
           "4": "4",
-          "5": "5"
+          "5": "5 hours"
         }
       },
       "suta_king_koil_massage_mode": {
@@ -15418,6 +15499,9 @@
       },
       "massage_timer": {
         "name": "Massage timer"
+      },
+      "fan_timer": {
+        "name": "Fan timer"
       },
       "massage_left_timer": {
         "name": "Left massage timer"
@@ -15831,6 +15915,13 @@
         "state": {
           "recall": "Recall",
           "armed": "Save"
+        }
+      },
+      "richmat_classic_side": {
+        "name": "Controlled side",
+        "state": {
+          "0": "Left",
+          "1": "Right"
         }
       },
       "richmat_classic_hold": {
@@ -17393,6 +17484,14 @@
           "repeat_track": "Repeat one track",
           "shuffle": "Shuffle"
         }
+      },
+      "suta_intretech_controlled_side": {
+        "name": "Controlled side",
+        "state": {
+          "both": "Both",
+          "left": "Left",
+          "right": "Right"
+        }
       }
     },
     "climate": {
@@ -18042,7 +18141,7 @@
         },
         "seconds": {
           "name": "Light duration",
-          "description": "0 keeps the light on. Otherwise choose 1 to 300 seconds."
+          "description": "0 keeps the light on. Otherwise choose 1 to 300 seconds, or whole minutes up to 900 seconds with the OHKAWA app."
         },
         "aroma_times": {
           "name": "Aromatherapy times",
@@ -18846,7 +18945,7 @@
         },
         "confirm_slot_overwrite": {
           "name": "Allow replacing an unreported alarm",
-          "description": "Select an Avocado Plus slot and allow replacing its schedule. Required for Avocado 2.0 schedule writes and for the first alarm change on a SIMMONS+ bed, which replaces all three of its alarms."
+          "description": "Select an Avocado Plus slot and allow replacing its schedule. Required for Avocado 2.0 schedule writes and for the first alarm change on a SIMMONS+ or SIMMONS HK bed, which replaces all three of its alarms."
         },
         "confirm_custom_position": {
           "name": "Confirm saved position",
@@ -21531,7 +21630,7 @@
         },
         "confirmed": {
           "name": "Confirm save",
-          "description": "Required for ZERO G, MLILY 3.3.5, RMControl 5 and W.Silver Products 3.5.6 controls that can overwrite a position or reset the bed, including presses long enough to save."
+          "description": "Required for ZERO G, MLILY 3.3.5, RMControl 5 and W.Silver Products 3.5.6 controls that can overwrite a position, including presses long enough to save, and for every app's Factory reset."
         },
         "side": {
           "name": "Side",
@@ -21554,6 +21653,10 @@
         "control": {
           "name": "Control",
           "description": "The control's name, as its button or the app shows it, such as Flat, Memory 1, Save M1 or Massage: Mode. Add up or down for a motor, such as Back up."
+        },
+        "confirmed": {
+          "name": "Confirm reset or lock",
+          "description": "Required to run Factory reset or a lock control."
         },
         "query": {
           "name": "Setting to read",
@@ -22178,8 +22281,8 @@
           "description": "For Set fan: duration choice 0 to 6, required for either fan. Only the head fan uses it."
         },
         "confirm": {
-          "name": "Confirm programming or saving",
-          "description": "Required for a control's long press or save."
+          "name": "Confirm programming, saving, reset or lock",
+          "description": "Required for a control's long press, save, factory reset or lock."
         },
         "control": {
           "name": "Control",
@@ -22303,7 +22406,7 @@
     },
     "jerome_bed": {
       "name": "Jerome’s power base: control bed",
-      "description": "Run an action from the selected bed layout, or change the receiver's Bluetooth group. Preset saves, long-press controls and group changes require confirmation.",
+      "description": "Run an action from the selected bed layout, or change the receiver's Bluetooth group. Preset saves, long-press controls, Lock, Factory reset and group changes require confirmation.",
       "fields": {
         "device_id": {
           "name": "Bed",
@@ -22327,7 +22430,7 @@
         },
         "confirm": {
           "name": "Confirm action",
-          "description": "Required for preset saves, long-press actions and group changes."
+          "description": "Required for preset saves, long-press actions, Lock, Factory reset and group changes."
         },
         "duration_ms": {
           "name": "Movement duration",
@@ -22858,7 +22961,7 @@
       }
     },
     "ibedflex_mattress": {
-      "name": "iBedFLEX and BlueTec mattress",
+      "name": "iBedFLEX, BlueTec, Rezet and NGmatt mattress",
       "description": "Sets the firmness of each zone, copies one side to the other, or changes the bed key.",
       "fields": {
         "device_id": {
@@ -23517,6 +23620,62 @@
           "name": "Temperature"
         }
       }
+    },
+    "suta_intretech_change_pin": {
+      "name": "SUTA (Intretech): change Bluetooth PIN",
+      "description": "Change the six-digit Bluetooth PIN on a SUTA (Intretech) bed, store it on the entry and reconnect with the new PIN.",
+      "fields": {
+        "device_id": {
+          "name": "Bed",
+          "description": "The SUTA (Intretech) bed to update."
+        },
+        "side": {
+          "name": "Side",
+          "description": "Side of a paired bed."
+        },
+        "suta_intretech_pin": {
+          "name": "New PIN",
+          "description": "New six-digit Bluetooth PIN."
+        },
+        "suta_intretech_pin_confirmation": {
+          "name": "Confirm new PIN",
+          "description": "Re-enter the new six-digit Bluetooth PIN."
+        },
+        "confirmed": {
+          "name": "Confirm PIN change",
+          "description": "Confirm changing the bed's Bluetooth PIN."
+        }
+      }
+    },
+    "suta_intretech_alarm": {
+      "name": "SUTA (Intretech): manage stored alarms",
+      "description": "List stored wake alarms from a SUTA (Intretech) bed or delete one slot.",
+      "fields": {
+        "device_id": {
+          "name": "Bed",
+          "description": "The SUTA (Intretech) bed to query or update."
+        },
+        "side": {
+          "name": "Side",
+          "description": "Side of a paired bed."
+        },
+        "action": {
+          "name": "Action",
+          "description": "List stored alarms or delete one slot."
+        },
+        "slot": {
+          "name": "Alarm slot",
+          "description": "Slot number to delete (1 to 3)."
+        },
+        "bed_side": {
+          "name": "Alarm side",
+          "description": "Bed side targeted when deleting an alarm on a split bed."
+        },
+        "confirmed": {
+          "name": "Confirm deletion",
+          "description": "Required when deleting a stored alarm."
+        }
+      }
     }
   },
   "exceptions": {
@@ -23753,6 +23912,18 @@
     },
     "dream_motion_layout_report": {
       "message": "The Dream Motion bed did not report that it was ready. Close the app, wake the bed and try again."
+    },
+    "dream_comfort_address": {
+      "message": "Bluetooth connected to a different address than the Dream Comfort bed you selected."
+    },
+    "dream_comfort_gatt": {
+      "message": "The selected device needs one complete Dream Comfort Bluetooth service (FF12, FE60 or 8812)."
+    },
+    "dream_comfort_layout": {
+      "message": "Choose the motor layout you picked in the Dream Comfort app."
+    },
+    "dream_comfort_layout_report": {
+      "message": "The Dream Comfort bed did not report that it was ready. Close the app, wake the bed and try again."
     },
     "dream_relax_address": {
       "message": "Bluetooth connected to a different address than the Dream Relax bed you selected."
@@ -24044,6 +24215,18 @@
     },
     "roewa_setup_required": {
       "message": "The bed must provide model, firmware, movement and feedback characteristics before RÖWA setup can finish."
+    },
+    "mobe_motionbed_receiver": {
+      "message": "This device does not have the Bluetooth controls of a MOBE motion bed. Check that you chose the right device and app."
+    },
+    "mobe_motionbed_no_answer": {
+      "message": "The bed connected but did not answer the MOBE app's start message, so it takes no commands. Close the MOBE app on every phone and check that this bed uses that app."
+    },
+    "mobe_motionbed_busy": {
+      "message": "The bed was busy and refused the preset twice. Try again in a moment."
+    },
+    "mobe_motionbed_moving": {
+      "message": "Wait until the bed has stopped before you save its position."
     },
     "mok_planet_receiver": {
       "message": "This device does not have the Bluetooth controls of the Mok Planet SDC100 bed. Check that you chose the right device and app."
@@ -25563,6 +25746,9 @@
     "bed_gatt_access_denied": {
       "message": "The receiver denied access to its Bluetooth feedback channel."
     },
+    "bed_lost_during_movement": {
+      "message": "The connection to the bed was lost during the movement. Check that the bed has stopped."
+    },
     "bed_not_connected": {
       "message": "The bed is not connected. Check that it is powered on and in range, then try again."
     },
@@ -25849,7 +26035,7 @@
       "message": "Choose Always On or a duration from 1 to 15 minutes."
     },
     "motionflex_alarm_list": {
-      "message": "The bed did not return its previously reported alarms. Refresh the list and try again."
+      "message": "The bed did not return its previously reported alarms. Refresh the list and try again. If you deleted them somewhere else, disconnect the bed first."
     },
     "motionflex_alarm_record": {
       "message": "Refresh the bed alarm list and choose a current alarm number."
@@ -26697,6 +26883,9 @@
     "ibedflex_busy": {
       "message": "The mattress is still changing its firmness, which can take up to 13 minutes. Wait for it to finish."
     },
+    "ibedflex_stop_unavailable": {
+      "message": "Home Assistant cancelled what had not been sent. This mattress has no stop command, so a firmness change it has already accepted goes on until it is done."
+    },
     "ibedflex_refused": {
       "message": "The mattress refused this change. Its firmness stays as it was."
     },
@@ -26710,7 +26899,7 @@
       "message": "No zone needs a refill."
     },
     "ibedflex_copy": {
-      "message": "Copying a side needs an NGmatt or WTC-X1 type mattress set to one sleeper across both sides, with a saved firmness on that side."
+      "message": "Copying a side needs an NGmatt, WTC-X1 or Rezet NGM-WF type mattress set to one sleeper across both sides, with a saved firmness on that side."
     },
     "ibedflex_no_firmness": {
       "message": "This mattress has no firmness control in its app. Home Assistant shows its readings only."
@@ -26995,10 +27184,13 @@
       "message": "Check side eligibility, completed measurements and changes to your calibrated profiles."
     },
     "solaire_receiver": {
-      "message": "Choose the Solaire mattress receiver whose Bluetooth name starts with FAP and select the matching size and layout."
+      "message": "Choose the mattress receiver whose Bluetooth name starts with FAP and select the matching size and layout."
+    },
+    "solaire_stop_unavailable": {
+      "message": "Home Assistant cancelled what had not been sent. This pump has no Stop command, so it may still be running. Check the pump activity first. If it shows the pump inflating or deflating, press Increase or Decrease once: the app's instructions say that any button ends the adjustment. If the pump has stopped, that press starts a new one."
     },
     "solaire_gatt": {
-      "message": "The Solaire receiver does not provide the required Bluetooth write and notification channel."
+      "message": "The mattress receiver does not provide the required Bluetooth write and notification channel."
     },
     "xpbase_product": {
       "message": "Choose FMRM or FNRM in the +XP BASE setup."
@@ -27149,6 +27341,12 @@
     },
     "mianchong_not_saved": {
       "message": "{device_name} did not confirm that it saved this. Try again."
+    },
+    "nowsleep_not_saved": {
+      "message": "{device_name} did not confirm that it saved this position. Recall it to check, or save it again."
+    },
+    "nowsleep_save_refused": {
+      "message": "{device_name} refused to save this position."
     },
     "mianchong_history": {
       "message": "{device_name} sent sleep data that could not be read. Try again."
@@ -27392,6 +27590,45 @@
     },
     "stareep_heating_timer": {
       "message": "Choose a start time, an end time, at least one weekday and a temperature for the heating timer."
+    },
+    "suta_intretech_gatt": {
+      "message": "The bed does not expose the expected SUTA (Intretech) Bluetooth control characteristics."
+    },
+    "suta_intretech_pin_rejected": {
+      "message": "The SUTA (Intretech) bed rejected the six-digit PIN. Update the PIN in Reconfigure."
+    },
+    "suta_intretech_pin_timeout": {
+      "message": "The SUTA (Intretech) bed did not answer the PIN verification request in time."
+    },
+    "suta_intretech_pin_invalid": {
+      "message": "PIN must be exactly six digits."
+    },
+    "suta_intretech_pin_change_rejected": {
+      "message": "The SUTA (Intretech) bed rejected the new PIN."
+    },
+    "suta_intretech_pin_change_timeout": {
+      "message": "The SUTA (Intretech) bed did not confirm the PIN change in time."
+    },
+    "suta_intretech_name_invalid": {
+      "message": "Bluetooth name must be 1 to 6 ASCII letters or digits."
+    },
+    "suta_intretech_rename_rejected": {
+      "message": "The SUTA (Intretech) bed rejected the new Bluetooth name."
+    },
+    "suta_intretech_rename_timeout": {
+      "message": "The SUTA (Intretech) bed did not confirm the Bluetooth rename in time."
+    },
+    "suta_intretech_alarm_rejected": {
+      "message": "The SUTA (Intretech) bed rejected the alarm update."
+    },
+    "suta_intretech_alarm_timeout": {
+      "message": "The SUTA (Intretech) bed did not confirm the alarm update in time."
+    },
+    "suta_intretech_alarm_ambiguous": {
+      "message": "Reconnect to the SUTA (Intretech) bed before changing alarms again because an earlier alarm update was not confirmed."
+    },
+    "suta_intretech_alarm_slot_invalid": {
+      "message": "Alarm slot must be 1, 2 or 3."
     }
   },
   "issues": {
@@ -27515,7 +27752,7 @@
         "step": {
           "init": {
             "title": "Enter the bed key for {name}",
-            "description": "**{name}** refused the bed key Home Assistant uses, so its controls do not work. Enter the four-digit key from the iBedFLEX or BlueTec app. Home Assistant saves it and reconnects.\n\nIf nobody remembers it, reset it in the app or with the **iBedFLEX and BlueTec mattress** action.",
+            "description": "**{name}** refused the bed key Home Assistant uses, so its controls do not work. Enter the four-digit key from your mattress app. Home Assistant saves it and reconnects.\n\nIf nobody remembers it, reset it in the app or with the **iBedFLEX and BlueTec mattress** action.",
             "data": {
               "ibedflex_user_code": "Bed key"
             }
@@ -28026,6 +28263,7 @@
         "dreamask": "ERGOBALANCE app (Dreamask)",
         "dreamotion": "Dream Motion app (version 1)",
         "dream_motion": "Dream Motion app (version 2)",
+        "dream_comfort": "Dream Comfort app",
         "dream_relax": "Dream Relax app",
         "dreamhd": "Dream Motion HD app",
         "comfort_motion": "Comfort Motion app",
@@ -28304,7 +28542,16 @@
         "nisco_base": "Nisco Base app",
         "position_beds": "Position Beds app",
         "velocity_sleep": "Velocity Sleep app",
-        "perdormire": "普托米亚 (Perdormire) app"
+        "perdormire": "普托米亚 (Perdormire) app",
+        "ilift": "iLift Bed Control app",
+        "zaozuo": "造作新家智能床 app (ZaoZuo)",
+        "fule": "福乐智能 app (Fule)",
+        "brentwood": "Brentwood Base app",
+        "platinum": "Platinum by MLILY app",
+        "dezzen": "Dezzen app",
+        "mika": "MIKA control app",
+        "ohkawa": "OHKAWA app",
+        "fafacasa": "花花卡莎 app (Fafacasa)"
       }
     },
     "setup_start": {
@@ -30137,6 +30384,12 @@
         "right_thigh": "Right side thigh",
         "right_calf": "Right side calf",
         "right_overall": "Right side overall"
+      }
+    },
+    "suta_intretech_alarm_action": {
+      "options": {
+        "list": "List stored alarms",
+        "delete": "Delete stored alarm"
       }
     }
   }

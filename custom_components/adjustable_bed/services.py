@@ -106,6 +106,7 @@ from .const import (
     BED_TYPE_SLEEP_NUMBER_MCR,
     BED_TYPE_SLEEPYS_ELITE_APP,
     BED_TYPE_STARCODE_M1X12,
+    BED_TYPE_SUTA_INTRETECH,
     BED_TYPE_SVANE,
     BED_TYPE_SYMPHONY,
     BED_TYPE_ULTRAMATIC_SMART_BED,
@@ -189,11 +190,17 @@ def _capture_command_admission(
     coordinator: BedTarget,
     side: str,
     resources: Collection[str] = ALL_COMMAND_RESOURCES,
+    *,
+    split_both: bool = False,
 ) -> _CommandAdmission:
     """Capture the selected physical owners before live validation/connect waits."""
     scope = command_resources(*resources)
     if isinstance(coordinator, PairedBedCoordinator):
-        targets = coordinator.targets_for(side)
+        targets = (
+            coordinator.targets_for(side, split_both=True)
+            if split_both
+            else coordinator.targets_for(side)
+        )
         pair_generations = {
             target_side: coordinator.pair_cancel_generation(target_side, scope)
             for target_side, _child in targets
@@ -686,6 +693,7 @@ async def _execute_sided(
     expected_stop_epochs: Mapping[str, int] | None = None,
     lease: HoldLease | None = None,
     inspection: bool = False,
+    read_positions_after_operation: bool = True,
 ) -> None:
     """Run a command on the targeted side(s).
 
@@ -703,6 +711,9 @@ async def _execute_sided(
                 expected_pair_generations, expected_stop_epochs,
             )
             return
+        extra_kwargs: dict[str, Any] = {}
+        if not read_positions_after_operation:
+            extra_kwargs["read_positions_after_operation"] = False
         if isinstance(coordinator, PairedBedCoordinator):
             await coordinator.async_execute_controller_command(
                 command_fn,
@@ -714,6 +725,7 @@ async def _execute_sided(
                 expected_pair_generations=expected_pair_generations,
                 expected_stop_epochs=expected_stop_epochs,
                 lease=lease,
+                **extra_kwargs,
             )
         else:
             await coordinator.async_execute_controller_command(
@@ -724,6 +736,7 @@ async def _execute_sided(
                 resources=resources,
                 expected_stop_epoch=expected_stop_epoch,
                 lease=lease,
+                **extra_kwargs,
             )
 
 
@@ -1133,10 +1146,12 @@ async def _cancel_held_button(entity: Entity, _call: ServiceCall) -> None:
     await entity.async_cancel_hold()
 
 
-# Beds that only take absolute targets: Stop can cancel what waits, nothing more.
+# Beds whose app has no Stop command: Stop can cancel what waits, nothing more.
 _NO_STOP_COMMAND: Final = {
     BED_TYPE_AI_MATTRESS: "ai_mattress_stop_unavailable",
+    "ibedflex": "ibedflex_stop_unavailable",
     "sleepyq": "sleepyq_stop_unavailable",
+    "saatva_solaire": "solaire_stop_unavailable",
 }
 
 
@@ -1247,7 +1262,7 @@ def _position_config(
     if (
         not bed_type_has_position_feedback(bed_type, protocol_variant)
         or (
-            bed_type in (BED_TYPE_QPLUS_APP, BED_TYPE_OKIN_UUID)
+            bed_type in (BED_TYPE_QPLUS_APP, BED_TYPE_OKIN_UUID, BED_TYPE_SUTA_INTRETECH)
             and not controller.supports_position_feedback
         )
         or (
@@ -1275,8 +1290,18 @@ def _position_config(
     )
     motor_configs: dict[str, dict[str, Any]]
     # Q-Plus reports back/legs only, within its pulse tables. Nisco Base's one
-    # product with positions reports percentages.
-    if bed_type in (BED_TYPE_ASKONA, BED_TYPE_HEKA, BED_TYPE_SLEEP_NUMBER_MCR, BED_TYPE_SERTA_MP_REMOTE, BED_TYPE_QPLUS_APP, BED_TYPE_NISCO_BASE, "active_sleep") or (
+    # product with positions reports percentages. SUTA (Intretech) reports only
+    # the axes its position_number_specs declare.
+    if bed_type in (
+        BED_TYPE_ASKONA,
+        BED_TYPE_HEKA,
+        BED_TYPE_SLEEP_NUMBER_MCR,
+        BED_TYPE_SERTA_MP_REMOTE,
+        BED_TYPE_QPLUS_APP,
+        BED_TYPE_NISCO_BASE,
+        BED_TYPE_SUTA_INTRETECH,
+        "active_sleep",
+    ) or (
         percentage_targets and (supports_direct_position_control or not specs)
     ):
         motor_configs = {
@@ -1535,13 +1560,23 @@ async def _execute_position_requests(
                 return
             # Captured with no await since the STOP check above.
             if isinstance(coordinator, PairedBedCoordinator):
-                pair_targets = coordinator.targets_for(side)
+                split_both = side == SIDE_BOTH and coordinator.splits_both_seek() is True
+                pair_targets = (
+                    coordinator.targets_for(side, split_both=True)
+                    if split_both
+                    else coordinator.targets_for(side)
+                )
                 group = {
                     item
                     for target in _command_targets(coordinator, side)
                     for item in resources(target)
                 }
-                admission = _capture_command_admission(coordinator, side, group)
+                admission = _capture_command_admission(
+                    coordinator, side, group, split_both=split_both
+                )
+                run_kwargs: dict[str, Any] = {}
+                if split_both:
+                    run_kwargs["split_both"] = True
                 await coordinator.async_run_child_operation(
                     "set positions",
                     seek_all({id(child): child.stop_epoch for _, child in pair_targets}),
@@ -1549,6 +1584,7 @@ async def _execute_position_requests(
                     resources=group,
                     expected_pair_generations=admission.expected_pair_generations,
                     expected_stop_epochs=admission.expected_stop_epochs,
+                    **run_kwargs,
                 )
             else:
                 await seek_all({id(coordinator): coordinator.stop_epoch})(coordinator)
@@ -2685,6 +2721,12 @@ def _require_held_control(
     options = controller.held_control_options
     if not options:
         raise invalid("held_controls_not_supported", device_name=target.name)
+    if any(
+        spec.key == control and spec.enforce_confirmation
+        for spec in controller.controller_button_specs
+    ):
+        # A hold carries no confirmation.
+        raise invalid("button_confirmation_required")
     if control not in options:
         raise invalid("held_control_not_supported", device_name=target.name, control=control, valid_controls=", ".join(options))
 
@@ -3806,6 +3848,9 @@ def _import_service_registrars() -> tuple[Callable[[HomeAssistant], None], ...]:
     from .beds.stareep.services import register_services as register_stareep_services
     from .beds.superior_sleep.services import register_services as register_superior_sleep_services
     from .beds.suta.services import register_services as register_suta_services
+    from .beds.suta_intretech.services import (
+        async_register_suta_intretech_services,
+    )
     from .beds.suta_king_koil.services import register_services as register_suta_king_koil_services
     from .beds.svane.services import async_register_svane_services
     from .beds.symphony.services import register_services as register_symphony_sense_services
@@ -3894,6 +3939,7 @@ def _import_service_registrars() -> tuple[Callable[[HomeAssistant], None], ...]:
         async_register_majestichome_services,
         register_ai_bed_services,
         register_suta_services,
+        async_register_suta_intretech_services,
         register_suta_king_koil_services,
         async_register_leggett_okin_services,
         async_register_floyd_services,

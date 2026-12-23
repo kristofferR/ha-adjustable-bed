@@ -52,8 +52,8 @@ SUBCLASS_VECTORS: list[tuple[str, str, tuple[str, ...], dict[str, StateValue]]] 
             "sonic_active": True,
             "sonic_frequency": 30,
             "sonic_time_raw": 300,
-            "sonic_mode": 1,
-            "sonic_massage_type": 3,
+            "sonic_mode": 3,
+            "sonic_massage_type": 1,
         },
     ),
     (
@@ -66,8 +66,8 @@ SUBCLASS_VECTORS: list[tuple[str, str, tuple[str, ...], dict[str, StateValue]]] 
             "sonic_active": False,
             "sonic_frequency": 40,
             "sonic_time_raw": 4660,
-            "sonic_mode": 0,
-            "sonic_massage_type": 1,
+            "sonic_mode": 1,
+            "sonic_massage_type": 0,
         },
     ),
     (
@@ -80,8 +80,8 @@ SUBCLASS_VECTORS: list[tuple[str, str, tuple[str, ...], dict[str, StateValue]]] 
             "sonic_active": False,
             "sonic_frequency": 50,
             "sonic_time_raw": 100,
-            "sonic_mode": 1,
-            "sonic_massage_type": 0,
+            "sonic_mode": 0,
+            "sonic_massage_type": 1,
         },
     ),
     (
@@ -94,8 +94,8 @@ SUBCLASS_VECTORS: list[tuple[str, str, tuple[str, ...], dict[str, StateValue]]] 
             "sonic_active": False,
             "sonic_frequency": 0,
             "sonic_time_raw": 0,
-            "sonic_mode": 0,
-            "sonic_massage_type": 15,
+            "sonic_mode": 15,
+            "sonic_massage_type": 0,
         },
     ),
     ("S05", "a5 0b", ("cb25", "f23", "kneading"), {}),
@@ -190,7 +190,7 @@ ALARM_VECTORS: list[tuple[str, str, str, str, dict[str, StateValue]]] = [
     ),
     (
         "R04",
-        "a5 0c 00 7f 06 07 06 00 03 03 dd 17 3b 01 55 ff ff ff 63 ff ff fe fd ee 02",
+        "a5 0c 00 7f 06 07 06 00 03 03 17 3b dd 01 55 ff ff ff 63 ff ff fe fd ee 02",
         "f23",
         "legacy",
         {
@@ -306,7 +306,7 @@ EQ_VECTORS: list[tuple[str, str, dict[str, StateValue]]] = [
 SHORT_VECTORS: list[tuple[str, str, str]] = [
     ("R08", "a5 0c 00 00 7f 01 17 3b dd 01 00 55 09 06 1e", "cb25"),
     ("R09", "a5 0c 00 00 7f 01 17 3b dd 01 00 55 09 06 1e ee", "cb25"),
-    ("R10", "a5 0c 00 7f 06 07 06 00 03 03 dd 17 3b 01 55 ff ff ff 63 ff ff fe fd ee", "f23"),
+    ("R10", "a5 0c 00 7f 06 07 06 00 03 03 17 3b dd 01 55 ff ff ff 63 ff ff fe fd ee", "f23"),
     ("R11", "a5 0e 00 00 00 00 00 00 00 00 00 02 00 a5 21 43 65 f0 81 a7 c8", "f23"),
 ]
 
@@ -373,11 +373,11 @@ def test_manufacturer_exact_character_code_selector(raw: bytes, expected: str) -
 
 def test_accepted_clock_vector_keeps_local_components() -> None:
     local = datetime(2026, 9, 30, 13, 14, 15, tzinfo=timezone(timedelta(hours=9)))
-    assert clock_packet(local) == bytes.fromhex("5a 14 07 1a 09 1e 0d 0e 0f 03 a5")
+    assert clock_packet(local) == bytes.fromhex("5a 14 07 4a 09 1e 03 0d 0e 0f a5")
     monday = datetime(2026, 9, 28, 23, 59, 58)
     sunday = datetime(2026, 10, 4, 0, 0, 0)
-    assert clock_packet(monday)[9] == 1
-    assert clock_packet(sunday)[9] == 7
+    assert clock_packet(monday)[6] == 1
+    assert clock_packet(sunday)[6] == 7
 
 
 @pytest.mark.parametrize("profile", ("cb25", "f23", "kneading"))
@@ -500,7 +500,7 @@ def test_accepted_short_receive_vectors_hardened(vector_id: str, raw: str, profi
         ("cb25", "a5 0d 00 00 01 05 02 06 03 00 04 00 00 00 00 00 00 00", 18),
         ("f23", "a5 0b 00 00 01 2c 02 43 00 00 00 00 00 00 51 10 00 00 00 00", 20),
         ("cb25", "a5 0c 00 00 7f 01 17 3b dd 01 00 55 09 06 1e ee 00", 17),
-        ("f23", "a5 0c 00 7f 06 07 06 00 03 03 dd 17 3b 01 55 ff ff ff 63 ff ff fe fd ee 02", 25),
+        ("f23", "a5 0c 00 7f 06 07 06 00 03 03 17 3b dd 01 55 ff ff ff 63 ff ff fe fd ee 02", 25),
         ("kneading", "a5 0e 00 00 00 00 00 00 00 00 00 02 00 a5 21 43 65 f0 81 a7 c8 02", 22),
         ("kneading", "a5 0f 00 01 01 01 01 2c", 8),
     ],

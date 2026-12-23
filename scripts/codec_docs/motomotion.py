@@ -271,7 +271,6 @@ def moodbase_auxiliary() -> str:
         TIMER_MAX_MINUTES,
         VIBRATION_MAX,
         MoodBaseProfile,
-        lighting_frame,
     )
 
     p = MoodBaseProfile("HHC0000001DM0X")
@@ -281,11 +280,11 @@ def moodbase_auxiliary() -> str:
         ("Short release fallback", f"{p.fallback_count} extra frames {p.refresh_ms} ms apart", "Only after a completed release with fewer than five ticks and no release callback"),
     ]
     for index, (channel, command) in enumerate(zip(("Red", "Green", "Blue"), COLOR_COMMANDS, strict=True)):
-        rows.append((channel, _hex(lighting_frame(command, 120)), f"Maximum channel value at +{index * COLOR_INTERVAL_MS} ms nominally"))
+        rows.append((channel, _hex(codec.ascii_command(command, 120)), f"Maximum channel value at +{index * COLOR_INTERVAL_MS} ms nominally"))
     rows.extend((
-        ("Light timer on", _hex(lighting_frame(TIMER_COMMAND, TIMER_DEFAULT_MINUTES)), f"Set {TIMER_DEFAULT_MINUTES} minutes, after {SETTINGS_DELAY_MS} ms"),
-        ("Light timer off", _hex(lighting_frame(TIMER_COMMAND, 0)), f"Set zero, after {SETTINGS_DELAY_MS} ms"),
-        ("Light timer maximum", _hex(lighting_frame(TIMER_COMMAND, TIMER_MAX_MINUTES)), f"Minutes from 0 to {TIMER_MAX_MINUTES}"),
+        ("Light timer on", _hex(codec.ascii_command(TIMER_COMMAND, TIMER_DEFAULT_MINUTES)), f"Set {TIMER_DEFAULT_MINUTES} minutes, after {SETTINGS_DELAY_MS} ms"),
+        ("Light timer off", _hex(codec.ascii_command(TIMER_COMMAND, 0)), f"Set zero, after {SETTINGS_DELAY_MS} ms"),
+        ("Light timer maximum", _hex(codec.ascii_command(TIMER_COMMAND, TIMER_MAX_MINUTES)), f"Minutes from 0 to {TIMER_MAX_MINUTES}"),
         ("Alarm off", _hex(codec.decimal_fields("073000", "0017")), f"07:30 example, {SETTINGS_DELAY_MS} ms after query"),
         ("Alarm strength 1", _hex(codec.decimal_fields("073000", "0118")), f"07:30 example, {SETTINGS_DELAY_MS} ms after query"),
         ("Alarm strength 2", _hex(codec.decimal_fields("064500", "0219")), f"06:45 example, {SETTINGS_DELAY_MS} ms after query"),

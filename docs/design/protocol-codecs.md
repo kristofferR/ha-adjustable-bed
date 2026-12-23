@@ -90,11 +90,20 @@ The [mattress pump](../beds/ahb-mybed.md) needs `codec/ahb_mybed.py`. It writes
 `C>SETP>` lines, and CHEERS sends unterminated `AT` commands. Neither builds
 the [pump vectors](../../tests/ahb_mybed_vectors.py) or reads their reports.
 
+Every 라클라우드 파라오 모션케어 1.10 frame in `tests/lacloud_pharaoh_vectors.py`
+reproduces with the same E6 encoder, clock, alarm table and checksum. Its keys carry
+the trailing zero and its release does not, its clock counts months from one, and its
+position words are its own, so it is a
+[profile](../beds/keeson.md#lacloud-pharaoh) and not another name for a shipped app.
+
 Every SIMMONS+ 1.1.0 key, its clock, alarm table and status query reproduce with the
 Keeson codec in `tests/simmons_plus_vectors.py`. The JD Jingzao app sends the same
 keys, but on the Nordic UART service and with another status decoder. SIMMONS+ uses
 FFE5 and FFE0 and adds one constant, its snore message, so it is a
-[profile of its own](../beds/keeson.md#simmons).
+[profile of its own](../beds/keeson.md#simmons). SIMMONS HK 1.1.1 reproduces the same
+way in `tests/simmons_hk_vectors.py`. It uses the same names, services and status, so
+it is a variant of `simmons_plus` that changes only the timing: a 200 ms refresh, one
+release, one motor at a time and a write queue.
 
 [Neuma By Duroflex](../beds/neuma.md) uses `codec/neuma.py`. The Jiecang
 frame used by Duroflex Wave adds a header and checksum to every opcode.
@@ -184,6 +193,14 @@ CRC-32. Bryte's is a check of a whole transfer and Sleep Number's envelope has o
 fields and no fixed ending. The bed finds the end of a frame only by that ending, so the
 controller never leaves a frame half sent.
 
+The [Nowsleep family](../beds/nowsleep.md) of remotes needs no codec. Its Richmat
+bytes and frames reproduce through `codec/richmat.py`, its `E6 FE 16` frames through
+`codec/keeson.py`, its `08 02` frames through `codec/okin_nframe.py`, and its
+configuration request and save through `codec/okin_cb37.py`. Keys and presets use
+the CB37 fields behind the `2A` query header, so that codec gained two builders and
+the parser for the save reply. The app and the control box select the format, so
+one profile holds all of them.
+
 ## Codec families
 
 Each codec module's docstring describes its frame; each profile module's
@@ -253,23 +270,21 @@ route writes LinonPI frames, so its controller is not a profile over the codec.
 
 ## AI MATTRESS
 
-All 215 complete writes match the existing Stareep MI encoder. This profile
-uses the minimal unsigned representation and always includes both checksum
-bytes. Its notification stream uses the declared length and checksum to
-separate messages. SensAI retains its own continuation rule. The two apps
-share the thermostat and level controls, with separate model selection,
-startup, feedback and app actions.
+All 215 frozen writes match the existing Stareep MI encoder. Its notification
+stream uses the declared length and checksum to separate messages. SensAI retains
+its own continuation rule. The two apps share the thermostat and level controls,
+with separate model selection, startup, feedback and app actions.
 
 ## Stareep S3 mattress
 
 All 177 S3 commands of 希瑞智能床 1.0.2 match the Stareep MI encoder, so the mattress is
 profile data on it. The app's sender drops a leading zero byte of the ciphertext and
-writes a wrong checksum below `0100`. Every Stareep command goes through `frame()`, which
-keeps both. `app_frame()` copies the app's sender, and only SensAI and AI MATTRESS use it.
+writes a wrong checksum from `0001` to `00FF`. SensAI has the same faults and AI MATTRESS the first
+one. All three go through `frame()`, which keeps every cipher byte and both checksum bytes.
 
 ## BTvibro
 
-The ten [BTvibro massage apps](../beds/btvibro.md) are one app sold under ten names
+The fifteen [BTvibro massage apps](../beds/btvibro.md) are one app sold under fifteen names
 and send the same bytes. Their line, text plus CR LF, is `codec/suta.py`'s, so
 `codec/btvibro.py` builds on it and adds the letters, the digit widths and the digit
 orders, which SUTA's word commands lack. Ativitá's settings carry no `AT+`, padding or
@@ -475,6 +490,15 @@ binary protocol. The two controllers share concrete-session fencing and GATT
 plumbing, while keeping transports/security/state machines separate. See
 [AR Connect](../beds/linak.md#ar-connect).
 
+## MOBE Motion Bed
+
+The app is a profile on the SoundWave record encoders (`codec/okin_soundwave.py`),
+which build all its [frozen frames](../../tests/mobe_motionbed_vectors.py) as they are.
+Its controller is its own. Secret Motion Bed shares the session start, but it marks
+movements and presets as `2A` records, ends them with STOP alone, takes TV as a timed
+movement, saves nothing on the bed and mirrors commands to a second receiver by role.
+See [MOBE Motion Bed](../beds/okin-soundwave.md#mobe-motion-bed).
+
 ## GM Bed Control
 
 GM Bed Control 3.0.0 uses the Richmat bare-byte encoder through
@@ -559,6 +583,7 @@ Two payload shapes address the controller: `STANDARD` (`01`) and `BILATERAL`
 | `DREAMOTION` | Dreamotion 1.0.5 |
 | `DREAMHD` | Dream Motion HD 1.0.4 |
 | `DREAM_MOTION` | Dream Motion 2.4.3 (bed type `dream_motion`) |
+| `DREAM_COMFORT` | Dream Comfort 1.0.0 (bed type `dream_comfort`) |
 | `DREAM_RELAX`, `DREAM_RELAX_MIDDLE_RAIL` | Dream Relax 1.0.1 (bed type `dream_relax`) |
 
 Bed types, transports, layouts, hold and release timing, recall and save timing,
@@ -801,6 +826,23 @@ harness covers all 203 accepted final frames and 56 constructor literals.
 Names, timing and capability gates stay in profile/catalog data. The historical
 standalone SUTA inventory does not describe this expanded route.
 
+### SUTA (Intretech) (`com.intretech.app.suta` 1.0.3)
+
+SUTA 1.0.3 (3) uses two MAC-selected protocols on `0000ff00` / `0000fff1` /
+`0000fff2`: an `0xAF`/`0xBF` framed binary protocol with rolling `packageIndex`,
+ones'-complement checksum, six-digit PIN authentication, 20-byte position/light/massage
+reports, three-slot alarms, diagnostics, rename and PIN modification on `A4:0D:BC`
+MAC addresses, and a raw 5-byte `01 <bed> <key3>` legacy protocol on other MAC
+addresses. Neither `codec/suta.py` (ASCII `AT+` + CRLF) nor `codec/zinus_p2.py`
+(hardcoded bed byte `0x00`, different timer header `04`, missing 500i intensity
+codes and different legacy timer notification framing) reproduces its frozen
+literals byte for byte. `codec/suta_intretech.py` owns both encoders and all
+notification parsers, `profiles/suta_intretech.py` owns the five model layouts,
+scan rules, MAC selection and timing, and `beds/suta_intretech/` owns the
+handshake, latched hold pacing and family services. All frozen vectors are
+checked by `tests/test_suta_intretech_vectors.py`. See the
+[SUTA (Intretech) guide](../beds/suta-intretech.md).
+
 Okimiki 1.0.1 (10101) freezes the original 42
 and focused 29 literal rows in `tests/fixtures/okimiki/`. All 71 passed the
 production Richmat codec before selecting it. `profiles/okimiki.py` retains
@@ -995,13 +1037,13 @@ Kenko Patto Relax can report light settings even though only its built-in
 routines write them. The manual gate stays separate from the receiver flags
 that filter routine writes.
 
-Vida Mais, Haiflex, Damie, Trinomio, Plenosono, 7Connect and Sleep AZ ship the
-same protocol code. Their profiles add the body picture's point names, the
+Vida Mais, Haiflex, Damie, Trinomio, Plenosono, 7Connect, Baroni and Sleep AZ
+ship the same protocol code. Their profiles add the body picture's point names, the
 sections a build switches off and Sleep AZ's day codes. Ativitá Lite sends the
 same records from older code. It reproduces through the same encoders, so it is a
 profile too, with its own status reader: every `N` hides a row, nothing shows
 before its report, and `Z` ends the status. Home Assistant adds two safeguards to
-these eight profiles. It stops a running motor before another direction and sends
+these nine profiles. It stops a running motor before another direction and sends
 a stop first when the link was lost during a movement.
 
 ## AMINACH Basic and Platinum
@@ -1092,6 +1134,21 @@ retain every value tail byte; the light timer deliberately replaces the whole
 value. A malformed saved quad selector has codec proof only and no user control.
 See [Cosyworld Smart Control](../beds/octo.md#cosyworld-smart-control).
 
+
+## Richmat download-page apps
+
+[Richmat's eight download-page apps](../beds/richmat.md#richmat-download-page-apps)
+use the Richmat codec: it reproduces the frozen frames of all eight. They are
+builds of one program, and each later one has the pages of those before it. So
+`profiles/richmat_page_apps.py` lists what each build added and the few keys it
+draws differently, and the pages themselves come from the Innova Control and
+Milemont catalogs that already hold them. `profiles/richmat_drawn_names.py` names
+every key after its picture, because the remotes reuse codes. Another build is one
+more `APPS` row.
+
+[花花卡莎](../beds/richmat.md#fafacasa) takes MLILY Supreme's layout table with its own
+differences (`profiles/fafacasa.py`) and extends the RMBed controller, which has the
+same air mattress page.
 
 ## Early Richmat remote apps
 
@@ -1245,6 +1302,8 @@ owns the body, posture and comfort adjustments.
 and ordinary status query reproduce eleven Solaire writes. Second-memory
 verbs, automatic fill and the extended query complete all eighteen in
 `tests/saatva_solaire_vectors.py`. The two apps use the same line framing.
+Digital Sleep is the Solaire app under another name. Its eighteen writes, reply
+layouts, sizes and timing are the same, so it shares Solaire's profile and bed type.
 Each profile picks its own notification stream and GATT roles. Only Smart
 Zone Bed holds commands and sends a release. The Saatva adjustable base
 continues to use Richmat 6E.
@@ -1409,7 +1468,10 @@ mattress types, the sleeping arrangements, both pressure tables and the refill
 limits. Its status frame names the sides in the opposite order from Adapt, and the
 progress formula is the one Auto Pilot 2.0 already uses. BlueTec shares iBedFLEX's
 code base and sends identical frames, so it adds only names and two types to this
-profile. Its `WTC-X` names use Auto Pilot 2.0's sensor status.
+profile. Its `WTC-X` names use Auto Pilot 2.0's sensor status. Rezet and
+NGmatt come from the same code base and also send identical frames. Rezet writes other
+tubes and levels to `NGM-WF` and `RZT-TP` than BlueTec does, and NGmatt has no way to
+start the leak test, so each is its own app choice (`APPS` in the profile).
 
 ## AirWavy text codec
 

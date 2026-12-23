@@ -58,6 +58,8 @@ class ControllerButtonSpec:
     confirmation_key: str | None = field(default=None, kw_only=True)
     # An explicitly acknowledged action; an ordinary button press cannot grant it.
     confirmed_press_fn: MotorCommandCallable | None = field(default=None, kw_only=True)
+    # A pair's parent offers this confirmed action too. Others stay per side.
+    combine_confirmed: bool = field(default=False, kw_only=True)
     # Re-evaluate negotiated availability on connect and disconnect.
     requires_live_connection: bool = field(default=False, kw_only=True)
     # A maintenance action (e.g. a refresh for a bed that never pushes state):
@@ -67,6 +69,8 @@ class ControllerButtonSpec:
     config: bool = field(default=False, kw_only=True)
     # Only movement, presets, memory, massage and light are on by default.
     entity_registry_enabled_default: bool = field(default=True, kw_only=True)
+    # The code of the Richmat remote key the button stands for, whose picture can name it.
+    key_code: int | None = field(default=None, kw_only=True)
     # Fills a translated name template, e.g. ``{action}``, with an app label.
     translation_placeholders: Mapping[str, str] | None = field(default=None, kw_only=True)
     card: CardPlacement = field(default=_DEFAULT_BUTTON_CARD, kw_only=True)
@@ -369,6 +373,8 @@ class MotorControlSpec:
     combined_only: bool = field(default=False, kw_only=True)
     # Logical sides drive the same physical actuator on a single receiver.
     shared_across_sides: bool = field(default=False, kw_only=True)
+    # False for a motor the app does not draw on this model: new setups start without it.
+    entity_registry_enabled_default: bool = field(default=True, kw_only=True)
     # Timed move (up, duration in ms) when the motor owns timing and release.
     timed_move_fn: Callable[[BedController, bool, int], Coroutine[Any, Any, None]] | None = field(
         default=None, kw_only=True

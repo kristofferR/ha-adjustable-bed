@@ -380,7 +380,7 @@ async def _create_controller_for_bed_type(
         variant = variant or "bed 4mot 10 buttons"
     if bed_type == const.BED_TYPE_AVANTI_MOTION and variant in (None, VARIANT_AUTO):
         variant = "livwell"
-    if bed_type in (const.BED_TYPE_DREAM_MOTION, const.BED_TYPE_NEOMOTION, const.BED_TYPE_VITAPUR_RISEPRO) and variant in (None, VARIANT_AUTO):
+    if bed_type in (const.BED_TYPE_DREAM_COMFORT, const.BED_TYPE_DREAM_MOTION, const.BED_TYPE_NEOMOTION, const.BED_TYPE_VITAPUR_RISEPRO) and variant in (None, VARIANT_AUTO):
         variant = "standard_2"
     if bed_type == const.BED_TYPE_SMART_BED_LEA and variant in (None, VARIANT_AUTO):
         variant = "ecstasy"
@@ -425,6 +425,10 @@ async def _create_controller_for_bed_type(
         coordinator.entry.data[const.CONF_PRODUCT_TYPE] = "4"
     if bed_type == const.BED_TYPE_CHEERS_Z_SERIES:
         coordinator.entry.data[const.CONF_PRODUCT_TYPE] = "Z009-A"
+    if bed_type == const.BED_TYPE_NOWSLEEP:
+        coordinator.entry.data[const.CONF_PRODUCT_TYPE] = "richmat"
+    if bed_type == const.BED_TYPE_WHALE_SLEEP:
+        coordinator.entry.data[const.CONF_PRODUCT_TYPE] = "other"
     if bed_type == const.BED_TYPE_SS_SLEEP:
         coordinator.entry.data[const.CONF_PRODUCT_TYPE] = "SS200-202"
     if bed_type == const.BED_TYPE_INNOVA_SLEEP:

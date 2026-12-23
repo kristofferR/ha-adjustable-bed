@@ -7,7 +7,6 @@ No advertised name or service selects a layout. Hardware UNVERIFIED.
 from dataclasses import dataclass
 from typing import Final
 
-from ..codec.richmat import record
 from .richmat import RichmatProfile
 from .richmat_app import Action, Product
 from .richmat_catalog import Catalog
@@ -168,7 +167,6 @@ def catalog(key: str) -> Catalog:
             )
         },
         {},
-        record=record,
         reply_gated_menus=True,
         startup=(("deviceFunctionItemExitLimit", 0), ("deviceFunctionItemCheckClock", 1)),
     )

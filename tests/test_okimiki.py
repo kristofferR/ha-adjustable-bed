@@ -172,11 +172,11 @@ async def test_startup_exact_order_query_headers_and_gatt_properties(
         codec.function(1, action="deviceFunctionItemCheckLight", single=legacy),
     ]
     assert len(packets) == 5
-    assert packets[1][1:6] == bytes((12, 32, 8, 2, 1))
+    assert packets[1][1:6] == bytes((32, 12, 8, 2, 1))
     assert all(
         call.kwargs["response"] for call in coordinator.client.write_gatt_char.await_args_list
     )
-    assert all(packet != codec.record(6, 3, 0, (0,)) for packet in packets)
+    assert all(packet != codec.record_20_len(6, 3, 0, (0,)) for packet in packets)
 
 
 async def test_mixed_services_first_handles_but_last_service_selects_framing(
@@ -363,7 +363,7 @@ async def test_alarm_records_modes_reserved_byte_and_enable(obj, hass):
     assert Request("enable", alarm_id=1, enabled=False).plan(obj).frames(obj) == (
         replace(row, mask=136).frame(),
     )
-    assert Request("delete", alarm_id=1).plan(obj).frames(obj) == (codec.record(5, 2, 1, (1,)),)
+    assert Request("delete", alarm_id=1).plan(obj).frames(obj) == (codec.record_20_len(5, 2, 1, (1,)),)
     changed = replace(row, reserved=7, minute=31)
     obj._event("alarm_update", changed)
     assert obj._alarms == [changed]
@@ -372,16 +372,30 @@ async def test_alarm_records_modes_reserved_byte_and_enable(obj, hass):
     when = datetime(2026, 11, 17, 7, 30, tzinfo=ZoneInfo("Europe/Oslo"))
     assert (
         p.Alarm(-1, 0, 7, 30, 89, p.repeat_mask((0, 4), True)).frame().hex()
-        == "6e0d20050101ff00071e5989a8"
+        == "6e200d050101ff00071e5989a8"
     )
     for mode in ("lounge", "zero_gravity", "memory_1", "memory_2"):
         assert Request("repeat", alarm_id=1, mode=mode, when=when).frames(obj)[0][-3] == CONTROLS[mode].opcode
 
 
-def test_countdown_subminute_rollover_zone_and_restore_no_hardware_assumption(obj):
-    now = datetime(2026, 11, 17, 7, 30, 40, tzinfo=ZoneInfo("Europe/Oslo"))
-    assert p.countdown_minutes(now, now + timedelta(seconds=10)) == 1440
-    assert p.countdown_minutes(now, now + timedelta(seconds=61)) == 1
+def test_single_alarm_counts_to_the_time_that_was_asked_for(obj, monkeypatch):
+    oslo = ZoneInfo("Europe/Oslo")
+
+    def minutes(now, when):
+        monkeypatch.setattr("homeassistant.util.dt.now", lambda: now)
+        low, high = Request("single", when=when).frames(obj)
+        assert high[3] == CONTROLS["lounge"].opcode
+        return low[2] + high[2] * 256
+
+    late = datetime(2026, 11, 17, 23, 59, 30, tzinfo=oslo)
+    assert minutes(late, late.replace(hour=0, minute=0, second=0)) == 1
+    assert minutes(late, late.replace(second=0)) == 1440
+    # The night the clocks go back, 07:00 is an hour further away.
+    evening = datetime(2026, 10, 24, 22, tzinfo=oslo)
+    assert minutes(evening, evening.replace(hour=7)) == 10 * 60
+
+
+def test_light_seconds_and_restore_make_no_hardware_assumption(obj):
     assert p.light_seconds(0).hex() == "6e0bffff77"
     obj.restore_persisted_app_state({"rgb": [1, 2, 3], "seconds": 300, "scheduled": "untrusted"})
     assert dict(obj.persisted_app_state) == {"rgb": [1, 2, 3], "seconds": 300}
@@ -508,7 +522,7 @@ async def test_failed_fifo_head_drops_without_retry_then_drains_next_item(
 
 def test_clock_first_digits():
     now = datetime.fromtimestamp(0x123456789, UTC)
-    assert p.sync_time(now, now)[0] == codec.record(8, 2, 1, (0x12, 0x34, 0x56, 0x78, 0))
+    assert p.sync_time(now, now)[0] == codec.record_20_len(8, 2, 1, (0x12, 0x34, 0x56, 0x78, 0))
 
 
 @pytest.mark.parametrize("code", PRODUCTS)

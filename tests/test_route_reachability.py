@@ -346,6 +346,27 @@ def mok_planet_cases() -> Iterator[Case]:
     yield Case("mok_planet", "mok_planet", scenario("mok_planet"), rows)
 
 
+def mobe_motionbed_cases() -> Iterator[Case]:
+    """The app's one layout. Three saves need the preset before them to be over."""
+    from tests import mobe_motionbed_vectors as v
+
+    def saves(controller: Any) -> Iterator[Operation]:
+        async def save(name: str) -> None:
+            await controller.stop_all()
+            await controller.save(name)
+
+        for name in v.SAVES:
+            yield f"save:{name}", functools.partial(save, name)
+
+    rows = {"start": v.INIT, "release": v.RELEASE, "stop": v.STOP, **v.MOVES}
+    rows |= {f"preset {name}": frame for name, frame in v.PRESETS.items()}
+    rows |= {f"save {name}": frame for name, frame in v.SAVES.items()}
+    yield Case(
+        "mobe_motionbed", "mobe_motionbed", scenario("mobe_motionbed"),
+        {name: bytes.fromhex(frame) for name, frame in rows.items()}, family_actions=saves,
+    )
+
+
 def ictrl_x1_cases() -> Iterator[Case]:
     """The entry reply picks the controls. Stored local slots supply the recall targets."""
     from dataclasses import replace
@@ -459,6 +480,38 @@ def dream_motion_cases() -> Iterator[Case]:
         )
 
 
+def dream_comfort_cases() -> Iterator[Case]:
+    """Dream Comfort 1.0.0: the controls each of its seven layouts shows, as report vector ids."""
+    from tests.jiecang_vectors import DREAM_COMFORT
+
+    parts = {
+        "standard_2": ("back", "leg"),
+        "standard_3_neck": ("neck", "back", "leg"),
+        "standard_3_lumbar": ("back", "lumbar", "leg"),
+        "standard_3_hi_low": ("back", "leg", "neck"),
+        "standard_3_split_upper": ("back", "right_back", "both_backs", "leg"),
+        "standard_4_legacy": ("neck", "back", "lumbar", "leg"),
+        "standard_4_bilateral": tuple(
+            f"v7_{side}_{part}" for side in ("left", "right", "both") for part in ("head", "foot")
+        ),
+    }
+    for layout, moves in parts.items():
+        divided = layout == "standard_4_bilateral"
+        prefix = "v7_" if divided else ""
+        zones = ("left", "right") if divided else ("first", "right" if layout == "standard_3_split_upper" else "leg")
+        labels = [
+            *(f"{part}_{direction}" for part in moves for direction in ("up", "down")),
+            *(prefix + key for key in ("zg", "flat", "anti_snore", "massage_mode", "massage_stop")),
+            *(f"{prefix}massage_{zone}_{level}" for zone in zones for level in (0, 2, 3, 4)),
+            "yoga", "memory1_go", "memory1_save", "memory2_go", "memory2_save", "light_toggle",
+            "release_short", "release_long",
+        ]
+        sid = "dream_comfort" if layout == "standard_4_legacy" else f"dream_comfort:{layout}"
+        yield Case(
+            "dream_comfort", layout, scenario(sid), {label: bytes.fromhex(DREAM_COMFORT[label]) for label in labels},
+        )
+
+
 def dream_relax_cases() -> Iterator[Case]:
     """Dream Relax 1.0.1: every live frame the app shows for each of its three beds."""
     from tests.jiecang_vectors import DREAM_RELAX
@@ -518,6 +571,24 @@ def rmbed_cases() -> Iterator[Case]:
                 {f"{code:02x}": command(code, mode) for code in bytes.fromhex(codes)},
                 before=tuple(bytes.fromhex(frame) for frame in replies[version]),
             )
+
+
+def fafacasa_cases() -> Iterator[Case]:
+    """The keys the report lists for every different layout of 花花卡莎."""
+    from custom_components.adjustable_bed.codec.richmat import command
+    from tests.fafacasa_vectors import LAYOUTS
+
+    seen = set()
+    for layout, (keys, _alarms) in LAYOUTS.items():
+        codes = frozenset(key[:2] for key in keys.split())
+        if codes in seen:
+            continue
+        seen.add(codes)
+        yield Case(
+            "fafacasa", layout,
+            scenario("fafacasa", id="fafacasa:routes", protocol_variant=f"model_{layout}"),
+            {code: command(int(code, 16)) for code in codes},
+        )
 
 
 def bedtech_cases() -> Iterator[Case]:
@@ -882,6 +953,67 @@ def richmat_early_cases() -> Iterator[Case]:
                     for name, code in commands.items() if code is not None
                 },
             )
+
+
+def richmat_page_app_cases() -> Iterator[Case]:
+    """Each different page of the eight download-page remotes, and its older codes alone."""
+    from custom_components.adjustable_bed.codec import richmat as codec
+    from custom_components.adjustable_bed.profiles.richmat_page_apps import APPS
+
+    frozen = json.loads(gzip.decompress((FIXTURES / "richmat_page_apps/keys.json.gz").read_bytes()))
+    light = bytes.fromhex("6e0e00037f")
+    seen = set()
+    for app in reversed(list(APPS)):
+        for layout in APPS[app].layouts:
+            # GVRM's keys follow its Head and Foot choice, and three locks are hidden or need a
+            # press the app never makes: test_richmat_page_apps presses those remotes.
+            keys = [key for key in frozen[app][layout]["keys"] if key[1] not in ("84", "D9")]
+            for sid, raw in (("", False), (":nordic", True)):
+                codes = {(key[2] or key[1]) if raw else key[1] for key in keys} | {
+                    key[3] for key in keys if key[0] == "long" and key[3] != "84"
+                }
+                rows = frozenset(codes - {""})
+                if layout in ("GVRM", "E3RM") or raw and not any(key[2] for key in keys) or (raw, rows) in seen:
+                    continue
+                seen.add((raw, rows))
+                yield Case(
+                    "richmat_page_apps", f"{app}:{layout}{sid}",
+                    scenario(
+                        "richmat_classic_apps:" + ("ilift:A3RM:nordic" if raw else "ilift:W0RM"),
+                        protocol_variant=app,
+                        entry_data={"product_type": layout, "ble_device_name": layout + "0001"},
+                    ),
+                    {code: codec.encode("nordic", int(code, 16)) if raw else codec.command(int(code, 16))
+                     for code in rows},
+                    before=(light,),
+                )
+
+
+def idealbed_1_cases() -> Iterator[Case]:
+    """The five models RM Bed Control 1.0 offers, on the shipped Idealbed app's pages."""
+    from custom_components.adjustable_bed.codec import richmat as codec
+
+    motors, presets = "24 25 26 27", "2B 2C 2E 2F 31 45 66"
+    more = "3C 46 48 4C 4E 58 5E 5F 61 63 64 69"
+    for model, codes in {
+        "3i": f"{motors} {presets}",
+        "4i": f"{motors} {presets} {more} 29 2A 2D 30",
+        "5i": f"{motors} {presets} {more} 29 2D 30",
+        "6i": f"{motors} {presets} {more} 3F 40",
+        "7i": f"{motors} {presets} {more} 3F 40 41 42",
+    }.items():
+        yield Case(
+            "idealbed_1", model,
+            scenario("richmat_idealbed:model_3i", protocol_variant=f"model_{model}", receiver_options={}),
+            {
+                **{code: codec.command(int(code, 16)) for code in (*codes.split(), "6E")},
+                # What it asks once connected.
+                **{x: bytes.fromhex(x) for x in (
+                    "6e02010071", "6e08010178", "6e0a000179", "6e1a000088", "5e1a000179",
+                    "6e2100008f", "6e22000090",
+                )},
+            },
+        )
 
 
 def richmat_remote_app_cases() -> Iterator[Case]:
@@ -1410,11 +1542,11 @@ def _ai_mattress_actions(controller: Any) -> Iterator[Operation]:
 def sensai_cases() -> Iterator[Case]:
     """Exercise each catalog row, including both pressure formats and all visible sides."""
     from scripts.wire_beds.sensai import MODELS, SLOTS, _mi_report
-    from tests.sensai_vectors import VECTORS
+    from tests.sensai_vectors import VECTORS, WHOLE
 
     literals: dict[int, list[bytes]] = {}
     for command, _, wire in VECTORS:
-        literals.setdefault(command, []).append(bytes.fromhex(wire))
+        literals.setdefault(command, []).append(bytes.fromhex(WHOLE.get(wire, wire)))
     for model, flags in MODELS.items():
         name = {"other": "H-other", "MM": "MM_012"}.get(model, model + "-123")
         single = "a" in flags
@@ -1577,6 +1709,19 @@ def cheers_z_series_cases() -> Iterator[Case]:
         )
 
 
+def nowsleep_cases() -> Iterator[Case]:
+    """Each control box, in every frame format its app picks from the bed's services."""
+    from custom_components.adjustable_bed.profiles.nowsleep import APPS
+    from scripts import wire_inputs
+
+    for sid in wire_inputs.load_inputs("nowsleep").families["nowsleep"]:
+        case = scenario(sid)
+        bed_type, choice = case.bed_type, case.entry_data["product_type"]
+        services = wire_inputs.layouts()[case.layout_id]["services"]
+        route = next(r for r in APPS[bed_type][choice].routes if r.service in services)
+        yield Case(bed_type, f"{choice} on {route.key}", case, dict(route.frames))
+
+
 def ss_sleep_cases() -> Iterator[Case]:
     """Each SS-Sleep model, with its own motors, positions, presets, massage and light."""
     from custom_components.adjustable_bed.codec.motomotion import binary_command
@@ -1678,8 +1823,20 @@ def pmt_cases() -> Iterator[Case]:
         )
 
 
+def lacloud_pharaoh_cases() -> Iterator[Case]:
+    """The alarm itself is covered through ``set_alarm`` in tests/test_lacloud_pharaoh.py."""
+    from tests.lacloud_pharaoh_vectors import ALARM_READ, KEYS, STOP
+
+    frames = {**KEYS, "stop": STOP, "alarm_read": ALARM_READ}
+    yield Case(
+        "lacloud_pharaoh", "one_remote", scenario("lacloud_pharaoh"),
+        {key: bytes.fromhex(frame) for key, frame in frames.items()},
+    )
+
+
 def simmons_plus_cases() -> Iterator[Case]:
-    """Each SIMMONS+ remote sends its own keys, and the full one also asks for status."""
+    """Each SIMMONS+ remote and SIMMONS HK send their own keys; KSBT05C also reports status."""
+    from tests import simmons_hk_vectors as hk
     from tests.simmons_plus_vectors import KEYS, POLL, SNORE_RESPONSE
 
     basic = {"head_up", "head_down", "foot_up", "foot_down", "flat", "zero_g", "release"}
@@ -1693,6 +1850,12 @@ def simmons_plus_cases() -> Iterator[Case]:
         {**frames, "status": bytes.fromhex(POLL)},
     )
     yield Case("simmons_plus", "full-ksbt01c", scenario("simmons_plus:full:ksbt01c"), frames)
+    frames = {key: bytes.fromhex(frame) for key, frame in hk.KEYS.items()}
+    yield Case(
+        "simmons_plus", "simmons-hk", scenario("simmons_plus:simmons_hk"),
+        {**frames, "status": bytes.fromhex(hk.POLL)},
+    )
+    yield Case("simmons_plus", "simmons-hk-ksbt01c", scenario("simmons_plus:simmons_hk:ksbt01c"), frames)
 
 
 def cnzxa_cases() -> Iterator[Case]:
@@ -2706,15 +2869,17 @@ def ibedflex_cases() -> Iterator[Case]:
         rows = {
             f"{side} {level}": bytes.fromhex(mode[:4] + frame[4:])
             for side in (() if short else sides)
-            for level, frame in enumerate(v.MATRIX[model, side])
+            for level, frame in enumerate(v.levels(setup.protocol_variant, model, side))
         }
         rows |= {f"end {side}": bytes.fromhex(v.SESSIONS[side]) for side in sessions}
         rows |= {
             "arrangement": bytes.fromhex(v.SHORT[layout] if short else mode),
-            "leak test": bytes.fromhex(v.LEAK_SINGLE if layout == "single" else v.LEAK_TWO_SIDES),
             "set code": bytes.fromhex(v.SET_1234),
             "reset code": bytes.fromhex(v.RESET),
         }
+        # NGmatt has no way to start it.
+        if setup.protocol_variant != "ngmatt":
+            rows["leak test"] = bytes.fromhex(v.LEAK_SINGLE if layout == "single" else v.LEAK_TWO_SIDES)
         yield Case("ibedflex", sid, setup, rows, family_actions=_ibedflex_actions)
 
 
@@ -2775,6 +2940,7 @@ FAMILIES: tuple[Callable[[], Iterator[Case]], ...] = (
     sensai_cases,
     auping_cases,
     leisi_cases,
+    mobe_motionbed_cases,
     mok_planet_cases,
     ictrl_x1_cases,
     stawett_cases,
@@ -2791,6 +2957,7 @@ FAMILIES: tuple[Callable[[], Iterator[Case]], ...] = (
     bedtech_cases,
     doctor_sleep_cases,
     rmbed_cases,
+    fafacasa_cases,
     homelink_cases,
     keeson_layout_app_cases,
     gmcontrol_cases,
@@ -2799,11 +2966,13 @@ FAMILIES: tuple[Callable[[], Iterator[Case]], ...] = (
     diamond_mattress_cases,
     gmmotors_302_cases,
     cheers_z_series_cases,
+    nowsleep_cases,
     ss_sleep_cases,
     innova_sleep_cases,
     hollywood_dreams_cases,
     pmt_cases,
     simmons_plus_cases,
+    lacloud_pharaoh_cases,
     cnzxa_cases,
     relax_remote_cases,
     smart_air_bed_cases,
@@ -2822,10 +2991,13 @@ FAMILIES: tuple[Callable[[], Iterator[Case]], ...] = (
     avanti_cases,
     vitapur_cases,
     dream_motion_cases,
+    dream_comfort_cases,
     smart_bed_lea_cases,
     dream_relax_cases,
     avocado_2_cases,
     avocado_plus_cases,
+    richmat_page_app_cases,
+    idealbed_1_cases,
     richmat_remote_app_cases,
     richmat_brand_app_cases,
     dock_86_cases,
@@ -3011,3 +3183,226 @@ def test_sofasis_routes(sid: str) -> None:
         for unit in motors(setup.receiver_options["units"]) for act in ("FWD", "REV", "STOP")
     }
     assert reached == expected
+
+
+@pytest.mark.parametrize(
+    ("sid", "expected_keys"),
+    [
+        (
+            "suta_intretech",
+            {
+                0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08,
+                0x09, 0x0A, 0x0B, 0x0C, 0x0D, 0x0E, 0x0F, 0x10, 0x11, 0x12, 0x13, 0x15,
+            },
+        ),
+        (
+            "suta_intretech:500i",
+            {
+                0x03, 0x04, 0x07, 0x08,
+                0x0C, 0x0D, 0x12, 0x14, 0x15, 0x1A, 0x20, 0x21, 0x22, 0x23, 0x24,
+            },
+        ),
+        (
+            "suta_intretech:legacy_900i",
+            {
+                0x000001, 0x000002, 0x000004, 0x000008, 0x000010, 0x000020, 0x000040, 0x000080,
+                0x000100, 0x000200, 0x000400, 0x000800, 0x001000, 0x002000, 0x004000,
+                0x008000, 0x010000, 0x020000, 0x040000, 0x200000, 0x000000,
+            },
+        ),
+        (
+            "suta_intretech:legacy_500i",
+            {
+                0x000004, 0x000008, 0x000040, 0x000080,
+                0x000100, 0x000200, 0x000400, 0x000800, 0x001000, 0x002000,
+                0x008000, 0x020000, 0x100000, 0x200000, 0x400000, 0x000000,
+            },
+        ),
+    ],
+)
+def test_suta_intretech_routes(sid: str, expected_keys: set[int]) -> None:
+    """Every key in a SUTA (Intretech) model layout reaches the wire in its full snapshot."""
+    from scripts import wire_contract, wire_store
+
+    snapshot = wire_store.load(family="suta_intretech")
+    trace = wire_contract.timeline(snapshot["scenarios"][sid], snapshot["chars"], 0)
+    payloads = [op.payload for op in trace.operations if op.kind != "notify"]
+    if ":legacy_" in sid:
+        reached = {(p[2] << 16) | (p[3] << 8) | p[4] for p in payloads if len(p) == 5 and p[0] == 0x01}
+    else:
+        reached = {p[4] for p in payloads if len(p) >= 8 and p[0] == 0xAF and p[3] == 0x22 and p[5] == 0x02}
+    assert not expected_keys - reached, f"{sid} missing keys: {sorted(hex(k) for k in expected_keys - reached)}"
+
+
+@pytest.mark.parametrize(
+    ("model", "intretech", "expected_motors", "expected_keys"),
+    [
+        (
+            "suta_200i",
+            True,
+            ("back", "legs"),
+            {0x03, 0x04, 0x07, 0x08, 0x0C, 0x0D, 0x15},
+        ),
+        (
+            "suta_800l",
+            True,
+            ("back", "lumbar", "legs"),
+            {
+                0x03, 0x04, 0x05, 0x06, 0x07, 0x08,
+                0x09, 0x0A, 0x0B, 0x0C, 0x0D, 0x0E, 0x0F, 0x10, 0x11, 0x12, 0x13, 0x15,
+            },
+        ),
+        (
+            "suta_800h",
+            True,
+            ("head", "back", "legs"),
+            {
+                0x01, 0x02, 0x03, 0x04, 0x07, 0x08,
+                0x09, 0x0A, 0x0B, 0x0C, 0x0D, 0x0E, 0x0F, 0x10, 0x11, 0x12, 0x13, 0x15,
+            },
+        ),
+        (
+            "suta_200i",
+            False,
+            ("back", "legs"),
+            {0x000004, 0x000008, 0x000040, 0x000080, 0x000800, 0x001000, 0x200000, 0x000000},
+        ),
+        (
+            "suta_800l",
+            False,
+            ("head", "back", "lumbar", "legs"),
+            {
+                0x000001, 0x000002, 0x000004, 0x000008, 0x000010, 0x000020, 0x000040, 0x000080,
+                0x000100, 0x000200, 0x000400, 0x000800, 0x001000, 0x002000, 0x004000,
+                0x008000, 0x010000, 0x020000, 0x040000, 0x200000, 0x000000,
+            },
+        ),
+        (
+            "suta_800h",
+            False,
+            ("head", "back", "lumbar", "legs"),
+            {
+                0x000001, 0x000002, 0x000004, 0x000008, 0x000010, 0x000020, 0x000040, 0x000080,
+                0x000100, 0x000200, 0x000400, 0x000800, 0x001000, 0x002000, 0x004000,
+                0x008000, 0x010000, 0x020000, 0x040000, 0x200000, 0x000000,
+            },
+        ),
+    ],
+)
+def test_suta_intretech_remaining_layouts_reachability(
+    model: str,
+    intretech: bool,
+    expected_motors: tuple[str, ...],
+    expected_keys: set[int],
+) -> None:
+    """Verify 200i, 800l and 800h expose only their layout controls and reach every layout key."""
+    from types import SimpleNamespace
+    from unittest.mock import MagicMock
+
+    from bleak.backends.characteristic import BleakGATTCharacteristic
+
+    from custom_components.adjustable_bed.beds.suta_intretech.controller import (
+        SutaIntretechController,
+    )
+    from custom_components.adjustable_bed.codec import suta_intretech as wire
+    from custom_components.adjustable_bed.profiles import suta_intretech as app
+
+    async def exercise() -> tuple[SutaIntretechController, set[int]]:
+        address = "A4:0D:BC:22:33:44" if intretech else "AA:BB:CC:22:33:44"
+        layout = app.resolve_layout(model, None, intretech=intretech)
+
+        writer = MagicMock(spec=BleakGATTCharacteristic)
+        writer.uuid = wire.WRITE_CHAR_UUID
+        writer.handle = 12
+        writer.properties = ["write", "write-without-response"]
+        notifier = MagicMock(spec=BleakGATTCharacteristic)
+        notifier.uuid = wire.NOTIFY_CHAR_UUID
+        notifier.handle = 14
+        notifier.properties = ["notify"]
+        service = MagicMock()
+        service.uuid = wire.SERVICE_UUID
+        service.characteristics = [writer, notifier]
+        service.get_characteristic.side_effect = lambda u: (
+            writer if u.lower() == wire.WRITE_CHAR_UUID else notifier if u.lower() == wire.NOTIFY_CHAR_UUID else None
+        )
+
+        sent: list[bytes] = []
+
+        class _Client:
+            is_connected = True
+            services = [service]
+
+            async def start_notify(self, _char, _cb) -> None:
+                pass
+
+            async def write_gatt_char(self, _char, data: bytes, response: bool = False) -> None:
+                del response
+                sent.append(bytes(data))
+
+        coordinator = MagicMock()
+        coordinator.hass = SimpleNamespace(data={})
+        coordinator.address = address
+        coordinator.client = _Client()
+        coordinator.connection_generation = 1
+        coordinator.cancel_command = asyncio.Event()
+        coordinator.disable_angle_sensing = not intretech
+        coordinator.motor_pulse_count = 1
+        coordinator.motor_pulse_delay_ms = 120
+        coordinator.entry = MagicMock()
+        coordinator.entry.data = {}
+        coordinator.controller_state = {}
+
+        ctrl = SutaIntretechController(
+            coordinator,
+            layout=layout,
+            intretech=intretech,
+            capability_snapshot={"bed_count": 2, "fw_minor": 22} if intretech else None,
+        )
+        await ctrl.start_notify()
+        assert ctrl._link is not None
+        ctrl._link.ready = True
+
+        # Exercise every exposed control on this layout (zero-sleep hold to stay fast).
+        original_pace = app.MIN_INTER_FRAME_MS
+        app.MIN_INTER_FRAME_MS = 0
+        try:
+            for control in ctrl.held_control_options:
+                await ctrl.hold_control(control, 1)
+            await ctrl.preset_flat()
+            await ctrl.preset_zero_g()
+            await ctrl.program_zero_g_confirmed()
+            for slot in range(1, ctrl.memory_slot_count + 1):
+                await ctrl.preset_memory(slot)
+                await ctrl.program_memory_confirmed(slot)
+            if ctrl.supports_massage:
+                await ctrl.massage_head_toggle()
+                await ctrl.massage_foot_toggle()
+                if ctrl.supports_massage_mode_step_control:
+                    await ctrl.massage_mode_step()
+                await ctrl.massage_timer_step()
+            if ctrl.supports_light_toggle_control:
+                await ctrl.lights_toggle()
+        finally:
+            app.MIN_INTER_FRAME_MS = original_pace
+
+        if intretech:
+            keys = {p[4] for p in sent if len(p) >= 8 and p[0] == 0xAF and p[3] == 0x22 and p[5] == 0x02}
+        else:
+            keys = {(p[2] << 16) | (p[3] << 8) | p[4] for p in sent if len(p) == 5 and p[0] == 0x01}
+        return ctrl, keys
+
+    ctrl, reached = asyncio.run(exercise())
+    assert tuple(spec.key for spec in ctrl.motor_control_specs) == expected_motors
+    assert ctrl.has_lumbar_support is ("lumbar" in expected_motors)
+    assert [spec.position_key for spec in ctrl.position_number_specs] == (
+        ([axis for axis in ("head", "back", "legs") if axis in expected_motors]) if intretech else []
+    )
+    assert ctrl.memory_slot_count == (0 if model == "suta_200i" else 2)
+    assert ctrl.supports_massage is (model != "suta_200i")
+    assert ctrl.supports_light_toggle_control is (model != "suta_200i")
+    assert ctrl.supports_automatic_light is (intretech and model in ("suta_800l", "suta_800h"))
+    assert reached == expected_keys, (
+        f"{model} (intretech={intretech}) keys mismatch: "
+        f"missing={sorted(hex(k) for k in expected_keys - reached)}, "
+        f"extra={sorted(hex(k) for k in reached - expected_keys)}"
+    )

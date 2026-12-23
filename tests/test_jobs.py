@@ -151,7 +151,7 @@ async def test_parser_alarm_and_status_in_same_packet_signed_values_and_save_fee
 async def test_dual_alarm_programming_queries_and_retained_hidden_types(mode, automatic):
     controller = jobs(mode)
     assert controller.validate_alarm_action("wake", "automatic") == automatic
-    assert repeat_mask(datetime(2026, 11, 27, 22, 30), ()) == 32  # No invented tomorrow rollover.
+    assert repeat_mask(datetime(2026, 11, 27, 22, 30), ()) == 32
     assert repeat_mask(datetime(2026, 11, 27), (0, 1, 2, 3, 4, 5, 6)) == 255
     controller._alarm_types["sleep"] = 1
     assert controller.validate_alarm_action("sleep", "keep") == 1

@@ -274,15 +274,21 @@ class HastensController(ProfileExecution[OkinNFrameProfile], BedController):
         link = self._live()
         cancel = cancel_event if cancel_event is not None else self._coordinator.cancel_command
         limit = self.leased_hold_ms(duration_ms) / 1000
+        unanswered = False
         async with self.releasing(lambda: self._release(link)):
             timer = asyncio.timeout(limit)
             try:
                 async with timer:
                     while not cancel.is_set():
-                        await self._write_mask(link, mask, cancel)
+                        try:
+                            await self._write_mask(link, mask, cancel)
+                        except TimeoutError:
+                            # The write settles after the hold's own end, so both can apply.
+                            unanswered = True
+                            raise
                         await asyncio.sleep(self.stream_tick_s)
             except TimeoutError:
-                if not timer.expired():
+                if unanswered or not timer.expired():
                     raise
 
     async def _write_mask(

@@ -80,7 +80,7 @@ def test_product_actions_match_frozen_catalogs(snapshot: wire_store.Snapshot) ->
         key = _catalog_command(product, action, save)
         assert cases[f"dreamsense:{product}"]["commands"][key]["writes"][0][3] == framed
         if product == "blue":
-            assert cases["dreamsense:gatt:1"]["commands"][key]["writes"][0][3] == raw
+            assert cases["dreamsense"]["commands"][key]["writes"][0][3] == raw
 
     with gzip.open(_FIXTURES / "flexx_motion/full.json.gz") as stream:
         bindings = json.load(stream)["bindings"]
@@ -108,7 +108,7 @@ def test_renewal_and_both_endings_on_every_motor_route(
         app = info["bed_type"]
         setup = info["setup"]
         _, (tx, rx) = setup["gatt"]["services"][0]
-        framed = (tx == _TX) == (app == "dreamsense")
+        framed = tx != _TX
         right = "select:dreamsense_selected_side=right" in case["commands"]
         control = "FootBoxUp" if setup["protocol_variant"] == "BYRN" else "HeadUp"
         up, stop = ("6e01012494", "6e01016ede") if right else ("6e01002493", "6e01006edd")
@@ -200,7 +200,10 @@ def test_clock_calendar_and_local_countdowns(snapshot: wire_store.Snapshot, inst
         assert request["reference_time"] == "local_start" and request["enabled"]
         writes = _writes(trace, "alarm:enable")
         if writes[0].startswith("6e20"):
-            assert writes[0] in {"6e200d050101010145071e000e", "6e200d0501010100071e45f906"}
+            # Dream Sense reads the list before its first add on a connection.
+            assert [frame for frame in writes if frame != _LIST] in (
+                ["6e200d0501010100071e45010e"], ["6e200d0501010100071e45f906"],
+            )
             continue
         local = start + timedelta(milliseconds=row["at_ms"])
         minutes = ((request["hour"] - local.hour) * 60 + request["minute"] - local.minute) % 1440
@@ -237,8 +240,8 @@ def test_probes_gates_and_model_specific_frames(snapshot: wire_store.Snapshot) -
     assert _writes(orange, "switch:dreamsense_split=off") == ["6e20090b02010002a7"]
     assert [row[4] for row in orange.device if row[4].startswith("6e20090b")] == [
         "6e20090b02020002a8",
-        "6e20090b03020000a7",
-        "6e20090b03020002a9",
+        "6e20090b02030000a7",
+        "6e20090b02030002a9",
     ]
     assert [
         v for _, seen, _, key, v in orange.published if key == "dreamsense_split" and 3 <= seen <= 5
@@ -285,9 +288,9 @@ def test_live_repeat_allocation_and_record_readback(
 ) -> None:
     dream = _timeline(snapshot, "dreamsense:ABF07", instant)
     assert _writes(dream, "button:dreamsense_refresh_alarms") == [_LIST]
-    assert _writes(dream, "alarm:enable") == ["6e200d050101010145071e000e", _LIST]
-    assert _writes(dream, "alarm:next_slot") == ["6e200d05010102f92e162d000e", _LIST]
-    assert _writes(dream, "alarm:disable") == [_LIST, "6e200d050101010045071e000d", _LIST]
+    assert _writes(dream, "alarm:enable") == [_LIST, "6e200d0501010100071e45010e", _LIST]
+    assert _writes(dream, "alarm:next_slot") == ["6e200d0501010200162d2ef90e", _LIST]
+    assert _writes(dream, "alarm:disable") == [_LIST, "6e200d0501010100071e45000d", _LIST]
     lists = [v for v in _published(dream, "dreamsense_alarms") if "2" in v]
     assert lists[0]["1"]["repeat"] == 1
     assert lists[-1]["1"]["repeat"] == 0
@@ -297,7 +300,7 @@ def test_live_repeat_allocation_and_record_readback(
         "minute": 45,
         "mode": 46,
         "repeat": 249,
-        "second": 0,
+        "reserved": 0,
     }
     assert lists[-1]["3"] == lists[0]["3"]
     for sid in ("muuegm:ABF07:gatt:0", "flexx_motion:PB325:gatt:1"):
@@ -406,7 +409,7 @@ def test_music_page_requires_feedback_and_tracks_bluetooth_and_zen(
     assert _published(aw, "dreamsense_music_bluetooth")[-2:] == [False, True]
     assert any(row[4] == "6e200b040102001234563c" for row in aw.device)
     assert _published(aw, "awmotion_reports")[-1]["color"]["rgb"] == [18, 52, 86]
-    assert _writes(_timeline(snapshot, "dreamsense:gatt:1"), "button:music_source") == ["d8", "c4"]
+    assert _writes(_timeline(snapshot, "dreamsense"), "button:music_source") == ["d8", "c4"]
     assert _writes(_timeline(snapshot, "awmotion"), "button:dreamsense_vibration") == []
 
 
@@ -470,11 +473,11 @@ def test_rejects_wrong_order_characteristic_checksum_and_release() -> None:
     respond, notify = recipe.bed.respond, Mock()
 
     def send(value: str, at: int = 0) -> None:
-        respond("write", _TX, bytes.fromhex(value), at, notify)
+        respond("write", _W1, bytes.fromhex(value), at, notify)
 
     with pytest.raises(ValueError, match="unexpected operation"):
         send("6e02010071")
-    respond("subscribe", _RX, b"", 0, notify)
+    respond("subscribe", _N1, b"", 0, notify)
     with pytest.raises(ValueError, match="expected setup"):
         send("6e08010178")
     send("6e02010071")
@@ -487,11 +490,11 @@ def test_rejects_wrong_order_characteristic_checksum_and_release() -> None:
     for query in ("6e08010178", "6e0a000179", "6e15010185", "6e20080b020000a3"):
         send(query)
     assert notify.call_args_list == [
-        call(_RX, bytes.fromhex(value))
+        call(_N1, bytes.fromhex(value))
         for value in ("6e09010078", "6e0e00037f", "6e20090b02020002a8")
     ]
     with pytest.raises(ValueError, match="unexpected operation"):
-        respond("write", _N1, b"\x24", 0, notify)
+        respond("write", _RX, b"\x24", 0, notify)
     for bad in (
         "24",
         "6e01012493",

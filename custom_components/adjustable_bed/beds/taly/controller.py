@@ -32,7 +32,7 @@ from ...state_keys import (
     UNDER_BED_LIGHTS_ON,
 )
 from ..base import BedController, require_controller
-from ..cancellation import settled
+from ..cancellation import attempt_all, settled
 from ..catalog_buttons import EXTRA_KEY
 from ..entity_specs import (
     ControllerButtonSpec,
@@ -845,13 +845,16 @@ class TalyController(TalyTransport):
 
     async def stop_all(self) -> None:
         async with self.transaction() as link:
-            for target in self.routes(Family.BED):
-                await self.send(
+            await attempt_all(
+                partial(
+                    self.send,
                     link,
                     wire.bed_move(target.scope, 0),
                     cancel=asyncio.Event(),
                     validate=partial(self.check_target, target),
                 )
+                for target in self.routes(Family.BED)
+            )
 
     @property
     def supports_preset_flat(self) -> bool:

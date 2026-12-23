@@ -599,13 +599,13 @@ class SilkSnowController(CasperBaseController):
         if not self.product[7]:
             raise invalid("silksnow_action")
         with self._transaction():
-            await self._send(codec.record(4, 4, 1, (0, 1)))
+            await self._send(codec.record_20_len(4, 4, 1, (0, 1)))
 
     async def lights_off(self) -> None:
         self._light_permission()
         with self._transaction():
             await self._send(
-                codec.record(4, 4, 1, (0, 0))
+                codec.record_20_len(4, 4, 1, (0, 0))
                 if self.product[7]
                 else codec.function(0x75, single=self._single)
             )
@@ -627,7 +627,7 @@ class SilkSnowController(CasperBaseController):
             ),
         ):
             await self._send(
-                codec.record(4, 1, 1, (0, *rgb_color)) if self.product[7] else codec.rgb(*rgb_color)
+                codec.record_20_len(4, 1, 1, (0, *rgb_color)) if self.product[7] else codec.rgb(*rgb_color)
             )
 
     @property
@@ -684,7 +684,7 @@ class SilkSnowController(CasperBaseController):
             ),
         ):
             if self.product[7]:
-                await self._send(codec.record(4, 2, 1, (0, value >> 8, value & 255)))
+                await self._send(codec.record_20_len(4, 2, 1, (0, value >> 8, value & 255)))
             else:
                 await asyncio.sleep(0.2)
                 seconds = value or 65535
@@ -707,9 +707,9 @@ class SilkSnowController(CasperBaseController):
             raise invalid("silksnow_action")
         with self._transaction():
             await self._send(
-                codec.record(4, 6, 1, (0,))
+                codec.record_20_len(4, 6, 1, (0,))
                 if effect == "breathe"
-                else codec.record(4, 5, 1, (0, *modes[effect]))
+                else codec.record_20_len(4, 5, 1, (0, *modes[effect]))
             )
 
     def _global_control(self) -> None:
@@ -769,10 +769,10 @@ class SilkSnowController(CasperBaseController):
                     mode = PROFILES[self.model].alarm_actions[alarm.wake_action]
                     mask = 1 | sum(1 << (7 - day) for day in alarm.weekdays)
                     await self._send(
-                        codec.record(5, 1, 1, (alarm.slot, 0, alarm.hour, alarm.minute, mode, mask))
+                        codec.record_20_len(5, 1, 1, (alarm.slot, 0, alarm.hour, alarm.minute, mode, mask))
                     )
                 else:
-                    await self._send(codec.record(5, 2, 1, (alarm.slot,)))
+                    await self._send(codec.record_20_len(5, 2, 1, (alarm.slot,)))
             else:
                 for packet in codec.countdown(0, 0):
                     await self._send(packet)
@@ -814,7 +814,7 @@ class SilkSnowController(CasperBaseController):
         with self._transaction():
             self.alarms.clear()
             self._publish()
-            await self._send(codec.record(5, 1, 0, (0,)))
+            await self._send(codec.record_20_len(5, 1, 0, (0,)))
 
     @property
     def supports_clock_sync(self) -> bool:

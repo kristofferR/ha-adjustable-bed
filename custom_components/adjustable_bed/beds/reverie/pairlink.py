@@ -11,6 +11,7 @@ zero-initialized virtual address remains valid until a source command replaces i
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import logging
 import math
 from collections.abc import Callable, Mapping
@@ -1415,9 +1416,7 @@ class ReveriePairlinkController(BedController, PairlinkComfortActions):
                 return
             for payload in state_query_payloads():
                 try:
-                    await self.async_send_payload(
-                        payload, prepared_snapshot=snapshot, refresh_telemetry=True
-                    )
+                    await self.async_send_payload(payload, prepared_snapshot=snapshot)
                 except PermissionError:
                     # The SDK loops over all selectors even when the shared
                     # sign gate refuses each send; no frame is emitted here.
@@ -2099,10 +2098,15 @@ class ReveriePairlinkController(BedController, PairlinkComfortActions):
         send_appearance: bool = False,
         cancel_event: asyncio.Event | None = None,
         prepared_snapshot: PairlinkSendSnapshot | None = None,
-        refresh_telemetry: bool = False,
+        refresh_telemetry: bool = True,
         refresh_release_telemetry: bool = False,
     ) -> None:
-        """Send one source-framed action through the already selected Pairlink role."""
+        """Send one source-framed action through the already selected Pairlink role.
+
+        A report that arrives while the frame waits for the writer changes no
+        transport or key, so it only refuses a frame sent with
+        ``refresh_telemetry=False``, whose payload depends on the reported state.
+        """
         if not self._has_supported_model:
             raise PairlinkRuntimeNotReadyError(
                 f"Pairlink model {self.model_id} is not a supported profile"
@@ -2143,12 +2147,12 @@ class ReveriePairlinkController(BedController, PairlinkComfortActions):
         snapshot: PairlinkSendSnapshot,
         *,
         cancel_event: asyncio.Event | None = None,
-        refresh_telemetry: bool = False,
+        refresh_telemetry: bool = True,
         refresh_release_telemetry: bool = False,
     ) -> None:
         """Use the existing role/security/transport path for private profile consumers."""
         if refresh_telemetry or refresh_release_telemetry:
-            snapshot = self._refresh_comfort_snapshot(
+            snapshot = self._refresh_send_snapshot(
                 snapshot, captured_release=refresh_release_telemetry
             )
         client = self.client
@@ -2185,7 +2189,7 @@ class ReveriePairlinkController(BedController, PairlinkComfortActions):
                 note_frame_skipped()
                 raise asyncio.CancelledError
             if refresh_telemetry or refresh_release_telemetry:
-                snapshot = self._refresh_comfort_snapshot(
+                snapshot = self._refresh_send_snapshot(
                     snapshot, captured_release=refresh_release_telemetry
                 )
             if not self._runtime.snapshot_is_current(snapshot):
@@ -2245,7 +2249,7 @@ class ReveriePairlinkController(BedController, PairlinkComfortActions):
             return self._runtime.prepare_send(mtu=mtu)
         return self._runtime.prepare_send()
 
-    def _refresh_comfort_snapshot(
+    def _refresh_send_snapshot(
         self, captured: PairlinkSendSnapshot, *, captured_release: bool = False
     ) -> PairlinkSendSnapshot:
         """Accept telemetry changes while retaining captured transport and authentication."""
@@ -2258,7 +2262,7 @@ class ReveriePairlinkController(BedController, PairlinkComfortActions):
             state_generation=captured.state_generation,
             peer_state_generation=captured.peer_state_generation,
         ) != captured:
-            raise PairlinkRuntimeNotReadyError("Pairlink comfort transport or authentication changed")
+            raise PairlinkRuntimeNotReadyError("Pairlink transport or authentication changed")
         return current
 
     async def _async_release_to_captured_target(
@@ -2297,27 +2301,18 @@ class ReveriePairlinkController(BedController, PairlinkComfortActions):
             "lumbar_up": (7, 9),
             "lumbar_down": (8, 9),
         }[control]
-        try:
+        async with self.releasing(
+            lambda: self._async_release_to_captured_target(
+                dashboard_payload(stop_command, 0), captured
+            )
+        ):
             await self.async_send_payload(
                 dashboard_payload(start_command, 0xFF),
                 prepared_snapshot=captured,
             )
-            await asyncio.sleep(duration_ms / 1000)
-        except BaseException as operation_error:
-            try:
-                await self._async_release_to_captured_target(
-                    dashboard_payload(stop_command, 0), captured
-                )
-            except BaseException as release_error:
-                raise BaseExceptionGroup(
-                    "Pairlink held command and release both failed",
-                    [operation_error, release_error],
-                ) from operation_error
-            raise
-        else:
-            await self._async_release_to_captured_target(
-                dashboard_payload(stop_command, 0), captured
-            )
+            # STOP or a replacement ends the wait, so a failed release still raises.
+            with contextlib.suppress(TimeoutError):
+                await asyncio.wait_for(self._coordinator.cancel_command.wait(), duration_ms / 1000)
 
     async def _move(self, command: int, value: int = 0xFF) -> None:
         await self.async_send_payload(dashboard_payload(command, value))

@@ -4038,6 +4038,10 @@ richmat_mh_control:
     control:
       selector:
         text:
+    confirmed:
+      default: false
+      selector:
+        boolean:
     query:
       selector:
         select:
@@ -5732,7 +5736,7 @@ innova_control:
       selector:
         number:
           min: 0
-          max: 300
+          max: 900
           mode: box
           unit_of_measurement: s
     aroma_times:
@@ -7962,3 +7966,80 @@ cnzxa_sleep_report:
           min: 0
           max: 2
           step: 1
+
+suta_intretech_change_pin:
+  name: "SUTA (Intretech): change Bluetooth PIN"
+  description: Change the six-digit Bluetooth PIN on a SUTA (Intretech) bed, store it on the entry and reconnect with the new PIN.
+  fields:
+    device_id:
+      name: Bed
+      required: true
+      selector:
+        device:
+          integration: adjustable_bed
+    side:
+      name: Side
+      selector:
+        select:
+          options: [both, left, right]
+          translation_key: side
+    suta_intretech_pin:
+      name: New PIN
+      required: true
+      selector:
+        text:
+          type: password
+    suta_intretech_pin_confirmation:
+      name: Confirm new PIN
+      required: true
+      selector:
+        text:
+          type: password
+    confirmed:
+      name: Confirm PIN change
+      required: true
+      selector:
+        boolean:
+
+suta_intretech_alarm:
+  name: "SUTA (Intretech): manage stored alarms"
+  description: List stored wake alarms from a SUTA (Intretech) bed or delete one slot.
+  fields:
+    device_id:
+      name: Bed
+      required: true
+      selector:
+        device:
+          integration: adjustable_bed
+    side:
+      name: Side
+      selector:
+        select:
+          options: [both, left, right]
+          translation_key: side
+    action:
+      name: Action
+      required: true
+      selector:
+        select:
+          options: [list, delete]
+          translation_key: suta_intretech_alarm_action
+    slot:
+      name: Alarm slot
+      selector:
+        number:
+          min: 1
+          max: 3
+          step: 1
+          mode: box
+    bed_side:
+      name: Alarm side
+      selector:
+        select:
+          options: [both, left, right]
+          translation_key: side
+    confirmed:
+      name: Confirm deletion
+      default: false
+      selector:
+        boolean:

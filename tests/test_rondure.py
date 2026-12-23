@@ -122,7 +122,7 @@ class TestRondureCommands:
         """Preset commands should be correct values."""
         assert RondureCommands.ZERO_G == 0x00001000
         assert RondureCommands.FLAT == 0x08000000
-        assert RondureCommands.TV_ANTI_SNORE == 0x00008000
+        assert RondureCommands.ANTI_SNORE == 0x00008000
         assert RondureCommands.READ_PRESET == 0x00002000
         assert RondureCommands.MUSIC_MEMORY == 0x00004000
 
@@ -318,17 +318,18 @@ class TestRondureController:
 
         assert coordinator.controller.supports_preset_zero_g is True
 
-    async def test_supports_preset_tv(
+    async def test_the_0x8000_key_is_anti_snore(
         self,
         hass: HomeAssistant,
         mock_rondure_config_entry,
         mock_coordinator_connected,
     ):
-        """Rondure should support TV preset."""
+        """The remote prints zZZ on this key and has no TV key."""
         coordinator = AdjustableBedCoordinator(hass, mock_rondure_config_entry)
         await coordinator.async_connect()
 
-        assert coordinator.controller.supports_preset_tv is True
+        assert coordinator.controller.supports_preset_anti_snore is True
+        assert coordinator.controller.supports_preset_tv is False
 
     async def test_supports_massage(
         self,

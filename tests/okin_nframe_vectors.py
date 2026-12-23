@@ -158,7 +158,8 @@ FROZEN_FRAMES: dict[str, frozenset[str]] = {
             "040280000000",
         }
     ),
-    # pre-v5 OkinHandleController
+    # pre-v5 OkinHandleController, with the foot massage and massage off keys of the
+    # vendor's handsets that share its table
     "dewertokin": frozenset(
         {
             "040200000000",
@@ -174,7 +175,7 @@ FROZEN_FRAMES: dict[str, frozenset[str]] = {
             "040200004000",
             "040200008000",
             "040200020000",
-            "040202000000",
+            "040200400000",
             "040210000000",
             "040280000000",
         }
@@ -1312,7 +1313,6 @@ GATEWAY_FRAMES: frozenset[str] = frozenset(
         "e5fe1600400000c6",
         "e5fe160080000086",
         "e5fe160100000005",
-        "e5fe160200000004",
         "e5fe160400000002",
         "e5fe1608000000fe",
         "e5fe1610000000f6",

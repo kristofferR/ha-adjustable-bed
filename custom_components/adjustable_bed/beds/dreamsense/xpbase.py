@@ -147,7 +147,9 @@ class XPBaseController(SingleAlarmController):
                     )
                 )
             elif spec.key.startswith("save_") or spec.key == "ControlBoxLock":
-                buttons.append(replace(spec, requires_confirmation=True, enforce_confirmation=True))
+                buttons.append(replace(
+                    spec, requires_confirmation=True, enforce_confirmation=True, combine_confirmed=False,
+                ))
             else:
                 buttons.append(spec)
         if self._has_light:

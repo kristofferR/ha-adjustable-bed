@@ -4,7 +4,6 @@ from datetime import datetime
 
 from custom_components.adjustable_bed.codec import mline as codec
 from custom_components.adjustable_bed.codec import okin_nframe
-from custom_components.adjustable_bed.codec import sinca_comfort as sinca_codec
 from custom_components.adjustable_bed.profiles import meise_motion as meise
 from custom_components.adjustable_bed.profiles import mline as app
 from custom_components.adjustable_bed.profiles import sinca_comfort as sinca
@@ -151,7 +150,7 @@ def sinca_settings() -> str:
         ("Read all history", codec.AUXILIARY["gainAllHistoricalData"]),
         ("Acknowledge history", codec.AUXILIARY["confirmGainHistoryData"]),
         ("Disable automatic anti-snore", codec.anti_snore(False, 1, 1)),
-        ("Enable automatic anti-snore (head, medium)", sinca_codec.anti_snore(1, 3)),
+        ("Enable automatic anti-snore (head, medium)", codec.anti_snore(True, 3, 1)),
         ("Demonstrate anti-snore (elevation)", codec.anti_snore(True, 1, 2, demo=True)),
     )
     return _block(_table(("Setting", "Frame"), ((label, _hex(frame)) for label, frame in settings)))
@@ -206,7 +205,7 @@ def meise_settings() -> str:
         ("OKIN alarm clear", okin.alarm_clear),
         ("Raw alarm set (M1, Monday and Tuesday at 07:42)", sleep.alarm(0x86, "memory_1", 7, 42)),
         ("OKIN alarm set (M1, Monday and Tuesday at 07:42)", okin.alarm(0x86, "memory_1", 7, 42)),
-        ("Enable automatic anti-snore (head, medium)", sinca_codec.anti_snore(1, 3)),
+        ("Enable automatic anti-snore (head, medium)", codec.anti_snore(True, 3, 1)),
         ("Disable automatic anti-snore", codec.anti_snore(False, 0, 0)),
         *(
             (f"Test anti-snore {name}", codec.anti_snore(True, 1, position, demo=True))

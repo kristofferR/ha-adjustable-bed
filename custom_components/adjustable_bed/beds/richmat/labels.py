@@ -30,6 +30,9 @@ _NAMES: Final[dict[str, str]] = {
     "Send Stop Detection": "Stop detection",
     "Forward": "Sofa forward",
     "Backward": "Sofa backward",
+    # The apps draw "Factory Reset" on both controls.
+    "Relieve Zero Gravity Setting": "Factory reset",
+    "Relieve Snore Setting": "Factory reset",
 }
 
 # Misspellings and literal translations in the shared vocabulary.
@@ -105,6 +108,14 @@ _MUSIC_ENUMS: Final[dict[str, str]] = {
         ("MusicPausePlay", 0xD7),
         ("MusicBlueToothSwitch", 0xD8),
     )
+}
+
+
+# On remotes where these two keys change how the held keys work, the apps draw
+# "Press & Release" and "Press & Hold" on them.
+PRESS_SETTING: Final[dict[str, str]] = {
+    "deviceFunctionItemHeadUpAndFootDown": "Press and release",
+    "deviceFunctionItemFootUpAndHeadDown": "Press and hold",
 }
 
 
@@ -223,6 +234,9 @@ _RESOURCE_NAMES: Final[dict[str, str]] = {
     "com_msg_ubl_on_off_old": "Underbed light on/off",
 }
 
+# The apps draw "Factory Reset" on all of these: EQRM's is the snore one, GXRM's the motor one.
+_RESET_RESOURCES: Final = frozenset({"com_reset", "k_reset", "k_snore_reset", "k_motor_reset"})
+
 # The music keys drive the bed's own speaker: named as ``MH_CODES`` names their
 # command codes. Only for buttons keyed by node; Jerome keys its buttons by
 # name, so renaming them would change their unique IDs.
@@ -249,6 +263,8 @@ def resource_label(name: str) -> str:
         return "Button " + name.removeprefix("Control ")
     if (named := _RESOURCE_NAMES.get(name)) is not None:
         return named
+    if name.replace(" ", "_") in _RESET_RESOURCES:
+        return "Factory reset"
     words = name.replace("_", " ").split()
     save = any(w in ("set", "save") for w in words)
     out: list[str] = []
@@ -312,6 +328,40 @@ def drawn_label(layout: str, code: int | None) -> str | None:
     """Name the key behind a reused single-byte ``code``; None when the app's own name is right."""
     drawn = REUSED_CODES.get(layout, {}).get(code) if code is not None else None
     return resource_label(drawn) if drawn else None
+
+
+# These remotes have no massage key: they run fans with codes that are massage on every other
+# remote, as the pictures and the "Fan Function" heading of the apps' pages show. Kept apart from
+# ``REUSED_CODES``, whose corrected keys also take the shape of what they draw: these entities
+# keep their released shape and are only shown as fans (``fans.py``).
+_FANS: Final = {0x4C: "Head fan", 0x4E: "Foot fan", 0x5E: "Fan off"}
+_FAN_HOURS: Final = {
+    0x5F: "Fan timer 2 hours", 0x63: "Fan timer 3 hours", 0x61: "Fan timer 5 hours",
+}
+_FAN_DIRECTIONS: Final = {0x48: "Fan mode", 0x49: "Fan clockwise", 0x4A: "Fan counterclockwise"}
+FAN_KEYS: Final[dict[str, dict[int, str]]] = {
+    "D1RM": {**_FANS, **_FAN_HOURS},
+    "D3RM": {**_FANS, **_FAN_HOURS},
+    # Its timer slider has an off code of its own.
+    "D9RM": {**_FANS, **_FAN_HOURS, 0x8B: "Fan timer off"},
+    # Some older apps have one "Wave" key here where the others have the two directions.
+    "J2RM": {**_FANS, **_FAN_DIRECTIONS, **_FAN_HOURS, 0x39: "Fan wave"},
+    "J3RM": {**_FANS, **_FAN_DIRECTIONS, **_FAN_HOURS, 0x39: "Fan wave"},
+    "J7RM": {**_FANS, **_FAN_DIRECTIONS, **_FAN_HOURS},
+    "ZERM": {
+        **_FANS, 0x48: "Fan mode", 0x5E: "Fan timer or off",
+        0x5F: "Fan timer 10 minutes", 0x63: "Fan timer 20 minutes", 0x61: "Fan timer 30 minutes",
+    },
+    "ZWRM": {**_FANS, 0x48: "Fan mode", 0x5E: "Fan timer or off", **_FAN_HOURS},
+}
+
+
+def key_code(framed: int | None, raw: int | None) -> int | None:
+    """The code a key goes by, whichever operand the connection sends.
+
+    BERM's off key sends the code of its 15 minute timer; its older code is Massage off.
+    """
+    return raw if (framed, raw) == (0x5F, 0x47) else framed
 
 
 # ---------------------------------------------------------------- MH family
@@ -588,7 +638,6 @@ def preset_name(label: str, *, slot: int | None = None) -> str:
 # The Richmat app names its actions by enum. These read as the MH family's names
 # for the same controls; every other enum reads well as ``function_label`` gives it.
 _APP_NAMES: Final[dict[str, str]] = {
-    "RelieveZeroGravitySetting": "Factory reset",
     "MassageModeChange": "Massage mode",
     "MassageModeAllOff": "Massage off",
     "MassageModeAllOn": "Massage on",

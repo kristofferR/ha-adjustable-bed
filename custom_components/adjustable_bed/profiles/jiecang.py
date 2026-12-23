@@ -97,6 +97,8 @@ class JiecangProfile:
     name_rule: NameRule | None = None
     wake_codes: Mapping[codec.StoredWake, int] = field(default_factory=lambda: {**codec.WAKE_CODES})
     """Wake positions the bed's stored alarm accepts."""
+    clock_iso_weekday: bool = False
+    """The clock numbers Sunday 7. Most of these apps number it 0."""
 
 
 def _repeat_pairs(*offsets: tuple[int, bytes]) -> Schedule:
@@ -424,6 +426,55 @@ DREAM_MOTION_DATA_NOTIFY_MS: Final = 1000
 DREAM_MOTION_RESUME: Final = _repeat_pairs((0, QUERY_SOFTWARE), (200, QUERY_LIGHT))
 DREAM_MOTION_BRIGHTNESS_REPEATS: Final = 2
 """Releasing the brightness slider sends its frame three times, 100 ms apart."""
+
+
+# Dream Comfort 1.0.0 (com.jiecang.dreamotion.app.android.bed.dotmove). The owner
+# answers its motor questions.
+DREAM_COMFORT_LAYOUT_CHOICES: Final[dict[Layout, str]] = {
+    "standard_2": "2 motors: head and foot",
+    "standard_3_neck": "3 motors: neck, head and foot",
+    "standard_3_lumbar": "3 motors: head, lumbar and foot",
+    "standard_3_hi_low": "3 motors: head, foot and height (Hi Low)",
+    "standard_3_split_upper": "3 motors: separate left and right head, one foot (Top Split)",
+    "standard_4_legacy": "4 motors, one-piece bed: neck, head, lumbar and foot",
+    "standard_4_bilateral": "4 motors, split bed: separate left and right head and foot",
+}
+DREAM_COMFORT: Final = JiecangProfile(
+    key="dream_comfort",
+    execution=STREAM_HOLD,
+    fixed_rate=True,
+    layouts={
+        "standard_2": ("back", "legs"),
+        "standard_3_neck": ("head", "back", "legs"),
+        "standard_3_lumbar": ("back", "lumbar", "legs"),
+        "standard_3_hi_low": ("back", "legs", "bed_height"),
+        "standard_3_split_upper": ("back", "both_backs", "right_back", "legs"),
+        "standard_4_legacy": ("head", "back", "lumbar", "legs"),
+        "standard_4_bilateral": ("back", "both_backs", "right_back", "legs", "both_legs", "right_legs"),
+    },
+    transports=("g1", "g3", "g2"),
+    hold=Hold(
+        repeat_ms=100,
+        final_frame=True,
+        releases=((100, codec.SHORT_RELEASE), (800, codec.LONG_RELEASE)),
+    ),
+    recall=Tap(),
+    memory_save=Tap(repeats=3, repeat_ms=30),
+    memory_slots=2,
+    memory_payload=BILATERAL,
+    massage_levels=(0, 2, 3, 4),
+    bootstrap=_DREAM_BOOTSTRAP,
+    name_rule=_DREAM_NAME,
+    clock_iso_weekday=True,
+)
+DREAM_COMFORT_RECALL: Final = Hold(repeat_ms=200, releases=((0, codec.LONG_RELEASE),))
+"""Presets and memories run only while held. A tap in the app sends the release alone."""
+DREAM_COMFORT_RECALL_PRESS_MS: Final = 30_000
+"""Home Assistant's own limit for one press, long enough for a full travel: the bed never reports arrival."""
+DREAM_COMFORT_DATA_NOTIFY_MS: Final = 1000
+# The four-motor split bed releases after a massage level; the other layouts do not.
+DREAM_COMFORT_DIVIDED_MASSAGE: Final = Tap(release_after_ms=800, release=codec.LONG_RELEASE)
+DREAM_COMFORT_RESUME: Final = _repeat_pairs((0, QUERY_SOFTWARE), (200, QUERY_LIGHT))
 
 
 # Dream Relax 1.0.1 (com.logicdata.app.android.bed.dotmove). The Middle Rail

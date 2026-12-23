@@ -45,6 +45,7 @@ from .const import (
     BED_TYPE_ENSO2,
     BED_TYPE_ERGOBED,
     BED_TYPE_ESHINE_OKIN,
+    BED_TYPE_FAFACASA,
     BED_TYPE_GALAXY,
     BED_TYPE_GMMOTORS_302,
     BED_TYPE_GOODVIBE,
@@ -54,6 +55,7 @@ from .const import (
     BED_TYPE_INNOVA_SLEEP,
     BED_TYPE_JIECANG,
     BED_TYPE_KEESON,
+    BED_TYPE_LACLOUD_PHARAOH,
     BED_TYPE_LIKIMIO,
     BED_TYPE_MLILY,
     BED_TYPE_MLILY0,
@@ -150,7 +152,7 @@ from .profile_review import (
     profile_review_mark,
     related_app_choices,
 )
-from .profiles import diamond_mattress, relax_remote
+from .profiles import diamond_mattress, lacloud_pharaoh, relax_remote
 from .validators import get_variants_for_bed_type
 
 # These name hints ask the user which companion app they use. They are not
@@ -371,6 +373,9 @@ def recommend_profile(
     if bed_type == BED_TYPE_DIAMOND_MATTRESS and diamond_mattress.matches_name(info.name):
         # Many Richmat receivers share this name, and nothing on them names the app.
         return None
+    if bed_type == BED_TYPE_LACLOUD_PHARAOH and lacloud_pharaoh.matches_name(info.name):
+        # Many OKIN beds share this name, and nothing on them names the app.
+        return None
     if bed_type == BED_TYPE_SIMMONS_PLUS and detected.bed_type == BED_TYPE_KEESON:
         # SIMMONS+ lists names that detection reads as generic Keeson.
         return None
@@ -483,6 +488,7 @@ def recommend_profile(
         BED_TYPE_POSH_LAVISH,
         BED_TYPE_RMBED,
         BED_TYPE_RM_SMART_BED,
+        BED_TYPE_FAFACASA,
     }
     if current in apps or (current != bed_type and bed_type in matches):
         # An explicitly selected app already resolves this generic identity.

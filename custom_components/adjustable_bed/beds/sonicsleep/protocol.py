@@ -12,8 +12,8 @@ from dataclasses import dataclass, field, replace
 from ...codec import richmat as codec
 from ...profiles.sonicsleep import PRESETS
 
-LIST_ALARMS = codec.record(5, 1, 0, (0,))
-LINK_NAME = codec.record(6, 3, 0, (0,))
+LIST_ALARMS = codec.record_20_len(5, 1, 0, (0,))
+LINK_NAME = codec.record_20_len(6, 3, 0, (0,))
 
 
 @dataclass(frozen=True, slots=True)
@@ -26,7 +26,7 @@ class Alarm:
     repeat: int
 
     def packet(self) -> bytes:
-        return codec.record(5, 1, 1, (self.id, self.opaque, self.hour, self.minute, self.mode, self.repeat))
+        return codec.record_20_len(5, 1, 1, (self.id, self.opaque, self.hour, self.minute, self.mode, self.repeat))
 
     def toggle(self, enabled: bool) -> Alarm:
         return replace(self, repeat=self.repeat & 254 | int(enabled))
@@ -44,7 +44,7 @@ def form_alarm(number: int, hour: int, minute: int, mode: str, days: tuple[int, 
 def delete_alarm(number: int) -> bytes:
     if not 0 <= number <= 255:
         raise ValueError("Invalid received alarm ID")
-    return codec.record(5, 2, 1, (number,))
+    return codec.record_20_len(5, 2, 1, (number,))
 
 
 def parse_alarm(packet: bytes) -> Alarm | None:

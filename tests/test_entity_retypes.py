@@ -318,6 +318,29 @@ async def test_a_pairs_shared_entity_moves_only_on_its_own_bed_type(
     assert row.unique_id == f"{ADDRESS}_{new}_both"
 
 
+@pytest.mark.parametrize(("bed_type", "key"), [("rondure", "preset_anti_snore"), ("keeson", "preset_tv")])
+async def test_only_rondures_tv_button_becomes_anti_snore(
+    hass: HomeAssistant, bed_type: str, key: str
+) -> None:
+    registry = er.async_get(hass)
+    entry = _entry(hass)
+    rows = {
+        suffix: _row(registry, entry, "button", f"preset_tv{suffix}", f"bed_tv{suffix}")
+        for suffix in ("_left", "_right", "_both")
+    }
+    pair = MagicMock(spec=PairedBedCoordinator)
+    pair.entity_unique_id.side_effect = lambda name: f"{ADDRESS}_{name}"
+    sides = (_runtime(bed_type, "_left"), _runtime(bed_type, "_right"))
+    with patch(
+        "custom_components.adjustable_bed.entity_retypes.entity_runtimes", return_value=sides
+    ):
+        async_carry_over_retyped_entities(hass, entry, pair)
+    for suffix, old in rows.items():
+        row = registry.async_get(old.entity_id)
+        assert row is not None
+        assert (row.id, row.unique_id) == (old.id, f"{ADDRESS}_{key}{suffix}")
+
+
 async def test_text_sleep_sensor_becomes_a_binary_sensor(hass: HomeAssistant) -> None:
     registry = er.async_get(hass)
     entry = _entry(hass)

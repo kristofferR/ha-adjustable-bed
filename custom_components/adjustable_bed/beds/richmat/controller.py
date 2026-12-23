@@ -50,6 +50,7 @@ from ..builder import BuildContext
 from ..catalog_buttons import Kind, catalog_button
 from ..entity_specs import ControllerButtonSpec, MotorControlSpec
 from .features import get_richmat_features
+from .key_names import KeyNames, key_names
 
 if TYPE_CHECKING:
     from ...coordinator import AdjustableBedCoordinator
@@ -451,6 +452,10 @@ class RichmatController(RichmatProfileController):
             return None
 
         return RICHMAT_LIGHT_PROTOCOL_LEGACY_RGB
+
+    @property
+    def key_names(self) -> KeyNames | None:
+        return key_names(self._remote_code)
 
     @property
     def protocol_diagnostics(self) -> dict[str, object]:

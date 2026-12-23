@@ -45,6 +45,7 @@ from ..entity_specs import (
     ControllerSwitchSpec,
     MotorControlSpec,
 )
+from ..richmat.key_names import KeyNames, key_names
 from ..richmat.transport import AppLink
 from . import controls
 from .receive import Alarm, Status, Stream, decode
@@ -120,6 +121,10 @@ class DorsalController(BedController):
         self._massage_reports = 0
         self._alarms: dict[int, Alarm] = {}
         self._alarm_updated = asyncio.Event()
+
+    @property
+    def key_names(self) -> KeyNames | None:
+        return key_names(self.code)
 
     @property
     def execution(self) -> ExecutionCapabilities:

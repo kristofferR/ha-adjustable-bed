@@ -7,7 +7,9 @@ from typing import TYPE_CHECKING, cast
 
 from homeassistant.util import dt as dt_util
 
+from ...alarm import countdown_minutes
 from ...codec import richmat as codec
+from ...profiles.richmat_remote_apps import reset_code
 from . import protocol as p
 from .catalog import ACTIONS, ENUM_CODES, FOUR_COLORS, PALETTE, descriptors
 from .requests import CLOCK_SYNC, OPERATIONS, Request
@@ -182,6 +184,17 @@ def validate(c: RichmatAppController, r: Request) -> None:
             and all(step.action == "deviceFunctionItemNone" and step.delay == 0 for step in r.steps)
         ):
             raise ValueError("A repeating demo needs a delay or a bed action")
+        # "Relieve ... setting" is the app's factory reset, which needs its own confirmation.
+        # Another action can share its code: GXRM's reset is the anti-pinch setting elsewhere.
+        reset = reset_code(c.product_key)
+        if any(
+            "Relieve" in step.action
+            or reset is not None and ENUM_CODES.get(step.action) == reset
+            for step in r.steps
+        ):
+            raise ValueError("A demo cannot run a factory reset")
+        if any(step.action == "deviceFunctionItemControlBoxLock" for step in r.steps):
+            raise ValueError("A demo cannot lock the bed")
         if not r.steps or any(
             step.action not in ENUM_CODES
             or "Desk" in step.action
@@ -231,15 +244,13 @@ async def execute(c: RichmatAppController, r: Request) -> None:
             assert r.when is not None
             now = dt_util.now().replace(second=0, microsecond=0)
             target = now.replace(hour=r.when.hour, minute=r.when.minute)
-            seconds = int(target.timestamp()) - int(now.timestamp())
-            minutes = int((seconds if seconds > 0 else seconds + 86400) / 60)
             c._pending_alarm = {
                 "hour": target.hour,
                 "minute": target.minute,
                 "action": r.action,
                 "timestamp": target.timestamp(),
             }
-            frames = p.countdown(minutes, ACTIONS[r.action]["short"])
+            frames = p.countdown(countdown_minutes(target, now), ACTIONS[r.action]["short"])
     elif op == "repeat_alarm":
         assert r.when is not None
         frames = (

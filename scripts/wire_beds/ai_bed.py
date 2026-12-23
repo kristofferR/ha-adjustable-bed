@@ -126,19 +126,18 @@ _HJ_KEYS = (
     "6e01002c9b",
     "6e01002d9c",
 )
-# Limos vectors independently tabulate the same blocks with different trailers.
-# AI Bed sums DD and the transformed block. MPE sums the plaintext.
+# The ten Limos keys. The last byte sums DD and the encrypted block.
 _LIMOS = {
-    "dd86655c88f60bb734": ("98", "7a"),
-    "dda4c8643981475fab": ("b8", "7c"),
-    "dd78a1aa601f825818": ("11", "9a"),
-    "dde7738f1bacf3b3a0": ("d3", "9c"),
-    "dd1f05263a25cab1ec": ("ed", "f6"),
-    "dd286dd2e942a64daa": ("0c", "f8"),
-    "dddba60a8fb9dd02b1": ("40", "58"),
-    "dd4ac24a6b81229fec": ("cc", "5e"),
-    "dd49f740ef79427f97": ("1d", "5c"),
-    "dd568df00f9cf14308": ("97", "5a"),
+    "dd86655c88f60bb73498",
+    "dda4c8643981475fabb8",
+    "dd78a1aa601f82581811",
+    "dde7738f1bacf3b3a0d3",
+    "dd1f05263a25cab1eced",
+    "dd286dd2e942a64daa0c",
+    "dddba60a8fb9dd02b140",
+    "dd4ac24a6b81229feccc",
+    "dd49f740ef79427f971d",
+    "dd568df00f9cf1430897",
 }
 
 
@@ -159,15 +158,14 @@ class Keypad(Receiver):
     def write(self, data: bytes, notify: Notify) -> None:
         key = data.hex()
         if self.model == "limos":
-            block = key[:-2]
-            if block not in _LIMOS or key[-2:] != _LIMOS[block][0 if self.ai else 1]:
-                raise ValueError("invalid Limos frame for this app")
+            if key not in _LIMOS:
+                raise ValueError("invalid Limos frame")
             if self.programming:
-                if block != "dd49f740ef79427f97":
+                if key != "dd49f740ef79427f971d":
                     raise ValueError("expected a Limos deep recall after programming")
                 self.key = ""
                 self.programming = False
-            elif block == "dd568df00f9cf14308" and not self.key:
+            elif key == "dd568df00f9cf1430897" and not self.key:
                 self.programming = True
         elif key not in (_HJ_KEYS[:7] if self.ai and self.model == "qrrm" else _HJ_KEYS):
             raise ValueError("invalid HJ key for this screen")

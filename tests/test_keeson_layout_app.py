@@ -43,11 +43,14 @@ from custom_components.adjustable_bed.command_scheduler import (
 from custom_components.adjustable_bed.const import BED_TYPE_SERTA_MP_REMOTE
 from custom_components.adjustable_bed.profiles.keeson import (
     APP_LAYOUTS,
+    RECALL_LIMIT_MS,
     app_profile,
 )
+from tests.hold_lease_wire import virtual_clock
 from tests.state_helpers import state_writer
 
 FIXTURES = json.loads((Path(__file__).parent / "fixtures/keeson_layout_app/vectors.json").read_text())
+STRINGS = Path(__file__).parent.parent / "custom_components/adjustable_bed/strings.json"
 APPS = tuple(APP_LAYOUTS)
 ALARM_APPS = tuple(app for app in APPS if app not in ("serta_mp_remote", "lotus_slimflex"))
 NOW = datetime(2026, 10, 27, 10, 0, tzinfo=ZoneInfo("Europe/Oslo"))
@@ -553,6 +556,34 @@ async def test_cancelled_hold_has_fresh_release_and_no_late_control_packets(app)
 
 
 @pytest.mark.parametrize(
+    ("app", "layout", "control", "held_ms"),
+    [
+        ("serta_mp_remote", None, "lounge", RECALL_LIMIT_MS),
+        ("tempur_curve", None, "anti_snore_I", RECALL_LIMIT_MS),
+        ("qplus_app", "M2", "tv", RECALL_LIMIT_MS),
+        # Motors move on, and Reset needs the five seconds.
+        ("serta_mp_remote", None, "head_up", 8000),
+        ("serta_mp_remote", None, "reset", 8000),
+    ],
+)
+async def test_a_held_position_is_released_before_the_bed_saves_over_it(
+    app, layout, control, held_ms
+):
+    ctrl, coord = await ready(app, layout)
+    at = []
+
+    async def wait(ms, **_kwargs):
+        await asyncio.sleep(ms / 1000)
+        return False
+
+    ctrl._wait.side_effect = wait
+    with virtual_clock() as clock:
+        coord.client.write_gatt_char.side_effect = lambda *_a, **_k: at.append(clock.now)
+        await ctrl.hold_control(control, 8000)
+    assert round((at[-1] - at[0]) * 1000) == held_ms
+
+
+@pytest.mark.parametrize(
     ("layout", "head", "foot"),
     [
         ("Zero-G Box", "bed_tilt_up", "bed_tilt_down"),
@@ -575,6 +606,15 @@ async def test_mx_zero_g_is_a_single_preset_followed_by_status_queries():
     await preset.press_fn(ctrl)
     assert packets(coord) == [bytes.fromhex("040200001000"), b"\0\xb0", b"\0\xb0"]
     assert [wait.args[0] for wait in ctrl._wait.await_args_list] == [500, 300]
+
+
+async def test_mx_tv_key_is_a_preset_not_a_light():
+    """The remote draws a TV on the key the app's code calls light."""
+    ctrl, coord = await ready("qplus_app", "MX")
+    tv = next(s for s in ctrl.controller_button_specs if s.key == "light")
+    assert (tv.translation_key, tv.card.section) == ("preset_tv", "presets")
+    await tv.press_fn(ctrl)
+    assert packets(coord)[0] == bytes.fromhex("040200004000")
 
 
 async def test_mx_memory1_is_opaque_held_action_and_release_has_no_zero():
@@ -934,25 +974,71 @@ async def test_diagnostic_callback_change_does_not_repeat_session_initialization
     assert packets(coord) == []
 
 
-MUSIC_LAYOUTS = [
-    (app, layout)
-    for app, layouts in APP_LAYOUTS.items()
-    for layout in layouts
-    if any(action.key == "music" for action in app_profile(app, layout).actions)
-]
+# Key to shown name, one group per remote picture.
+SHOWN_NAMES = {
+    ("tempur_curve", "standard"): "anti_snore_I=Position I, lounge_II=Position II, tv_III=Position III",
+    ("omazz_adjusto_iii", "RemoteB"): (
+        "lounge=Position I, TV=Position II, music=Memory, demonstration=Demonstration"
+    ),
+    ("ergomotion_app", "B1"): "tv=TV, lounge=Lounge, level=Massage all",
+    ("ergomotion_app", "B2"): (
+        "level1=Massage level 1, level2=Massage level 2, level3=Massage level 3"
+    ),
+    ("tempur_au", "B2"): (
+        "memory_level_1=Massage level 1, memory_level_2=Massage level 2, "
+        "memory_level_3=Massage level 3"
+    ),
+    ("tempur_au", "E1"): (
+        "lounge=Position I, anti_snooze=Position II, tv=Position III, music=Memory"
+    ),
+    ("ergo_slim", "A"): "lounge=Position I, tv=Position II, level=Massage off, light=Light",
+    ("ergo_slim", "B"): (
+        "anti_snore=Position I, lounge=Position II, tv=Position III, music=Memory"
+    ),
+    ("ergo_slim", "C"): (
+        "memory_4=Position I, memory_2=Position II, memory_3=Position III, "
+        "m3_out=Head tilt up, m3_in=Head tilt down"
+    ),
+    ("row_control", "Elevate"): "anti_snore=Position I, lounge=Position II, tv=Position III",
+    ("row_control", "Lifestyle Plus"): "lounge=Position I, anti_snore=Anti-snore, tv=Position II",
+    ("row_control", "Zero-G Box"): "lounge=Position I, anti_snore=Anti-snore, tv=TV",
+    ("serta_mp_remote", "standard"): "lounge=Lounge, tv=TV, level=Massage pattern",
+    ("qplus_app", "H"): (
+        "tv=Position I, read=Position II, music=Position III, level=Massage off, "
+        "tilt_up=Head tilt up, lumbar_up=Lumbar up"
+    ),
+    ("qplus_app", "M2"): (
+        "tv=Memory 1, read=Memory 2, anti_snore=Anti-snore, level=Massage all, "
+        "tilt_down=Head tilt down"
+    ),
+    ("qplus_app", "M3"): "read=Memory, level=Massage all",
+    ("qplus_app", "MX"): "light=TV, mx_memory1=Memory 1, tilt_up=Head tilt up",
+}
 
 
-@pytest.mark.parametrize(("app", "layout"), MUSIC_LAYOUTS)
-async def test_music_key_is_a_stored_position_preset(app, layout):
-    # The apps hold Music like TV and Lounge to recall a stored position; it plays nothing.
-    ctrl, coord = await ready(app, layout)
-    spec = next(s for s in ctrl.controller_button_specs if s.key == "music")
-    assert spec.translation_key == "catalog_preset"
-    assert spec.translation_placeholders == {"action": "Music"}
-    assert spec.card.section == "presets"
-    assert spec.entity_registry_enabled_default
-    # An earlier release created it disabled; startup enables that row.
-    assert ctrl.newly_enabled_entities == {("button", "music")}
-    await spec.press_fn(ctrl)
-    mask = next(a.mask for a in ctrl.profile.actions if a.key == "music")
-    assert packets(coord)[0] == ctrl._frame(mask)
+@pytest.mark.parametrize(("app", "layout"), SHOWN_NAMES)
+def test_buttons_are_named_after_what_the_remote_shows(app, layout):
+    ctrl = AppController(coordinator(), app_profile(app, layout))
+    strings = json.loads(STRINGS.read_text())["entity"]["button"]
+    shown = {
+        spec.key: strings[spec.translation_key]["name"].format(**spec.translation_placeholders or {})
+        for spec in ctrl.controller_button_specs
+    }
+    names = dict(pair.split("=") for pair in SHOWN_NAMES[app, layout].split(", "))
+    assert {key: shown[key] for key in names} == names
+
+
+@pytest.mark.parametrize(
+    ("app", "layout", "keys"),
+    [
+        ("omazz_adjusto_iii", "RemoteB", {"music"}),
+        ("ergomotion_app", "B2", {"level1", "level2", "level3"}),
+        ("ergo_slim", "C", {"m3_out", "m3_in"}),
+        ("tempur_au", "B2", set()),
+    ],
+)
+def test_extras_that_became_real_controls_are_enabled_on_startup(app, layout, keys):
+    ctrl = AppController(coordinator(), app_profile(app, layout))
+    assert ctrl.newly_enabled_entities == {("button", key) for key in keys}
+    specs = {spec.key: spec for spec in ctrl.controller_button_specs}
+    assert all(specs[key].entity_registry_enabled_default for key in keys)

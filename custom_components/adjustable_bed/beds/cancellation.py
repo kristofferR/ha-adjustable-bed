@@ -3,8 +3,10 @@
 from __future__ import annotations
 
 import asyncio
-from collections.abc import Callable, Coroutine
+from collections.abc import Awaitable, Callable, Coroutine, Iterable
 from contextvars import Context
+
+from ..errors import BedNotConnectedError
 
 
 async def settled[T](
@@ -37,12 +39,33 @@ async def settled[T](
     return result
 
 
+async def attempt_all(steps: Iterable[Callable[[], Awaitable[object]]]) -> None:
+    """Run every step of a STOP or release, then raise the first failure.
+
+    One lost write must not leave the other motors, sides or repeats without theirs.
+    A lost link ends it: nothing else can reach the bed.
+    """
+    failure: Exception | None = None
+    for step in steps:
+        try:
+            await step()
+        except (BedNotConnectedError, ConnectionError) as error:
+            if failure is None:
+                raise
+            raise failure from error
+        except Exception as error:  # noqa: BLE001 - raised once every step was tried
+            failure = failure or error
+    if failure is not None:
+        raise failure
+
+
 async def settled_within[T](operation: Coroutine[object, object, T], seconds: float) -> T:
     """Give a cancelled ``operation`` up to ``seconds`` to finish, then re-raise.
 
     A failure in that time is raised instead: its release may not have gone out.
+    Starts eagerly, so nothing can change between the caller's checks and the write.
     """
-    task = asyncio.create_task(operation)
+    task = asyncio.create_task(operation, eager_start=True)
     try:
         await asyncio.wait((task,))
     except asyncio.CancelledError:

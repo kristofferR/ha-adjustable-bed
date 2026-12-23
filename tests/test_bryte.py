@@ -8,10 +8,12 @@ from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 import voluptuous as vol
+from bleak.exc import BleakError
 from homeassistant.components.bluetooth import BluetoothServiceInfoBleak
 
 from custom_components.adjustable_bed.beds.bryte.controller import BryteController
 from custom_components.adjustable_bed.beds.bryte.services import register_services
+from custom_components.adjustable_bed.beds.bryte.session import Link
 from custom_components.adjustable_bed.beds.bryte.state import SURFACES
 from custom_components.adjustable_bed.ble_diagnostics import BLEDiagnosticRunner
 from custom_components.adjustable_bed.codec.bryte import Side
@@ -25,14 +27,17 @@ from custom_components.adjustable_bed.const import DOMAIN, SIDE_BOTH
 from custom_components.adjustable_bed.coordinator import AdjustableBedCoordinator
 from custom_components.adjustable_bed.detection import detect_bed_type_detailed
 from custom_components.adjustable_bed.errors import BedNotConnectedError
+from custom_components.adjustable_bed.number import AdjustableBedControllerNumber
 from custom_components.adjustable_bed.profiles import bryte as app
 from custom_components.adjustable_bed.redaction import REDACTED, redact_bundle, redact_data
 from custom_components.adjustable_bed.setup_questions import SETUP_PROFILES, FlowContext
 from custom_components.adjustable_bed.support_logs import sanitize_log_message
+from custom_components.adjustable_bed.switch import AdjustableBedControllerSwitch
 from scripts import wire_contract, wire_snapshot, wire_store
 from scripts.wire_beds import Route
 from scripts.wire_beds.bryte import build, packets
 from scripts.wire_inputs import case
+from tests.entity_sends import _Runtime
 from tests.error_helpers import raises_key
 from tests.form_helpers import finish_new_bed
 
@@ -1091,3 +1096,248 @@ async def test_waiting_save_observes_the_latest_stop(scope):
     scheduler.finish_stop(second)
     await handle.future
     assert save.await_count == (0 if scope == "*" else 1)
+
+
+def lose_answer(receiver, op, *, then=lambda: None):
+    """Let the mattress act on a request whose answer never arrives."""
+    respond = receiver.respond
+
+    def respond_quietly(action, uuid, data, now_ms, notify):
+        if action != "write" or data[0] != op:
+            return respond(action, uuid, data, now_ms, notify)
+        result = respond(action, uuid, data, now_ms, lambda *_: None)
+        if data[2] == 1:
+            then()
+        return result
+
+    receiver.respond = respond_quietly
+    return respond
+
+
+@pytest.fixture(name="short_answers")
+def _short_answers(monkeypatch):
+    exchange = Link.exchange
+
+    async def soon(self, *args, timeout=0.02, **kwargs):
+        return await exchange(self, *args, timeout=min(timeout, 0.02), **kwargs)
+
+    monkeypatch.setattr(Link, "exchange", soon)
+
+
+CONTOUR = [10, 20, 30, 40, 50, 60, 70, 80]  # Shown as 45.
+
+
+class Controls:
+    """The sliders and actions of one mattress, run by a command scheduler."""
+
+    def __init__(self, hass, ctrl):
+        scheduler = DeviceCommandScheduler("Bryte")
+
+        async def submit(command, *, resource, cancel_running=True, **_):
+            async def execute(context):
+                ctrl._coordinator.cancel_command = context.cancel_event
+                await command(ctrl)
+
+            handle = await scheduler.enqueue(
+                CommandIntent(
+                    execute,
+                    resources=command_resources(resource),
+                    replacement_key=resource,
+                    cancel_running=cancel_running,
+                )
+            )
+            await handle.future
+
+        runtime = _Runtime(ctrl)
+        runtime.async_execute_controller_command = submit
+        self.left, self.right = (
+            AdjustableBedControllerNumber(runtime, spec) for spec in ctrl.controller_number_specs
+        )
+        self.wake = AdjustableBedControllerSwitch(runtime, ctrl.controller_switch_specs[0])
+        self.call = register(hass, ctrl, submit)
+        self.stored = {}
+        older = BryteController(ctrl._coordinator)
+
+        def save(owner=None):
+            # As the coordinator does: without a link it knows an older controller.
+            owner = owner or (ctrl if ctrl._link else older)
+            self.stored = dict(owner.persisted_app_state)
+
+        publish = ctrl._coordinator.handle_controller_state_updates
+
+        def publish_and_save(*updates):
+            publish(*updates)
+            save()
+
+        ctrl._coordinator.save_app_state = save
+        ctrl._coordinator.handle_controller_state_updates = publish_and_save
+
+    async def firmness(self, mode, zones=None, **fields):
+        fields |= {"confirmed": True} if mode != "preview" else {}
+        await self.call("firmness", mode=mode, **({"zones": zones} if zones else {}), **fields)
+
+
+async def controls(hass, **options):
+    ctrl, client, receiver = await bed(**options)
+    await connect(ctrl)
+    return Controls(hass, ctrl), client, receiver
+
+
+def refuse(receiver, op):
+    """Let the mattress answer a request with an error and act on nothing."""
+    respond = receiver.respond
+
+    def error(action, uuid, data, now_ms, notify):
+        def answer(target, frame):
+            if frame[0] == op:
+                notify(target, frame[:3] + b"\2" + frame[4:])
+
+        return respond(action, uuid, data, now_ms, answer if data[:1] == bytes([op]) else notify)
+
+    receiver.respond = error
+    return respond
+
+
+@pytest.mark.parametrize("surface", ["left", "both"])
+@pytest.mark.parametrize("mode", ["preview", "restore", "save"])
+async def test_a_slider_follows_the_contour_whose_answer_was_lost(
+    hass, short_answers, mode, surface
+):
+    home, _, receiver = await controls(hass)
+    for slider in (home.left, home.right):
+        await slider.async_set_native_value(30)
+    respond = lose_answer(receiver, 22 if mode == "save" else 44)
+    with raises_key("bryte_reply"):
+        await home.firmness(mode, CONTOUR, surface=surface)
+    receiver.respond = respond
+    assert home.left.native_value is None
+    assert home.right.native_value == (30 if surface == "left" else None)
+    await home.left.async_set_native_value(60)
+    assert receiver.sent[-1][1][-8:] == bytes(zone + 15 for zone in CONTOUR)
+    assert home.left.native_value == 60
+    await home.right.async_set_native_value(55)
+    right = CONTOUR if surface == "both" else [45] * 8
+    assert receiver.sent[-1][1][-8:] == bytes(zone + 10 for zone in right)
+
+
+async def test_a_slider_follows_the_contour_it_replaced_before_the_answer(hass):
+    home, _, receiver = await controls(hass)
+    await home.left.async_set_native_value(30)
+    sent = asyncio.Event()
+    respond = lose_answer(receiver, 44, then=sent.set)
+    preview = asyncio.create_task(home.firmness("preview", CONTOUR))
+    await sent.wait()
+    receiver.respond = respond
+    await home.left.async_set_native_value(60)
+    await preview
+    assert receiver.sent[-1][1][-8:] == bytes(zone + 15 for zone in CONTOUR)
+    assert home.left.native_value == 60
+
+
+@pytest.mark.parametrize("cause", ["replaced", "cut", "failed", "refused"])
+async def test_firmness_the_mattress_never_took_changes_nothing(hass, monkeypatch, cause):
+    home, client, receiver = await controls(hass)
+    await home.firmness("save", CONTOUR)
+    stored = {"LEFT": CONTOUR}
+    assert home.stored == stored
+    preview = None
+    if cause == "replaced":
+        monkeypatch.setattr(app, "PREVIEW_DELAY", 60)
+        preview = asyncio.create_task(home.firmness("preview", [90] * 8))
+        await asyncio.sleep(0.01)
+        monkeypatch.setattr(app, "PREVIEW_DELAY", 0)
+    elif cause == "cut":
+        respond = receiver.respond
+
+        def cut(action, uuid, data, now_ms, notify):
+            # Stopped after the first of two fragments.
+            home.left._coordinator.controller._coordinator.cancel_command.set()
+            return respond(action, uuid, data, now_ms, notify)
+
+        receiver.respond = cut
+        await home.firmness("preview", [90] * 8)
+        receiver.respond = respond
+        receiver._next_tx += 1
+        assert receiver.sent[-1][0] == 22 and home.left.native_value == 45
+    else:
+        for mode, op in (("save", 22), ("preview", 44), ("restore", 44)):
+            if cause == "failed":
+                write = patch.object(client, "write_gatt_char", side_effect=BleakError)
+                with write, pytest.raises(BleakError):
+                    await home.firmness(mode, [90] * 8)
+                receiver._next_tx += 1  # The link does not reuse the number.
+            else:
+                respond = refuse(receiver, op)
+                with raises_key("bryte_reply"):
+                    await home.firmness(mode, [90] * 8)
+                receiver.respond = respond
+            assert home.left.native_value == 45
+    await home.left.async_set_native_value(50)
+    assert receiver.sent[-1][1][-8:] == bytes(zone + 5 for zone in CONTOUR)
+    if preview:
+        await preview
+    await home.firmness("restore")
+    assert receiver.sent[-1][1][-8:] == bytes(CONTOUR)
+    assert home.stored == stored
+
+
+@pytest.mark.parametrize("action", ["save", "reset_side"])
+@pytest.mark.parametrize("dropped", [False, True])
+async def test_zones_that_may_not_be_saved_are_not_restored(
+    hass, short_answers, action, dropped
+):
+    home, _, receiver = await controls(hass)
+    ctrl = home.left._coordinator.controller
+    await home.firmness("save", CONTOUR, surface="both")
+    other = CONTOUR[::-1]
+    await home.firmness("preview", other, surface="right")
+    respond = lose_answer(
+        receiver,
+        22 if action == "save" else 53,
+        then=ctrl.on_disconnect if dropped else lambda: None,
+    )
+    with pytest.raises(BedNotConnectedError) if dropped else raises_key("bryte_reply"):
+        if action == "save":
+            await home.firmness("save", [70] * 8)
+        else:
+            await home.call("control", action="reset_side", confirmed=True)
+    assert home.stored == {"RIGHT": CONTOUR}
+    assert home.left.native_value is None and home.right.native_value == 45
+    if dropped:
+        stored = home.stored
+        home, _, receiver = await controls(hass)
+        home.left._coordinator.controller.restore_persisted_app_state(stored)
+    else:
+        receiver.respond = respond
+        await home.right.async_set_native_value(55)
+        assert receiver.sent[-1][1][-8:] == bytes(zone + 10 for zone in other)
+    with raises_key("bryte_no_saved"):
+        await home.firmness("restore")
+    await home.firmness("restore", surface="right")
+    assert receiver.sent[-1][1][-8:] == bytes(CONTOUR)
+    await home.left.async_set_native_value(60)
+    assert receiver.sent[-1][1][-8:] == bytes([60] * 8)
+
+
+async def test_a_lost_preview_and_connection_keep_the_saved_zones(hass):
+    home, _, receiver = await controls(hass)
+    ctrl = home.left._coordinator.controller
+    await home.firmness("save", CONTOUR)
+    lose_answer(receiver, 44, then=ctrl.on_disconnect)
+    with pytest.raises(BedNotConnectedError):
+        await home.firmness("preview", [90] * 8)
+    assert home.left.native_value is None and not ctrl._preview
+    assert home.stored == {"LEFT": CONTOUR}
+
+
+@pytest.mark.parametrize("dropped", [False, True])
+async def test_a_setting_whose_answer_was_lost_is_unknown(hass, short_answers, dropped):
+    home, _, receiver = await controls(hass)
+    ctrl = home.left._coordinator.controller
+    await home.firmness("save", CONTOUR)
+    await home.wake.async_turn_on()
+    assert home.wake.is_on
+    lose_answer(receiver, 23, then=ctrl.on_disconnect if dropped else lambda: None)
+    with pytest.raises(BedNotConnectedError) if dropped else raises_key("bryte_reply"):
+        await home.wake.async_turn_off()
+    assert home.wake.is_on is None and home.stored == {"LEFT": CONTOUR}

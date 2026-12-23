@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 from collections.abc import Callable
 from dataclasses import dataclass
+from functools import partial
 from typing import TYPE_CHECKING, Final
 
 from bleak import BleakClient
@@ -22,7 +23,7 @@ from ...errors import BedNotConnectedError
 from ...profiles import restonic as app
 from ..base import BedController, require_controller
 from ..builder import BuildContext
-from ..cancellation import settled
+from ..cancellation import attempt_all, settled
 from ..entity_specs import (
     ControllerButtonSpec,
     ControllerHoldSpec,
@@ -225,20 +226,18 @@ class RestonicController(KeesonController):
 
     async def _release(self, press: Press, *, acknowledge: CommandContext | None = None) -> None:
         async def release() -> None:
-            started = asyncio.get_running_loop().time()
-            for index in range(app.STOP_COUNT):
-                if index:
-                    await asyncio.sleep(
-                        max(
-                            0,
-                            started
-                            + index * app.REFRESH_MS / 1000
-                            - asyncio.get_running_loop().time(),
-                        )
-                    )
-                if not await self._send(press, cleanup=True):
-                    return
-            if acknowledge is not None:
+            loop = asyncio.get_running_loop()
+            started = loop.time()
+            current = True
+
+            async def stop(index: int) -> None:
+                nonlocal current
+                if current and index:
+                    await asyncio.sleep(max(0, started + index * app.REFRESH_MS / 1000 - loop.time()))
+                current = current and await self._send(press, cleanup=True)
+
+            await attempt_all(partial(stop, index) for index in range(app.STOP_COUNT))
+            if current and acknowledge is not None:
                 acknowledge.cleanup_stop_sent = True
                 self._cleanup = (press.link, acknowledge)
 

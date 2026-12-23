@@ -271,7 +271,7 @@ async def test_cancelled_hold_still_releases(coordinator):
         if cancel_event is None:
             coordinator.cancel_command.set()
             return False
-        assert not cancel_event.is_set()
+        assert cancel_event.is_set()
         return True
 
     with patch.object(controller, "_pause", side_effect=pause):

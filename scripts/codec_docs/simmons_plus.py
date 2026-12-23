@@ -1,4 +1,4 @@
-"""Generated blocks of the SIMMONS+ profile in the Keeson guide."""
+"""Generated blocks of the SIMMONS+ and SIMMONS HK profiles in the Keeson guide."""
 
 from custom_components.adjustable_bed.codec import keeson as codec
 from custom_components.adjustable_bed.profiles import simmons_plus as app
@@ -43,16 +43,27 @@ def commands() -> str:
                 ("No alarms", _hex(app.alarms(()))),
             ),
         ),
-        _table(
-            ("Timing", "Value"),
-            (
-                ("Refresh of a held motor", f"{app.REFRESH_MS} ms"),
-                ("Release after a motor", f"{app.MOTOR_RELEASES} writes"),
-                ("Release after any other key", f"1 write, {app.TAP_S * 1000:g} ms after the key"),
-                ("Status query", f"Every {app.STATUS_POLL_S * 1000:g} ms while connected"),
-            ),
+        _timing(app.REMOTES[app.FULL], "Status query"),
+    )
+
+
+def _timing(remote: app.Remote, poll: str) -> list[str]:
+    releases = remote.motor_releases
+    gap = (("Between two writes", f"At least {remote.write_gap_ms} ms"),) if remote.write_gap_ms else ()
+    return _table(
+        ("Timing", "Value"),
+        (
+            ("Refresh of a held motor", f"{remote.refresh_ms} ms"),
+            ("Release after a motor", f"{releases} write{'s' if releases > 1 else ''}"),
+            ("Release after any other key", f"1 write, {app.TAP_S * 1000:g} ms after the key"),
+            (poll, f"Every {app.STATUS_POLL_S * 1000:g} ms while connected"),
+            *gap,
         ),
     )
+
+
+def hk_timing() -> str:
+    return _block(_timing(app.SIMMONS_HK, f"`{codec.STATUS_QUERY.hex(' ').upper()}`"))
 
 
 def status() -> str:
@@ -80,4 +91,5 @@ def status() -> str:
 BLOCKS: tuple[Block, ...] = (
     (GUIDE, "keeson-simmons-plus", commands),
     (GUIDE, "keeson-simmons-plus-status", status),
+    (GUIDE, "keeson-simmons-hk", hk_timing),
 )

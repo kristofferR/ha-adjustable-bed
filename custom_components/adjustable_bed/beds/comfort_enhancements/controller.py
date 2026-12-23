@@ -8,12 +8,13 @@ from __future__ import annotations
 
 import asyncio
 from collections.abc import Awaitable, Callable
+from functools import partial
 from typing import TYPE_CHECKING, Final, cast
 
 from bleak.backends.characteristic import BleakGATTCharacteristic
 from homeassistant.util import dt as dt_util
 
-from ...alarm import AlarmCapability, AlarmRequest
+from ...alarm import AlarmCapability, AlarmRequest, day_bit
 from ...card import CARD_MASSAGE, CARD_PRESETS, CardPlacement
 from ...codec import keeson as codec
 from ...const import (
@@ -25,6 +26,7 @@ from ...profiles import keeson as keeson_profiles
 from ...state_keys import MASSAGE_TIMER_MINUTES, massage_intensity
 from ..base import BedController, ProfileExecution
 from ..builder import BuildContext
+from ..cancellation import attempt_all
 from ..entity_specs import ControllerButtonSpec, MotorCommandCallable, MotorControlSpec
 
 if TYPE_CHECKING:
@@ -55,11 +57,11 @@ _ALARM_MEMORIES: Final = ("none", "memory_1", "memory_2")
 
 
 def alarm_frame(
-    now: datetime, *, enabled: bool, hour: int, minute: int, massage: bool, memory: int
+    now: datetime, *, enabled: bool, hour: int, minute: int, days: int, massage: bool, memory: int
 ) -> bytes:
     """Commit explicit settled fields, avoiding the app's stale wheel callbacks."""
     day = (now.weekday() + 1) % 7
-    fields = (minute, hour, day, 1 << day, 0x11 if massage else 0, 0x33 if massage else 0, memory)
+    fields = (minute, hour, day, days, 0x11 if massage else 0, 0x33 if massage else 0, memory)
     if not enabled:
         fields = (0xFF, 0xFF, day, 0xFF, 0xFF, 0xFF, 0xFF)
     return codec.checked(bytes((0xEB, 0xFE, 0x16, now.second, now.minute, now.hour, *fields)))
@@ -268,9 +270,11 @@ class ComfortEnhancementsController(ProfileExecution[keeson_profiles.KeesonProfi
 
     async def stop_all(self) -> None:
         # STOP is explicit in HA. A preset's repeated tap uses its separate frame.
-        await self._release(delay=False)
-        await self.write_command(control_frame(PRESET_STOP), cancel_event=asyncio.Event())
-        self._last_preset = None
+        async def stop_preset() -> None:
+            await self.write_command(control_frame(PRESET_STOP), cancel_event=asyncio.Event())
+            self._last_preset = None
+
+        await attempt_all((partial(self._release, delay=False), stop_preset))
 
     async def move_head_stop(self) -> None:
         await self.stop_all()
@@ -488,6 +492,7 @@ class ComfortEnhancementsController(ProfileExecution[keeson_profiles.KeesonProfi
                 enabled=alarm.enabled,
                 hour=alarm.hour,
                 minute=alarm.minute,
+                days=day_bit(alarm.occurrence()) if alarm.enabled else 0,
                 massage=alarm.massage,
                 memory=value,
             )

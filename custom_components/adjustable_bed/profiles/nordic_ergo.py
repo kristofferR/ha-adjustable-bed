@@ -4,6 +4,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from typing import Final
 
+from ..alarm import AlarmRequest
 from ..codec import richmat as codec
 from .dreamsense import Action, DreamSenseProfile
 
@@ -95,30 +96,8 @@ def clock_frames(now: datetime) -> tuple[bytes, bytes]:
     return codec.time_sync(now, build=codec.record_20_len, first_hex=True)
 
 
-def alarm_minutes(now: datetime, hour: int, minute: int) -> int:
-    """Compare local calendar minutes as timestamps and roll forward 86400 seconds."""
-    # The app constructs both local times from calendar fields, selecting the first fold.
-    local_minute = now.replace(second=0, microsecond=0, fold=0)
-    target = local_minute.replace(hour=hour, minute=minute)
-    seconds = int(target.timestamp() - local_minute.timestamp())
-    if int(seconds / 60) <= 0:
-        seconds += 86400
-    return int(seconds / 60)
-
-
-def remaining_alarm_minutes(
-    reference: datetime, now: datetime, hour: int, minute: int
-) -> int | None:
-    """Return the remaining whole-minute countdown to the app's chosen occurrence."""
-    requested = alarm_minutes(reference, hour, minute)
-    if requested <= 0:
-        return None
-
-    # The fold rule chooses the original duration. Count elapsed time on the
-    # real timeline, including both passes through a repeated hour.
-    requested_at = reference.replace(second=0, microsecond=0).timestamp()
-    submitted_at = now.replace(second=0, microsecond=0).timestamp()
-    remaining, seconds = divmod(requested * 60 - (submitted_at - requested_at), 60)
-    if seconds or not 1 <= remaining <= 0xFFFF:
-        return None
-    return int(remaining)
+def remaining_alarm_minutes(alarm: AlarmRequest, now: datetime) -> int | None:
+    """Whole minutes from ``now``'s minute to the alarm, or None once it has passed."""
+    minute = now.replace(second=0, microsecond=0).timestamp()
+    remaining = int((alarm.occurrence().timestamp() - minute) // 60)
+    return remaining if remaining >= 1 else None

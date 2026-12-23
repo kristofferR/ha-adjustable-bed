@@ -39,6 +39,7 @@ MOTOR_SELECTIONS = [{axis: direction for axis, direction in selection.items()
 def target(profile=BED_TYPE_CUSTOMATIC_REMEDY):
     controller = SimpleNamespace(
         supports_held_control=True,
+        controller_button_specs=(),
         held_control_options_require_live=False,
         held_control_options=tuple("+".join(selection) for selection in MEMORY_SELECTIONS) + tuple(
             "+".join(f"{axis}_{direction}" for axis, direction in selection.items())
@@ -46,6 +47,7 @@ def target(profile=BED_TYPE_CUSTOMATIC_REMEDY):
         ),
         validate_hold_control=MagicMock(),
         hold_control=AsyncMock(),
+        client=SimpleNamespace(is_connected=True),
         requires_disconnected_transport=False,
         requires_connection_reset=False,
         requires_linked_live_readiness=False,

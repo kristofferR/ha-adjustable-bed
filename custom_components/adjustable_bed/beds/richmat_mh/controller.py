@@ -44,7 +44,7 @@ from ...const import (
 from ...controller_state import StateKey, StateUpdate
 from ...detection import is_mac_like_name
 from ...errors import invalid
-from ...profiles import doctor_sleep, rmbed
+from ...profiles import doctor_sleep, fafacasa, rmbed
 from ...profiles.posh_lavish import APP as POSH_LAVISH
 from ...profiles.richmat import RICHMAT_MH, RichmatProfile
 from ...profiles.richmat_thomas import APP as THOMAS_APP
@@ -64,6 +64,7 @@ from ..entity_specs import (
     MotorControlSpec,
 )
 from ..family_actions import YogaPresetActions
+from ..richmat.key_names import KeyNames, key_names
 from ..richmat.labels import MH_CODES, preset_name, richmat_mh_name, richmat_mh_timer_minutes
 from ..ruf_richmat.models import MODEL_IDS as RUF_RICHMAT_MODEL_IDS
 from . import catalog
@@ -316,7 +317,7 @@ def resolve_model(
     sentinel (Idealbed also asks for names starting with ``Cool Touch``), and a
     prefix without a live model is reported as invalid.
     """
-    if app in (doctor_sleep.APP, *rmbed.BUILDS) and protocol_variant not in (None, VARIANT_AUTO) and not protocol_variant.startswith(MODEL_VARIANT_PREFIX):
+    if app in (doctor_sleep.APP, fafacasa.APP, *rmbed.BUILDS) and protocol_variant not in (None, VARIANT_AUTO) and not protocol_variant.startswith(MODEL_VARIANT_PREFIX):
         return None, "unknown_model"
     if app in RICHMAT_MH_APP_CATALOGS.values() and protocol_variant == "sleep":
         return "sleep", None
@@ -338,6 +339,9 @@ def resolve_model(
         return rmbed.model_for_name(app, name)
     prefix = name[:4].lower()
     if prefix == "qrrm":
+        if app == fafacasa.APP:
+            # Its product dialog has one layout, whatever the choice.
+            return fafacasa.AIR_MATTRESS, None
         return None, "choose_model"
     if not _model_is_known(app, prefix):
         return None, "unknown_model"
@@ -564,6 +568,10 @@ class RichmatMhController(ProfileExecution[RichmatProfile], BedController, YogaP
         self._arrivals = 0
 
     # ------------------------------------------------------------------ profile
+
+    @property
+    def key_names(self) -> KeyNames | None:
+        return key_names(self._model.model_id if self._model else None)
 
     @property
     def app(self) -> str:
@@ -1057,8 +1065,6 @@ class RichmatMhController(ProfileExecution[RichmatProfile], BedController, YogaP
                 _tap_action(tap.code),
                 kind=_TAP_KINDS.get(tap.translation_key),
                 icon="mdi:content-save" if tap.translation_key == "richmat_mh_save" else "mdi:gesture-tap",
-                # A factory reset forgets every saved position.
-                requires_confirmation=tap.code == FACTORY_RESET_CODE,
                 # The speaker's keys start disabled, as they did under the app's labels.
                 enabled=tap.clear and tap.code not in MUSIC_KEYS,
             )
@@ -1074,6 +1080,9 @@ class RichmatMhController(ProfileExecution[RichmatProfile], BedController, YogaP
                     icon="mdi:lock-outline",
                     translation_key="richmat_mh_toggle_smart_set_lock",
                     cancel_movement=False,
+                    requires_confirmation=True,
+                    enforce_confirmation=True,
+                    combine_confirmed=True,
                 )
             )
         if self._detection_page():
@@ -2021,11 +2030,9 @@ class RichmatMhController(ProfileExecution[RichmatProfile], BedController, YogaP
                     task.cancel()
             except Exception:
                 break
-        if cancelled:
-            if not task.cancelled():
-                task.exception()
-            raise asyncio.CancelledError
         task.result()
+        if cancelled:
+            raise asyncio.CancelledError
 
     async def tap(self, code: int) -> None:
         """An app tap: one frame, then STOP 120 ms later.

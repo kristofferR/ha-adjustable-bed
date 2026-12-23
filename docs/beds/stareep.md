@@ -245,10 +245,11 @@ app's CRC-16/MODBUS trailer. The decrypted data starts with its inclusive
 length and contains length-tagged elements. Each element has an inclusive
 length, an opcode and its payload.
 
-The Stareep app loses a zero byte at the start of the ciphertext, and writes a
-wrong checksum when its high byte is zero. Home Assistant differs from the app on
-purpose here and always sends whole cipher blocks and the correct checksum. The app
-gets these settings wrong, and Home Assistant sends them correctly:
+The Stareep and TSC SensAI Mattress apps lose a zero byte at the start of the
+ciphertext, and write a wrong checksum from `0001` to `00FF`. AI MATTRESS only
+loses the zero byte. Home Assistant differs from the apps on purpose here and always
+sends whole cipher blocks and the correct checksum. The Stareep app gets these
+settings wrong, and Home Assistant sends them correctly:
 
 - S3 Ultra night light at 9% or 44% for 1 hour, 49% or 60% for 2 hours, 87% or 88%
   for 3 hours, 24% for 4 hours and 42% for 8 hours.
@@ -256,6 +257,32 @@ gets these settings wrong, and Home Assistant sends them correctly:
 - 40 of the S3 Ultra lullaby brightness settings, such as a minimum of 56% or 99%.
 
 Every other night light, temperature and lullaby frame is the same as the app's.
+
+SensAI gets these wrong:
+
+- Right head level 19, and turning vibration off on the left while its level is 2.
+- Right waist at 85% on three zones per side, left spine at 85% and right spine at 80%
+  on six, when the volume report is `8B`. Setting several zones together is wrong in
+  about 1 of 200 selections.
+- MM water pad: right side at 27 °C, left timer at 140, 152, 175, 399 or 477 minutes
+  and right timer at 103, 213 or 250 minutes.
+- 197 of the 25,012 warm tile temperature and timer pairs.
+- About 1 in 128 sleep windows, alarm lists and clock times.
+
+AI MATTRESS gets these wrong:
+
+- Right head level 19, right flat timer at 46 or 50 minutes, and turning vibration off
+  on the left while its level is 2.
+- Left tile 1 at 32 °C, and the tile timers at 75 or 447 (left tile 1), 463 (left tile 2),
+  167, 209 or 437 (right tile 1) and 127 minutes (right tile 2).
+- Right pad side at 27 °C when the zones are separate, and sofa support level 12 or 93
+  and its recall at level 62.
+- 8 of the 882 saved head and foot pairs, and a few firmness levels that are saved or set
+  for several zones together.
+- About 1 in 256 sleep windows, alarm lists, clock times, heating schedules, pad
+  reservations and temperature curves, and fewer pad plans.
+
+Every other frame is the same as those apps send.
 
 ### Command encoders
 
@@ -599,7 +626,7 @@ Every other night light, temperature and lullaby frame is the same as the app's.
 | Right foot level 10 with three motors | `AA 10 15 CC A8 EB 16 0D C3 C4 94 80 3C 49 D5 EB CB 7D 2C 71 E7` |
 | Right foot level 10 with four motors | `AA 10 15 C4 58 C7 F5 22 21 AD A8 BE 28 45 27 AD EF B6 CF 67 11` |
 | Left flat timer, 30 minutes | `AA 10 15 CB 7B 15 C9 87 2D DE E2 78 36 93 EF 14 44 85 74 4E AA` |
-| Left tile 1 at 32 °C | `AA 10 14 16 FE 95 BB B3 88 99 73 1C F3 36 63 75 BC DD 91 B5` |
+| Left tile 1 at 32 °C | `AA 10 15 00 16 FE 95 BB B3 88 99 73 1C F3 36 63 75 BC DD E4 D6` |
 | Left tile 1 for 30 minutes | `AA 10 15 2B 24 4F FA 0D 8B AE F8 5E 73 76 77 62 7B C3 96 88 A6` |
 | Left tile 1 schedule, daily 22:00 to 07:00 | `AA 10 15 0F 79 24 D6 A4 35 D4 93 F2 4E 28 0B A1 CC 2F AD 35 66` |
 | Left L22 at 50 | `AA 10 25 FE D6 69 A9 74 EB 16 B9 88 7B 6C B7 40 D3 D7 77 82 47 57 77 FA 03 37 56 83 E2 7D 43 15 31 56 12 19 67` |
@@ -670,8 +697,8 @@ fragment shorter than 20 bytes triggers decoding. The buffer is limited to
 zeros or checking the trailer and stops at the first incomplete or malformed
 record. See [SensAI](#tsc-sensai-mattress) for the fields it uses.
 
-AI MATTRESS uses the MI header and minimal unsigned representation with
-a two-byte little-endian checksum, including leading zeroes in the checksum.
+AI MATTRESS reports have the MI header and a two-byte little-endian checksum,
+including leading zeroes in the checksum.
 Its receiver waits for the declared packet length, checks the checksum and
 accepts several packets together. A bad checksum resumes the search for
 a header from the next byte.

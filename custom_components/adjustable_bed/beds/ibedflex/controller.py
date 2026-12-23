@@ -1,4 +1,4 @@
-"""iBedFLEX and BlueTec mattresses: firmness a mattress works on by itself, and live readings.
+"""iBedFLEX, BlueTec, Rezet and NGmatt mattresses: firmness a mattress works on by itself, and live readings.
 
 One firmness frame starts up to 750 seconds of inflation that no frame stops. The
 command ends once the mattress accepts it, and its reports show the rest.
@@ -89,13 +89,16 @@ _REFUSED: WeakSet[AdjustableBedCoordinator] = WeakSet()
 
 
 async def build_controller(ctx: BuildContext) -> IBedFlex:
-    model = app.MODELS.get(str(ctx.data.get(CONF_PRODUCT_TYPE)))
+    chosen = app.app_for(ctx.variant)
+    model = chosen.models.get(str(ctx.data.get(CONF_PRODUCT_TYPE)))
     layout = app.LAYOUTS.get(str(ctx.data.get(app.CONF_LAYOUT)))
     if model is None or layout is None:
         raise BedNotConnectedError("aireloom_adapt_options")
     code = ctx.data.get(app.CONF_USER_CODE)
     return IBedFlex(
-        ctx.coordinator, app.Mattress(model, layout), code if app.valid_code(code) else None
+        ctx.coordinator,
+        app.Mattress(model, layout, chosen.leak_test),
+        code if app.valid_code(code) else None,
     )
 
 
@@ -558,23 +561,26 @@ class IBedFlex(MattressLink[app.Mattress]):
             specs.append(
                 button("ibedflex_refill", "Refill soft zones", "mdi:pump", IBedFlex.refill, confirm=True)
             )
-        specs += [
-            button(
-                "ibedflex_leak_test",
-                "Test for air leaks",
-                "mdi:clipboard-check-outline",
-                IBedFlex.test_leaks,
-                confirm=True,
-                config=True,
-            ),
+        if self.profile.leak_test:
+            specs.append(
+                button(
+                    "ibedflex_leak_test",
+                    "Test for air leaks",
+                    "mdi:clipboard-check-outline",
+                    IBedFlex.test_leaks,
+                    confirm=True,
+                    config=True,
+                )
+            )
+        specs.append(
             button(
                 "ibedflex_send_layout",
                 "Send sleeping arrangement",
                 "mdi:bed-king-outline",
                 IBedFlex.send_layout,
                 config=True,
-            ),
-        ]
+            )
+        )
         return tuple(specs)
 
     @property
@@ -609,12 +615,18 @@ class IBedFlex(MattressLink[app.Mattress]):
                 ControllerStateSensorSpec(key, key, key, "mdi:bed-clock")
                 for key in (RECORDING[i] for i in halves)
             ),
-            ControllerStateSensorSpec(
-                LEAK_TEST,
-                LEAK_TEST,
-                LEAK_TEST,
-                "mdi:clipboard-check-outline",
-                attribute_keys=(LEAK_ZONES,),
+            *(
+                (
+                    ControllerStateSensorSpec(
+                        LEAK_TEST,
+                        LEAK_TEST,
+                        LEAK_TEST,
+                        "mdi:clipboard-check-outline",
+                        attribute_keys=(LEAK_ZONES,),
+                    ),
+                )
+                if self.profile.leak_test
+                else ()
             ),
             ControllerStateSensorSpec(FIRMWARE, FIRMWARE, FIRMWARE, "mdi:chip"),
         )

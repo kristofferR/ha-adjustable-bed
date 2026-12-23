@@ -65,7 +65,7 @@
         36
       ],
       "kwargs": {
-        "nordic": true,
+        "framed": true,
         "side": 0
       }
     },
@@ -82,7 +82,7 @@
         36
       ],
       "kwargs": {
-        "nordic": true,
+        "framed": true,
         "side": 1
       }
     },
@@ -99,7 +99,7 @@
         110
       ],
       "kwargs": {
-        "nordic": true,
+        "framed": true,
         "side": 0
       }
     },
@@ -116,7 +116,7 @@
         63
       ],
       "kwargs": {
-        "nordic": true,
+        "framed": true,
         "side": 0
       }
     },
@@ -133,7 +133,7 @@
         65
       ],
       "kwargs": {
-        "nordic": true,
+        "framed": true,
         "side": 0
       }
     },
@@ -150,7 +150,7 @@
         43
       ],
       "kwargs": {
-        "nordic": true,
+        "framed": true,
         "side": 0
       }
     },
@@ -167,7 +167,7 @@
         0
       ],
       "kwargs": {
-        "nordic": true,
+        "framed": true,
         "prefix": [
           110,
           2,
@@ -188,7 +188,7 @@
         1
       ],
       "kwargs": {
-        "nordic": true,
+        "framed": true,
         "prefix": [
           110,
           8,
@@ -209,7 +209,7 @@
         1
       ],
       "kwargs": {
-        "nordic": true,
+        "framed": true,
         "prefix": [
           110,
           10,
@@ -230,7 +230,7 @@
         1
       ],
       "kwargs": {
-        "nordic": true,
+        "framed": true,
         "prefix": [
           110,
           21,
@@ -391,16 +391,15 @@
       "builder": "alarm_add",
       "args": [
         1,
-        1,
-        69,
         7,
         30,
-        0
+        69,
+        1
       ],
       "kwargs": {}
     },
-    "expected_bytes": "6e 20 0d 05 01 01 01 01 45 07 1e 00 0e",
-    "origin": "Static builder instantiation with explicit synthetic parameters; not a hardware capture"
+    "expected_bytes": "6e 20 0d 05 01 01 01 00 07 1e 45 01 0e",
+    "origin": "Field order from the app's alarm bean and its add-alarm page; not a hardware capture"
   },
   {
     "id": "alarm-add-mon-fri",
@@ -410,16 +409,15 @@
       "builder": "alarm_add",
       "args": [
         2,
-        249,
-        46,
         22,
         45,
-        0
+        46,
+        249
       ],
       "kwargs": {}
     },
-    "expected_bytes": "6e 20 0d 05 01 01 02 f9 2e 16 2d 00 0e",
-    "origin": "Static builder instantiation with explicit synthetic parameters; not a hardware capture"
+    "expected_bytes": "6e 20 0d 05 01 01 02 00 16 2d 2e f9 0e",
+    "origin": "Field order from the app's alarm bean and its add-alarm page; not a hardware capture"
   },
   {
     "id": "alarm-delete1",

@@ -49,7 +49,7 @@ def test_native_codec_matches_frozen_builder_literals(row):
         }
         action = "deviceFunctionItem" + prefixes[tuple(kw["prefix"])] if "prefix" in kw else ""
         result = codec.function(
-            args[0], kw.get("side", 0), action=action, single=not kw.get("nordic", False)
+            args[0], kw.get("side", 0), action=action, single=not kw.get("framed", False)
         )
     elif builder == "single_clock":
         result = codec.countdown(*args)
@@ -86,6 +86,11 @@ def test_native_codec_matches_every_catalog_literal():
             assert (control.save if save else control.code) == code
 
 
+@pytest.fixture(autouse=True)
+def no_list_wait(monkeypatch):
+    monkeypatch.setattr("custom_components.adjustable_bed.beds.richmat.alarms.LIST_SETTLE_S", 0)
+
+
 def make_client(layout=0, *, without_response=True):
     row = GATT[layout]
     write = MagicMock(
@@ -103,7 +108,7 @@ def make_client(layout=0, *, without_response=True):
     )
 
 
-async def runtime(hass, product="blue", layout=0):
+async def runtime(hass, product="blue", layout=1):
     entry = MockConfigEntry(
         domain=const.DOMAIN,
         title="Dream Sense",
@@ -143,7 +148,7 @@ async def test_exact_startup_probes_and_gatt_properties(hass, layout):
         await ctrl.start_notify()  # no second initialization on this session
     assert written(c) == (
         ["6e02010071", "6e08010178", "6e0a000179", "6e15010185"]
-        if layout == 0
+        if layout
         else ["00", "01", "01", "01"]
     )
     assert all(
@@ -154,8 +159,8 @@ async def test_exact_startup_probes_and_gatt_properties(hass, layout):
 
 
 def test_gatt_first_endpoints_last_format_and_write_property():
-    client = make_client(1, without_response=False)
-    client.services += make_client(0).services
+    client = make_client(0, without_response=False)
+    client.services += make_client(1).services
     selected = select(client, 2, "blue")
     assert selected.write is client.services[0].characteristics[0]
     assert selected.single is False and selected.response is True
@@ -177,9 +182,9 @@ async def test_all_product_actions_native_buttons_and_timer_shapes(hass, product
             await c.async_execute_controller_command(
                 lambda live, action=a: live.press(action.action, duration_ms=100)
             )
-        expected = [codec.function(a.code, single=layout == 1).hex()]
+        expected = [codec.function(a.code, single=layout == 0).hex()]
         if a.release:
-            expected += ["6e" if layout == 1 else "6e01006edd"]
+            expected += ["6e" if layout == 0 else "6e01006edd"]
         assert written(c) == expected
         c.client.write_gatt_char.reset_mock()
         if a.save is not None:
@@ -187,7 +192,7 @@ async def test_all_product_actions_native_buttons_and_timer_shapes(hass, product
             assert spec.hold is None
             with patch.object(ctrl, "_wait", AsyncMock()):
                 await c.async_execute_controller_command(spec.press_fn)
-            assert written(c) == [codec.function(a.save, single=layout == 1).hex()]
+            assert written(c) == [codec.function(a.save, single=layout == 0).hex()]
             c.client.write_gatt_char.reset_mock()
     assert not any("MinuteTimer" in s.key for s in ctrl.controller_button_specs)
     if product == "L2RM":
@@ -355,7 +360,7 @@ async def test_repeat_list_observed_ids_update_delete_and_stale_fence(hass):
             ctrl._notification(
                 session,
                 session.notify,
-                bytearray(codec.record_20_len(5, 2, 1, (7, 1, 69, 7, 30, 0))),
+                bytearray(codec.record_20_len(5, 1, 2, (7, 0, 7, 30, 69, 1))),
             )
 
     c.client.write_gatt_char.side_effect = reply
@@ -363,13 +368,13 @@ async def test_repeat_list_observed_ids_update_delete_and_stale_fence(hass):
     identity = ctrl.alarm_record_identity(request)
     await ctrl.configure_alarm(replace(request, record_identity=identity))
     assert written(c) == [
-        p.alarm_list().hex(), p.alarm_add(7, 1, 69, 7, 30).hex(), p.alarm_list().hex(),
+        p.alarm_list().hex(), p.alarm_add(7, 7, 30, 69, 1).hex(), p.alarm_list().hex(),
     ]
     assert set(ctrl._receive.alarms) == {7}
     await ctrl.check_alarm(request)
     identity = ctrl.alarm_record_identity(request)
     await ctrl.configure_alarm(replace(request, enabled=False, record_identity=identity))
-    assert written(c)[-2:] == [p.alarm_add(7, 0, 69, 7, 30).hex(), p.alarm_list().hex()]
+    assert written(c)[-2:] == [p.alarm_add(7, 7, 30, 69, 0).hex(), p.alarm_list().hex()]
     await ctrl.check_alarm(request)
     identity = ctrl.alarm_record_identity(request)
     await ctrl.delete_alarm(7, identity)
@@ -510,7 +515,7 @@ async def test_observed_record_fence_is_checked_inside_paced_writer(hass):
     session = ctrl._session
     ctrl._notification(session, session.notify, bytearray.fromhex("6e09010078"))
     ctrl._notification(
-        session, session.notify, bytearray(codec.record_20_len(5, 2, 1, (7, 249, 69, 7, 30, 0)))
+        session, session.notify, bytearray(codec.record_20_len(5, 1, 2, (7, 0, 7, 30, 69, 249)))
     )
     identity = (7, ctrl._receive.alarm_revision)
     entered, unblock = asyncio.Event(), asyncio.Event()
@@ -524,7 +529,7 @@ async def test_observed_record_fence_is_checked_inside_paced_writer(hass):
     task = asyncio.create_task(ctrl.delete_alarm(7, identity))
     await entered.wait()
     ctrl._notification(
-        session, session.notify, bytearray(codec.record_20_len(5, 2, 1, (7, 249, 69, 7, 31, 0)))
+        session, session.notify, bytearray(codec.record_20_len(5, 1, 2, (7, 0, 7, 31, 69, 249)))
     )
     unblock.set()
     with raises_key("dreamsense_alarm_record"):
@@ -539,7 +544,7 @@ async def test_shared_repeat_requires_explicit_observed_slot_and_delete_action(h
     session = ctrl._session
     ctrl._notification(session, session.notify, bytearray.fromhex("6e09010078"))
     ctrl._notification(
-        session, session.notify, bytearray(codec.record_20_len(5, 2, 1, (7, 249, 69, 7, 30, 0)))
+        session, session.notify, bytearray(codec.record_20_len(5, 1, 2, (7, 0, 7, 30, 69, 249)))
     )
     await services.async_register_services(hass)
     with patch.object(
@@ -561,10 +566,10 @@ async def test_shared_repeat_requires_explicit_observed_slot_and_delete_action(h
 
 def test_alarm_list_keeps_separately_notified_records_and_no_array_extension():
     state = Receive()
-    state.feed(codec.record_20_len(5, 2, 1, (1, 1, 69, 7, 30, 0)))
-    state.feed(codec.record_20_len(5, 2, 1, (7, 249, 46, 22, 45, 0)))
+    state.feed(codec.record_20_len(5, 1, 2, (1, 0, 7, 30, 69, 1)))
+    state.feed(codec.record_20_len(5, 1, 2, (7, 0, 22, 45, 46, 249)))
     assert set(state.alarms) == {1, 7}
-    state.feed(codec.record_20_len(5, 3, 1, (7, 248, 46, 22, 45, 0)))
+    state.feed(codec.record_20_len(5, 1, 3, (7, 0, 22, 45, 46, 248)))
     assert state.alarms[7].repeat == 248
 
 
@@ -579,7 +584,7 @@ async def test_selection_survives_controller_rebuild_and_raw_link_rejects_right(
         for e in _select_entities_for(hass, c)
         if getattr(getattr(e, "_spec", None), "key", None) == "dreamsense_selected_side"
     )
-    for layout in (0, 1):
+    for layout in (1, 0):
         ctrl.on_disconnect()
         c._client = make_client(layout)
         replacement = await create_controller(c, "dreamsense", "orange", c._client)
@@ -588,7 +593,7 @@ async def test_selection_survives_controller_rebuild_and_raw_link_rejects_right(
         await replacement.start_notify()
         c.client.write_gatt_char.reset_mock()
         assert replacement._selection.side == "right"
-        if layout == 0:
+        if layout == 1:
             await c.async_execute_controller_command(
                 lambda live: live.press("HeadUp", duration_ms=100)
             )
@@ -658,7 +663,7 @@ async def test_cancelled_timer_final_write_preserves_delivery(hass):
 
 
 @pytest.mark.parametrize(
-    ("layout", "frames"), [(0, ["6e0100bc2b", "6e0100bd2c"]), (1, ["bc", "bd"])]
+    ("layout", "frames"), [(1, ["6e0100bc2b", "6e0100bd2c"]), (0, ["bc", "bd"])]
 )
 async def test_sync_switch_sends_once_and_publishes_each_change(hass, layout, frames):
     from custom_components.adjustable_bed.beds.dreamsense.controller import SYNC
@@ -683,7 +688,7 @@ async def test_retired_delivery_never_repopulates_connection_state(hass, record)
     identity = None
     if record:
         ctrl._notification(
-            session, session.notify, bytearray(codec.record_20_len(5, 2, 1, (7, 1, 69, 7, 30, 0)))
+            session, session.notify, bytearray(codec.record_20_len(5, 1, 2, (7, 0, 7, 30, 69, 1)))
         )
         identity = (7, ctrl._receive.alarm_revision)
     entered, finish = asyncio.Event(), asyncio.Event()
@@ -715,7 +720,7 @@ async def test_delete_rejects_non_whole_id_before_any_write(hass, number):
     session = ctrl._session
     ctrl._notification(session, session.notify, bytearray.fromhex("6e09010078"))
     ctrl._notification(
-        session, session.notify, bytearray(codec.record_20_len(5, 2, 1, (7, 1, 69, 7, 30, 0)))
+        session, session.notify, bytearray(codec.record_20_len(5, 1, 2, (7, 0, 7, 30, 69, 1)))
     )
     await services.async_register_services(hass)
     with (
@@ -741,7 +746,7 @@ async def test_shared_alarm_accepts_observed_byte_id_without_inventing_capacity(
             ctrl._notification(
                 session,
                 session.notify,
-                bytearray(codec.record_20_len(5, 2, 1, (200, 1, 69, 7, 30, 0))),
+                bytearray(codec.record_20_len(5, 1, 2, (200, 0, 7, 30, 69, 1))),
             )
 
     c.client.write_gatt_char.side_effect = reply
@@ -762,31 +767,37 @@ async def test_shared_alarm_accepts_observed_byte_id_without_inventing_capacity(
             blocking=True,
         )
     assert written(c) == [
-        p.alarm_list().hex(), p.alarm_add(200, 1, 69, 7, 30).hex(), p.alarm_list().hex(),
+        p.alarm_list().hex(), p.alarm_add(200, 7, 30, 69, 1).hex(), p.alarm_list().hex(),
     ]
 
 
 @pytest.mark.parametrize(("occupied", "expected"), (
-    ((), "6e200d050101010145071e000e"),
-    ((1, 3, 200), "6e200d050101020145071e000f"),
+    ((), "6e200d0501010100071e45010e"),
+    ((1, 3, 200), "6e200d0501010200071e45010f"),
     (tuple(range(1, 8)), None),
 ))
-async def test_new_repeat_alarm_allocates_from_current_list_and_refreshes(
+async def test_new_repeat_alarm_reads_the_list_before_it_takes_a_number(
     hass, occupied, expected,
 ):
+    """The owner may never have seen these alarms: nothing was read on this connection."""
     c, ctrl = await runtime(hass, "AFEG300")
     session = ctrl._session
     ctrl._notification(session, session.notify, bytearray.fromhex("6e09010078"))
 
-    for number in occupied:
-        ctrl._notification(
-            session, session.notify,
-            bytearray(codec.record_20_len(5, 2, 1, (number, 0, 69, 8, 30, 0))),
-        )
+    async def reply(_char, data, **_kwargs):
+        if data == p.alarm_list():
+            for number in occupied:
+                ctrl._notification(
+                    session, session.notify,
+                    bytearray(codec.record_20_len(5, 1, 2, (number, 0, 8, 30, 69, 0))),
+                )
+
+    c.client.write_gatt_char.side_effect = reply
+    query = p.alarm_list().hex()
 
     async def wait(ms, _event=None):
         if ms == 200:
-            assert written(c) == [expected]
+            assert written(c) == [query, expected]
 
     ctrl._wait = AsyncMock(side_effect=wait)
     await services.async_register_services(hass)
@@ -797,10 +808,10 @@ async def test_new_repeat_alarm_allocates_from_current_list_and_refreshes(
         if expected is None:
             with raises_key("richmat_repeat_alarm_full"):
                 await hass.services.async_call(const.DOMAIN, "set_alarm", data, blocking=True)
-            assert written(c) == []
+            assert written(c) == [query]
         else:
             await hass.services.async_call(const.DOMAIN, "set_alarm", data, blocking=True)
-            assert written(c) == [expected, "6e2008050100009c"]
+            assert written(c) == [query, expected, query]
             assert any(call.args[0] == 200 for call in ctrl._wait.await_args_list)
 
 
@@ -812,7 +823,7 @@ async def test_new_repeat_alarm_rejects_slot_taken_during_write_pacing(hass):
     def record(number, op):
         ctrl._notification(
             session, session.notify,
-            bytearray(codec.record_20_len(5, op, 1, (number, 1, 69, 8, 30, 0))),
+            bytearray(codec.record_20_len(5, 1, op, (number, 0, 8, 30, 69, 1))),
         )
 
     record(3, 2)
@@ -831,7 +842,7 @@ async def test_new_repeat_alarm_rejects_slot_taken_during_write_pacing(hass):
     ctrl._last_write = asyncio.get_running_loop().time()
     with raises_key("dreamsense_alarm_record"):
         await ctrl.configure_alarm(replace(request, record_identity=identity))
-    assert written(c) == []
+    assert written(c) == [p.alarm_list().hex()]
 
 
 async def test_repeat_alarm_slots_survive_refresh_and_a_delivered_delete_frees_its_number(hass):
@@ -842,7 +853,7 @@ async def test_repeat_alarm_slots_survive_refresh_and_a_delivered_delete_frees_i
     def record(number):
         ctrl._notification(
             session, session.notify,
-            bytearray(codec.record_20_len(5, 2, 1, (number, 1, 69, 8, 30, 0))),
+            bytearray(codec.record_20_len(5, 1, 2, (number, 0, 8, 30, 69, 1))),
         )
 
     record(1)
@@ -856,7 +867,7 @@ async def test_repeat_alarm_slots_survive_refresh_and_a_delivered_delete_frees_i
     ctrl._wait = AsyncMock()
     await ctrl.query_alarms(number=1)
     assert tuple(ctrl._receive.alarms) == (1,)
-    c.client.write_gatt_char.reset_mock(side_effect=True)
+    c.client.write_gatt_char.reset_mock()
 
     request = AlarmRequest(
         enabled=True, hour=7, minute=30, wake_action="zero_g", slot_provided=False,
@@ -865,7 +876,8 @@ async def test_repeat_alarm_slots_survive_refresh_and_a_delivered_delete_frees_i
     await ctrl.check_alarm(request)
     identity = ctrl.alarm_record_identity(request)
     assert identity is not None and identity[0] == 3
-    assert written(c) == []
+    assert written(c) == [p.alarm_list().hex()]
+    c.client.write_gatt_char.reset_mock(side_effect=True)
 
     await ctrl.delete_alarm(1, ctrl.validate_record(1))
     for _ in range(2):
@@ -875,8 +887,8 @@ async def test_repeat_alarm_slots_survive_refresh_and_a_delivered_delete_frees_i
     identity = ctrl.alarm_record_identity(request)
     assert identity is not None and identity[0] == 4
     assert written(c)[1:] == [
-        "6e200d050101010145071e000e", "6e2008050100009c",
-        "6e200d050101030145071e0010", "6e2008050100009c",
+        "6e200d0501010100071e45010e", "6e2008050100009c",
+        "6e200d0501010300071e450110", "6e2008050100009c",
     ]
 
 
@@ -944,7 +956,7 @@ async def test_repeat_alarm_identity_ignores_other_records_but_fences_changes(
         ctrl._notification(
             session,
             session.notify,
-            bytearray(codec.record_20_len(5, 2, 1, (number, 1, 69, 7, minute, 0))),
+            bytearray(codec.record_20_len(5, 1, 2, (number, 0, 7, minute, 69, 1))),
         )
 
     async def reply(_char, data, **_kwargs):
@@ -971,7 +983,7 @@ async def test_repeat_alarm_identity_ignores_other_records_but_fences_changes(
     ctrl._last_write = asyncio.get_running_loop().time()
     if operation == "update":
         command = ctrl.configure_alarm(replace(request, record_identity=identity))
-        expected = p.alarm_add(7, 1, 69, 7, 30)
+        expected = p.alarm_add(7, 7, 30, 69, 1)
     else:
         command = ctrl.delete_alarm(7, identity)
         expected = p.alarm_delete(7)
@@ -989,7 +1001,7 @@ async def test_repeat_alarm_identity_ignores_other_records_but_fences_changes(
 async def test_same_raw_created_selector_tracks_framed_and_raw_reconnects(hass):
     from custom_components.adjustable_bed.select import _select_entities_for
 
-    c, ctrl = await runtime(hass, "orange", 1)
+    c, ctrl = await runtime(hass, "orange", 0)
     selector = next(
         e
         for e in _select_entities_for(hass, c)
@@ -1000,7 +1012,7 @@ async def test_same_raw_created_selector_tracks_framed_and_raw_reconnects(hass):
     assert selector.options == ["left"]
     unsubscribe = c.register_controller_state_callback(selector._handle_controller_state_update)
     try:
-        for layout in (0, 1):
+        for layout in (1, 0):
             ctrl.on_disconnect()
             c._client = make_client(layout)
             ctrl = await create_controller(c, "dreamsense", "orange", c._client)
@@ -1008,7 +1020,7 @@ async def test_same_raw_created_selector_tracks_framed_and_raw_reconnects(hass):
             ctrl._wait = AsyncMock()
             await ctrl.start_notify()
             c.client.write_gatt_char.reset_mock()
-            if layout == 0:
+            if layout == 1:
                 assert selector.options == ["left", "right"]
                 assert shown[-1] == ["left", "right"]
                 await selector.async_select_option("right")
@@ -1037,7 +1049,7 @@ async def test_raw_cached_selector_stays_left_only_during_disconnect(hass):
     from custom_components.adjustable_bed.beds.dreamsense.controller import DreamSenseController
     from custom_components.adjustable_bed.select import _select_entities_for
 
-    c, ctrl = await runtime(hass, "orange", 1)
+    c, ctrl = await runtime(hass, "orange", 0)
     selector = next(
         e
         for e in _select_entities_for(hass, c)
@@ -1053,7 +1065,7 @@ async def test_raw_cached_selector_stays_left_only_during_disconnect(hass):
         await selector.async_select_option("right")
     assert ctrl._selection.side == "left"
     await selector.async_select_option("left")
-    assert snapshot["single"] is True
+    assert snapshot["bare_keys"] is True
     # A matching stored snapshot also gates a fresh process's offline controller.
     other = AdjustableBedCoordinator(
         hass,

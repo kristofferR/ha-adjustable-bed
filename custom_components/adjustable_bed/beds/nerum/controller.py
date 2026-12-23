@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 from collections.abc import Callable
 from dataclasses import dataclass, replace
+from functools import partial
 from typing import TYPE_CHECKING, Final
 
 from bleak import BleakClient
@@ -25,7 +26,7 @@ from ...profiles import nerum as app
 from ...state_keys import UNDER_BED_LIGHTS_ON
 from ..base import BedController, ProfileExecution
 from ..builder import BuildContext
-from ..cancellation import settled
+from ..cancellation import attempt_all, settled
 from ..entity_specs import (
     ControllerButtonSpec,
     ControllerHoldSpec,
@@ -173,18 +174,26 @@ class NerumController(ProfileExecution[app.NerumProfile], BedController):
         async def release() -> None:
             loop = asyncio.get_running_loop()
             started = loop.time()
-            # One motorStop on Nerum; the generic 2/3/4 pages dispatch it twice.
-            for offset in self.profile.release_ms:
-                await asyncio.sleep(max(0, started + offset / 1000 - loop.time()))
-                if (
-                    self._link is not link
-                    or self.client is not link.client
-                    or not link.client.is_connected
-                ):
-                    return
-                for _ in range(2 if motor and self.layout != "nerum" else 1):
+            current = True
+
+            async def stop(offset: int) -> None:
+                nonlocal current
+                if current:
+                    await asyncio.sleep(max(0, started + offset / 1000 - loop.time()))
+                    current = (
+                        self._link is link
+                        and self.client is link.client
+                        and link.client.is_connected
+                    )
+                if current:
                     await self._write(link, app.build(self.profile.key, 6), asyncio.Event())
-            if (context := current_command_context()) is not None:
+
+            # One motorStop on Nerum; the generic 2/3/4 pages dispatch it twice.
+            twice = 2 if motor and self.layout != "nerum" else 1
+            await attempt_all(
+                partial(stop, offset) for offset in self.profile.release_ms for _ in range(twice)
+            )
+            if current and (context := current_command_context()) is not None:
                 context.cleanup_stop_sent = True
 
         await settled(release())

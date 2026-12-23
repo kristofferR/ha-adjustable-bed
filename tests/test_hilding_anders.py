@@ -320,9 +320,9 @@ async def test_late_backend_timeout_never_dispatches_another_release():
     assert release_times == [pytest.approx(0.01)]
 
 
-@pytest.mark.parametrize("release_stalls", [False, True])
+@pytest.mark.parametrize(("release_stalls", "releases"), [(False, 11), (True, 12)])
 async def test_scheduler_stop_releases_active_motion_without_reconnecting(
-    hass, monkeypatch, release_stalls,
+    hass, monkeypatch, release_stalls, releases,
 ):
     entry = entry_for(hass, {const.CONF_BED_TYPE: APP, CONFIRMED: ADDRESS})
     coordinator = AdjustableBedCoordinator(hass, entry)
@@ -360,13 +360,15 @@ async def test_scheduler_stop_releases_active_motion_without_reconnecting(
             _, stop_result = await asyncio.gather(movement, stop, return_exceptions=True)
             if release_stalls:
                 assert isinstance(stop_result, BedCommandTimedOutError)
+                # The release never went out, so the next STOP sends it.
+                release_stalls = False
             else:
                 assert stop_result is None
             await coordinator.async_stop_command()
         assert context is not None
-        assert context.cleanup_stop_sent is (not release_stalls)
+        assert context.cleanup_stop_sent is (releases == 11)
         assert [call.args[1].hex() for call in client.write_gatt_char.await_args_list] == [
-            FRAMES["back_up"], *([FRAMES["release"]] * (1 if release_stalls else 11)),
+            FRAMES["back_up"], *([FRAMES["release"]] * releases),
         ]
         ensure.assert_awaited_once()
     finally:

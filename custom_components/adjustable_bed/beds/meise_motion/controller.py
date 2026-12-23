@@ -611,7 +611,7 @@ class MeiseMotionController(ProfileExecution[app.Profile], MLineTransportControl
         self.validate_sleep_settings()
         self.validate_user_control()
         link, cancel = self._live(), self._coordinator.cancel_command
-        frame = settings.anti_snore(position, level) if enabled else wire.anti_snore(False, 0, 0)
+        frame = wire.anti_snore(enabled, level, position)
         await self._write(link, frame, cancel)
         if await self._pause(ANTI_SNORE_REPEAT_SECONDS, cancel):
             note_frame_skipped()

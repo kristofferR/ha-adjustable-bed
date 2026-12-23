@@ -1,16 +1,16 @@
-"""MotoSleep 5.1.5 HHC WR1140, legacy manual entries and Power Bob 2.0.3.
+"""MotoSleep HHC models WR1140 and G, a MOTO page, legacy manual entries and Power Bob 2.0.3.
 
 The MotoSleep report was not retained. Its HHC and legacy examples come
 from docs/beds/motomotion.md and MOTOSLEEP_FRAMES in tests/motomotion_vectors.py.
 Only Power Bob uses the 2026-12-03 com.HHC.PowerBob seal (2025061101).
 That partial report covers ARM64 lights, status and representative non-light
-commands. The guide supplies panel-specific release rules.
+commands. Every panel of both apps releases a motor with the same five writes.
 
 Names, GATT properties, fault timing and receiver persistence are synthetic.
 Power Bob starts with the report's example values. The synthetic receiver
 uses 75 tokens with an alarm and 39 otherwise. On $z it returns a changed
 status in two immediate fragments, also on the first request of each link.
-Neither app reports positions. MotoSleep has no status replies.
+Neither app reports positions. The synthetic MotoSleep receiver sends no status.
 """
 
 from __future__ import annotations
@@ -25,6 +25,7 @@ from . import FiniteProbe, Notify, Recipe, Route
 
 _SERVICE = "0000ffe0-0000-1000-8000-00805f9b34fb"
 _CHANNEL = "0000ffe1-0000-1000-8000-00805f9b34fb"
+_REPORTS = "0000ffe2-0000-1000-8000-00805f9b34fb"  # MotoSleep's; Power Bob's is the channel.
 _TIMER = "power_bob_motion_sensor_timer"
 
 
@@ -41,16 +42,15 @@ def _digits(data: bytes) -> bytes:
 class _Remote:
     """Track refreshes and complete five-write releases across command boundaries."""
 
-    def __init__(self, moves: bytes, taps: bytes, *, release: bool) -> None:
+    def __init__(self, moves: bytes, taps: bytes) -> None:
         self.moves = moves
         self.taps = taps
-        self.release = release
         self.held = b""
         self.stops = 0
         self.channel = 0
 
     def _key(self, key: bytes) -> None:
-        if key == b"b" and self.release:
+        if key == b"b":
             self.held = b""
             self.stops = (self.stops + 1) % 5
         elif self.stops or (self.held and key != self.held):
@@ -68,32 +68,37 @@ class _Remote:
     def _boundary(self) -> None:
         if self.channel:
             raise ValueError("Incomplete RGB update")
-        if self.release and (self.held or self.stops):
+        if self.held or self.stops:
             raise ValueError("Incomplete motor release")
-        self.held = b""  # A15 ends a move by ending refreshes.
 
 
 class _MotoSleep(_Remote):
     def __init__(self, *, legacy: bool, wrapped: bool) -> None:
         super().__init__(
-            b"KLMN" if legacy else b"KLMNpqPQ", b"O" if legacy else b"ABCDORSTUVZa", release=True
+            b"KLMN" if legacy else b"KLMNpqPQ", b"O" if legacy else b"ABCDORSTUVZa"
         )
         self.legacy = legacy
         self.wrapped = wrapped
+        self.subscribed = False
 
     def respond(self, action: str, uuid: str, data: bytes, now_ms: int, notify: Notify) -> bytes:
         if action == "before":
             self._boundary()
-        elif action != "write" or uuid != _CHANNEL:
+        elif action == "subscribe" and uuid == _REPORTS and not self.legacy:
+            self.subscribed = True
+        elif action != "write" or uuid != _CHANNEL or not (self.legacy or self.subscribed):
             raise ValueError(f"Unexpected MotoSleep {action} on {uuid}")
+        elif data == b"$z" and not self.legacy and not self.wrapped:
+            pass  # A light setting follows. The app drops $z for wrapped names.
         elif self.wrapped and len(data) == 6 and data.startswith(b"$#$") and data.endswith(b"R\r"):
             self._key(data[3:4])
         elif not self.wrapped and len(data) == 2 and data.startswith(b"$"):
             self._key(data[1:])
         elif not self.legacy and len(data) == 19 and data.endswith(b"R\r"):
             digits = _digits(data)
-            if digits not in (b"0001200000", b"0001500000"):  # MainPanel sync on/off
-                self._color(int(digits[5:]), int(digits[:5]))
+            timer = digits[:5] == b"00319" and int(digits[5:]) <= 540
+            if not timer and digits not in (b"0001200000", b"0001500000"):  # MainPanel sync
+                self._color(int(digits[:5]), int(digits[5:]))
         else:
             raise ValueError(f"Unexpected MotoSleep frame {data!r}")
         return b""
@@ -110,14 +115,47 @@ class _MotoSleep(_Remote):
         return None
 
 
+class _Moto(_Remote):
+    """A binary MOTO page: one word per key, a zero word five times to release."""
+
+    _MOVES = frozenset({1, 2, 4, 8, 0x10, 0x20, 0x40, 0x80, 0x100, 0x200})
+    _TAPS = frozenset({0x8009, 0x800A, 0x800B, 0x800C, 0x800D, 0x800E, 0x8014, 0x811D, 0x811E})
+
+    def __init__(self) -> None:
+        super().__init__(b"", b"")
+
+    def respond(self, action: str, uuid: str, data: bytes, now_ms: int, notify: Notify) -> bytes:
+        if action == "before":
+            self._boundary()
+            return b""
+        if action != "write" or uuid != _CHANNEL:
+            raise ValueError(f"Unexpected MOTO {action} on {uuid}")
+        body = data[2:6]
+        if data != b"$#" + body + bytes((reduce(xor, body), 65, 13)) or body[2:] != b"\0\0":
+            raise ValueError(f"Invalid MOTO frame {data!r}")
+        key = int.from_bytes(body[:2])
+        if not key:
+            self.held = b""
+            self.stops = (self.stops + 1) % 5
+        elif self.stops or (self.held and body != self.held):
+            raise ValueError("Changed key before release")
+        elif key in self._MOVES:
+            self.held = body
+        elif key not in self._TAPS:
+            raise ValueError(f"Unavailable MOTO key {key:#x}")
+        return b""
+
+    def intended(self, name: str, error: str, detail: str, *, declared: bool) -> str | None:
+        return None
+
+
 class _PowerBob(_Remote):
     loss_deadline_ms = 7
 
-    def __init__(self, *, wr1140: bool, rgb_supported: bool, alarm: bool) -> None:
+    def __init__(self, *, four_way: bool, rgb_supported: bool, alarm: bool) -> None:
         super().__init__(
-            b"KLMNpqPQ" if wr1140 else b"KLMNPQ",
-            b"ABCDORSTUVZa" if wr1140 else b"AORSTUVZa",
-            release=wr1140,
+            b"KLMNpqPQ" if four_way else b"KLMNPQ",
+            b"ABCDORSTUVZa" if four_way else b"AORSTUVZa",
         )
         self.rgb_supported = rgb_supported
         self.rgb = [120, 60, 0]
@@ -224,19 +262,21 @@ def build(route: Route) -> Recipe | None:
         or _CHANNEL not in route.layout.get("services", {}).get(_SERVICE, ())
     ):
         return None
-    name = route.entry_data.get("ble_device_name") or ""
+    name = (route.entry_data.get("ble_device_name") or "").upper()
     props = route.layout.get("properties", {}).get(_CHANNEL, ())
     # Both cancellations land between actual pulses, even with Power Bob's initial 100 ms delay.
     finite = FiniteProbe(cover("back", "open"), 550, 350)
-    if "HHC" in name and len(name) == 14:
-        wr1140 = name[8] == "9" and name[9] in "5678"
-        if not wr1140 and name[8:10] != "15" and name[8] != "A":
+    legacy = "HHC" not in name or len(name) < 14
+    if not legacy and name[8] in "0123456789ABCD" and name[11] != "M":
+        # Panels Four and WR1140 share their keys, colour page and release.
+        four_way = name[8] == "4" or (name[8] == "9" and name[9] in "5678")
+        if not four_way and name[8:10] != "15" and name[8] != "A":
             return None
         if not {"write-without-response", "notify"}.issubset(props):
             return None
         alarm = name[11] == "E"
         # A15 has the remote toggle even on units that ignore Mood RGB settings.
-        rgb_supported = wr1140 and name[10] != "D"
+        rgb_supported = four_way and name[10] != "D"
         extra = {f"number:{_TIMER}=30": set_value("number", _TIMER, 30)}
         if rgb_supported:
             extra["light:blue"] = method("set_light_color", (0, 0, 255))
@@ -251,16 +291,16 @@ def build(route: Route) -> Recipe | None:
                 }
             )
         return Recipe(
-            _PowerBob(wr1140=wr1140, rgb_supported=rgb_supported, alarm=alarm),
+            _PowerBob(four_way=four_way, rgb_supported=rgb_supported, alarm=alarm),
             startup=("async_after_connect", "await_startup"),
             finite=finite,
             extra=extra,
             loss_after_ms=3 if alarm else None,
         )
-    name = name.upper()
-    if "write" not in props or name.startswith("MOTO"):
+    if "write" not in props:
         return None
-    legacy = "HHC" not in name
-    if not legacy and not (len(name) > 18 and name[16] == "9" and name[18] in "5678"):
+    if name.startswith("MOTO"):
+        return Recipe(_Moto(), finite=finite)
+    if not legacy and name[8] != "G" and not (name[8] == "9" and name[9] in "5678"):
         return None
-    return Recipe(_MotoSleep(legacy=legacy, wrapped=legacy or name[22:23] == "M"), finite=finite)
+    return Recipe(_MotoSleep(legacy=legacy, wrapped=legacy or name[11] == "M"), finite=finite)

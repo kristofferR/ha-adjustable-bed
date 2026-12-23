@@ -12,7 +12,7 @@ from bleak import BleakClient
 from bleak.backends.characteristic import BleakGATTCharacteristic
 from homeassistant.util import dt as dt_util
 
-from ...alarm import AlarmCapability, AlarmRequest
+from ...alarm import AlarmCapability, AlarmRequest, day_bit
 from ...card import CARD_MASSAGE, CARD_MASSAGE_TIMER, CARD_UTILITY
 from ...codec import keeson as codec
 from ...command_scheduler import (
@@ -139,7 +139,6 @@ class KonfurtController(KeesonController):
 
     @property
     def alarm_capability(self) -> AlarmCapability:
-        # Source always selects today's weekday, even if its time has passed.
         return AlarmCapability(wake_actions=tuple(app.ALARM_TYPES), cancel_running=True)
 
     def validate_alarm(self, alarm: AlarmRequest) -> None:
@@ -374,7 +373,7 @@ class KonfurtController(KeesonController):
             await self._write(link, codec.clock(now), cancel)
             await cancellable(asyncio.sleep(max(0, started + app.ALARM_DELAY_MS / 1000 - asyncio.get_running_loop().time())), cancel)
             recheck_next_frame()
-            frame = app.alarm(alarm.hour, alarm.minute, 1 << ((now.weekday() + 1) % 7),
+            frame = app.alarm(alarm.hour, alarm.minute, day_bit(alarm.occurrence()),
                               app.ALARM_TYPES[alarm.wake_action])
         else:
             frame = app.alarm(0, 0, 0, 0)

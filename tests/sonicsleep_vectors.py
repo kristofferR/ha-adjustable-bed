@@ -22,21 +22,21 @@ def encode(row):
     """Only adapt fixture inputs; never execute the analyst's oracle."""
     if row["kind"] == "cached_toggle":
         received = bytes.fromhex(row["received"])
-        return codec.record(5, 1, 1, (*received[6:11], received[11] & 254 | int(row["enabled"])))
+        return codec.record_20_len(5, 1, 1, (*received[6:11], received[11] & 254 | int(row["enabled"])))
     p = row["inputs"]
     action = p["action"]
     if row["kind"] == "function":
         enum = {"exit_limit": "deviceFunctionItemExitLimit", "query_clock": "deviceFunctionItemCheckClock"}.get(action, "")
         return codec.function(CODES[action], action=enum, single=p["route"] == "Nordic")
     if action == "list_alarms":
-        return codec.record(5, 1, 0, (0,))
+        return codec.record_20_len(5, 1, 0, (0,))
     if action == "query_link_name":
-        return codec.record(6, 3, 0, (0,))
+        return codec.record_20_len(6, 3, 0, (0,))
     if action == "delete_alarm":
-        return codec.record(5, 2, 1, (p["id"],))
+        return codec.record_20_len(5, 2, 1, (p["id"],))
     if action == "upsert_alarm":
         mask = sum(1 << (7 - d) for d in p["weekdays"]) | int(p["enabled"])
-        return codec.record(5, 1, 1, (p["id"], 0, p["hour"], p["minute"], CODES[p["mode"]], mask))
+        return codec.record_20_len(5, 1, 1, (p["id"], 0, p["hour"], p["minute"], CODES[p["mode"]], mask))
     if action == "sync_epoch":
         now = datetime.fromtimestamp(p["epoch_seconds"], timezone(timedelta(minutes=p["zone_minutes"])))
         return codec.time_sync(now)[0]

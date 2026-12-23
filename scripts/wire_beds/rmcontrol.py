@@ -69,9 +69,9 @@ _ABSENT = {
         *_NO_MASSAGE,
     },
 }
-_UNIX = bytes.fromhex("6e0c20080201")
-_CALENDAR = bytes.fromhex("6e0d20080301")
-_SLEEP = bytes.fromhex("6e0820060300009f")
+_UNIX = bytes.fromhex("6e200c080201")
+_CALENDAR = bytes.fromhex("6e200d080301")
+_SLEEP = bytes.fromhex("6e2008060300009f")
 _CLOCK = bytes.fromhex("6e08010178")
 _LIGHT = bytes.fromhex("6e0a000179")
 
@@ -173,9 +173,9 @@ class RMControl:
             self._sync(data)
         elif self.product == "ADRM" and len(data) == 5 and data[1] in (5, 6):
             self._countdown(data, notify)
-        elif self.product == "MXRN" and data[2:4] == b"\x20\x05":
+        elif self.product == "MXRN" and data[1:2] == b"\x20" and data[3] == 5:
             self._repeat(data, notify)
-        elif self.product == "HNRN" and data[2:4] == b"\x20\x06":
+        elif self.product == "HNRN" and data[1:2] == b"\x20" and data[3] == 6:
             self._snore(data, notify)
         else:
             raise ValueError(f"Unexpected RMControl {self.product} frame {data.hex()}")
@@ -227,14 +227,14 @@ class RMControl:
         notify(self.notifier, bytes.fromhex("6e07010177" if minutes else "6e07010278"))
 
     def _repeat(self, data: bytes, notify: Notify) -> None:
-        if data == bytes.fromhex("6e0820050100009c"):
+        if data == bytes.fromhex("6e2008050100009c"):
             for record in self.alarms.values():
                 notify(self.notifier, _checked(bytes.fromhex("6e200d050102") + record))
         elif (
-            data.startswith(bytes.fromhex("6e0820050201")) and len(data) == 8 and 1 <= data[6] <= 7
+            data.startswith(bytes.fromhex("6e2008050201")) and len(data) == 8 and 1 <= data[6] <= 7
         ):
             self.alarms.pop(data[6], None)
-        elif data.startswith(bytes.fromhex("6e0d20050101")) and len(data) == 13:
+        elif data.startswith(bytes.fromhex("6e200d050101")) and len(data) == 13:
             slot, flag, hour, minute, command, days = data[6:-1]
             if (
                 not 1 <= slot <= 7
@@ -242,7 +242,8 @@ class RMControl:
                 or hour >= 24
                 or minute >= 60
                 or not days
-                or days & 1
+                # The app appends its on/off switch as the last bit (getRepeatCode).
+                or not days & 1
                 or command not in _ALARMS["MXRN"]
             ):
                 raise ValueError("Bad repeat alarm fields")
@@ -251,22 +252,22 @@ class RMControl:
             raise ValueError("Invalid repeat alarm request")
 
     def _snore(self, data: bytes, notify: Notify) -> None:
-        if data == bytes.fromhex("6e0820060100009d"):
+        if data == bytes.fromhex("6e2008060100009d"):
             notify(
                 self.notifier,
                 _checked(bytes.fromhex("6e200906010300") + bytes([self.snore_enabled])),
             )
-        elif data == bytes.fromhex("6e09200605000000a2"):
+        elif data == bytes.fromhex("6e20090605000000a2"):
             mode, value = self.snore_config
             notify(self.notifier, _checked(bytes.fromhex("6e200a06050200") + bytes([mode, value])))
         elif (
-            data.startswith(bytes.fromhex("6e092006010100"))
+            data.startswith(bytes.fromhex("6e200906010100"))
             and len(data) == 9
             and data[7] in (0, 1)
         ):
             self.snore_enabled = data[7]
         elif (
-            data.startswith(bytes.fromhex("6e0a20060501"))
+            data.startswith(bytes.fromhex("6e200a060501"))
             and len(data) == 10
             and data[6] in (1, 2)
             and data[7] == 0

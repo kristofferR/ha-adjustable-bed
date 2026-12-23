@@ -65,10 +65,10 @@ async def test_every_profile_builds_and_owns_only_its_side_configuration(hass, c
         assert obj.product == PRODUCTS[resolve_product(key)]
         assert obj.catalog.key == "galaxy"
         assert obj.choices.release == RUNTIMES[obj.product_key].initial_release
-        # Every control holds, except where a held press would reach a save unasked.
+        # Every control holds, except where a held press would reach a save or a reset unasked.
         assert all(
             (s.hold is None)
-            is (obj._long_press_saves(a := CATALOG.actions[s.key.removeprefix("goodvibe_")]) or tap_saves(a.label, a.short))
+            is (s.enforce_confirmation or obj._long_press_saves(a := CATALOG.actions[s.key.removeprefix("goodvibe_")]) or tap_saves(a.label, a.short))
             for s in obj.controller_button_specs
             if s.key.removeprefix("goodvibe_") in CATALOG.actions
             and not CATALOG.actions[s.key.removeprefix("goodvibe_")].local
@@ -264,10 +264,10 @@ async def test_bed_setting_builders_and_reported_capability_preflight(coordinato
         request.validate(obj)
     obj._event("deviceCharacteristicsSubscriptionClockEvent", None)
     request.validate(obj)
-    assert request.frames(obj)[0][:6] == bytes.fromhex("6e0d20050101")
+    assert request.frames(obj)[0][:6] == bytes.fromhex("6e200d050101")
     obj._event("deviceSleepAdvNameEvent", list(b"RM-A"))
     Request("snore_count", value=3).validate(obj)
-    assert Request("snore_count", value=3).frames(obj) == (bytes.fromhex("6e0a20060501010003a8"),)
+    assert Request("snore_count", value=3).frames(obj) == (bytes.fromhex("6e200a060501010003a8"),)
     obj.on_disconnect()
     with pytest.raises(ValueError, match="has not reported that it offers this"):
         request.validate(obj)
@@ -285,9 +285,9 @@ async def test_startup_uses_product_queries_and_stale_replies_are_ignored(coordi
     ):
         await obj.start_notify()
     frames = writes(coordinator)
-    assert frames[0][:6] == bytes.fromhex("6e0c20080201")
-    assert frames[1][:6] == bytes.fromhex("6e0d20080301")
-    assert frames[2] == bytes.fromhex("6e0820060300009f")
+    assert frames[0][:6] == bytes.fromhex("6e200c080201")
+    assert frames[1][:6] == bytes.fromhex("6e200d080301")
+    assert frames[2] == bytes.fromhex("6e2008060300009f")
     assert frames[3:] == [bytes.fromhex("6e08010178"), bytes.fromhex("6e0a000179")]
     obj.on_disconnect()
     obj._notification(link, link.rx, bytearray.fromhex("6e09010078"))
@@ -488,7 +488,7 @@ async def test_alarm_enable_preserves_observed_fields_and_freezes_the_plan(coord
     request = Request("enable_alarm", alarm_id=3, enabled=False).plan(obj)
     obj.choices.events["repeat_alarms"]["3"][2] = 9
     await obj.async_execute_goodvibe_request(request)
-    assert writes(coordinator) == [bytes.fromhex("6e0d200501010311071e02825f")]
+    assert writes(coordinator) == [bytes.fromhex("6e200d0501010311071e02825f")]
 
 
 async def test_frozen_generic_gesture_sequences_and_safe_side_capture(coordinator):

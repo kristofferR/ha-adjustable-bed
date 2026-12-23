@@ -27,6 +27,7 @@ from ...profiles.sonicsleep import (
     SonicSleepProfile,
 )
 from ..base import BedController, ProfileExecution
+from ..cancellation import settled
 from ..catalog_buttons import Kind, catalog_button
 from ..entity_specs import (
     ControllerButtonSpec,
@@ -86,7 +87,7 @@ class PreparedRequest:
     request: Request
     link: Link
     packets: tuple[bytes, ...]
-    cache: tuple[Alarm, ...]
+    records: tuple[Alarm, ...]
 
 
 class SonicSleepController(ProfileExecution[SonicSleepProfile], BedController):
@@ -306,20 +307,7 @@ class SonicSleepController(ProfileExecution[SonicSleepProfile], BedController):
 
         # A cancelled owner must settle the write already handed to BLE. There
         # is no pending FIFO and no retry/backfill after a slow radio write.
-        task = asyncio.create_task(write())
-        cancelled = False
-        while not task.done():
-            try:
-                await asyncio.shield(task)
-            except asyncio.CancelledError:
-                cancelled = True
-            except Exception:
-                break
-        if cancelled:
-            if not task.cancelled():
-                task.exception()
-            raise asyncio.CancelledError
-        task.result()
+        await settled(write())
 
     async def action(self, action: str, *, save: bool = False) -> None:
         if action in DIRECTIONS and not save:
@@ -459,12 +447,17 @@ class SonicSleepController(ProfileExecution[SonicSleepProfile], BedController):
         link = self._live()
         packets = await self.prepare_request(request)
         self._live(link)
-        return PreparedRequest(request, link, packets, tuple(self._alarm_records.values()))
+        return PreparedRequest(request, link, packets, self._records_for(request))
+
+    def _records_for(self, request: Request) -> tuple[Alarm, ...]:
+        """The records the request was built from. The bed may still be sending its other alarms."""
+        records = self._alarm_records.values()
+        return tuple(alarm for alarm in records if request.operation == "new" or alarm.id == request.id)
 
     def validate_plan(self, plan: PreparedRequest) -> None:
         self._live(plan.link)
         if plan.request.operation in ("new", "edit", "toggle", "delete"):
-            if tuple(self._alarm_records.values()) != plan.cache or plan.packets[0][6] in self._stale_alarm_ids:
+            if self._records_for(plan.request) != plan.records or plan.packets[0][6] in self._stale_alarm_ids:
                 raise ValueError("The alarm list changed while the action was starting. Read the alarm list and try again")
 
     async def execute_prepared(self, plan: PreparedRequest) -> None:

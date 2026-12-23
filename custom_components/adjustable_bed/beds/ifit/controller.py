@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 from collections.abc import Callable
 from dataclasses import dataclass
+from functools import partial
 from math import ceil
 from typing import TYPE_CHECKING, cast
 
@@ -19,6 +20,7 @@ from ...profiles.ifit import IFIT, MOTORS
 from ...profiles.okin_5a import Action
 from ...state_keys import UNDER_BED_LIGHTS_ON
 from ..base import CONTROLLER_GESTURE_RELEASE, BedController
+from ..cancellation import attempt_all
 from ..catalog_buttons import Kind, catalog_button, save_button
 from ..entity_specs import (
     ControllerButtonSpec,
@@ -268,16 +270,28 @@ class IfitController(Okin7ByteController):
         return True
 
     async def perform_action(self, action: Action, *, fresh: bool = False) -> None:
-        """Direct voice forwarding: first write at 250 ms, one toggle or three others."""
+        """Direct voice forwarding: first write at 250 ms, one toggle or three others.
+
+        ``fresh`` is Stop, whose first write does not wait for the voice timer.
+        """
         frame = IFIT.frame(action)
         link, epoch = self._live(), self._epoch
         cancel = asyncio.Event() if fresh else self._coordinator.cancel_command
         loop = asyncio.get_running_loop()
         start = loop.time()
-        for tick in range(1, (1 if action == "light_toggle" else IFIT.voice_repeats) + 1):
+
+        async def send(tick: int) -> bool:
             if await self._pause(cancel, start + tick * IFIT.voice_tick_ms / 1000 - loop.time()):
-                return
+                return False
             await self._frame(link, frame, cancel, epoch)
+            return True
+
+        if fresh:
+            await attempt_all(partial(send, tick) for tick in range(IFIT.voice_repeats))
+            return
+        for tick in range(1, (1 if action == "light_toggle" else IFIT.voice_repeats) + 1):
+            if not await send(tick):
+                return
 
     async def _send(self, action: Action) -> None:
         if action in IFIT.refresh_ms and action.startswith("massage_"):

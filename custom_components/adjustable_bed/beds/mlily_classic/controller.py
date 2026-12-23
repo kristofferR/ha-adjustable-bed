@@ -25,7 +25,13 @@ from ...state_keys import MASSAGE_TIMER_MINUTES, SYNCHRO_MODE
 from ..base import CONTROLLER_GESTURE_RELEASE, BedController, require_controller
 from ..builder import BuildContext
 from ..cancellation import settled
-from ..catalog_buttons import Kind, catalog_button, on_off_switch, save_button
+from ..catalog_buttons import (
+    Kind,
+    catalog_button,
+    child_lock_button,
+    on_off_switch,
+    save_button,
+)
 from ..entity_specs import (
     ControllerButtonSpec,
     ControllerHoldSpec,
@@ -35,6 +41,7 @@ from ..entity_specs import (
     ControllerSwitchSpec,
     MotorControlSpec,
 )
+from ..richmat.key_names import KeyNames, key_names
 from ..richmat_classic import protocol, rise
 from ..richmat_classic.transport import Transport
 from .receive import SettingsReplies
@@ -79,6 +86,10 @@ class MlilyClassicController(BedController):
         self._side = next(iter(self._p1_choices))
         self._preset_gesture = "release"
         self._auxiliary = 0
+
+    @property
+    def key_names(self) -> KeyNames | None:
+        return key_names(self.faceplate, drawn=True)
 
     @property
     def _p1_choices(self) -> Mapping[str, int]:
@@ -743,6 +754,10 @@ class MlilyClassicController(BedController):
     def supports_child_lock(self) -> bool:
         return self._extra("child_lock") is not None
 
+    @property
+    def replaced_standard_button_keys(self) -> frozenset[str]:
+        return super().replaced_standard_button_keys | {"child_lock_toggle"}
+
     async def child_lock_toggle(self) -> None:
         await self._extra_press(self, key="child_lock")
 
@@ -817,13 +832,14 @@ class MlilyClassicController(BedController):
                 continue
             control = catalog_button(
                 f"mlily_classic_{key}", label, partial(self._extra_press, key=key), kind=kind,
+                key_code=extras[key].opcode,
             )
             assert control is not None
             specs.append(control)
             if (save_key := f"{key}_save") in extras:
                 specs.append(save_button(
                     f"mlily_classic_save_{key}", f"Save {label.lower()}",
-                    partial(self._extra_press, key=save_key),
+                    partial(self._extra_press, key=save_key), key_code=extras[save_key].opcode,
                 ))
         for key, action in self._single_axis_actions().items():
             axis, way = key.rsplit("_", 1)
@@ -834,6 +850,8 @@ class MlilyClassicController(BedController):
             )
             assert direction is not None
             specs.append(direction)
+        if self.supports_child_lock:
+            specs.append(child_lock_button())
         if self.profile.reset is not None:
             reset = catalog_button(
                 "mlily_classic_reset", "Reset bed settings",

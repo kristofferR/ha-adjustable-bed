@@ -61,7 +61,7 @@ def test_gestures_cannot_hide_a_missing_or_wrong_release() -> None:
     bed.respond("subscribe", _READER, b"", 0, notify)
     with pytest.raises(ValueError, match="service"):
         bed.respond_gatt("write", "other", _WRITER, bytes.fromhex(_UP), 0, notify)
-    for bad in (_UP[:-2], "050208000000000f", "0502000000030000", "07057f05080f00010001", "00d0"):
+    for bad in (_UP[:-2], "050208000000000f", "0502000000030000", "0705ff05080f00010001", "00d0"):
         with pytest.raises(ValueError):
             write(bad)
     write(_VECTORS["memory_1"])
@@ -275,7 +275,7 @@ def test_alarm_slots_local_week_and_readback(capture) -> None:
         assert writes["after_reconnect:refresh"] == refresh
         assert writes["alarm:soft"] == [(0, _VECTORS["alarm3_0"]), (307, "00c0")]
         assert reports["alarm:soft"][0][1]["alarm_1_soft"] is True
-        assert writes["alarm:slot_3"] == [(0, "07077f05071e00010000"), (307, "00e0")]
+        assert writes["alarm:slot_3"] == [(0, "0707ff05071e00010000"), (307, "00e0")]
         assert writes["alarm:off"] == [(0, _VECTORS["alarm3_2"]), (307, "00e0")]
         assert reports["alarm:off"][0][1]["alarm_3_enabled"] is False
     else:
@@ -290,7 +290,7 @@ def test_alarm_slots_local_week_and_readback(capture) -> None:
     unset = reports["button:onlysnore_refresh"][2]
     assert unset[0] == "a50c080000000000000100" and unset[1]["alarm_1_enabled"] is False
     assert writes["alarm:repeat"] == [
-        (0, "07054101071e00010000" if triple else "07054101071e000101"),
+        (0, "0705c101071e00010000" if triple else "0705c101071e000101"),
         (307, "00c0"),
     ]
     # Friday after 02:45 advances to Saturday. Thursday in Kathmandu is still before 02:45.
@@ -301,7 +301,7 @@ def test_alarm_slots_local_week_and_readback(capture) -> None:
     expected = {
         f"{slot}_action": 1,
         f"{slot}_time": "02:45",
-        f"{slot}_week": int(week, 16),
+        f"{slot}_week": 0,
         f"{slot}_enabled": True,
     }
     if triple:

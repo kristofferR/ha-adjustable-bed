@@ -250,7 +250,7 @@ class _Bed:
         self.tx, self.rx = _ENDPOINTS[service]
         # The later MUUEGM route correction (product startup tests) reverses
         # the partial report's service labels. Its literal frames still apply.
-        self.framed = (service == _NORDIC) == (app == "dreamsense")
+        self.framed = service != _NORDIC
         self.refusal = _REFUSED if product == "QSRN-SH" and not self.framed else None
         self.silent = silent
         self.lose_clock = lose_clock
@@ -274,7 +274,7 @@ class _Bed:
         self.bluetooth = False
         self.zen = False
         # The alarm list is persistent, unlike the session's capability replies.
-        self.records = {3: bytes.fromhex("031145071e00" if app == "dreamsense" else "0300071e4511")}
+        self.records = {3: bytes.fromhex("0300071e4511")}
 
     def _music_status(self) -> bytes:
         if self.app == "awmotion":
@@ -379,29 +379,24 @@ class _Bed:
     def _alarm(self, data: bytes, notify: Notify) -> None:
         if not self.feature.repeat or "clock" not in self.capabilities:
             raise ValueError("alarm list unavailable")
-        dream = self.app == "dreamsense"
         if data == _LIST:
-            header = bytes.fromhex("6e200d050201" if dream else "6e200d050102")
             for row in self.records.values():
-                notify(self.rx, _frame(header + row))
+                notify(self.rx, _frame(bytes.fromhex("6e200d050102") + row))
             return
         if len(data) != 13 or data[:6] != bytes.fromhex("6e200d050101") or self.app == "flexx_link":
             raise ValueError("invalid repeat alarm operation")
         row = data[6:12]
-        if dream:
-            slot, _, mode, hour, minute, second = row
-            if slot not in self.records and any(n not in self.records for n in range(1, slot)):
-                raise ValueError("expected lowest free Dream Sense alarm slot")
-        else:
-            slot, reserved, hour, minute, mode, _ = row
-            if reserved:
-                raise ValueError("invalid repeat alarm reserved byte")
-            second = 0
+        slot, reserved, hour, minute, mode, _ = row
+        if self.app == "dreamsense" and slot not in self.records and any(
+            n not in self.records for n in range(1, slot)
+        ):
+            raise ValueError("expected lowest free Dream Sense alarm slot")
+        if reserved:
+            raise ValueError("invalid repeat alarm reserved byte")
         if not (
             1 <= slot <= 7
             and hour < 24
             and minute < 60
-            and second < 60
             and mode in self.keys
             and mode in _WAKE_MODES
         ):
@@ -422,9 +417,7 @@ class _Bed:
             bytes.fromhex("6e20090b02010002a7"),
         ):
             self.split = data[7]
-            # Dream Sense puts the report operation ahead of the subtype.
-            header = "6e20090b030200" if self.app == "dreamsense" else "6e20090b020300"
-            notify(self.rx, _frame(bytes.fromhex(header) + bytes([self.split])))
+            notify(self.rx, _frame(bytes.fromhex("6e20090b020300") + bytes([self.split])))
         else:
             raise ValueError(f"unknown extended frame {data.hex()}")
 

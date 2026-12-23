@@ -58,6 +58,9 @@ Brands using Richmat actuators:
 - ENSO Sleep
 - Dynasty DM9000
 - [Thomas Cole Sleep](#thomas-cole-sleep)
+- iLift, ZaoZuo (造作), Fule (福乐), Brentwood, Platinum by MLILY, Dezzen, MIKA and
+  OHKAWA beds, with [Richmat's download-page apps](#richmat-download-page-apps)
+- 花花卡莎 ([Fafacasa](#fafacasa))
 - Forty Winks ActivFlex
 - Superior
 - Richmat HJA5 series
@@ -137,6 +140,15 @@ Bluetooth name does not tell which layout a bed has, so you pick it in setup (se
 | ✅ | [DoctorSleep](https://play.google.com/store/apps/details?id=com.richmat.doctor_sleep) 1.3.5 (9) | `com.richmat.doctor_sleep` | [DoctorSleep](#doctorsleep) |
 | ✅ | RMBed 1.1.5 (9) | `com.richmat.rmbed` | [RMBed and RMSmart Bed](#rmbed-and-rmsmart-bed) |
 | ✅ | RMSmart Bed 1.0.2 (3) | `com.richmat.smartbed` | [RMBed and RMSmart Bed](#rmbed-and-rmsmart-bed) |
+| ✅ | iLift Bed Control 1.0.0 | `com.richmat.ilift` | [Richmat download-page apps](#richmat-download-page-apps) |
+| ✅ | 造作新家智能床 (ZaoZuo) 1.0.0 | `com.richmat.zaozuo` | [Richmat download-page apps](#richmat-download-page-apps) |
+| ✅ | 福乐智能 (Fule) 1.0.0 | `com.richmat.fule` | [Richmat download-page apps](#richmat-download-page-apps) |
+| ✅ | Brentwood Base 1.0 | `com.richmat.brentwood` | [Richmat download-page apps](#richmat-download-page-apps) |
+| ✅ | Platinum by MLILY 1.0.1 | `com.richmat.platinum` | [Richmat download-page apps](#richmat-download-page-apps) |
+| ✅ | Dezzen 1.0 | `com.richmat.dezzen` | [Richmat download-page apps](#richmat-download-page-apps) |
+| ✅ | MIKA control 1.0.1 | `com.richmat.mika` | [Richmat download-page apps](#richmat-download-page-apps) |
+| ✅ | OHKAWA 1.0.0 | `com.richmat.ohkawa` | [Richmat download-page apps](#richmat-download-page-apps) |
+| ✅ | 花花卡莎 (Fafacasa) 1.0 | `com.richmat.fafacasa` | [Fafacasa](#fafacasa) |
 | ✅ | [BedTech](https://play.google.com/store/apps/details?id=com.bedtech) 7.1.3 (14) | `com.bedtech` | [BedTech](#bedtech) |
 | ✅ | Bedtech Bed Control 2.2.11 (24) | `com.richmat.bedtech3` | [Bedtech Bed Control](#bedtech-bed-control) |
 | ✅ | Easy Rest 1.1.1 (3) | `com.richmat.easyrest` | [Richmat Easy Rest](#richmat-easy-rest) |
@@ -151,7 +163,7 @@ Bluetooth name does not tell which layout a bed has, so you pick it in setup (se
 | ✅ | [Best Mattress](https://play.google.com/store/apps/details?id=com.richmat.best_mattress) 1.1.1 | `com.richmat.best_mattress` | [Richmat MH](#richmat-mh-apps), bed type `richmat_best_mattress` |
 | ✅ | [Blvd Home](https://play.google.com/store/apps/details?id=com.richmat.blvd_home) 1.0.1 | `com.richmat.blvd_home` | [Richmat MH](#richmat-mh-apps), bed type `richmat_blvd_home` |
 | ✅ | [HARMONY](https://play.google.com/store/apps/details?id=com.richmat.harmony) 1.0.0 | `com.richmat.harmony` | [Richmat MH](#richmat-mh-apps), bed type `richmat_harmony` |
-| ✅ | [Idealbed](https://play.google.com/store/apps/details?id=com.richmat.idealbed) 2.4.2 | `com.richmat.idealbed` | [Richmat MH](#richmat-mh-apps), bed type `richmat_idealbed` |
+| ✅ | [Idealbed](https://play.google.com/store/apps/details?id=com.richmat.idealbed) 2.4.2, and 1.0 (RM Bed Control) | `com.richmat.idealbed` | [Richmat MH](#richmat-mh-apps), bed type `richmat_idealbed` |
 | Partial | Thomas Cole Sleep 1.0.1 (2) | `com.richmat.thomas` | [Thomas Cole Sleep](#thomas-cole-sleep) |
 | ✅ | [RUF \| Betten Motor 2](https://play.google.com/store/apps/details?id=com.desarketing.ruf_betten_motor2) 1.1.8 | `com.desarketing.ruf_betten_motor2` | Own guide, [RUF and Richmat app profiles](ruf-richmat-apps.md): Richmat MH frames, bed type `ruf_betten` |
 | ✅ | [W.Silver Products](https://play.google.com/store/apps/details?id=com.richmat.wsilver2) 1.1.19 | `com.richmat.wsilver2` | Own guide, [RUF and Richmat app profiles](ruf-richmat-apps.md): Richmat MH frames, bed type `wsilver_products` |
@@ -324,6 +336,7 @@ sends STOP.
 | Richmat MH DoctorSleep | `doctor_sleep` | N1, W1, W2, W3, W4 | per-model catalog | renewable lease |
 | Richmat MH RMBed | `rmbed` | N1, W1, W2, W3, W4 | per-model catalog | renewable lease |
 | Richmat MH RMSmart Bed | `rm_smart_bed` | N1, W1, W2, W3, W4 | per-model catalog | renewable lease |
+| Richmat MH 花花卡莎 | `fafacasa` | N1, W1, W2, W3, W4 | per-model catalog | renewable lease |
 | Classic Avocado Eco Base | `richmat_classic_apps` | W1, W2, N1, W4 | per-layout catalog | renewable lease on keep buttons |
 | Classic CoasterSleep | `richmat_classic_apps` | W1, W2, N1, W4 | per-layout catalog | renewable lease on keep buttons |
 | Classic Forty Winks | `richmat_classic_apps` | W1, W2, N1, W4 | per-layout catalog | renewable lease on keep buttons |
@@ -347,6 +360,14 @@ sends STOP.
 | Classic ACAA | `richmat_classic_apps` | W1, W2, N1, W4 | per-layout catalog | renewable lease on keep buttons |
 | Classic STA Homecare | `richmat_classic_apps` | W1, W2, N1, W4 | per-layout catalog | renewable lease on keep buttons |
 | Classic Zero Gravity | `richmat_classic_apps` | W1, W2, N1, W4 | per-layout catalog | renewable lease on keep buttons |
+| Classic iLift Bed Control | `richmat_classic_apps` | W1, W2, N1, W4 | per-layout catalog | renewable lease on keep buttons |
+| Classic 造作新家智能床 (ZaoZuo) | `richmat_classic_apps` | W1, W2, N1, W4 | per-layout catalog | renewable lease on keep buttons |
+| Classic 福乐智能 (Fule) | `richmat_classic_apps` | W1, W2, N1, W4 | per-layout catalog | renewable lease on keep buttons |
+| Classic Brentwood Base | `richmat_classic_apps` | W1, W2, N1, W4 | per-layout catalog | renewable lease on keep buttons |
+| Classic Platinum by MLILY | `richmat_classic_apps` | W1, W2, N1, W4 | per-layout catalog | renewable lease on keep buttons |
+| Classic Dezzen | `richmat_classic_apps` | W1, W2, N1, W4 | per-layout catalog | renewable lease on keep buttons |
+| Classic MIKA control | `richmat_classic_apps` | W1, W2, N1, W4 | per-layout catalog | renewable lease on keep buttons |
+| Classic OHKAWA | `richmat_classic_apps` | W1, W2, N1, W4 | per-layout catalog | renewable lease on keep buttons |
 | Galaxy Bed Control | `galaxy` | W1, N1, W5, W4, W3, W2 | per-product catalog | no |
 | Good Vibe Sleep | `goodvibe` | W1, N1, W5, W4, W3, W2 | per-product catalog | renewable lease on sustained controls |
 | MLILY Control | `mlily` | W1, N1, W5, W4, W3, W2 | per-product catalog | renewable lease on sustained controls |
@@ -431,12 +452,12 @@ and timing.
 
 | Key | Service | Write | Notify | Commands | Profiles |
 |---|---|---|---|---|---|
-| N1 | `6e400001-b5a3-f393-e0a9-e50e24dcca9e` | `6e400002-b5a3-f393-e0a9-e50e24dcca9e` | `6e400003-b5a3-f393-e0a9-e50e24dcca9e` | bare code | Richmat WiLinke, Richmat Nordic, Richmat Prefix55, Richmat PrefixAA, HJBed, Richmat 4.2.0, Garvee (CNRN), Eshine, Richmat MH Revive Control, Richmat MH Best Mattress, Richmat MH Blvd Home, Richmat MH HARMONY, Richmat MH Posh+ Lavish, Richmat MH Idealbed, Richmat MH Thomas Cole Sleep, Richmat MH RUF Betten, Richmat MH W.Silver, Richmat MH AMERICANSTAR, Richmat MH Bailey, Richmat MH TX, Richmat MH Nisco, Richmat MH MLILY Supreme, Richmat MH Bed Tech, Richmat MH DoctorSleep, Richmat MH RMBed, Richmat MH RMSmart Bed, Classic Avocado Eco Base, Classic CoasterSleep, Classic Forty Winks, Classic Milemont, Classic Superior, Classic Dynasty DM9000, Classic Luuna Rise, Classic Power Cool Sleep System, Classic SleepFunction Bed Control, Classic L&P Adjustable Base, Classic BedSmart / X-Series, Classic Jerome's power base, Classic Base Remote, Classic Maxprime, Classic Home Zone Adjustable, Classic Innova Control, Classic AxisDrive Bed Control, Classic Dreamlab Control, Classic TSS Remote, Classic Lady Americana, Classic ACAA, Classic STA Homecare, Classic Zero Gravity, Galaxy Bed Control, Good Vibe Sleep, MLILY Control, Majestic Home, Okimiki, Power Bob Base, Casper Base, Hush Base, Luuna +, MLILY Remote, MLILY 3.1.1, MLILY 1.0.3, SonicSleep, Lunio Smart+ (framed controls on every route) |
+| N1 | `6e400001-b5a3-f393-e0a9-e50e24dcca9e` | `6e400002-b5a3-f393-e0a9-e50e24dcca9e` | `6e400003-b5a3-f393-e0a9-e50e24dcca9e` | bare code | Richmat WiLinke, Richmat Nordic, Richmat Prefix55, Richmat PrefixAA, HJBed, Richmat 4.2.0, Garvee (CNRN), Eshine, Richmat MH Revive Control, Richmat MH Best Mattress, Richmat MH Blvd Home, Richmat MH HARMONY, Richmat MH Posh+ Lavish, Richmat MH Idealbed, Richmat MH Thomas Cole Sleep, Richmat MH RUF Betten, Richmat MH W.Silver, Richmat MH AMERICANSTAR, Richmat MH Bailey, Richmat MH TX, Richmat MH Nisco, Richmat MH MLILY Supreme, Richmat MH Bed Tech, Richmat MH DoctorSleep, Richmat MH RMBed, Richmat MH RMSmart Bed, Richmat MH 花花卡莎, Classic Avocado Eco Base, Classic CoasterSleep, Classic Forty Winks, Classic Milemont, Classic Superior, Classic Dynasty DM9000, Classic Luuna Rise, Classic Power Cool Sleep System, Classic SleepFunction Bed Control, Classic L&P Adjustable Base, Classic BedSmart / X-Series, Classic Jerome's power base, Classic Base Remote, Classic Maxprime, Classic Home Zone Adjustable, Classic Innova Control, Classic AxisDrive Bed Control, Classic Dreamlab Control, Classic TSS Remote, Classic Lady Americana, Classic ACAA, Classic STA Homecare, Classic Zero Gravity, Classic iLift Bed Control, Classic 造作新家智能床 (ZaoZuo), Classic 福乐智能 (Fule), Classic Brentwood Base, Classic Platinum by MLILY, Classic Dezzen, Classic MIKA control, Classic OHKAWA, Galaxy Bed Control, Good Vibe Sleep, MLILY Control, Majestic Home, Okimiki, Power Bob Base, Casper Base, Hush Base, Luuna +, MLILY Remote, MLILY 3.1.1, MLILY 1.0.3, SonicSleep, Lunio Smart+ (framed controls on every route) |
 | W0 | `8ebd4f76-da9d-4b5a-a96e-8ebfbeb622e7` | `d44bc439-abfd-45a2-b575-925416129600` | `d44bc439-abfd-45a2-b575-925416129601` | framed | Richmat WiLinke, Richmat Nordic, Richmat Prefix55, Richmat PrefixAA, Classic L&P Adjustable Base |
-| W1 | `0000fee9-0000-1000-8000-00805f9b34fb` | `d44bc439-abfd-45a2-b575-925416129600` | `d44bc439-abfd-45a2-b575-925416129601` | framed | Richmat WiLinke, Richmat Nordic, Richmat Prefix55, Richmat PrefixAA, BedTech legacy, Saatva Adjustable Base: standard, Saatva Adjustable Base: split (two receivers), Saatva Adjustable Base Plus: standard, Saatva Adjustable Base Plus: split (two receivers), Saatva Adjustable Base Plus: split top (one receiver), Diamond Mattress AF-DM05, Diamond Mattress AF-DM06, BedTech app BT2000, BedTech app BT2500, BedTech app BT3000, BedTech app BT3000FH, BedTech app BT6500, BedTech app BTX4, BedTech app BTX4FH, BedTech app BTX5, BedTech app BTX5FH, L&P MlRM, LP Control (every motor, massage and light), HJBed, Richmat 4.2.0, Garvee (CNRN), Eshine, Richmat MH Revive Control, Richmat MH Best Mattress, Richmat MH Blvd Home, Richmat MH HARMONY, Richmat MH Posh+ Lavish, Richmat MH Idealbed, Richmat MH Thomas Cole Sleep, Richmat MH RUF Betten, Richmat MH W.Silver, Richmat MH AMERICANSTAR, Richmat MH Bailey, Richmat MH TX, Richmat MH Nisco, Richmat MH MLILY Supreme, Richmat MH Bed Tech, Richmat MH DoctorSleep, Richmat MH RMBed, Richmat MH RMSmart Bed, Classic Avocado Eco Base, Classic CoasterSleep, Classic Forty Winks, Classic Milemont, Classic Superior, Classic Dynasty DM9000, Classic Luuna Rise, Classic Power Cool Sleep System, Classic SleepFunction Bed Control, Classic L&P Adjustable Base, Classic BedSmart / X-Series, Classic Jerome's power base, Classic Base Remote, Classic Maxprime, Classic Home Zone Adjustable, Classic Innova Control, Classic AxisDrive Bed Control, Classic Dreamlab Control, Classic TSS Remote, Classic Lady Americana, Classic ACAA, Classic STA Homecare, Classic Zero Gravity, Galaxy Bed Control, Good Vibe Sleep, MLILY Control, Majestic Home, Okimiki, Power Bob Base, Casper Base, Hush Base, Luuna +, MLILY Remote, MLILY 3.1.1, MLILY 1.0.3, SonicSleep, Lunio Smart+ (framed controls on every route) |
-| W2 | `0000fee9-0000-1000-8000-00805f9b34bb` | `d44bc439-abfd-45a2-b575-925416129622` | `d44bc439-abfd-45a2-b575-925416129611` | framed | Richmat WiLinke, Richmat Nordic, Richmat Prefix55, Richmat PrefixAA, HJBed, Richmat 4.2.0, Garvee (CNRN), Eshine, Richmat MH Revive Control, Richmat MH Best Mattress, Richmat MH Blvd Home, Richmat MH HARMONY, Richmat MH Posh+ Lavish, Richmat MH Idealbed, Richmat MH Thomas Cole Sleep, Richmat MH RUF Betten, Richmat MH W.Silver, Richmat MH AMERICANSTAR, Richmat MH Bailey, Richmat MH TX, Richmat MH Nisco, Richmat MH MLILY Supreme, Richmat MH Bed Tech, Richmat MH DoctorSleep, Richmat MH RMBed, Richmat MH RMSmart Bed, Classic Avocado Eco Base, Classic CoasterSleep, Classic Forty Winks, Classic Milemont, Classic Superior, Classic Dynasty DM9000, Classic Luuna Rise, Classic Power Cool Sleep System, Classic SleepFunction Bed Control, Classic L&P Adjustable Base, Classic BedSmart / X-Series, Classic Jerome's power base, Classic Base Remote, Classic Maxprime, Classic Home Zone Adjustable, Classic Innova Control, Classic AxisDrive Bed Control, Classic Dreamlab Control, Classic TSS Remote, Classic Lady Americana, Classic ACAA, Classic STA Homecare, Classic Zero Gravity, Galaxy Bed Control, Good Vibe Sleep, MLILY Control, Majestic Home, Okimiki, Power Bob Base, Casper Base, Hush Base, Luuna +, MLILY Remote, MLILY 3.1.1, MLILY 1.0.3, SonicSleep, Lunio Smart+ (framed controls on every route) |
-| W3 | `0000ffe0-0000-1000-8000-00805f9b34fb` | `0000ffe2-0000-1000-8000-00805f9b34fb` | `0000ffe1-0000-1000-8000-00805f9b34fb` | framed | Richmat WiLinke, Richmat Nordic, Richmat Prefix55, Richmat PrefixAA, HJBed, Richmat 4.2.0, Garvee (CNRN), Eshine, Richmat MH Revive Control, Richmat MH Best Mattress, Richmat MH Blvd Home, Richmat MH HARMONY, Richmat MH Posh+ Lavish, Richmat MH Idealbed, Richmat MH Thomas Cole Sleep, Richmat MH RUF Betten, Richmat MH W.Silver, Richmat MH AMERICANSTAR, Richmat MH Bailey, Richmat MH TX, Richmat MH Nisco, Richmat MH MLILY Supreme, Richmat MH Bed Tech, Richmat MH DoctorSleep, Richmat MH RMBed, Richmat MH RMSmart Bed, Galaxy Bed Control, Good Vibe Sleep, MLILY Control, Majestic Home, Okimiki, Power Bob Base, Casper Base, Hush Base, Luuna +, MLILY Remote, MLILY 3.1.1, SonicSleep, Lunio Smart+ (framed controls on every route) |
-| W4 | `0000fff0-0000-1000-8000-00805f9b34fb` | `0000fff2-0000-1000-8000-00805f9b34fb` | `0000fff1-0000-1000-8000-00805f9b34fb` | framed | Richmat WiLinke, Richmat Nordic, Richmat Prefix55, Richmat PrefixAA, HJBed, Richmat 4.2.0, Garvee (CNRN), Eshine, Richmat MH Revive Control, Richmat MH Best Mattress, Richmat MH Blvd Home, Richmat MH HARMONY, Richmat MH Posh+ Lavish, Richmat MH Idealbed, Richmat MH Thomas Cole Sleep, Richmat MH RUF Betten, Richmat MH W.Silver, Richmat MH AMERICANSTAR, Richmat MH Bailey, Richmat MH TX, Richmat MH Nisco, Richmat MH MLILY Supreme, Richmat MH Bed Tech, Richmat MH DoctorSleep, Richmat MH RMBed, Richmat MH RMSmart Bed, Classic Avocado Eco Base, Classic CoasterSleep, Classic Forty Winks, Classic Milemont, Classic Superior, Classic Dynasty DM9000, Classic Luuna Rise, Classic Power Cool Sleep System, Classic SleepFunction Bed Control, Classic L&P Adjustable Base, Classic BedSmart / X-Series, Classic Jerome's power base, Classic Base Remote, Classic Maxprime, Classic Home Zone Adjustable, Classic Innova Control, Classic AxisDrive Bed Control, Classic Dreamlab Control, Classic TSS Remote, Classic Lady Americana, Classic ACAA, Classic STA Homecare, Classic Zero Gravity, Galaxy Bed Control, Good Vibe Sleep, MLILY Control, Majestic Home, Okimiki, Power Bob Base, Casper Base, Hush Base, Luuna +, MLILY Remote, MLILY 3.1.1, MLILY 1.0.3, SonicSleep, Lunio Smart+ (framed controls on every route) |
+| W1 | `0000fee9-0000-1000-8000-00805f9b34fb` | `d44bc439-abfd-45a2-b575-925416129600` | `d44bc439-abfd-45a2-b575-925416129601` | framed | Richmat WiLinke, Richmat Nordic, Richmat Prefix55, Richmat PrefixAA, BedTech legacy, Saatva Adjustable Base: standard, Saatva Adjustable Base: split (two receivers), Saatva Adjustable Base Plus: standard, Saatva Adjustable Base Plus: split (two receivers), Saatva Adjustable Base Plus: split top (one receiver), Diamond Mattress AF-DM05, Diamond Mattress AF-DM06, BedTech app BT2000, BedTech app BT2500, BedTech app BT3000, BedTech app BT3000FH, BedTech app BT6500, BedTech app BTX4, BedTech app BTX4FH, BedTech app BTX5, BedTech app BTX5FH, L&P MlRM, LP Control (every motor, massage and light), HJBed, Richmat 4.2.0, Garvee (CNRN), Eshine, Richmat MH Revive Control, Richmat MH Best Mattress, Richmat MH Blvd Home, Richmat MH HARMONY, Richmat MH Posh+ Lavish, Richmat MH Idealbed, Richmat MH Thomas Cole Sleep, Richmat MH RUF Betten, Richmat MH W.Silver, Richmat MH AMERICANSTAR, Richmat MH Bailey, Richmat MH TX, Richmat MH Nisco, Richmat MH MLILY Supreme, Richmat MH Bed Tech, Richmat MH DoctorSleep, Richmat MH RMBed, Richmat MH RMSmart Bed, Richmat MH 花花卡莎, Classic Avocado Eco Base, Classic CoasterSleep, Classic Forty Winks, Classic Milemont, Classic Superior, Classic Dynasty DM9000, Classic Luuna Rise, Classic Power Cool Sleep System, Classic SleepFunction Bed Control, Classic L&P Adjustable Base, Classic BedSmart / X-Series, Classic Jerome's power base, Classic Base Remote, Classic Maxprime, Classic Home Zone Adjustable, Classic Innova Control, Classic AxisDrive Bed Control, Classic Dreamlab Control, Classic TSS Remote, Classic Lady Americana, Classic ACAA, Classic STA Homecare, Classic Zero Gravity, Classic iLift Bed Control, Classic 造作新家智能床 (ZaoZuo), Classic 福乐智能 (Fule), Classic Brentwood Base, Classic Platinum by MLILY, Classic Dezzen, Classic MIKA control, Classic OHKAWA, Galaxy Bed Control, Good Vibe Sleep, MLILY Control, Majestic Home, Okimiki, Power Bob Base, Casper Base, Hush Base, Luuna +, MLILY Remote, MLILY 3.1.1, MLILY 1.0.3, SonicSleep, Lunio Smart+ (framed controls on every route) |
+| W2 | `0000fee9-0000-1000-8000-00805f9b34bb` | `d44bc439-abfd-45a2-b575-925416129622` | `d44bc439-abfd-45a2-b575-925416129611` | framed | Richmat WiLinke, Richmat Nordic, Richmat Prefix55, Richmat PrefixAA, HJBed, Richmat 4.2.0, Garvee (CNRN), Eshine, Richmat MH Revive Control, Richmat MH Best Mattress, Richmat MH Blvd Home, Richmat MH HARMONY, Richmat MH Posh+ Lavish, Richmat MH Idealbed, Richmat MH Thomas Cole Sleep, Richmat MH RUF Betten, Richmat MH W.Silver, Richmat MH AMERICANSTAR, Richmat MH Bailey, Richmat MH TX, Richmat MH Nisco, Richmat MH MLILY Supreme, Richmat MH Bed Tech, Richmat MH DoctorSleep, Richmat MH RMBed, Richmat MH RMSmart Bed, Richmat MH 花花卡莎, Classic Avocado Eco Base, Classic CoasterSleep, Classic Forty Winks, Classic Milemont, Classic Superior, Classic Dynasty DM9000, Classic Luuna Rise, Classic Power Cool Sleep System, Classic SleepFunction Bed Control, Classic L&P Adjustable Base, Classic BedSmart / X-Series, Classic Jerome's power base, Classic Base Remote, Classic Maxprime, Classic Home Zone Adjustable, Classic Innova Control, Classic AxisDrive Bed Control, Classic Dreamlab Control, Classic TSS Remote, Classic Lady Americana, Classic ACAA, Classic STA Homecare, Classic Zero Gravity, Classic iLift Bed Control, Classic 造作新家智能床 (ZaoZuo), Classic 福乐智能 (Fule), Classic Brentwood Base, Classic Platinum by MLILY, Classic Dezzen, Classic MIKA control, Classic OHKAWA, Galaxy Bed Control, Good Vibe Sleep, MLILY Control, Majestic Home, Okimiki, Power Bob Base, Casper Base, Hush Base, Luuna +, MLILY Remote, MLILY 3.1.1, MLILY 1.0.3, SonicSleep, Lunio Smart+ (framed controls on every route) |
+| W3 | `0000ffe0-0000-1000-8000-00805f9b34fb` | `0000ffe2-0000-1000-8000-00805f9b34fb` | `0000ffe1-0000-1000-8000-00805f9b34fb` | framed | Richmat WiLinke, Richmat Nordic, Richmat Prefix55, Richmat PrefixAA, HJBed, Richmat 4.2.0, Garvee (CNRN), Eshine, Richmat MH Revive Control, Richmat MH Best Mattress, Richmat MH Blvd Home, Richmat MH HARMONY, Richmat MH Posh+ Lavish, Richmat MH Idealbed, Richmat MH Thomas Cole Sleep, Richmat MH RUF Betten, Richmat MH W.Silver, Richmat MH AMERICANSTAR, Richmat MH Bailey, Richmat MH TX, Richmat MH Nisco, Richmat MH MLILY Supreme, Richmat MH Bed Tech, Richmat MH DoctorSleep, Richmat MH RMBed, Richmat MH RMSmart Bed, Richmat MH 花花卡莎, Galaxy Bed Control, Good Vibe Sleep, MLILY Control, Majestic Home, Okimiki, Power Bob Base, Casper Base, Hush Base, Luuna +, MLILY Remote, MLILY 3.1.1, SonicSleep, Lunio Smart+ (framed controls on every route) |
+| W4 | `0000fff0-0000-1000-8000-00805f9b34fb` | `0000fff2-0000-1000-8000-00805f9b34fb` | `0000fff1-0000-1000-8000-00805f9b34fb` | framed | Richmat WiLinke, Richmat Nordic, Richmat Prefix55, Richmat PrefixAA, HJBed, Richmat 4.2.0, Garvee (CNRN), Eshine, Richmat MH Revive Control, Richmat MH Best Mattress, Richmat MH Blvd Home, Richmat MH HARMONY, Richmat MH Posh+ Lavish, Richmat MH Idealbed, Richmat MH Thomas Cole Sleep, Richmat MH RUF Betten, Richmat MH W.Silver, Richmat MH AMERICANSTAR, Richmat MH Bailey, Richmat MH TX, Richmat MH Nisco, Richmat MH MLILY Supreme, Richmat MH Bed Tech, Richmat MH DoctorSleep, Richmat MH RMBed, Richmat MH RMSmart Bed, Richmat MH 花花卡莎, Classic Avocado Eco Base, Classic CoasterSleep, Classic Forty Winks, Classic Milemont, Classic Superior, Classic Dynasty DM9000, Classic Luuna Rise, Classic Power Cool Sleep System, Classic SleepFunction Bed Control, Classic L&P Adjustable Base, Classic BedSmart / X-Series, Classic Jerome's power base, Classic Base Remote, Classic Maxprime, Classic Home Zone Adjustable, Classic Innova Control, Classic AxisDrive Bed Control, Classic Dreamlab Control, Classic TSS Remote, Classic Lady Americana, Classic ACAA, Classic STA Homecare, Classic Zero Gravity, Classic iLift Bed Control, Classic 造作新家智能床 (ZaoZuo), Classic 福乐智能 (Fule), Classic Brentwood Base, Classic Platinum by MLILY, Classic Dezzen, Classic MIKA control, Classic OHKAWA, Galaxy Bed Control, Good Vibe Sleep, MLILY Control, Majestic Home, Okimiki, Power Bob Base, Casper Base, Hush Base, Luuna +, MLILY Remote, MLILY 3.1.1, MLILY 1.0.3, SonicSleep, Lunio Smart+ (framed controls on every route) |
 | W5 | `0000e0ff-3c17-d293-8e48-14fe2e4da212` | `00000002-3c17-d293-8e48-14fe2e4da212` | `00000003-3c17-d293-8e48-14fe2e4da212` | framed | Richmat WiLinke, Richmat Nordic, Richmat Prefix55, Richmat PrefixAA, HJBed, Richmat 4.2.0, Garvee (CNRN), Eshine, Galaxy Bed Control, Good Vibe Sleep, MLILY Control, Majestic Home, Okimiki, Power Bob Base, Casper Base, Hush Base, Luuna +, MLILY Remote, MLILY 3.1.1, SonicSleep, Lunio Smart+ (framed controls on every route) |
 
 W0 is the legacy custom service, W4 and W5 are name-guarded (see the Richmat
@@ -465,10 +486,8 @@ profile's Setup). The Richmat routes try W0 to W5, then N1, then fall back to W1
 | prefixaa | `AA 01 00 code sum8` | `AA 01 00 31 DC` |
 <!-- /generated -->
 
-- **Extended records** are `6E len 20 domain command operation data sum8`, where
-  `len` counts the whole frame. Notifications, Good Vibe Sleep's settings records
-  and every Casper Base and Hush Base record place the length after `20`:
-  `6E 20 len domain command operation data sum8`.
+- **Extended records** are `6E 20 len domain command operation data sum8` in both
+  directions, where `len` counts the whole frame.
 - `6E 40` notifications carry a two-byte length and end in a big-endian
   CRC-16/XMODEM instead of `sum8`.
 - Richmat MH **mattress** frames use the `5E` header with the same checksum and
@@ -547,6 +566,155 @@ The Richmat remote code decides how many slots appear (up to three); recall and
 save accept every listed slot.
 <!-- /generated -->
 
+#### Fan remotes
+
+Eight remotes have no massage key. They run a head fan and a foot fan with codes
+that are massage on every other remote, so their buttons and timer carry the names
+of the keys. The remote decides this, not the app: a bed set up with one of these
+remotes shows its fans in every app profile below, on both connection types. The
+apps' own tables keep each app's name for the key. The generic Richmat type also
+offers a massage toggle (`5D`) and mode key these remotes do not have; it keeps
+its massage name.
+
+<!-- generated:richmat-fans -->
+<!-- Generated by scripts/generate_codec_docs.py from the codec and profile data. Edit those, not this block. -->
+
+| Key | Nordic | Framed | Remotes |
+|---|---|---|---|
+| Fan clockwise | `49` | `6E 01 00 49 B8` | J2RM, J3RM, J7RM |
+| Fan counterclockwise | `4A` | `6E 01 00 4A B9` | J2RM, J3RM, J7RM |
+| Fan mode | `48` | `6E 01 00 48 B7` | J2RM, J3RM, J7RM, ZERM, ZWRM |
+| Fan off | `5E` | `6E 01 00 5E CD` | D1RM, D3RM, D9RM, J2RM, J3RM, J7RM |
+| Fan timer 10 minutes | `5F` | `6E 01 00 5F CE` | ZERM |
+| Fan timer 2 hours | `5F` | `6E 01 00 5F CE` | D1RM, D3RM, D9RM, J2RM, J3RM, J7RM, ZWRM |
+| Fan timer 20 minutes | `63` | `6E 01 00 63 D2` | ZERM |
+| Fan timer 3 hours | `63` | `6E 01 00 63 D2` | D1RM, D3RM, D9RM, J2RM, J3RM, J7RM, ZWRM |
+| Fan timer 30 minutes | `61` | `6E 01 00 61 D0` | ZERM |
+| Fan timer 5 hours | `61` | `6E 01 00 61 D0` | D1RM, D3RM, D9RM, J2RM, J3RM, J7RM, ZWRM |
+| Fan timer off | `8B` | `6E 01 00 8B FA` | D9RM |
+| Fan timer or off | `5E` | `6E 01 00 5E CD` | ZERM, ZWRM |
+| Fan wave | `39` | `6E 01 00 39 A8` | J2RM, J3RM |
+| Foot fan | `4E` | `6E 01 00 4E BD` | D1RM, D3RM, D9RM, J2RM, J3RM, J7RM, ZERM, ZWRM |
+| Head fan | `4C` | `6E 01 00 4C BB` | D1RM, D3RM, D9RM, J2RM, J3RM, J7RM, ZERM, ZWRM |
+<!-- /generated -->
+
+#### Reused key codes
+
+A few more remotes use a code for another key than most remotes do: `26` raises the
+right half of a split head on DARM, and `58` recalls position 1 on O6RM. The apps
+show this on their pages, which are pictures. Their profiles name these buttons, the
+saves that belong to them and the timer choices after the picture. Covers and the
+shared preset, memory and flat buttons keep their names. The other apps list the
+same remotes in words of their own, which stay.
+
+<!-- generated:richmat-corrected -->
+<!-- Generated by scripts/generate_codec_docs.py from the codec and profile data. Edit those, not this block. -->
+
+| Key | Code | Remotes |
+|---|---|---|
+| Anti-snore (memory 3) | `30` | U0RM, UZRM |
+| Aroma | `3B` | UYRM, VYRM |
+| Assisted get-up | `3D` | DJRM, DKRM, DLRM, EVRM, EWRM, FDRM, FFRM, JSRM, L3RM, LCRM |
+| Backrest down and footrest up | `26` | LNRM |
+| Backrest up and footrest down | `27` | LNRM |
+| Deep sleep | `31` | CERM, F8RM |
+| Favorite | `2E` | ABRM |
+| Flat | `2F` | BLRM, BNRM, WPRM |
+| Flat | `30` | X0RM |
+| Flat | `45` | WQRM |
+| Foot down | `27` | C6RM |
+| Foot down | `40` | DARM, WXRM, Z6RM, ZRRM, ZSRM |
+| Foot down, one touch | `21` | OWRM |
+| Foot massage intensity up | `4C` | VURM, VVRM, VWRM |
+| Foot up | `26` | C6RM |
+| Foot up | `3F` | DARM, WXRM, Z6RM, ZRRM, ZSRM |
+| Head and lumbar | `6B` | U3RM |
+| Head down | `25` | B8RM, C6RM, EZRM, M9RM, ZRRM |
+| Head down | `32` | GVRM |
+| Head down 2 | `27` | EZRM, ZRRM |
+| Head down 2 | `40` | C6RM |
+| Head down, one touch | `22` | OWRM |
+| Head massage intensity up | `4E` | VURM, VVRM, VWRM |
+| Head up | `24` | C6RM, EZRM, ZRRM |
+| Head up | `31` | GVRM |
+| Head up 2 | `26` | EZRM, ZRRM |
+| Head up 2 | `3F` | C6RM |
+| Headrest down | `25` | LNRM |
+| Headrest up | `24` | LNRM |
+| Hold mode | `22` | APRM, AQRM, BRRM, C2RM, C9RM, YFRM, YGRM |
+| Left foot down | `40` | ZTRM |
+| Left foot up | `3F` | ZTRM |
+| Left head down | `25` | DARM, O7RM, WXRM, Z6RM, ZSRM, ZTRM |
+| Left head down | `27` | UGRM |
+| Left head up | `24` | DARM, O7RM, WXRM, Z6RM, ZSRM, ZTRM |
+| Left head up | `26` | UGRM |
+| Legs up | `59` | ACRM, ADRM |
+| Listening | `2E` | CERM, ZDRM |
+| Lumbar down | `40` | EVRM |
+| Lumbar memory | `91` | AERM, ALRM |
+| Lumbar up | `3F` | EVRM |
+| Massage off | `47` | BERM |
+| Massage timer 15 minutes | `5F` | APRM, BERM, C2RM, MLRM, O0RM, OTRM, OYRM, UARM, UBRM, UJRM, YGRM |
+| Massage timer 2 hours | `5F` | D0RM |
+| Massage timer 3 hours | `63` | D0RM |
+| Massage timer 30 minutes | `63` | APRM, C2RM, MLRM, OYRM, UARM, UBRM, UJRM, YGRM |
+| Massage timer 30 minutes | `90` | ILRM |
+| Massage timer 5 hours | `61` | D0RM |
+| Memory | `31` | W7RM |
+| Memory | `58` | WPRM |
+| Memory 1 | `2E` | DJRM, DKRM, DLRM, EWRM, FDRM, FFRM, VRRM |
+| Motor 3 down | `40` | O7RM, UGRM |
+| Motor 3 up | `3F` | O7RM, UGRM |
+| Music massage mode | `D6` | F4RM, FGRM, FMRM, FNRM |
+| Position 1 | `21` | HCRM, OORM |
+| Position 1 | `31` | THRM |
+| Position 1 | `58` | O6RM, OMRM |
+| Position 2 | `22` | OORM |
+| Position 2 | `23` | HCRM |
+| Position 2 | `45` | O6RM |
+| Position 2 | `59` | OMRM, ONRM, THRM |
+| Position 3 | `22` | HCRM |
+| Position 3 | `23` | OORM |
+| Position 3 | `45` | OMRM |
+| Position 3 | `58` | ONRM, THRM |
+| Position 3 | `59` | O6RM |
+| Position P.T. | `46` | HERM, P2RM |
+| Program | `45` | ONRM, THRM |
+| Recliner | `59` | G5RM, G6RM |
+| Release mode | `21` | APRM, AQRM, BRRM, C2RM, C9RM, YFRM, YGRM |
+| Right foot down | `42` | ZTRM |
+| Right foot up | `41` | ZTRM |
+| Right head down | `25` | UGRM |
+| Right head down | `27` | DARM, O7RM, WXRM, Z6RM, ZSRM, ZTRM |
+| Right head up | `24` | UGRM |
+| Right head up | `26` | DARM, O7RM, WXRM, Z6RM, ZSRM, ZTRM |
+| Save recline | `F7` | FIRM |
+| Save relax | `F7` | FRRM |
+| Soothing | `58` | E5RM, JWRM |
+| Spine-care get-up | `3D` | YMRM, YNRM, YPRM |
+| Squeeze | `2E` | OARM |
+| Stop | `47` | LMRM |
+| Stop | `5E` | ZVRM |
+| Stop or lock | `5E` | VPRM |
+| Stretch | `31` | BLRM |
+| Synced bed operation | `23` | APRM, AQRM, BRRM, C2RM, C9RM, YFRM, YGRM |
+| TV | `58` | WYRM |
+| TV 2 | `21` | WYRM |
+| Tilt | `58` | U3RM |
+| Tilt foot end down | `22` | DYRM |
+| Tilt foot end up | `21` | DYRM |
+| Tilt foot end up | `22` | BORM |
+| Tilt head end up | `21` | BORM |
+| Tilt head end up, one touch | `3D` | YIRM, YORM |
+| Wake up | `3D` | XFRM, XGRM, XLRM |
+| Whole bed down | `2A` | XWRM |
+| Whole bed down | `97` | ZORM |
+| Whole bed up | `29` | XWRM |
+| Whole bed up | `96` | ZORM |
+| Yoga | `31` | OARM |
+| Zero gravity | `45` | A6RM |
+<!-- /generated -->
+
 #### Lights
 
 <!-- generated:richmat-lights -->
@@ -607,9 +775,7 @@ send only the first four, Good Vibe Sleep the first three.
 | Control mode (HJBed) | Extended `0B 02 00` (query) and `0B 02 01` (set) |
 | RGB strip (QRRM family) | `04 len command 01 00 payload 00 00 sum8` |
 
-Good Vibe Sleep sends its repeating-alarm, snore and time-sync records with the
-length after `20` (see [its settings](#alarms-and-snore-settings)); Casper Base and
-Hush Base send every record that way and their own countdown order (see the
+Casper Base and Hush Base have their own countdown order (see the
 [Casper and Hush family](#casper-and-hush-family)).
 
 ### Responses
@@ -1721,7 +1887,7 @@ The selected panel defines which motors, recall and save controls, massage
 and bed-light buttons appear. The original A8RM panel has two motors, Flat,
 Zero gravity and a light toggle. Layouts with remote modes offer a numbered
 mode selection on framed transports. Child lock, synchronization and reset
-are offered where the panel binds them. Reset requires confirmation.
+are offered where the panel binds them. Child lock and reset require confirmation.
 The bed speaker's keys are buttons too:
 CWRM's volume, track and music-off keys (`B7`–`B9`) and the previous, next,
 volume, music massage, play/pause and Bluetooth music keys (`D2`–`D8`) of
@@ -1835,7 +2001,8 @@ panel's separate save command.
 
 Every other layout shows the keys its app panel draws: numbered motors and
 grouped moves, presets and their saves, massage keys and timers, the light,
-child lock, reset and the bed speaker's keys. These include
+child lock, reset and the bed speaker's keys. Child lock and reset require
+confirmation. The speaker's keys include
 CWRM's volume, track and music-off keys (`B7`–`B9`) and the previous, next,
 volume, music massage, play/pause and Bluetooth music keys (`D2`–`D8`) of
 F4RM, FGRM, FMRM, FNRM and G7RM, as each panel draws them (the music lock key's
@@ -1858,7 +2025,7 @@ reply from the current receiver before programming or cancellation.
 Choose an alarm time within the next 24 elapsed hours, including when the
 clocks turn back.
 
-D1RM and D9RM expose the app's timer slider as **Timer** with Off, 2 hours,
+D1RM and D9RM expose the app's timer slider as **Fan timer** with Off, 2 hours,
 3 hours and 5 hours. Those labels follow the app. The timer's physical
 destination and elapsed durations are unverified.
 
@@ -2366,7 +2533,8 @@ is not silently relabeled as a particular physical axis.
 
 Light timer: seconds, 0 sends `ff ff` (Always On). See
 [Variable frames](#variable-frames) for alarms, time sync and snore intervention;
-`repeat_mask` uses bit 7 for Monday through bit 1 for Sunday.
+`repeat_mask` uses bit 7 for Monday through bit 1 for Sunday, and bit 0 turns the
+alarm on.
 
 #### Timing
 
@@ -2586,7 +2754,6 @@ Each product gets exactly the buttons its page draws.
 | Both backs up | held | `6E 01 00 5B CA` | `5B` | `TERN` |
 | Both heads down | held | `6E 01 00 5C CB` | `5C` | `JCRN`, `JDRN` |
 | Both heads up | held | `6E 01 00 5B CA` | `5B` | `JCRN`, `JDRN` |
-| Child lock | tap | `6E 01 00 62 D1` | `62` | `UZRM` |
 | Control box lock | sent once | `6E 01 00 84 F3` | `84` | 14 products |
 | Control box lock | tap | `6E 01 00 84 F3` | `84` | `DSRM` |
 | Cradle down | held | `6E 01 00 72 E1` | `72` | `J2RN` |
@@ -2600,6 +2767,7 @@ Each product gets exactly the buttons its page draws.
 | Factory reset | held | `6E 01 00 BE 2D` | `BE` | `GXRM` |
 | Factory reset | tap | `6E 01 00 22 91` | `22` | `T4RN`, `T5RN` |
 | Factory reset | tap | `6E 01 00 62 D1` | `62` | 48 products |
+| Factory reset | tap | `6E 01 00 62 D1` | `62` | `UZRM` |
 | Factory reset | tap | `6E 01 00 CB 3A` | `CB` | `EQRM` |
 | Fan all off | tap | `6E 01 00 5E CD` | `5E` | `J2RM`, `J3RM`, `J7RM` |
 | Fan all off | tap | `6E 01 00 A1 10` | `A1` | `PSRN`, `RLRN`, `RMRN` |
@@ -3645,6 +3813,8 @@ changed.
    wizard and manual model routes; Idealbed's manual dialog accepts any valid
    model identifier, so every Idealbed model is offered. Labels are the app's
    where the analysis recorded them, otherwise the model identifier.
+   Version 1.0 of the Idealbed app (RM Bed Control) offers five of them, 3I to
+   7I, with the same keys: choose **Idealbed app** and that model.
 
 - Setup and Configure report a name the app cannot resolve on the model question.
 - Each side of a two-address pair keeps its own app and model. Change a side's
@@ -3713,7 +3883,7 @@ Answer the Richmat question with the app your phone uses, for example **Revive C
 | Presets, memories, massage, motor-page buttons | Standard presets and memory slots, buttons named for what their command does (below) | Tap: one frame, STOP 120 ms later |
 | LED page | Colour (RGB light when the motor page has the light toggle, else the colour action), light timeout 0–300 s (0 = always on) | `6e0c ff R s 6e0d G B s`, `6e 0b HH LL` |
 | Button-light page | Colour as above, timeout (Blvd Home: 0–15 min); **Button light off** only in Revive Control and Best Mattress, the apps with an emitting OFF button | as above, OFF `75` |
-| Smart set lock | **Toggle smart set lock** button, **Smart set lock** state | `6e 01 M 84` once |
+| Smart set lock | **Toggle smart set lock** button (asks first), **Smart set lock** state | `6e 01 M 84` once |
 | Snore intervention | Select: off, anti-snore, zero gravity (the model's list) | `6e 13 M code` |
 | Detection | Start/stop buttons (diagnostic, disabled by default), **Component check** sensor with per-device results | `6e88c210c8`, `6e88c220d8` |
 | VER1 angles | Back/foot/pillow angle numbers in the model's range | `6e 88 (30\|bits<<2) angle`, 100 ms after release |
@@ -3742,7 +3912,7 @@ the app's name for it, in the shared words (`Zg Back` is **Zero gravity**,
 `M2 Back` is **Memory 2**, `Lull` is **Sleep aid**). Where a label names
 another feature or action than its code (`Back Fan` on the head massage code),
 the button keeps the label and starts disabled. Command `62` is **Factory
-reset** in every app: it asks first and starts disabled.
+reset** in every app: it is only sent after a confirmation and starts disabled.
 
 Fixed timer buttons, minutes or hours, are the **Massage timer** select
 (durations only) where a layout has more than one. A layout with all three
@@ -4201,7 +4371,7 @@ See [Catalog app timing](#catalog-app-timing).
 |---|---|---|---|
 | Exit limit | first | `6E 02 01 00 71` | `00` |
 | Time sync | next, two frames | extended `08 02 01` then `08 03 01` | same |
-| Control mode query | blue, green and orange; green and orange only in the Motion layout | `6E 08 20 0B 02 00 00 A3` | same |
+| Control mode query | blue, green and orange; green and orange only in the Motion layout | `6E 20 08 0B 02 00 00 A3` | same |
 | Clock menu probe | +300 ms | `6E 08 01 01 78` | `01` |
 | Light menu probe | +600 ms | `6E 0A 00 01 79` | `01` |
 | Music menu probe | +900 ms | `6E 15 01 01 85` | `01` |
@@ -4230,8 +4400,8 @@ no app-owned PIN, challenge, authentication or bonding exchange to reproduce.
 
 Generic packets are one command byte on the selected Nordic mode, otherwise
 `6e 01 side code sum8`. Exit and three menu probes have exact separate prefixes.
-Variable outbound frames are `6e length 20 ... sum8`; inbound extended frames
-place length after `20` or `21`. Every final integer is masked to eight bits.
+Extended frames are `6e 20 length ... sum8` in both directions; some inbound ones
+have `21` instead of `20`. Every final integer is masked to eight bits.
 Clock synchronization uses timestamp/calendar from one snapshot and timezone
 from a second snapshot, with whole-hour offset truncation.
 
@@ -4253,13 +4423,13 @@ These are exact examples from the shipped builders; fields vary with the request
 | Light timeout: 600 seconds | `6e0b0258d3` |
 | Light always on: 0 seconds | `6e0bffff77` |
 | RGB: 11, 22, 33; one combined write | `6e0cff0b846e0d1621b2` |
-| Repeat alarm: slot1, kind0, 07:30, code45, Monday enabled | `6e0d200501010100071e45818e` |
-| Delete repeat slot1 | `6e0820050201019f` |
-| Query repeat list | `6e0820050100009c` |
-| Clock sync: 2026-11-03 12:00:00 +01:00 | `6e0c200802016ae9beb00167`; `6e0d20080301380b030c0000f9` |
-| Query control mode | `6e08200b020000a3` |
-| Split-head mode0 | `6e09200b02010000a5` |
-| Standard mode2 | `6e09200b02010002a7` |
+| Repeat alarm: slot1, kind0, 07:30, code45, Monday enabled | `6e200d0501010100071e45818e` |
+| Delete repeat slot1 | `6e2008050201019f` |
+| Query repeat list | `6e2008050100009c` |
+| Clock sync: 2026-11-03 12:00:00 +01:00 | `6e200c0802016ae9beb00167`; `6e200d080301380b030c0000f9` |
+| Query control mode | `6e20080b020000a3` |
+| Split-head mode0 | `6e20090b02010000a5` |
+| Standard mode2 | `6e20090b02010002a7` |
 
 
 Use `adjustable_bed.hjbed` with `device_id` and `operation`. All selected physical
@@ -4293,8 +4463,8 @@ label and nullable repeat metadata remain available after restart. An unsolicite
 add-success event cannot replace that metadata with a guessed selection. Repeat-list observations preserve full bean
 equality; an escalation replaces only the first matching number. Query clears the
 observed list before replies; deletion removes the first selected full bean.
-Single-alarm countdowns subtract epoch seconds across DST changes and retain the
-86400-second fallback when the target is not later.
+Single-alarm countdowns run to the next time the local clock shows the chosen
+hour and minute, also across a daylight saving change.
 
 Light timeout is 0 to 900 seconds (0 means always on), except blue, which offers
 1800 to 28800 seconds. Color sends one 10-byte GATT write containing both
@@ -4560,6 +4730,12 @@ leaves out is unavailable. A node's tag, selector,
 visibility, current mode and short or long gesture decide what it sends. Local
 mode, head/foot, memory-arm and Hold/Release selectors appear where the layout
 has them.
+
+The key the app draws as Factory Reset is **Factory reset**, and the key that
+locks the control box is **Lock**. Both start disabled and are only sent after a
+confirmation: the card asks, and an automation uses
+[`press_confirmed`](../SERVICES.md#press_confirmed). K2RM has no lock key of its
+own. A long press of its Flat locks, so that button, **Save Flat**, asks as well.
 
 On a Nordic UART (RAW) bed, eight layouts send a legacy operand that the app
 names differently from the current one for some keys: A3RM, BERM, MMRM, ONRM,
@@ -5821,9 +5997,9 @@ with the requested values:
 | Time sync: 2026-11-03 13:00:00+01:00 | `6e200c0802016ae9ccc00185`; `6e200d080301380b030d0000fa` |
 <!-- /generated -->
 
-Single-alarm date and current time are truncated to minutes. A nonpositive
-difference adds one day once. A single-alarm preference is saved only on its
-ACK. Repeat alarms use an explicit slot or the smallest unoccupied slot in the
+Single-alarm date and current time are truncated to minutes. A time that has
+passed means the next time the local clock shows it. A single-alarm preference
+is saved only on its ACK. Repeat alarms use an explicit slot or the smallest unoccupied slot in the
 observed list. Automatic slots are checked and retained for all targets before
 any target writes. The normal snore menu excludes HNRN, HQRN, HSRN, HURN, M7RN
 and MJRN.
@@ -6635,13 +6811,13 @@ never creates extra control entities or calibrated position sliders.
 
 | Extended operation (all routes) | Frame |
 |---|---|
-| List alarms | `6E 08 20 05 01 00 00 9C` |
-| Query bed link name | `6E 08 20 06 03 00 00 9F` |
-| Delete received ID 7 | `6E 08 20 05 02 01 07 A5` |
-| New/edit ID 3, 06:30, zero gravity, Monday/Sunday, enabled | `6E 0D 20 05 01 01 03 00 06 1E 45 83 91` |
-| Cached ID 3, opaque 07, 06:30, mode 45, Monday/Sunday, disabled | `6E 0D 20 05 01 01 03 07 06 1E 45 82 97` |
-| Epoch, +05:30 truncated to 05 | `6E 0C 20 08 02 01 6A F5 01 80 05 8A` |
-| Calendar, 2026-11-12 05:30:00 | `6E 0D 20 08 03 01 38 0B 0C 05 1E 00 19` |
+| List alarms | `6E 20 08 05 01 00 00 9C` |
+| Query bed link name | `6E 20 08 06 03 00 00 9F` |
+| Delete received ID 7 | `6E 20 08 05 02 01 07 A5` |
+| New/edit ID 3, 06:30, zero gravity, Monday/Sunday, enabled | `6E 20 0D 05 01 01 03 00 06 1E 45 83 91` |
+| Cached ID 3, opaque 07, 06:30, mode 45, Monday/Sunday, disabled | `6E 20 0D 05 01 01 03 07 06 1E 45 82 97` |
+| Epoch, +05:30 truncated to 05 | `6E 20 0C 08 02 01 6A F5 01 80 05 8A` |
+| Calendar, 2026-11-12 05:30:00 | `6E 20 0D 08 03 01 38 0B 0C 05 1E 00 19` |
 <!-- /generated -->
 
 #### Timing
@@ -6889,7 +7065,7 @@ Every bed control the chosen remote shows has an entity. Layouts that can raise 
 offer a button when there is no matching lower control. Massage timer
 choices use the durations shown on the chosen remote. Y6RM offers 10, 20 and
 30 minutes. The timer shows the most recent selection sent on the current
-connection. The D1RM and D9RM timer slider is the massage timer with Off,
+connection. The D1RM and D9RM timer slider is the **Fan timer** with Off,
 2 hours, 3 hours and 5 hours, as its labels show, and keeps the last stop sent
 across reconnects. Layouts with separate massage
 on and off commands offer one Massage switch.
@@ -6913,6 +7089,7 @@ toggles, the massage toggle, massage off, **Child lock** and the
 **Synchronized movement** switch on E3RM and DXRM. The app sends the AORM and
 E9RM lock and the DXRM sync keys only on a long press. Home Assistant sends
 them the same way and ends them as the app does when the key is let go.
+**Child lock** asks first.
 
 On P1, layouts with Left and Right tabs offer **Control side**. Layouts
 with three numbered tabs offer **Control mode**. The command and its release
@@ -7255,9 +7432,10 @@ weekday subsets are unavailable. Cancelling writes the zero countdown pair.
 Protocol diagnostics retain the last alarm Home Assistant sent for which the
 bed acknowledged the countdown. This history survives a restart without
 resending the alarm. Use **Reapply saved alarm** to send that time, wake
-position and repeat setting again. Like the app's Save button after a restore,
-it uses the wake position's default alarm code. **Set alarm** uses the selected
-product's code. A confirmed cancellation clears the saved alarm.
+position and repeat setting again, with the same code of the selected product
+that **Set alarm** uses. (The app's Save button after a restore falls back to a
+code shared by all products, which is another position on some of them.) A
+confirmed cancellation clears the saved alarm.
 Use **Set bed clock** to synchronize hours, minutes and seconds. Alarm and
 clock writes stay framed on Nordic too. **Exit Limit** is an explicit operation,
 not an unconditional connect-time unlock.
@@ -7385,7 +7563,6 @@ Mode presets that send STOP when released, with no side:
 | Setting | Frames |
 |---|---|
 | 300 minutes, memory 1 | `6E 05 2C 00 9F` / `6E 06 01 2E A3` |
-| Reapply saved memory 2, 300 minutes | `6E 05 2C 00 9F` / `6E 06 01 2F A4` |
 | Cancel | `6E 05 00 00 73` / `6E 06 00 00 74` |
 | Once | `6E 14 00 FE 80` |
 | Daily | `6E 14 01 FE 81` |
@@ -7602,9 +7779,10 @@ with [`sync_clock`](../SERVICES.md#sync_clock), once for a shared receiver.
 For MS600 alarms, set `hour` (0–23), `minute` (0–59) and `mode`: `zero_g`,
 `anti_snore`, `tv`, `memory_1`, `memory_2` or `memory_3`. A live clock-support
 announcement is required. The low countdown half precedes the high/action half;
-cancellation sends both halves as zero. Countdown uses minute-truncated epoch
-differences, adding 86,400 seconds when nonpositive, so an equal time means
-1,440 minutes, preserving the app's behavior through local offset changes.
+cancellation sends both halves as zero. The countdown runs to the next time the
+local clock shows the chosen hour and minute, also across a daylight saving
+change. The current minute means tomorrow, except in the first of the two hours
+the clock repeats in autumn: then it means an hour later.
 
 `anti_snore` is restricted to MS300-SH and exposes the direct BED consequence of the app's excluded phone
 microphone algorithm: one normal anti-snore command on the default left side.
@@ -7746,15 +7924,15 @@ bottom massage countdown; D9RM has its own off operand.
 | 142bbf0bf7fb | Motor and massage all off | shortPress | `6E 01 00 47 B6` / `6E 01 00 00 6F` | `47` / `00` |  |
 | 69224cc45667 | Tilt up | sustainPress | `6E 01 00 43 B2` / `6E 01 00 00 6F` | `43` / `00` |  |
 | 6993e9e0837a | Tilt down | sustainPress | `6E 01 00 44 B3` / `6E 01 00 00 6F` | `44` / `00` |  |
-| 35667705e3aa | Relieve zero gravity setting | shortPress | `6E 01 00 62 D1` / `6E 01 00 00 6F` | `62` / `00` |  |
+| 35667705e3aa | Factory reset | shortPress | `6E 01 00 62 D1` / `6E 01 00 00 6F` | `62` / `00` |  |
 | 1d9d650e8a43 | Massage head intensity down | shortPress | `6E 01 00 4D BC` / `6E 01 00 00 6F` | `4D` / `00` |  |
 | 25c8ea6b1577 | Massage foot intensity down | shortPress | `6E 01 00 4F BE` / `6E 01 00 00 6F` | `4F` / `00` |  |
 | 2be41ffbb790 | Head and foot all up | shortPress | `6E 01 00 23 92` / `6E 01 00 00 6F` | `23` / `00` |  |
 | 907892216e64 | Lumbar memory position | shortAndLongPress | `6E 01 00 91 00` / `6E 01 00 92 01` | `91` / `92` |  |
 | ef00e521377c | Reading position | shortAndLongPress | `6E 01 00 F2 61` / `6E 01 00 F3 62` | `F2` / `F3` |  |
 | 6ae8f5f37ad8 | Control box lock | shortAndLongPress | `6E 01 00 84 F3` / `6E 01 00 84 F3` | `84` / `84` |  |
-| a69312fb7952 | Head up and foot down | shortPress | `6E 01 00 21 90` / `6E 01 00 00 6F` | `21` / `00` | toggle latch |
-| b0198fb326ef | Foot up and head down | shortPress | `6E 01 00 22 91` / `6E 01 00 00 6F` | `22` / `00` | toggle latch |
+| a69312fb7952 | Press and release | shortPress | `6E 01 00 21 90` / `6E 01 00 00 6F` | `21` / `00` | toggle latch |
+| b0198fb326ef | Press and hold | shortPress | `6E 01 00 22 91` / `6E 01 00 00 6F` | `22` / `00` | toggle latch |
 | 61a7fe7954d9 | Zero gravity | shortPress | `6E 01 00 45 B4` / `6E 01 00 66 D5` | `45` / `66` |  |
 | acbeb1054bf8 | Zero gravity (long press) | shortPress | `6E 01 00 45 B4` / `6E 01 00 66 D5` | `45` / `66` | force long |
 | 85a65e824cea | Anti-snore | shortPress | `6E 01 00 46 B5` / `6E 01 00 69 D8` | `46` / `69` |  |
@@ -7839,7 +8017,7 @@ bottom massage countdown; D9RM has its own off operand.
 | 0ed419290436 | Motor 4 up | sustainPress | `6E 01 00 73 E2` / `6E 01 00 00 6F` | `73` / `00` |  |
 | 7d7711b87a5b | Motor 4 down | sustainPress | `6E 01 00 74 E3` / `6E 01 00 00 6F` | `74` / `00` |  |
 | 96c416888e37 | Head and foot down | shortPress | `6E 01 00 2A 99` / `6E 01 00 00 6F` | `2A` / `00` |  |
-| e6916fcf70cf | Relieve snore setting | shortPress | `6E 01 00 CB 3A` / `6E 01 00 00 6F` | `CB` / `00` |  |
+| e6916fcf70cf | Factory reset | shortPress | `6E 01 00 CB 3A` / `6E 01 00 00 6F` | `CB` / `00` |  |
 | df262cafa7c3 | Motor 5 up | sustainPress | `6E 01 00 D0 3F` / `6E 01 00 00 6F` | `D0` / `00` |  |
 | bbd8006f52ed | Motor 5 down | sustainPress | `6E 01 00 D1 40` / `6E 01 00 00 6F` | `D1` / `00` |  |
 | f74a6c435973 | Previous music track | shortPress | `6E 01 00 D2 41` / `6E 01 00 00 6F` | `D2` / `00` |  |
@@ -7856,7 +8034,7 @@ bottom massage countdown; D9RM has its own off operand.
 | 3df9197ac546 | Massage mode change | shortPress | `6E 01 00 48 B7` / `6E 01 00 00 6F` | `48` / `00` | hidden |
 | 4674d65a3f82 | Massage mode all off | shortPress | `6E 01 00 5F CE` / `6E 01 00 00 6F` | `5F` / `00` | hidden |
 | 60490ae8efdc | Bed light | shortPress | `6E 01 00 3C AB` / `6E 01 00 00 6F` | `3C` / `00` | hidden |
-| cf3cb69d4b7f | Relieve zero gravity setting | sustainPress | `6E 01 00 BE 2D` / `6E 01 00 00 6F` | `BE` / `00` |  |
+| cf3cb69d4b7f | Factory reset | sustainPress | `6E 01 00 BE 2D` / `6E 01 00 00 6F` | `BE` / `00` |  |
 | 93cf506de9b3 | Massage on/off | shortPress | `6E 01 00 6F DE` / `6E 01 00 00 6F` | `6F` / `00` |  |
 | deb504870d56 | Memory position 1 | shortPress | `6E 01 00 2B 9A` / `6E 01 00 2B 9A` | `2B` / `2B` |  |
 | 02ba78481b03 | Lumbar down | shortPress | `6E 01 00 40 AF` / `6E 01 00 00 6F` | `40` / `00` |  |
@@ -9118,7 +9296,7 @@ asks first. `A5RN`, `AFRN` and `CFRM` also report the lock in the **Bed lock** s
 | `caf651` | USB music on/off | `6E 01 00 C4 33` | `6E 01 00 00 6F` |
 | `caf6d1` | Bluetooth music on/off | `6E 01 00 D8 47` | `6E 01 00 00 6F` |
 | `caf751` | Control box lock | `6E 01 00 84 F3` | `6E 01 00 84 F3` |
-| `caf7d1` | Relieve zero gravity setting | `6E 01 00 62 D1` | `6E 01 00 00 6F` |
+| `caf7d1` | Factory reset | `6E 01 00 62 D1` | `6E 01 00 00 6F` |
 | `caf851` | Memory position 3 | `6E 01 00 30 9F` | `6E 01 00 2D 9C` |
 | `caf8d1` | Memory position 2 | `6E 01 00 2F 9E` | `6E 01 00 2C 9B` |
 | `caf951` | Memory position 1 | `6E 01 00 2E 9D` | `6E 01 00 2B 9A` |
@@ -9128,7 +9306,7 @@ asks first. `A5RN`, `AFRN` and `CFRM` also report the lock in the **Bed lock** s
 | `cafb51` | Anti-snore | `6E 01 00 46 B5` | `6E 01 00 69 D8` |
 | `cafbd1` | Reading position | `6E 01 00 F2 61` | `6E 01 00 F3 62` |
 | `cafc51` | Lumbar memory position | `6E 01 00 91 00` | `6E 01 00 92 01` |
-| `cafcd1` | Relieve zero gravity setting | `6E 01 00 62 D1` | `6E 01 00 00 6F` |
+| `cafcd1` | Factory reset | `6E 01 00 62 D1` | `6E 01 00 00 6F` |
 | `cafd51` | Massage 30 minute up and down | `6E 01 00 90 FF` | `6E 01 00 00 6F` |
 | `cafdd1` | Massage 15 minute up and down | `6E 01 00 76 E5` | `6E 01 00 00 6F` |
 | `cafe51` | Pressure relief position | `6E 01 00 C5 34` | `6E 01 00 00 6F` |
@@ -9148,7 +9326,7 @@ asks first. `A5RN`, `AFRN` and `CFRM` also report the lock in the **Bed lock** s
 | `cb0551` | TV position | `6E 01 00 58 C7` | `6E 01 00 64 D3` |
 | `cb05d1` | Zero gravity | `6E 01 00 45 B4` | `6E 01 00 66 D5` |
 | `cb0651` | Get-up assist position | `6E 01 00 3D AC` | `6E 01 00 F8 67` |
-| `cb06d1` | Relieve snore setting | `6E 01 00 CB 3A` | `6E 01 00 00 6F` |
+| `cb06d1` | Factory reset | `6E 01 00 CB 3A` | `6E 01 00 00 6F` |
 | `cb0751` | Deep sleep position | `6E 01 00 F6 65` | `6E 01 00 F7 66` |
 | `cb07d1` | Massage 15 minute spine guard | `6E 01 00 76 E5` | `6E 01 00 00 6F` |
 | `cb0851` | Memory position 5 | `6E 01 00 F4 63` | `6E 01 00 F5 64` |
@@ -10894,9 +11072,9 @@ new hardware timing guarantees or changes to the app's enqueue cadence.
 | Exit limit | `6E 02 01 00 71` |
 | Clock query | `6E 08 01 01 78` |
 | STOP | `6E 01 00 6E DD` |
-| Alarm list | `6E 08 20 05 01 00 00 9C` |
-| Delete alarm 1 | `6E 08 20 05 02 01 01 9F` |
-| Alarm 1, memory 1, 07:30 weekdays enabled | `6E 0D 20 05 01 01 01 00 07 1E 2E F9 EF` |
+| Alarm list | `6E 20 08 05 01 00 00 9C` |
+| Delete alarm 1 | `6E 20 08 05 02 01 01 9F` |
+| Alarm 1, memory 1, 07:30 weekdays enabled | `6E 20 0D 05 01 01 01 00 07 1E 2E F9 EF` |
 <!-- /generated -->
 
 #### Timing
@@ -10954,7 +11132,8 @@ Toggle preserves all received fields and changes only the enable bit, including
 unknown preset and reserved values. Mutations mark cached fields stale until a
 new notification arrives; ACKs do not invent the new tuple. Every target is
 admitted before the first settings write, including native paired parent/child
-device targets. A replaced session or changed alarm list invalidates the plan.
+device targets. A replaced session or a change to the chosen alarm invalidates
+the plan.
 Sequential pairs preflight every physical target before any settings mutation.
 An intentional switch retains only validated intent, never old packets or a
 closed link. On the execution connection HA validates the owner/product and
@@ -10999,7 +11178,9 @@ and extra controls. Saves use the card's save controls; long-press saves do not
 become renewable holds. On/off pairs use switches. Fixed massage durations
 use the **Massage timer** select. APRM has conflicting duration labels and retains
 its individual timer controls. There are no app screen, arming or side pickers:
-every command uses the first mode.
+every command uses the first mode unless the `lp2` action's `mode` names
+another. Stop releases every mode of the layout. Raw commands carry no mode: there
+`mode` changes nothing, and Stop is one release.
 
 A bed takes either raw or framed commands, depending on its Bluetooth service.
 A control whose command differs between the two is listed only for the bed's own
@@ -11087,6 +11268,7 @@ bed's diagnostics download (`controls`).
 | Button 7 | 1 | none | `44` | none |  |
 | Button 8 | 1 | none | `32` | none |  |
 | Button 9 | 1 | none | `38` | none |  |
+| Factory reset | 2 | `6E010062D1` | `62` | none |  |
 | Flat | 1 | `6E010031A0` | `31` | none |  |
 | Flat | 2 | `6E010031A0` | `31` | none |  |
 | Flat | 2 | `6E010031A0` | `32` | none |  |
@@ -11232,7 +11414,6 @@ bed's diagnostics download (`controls`).
 | Read | 3 | `6E0100F261` | `F2` | `F3` | 3000 |
 | Relax | 2 | `6E010070DF` | `70` | none |  |
 | Relax | 3 | `6E010070DF` | `70` | `95` | 3000 |
-| Reset | 2 | `6E010062D1` | `62` | none |  |
 | Save Anti-snore | 2 | `6E010069D8` | `69` | none |  |
 | Save M1 | 2 | `6E01002B9A` | `2B` | none |  |
 | Save M1 | 2 | `6E01002B9A` | `43` | none |  |
@@ -12779,7 +12960,7 @@ exception. APRM, BRRM, YFRM and YGRM start in release mode. BRRM/YFRM/YGRM's
 flagged replacement sends the None operand rather than silently ignoring it.
 Local visual flags do not grant or revoke BLE capabilities.
 
-D1RM/D9RM expose Off, 10, 20 and 30 minute massage countdown choices. A committed
+D1RM/D9RM expose Off, 2, 3 and 5 hour **Fan timer** choices. A committed
 choice sends once without an added release. Other app-labelled bed effects,
 including hardware fan, heating, aroma, lock, synchronization and music-related
 bed commands, retain their own catalog bytes. Phone torch, speech and navigation
@@ -13210,15 +13391,15 @@ subframes in one write. No raw-command or separate-sensor service is exposed.
 
 | Setting / query | Write |
 |---|---|
-| alarms | `6E 08 20 05 01 00 00 9C` |
-| sleep_name | `6E 08 20 06 03 00 00 9F` |
-| snore_switch | `6E 08 20 06 01 00 00 9D` |
-| snore_config | `6E 09 20 06 05 00 00 00 A2` |
-| snore on | `6E 09 20 06 01 01 00 01 A0` |
-| snore count 3 | `6E 0A 20 06 05 01 01 00 03 A8` |
-| snore time 15 | `6E 0A 20 06 05 01 02 00 0F B5` |
-| repeat slot 1, 07:30, mode 2, Mon/Sun enabled | `6E 0D 20 05 01 01 01 00 07 1E 02 83 4D` |
-| delete slot 3 | `6E 08 20 05 02 01 03 A1` |
+| alarms | `6E 20 08 05 01 00 00 9C` |
+| sleep_name | `6E 20 08 06 03 00 00 9F` |
+| snore_switch | `6E 20 08 06 01 00 00 9D` |
+| snore_config | `6E 20 09 06 05 00 00 00 A2` |
+| snore on | `6E 20 09 06 01 01 00 01 A0` |
+| snore count 3 | `6E 20 0A 06 05 01 01 00 03 A8` |
+| snore time 15 | `6E 20 0A 06 05 01 02 00 0F B5` |
+| repeat slot 1, 07:30, mode 2, Mon/Sun enabled | `6E 20 0D 05 01 01 01 00 07 1E 02 83 4D` |
+| delete slot 3 | `6E 20 08 05 02 01 03 A1` |
 | light 300 seconds | `6E 0B 01 2C A6` |
 | red | `6E 0C FF FF 78 6E 0D 00 00 7B` |
 | D1RM massage countdown 0 min | `6E 01 00 5E CD` |
@@ -14502,8 +14683,8 @@ app-specific retries. Duration changes retain the slider-end delay.
 
 #### Notifications
 
-Common notifications consume the entire available buffer. Extended inbound
-records use `6E 20 LENGTH`, distinct from outbound `6E LENGTH 20`. Add/cancel
+Common notifications consume the entire available buffer. Extended
+records use `6E 20 LENGTH`, as the commands do. Add/cancel
 replies are alarm acknowledgments, never music or confirmation of a particular
 scheduled time. Recurring list items and updates retain all returned fields.
 Capabilities and observed alarms are cleared when their session ends. Local
@@ -16275,7 +16456,7 @@ adapter/proxy discovery, connection acceptance and handoff.
 | Movement | Paired head/foot direction graphics are covers. Other direction graphics are held buttons named for what they show (Head and foot up, Upper Section Up, ...), without guessing the physical motor count. |
 | Presets and memory | Exact named actions in the selected profile, including separate Save buttons where the app can save. No universal slot count or numeric memory namespace. |
 | Massage and bed light | Profile-specific request buttons; local icon/flag changes do not confirm remote state. Where a remote has more than one fixed massage timer key (10MIN, 20MIN, 30MIN), they are the **Massage timer** select, with durations only; **Massage timer / off** stays a button. |
-| Factory Reset | Only where listed; requires confirmation in the native card, as do Save buttons. |
+| Factory reset | Only where listed. Sent only after a confirmation: in the card, or with `confirmed: true` in an action. |
 | Position and device state feedback | None. |
 | Renewable holds | Motion controls only. Countdown, massage, programming and local selectors remain finite. |
 
@@ -19312,7 +19493,7 @@ offered. F4RM's volume-up key sends nothing in
 the app, so it has no button.
 
 RGB lighting and its 0–300 second timeout appear after a valid LED reply.
-The **Massage timer** select offers the slider's four stops on D1RM and D9RM (off, 10, 20 and 30 minutes: the same three commands the popup shows as 10, 20 and 30 minutes, although the slider's own stop labels read 0, 2H, 3H and 5H; the real duration is not verified on a bed),
+The **Fan timer** select offers the slider's four stops on D1RM and D9RM (off, 2, 3 and 5 hours, as its labels read; the real duration is not verified on a bed),
 and 10, 20 or 30 minutes on layouts with the timer popup, which has no
 idempotent off. There is no measured bed position feedback.
 
@@ -19326,6 +19507,7 @@ idempotent off. There is no measured bed position feedback.
 | Bluetooth music on/off | D8 | none | none | F4RM, FGRM, FMRM, FNRM, G7RM |
 | Cycle music track | B8 | none | none | CWRM |
 | Cycle music volume | B7 | none | none | CWRM |
+| Factory reset | 62 | none | none | ABRM, ACRM, ADRM, B9TT, C0RM, D7RM, DHRM, DIRM, I0RM, I4RM, I5RM, M9RM, MLRM, O0RM, OTRM, S9RM, U0RM, U7RM, U8RM, U9RM, UARM, UBRM, UJRM, UNRM, UZRM, V0RM, V6RM, V7RM, VARM, VKRM, XARM, YHRM, YZRM, ZHRM, ZIRM, ZJRM, ZKRM, ZLRM, ZR21, ZRI0 |
 | Flat | 31 | 32 | none | TWRM, TZRM |
 | Flat | 31 | 38 | none | A6RM, ONRM |
 | Flat | 31 | none | none | 6CRM, 6DRM, 6ERM, 6FRM, A0RM, A1RM, A3RM, A7RM, A8RM, A9RM, AARM, ABRM, ACRM, ADRM, AERM, AFRM, AGRM, AHRM, AIRM, AJRM, AKRM, ALRM, AMRM, ANRM, AORM, APRM, AQRM, ARRM, ATRM, AURM, AWRM, AXRM, AYRM, AZRM, B0RM, B1RM, B4RM, B5RM, B7RM, B8RM, B8TT, B9RM, B9TT, BCRM, BDRM, BERM, BFRM, BGRM, BHRM, BIRM, BJRM, BKRM, BLRM, BMRM, BORM, BPRM, BRRM, BTRM, BURM, BVRM, BWRM, BXRM, BYRM, BZRM, C0RM, C1RM, C2RM, C3RM, C4RM, C5RM, C6RM, C7RM, C8RM, C9RM, CARM, CBRM, CCRM, CDRM, CERM, CGRM, CHRM, CIRM, CJRM, CKRM, CLRM, CMRM, CNRM, CORM, CPRM, CQRM, CRRM, CSRM, CTRM, CURM, CVRM, CWRM, CXRM, CYRM, CZRM, D0RM, D1RM, D2RM, D3RM, D4RM, D7RM, D8RM, D9RM, DARM, DBRM, DCRM, DDRM, DERM, DFRM, DGRM, DHRM, DIRM, DJRM, DKRM, DLRM, DMRM, DNRM, DPRM, DQRM, DRRM, DSRM, DTRM, DURM, DVRM, DWRM, DXRM, DZRM, E1RM, E4RM, E5RM, E6RM, E7RM, E8RM, E9RM, ECRM, EDRM, EFRM, EGRM, EIRM, EKRM, EMRM, ENRM, EORM, EPRM, EQRM, ERRM, ESRM, ETRM, EURM, EVRM, EWRM, EXRM, EYRM, EZRM, F0RM, F1RM, F3RM, F4RM, F5RM, F6RM, F7RM, F8RM, F9RM, FARM, FBRM, FCRM, FDRM, FERM, FFRM, FGRM, FHRM, FIRM, FJRM, FKRM, FLRM, FMRM, FNRM, FPRM, FQRM, FRRM, FSRM, FTRM, FURM, FVRM, FXRM, FYRM, FZRM, G2RM, G3RM, G4RM, G5RM, G6RM, G7RM, G8RM, G9RM, I0RM, I1RM, I2RM, I3RM, I4RM, I5RM, I7RM, I8RM, I9RM, IARM, IBRM, ICRM, IDRM, IERM, IFRM, IGRM, IHRM, IIRM, IKRM, IMRM, INRM, IORM, IPRM, IQRM, IRRM, ISRM, M3RM, M6RM, M7RM, M9RM, MLRM, MMRM, MRRM, O0RM, O1RM, O2RM, O3RM, O4RM, O5RM, O6RM, O7RM, O8RM, O9RM, OARM, OMRM, ONRM, OORM, OPRM, OQRM, ORRM, OSRM, OTRM, OWRM, OXRM, OYRM, OZRM, P0RM, P1RM, P3RM, P4RM, P5RM, P6RM, P9RM, R2RM, R5RM, R6RM, S9RM, SARM, T0RM, T2RM, T3RM, T5RM, T6RM, T7RM, T9RM, TARM, TBRM, TCRM, TDRM, TERM, THRM, U0RM, U1RM, U2RM, U3RM, U4RM, U5RM, U6RM, U7RM, U8RM, U9RM, UARM, UBRM, UCRM, UDRM, UERM, UFRM, UGRM, UHRM, UIRM, UJRM, UKRM, ULRM, UMRM, UNRM, UORM, UPRM, UQRM, URRM, UTRM, UURM, UVRM, UWRM, UXRM, UYRM, UZRM, V0RM, V1RM, V2RM, V4RM, V5RM, V6RM, V7RM, V8RM, V9RM, VARM, VBRM, VCRM, VDRM, VERM, VFRM, VGRM, VHRM, VIRM, VJRM, VKRM, VLRM, VMRM, VNRM, VORM, VPRM, VQRM, VRRM, VSRM, VTRM, VURM, VVRM, VWRM, VYRM, VZRM, W0RM, W1RM, W2RM, W3RM, W4RM, W5RM, W6RM, W7RM, W9RM, WARM, WBRM, WCRM, WDRM, WERM, WHRM, WIRM, WJRM, WKRM, WLRM, WNRM, WORM, WRRM, WSRM, WTRM, WURM, WVRM, WWRM, WXRM, WYRM, WZRM, X1RM, X2RM, X4RM, X5RM, X6RM, X7RM, X8RM, X9RM, XARM, XBRM, XCRM, XERM, XFRM, XGRM, XHRM, XIRM, XJRM, XKRM, XLRM, XMRM, XNRM, XPRM, XQRM, XRRM, XSRM, XTRM, XURM, XVRM, XWRM, XXRM, XYRM, XZRM, Y0RM, Y1RM, Y2RM, Y3RM, Y4RM, Y5RM, Y6RM, Y7RM, Y8RM, Y9RM, YARM, YBRM, YCRM, YDRM, YERM, YFRM, YGRM, YHRM, YIRM, YJRM, YKRM, YMRM, YNRM, YORM, YPRM, YQRM, YRRM, YTRM, YURM, YVRM, YXRM, YZRM, Z0RM, Z1RM, Z2RM, Z3RM, Z4RM, Z5RM, Z6RM, Z7RM, Z8RM, Z9RM, ZARM, ZCRM, ZERM, ZFRM, ZGRM, ZHRM, ZIRM, ZJRM, ZKRM, ZLRM, ZMRM, ZNRM, ZORM, ZPRM, ZR10, ZR11, ZR12, ZR21, ZR40, ZR50, ZR51, ZR60, ZRA2, ZRI0, ZRRM, ZSRM, ZTRM, ZURM, ZVRM, ZWRM, ZXRM, ZYRM |
@@ -19472,7 +19654,6 @@ idempotent off. There is no measured bed position feedback.
 | Read | F2 | none | F3 | EZRM, Y4RM |
 | Relax | 70 | none | 95 | ZHRM, ZIRM |
 | Relax | 70 | none | none | BZRM |
-| Reset | 62 | none | none | ABRM, ACRM, ADRM, B9TT, C0RM, D7RM, DHRM, DIRM, I0RM, I4RM, I5RM, M9RM, MLRM, O0RM, OTRM, S9RM, U0RM, U7RM, U8RM, U9RM, UARM, UBRM, UJRM, UNRM, UZRM, V0RM, V6RM, V7RM, VARM, VKRM, XARM, YHRM, YZRM, ZHRM, ZIRM, ZJRM, ZKRM, ZLRM, ZR21, ZRI0 |
 | Save Anti-snore | 69 | none | none | APRM, BRRM, C2RM, C9RM, YGRM |
 | Save M1 | 2B | 43 | none | MMRM, R2RM |
 | Save M1 | 2B | none | none | APRM, AQRM, BRRM, C2RM, C9RM, OMRM, VXRM, YFRM, YGRM |
@@ -19618,7 +19799,7 @@ FGRM, FMRM and FNRM music lock key is not offered; holding it for five seconds
 is the separate **Lock**. F4RM's volume up key sends nothing in the app, so it has
 no button. A toggle-only light offers an optional estimated on/off light.
 Massage durations use the **Massage timer** select. D1RM and D9RM offer
-the slider's four stops on D1RM and D9RM (off, 10, 20 and 30 minutes: the same three commands the popup shows as 10, 20 and 30 minutes, although the slider's own stop labels read 0, 2H, 3H and 5H; the real duration is not verified on a bed).
+the slider's four stops as **Fan timer** (off, 2, 3 and 5 hours, as its labels read; the real duration is not verified on a bed).
 Y6RM offers the popup's 10, 20 and 30 minutes, with a **Toggle massage timer**
 button for the popup's timer on/off button.
 E3RM separates sustained recall from immediate saving. YFRM, YGRM and BRRM
@@ -19720,6 +19901,7 @@ is listed only for the bed's own format, once that is known.
 | Button 9 | 1 | none | 38 | none |  |
 | Cycle music track | 2 | 6E0100B827 | B8 | none |  |
 | Cycle music volume | 2 | 6E0100B726 | B7 | none |  |
+| Factory reset | 2 | 6E010062D1 | 62 | none |  |
 | Flat | 1 | 6E010031A0 | 31 | none |  |
 | Flat | 2 | 6E010031A0 | 31 | none |  |
 | Flat | 2 | 6E010031A0 | 32 | none |  |
@@ -19869,7 +20051,6 @@ is listed only for the bed's own format, once that is known.
 | Read | 3 | 6E0100F261 | F2 | F3 | 3000 |
 | Relax | 2 | 6E010070DF | 70 | none |  |
 | Relax | 3 | 6E010070DF | 70 | 95 | 3000 |
-| Reset | 2 | 6E010062D1 | 62 | none |  |
 | Save Anti-snore | 2 | 6E010069D8 | 69 | none |  |
 | Save M1 | 2 | 6E01002B9A | 2B | none |  |
 | Save M1 | 2 | 6E01002B9A | 43 | none |  |
@@ -20807,6 +20988,149 @@ DoctorSleep 1.3.5 (9) supplies the model layouts and BLE exchanges.
 The [wire vectors](../../tests/doctor_sleep_vectors.py) and simulated
 receivers cover the protocol. Physical behavior remains unverified.
 
+### Fafacasa
+
+**App:** 花花卡莎 1.0, `com.richmat.fafacasa`
+
+**Status:** Not yet tested
+
+A build of the program behind [MLILY Supreme](#mlily-supreme), with the same
+numbered remote layouts except for a few keys.
+
+#### Setup
+
+Choose **花花卡莎 app (Fafacasa)**, then the four characters of your remote or
+control box, or **Automatic** to read them from the Bluetooth name. A name
+starting with `QRRM` opens layout UZRM, as every choice in the app's product
+dialog does.
+
+Detection: none. Several Richmat apps list the same names, so setup asks which
+app you use. The bed needs no pairing and no PIN. The first of the services N1,
+W1, W2, W3 and W4 that the bed has is used, then the first other service with a
+writable and a notifying characteristic. The separate `HJ_Bed` pillow is not part
+of this profile.
+
+#### Controls
+
+A layout's buttons become covers, presets, memories, massage and light controls.
+Saving a position and the factory reset ask for a confirmation. The bytes below are
+the same on every service, N1 included.
+
+- **UZRM** names its keys Reading, Yoga, Movie, Nursing and Anti-snore. Movie,
+  Nursing and Anti-snore are memories 1 to 3, so what they do is what you saved.
+- **Alarm:** if the bed reports one, a one-shot alarm with a position and either
+  back or foot massage.
+- **Colour light:** VIRM only, if the bed reports a light. The app keeps its light
+  timer on the phone, so there is none here.
+- **Aroma times:** UYRM and VYRM, if the bed reports an aroma lamp. Their aroma key
+  sends nothing in the app.
+- **Air mattress:** UZRM only, when a powered mattress reports itself: pressure,
+  heat, modes, leg pillow and a wake-up per side. The mattress reports 00:00 both
+  for midnight and for no wake-up, so its wake-up time is then unknown.
+
+<!-- generated:fafacasa-layouts -->
+<!-- Generated by scripts/generate_codec_docs.py from the codec and profile data. Edit those, not this block. -->
+
+304 layouts. The last column counts the layouts with the key.
+
+| Key | Layouts call it | Bytes | Sent | Layouts |
+|---|---|---|---|---|
+| `21` | Head Up Foot Down | `6E 01 00 21 90` | once | 5 |
+| `22` | Head Down Foot Up | `6E 01 00 22 91` | once | 4 |
+| `23` | Head Up Foot Up | `6E 01 00 23 92` | once | 6 |
+| `24` | Back up | `6E 01 00 24 93` | every 120 ms | 299 |
+| `25` | Back down | `6E 01 00 25 94` | every 120 ms | 299 |
+| `26` | Foot up | `6E 01 00 26 95` | every 120 ms | 289 |
+| `27` | Foot down | `6E 01 00 27 96` | every 120 ms | 289 |
+| `29` | Head Foot Both up | `6E 01 00 29 98` | every 120 ms | 107 |
+| `2A` | Head Foot Both down | `6E 01 00 2A 99` | every 120 ms | 107 |
+| `2B` | Save M1 | `6E 01 00 2B 9A` | once | 207 |
+| `2C` | Save M2; Save Nursing | `6E 01 00 2C 9B` | once | 132 |
+| `2D` | Save M3 | `6E 01 00 2D 9C` | once | 28 |
+| `2E` | M1; Movie | `6E 01 00 2E 9D` | once | 208 |
+| `2F` | M2; Nursing | `6E 01 00 2F 9E` | once | 134 |
+| `30` | Anti Snore3; M3 | `6E 01 00 30 9F` | once | 28 |
+| `31` | Flat | `6E 01 00 31 A0` | once | 268 |
+| `32` | Massage Head On Off | `6E 01 00 32 A1` | once | 10 |
+| `33` | Massage Foot On Off | `6E 01 00 33 A2` | once | 5 |
+| `34` | Massage Head Foot Intensity Inc | `6E 01 00 34 A3` | once | 18 |
+| `35` | Massage Head Foot Intensity Dec | `6E 01 00 35 A4` | once | 16 |
+| `36` | Massage Head Foot Speed Inc | `6E 01 00 36 A5` | once | 8 |
+| `37` | Massage Head Foot Speed Dec | `6E 01 00 37 A6` | once | 8 |
+| `38` | Massage Pulse | `6E 01 00 38 A7` | once | 7 |
+| `39` | Massage Wave | `6E 01 00 39 A8` | once | 19 |
+| `3A` | Massage Constant | `6E 01 00 3A A9` | once | 7 |
+| `3C` | Ubl On Off | `6E 01 00 3C AB` | once | 186 |
+| `3D` | Head Up Only | `6E 01 00 3D AC` | once | 6 |
+| `3F` | Pillow up | `6E 01 00 3F AE` | every 120 ms | 95 |
+| `40` | Pillow down | `6E 01 00 40 AF` | every 120 ms | 95 |
+| `41` | Lumbar up | `6E 01 00 41 B0` | every 120 ms | 38 |
+| `42` | Lumbar down | `6E 01 00 42 B1` | every 120 ms | 38 |
+| `43` | Pillow Lumbar Both up | `6E 01 00 43 B2` | every 120 ms | 11 |
+| `44` | Pillow Lumbar Both down | `6E 01 00 44 B3` | every 120 ms | 11 |
+| `45` | Zero Gravity | `6E 01 00 45 B4` | once | 225 |
+| `46` | Anti-Snore | `6E 01 00 46 B5` | once | 141 |
+| `47` | Massage on/off | `6E 01 00 47 B6` | once | 22 |
+| `48` | Massage Mode | `6E 01 00 48 B7` | once | 147 |
+| `4C` | Massage Head Intensity Inc | `6E 01 00 4C BB` | once | 153 |
+| `4D` | Massage Head Intensity Dec | `6E 01 00 4D BC` | once | 23 |
+| `4E` | Massage Foot Intensity Inc | `6E 01 00 4E BD` | once | 152 |
+| `4F` | Massage Foot Intensity Dec | `6E 01 00 4F BE` | once | 23 |
+| `58` | Reading; TV | `6E 01 00 58 C7` | once | 143 |
+| `59` | Lounge; Yoga | `6E 01 00 59 C8` | once | 83 |
+| `5B` | Pillow Lumbar Both Tilt Up | `6E 01 00 5B CA` | every 120 ms | 3 |
+| `5C` | Pillow Lumbar Both Tilt Down | `6E 01 00 5C CB` | every 120 ms | 3 |
+| `5D` | Both massage off; Massage Head Foot Both On | `6E 01 00 5D CC` | once | 18 |
+| `5E` | Massage on/off | `6E 01 00 5E CD` | once | 53 |
+| `5F` | Massage 10Min | `6E 01 00 5F CE` | once | 116 |
+| `61` | Massage 30Min | `6E 01 00 61 D0` | once | 101 |
+| `62` | Factory Reset | `6E 01 00 62 D1` | once | 31 |
+| `63` | Massage 20Min | `6E 01 00 63 D2` | once | 95 |
+| `64` | Save TV | `6E 01 00 64 D3` | once | 141 |
+| `65` | Save Lounge | `6E 01 00 65 D4` | once | 80 |
+| `66` | Save Zero Gravity | `6E 01 00 66 D5` | once | 221 |
+| `67` | Massage Intensity1 | `6E 01 00 67 D6` | once | 2 |
+| `68` | Massage Intensity3 | `6E 01 00 68 D7` | once | 2 |
+| `69` | Save Anti-Snore | `6E 01 00 69 D8` | once | 141 |
+| `6C` | Flat2 | `6E 01 00 6C DB` | once | 1 |
+| `70` | Relax | `6E 01 00 70 DF` | once | 1 |
+| `71` | Motor5 up | `6E 01 00 71 E0` | every 120 ms | 2 |
+| `72` | Motor5 down | `6E 01 00 72 E1` | every 120 ms | 2 |
+| `73` | Motor6 up | `6E 01 00 73 E2` | every 120 ms | 1 |
+| `74` | Motor6 down | `6E 01 00 74 E3` | every 120 ms | 1 |
+| `75` | Ubl Off | `6E 01 00 75 E4` | once | 2 |
+| `91` | Lumbar | `6E 01 00 91 00` | once | 1 |
+| `92` | Save Lumbar | `6E 01 00 92 01` | once | 1 |
+
+Layouts with an alarm: O9RM, OTRM, P1RM, P4RM, P5RM, R5RM, T5RM, T7RM, T9RM, TARM,
+U6RM, UFRM, URRM, UVRM, UZRM, V1RM, V4RM, W2RM, WJRM, WKRM, WLRM, WNRM, WSRM,
+WURM, WXRM, X1RM, Y1RM, Y4RM, Y6RM, Y7RM, Y8RM, Y9RM, YERM, YIRM, YORM, YPRM.
+<!-- /generated -->
+
+#### Timing
+
+A held key repeats every 120 ms and the end code follows at once. Five questions,
+300 ms apart, open every connection: start, alarm, light, aroma and mattress.
+Alarm frames are 300 ms apart and aroma frames 150 ms.
+
+#### Notifications
+
+The bed reports which of these pages it has, that an alarm was stored or
+cancelled, and the mattress settings of each side. No position, motor, massage or
+light state is reported.
+
+#### Services
+
+[Set alarm](../SERVICES.md) also takes the mattress side. See
+[RMBed and RMSmart Bed](../SERVICES.md#rmbed-and-rmsmart-bed) for the aroma and
+named-control actions, which work the same here.
+
+#### Evidence
+
+Based on 花花卡莎 1.0. The [frozen frames](../../tests/fafacasa_vectors.py) and
+simulated receivers cover the protocol. What each key does to a real bed is taken
+from the app's labels.
+
 ### RMBed and RMSmart Bed
 
 **App:** RMBed 1.1.5 (9), `com.richmat.rmbed`, and RMSmart Bed 1.0.2 (3), `com.richmat.smartbed`
@@ -21617,8 +21941,8 @@ substitute for that name.
 Use native combined-bed Left and Right targets for the seven layouts that
 label those sides, on a framed connection. The parent’s Both target sends each
 side’s command in turn. Other layouts with three modes
-accept `mode: 0`, `1` or `2` on the `jerome_bed` action. The raw connection does
-not encode a side or a nonzero mode. Direct alarm, RGB, aroma and duration
+accept `mode: 0`, `1` or `2` on the `jerome_bed` action, and Stop releases all
+three. The raw connection does not encode a side or a nonzero mode. Direct alarm, RGB, aroma and duration
 frames have no side field, so whole-bed settings require a standalone physical
 bed entry. They are not offered on one-address combined-bed children. Two-address
 combined beds retain each physical bed’s settings.
@@ -21627,10 +21951,8 @@ combined beds retain each physical bed’s settings.
 
 The entities expose named actions, inverse on/off pairs as switches, known
 light state through the light platform, the **Massage timer** select (the
-slider's four stops on D1RM and D9RM: off, 10, 20 and 30 minutes, the same
-three commands the popup shows as 10, 20 and 30 minutes although the slider's
-own stop labels read 0, 2H, 3H and 5H,
-so the real duration is not verified on a bed; 10, 20 or 30 minutes on Y6RM,
+slider's four stops on D1RM and D9RM as **Fan timer**: off, 2, 3 and 5 hours, as
+its labels read; the real duration is not verified on a bed; 10, 20 or 30 minutes on Y6RM,
 whose popup has no idempotent off), and the layout's real intensity range where
 present. Aroma
 times are configuration entities, disabled by default. Save controls use the card’s guarded Set mode or an explicit confirmation,
@@ -22188,7 +22510,7 @@ Six GATT routes are supported. The first supported WRITE-property characteristic
 and first NOTIFY-property characteristic are retained in discovered service
 order. A later supported service selects framing independently of those roles.
 The actual notification characteristic need not match the nominal notify UUID.
-Nordic uses framed commands; the other five routes use raw command bytes.
+Nordic takes raw command bytes; the other five routes take framed commands.
 Writes use without-response only when the selected writable characteristic
 supports it. No PIN, forced bonding or required MTU is added.
 
@@ -22216,12 +22538,12 @@ cycle/toggle command. Timer state is unknown until a successful timer write.
 
 | GATT route | Service | Write | Nominal notify | Wire |
 |---|---|---|---|---|
-| n1 | `6e400001-b5a3-f393-e0a9-e50e24dcca9e` | `6e400002-b5a3-f393-e0a9-e50e24dcca9e` | `6e400003-b5a3-f393-e0a9-e50e24dcca9e` | framed |
-| w1 | `0000fee9-0000-1000-8000-00805f9b34fb` | `d44bc439-abfd-45a2-b575-925416129600` | `d44bc439-abfd-45a2-b575-925416129601` | raw |
-| w5 | `0000e0ff-3c17-d293-8e48-14fe2e4da212` | `00000002-3c17-d293-8e48-14fe2e4da212` | `00000003-3c17-d293-8e48-14fe2e4da212` | raw |
-| w4 | `0000fff0-0000-1000-8000-00805f9b34fb` | `0000fff2-0000-1000-8000-00805f9b34fb` | `0000fff1-0000-1000-8000-00805f9b34fb` | raw |
-| w3 | `0000ffe0-0000-1000-8000-00805f9b34fb` | `0000ffe2-0000-1000-8000-00805f9b34fb` | `0000ffe1-0000-1000-8000-00805f9b34fb` | raw |
-| w2 | `0000fee9-0000-1000-8000-00805f9b34bb` | `d44bc439-abfd-45a2-b575-925416129622` | `d44bc439-abfd-45a2-b575-925416129611` | raw |
+| n1 | `6e400001-b5a3-f393-e0a9-e50e24dcca9e` | `6e400002-b5a3-f393-e0a9-e50e24dcca9e` | `6e400003-b5a3-f393-e0a9-e50e24dcca9e` | raw |
+| w1 | `0000fee9-0000-1000-8000-00805f9b34fb` | `d44bc439-abfd-45a2-b575-925416129600` | `d44bc439-abfd-45a2-b575-925416129601` | framed |
+| w5 | `0000e0ff-3c17-d293-8e48-14fe2e4da212` | `00000002-3c17-d293-8e48-14fe2e4da212` | `00000003-3c17-d293-8e48-14fe2e4da212` | framed |
+| w4 | `0000fff0-0000-1000-8000-00805f9b34fb` | `0000fff2-0000-1000-8000-00805f9b34fb` | `0000fff1-0000-1000-8000-00805f9b34fb` | framed |
+| w3 | `0000ffe0-0000-1000-8000-00805f9b34fb` | `0000ffe2-0000-1000-8000-00805f9b34fb` | `0000ffe1-0000-1000-8000-00805f9b34fb` | framed |
+| w2 | `0000fee9-0000-1000-8000-00805f9b34bb` | `d44bc439-abfd-45a2-b575-925416129622` | `d44bc439-abfd-45a2-b575-925416129611` | framed |
 
 | Action | Raw | Framed | Alternate raw | Alternate framed | Products |
 |---|---|---|---|---|---|
@@ -22741,12 +23063,12 @@ vibration effect and measured position mappings remain unverified.
 
 | Service | Write | Generic commands |
 |---|---|---|
-| `6e400001-b5a3-f393-e0a9-e50e24dcca9e` | `6e400002-b5a3-f393-e0a9-e50e24dcca9e` | Side-scoped 6E frame |
-| `0000fee9-0000-1000-8000-00805f9b34fb` | `d44bc439-abfd-45a2-b575-925416129600` | Single byte |
-| `0000fee9-0000-1000-8000-00805f9b34bb` | `d44bc439-abfd-45a2-b575-925416129622` | Single byte |
-| `0000ffe0-0000-1000-8000-00805f9b34fb` | `0000ffe2-0000-1000-8000-00805f9b34fb` | Single byte |
-| `0000fff0-0000-1000-8000-00805f9b34fb` | `0000fff2-0000-1000-8000-00805f9b34fb` | Single byte |
-| `0000e0ff-3c17-d293-8e48-14fe2e4da212` | `00000002-3c17-d293-8e48-14fe2e4da212` | Single byte |
+| `6e400001-b5a3-f393-e0a9-e50e24dcca9e` | `6e400002-b5a3-f393-e0a9-e50e24dcca9e` | Single byte |
+| `0000fee9-0000-1000-8000-00805f9b34fb` | `d44bc439-abfd-45a2-b575-925416129600` | Side-scoped 6E frame |
+| `0000fee9-0000-1000-8000-00805f9b34bb` | `d44bc439-abfd-45a2-b575-925416129622` | Side-scoped 6E frame |
+| `0000ffe0-0000-1000-8000-00805f9b34fb` | `0000ffe2-0000-1000-8000-00805f9b34fb` | Side-scoped 6E frame |
+| `0000fff0-0000-1000-8000-00805f9b34fb` | `0000fff2-0000-1000-8000-00805f9b34fb` | Side-scoped 6E frame |
+| `0000e0ff-3c17-d293-8e48-14fe2e4da212` | `00000002-3c17-d293-8e48-14fe2e4da212` | Side-scoped 6E frame |
 
 The first writable matching endpoint and first notify-property characteristic are
 retained. The last recognized service selects the generic framing, in the device’s
@@ -22833,7 +23155,7 @@ not imply absolute intensity levels.
 | USB music on/off, side 0, no release | `6E 01 00 C4 33` |
 | Single alarm: cancel | `6E 05 00 00 73` then `6E 06 00 00 74` |
 | List existing repeat alarms | `6E 20 08 05 01 00 00 9C` |
-| Save repeat alarm 1 example | `6E 20 0D 05 01 01 01 01 45 07 1E 00 0E` |
+| Save repeat alarm 1 example | `6E 20 0D 05 01 01 01 00 07 1E 45 01 0E` |
 | Delete existing alarm 1 example | `6E 20 08 05 02 01 01 9F` |
 
 Clock, light and music capability probes run in that order at 300 ms intervals,
@@ -22914,9 +23236,9 @@ Lighting settings and light off require a current light reply.
 
 Clock-enabled products use shared `sync_clock` and `set_alarm`. On repeat
 alarm products, leave `slot` out of an enabled request to add an alarm at the
-lowest available number from 1 to 7, using the reports and submitted adds on
-the current connection. An empty cache starts at 1. If all seven are in use,
-delete an alarm before adding another.
+lowest free number from 1 to 7. The first add on a connection reads the bed's
+list first and waits two seconds for it. If all seven are in use, delete an
+alarm before adding another.
 Include a reported `slot` to edit or turn off that alarm. Turning it off clears
 its enabled bit and preserves the record. The controller requests an updated
 list 200 ms after saving. `dreamsense_delete_alarm` removes an existing
@@ -23244,7 +23566,6 @@ after 500 ms without another notification.
 | Anti-snore |  | `46` / `46` |  |
 | Anti-snore | `46` / `46` |  |  |
 | Anti-snore | `46` / `46` |  | `69` / `69` |
-| Anti-snore setting | `CB` / `CB` |  |  |
 | Aromatherapy | `3B` / `3B` |  | `00` / `00` |
 | Bluetooth music on/off | `D8` / `D8` |  |  |
 | Controller lock on/off | `84` / `84` |  |  |
@@ -23254,6 +23575,10 @@ after 500 ms without another notification.
 | Cycle music volume | `B7` / `B7` |  |  |
 | Deep sleep position | `F6` / `F6` |  | `F7` / `F7` |
 | Deep sleep position | `F7` / `F7` |  | `F6` / `F6` |
+| Factory reset |  | `BE` / `BE` |  |
+| Factory reset | `22` / `22` |  |  |
+| Factory reset | `62` / `62` |  |  |
+| Factory reset | `CB` / `CB` |  |  |
 | Fan 1 intensity up | `8A` / `8A` |  |  |
 | Fan 2 intensity up | `8B` / `8B` |  |  |
 | Fan all off | `A1` / `A1` |  |  |
@@ -23515,9 +23840,6 @@ after 500 ms without another notification.
 | Zero gravity 2 | `6B` / `6B` |  | `6A` / `6A` |
 | Zero gravity motor down |  | `72` / `72` |  |
 | Zero gravity motor up |  | `71` / `71` |  |
-| Zero gravity setting |  | `BE` / `BE` |  |
-| Zero gravity setting | `22` / `22` |  |  |
-| Zero gravity setting | `62` / `62` |  |  |
 
 ##### Repeating alarm selectors
 
@@ -24333,7 +24655,7 @@ off by default, each sending its key once and then END:
 | `D8` | **Bluetooth music on/off** | F4RM, FGRM, FMRM, FNRM, G7RM |
 | `D9` | Not offered; its long press stays the bed **Lock** | FGRM, FMRM, FNRM |
 
-The **Massage timer** select offers the slider's four stops on D1RM and D9RM (off, 10, 20 and 30 minutes: the same three commands the popup shows as 10, 20 and 30 minutes, although the slider's own stop labels read 0, 2H, 3H and 5H; the real duration is not verified on a bed),
+The **Fan timer** select offers the slider's four stops on D1RM and D9RM (off, 2, 3 and 5 hours, as its labels read; the real duration is not verified on a bed),
 and 10, 20 or 30 minutes on layouts with the timer popup, which has no
 idempotent off. Aroma times are configuration entities, disabled by default.
 
@@ -24417,7 +24739,7 @@ idempotent off. Aroma times are configuration entities, disabled by default.
 | Zero Gravity | `34` | `45` | `66` | state 3; 3000 ms threshold | A6RM |
 | Motor 3+4 up | `43` | `43` | none | held | AARM, B4RM, B9RM, BORM, BYRM, CJRM, CKRM, CNRM, E4RM, FLRM, ORRM, P2RM, P6RM, VRRM, VZRM, WHRM, WTRM, ZR70, ZR80 |
 | Motor 3+4 down | `44` | `44` | none | held | AARM, B4RM, B9RM, BORM, BYRM, CJRM, CKRM, CNRM, E4RM, FLRM, ORRM, P2RM, P6RM, VRRM, VZRM, WHRM, WTRM, ZR70, ZR80 |
-| Reset | `62` | `62` | none | once | ABRM, ACRM, ADRM, B9TT, C0RM, D7RM, DHRM, DIRM, I0RM, I4RM, I5RM, M9RM, MLRM, O0RM, OTRM, S9RM, U0RM, U7RM, U8RM, U9RM, UARM, UBRM, UJRM, UNRM, UZRM, V0RM, V6RM, V7RM, VARM, VKRM, XARM, YHRM, YZRM, ZHRM, ZIRM, ZJRM, ZKRM, ZLRM, ZR21, ZRI0 |
+| Factory reset | `62` | `62` | none | once | ABRM, ACRM, ADRM, B9TT, C0RM, D7RM, DHRM, DIRM, I0RM, I4RM, I5RM, M9RM, MLRM, O0RM, OTRM, S9RM, U0RM, U7RM, U8RM, U9RM, UARM, UBRM, UJRM, UNRM, UZRM, V0RM, V6RM, V7RM, VARM, VKRM, XARM, YHRM, YZRM, ZHRM, ZIRM, ZJRM, ZKRM, ZLRM, ZR21, ZRI0 |
 | Lounge | `59` | `59` | `65` | state 3; 3000 ms threshold | ACRM, ADRM, AORM, ATRM, B4RM, BDRM, BFRM, BGRM, BHRM, BIRM, BKRM, BLRM, BURM, BZRM, CDRM, CIRM, CKRM, CQRM, DCRM, DERM, DLRM, DVRM, DWRM, DZRM, ECRM, EGRM, EMRM, ENRM, ESRM, ETRM, EWRM, F3RM, F9RM, FDRM, FFRM, FHRM, FZRM, G5RM, G6RM, G8RM, G9RM, I3RM, IGRM, IQRM, IRRM, M3RM, M5RM, MRRM, O3RM, O6RM, O9RM, OMRM, OSRM, OXRM, OZRM, P1RM, R5RM, T7RM, TARM, TBRM, TCRM, TDRM, U0RM, U1RM, U2RM, U3RM, U4RM, UCRM, UERM, UFRM, UIRM, UMRM, UPRM, UQRM, UXRM, V0RM, V2RM, V8RM, VBRM, VCRM, VVRM, VWRM, VYRM, W0RM, W2RM, W3RM, W6RM, WARM, WBRM, WCRM, WDRM, WERM, WQRM, WSRM, WTRM, X0RM, X5RM, X7RM, X9RM, XERM, XHRM, XIRM, XJRM, XKRM, XSRM, XURM, XVRM, XZRM, Y4RM, Y8RM, YERM, YIRM, YMRM, YPRM, YWRM, YXRM, YZRM, Z2RM, Z5RM, Z8RM, ZARM, ZERM, ZR11, ZR12, ZR50, ZR51, ZRA0, ZSRM, ZURM |
 | Massage 1 intensity down | `4D` | `4D` | none | once | ACRM, ADRM, APRM, C2RM, C9RM, D7RM, DIRM, EURM, F9RM, I0RM, I4RM, I5RM, MLRM, O0RM, O4RM, OTRM, OYRM, T9RM, U9RM, UARM, UBRM, UJRM, V7RM, VQRM, W5RM, Y3RM, YGRM, YZRM, ZHRM, ZIRM, ZKRM, ZLRM, ZRI0 |
 | Massage 2 intensity down | `4F` | `4F` | none | once | ACRM, ADRM, APRM, B8TT, B9TT, C2RM, C9RM, D7RM, EURM, F9RM, I0RM, I4RM, I5RM, MLRM, O0RM, O4RM, OTRM, OYRM, U9RM, UARM, UBRM, UJRM, V7RM, VQRM, W5RM, Y3RM, YGRM, YZRM, ZHRM, ZIRM, ZKRM, ZLRM, ZRI0 |
@@ -24705,7 +25027,7 @@ layout's supported recalls continuous and reveals their separate save
 controls. E3RM provides explicit save and held recall buttons. Every save asks
 for confirmation on the dashboard card.
 
-The **Massage timer** select offers the slider's four stops on D1RM and D9RM (off, 10, 20 and 30 minutes: the same three commands the popup shows as 10, 20 and 30 minutes, although the slider's own stop labels read 0, 2H, 3H and 5H; the real duration is not verified on a bed).
+The **Fan timer** select offers the slider's four stops on D1RM and D9RM (off, 2, 3 and 5 hours, as its labels read; the real duration is not verified on a bed).
 Y6RM offers the popup's 10, 20 and 30 minutes and a separate toggle. The nine
 layouts whose selector the app labels Left and Right show it as **Controlled
 side**.
@@ -24901,6 +25223,8 @@ change.
 | Cycle massage intensity | Layout binding | FRAMED | `6E 01 00 34 A3` | One shot | 150 ms | A2RM, A3RM, BZRM, FJRM, M6RM, MMRM, O2RM, O6RM, OMRM, ONRM, OORM, R6RM, THRM, U1RM, U2RM, UKRM, UZRM, W7RM, WDRM, WERM, YWRM |
 | Cycle massage intensity | Layout binding | RAW | `34` | One shot | 150 ms | A2RM, BZRM, FJRM, M6RM, O2RM, O6RM, OMRM, OORM, R6RM, U1RM, U2RM, UKRM, UZRM, W7RM, WDRM, WERM, YWRM |
 | Cycle massage intensity | Layout binding | RAW | `4A` | One shot | 150 ms | ONRM, THRM |
+| Factory reset | Layout binding | FRAMED | `6E 01 00 62 D1` | One shot | 150 ms | ABRM, ACRM, ADRM, B9TT, C0RM, D7RM, DHRM, DIRM, I0RM, I4RM, I5RM, M9RM, MLRM, O0RM, OTRM, S9RM, U0RM, U7RM, U8RM, U9RM, UARM, UBRM, UJRM, UNRM, UZRM, V0RM, V6RM, V7RM, VARM, VKRM, XARM, YHRM, YZRM, ZHRM, ZIRM, ZJRM, ZKRM, ZLRM, ZR21, ZRI0 |
+| Factory reset | Layout binding | RAW | `62` | One shot | 150 ms | ABRM, ACRM, ADRM, B9TT, C0RM, D7RM, DHRM, DIRM, I0RM, I4RM, I5RM, M9RM, MLRM, O0RM, OTRM, S9RM, U0RM, U7RM, U8RM, U9RM, UARM, UBRM, UJRM, UNRM, UZRM, V0RM, V6RM, V7RM, VARM, VKRM, XARM, YHRM, YZRM, ZHRM, ZIRM, ZJRM, ZKRM, ZLRM, ZR21, ZRI0 |
 | Flat | Hold selected | FRAMED | `6E 01 00 31 A0` | Held | 50 ms | BRRM, YFRM, YGRM |
 | Flat | Hold selected | RAW | `31` | Held | 50 ms | BRRM, YFRM, YGRM |
 | Flat | Layout binding | FRAMED | `6E 01 00 31 A0` | Held | 50 ms | AQRM, CCRM, CVRM, DSRM, ZVRM |
@@ -25142,8 +25466,6 @@ change.
 | Relax | Layout binding | RAW | `70` | One shot | 150 ms | BZRM, ZHRM, ZIRM |
 | Release mode | Layout binding | FRAMED | `6E 01 00 21 90` | One shot | 150 ms | APRM, AQRM, BRRM, C2RM, C9RM, YFRM, YGRM |
 | Release mode | Layout binding | RAW | `21` | One shot | 150 ms | APRM, AQRM, BRRM, C2RM, C9RM, YFRM, YGRM |
-| Reset | Layout binding | FRAMED | `6E 01 00 62 D1` | One shot | 150 ms | ABRM, ACRM, ADRM, B9TT, C0RM, D7RM, DHRM, DIRM, I0RM, I4RM, I5RM, M9RM, MLRM, O0RM, OTRM, S9RM, U0RM, U7RM, U8RM, U9RM, UARM, UBRM, UJRM, UNRM, UZRM, V0RM, V6RM, V7RM, VARM, VKRM, XARM, YHRM, YZRM, ZHRM, ZIRM, ZJRM, ZKRM, ZLRM, ZR21, ZRI0 |
-| Reset | Layout binding | RAW | `62` | One shot | 150 ms | ABRM, ACRM, ADRM, B9TT, C0RM, D7RM, DHRM, DIRM, I0RM, I4RM, I5RM, M9RM, MLRM, O0RM, OTRM, S9RM, U0RM, U7RM, U8RM, U9RM, UARM, UBRM, UJRM, UNRM, UZRM, V0RM, V6RM, V7RM, VARM, VKRM, XARM, YHRM, YZRM, ZHRM, ZIRM, ZJRM, ZKRM, ZLRM, ZR21, ZRI0 |
 | Save M1 | Hold selected | FRAMED | `6E 01 00 2B 9A` | One shot | 150 ms | BRRM, YFRM, YGRM |
 | Save M1 | Hold selected | RAW | `2B` | One shot | 150 ms | BRRM, YFRM, YGRM |
 | Save M1 | Layout binding | FRAMED | `6E 01 00 2B 9A` | Long press, 3000 ms nominal | 150 ms | A0RM, A1RM, A2RM, A3RM, A7RM, A9RM, ABRM, ADRM, AERM, AFRM, AGRM, AIRM, AJRM, ALRM, AMRM, ANRM, ARRM, ATRM, AURM, AVRM, AWRM, AXRM, AYRM, AZRM, B4RM, B9TT, BJRM, BKRM, BLRM, BMRM, BNRM, BPRM, BSRM, BTRM, BURM, BVRM, BWRM, BXRM, BZRM, C0RM, C1RM, C3RM, C5RM, C6RM, C7RM, C8RM, CARM, CCRM, CDRM, CERM, CGRM, CIRM, CNRM, CORM, CPRM, CQRM, CRRM, CSRM, CTRM, CVRM, CXRM, CYRM, D0RM, D1RM, D2RM, D3RM, D4RM, D7RM, D9RM, DARM, DBRM, DCRM, DDRM, DFRM, DHRM, DIRM, DJRM, DKRM, DLRM, DMRM, DNRM, DPRM, DQRM, DRRM, DSRM, DTRM, DURM, DVRM, DWRM, DZRM, E1RM, E5RM, E6RM, E8RM, E9RM, ECRM, EDRM, EFRM, EGRM, EIRM, EJRM, EMRM, ENRM, EORM, EPRM, EQRM, ERRM, ESRM, ETRM, EURM, EWRM, F0RM, F1RM, F3RM, F4RM, F5RM, F6RM, F7RM, F9RM, FARM, FBRM, FCRM, FDRM, FERM, FFRM, FHRM, FIRM, FKRM, FMRM, FNRM, FPRM, FRRM, FSRM, FTRM, FURM, FVRM, FZRM, G3RM, G4RM, G7RM, G8RM, G9RM, I0RM, I1RM, I2RM, I3RM, I4RM, I5RM, I6RM, I7RM, I8RM, I9RM, IARM, IBRM, ICRM, IDRM, IERM, IFRM, IHRM, IIRM, IKRM, ILRM, INRM, IORM, IQRM, IRRM, M3RM, M5RM, M6RM, M7RM, M9RM, MLRM, MRRM, O0RM, O1RM, O2RM, O3RM, O4RM, O5RM, O6RM, O7RM, O8RM, O9RM, OARM, OMRM, OORM, OPRM, OQRM, OSRM, OTRM, OXRM, OYRM, OZRM, P0RM, P1RM, P2RM, P4RM, P5RM, P6RM, P9RM, R5RM, R6RM, T1RM, T3RM, T5RM, T6RM, T7RM, T8RM, T9RM, TARM, TBRM, TCRM, TDRM, TERM, U0RM, U1RM, U2RM, U3RM, U4RM, U5RM, U6RM, U7RM, U8RM, UERM, UFRM, UGRM, UHRM, UIRM, UKRM, ULRM, UMRM, UNRM, UORM, UQRM, URRM, UTRM, UURM, UVRM, UXRM, UYRM, UZRM, V1RM, V3RM, V4RM, V7RM, V8RM, V9RM, VBRM, VCRM, VDRM, VERM, VFRM, VHRM, VIRM, VJRM, VKRM, VLRM, VMRM, VNRM, VORM, VPRM, VQRM, VRRM, VSRM, VVRM, VWRM, VYRM, W0RM, W1RM, W2RM, W3RM, W4RM, W5RM, W6RM, W7RM, W9RM, WARM, WDRM, WERM, WHRM, WIRM, WJRM, WKRM, WNRM, WPRM, WQRM, WRRM, WTRM, WURM, WVRM, WWRM, WXRM, WYRM, X0RM, X7RM, X8RM, X9RM, XARM, XBRM, XCRM, XDRM, XERM, XFRM, XGRM, XHRM, XIRM, XJRM, XKRM, XLRM, XMRM, XNRM, XPRM, XQRM, XRRM, XSRM, XTRM, XURM, XVRM, XYRM, XZRM, Y0RM, Y1RM, Y5RM, Y6RM, Y7RM, Y8RM, Y9RM, YBRM, YERM, YHRM, YIRM, YJRM, YKRM, YMRM, YNRM, YORM, YPRM, YQRM, YRRM, YSRM, YTRM, YURM, YVRM, YWRM, YYRM, YZRM, Z2RM, Z4RM, Z5RM, Z6RM, Z8RM, Z9RM, ZARM, ZBRM, ZDRM, ZERM, ZFRM, ZGRM, ZJRM, ZKRM, ZMRM, ZNRM, ZPRM, ZR10, ZR12, ZR50, ZR51, ZR60, ZR80, ZRA2, ZRI0, ZRRM, ZSRM, ZURM, ZWRM, ZYRM |
@@ -25573,22 +25895,22 @@ White timers retain half-minute precision; RGB timers use whole minutes.
 | deviceFunctionItemCheckClock | `6E 08 01 01 78` |
 | deviceFunctionItemCheckLight | `6E 0A 00 01 79` |
 | deviceFunctionItemCheckMusic | `6E 15 01 01 85` |
-| RGB power on | `6E 09 20 04 04 01 00 01 A1` |
-| RGB power off | `6E 09 20 04 04 01 00 00 A0` |
-| RGB color 18, 52, 86 | `6E 0B 20 04 01 01 00 12 34 56 3B` |
-| RGB timer 300 minutes | `6E 0A 20 04 02 01 00 01 2C CC` |
-| RGB scroll | `6E 0A 20 04 05 01 00 02 04 A8` |
-| RGB cycling | `6E 0A 20 04 05 01 00 01 03 A6` |
-| RGB breathe | `6E 08 20 04 06 01 00 A1` |
+| RGB power on | `6E 20 09 04 04 01 00 01 A1` |
+| RGB power off | `6E 20 09 04 04 01 00 00 A0` |
+| RGB color 18, 52, 86 | `6E 20 0B 04 01 01 00 12 34 56 3B` |
+| RGB timer 300 minutes | `6E 20 0A 04 02 01 00 01 2C CC` |
+| RGB scroll | `6E 20 0A 04 05 01 00 02 04 A8` |
+| RGB cycling | `6E 20 0A 04 05 01 00 01 03 A6` |
+| RGB breathe | `6E 20 08 04 06 01 00 A1` |
 | White color 18, 52, 86 (one write) | `6E 0C FF 12 8B 6E 0D 34 56 05` |
 | White timer 300 seconds | `6E 0B 01 2C A6` |
 | White always on | `6E 0B FF FF 77` |
 | Cancel legacy clock, low then high | `6E 05 00 00 73`; `6E 06 00 00 74` |
-| List repeating alarms | `6E 08 20 05 01 00 00 9C` |
-| Delete alarm 1 | `6E 08 20 05 02 01 01 9F` |
-| Local calendar example | `6E 0D 20 08 03 01 38 0B 1B 08 1E 0F 3A` |
+| List repeating alarms | `6E 20 08 05 01 00 00 9C` |
+| Delete alarm 1 | `6E 20 08 05 02 01 01 9F` |
+| Local calendar example | `6E 20 0D 08 03 01 38 0B 1B 08 1E 0F 3A` |
 | Set legacy alarm to zero gravity in 300 minutes, low then high | `6E 05 2C 00 9F`; `6E 06 01 45 BA` |
-| Set repeating alarm 1 to zero gravity at 07:30 on Monday and Sunday | `6E 0D 20 05 01 01 01 00 07 1E 45 83 90` |
+| Set repeating alarm 1 to zero gravity at 07:30 on Monday and Sunday | `6E 20 0D 05 01 01 01 00 07 1E 45 83 90` |
 <!-- /generated -->
 
 #### Timing
@@ -25940,6 +26262,566 @@ write. Light duration zero means keep-on. Settings are requests, not measured st
 #### Evidence
 
 Based on Home Zone Adjustable 1.0.3 (4), `com.richmat.remedy`.
+
+### Richmat download-page apps
+
+**App:** iLift Bed Control 1.0.0, `com.richmat.ilift`; 造作新家智能床 (ZaoZuo) 1.0.0, `com.richmat.zaozuo`; 福乐智能 (Fule) 1.0.0, `com.richmat.fule`; Brentwood Base 1.0, `com.richmat.brentwood`; Platinum by MLILY 1.0.1, `com.richmat.platinum`; Dezzen 1.0, `com.richmat.dezzen`; MIKA control 1.0.1, `com.richmat.mika`; OHKAWA 1.0.0, `com.richmat.ohkawa`
+
+**Status:** Not yet tested
+
+Richmat offers these eight apps on its own download page. They are builds of one
+program that draws a remote for each four-character code. A later app has every
+remote of the earlier ones.
+
+#### Setup
+
+Choose your app, for example **Dezzen app**, then the four characters your
+remote or control box shows. The app takes them from the first four characters
+of the Bluetooth name, so setup suggests that code. Names such as `200IV2`,
+`FC200` or `MPE_HJ001` have their own remote, as in the app. A name starting
+with `QRRM` carries no code, so enter the one you typed or scanned in the app.
+Dezzen, MIKA and OHKAWA also ask for names starting with `Cool Touch` or `209A05`.
+
+Detection: none. Many Richmat apps list the same names, so setup asks which app
+you use. The bed needs no pairing and no PIN. The first of the services W1, W2,
+N1 and W4 that the bed has is used. A bed with none of them can use its third
+service if you turn that on in setup.
+
+Left out: the desk remotes WFRM and FWRM, the factory pages RMCS and TEST, the
+basketball stands BSRM and E2RM, and pages without a key of their own.
+
+#### Controls
+
+Every key is a button or a cover, named after the picture the app draws. The tables
+show the framed code. On N1 and on a third service the code goes out alone, and some
+remotes have older codes there. Many
+remotes use a code for something else than usual: on BLRM `2F` is a Flat key, on
+D3RM the massage codes run fans. The tables below list both.
+
+- **Saving and resetting ask first.** Holding a preset or memory key in the app
+  overwrites the position it goes to, also where the picture shows no memory.
+  Here that is a separate **Save** button with a confirmation. The factory reset
+  and the lock ask too, and the reset button is off until you enable it.
+- **UZRM's lock picture is a factory reset.** In Dezzen, MIKA and OHKAWA that key
+  shows a child lock, but it sends the reset code `62`, as in the older apps. It
+  is named **Factory reset**.
+- **Fans:** D1RM, D3RM, D9RM, J2RM, J3RM, J7RM, ZERM and ZWRM run a head fan and
+  a foot fan with the codes other remotes use for massage. D1RM and D9RM have a
+  fan timer of 2, 3 and 5 hours.
+- **Side and mode:** some remotes have Left and Right, or Mode 1 to 3, tabs.
+  **Controlled side** or **Mode** picks what the next presses act on and keeps your
+  choice. A one-byte connection carries no side.
+- **Press mode:** on BRRM, YFRM and YGRM **Hold mode** makes the position keys
+  move only while held; **Release mode** goes back to one tap.
+- **U3RM's arrows** move motor 3, 4 or 5, whichever its last preset picked.
+- **GVRM:** after its **Foot** choice the head keys send nothing, as in the app.
+- **Massage timer:** one choice of the times the keys show. UBRM, for example,
+  has 15 and 30 minutes on the codes others use for 10 and 20.
+- **Light:** the remote's own light key. A bed that reports a light can also be
+  switched by its state and take a colour and a timer. MMRM has no light on a one-byte
+  connection: its light key sends the code of **Head and foot up** there.
+- **Alarm:** the presets and massage the remote marks for it, through
+  [Set alarm](../SERVICES.md). iLift has no alarm for lounge or memory 3
+  together with a massage, and OHKAWA takes a position or a massage, never both.
+
+<!-- generated:richmat-download-page-apps -->
+<!-- Generated by scripts/generate_codec_docs.py from the codec and profile data. Edit those, not this block. -->
+
+| App | Remotes | Held key | Start-up wait | Light timer | Groups | Speech buttons |
+|---|---|---|---|---|---|---|
+| iLift Bed Control 1.0.0 | 272 | 150 ms | 0 ms | 0 to 300 seconds | yes | yes |
+| 造作新家智能床 (ZaoZuo) 1.0.0 | 315 | 150 ms | 300 ms | 0 to 300 seconds | yes | yes |
+| 福乐智能 (Fule) 1.0.0 | 345 | 150 ms, 110 ms for TWRM | 300 ms | 0 to 300 seconds | yes | yes |
+| Brentwood Base 1.0 | 354 | 150 ms, 110 ms for TWRM | 300 ms | 0 to 300 seconds | yes | yes |
+| Platinum by MLILY 1.0.1 | 354 | 150 ms, 110 ms for TWRM | 300 ms | 0 to 300 seconds | yes | yes |
+| Dezzen 1.0 | 488 | 150 ms, 110 ms for TWRM and MLRM | 300 ms | 0 to 300 seconds | no | no |
+| MIKA control 1.0.1 | 546 | 150 ms, 110 ms for TWRM and MLRM | 300 ms | 0 to 300 seconds | no | no |
+| OHKAWA 1.0.0 | 654 | 150 ms, 110 ms for TWRM and MLRM | 300 ms | 0 to 15 minutes, 0 stays on | no | no |
+
+Raw 6BRM receivers repeat a held key every 170 ms.
+
+| Step | Bytes |
+|---|---|
+| Start, once notifications are on | `6E 02 01 00 71` |
+| Questions: alarm, light, aroma | `6E 08 01 01 78`, `6E 0A 00 01 79`, `6E 1A 00 00 88` |
+| End of a press | `6E 01 00 6E DD`, or `6E` alone on a one-byte connection |
+| Alarm in 90 minutes, TV | `6E 05 5A 00 CD`, then `6E 06 00 58 CC` |
+| Light for 5 minutes | `6E 0B 01 2C A6` |
+| Light stays on (OHKAWA) | `6E 0B FF FF 77` |
+| Light colour 18, 52, 86 | `6E 0C FF 12 8B 6E 0D 34 56 05` |
+| Join group 1234, leave it | `41 54 2B 47 52 4F 55 50 31 32 33 34 0D 0A`, `41 54 2B 52 45 42 49 4E 44 0D 0A` |
+
+| Code | Usual key | Frame | Asks first |
+|---|---|---|---|
+| `21` | Head up and foot down | `6E 01 00 21 90` |  |
+| `22` | Head down and foot up | `6E 01 00 22 91` |  |
+| `23` | Head and foot up, one touch | `6E 01 00 23 92` |  |
+| `24` | Head up | `6E 01 00 24 93` |  |
+| `25` | Head down | `6E 01 00 25 94` |  |
+| `26` | Foot up | `6E 01 00 26 95` |  |
+| `27` | Foot down | `6E 01 00 27 96` |  |
+| `29` | Head and foot up | `6E 01 00 29 98` |  |
+| `2A` | Head and foot down | `6E 01 00 2A 99` |  |
+| `2B` | Save memory 1 | `6E 01 00 2B 9A` | yes |
+| `2C` | Save memory 2 | `6E 01 00 2C 9B` | yes |
+| `2D` | Save memory 3 | `6E 01 00 2D 9C` | yes |
+| `2E` | Memory 1 | `6E 01 00 2E 9D` |  |
+| `2F` | Memory 2 | `6E 01 00 2F 9E` |  |
+| `30` | Memory 3 | `6E 01 00 30 9F` |  |
+| `31` | Flat | `6E 01 00 31 A0` |  |
+| `32` | Head massage on/off | `6E 01 00 32 A1` |  |
+| `33` | Foot massage on/off | `6E 01 00 33 A2` |  |
+| `34` | Massage intensity up | `6E 01 00 34 A3` |  |
+| `35` | Massage intensity down | `6E 01 00 35 A4` |  |
+| `36` | Massage speed up | `6E 01 00 36 A5` |  |
+| `37` | Massage speed down | `6E 01 00 37 A6` |  |
+| `38` | Pulse massage | `6E 01 00 38 A7` |  |
+| `39` | Wave massage | `6E 01 00 39 A8` |  |
+| `3A` | Constant massage | `6E 01 00 3A A9` |  |
+| `3B` | Aroma | `6E 01 00 3B AA` |  |
+| `3C` | Light | `6E 01 00 3C AB` |  |
+| `3D` | Head up, one touch | `6E 01 00 3D AC` |  |
+| `3E` | Foot up, one touch | `6E 01 00 3E AD` |  |
+| `3F` | Motor 3 up | `6E 01 00 3F AE` |  |
+| `40` | Motor 3 down | `6E 01 00 40 AF` |  |
+| `41` | Motor 4 up | `6E 01 00 41 B0` |  |
+| `42` | Motor 4 down | `6E 01 00 42 B1` |  |
+| `43` | Motor 3+4 up | `6E 01 00 43 B2` |  |
+| `44` | Motor 3+4 down | `6E 01 00 44 B3` |  |
+| `45` | Zero gravity | `6E 01 00 45 B4` |  |
+| `46` | Anti-snore | `6E 01 00 46 B5` |  |
+| `47` | Massage off | `6E 01 00 47 B6` |  |
+| `48` | Massage mode | `6E 01 00 48 B7` |  |
+| `4B` | Massage intensity down | `6E 01 00 4B BA` |  |
+| `4C` | Head massage intensity up | `6E 01 00 4C BB` |  |
+| `4D` | Head massage intensity down | `6E 01 00 4D BC` |  |
+| `4E` | Foot massage intensity up | `6E 01 00 4E BD` |  |
+| `4F` | Foot massage intensity down | `6E 01 00 4F BE` |  |
+| `58` | TV | `6E 01 00 58 C7` |  |
+| `59` | Lounge | `6E 01 00 59 C8` |  |
+| `5A` | Massage off | `6E 01 00 5A C9` |  |
+| `5B` | Tilt head end up | `6E 01 00 5B CA` |  |
+| `5C` | Tilt foot end up | `6E 01 00 5C CB` |  |
+| `5D` | Massage on/off | `6E 01 00 5D CC` |  |
+| `5E` | Massage off | `6E 01 00 5E CD` |  |
+| `5F` | Massage timer 10 minutes | `6E 01 00 5F CE` |  |
+| `61` | Massage timer 30 minutes | `6E 01 00 61 D0` |  |
+| `62` | Factory reset | `6E 01 00 62 D1` | yes |
+| `63` | Massage timer 20 minutes | `6E 01 00 63 D2` |  |
+| `64` | Save TV | `6E 01 00 64 D3` | yes |
+| `65` | Save lounge | `6E 01 00 65 D4` | yes |
+| `66` | Save zero gravity | `6E 01 00 66 D5` | yes |
+| `67` | Massage intensity 1 | `6E 01 00 67 D6` |  |
+| `68` | Massage intensity 3 | `6E 01 00 68 D7` |  |
+| `69` | Save anti-snore | `6E 01 00 69 D8` | yes |
+| `6B` | Zero gravity 2 | `6E 01 00 6B DA` |  |
+| `6C` | Flat 2 | `6E 01 00 6C DB` |  |
+| `6F` | Massage on/off | `6E 01 00 6F DE` |  |
+| `70` | Relax | `6E 01 00 70 DF` |  |
+| `71` | Motor 5 up | `6E 01 00 71 E0` |  |
+| `72` | Motor 5 down | `6E 01 00 72 E1` |  |
+| `73` | Motor 6 up | `6E 01 00 73 E2` |  |
+| `74` | Motor 6 down | `6E 01 00 74 E3` |  |
+| `75` | Light off | `6E 01 00 75 E4` |  |
+| `76` | Motion massage 15 minutes | `6E 01 00 76 E5` |  |
+| `84` | Lock | `6E 01 00 84 F3` | yes |
+| `8C` | Unwind | `6E 01 00 8C FB` |  |
+| `8E` | Sleep | `6E 01 00 8E FD` |  |
+| `90` | Motion massage 30 minutes | `6E 01 00 90 FF` |  |
+| `91` | Lumbar memory | `6E 01 00 91 00` |  |
+| `93` | Wake up | `6E 01 00 93 02` |  |
+| `96` | Whole bed up | `6E 01 00 96 05` |  |
+| `97` | Whole bed down | `6E 01 00 97 06` |  |
+| `A1` | Massage timer 10 minutes | `6E 01 00 A1 10` |  |
+| `A2` | Massage timer 20 minutes | `6E 01 00 A2 11` |  |
+| `A3` | Massage timer 30 minutes | `6E 01 00 A3 12` |  |
+| `A4` | Head massage intensity up | `6E 01 00 A4 13` |  |
+| `A5` | Foot massage intensity up | `6E 01 00 A5 14` |  |
+| `B2` | Memory 4 | `6E 01 00 B2 21` |  |
+| `B7` | Cycle music volume | `6E 01 00 B7 26` |  |
+| `B8` | Cycle music track | `6E 01 00 B8 27` |  |
+| `B9` | Music off | `6E 01 00 B9 28` |  |
+| `BA` | Side sleep | `6E 01 00 BA 29` |  |
+| `BC` | Sync on | `6E 01 00 BC 2B` |  |
+| `BD` | Sync off | `6E 01 00 BD 2C` |  |
+| `D0` | Motor 7 up | `6E 01 00 D0 3F` |  |
+| `D1` | Motor 7 down | `6E 01 00 D1 40` |  |
+| `D2` | Previous music track | `6E 01 00 D2 41` |  |
+| `D3` | Next music track | `6E 01 00 D3 42` |  |
+| `D4` | Music volume up | `6E 01 00 D4 43` |  |
+| `D5` | Music volume down | `6E 01 00 D5 44` |  |
+| `D6` | Music massage mode | `6E 01 00 D6 45` |  |
+| `D7` | Play or pause music | `6E 01 00 D7 46` |  |
+| `D8` | Bluetooth music on/off | `6E 01 00 D8 47` |  |
+| `F0` | Yoga | `6E 01 00 F0 5F` |  |
+| `F2` | Reading | `6E 01 00 F2 61` |  |
+| `F4` | Memory 5 | `6E 01 00 F4 63` |  |
+| `F6` | Flat deep sleep | `6E 01 00 F6 65` |  |
+
+<details><summary>Keys that show something other than the usual name</summary>
+
+| Key shows | Code | Remotes |
+|---|---|---|
+| Anti-snore | `30` | UZRM |
+| Anti-snore | `59` | TARM, WCRM |
+| Anti-snore (memory 3) | `30` | U0RM, UZRM |
+| Assisted get-up | `2E` | H8RM |
+| Assisted get-up | `30` | LQRM |
+| Assisted get-up | `3D` | DJRM, DKRM, DLRM, EVRM, EWRM, FDRM, FFRM, JSRM, L3RM, LCRM |
+| Back down | `25` | BBRM, OVRM, W8RM |
+| Back down | `40` | T1RM |
+| Back down | `42` | BERM, I5RM |
+| Back massage intensity up | `4C` | AARM, DJRM, DKRM, DLRM, ETRM, F7RM, FRRM, G7RM, GJRM, H8RM, HNRM, IHRM, KMRM, LQRM, O3RM, O9RM, WJRM, WKRM, X7RM, X9RM, XHRM, XIRM, XKRM, XVRM, Z2RM, Z8RM, ZR51 |
+| Back sleep | `2E` | ADRM |
+| Back up | `24` | BBRM, OVRM, W8RM |
+| Back up | `3F` | T1RM |
+| Back up | `41` | I5RM |
+| Back up | `44` | BERM |
+| Backrest down and footrest up | `26` | LNRM |
+| Backrest up and footrest down | `27` | LNRM |
+| Chair position | `2E` | CMRM |
+| Chair position | `41` | ZVRM |
+| Comfort sleep | `86` | HNRM |
+| Deep sleep | `2E` | BLRM, BNRM |
+| Deep sleep | `2F` | OARM |
+| Deep sleep | `31` | CERM, F8RM |
+| Deep sleep | `46` | JRRM, ZDRM, ZRA2 |
+| Entertainment | `58` | OARM |
+| Factory reset | `CB` | EQRM |
+| Fan clockwise | `49` | J2RM, J3RM, J7RM |
+| Fan counterclockwise | `4A` | J2RM, J3RM, J7RM |
+| Fan mode | `48` | J2RM, J3RM, J7RM, ZERM, ZWRM |
+| Fan off | `5E` | D1RM, D3RM, D9RM, J2RM, J3RM, J7RM |
+| Fan timer 10 minutes | `5F` | ZERM |
+| Fan timer 2 hours | `5F` | D3RM, J2RM, J3RM, J7RM, ZWRM |
+| Fan timer 20 minutes | `63` | ZERM |
+| Fan timer 3 hours | `63` | D3RM, J2RM, J3RM, J7RM, ZWRM |
+| Fan timer 30 minutes | `61` | ZERM |
+| Fan timer 5 hours | `61` | D3RM, J2RM, J3RM, J7RM, ZWRM |
+| Fan timer or off | `5E` | ZERM, ZWRM |
+| Favorite | `2E` | ABRM |
+| Flat | `2F` | BLRM, BNRM, WPRM |
+| Flat | `30` | X0RM |
+| Flat | `45` | GVRM, WQRM |
+| Flat deep sleep | `31` | DDRM, WLRM, Y4RM |
+| Foot down | `40` | A9RM, DARM, WXRM, Z6RM, ZRRM, ZSRM |
+| Foot down, one touch | `21` | OWRM |
+| Foot fan | `4E` | D1RM, D3RM, D9RM, J2RM, J3RM, J7RM, ZERM, ZWRM |
+| Foot massage intensity up | `4C` | VURM, VVRM, VWRM |
+| Foot up | `3F` | A9RM, DARM, WXRM, Z6RM, ZRRM, ZSRM |
+| Functional comfort | `58` | AYRM |
+| GM1 (head up) | `24` | GMRM |
+| GM2 (head down) | `25` | GMRM |
+| GM3 (foot up) | `26` | GMRM |
+| GM4 (foot down) | `27` | GMRM |
+| GM5 (head and foot up) | `29` | GMRM |
+| GM6 (head and foot down) | `2A` | GMRM |
+| Head and foot down | `26` | KHRM |
+| Head and foot up | `23` | LMRM |
+| Head and lumbar | `6B` | U3RM |
+| Head comfort | `2E` | AYRM |
+| Head down | `27` | EZRM, ZRRM |
+| Head down | `32` | GVRM |
+| Head down | `40` | C6RM, C7RM, ZNRM |
+| Head down | `D1` | EURM |
+| Head down, one touch | `22` | OWRM |
+| Head fan | `4C` | D1RM, D3RM, D9RM, J2RM, J3RM, J7RM, ZERM, ZWRM |
+| Head massage intensity down | `38` | GVRM |
+| Head massage intensity up | `32` | WDRM, WERM |
+| Head massage intensity up | `37` | GVRM |
+| Head massage intensity up | `4E` | VURM, VVRM, VWRM |
+| Head massage on/off | `33` | B1RM |
+| Head massage on/off | `35` | GVRM |
+| Head massage on/off | `5D` | T3RM |
+| Head up | `26` | EZRM, ZRRM |
+| Head up | `31` | GVRM |
+| Head up | `3F` | C6RM, C7RM, ZNRM |
+| Head up | `D0` | EURM |
+| Headrest down | `25` | LNRM |
+| Headrest down | `74` | M5RM |
+| Headrest up | `24` | LNRM |
+| Headrest up | `3F` | UNRM |
+| Headrest up | `73` | M5RM |
+| Hold mode | `22` | APRM, AQRM, BRRM, C2RM, C9RM, YFRM, YGRM |
+| Left foot down | `27` | AHRM |
+| Left foot down | `40` | ZTRM |
+| Left foot up | `26` | AHRM |
+| Left foot up | `3F` | ZTRM |
+| Left head down | `25` | A9RM, AHRM, CDRM, CGRM, DARM, JWRM, KQRM, O7RM, WXRM, XYRM, Z6RM, ZFRM, ZGRM, ZSRM, ZTRM |
+| Left head down | `27` | UGRM |
+| Left head up | `24` | A9RM, AHRM, CDRM, CGRM, DARM, JWRM, KQRM, O7RM, WXRM, XYRM, Z6RM, ZFRM, ZGRM, ZSRM, ZTRM |
+| Left head up | `26` | UGRM |
+| Left massage intensity up | `4C` | IIRM |
+| Leg comfort | `2F` | AYRM |
+| Legs up | `59` | ACRM, ADRM, XSRM |
+| Leisure | `58` | BLRM, BNRM |
+| Light | `46` | GVRM |
+| Light on | `3C` | HERM, P2RM, ZRA0 |
+| Listening | `2E` | CERM, ZDRM |
+| Lock | `D9` | FGRM, FMRM, FNRM, GDRM, K5RM, KBRM, KCRM |
+| Lounge | `2E` | ZRA2 |
+| Lounge | `43` | GVRM |
+| Lounge | `58` | MMRM |
+| Lower leg down | `42` | GXRM, KXRM |
+| Lower leg up | `41` | GXRM, KXRM |
+| Lull to sleep | `F4` | LQRM |
+| Lumbar 1 down | `40` | GARM |
+| Lumbar 1 up | `3F` | GARM |
+| Lumbar 2 down | `72` | GARM |
+| Lumbar 2 up | `71` | GARM |
+| Lumbar down | `40` | AARM, BDRM, CWRM, DCRM, DKRM, E7RM, E8RM, EMRM, ENRM, EVRM, EXRM, F4RM, F9RM, FGRM, FPRM, FZRM, HDRM, HLRM, HRRM, HYRM, JLRM, K5RM, K8RM, KERM, KFRM, KGRM, L9RM, UHRM, UNRM, V0RM, V2RM, W3RM, WARM, WBRM, WCRM, WSRM, YMRM, Z9RM, ZMRM, ZORM |
+| Lumbar down | `42` | A1RM, BDRM, C4RM, CARM, CLRM, CPRM, CURM, CZRM, D4RM, EDRM, F1RM, F7RM, FERM, FFRM, FQRM, FTRM, GGRM, GKRM, H2RM, H3RM, H7RM, HPRM, HVRM, HWRM, HXRM, J3RM, J9RM, JKRM, LFRM, LGRM, TERM, U5RM, UHRM, URRM, VERM, VFRM, VIRM, VPRM, VTRM, VURM, X9RM, XMRM, XPRM, YARM, YIRM, YORM, YPRM, ZLRM, ZR50 |
+| Lumbar down | `72` | M5RM |
+| Lumbar massage intensity up | `4C` | EVRM |
+| Lumbar up | `3F` | AARM, BDRM, CWRM, DCRM, DKRM, E7RM, E8RM, EMRM, ENRM, EVRM, EXRM, F4RM, F9RM, FGRM, FPRM, FZRM, HDRM, HLRM, HRRM, HYRM, JLRM, K5RM, K8RM, KERM, KFRM, KGRM, L9RM, UHRM, V0RM, V2RM, W3RM, WARM, WBRM, WCRM, WSRM, YMRM, Z9RM, ZMRM, ZORM |
+| Lumbar up | `41` | A1RM, BDRM, C4RM, CARM, CLRM, CPRM, CURM, CZRM, D4RM, EDRM, F1RM, F7RM, FERM, FFRM, FQRM, FTRM, GGRM, GKRM, H2RM, H3RM, H7RM, HPRM, HVRM, HWRM, HXRM, J3RM, J9RM, JKRM, LFRM, LGRM, TERM, U5RM, UHRM, URRM, VERM, VFRM, VIRM, VPRM, VTRM, VURM, X9RM, XMRM, XPRM, YARM, YIRM, YORM, YPRM, ZLRM, ZR50 |
+| Lumbar up | `71` | CARM, M5RM |
+| Massage intensity | `48` | L3RM, LCRM |
+| Massage intensity 2 | `4D` | R2RM |
+| Massage intensity up | `48` | B8RM |
+| Massage mode | `39` | O0RM |
+| Massage mode or on | `48` | DCRM, KFRM, O2RM, U1RM, U3RM, UKRM, UZRM, YWRM |
+| Massage mode or timer | `48` | YMRM, YPRM |
+| Massage off | `5D` | CORM |
+| Massage off | `5F` | A9RM, BERM, BZRM, D2RM, D4RM, DARM, IARM, IORM, LFRM, M3RM, MRRM, ONRM, R2RM, R5RM, T5RM, U1RM, U2RM, ULRM, VDRM, VERM, VORM, W2RM, Y3RM |
+| Massage off or last setting | `5E` | XHRM, XIRM, ZR51 |
+| Massage on/off | `32` | HCRM, O6RM, OMRM |
+| Massage on/off | `33` | HCRM, O6RM, OMRM |
+| Massage on/off | `34` | FJRM |
+| Massage on/off | `47` | OURM, OWRM |
+| Massage on/off | `4C` | X2RM |
+| Massage on/off | `5E` | A0RM, A1RM, CJRM, I1RM, IBRM, IERM, IGRM, P6RM, TCRM, TERM, U5RM, VBRM, VKRM, VLRM, VTRM, VURM, VVRM, VWRM, VXRM, VZRM, WHRM, WNRM, WXRM, X7RM, XERM, XMRM, XWRM, ZARM, ZGRM, ZSRM, ZTRM, ZURM |
+| Massage on/off | `5F` | VDRM |
+| Massage timer | `5E` | AERM, ALRM, F9RM, FRRM, Z2RM |
+| Massage timer | `5F` | HARM, HBRM, JMRM, KMRM |
+| Massage timer 15 minutes | `5F` | APRM, BERM, C2RM, MLRM, O0RM, OTRM, OYRM, UARM, UBRM, UJRM, YGRM |
+| Massage timer 2 hours | `5F` | D0RM |
+| Massage timer 3 hours | `63` | D0RM |
+| Massage timer 30 minutes | `63` | APRM, C2RM, MLRM, OYRM, UARM, UBRM, UJRM, YGRM |
+| Massage timer 30 minutes | `90` | ILRM |
+| Massage timer 5 hours | `61` | D0RM |
+| Massage timer on/off | `5E` | CGRM, CIRM, DERM, DJRM, DKRM, DLRM, EVRM, EWRM, F7RM, FDRM, G7RM, GJRM, KBRM, KCRM, L3RM, LCRM, O8RM |
+| Massage timer on/off | `5F` | AYRM, E5RM, JWRM, OARM |
+| Massage timer or off | `47` | BHRM, BIRM, E9RM, GTRM, HLRM, YERM |
+| Massage timer or off | `5D` | AHRM |
+| Massage timer or off | `5E` | AFRM, AGRM, AMRM, ANRM, AWRM, AXRM, BNRM, BORM, C4RM, C5RM, CARM, CLRM, CMRM, CSRM, CTRM, CURM, CWRM, CZRM, DCRM, DFRM, DWRM, DZRM, E1RM, EDRM, EMRM, EORM, ETRM, EXRM, F0RM, F1RM, F3RM, F4RM, F5RM, FARM, FERM, FGRM, FHRM, FIRM, FKRM, FMRM, FNRM, FPRM, FTRM, FZRM, G3RM, G9RM, GARM, GDRM, GHRM, GKRM, GORM, GSRM, GYRM, H5RM, H7RM, HPRM, HQRM, HRRM, HVRM, HWRM, HXRM, J9RM, JBRM, JGRM, JKRM, JLRM, JNRM, JPRM, JRRM, JSRM, K5RM, K6RM, KFRM, KGRM, KPRM, KVRM, L9RM, LGRM, LQRM, T7RM, TDRM, URRM, UTRM, UYRM, VSRM, WJRM, WKRM, XCRM, XFRM, XLRM, XPRM, XQRM, XSRM, XTRM, XYRM, XZRM, Y8RM, YARM, YIRM, YORM, YZRM, Z4RM, Z5RM, ZMRM, ZORM |
+| Massage timer or off | `5F` | AURM, B4RM, BDRM, BLRM, BNRM, BURM, CBRM, CYRM, DERM, DIRM, E1RM, ESRM, FQRM, GCRM, GERM, GFRM, GGRM, H2RM, H8RM, HMRM, HNRM, HTRM, KERM, MMRM, O1RM, O2RM, O3RM, O5RM, O7RM, O9RM, OPRM, OQRM, ORRM, OSRM, OXRM, OZRM, P0RM, P4RM, T9RM, TARM, U3RM, UFRM, UGRM, UKRM, UNRM, UVRM, UZRM, V0RM, V2RM, V4RM, V8RM, VCRM, VFRM, VRRM, VYRM, W0RM, W3RM, WARM, WBRM, WCRM, WDRM, WERM, WSRM, X0RM, XJRM, XKRM, YHRM, YJRM, YWRM, Z3RM, Z8RM, ZFRM |
+| Massage timer or off | `61` | FCRM |
+| Massage timer or on | `5D` | FCRM |
+| Massage timer or on | `5F` | A3RM, UERM, UHRM |
+| Massage type | `48` | AARM, XHRM, XIRM, ZR51 |
+| Media | `58` | UMRM |
+| Memory | `31` | W7RM |
+| Memory | `58` | WPRM |
+| Memory A | `2E` | MMRM, R2RM |
+| Memory B | `2F` | MMRM, R2RM |
+| Movie | `2E` | UZRM |
+| Movie | `58` | CIRM, CXRM, DBRM, DDRM, DERM, DLRM, DNRM, DQRM, EIRM, EWRM, F8RM, FDRM, FFRM, G5RM, G6RM, GJRM, H9RM, HNRM, KMRM, L3RM, LCRM, LQRM, LRRM, LSRM, WLRM, Y4RM, YRRM |
+| Neck down | `40` | YPRM, YSRM, YURM |
+| Neck up | `3F` | YPRM, YSRM, YURM |
+| Night light | `3C` | CXRM, DQRM, E5RM, JWRM, X9RM |
+| Nursing | `2F` | H9RM, UZRM |
+| Nursing | `F4` | G5RM, G6RM, HNRM |
+| Nursing (memory 2) | `2F` | U0RM, UZRM |
+| One-touch down | `22` | OURM |
+| One-touch up | `21` | OURM |
+| Pillow back | `3F` | M3RM, MRRM, UERM, VIRM, ZR50 |
+| Pillow back | `40` | AXRM, BGRM, BIRM, CZRM, EDRM, GGRM, GXRM, HWRM, J9RM, JDRM, JERM, JFRM, JPRM, KXRM, KYRM, O1RM, V2RM, V8RM, X4RM, X9RM, XVRM, XZRM, YTRM, YVRM |
+| Pillow back | `42` | E1RM |
+| Pillow down | `40` | A0RM, A1RM, ABRM, ACRM, ADRM, AERM, AGRM, AIRM, ALRM, ANRM, BERM, C2RM, C4RM, CARM, CLRM, CPRM, CQRM, CTRM, CURM, DPRM, EORM, F0RM, FHRM, FTRM, GKRM, GPRM, GZRM, H2RM, H3RM, HBRM, HPRM, HVRM, I4RM, I5RM, IGRM, J3RM, JNRM, KPRM, LGRM, O8RM, T2RM, TERM, U5RM, U9RM, UARM, URRM, V7RM, VSRM, VURM, VVRM, WJRM, WNRM, X9RM, XCRM, XLRM, XMRM, XPRM, XTRM, Y6RM, YARM, YIRM, YORM, ZARM, ZIRM, ZKRM, ZLRM, ZR51 |
+| Pillow down | `42` | AARM, BIRM, EXRM, GARM, HYRM, V0RM, V2RM, WBRM, WCRM, Z3RM |
+| Pillow forward | `3F` | AXRM, BGRM, BIRM, CZRM, EDRM, GGRM, GXRM, HWRM, J9RM, JDRM, JERM, JFRM, JPRM, KXRM, KYRM, O1RM, V2RM, V8RM, X4RM, X9RM, XVRM, XZRM, YTRM, YVRM |
+| Pillow forward | `40` | M3RM, MRRM, UERM, VIRM, ZR50 |
+| Pillow forward | `41` | E1RM |
+| Pillow up | `3F` | A0RM, A1RM, ABRM, ACRM, ADRM, AERM, AGRM, AIRM, ALRM, ANRM, BERM, C2RM, C4RM, CARM, CLRM, CPRM, CQRM, CTRM, CURM, DPRM, EORM, F0RM, FHRM, FTRM, GKRM, GPRM, GZRM, H2RM, H3RM, HBRM, HPRM, HVRM, I4RM, I5RM, IGRM, J3RM, JNRM, KPRM, LGRM, O8RM, T2RM, TERM, U5RM, U9RM, UARM, URRM, V7RM, VSRM, VURM, VVRM, WJRM, WNRM, X9RM, XCRM, XLRM, XMRM, XPRM, XTRM, Y6RM, YARM, YIRM, YORM, ZARM, ZIRM, ZKRM, ZLRM, ZR51 |
+| Pillow up | `41` | AARM, BIRM, EXRM, GARM, HYRM, V0RM, V2RM, WBRM, WCRM, Z3RM |
+| Position 1 | `21` | HCRM, OORM |
+| Position 1 | `2E` | R6RM |
+| Position 1 | `31` | ONRM, THRM |
+| Position 1 | `58` | O6RM, OMRM |
+| Position 2 | `22` | OORM |
+| Position 2 | `23` | HCRM |
+| Position 2 | `2F` | R6RM |
+| Position 2 | `45` | O6RM |
+| Position 2 | `59` | OMRM, ONRM, THRM |
+| Position 3 | `22` | HCRM |
+| Position 3 | `23` | OORM |
+| Position 3 | `30` | R6RM |
+| Position 3 | `45` | OMRM |
+| Position 3 | `58` | ONRM, THRM |
+| Position 3 | `59` | O6RM |
+| Position P | `2E` | HCRM, O6RM, OMRM, OORM |
+| Position P.T. | `46` | HERM, P2RM |
+| Pre-sleep | `46` | XMRM |
+| Pressure relief | `30` | ZRA2 |
+| Pressure relief | `45` | JRRM |
+| Pressure relief | `46` | BNRM |
+| Program | `45` | ONRM, THRM |
+| Reading | `2F` | CERM, CMRM, ZDRM |
+| Reading | `30` | CIRM, DDRM, DERM, EIRM, F8RM, WLRM |
+| Reading | `58` | ETRM, H8RM, O3RM, O5RM, O9RM, UZRM, WJRM, X6RM, X7RM, X9RM, XKRM, XVRM, Z8RM |
+| Reading | `59` | AORM, F9RM, LQRM, LRRM, LSRM, YXRM, Z2RM |
+| Reading or gaming | `2F` | YMRM, YPRM |
+| Recliner | `59` | G5RM, G6RM |
+| Relax | `45` | BLRM, BNRM, M5RM, ZRA2 |
+| Relax | `58` | JRRM |
+| Release mode | `21` | APRM, AQRM, BRRM, C2RM, C9RM, YFRM, YGRM |
+| Rest | `59` | UIRM |
+| Right foot down | `42` | AHRM, ZTRM |
+| Right foot up | `41` | AHRM, ZTRM |
+| Right head down | `25` | UGRM |
+| Right head down | `27` | A9RM, DARM, O7RM, WXRM, Z6RM, ZSRM, ZTRM |
+| Right head down | `40` | A9RM, AHRM, CDRM, CGRM, JWRM, KQRM, XYRM, ZFRM, ZGRM |
+| Right head up | `24` | UGRM |
+| Right head up | `26` | A9RM, DARM, O7RM, WXRM, Z6RM, ZSRM, ZTRM |
+| Right head up | `3F` | A9RM, AHRM, CDRM, CGRM, JWRM, KQRM, XYRM, ZFRM, ZGRM |
+| Right massage intensity up | `4E` | IIRM |
+| S-shape comfort | `45` | AYRM |
+| Save memory A | `2B` | MMRM, R2RM |
+| Save memory B | `2C` | MMRM, R2RM |
+| Save reading | `F3` | FIRM, FRRM |
+| Save recline | `F7` | FIRM |
+| Save relax | `F7` | FRRM |
+| Seat down | `42` | C2RM, U9RM |
+| Seat up | `41` | C2RM, U9RM |
+| Side sleep | `2F` | ADRM |
+| Side sleep | `45` | GCRM |
+| Side sleep | `46` | JGRM, JHRM |
+| Side sleep | `F4` | H2RM |
+| Sleep | `2E` | XBRM |
+| Sleep | `31` | UZRM |
+| Sleep | `86` | L8RM |
+| Sleep aid | `2E` | JRRM |
+| Sleep aid | `2F` | ZRA2 |
+| Sleep aid | `30` | BNRM |
+| Sofa | `2E` | WPRM |
+| Sofa | `59` | WQRM |
+| Soothing | `58` | E5RM, JWRM |
+| Spine relief | `45` | BFRM, BGRM, BHRM, BIRM, KNRM |
+| Spine-care get-up | `3D` | YMRM, YNRM, YPRM |
+| Spine-care massage 15 minutes | `76` | E5RM, JWRM |
+| Squeeze | `2E` | OARM |
+| Stomach sleep | `30` | ADRM |
+| Stop | `47` | LMRM |
+| Stop | `5E` | ZVRM |
+| Stop or lock | `5E` | VPRM |
+| Stretch | `31` | BLRM |
+| Synced bed operation | `23` | APRM, AQRM, BRRM, C2RM, C9RM, YFRM, YGRM |
+| TV | `21` | WYRM |
+| TV | `42` | GVRM |
+| TV | `59` | MMRM |
+| TV (memory 1) | `2E` | U0RM, UZRM |
+| TV or reading | `58` | ACRM, ADRM, AERM, AFRM, AGRM, FZRM, M5RM, XFRM, XHRM, XIRM, XSRM, ZMRM, ZWRM |
+| Thigh down | `27` | GXRM, JDRM, JERM, JFRM, KXRM, KYRM |
+| Thigh down | `40` | CBRM |
+| Thigh down | `42` | T1RM |
+| Thigh up | `26` | GXRM, JDRM, JERM, JFRM, KXRM, KYRM |
+| Thigh up | `3F` | CBRM |
+| Thigh up | `41` | T1RM |
+| Tilt | `58` | U3RM |
+| Tilt back | `40` | GFRM, I8RM, ICRM, V9RM, VDRM, VLRM, VMRM, VNRM, VPRM, WIRM, ZR11 |
+| Tilt down | `40` | BLRM, D4RM, EFRM, I0RM, LFRM, UBRM, VCRM, VERM, VFRM, VORM, VTRM, X0RM, Y3RM |
+| Tilt down | `42` | KERM |
+| Tilt down | `72` | C2RM |
+| Tilt foot end down | `22` | DYRM |
+| Tilt foot end down | `42` | CJRM, CKRM, ORRM, P6RM, VRRM, VZRM, WHRM, WTRM, XWRM |
+| Tilt foot end up | `21` | DYRM |
+| Tilt foot end up | `22` | BORM |
+| Tilt foot end up | `40` | E1RM |
+| Tilt foot end up | `41` | CJRM, CKRM, P6RM, VZRM, WHRM, WTRM, XWRM |
+| Tilt foot end up | `42` | ZRA0 |
+| Tilt foot end up | `5B` | ZR80 |
+| Tilt forward | `3F` | GFRM, I8RM, ICRM, V9RM, VDRM, VLRM, VMRM, VNRM, VPRM, WIRM, ZR11 |
+| Tilt head end down | `40` | CJRM, CKRM, FKRM, FQRM, ORRM, P6RM, VRRM, VZRM, W9RM, WHRM, WTRM, XWRM, Z3RM, ZRI0 |
+| Tilt head end down | `42` | O5RM |
+| Tilt head end down | `44` | AARM |
+| Tilt head end up | `21` | BORM |
+| Tilt head end up | `3F` | CJRM, CKRM, E1RM, FKRM, FQRM, ORRM, P6RM, VRRM, VZRM, W9RM, WHRM, WTRM, XWRM, Z3RM, ZRI0 |
+| Tilt head end up | `41` | O5RM, ORRM, VRRM, ZRA0 |
+| Tilt head end up | `43` | AARM |
+| Tilt head end up | `5C` | ZR80 |
+| Tilt head end up, one touch | `3D` | YIRM, YORM |
+| Tilt up | `3F` | BLRM, D4RM, EFRM, I0RM, LFRM, UBRM, VCRM, VERM, VFRM, VORM, VTRM, X0RM, Y3RM |
+| Tilt up | `41` | KERM |
+| Tilt up | `71` | C2RM |
+| True zero gravity | `45` | U3RM, ZR40 |
+| Turn left | `40` | XXRM, ZVRM |
+| Turn right | `3F` | XXRM, ZVRM |
+| Turning 30/45 minutes | `42` | ZVRM |
+| Wake up | `30` | CMRM |
+| Wake up | `3D` | XFRM, XGRM, XLRM |
+| Wake up | `85` | LQRM |
+| Wave massage | `48` | APRM, C2RM, C9RM, WDRM, WERM, YGRM |
+| Whole bed down | `2A` | XWRM |
+| Whole bed down | `40` | BMRM, O5RM, XORM, ZRA0 |
+| Whole bed down | `42` | E7RM |
+| Whole bed down | `44` | B4RM, B9RM, BORM, BYRM, CJRM, CKRM, CNRM, E4RM, FLRM, GBRM, GORM, HERM, ORRM, P2RM, P6RM, VRRM, VZRM, WHRM, WTRM, ZR70, ZR80 |
+| Whole bed up | `29` | XWRM |
+| Whole bed up | `3F` | BMRM, O5RM, XORM, ZRA0 |
+| Whole bed up | `41` | E7RM |
+| Whole bed up | `43` | B4RM, B9RM, BORM, BYRM, CJRM, CKRM, CNRM, E4RM, FLRM, GBRM, GORM, HERM, ORRM, P2RM, P6RM, VRRM, VZRM, WHRM, WTRM, ZR70, ZR80 |
+| Yoga | `2E` | H9RM |
+| Yoga | `2F` | CXRM, DBRM, DDRM, DERM, DQRM, F8RM, LQRM, LRRM, WLRM |
+| Yoga | `30` | DFRM, DGRM |
+| Yoga | `31` | OARM |
+| Yoga | `59` | BLRM, U0RM, UZRM, X5RM |
+| Yoga | `6B` | DJRM, DKRM, DLRM, EVRM, EWRM, FDRM, FFRM, G7RM, JSRM, L3RM, LCRM |
+| Zero gravity | `44` | GVRM |
+| Zero gravity | `6B` | C7RM, M9RM, ZNRM, ZRRM |
+| Zero gravity down | `40` | M5RM, T0RM, TZRM, U2RM |
+| Zero gravity up | `3F` | M5RM, T0RM, TZRM, U2RM |
+| Zone 1 firmer | `3F` | E6RM |
+| Zone 1 softer | `40` | E6RM |
+| Zone 2 firmer | `41` | E6RM |
+| Zone 2 softer | `42` | E6RM |
+| Zone 3 firmer | `71` | E6RM |
+| Zone 3 softer | `72` | E6RM |
+| Zone 4 firmer | `73` | E6RM |
+| Zone 4 softer | `74` | E6RM |
+
+</details>
+
+<details><summary>Remotes, by the app that first has them</summary>
+
+| App | New | Remotes |
+|---|---|---|
+| iLift Bed Control | 272 | 6BRM, 6CRM, 6DRM, A0RM, A1RM, A2RM, A3RM, A6RM, A7RM, A8RM, A9RM, AARM, B0RM, B1RM, B2RM, B3RM, B6RM, B7RM, B8RM, B8TT, B9TT, BARM, BBRM, BCRM, BERM, BFRM, BGRM, BHRM, BIRM, BJRM, BKRM, BLRM, BMRM, BNRM, BPRM, BZRM, D0RM, D1RM, D2RM, D4RM, D5RM, D6RM, D7RM, GMRM, GVRM, I0RM, I1RM, I2RM, I3RM, I4RM, I5RM, I6RM, I7RM, I8RM, I9RM, IARM, IBRM, ICRM, IDRM, IERM, IFRM, IGRM, IHRM, IIRM, IJRM, IKRM, ILRM, IMRM, INRM, IORM, M3RM, M4RM, M5RM, M6RM, M7RM, M9RM, MARM, MLRM, MMRM, MRRM, O0RM, O1RM, O2RM, O3RM, O4RM, O5RM, O6RM, O7RM, O8RM, OMRM, ONRM, OORM, OPRM, OQRM, ORRM, OSRM, OTRM, OURM, OVRM, OWRM, OXRM, OYRM, OZRM, P0RM, P1RM, P2RM, P3RM, P4RM, P5RM, P9RM, R2RM, R5RM, R6RM, S9RM, SARM, T0RM, T1RM, T2RM, T4RM, T5RM, T6RM, T7RM, T8RM, T9RM, TARM, THRM, TLRM, TWRM, TZRM, U0RM, U1RM, U2RM, U3RM, U4RM, U5RM, U7RM, U8RM, U9RM, UARM, UBRM, UCRM, UERM, UFRM, UGRM, UHRM, UIRM, UJRM, UKRM, ULRM, UMRM, UNRM, UORM, UPRM, UQRM, URRM, UTRM, UVRM, UWRM, UXRM, UYRM, UZRM, V0RM, V1RM, V2RM, V3RM, V4RM, V5RM, V6RM, V7RM, V8RM, V9RM, VARM, VBRM, VCRM, VDRM, VERM, VFRM, VGRM, VHRM, VIRM, VJRM, VKRM, VLRM, VMRM, VNRM, VORM, VPRM, VQRM, VRRM, VSRM, VTRM, VURM, VVRM, VWRM, VXRM, VYRM, VZRM, W0RM, W1RM, W2RM, W3RM, W4RM, W5RM, W6RM, W7RM, W8RM, W9RM, WARM, WBRM, WCRM, WDRM, WERM, WGRM, WHRM, WIRM, WJRM, WKRM, WLRM, WMRM, WNRM, WORM, WPRM, WQRM, WRRM, WSRM, WTRM, WURM, WVRM, WWRM, WXRM, WYRM, WZRM, X0RM, X1RM, X2RM, Y1RM, Y2RM, Y3RM, Y4RM, Y5RM, Y6RM, Y7RM, Y8RM, Y9RM, YARM, YBRM, YCRM, YDRM, YERM, YFRM, YGRM, YHRM, YJRM, YKRM, ZR00, ZR01, ZR10, ZR11, ZR12, ZR20, ZR21, ZR30, ZR40, ZR50, ZR51, ZR60, ZR70, ZR80, ZRA0, ZRA1, ZRA2, ZRI0 |
+| 造作新家智能床 (ZaoZuo) | 43 | 6ERM, 6FRM, ABRM, ACRM, ADRM, AERM, AFRM, AGRM, AHRM, AIRM, AJRM, AKRM, ALRM, AMRM, ANRM, B4RM, B5RM, B9RM, BDRM, D3RM, D8RM, IPRM, IQRM, IRRM, ISRM, O9RM, OARM, P6RM, T3RM, TBRM, TCRM, TDRM, U6RM, UDRM, UURM, Y0RM, YIRM, YMRM, YNRM, YORM, YPRM, YQRM, YRRM |
+| 福乐智能 (Fule) | 30 | D9RM, TERM, X4RM, X5RM, X6RM, X7RM, X8RM, X9RM, XARM, XBRM, XCRM, XDRM, XERM, XFRM, XGRM, XHRM, XIRM, XJRM, XKRM, XLRM, XMRM, XNRM, YSRM, YTRM, YURM, YVRM, YWRM, YXRM, YYRM, YZRM |
+| Brentwood Base | 9 | XORM, XPRM, XQRM, XRRM, XSRM, XTRM, XURM, XVRM, XWRM |
+| Dezzen | 134 | AORM, APRM, AQRM, ARRM, ASRM, ATRM, AURM, AVRM, AWRM, AXRM, AYRM, AZRM, BORM, BQRM, BRRM, BTRM, BURM, BVRM, BWRM, BXRM, BYRM, C0RM, C1RM, C2RM, C3RM, C4RM, C5RM, C6RM, C7RM, C8RM, C9RM, CARM, CBRM, CCRM, CDRM, CERM, CGRM, CHRM, CIRM, CJRM, CKRM, CLRM, CMRM, CNRM, CORM, CPRM, CQRM, CRRM, CSRM, CTRM, CURM, CVRM, CWRM, CXRM, CYRM, CZRM, DARM, DBRM, DCRM, DDRM, DERM, DFRM, DGRM, DHRM, DIRM, DJRM, DKRM, DLRM, DMRM, DNRM, DPRM, DQRM, DRRM, DSRM, DTRM, DURM, DVRM, DWRM, DXRM, DYRM, DZRM, E0RM, E1RM, E3RM, E4RM, E5RM, E6RM, E7RM, E8RM, E9RM, ECRM, EDRM, EFRM, EGRM, EIRM, XXRM, XYRM, XZRM, Z0RM, Z1RM, Z2RM, Z3RM, Z4RM, Z5RM, Z6RM, Z7RM, Z8RM, Z9RM, ZARM, ZBRM, ZCRM, ZDRM, ZERM, ZFRM, ZGRM, ZHRM, ZIRM, ZJRM, ZKRM, ZLRM, ZMRM, ZNRM, ZORM, ZPRM, ZQRM, ZRRM, ZSRM, ZTRM, ZURM, ZVRM, ZWRM, ZXRM, ZYRM, ZZRM |
+| MIKA control | 58 | EJRM, EKRM, EMRM, ENRM, EORM, EPRM, EQRM, ERRM, ESRM, ETRM, EURM, EVRM, EWRM, EXRM, EYRM, EZRM, F0RM, F1RM, F2RM, F3RM, F4RM, F5RM, F6RM, F7RM, F8RM, F9RM, FARM, FBRM, FCRM, FDRM, FERM, FFRM, FGRM, FHRM, FIRM, FJRM, FKRM, FLRM, FMRM, FNRM, FPRM, FQRM, FRRM, FSRM, FTRM, FURM, FVRM, FXRM, FYRM, FZRM, G2RM, G3RM, G4RM, G5RM, G6RM, G7RM, G8RM, G9RM |
+| OHKAWA | 108 | GARM, GBRM, GCRM, GDRM, GERM, GFRM, GGRM, GHRM, GJRM, GKRM, GNRM, GORM, GPRM, GRRM, GSRM, GTRM, GURM, GWRM, GXRM, GYRM, GZRM, H2RM, H3RM, H5RM, H6RM, H7RM, H8RM, H9RM, HARM, HBRM, HCRM, HDRM, HERM, HKRM, HLRM, HMRM, HNRM, HPRM, HQRM, HRRM, HTRM, HURM, HVRM, HWRM, HXRM, HYRM, HZRM, J2RM, J3RM, J4RM, J5RM, J6RM, J7RM, J9RM, JBRM, JDRM, JERM, JFRM, JGRM, JHRM, JJRM, JKRM, JLRM, JMRM, JNRM, JPRM, JQRM, JRRM, JSRM, JWRM, JZRM, K2RM, K5RM, K6RM, K7RM, K8RM, K9RM, KARM, KBRM, KCRM, KERM, KFRM, KGRM, KHRM, KJRM, KKRM, KMRM, KNRM, KPRM, KQRM, KVRM, KXRM, KYRM, L3RM, L4RM, L5RM, L8RM, L9RM, LCRM, LFRM, LGRM, LJRM, LLRM, LMRM, LNRM, LQRM, LRRM, LSRM |
+
+</details>
+<!-- /generated -->
+
+Codes for GVRM are the older one-byte codes, the only ones it has.
+
+#### Timing
+
+A tap sends its code once and the end code 150 ms later. A held key repeats until
+released and ends after 50 ms. Alarm frames are 300 ms apart, the three questions
+500 ms and aroma settings 150 ms. iLift, ZaoZuo, Fule and Platinum send a light
+time of 256 to 300 seconds as 1 to 45. Home Assistant sends the time you choose.
+
+#### Notifications
+
+The bed only reports that it has an alarm, a colour light or an aroma lamp,
+whether the light is on, and that an alarm was stored or cancelled. No position,
+motor or massage state is reported.
+
+#### Services
+
+[`innova_control`](../SERVICES.md#innova-control) sets the light, aroma and
+timers. In the apps with groups it also joins or leaves a receiver group.
+
+#### Evidence
+
+Based on the eight app versions above. Their
+[frozen keys and names](../../tests/fixtures/richmat_page_apps) and simulated
+receivers cover the protocol. What each key does to a real bed is taken from the
+pictures the apps draw.
 
 ### Innova Control
 
@@ -26920,9 +27802,9 @@ reloads. Each connection needs a fresh reply before the controls are available.
 | Series 3 USB music switch | `6E 01 00 C4 33` / `C4` |
 | Light timer, always on / maximum | `6E 0B FF FF 77` / `6E 0B 03 84 00` |
 | RGB byte channels 18,52,86 (one write) | `6E 0C FF 12 8B 6E 0D 34 56 05` |
-| Series 3 repeat alarm list | `6E 20 05 01 00 00 94` |
-| Series 3 save alarm 1, 06:30, weekdays, zero gravity | `DC 20 0D 05 01 01 01 00 06 1E 45 F9 73` |
-| Series 3 delete alarm 1 | `DC 20 08 05 02 01 01 0D` |
+| Series 3 repeat alarm list | `6E 20 08 05 01 00 00 9C` |
+| Series 3 save alarm 1, 06:30, weekdays, zero gravity | `6E 20 0D 05 01 01 01 00 06 1E 45 F9 05` |
+| Series 3 delete alarm 1 | `6E 20 08 05 02 01 01 9F` |
 | Legacy single alarm, 300 minutes / zero gravity | `6E 05 2C 00 9F` / `6E 06 01 45 BA` |
 | Cancel legacy single alarm | `6E 05 00 00 73` / `6E 06 00 00 74` |
 <!-- /generated -->
@@ -28005,10 +28887,12 @@ initialization once. No PIN exchange is required on this motor route.
 
 #### Controls
 
-Head, foot, head and foot together, lumbar and pillow together, and tilt each
-have up, down and side-wide STOP controls. The combined controls do not provide
-independent lumbar or pillow movement. This profile has no controls for
-presets, memory, massage, lighting or position targets.
+Head, foot, head and foot together, bed height and tilt each have up, down and
+side-wide STOP controls. Tilt up raises the head end and tilt down the foot end.
+The app's code calls the height keys lumbar and pillow, but its buttons show the
+flat bed rising and sinking, so Home Assistant shows them as **Bed height**. The
+`timed_move` action still names that motor `lumbar_pillow`. This profile has no
+controls for presets, memory, massage, lighting or position targets.
 
 <!-- generated:topcare -->
 <!-- Generated by scripts/generate_codec_docs.py from the codec and profile data. Edit those, not this block. -->
@@ -28019,27 +28903,27 @@ presets, memory, massage, lighting or position targets.
 
 | Service | Write | Declared notify | Encoding |
 |---|---|---|---|
-| `6e400001-b5a3-f393-e0a9-e50e24dcca9e` | `6e400002-b5a3-f393-e0a9-e50e24dcca9e` | `6e400003-b5a3-f393-e0a9-e50e24dcca9e` | Framed |
-| `0000fee9-0000-1000-8000-00805f9b34fb` | `d44bc439-abfd-45a2-b575-925416129600` | `d44bc439-abfd-45a2-b575-925416129601` | Single byte |
-| `0000fee9-0000-1000-8000-00805f9b34bb` | `d44bc439-abfd-45a2-b575-925416129622` | `d44bc439-abfd-45a2-b575-925416129611` | Single byte |
-| `0000ffe0-0000-1000-8000-00805f9b34fb` | `0000ffe2-0000-1000-8000-00805f9b34fb` | `0000ffe1-0000-1000-8000-00805f9b34fb` | Single byte |
-| `0000fff0-0000-1000-8000-00805f9b34fb` | `0000fff2-0000-1000-8000-00805f9b34fb` | `0000fff1-0000-1000-8000-00805f9b34fb` | Single byte |
-| `0000e0ff-3c17-d293-8e48-14fe2e4da212` | `00000002-3c17-d293-8e48-14fe2e4da212` | `00000003-3c17-d293-8e48-14fe2e4da212` | Single byte |
+| `6e400001-b5a3-f393-e0a9-e50e24dcca9e` | `6e400002-b5a3-f393-e0a9-e50e24dcca9e` | `6e400003-b5a3-f393-e0a9-e50e24dcca9e` | Single byte |
+| `0000fee9-0000-1000-8000-00805f9b34fb` | `d44bc439-abfd-45a2-b575-925416129600` | `d44bc439-abfd-45a2-b575-925416129601` | Framed |
+| `0000fee9-0000-1000-8000-00805f9b34bb` | `d44bc439-abfd-45a2-b575-925416129622` | `d44bc439-abfd-45a2-b575-925416129611` | Framed |
+| `0000ffe0-0000-1000-8000-00805f9b34fb` | `0000ffe2-0000-1000-8000-00805f9b34fb` | `0000ffe1-0000-1000-8000-00805f9b34fb` | Framed |
+| `0000fff0-0000-1000-8000-00805f9b34fb` | `0000fff2-0000-1000-8000-00805f9b34fb` | `0000fff1-0000-1000-8000-00805f9b34fb` | Framed |
+| `0000e0ff-3c17-d293-8e48-14fe2e4da212` | `00000002-3c17-d293-8e48-14fe2e4da212` | `00000003-3c17-d293-8e48-14fe2e4da212` | Framed |
 
-| Action | Nordic (framed) | W1–W5 (single byte) |
+| Action | Nordic (single byte) | W1–W5 (framed) |
 |---|---|---|
-| head_up | `6E 01 00 24 93` | `24` |
-| head_down | `6E 01 00 25 94` | `25` |
-| feet_up | `6E 01 00 26 95` | `26` |
-| feet_down | `6E 01 00 27 96` | `27` |
-| head_feet_up | `6E 01 00 29 98` | `29` |
-| head_feet_down | `6E 01 00 2A 99` | `2A` |
-| lumbar_pillow_up | `6E 01 00 43 B2` | `43` |
-| lumbar_pillow_down | `6E 01 00 44 B3` | `44` |
-| tilt_up | `6E 01 00 5B CA` | `5B` |
-| tilt_down | `6E 01 00 5C CB` | `5C` |
-| stop | `6E 01 00 6E DD` | `6E` |
-| deviceFunctionItemExitLimit | `6E 02 01 00 71` | `00` |
+| head_up | `24` | `6E 01 00 24 93` |
+| head_down | `25` | `6E 01 00 25 94` |
+| feet_up | `26` | `6E 01 00 26 95` |
+| feet_down | `27` | `6E 01 00 27 96` |
+| head_feet_up | `29` | `6E 01 00 29 98` |
+| head_feet_down | `2A` | `6E 01 00 2A 99` |
+| lumbar_pillow_up | `43` | `6E 01 00 43 B2` |
+| lumbar_pillow_down | `44` | `6E 01 00 44 B3` |
+| tilt_up | `5B` | `6E 01 00 5B CA` |
+| tilt_down | `5C` | `6E 01 00 5C CB` |
+| stop | `6E` | `6E 01 00 6E DD` |
+| deviceFunctionItemExitLimit | `00` | `6E 02 01 00 71` |
 <!-- /generated -->
 
 #### Timing
@@ -29432,6 +30316,8 @@ Framed examples use mode zero. Other modes change the mode byte and checksum.
 | Cycle music track | Layout binding | RAW | `B8` | Once | 0 | 150 | CWRM |
 | Cycle music volume | Layout binding | FRAMED | `6E 01 00 B7 26` | Once | 0 | 150 | CWRM |
 | Cycle music volume | Layout binding | RAW | `B7` | Once | 0 | 150 | CWRM |
+| Factory reset | Layout binding | FRAMED | `6E 01 00 62 D1` | Once | 0 | 150 | ABRM, ACRM, ADRM, B9TT, C0RM, D7RM, DHRM, DIRM, I0RM, I4RM, I5RM, M9RM, MLRM, O0RM, OTRM, S9RM, U0RM, U7RM, U8RM, U9RM, UARM, UBRM, UJRM, UNRM, UZRM, V0RM, V6RM, V7RM, VARM, VKRM, XARM, YHRM, YZRM, ZHRM, ZIRM, ZJRM, ZKRM, ZLRM, ZR21, ZRI0 |
+| Factory reset | Layout binding | RAW | `62` | Once | 0 | 150 | ABRM, ACRM, ADRM, B9TT, C0RM, D7RM, DHRM, DIRM, I0RM, I4RM, I5RM, M9RM, MLRM, O0RM, OTRM, S9RM, U0RM, U7RM, U8RM, U9RM, UARM, UBRM, UJRM, UNRM, UZRM, V0RM, V6RM, V7RM, VARM, VKRM, XARM, YHRM, YZRM, ZHRM, ZIRM, ZJRM, ZKRM, ZLRM, ZR21, ZRI0 |
 | Flat | Hold | FRAMED | `6E 01 00 31 A0` | Repeat | 0 | 50 | BRRM, YFRM, YGRM |
 | Flat | Hold | RAW | `31` | Repeat | 0 | 50 | BRRM, YFRM, YGRM |
 | Flat | Layout binding | FRAMED | `6E 01 00 31 A0` | Once | 0 | 150 | 6CRM, 6DRM, 6ERM, 6FRM, A0RM, A1RM, A3RM, A6RM, A7RM, A8RM, A9RM, AARM, ABRM, ACRM, ADRM, AERM, AFRM, AGRM, AHRM, AIRM, AJRM, AKRM, ALRM, AMRM, ANRM, AORM, APRM, ARRM, ATRM, AURM, AWRM, AXRM, AYRM, AZRM, B0RM, B1RM, B4RM, B5RM, B7RM, B8RM, B8TT, B9RM, B9TT, BCRM, BDRM, BERM, BFRM, BGRM, BHRM, BIRM, BJRM, BKRM, BLRM, BMRM, BORM, BPRM, BTRM, BURM, BVRM, BWRM, BXRM, BYRM, BZRM, C0RM, C1RM, C2RM, C3RM, C4RM, C5RM, C6RM, C7RM, C8RM, C9RM, CARM, CBRM, CDRM, CERM, CGRM, CHRM, CIRM, CJRM, CKRM, CLRM, CMRM, CNRM, CORM, CPRM, CQRM, CRRM, CSRM, CTRM, CURM, CWRM, CXRM, CYRM, CZRM, D0RM, D1RM, D2RM, D3RM, D4RM, D7RM, D8RM, D9RM, DARM, DBRM, DCRM, DDRM, DERM, DFRM, DGRM, DHRM, DIRM, DJRM, DKRM, DLRM, DMRM, DNRM, DPRM, DQRM, DRRM, DTRM, DURM, DVRM, DWRM, DXRM, DZRM, E1RM, E4RM, E5RM, E6RM, E7RM, E8RM, E9RM, ECRM, EDRM, EFRM, EGRM, EIRM, EKRM, EMRM, ENRM, EORM, EPRM, EQRM, ERRM, ESRM, ETRM, EURM, EVRM, EWRM, EXRM, EYRM, EZRM, F0RM, F1RM, F3RM, F4RM, F5RM, F6RM, F7RM, F8RM, F9RM, FARM, FBRM, FCRM, FDRM, FERM, FFRM, FGRM, FHRM, FIRM, FJRM, FKRM, FLRM, FMRM, FNRM, FPRM, FQRM, FRRM, FSRM, FTRM, FURM, FVRM, FXRM, FYRM, FZRM, G2RM, G3RM, G4RM, G5RM, G6RM, G7RM, G8RM, G9RM, I0RM, I1RM, I2RM, I3RM, I4RM, I5RM, I7RM, I8RM, I9RM, IARM, IBRM, ICRM, IDRM, IERM, IFRM, IGRM, IHRM, IIRM, IKRM, IMRM, INRM, IORM, IPRM, IQRM, IRRM, ISRM, M3RM, M6RM, M7RM, M9RM, MLRM, MMRM, MRRM, O0RM, O1RM, O2RM, O3RM, O4RM, O5RM, O6RM, O7RM, O8RM, O9RM, OARM, OMRM, ONRM, OORM, OPRM, OQRM, ORRM, OSRM, OTRM, OWRM, OXRM, OYRM, OZRM, P0RM, P1RM, P3RM, P4RM, P5RM, P6RM, P9RM, R2RM, R5RM, R6RM, S9RM, SARM, T0RM, T2RM, T3RM, T5RM, T6RM, T7RM, T9RM, TARM, TBRM, TCRM, TDRM, TERM, TWRM, TZRM, U0RM, U1RM, U2RM, U3RM, U4RM, U5RM, U6RM, U7RM, U8RM, U9RM, UARM, UBRM, UCRM, UDRM, UERM, UFRM, UGRM, UHRM, UIRM, UJRM, UKRM, ULRM, UMRM, UNRM, UORM, UPRM, UQRM, URRM, UTRM, UURM, UVRM, UWRM, UXRM, UYRM, UZRM, V0RM, V1RM, V2RM, V4RM, V5RM, V6RM, V7RM, V8RM, V9RM, VARM, VBRM, VCRM, VDRM, VERM, VFRM, VGRM, VHRM, VIRM, VJRM, VKRM, VLRM, VMRM, VNRM, VORM, VPRM, VQRM, VRRM, VSRM, VTRM, VURM, VVRM, VWRM, VYRM, VZRM, W0RM, W1RM, W2RM, W3RM, W4RM, W5RM, W6RM, W7RM, W9RM, WARM, WBRM, WCRM, WDRM, WERM, WHRM, WIRM, WJRM, WKRM, WLRM, WNRM, WORM, WRRM, WSRM, WTRM, WURM, WVRM, WWRM, WXRM, WYRM, WZRM, X1RM, X2RM, X4RM, X5RM, X6RM, X7RM, X8RM, X9RM, XARM, XBRM, XCRM, XERM, XFRM, XGRM, XHRM, XIRM, XJRM, XKRM, XLRM, XMRM, XNRM, XPRM, XQRM, XRRM, XSRM, XTRM, XURM, XVRM, XWRM, XXRM, XYRM, XZRM, Y0RM, Y1RM, Y2RM, Y3RM, Y4RM, Y5RM, Y6RM, Y7RM, Y8RM, Y9RM, YARM, YBRM, YCRM, YDRM, YERM, YHRM, YIRM, YJRM, YKRM, YMRM, YNRM, YORM, YPRM, YQRM, YRRM, YTRM, YURM, YVRM, YXRM, YZRM, Z0RM, Z1RM, Z2RM, Z3RM, Z4RM, Z5RM, Z6RM, Z7RM, Z8RM, Z9RM, ZARM, ZCRM, ZERM, ZFRM, ZGRM, ZHRM, ZIRM, ZJRM, ZKRM, ZLRM, ZMRM, ZNRM, ZORM, ZPRM, ZR10, ZR11, ZR12, ZR21, ZR40, ZR50, ZR51, ZR60, ZRA2, ZRI0, ZRRM, ZSRM, ZTRM, ZURM, ZWRM, ZXRM, ZYRM |
@@ -29747,8 +30633,6 @@ Framed examples use mode zero. Other modes change the mode byte and checksum.
 | Relax | Layout binding | RAW | `70` | Once | 0 | 150 | BZRM, ZHRM, ZIRM |
 | Release mode | Layout binding | FRAMED | `6E 01 00 21 90` | Once | 0 | 150 | APRM, AQRM, BRRM, C2RM, C9RM, YFRM, YGRM |
 | Release mode | Layout binding | RAW | `21` | Once | 0 | 150 | APRM, AQRM, BRRM, C2RM, C9RM, YFRM, YGRM |
-| Reset | Layout binding | FRAMED | `6E 01 00 62 D1` | Once | 0 | 150 | ABRM, ACRM, ADRM, B9TT, C0RM, D7RM, DHRM, DIRM, I0RM, I4RM, I5RM, M9RM, MLRM, O0RM, OTRM, S9RM, U0RM, U7RM, U8RM, U9RM, UARM, UBRM, UJRM, UNRM, UZRM, V0RM, V6RM, V7RM, VARM, VKRM, XARM, YHRM, YZRM, ZHRM, ZIRM, ZJRM, ZKRM, ZLRM, ZR21, ZRI0 |
-| Reset | Layout binding | RAW | `62` | Once | 0 | 150 | ABRM, ACRM, ADRM, B9TT, C0RM, D7RM, DHRM, DIRM, I0RM, I4RM, I5RM, M9RM, MLRM, O0RM, OTRM, S9RM, U0RM, U7RM, U8RM, U9RM, UARM, UBRM, UJRM, UNRM, UZRM, V0RM, V6RM, V7RM, VARM, VKRM, XARM, YHRM, YZRM, ZHRM, ZIRM, ZJRM, ZKRM, ZLRM, ZR21, ZRI0 |
 | Right foot down | Layout binding | FRAMED | `6E 01 00 42 B1` | Repeat | 0 | 50 | AHRM, ZTRM |
 | Right foot down | Layout binding | RAW | `42` | Repeat | 0 | 50 | AHRM, ZTRM |
 | Right foot up | Layout binding | FRAMED | `6E 01 00 41 B0` | Repeat | 0 | 50 | AHRM, ZTRM |

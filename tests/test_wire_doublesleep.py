@@ -118,7 +118,7 @@ def test_binary_driver_and_session(snapshot: wire_store.Snapshot, sid: str, inst
         assert trace.writes("connect") == [(200, clock), (407, clock), (914, "00b0")]
         state = trace.feedback("connect", _P1_IDLE)
         assert state["doublesleep_anti_mode"] == 2 and not state["doublesleep_massage_running"]
-        alarm, query, reply = "07050008070f00010182", "00c0", "a50c00008208070f000100"
+        alarm, query, reply = "07058208070f00010100", "00c0", "a50c00008208070f000100"
         privacy, status, on, off = (
             "01b2",
             "00b0",

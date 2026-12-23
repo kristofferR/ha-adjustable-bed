@@ -37,7 +37,13 @@ _EXTRA = {
     "sol": _QUANTUM,
     "olpe": _QUANTUM,
     "beaumont": b"",
+    "eko7": _QUANTUM + _LIGHT,
+    "relaxtek": _QUANTUM + _LIGHT + _SOUND + _HEAT,
+    "maca_desejo": _QUANTUM + _LIGHT + _SOUND + _HEAT,
+    "ciclo_do_sono": _QUANTUM + _LIGHT + _SOUND + _HEAT,
+    "revigore": _QUANTUM,
 }
+_BASES = {None, "eko7", "relaxtek", "maca_desejo", "ciclo_do_sono"}
 _FIXED = {"mills", "photon"}
 _NEEDS_MASSAGE = (
     "massage_timer_",
@@ -49,7 +55,7 @@ _MOTION = {f"{axis}_{op}" for axis in ("head", "back", "legs", "feet") for op in
 class Unit:
     def __init__(self, variant: str | None, writer: str) -> None:
         self.grammar = re.compile(rb"AT\+(" + _SHARED + _EXTRA[variant] + rb")\r\n")
-        self.base = variant is None
+        self.base = variant in _BASES
         self.writer = writer
         self.clock = False
         self.moving = False
@@ -121,9 +127,9 @@ def build(route: Route) -> Recipe | None:
         return None
     return Recipe(
         Unit(variant, writer),
-        renew=(1200, 800) if variant is None else None,
+        renew=(1200, 800) if variant in _BASES else None,
         finite=None
-        if variant is None
+        if variant in _BASES
         else FiniteProbe(method("sync_clock"), 5, 3, cancel_only=True),
         extra={
             "alarm:weekdays": _alarm(True, 7, 30, [0, 1, 2, 3, 4]),

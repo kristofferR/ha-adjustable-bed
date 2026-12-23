@@ -209,20 +209,22 @@ class RizeAviadaController(Okin5ASessionController):
         if not self._active:
             return None
         try:
-            link = self._live()
+            link = self._live(release=True)
         except BedNotConnectedError:
             return None
 
         async def stop() -> None:
-            self._live(link)
-            await self._write_frame(link, PROFILE.frame("stop"), asyncio.Event())
+            self._live(link, release=True)
+            await self._write_frame(link, PROFILE.frame("stop"), asyncio.Event(), release=True)
 
         return stop
 
     async def _send_stop(self) -> None:
         if not CONTROLLER_GESTURE_RELEASE.get():
             # Only the STOP admitted against this live session reaches here.
-            await self._write_frame(self._live(), PROFILE.frame("stop"), asyncio.Event())
+            await self._write_frame(
+                self._live(release=True), PROFILE.frame("stop"), asyncio.Event(), release=True,
+            )
 
     async def _recall(self, action: Action) -> None:
         await self._send(action)
@@ -268,10 +270,10 @@ class RizeAviadaController(Okin5ASessionController):
             if submitted_at is None:
                 return
             try:
-                self._live(link)
+                self._live(link, release=True)
                 await self._write_frame(
                     link, PROFILE.frame("stop") if lift else profile.MASSAGE_RELEASE,
-                    asyncio.Event(), cleanup_frame=True,
+                    asyncio.Event(), cleanup_frame=True, release=True,
                 )
             except Exception as err:
                 if context is not None:

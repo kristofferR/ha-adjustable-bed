@@ -624,13 +624,18 @@
     "btvibro": [
       "btvibro",
       "btvibro:beaumont",
+      "btvibro:ciclo_do_sono",
+      "btvibro:eko7",
       "btvibro:keiko",
       "btvibro:kenko",
+      "btvibro:maca_desejo",
       "btvibro:mills",
       "btvibro:mills:other_first",
       "btvibro:olpe",
       "btvibro:perfect_spine",
       "btvibro:photon",
+      "btvibro:relaxtek",
+      "btvibro:revigore",
       "btvibro:sol",
       "btvibro:sol:other_first",
       "btvibro:vida_saude"
@@ -1645,6 +1650,9 @@
       "kingsdown:lifted",
       "kingsdown:reverie"
     ],
+    "lacloud_pharaoh": [
+      "lacloud_pharaoh"
+    ],
     "langjue": [
       "langjue",
       "langjue:5515",
@@ -2395,6 +2403,10 @@
       "mline:unknown:triple",
       "mline:unknown:two"
     ],
+    "mobe_motionbed": [
+      "mobe_motionbed",
+      "mobe_motionbed:stubborn"
+    ],
     "mok_planet": [
       "mok_planet",
       "mok_planet:silent"
@@ -2474,8 +2486,8 @@
     ],
     "motosleep": [
       "motosleep",
+      "motosleep:hhc_g",
       "motosleep:hhc_wr1140",
-      "motosleep:hhc_wr1140_raw",
       "motosleep:power_bob_a15",
       "motosleep:power_bob_wr1140"
     ],
@@ -2537,6 +2549,20 @@
     "neuma": [
       "neuma",
       "neuma:king"
+    ],
+    "nowsleep": [
+      "nowsleep",
+      "nowsleep:okin",
+      "nowsleep:okin:ffe5",
+      "nowsleep:richmat:w0",
+      "nowsleep:richmat:w1",
+      "nowsleep:richmat:w2",
+      "nowsleep:richmat:w3",
+      "nowsleep:richmat:w4",
+      "nowsleep:richmat:w5",
+      "whale_sleep",
+      "whale_sleep:ffe5",
+      "whale_sleep:smartbed_18"
     ],
     "octo": [
       "cosyworld",
@@ -3662,6 +3688,12 @@
       "suta:SUTA-YOGABED",
       "suta:fallback",
       "suta:short-name"
+    ],
+    "suta_intretech": [
+      "suta_intretech",
+      "suta_intretech:500i",
+      "suta_intretech:legacy_500i",
+      "suta_intretech:legacy_900i"
     ],
     "suta_king_koil": [
       "suta_king_koil"

@@ -179,9 +179,11 @@ async def test_cancel_and_repeat_stop_stay_on_original_receiver(route):
     assert writes == [(0, down), (200, down), (245, STOP[route]), (345, STOP[route])]
 
 
+@pytest.mark.parametrize("model", ["fjora", "confort"])
 @pytest.mark.parametrize("route", ["p1", "p2"])
-async def test_preset_release_and_memory_save_are_route_specific(route):
-    bed, _, client = await _connected(route, "confort")
+async def test_preset_release_and_memory_save_are_route_specific(route, model):
+    bed, _, client = await _connected(route, model)
+    assert bed.supports_memory_presets and bed.memory_slot_count == 2
     with virtual_clock():
         await bed.preset_memory(1)
         if route == "p2":

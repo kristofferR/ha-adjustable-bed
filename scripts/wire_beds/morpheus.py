@@ -1,6 +1,6 @@
 """Morpheus Bed 1.0.0 (1), com.okin.morpheus, A127 report, recheck and N1/N2 records.
 
-Use the shipped selector 1, never a physical side inferred from a numeric ID.
+Use the shipped selector 0, never a physical side inferred from a numeric ID.
 The original single-box case starts with rx_massage_single and rx_alarm_enabled.
 The two-record case starts with rx_massage_side and rx_alarm_paired. Key effects,
 timer steps, immediate query replies, address and retention over a simulated
@@ -19,18 +19,18 @@ _RX = "6e400003-b5a3-f393-e0a9-e50e24dcca9e"
 _STOP = bytes.fromhex("05020000000000")
 # Only the Positions page keys and its Flat + ZG chord require release.
 _HELD = {
-    "05020000000101",
-    "05020000000201",
-    "05020000000401",
-    "05020000000801",
-    "05020000100001",
-    "05020000800001",
-    "05020800000001",
-    "05020001000001",
-    "05020000200001",
-    "05020000400001",
-    "05020002000001",
-    "05020800100001",
+    "05020000000100",
+    "05020000000200",
+    "05020000000400",
+    "05020000000800",
+    "05020000100000",
+    "05020000800000",
+    "05020800000000",
+    "05020001000000",
+    "05020000200000",
+    "05020000400000",
+    "05020002000000",
+    "05020800100000",
 }
 _MODES = (1, 3, 6)
 
@@ -68,7 +68,7 @@ class _Receiver:
         if self.held is not None and data not in (self.held, _STOP):
             raise ValueError("Morpheus changed keys before STOP")
         if len(data) == 9 and data[:2] == b"\x07\x04":
-            weekday, day, hour, minute, second, year, month = data[2:]
+            year, month, day, weekday, hour, minute, second = data[2:]
             local = datetime(2000 + year, month, day, hour, minute, second)
             if local.isoweekday() % 7 != weekday:
                 raise ValueError("Invalid Morpheus clock weekday")
@@ -80,50 +80,48 @@ class _Receiver:
         elif data.hex() in _HELD:
             self.held = data
         elif data == b"\x00\xb0":
-            # The other record appears first here, and last on alarm reports.
-            record = (
-                b"\x01" + self.timer.to_bytes(2, "big") + bytes((self.intensity, self.mode, 0, 0))
-            )
+            # Every control addresses both sides, so their records match. The other
+            # record appears first here, and last on alarm reports.
+            state = self.timer.to_bytes(2, "big") + bytes((self.intensity, self.mode, 0, 0))
             records = (
-                bytes.fromhex("02 07 09 01 00 00 00") + record
+                b"\x02" + state + b"\x01" + state
                 if self.two_records
-                else record + bytes(7)
+                else b"\x01" + state + bytes(7)
             )
             notify(_RX, b"\xa5\x0b\x0e" + records)
         elif data == b"\x00\xc0":
-            other = bytes.fromhex("02 04 03 07 1e 00 01") if self.two_records else bytes(7)
+            other = b"\x02" + self.alarm[1:] if self.two_records else bytes(7)
             notify(_RX, b"\xa5\x0c\x0e" + self.alarm + other)
         elif len(data) == 9 and data[:2] == b"\x07\x05":
-            week, wake, hour, minute, zero, off, selector = data[2:]
+            week, wake, hour, minute, zero, enabled, selector = data[2:]
             if (
                 not week & 127
                 or wake not in (0, 1, 2, 3, 4, 5, 8, 9)
                 or hour >= 24
                 or minute >= 60
                 or zero
-                or off > 1
-                or selector != 1
+                or enabled > 1
+                or selector != 0
             ):
                 raise ValueError("Invalid Morpheus alarm fields")
-            # The switch bit is inverted on writes only.
-            self.alarm = bytes((selector, week, wake, hour, minute, 0, 1 - off))
+            self.alarm = bytes((1, week, wake, hour, minute, 0, enabled))
         else:
             self._massage(data.hex())
 
     def _massage(self, key: str) -> None:
         # Synthetic transitions between the documented display buckets. No ticking clock.
         match key:
-            case "05020000010001":
+            case "05020000010000":
                 self.timer = 0 if self.timer else 600
-            case "05020000020001":
+            case "05020000020000":
                 self.timer = next((t for t in (600, 1200, 1201) if t > self.timer), 0)
-            case "050200000c0001":
+            case "050200000c0000":
                 self.intensity = min(255, self.intensity + 1)
-            case "05020180000001":
+            case "05020180000000":
                 self.intensity = max(0, self.intensity - 1)
-            case "05021000000001":
+            case "05021000000000":
                 self.mode = _MODES[(_MODES.index(self.mode) + 1) % len(_MODES)]
-            case "05020400000001":
+            case "05020400000000":
                 self.mode = _MODES[_MODES.index(self.mode) - 1]
             case _:
                 raise ValueError(f"Unexpected Morpheus key {key}")

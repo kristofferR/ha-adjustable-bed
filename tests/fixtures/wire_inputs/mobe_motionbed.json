@@ -1,0 +1,32 @@
+{
+  "layouts": {
+    "mobe_motionbed": {
+      "services": {
+        "6e400001-b5a3-f393-e0a9-e50e24dcca9e": [
+          "6e400002-b5a3-f393-e0a9-e50e24dcca9e",
+          "6e400003-b5a3-f393-e0a9-e50e24dcca9e"
+        ]
+      },
+      "properties": {
+        "6e400002-b5a3-f393-e0a9-e50e24dcca9e": ["write-without-response"],
+        "6e400003-b5a3-f393-e0a9-e50e24dcca9e": ["notify"]
+      }
+    }
+  },
+  "scenarios": {
+    "mobe_motionbed": {
+      "bed_type": "mobe_motionbed",
+      "entry_data": {"motor_count": 2, "disable_angle_sensing": true, "has_massage": false},
+      "layout_id": "mobe_motionbed",
+      "receiver_options": {"stubborn": false},
+      "environment": {"preserve_hass_data": true}
+    },
+    "mobe_motionbed:stubborn": {
+      "bed_type": "mobe_motionbed",
+      "entry_data": {"motor_count": 2, "disable_angle_sensing": true, "has_massage": false},
+      "layout_id": "mobe_motionbed",
+      "receiver_options": {"stubborn": true},
+      "environment": {"preserve_hass_data": true}
+    }
+  }
+}

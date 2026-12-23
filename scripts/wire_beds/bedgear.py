@@ -235,7 +235,7 @@ class Bed:
         fields = ["0"] * count
         if count == 75:
             if self.has_alarm:
-                indices = (11, 12, 14) if self.app == "bedgear" else (8, 9, 11)
+                indices = (8, 9, 11)
                 hour, minute, strength = self.alarm
                 for index, value in zip(
                     indices, (f"{hour:02d}", f"{minute:02d}", str(strength)), strict=True
@@ -328,9 +328,7 @@ class Bed:
             return
 
         self._consume_marker()
-        strength, clock = (
-            (body[:4], body[4:]) if self.app in _REFRESH_ONLY else (body[-4:], body[:-4])
-        )
+        strength, clock = body[-4:], body[:-4]
         if self.has_alarm and strength in _ALARM_FIELDS and clock.endswith("00"):
             hour, minute = int(clock[:2]), int(clock[2:4])
             if hour > 23 or minute > 59:
@@ -340,9 +338,6 @@ class Bed:
             self._report(75, notify)
             return
 
-        # MoodBase's 00315–00319 vectors put the value before the opcode.
-        if self.app == "moodbase":
-            first, second = second, first
         value = int(second)
         if first in _COLOR_FIELDS and self.has_rgb and value <= 120:
             self.rgb[_COLOR_FIELDS[first]] = value

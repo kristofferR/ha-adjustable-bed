@@ -13,20 +13,19 @@ from .casper import Action, ProductRow
 
 SCAN_KEYWORDS: Final = ("QRRM", "COOL", "MPE_", "209A", "BED-")
 
-# DeviceFunctionItemType short defaults, used when the app recreates a saved
-# alarm detail without the original product's opcode override.
+# The app's name for each wake action. Its code is the product's own.
 ALARM_PRESETS: Final = {
-    "flat": ("MotorReset", 0x31),
-    "zero_g": ("ZeroGravity", 0x45),
-    "anti_snore": ("AntiSnoring", 0x46),
-    "reading": ("ReadingPosition", 0xF2),
-    "tv": ("TVPosition", 0x58),
-    "yoga": ("YogaPosition", 0x6B),
-    "get_up": ("HelpGetUp", 0x59),
-    "lounge": ("LoungePosition", 0x59),
-    "deep_sleep": ("SleepPosition", 0x8E),
-    "memory_1": ("MemoryPosition1", 0x2E),
-    "memory_2": ("MemoryPosition2", 0x2F),
+    "flat": "MotorReset",
+    "zero_g": "ZeroGravity",
+    "anti_snore": "AntiSnoring",
+    "reading": "ReadingPosition",
+    "tv": "TVPosition",
+    "yoga": "YogaPosition",
+    "get_up": "HelpGetUp",
+    "lounge": "LoungePosition",
+    "deep_sleep": "SleepPosition",
+    "memory_1": "MemoryPosition1",
+    "memory_2": "MemoryPosition2",
 }
 
 # The music card's speaker keys: name, code, and whether the key sends STOP

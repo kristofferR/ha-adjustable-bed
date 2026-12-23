@@ -239,7 +239,9 @@ class LunaController(ProfileExecution[Profile], BedController):
         delay_ms: int = 0,
         idle_only: bool = False,
         on_submit: Callable[[], None] | None = None,
+        on_written: Callable[[], None] | None = None,
     ) -> None:
+        """Write one frame; ``on_written`` runs once all of it is out, also if Stop lands then."""
         self._check(link)
         async with link.lock:
             await self._wait(cancel, (self.profile.queue_ms + delay_ms) / 1000)
@@ -258,6 +260,8 @@ class LunaController(ProfileExecution[Profile], BedController):
             def chunk_written() -> None:
                 nonlocal completed
                 completed = True
+                if on_written is not None and end == len(frame):
+                    on_written()
 
             offset = 0
             while offset < len(frame):

@@ -276,85 +276,34 @@ control boxes. Its other control boxes report no position.
 
 **Write Characteristic:** `0000FFE9-0000-1000-8000-00805F9B34FB`
 
-**Packet Structure:**
-
-```text
-[0]    Header1: 0xE6
-[1]    Header2: 0xFE
-[2]    Prefix:  0x2C
-[3]    Motor command
-[4]    Preset data (byte 4)
-[5]    Reserved: 0x00
-[6]    Preset data (byte 6)
-[7]    Reserved: 0x00
-[8]    Checksum: (~sum(bytes[0:8])) & 0xFF
-```
-
-**Motor Commands (byte 3):**
-
-| Command | Hex | Description |
-|---------|-----|-------------|
-| STOP | 0x00 | Stop all motors |
-| HEAD UP | 0x02 | Raise head |
-| HEAD DOWN | 0x01 | Lower head |
-| FOOT UP | 0x08 | Raise foot |
-| FOOT DOWN | 0x04 | Lower foot |
-| LUMBAR UP | 0x20 | Raise lumbar |
-| LUMBAR DOWN | 0x10 | Lower lumbar |
-
-**Preset Commands (byte 4 + byte 6):**
-
-| Preset | Byte 4 | Byte 6 |
-|--------|--------|--------|
-| Flat | 0x00 | 0x10 |
-| Zero-G | 0x20 | 0x00 |
-
-**Example - Move Head Up:**
-
-```text
-E6 FE 2C 02 00 00 00 00 [checksum]
-```
+The nine-byte E6 frame: `E6 FE 16`, four key bytes, `00`, then the
+[checksum](#checksum-calculation-box15-only). The key bytes `10` and `20` are this
+box's head tilt, which this receiver has no control for; the
+[app profile](#explicit-sleepys-elite-app-profile) does.
 
 ### BOX24 Protocol (7-byte packets)
 
 **Service UUID:** `62741523-52F9-8864-B1AB-3B3A8D65950B` (OKIN 64-bit)
 
-**Write Characteristic:** `62741625-52F9-8864-B1AB-3B3A8D65950B`
+**Write Characteristic:** `62741525-52F9-8864-B1AB-3B3A8D65950B`
 
-**Packet Structure:**
+The seven-byte [Okin N-frame](okin-nframe.md#wire-codec): `05 02`, four key bytes,
+`00`. On this service the app sends the same frames to its `BOX3633`. The bed
+reports on `62741625`.
 
-```text
-[0]    Header1: 0xA5
-[1]    Header2: 0x5A
-[2]    Reserved: 0x00
-[3]    Reserved: 0x00
-[4]    Reserved: 0x00
-[5]    Command type: 0x40
-[6]    Motor/Preset command
-```
+### BOX15 and BOX24 Commands
 
-**Motor Commands (byte 6):**
-
-| Command | Hex | Description |
-|---------|-----|-------------|
-| STOP | 0x00 | Stop all motors |
-| HEAD UP | 0x02 | Raise head |
-| HEAD DOWN | 0x01 | Lower head |
-| FOOT UP | 0x06 | Raise foot |
-| FOOT DOWN | 0x05 | Lower foot |
-
-**Preset Commands (byte 6):**
-
-| Preset | Hex |
-|--------|-----|
-| Flat | 0xCC |
-| Zero-G | 0xC0 |
-
-**Example - Move Head Up:**
-
-```text
-A5 5A 00 00 00 40 02
-```
+| Control | BOX15 | BOX24 |
+|---------|-------|-------|
+| Stop | `E6 FE 16 00 00 00 00 00 05` | `05 02 00 00 00 00 00` |
+| Head up | `E6 FE 16 01 00 00 00 00 04` | `05 02 00 00 00 01 00` |
+| Head down | `E6 FE 16 02 00 00 00 00 03` | `05 02 00 00 00 02 00` |
+| Feet up | `E6 FE 16 04 00 00 00 00 01` | `05 02 00 00 00 04 00` |
+| Feet down | `E6 FE 16 08 00 00 00 00 FD` | `05 02 00 00 00 08 00` |
+| Lumbar up | `E6 FE 16 40 00 00 00 00 C5` | ❌ |
+| Lumbar down | `E6 FE 16 80 00 00 00 00 85` | ❌ |
+| Flat | `E6 FE 16 00 00 00 08 00 FD` | `05 02 08 00 00 00 00` |
+| Zero gravity | `E6 FE 16 00 10 00 00 00 F5` | `05 02 00 00 10 00 00` |
 
 ### BOX25 Protocol (Nordic UART)
 

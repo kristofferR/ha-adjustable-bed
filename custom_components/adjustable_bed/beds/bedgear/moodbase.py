@@ -27,7 +27,6 @@ from ...profiles.moodbase import (
     TIMER_MAX_MINUTES,
     VIBRATION_MAX,
     MoodBaseProfile,
-    lighting_frame,
 )
 from ...state_keys import LIGHT_LEVEL, UNDER_BED_LIGHTS_ON, UNDER_BED_LIGHTS_RGB
 from ..base import require_controller
@@ -321,7 +320,7 @@ class MoodBaseController(BedgearController):
         ):
             # The app schedules this from its query attempt. The M carrier suppresses the query.
             if await self._wait(SETTINGS_DELAY_MS / 1000, cancel):
-                await self._send(lighting_frame(TIMER_COMMAND, minutes), link, cancel)
+                await self._send(codec.ascii_command(TIMER_COMMAND, minutes), link, cancel)
             else:
                 note_frame_skipped()
 
@@ -435,7 +434,7 @@ class MoodBaseController(BedgearController):
                     if index and not await self._wait(interval, cancel):
                         return
                     await self._send(
-                        lighting_frame(command, value),
+                        codec.ascii_command(command, value),
                         link,
                         cancel,
                         before_dispatch=start_writing if index == 0 else None,

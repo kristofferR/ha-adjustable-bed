@@ -1,25 +1,26 @@
-"""BANVILLE's Nordic UART messages and complete-record decoders."""
+"""BANVILLE's Nordic UART messages and complete-record decoders.
+
+BANVILLE and DAUPHIN are builds of one app with identical drivers, so shared
+messages come from ``dauphin``.
+"""
 
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Final, Literal, NamedTuple
 
-from . import okin_nframe, smart_sleep
+from . import dauphin, okin_nframe, smart_sleep
 
 Driver = Literal["p1", "p2"]
 MassageAction = Literal["timer", "pattern", "foot", "head"]
 
-# The two combined-tilt words are dedicated keys. Motor 5 has its own literal
-# mask in this app, unlike similarly named axes in other Okin apps.
+# In the order of the app's key numbers, which start at 1. The app's own list has
+# 14 and 15 (both tilts) before 12 and 13 (motor 5) and is searched by number.
 P1_MOTOR_KEYS: Final = (
-    0, 1, 2, 4, 8, 5, 10, 16, 32, 64, 128, 0x50, 0xA0, 0x40000000, 0x80000000,
+    0, 1, 2, 4, 8, 5, 10, 16, 32, 64, 128, 0x40000000, 0x80000000, 0x50, 0xA0,
 )
-P2_MOTOR_KEYS: Final = (*P1_MOTOR_KEYS[:-2], 0x100, 0x200)
+P2_MOTOR_KEYS: Final = (*P1_MOTOR_KEYS[:11], 0x100, 0x200, *P1_MOTOR_KEYS[13:])
 PRESETS: Final = ("flat", "zero_g", "tv", "anti_snore", "memory_1", "memory_2")
 WAKE_ACTIONS: Final = {"memory_1": 5, "memory_2": 6, "massage": 8}
-MASSAGE_KEYS: Final[dict[MassageAction, int]] = {
-    "timer": 0x200, "pattern": 0x10000000, "foot": 0x400, "head": 0x800,
-}
 CHECK_LIGHT: Final = bytes.fromhex("2a0000048100")
 LIGHT_NORMAL: Final = 0
 LIGHT_RGB: Final = 2
@@ -81,14 +82,7 @@ def alarm(
 
 
 def massage(driver: Driver, action: MassageAction, cached: int = 0) -> bytes:
-    if driver == "p1":
-        return okin_nframe.frame40(MASSAGE_KEYS[action])
-    value = cached + 1
-    if action == "timer" and value > 3:
-        value = 0x41
-    elif value > 4:
-        value = int(action == "pattern")
-    return bytes((0xAA, 0, 0, 2, 1, 1, value))
+    return dauphin.massage_step(driver, "mode" if action == "pattern" else action, cached)
 
 
 class LightReport(NamedTuple):
@@ -200,15 +194,14 @@ def parse_alarm(driver: Driver, data: bytes, now: datetime) -> AlarmReport | Non
     if driver == "p1":
         if len(data) < 11 or not data.startswith(b"\xa5\x0c"):
             return None
-        week, hour, minute, wake = data[4:8]
+        week, wake, hour, minute = data[4:8]
         enabled, soft = data[9:11]
         if not enabled or enabled == 1 and not any(data[4:8]):
             return AlarmReport(now.hour, now.minute, 0, 0, 0, 0)
     else:
         if len(data) < 13 or not data.startswith(b"\x2a\x00\x00\x03\x81") or data[6] != 1:
             return None
-        week, wake = data[7:9]
-        hour, minute, enabled, soft = data[9:13]
+        week, wake, enabled, hour, minute, soft = data[7:13]
     return AlarmReport(hour, minute, week if week >= 0x80 else 0, wake, enabled, soft)
 
 

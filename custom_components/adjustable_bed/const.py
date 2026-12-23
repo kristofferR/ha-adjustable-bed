@@ -293,6 +293,7 @@ CONF_LP_LEGACY_MODE: Final = "lp_legacy_mode"
 CONF_LP_LEGACY_WRITE_UUID: Final = "lp_legacy_write_uuid"
 CONF_LP_LEGACY_READ_UUID: Final = "lp_legacy_read_uuid"
 CONF_JENSEN_PIN: Final = "jensen_pin"
+CONF_SUTA_INTRETECH_PIN: Final = "suta_intretech_pin"
 CONF_CB24_BED_SELECTION: Final = "cb24_bed_selection"
 CONF_BLE_BOND_ESTABLISHED: Final = "ble_bond_established"
 # Latched once a connection that skipped pair=True on the strength of
@@ -501,11 +502,14 @@ BED_TYPE_HOMELINK: Final = "homelink"
 BED_TYPE_EMONS: Final = "emons"
 BED_TYPE_SOFASIS_HOME: Final = "sofasis_home"  # Sofasis Home and Sofasis Home Bluetooth
 BED_TYPE_AUPING: Final = "auping"  # Auping Connect with the Smart Base remote
+BED_TYPE_MOBE_MOTIONBED: Final = "mobe_motionbed"
 BED_TYPE_MOK_PLANET: Final = "mok_planet"  # 莫克星球, SDC100 anti-snoring bed
 CONF_EMONS_CONFIRMED_ADDRESS: Final = "emons_confirmed_address"
 BED_TYPE_CHEERS_SMART_BED: Final = "cheers_smart_bed"
 BED_TYPE_CHEERS_SMART_BUTLER: Final = "cheers_smart_butler"
 BED_TYPE_CHEERS_Z_SERIES: Final = "cheers_z_series"
+BED_TYPE_NOWSLEEP: Final = "nowsleep"
+BED_TYPE_WHALE_SLEEP: Final = "whale_sleep"
 BED_TYPE_SS_SLEEP: Final = "ss_sleep"
 BED_TYPE_INNOVA_SLEEP: Final = "innova_sleep"  # INNOVA Sleep System (com.innova.bedding.bt)
 BED_TYPE_CHEERSSLEEP: Final = "cheerssleep"
@@ -612,6 +616,7 @@ BED_TYPE_VITAPUR_RISEPRO: Final = "vitapur_risepro"
 BED_TYPE_SMART_BED_LEA: Final = "smart_bed_lea"
 BED_TYPE_DREAM_MOTION: Final = "dream_motion"
 BED_TYPE_DREAM_RELAX: Final = "dream_relax"
+BED_TYPE_DREAM_COMFORT: Final = "dream_comfort"
 # Apps on one verified Jiecang receiver: their module in beds/jiecang, which is
 # also the prefix of their receiver errors.
 JIECANG_MOTION_APPS: Final = {
@@ -621,6 +626,7 @@ JIECANG_MOTION_APPS: Final = {
     BED_TYPE_SMART_BED_LEA: "lea",
     BED_TYPE_DREAM_MOTION: "dream_motion",
     BED_TYPE_DREAM_RELAX: "dream_relax",
+    BED_TYPE_DREAM_COMFORT: "dream_comfort",
 }
 BED_TYPE_DUROFLEX_WAVE: Final = "duroflex_wave"
 BED_TYPE_ALYA: Final = "alya"
@@ -957,6 +963,8 @@ BED_TYPE_MEISEMOBELL: Final = "meisemobell"
 BED_TYPE_SIMMONS: Final = "simmons"  # Explicit SIMMONS app profile (com.okin.simmons)
 BED_TYPE_SIMMONS_BLUE: Final = "simmons_blue"
 BED_TYPE_SIMMONS_PLUS: Final = "simmons_plus"  # SIMMONS+ (com.keeson.ximengsi)
+SIMMONS_PLUS_VARIANT_HK: Final = "simmons_hk"  # SIMMONS HK (com.keeson.ximengsi_hk)
+BED_TYPE_LACLOUD_PHARAOH: Final = "lacloud_pharaoh"  # com.bodyfriend.pharaohbed
 # Explicit Adjustable bed (Lumbar) app profile (com.okin.bedding.adjustablelumbar)
 BED_TYPE_ADJUSTAMATTRESS: Final = "adjustamattress"
 BED_TYPE_ADJUSTABLE_BED: Final = "adjustable_bed"
@@ -1008,6 +1016,7 @@ BED_TYPE_DAMIE: Final = "damie"
 BED_TYPE_TRINOMIO: Final = "trinomio"
 BED_TYPE_PLENOSONO: Final = "plenosono"
 BED_TYPE_SEVEN_CONNECT: Final = "seven_connect"
+BED_TYPE_BARONI: Final = "baroni"
 BED_TYPE_ATIVITA_LITE: Final = "ativita_lite"
 ATIVITA_BED_TYPES: Final = (
     BED_TYPE_ATIVITA,
@@ -1027,6 +1036,7 @@ ATIVITA_BED_TYPES: Final = (
     BED_TYPE_TRINOMIO,
     BED_TYPE_PLENOSONO,
     BED_TYPE_SEVEN_CONNECT,
+    BED_TYPE_BARONI,
     BED_TYPE_ATIVITA_LITE,
 )
 BED_TYPE_OKIN_MOTIONBED: Final = "okin_motionbed"
@@ -1091,6 +1101,7 @@ BED_TYPE_RICHMAT_MLILY_SUPREME: Final = "richmat_mlily_supreme"
 BED_TYPE_DOCTOR_SLEEP: Final = "doctor_sleep"
 BED_TYPE_RMBED: Final = "rmbed"  # com.richmat.rmbed
 BED_TYPE_RM_SMART_BED: Final = "rm_smart_bed"  # com.richmat.smartbed
+BED_TYPE_FAFACASA: Final = "fafacasa"  # com.richmat.fafacasa
 BED_TYPE_BEDTECH_CLASSIC: Final = "bedtech_classic"
 RICHMAT_MH_APP_CATALOGS: Final[dict[str, str]] = {
     BED_TYPE_RICHMAT_NISCO: "nisco",
@@ -1099,6 +1110,7 @@ RICHMAT_MH_APP_CATALOGS: Final[dict[str, str]] = {
     BED_TYPE_DOCTOR_SLEEP: "doctor_sleep",
     BED_TYPE_RMBED: "rmbed",
     BED_TYPE_RM_SMART_BED: "rm_smart_bed",
+    BED_TYPE_FAFACASA: "fafacasa",
 }
 RICHMAT_MH_APPS: Final[dict[str, str]] = {
     BED_TYPE_RICHMAT_REVIVE: "revive",
@@ -1206,6 +1218,7 @@ BED_TYPE_SUTA_KING_KOIL: Final = "suta_king_koil"
 BED_TYPE_TRUEMOTION: Final = "truemotion"
 BED_TYPE_AI_BED: Final = "ai_bed"
 BED_TYPE_SUTA: Final = "suta"  # SUTA Smart Home AT protocol (ASCII + CRLF)
+BED_TYPE_SUTA_INTRETECH: Final = "suta_intretech"  # SUTA (Intretech) 0xAF/0xBF + legacy 5-byte
 BED_TYPE_SVEN: Final = "sven"
 BED_TYPE_ROEWA: Final = "roewa"
 BED_TYPE_AVEK: Final = "avek"
@@ -1303,6 +1316,8 @@ SUPPORTED_BED_TYPES: Final = [
     BED_TYPE_HOMELINK,
     BED_TYPE_CHEERS_SMART_BED,
     BED_TYPE_CHEERS_Z_SERIES,
+    BED_TYPE_NOWSLEEP,
+    BED_TYPE_WHALE_SLEEP,
     BED_TYPE_SS_SLEEP,
     BED_TYPE_INNOVA_SLEEP,
     BED_TYPE_CHEERSSLEEP,
@@ -1487,6 +1502,7 @@ SUPPORTED_BED_TYPES: Final = [
     BED_TYPE_SMART_BED_LEA,
     BED_TYPE_DREAM_MOTION,
     BED_TYPE_DREAM_RELAX,
+    BED_TYPE_DREAM_COMFORT,
     BED_TYPE_DUROFLEX_WAVE,
     BED_TYPE_RICHMAT,
     BED_TYPE_SOLACE,
@@ -1519,6 +1535,7 @@ SUPPORTED_BED_TYPES: Final = [
     BED_TYPE_SIMMONS,
     BED_TYPE_SIMMONS_BLUE,
     BED_TYPE_SIMMONS_PLUS,
+    BED_TYPE_LACLOUD_PHARAOH,
     BED_TYPE_ADJUSTAMATTRESS,
     BED_TYPE_ADJUSTABLE_BED,
     BED_TYPE_ADJUSTABLE_LUMBAR,
@@ -1540,6 +1557,7 @@ SUPPORTED_BED_TYPES: Final = [
     BED_TYPE_EASY_REST,
     BED_TYPE_SOFASIS_HOME,
     BED_TYPE_AUPING,
+    BED_TYPE_MOBE_MOTIONBED,
     BED_TYPE_MOK_PLANET,
     BED_TYPE_EMONS,
     BED_TYPE_ULTRAMATIC_SMART_BED,
@@ -1665,6 +1683,7 @@ SUPPORTED_BED_TYPES: Final = [
     BED_TYPE_MPE_V2,
     # SUTA Smart Home AT protocol
     BED_TYPE_SUTA,
+    BED_TYPE_SUTA_INTRETECH,
     BED_TYPE_TRUEMOTION,
     BED_TYPE_SUTA_KING_KOIL,
     # TiMOTION AHF protocol
@@ -1785,6 +1804,7 @@ OFFLINE_CAPABILITY_SAFE_BED_TYPES: Final = frozenset(
         BED_TYPE_RONDURE,
         BED_TYPE_SCOTT_LIVING,
         BED_TYPE_SUTA,
+        BED_TYPE_SUTA_INTRETECH,
         BED_TYPE_TRUEMOTION,
         BED_TYPE_SUTA_KING_KOIL,
         BED_TYPE_TIMOTION_AHF,
@@ -1798,6 +1818,7 @@ OFFLINE_CAPABILITY_SAFE_BED_TYPES: Final = frozenset(
         BED_TYPE_SIMMONS,
         BED_TYPE_SIMMONS_BLUE,
         BED_TYPE_SIMMONS_PLUS,
+        BED_TYPE_LACLOUD_PHARAOH,
         # Controls are identical for all three tables; only the live link picks one.
         BED_TYPE_ADJUSTABLE_BED,
         BED_TYPE_ADJUSTABLE_LUMBAR,
@@ -2459,7 +2480,7 @@ TIMOTION_AHF_NAME_PATTERNS: Final = ("ahf",)
 LIMOSS_NAME_PATTERNS: Final = ("limoss", "stawett")
 # Sleepy's Elite BOX24 protocol UUIDs (OKIN 64-bit service)
 SLEEPYS_BOX24_SERVICE_UUID: Final = "62741523-52f9-8864-b1ab-3b3a8d65950b"
-SLEEPYS_BOX24_WRITE_CHAR_UUID: Final = "62741625-52f9-8864-b1ab-3b3a8d65950b"
+SLEEPYS_BOX24_WRITE_CHAR_UUID: Final = "62741525-52f9-8864-b1ab-3b3a8d65950b"
 
 # Jensen specific UUIDs (JMC400 / LinON Entry)
 # Protocol reverse-engineered from com.hilding.jbg_ble APK
@@ -3836,6 +3857,7 @@ BED_MOTOR_PULSE_DEFAULTS: Final = {
     BED_TYPE_ZSERIES: (10, 100),
     BED_TYPE_SIMMONS_BLUE: (5, 200),  # Finite HA press at the app's hold cadence.
     BED_TYPE_SIMMONS_PLUS: (10, 100),  # The app refreshes a held key every 100 ms.
+    BED_TYPE_LACLOUD_PHARAOH: (10, 120),  # The app refreshes a held key every 120 ms.
     BED_TYPE_SIMMONS: (4, 300),  # APK 300 ms hold refresh; ~1.2 s HA movement
     BED_TYPE_RESTONIC: (10, 200),
     BED_TYPE_SOFTIDE: (3, 300),  # Finite HA tap policy, independent source cadence.
@@ -3888,6 +3910,7 @@ BED_MOTOR_PULSE_DEFAULTS: Final = {
     BED_TYPE_N32_MOTION_BED: (5, 200),  # Finite caller pulse; app refresh is 200 ms.
     BED_TYPE_SHUDA: (5, 200),
     BED_TYPE_SECRET_MOTIONBED: (2, 300),
+    BED_TYPE_MOBE_MOTIONBED: (2, 300),
     BED_TYPE_ZINUS: (1, 150),
     BED_TYPE_SEALY_SMART_LIFE: (2, 400),
     BED_TYPE_VISPRING: (2, 90),
@@ -3916,6 +3939,7 @@ BED_MOTOR_PULSE_DEFAULTS: Final = {
     # every motor); the count bounds an HA hold.
     **dict.fromkeys(RICHMAT_MH_APPS, (10, 100)),
     **dict.fromkeys((BED_TYPE_RMBED, BED_TYPE_RM_SMART_BED), (12, 80)),  # 80 ms KEEP refresh
+    BED_TYPE_FAFACASA: (8, 120),  # 120 ms hold refresh
     # Malouf New OKIN (Nordic): 100ms delay → 10 repeats = 1.0s total
     # Source: com.malouf.bedbase / com.lucid.bedbase ANALYSIS.md
     BED_TYPE_MALOUF_NEW_OKIN: (10, 100),
@@ -3979,6 +4003,7 @@ BED_MOTOR_PULSE_DEFAULTS: Final = {
     BED_TYPE_SMART_BED_LEA: (1, 200),
     BED_TYPE_DREAM_MOTION: (1, 100),
     BED_TYPE_DREAM_RELAX: (1, 100),
+    BED_TYPE_DREAM_COMFORT: (1, 100),
     BED_TYPE_DUROFLEX_WAVE: (1, 100),
     BED_TYPE_PROGRESSIVE_SLEEP: (4, 200),
     BED_TYPE_DREAMOTION_SMART: (4, 300),  # Bounded HA press; app refreshes every 300 ms.
@@ -4015,6 +4040,7 @@ BED_MOTOR_PULSE_DEFAULTS: Final = {
     # SUTA: 150ms delay → 7 repeats = 1.05s total
     # Source: com.shuta.smart_home ANALYSIS.md
     BED_TYPE_SUTA: (7, 150),
+    BED_TYPE_SUTA_INTRETECH: (1, 300),
     BED_TYPE_SUTA_KING_KOIL: (1, 150),
     # HA button.press defaults: ten finite writes, starting immediately, with a
     # 100 ms delay between repeats. Held AHF controls use a separate cadence.
@@ -4040,6 +4066,9 @@ def get_motor_pulse_defaults(
         LINAK_VARIANT_PERFORMANCE, LINAK_VARIANT_CARPE_DIEM
     ):
         return (4, 300)
+
+    if bed_type == BED_TYPE_SIMMONS_PLUS and protocol_variant == SIMMONS_PLUS_VARIANT_HK:
+        return (5, 200)  # The app refreshes a held key every 200 ms.
 
     if bed_type == BED_TYPE_OCTO and (
         protocol_variant == OCTO_VARIANT_STAR2

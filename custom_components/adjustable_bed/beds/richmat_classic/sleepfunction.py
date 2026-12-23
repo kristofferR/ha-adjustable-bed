@@ -675,7 +675,8 @@ class SleepFunctionController(ResourceBedController):
 
                     if self._usable(button):
                         spec = catalog_button(
-                            key, name if button.tag in ("51", "52") else label, press
+                            key, name if button.tag in ("51", "52") else label, press,
+                            key_code=button.code(),
                         )
                         if spec is not None and suffix:
                             spec = replace(
@@ -740,6 +741,7 @@ class SleepFunctionController(ResourceBedController):
                             + suffix,
                             save,
                             requires_confirmation=True,
+                            key_code=button.code(long=True),
                         )
                         if (
                             save_spec is not None
@@ -948,12 +950,14 @@ class SleepFunctionController(ResourceBedController):
         raise invalid("sleepfunction_control")
 
     def _alarm_code(self, request: AlarmRequest) -> int:
+        if not request.enabled:
+            return 0
         code = self._alarm_actions().get(request.wake_action)
-        if request.enabled and code is None and request.sound != "alarm":
+        if code is None and request.sound != "alarm":
             raise invalid("sleepfunction_control")
-        if request.enabled and request.sound == "alarm":
+        if request.sound == "alarm":
             code = 0x80
-        elif request.enabled and request.massage:
+        elif request.massage:
             zone_code = self._alarm_massage().get(request.massage_zone or "both")
             if zone_code is None:
                 raise invalid("sleepfunction_control")

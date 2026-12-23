@@ -34,6 +34,8 @@ from ..entity_specs import (
     ControllerStateSensorSpec,
     MotorControlSpec,
 )
+from ..richmat.key_names import KeyNames, key_names
+from ..richmat.labels import key_code as richmat_key_code
 from . import receive as rx
 
 if TYPE_CHECKING:
@@ -150,6 +152,10 @@ class Enso2Controller(BedController):
         self._mode = 0
         self._hold_selection = False
         self._selected_motor = 53
+
+    @property
+    def key_names(self) -> KeyNames | None:
+        return key_names(self.layout.name, drawn=True)
 
     @property
     def control_characteristic_uuid(self) -> str:
@@ -702,9 +708,11 @@ class Enso2Controller(BedController):
                             hold=ControllerHoldSpec(key) if held else None,
                             requires_confirmation=control.is_save or control.label == "Reset",
                             enforce_confirmation=control.label == "Reset",
+                            locks=control.label == "Child lock",
                             enabled=control.label != "Reset",
                             invalidates_position=held or moves,
                             scheduler_resource="*",
+                            key_code=richmat_key_code(control.framed, control.raw),
                         )
                     )
             if control.alternate is not None and self.controller_button_available(
@@ -716,7 +724,9 @@ class Enso2Controller(BedController):
                         control.alternate_label,
                         partial(_press, key=key, alternate=True),
                         requires_confirmation=control.alternate_label.startswith("Save "),
+                        locks=control.alternate_label == "Child lock",
                         scheduler_resource="*",
+                        key_code=control.alternate,
                     )
                 )
         return unique_buttons(specs)

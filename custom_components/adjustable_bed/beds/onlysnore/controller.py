@@ -608,7 +608,6 @@ class OnlySnoreController(ProfileExecution[app.OnlySnoreProfile], BedController)
         soft: bool,
         *,
         now: datetime | None = None,
-        weekday_now: datetime | None = None,
     ) -> bytes:
         name = self._coordinator.name
         if slot not in range(1, self._alarm_count + 1):
@@ -637,7 +636,7 @@ class OnlySnoreController(ProfileExecution[app.OnlySnoreProfile], BedController)
         model = codec.AlarmModel(week, hour, minute, type_index, slot - 1, int(enabled), int(soft))
         now = now or dt_util.now()
         if self._alarm_count == 3:
-            return codec.set_triple(model, now, weekday_now or dt_util.now())[0]
+            return codec.set_triple(model, now)[0]
         return codec.open_single(model, now)[0] if enabled else codec.CLOSE_SINGLE
 
     async def set_alarm(
@@ -765,7 +764,8 @@ class OnlySnoreController(ProfileExecution[app.OnlySnoreProfile], BedController)
             i = parsed.index
             self.forward_controller_state_updates(
                 keys.ALARM_TIME[i](f"{parsed.hour:02}:{parsed.minute:02}"),
-                keys.ALARM_WEEK[i](parsed.week),
+                # Without the repeat bit it names the one day it rings on.
+                keys.ALARM_WEEK[i](parsed.week & 0x7F if parsed.week >= 0x80 else 0),
                 keys.ALARM_ACTION[i](parsed.action_code),
                 keys.ALARM_OPEN[i](parsed.opened == 1),
             )

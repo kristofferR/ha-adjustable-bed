@@ -257,7 +257,7 @@ request. The codec builds all of them for the standalone StarCode controllers:
 | Setting | `5A E0 04 [parameter] [value] [value 2] [value 3] A5` | `5A E0 04 06 03 03 00 A5` |
 | Position target | `5A F0 03 [axis] [target] 00 A5` | `5A F0 03 02 32 00 A5` |
 | Request | `5A [code] 00 A5` | `5A B0 00 A5` |
-| Clock | `5A 14 07 [seven field bytes] A5` | `5A 14 07 1A 07 10 0D 2D 1E 04 A5` |
+| Clock | `5A 14 07 [seven field bytes] A5` | `5A 14 07 4A 07 10 04 0D 2D 1E A5` |
 <!-- /generated -->
 
 - [SleepSpa S9000AI (SLEEPSTAR)](sleepstar.md) sends every StarCode frame inside
@@ -487,16 +487,18 @@ move:
 
 A preset that is already driving **ignores STOP** (three STOP x3 bursts during a
 Flat had no effect). Any motor key interrupts it, the same as pressing a button
-on the handset, so `stop_all` sends one motor-key packet (Head up) before STOP
-while a preset may still be in flight. Motor holds stop with STOP alone.
+on the handset, so Stop, also a single cover's, sends one motor-key packet (Head
+up) before STOP while a preset may still be in flight. Motor holds stop with STOP alone.
 
 The interrupt window:
 
 - Lasts 45 seconds after the last successfully transmitted preset packet, based
   on the reporter's approximately 30-second full travel.
-- A successful motor-key write clears this window, even if later repeats are
-  cancelled or fail. Cancellation during wake-up does not count as a
+- A successful motor-key write of a movement clears this window, even if later
+  repeats are cancelled or fail. Cancellation during wake-up does not count as a
   transmitted movement command.
+- Stop's own Head up does not clear it. The bed confirms no key, so a second Stop
+  taps again in case the first tap was lost.
 - The physical coordinator retains this window across BLE disconnects and
   controller recreation, including the default disconnect-after-command path.
   It is runtime state only, not persisted across integration reloads or Home
@@ -745,6 +747,7 @@ trailing STOP. Physical stopping behavior remains unverified.
 
 Native preset taps, MAX, explicit STOP and discrete light on/off use the direct
 voice forwarding route: first write after 250 ms, three writes 250 ms apart.
+Home Assistant sends the first STOP at once.
 Light toggle uses one write after 250 ms. Speech recognition is not required.
 The STOP action is distinct from releasing a held screen control.
 

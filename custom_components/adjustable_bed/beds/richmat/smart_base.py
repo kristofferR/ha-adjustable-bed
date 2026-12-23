@@ -20,7 +20,7 @@ from ...bluetooth_freshness import (
     advertisement_time_marker,
     has_fresh_complete_local_name_matching,
 )
-from ...card import CARD_LIGHT_TOGGLE, CARD_LIGHTING, CARD_PRESET_SAVE
+from ...card import CARD_CLIMATE, CARD_LIGHT_TOGGLE, CARD_LIGHTING, CARD_PRESET_SAVE
 from ...codec import richmat as codec
 from ...codec.smart_base_reports import ReportBuffer
 from ...command_scheduler import Delivery, current_command_context, delivered, note_frame_skipped
@@ -37,7 +37,7 @@ from ...state_keys import (
 )
 from ..base import LIGHT_REPORT_WAIT_SECONDS, BedController, require_controller
 from ..cancellation import cancellable
-from ..catalog_buttons import MUSIC_KEYS, catalog_button, unique_buttons
+from ..catalog_buttons import MUSIC_KEYS, catalog_button, child_lock_button, unique_buttons
 from ..entity_specs import (
     ControllerButtonSpec,
     ControllerHoldSpec,
@@ -48,6 +48,7 @@ from ..entity_specs import (
 from ..richmat_classic.protocol import aroma as aroma_frame
 from .atlas_lift import AtlasLiftController
 from .fixed import _Link
+from .key_names import KeyNames, key_names
 
 if TYPE_CHECKING:
     from bleak import BleakClient
@@ -225,6 +226,10 @@ class SmartBaseController(AtlasLiftController):
         self._seconds: int | None = None
         self._fan_hours: int | None = None
         self._led_revision = 0
+
+    @property
+    def key_names(self) -> KeyNames | None:
+        return key_names(self.product, drawn=True)
 
     @property
     def persisted_app_state_key(self) -> str:
@@ -555,6 +560,10 @@ class SmartBaseController(AtlasLiftController):
     def supports_child_lock(self) -> bool:
         return self._has("child_lock")
 
+    @property
+    def replaced_standard_button_keys(self) -> frozenset[str]:
+        return super().replaced_standard_button_keys | {"child_lock_toggle"}
+
     async def child_lock_toggle(self) -> None:
         if not self.supports_child_lock:
             raise NotImplementedError("Child lock is unavailable on this panel")
@@ -612,7 +621,7 @@ class SmartBaseController(AtlasLiftController):
         if self._has_easy_rest_timer:
             return (ControllerSelectSpec(
                 "richmat_easy_rest_timer", "richmat_easy_rest_timer", EASY_REST_TIMER,
-                p.EASY_REST_TIMER_OPTIONS, self._set_easy_rest_timer,
+                p.EASY_REST_TIMER_OPTIONS, self._set_easy_rest_timer, card=CARD_CLIMATE,
             ),)
         if styles := self._press_styles:
             return (ControllerSelectSpec(
@@ -746,8 +755,12 @@ class SmartBaseController(AtlasLiftController):
                     enforce_confirmation=action == "reset",
                     hold=ControllerHoldSpec(key) if binding.held else None,
                     invalidates_position=binding.held,
+                    # The save of a shared preset goes by that preset's name.
+                    key_code=None if action.removeprefix("save_") in _PRESETS else binding.framed,
                 ):
                     specs.append(spec)
+        if self.supports_child_lock:
+            specs.append(child_lock_button())
         if self._alarm_admitted:
             specs.append(
                 ControllerButtonSpec(
@@ -1085,7 +1098,7 @@ class SmartBaseController(AtlasLiftController):
             specs.append(ControllerNumberSpec(
                 "smart_base_fan_timer", "smart_base_fan_timer", FAN_TIMER, 0, 5, 1,
                 lambda c, value: require_controller(c, SmartBaseController)._set_fan_hours(value),
-                "h", assumed_state=True,
+                "h", assumed_state=True, card=CARD_CLIMATE,
             ))
         return tuple(specs)
 

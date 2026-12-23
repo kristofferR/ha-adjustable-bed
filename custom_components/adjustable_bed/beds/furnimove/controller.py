@@ -25,6 +25,7 @@ from ...execution import ExecutionCapabilities
 from ...state_keys import UNDER_BED_LIGHTS_ON, massage_intensity
 from ..base import BedController, require_controller
 from ..builder import BuildContext
+from ..cancellation import attempt_all
 from ..entity_specs import (
     POSITION_AXIS_COMMANDS,
     ControllerActionSpec,
@@ -601,19 +602,27 @@ class FurniMoveController(BedController):
         fresh = asyncio.Event()
         started = asyncio.get_running_loop().time()
         row = self.profile.first("DisobeyStandbyTime")
-        if row is not None:
-            await self._write_release_frame(self._frame(row, dot=dot), fresh)
-        # End refresh even with no release row. Delay work stays inside HA's lock.
-        if consumer in ("main", "favorites", "function"):
-            elapsed = int((asyncio.get_running_loop().time() - started) * 1000)
-            await self._pause(max(0, 100 - elapsed), fresh)
-        if consumer == "main" and (not self._dot or query):
-            elapsed = max(100, int((asyncio.get_running_loop().time() - started) * 1000))
-            await self._pause(max(0, 200 - elapsed), fresh)
-            if self._dot:
-                await self._write_release_frame(codec.STATUS_QUERY, fresh)
-            elif row is not None:
-                await self._write_release_frame(self._frame(row), fresh)
+
+        async def first() -> None:
+            if row is not None:
+                await self._settle_release(
+                    self._write_release_frame(self._frame(row, dot=dot), fresh)
+                )
+
+        async def second() -> None:
+            # End refresh even with no release row. Delay work stays inside HA's lock.
+            if consumer in ("main", "favorites", "function"):
+                elapsed = int((asyncio.get_running_loop().time() - started) * 1000)
+                await self._pause(max(0, 100 - elapsed), fresh)
+            if consumer == "main" and (not self._dot or query):
+                elapsed = max(100, int((asyncio.get_running_loop().time() - started) * 1000))
+                await self._pause(max(0, 200 - elapsed), fresh)
+                if self._dot:
+                    await self._write_release_frame(codec.STATUS_QUERY, fresh)
+                elif row is not None:
+                    await self._write_release_frame(self._frame(row), fresh)
+
+        await attempt_all((first, second))
 
     def _begin_cleanup(
         self, kind: str, *, dot: bool = True, query: bool = False, link: _MotionLink | None = None
@@ -630,14 +639,18 @@ class FurniMoveController(BedController):
             self._cleanup_done = True
             return
         if self._cleanup_kind == "massage":
-            await self.write_command(
-                self._frame(self.profile.first("DisobeyStandbyTime"), dot=False),
-                cancel_event=asyncio.Event(),
+            await self._settle_release(
+                self.write_command(
+                    self._frame(self.profile.first("DisobeyStandbyTime"), dot=False),
+                    cancel_event=asyncio.Event(),
+                )
             )
         elif self._cleanup_kind == "massage_stop":
             row = self.profile.first("MassagerStop")
             if row is not None:
-                await self.write_command(self._frame(row, dot=False), cancel_event=asyncio.Event())
+                await self._settle_release(
+                    self.write_command(self._frame(row, dot=False), cancel_event=asyncio.Event())
+                )
         elif self._cleanup_kind not in (None, "once"):
             await self._release(
                 self._cleanup_kind, dot=self._cleanup_dot, query=self._cleanup_query

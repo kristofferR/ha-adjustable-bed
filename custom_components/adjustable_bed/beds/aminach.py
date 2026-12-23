@@ -21,7 +21,12 @@ from ..bluetooth_transport import (
 )
 from ..card import CARD_HIDDEN
 from ..codec import aminach as codec
-from ..command_scheduler import CommandContext, current_command_context, note_frame_skipped
+from ..command_scheduler import (
+    CommandContext,
+    current_command_context,
+    note_frame_skipped,
+    note_release_failed,
+)
 from ..errors import BedNotConnectedError, invalid
 from ..profiles import aminach as app
 from .base import CONTROLLER_GESTURE_RELEASE, BedController, ProfileExecution, require_controller
@@ -448,9 +453,10 @@ class AminachController(ProfileExecution[app.AminachProfile], BedController):
                     ):
                         try:
                             await self._frame(link, self.profile.frame("release"), asyncio.Event())
-                        except Exception:
+                        except Exception as err:
                             if primary_error is None:
                                 raise
+                            note_release_failed(err)
                             _LOGGER.debug(
                                 "Memo release failed after an earlier operation failure",
                                 exc_info=True,

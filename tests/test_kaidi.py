@@ -333,6 +333,61 @@ async def test_session_uses_advertised_vaddr_without_ping(mock_bleak_client: Mag
     assert mock_bleak_client.write_gatt_char.await_count == 1
 
 
+async def test_stop_during_the_handshake_does_not_wait_for_a_reply_to_nothing(
+    hass, mock_coordinator_connected, mock_bleak_client: MagicMock
+) -> None:
+    """Stop used to queue behind a release that waited 5 s for a join it never sent."""
+    from pytest_homeassistant.common import MockConfigEntry
+
+    from custom_components.adjustable_bed.coordinator import AdjustableBedCoordinator
+
+    entry = MockConfigEntry(
+        domain="adjustable_bed",
+        data={
+            "address": "AA:BB:CC:DD:EE:FF",
+            "name": "Kaidi",
+            "bed_type": "kaidi",
+            "protocol_variant": KAIDI_VARIANT_SEAT_1,
+            "kaidi_room_id": 0x12345678,
+            "connection_mode": "always",
+            "disable_angle_sensing": True,
+        },
+    )
+    entry.add_to_hass(hass)
+    coordinator = AdjustableBedCoordinator(hass, entry)
+    notify: list[Callable[..., None]] = []
+    joining = asyncio.Event()
+    mock_bleak_client.start_notify = AsyncMock(side_effect=lambda _uuid, cb: notify.append(cb))
+    assert await coordinator.async_connect()
+    controller = coordinator.controller
+    assert isinstance(controller, KaidiController)
+    controller._target_vaddr = 0x01020304
+    written: list[bytes] = []
+
+    async def write(_char, data, response=True) -> None:
+        written.append(bytes(data))
+        if data == codec.join(0x12345678):
+            if not joining.is_set():
+                joining.set()  # Stop is pressed before the first join is answered.
+                await asyncio.sleep(1)
+            notify[-1](MagicMock(), bytearray([0x02, 0x16, 0x00]))
+
+    mock_bleak_client.write_gatt_char = AsyncMock(side_effect=write)
+    with virtual_clock() as clock:
+        move = asyncio.create_task(
+            coordinator.async_execute_controller_command(lambda ctrl: ctrl.move_head_up())
+        )
+        await joining.wait()
+        pressed = clock.now
+        await coordinator.async_stop_command()
+        assert clock.now - pressed < 2
+        await move
+    profile = controller._command_profile
+    assert written[:2] == [codec.join(0x12345678)] * 2
+    assert [frame[11] for frame in written[2:]] == [profile.head_stop, profile.foot_stop]
+    await coordinator.async_shutdown()
+
+
 @pytest.mark.asyncio
 async def test_session_pings_when_advertisement_lacks_vaddr(mock_bleak_client: MagicMock) -> None:
     """Single-bed advertisements should fall back to ping discovery."""
@@ -471,7 +526,7 @@ async def test_move_legs_down_uses_variant_specific_command_profile(
     [
         (KAIDI_VARIANT_SEAT_1, 129, (0x03, 0x06)),
         (KAIDI_VARIANT_SEAT_2, 130, (0x0C, 0x0F)),
-        (KAIDI_VARIANT_SEAT_3, 129, (0x15, 0x18, 0x1B)),
+        (KAIDI_VARIANT_SEAT_3, 129, (0x15, 0x18, 0x8B)),
         (KAIDI_VARIANT_SEAT_1, 131, (0x03, 0x06, 0x7C)),
         (KAIDI_VARIANT_SEAT_2, 134, (0x0C, 0x0F, 0x7F, 0x88)),
         (KAIDI_VARIANT_SEAT_1, 136, (0x03, 0x06, 0x7C, 0x85)),
@@ -645,7 +700,7 @@ async def test_discrete_light_control_follows_product_family_capability(
 
 
 @pytest.mark.asyncio
-async def test_seat_3_lumbar_commands_use_verified_waist_opcodes(
+async def test_seat_3_lumbar_moves_only_the_waist(
     mock_bleak_client: MagicMock,
 ) -> None:
     """Seat_3 should expose waist control through the lumbar surface."""
@@ -657,8 +712,8 @@ async def test_seat_3_lumbar_commands_use_verified_waist_opcodes(
 
     calls = mock_bleak_client.write_gatt_char.await_args_list
     assert len(calls) == 2
-    assert calls[0].args[1] == controller._build_control_packet(0x19)
-    assert calls[1].args[1] == controller._build_control_packet(0x1B)
+    assert calls[0].args[1] == controller._build_control_packet(0x89)
+    assert calls[1].args[1] == controller._build_control_packet(0x8B)
 
 
 @pytest.mark.asyncio
@@ -983,12 +1038,10 @@ def test_primary_seat_profiles_have_verified_extended_commands() -> None:
         assert profile.preset_leisure is not None, f"{variant_key} missing preset_leisure"
 
 
-def test_seat_3_profile_includes_verified_waist_commands() -> None:
-    """Seat_3 should carry the waist opcodes confirmed in PLDataTrans.java."""
+def test_seat_3_profile_has_the_apps_waist_commands() -> None:
+    """25 to 27 are the apps' SEAT_1_2_ALL keys; the waist is 137 to 139."""
     profile = SEAT_PROFILES[KAIDI_VARIANT_SEAT_3]
-    assert profile.waist_up == 0x19
-    assert profile.waist_down == 0x1A
-    assert profile.waist_stop == 0x1B
+    assert (profile.waist_up, profile.waist_down, profile.waist_stop) == (137, 138, 139)
 
 
 def test_seat_1_2_profile_uses_seat_1_values() -> None:

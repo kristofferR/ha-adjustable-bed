@@ -108,7 +108,7 @@ def test_numbered_receiver_needs_both_releases_on_the_same_link() -> None:
 def test_keypad_acceptance_is_app_specific() -> None:
     for sid, good, wrong in (
         ("ai_bed:limos", "dd86655c88f60bb73498", "dd86655c88f60bb7347a"),
-        ("mpe_v2:limos", "dd86655c88f60bb7347a", "dd86655c88f60bb73498"),
+        ("mpe_v2:limos", "dd86655c88f60bb73498", "dd86655c88f60bb7347a"),
         ("ai_bed:qrrm", "6e010031a0", "6e01002e9d"),
         ("mpe_v2:qrrm", "6e01002e9d", "6e01002e9c"),
     ):
@@ -404,10 +404,7 @@ def test_hj_and_qrrm_screen_keys(traces: dict[str, Trace], sid: str) -> None:
 def test_limos_trailer_and_deep_program_stream(traces: dict[str, Trace], sid: str) -> None:
     t = traces[sid]
     assert not t.run.device
-    ai = sid == "ai_bed:limos"
-    up = "dd86655c88f60bb73498" if ai else "dd86655c88f60bb7347a"
-    deep = "dd49f740ef79427f971d" if ai else "dd49f740ef79427f975c"
-    program = "dd568df00f9cf1430897" if ai else "dd568df00f9cf143085a"
+    up, deep, program = "dd86655c88f60bb73498", "dd49f740ef79427f971d", "dd568df00f9cf1430897"
     assert t.writes["button:ai_bed_head_up"] == [(0, up)]
     assert t.writes["hold_head_up"] == [(ms, up) for ms in range(100, 1001, 100)]
     _renewed(t, "head_up", 100, up, releases=False)

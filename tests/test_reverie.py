@@ -2,19 +2,27 @@
 
 from __future__ import annotations
 
+import asyncio
 from collections.abc import Coroutine
+from contextlib import nullcontext
 from typing import Any
 from unittest.mock import MagicMock, patch
 
 import pytest
+from bleak.exc import BleakError
 from homeassistant.const import CONF_ADDRESS, CONF_NAME
 from homeassistant.core import HomeAssistant
+from homeassistant.exceptions import HomeAssistantError
 from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.adjustable_bed.beds.reverie.comfort import ReverieComfortRequest
 from custom_components.adjustable_bed.beds.reverie.controller import (
     ReverieCommands,
+    ReverieController,
 )
+from custom_components.adjustable_bed.beds.reverie.nightstand import ReverieNightstandController
+from custom_components.adjustable_bed.beds.reverie.wave import WAVE_PATTERN
+from custom_components.adjustable_bed.command_scheduler import CommandKind, HoldLease
 from custom_components.adjustable_bed.const import (
     BED_TYPE_REVERIE,
     CONF_BED_TYPE,
@@ -227,6 +235,79 @@ class TestReverieMovement:
             bytes.fromhex("55ffaa"),
         ]
 
+    @pytest.mark.parametrize("release_fails", [False, True])
+    @pytest.mark.parametrize(
+        ("controller_type", "model", "expected"),
+        [
+            (ReverieController, "9T", ["550154", "55ffaa", "550550"]),
+            (ReverieNightstandController, "R510L", ["01", "00", "03"]),
+        ],
+    )
+    async def test_replacing_a_hold_finishes_its_release_then_runs_the_new_command(
+        self,
+        hass: HomeAssistant,
+        mock_reverie_config_entry,
+        mock_coordinator_connected,
+        mock_bleak_client: MagicMock,
+        controller_type,
+        model,
+        expected,
+        release_fails,
+    ):
+        coordinator = AdjustableBedCoordinator(hass, mock_reverie_config_entry)
+        await coordinator.async_connect()
+        coordinator._controller = controller_type(coordinator, model=model)
+        pressed = asyncio.Event()
+        finished: list[str] = []
+
+        async def write(_characteristic, payload, **_kwargs):
+            await asyncio.sleep(0.01)
+            finished.append(bytes(payload).hex())
+            pressed.set()
+            if release_fails and len(finished) == 2:
+                raise BleakError("Release failed")
+
+        mock_bleak_client.write_gatt_char.side_effect = write
+        hold = asyncio.create_task(
+            coordinator.async_execute_controller_command(
+                lambda controller: controller.hold_control("back_up", 10_000)
+            )
+        )
+        try:
+            async with asyncio.timeout(2):
+                await pressed.wait()
+                await coordinator.async_execute_controller_command(
+                    lambda controller: controller.preset_flat()
+                )
+                with pytest.raises(HomeAssistantError) if release_fails else nullcontext():
+                    await hold
+            assert finished == expected
+        finally:
+            hold.cancel()
+            await asyncio.gather(hold, return_exceptions=True)
+            await coordinator.async_shutdown()
+
+    async def test_an_expired_hold_reports_a_failed_release(
+        self,
+        hass: HomeAssistant,
+        mock_reverie_config_entry,
+        mock_coordinator_connected,
+        mock_bleak_client: MagicMock,
+    ):
+        coordinator = AdjustableBedCoordinator(hass, mock_reverie_config_entry)
+        await coordinator.async_connect()
+        mock_bleak_client.write_gatt_char.side_effect = [None, BleakError("Release failed")]
+
+        with pytest.raises(HomeAssistantError):
+            await coordinator.async_execute_controller_command(
+                lambda controller: controller.hold_control("back_up", 10_000),
+                kind=CommandKind.HOLD,
+                lease=HoldLease(owner="card", generation=1, action="up", duration_s=0.05),
+            )
+
+        assert mock_bleak_client.write_gatt_char.call_count == 2
+        await coordinator.async_shutdown()
+
 
 class TestReveriePresets:
     """Test Reverie preset commands."""
@@ -428,17 +509,18 @@ class TestReverieMassage:
         mock_coordinator_connected,
         mock_bleak_client: MagicMock,
     ):
-        """Test massage wave mode step."""
+        """The step stays within the app's four wave patterns."""
         coordinator = AdjustableBedCoordinator(hass, mock_reverie_config_entry)
         await coordinator.async_connect()
+        mock_bleak_client.write_gatt_char.reset_mock()
 
-        await coordinator.controller.massage_mode_step()
+        for _press in range(5):
+            await coordinator.controller.massage_mode_step()
 
-        # Wave level should increment from 0 to 1
-        expected = coordinator.controller._build_command(ReverieCommands.massage_wave(1))
-        mock_bleak_client.write_gatt_char.assert_called_with(
-            REVERIE_CHAR_UUID, expected, response=True
-        )
+        assert [call.args[1].hex() for call in mock_bleak_client.write_gatt_char.call_args_list] == [
+            "554114", "554217", "554316", "554411", "554114",
+        ]
+        assert coordinator.controller_state[WAVE_PATTERN] == "1"
 
     def test_wave_builder_matches_only_the_accepted_zero_to_one_vector(self):
         assert ReverieCommands.massage_wave(1) == "41"

@@ -1912,20 +1912,20 @@
 "lease:stop": {"at_ms":24221,"before_release":10,"call":{"action":"down","ceiling_ms":30000,"duration_ms":1200,"end_after_ms":1375,"expect":"write","lease":"stop","mode":"stream","move":{"action":"close","entity":"cover","key":"back"},"renew_after_ms":800},"ended_ms":1375,"status":"ok","step":53,"writes":[[0,"d44bc439",true,"6e01002594",10,150],[1425,"d44bc439",true,"6e01006edd",1,0]]}
 }},
 "mlily_classic:AORM:n1": {
-"info": {"bed_type":"mlily_classic","controller":"MlilyClassicController","module":"mlily_classic.controller","plan_end_ms":27353,"pulse":[10,100],"receiver":"model","second":{"commands":{},"instant":1},"setup":{"cache_feedback":true,"entry_data":{},"factory_kwargs":{"device_name":"AORM001"},"gatt":{"properties":{"6e400002-b5a3-f393-e0a9-e50e24dcca9e":["write","write-without-response"],"6e400003-b5a3-f393-e0a9-e50e24dcca9e":["notify"]},"services":[["6e400001-b5a3-f393-e0a9-e50e24dcca9e",["6e400002-b5a3-f393-e0a9-e50e24dcca9e","6e400003-b5a3-f393-e0a9-e50e24dcca9e"]]]},"layout_id":"mlily_remote:n1","pair_primary":null,"properties":null,"protocol_variant":"AORM","stop_during_timed_move":false},"time_controls":[],
+"info": {"bed_type":"mlily_classic","controller":"MlilyClassicController","module":"mlily_classic.controller","plan_end_ms":27360,"pulse":[10,100],"receiver":"model","second":{"commands":{},"instant":1},"setup":{"cache_feedback":true,"entry_data":{},"factory_kwargs":{"device_name":"AORM001"},"gatt":{"properties":{"6e400002-b5a3-f393-e0a9-e50e24dcca9e":["write","write-without-response"],"6e400003-b5a3-f393-e0a9-e50e24dcca9e":["notify"]},"services":[["6e400001-b5a3-f393-e0a9-e50e24dcca9e",["6e400002-b5a3-f393-e0a9-e50e24dcca9e","6e400003-b5a3-f393-e0a9-e50e24dcca9e"]]]},"layout_id":"mlily_remote:n1","pair_primary":null,"properties":null,"protocol_variant":"AORM","stop_during_timed_move":false},"time_controls":[],
 "device": [
 [17702,145,"notify","6e400003-b5a3-f393-e0a9-e50e24dcca9e","6e0e00037f",0],
 [18209,146,"notify","6e400003-b5a3-f393-e0a9-e50e24dcca9e","6e1a000189",0],
-[19179,160,"notify","6e400003-b5a3-f393-e0a9-e50e24dcca9e","6e0e00037f",0],
-[19686,161,"notify","6e400003-b5a3-f393-e0a9-e50e24dcca9e","6e1a000189",0]
+[19186,161,"notify","6e400003-b5a3-f393-e0a9-e50e24dcca9e","6e0e00037f",0],
+[19693,162,"notify","6e400003-b5a3-f393-e0a9-e50e24dcca9e","6e1a000189",0]
 ],
 "published": [
 [17702,1,"diagnostic","settings_replies",["led_on"]],
 [18209,2,"diagnostic","settings_replies",["aroma_capable","led_on"]],
-[19179,3,"diagnostic","settings_replies",["aroma_capable","led_on"]],
-[19686,4,"diagnostic","settings_replies",["aroma_capable","led_on"]],
-[19693,4,"state","mlily_classic_led_timeout",0],
-[19700,4,"state","mlily_classic_led_timeout",300]
+[19186,3,"diagnostic","settings_replies",["aroma_capable","led_on"]],
+[19693,4,"diagnostic","settings_replies",["aroma_capable","led_on"]],
+[19700,4,"state","mlily_classic_led_timeout",0],
+[19707,4,"state","mlily_classic_led_timeout",300]
 ]},
 "commands": {
 "connect": {"at_ms":0,"call":{"observe_after_notify":["settings_replies"],"start":["async_discover_capabilities","start_notify"]},"status":"ok","step":0,"writes":[[0,"6e400003","notify","",1,0]]},
@@ -1976,28 +1976,29 @@
 "stop:legs_close": {"at_ms":18687,"call":{"expect":"write","move":{"action":"close","entity":"cover","key":"legs"},"scheduled":true,"stop_after_ms":100},"status":"ok","step":45,"writes":[[0,"6e400002",true,"27",1,0],[150,"6e400002",true,"6e",1,0]]},
 "button:mlily_classic_save_zero_g": {"at_ms":18844,"call":{"action":"press","entity":"button","expect":"supported","key":"mlily_classic_save_zero_g"},"status":"ok","step":46,"writes":[[0,"6e400002",true,"66",1,0],[157,"6e400002",true,"6e",1,0]]},
 "button:mlily_classic_save_lounge": {"at_ms":19008,"call":{"action":"press","entity":"button","expect":"supported","key":"mlily_classic_save_lounge"},"status":"ok","step":47,"writes":[[0,"6e400002",true,"65",1,0],[157,"6e400002",true,"6e",1,0]]},
-"button:mlily_classic_refresh_settings": {"at_ms":19172,"call":{"action":"press","entity":"button","expect":"supported","key":"mlily_classic_refresh_settings"},"status":"ok","step":48,"writes":[[0,"6e400002",true,"6e0a000179",1,0],[507,"6e400002",true,"6e1a000088",1,0]]},
-"number:mlily_classic_led_timeout=0": {"at_ms":19686,"call":{"entity":"number","expect":"supported","key":"mlily_classic_led_timeout","value":0},"status":"ok","step":49,"writes":[[0,"6e400002",true,"6e0b000079",1,0]]},
-"number:mlily_classic_led_timeout=300": {"at_ms":19693,"call":{"entity":"number","expect":"supported","key":"mlily_classic_led_timeout","value":300},"status":"ok","step":50,"writes":[[0,"6e400002",true,"6e0b012ca6",1,0]]},
-"preset_lounge": {"at_ms":19700,"call":{"args":[],"kwargs":{},"method":"preset_lounge"},"status":"ok","step":51,"writes":[[0,"6e400002",true,"59",1,0],[157,"6e400002",true,"6e",1,0]]},
-"lease:expire": {"at_ms":19864,"before_release":14,"call":{"action":"down","ceiling_ms":30000,"duration_ms":1200,"end_after_ms":2000,"expect":"write","lease":"expire","mode":"stream","move":{"action":"close","entity":"cover","key":"back"},"renew_after_ms":800},"ended_ms":2000,"status":"ok","step":52,"writes":[[0,"6e400002",true,"25",14,150],[2050,"6e400002",true,"6e",1,0]]},
-"lease:stop": {"at_ms":23921,"before_release":10,"call":{"action":"down","ceiling_ms":30000,"duration_ms":1200,"end_after_ms":1375,"expect":"write","lease":"stop","mode":"stream","move":{"action":"close","entity":"cover","key":"back"},"renew_after_ms":800},"ended_ms":1375,"status":"ok","step":53,"writes":[[0,"6e400002",true,"25",10,150],[1425,"6e400002",true,"6e",1,0]]}
+"button:child_lock_toggle": {"at_ms":19172,"call":{"action":"press","entity":"button","expect":"supported","key":"child_lock_toggle"},"status":"ok","step":48,"writes":[[0,"6e400002",true,"84",1,0]]},
+"button:mlily_classic_refresh_settings": {"at_ms":19179,"call":{"action":"press","entity":"button","expect":"supported","key":"mlily_classic_refresh_settings"},"status":"ok","step":49,"writes":[[0,"6e400002",true,"6e0a000179",1,0],[507,"6e400002",true,"6e1a000088",1,0]]},
+"number:mlily_classic_led_timeout=0": {"at_ms":19693,"call":{"entity":"number","expect":"supported","key":"mlily_classic_led_timeout","value":0},"status":"ok","step":50,"writes":[[0,"6e400002",true,"6e0b000079",1,0]]},
+"number:mlily_classic_led_timeout=300": {"at_ms":19700,"call":{"entity":"number","expect":"supported","key":"mlily_classic_led_timeout","value":300},"status":"ok","step":51,"writes":[[0,"6e400002",true,"6e0b012ca6",1,0]]},
+"preset_lounge": {"at_ms":19707,"call":{"args":[],"kwargs":{},"method":"preset_lounge"},"status":"ok","step":52,"writes":[[0,"6e400002",true,"59",1,0],[157,"6e400002",true,"6e",1,0]]},
+"lease:expire": {"at_ms":19871,"before_release":14,"call":{"action":"down","ceiling_ms":30000,"duration_ms":1200,"end_after_ms":2000,"expect":"write","lease":"expire","mode":"stream","move":{"action":"close","entity":"cover","key":"back"},"renew_after_ms":800},"ended_ms":2000,"status":"ok","step":53,"writes":[[0,"6e400002",true,"25",14,150],[2050,"6e400002",true,"6e",1,0]]},
+"lease:stop": {"at_ms":23928,"before_release":10,"call":{"action":"down","ceiling_ms":30000,"duration_ms":1200,"end_after_ms":1375,"expect":"write","lease":"stop","mode":"stream","move":{"action":"close","entity":"cover","key":"back"},"renew_after_ms":800},"ended_ms":1375,"status":"ok","step":54,"writes":[[0,"6e400002",true,"25",10,150],[1425,"6e400002",true,"6e",1,0]]}
 }},
 "mlily_classic:AORM:w1": {
-"info": {"bed_type":"mlily_classic","controller":"MlilyClassicController","module":"mlily_classic.controller","plan_end_ms":27717,"pulse":[10,100],"receiver":"model","second":{"commands":{},"instant":1},"setup":{"cache_feedback":true,"entry_data":{},"factory_kwargs":{"device_name":"AORM001"},"gatt":{"properties":{"d44bc439-abfd-45a2-b575-925416129600":["write","write-without-response"],"d44bc439-abfd-45a2-b575-925416129601":["notify"]},"services":[["0000fee9-0000-1000-8000-00805f9b34fb",["d44bc439-abfd-45a2-b575-925416129600","d44bc439-abfd-45a2-b575-925416129601"]]]},"layout_id":"mlily_remote:w1","pair_primary":null,"properties":null,"protocol_variant":"AORM","stop_during_timed_move":false},"time_controls":[],
+"info": {"bed_type":"mlily_classic","controller":"MlilyClassicController","module":"mlily_classic.controller","plan_end_ms":27781,"pulse":[10,100],"receiver":"model","second":{"commands":{},"instant":1},"setup":{"cache_feedback":true,"entry_data":{},"factory_kwargs":{"device_name":"AORM001"},"gatt":{"properties":{"d44bc439-abfd-45a2-b575-925416129600":["write","write-without-response"],"d44bc439-abfd-45a2-b575-925416129601":["notify"]},"services":[["0000fee9-0000-1000-8000-00805f9b34fb",["d44bc439-abfd-45a2-b575-925416129600","d44bc439-abfd-45a2-b575-925416129601"]]]},"layout_id":"mlily_remote:w1","pair_primary":null,"properties":null,"protocol_variant":"AORM","stop_during_timed_move":false},"time_controls":[],
 "device": [
 [18009,146,"notify","d44bc439-abfd-45a2-b575-925416129601","6e0e00037f",0],
 [18516,147,"notify","d44bc439-abfd-45a2-b575-925416129601","6e1a000189",0],
-[19543,162,"notify","d44bc439-abfd-45a2-b575-925416129601","6e0e00037f",0],
-[20050,163,"notify","d44bc439-abfd-45a2-b575-925416129601","6e1a000189",0]
+[19607,164,"notify","d44bc439-abfd-45a2-b575-925416129601","6e0e00037f",0],
+[20114,165,"notify","d44bc439-abfd-45a2-b575-925416129601","6e1a000189",0]
 ],
 "published": [
 [18009,1,"diagnostic","settings_replies",["led_on"]],
 [18516,2,"diagnostic","settings_replies",["aroma_capable","led_on"]],
-[19543,3,"diagnostic","settings_replies",["aroma_capable","led_on"]],
-[20050,4,"diagnostic","settings_replies",["aroma_capable","led_on"]],
-[20057,4,"state","mlily_classic_led_timeout",0],
-[20064,4,"state","mlily_classic_led_timeout",300]
+[19607,3,"diagnostic","settings_replies",["aroma_capable","led_on"]],
+[20114,4,"diagnostic","settings_replies",["aroma_capable","led_on"]],
+[20121,4,"state","mlily_classic_led_timeout",0],
+[20128,4,"state","mlily_classic_led_timeout",300]
 ]},
 "commands": {
 "connect": {"at_ms":0,"call":{"observe_after_notify":["settings_replies"],"start":["async_discover_capabilities","start_notify"]},"status":"ok","step":0,"writes":[[0,"d44bc439-abfd-45a2-b575-925416129601","notify","",1,0],[300,"d44bc439",true,"6e02010071",1,0]]},
@@ -2048,12 +2049,13 @@
 "stop:legs_close": {"at_ms":19051,"call":{"expect":"write","move":{"action":"close","entity":"cover","key":"legs"},"scheduled":true,"stop_after_ms":100},"status":"ok","step":45,"writes":[[0,"d44bc439",true,"6e01002796",1,0],[150,"d44bc439",true,"6e01006edd",1,0]]},
 "button:mlily_classic_save_zero_g": {"at_ms":19208,"call":{"action":"press","entity":"button","expect":"supported","key":"mlily_classic_save_zero_g"},"status":"ok","step":46,"writes":[[0,"d44bc439",true,"6e010066d5",1,0],[157,"d44bc439",true,"6e01006edd",1,0]]},
 "button:mlily_classic_save_lounge": {"at_ms":19372,"call":{"action":"press","entity":"button","expect":"supported","key":"mlily_classic_save_lounge"},"status":"ok","step":47,"writes":[[0,"d44bc439",true,"6e010065d4",1,0],[157,"d44bc439",true,"6e01006edd",1,0]]},
-"button:mlily_classic_refresh_settings": {"at_ms":19536,"call":{"action":"press","entity":"button","expect":"supported","key":"mlily_classic_refresh_settings"},"status":"ok","step":48,"writes":[[0,"d44bc439",true,"6e0a000179",1,0],[507,"d44bc439",true,"6e1a000088",1,0]]},
-"number:mlily_classic_led_timeout=0": {"at_ms":20050,"call":{"entity":"number","expect":"supported","key":"mlily_classic_led_timeout","value":0},"status":"ok","step":49,"writes":[[0,"d44bc439",true,"6e0b000079",1,0]]},
-"number:mlily_classic_led_timeout=300": {"at_ms":20057,"call":{"entity":"number","expect":"supported","key":"mlily_classic_led_timeout","value":300},"status":"ok","step":50,"writes":[[0,"d44bc439",true,"6e0b012ca6",1,0]]},
-"preset_lounge": {"at_ms":20064,"call":{"args":[],"kwargs":{},"method":"preset_lounge"},"status":"ok","step":51,"writes":[[0,"d44bc439",true,"6e010059c8",1,0],[157,"d44bc439",true,"6e01006edd",1,0]]},
-"lease:expire": {"at_ms":20228,"before_release":14,"call":{"action":"down","ceiling_ms":30000,"duration_ms":1200,"end_after_ms":2000,"expect":"write","lease":"expire","mode":"stream","move":{"action":"close","entity":"cover","key":"back"},"renew_after_ms":800},"ended_ms":2000,"status":"ok","step":52,"writes":[[0,"d44bc439",true,"6e01002594",14,150],[2050,"d44bc439",true,"6e01006edd",1,0]]},
-"lease:stop": {"at_ms":24285,"before_release":10,"call":{"action":"down","ceiling_ms":30000,"duration_ms":1200,"end_after_ms":1375,"expect":"write","lease":"stop","mode":"stream","move":{"action":"close","entity":"cover","key":"back"},"renew_after_ms":800},"ended_ms":1375,"status":"ok","step":53,"writes":[[0,"d44bc439",true,"6e01002594",10,150],[1425,"d44bc439",true,"6e01006edd",1,0]]}
+"button:child_lock_toggle": {"at_ms":19536,"call":{"action":"press","entity":"button","expect":"supported","key":"child_lock_toggle"},"status":"ok","step":48,"writes":[[0,"d44bc439",true,"6e010084f3",1,0],[57,"d44bc439",true,"6e01006edd",1,0]]},
+"button:mlily_classic_refresh_settings": {"at_ms":19600,"call":{"action":"press","entity":"button","expect":"supported","key":"mlily_classic_refresh_settings"},"status":"ok","step":49,"writes":[[0,"d44bc439",true,"6e0a000179",1,0],[507,"d44bc439",true,"6e1a000088",1,0]]},
+"number:mlily_classic_led_timeout=0": {"at_ms":20114,"call":{"entity":"number","expect":"supported","key":"mlily_classic_led_timeout","value":0},"status":"ok","step":50,"writes":[[0,"d44bc439",true,"6e0b000079",1,0]]},
+"number:mlily_classic_led_timeout=300": {"at_ms":20121,"call":{"entity":"number","expect":"supported","key":"mlily_classic_led_timeout","value":300},"status":"ok","step":51,"writes":[[0,"d44bc439",true,"6e0b012ca6",1,0]]},
+"preset_lounge": {"at_ms":20128,"call":{"args":[],"kwargs":{},"method":"preset_lounge"},"status":"ok","step":52,"writes":[[0,"d44bc439",true,"6e010059c8",1,0],[157,"d44bc439",true,"6e01006edd",1,0]]},
+"lease:expire": {"at_ms":20292,"before_release":14,"call":{"action":"down","ceiling_ms":30000,"duration_ms":1200,"end_after_ms":2000,"expect":"write","lease":"expire","mode":"stream","move":{"action":"close","entity":"cover","key":"back"},"renew_after_ms":800},"ended_ms":2000,"status":"ok","step":53,"writes":[[0,"d44bc439",true,"6e01002594",14,150],[2050,"d44bc439",true,"6e01006edd",1,0]]},
+"lease:stop": {"at_ms":24349,"before_release":10,"call":{"action":"down","ceiling_ms":30000,"duration_ms":1200,"end_after_ms":1375,"expect":"write","lease":"stop","mode":"stream","move":{"action":"close","entity":"cover","key":"back"},"renew_after_ms":800},"ended_ms":1375,"status":"ok","step":54,"writes":[[0,"d44bc439",true,"6e01002594",10,150],[1425,"d44bc439",true,"6e01006edd",1,0]]}
 }},
 "mlily_classic:APRM:n1": {
 "info": {"bed_type":"mlily_classic","controller":"MlilyClassicController","module":"mlily_classic.controller","plan_end_ms":42161,"pulse":[10,100],"receiver":"model","second":{"commands":{},"instant":1},"setup":{"cache_feedback":true,"entry_data":{},"factory_kwargs":{"device_name":"APRM001"},"gatt":{"properties":{"6e400002-b5a3-f393-e0a9-e50e24dcca9e":["write","write-without-response"],"6e400003-b5a3-f393-e0a9-e50e24dcca9e":["notify"]},"services":[["6e400001-b5a3-f393-e0a9-e50e24dcca9e",["6e400002-b5a3-f393-e0a9-e50e24dcca9e","6e400003-b5a3-f393-e0a9-e50e24dcca9e"]]]},"layout_id":"mlily_remote:n1","pair_primary":null,"properties":null,"protocol_variant":"APRM","stop_during_timed_move":false},"time_controls":[],
@@ -9108,12 +9110,12 @@
 "lease:stop": {"at_ms":25533,"before_release":10,"call":{"action":"down","ceiling_ms":30000,"duration_ms":1200,"end_after_ms":1375,"expect":"write","lease":"stop","mode":"stream","move":{"action":"close","entity":"cover","key":"back"},"renew_after_ms":800},"ended_ms":1375,"status":"ok","step":56,"writes":[[0,"d44bc439",true,"6e01002594",10,150],[1425,"d44bc439",true,"6e01006edd",1,0]]}
 }},
 "mlily_classic:FNRM:n1": {
-"info": {"bed_type":"mlily_classic","controller":"MlilyClassicController","module":"mlily_classic.controller","plan_end_ms":30462,"pulse":[10,100],"receiver":"model","second":{"commands":{},"instant":1},"setup":{"cache_feedback":true,"entry_data":{},"factory_kwargs":{"device_name":"FNRM001"},"gatt":{"properties":{"6e400002-b5a3-f393-e0a9-e50e24dcca9e":["write","write-without-response"],"6e400003-b5a3-f393-e0a9-e50e24dcca9e":["notify"]},"services":[["6e400001-b5a3-f393-e0a9-e50e24dcca9e",["6e400002-b5a3-f393-e0a9-e50e24dcca9e","6e400003-b5a3-f393-e0a9-e50e24dcca9e"]]]},"layout_id":"mlily_remote:n1","pair_primary":null,"properties":null,"protocol_variant":"FNRM","stop_during_timed_move":false},"time_controls":[],
+"info": {"bed_type":"mlily_classic","controller":"MlilyClassicController","module":"mlily_classic.controller","plan_end_ms":30626,"pulse":[10,100],"receiver":"model","second":{"commands":{},"instant":1},"setup":{"cache_feedback":true,"entry_data":{},"factory_kwargs":{"device_name":"FNRM001"},"gatt":{"properties":{"6e400002-b5a3-f393-e0a9-e50e24dcca9e":["write","write-without-response"],"6e400003-b5a3-f393-e0a9-e50e24dcca9e":["notify"]},"services":[["6e400001-b5a3-f393-e0a9-e50e24dcca9e",["6e400002-b5a3-f393-e0a9-e50e24dcca9e","6e400003-b5a3-f393-e0a9-e50e24dcca9e"]]]},"layout_id":"mlily_remote:n1","pair_primary":null,"properties":null,"protocol_variant":"FNRM","stop_during_timed_move":false},"time_controls":[],
 "device": [
 [18522,155,"notify","6e400003-b5a3-f393-e0a9-e50e24dcca9e","6e0e00017d",0],
 [19029,156,"notify","6e400003-b5a3-f393-e0a9-e50e24dcca9e","6e1a000189",0],
-[22452,199,"notify","6e400003-b5a3-f393-e0a9-e50e24dcca9e","6e0e00017d",0],
-[22959,200,"notify","6e400003-b5a3-f393-e0a9-e50e24dcca9e","6e1a000189",0]
+[22616,201,"notify","6e400003-b5a3-f393-e0a9-e50e24dcca9e","6e0e00017d",0],
+[23123,202,"notify","6e400003-b5a3-f393-e0a9-e50e24dcca9e","6e1a000189",0]
 ],
 "published": [
 [18522,1,"diagnostic","settings_replies",["led_off"]],
@@ -9121,10 +9123,10 @@
 [19849,2,"state","massage_timer",10],
 [20013,2,"state","massage_timer",20],
 [20177,2,"state","massage_timer",30],
-[22452,3,"diagnostic","settings_replies",["aroma_capable","led_off"]],
-[22959,4,"diagnostic","settings_replies",["aroma_capable","led_off"]],
-[22966,4,"state","mlily_classic_led_timeout",0],
-[22973,4,"state","mlily_classic_led_timeout",300]
+[22616,3,"diagnostic","settings_replies",["aroma_capable","led_off"]],
+[23123,4,"diagnostic","settings_replies",["aroma_capable","led_off"]],
+[23130,4,"state","mlily_classic_led_timeout",0],
+[23137,4,"state","mlily_classic_led_timeout",300]
 ]},
 "commands": {
 "connect": {"at_ms":0,"call":{"observe_after_notify":["settings_replies"],"start":["async_discover_capabilities","start_notify"]},"status":"ok","step":0,"writes":[[0,"6e400003","notify","",1,0]]},
@@ -9186,22 +9188,23 @@
 "button:mlily_classic_next_track": {"at_ms":21953,"call":{"action":"press","entity":"button","expect":"supported","key":"mlily_classic_next_track"},"status":"ok","step":56,"writes":[[0,"6e400002",true,"d3",1,0],[157,"6e400002",true,"6e",1,0]]},
 "button:mlily_classic_volume_up": {"at_ms":22117,"call":{"action":"press","entity":"button","expect":"supported","key":"mlily_classic_volume_up"},"status":"ok","step":57,"writes":[[0,"6e400002",true,"d4",1,0],[157,"6e400002",true,"6e",1,0]]},
 "button:mlily_classic_volume_down": {"at_ms":22281,"call":{"action":"press","entity":"button","expect":"supported","key":"mlily_classic_volume_down"},"status":"ok","step":58,"writes":[[0,"6e400002",true,"d5",1,0],[157,"6e400002",true,"6e",1,0]]},
-"button:mlily_classic_refresh_settings": {"at_ms":22445,"call":{"action":"press","entity":"button","expect":"supported","key":"mlily_classic_refresh_settings"},"status":"ok","step":59,"writes":[[0,"6e400002",true,"6e0a000179",1,0],[507,"6e400002",true,"6e1a000088",1,0]]},
-"select:mlily_classic_side=left": {"at_ms":22959,"call":{"entity":"select","expect":"supported","key":"mlily_classic_side","value":"left"},"detail":"The bed no longer offers this option. Reload the bed, then try again.","error":"ServiceValidationError","intended":"P2 has no mode or side byte","status":"error","step":60,"writes":[]},
-"select:mlily_classic_side=right": {"at_ms":22959,"call":{"entity":"select","expect":"supported","key":"mlily_classic_side","value":"right"},"detail":"The bed no longer offers this option. Reload the bed, then try again.","error":"ServiceValidationError","intended":"P2 has no mode or side byte","status":"error","step":61,"writes":[]},
-"number:mlily_classic_led_timeout=0": {"at_ms":22959,"call":{"entity":"number","expect":"supported","key":"mlily_classic_led_timeout","value":0},"status":"ok","step":62,"writes":[[0,"6e400002",true,"6e0b000079",1,0]]},
-"number:mlily_classic_led_timeout=300": {"at_ms":22966,"call":{"entity":"number","expect":"supported","key":"mlily_classic_led_timeout","value":300},"status":"ok","step":63,"writes":[[0,"6e400002",true,"6e0b012ca6",1,0]]},
-"preset_lounge": {"at_ms":22973,"call":{"args":[],"kwargs":{},"method":"preset_lounge"},"detail":"Contract Test Bed does not support lounge.","error":"ServiceValidationError","intended":"No recall key for this preset on the selected faceplate","status":"error","step":64,"writes":[]},
-"lease:expire": {"at_ms":22973,"before_release":14,"call":{"action":"down","ceiling_ms":30000,"duration_ms":1200,"end_after_ms":2000,"expect":"write","lease":"expire","mode":"stream","move":{"action":"close","entity":"cover","key":"back"},"renew_after_ms":800},"ended_ms":2000,"status":"ok","step":65,"writes":[[0,"6e400002",true,"25",14,150],[2050,"6e400002",true,"6e",1,0]]},
-"lease:stop": {"at_ms":27030,"before_release":10,"call":{"action":"down","ceiling_ms":30000,"duration_ms":1200,"end_after_ms":1375,"expect":"write","lease":"stop","mode":"stream","move":{"action":"close","entity":"cover","key":"back"},"renew_after_ms":800},"ended_ms":1375,"status":"ok","step":66,"writes":[[0,"6e400002",true,"25",10,150],[1425,"6e400002",true,"6e",1,0]]}
+"button:child_lock_toggle": {"at_ms":22445,"call":{"action":"press","entity":"button","expect":"supported","key":"child_lock_toggle"},"status":"ok","step":59,"writes":[[0,"6e400002",true,"84",1,0],[157,"6e400002",true,"6e",1,0]]},
+"button:mlily_classic_refresh_settings": {"at_ms":22609,"call":{"action":"press","entity":"button","expect":"supported","key":"mlily_classic_refresh_settings"},"status":"ok","step":60,"writes":[[0,"6e400002",true,"6e0a000179",1,0],[507,"6e400002",true,"6e1a000088",1,0]]},
+"select:mlily_classic_side=left": {"at_ms":23123,"call":{"entity":"select","expect":"supported","key":"mlily_classic_side","value":"left"},"detail":"The bed no longer offers this option. Reload the bed, then try again.","error":"ServiceValidationError","intended":"P2 has no mode or side byte","status":"error","step":61,"writes":[]},
+"select:mlily_classic_side=right": {"at_ms":23123,"call":{"entity":"select","expect":"supported","key":"mlily_classic_side","value":"right"},"detail":"The bed no longer offers this option. Reload the bed, then try again.","error":"ServiceValidationError","intended":"P2 has no mode or side byte","status":"error","step":62,"writes":[]},
+"number:mlily_classic_led_timeout=0": {"at_ms":23123,"call":{"entity":"number","expect":"supported","key":"mlily_classic_led_timeout","value":0},"status":"ok","step":63,"writes":[[0,"6e400002",true,"6e0b000079",1,0]]},
+"number:mlily_classic_led_timeout=300": {"at_ms":23130,"call":{"entity":"number","expect":"supported","key":"mlily_classic_led_timeout","value":300},"status":"ok","step":64,"writes":[[0,"6e400002",true,"6e0b012ca6",1,0]]},
+"preset_lounge": {"at_ms":23137,"call":{"args":[],"kwargs":{},"method":"preset_lounge"},"detail":"Contract Test Bed does not support lounge.","error":"ServiceValidationError","intended":"No recall key for this preset on the selected faceplate","status":"error","step":65,"writes":[]},
+"lease:expire": {"at_ms":23137,"before_release":14,"call":{"action":"down","ceiling_ms":30000,"duration_ms":1200,"end_after_ms":2000,"expect":"write","lease":"expire","mode":"stream","move":{"action":"close","entity":"cover","key":"back"},"renew_after_ms":800},"ended_ms":2000,"status":"ok","step":66,"writes":[[0,"6e400002",true,"25",14,150],[2050,"6e400002",true,"6e",1,0]]},
+"lease:stop": {"at_ms":27194,"before_release":10,"call":{"action":"down","ceiling_ms":30000,"duration_ms":1200,"end_after_ms":1375,"expect":"write","lease":"stop","mode":"stream","move":{"action":"close","entity":"cover","key":"back"},"renew_after_ms":800},"ended_ms":1375,"status":"ok","step":67,"writes":[[0,"6e400002",true,"25",10,150],[1425,"6e400002",true,"6e",1,0]]}
 }},
 "mlily_classic:FNRM:w1": {
-"info": {"bed_type":"mlily_classic","controller":"MlilyClassicController","module":"mlily_classic.controller","plan_end_ms":30769,"pulse":[10,100],"receiver":"model","second":{"commands":{},"instant":1},"setup":{"cache_feedback":true,"entry_data":{},"factory_kwargs":{"device_name":"FNRM001"},"gatt":{"properties":{"d44bc439-abfd-45a2-b575-925416129600":["write","write-without-response"],"d44bc439-abfd-45a2-b575-925416129601":["notify"]},"services":[["0000fee9-0000-1000-8000-00805f9b34fb",["d44bc439-abfd-45a2-b575-925416129600","d44bc439-abfd-45a2-b575-925416129601"]]]},"layout_id":"mlily_remote:w1","pair_primary":null,"properties":null,"protocol_variant":"FNRM","stop_during_timed_move":false},"time_controls":[],
+"info": {"bed_type":"mlily_classic","controller":"MlilyClassicController","module":"mlily_classic.controller","plan_end_ms":30933,"pulse":[10,100],"receiver":"model","second":{"commands":{},"instant":1},"setup":{"cache_feedback":true,"entry_data":{},"factory_kwargs":{"device_name":"FNRM001"},"gatt":{"properties":{"d44bc439-abfd-45a2-b575-925416129600":["write","write-without-response"],"d44bc439-abfd-45a2-b575-925416129601":["notify"]},"services":[["0000fee9-0000-1000-8000-00805f9b34fb",["d44bc439-abfd-45a2-b575-925416129600","d44bc439-abfd-45a2-b575-925416129601"]]]},"layout_id":"mlily_remote:w1","pair_primary":null,"properties":null,"protocol_variant":"FNRM","stop_during_timed_move":false},"time_controls":[],
 "device": [
 [18829,156,"notify","d44bc439-abfd-45a2-b575-925416129601","6e0e00017d",0],
 [19336,157,"notify","d44bc439-abfd-45a2-b575-925416129601","6e1a000189",0],
-[22759,200,"notify","d44bc439-abfd-45a2-b575-925416129601","6e0e00017d",0],
-[23266,201,"notify","d44bc439-abfd-45a2-b575-925416129601","6e1a000189",0]
+[22923,202,"notify","d44bc439-abfd-45a2-b575-925416129601","6e0e00017d",0],
+[23430,203,"notify","d44bc439-abfd-45a2-b575-925416129601","6e1a000189",0]
 ],
 "published": [
 [307,0,"state","mlily_classic_side","left"],
@@ -9210,12 +9213,12 @@
 [20156,2,"state","massage_timer",10],
 [20320,2,"state","massage_timer",20],
 [20484,2,"state","massage_timer",30],
-[22759,3,"diagnostic","settings_replies",["aroma_capable","led_off"]],
-[23266,4,"diagnostic","settings_replies",["aroma_capable","led_off"]],
-[23266,4,"state","mlily_classic_side","left"],
-[23266,4,"state","mlily_classic_side","right"],
-[23273,4,"state","mlily_classic_led_timeout",0],
-[23280,4,"state","mlily_classic_led_timeout",300]
+[22923,3,"diagnostic","settings_replies",["aroma_capable","led_off"]],
+[23430,4,"diagnostic","settings_replies",["aroma_capable","led_off"]],
+[23430,4,"state","mlily_classic_side","left"],
+[23430,4,"state","mlily_classic_side","right"],
+[23437,4,"state","mlily_classic_led_timeout",0],
+[23444,4,"state","mlily_classic_led_timeout",300]
 ]},
 "commands": {
 "connect": {"at_ms":0,"call":{"observe_after_notify":["settings_replies"],"start":["async_discover_capabilities","start_notify"]},"status":"ok","step":0,"writes":[[0,"d44bc439-abfd-45a2-b575-925416129601","notify","",1,0],[300,"d44bc439",true,"6e02010071",1,0]]},
@@ -9277,14 +9280,15 @@
 "button:mlily_classic_next_track": {"at_ms":22260,"call":{"action":"press","entity":"button","expect":"supported","key":"mlily_classic_next_track"},"status":"ok","step":56,"writes":[[0,"d44bc439",true,"6e0100d342",1,0],[157,"d44bc439",true,"6e01006edd",1,0]]},
 "button:mlily_classic_volume_up": {"at_ms":22424,"call":{"action":"press","entity":"button","expect":"supported","key":"mlily_classic_volume_up"},"status":"ok","step":57,"writes":[[0,"d44bc439",true,"6e0100d443",1,0],[157,"d44bc439",true,"6e01006edd",1,0]]},
 "button:mlily_classic_volume_down": {"at_ms":22588,"call":{"action":"press","entity":"button","expect":"supported","key":"mlily_classic_volume_down"},"status":"ok","step":58,"writes":[[0,"d44bc439",true,"6e0100d544",1,0],[157,"d44bc439",true,"6e01006edd",1,0]]},
-"button:mlily_classic_refresh_settings": {"at_ms":22752,"call":{"action":"press","entity":"button","expect":"supported","key":"mlily_classic_refresh_settings"},"status":"ok","step":59,"writes":[[0,"d44bc439",true,"6e0a000179",1,0],[507,"d44bc439",true,"6e1a000088",1,0]]},
-"select:mlily_classic_side=left": {"at_ms":23266,"call":{"entity":"select","expect":"supported","key":"mlily_classic_side","value":"left"},"status":"no_writes","step":60},
-"select:mlily_classic_side=right": {"at_ms":23266,"call":{"entity":"select","expect":"supported","key":"mlily_classic_side","value":"right"},"status":"no_writes","step":61},
-"number:mlily_classic_led_timeout=0": {"at_ms":23266,"call":{"entity":"number","expect":"supported","key":"mlily_classic_led_timeout","value":0},"status":"ok","step":62,"writes":[[0,"d44bc439",true,"6e0b000079",1,0]]},
-"number:mlily_classic_led_timeout=300": {"at_ms":23273,"call":{"entity":"number","expect":"supported","key":"mlily_classic_led_timeout","value":300},"status":"ok","step":63,"writes":[[0,"d44bc439",true,"6e0b012ca6",1,0]]},
-"preset_lounge": {"at_ms":23280,"call":{"args":[],"kwargs":{},"method":"preset_lounge"},"detail":"Contract Test Bed does not support lounge.","error":"ServiceValidationError","intended":"No recall key for this preset on the selected faceplate","status":"error","step":64,"writes":[]},
-"lease:expire": {"at_ms":23280,"before_release":14,"call":{"action":"down","ceiling_ms":30000,"duration_ms":1200,"end_after_ms":2000,"expect":"write","lease":"expire","mode":"stream","move":{"action":"close","entity":"cover","key":"back"},"renew_after_ms":800},"ended_ms":2000,"status":"ok","step":65,"writes":[[0,"d44bc439",true,"6e01012595",14,150],[2050,"d44bc439",true,"6e01016ede",1,0]]},
-"lease:stop": {"at_ms":27337,"before_release":10,"call":{"action":"down","ceiling_ms":30000,"duration_ms":1200,"end_after_ms":1375,"expect":"write","lease":"stop","mode":"stream","move":{"action":"close","entity":"cover","key":"back"},"renew_after_ms":800},"ended_ms":1375,"status":"ok","step":66,"writes":[[0,"d44bc439",true,"6e01012595",10,150],[1425,"d44bc439",true,"6e01016ede",1,0]]}
+"button:child_lock_toggle": {"at_ms":22752,"call":{"action":"press","entity":"button","expect":"supported","key":"child_lock_toggle"},"status":"ok","step":59,"writes":[[0,"d44bc439",true,"6e010084f3",1,0],[157,"d44bc439",true,"6e01006edd",1,0]]},
+"button:mlily_classic_refresh_settings": {"at_ms":22916,"call":{"action":"press","entity":"button","expect":"supported","key":"mlily_classic_refresh_settings"},"status":"ok","step":60,"writes":[[0,"d44bc439",true,"6e0a000179",1,0],[507,"d44bc439",true,"6e1a000088",1,0]]},
+"select:mlily_classic_side=left": {"at_ms":23430,"call":{"entity":"select","expect":"supported","key":"mlily_classic_side","value":"left"},"status":"no_writes","step":61},
+"select:mlily_classic_side=right": {"at_ms":23430,"call":{"entity":"select","expect":"supported","key":"mlily_classic_side","value":"right"},"status":"no_writes","step":62},
+"number:mlily_classic_led_timeout=0": {"at_ms":23430,"call":{"entity":"number","expect":"supported","key":"mlily_classic_led_timeout","value":0},"status":"ok","step":63,"writes":[[0,"d44bc439",true,"6e0b000079",1,0]]},
+"number:mlily_classic_led_timeout=300": {"at_ms":23437,"call":{"entity":"number","expect":"supported","key":"mlily_classic_led_timeout","value":300},"status":"ok","step":64,"writes":[[0,"d44bc439",true,"6e0b012ca6",1,0]]},
+"preset_lounge": {"at_ms":23444,"call":{"args":[],"kwargs":{},"method":"preset_lounge"},"detail":"Contract Test Bed does not support lounge.","error":"ServiceValidationError","intended":"No recall key for this preset on the selected faceplate","status":"error","step":65,"writes":[]},
+"lease:expire": {"at_ms":23444,"before_release":14,"call":{"action":"down","ceiling_ms":30000,"duration_ms":1200,"end_after_ms":2000,"expect":"write","lease":"expire","mode":"stream","move":{"action":"close","entity":"cover","key":"back"},"renew_after_ms":800},"ended_ms":2000,"status":"ok","step":66,"writes":[[0,"d44bc439",true,"6e01012595",14,150],[2050,"d44bc439",true,"6e01016ede",1,0]]},
+"lease:stop": {"at_ms":27501,"before_release":10,"call":{"action":"down","ceiling_ms":30000,"duration_ms":1200,"end_after_ms":1375,"expect":"write","lease":"stop","mode":"stream","move":{"action":"close","entity":"cover","key":"back"},"renew_after_ms":800},"ended_ms":1375,"status":"ok","step":67,"writes":[[0,"d44bc439",true,"6e01012595",10,150],[1425,"d44bc439",true,"6e01016ede",1,0]]}
 }},
 "mlily_classic:FSRM:n1": {
 "info": {"bed_type":"mlily_classic","controller":"MlilyClassicController","module":"mlily_classic.controller","plan_end_ms":29808,"pulse":[10,100],"receiver":"model","second":{"commands":{"set_alarm:True:memory_1":{"at_ms":22005,"call":{"args":[{"alarm":{"confirm_custom_position":false,"duration":null,"enabled":true,"foot_massage_level":0,"gentle_wake":false,"head_massage_level":0,"hour":7,"light":false,"light_duration":null,"light_effect":null,"massage":false,"massage_duration":null,"massage_intensity":1,"massage_zone":null,"mattress_side":null,"minute":30,"record_identity":null,"reference_time":"local_start","sleep_timer":null,"slot":1,"slot_provided":true,"sound":"none","time_provided":true,"wake_action":"memory_1","weekdays":[]}}],"expect":"supported","kwargs":{},"method":"configure_alarm"},"status":"ok","step":53,"writes":[[0,"6e400002-b5a3-f393-e0a9-e50e24dcca9e",true,"6e053600a9",1,0],[307,"6e400002-b5a3-f393-e0a9-e50e24dcca9e",true,"6e06012ea3",1,0]]}},"instant":1},"setup":{"cache_feedback":true,"entry_data":{},"factory_kwargs":{"device_name":"FSRM001"},"gatt":{"properties":{"6e400002-b5a3-f393-e0a9-e50e24dcca9e":["write","write-without-response"],"6e400003-b5a3-f393-e0a9-e50e24dcca9e":["notify"]},"services":[["6e400001-b5a3-f393-e0a9-e50e24dcca9e",["6e400002-b5a3-f393-e0a9-e50e24dcca9e","6e400003-b5a3-f393-e0a9-e50e24dcca9e"]]]},"layout_id":"mlily_remote:n1","pair_primary":null,"properties":null,"protocol_variant":"FSRM","stop_during_timed_move":false},"time_controls":["alarm"],

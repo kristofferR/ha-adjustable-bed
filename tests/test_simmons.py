@@ -133,7 +133,7 @@ def test_every_control_row_is_byte_exact(protocol, rows):
 def test_clock_query_and_alarm_vectors():
     now = datetime(2026, 10, 1, 7, 30, 45)
     assert clock_frame("okin", now).hex(" ").upper() == "E7 80 01 7E 09 01 07 1E 2D BD"
-    assert clock_frame("smartbed", now).hex(" ").upper() == "07 04 7E 09 01 07 1E 2D 04"
+    assert clock_frame("smartbed", now).hex(" ").upper() == "07 04 1A 0A 01 04 07 1E 2D"
     # Year bytes wrap modulo 256 (T28-T31).
     assert (
         clock_frame("okin", now.replace(year=2200)).hex(" ").upper()
@@ -142,7 +142,7 @@ def test_clock_query_and_alarm_vectors():
     # The report's vectors fix weekday=4; here it is the real day (Wednesday).
     assert (
         clock_frame("smartbed", now.replace(year=1800)).hex(" ").upper()
-        == "07 04 9C 09 01 07 1E 2D 03"
+        == "07 04 38 0A 01 03 07 1E 2D"
     )
     assert [frame.hex(" ").upper() for frame in query_frames("okin")] == ["E1 80 03 9B"]
     assert [frame.hex(" ").upper() for frame in query_frames("smartbed")] == ["00 C0", "00 D0"]
@@ -559,7 +559,7 @@ async def test_connection_setup_syncs_clock_then_runs_the_alarm_page_queries():
         patch("custom_components.adjustable_bed.beds.simmons.controller.dt_util.now", return_value=now),
     ):
         await controller.start_notify(None)
-    assert written(controller) == ["07 04 7E 09 01 07 1E 2D 04"] + ["00 C0", "00 D0"] * 3
+    assert written(controller) == ["07 04 1A 0A 01 04 07 1E 2D"] + ["00 C0", "00 D0"] * 3
     assert controller._clock_synced
 
 

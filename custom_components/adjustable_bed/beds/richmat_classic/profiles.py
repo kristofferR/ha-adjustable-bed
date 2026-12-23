@@ -6,16 +6,18 @@ repository from its accepted APK Protocol Audit report; no generator is checked 
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass, replace
 from functools import lru_cache
 from pathlib import Path
 from typing import Final
 
 from ...catalog_json import Node, load
-from ...profiles import axisdrive, dreamlab, svenson, tss_remote
+from ...profiles import axisdrive, dreamlab, richmat_page_apps, svenson, tss_remote
 from ...profiles.richmat_early import APPS as EARLY_APPS
+from ...profiles.richmat_page_apps import APPS as PAGE_APPS
 from ...profiles.richmat_resource_apps import APPS as RESOURCE_APPS
-from ..richmat.labels import REUSED_CODES
+from ..richmat.labels import REUSED_CODES, key_code
 
 DATA_DIR: Final = Path(__file__).with_name("data")
 
@@ -49,6 +51,7 @@ APP_NAMES = {
     tss_remote.APP: tss_remote.NAME,
     **{app: profile.name for app, profile in RESOURCE_APPS.items()},
     **{app: profile.name for app, profile in EARLY_APPS.items()},
+    **{app: profile.name for app, profile in PAGE_APPS.items()},
 }
 
 RISE_APPS: Final = frozenset({"luunarise2", "powercool"})
@@ -97,6 +100,17 @@ class Control:
         if value:
             return value.removeprefix("@string/").replace("_", " ")
         return self.view_id or f"Control {self.node}"
+
+
+    def code(self, *, long: bool = False) -> int | None:
+        """The code of the key's tap or long press, whichever operand the connection sends."""
+
+        def operand(value: str | None) -> int | None:
+            return int(value, 16) if value and re.fullmatch(r"[0-9A-F]{2}", value) else None
+
+        if long:
+            return operand(self.long)
+        return key_code(operand(self.short or self.short_old), operand(self.short_old))
 
 
 @dataclass(frozen=True, slots=True)
@@ -181,11 +195,82 @@ def _model(node: Node, layout: str, *, scoped: bool = False) -> Model:
     )
 
 
+_PRESS_STATUS: Final[dict[richmat_page_apps.Press, int]] = {"hold": 1, "tap": 2, "long": 3}
+# A speech command's control number is this plus its code.
+VOICE_NODE: Final = 0x1000
+
+
+def _page_control(node: int, press: richmat_page_apps.Press, code: int, long: int | None) -> Control:
+    return Control(
+        node=node,
+        status=_PRESS_STATUS[press],
+        threshold_ms=3000,
+        tag=None,
+        view_id="",
+        rich_button=True,
+        show_type=0,
+        extra=None,
+        short=f"{code:02X}",
+        short_old=None,
+        long=None if long is None else f"{long:02X}",
+        visibility="visible",
+        alarm_clock=None,
+        modes=(0,),
+        tv_mem=False,
+        select_view=False,
+        mem_special=False,
+        select_special=False,
+        hold_affected=False,
+        resource_keys={},
+        ancestor_visibility=(),
+    )
+
+
+def _page_model(app: richmat_page_apps.PageApp, layout: str, shared: Model) -> Model:
+    """The shared page with the keys this build draws differently, and its speech commands."""
+    own, without = app.keys(layout)
+    keys = {key.node: _page_control(key.node, key.press, key.code, key.long) for key in own}
+    controls = [
+        # A remote's MEM key works on the keys at these places, whatever they send. ``_ALARMS``
+        # already holds the pages whose alarm keys differ.
+        replace(
+            keys.pop(control.node),
+            mem_special=control.mem_special,
+            tv_mem=control.tv_mem,
+            alarm_clock=control.alarm_clock,
+        )
+        if control.node in keys
+        else control
+        for control in shared.controls
+        if control.node not in without
+    ]
+    controls.extend(keys.values())
+    if app.voice and layout in richmat_page_apps.VOICE_LAYOUTS:
+        shown = {control.short for control in controls}
+        controls.extend(
+            _page_control(VOICE_NODE + code, "hold" if held else "tap", code, None)
+            for code, held in richmat_page_apps.VOICE_KEYS.items()
+            if f"{code:02X}" not in shown
+        )
+    return replace(shared, controls=tuple(controls))
+
+
 @lru_cache(maxsize=len(APP_NAMES))
 def load_catalog(app: str) -> Catalog:
     """Load and validate on an executor before constructing a controller."""
     if app not in APP_NAMES:
         raise ValueError("Choose a supported app")
+    if (page_app := PAGE_APPS.get(app)) is not None:
+        shared, pages = load_catalog(richmat_page_apps.CATALOG), dict[str, Model]()
+        if not shared.models.keys() >= set(page_app.layouts):
+            pages |= load_catalog(richmat_page_apps.NEWER_CATALOG).models
+        pages |= shared.models
+        return replace(
+            shared,
+            models={
+                layout: _page_model(page_app, layout, pages[layout]) for layout in page_app.layouts
+            },
+        )
     data = load(DATA_DIR, "resource_apps" if app in RESOURCE_APPS else app).record("models", "fields", "alarm_allowlist")
     scoped = app in RISE_APPS or app in ("bedsmart", "baseremote", dreamlab.APP, tss_remote.APP, "maxprime", "homezone", "innova2")
     columns = _COLUMNS + (("excluded_short", "excluded_long") if scoped else ())

@@ -39,6 +39,7 @@ from .const import (
     BED_TYPE_DAUPHIN,
     BED_TYPE_DEWERT_SMART_REMOTE,
     BED_TYPE_DOUBLESLEEP,
+    BED_TYPE_DREAM_COMFORT,
     BED_TYPE_DREAM_MOTION,
     BED_TYPE_DREAM_RELAX,
     BED_TYPE_DUNLOPILLO,
@@ -58,6 +59,7 @@ from .const import (
     BED_TYPE_HASTENS,
     BED_TYPE_HEKA,
     BED_TYPE_HJBED,
+    BED_TYPE_IBEDFLEX,
     BED_TYPE_JOBS,
     BED_TYPE_JUNASLEEP,
     BED_TYPE_KAIDI,
@@ -97,6 +99,7 @@ from .const import (
     BED_TYPE_RICHMAT_CLASSIC_APPS,
     BED_TYPE_RONDURE,
     BED_TYPE_SIMMONS,
+    BED_TYPE_SIMMONS_PLUS,
     BED_TYPE_SLEEP_NUMBER,
     BED_TYPE_SLEEPTIME,
     BED_TYPE_SLEEPTONE,
@@ -107,6 +110,7 @@ from .const import (
     BED_TYPE_SOMOS,
     BED_TYPE_STAR_ELEVATE,
     BED_TYPE_STAREEP,
+    BED_TYPE_SUTA_INTRETECH,
     BED_TYPE_SVANE,
     BED_TYPE_VITAPUR_RISEPRO,
     BED_TYPE_XPBASE,
@@ -137,6 +141,7 @@ from .const import (
     RICHMAT_REMOTE_APPS,
     RICHMAT_VARIANTS,
     RONDURE_VARIANTS,
+    SIMMONS_PLUS_VARIANT_HK,
     SIMMONS_VARIANTS,
     SLEEP_NUMBER_VARIANTS,
     SLEEPYS_BOX25_VARIANTS,
@@ -178,9 +183,11 @@ from .profiles.gmmotors_302 import LAYOUTS as GMMOTORS_302_LAYOUTS
 from .profiles.harlequin import CHOICES as HARLEQUIN_VARIANTS
 from .profiles.heka import CHOICES as HEKA_VARIANTS
 from .profiles.hush import HUSH_BASE_VARIANTS
+from .profiles.ibedflex import APPS as IBEDFLEX_APPS
 from .profiles.instant_comfort import ROUTES as INSTANT_COMFORT_ROUTES
 from .profiles.jiecang import (
     AVANTI_MODELS,
+    DREAM_COMFORT_LAYOUT_CHOICES,
     DREAM_MOTION_LAYOUT_CHOICES,
     DREAM_RELAX_MODELS,
     DUROFLEX_LAYOUT_CHOICES,
@@ -241,6 +248,7 @@ from .profiles.softide_335 import CHOICES as SOFTIDE_335_CHOICES
 from .profiles.somos import CHOICES as SOMOS_CHOICES
 from .profiles.stareep import CHOICES as STAREEP_VARIANTS
 from .profiles.super_colchones import VARIANTS as SUPER_COLCHONES_VARIANTS
+from .profiles.suta_intretech import MODEL_CHOICES as SUTA_INTRETECH_MODELS
 from .profiles.sven import CHOICES as SVEN_CHOICES
 from .profiles.symphony import SELECTORS as SYMPHONY_SELECTORS
 from .profiles.taly import PROFILES as TALY_PROFILES
@@ -366,6 +374,7 @@ VARIANTS_BY_BED_TYPE: dict[str, dict[str, str]] = {
     BED_TYPE_AVANTI_MOTION: {key: model.label for key, model in AVANTI_MODELS.items()},
     BED_TYPE_VITAPUR_RISEPRO: {**VITAPUR_LAYOUT_CHOICES},
     BED_TYPE_DREAM_MOTION: {**DREAM_MOTION_LAYOUT_CHOICES},
+    BED_TYPE_DREAM_COMFORT: {**DREAM_COMFORT_LAYOUT_CHOICES},
     BED_TYPE_DREAM_RELAX: {key: model.label for key, model in DREAM_RELAX_MODELS.items()},
     BED_TYPE_SMART_BED_LEA: {key: model.label for key, model in LEA_MODELS.items()},
     BED_TYPE_NEOMOTION: {
@@ -404,12 +413,15 @@ VARIANTS_BY_BED_TYPE: dict[str, dict[str, str]] = {
     BED_TYPE_MINAMOTO: MINAMOTO_VARIANTS,
     # The MlRM remote, or LP Control on the same Richmat receiver.
     BED_TYPE_LEGGETT_WILINKE: {"auto": "MlRM remote", LP_CONTROL_VARIANT: LP_CONTROL_LABEL},
+    BED_TYPE_IBEDFLEX: {key: app.label for key, app in IBEDFLEX_APPS.items()},
     BED_TYPE_LANGJUE: {
         "auto": "Comfort Smart Bed", ALYA_VARIANT: ALYA_LABEL, REST_ASSIST_VARIANT: REST_ASSIST_LABEL,
     },
     BED_TYPE_ZINUS: ZINUS_MODELS,
+    BED_TYPE_SUTA_INTRETECH: SUTA_INTRETECH_MODELS,
     **{bed_type: relax_remote.choices(bed_type) for bed_type in relax_remote.MODELS},
     BED_TYPE_SIMMONS: SIMMONS_VARIANTS,
+    BED_TYPE_SIMMONS_PLUS: {"auto": "SIMMONS+", SIMMONS_PLUS_VARIANT_HK: "SIMMONS HK"},
     BED_TYPE_ADJUSTAMATTRESS: ADJUSTAMATTRESS_VARIANTS,
     BED_TYPE_ADJUSTABLE_BED: ADJUSTABLE_BED_VARIANTS,
     BED_TYPE_ADJUSTABLE_LUMBAR: ADJUSTABLE_LUMBAR_VARIANTS,

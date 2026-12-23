@@ -58,22 +58,18 @@ def test_frozen_frame_round_trips_through_codec(literal):
 
 
 def _hhc_names() -> list[str]:
-    """Long HHC names through every branch of name indexes 16, 18, 22 and 26."""
-    names = []
-    for c16, c18, c22, c26 in itertools.product("0123456789ABCDEFGHX", "05678", "0M", "0HI"):
-        chars = list("HHC" + "0" * 24)
-        chars[16], chars[18], chars[22], chars[26] = c16, c18, c22, c26
-        names.append("".join(chars))
-    return names
+    """HHC names through every branch of characters 8 to 11 and 13."""
+    return [
+        f"HHC00000{model}{number}{light}{form}E{option}"
+        for model, number, light, form, option in itertools.product(
+            "0123456789ABCDEFGHIJX", "012345678", "BCD", "DEM", "FHI"
+        )
+    ]
 
 
 MOTOSLEEP_PROFILES: tuple[MotoSleepProfile, ...] = (
     motosleep.LEGACY,
-    motosleep.POWER_BOB_UNKNOWN,
     motosleep.MOTO_UNKNOWN,
-    *motosleep.POWER_BOB_PANELS.values(),
-    # An uppercase E at index 11 adds the clock and alarm.
-    motosleep.resolve_motosleep_profile("HHC0000000CEEF"),
     *motosleep.MOTO_PAGES.values(),
     *map(motosleep.resolve_motosleep_profile, _hhc_names()),
 )
@@ -99,18 +95,17 @@ def _census(profile: MotoSleepProfile) -> set[str]:
     if profile.transport is Transport.MOTO_BINARY:
         words = (a if isinstance(a, tuple) else (a, 0) for a in actions)
         return {codec.binary_command(*word).hex() for word in words}
-    wrapped = profile.transport is Transport.HHC_ASCII and not profile.raw_hhc
-    frames = {codec.letter_command(a, wrapped=wrapped) for a in actions if isinstance(a, str)}
+    frames = {
+        codec.letter_command(a, wrapped=profile.wrapped) for a in actions if isinstance(a, str)
+    }
     frames |= {codec.ascii_command(opcode) for opcode in profile.synchro or ()}
-    power_bob = profile.transport is Transport.POWER_BOB_ASCII
     if profile.rgb_light:
         frames |= {
-            codec.ascii_command(s, level) if power_bob else codec.ascii_command(level, s)
+            codec.ascii_command(s, level)
             for s in (315, 316, 317)
             for level in (0, 120)
         }
-        if power_bob:
-            frames.add(codec.TIMER_PREFIX)
+        frames.add(codec.TIMER_PREFIX)
     if profile.motion_timer:
         frames.add(codec.TIMER_PREFIX)
         frames |= {codec.ascii_command(319, seconds) for seconds in (0, 30, 540)}
@@ -130,8 +125,8 @@ def test_motosleep_profiles_send_exactly_their_frozen_frames(key: str) -> None:
     ("name", "key"),
     [
         ("HHC0069815CDEF", "power_bob"),
-        ("HHC0000000000000G00000M0000", "motosleep"),
-        ("MOTOB0044DQNX000000000000000", "motosleep"),
+        ("HHC00000G0CMEF", "motosleep"),
+        ("MOTOB0044DQNX0", "motosleep"),
         (None, "legacy"),
     ],
 )

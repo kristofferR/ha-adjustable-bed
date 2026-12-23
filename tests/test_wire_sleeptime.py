@@ -54,7 +54,7 @@ def test_selector_transport_and_unreleased_key() -> None:
     with pytest.raises(ValueError, match="Sunday-zero"):
         write("07041b010307000102")
     with pytest.raises(ValueError, match="alarm"):
-        write("070503ff071e000100")
+        write("0705ff03071e000100")
     notify.assert_not_called()
     write(VECTORS["massage-all"])
     write("00b0", 1000)
@@ -191,22 +191,22 @@ def test_real_layout_controls_and_renewal(selector: str, instant: int) -> None:
     )
 
     # A query replaces the shared payload before the nominal third setting.
-    once = ("070509201507000100", VECTORS["alarm-once-today"])[instant]
+    once = ("070520091507000100", VECTORS["alarm-once-today"])[instant]
     alarms = [
-        ("sleeptime_alarm_weekdays", "0705053e071e000100", 0),
-        ("sleeptime_alarm_disable", "0705053e071e000000", 7),
+        ("sleeptime_alarm_weekdays", "0705be05071e000100", 0),
+        ("sleeptime_alarm_disable", "0705be05071e000000", 7),
         ("alarm:once", once, 0),
     ]
     if selector == "205":
         alarms.extend(
             [
-                ("alarm:two_days", "07050903072d000100", 0),
-                ("alarm:tuesday", "07050604173b000100", 0),
-                ("alarm:clear_tuesday", VECTORS["alarm-disable"], 7),
+                ("alarm:two_days", "07058309072d000100", 0),
+                ("alarm:tuesday", "07058406173b000100", 0),
+                ("alarm:clear_tuesday", "07058406173b000000", 7),
             ]
         )
-        assert trace.device[-13][4] == VECTORS["alarm-ack"]
-        assert trace.device[-1][4] == "a50c0e000406173b0000"
+        assert trace.device[-13][4] == "ed8003008309072d0001"
+        assert trace.device[-1][4] == "a50c0e008406173b0000"
     for name, frame, offset in alarms:
         expected = [
             (offset, frame),
@@ -228,8 +228,8 @@ def test_real_layout_controls_and_renewal(selector: str, instant: int) -> None:
             # The first poll reads the enabled schedule. All three later polls
             # must return that same schedule with its enable bit cleared.
             disabled = {
-                "sleeptime_alarm_disable": "a50c0e003e05071e0000",
-                "alarm:clear_tuesday": "a50c0e000406173b0000",
+                "sleeptime_alarm_disable": "a50c0e00be05071e0000",
+                "alarm:clear_tuesday": "a50c0e008406173b0000",
             }[name]
             assert reports == list(
                 zip(queries, [disabled[:-2] + "01", disabled, disabled, disabled], strict=True)
@@ -265,7 +265,7 @@ def _check_reports(trace: wire_contract.Timeline, instant: int) -> None:
         else:
             if payload.startswith("ed80"):
                 assert op.payload.hex().startswith("0705")
-                assert payload[8:] == (op.payload[3:4] + op.payload[2:3] + op.payload[4:8]).hex()
+                assert payload[8:] == op.payload[2:8].hex()
             else:
                 assert op.payload.hex() == "00c0"
             if op.command in {"alarm:once", "after_reconnect:alarm"}:
@@ -273,13 +273,13 @@ def _check_reports(trace: wire_contract.Timeline, instant: int) -> None:
                 assert state["alarm_editor_time"] == "21:07" and state["alarm_editor_mode"] == 9
             elif op.command.startswith("sleeptime_alarm_"):
                 assert state["alarm_editor_time"] == "07:30" and state["alarm_editor_mode"] == 5
-                assert state["alarm_editor_weekday_mask"] == 62
+                assert state["alarm_editor_weekday_mask"] == 0xBE
             elif op.command in {"alarm:tuesday", "alarm:clear_tuesday"}:
                 assert state["alarm_editor_time"] == "23:59" and state["alarm_editor_mode"] == 6
-                assert state["alarm_editor_weekday_mask"] == 4
+                assert state["alarm_editor_weekday_mask"] == 0x84
             elif op.command == "alarm:two_days":
                 assert state["alarm_editor_time"] == "07:45" and state["alarm_editor_mode"] == 9
-                assert state["alarm_editor_weekday_mask"] == 3
+                assert state["alarm_editor_weekday_mask"] == 0x83
             assert state["alarm_editor_enabled"] is (payload[-2:] == "01")
     assert states == [
         (2, 2, 3, 3),
@@ -299,7 +299,7 @@ async def test_stale_editor_reply_changes_the_disable_frame() -> None:
     snapshot = wire_store.load(family=FAMILY)
     assert await wire_snapshot.replay(snapshot, [FAMILY], require_full=True) == {}
     events = snapshot["scenarios"][FAMILY]["info"]["device"]
-    assert events[14][4] == "a50c0e003e05071e0001"
+    assert events[14][4] == "a50c0e00be05071e0001"
     events[14][4] = events[9][4]
     failure = await wire_snapshot.replay(snapshot, [FAMILY])
     assert "sleeptime_alarm_disable write 1" in failure[FAMILY]

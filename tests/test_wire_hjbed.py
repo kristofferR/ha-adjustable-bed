@@ -17,8 +17,8 @@ _NORDIC_RX = "6e400003-b5a3-f393-e0a9-e50e24dcca9e"
 _RFRN = "hjbed:restored_rfrn_nordic"
 _WWR = "hjbed:props_wwr"
 _CLOCK = (
-    ("6e0c20080201695735a5003f", "6e0d20080301380102030405ee"),
-    ("6e0c200802016a57eef00549", "6e0d2008030138071002133843"),
+    ("6e200c080201695735a5003f", "6e200d080301380102030405ee"),
+    ("6e200c0802016a57eef00549", "6e200d08030138071002133843"),
 )
 _MENU = ["6e09010078", "6e0e00037f", "6e16010186"]
 _ALARM_REPORT = "6e200d0501020100071e2efff6"
@@ -66,9 +66,9 @@ def test_receiver_checks_side_checksum_and_startup_order() -> None:
     write("6e02010071", 0)
     # Exact timestamp/calendar vectors from the accepted report, including UTC-5.
     with pytest.raises(ValueError, match="timestamp then calendar"):
-        write("6e0d20080301380b030e1e0019", 100)
-    write("6e0c200802016aea3638fb62", 100)
-    write("6e0d20080301380b030e1e0019", 200)
+        write("6e200d080301380b030e1e0019", 100)
+    write("6e200c0802016aea3638fb62", 100)
+    write("6e200d080301380b030e1e0019", 200)
     for at, query in zip((300, 600, 900), ("6e08010178", "6e0a000179", "6e15010185"), strict=True):
         write(query, at)
     assert [(uuid, data.hex()) for uuid, data in replies] == [(_W1_RX, frame) for frame in _MENU]
@@ -92,7 +92,7 @@ def test_nordic_accepts_compact_motion_and_rejects_the_w1_encoding() -> None:
         pass
 
     receiver.respond("subscribe", _NORDIC_RX, b"", 0, discard)
-    startup = ("00", "6e0c200802016aea3638fb62", "6e0d20080301380b030e1e0019", "01", "01", "01")
+    startup = ("00", "6e200c0802016aea3638fb62", "6e200d080301380b030e1e0019", "01", "01", "01")
     for tick, frame in enumerate(startup):
         receiver.respond("write", _NORDIC_TX, bytes.fromhex(frame), tick * 100, discard)
     with pytest.raises(ValueError, match="command frame"):
@@ -132,8 +132,8 @@ def test_w1_write_properties_clock_and_renewed_holds(
     assert [row[4] for row in stream.device[:3]] == _MENU
     assert _writes(stream, "sync_clock") == list(
         (
-            ("6e0c20080201695735e2007c", "6e0d20080301380102030506f0"),
-            ("6e0c200802016a57ef2d0587", "6e0d2008030138071002143945"),
+            ("6e200c080201695735e2007c", "6e200d080301380102030506f0"),
+            ("6e200c0802016a57ef2d0587", "6e200d08030138071002143945"),
         )[instant]
     )
     assert _writes(stream, "memory_recall_1") == ["6e01002e9d"] * 10
@@ -244,17 +244,17 @@ def test_nordic_rfrn_alarm_programming_and_readback(instant: int) -> None:
     assert _writes(stream, "connect") == ["00", *_CLOCK[instant], "01", "01", "01"]
     assert _writes(stream, "sync_clock") == list(
         (
-            ("6e0c20080201695735cc0066", "6e0d2008030138010203042c15"),
-            ("6e0c200802016a57ef170571", "6e0d200803013807100214232f"),
+            ("6e200c080201695735cc0066", "6e200d08030138010203042c15"),
+            ("6e200c0802016a57ef170571", "6e200d0803013807100214232f"),
         )[instant]
     )
-    assert _writes(stream, "alarm:repeat_set") == ["6e0d200501010100071e2efff5"]
+    assert _writes(stream, "alarm:repeat_set") == ["6e200d0501010100071e2efff5"]
     assert (
         _writes(stream, "alarm:repeat_query")
         == _writes(stream, "alarm:repeat_empty")
-        == ["6e0820050100009c"]
+        == ["6e2008050100009c"]
     )
-    assert _writes(stream, "alarm:repeat_delete") == ["6e0820050201019f"]
+    assert _writes(stream, "alarm:repeat_delete") == ["6e2008050201019f"]
     assert commands["alarm:single_unavailable"]["intended"].startswith("FlexxLink")
     assert _writes(stream, "alarm:single_unavailable") == []
     (reply,) = [row for row in stream.device if row[4].startswith("6e200d050102")]

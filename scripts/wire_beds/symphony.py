@@ -14,6 +14,7 @@ inferred. Confirmation and diagnostic writes have no modeled reply.
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from typing import ClassVar
 
 from scripts.wire_calls import Description, method, press, set_value, steps
 
@@ -94,6 +95,8 @@ class _Alarm:
 
 @dataclass
 class _Receiver:
+    loss_deadline_ms: ClassVar[int] = 1000  # The hold runs out before the loss is reported.
+
     product: int
     selector: int
     side: int
@@ -470,6 +473,8 @@ class _Receiver:
         return None
 
     def intended(self, name: str, error: str, detail: str, *, declared: bool) -> str | None:
+        if declared and (name, error) == ("fault:link_loss", "BedNotConnectedError"):
+            return "The link dropped during the hold, so its release could not go out."
         if declared and (self.product, self.selector) == (12, 9):
             if (
                 "sonic" in self.unanswered

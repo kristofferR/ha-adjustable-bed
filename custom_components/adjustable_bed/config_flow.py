@@ -232,6 +232,7 @@ from .const import (
     BED_TYPE_DIAMOND_MATTRESS,
     BED_TYPE_DORSAL,
     BED_TYPE_DOUBLESLEEP,
+    BED_TYPE_DREAM_COMFORT,
     BED_TYPE_DREAM_MOTION,
     BED_TYPE_DREAM_RELAX,
     BED_TYPE_DUNLOPILLO_OFFLINE,
@@ -302,6 +303,7 @@ from .const import (
     BED_TYPE_MLILY0,
     BED_TYPE_MLILY_CLASSIC,
     BED_TYPE_MLILY_REMOTE,
+    BED_TYPE_MOBE_MOTIONBED,
     BED_TYPE_MOK_PLANET,
     BED_TYPE_MOODBASE,
     BED_TYPE_MORPHEUS,
@@ -318,6 +320,7 @@ from .const import (
     BED_TYPE_NEOMOTION,
     BED_TYPE_NEUMA,
     BED_TYPE_NORDIC_ERGO,
+    BED_TYPE_NOWSLEEP,
     BED_TYPE_OCTO,
     BED_TYPE_OKIMIKI,
     BED_TYPE_OKIN_7BYTE,
@@ -398,6 +401,7 @@ from .const import (
     BED_TYPE_VITAPUR_RISEPRO,
     BED_TYPE_VIVASLEEP,
     BED_TYPE_VMATBASIC,
+    BED_TYPE_WHALE_SLEEP,
     BED_TYPE_XPBASE,
     BED_TYPE_ZINUS,
     BED_TYPE_ZSERIES,
@@ -565,6 +569,7 @@ from .const import (
 )
 from .detection import (
     APP_VARIANT_CHOICES,
+    CANDIDATE_LABELS,
     HIDDEN_APP_CHOICES,
     PRODUCT_QUESTION_BED_TYPES,
     PROTOCOL_ROUTES,
@@ -746,6 +751,7 @@ _EXPLICIT_APP_HINTS = frozenset(
         BED_TYPE_REVERIE_REMOTE,
         BED_TYPE_SERTA_MOTION_SIGNATURE,
         BED_TYPE_IFIT,
+        BED_TYPE_MOBE_MOTIONBED,
         BED_TYPE_SECRET_MOTIONBED,
         BED_TYPE_SEALY_SMART_LIFE,
         BED_TYPE_VISPRING,
@@ -1829,6 +1835,8 @@ _DECLARED_QUESTION_ROUTES: Final = frozenset(
         BED_TYPE_LANGJUE,
         BED_TYPE_CHEERS_SMART_BUTLER,
         BED_TYPE_CHEERS_Z_SERIES,
+        BED_TYPE_NOWSLEEP,
+        BED_TYPE_WHALE_SLEEP,
         BED_TYPE_SS_SLEEP,
         BED_TYPE_INNOVA_SLEEP,
         BED_TYPE_PMT,
@@ -3506,8 +3514,8 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
         ):
             # Said before the app's own questions, which would lead nowhere.
             return await self._async_show_split("standalone_only", {"app": app})
-        # Smartlife's unqualified row explicitly selects the KingKoil app.
-        if bed_type == BED_TYPE_SMARTLIFE and variant is None:
+        # Their unqualified row explicitly selects the KingKoil or SIMMONS+ app.
+        if bed_type in (BED_TYPE_SMARTLIFE, BED_TYPE_SIMMONS_PLUS) and variant is None:
             variant = VARIANT_AUTO
         hint = self.context.get(SUGGESTED_VARIANT)
         if variant is None and isinstance(hint, str) and bed_type == self.context.get(
@@ -4377,7 +4385,12 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
         variant = staged.get(CONF_PROTOCOL_VARIANT)
         names = {"selection": self._migration_selection_label(staged)}
         if self._pair_mode == PAIR_MODE_SINGLE_ADDRESS:
-            if single_address_pairing_needs_proof(bed_type, variant) or not (
+            if single_address_pairing_needs_proof(
+                bed_type,
+                variant,
+                address=staged.get(CONF_ADDRESS),
+                capabilities=staged.get("capabilities"),
+            ) or not (
                 supports_single_address_pairing(
                     bed_type,
                     variant,
@@ -4385,6 +4398,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                     capabilities=staged.get("capabilities"),
                     product_type=staged.get(CONF_PRODUCT_TYPE),
                     ble_device_name=staged.get(CONF_BLE_DEVICE_NAME),
+                    address=staged.get(CONF_ADDRESS),
                 )
             ):
                 return "no_sides", names
@@ -4653,13 +4667,22 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
         if entering_langjue:
             for key in langjue_settings:
                 data.pop(key, None)
+        if bed_type == BED_TYPE_IBEDFLEX and variant is None:
+            variant = VARIANT_AUTO
+        # The same type name can mean other tubes in another of its apps.
+        switching_ibedflex = bed_type == data[CONF_BED_TYPE] == BED_TYPE_IBEDFLEX and variant != (
+            data.get(CONF_PROTOCOL_VARIANT) or VARIANT_AUTO
+        )
+        if switching_ibedflex:
+            data.pop(CONF_PRODUCT_TYPE, None)
         if self._migration is not None:
             # Options win over data, as for the running entry.
             saved = {**self._migration.data, **self._migration.options}
             saved_variant = saved.get(CONF_PROTOCOL_VARIANT)
             # Routes whose answers name "auto" explicitly: no saved variant is auto.
             if saved_variant is None and bed_type in (
-                BED_TYPE_LANGJUE, BED_TYPE_LEGGETT_WILINKE, BED_TYPE_SMARTLIFE
+                BED_TYPE_IBEDFLEX, BED_TYPE_LANGJUE, BED_TYPE_LEGGETT_WILINKE, BED_TYPE_SIMMONS_PLUS,
+                BED_TYPE_SMARTLIFE,
             ):
                 saved_variant = VARIANT_AUTO
             if bed_type == saved.get(CONF_BED_TYPE) and variant in (
@@ -4676,6 +4699,8 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                     (*_ROUTE_DEFAULT_KEYS, *langjue_settings)
                     if entering_langjue else _ROUTE_DEFAULT_KEYS
                 )
+                if switching_ibedflex:
+                    restore = (*restore, CONF_PRODUCT_TYPE)
                 if switching_mlily_classic:
                     restore = (*restore, CONF_RICHMAT_CLASSIC_THIRD_SERVICE)
                 for key in restore:
@@ -4965,6 +4990,10 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             return await self.async_step_profile_questions()
         if profile is not None:
             await async_import_profile(self.hass, profile)
+            if profile.seed is not None:
+                self._manual_data = profile.seed(
+                    self.hass, self._manual_data, self._discovery_info
+                )
             self._manual_data.update(profile.settled(self._manual_data))
         return await self._async_finish_family_route()
 
@@ -5738,7 +5767,9 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
         for bed_type in self._disambiguation_types:
             # The detected bed type keeps the variant its advertisement names.
             variant = detection.variant if bed_type == detection.bed_type else None
-            display_name = route_label({CONF_BED_TYPE: bed_type, CONF_PROTOCOL_VARIANT: variant})
+            display_name = CANDIDATE_LABELS.get(bed_type) or route_label(
+                {CONF_BED_TYPE: bed_type, CONF_PROTOCOL_VARIANT: variant}
+            )
             options.append(SelectOptionDict(value=bed_type, label=display_name))
 
         # Every app stays one choice away, with a translated label
@@ -10827,6 +10858,12 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                             )
 
                             select_vitapur_receiver(client, address)
+                        elif bed_type == BED_TYPE_DREAM_COMFORT:
+                            from .beds.jiecang.dream_comfort import (
+                                select_receiver as select_dream_comfort_receiver,
+                            )
+
+                            select_dream_comfort_receiver(client, address)
                         elif bed_type == BED_TYPE_DREAM_MOTION:
                             from .beds.jiecang.dream_motion import (
                                 select_receiver as select_dream_motion_receiver,
@@ -13505,6 +13542,7 @@ class AdjustableBedOptionsFlow(
             capabilities=data.get("capabilities"),
             product_type=data.get(CONF_PRODUCT_TYPE),
             ble_device_name=data.get(CONF_BLE_DEVICE_NAME),
+            address=data.get(CONF_ADDRESS),
         ):
             menu_options.append("pair_sides")
         menu_options.extend(self.estimate_menu_options())
@@ -13817,6 +13855,8 @@ class AdjustableBedOptionsFlow(
         needs_transport_proof = single_address_pairing_needs_proof(
             self.config_entry.data.get(CONF_BED_TYPE),
             self.config_entry.data.get(CONF_PROTOCOL_VARIANT),
+            address=self.config_entry.data.get(CONF_ADDRESS),
+            capabilities=self.config_entry.data.get("capabilities"),
         )
         transport_not_connected = False
         if needs_transport_proof and self._side_transport_supported is None:
@@ -14344,6 +14384,7 @@ class AdjustableBedOptionsFlow(
                 capabilities=current_data.get("capabilities"),
                 product_type=user_input.get(CONF_PRODUCT_TYPE, current_data.get(CONF_PRODUCT_TYPE)),
                 ble_device_name=user_input.get(CONF_BLE_DEVICE_NAME, current_data.get(CONF_BLE_DEVICE_NAME)),
+                address=current_data.get(CONF_ADDRESS),
             ):
                 return self.async_show_form(
                     step_id=step_id,

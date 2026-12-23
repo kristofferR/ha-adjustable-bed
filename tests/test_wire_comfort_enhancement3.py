@@ -146,7 +146,7 @@ def _check_motion(index: int, rows: dict, writes: Writes) -> None:
             button = f"button:apex_{key}" if axis in groups else key
             assert writes[button] == motion + _burst("stopCommand", 2, 1107)
             assert writes[f"hold_{key}"] == motion + _burst("stopCommand", 2, 1200)
-    assert {k for k in rows if k.startswith("hold_")} == {
+    assert {k for k in rows if k.startswith("hold_")} - {"hold_tilt"} == {
         f"hold_{axis}_{direction}" for axis in axes for direction in ("up", "down")
     }
     assert writes["stop_all"] == _burst("stopCommand", 2, 200)
@@ -184,14 +184,14 @@ def _check_live_controls(
             assert writes[name] == _tap(action)
         else:
             refused.add(name)
-    for key, action, available in (
-        ("apex_qs", "QS", index in _TV | {4, 5}),
-        ("apex_tilt", "tilt", index == 6),
-    ):
-        name = f"button:{key}"
-        assert (name in rows) == available
-        if available:
-            assert writes[name] == _tap(action)
+    assert ("button:apex_qs" in rows) == (index in _TV | {4, 5})
+    if "button:apex_qs" in rows:
+        assert writes["button:apex_qs"] == _tap("QS")
+    # Tilt runs two motors, so it repeats like their own keys.
+    assert ("button:apex_tilt" in rows) == ("hold_tilt" in rows) == (index == 6)
+    if index == 6:
+        assert writes["button:apex_tilt"] == _burst("tilt", 10) + _burst("stopCommand", 2, 1107)
+        assert writes["hold_tilt"] == _burst("tilt", 10) + _burst("stopCommand", 2, 1200)
     slots = (1,) if index in (4, 5, 6) else (1, 2)
     assert ("memory_program_2" in rows) == ("memory_recall_2" in rows) == (2 in slots)
     for slot in slots:

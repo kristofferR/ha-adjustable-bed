@@ -13,6 +13,7 @@ from ...alarm import AlarmCapability, AlarmRequest
 from ...card import CARD_MASSAGE, CARD_PRESETS
 from ...codec import okin_nframe as codec
 from ...controller_state import StateKey
+from ...errors import invalid
 from ...profiles.comfort_enhancement3 import (
     GROUP_NAMES,
     MASSAGE_KEYS,
@@ -190,7 +191,10 @@ class ComfortEnhancement3Controller(OkinWakeController):
     def held_control_options(self) -> tuple[str, ...]:
         # Favorites ZG has no proven renewable wire stream. Presets are safe
         # one-shot recalls. Relative massage steps are never held controls.
-        return tuple(k for k in self.profile.keys if k.endswith(("_up", "_down")))
+        # Tilt is a motor key: section 3 up and section 4 down together.
+        return tuple(
+            k for k in self.profile.keys if k.endswith(("_up", "_down")) or k == "tilt"
+        )
 
     @property
     def controller_button_specs(self) -> tuple[ControllerButtonSpec, ...]:
@@ -230,8 +234,10 @@ class ComfortEnhancement3Controller(OkinWakeController):
                 ControllerButtonSpec(
                     "apex_tilt",
                     "Tilt",
-                    lambda c: _apex(c)._preset("tilt"),
+                    lambda c: _apex(c).move("tilt"),
                     scheduler_resource="*",
+                    # A tap follows the movement per tap, like a press of the button.
+                    hold=ControllerHoldSpec("tilt", 200, tap_before_hold=True),
                     invalidates_position=True,
                     card=CARD_PRESETS,
                     translation_key="apex_tilt",
@@ -349,7 +355,6 @@ class ComfortEnhancement3Controller(OkinWakeController):
             "tv",
             "qs",
             "flat",
-            "tilt",
         ):
             raise ValueError("Unsupported preset")
         link = self._live()
@@ -443,6 +448,7 @@ class ComfortEnhancement3Controller(OkinWakeController):
                 action for action, preset in _WAKE_PRESETS.items() if preset in remote.wake_presets
             ),
             slots=WAKE_SLOTS,
+            # Only to clear a wake-up an earlier version put there; see validate_alarm.
             first_slot=0,
             massage=remote.wake_massage,
             massage_intensities=3 if remote.wake_massage else 0,
@@ -469,6 +475,12 @@ class ComfortEnhancement3Controller(OkinWakeController):
 
     def validate_alarm(self, alarm: AlarmRequest) -> None:
         if alarm.enabled:
+            if alarm.slot == 0:
+                # Every massage stop overwrites program 0, so a wake-up there would not go off.
+                raise invalid(
+                    "alarm_value_out_of_range",
+                    device_name=self._coordinator.name, option="slot", min="1", max=str(WAKE_SLOTS),
+                )
             self.validate_wakeup(alarm.slot, self._wake_target(alarm), **self._wake_effects(alarm))
         else:
             codec.schedule_step(alarm.slot, 0, 0, 0, 0)

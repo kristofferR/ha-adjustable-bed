@@ -464,10 +464,10 @@ def test_alarm_restrictions_and_distinct_source_week_paths():
     now = datetime(2026, 11, 22, 12)
     single, triple = controller(), controller(alarm_count=3)
     assert single.alarm_frame(1, True, 7, 30, 0, 0, False, now=now)[2] == 2
-    assert triple.alarm_frame(1, True, 7, 30, 0, 0, False, now=now, weekday_now=now)[2] == 0
+    assert triple.alarm_frame(1, True, 7, 30, 0, 0, False, now=now)[2] == 2
     assert triple.alarm_frame(
-        3, False, 7, 30, 0, 0, False, now=now, weekday_now=now
-    ) == bytes.fromhex("07070001071e00000000")
+        3, False, 7, 30, 0, 0, False, now=now
+    ) == bytes.fromhex("07070201071e00000000")
     with pytest.raises(ValueError, match="slot"):
         single.alarm_frame(2, True, 7, 30, 0, 0, False)
     with pytest.raises(ValueError, match="soft wake"):
@@ -518,7 +518,7 @@ async def test_registered_alarm_service_validates_every_target_before_writes(has
         first.set_alarm.assert_awaited_once()
         second.set_alarm.assert_awaited_once()
         # The app's repeat bits: 1 Sunday, 2 Monday, 64 Saturday; its default action.
-        assert first.set_alarm.await_args.kwargs["week"] == 0b1000011
+        assert first.set_alarm.await_args.kwargs["week"] == 0b11000011
         assert first.set_alarm.await_args.kwargs["type_index"] == 0
 
 

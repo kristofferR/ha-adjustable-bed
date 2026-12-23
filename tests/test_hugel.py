@@ -314,6 +314,38 @@ async def test_esphome_save_requires_confirmation_and_holds_slot(runtime, monkey
     target._cancel_disconnect_timer()
 
 
+async def test_release_and_stop_go_out_after_an_unanswered_proxy_write(runtime, monkeypatch):
+    target, client, _writer, _notify, _bus = runtime
+    client._backend = Mock(
+        spec=ESPHomeClient, address=ADDRESS, _address_as_int=int(ADDRESS.replace(":", ""), 16),
+        _source="AA:BB:CC:DD:EE:02", _client=object(),
+    )
+    monkeypatch.setattr(target, "_async_refresh_proxy_gatt_client", AsyncMock())
+    frames = []
+
+    async def silent_key(_char, frame, *, response):
+        frames.append(frame)
+        if frame == MOVE:
+            await asyncio.Event().wait()
+
+    with virtual_clock():
+        assert await target.async_connect()
+        client.write_gatt_char.side_effect = silent_key
+        with pytest.raises(BedNotConnectedError):
+            await target.async_execute_controller_command(lambda c: c.hold_control("back_up", 1050))
+        assert frames == [MOVE, STOP]
+        for sent in ([MOVE, STOP, STOP], [MOVE, STOP, STOP, STOP]):
+            with pytest.raises(BedNotConnectedError) as unconfirmed:
+                await target.async_stop_command()
+            assert unconfirmed.value.translation_key == "bed_stop_unconfirmed"
+            assert frames == sent
+        target.cancel_command.clear()
+        with pytest.raises(BedNotConnectedError):
+            await target.controller.hold_control("back_up", 1050)
+        assert frames == sent
+    target._cancel_disconnect_timer()
+
+
 async def test_under_bed_light_button_uses_admitted_writer_and_release(runtime):
     target, _client, writer, _notify, bus = runtime
     events = []

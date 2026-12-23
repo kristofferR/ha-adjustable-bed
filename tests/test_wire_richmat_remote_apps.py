@@ -148,4 +148,4 @@ def test_the_bed_refuses_another_buttons_gesture():
         write(400, "6e010046b5")
     # RMControl puts the length first; these apps never do.
     with pytest.raises(ValueError, match="never sends"):
-        write(400, "6e0820050100009c")
+        write(400, "6e2008050100009c")

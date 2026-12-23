@@ -237,3 +237,14 @@ VECTORS = (
     (3, "0706126b20f507", "aa1014e5ba7e413e5d0c819f31bd10c63daa0f7b"),
     (3, "0706126b20f861", "aa10153ee482b446d662942dd52becadf4a7dc0008"),
 )
+
+# The app's sender drops a zero byte at the start of the ciphertext and writes checksums
+# 0001 to 00FF wrong. For these of its writes, Home Assistant sends the complete frame instead.
+WHOLE = {
+    # One byte short: the left alarms with only the second one, 08:00, on.
+    "aa1014065f3230780a8ba3990021b61e646a0ccc": "aa101500065f3230780a8ba3990021b61e646a79af",
+    # One byte short, then twice a wrong checksum: the clock.
+    "aa1014e5ba7e413e5d0c819f31bd10c63daa0f7b": "aa101500e5ba7e413e5d0c819f31bd10c63daa7a18",
+    "aa10157d3c748c5ebf3483378a4e1bd6eed0270007": "aa10157d3c748c5ebf3483378a4e1bd6eed0277c00",
+    "aa10153ee482b446d662942dd52becadf4a7dc0008": "aa10153ee482b446d662942dd52becadf4a7dc0800",
+}

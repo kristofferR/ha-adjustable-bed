@@ -23,6 +23,7 @@ from .base import BedController, require_controller
 from .bluez_write import native_bluez_backend, write_bluez_with_admission
 from .catalog_buttons import catalog_button
 from .entity_specs import ControllerButtonSpec, ControllerMotorHoldSpec, MotorControlSpec
+from .proxy_write import response_uncertain
 
 if TYPE_CHECKING:
     from bleak import BleakClient
@@ -132,7 +133,9 @@ class _Link:
     subscribed: dict[int, object] = field(default_factory=dict)
     ready: bool = False
     release_pending: bool = False
-    key_response_uncertain: bool = False
+    # Key writes nobody answered in time. A backend that does not correlate replies
+    # may hand their late answers to the writes after them, in order.
+    unanswered: int = 0
     led_mask: int = 0
     status_octet: int | None = None
     css_range: int | None = None
@@ -293,7 +296,7 @@ class VispringController(BedController):
 
         def admit() -> None:
             self._require_current(link)
-            if writer is link.roles.key and link.key_response_uncertain:
+            if writer is link.roles.key and link.unanswered and frame != link.roles.encode(0):
                 raise BedNotConnectedError("bed_stop_unconfirmed")
             if deadline is not None and (
                 cancel.is_set() or caller_cancelling() or loop.time() >= deadline
@@ -349,14 +352,15 @@ class VispringController(BedController):
                         write_operation=guarded_write if backend is not None else None,
                         settle_write=True, write_timeout=_GATT_TIMEOUT,
                     )
-                except TimeoutError:
+                except (BleakError, TimeoutError) as error:
                     # A settled write can fail after the press deadline cancelled
                     # its caller. Preserve that failure through the outer timer.
-                    backend_timed_out = True
-                    if submitted_at is not None and writer is link.roles.key and writer.response and backend is None:
-                        # This backend may match the delayed response to the next
-                        # write. Retire its key writer for the rest of this link.
-                        link.key_response_uncertain = True
+                    backend_timed_out = isinstance(error, TimeoutError)
+                    if (
+                        submitted_at is not None and writer is link.roles.key and writer.response
+                        and backend is None and response_uncertain(error, link.client, writer.char)
+                    ):
+                        link.unanswered += 1
                     raise
                 finally:
                     if lease_waiter is not None:
@@ -384,8 +388,10 @@ class VispringController(BedController):
         loop = asyncio.get_running_loop()
         last_error: BleakError | ConnectionError | TimeoutError | None = None
         sent = False
+        # The answers to older keys come first and confirm nothing about these.
+        owed, answers = link.unanswered, 0
         # A hold sends its immediate release and ten zero ticks. An explicit
-        # idle STOP stops at the first completed write, using the same retry cap.
+        # idle STOP stops at the first confirmed write, using the same retry cap.
         for tick in range(app.RELEASE_TICKS + 1):
             started = loop.time()
             try:
@@ -394,10 +400,6 @@ class VispringController(BedController):
                 if idle_stop and tick == 0 and not isinstance(error, TimeoutError):
                     raise
                 last_error = error
-                # Native BlueZ correlates its replies. Write commands have no
-                # ATT response to misassociate. Other timed-out writers must stop.
-                if link.key_response_uncertain:
-                    break
             except ConnectionError as error:
                 if idle_stop and tick == 0:
                     raise
@@ -405,9 +407,10 @@ class VispringController(BedController):
                 break
             else:
                 if submitted is not None:
-                    if idle_stop:
+                    answers += 1
+                    sent = answers > owed
+                    if idle_stop and sent:
                         return
-                    sent = True
                     started = submitted
             if 0 < tick < app.RELEASE_TICKS:
                 await self._wait(fresh, started + _INTERVAL)
@@ -420,6 +423,11 @@ class VispringController(BedController):
         link.release_pending = False
         if context is not None:
             context.cleanup_stop_sent = True
+
+    @property
+    def requires_connection_reset(self) -> bool:
+        # A new link has no old answers to mistake for the next key's.
+        return self._link is not None and self._link.unanswered > 0
 
     async def _press(self, word: int, duration_ms: int, cancel: asyncio.Event) -> None:
         link = self._live()

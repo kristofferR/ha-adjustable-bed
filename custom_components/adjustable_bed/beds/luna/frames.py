@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import asyncio
-from collections.abc import Collection
+from collections.abc import Callable, Collection
 
 from ...command_scheduler import (
     capture_caller_cancellation,
@@ -119,12 +119,26 @@ class LunaFrameController(LunaController):
             await self._send_release(link, self._pending_release[1])
             self._pending_release = None
 
-    async def write_command(
-        self, command: bytes, repeat_count: int = 1, repeat_delay_ms: int = 100,
-        cancel_event: asyncio.Event | None = None,
+    async def _send(
+        self,
+        link: Link,
+        frame: bytes,
+        cancel: asyncio.Event,
+        *,
+        track: bool = True,
+        delay_ms: int = 0,
+        idle_only: bool = False,
+        on_submit: Callable[[], None] | None = None,
+        on_written: Callable[[], None] | None = None,
     ) -> None:
-        await self._finish_pending_release(self._live())
-        await super().write_command(command, repeat_count, repeat_delay_ms, cancel_event)
+        """Send one frame, after a release the previous hold could not deliver."""
+        if track and not self._motion:
+            await self._finish_pending_release(link)
+        await super()._send(
+            link, frame, cancel,
+            track=track, delay_ms=delay_ms, idle_only=idle_only, on_submit=on_submit,
+            on_written=on_written,
+        )
 
     async def stop_all(self) -> None:
         context = current_command_context()
@@ -132,8 +146,7 @@ class LunaFrameController(LunaController):
             return
         link = self._live()
         if self._pending_release is not None and self._pending_release[0] is link:
-            await self._send(link, self._pending_release[1], asyncio.Event())
-            self._pending_release = None
+            await self._finish_pending_release(link)
             return
         if self.release_only_active_key:
             return

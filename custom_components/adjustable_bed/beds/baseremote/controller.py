@@ -26,7 +26,7 @@ from ...card import (
 from ...command_scheduler import current_command_context, note_frame_skipped
 from ...const import CONF_BASEREMOTE_SINGLE_BASE
 from ...controller_state import StateKey
-from ...errors import failed, invalid
+from ...errors import BedNotConnectedError, failed, invalid
 from ...execution import NO_EXECUTION_CAPABILITIES, ExecutionCapabilities
 from ...profiles.baseremote import (
     ALARM_SPACING_MS,
@@ -44,7 +44,7 @@ from ...profiles.baseremote import (
 from ...profiles.richmat import RICHMAT_CODES
 from ...state_keys import MASSAGE_TIMER_MINUTES, UNDER_BED_LIGHTS_ON, UNDER_BED_LIGHTS_RGB
 from ..base import CONTROLLER_GESTURE_RELEASE, BedController
-from ..cancellation import settled
+from ..cancellation import attempt_all, settled
 from ..catalog_buttons import Kind, catalog_button, classify, on_off_switch, unique_buttons
 from ..entity_specs import (
     ControllerButtonSpec,
@@ -689,6 +689,7 @@ class BaseRemoteController(SessionController):
                 gesture.label,
                 partial(_press, gesture=gesture),
                 kind=kind,
+                key_code=button.code(long=gesture.long),
                 hold=ControllerHoldSpec(gesture.key, release_button_key=_RELEASE)
                 if self._held(gesture)
                 else None,
@@ -1030,8 +1031,12 @@ class BaseRemoteController(SessionController):
         if self._group_only or CONTROLLER_GESTURE_RELEASE.get():
             return
         with self._transaction() as session:
-            for mode in (0,) if session.wire == "RAW" else self._modes:
-                await self._release(HELD_RELEASE_MS, mode=mode)
+            await attempt_all(
+                partial(self._release, HELD_RELEASE_MS, mode=mode)
+                for mode in ((0,) if session.wire == "RAW" else self._modes)
+            )
+            if self._session is not session:
+                raise BedNotConnectedError  # A release after the lost link was left out.
 
     async def set_massage_timer(self, minutes: int) -> None:
         value = self._massage_timer_values.get(minutes)

@@ -13,7 +13,6 @@ from homeassistant.config_entries import SOURCE_RECONFIGURE
 from homeassistant.exceptions import ServiceValidationError
 from pytest_homeassistant.common import MockConfigEntry
 
-from custom_components.adjustable_bed.beds.bryte.session import Link
 from custom_components.adjustable_bed.beds.bryte.sleep import BryteSleepController
 from custom_components.adjustable_bed.beds.bryte.sleep_state import (
     CHECK,
@@ -43,7 +42,7 @@ from scripts.wire_beds.bryte import build
 from scripts.wire_inputs import case
 from tests.error_helpers import raises_key
 from tests.form_helpers import finish_new_bed, past_fitting_apps, select_options
-from tests.test_bryte import advert, register
+from tests.test_bryte import _short_answers, advert, lose_answer, register  # noqa: F401
 from tests.test_bryte import bed as balance_bed
 from tests.test_bryte import connect as connect_balance
 
@@ -1093,32 +1092,6 @@ async def command(ctrl, action):
 
     handle = await scheduler.enqueue(CommandIntent(execute, resources=command_resources("x")))
     return await handle.future
-
-
-def lose_answer(receiver, op, *, then=lambda: None):
-    """Let the mattress act on a request whose answer never arrives."""
-    respond = receiver.respond
-
-    def respond_quietly(action, uuid, data, now_ms, notify):
-        if action != "write" or data[0] != op:
-            return respond(action, uuid, data, now_ms, notify)
-        result = respond(action, uuid, data, now_ms, lambda *_: None)
-        if data[2] == 1:
-            then()
-        return result
-
-    receiver.respond = respond_quietly
-    return respond
-
-
-@pytest.fixture
-def short_answers(monkeypatch):
-    exchange = Link.exchange
-
-    async def soon(self, *args, timeout=0.02, **kwargs):
-        return await exchange(self, *args, timeout=min(timeout, 0.02), **kwargs)
-
-    monkeypatch.setattr(Link, "exchange", soon)
 
 
 @pytest.mark.parametrize("save", [False, True])

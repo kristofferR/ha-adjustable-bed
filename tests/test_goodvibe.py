@@ -158,6 +158,36 @@ async def test_process_choices_survive_controller_replacement_and_handoff(coordi
     assert not controller(coordinator).choices.hold
 
 
+async def test_press_setting_swaps_the_held_keys_as_in_the_app(coordinator):
+    """While "release" is on, these remotes' long-press keys send the empty key."""
+    selector = next(key for key, row in PRODUCTS.items() if row.label == "BRRM")
+    obj = controller(coordinator, selector)
+    obj._delay = AsyncMock(return_value=True)
+
+    def action(label, *, force_long):
+        return next(
+            key for key in obj.control_actions
+            if obj.actions[key].label == label and obj.actions[key].force_long is force_long
+        )
+
+    async def zero_gravity_long():
+        coordinator.client.write_gatt_char.reset_mock()
+        await obj.press(action("deviceFunctionItemZeroGravity", force_long=True), 10)
+        return writes(coordinator)[0].hex()
+
+    names = {spec.name for spec in obj.controller_button_specs}
+    assert {"Press and release", "Press and hold"} <= names
+    empty, save = "6e0100006f", "6e010066d5"
+    assert obj.choices.release and await zero_gravity_long() == empty
+    # In the app's code the two setting keys are named after motors: "Press and hold"
+    # turns release off,
+    await obj.press(action("deviceFunctionItemFootUpAndHeadDown", force_long=False), 10)
+    assert await zero_gravity_long() == save
+    # and "Press and release" turns it on again.
+    await obj.press(action("deviceFunctionItemHeadUpAndFootDown", force_long=False), 10)
+    assert await zero_gravity_long() == empty
+
+
 async def test_old_callbacks_cannot_publish_into_new_link(coordinator):
     obj = controller(coordinator)
     initial = obj.choices.events.copy()

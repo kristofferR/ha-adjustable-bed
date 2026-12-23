@@ -388,7 +388,7 @@ class DoctorSleepController(SelectedSurfaceController):
         }
         for spec in super().controller_button_specs:
             code = guarded.get(spec.key)
-            if code is not None or spec.requires_confirmation:
+            if code is not None or spec.requires_confirmation and not spec.enforce_confirmation:
                 spec = replace(
                     spec,
                     requires_confirmation=True,

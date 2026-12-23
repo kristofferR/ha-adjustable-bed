@@ -43,7 +43,7 @@ def _render(apps: Iterable[str]) -> str:
 
 
 def render() -> str:
-    own_tables = ("bedtech_classic", "doctor_sleep", POSH_LAVISH, *RMBED_BUILDS)
+    own_tables = ("bedtech_classic", "doctor_sleep", "fafacasa", POSH_LAVISH, *RMBED_BUILDS)
     return _render(app for app in APPS if app not in own_tables)
 
 

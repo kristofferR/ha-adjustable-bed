@@ -347,11 +347,14 @@ class MaxprimeController(SessionController):
             label = action.label
             if key.endswith(("_hold", "_hold_raw", "_hold_framed")) and action.repeat:
                 label += " (hold)"
+            button = self._button(action.node)
+            long = action.resource == button.resource_keys.get("press_long", "").removeprefix("@string/")
             specs.append(
                 catalog_button(
                     key,
                     label,
                     partial(press, key=key),
+                    key_code=button.code(long=long),
                     kind=action.kind,
                     meaning=action.label,
                     hold=ControllerHoldSpec(key, release_button_key=RELEASE_KEY)

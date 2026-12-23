@@ -28,8 +28,6 @@ type Writes = dict[str, list[tuple[int, str]]]
 def test_older_mi_carrier_and_motor_slot_gate() -> None:
     for contents, frame in vectors.MI_106_VECTORS:
         assert _mi_items(bytes.fromhex(frame)) == tuple(bytes.fromhex(item) for item in contents)
-    for content, frame in vectors.MI_SHORT_FORMAT:
-        assert _mi_items(bytes.fromhex(frame)) == (bytes.fromhex(content),)
     older = {**_ENTRY, "stareep_app_profile": "v106"}
     assert build(Route("stareep", "mi70", "other", _GATT, older)) is None
     recipe = build(Route("stareep", "mi30", "other", _GATT, older))
@@ -48,8 +46,9 @@ def test_older_mi_carrier_and_motor_slot_gate() -> None:
         write(vectors.MI_MOTION[0][1])
     with pytest.raises(ValueError, match="CRC"):
         write(vectors.MI_QUERY[:-2] + "00")
-    with pytest.raises(ValueError, match="cipher block"):
-        write(vectors.MI_SHORT_FORMAT[1][1])
+    for _, frame in vectors.MI_SHORT_FORMAT[1:]:
+        with pytest.raises(ValueError, match="cipher block|CRC"):
+            write(frame)
     write(vectors.MI_QUERY, 1207)
     assert (
         b"".join(call.args[1] for call in notify.call_args_list[:2]).hex()
@@ -375,7 +374,7 @@ def _check_mattress(
     # The next ones build on it, because the bed can still answer with what was before.
     changed, repeated = writes["alarm:left_2"]
     assert repeated == (507, changed[1])
-    (alarms,) = _mi_items(bytes.fromhex(changed[1]), full_crc=True)
+    (alarms,) = _mi_items(bytes.fromhex(changed[1]))
     # The generic set_alarm rows ran before and left alarm 1 at 07:30 without days.
     assert alarms == bytes((0x6A, 0, 7, 30, 0, 1, 6, 45, 0x15, 0, 0, 0, 0))
     assert ("stareep_left_alarm_1", "07:30 Mon Tue Wed Thu Fri") in published

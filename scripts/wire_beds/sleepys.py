@@ -38,8 +38,9 @@ _1625 = "62741625-52f9-8864-b1ab-3b3a8d65950b"
 _MAKER = "00002a29-0000-1000-8000-00805f9b34fb"
 _SOFTWARE = "00002a28-0000-1000-8000-00805f9b34fb"
 _WAKE = bytes.fromhex("5a0b00a5")
-_BOX15_KEYS = {0, 1, 2, 4, 8, 16, 32, 0x1000, 0x08000000}
-_BOX24_KEYS = {0, 1, 2, 3, 4, 0x60, 0x66}
+_BOX15_KEYS = {0, 1, 2, 4, 8, 0x40, 0x80, 0x1000, 0x08000000}
+_BOX24_KEYS = {0, 1, 2, 4, 8, 0x1000, 0x08000000}
+_1525 = "62741525-52f9-8864-b1ab-3b3a8d65950b"
 _UART = (_NUS, _TX, _NUS, _RX)
 _ENDPOINTS = {
     **dict.fromkeys(
@@ -57,7 +58,7 @@ _ENDPOINTS = {
         "00001000-0000-1000-8000-00805f9b34fb",
         "00001002-0000-1000-8000-00805f9b34fb",
     ),
-    "BOX3633": (_BOX24, "62741525-52f9-8864-b1ab-3b3a8d65950b", _BOX24, _1625),
+    "BOX3633": (_BOX24, _1525, _BOX24, _1625),
 }
 _MOTORS = {
     f"{motor}{direction}": (i, step)
@@ -136,9 +137,14 @@ class WriteOnly:
                 raise ValueError("invalid historical BOX15 frame")
             stop = not any(data[3:8])
         else:
-            if data[:-1] != bytes.fromhex("a55a00000020") or data[-1] not in _BOX24_KEYS:
+            if (
+                len(data) != 7
+                or data[:2] != b"\x05\x02"
+                or data[-1]
+                or int.from_bytes(data[2:6], "big") not in _BOX24_KEYS
+            ):
                 raise ValueError("invalid historical BOX24 frame")
-            stop = data[-1] == 0
+            stop = not any(data[2:6])
         if not stop and self.active not in (None, data):
             raise ValueError("Sleepy's key changed before STOP")
         self.active = None if stop else data
@@ -220,7 +226,7 @@ class Sleepys:
                     notify(
                         self.rx,
                         bytes.fromhex(
-                            "a50c0000010c0703" if self.reports_positions else "a50c0000010a0703"
+                            "a50c000001060703" if self.reports_positions else "a50c000001050703"
                         ),
                     )
             self._status(now_ms, notify)
@@ -415,8 +421,8 @@ def build(route: Route) -> Recipe | None:
         return char in services.get(service, ()) and set(roles).issubset(offered)
 
     if route.bed_type in {"sleepys_box15", "sleepys_box24"} and route.variant in (None, "auto"):
-        service, writer = (_BOX15, _FFE9) if route.bed_type == "sleepys_box15" else (_BOX24, _1625)
-        if has(service, writer, "write" if writer == _FFE9 else "write-without-response"):
+        service, writer = (_BOX15, _FFE9) if route.bed_type == "sleepys_box15" else (_BOX24, _1525)
+        if has(service, writer, "write"):
             return Recipe(WriteOnly(writer), finite=FiniteProbe(cover("back", "open"), 550, 260))
         return None
     app = route.bed_type == "sleepys_elite_app"

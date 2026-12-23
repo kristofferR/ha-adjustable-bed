@@ -43,6 +43,7 @@ from ..profiles.okin_nframe import (
 )
 from .base import BedController, ProfileExecution
 from .builder import BuildContext
+from .cancellation import settled
 from .catalog_buttons import as_save
 from .entity_specs import ControllerButtonSpec, MotorCommandCallable, MotorControlSpec
 
@@ -461,20 +462,7 @@ class AdjustableLumbarController(
             if failure is not None:
                 raise failure
 
-        task = asyncio.create_task(release())
-        cancelled = False
-        while not task.done():
-            try:
-                await asyncio.shield(task)
-            except asyncio.CancelledError:
-                cancelled = True
-            except Exception:
-                break
-        if cancelled:
-            if not task.cancelled():
-                task.exception()
-            raise asyncio.CancelledError
-        task.result()
+        await settled(release())
 
     async def _move(self, action: str) -> None:
         count, delay = self.motor_pulse_settings()

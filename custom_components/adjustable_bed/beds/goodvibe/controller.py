@@ -58,7 +58,8 @@ from ..entity_specs import (
     sleep_flag_binary_sensor_spec,
     sleep_rate_sensor_spec,
 )
-from ..richmat.labels import function_label, tap_saves
+from ..richmat.key_names import KeyNames, key_names
+from ..richmat.labels import PRESS_SETTING, function_label, tap_saves
 from . import protocol as p
 from .catalog import ACTION_EXPANSIONS, ACTIONS, PRODUCT_ACTIONS, PRODUCTS, Action
 from .receive import Notifications
@@ -190,6 +191,8 @@ def light_option(seconds: int) -> str:
 
 
 def label(action: Action) -> str:
+    if action.memory_toggle and action.label in PRESS_SETTING:
+        return PRESS_SETTING[action.label]
     suffix = " (long press)" if action.force_long else ""
     return function_label(action.label) + suffix
 
@@ -297,9 +300,8 @@ class GoodVibeController(BedController):
 
         def initial() -> Choices:
             choices = Choices(
-                release=(catalog.release_initially if self.product is None
-                         else (self.product.label not in ("BRRM", "APRM", "YFRM", "YGRM"))
-                         == catalog.release_initially)
+                release=self.product is not None
+                and self.product.label in ("BRRM", "APRM", "YFRM", "YGRM")
             )
             if runtime := self.catalog.runtimes.get(profile):
                 choices.release = runtime.initial_release
@@ -335,6 +337,10 @@ class GoodVibeController(BedController):
         self._last_event: str | None = None
         self._rejection: str | None = None
         self._next_write_at = 0.0
+
+    @property
+    def key_names(self) -> KeyNames | None:
+        return key_names(self.product.label if self.product else None)
 
     @property
     def snore_available(self) -> bool:
@@ -1338,10 +1344,10 @@ class GoodVibeController(BedController):
             deadline += bed.tick_ms / 1000
         cancel = self._coordinator.cancel_command
         long = action.force_long or memory
-        # The artifact replaces flagged items with the None descriptor while its local release mode is off.
+        # The apps replace flagged items with the None descriptor while their local release mode is on.
         substituted = (
             self.product.label in ("BRRM", "YFRM", "YGRM")
-            and self.choices.release == self.catalog.substitute_when_release
+            and self.choices.release
             and action.force_long
         )
         frame = (

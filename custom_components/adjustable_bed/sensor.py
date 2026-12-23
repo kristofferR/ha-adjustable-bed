@@ -31,7 +31,7 @@ from .const import (
     CONF_PROTOCOL_VARIANT,
     DEFAULT_MOTOR_COUNT,
 )
-from .controller_state import ControllerState, StateKey
+from .controller_state import AnyStateKey, ControllerState, StateKey, sided
 from .entity import AdjustableBedEntity
 from .entity_discovery import async_setup_dynamic_entities
 from .entity_runtime import EntityRuntime
@@ -303,9 +303,12 @@ class AdjustableBedMassageSensor(AdjustableBedEntity, SensorEntity):
     @property
     def native_value(self) -> str | int | None:
         """Return the value the controller last published."""
-        key = self.entity_description.state_key
+        base_key = self.entity_description.state_key
         state = self._coordinator.controller_state
-        if key != MASSAGE_TIMER_MINUTES:
+        key = sided(base_key, self._coordinator.controller_side)
+        if key not in state:
+            key = base_key
+        if base_key != MASSAGE_TIMER_MINUTES:
             # Like the massage number, a connected bed with no report yet shows zero.
             if key not in state:
                 return None if self._coordinator.controller is None else 0
@@ -372,6 +375,11 @@ class AdjustableBedControllerStateSensor(AdjustableBedEntity, SensorEntity):
             self._unregister_callback = None
         await super().async_will_remove_from_hass()
 
+    def _value_key(self, state: ControllerState) -> AnyStateKey:
+        """Return this side's own key when the bed publishes one, else the shared key."""
+        key = sided(self._spec.state_key, self._coordinator.controller_side)
+        return key if key in state else self._spec.state_key
+
     def _cancel_retention_timer(self) -> None:
         if self._retention_timer is not None:
             self._retention_timer.cancel()
@@ -398,7 +406,8 @@ class AdjustableBedControllerStateSensor(AdjustableBedEntity, SensorEntity):
         def expire() -> None:
             self._retention_timer = None
             if self._coordinator.controller is not None:
-                live = self._coordinator.controller_state.get(self._spec.state_key)
+                state = self._coordinator.controller_state
+                live = state.get(self._value_key(state))
                 if isinstance(live, (str, int, float, datetime)) and not isinstance(live, bool):
                     self._arm_retention_timer()
                     return
@@ -443,13 +452,13 @@ class AdjustableBedControllerStateSensor(AdjustableBedEntity, SensorEntity):
     @callback
     def _handle_controller_state_update(self, state: ControllerState) -> None:
         """Refresh when this sensor or one of its attributes changed."""
-        watched = {self._spec.state_key, *self._spec.attribute_keys}
-        if not watched.intersection(state):
+        key = self._value_key(state)
+        if not {key, *self._spec.attribute_keys}.intersection(state):
             return
-        if self._spec.state_key in state and (
+        if key in state and (
             self._retention_seconds is not None or self._countdown_bucket_minutes is not None
         ):
-            raw = state[self._spec.state_key]
+            raw = state[key]
             value: str | int | float | datetime | None = (
                 raw if isinstance(raw, (str, int, float, datetime)) and not isinstance(raw, bool) else None
             )
@@ -495,7 +504,8 @@ class AdjustableBedControllerStateSensor(AdjustableBedEntity, SensorEntity):
             return self._countdown_value
         if self._retained_value is not None:
             return self._retained_value
-        value = self._coordinator.controller_state.get(self._spec.state_key)
+        state = self._coordinator.controller_state
+        value = state.get(self._value_key(state))
         return value if isinstance(value, (str, int, float, datetime)) else None
 
     @property

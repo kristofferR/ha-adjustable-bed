@@ -77,8 +77,8 @@ def test_cb25_independent_clock_and_motor_selection(
         [29, 41, 17, 18, 23, 27],
     ] in trace.stream.published
     # Non-Star CB254202 revision 155 and F23 derivatives also use the Star clock.
-    clock = ("074a010502030405", "074a070410021338")[instant]
-    sync = ("074a010502030408", "074a07041002133b")[instant]
+    clock = ("074a010205030405", "074a071004021338")[instant]
+    sync = ("074a010205030408", "074a07100402133b")[instant]
     if name != "cb25":
         clock, sync = "5a14" + clock + "a5", "5a14" + sync + "a5"
     startup = [(100, _KEEP), (200, clock)] if star else [(100, clock)]
@@ -148,8 +148,8 @@ def test_cb37_configuration_retry_during_latched_arrow_and_alarm_slot_zero(insta
     trace = UartTrace(wire_store.load(family="calma_alternate"), "calma:cb37", instant)
     assert trace.info["time_controls"] == ["clock", "alarm"]
     assert trace.stream.operations[0] == (0, "connect", RX, "notify", b"")
-    clock = ("aa00000301081a01050203040500", "aa00000301081a07041002133805")[instant]
-    sync = ("aa00000301081a01050203040800", "aa00000301081a07041002133b05")[instant]
+    clock = ("aa00000301081a01020503040500", "aa00000301081a07100402133805")[instant]
+    sync = ("aa00000301081a01020503040800", "aa00000301081a07100402133b05")[instant]
     query = "2a000003810100"
     assert trace.writes("connect") == [
         (100, _PAGE1),
@@ -181,14 +181,14 @@ def test_cb37_configuration_retry_during_latched_arrow_and_alarm_slot_zero(insta
     for key, frame, reply, time, enabled in (
         (
             "alarm:anti_snore",
-            "aa000003020800048101061e0000",
+            "aa000003020800810401061e0000",
             "aa000003810000810001061e000000",
             "06:30",
             True,
         ),
         (
             "alarm:disable",
-            "aa00000302080009000000000000",
+            "aa00000302080000090000000000",
             "aa0000038100000000000000000000",
             "00:00",
             False,

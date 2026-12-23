@@ -1,0 +1,96 @@
+{
+  "layouts": {
+    "suta_intretech": {
+      "properties": {
+        "0000fff1-0000-1000-8000-00805f9b34fb": ["write", "write-without-response"],
+        "0000fff2-0000-1000-8000-00805f9b34fb": ["notify"]
+      },
+      "services": {
+        "0000ff00-0000-1000-8000-00805f9b34fb": [
+          "0000fff1-0000-1000-8000-00805f9b34fb",
+          "0000fff2-0000-1000-8000-00805f9b34fb"
+        ]
+      }
+    }
+  },
+  "scenarios": {
+    "suta_intretech": {
+      "bed_type": "suta_intretech",
+      "protocol_variant": "suta_900i",
+      "layout_id": "suta_intretech",
+      "entry_data": {
+        "ble_device_name": "SUTA 900i",
+        "motor_count": 4,
+        "has_massage": true,
+        "suta_intretech_pin": ""
+      },
+      "environment": {
+        "address": "A4:0D:BC:11:22:33",
+        "motor_count": 4,
+        "disable_angle_sensing": false,
+        "preserve_hass_data": true
+      },
+      "startup": ["async_on_connect"],
+      "cache_feedback": true,
+      "receiver_options": {"intretech": true, "bed_count": 2, "fw_minor": 22}
+    },
+    "suta_intretech:500i": {
+      "bed_type": "suta_intretech",
+      "protocol_variant": "suta_500i",
+      "layout_id": "suta_intretech",
+      "entry_data": {
+        "ble_device_name": "SUTA 500i",
+        "motor_count": 2,
+        "has_massage": true,
+        "suta_intretech_pin": ""
+      },
+      "environment": {
+        "address": "A4:0D:BC:11:22:34",
+        "motor_count": 2,
+        "disable_angle_sensing": false,
+        "preserve_hass_data": true
+      },
+      "startup": ["async_on_connect"],
+      "cache_feedback": true,
+      "receiver_options": {"intretech": true, "bed_count": 1, "fw_minor": 21}
+    },
+    "suta_intretech:legacy_900i": {
+      "bed_type": "suta_intretech",
+      "protocol_variant": "suta_900i",
+      "layout_id": "suta_intretech",
+      "entry_data": {
+        "ble_device_name": "SUTA 900i",
+        "motor_count": 4,
+        "has_massage": true
+      },
+      "environment": {
+        "address": "AA:BB:CC:11:22:35",
+        "motor_count": 4,
+        "disable_angle_sensing": true,
+        "preserve_hass_data": true
+      },
+      "startup": ["async_on_connect"],
+      "cache_feedback": true,
+      "receiver_options": {"intretech": false}
+    },
+    "suta_intretech:legacy_500i": {
+      "bed_type": "suta_intretech",
+      "protocol_variant": "suta_500i",
+      "layout_id": "suta_intretech",
+      "entry_data": {
+        "ble_device_name": "SUTA 500i",
+        "motor_count": 2,
+        "has_massage": true
+      },
+      "environment": {
+        "address": "AA:BB:CC:11:22:36",
+        "motor_count": 2,
+        "disable_angle_sensing": true,
+        "preserve_hass_data": true
+      },
+      "startup": ["async_on_connect"],
+      "cache_feedback": true,
+      "receiver_options": {"intretech": false}
+    }
+  }
+}

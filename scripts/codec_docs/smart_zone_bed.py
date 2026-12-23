@@ -92,7 +92,7 @@ def solaire_layouts() -> str:
     profile = app.SOLAIRE
     return _block(
         _table(
-            ("Solaire choice", "Pressure channels"),
+            ("Mattress choice", "Pressure channels"),
             (
                 (layout.label, ", ".join(f"{z.label} = {z.channel}" for z in layout.zones))
                 for layout in app.SOLAIRE_LAYOUTS.values()
