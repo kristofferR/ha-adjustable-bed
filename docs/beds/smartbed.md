@@ -473,10 +473,11 @@ is required by these profiles.
 
 #### Controls
 
-Use the generated tables for each builder's actual frames. P2 cannot send hips
-or M2 commands. Its absolute intensity is shared across massage zones. P4 uses
-different hips masks and alarm choices. Older light and massage on/off controls
-that send the same toggle frame remain toggles, rather than assumed inverse pairs.
+Use the generated tables for each builder's actual frames. P1 and P2 cannot send
+hips commands, and P2 no M2 command. P2's absolute intensity is shared across
+massage zones. P4 uses different hips masks and alarm choices. Older light and
+massage on/off controls that send the same toggle frame remain toggles, rather
+than assumed inverse pairs.
 Raw configuration bytes, parser state and capability metadata stay in diagnostics.
 
 With the sonic module, the **Speaker** media player sets the music volume (0 to
