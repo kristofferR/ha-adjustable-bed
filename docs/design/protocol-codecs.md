@@ -913,6 +913,15 @@ Kenko Patto Relax can report light settings even though only its built-in
 routines write them. The manual gate stays separate from the receiver flags
 that filter routine writes.
 
+Vida Mais, Haiflex, Damie, Trinomio, Plenosono, 7Connect and Sleep AZ ship the
+same protocol code. Their profiles add the body picture's point names, the
+sections a build switches off and Sleep AZ's day codes. Ativitá Lite sends the
+same records from older code. It reproduces through the same encoders, so it is a
+profile too, with its own status reader: every `N` hides a row, nothing shows
+before its report, and `Z` ends the status. Home Assistant adds two safeguards to
+these eight profiles. It stops a running motor before another direction and sends
+a stop first when the link was lost during a movement.
+
 ## AMINACH Basic and Platinum
 
 AMINACH Platinum 1.36 adds `codec/aminach.py`. None of the existing codecs
@@ -979,14 +988,16 @@ and timing; the shared SynData physical-session base fences both app controllers
 The EasyCtrl extension owns its parser, alarm calendar and release gestures,
 including model 300's unconditional incrementing STOP triplet.
 
-RMT-Relax v1.202202101448, 芝华仕智能床-Z系 v1.202112141512 and 博蕊斯 V1.0 reproduce
-every frozen frame through the same `p1` carrier, so they add no wire format.
-`profiles/relax_remote.py` holds each app's model table, press and release.
-`codec/relax_remote.py` holds the serial counters of the first two apps and the
-storage bed's password. 博蕊斯 counts like EasyCtrl and uses its counters and
-clock calculation. `beds/syndata.py` holds the press loop and release burst that
-this family and EasyCtrl share. `tests/fixtures/relax_remote.json` holds the
-frozen vectors and model tables.
+RMT-Relax v1.202202101448, 芝华仕智能床-Z系 v1.202112141512, 博蕊斯 V1.0 and
+恩沃智能家居 1.2 reproduce every frozen frame through the same `p1` carrier, so
+they add no wire format. 索菲尼 V1.0 is 博蕊斯 under another name: all 59 beds and
+sofas both list are identical, so it extends that profile by its one extra model. `profiles/relax_remote.py` holds each app's model table,
+press and release. `codec/relax_remote.py` holds the serial counters of the first
+two apps, the storage bed's password and 恩沃智能家居's reports. 博蕊斯 and
+恩沃智能家居 count like EasyCtrl and use its counters and clock calculation.
+`beds/syndata.py` holds the press loop and release burst that this family and
+EasyCtrl share. `tests/fixtures/relax_remote.json` holds the frozen vectors and
+model tables.
 
 ## Cosyworld Smart Control
 
@@ -1065,6 +1076,11 @@ The shared-runtime extension keeps signed parser quirks, local favorite/name
 persistence, primary ownership, ordered HA pairing and the complete alarm write
 sequence without an application ACK wait. Source-complete does not mean hardware
 verified. See the [Tempur profile](../beds/linak.md#tempur-relax-control).
+
+AA Control My Bed 4.0.5 and Tempur Relax Control 2.2.0 are older apps for the
+same beds. `codec/linak.py` reproduces every frozen frame of both, so they extend
+the choices of their current versions instead of adding their own. Where an older
+app differs only in timing or release, the current version's behavior stays.
 
 ## Froli Control
 

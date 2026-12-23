@@ -167,7 +167,9 @@ def decode_reference(data: bytes | bytearray, *, carpe_diem: bool = False) -> Li
     )
 
 
-LINAK_ERROR_NAMES: Final[tuple[str, ...]] = (
+_CHANNELS: Final = ("one", "two", "three", "four", "five", "six")
+# Every analyzed Linak app numbers its codes 1 to 19, 23 to 96 and 100 to 110.
+_ERROR_NAMES_FROM_1: Final = (
     "position_lost",
     "overload_down",
     "overload_up",
@@ -187,40 +189,17 @@ LINAK_ERROR_NAMES: Final[tuple[str, ...]] = (
     "no_safety",
     "missing_initialisation_plug",
     "lin_power_below_acceptable_level",
+)
+_ERROR_NAMES_FROM_23: Final = (
     *(
         f"channel_{channel}_{suffix}"
-        for suffix in ("missing", "type", "pulse")
-        for channel in ("one", "two", "three", "four", "five", "six")
+        for suffix in (
+            "missing", "type", "pulse", "overload_up", "overload_down",
+            "anti_collision", "sls_activation", "b_type",
+        )
+        for channel in _CHANNELS
     ),
-    *(
-        f"channel_{channel}_overload_up"
-        for channel in ("one", "two", "three", "four", "five", "six")
-    ),
-    *(
-        f"channel_{channel}_overload_down"
-        for channel in ("one", "two", "three", "four", "five", "six")
-    ),
-    *(
-        f"channel_{channel}_anti_collision"
-        for channel in ("one", "two", "three", "four", "five", "six")
-    ),
-    *(
-        f"channel_{channel}_sls_activation"
-        for channel in ("one", "two", "three", "four", "five", "six")
-    ),
-    *(f"channel_{channel}_b_type" for channel in ("one", "two", "three", "four", "five", "six")),
-    "channel_one_a_shorted",
-    "channel_one_b_shorted",
-    "channel_two_a_shorted",
-    "channel_two_b_shorted",
-    "channel_three_a_shorted",
-    "channel_three_b_shorted",
-    "channel_four_a_shorted",
-    "channel_four_b_shorted",
-    "channel_five_a_shorted",
-    "channel_five_b_shorted",
-    "channel_six_a_shorted",
-    "channel_six_b_shorted",
+    *(f"channel_{channel}_{wire}_shorted" for channel in _CHANNELS for wire in ("a", "b")),
     "massage",
     "dc_out",
     "radio_dead",
@@ -235,14 +214,21 @@ LINAK_ERROR_NAMES: Final[tuple[str, ...]] = (
     "lin_sls_missing",
     "battery",
     "oem_id",
+)
+_ERROR_NAMES_FROM_100: Final = (
     *(
         f"forced_initialisation_reference_{number}"
-        for number in ("one", "two", "three", "four", "five", "six", "seven", "eight")
+        for number in (*_CHANNELS, "seven", "eight")
     ),
     "error_ref_input",
     "error_ref_feedback",
     "error_slave_reset",
 )
+LINAK_ERROR_NAMES: Final[dict[int, str]] = {
+    **dict(enumerate(_ERROR_NAMES_FROM_1, 1)),
+    **dict(enumerate(_ERROR_NAMES_FROM_23, 23)),
+    **dict(enumerate(_ERROR_NAMES_FROM_100, 100)),
+}
 
 
 @dataclass(frozen=True, slots=True)
@@ -264,9 +250,9 @@ def decode_error(data: bytes | bytearray) -> LinakErrorState | None:
     code = data[2]
     if code == 0:
         return None
-    if code > len(LINAK_ERROR_NAMES):
+    if (name := LINAK_ERROR_NAMES.get(code)) is None:
         raise ValueError(f"Unknown Linak error code {code}")
-    return LinakErrorState(code, LINAK_ERROR_NAMES[code - 1], bytes(data[2:]))
+    return LinakErrorState(code, name, bytes(data[2:]))
 
 
 class LinakAlarmAction(StrEnum):

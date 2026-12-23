@@ -1,4 +1,4 @@
-"""RMT-Relax, CHEERS Z series and GERBRSI remotes on the shared serial/PID session."""
+"""RMT-Relax, CHEERS Z series, GERBRSI and Enwo remotes on the shared serial/PID session."""
 
 from __future__ import annotations
 
@@ -10,6 +10,8 @@ from functools import partial
 from typing import TYPE_CHECKING, Any, Final
 
 from bleak import BleakClient
+from homeassistant.components.sensor import SensorDeviceClass, SensorStateClass
+from homeassistant.const import PERCENTAGE, UnitOfTemperature
 from homeassistant.util import dt as dt_util
 
 from ...alarm import AlarmCapability, AlarmRequest
@@ -18,6 +20,7 @@ from ...card import CARD_CLIMATE, CARD_LIGHTING, CARD_MASSAGE
 from ...codec import cheerssleep as carrier
 from ...codec import easyctrl
 from ...codec import relax_remote as codec
+from ...command_scheduler import note_frame_skipped
 from ...controller_state import StateKey
 from ...errors import BedNotConnectedError, invalid
 from ...profiles import relax_remote as app
@@ -36,8 +39,13 @@ from ..entity_specs import (
     ControllerMotorHoldSpec,
     ControllerNumberSpec,
     ControllerSelectSpec,
+    ControllerStateSensorSpec,
+    ControllerSwitchSpec,
     MotorControlSpec,
     PositionNumberSpec,
+    SleepRate,
+    SleepSide,
+    sleep_rate_sensor_spec,
 )
 from ..lifecycle import ControllerSession
 from ..syndata import Link, SynDataController
@@ -46,25 +54,51 @@ if TYPE_CHECKING:
     from ...coordinator import AdjustableBedCoordinator
 
 MASSAGE_MODE: Final = {
-    zone: StateKey[str | None](f"relax_remote_{zone}_massage") for zone in ("all", "head", "foot")
+    zone: StateKey[str | None](f"relax_remote_{zone}_massage") for zone in ("all", "head", "foot", "left", "right")
 }
 MASSAGE_FORCE: Final = {
     zone: StateKey[int | None](f"relax_remote_{zone}_force") for zone in MASSAGE_MODE
 }
-HEAT: Final = StateKey[str | None]("relax_remote_heat")
+HEAT: Final = {
+    "all": StateKey[str | None]("relax_remote_heat"),
+    "left": StateKey[str | None]("relax_remote_left_heat"),
+    "right": StateKey[str | None]("relax_remote_right_heat"),
+}
 LIGHT_TIME: Final = StateKey[int | None]("relax_remote_light_time")
+SLEEP_TIMER: Final = StateKey[bool | None]("relax_remote_sleep_timer")
+SLEEP_MINUTES: Final = StateKey[int | None]("relax_remote_sleep_minutes")
+TEMPERATURE: Final = StateKey[float | None]("relax_remote_temperature")
+HUMIDITY: Final = StateKey[int | None]("relax_remote_humidity")
+_SIDES: Final[tuple[SleepSide, ...]] = ("left", "right")
+_RATES: Final[tuple[SleepRate, ...]] = ("heart_rate", "breathing_rate")
+RATES: Final[dict[tuple[SleepSide, SleepRate], StateKey[int | None]]] = {
+    (side, rate): StateKey[int | None](f"relax_remote_{side}_{rate}")
+    for side in _SIDES
+    for rate in _RATES
+}
 
 _MODE_NAMES: Final = {
     "all": "relax_remote_massage_mode",
     "head": "easyctrl_head_mode",
     "foot": "easyctrl_foot_mode",
+    "left": "relax_remote_left_massage_mode",
+    "right": "relax_remote_right_massage_mode",
 }
 _FORCE_NAMES: Final = {
     "all": "relax_remote_massage_strength",
     "head": "easyctrl_head_power",
     "foot": "easyctrl_foot_power",
+    "left": "relax_remote_left_massage_strength",
+    "right": "relax_remote_right_massage_strength",
 }
-_PRESET_BUTTONS: Final = {"deep_sleep": "Deep sleep", "sleep": "Automatic sleep"}
+_PRESET_BUTTONS: Final = {
+    "deep_sleep": "Deep sleep",
+    "sleep": "Automatic sleep",
+    "lull": "Lull to sleep",
+    "lull_left": "Left lull to sleep",
+    "lull_right": "Right lull to sleep",
+    "yoga": "Yoga",
+}
 _WHITE: Final = (255, 255, 255)
 _FUNCTION: Final = {
     (False, False): 0,
@@ -90,10 +124,11 @@ class LocalState:
     minutes: dict[str, int] = field(
         default_factory=lambda: dict.fromkeys(MASSAGE_MODE, app.MASSAGE_MINUTES[0])
     )
+    sleep_minutes: int = app.SLEEP_MINUTES[0]
 
 
 def _local_state(model: app.Model) -> LocalState:
-    if model.app is app.GERBRSI:
+    if model.app in (app.GERBRSI, app.ENWO):
         return LocalState(easyctrl.Counters(), brightness=128)
     return LocalState(codec.Counters())
 
@@ -117,6 +152,14 @@ def select_link(client: BleakClient, remote: app.App) -> Link:
     return Link(client, write, notify)
 
 
+# The status names EasyCtrl gives the two heat levels.
+_HEAT_REPORTS: Final = {easyctrl.STATUS[code]: zone for zone, code in app.HEAT_STATUS.items()}
+
+
+def _heat_option(level: int) -> str:
+    return f"level_{level}" if level else "off"
+
+
 async def _save_memory(slot: int, controller: BedController) -> None:
     await controller.program_memory_confirmed(slot)
 
@@ -138,6 +181,8 @@ class RelaxRemoteController(ProfileExecution[app.Model], SynDataController):
         )
         if model.light_settings:
             self.forward_controller_state_updates(LIGHT_TIME(self.local.light_time))
+        if self._sleep_timer:
+            self.forward_controller_state_updates(SLEEP_MINUTES(self.local.sleep_minutes))
 
     @property
     def supports_single_address_pairing(self) -> bool:
@@ -170,7 +215,15 @@ class RelaxRemoteController(ProfileExecution[app.Model], SynDataController):
 
     @property
     def supports_preset_flat(self) -> bool:
-        return not self.profile.page.taps
+        return bool(self.profile.axes) and not self.profile.page.taps
+
+    @property
+    def supports_motor_control(self) -> bool:
+        return bool(self.profile.axes)
+
+    @property
+    def supports_stop_all(self) -> bool:
+        return bool(self.profile.axes)
 
     @property
     def supports_preset_anti_snore(self) -> bool:
@@ -202,7 +255,7 @@ class RelaxRemoteController(ProfileExecution[app.Model], SynDataController):
 
     @property
     def supports_massage_off_control(self) -> bool:
-        return self.supports_massage
+        return self.supports_massage and self.profile.page.massage_off
 
     @property
     def auto_enable_massage(self) -> bool:
@@ -274,6 +327,17 @@ class RelaxRemoteController(ProfileExecution[app.Model], SynDataController):
 
     async def _control(self, code: int, value: int = 0, *, link: Link | None = None) -> None:
         await self._command(lambda: self.local.counters.control(code, value), link=link)
+
+    async def _stops(self, link: Link, *, primary_error: BaseException | None = None) -> bool:
+        """Send the app's STOP frames for every motor, the first one right away."""
+        first = self.profile.app.release_ms[0]
+        cached = self.profile.app.refresh_ms is not None
+        return await self._release_burst(
+            link,
+            lambda: self.local.counters.control(app.STOP, cached=cached),
+            tuple(at - first for at in self.profile.app.release_ms),
+            primary_error=primary_error,
+        )
 
     async def _pause(self, delay_ms: int) -> None:
         await cancellable(asyncio.sleep(delay_ms / 1000), self._coordinator.cancel_command)
@@ -401,17 +465,13 @@ class RelaxRemoteController(ProfileExecution[app.Model], SynDataController):
     move_feet_down = move_legs_down
 
     async def stop_all(self) -> None:
-        cached = self.profile.app.refresh_ms is not None
+        if not self.profile.axes:
+            return  # The heated bed has nothing that moves, and its app no Stop.
         counters = self.local.counters
         if isinstance(counters, codec.Counters):
             # A repeated serial could pass for the last release's own STOP.
             counters.held = 0
-        first = self.profile.app.release_ms[0]
-        if not await self._release_burst(
-            self._live(),
-            lambda: self.local.counters.control(app.STOP, cached=cached),
-            tuple(at - first for at in self.profile.app.release_ms),
-        ):
+        if not await self._stops(self._live()):
             raise BedNotConnectedError
 
     move_head_stop = stop_all
@@ -424,13 +484,25 @@ class RelaxRemoteController(ProfileExecution[app.Model], SynDataController):
     async def preset_flat(self) -> None:
         if not self.supports_preset_flat:
             raise self._unsupported()
-        await self._control(app.FLAT)
+        link = self._live()
+        if not self.profile.app.keeps:
+            await self._control(app.FLAT, link=link)
+            return
+        try:
+            await self._control(app.FLAT, link=link)
+            for _ in range(self.profile.app.keeps):
+                await self._pause(app.KEEP_DELAY_MS)
+                await self._control(app.KEEP, link=link)
+        except BaseException:
+            # Only a finished tap may leave the bed moving.
+            await self._stops(link, primary_error=sys.exception())
+            raise
 
     async def preset(self, name: str) -> None:
         code = self.profile.page.presets.get(name)
         if code is None:
             raise self._unsupported()
-        await self._control(code)
+        await self._control(code, app.PARAMETERS.get(code, 0))
 
     async def preset_zero_g(self) -> None:
         await self.preset("zero_g")
@@ -468,6 +540,10 @@ class RelaxRemoteController(ProfileExecution[app.Model], SynDataController):
             raise self._unsupported()
         await self._control(app.LIGHT_COLOR)
 
+    @property
+    def _light(self) -> int:
+        return carrier.rgb_parameter(*self.local.rgb, self.local.brightness)
+
     async def _show_light(self, rgb: tuple[int, int, int], level: int) -> None:
         def commit() -> None:
             self.local.rgb, self.local.brightness = rgb, level
@@ -487,8 +563,7 @@ class RelaxRemoteController(ProfileExecution[app.Model], SynDataController):
         level = self.local.brightness if level is None else level
         if len(rgb) != 3 or any(type(v) is not int or not 0 <= v <= 255 for v in (*rgb, level)):
             raise self._unsupported()
-        # The app sends no color with a channel at zero.
-        red, green, blue = (max(1, channel) for channel in rgb)
+        red, green, blue = (max(self.profile.app.min_channel, channel) for channel in rgb)
         await self._show_light((red, green, blue), level)
 
     async def lights_on(self) -> None:
@@ -498,7 +573,7 @@ class RelaxRemoteController(ProfileExecution[app.Model], SynDataController):
         if not self._color:
             raise self._unsupported()
         with self._sent(UNDER_BED_LIGHTS_ON(False)):
-            await self._control(app.LIGHT_OFF)
+            await self._control(app.LIGHT_OFF, self._light if self.profile.app.off_repeats_color else 0)
 
     async def set_light_color(self, rgb_color: tuple[int, int, int]) -> None:
         await self.lights_on_rgb(rgb_color, None)
@@ -514,10 +589,14 @@ class RelaxRemoteController(ProfileExecution[app.Model], SynDataController):
             raise self._unsupported()
         await self._show_light(_WHITE, level)
 
+    @property
+    def _light_times(self) -> tuple[int, int] | None:
+        return self.profile.app.light_times if self.profile.light_settings else None
+
     async def set_light_time(self, value: float) -> None:
         """Keep the time that Save light settings sends."""
-        low, high = app.LIGHT_TIMES
-        if not self.profile.light_settings or not float(value).is_integer() or not low <= value <= high:
+        times = self._light_times
+        if times is None or not float(value).is_integer() or not times[0] <= value <= times[1]:
             raise self._unsupported()
         self.local.light_time = int(value)
         self.forward_controller_state_updates(LIGHT_TIME(int(value)))
@@ -526,11 +605,11 @@ class RelaxRemoteController(ProfileExecution[app.Model], SynDataController):
         if not self.profile.light_settings:
             raise self._unsupported()
         link = self._live()
-        saved = carrier.rgb_parameter(*self.local.rgb, self.local.brightness)
+        saved = self._light
         await self._command(
             lambda: self.local.counters.setting(app.LIGHT_TIME, self.local.light_time), link=link
         )
-        await self._pause(app.LIGHT_SAVE_DELAY_MS)
+        await self._pause(self.profile.app.light_save_delay_ms)
         await self._control(app.LIGHT_SAVE, saved, link=link)
 
     # Massage and heat
@@ -556,9 +635,13 @@ class RelaxRemoteController(ProfileExecution[app.Model], SynDataController):
         zone = self.local.zone
         await self._timed_massage(zone, self.local.modes[zone], minutes, self.local.forces[zone])
 
+    @property
+    def massage_timer_can_turn_off(self) -> bool:
+        return self.supports_massage_off_control
+
     async def massage_off(self) -> None:
         zones = self.profile.page.massage
-        if not zones:
+        if not self.supports_massage_off_control:
             raise self._unsupported()
         updates = [MASSAGE_MODE[zone]("off") for zone in zones]
         if self.supports_massage_timer:
@@ -588,7 +671,7 @@ class RelaxRemoteController(ProfileExecution[app.Model], SynDataController):
         if (
             not self.supports_massage_timer
             or zone not in self.profile.page.massage
-            or not 1 <= level <= len(app.MASSAGE_FORCES)
+            or not 1 <= level <= len(self.profile.page.forces[zone])
         ):
             raise self._unsupported()
         running = self.local.running
@@ -617,18 +700,26 @@ class RelaxRemoteController(ProfileExecution[app.Model], SynDataController):
             commit=commit,
         ):
             await self._control(zones[zone][mode - 1], minutes * 60, link=link)
-        await self._pause(app.FORCE_DELAY_MS[zone])
+        await self._pause(self.profile.app.force_delay_ms[zone])
         with self._sent(MASSAGE_FORCE[zone](force), commit=commit_force):
-            await self._control(
-                app.MASSAGE_FORCE[zone], app.MASSAGE_FORCES[force - 1], link=link
-            )
+            await self._control(*self.profile.page.forces[zone][force - 1], link=link)
 
-    async def set_heat(self, level: int) -> None:
-        codes = self.profile.page.heat
-        if not codes or not 0 <= level <= len(codes):
+    async def set_heat(self, level: int, zone: str = "all") -> None:
+        codes = self.profile.page.heat.get(zone, ())
+        if not 0 <= level < len(codes):
             raise self._unsupported()
-        with self._sent(HEAT(f"level_{level}" if level else "off")):
-            await self._control(codes[level - 1] if level else app.HEAT_OFF)
+        with self._sent(HEAT[zone](_heat_option(level))):
+            await self._control(codes[level])
+
+    async def _read_heat(self) -> None:
+        """Ask for the level of each heated side, as the app does when its page opens."""
+        link, counters = self._live(), self.local.counters
+        assert isinstance(counters, easyctrl.Counters)
+        for zone, delay in zip(self.profile.page.heat, app.HEAT_QUERY_DELAYS_MS, strict=True):
+            await self._pause(delay)
+            await self._command(
+                lambda code=app.HEAT_STATUS[zone]: counters.read(code), link=link
+            )
 
     # Clocks
 
@@ -637,7 +728,7 @@ class RelaxRemoteController(ProfileExecution[app.Model], SynDataController):
         if not self.profile.clocks:
             return None
         return AlarmCapability(
-            weekdays=True, slots=2, wake_actions=("none", "backrest"), massage=True
+            weekdays=True, slots=self.profile.app.clocks, wake_actions=("none", "backrest"), massage=True
         )
 
     def validate_alarm(self, alarm: AlarmRequest) -> None:
@@ -674,6 +765,37 @@ class RelaxRemoteController(ProfileExecution[app.Model], SynDataController):
         await self._send(time_left, link)
         await self._pause(app.CLOCK_DELAY_MS)
         await self._control(function, chosen | days << 8, link=link)
+
+    # Sleep countdown
+
+    @property
+    def _sleep_timer(self) -> bool:
+        return self.profile.app.sleep_timer and self.profile.clocks
+
+    async def set_sleep_minutes(self, value: float) -> None:
+        """Keep the minutes that turning on the sleep countdown sends."""
+        low, high = app.SLEEP_MINUTES
+        if not self._sleep_timer or not float(value).is_integer() or not low <= value <= high:
+            raise self._unsupported()
+        self.local.sleep_minutes = int(value)
+        self.forward_controller_state_updates(SLEEP_MINUTES(int(value)))
+
+    async def set_sleep_timer(self, enabled: bool) -> None:
+        if not self._sleep_timer:
+            raise self._unsupported()
+        link = self._live()
+        countdown, function, delete = app.SLEEP_TIMER
+        with self._sent(SLEEP_TIMER(enabled)):
+            if not enabled:
+                await self._control(delete, link=link)
+                return
+            try:
+                await self._control(countdown, self.local.sleep_minutes * 60, link=link)
+                await self._pause(app.CLOCK_DELAY_MS)
+            except asyncio.CancelledError:
+                note_frame_skipped()
+                raise
+            await self._control(function, app.SLEEP_CLOCK_FUNCTION, link=link)
 
     # Storage bed password
 
@@ -722,6 +844,8 @@ class RelaxRemoteController(ProfileExecution[app.Model], SynDataController):
                         name
                     ),
                     kind=Kind.PRESET,
+                    # A side's preset moves one half of this bed.
+                    combine_sides=name not in ("lull_left", "lull_right"),
                 )
             )
         ]
@@ -754,7 +878,10 @@ class RelaxRemoteController(ProfileExecution[app.Model], SynDataController):
                 f"relax_remote_{zone}_massage",
                 _MODE_NAMES[zone],
                 MASSAGE_MODE[zone],
-                ("off", *(f"mode_{mode}" for mode in range(1, len(codes) + 1))),
+                (
+                    *(("off",) if self.profile.page.massage_off else ()),
+                    *(f"mode_{mode}" for mode in range(1, len(codes) + 1)),
+                ),
                 lambda ctrl, value, zone=zone: require_controller(
                     ctrl, RelaxRemoteController
                 ).massage_mode(zone, 0 if value == "off" else int(value[-1])),
@@ -762,19 +889,19 @@ class RelaxRemoteController(ProfileExecution[app.Model], SynDataController):
             )
             for zone, codes in self.profile.page.massage.items()
         ]
-        if self.profile.page.heat:
-            specs.append(
-                ControllerSelectSpec(
-                    "relax_remote_heat",
-                    "relax_remote_heat",
-                    HEAT,
-                    ("off", "level_1", "level_2"),
-                    lambda ctrl, value: require_controller(ctrl, RelaxRemoteController).set_heat(
-                        0 if value == "off" else int(value[-1])
-                    ),
-                    card=CARD_CLIMATE,
-                )
+        specs += [
+            ControllerSelectSpec(
+                str(HEAT[zone]),
+                str(HEAT[zone]),
+                HEAT[zone],
+                tuple(_heat_option(level) for level in range(len(codes))),
+                lambda ctrl, value, zone=zone: require_controller(
+                    ctrl, RelaxRemoteController
+                ).set_heat(0 if value == "off" else int(value[-1]), zone),
+                card=CARD_CLIMATE,
             )
+            for zone, codes in self.profile.page.heat.items()
+        ]
         return tuple(specs)
 
     @property
@@ -785,7 +912,7 @@ class RelaxRemoteController(ProfileExecution[app.Model], SynDataController):
                 _FORCE_NAMES[zone],
                 MASSAGE_FORCE[zone],
                 1,
-                len(app.MASSAGE_FORCES),
+                len(self.profile.page.forces[zone]),
                 1,
                 lambda ctrl, value, zone=zone: require_controller(
                     ctrl, RelaxRemoteController
@@ -795,8 +922,8 @@ class RelaxRemoteController(ProfileExecution[app.Model], SynDataController):
             )
             for zone in (self.profile.page.massage if self.supports_massage_timer else ())
         ]
-        if self.profile.light_settings:
-            low, high = app.LIGHT_TIMES
+        if self._light_times:
+            low, high = self._light_times
             specs.append(
                 ControllerNumberSpec(
                     "relax_remote_light_time",
@@ -812,6 +939,72 @@ class RelaxRemoteController(ProfileExecution[app.Model], SynDataController):
                     card=CARD_LIGHTING,
                 )
             )
+        if self._sleep_timer:
+            low, high = app.SLEEP_MINUTES
+            specs.append(
+                ControllerNumberSpec(
+                    "relax_remote_sleep_minutes",
+                    "easyctrl_sleep_minutes",
+                    SLEEP_MINUTES,
+                    low,
+                    high,
+                    1,
+                    lambda ctrl, value: require_controller(
+                        ctrl, RelaxRemoteController
+                    ).set_sleep_minutes(value),
+                    native_unit_of_measurement="min",
+                    assumed_state=True,
+                )
+            )
+        return tuple(specs)
+
+    @property
+    def controller_switch_specs(self) -> tuple[ControllerSwitchSpec, ...]:
+        if not self._sleep_timer:
+            return ()
+        return (
+            ControllerSwitchSpec(
+                "relax_remote_sleep_timer",
+                "easyctrl_sleep",
+                lambda ctrl, enabled: require_controller(
+                    ctrl, RelaxRemoteController
+                ).set_sleep_timer(enabled),
+                SLEEP_TIMER,
+                assumed_state=True,
+            ),
+        )
+
+    @property
+    def controller_state_sensor_specs(self) -> tuple[ControllerStateSensorSpec, ...]:
+        specs = [
+            sleep_rate_sensor_spec(rate, str(RATES[side, rate]), RATES[side, rate], side)
+            for side in (_SIDES if self.profile.sleep_rates else ())
+            for rate in _RATES
+        ]
+        if self.profile.page.climate:
+            specs += [
+                ControllerStateSensorSpec(
+                    str(key),
+                    str(key),
+                    key,
+                    icon,
+                    native_unit_of_measurement=unit,
+                    entity_registry_enabled_default=True,
+                    card=CARD_CLIMATE,
+                    state_class=SensorStateClass.MEASUREMENT,
+                    entity_category=None,
+                    device_class=device_class,
+                )
+                for key, icon, unit, device_class in (
+                    (
+                        TEMPERATURE,
+                        "mdi:thermometer",
+                        UnitOfTemperature.CELSIUS,
+                        SensorDeviceClass.TEMPERATURE,
+                    ),
+                    (HUMIDITY, "mdi:water-percent", PERCENTAGE, SensorDeviceClass.HUMIDITY),
+                )
+            ]
         return tuple(specs)
 
     # Session
@@ -821,6 +1014,8 @@ class RelaxRemoteController(ProfileExecution[app.Model], SynDataController):
 
     async def async_on_connect(self, session: ControllerSession) -> None:
         await self.start_notify()
+        if app.HEAT_STATUS.keys() <= self.profile.page.heat.keys():
+            await self._read_heat()
 
     async def start_notify(self, callback: Callable[[str, float], None] | None = None) -> None:
         if self._link:
@@ -846,9 +1041,24 @@ class RelaxRemoteController(ProfileExecution[app.Model], SynDataController):
     def _receive(self, link: Link, data: bytearray) -> None:
         if not self._current(link):
             return
-        self.forward_raw_notification(carrier.NOTIFY, bytes(data))
-        if (accepted := codec.password_reply(bytes(data))) is not None:
+        packet = bytes(data)
+        self.forward_raw_notification(carrier.NOTIFY, packet)
+        if (accepted := codec.password_reply(packet)) is not None:
             self._password_replies.append(accepted)
+        if self.profile.page.climate and (climate := codec.climate(packet)):
+            temperature, humidity = climate
+            self.forward_controller_state_updates(TEMPERATURE(temperature), HUMIDITY(humidity))
+        if self.profile.sleep_rates and (rates := codec.sleep_rates(packet)):
+            side, heart, breathing = rates
+            # An empty side has no rate.
+            self.forward_controller_state_updates(
+                RATES[side, "heart_rate"](heart or None),
+                RATES[side, "breathing_rate"](breathing or None),
+            )
+        if (status := easyctrl.parse(packet)) is not None:
+            zone, level = _HEAT_REPORTS.get(status[0]), status[1]
+            if zone and isinstance(level, int) and level < len(self.profile.page.heat.get(zone, ())):
+                self.forward_controller_state_updates(HEAT[zone](_heat_option(level)))
 
     def on_disconnect(self) -> None:
         self._link = None
@@ -857,9 +1067,13 @@ class RelaxRemoteController(ProfileExecution[app.Model], SynDataController):
             UNDER_BED_LIGHTS_ON(None),
             UNDER_BED_LIGHTS_RGB(None),
             LIGHT_LEVEL(None),
-            HEAT(None),
+            *(key(None) for key in HEAT.values()),
             MASSAGE_TIMER_MINUTES(None),
+            SLEEP_TIMER(None),
+            TEMPERATURE(None),
+            HUMIDITY(None),
             *(key(None) for key in (*MASSAGE_MODE.values(), *MASSAGE_FORCE.values())),
+            *(key(None) for key in RATES.values()),
         )
 
     async def stop_notify(self) -> None:

@@ -2645,7 +2645,8 @@ A memory name can be empty. Each side of a combined bed keeps its own settings.
 
 AA Control My Bed requires both motors to move in the same direction. Back
 and Legs are always selectable. Head, Feet and Base depend on the Advanced
-receiver's actuator mask. On a two-receiver bed, targeting both sides uses
+receiver's actuator mask. On a receiver that reports no motors, Head and Feet
+follow the number of motors in setup. On a two-receiver bed, targeting both sides uses
 the primary receiver's available motors.
 Vindö accepts the back and legs axes and limits movement to 20,000 milliseconds.
 At the elapsed limit, it finishes any write already in progress and sends STOP.

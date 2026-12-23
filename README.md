@@ -103,7 +103,7 @@ open its guide. Each guide says whether the bed has been tested.
 | [AirWavy](docs/beds/airwavy.md) | AirWavy | AirWavy air mattresses |
 | [Alya Smart Furnishing](docs/beds/alya.md) | Alya Smart Furnishing | Alya |
 | [AMINACH Basic and Platinum](docs/beds/aminach.md) | AMINACH Basic, AMINACH Platinum | AMINACH |
-| [Ativitá family](docs/beds/ativita.md) | Ativitá, Sono Quality, Kenko Light, NipponBrasil, Probel Controle, Kenko Patto Relax, Fisiosonno, Bell’Arte, Takeda Colchões, RelaxMag Infinity | Ativitá, Sono Quality, Kenko Light, NipponBrasil, Probel, Kenko Patto, Fisiosonno, Bell’Arte, Takeda, RelaxMag |
+| [Ativitá family](docs/beds/ativita.md) | Ativitá, Sono Quality, Kenko Light, NipponBrasil, Probel Controle, Kenko Patto Relax, Fisiosonno, Bell’Arte, Takeda Colchões, RelaxMag Infinity, Vida Mais, Haiflex, Sleep AZ, Damie, Trinomio, Plenosono, 7Connect, Ativitá Lite | Ativitá, Sono Quality, Kenko Light, NipponBrasil, Probel, Kenko Patto, Fisiosonno, Bell’Arte, Takeda, RelaxMag, Vida Mais, Haiflex, Sleep AZ, Damie, Trinomio, Plenosono, Eko’7 |
 | [Auping](docs/beds/auping.md) | Auping Connect with the Smart Base remote | Auping |
 | [Auto Pilot 2.0](docs/beds/auto-pilot-2.md) | Auto Pilot 2.0 | Diamond Mattress |
 | [AVEK Ergo System](docs/beds/avek.md) | AVEK Ergo System | AVEK |
@@ -115,7 +115,7 @@ open its guide. Each guide says whether the bed has been tested.
 | [Casper Base](docs/beds/casper-base.md) | Casper Base, [Casper Base remote finder](docs/beds/casper-base.md#remote-finder), [Casper Base sleep sensor](docs/beds/casper-base.md#separate-sleep-sensors-and-remote-finder) | Casper |
 | [CHEERS Smart Bed](docs/beds/cheers-smart-bed.md) | CHEERS Smart Bed / 芝华仕智能床, [CHEERS 5-Star Mattress / 芝华仕5星床垫](docs/beds/cheers-smart-bed.md#cheers-5-star-mattress) | CHEERS |
 | [CHEERS Smart Butler](docs/beds/relax-motion.md#cheers-smart-butler-motors) | CHEERS Smart Butler / 芝华仕智能管家, [CHEERS Smart Butler adjustable mattress](docs/beds/cheers-smart-butler.md) | CHEERS |
-| [CheersSleep / EasyCtrl](docs/beds/cheerssleep.md) | CheersSleep, [EasyCtrl](docs/beds/cheerssleep.md#easyctrl), [RMT-Relax](docs/beds/cheerssleep.md#rmt-relax), [芝华仕智能床-Z系](docs/beds/cheerssleep.md#cheers-z-series-bg200-and-bh200), [博蕊斯](docs/beds/cheerssleep.md#gerbrsi) | CHEERS, CheersSleep, EasyCtrl, GERBRSI, RMT |
+| [CheersSleep / EasyCtrl](docs/beds/cheerssleep.md) | CheersSleep, [EasyCtrl](docs/beds/cheerssleep.md#easyctrl), [RMT-Relax](docs/beds/cheerssleep.md#rmt-relax), [芝华仕智能床-Z系](docs/beds/cheerssleep.md#cheers-z-series-bg200-and-bh200), [博蕊斯](docs/beds/cheerssleep.md#gerbrsi-and-sofaland), [索菲尼 (Sofaland)](docs/beds/cheerssleep.md#gerbrsi-and-sofaland), [恩沃智能家居](docs/beds/cheerssleep.md#enwo) | CHEERS, CheersSleep, EasyCtrl, Enwo, GERBRSI, RMT, Sofaland |
 | [Customatic](docs/beds/okin-nframe.md#customatic-family) | [Clarity](docs/beds/okin-nframe.md#customatic-clarity), [Jerome's C](docs/beds/okin-nframe.md#customatic-jeromes), [Remedy](docs/beds/okin-nframe.md#customatic-remedy), [Z-Series](docs/beds/okin-nframe.md#customatic-z-series) | Customatic, Jerome's, Rize |
 | [DAUPHIN SMART CONTROL](docs/beds/dauphin.md) | DAUPHIN SMART CONTROL | FJORA |
 | [DewertOkin ELEVATE](docs/beds/okin-5a.md#dewertokin-elevate) | [Adjustable Comfort M1X12](docs/beds/starcode-m1x12.md), DewertOkin ELEVATE lift | DewertOkin |

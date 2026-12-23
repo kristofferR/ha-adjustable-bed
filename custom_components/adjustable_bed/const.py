@@ -506,6 +506,7 @@ BED_TYPE_CHEERSSLEEP: Final = "cheerssleep"
 BED_TYPE_RMT_RELAX: Final = "rmt_relax"
 BED_TYPE_CHEERS_RELAX: Final = "cheers_relax"
 BED_TYPE_GERBRSI: Final = "gerbrsi"
+BED_TYPE_ENWO: Final = "enwo"
 BED_TYPE_SMART_SLEEP: Final = "smart_sleep"
 BED_TYPE_AXIS: Final = "axis"
 BED_TYPE_SECRET_MOTIONBED: Final = "secret_motionbed"
@@ -880,6 +881,7 @@ VARIANT_REQUIRED_BED_TYPES: Final = frozenset(
         BED_TYPE_RMT_RELAX,
         BED_TYPE_CHEERS_RELAX,
         BED_TYPE_GERBRSI,
+        BED_TYPE_ENWO,
         BED_TYPE_GMMOTORS_302,
         BED_TYPE_LUNA,
         BED_TYPE_HEKA,
@@ -972,6 +974,14 @@ BED_TYPE_FISIOSONNO: Final = "fisiosonno"
 BED_TYPE_BELL_ARTE: Final = "bell_arte"
 BED_TYPE_TAKEDA_COLCHOES: Final = "takeda_colchoes"
 BED_TYPE_RELAXMAG_INFINITY: Final = "relaxmag_infinity"
+BED_TYPE_VIDA_MAIS: Final = "vida_mais"
+BED_TYPE_HAIFLEX: Final = "haiflex"
+BED_TYPE_SLEEP_AZ: Final = "sleep_az"
+BED_TYPE_DAMIE: Final = "damie"
+BED_TYPE_TRINOMIO: Final = "trinomio"
+BED_TYPE_PLENOSONO: Final = "plenosono"
+BED_TYPE_SEVEN_CONNECT: Final = "seven_connect"
+BED_TYPE_ATIVITA_LITE: Final = "ativita_lite"
 ATIVITA_BED_TYPES: Final = (
     BED_TYPE_ATIVITA,
     BED_TYPE_SONO_QUALITY,
@@ -983,6 +993,14 @@ ATIVITA_BED_TYPES: Final = (
     BED_TYPE_BELL_ARTE,
     BED_TYPE_TAKEDA_COLCHOES,
     BED_TYPE_RELAXMAG_INFINITY,
+    BED_TYPE_VIDA_MAIS,
+    BED_TYPE_HAIFLEX,
+    BED_TYPE_SLEEP_AZ,
+    BED_TYPE_DAMIE,
+    BED_TYPE_TRINOMIO,
+    BED_TYPE_PLENOSONO,
+    BED_TYPE_SEVEN_CONNECT,
+    BED_TYPE_ATIVITA_LITE,
 )
 BED_TYPE_OKIN_MOTIONBED: Final = "okin_motionbed"
 BED_TYPE_OKIMATTMOTION: Final = "okimattmotion"
@@ -1261,6 +1279,7 @@ SUPPORTED_BED_TYPES: Final = [
     BED_TYPE_RMT_RELAX,
     BED_TYPE_CHEERS_RELAX,
     BED_TYPE_GERBRSI,
+    BED_TYPE_ENWO,
     BED_TYPE_AGINGPLACE,
     BED_TYPE_ERGO_WELLNESS,
     BED_TYPE_SMART_SLEEP,

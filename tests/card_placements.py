@@ -349,9 +349,16 @@ def runtime_variants(controllers: Iterable[BedController]) -> Iterator[BedContro
             yield variant(controller, profile=AUTO_PILOT_MODELS["WTC-X6A"])
         if isinstance(controller, AtivitaController):
             status = controller.profile.new_status()
-            for frame in (b"MECC0CB0PC0PB0", b"V2", b"#P1"):
+            reports = b"MECC0CB0PC0PB0 V2 #P1"
+            if controller.profile.unreported:  # Nothing shows before its report.
+                reports = b"MCC0CB0PC0PB0 B1 C15 D1 F1 N0 G1500 L2 V1 I1 H8 J15 O1 P15 U15 ES1L1C1P1"
+            for frame in reports.split():
                 status.receive(frame)
             yield variant(controller, status=status)
+            if controller.profile.points == "drawn":  # Two zones have names of their own.
+                status = copy.deepcopy(status)
+                status.receive(b"Es1L0C0P1")
+                yield variant(controller, status=status)
         if isinstance(controller, AvantiController):
             yield variant(controller, _layout_verified=True, _alarm_visible=True, _human_visible=controller.model.human)
         if isinstance(controller, (DreamMotionController, VitapurController)):

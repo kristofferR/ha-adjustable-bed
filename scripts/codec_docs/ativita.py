@@ -8,6 +8,15 @@ from custom_components.adjustable_bed.profiles import ativita as app
 from ._common import Block, _block, _hex, _table
 
 GUIDE = "docs/beds/ativita.md"
+LITE = app.PROFILES["ativita_lite"]
+SECTIONS = {
+    "M": "Movement",
+    "V": "Audiovibe",
+    "O": "Light",
+    "U": "Heating",
+    "L": "Quântica",
+}
+POINTS = {"numbered": "Numbered", "named": "Named", "drawn": "By layout"}
 
 
 def bed_types() -> dict[str, tuple[str, ...]]:
@@ -23,6 +32,7 @@ def profiles() -> str:
                 "Layout",
                 "Points",
                 "Lighting",
+                "Switched off in the app",
                 "Apply current settings",
                 "Hold",
                 "Delay per call",
@@ -34,15 +44,23 @@ def profiles() -> str:
                 (
                     key,
                     f"{p.name} {p.version}",
-                    "Primary, plus left on ME",
-                    "Named" if p.named_points else "Numbered",
-                    "Manual and routines" if p.manual_light else "Routines only",
+                    "Primary only" if p.combined else "Primary, plus left on ME",
+                    POINTS[p.points],
+                    "Manual only"
+                    if p.status_wait
+                    else "Manual and routines"
+                    if p.manual_light and "O" not in p.sections_off
+                    else "Routines only",
+                    ", ".join(name for key, name in SECTIONS.items() if key in p.sections_off)
+                    or "None",
                     "Yes" if p.apply_current else "No",
                     str(p.execution.hold),
                     f"{p.write_delay_ms} ms",
-                    f"{p.config_delay_ms} + {p.write_delay_ms} ms",
+                    f"{p.config_delay_ms} + {p.write_delay_ms} ms"
+                    if p.status_wait is None
+                    else f"First. The clock follows the status or {p.status_wait:g} s",
                     f"{p.write_timeout:g} s",
-                    f"{p.name_limit} UTF-16 units",
+                    f"{p.name_limit} UTF-16 units" if p.status_wait is None else "No rename",
                 )
                 for key, p in app.PROFILES.items()
             ),
@@ -152,11 +170,12 @@ def settings() -> str:
             ],
         ),
         _table(
-            ("Point layout", "Available points", "All selected"),
+            ("Point layout", "Available points", "By layout", "All selected"),
             (
                 (
                     layout,
                     ", ".join(str(i + 1) for i in indexes),
+                    ", ".join(app.DRAWN_ZONES[layout][i] for i in indexes).capitalize(),
                     wire.points(layout, set(indexes)).decode(),
                 )
                 for layout, indexes in wire.POINTS.items()
@@ -201,6 +220,10 @@ def setup() -> str:
                     for flag in (1, 0)
                 ),
                 (
+                    "Repeat on in Sleep AZ, Monday through Sunday",
+                    ", ".join(wire.setting("R" + day, 1).decode() for day in wire.ENGLISH_DAYS),
+                ),
+                (
                     "No days / some days",
                     " / ".join(wire.setting("RRE", n).decode() for n in (0, 1)),
                 ),
@@ -210,7 +233,48 @@ def setup() -> str:
     )
 
 
+def lite() -> str:
+    def timer(key: str) -> str:
+        values = LITE.timers[key]
+        return (
+            f"{wire.setting(key, values[0]).decode()} to {wire.setting(key, values[-1]).decode()}"
+        )
+
+    labels = {
+        "head_legs_up": "Head and legs up",
+        "head_legs_down": "Head and legs down",
+        "head_up_legs_down": "Head up, legs down",
+        "head_down_legs_up": "Head down, legs up",
+    }
+    return _block(
+        _table(
+            ("Operation", "Writes"),
+            [
+                *(
+                    (labels[key], wire.motion("M", *codes).decode())
+                    for key, codes in LITE.combined.items()
+                ),
+                (
+                    "Head up on a board without legs",
+                    wire.motion("M", "CC", absent=("PC", "PB")).decode(),
+                ),
+                (
+                    "Enable the alarm at 06:05",
+                    f"{wire.alarm('0605', enable=False).decode()}, "
+                    f"{wire.setting('WG', 1).decode()}",
+                ),
+                (
+                    "Repeat alarm off / on",
+                    " / ".join(wire.setting("RRE", n).decode() for n in (0, 1)),
+                ),
+                ("Audiovibe timer", timer("J")),
+                ("Heating timer", timer("U")),
+            ],
+        )
+    )
+
+
 BLOCKS: list[Block] = [
     (GUIDE, f"ativita-{renderer.__name__}", renderer)
-    for renderer in (profiles, transports, movement, settings, routines, setup)
+    for renderer in (profiles, transports, movement, settings, routines, setup, lite)
 ]
