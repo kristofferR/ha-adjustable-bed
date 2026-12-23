@@ -21,8 +21,6 @@ _LABELS = {
     "MassageSwitch": "Massage on/off",
     "MotorReset": "Flat",
     "MotorReset2": "Flat position 2",
-    "RelieveSnoreSetting": "Anti-snore setting",
-    "RelieveZeroGravitySetting": "Zero gravity setting",
     "WakeUp": "Wake up",
     "ZeroGravity2": "Zero gravity 2",
 }
