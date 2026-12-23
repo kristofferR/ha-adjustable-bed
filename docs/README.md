@@ -41,7 +41,7 @@ app. Every guide follows the [bed guide format](BED_GUIDE_FORMAT.md).
 | [AirWavy](beds/airwavy.md) | Air mattress with pressure, vibration and a speaker | |
 | [Alya Smart Furnishing](beds/alya.md) | Alya app BLE types and twelve explicit layouts | |
 | [AMINACH Basic and Platinum](beds/aminach.md) | Basic and Platinum apps with one, two or three motors | Shared |
-| [Ativitá family](beds/ativita.md) | Ativitá, Sono Quality, Kenko Light, NipponBrasil, Probel Controle, Kenko Patto Relax, Fisiosonno, Bell’Arte, Takeda Colchões, RelaxMag Infinity, Vida Mais, Haiflex, Sleep AZ, Damie, Trinomio, Plenosono, 7Connect, Ativitá Lite | Shared |
+| [Ativitá family](beds/ativita.md) | Ativitá, Sono Quality, Kenko Light, NipponBrasil, Probel Controle, Kenko Patto Relax, Fisiosonno, Bell’Arte, Takeda Colchões, RelaxMag Infinity, Vida Mais, Haiflex, Sleep AZ, Damie, Trinomio, Plenosono, 7Connect, Baroni, Ativitá Lite | Shared |
 | [Auping](beds/auping.md) | Auping Connect with the Smart Base remote: one to three motors, single, double and large beds | |
 | [Auto Pilot 2.0](beds/auto-pilot-2.md) | Diamond Mattress firmness, heating, vibration, massage and sleep readings | |
 | [AVEK Ergo System and MOTECK Bluetooth adapters](beds/avek.md) | AVEK firmness controls and MOTECK TBA5 / SIGMA BK, BLE Adapter and UMEC BLE Adapter motor controls | Shared |
@@ -50,7 +50,7 @@ app. Every guide follows the [bed guide format](BED_GUIDE_FORMAT.md).
 | [BERUN](beds/berun.md) | BERUN versions 6–9 | Shared |
 | [Beyond Sleep](beds/beyond-sleep.md) | Beyond Sleep adjustable base and Vibra Sonic mattress, [vibrasonic](beds/beyond-sleep.md#vibrasonic-app) audio and vibration | Shared |
 | [Bryte](beds/bryte.md) | Bryte Balance and BRYTE Bed & Sleep Service mattress firmness, heating and cooling, waves and wake settings | |
-| [BTvibro massage mattresses](beds/btvibro.md) | Ten Brazilian massage apps: programs, sides, heating, light, alarm, and the Therapy BTvibro base | Shared |
+| [BTvibro massage mattresses](beds/btvibro.md) | Fifteen Brazilian massage apps: programs, sides, heating, light, alarm, and an adjustable base in five of them | Shared |
 | [Casper Base](beds/casper-base.md) | The Casper Base app, sleep sensors and remote finder | |
 | [CHEERS Smart Bed](beds/cheers-smart-bed.md) | CHEERS Smart Bed and 5-Star Mattress storage beds | Shared |
 | [CHEERS Smart Butler](beds/cheers-smart-butler.md) | Adjustable mattress and numbered motor receivers | |
