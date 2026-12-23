@@ -124,10 +124,10 @@ _CONTROLS: Final[dict[str, tuple[str, Kind | None]]] = {
     "Brightness medium": ("Brightness medium", Kind.LIGHT),
     "Brightness low": ("Brightness low", Kind.LIGHT),
 }
-# Neither head of a dual-head bed has a shared motor row.
+# A dual-head bed's heads have their own rows on the card.
 _DUAL_HEADS: Final = {
     f"Side {side} head {role.value}": motor_card(motor, role)
-    for side, motor in (("A", "head"), ("B", "head_2"))
+    for side, motor in (("A", "head_side_a"), ("B", "head_side_b"))
     for role in (CardRole.UP, CardRole.DOWN)
 }
 # Music keys earlier releases created disabled, now the positions they recall.
@@ -251,7 +251,6 @@ class Status(TypedDict, total=False):
     """Fields one status notification reports."""
 
     timer: int
-    wave: int
     light: bool
     rgb: tuple[int, int, int]
 
@@ -273,8 +272,7 @@ def parse_status(
     if n == 16:
         if data[:3] == b"\xa5\x0b\x0d":
             if style == "M10":
-                # The step M10 lights as 1, 2 or 3 above its wave key; 0 is off.
-                return {"wave": signed(5)}
+                return {"timer": signed(5)}
             result: Status = {"timer": timer(int.from_bytes(data[3:5], "big"))}
             if style in ("M16", "M19") or dynamic:
                 result["light"] = bool(data[12])
@@ -808,7 +806,12 @@ class Ergomotion4Controller(AppController):
         updates: list[StateUpdate] = []
         for side in ("both", "left", "right"):
             parsed = parse_status(data, self.product.style, dynamic=self._dynamic, side=side)
-            if "timer" in parsed and (minutes := app_timer_minutes(parsed["timer"])) is not None:
+            step = parsed.get("timer")
+            if self.product.style == "M10":
+                # M10 lights this value as 1, 2 or 3 above its wave key; 0 is off.
+                if side == "both" and step in (0, 1, 2, 3):
+                    updates.append(MASSAGE_WAVE(step))
+            elif step is not None and (minutes := app_timer_minutes(step)) is not None:
                 updates.append(_side_key(APP_TIMER_STATUS, side)(minutes))
             if "light" in parsed:
                 updates.append(_side_key(LIGHT, side)(parsed["light"]))
@@ -816,8 +819,6 @@ class Ergomotion4Controller(AppController):
             if "rgb" in parsed:
                 updates.append(_side_key(UNDER_BED_LIGHTS_RGB, side)(parsed["rgb"]))
             if side == "both":
-                if (wave := parsed.get("wave")) in (0, 1, 2, 3):
-                    updates.append(MASSAGE_WAVE(wave))
                 if "light" in parsed:
                     self._light = bool(parsed["light"])
                     self._light_state_changed.set()

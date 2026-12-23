@@ -844,8 +844,8 @@ async def test_a_reported_light_is_one_light_and_an_unreported_one_keeps_its_but
 @pytest.mark.parametrize(
     ("product", "key", "section", "motor"),
     [
-        ("ErgoDuetto-4367/4364", "c016", "motors", "head"),
-        ("ErgoDuetto-4367/4364", "c017", "motors", "head_2"),
+        ("ErgoDuetto-4367/4364", "c016", "motors", "head_side_a"),
+        ("ErgoDuetto-4367/4364", "c017", "motors", "head_side_b"),
         ("ErgoDuetto-4367/4364", "c007", "motors", "feet"),
         ("ErgoBalance100 ", "c018", "motors", "head"),
         ("4180", "c021", "motors", "head"),
@@ -918,4 +918,7 @@ async def test_m10_status_is_the_massage_wave_not_a_timer():
     for step in (0, 2):
         ctrl._parse_notification(bytes.fromhex("a50b0d0000") + bytes((step,)) + bytes(10))
         assert coord.controller_state[spec.state_key] == step
+    # The app lights the same three from the other packet type too.
+    ctrl._parse_notification(bytes(14) + b"\x03\x00")
+    assert coord.controller_state[spec.state_key] == 3
     assert coord.controller_state["app_timer_status"] is None
