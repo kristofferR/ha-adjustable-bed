@@ -465,7 +465,10 @@ def test_massage_and_diagnostic_queries(trace: _Trace) -> None:
         )
     for name, frame in frames.items():
         if trace.sleep and not trace.split and name not in (on, off):
-            assert writes[name] == [(0, _MASSAGE), (7, frame), (14, _MASSAGE)]
+            assert writes[name] == [(0, _MASSAGE), (7, frame)]
+            continue
+        if trace.sleep and not trace.split:
+            assert writes[name] == [(0, frame)]
             continue
         assert writes[name] == [(0, frame), (307 if trace.sleep and trace.split else 7, queries[0])]
     assert (

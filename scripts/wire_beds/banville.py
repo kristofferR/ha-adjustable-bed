@@ -214,6 +214,8 @@ class Banville:
     def _step(self, value: int) -> None:
         # Every control has its own levels. Foot off and head 4 share a code, so
         # synthetic readback takes the one that is a step from the reported state.
+        if not self.timer:  # Off, the bed reports no levels, so steps start again.
+            self.foot = self.head = self.pattern = 0
         if value == 0x53 + (self.foot + 1) % 5:
             self.foot = value - 0x53
         elif value == 0x4F + (self.head + 1) % 5:

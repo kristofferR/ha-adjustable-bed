@@ -312,7 +312,8 @@ class HarlequinController(OkinUartController):
         if self.profile.massage_needs_levels and control not in ("on", "off"):
             levels = await self._current_massage(link, cancel)
         frame = self.profile.massage(control, self._wire_side(), levels)
-        if await self._write(link, frame, cancel):
+        # A level-based bed is asked before each step, so a reply here could only be mistaken for that one.
+        if await self._write(link, frame, cancel) and not self.profile.massage_needs_levels:
             if self.profile.split_sleep and await _wait(cancel, harlequin.MASSAGE_REFRESH_SECONDS):
                 return
             await self._write(link, self.profile.status_queries[0], cancel, track=False)

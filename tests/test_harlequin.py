@@ -396,6 +396,34 @@ async def test_single_bed_massage_steps_from_the_reported_level(report, codes):
     ] == [f"aa0000020101{code}" for code in codes]
 
 
+async def test_single_bed_massage_steps_follow_delayed_reports():
+    """Each step waits for the answer to its own question."""
+    coordinator = _FactoryCoordinator()
+    coordinator.record_command_trace = MagicMock()
+    client = coordinator.client = _client()
+    controller = HarlequinController(coordinator, XIAOBAO)
+    raw = {0x4F: 0, 0x50: 1, 0x51: 4, 0x52: 7, 0x53: 10}
+    level = 0x4F
+    sent = []
+
+    async def write(_char, data, *, response):
+        nonlocal level
+        if data.hex() == "2a000002810103":
+            report = _massage_report(raw[level], 300, 0, 0)
+            asyncio.get_running_loop().call_later(0.2, controller._notification, report)
+        else:
+            level = data[-1]
+            sent.append(level)
+
+    client.write_gatt_char.side_effect = write
+    with virtual_clock():
+        await controller.async_discover_capabilities()
+        await controller.start_notify()
+        for _ in range(4):
+            await controller.massage_head_up()
+    assert sent == [0x50, 0x51, 0x52, 0x53]
+
+
 async def test_single_bed_massage_is_not_guessed_without_a_report():
     coordinator = _FactoryCoordinator()
     coordinator.record_command_trace = MagicMock()
