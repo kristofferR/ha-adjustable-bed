@@ -1728,6 +1728,40 @@ def zleep_cases() -> Iterator[Case]:
         yield Case("zleep", profile.key, setup, rows, family_actions=_zleep_actions)
 
 
+def _address(frame: str) -> tuple[int, int] | None:
+    message = json.loads(frame)
+    if message["method"] != "control":
+        return None
+    (item,) = message["params"]
+    return item["siid"], item["piid"]
+
+
+def sleepone_cases() -> Iterator[Case]:
+    """Every write and action each product's pages send, except the time and sleep reports."""
+    from tests.sleepone_vectors import FRAMES, SE_SLEEP_FRAMES, WRITES
+
+    # The clock follows the time and reads are batched in another order; both have
+    # tests in tests/test_sleepone.py. Sleep reports are not supported.
+    left_out = (
+        "bed_clock", "bed_time_zone", "query", "mattress_sleep_report",
+        "bed-time", "mat-time", "pil-time", "mat-report", "pil-report",
+        # Alarms at other times than this test sets.
+        "bed_alarm_5_off", "bed-alarm", "mat-alarm", "pil-alarm",
+    )
+    # A level between the ends of its range, which are in WRITES.
+    levels = {(3, 2), (4, 3), (4, 4), (4, 5), (4, 6), (5, 3), (5, 4), (5, 5), (7, 3), (7, 9), (9, 5), (9, 6), (9, 7), (7, 5), (7, 6), (7, 7), (10, 1), (10, 2), (10, 3), *((5, p) for p in range(13, 25))}
+    for sid in scenario_ids("sleepone"):
+        setup = scenario(sid)
+        model = setup.protocol_variant
+        frames = WRITES[model] | {
+            label: frame for label, (models, frame) in (FRAMES | SE_SLEEP_FRAMES).items()
+            if model in models.split(",") and not label.startswith(left_out)
+            and _address(frame) not in levels
+        }
+        rows = {label: frame.encode() + b"\r\n" for label, frame in frames.items()}
+        yield Case("sleepone", model, setup, rows, family_actions=_zleep_actions)
+
+
 def ormatek_smartbed_cases() -> Iterator[Case]:
     """Touch the immediate entity routes using the frozen layout's literal controls."""
     from scripts.wire_beds.ormatek_smartbed import layouts, vectors
@@ -2026,6 +2060,7 @@ FAMILIES: tuple[Callable[[], Iterator[Case]], ...] = (
     alya_cases,
     heka_cases,
     zleep_cases,
+    sleepone_cases,
     axisdrive_cases,
     sleeptone_cases,
     mlily_remote_cases,

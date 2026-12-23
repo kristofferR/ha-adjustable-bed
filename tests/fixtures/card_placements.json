@@ -7549,6 +7549,15 @@
  "number:wellness_retreat_light_colour": {
   "card_section": "lighting"
  },
+ "number:zleep_adjustment_delay": {
+  "card_section": "utility"
+ },
+ "number:zleep_adjustment_second_threshold": {
+  "card_section": "utility"
+ },
+ "number:zleep_adjustment_threshold": {
+  "card_section": "utility"
+ },
  "number:zleep_back_massage_frequency": {
   "card_section": "massage"
  },

@@ -3637,6 +3637,12 @@
       "zinus:b800_b900"
     ],
     "zleep": [
+      "sleepone",
+      "sleepone:a12",
+      "sleepone:a6",
+      "sleepone:a8",
+      "sleepone:p1",
+      "sleepone:p2",
       "zleep",
       "zleep:a12",
       "zleep:a6",

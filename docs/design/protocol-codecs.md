@@ -1203,3 +1203,12 @@ module serves the bed, mattress and pillow controllers.
 A started motor runs until its stop, with no refresh. The stops a lost link left
 unsent are kept by address outside the controller, and the next connection sends
 them right after its handshake.
+
+SLEEPONE AI and the older SE SLEEP run the same six products. All of their frozen
+writes, reads and actions, and their challenge answers, come out of
+`codec/zleep.py` unchanged, so they share this codec and these controllers. `App`
+in `profiles/zleep.py` holds what differs from ZLEEP AI: they open no handshake,
+offer more presets by firmware revision, switch the night light, send a stop
+without the usual gap, wait for each read's answer, and send the time in passes
+instead of reading it back. The two agree on all of that, so they are one bed
+type. Where their lists differ, the product and its firmware decide.

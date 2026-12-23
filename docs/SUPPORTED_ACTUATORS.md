@@ -190,6 +190,7 @@ Devices & services > Adjustable Bed** and choose **Reconfigure**.
 | Sleep Number | [Sleep Number](beds/sleep_number.md) |
 | Sleep Smart Vienna / Toronto / Middle Rail | [Sleep Smart Air Mattress](beds/jiecang.md#sleep-smart-air-mattress-bed) |
 | SleepMor | [SleepMor](beds/richmat.md#sleepmor) |
+| SLEEPONE | [SLEEPONE AI and SE SLEEP](beds/zleep.md) |
 | SleepSpa | [SleepSpa S9000AI](beds/sleepstar.md) |
 | Sleepy's | [Sleepy's Elite](beds/sleepys.md) |
 | Slumberland | [Remacro](beds/remacro.md) |

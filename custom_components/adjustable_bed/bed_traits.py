@@ -246,7 +246,6 @@ from .const import (
     BED_TYPE_XPBASE,
     BED_TYPE_YAMADA,
     BED_TYPE_ZINUS,
-    BED_TYPE_ZLEEP,
     BED_TYPE_ZSERIES,
     BEDJET_POWERLAYER_FOOT_MAX_ANGLE,
     BEDJET_POWERLAYER_HEAD_MAX_ANGLE,
@@ -284,6 +283,7 @@ from .const import (
     SOFTIDE_EEBB_BED_TYPES,
     STARCODE_APP_CONNECTION_TIMEOUT_SECONDS,
     VARIANT_AUTO,
+    ZLEEP_BED_TYPES,
     resolve_explicit_bed_type,
     resolve_folded_route,
 )
@@ -607,10 +607,10 @@ _BED_TRAITS: Final[dict[str, BedTraits]] = {
         cancellation_only_stop=True,
     ),
     # The mattresses and pillows; bed_traits() refines the motor bed.
-    BED_TYPE_ZLEEP: replace(
+    **dict.fromkeys(ZLEEP_BED_TYPES, replace(
         _NO_ANGLES_SCOPED, owns_device_info_reads=True, single_address_native_both=False,
         allow_position_estimates=False, cancellation_only_stop=True,
-    ),
+    )),
     # The apps hold the link to answer the mattress. Settings are single writes.
     **dict.fromkeys((BED_TYPE_FITBED, *GLAMOUR_BED_TYPES), _GLAMOUR),
     BED_TYPE_FITBED: replace(_GLAMOUR, single_address_native_both=True, connection_timeout=20),
@@ -1282,8 +1282,14 @@ _VARIANT_KINDS: Final[dict[tuple[str, str], DeviceKind]] = {
         (BED_TYPE_HEKA, model): DeviceKind.MATTRESS
         for model in heka.CHOICES if model not in heka.BASES
     },
-    **{(BED_TYPE_ZLEEP, model): DeviceKind.MATTRESS for model in zleep.MATTRESS_KEYS},
-    **{(BED_TYPE_ZLEEP, model): DeviceKind.PILLOW for model in zleep.PILLOW_KEYS},
+    **{
+        (bed_type, model): kind
+        for bed_type in ZLEEP_BED_TYPES
+        for kind, models in (
+            (DeviceKind.MATTRESS, zleep.MATTRESS_KEYS), (DeviceKind.PILLOW, zleep.PILLOW_KEYS),
+        )
+        for model in models
+    },
     **{
         (bed_type, air_unit): DeviceKind.MATTRESS
         for bed_type in ("personal_comfort", "instant_comfort")
@@ -1324,7 +1330,7 @@ def _route_traits(resolved: str, protocol_variant: str | None) -> BedTraits:
     if resolved == BED_TYPE_HEKA and protocol_variant in heka.BASES:
         return replace(traits, no_angle_feedback=False, position_feedback=True, angle_sensors=True,
                        cancellation_only_stop=False)
-    if resolved == BED_TYPE_ZLEEP and protocol_variant == "k1":
+    if resolved in ZLEEP_BED_TYPES and protocol_variant == "k1":
         return replace(traits, no_angle_feedback=False, position_feedback=True,
                        percentage_positions=True, cancellation_only_stop=False)
     if resolved == "smartlife":
@@ -1504,7 +1510,7 @@ MASSAGE_SETTING_UNUSED_BED_TYPES: Final = frozenset(
      "awmotion", "dreamsense", BED_TYPE_NORDIC_ERGO, BED_TYPE_XPBASE, "dreamotion_smart", "smart_comfort_synergy", "solace", "saatva", "sonicsleep", "star_elevate", "starcode_abm5_4",
      "starcode_m1x12", "starcode_m5x5", "svane", "symphony", "symphony_sleep",
      "tempur_au", "tempur_curve", "timotion_ahf", "tranquil", "vmatbasic",
-     "myisense", "myisense_pump", BED_TYPE_NEUMA, "ahb_mybed", "ahb_mybed_pump", BED_TYPE_ZLEEP,
+     "myisense", "myisense_pump", BED_TYPE_NEUMA, "ahb_mybed", "ahb_mybed_pump", *ZLEEP_BED_TYPES,
      "wsilver_products", "yamada", "ormatek", "konfurt", "softide", "powersbedding", "intellibed",
      *SOFTIDE_EEBB_BED_TYPES,
     }

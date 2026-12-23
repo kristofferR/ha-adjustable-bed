@@ -54,6 +54,10 @@ PILLOW_SNORE: Final = StateKey[bool | None]("zleep_snore_intervention")
 LED: Final = StateKey[int | None]("zleep_led_brightness")
 
 LARGE_ADJUSTMENTS: Final = StateKey[bool | None]("zleep_large_adjustments")
+TUNING: Final = {
+    name: StateKey[int | None](f"zleep_adjustment_{name}")
+    for name in ("delay", "threshold", "second_threshold")
+}
 
 # Sleep readings, by side; a pillow has one sleeper and no side.
 type Sleeper = app.Side | None

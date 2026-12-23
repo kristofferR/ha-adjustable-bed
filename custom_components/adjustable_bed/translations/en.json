@@ -10625,7 +10625,11 @@
           "memory_1": "Memory 1",
           "memory_2": "Memory 2",
           "sleep": "Sleep",
-          "leisure": "Leisure"
+          "leisure": "Leisure",
+          "get_up": "Get-up assist",
+          "gaming": "Gaming",
+          "sleep_aid": "Sleep aid",
+          "yoga": "Yoga"
         }
       },
       "zleep_pillow_left_current_height": {
@@ -13352,6 +13356,15 @@
       },
       "zleep_pillow_right_height": {
         "name": "Right pillow height"
+      },
+      "zleep_adjustment_delay": {
+        "name": "Automatic adjustment delay"
+      },
+      "zleep_adjustment_threshold": {
+        "name": "Automatic adjustment threshold"
+      },
+      "zleep_adjustment_second_threshold": {
+        "name": "Second automatic adjustment threshold"
       },
       "zleep_led_brightness": {
         "name": "LED brightness"
@@ -24789,22 +24802,22 @@
       "message": "Stop the running massage, care program or lift before you switch between one side and both."
     },
     "zleep_receiver": {
-      "message": "This device does not have the Bluetooth connection the ZLEEP AI app uses."
+      "message": "This device does not have the Bluetooth connection the {app} app uses."
     },
     "zleep_advertisement": {
-      "message": "The device has not sent the Bluetooth information the ZLEEP AI app needs. Keep it powered on and in range, then try again."
+      "message": "The device has not sent the Bluetooth information the {app} app needs. Keep it powered on and in range, then try again."
     },
     "zleep_model": {
       "message": "This device is an {model}. Choose that model in Reconfigure."
     },
     "zleep_choose_model": {
-      "message": "Choose the ZLEEP AI model in Reconfigure."
+      "message": "Choose the {app} model in Reconfigure."
     },
     "zleep_handshake": {
-      "message": "The device did not accept the connection. Close the ZLEEP AI app, then try again."
+      "message": "The device did not accept the connection. Close the {app} app, then try again."
     },
     "zleep_message_size": {
-      "message": "This Bluetooth connection cannot send a full ZLEEP AI command. Try another Bluetooth adapter or proxy."
+      "message": "This Bluetooth connection cannot send a full {app} command. Try another Bluetooth adapter or proxy."
     },
     "zleep_no_answer": {
       "message": "The device did not answer in time. Try again."
@@ -26790,6 +26803,7 @@
         "last_saved": "Last saved wake mode",
         "flat_sleep": "Flat sleep",
         "leisure": "Leisure",
+        "gaming": "Gaming",
         "wave": "Wave",
         "breath": "Breath",
         "undulation": "Undulation"

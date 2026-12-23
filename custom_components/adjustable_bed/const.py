@@ -849,6 +849,9 @@ LOWRIDER_CODEC_BED_TYPES: Final = (BED_TYPE_LOWRIDER, BED_TYPE_KINGTRONIC, BED_T
 BED_TYPE_LUNA: Final = "yuanfang_luna"
 BED_TYPE_HEKA: Final = "heka"
 BED_TYPE_ZLEEP: Final = "zleep"
+BED_TYPE_SLEEPONE: Final = "sleepone"
+# The apps for one maker's products, over one codec. SE SLEEP shares SLEEPONE AI's type.
+ZLEEP_BED_TYPES: Final = (BED_TYPE_ZLEEP, BED_TYPE_SLEEPONE)
 BED_TYPE_FITBED: Final = "fitbed"
 BED_TYPE_GLAMOUR_SMART_BED: Final = "glamour_smart_bed"
 BED_TYPE_MLS_SLEEP: Final = "mls_sleep"
@@ -870,7 +873,7 @@ VARIANT_REQUIRED_BED_TYPES: Final = frozenset(
         BED_TYPE_GMMOTORS_302,
         BED_TYPE_LUNA,
         BED_TYPE_HEKA,
-        BED_TYPE_ZLEEP,
+        *ZLEEP_BED_TYPES,
         BED_TYPE_FITBED,
         *GLAMOUR_BED_TYPES,
         BED_TYPE_RICHMAT_THOMAS,
@@ -1464,7 +1467,7 @@ SUPPORTED_BED_TYPES: Final = [
     BED_TYPE_N32_MOTION_BED,
     BED_TYPE_SHUDA,
     BED_TYPE_HEKA,
-    BED_TYPE_ZLEEP,
+    *ZLEEP_BED_TYPES,
     BED_TYPE_FITBED,
     *GLAMOUR_BED_TYPES,
     BED_TYPE_SHUS,
