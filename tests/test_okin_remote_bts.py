@@ -720,14 +720,20 @@ async def test_ha_stop_settles_original_proxy_reply_or_fences(hass, monkeypatch,
             else:
                 for operation in (stop, motion):
                     with pytest.raises(BedNotConnectedError) as error:
-                        await asyncio.wait_for(operation, 1)
+                        await asyncio.wait_for(operation, 3)
                     assert error.value.translation_key == "okin_remote_bts_stop_unconfirmed"
                 assert address_lock.proxy_disconnect_pending
-                # A late reply has no new waiter and a subsequent STOP stays fenced.
+                # The release goes out on this link. Its replies may be the key's,
+                # so it stays unconfirmed, and so does a later STOP that repeats it.
+                release = [codec.frame(0)] * 12
+                assert wire.frames == [codec.frame(1)] + release
                 wire.timeout_reply.set()
                 with pytest.raises(BedNotConnectedError):
                     await _call(hass, "stop_all", device)
-                assert wire.frames == [codec.frame(1)]
+                with pytest.raises(BedNotConnectedError):
+                    await controller.hold_control("back_up", 100)
+                assert wire.frames == [codec.frame(1)] + release * 2
+                assert address_lock.proxy_disconnect_pending
                 assert wire.disconnect_requests == 0
                 wire.disconnect_behavior = "timeout"
                 assert not await coordinator.async_disconnect()

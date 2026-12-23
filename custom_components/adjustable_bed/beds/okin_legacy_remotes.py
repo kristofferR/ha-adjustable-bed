@@ -390,7 +390,7 @@ class LegacyRemoteController(ProfileExecution[app.LegacyRemoteProfile], BedContr
                         await write_proxy_response(
                             link.client, proxy, lock, roles.writer, outbound,
                             loop.time() + _WRITE_SETTLEMENT_S, admit=admit, on_submit=on_submit,
-                            owner=owner, error_key="okin_legacy_write_unconfirmed",
+                            owner=owner, error_key="okin_legacy_write_unconfirmed", release=release,
                         )
                     except BedNotConnectedError:
                         if lock.proxy_disconnect_pending:

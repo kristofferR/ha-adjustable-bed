@@ -453,7 +453,7 @@ class OkinSmartRemoteController(BedController):
                     await write_proxy_response(
                         link.client, link.proxy, async_get_connect_lock(link.session.hass, link.session.address),
                         char, data, expires, admit=admit, on_submit=mark_submitted, owner=owner,
-                        error_key=_WRITE_UNCONFIRMED, disconnect_timeout=_WRITE_TIMEOUT,
+                        error_key=_WRITE_UNCONFIRMED, disconnect_timeout=_WRITE_TIMEOUT, release=release,
                     )
                 else:
                     async with asyncio.timeout_at(expires):

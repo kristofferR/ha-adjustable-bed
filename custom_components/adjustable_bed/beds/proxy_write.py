@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import asyncio
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Final
 
 from bleak.exc import BleakError
 
@@ -19,6 +19,10 @@ if TYPE_CHECKING:
     from bleak_esphome.backend.client import ESPHomeClient
 
     from ..address_lock import ReentrantAddressLock
+
+# After an unanswered write no answer confirms a release any more. Wait for one
+# refresh of these remotes at most, so that the whole release still goes out.
+_UNCONFIRMED_RELEASE_WAIT: Final = 0.09
 
 
 def esphome_peer(client: BleakClient, address: str) -> ESPHomeClient | None:
@@ -91,14 +95,23 @@ def proxy_disconnect_confirmation(
     return confirm_disconnect
 
 
+def proxy_link(client: BleakClient, proxy: ESPHomeClient, char: BleakGATTCharacteristic) -> object:
+    """Name the connection and handle that a proxy's write reply belongs to."""
+    return client, proxy, proxy._client, proxy._address_as_int, proxy._source, char.handle
+
+
 async def write_proxy_response(
     client: BleakClient, proxy: ESPHomeClient, lock: ReentrantAddressLock,
     char: BleakGATTCharacteristic, payload: bytes, expires: float, *,
     admit: Callable[[], None], on_submit: Callable[[], None] | None,
     owner: asyncio.Task[object] | None, error_key: str = "bed_stop_unconfirmed",
-    disconnect_timeout: float = 3.0,
+    disconnect_timeout: float = 3.0, release: bool = False,
 ) -> None:
-    """Keep the address and handle's waiter until reply or original-link teardown."""
+    """Keep the address and handle's waiter until reply or original-link teardown.
+
+    A ``release`` still goes out on its own link after an earlier write there got
+    no reply. The next reply may be the earlier write's, so it stays unconfirmed.
+    """
     api, peer, source = proxy._client, proxy._address_as_int, proxy._source
     route = client_source(client)
     confirm_disconnect = proxy_disconnect_confirmation(
@@ -112,8 +125,13 @@ async def write_proxy_response(
         )
 
     admit()
-    if not same_link() or not lock.reserve_proxy_write(confirm_disconnect, caller=owner):
+    unresolved = lock.proxy_disconnect_pending
+    if not same_link() or not lock.reserve_proxy_write(
+        confirm_disconnect, caller=owner, link=proxy_link(client, proxy, char), release=release,
+    ):
         raise BedNotConnectedError(error_key)
+    if unresolved:
+        expires = min(expires, asyncio.get_running_loop().time() + _UNCONFIRMED_RELEASE_WAIT)
     replied = True
     try:
         if on_submit is not None:
@@ -128,7 +146,8 @@ async def write_proxy_response(
 
             cause = err.__cause__
             replied = (
-                isinstance(cause, BluetoothGATTAPIError) and cause.error.error > 0
+                not unresolved
+                and isinstance(cause, BluetoothGATTAPIError) and cause.error.error > 0
                 and cause.error.address == peer and cause.error.handle == char.handle and same_link()
             )
             if replied:
@@ -136,7 +155,7 @@ async def write_proxy_response(
             raise BedNotConnectedError(error_key) from err
         except (Exception, asyncio.CancelledError) as err:
             raise BedNotConnectedError(error_key) from err
-        if not same_link() or not client.is_connected or asyncio.get_running_loop().time() >= expires:
+        if unresolved or not same_link() or not client.is_connected or asyncio.get_running_loop().time() >= expires:
             raise BedNotConnectedError(error_key)
         replied = True
     finally:

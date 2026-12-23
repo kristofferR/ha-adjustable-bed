@@ -206,7 +206,7 @@ class QualifiedKeesonController(BedController):
             await write_proxy_response(
                 link.client, proxy, lock, link.roles.writer, outbound,
                 asyncio.get_running_loop().time() + WRITE_TIMEOUT,
-                admit=check, on_submit=on_submit, owner=owner,
+                admit=check, on_submit=on_submit, owner=owner, release=cleanup,
             )
 
         writer = bluez_write if backend is not None else proxy_write if proxy is not None else None
@@ -238,7 +238,7 @@ class QualifiedKeesonController(BedController):
         command_factory: Callable[[], bytes] | None = None,
         on_submit: Callable[[], None] | None = None,
     ) -> None:
-        failure: BleakError | TimeoutError | None = None
+        failure: BleakError | TimeoutError | BedNotConnectedError | None = None
         for _ in range(count):
             try:
                 await self._write(
@@ -247,6 +247,11 @@ class QualifiedKeesonController(BedController):
                 )
             except (BleakError, TimeoutError) as err:
                 # The other attempt is still useful on the original link.
+                failure = failure or err
+            except BedNotConnectedError as err:
+                # So is a release after a write nobody confirmed there.
+                if not cleanup:
+                    raise
                 failure = failure or err
         if failure is not None:
             raise failure

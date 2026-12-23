@@ -156,7 +156,7 @@ async def test_esphome_startup_and_release_after_superseded_motion(bed, variant,
     assert frames == [direction, *([neutral] * app.RELEASE_BEFORE_REFRESH)]
 
 
-async def test_uncertain_esphome_response_blocks_replay_and_stop_until_disconnect(
+async def test_uncertain_esphome_response_blocks_new_keys_but_not_stop(
     hass, mock_coordinator_connected, mock_establish_connection, monkeypatch,
 ):
     entry = MockConfigEntry(domain=const.DOMAIN, data=selection())
@@ -178,18 +178,28 @@ async def test_uncertain_esphome_response_blocks_replay_and_stop_until_disconnec
             assert isinstance(controller, LegacyRemoteController)
             lock = async_get_connect_lock(hass, ADDRESS)
             client.write_gatt_char.side_effect = never_replies
+            client.write_gatt_char.reset_mock()
+            start = asyncio.get_running_loop().time()
             with pytest.raises(BedNotConnectedError, match="confirm"):
                 await coordinator.async_execute_controller_command(
                     lambda ctrl: ctrl.hold_control("back_up", 500), resource="motor:back",
                 )
             assert lock.proxy_disconnect_pending
+            # The normal release follows the one second the key's reply may take.
+            release_s = app.RELEASE_BEFORE_REFRESH * app.REFRESH_MS / 1000
+            assert asyncio.get_running_loop().time() - start == pytest.approx(1 + release_s, abs=0.01)
             with pytest.raises(BedNotConnectedError):
                 await coordinator.async_stop_command()
             with pytest.raises(BedNotConnectedError):
                 await controller.hold_control("back_up", 90)
-            client.write_gatt_char.assert_awaited_once_with(
-                device.chars[codec.WRITE_UUID], bytes.fromhex(FRAMES["r1"][1]), response=True,
-            )
+            neutral, move, *_ = FRAMES["r1"]
+            writes = client.write_gatt_char.await_args_list
+            assert {(call.args[0], call.kwargs["response"]) for call in writes} == {
+                (device.chars[codec.WRITE_UUID], True),
+            }
+            sent = [call.args[1].hex() for call in writes]
+            assert sent == [move] + [neutral] * (app.RELEASE_BEFORE_REFRESH + app.RELEASE_AFTER_REFRESH)
+            assert lock.proxy_disconnect_pending
             await lock.async_confirm_proxy_disconnect()
             client._backend.disconnect.assert_awaited_once()
             assert not lock.proxy_disconnect_pending

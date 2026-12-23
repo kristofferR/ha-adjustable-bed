@@ -2334,16 +2334,20 @@ class AdjustableBedCoordinator(
                         except Exception as stop_error:
                             raise cleanup_error from stop_error
                     raise cleanup_error
+            unconfirmed = None
             if self.okin_legacy_stop_unconfirmed:
                 unconfirmed = BedNotConnectedError("okin_legacy_write_unconfirmed")
-                try:
-                    await stop()
-                except Exception as stop_error:
-                    raise unconfirmed from stop_error
-                raise unconfirmed
-            if async_get_connect_lock(self.hass, self.address).proxy_disconnect_pending:
-                raise BedNotConnectedError("bed_stop_unconfirmed")
-            await stop()
+            elif async_get_connect_lock(self.hass, self.address).proxy_disconnect_pending:
+                unconfirmed = BedNotConnectedError("bed_stop_unconfirmed")
+            if unconfirmed is None:
+                await stop()
+                return
+            # Nothing can confirm this Stop, but the open link may still carry it.
+            try:
+                await stop()
+            except Exception as stop_error:
+                raise unconfirmed from stop_error
+            raise unconfirmed
 
     def _not_connected_error(self) -> BedNotConnectedError:
         """Return the specific reason the bed could not be reached when known."""
