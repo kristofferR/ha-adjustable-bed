@@ -224,12 +224,17 @@ class GmmotorController(BedController, GmmotorActions):
 
     @property
     def held_control_options(self) -> tuple[str, ...]:
-        return tuple(f"gm_{i}" for i, a in enumerate(self.profile.controls) if not a.phone_only)
+        # A hold carries no confirmation, so it never reaches the control box lock.
+        return tuple(
+            f"gm_{i}" for i, a in enumerate(self.profile.controls)
+            if not a.phone_only and "ControlBoxLock" not in a.material.name
+        )
 
     def _control(self, control: str) -> Action:
-        if control not in self.held_control_options:
-            raise ValueError("This GM Control action is not in the selected product")
-        return self.profile.controls[int(control.removeprefix("gm_"))]
+        for i, action in enumerate(self.profile.controls):
+            if control == f"gm_{i}" and not action.phone_only:
+                return action
+        raise ValueError("This GM Control action is not in the selected product")
 
     def validate_hold_control(self, control: str, duration_ms: int) -> None:
         action = self._control(control)
