@@ -164,6 +164,8 @@ APPS: Final[Mapping[str, Mapping[str, ControlBox]]] = {
 
 RICHMAT_NAMES: Final = ("QRRM", "QRM", "ZRS", "H6RM", "CORM", "HTRM")
 OKIN_NAMES: Final = ("OKIN", "OKIMAT", "SMARTBED", "SMART BED", "BTCB", "NORA", "RF3409")
+# The apps list any name starting with NORA, but people name phones that.
+BROAD_NAME: Final = "NORA"
 _OKIN_SERVICES: Final = frozenset({
     "01000001-0000-1000-8000-00805f9b34fb", KEESON_BASE_SERVICE_UUID,
 })

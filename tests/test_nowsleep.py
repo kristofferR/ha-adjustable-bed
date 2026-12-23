@@ -170,13 +170,19 @@ async def test_discovery_answers_the_question(
     assert data[const.CONF_MOTOR_COUNT] == 2 and data[const.CONF_HAS_MASSAGE] is False
 
 
-async def test_the_advertised_name_beats_a_cached_one(hass, sighting):
-    info = sighting("OKIN-123456")
+def test_the_advertised_name_beats_a_cached_one(hass, sighting):
+    info = sighting("BTCB-1")
     info.name = SMARTBED_18
     info.advertisement.platform_data = ("packet",)
+    assert _nowsleep_seed(WHALE, hass, {CONF_ADDRESS: ADDRESS}, info)[const.CONF_PRODUCT_TYPE] == "other"
+    info.name = "Something else entirely"
+    assert detect_new_bed(info).bed_type == NOWSLEEP
 
-    seeded = _nowsleep_seed(WHALE, hass, {CONF_ADDRESS: ADDRESS}, info)
-    assert seeded[const.CONF_PRODUCT_TYPE] == "other"
+
+def test_an_address_is_no_name(hass, sighting):
+    info = sighting(ADDRESS, FFE5)
+    assert const.CONF_PRODUCT_TYPE not in _nowsleep_seed(WHALE, hass, {CONF_ADDRESS: ADDRESS}, info)
+    assert _nowsleep_seed(NOWSLEEP, hass, {CONF_ADDRESS: ADDRESS}, info)[const.CONF_PRODUCT_TYPE] == "okin"
 
 
 @pytest.mark.parametrize("bed_type", [NOWSLEEP, WHALE])

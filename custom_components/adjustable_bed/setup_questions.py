@@ -4546,13 +4546,18 @@ def _nowsleep_seed(
     from homeassistant.components import bluetooth
 
     from .bluetooth_transport import advertised_local_name
+    from .detection import is_mac_like_name
 
     if data.get(CONF_PRODUCT_TYPE) in nowsleep.APPS[bed_type]:
         return dict(data)
     info = discovered or bluetooth.async_last_service_info(hass, data[CONF_ADDRESS])
+    if info is None:
+        return dict(data)
     # The apps read the advertised name first, as a renamed bed can have an old one cached.
-    choice = info and nowsleep.CHOOSE[bed_type](
-        advertised_local_name(info) or info.name, info.service_uuids or ()
+    name = advertised_local_name(info) or info.name
+    choice = nowsleep.CHOOSE[bed_type](
+        # Home Assistant names a nameless bed after its address, which proves nothing.
+        None if is_mac_like_name(name) else name, info.service_uuids or ()
     )
     return {**data, CONF_PRODUCT_TYPE: choice} if choice else dict(data)
 

@@ -2270,7 +2270,7 @@ def detect_new_bed(service_info: BluetoothServiceInfoBleak) -> DetectionResult:
         _offer_orthowell(service_info, first, result)
         if first.name(BED_TYPE_MIANCHONG_SLEEP):
             _offer_mianchong(service_info, result)
-        _offer_nowsleep(service_info, first, result)
+        _offer_nowsleep(service_info, result)
     return result
 
 
@@ -2395,19 +2395,18 @@ def _offer_name_rule_apps(
         result.signals.append("name:smatic_app_candidate")
 
 
-def _offer_nowsleep(
-    service_info: BluetoothServiceInfoBleak, first: FirstPass, result: DetectionResult
-) -> None:
+def _offer_nowsleep(service_info: BluetoothServiceInfoBleak, result: DetectionResult) -> None:
     """Offer the Paulsvee Labs remotes for the Richmat and OKIN names they list.
 
     Other apps list the same names. A receiver that was recognized keeps its setup,
     so these only join a question setup asks anyway or name a device nothing knows.
     """
-    box = nowsleep.control_box(advertised_local_name(service_info) or service_info.name)
+    name = advertised_local_name(service_info) or service_info.name
+    box = nowsleep.control_box(name)
     if (
         box is None
         or result.confidence >= 0.7
-        or result.bed_type is None and not first.name(BED_TYPE_NOWSLEEP)
+        or result.bed_type is None and name.strip().upper().startswith(nowsleep.BROAD_NAME)
     ):
         return
     apps = [BED_TYPE_NOWSLEEP] if box == "richmat" else [BED_TYPE_NOWSLEEP, BED_TYPE_WHALE_SLEEP]
