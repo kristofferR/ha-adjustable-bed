@@ -415,6 +415,67 @@ async def test_an_undelivered_release_goes_out_before_the_next_command(hass, rou
         await coordinator.async_shutdown()
 
 
+async def test_a_rocking_cradle_is_reset_first_even_after_a_reconnect(hass):
+    coordinator, controller, client, _, _ = await _attach(hass, app.Route.XIAOMENG)
+    keys = {name: f"setkey={key:04X}\r\n".encode() for name, key in app.XIAOMENG_PRESETS.items()}
+    try:
+        with virtual_clock() as clock:
+            await controller._preset("cradle")
+            reconnected = await create_controller(
+                coordinator, BED_TYPE_LUNA, app.Route.XIAOMENG.value, client
+            )
+            await reconnected.async_on_connect(
+                _ConnectSession(coordinator, client, {}, coordinator.connection_generation)
+            )
+            coordinator._controller = reconnected
+            client.write_gatt_char.reset_mock()
+            begin = clock.now
+            await reconnected.preset_zero_g()
+            assert clock.now - begin >= app.XIAOMENG_RESET_SECONDS
+        assert [frame for frame in _writes(client) if frame in keys.values()] == [
+            keys["flat"], keys["zero_g"],
+        ]
+    finally:
+        await coordinator.async_shutdown()
+
+
+async def test_a_cradle_that_stop_interrupts_after_its_write_still_counts(hass):
+    coordinator, controller, client, _, _ = await _attach(hass, app.Route.XIAOMENG)
+    flat = f"setkey={app.XIAOMENG_PRESETS['flat']:04X}\r\n".encode()
+    try:
+        with virtual_clock():
+
+            async def interrupted(*_args, **_kwargs):
+                cradle.cancel()  # Stop lands while the bed gets the last of the key.
+                await asyncio.sleep(0)
+
+            client.write_gatt_char.side_effect = interrupted
+            cradle = asyncio.create_task(controller._preset("cradle"))
+            with pytest.raises(asyncio.CancelledError):
+                await cradle
+            client.write_gatt_char.reset_mock(side_effect=True)
+            await controller.preset_zero_g()
+        assert _writes(client)[0] == flat
+    finally:
+        await coordinator.async_shutdown()
+
+
+async def test_a_cradle_reset_that_stop_holds_back_is_still_due(hass):
+    coordinator, controller, client, _, _ = await _attach(hass, app.Route.XIAOMENG)
+    flat = f"setkey={app.XIAOMENG_PRESETS['flat']:04X}\r\n".encode()
+    try:
+        with virtual_clock():
+            await controller._preset("cradle")
+            coordinator.cancel_command.set()
+            await controller.preset_zero_g()
+            coordinator.cancel_command.clear()
+            client.write_gatt_char.reset_mock()
+            await controller.preset_zero_g()
+        assert _writes(client)[0] == flat
+    finally:
+        await coordinator.async_shutdown()
+
+
 async def test_sino_target_wait_releases_immediately_on_stop(hass):
     coordinator, controller, client, _, _ = await _attach(hass, app.Route.SINO_FRAME)
     try:

@@ -129,6 +129,7 @@ class LunaFrameController(LunaController):
         delay_ms: int = 0,
         idle_only: bool = False,
         on_submit: Callable[[], None] | None = None,
+        on_written: Callable[[], None] | None = None,
     ) -> None:
         """Send one frame, after a release the previous hold could not deliver."""
         if track and not self._motion:
@@ -136,6 +137,7 @@ class LunaFrameController(LunaController):
         await super()._send(
             link, frame, cancel,
             track=track, delay_ms=delay_ms, idle_only=idle_only, on_submit=on_submit,
+            on_written=on_written,
         )
 
     async def stop_all(self) -> None:
