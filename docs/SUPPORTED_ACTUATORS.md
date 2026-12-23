@@ -90,6 +90,7 @@ Devices & services > Adjustable Bed** and choose **Reconfigure**.
 | HHC | [MotoSleep / Power Bob](beds/motomotion.md#motosleep-and-power-bob-family) |
 | HighClare | [AW MOTION](beds/richmat.md#aw-motion) |
 | HJBed | [HJBed](beds/richmat.md#hjbed) |
+| Hollywood Bed | [Dreams by Hollywood](beds/motomotion.md#dreams-by-hollywood) |
 | HomeLink | [LinkJapan electric bed](beds/homelink.md) |
 | Hush | [Hush Base](beds/hush-base.md) (L200 to L500, S175 to S575 and SH split-head models) |
 | iCtrl B1, iCtrl X1, iCtrlK1 | [iCtrl](beds/ictrl-x1.md) |

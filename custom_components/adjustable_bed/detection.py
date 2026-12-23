@@ -139,6 +139,7 @@ from .const import (
     BED_TYPE_HEKA,
     BED_TYPE_HILDING_ANDERS,
     BED_TYPE_HJBED,
+    BED_TYPE_HOLLYWOOD_DREAMS,
     BED_TYPE_HOMELINK,
     BED_TYPE_HUGEL,
     BED_TYPE_ICTRL_B1,
@@ -1192,6 +1193,7 @@ BED_TYPE_DISPLAY_NAMES: dict[str, str] = {
     BED_TYPE_MALOUF_NEW_OKIN: "Malouf remote, newer receiver",
     "bedgear": "Bedgear app",
     BED_TYPE_VIVASLEEP: "VivaSleep app",
+    BED_TYPE_HOLLYWOOD_DREAMS: "Dreams by Hollywood app",
     "l2motion": "L2 Motion app",
     BED_TYPE_ERGOBED: "ErgoBed Control app",
     BED_TYPE_ADJUSTABLE_LIFT_BED: "Adjustable Lift Bed app",
@@ -3407,6 +3409,16 @@ def _detect_bed_type_with_app_candidates(
             result.ambiguous_types = list(dict.fromkeys([*(result.ambiguous_types or ()), BED_TYPE_VIVASLEEP]))
             result.signals.append("name:vivasleep_app_candidate")
             result.confidence = min(result.confidence, 0.6)
+    if (
+        first.name(BED_TYPE_HOLLYWOOD_DREAMS)
+        and bedgear_eligible(service_info.name)
+        and not any(signal.startswith("excluded:") for signal in result.signals)
+    ):
+        # The other HHC apps read the same names, so only the user can say which app is theirs.
+        result.ambiguous_types = list(
+            dict.fromkeys([*(result.ambiguous_types or ()), BED_TYPE_HOLLYWOOD_DREAMS])
+        )
+        result.signals.append("name:hollywood_dreams_app_candidate")
     if motomotion_eligible(service_info.name):
         if result.bed_type is None and not any(signal.startswith("excluded:") for signal in result.signals):
             return DetectionResult(bed_type=BED_TYPE_MOTOMOTION, confidence=0.3, signals=[*result.signals, "name:motomotion_app_candidate"])

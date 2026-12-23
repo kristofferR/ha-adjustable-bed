@@ -128,6 +128,7 @@ from .const import (
     BED_TYPE_HEKA,
     BED_TYPE_HILDING_ANDERS,
     BED_TYPE_HJBED,
+    BED_TYPE_HOLLYWOOD_DREAMS,
     BED_TYPE_HOMELINK,
     BED_TYPE_HUGEL,
     BED_TYPE_ICTRL_B1,
@@ -794,6 +795,7 @@ _OWNED_BY_BED_TYPE: Final[dict[str, frozenset[str]]] = {
     BED_TYPE_ADJUSTABLE_LIFT_BED: _APP_DEFINED,
     BED_TYPE_MOODBASE: _APP_DEFINED,
     BED_TYPE_VIVASLEEP: _APP_DEFINED,
+    BED_TYPE_HOLLYWOOD_DREAMS: _APP_DEFINED,
     BED_TYPE_MOTOMOTION: _APP_DEFINED,
     BED_TYPE_DOUBLESLEEP: _APP_DEFINED - {CONF_MOTOR_PULSE_COUNT},
     BED_TYPE_SLEEPTRACKER: _APP_DEFINED,
@@ -2288,6 +2290,13 @@ def _vivasleep_errors(data: Mapping[str, Any]) -> dict[str, str]:
 
     name = data.get(CONF_BLE_DEVICE_NAME)
     return {} if isinstance(name, str) and accepts_name(name) else {CONF_BLE_DEVICE_NAME: "vivasleep_profile"}
+
+
+def _hollywood_dreams_errors(data: Mapping[str, Any]) -> dict[str, str]:
+    from .profiles.bedgear import eligible
+
+    name = data.get(CONF_BLE_DEVICE_NAME)
+    return {} if isinstance(name, str) and eligible(name) else {CONF_BLE_DEVICE_NAME: "hollywood_dreams_profile"}
 
 
 def _moodbase_errors(data: Mapping[str, Any]) -> dict[str, str]:
@@ -7646,6 +7655,15 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
         derive=lambda _data: _NO_PULSE_CHOICE,
         seed=_ergobed_seed,
         title=lambda _data: "VivaSleep",
+    ),
+    BED_TYPE_HOLLYWOOD_DREAMS: _asking(
+        BED_TYPE_HOLLYWOOD_DREAMS,
+        owns={**_BASE[BED_TYPE_HOLLYWOOD_DREAMS].owns, CONF_HAS_MASSAGE: False, CONF_DISABLE_ANGLE_SENSING: True},
+        questions=(Question(CONF_BLE_DEVICE_NAME, default="", text=True),),
+        validate=_hollywood_dreams_errors,
+        derive=lambda _data: _NO_PULSE_CHOICE,
+        seed=_ergobed_seed,
+        title=lambda _data: "Dreams by Hollywood",
     ),
     BED_TYPE_MOODBASE: _asking(
         BED_TYPE_MOODBASE,

@@ -497,6 +497,14 @@ ordered writes, cancellation and session fencing stay in the shared controller.
 The [VivaSleep guide](../beds/motomotion.md#vivasleep) generates its tables from
 these definitions.
 
+Dreams by Hollywood needs no codec. `codec/motomotion.py` builds every frozen
+frame of its 44 Bluetooth name variants (`tests/hollywood_dreams_vectors.py`):
+raw and wrapped letters, five-digit settings, alarm fields and music. The
+shared `profiles/hhc_layout.py` table gives the same motors, letters and release
+rules for all 15 panels, except that four panels have fewer presets, which
+`profiles/hollywood_dreams.py` lists. Its controller is VivaSleep's, with
+confirmed saves.
+
 ## Controller glue
 
 `JiecangProfileController` (`beds/jiecang/controller.py`) implements, from profile data

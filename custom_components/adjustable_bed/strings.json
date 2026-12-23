@@ -1403,6 +1403,7 @@
       "hilding_anders_address_confirmation": "Enter the selected Bluetooth address to confirm that the HILDING ANDERS app controls this bed.",
       "hastens_model_required": "Select the exact receiver model shown in Hästens remote.",
       "vivasleep_profile": "Enter the exact 14-character Bluetooth name shown in VivaSleep, including uppercase HHC.",
+      "hollywood_dreams_profile": "Enter the exact 14-character Bluetooth name shown in Dreams by Hollywood, including uppercase HHC.",
       "ergosportive_selection": "Choose a release mode, sensor stream and controls matching your ErgoSportive bed.",
       "scan_failed": "Bluetooth scanning is unavailable. Check your adapters and try again, or choose a device from the list.",
       "langjue_receiver_mismatch": "Choose the Bluetooth device you control with the selected bed app. This device is missing the required Bluetooth channels.",
@@ -20816,10 +20817,10 @@
       "message": "Choose a whole number in the supported range for this Ergo Wellness setting."
     },
     "vivasleep_name_mismatch": {
-      "message": "The Bluetooth name does not match the configured VivaSleep model. Check the original Bluetooth name in Reconfigure."
+      "message": "The Bluetooth name does not match the configured model. Check the original Bluetooth name in Reconfigure."
     },
     "vivasleep_receiver_missing": {
-      "message": "The bed did not expose the Bluetooth control channel used by VivaSleep."
+      "message": "The bed did not expose the Bluetooth control channel its app uses."
     },
     "vivasleep_sync_unavailable": {
       "message": "Wait until the bed reports its synchronization state before changing it."
