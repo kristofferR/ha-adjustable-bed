@@ -67,6 +67,7 @@ class Link:
         frame = (str(char)[:8], bytes(data).hex())
         if self.bed.refuse(frame):
             raise BleakError("Refused")
+        await asyncio.sleep(self.bed.latency)
         self.bed.links.append(self)
         self.bed.writes.append(frame)
         self.bed.wrote.set()
@@ -93,6 +94,7 @@ class Bed:
         self.link: Link | None = None
         self.wrote = asyncio.Event()
         self.reachable = True
+        self.latency = 0.0
         self.refuse: Callable[[tuple[str, str]], bool] = lambda _frame: False
 
     async def connect(self, *_args, disconnected_callback, **_kwargs) -> Link:
@@ -353,6 +355,13 @@ async def test_one_side_refusing_stop_does_not_leave_the_other_moving(hass, bed)
     assert bed.writes == [*both(BACK_UP), (RIGHT, STOP), *both(STOP)]
 
 
+async def test_a_press_that_ended_does_not_start_the_second_side(hass, bed):
+    await setup(hass, bed)
+    bed.latency = 2 * TAP_MS / 1000
+    await act(hass, "cover", "open_cover", "back")
+    assert bed.writes == [(LEFT, BACK_UP), *both(STOP)]
+
+
 async def test_a_position_reaching_one_side_only_is_stopped(hass, bed):
     await setup(hass, bed)
     recall = "84" * 4 + "64" * 4
@@ -452,7 +461,26 @@ async def test_each_side_of_a_double_bed(hass, bed):
     assert await alarm(hass, bed, [*sides.values()], **request) == list(zip(chars, (seven, seven), strict=True))
     assert await alarm(hass, bed, [sides["left"]], enabled=False) == list(zip(chars, (off, off), strict=True))
 
-    # Using one side stops the other, as choosing a side does in the app.
+    # One action on both sides reaches both, as the app's own choice of both does.
+    for domain, service, key, frames in (
+        ("button", "press", "auping_anti_snore_nudge", ["00f10000001e0000"]),
+        ("switch", "turn_on", "controller_switch_auping_anti_snore_lift", ["00f20000001e0000"]),
+        ("cover", "open_cover", "back", [BACK_UP, STOP]),
+    ):
+        bed.writes.clear()
+        await hass.services.async_call(domain, service, {
+            "entity_id": [entity(hass, domain, f"{key}_{side}") for side in ("left", "right")],
+        }, blocking=True)
+        # Home Assistant picks the order of the two entities. One side finishes before the other starts.
+        assert bed.writes in [
+            [(char, frame) for char in order for frame in frames]
+            for order in ((LEFT, RIGHT), (RIGHT, LEFT))
+        ]
+
+
+async def test_stop_for_both_sides_ends_a_hold_on_one(hass, bed):
+    entry = await setup(hass, bed)
+    await split(hass, entry)
     bed.writes.clear()
     runtime = entry_runtime(hass, entry.entry_id)
     assert isinstance(runtime, SingleAddressPairedCoordinator)
@@ -460,9 +488,18 @@ async def test_each_side_of_a_double_bed(hass, bed):
         lambda c: c.hold_control("back_up", 9_000), side="left",
     ))
     await bed.moving()
-    await act(hass, "cover", "close_cover", "back_right")
-    await asyncio.wait((hold,))
-    assert bed.writes == [(LEFT, BACK_UP), (LEFT, STOP), (RIGHT, BACK_DOWN), (RIGHT, STOP)]
+    async with asyncio.timeout(3):
+        await act(hass, "button", "press", "stop_both")
+        await asyncio.wait((hold,))
+    assert bed.writes == [(LEFT, BACK_UP), (LEFT, STOP), *both(STOP)]
+
+
+async def test_an_alarm_is_cleared_on_the_right_when_the_left_refuses(hass, bed):
+    await setup(hass, bed)
+    bed.refuse = lambda frame: frame == ("43343141", "00" * 5)
+    with pytest.raises(HomeAssistantError):
+        await alarm(hass, bed, [device(hass, "cover", "back")], enabled=False)
+    assert bed.writes == [("43343241", "00" * 5)]
 
 
 async def test_a_single_bed_keeps_its_alarm_on_the_left(hass, bed):

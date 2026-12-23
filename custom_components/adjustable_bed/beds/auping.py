@@ -12,6 +12,7 @@ from bleak.exc import BleakError
 from ..alarm import ALARM_WRITE_ADMISSION, AlarmCapability, AlarmRequest
 from ..card import CARD_PRESETS
 from ..codec import auping as codec
+from ..command_scheduler import note_frame_skipped
 from ..const import BED_TYPE_AUPING
 from ..controller_state import StateKey
 from ..errors import BedNotConnectedError, invalid
@@ -64,11 +65,6 @@ class AupingController(BedController):
         return app.EXECUTION
 
     @property
-    def commands_share_timer(self) -> bool:
-        # Choosing another side in the app first stops both.
-        return True
-
-    @property
     def supports_single_address_pairing(self) -> bool:
         return self._layout is not None and self._layout.two_sided
 
@@ -102,10 +98,6 @@ class AupingController(BedController):
             REMOTE_1(info.remote_1), REMOTE_2(info.remote_2),
         )
 
-    async def async_read_device_info(self, session: ControllerSession) -> bool:
-        """The app never reads the standard Device Information service."""
-        return True
-
     @property
     def capability_snapshot_policy(self) -> CapabilitySnapshotPolicy:
         return CapabilitySnapshotPolicy(deferred_reload=True)
@@ -134,10 +126,14 @@ class AupingController(BedController):
         cancel: asyncio.Event,
         *,
         on_submit: Callable[[], None] | None = None,
+        ended: Callable[[], bool] | None = None,
     ) -> None:
         """Write once per side, on the link the command started on."""
         client = self.client
         for side, frame in frames:
+            if ended is not None and ended():
+                note_frame_skipped()
+                return
             await self._write_gatt_with_retry(
                 characteristics[side], frame, cancel_event=cancel, expected_client=client,
                 on_submit=on_submit, settle_write=True, write_timeout=_WRITE_TIMEOUT,
@@ -195,13 +191,21 @@ class AupingController(BedController):
             if started is None:
                 started = loop.time()
 
+        def ended() -> bool:
+            # A slow write on the left can outlast a short press.
+            return (
+                duration_ms is not None and started is not None
+                and loop.time() >= started + duration_ms / 1000
+            )
+
         async def release() -> None:
             if started is not None and not finished:
                 await self._release(sides)
 
         async with self.releasing(release):
             await self._write_sides(
-                codec.MOVE, [(side, frame) for side in sides], cancel, on_submit=submitted
+                codec.MOVE, [(side, frame) for side in sides], cancel,
+                on_submit=submitted, ended=ended,
             )
             if duration_ms is None:
                 finished = not cancel.is_set()
@@ -367,7 +371,7 @@ class AupingController(BedController):
             ControllerSwitchSpec(
                 "auping_anti_snore_lift", "auping_anti_snore_lift",
                 lambda ctrl, on: require_controller(ctrl, AupingController).set_anti_snore_lift(on),
-                icon="mdi:bed-outline", card=CARD_PRESETS,
+                icon="mdi:bed-outline",
             ),
         )
 
@@ -411,28 +415,40 @@ class AupingController(BedController):
                 at.weekday(), at.hour * 60 + at.minute, int(offset.total_seconds())
             ))
         await settled(self._write_alarm(
-            [(side, frame if side in sides else codec.ALARM_OFF) for side in codec.SIDES]
+            [(side, frame if side in sides else codec.ALARM_OFF) for side in codec.SIDES],
+            clearing=not alarm.enabled,
         ))
 
-    async def _write_alarm(self, frames: Sequence[tuple[codec.Side, bytes]]) -> None:
+    async def _write_alarm(
+        self, frames: Sequence[tuple[codec.Side, bytes]], *, clearing: bool
+    ) -> None:
         """Once the first side is written, finish the second: a Stop must not leave half an alarm."""
         client = self.client
         cancel = self._coordinator.cancel_command
         admit = ALARM_WRITE_ADMISSION.get()
         written = False
+        error: Exception | None = None
 
         def submitted() -> None:
             nonlocal written
             written = True
 
         for side, frame in frames:
-            await self._write_gatt_with_retry(
-                codec.ALARM[side], frame, cancel_event=asyncio.Event() if written else cancel,
-                expected_client=client, before_write=None if written else admit,
-                on_submit=submitted, write_timeout=_WRITE_TIMEOUT,
-            )
+            try:
+                await self._write_gatt_with_retry(
+                    codec.ALARM[side], frame, cancel_event=asyncio.Event() if written else cancel,
+                    expected_client=client, before_write=None if written else admit,
+                    on_submit=submitted, write_timeout=_WRITE_TIMEOUT,
+                )
+            except (BleakError, OSError) as err:
+                if not clearing:
+                    raise
+                # One side that refuses must not keep the other side's alarm on.
+                error = err
             if not written:
-                return
+                break
+        if error is not None:
+            raise error
 
     # Bed information
 

@@ -203,9 +203,10 @@ advance.
 A double bed starts with controls that move both sides. Choose **Add Left, Right
 and Both controls** in the bed's **Configure** menu to control each side; see
 [Left and Right controls](../CONFIGURATION.md#single-address-left--right-controls).
-Using one side then stops a movement you hold on the other, as choosing a side does
-in the app. The app moves only the left drive of a single or large bed, and Home
-Assistant does the same.
+Commands for the two sides run one after the other, so a side's own **Stop** waits
+while you hold a control on the other side. The parent's **Stop** ends everything at
+once. The app moves only the left drive of a single or large bed, and Home Assistant
+does the same.
 
 #### Controls
 
@@ -220,6 +221,8 @@ Assistant does the same.
 - **Anti-snore lift** raises the back when you turn it on and lowers it when you turn
   it off. The app lowers it by itself after five minutes. Home Assistant never does,
   so add the delay to your automation.
+- With Left, Right and Both controls, the nudge and the lift are on each side. Choose
+  both sides in one action to use both.
 - **Software version** and **Serial number** are sensors you can enable. The
   software version lists the control box and remote versions as attributes.
 
