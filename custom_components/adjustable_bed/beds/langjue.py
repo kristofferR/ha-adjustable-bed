@@ -24,6 +24,7 @@ from ..command_scheduler import (
     current_command_context,
     note_frame_skipped,
     note_frame_written,
+    recheck_next_frame,
 )
 from ..const import CONF_BLE_DEVICE_NAME, CONF_HAS_LIGHT, CONF_HAS_MASSAGE, CONF_PRODUCT_TYPE
 from ..controller_state import StateKey
@@ -131,7 +132,8 @@ class LangjueController(BedController):
         self._link: _Link | None = None
         data = coordinator.entry.data
         self._profile = profile
-        self._alarm_query = codec.bed_frame(Op.READ_ALARM, 1, b"\x00", wire=profile.wire)
+        self._rest_assist = profile is app.REST_ASSIST
+        self._alarm_query = codec.frame(Op.READ_ALARM, 1, b"\x00")
         self._product = data.get(CONF_PRODUCT_TYPE)
         if profile is app.REST_ASSIST and self._product is None:
             self._product = app.model_from_name(data.get(CONF_BLE_DEVICE_NAME)) or app.HEAD_FOOT
@@ -223,11 +225,10 @@ class LangjueController(BedController):
             raise
 
     async def _startup(self, link: _Link) -> None:
-        wire = self._profile.wire
         startup = asyncio.Event()
         try:
             handshake = await self._query(
-                link, Op.HANDSHAKE, codec.handshake(wire=wire), startup, setup=True
+                link, Op.HANDSHAKE, codec.handshake(), startup, setup=True
             )
             count = handshake.decimal_value
             if self._profile is not app.ALYA and count is not None:
@@ -241,9 +242,9 @@ class LangjueController(BedController):
             elif self._profile is app.ALYA:
                 raise ConnectionError("Alya Smart Bed did not report a usable motor count")
             for op in (Op.VERSION, Op.RELEASE_DATE):
-                await self._query(link, op, codec.bed_frame(op, wire=wire), startup, setup=True)
+                await self._query(link, op, codec.frame(op), startup, setup=True)
             await self._send(
-                link, codec.bed_frame(Op.READ_LIGHT, 8, wire=wire), startup,
+                link, codec.frame(Op.READ_LIGHT, 8), startup,
                 response=True, setup=True,
             )
             link.ready = True
@@ -280,8 +281,7 @@ class LangjueController(BedController):
             return
         raw = bytes(data)
         self.forward_raw_notification(sender.uuid, raw)
-        wire = self._profile.wire
-        msg = codec.notification(raw, wire=wire)
+        msg = codec.notification(raw)
         if msg is None:
             return
         if (
@@ -305,7 +305,8 @@ class LangjueController(BedController):
         ):
             link.diagnostics[key] = msg.payload.hex()
         elif msg.op is Op.READ_ALARM:
-            link.alarm_payload = msg.payload if codec.has_alarm(msg.payload, wire=wire) else None
+            known = codec.has_alarm(msg.payload, rest_assist=self._rest_assist)
+            link.alarm_payload = msg.payload if known else None
             self._publish_alarm(link.alarm_payload)
         elif self._has_massage:
             if (level := msg.massage_level) is not None and level[1] in range(4):
@@ -314,13 +315,10 @@ class LangjueController(BedController):
                 if self._profile is app.REST_ASSIST:
                     self._publish_massage_power()
             elif msg.op is Op.READ_MASSAGE_TIME:
-                value = msg.decimal_value
-                if self._profile is not app.COMFORT:
-                    value = next(
-                        (minutes for minutes, code in app.MASSAGE_TIMERS.items() if code == value),
-                        None,
-                    )
-                self.forward_controller_state_updates(MASSAGE_TIMER_MINUTES(value))
+                timer = msg.decimal_value
+                self.forward_controller_state_updates(MASSAGE_TIMER_MINUTES(next(
+                    (minutes for minutes, code in app.MASSAGE_TIMERS.items() if code == timer), None
+                )))
             elif msg.op is Op.READ_MASSAGE_STATE and msg.payload:
                 link.diagnostics["massage_status_code"] = msg.payload[0]
                 if self._profile is app.REST_ASSIST:
@@ -524,7 +522,7 @@ class LangjueController(BedController):
         if event.is_set():
             note_frame_skipped()
             return
-        frame = codec.motion(link.motor_count, axis, up=up, wire=self._profile.wire)
+        frame = codec.motion(link.motor_count, axis, up=up)
         interval_ms = app.MOTOR_REFRESH_MS
         loop = asyncio.get_running_loop()
         if duration_ms is None:
@@ -598,7 +596,7 @@ class LangjueController(BedController):
 
         await self._send_motion_frame(
             link,
-            codec.motion_vector(link.motor_count, axes, wire=self._profile.wire),
+            codec.motion_vector(link.motor_count, axes),
             self._coordinator.cancel_command,
             submitted,
             caller_is_cancelling=capture_caller_cancellation(),
@@ -618,7 +616,7 @@ class LangjueController(BedController):
             link = self._stream_link
             if self._stream_submitted and link is not None:
                 await self._send(
-                    link, codec.motion(link.motor_count, wire=self._profile.wire), asyncio.Event()
+                    link, codec.motion(link.motor_count), asyncio.Event()
                 )
         elif not replaced:
             raise StreamReleaseRequired
@@ -631,7 +629,7 @@ class LangjueController(BedController):
         if not self._is_current(link):
             raise ConnectionError("Langjue disconnected before STOP could be sent")
         await self._send(
-            link, codec.motion(link.motor_count, wire=self._profile.wire), asyncio.Event()
+            link, codec.motion(link.motor_count), asyncio.Event()
         )
         if (context := current_command_context()) is not None:
             context.cleanup_stop_sent = True
@@ -706,7 +704,7 @@ class LangjueController(BedController):
             await cancellable(
                 self._send_motion_frame(
                     link,
-                    codec.preset(mode, wire=self._profile.wire),
+                    codec.preset(mode),
                     event,
                     on_submit,
                     caller_is_cancelling=capture_caller_cancellation(),
@@ -729,12 +727,12 @@ class LangjueController(BedController):
 
     async def preset_memory(self, memory_num: int) -> None:
         self.validate_memory_recall(memory_num)
-        await self._preset(self._profile.memory_modes[memory_num - 1])
+        await self._preset(app.MEMORY_MODES[memory_num - 1])
 
     async def program_memory(self, memory_num: int) -> None:
         self.validate_memory_recall(memory_num)
         await self.write_command(
-            codec.preset(self._profile.memory_modes[memory_num - 1], save=True, wire=self._profile.wire)
+            codec.preset(app.MEMORY_MODES[memory_num - 1], save=True)
         )
 
     @property
@@ -759,7 +757,7 @@ class LangjueController(BedController):
 
     @property
     def memory_slot_count(self) -> int:
-        return len(self._profile.memory_modes)
+        return len(app.MEMORY_MODES)
 
     @property
     def controller_button_specs(self) -> tuple[ControllerButtonSpec, ...]:
@@ -847,7 +845,7 @@ class LangjueController(BedController):
         link = self._live()
         self._admit_quick_tap(link, "flat_light")
         await self._send(
-            link, codec.light(enabled, wire=self._profile.wire), self._coordinator.cancel_command,
+            link, codec.light(enabled), self._coordinator.cancel_command,
         )
 
     def _admit_quick_tap(self, link: _Link, group: str) -> None:
@@ -900,13 +898,12 @@ class LangjueController(BedController):
     def _massage_frame(self, setting: str, value: int) -> bytes:
         if not self._has_massage:
             raise ValueError("Enable massage controls for this bed in Configure")
-        wire = self._profile.wire
         if setting in app.MASSAGE_ZONES:
-            return codec.massage_level(app.MASSAGE_ZONES[setting], value, wire=wire)
+            return codec.massage_level(app.MASSAGE_ZONES[setting], value)
         if setting == "timer" and value in app.MASSAGE_TIMERS:
-            return codec.bed_frame(Op.MASSAGE_TIMER, 2, bytes((0, app.MASSAGE_TIMERS[value])), wire=wire)
+            return codec.frame(Op.MASSAGE_TIMER, 2, bytes((0, app.MASSAGE_TIMERS[value])))
         if setting == "pattern" and value in app.MASSAGE_PATTERNS:
-            return codec.bed_frame(Op.MASSAGE_PATTERN, 2, bytes((0, value)), wire=wire)
+            return codec.frame(Op.MASSAGE_PATTERN, 2, bytes((0, value)))
         raise ValueError("Unknown Langjue massage setting or value")
 
     async def _write_massage(
@@ -974,28 +971,27 @@ class LangjueController(BedController):
             await self._write_massage(link, event, setting, value)
 
     async def _start_massage(self) -> None:
-        await self._massage_sequence(self._profile.massage_start)
+        await self._massage_sequence(app.MASSAGE_START)
 
     async def massage_off(self) -> None:
         await self._massage_sequence(app.MASSAGE_STOP)
 
     async def _set_massage_power(self, enabled: bool) -> None:
-        await self._massage_sequence(self._profile.massage_start if enabled else app.MASSAGE_STOP)
+        await self._massage_sequence(app.MASSAGE_START if enabled else app.MASSAGE_STOP)
 
     async def _read_massage(self) -> None:
         if not self._has_massage:
             raise ValueError("Enable massage controls for this bed in Configure")
         link = self._live()
         event = self._coordinator.cancel_command
-        wire = self._profile.wire
         loop = asyncio.get_running_loop()
         start = loop.time()
-        for offset_ms, op, payload in self._profile.massage_queries:
+        for offset_ms, op, payload in app.MASSAGE_QUERIES:
             if (delay := start + offset_ms / 1000 - loop.time()) > 0:
                 await asyncio.sleep(delay)
             if event.is_set():
                 break
-            frame = codec.bed_frame(op, len(payload), payload, wire=wire)
+            frame = codec.frame(op, len(payload), payload)
             await self._send(link, frame, event, response=True)
 
     @property
@@ -1019,7 +1015,7 @@ class LangjueController(BedController):
                 link, Op.READ_ALARM, self._alarm_query, self._coordinator.cancel_command, setup=True
             )
             try:
-                codec.alarm_enabled(reply.payload, False, wire=self._profile.wire)
+                codec.alarm_enabled(reply.payload, False, rest_assist=self._rest_assist)
             except ValueError as err:
                 raise rejected(err) from err
         if not self._is_current(link):
@@ -1032,7 +1028,7 @@ class LangjueController(BedController):
 
     def _alarm_frame(self, alarm: AlarmRequest) -> bytes:
         action = app.ALARM_ACTIONS.get(alarm.wake_action, 0)
-        return codec.alarm(action, alarm.weekdays, alarm.hour, alarm.minute, wire=self._profile.wire)
+        return codec.alarm(action, alarm.weekdays, alarm.hour, alarm.minute)
 
     def _publish_alarm(self, payload: bytes | None) -> None:
         self.forward_controller_state_updates(ALARM_ENABLED(payload[1] == 1 if payload else None))
@@ -1051,7 +1047,7 @@ class LangjueController(BedController):
         await self._query(self._live(), Op.READ_ALARM, self._alarm_query, self._coordinator.cancel_command)
 
     async def sync_clock(self) -> None:
-        await self._standard(codec.clock(dt_util.now(), wire=self._profile.wire))
+        await self._standard(codec.clock(dt_util.now()))
 
     async def configure_alarm(self, alarm: AlarmRequest) -> None:
         link = self._live(motion=alarm.enabled)
@@ -1065,18 +1061,18 @@ class LangjueController(BedController):
                 self._live(motion=True)
                 return self._alarm_frame(alarm)
             try:
-                return codec.alarm_enabled(link.alarm_payload or b"", False, wire=self._profile.wire)
+                return codec.alarm_enabled(
+                    link.alarm_payload or b"", False, rest_assist=self._rest_assist
+                )
             except ValueError as err:
                 raise rejected(err) from err
 
         event = self._coordinator.cancel_command
-        if alarm.enabled and self._profile is not app.COMFORT:
+        if alarm.enabled:
             if link.checked_alarm != alarm:
                 raise invalid("bed_changed")
-            await self._send(
-                link, codec.clock(dt_util.now(), wire=self._profile.wire), event,
-                response=True, setup=True,
-            )
+            await self._send(link, codec.clock(dt_util.now()), event, response=True)
+            recheck_next_frame()
         await self._write_alarm(link, encode, event)
 
     async def _set_alarm_enabled(self, enabled: bool) -> None:
@@ -1086,7 +1082,7 @@ class LangjueController(BedController):
         def encode() -> bytes:
             payload = link.alarm_payload or b""
             try:
-                frame = codec.alarm_enabled(payload, enabled, wire=self._profile.wire)
+                frame = codec.alarm_enabled(payload, enabled, rest_assist=self._rest_assist)
                 if enabled:
                     self._live(motion=True)
                     mode, action, mask, hour, minute = payload[2:7]
