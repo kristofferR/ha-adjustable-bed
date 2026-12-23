@@ -197,6 +197,10 @@ def test_variant_fixes_protocol_and_layout_independently():
         and "inclined_left" in inclined.held_control_options
     )
     assert inclined.alarm_mode_options == ("custom_mode", "flat")
+    # The app draws these two as the whole bed tilting up and down.
+    assert [spec.name for spec in inclined.controller_button_specs][:3] == [
+        "Bed tilt up", "Rest", "Bed tilt down"
+    ]
     assert regular.memory_slot_count == 1 and regular.memory_slot_names == ("Custom mode",)
     assert not regular.supports_massage and not regular.supports_position_feedback
 

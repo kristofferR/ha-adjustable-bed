@@ -4414,13 +4414,13 @@
         "name": "Reapply saved alarm"
       },
       "simmons_inclined_left": {
-        "name": "Inclined left"
+        "name": "Bed tilt up"
       },
       "simmons_inclined_middle": {
-        "name": "Inclined middle"
+        "name": "Rest"
       },
       "simmons_inclined_right": {
-        "name": "Inclined right"
+        "name": "Bed tilt down"
       },
       "simmons_refresh_alarms": {
         "name": "Refresh alarms"
