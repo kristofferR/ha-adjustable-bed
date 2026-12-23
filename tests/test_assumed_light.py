@@ -227,3 +227,42 @@ async def test_unknown_capabilities_preserve_existing_assumed_light(
 
     assert _light_entities_for(hass, toggle_runtime) == []
     assert registry.async_get(existing.entity_id) is not None
+
+
+@pytest.mark.parametrize(("answer_s", "counts"), [(0.05, True), (None, False)])
+async def test_a_toggle_counts_once_the_bed_answers_also_after_stop(
+    answer_s: float | None,
+    counts: bool,
+    monkeypatch: pytest.MonkeyPatch,
+    hass: HomeAssistant,
+    mock_config_entry,
+    mock_coordinator_connected,
+    mock_bleak_client,
+    enable_custom_integrations,
+) -> None:
+    hass.config_entries.async_update_entry(
+        mock_config_entry,
+        data={**mock_config_entry.data, CONF_BED_TYPE: BED_TYPE_KEESON},
+    )
+    assert await hass.config_entries.async_setup(mock_config_entry.entry_id)
+    await hass.async_block_till_done()
+    coordinator = hass.data[DOMAIN][mock_config_entry.entry_id]
+    light = AdjustableBedAssumedLight(coordinator)
+    light.async_write_ha_state = MagicMock()
+    light._attr_is_on = False
+    written = asyncio.Event()
+
+    monkeypatch.setattr("custom_components.adjustable_bed.light._TOGGLE_ANSWER_S", 0.2)
+
+    async def write(*_args, **_kwargs):
+        written.set()
+        # Without an answer the toggle may still wait inside the Bluetooth stack.
+        await (asyncio.Event().wait() if answer_s is None else asyncio.sleep(answer_s))
+
+    mock_bleak_client.write_gatt_char = AsyncMock(side_effect=write)
+    toggle = asyncio.create_task(light.async_toggle())
+    await written.wait()
+    mock_bleak_client.write_gatt_char.side_effect = None
+    await coordinator.async_stop_command()
+    await toggle
+    assert light.is_on is counts

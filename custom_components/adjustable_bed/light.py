@@ -5,7 +5,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import math
-from collections.abc import Awaitable, Callable, Mapping
+from collections.abc import Callable, Coroutine, Mapping
 from functools import partial
 from typing import TYPE_CHECKING, Any
 
@@ -24,6 +24,7 @@ from homeassistant.core import HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.restore_state import RestoreEntity
 
+from .beds.cancellation import settled_within
 from .beds.octo.runtime import octo_controller
 from .card import CARD_LIGHTING
 from .command_scheduler import Delivery, current_command_context, delivered, note_frame_skipped
@@ -63,6 +64,10 @@ ASSUMED_LIGHT_DESCRIPTION = LightEntityDescription(
     icon="mdi:led-strip-variant",
     entity_registry_enabled_default=False,
 )
+
+
+# How long STOP lets the bed answer a toggle that is on its way.
+_TOGGLE_ANSWER_S = 1.0
 
 
 def _normalize_rgb_color(value: Any) -> tuple[int, int, int] | None:
@@ -236,12 +241,14 @@ class AdjustableBedAssumedLight(AdjustableBedEntity, RestoreEntity, LightEntity)
 
         await self._coordinator.async_execute_controller_command(toggle, cancel_running=False)
 
-    async def _async_send_to(self, send: Callable[[], Awaitable[None]], is_on: bool) -> None:
+    async def _async_send_to(
+        self, send: Callable[[], Coroutine[Any, Any, None]], is_on: bool
+    ) -> None:
         """Send one light command, then move the estimate only if it reached the light.
 
         An unsent toggle must not invert the estimate for good. Its first frame
         is the toggle, so a partly sent one counts, also when cancellation
-        interrupts its release frames.
+        interrupts its release frames. STOP waits for the answer that says so.
         """
 
         def show(delivery: Delivery) -> None:
@@ -250,7 +257,7 @@ class AdjustableBedAssumedLight(AdjustableBedEntity, RestoreEntity, LightEntity)
                 self.async_write_ha_state()
 
         with delivered(show):
-            await send()
+            await settled_within(send(), _TOGGLE_ANSWER_S)
 
 
 class AdjustableBedLight(AdjustableBedEntity, RestoreEntity, LightEntity):

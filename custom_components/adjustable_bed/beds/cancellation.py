@@ -37,6 +37,21 @@ async def settled[T](
     return result
 
 
+async def settled_within[T](operation: Coroutine[object, object, T], seconds: float) -> T:
+    """Give a cancelled ``operation`` up to ``seconds`` to finish, then re-raise."""
+    task = asyncio.create_task(operation)
+    try:
+        await asyncio.wait((task,))
+    except asyncio.CancelledError:
+        try:
+            await asyncio.wait((task,), timeout=seconds)
+        finally:
+            task.cancel()
+        await asyncio.gather(task, return_exceptions=True)
+        raise
+    return task.result()
+
+
 async def cancellable[T](
     operation: Coroutine[object, object, T],
     event: asyncio.Event | None,
