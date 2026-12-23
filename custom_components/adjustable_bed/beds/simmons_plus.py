@@ -366,6 +366,8 @@ class SimmonsPlusController(ProfileExecution[app.Remote], BedController):
                 lambda ctrl: ctrl.stop_all(),
                 max_angle=45 if motor == "legs" else 68,
                 stop_scope="side",
+                # Where the app holds one motor at a time, the next press takes over.
+                scheduler_resource=None if self.execution.concurrent else "motor:*",
             )
             for motor in app.MOTORS
         )

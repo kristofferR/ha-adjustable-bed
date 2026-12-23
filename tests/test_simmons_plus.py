@@ -566,9 +566,28 @@ async def test_simmons_hk_ignores_a_ksbt01c_beds_reports(link):
 
 
 async def test_simmons_hk_moves_one_motor_at_a_time(link):
-    _, coordinator = await _hk(link)
-    assert coordinator.controller.execution.concurrent == frozenset()
-    assert coordinator.controller.execution.hold == "stream"
+    """As in the app, a second held motor takes over from the first."""
+    client, coordinator = await _hk(link)
+    leases = {
+        "back": HoldLease(owner="back", generation=1, action="up", duration_s=5),
+        "legs": HoldLease(owner="legs", generation=1, action="up", duration_s=0.5),
+    }
+    tasks = []
+    with virtual_clock():
+        frames = _timed(client)
+        for spec in coordinator.controller.motor_control_specs:
+            lease = leases[spec.key]
+            coordinator.claim_hold_lease(lease)
+            tasks.append(asyncio.create_task(coordinator.async_execute_controller_command(
+                spec.open_fn, resource=spec.scheduler_resource or f"motor:{spec.key}", lease=lease
+            )))
+            await asyncio.sleep(0.3)
+        await asyncio.gather(*tasks, return_exceptions=True)
+    keys = hk_frozen.KEYS
+    assert frames == [
+        (0, keys["head_up"]), (200, keys["head_up"]), (300, keys["release"]),
+        (400, keys["foot_up"]), (600, keys["foot_up"]), (800, keys["release"]),
+    ]
 
 
 NOW = datetime(2026, 12, 23, 9, 0, tzinfo=ZoneInfo("Europe/Oslo"))

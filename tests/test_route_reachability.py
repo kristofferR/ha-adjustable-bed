@@ -1743,7 +1743,7 @@ def lacloud_pharaoh_cases() -> Iterator[Case]:
 
 
 def simmons_plus_cases() -> Iterator[Case]:
-    """Each SIMMONS+ remote and SIMMONS HK send their own keys, and the poll where the app does."""
+    """Each SIMMONS+ remote and SIMMONS HK send their own keys; KSBT05C also reports status."""
     from tests import simmons_hk_vectors as hk
     from tests.simmons_plus_vectors import KEYS, POLL, SNORE_RESPONSE
 
@@ -1758,8 +1758,11 @@ def simmons_plus_cases() -> Iterator[Case]:
         {**frames, "status": bytes.fromhex(POLL)},
     )
     yield Case("simmons_plus", "full-ksbt01c", scenario("simmons_plus:full:ksbt01c"), frames)
-    frames = {key: bytes.fromhex(frame) for key, frame in {**hk.KEYS, "status": hk.POLL}.items()}
-    yield Case("simmons_plus", "simmons-hk", scenario("simmons_plus:simmons_hk"), frames)
+    frames = {key: bytes.fromhex(frame) for key, frame in hk.KEYS.items()}
+    yield Case(
+        "simmons_plus", "simmons-hk", scenario("simmons_plus:simmons_hk"),
+        {**frames, "status": bytes.fromhex(hk.POLL)},
+    )
     yield Case("simmons_plus", "simmons-hk-ksbt01c", scenario("simmons_plus:simmons_hk:ksbt01c"), frames)
 
 

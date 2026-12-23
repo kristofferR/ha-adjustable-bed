@@ -10242,8 +10242,8 @@ Beds named `KSBT05C…` report the light, massage and running program in the sam
 status frame as [SIMMONS+](#simmons). The app ignores what `KSBT01C…` beds report,
 so those have no sensors and Home Assistant can only assume the light's state.
 
-Home Assistant sends `00 B0` every second to both, as the app does. The app does not
-say what that frame is for.
+Home Assistant sends `00 B0` every second to both, as the app does, but not while
+another command is running. The app does not say what that frame is for.
 
 #### Evidence
 
