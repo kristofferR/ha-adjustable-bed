@@ -321,6 +321,7 @@ class SleepStarCommands:
     """Final SLEEPSTAR packets for integration-facing bed actions."""
 
     STOP = wrap_control_box(star.normal(0x0310300F))
+    INTERRUPT = wrap_control_box(star.position_target(7, 0))
 
     HEAD_UP = wrap_control_box(star.normal(0x03103000))
     HEAD_DOWN = wrap_control_box(star.normal(0x03103001))
@@ -1281,12 +1282,16 @@ class SleepStarController(RunningPosition):
     async def stop_all(self) -> None:
         """Stop, and end a position the bed runs by itself.
 
-        The app's library knows an interrupt command, but the app has no code that sends
-        it. Its STOP only lets a key go, so a motor key goes first.
+        The app's STOP only lets a key go. For the spoken "stop", and before it gives a
+        moving section a new target, it sends a position command for no section.
         """
-        await self._press_then_stop(
-            lambda: self.write_command(SleepStarCommands.HEAD_UP, cancel_event=asyncio.Event()),
-            self._send_stop,
+
+        async def interrupt() -> None:
+            await self.write_command(SleepStarCommands.INTERRUPT, cancel_event=asyncio.Event())
+
+        # A position frame could move a bed that stands still.
+        await self._stop_then_interrupt(
+            self._send_stop, interrupt if self._position_may_run else None
         )
 
     async def move_head_up(self) -> None:

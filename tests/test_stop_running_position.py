@@ -143,6 +143,10 @@ INTERRUPTED = [
         "sleepys_elite_app:box25_star", {"sleepys_elite_selector": "BOX25"},
         WORD_STOP, BOX25_INTERRUPT, False, id="elite-box25",
     ),
+    pytest.param(
+        "sleepstar", {}, SleepStarCommands.STOP, bytes.fromhex("aa00000902075af003070000a5"),
+        False, id="sleepspa",
+    ),
 ]
 
 
@@ -279,9 +283,6 @@ TAPPED = [
     *(
         pytest.param(scenario, {"model": True}, WORD_STOP, WORD_HEAD_UP, id=scenario)
         for scenario in ("beyond_sleep", "calma", "calma:cb25", "easy_rest", "sleeptone:box24")
-    ),
-    pytest.param(
-        "sleepstar", {}, SleepStarCommands.STOP, SleepStarCommands.HEAD_UP, id="sleepspa"
     ),
 ]
 
