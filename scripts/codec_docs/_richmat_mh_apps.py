@@ -6,6 +6,7 @@ from custom_components.adjustable_bed.beds.richmat_mh.app_catalog import catalog
 from custom_components.adjustable_bed.codec import richmat
 from custom_components.adjustable_bed.profiles.posh_lavish import APP as POSH_LAVISH
 from custom_components.adjustable_bed.profiles.richmat_mh_apps import APPS, models
+from custom_components.adjustable_bed.profiles.rmbed import BUILDS as RMBED_BUILDS
 
 from ._common import _block, _table
 
@@ -42,7 +43,8 @@ def _render(apps: Iterable[str]) -> str:
 
 
 def render() -> str:
-    return _render(app for app in APPS if app not in ("bedtech_classic", "doctor_sleep", POSH_LAVISH))
+    own_tables = ("bedtech_classic", "doctor_sleep", POSH_LAVISH, *RMBED_BUILDS)
+    return _render(app for app in APPS if app not in own_tables)
 
 
 def render_posh_lavish() -> str:

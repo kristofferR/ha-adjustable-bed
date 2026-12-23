@@ -1,6 +1,9 @@
 """Add late-discovered controller entities without reconnecting or reloading HA."""
 
+from __future__ import annotations
+
 from collections.abc import Callable, Iterable
+from typing import TYPE_CHECKING
 
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.helpers.entity import Entity
@@ -10,6 +13,15 @@ from .const import BED_TYPE_MEISE_MOTION
 from .entity_runtime import EntityRuntime, controller_side_scope
 from .entity_sweep import PlatformEntities
 from .profile_id import entry_profile_id
+
+if TYPE_CHECKING:
+    from .beds.base import BedController
+
+
+def reconciles_on_link(controller: BedController | None) -> bool:
+    """Whether this controller's snapshot updates entities while the link is held."""
+    policy = controller.capability_snapshot_policy if controller is not None else None
+    return isinstance(policy, CapabilitySnapshotPolicy) and policy.reconcile_on_persistent_link
 
 
 def async_setup_dynamic_entities(
@@ -79,8 +91,7 @@ def async_setup_dynamic_entities(
             if runtime.bed_type == "linak" and entry_profile_id(runtime.entry.data) == "linak:tempur_relax":
                 entry.async_on_unload(runtime.register_controller_state_callback(lambda _state: discover()))
             continue
-        policy = controller.capability_snapshot_policy
-        if isinstance(policy, CapabilitySnapshotPolicy) and policy.reconcile_on_persistent_link:
+        if reconciles_on_link(controller):
             entry.async_on_unload(runtime.register_capability_entity_callback(discover))
         elif controller.has_dynamic_controller_entities:
             entry.async_on_unload(runtime.register_controller_state_callback(lambda _state: discover()))

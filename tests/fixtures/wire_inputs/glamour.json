@@ -1,0 +1,15 @@
+{
+  "layouts": {
+    "glamour": {"services": {"0000ffe0-0000-1000-8000-00805f9b34fb": ["0000ffe1-0000-1000-8000-00805f9b34fb"]}, "properties": {"0000ffe1-0000-1000-8000-00805f9b34fb": ["write", "write-without-response", "notify"]}}
+  },
+  "scenarios": {
+    "glamour_smart_bed": {"bed_type": "glamour_smart_bed", "protocol_variant": "left", "layout_id": "glamour", "startup": ["async_discover_capabilities", "async_on_connect"], "cache_updates": true},
+    "glamour_smart_bed:right": {"bed_type": "glamour_smart_bed", "protocol_variant": "right", "layout_id": "glamour", "startup": ["async_discover_capabilities", "async_on_connect"], "cache_updates": true},
+    "mls_sleep": {"bed_type": "mls_sleep", "protocol_variant": "left", "layout_id": "glamour", "startup": ["async_discover_capabilities", "async_on_connect"], "cache_updates": true},
+    "mls_sleep:right": {"bed_type": "mls_sleep", "protocol_variant": "right", "layout_id": "glamour", "startup": ["async_discover_capabilities", "async_on_connect"], "cache_updates": true},
+    "ruimengsi_sleep": {"bed_type": "ruimengsi_sleep", "protocol_variant": "left", "layout_id": "glamour", "startup": ["async_discover_capabilities", "async_on_connect"], "cache_updates": true},
+    "ruimengsi_sleep:right": {"bed_type": "ruimengsi_sleep", "protocol_variant": "right", "layout_id": "glamour", "startup": ["async_discover_capabilities", "async_on_connect"], "cache_updates": true},
+    "ruimengsi_sleep:left_pair": {"bed_type": "ruimengsi_sleep", "protocol_variant": "left_pair", "layout_id": "glamour", "startup": ["async_discover_capabilities", "async_on_connect"], "cache_updates": true},
+    "ruimengsi_sleep:right_pair": {"bed_type": "ruimengsi_sleep", "protocol_variant": "right_pair", "layout_id": "glamour", "startup": ["async_discover_capabilities", "async_on_connect"], "cache_updates": true}
+  }
+}

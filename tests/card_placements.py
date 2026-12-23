@@ -285,6 +285,7 @@ def runtime_variants(controllers: Iterable[BedController]) -> Iterator[BedContro
     from custom_components.adjustable_bed.beds.richmat_mh.app_controller import (
         RichmatMHAppController,
     )
+    from custom_components.adjustable_bed.beds.rmcontrol.apps import RemoteAppController
     from custom_components.adjustable_bed.beds.ruf_richmat.controller import RufRichmatController
     from custom_components.adjustable_bed.beds.simmons_blue import SimmonsBlueController
     from custom_components.adjustable_bed.beds.sleeptracker.controller import SleeptrackerController
@@ -306,6 +307,7 @@ def runtime_variants(controllers: Iterable[BedController]) -> Iterator[BedContro
     from custom_components.adjustable_bed.beds.truemotion.controller import TrueMotionController
     from custom_components.adjustable_bed.beds.vibradorm.app import VibradormAppController
     from custom_components.adjustable_bed.beds.vmatbasic.controller import VMatBasicController
+    from custom_components.adjustable_bed.beds.zleep.controller import ZleepController
     from custom_components.adjustable_bed.codec import active_sleep as active_sleep_codec
     from custom_components.adjustable_bed.const import DORSAL_ROOMI_S655_PLUS
     from custom_components.adjustable_bed.profiles import (
@@ -328,6 +330,7 @@ def runtime_variants(controllers: Iterable[BedController]) -> Iterator[BedContro
         LAYOUTS as SIMMONS_BLUE_LAYOUTS,
     )
     from custom_components.adjustable_bed.profiles.suta import ROUTES as SUTA_ROUTES
+    from custom_components.adjustable_bed.profiles.zleep import Feature as ZleepFeature
 
     def variant(controller: BedController, **attributes: object) -> BedController:
         clone = copy.copy(controller)
@@ -416,6 +419,8 @@ def runtime_variants(controllers: Iterable[BedController]) -> Iterator[BedContro
         yield controller
         if isinstance(controller, ErgoBQController):
             yield variant(controller, axes=(1, 2, 3, 4))
+        if isinstance(controller, ZleepController):
+            yield variant(controller, features=set(ZleepFeature))
         if isinstance(controller, RestonicController):
             for layout in ("lombar", "infinity"):
                 yield RestonicController(controller._coordinator, branch="box24", layout=layout)
@@ -435,6 +440,9 @@ def runtime_variants(controllers: Iterable[BedController]) -> Iterator[BedContro
             yield from (variant(controller, _layout=layout) for layout in SIMMONS_BLUE_LAYOUTS.values())
         if isinstance(controller, SmartBaseController):
             yield variant(controller, _flags={"led_on", "alarm"})
+        if isinstance(controller, RemoteAppController):
+            # The bed answered the light and clock questions.
+            yield variant(controller, _reported_capabilities={"light", "alarm"})
         if isinstance(controller, SmartBedController) and controller.protocol == 5:
             yield variant(controller, _sonic=True, _rgb=True, _motors=5)
         if isinstance(controller, CheersSmartButlerController):

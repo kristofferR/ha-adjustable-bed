@@ -59,7 +59,8 @@
           "report_misidentified": "Report a misidentified device",
           "read_positions": "Read bed position",
           "connection_mode": "Bluetooth connection",
-          "idle_disconnect_seconds": "Seconds to stay connected"
+          "idle_disconnect_seconds": "Seconds to stay connected",
+          "richmat_hardware_pairing": "Hardware pairing"
         },
         "data_description": {
           "motor_count": "How many motors the bed has. If the app has 2M, 3M and 4M screens, choose the screen you use.",
@@ -85,7 +86,8 @@
           "read_positions": "Show the bed's position and allow moving to a set position. Turn off if reading the position stops the physical remote from working.",
           "connection_mode": "How long Home Assistant keeps the Bluetooth link after a command. Most beds accept one connection at a time, so releasing it lets the remote and the bed's app connect again.",
           "idle_disconnect_seconds": "How long the link stays open after the last command, from 1 to 300 seconds.",
-          "has_massage": "Show the massage controls."
+          "has_massage": "Show the massage controls.",
+          "richmat_hardware_pairing": "This bed needs a pairing step on the hardware before it answers an app. Hold Head Down and Foot Up on the remote, press the Pair button on the control box, then press the button on the C8 Bluetooth module. You only do this once."
         },
         "sections": {
           "advanced": {
@@ -699,6 +701,7 @@
           "auto_pilot_layout": "Sleepers and available sides",
           "product_type": "App product, model or layout",
           "shus_lift_layout": "Lift layout",
+          "fitbed_extras": "Adjustment speed and sleep records",
           "sleepys_elite_selector": "Control box the app lists",
           "logicdata_app_profile": "Bed app",
           "logicdata_app_family": "Command family",
@@ -830,6 +833,7 @@
           "auto_pilot_layout": "Match the app. Only include sides that are yours or unassigned.",
           "product_type": "The product, model or layout the app shows for this bed.",
           "shus_lift_layout": "Choose the lift layout shown in the SHUS app.",
+          "fitbed_extras": "Turn on if the FitBed app shows an adjustment speed button for this mattress.",
           "has_massage": "Show the massage controls.",
           "sleepys_elite_selector": "The control box the MFRM Sleepy's Elite app shows for this bed. Choose none if it names none.",
           "logicdata_app_profile": "The app you use with this bed.",
@@ -1282,6 +1286,9 @@
         "data": {
           "registration": "18-character registration code",
           "confirm": "I confirm this is my mattress at the address above"
+        },
+        "data_description": {
+          "registration": "Printed on the mattress. For iOBED, scan the mattress QR code with your phone and enter its text."
         }
       },
       "homelink": {
@@ -1693,6 +1700,7 @@
           "auto_pilot_layout": "Sleepers and available sides",
           "product_type": "App product, model or layout",
           "shus_lift_layout": "Lift layout",
+          "fitbed_extras": "Adjustment speed and sleep records",
           "fsm_relax_memory_names": "Memory names",
           "moteck_head_motor_3": "Motor for the head section",
           "moteck_head_motor_5": "Motor for the head section",
@@ -1864,6 +1872,7 @@
           "auto_pilot_layout": "Match the app. Only include sides that are yours or unassigned.",
           "product_type": "The product, model or layout the app shows for this bed.",
           "shus_lift_layout": "Choose the lift layout shown in the SHUS app.",
+          "fitbed_extras": "Turn on if the FitBed app shows an adjustment speed button for this mattress.",
           "sleeptracker_restricted": "Leave off. Turn on only if the app connects to this processor without signing in.",
           "kaidi_sofa_acu_no": "Filled in from the bed. Change it only if the side controls are wrong.",
           "kaidi_room_id": "A bed that is already set up keeps its room number, so keep the number shown. For a new bed, choose its room, then use the enrollment action after setup.",
@@ -2029,6 +2038,7 @@
           "auto_pilot_layout": "Sleepers and available sides",
           "product_type": "App product, model or layout",
           "shus_lift_layout": "Lift layout",
+          "fitbed_extras": "Adjustment speed and sleep records",
           "protocol_variant": "Bed model or remote",
           "sleepys_elite_selector": "Control box the app lists",
           "vibradorm_control_type": "App control layout",
@@ -2205,6 +2215,7 @@
           "auto_pilot_layout": "Match the app. Only include sides that are yours or unassigned.",
           "product_type": "The product, model or layout the app shows for this bed.",
           "shus_lift_layout": "Choose the lift layout shown in the SHUS app.",
+          "fitbed_extras": "Turn on if the FitBed app shows an adjustment speed button for this mattress.",
           "gmmotor_side": "The side GM Control drives with this product. The product must offer that side.",
           "kaidi_room_id": "A bed that is already set up keeps its room number, so keep the number shown. For a new bed, choose its room, then use the enrollment action after setup.",
           "kaidi_sofa_acu_no": "Filled in from the bed. Change it only if the side controls are wrong.",
@@ -2343,6 +2354,7 @@
           "auto_pilot_layout": "Sleepers and available sides",
           "product_type": "App product, model or layout",
           "shus_lift_layout": "Lift layout",
+          "fitbed_extras": "Adjustment speed and sleep records",
           "protocol_variant": "Bed model or remote",
           "sleepys_elite_selector": "Control box the app lists",
           "vibradorm_control_type": "App control layout",
@@ -2519,6 +2531,7 @@
           "auto_pilot_layout": "Match the app. Only include sides that are yours or unassigned.",
           "product_type": "The product, model or layout the app shows for this bed.",
           "shus_lift_layout": "Choose the lift layout shown in the SHUS app.",
+          "fitbed_extras": "Turn on if the FitBed app shows an adjustment speed button for this mattress.",
           "gmmotor_side": "The side GM Control drives with this product. The product must offer that side.",
           "kaidi_room_id": "A bed that is already set up keeps its room number, so keep the number shown. For a new bed, choose its room, then use the enrollment action after setup.",
           "kaidi_sofa_acu_no": "Filled in from the bed. Change it only if the side controls are wrong.",
@@ -4109,6 +4122,24 @@
       "zero_gravity_down": {
         "name": "Zero gravity down"
       },
+      "bed_tilt_up": {
+        "name": "Bed tilt up"
+      },
+      "bed_tilt_down": {
+        "name": "Bed tilt down"
+      },
+      "lumbar_in_out_up": {
+        "name": "Lumbar in/out up"
+      },
+      "lumbar_in_out_down": {
+        "name": "Lumbar in/out down"
+      },
+      "seat_up": {
+        "name": "Seat up"
+      },
+      "seat_down": {
+        "name": "Seat down"
+      },
       "vibradorm_app_mood_toggle": {
         "name": "Toggle mood light"
       },
@@ -5165,11 +5196,71 @@
       "richmat_app_lumbar2_down": {
         "name": "Lumbar 2 down"
       },
-      "richmat_app_tilt1_up": {
-        "name": "Tilt 1 up"
+      "richmat_remote_leg_rest_up": {
+        "name": "Leg rest up"
       },
-      "richmat_app_tilt1_down": {
-        "name": "Tilt 1 down"
+      "richmat_remote_leg_rest_down": {
+        "name": "Leg rest down"
+      },
+      "richmat_remote_seat_tilt_up": {
+        "name": "Seat tilt up"
+      },
+      "richmat_remote_seat_tilt_down": {
+        "name": "Seat tilt down"
+      },
+      "richmat_remote_cradle_up": {
+        "name": "Cradle up"
+      },
+      "richmat_remote_cradle_down": {
+        "name": "Cradle down"
+      },
+      "richmat_remote_monitor_up": {
+        "name": "Monitor up"
+      },
+      "richmat_remote_monitor_down": {
+        "name": "Monitor down"
+      },
+      "richmat_remote_monitor_lift_up": {
+        "name": "Monitor lift up"
+      },
+      "richmat_remote_monitor_lift_down": {
+        "name": "Monitor lift down"
+      },
+      "richmat_remote_upper_arm_up": {
+        "name": "Upper arm up"
+      },
+      "richmat_remote_upper_arm_down": {
+        "name": "Upper arm down"
+      },
+      "richmat_remote_lower_arm_up": {
+        "name": "Lower arm up"
+      },
+      "richmat_remote_lower_arm_down": {
+        "name": "Lower arm down"
+      },
+      "richmat_remote_firmness_1_up": {
+        "name": "Firmness 1 up"
+      },
+      "richmat_remote_firmness_1_down": {
+        "name": "Firmness 1 down"
+      },
+      "richmat_remote_firmness_2_up": {
+        "name": "Firmness 2 up"
+      },
+      "richmat_remote_firmness_2_down": {
+        "name": "Firmness 2 down"
+      },
+      "richmat_remote_firmness_3_up": {
+        "name": "Firmness 3 up"
+      },
+      "richmat_remote_firmness_3_down": {
+        "name": "Firmness 3 down"
+      },
+      "richmat_remote_firmness_4_up": {
+        "name": "Firmness 4 up"
+      },
+      "richmat_remote_firmness_4_down": {
+        "name": "Firmness 4 down"
       },
       "richmat_app_tilt2_up": {
         "name": "Tilt 2 up"
@@ -6449,6 +6540,39 @@
       "heka_refresh": {
         "name": "Refresh mattress"
       },
+      "mattress_refresh": {
+        "name": "Refresh mattress"
+      },
+      "mattress_activate": {
+        "name": "Activate mattress"
+      },
+      "mattress_calibrate": {
+        "name": "Calibrate sensors"
+      },
+      "fitbed_head_down": {
+        "name": "Lower head, raise shoulder"
+      },
+      "fitbed_head_up": {
+        "name": "Raise head, lower shoulder"
+      },
+      "fitbed_back_up": {
+        "name": "Raise back and waist, lower hip"
+      },
+      "fitbed_back_down": {
+        "name": "Lower back and waist, raise hip"
+      },
+      "fitbed_legs_up": {
+        "name": "Increase leg pressure"
+      },
+      "fitbed_legs_down": {
+        "name": "Decrease leg pressure"
+      },
+      "fitbed_recommend": {
+        "name": "Recommended firmness"
+      },
+      "fitbed_save_posture": {
+        "name": "Save sleep position"
+      },
       "adaptiq_soft": {
         "name": "Soft"
       },
@@ -6493,6 +6617,15 @@
       },
       "ormatek_smartbed_step_intensity": {
         "name": "Step massage intensity"
+      },
+      "zleep_pillow_height_low": {
+        "name": "Low pillow height"
+      },
+      "zleep_pillow_height_medium": {
+        "name": "Medium pillow height"
+      },
+      "zleep_pillow_height_high": {
+        "name": "High pillow height"
       }
     },
     "cover": {
@@ -6651,6 +6784,21 @@
       },
       "auxiliary_2": {
         "name": "Auxiliary 2"
+      },
+      "bed_tilt": {
+        "name": "Bed tilt"
+      },
+      "headrest": {
+        "name": "Headrest"
+      },
+      "lumbar_in_out": {
+        "name": "Lumbar in/out"
+      },
+      "seat": {
+        "name": "Seat"
+      },
+      "zero_gravity": {
+        "name": "Zero gravity"
       },
       "head_end_tilt": {
         "name": "Head end tilt"
@@ -6919,9 +7067,6 @@
       "richmat_app_lumbar2": {
         "name": "Lumbar 2"
       },
-      "richmat_app_tilt1": {
-        "name": "Tilt 1"
-      },
       "richmat_app_tilt2": {
         "name": "Tilt 2"
       },
@@ -7173,6 +7318,39 @@
       },
       "lumbar_lower": {
         "name": "Lower lumbar"
+      },
+      "richmat_remote_leg_rest": {
+        "name": "Leg rest"
+      },
+      "richmat_remote_seat_tilt": {
+        "name": "Seat tilt"
+      },
+      "richmat_remote_cradle": {
+        "name": "Cradle"
+      },
+      "richmat_remote_monitor": {
+        "name": "Monitor"
+      },
+      "richmat_remote_monitor_lift": {
+        "name": "Monitor lift"
+      },
+      "richmat_remote_upper_arm": {
+        "name": "Upper arm"
+      },
+      "richmat_remote_lower_arm": {
+        "name": "Lower arm"
+      },
+      "richmat_remote_firmness_1": {
+        "name": "Firmness 1"
+      },
+      "richmat_remote_firmness_2": {
+        "name": "Firmness 2"
+      },
+      "richmat_remote_firmness_3": {
+        "name": "Firmness 3"
+      },
+      "richmat_remote_firmness_4": {
+        "name": "Firmness 4"
       }
     },
     "sensor": {
@@ -8743,6 +8921,13 @@
       "richmat_app_status": {
         "name": "Status"
       },
+      "richmat_remote_alarm_result": {
+        "name": "Last alarm reply",
+        "state": {
+          "added": "Alarm set",
+          "cancelled": "Alarm cancelled"
+        }
+      },
       "garvee_alarms": {
         "name": "Alarms",
         "state_attributes": {
@@ -9122,6 +9307,30 @@
       },
       "breathing_rate_right": {
         "name": "Right breathing rate"
+      },
+      "sleep_score_left": {
+        "name": "Left sleep score"
+      },
+      "sleep_score_right": {
+        "name": "Right sleep score"
+      },
+      "deep_sleep_left": {
+        "name": "Left deep sleep"
+      },
+      "deep_sleep_right": {
+        "name": "Right deep sleep"
+      },
+      "light_sleep_left": {
+        "name": "Left light sleep"
+      },
+      "light_sleep_right": {
+        "name": "Right light sleep"
+      },
+      "tossing_left": {
+        "name": "Left tossing"
+      },
+      "tossing_right": {
+        "name": "Right tossing"
       },
       "majestichome": {
         "name": "Model"
@@ -9602,6 +9811,26 @@
           "locked": "Locked"
         }
       },
+      "mattress_firmware": {
+        "name": "Firmware version"
+      },
+      "mattress_activation": {
+        "name": "Activation status",
+        "state": {
+          "active": "Active",
+          "inactive": "Inactive"
+        }
+      },
+      "fitbed_activity": {
+        "name": "Firmness adjustment",
+        "state": {
+          "adjusting": "Adjusting",
+          "idle": "Idle"
+        }
+      },
+      "fitbed_firmware": {
+        "name": "Firmware version"
+      },
       "smartlife_left_firmness_memory": {
         "name": "Saved left firmness"
       },
@@ -9919,6 +10148,137 @@
       },
       "mattress_reservation": {
         "name": "Anti-mite schedule"
+      },
+      "zleep_left_shoulder_current_firmness": {
+        "name": "Left shoulder current firmness"
+      },
+      "zleep_left_back_current_firmness": {
+        "name": "Left back current firmness"
+      },
+      "zleep_left_waist_current_firmness": {
+        "name": "Left waist current firmness"
+      },
+      "zleep_left_hip_current_firmness": {
+        "name": "Left hip current firmness"
+      },
+      "zleep_left_legs_current_firmness": {
+        "name": "Left leg current firmness"
+      },
+      "zleep_left_feet_current_firmness": {
+        "name": "Left foot current firmness"
+      },
+      "zleep_left_time_in_bed": {
+        "name": "Left time in bed"
+      },
+      "zleep_left_body_movements": {
+        "name": "Left body movements"
+      },
+      "zleep_left_snore_count": {
+        "name": "Left snore count"
+      },
+      "zleep_left_alarm_1": {
+        "name": "Left alarm 1"
+      },
+      "zleep_left_alarm_2": {
+        "name": "Left alarm 2"
+      },
+      "zleep_left_alarm_3": {
+        "name": "Left alarm 3"
+      },
+      "zleep_left_alarm_4": {
+        "name": "Left alarm 4"
+      },
+      "zleep_left_alarm_5": {
+        "name": "Left alarm 5"
+      },
+      "zleep_right_shoulder_current_firmness": {
+        "name": "Right shoulder current firmness"
+      },
+      "zleep_right_back_current_firmness": {
+        "name": "Right back current firmness"
+      },
+      "zleep_right_waist_current_firmness": {
+        "name": "Right waist current firmness"
+      },
+      "zleep_right_hip_current_firmness": {
+        "name": "Right hip current firmness"
+      },
+      "zleep_right_legs_current_firmness": {
+        "name": "Right leg current firmness"
+      },
+      "zleep_right_feet_current_firmness": {
+        "name": "Right foot current firmness"
+      },
+      "zleep_right_time_in_bed": {
+        "name": "Right time in bed"
+      },
+      "zleep_right_body_movements": {
+        "name": "Right body movements"
+      },
+      "zleep_right_snore_count": {
+        "name": "Right snore count"
+      },
+      "zleep_right_alarm_1": {
+        "name": "Right alarm 1"
+      },
+      "zleep_right_alarm_2": {
+        "name": "Right alarm 2"
+      },
+      "zleep_right_alarm_3": {
+        "name": "Right alarm 3"
+      },
+      "zleep_right_alarm_4": {
+        "name": "Right alarm 4"
+      },
+      "zleep_right_alarm_5": {
+        "name": "Right alarm 5"
+      },
+      "zleep_time_in_bed": {
+        "name": "Time in bed"
+      },
+      "zleep_body_movements": {
+        "name": "Body movements"
+      },
+      "zleep_snore_count": {
+        "name": "Snore count"
+      },
+      "zleep_alarm_1": {
+        "name": "Alarm 1"
+      },
+      "zleep_alarm_2": {
+        "name": "Alarm 2"
+      },
+      "zleep_alarm_3": {
+        "name": "Alarm 3"
+      },
+      "zleep_alarm_4": {
+        "name": "Alarm 4"
+      },
+      "zleep_alarm_5": {
+        "name": "Alarm 5"
+      },
+      "zleep_preset": {
+        "name": "Current preset",
+        "state": {
+          "zero_g": "Zero gravity",
+          "reading": "Reading",
+          "tv": "TV",
+          "flat": "Flat",
+          "anti_snore": "Anti-snore",
+          "memory_1": "Memory 1",
+          "memory_2": "Memory 2",
+          "sleep": "Sleep",
+          "leisure": "Leisure"
+        }
+      },
+      "zleep_pillow_left_current_height": {
+        "name": "Left pillow current height"
+      },
+      "zleep_pillow_neck_current_height": {
+        "name": "Neck pillow current height"
+      },
+      "zleep_pillow_right_current_height": {
+        "name": "Right pillow current height"
       }
     },
     "light": {
@@ -10520,6 +10880,21 @@
       "heka_side_2": {
         "name": "Second side automatic adjustment"
       },
+      "mattress_smart_mode": {
+        "name": "Smart mode"
+      },
+      "mattress_smart_mode_left": {
+        "name": "Left smart mode"
+      },
+      "mattress_smart_mode_right": {
+        "name": "Right smart mode"
+      },
+      "fitbed_power": {
+        "name": "Power"
+      },
+      "fitbed_deep": {
+        "name": "Deep personalization"
+      },
       "smartlife_left_relaxation": {
         "name": "Left relaxation"
       },
@@ -10669,6 +11044,24 @@
       },
       "mattress_buzzer": {
         "name": "Pad buzzer"
+      },
+      "zleep_left_snore_intervention": {
+        "name": "Left snore intervention"
+      },
+      "zleep_right_snore_intervention": {
+        "name": "Right snore intervention"
+      },
+      "zleep_back_massage": {
+        "name": "Back massage"
+      },
+      "zleep_legs_massage": {
+        "name": "Leg massage"
+      },
+      "zleep_snore_intervention": {
+        "name": "Snore intervention"
+      },
+      "zleep_large_adjustments": {
+        "name": "Large adjustments"
       }
     },
     "binary_sensor": {
@@ -11256,6 +11649,9 @@
       },
       "mattress_dual": {
         "name": "Separate pad zones"
+      },
+      "zleep_night_light": {
+        "name": "Night light"
       }
     },
     "number": {
@@ -12371,6 +12767,69 @@
       },
       "mattress_electric": {
         "name": "Electric level"
+      },
+      "zleep_left_shoulder_firmness": {
+        "name": "Left shoulder firmness"
+      },
+      "zleep_left_back_firmness": {
+        "name": "Left back firmness"
+      },
+      "zleep_left_waist_firmness": {
+        "name": "Left waist firmness"
+      },
+      "zleep_left_hip_firmness": {
+        "name": "Left hip firmness"
+      },
+      "zleep_left_legs_firmness": {
+        "name": "Left leg firmness"
+      },
+      "zleep_left_feet_firmness": {
+        "name": "Left foot firmness"
+      },
+      "zleep_right_shoulder_firmness": {
+        "name": "Right shoulder firmness"
+      },
+      "zleep_right_back_firmness": {
+        "name": "Right back firmness"
+      },
+      "zleep_right_waist_firmness": {
+        "name": "Right waist firmness"
+      },
+      "zleep_right_hip_firmness": {
+        "name": "Right hip firmness"
+      },
+      "zleep_right_legs_firmness": {
+        "name": "Right leg firmness"
+      },
+      "zleep_right_feet_firmness": {
+        "name": "Right foot firmness"
+      },
+      "zleep_night_light_minutes": {
+        "name": "Night light duration"
+      },
+      "zleep_back_massage_frequency": {
+        "name": "Back massage frequency"
+      },
+      "zleep_back_massage_intensity": {
+        "name": "Back massage intensity"
+      },
+      "zleep_legs_massage_frequency": {
+        "name": "Leg massage frequency"
+      },
+      "zleep_legs_massage_intensity": {
+        "name": "Leg massage intensity"
+      },
+      "zleep_pillow_left_height": {
+        "name": "Left pillow height"
+      },
+      "zleep_pillow_neck_height": {
+        "name": "Neck pillow height"
+      },
+      "zleep_pillow_right_height": {
+        "name": "Right pillow height"
+      },
+      "zleep_led_brightness": {
+        "name": "LED brightness"
       }
     },
     "select": {
@@ -13178,6 +13637,16 @@
           "right": "Right"
         }
       },
+      "rmbed_control_mode": {
+        "name": "Control mode",
+        "state": {
+          "left": "Left",
+          "right": "Right",
+          "mode1": "Mode 1",
+          "mode2": "Mode 2",
+          "mode3": "Mode 3"
+        }
+      },
       "ruf_richmat_legacy_command_mode": {
         "name": "Legacy command mode",
         "state": {
@@ -13583,7 +14052,8 @@
           "sleep": "Sleep",
           "wake": "Wake",
           "decompress": "Decompress",
-          "leg": "Leg"
+          "leg": "Leg",
+          "lumbar": "Lumbar"
         }
       },
       "ruf_richmat_mattress_left_pillow_duration": {
@@ -13647,7 +14117,8 @@
           "sleep": "Sleep",
           "wake": "Wake",
           "decompress": "Decompress",
-          "leg": "Leg"
+          "leg": "Leg",
+          "lumbar": "Lumbar"
         }
       },
       "ruf_richmat_mattress_right_pillow_duration": {
@@ -14114,6 +14585,54 @@
           "power": "Power"
         }
       },
+      "mattress_range": {
+        "name": "Adjustment range",
+        "state": {
+          "small": "Small",
+          "medium": "Medium",
+          "large": "Large"
+        }
+      },
+      "mattress_speed": {
+        "name": "Adjustment speed",
+        "state": {
+          "very_slow": "Very slow",
+          "slow": "Slow",
+          "moderate": "Moderate"
+        }
+      },
+      "mattress_feel": {
+        "name": "Mattress feel",
+        "state": {
+          "soft": "Soft",
+          "strong": "Strong"
+        }
+      },
+      "fitbed_mode": {
+        "name": "Firmness mode",
+        "state": {
+          "adaptive": "Adaptive",
+          "custom": "Custom",
+          "manual": "Manual",
+          "flat": "Flat"
+        }
+      },
+      "fitbed_posture": {
+        "name": "Custom sleep position",
+        "state": {
+          "back": "Back",
+          "left_side": "Left side",
+          "right_side": "Right side"
+        }
+      },
+      "fitbed_speed": {
+        "name": "Adjustment speed",
+        "state": {
+          "slow": "Slow",
+          "moderate": "Moderate",
+          "fast": "Fast"
+        }
+      },
       "smartlife_left_minutes": {
         "name": "Left relaxation duration",
         "state": {
@@ -14296,6 +14815,54 @@
           "four_hours": "Four hours",
           "two_hours": "Two hours"
         }
+      },
+      "zleep_left_mode": {
+        "name": "Left mattress mode",
+        "state": {
+          "ai": "AI control",
+          "manual": "Manual",
+          "yoga_wave": "Yoga: wave",
+          "yoga_breath": "Yoga: breath",
+          "yoga_undulation": "Yoga: undulation",
+          "traction_shoulder": "Traction: shoulder",
+          "traction_back": "Traction: back",
+          "traction_waist": "Traction: waist",
+          "traction_hip": "Traction: hip",
+          "traction_legs": "Traction: leg",
+          "traction_feet": "Traction: foot"
+        }
+      },
+      "zleep_right_mode": {
+        "name": "Right mattress mode",
+        "state": {
+          "ai": "AI control",
+          "manual": "Manual",
+          "yoga_wave": "Yoga: wave",
+          "yoga_breath": "Yoga: breath",
+          "yoga_undulation": "Yoga: undulation",
+          "traction_shoulder": "Traction: shoulder",
+          "traction_back": "Traction: back",
+          "traction_waist": "Traction: waist",
+          "traction_hip": "Traction: hip",
+          "traction_legs": "Traction: leg",
+          "traction_feet": "Traction: foot"
+        }
+      },
+      "zleep_back_massage_timer": {
+        "name": "Back massage timer"
+      },
+      "zleep_legs_massage_timer": {
+        "name": "Leg massage timer"
+      },
+      "zleep_pillow_mode": {
+        "name": "Pillow mode",
+        "state": {
+          "manual": "Manual",
+          "ai": "AI control",
+          "relaxation": "Neck relaxation",
+          "traction": "Neck traction",
+          "breath": "Neck breath"
+        }
       }
     },
     "climate": {
@@ -14334,6 +14901,12 @@
       },
       "footwarming_climate_right": {
         "name": "Footwarming right"
+      },
+      "zleep_left_leg_heat": {
+        "name": "Left leg heating"
+      },
+      "zleep_right_leg_heat": {
+        "name": "Right leg heating"
       }
     }
   },
@@ -18371,8 +18944,8 @@
       }
     },
     "richmat_legacy": {
-      "name": "SleepEvolution, W.Silver Products (older) and ZERO G: run control",
-      "description": "Run a control from the selected app and name prefix, as a press or a save.",
+      "name": "Older Richmat apps: run control",
+      "description": "Run a control of the SleepEvolution, W.Silver Products (older), ZERO G, MLILY 3.3.5 or RMControl 5 app, as a press or a save.",
       "fields": {
         "device_id": {
           "name": "Bed",
@@ -18392,7 +18965,7 @@
         },
         "confirmed": {
           "name": "Confirm save",
-          "description": "Required for ZERO G controls that can overwrite a position, including presses long enough to save."
+          "description": "Required for ZERO G, MLILY 3.3.5, RMControl 5 and W.Silver Products 3.5.6 controls that can overwrite a position or reset the bed, including presses long enough to save."
         },
         "side": {
           "name": "Side",
@@ -19889,8 +20462,55 @@
         }
       }
     },
+    "mattress_self_check": {
+      "name": "Mattress self-check",
+      "description": "Runs the self-check of a Smart Bed, MLS Sleep, 瑞梦思Sleep or FitBed mattress and returns what it finds. It can take 20 minutes.",
+      "fields": {
+        "device_id": {
+          "name": "Bed"
+        },
+        "side": {
+          "name": "Side"
+        },
+        "check": {
+          "name": "Check",
+          "description": "The load check is for FitBed only and needs a person lying still."
+        },
+        "ignore_warnings": {
+          "name": "Ignore warnings",
+          "description": "Go on when the mattress finds someone on the bed, or a problem with the load."
+        },
+        "confirmed": {
+          "name": "Confirm",
+          "description": "Confirm that the bed is clear, or ready for the load check."
+        }
+      }
+    },
+    "fitbed_mattress": {
+      "name": "FitBed mattress",
+      "description": "Sends a body profile, measures or stores body pressure, or reads sleep records. Private data is returned only to the caller.",
+      "fields": {
+        "device_id": {
+          "name": "Bed"
+        },
+        "side": {
+          "name": "Side"
+        },
+        "operation": {
+          "name": "Operation"
+        },
+        "settings": {
+          "name": "Settings",
+          "description": "Enter only the settings for this operation, as listed in the FitBed guide."
+        },
+        "confirmed": {
+          "name": "Confirm operation",
+          "description": "Confirm sending or measuring private data, and any change or deletion of stored data."
+        }
+      }
+    },
     "smartlife_command": {
-      "name": "Smartlife, iOBED Remote, Adaptive Sleep and Auto Pilot",
+      "name": "Smartlife, iOBED, iOBED Remote, Adaptive Sleep and Auto Pilot",
       "description": "Read private history and alarms, change an alarm, schedule a self-check or run a tablet scenario step.",
       "fields": {
         "device_id": {
@@ -22972,6 +23592,18 @@
     "svenson_settings": {
       "message": "Choose an available lamp or aroma setting and provide all its values."
     },
+    "richmat_early_gatt": {
+      "message": "This bed does not offer the Bluetooth channel the selected older Richmat app uses. Check the device, or choose another app."
+    },
+    "richmat_early_wire": {
+      "message": "The selected remote's keys do not work over this bed's type of connection. Choose another remote or another Richmat app."
+    },
+    "richmat_early_alarm": {
+      "message": "Choose a wake action, and massage only where this remote offers it."
+    },
+    "richmat_early_no_alarm": {
+      "message": "The bed did not report an alarm of its own."
+    },
     "gmcontrol_gatt": {
       "message": "The Bluetooth device lacks the writable channel GM Bed Control needs. Check the device and selected app."
     },
@@ -23170,6 +23802,48 @@
     "heka_posture": {
       "message": "The study stopped. Check your position and confirm the requested adjustment before restarting."
     },
+    "mattress_receiver": {
+      "message": "Check the selected mattress, its side and its Bluetooth connection."
+    },
+    "mattress_firmware_unsupported": {
+      "message": "The Smart Bed app does not support this mattress firmware."
+    },
+    "mattress_inactive": {
+      "message": "Activate the mattress before changing its mode."
+    },
+    "mattress_feel_download": {
+      "message": "This mattress changes its feel through a firmware update. Use the mattress app for that."
+    },
+    "mattress_calibration": {
+      "message": "The mattress did not finish calibrating. Clear the bed and try again."
+    },
+    "fitbed_off": {
+      "message": "Turn on the mattress first."
+    },
+    "fitbed_step_mode": {
+      "message": "Select manual or custom mode before adjusting the firmness."
+    },
+    "fitbed_custom_mode": {
+      "message": "Select custom mode before saving a sleep position."
+    },
+    "fitbed_limit": {
+      "message": "The mattress is already at the end of this adjustment."
+    },
+    "fitbed_refused": {
+      "message": "The mattress did not accept the data. Check the values and try again."
+    },
+    "fitbed_load": {
+      "message": "The mattress found nobody on the bed, movement or too much weight. Lie still, or ignore warnings to go on."
+    },
+    "fitbed_capture": {
+      "message": "The mattress could not measure the pressure. Lie still in the chosen position and try again."
+    },
+    "fitbed_extras": {
+      "message": "Turn on adjustment speed and sleep records in the bed's settings before using this operation."
+    },
+    "fitbed_settings": {
+      "message": "Check the settings for this operation. The FitBed guide lists them."
+    },
     "smartlife_receiver": {
       "message": "Check the mattress receiver and its Bluetooth connection. Wake the mattress, close the app and try again."
     },
@@ -23289,6 +23963,60 @@
     },
     "ai_mattress_fields": {
       "message": "Check the settings for the selected AI MATTRESS action. Use whole minutes and the fields listed in Actions and Automations."
+    },
+    "zleep_receiver": {
+      "message": "This device does not have the Bluetooth connection the ZLEEP AI app uses."
+    },
+    "zleep_advertisement": {
+      "message": "The device has not sent the Bluetooth information the ZLEEP AI app needs. Keep it powered on and in range, then try again."
+    },
+    "zleep_model": {
+      "message": "This device is an {model}. Choose that model in Reconfigure."
+    },
+    "zleep_choose_model": {
+      "message": "Choose the ZLEEP AI model in Reconfigure."
+    },
+    "zleep_handshake": {
+      "message": "The device did not accept the connection. Close the ZLEEP AI app, then try again."
+    },
+    "zleep_message_size": {
+      "message": "This Bluetooth connection cannot send a full ZLEEP AI command. Try another Bluetooth adapter or proxy."
+    },
+    "zleep_no_answer": {
+      "message": "The device did not answer in time. Try again."
+    },
+    "zleep_massage_running": {
+      "message": "Turn off this massage before changing its timer."
+    },
+    "zleep_no_heating": {
+      "message": "This side reports no leg heating."
+    },
+    "zleep_no_sleep_monitor": {
+      "message": "Snore intervention needs the pillow's sleep monitor, which is not working now."
+    },
+    "zleep_alarm_side": {
+      "message": "Choose the left or right side of the mattress for this alarm."
+    },
+    "zleep_alarm_empty": {
+      "message": "Alarm {slot} is not set."
+    },
+    "richmat_remote_gatt": {
+      "message": "This Bluetooth device lacks the channel the app writes to. Check that you chose the right device and app."
+    },
+    "richmat_remote_control": {
+      "message": "This bed model does not have that control."
+    },
+    "richmat_remote_side": {
+      "message": "This bed model cannot be controlled for that side."
+    },
+    "richmat_remote_alarm_action": {
+      "message": "Choose a wake action this bed model offers."
+    },
+    "richmat_remote_alarm_extras": {
+      "message": "Massage, light and sound work only with the wake_up and none wake actions on this bed."
+    },
+    "richmat_remote_anti_snore": {
+      "message": "Choose 1 to 30 interventions, or 5 to 30 minutes in steps of 5."
     }
   },
   "issues": {
@@ -24120,7 +24848,7 @@
         "remote": "No app: Richmat remote",
         "another": "Another app or remote: search every app",
         "luuna": "Luuna + app",
-        "richmat_420": "Richmat app",
+        "richmat_420": "Richmat app or DOCK 86 app",
         "sonicsleep": "SonicSleep / 소닉슬립 app",
         "mlily": "MLILY Control app",
         "luunarise2": "Luuna Rise app",
@@ -24135,6 +24863,8 @@
         "sleep_evolution": "SleepEvolution app",
         "wsilver_legacy": "W.Silver Products app (older)",
         "zero_g": "ZERO G app (Remfit)",
+        "mlily_legacy": "MLILY app (3.3.5)",
+        "rmcontrol_legacy": "RMControl app (5)",
         "nisco": "Nisco app",
         "mlily_supreme": "MLILY Supreme app",
         "okimiki": "Okimiki app",
@@ -24146,17 +24876,26 @@
         "bedsmart": "BedSmart / X-Series app",
         "bedtech_classic": "Bed Tech app",
         "doctor_sleep": "DoctorSleep app",
+        "rmbed": "RMBed app",
+        "rm_smart_bed": "RMSmart Bed app",
         "jerome2": "Jerome's power base app",
         "jerome_adjustable_base": "Jerome's Adjustable Base app",
         "baseremote": "Base Remote app",
         "maxprime": "Maxprime app",
         "svenson": "SVEN & SON app (older)",
+        "apprmcontrol": "RMControl app (18.2.5)",
+        "baileys": "Bailey's Bed Control app (older)",
+        "appinnova": "INNOVA app (Richmat)",
+        "lp": "LP Adjustable Base app (2.0)",
+        "w_silver": "W.Silver Products app (1.1)",
         "dreamlab2": "Dreamlab Control app",
         "tss_remote": "TSS Remote app",
         "axisdrive": "AxisDrive Bed Control app",
         "sleepfunction": "SleepFunction Bed Control app",
         "super_colchones": "Super Colchones app",
-        "dynasty": "Dynasty DM9000 app"
+        "dynasty": "Dynasty DM9000 app",
+        "sleepmor": "SleepMor app",
+        "longlife": "朗乐福智能床 (Longlife) app"
       }
     },
     "setup_start": {
@@ -25224,7 +25963,11 @@
         "wake_mode_1": "Wake mode 1",
         "wake_mode_2": "Wake mode 2",
         "last_saved": "Last saved wake mode",
-        "flat_sleep": "Flat sleep"
+        "flat_sleep": "Flat sleep",
+        "leisure": "Leisure",
+        "wave": "Wave",
+        "breath": "Breath",
+        "undulation": "Undulation"
       }
     },
     "set_alarm_light_effect": {
@@ -25798,6 +26541,22 @@
         "temperature": "Apply temperature setting",
         "study": "Run posture study",
         "status": "Check status"
+      }
+    },
+    "fitbed_operation": {
+      "options": {
+        "send_profile": "Send body profile",
+        "level": "Level for measuring",
+        "capture_pressure": "Measure body pressure",
+        "upload_pressure": "Store body pressure",
+        "read_records": "Read sleep records",
+        "erase_records": "Erase sleep records"
+      }
+    },
+    "mattress_check": {
+      "options": {
+        "empty": "Empty bed",
+        "load": "Load"
       }
     },
     "smartlife_action": {
