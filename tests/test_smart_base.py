@@ -513,6 +513,18 @@ async def test_reused_codes_do_what_the_app_draws(product, press, code):
     assert not c.is_memory_slot_recallable(2) and not c.is_memory_slot_programmable(2)
 
 
+async def test_a_repeating_layout_key_can_be_held():
+    c, client = controller(client_on(route_service("n1")), product="GVRM")
+    held = {spec.key for spec in c.controller_button_specs if spec.hold is not None}
+    assert held == set(c.held_control_options) and "smart_base_motor_2_up" in held
+    with virtual_clock():
+        await c.async_on_connect(session_for(c, client))
+        await c.hold_control("smart_base_motor_2_up", 600)
+    assert [packet.hex() for packet in frames(client)] == ["37"] * 4 + ["6e"]
+    with raises_key("option_unavailable"):
+        await c.hold_control("smart_base_query", 600)
+
+
 @pytest.mark.parametrize("panel", ["APRM", "AQRM", "BRRM", "YFRM", "YGRM"])
 @pytest.mark.parametrize(
     ("route", "hold", "release", "end"),

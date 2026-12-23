@@ -570,7 +570,16 @@ class SmartBaseController(AtlasLiftController):
     async def _layout_button(controller: BedController, *, action: str) -> None:
         await require_controller(controller, SmartBaseController)._layout_action(action)
 
-    async def _layout_action(self, action: str) -> None:
+    @property
+    def held_control_options(self) -> tuple[str, ...]:
+        return tuple(spec.key for spec in self.controller_button_specs if spec.hold is not None)
+
+    async def hold_control(self, control: str, duration_ms: int) -> None:
+        if control not in self.held_control_options:
+            raise invalid("option_unavailable")
+        await self._layout_action(control.removeprefix("smart_base_"), hold_ms=duration_ms)
+
+    async def _layout_action(self, action: str, *, hold_ms: int | None = None) -> None:
         bindings = self._layout.bindings if self._layout else {}
         binding = bindings.get(action)
         if self._press_style == "hold":
@@ -585,7 +594,7 @@ class SmartBaseController(AtlasLiftController):
         if code is None:
             raise invalid("option_unavailable")
         if binding.held:
-            await self._move_with_stop(code)
+            await self._move_with_stop(code, duration_ms=hold_ms)
             return
         if binding.delay_ms:
             _, tick = self.motor_pulse_settings()

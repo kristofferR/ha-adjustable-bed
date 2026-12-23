@@ -247,7 +247,7 @@ def test_all_remote_holds_and_release_order(snapshot: wire_store.Snapshot, insta
     classic = (150, 150, 13, 9, 2050, 1425)
     check(
         "bedtech_bed_control bedtech_bed_control:led richmat_easy_rest richmat_easy_rest:d1rm "
-        "richmat_easy_rest:led smart_base smart_base:alarm smart_base:d9rm smart_base:e3rm "
+        "richmat_easy_rest:led smart_base smart_base:alarm smart_base:d9rm "
         "smart_base:led smart_base:y6rm svenson:a8rm-w1 svenson:bnrm svenson:d7rm svenson:e3rm",
         _W1,
         True,
@@ -272,14 +272,11 @@ def test_all_remote_holds_and_release_order(snapshot: wire_store.Snapshot, insta
         "6e",
         classic,
     )
-    check(
-        "smart_base:6brm-nordic svenson:6brm-raw",
-        _N1,
-        False,
-        "37",
-        "6e",
-        (170, 170, 11, 8, 2050, 1425),
-    )
+    slower = (170, 170, 11, 8, 2050, 1425)
+    check("svenson:6brm-raw", _N1, False, "37", "6e", slower)
+    # Smart Base holds its layout's own keys too: here, both motors down.
+    check("smart_base:6brm-nordic", _N1, False, "39", "6e", slower)
+    check("smart_base:e3rm", _W1, True, "6e01002a99", _STOP, classic)
     check("smart_base:gvrm-nordic", _N1, False, "38", "6e", (150, 150, 8, 2, 1257, 450))
     check("smart_base:j7rm", _W1, True, "6e01012595", "6e01016ede", classic)
     check("svenson:btrm", _W1, True, "6e01022596", "6e01026edf", classic)
