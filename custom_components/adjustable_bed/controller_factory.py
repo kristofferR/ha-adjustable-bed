@@ -828,6 +828,7 @@ _BUILDERS: Final[dict[str, _BuilderSpec]] = {
     BED_TYPE_ZSERIES: _BuilderSpec("serenity.controller", "build_zseries"),
     # Keeson layout app profiles.
     "ergo_slim": _BuilderSpec("ergo_slim"),
+    "lotus_slimflex": _BuilderSpec("lotus_slimflex"),
     "ergomotion_app": _BuilderSpec("ergomotion_app"),
     "omazz_adjusto_iii": _BuilderSpec("omazz_adjusto_iii"),
     "qplus_app": _BuilderSpec("qplus_app"),
