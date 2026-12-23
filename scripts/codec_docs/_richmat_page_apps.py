@@ -5,7 +5,7 @@ from __future__ import annotations
 from collections import defaultdict
 
 from custom_components.adjustable_bed.beds.richmat_classic import protocol as p
-from custom_components.adjustable_bed.beds.richmat_classic.page_app import RESETS, SAVES
+from custom_components.adjustable_bed.beds.richmat_classic.page_app import LOCK, SAVES
 from custom_components.adjustable_bed.beds.richmat_classic.profiles import load_catalog
 from custom_components.adjustable_bed.codec import richmat as codec
 from custom_components.adjustable_bed.profiles import richmat_page_apps as profile
@@ -82,7 +82,7 @@ def render() -> str:
     codes = _table(
         ("Code", "Usual key", "Frame", "Asks first"),
         (
-            (f"`{code:02X}`", name, _hex(codec.command(code)), "yes" if code in SAVES | RESETS | {0x84} else "")
+            (f"`{code:02X}`", name, _hex(codec.command(code)), "yes" if code in SAVES | {LOCK} or name == "Factory reset" else "")
             for code, name in sorted(CODE_NAMES.items())
         ),
     )

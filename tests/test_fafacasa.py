@@ -120,6 +120,7 @@ async def test_saving_and_resetting_need_a_confirmation(sleeps) -> None:
     assert len(guarded) > 1
     for button in guarded:
         assert button.enforce_confirmation and button.hold is None, button.name
+        assert button.entity_registry_enabled_default == (button.name != "Factory reset")
         with raises_key("button_confirmation_required"):
             await button.press_fn(ctrl)
         assert not sent(ctrl)

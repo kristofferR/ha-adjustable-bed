@@ -88,13 +88,16 @@ async def reached(ctrl: PageAppController, coord) -> dict[str, list[list[str]]]:
         if spec.release_only or not ctrl.controller_button_available(spec.key):
             continue
         if spec.enforce_confirmation:
-            coord.client.write_gatt_char.reset_mock()
-            with pytest.raises(ServiceValidationError):
-                await spec.press_fn(ctrl)
-            assert packets(coord) == [], spec.key
+            assert spec.hold is None
+            # The entity refuses an ordinary press of every such button. Saves and locks
+            # also refuse here; the shared reset rule leaves it to the entity.
             confirmed = spec.confirmed_press_fn
-            assert confirmed is not None and spec.hold is None
-            await record(spec.key, lambda press=confirmed: press(ctrl))
+            if confirmed is not None:
+                coord.client.write_gatt_char.reset_mock()
+                with pytest.raises(ServiceValidationError):
+                    await spec.press_fn(ctrl)
+                assert packets(coord) == [], spec.key
+            await record(spec.key, lambda press=confirmed or spec.press_fn: press(ctrl))
         else:
             await record(spec.key, lambda spec=spec: spec.press_fn(ctrl))
     for minutes in ctrl.massage_timer_options:
@@ -228,6 +231,12 @@ def test_saves_and_resets_always_ask(app):
             ), (layout, spec.name)
             # 62 resets the bed, whatever the key shows: UZRM draws a child lock on it.
             assert (code in (0x62, 0xCB)) == (spec.name == "Factory reset"), layout
+            if spec.enforce_confirmation:
+                # A reset follows the shared rule; a save or a lock belongs to one side.
+                reset = spec.name == "Factory reset"
+                assert (spec.confirmed_press_fn is None) == reset, (layout, spec.name)
+                assert (spec.combine_sides and spec.combine_confirmed) == reset, (layout, spec.name)
+                assert not (reset and spec.entity_registry_enabled_default), layout
 
 
 async def test_u3rm_arrows_move_the_motor_its_last_preset_picked(instant):

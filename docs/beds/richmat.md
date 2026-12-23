@@ -26149,7 +26149,7 @@ D3RM the massage codes run fans. The tables below list both.
 - **Saving and resetting ask first.** Holding a preset or memory key in the app
   overwrites the position it goes to, also where the picture shows no memory.
   Here that is a separate **Save** button with a confirmation. The factory reset
-  and the lock ask too.
+  and the lock ask too, and the reset button is off until you enable it.
 - **UZRM's lock picture is a factory reset.** In Dezzen, MIKA and OHKAWA that key
   shows a child lock, but it sends the reset code `62`, as in the older apps. It
   is named **Factory reset**.

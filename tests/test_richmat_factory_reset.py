@@ -23,6 +23,7 @@ from tests.test_paired_coordinator import _pair
 from tests.test_richmat_classic import controller, packets
 from tests.test_richmat_classic import instant as instant
 from tests.test_richmat_nisco_supreme import make
+from tests.test_richmat_page_apps import make as page_app
 
 # These build from their own profiles and name the key "Reset bed settings".
 CLASSIC_APPS = sorted(set(APP_NAMES) - set(EARLY_APPS) - {"svenson"})
@@ -102,8 +103,26 @@ async def test_the_other_app_families_ask_too(
     assert _safe(spec)
 
 
-async def test_only_a_confirmed_press_sends_the_reset(instant: AsyncMock) -> None:
-    bed, coordinator = controller(layout="ABRM")
+def _classic(app: str, layout: str) -> tuple[Any, Any]:
+    return (controller if app == "avocadoecobase" else page_app)(app, layout)
+
+
+# One released app, and page apps with both reset codes.
+CLASSIC_RESETS = pytest.mark.parametrize(
+    ("app", "layout", "frame"),
+    [
+        ("avocadoecobase", "ABRM", "6e010062d1"),
+        ("mika", "UZRM", "6e010062d1"),
+        ("ohkawa", "EQRM", "6e0100cb3a"),
+    ],
+)
+
+
+@CLASSIC_RESETS
+async def test_only_a_confirmed_press_sends_the_reset(
+    instant: AsyncMock, app: str, layout: str, frame: str
+) -> None:
+    bed, coordinator = _classic(app, layout)
     (spec,) = _resets(bed)
     coordinator.capability_controller = coordinator.controller = bed
 
@@ -120,7 +139,7 @@ async def test_only_a_confirmed_press_sends_the_reset(instant: AsyncMock) -> Non
     assert packets(coordinator) == []
 
     await button.async_press_confirmed(True)
-    assert packets(coordinator)[0] == "6e010062d1"
+    assert packets(coordinator)[0] == frame
 
 
 async def test_a_hold_cannot_send_the_reset() -> None:
@@ -143,9 +162,12 @@ async def test_the_jerome_action_needs_the_confirmation() -> None:
     assert bed.validate_action("reset", confirm=True).name == RESET
 
 
-async def test_a_pairs_reset_for_both_sides_stays_and_asks(instant: AsyncMock) -> None:
+@CLASSIC_RESETS
+async def test_a_pairs_reset_for_both_sides_stays_and_asks(
+    instant: AsyncMock, app: str, layout: str, frame: str
+) -> None:
     pair, left, right = _pair([])
-    beds = [controller(layout="ABRM") for _ in range(2)]
+    beds = [_classic(app, layout) for _ in range(2)]
     left.capability_controller, right.capability_controller = beds[0][0], beds[1][0]
     (spec,) = _resets(beds[0][0])
     (button,) = [
@@ -163,7 +185,7 @@ async def test_a_pairs_reset_for_both_sides_stays_and_asks(instant: AsyncMock) -
             await button.async_press()
         assert [packets(coordinator) for _, coordinator in beds] == [[], []]
         await button.async_press_confirmed(True)
-    assert [packets(coordinator)[0] for _, coordinator in beds] == ["6e010062d1"] * 2
+    assert [packets(coordinator)[0] for _, coordinator in beds] == [frame] * 2
 
 
 async def test_the_app_control_action_needs_the_confirmation(hass) -> None:

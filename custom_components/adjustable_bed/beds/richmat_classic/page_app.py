@@ -62,10 +62,7 @@ SAVES: Final = frozenset({
     0x2B, 0x2C, 0x2D, 0x64, 0x65, 0x66, 0x69, 0x6A, 0x8D, 0x8F, 0x92, 0x94, 0x95,
     0xB3, 0xBB, 0xF1, 0xF3, 0xF5, 0xF7,
 })
-# EQRM's reset key has a code of its own in OHKAWA.
-RESETS: Final = frozenset({0x62, 0xCB})
 LOCK: Final = 0x84
-_GUARDED: Final = RESETS | {LOCK}
 _SYNC_ON: Final = 0xBC
 _SYNC_OFF: Final = 0xBD
 _LIGHT: Final = 0x3C
@@ -259,7 +256,7 @@ class PageAppController(InnovaControlController):
         if self._long_only(control):
             key += "_long"
             press = partial(_press_long, layout=self.layout, node=control.node)
-        if code in SAVES or code in _GUARDED or name == "Program":
+        if code in SAVES or code == LOCK or name == "Program":
             guarded: list[ControllerButtonSpec | None] = [
                 catalog_button(
                     key,
@@ -326,7 +323,7 @@ class PageAppController(InnovaControlController):
                     combine_sides=False,
                 )
             )
-        elif long in _GUARDED:
+        elif long == LOCK:
             # K2RM's Flat key locks the remote when held.
             specs.append(
                 catalog_button(
