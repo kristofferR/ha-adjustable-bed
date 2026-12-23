@@ -473,6 +473,15 @@ async def test_framed_mode_values_and_labels(panel, choice, motion, stop):
     assert [packet.hex() for packet in frames(client)] == ["6e02010071", motion, motion, motion, stop]
 
 
+def test_gvrm_massage_and_light_buttons_are_named_after_what_the_app_draws():
+    c, _ = controller(product="GVRM")
+    names = {spec.key.removeprefix("smart_base_"): spec.name for spec in c.controller_button_specs}
+    assert {key: names[key] for key in ("motor_2_up", "motor_1_2_up", "massage_head_off", "massage_pulse")} == {
+        "motor_2_up": "Massage head up", "motor_1_2_up": "Massage head down",
+        "massage_head_off": "Toggle head massage", "massage_pulse": "Toggle bed light",
+    }
+
+
 async def test_gvrm_old_only_memory_is_raw_and_foot_zone_sends_nothing():
     c, client = controller(client_on(route_service("n1")), product="GVRM")
     with virtual_clock():

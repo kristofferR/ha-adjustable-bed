@@ -241,7 +241,7 @@ async def test_named_gvrm_and_u3rm_rows_earlier_releases_disabled_are_enabled(ha
         ).entity_id
 
     integration, user = er.RegistryEntryDisabler.INTEGRATION, er.RegistryEntryDisabler.USER
-    m1, program, flat = row("richmat_classic_3", integration), row("richmat_classic_5", integration), row("richmat_classic_4", user)
+    tv, massage, head_up = row("richmat_classic_3", integration), row("richmat_classic_5", integration), row("richmat_classic_4", user)
     gvrm, _ = controller("lady_americana", "GVRM", "RAW")
     u3rm, _ = controller("lady_americana", "U3RM")
     runtimes = [
@@ -253,11 +253,10 @@ async def test_named_gvrm_and_u3rm_rows_earlier_releases_disabled_are_enabled(ha
     ).entity_id
     with patch("custom_components.adjustable_bed.entity_retypes.entity_runtimes", return_value=runtimes):
         async_carry_over_retyped_entities(hass, entry, SimpleNamespace())
-    assert registry.async_get(m1).disabled_by is None
+    assert registry.async_get(tv).disabled_by is None
+    assert registry.async_get(massage).disabled_by is None
     assert registry.async_get(arrow).disabled_by is None
-    # Program stays an extra, disabled by default.
-    assert registry.async_get(program).disabled_by is integration
-    assert registry.async_get(flat).disabled_by is user
+    assert registry.async_get(head_up).disabled_by is user
 
 
 def test_alarm_ownership_order_combinations_and_unreachable_helpers():

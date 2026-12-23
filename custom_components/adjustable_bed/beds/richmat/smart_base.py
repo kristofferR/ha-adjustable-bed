@@ -120,6 +120,13 @@ _ALARM_ZONES: Final = {"both": 1, "head": 2, "feet": 3}
 _ALARM_STANDALONE: Final = {"zero_g_2": 0x6B, "flat_sleep": 0xF6, "wake_mode_1": 0xB0, "wake_mode_2": 0xB1}
 _ALARM_ALIASES: Final = {"alarm_mode1": "wake_mode_1", "alarm_mode2": "wake_mode_2"}
 _ALARM_ACKS: Final = {bytes.fromhex("6e07010177"): "set", bytes.fromhex("6e07010278"): "cancelled"}
+# GVRM's actions carry the names of an earlier remote's keys: see ``REUSED_CODES``.
+_GVRM_LABELS: Final = {
+    "motor_2_up": "Massage head up",
+    "motor_1_2_up": "Massage head down",
+    "massage_head_off": "Toggle head massage",
+    "massage_pulse": "Toggle bed light",
+}
 _GVRM_ZONED: Final = frozenset({"motor_2_up", "flat", "massage_head_off", "lounge", "motor_1_2_up"})
 _TRANSPORT_PRIORITY: Final[tuple[codec.TransportKey, ...]] = ("w1", "w2", "n1", "w4")
 _WRITE_ROLES: Final = frozenset({"write", "write-without-response"})
@@ -715,6 +722,8 @@ class SmartBaseController(AtlasLiftController):
                 ):
                     continue
                 label = _BUTTON_LABELS.get(action, action.replace("_", " ").capitalize())
+                if self._product == "GVRM":
+                    label = _GVRM_LABELS.get(action, label)
                 key = f"smart_base_{action}"
                 # The light-off key also updates a reported light's state.
                 press = (lambda c: c.lights_off()) if action == "light_off" else partial(

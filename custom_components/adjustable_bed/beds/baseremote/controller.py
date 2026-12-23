@@ -493,11 +493,7 @@ class BaseRemoteController(SessionController):
                         label = f"Motor {int(selection.press_flag) - 50} {'up' if button.tag == '51' else 'down'}"
                     if button.tag == "63":
                         key = button.resource_keys.get("press_short_old", "")
-                        label = (
-                            "Set"
-                            if key == "@string/k_set_old"
-                            else resource_label(key.removeprefix("@string/"))
-                        )
+                        label = resource_label(key.removeprefix("@string/"))
                     if prefix:
                         label = (
                             f"Save {prefix.lower()} {label[5:]}"

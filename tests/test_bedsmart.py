@@ -230,14 +230,14 @@ _GVRM_HEAD = {
     "RAW": {
         2: (["37", "6e"], [150, 50]),
         4: (["31", "6e"], [150, 50]),
-        5: (["35", "6e"], [50]),
+        5: (["35", "6e"], [150, 50]),
         8: (["32", "6e"], [150, 50]),
         9: (["38", "6e"], [150, 50]),
     },
     "FRAMED": {
         2: (["6e010037a6", "6e01006edd"], [150, 50]),
         4: (["6e010031a0", "6e01006edd"], [150, 50]),
-        5: (["6e010035a4", "6e01006edd"], [50]),
+        5: (["6e010035a4", "6e01006edd"], [150, 50]),
         8: (["6e010032a1", "6e01006edd"], [150, 50]),
         9: (["6e010038a7", "6e01006edd"], [150, 50]),
     },
@@ -651,10 +651,14 @@ async def test_explicit_stop_never_crosses_a_retired_physical_route(clock, chang
 
 
 def test_the_set_key_is_named_for_what_it_does_not_as_a_save():
-    """GVRM's Set key arms programming: it saves nothing by itself."""
-    c, _co = controller("GVRM", "RAW")
-    spec = next(s for s in c.controller_button_specs if s.key == "richmat_classic_5")
+    """ONRM's Set key arms programming: it saves nothing by itself."""
+    c, _co = controller("ONRM", "RAW")
+    spec = next(s for s in c.controller_button_specs if s.key == "richmat_classic_4_raw")
     assert spec.translation_placeholders == {"action": "Program"}
     assert spec.card.role is not CardRole.SAVE and spec.hold is None
-    # Sent once and confirmed, as before (test_gvrm_head_or_foot_buttons_send_their_head_command).
     assert spec.requires_confirmation and not spec.entity_registry_enabled_default
+    # GVRM sends the same code (35) from its massage power key, which repeats while held.
+    c, _co = controller("GVRM", "RAW")
+    spec = next(s for s in c.controller_button_specs if s.key == "richmat_classic_5")
+    assert spec.name == "Massage 1 on/off" and spec.hold is not None
+    assert not spec.requires_confirmation and spec.entity_registry_enabled_default

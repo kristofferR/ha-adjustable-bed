@@ -614,11 +614,52 @@ async def test_a_nordic_bed_lists_what_its_buttons_send(instant):
     assert "richmat_classic_17" in names(restored)
     restored.restore_persisted_app_state({"wire": "RAW"})
     assert "richmat_classic_17_raw" in names(restored)
-    # A motor key that saves a memory on a Nordic bed is no held control.
-    saving, _ = controller("coastersleep", "BERM", "RAW")
-    save = next(s for s in saving.controller_button_specs if s.key == "richmat_classic_10_raw")
-    assert save.name == "Save M1" and save.hold is None
-    assert save.key not in saving.held_control_options
+
+
+@pytest.mark.parametrize(
+    ("layout", "arrows"),
+    [("BERM", {7: "42", 10: "43", 9: "44", 12: "45"}), ("TZRM", {5: "42", 6: "43"})],
+)
+async def test_a_nordic_beds_extra_motor_arrows_are_no_memory_keys(instant, layout, arrows):
+    """The app draws arrows that repeat while held, but sends codes it names "M1" and "Save M1"."""
+    framed, _ = controller("coastersleep", layout)
+    ctrl, coord = controller("coastersleep", layout, "RAW")
+    names = {spec.key: spec.name for spec in framed.controller_button_specs}
+    listed = {spec.key: spec for spec in ctrl.controller_button_specs}
+    for node, code in arrows.items():
+        key = next(k for k in (f"richmat_classic_{node}_raw", f"richmat_classic_{node}") if k in listed)
+        assert listed[key].name == names[f"richmat_classic_{node}"]
+        assert listed[key].name.startswith("Motor ")
+        assert listed[key].hold is not None and key in ctrl.held_control_options
+        coord.client.write_gatt_char.reset_mock()
+        await ctrl.hold_control(key, 100)
+        assert packets(coord)[0] == code
+
+
+@pytest.mark.parametrize(
+    ("layout", "keys"),
+    [
+        ("A3RM", {15: ("46", "Underbed light on/off")}),
+        ("MMRM", {16: ("49", "Massage off")}),
+        ("R2RM", {
+            16: ("49", "Massage 1 intensity up"), 17: ("46", "Underbed light on/off"),
+            18: ("48", "Massage 2 intensity up"), 19: ("4a", "Massage 1 intensity down"),
+            21: ("4b", "Massage 2 intensity down"),
+        }),
+        ("TWRM", {8: ("32", "Flat")}),
+        ("TZRM", {8: ("32", "Flat")}),
+    ],
+)
+async def test_a_reused_nordic_code_is_named_after_the_key_the_app_draws(instant, layout, keys):
+    ctrl, coord = controller("coastersleep", layout, "RAW")
+    listed = {spec.key: spec for spec in ctrl.controller_button_specs}
+    for node, (code, name) in keys.items():
+        # The Nordic entity keeps its key although its name now matches the framed one.
+        spec = listed[f"richmat_classic_{node}_raw"]
+        assert (spec.name, spec.hold, spec.requires_confirmation) == (name, None, False)
+        coord.client.write_gatt_char.reset_mock()
+        await spec.press_fn(ctrl)
+        assert packets(coord) == [code, "6e"]
 
 
 def test_desk_height_is_the_cm_height_the_desk_screen_keeps():
@@ -655,19 +696,26 @@ async def test_long_only_press_does_not_swallow_the_next_preset(app, instant):
 
 
 @pytest.mark.parametrize("app", APP_NAMES)
-async def test_gvrm_legacy_only_buttons_carry_the_app_names(app, instant):
+async def test_gvrm_legacy_only_buttons_are_named_after_what_the_app_draws(app, instant):
     ctrl, coord = controller(app, "GVRM", "RAW")
-    names = {s.key: s.name for s in ctrl.controller_button_specs}
-    assert names["richmat_classic_2"] == "Motor 2 up"
-    assert names["richmat_classic_4"] == "Flat"
-    assert names["richmat_classic_6"] == "Save M1"
-    assert not any(name.startswith("Button ") for name in names.values())
-    save = next(s for s in ctrl.controller_button_specs if s.key == "richmat_classic_6")
-    assert save.requires_confirmation and save.enforce_confirmation
-    await ctrl.execute_action(2, hold_ms=1)
-    assert packets(coord)[0] == "37"
+    listed = {s.key: s for s in ctrl.controller_button_specs}
+    for node, code, name in (
+        (4, "31", "Motor 1 up"), (8, "32", "Motor 1 down"),
+        (5, "35", "Massage 1 on/off"),
+        (2, "37", "Massage 1 intensity up"), (9, "38", "Massage 1 intensity down"),
+        (3, "42", "TV"), (6, "43", "Lounge"), (7, "44", "Zero Gravity"), (10, "45", "Flat"),
+        (13, "46", "Underbed light on/off"), (16, "47", "Massage 1 off"),
+    ):
+        key = f"richmat_classic_{node}"
+        spec = listed.pop(key)
+        assert (spec.name, spec.requires_confirmation) == (name, False)
+        assert spec.hold is not None and spec.entity_registry_enabled_default
+        coord.client.write_gatt_char.reset_mock()
+        await ctrl.hold_control(key, 100)
+        assert packets(coord)[0] == code
+    assert set(listed) == {"richmat_classic_release"}
     framed, framed_coord = controller(app, "GVRM", "FRAMED")
-    # M1 (k_m1_back_old2) has no framed operand, so it is unavailable on a framed bed
+    # TV (42) has no framed operand, so it is unavailable on a framed bed
     # and a press that raced the wire is refused instead of sending nothing.
     assert not framed.controller_button_available("richmat_classic_3")
     with pytest.raises(ServiceValidationError):
