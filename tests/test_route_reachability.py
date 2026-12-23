@@ -1394,6 +1394,63 @@ def cheers_z_series_cases() -> Iterator[Case]:
         )
 
 
+def _hollywood_dreams_alarms(controller: Any) -> Iterator[Operation]:
+    from datetime import UTC, datetime
+
+    from custom_components.adjustable_bed.alarm import AlarmRequest
+
+    for hour, minute, strength in ((7, 30, 0), (7, 30, 1), (22, 5, 2)):
+        alarm = AlarmRequest(
+            enabled=strength > 0, hour=hour, minute=minute, massage_intensity=strength or 1,
+            time_provided=True, reference_time=datetime(2026, 1, 1, tzinfo=UTC),
+        )
+        yield f"action:set_alarm={strength}", lambda a=alarm: controller.configure_alarm(a)
+
+
+def hollywood_dreams_cases() -> Iterator[Case]:
+    """Every button of the app's 44 names, and every setting of its three extra pages."""
+    from tests import hollywood_dreams_vectors as v
+
+    def case(model: str, name: str, rows: dict[str, bytes], **kwargs: Any) -> Case:
+        return Case(
+            "hollywood_dreams", model,
+            scenario("hollywood_dreams", entry_data={"ble_device_name": name}), rows, **kwargs,
+        )
+
+    def buttons(panel: v.Panel, *, wrapped: bool = False) -> dict[str, bytes]:
+        axes = "".join(axis.split("=")[1] for axis in panel.axes.split())
+        return {
+            f"${key}": v.letter(key, wrapped=wrapped)
+            for key in "b" + axes + panel.fallback + panel.held + panel.tap
+        }
+
+    for panel in v.PANELS:
+        yield case(
+            panel.selector + panel.flag, v.name(panel.selector, light="B", flag=panel.flag),
+            buttons(panel),
+        )
+    colors = {f"color {i}": frame for i, frame in enumerate((*v.RED, *v.WHITE))}
+    yield case(
+        "settings", v.name(page="E", flag="X"),
+        {
+            **colors,
+            "wake": b"$z",
+            "timer 10": v.LIGHT_10_MINUTES, "timer 90": v.LIGHT_90_MINUTES, "timer off": v.LIGHT_OFF,
+            "sync on": v.SYNC_ON, "sync off": v.SYNC_OFF,
+            "wireless": v.SYNC_WIRELESS, "wired": v.SYNC_WIRED,
+            "alarm off": v.ALARM_OFF_0730, "alarm 1": v.ALARM_1_0730, "alarm 2": v.ALARM_2_2205,
+        },
+        family_actions=_hollywood_dreams_alarms,
+    )
+    yield case(
+        "music", v.name(page="M"),
+        {
+            **buttons(v.PANELS[0], wrapped=True), **colors,
+            **{f"{c} {n}": f"$#{c}{n:02d}\rR\r".encode() for c in "MTBV" for n in (0, 11, 22)},
+        },
+    )
+
+
 def pmt_cases() -> Iterator[Case]:
     """Each PMT button-count layout sends only its own motors plus light."""
     from custom_components.adjustable_bed.codec.octo_star2 import Key, key_frame
@@ -2187,6 +2244,7 @@ FAMILIES: tuple[Callable[[], Iterator[Case]], ...] = (
     bevmarks_cases,
     gmmotors_302_cases,
     cheers_z_series_cases,
+    hollywood_dreams_cases,
     pmt_cases,
     cnzxa_cases,
     relax_remote_cases,

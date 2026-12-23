@@ -98,6 +98,7 @@ from .const import (
     BED_TYPE_HEKA,
     BED_TYPE_HILDING_ANDERS,
     BED_TYPE_HJBED,
+    BED_TYPE_HOLLYWOOD_DREAMS,
     BED_TYPE_HOMELINK,
     BED_TYPE_ICTRL_B1,
     BED_TYPE_ICTRL_K1,
@@ -584,6 +585,7 @@ _BY_BED_TYPE: Final[dict[str, SideProfile]] = {
     BED_TYPE_ADJUSTABLE_LIFT_BED: SideProfile("Adjustable Lift Bed"),
     BED_TYPE_MOODBASE: SideProfile("MoodBase"),
     BED_TYPE_VIVASLEEP: SideProfile("VivaSleep"),
+    BED_TYPE_HOLLYWOOD_DREAMS: SideProfile("Dreams by Hollywood"),
     BED_TYPE_MOTOMOTION: SideProfile("MotoMotion"),
     BED_TYPE_SMART_BASE: SideProfile("Smart Base", frozenset({CONF_MOTOR_COUNT, CONF_HAS_MASSAGE})),
     BED_TYPE_BEDTECH_BED_CONTROL: SideProfile(
