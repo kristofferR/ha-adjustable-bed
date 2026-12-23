@@ -826,6 +826,23 @@ harness covers all 203 accepted final frames and 56 constructor literals.
 Names, timing and capability gates stay in profile/catalog data. The historical
 standalone SUTA inventory does not describe this expanded route.
 
+### SUTA (Intretech) (`com.intretech.app.suta` 1.0.3)
+
+SUTA 1.0.3 (3) uses two MAC-selected protocols on `0000ff00` / `0000fff1` /
+`0000fff2`: an `0xAF`/`0xBF` framed binary protocol with rolling `packageIndex`,
+ones'-complement checksum, six-digit PIN authentication, 20-byte position/light/massage
+reports, three-slot alarms, diagnostics, rename and PIN modification on `A4:0D:BC`
+MAC addresses, and a raw 5-byte `01 <bed> <key3>` legacy protocol on other MAC
+addresses. Neither `codec/suta.py` (ASCII `AT+` + CRLF) nor `codec/zinus_p2.py`
+(hardcoded bed byte `0x00`, different timer header `04`, missing 500i intensity
+codes and different legacy timer notification framing) reproduces its frozen
+literals byte for byte. `codec/suta_intretech.py` owns both encoders and all
+notification parsers, `profiles/suta_intretech.py` owns the five model layouts,
+scan rules, MAC selection and timing, and `beds/suta_intretech/` owns the
+handshake, latched hold pacing and family services. All frozen vectors are
+checked by `tests/test_suta_intretech_vectors.py`. See the
+[SUTA (Intretech) guide](../beds/suta-intretech.md).
+
 Okimiki 1.0.1 (10101) freezes the original 42
 and focused 29 literal rows in `tests/fixtures/okimiki/`. All 71 passed the
 production Richmat codec before selecting it. `profiles/okimiki.py` retains

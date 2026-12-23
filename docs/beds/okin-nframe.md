@@ -5759,9 +5759,9 @@ button still need to be confirmed on a bed. The bed sends alarm reports.
 | Query alarm 1 | `00 C0` |
 | Query alarm 2 | `00 D0` |
 | Query alarm 3 | `00 E0` |
-| Alarm 1, Monday 07:30, Memory 1 | `05 02 07 05 82 05 07 1E 00 01 00 00` |
-| Turn off alarm 2 at 08:15 | `05 02 07 06 00 09 08 0F 00 00 00 00` |
-| Clock (2026-11-24 13:45:06 local) | `05 02 07 04 1A 0B 18 02 0D 2D 06 00` |
+| Alarm 1, Monday 07:30, Memory 1 | `07 05 82 05 07 1E 00 01 00` |
+| Turn off alarm 2 at 08:15 | `07 06 00 09 08 0F 00 00 00` |
+| Clock (2026-11-24 13:45:06 local) | `07 04 1A 0B 18 02 0D 2D 06` |
 
 | Behavior | Value |
 |---|---|
@@ -5792,7 +5792,7 @@ connection and keeps the last reported settings across reconnects.
 
 | Action | Simmons Blue fields |
 |--------|---------------------|
-| [Set alarm](../SERVICES.md#set_alarm) | `slot` 1–3, `enabled`, local `time`, optional `weekdays` and `wake_action`. Omit weekdays for a one-time alarm. Turning off keeps the time reported by the bed. |
+| [Set alarm](../SERVICES.md#set_alarm) | `slot` 1–3, `enabled`, local `time`, optional `weekdays` and `wake_action`. Omit weekdays for a one-time alarm. Turning off keeps the time, days and wake action the bed reported. |
 | [Set bed clock](../SERVICES.md#sync_clock) | Use the target and optional `side`. The integration also sets the local clock when it connects. |
 | [Hold control](../SERVICES.md#hold_control) | Use a `control` supported by the layout and a `duration`. |
 | [Go to preset and Save preset](../SERVICES.md#movement-and-memory) | Set `preset` to 1 or 2. |
@@ -7439,9 +7439,9 @@ long-press save gesture. Physical memory retention still needs testing.
 
 | Alarm and clock operation | Example frame |
 |---|---|
-| Sync local clock (2026-11-24 14:37:42) | `05 02 07 04 1A 0B 18 02 0E 25 2A 00` |
-| Set slot 1, weekdays at 07:30, memory 1 | `05 02 07 05 BE 05 07 1E 00 01 00 00` |
-| Turn off the same slot, retaining its schedule | `05 02 07 05 BE 05 07 1E 00 00 00 00` |
+| Sync local clock (2026-11-24 14:37:42) | `07 04 1A 0B 18 02 0E 25 2A` |
+| Set slot 1, weekdays at 07:30, memory 1 | `07 05 BE 05 07 1E 00 01 00` |
+| Turn off the same slot, retaining its schedule | `07 05 BE 05 07 1E 00 00 00` |
 | Query slot 1 | `00 C0` |
 | Query slot 2 | `00 D0` |
 | Query slot 3 | `00 E0` |
@@ -7461,9 +7461,9 @@ The controller refreshes the held key at the interval above and sends STOP
 when the press ends or is cancelled. The dashboard can renew holds for motor
 directions, Flat and Toggle light. A normal recall sends one press and release.
 The controls shared with a save gesture have a bounded recall duration.
-Clock and alarm settings wrap an Okin setting record in the fixed
-`05 02` prefix and a zero trailer. Query frames are standalone. These
-frames carry no checksum.
+Clock and alarm settings go out as bare Okin setting records, without the `05 02`
+head and the zero trailer of a key. Query frames are standalone. These frames
+carry no checksum.
 
 #### Notifications
 
