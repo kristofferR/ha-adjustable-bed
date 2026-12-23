@@ -51,7 +51,7 @@ from ..entity_specs import (
     MotorControlSpec,
 )
 from ..richmat_classic.protocol import ALARM_QUERY, AROMA_QUERY, INITIALIZE, LAMP_QUERY, aroma
-from .labels import resource_label
+from .labels import drawn_label, resource_label
 
 if TYPE_CHECKING:
     from ...coordinator import AdjustableBedCoordinator
@@ -1011,13 +1011,15 @@ class AeroflexBedController(BedController):
             "massage_feet_up": "Increase foot massage",
             "massage_feet_down": "Decrease foot massage",
         }
-        for key in self.layout.massage_for(raw=self._raw):
+        for key, code in self.layout.massage_for(raw=self._raw).items():
+            # A3RM's light key was released as "massage_head_up".
+            drawn = drawn_label(self._layout_name, code.framed) if self._raw else None
             specs.append(
                 catalog_button(
                     "aeroflex_" + key,
-                    massage_labels.get(key, resource_label(key)),
+                    drawn or massage_labels.get(key, resource_label(key)),
                     partial(_press, action=key),
-                    kind=Kind.MASSAGE,
+                    kind=None if drawn else Kind.MASSAGE,
                 )
             )
         for key in self.layout.movement:

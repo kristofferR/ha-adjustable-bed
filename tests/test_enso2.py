@@ -382,6 +382,25 @@ async def test_raw_legacy_action_uses_its_own_label_and_payload():
     assert frames(client) == ["39", "6e"]
 
 
+async def test_a_reused_raw_code_is_named_as_drawn_under_its_released_key():
+    """The app names BERM's motor arrows after the memory keys other remotes send."""
+    controller, _, client, _ = await bed("BERM", 2)
+    listed = {spec.key: spec for spec in controller.controller_button_specs}
+    for key, name, code in (
+        ("memory_1", "Motor 3 up", "42"), ("save_memory_1", "Motor 3 down", "43"),
+        ("memory_2", "Motor 4 up", "44"), ("save_memory_2", "Motor 4 down", "45"),
+    ):
+        spec = listed[f"enso2_{key}"]
+        assert (spec.name, spec.requires_confirmation) == (name, False)
+        client.write_gatt_char.reset_mock()
+        with virtual_clock():
+            await controller.hold_control(spec.hold.control, 100)
+        assert frames(client)[0] == code
+    assert controller.memory_slot_count == 0 and not controller.supports_memory_programming
+    # They stay the buttons they were released as, not covers.
+    assert {spec.key for spec in controller.motor_control_specs} == {"motor_1", "motor_2"}
+
+
 async def test_opted_in_read_only_response_role_keeps_raw_keys():
     _, coordinator, client, _ = await bed(route=2)
     third = service(app.TRANSPORTS[2])

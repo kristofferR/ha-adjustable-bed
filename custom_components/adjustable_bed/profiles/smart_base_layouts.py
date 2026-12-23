@@ -1,5 +1,6 @@
 """Frozen app layout catalogs, preloaded on the import executor."""
 
+from dataclasses import replace
 from pathlib import Path
 from typing import Final
 
@@ -25,11 +26,29 @@ def _layout(node: Node) -> Layout:
     )
 
 
+# The catalogs name an action after the code's resource. These two reuse codes of an
+# earlier remote, so their keys do what the app draws on them (``REUSED_CODES``).
+_DRAWN_ACTIONS: Final[dict[str, dict[str, str]]] = {
+    "BERM": {"memory_2": "motor_4_up"},
+    "GVRM": {
+        "flat": "motor_1_up", "lounge": "motor_1_down",
+        "memory_1": "tv", "save_memory_1": "lounge",
+        "memory_2": "zero_g", "save_memory_2": "flat",
+    },
+}
+
+
 def _read_layouts(name: str) -> dict[str, Layout]:
-    return {
+    layouts = {
         key: _layout(layout)
         for key, layout in load(Path(__file__).with_name("data"), name).entries().items()
     }
+    for key, drawn in _DRAWN_ACTIONS.items():
+        layout = layouts[key]
+        layouts[key] = replace(layout, bindings={
+            drawn.get(action, action): binding for action, binding in layout.bindings.items()
+        })
+    return layouts
 
 
 LAYOUTS: Final = _read_layouts("smart_base_bedtech")

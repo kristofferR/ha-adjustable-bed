@@ -69,18 +69,21 @@ def short_operand(button: Control, wire: Wire) -> str | None:
 
 
 def nordic_label(button: Control) -> str | None:
-    """Name what a short press sends over Nordic UART, when it is not the framed name.
+    """Name a control that is an entity of its own over Nordic UART; None for the others.
 
-    The Nordic connection sends the layout's legacy operand. A few layouts give
-    that operand another function than the framed one: a control is named by
-    what the connection in use sends.
+    The Nordic connection sends the layout's legacy operand, which a few apps
+    name differently from the framed one: a control is named by what the
+    connection in use sends.
     """
     keys = button.resource_keys
     new, old = keys.get("press_short"), keys.get("press_short_old")
     if button.short is None or button.short_old is None or not new or not old:
         return None
     label = resource_label(old.removeprefix("@string/"))
-    return label if label != resource_label(new.removeprefix("@string/")) else None
+    # A corrected name can match the framed one: the key keeps its released Nordic entity.
+    if button.app_resource_keys is None and label == resource_label(new.removeprefix("@string/")):
+        return None
+    return label
 
 
 def selected_operand(
