@@ -35,7 +35,7 @@ from ...command_scheduler import (
     note_frame_written,
 )
 from ...controller_state import StateKey
-from ...profiles.keeson import AppAction, AppProfile
+from ...profiles.keeson import RECALL_LIMIT_MS, AppAction, AppProfile
 from ..base import BedController, ProfileExecution
 from ..catalog_buttons import Kind, catalog_button, classify, unique_buttons
 from ..entity_specs import (
@@ -303,6 +303,11 @@ class AppController(ProfileExecution[AppProfile], BedController):
         """The name and kind of a key as this layout's remote shows it."""
         remote = _REMOTE_CONTROLS.get((self.profile.key, self.profile.layout), {})
         return remote.get(action.key) or _APP_CONTROLS.get(action.key, (action.name, None))
+
+    def _is_position(self, action: AppAction) -> bool:
+        name, kind = self._shown(action)
+        control = classify(name, kind=kind)
+        return control is not None and control.kind is Kind.PRESET
 
     @property
     def controller_button_specs(self) -> tuple[ControllerButtonSpec, ...]:
@@ -578,6 +583,8 @@ class AppController(ProfileExecution[AppProfile], BedController):
     async def hold_control(self, control: str, duration_ms: int) -> None:
         self.validate_hold_control(control, duration_ms)
         action = self._action(control)
+        if self._is_position(action):
+            duration_ms = min(duration_ms, RECALL_LIMIT_MS)
         self._ready()
         elapsed = 0
         started = asyncio.get_running_loop().time()
@@ -639,9 +646,7 @@ class AppController(ProfileExecution[AppProfile], BedController):
             await self.write_command(self._frame(action.mask))
             if self._mx:
                 await self._queries((500, 800))
-            name, kind = self._shown(action)
-            control = classify(name, kind=kind)
-            if control is not None and control.kind is Kind.PRESET:
+            if self._is_position(action):
                 # One frame starts a move the bed finishes alone. Staying on the
                 # link keeps its position notifications coming until it stops.
                 await self.follow_autonomous_move()

@@ -14,10 +14,10 @@ from typing import TYPE_CHECKING, Final, TypedDict, cast
 from ...card import CARD_MASSAGE, CARD_MASSAGE_TIMER, CardRole, motor_card
 from ...codec import keeson as codec
 from ...controller_state import StateKey, StateUpdate
-from ...profiles.keeson import ergomotion_4_profile
+from ...profiles.keeson import RECALL_LIMIT_MS, ergomotion_4_profile
 from ...state_keys import UNDER_BED_LIGHTS_ON, UNDER_BED_LIGHTS_RGB
 from ..base import BedController
-from ..catalog_buttons import Kind, catalog_button, unique_buttons
+from ..catalog_buttons import Kind, catalog_button, classify, unique_buttons
 from ..entity_specs import (
     ControllerButtonSpec,
     ControllerHoldSpec,
@@ -370,6 +370,13 @@ class Ergomotion4Controller(AppController):
     def held_control_options(self) -> tuple[str, ...]:
         return tuple(a.key for a in self._actions() if a.held)
 
+    @staticmethod
+    def _shown_action(a: Action) -> tuple[str, Kind | None]:
+        # The Light binary sensor shows the state this button toggles.
+        return _CONTROLS.get(
+            a.key, _CONTROLS.get(a.name, ("Toggle light" if a.name == "Light" else a.name, None))
+        )
+
     @property
     def controller_button_specs(self) -> tuple[ControllerButtonSpec, ...]:
         def press(key: str):
@@ -379,10 +386,7 @@ class Ergomotion4Controller(AppController):
             return run
 
         def button(a: Action) -> ControllerButtonSpec | None:
-            # The Light binary sensor shows the state this button toggles.
-            name, kind = _CONTROLS.get(
-                a.key, _CONTROLS.get(a.name, ("Toggle light" if a.name == "Light" else a.name, None))
-            )
+            name, kind = self._shown_action(a)
             spec = catalog_button(
                 a.key,
                 name,
@@ -600,6 +604,10 @@ class Ergomotion4Controller(AppController):
     async def hold_control(self, control: str, duration_ms: int) -> None:
         self.validate_hold_control(control, duration_ms)
         action = self._selected_action(control)
+        name, kind = self._shown_action(action)
+        shown = classify(name, kind=kind)
+        if shown is not None and shown.kind is Kind.PRESET:
+            duration_ms = min(duration_ms, RECALL_LIMIT_MS)
         self._ready()
         session = self._session_cancel
         try:
