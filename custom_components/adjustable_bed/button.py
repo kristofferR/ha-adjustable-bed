@@ -149,7 +149,7 @@ def _shown_description(
         translation_key=look.translation_key,
         action=(look.placeholders or {}).get("action"),
         icon=look.icon or description.icon,
-        card=look.card or _button_card(description),
+        card=look.card,
         requires_massage=False,
     )
 

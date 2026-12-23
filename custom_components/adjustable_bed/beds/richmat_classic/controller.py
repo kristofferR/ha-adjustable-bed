@@ -805,7 +805,7 @@ class RichmatClassicController(BedController):
                     result.append(catalog_button(key + "_long", "Save " + label, long, kind=Kind.SAVE, key_code=long_code))
                 elif button.long != button.short:
                     # Another long operand's effect is unnamed: there to enable.
-                    result.append(catalog_button(key + "_long", self._long_press_label(button, label), long, enabled=False, key_code=code))
+                    result.append(catalog_button(key + "_long", self._long_press_label(button, label), long, enabled=False, key_code=long_code))
         result.append(RELEASE_BUTTON)
         return unique_buttons(result)
 

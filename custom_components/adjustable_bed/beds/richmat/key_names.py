@@ -50,7 +50,7 @@ _PRINTED: Final = re.compile(r"(?:Fan|Massage) timer (\d+) (minutes|hours)")
 # The code that stores each position, by the code that recalls it.
 _SAVES: Final[Mapping[int, int]] = {
     0x2E: 0x2B, 0x2F: 0x2C, 0x30: 0x2D, 0x45: 0x66, 0x46: 0x69, 0x58: 0x64, 0x59: 0x65, 0x6B: 0x6A,
-    0xF6: 0xF7,
+    0x91: 0x92, 0xF6: 0xF7,
 }
 _RECALLS: Final[Mapping[int, int]] = {save: recall for recall, save in _SAVES.items()}
 _MOTORS: Final = frozenset({*range(0x24, 0x28), 0x29, 0x2A, *range(0x3F, 0x43), 0x96, 0x97})
@@ -58,23 +58,19 @@ _MOTORS: Final = frozenset({*range(0x24, 0x28), 0x29, 0x2A, *range(0x3F, 0x43), 
 _EXTRAS: Final = frozenset({
     "Aroma", "Hold mode", "Program", "Release mode", "Stop", "Stop or lock", "Synced bed operation",
 })
+# One motor. A sofa key that moves two parts in opposite directions stays a tile of its own.
 _MOTOR: Final = re.compile(r"(?P<part>(?!.* and ).+) (?P<way>up|down)(?P<second> 2)?")
-# What a label adds to the key's name: a gesture, or the number of a second button for one code.
-_GESTURE: Final = re.compile(r" \((?:hold|long press|short press)\)$")
-_NUMBER: Final = re.compile(r" \d$")
+_GESTURE: Final = re.compile(r" \((?:hold|short press)\)$")
 _SIDE: Final = re.compile(r"\b(?:left|right)\b", re.IGNORECASE)
 
 
 class Look(NamedTuple):
-    """What a button shows: its name, shared shape and place, and an icon of its own if any.
-
-    Without a place it stays where it is.
-    """
+    """What a button shows: its name, shared shape and place, and an icon of its own if any."""
 
     name: str
     translation_key: str
     placeholders: Mapping[str, str] | None
-    card: CardPlacement | None
+    card: CardPlacement
     icon: str | None = None
 
 
@@ -100,11 +96,14 @@ def _look(code: int, name: str) -> Look | None:
     control = classify(name, kind=kind)
     if control is None:
         return None
-    card: CardPlacement | None = control.card
-    if kind is Kind.MOTOR and control.translation_key == EXTRA_KEY:
+    card = control.card
+    if (
+        kind is Kind.MOTOR
+        and control.translation_key == EXTRA_KEY
+        and (motor := _MOTOR.fullmatch(name)) is not None
+    ):
         # A part without a shared name, such as one of two heads, gets a row of its own.
-        motor = _MOTOR.fullmatch(name)
-        card = motor and motor_card(
+        card = motor_card(
             motor["part"].lower().replace(" ", "_") + ("_2" if motor["second"] else ""),
             CardRole(motor["way"]),
         )
@@ -124,6 +123,7 @@ class KeyNames:
         if name is None and (recall := self.names.get(_RECALLS.get(code, -1))) is not None:
             # The save of a renamed position.
             name = f"Save {recall if recall[:2].isupper() else recall[0].lower() + recall[1:]}"
+        # FIRM and FRRM save on a tap and go to the position on a long press.
         if name is None and (save := self.names.get(_SAVES.get(code, -1))) is not None:
             name = save.removeprefix("Save ").capitalize()
         if name is None:
@@ -153,15 +153,10 @@ class KeyNames:
             or "timer" in look.name and "off" in spec.name.lower()
         ):
             return spec
-        gesture = _GESTURE.search(spec.name)
-        if gesture and "long" in gesture[0] and look.name.startswith("Save "):
-            # A key that saves on a tap goes to the position on a long press.
-            look = _look(code, look.name.removeprefix("Save ").capitalize()) or look
-        added = gesture or "timer" in look.name and label != spec.name and _NUMBER.search(label)
-        if added:
+        if gesture := _GESTURE.search(spec.name):
             shape = look.translation_key if "action" in (look.placeholders or {}) else EXTRA_KEY
             look = look._replace(
-                translation_key=shape, placeholders={"action": look.name + added[0]}
+                translation_key=shape, placeholders={"action": look.name + gesture[0]}
             )
         changes: dict[str, Any] = {} if look.icon is None else {"icon": look.icon}
         return replace(
@@ -169,7 +164,7 @@ class KeyNames:
             name=look.name,
             translation_key=look.translation_key,
             translation_placeholders=look.placeholders,
-            card=look.card or spec.card,
+            card=look.card,
             **changes,
         )
 

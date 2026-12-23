@@ -563,16 +563,15 @@ def render_richmat_fans() -> str:
 
 
 def render_richmat_corrected() -> str:
-    route = richmat_profiles.RICHMAT["wilinke"]
     keys: dict[tuple[str, int], list[str]] = {}
     for remote in sorted({key[:4] for key in CORRECTED.split()}):
         for code, name in corrected_names(remote).items():
             keys.setdefault((name, code), []).append(remote)
     return _block(
         _table(
-            ("Key", "Nordic", "Framed", "Remotes"),
+            ("Key", "Code", "Remotes"),
             (
-                (name, f"`{code:02X}`", _hex(route.frame(code)), ", ".join(remotes))
+                (name, f"`{code:02X}`", ", ".join(remotes))
                 for (name, code), remotes in sorted(keys.items())
             ),
         )

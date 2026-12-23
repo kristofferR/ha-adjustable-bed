@@ -66,17 +66,44 @@ def test_a_corrected_key_reads_as_its_picture(name: str) -> None:
             spec, where = entity._spec, (name, remote, f"{entity._spec.key_code:02X}")
             shown = _name(domain, entity)
             if " off" in spec.name.lower():
-                continue  # BERM's timer off key sends the code of its 15 minutes.
-            wanted = {_words(label) for label in DRAWN[remote, f"{spec.key_code:02X}"]}
-            if "long press" in shown:
-                # FIRM and FRRM save on a tap and go to the position on a long press.
-                wanted = {label.removeprefix("save ") for label in wanted}
+                continue  # SVEN & SON's off key for BERM, named so already.
+            # BERM's off key sends the code of its 15 minutes, and goes by its older code.
+            sent = 0x5F if spec.key_code == 0x47 and remote == "BERM" else spec.key_code
+            wanted = {_words(label) for label in DRAWN[remote, f"{sent:02X}"]}
             assert any(label in _words(shown) for label in wanted), (*where, shown, wanted)
             frame = first.get(f"button:{spec.key}:press")
-            if frame is not None and len(frame) > 1 and "long" not in spec.key:
-                assert _code(frame) == spec.key_code, where
+            if frame is not None and len(frame) > 1:
+                assert _code(frame) == sent, where
             checked += 1
     assert checked
+
+
+@pytest.mark.parametrize(
+    ("app", "remote", "names"),
+    [
+        # The save of a renamed position, and a key that saves on a tap.
+        ("enso2", "O6RM", {0x58: "Position 1", 0x64: "Save position 1"}),
+        ("enso2", "FIRM", {0xF7: "Save recline", 0xF6: "Recline"}),
+        ("homezone", "FIRM", {0xF7: "Save recline", 0xF6: "Recline"}),
+        ("lp2", "AERM", {0x91: "Lumbar memory", 0x92: "Save lumbar memory"}),
+        ("homezone", "ALRM", {0x91: "Lumbar memory", 0x92: "Save lumbar memory"}),
+        # Two keys with one code.
+        ("avocadoecobase", "BERM", {0x47: "Massage off", 0x5F: "Massage timer 15 minutes"}),
+        ("enso2", "BERM", {0x47: "Massage off", 0x5F: "Massage timer 15 minutes"}),
+        # Two parts in opposite directions are no motor row.
+        ("milemont", "LNRM", {
+            0x26: "Backrest down and footrest up", 0x27: "Backrest up and footrest down",
+        }),
+    ],
+)
+def test_keys_that_belong_together_agree(app: str, remote: str, names: dict[int, str]) -> None:
+    drive = asyncio.run(entity_sends(APPS[app].setup(remote, 0), only=lambda domain, entity: (
+        domain == "button" and getattr(getattr(entity, "_spec", None), "key_code", None) in names
+    )))
+    shown = {entity._spec.key_code: _name(domain, entity) for domain, entity in drive.entities}
+    assert shown == names
+    if remote == "LNRM":
+        assert {_section(entity) for _domain, entity in drive.entities} == {"utility"}
 
 
 @pytest.mark.parametrize(
