@@ -156,6 +156,11 @@ class Request:
     value: int | None = None
 
 
+def _is_text(packet: bytes) -> bool:
+    """Whether an RBHC packet is (part of) a text reply. Angles always hold zero bytes."""
+    return packet.isascii() and packet.decode().replace("\r\n", "").isprintable()
+
+
 class SutaController(BedController):
     def __init__(self, coordinator: AdjustableBedCoordinator, *, name: str | None = None) -> None:
         super().__init__(coordinator)
@@ -561,7 +566,7 @@ class SutaController(BedController):
                 state = moon(packet)
             elif self.family == "TEMP":
                 state = temp(packet)
-            elif self.name.startswith("SUTA-RBHC") and not packet.startswith((b"+OK:", b"+ERR:")):
+            elif self.name.startswith("SUTA-RBHC") and not _is_text(packet):
                 state = {}
                 if len(packet) >= 9:
                     import struct
@@ -624,13 +629,17 @@ class SutaController(BedController):
         """Ask for the full state, as the app does when it shows a side."""
         asked = False
 
-        async def send(controller: BedController) -> None:
+        def written() -> None:
             nonlocal asked
             asked = True
+
+        async def send(controller: BedController) -> None:
             # Only on the link that acknowledged; a later link reads state on connect.
             if controller is self and self._link is link:
                 query = BINARY["temperature_controller_state"].prefixes[0]
-                await self._send(link, codec.from_prefix(query), self._coordinator.cancel_command)
+                await self._send(
+                    link, codec.from_prefix(query), self._coordinator.cancel_command, on_written=written
+                )
 
         while self._link is link:
             try:
