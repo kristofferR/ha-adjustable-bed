@@ -564,7 +564,8 @@ back position until both heads report the same value; the two raw head readings
 remain separate for Composer routines.
 
 A failed or canceled press still releases the side that started the hold,
-even if the local side selector changes before cleanup.
+even if the local side selector changes before cleanup. If the release
+itself fails, the hold ends with an error and the next command still runs.
 
 ### Paired local Pairlink setup
 
