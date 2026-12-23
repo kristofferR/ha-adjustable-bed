@@ -295,7 +295,7 @@ async def test_startup_and_movement_use_exact_roles_and_release(hass, monkeypatc
         assert motor.hold.release_button_key == "release_held_control"
     writer, notifier = client.services[0].characteristics
     assert client.start_notify.await_args.args[0] is notifier
-    assert _writes(client) == [bytes.fromhex("07 04 02 01 07 08 09 1a 0c"), b"\0\xb0", b"\0\xb0"]
+    assert _writes(client) == [bytes.fromhex("07 04 1a 0c 01 02 07 08 09"), b"\0\xb0", b"\0\xb0"]
     client.write_gatt_char.reset_mock()
     times = []
     with virtual_clock():

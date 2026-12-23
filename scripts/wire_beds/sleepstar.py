@@ -83,11 +83,13 @@ _NO_RELEASE = {
     0x403B,
     0x403C,
 }
+# The StarCode clock holds the low byte of the year minus 4000.
+_STAR_YEAR = 4000 - 2048
 
 
-def _clock(fields: bytes) -> None:
-    year, month, day, hour, minute, second, weekday = fields
-    if datetime(2000 + year, month, day, hour, minute, second).isoweekday() != weekday:
+def _clock(fields: bytes, base: int = 2000) -> None:
+    year, month, day, weekday, hour, minute, second = fields
+    if datetime(base + year, month, day, hour, minute, second).isoweekday() != weekday:
         raise ValueError("Invalid SLEEPSTAR local weekday")
 
 
@@ -147,8 +149,12 @@ class SleepStar:
         if self.start == 1 and len(data) == 14 and data.startswith(bytes.fromhex("aa0000030108")):
             self.local = data[6:13]
             _clock(self.local)
-        elif self.start == 2 and data == bytes.fromhex("aa000009020b5a1407") + self.local + b"\xa5":
-            pass
+        elif (
+            self.start == 2
+            and data[:9] == bytes.fromhex("aa000009020b5a1407")
+            and data[10:] == self.local[1:] + b"\xa5"
+        ):
+            _clock(data[9:16], _STAR_YEAR)
         elif data != _START[self.start]:
             raise ValueError("Wrong CB37 startup frame")
         elif data == _MOTORS:
@@ -176,7 +182,7 @@ class SleepStar:
             raise ValueError("Invalid CB37 tunnel")
         inner = data[7:-1]
         if len(inner) == 9 and inner.startswith(b"\x14\x07"):
-            _clock(inner[2:])
+            _clock(inner[2:], _STAR_YEAR)
         elif len(inner) == 13 and inner[:2] in (b"\x15\x0b", b"\x16\x0b"):
             self._set_alarm(inner[0] - 0x15, inner[2:])
         elif len(inner) == 5 and inner.startswith(b"\xf0\x03"):

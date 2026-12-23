@@ -69,13 +69,13 @@ def fixture() -> dict:
 def _clock(instant: dict, at_ms: int, *, okin: bool) -> str:
     start = datetime.fromisoformat(instant["utc"]).replace(tzinfo=UTC)
     local = (start + timedelta(milliseconds=at_ms)).astimezone(ZoneInfo(instant["zone"]))
-    fields = bytes(
-        (local.year - 1900, local.month - 1, local.day, local.hour, local.minute, local.second)
-    )
+    time = bytes((local.hour, local.minute, local.second))
     if okin:
-        body = bytes.fromhex("e78001") + fields
+        date = bytes((local.year - 1900, local.month - 1, local.day))
+        body = bytes.fromhex("e78001") + date + time
         return (body + bytes((255 - sum(body) % 256,))).hex()
-    return (bytes.fromhex("0704") + fields + bytes((local.isoweekday(),))).hex()
+    date = bytes((local.year - 2000, local.month, local.day, local.isoweekday()))
+    return (bytes.fromhex("0704") + date + time).hex()
 
 
 @pytest.mark.parametrize(("sid", "okin", "inclined", "tx", "rx"), _ROUTES)

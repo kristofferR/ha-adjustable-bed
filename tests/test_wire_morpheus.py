@@ -65,11 +65,11 @@ def test_selector_clock_holds_and_reports(sid: str, instant: int) -> None:
 
     # Weekday, day, time, year, month. The July instant is already Thursday locally.
     for name, first, second in (
-        ("connect", "070405020304051a01", "070404100213381a07"),
-        (_RECONNECT, "0704050203051b1a01", "070404100215121a07"),
+        ("connect", "07041a010205030405", "07041a071004021338"),
+        (_RECONNECT, "07041a01020503051b", "07041a071004021512"),
     ):
         assert writes[name] == [(0, (first, second)[instant]), (200, "00b0"), (500, "00b0")]
-    sync = ("070405020304151a01", "0704041002140c1a07")[instant]
+    sync = ("07041a010205030415", "07041a07100402140c")[instant]
     assert writes["sync_clock"] == [(0, sync), (500, sync)]
     assert writes["lights_toggle"] == [(0, "05020002000001"), (107, _STOP)]
     for name, frame in (
@@ -225,7 +225,7 @@ def test_receiver_refuses_wrong_selector_unconfirmed_route_and_missing_stop() ->
     receive("subscribe", _RX, b"", 0, notify)
     with pytest.raises(ValueError, match="startup clock"):
         write(_UP)
-    write("07040002173b3a1c01")  # Sunday clock vector
+    write("07041c010200173b3a")  # Sunday clock vector
     write("00c0")
     assert replies == [(_RX, bytes.fromhex(_SINGLE))]
     for other in ("05020000000100", "05020000000102"):

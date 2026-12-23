@@ -1016,8 +1016,8 @@ def _alternate_device_info(client, *, revision=b"155", manufacturer=b"Star"):
     )
 
 
-_ALT_CLOCK = "5a14074a0b071d061e33a5"
-_CB37_CLOCK = "aa00000301081a0b071d061e3300"
+_ALT_CLOCK = "5a14074a0b1d07061e33a5"
+_CB37_CLOCK = "aa00000301081a0b1d07061e3300"
 _CB37_CONFIG = "2a000005810901ffff00002225124b"
 _ALT_FRAMES = {
     "cb25": ("05020000000100", "05020000000200", "05020000000400", "05020000000800",
@@ -1035,7 +1035,7 @@ _ALT_FRAMES = {
 @pytest.mark.parametrize(
     ("receiver", "manufacturer", "format", "startup"),
     [
-        (calma.Receiver.CB25_STAR, b"non-Star", "cb25", ["074a0b071d061e33", "00c0"]),
+        (calma.Receiver.CB25_STAR, b"non-Star", "cb25", ["074a0b1d07061e33", "00c0"]),
         (calma.Receiver.CB25_STAR, b"Star", "star", ["5a0b00a5", _ALT_CLOCK, "5ac000a5"]),
         (calma.Receiver.CB254202, b"", "cb25", [_ALT_CLOCK, "00c0"]),
         (calma.Receiver.CB254257, b"star", "star", ["5a0b00a5", _ALT_CLOCK]),

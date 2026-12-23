@@ -126,7 +126,7 @@ class Harlequin:
                 raise ValueError("Invalid XiaoBao clock offset")
             fields = fields[:7]
         year, month, day, weekday, hour, minute, second = fields
-        stamp = datetime(2000 + year, month + int(not self.sleep), day, hour, minute, second)
+        stamp = datetime(2000 + year, month + int(not self.sleep and not self.split), day, hour, minute, second)
         if stamp.isoweekday() != weekday:
             raise ValueError("Wrong local weekday")
         self.calibrated = True

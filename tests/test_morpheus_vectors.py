@@ -57,8 +57,8 @@ def test_unexposed_builder_tails_round_trip_through_shared_codec(selector, expec
 @pytest.mark.parametrize(
     ("local_time", "expected"),
     [
-        (datetime(2026, 12, 1, 7, 8, 9), "07 04 02 01 07 08 09 1a 0c"),
-        (datetime(2028, 1, 2, 23, 59, 58), "07 04 00 02 17 3b 3a 1c 01"),
+        (datetime(2026, 12, 1, 7, 8, 9), "07 04 1a 0c 01 02 07 08 09"),
+        (datetime(2028, 1, 2, 23, 59, 58), "07 04 1c 01 02 00 17 3b 3a"),
     ],
 )
 def test_clock_uses_morpheus_field_order(local_time, expected):

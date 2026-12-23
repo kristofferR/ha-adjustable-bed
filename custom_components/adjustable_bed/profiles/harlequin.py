@@ -139,7 +139,8 @@ class HarlequinProfile:
             offset = now.utcoffset()
             zone = int(offset.total_seconds() / 3600) if offset is not None else 0
             return xiaobao.clock((year, now.month, *fields, zone & 0xFF))
-        return okin_nframe.clock((year, now.month - 1, *fields))
+        # The app counts months from zero on Okin 24, but not on its split driver.
+        return okin_nframe.clock((year, now.month if self.split else now.month - 1, *fields))
 
 
 PROFILES: Final = {

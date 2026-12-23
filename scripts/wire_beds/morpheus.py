@@ -68,7 +68,7 @@ class _Receiver:
         if self.held is not None and data not in (self.held, _STOP):
             raise ValueError("Morpheus changed keys before STOP")
         if len(data) == 9 and data[:2] == b"\x07\x04":
-            weekday, day, hour, minute, second, year, month = data[2:]
+            year, month, day, weekday, hour, minute, second = data[2:]
             local = datetime(2000 + year, month, day, hour, minute, second)
             if local.isoweekday() % 7 != weekday:
                 raise ValueError("Invalid Morpheus clock weekday")

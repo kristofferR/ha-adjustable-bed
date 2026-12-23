@@ -2374,7 +2374,7 @@ clock. The **Set bed clock** action (`adjustable_bed.sync_clock`) and the
 
 | | OKIN | SmartBed |
 |---|---|---|
-| Clock | `E7 80 01`, year−1900, month−1, day, hour, minute, second, checksum | `07 04`, year−1900, month−1, day, hour, minute, second, ISO weekday (Mon 1…Sun 7) |
+| Clock | `E7 80 01`, year−1900, month−1, day, hour, minute, second, checksum | `07 04`, year−2000, month, day, ISO weekday (Mon 1…Sun 7), hour, minute, second |
 | Query | `E1 80 03 9B` (both alarms) | `00 C0`, then `00 D0` 300 ms later |
 | Program | `ED 80 03` + slot 1 and slot 2 records (hour, minute, weekday, type) + `00 00 00 00` + checksum | `07 05` (slot 1) or `07 06` (slot 2), weekday, type, hour, minute, `00 01 01` |
 | Disable | Same frame; selected weekday and type 0, hours/minutes kept | `07 05` or `07 06` + seven zero bytes |
@@ -2584,8 +2584,9 @@ also update anti-snore and sensitivity settings.
 #### Services
 
 The standard `adjustable_bed.sync_clock` action writes Home Assistant's local
-date and time using the selected receiver's clock format. XiaoBao uses a
-whole-hour UTC offset, truncated toward zero. Clock sync and status refresh
+date and time using the selected receiver's clock format. Okin 24 counts the
+months from zero, Okin 24 Split and XiaoBao from one. XiaoBao adds a whole-hour
+UTC offset, truncated toward zero. Clock sync and status refresh
 wait for the current hold and its release.
 Use `adjustable_bed.set_alarm` on all Harlequin receivers.
 Wake actions are Zero gravity, Flat, Memory 1, Memory 2
@@ -6863,7 +6864,7 @@ but the app's selector does not establish physical Left and Right controls.
 The app uses a 40-bit N-frame with tail `01` for control and a zero word
 with tail `00` for release. It offers head and foot movement, six recalls,
 an under-bed light toggle and massage controls. The clock fields are
-weekday, day, hour, minute, second, year minus 2000 and month. The alarm
+year minus 2000, month, day, weekday, hour, minute and second. The alarm
 fields are weekday mask, wake code, hour, minute, zero, enabled and
 selector. Sunday is weekday and bit zero. Recurring alarms
 set bit 7 alongside the selected weekdays. The once sentinel `80` resolves
@@ -6901,7 +6902,7 @@ to today's bit if its time is still ahead, otherwise tomorrow's bit.
 | Release | `05 02 00 00 00 00 00` |
 | Query massage | `00 B0` |
 | Query alarm | `00 C0` |
-| Clock (2026-12-01 07:08:09) | `07 04 02 01 07 08 09 1A 0C` |
+| Clock (2026-12-01 07:08:09) | `07 04 1A 0C 01 02 07 08 09` |
 | Alarm (Monday to Friday, 07:30, Zero gravity) | `07 05 BE 01 07 1E 00 01 01` |
 
 | Gesture | App timing |
@@ -8349,7 +8350,7 @@ selector. The following table is generated from the shipped profile.
 | Alarm query | `00 C0` |
 | Explicit query | 4 copies; utility tails are listed above |
 | Startup / sync clock | clock ×4, massage query ×2, alarm query ×2 |
-| Clock | `07 04 month (year-2000) day weekday hour minute second`, Sunday=0 |
+| Clock | `07 04 (year-2000) month day weekday hour minute second`, Sunday=0 |
 | Alarm | `07 05 repeat type hour minute 00 enabled selector` |
 | Alarm actions | none=0, zero_g=1, lounge=2, tv=3, anti_snore=4, memory_1=5, light=7, massage=8, flat=9 |
 | Name admission | case-insensitive `smartbed4*`, app choice only |

@@ -224,7 +224,7 @@ async def test_bootstrap_and_notify_retry(monkeypatch):
     with virtual_clock():
         await c.start_notify()
         await c.async_on_connect(SimpleNamespace(is_current=lambda: True, async_start_notify=AsyncMock()))
-    clock = bytes.fromhex('07040b1a1b050c2238')
+    clock = bytes.fromhex('07041a0b1b050c2238')
     assert writes(client) == [clock] * 4 + [b'\x00\xb0'] * 2 + [b'\x00\xc0'] * 2
 
 

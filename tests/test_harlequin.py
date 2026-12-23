@@ -530,7 +530,7 @@ def test_split_sleep_preset_and_save_vectors():
 
 @pytest.mark.parametrize(("variant", "reply", "clock", "setup", "query"), [
     ("okin24", "a50c0000ff05062d000101", "07041a0b0102062d09", "0705ff05062d00010101", "00c0"),
-    ("okin24_split", "a50c0000ff05062d000101", "07041a0b0102062d09", "0705ff05062d00010200", "00c0"),
+    ("okin24_split", "a50c0000ff05062d000101", "07041a0c0102062d09", "0705ff05062d00010200", "00c0"),
     ("xiaobao", "2a000003810801ff0501062d01", "aa00000301081a0c0102062d0900",
      "aa000003020801ff0501062d0001", "2a000003810101"),
 ])

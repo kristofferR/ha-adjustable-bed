@@ -269,7 +269,7 @@ def _clock(trace: _Trace, name: str, delay: int = 0) -> str:
     values = bytes(
         (
             26,
-            t.month if trace.sleep else t.month - 1,
+            t.month if trace.sleep or trace.split else t.month - 1,
             t.day,
             t.isoweekday(),
             t.hour,
