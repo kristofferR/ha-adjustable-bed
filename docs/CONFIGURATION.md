@@ -840,6 +840,7 @@ app, separate the beds, Reconfigure that bed, then combine them again.
 | Neuma By Duroflex | Choose [Queen or King](beds/neuma.md#setup) for the local adjustment timer. Both chambers share one device. |
 | NipponBrasil | Choose the [NipponBrasil app](beds/ativita.md#nipponbrasil) and Bluetooth address. The bed reports the available controls. |
 | Nisco / MLILY Supreme | Select the app, then its model, or **Automatic (recommended)** from the Bluetooth name. MLILY Supreme also offers six short model names and a normal-mattress option. Add the separate HJ_Bed sleep receiver for sleep sensing. Which side the app sends to is set with the `richmat_mh_control` action. See [Nisco](beds/richmat.md#nisco) and [MLILY Supreme](beds/richmat.md#mlily-supreme). |
+| Nisco Base | The product, by the name and series the app shows. See [Nisco Base](beds/richmat.md#nisco-base). |
 | OkimattMotion | [Choose the app manually and select its layout](beds/keeson.md#okimattmotion). The extended layout adds combined movement and Book. |
 | Okimiki | See the [setup steps](beds/richmat.md#okimiki). |
 | OKIN SleepEase / DoubleSleep | [SleepEase setup](beds/okin-nframe.md#okin-sleepease): choose the model the app shows; the bed's advertisement decides the control box type. Each bed of a combined pair keeps its own settings. |
@@ -847,6 +848,8 @@ app, separate the beds, Reconfigure that bed, then combine them again.
 | ORE Ultramatic | See the [setup steps](beds/keeson.md#ore-ultramatic). |
 | OrmatekSmartBed | Choose one of 15 remotes or type its exact code. See the [setup steps](beds/okin-nframe.md#ormateksmartbed). |
 | OrmatekTechnoSmart | [Techno Smart setup](beds/keeson.md#ormatek-technosmart): choose New or Lite, and the Okin or SmartBed remote. Each bed of a combined pair keeps its own. Use **Reconfigure** to change the app or model. |
+| Perdormire (普托米亚) | The iCare product shown in the app. See [Perdormire](beds/richmat.md#perdormire). |
+| Position Beds | `IPRM` or `IQRM`, filled in from the Bluetooth name when it says it. See [Position Beds](beds/richmat.md#position-beds). |
 | Power Bob Base | Choose Elite, Elite SH, Ultra or Ultra SH, then Standard, Split head or Split installation. Each bed of a combined pair keeps its own product and layout. SH products can control one side, except over the Nordic connection. See [Power Bob Base](beds/richmat.md#power-bob-base). |
 | PowersBedding | Choose **PowersBedding app** for its fixed two-motor screen. The Bluetooth name and manufacturer query select the receiver route automatically; each receiver in a pair keeps its own name and massage levels. See [PowersBedding](beds/keeson.md#powersbedding). |
 | Probel Controle | Choose the [Probel Controle app](beds/ativita.md#probel-controle) and Bluetooth address. The bed reports the available controls. |
@@ -899,6 +902,7 @@ app, separate the beds, Reconfigure that bed, then combine them again.
 | Thomas Cole Sleep | Select the receiver you use in the app and confirm its layout. A recognized Bluetooth name can suggest the layout. Choose **Waist mattress only** for that accessory. Add an older HJ_Bed receiver by its separate Bluetooth address. [Thomas Cole Sleep](beds/richmat.md#thomas-cole-sleep) |
 | trueMotion app | [Complete case-sensitive Bluetooth name](beds/suta.md#truemotion). Each receiver keeps its own name in a pair, and the left receiver selects the split editor. |
 | TSC SensAI Mattress | Confirm the exact Bluetooth name. It selects the [mattress layout](beds/stareep.md#sensai-models). The bed reports its motor count and firmness format. |
+| Velocity Sleep | VIP 3.0 or VIP 3.0-SH, as in the app. See [Velocity Sleep](beds/richmat.md#velocity-sleep). |
 | Vibradorm | [Caresse / Werkmeister](beds/vibradorm.md#caresse-and-werkmeister), [VMAT](beds/vibradorm.md#vmat), [Froli Control](beds/vibradorm.md#froli-control), [V-MAT Basic](beds/vibradorm.md#v-mat-basic): app, exact remote or product, and offered light settings. [Lattoflex app](beds/vibradorm.md#lattoflex): confirm the exact Bluetooth receiver and verify it using a BlueZ adapter or an active ESPHome Bluetooth proxy. |
 | Vitapur RisePro | [Choose the motor layout you picked in the app](beds/jiecang.md#vitapur-risepro), then whether the bed has massage and a light. |
 | VivaSleep | Choose VivaSleep and enter the exact original Bluetooth name. It selects all motor and optional controls. Each receiver keeps its own name when combined. See [VivaSleep setup](beds/motomotion.md#vivasleep). |

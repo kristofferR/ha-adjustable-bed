@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
-from collections.abc import Callable, Mapping
+from collections.abc import AsyncIterator, Callable, Mapping
 from datetime import datetime
 from typing import TYPE_CHECKING, Final, Literal, cast
 
@@ -1095,28 +1095,32 @@ class RmcontrolController(RichmatController):
             LIGHT_TIMER_OPTION(None),
         )
 
+    def _query(self, action: str, code: int = 1) -> bytes:
+        """One of the app's fixed frames: its exit limit or a question about a menu."""
+        return build_action(
+            code, side=self._side_value, nordic=self._nordic, action=_PREFIX + action
+        )
+
+    def _clock_frames(self, now: datetime) -> tuple[bytes, ...]:
+        """How the app sets the bed's clock."""
+        return build_alarm_time_sync(now, build=self._record)
+
+    async def _startup_frames(self) -> AsyncIterator[bytes]:
+        """The app's frames after subscribing, each built when it is sent."""
+        yield self._query("ExitLimit", 0)
+        if self._has_alarm_catalog:
+            for frame in self._clock_frames(dt_util.now()):
+                yield frame
+        if self.product_profile.settings.rmc_sleep_monitoring_type == "deviceSleepMonitoringBle":
+            yield query_sleep_advertisement(build=self._record)
+        yield self._query("CheckClock")
+        yield self._query("CheckLight")
+
     async def _probe_menus(self) -> None:
         """Send the app's startup frames, then wait for the menus the product can show."""
         try:
-            await self.write_command(
-                build_action(
-                    0, side=self._side_value, nordic=self._nordic, action=_PREFIX + "ExitLimit"
-                )
-            )
-            if self._has_alarm_catalog:
-                for frame in build_alarm_time_sync(dt_util.now(), build=self._record):
-                    await self.write_command(frame)
-            if (
-                self.product_profile.settings.rmc_sleep_monitoring_type
-                == "deviceSleepMonitoringBle"
-            ):
-                await self.write_command(query_sleep_advertisement(build=self._record))
-            for action in ("CheckClock", "CheckLight"):
-                await self.write_command(
-                    build_action(
-                        1, side=self._side_value, nordic=self._nordic, action=_PREFIX + action
-                    )
-                )
+            async for frame in self._startup_frames():
+                await self.write_command(frame)
             try:
                 async with asyncio.timeout(_CAPABILITY_TIMEOUT):
                     await self._capabilities_ready.wait()
@@ -1293,8 +1297,7 @@ class RmcontrolController(RichmatController):
             raise NotImplementedError(
                 "This product has no RMControl alarm time synchronization route"
             )
-        frames = build_alarm_time_sync(now, build=self._record)
-        for frame in frames:
+        for frame in self._clock_frames(now):
             await self.write_command(frame)
 
     def _require_anti_snore(self) -> None:

@@ -689,6 +689,29 @@ def richmat_remote_app_cases() -> Iterator[Case]:
                 )
 
 
+def richmat_brand_app_cases() -> Iterator[Case]:
+    """Every different product of the four brand apps, and three on Nordic's bare keys."""
+    from custom_components.adjustable_bed.codec import richmat as codec
+    from tests.richmat_brand_apps_vectors import PRODUCTS, keys, page_frames, page_keys
+
+    replies = tuple(bytes.fromhex(x) for x in ("6e09010078", "6e0e00037f", "6e16010186"))
+    nordic = {"BASEPLUS": "nisco_base:BASEPLUS:n1", "NXCD450": "nisco_base:BASEPLUS:n1", "ICARE_MASSAGE": "perdormire:ICARE:n1"}
+    seen = set()
+    for app, products in PRODUCTS.items():
+        for code in products:
+            sent = {key for row in keys(app, code) for key in row[1:] if key} | page_keys(app, code)
+            for sid, single in ((app, False), (nordic.get(code), True)):
+                rows = {f"{key:02x}": codec.function(key, single=single) for key in sent}
+                rows |= page_frames(app, code)
+                if sid is None or (app, frozenset(rows.values())) in seen:
+                    continue
+                seen.add((app, frozenset(rows.values())))
+                yield Case(
+                    app, f"{code}:{'n1' if single else 'w1'}",
+                    scenario(sid, bed_type=app, protocol_variant=code), rows, before=replies,
+                )
+
+
 def dock_86_cases() -> Iterator[Case]:
     """DOCK 86 on the Richmat app's controller: each product that adds a button."""
     from custom_components.adjustable_bed.codec import richmat as codec
@@ -1575,6 +1598,7 @@ FAMILIES: tuple[Callable[[], Iterator[Case]], ...] = (
     avocado_2_cases,
     avocado_plus_cases,
     richmat_remote_app_cases,
+    richmat_brand_app_cases,
     dock_86_cases,
     ormatek_smartbed_cases,
     casper_hush_cases,

@@ -86,9 +86,10 @@ def _galaxy() -> frozenset[str]:
 
 
 def _richmat_remote_apps() -> dict[str, frozenset[str]]:
-    """SleepMor 1.0.3 and 朗乐福 2.0.5: every fixed write their accepted reports list."""
-    fixture = Path(__file__).parent / "fixtures/richmat_remote_apps_frames.json.gz"
-    frames = json.loads(gzip.decompress(fixture.read_bytes()))
+    """The brands of the remote apps: every fixed write their accepted reports list."""
+    fixtures = Path(__file__).parent / "fixtures"
+    frames = json.loads(gzip.decompress((fixtures / "richmat_remote_apps_frames.json.gz").read_bytes()))
+    frames |= json.loads(gzip.decompress((fixtures / "richmat_brand_apps.json.gz").read_bytes()))["frames"]
     return {app: frozenset(rows) for app, rows in frames.items()}
 
 

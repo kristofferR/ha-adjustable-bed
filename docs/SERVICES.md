@@ -557,7 +557,8 @@ favorite after saving the local change.
 
 
 Sets the clock of each selected bed to Home Assistant's local time. Beds that
-set their clock here include [Ativitá family](beds/ativita.md), [RMControl](beds/richmat.md#rmcontrol), [SleepMor and Longlife](beds/richmat.md#richmat-remote-apps-family) products
+set their clock here include [Ativitá family](beds/ativita.md), [RMControl](beds/richmat.md#rmcontrol), [SleepMor, Longlife, Position Beds](beds/richmat.md#richmat-remote-apps-family) and
+[Nisco Base, Velocity Sleep and Perdormire](beds/richmat.md#richmat-brand-apps-family) products
 with a clock, the [Malouf Base / Lucid Base](beds/malouf.md#malouf-base--lucid-base-family)
 app beds, [OKIN motion Bed (Coway)](beds/keeson.md#okin-motion-bed-coway),
 [Glideaway Motion / Montion](beds/keeson.md#alarm-and-clock),
@@ -716,6 +717,7 @@ data:
 | Richmat app calendar models | From the model's alarm list | `slot` 1–7, `weekdays`; `mattress_side` for the vibrating mattress |
 | RMControl | From the product's alarm list; required to turn an alarm on | Repeating products: `slot` 1–7 with at least one weekday. Others: once, as a countdown |
 | [SleepMor and Longlife](beds/richmat.md#richmat-remote-apps-family) | From the product's alarm list; required to turn an alarm on. QKRN also takes `wake_up` and `none` | Weekly products: `slot` 1–7, with optional `weekdays`. Others: once, as a countdown. QKRN: `massage`, `light` and `sound: music_1` to `music_3` with `wake_up` or `none` |
+| [Nisco Base, Velocity Sleep, Perdormire](beds/richmat.md#richmat-brand-apps-family) and [Position Beds](beds/richmat.md#position-beds) | From the product's alarm list; required to turn an alarm on | Weekly products: `slot` 1–7, with optional `weekdays`. Base Plus and IQRM: once, as a countdown |
 | [Sleeptone](beds/okin-nframe.md#sleeptone) | `memory_1`, `memory_2`, `massage` | Choose one when enabling the alarm. Both memory choices require `confirm_custom_position: true`. No weekday or slot choice. |
 | Shuda | `memory_1`, `flat`, `zero_g` (required to turn on) | Slots 1 and 2, optionally repeating on `weekdays`. Memory 1 needs `confirm_custom_position: true`. Turning off keeps the reported schedule |
 | SIMMONS | `custom_position`, `flat`, `anti_snore` (regular bed) | `slot` 1–2, `weekdays`, `confirm_custom_position`. Both alarms are read from the bed first |

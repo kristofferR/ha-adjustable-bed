@@ -207,6 +207,7 @@ async def factory_controllers() -> list[BedController]:
         if bed_type in RICHMAT_REMOTE_APPS:
             from custom_components.adjustable_bed.profiles.richmat_remote_apps import (
                 controls,
+                pages,
                 products,
             )
 
@@ -215,7 +216,7 @@ async def factory_controllers() -> list[BedController]:
             for product, remote in products(bed_type).items():
                 shown = {
                     *((item, c.gesture, bool(c.save)) for item, c in controls(remote).items()),
-                    remote.light, remote.sides, remote.repeat_alarm,
+                    remote.light, remote.sides, remote.repeat_alarm, pages(bed_type, product),
                 }
                 if not shown <= seen:
                     seen |= shown

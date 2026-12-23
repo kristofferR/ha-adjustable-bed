@@ -302,19 +302,23 @@ def _galaxy_census() -> set[str]:
 
 
 def _remote_app_census(app: str) -> set[str]:
-    """Every button on both framings and all three sides, STOP and the startup queries."""
+    """Every button on both framings and each product's sides, STOP and the startup queries."""
     single = {codec.STOP, 0x75, 0, 1}
-    framed = {codec.STOP}
+    framed = {(codec.STOP, 0)}
     for remote in remote_products(app).values():
         for control in remote_controls(remote).values():
-            framed |= {control.code, control.save}
+            framed |= {
+                (code, side)
+                for code in (control.code, control.save, codec.STOP) if code
+                for side in range(remote.sides)
+            }
             single.add(control.code if control.nordic is None else control.nordic)
             if control.save:
                 single.add(control.save if control.nordic_save is None else control.nordic_save)
     queries = {"ExitLimit": 0, "CheckClock": 1, "CheckLight": 1}
     return {
         *(codec.function(code, single=True).hex() for code in single),
-        *(codec.function(code, side).hex() for code in framed for side in (0, 1, 2)),
+        *(codec.function(code, side).hex() for code, side in framed),
         *(codec.function(code, action=f"deviceFunctionItem{name}").hex() for name, code in queries.items()),
     }
 

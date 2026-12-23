@@ -2933,11 +2933,19 @@
       "longlife",
       "longlife:BURM:w4",
       "longlife:RNRN:w2",
+      "nisco_base",
+      "nisco_base:BASEPLUS:n1",
+      "nisco_base:BNLP500SH:w2",
+      "nisco_base:LUMBAR5:w4",
+      "perdormire",
+      "perdormire:ICARE:n1",
+      "position_beds",
       "rmcontrol:ADRM:right:w1",
       "rmcontrol:HNRN:n1",
       "rmcontrol:MXRN:w1",
       "sleepmor",
-      "sleepmor:MMRM:n1"
+      "sleepmor:MMRM:n1",
+      "velocity_sleep"
     ],
     "roewa": [
       "roewa",
