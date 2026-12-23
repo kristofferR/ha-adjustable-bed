@@ -3514,8 +3514,8 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
         ):
             # Said before the app's own questions, which would lead nowhere.
             return await self._async_show_split("standalone_only", {"app": app})
-        # Smartlife's unqualified row explicitly selects the KingKoil app.
-        if bed_type == BED_TYPE_SMARTLIFE and variant is None:
+        # Their unqualified row explicitly selects the KingKoil or SIMMONS+ app.
+        if bed_type in (BED_TYPE_SMARTLIFE, BED_TYPE_SIMMONS_PLUS) and variant is None:
             variant = VARIANT_AUTO
         hint = self.context.get(SUGGESTED_VARIANT)
         if variant is None and isinstance(hint, str) and bed_type == self.context.get(
@@ -4675,7 +4675,8 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             saved_variant = saved.get(CONF_PROTOCOL_VARIANT)
             # Routes whose answers name "auto" explicitly: no saved variant is auto.
             if saved_variant is None and bed_type in (
-                BED_TYPE_IBEDFLEX, BED_TYPE_LANGJUE, BED_TYPE_LEGGETT_WILINKE, BED_TYPE_SMARTLIFE
+                BED_TYPE_IBEDFLEX, BED_TYPE_LANGJUE, BED_TYPE_LEGGETT_WILINKE, BED_TYPE_SIMMONS_PLUS,
+                BED_TYPE_SMARTLIFE,
             ):
                 saved_variant = VARIANT_AUTO
             if bed_type == saved.get(CONF_BED_TYPE) and variant in (
@@ -4983,6 +4984,10 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             return await self.async_step_profile_questions()
         if profile is not None:
             await async_import_profile(self.hass, profile)
+            if profile.seed is not None:
+                self._manual_data = profile.seed(
+                    self.hass, self._manual_data, self._discovery_info
+                )
             self._manual_data.update(profile.settled(self._manual_data))
         return await self._async_finish_family_route()
 

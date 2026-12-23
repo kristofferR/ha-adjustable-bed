@@ -561,6 +561,7 @@ actions; its bounded `hold_control` behavior has separate timing in the
 | Shuda app | `shuda` | 5 | 200 ms |
 | SIMMONS app | `simmons` | 4 | 300 ms |
 | Simmons Blue app | `simmons_blue` | 5 | 200 ms |
+| SIMMONS+ app: SIMMONS HK | `simmons_plus` `simmons_hk` | 5 | 200 ms |
 | Sleep Assist Pro | `sleep_assist_pro` | 10 | 200 ms |
 | Sleep AZ app | `sleep_az` | 1 | 300 ms |
 | Sleeptime Australia app | `sleeptime` | 4 | 300 ms |
@@ -938,6 +939,7 @@ app, separate the beds, Reconfigure that bed, then combine them again.
 | Shuda | Choose the [Shuda app](beds/okin-nframe.md#shuda). The profile sets the fixed head and foot layout. |
 | SILVERmotion Android | Choose the LOGICDATA row, then **SILVERmotion app: SimplicityFrame bed with zero gravity and anti-snore presets**, then product type (Queen, King, Twin XL; default Queen) and **Massage controls** (default enabled). Each physical entry retains its own size and massage setting in a pair. See [SILVERmotion Android](beds/silvermotion.md). |
 | SIMMONS | [Regular/inclined bed and packet format](beds/okin-nframe.md#simmons). |
+| SIMMONS HK | Choose **SIMMONS HK app**. It has one remote, so there is nothing more to choose. See [SIMMONS HK](beds/keeson.md#simmons-hk). |
 | SIMMONS+ | Choose **SIMMONS+ app** and the basic or full remote the app shows. Use **Reconfigure** to change it. See [SIMMONS+](beds/keeson.md#simmons). |
 | Sinca Comfort Bed | Choose the receiver and motor layout from the [Sinca Comfort Bed setup steps](beds/mline.md#sinca-comfort-bed). Shared Bluetooth names and services leave the app choice to you. |
 | Sleep AZ | Choose the [Sleep AZ app](beds/ativita.md#sleep-az) and Bluetooth address. The bed reports the available controls. |

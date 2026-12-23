@@ -1,9 +1,15 @@
-"""SIMMONS+ 1.1.0 (10), ``com.keeson.ximengsi``: Keeson boxes sold by Simmons China.
+"""SIMMONS+ and SIMMONS HK: Keeson boxes sold by Simmons in China and Hong Kong.
 
 Every key is ``codec/keeson.py``'s ``p2_padded`` frame, but on the FFE5 and FFE0
-services instead of the Nordic one. The app picks the remote from the account's
+services instead of the Nordic one.
+
+SIMMONS+ 1.1.0 (10), ``com.keeson.ximengsi``, picks the remote from the account's
 region and the Bluetooth name: ``KSBT01C`` is the basic remote and ``KSBT05C`` the
 full one, while a Hong Kong account gets the full remote whatever the name is.
+
+SIMMONS HK 1.1.1 (11), ``com.keeson.ximengsi_hk``, sends the same frames to the same
+names and reads the same status. It always shows the full remote and only its timing
+differs.
 """
 
 from __future__ import annotations
@@ -13,7 +19,7 @@ from dataclasses import dataclass
 from typing import Final
 
 from ..codec import keeson as codec
-from ..const import KEESON_BASE_NOTIFY_SERVICE_UUID
+from ..const import KEESON_BASE_NOTIFY_SERVICE_UUID, SIMMONS_PLUS_VARIANT_HK
 from ..execution import ExecutionCapabilities
 
 NAME_BASIC: Final = "KSBT01C"
@@ -24,18 +30,15 @@ TRANSPORT: Final = codec.TRANSPORTS["base"]
 NOTIFY_SERVICE: Final = KEESON_BASE_NOTIFY_SERVICE_UUID
 STATUS_POLL_S: Final = 1.0
 
-REFRESH_MS: Final = 100
-# A motor's release asks for the zero key twice, any other key's release once.
-MOTOR_RELEASES: Final = 2
 # The app sends the zero key when the finger lifts, so this is only a short tap.
 TAP_S: Final = 0.1
 
-# Head and foot can be held together. Each held button repeats its own key, never a
-# combined word, and letting go of either one stops both.
 MOTORS: Final[dict[str, tuple[int, int]]] = {
     "back": (codec.HEAD_UP, codec.HEAD_DOWN),
     "legs": (codec.FOOT_UP, codec.FOOT_DOWN),
 }
+# SIMMONS+ can hold head and foot together. Each held button repeats its own key,
+# never a combined word, and letting go of either one stops both.
 EXECUTION: Final = ExecutionCapabilities(
     hold="stream", concurrent=frozenset(f"motor:{motor}" for motor in MOTORS)
 )
@@ -76,11 +79,18 @@ _REPEAT: Final = 0x80
 
 @dataclass(frozen=True, slots=True)
 class Remote:
-    """One of the app's two remote screens."""
+    """One remote screen of an app, with the app's timing."""
 
     label: str
     full: bool
     execution: ExecutionCapabilities = EXECUTION
+    refresh_ms: int = 100
+    # Zero keys sent when a motor is let go. Any other key's release is one.
+    motor_releases: int = 2
+    # The shortest time between the starts of two writes.
+    write_gap_ms: int = 0
+    # Subscribe and send ``00 B0`` on every bed, also where the app reads no status.
+    polls_every_name: bool = False
 
 
 BASIC: Final = "basic"
@@ -89,22 +99,40 @@ REMOTES: Final[dict[str, Remote]] = {
     BASIC: Remote("Basic remote (head, foot, Flat and Zero G)", full=False),
     FULL: Remote("Full remote (also presets, programs, massage and light)", full=True),
 }
+# One write queue, and a second held motor takes over from the first. The app sends
+# ``00 B0`` whatever the name is and does not say what it is for.
+SIMMONS_HK: Final = Remote(
+    "SIMMONS HK",
+    full=True,
+    execution=ExecutionCapabilities(hold="stream"),
+    refresh_ms=200,
+    motor_releases=1,
+    write_gap_ms=100,
+    polls_every_name=True,
+)
 
 
 def app_name(name: object) -> str | None:
-    """The Bluetooth name if the app lists it; the match is case-sensitive."""
+    """The Bluetooth name if the apps list it; the match is case-sensitive."""
     if isinstance(name, str) and len(name) > 6 and name.startswith(NAME_PREFIXES):
         return name
     return None
 
 
 def remote_for_name(name: object) -> str:
-    """The remote the app opens for this name outside Hong Kong."""
+    """The remote SIMMONS+ opens for this name outside Hong Kong."""
     return FULL if isinstance(name, str) and name.startswith(NAME_FULL) else BASIC
 
 
+def selected_remote(variant: str | None, product: str | None, name: object) -> Remote | None:
+    """The saved app's remote; SIMMONS+ without an answer goes by the name."""
+    if variant == SIMMONS_PLUS_VARIANT_HK:
+        return SIMMONS_HK
+    return REMOTES.get(product or remote_for_name(name))
+
+
 def reports_status(name: object) -> bool:
-    """The app reads status only from beds with the full remote's name."""
+    """Both apps read status only from beds with the full remote's name."""
     return isinstance(name, str) and name.startswith(NAME_FULL)
 
 

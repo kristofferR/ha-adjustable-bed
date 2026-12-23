@@ -962,6 +962,7 @@ BED_TYPE_MEISEMOBELL: Final = "meisemobell"
 BED_TYPE_SIMMONS: Final = "simmons"  # Explicit SIMMONS app profile (com.okin.simmons)
 BED_TYPE_SIMMONS_BLUE: Final = "simmons_blue"
 BED_TYPE_SIMMONS_PLUS: Final = "simmons_plus"  # SIMMONS+ (com.keeson.ximengsi)
+SIMMONS_PLUS_VARIANT_HK: Final = "simmons_hk"  # SIMMONS HK (com.keeson.ximengsi_hk)
 BED_TYPE_LACLOUD_PHARAOH: Final = "lacloud_pharaoh"  # com.bodyfriend.pharaohbed
 # Explicit Adjustable bed (Lumbar) app profile (com.okin.bedding.adjustablelumbar)
 BED_TYPE_ADJUSTAMATTRESS: Final = "adjustamattress"
@@ -4057,6 +4058,9 @@ def get_motor_pulse_defaults(
         LINAK_VARIANT_PERFORMANCE, LINAK_VARIANT_CARPE_DIEM
     ):
         return (4, 300)
+
+    if bed_type == BED_TYPE_SIMMONS_PLUS and protocol_variant == SIMMONS_PLUS_VARIANT_HK:
+        return (5, 200)  # The app refreshes a held key every 200 ms.
 
     if bed_type == BED_TYPE_OCTO and (
         protocol_variant == OCTO_VARIANT_STAR2
