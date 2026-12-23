@@ -60,7 +60,7 @@ class Ore:
         if (
             declared
             and name == "fault:link_loss"
-            and self.interrupted == 0x05
+            and self.interrupted == 0x01
             and error == "ConnectionError"
             and detail == "GATT link lost during write"
         ):

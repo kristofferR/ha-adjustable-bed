@@ -34,14 +34,16 @@ class OkinOreCommands:
     Values extracted from OREBedBleProtocol.java in the APK.
     """
 
-    # Motor movement (0x2000 series)
+    # Motor movement (0x2000 series), named after the apps' screens. A bed with two
+    # motors has head (its back section) and foot; a third is the head tilt. The
+    # protocol class calls that one BACK, but no app shows it as the back.
     CMD_STOP = 0x2000  # 8192
     CMD_HEAD_UP = 0x2001  # 8193
     CMD_HEAD_DOWN = 0x2002  # 8194
     CMD_FOOT_UP = 0x2003  # 8195
     CMD_FOOT_DOWN = 0x2004  # 8196
-    CMD_BACK_UP = 0x2005  # 8197
-    CMD_BACK_DOWN = 0x2006  # 8198
+    CMD_HEAD_TILT_UP = 0x2005  # 8197
+    CMD_HEAD_TILT_DOWN = 0x2006  # 8198
     CMD_LUMBAR_UP = 0x2007  # 8199
     CMD_LUMBAR_DOWN = 0x2008  # 8200
     CMD_ALL_UP = 0x200B  # 8203
@@ -209,13 +211,17 @@ class OkinOreController(BedController):
             )
 
     # Motor control methods
+    @property
+    def motor_translation_keys(self) -> dict[str, str]:
+        return {"head": "head_tilt"}
+
     async def move_head_up(self) -> None:
-        """Move head up."""
-        await self._move_with_stop(OkinOreCommands.CMD_HEAD_UP)
+        """Tilt the head section up."""
+        await self._move_with_stop(OkinOreCommands.CMD_HEAD_TILT_UP)
 
     async def move_head_down(self) -> None:
-        """Move head down."""
-        await self._move_with_stop(OkinOreCommands.CMD_HEAD_DOWN)
+        """Tilt the head section down."""
+        await self._move_with_stop(OkinOreCommands.CMD_HEAD_TILT_DOWN)
 
     async def move_head_stop(self) -> None:
         """Stop head movement."""
@@ -239,11 +245,11 @@ class OkinOreController(BedController):
 
     async def move_back_up(self) -> None:
         """Move back up."""
-        await self._move_with_stop(OkinOreCommands.CMD_BACK_UP)
+        await self._move_with_stop(OkinOreCommands.CMD_HEAD_UP)
 
     async def move_back_down(self) -> None:
         """Move back down."""
-        await self._move_with_stop(OkinOreCommands.CMD_BACK_DOWN)
+        await self._move_with_stop(OkinOreCommands.CMD_HEAD_DOWN)
 
     async def move_back_stop(self) -> None:
         """Stop back movement."""
