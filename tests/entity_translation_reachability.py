@@ -428,6 +428,12 @@ async def factory_controllers() -> list[BedController]:
         coordinator = _FactoryCoordinator()
         coordinator.entry.data["product_type"] = model
         controllers.append(FlexispotController(coordinator))
+    from custom_components.adjustable_bed.beds.flexispot.bevmarks import BevmarksController
+    from custom_components.adjustable_bed.profiles.bevmarks import PROFILES as BEVMARKS_PROFILES
+    for layout in BEVMARKS_PROFILES:
+        coordinator = _FactoryCoordinator()
+        coordinator.entry.data["product_type"] = layout
+        controllers.append(BevmarksController(coordinator))
     return controllers
 
 

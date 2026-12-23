@@ -55,6 +55,7 @@ if TYPE_CHECKING:
     from .ergomotion_app import ErgomotionAppController as ErgomotionAppController
     from .eshine.controller import EshineController as EshineController
     from .eshine_okin.controller import EshineOkinController as EshineOkinController
+    from .flexispot.bevmarks import BevmarksController as BevmarksController
     from .flexispot.ghostbed import GhostBedController as GhostBedController
     from .fsm_relax.controller import FsmRelaxController as FsmRelaxController
     from .furnimove.controller import FurniMoveController as FurniMoveController
@@ -210,6 +211,7 @@ if TYPE_CHECKING:
 _EXPORT_MODULES = {
     "ArConnectController": "ar_connect.native",
     "IntellibedController": "intellibed.controller",
+    "BevmarksController": "flexispot.bevmarks",
     "GhostBedController": "flexispot.ghostbed",
     "InstantComfortBase": "instant_comfort.controller",
     "SuperiorSleepController": "superior_sleep.controller",
@@ -404,6 +406,7 @@ _EXPORT_MODULES = {
 
 __all__ = [
     "ArConnectController",
+    "BevmarksController",
     "GhostBedController",
     "InstantComfortBase",
     "DoubleSleepController",

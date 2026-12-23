@@ -158,6 +158,8 @@ def _protocol_variant_for_bed_type(bed_type: str) -> str | None:
     """Return a deterministic protocol variant for factory-completeness tests."""
     if bed_type == "air_pedic":
         return "anm"
+    if bed_type == "kingsdown":
+        return "pump"
     if bed_type == "myisense":
         return "queen"
     if bed_type == "intellibed":
@@ -188,6 +190,8 @@ def _protocol_variant_for_bed_type(bed_type: str) -> str | None:
         return "k1"
     if bed_type == const.BED_TYPE_FITBED:
         return "double"
+    if bed_type == const.BED_TYPE_ORTHOWELL_SMART:
+        return "dg_plus"
     if bed_type in const.GLAMOUR_BED_TYPES:
         return "left"
     if bed_type == const.BED_TYPE_BANVILLE:
@@ -374,7 +378,7 @@ async def _create_controller_for_bed_type(
         variant = variant or "bed 4mot 10 buttons"
     if bed_type == const.BED_TYPE_AVANTI_MOTION and variant in (None, VARIANT_AUTO):
         variant = "livwell"
-    if bed_type in (const.BED_TYPE_NEOMOTION, const.BED_TYPE_VITAPUR_RISEPRO) and variant in (None, VARIANT_AUTO):
+    if bed_type in (const.BED_TYPE_DREAM_MOTION, const.BED_TYPE_NEOMOTION, const.BED_TYPE_VITAPUR_RISEPRO) and variant in (None, VARIANT_AUTO):
         variant = "standard_2"
     if bed_type == const.BED_TYPE_SMART_BED_LEA and variant in (None, VARIANT_AUTO):
         variant = "ecstasy"
@@ -515,6 +519,9 @@ async def _create_controller_for_bed_type(
         coordinator.entry.data[const.CONF_PRODUCT_TYPE] = "0"
     if bed_type == "onlysnore":
         coordinator.entry.data[const.CONF_PRODUCT_TYPE] = "unKnow"
+
+    if bed_type == "bevmarks":
+        coordinator.entry.data[const.CONF_PRODUCT_TYPE] = "s5_v2"
 
     if bed_type == "flexispot":
         coordinator.entry.data[const.CONF_PRODUCT_TYPE] = "eb632"

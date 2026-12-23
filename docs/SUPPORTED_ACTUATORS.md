@@ -26,6 +26,7 @@ Devices & services > Adjustable Bed** and choose **Reconfigure**.
 | AMINACH | [AMINACH Basic and Platinum](beds/aminach.md), [Aminach Control](beds/richmat.md#aminach-control) |
 | AR Connect | [Linak](beds/linak.md#ar-connect) |
 | Ativitá | [Ativitá](beds/ativita.md#ativitá) |
+| Auping | [Auping](beds/auping.md) with the Smart Base remote, [Linak](beds/linak.md) on older beds |
 | Avanti | [Avanti Motion](beds/jiecang.md#avanti-motion), [Avanti Bases](beds/keeson.md#ore-comfort-bed-profiles) |
 | AVEK | [AVEK Ergo System](beds/avek.md) |
 | Avocado | [Avocado 2.0](beds/richmat.md#avocado-20), [Adjustable Base (Plus)](beds/richmat.md#avocado-adjustable-base), [Eco Base](beds/richmat.md#classic-richmat-apps) |
@@ -42,6 +43,7 @@ Devices & services > Adjustable Bed** and choose **Reconfigure**.
 | Bell’Arte | [Bell’Arte](beds/ativita.md#bellarte) |
 | BERUN | [BERUN](beds/berun.md) |
 | BetterLiving | [Keeson](beds/keeson.md#betterliving2) |
+| Bevmarks | [Bevmarks](beds/flexispot.md#bevmarks) |
 | Beyond Sleep | [Beyond Sleep](beds/beyond-sleep.md) |
 | Bob Mills Furniture | [MoodBase](beds/motomotion.md#moodbase) |
 | Bryte | [Bryte Balance](beds/bryte.md) |
@@ -62,7 +64,7 @@ Devices & services > Adjustable Bed** and choose **Reconfigure**.
 | DOCK 86 | [Richmat](beds/richmat.md#richmat-420) |
 | Dorsal | [Dorsal / Roomi](beds/richmat.md#dorsal--roomi) |
 | Dr Oz Good Life | [Malouf / Lucid](beds/malouf.md#dr-oz-base) |
-| Dream Motion | [Jiecang](beds/jiecang.md) |
+| Dream Motion | [Jiecang](beds/jiecang.md), [Dream Motion 2](beds/jiecang.md#dream-motion-2) |
 | Dream Sense | [Dream Sense Bed](beds/richmat.md#dream-sense-bed) |
 | Duroflex | [Duroflex Wave](beds/jiecang.md#duroflex-wave), [Neuma By Duroflex](beds/neuma.md) |
 | EasyCtrl | [CheersSleep / EasyCtrl](beds/cheerssleep.md#easyctrl) |
@@ -108,6 +110,7 @@ Devices & services > Adjustable Bed** and choose **Reconfigure**.
 | Kenko Light | [Kenko Light](beds/ativita.md#kenko-light) |
 | Kenko Patto Relax | [Kenko Patto Relax](beds/ativita.md#kenko-patto-relax) |
 | King Koil | [Keeson](beds/keeson.md), [King Koil (SUTA)](beds/suta.md#king-koil-suta), [King Care](beds/king-care.md), [KingKoil Smartlife](beds/smartlife.md) |
+| Kingsdown | [Kingsdown SleepSmart](beds/air-pedic.md#kingsdown-sleepsmart) (mattress pump, Reverie and ZedBed bases) |
 | Kingtronic | [iFLEX Remote](beds/lowrider.md#iflex-remote) |
 | KONFURT | [Keeson](beds/keeson.md#konfurt) (select the app layout manually) |
 | Langjue | [Langjue](beds/langjue.md) |
@@ -152,6 +155,7 @@ Devices & services > Adjustable Bed** and choose **Reconfigure**.
 | Okimiki | [Okimiki](beds/richmat.md#okimiki) |
 | OKIN | [M Line](beds/mline.md), [OKIN Smart Sleep](beds/smart-sleep.md), [Snore Monitor](beds/onlysnore.md), [BERUN](beds/berun.md) |
 | OKIN FFE 13/15 series | [Keeson](beds/keeson.md) |
+| Ortho-Well | [Ortho-Well](beds/orthowell.md#ortho-well), [OrthoWell Smart](beds/orthowell.md#orthowell-smart) |
 | Paramount | [Active Sleep](beds/active-sleep.md), [Paramount](beds/paramount.md) |
 | Personal Comfort | [Personal Comfort](beds/personal-comfort.md) |
 | PMT | [PMT](beds/octo-star2.md#pmt) |

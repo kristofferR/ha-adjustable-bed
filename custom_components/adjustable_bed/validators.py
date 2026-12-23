@@ -39,6 +39,7 @@ from .const import (
     BED_TYPE_DAUPHIN,
     BED_TYPE_DEWERT_SMART_REMOTE,
     BED_TYPE_DOUBLESLEEP,
+    BED_TYPE_DREAM_MOTION,
     BED_TYPE_DUNLOPILLO,
     BED_TYPE_DUROFLEX_WAVE,
     BED_TYPE_DYNASTY_BASE_A,
@@ -80,6 +81,7 @@ from .const import (
     BED_TYPE_OKIN_REMOTE_BTS,
     BED_TYPE_OKIN_UUID,
     BED_TYPE_ORMATEK_SMARTBED,
+    BED_TYPE_ORTHOWELL_SMART,
     BED_TYPE_PURELY_SLEEP,
     BED_TYPE_QMS_TRIMIX,
     BED_TYPE_QPLUS_APP,
@@ -177,6 +179,7 @@ from .profiles.hush import HUSH_BASE_VARIANTS
 from .profiles.instant_comfort import ROUTES as INSTANT_COMFORT_ROUTES
 from .profiles.jiecang import (
     AVANTI_MODELS,
+    DREAM_MOTION_LAYOUT_CHOICES,
     DUROFLEX_LAYOUT_CHOICES,
     LEA_MODELS,
     NEOMOTION,
@@ -184,6 +187,7 @@ from .profiles.jiecang import (
 )
 from .profiles.junasleep import CHOICES as JUNASLEEP_CHOICES
 from .profiles.kingkoil import CHOICES as KINGKOIL_CHOICES
+from .profiles.kingsdown import ROUTES as KINGSDOWN_ROUTES
 from .profiles.konfurt import CHOICES as KONFURT_CHOICES
 from .profiles.langjue import ALYA_LABEL, ALYA_VARIANT, REST_ASSIST_LABEL, REST_ASSIST_VARIANT
 from .profiles.leva import RECEIVERS as LEVA_RECEIVERS
@@ -210,6 +214,7 @@ from .profiles.okin_legacy_remotes import PROFILES as OKIN_LEGACY_REMOTE_PROFILE
 from .profiles.okin_nframe import HASTENS_LAYOUTS
 from .profiles.okin_remote_bts import LAYOUT_CHOICES as OKIN_SMART_REMOTE_LAYOUTS
 from .profiles.ormatek_smartbed import CHOICES as ORMATEK_SMARTBED_CHOICES
+from .profiles.orthowell import DIALECTS as ORTHOWELL_DIALECTS
 from .profiles.personal_comfort import ROUTES as PERSONAL_COMFORT_ROUTES
 from .profiles.purely_sleep import PRODUCT_CHOICES as PURELY_SLEEP_PRODUCTS
 from .profiles.qms_trimix import MODEL_CHOICES as QMS_TRIMIX_VARIANTS
@@ -340,6 +345,7 @@ VARIANTS_BY_BED_TYPE: dict[str, dict[str, str]] = {
     BED_TYPE_HEKA: HEKA_VARIANTS,
     BED_TYPE_ZLEEP: ZLEEP_VARIANTS,
     BED_TYPE_FITBED: FITBED_TYPES,
+    BED_TYPE_ORTHOWELL_SMART: ORTHOWELL_DIALECTS,
     **{bed_type: glamour_choices(bed_type) for bed_type in GLAMOUR_BED_TYPES},
     BED_TYPE_STAREEP: STAREEP_VARIANTS,
     "symphony": {"auto": AUTOMATIC_LABEL, **SYMPHONY_SELECTORS},
@@ -354,6 +360,7 @@ VARIANTS_BY_BED_TYPE: dict[str, dict[str, str]] = {
     BED_TYPE_DUROFLEX_WAVE: DUROFLEX_LAYOUT_CHOICES,
     BED_TYPE_AVANTI_MOTION: {key: model.label for key, model in AVANTI_MODELS.items()},
     BED_TYPE_VITAPUR_RISEPRO: {**VITAPUR_LAYOUT_CHOICES},
+    BED_TYPE_DREAM_MOTION: {**DREAM_MOTION_LAYOUT_CHOICES},
     BED_TYPE_SMART_BED_LEA: {key: model.label for key, model in LEA_MODELS.items()},
     BED_TYPE_NEOMOTION: {
         key: "Legacy split with divided four-motor settings"
@@ -367,6 +374,7 @@ VARIANTS_BY_BED_TYPE: dict[str, dict[str, str]] = {
     "myisense": MYISENSE_LAYOUTS,
     "personal_comfort": PERSONAL_COMFORT_ROUTES,
     "air_pedic": AIR_PEDIC_ROUTES,
+    "kingsdown": KINGSDOWN_ROUTES,
     "instant_comfort": INSTANT_COMFORT_ROUTES,
     "mlily_remote": MLILY_REMOTE_PROFILES,
     "mlily0": MLILY0_PROFILES,

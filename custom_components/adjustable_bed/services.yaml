@@ -4658,6 +4658,35 @@ air_pedic_firmness:
           max: 99
           step: 1
 
+kingsdown_firmness:
+  fields:
+    device_id:
+      required: true
+      selector:
+        device:
+          integration: adjustable_bed
+          multiple: true
+    mattress_side:
+      required: true
+      selector:
+        select:
+          translation_key: side
+          options:
+            - left
+            - right
+    middle:
+      selector:
+        number:
+          min: 5
+          max: 50
+          step: 1
+    head_foot:
+      selector:
+        number:
+          min: 5
+          max: 50
+          step: 1
+
 instant_comfort_firmness:
   fields:
     device_id:

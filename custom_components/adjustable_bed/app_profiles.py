@@ -37,6 +37,7 @@ from .const import (
     BED_TYPE_AMINACH_BASIC,
     BED_TYPE_AMINACH_CONTROL,
     BED_TYPE_ATLAS_LIFT,
+    BED_TYPE_AUPING,
     BED_TYPE_AVANTI_MOTION,
     BED_TYPE_AVOCADO_2,
     BED_TYPE_AVOCADO_PLUS,
@@ -45,6 +46,7 @@ from .const import (
     BED_TYPE_BEDSENSE,
     BED_TYPE_BEDTECH_BED_CONTROL,
     BED_TYPE_BETTERLIVING2,
+    BED_TYPE_BEVMARKS,
     BED_TYPE_BF,
     BED_TYPE_CALMA,
     BED_TYPE_CARESSE_LIMOSS,
@@ -65,6 +67,7 @@ from .const import (
     BED_TYPE_DAUPHIN,
     BED_TYPE_DEWERT_SMART_REMOTE,
     BED_TYPE_DOUBLESLEEP,
+    BED_TYPE_DREAM_MOTION,
     BED_TYPE_DUNLOPILLO,
     BED_TYPE_DUNLOPILLO_OFFLINE,
     BED_TYPE_DUROFLEX_WAVE,
@@ -328,6 +331,7 @@ _BY_BED_TYPE: Final[dict[str, SideProfile]] = {
     "ormatek": SideProfile("OrmatekTechnoSmart", frozenset({CONF_MOTOR_COUNT, CONF_HAS_MASSAGE, CONF_BLE_DEVICE_NAME}), variant_owned=True),
     "dorsal": SideProfile("Dorsal and Roomi", variant_owned=True),
     "berun": SideProfile("BERUN", variant_owned=True),
+    BED_TYPE_AUPING: SideProfile("Auping Connect"),
     BED_TYPE_ICTRL_B1: SideProfile("iCtrl B1"),
     BED_TYPE_ICTRL_K1: SideProfile("iCtrlK1"),
     BED_TYPE_ICTRL_X1: SideProfile("iCtrl X1"),
@@ -451,6 +455,7 @@ _BY_BED_TYPE: Final[dict[str, SideProfile]] = {
     BED_TYPE_OKIN_REMOTE_BTS: SideProfile(
         "OKIN smart remote (DewertOkin)", frozenset({CONF_MOTOR_COUNT}), variant_owned=True,
     ),
+    BED_TYPE_BEVMARKS: SideProfile("Bevmarks", frozenset({CONF_HAS_MASSAGE})),
     BED_TYPE_GHOSTBED: SideProfile("GhostBed", frozenset({CONF_HAS_LIGHT})),
     BED_TYPE_FLEXISPOT: SideProfile("Flexispot", frozenset({CONF_HAS_LIGHT})),
     BED_TYPE_LINX: SideProfile("Linx", variant_owned=True),
@@ -483,6 +488,7 @@ _BY_BED_TYPE: Final[dict[str, SideProfile]] = {
     "myisense": SideProfile("myisense", variant_owned=True),
     "ahb_mybed": SideProfile("AHB MyBed"),
     "air_pedic": SideProfile("Air-Pedic Adjustable Air Bed", variant_owned=True),
+    "kingsdown": SideProfile("Kingsdown SleepSmart", variant_owned=True),
     "instant_comfort": SideProfile("Instant Comfort", variant_owned=True),
     "personal_comfort": SideProfile("Personal Comfort", variant_owned=True),
     "mline": SideProfile("M Line protocol and layout", frozenset({CONF_BLE_DEVICE_NAME}), variant_owned=True),
@@ -539,6 +545,9 @@ _BY_BED_TYPE: Final[dict[str, SideProfile]] = {
     ),
     BED_TYPE_VITAPUR_RISEPRO: SideProfile(
         "Vitapur RisePro", frozenset({CONF_MOTOR_COUNT}), variant_owned=True
+    ),
+    BED_TYPE_DREAM_MOTION: SideProfile(
+        "Dream Motion 2", frozenset({CONF_MOTOR_COUNT}), variant_owned=True
     ),
     BED_TYPE_SMART_BED_LEA: SideProfile(
         "Smart Bed or Smart Bed LEA", frozenset({CONF_MOTOR_COUNT, CONF_HAS_MASSAGE, CONF_HAS_LIGHT}), variant_owned=True

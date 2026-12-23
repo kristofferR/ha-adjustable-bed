@@ -29,6 +29,13 @@ fixed trailing bytes, and Instant Comfort's text commands do not match.
 The Air-Pedic profile supplies its own base commands, including four memory
 slots, the light key and zone intensity scaling.
 
+[Kingsdown SleepSmart](../beds/air-pedic.md#kingsdown-sleepsmart) needs no codec.
+Every pump and base frame its screens send reproduces: the pump through Air-Pedic's
+four-port ANM frame, the Reverie base and two ZedBed models through the Reverie XOR
+encoder, and ZedBed Epitome as Richmat's bare Nordic keys. Its pump handshake has no
+port query, waits for the grant or busy reply and stops one side at a time, so it has
+its own controller. The bases share Air-Pedic's motion and massage.
+
 The [vibrasonic app](../beds/beyond-sleep.md#vibrasonic-app) shares the
 Vibra Sonic encoder with Beyond Sleep. All fourteen key frames match. The
 version request uses a separate length and command envelope with the same
@@ -101,6 +108,12 @@ Star2 keeps its own field-tested tap timing.
 through `codec/motomotion.py`'s binary command with a zero parameter. The
 [profile](../beds/motomotion.md#cheers-z-series) holds the five remotes.
 
+[Auping](../beds/auping.md) needs `codec/auping.py`. Its movement frame is four
+section positions and four speeds without a header, opcode or checksum, the side
+is the characteristic, and the alarm counts signed seconds from Monday in UTC. No
+other bed in the wire snapshot sends any of its movement, STOP, recall or
+anti-snore [frames](../../tests/auping_vectors.py).
+
 ## Codec families
 
 Each codec module's docstring describes its frame; each profile module's
@@ -123,6 +136,7 @@ docstring names its routes and their evidence.
 | HEKA | `codec/aidi.py`, `codec/heka.py`, `codec/heka_report.py` | `profiles/heka.py` | [HEKA](../beds/heka.md) | `tests/heka_vectors.py` |
 | Glamour: Smart Bed, MLS Sleep and 瑞梦思Sleep | `codec/glamour.py` on `codec/heka.py` | `profiles/glamour.py` | [Glamour air mattresses](../beds/glamour.md) | `tests/glamour_vectors.py` |
 | FitBed | `codec/fitbed.py` | `profiles/fitbed.py` | [FitBed](../beds/fitbed.md) | `tests/fitbed_vectors.py` |
+| Ortho-Well and OrthoWell Smart | `codec/orthowell.py` on `codec/ahb_mybed.py`, `codec/smart_air_bed.py` and `codec/smart_zone_bed.py` | `profiles/orthowell.py` | [Ortho-Well air mattresses](../beds/orthowell.md) | `tests/orthowell_vectors.py` |
 | HHC `$#` frames: MotoMotion (from `main`), MotoSleep and Power Bob | `codec/motomotion.py` | `profiles/motomotion.py`, `profiles/motosleep.py` | [HHC `$#` frames](../beds/motomotion.md) | `tests/motomotion_vectors.py` |
 | Octo Star2 `68`…`16` keys: Octo Remote Star2, Spirit Adaptix, Swiss Sense, OCTO-Intelligent Home and PMT | `codec/octo_star2.py` | `profiles/swiss_sense.py`, `profiles/pmt.py` | [Octo Star2 receivers](../beds/octo-star2.md) | `tests/swiss_sense_vectors.py` |
 | BedJet PowerLayer `01` keys (from `main`) | `codec/bedjet_powerlayer.py` | `profiles/bedjet_powerlayer.py` | [BedJet PowerLayer](../beds/bedjet-powerlayer.md) | `tests/bedjet_powerlayer_vectors.py` |
@@ -229,7 +243,9 @@ frames is profile data. LowRider's Flat timers and massage levels stay its own.
 iFit Transformer 1.0 (4) reproduces all 40 of its command arrays through
 `codec/okin_5a.py`. It opens, repeats and closes a session as the other iFlex
 apps do, so it is a profile on their shared controller. iFit's keys are the
-same, but its refresh times, save gesture and light timing are not. See
+same, but its refresh times, save gesture and light timing are not. The older
+package `com.rle.beddingworld.iFit` 1.0 (2) sends the same 40 arrays with the same
+timing, so it uses this profile too. See
 [iFit Transformer](../beds/okin-5a.md#ifit-transformer).
 
 ## Snore Monitor BED records
@@ -257,6 +273,10 @@ motor release and notification-backed read/modify/write behavior. No existing
 wire scenario changes. See the [Flexispot guide](../beds/flexispot.md).
 
 GhostBed 1.3 (4) reproduces all 27 frozen frames through the same encoder, including its literal alarm-3/4 bank/key stores and the unprotected selector. `profiles/ghostbed.py` keeps its fixed current layout and independently recovered timing. `beds/flexispot/ghostbed.py` extends the shared controller for four banked alarms and current left-only anti-snore semantics. It does not inherit Flexispot product selection or infer a split layout.
+
+Bevmarks 1.0.3 (3) also reproduces all its frozen frames through this encoder and
+adds no carrier. `profiles/bevmarks.py` holds its two layouts, preset slots and
+timing, and `beds/flexispot/bevmarks.py` adds its presets and massage feedback.
 
 ## Smart Comfort seat codec
 
@@ -441,6 +461,7 @@ Two payload shapes address the controller: `STANDARD` (`01`) and `BILATERAL`
 | `DREAMASK` | Dreamask (ERGOBALANCE) 1.0.8 |
 | `DREAMOTION` | Dreamotion 1.0.5 |
 | `DREAMHD` | Dream Motion HD 1.0.4 |
+| `DREAM_MOTION` | Dream Motion 2.4.3 (bed type `dream_motion`) |
 
 Bed types, transports, layouts, hold and release timing, recall and save timing,
 memory slots and massage levels are generated from these definitions into the
@@ -1142,6 +1163,21 @@ PM Control 1.4 runs on the same profile. The codec reproduces its 51 vectors,
 and its 20 key tables, intervals, releases and queries equal stawett Remote's.
 Only six chair keys mean something else, so it is a third answer to that
 profile's bed or chair question instead of another bed type.
+
+## Ortho-Well and OrthoWell Smart
+
+[Two apps from one maker](../beds/orthowell.md) drive the same kind of pump in
+two dialects. All targets already reproduce: `DG-` pumps take AHB MyBed's
+`SLb025` line, and `DG+` pumps take Smart Air Bed's `C>SETP>` line and Smart
+Zone Bed's channel and status queries. `codec/orthowell.py` builds them through
+those codecs and adds only what none of them has: the `DG-` stop, raise, lower
+and end lines, which differ from AHB MyBed's `SL9`, and the reports. AHB MyBed
+takes lowercase hex in the `EX` state and stops at 40, and the PV20 parsers want
+more bytes than OrthoWell Smart does.
+
+Ortho-Well and OrthoWell Smart send a `DG-` pump the same lines but mean other
+chambers by them, read its reports by different rules and stop it differently.
+They are two profiles and two small controllers on one shared base.
 
 ## INTEX Air Mattress Remote
 

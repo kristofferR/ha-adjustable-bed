@@ -1,0 +1,259 @@
+{
+  "layouts": {
+    "auping": {
+      "services": {
+        "53653041-7570-696e-6743-6f6e6e656374": [
+          "43303041-7570-696e-6743-6f6e6e656374"
+        ],
+        "53653241-7570-696e-6743-6f6e6e656374": [
+          "43323141-7570-696e-6743-6f6e6e656374",
+          "43323241-7570-696e-6743-6f6e6e656374",
+          "43323341-7570-696e-6743-6f6e6e656374",
+          "43323441-7570-696e-6743-6f6e6e656374"
+        ],
+        "53653441-7570-696e-6743-6f6e6e656374": [
+          "43343141-7570-696e-6743-6f6e6e656374",
+          "43343241-7570-696e-6743-6f6e6e656374"
+        ]
+      },
+      "properties": {
+        "43303041-7570-696e-6743-6f6e6e656374": [
+          "read"
+        ],
+        "*": [
+          "write"
+        ]
+      }
+    }
+  },
+  "scenarios": {
+    "auping": {
+      "bed_type": "auping",
+      "entry_data": {
+        "motor_count": 2,
+        "disable_angle_sensing": true,
+        "has_massage": false
+      },
+      "layout_id": "auping",
+      "receiver_options": {
+        "bed": [
+          1,
+          3,
+          3
+        ]
+      },
+      "startup": [
+        "async_on_connect"
+      ]
+    },
+    "auping:unreported": {
+      "bed_type": "auping",
+      "entry_data": {
+        "motor_count": 2,
+        "disable_angle_sensing": true,
+        "has_massage": false
+      },
+      "layout_id": "auping",
+      "receiver_options": {
+        "bed": [
+          0,
+          0,
+          0
+        ]
+      },
+      "startup": [
+        "async_on_connect"
+      ]
+    },
+    "auping:double_2": {
+      "bed_type": "auping",
+      "entry_data": {
+        "motor_count": 2,
+        "disable_angle_sensing": true,
+        "has_massage": false
+      },
+      "layout_id": "auping",
+      "receiver_options": {
+        "bed": [
+          1,
+          2,
+          2
+        ]
+      },
+      "startup": [
+        "async_on_connect"
+      ]
+    },
+    "auping:double_1": {
+      "bed_type": "auping",
+      "entry_data": {
+        "motor_count": 2,
+        "disable_angle_sensing": true,
+        "has_massage": false
+      },
+      "layout_id": "auping",
+      "receiver_options": {
+        "bed": [
+          1,
+          1,
+          1
+        ]
+      },
+      "startup": [
+        "async_on_connect"
+      ]
+    },
+    "auping:double_mixed": {
+      "bed_type": "auping",
+      "entry_data": {
+        "motor_count": 2,
+        "disable_angle_sensing": true,
+        "has_massage": false
+      },
+      "layout_id": "auping",
+      "receiver_options": {
+        "bed": [
+          1,
+          2,
+          3
+        ]
+      },
+      "startup": [
+        "async_on_connect"
+      ]
+    },
+    "auping:single_1": {
+      "bed_type": "auping",
+      "entry_data": {
+        "motor_count": 2,
+        "disable_angle_sensing": true,
+        "has_massage": false
+      },
+      "layout_id": "auping",
+      "receiver_options": {
+        "bed": [
+          0,
+          1,
+          0
+        ]
+      },
+      "startup": [
+        "async_on_connect"
+      ]
+    },
+    "auping:single_2": {
+      "bed_type": "auping",
+      "entry_data": {
+        "motor_count": 2,
+        "disable_angle_sensing": true,
+        "has_massage": false
+      },
+      "layout_id": "auping",
+      "receiver_options": {
+        "bed": [
+          0,
+          2,
+          0
+        ]
+      },
+      "startup": [
+        "async_on_connect"
+      ]
+    },
+    "auping:single_3": {
+      "bed_type": "auping",
+      "entry_data": {
+        "motor_count": 2,
+        "disable_angle_sensing": true,
+        "has_massage": false
+      },
+      "layout_id": "auping",
+      "receiver_options": {
+        "bed": [
+          0,
+          3,
+          0
+        ]
+      },
+      "startup": [
+        "async_on_connect"
+      ]
+    },
+    "auping:large_1": {
+      "bed_type": "auping",
+      "entry_data": {
+        "motor_count": 2,
+        "disable_angle_sensing": true,
+        "has_massage": false
+      },
+      "layout_id": "auping",
+      "receiver_options": {
+        "bed": [
+          2,
+          1,
+          1
+        ]
+      },
+      "startup": [
+        "async_on_connect"
+      ]
+    },
+    "auping:large_2": {
+      "bed_type": "auping",
+      "entry_data": {
+        "motor_count": 2,
+        "disable_angle_sensing": true,
+        "has_massage": false
+      },
+      "layout_id": "auping",
+      "receiver_options": {
+        "bed": [
+          2,
+          2,
+          2
+        ]
+      },
+      "startup": [
+        "async_on_connect"
+      ]
+    },
+    "auping:large_3": {
+      "bed_type": "auping",
+      "entry_data": {
+        "motor_count": 2,
+        "disable_angle_sensing": true,
+        "has_massage": false
+      },
+      "layout_id": "auping",
+      "receiver_options": {
+        "bed": [
+          2,
+          3,
+          3
+        ]
+      },
+      "startup": [
+        "async_on_connect"
+      ]
+    },
+    "auping:other": {
+      "bed_type": "auping",
+      "entry_data": {
+        "motor_count": 2,
+        "disable_angle_sensing": true,
+        "has_massage": false
+      },
+      "layout_id": "auping",
+      "receiver_options": {
+        "bed": [
+          9,
+          3,
+          0
+        ]
+      },
+      "startup": [
+        "async_on_connect"
+      ]
+    }
+  }
+}

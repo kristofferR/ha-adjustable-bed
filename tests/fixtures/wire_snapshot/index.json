@@ -355,6 +355,20 @@
       "sono_quality",
       "sono_quality:dual"
     ],
+    "auping": [
+      "auping",
+      "auping:double_1",
+      "auping:double_2",
+      "auping:double_mixed",
+      "auping:large_1",
+      "auping:large_2",
+      "auping:large_3",
+      "auping:other",
+      "auping:single_1",
+      "auping:single_2",
+      "auping:single_3",
+      "auping:unreported"
+    ],
     "auto_pilot_2": [
       "auto_pilot_2",
       "auto_pilot_2:double",
@@ -1560,6 +1574,13 @@
       "king_care:wrapped",
       "king_care:wrapped_s5"
     ],
+    "kingsdown": [
+      "kingsdown",
+      "kingsdown:body_motion",
+      "kingsdown:epitome",
+      "kingsdown:lifted",
+      "kingsdown:reverie"
+    ],
     "langjue": [
       "langjue",
       "langjue:5515",
@@ -2592,6 +2613,11 @@
       "ortho_titan",
       "ortho_titan_10",
       "ortho_titan_10:scoped_wwr"
+    ],
+    "orthowell": [
+      "ortho_well",
+      "orthowell_smart",
+      "orthowell_smart:dg_minus"
     ],
     "paramount": [
       "paramount"
