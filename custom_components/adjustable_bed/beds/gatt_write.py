@@ -324,6 +324,8 @@ class GattWriter(ABC):
                             break
                         raise BedNotConnectedError
                     if expected_client is not None and client is not expected_client:
+                        if failure is not None:
+                            break
                         raise ConnectionError("Command belongs to a previous BLE connection")
                     if wall_clock_pacing:
                         write_started = asyncio.get_running_loop().time()

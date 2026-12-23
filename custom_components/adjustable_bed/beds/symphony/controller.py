@@ -279,8 +279,9 @@ class SymphonyController(KeesonController):
         async def send(delay_ms: int, frame: bytes) -> None:
             if delay_ms:
                 await asyncio.sleep(max(0, started + delay_ms / 1000 - loop.time()))
-            if generation == self._generation and self._ready and self.client is client:
-                await self.write_command(frame, cancel_event=asyncio.Event())
+            if generation != self._generation or not self._ready or self.client is not client:
+                raise BedNotConnectedError  # The bed did not get all of its Stop.
+            await self.write_command(frame, cancel_event=asyncio.Event())
 
         # The scheduler lane remains owned until this captured release ends.
         await settled(

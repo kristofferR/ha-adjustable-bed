@@ -26,7 +26,7 @@ from ...card import (
 from ...command_scheduler import current_command_context, note_frame_skipped
 from ...const import CONF_BASEREMOTE_SINGLE_BASE
 from ...controller_state import StateKey
-from ...errors import failed, invalid
+from ...errors import BedNotConnectedError, failed, invalid
 from ...execution import NO_EXECUTION_CAPABILITIES, ExecutionCapabilities
 from ...profiles.baseremote import (
     ALARM_SPACING_MS,
@@ -1038,6 +1038,8 @@ class BaseRemoteController(SessionController):
                 partial(self._release, HELD_RELEASE_MS, mode=mode)
                 for mode in ((0,) if session.wire == "RAW" else self._modes)
             )
+            if self._session is not session:
+                raise BedNotConnectedError  # A release after the lost link was left out.
 
     async def set_massage_timer(self, minutes: int) -> None:
         value = self._massage_timer_values.get(minutes)

@@ -35,7 +35,7 @@ from ...const import (
     SIDE_RIGHT,
 )
 from ...controller_state import StateKey
-from ...errors import invalid
+from ...errors import BedNotConnectedError, invalid
 from ...execution import NO_EXECUTION_CAPABILITIES, ExecutionCapabilities
 from ...profiles.jerome2 import (
     ALARM_CODES,
@@ -532,6 +532,8 @@ class JeromeController(RichmatClassicController):
             ):
                 modes = self._model.modes
             await attempt_all(partial(self._release, p.HELD_RELEASE_MS, mode=mode) for mode in modes)
+            if self._session is not session:
+                raise BedNotConnectedError  # A release after the lost link was left out.
 
     @property
     def _massage_timer_values(self) -> dict[int, int | str]:

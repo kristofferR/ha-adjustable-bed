@@ -11,6 +11,7 @@ import pytest
 from custom_components.adjustable_bed.beds.symphony import state
 from custom_components.adjustable_bed.beds.symphony import state_keys as k
 from custom_components.adjustable_bed.beds.symphony.controller import SymphonyController
+from custom_components.adjustable_bed.errors import BedNotConnectedError
 from custom_components.adjustable_bed.profiles import symphony as app
 from tests.hold_lease_wire import virtual_clock
 from tests.state_helpers import state_writer
@@ -131,7 +132,8 @@ async def test_disconnect_discards_old_fragment_callbacks_and_delayed_stop():
         ctrl._link = ctrl._coordinator.client = SimpleNamespace(is_connected=True)
         ctrl._ready = True
         ctrl._notify(old_generation, old_link, b"\x01\x02\x03")
-        await task
+        with pytest.raises(BedNotConnectedError):
+            await task
     assert ctrl._assembler.pending == b""
     ctrl.write_command.assert_not_awaited()
 

@@ -41,8 +41,10 @@ REPEATS = (
 )
 
 
-async def stop(scenario_id: str, *, lost: int | None) -> tuple[list[str], str]:
-    """Press Stop on a connected bed whose ``lost``-th write fails."""
+async def stop(
+    scenario_id: str, *, lost: int | None = None, drop: bool = False
+) -> tuple[list[str], str]:
+    """Press Stop on a bed whose ``lost``-th write fails, or whose link drops after the first."""
     scenario, layout = wire_inputs.case(scenario_id)
     with freeze_time(wire_snapshot.FROZEN_NOW, real_asyncio=True) as frozen:
         clock = wire_snapshot.FakeClock(frozen)
@@ -64,6 +66,9 @@ async def stop(scenario_id: str, *, lost: int | None) -> tuple[list[str], str]:
                 if len(attempts) - 1 == lost:
                     raise BleakError("lost")
                 await deliver(char, data, response)
+                if drop:
+                    client.is_connected = False
+                    asyncio.get_running_loop().call_soon(controller.on_disconnect)
 
             client.write_gatt_char = write
             result = await wire_snapshot._run_command(
@@ -75,8 +80,14 @@ async def stop(scenario_id: str, *, lost: int | None) -> tuple[list[str], str]:
 
 @pytest.mark.parametrize("scenario_id", [*OWN_FRAMES, *REPEATS])
 async def test_a_lost_stop_write_never_skips_the_rest(scenario_id: str) -> None:
-    complete, status = await stop(scenario_id, lost=None)
+    complete, status = await stop(scenario_id)
     assert status == "ok"
     assert len(complete) > 1
     assert (len(set(complete)) > 1) is (scenario_id in OWN_FRAMES)
     assert await stop(scenario_id, lost=0) == (complete, "error")
+
+
+@pytest.mark.parametrize("scenario_id", OWN_FRAMES)
+async def test_a_stop_cut_off_by_a_lost_link_is_reported(scenario_id: str) -> None:
+    attempts, status = await stop(scenario_id, drop=True)
+    assert (len(attempts), status) == (1, "error")

@@ -835,7 +835,7 @@ async def test_both_cleanup_attempts_right_even_if_left_release_fails(coordinato
     assert written(coordinator)[-2:] == ["6e01006edd", "6e01016ede"]
 
 
-async def test_stop_on_both_sides_reaches_the_right_even_if_the_left_write_fails(coordinator):
+async def test_stop_on_both_sides_reaches_the_right_even_if_the_left_write_fails(coordinator, clocked):
     c = controller(coordinator, "dream_orange")
     coordinator.client.write_gatt_char.side_effect = [BleakError("lost"), None]
     with pytest.raises(BleakError, match="lost"), c.side_scope("both"):

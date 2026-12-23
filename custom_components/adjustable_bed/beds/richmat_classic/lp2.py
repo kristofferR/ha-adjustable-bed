@@ -20,7 +20,7 @@ from ...card import CARD_HIDDEN, CARD_MASSAGE, CARD_UTILITY
 from ...codec import richmat as codec
 from ...command_scheduler import current_command_context, note_frame_skipped
 from ...controller_state import StateKey
-from ...errors import invalid
+from ...errors import BedNotConnectedError, invalid
 from ...execution import ExecutionCapabilities
 from ...profiles.lp2 import ALARM_COMBINATIONS
 from ...state_keys import MASSAGE_TIMER_MINUTES
@@ -316,11 +316,14 @@ class Lp2Controller(RichmatClassicController):
         self._worker.cancel()
         if CONTROLLER_GESTURE_RELEASE.get():
             return
-        framed = self._session is not None and self._session.wire == "FRAMED"
+        session = self._session
+        framed = session is not None and session.wire == "FRAMED"
         await attempt_all(
             partial(self._release, HELD_RELEASE_MS, mode=mode)
             for mode in (self._model.modes if framed else (0,))
         )
+        if self._session is not session:
+            raise BedNotConnectedError  # A release after the lost link was left out.
 
     async def execute_action(
         self,

@@ -10989,7 +10989,8 @@ become renewable holds. On/off pairs use switches. Fixed massage durations
 use the **Massage timer** select. APRM has conflicting duration labels and retains
 its individual timer controls. There are no app screen, arming or side pickers:
 every command uses the first mode unless the `lp2` action's `mode` names
-another. Stop releases every mode of the layout.
+another. Stop releases every mode of the layout. Raw commands carry no mode: there
+`mode` changes nothing, and Stop is one release.
 
 A bed takes either raw or framed commands, depending on its Bluetooth service.
 A control whose command differs between the two is listed only for the bed's own
