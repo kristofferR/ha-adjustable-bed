@@ -17,6 +17,11 @@ from ..execution import STREAM_HOLD, ExecutionCapabilities
 
 type Protocol = Literal["P1", "P2", "P3", "P4"]
 
+# The app repeats a position key while it is held and says "Memory save success"
+# after this long.
+SAVE_MS: Final = 5200
+SAVED_POSITIONS: Final = ("zg", "lounge", "tv", "anti", "memory", "m1", "m2")
+
 
 @dataclass(frozen=True)
 class Command:

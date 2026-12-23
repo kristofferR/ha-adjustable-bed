@@ -21,12 +21,12 @@ from ...command_scheduler import (
 )
 from ...const import CONF_CB24_BED_SELECTION, CONF_HAS_MASSAGE, CONF_PROTOCOL_VARIANT
 from ...errors import invalid
-from ...profiles.alya import PROFILES, AlyaProfile
+from ...profiles.alya import PROFILES, SAVE_MS, SAVED_POSITIONS, AlyaProfile
 from ...state_keys import UNDER_BED_LIGHTS_ON
 from ..base import CONTROLLER_GESTURE_RELEASE, BedController, ProfileExecution
 from ..builder import BuildContext
 from ..cancellation import settled
-from ..catalog_buttons import Kind, catalog_button, unique_buttons
+from ..catalog_buttons import Kind, catalog_button, save_button, unique_buttons
 from ..entity_specs import (
     ControllerButtonSpec,
     ControllerHoldSpec,
@@ -67,6 +67,15 @@ def action(name: str) -> MotorCommandCallable:
         if not isinstance(controller, AlyaController):
             raise TypeError("This control requires Alya Smart Furnishing")
         await controller.execute(name)
+
+    return execute
+
+
+def save(name: str) -> MotorCommandCallable:
+    async def execute(controller: BedController) -> None:
+        if not isinstance(controller, AlyaController):
+            raise TypeError("This control requires Alya Smart Furnishing")
+        await controller.save_position(name)
 
     return execute
 
@@ -169,7 +178,7 @@ class AlyaController(ProfileExecution[AlyaProfile], BedController):
 
     @property
     def supports_memory_programming(self) -> bool:
-        return False
+        return True
 
     @property
     def supports_lights(self) -> bool:
@@ -277,7 +286,7 @@ class AlyaController(ProfileExecution[AlyaProfile], BedController):
             key, key.removeprefix("preset_")
         )
         if key.startswith("preset_memory_"):
-            control = f"m{key.rsplit('_', 1)[-1]}" if "m2" in self.profile.commands else "memory"
+            control = self._memory(int(key.rsplit("_", 1)[-1]))
         return (
             ControllerHoldSpec(control, release_button_key="alya_release")
             if control in self.held_control_options
@@ -348,6 +357,13 @@ class AlyaController(ProfileExecution[AlyaProfile], BedController):
             )
             if spec is not None:
                 specs.append(spec)
+        specs.extend(
+            save_button(f"alya_save_{k}", f"Save {name}", save(k))
+            for k, name in (
+                ("zg", "zero gravity"), ("lounge", "lounge"), ("tv", "TV"), ("anti", "anti-snore"),
+            )
+            if k in self.profile.commands
+        )
         specs.append(
             ControllerButtonSpec(
                 "alya_release",
@@ -547,8 +563,11 @@ class AlyaController(ProfileExecution[AlyaProfile], BedController):
             known, lambda: self.write_command(query(self.profile.protocol))
         )
 
-    async def _hold(self, control: str, duration_ms: int) -> None:
+    async def _hold(self, control: str, duration_ms: int, *, save: bool = False) -> None:
         self._check(control)
+        if control in SAVED_POSITIONS and not save:
+            # A longer recall would save over the position.
+            duration_ms = min(duration_ms, SAVE_MS - self.profile.refresh_ms)
         if self._massage_setting(control):
             if (
                 not await self._query_report(self._massage_known)
@@ -788,14 +807,23 @@ class AlyaController(ProfileExecution[AlyaProfile], BedController):
     async def preset_memory(self, memory_num: int) -> None:
         if type(memory_num) is not int or not 1 <= memory_num <= self.memory_slot_count:
             raise self._unavailable("Unsupported memory slot")
-        await self.execute(f"m{memory_num}" if "m2" in self.profile.commands else "memory")
+        await self.execute(self._memory(memory_num))
+
+    def _memory(self, slot: int) -> str:
+        return f"m{slot}" if "m2" in self.profile.commands else "memory"
+
+    async def save_position(self, control: str) -> None:
+        if control not in SAVED_POSITIONS:
+            raise self._unavailable("The app cannot save this position")
+        await self._hold(control, SAVE_MS, save=True)
 
     async def program_memory(self, memory_num: int) -> None:
-        raise self._unavailable("The Alya app has no memory save command")
+        self.validate_memory_recall(memory_num)
+        await self.save_position(self._memory(memory_num))
 
     async def recall_memory(self, slot: int, *, hold_ms: int) -> None:
         self.validate_memory_recall(slot)
-        control = f"m{slot}" if "m2" in self.profile.commands else "memory"
+        control = self._memory(slot)
         self.validate_hold_control(control, hold_ms)
         await self._hold(control, self.leased_hold_ms(hold_ms))
 

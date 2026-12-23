@@ -16,7 +16,7 @@ Choose the BLE type and motor layout shown in the Alya app. The CB24 and DACHENG
 
 ## Features
 
-Movement, preset recall, massage, light toggle and weekly alarms depend on the explicit layout below. There is no position feedback or memory programming.
+Movement, preset recall, massage, light toggle and weekly alarms depend on the explicit layout below. There is no position feedback.
 
 ## Detection / Setup
 
@@ -578,7 +578,7 @@ The app retains Android's characteristic default. HA selects the ATT mode from t
 
 ### Memory
 
-Memory actions recall only. The app's save-named success callback sends no programming frame. Use a deliberate bounded hold or renewable gesture for presets; completion is never claimed from a write or an uncorrelated ACK.
+The app has no save command. Holding a position key for 5.2 seconds saves the bed's current position under it, and the app then shows "Memory save success". **Save memory** and the **Save …** buttons for Zero gravity, Lounge, TV and Anti-snore hold the key that long and ask for confirmation. A recall ends before that, however long the hold you ask for, so it never saves by accident. The app shows the same message after holding Flat; Home Assistant offers no save there and does not limit that hold. For presets, completion is never claimed from a write or an uncorrelated ACK.
 
 ### Massage and Lights
 

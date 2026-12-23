@@ -22,6 +22,7 @@ from custom_components.adjustable_bed.beds.alya.protocol import (
     require_roles,
 )
 from custom_components.adjustable_bed.profiles.alya import PROFILES, commands
+from tests.hold_lease_wire import virtual_clock
 from tests.state_helpers import state_writer
 
 FIXTURES = Path(__file__).parent / "fixtures"
@@ -131,7 +132,32 @@ async def test_axis_and_preset_release_counts(pauses):
     c.client.write_gatt_char.reset_mock()
     await c.preset_flat()
     assert frames(c) == ["05020800000000"] * 2 + ["05020000000000"]
-    assert not c.supports_memory_programming
+
+
+async def test_a_long_recall_ends_before_the_app_saves_and_save_holds_long_enough():
+    c = make()
+    await c.async_discover_capabilities()
+    at = []
+
+    async def held(act):
+        at.clear()
+        with virtual_clock() as clock:
+            c.client.write_gatt_char.side_effect = lambda _c, data, **_k: at.append(
+                (round(clock.now * 1000), bytes(data).hex())
+            )
+            await act
+        return [ms for ms, frame in at if frame != "05020000000000"][-1]
+
+    m1, zero_g = "05020001000000", "05020000100000"
+    assert await held(c.hold_control("m1", 30000)) == 4800 and at[0][1] == m1
+    assert await held(c.recall_memory(1, hold_ms=30000)) == 4800
+    assert await held(c.hold_control("flat", 6000)) == 5700
+    # The app says "Memory save success" after holding the key for 5.2 seconds.
+    assert await held(c.program_memory(1)) == 5100 and at[0][1] == m1 and at[-1][0] >= 5200
+    buttons = {spec.key: spec for spec in c.controller_button_specs}
+    save = buttons["alya_save_zg"]
+    assert save.requires_confirmation and save.hold is None
+    assert await held(save.press_fn(c)) == 5100 and at[0][1] == zero_g
 
 
 async def test_cancel_before_submission_sends_nothing(pauses):

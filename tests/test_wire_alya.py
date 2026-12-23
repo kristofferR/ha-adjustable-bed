@@ -171,7 +171,6 @@ def test_gated_commands_have_positive_counterparts(snapshot: dict, instant: int)
         # The variant inventory has two-motor head/foot, head tilt from three
         # motors, lumbar from four, and the specialized memory menus.
         counterparts = {
-            "memory_program_1": (sid, "memory_recall_1"),
             "massage:timer_while_off": (sid, "massage:timer_while_on"),
         }
         if count == "2":
@@ -185,7 +184,6 @@ def test_gated_commands_have_positive_counterparts(snapshot: dict, instant: int)
         if not generic and count != "4":
             counterparts.update(
                 {
-                    "memory_program_2": (sid, "memory_recall_2"),
                     "preset_lounge": ("alya:cb24_4", "preset_lounge"),
                     "preset_tv": ("alya:cb24_4", "preset_tv"),
                 }
@@ -240,7 +238,7 @@ def test_gated_commands_have_positive_counterparts(snapshot: dict, instant: int)
     [
         (
             "alya:cb_2",
-            ("e780017e00020305040b", "e780017e0610021437b6"),
+            ("e780017e000203050a05", "e780017e0610021501eb"),
             "ed8003062d800d0000000000000000cf",
             "ed8003062da30d0000000000000000ac",
             "e28003009a",
@@ -248,7 +246,7 @@ def test_gated_commands_have_positive_counterparts(snapshot: dict, instant: int)
         ),
         (
             "alya:cb24_4",
-            ("07041a010205030522", "07041a071004021519"),
+            ("07041a010205030527", "07041a07100402151e"),
             "07050001062d000100",
             "0705a301062d000100",
             "00c0",
@@ -256,7 +254,7 @@ def test_gated_commands_have_positive_counterparts(snapshot: dict, instant: int)
         ),
         (
             "alya:cb24_5",
-            ("070426010205030543", "070426071604022134"),
+            ("070426010205030554", "070426071604022145"),
             "070580020645000100",
             "0705a3020645000100",
             "00c0",
@@ -264,7 +262,7 @@ def test_gated_commands_have_positive_counterparts(snapshot: dict, instant: int)
         ),
         (
             _RIGHT,
-            ("070426010205030543", "070426071604022134"),
+            ("070426010205030554", "070426071604022145"),
             "070500020645000102",
             "0705a3020645000102",
             "00c0",
