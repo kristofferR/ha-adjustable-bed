@@ -802,6 +802,7 @@ _BUILDERS: Final[dict[str, _BuilderSpec]] = {
     "personal_comfort": _BuilderSpec("personal_comfort.controller"),
     "air_pedic": _BuilderSpec("air_pedic.controller"),
     "kingsdown": _BuilderSpec("kingsdown.controller"),
+    "mianchong_sleep": _BuilderSpec("mianchong.controller"),
     "instant_comfort": _BuilderSpec("instant_comfort.controller"),
     "mline": _BuilderSpec("mline.controller"),
     "meise_motion": _BuilderSpec("meise_motion.controller"),

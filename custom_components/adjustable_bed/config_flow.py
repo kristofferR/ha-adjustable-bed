@@ -725,6 +725,7 @@ _EXPLICIT_APP_HINTS = frozenset(
         "orthowell_smart",
         "air_pedic",
         "kingsdown",
+        "mianchong_sleep",
         "ar_connect",
         "bryte",
         BED_TYPE_AMINACH_BASIC,

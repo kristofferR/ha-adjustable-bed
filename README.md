@@ -155,6 +155,7 @@ open its guide. Each guide says whether the bed has been tested.
 | [M Line / Sinca Comfort Bed / meise.motion](docs/beds/mline.md) | M Line, [meise.motion](docs/beds/mline.md#meisemotion), [Sinca Comfort Bed / The Comfort Bed App](docs/beds/mline.md#sinca-comfort-bed) | M Line, meise.motion, OKIN, Sinca |
 | [M3 Ambient](docs/beds/ambient.md) | M3 Ambient | M3 Ambient |
 | [Malouf / Lucid](docs/beds/malouf.md) | [Dr Oz Base](docs/beds/malouf.md#dr-oz-base), [Lucid Base](docs/beds/malouf.md#lucid-base), [Malouf Base](docs/beds/malouf.md#malouf-base), [Malouf remotes](docs/beds/malouf.md#choosing-a-profile) | Dr Oz Good Life, Lucid, Malouf, Structures |
+| [Mianchong Sleep](docs/beds/mianchong.md) | 眠虫睡眠 (Mianchong Sleep), bed base and AI air mattress | Ogawa |
 | [Mok Planet](docs/beds/mok-planet.md) | 莫克星球 (Mok Planet) | SDC100 |
 | [MOTECK BLE Adapter / UMEC BLE Adapter](docs/beds/avek.md#ble-adapter-and-umec-ble-adapter) | MOTECK BLE Adapter, UMEC BLE Adapter | MOTECK, UMEC |
 | [MOTECK TBA5](docs/beds/avek.md#moteck-tba5) | MOTECK TBA5, SIGMA BK | MOTECK, SIGMA BK |

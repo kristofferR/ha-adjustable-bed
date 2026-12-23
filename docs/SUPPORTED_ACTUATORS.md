@@ -171,6 +171,7 @@ Devices & services > Adjustable Bed** and choose **Reconfigure**.
 | NORA_CON / NORACON | [Okin](beds/okin-nframe.md) |
 | Nordic-Ergo | [Nordic-Ergo](beds/richmat.md#nordic-ergo) |
 | OCTO | [OCTO Smart Control](beds/octo.md), [OCTO-Intelligent Home](beds/octo-star2.md#octo-intelligent-home) |
+| Ogawa | [Mianchong Sleep](beds/mianchong.md) |
 | Okimat | [Okin](beds/okin-nframe.md) |
 | Okimiki | [Okimiki](beds/richmat.md#okimiki) |
 | OKIN | [M Line](beds/mline.md), [OKIN Smart Sleep](beds/smart-sleep.md), [Snore Monitor](beds/onlysnore.md), [BERUN](beds/berun.md) |

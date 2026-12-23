@@ -364,6 +364,7 @@ async def test_slow_wake_skips_expired_ticks_but_keeps_release_schedule(hass, cl
     [
         ("air_pedic", "rev", ("reverie", "rev_lumbar", "ras")),
         ("kingsdown", "epitome", ("reverie", "lifted", "pump")),
+        ("mianchong_sleep", "bed_base", ("air_mattress",)),
     ],
 )
 def test_pairing_suggestion_requires_a_matching_base(app, variant, others):

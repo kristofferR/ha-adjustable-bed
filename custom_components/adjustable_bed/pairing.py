@@ -185,6 +185,7 @@ from .profiles.fitbed import TYPES as FITBED_TYPES
 from .profiles.glamour import APPS as GLAMOUR_APPS
 from .profiles.kingsdown import BASES as KINGSDOWN_BASES
 from .profiles.majestichome import PROFILE_CHOICES as MAJESTICHOME_PROFILES
+from .profiles.mianchong import BASE as MIANCHONG_BASE
 from .profiles.mlily_choices import PROFILE_CHOICES as MLILY_PROFILES
 from .profiles.mlily_remote import VARIANTS as MLILY_REMOTE_PROFILES
 from .profiles.myisense import LAYOUTS as MYISENSE_LAYOUTS
@@ -198,6 +199,7 @@ from .profiles.saatva import TWO_RECEIVER_PROFILES as SAATVA_TWO_RECEIVER_PROFIL
 MATCHED_BASES: Final[dict[str, frozenset[str]]] = {
     "air_pedic": AIR_PEDIC_BASES,
     "kingsdown": KINGSDOWN_BASES,
+    "mianchong_sleep": frozenset({MIANCHONG_BASE}),
 }
 
 # Explicit protocol variants whose entity-gating capabilities depend only on stored

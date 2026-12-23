@@ -2800,6 +2800,27 @@ def _kingsdown_settings(data: Mapping[str, Any]) -> dict[str, Any]:
     }
 
 
+def _mianchong_seed(
+    hass: HomeAssistant, data: Mapping[str, Any], discovered: BluetoothServiceInfoBleak | None
+) -> dict[str, Any]:
+    """Two names belong to the bed base. No other name says which product it is."""
+    from .profiles.mianchong import BASE, BASE_NAMES
+
+    seeded = _discovered_name_seed(hass, data, discovered)
+    if (
+        seeded.get(CONF_BLE_DEVICE_NAME) in BASE_NAMES
+        and seeded.get(CONF_PROTOCOL_VARIANT) in (None, VARIANT_AUTO)
+    ):
+        seeded[CONF_PROTOCOL_VARIANT] = BASE
+    return seeded
+
+
+def _mianchong_settings(data: Mapping[str, Any]) -> dict[str, Any]:
+    from .profiles.mianchong import BASE
+
+    return {CONF_HAS_MASSAGE: data.get(CONF_PROTOCOL_VARIANT) == BASE}
+
+
 def _instant_comfort_models(_data: Mapping[str, Any]) -> Mapping[str, str]:
     from .profiles.instant_comfort import MODELS
 
@@ -6871,6 +6892,17 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
         "kingsdown",
         questions=(Question(CONF_PROTOCOL_VARIANT, _routes("kingsdown"), _kingsdown_device),),
         seed=_discovered_name_seed, derive=_kingsdown_settings, imports=("profiles.kingsdown",),
+    ),
+    "mianchong_sleep": SetupProfile(
+        owns={
+            CONF_MOTOR_COUNT: 2, CONF_HAS_MASSAGE: SET_BY_PROFILE,
+            CONF_DISABLE_ANGLE_SENSING: True, CONF_MOTOR_PULSE_DELAY_MS: 100,
+        },
+        questions=(Question(CONF_PROTOCOL_VARIANT, _routes("mianchong_sleep")),),
+        seed=_mianchong_seed, derive=_mianchong_settings, imports=("profiles.mianchong",),
+        title=lambda data: "Mianchong Sleep " + (
+            "air mattress" if data.get(CONF_PROTOCOL_VARIANT) == "air_mattress" else "bed base"
+        ),
     ),
     "instant_comfort": _asking(
         "instant_comfort",
