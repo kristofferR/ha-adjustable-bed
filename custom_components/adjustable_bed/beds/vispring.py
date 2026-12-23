@@ -132,7 +132,9 @@ class _Link:
     subscribed: dict[int, object] = field(default_factory=dict)
     ready: bool = False
     release_pending: bool = False
-    key_response_uncertain: bool = False
+    # Key writes nobody answered in time. A backend that does not correlate replies
+    # may hand such a late answer to a later write.
+    unanswered: int = 0
     led_mask: int = 0
     status_octet: int | None = None
     css_range: int | None = None
@@ -293,8 +295,6 @@ class VispringController(BedController):
 
         def admit() -> None:
             self._require_current(link)
-            if writer is link.roles.key and link.key_response_uncertain:
-                raise BedNotConnectedError("bed_stop_unconfirmed")
             if deadline is not None and (
                 cancel.is_set() or caller_cancelling() or loop.time() >= deadline
                 or (context is not None and (
@@ -354,9 +354,8 @@ class VispringController(BedController):
                     # its caller. Preserve that failure through the outer timer.
                     backend_timed_out = True
                     if submitted_at is not None and writer is link.roles.key and writer.response and backend is None:
-                        # This backend may match the delayed response to the next
-                        # write. Retire its key writer for the rest of this link.
-                        link.key_response_uncertain = True
+                        # At most as many as one full release can pay off.
+                        link.unanswered = min(link.unanswered + 1, app.RELEASE_TICKS)
                     raise
                 finally:
                     if lease_waiter is not None:
@@ -366,6 +365,9 @@ class VispringController(BedController):
                 raise
             if submitted_at is None:
                 note_frame_skipped()
+        else:
+            if submitted_at is not None and writer is link.roles.key and link.unanswered:
+                link.unanswered -= 1
         return submitted_at
 
     @staticmethod
@@ -385,19 +387,18 @@ class VispringController(BedController):
         last_error: BleakError | ConnectionError | TimeoutError | None = None
         sent = False
         # A hold sends its immediate release and ten zero ticks. An explicit
-        # idle STOP stops at the first completed write, using the same retry cap.
+        # idle STOP stops at the first confirmed write, using the same retry cap.
         for tick in range(app.RELEASE_TICKS + 1):
             started = loop.time()
+            # An answer may belong to an older, unanswered key. It pays that one
+            # off; the bitmap still goes out, and only a later answer confirms it.
+            confirms = not link.unanswered
             try:
                 submitted = await self._send(link, link.roles.key, zero, fresh, counted=idle_stop)
             except (BleakError, TimeoutError) as error:
                 if idle_stop and tick == 0 and not isinstance(error, TimeoutError):
                     raise
                 last_error = error
-                # Native BlueZ correlates its replies. Write commands have no
-                # ATT response to misassociate. Other timed-out writers must stop.
-                if link.key_response_uncertain:
-                    break
             except ConnectionError as error:
                 if idle_stop and tick == 0:
                     raise
@@ -405,9 +406,9 @@ class VispringController(BedController):
                 break
             else:
                 if submitted is not None:
-                    if idle_stop:
+                    if idle_stop and confirms:
                         return
-                    sent = True
+                    sent = sent or confirms
                     started = submitted
             if 0 < tick < app.RELEASE_TICKS:
                 await self._wait(fresh, started + _INTERVAL)

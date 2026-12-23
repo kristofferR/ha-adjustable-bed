@@ -414,7 +414,7 @@ async def test_final_admission_enforces_finite_deadline_before_timeout_callback(
 
 
 @pytest.mark.parametrize("failure", ["transient", "proxy_rejection", "timeout", "proxy_transport"])
-async def test_release_retries_transient_errors_but_fences_ambiguous_responses(public_motion, failure):
+async def test_release_goes_on_after_one_failed_neutral(public_motion, failure):
     _, _, client, move, _ = public_motion
     neutral_attempts = 0
     ambiguous = failure in {"timeout", "proxy_transport"}
@@ -441,19 +441,8 @@ async def test_release_retries_transient_errors_but_fences_ambiguous_responses(p
                         raise BleakError("transport failure") from APIConnectionError()
 
     client.write_gatt_char.side_effect = write
-    if ambiguous:
-        with pytest.raises(BedNotConnectedError) as first:
-            await move()
-        assert first.value.translation_key == "bed_stop_unconfirmed"
-        assert neutral_attempts == 2
-        client.write_gatt_char.reset_mock()
-        with pytest.raises(BedNotConnectedError) as second:
-            await move()
-        assert second.value.translation_key == "bed_stop_unconfirmed"
-        client.write_gatt_char.assert_not_awaited()
-    else:
-        await move()
-        assert neutral_attempts == 11
+    await move()
+    assert neutral_attempts == 11
 
 
 async def test_gesture_release_reports_unconfirmed_neutral(public_motion):
@@ -506,8 +495,8 @@ async def test_finite_move_keeps_its_wire_window_after_a_submitted_poll(public_m
     )
 
 
-async def test_poll_timeout_cannot_supply_a_response_to_the_next_motion(public_motion):
-    _, _, client, move, _ = public_motion
+async def test_an_unanswered_poll_holds_back_neither_a_motion_nor_stop(public_motion):
+    coordinator, _, client, move, _ = public_motion
     poll_started = asyncio.Event()
 
     async def write(_char, frame, *, response):
@@ -518,10 +507,13 @@ async def test_poll_timeout_cannot_supply_a_response_to_the_next_motion(public_m
 
     client.write_gatt_char.side_effect = write
     await poll_started.wait()
-    with pytest.raises(BedNotConnectedError) as error:
-        await move()
-    assert error.value.translation_key == "bed_stop_unconfirmed"
-    assert written(client) == [(codec.WRITE_UUID, "0004", True)]
+    # The first answer may be the poll's, so Stop asks for a second one.
+    await coordinator.async_stop_command()
+    neutral = (codec.WRITE_UUID, "040200000000", True)
+    assert written(client) == [(codec.WRITE_UUID, "0004", True), neutral, neutral]
+    client.write_gatt_char.reset_mock()
+    await move()
+    assert written(client)[-1] == neutral and len(written(client)) == 14
 
 
 @pytest.mark.parametrize("runtime", [False, True], ids=["setup", "runtime"])

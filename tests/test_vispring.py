@@ -311,7 +311,7 @@ async def test_public_scoped_stop_joins_expired_lease_cleanup(hass, acknowledged
 
     async def write(_char, data, **_kwargs):
         frames.append(data)
-        if data == PLAIN_NEUTRAL and not release_started.is_set():
+        if data == PLAIN_NEUTRAL:
             release_started.set()
             await finish_release.wait()
             if not acknowledged:
@@ -336,7 +336,7 @@ async def test_public_scoped_stop_joins_expired_lease_cleanup(hass, acknowledged
             for error in outcomes:
                 assert isinstance(error, BedNotConnectedError)
                 assert error.translation_key == "bed_stop_unconfirmed"
-        assert frames == [PLAIN_UP] * 9 + [PLAIN_NEUTRAL] * (11 if acknowledged else 1)
+        assert frames == [PLAIN_UP] * 9 + [PLAIN_NEUTRAL] * 11
     finally:
         finish_release.set()
         await coordinator.async_shutdown()
@@ -362,14 +362,15 @@ async def test_public_idle_stop_retries_on_the_same_link(hass, route):
     try:
         device_id = await register_service_target(hass, entry)
         with virtual_time(FakeClock()):
-            if route == "recovers":
+            if route != "all_time_out":
                 await hass.services.async_call(const.DOMAIN, "stop_all", {"device_id": device_id}, blocking=True)
-                assert attempts == 2
+                # Here the second answer may be the first write's, sent late.
+                assert attempts == (3 if plain else 2)
             else:
                 with pytest.raises(BedNotConnectedError) as error:
                     await hass.services.async_call(const.DOMAIN, "stop_all", {"device_id": device_id}, blocking=True)
                 assert error.value.translation_key == "bed_stop_unconfirmed"
-                assert attempts == (1 if plain else 11)
+                assert attempts == 11
     finally:
         await coordinator.async_shutdown()
 
@@ -400,14 +401,14 @@ async def test_public_hold_propagates_a_write_timeout_after_deadline(hass, monke
 @pytest.mark.parametrize(
     "route", ["command", "bluez", "uncorrelated_response", "all_time_out", "link_lost"],
 )
-async def test_public_hold_retries_neutral_timeouts_only_on_safe_writers(hass, monkeypatch, bluez_transport, route):
+async def test_public_hold_retries_neutral_timeouts(hass, monkeypatch, bluez_transport, route):
     plain = route in ("bluez", "uncorrelated_response")
     client = client_for(plain=plain, css=False)
     entry, coordinator, controller = await bind(hass, client)
     outcomes = observe_hold_delivery(monkeypatch, controller)
     motion, neutral = (PLAIN_UP, PLAIN_NEUTRAL) if plain else (GATEWAY_UP, GATEWAY_NEUTRAL)
     frames = []
-    unconfirmed = route in ("uncorrelated_response", "all_time_out", "link_lost")
+    unconfirmed = route in ("all_time_out", "link_lost")
 
     async def write(data):
         frames.append(data)
@@ -438,15 +439,41 @@ async def test_public_hold_retries_neutral_timeouts_only_on_safe_writers(hass, m
             else:
                 await hold_back_up(hass, device_id)
             assert outcomes == [Delivery.PARTIAL if unconfirmed else Delivery.SENT]
-            attempts = 1 if route in ("uncorrelated_response", "link_lost") else 11
-            assert frames == [motion] * 2 + [neutral] * attempts
-            if route == "uncorrelated_response":
-                with pytest.raises(BedNotConnectedError) as stop_error:
-                    await hass.services.async_call(const.DOMAIN, "stop_all", {
-                        "device_id": device_id,
-                    }, blocking=True)
-                assert stop_error.value.translation_key == "bed_stop_unconfirmed"
-                assert frames == [motion, motion, neutral]
+            assert frames == [motion] * 2 + [neutral] * (1 if route == "link_lost" else 11)
+    finally:
+        await coordinator.async_shutdown()
+
+
+async def test_an_unanswered_key_never_holds_back_a_later_stop(hass):
+    client = client_for(plain=True, css=False)
+    entry, coordinator, _ = await bind(hass, client)
+    frames = []
+    answers = False
+
+    async def write(_char, data, **_kwargs):
+        frames.append(data)
+        if not answers:
+            await asyncio.Event().wait()
+
+    async def stop():
+        frames.clear()
+        await hass.services.async_call(const.DOMAIN, "stop_all", {"device_id": device_id}, blocking=True)
+
+    client.write_gatt_char.side_effect = write
+    try:
+        device_id = await register_service_target(hass, entry)
+        with virtual_time(FakeClock()):
+            with pytest.raises(BedCommandTimedOutError):
+                await hold_back_up(hass, device_id)
+            assert frames == [PLAIN_UP] + [PLAIN_NEUTRAL] * 11
+            with pytest.raises(BedNotConnectedError) as error:
+                await stop()
+            assert error.value.translation_key == "bed_stop_unconfirmed"
+            assert frames == [PLAIN_NEUTRAL] * 11
+            answers = True
+            await stop()
+            assert frames == [PLAIN_NEUTRAL] * 11
+            await hold_back_up(hass, device_id)
     finally:
         await coordinator.async_shutdown()
 
