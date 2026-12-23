@@ -1,4 +1,4 @@
-"""Exercise both Solaire layouts, write modes and poll transitions at each instant."""
+"""Exercise both layouts, write modes, pump models and poll transitions at each instant."""
 
 import pytest
 
@@ -43,3 +43,17 @@ def test_solaire_session(instant, dual):
     side = "side_1" if dual else "single"
     assert state["solaire_auto_fill"] is True
     assert state[f"solaire_{side}_pressure"] == state[f"solaire_{side}_memory_2"] == (48 if dual else 36)
+
+
+@pytest.mark.parametrize("instant", [0, 1])
+def test_a_2618bd_pump_reads_pressure_through_the_settings_query(instant):
+    snapshot = wire_store.load(family="saatva_solaire")
+    case = snapshot["scenarios"]["saatva_solaire:2618bd"]
+    wire_store.require_full(case, snapshot)
+    run = wire_contract.timeline(case, snapshot["chars"], instant)
+    queries = [op.payload for op in run.operations if op.payload in (TX["pressure"], TX["settings"])]
+    assert queries[0] == TX["pressure"]
+    assert queries.count(TX["settings"]) > 1
+    state = {key: value for _, _, kind, key, value in run.published if kind == "state"}
+    assert state["solaire_side_1_memory_1"] == 12
+    assert state["solaire_side_1_memory_2"] is None

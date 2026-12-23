@@ -369,7 +369,7 @@ _BY_BED_TYPE: Final[dict[str, SideProfile]] = {
     "airwavy": SideProfile("AirWavy"),
     "cnzxa": SideProfile("众信安智能设备", frozenset({CONF_BLE_DEVICE_NAME})),
     "intex": SideProfile("INTEX Air Mattress Remote", frozenset({CONF_BLE_DEVICE_NAME})),
-    "saatva_solaire": SideProfile("Saatva Solaire"),
+    "saatva_solaire": SideProfile("Saatva Solaire / Digital Sleep"),
     "smart_air_bed": SideProfile("Smart Air Bed", frozenset({CONF_BLE_DEVICE_NAME})),
     "smart_zone_bed": SideProfile("Smart Zone Bed"),
     "smartbed": SideProfile("SmartBed", frozenset({CONF_HAS_MASSAGE}), variant_owned=True),

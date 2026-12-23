@@ -1251,6 +1251,8 @@ owns the body, posture and comfort adjustments.
 and ordinary status query reproduce eleven Solaire writes. Second-memory
 verbs, automatic fill and the extended query complete all eighteen in
 `tests/saatva_solaire_vectors.py`. The two apps use the same line framing.
+Digital Sleep is the Solaire app under another name. Its eighteen writes, reply
+layouts, sizes and timing are the same, so it shares Solaire's profile and bed type.
 Each profile picks its own notification stream and GATT roles. Only Smart
 Zone Bed holds commands and sends a release. The Saatva adjustable base
 continues to use Richmat 6E.

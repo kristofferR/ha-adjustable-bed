@@ -1133,10 +1133,11 @@ async def _cancel_held_button(entity: Entity, _call: ServiceCall) -> None:
     await entity.async_cancel_hold()
 
 
-# Beds that only take absolute targets: Stop can cancel what waits, nothing more.
+# Beds whose app has no Stop command: Stop can cancel what waits, nothing more.
 _NO_STOP_COMMAND: Final = {
     BED_TYPE_AI_MATTRESS: "ai_mattress_stop_unavailable",
     "sleepyq": "sleepyq_stop_unavailable",
+    "saatva_solaire": "solaire_stop_unavailable",
 }
 
 
