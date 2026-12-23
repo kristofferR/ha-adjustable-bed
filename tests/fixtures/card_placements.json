@@ -392,6 +392,9 @@
  "binary_sensor:ormatek_massage": {
   "card_section": "massage"
  },
+ "binary_sensor:orthowell_moving": {
+  "card_section": "firmness"
+ },
  "binary_sensor:powersbedding_alarm_enabled": {
   "card_section": "utility"
  },
@@ -926,6 +929,9 @@
   "card_section": "presets"
  },
  "button:ativita_meditacao": {
+  "card_section": "presets"
+ },
+ "button:auping_anti_snore_nudge": {
   "card_section": "presets"
  },
  "button:auxiliary_1_down": {
@@ -7142,6 +7148,18 @@
  "number:okimiki_light_seconds": {
   "card_section": "lighting"
  },
+ "number:orthowell_left_target": {
+  "card_section": "firmness"
+ },
+ "number:orthowell_pelvic_target": {
+  "card_section": "firmness"
+ },
+ "number:orthowell_right_target": {
+  "card_section": "firmness"
+ },
+ "number:orthowell_shoulder_target": {
+  "card_section": "firmness"
+ },
  "number:paramount_gearing_max": {
   "card_section": "utility"
  },
@@ -7956,6 +7974,12 @@
  "select:king_care_right_relief": {
   "card_section": "utility"
  },
+ "select:kingsdown_left_preset": {
+  "card_section": "firmness"
+ },
+ "select:kingsdown_right_preset": {
+  "card_section": "firmness"
+ },
  "select:l2motion_sound_mode": {
   "card_section": "utility"
  },
@@ -8660,6 +8684,12 @@
   "card_section": "hidden"
  },
  "sensor:ativita_routine": {
+  "card_section": "hidden"
+ },
+ "sensor:auping_serial": {
+  "card_section": "hidden"
+ },
+ "sensor:auping_software": {
   "card_section": "hidden"
  },
  "sensor:auto_pilot_2_progress": {
@@ -10022,6 +10052,18 @@
  "sensor:ormatek_smartbed_wake_count": {
   "card_section": "hidden"
  },
+ "sensor:orthowell_left_pressure": {
+  "card_section": "firmness"
+ },
+ "sensor:orthowell_pelvic_pressure": {
+  "card_section": "firmness"
+ },
+ "sensor:orthowell_right_pressure": {
+  "card_section": "firmness"
+ },
+ "sensor:orthowell_shoulder_pressure": {
+  "card_section": "firmness"
+ },
  "sensor:paramount_capabilities": {
   "card_section": "hidden"
  },
@@ -11200,6 +11242,9 @@
  },
  "switch:ativita_thighs": {
   "card_section": "massage"
+ },
+ "switch:auping_anti_snore_lift": {
+  "card_section": "utility"
  },
  "switch:auto_pilot_2_heater": {
   "card_section": "utility"

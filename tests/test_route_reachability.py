@@ -290,6 +290,30 @@ def ativita_cases() -> Iterator[Case]:
     yield Case("ativita", "ativita_lite:partial", scenario("ativita_lite:partial"), rows)
 
 
+def auping_cases() -> Iterator[Case]:
+    """The bed information picks the motors, and whether each side has its own controls."""
+    from scripts.wire_beds.auping import record
+    from tests.auping_vectors import VECTORS
+
+    for sid in scenario_ids("auping"):
+        setup = scenario(sid)
+        counts = setup.receiver_options["bed"]
+        bed_type, left, right = record(*counts)[90:93]
+        double = bed_type == 1 or counts == [0, 0, 0]
+        motors = 3 if counts == [0, 0, 0] else max(n if n in (2, 3) else 1 for n in (left, right))
+        shown = {None, "BACK", *(("LEGS",) if motors > 1 else ()), *(("HEAD",) if motors > 2 else ())}
+        rows = {
+            f"{action} {uuid}": bytes.fromhex(frame)
+            for action, inputs, frames in VECTORS
+            # The alarm needs a time, which the generic operations do not set.
+            if not str(inputs["kind"]).startswith("alarm")
+            and inputs.get("motor") in shown
+            and (double or inputs["side"] != "AB" or inputs["kind"] in ("move", "snore"))
+            for uuid, frame in frames
+        }
+        yield Case("auping", sid, setup, rows)
+
+
 def ictrl_x1_cases() -> Iterator[Case]:
     """The entry reply picks the controls. Stored local slots supply the recall targets."""
     from dataclasses import replace
@@ -1863,6 +1887,21 @@ def ahb_mybed_cases() -> Iterator[Case]:
     })
 
 
+def orthowell_cases() -> Iterator[Case]:
+    """Every pressure and query on both apps, and on both pumps of OrthoWell Smart."""
+    from tests.orthowell_vectors import ORTHO_WELL, SMART_QUERIES
+
+    letters = {f"{z}:{v}": f"S{z}b{v:03d}\n".encode() for z in "LR" for v in range(61)}
+    channels = {f"{c}:{v}": f"C>SETP>{c}>{v}\n".encode() for c in (0, 1) for v in range(61)}
+    yield Case("orthowell", "ortho_well", scenario("ortho_well"), {**ORTHO_WELL, **letters})
+    for dialect, sid, targets in (
+        ("dg_plus", "orthowell_smart", channels),
+        ("dg_minus", "orthowell_smart:dg_minus", letters),
+    ):
+        queries = {f"query:{i}": line for i, line in enumerate(SMART_QUERIES[dialect])}
+        yield Case("orthowell", dialect, scenario(sid), {**queries, **targets})
+
+
 def xpbase_cases() -> Iterator[Case]:
     from custom_components.adjustable_bed.profiles.xpbase import PROFILES
 
@@ -2028,11 +2067,13 @@ FAMILIES: tuple[Callable[[], Iterator[Case]], ...] = (
     ai_mattress_cases,
     xpbase_cases,
     sensai_cases,
+    auping_cases,
     ictrl_x1_cases,
     stawett_cases,
     ativita_cases,
     myisense_cases,
     ahb_mybed_cases,
+    orthowell_cases,
     neuma_cases,
     solaire_cases,
     bedtech_cases,
@@ -2175,3 +2216,34 @@ def test_air_pedic_mattress_routes(variant: str) -> None:
         assert {payload[2] for _,payload in reached if payload[7] == wire.SIDES[side]} >= (
             {1, 2} if ports == 2 else {3}
         )
+
+
+@pytest.mark.parametrize("variant", ["reverie", "epitome", "body_motion", "lifted"])
+def test_kingsdown_base_routes(variant: str) -> None:
+    from tests import kingsdown_vectors as vectors
+
+    drive = asyncio.run(entity_sends(scenario(f"kingsdown:{variant}")))
+    frames = set(vectors.BASES[variant].values())
+    if variant == "reverie":
+        frames.update(vectors.HEAD_MASSAGE, vectors.FOOT_MASSAGE)
+    assert {(s.char, s.payload) for s in drive.sends} == {
+        (vectors.WRITE[variant], bytes.fromhex(frame)) for frame in frames
+    }
+
+
+def test_kingsdown_pump_routes() -> None:
+    from tests import kingsdown_vectors as vectors
+
+    def firmness_action(controller: Any) -> Iterator[Operation]:
+        # The kingsdown_firmness action sets both zones of a side together.
+        for side, target, _frame in vectors.PUMP:
+            if isinstance(target, tuple):
+                yield f"action:{side}={target}", functools.partial(controller.set_pressures, side, *target)
+
+    drive = asyncio.run(entity_sends(scenario("kingsdown"), family_actions=firmness_action))
+    assert not drive.failures
+    reached = {s.payload for s in drive.sends if s.char == vectors.WRITE["pump"]}
+    assert not {bytes.fromhex(frame) for *_, frame in vectors.PUMP} - reached
+    # The four presets are entities of their own.
+    presets = {s.payload[3] for s in drive.sends if s.source.startswith("select:") and s.payload[2] == 3}
+    assert presets == {10, 24, 37, 50}

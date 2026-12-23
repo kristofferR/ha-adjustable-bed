@@ -36,11 +36,12 @@ app. Every guide follows the [bed guide format](BED_GUIDE_FORMAT.md).
 | [Adaptiq Sleep](beds/adaptiq.md) | Swiss Sense air mattresses with five firmness zones | |
 | [AHB MyBed](beds/ahb-mybed.md) | [Adjustable base](beds/keeson.md#ahb-mybed-base) and mattress pump with a firmness per side | |
 | [AI Bed and MPE Smart Bedding](beds/ai_bed.md) | Numbered AI Bed and MPE Smart Bedding models, Limos, HJ001, QRRM and the H122, M62BS and M61S adaptive mattresses | Shared |
-| [Air-Pedic](beds/air-pedic.md) | ANM and RAS mattresses, Reverie, RPLC and REV bases | Shared |
+| [Air-Pedic and Kingsdown SleepSmart](beds/air-pedic.md) | ANM and RAS mattresses, Reverie, RPLC and REV bases, SleepSmart pump and ZedBed bases | Shared |
 | [Aireloom Adapt / React](beds/aireloom-adapt.md) | Pressure mattresses with chamber controls and sleep recording | |
 | [Alya Smart Furnishing](beds/alya.md) | Alya app BLE types and twelve explicit layouts | |
 | [AMINACH Basic and Platinum](beds/aminach.md) | Basic and Platinum apps with one, two or three motors | Shared |
 | [Ativitá family](beds/ativita.md) | Ativitá, Sono Quality, Kenko Light, NipponBrasil, Probel Controle, Kenko Patto Relax, Fisiosonno, Bell’Arte, Takeda Colchões, RelaxMag Infinity, Vida Mais, Haiflex, Sleep AZ, Damie, Trinomio, Plenosono, 7Connect, Ativitá Lite | Shared |
+| [Auping](beds/auping.md) | Auping Connect with the Smart Base remote: one to three motors, single, double and large beds | |
 | [Auto Pilot 2.0](beds/auto-pilot-2.md) | Diamond Mattress firmness, heating, vibration, massage and sleep readings | |
 | [AVEK Ergo System and MOTECK Bluetooth adapters](beds/avek.md) | AVEK firmness controls and MOTECK TBA5 / SIGMA BK, BLE Adapter and UMEC BLE Adapter motor controls | Shared |
 | [BANVILLE SMART CONTROL](beds/banville.md) | SmartBed and SmartBedD receivers, with two through five motors | |
@@ -95,6 +96,7 @@ app. Every guide follows the [bed guide format](BED_GUIDE_FORMAT.md).
 | [Okin CB37](beds/okin-cb37.md) | CB37 receivers selected by the Calma app | |
 | [OKIN Smart Sleep](beds/smart-sleep.md) | The OKIN Smart Sleep app | |
 | [Okin SoundWave](beds/okin-soundwave.md) | Symphony Sleep Sense and Secret Motion Bed | Shared |
+| [Ortho-Well air mattresses](beds/orthowell.md) | Shoulder and pelvic zones, or a left and a right side | Shared |
 | [Paramount](beds/paramount.md) | The Paramount bed operation app | |
 | [Personal Comfort / Instant Comfort](beds/personal-comfort.md) | Personal Comfort and Instant Comfort ANM and RA air units, Malouf and Reverie bases | |
 | [Relax Motion](beds/relax-motion.md) | Relax Motion numeric models and app-page routes | |

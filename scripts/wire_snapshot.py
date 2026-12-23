@@ -2481,6 +2481,10 @@ class Coordinator:
         if updates:
             self.save_app_state()
 
+    async def async_ensure_connected(self, reset_timer: bool = True) -> bool:
+        """Only a reconnect row in the plan opens another link."""
+        return self.is_connected
+
     record_command_trace = _ignore
     clear_position_feedback = resume_disconnect_timer = _ignore
     remember_limoss_remote_capabilities = remember_limoss_remote_features = _ignore

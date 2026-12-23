@@ -503,6 +503,9 @@
       "local_name": "ATs-*"
     },
     {
+      "local_name": "AUPING_CM*"
+    },
+    {
       "local_name": "AUR[MN]*"
     },
     {
@@ -1049,6 +1052,12 @@
     },
     {
       "local_name": "DFR[MN]*"
+    },
+    {
+      "local_name": "DG+*"
+    },
+    {
+      "local_name": "DG-*"
     },
     {
       "local_name": "DGR[MN]*"

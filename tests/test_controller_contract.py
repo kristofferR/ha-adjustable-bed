@@ -158,6 +158,8 @@ def _protocol_variant_for_bed_type(bed_type: str) -> str | None:
     """Return a deterministic protocol variant for factory-completeness tests."""
     if bed_type == "air_pedic":
         return "anm"
+    if bed_type == "kingsdown":
+        return "pump"
     if bed_type == "myisense":
         return "queen"
     if bed_type == "intellibed":
@@ -188,6 +190,8 @@ def _protocol_variant_for_bed_type(bed_type: str) -> str | None:
         return "k1"
     if bed_type == const.BED_TYPE_FITBED:
         return "double"
+    if bed_type == const.BED_TYPE_ORTHOWELL_SMART:
+        return "dg_plus"
     if bed_type in const.GLAMOUR_BED_TYPES:
         return "left"
     if bed_type == const.BED_TYPE_BANVILLE:
