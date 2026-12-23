@@ -685,10 +685,11 @@ VIBRADORM_FAMILY: Final = AppFamily(
     step="vibradorm",
     row=BED_TYPE_VIBRADORM,
     name="Vibradorm",
-    apps="VMAT, Froli Control, Caresse Diamant, Werkmeister, V-MAT Basic",
+    apps="VMAT, Froli Control, riposa remote, Caresse Diamant, Werkmeister, V-MAT Basic",
     answers={
         "vmat": _vibradorm_app("vmat", "VMAT"),
         "froli": _vibradorm_app("froli", "Froli Control"),
+        "riposa": _vibradorm_app("riposa", "riposa remote"),
         "caresse": _vibradorm_app("caresse", "Caresse Diamant"),
         "werkmeister": _vibradorm_app("werkmeister", "Werkmeister"),
         "vmatbasic": Answer(BED_TYPE_VMATBASIC, label="V-MAT Basic", keeps_settings=True),

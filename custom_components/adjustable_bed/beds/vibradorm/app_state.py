@@ -7,6 +7,7 @@ from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Literal
 
 from ...app_session import app_session, drop_app_sessions
+from ...const import VIBRADORM_NORDIC_APPS
 
 if TYPE_CHECKING:
     from homeassistant.core import HomeAssistant
@@ -146,9 +147,9 @@ def _address(address: str) -> str:
 def _key(
     address: str, app_profile: str, control_type: ControlType, remote: str | None,
 ) -> tuple[str, str, ControlType, str | None]:
-    if app_profile not in ("caresse", "werkmeister", "vmat", "froli"):
+    if app_profile not in ("caresse", "werkmeister", *VIBRADORM_NORDIC_APPS):
         raise ValueError("Unknown app profile")
-    if app_profile in ("vmat", "froli"):
+    if app_profile in VIBRADORM_NORDIC_APPS:
         from ...profiles.vibradorm import get_app_remote
 
         if control_type != get_app_remote(app_profile, remote).control_type or isinstance(control_type, bool):

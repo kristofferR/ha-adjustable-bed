@@ -116,8 +116,10 @@ CONF_VIBRADORM_RGB: Final = "vibradorm_rgb"
 CONF_VIBRADORM_LIGHT_EXTENSION: Final = "vibradorm_light_extension"
 VIBRADORM_APP_PROFILES: Final = {
     "caresse": "Caresse Diamant", "werkmeister": "Werkmeister", "vmat": "VMAT",
-    "froli": "Froli Control",
+    "froli": "Froli Control", "riposa": "riposa remote",
 }
+VIBRADORM_NORDIC_APPS: Final = ("vmat", "froli", "riposa")
+"""Apps that pick a remote, resolve exact GATT roles and need a proven bond."""
 VIBRADORM_APP_ONBOARDING_TIMEOUT_SECONDS: Final = 10.0
 # HA operation budget includes the app's bounded queries and native OS pairing.
 # It is not an app/device pairing timing claim.

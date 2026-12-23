@@ -216,6 +216,13 @@
     {
       "manufacturer_id": 65535,
       "manufacturer_data_start": [
+        186,
+        190
+      ]
+    },
+    {
+      "manufacturer_id": 65535,
+      "manufacturer_data_start": [
         192,
         255
       ]

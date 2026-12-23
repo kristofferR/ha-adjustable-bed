@@ -51,7 +51,7 @@ Some beds require OS-level Bluetooth pairing before the integration can communic
 | Leggett & Platt Okin variant (Prodigy CE, Prodigy 2, Prodigy 2L, U Series, or LP Control with an LP BED receiver) | ✅ Yes |
 | Leggett & Platt Gen2 (LP Control with an LP Comfort Connect base) | ✅ Yes |
 | Logicdata SimplicityFrame | ✅ Yes |
-| Vibradorm (legacy setup and the VMAT, Caresse Diamant and Werkmeister apps) | ✅ Yes |
+| Vibradorm (legacy setup and the VMAT, riposa remote, Caresse Diamant and Werkmeister apps) | ✅ Yes |
 | V-MAT Basic | ❌ No |
 | Sleep Number Climate 360 / FlexFit (Fuzion) | ✅ Yes |
 | Sleep Number i8 / 360 FlexFit 2 (BAM/MCR) | ❌ No |

@@ -473,6 +473,7 @@ from .const import (
     SVANE_VARIANT_JENSEN_LINON,
     VARIANT_AUTO,
     VIBRADORM_APP_PROFILES,
+    VIBRADORM_NORDIC_APPS,
     VIBRADORM_RESTORED_CONTROLS,
     VIBRADORM_WERKMEISTER_CONTROLS,
     VMATBASIC_PROFILES,
@@ -1555,14 +1556,14 @@ def _vibradorm_title(data: Mapping[str, Any]) -> str:
         return f"V-MAT Basic: {product}" if product else "V-MAT Basic"
     app = data.get(CONF_VIBRADORM_APP_PROFILE, "")
     control = str(data.get(CONF_VIBRADORM_CONTROL_TYPE))
-    if app in ("vmat", "froli"):
+    if app in VIBRADORM_NORDIC_APPS:
         from .profiles.vibradorm import app_remotes
 
         remotes = app_remotes(app)
 
         remote = data.get(CONF_VIBRADORM_VMAT_REMOTE)
         detail = (
-            f"Remote {remote} ({remotes[remote].asset})"
+            remotes[remote].title(remote)
             if isinstance(remote, str) and remote in remotes else None
         )
     elif app == "werkmeister":
@@ -1579,7 +1580,7 @@ def _vmat_remotes(_data: Mapping[str, Any]) -> Mapping[Any, str]:
     from .profiles.vibradorm import app_remotes
 
     return {
-        remote: f"Remote {remote} ({profile.asset})"
+        remote: profile.title(remote)
         for remote, profile in app_remotes(_data[CONF_VIBRADORM_APP_PROFILE]).items()
     }
 
@@ -5474,6 +5475,14 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
         title=_vibradorm_title,
     ),
     f"{BED_TYPE_VIBRADORM_APP}@froli": _asking(
+        BED_TYPE_VIBRADORM_APP,
+        questions=(Question(CONF_VIBRADORM_VMAT_REMOTE, _vmat_remotes),),
+        normalize=_vibradorm_normalize,
+        validate=_vibradorm_errors,
+        derive=_vibradorm_profile,
+        title=_vibradorm_title,
+    ),
+    f"{BED_TYPE_VIBRADORM_APP}@riposa": _asking(
         BED_TYPE_VIBRADORM_APP,
         questions=(Question(CONF_VIBRADORM_VMAT_REMOTE, _vmat_remotes),),
         normalize=_vibradorm_normalize,

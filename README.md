@@ -192,7 +192,7 @@ open its guide. Each guide says whether the bed has been tested.
 | [Teralife](docs/beds/teralife.md) | Teralife | Teralife / Bioquantico massage mattress |
 | [TiMOTION AHF](docs/beds/timotion-ahf.md) | TiMOTION AHF | TiMOTION |
 | [TSI RFP](docs/beds/tsi-rfp.md) | TSI RFP | TSI RFP |
-| [Vibradorm](docs/beds/vibradorm.md) | [Caresse Diamant](docs/beds/vibradorm.md#caresse-and-werkmeister), [Froli Control](docs/beds/vibradorm.md#froli-control), [Lattoflex](docs/beds/vibradorm.md#lattoflex), [V-MAT Basic](docs/beds/vibradorm.md#v-mat-basic), Vibradorm remotes, [VMAT](docs/beds/vibradorm.md#vmat), [Werkmeister](docs/beds/vibradorm.md#caresse-and-werkmeister) | Caresse, Lattoflex, Vibradorm, Werkmeister |
+| [Vibradorm](docs/beds/vibradorm.md) | [Caresse Diamant](docs/beds/vibradorm.md#caresse-and-werkmeister), [Froli Control](docs/beds/vibradorm.md#froli-control), [Lattoflex](docs/beds/vibradorm.md#lattoflex), [riposa remote](docs/beds/vibradorm.md#riposa-remote), [V-MAT Basic](docs/beds/vibradorm.md#v-mat-basic), Vibradorm remotes, [VMAT](docs/beds/vibradorm.md#vmat), [Werkmeister](docs/beds/vibradorm.md#caresse-and-werkmeister) | Caresse, Lattoflex, riposa, Vibradorm, Werkmeister |
 | [Vindö](docs/beds/vindo.md) | Vindö | Carpe Diem Beds |
 | [Zinus智能](docs/beds/zinus.md) | Zinus智能 | Zinus |
 | [ZLEEP AI](docs/beds/zleep.md) | ZLEEP AI | ZLEEP motor beds, air mattresses and pillows |
