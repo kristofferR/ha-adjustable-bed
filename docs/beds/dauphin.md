@@ -21,13 +21,13 @@ FJORA, FJORA CONFORT, FJORA SIGNATURE, and FJORA DUO.
 
 | Model | Motor controls | Memory recall | Light and massage | Alarm |
 |---|---|---|---|---|
-| FJORA | Head, Feet | None | None | Daily |
+| FJORA | Head, Feet | 2 slots | None | Daily |
 | FJORA CONFORT | Head, Feet, Tilt | 2 slots | Yes | Daily |
 | FJORA SIGNATURE | Head, Feet, Tilt, Lumbar | 2 slots | Yes | Daily |
 | FJORA DUO | Left head, Right head, Both heads, Left tilt, Right tilt, Both tilts, Feet | 2 slots | None | Daily |
 <!-- /generated -->
 
-Both receiver routes offer flat, zero gravity, TV and anti-snore recall. The P2 route can save zero gravity, TV, anti-snore and the memory slots available on the selected model. The integration presents each save as an explicitly confirmed action.
+Both receiver routes offer flat, zero gravity, TV and anti-snore recall. The P2 route can save zero gravity, TV, anti-snore and both memory slots. The integration presents each save as an explicitly confirmed action.
 
 FJORA DUO uses one Bluetooth connection. Its left and right head and tilt sections can move individually or together. The feet move together on a shared actuator.
 

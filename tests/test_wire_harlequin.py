@@ -64,7 +64,7 @@ class _Trace:
         run = wire_contract.timeline(case, snapshot["chars"], instant, write_ms=7)
         self.writes: dict[str, list[tuple[int, str]]] = defaultdict(list)
         self.reports: dict[str, list[tuple[str, dict[str, object]]]] = defaultdict(list)
-        queries = {"00c0"} if not self.sleep else {_MFP, _STATE, "2a000003810101"}
+        queries = {"00c0"} if not self.sleep else {_MFP, _STATE, _MASSAGE, "2a000003810101"}
         if self.split and self.sleep:
             queries = {_MFP, _STATE, _MASSAGE, _LEFT, _RIGHT}
         subscriptions = []
@@ -406,10 +406,11 @@ def test_massage_and_diagnostic_queries(trace: _Trace) -> None:
         frames = {
             on: "aa000002010140",
             off: "aa000002010141",
-            timer: "aa000002010101",
-            mode: "aa000002010101",
-            "massage_head_up": "aa000002010100",
-            "massage_foot_up": "aa000002010100",
+            # Each press reads the levels and sends the one after.
+            timer: "aa00000201014a",
+            mode: "aa000002010144",
+            "massage_head_up": "aa000002010151",
+            "massage_foot_up": "aa000002010156",
         }
     else:
         queries = [_MASSAGE, _LEFT, _RIGHT, _MFP, _STATE]
@@ -463,6 +464,12 @@ def test_massage_and_diagnostic_queries(trace: _Trace) -> None:
             massage_timer=20,
         )
     for name, frame in frames.items():
+        if trace.sleep and not trace.split and name not in (on, off):
+            assert writes[name] == [(0, _MASSAGE), (7, frame)]
+            continue
+        if trace.sleep and not trace.split:
+            assert writes[name] == [(0, frame)]
+            continue
         assert writes[name] == [(0, frame), (307 if trace.sleep and trace.split else 7, queries[0])]
     assert (
         writes["button:harlequin_status_refresh"]

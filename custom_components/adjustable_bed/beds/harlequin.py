@@ -95,6 +95,8 @@ class HarlequinController(OkinUartController):
         self._split_alarms: dict[int, xiaobao.AlarmStatus] = {}
         self._alarm_events = (asyncio.Event(), asyncio.Event())
         self._split_massage: tuple[xiaobao.MassageStatus, xiaobao.MassageStatus] | None = None
+        self._massage_levels: xiaobao.MassageLevels | None = None
+        self._massage_event = asyncio.Event()
         self._sleep_state: xiaobao.SleepSettings | None = None
         self._reported_anti_snore: xiaobao.SleepSettings | None = None
         self._settings_event = asyncio.Event()
@@ -306,10 +308,31 @@ class HarlequinController(OkinUartController):
         if self.profile.split_sleep and control in ("head", "foot"):
             raise self.not_supported("massage")
         link, cancel = self._live(), self._coordinator.cancel_command
-        if await self._write(link, self.profile.massage(control, self._wire_side()), cancel):
+        levels = xiaobao.MASSAGE_OFF
+        if self.profile.massage_needs_levels and control not in ("on", "off"):
+            levels = await self._current_massage(link, cancel)
+        frame = self.profile.massage(control, self._wire_side(), levels)
+        # A level-based bed is asked before each step, so a reply here could only be mistaken for that one.
+        if await self._write(link, frame, cancel) and not self.profile.massage_needs_levels:
             if self.profile.split_sleep and await _wait(cancel, harlequin.MASSAGE_REFRESH_SECONDS):
                 return
             await self._write(link, self.profile.status_queries[0], cancel, track=False)
+
+    async def _current_massage(self, link: Link, cancel: asyncio.Event) -> xiaobao.MassageLevels:
+        """Read the levels before every step: the handset and the timer change them too."""
+        self._massage_levels = None
+        self._massage_event.clear()
+        if not await self._write(link, xiaobao.MASSAGE_QUERY, cancel, track=False):
+            raise asyncio.CancelledError
+        try:
+            async with asyncio.timeout(1):
+                await cancellable(self._massage_event.wait(), cancel)
+        except TimeoutError as error:
+            raise invalid("dauphin_massage_state_unknown") from error
+        self._live(link)
+        if self._massage_levels is None:
+            raise invalid("dauphin_massage_state_unknown")
+        return self._massage_levels
 
     async def massage_toggle(self) -> None:
         if self.profile.sleep:
@@ -370,6 +393,9 @@ class HarlequinController(OkinUartController):
         elif (alarm := self.profile.alarm_status(data)) is not None:
             self._alarm = alarm
             self._publish_alarm(alarm)
+        elif self.profile.massage_needs_levels and (levels := xiaobao.massage_levels(data)) is not None:
+            self._massage_levels = levels
+            self._massage_event.set()
         if not self.profile.sleep:
             return
         if (mfp := xiaobao.mfp_status(data)) is not None:
@@ -422,7 +448,8 @@ class HarlequinController(OkinUartController):
         self._split_alarms.clear()
         for event in self._alarm_events:
             event.set()
-        self._split_massage = None
+        self._split_massage = self._massage_levels = None
+        self._massage_event.set()
         self._reported_anti_snore = None
         self._mfp_light = None
         self._mfp_features = ()
