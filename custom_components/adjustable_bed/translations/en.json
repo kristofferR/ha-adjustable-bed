@@ -24046,7 +24046,7 @@
       "message": "The selected receiver does not offer the Bluetooth write and notification channels required by this Zinus智能 model."
     },
     "zinus_massage_timer_required": {
-      "message": "Start a head or foot massage timer before cycling intensity."
+      "message": "Start the head or foot massage before cycling its mode."
     },
     "aeroflex_receiver": {
       "message": "Aeroflex requires the confirmed receiver with a Bluetooth name containing 6BR and a compatible write-without-response characteristic."
