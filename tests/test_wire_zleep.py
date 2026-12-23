@@ -1,4 +1,4 @@
-"""ZLEEP AI's two-way replay: handshake, spacing, release, lost link and clock."""
+"""ZLEEP AI and SLEEPONE AI two-way replay: handshake, spacing, release, lost link and clock."""
 
 from __future__ import annotations
 
@@ -70,3 +70,44 @@ def test_the_clock_and_a_one_time_alarm_follow_the_time() -> None:
         record = bytes.fromhex(alarm)
         assert record[0] == 2 and record[1].bit_count() == 1 and not record[1] & 0x80
         assert record[2:] == bytes((7, 30, 18))
+
+
+# --- SLEEPONE AI ---------------------------------------------------------------
+
+
+@pytest.mark.parametrize("instant", (0, 1))
+@pytest.mark.parametrize("model", ("", ":a12", ":a8", ":a6", ":p1", ":p2"))
+def test_sleepone_opens_without_a_handshake_and_tells_the_time_twice(model, instant) -> None:
+    writes = replay("sleepone" + model, instant)
+    assert all(not isinstance(value, str) for rows in writes.values() for _, value in rows)
+    clock = [value for _, value in writes["connect"] if value]
+    # An A12's page takes over ten seconds to read, so its second pass falls within it.
+    passes = 2 if model == ":a12" else 1
+    assert [value[1] == 4 for value in clock] == [True, False] * 2 * passes
+    # Half a second follows every write, except before a stop.
+    rows = sorted((at, value) for rows in writes.values() for at, value in rows)
+    for (earlier, _), (later, value) in zip(rows, rows[1:], strict=False):
+        is_stop = value is not None and value[0] == 11 and value[2] == 0
+        assert later - earlier >= 500 or is_stop or later - earlier <= 10
+
+
+@pytest.mark.parametrize("instant", (0, 1))
+def test_a_sleepone_hold_starts_once_and_always_gets_its_stop(instant) -> None:
+    writes = replay("sleepone", instant)
+    values = {name: [value for _, value in rows if value] for name, rows in writes.items()}
+    start, stop = (11, 1, 1), (11, 1, 0)
+    assert values["lease:expire"] == [start, stop]
+    assert values["lease:stop"][:2] == [start, stop]
+    assert values["fault:link_loss"] == [start]
+    # The next link sends the owed stop before anything else.
+    assert writes["reconnect:fault:link_loss"][0][1] == stop
+
+
+def test_the_sleepone_clock_and_one_time_alarm_follow_the_time() -> None:
+    clocks, alarms = [], []
+    for instant in (0, 1):
+        writes = replay("sleepone", instant)
+        clocks.append(next(v[2] for _, v in writes["sync_clock"] if v and v[1] == 3))
+        alarms.append(next(v[2] for _, v in writes["alarm:once"] if v))
+    assert clocks[0] != clocks[1]
+    assert all(bytes.fromhex(alarm)[1].bit_count() == 1 for alarm in alarms)

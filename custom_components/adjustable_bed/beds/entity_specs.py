@@ -53,6 +53,9 @@ class ControllerButtonSpec:
     requires_confirmation: bool = field(default=False, kw_only=True)
     # Reject ordinary presses before command admission.
     enforce_confirmation: bool = field(default=False, kw_only=True)
+    # What to know before confirming: an ``exceptions`` key for an ordinary press,
+    # and the card's ``confirm.<key>`` text in its dialog.
+    confirmation_key: str | None = field(default=None, kw_only=True)
     # An explicitly acknowledged action; an ordinary button press cannot grant it.
     confirmed_press_fn: MotorCommandCallable | None = field(default=None, kw_only=True)
     # Re-evaluate negotiated availability on connect and disconnect.
@@ -193,6 +196,8 @@ class ControllerMediaPlayerSpec:
     power_key: StateKey[bool | None] | None = field(default=None, kw_only=True)
     # Reported playing (True) or paused (False).
     playing_key: StateKey[bool | None] | None = field(default=None, kw_only=True)
+    # Reported name of the current track.
+    title_key: StateKey[str | None] | None = field(default=None, kw_only=True)
     # Reported volume in the bed's own steps, ``volume_min`` to ``volume_max``.
     volume_key: StateKey[int | None] | None = field(default=None, kw_only=True)
     volume_min: int = field(default=0, kw_only=True)
@@ -357,6 +362,9 @@ class MotorControlSpec:
     translation_placeholders: Mapping[str, str] | None = field(default=None, kw_only=True)
     # The app draws no Down button for this motor, so close_fn is never offered.
     opens_only: bool = field(default=False, kw_only=True)
+    # One press runs until STOP or the end of travel. The card presses once and
+    # neither repeats it nor stops the motor on release.
+    single_press: bool = field(default=False, kw_only=True)
     # A two-link pair may only operate this motor through the parent.
     combined_only: bool = field(default=False, kw_only=True)
     # Logical sides drive the same physical actuator on a single receiver.

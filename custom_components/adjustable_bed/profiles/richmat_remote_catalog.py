@@ -36,14 +36,15 @@ class Control(NamedTuple):
     save_gesture: Gesture = ONCE
 
 
-type LightPage = Literal["", "wheel", "eight", "long", "timer"]
+type LightPage = Literal["", "wheel", "eight", "long", "timer", "steps", "strip"]
 
 
 class Remote(NamedTuple):
     """One distinct remote and the product codes that show it."""
 
     codes: str
-    controls: tuple[int, ...]
+    # Places in ``CONTROLS``, or the controls themselves.
+    controls: tuple[int | Control, ...]
     # The app's wake actions, in its order.
     alarms: str = ""
     # 1: left only. 2: left and right. 3: also both together.
