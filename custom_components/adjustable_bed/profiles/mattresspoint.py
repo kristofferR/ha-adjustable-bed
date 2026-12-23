@@ -146,11 +146,8 @@ def alarm(
     """Encode a weekday mask or the app's local one-shot selection."""
     if repeat == 128:
         today = (hour, minute) > (now_hour, now_minute)
-        repeat = (
-            (1 if weekday == 7 else 128 >> (7 - weekday))
-            if today
-            else (2 if weekday == 7 else 128 >> (6 - weekday))
-        )
+        # The app overflows Saturday's "tomorrow" into the repeat bit; Sunday is bit 0.
+        repeat = 1 << ((weekday if today else weekday + 1) % 7)
     return codec.alarm((repeat, mode, hour, minute, 0, 1, 0))
 
 

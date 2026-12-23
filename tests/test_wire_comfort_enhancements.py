@@ -49,7 +49,7 @@ def test_receiver_applies_artifact_vectors_and_rejects_altered_fields() -> None:
     write("ebfe161e0f142d0602041133f84a")  # alarm_A
     assert bed.alarm == (6, 45, 4, True, 0xF8)
     with pytest.raises(ValueError, match="invalid Comfort Enhancements alarm fields"):
-        write("ebfe161e0f142d0602081133f846")  # Different day mask, valid checksum.
+        write("ebfe161e0f142d0602101133f83e")  # Neither today's nor tomorrow's bit.
     assert bed.alarm == (6, 45, 4, True, 0xF8)
     write("ebfe161e0f14ffff02ffffffffc3")  # alarm_disable
     assert bed.alarm is None and notifications == []
@@ -105,7 +105,8 @@ def test_clock_alarm_and_renewed_motion_on_each_usable_layout(instant: int) -> N
                 )
             else:
                 minute, hour, massage_a, massage_b, memory = alarm
-                mask = 0xFF if op.command == "alarm:disable" else 2**day
+                passed = (hour, minute) <= (now.hour, now.minute)
+                mask = 0xFF if op.command == "alarm:disable" else 2 ** ((day + passed) % 7)
                 assert op.payload[:-1] == bytes(
                     (
                         0xEB,

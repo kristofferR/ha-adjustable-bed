@@ -12,7 +12,6 @@ from custom_components.adjustable_bed.beds.gmmotor.protocol import (
     Material,
     clock_frames,
     countdown_frames,
-    countdown_minutes,
     delete_alarm,
     desk_packet,
     light_color,
@@ -56,17 +55,6 @@ def test_calendar_and_timezone_order() -> None:
     assert clock_frames(datetime(2023, 1, 1, tzinfo=UTC))[0][-2] == 0
     with pytest.raises(ValueError):
         clock_frames(local.replace(tzinfo=None))
-
-
-def test_single_alarm_reconstructs_minutes_and_rolls_nonpositive_by_24_hours() -> None:
-    now = datetime(2026, 11, 3, 20, 30, 59, tzinfo=UTC)
-    assert countdown_minutes(now.replace(hour=21, minute=0, second=1), now) == 30
-    assert countdown_minutes(now.replace(second=0), now) == 1440
-    assert countdown_minutes(now.replace(hour=20, minute=29), now) == 1439
-    # The source compares epoch seconds, not wall-time timedelta arithmetic.
-    target = datetime(2026, 10, 25, 3, 30, tzinfo=timezone(timedelta(hours=1)))
-    before = datetime(2026, 10, 25, 1, 30, tzinfo=timezone(timedelta(hours=2)))
-    assert countdown_minutes(target, before) == 180
 
 
 def test_specialized_command_vectors() -> None:

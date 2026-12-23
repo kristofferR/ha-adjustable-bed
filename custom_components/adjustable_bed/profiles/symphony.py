@@ -382,16 +382,14 @@ def clock(selector: int, now: datetime) -> bytes:
 
 
 def alarm_week(mask: int, requested: datetime, now: datetime) -> int:
-    """Keep the artifact's raw weekday/equal-time behavior, including Sunday 128."""
+    """Name the day of a one-time alarm.
+
+    For later on a Sunday the app overflows into the repeat bit; Sunday is bit 0.
+    """
     if mask > 0 and mask != 128:
         return mask
-    raw_weekday = now.isoweekday()
-    exponent = (
-        (raw_weekday + 1) % 7
-        if int(requested.timestamp() * 1000) <= int(now.timestamp() * 1000)
-        else raw_weekday
-    )
-    return 1 << exponent
+    passed = int(requested.timestamp() * 1000) <= int(now.timestamp() * 1000)
+    return 1 << ((now.isoweekday() + passed) % 7)
 
 
 def alarm_mode(selector: int, mode: str, *, split: bool = False) -> int:

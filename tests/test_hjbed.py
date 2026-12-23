@@ -893,7 +893,8 @@ async def test_query_and_delete_retire_only_the_source_alarm_records(coordinator
     [
         ("2026-10-25T01:30:00", 3, 180),
         ("2026-03-29T01:30:00", 3, 60),
-        ("2026-10-25T01:30:00", 1, 1440),
+        # Tomorrow's 01:30 is 25 hours away the day the clocks go back.
+        ("2026-10-25T01:30:00", 1, 1500),
     ],
 )
 async def test_single_alarm_epoch_minutes_across_dst(

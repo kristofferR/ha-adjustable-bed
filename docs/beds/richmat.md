@@ -4293,8 +4293,8 @@ label and nullable repeat metadata remain available after restart. An unsolicite
 add-success event cannot replace that metadata with a guessed selection. Repeat-list observations preserve full bean
 equality; an escalation replaces only the first matching number. Query clears the
 observed list before replies; deletion removes the first selected full bean.
-Single-alarm countdowns subtract epoch seconds across DST changes and retain the
-86400-second fallback when the target is not later.
+Single-alarm countdowns run to the next time the local clock shows the chosen
+hour and minute, also across a daylight saving change.
 
 Light timeout is 0 to 900 seconds (0 means always on), except blue, which offers
 1800 to 28800 seconds. Color sends one 10-byte GATT write containing both
@@ -5810,9 +5810,9 @@ with the requested values:
 | Time sync: 2026-11-03 13:00:00+01:00 | `6e200c0802016ae9ccc00185`; `6e200d080301380b030d0000fa` |
 <!-- /generated -->
 
-Single-alarm date and current time are truncated to minutes. A nonpositive
-difference adds one day once. A single-alarm preference is saved only on its
-ACK. Repeat alarms use an explicit slot or the smallest unoccupied slot in the
+Single-alarm date and current time are truncated to minutes. A time that has
+passed means the next time the local clock shows it. A single-alarm preference
+is saved only on its ACK. Repeat alarms use an explicit slot or the smallest unoccupied slot in the
 observed list. Automatic slots are checked and retained for all targets before
 any target writes. The normal snore menu excludes HNRN, HQRN, HSRN, HURN, M7RN
 and MJRN.
@@ -7244,9 +7244,10 @@ weekday subsets are unavailable. Cancelling writes the zero countdown pair.
 Protocol diagnostics retain the last alarm Home Assistant sent for which the
 bed acknowledged the countdown. This history survives a restart without
 resending the alarm. Use **Reapply saved alarm** to send that time, wake
-position and repeat setting again. Like the app's Save button after a restore,
-it uses the wake position's default alarm code. **Set alarm** uses the selected
-product's code. A confirmed cancellation clears the saved alarm.
+position and repeat setting again, with the same code of the selected product
+that **Set alarm** uses. (The app's Save button after a restore falls back to a
+code shared by all products, which is another position on some of them.) A
+confirmed cancellation clears the saved alarm.
 Use **Set bed clock** to synchronize hours, minutes and seconds. Alarm and
 clock writes stay framed on Nordic too. **Exit Limit** is an explicit operation,
 not an unconditional connect-time unlock.
@@ -7374,7 +7375,6 @@ Mode presets that send STOP when released, with no side:
 | Setting | Frames |
 |---|---|
 | 300 minutes, memory 1 | `6E 05 2C 00 9F` / `6E 06 01 2E A3` |
-| Reapply saved memory 2, 300 minutes | `6E 05 2C 00 9F` / `6E 06 01 2F A4` |
 | Cancel | `6E 05 00 00 73` / `6E 06 00 00 74` |
 | Once | `6E 14 00 FE 80` |
 | Daily | `6E 14 01 FE 81` |
@@ -7591,9 +7591,9 @@ with [`sync_clock`](../SERVICES.md#sync_clock), once for a shared receiver.
 For MS600 alarms, set `hour` (0–23), `minute` (0–59) and `mode`: `zero_g`,
 `anti_snore`, `tv`, `memory_1`, `memory_2` or `memory_3`. A live clock-support
 announcement is required. The low countdown half precedes the high/action half;
-cancellation sends both halves as zero. Countdown uses minute-truncated epoch
-differences, adding 86,400 seconds when nonpositive, so an equal time means
-1,440 minutes, preserving the app's behavior through local offset changes.
+cancellation sends both halves as zero. The countdown runs to the next time the
+local clock shows the chosen hour and minute, also across a daylight saving
+change; the current minute means tomorrow.
 
 `anti_snore` is restricted to MS300-SH and exposes the direct BED consequence of the app's excluded phone
 microphone algorithm: one normal anti-snore command on the default left side.

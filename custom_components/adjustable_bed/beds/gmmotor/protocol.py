@@ -64,22 +64,6 @@ def countdown_frames(minutes: int, opcode: int) -> tuple[bytes, bytes]:
     return codec.countdown(minutes, opcode)
 
 
-def countdown_minutes(target: datetime, now: datetime) -> int:
-    """Source 0x777d30: local minute records, then one fixed 86400s rollover.
-
-    It compares epoch seconds after reconstructing both local date records with
-    zero seconds. The nonpositive branch adds 24 hours, including across DST;
-    it does not advance the local calendar to its next date.
-    """
-    if target.utcoffset() is None or now.utcoffset() is None:
-        raise ValueError("Alarm times require an explicit timezone")
-    seconds = int(target.replace(second=0, microsecond=0).timestamp()) - int(
-        now.replace(second=0, microsecond=0).timestamp()
-    )
-    minutes = int(seconds / 60)
-    return minutes if minutes > 0 else int((seconds + 86400) / 60)
-
-
 def repeating_alarm(fields: tuple[int, int, int, int, int, int]) -> bytes:
     """Encode all six source bean fields, including its distinct record flag."""
     if any(not 0 <= x <= 255 for x in fields):

@@ -171,7 +171,7 @@ class Request:
         if op == "single":
             assert self.when is not None
             return p.countdown(
-                p.countdown_minutes(dt_util.now(), self.when), CONTROLS["lounge"].opcode
+                p.single_alarm_minutes(dt_util.now(), self.when), CONTROLS["lounge"].opcode
             )
         if op == "cancel_single":
             return p.countdown(0, 0)

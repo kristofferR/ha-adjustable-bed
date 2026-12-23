@@ -13,6 +13,7 @@ from typing import TYPE_CHECKING, Final
 
 from homeassistant.util import dt as dt_util
 
+from ...alarm import countdown_minutes
 from ...card import CARD_UTILITY
 from ...const import CONF_GMMOTOR_SIDE, CONF_PRODUCT_TYPE
 from ...controller_state import StateKey, sided
@@ -43,7 +44,6 @@ from .protocol import (
     Material,
     clock_frames,
     countdown_frames,
-    countdown_minutes,
     delete_alarm,
     light_color,
     light_timeout,

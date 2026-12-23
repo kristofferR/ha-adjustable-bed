@@ -8,6 +8,7 @@ from datetime import datetime
 from math import trunc
 from typing import Final
 
+from ...alarm import countdown_minutes
 from ...codec import richmat as codec
 from ..goodvibe.receive import Notifications
 
@@ -59,11 +60,10 @@ def sync_time(now: datetime, zone: datetime) -> tuple[bytes, bytes]:
     )
 
 
-def countdown_minutes(now: datetime, when: datetime) -> int:
-    delta = when.timestamp() - now.timestamp()
-    if trunc(delta / 60) <= 0:
-        delta += 86400
-    return trunc(delta / 60)
+def single_alarm_minutes(now: datetime, when: datetime) -> int:
+    """Whole minutes to the alarm, as the app counts them; a passed time means its next one."""
+    minutes = trunc((when.timestamp() - now.timestamp()) / 60)
+    return minutes if minutes > 0 else countdown_minutes(when, now)
 
 
 def countdown(minutes: int, opcode: int) -> tuple[bytes, bytes]:
