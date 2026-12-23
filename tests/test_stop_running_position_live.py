@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
-from collections.abc import AsyncGenerator
+from collections.abc import AsyncGenerator, Callable
 from dataclasses import dataclass
 from typing import Any
 from unittest.mock import AsyncMock, patch
@@ -16,10 +16,20 @@ from homeassistant.core import HomeAssistant
 from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.adjustable_bed import services
+from custom_components.adjustable_bed.beds.base import CONTROLLER_GESTURE_RELEASE
+from custom_components.adjustable_bed.beds.starcode import accessory_group
 from custom_components.adjustable_bed.const import DOMAIN
 from custom_components.adjustable_bed.coordinator import AdjustableBedCoordinator
 from scripts import wire_inputs, wire_snapshot
-from tests.test_stop_running_position import STAR_INTERRUPT, STAR_STOP
+from tests.test_stop_running_position import (
+    BOX25_INTERRUPT,
+    LIFT_INTERRUPT,
+    STAR_INTERRUPT,
+    STAR_STOP,
+    WORD_STOP,
+    flat,
+    head_up,
+)
 
 pytestmark = pytest.mark.usefixtures("mock_coordinator_connected")
 
@@ -91,6 +101,122 @@ async def live(
                     yield bed
                 finally:
                     await bed.coordinator.async_shutdown()
+
+
+# Beds whose pressed Stop ends with the app's interrupt.
+BEDS = [
+    pytest.param(scenario, options, stop, interrupt, id=name)
+    for name, scenario, options, stop, interrupt in (
+        ("m5x5", "starcode_m5x5", {"maker": b"star"}, STAR_STOP, STAR_INTERRUPT),
+        ("m1x12", "starcode_m1x12", {"maker": b"star"}, STAR_STOP, STAR_INTERRUPT),
+        (
+            "sleepys-star", "sleepys_box25:box25_star", {"maker": b"star"},
+            STAR_STOP, STAR_INTERRUPT,
+        ),
+        ("sleepys-box25", "sleepys_box25:box25_legacy", {}, WORD_STOP, BOX25_INTERRUPT),
+        ("elite-star", "sleepys_elite_app:box25_star", {}, STAR_STOP, STAR_INTERRUPT),
+        (
+            "elite-box25", "sleepys_elite_app:box25_star", {"sleepys_elite_selector": "BOX25"},
+            WORD_STOP, BOX25_INTERRUPT,
+        ),
+        (
+            "lumbar", "adjustable_lumbar:adjustable_lumbar_star", {"maker": b"STAR"},
+            STAR_STOP, STAR_INTERRUPT,
+        ),
+        ("adjustable", "adjustable_bed:adjustable_bed_star_5a", {}, STAR_STOP, STAR_INTERRUPT),
+        ("lift", "star_elevate", {}, STAR_STOP, LIFT_INTERRUPT),
+        ("sealy", "sealy_posturematic", {}, STAR_STOP, STAR_INTERRUPT),
+        (
+            "m1x12-lift", "star_elevate:adjustable_comfort_m1x12", {}, STAR_STOP, LIFT_INTERRUPT,
+        ),
+    )
+]
+
+
+async def disconnect(bed: AdjustableBedCoordinator) -> None:
+    await bed.async_disconnect("intentional", serialize_with_commands=True)
+
+
+async def poll_then_idle(bed: AdjustableBedCoordinator) -> None:
+    with contextlib.suppress(NotImplementedError):
+        await bed.async_execute_controller_command(lambda ctrl: ctrl.read_positions())
+    await bed.async_disconnect("idle_timeout", serialize_with_commands=True)
+
+
+async def let_go(bed: AdjustableBedCoordinator) -> None:
+    token = CONTROLLER_GESTURE_RELEASE.set(True)
+    try:
+        await bed.async_stop_command()
+    finally:
+        CONTROLLER_GESTURE_RELEASE.reset(token)
+
+
+async def group_cleanup(bed: AdjustableBedCoordinator) -> None:
+    await accessory_group._stop([bed], accessory_group._CleanupStopScope(releases_hold=True))
+
+
+async def cancelled(bed: AdjustableBedCoordinator, movement: Any, after_s: float) -> None:
+    """A movement cancelled before its first key still runs its release."""
+
+    async def move(controller: Any) -> None:
+        asyncio.get_running_loop().call_later(after_s, bed.cancel_command.set)
+        await asyncio.sleep(0)
+        await movement(controller)
+
+    await bed.async_execute_controller_command(move)
+
+
+async def cancelled_move(bed: AdjustableBedCoordinator) -> None:
+    await cancelled(bed, head_up, 0.02)
+
+
+async def cancelled_preset(bed: AdjustableBedCoordinator) -> None:
+    await cancelled(bed, flat, 0)
+
+
+@pytest.mark.parametrize(
+    ("scenario", "options", "stop", "interrupt", "after"),
+    [
+        pytest.param(*bed.values, after, id=f"{bed.id}-{after.__name__}")
+        for bed in BEDS
+        for after in (
+            disconnect, poll_then_idle, let_go, group_cleanup, cancelled_move, cancelled_preset
+        )
+        # Only the StarCode beds and lifts move in a group.
+        if after is not group_cleanup or str(bed.values[0]).startswith("star")
+    ],
+)
+async def test_no_ordinary_stop_follows_the_interrupt(
+    hass: HomeAssistant,
+    scenario: str,
+    options: dict[str, Any],
+    stop: bytes,
+    interrupt: bytes,
+    after: Callable[[AdjustableBedCoordinator], Any],
+) -> None:
+    """Had the first STOP got lost, that one would start the position that still waits."""
+    async with live(hass, scenario, **options) as bed:
+        coordinator = bed.coordinator
+        await coordinator.async_execute_controller_command(flat)
+        stopped = await bed.sent(coordinator.async_stop_command())
+        assert (stopped[0], stopped[-1]) == (stop, interrupt)
+        sent = await bed.sent(after(coordinator))
+        # Some of these movements get their first key out, which then needs its release.
+        assert sent[:1] != [stop] or sent[-1] == interrupt
+        if coordinator.is_connected:
+            # A pressed Stop always goes out, and a later key gets its own release.
+            assert (await bed.sent(coordinator.async_stop_command()))[0] == stop
+            moved = await bed.sent(coordinator.async_execute_controller_command(head_up))
+            assert moved[-1] == stop
+
+
+@pytest.mark.parametrize("scenario", ["starcode_m5x5", "starcode_m1x12"])
+async def test_a_disconnect_without_a_stop_keeps_its_release(
+    hass: HomeAssistant, scenario: str
+) -> None:
+    async with live(hass, scenario, maker=b"star") as bed:
+        await bed.coordinator.async_execute_controller_command(flat)
+        assert await bed.sent(disconnect(bed.coordinator)) == [STAR_STOP]
 
 
 @pytest.mark.parametrize("target", [5, 40])

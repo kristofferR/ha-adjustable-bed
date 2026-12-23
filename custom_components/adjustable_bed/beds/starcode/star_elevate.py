@@ -196,6 +196,8 @@ class StarElevateController(ProfileExecution[Okin5AProfile], RunningPosition, St
                 _LOGGER.debug("Could not stop ELEVATE notifications", exc_info=True)
 
     async def _send_stop(self) -> None:
+        if self._interrupted:
+            return
         stop = self.profile.stop
         await self.write_command(
             self.profile.frame("stop"),
@@ -207,6 +209,7 @@ class StarElevateController(ProfileExecution[Okin5AProfile], RunningPosition, St
     async def interrupt(self) -> None:
         """Send the app's interruptMotor key. Flat runs on until it, whatever Stop does."""
         await self.write_command(self.profile.frame("interrupt"), cancel_event=asyncio.Event())
+        self._interrupted_client = self.client
 
     async def _interrupt_group(self) -> None:
         """As a lift or main, ordinary motion interrupts the other group members."""

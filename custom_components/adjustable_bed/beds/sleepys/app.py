@@ -468,6 +468,8 @@ class SleepysEliteAppController(RunningPosition):
         acknowledge_context: CommandContext | None = None,
     ) -> bool:
         """Send and settle a release with a fresh event, even after cancellation."""
+        if builder == "stop" and self._interrupted:
+            return True
         client = self.client
         if client is None or not client.is_connected:
             return False
@@ -1664,7 +1666,7 @@ class SleepysEliteAppController(RunningPosition):
                 if preempted.cleanup_stop_sent:
                     preempted.cleanup_stop_sent = False
                     return
-        await self._send_with_cleanup("stop")
+        await self._stop_then_interrupt(send("stop"), None)
 
     async def preset_flat(self) -> None:
         await self.send("flatPosition")

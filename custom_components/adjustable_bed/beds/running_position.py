@@ -9,13 +9,19 @@ from __future__ import annotations
 import asyncio
 import contextlib
 from collections.abc import Awaitable, Callable
-from typing import Any, ClassVar
+from typing import TYPE_CHECKING, Any, ClassVar
 
 from ..command_scheduler import PAIRED_CLEANUP_STOP
 from .base import CONTROLLER_GESTURE_RELEASE, MOVEMENT_RELEASE, BedController
 from .cancellation import settled
 
+if TYPE_CHECKING:
+    from bleak import BleakClient
+
 type _Send = Callable[[], Awaitable[object]]
+
+# Shorter frames hold nothing down: they wake the box or ask for its state.
+_SHORTEST_KEY = 5
 
 
 class RunningPosition(BedController):
@@ -34,9 +40,22 @@ class RunningPosition(BedController):
     # through the shared writer reports them to the two methods below.
     position_frames: frozenset[bytes] = frozenset()
     motor_frames: frozenset[bytes] = frozenset()
+    # The link whose last key was the app's interrupt.
+    _interrupted_client: BleakClient | None = None
+
+    @property
+    def _interrupted(self) -> bool:
+        """Whether the interrupt was the last key on this link, so no key is down.
+
+        An ordinary STOP must not follow it by itself. If the STOP before the interrupt
+        got lost, that one would start the position it was meant to end.
+        """
+        return self._interrupted_client is not None and self._interrupted_client is self.client
 
     def _frame_submitted(self, frame: bytes) -> None:
         """A recall counts from here: a failed write may still have reached the bed."""
+        if len(frame) >= _SHORTEST_KEY:
+            self._interrupted_client = None
         if frame in self.position_frames:
             self._position_started()
 
@@ -98,8 +117,8 @@ class RunningPosition(BedController):
 
         await settled(_send_both(press, stop))
 
-    async def _stop_then_interrupt(self, stop: _Send, interrupt: _Send) -> None:
-        """Send the app's interrupt command last.
+    async def _stop_then_interrupt(self, stop: _Send, interrupt: _Send | None) -> None:
+        """Send the app's interrupt command last. None if it could move a bed standing still.
 
         On these boxes the ordinary STOP is also what sets a recalled position moving
         (#372). If a recall never got its release, this STOP starts it, so the
@@ -108,7 +127,16 @@ class RunningPosition(BedController):
         if only_releases():
             await stop()
             return
-        await settled(_send_both(stop, interrupt))
+        self._interrupted_client = None  # A pressed Stop always sends its STOP.
+        if interrupt is None:
+            await stop()
+            return
+
+        async def last() -> None:
+            await interrupt()
+            self._interrupted_client = self.client
+
+        await settled(_send_both(stop, last))
 
 
 def only_releases() -> bool:

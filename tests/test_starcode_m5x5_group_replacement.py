@@ -39,6 +39,7 @@ async def test_registered_replacement_waits_for_prior_cleanup(
     for member in members:
 
         async def write(command: bytes, *, owner=member, **kwargs: object) -> None:
+            owner.controller._frame_submitted(command)  # As the replaced writer does.
             writes.append((owner.address, command))
 
         member.controller.write_command.side_effect = write
@@ -80,7 +81,8 @@ async def test_registered_replacement_waits_for_prior_cleanup(
         for lift in members[1:]:
             assert (lift.address, action_frame(lift.controller, action)) in after[8:]
             if replacement != "flat":
-                assert after[-4:].count((lift.address, bytes.fromhex("5a010310300fa5"))) == 1
+                # The main only got the interrupt, so no STOP may follow it there.
+                assert after[-3:].count((lift.address, bytes.fromhex("5a010310300fa5"))) == 1
         assert delays == (2 if replacement == "flat" else 1)
         assert all(not member._command_scheduler.has_pending for member in members)
     finally:

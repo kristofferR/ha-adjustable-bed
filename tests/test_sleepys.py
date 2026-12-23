@@ -1219,8 +1219,10 @@ class TestSleepysBox25Controller:
             ):
                 await method()
 
-            assert mock_write.call_args_list[0].args[0] == arm_frame
-            assert mock_write.call_args_list[1].args[0] == Box25Commands.STAR_PRESET_TERMINATOR
+            # The preset before may still be asking for its position.
+            sent = [call.args[0] for call in mock_write.call_args_list]
+            keys = [frame for frame in sent if frame != Box25Commands.QUERY_STATUS]
+            assert keys == [arm_frame, Box25Commands.STAR_PRESET_TERMINATOR]
 
     async def test_program_memory_uses_starcode_long_press_sequence(
         self,
