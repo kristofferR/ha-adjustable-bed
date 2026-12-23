@@ -246,7 +246,9 @@ frames is profile data. LowRider's Flat timers and massage levels stay its own.
 iFit Transformer 1.0 (4) reproduces all 40 of its command arrays through
 `codec/okin_5a.py`. It opens, repeats and closes a session as the other iFlex
 apps do, so it is a profile on their shared controller. iFit's keys are the
-same, but its refresh times, save gesture and light timing are not. See
+same, but its refresh times, save gesture and light timing are not. The older
+package `com.rle.beddingworld.iFit` 1.0 (2) sends the same 40 arrays with the same
+timing, so it uses this profile too. See
 [iFit Transformer](../beds/okin-5a.md#ifit-transformer).
 
 ## Snore Monitor BED records
@@ -451,6 +453,7 @@ Two payload shapes address the controller: `STANDARD` (`01`) and `BILATERAL`
 | `recall` | Presets and memory recall: repeats, release delay and release frame |
 | `memory_save`, `memory_slots`, `memory_payload` | Memory programming and capacity |
 | `massage_levels` | Wire byte for each user-facing level |
+| `motion_payload` | Payload of every motor frame, for an app that picks it by bed instead of layout |
 | `fixed_rate` | Repeats keep absolute offsets instead of waiting after each write |
 | `bootstrap` | Queries sent after notifications start |
 | `name_rule` | Device names the app accepts |
@@ -463,6 +466,7 @@ Two payload shapes address the controller: `STANDARD` (`01`) and `BILATERAL`
 | `DREAMOTION` | Dreamotion 1.0.5 |
 | `DREAMHD` | Dream Motion HD 1.0.4 |
 | `DREAM_MOTION` | Dream Motion 2.4.3 (bed type `dream_motion`) |
+| `DREAM_RELAX`, `DREAM_RELAX_MIDDLE_RAIL` | Dream Relax 1.0.1 (bed type `dream_relax`) |
 
 Bed types, transports, layouts, hold and release timing, recall and save timing,
 memory slots and massage levels are generated from these definitions into the

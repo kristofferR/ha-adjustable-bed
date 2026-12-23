@@ -101,6 +101,7 @@ from .const import (
     BED_TYPE_DEWERT_SMART_REMOTE,
     BED_TYPE_DOUBLESLEEP,
     BED_TYPE_DREAM_MOTION,
+    BED_TYPE_DREAM_RELAX,
     BED_TYPE_DREAMOTION_SMART,
     BED_TYPE_DUNLOPILLO,
     BED_TYPE_DUNLOPILLO_OFFLINE,
@@ -740,6 +741,7 @@ _OWNED_BY_BED_TYPE: Final[dict[str, frozenset[str]]] = {
     BED_TYPE_VITAPUR_RISEPRO: GENERIC_FIELDS,
     BED_TYPE_SMART_BED_LEA: GENERIC_FIELDS,
     BED_TYPE_DREAM_MOTION: GENERIC_FIELDS,
+    BED_TYPE_DREAM_RELAX: GENERIC_FIELDS,
     "dreamotion_smart": GENERIC_FIELDS - {CONF_MOTOR_PULSE_COUNT},
     BED_TYPE_FLEXX_LINK: _APP_DEFINED - {CONF_PROTOCOL_VARIANT},
     "flexx_motion": _APP_DEFINED - {CONF_PROTOCOL_VARIANT},
@@ -3913,9 +3915,25 @@ def _avanti_settings(data: Mapping[str, Any]) -> Mapping[str, Any]:
     }
 
 
-def _lea_settings(data: Mapping[str, Any]) -> Mapping[str, Any]:
-    model = jiecang_profiles.LEA_MODELS.get(str(data.get(CONF_PROTOCOL_VARIANT)))
-    return {} if model is None else {CONF_HAS_MASSAGE: model.massage, CONF_HAS_LIGHT: model.light}
+def _jiecang_model_app(
+    bed_type: str, models: Mapping[str, jiecang_profiles.LeaModel | jiecang_profiles.DreamRelaxModel], repeat_ms: int,
+) -> SetupProfile:
+    """Smart Bed LEA and Dream Relax ask for the bed, which decides its massage and light."""
+
+    def settings(data: Mapping[str, Any]) -> Mapping[str, Any]:
+        model = models.get(str(data.get(CONF_PROTOCOL_VARIANT)))
+        return {} if model is None else {CONF_HAS_MASSAGE: model.massage, CONF_HAS_LIGHT: model.light}
+
+    return SetupProfile(
+        owns={
+            CONF_MOTOR_COUNT: 2,
+            CONF_HAS_MASSAGE: SET_BY_PROFILE,
+            CONF_DISABLE_ANGLE_SENSING: True,
+            CONF_MOTOR_PULSE_DELAY_MS: repeat_ms,
+        },
+        questions=(Question(CONF_PROTOCOL_VARIANT, _routes(bed_type), lambda _data: REQUIRED),),
+        derive=settings,
+    )
 
 
 def _a80_models(_data: Mapping[str, Any]) -> Mapping[str, str]:
@@ -7204,16 +7222,8 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
     ),
     BED_TYPE_VITAPUR_RISEPRO: _jiecang_layout_app(BED_TYPE_VITAPUR_RISEPRO),
     BED_TYPE_DREAM_MOTION: _jiecang_layout_app(BED_TYPE_DREAM_MOTION),
-    BED_TYPE_SMART_BED_LEA: SetupProfile(
-        owns={
-            CONF_MOTOR_COUNT: 2,
-            CONF_HAS_MASSAGE: SET_BY_PROFILE,
-            CONF_DISABLE_ANGLE_SENSING: True,
-            CONF_MOTOR_PULSE_DELAY_MS: 200,
-        },
-        questions=(Question(CONF_PROTOCOL_VARIANT, _routes(BED_TYPE_SMART_BED_LEA), lambda _data: REQUIRED),),
-        derive=_lea_settings,
-    ),
+    BED_TYPE_SMART_BED_LEA: _jiecang_model_app(BED_TYPE_SMART_BED_LEA, jiecang_profiles.LEA_MODELS, 200),
+    BED_TYPE_DREAM_RELAX: _jiecang_model_app(BED_TYPE_DREAM_RELAX, jiecang_profiles.DREAM_RELAX_MODELS, 100),
     BED_TYPE_DUROFLEX_WAVE: SetupProfile(
         owns={
             CONF_MOTOR_COUNT: SET_BY_PROFILE,
