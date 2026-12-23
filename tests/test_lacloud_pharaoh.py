@@ -117,6 +117,15 @@ def test_only_a_new_bed_is_offered_the_app_beside_the_others(sighting, name, off
         assert recommend_profile({const.CONF_BED_TYPE: BED}, info, {}) is None
 
 
+@pytest.mark.parametrize("service", [service for service, _ in const.KEESON_FALLBACK_GATT_PAIRS])
+def test_a_betterliving_bed_is_still_recognized_without_a_question(sighting, service):
+    info = sighting("OKIN-BLE00000", service)
+    found, configured = detect_new_bed(info), detect_bed_type_detailed(info)
+    assert (found.bed_type, found.confidence) == (configured.bed_type, configured.confidence)
+    assert found.bed_type == const.BED_TYPE_KEESON and found.confidence == 0.9
+    assert BED not in (found.ambiguous_types or ())
+
+
 def _client(*, write=("write", "write-without-response"), services=None):
     described = wire_inputs.layouts()[BED]
     described = {

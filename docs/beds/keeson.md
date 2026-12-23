@@ -9994,7 +9994,8 @@ boundaries.
 #### Setup
 
 The app connects to any bed with `OKIN` in its Bluetooth name. Many other beds have
-such a name, so setup asks which app the bed uses. Choose **라클라우드 파라오
+such a name, so setup asks which app the bed uses, unless another service already
+identifies the bed. Choose **라클라우드 파라오
 모션케어 app (BODYFRIEND LACLOUD Pharaoh)**. No pairing or PIN is needed.
 
 The app also controls a separate LACLOUD bedside speaker with a mood light. That
