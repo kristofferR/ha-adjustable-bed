@@ -33,6 +33,8 @@ RELEASE_TO_STOP_S: Final = 0.15
 STOP_WRITES: Final = 8
 STOP_WAIT_S: Final = 0.3
 BUSY_RETRY_S: Final = 0.7
+# Home Assistant's own limit on how long a preset listens for a refusal. The app has none.
+BUSY_REPLY_S: Final = 0.7
 # A STOP frame this long after a preset means the bed has arrived.
 ARRIVAL_MIN_S: Final = 1.0
 # Without that report the app takes the preset to be over after a minute.

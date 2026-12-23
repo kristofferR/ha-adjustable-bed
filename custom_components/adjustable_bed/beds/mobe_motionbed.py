@@ -356,7 +356,10 @@ class MobeMotionBedController(BedController):
         self.forward_controller_state_updates(PRESET_RUNNING(started is not None))
 
     async def recall(self, name: str) -> None:
-        """Send a preset, once more if the bed was busy, and end it only if interrupted."""
+        """Send a preset, once more if the bed was busy, and stop it only if interrupted.
+
+        The bed runs it alone, so losing the link afterwards does not end it.
+        """
         cancel = self._coordinator.cancel_command
         loop = asyncio.get_running_loop()
         running = False
@@ -376,7 +379,7 @@ class MobeMotionBedController(BedController):
                 await self._write(app.PRESETS[name], cancel, on_submit=submitted)
                 if not running:
                     return
-                await self._wait(app.BUSY_RETRY_S, self._refused, cancel, self._link_lost)
+                await self._wait(app.BUSY_REPLY_S, self._refused, cancel, self._link_lost)
                 if cancel.is_set():
                     return
                 running = False

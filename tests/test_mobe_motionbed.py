@@ -143,7 +143,7 @@ def bed(mock_coordinator_connected, monkeypatch) -> Bed:
         AsyncMock(side_effect=receiver.connect),
     )
     monkeypatch.setattr(app, "REFRESH_MS", REFRESH_MS)
-    for name in ("INIT_DELAY_S", "INIT_WAIT_S", "RELEASE_TO_STOP_S", "STOP_WAIT_S", "BUSY_RETRY_S"):
+    for name in ("INIT_DELAY_S", "INIT_WAIT_S", "RELEASE_TO_STOP_S", "STOP_WAIT_S", "BUSY_RETRY_S", "BUSY_REPLY_S"):
         monkeypatch.setattr(app, name, 0.02)
     monkeypatch.setattr(app, "ARRIVAL_MIN_S", 0.03)
     return receiver
@@ -463,7 +463,7 @@ async def test_a_refused_preset_is_sent_once_more(hass, bed):
 
 
 async def test_stop_during_a_preset_sends_no_motor_release(hass, bed, monkeypatch):
-    monkeypatch.setattr(app, "BUSY_RETRY_S", 9)
+    monkeypatch.setattr(app, "BUSY_REPLY_S", 9)
     await setup(hass, bed)
     bed.writes.clear()
     task = asyncio.create_task(act(hass, "button", "press", "preset_zero_g"))
@@ -473,6 +473,18 @@ async def test_stop_during_a_preset_sends_no_motor_release(hass, bed, monkeypatc
         await asyncio.wait((task,))
     assert bed.moved == [v.PRESETS["zero_g"], v.STOP]
     assert running(hass) == "off"
+
+
+async def test_a_preset_whose_link_drops_is_left_to_run(hass, bed, monkeypatch):
+    monkeypatch.setattr(app, "BUSY_REPLY_S", 9)
+    await setup(hass, bed)
+    bed.writes.clear()
+    task = asyncio.create_task(act(hass, "button", "press", "preset_flat"))
+    await bed.saw(v.PRESETS["flat"])
+    bed.link.drop()
+    async with asyncio.timeout(3):
+        await task
+    assert bed.moved == [v.PRESETS["flat"]]
 
 
 async def test_a_running_preset_survives_a_reconnect(hass, bed):
