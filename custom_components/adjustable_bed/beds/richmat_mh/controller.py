@@ -44,7 +44,7 @@ from ...const import (
 from ...controller_state import StateKey, StateUpdate
 from ...detection import is_mac_like_name
 from ...errors import invalid
-from ...profiles import doctor_sleep
+from ...profiles import doctor_sleep, rmbed
 from ...profiles.posh_lavish import APP as POSH_LAVISH
 from ...profiles.richmat import RICHMAT_MH, RichmatProfile
 from ...profiles.richmat_thomas import APP as THOMAS_APP
@@ -316,7 +316,7 @@ def resolve_model(
     sentinel (Idealbed also asks for names starting with ``Cool Touch``), and a
     prefix without a live model is reported as invalid.
     """
-    if app == doctor_sleep.APP and protocol_variant not in (None, VARIANT_AUTO) and not protocol_variant.startswith(MODEL_VARIANT_PREFIX):
+    if app in (doctor_sleep.APP, *rmbed.BUILDS) and protocol_variant not in (None, VARIANT_AUTO) and not protocol_variant.startswith(MODEL_VARIANT_PREFIX):
         return None, "unknown_model"
     if app in RICHMAT_MH_APP_CATALOGS.values() and protocol_variant == "sleep":
         return "sleep", None
@@ -334,6 +334,8 @@ def resolve_model(
         return None, "no_name"
     if app in ("idealbed", "wsilver2", "americanstar", "bailey2", "tx", "bedtech_classic", doctor_sleep.APP, THOMAS_APP) and len(name) >= 10 and name[:10].lower() == COOL_TOUCH:
         return None, "choose_model"
+    if app in rmbed.BUILDS:
+        return rmbed.model_for_name(app, name)
     prefix = name[:4].lower()
     if prefix == "qrrm":
         return None, "choose_model"
@@ -1628,7 +1630,7 @@ class RichmatMhController(ProfileExecution[RichmatProfile], BedController, YogaP
                 break
         if write is None or notify is None:
             raise ValueError("The Richmat MH app needs a writable and a notifying characteristic")
-        if self.app in (POSH_LAVISH, doctor_sleep.APP) and (
+        if self.app in (POSH_LAVISH, doctor_sleep.APP, *rmbed.BUILDS) and (
             selected_service is None or write not in selected_service.characteristics
         ):
             raise ValueError("The selected Richmat MH service has no matching write characteristic")

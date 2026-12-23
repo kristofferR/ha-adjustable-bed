@@ -8,7 +8,13 @@ from typing import Final
 from ...codec import smartlife as wire
 from ...controller_state import StateKey, StateUpdate
 from ...profiles import smartlife as app
-from ..entity_specs import ControllerStateBinarySensorSpec, ControllerStateSensorSpec
+from ..entity_specs import (
+    ControllerStateBinarySensorSpec,
+    ControllerStateSensorSpec,
+    SleepShare,
+    SleepSide,
+    sleep_share_sensor_spec,
+)
 
 MODE: Final = StateKey[bool | None]("smartlife_combined")
 SPEED: Final = StateKey[bool | None]("smartlife_fast")
@@ -35,6 +41,21 @@ FIRMNESS: Final = {
     for z, zone in (("", ""), *((z, name + "_") for z, name in app.ZONES.items()))
 }
 SAVED: Final = {key: StateKey[int | None](f"{value}_memory") for key, value in FIRMNESS.items()}
+# The order the parser reports today's figures in.
+SLEEP_SHARES: Final[tuple[SleepShare, ...]] = (
+    "sleep_score",
+    "deep_sleep",
+    "light_sleep",
+    "tossing",
+)
+SLEEP: Final = {
+    (s, share): StateKey[int | None](f"smartlife_{app.SIDES[s]}_{share}")
+    for s in "LR"
+    for share in SLEEP_SHARES
+}
+SLEEP_RATING: Final = {
+    s: StateKey[str | None](f"smartlife_{app.SIDES[s]}_sleep_rating") for s in "LR"
+}
 PRESSURE: Final = {
     (s, z): StateKey[float | None](f"smartlife_{app.SIDES[s]}_{zone}_pressure")
     for s in "LR"
@@ -90,6 +111,34 @@ def updates(
         if op == "BS" and isinstance(value, int):
             return [RELIEF[side](app.RELIEF[value])]
     return []
+
+
+def sleep(side: str, *values: int) -> list[StateUpdate]:
+    """Rate a night as the iOBED app does. It shows no data as zeros or below."""
+    good = values[0] >= 60
+    known = good or (values[0] >= 0 and any(v > 0 for v in values[1:]))
+    return [
+        SLEEP_RATING[side](("good" if good else "poor") if known else None),
+        *(
+            SLEEP[side, share](value if known else None)
+            for share, value in zip(SLEEP_SHARES, values, strict=True)
+        ),
+    ]
+
+
+def sleep_sensors(profile: app.Profile) -> tuple[ControllerStateSensorSpec, ...]:
+    names: dict[str, SleepSide] = {"L": "left", "R": "right"}
+    return tuple(
+        sleep_share_sensor_spec(
+            share,
+            SLEEP[side, share],
+            SLEEP[side, share],
+            names[side],
+            attribute_keys=(SLEEP_RATING[side],) if share == "sleep_score" else (),
+        )
+        for side in profile.sides
+        for share in SLEEP_SHARES
+    )
 
 
 def sensors(profile: app.Profile) -> tuple[ControllerStateSensorSpec, ...]:

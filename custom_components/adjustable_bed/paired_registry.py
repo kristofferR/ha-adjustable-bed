@@ -1,4 +1,4 @@
-"""Pair conversion and unpair ownership transactions.
+"""Pair conversion, unpair and side-swap transactions.
 
 Connection probing and controller construction belong to integration setup.
 This module validates registry plans, applies ownership changes in HA's required
@@ -12,11 +12,17 @@ import logging
 from dataclasses import dataclass, field
 from types import MappingProxyType
 
-from homeassistant.config_entries import SOURCE_IMPORT, ConfigEntry, ConfigEntryDisabler
+from homeassistant.config_entries import (
+    SOURCE_IMPORT,
+    ConfigEntry,
+    ConfigEntryDisabler,
+    ConfigEntryState,
+)
 from homeassistant.const import CONF_ADDRESS
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
+from homeassistant.setup import async_setup_component
 
 from .beds.cancellation import settled
 from .const import (
@@ -27,23 +33,26 @@ from .const import (
     PAIR_MODE_SINGLE_ADDRESS,
 )
 from .errors import failed
-from .paired_devices import async_restore_full_device
+from .paired_devices import async_restore_full_device, receiver_devices
 from .pairing import (
     KEY_ABSORBED_ENTRY_ID,
     KEY_ORIGIN_SOURCE,
     KEY_ORIGIN_TITLE,
     KEY_ORIGIN_UNIQUE_ID,
     KEY_SINGLE_ADDRESS_ORIGIN_ENTITY_UNIQUE_IDS,
+    can_swap_sides,
     is_paired,
     iter_children,
+    name_after_swap,
     standalone_config_after_split,
+    swap_pair_sides,
 )
 from .position_estimate import (
     async_migrate_entry_store,
     async_one_side_positions,
     estimate_bed_keys,
 )
-from .profile_review import carry_profile_review
+from .profile_review import carry_profile_review, carry_profile_review_to_renamed_route
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -736,3 +745,56 @@ async def async_unpair_entry(hass: HomeAssistant, entry: ConfigEntry) -> list[Co
         ", ".join(single.entry_id for single, _ in singles),
     )
     return [single for single, _ in singles]
+
+
+async def async_swap_sides(hass: HomeAssistant, entry: ConfigEntry) -> None:
+    """Make a two-address pair's left receiver the right one, and the reverse.
+
+    Devices, entities, bonds, calibration and saved positions belong to a
+    receiver's address, so they follow it and no registry row changes hands.
+    Unloading first settles a running movement on the side it was started for.
+    Receivers that are only unreachable afterwards keep their new sides, as
+    Home Assistant retries them. Any other failure restores the old sides.
+    """
+    entries = hass.config_entries
+    devices = dr.async_get(hass)
+    # Setting up an integration that has not started yet takes every entry's lock.
+    await async_setup_component(hass, DOMAIN, {})
+    # Held throughout, so no reload starts the pair between two of the steps.
+    async with entry.setup_lock:
+        if not can_swap_sides(entry.data, entry.options):
+            raise failed("pair_change_failed", reason="The sides of this bed cannot be swapped")
+        if not await entries.async_unload(entry.entry_id, _lock=False):
+            raise failed("pair_change_failed", reason="Could not unload the bed before swapping its sides")
+        data = dict(entry.data)
+        renamed: list[dr.ChildDeviceEntry] = []
+        try:
+            # A pair that never loaded on this version still has its estimates by side.
+            if not await async_migrate_entry_store(hass, entry.entry_id, estimate_bed_keys(data)):
+                raise failed("pair_change_failed", reason="Could not move the estimated positions")
+            # Nothing awaits from here to the write, so no save is lost.
+            data = dict(entry.data)
+            for side, device in receiver_devices(hass, entry).items():
+                name = device.name_by_user
+                if name is not None and (new_name := name_after_swap(name, side)) != name:
+                    renamed.append(device)
+                    devices.async_update_child_device(device.id, name_by_user=new_name)
+            swapped = swap_pair_sides(data)
+            carry_profile_review_to_renamed_route(data, swapped)
+            entries.async_update_entry(entry, data=swapped)
+            await entries.async_setup(entry.entry_id, _lock=False)
+            if entry.state not in (ConfigEntryState.LOADED, ConfigEntryState.SETUP_RETRY):
+                raise failed("pair_change_failed", reason="The bed did not start with its sides swapped")
+        except (Exception, asyncio.CancelledError):
+            _LOGGER.exception("Could not swap the sides of %s; restoring them", entry.title)
+            try:
+                await entries.async_unload(entry.entry_id, _lock=False)
+                for device in renamed:
+                    devices.async_update_child_device(device.id, name_by_user=device.name_by_user)
+                entries.async_update_entry(entry, data=data)
+                if not await entries.async_setup(entry.entry_id, _lock=False):
+                    _LOGGER.error("%s did not reload after its sides were restored", entry.title)
+            except Exception:
+                _LOGGER.exception("Could not restore the sides of %s", entry.title)
+            raise
+    _LOGGER.info("Swapped the left and right sides of %s", entry.title)

@@ -162,6 +162,9 @@
       "service_uuid": "ffffd1fd-388d-938b-344a-939d1f6efee0"
     },
     {
+      "service_data_uuid": "0000fec5-0000-1000-8000-00805f9b34fb"
+    },
+    {
       "manufacturer_id": 89
     },
     {
@@ -260,7 +263,13 @@
       "local_name": "3605*"
     },
     {
+      "local_name": "3I_2*"
+    },
+    {
       "local_name": "400[Ii]*"
+    },
+    {
+      "local_name": "4I_2*"
     },
     {
       "local_name": "6BR[Mm]*"
@@ -1250,7 +1259,7 @@
       "local_name": "F5R[MN]*"
     },
     {
-      "local_name": "F6RM*"
+      "local_name": "F6R[MN]*"
     },
     {
       "local_name": "F7R[MN]*"
@@ -1301,6 +1310,9 @@
       "local_name": "FKR[MN]*"
     },
     {
+      "local_name": "FL1*"
+    },
+    {
       "local_name": "FLR[MN]*"
     },
     {
@@ -1316,7 +1328,13 @@
       "local_name": "FQR[MN]*"
     },
     {
+      "local_name": "FR1*"
+    },
+    {
       "local_name": "FRR[MN]*"
+    },
+    {
+      "local_name": "FS1*"
     },
     {
       "local_name": "FSR[MN]*"
@@ -2245,6 +2263,9 @@
       "local_name": "MKRN*"
     },
     {
+      "local_name": "ML-*"
+    },
+    {
       "local_name": "MLR[MNm]*"
     },
     {
@@ -2301,6 +2322,9 @@
     },
     {
       "local_name": "MQR[MN]*"
+    },
+    {
+      "local_name": "MR-*"
     },
     {
       "local_name": "MRR[MNm]*"
@@ -2775,6 +2799,12 @@
       "local_name": "PNRN*"
     },
     {
+      "local_name": "PSRN*"
+    },
+    {
+      "local_name": "PXRN*"
+    },
+    {
       "local_name": "PYRN*"
     },
     {
@@ -2788,6 +2818,9 @@
     },
     {
       "local_name": "QJ-*"
+    },
+    {
+      "local_name": "QKRN*"
     },
     {
       "local_name": "QMS*"
@@ -2925,7 +2958,13 @@
       "local_name": "SARM*"
     },
     {
+      "local_name": "SHRN*"
+    },
+    {
       "local_name": "SJRN*"
+    },
+    {
+      "local_name": "SKRN*"
     },
     {
       "local_name": "SLEEPSTAR*"
@@ -2939,8 +2978,14 @@
       "connectable": true
     },
     {
+      "local_name": "SMRN*"
+    },
+    {
       "local_name": "SMa[rR][tT][bB][eE][dD]*",
       "connectable": true
+    },
+    {
+      "local_name": "SNRN*"
     },
     {
       "local_name": "SOFA*",
@@ -2953,6 +2998,9 @@
       "local_name": "SOf[Aa]*"
     },
     {
+      "local_name": "SSRN*"
+    },
+    {
       "local_name": "STAR*"
     },
     {
@@ -2960,6 +3008,9 @@
     },
     {
       "local_name": "SUTA*"
+    },
+    {
+      "local_name": "SZRN*"
     },
     {
       "local_name": "Sealy*"
@@ -3008,7 +3059,7 @@
       "local_name": "T21*"
     },
     {
-      "local_name": "T2RM*"
+      "local_name": "T2R[MN]*"
     },
     {
       "local_name": "T3R[Mm]*"
@@ -3017,10 +3068,10 @@
       "local_name": "T3r[Mm]*"
     },
     {
-      "local_name": "T4RM*"
+      "local_name": "T4R[MN]*"
     },
     {
-      "local_name": "T5RM*"
+      "local_name": "T5R[MN]*"
     },
     {
       "local_name": "T6RM*"
@@ -3053,19 +3104,25 @@
       "local_name": "TCRM*"
     },
     {
-      "local_name": "TDRM*"
+      "local_name": "TDR[MN]*"
     },
     {
       "local_name": "TE00*"
     },
     {
-      "local_name": "TERM*"
+      "local_name": "TER[MN]*"
     },
     {
       "local_name": "THR[Mm]*"
     },
     {
       "local_name": "THr[Mm]*"
+    },
+    {
+      "local_name": "TJRN*"
+    },
+    {
+      "local_name": "TKRN*"
     },
     {
       "local_name": "TL-[aA]-*",
@@ -3084,7 +3141,7 @@
       "connectable": true
     },
     {
-      "local_name": "TLR[Mm]*"
+      "local_name": "TLR[MNm]*"
     },
     {
       "local_name": "TLr[Mm]*"
@@ -3096,10 +3153,13 @@
       "local_name": "TRRN*"
     },
     {
-      "local_name": "TWR[Mm]*"
+      "local_name": "TWR[MNm]*"
     },
     {
       "local_name": "TWr[Mm]*"
+    },
+    {
+      "local_name": "TXRN*"
     },
     {
       "local_name": "TZR[Mm]*"
@@ -3157,13 +3217,13 @@
       "local_name": "U1r[Mm]*"
     },
     {
-      "local_name": "U2R[Mm]*"
+      "local_name": "U2R[MNm]*"
     },
     {
       "local_name": "U2r[Mm]*"
     },
     {
-      "local_name": "U3R[Mm]*"
+      "local_name": "U3R[MNm]*"
     },
     {
       "local_name": "U3r[Mm]*"
@@ -3178,7 +3238,7 @@
       "local_name": "U5r[Mm]*"
     },
     {
-      "local_name": "U6RM*"
+      "local_name": "U6R[MN]*"
     },
     {
       "local_name": "U7R[Mm]*"
@@ -3211,10 +3271,10 @@
       "local_name": "UBr[Mm]*"
     },
     {
-      "local_name": "UCRM*"
+      "local_name": "UCR[MN]*"
     },
     {
-      "local_name": "UDRM*"
+      "local_name": "UDR[MN]*"
     },
     {
       "local_name": "UER[Mm]*"
@@ -3256,7 +3316,7 @@
       "local_name": "UMRM*"
     },
     {
-      "local_name": "UNRM*"
+      "local_name": "UNR[MN]*"
     },
     {
       "local_name": "UORM*"
@@ -3268,10 +3328,13 @@
       "local_name": "UQRM*"
     },
     {
-      "local_name": "URRM*"
+      "local_name": "URR[MN]*"
     },
     {
-      "local_name": "UTRM*"
+      "local_name": "USRN*"
+    },
+    {
+      "local_name": "UTR[MN]*"
     },
     {
       "local_name": "UURM*"
@@ -3283,7 +3346,7 @@
       "local_name": "UWRM*"
     },
     {
-      "local_name": "UXRM*"
+      "local_name": "UXR[MN]*"
     },
     {
       "local_name": "UYRM*"
@@ -3382,7 +3445,7 @@
       "local_name": "V9RM*"
     },
     {
-      "local_name": "VARM*"
+      "local_name": "VAR[MN]*"
     },
     {
       "local_name": "VBRM*"
@@ -3409,7 +3472,7 @@
       "local_name": "VGRM*"
     },
     {
-      "local_name": "VHRM*"
+      "local_name": "VHR[MN]*"
     },
     {
       "local_name": "VIRM*"
@@ -3493,7 +3556,7 @@
       "local_name": "W2r[Mm]*"
     },
     {
-      "local_name": "W3RM*"
+      "local_name": "W3R[MN]*"
     },
     {
       "local_name": "W4RM*"
@@ -3508,7 +3571,7 @@
       "local_name": "W7RM*"
     },
     {
-      "local_name": "W8RM*"
+      "local_name": "W8R[MN]*"
     },
     {
       "local_name": "W9RM*"

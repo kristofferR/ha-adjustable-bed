@@ -10,7 +10,13 @@ from homeassistant.helpers import config_validation as cv
 from ...const import DOMAIN
 from ...errors import invalid
 from ...import_executor import async_import_modules
-from ...services import DEVICE_IDS, SIDE_FIELD, _call_targets, _preflight_and_execute
+from ...services import (
+    DEVICE_IDS,
+    SIDE_FIELD,
+    _call_targets,
+    _capture_command_admission,
+    _preflight_and_execute,
+)
 
 
 async def handle_password(call: ServiceCall) -> None:
@@ -18,6 +24,10 @@ async def handle_password(call: ServiceCall) -> None:
     password, change = call.data["password"], call.data["change"]
     if change and call.data.get("password_confirmation") != password:
         raise invalid("relax_remote_password_confirmation")
+    # A STOP pressed during the import also cancels the command.
+    admissions = [
+        _capture_command_admission(parent, side, ("configuration",)) for parent, side in targets
+    ]
     await async_import_modules(call.hass, "beds.relax_remote.controller")
     from .controller import RelaxRemoteController
 
@@ -26,7 +36,7 @@ async def handle_password(call: ServiceCall) -> None:
         RelaxRemoteController,
         lambda controller: controller.send_password(password, change=change),
         supported=lambda controller: controller.profile.password,
-        admit=True,
+        admissions=admissions,
     )
 
 

@@ -40,6 +40,8 @@ CASES: dict[str, tuple[int, str]] = {
     "richmat_idealbed:model_p6rm": (100, WILINKE_STOP),
     "richmat_thomas:model_6brm": (100, WILINKE_STOP),
     "doctor_sleep": (100, WILINKE_STOP),
+    "rmbed": (80, WILINKE_STOP),
+    "rm_smart_bed": (80, WILINKE_STOP),
     "leggett_wilinke": (110, WILINKE_STOP),
     "hjbed": (100, WILINKE_STOP),
     # Eshine's N1 scenario refreshes the bare code at its fixed 100 ms.
@@ -62,8 +64,8 @@ def test_only_the_stream_rows_declare_a_hold() -> None:
     assert profiles.BEDTECH.key not in declared
     assert {"richmat_mh_nisco", "richmat_mh_mlily_supreme"} <= declared
     assert {"richmat_mh_thomas", "richmat_mh_posh_lavish"} <= declared
-    assert "richmat_mh_doctor_sleep" in declared
-    assert len(declared) == 22
+    assert {"richmat_mh_doctor_sleep", "richmat_mh_rmbed", "richmat_mh_rm_smart_bed"} <= declared
+    assert len(declared) == 24
 
 
 async def _timed_move(controller: Any) -> None:

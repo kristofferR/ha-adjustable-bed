@@ -368,8 +368,11 @@ class _ConnectSession:
     async def async_record_verified_bond(self) -> None:
         await self._coordinator._async_record_verified_bond(self._attempt_details)
 
-    def persist_capability_snapshot(self) -> None:
-        self._coordinator._persist_capability_snapshot()
+    def persist_capability_snapshot(self, *, reconcile: bool = False) -> None:
+        coordinator = self._coordinator
+        coordinator._persist_capability_snapshot()
+        if reconcile and coordinator._link_ready and coordinator._reconciles_persistent_entities():
+            coordinator._schedule_pending_capability_reload()
 
     def store_device_info(
         self, manufacturer: str | None, model: str | None, *, update_registry: bool = False,
@@ -3631,6 +3634,17 @@ class CoordinatorConnectionMixin:
             # _on_disconnect, which may not fire after a clean disconnect).
             self._last_disconnected = datetime.now(UTC)
             self._notify_connection_state_change(False)
+        # The live controller may be gone: a link can drop while this waits for a lock.
+        remembered = self.capability_controller
+        if (
+            remembered is not None
+            and remembered.owes_stop is True
+            and reason in ("idle_timeout", "intentional")
+            and not self._shutting_down
+        ):
+            self._reconnect_timer = self.hass.loop.call_later(
+                self._auto_reconnect_delay(), self._schedule_auto_reconnect
+            )
         self._schedule_pending_capability_reload()
         if cancelled is not None:
             raise cancelled
