@@ -2,6 +2,7 @@
 
 from ..const import (
     BED_TYPE_AVANTI_MOTION,
+    BED_TYPE_DREAM_MOTION,
     BED_TYPE_DUROFLEX_WAVE,
     BED_TYPE_JIECANG,
     BED_TYPE_NEOMOTION,
@@ -14,6 +15,7 @@ from ._hints import Hint, services
 
 _BOTH_SERVICES = {
     BED_TYPE_JIECANG, BED_TYPE_DUROFLEX_WAVE, BED_TYPE_NEOMOTION, BED_TYPE_AVANTI_MOTION, BED_TYPE_VITAPUR_RISEPRO,
+    BED_TYPE_DREAM_MOTION,
 }
 # Smart Bed LEA scans only for G1.
 HINTS: tuple[Hint, ...] = (

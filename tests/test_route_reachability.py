@@ -347,6 +347,33 @@ def vitapur_cases() -> Iterator[Case]:
         )
 
 
+def dream_motion_cases() -> Iterator[Case]:
+    """Dream Motion 2.4.3: every live command on the layouts whose screen offers it, by report action."""
+    from tests.jiecang_vectors import DREAM_MOTION, DREAM_MOTION_VECTORS
+
+    scenarios = {
+        "2": "standard_2", "3-neck": "standard_3_neck", "3-lumber": "standard_3_lumbar",
+        "3-hilow": "standard_3_hi_low", "3-topsplit": "standard_3_split_upper", "4": "standard_4_legacy",
+    }
+    everywhere = (
+        "zero_gravity", "flat", "anti_snore", "yoga", "memory1_save", "memory1_recall", "memory2_save",
+        "memory2_recall", "light_toggle", "massage_stop", "massage_mode", "human_sensor_toggle", "release",
+    )
+    for key, layout in scenarios.items():
+        labels = list(everywhere)
+        for action, inputs, _ in DREAM_MOTION_VECTORS:
+            if action.startswith(f"layout {key} / massage "):
+                labels += (f"massage_{action.rpartition(' ')[2]}_{level}" for level in (0, 2, 3, 4))
+            elif action.startswith(f"layout {key} / "):
+                labels += (str(inputs["up"]), str(inputs["down"]))
+        sid = "dream_motion" if layout == "standard_4_legacy" else f"dream_motion:{layout}"
+        # A bed that never reports its sensor setting keeps the toggle button.
+        yield Case(
+            "dream_motion", layout, scenario(sid, receiver_options={"sensor_report": False}),
+            {label: bytes.fromhex(DREAM_MOTION[label]) for label in labels},
+        )
+
+
 def smart_bed_lea_cases() -> Iterator[Case]:
     """Smart Bed LEA 1.2: every live frame on both bed types; only Ecstasy shows the light button."""
     from tests.jiecang_vectors import LEA_VECTORS
@@ -1767,6 +1794,7 @@ FAMILIES: tuple[Callable[[], Iterator[Case]], ...] = (
     mlily_remote_cases,
     avanti_cases,
     vitapur_cases,
+    dream_motion_cases,
     smart_bed_lea_cases,
     avocado_2_cases,
     avocado_plus_cases,
