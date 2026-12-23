@@ -518,7 +518,7 @@ _BY_BED_TYPE: Final[dict[str, SideProfile]] = {
         "Vitapur RisePro", frozenset({CONF_MOTOR_COUNT}), variant_owned=True
     ),
     BED_TYPE_SMART_BED_LEA: SideProfile(
-        "Smart Bed LEA", frozenset({CONF_MOTOR_COUNT, CONF_HAS_MASSAGE, CONF_HAS_LIGHT}), variant_owned=True
+        "Smart Bed or Smart Bed LEA", frozenset({CONF_MOTOR_COUNT, CONF_HAS_MASSAGE, CONF_HAS_LIGHT}), variant_owned=True
     ),
     BED_TYPE_DUROFLEX_WAVE: SideProfile(
         "Duroflex Wave", frozenset({CONF_MOTOR_COUNT}), variant_owned=True

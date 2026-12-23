@@ -388,13 +388,18 @@ VITAPUR_RESUME: Final = _repeat_pairs((0, QUERY_SOFTWARE), (200, QUERY_LIGHT))
 @dataclass(frozen=True, slots=True)
 class LeaModel:
     label: str
+    massage: bool
     light: bool
 
 
-# Smart Bed LEA 1.2. Its two bed types differ only in the light button.
+# Smart Bed LEA 1.2 and Smart Bed 1.2 are one app with different bed types. The
+# type only hides the massage page and the light button.
 LEA_MODELS: Final = {
-    "ecstasy": LeaModel("Ecstasy Bed (with light)", True),
-    "opulence": LeaModel("Opulence Bed (no light)", False),
+    "ecstasy": LeaModel("Ecstasy Bed (with light)", True, True),
+    "opulence": LeaModel("Opulence Bed (no light)", True, False),
+    "base": LeaModel("Base (no massage or light)", False, False),
+    "base_massage": LeaModel("Base + Massage (no light)", True, False),
+    "base_massage_lamp": LeaModel("Base + Massage + Night Lamp", True, True),
 }
 # The app calls this frame "get status". It writes it whenever a finger lifts
 # from a movement, preset, memory or light button, and has no stop frame.
