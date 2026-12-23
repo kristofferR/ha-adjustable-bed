@@ -51,12 +51,11 @@
 | Motor Control | ✅ (head and foot on every variant; back, waist/lumbar per product) | ✅ (head/back and feet; start, timed hold, release) | ✅ (upper/back and feet; head and waist per product; press, timed hold, release) |
 | Combined up/down | ❌ | ⚠️ (`hold_control` only) | ✅ (**All up** / **All down** buttons) |
 | Position Feedback | ❌ | ❌ | ❌ (light and massage state are not reported either) |
-| Direct Position Targets | ✅ (back/legs 0-100%, Seat 1, Seat 2, Seat 1+2) | ❌ | ❌ |
 | Flat / Zero G / Anti-Snore | ✅ (Seat 1, Seat 2, Seat 1+2) | ✅ | ✅ |
 | Book (TV) / Leisure (Lounge) | ⚠️ (some products) | ❌ | ❌ |
 | Memory Presets | ✅ (4 recall/save slots) | ✅ (three recall/save slots) | ✅ (three slots, recall and save) |
 | Preset Programming | ❌ | ✅ (save over Zero gravity and Anti-snore; asks for confirmation) | ❌ |
-| Massage | ⚠️ (start/stop and 15/30/45-minute timers on Seat 1, Seat 2, Seat 1+2; requires **Has massage**) | ❌ | ✅ (on/off, patterns 1/2/3, strengths 0-100, timer; shows the last command sent) |
+| Massage | ⚠️ (start/stop, head and foot strengths 0-100 and 15/30/45-minute timers on Seat 1, Seat 2, Seat 1+2; requires **Has massage**) | ❌ | ✅ (on/off, patterns 1/2/3, strengths 0-100, timer; shows the last command sent) |
 | Lights | ⚠️ (on/off, some products) | ✅ (under-bed on/off; state not reported) | ✅ (on/off) |
 | Battery Mode | ❌ | ✅ (diagnostic sensor) | ❌ |
 | Left and right sides on one address | ✅ (`seat_1_2` only) | ❌ | ⚠️ (products 130 and 143 only, when the actuator descriptor is not 2) |
@@ -328,7 +327,7 @@ Home Assistant follows the same bootstrap flow as the OEM apps:
 4. Send each command in a control frame
 
 - The own address is the bed-assigned one, or `FF FF FF FF` when none was
-  reported. The parameter byte is `00` except for direct position targets.
+  reported. The parameter byte is `00` except for massage strength.
 - Writes use response when the write characteristic reports the `write`
   property, otherwise write without response.
 - If no room ID is in the stored or constructor data, the controller tries Home
@@ -349,15 +348,15 @@ variants.
 | `seat_1_2` | Dual base, sends the matching Seat 1 and Seat 2 commands |
 
 - The Seat variants expose core movement and four memory recall/save slots.
-- Seat 1, Seat 2, and Seat 1+2 expose Flat, Zero G, Anti-Snore, direct back/legs
-  percentage targets, and massage start/stop and 15/30/45-minute timers. Massage
-  entities also require **Has massage** in configuration.
+- Seat 1, Seat 2, and Seat 1+2 expose Flat, Zero G, Anti-Snore, massage
+  start/stop, head and foot massage strengths (0-100) and 15/30/45-minute timers.
+  Massage entities also require **Has massage** in configuration.
 - Product metadata gates extra axes, lights, and Book/Leisure presets. Unknown
   products retain the basic layout rather than gaining every optional feature.
 - Seat 3 has a more limited command set, including lumbar movement, without
-  direct position targets or the Seat 1/2 named presets and massage controls.
-- Direct targets are commands, not measured position feedback; an accepted target
-  must not be interpreted as confirmation that the bed reached it.
+  the Seat 1/2 named presets or massage controls.
+- The strength commands were once offered as back and legs position targets. No
+  app can move these beds to a position.
 
 ##### Single-address paired controls
 
@@ -381,8 +380,8 @@ bound to one seat).
 | Foot up / down / stop | `0x04` / `0x05` / `0x06` | `0x0D` / `0x0E` / `0x0F` | `0x16` / `0x17` / `0x18` |
 | Back up / down / stop | `0x7A` / `0x7B` / `0x7C` | `0x7D` / `0x7E` / `0x7F` | none |
 | Waist (lumbar) up / down / stop | `0x83` / `0x84` / `0x85` | `0x86` / `0x87` / `0x88` | `0x19` / `0x1A` / `0x1B` |
-| Head (back) setting | `0x4D` | `0x4E` | none |
-| Leg setting | `0x4F` | `0x50` | none |
+| Head massage strength | `0x4D` | `0x4E` | none |
+| Foot massage strength | `0x4F` | `0x50` | none |
 | Flat | `0x68` | `0x69` | none |
 | Zero G | `0x62` | `0x63` | none |
 | Anti-Snore | `0x65` | `0x66` | none |
@@ -400,7 +399,7 @@ bound to one seat).
 
 - **Back** sends the back row on back products; otherwise back uses the head row.
 - **Waist** needs a waist product; Seat 3 always has it.
-- **Head and leg settings** carry the 0-100 target in the parameter byte.
+- **Head and foot massage strength** carry 0-100 in the parameter byte.
 - **Book** and **Leisure** need a Book or Leisure product, and **lights** a
   light product.
 - **Massage** toggle sends start or stop from local state.
@@ -413,7 +412,7 @@ bound to one seat).
   after 1 second.
 - Movement repeats the move command at the configured pulse count and delay,
   then sends that motor's stop command with a fresh cancel event.
-- Presets, memory, lights, position targets and massage are sent once.
+- Presets, memory, lights and massage are sent once.
 
 #### Notifications
 
