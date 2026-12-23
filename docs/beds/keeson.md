@@ -3251,6 +3251,12 @@ keeps its [own guide](furnimove.md), because its handset catalog is its profile.
 
 - 1500 Tilt Base (internal name: Rondure Hump)
 
+The app offers two remotes. This profile speaks the protocol of **SBKDT**: head,
+foot and tilt, flat, zero-G, anti-snore, one stored position, a light and head,
+foot or whole-bed massage. **SBKDT2** uses the six-byte KSBT frames instead.
+Lumbar, lumbar massage and massage modes 1 to 3 come from older remotes the app
+still contains but no longer offers, so a bed may not react to them.
+
 #### Apps
 
 | Analyzed | App | Package ID |
@@ -3265,7 +3271,7 @@ keeps its [own guide](furnimove.md), because its handset catalog is its profile.
 | Split-King | ✅ (independent side control) |
 | Position Feedback | ❌ |
 | Memory Presets | ❌ |
-| Factory Presets | ✅ (Flat, Zero-G, TV/Anti-Snore) |
+| Factory Presets | ✅ (Flat, Zero-G, Anti-snore) |
 | Massage | ✅ (head, foot, lumbar zones) |
 | Lights | ✅ |
 
@@ -3332,10 +3338,10 @@ Commands are 32-bit values sent in little-endian byte order.
 |--------|---------|-------|
 | Flat | `0x08000000` | Go to flat position |
 | Zero-G | `0x00001000` | Zero gravity position |
-| TV/Anti-Snore | `0x00008000` | TV or anti-snore position |
-| Timer/Level | `0x00000100` | Timer toggle |
-| Read Preset | `0x00002000` | Reading position |
-| Music/Memory | `0x00004000` | Music or memory preset |
+| Anti-snore | `0x00008000` | The key the SBKDT remote prints zZZ |
+| Massage all | `0x00000100` | Not exposed |
+| Position II | `0x00002000` | Older remotes only; not exposed |
+| Position I | `0x00004000` | Held; not exposed |
 
 ##### Massage Control
 

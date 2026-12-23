@@ -32,6 +32,7 @@ from .const import (
     BED_TYPE_REVERIE_NIGHTSTAND,
     BED_TYPE_RICHMAT_CLASSIC_APPS,
     BED_TYPE_RICHMAT_THOMAS,
+    BED_TYPE_RONDURE,
     BED_TYPE_SCOTT_LIVING,
     DOMAIN,
 )
@@ -40,6 +41,7 @@ from .paired_coordinator import PairedBedCoordinator, entity_runtimes
 if TYPE_CHECKING:
     from .beds.base import BedController
     from .coordinator import AdjustableBedCoordinator
+    from .entity_runtime import EntityRuntime
 
 
 @dataclass(frozen=True, slots=True)
@@ -89,6 +91,11 @@ RETYPES: Final[tuple[Retype, ...]] = (
         )
         for node in (1, 2, 3, 6, 11, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 32, 34)
         for key in (f"tss_{node}", f"tss_{node}_raw")
+    ),
+    # Rondure's TV button sent the key its remote prints zZZ.
+    Retype(
+        "button", "preset_tv", "button", "preset_anti_snore",
+        only_on=frozenset({BED_TYPE_RONDURE}), identity_only=True, pair_parent=True,
     ),
     # Scott Living's catalog presets replace its standard preset buttons.
     *(
@@ -315,18 +322,20 @@ def async_carry_over_retyped_entities(
         if row is not None and row.disabled_by is er.RegistryEntryDisabler.INTEGRATION:
             registry.async_update_entity(row.entity_id, disabled_by=None)
 
+    def applies(retype: Retype, runtime: EntityRuntime) -> bool:
+        if runtime.bed_type in retype.keep_on or (
+            retype.only_on and runtime.bed_type not in retype.only_on
+        ):
+            return False
+        controller = runtime.capability_controller
+        return retype.applies is None or controller is not None and retype.applies(controller)
+
     runtimes = entity_runtimes(coordinator)
     sides_enabled: list[frozenset[tuple[str, str]]] = []
     for runtime in runtimes:
         for retype in RETYPES:
-            if runtime.bed_type in retype.keep_on or (
-                retype.only_on and runtime.bed_type not in retype.only_on
-            ):
+            if not applies(retype, runtime):
                 continue
-            if retype.applies is not None:
-                controller = runtime.capability_controller
-                if controller is None or not retype.applies(controller):
-                    continue
             _carry_over(
                 registry,
                 entry,
@@ -341,7 +350,7 @@ def async_carry_over_retyped_entities(
             enable(runtime.entity_unique_id(key), domain)
     if isinstance(coordinator, PairedBedCoordinator):
         for retype in RETYPES:
-            if retype.pair_parent:
+            if retype.pair_parent and all(applies(retype, runtime) for runtime in runtimes):
                 _carry_over(
                     registry,
                     entry,
