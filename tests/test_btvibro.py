@@ -20,7 +20,11 @@ from custom_components.adjustable_bed.alarm import AlarmRequest
 from custom_components.adjustable_bed.bed_traits import DeviceKind, bed_traits
 from custom_components.adjustable_bed.beds.btvibro import state, timers
 from custom_components.adjustable_bed.codec import btvibro as wire
-from custom_components.adjustable_bed.command_scheduler import CommandKind, HoldLease
+from custom_components.adjustable_bed.command_scheduler import (
+    CommandKind,
+    HoldLease,
+    current_command_context,
+)
 from custom_components.adjustable_bed.controller_factory import create_controller
 from custom_components.adjustable_bed.coordinator import AdjustableBedCoordinator
 from custom_components.adjustable_bed.detection import (
@@ -123,7 +127,9 @@ def test_only_the_app_with_a_base_is_a_bed():
     [
         ("BTVibro", [frozen.SERVICE], BED, True),
         ("BTVibro  ", [frozen.SERVICE], BED, True),
-        ("BTVibro", [], BED, True),
+        # A name alone offers nothing.
+        ("BTVibro", [], None, False),
+        ("HMSoft", [], None, False),
         # Common module names only add the app to the choices.
         ("HMSoft", [frozen.SERVICE], const.BED_TYPE_OCTO, True),
         ("UP 5.0", [frozen.SERVICE], const.BED_TYPE_OCTO, True),
@@ -282,6 +288,14 @@ async def test_a_unit_without_the_apps_characteristic_is_refused(link):
             await link(variant, client)
 
 
+async def test_a_replaced_command_does_not_hold_back_the_clock(link):
+    coordinator = await link("sol")
+    coordinator.cancel_command.set()
+    client = _client()
+    await link.attach(coordinator, client)
+    assert _sent(client) == [wire.clock(dt_util.now())]
+
+
 async def test_massage_on_shows_the_apps_starting_state(link, freezer):
     coordinator = await link("sol")
     client = coordinator.client
@@ -312,8 +326,6 @@ async def test_each_half_keeps_the_other_across_connections(link):
 async def test_the_apps_own_rules_send_nothing(link):
     coordinator = await link("keiko")
     client = coordinator.client
-    await _run(coordinator, "set_massage", False)
-    await _run(coordinator, "set_heat", "off")
     client.write_gatt_char.reset_mock()
 
     async def refused(key, name, *args):
@@ -406,6 +418,48 @@ async def test_a_manual_off_leaves_no_second_off(hass, link, freezer):
     assert _sent(client) == [line("AT+A01"), line("AT+A00")]
 
 
+async def test_a_waiting_off_does_not_cut_an_extended_session(hass, link, freezer):
+    coordinator = await link("sol")
+    timers.watch_timers(hass, coordinator.entry, coordinator)
+    await _run(coordinator, "set_massage", True)
+    await _run(coordinator, "set_massage_timer", 5)
+    client = coordinator.client
+    # The blocked write below has a time limit of its own.
+    await _pass(hass, freezer, 299)
+    client.write_gatt_char.reset_mock()
+    writing, finish = asyncio.Event(), asyncio.Event()
+
+    async def slow(*_, **__):
+        writing.set()
+        await finish.wait()
+
+    client.write_gatt_char.side_effect = slow
+    extend = asyncio.create_task(_run(coordinator, "set_massage_timer", 60))
+    await writing.wait()
+    freezer.tick(timedelta(seconds=2))
+    async_fire_time_changed(hass, dt_util.utcnow())
+    await asyncio.sleep(0)
+    finish.set()
+    await extend
+    await hass.async_block_till_done()
+    assert _sent(client) == [line("AT+Q60")]
+
+
+async def test_the_timer_asks_for_its_own_turn(hass, link, freezer):
+    coordinator = await link("sol")
+    timers.watch_timers(hass, coordinator.entry, coordinator)
+    await _run(coordinator, "set_massage", True)
+    contexts = []
+
+    async def execute(*_, **__):
+        contexts.append(current_command_context())
+        coordinator.handle_controller_state_updates(state.MASSAGE_END(None))
+
+    with patch.object(coordinator, "async_execute_controller_command", execute):
+        await _pass(hass, freezer, 3601)
+    assert contexts == [None]
+
+
 async def test_a_lost_off_is_tried_again_for_a_few_minutes(hass, link, freezer, caplog):
     coordinator = await link("sol")
     timers.watch_timers(hass, coordinator.entry, coordinator)
@@ -480,9 +534,9 @@ async def test_a_move_is_one_line_and_always_ends_with_stop(link, control, end):
             await coordinator.async_release_hold(lease.owner, lease.generation)
         await asyncio.gather(task, return_exceptions=True)
         await asyncio.sleep(2)
-    first, *rest = _sent(client)
-    assert first == line(frozen.MOVES[control])
-    assert rest and set(rest) == {line(frozen.STOP)}
+    # Stop itself repeats the line, in case the move's own was lost.
+    stops = 2 if end == "stop" else 1
+    assert _sent(client) == [line(frozen.MOVES[control]), *[line(frozen.STOP)] * stops]
 
 
 @pytest.mark.parametrize("failure", ["link", "write"])

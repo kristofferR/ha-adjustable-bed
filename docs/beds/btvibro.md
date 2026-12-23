@@ -176,10 +176,10 @@ dashboard card moves it for up to ten seconds, and
 
 #### Setup
 
-Pick the app by its name. Home Assistant offers these apps by itself only for a
-device that is named exactly as in the [transport table](#transports). Cheap
-Bluetooth modules in many other products carry the same names, so the name alone
-never starts discovery. Add the mattress once: both sides share one device.
+Pick the app by its name. For a new device that advertises the common `FFE0`
+service and is named exactly as in the [transport table](#transports), the apps
+are among the suggestions. Cheap Bluetooth modules in many other products carry
+the same names, so the name alone suggests nothing. Add the mattress once: both sides share one device.
 
 #### Controls
 

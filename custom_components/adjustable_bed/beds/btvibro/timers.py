@@ -13,6 +13,7 @@ from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.event import async_call_later
 from homeassistant.util import dt as dt_util
 
+from ...command_scheduler import copy_context_without_command
 from . import state
 
 if TYPE_CHECKING:
@@ -60,10 +61,15 @@ def watch_timers(
         def running() -> bool:
             return coordinator.controller_state.get(key) == end
 
+        async def end_session(controller: BedController) -> None:
+            # A command ahead of this one may have extended or ended the session.
+            if running():
+                await turn_off(controller)
+
         async def due(_now: datetime) -> None:
             try:
                 await coordinator.async_execute_controller_command(
-                    turn_off, cancel_running=False, admit_if=running
+                    end_session, cancel_running=False
                 )
             except (HomeAssistantError, BleakError, OSError):
                 _LOGGER.debug("Could not end the %s of %s", label, entry.title, exc_info=True)
@@ -79,7 +85,8 @@ def watch_timers(
                     label,
                 )
 
-        armed[key] = end, async_call_later(hass, delay, due)
+        # The command that publishes an end time must not lend its place to the timer.
+        armed[key] = end, copy_context_without_command().run(async_call_later, hass, delay, due)
 
     @callback
     def follow(current: ControllerState) -> None:

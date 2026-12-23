@@ -2108,14 +2108,15 @@ def _offer_name_rule_apps(
         result.ambiguous_types = [*others, *(result.ambiguous_types or ())] or None
         result.bed_type, result.confidence = BED_TYPE_CHEERS_Z_SERIES, 0.3
         result.signals.append("name:cheers_z_series_app_candidate")
-    elif service_info.name in btvibro.SCAN_NAMES and (
-        result.bed_type is None or result.bed_type == BED_TYPE_OCTO and result.confidence <= 0.5
+    elif (
+        service_info.name in btvibro.SCAN_NAMES
+        and result.bed_type == BED_TYPE_OCTO
+        and result.confidence <= 0.5
     ):
-        # Many Bluetooth modules carry these names, so the massage apps are only a choice.
-        # "BTVibro" is the apps' own.
-        if result.bed_type is None or service_info.name.startswith("BTVibro"):
-            others = [result.bed_type] if result.bed_type else []
-            result.ambiguous_types = [*others, *(result.ambiguous_types or ())] or None
+        # Many Bluetooth modules carry these names, so the massage apps only join the
+        # choices of a device already offered. "BTVibro" is the apps' own.
+        if service_info.name.startswith("BTVibro"):
+            result.ambiguous_types = [BED_TYPE_OCTO, *(result.ambiguous_types or ())]
             result.bed_type, result.confidence = BED_TYPE_BTVIBRO, 0.3
         else:
             result.ambiguous_types = [*(result.ambiguous_types or ()), BED_TYPE_BTVIBRO]

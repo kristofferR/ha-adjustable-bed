@@ -112,7 +112,10 @@ class BTvibroController(BedController):
         if client is None or not session.is_current():
             raise BedNotConnectedError
         self._link = link = _Link(client, select_writer(client, self.app))
-        await self._send(wire.clock(dt_util.now()), link=link, command_frame=False)
+        # A command that is replaced while connecting must not hold back the clock.
+        await self._send(
+            wire.clock(dt_util.now()), link=link, cancel=asyncio.Event(), command_frame=False
+        )
 
     async def async_read_device_info(self, session: ControllerSession) -> bool:
         return True  # The app reads nothing.
@@ -165,13 +168,16 @@ class BTvibroController(BedController):
     # Settings
 
     def _require(self, *, massage: bool = False, heat: bool = False) -> None:
-        """The app's own rules. A state Home Assistant does not know refuses nothing."""
+        """The app's own rules. Like the app, start from everything off.
+
+        Turning the massage or the heating off is never refused.
+        """
         known = self._coordinator.controller_state
         if known.get(keys.SLEEP):
             raise invalid("btvibro_sleep_mode")
-        if massage and known.get(MASSAGE_ACTIVE) is False:
+        if massage and not known.get(MASSAGE_ACTIVE):
             raise invalid("btvibro_massage_off")
-        if heat and known.get(keys.HEAT) == "off":
+        if heat and known.get(keys.HEAT) in (None, "off"):
             raise invalid("btvibro_heating_off")
 
     async def _set(self, key: Setting, value: int, *updates: StateUpdate) -> None:

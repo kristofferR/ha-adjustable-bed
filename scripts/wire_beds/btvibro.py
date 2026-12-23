@@ -39,8 +39,9 @@ _EXTRA = {
     "beaumont": b"",
 }
 _FIXED = {"mills", "photon"}
-_NEEDS_MASSAGE = tuple(
-    f"switch:btvibro_{key}=" for key in ("automatic", "turbo", "left_side", "right_side")
+_NEEDS_MASSAGE = (
+    "massage_timer_",
+    *(f"switch:btvibro_{key}=" for key in ("automatic", "turbo", "left_side", "right_side")),
 )
 _MOTION = {f"{axis}_{op}" for axis in ("head", "back", "legs", "feet") for op in ("up", "down")}
 
@@ -80,7 +81,7 @@ class Unit:
         if error != "ServiceValidationError":
             return None
         if detail == "Turn on the massage first." and name.startswith(_NEEDS_MASSAGE):
-            return "The app ignores these buttons while the massage is off."
+            return "These need a running massage, which starts the app's own countdown."
         if name == "massage_all_0":
             return "The lowest intensity is 1."
         if declared:
@@ -132,6 +133,13 @@ def build(route: Route) -> Recipe | None:
                 f"running:{key}={'on' if on else 'off'}": _running(key, on)
                 for key in ("automatic", "turbo", "left_side", "right_side")
                 for on in (False, True)
+            },
+            **{
+                f"running:timer={minutes}": steps(
+                    set_value("switch", "btvibro_massage", True),
+                    method("set_massage_timer", minutes),
+                )
+                for minutes in range(5, 61, 5)
             },
         },
     )
