@@ -199,7 +199,9 @@ or extra checksum is assumed.
 
 V3 and RA have no STOP command. Cancelling a pending operation stops further
 writes from Home Assistant; it does not stop the pump. V5 STOP is
-pump-wide. Malouf release ends its 200 ms refresh without an extra packet.
+pump-wide. Malouf release ends its 200 ms refresh without an extra packet. A pressed
+**Stop** there ends a running position with Head up and `6E`, see
+[How Stop ends a position](richmat.md#how-stop-ends-a-position).
 V1 releases with its global frame. V2 releases the captured motor characteristic.
 Cleanup retains the physical connection and runs with a fresh cancellation event.
 

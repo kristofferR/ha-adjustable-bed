@@ -155,6 +155,9 @@ A held movement is sent at once and then every 150 ms. Letting go sends Stop onc
 The Nowsleep apps end a hold after 10 seconds, and so does Home Assistant. For
 whaleSLEEP, Home Assistant ends it after 30 seconds.
 Presets, recalls and saves are sent once, without a Stop after them.
+On a Richmat control box, a pressed **Stop** taps the back motor's up key first while a
+position may run. See
+[How Stop ends a position](richmat.md#how-stop-ends-a-position).
 
 ## Notes
 

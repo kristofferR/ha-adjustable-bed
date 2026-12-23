@@ -794,6 +794,10 @@ CRC-16. See each profile's Notifications.
 
 - STOP is the command with code `6E`. QRRM and BT6500 Richmat remotes, and the legacy
   BedTech route, stop with `5E` instead.
+- `6E` only lets a key go. The bed still goes all the way to a flat, preset or memory
+  position. A pressed **Stop**, also a single cover's, ends the position as
+  [the table below](#how-stop-ends-a-position) describes. Letting go of a held button,
+  a recall and a save send only their own release.
 - Fixed-table movement with a declared release always ends with STOP, sent with a fresh cancel event, so a cancelled
   hold still releases the motors. The BedTech route reports a failed STOP; the
   others log it and keep the original error.
@@ -806,6 +810,38 @@ CRC-16. See each profile's Notifications.
   until the lease ends or a STOP arrives, up to 30 s, then sends the same STOP.
   Legacy BedTech keeps finite pulses; its explicit 7.1.3 models end refresh
   without a release packet.
+
+#### How Stop ends a position
+
+`47` is the maker's own "motor and massage all off". It is another key on some remotes,
+so Stop sends it only where the app uses it to end a movement and the remote has no
+other use for it. Everywhere else Stop taps a motor key.
+
+| Beds | A pressed Stop sends | Read in |
+|---|---|---|
+| Known remotes chosen without an app, RMControl, Richmat 4.2.0, Garvee, Good Vibe Sleep, Galaxy, MLILY Control, Okimiki, SleepMor, 朗乐福 (Longlife), Position Beds, Dorsal, GM Bed Control 4.6.6, XP Base, Avocado 2.0, Purely Sleep, Aminach Control | `47`, then `6E` after 100 ms, at any time | The function `MotorAndMassageAllOff`, which their remotes send |
+| MLILY 1.0.3, Aeroflex Bed, ENSO 2, L&P MlRM, Smart Base, BedTech Bed Control, Easy Rest, Sven & Son 2.0.1 and the [Richmat apps with a shared remote list](#classic-richmat-apps) | `47`, then `6E` after 150 ms, at any time | The spoken "stop" and "all stop" |
+| The remotes in the next table | Head up, then `6E`, while a position may run | The remote's own keys |
+| Every other app, and a remote with a `55` or `AA` header | The same | The app has no key or command that ends a movement |
+| The `LP` remote of the single-byte apps | `2`, then `6E`, at any time | Its STOP key |
+| Remotes that stop with `5E`, and the legacy BedTech route | `5E`, at any time | An owner's bed |
+| BedTech 7.1.3's BT6500 | `5E`, while a position may run | The same bed |
+
+`47` also ends a massage, whoever started it. A position may run for 45 seconds after the
+recall, or until a motor key follows it. A bed without a head motor gets the first key that
+raises a section. On a bed with two sides, the key goes to the sides that Stop is for.
+Where the entry has a side to choose, its **Stop** also reaches a position that still runs
+on the other side.
+
+These remotes never get `47`:
+
+| Remote | Connection | Why |
+|---|---|---|
+| K6RN | Both | `47` is Flat |
+| D7RM | Both | `47` is the next massage mode |
+| E9RM, HLRM, I4RM, I5RM | Both | `47` is only known to turn the massage off |
+| HTRM | Both | Its own all-off key is `5F` |
+| 6BRM, 6CRM, 6DRM, 6ERM, 6FRM, A3RM, A6RM, ACRN, BERM, GMRM, GVRM, MMRM, ONRM, R2RM, T4RM, THRM, TWRM, TZRM, V3RM, VYRM, W0RM, W2RM, YJRM | Nordic UART | They have other codes there. `47` is a massage mode on ONRM and THRM |
 
 ### Vectors
 
@@ -2204,6 +2240,8 @@ configured finite pulse count. A renewable hold
 continues at the same cadence until release or its 30-second ceiling. STOP,
 cancellation, disconnect and unload end the refresh through the HA scheduler.
 The `^` packet is massage off on models whose UI offers it, not movement STOP.
+A pressed **Stop** ends a running position with a motor key, see
+[How Stop ends a position](#how-stop-ends-a-position).
 No retry replays a rejected app command. Writes are serialized and await GATT
 completion; a slow link does not build the Android app's pending-write backlog.
 

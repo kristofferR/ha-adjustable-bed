@@ -65,6 +65,8 @@ handset. There is no locator packet.
 The selected product gates its catalog actions; entries with the same label can
 have different codes. Every motor operation finishes with STOP on the same side
 and connection. The [Hush Base profile](richmat.md#hush-base) lists every code.
+A pressed **Stop** also ends a preset that still runs, see
+[How Stop ends a position](richmat.md#how-stop-ends-a-position).
 
 ### Configuration actions
 
