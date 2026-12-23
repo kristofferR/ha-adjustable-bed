@@ -106,9 +106,17 @@ def test_legacy_seat_rejects_the_other_bank_and_flat_as_stop() -> None:
 
     bed.respond("subscribe", NOTIFY, b"", 0, notify)
     bed.respond("write", WRITE, bytes.fromhex("0116017856341231313232"), 7, notify)
-    for code in ("01", "1c", "1d"):
+
+    def send(code: str) -> None:
+        bed.respond("write", WRITE, bytes.fromhex(_SEAT + code + "0000"), 10, notify)
+
+    for code in ("01", "1c", "69"):
         with pytest.raises(ValueError, match="Unknown legacy"):
-            bed.respond("write", WRITE, bytes.fromhex(_SEAT + code + "0000"), 10, notify)
+            send(code)
+    send("1d")
+    send("0a")
+    with pytest.raises(ValueError, match="Flat sent to a running motor"):
+        send("1d")
 
 
 @pytest.mark.parametrize("instant", [0, 1])

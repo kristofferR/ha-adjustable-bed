@@ -117,7 +117,8 @@ SEAT_1: Final = KaidiCommandProfile(
     memory_recall={1: 0x29, 2: 0x2A, 3: 0x2B, 4: 0x2C},
     preset_zero_g=0x62,
     preset_anti_snore=0x65,
-    preset_flat=0x68,
+    # The apps' FLAT button sends *_ALL_MOTOR_STOP; no screen sends *_PLAN_BED (104 to 106).
+    preset_flat=0x1C,  # SEAT_1_ALL_MOTOR_STOP = 28
     # Extended motors
     back_up=0x7A,  # SEAT_1_BACK_UP = 122
     back_down=0x7B,  # SEAT_1_BACK_DOWN = 123
@@ -161,7 +162,7 @@ SEAT_2: Final = KaidiCommandProfile(
     memory_recall={1: 0x31, 2: 0x32, 3: 0x33, 4: 0x34},
     preset_zero_g=0x63,
     preset_anti_snore=0x66,
-    preset_flat=0x69,
+    preset_flat=0x1D,  # SEAT_2_ALL_MOTOR_STOP = 29
     # Extended motors
     back_up=0x7D,  # SEAT_2_BACK_UP = 125
     back_down=0x7E,  # SEAT_2_BACK_DOWN = 126

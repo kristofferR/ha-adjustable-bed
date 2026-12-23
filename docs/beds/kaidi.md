@@ -197,9 +197,8 @@ Other incoming routes have no bed-state consumer; raw diagnostics retain them.
 - **Seat:** movement repeats the move command at the configured pulse count and
   delay, then sends that motor's stop command with a fresh cancel event.
   Stop all sends each supported axis's release on the selected side or sides.
-  The ISleep, Floyd Home and Rize Beds 1.4.2 apps use the misleadingly named
-  `ALL_MOTOR_STOP` values for Flat. The legacy Seat routes avoid those values
-  on STOP. Hardware behavior on earlier models remains unverified.
+  The Rize, ISleep and Floyd Home apps send the misleadingly named
+  `ALL_MOTOR_STOP` values from their Flat button, so Stop never sends them.
 - **Floyd Home:** one start, a timed hold, then the matching release to the
   original node address; a cancellation never suppresses the release. Flat is
   never the emergency release.
@@ -383,7 +382,7 @@ bound to one seat).
 | Waist (lumbar) up / down / stop | `0x83` / `0x84` / `0x85` | `0x86` / `0x87` / `0x88` | `0x89` / `0x8A` / `0x8B` |
 | Head massage strength | `0x4D` | `0x4E` | none |
 | Foot massage strength | `0x4F` | `0x50` | none |
-| Flat | `0x68` | `0x69` | none |
+| Flat | `0x1C` | `0x1D` | none |
 | Zero G | `0x62` | `0x63` | none |
 | Anti-Snore | `0x65` | `0x66` | none |
 | Book (TV preset) | `0x9E` | `0x9F` | `0xA0` |

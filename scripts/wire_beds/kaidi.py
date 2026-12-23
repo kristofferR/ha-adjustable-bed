@@ -68,8 +68,8 @@ _COMFY_PRESETS = ((31, 34, 28), (32, 35, 29), (33, 36, 30))
 # a waist here. Its memory, light and Book/Leisure keys also have their own bank.
 _LEGACY_LANES = {"seat_1": (0,), "seat_2": (1,), "seat_3": (2,), "seat_1_2": (0, 1)}
 _LEGACY_KEYS = (
-    {*range(37, 45), 71, 72, 83, 84, 85, 92, 93, 98, 101, 104, 158, 161},
-    {*range(45, 53), 73, 74, 86, 87, 88, 94, 95, 99, 102, 105, 159, 162},
+    {28, *range(37, 45), 71, 72, 83, 84, 85, 92, 93, 98, 101, 158, 161},
+    {29, *range(45, 53), 73, 74, 86, 87, 88, 94, 95, 99, 102, 159, 162},
     {*range(53, 61), 96, 97, 160, 163},
 )
 
@@ -231,6 +231,8 @@ class Kaidi:
         else:
             for lane in _LEGACY_LANES[self.seat]:
                 if code in _LEGACY_KEYS[lane] and not arg:
+                    if code == 28 + lane and self.motion:
+                        raise ValueError("Legacy Kaidi Flat sent to a running motor")
                     return
                 if lane < 2 and code in (77 + lane, 79 + lane) and arg <= 100:
                     return

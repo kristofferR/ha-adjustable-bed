@@ -548,7 +548,8 @@ async def test_stop_all_releases_the_supported_seat_axes(
 @pytest.mark.parametrize(
     ("variant", "method_name", "expected_command"),
     [
-        (KAIDI_VARIANT_SEAT_1, "preset_flat", 0x68),
+        (KAIDI_VARIANT_SEAT_1, "preset_flat", 28),
+        (KAIDI_VARIANT_SEAT_2, "preset_flat", 29),
         (KAIDI_VARIANT_SEAT_2, "preset_zero_g", 0x63),
         (KAIDI_VARIANT_SEAT_2, "preset_anti_snore", 0x66),
     ],
@@ -903,8 +904,8 @@ async def test_seat_1_2_preset_sends_both_sides(mock_bleak_client: MagicMock) ->
 
     calls = mock_bleak_client.write_gatt_char.await_args_list
     assert len(calls) == 2
-    assert calls[0].args[1] == controller._build_control_packet(0x68)  # SEAT_1_FLAT
-    assert calls[1].args[1] == controller._build_control_packet(0x69)  # SEAT_2_FLAT
+    assert calls[0].args[1] == controller._build_control_packet(28)  # SEAT_1_FLAT
+    assert calls[1].args[1] == controller._build_control_packet(29)  # SEAT_2_FLAT
 
 
 @pytest.mark.asyncio
@@ -946,8 +947,8 @@ async def test_seat_1_2_both_binding_preserves_dual_write(
 
     calls = mock_bleak_client.write_gatt_char.await_args_list
     assert [call.args[1] for call in calls] == [
-        controller._build_control_packet(0x68),
-        controller._build_control_packet(0x69),
+        controller._build_control_packet(28),
+        controller._build_control_packet(29),
     ]
 
 
