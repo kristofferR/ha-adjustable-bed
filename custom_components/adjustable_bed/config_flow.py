@@ -5751,11 +5751,10 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                 # Every app, with this device's journey after it.
                 _LOGGER.debug("User chose to search every app")
                 return await self._async_search_every_app()
-            bed_type, app = resolve_bed_type_choice(user_input["bed_type_choice"])
-            if app is not None:
+            if selected and (route := resolve_bed_type_choice(selected))[1] is not None:
                 # The choice names the exact app, so there is nothing to confirm.
                 self._new_bed_origin = "discovered"
-                return await self._async_start_new_bed(bed_type, app)
+                return await self._async_start_new_bed(*route)
             self._disambiguated_bed_type = selected
             _LOGGER.debug("User disambiguated bed type to: %s", selected)
             return await self.async_step_bluetooth_confirm()
