@@ -108,13 +108,14 @@ class OkinCB35Controller(Okin7ByteController):
             await self._send_stop()
             return
 
+        # The bed takes keys without confirming them, so this one can get lost. The
+        # window stays open: a second Stop has to tap again.
         interrupt_succeeded = False
         try:
             await self.write_command(
                 self.profile.frame("head_up"), repeat_count=1, cancel_event=asyncio.Event()
             )
             interrupt_succeeded = True
-            self._preset_started_at = None
         finally:
             try:
                 await self._send_stop()

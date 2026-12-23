@@ -494,9 +494,11 @@ The interrupt window:
 
 - Lasts 45 seconds after the last successfully transmitted preset packet, based
   on the reporter's approximately 30-second full travel.
-- A successful motor-key write clears this window, even if later repeats are
-  cancelled or fail. Cancellation during wake-up does not count as a
+- A successful motor-key write of a movement clears this window, even if later
+  repeats are cancelled or fail. Cancellation during wake-up does not count as a
   transmitted movement command.
+- Stop's own Head up does not clear it. The bed confirms no key, so a second Stop
+  taps again in case the first tap was lost.
 - The physical coordinator retains this window across BLE disconnects and
   controller recreation, including the default disconnect-after-command path.
   It is runtime state only, not persisted across integration reloads or Home

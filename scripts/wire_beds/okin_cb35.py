@@ -112,7 +112,7 @@ def build(route: Route) -> Recipe | None:
         extra={
             "probe:flat": method("preset_flat"),
             "probe:interrupt_preset": method("stop_all"),
-            "probe:idle_stop": method("stop_all"),
+            "probe:second_stop": method("stop_all"),
             "probe:light_color": method("light_color_change"),
             "probe:brighter": method("light_brightness_up"),
             "probe:dimmer": method("light_brightness_down"),

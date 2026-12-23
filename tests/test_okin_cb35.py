@@ -408,8 +408,12 @@ async def test_scheduler_stop_interrupts_a_partially_sent_cb35_preset(
             await asyncio.wait_for(preset_written.wait(), 2)
             await asyncio.wait_for(coordinator.async_stop_command(), 5)
             await asyncio.wait_for(task, 2)
-            assert payloads == [_cmd(0x10)] + [_cmd(0x0F)] * 3 + [_cmd(0x00)] + [_cmd(0x0F)] * 3
-            assert controller._preset_started_at is None
+            stop = [_cmd(0x00)] + [_cmd(0x0F)] * 3
+            assert payloads == [_cmd(0x10)] + [_cmd(0x0F)] * 3 + stop
+            # The bed confirms no key. If it missed that tap, a second Stop has to tap again.
+            payloads.clear()
+            await asyncio.wait_for(coordinator.async_stop_command(), 5)
+            assert payloads == stop
         finally:
             if not task.done():
                 task.cancel()
@@ -463,6 +467,6 @@ async def test_stop_after_preset_disconnect_keeps_bounded_interrupt_window(
             payloads = [call.args[1] for call in mock_cb35_client.write_gatt_char.call_args_list]
             assert payloads == ([] if expired else [_cmd(0x00)]) + [_cmd(0x0F)] * 3
             assert len(controllers) == 2
-            assert coordinator.okin_cb35_preset_started_at is None
+            assert (coordinator.okin_cb35_preset_started_at is None) is expired
         finally:
             await coordinator.async_shutdown()

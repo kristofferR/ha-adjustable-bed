@@ -7778,7 +7778,9 @@ ends. HA serializes all resources for this app and captures the target session,
 then awaits fresh-event STOP cleanup. A denied or stale gesture cannot schedule
 a later STOP against another movement or physical bed.
 
-Presets and memories recall once and release. In Favorites, Zero Gravity's
+Presets and memories recall once and release. **Tilt** (`0x90`) is a motor key: it
+raises section 3 and lowers section 4, and repeats every 100 ms while held, like
+the other motor keys. In Favorites, Zero Gravity's
 first callback writes, then a case mismatch makes subsequent callbacks reject
 until reset. HA keeps that single-press effect and does not expose a
 uniform renewable preset stream. The System Tilt flag omission and unconditional

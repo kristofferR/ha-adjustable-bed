@@ -350,7 +350,8 @@ class OrmatekSmartBedController(OkinWakeController):
                     ControllerButtonSpec(
                         f"ormatek_smartbed_{key}",
                         label,
-                        partial(_press, key),
+                        # Tilt is a motor key, two sections at once. The app repeats it.
+                        partial(_move if key == "tilt" else _press, key),
                         translation_key=f"ormatek_smartbed_{key}",
                         scheduler_resource="*",
                         hold=ControllerHoldSpec(key),
