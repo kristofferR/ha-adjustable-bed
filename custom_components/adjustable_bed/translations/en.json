@@ -26697,6 +26697,9 @@
     "ibedflex_busy": {
       "message": "The mattress is still changing its firmness, which can take up to 13 minutes. Wait for it to finish."
     },
+    "ibedflex_stop_unavailable": {
+      "message": "Home Assistant cancelled what had not been sent. This mattress has no stop command, so a firmness change it has already accepted goes on until it is done."
+    },
     "ibedflex_refused": {
       "message": "The mattress refused this change. Its firmness stays as it was."
     },

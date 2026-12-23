@@ -386,7 +386,8 @@ Each tube takes a time in seconds or a pressure in mbar.
 > [!WARNING]
 > A firmness change cannot be stopped. The mattress works on it by itself for up
 > to 13 minutes, even if Home Assistant disconnects or restarts. Another change is
-> refused until it ends. The effect on the mattress is not yet verified.
+> refused until it ends, and `stop_all` cancels only what has not been sent and says so.
+> The effect on the mattress is not yet verified.
 
 Home Assistant never downloads or erases the sleep sessions stored in the
 mattress. The apps erase them after their own upload, and also when you add a

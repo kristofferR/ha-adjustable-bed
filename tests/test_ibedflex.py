@@ -11,6 +11,7 @@ from homeassistant.config_entries import SOURCE_BLUETOOTH
 from homeassistant.const import EVENT_CALL_SERVICE
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers import issue_registry as ir
+from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.adjustable_bed.beds.ibedflex import controller as module
 from custom_components.adjustable_bed.beds.ibedflex.code import CodeStatus, async_check_code
@@ -20,6 +21,7 @@ from custom_components.adjustable_bed.const import DOMAIN
 from custom_components.adjustable_bed.detection import detect_bed_type_detailed, detect_new_bed
 from custom_components.adjustable_bed.profiles import ibedflex as app
 from custom_components.adjustable_bed.profiles.aireloom_adapt import PREFIX, clock_frame
+from custom_components.adjustable_bed.profile_migration import reconfigure_context
 from custom_components.adjustable_bed.redaction import REDACTED, redact_data
 from custom_components.adjustable_bed.repairs import async_create_fix_flow
 from custom_components.adjustable_bed.setup_questions import SETUP_PROFILES
@@ -28,7 +30,7 @@ from scripts.wire_inputs import case
 from scripts.wire_snapshot import FakeServices
 from tests import ibedflex_vectors as v
 from tests.fake_mattress import ADDRESS, Setup, skip_waits
-from tests.form_helpers import select_options, suggested
+from tests.form_helpers import past_fitting_apps, select_options, suggested
 
 pytestmark = pytest.mark.usefixtures("mock_coordinator_connected", "enable_custom_integrations")
 LEVELS = app.LEVELS
@@ -267,6 +269,39 @@ async def test_the_chosen_app_preselects_its_own_type(
     flow = await configure(flow["flow_id"], {"bed_type": app_row})
     assert flow["step_id"] == "profile_questions"
     assert suggested(flow, "product_type") == model
+
+
+@pytest.mark.parametrize(
+    ("saved", "model", "row", "shown"),
+    (
+        # The same name is another type in Rezet, so its question starts empty.
+        ("auto", "NGM-WF", "ibedflex:rezet", None),
+        (None, "NGM-WF", "ibedflex:rezet", None),
+        ("rezet", "NGM-WF", "ibedflex", None),
+        ("ngmatt", "NGM-WF", "ibedflex", None),
+        ("rezet", "NGM-WF", "ibedflex:rezet", "NGM-WF"),
+        ("auto", "NGM-WF", "ibedflex", "NGM-WF"),
+        (None, "NGM-WF", "ibedflex", "NGM-WF"),
+    ),
+)
+async def test_reconfigure_changes_the_app(hass, saved, model, row, shown):
+    data = {
+        "address": ADDRESS, "name": "Bed", "bed_type": "ibedflex",
+        "product_type": model, "ibedflex_layout": "two_sleepers",
+    }
+    if saved:
+        data["protocol_variant"] = saved
+    entry = MockConfigEntry(domain=DOMAIN, title="Bed", unique_id=ADDRESS, data=data)
+    entry.add_to_hass(hass)
+    manager = hass.config_entries.flow
+    flow = await manager.async_init(DOMAIN, context=reconfigure_context(entry))
+    flow = await past_fitting_apps(hass, flow)
+    flow = await manager.async_configure(flow["flow_id"], {"bed_type": row})
+    assert flow["step_id"] == "profile_questions"
+    assert suggested(flow, "product_type") == shown
+    staged = manager._progress[flow["flow_id"]]._manual_data
+    assert (staged.get("protocol_variant") or "auto") == (row.partition(":")[2] or "auto")
+    manager.async_abort(flow["flow_id"])
 
 
 async def test_setup_asks_for_the_code_only_when_the_default_is_refused(hass):
@@ -585,6 +620,18 @@ async def test_second_change_is_refused_until_the_first_ends(setup):
     await bed.hass.async_block_till_done()
     assert bed.state("sensor", "ibedflex_activity").state == "idle"
     assert bed.state("select", "ibedflex_firmness").state == "firm"
+
+
+@pytest.mark.parametrize("variant", app.APPS)
+async def test_stop_all_never_claims_to_stop_a_running_change(setup, variant):
+    bed = await setup(variant=variant)
+    answer(bed, "fff00000" + "46" * 12)
+    await bed.call("select", "select_option", "ibedflex_firmness", option="firm")
+    bed.client.write_gatt_char.reset_mock()
+    with pytest.raises(ServiceValidationError, match="no stop command"):
+        await bed.action("stop_all")
+    assert bed.writes == []
+    assert bed.state("sensor", "ibedflex_activity").state == "adjusting"
 
 
 @pytest.mark.parametrize(
