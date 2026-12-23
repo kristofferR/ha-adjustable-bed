@@ -587,6 +587,12 @@ BEDSENSE_BASES: Final = replace(_ORE, key="bedsense_bases", execution=STREAM_HOL
 DYNASTY_BASES: Final = replace(_ORE, key="dynasty_bases", execution=STREAM_HOLD)
 MAXCOIL_UNA: Final = replace(_ORE, key="maxcoil_una", execution=STREAM_HOLD)
 SIALIY: Final = replace(_ORE, key="sialiy", execution=STREAM_HOLD)
+# 芝华仕 1.0 (1): single writes go out at once, and a release is two zero words and a
+# third 100 ms later.
+CHEERS_REMOTE: Final = replace(
+    _ORE, key="cheers_remote", execution=STREAM_HOLD, tap_wait_ms=0,
+    release=Release(steps=((0, codec.RELEASE), (0, codec.RELEASE), (100, codec.RELEASE))),
+)
 # Bed types whose controllers keep their key tables, sessions and timing, over the
 # nine-byte E6 frame. Only the frame is profile data here.
 _E6: Final = KeesonProfile(key="e6", header=0xE6, side=0, hold=None)
@@ -762,6 +768,7 @@ PROFILES: Final[dict[str, KeesonProfile]] = {
         DYNASTY_BASES,
         MAXCOIL_UNA,
         SIALIY,
+        CHEERS_REMOTE,
         GLIDEAWAY_MOTION,
         MALOUF_LEGACY_OKIN,
         SLEEPYS_BOX15,

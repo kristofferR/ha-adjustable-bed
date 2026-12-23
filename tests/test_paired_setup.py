@@ -4709,7 +4709,7 @@ class TestOfflineSafeBedTypes:
                 child.update({CONF_PROTOCOL_VARIANT: "avocadoecobase", "product_type": "6BRM"})
             elif bed_type == "personal_comfort":
                 child.update({CONF_PROTOCOL_VARIANT: "malouf", "product_type": "pf4"})
-            elif bed_type in ("sleep_evolution", "wsilver_legacy"):
+            elif bed_type in ("sleep_evolution", "wsilver_legacy", "mlily_legacy", "rmcontrol_legacy"):
                 child[CONF_PROTOCOL_VARIANT] = "GV"
             elif bed_type == "gmcontrol":
                 child[CONF_PROTOCOL_VARIANT] = "A7RM"

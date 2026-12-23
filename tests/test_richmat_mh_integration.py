@@ -44,7 +44,8 @@ from tests.test_richmat_mh import make, vers0, vers1
 @pytest.mark.parametrize("bed_type", sorted(RICHMAT_MH_BED_TYPES))
 def test_profile_registration(bed_type: str) -> None:
     assert bed_type in SUPPORTED_BED_TYPES and bed_traits(bed_type).no_angle_feedback
-    assert get_motor_pulse_defaults(bed_type) == (10, 100)
+    refresh = (12, 80) if bed_type in ("rmbed", "rm_smart_bed") else (10, 100)
+    assert get_motor_pulse_defaults(bed_type) == refresh
     assert not requires_pairing(bed_type)  # the app has no pairing, PIN or encryption
     assert _motor_count_options(bed_type) == [2]
     # The app is an answer of the Richmat question and has its own searchable row.
@@ -80,6 +81,7 @@ async def test_offline_factory_reads_only_the_stored_raw_name(bed_type: str) -> 
     assert controller.protocol_diagnostics["richmat_mh_model"] == {
         "ruf_betten": "bqrm",
         "posh_lavish": None,
+        "rmbed": "uzrm",
     }.get(bed_type, "cerm")
 
 

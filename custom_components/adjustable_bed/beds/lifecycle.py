@@ -53,8 +53,12 @@ class ControllerSession(Protocol):
     async def async_record_verified_bond(self) -> None:
         """Record that a protocol read proved this link is bonded."""
 
-    def persist_capability_snapshot(self) -> None:
-        """Persist ``capability_snapshot()`` as ``capability_snapshot_policy`` declares."""
+    def persist_capability_snapshot(self, *, reconcile: bool = False) -> None:
+        """Persist ``capability_snapshot()`` as ``capability_snapshot_policy`` declares.
+
+        ``reconcile`` is for a report after startup: a persistent link then
+        updates its entities at once instead of at the next connection.
+        """
 
     def store_device_info(
         self, manufacturer: str | None, model: str | None, *, update_registry: bool = False,

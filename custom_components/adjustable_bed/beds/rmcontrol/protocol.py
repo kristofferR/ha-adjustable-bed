@@ -1,6 +1,8 @@
 """RMControl 21.3.7 packet primitives, independent of BLE and HA state.
 
-HA corrects some of the app's interpretation.
+HA corrects some of the app's interpretation. RMControl's own long frames place
+their length before ``20``, unlike notifications. Later apps on the same code
+place it after, and pass their own ``build``.
 """
 
 from __future__ import annotations
@@ -17,11 +19,6 @@ def _integer(value: int, name: str, maximum: int = 255, minimum: int = 0) -> int
     if isinstance(value, bool) or not isinstance(value, int) or not minimum <= value <= maximum:
         raise ValueError(f"{name} must be an integer from {minimum} to {maximum}")
     return value
-
-
-def _extended(domain: int, command: int, operation: int, data: bytes) -> bytes:
-    # Outbound extended frames place length before 0x20. Notifications do not.
-    return codec.record(domain, command, operation, data)
 
 
 def build_action(command: int, *, side: int = 0, nordic: bool = False, action: str = "") -> bytes:
@@ -62,6 +59,10 @@ class RepeatAlarm:
     minute: int
     command: int
     repeat_mask: int
+    # The fields a special alarm mode adds after the weekdays.
+    extra: bytes = b""
+    # 1 marks an alarm that another remote stored with its own settings.
+    kind: int = 0
 
     def __post_init__(self) -> None:
         _integer(self.alarm_id, "alarm_id", 7, 1)
@@ -71,36 +72,42 @@ class RepeatAlarm:
         _integer(self.repeat_mask, "repeat_mask")
 
 
-def build_repeat_alarm(alarm: RepeatAlarm) -> bytes:
-    """Create/update an alarm; the app writes zero in the second bean field."""
-    return _extended(
+def build_repeat_alarm(alarm: RepeatAlarm, *, build: codec.Record = codec.record) -> bytes:
+    """Create/update an alarm; the app writes zero in the second bean field.
+
+    Later apps keep a 1 the bed stored there.
+    """
+    return build(
         5,
         1,
         1,
         bytes(
             (
                 alarm.alarm_id,
-                0,
+                alarm.kind,
                 alarm.hour,
                 alarm.minute,
                 alarm.command,
                 alarm.repeat_mask,
             )
-        ),
+        )
+        + alarm.extra,
     )
 
 
-def delete_repeat_alarm(alarm_id: int) -> bytes:
+def delete_repeat_alarm(alarm_id: int, *, build: codec.Record = codec.record) -> bytes:
     """Delete the selected device alarm slot."""
-    return _extended(5, 2, 1, bytes((_integer(alarm_id, "alarm_id", 7, 1),)))
+    return build(5, 2, 1, bytes((_integer(alarm_id, "alarm_id", 7, 1),)))
 
 
-def query_repeat_alarms() -> bytes:
+def query_repeat_alarms(*, build: codec.Record = codec.record) -> bytes:
     """Request device alarm records."""
-    return _extended(5, 1, 0, b"\x00")
+    return build(5, 1, 0, b"\x00")
 
 
-def build_alarm_time_sync(now: datetime) -> tuple[bytes, bytes]:
+def build_alarm_time_sync(
+    now: datetime, *, build: codec.Record = codec.record
+) -> tuple[bytes, bytes]:
     """Build Unix time/zone then local calendar frames in the app's order.
 
     The artifact truncates timezone offsets to whole hours toward zero. Aware
@@ -110,36 +117,38 @@ def build_alarm_time_sync(now: datetime) -> tuple[bytes, bytes]:
         raise ValueError("Alarm time synchronization requires an aware datetime")
     _integer(int(now.timestamp()), "Unix timestamp", 0xFFFFFFFF)
     _integer(now.year - 1970, "year offset", 255)
-    return codec.time_sync(now)
+    return codec.time_sync(now, build=build)
 
 
-def build_anti_snore_config(mode: Literal["count", "time"], value: int) -> bytes:
+def build_anti_snore_config(
+    mode: Literal["count", "time"], value: int, *, build: codec.Record = codec.record
+) -> bytes:
     """Set intervention count or duration value; this is not an enable switch."""
     if mode not in ("count", "time"):
         raise ValueError("Anti-snore configuration mode must be count or time")
-    return _extended(6, 5, 1, bytes((1 if mode == "count" else 2, 0, _integer(value, "value"))))
+    return build(6, 5, 1, bytes((1 if mode == "count" else 2, 0, _integer(value, "value"))))
 
 
-def build_anti_snore_switch(enabled: bool) -> bytes:
+def build_anti_snore_switch(enabled: bool, *, build: codec.Record = codec.record) -> bytes:
     """Enable/disable snore detection."""
     if not isinstance(enabled, bool):
         raise ValueError("enabled must be a boolean")
-    return _extended(6, 1, 1, bytes((0, int(enabled))))
+    return build(6, 1, 1, bytes((0, int(enabled))))
 
 
-def query_anti_snore_config() -> bytes:
+def query_anti_snore_config(*, build: codec.Record = codec.record) -> bytes:
     """Request intervention configuration."""
-    return _extended(6, 5, 0, b"\x00\x00")
+    return build(6, 5, 0, b"\x00\x00")
 
 
-def query_anti_snore_switch() -> bytes:
+def query_anti_snore_switch(*, build: codec.Record = codec.record) -> bytes:
     """Request snore detection state."""
-    return _extended(6, 1, 0, b"\x00")
+    return build(6, 1, 0, b"\x00")
 
 
-def query_sleep_advertisement() -> bytes:
+def query_sleep_advertisement(*, build: codec.Record = codec.record) -> bytes:
     """Request the sleep device name, only for a proven BLE-sleep product."""
-    return _extended(6, 3, 0, b"\x00")
+    return build(6, 3, 0, b"\x00")
 
 
 type StateValue = bool | int | float | str | tuple[int, ...]
@@ -247,16 +256,11 @@ def _decode_extra(frame: bytes) -> Notification | None:
         return None
     # Payload lengths exclude the checksum, including for permissive app checks.
     if domain == 5 and command == 1 and len(payload) >= 6:
-        return Notification(
-            "repeat_alarm",
-            dict(
-                zip(
-                    ("alarm_id", "record_flag", "hour", "minute", "command", "repeat_mask"),
-                    payload[:6],
-                    strict=True,
-                )
-            ),
-        )
+        fields = ("alarm_id", "record_flag", "hour", "minute", "command", "repeat_mask")
+        values: dict[str, StateValue] = dict(zip(fields, payload[:6], strict=True))
+        if len(payload) > 6:
+            values["extra"] = tuple(payload[6:])
+        return Notification("repeat_alarm", values)
     if domain == 6:
         if command in (1, 2) and len(payload) >= 2:
             return Notification(

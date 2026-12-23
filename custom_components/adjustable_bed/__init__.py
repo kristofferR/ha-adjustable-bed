@@ -3051,6 +3051,8 @@ async def _async_setup_standalone_entry(
     await async_watch_profile_recommendations(hass, entry, ((None, coordinator),))
 
     hooks = entry_hooks(coordinator.bed_type)
+    if hooks.watch is not None:
+        hooks.watch(hass, entry, coordinator)
     if hooks.setup_local is not None:
 
         async def finish_local_setup() -> None:

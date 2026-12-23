@@ -43,3 +43,19 @@ ZERO_G = json.loads(
         (Path(__file__).parent / "fixtures/richmat_legacy/zero_g.json.gz").read_bytes()
     )
 )
+
+# MLILY 3.3.5 (com.richmat.mlily), RMControl 5 (com.richmat.rmcontrol) and
+# W.Silver Products 3.5.6 (com.richmat.wsilver): every reachable control's
+# press, repeat, tap and release text, copied from the three frozen reports.
+ASCII_APPS = json.loads(
+    gzip.decompress(
+        (Path(__file__).parent / "fixtures/richmat_legacy/ascii_apps.json.gz").read_bytes()
+    )
+)
+
+
+def ascii_app_gesture(row, ticks):
+    """The hex writes one frozen control makes when held for that many ticks."""
+    text = row["press"] + row["repeat"] * max(0, ticks - row["after"])
+    text += row["tap"] if ticks < row["tap_below"] else ""
+    return [ord(char).to_bytes().hex() for char in text + row["release"]]

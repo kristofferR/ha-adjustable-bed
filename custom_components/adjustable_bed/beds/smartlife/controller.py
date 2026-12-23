@@ -473,6 +473,11 @@ async def build_controller(ctx: BuildContext) -> SmartlifeController:
     profile = app.PROFILES[key]
     if profile.variant != (ctx.variant or "auto"):
         raise BedNotConnectedError("smartlife_receiver")
+    if profile.variant == app.IOBED:
+        await ctx.preload("smartlife.iobed")
+        from .iobed import IobedController
+
+        return IobedController(ctx.coordinator, profile)
     if profile.mobile:
         await ctx.preload("smartlife.mobile")
         from .mobile import MobileController

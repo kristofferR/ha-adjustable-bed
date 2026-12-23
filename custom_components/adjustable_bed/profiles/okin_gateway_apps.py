@@ -3,19 +3,26 @@
 from dataclasses import dataclass, replace
 from typing import Final
 
-from ..const import BED_TYPE_BICOFLEX, BED_TYPE_RUMMEL_REMOTE, BED_TYPE_SWISSFLEX
+from ..const import (
+    BED_TYPE_BICOFLEX,
+    BED_TYPE_RUF_BETTEN_MOTOR,
+    BED_TYPE_RUMMEL_REMOTE,
+    BED_TYPE_SWISSFLEX,
+)
 
 WRITE_UUID: Final = "62741525-52f9-8864-b1ab-3b3a8d65950b"
 FEEDBACK_UUID: Final = "62741625-52f9-8864-b1ab-3b3a8d65950b"
 INFO_SERVICE: Final = "0000180a-0000-1000-8000-00805f9b34fb"
 CCCD: Final = "00002902-0000-1000-8000-00805f9b34fb"
 # The receiver's Bluetooth name. Swissflex and Rummel remote write a trimmed
-# name of up to NAME_UNITS UTF-16 units to any NAME_WRITE. BicoFlex writes it to
-# the settings service when present, otherwise to NAME_WRITE in NAME_SERVICE.
+# name of up to NAME_UNITS UTF-16 units to any NAME_WRITE. The smart remote apps
+# write it to the settings service when present, otherwise to NAME_WRITE in
+# NAME_SERVICE.
 NAME_SERVICE: Final = "92111420-72ab-4564-62ef-2a881286a6b0"
 NAME_WRITE: Final = "92111422-72ab-4564-62ef-2a881286a6b0"
 NAME_UNITS: Final = 30
 REFRESH_MS: Final = 90
+# Idle writes the 90 ms timer adds after the immediate one at release.
 RELEASE_TICKS: Final = 11
 ARM_MASK: Final = 0x00010000
 ARM_TICKS: Final = 9
@@ -55,10 +62,27 @@ class GatewayApp:
     feedback: dict[bytes, tuple[str, str]]
     save_lock_icon: str | None = None
     startup_lock_delay_ms: int | None = None
+    release_ticks: int = RELEASE_TICKS
+    smart_remote: bool = False
+    """The OKIN smart remote code base: the control service picks the frame format,
+    an optional settings service reports the range, and feedback is a key mask."""
+    default_write_mode: bool = False
+    """Android picks the write mode, so a writer may offer both; without response wins."""
+    status_sensors: bool = False
+    """Show the light, sync, outlet and child lock states the receiver reports."""
+
+    @property
+    def concurrent_controls(self) -> frozenset[str]:
+        """Held controls that may overlap: each app sends the OR of its held keys."""
+        return frozenset(
+            f"{motor}_{direction}" for motor in self.motion_keys for direction in ("up", "down")
+        )
 
 
+# swissflex 1.0 (6) and Grand Luxe remote smart 1.0 (6), de.dewertokin.grandluxe.rm4,
+# are one app under two names: the same layouts, keys, timing and feedback.
 SWISSFLEX: Final = GatewayApp(
-    name="Swissflex",
+    name="Swissflex / Grand Luxe",
     layouts={
         "81": Layout("2 motors (_75)", ("back", "legs"), (0x15, 0x2A), 4),
         "82": Layout("3 motors (_85, head)", ("back", "legs", "head"), (0x15, 0x2A), 4),
@@ -81,6 +105,8 @@ SWISSFLEX: Final = GatewayApp(
     },
     save_lock_icon="child_lock",
     startup_lock_delay_ms=1710,
+    default_write_mode=True,
+    status_sensors=True,
 )
 
 RUMMEL_REMOTE: Final = GatewayApp(
@@ -131,12 +157,29 @@ BICOFLEX: Final = GatewayApp(
     icon_keys={},
     shortcut_no_release=None,
     feedback={},
+    smart_remote=True,
+)
+
+# RUF Betten Motor 1.2 (6), de.dewertokin.ruf. Three rows of movement keys and
+# nothing else. Its timer adds ten idle writes after the immediate one.
+RUF_BETTEN_MOTOR: Final = GatewayApp(
+    name="RUF Betten Motor (DewertOkin)",
+    layouts={"standard": Layout("Back and legs", ("back", "legs"), (0x55, 0xAA), 0)},
+    motion_keys={"back": (0x01, 0x02), "legs": (0x04, 0x08)},
+    memory_keys=(),
+    icon_keys={},
+    shortcut_no_release=None,
+    feedback={},
+    release_ticks=10,
+    smart_remote=True,
+    default_write_mode=True,
 )
 
 PROFILES: Final = {
     BED_TYPE_SWISSFLEX: SWISSFLEX,
     BED_TYPE_RUMMEL_REMOTE: RUMMEL_REMOTE,
     BED_TYPE_BICOFLEX: BICOFLEX,
+    BED_TYPE_RUF_BETTEN_MOTOR: RUF_BETTEN_MOTOR,
 }
 LAYOUT_CHOICES: Final = {
     bed_type: {key: layout.label for key, layout in app.layouts.items()}
