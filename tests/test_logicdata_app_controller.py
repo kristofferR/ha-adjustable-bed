@@ -75,7 +75,8 @@ async def test_motion_cancel_stops_refresh_and_releases(coordinator, task_cancel
 
     async def hold(seconds, cancel_event=None):
         if cancel_event is not None:
-            assert not cancel_event.is_set()
+            # Stop does not wait out the pause before the release.
+            assert cancel_event.is_set() is not task_cancel
             return True
         entered.set()
         if task_cancel:
@@ -410,7 +411,7 @@ async def test_cancel_p2_memory_hold_prevents_refresh_and_releases(coordinator):
         if cancel_event is None:
             coordinator.cancel_command.set()
             return False
-        assert not cancel_event.is_set()
+        assert cancel_event.is_set()
         return True
 
     with patch.object(bed, "_pause", side_effect=pause):

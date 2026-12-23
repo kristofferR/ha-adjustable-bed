@@ -21,7 +21,7 @@ from ...profiles.richmat import HJBED, RichmatProfile
 from ...state_keys import MASSAGE_TIMER_MINUTES
 from ..base import CONTROLLER_GESTURE_RELEASE, BedController, ProfileExecution, require_controller
 from ..builder import BuildContext
-from ..cancellation import attempt_all
+from ..cancellation import attempt_all, settled
 from ..catalog_buttons import (
     Kind,
     catalog_button,
@@ -587,19 +587,22 @@ class HJBedController(ProfileExecution[RichmatProfile], BedController):
         finally:
             if fired and action.release and not save:
                 # Cleanup belongs to the captured physical session and selected side.
-                failure: BaseException | None = None
-                for side in sides:
-                    if side in fired:
-                        try:
-                            await self._send(
-                                function("deviceFunctionItemStop", 110, side, session.single),
-                                session,
-                                asyncio.Event(),
-                            )
-                        except BaseException as err:
-                            failure = failure or err
-                if failure is not None:
-                    raise failure
+                async def release() -> None:
+                    failure: Exception | None = None
+                    for side in sides:
+                        if side in fired:
+                            try:
+                                await self._send(
+                                    function("deviceFunctionItemStop", 110, side, session.single),
+                                    session,
+                                    asyncio.Event(),
+                                )
+                            except Exception as err:
+                                failure = failure or err
+                    if failure is not None:
+                        raise failure
+
+                await settled(release())
 
     async def _delay(self, seconds: float, cancel: asyncio.Event) -> bool:
         try:

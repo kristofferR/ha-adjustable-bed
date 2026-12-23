@@ -435,3 +435,62 @@ async def test_letting_go_reports_a_release_that_was_lost(scenario_id: str, stop
                 await scheduler.async_release_hold("card", 1)
         await asyncio.wait((handle.future,))
         assert isinstance(handle.future.exception(), BleakError) is not stop
+
+
+@pytest.mark.parametrize(
+    ("scenario_id", "release"),
+    [
+        ("dreamotion_smart", "f1f14e020000507e"),
+        ("hjbed", "6e01006edd"),
+        ("jiecang_app:comfort_motion:standard_2:g1", "f1f14e004e7e"),
+        ("logicdata_app", "f1f14e004e7e"),
+        ("mlily_remote", "6e01006edd"),
+        ("motomotion:SOFA000006AD00H", b"$#000000000000000R\r".hex()),
+    ],
+)
+async def test_a_new_command_does_not_cancel_the_pause_before_a_release(
+    scenario_id: str, release: str
+) -> None:
+    """These wait before their release, and that wait was cancelled together with the movement."""
+    async with connected_bed(scenario_id) as (controller, client, scheduler):
+        sent: list[str] = []
+        on_write(client, lambda frame: sent.append(frame.hex()))
+        movement = motor(None, lambda ctrl: ctrl.motor_control_specs[0].open_fn(ctrl))
+        handle = await scheduler.enqueue(CommandIntent(runs(controller, scheduler, movement)))
+        await asyncio.sleep(0.35)
+        assert sent and release not in sent
+        scheduler.request_cancel()
+        cancelled = asyncio.get_running_loop().time()
+        await asyncio.wait((handle.future,))
+        assert sent[-1] == release
+        # The next command, which may be Stop, waits for this.
+        assert asyncio.get_running_loop().time() - cancelled <= 0.11
+
+
+@pytest.mark.parametrize(
+    "scenario_id", ["casper_base", "hush_base", "logicdata_app", "starcode_m1x12", "starcode_m5x5"]
+)
+async def test_a_new_command_in_the_pause_after_a_movement_keeps_its_release(
+    scenario_id: str,
+) -> None:
+    async with connected_bed(scenario_id) as (controller, client, scheduler):
+        sent: list[bytes] = []
+        on_write(client, sent.append)
+
+        async def move():
+            movement = motor(None, lambda ctrl: ctrl.motor_control_specs[0].open_fn(ctrl))
+            return await scheduler.enqueue(CommandIntent(runs(controller, scheduler, movement)))
+
+        await asyncio.wait(((await move()).future,))
+        release = sent[-1]
+        moves = sent.index(release)
+        await asyncio.sleep(1)
+        sent.clear()
+        handle = await move()
+        while len(sent) < moves and not handle.future.done():
+            await asyncio.sleep(0.01)
+        await asyncio.sleep(0.01)
+        assert release not in sent
+        scheduler.request_cancel()
+        await asyncio.wait((handle.future,))
+        assert release in sent

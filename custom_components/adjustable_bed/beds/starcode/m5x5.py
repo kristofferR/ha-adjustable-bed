@@ -32,6 +32,7 @@ from ...execution import ExecutionCapabilities
 from ...state_keys import UNDER_BED_LIGHTS_ON
 from ..base import BedController
 from ..builder import BuildContext
+from ..cancellation import settled
 from ..catalog_buttons import as_save
 from ..entity_specs import (
     POSITION_UNIT_PERCENT,
@@ -737,7 +738,10 @@ class StarcodeM5X5Controller(BedController, StarcodeGroupMember):
 
     async def _send_stop(self) -> None:
         key = 0x0310300F if self.dialect == "star" else 0
-        await self.write_command(normal_packet(key, self.dialect), cancel_event=asyncio.Event())
+        # It waits for the sender's next tick, which a new command must not cut short.
+        await settled(
+            self.write_command(normal_packet(key, self.dialect), cancel_event=asyncio.Event())
+        )
 
     async def stop_all(self) -> None:
         from .accessory_group import cancel_group_operations

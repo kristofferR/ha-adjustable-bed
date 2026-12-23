@@ -46,6 +46,7 @@ from ...profiles.logicdata import (
 from ...state_keys import UNDER_BED_LIGHTS_ON, massage_intensity
 from ..base import BedController, ProfileExecution
 from ..builder import BuildContext
+from ..cancellation import settled
 from ..entity_specs import (
     ControllerButtonSpec,
     ControllerStateSensorSpec,
@@ -429,11 +430,10 @@ class LogicdataAppController(ProfileExecution[LogicdataProfile], BedController):
         self,
         schedule: Sequence[tuple[int, bytes]],
         *,
-        cleanup: bool = False,
         uuid: str | None = None,
         started: float | None = None,
     ) -> bool:
-        cancel = asyncio.Event() if cleanup else self._coordinator.cancel_command
+        cancel = self._coordinator.cancel_command
         loop = asyncio.get_running_loop()
         origin = loop.time() if started is None else started
         for offset, packet in schedule:
@@ -447,6 +447,22 @@ class LogicdataAppController(ProfileExecution[LogicdataProfile], BedController):
                 await self.write_command(packet, cancel_event=cancel)
         return True
 
+    async def _send_releases(
+        self, schedule: Sequence[tuple[int, bytes]], started: float | None = None
+    ) -> None:
+        """Send the app's delayed releases to the end, also when the command is cancelled."""
+        loop = asyncio.get_running_loop()
+        origin = loop.time() if started is None else started
+
+        async def send() -> None:
+            for offset, packet in schedule:
+                await self._pause(
+                    max(0, origin + offset / 1000 - loop.time()), self._hold_interrupted()
+                )
+                await self.write_command(packet, cancel_event=asyncio.Event())
+
+        await settled(send())
+
     async def _action(self, packet: bytes, releases: profiles.Schedule) -> None:
         if self._coordinator.cancel_command.is_set():
             return
@@ -454,7 +470,7 @@ class LogicdataAppController(ProfileExecution[LogicdataProfile], BedController):
         try:
             await self.write_command(packet)
         finally:
-            await self._schedule(releases, cleanup=True, started=started)
+            await self._send_releases(releases, started)
 
     async def move_axis(self, axis: str, up: bool) -> None:
         if axis not in self._axes:
@@ -484,7 +500,7 @@ class LogicdataAppController(ProfileExecution[LogicdataProfile], BedController):
             release_started = loop.time()
             await self.write_command(packet)
         finally:
-            await self._schedule(self.profile.touch_release, cleanup=True, started=release_started)
+            await self._send_releases(self.profile.touch_release, release_started)
 
     async def _preset(self, preset: HeldPreset) -> None:
         """Tap a preset or memory recall, or hold it when the app only holds them."""
@@ -568,7 +584,7 @@ class LogicdataAppController(ProfileExecution[LogicdataProfile], BedController):
                 release_started = loop.time()
                 await self.write_command(packet)
         finally:
-            await self._schedule(self.profile.touch_release, cleanup=True, started=release_started)
+            await self._send_releases(self.profile.touch_release, release_started)
 
     async def stop_all(self) -> None:
         await self.write_command(codec.SHORT_RELEASE, cancel_event=asyncio.Event())

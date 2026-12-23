@@ -44,6 +44,7 @@ from ..bed_traits import BedTraits
 from ..codec import cheerssleep as cheerssleep_codec
 from ..codec import relax_remote as relax_remote_codec
 from ..command_scheduler import (
+    CommandOutcome,
     Delivery,
     command_frames_not_counted,
     current_command_context,
@@ -731,6 +732,22 @@ class BedController(GattWriter):
         except Exception:
             notify_release_failed(self._coordinator)
             raise
+
+    def _hold_interrupted(self) -> asyncio.Event:
+        """Return the event that ends the app's pause before a release.
+
+        It is set when Stop, a new command or a let-go button ends the hold. A lease
+        that runs out also sets the cancel event, but keeps the pause.
+        """
+        cancel = self._coordinator.cancel_command
+        context = current_command_context()
+        if (
+            context is not None
+            and context.cancel_event is cancel
+            and context.cancel_reason in (CommandOutcome.RELEASED, CommandOutcome.EXPIRED)
+        ):
+            return context.cancel_event_after(context.cancel_generation)
+        return cancel
 
     async def _move_with_stop(self, command: bytes) -> None:
         """Execute a movement command with guaranteed STOP at end.

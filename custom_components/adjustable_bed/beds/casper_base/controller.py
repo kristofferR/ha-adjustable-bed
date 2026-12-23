@@ -46,6 +46,7 @@ from ...state_keys import (
 )
 from ..base import BedController, ProfileExecution, require_controller
 from ..builder import BuildContext
+from ..cancellation import settled
 from ..catalog_buttons import Kind, catalog_button, massage_timer_minutes, unique_buttons
 from ..entity_specs import (
     ControllerButtonSpec,
@@ -819,7 +820,7 @@ class CasperBaseController(ProfileExecution[ProductProfile], BedController, Casp
                 await self._opcode(opcode)
         finally:
             if release:
-                await self._opcode(codec.STOP, cleanup=True)
+                await settled(self._opcode(codec.STOP, cleanup=True))
 
     def _settle_recall(self, delivery: Delivery) -> None:
         if delivery is not Delivery.NONE:
