@@ -80,13 +80,15 @@ then queries an unsigned byte on a second service. A raw byte writer can
 serialize a precomputed opcode, but neither the pressure encoder nor the
 status decoder matches the [Neuma vectors](../../tests/neuma_vectors.py).
 
-Spirit Adaptix, Swiss Sense and PMT send the same seven keys in the frame the
-Octo Star2 controller wrote as literals. Six of them equal its motor frames, so
-all build through `codec/octo_star2.py`, and the seventh is the light key. The
-OCTO P1 packet escapes its payload and has other delimiters. Spirit Adaptix and
-Swiss Sense share one bed profile because their frames, names, session and
-timing match. PMT has its own seat profile (`profiles/pmt.py`) for its three
-button-count recliner layouts, inverted footrest icons and tap-only light.
+Spirit Adaptix, Swiss Sense, OCTO-Intelligent Home and PMT send the same seven
+keys in the frame the Octo Star2 controller wrote as literals. Six of them equal
+its motor frames, so all build through `codec/octo_star2.py`, and the seventh is
+the light key. The OCTO P1 packet escapes its payload and has other delimiters.
+Spirit Adaptix and Swiss Sense share one bed profile because their frames, names,
+session and timing match. OCTO-Intelligent Home adds a second profile over the
+same controller for its 100 ms motor refresh, single-shot light key and DIS
+firmware revision read. PMT has its own seat profile (`profiles/pmt.py`) for its
+three button-count recliner layouts, inverted footrest icons and tap-only light.
 Star2 keeps its own field-tested tap timing.
 
 芝华仕智能床Z系 (CHEERS Z series) needs no codec. All 26 of its literals reproduce
@@ -116,7 +118,7 @@ docstring names its routes and their evidence.
 | Glamour: Smart Bed, MLS Sleep and 瑞梦思Sleep | `codec/glamour.py` on `codec/heka.py` | `profiles/glamour.py` | [Glamour air mattresses](../beds/glamour.md) | `tests/glamour_vectors.py` |
 | FitBed | `codec/fitbed.py` | `profiles/fitbed.py` | [FitBed](../beds/fitbed.md) | `tests/fitbed_vectors.py` |
 | HHC `$#` frames: MotoMotion (from `main`), MotoSleep and Power Bob | `codec/motomotion.py` | `profiles/motomotion.py`, `profiles/motosleep.py` | [HHC `$#` frames](../beds/motomotion.md) | `tests/motomotion_vectors.py` |
-| Octo Star2 `68`…`16` keys: Octo Remote Star2, Spirit Adaptix, Swiss Sense and PMT | `codec/octo_star2.py` | `profiles/swiss_sense.py`, `profiles/pmt.py` | [Octo Star2 receivers](../beds/octo-star2.md) | `tests/swiss_sense_vectors.py` |
+| Octo Star2 `68`…`16` keys: Octo Remote Star2, Spirit Adaptix, Swiss Sense, OCTO-Intelligent Home and PMT | `codec/octo_star2.py` | `profiles/swiss_sense.py`, `profiles/pmt.py` | [Octo Star2 receivers](../beds/octo-star2.md) | `tests/swiss_sense_vectors.py` |
 | BedJet PowerLayer `01` keys (from `main`) | `codec/bedjet_powerlayer.py` | `profiles/bedjet_powerlayer.py` | [BedJet PowerLayer](../beds/bedjet-powerlayer.md) | `tests/bedjet_powerlayer_vectors.py` |
 | Kaidi mesh: Rize Seat, Floyd Home and ISleep | `codec/kaidi.py` | `profiles/kaidi.py` | [Kaidi](../beds/kaidi.md) | `tests/kaidi_vectors.py` |
 | JMC400: Jensen Adjustable Sleep and Svane Remote | `codec/jmc.py` | `profiles/jmc.py` | [JMC400](../beds/jmc.md) | `tests/jmc_vectors.py` |
@@ -249,6 +251,10 @@ motor release and notification-backed read/modify/write behavior. No existing
 wire scenario changes. See the [Flexispot guide](../beds/flexispot.md).
 
 GhostBed 1.3 (4) reproduces all 27 frozen frames through the same encoder, including its literal alarm-3/4 bank/key stores and the unprotected selector. `profiles/ghostbed.py` keeps its fixed current layout and independently recovered timing. `beds/flexispot/ghostbed.py` extends the shared controller for four banked alarms and current left-only anti-snore semantics. It does not inherit Flexispot product selection or infer a split layout.
+
+Bevmarks 1.0.3 (3) also reproduces all its frozen frames through this encoder and
+adds no carrier. `profiles/bevmarks.py` holds its two layouts, preset slots and
+timing, and `beds/flexispot/bevmarks.py` adds its presets and massage feedback.
 
 ## Smart Comfort seat codec
 
@@ -433,6 +439,7 @@ Two payload shapes address the controller: `STANDARD` (`01`) and `BILATERAL`
 | `DREAMASK` | Dreamask (ERGOBALANCE) 1.0.8 |
 | `DREAMOTION` | Dreamotion 1.0.5 |
 | `DREAMHD` | Dream Motion HD 1.0.4 |
+| `DREAM_MOTION` | Dream Motion 2.4.3 (bed type `dream_motion`) |
 
 Bed types, transports, layouts, hold and release timing, recall and save timing,
 memory slots and massage levels are generated from these definitions into the
@@ -935,6 +942,15 @@ and timing; the shared SynData physical-session base fences both app controllers
 The EasyCtrl extension owns its parser, alarm calendar and release gestures,
 including model 300's unconditional incrementing STOP triplet.
 
+RMT-Relax v1.202202101448, 芝华仕智能床-Z系 v1.202112141512 and 博蕊斯 V1.0 reproduce
+every frozen frame through the same `p1` carrier, so they add no wire format.
+`profiles/relax_remote.py` holds each app's model table, press and release.
+`codec/relax_remote.py` holds the serial counters of the first two apps and the
+storage bed's password. 博蕊斯 counts like EasyCtrl and uses its counters and
+clock calculation. `beds/syndata.py` holds the press loop and release burst that
+this family and EasyCtrl share. `tests/fixtures/relax_remote.json` holds the
+frozen vectors and model tables.
+
 ## Cosyworld Smart Control
 
 Cosyworld Smart Control 1.0.09 reproduces all 105 frozen literals through the
@@ -1095,6 +1111,19 @@ worker. The Auto Pilot cache tests a saved row’s timestamp for completeness.
 iOBED has 42 command vectors on the same codec. Only the query for today's
 sleep is new. It is a mobile profile with its own pacing, a choice of
 service at run time instead of a fixed UUID and no history over Bluetooth.
+
+## King Care
+
+[King Care](../beds/king-care.md) sends the same bracketed text as
+[Smartlife](#kingkoil-smartlife). `codec/smartlife.py` reproduces 39 of its 58
+S5 and S7 commands: firmness, saving, relax, relief, self-diagnosis, alarms and
+history. The rest have no Smartlife encoder: the clock counts from Monday and adds
+seconds, and care, posture, flat and the saved-firmness reads are new. Some
+receivers also need the text inside an `FE 32` wrapper. `codec/king_care.py`
+imports the shared builders and adds those, with its own reply patterns. No
+existing codec has that wrapper. The routes, models and limits are in
+`profiles/king_care.py`. The Smartlife COW profile stays a separate app, although
+it registers some of the same names.
 
 ## Smart Air Bed
 

@@ -39,6 +39,7 @@ from .const import (
     BED_TYPE_DAUPHIN,
     BED_TYPE_DEWERT_SMART_REMOTE,
     BED_TYPE_DOUBLESLEEP,
+    BED_TYPE_DREAM_MOTION,
     BED_TYPE_DUNLOPILLO,
     BED_TYPE_DUROFLEX_WAVE,
     BED_TYPE_DYNASTY_BASE_A,
@@ -146,6 +147,7 @@ from .const import (
     VARIANT_REQUIRED_BED_TYPES,
     ZSERIES_VARIANTS,
 )
+from .profiles import relax_remote
 from .profiles.ai_bed import ROUTE_CHOICES as AI_BED_VARIANTS
 from .profiles.air_pedic import ROUTES as AIR_PEDIC_ROUTES
 from .profiles.ambient import LAYOUTS as AMBIENT_LAYOUTS
@@ -176,6 +178,7 @@ from .profiles.hush import HUSH_BASE_VARIANTS
 from .profiles.instant_comfort import ROUTES as INSTANT_COMFORT_ROUTES
 from .profiles.jiecang import (
     AVANTI_MODELS,
+    DREAM_MOTION_LAYOUT_CHOICES,
     DUROFLEX_LAYOUT_CHOICES,
     LEA_MODELS,
     NEOMOTION,
@@ -353,6 +356,7 @@ VARIANTS_BY_BED_TYPE: dict[str, dict[str, str]] = {
     BED_TYPE_DUROFLEX_WAVE: DUROFLEX_LAYOUT_CHOICES,
     BED_TYPE_AVANTI_MOTION: {key: model.label for key, model in AVANTI_MODELS.items()},
     BED_TYPE_VITAPUR_RISEPRO: {**VITAPUR_LAYOUT_CHOICES},
+    BED_TYPE_DREAM_MOTION: {**DREAM_MOTION_LAYOUT_CHOICES},
     BED_TYPE_SMART_BED_LEA: {key: model.label for key, model in LEA_MODELS.items()},
     BED_TYPE_NEOMOTION: {
         key: "Legacy split with divided four-motor settings"
@@ -392,6 +396,7 @@ VARIANTS_BY_BED_TYPE: dict[str, dict[str, str]] = {
         "auto": "Comfort Smart Bed", ALYA_VARIANT: ALYA_LABEL, REST_ASSIST_VARIANT: REST_ASSIST_LABEL,
     },
     BED_TYPE_ZINUS: ZINUS_MODELS,
+    **{bed_type: relax_remote.choices(bed_type) for bed_type in relax_remote.MODELS},
     BED_TYPE_SIMMONS: SIMMONS_VARIANTS,
     BED_TYPE_ADJUSTAMATTRESS: ADJUSTAMATTRESS_VARIANTS,
     BED_TYPE_ADJUSTABLE_BED: ADJUSTABLE_BED_VARIANTS,

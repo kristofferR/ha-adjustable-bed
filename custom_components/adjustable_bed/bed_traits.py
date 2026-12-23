@@ -39,6 +39,7 @@ from .const import (
     BED_TYPE_BEDSENSE,
     BED_TYPE_BEDTECH_BED_CONTROL,
     BED_TYPE_BETTERLIVING2,
+    BED_TYPE_BEVMARKS,
     BED_TYPE_BEYOND_SLEEP,
     BED_TYPE_BEYOSA,
     BED_TYPE_BF,
@@ -67,6 +68,7 @@ from .const import (
     BED_TYPE_DAUPHIN,
     BED_TYPE_DEWERT_SMART_REMOTE,
     BED_TYPE_DOUBLESLEEP,
+    BED_TYPE_DREAM_MOTION,
     BED_TYPE_DREAMOTION_SMART,
     BED_TYPE_DUNLOPILLO,
     BED_TYPE_DUNLOPILLO_OFFLINE,
@@ -156,6 +158,7 @@ from .const import (
     BED_TYPE_NEUMA,
     BED_TYPE_NORDIC_ERGO,
     BED_TYPE_OCTO,
+    BED_TYPE_OCTO_INTELLIGENT_HOME,
     BED_TYPE_OKIMATTMOTION,
     BED_TYPE_OKIMIKI,
     BED_TYPE_OKIN_COWAY,
@@ -261,7 +264,6 @@ from .const import (
     KEESON_VARIANT_COMFORTFURNITURE,
     KEESON_VARIANT_ERGOMOTION,
     KEESON_VARIANT_OKIN_SEATING,
-    KEESON_VARIANT_SIALIY,
     KEESON_VARIANT_SIMON_LI,
     KEESON_VARIANT_SINO,
     LOWRIDER_CODEC_BED_TYPES,
@@ -269,6 +271,7 @@ from .const import (
     OKIN_GATEWAY_APP_TYPES,
     OKIN_KEY_REMOTE_BED_TYPES,
     OKIN_LEGACY_REMOTE_BED_TYPES,
+    ORE_CHECKED_VARIANTS,
     ORE_COMFORT_BED_VARIANTS,
     ORE_GATT_ROUTED_VARIANTS,
     ORTHO_APP_BED_TYPES,
@@ -285,7 +288,7 @@ from .const import (
     resolve_explicit_bed_type,
     resolve_folded_route,
 )
-from .profiles import heka, richmat_remote_apps, zleep
+from .profiles import heka, relax_remote, richmat_remote_apps, zleep
 from .profiles.ai_bed import ADAPTIVE_MODELS
 from .profiles.homelink import MAX_ANGLES as HOMELINK_MAX_ANGLES
 from .profiles.stareep import MI_MOTOR_MODELS
@@ -478,6 +481,10 @@ _BED_TRAITS: Final[dict[str, BedTraits]] = {
         _NO_ANGLES_SCOPED, owns_device_info_reads=True, cancellation_only_stop=True,
         single_address_native_both=False, allow_position_estimates=False,
     ),
+    **dict.fromkeys(
+        relax_remote.MODELS,
+        replace(_NO_ANGLES_SCOPED, owns_device_info_reads=True, single_address_native_both=False),
+    ),
     "cheerssleep": replace(_NO_ANGLES_SCOPED, owns_device_info_reads=True, single_address_native_both=False),
     "smart_sleep": replace(_NO_ANGLES_SCOPED, owns_device_info_reads=True, connection_timeout=5),
     "sleep_assistant": _NO_ANGLES_SCOPED,
@@ -510,6 +517,10 @@ _BED_TRAITS: Final[dict[str, BedTraits]] = {
     "smartlife": replace(
         _NO_ANGLES_SCOPED, owns_device_info_reads=True, allow_position_estimates=False,
         cancellation_only_stop=True, single_command_target=True, single_address_native_both=False,
+    ),
+    "king_care": replace(
+        _NO_ANGLES_SCOPED, owns_device_info_reads=True, allow_position_estimates=False,
+        single_command_target=True, single_address_native_both=False, connection_timeout=10,
     ),
     "auto_pilot_2": replace(
         _NO_ANGLES_SCOPED, owns_device_info_reads=True, allow_position_estimates=False,
@@ -648,6 +659,7 @@ _BED_TRAITS: Final[dict[str, BedTraits]] = {
     BED_TYPE_TALY: replace(
         _NO_ANGLES_SCOPED, owns_device_info_reads=True, single_address_native_both=False,
     ),
+    BED_TYPE_BEVMARKS: replace(_NO_ANGLES_SCOPED, connection_timeout=10.0, owns_device_info_reads=True),
     BED_TYPE_GHOSTBED: replace(_NO_ANGLES_SCOPED, connection_timeout=10.0, owns_device_info_reads=True),
     BED_TYPE_FLEXISPOT: replace(_NO_ANGLES_SCOPED, connection_timeout=10.0, owns_device_info_reads=True),
     BED_TYPE_JALON_BED: _NO_ANGLES_SCOPED,
@@ -980,6 +992,10 @@ _BED_TRAITS: Final[dict[str, BedTraits]] = {
         _NO_ANGLES_SCOPED, owns_device_info_reads=True, single_address_native_both=False,
         cancellation_only_stop=True, single_command_target=True,
     ),
+    BED_TYPE_DREAM_MOTION: replace(
+        _NO_ANGLES_SCOPED, owns_device_info_reads=True, single_address_native_both=False,
+        cancellation_only_stop=True, single_command_target=True,
+    ),
     BED_TYPE_SMART_BED_LEA: replace(
         _NO_ANGLES_SCOPED, owns_device_info_reads=True, single_address_native_both=False,
         cancellation_only_stop=True, single_command_target=True,
@@ -1052,6 +1068,9 @@ _BED_TRAITS: Final[dict[str, BedTraits]] = {
     BED_TYPE_OCTO: _SCOPED,
     BED_TYPE_COSYWORLD: replace(_NO_ANGLES_SCOPED, owns_device_info_reads=True, connection_timeout=7, cancellation_only_stop=True),
     BED_TYPE_SWISS_SENSE: replace(
+        _NO_ANGLES, cancellation_only_stop=True, single_address_native_both=False,
+    ),
+    BED_TYPE_OCTO_INTELLIGENT_HOME: replace(
         _NO_ANGLES, cancellation_only_stop=True, single_address_native_both=False,
     ),
     BED_TYPE_PMT: replace(
@@ -1204,6 +1223,7 @@ _KINDS: Final[dict[str, DeviceKind]] = {
     "smart_air_bed": DeviceKind.MATTRESS,
     "smart_zone_bed": DeviceKind.MATTRESS,
     "smartlife": DeviceKind.MATTRESS,
+    "king_care": DeviceKind.MATTRESS,
     BED_TYPE_VIBRA_SONIC: DeviceKind.MATTRESS,
     BED_TYPE_VIBRASONIC: DeviceKind.MATTRESS,
     BED_TYPE_CASPER_SLEEP_MM: DeviceKind.SENSOR,
@@ -1232,6 +1252,13 @@ _VARIANT_KINDS: Final[dict[tuple[str, str], DeviceKind]] = {
         (bed_type, handset): DeviceKind.SEAT
         for bed_type in (BED_TYPE_OKIN_REMOTE_BTS, BED_TYPE_OKIN_UUID)
         for handset in ("84562", "84563", "84564", "84582")
+    },
+    # The sofas of the RMT-Relax and GERBRSI apps.
+    **{
+        (bed_type, str(number)): DeviceKind.SEAT
+        for bed_type, models in relax_remote.MODELS.items()
+        for number, model in models.items()
+        if model.seat
     },
     (BED_TYPE_RICHMAT_APP, "FWRM"): DeviceKind.DESK,
     (BED_TYPE_RICHMAT_APP, "WFRM"): DeviceKind.DESK,
@@ -1392,7 +1419,7 @@ def _route_traits(resolved: str, protocol_variant: str | None) -> BedTraits:
             percentage_positions=protocol_variant not in ORE_COMFORT_BED_VARIANTS,
             connection_scoped_state=protocol_variant in _KEESON_SCOPED_VARIANTS or protocol_variant == KEESON_VARIANT_COMFORTFURNITURE,
             no_angle_feedback=traits.no_angle_feedback or protocol_variant in (
-                KEESON_VARIANT_COMFORTFURNITURE, KEESON_VARIANT_SIALIY,
+                KEESON_VARIANT_COMFORTFURNITURE, *ORE_CHECKED_VARIANTS,
             ),
         )
     if resolved in (BED_TYPE_GOODVIBE, BED_TYPE_MLILY):

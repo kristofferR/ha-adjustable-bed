@@ -51,6 +51,7 @@ from .const import (
     BED_TYPE_BEDTECH,
     BED_TYPE_BEDTECH_BED_CONTROL,
     BED_TYPE_BETTERLIVING2,
+    BED_TYPE_BEVMARKS,
     BED_TYPE_BEYOND_SLEEP,
     BED_TYPE_BEYOSA,
     BED_TYPE_BF,
@@ -58,6 +59,7 @@ from .const import (
     BED_TYPE_CALMA,
     BED_TYPE_CARESSE_LIMOSS,
     BED_TYPE_CASPER_BASE,
+    BED_TYPE_CHEERS_RELAX,
     BED_TYPE_CHEERS_SMART_BED,
     BED_TYPE_CHEERS_SMART_BUTLER,
     BED_TYPE_CHEERS_Z_SERIES,
@@ -79,6 +81,7 @@ from .const import (
     BED_TYPE_DEWERT_SMART_REMOTE,
     BED_TYPE_DIAGNOSTIC,
     BED_TYPE_DOUBLESLEEP,
+    BED_TYPE_DREAM_MOTION,
     BED_TYPE_DREAMOTION_SMART,
     BED_TYPE_DUNLOPILLO,
     BED_TYPE_DUNLOPILLO_OFFLINE,
@@ -100,6 +103,7 @@ from .const import (
     BED_TYPE_FURNIMOVE,
     BED_TYPE_GALAXY,
     BED_TYPE_GARDAFLEX,
+    BED_TYPE_GERBRSI,
     BED_TYPE_GHOSTBED,
     BED_TYPE_GLIDEAWAY_MOTION,
     BED_TYPE_GMCONTROL,
@@ -179,6 +183,7 @@ from .const import (
     BED_TYPE_NEUMA,
     BED_TYPE_NORDIC_ERGO,
     BED_TYPE_OCTO,
+    BED_TYPE_OCTO_INTELLIGENT_HOME,
     BED_TYPE_OKIMATTMOTION,
     BED_TYPE_OKIMIKI,
     BED_TYPE_OKIN_7BYTE,
@@ -224,6 +229,7 @@ from .const import (
     BED_TYPE_RIZE_CONTEMPO_III,
     BED_TYPE_RIZE_HOME,
     BED_TYPE_RIZE_REMEDY_II,
+    BED_TYPE_RMT_RELAX,
     BED_TYPE_RONCO_MOTION,
     BED_TYPE_RONDURE,
     BED_TYPE_SCOTT_LIVING,
@@ -312,6 +318,7 @@ from .const import (
     SOFTIDE_EEBB_BED_TYPES,
 )
 from .profiles.reverie_remote import SERTA
+from .profiles.swiss_sense import OCTO_INTELLIGENT_HOME
 
 if TYPE_CHECKING:
     from bleak import BleakClient
@@ -436,6 +443,9 @@ _SIMPLE_CONTROLLERS: Final[dict[str, _ControllerSpec]] = {
     BED_TYPE_DREAMOTION_SMART: _ControllerSpec("jiecang.dreamotion_smart", "DreamotionSmartController"),
     BED_TYPE_LOWRIDER: _ControllerSpec("lowrider", "LowRiderController"),
     BED_TYPE_SWISS_SENSE: _ControllerSpec("swiss_sense", "SwissSenseController"),
+    BED_TYPE_OCTO_INTELLIGENT_HOME: _ControllerSpec(
+        "swiss_sense", "SwissSenseController", {"profile": OCTO_INTELLIGENT_HOME}
+    ),
     BED_TYPE_KINGTRONIC: _ControllerSpec("key_remote", "KingtronicController"),
     BED_TYPE_POWER_BOB_PLUS: _ControllerSpec("key_remote", "PowerBobPlusController"),
     BED_TYPE_VIBRASONIC: _ControllerSpec("vibrasonic", "VibrasonicController"),
@@ -453,6 +463,7 @@ _SIMPLE_CONTROLLERS: Final[dict[str, _ControllerSpec]] = {
     "sonicsleep": _ControllerSpec("sonicsleep.controller", "SonicSleepController"),
     BED_TYPE_RESIDENT: _ControllerSpec("resident.controller", "ResidentController"),
     BED_TYPE_SYMPHONY_SLEEP: _ControllerSpec("keeson.symphony_sleep", "SymphonySleepController"),
+    BED_TYPE_BEVMARKS: _ControllerSpec("flexispot.bevmarks", "BevmarksController"),
     BED_TYPE_GHOSTBED: _ControllerSpec("flexispot.ghostbed", "GhostBedController"),
     BED_TYPE_FLEXISPOT: _ControllerSpec("flexispot.controller", "FlexispotController"),
     BED_TYPE_JALON_BED: _ControllerSpec("jalon_bed.controller", "JalonBedController"),
@@ -592,6 +603,9 @@ _BUILDERS: Final[dict[str, _BuilderSpec]] = {
     "relax_motion": _BuilderSpec("relax_motion.controller"),
     "easyctrl": _BuilderSpec("easyctrl.controller"),
     "cheerssleep": _BuilderSpec("cheerssleep.controller"),
+    BED_TYPE_RMT_RELAX: _BuilderSpec("relax_remote.controller"),
+    BED_TYPE_CHEERS_RELAX: _BuilderSpec("relax_remote.controller"),
+    BED_TYPE_GERBRSI: _BuilderSpec("relax_remote.controller"),
     "smart_sleep": _BuilderSpec("smart_sleep.controller"),
     BED_TYPE_SUTA_KING_KOIL: _BuilderSpec("suta_king_koil.controller"),
     "ai_bed": _BuilderSpec("ai_bed.controller"),
@@ -613,6 +627,7 @@ _BUILDERS: Final[dict[str, _BuilderSpec]] = {
     "onlysnore": _BuilderSpec("onlysnore.controller"),
     "aeroflex": _BuilderSpec("richmat.aeroflex_app"),
     "smartlife": _BuilderSpec("smartlife.controller"),
+    "king_care": _BuilderSpec("king_care.controller"),
     "auto_pilot_2": _BuilderSpec("auto_pilot_2.controller"),
     "aireloom_adapt": _BuilderSpec("aireloom_adapt.controller"),
     "cnzxa": _BuilderSpec("cnzxa.controller"),
@@ -753,6 +768,7 @@ _BUILDERS: Final[dict[str, _BuilderSpec]] = {
     BED_TYPE_NEOMOTION: _BuilderSpec("jiecang.neomotion"),
     BED_TYPE_VITAPUR_RISEPRO: _BuilderSpec("jiecang.vitapur"),
     BED_TYPE_SMART_BED_LEA: _BuilderSpec("jiecang.lea"),
+    BED_TYPE_DREAM_MOTION: _BuilderSpec("jiecang.dream_motion"),
     BED_TYPE_NEUMA: _BuilderSpec("neuma"),
     BED_TYPE_PROGRESSIVE_SLEEP: _BuilderSpec("jiecang.a80"),
     BED_TYPE_BEYOSA: _BuilderSpec("jiecang.beyosa"),

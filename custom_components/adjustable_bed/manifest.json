@@ -1973,6 +1973,18 @@
       "local_name": "KZRN*"
     },
     {
+      "local_name": "King-IK*"
+    },
+    {
+      "local_name": "King-IS*"
+    },
+    {
+      "local_name": "King-WK*"
+    },
+    {
+      "local_name": "King-WS*"
+    },
+    {
       "local_name": "KsB[Tt]*",
       "connectable": true
     },
@@ -4587,6 +4599,18 @@
     },
     {
       "local_name": "kUk[aA] [sS]8*"
+    },
+    {
+      "local_name": "king-ik*"
+    },
+    {
+      "local_name": "king-is*"
+    },
+    {
+      "local_name": "king-wk*"
+    },
+    {
+      "local_name": "king-ws*"
     },
     {
       "local_name": "ksB[Tt]*",

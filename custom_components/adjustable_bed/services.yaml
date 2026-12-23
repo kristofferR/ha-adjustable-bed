@@ -2511,6 +2511,32 @@ octo_enroll_pin:
           options: [both, left, right]
           translation_key: side
 
+rmt_relax_password:
+  fields:
+    device_id:
+      required: true
+      selector:
+        device:
+          integration: adjustable_bed
+    password:
+      required: true
+      selector:
+        text:
+          type: password
+    change:
+      default: false
+      selector:
+        boolean:
+    password_confirmation:
+      selector:
+        text:
+          type: password
+    side:
+      selector:
+        select:
+          options: [both, left, right]
+          translation_key: side
+
 octo_reset_defaults:
   fields:
     device_id:
@@ -7224,6 +7250,48 @@ adaptiq_profile:
       selector:
         boolean:
     confirmed:
+      selector:
+        boolean:
+
+king_care:
+  fields:
+    device_id:
+      required: true
+      selector:
+        device:
+          integration: adjustable_bed
+    action:
+      required: true
+      selector:
+        select:
+          options: [alarms, edit, toggle, delete, history]
+          translation_key: king_care_action
+    slot:
+      selector:
+        number:
+          min: 1
+          max: 5
+          mode: box
+    enabled:
+      selector:
+        boolean:
+    time:
+      selector:
+        time:
+    weekdays:
+      selector:
+        select:
+          multiple: true
+          options: [monday, tuesday, wednesday, thursday, friday, saturday, sunday]
+          translation_key: weekday
+    date:
+      selector:
+        date:
+    end_date:
+      selector:
+        date:
+    confirmed:
+      default: false
       selector:
         boolean:
 
