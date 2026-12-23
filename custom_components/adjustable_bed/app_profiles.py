@@ -212,6 +212,7 @@ from .const import (
     BED_TYPE_SOFTIDE_335,
     BED_TYPE_SOLACE,
     BED_TYPE_SOMOS,
+    BED_TYPE_SS_SLEEP,
     BED_TYPE_STAR_ELEVATE,
     BED_TYPE_STARCODE_ABM5_4,
     BED_TYPE_STARCODE_M1X12,
@@ -470,6 +471,9 @@ _BY_BED_TYPE: Final[dict[str, SideProfile]] = {
     BED_TYPE_CHEERS_SMART_BUTLER: SideProfile("CHEERS Smart Butler"),
     BED_TYPE_CHEERS_Z_SERIES: SideProfile(
         "CHEERS Z series (Z007 to Z009)", frozenset({CONF_MOTOR_COUNT, CONF_HAS_MASSAGE}),
+    ),
+    BED_TYPE_SS_SLEEP: SideProfile(
+        "SS-Sleep", frozenset({CONF_MOTOR_COUNT, CONF_HAS_MASSAGE}),
     ),
     BED_TYPE_INNOVA_SLEEP: SideProfile("INNOVA Sleep System", frozenset({CONF_MOTOR_COUNT})),
     BED_TYPE_SECRET_MOTIONBED: SideProfile("Secret Motion Bed"),

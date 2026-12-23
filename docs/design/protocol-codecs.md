@@ -121,6 +121,12 @@ Star2 keeps its own field-tested tap timing.
 through `codec/motomotion.py`'s binary command with a zero parameter. The
 [profile](../beds/motomotion.md#cheers-z-series) holds the five remotes.
 
+SS-Sleep needs none either: all 74 of its button frames and the massage prelude
+reproduce through the same binary command with a zero parameter. Its
+[profile](../beds/motomotion.md#ss-sleep) holds the six models. Both apps repeat keys
+every 100 ms and release motors with zero frames, so their controllers share
+`beds/hhc_binary.py`; the codes, release counts and other controls are their own.
+
 [Emma Motion](../beds/emma-motion.md) and [S-Matic](../beds/smatic.md) are
 unrelated mattresses with a codec each. Emma Motion writes one or two raw bytes,
 such as zone and direction, to a characteristic chosen by the action, so no

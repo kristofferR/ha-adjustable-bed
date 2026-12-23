@@ -1446,6 +1446,33 @@ def cheers_z_series_cases() -> Iterator[Case]:
         )
 
 
+def ss_sleep_cases() -> Iterator[Case]:
+    """Each SS-Sleep model, with its own motors, positions, presets, massage and light."""
+    from custom_components.adjustable_bed.codec.motomotion import binary_command
+    from custom_components.adjustable_bed.profiles import ss_sleep as app
+    from custom_components.adjustable_bed.profiles.hhc_binary import STOP
+
+    for key, model in app.MODELS.items():
+        codes = {"flat": app.FLAT, "stop": STOP}
+        for axis, (up, down) in model.motors.items():
+            codes.update({f"{axis}_up": up, f"{axis}_down": down})
+        if model.positions:
+            codes.update(app.POSITIONS)
+        if model.massage:
+            codes.update(
+                back=app.MASSAGE_BACK, legs=app.MASSAGE_LEGS, off=app.MASSAGE_OFF,
+                prelude=app.MASSAGE_PRELUDE,
+            )
+        if model.light:
+            codes.update(light_on=app.LIGHT_ON, light_off=app.LIGHT_OFF)
+        codes.update({f"preset_{slot}": code for slot, code in enumerate(model.presets, 1)})
+        sid = "ss_sleep" if key == "SS200-202" else f"ss_sleep:{key.lower()}"
+        yield Case(
+            "ss_sleep", key, scenario(sid),
+            {name: binary_command(code) for name, code in codes.items()},
+        )
+
+
 def _hollywood_dreams_alarms(controller: Any) -> Iterator[Operation]:
     from datetime import UTC, datetime
 
@@ -2620,6 +2647,7 @@ FAMILIES: tuple[Callable[[], Iterator[Case]], ...] = (
     diamond_mattress_cases,
     gmmotors_302_cases,
     cheers_z_series_cases,
+    ss_sleep_cases,
     innova_sleep_cases,
     hollywood_dreams_cases,
     pmt_cases,

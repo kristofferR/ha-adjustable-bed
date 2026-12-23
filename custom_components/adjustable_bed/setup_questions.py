@@ -13,7 +13,7 @@ specific key that matches a route wins.
 from __future__ import annotations
 
 import math
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Container, Mapping
 from dataclasses import dataclass, field, replace
 from functools import partial
 from typing import TYPE_CHECKING, Any, Final, Literal, cast
@@ -274,6 +274,7 @@ from .const import (
     BED_TYPE_SOFLIER,
     BED_TYPE_SOFTIDE_335,
     BED_TYPE_SOMOS,
+    BED_TYPE_SS_SLEEP,
     BED_TYPE_STAR_ELEVATE,
     BED_TYPE_STARCODE_ABM5_4,
     BED_TYPE_STARCODE_M1X12,
@@ -524,6 +525,7 @@ from .profiles import (
     smart_life_base,
     softide_335,
     softide_eebb,
+    ss_sleep,
     stareep_106,
     svenson,
     vispring,
@@ -4460,22 +4462,23 @@ def _ibedflex_seed(
     return dict(data)
 
 
-def _cheers_z_seed(
-    hass: HomeAssistant, data: Mapping[str, Any], discovered: BluetoothServiceInfoBleak | None,
+def _model_from_name_seed(
+    rule: Callable[[str | None], str | None],
+    models: Container[object],
+    hass: HomeAssistant,
+    data: Mapping[str, Any],
+    discovered: BluetoothServiceInfoBleak | None,
 ) -> dict[str, Any]:
-    """Preselect the remote the app opens for the bed's Bluetooth name."""
+    """Preselect the model the app opens for the bed's Bluetooth name."""
     from homeassistant.components import bluetooth
 
     from .bluetooth_transport import advertised_local_name
 
-    if data.get(CONF_PRODUCT_TYPE) in cheers_z_series.REMOTES:
+    if data.get(CONF_PRODUCT_TYPE) in models:
         return dict(data)
     info = discovered or bluetooth.async_last_service_info(hass, data[CONF_ADDRESS])
-    remote = info and (
-        cheers_z_series.remote_from_name(info.name)
-        or cheers_z_series.remote_from_name(advertised_local_name(info))
-    )
-    return {**data, CONF_PRODUCT_TYPE: remote} if remote else dict(data)
+    model = info and (rule(info.name) or rule(advertised_local_name(info)))
+    return {**data, CONF_PRODUCT_TYPE: model} if model else dict(data)
 
 
 def _cnzxa_seed(
@@ -6222,7 +6225,27 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
             ).motor_count,
             CONF_HAS_MASSAGE: remote.massage,
         },
-        seed=_cheers_z_seed,
+        seed=partial(
+            _model_from_name_seed, cheers_z_series.remote_from_name, cheers_z_series.REMOTES
+        ),
+    ),
+    BED_TYPE_SS_SLEEP: SetupProfile(
+        questions=(
+            Question(
+                CONF_PRODUCT_TYPE, {key: model.label for key, model in ss_sleep.MODELS.items()}
+            ),
+        ),
+        owns={
+            CONF_MOTOR_COUNT: SET_BY_PROFILE,
+            CONF_HAS_MASSAGE: SET_BY_PROFILE,
+            CONF_DISABLE_ANGLE_SENSING: True,
+            CONF_MOTOR_PULSE_DELAY_MS: SET_BY_PROFILE,
+        },
+        derive=lambda data: {
+            CONF_MOTOR_COUNT: (model := ss_sleep.MODELS[data[CONF_PRODUCT_TYPE]]).motor_count,
+            CONF_HAS_MASSAGE: model.massage,
+        },
+        seed=partial(_model_from_name_seed, ss_sleep.model_from_name, ss_sleep.MODELS),
     ),
     BED_TYPE_INNOVA_SLEEP: SetupProfile(
         questions=(

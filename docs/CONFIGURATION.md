@@ -945,6 +945,7 @@ app, separate the beds, Reconfigure that bed, then combine them again.
 | SonicSleep | See the [setup steps](beds/richmat.md#sonicsleep). |
 | Sono Quality | Choose the [Sono Quality app](beds/ativita.md#sono-quality) and Bluetooth address. The bed reports the available controls. |
 | Sophie | See the [setup steps](beds/ff_frame.md#sophie). |
+| SS-Sleep | Your [bed's model](beds/motomotion.md#ss-sleep), filled in from its Bluetooth name when Home Assistant can see it. |
 | StarCode apps | One question for the app, then its own settings. Reconfigure lists each StarCode app, so an entry can move to another without being removed. [M5X4](beds/okin-nframe.md#adjustablem5x4): control box and connection type, under **Advanced**. [M5X5](beds/starcode-m5x5.md): layout and up to three configured lift entries. [M1X12](beds/starcode-m1x12.md): layout and up to two ELEVATE accessories. |
 | Stareep | Choose the [model and Stareep app version](beds/stareep.md#choosing-a-profile), then confirm that the selected address controls a standalone bed. |
 | Super Colchones | Choose **Super Colchones app · Richmat**, then **AFEG302** or **AFEG350**. Choose the product printed on your bed; Bluetooth discovery cannot identify it. See [Super Colchones](beds/richmat.md#super-colchones). |
