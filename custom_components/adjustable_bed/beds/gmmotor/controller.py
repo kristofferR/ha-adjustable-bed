@@ -228,10 +228,8 @@ class GmmotorController(BedController, GmmotorActions):
         )
 
     def _control(self, control: str) -> Action:
-        number = control.removeprefix("gm_")
-        if number.isdecimal() and int(number) < len(self.profile.controls):
-            action = self.profile.controls[int(number)]
-            if not action.phone_only:
+        for i, action in enumerate(self.profile.controls):
+            if control == f"gm_{i}" and not action.phone_only:
                 return action
         raise ValueError("This GM Control action is not in the selected product")
 
