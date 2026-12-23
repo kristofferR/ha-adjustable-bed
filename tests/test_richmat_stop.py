@@ -15,7 +15,10 @@ from unittest.mock import AsyncMock
 import pytest
 from bleak.exc import BleakError
 
-from custom_components.adjustable_bed.beds.base import CONTROLLER_GESTURE_RELEASE
+from custom_components.adjustable_bed.beds.base import (
+    CONTROLLER_GESTURE_RELEASE,
+    MOVEMENT_RELEASE,
+)
 from custom_components.adjustable_bed.beds.richmat.aminach_control import AminachControlController
 from custom_components.adjustable_bed.errors import BedNotConnectedError
 from custom_components.adjustable_bed.profiles import richmat_stop
@@ -226,13 +229,14 @@ async def test_stop_presses_all_off_and_lets_it_go(scenario: str, expected: str)
         assert _codes(await made.sent(stop)) == wanted
         times = [at for at, _uuid, kind, _data in made.recorder.events if kind != "notify"]
         assert times[pressed] - times[pressed - 1] >= 0.1
-        # The recall itself, a letting go of the key and the card's Release do not.
+        # The recall itself, the card's Release and the end of a timed move do not.
         assert 0x47 not in await _recall(made)
-        token = CONTROLLER_GESTURE_RELEASE.set(True)
-        try:
-            assert 0x47 not in _codes(await made.sent(stop))
-        finally:
-            CONTROLLER_GESTURE_RELEASE.reset(token)
+        for releases in (CONTROLLER_GESTURE_RELEASE, MOVEMENT_RELEASE):
+            token = releases.set(True)
+            try:
+                assert 0x47 not in _codes(await made.sent(stop))
+            finally:
+                releases.reset(token)
         # A refused key does not hold its release back.
         made.refused = set((await made.sent(stop))[:pressed])
         with pytest.raises((BleakError, BedNotConnectedError)):
