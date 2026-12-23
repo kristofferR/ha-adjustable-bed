@@ -156,8 +156,7 @@ async def test_light_state_follows_what_was_sent_and_saves_ask_first(hass, monke
         await coordinator.async_shutdown()
 
 
-async def test_stop_ends_a_move_to_the_limit(hass, wired):
-    """The bed finishes a limit move on its own, so Stop must reach it."""
+async def test_stop_is_sent_after_every_limit_command(hass, wired):
     client = wired[ADDRESS]
     entry = MockConfigEntry(domain=const.DOMAIN, data=selection(bed_type=TRANSFORMER))
     entry.add_to_hass(hass)

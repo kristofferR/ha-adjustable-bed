@@ -1,7 +1,7 @@
 """iFit Transformer over Okin 5A.
 
-One app under two package IDs: com.customatic.beddingworld.iFit 1.0 (4) and the
-older com.rle.beddingworld.iFit 1.0 (2).
+Two Android packages share this profile: com.customatic.beddingworld.iFit 1.0 (4)
+and the older com.rle.beddingworld.iFit 1.0 (2).
 """
 
 from typing import Final
