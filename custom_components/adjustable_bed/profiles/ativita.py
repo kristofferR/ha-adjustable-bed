@@ -155,6 +155,7 @@ PROFILES: Final = {
     ),
     const.BED_TYPE_PLENOSONO: _drawn("Plenosono", "br.com.ativita.plenosonoapp", "2.2 (22)"),
     const.BED_TYPE_SEVEN_CONNECT: _drawn("7Connect", "br.com.eko7.app7connect", "1.0 (10)"),
+    const.BED_TYPE_BARONI: _drawn("Baroni", "br.com.ativita.baroniapp", "2.1 (22)"),
     # Older code: no left panel, routines, rename, heating side or write delay.
     const.BED_TYPE_ATIVITA_LITE: AtivitaProfile(
         "Ativitá Lite",

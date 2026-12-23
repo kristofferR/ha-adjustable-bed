@@ -34,6 +34,7 @@ Devices & services > Adjustable Bed** and choose **Reconfigure**.
 | Axis / Corsicana Mancini | [Axis Adjustable Base](beds/keeson.md#axis-adjustable-base) (Rio 5.0 and Rio 6.0) |
 | AxisDrive | [AxisDrive Bed Control](beds/richmat.md#axisdrive-bed-control) |
 | Banville | [BANVILLE SMART CONTROL](beds/banville.md) |
+| Baroni | [Baroni](beds/ativita.md#baroni) |
 | Beaumont | [Beaumont BTvibro](beds/btvibro.md#massage-mattress-apps) |
 | Beautyrest | [Keeson](beds/keeson.md) |
 | Bed Tech | [Bed Tech, older app](beds/richmat.md#bed-tech) |

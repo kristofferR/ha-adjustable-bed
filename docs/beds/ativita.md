@@ -33,6 +33,7 @@ Sleep AZ is for massage mattresses without motors. 7Connect is from Eko’7.
 | ✅ | [Trinomio](https://play.google.com/store/apps/details?id=br.com.ativita.trinomioapp) 2.2 | `br.com.ativita.trinomioapp` | [Trinomio](#trinomio) |
 | ✅ | [Plenosono](https://play.google.com/store/apps/details?id=br.com.ativita.plenosonoapp) 2.2 | `br.com.ativita.plenosonoapp` | [Plenosono](#plenosono) |
 | ✅ | [7Connect](https://play.google.com/store/apps/details?id=br.com.eko7.app7connect) 1.0 | `br.com.eko7.app7connect` | [7Connect](#7connect) |
+| ✅ | [Baroni](https://play.google.com/store/apps/details?id=br.com.ativita.baroniapp) 2.1 | `br.com.ativita.baroniapp` | [Baroni](#baroni) |
 | ✅ | Ativitá Lite 1.5.03 | `br.com.ativita.ativitaapp` | [Ativitá Lite](#ativitá-lite) |
 
 ## Features
@@ -77,6 +78,7 @@ one address.
 | trinomio | Trinomio 2.2 (20) | Primary, plus left on ME | By layout | Manual and routines | Quântica | No | latched | 300 ms | 500 + 300 ms | 5 s | 13 UTF-16 units |
 | plenosono | Plenosono 2.2 (22) | Primary, plus left on ME | By layout | Manual and routines | None | No | latched | 300 ms | 500 + 300 ms | 5 s | 13 UTF-16 units |
 | seven_connect | 7Connect 1.0 (10) | Primary, plus left on ME | By layout | Manual and routines | None | No | latched | 300 ms | 500 + 300 ms | 5 s | 13 UTF-16 units |
+| baroni | Baroni 2.1 (22) | Primary, plus left on ME | By layout | Manual and routines | None | No | latched | 300 ms | 500 + 300 ms | 5 s | 13 UTF-16 units |
 | ativita_lite | Ativitá Lite 1.5.03 (10503) | Primary only | By layout | Manual only | None | No | latched | 0 ms | First. The clock follows the status or 4 s | 5 s | No rename |
 <!-- /generated -->
 
@@ -253,7 +255,7 @@ both known banks even if the second panel has yet to report again.
 Pending writes and releases belong to the connection that started them.
 
 These rules also apply to Vida Mais, Haiflex, Damie, Trinomio, Plenosono,
-7Connect and Ativitá Lite. If the bed reports a motor running, Home Assistant
+7Connect, Baroni and Ativitá Lite. If the bed reports a motor running, Home Assistant
 stops it before it starts another direction. A stop that fails is sent once more.
 If the link is lost before the stop, Home Assistant reconnects and sends the stop
 first.
@@ -278,6 +280,7 @@ The [codec tests](../../tests/test_ativita_vectors.py) use separate examples for
 [Trinomio](../../tests/fixtures/trinomio_vectors.json),
 [Plenosono](../../tests/fixtures/plenosono_vectors.json),
 [7Connect](../../tests/fixtures/seven_connect_vectors.json),
+[Baroni](../../tests/fixtures/baroni_vectors.json),
 [Ativitá Lite](../../tests/fixtures/ativita_lite_vectors.json).
 [Two-way scenarios](../../tests/test_wire_ativita.py) cover two bed layouts for each app.
 
@@ -475,6 +478,17 @@ Audiovibe points follow the [bed's point layout](#massage-audiovibe-light-heatin
 ### 7Connect
 
 **App:** [7Connect](https://play.google.com/store/apps/details?id=br.com.eko7.app7connect) 1.0 (10), `br.com.eko7.app7connect`
+
+**Status:** Not yet tested
+
+#### Controls
+
+Uses the [Ativitá family](#ativitá-family) controls. The names of the massage and
+Audiovibe points follow the [bed's point layout](#massage-audiovibe-light-heating-and-quântica).
+
+### Baroni
+
+**App:** [Baroni](https://play.google.com/store/apps/details?id=br.com.ativita.baroniapp) 2.1 (22), `br.com.ativita.baroniapp`
 
 **Status:** Not yet tested
 

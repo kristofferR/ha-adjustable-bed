@@ -103,7 +103,7 @@ open its guide. Each guide says whether the bed has been tested.
 | [AirWavy](docs/beds/airwavy.md) | AirWavy | AirWavy air mattresses |
 | [Alya Smart Furnishing](docs/beds/alya.md) | Alya Smart Furnishing | Alya |
 | [AMINACH Basic and Platinum](docs/beds/aminach.md) | AMINACH Basic, AMINACH Platinum | AMINACH |
-| [Ativitá family](docs/beds/ativita.md) | Ativitá, Sono Quality, Kenko Light, NipponBrasil, Probel Controle, Kenko Patto Relax, Fisiosonno, Bell’Arte, Takeda Colchões, RelaxMag Infinity, Vida Mais, Haiflex, Sleep AZ, Damie, Trinomio, Plenosono, 7Connect, Ativitá Lite | Ativitá, Sono Quality, Kenko Light, NipponBrasil, Probel, Kenko Patto, Fisiosonno, Bell’Arte, Takeda, RelaxMag, Vida Mais, Haiflex, Sleep AZ, Damie, Trinomio, Plenosono, Eko’7 |
+| [Ativitá family](docs/beds/ativita.md) | Ativitá, Sono Quality, Kenko Light, NipponBrasil, Probel Controle, Kenko Patto Relax, Fisiosonno, Bell’Arte, Takeda Colchões, RelaxMag Infinity, Vida Mais, Haiflex, Sleep AZ, Damie, Trinomio, Plenosono, 7Connect, Baroni, Ativitá Lite | Ativitá, Sono Quality, Kenko Light, NipponBrasil, Probel, Kenko Patto, Fisiosonno, Bell’Arte, Takeda, RelaxMag, Vida Mais, Haiflex, Sleep AZ, Damie, Trinomio, Plenosono, Eko’7, Baroni |
 | [Auping](docs/beds/auping.md) | Auping Connect with the Smart Base remote | Auping |
 | [Auto Pilot 2.0](docs/beds/auto-pilot-2.md) | Auto Pilot 2.0 | Diamond Mattress |
 | [AVEK Ergo System](docs/beds/avek.md) | AVEK Ergo System | AVEK |
