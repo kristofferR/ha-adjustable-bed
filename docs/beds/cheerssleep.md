@@ -59,7 +59,8 @@ Pick your model in setup. Some models appear under more than one key; each key g
 | ✅ | [CheersSleep](https://play.google.com/store/apps/details?id=com.cheers.sleep) v2.7.0 (40) | `com.cheers.sleep` | [CheersSleep](#cheerssleep-profile) |
 | ✅ | RMT-Relax v1.202202101448 (47) | `com.rmt.relax` | [RMT-Relax](#rmt-relax) |
 | ✅ | 芝华仕智能床-Z系 v1.202112141512 (15) | `com.cheers.relax` | [CHEERS Z series (BG200 and BH200)](#cheers-z-series-bg200-and-bh200) |
-| ✅ | 博蕊斯 V1.0 (3) | `com.ykd.gerbrsi` | [GERBRSI](#gerbrsi) |
+| ✅ | 博蕊斯 V1.0 (3) | `com.ykd.gerbrsi` | [GERBRSI and Sofaland](#gerbrsi-and-sofaland) |
+| ✅ | 索菲尼 (Sofaland) V1.0 (5) | `com.ykd.sofaland` | [GERBRSI and Sofaland](#gerbrsi-and-sofaland) |
 | ✅ | 恩沃智能家居 1.2 (4) | `com.easyctrl.enwo` | [Enwo](#enwo) |
 
 ## Features
@@ -1114,9 +1115,9 @@ Four, letting go of Up sends one STOP for that motor after 120 ms instead.
 Based on 芝华仕智能床-Z系 v1.202112141512. The app also looks for a separate
 sleep band over the same connection; that is not supported.
 
-### GERBRSI
+### GERBRSI and Sofaland
 
-**App:** 博蕊斯 V1.0 (3), `com.ykd.gerbrsi`
+**Apps:** 博蕊斯 V1.0 (3), `com.ykd.gerbrsi`, and 索菲尼 (Sofaland) V1.0 (5), `com.ykd.sofaland`
 
 **Status:** Not yet tested
 
@@ -1163,6 +1164,7 @@ Behaves as the [RMT-Relax family](#rmt-relax-family), except as below.
 | 116 | Bed-ThreeMotor | Fifteen | all motors, back, feet, head | Anti-snore, TV, Zero gravity | 2 | Head, foot, whole (timed) | No |
 | 117 | Bed-ThreeMotor | Fifteen | all motors, head + back, feet, middle | Anti-snore, TV, Zero gravity | 2 | Head, foot, whole (timed) | No |
 | 118 | Bed-FourMotor | Fifteen | all motors, both backs, right back, feet, left back | Anti-snore, TV, Zero gravity | 2 | Head, foot, whole (timed) | No |
+| 300 | 四电机—霍尔 | One without memories | all motors, back, feet, head, middle | Anti-snore, TV, Zero gravity | 0 | Head, foot, whole (timed) | Color, time |
 | 1000 | Sofa-OneMotor-HML | TenOne | one motor | None | 2 | Whole | Color, time |
 | 1001 | Sofa-OneMotor-L | ElevenOne | one motor | None | 2 | No | Color, time |
 | 1002 | Sofa-OneMotor | TwelveOne | one motor | None | 2 | No | No |
@@ -1196,27 +1198,36 @@ Behaves as the [RMT-Relax family](#rmt-relax-family), except as below.
 | 1510 | EC24 制冷 | FourteenOne | one motor | None | 2 | No | No |
 <!-- /generated -->
 
-Models from 1000 are sofas. The app's curtain and clothes airer models are not
-supported, and setup does not offer them.
+The two apps are the same remote under two names: every model both of them list
+has the same motors, page and commands. Model 300 is only in Sofaland, and
+models 1025, 1066, 1084, 1501, 1502 and 1510 are only in GERBRSI.
+
+Model 300 and the models from 1000 are sofas. The apps' curtain and clothes airer
+models are not supported, and setup does not offer them.
+
+Left and right follow the app's pictures, which show the bed from its foot end.
+For someone lying on their back they are the other way around. Motor 1 is the
+left back on model 13 and the right back on models 109 to 111 and 118.
 
 #### Controls
 
-- **Timed massage** (pages One and Fifteen): a mode, a strength from 1 to 3 and
-  10, 20 or 30 minutes for the head, the feet or the whole bed. Starting one
-  zone replaces the others. A new strength for a running zone starts it again.
+- **Timed massage** (page One, also without memories, and page Fifteen): a mode,
+  a strength from 1 to 3 and 10, 20 or 30 minutes for the head, the feet or the
+  whole bed. Starting one zone replaces the others. A new strength for a running
+  zone starts it again.
 - **Light:** on, off, color and brightness. The app never sends a color with a
   channel at 0, so the lowest value sent is 1.
 - **Heat level** (some sofas): off and two levels.
 
 #### Services
 
-[`set_alarm`](../SERVICES.md#set_alarm) sets the bed's two clocks. Alarm 1 is
+On beds (models up to 118), [`set_alarm`](../SERVICES.md#set_alarm) sets two clocks. Alarm 1 is
 the wake-up clock, with optional back movement and massage. Alarm 2 is the sleep
 clock, which takes only a time and weekdays. Both need at least one weekday.
 
 #### Evidence
 
-Based on 博蕊斯 V1.0.
+Based on 博蕊斯 V1.0 and 索菲尼 V1.0.
 
 ### Enwo
 
@@ -1336,5 +1347,5 @@ outside this integration.
 
 Based on CheersSleep 2.7.0 (`com.cheers.sleep`), EasyCtrl V1.3 (`com.ykd.newuieasyc`),
 RMT-Relax v1.202202101448 (`com.rmt.relax`), 芝华仕智能床-Z系 v1.202112141512
-(`com.cheers.relax`), 博蕊斯 V1.0 (`com.ykd.gerbrsi`) and 恩沃智能家居 1.2
-(`com.easyctrl.enwo`).
+(`com.cheers.relax`), 博蕊斯 V1.0 (`com.ykd.gerbrsi`), 索菲尼 V1.0
+(`com.ykd.sofaland`) and 恩沃智能家居 1.2 (`com.easyctrl.enwo`).

@@ -798,7 +798,7 @@ app, separate the beds, Reconfigure that bed, then combine them again.
 | FSM Relax | Answer the [Limoss question](beds/limoss.md#home-assistant-setup) with the FSM Relax app, then its [bed/chair layout, light/massage, reversal settings and memory names](beds/limoss.md#fsm-relax). |
 | FurniMove / OKIN Smart Remote | Answer the [Okin question](beds/okin-nframe.md#home-assistant-setup) with **FurniMove / OKIN Smart Remote app**, then the [exact handset ID](beds/furnimove.md); also includes a guided repair for older RF ECO BT entries. |
 | Galaxy Bed Control | The product code and remote; V9RM and RNRN also ask base, standard or split head. Each bed of a combined pair keeps its own. See [Galaxy](beds/richmat.md#galaxy-bed-control). |
-| GERBRSI | Choose the [bed or sofa model](beds/cheerssleep.md#gerbrsi) the bed advertises. It sets the motors and controls. |
+| GERBRSI / Sofaland | Choose the [bed or sofa model](beds/cheerssleep.md#gerbrsi-and-sofaland) the bed advertises. It sets the motors and controls. |
 | Germany Motions GM Bed Control 3.0.2 | [Choose a remote](beds/richmat.md#germany-motions-gm-bed-control) by name, ZRS list or QR result. |
 | GM Bed Control | Choose **Germany Motions GM Bed Control (3.0.0)** and confirm the [four-character screen code](beds/richmat.md#gm-bed-control) from the original Bluetooth name. |
 | GM Control | [The product, configuration and app side](beds/gmmotor.md#detection--setup). Sleep modules (MM or SXB) are added as their own beds. |

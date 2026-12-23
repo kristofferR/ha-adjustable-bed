@@ -375,7 +375,7 @@ _BY_BED_TYPE: Final[dict[str, SideProfile]] = {
     "cheerssleep": SideProfile("CheersSleep"),
     BED_TYPE_RMT_RELAX: SideProfile("RMT-Relax", variant_owned=True),
     BED_TYPE_CHEERS_RELAX: SideProfile("CHEERS Z series (BG200 and BH200)", variant_owned=True),
-    BED_TYPE_GERBRSI: SideProfile("GERBRSI", variant_owned=True),
+    BED_TYPE_GERBRSI: SideProfile("GERBRSI / Sofaland", variant_owned=True),
     BED_TYPE_ENWO: SideProfile("Enwo", variant_owned=True),
     "askona": SideProfile("Askona model", variant_owned=True),
     "enso": SideProfile("Enso Remote", frozenset({CONF_MOTOR_COUNT})),

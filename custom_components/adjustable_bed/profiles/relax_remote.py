@@ -1,15 +1,17 @@
 """RMT-Relax, CHEERS Z series, GERBRSI and Enwo remotes on CheersSleep's P1 frame.
 
 Based on RMT-Relax v1.202202101448 (47), 芝华仕智能床-Z系 v1.202112141512 (15),
-博蕊斯 V1.0 (3) and 恩沃智能家居 1.2 (4). In each app the lowest advertised company ID picks the model:
-its motors, its control page and its settings. The apps give the same ID
-different names, motors and pages, and each has its own press and release.
+博蕊斯 V1.0 (3), 索菲尼 V1.0 (5) and 恩沃智能家居 1.2 (4). In each app the lowest
+advertised company ID picks the model: its motors, its control page and its
+settings. The apps give the same ID different names, motors and pages, and each
+has its own press and release. Only 索菲尼 (Sofaland) is the GERBRSI app under
+another name, so the two share one table.
 """
 
 from __future__ import annotations
 
 from collections.abc import Mapping
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from types import MappingProxyType
 from typing import Final, Literal
 
@@ -85,7 +87,7 @@ CHEERS_RELAX: Final = App(
     stops_all=True,
 )
 GERBRSI: Final = App(
-    bed_type="gerbrsi", label="博蕊斯", release_ms=(0, 20, 40), subscribes=False
+    bed_type="gerbrsi", label="博蕊斯 / 索菲尼", release_ms=(0, 20, 40), subscribes=False
 )
 ENWO: Final = App(
     bed_type="enwo",
@@ -245,14 +247,17 @@ _CHEERS_PAGES: Final = _PAGES | {
         presets={"deep_sleep": 0x0301, "sleep": 0x0380} | _TV | _ZERO_G, memory=2
     ),
 }
+_GERBRSI_ONE: Final = Page(
+    presets=_SNORE | _TV | _ZERO_G,
+    memory=2,
+    massage=_ZONES,
+    timed_massage=True,
+    light="color",
+)
 _GERBRSI_PAGES: Final = {
-    "One": Page(
-        presets=_SNORE | _TV | _ZERO_G,
-        memory=2,
-        massage=_ZONES,
-        timed_massage=True,
-        light="color",
-    ),
+    "One": _GERBRSI_ONE,
+    # Model 300 hides the memory buttons.
+    "One without memories": replace(_GERBRSI_ONE, memory=0),
     "Two": Page(presets=_SNORE | _TV | _ZERO_G_4, memory=2, light="color"),
     "Three": Page(presets=_SNORE | _TV | _ZERO_G_4, memory=2),
     "Seven": Page(),
@@ -557,6 +562,7 @@ _GERBRSI_ROWS: Final[tuple[_Row, ...]] = (
     (116, "Bed-ThreeMotor", "Fifteen", _HEAD),
     (117, "Bed-ThreeMotor", "Fifteen", _HEAD_BACK_MIDDLE),
     (118, "Bed-FourMotor", "Fifteen", _BOTH_BACKS),
+    (300, "四电机—霍尔", "One without memories", _FOUR),  # Only in Sofaland.
     (1000, "Sofa-OneMotor-HML", "TenOne", _SINGLE),
     (1001, "Sofa-OneMotor-L", "ElevenOne", _SINGLE),
     (1002, "Sofa-OneMotor", "TwelveOne", _SINGLE),
@@ -606,10 +612,15 @@ _ENWO_ROWS: Final[tuple[_Row, ...]] = (
     (1200, "Left/right heating", "SofaControlHeat", ()),
 )
 # fmt: on
+# A sofa numbered like a bed.
+_GERBRSI_SOFA: Final = 300
 _ENWO_SLEEP_RATES: Final = frozenset({312, 313, 314, 316, 317, 318, 319, 322})
 
 
 def _models(app: App, rows: tuple[_Row, ...], pages: Mapping[str, Page]) -> Mapping[int, Model]:
+    def sofa(number: int) -> bool:
+        return number >= 1000 or (app is GERBRSI and number == _GERBRSI_SOFA)
+
     return MappingProxyType(
         {
             number: Model(
@@ -625,8 +636,8 @@ def _models(app: App, rows: tuple[_Row, ...], pages: Mapping[str, Page]) -> Mapp
                     else page in ("Two", "Three", "Four") or app is RMT_RELAX and page == "Eight"
                 ),
                 password=app is RMT_RELAX and number == 16,
-                clocks=app in (GERBRSI, ENWO) and number < 1000,
-                seat=bool(axes) and number >= 1000,
+                clocks=app in (GERBRSI, ENWO) and not sofa(number),
+                seat=bool(axes) and sofa(number),
                 sleep_rates=app is ENWO and number in _ENWO_SLEEP_RATES,
             )
             for number, name, page, axes in rows
@@ -640,7 +651,7 @@ MODELS: Final[Mapping[str, Mapping[int, Model]]] = {
     GERBRSI.bed_type: _models(GERBRSI, _GERBRSI_ROWS, _GERBRSI_PAGES),
     ENWO.bed_type: _models(ENWO, _ENWO_ROWS, _ENWO_PAGES),
 }
-# Curtains and a clothes airer that GERBRSI also controls.
+# Curtains and a clothes airer that GERBRSI and Sofaland also control.
 NOT_BEDS: Final = frozenset({2000, 2001, 2002, 2005, 2006, 2007, 2010, 2011, 2012, 3001})
 
 
