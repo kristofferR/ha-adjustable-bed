@@ -3708,6 +3708,12 @@
       "vitapur_refresh": {
         "name": "Refresh bed settings"
       },
+      "dream_motion_automatic_light": {
+        "name": "Toggle automatic light"
+      },
+      "dream_motion_refresh": {
+        "name": "Refresh bed settings"
+      },
       "lea_massage_start": {
         "name": "Start massage"
       },
@@ -9629,6 +9635,9 @@
         "name": "Wake alarm"
       },
       "vitapur_alarm_time": {
+        "name": "Wake alarm"
+      },
+      "dream_motion_alarm_time": {
         "name": "Wake alarm"
       },
       "lea_back_step": {
@@ -16870,11 +16879,11 @@
         },
         "head_massage_level": {
           "name": "Head massage level",
-          "description": "From 0 (off) to 3."
+          "description": "From 0 (off) to 3. On some beds with left and right massage, this sets one of the sides. See the bed's guide."
         },
         "foot_massage_level": {
           "name": "Foot massage level",
-          "description": "From 0 (off) to 3."
+          "description": "From 0 (off) to 3. On some beds with left and right massage, this sets one of the sides. See the bed's guide."
         },
         "massage_duration": {
           "name": "Massage duration",
@@ -21566,6 +21575,18 @@
     "vitapur_layout_report": {
       "message": "The Vitapur RisePro bed did not report that it was ready. Close the app, wake the bed and try again."
     },
+    "dream_motion_address": {
+      "message": "Bluetooth connected to a different address than the Dream Motion bed you selected."
+    },
+    "dream_motion_gatt": {
+      "message": "The selected device needs one complete Dream Motion Bluetooth service (FF12, FE60 or 8812)."
+    },
+    "dream_motion_layout": {
+      "message": "Choose the motor layout you picked in the Dream Motion app."
+    },
+    "dream_motion_layout_report": {
+      "message": "The Dream Motion bed did not report that it was ready. Close the app, wake the bed and try again."
+    },
     "lea_address": {
       "message": "Bluetooth connected to a different address than the bed you selected."
     },
@@ -25425,7 +25446,8 @@
         "smart_bed_lea": "Smart Bed and Smart Bed LEA apps",
         "vitapur_risepro": "Vitapur RisePro app",
         "dreamask": "ERGOBALANCE app (Dreamask)",
-        "dreamotion": "Dream Motion app",
+        "dreamotion": "Dream Motion app (version 1)",
+        "dream_motion": "Dream Motion app (version 2)",
         "dreamhd": "Dream Motion HD app",
         "comfort_motion": "Comfort Motion app",
         "duroflex_wave": "Duroflex Wave app",
