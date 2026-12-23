@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import asyncio
 from collections.abc import AsyncIterator, Mapping
+from dataclasses import replace
 from datetime import datetime
 from functools import partial
 from typing import TYPE_CHECKING, Final
@@ -33,6 +34,7 @@ from ..entity_specs import (
     ControllerMediaPlayerSpec,
     ControllerSelectSpec,
     ControllerSwitchSpec,
+    MotorControlSpec,
     PositionNumberSpec,
 )
 from ..goodvibe.controller import light_option
@@ -488,6 +490,14 @@ class TravelAppController(PagedAppController):
         finally:
             for wait in waits:
                 wait.cancel()
+
+    @property
+    def motor_control_specs(self) -> tuple[MotorControlSpec, ...]:
+        # The covers show the same percentages as the sliders.
+        return tuple(
+            replace(spec, position_key=spec.translation_key, max_angle=100)
+            for spec in super().motor_control_specs
+        )
 
     @property
     def position_number_specs(self) -> tuple[PositionNumberSpec, ...]:

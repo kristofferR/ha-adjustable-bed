@@ -3544,7 +3544,8 @@ phone; choose Nisco Base for a bed that uses this app.
   **Light effect** select.
 - **Lumbar5** reports how far each of its five motors has travelled. The app draws the
   reading as a bar from 0 to 106, so Home Assistant shows it as a percentage and
-  offers position sliders. Its presets use other products' keys for other positions,
+  offers position sliders. `set_position` takes `back`, `legs` and `lumbar`, also in
+  percent. Its presets use other products' keys for other positions,
   and none of them can be saved.
 - **NEB300** labels its three massage timers 2, 3 and 5 hours; the keys are the ones
   other products use for 10, 20 and 30 minutes.

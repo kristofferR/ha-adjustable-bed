@@ -5,12 +5,14 @@ from __future__ import annotations
 import asyncio
 from datetime import UTC, datetime, timedelta, timezone
 from types import SimpleNamespace
-from unittest.mock import MagicMock, patch
+from unittest.mock import AsyncMock, MagicMock, patch
 from zoneinfo import ZoneInfo
 
 import pytest
+from homeassistant.const import CONF_ADDRESS, CONF_NAME
+from pytest_homeassistant.common import MockConfigEntry
 
-from custom_components.adjustable_bed import const
+from custom_components.adjustable_bed import const, cover, number, sensor, services
 from custom_components.adjustable_bed.alarm import AlarmRequest
 from custom_components.adjustable_bed.bed_traits import bed_traits
 from custom_components.adjustable_bed.beds.rmcontrol import apps, pages
@@ -20,6 +22,7 @@ from custom_components.adjustable_bed.beds.rmcontrol.discovery import (
 )
 from custom_components.adjustable_bed.codec import richmat as codec
 from custom_components.adjustable_bed.controller_factory import create_controller
+from custom_components.adjustable_bed.coordinator import AdjustableBedCoordinator
 from custom_components.adjustable_bed.detection import detect_bed_type, detect_new_bed
 from custom_components.adjustable_bed.errors import BedNotConnectedError
 from custom_components.adjustable_bed.profiles import richmat_remote_apps as app
@@ -588,6 +591,110 @@ async def test_an_unanswered_travel_question_does_not_hang():
         other, client = await connected("nisco_base", "NUP210")
         await other.read_positions()
         assert sent(client) == [] and not isinstance(other, pages.TravelAppController)
+
+
+class Lumbar5:
+    """A Lumbar5 behind a real coordinator: each motor key moves its motor and the bed reports it."""
+
+    @classmethod
+    async def connect(cls, hass) -> Lumbar5:
+        bed = cls()
+        entry = MockConfigEntry(domain=const.DOMAIN, data={
+            CONF_ADDRESS: "AA:BB:CC:DD:EE:05", CONF_NAME: "Lumbar5", const.CONF_BED_TYPE: "nisco_base",
+            const.CONF_PROTOCOL_VARIANT: "LUMBAR5", const.CONF_DISABLE_ANGLE_SENSING: False,
+        })
+        entry.add_to_hass(hass)
+        bed.entry, bed.coordinator = entry, AdjustableBedCoordinator(hass, entry)
+        bed.client = bed.coordinator._client = client_on(service("w1"))
+        bed.coordinator._link_ready = True
+        bed.coordinator.async_ensure_connected = AsyncMock(return_value=True)
+        bed.travel = dict.fromkeys(range(1, 6), 0.0)
+        bed.moved = set()
+
+        async def subscribe(_char, receive):
+            bed.client.receive = receive
+
+        bed.client.start_notify.side_effect = subscribe
+        bed.client.write_gatt_char.side_effect = bed.write
+        bed.controller = bed.coordinator._controller = await create_controller(
+            bed.coordinator, "nisco_base", "LUMBAR5", bed.client
+        )
+        await bed.controller.start_notify(bed.coordinator._handle_position_update)
+        return bed
+
+    async def write(self, _char, data, **_kwargs) -> None:
+        if data.hex() == NISCO["V16"]:
+            self.report()
+        elif len(data) == 5 and (key := self.keys().get(data[3])) is not None:
+            motor, step = key
+            self.moved.add(motor)
+            # Ten keys a second: about 26 seconds from flat to fully raised.
+            self.travel[motor] = min(106, max(0, self.travel[motor] + step * 0.4))
+
+    def keys(self) -> dict[int, tuple[int, int]]:
+        """Each motor key's motor number and direction."""
+        controls = app.controls(app.products("nisco_base")["LUMBAR5"])
+        return {
+            controls[f"{motor}{way}"].code: (number, step)
+            for number, motor in pages._TRAVEL_MOTORS.items() for way, step in (("Up", 1), ("Down", -1))
+        }
+
+    def report(self) -> None:
+        body = b"".join(bytes((motor, *round(reading).to_bytes(2, "big"))) for motor, reading in self.travel.items())
+        notify(self.client, codec.record_20_len(1, 2, 2, body))
+
+
+LUMBAR5_KEYS = ("back", "legs", "lumbar", "richmat_remote_shoulder", "richmat_remote_knee")
+
+
+async def test_every_lumbar5_entity_shows_the_reported_travel(hass):
+    bed = await Lumbar5.connect(hass)
+    covers = {c.entity_description.translation_key: c for c in cover._cover_entities_for(hass, bed.coordinator)}
+    sliders = {
+        n.entity_description.position_key: n for n in number._number_entities_for(hass, bed.coordinator)
+        if isinstance(n, number.AdjustableBedPositionNumber)
+    }
+    assert set(covers) == set(sliders) == set(LUMBAR5_KEYS)
+    # The bed reports a share of the travel, so nothing may show it as an angle.
+    assert not any(
+        isinstance(entity, sensor.AdjustableBedAngleSensor)
+        for entity in sensor._sensor_entities_for(hass, bed.coordinator)
+    )
+    for readings, shown in (
+        ((53, 106, 0, 10, 80), (50.0, 100.0, 0.0, 9.4, 75.5)),
+        ((106, 0, 53, 80, 10), (100.0, 0.0, 50.0, 75.5, 9.4)),
+    ):
+        bed.travel = dict(enumerate(readings, 1))
+        bed.report()
+        assert tuple(sliders[key].native_value for key in LUMBAR5_KEYS) == shown
+        assert tuple(covers[key].current_cover_position for key in LUMBAR5_KEYS) == tuple(map(int, shown))
+        assert tuple(covers[key].is_closed for key in LUMBAR5_KEYS) == tuple(value == 0 for value in shown)
+    for key in LUMBAR5_KEYS:
+        assert sliders[key].native_max_value == 100 and sliders[key].native_unit_of_measurement == "%"
+        # A cover and a slider of one motor replace each other's movement.
+        assert covers[key]._motor_resource == f"motor:{key}"
+
+
+async def test_lumbar5_seeks_in_percent(hass):
+    with virtual_clock():
+        bed = await Lumbar5.connect(hass)
+        sliders = {n.position_key: n for n in bed.controller.position_number_specs}
+        for number_, key in enumerate(LUMBAR5_KEYS, 1):
+            bed.moved.clear()
+            for target in (90, 20):
+                await bed.coordinator.async_seek_position(
+                    key, target, sliders[key].open_fn, sliders[key].close_fn, sliders[key].stop_fn
+                )
+                assert bed.travel[number_] * 100 / 106 == pytest.approx(target, abs=5), (key, target)
+            assert bed.moved == {number_}
+        # The set position action takes the same scale, for the motors it can name.
+        for motor in ("back", "legs", "lumbar"):
+            config = services._position_config(bed.coordinator, bed.controller, motor, 100)
+            assert (config["position_key"], config["max_value"], config["unit"]) == (motor, 100, "%")
+            with raises_key("invalid_position_range"):
+                services._position_config(bed.coordinator, bed.controller, motor, 101)
+        with raises_key("invalid_motor_for_bed_type"):
+            services._position_config(bed.coordinator, bed.controller, "head", 10)
 
 
 async def test_nothing_is_sent_after_the_link_is_gone():
