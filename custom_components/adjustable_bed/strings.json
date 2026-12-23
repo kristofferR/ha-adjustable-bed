@@ -5048,6 +5048,18 @@
       "right_back_up": {
         "name": "Right back up"
       },
+      "left_back_up": {
+        "name": "Left back up"
+      },
+      "left_back_down": {
+        "name": "Left back down"
+      },
+      "left_legs_up": {
+        "name": "Left legs up"
+      },
+      "left_legs_down": {
+        "name": "Left legs down"
+      },
       "set_tv_lift_reference": {
         "name": "Set TV lift reference"
       },
@@ -6756,6 +6768,12 @@
       },
       "right_legs": {
         "name": "Right legs"
+      },
+      "left_back": {
+        "name": "Left back"
+      },
+      "left_legs": {
+        "name": "Left legs"
       },
       "both_legs": {
         "name": "Both legs"

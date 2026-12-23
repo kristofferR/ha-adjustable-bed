@@ -54,7 +54,8 @@ class Link:
     pending: dict[Awaited, asyncio.Future[wire.Reading]] = field(default_factory=dict)
     free_at: float = 0
     busy: bool = False
-    hydrated: bool = False
+    # The sides whose settings were read. Another mode has other sides to read.
+    hydrated: str = ""
     # What this session's bed has reported. Older values cannot prove that it is still.
     reported: set[AnyStateKey] = field(default_factory=set)
     alarms: dict[int, Alarm] | None = None

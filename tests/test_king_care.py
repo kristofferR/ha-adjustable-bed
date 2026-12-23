@@ -141,6 +141,8 @@ async def test_lifts_care_and_flat(hass, mock_bleak_client, monkeypatch, model):
             ("legs", "SL", "WB"),
         ):
             key = f"king_care_{side}_{part}"
+            shown = part.capitalize() if model == "s7_single" else f"{side.capitalize()} {part}"
+            assert home.state("cover", key).name.endswith(shown)
             writes = await home.call("cover", key, "open_cover")
             # One tap, then questions until the mattress says it has stopped.
             assert writes.count(f"<{posture}{letter}U>".encode()) == 1
@@ -169,6 +171,37 @@ async def test_lifts_care_and_flat(hass, mock_bleak_client, monkeypatch, model):
         assert f"<SF{letter}C>".encode() in await home.call("switch", flat, "turn_on")
         assert home.state("switch", flat).state == "on"
         assert f"<SF{letter}P>".encode() in await home.call("switch", flat, "turn_off")
+
+
+@pytest.mark.parametrize("combined", [False, True])
+async def test_a_new_mode_reads_its_own_settings(
+    hass, mock_bleak_client, monkeypatch, combined
+):
+    home = await attach(hass, mock_bleak_client, monkeypatch, "s5_double")
+    home.receiver.combined = combined
+    home.receiver.relief.update(L="OT", R="EN", C="EN")
+    before, after = (("C",), ("L", "R")) if combined else (("L", "R"), ("C",))
+    values = home.coordinator.controller_state
+
+    def known(side):
+        return values.get(state.RELIEF[side]), values.get(state.SAVED[side, "H"])
+
+    expected = {"L": ("once", 3), "R": ("automatic", 7), "C": ("automatic", 2)}
+    await home.poll()
+    assert all(known(side) == expected[side] for side in before)
+    assert all(known(side) == (None, None) for side in after)
+    # The switch itself, then a change made on the phone.
+    await home.call("switch", "king_care_combined", "turn_off" if combined else "turn_on")
+    await home.poll()
+    assert all(known(side) == expected[side] for side in after)
+    home.clear()
+    await home.poll()
+    assert b"<SG>" not in home.writes  # Settings are read once for each mode.
+    home.receiver.combined = combined
+    home.receiver.relief.update(dict.fromkeys("LRC", "DS"))
+    await home.poll()
+    assert all(known(side)[0] == "off" for side in before)
+    assert b"<TTA>" not in home.writes
 
 
 async def test_lift_needs_equal_zones(hass, mock_bleak_client, monkeypatch):

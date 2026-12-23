@@ -174,10 +174,10 @@ class KingCareController(KingCareRecords):
     async def async_refresh_diagnostics(self) -> None:
         """Read what the app reads. User commands interrupt this at any query."""
         link = self.link
-        if not link.hydrated:
-            await self.refresh()
         if not self.model.single:
             await self.ask(link, wire.MODE, "OS")
+        if link.hydrated != self._active():
+            await self.refresh()
         if link.busy:
             await self.ask(link, wire.BUSY, "SR")
         await self.ask(link, wire.ZONES, "CZ")
@@ -208,7 +208,8 @@ class KingCareController(KingCareRecords):
         """Read the settings that do not change on their own."""
         link = self.link
         await self.ask(link, wire.BUSY, "SR", attempts=app.REPLY_ATTEMPTS)
-        for side in self._active():
+        sides = self._active()
+        for side in sides:
             await self.ask(link, wire.saved_firmness(side), "UM", side)
             for zone in app.ZONES:
                 await self.ask(link, wire.saved_firmness(side, zone), "U" + zone, side)
@@ -222,7 +223,7 @@ class KingCareController(KingCareRecords):
         # A silent or damaged list blocks alarm changes, not the live readings.
         with suppress(HomeAssistantError):
             await self.list_alarms(link)
-        link.hydrated = True
+        link.hydrated = sides
 
     @property
     def protocol_diagnostics(self) -> dict[str, Any]:
