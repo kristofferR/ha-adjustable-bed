@@ -1055,6 +1055,18 @@ async def test_the_third_motor_moves_and_stops_under_its_name_in_the_app(
     assert writes == ["01", "02", "00", "02", "00", "00"]
 
 
+def test_the_tilt_cover_shows_the_reported_position() -> None:
+    coordinator = MagicMock()
+    controller = ReverieNightstandController(coordinator, model="R650")
+    controller._handle_position("lumbar", 36)
+    published = {
+        update.key: update.value
+        for call in coordinator.handle_controller_state_updates.call_args_list
+        for update in call.args
+    }
+    assert published["reverie_tilt_position"] == 36.0
+
+
 async def test_the_pillow_position_is_read_and_set() -> None:
     client = MagicMock(is_connected=True, write_gatt_char=AsyncMock())
     client.read_gatt_char = AsyncMock(return_value=b"\x2a")
