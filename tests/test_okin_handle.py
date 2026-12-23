@@ -38,8 +38,8 @@ class OkinHandleCommands:
     FOOT_DOWN = bytes.fromhex("040200000008")
     WAVE_MASSAGE = bytes.fromhex("040280000000")
     HEAD_MASSAGE = bytes.fromhex("040200000800")
-    FOOT_MASSAGE = bytes.fromhex("040200000400")
-    MASSAGE_OFF = bytes.fromhex("040202000000")
+    FOOT_MASSAGE = bytes.fromhex("040200400000")
+    MASSAGE_OFF = bytes.fromhex("040200000400")
     UNDERLIGHT = bytes.fromhex("040200020000")
     STOP = bytes.fromhex("040200000000")
 

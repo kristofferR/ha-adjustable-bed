@@ -32,7 +32,7 @@ if TYPE_CHECKING:
 
     from ..command_scheduler import StreamMember
     from ..coordinator import AdjustableBedCoordinator
-    from .richmat.fans import FanRemote
+    from .richmat.key_names import KeyNames
 
 from ..alarm import AlarmCapability, AlarmRequest
 from ..alarm_table import (
@@ -741,22 +741,28 @@ class BedController(GattWriter):
 
         For a hold that ends itself on the cancel event: the coordinator's own
         cancellation comes a moment later. A bed that never answers holds STOP or
-        the next command back for half a second at most, and that is reported.
+        the next command back for half a second at most. A release that fails or
+        stays unanswered is reported, and the cancellation still ends the hold.
         """
-        finished = False
+        failure: Exception | None = BedCommandTimedOutError()
 
         async def run() -> None:
-            nonlocal finished
-            await release
-            finished = True
+            nonlocal failure
+            try:
+                await release
+                failure = None
+            except Exception as err:  # noqa: BLE001 - raised or reported below
+                failure = err
 
         try:
             await settled_within(run(), _RELEASE_ANSWER_SECONDS)
         except asyncio.CancelledError:
-            if not finished:
+            if failure is not None:
                 notify_release_failed(self._coordinator)
-                note_release_failed(BedCommandTimedOutError())
+                note_release_failed(failure)
             raise
+        if failure is not None:
+            raise failure
 
     def _hold_interrupted(self) -> asyncio.Event:
         """Return the event that ends the app's pause before a release.
@@ -3168,10 +3174,10 @@ class BedController(GattWriter):
         return await self.read_bed_presence()
 
     @property
-    def fan_remote(self) -> FanRemote | None:
-        """The fans a Richmat remote runs with massage codes, or None.
+    def key_names(self) -> KeyNames | None:
+        """What the keys of this bed's Richmat remote show, where that is not their usual name.
 
-        They decide only how the massage buttons and timer of this bed read.
+        It decides only how the buttons and the massage timer read.
         """
         return None
 

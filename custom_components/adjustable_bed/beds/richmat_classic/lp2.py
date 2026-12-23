@@ -663,6 +663,7 @@ class Lp2Controller(RichmatClassicController):
                     if gesture.status == 1 and not gesture.once and not gesture.long
                     else None,
                     requires_confirmation=gesture.once or gesture.long,
+                    key_code=self._button(gesture.node).code(long=gesture.long),
                 )
             )
         result.append(

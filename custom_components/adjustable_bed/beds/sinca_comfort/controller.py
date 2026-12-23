@@ -634,11 +634,7 @@ class SincaComfortController(ProfileExecution[app.SincaProfile], MLineTransportC
     async def set_anti_snore(self, enabled: bool, position: int, angle: int, *, demo: bool) -> None:
         self.require_sleep()
         link, cancel = self._live(), self._coordinator.cancel_command
-        data = (
-            wire.anti_snore(enabled, angle, position, demo=demo)
-            if demo or not enabled
-            else codec.anti_snore(position, angle)
-        )
+        data = wire.anti_snore(enabled, angle, position, demo=demo)
         await self._sequence(link, data, count=2, interval_ms=app.QUERY_MS, cancel=cancel)
         # The refresh is a separate timer starting at the original press.
         if not demo:

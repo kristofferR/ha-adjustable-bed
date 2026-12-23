@@ -64,7 +64,7 @@ from ..entity_specs import (
     MotorControlSpec,
 )
 from ..family_actions import YogaPresetActions
-from ..richmat.fans import FanRemote, fan_remote
+from ..richmat.key_names import KeyNames, key_names
 from ..richmat.labels import MH_CODES, preset_name, richmat_mh_name, richmat_mh_timer_minutes
 from ..ruf_richmat.models import MODEL_IDS as RUF_RICHMAT_MODEL_IDS
 from . import catalog
@@ -570,8 +570,8 @@ class RichmatMhController(ProfileExecution[RichmatProfile], BedController, YogaP
     # ------------------------------------------------------------------ profile
 
     @property
-    def fan_remote(self) -> FanRemote | None:
-        return fan_remote(self._model.model_id if self._model else None)
+    def key_names(self) -> KeyNames | None:
+        return key_names(self._model.model_id if self._model else None)
 
     @property
     def app(self) -> str:
