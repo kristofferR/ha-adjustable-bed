@@ -2,7 +2,6 @@
 
 from typing import ClassVar, Final
 
-from ..codec import motomotion
 from ..const import BED_TYPE_MOODBASE
 from .bedgear import eligible
 from .hhc_layout import HhcLetterLayout
@@ -66,11 +65,6 @@ VIBRATION_MAX: Final = 22
 def receiver_hint(name: str | None, service_uuids: list[str]) -> bool:
     """Corroborate the shared HHC carrier, without identifying a companion app."""
     return eligible(name) and any(SERVICE_MARKER in uuid.lower() for uuid in service_uuids)
-
-
-def lighting_frame(command: int, value: int) -> bytes:
-    """MoodBase puts the value in the first decimal field."""
-    return motomotion.ascii_command(value, command)
 
 
 class MoodBaseProfile(HhcLetterLayout):

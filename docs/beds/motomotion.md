@@ -1235,12 +1235,12 @@ turning it on from its switch sets the default duration.
 | Service and write/notify channel | `0000ffe0-0000-1000-8000-00805f9b34fb` / `0000ffe1-0000-1000-8000-00805f9b34fb` | Case-insensitive identifier substrings; write without response |
 | Held controls | First tick at 100 ms; repeat every 100 ms | STOP, where used, sends 5 writes 30 ms apart |
 | Short release fallback | 3 extra frames 100 ms apart | Only after a completed release with fewer than five ticks and no release callback |
-| Red | `24 23 30 30 31 32 30 30 30 33 31 35 30 30 30 30 34 52 0D` | Maximum channel value at +0 ms nominally |
-| Green | `24 23 30 30 31 32 30 30 30 33 31 36 30 30 30 30 37 52 0D` | Maximum channel value at +100 ms nominally |
-| Blue | `24 23 30 30 31 32 30 30 30 33 31 37 30 30 30 30 36 52 0D` | Maximum channel value at +200 ms nominally |
-| Light timer on | `24 23 30 30 30 31 30 30 30 33 31 39 30 30 30 31 30 52 0D` | Set 10 minutes, after 50 ms |
-| Light timer off | `24 23 30 30 30 30 30 30 30 33 31 39 30 30 30 31 31 52 0D` | Set zero, after 50 ms |
-| Light timer maximum | `24 23 30 31 34 33 39 30 30 33 31 39 30 30 30 30 34 52 0D` | Minutes from 0 to 1439 |
+| Red | `24 23 30 30 33 31 35 30 30 31 32 30 30 30 30 30 34 52 0D` | Maximum channel value at +0 ms nominally |
+| Green | `24 23 30 30 33 31 36 30 30 31 32 30 30 30 30 30 37 52 0D` | Maximum channel value at +100 ms nominally |
+| Blue | `24 23 30 30 33 31 37 30 30 31 32 30 30 30 30 30 36 52 0D` | Maximum channel value at +200 ms nominally |
+| Light timer on | `24 23 30 30 33 31 39 30 30 30 31 30 30 30 30 31 30 52 0D` | Set 10 minutes, after 50 ms |
+| Light timer off | `24 23 30 30 33 31 39 30 30 30 30 30 30 30 30 31 31 52 0D` | Set zero, after 50 ms |
+| Light timer maximum | `24 23 30 30 33 31 39 30 31 34 33 39 30 30 30 30 34 52 0D` | Minutes from 0 to 1439 |
 | Alarm off | `24 23 30 37 33 30 30 30 30 30 31 37 30 30 30 30 32 52 0D` | 07:30 example, 50 ms after query |
 | Alarm strength 1 | `24 23 30 37 33 30 30 30 30 31 31 38 30 30 30 31 32 52 0D` | 07:30 example, 50 ms after query |
 | Alarm strength 2 | `24 23 30 36 34 35 30 30 30 32 31 39 30 30 30 31 33 52 0D` | 06:45 example, 50 ms after query |

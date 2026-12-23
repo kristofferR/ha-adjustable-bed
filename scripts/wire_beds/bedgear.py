@@ -340,9 +340,6 @@ class Bed:
             self._report(75, notify)
             return
 
-        # MoodBase's 00315–00319 vectors put the value before the opcode.
-        if self.app == "moodbase":
-            first, second = second, first
         value = int(second)
         if first in _COLOR_FIELDS and self.has_rgb and value <= 120:
             self.rgb[_COLOR_FIELDS[first]] = value
