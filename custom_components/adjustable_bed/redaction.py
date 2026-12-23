@@ -130,7 +130,7 @@ _HEALTH_KEY = re.compile(
     r"_(?:heart|heartbeat|breath|breathing|respiration|respiratory|apnea|hrv|occupancy"
     r"|occupied|presence|inbed|onbed|outbed|awake|awakening|snoring|in_bed|on_bed|out_bed"
     r"|bed_exit|leave_bed|body_move|body_movements?|body_revolve|snore_duration|snore_count"
-    r"|movement_samples|motion_window|smartlife|(?:king_care|sleepyq)_[a-z_]+_pressure|aireloom_adapt|ibedflex|auto_pilot_2|homelink_(?:weight|sleep_depth|sleep_state)"
+    r"|movement_samples|motion_window|smartlife|(?:king_care|sleepyq)_[a-z_]+_pressure|aireloom_adapt|ibedflex|auto_pilot_2|emma_motion_posture|homelink_(?:weight|sleep_depth|sleep_state)"
     r"|sleep_(?:report|data|stage|score|history|status|quality)|report_cache)_"
 )
 
