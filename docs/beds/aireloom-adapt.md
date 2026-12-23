@@ -389,8 +389,8 @@ Each tube takes a time in seconds or a pressure in mbar.
 > refused until it ends. The effect on the mattress is not yet verified.
 
 Home Assistant never downloads or erases the sleep sessions stored in the
-mattress. The apps erase them after their own upload, and all but iBedFLEX also when
-a mattress without a linked user is added.
+mattress. The apps erase them after their own upload, and also when you add a
+mattress.
 
 #### Timing
 
