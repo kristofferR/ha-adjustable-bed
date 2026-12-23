@@ -39,6 +39,7 @@ from .const import (
     BED_TYPE_DAUPHIN,
     BED_TYPE_DEWERT_SMART_REMOTE,
     BED_TYPE_DOUBLESLEEP,
+    BED_TYPE_DREAM_MOTION,
     BED_TYPE_DUNLOPILLO,
     BED_TYPE_DUROFLEX_WAVE,
     BED_TYPE_DYNASTY_BASE_A,
@@ -177,6 +178,7 @@ from .profiles.hush import HUSH_BASE_VARIANTS
 from .profiles.instant_comfort import ROUTES as INSTANT_COMFORT_ROUTES
 from .profiles.jiecang import (
     AVANTI_MODELS,
+    DREAM_MOTION_LAYOUT_CHOICES,
     DUROFLEX_LAYOUT_CHOICES,
     LEA_MODELS,
     NEOMOTION,
@@ -354,6 +356,7 @@ VARIANTS_BY_BED_TYPE: dict[str, dict[str, str]] = {
     BED_TYPE_DUROFLEX_WAVE: DUROFLEX_LAYOUT_CHOICES,
     BED_TYPE_AVANTI_MOTION: {key: model.label for key, model in AVANTI_MODELS.items()},
     BED_TYPE_VITAPUR_RISEPRO: {**VITAPUR_LAYOUT_CHOICES},
+    BED_TYPE_DREAM_MOTION: {**DREAM_MOTION_LAYOUT_CHOICES},
     BED_TYPE_SMART_BED_LEA: {key: model.label for key, model in LEA_MODELS.items()},
     BED_TYPE_NEOMOTION: {
         key: "Legacy split with divided four-motor settings"

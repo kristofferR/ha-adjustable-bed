@@ -1,6 +1,7 @@
 """Flexispot's model catalog and exact BLE encoders."""
 
 from custom_components.adjustable_bed.codec import flexispot as codec
+from custom_components.adjustable_bed.profiles import bevmarks
 from custom_components.adjustable_bed.profiles import flexispot as app
 from custom_components.adjustable_bed.profiles import ghostbed as ghost
 
@@ -10,7 +11,11 @@ GUIDE = "docs/beds/flexispot.md"
 
 
 def bed_types() -> dict[str, tuple[str, ...]]:
-    return {**dict.fromkeys(app.PROFILES, ("flexispot",)), "ghostbed": ("ghostbed",)}
+    return {
+        **dict.fromkeys(app.PROFILES, ("flexispot",)),
+        "ghostbed": ("ghostbed",),
+        **dict.fromkeys(bevmarks.PROFILES, ("bevmarks",)),
+    }
 
 
 def profiles() -> str:
@@ -25,12 +30,16 @@ def profiles() -> str:
                     ", ".join(f"{name}: `{value:02X}`" for name, value in profile.memories),
                     "Yes" if profile.light else "No",
                 )
-                for key, profile in {**app.PROFILES, "ghostbed": ghost.PROFILE}.items()
+                for key, profile in {
+                    **app.PROFILES,
+                    "ghostbed": ghost.PROFILE,
+                    **bevmarks.PROFILES,
+                }.items()
             ),
         ),
         f"Movement refresh: {app.REFRESH_MS} ms; release delay: {app.RELEASE_MS} ms; "
         f"relative massage step: {app.MASSAGE_STEP_MS} ms. The app saves after a {app.SAVE_HOLD_MS} ms press; Home Assistant uses confirmed save actions. "
-        "Flexispot startup subscribes to notifications and sends no query or authentication frame. GhostBed timing and clock startup are listed in its profile section.",
+        "Flexispot startup subscribes to notifications and sends no query or authentication frame. GhostBed and Bevmarks timing, and GhostBed's clock startup, are listed in their profile sections.",
     )
 
 
@@ -146,3 +155,45 @@ def ghostbed_commands() -> str:
 
 
 BLOCKS.append((GUIDE, "ghostbed-commands", ghostbed_commands))
+
+
+def bevmarks_commands() -> str:
+    layouts = {key: profile.label.split(" (")[0] for key, profile in bevmarks.PROFILES.items()}
+    both = " and ".join(layouts.values())
+    rows = [
+        (both, f"{axis} {label}", _hex(codec.frame(op, key)))
+        for axis, key in bevmarks.PROFILES["s5_v1"].motors
+        for label, op in (("up", 1), ("down", 2), ("release", 3))
+    ]
+    rows += [
+        (both, "Flat", _hex(codec.frame(5, 2))),
+        (both, "Zero gravity", _hex(codec.frame(7, 5))),
+        (both, "Reset saved positions", _hex(codec.frame(5, 10))),
+    ]
+    rows += [
+        (layouts[layout], f"{action} {name}", _hex(codec.frame(op, key)))
+        for layout, profile in bevmarks.PROFILES.items()
+        for name, key in profile.memories
+        for action, op in (("Recall", 7), ("Save", 6))
+    ]
+    rows += [
+        (layouts["s5_v2"], label, _hex(codec.frame(op, key)))
+        for label, op, key in (
+            ("Massage on", 14, 1),
+            ("Massage off", 14, 0),
+            ("Head massage up", 12, 0),
+            ("Head massage down", 18, 0),
+            ("Foot massage up", 17, 0),
+            ("Foot massage down", 13, 0),
+            *((f"Massage {mode}", 16, index) for index, mode in enumerate(bevmarks.MODES)),
+        )
+    ]
+    return _block(
+        _table(("Layout", "Action", "Frame"), rows),
+        f"Movement refresh: {bevmarks.REFRESH_MS} ms; release delay: {bevmarks.RELEASE_MS} ms. "
+        f"The app saves after a {bevmarks.SAVE_HOLD_MS} ms press; Home Assistant uses confirmed save actions. "
+        "Massage timer: `frame(0F, minutes)` with 0–59.",
+    )
+
+
+BLOCKS.append((GUIDE, "bevmarks-commands", bevmarks_commands))
