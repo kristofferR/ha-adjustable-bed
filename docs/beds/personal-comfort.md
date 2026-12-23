@@ -10,6 +10,10 @@ Personal Comfort and Instant Comfort air units ANM V3, ANM V5 and RA, with a sep
 Malouf, Reverie or Reverie V2 base. Pick the base model in setup. The air unit
 and the base are separate entries; do not combine them as a pair.
 
+These are version 2 of the apps. For a bed that uses version 1.6 of the
+[Instant Comfort](air-pedic.md#instant-comfort-16) or
+[Personal Comfort](air-pedic.md#personal-comfort-16) app, follow the Air-Pedic guide.
+
 ## Apps
 
 | Analyzed | App | Package ID |

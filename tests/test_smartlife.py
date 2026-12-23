@@ -454,6 +454,12 @@ async def test_manual_setup_preserves_registration_route_only(
         client.name = "other-C-ABC01"
         assert app.registration(code, "other-12345", profile.variant) is None
         assert app.registration(code + "x", client.name, profile.variant) is None
+    elif profile.variant == "berex":
+        from tests.berex_support import LABELS, connect_receiver, receiver
+
+        code, name = LABELS[profile.key]
+        client = _client(Mattress(False, False))
+        connect_receiver(client, receiver(profile.key), name)
     else:
         client = _client(Mattress(profile.cow, False))
         code = CODE if profile.cow else "abc" + CODE[3:]
@@ -469,7 +475,7 @@ async def test_manual_setup_preserves_registration_route_only(
     flow_id = result["flow_id"]
     await manager.async_configure(flow_id, {CONF_ADDRESS: "select_by_app"})
     result = await manager.async_configure(
-        flow_id, {CONF_BED_TYPE: app.MOBILE_APPS.get(profile.variant, "KingKoil Smartlife")}
+        flow_id, {CONF_BED_TYPE: app.APPS.get(profile.variant, "KingKoil Smartlife")}
     )
     assert result["step_id"] == "manual_entry"
     result = await manager.async_configure(flow_id, {CONF_ADDRESS: ADDRESS})

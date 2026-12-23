@@ -623,9 +623,13 @@ def sample_entities(declared: Iterable[Placed]) -> list[Entity]:
     for placed in declared:
         entity = placed.build(runtime)
         assert isinstance(entity, PlacedInCard), placed.cls.__name__
-        assert (entity.translation_key, entity._card) == (placed.translation_key, placed.card), (
+        card = placed.card
+        if isinstance(entity, AdjustableBedCover) and entity.entity_description.name_placeholders:
+            # Units that share a name each move a motor of their own.
+            card = motor_card(entity.entity_description.key)
+        assert (entity.translation_key, entity._card) == (placed.translation_key, card), (
             f"{placed.cls.__name__} builds {entity.translation_key} {entity._card}, "
-            f"not {placed.translation_key} {placed.card}"
+            f"not {placed.translation_key} {card}"
         )
         entities.append(entity)
     return entities

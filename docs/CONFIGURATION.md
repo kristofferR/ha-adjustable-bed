@@ -260,7 +260,7 @@ connecting; diagnostics record the actual adapter or proxy used.
 
 | Motors | Controllable Sections |
 |--------|----------------------|
-| 1 | A single section, such as a TV or bed lift or a stair lift; offered only where the app or remote has one motor |
+| 1 | A single section, such as a TV or bed lift, a stair lift or a sofa; offered only where the app or remote has one motor |
 | 2 | Back + Legs |
 | 3 | Head + Back + Legs |
 | 4 | Head + Back + Legs + Feet |
@@ -473,6 +473,7 @@ actions; its bounded `hold_control` behavior has separate timing in the
 | Damie app | `damie` | 1 | 300 ms |
 | DANDY HOME app | `dandy_home` | 1 | 300 ms |
 | DAUPHIN SMART CONTROL app (FJORA) | `dauphin` | 1 | 200 ms |
+| Diamond Mattress app (AF-DM05 and AF-DM06 bases) | `diamond_mattress` | 7 | 150 ms |
 | Dream Motion app (version 2) | `dream_motion` | 1 | 100 ms |
 | Dream Relax app | `dream_relax` | 1 | 100 ms |
 | Dreamotion Smart (DreamMotion Pro app) | `dreamotion_smart` | 4 | 300 ms |
@@ -770,7 +771,7 @@ app, separate the beds, Reconfigure that bed, then combine them again.
 | AdjustaMattress | [Choose the app, BLE model and product layout](beds/keeson.md#adjustamattress). Four models and seven layouts; the layout sets the controls. Each bed of a combined pair keeps its own. |
 | AHB MyBed | Add the [base](beds/keeson.md#ahb-mybed-base) and the [mattress pump](beds/ahb-mybed.md) as separate devices. A split king has two bases to combine. |
 | AI MATTRESS | Select the app and exact Bluetooth name. The live name and the [model table](beds/stareep.md#ai-mattress-models) determine the available controls. The scanner must pass through the raw advertisement. |
-| Air-Pedic Adjustable Air Bed | Select the [mattress or base receiver](beds/air-pedic.md). ANM detects the port count. For REV choose whether the base has lumbar controls. |
+| Air-Pedic, Instant Comfort 1.6 and Personal Comfort 1.6 | Select the [mattress or base receiver](beds/air-pedic.md) for your app. ANM detects the port count. For REV choose whether the base has lumbar controls, and for Instant Comfort 1.6 whether it has an adjustable pillow. |
 | Aireloom Adapt / React | Select the [mattress layout](beds/aireloom-adapt.md#choosing-a-profile) by width and sleeper arrangement. Use [Aireloom Remote](beds/okin-nframe.md#aireloom-remote) for a motorized base. |
 | AR Connect | Choose Adjustable bed or Headboard, then the bed's actual sections. Native beds require a bond on the active Bluetooth route; headboards have their own light/routine capability read. See [AR Connect setup](beds/linak.md#ar-connect). |
 | Ativitá | Choose the [Ativitá app](beds/ativita.md#ativitá) and Bluetooth address. The bed reports the available controls. |
@@ -782,10 +783,12 @@ app, separate the beds, Reconfigure that bed, then combine them again.
 | BedTech | [The exact model, or **Older BedTech controls, without a model**](beds/richmat.md#bedtech). Existing entries keep the legacy controls until you choose a model. |
 | Bedtech Bed Control | Choose Bedtech Bed Control, then the layout matching the receiver or the layout selected in the app. Setup verifies the receiver's name and GATT routes. Refresh bed settings to enable RGB and timeout when the bed responds. See the [Bedtech Bed Control guide](beds/richmat.md#bedtech-bed-control). |
 | Bell’Arte | Choose the [Bell’Arte app](beds/ativita.md#bellarte) and Bluetooth address. The bed reports the available controls. |
+| BEREX Smart Mattress | Select the mattress address and enter the [18-character product ID](beds/smartlife.md#berex) from its label once. It selects the model, for one or two sleepers. Setup discards the ID. One receiver serves both sides. |
 | Bevmarks | Choose **Bevmarks app**, then the S5-V1 or S5-V2 layout you pick in the app. Use **Reconfigure** to change it later. See [Bevmarks](beds/flexispot.md#bevmarks). |
 | Beyosa | [Beyosa](beds/jiecang.md#beyosa) is a Jiecang app choice for one receiver. Enter the address from the stock app and choose its receiver service and motor layout. |
 | BF / Cherish | [The exact app](beds/keeson.md#bf-and-cherish); it sets the layout. |
 | Bryte Balance | [Existing local authorization input](beds/bryte.md#setup) for software 4.0 and later, registered mattress, development controls and environment. |
+| BTvibro massage mattresses | [Choose your app](beds/btvibro.md#choosing-a-profile). It decides which controls you get. |
 | Casper Base | [PRO/MAX product](beds/casper-base.md#home-assistant-setup); sleep sensors and the RCRM handset are separate entries. |
 | CHEERS 5-Star Mattress | Choose the [storage bed receiver](beds/cheers-smart-bed.md#cheers-5-star-mattress) shown in the app. Setup checks it over Bluetooth. |
 | CHEERS Smart Butler | The exact Bluetooth address and numeric model, or [Adjustable mattress](beds/cheers-smart-butler.md#detection--setup). |
@@ -798,6 +801,7 @@ app, separate the beds, Reconfigure that bed, then combine them again.
 | Cosyworld Smart Control | Asks for the receiver PIN only. Motor layout and accessory controls come from each receiver's current Bluetooth capability list; see [Cosyworld Smart Control](beds/octo.md#cosyworld-smart-control). |
 | Customatic / Jordan's | One question per brand: [Clarity / Jerome's / Remedy](beds/okin-nframe.md#customatic-family), [Independence](beds/okin-nframe.md#independence-customatic-demo) or [Z-Series](beds/okin-nframe.md#customatic-z-series) with its model; [Serenity](beds/okin-nframe.md#jordans-serenity), [Tranquil](beds/okin-nframe.md#jordans-tranquil) or [Restful](beds/okin-nframe.md#jordans-restful). Change an existing bed's app with **Reconfigure**. |
 | Damie | Choose the [Damie app](beds/ativita.md#damie) and Bluetooth address. The bed reports the available controls. |
+| Diamond Mattress | Choose **Diamond Mattress app (AF-DM05 and AF-DM06 bases)**, then the AF-DM05 or AF-DM06 layout you picked in the app. Use **Reconfigure** to change it later. See [Diamond Mattress](beds/richmat.md#diamond-mattress). |
 | DoctorSleep | [Choose the model code](beds/richmat.md#doctorsleep) or use Automatic for a named receiver. QRRM and Cool Touch need a model. Use the unsaved layout for a receiver without a saved number. |
 | Dorsal app / Roomi | Choose CPRN, CORN, a saved Dorsal project, or Roomi controls. Enter the exact case-sensitive code for a saved project. Roomi needs a receiver with QRRM in its Bluetooth name and accepts an optional saved code. See the [Dorsal guide](beds/richmat.md#dorsal--roomi). |
 | Dream Motion (version 2) | [Choose the motor layout you picked in the app](beds/jiecang.md#dream-motion-2), then whether the bed has massage and a light. |
@@ -822,6 +826,7 @@ app, separate the beds, Reconfigure that bed, then combine them again.
 | Galaxy Bed Control | The product code and remote; V9RM and RNRN also ask base, standard or split head. Each bed of a combined pair keeps its own. See [Galaxy](beds/richmat.md#galaxy-bed-control). |
 | GERBRSI / Sofaland | Choose the [bed or sofa model](beds/cheerssleep.md#gerbrsi-and-sofaland) the bed advertises. It sets the motors and controls. |
 | Germany Motions GM Bed Control 3.0.2 | [Choose a remote](beds/richmat.md#germany-motions-gm-bed-control) by name, ZRS list or QR result. |
+| GhostBed Massage Topper | Choose **GhostBed Massage Topper app**. The [topper](beds/ghostbed-topper.md) has one layout and nothing else to choose. |
 | GM Bed Control | Choose **Germany Motions GM Bed Control (3.0.0)** and confirm the [four-character screen code](beds/richmat.md#gm-bed-control) from the original Bluetooth name. |
 | GM Control | [The product, configuration and app side](beds/gmmotor.md#detection--setup). Sleep modules (MM or SXB) are added as their own beds. |
 | Good Vibe Sleep | [The exact product, configuration or remote alias](beds/richmat.md#good-vibe-sleep); sleep sensors (RM- or HJ-) are added as their own beds. Split beds use Left and Right controls on one address; light duration and snore settings are entities on the device. |
@@ -831,8 +836,10 @@ app, separate the beds, Reconfigure that bed, then combine them again.
 | HJBed | [The exact app product](beds/richmat.md#hjbed). |
 | Home Zone Adjustable | Choose the app and an explicit four-character bed layout (layout picker destinations are in the same field). Its exact Bluetooth name controls the refresh interval. See [Home Zone Adjustable](beds/richmat.md#home-zone-adjustable). |
 | HomeLink | [Select the electric bed](beds/homelink.md#setup), a local BlueZ adapter, the source family and an existing network address or a new device ID. Registration requires separate confirmation. |
+| iBedFLEX and BlueTec | The [mattress type and who sleeps where](beds/aireloom-adapt.md#ibedflex). Setup asks for the four-digit bed key only if the mattress refuses the default one. |
 | iCtrl | Choose [iCtrl X1, iCtrlK1 or iCtrl B1](beds/ictrl-x1.md#choosing-a-profile). The bed reports its layout when it connects. |
 | Innova Control | Choose **Innova Control app**, then the remote layout or concrete model-picker choice. It is a different app from INNOVA. Mode tabs remain logical modes, not paired bed sides. Optional light and aroma entities require capability replies on the current connection. See [Innova Control](beds/richmat.md#innova-control). |
+| INNOVA Sleep System | Choose the [bed type](beds/innova-sleep-system.md#bed-types) the app shows in its settings. It is a different app from INNOVA and Innova Control. |
 | Instant Comfort | Select **Instant Comfort app** and the [air-unit or base route](beds/personal-comfort.md#instant-comfort). Air units and bases are separate devices. Base setup asks for its model; ANM V5 asks for its two- or four-channel pressure layout. Combine only two Instant Comfort base entries, each with its own model and route; the air unit stays separate. |
 | INTEX Air Mattress Remote | Confirm the [model detected from the Bluetooth device](beds/intex.md). Both sides of AIRBED-10 share one pump connection. |
 | iOBED | Select your app and confirm the receiver address. The [text in the mattress QR code](beds/smartlife.md#iobed) matches the last seven characters of the Bluetooth name and chooses one or two sleepers. Setup discards the code. |
@@ -856,6 +863,7 @@ app, separate the beds, Reconfigure that bed, then combine them again.
 | KONFURT | Choose the [2-, 3- or 4-motor app layout](beds/keeson.md#konfurt). All layouts include light and massage; no position sensing or app inference from advertisements. |
 | L2 Motion | See the [setup steps](beds/motomotion.md#l2-motion). |
 | Leggett & Platt | Answer the [L&P question](beds/leggett-platt.md#home-assistant-setup) with your app: [Prodigy CE, Prodigy 2, Prodigy 2L or U Series](beds/okin-nframe.md#leggett-okin-family) sets the layout; LP Control and the L&P Adjustable Base app also name the receiver or remote. [L&P legacy](beds/richmat.md#lp-legacy-app): model, connection mode and characteristic IDs. |
+| Leisi (蕾丝智慧睡眠V8) | Choose the [controls your bed has](beds/leisi.md#choosing-a-profile): back and legs, with lumbar, or with a left and right side. Setup preselects them from a known serial number. Turn on massage if the bed has it. |
 | Leva Bed Remote (Leva Smart App) | Choose the model and Bluetooth receiver for each bed. See the [setup steps](beds/okin-nframe.md#leva-bed-remote). |
 | Limoss | [One question](beds/limoss.md#home-assistant-setup) offers [Limoss Remote](beds/limoss.md#limoss-remote), FSM Relax, [Caresse](beds/limoss.md#caresse-limoss), [stawett Remote](beds/limoss.md#stawett-remote), [PM Control](beds/limoss.md#pm-control) and the older controls. Choose the app for its bed or chair layout, accessories and motor directions. Change an existing bed's app with **Reconfigure**. |
 | Linx | See the [setup steps](beds/linx.md#setup). |
@@ -869,6 +877,7 @@ app, separate the beds, Reconfigure that bed, then combine them again.
 | MLILY Control | The product the app shows, or the remote. Sleep sensors (RM- or HJ-) are added as their own beds. See the [product table](beds/richmat.md#mlily-control). |
 | MLILY Remote | See the [setup steps](beds/richmat.md#mlily-remote). |
 | MLS Sleep | [Left or right receiver](beds/glamour.md#mls-sleep) by Bluetooth name. Add both and combine them. |
+| Mok Planet | Choose **Mok Planet app (莫克星球, SDC100 bed)**. There is one model, with back and legs. See [Mok Planet](beds/mok-planet.md#mok-planet-app). |
 | MoodBase | Choose the MoodBase app and enter its exact Bluetooth name. That name controls which motors, presets and optional features appear. Each Bluetooth receiver keeps its own name when combined. See [MoodBase setup](beds/motomotion.md#moodbase). |
 | Motion Bed | [Layout and saved app settings](beds/ff_frame.md#motion-bed), and the bed's exact Bluetooth name. |
 | MotoMotion | [The exact Bluetooth name](beds/motomotion.md#motomotion), which selects the panel and its feature flags; preserve its case. |
@@ -878,6 +887,7 @@ app, separate the beds, Reconfigure that bed, then combine them again.
 | Neuma By Duroflex | Choose [Queen or King](beds/neuma.md#setup) for the local adjustment timer. Both chambers share one device. |
 | NipponBrasil | Choose the [NipponBrasil app](beds/ativita.md#nipponbrasil) and Bluetooth address. The bed reports the available controls. |
 | Nisco / MLILY Supreme | Select the app, then its model, or **Automatic (recommended)** from the Bluetooth name. MLILY Supreme also offers six short model names and a normal-mattress option. Add the separate HJ_Bed sleep receiver for sleep sensing. Which side the app sends to is set with the `richmat_mh_control` action. See [Nisco](beds/richmat.md#nisco) and [MLILY Supreme](beds/richmat.md#mlily-supreme). |
+| Nisco Base | The product, by the name and series the app shows. See [Nisco Base](beds/richmat.md#nisco-base). |
 | OkimattMotion | [Choose the app manually and select its layout](beds/keeson.md#okimattmotion). The extended layout adds combined movement and Book. |
 | Okimiki | See the [setup steps](beds/richmat.md#okimiki). |
 | OKIN SleepEase / DoubleSleep | [SleepEase setup](beds/okin-nframe.md#okin-sleepease): choose the model the app shows; the bed's advertisement decides the control box type. Each bed of a combined pair keeps its own settings. |
@@ -886,8 +896,10 @@ app, separate the beds, Reconfigure that bed, then combine them again.
 | OrmatekSmartBed | Choose one of 15 remotes or type its exact code. See the [setup steps](beds/okin-nframe.md#ormateksmartbed). |
 | OrmatekTechnoSmart | [Techno Smart setup](beds/keeson.md#ormatek-technosmart): choose New or Lite, and the Okin or SmartBed remote. Each bed of a combined pair keeps its own. Use **Reconfigure** to change the app or model. |
 | Ortho-Well | Pick the app by what the pump controls: [shoulder and pelvic zones](beds/orthowell.md#ortho-well), or the [left and right side](beds/orthowell.md#orthowell-smart). For the second, choose how the Bluetooth name starts. |
+| Perdormire (普托米亚) | The iCare product shown in the app. See [Perdormire](beds/richmat.md#perdormire). |
 | Plenosono | Choose the [Plenosono app](beds/ativita.md#plenosono) and Bluetooth address. The bed reports the available controls. |
 | PMT | Choose **PMT (SMART CONTROL) app** and the 6-, 4- or 2-button remote layout (default 6). Use **Reconfigure** to change the layout later. See [PMT](beds/octo-star2.md#pmt). |
+| Position Beds | `IPRM` or `IQRM`, filled in from the Bluetooth name when it says it. See [Position Beds](beds/richmat.md#position-beds). |
 | Power Bob Base | Choose Elite, Elite SH, Ultra or Ultra SH, then Standard, Split head or Split installation. Each bed of a combined pair keeps its own product and layout. SH products can control one side, except over the Nordic connection. See [Power Bob Base](beds/richmat.md#power-bob-base). |
 | PowersBedding | Choose **PowersBedding app** for its fixed two-motor screen. The Bluetooth name and manufacturer query select the receiver route automatically; each receiver in a pair keeps its own name and massage levels. See [PowersBedding](beds/keeson.md#powersbedding). |
 | Probel Controle | Choose the [Probel Controle app](beds/ativita.md#probel-controle) and Bluetooth address. The bed reports the available controls. |
@@ -915,6 +927,7 @@ app, separate the beds, Reconfigure that bed, then combine them again.
 | Shuda | Choose the [Shuda app](beds/okin-nframe.md#shuda). The profile sets the fixed head and foot layout. |
 | SILVERmotion Android | Choose the LOGICDATA row, then **SILVERmotion app: SimplicityFrame bed with zero gravity and anti-snore presets**, then product type (Queen, King, Twin XL; default Queen) and **Massage controls** (default enabled). Each physical entry retains its own size and massage setting in a pair. See [SILVERmotion Android](beds/silvermotion.md). |
 | SIMMONS | [Regular/inclined bed and packet format](beds/okin-nframe.md#simmons). |
+| SIMMONS+ | Choose **SIMMONS+ app** and the basic or full remote the app shows. Use **Reconfigure** to change it. See [SIMMONS+](beds/keeson.md#simmons). |
 | Sinca Comfort Bed | Choose the receiver and motor layout from the [Sinca Comfort Bed setup steps](beds/mline.md#sinca-comfort-bed). Shared Bluetooth names and services leave the app choice to you. |
 | Sleep AZ | Choose the [Sleep AZ app](beds/ativita.md#sleep-az) and Bluetooth address. The bed reports the available controls. |
 | Sleep Number | [Setup confirms the transport](beds/sleep_number.md#detection) from its advertised service (Fuzion or BAM/MCR), then a Fuzion entry asks its side. Reconfigure lists both transports. |
@@ -923,17 +936,20 @@ app, separate the beds, Reconfigure that bed, then combine them again.
 | SleepMor | The product, filled in from the Bluetooth name when it says it. See the [setup steps](beds/richmat.md#richmat-remote-apps-family). |
 | Sleeptone app (S5000) | [Confirm the connection](beds/okin-nframe.md#sleeptone) by checking whether the Bluetooth device name begins with `Smartbed`, including the exact capitalization. Each side can use its own connection. |
 | Sleepy's Elite | [One question](beds/sleepys.md#home-assistant-setup) for the MFRM Sleepy's Elite app or the BOX15, BOX24 or BOX25 receiver. The [app profile](beds/sleepys.md#explicit-sleepys-elite-app-profile) asks the control box the app lists, for each physical receiver. Change an existing bed's app, control box or BOX25 dialect with **Reconfigure**. |
+| SleepyQ (星港智能) | Choose the [lift your bed has](beds/sleepyq.md#choosing-a-profile): none, head and foot, or split heads. The app phone number is optional. The bed receives it with the clock. One receiver serves both sides. |
 | Smart Air Bed | Confirm the [Bluetooth name prefix](beds/smart-zone-bed.md#smart-air-bed) of the nearby pump. The prefix sets the side and zone choices. |
 | Smart Base | Choose the layout shown in the app. Refresh bed settings to check for optional light, alarm and aroma controls on the current connection. See the [Smart Base guide](beds/richmat.md#smart-base). |
 | Smart Bed (Glamour) | [Left or right receiver](beds/glamour.md#smart-bed) by Bluetooth name. One receiver controls both sides, with Left and Right controls on one address. |
 | Smart Bed and Smart Bed LEA | [Choose the bed type](beds/jiecang.md#smart-bed-and-smart-bed-lea) you picked in the app. It sets whether the bed has massage and a light. |
 | SmartBed app | The receiver, the motor count and the bed's Bluetooth name. A CB24AB receiver also asks which side of a split bed the entry controls. See [choosing a profile](beds/smartbed.md#choosing-a-profile). |
+| Sofasis | Choose **Sofasis Home app (also Sofasis Home Bluetooth)** for the main unit. Additional units [appear on their own](beds/sofasis.md#setup). The furniture cannot be combined into a pair. |
 | Softide | Choose the [local model and ordinary or care remote](beds/sleep-assistant.md#softide), exact Bluetooth name and sleep sensor selection. First-use massage initialization is optional and stored after completion. A/B labels never select physical Left/Right sides; Reading mode is a named preset, with no memory programming. |
 | Solace / Woosa | Answer the [Solace question](beds/ff_frame.md#home-assistant-setup) with your app: HomeKobo, Sealy MotionFlex or Sweet Night, which follow the bed's Bluetooth name (HomeKobo also adds massage on QMS-MQ and QMS2 beds), or [Woosa Sleep](beds/ff_frame.md#woosa-sleep). |
 | Somos / SomosBeds | See the [setup steps](beds/keeson.md#somos--somosbeds). |
 | SonicSleep | See the [setup steps](beds/richmat.md#sonicsleep). |
 | Sono Quality | Choose the [Sono Quality app](beds/ativita.md#sono-quality) and Bluetooth address. The bed reports the available controls. |
 | Sophie | See the [setup steps](beds/ff_frame.md#sophie). |
+| SS-Sleep | Your [bed's model](beds/motomotion.md#ss-sleep), filled in from its Bluetooth name when Home Assistant can see it. |
 | StarCode apps | One question for the app, then its own settings. Reconfigure lists each StarCode app, so an entry can move to another without being removed. [M5X4](beds/okin-nframe.md#adjustablem5x4): control box and connection type, under **Advanced**. [M5X5](beds/starcode-m5x5.md): layout and up to three configured lift entries. [M1X12](beds/starcode-m1x12.md): layout and up to two ELEVATE accessories. |
 | Stareep | Choose the [model and Stareep app version](beds/stareep.md#choosing-a-profile), then confirm that the selected address controls a standalone bed. |
 | Super Colchones | Choose **Super Colchones app · Richmat**, then **AFEG302** or **AFEG350**. Choose the product printed on your bed; Bluetooth discovery cannot identify it. See [Super Colchones](beds/richmat.md#super-colchones). |
@@ -948,11 +964,12 @@ app, separate the beds, Reconfigure that bed, then combine them again.
 | Trinomio | Choose the [Trinomio app](beds/ativita.md#trinomio) and Bluetooth address. The bed reports the available controls. |
 | trueMotion app | [Complete case-sensitive Bluetooth name](beds/suta.md#truemotion). Each receiver keeps its own name in a pair, and the left receiver selects the split editor. |
 | TSC SensAI Mattress | Confirm the exact Bluetooth name. It selects the [mattress layout](beds/stareep.md#sensai-models). The bed reports its motor count and firmness format. |
+| Velocity Sleep | VIP 3.0 or VIP 3.0-SH, as in the app. See [Velocity Sleep](beds/richmat.md#velocity-sleep). |
 | Vibradorm | [Caresse / Werkmeister](beds/vibradorm.md#caresse-and-werkmeister), [VMAT](beds/vibradorm.md#vmat), [Froli Control](beds/vibradorm.md#froli-control), [V-MAT Basic](beds/vibradorm.md#v-mat-basic): app, exact remote or product, and offered light settings. [Lattoflex app](beds/vibradorm.md#lattoflex): confirm the exact Bluetooth receiver and verify it using a BlueZ adapter or an active ESPHome Bluetooth proxy. |
 | Vida Mais | Choose the [Vida Mais app](beds/ativita.md#vida-mais) and Bluetooth address. The bed reports the available controls. |
 | Vitapur RisePro | [Choose the motor layout you picked in the app](beds/jiecang.md#vitapur-risepro), then whether the bed has massage and a light. |
 | VivaSleep | Choose VivaSleep and enter the exact original Bluetooth name. It selects all motor and optional controls. Each receiver keeps its own name when combined. See [VivaSleep setup](beds/motomotion.md#vivasleep). |
-| ZLEEP AI | Home Assistant reads the [model](beds/zleep.md#choosing-a-profile) from the Bluetooth advertisement. Choose it by its name in the app if it does not. |
+| ZLEEP AI, SLEEPONE AI, SE SLEEP | Home Assistant reads the [model](beds/zleep.md#choosing-a-profile) from the Bluetooth advertisement. Choose it by its name in the app if it does not. |
 | ZXA | Choose the [layout and side](beds/cnzxa.md#choosing-a-profile) shown in 众信安智能设备. |
 | アシステック / Yamada | See the [setup steps](beds/keeson.md#アシステック--yamada). |
 | 瑞梦思Sleep | [One mattress on its own, or the left or right one of two](beds/glamour.md#瑞梦思sleep). |
@@ -1071,7 +1088,7 @@ Increase **Movement per tap**. Start with +10 and test.
 ## Single-Address Left / Right Controls
 
 Some split beds reach both sides through one Bluetooth address, for example
-Auping, Q-Plus, Rondure, SmartBed CB24AB receivers, Sleep Number Fuzion and some Keeson,
+Auping, Leisi, Q-Plus, Rondure, SmartBed CB24AB receivers, Sleep Number Fuzion and some Keeson,
 Ergomotion 4.0, Kaidi, CheersSleep, Symphony and Ultramatic beds. If the bed's
 **Configure** menu offers **Add Left, Right and Both controls**, choose it to
 get the same Left, Right and Both controls as two combined beds.

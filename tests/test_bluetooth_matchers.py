@@ -64,6 +64,12 @@ def _gate() -> IntegrationMatcher:
     return gate
 
 
+def _accepted(hint: NameHint, name: str) -> str:
+    """The name padded to a length the hint accepts, for apps that require a fixed length."""
+    padded = (name + "x" * count for count in range(20))
+    return next((candidate for candidate in padded if hint.matches_name(candidate)), name)
+
+
 def _advertisements(hint: Hint) -> list[MagicMock]:
     """Advertisements that each carry exactly one of the hint's signals."""
     match hint:
@@ -80,7 +86,7 @@ def _advertisements(hint: Hint) -> list[MagicMock]:
         case NameHint():
             # TOO_BROAD patterns are first-pass only and have no matcher.
             infos = [
-                _info(name=re.sub(r"\[([a-z])[A-Z]\]", r"\1", str(m["local_name"])).replace("*", "x"))
+                _info(name=_accepted(hint, re.sub(r"\[([a-z])[A-Z]\]", r"\1", str(m["local_name"])).replace("*", "x")))
                 for m in hint.matchers()
             ]
             if hint.packet_name_only:

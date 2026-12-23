@@ -1,0 +1,40 @@
+{
+  "layouts": {
+    "leisi": {
+      "services": {
+        "0000fff0-0000-1000-8000-00805f9b34fb": [
+          "0000fff1-0000-1000-8000-00805f9b34fb",
+          "0000fff2-0000-1000-8000-00805f9b34fb",
+          "0000fff3-0000-1000-8000-00805f9b34fb",
+          "0000fff4-0000-1000-8000-00805f9b34fb"
+        ]
+      },
+      "properties": {
+        "0000fff1-0000-1000-8000-00805f9b34fb": ["notify"],
+        "0000fff2-0000-1000-8000-00805f9b34fb": ["write-without-response"],
+        "0000fff3-0000-1000-8000-00805f9b34fb": ["read", "write"],
+        "0000fff4-0000-1000-8000-00805f9b34fb": ["write"]
+      }
+    }
+  },
+  "scenarios": {
+    "leisi": {
+      "bed_type": "leisi",
+      "entry_data": {"product_type": "standard", "motor_count": 2, "disable_angle_sensing": true, "has_massage": true},
+      "layout_id": "leisi",
+      "startup": ["async_on_connect"]
+    },
+    "leisi:lumbar": {
+      "bed_type": "leisi",
+      "entry_data": {"product_type": "lumbar", "motor_count": 3, "disable_angle_sensing": true, "has_massage": true},
+      "layout_id": "leisi",
+      "startup": ["async_on_connect"]
+    },
+    "leisi:sides": {
+      "bed_type": "leisi",
+      "entry_data": {"product_type": "sides", "motor_count": 2, "disable_angle_sensing": true, "has_massage": true},
+      "layout_id": "leisi",
+      "startup": ["async_on_connect"]
+    }
+  }
+}

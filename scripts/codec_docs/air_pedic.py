@@ -1,9 +1,13 @@
 """Air-Pedic route, transport and command tables."""
 
+from types import ModuleType
+
 from custom_components.adjustable_bed.codec import air_pedic as air
+from custom_components.adjustable_bed.codec import comfort_air
 from custom_components.adjustable_bed.profiles.air_pedic import (
     BASES,
     OCTETS,
+    PILLOW,
     PROFILES,
     ROUTES,
     XOR,
@@ -50,22 +54,28 @@ def transports() -> str:
     )
 
 
-def commands() -> str:
+def _anm_rows(codec: ModuleType) -> list[tuple[str, ...]]:
     rows = []
     for ports in (2, 4):
-        rows.append((str(ports), "Both", "Ports", _hex(air.anm(ports, air.PORTS))))
+        if codec is air:
+            rows.append((str(ports), "Both", "Ports", _hex(codec.anm(ports, air.PORTS))))
         for side in air.SIDES:
             for name, op in (
+                *((("Ports", air.PORTS),) if codec is comfort_air else ()),
                 ("Pressure", air.PRESSURE),
                 ("Reserve", air.RESERVE),
                 ("Stop", air.STOP),
             ):
-                rows.append((str(ports), side, name, _hex(air.anm(ports, op, side))))
+                rows.append((str(ports), side, name, _hex(codec.anm(ports, op, side))))
             for current in (15, 25) if ports == 2 else (15,):
-                packet = air.anm_target(
+                packet = codec.anm_target(
                     ports, side, air.Pressure(20, 10), air.Pressure(current, 10)
                 )
                 rows.append((str(ports), side, f"Middle {current} to 20", _hex(packet)))
+    return rows
+
+
+def commands() -> str:
     ras = [
         ("Status", air.ras_read(None), "Read"),
         ("Stop", air.ras_stop()[0], _hex(air.ras_stop()[1])),
@@ -78,7 +88,10 @@ def commands() -> str:
     return _block(
         "#### ANM mattress",
         "Sides below are receiver sides. The four-port example sets head and foot to 10.",
-        _table(("Ports", "Side", "Action", "Frame"), rows),
+        _table(("Ports", "Side", "Action", "Frame"), _anm_rows(air)),
+        "#### ANM air unit with the 1.6 apps",
+        "A two-port target fills both value bytes and the port request names a side.",
+        _table(("Ports", "Side", "Action", "Frame"), _anm_rows(comfort_air)),
         "#### RAS mattress",
         "This example sets the middle to 33 and both ends to 44.",
         _table(
@@ -86,14 +99,26 @@ def commands() -> str:
             ((name, f"`{uuid}`", data) for name, uuid, data in ras),
         ),
         "#### Base commands",
-        "Zone massage examples use level 5. Lumbar rows require the lumbar layout.",
+        "Zone massage examples use level 5. Lumbar rows require the lumbar layout. "
+        "The Instant Comfort 1.6 bases send the REV rows plus their own.",
         _table(
             ("Route", "Control", "Characteristic", "Frame"),
             (
-                (key, name, f"`{uuid}`", _hex(packet))
-                for key, commands in (("reverie", XOR), ("rev_lumbar", OCTETS))
-                for name in commands
-                for uuid, packet in (base_frame(PROFILES[key], name, 5),)
+                *(
+                    (key, name, f"`{uuid}`", _hex(packet))
+                    for key, commands in (
+                        ("reverie", XOR),
+                        ("rev_lumbar", OCTETS),
+                        ("instant_base_pillow", PILLOW),
+                    )
+                    for name in commands
+                    for uuid, packet in (base_frame(PROFILES[key], name, 5),)
+                ),
+                *(
+                    (key, "pillow_setup", f"`{uuid}`", _hex(packet))
+                    for key in ("instant_base", "instant_base_pillow")
+                    for uuid, packet in (comfort_air.pillow_setup("pillow" in PROFILES[key].axes),)
+                ),
             ),
         ),
     )

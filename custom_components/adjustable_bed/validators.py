@@ -112,7 +112,6 @@ from .const import (
     BED_TYPE_XPBASE,
     BED_TYPE_YAMADA,
     BED_TYPE_ZINUS,
-    BED_TYPE_ZLEEP,
     BED_TYPE_ZSERIES,
     BEDSENSE_VARIANTS,
     COMFORT_ENHANCEMENTS_VARIANTS,
@@ -147,6 +146,7 @@ from .const import (
     SVANE_VARIANTS,
     VARIANT_AUTO,
     VARIANT_REQUIRED_BED_TYPES,
+    ZLEEP_BED_TYPES,
     ZSERIES_VARIANTS,
 )
 from .profiles import relax_remote
@@ -157,6 +157,7 @@ from .profiles.askona import MODEL_CHOICES as ASKONA_MODELS
 from .profiles.banville import CHOICES as BANVILLE_VARIANTS
 from .profiles.berun import PROFILES as BERUN_PROFILES
 from .profiles.bobpowerbase import PROFILE_CHOICES as BOB_PROFILES
+from .profiles.btvibro import APPS as BTVIBRO_APPS
 from .profiles.casper import CASPER_BASE_VARIANTS
 from .profiles.cheers_smart_bed import FIVE_STAR, FIVE_STAR_LABEL, STORAGE_101
 from .profiles.comfort_enhancement3 import CHOICES as APEX_CHOICES
@@ -233,7 +234,7 @@ from .profiles.silksnow import CHOICES as SILKSNOW_CHOICES
 from .profiles.sinca_comfort import PROTOCOL_LABELS as SINCA_RECEIVERS
 from .profiles.sleeptime import SELECTORS as SLEEPTIME_SELECTORS
 from .profiles.sleeptone import CHOICES as SLEEPTONE_CHOICES
-from .profiles.smartlife import MOBILE_APPS as SMARTLIFE_APPS
+from .profiles.smartlife import APPS as SMARTLIFE_APPS
 from .profiles.softide import MODELS as SOFTIDE_CHOICES
 from .profiles.softide_335 import CHOICES as SOFTIDE_335_CHOICES
 from .profiles.somos import CHOICES as SOMOS_CHOICES
@@ -345,8 +346,9 @@ VARIANTS_BY_BED_TYPE: dict[str, dict[str, str]] = {
     BED_TYPE_BANVILLE: BANVILLE_VARIANTS,
     BED_TYPE_HARLEQUIN: HARLEQUIN_VARIANTS,
     BED_TYPE_HEKA: HEKA_VARIANTS,
-    BED_TYPE_ZLEEP: ZLEEP_VARIANTS,
+    **dict.fromkeys(ZLEEP_BED_TYPES, ZLEEP_VARIANTS),
     BED_TYPE_FITBED: FITBED_TYPES,
+    "btvibro": {key: app.label for key, app in BTVIBRO_APPS.items()},
     BED_TYPE_ORTHOWELL_SMART: ORTHOWELL_DIALECTS,
     **{bed_type: glamour_choices(bed_type) for bed_type in GLAMOUR_BED_TYPES},
     BED_TYPE_STAREEP: STAREEP_VARIANTS,
