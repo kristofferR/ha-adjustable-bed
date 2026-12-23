@@ -24,6 +24,8 @@ Brands using Richmat actuators:
 - [Comfort Bed](#comfort-bed)
 - [Aminach Control SJRN](#aminach-control)
 - [Garvee CNRN](#garvee)
+- [DOCK 86](#richmat-420), on the Richmat app's profile
+- [SleepMor](#sleepmor) and [朗乐福 (Longlife)](#longlife) beds, recliners and chairs
 - [GM Bed Control](#gm-bed-control)
 - L&P Adjustable Base (Leggett & Platt), including MlRM bases and the legacy
   app's [122 remote layouts](#lp-legacy-app)
@@ -89,6 +91,7 @@ Bluetooth name does not tell which layout a bed has, so you pick it in setup (se
 | Partial | [My Side](https://play.google.com/store/apps/details?id=com.richmat.myside) 1.0.6 | `com.richmat.myside` | [My Side](#my-side) |
 | Partial | MLILY 1.0.3 (4) | `com.richmat.mily` | [MLILY 1.0.3](#mlily-103) |
 | Partial | MLILY 3.1.1 (31100) | `com.richmat.mlily0` | [MLILY 3.1.1](#mlily-311) |
+| ✅ | MLILY 3.3.5 (6) | `com.richmat.mlily` | [MLILY 3.3.5](#mlily-335) |
 | Partial | [Comfort Bed](https://play.google.com/store/apps/details?id=com.richmat.comfortbed) 1.0.2 (10200) | `com.richmat.comfortbed` | [Comfort Bed](#comfort-bed) |
 | ✅ | [Avocado](https://play.google.com/store/apps/details?id=com.richmat.avocado) 2.0.0 (20001) | `com.richmat.avocado` | [Eco V2, Eco Plus V2 and Plus](#avocado-20) |
 | Partial | [Avocado Adjustable Base](https://play.google.com/store/apps/details?id=com.richmat.avocadoadjustablebase) 1.0.2 (10200) | `com.richmat.avocadoadjustablebase` | [Plus](#avocado-adjustable-base) |
@@ -111,10 +114,21 @@ Bluetooth name does not tell which layout a bed has, so you pick it in setup (se
 | Partial | AxisDrive Bed Control 3.3.6 (8) | `com.hettich.hettich` | [AxisDrive Bed Control](#axisdrive-bed-control) |
 | ✅ | [BedSmart / X-Series](https://play.google.com/store/apps/details?id=com.richmat.bedsmart) 1.0.7 (8) | `com.richmat.bedsmart` | [BedSmart / X-Series](#bedsmart--x-series) |
 | ✅ | [Richmat](https://play.google.com/store/apps/details?id=com.richmat.richmat) 4.2.0 (42006) | `com.richmat.richmat` | [Richmat 4.2.0](#richmat-420) |
+| ✅ | DOCK 86 1.0.3 | `com.richmat.dock86` | [Richmat 4.2.0](#richmat-420) |
+| ✅ | SleepMor 1.0.3 (10300) | `com.richmat.SleepMor` | [SleepMor](#sleepmor) |
+| ✅ | 朗乐福智能床 2.0.5 (20500) | `com.richmat.longlife` | [Longlife](#longlife) |
 | Partial | [Germany Motions GM Bed Control](https://play.google.com/store/apps/details?id=com.desarketing.gmcontrol) 3.0.0 (3) | `com.desarketing.gmcontrol` | [GM Bed Control](#gm-bed-control) |
 | 🧪 | [Garvee](https://play.google.com/store/apps/details?id=com.richmat.garvee) 1.0.2 (10200) | `com.richmat.garvee` | [Garvee (CNRN)](#garvee) |
+| ✅ | AppRMControl 18.2.5 (67) | `com.richmat.AppRMControl` | [Early Richmat remote apps](#early-richmat-remote-apps) |
+| ✅ | Bailey's Bed Control 2.1.2 (5) | `com.richmat.baileys` | [Early Richmat remote apps](#early-richmat-remote-apps) |
+| ✅ | INNOVA 1.0.0 (1) | `com.richmat.appinnova` | [Early Richmat remote apps](#early-richmat-remote-apps) |
+| ✅ | LP Adjustable Base 2.0.0 (2) | `com.richmat.LP` | [Early Richmat remote apps](#early-richmat-remote-apps) |
+| ✅ | W.Silver Products 1.1.0 (20) | `com.richmat.w.silver` | [Early Richmat remote apps](#early-richmat-remote-apps) |
 | ✅ | [RMControl](https://play.google.com/store/apps/details?id=com.richmat.rmcontrol2) 21.3.7 | `com.richmat.rmcontrol2` | [RMControl](#rmcontrol); the [Richmat remotes](#richmat-remotes) cover the same beds |
+| ✅ | RMControl 5 (5) | `com.richmat.rmcontrol` | [RMControl 5](#rmcontrol-5) |
 | ✅ | [DoctorSleep](https://play.google.com/store/apps/details?id=com.richmat.doctor_sleep) 1.3.5 (9) | `com.richmat.doctor_sleep` | [DoctorSleep](#doctorsleep) |
+| ✅ | RMBed 1.1.5 (9) | `com.richmat.rmbed` | [RMBed and RMSmart Bed](#rmbed-and-rmsmart-bed) |
+| ✅ | RMSmart Bed 1.0.2 (3) | `com.richmat.smartbed` | [RMBed and RMSmart Bed](#rmbed-and-rmsmart-bed) |
 | ✅ | [BedTech](https://play.google.com/store/apps/details?id=com.bedtech) 7.1.3 (14) | `com.bedtech` | [BedTech](#bedtech) |
 | ✅ | Bedtech Bed Control 2.2.11 (24) | `com.richmat.bedtech3` | [Bedtech Bed Control](#bedtech-bed-control) |
 | ✅ | Easy Rest 1.1.1 (3) | `com.richmat.easyrest` | [Richmat Easy Rest](#richmat-easy-rest) |
@@ -193,6 +207,9 @@ own: choose the app's row in the bed-type list, then its product.
 
 Choose [Aeroflex](#aeroflex) for beds that use that app.
 
+Choose [SleepMor](#sleepmor) or [Longlife](#longlife) for a bed that uses one of
+those apps, and the [Richmat app](#richmat-420) for a bed that uses DOCK 86.
+
 ### Home Assistant setup
 
 The bed-type list has one **RMControl app and Richmat remotes · Richmat** row, and each other Richmat app has a row of its own,
@@ -211,7 +228,11 @@ Setup then asks which app you use; the bed's name and services never decide it.
    [Classic Richmat apps](#classic-richmat-apps)).
 4. **SleepFunction Bed Control:** choose the four-character layout under
    [SleepFunction Bed Control](#sleepfunction-bed-control).
-5. **No app: Richmat remote:** choose the remote
+5. **RMControl app (18.2.5)**, **Bailey's Bed Control app (older)**, **INNOVA app
+   (Richmat)**, **LP Adjustable Base app (2.0)** or **W.Silver Products app (1.1)**:
+   confirm the layout read from the Bluetooth name, or choose it (see
+   [Early Richmat remote apps](#early-richmat-remote-apps)).
+6. **No app: Richmat remote:** choose the remote
    code. A code the Bluetooth name carries is preselected (see
    [Richmat remotes](#richmat-remotes)).
 
@@ -265,6 +286,7 @@ sends STOP.
 | Lunio Smart+ | `luniosmart` | platform GATT order | fixed two-axis layout | 100 ms stream and explicit release |
 | SonicSleep | `sonicsleep` | platform GATT order | fixed IQRM product | renewable lease; no release packet |
 | MLILY 1.0.3 | `mlily_classic` | W1, W2, N1, W4 | explicit remote layout | renewable lease |
+| Early remote apps | `richmat_classic_apps` | third service, by position | per-layout keys | renewable lease |
 | HJBed | `hjbed` | W1, N1, W5, W4, W3, W2 | per-product catalog | renewable lease |
 | Richmat 4.2.0 | `richmat_app` | N1, W1, W2, W3, W4, W5 | per-model catalog | renewable lease |
 | Garvee (CNRN) | `richmat_app` | platform GATT order | CNRN catalog | renewable lease |
@@ -285,6 +307,8 @@ sends STOP.
 | Richmat MH MLILY Supreme | `richmat_mlily_supreme` | N1, W1, W2, W3, W4 | per-model catalog | renewable lease |
 | Richmat MH Bed Tech | `bedtech_classic` | N1, W1, W2, W3, W4 | per-model catalog | renewable lease |
 | Richmat MH DoctorSleep | `doctor_sleep` | N1, W1, W2, W3, W4 | per-model catalog | renewable lease |
+| Richmat MH RMBed | `rmbed` | N1, W1, W2, W3, W4 | per-model catalog | renewable lease |
+| Richmat MH RMSmart Bed | `rm_smart_bed` | N1, W1, W2, W3, W4 | per-model catalog | renewable lease |
 | Classic Avocado Eco Base | `richmat_classic_apps` | W1, W2, N1, W4 | per-layout catalog | renewable lease on keep buttons |
 | Classic CoasterSleep | `richmat_classic_apps` | W1, W2, N1, W4 | per-layout catalog | renewable lease on keep buttons |
 | Classic Forty Winks | `richmat_classic_apps` | W1, W2, N1, W4 | per-layout catalog | renewable lease on keep buttons |
@@ -392,12 +416,12 @@ and timing.
 
 | Key | Service | Write | Notify | Commands | Profiles |
 |---|---|---|---|---|---|
-| N1 | `6e400001-b5a3-f393-e0a9-e50e24dcca9e` | `6e400002-b5a3-f393-e0a9-e50e24dcca9e` | `6e400003-b5a3-f393-e0a9-e50e24dcca9e` | bare code | Richmat WiLinke, Richmat Nordic, Richmat Prefix55, Richmat PrefixAA, HJBed, Richmat 4.2.0, Garvee (CNRN), Eshine, Richmat MH Revive Control, Richmat MH Best Mattress, Richmat MH Blvd Home, Richmat MH HARMONY, Richmat MH Posh+ Lavish, Richmat MH Idealbed, Richmat MH Thomas Cole Sleep, Richmat MH RUF Betten, Richmat MH W.Silver, Richmat MH AMERICANSTAR, Richmat MH Bailey, Richmat MH TX, Richmat MH Nisco, Richmat MH MLILY Supreme, Richmat MH Bed Tech, Richmat MH DoctorSleep, Classic Avocado Eco Base, Classic CoasterSleep, Classic Forty Winks, Classic Milemont, Classic Superior, Classic Dynasty DM9000, Classic Luuna Rise, Classic Power Cool Sleep System, Classic SleepFunction Bed Control, Classic L&P Adjustable Base, Classic BedSmart / X-Series, Classic Jerome's power base, Classic Base Remote, Classic Maxprime, Classic Home Zone Adjustable, Classic Innova Control, Classic AxisDrive Bed Control, Classic Dreamlab Control, Classic TSS Remote, Classic Lady Americana, Classic ACAA, Classic STA Homecare, Classic Zero Gravity, Galaxy Bed Control, Good Vibe Sleep, MLILY Control, Majestic Home, Okimiki, Power Bob Base, Casper Base, Hush Base, Luuna +, MLILY Remote, MLILY 3.1.1, MLILY 1.0.3, SonicSleep, Lunio Smart+ (framed controls on every route) |
+| N1 | `6e400001-b5a3-f393-e0a9-e50e24dcca9e` | `6e400002-b5a3-f393-e0a9-e50e24dcca9e` | `6e400003-b5a3-f393-e0a9-e50e24dcca9e` | bare code | Richmat WiLinke, Richmat Nordic, Richmat Prefix55, Richmat PrefixAA, HJBed, Richmat 4.2.0, Garvee (CNRN), Eshine, Richmat MH Revive Control, Richmat MH Best Mattress, Richmat MH Blvd Home, Richmat MH HARMONY, Richmat MH Posh+ Lavish, Richmat MH Idealbed, Richmat MH Thomas Cole Sleep, Richmat MH RUF Betten, Richmat MH W.Silver, Richmat MH AMERICANSTAR, Richmat MH Bailey, Richmat MH TX, Richmat MH Nisco, Richmat MH MLILY Supreme, Richmat MH Bed Tech, Richmat MH DoctorSleep, Richmat MH RMBed, Richmat MH RMSmart Bed, Classic Avocado Eco Base, Classic CoasterSleep, Classic Forty Winks, Classic Milemont, Classic Superior, Classic Dynasty DM9000, Classic Luuna Rise, Classic Power Cool Sleep System, Classic SleepFunction Bed Control, Classic L&P Adjustable Base, Classic BedSmart / X-Series, Classic Jerome's power base, Classic Base Remote, Classic Maxprime, Classic Home Zone Adjustable, Classic Innova Control, Classic AxisDrive Bed Control, Classic Dreamlab Control, Classic TSS Remote, Classic Lady Americana, Classic ACAA, Classic STA Homecare, Classic Zero Gravity, Galaxy Bed Control, Good Vibe Sleep, MLILY Control, Majestic Home, Okimiki, Power Bob Base, Casper Base, Hush Base, Luuna +, MLILY Remote, MLILY 3.1.1, MLILY 1.0.3, SonicSleep, Lunio Smart+ (framed controls on every route) |
 | W0 | `8ebd4f76-da9d-4b5a-a96e-8ebfbeb622e7` | `d44bc439-abfd-45a2-b575-925416129600` | `d44bc439-abfd-45a2-b575-925416129601` | framed | Richmat WiLinke, Richmat Nordic, Richmat Prefix55, Richmat PrefixAA, Classic L&P Adjustable Base |
-| W1 | `0000fee9-0000-1000-8000-00805f9b34fb` | `d44bc439-abfd-45a2-b575-925416129600` | `d44bc439-abfd-45a2-b575-925416129601` | framed | Richmat WiLinke, Richmat Nordic, Richmat Prefix55, Richmat PrefixAA, BedTech legacy, Saatva Adjustable Base: standard, Saatva Adjustable Base: split (two receivers), Saatva Adjustable Base Plus: standard, Saatva Adjustable Base Plus: split (two receivers), Saatva Adjustable Base Plus: split top (one receiver), BedTech app BT2000, BedTech app BT2500, BedTech app BT3000, BedTech app BT3000FH, BedTech app BT6500, BedTech app BTX4, BedTech app BTX4FH, BedTech app BTX5, BedTech app BTX5FH, L&P MlRM, LP Control (every motor, massage and light), HJBed, Richmat 4.2.0, Garvee (CNRN), Eshine, Richmat MH Revive Control, Richmat MH Best Mattress, Richmat MH Blvd Home, Richmat MH HARMONY, Richmat MH Posh+ Lavish, Richmat MH Idealbed, Richmat MH Thomas Cole Sleep, Richmat MH RUF Betten, Richmat MH W.Silver, Richmat MH AMERICANSTAR, Richmat MH Bailey, Richmat MH TX, Richmat MH Nisco, Richmat MH MLILY Supreme, Richmat MH Bed Tech, Richmat MH DoctorSleep, Classic Avocado Eco Base, Classic CoasterSleep, Classic Forty Winks, Classic Milemont, Classic Superior, Classic Dynasty DM9000, Classic Luuna Rise, Classic Power Cool Sleep System, Classic SleepFunction Bed Control, Classic L&P Adjustable Base, Classic BedSmart / X-Series, Classic Jerome's power base, Classic Base Remote, Classic Maxprime, Classic Home Zone Adjustable, Classic Innova Control, Classic AxisDrive Bed Control, Classic Dreamlab Control, Classic TSS Remote, Classic Lady Americana, Classic ACAA, Classic STA Homecare, Classic Zero Gravity, Galaxy Bed Control, Good Vibe Sleep, MLILY Control, Majestic Home, Okimiki, Power Bob Base, Casper Base, Hush Base, Luuna +, MLILY Remote, MLILY 3.1.1, MLILY 1.0.3, SonicSleep, Lunio Smart+ (framed controls on every route) |
-| W2 | `0000fee9-0000-1000-8000-00805f9b34bb` | `d44bc439-abfd-45a2-b575-925416129622` | `d44bc439-abfd-45a2-b575-925416129611` | framed | Richmat WiLinke, Richmat Nordic, Richmat Prefix55, Richmat PrefixAA, HJBed, Richmat 4.2.0, Garvee (CNRN), Eshine, Richmat MH Revive Control, Richmat MH Best Mattress, Richmat MH Blvd Home, Richmat MH HARMONY, Richmat MH Posh+ Lavish, Richmat MH Idealbed, Richmat MH Thomas Cole Sleep, Richmat MH RUF Betten, Richmat MH W.Silver, Richmat MH AMERICANSTAR, Richmat MH Bailey, Richmat MH TX, Richmat MH Nisco, Richmat MH MLILY Supreme, Richmat MH Bed Tech, Richmat MH DoctorSleep, Classic Avocado Eco Base, Classic CoasterSleep, Classic Forty Winks, Classic Milemont, Classic Superior, Classic Dynasty DM9000, Classic Luuna Rise, Classic Power Cool Sleep System, Classic SleepFunction Bed Control, Classic L&P Adjustable Base, Classic BedSmart / X-Series, Classic Jerome's power base, Classic Base Remote, Classic Maxprime, Classic Home Zone Adjustable, Classic Innova Control, Classic AxisDrive Bed Control, Classic Dreamlab Control, Classic TSS Remote, Classic Lady Americana, Classic ACAA, Classic STA Homecare, Classic Zero Gravity, Galaxy Bed Control, Good Vibe Sleep, MLILY Control, Majestic Home, Okimiki, Power Bob Base, Casper Base, Hush Base, Luuna +, MLILY Remote, MLILY 3.1.1, MLILY 1.0.3, SonicSleep, Lunio Smart+ (framed controls on every route) |
-| W3 | `0000ffe0-0000-1000-8000-00805f9b34fb` | `0000ffe2-0000-1000-8000-00805f9b34fb` | `0000ffe1-0000-1000-8000-00805f9b34fb` | framed | Richmat WiLinke, Richmat Nordic, Richmat Prefix55, Richmat PrefixAA, HJBed, Richmat 4.2.0, Garvee (CNRN), Eshine, Richmat MH Revive Control, Richmat MH Best Mattress, Richmat MH Blvd Home, Richmat MH HARMONY, Richmat MH Posh+ Lavish, Richmat MH Idealbed, Richmat MH Thomas Cole Sleep, Richmat MH RUF Betten, Richmat MH W.Silver, Richmat MH AMERICANSTAR, Richmat MH Bailey, Richmat MH TX, Richmat MH Nisco, Richmat MH MLILY Supreme, Richmat MH Bed Tech, Richmat MH DoctorSleep, Galaxy Bed Control, Good Vibe Sleep, MLILY Control, Majestic Home, Okimiki, Power Bob Base, Casper Base, Hush Base, Luuna +, MLILY Remote, MLILY 3.1.1, SonicSleep, Lunio Smart+ (framed controls on every route) |
-| W4 | `0000fff0-0000-1000-8000-00805f9b34fb` | `0000fff2-0000-1000-8000-00805f9b34fb` | `0000fff1-0000-1000-8000-00805f9b34fb` | framed | Richmat WiLinke, Richmat Nordic, Richmat Prefix55, Richmat PrefixAA, HJBed, Richmat 4.2.0, Garvee (CNRN), Eshine, Richmat MH Revive Control, Richmat MH Best Mattress, Richmat MH Blvd Home, Richmat MH HARMONY, Richmat MH Posh+ Lavish, Richmat MH Idealbed, Richmat MH Thomas Cole Sleep, Richmat MH RUF Betten, Richmat MH W.Silver, Richmat MH AMERICANSTAR, Richmat MH Bailey, Richmat MH TX, Richmat MH Nisco, Richmat MH MLILY Supreme, Richmat MH Bed Tech, Richmat MH DoctorSleep, Classic Avocado Eco Base, Classic CoasterSleep, Classic Forty Winks, Classic Milemont, Classic Superior, Classic Dynasty DM9000, Classic Luuna Rise, Classic Power Cool Sleep System, Classic SleepFunction Bed Control, Classic L&P Adjustable Base, Classic BedSmart / X-Series, Classic Jerome's power base, Classic Base Remote, Classic Maxprime, Classic Home Zone Adjustable, Classic Innova Control, Classic AxisDrive Bed Control, Classic Dreamlab Control, Classic TSS Remote, Classic Lady Americana, Classic ACAA, Classic STA Homecare, Classic Zero Gravity, Galaxy Bed Control, Good Vibe Sleep, MLILY Control, Majestic Home, Okimiki, Power Bob Base, Casper Base, Hush Base, Luuna +, MLILY Remote, MLILY 3.1.1, MLILY 1.0.3, SonicSleep, Lunio Smart+ (framed controls on every route) |
+| W1 | `0000fee9-0000-1000-8000-00805f9b34fb` | `d44bc439-abfd-45a2-b575-925416129600` | `d44bc439-abfd-45a2-b575-925416129601` | framed | Richmat WiLinke, Richmat Nordic, Richmat Prefix55, Richmat PrefixAA, BedTech legacy, Saatva Adjustable Base: standard, Saatva Adjustable Base: split (two receivers), Saatva Adjustable Base Plus: standard, Saatva Adjustable Base Plus: split (two receivers), Saatva Adjustable Base Plus: split top (one receiver), BedTech app BT2000, BedTech app BT2500, BedTech app BT3000, BedTech app BT3000FH, BedTech app BT6500, BedTech app BTX4, BedTech app BTX4FH, BedTech app BTX5, BedTech app BTX5FH, L&P MlRM, LP Control (every motor, massage and light), HJBed, Richmat 4.2.0, Garvee (CNRN), Eshine, Richmat MH Revive Control, Richmat MH Best Mattress, Richmat MH Blvd Home, Richmat MH HARMONY, Richmat MH Posh+ Lavish, Richmat MH Idealbed, Richmat MH Thomas Cole Sleep, Richmat MH RUF Betten, Richmat MH W.Silver, Richmat MH AMERICANSTAR, Richmat MH Bailey, Richmat MH TX, Richmat MH Nisco, Richmat MH MLILY Supreme, Richmat MH Bed Tech, Richmat MH DoctorSleep, Richmat MH RMBed, Richmat MH RMSmart Bed, Classic Avocado Eco Base, Classic CoasterSleep, Classic Forty Winks, Classic Milemont, Classic Superior, Classic Dynasty DM9000, Classic Luuna Rise, Classic Power Cool Sleep System, Classic SleepFunction Bed Control, Classic L&P Adjustable Base, Classic BedSmart / X-Series, Classic Jerome's power base, Classic Base Remote, Classic Maxprime, Classic Home Zone Adjustable, Classic Innova Control, Classic AxisDrive Bed Control, Classic Dreamlab Control, Classic TSS Remote, Classic Lady Americana, Classic ACAA, Classic STA Homecare, Classic Zero Gravity, Galaxy Bed Control, Good Vibe Sleep, MLILY Control, Majestic Home, Okimiki, Power Bob Base, Casper Base, Hush Base, Luuna +, MLILY Remote, MLILY 3.1.1, MLILY 1.0.3, SonicSleep, Lunio Smart+ (framed controls on every route) |
+| W2 | `0000fee9-0000-1000-8000-00805f9b34bb` | `d44bc439-abfd-45a2-b575-925416129622` | `d44bc439-abfd-45a2-b575-925416129611` | framed | Richmat WiLinke, Richmat Nordic, Richmat Prefix55, Richmat PrefixAA, HJBed, Richmat 4.2.0, Garvee (CNRN), Eshine, Richmat MH Revive Control, Richmat MH Best Mattress, Richmat MH Blvd Home, Richmat MH HARMONY, Richmat MH Posh+ Lavish, Richmat MH Idealbed, Richmat MH Thomas Cole Sleep, Richmat MH RUF Betten, Richmat MH W.Silver, Richmat MH AMERICANSTAR, Richmat MH Bailey, Richmat MH TX, Richmat MH Nisco, Richmat MH MLILY Supreme, Richmat MH Bed Tech, Richmat MH DoctorSleep, Richmat MH RMBed, Richmat MH RMSmart Bed, Classic Avocado Eco Base, Classic CoasterSleep, Classic Forty Winks, Classic Milemont, Classic Superior, Classic Dynasty DM9000, Classic Luuna Rise, Classic Power Cool Sleep System, Classic SleepFunction Bed Control, Classic L&P Adjustable Base, Classic BedSmart / X-Series, Classic Jerome's power base, Classic Base Remote, Classic Maxprime, Classic Home Zone Adjustable, Classic Innova Control, Classic AxisDrive Bed Control, Classic Dreamlab Control, Classic TSS Remote, Classic Lady Americana, Classic ACAA, Classic STA Homecare, Classic Zero Gravity, Galaxy Bed Control, Good Vibe Sleep, MLILY Control, Majestic Home, Okimiki, Power Bob Base, Casper Base, Hush Base, Luuna +, MLILY Remote, MLILY 3.1.1, MLILY 1.0.3, SonicSleep, Lunio Smart+ (framed controls on every route) |
+| W3 | `0000ffe0-0000-1000-8000-00805f9b34fb` | `0000ffe2-0000-1000-8000-00805f9b34fb` | `0000ffe1-0000-1000-8000-00805f9b34fb` | framed | Richmat WiLinke, Richmat Nordic, Richmat Prefix55, Richmat PrefixAA, HJBed, Richmat 4.2.0, Garvee (CNRN), Eshine, Richmat MH Revive Control, Richmat MH Best Mattress, Richmat MH Blvd Home, Richmat MH HARMONY, Richmat MH Posh+ Lavish, Richmat MH Idealbed, Richmat MH Thomas Cole Sleep, Richmat MH RUF Betten, Richmat MH W.Silver, Richmat MH AMERICANSTAR, Richmat MH Bailey, Richmat MH TX, Richmat MH Nisco, Richmat MH MLILY Supreme, Richmat MH Bed Tech, Richmat MH DoctorSleep, Richmat MH RMBed, Richmat MH RMSmart Bed, Galaxy Bed Control, Good Vibe Sleep, MLILY Control, Majestic Home, Okimiki, Power Bob Base, Casper Base, Hush Base, Luuna +, MLILY Remote, MLILY 3.1.1, SonicSleep, Lunio Smart+ (framed controls on every route) |
+| W4 | `0000fff0-0000-1000-8000-00805f9b34fb` | `0000fff2-0000-1000-8000-00805f9b34fb` | `0000fff1-0000-1000-8000-00805f9b34fb` | framed | Richmat WiLinke, Richmat Nordic, Richmat Prefix55, Richmat PrefixAA, HJBed, Richmat 4.2.0, Garvee (CNRN), Eshine, Richmat MH Revive Control, Richmat MH Best Mattress, Richmat MH Blvd Home, Richmat MH HARMONY, Richmat MH Posh+ Lavish, Richmat MH Idealbed, Richmat MH Thomas Cole Sleep, Richmat MH RUF Betten, Richmat MH W.Silver, Richmat MH AMERICANSTAR, Richmat MH Bailey, Richmat MH TX, Richmat MH Nisco, Richmat MH MLILY Supreme, Richmat MH Bed Tech, Richmat MH DoctorSleep, Richmat MH RMBed, Richmat MH RMSmart Bed, Classic Avocado Eco Base, Classic CoasterSleep, Classic Forty Winks, Classic Milemont, Classic Superior, Classic Dynasty DM9000, Classic Luuna Rise, Classic Power Cool Sleep System, Classic SleepFunction Bed Control, Classic L&P Adjustable Base, Classic BedSmart / X-Series, Classic Jerome's power base, Classic Base Remote, Classic Maxprime, Classic Home Zone Adjustable, Classic Innova Control, Classic AxisDrive Bed Control, Classic Dreamlab Control, Classic TSS Remote, Classic Lady Americana, Classic ACAA, Classic STA Homecare, Classic Zero Gravity, Galaxy Bed Control, Good Vibe Sleep, MLILY Control, Majestic Home, Okimiki, Power Bob Base, Casper Base, Hush Base, Luuna +, MLILY Remote, MLILY 3.1.1, MLILY 1.0.3, SonicSleep, Lunio Smart+ (framed controls on every route) |
 | W5 | `0000e0ff-3c17-d293-8e48-14fe2e4da212` | `00000002-3c17-d293-8e48-14fe2e4da212` | `00000003-3c17-d293-8e48-14fe2e4da212` | framed | Richmat WiLinke, Richmat Nordic, Richmat Prefix55, Richmat PrefixAA, HJBed, Richmat 4.2.0, Garvee (CNRN), Eshine, Galaxy Bed Control, Good Vibe Sleep, MLILY Control, Majestic Home, Okimiki, Power Bob Base, Casper Base, Hush Base, Luuna +, MLILY Remote, MLILY 3.1.1, SonicSleep, Lunio Smart+ (framed controls on every route) |
 
 W0 is the legacy custom service, W4 and W5 are name-guarded (see the Richmat
@@ -2409,6 +2433,790 @@ against RMControl 21.3.7 and hardware unverified. The service list is not a
 promise that every product supports those features; a rejected operation must not
 be worked around by choosing an unrelated product.
 
+### Richmat remote apps family
+
+SleepMor and Longlife (朗乐福智能床) are Richmat's own remote app under two brands.
+They share one table of products, and each profile below names what differs.
+
+**Status:** Not yet tested
+
+#### Setup
+
+1. In the bed-type list, choose **SleepMor app · Richmat** or **朗乐福智能床
+   (Longlife) app · Richmat**: the app your phone uses.
+2. Choose the product. The app reads it from the first four characters of the
+   Bluetooth name, so setup fills it in when the name says it. Some names only
+   open a choice, and then you make the same choice here:
+   - **MHRN** asks for the base and whether it has massage. H158B with massage is
+     `HQRN`, without is `HNRN`. H109 with massage is `MJRN`, without is `M7RN`.
+   - **V9RM** and **RNRN** ask for the base: choose the standard base or the
+     split head base.
+   - Names starting with **ZRS0** to **ZRS6**, **MZRN** and **NTRN** show pictures
+     of remotes. The product list names the picture list each code belongs to.
+   - A name starting with **BED-** or **QRRM** says nothing about the product. Use
+     the four-character code on the label of the control box or the remote.
+3. **UARM and MLRM only:** pair the remote, the control box and the C8 Bluetooth
+   module once before you add the bed. Without it the app may not control the bed
+   properly:
+   1. Hold **Head Down** and **Foot Up** on the remote.
+   2. Press the **Pair** button on the control box.
+   3. Press the button on the C8 module.
+
+   No Bluetooth command does this step, so Home Assistant cannot do it for you.
+   Setup shows the same steps when you choose one of these products.
+
+Detection: none of these apps is chosen automatically. A bed whose name one of
+them recognizes offers the app as a choice, and a bed you already set up keeps its
+app. Chairs, recliners and the basketball stand on the same modules get their own
+device type.
+
+The app connects without a PIN or bonding. It takes the first of its six
+services the bed has (Nordic and the five framed ones), subscribes when there is a
+notify characteristic, and also works without one.
+
+#### Controls
+
+Each product gets exactly the buttons its page draws.
+
+- A motor is named after its picture, because one key moves another part on
+  another product. A motor with one direction is a button instead of a cover.
+- **Hold** buttons repeat while pressed. A preset the app repeats (such as Flat on
+  `HQRN`) runs for one second per press; use the
+  [`hold_control`](../SERVICES.md#hold_control) action for longer.
+- A save button overwrites a stored position and asks first. So do factory reset,
+  child lock and the control box lock.
+- Speaker, fan, heat and similar extras start disabled.
+- **Bed side** appears on products with a side choice. The bed remembers nothing:
+  Home Assistant sends the chosen side with every button. Nordic keys carry no side,
+  so the choice is missing there.
+- The light page appears after the bed reports light support. What it offers
+  depends on the product.
+- Zero gravity on `A6RM` and `ACRN` and the light button on `MMRM` are missing when
+  the bed uses the Nordic service: the app sends a motor's key for them there, which
+  would move the bed.
+
+<!-- generated:richmat-remote-apps-capabilities -->
+<!-- Generated by scripts/generate_codec_docs.py from the codec and profile data. Edit those, not this block. -->
+
+| What | Products |
+|---|---|
+| Offered by Longlife | 865 |
+| Offered by SleepMor | 848 |
+| Longlife only | `PSRN`, `TDRN`, `TWRN`, `TXRN`, `U2RN`, `U3RN`, `U6RN`, `UCRN`, `UDRN`, `UNRN`, `URRN`, `USRN`, `UTRN`, `UXRN`, `VARN`, `W3RN`, `W8RN` |
+| Alarms in Longlife, none in SleepMor | `CORN`, `CPRN` |
+| Left and right | `ACRN`, `D8RN`, `DHRM`, `DIRM`, `DQRM`, `DWRM`, `ECRM`, `EPRM`, `EURN`, `F5RM`, `FNRM`, `G4RM`, `GHRM`, `GSRM`, `HKRM`, `J7RM`, `JMRM`, `JPRN`, `JQRM`, `KARM`, `KBRN`, `KURM`, `L9RN`, `LERN`, `LKRN`, `N7RN`, `P9RN`, `PARN`, `RNRN/split`, `UNRN`, `V9RM/split` |
+| Left, right and both | `BTRM`, `BURM`, `BVRM`, `BWRM`, `DRRM`, `EKRM`, `GORM`, `L5RM` |
+| Up to seven weekly alarms | `CORN`, `CPRN`, `FNRN`, `FTRN`, `G2RN`, `HNRN`, `HQRN`, `HSRN`, `HURN`, `KBRN`, `KCRN`, `KGRN`, `KPRN`, `KQRN`, `KRRN`, `KSRN`, `KWRN`, `L9RN`, `LARN`, `LBRN`, `LCRN`, `LDRN`, `LERN`, `LKRN`, `LLRN`, `M7RN`, `MDRN`, `MJRN`, `MVRN`, `MXRN`, `N4RN`, `N6RN`, `N7RN`, `P9RN`, `QHRN`, `QKRN`, `R7RN`, `RHRN`, `RLRN`, `RMRN`, `RSRN`, `RURN`, `RXRN`, `SMRN`, `SNRN`, `SSRN`, `SZRN`, `T2RN`, `TDRN`, `TJRN`, `TKRN`, `TLRN`, `TWRN`, `TXRN`, `U2RN`, `U3RN`, `U6RN`, `UNRN`, `UTRN`, `VARN`, `W3RN`, `W8RN` |
+| One countdown alarm | `A0RN`, `A4RN`, `A9RM`, `ABRM`, `ABRN`, `ACRM`, `ADRM`, `AERM`, `AFRM`, `AGRM`, `AHRM`, `AIRM`, `AJRM`, `AJRN`, `ALRM`, `AMRM`, `ANRM`, `AURM`, `AURN`, `AYRM`, `AYRN`, `B4RM`, `B5RM`, `B5RN`, `B9RM`, `BCRM`, `BDRM`, `BJRM`, `BRRM`, `BURM`, `BWRM`, `BWRN`, `BXRN`, `C0RM`, `C1RN`, `C9RN`, `CARN`, `CBRM`, `CBRN`, `CERM`, `CMRM`, `CVRN`, `CWRM`, `D3RM`, `D7RM`, `DARM`, `DBRM`, `DDRM`, `DFRM`, `DGRM`, `DPRM`, `DZRM`, `E5RM`, `EKRN`, `ERRM`, `ESRN`, `ETRM`, `EURN`, `EXRN`, `EYRN`, `F4RN`, `F8RM`, `FARM`, `FDRM`, `FERM`, `FFRM`, `FHRM`, `FNRM`, `FPRN`, `FSRM`, `FURM`, `FURN`, `FVRM`, `FXRM`, `FYRM`, `FZRM`, `G1RN`, `G2RM`, `G3RM`, `G5RN`, `G6RN`, `G7RN`, `G9RM`, `G9RN`, `GARN`, `GERN`, `GFRN`, `GHRM`, `GJRM`, `GLRN`, `GSRM`, `GTRM`, `H5RM`, `H8RM`, `HRRM`, `HTRM`, `HZRM`, `I1RM`, `IBRM`, `IQRM`, `JCRN`, `JDRN`, `JQRM`, `JRRM`, `JWRM`, `K6RM`, `KERM`, `KFRM`, `KKRM`, `KPRM`, `KQRM`, `KRRM`, `L3RM`, `LCRM`, `LFRM`, `LGRM`, `LJRM`, `LQRM`, `LRRM`, `LSRM`, `LVRM`, `LYRM`, `M4RN`, `M5RN`, `M6RN`, `M8RM`, `MBRN`, `O0RM`, `O7RM`, `O9RM`, `OARM`, `OTRM`, `OYRM`, `P1RM`, `P4RM`, `PLRN`, `PNRN`, `QARN`, `QGRN`, `RARN`, `RRRN`, `T5RM`, `T7RM`, `T9RM`, `TBRM`, `TERN`, `U6RM`, `UDRN`, `UFRM`, `URRM`, `URRN`, `USRN`, `V1RM`, `V4RM`, `VJRM`, `VORM`, `WJRM`, `WKRM`, `WLRM`, `WMRM`, `WNRM`, `WRRM`, `WURM`, `WWRM`, `WXRM`, `X1RM`, `X2RM`, `X7RM`, `XARM`, `XCRM`, `XERM`, `XFRM`, `XGRM`, `XHRM`, `XJRM`, `XKRM`, `XLRM`, `XPRM`, `XVRM`, `XYRM`, `XZRM`, `Y1RM`, `Y6RM`, `Y7RM`, `Y8RM`, `Y9RM`, `YERM`, `YGRM`, `YIRM`, `YMRM`, `YORM`, `YPRM`, `YQRM`, `YRRM`, `YSRM`, `YTRM`, `YURM`, `YVRM`, `YXRM`, `YYRM`, `Z2RM`, `Z4RM`, `Z5RM`, `Z6RM`, `Z8RM`, `Z9RM`, `ZARM`, `ZDRM`, `ZFRM`, `ZGRM`, `ZHRM`, `ZIRM`, `ZSRM`, `ZTRM`, `ZURM` |
+| Alarms without the bed's reply | `BCRM`, `O0RM`, `OTRM`, `P1RM`, `PNRN` |
+| Sleep sensor name query | `ETRN`, `G1RN`, `G2RN`, `HNRN`, `HQRN`, `HSRN`, `HURN`, `M7RN`, `MJRN` |
+| Light page: no light page | `FCRN`, `G6RN`, `G7RN`, `G9RN`, `GARN`, `GBRN`, `GCRN`, `GERN`, `GFRN`, `GNRN`, `GRRN`, `GXRN`, `GZRN`, `J2RN`, `L7RN`, `M9RN`, `TLRN`, `W3RN` |
+| Light page: on for up to 15 minutes or always, off; no color | `VARN` |
+| Light page: eight colors, on for 5, 10 or 15 minutes or always | `FNRN`, `LCRN`, `PARN`, `V9RM/split` |
+| Light page: eight colors, on for 30 minutes, 1, 4 or 8 hours or always | `RNRN`, `RNRN/split` |
+| Light page: any color, on for up to 15 minutes or always, off | all others |
+| Pairing step on the hardware first | `MLRM`, `UARM` |
+| Chair or recliner | `APRN`, `BBRM`, `GXRN`, `J2RN`, `LNRM`, `OVRM`, `R5RN`, `W8RM` |
+| Basketball stand | `BSRM`, `E2RM` |
+<!-- /generated -->
+
+<!-- generated:richmat-remote-apps-controls -->
+<!-- Generated by scripts/generate_codec_docs.py from the codec and profile data. Edit those, not this block. -->
+
+| Button | Gesture | Framed (left) | Nordic | Products |
+|---|---|---|---|---|
+| Airbag all on/off | tap | `6E 01 00 CB 3A` | `CB` | `MXRN` |
+| Airbag back on/off | tap | `6E 01 00 CC 3B` | `CC` | `MXRN` |
+| Airbag foot on/off | tap | `6E 01 00 CD 3C` | `CD` | `MXRN` |
+| Airbag lumbar on/off | tap | `6E 01 00 CE 3D` | `CE` | `MXRN` |
+| Airbag pillow on/off | tap | `6E 01 00 CF 3E` | `CF` | `MXRN` |
+| All motor down | held | `6E 01 00 57 C6` | `57` | `MDRN` |
+| All motor down | tap | `6E 01 00 57 C6` | `57` | `FTRN`, `N4RN` |
+| All motor up | held | `6E 01 00 56 C5` | `56` | `MDRN` |
+| All motor up | tap | `6E 01 00 56 C5` | `56` | `FTRN`, `N4RN` |
+| Anti-snore | sent once | `6E 01 00 30 9F` | `30` | `UZRM` |
+| Anti-snore | sent once | `6E 01 00 46 B5` | `46` | 493 products |
+| Anti-snore | tap | `6E 01 00 46 B5` | `46` | 7 products |
+| Anti-snore | tap | `6E 01 00 46 B5` | `46` | `PYRN` |
+| Anti-snore 2 | sent once | `6E 01 00 45 B4` | `45` | `CDRN` |
+| Aromatherapy | sent once | `6E 01 00 3B AA` | `3B` | `UYRM`, `VYRM` |
+| Back down | held | `6E 01 00 42 B1` | `42` | `I5RM` |
+| Back down | held | `6E 01 00 42 B1` | `45` | `BERM` |
+| Back up | held | `6E 01 00 41 B0` | `41` | `I5RM` |
+| Back up | held | `6E 01 00 44 B3` | `44` | `BERM` |
+| Backrest down | held | `6E 01 00 25 94` | `25` | `J2RN`, `R5RN` |
+| Backrest up | held | `6E 01 00 24 93` | `24` | `J2RN`, `R5RN` |
+| Bed height down | held | `6E 01 00 2A 99` | `2A` | `SKRN` |
+| Bed height down | held | `6E 01 00 40 AF` | `40` | 12 products |
+| Bed height down | held | `6E 01 00 42 B1` | `42` | `E7RM`, `UNRN` |
+| Bed height down | held | `6E 01 00 44 B3` | `44` | 29 products |
+| Bed height down | held | `6E 01 00 5C CB` | `5C` | `KBRN` |
+| Bed height down | held | `6E 01 00 74 E3` | `74` | `RURN` |
+| Bed height down | held | `6E 01 00 97 06` | `97` | `ZORM` |
+| Bed height up | held | `6E 01 00 29 98` | `29` | `SKRN` |
+| Bed height up | held | `6E 01 00 3F AE` | `3F` | 12 products |
+| Bed height up | held | `6E 01 00 41 B0` | `41` | `E7RM`, `UNRN` |
+| Bed height up | held | `6E 01 00 43 B2` | `43` | 29 products |
+| Bed height up | held | `6E 01 00 5B CA` | `5B` | `KBRN` |
+| Bed height up | held | `6E 01 00 73 E2` | `73` | `RURN` |
+| Bed height up | held | `6E 01 00 96 05` | `96` | `ZORM` |
+| Bed light | tap | `6E 01 00 3C AB` | `36` | `BERM`, `MMRM` |
+| Bed light | tap | `6E 01 00 3C AB` | `3C` | 515 products |
+| Bed light | tap | `6E 01 00 3C AB` | `43` | `ONRM`, `THRM` |
+| Bed light | tap | `6E 01 00 3C AB` | `46` | `A3RM`, `R2RM` |
+| Bed light off | tap | `6E 01 00 75 E4` | `75` | `HERM`, `P2RM`, `ZRA0` |
+| Bluetooth music on/off | tap | `6E 01 00 D8 47` | `D8` | 21 products |
+| Both backs down | held | `6E 01 00 5C CB` | `5C` | `TERN` |
+| Both backs up | held | `6E 01 00 5B CA` | `5B` | `TERN` |
+| Both heads down | held | `6E 01 00 5C CB` | `5C` | `JCRN`, `JDRN` |
+| Both heads up | held | `6E 01 00 5B CA` | `5B` | `JCRN`, `JDRN` |
+| Child lock | tap | `6E 01 00 62 D1` | `62` | `UZRM` |
+| Control box lock | sent once | `6E 01 00 84 F3` | `84` | 14 products |
+| Control box lock | tap | `6E 01 00 84 F3` | `84` | `DSRM` |
+| Cradle down | held | `6E 01 00 72 E1` | `72` | `J2RN` |
+| Cradle up | held | `6E 01 00 71 E0` | `71` | `J2RN` |
+| Cycle music track | tap | `6E 01 00 B8 27` | `B8` | `CWRM` |
+| Cycle music volume | tap | `6E 01 00 B7 26` | `B7` | `CWRM` |
+| Deep sleep position | sent once | `6E 01 00 2F 9E` | `2F` | `OARM` |
+| Deep sleep position | sent once | `6E 01 00 46 B5` | `46` | `AURN`, `JRRM`, `ZDRM`, `ZRA2` |
+| Deep sleep position | sent once | `6E 01 00 F6 65` | `F6` | `FERM`, `FFRM` |
+| Entertainment position | sent once | `6E 01 00 58 C7` | `58` | `OARM` |
+| Factory reset | held | `6E 01 00 BE 2D` | `BE` | `GXRM` |
+| Factory reset | tap | `6E 01 00 22 91` | `22` | `T4RN`, `T5RN` |
+| Factory reset | tap | `6E 01 00 62 D1` | `62` | 48 products |
+| Factory reset | tap | `6E 01 00 CB 3A` | `CB` | `EQRM` |
+| Fan all off | tap | `6E 01 00 5E CD` | `5E` | `J2RM`, `J3RM`, `J7RM` |
+| Fan all off | tap | `6E 01 00 A1 10` | `A1` | `PSRN`, `RLRN`, `RMRN` |
+| Fan backward change | tap | `6E 01 00 FA 69` | `FA` | `PSRN` |
+| Fan change mode | tap | `6E 01 00 48 B7` | `48` | `J2RM`, `J3RM`, `J7RM`, `ZERM`, `ZWRM` |
+| Fan change mode | tap | `6E 01 00 A2 11` | `A2` | `PSRN`, `RLRN`, `RMRN` |
+| Fan forward | tap | `6E 01 00 49 B8` | `49` | `J2RM`, `J3RM`, `J7RM` |
+| Fan forward change | tap | `6E 01 00 F9 68` | `F9` | `PSRN` |
+| Fan reverse | tap | `6E 01 00 4A B9` | `4A` | `J2RM`, `J3RM`, `J7RM` |
+| Fan timer 2 hours | tap | `6E 01 00 5F CE` | `5F` | `J2RM`, `J3RM`, `J7RM`, `ZWRM` |
+| Fan timer 2 hours | tap | `6E 01 00 A6 15` | `A6` | `PSRN`, `RLRN`, `RMRN` |
+| Fan timer 3 hours | tap | `6E 01 00 63 D2` | `63` | `J2RM`, `J3RM`, `J7RM`, `ZWRM` |
+| Fan timer 3 hours | tap | `6E 01 00 A7 16` | `A7` | `PSRN`, `RLRN`, `RMRN` |
+| Fan timer 5 hours | tap | `6E 01 00 61 D0` | `61` | `J2RM`, `J3RM`, `J7RM`, `ZWRM` |
+| Fan timer 5 hours | tap | `6E 01 00 A8 17` | `A8` | `PSRN`, `RLRN`, `RMRN` |
+| Firmness 1 down | held | `6E 01 00 40 AF` | `40` | `E6RM` |
+| Firmness 1 up | held | `6E 01 00 3F AE` | `3F` | `E6RM` |
+| Firmness 2 down | held | `6E 01 00 42 B1` | `42` | `E6RM` |
+| Firmness 2 up | held | `6E 01 00 41 B0` | `41` | `E6RM` |
+| Firmness 3 down | held | `6E 01 00 72 E1` | `72` | `E6RM` |
+| Firmness 3 up | held | `6E 01 00 71 E0` | `71` | `E6RM` |
+| Firmness 4 down | held | `6E 01 00 74 E3` | `74` | `E6RM` |
+| Firmness 4 up | held | `6E 01 00 73 E2` | `73` | `E6RM` |
+| Flat 2 | tap | `6E 01 00 6C DB` | `6C` | `C6RM`, `C7RM`, `VRRM`, `ZNRM`, `ZRRM` |
+| Flat position | sent once | `6E 01 00 2F 9E` | `2F` | `BLRM`, `BNRM`, `KGRN` |
+| Foot down | held | `6E 01 00 27 96` | `27` | 771 products |
+| Foot down | held | `6E 01 00 27 96` | `41` | 18 products |
+| Foot down | held | `6E 01 00 40 AF` | `40` | `A9RM`, `DARM`, `WXRM`, `Z6RM`, `ZRRM`, `ZSRM` |
+| Foot down | tap | `6E 01 00 21 90` | `21` | `OWRM` |
+| Foot down | tap | `6E 01 00 27 96` | `27` | `FTRN`, `N4RN` |
+| Foot end tilt down | held | `6E 01 00 27 96` | `27` | `SKRN` |
+| Foot end tilt down | held | `6E 01 00 42 B1` | `42` | `LYRM`, `VRRM`, `XWRM` |
+| Foot end tilt down | held | `6E 01 00 D1 40` | `D1` | `U6RN` |
+| Foot end tilt up | held | `6E 01 00 26 95` | `26` | `SKRN` |
+| Foot end tilt up | held | `6E 01 00 41 B0` | `41` | `LYRM`, `VRRM`, `XWRM` |
+| Foot end tilt up | held | `6E 01 00 D0 3F` | `D0` | `U6RN` |
+| Foot fan intensity up | tap | `6E 01 00 4E BD` | `4E` | 7 products |
+| Foot fan intensity up | tap | `6E 01 00 8B FA` | `8B` | `PSRN`, `RLRN`, `RMRN` |
+| Foot massage off | tap | `6E 01 00 9C 0B` | `9C` | `RNRN`, `RNRN/split` |
+| Foot massage on/off | tap | `6E 01 00 33 A2` | `33` | `B1RM`, `HCRM`, `O6RM`, `OMRM`, `OORM`, `R6RM` |
+| Foot up | held | `6E 01 00 26 95` | `26` | 772 products |
+| Foot up | held | `6E 01 00 26 95` | `36` | 14 products |
+| Foot up | held | `6E 01 00 26 95` | `37` | `A3RM`, `BERM`, `MMRM`, `R2RM` |
+| Foot up | held | `6E 01 00 3F AE` | `3F` | `A9RM`, `DARM`, `WXRM`, `Z6RM`, `ZRRM`, `ZSRM` |
+| Foot up | tap | `6E 01 00 26 95` | `26` | `FTRN`, `N4RN`, `TEST` |
+| Foot up | tap | `6E 01 00 3E AD` | `3E` | `OWRM` |
+| Foot up and head down | tap | `6E 01 00 22 91` | `22` | `OURM` |
+| Function sleep position | sent once | `6E 01 00 58 C7` | `58` | `AYRM` |
+| Get-up assist | tap | `6E 01 00 30 9F` | `30` | `LQRM` |
+| Get-up assist | tap | `6E 01 00 3D AC` | `3D` | 15 products |
+| Get-up assist position | sent once | `6E 01 00 3D AC` | `3D` | `G2RN`, `W3RN` |
+| Get-up assist position | tap | `6E 01 00 3D AC` | `3D` | `MXRN` |
+| Head 2 down | held | `6E 01 00 27 96` | `27` | `EZRM`, `ZR00`, `ZRRM` |
+| Head 2 down | held | `6E 01 00 40 AF` | `40` | `C6RM`, `C7RM`, `G9RN`, `ZNRM` |
+| Head 2 down | held | `6E 01 00 D1 40` | `D1` | `EURM` |
+| Head 2 up | held | `6E 01 00 26 95` | `26` | `EZRM`, `ZR00`, `ZRRM` |
+| Head 2 up | held | `6E 01 00 3F AE` | `3F` | `C6RM`, `C7RM`, `G9RN`, `ZNRM` |
+| Head 2 up | held | `6E 01 00 D0 3F` | `D0` | `EURM` |
+| Head and foot all up | tap | `6E 01 00 23 92` | `23` | 8 products |
+| Head and foot down | held | `6E 01 00 2A 99` | `2A` | 242 products |
+| Head and foot down | held | `6E 01 00 2A 99` | `39` | 13 products |
+| Head and foot down | held | `6E 01 00 57 C6` | `57` | 7 products |
+| Head and foot down | tap | `6E 01 00 2A 99` | `2A` | `ENRM`, `K6RN` |
+| Head and foot up | held | `6E 01 00 29 98` | `29` | 264 products |
+| Head and foot up | held | `6E 01 00 29 98` | `36` | `A3RM`, `MMRM`, `R2RM` |
+| Head and foot up | held | `6E 01 00 29 98` | `38` | 8 products |
+| Head and foot up | held | `6E 01 00 56 C5` | `56` | 7 products |
+| Head and foot up | tap | `6E 01 00 29 98` | `29` | `K6RN` |
+| Head and lumbar position | sent once | `6E 01 00 6B DA` | `6B` | `U3RM` |
+| Head down | held | `6E 01 00 25 94` | `25` | 801 products |
+| Head down | held | `6E 01 00 25 94` | `37` | 14 products |
+| Head down | held | `6E 01 00 25 94` | `38` | `A3RM`, `BERM`, `MMRM`, `R2RM` |
+| Head down | sent once | `6E 01 00 25 94` | `25` | `OVRM` |
+| Head down | tap | `6E 01 00 22 91` | `22` | `OWRM` |
+| Head down | tap | `6E 01 00 25 94` | `25` | `FTRN`, `KLRN`, `KMRN`, `N4RN` |
+| Head down | tap | `6E 01 00 31 A0` | `31` | `LMRM` |
+| Head end tilt down | held | `6E 01 00 25 94` | `25` | `SKRN` |
+| Head end tilt down | held | `6E 01 00 40 AF` | `40` | 12 products |
+| Head end tilt down | held | `6E 01 00 42 B1` | `42` | `LZRM`, `O5RM` |
+| Head end tilt down | held | `6E 01 00 44 B3` | `44` | `AARM` |
+| Head end tilt down | held | `6E 01 00 72 E1` | `72` | `EVRN` |
+| Head end tilt down | held | `6E 01 00 74 E3` | `74` | `U6RN` |
+| Head end tilt up | held | `6E 01 00 24 93` | `24` | `SKRN` |
+| Head end tilt up | held | `6E 01 00 3F AE` | `3F` | 12 products |
+| Head end tilt up | held | `6E 01 00 41 B0` | `41` | `LZRM`, `O5RM` |
+| Head end tilt up | held | `6E 01 00 43 B2` | `43` | `AARM` |
+| Head end tilt up | held | `6E 01 00 71 E0` | `71` | `EVRN` |
+| Head end tilt up | held | `6E 01 00 73 E2` | `73` | `U6RN` |
+| Head fan intensity up | tap | `6E 01 00 4C BB` | `4C` | 7 products |
+| Head fan intensity up | tap | `6E 01 00 8A F9` | `8A` | `PSRN`, `RLRN`, `RMRN` |
+| Head massage off | tap | `6E 01 00 98 07` | `98` | `RNRN`, `RNRN/split` |
+| Head massage on/off | tap | `6E 01 00 32 A1` | `32` | 11 products |
+| Head up | held | `6E 01 00 23 92` | `23` | `LMRM` |
+| Head up | held | `6E 01 00 24 93` | `24` | 802 products |
+| Head up | held | `6E 01 00 24 93` | `34` | 14 products |
+| Head up | held | `6E 01 00 24 93` | `35` | `A3RM`, `BERM`, `MMRM`, `R2RM` |
+| Head up | sent once | `6E 01 00 24 93` | `24` | `OVRM` |
+| Head up | tap | `6E 01 00 24 93` | `24` | `FTRN`, `KLRN`, `KMRN`, `N4RN` |
+| Head up | tap | `6E 01 00 3D AC` | `3D` | `OWRM` |
+| Head up and foot down | tap | `6E 01 00 21 90` | `21` | `OURM`, `WYRM` |
+| Head up and foot stop | tap | `6E 01 00 3D AC` | `3D` | `XFRM`, `XGRM`, `XLRM`, `YIRM`, `YORM` |
+| Headache relief position | tap | `6E 01 00 30 9F` | `30` | `PYRN` |
+| Headrest down | held | `6E 01 00 40 AF` | `40` | `T2RM` |
+| Headrest down | held | `6E 01 00 42 B1` | `42` | `J2RN` |
+| Headrest down | held | `6E 01 00 74 E3` | `74` | `M5RM` |
+| Headrest up | held | `6E 01 00 3F AE` | `3F` | `T2RM` |
+| Headrest up | held | `6E 01 00 41 B0` | `41` | `J2RN` |
+| Headrest up | held | `6E 01 00 73 E2` | `73` | `M5RM` |
+| Hip down | held | `6E 01 00 42 B1` | `42` | `C2RM`, `U9RM` |
+| Hip up | held | `6E 01 00 41 B0` | `41` | `C2RM`, `U9RM` |
+| Home position | held | `6E 01 00 31 A0` | `31` | `R5RN` |
+| Home position | held | `6E 01 00 E5 54` | `E5` | `J2RN` |
+| Left back down | held | `6E 01 00 25 94` | `25` | `TERN` |
+| Left back up | held | `6E 01 00 24 93` | `24` | `TERN` |
+| Left foot down | held | `6E 01 00 27 96` | `27` | `AHRM` |
+| Left foot down | held | `6E 01 00 40 AF` | `40` | `ZTRM` |
+| Left foot up | held | `6E 01 00 26 95` | `26` | `AHRM` |
+| Left foot up | held | `6E 01 00 3F AE` | `3F` | `ZTRM` |
+| Left head down | held | `6E 01 00 25 94` | `25` | 19 products |
+| Left head down | held | `6E 01 00 27 96` | `27` | `UGRM` |
+| Left head up | held | `6E 01 00 24 93` | `24` | 19 products |
+| Left head up | held | `6E 01 00 26 95` | `26` | `UGRM` |
+| Left tilt down | held | `6E 01 00 40 AF` | `40` | 7 products |
+| Left tilt up | held | `6E 01 00 3F AE` | `3F` | 7 products |
+| Leg rest down | held | `6E 01 00 27 96` | `27` | `R5RN` |
+| Leg rest up | held | `6E 01 00 26 95` | `26` | `R5RN` |
+| Legs up position | sent once | `6E 01 00 59 C8` | `59` | `ACRM`, `ADRM` |
+| Leisure position | sent once | `6E 01 00 58 C7` | `58` | `BLRM`, `BNRM`, `KGRN` |
+| Lift down | held | `6E 01 00 25 94` | `25` | `BSRM`, `E2RM` |
+| Lift up | held | `6E 01 00 24 93` | `24` | `BSRM`, `E2RM` |
+| Lounge position | held | `6E 01 00 59 C8` | `59` | `P1RM` |
+| Lounge position | sent once | `6E 01 00 59 C8` | `32` | `BERM` |
+| Lounge position | sent once | `6E 01 00 59 C8` | `59` | 178 products |
+| Lounge position | tap | `6E 01 00 59 C8` | `32` | `A3RM`, `MMRM`, `R2RM` |
+| Lounge position | tap | `6E 01 00 59 C8` | `59` | `MXRN` |
+| Lounge position 2 | sent once | `6E 01 00 46 B5` | `46` | `DMRM` |
+| Lower arm down | held | `6E 01 00 42 B1` | `42` | `R5RN` |
+| Lower arm up | held | `6E 01 00 41 B0` | `41` | `R5RN` |
+| Lower leg down | held | `6E 01 00 40 AF` | `40` | `ETRN` |
+| Lower leg down | held | `6E 01 00 42 B1` | `42` | 7 products |
+| Lower leg up | held | `6E 01 00 3F AE` | `3F` | `ETRN` |
+| Lower leg up | held | `6E 01 00 41 B0` | `41` | 7 products |
+| Lumbar 1 down | held | `6E 01 00 40 AF` | `40` | `A5RN`, `GARM` |
+| Lumbar 1 up | held | `6E 01 00 3F AE` | `3F` | `A5RN`, `GARM` |
+| Lumbar 2 down | held | `6E 01 00 42 B1` | `42` | `BDRM`, `UHRM` |
+| Lumbar 2 down | held | `6E 01 00 72 E1` | `72` | `A5RN`, `CARM`, `GARM` |
+| Lumbar 2 up | held | `6E 01 00 41 B0` | `41` | `BDRM`, `UHRM` |
+| Lumbar 2 up | held | `6E 01 00 71 E0` | `71` | `A5RN`, `CARM`, `GARM` |
+| Lumbar down | held | `6E 01 00 40 AF` | `40` | 76 products |
+| Lumbar down | held | `6E 01 00 42 B1` | `42` | 53 products |
+| Lumbar down | held | `6E 01 00 72 E1` | `72` | `M5RM` |
+| Lumbar down | tap | `6E 01 00 40 AF` | `40` | `HDRM` |
+| Lumbar memory position | sent once | `6E 01 00 91 00` | `91` | `AERM`, `ALRM` |
+| Lumbar up | held | `6E 01 00 3F AE` | `3F` | 77 products |
+| Lumbar up | held | `6E 01 00 41 B0` | `41` | 53 products |
+| Lumbar up | held | `6E 01 00 71 E0` | `71` | `M5RM` |
+| Lying flat position | sent once | `6E 01 00 2F 9E` | `2F` | `WPRM` |
+| Lying flat position | sent once | `6E 01 00 45 B4` | `45` | `WQRM` |
+| Massage 1 intensity | tap | `6E 01 00 A4 13` | `A4` | `BGRM` |
+| Massage 10 minute timer | sent once | `6E 01 00 5F CE` | `5F` | `D1RM`, `D9RM` |
+| Massage 10 minute timer | tap | `6E 01 00 5F CE` | `5F` | 347 products |
+| Massage 10 minute timer | tap | `6E 01 00 A1 10` | `A1` | `BGRM` |
+| Massage 15 minute spine guard | tap | `6E 01 00 76 E5` | `76` | `E5RM`, `JWRM` |
+| Massage 15 minute timer | tap | `6E 01 00 5F CE` | `5F` | 13 products |
+| Massage 15 minute up and down | tap | `6E 01 00 76 E5` | `76` | `AURM` |
+| Massage 2 intensity | tap | `6E 01 00 A5 14` | `A5` | `BGRM` |
+| Massage 20 minute timer | sent once | `6E 01 00 63 D2` | `63` | `D1RM`, `D9RM` |
+| Massage 20 minute timer | tap | `6E 01 00 63 D2` | `63` | 348 products |
+| Massage 20 minute timer | tap | `6E 01 00 A2 11` | `A2` | `BGRM` |
+| Massage 30 minute timer | sent once | `6E 01 00 61 D0` | `61` | `D1RM`, `D9RM` |
+| Massage 30 minute timer | tap | `6E 01 00 61 D0` | `61` | 351 products |
+| Massage 30 minute timer | tap | `6E 01 00 63 D2` | `63` | 9 products |
+| Massage 30 minute timer | tap | `6E 01 00 90 FF` | `90` | `ILRM` |
+| Massage 30 minute timer | tap | `6E 01 00 A3 12` | `A3` | `BGRM` |
+| Massage 30 minute up and down | tap | `6E 01 00 90 FF` | `90` | `AURM` |
+| Massage 60 minute timer | tap | `6E 01 00 61 D0` | `61` | `RNRN`, `RNRN/split` |
+| Massage foot intensity down | tap | `6E 01 00 4F BE` | `4B` | `BERM`, `R2RM` |
+| Massage foot intensity down | tap | `6E 01 00 4F BE` | `4F` | 35 products |
+| Massage foot intensity mode 1 | tap | `6E 01 00 9D 0C` | `9D` | `RNRN`, `RNRN/split` |
+| Massage foot intensity mode 2 | tap | `6E 01 00 9E 0D` | `9E` | `RNRN`, `RNRN/split` |
+| Massage foot intensity mode 3 | tap | `6E 01 00 9F 0E` | `9F` | `RNRN`, `RNRN/split` |
+| Massage foot intensity up | tap | `6E 01 00 4E BD` | `44` | `ONRM`, `THRM` |
+| Massage foot intensity up | tap | `6E 01 00 4E BD` | `48` | `BERM`, `R2RM` |
+| Massage foot intensity up | tap | `6E 01 00 4E BD` | `4E` | 432 products |
+| Massage head intensity down | tap | `6E 01 00 4D BC` | `49` | `BERM` |
+| Massage head intensity down | tap | `6E 01 00 4D BC` | `4A` | `R2RM` |
+| Massage head intensity down | tap | `6E 01 00 4D BC` | `4D` | 40 products |
+| Massage head intensity mode 1 | tap | `6E 01 00 99 08` | `99` | `RNRN`, `RNRN/split` |
+| Massage head intensity mode 2 | tap | `6E 01 00 9A 09` | `9A` | `RNRN`, `RNRN/split` |
+| Massage head intensity mode 3 | tap | `6E 01 00 9B 0A` | `9B` | `RNRN`, `RNRN/split` |
+| Massage head intensity up | tap | `6E 01 00 4C BB` | `42` | `ONRM`, `THRM` |
+| Massage head intensity up | tap | `6E 01 00 4C BB` | `46` | `BERM` |
+| Massage head intensity up | tap | `6E 01 00 4C BB` | `49` | `R2RM` |
+| Massage head intensity up | tap | `6E 01 00 4C BB` | `4C` | 433 products |
+| Massage intensity down | tap | `6E 01 00 35 A4` | `35` | 15 products |
+| Massage intensity down | tap | `6E 01 00 35 A4` | `4B` | `A3RM`, `MMRM`, `ONRM`, `THRM` |
+| Massage intensity level 1 | tap | `6E 01 00 67 D6` | `4C` | `R2RM` |
+| Massage intensity level 1 | tap | `6E 01 00 67 D6` | `67` | `B1RM` |
+| Massage intensity level 2 | tap | `6E 01 00 4D BC` | `4D` | `R2RM` |
+| Massage intensity level 3 | tap | `6E 01 00 68 D7` | `4E` | `R2RM` |
+| Massage intensity level 3 | tap | `6E 01 00 68 D7` | `68` | `B1RM` |
+| Massage intensity up | tap | `6E 01 00 34 A3` | `34` | 19 products |
+| Massage intensity up | tap | `6E 01 00 34 A3` | `48` | `A3RM`, `MMRM` |
+| Massage intensity up | tap | `6E 01 00 34 A3` | `4A` | `ONRM`, `THRM` |
+| Massage intensity up | tap | `6E 01 00 48 B7` | `48` | `L3RM`, `LCRM` |
+| Massage left intensity up | tap | `6E 01 00 4C BB` | `4C` | `IIRM`, `JDRN` |
+| Massage lumbar intensity up | tap | `6E 01 00 4C BB` | `4C` | `EVRM` |
+| Massage lumbar intensity up | tap | `6E 01 00 E0 4F` | `E0` | `ANRN` |
+| Massage minus | tap | `6E 01 00 4B BA` | `4B` | `B8RM` |
+| Massage mode all off | held | `6E 01 00 5E CD` | `5E` | `ZVRM` |
+| Massage mode all off | sent once | `6E 01 00 5E CD` | `5E` | `T5RN` |
+| Massage mode all off | tap | `6E 01 00 47 B6` | `47` | `CPRM`, `E9RM`, `HLRM`, `O4RM` |
+| Massage mode all off | tap | `6E 01 00 48 B7` | `48` | `C7RM`, `CVRM`, `DSRM` |
+| Massage mode all off | tap | `6E 01 00 5D CC` | `5D` | `CORM`, `U6RN`, `VNRM` |
+| Massage mode all off | tap | `6E 01 00 5E CD` | `5E` | 286 products |
+| Massage mode all off | tap | `6E 01 00 5F CE` | `39` | `ONRM` |
+| Massage mode all off | tap | `6E 01 00 5F CE` | `47` | `BERM` |
+| Massage mode all off | tap | `6E 01 00 5F CE` | `49` | `MMRM` |
+| Massage mode all off | tap | `6E 01 00 5F CE` | `4C` | `A3RM` |
+| Massage mode all off | tap | `6E 01 00 5F CE` | `50` | `R2RM` |
+| Massage mode all off | tap | `6E 01 00 5F CE` | `5F` | 97 products |
+| Massage mode all off | tap | `6E 01 00 61 D0` | `61` | `FCRM` |
+| Massage mode all on | tap | `6E 01 00 5D CC` | `5D` | `FCRM` |
+| Massage mode change | tap | `6E 01 00 39 A8` | `39` | `ZHRM`, `ZIRM`, `ZKRM` |
+| Massage mode change | tap | `6E 01 00 47 B6` | `47` | `D7RM` |
+| Massage mode change | tap | `6E 01 00 48 B7` | `48` | 418 products |
+| Massage mode change | tap | `6E 01 00 48 B7` | `4A` | `A3RM`, `BERM`, `MMRM` |
+| Massage mode constant | tap | `6E 01 00 3A A9` | `3A` | `A2RM`, `HCRM`, `O6RM`, `OMRM`, `OORM`, `R6RM` |
+| Massage mode constant | tap | `6E 01 00 3A A9` | `47` | `ONRM`, `THRM` |
+| Massage mode off and motor reset | tap | `6E 01 00 5A C9` | `5A` | `B1RM` |
+| Massage mode pulse | tap | `6E 01 00 38 A7` | `38` | `A2RM`, `HCRM`, `O6RM`, `OMRM`, `OORM`, `R6RM` |
+| Massage mode pulse | tap | `6E 01 00 38 A7` | `46` | `ONRM`, `THRM` |
+| Massage mode wave | sent once | `6E 01 00 48 B7` | `48` | `APRM`, `C9RM` |
+| Massage mode wave | tap | `6E 01 00 39 A8` | `39` | 21 products |
+| Massage mode wave | tap | `6E 01 00 39 A8` | `45` | `ONRM`, `THRM` |
+| Massage mode wave | tap | `6E 01 00 48 B7` | `48` | `C2RM`, `WDRM`, `WERM`, `YGRM` |
+| Massage on/off | sent once | `6E 01 00 4C BB` | `4C` | `X2RM` |
+| Massage on/off | tap | `6E 01 00 34 A3` | `34` | `FJRM` |
+| Massage on/off | tap | `6E 01 00 5D CC` | `5D` | 25 products |
+| Massage on/off | tap | `6E 01 00 5E CD` | `5E` | `AIRN`, `VXRM`, `X7RM` |
+| Massage on/off | tap | `6E 01 00 6F DE` | `6F` | `HARM`, `HBRM`, `HYRM`, `JMRM`, `Y2RM` |
+| Massage plus | tap | `6E 01 00 48 B7` | `48` | `B8RM` |
+| Massage right intensity up | tap | `6E 01 00 4E BD` | `4E` | `IIRM`, `JDRN` |
+| Massage speed down | tap | `6E 01 00 37 A6` | `37` | 7 products |
+| Massage speed down | tap | `6E 01 00 37 A6` | `49` | `ONRM`, `THRM` |
+| Massage speed up | tap | `6E 01 00 36 A5` | `36` | 7 products |
+| Massage speed up | tap | `6E 01 00 36 A5` | `48` | `ONRM`, `THRM` |
+| Massage timer | tap | `6E 01 00 5F CE` | `5F` | 7 products |
+| Massage timer off | sent once | `6E 01 00 8B FA` | `8B` | `D9RM` |
+| Media position | sent once | `6E 01 00 58 C7` | `58` | `UMRM` |
+| Memory position 1 | held | `6E 01 00 2E 9D` | `2E` | `E3RM`, `EORN`, `GXRM`, `JGRM` |
+| Memory position 1 | held | `6E 01 00 2E 9D` | `2E` | `H6RM` |
+| Memory position 1 | held | `6E 01 00 2E 9D` | `2E` | `R5RN` |
+| Memory position 1 | sent once | `6E 01 00 2E 9D` | `2E` | 592 products |
+| Memory position 1 | sent once | `6E 01 00 2E 9D` | `42` | `A3RM` |
+| Memory position 1 | tap | `6E 01 00 2E 9D` | `2E` | 12 products |
+| Memory position 1 | tap | `6E 01 00 2E 9D` | `42` | `MMRM`, `R2RM` |
+| Memory position 2 | held | `6E 01 00 2F 9E` | `2F` | `E3RM`, `EORN`, `GXRM`, `JGRM` |
+| Memory position 2 | held | `6E 01 00 2F 9E` | `2F` | `H6RM` |
+| Memory position 2 | held | `6E 01 00 2F 9E` | `2F` | `R5RN` |
+| Memory position 2 | sent once | `6E 01 00 2F 9E` | `2F` | 361 products |
+| Memory position 2 | sent once | `6E 01 00 2F 9E` | `44` | `A3RM` |
+| Memory position 2 | tap | `6E 01 00 2F 9E` | `2F` | 10 products |
+| Memory position 2 | tap | `6E 01 00 2F 9E` | `44` | `MMRM`, `R2RM` |
+| Memory position 3 | held | `6E 01 00 30 9F` | `30` | `E3RM`, `GXRM` |
+| Memory position 3 | sent once | `6E 01 00 30 9F` | `30` | 56 products |
+| Memory position 3 | tap | `6E 01 00 30 9F` | `30` | `JDRM`, `VXRM` |
+| Memory position 4 | held | `6E 01 00 B2 21` | `B2` | `E3RM` |
+| Memory position 4 | sent once | `6E 01 00 B2 21` | `B2` | 8 products |
+| Memory position 4 | tap | `6E 01 00 B2 21` | `B2` | `JDRM` |
+| Monitor down | held | `6E 01 00 7B EA` | `7B` | `R5RN` |
+| Monitor lift down | held | `6E 01 00 72 E1` | `72` | `R5RN` |
+| Monitor lift up | held | `6E 01 00 71 E0` | `71` | `R5RN` |
+| Monitor up | held | `6E 01 00 7A E9` | `7A` | `R5RN` |
+| Motor 3 down | held | `6E 01 00 40 AF` | `40` | 12 products |
+| Motor 3 down | tap | `6E 01 00 42 B1` | `42` | `FTRN` |
+| Motor 3 up | held | `6E 01 00 3F AE` | `3F` | 12 products |
+| Motor 3 up | tap | `6E 01 00 41 B0` | `41` | `FTRN` |
+| Motor 4 down | held | `6E 01 00 42 B1` | `42` | 7 products |
+| Motor 4 up | held | `6E 01 00 41 B0` | `41` | 7 products |
+| Motor 5 down | held | `6E 01 00 72 E1` | `72` | `U3RM` |
+| Motor 5 up | held | `6E 01 00 71 E0` | `71` | `U3RM` |
+| Motor and massage off | sent once | `6E 01 00 47 B6` | `47` | `APRM`, `C9RM` |
+| Motor and massage off | tap | `6E 01 00 47 B6` | `47` | 9 products |
+| Motor reset | held | `6E 01 00 31 A0` | `31` | 29 products |
+| Motor reset | tap | `6E 01 00 30 9F` | `30` | `X0RM` |
+| Motor reset | tap | `6E 01 00 31 A0` | `31` | 738 products |
+| Motor reset | tap | `6E 01 00 31 A0` | `32` | `TWRM`, `TZRM` |
+| Motor reset | tap | `6E 01 00 31 A0` | `38` | `A6RM`, `ACRN`, `ONRM` |
+| Motor reset | tap | `6E 01 00 47 B6` | `47` | `K6RN` |
+| Movie position | sent once | `6E 01 00 2E 9D` | `2E` | `UZRM` |
+| Music massage level 1 | tap | `6E 01 00 DD 4C` | `DD` | `RNRN`, `RNRN/split` |
+| Music massage level 2 | tap | `6E 01 00 DE 4D` | `DE` | `RNRN`, `RNRN/split` |
+| Music massage level 3 | tap | `6E 01 00 DF 4E` | `DF` | `RNRN`, `RNRN/split` |
+| Music massage mode | tap | `6E 01 00 D6 45` | `D6` | 17 products |
+| Music massage off | tap | `6E 01 00 DC 4B` | `DC` | `RNRN`, `RNRN/split` |
+| Music off | tap | `6E 01 00 B9 28` | `B9` | `CWRM` |
+| Music volume down | tap | `6E 01 00 D5 44` | `D5` | 19 products |
+| Music volume up | tap | `6E 01 00 D4 43` | `D4` | 19 products |
+| Neck down | held | `6E 01 00 40 AF` | `40` | `YPRM`, `YSRM`, `YURM` |
+| Neck up | held | `6E 01 00 3F AE` | `3F` | `YPRM`, `YSRM`, `YURM` |
+| Next music track | tap | `6E 01 00 D3 42` | `D3` | 10 products |
+| Nursing position | sent once | `6E 01 00 2F 9E` | `2F` | `H9RM`, `UZRM` |
+| Nursing position | sent once | `6E 01 00 F4 63` | `F4` | `G5RM`, `G6RM`, `HNRM` |
+| PT position | sent once | `6E 01 00 46 B5` | `46` | `HERM`, `P2RM` |
+| Pillow 2 down | held | `6E 01 00 40 AF` | `40` | `BIRM` |
+| Pillow 2 up | held | `6E 01 00 3F AE` | `3F` | `BIRM` |
+| Pillow down | held | `6E 01 00 40 AF` | `40` | 99 products |
+| Pillow down | held | `6E 01 00 40 AF` | `43` | `BERM` |
+| Pillow down | held | `6E 01 00 42 B1` | `42` | 35 products |
+| Pillow up | held | `6E 01 00 3F AE` | `3F` | 99 products |
+| Pillow up | held | `6E 01 00 3F AE` | `42` | `BERM` |
+| Pillow up | held | `6E 01 00 41 B0` | `41` | 35 products |
+| Play or pause music | tap | `6E 01 00 D7 46` | `D7` | 13 products |
+| Position 1 | sent once | `6E 01 00 2E 9D` | `2E` | `R6RM` |
+| Position 1 | sent once | `6E 01 00 58 C7` | `58` | `O6RM`, `OMRM` |
+| Position 1 | tap | `6E 01 00 21 90` | `21` | `HCRM`, `OORM` |
+| Position 1 | tap | `6E 01 00 31 A0` | `31` | `ONRM`, `THRM` |
+| Position 2 | sent once | `6E 01 00 2F 9E` | `2F` | `R6RM` |
+| Position 2 | sent once | `6E 01 00 59 C8` | `59` | `O6RM`, `OMRM` |
+| Position 2 | tap | `6E 01 00 22 91` | `22` | `OORM` |
+| Position 2 | tap | `6E 01 00 23 92` | `23` | `HCRM` |
+| Position 2 | tap | `6E 01 00 59 C8` | `32` | `ONRM`, `THRM` |
+| Position 3 | sent once | `6E 01 00 30 9F` | `30` | `R6RM` |
+| Position 3 | sent once | `6E 01 00 45 B4` | `45` | `O6RM`, `OMRM` |
+| Position 3 | tap | `6E 01 00 22 91` | `22` | `HCRM` |
+| Position 3 | tap | `6E 01 00 23 92` | `23` | `OORM` |
+| Position 3 | tap | `6E 01 00 58 C7` | `33` | `ONRM`, `THRM` |
+| Pre sleep position | sent once | `6E 01 00 46 B5` | `46` | `XMRM` |
+| Press and hold mode | tap | `6E 01 00 22 91` | `22` | 7 products |
+| Press and release mode | tap | `6E 01 00 21 90` | `21` | 7 products |
+| Pressure relief position | sent once | `6E 01 00 45 B4` | `45` | `AURN`, `JRRM` |
+| Pressure relief position | sent once | `6E 01 00 46 B5` | `46` | `BNRM` |
+| Previous music track | tap | `6E 01 00 D2 41` | `D2` | 10 products |
+| Reading position | sent once | `6E 01 00 58 C7` | `58` | 13 products |
+| Reading position | sent once | `6E 01 00 59 C8` | `59` | `AORM`, `F9RM`, `YXRM`, `Z2RM` |
+| Reading position | sent once | `6E 01 00 F2 61` | `F2` | 11 products |
+| Reading position | sent once | `6E 01 00 F3 62` | `F3` | `FIRM`, `FRRM` |
+| Reading position | tap | `6E 01 00 F2 61` | `F2` | `MXRN` |
+| Recline down | held | `6E 01 00 5C CB` | `5C` | `GXRN` |
+| Recline position | held | `6E 01 00 76 E5` | `76` | `J2RN` |
+| Recline position | sent once | `6E 01 00 F7 66` | `F7` | `FIRM` |
+| Recline up | held | `6E 01 00 5B CA` | `5B` | `GXRN` |
+| Recliner position | sent once | `6E 01 00 59 C8` | `59` | `G5RM`, `G6RM` |
+| Rejuvenate position | held | `6E 01 00 59 C8` | `59` | `J2RN` |
+| Relax position | sent once | `6E 01 00 45 B4` | `45` | `BLRM`, `BNRM`, `KGRN`, `M5RM`, `ZRA2` |
+| Relax position | sent once | `6E 01 00 58 C7` | `58` | `AURN`, `JRRM` |
+| Relax position | sent once | `6E 01 00 70 DF` | `70` | `BZRM`, `ZHRM`, `ZIRM` |
+| Relax position | sent once | `6E 01 00 F7 66` | `F7` | `FRRM` |
+| Rest position | sent once | `6E 01 00 59 C8` | `59` | `UIRM` |
+| Right back down | held | `6E 01 00 40 AF` | `40` | `TERN` |
+| Right back up | held | `6E 01 00 3F AE` | `3F` | `TERN` |
+| Right foot down | held | `6E 01 00 42 B1` | `42` | `AHRM`, `ZTRM` |
+| Right foot up | held | `6E 01 00 41 B0` | `41` | `AHRM`, `ZTRM` |
+| Right head down | held | `6E 01 00 25 94` | `25` | `UGRM` |
+| Right head down | held | `6E 01 00 27 96` | `27` | 7 products |
+| Right head down | held | `6E 01 00 40 AF` | `40` | 12 products |
+| Right head up | held | `6E 01 00 24 93` | `24` | `UGRM` |
+| Right head up | held | `6E 01 00 26 95` | `26` | 7 products |
+| Right head up | held | `6E 01 00 3F AE` | `3F` | 12 products |
+| Right tilt down | held | `6E 01 00 42 B1` | `42` | 7 products |
+| Right tilt up | held | `6E 01 00 41 B0` | `41` | 7 products |
+| Rise position | held | `6E 01 00 B2 21` | `B2` | `J2RN` |
+| S-shape sleep position | sent once | `6E 01 00 45 B4` | `45` | `AYRM` |
+| Save Anti-snore | sent once | `6E 01 00 2D 9C` | `2D` | `UZRM` |
+| Save Anti-snore | sent once | `6E 01 00 69 D8` | `69` | 493 products |
+| Save Anti-snore | tap | `6E 01 00 69 D8` | `69` | 7 products |
+| Save Anti-snore 2 | sent once | `6E 01 00 66 D5` | `66` | `CDRN` |
+| Save Deep sleep position | sent once | `6E 01 00 2C 9B` | `2C` | `OARM` |
+| Save Deep sleep position | sent once | `6E 01 00 69 D8` | `69` | `AURN`, `JRRM`, `ZDRM`, `ZRA2` |
+| Save Deep sleep position | sent once | `6E 01 00 F7 66` | `F7` | `FERM`, `FFRM` |
+| Save Entertainment position | sent once | `6E 01 00 64 D3` | `64` | `OARM` |
+| Save Flat position | sent once | `6E 01 00 2C 9B` | `2C` | `BLRM`, `BNRM`, `KGRN` |
+| Save Function sleep position | sent once | `6E 01 00 64 D3` | `64` | `AYRM` |
+| Save Get-up assist position | sent once | `6E 01 00 F8 67` | `F8` | `G2RN`, `W3RN` |
+| Save Head and lumbar position | sent once | `6E 01 00 6A D9` | `6A` | `U3RM` |
+| Save Legs up position | sent once | `6E 01 00 65 D4` | `65` | `ACRM`, `ADRM` |
+| Save Leisure position | sent once | `6E 01 00 64 D3` | `64` | `BLRM`, `BNRM`, `KGRN` |
+| Save Lounge position | sent once | `6E 01 00 65 D4` | `65` | 178 products |
+| Save Lounge position | sent once | `6E 01 00 65 D4` | `65` | `BERM` |
+| Save Lounge position 2 | sent once | `6E 01 00 69 D8` | `69` | `DMRM` |
+| Save Lumbar memory position | sent once | `6E 01 00 92 01` | `92` | `AERM`, `ALRM` |
+| Save Lying flat position | sent once | `6E 01 00 2C 9B` | `2C` | `WPRM` |
+| Save Lying flat position | sent once | `6E 01 00 66 D5` | `66` | `WQRM` |
+| Save Media position | sent once | `6E 01 00 64 D3` | `64` | `UMRM` |
+| Save Memory position 1 | held | `6E 01 00 2B 9A` | `2B` | `R5RN` |
+| Save Memory position 1 | sent once | `6E 01 00 2B 9A` | `2B` | 592 products |
+| Save Memory position 1 | sent once | `6E 01 00 2B 9A` | `2B` | `A3RM` |
+| Save Memory position 1 | sent once | `6E 01 00 2B 9A` | `2B` | `H6RM` |
+| Save Memory position 1 | tap | `6E 01 00 2B 9A` | `2B` | 12 products |
+| Save Memory position 1 | tap | `6E 01 00 2B 9A` | `2B` | `E3RM`, `EORN`, `GXRM`, `JGRM` |
+| Save Memory position 1 | tap | `6E 01 00 2B 9A` | `43` | `MMRM`, `R2RM` |
+| Save Memory position 2 | held | `6E 01 00 2C 9B` | `2C` | `R5RN` |
+| Save Memory position 2 | sent once | `6E 01 00 2C 9B` | `2C` | 361 products |
+| Save Memory position 2 | sent once | `6E 01 00 2C 9B` | `2C` | `A3RM` |
+| Save Memory position 2 | sent once | `6E 01 00 2C 9B` | `2C` | `H6RM` |
+| Save Memory position 2 | tap | `6E 01 00 2C 9B` | `2C` | 10 products |
+| Save Memory position 2 | tap | `6E 01 00 2C 9B` | `2C` | `E3RM`, `EORN`, `GXRM`, `JGRM` |
+| Save Memory position 2 | tap | `6E 01 00 2C 9B` | `45` | `MMRM`, `R2RM` |
+| Save Memory position 3 | sent once | `6E 01 00 2D 9C` | `2D` | 56 products |
+| Save Memory position 3 | tap | `6E 01 00 2D 9C` | `2D` | `E3RM`, `GXRM` |
+| Save Memory position 3 | tap | `6E 01 00 2D 9C` | `2D` | `JDRM`, `VXRM` |
+| Save Memory position 4 | sent once | `6E 01 00 B3 22` | `B3` | 8 products |
+| Save Memory position 4 | tap | `6E 01 00 B3 22` | `B3` | `E3RM` |
+| Save Memory position 4 | tap | `6E 01 00 B3 22` | `B3` | `JDRM` |
+| Save Movie position | sent once | `6E 01 00 2B 9A` | `2B` | `UZRM` |
+| Save Nursing position | sent once | `6E 01 00 2C 9B` | `2C` | `H9RM`, `UZRM` |
+| Save Nursing position | sent once | `6E 01 00 F5 64` | `F5` | `G5RM`, `G6RM`, `HNRM` |
+| Save PT position | sent once | `6E 01 00 69 D8` | `69` | `HERM`, `P2RM` |
+| Save Position 1 | sent once | `6E 01 00 2B 9A` | `2B` | `R6RM` |
+| Save Position 1 | sent once | `6E 01 00 64 D3` | `64` | `O6RM`, `OMRM` |
+| Save Position 2 | sent once | `6E 01 00 2C 9B` | `2C` | `R6RM` |
+| Save Position 2 | sent once | `6E 01 00 65 D4` | `65` | `O6RM`, `OMRM` |
+| Save Position 3 | sent once | `6E 01 00 2D 9C` | `2D` | `R6RM` |
+| Save Position 3 | sent once | `6E 01 00 66 D5` | `66` | `O6RM`, `OMRM` |
+| Save Pre sleep position | sent once | `6E 01 00 69 D8` | `69` | `XMRM` |
+| Save Pressure relief position | sent once | `6E 01 00 66 D5` | `66` | `AURN`, `JRRM` |
+| Save Pressure relief position | sent once | `6E 01 00 69 D8` | `69` | `BNRM` |
+| Save Reading position | sent once | `6E 01 00 64 D3` | `64` | 13 products |
+| Save Reading position | sent once | `6E 01 00 65 D4` | `65` | `AORM`, `F9RM`, `YXRM`, `Z2RM` |
+| Save Reading position | sent once | `6E 01 00 F2 61` | `F2` | `FIRM`, `FRRM` |
+| Save Reading position | sent once | `6E 01 00 F3 62` | `F3` | 11 products |
+| Save Recline position | sent once | `6E 01 00 F6 65` | `F6` | `FIRM` |
+| Save Recliner position | sent once | `6E 01 00 65 D4` | `65` | `G5RM`, `G6RM` |
+| Save Relax position | sent once | `6E 01 00 64 D3` | `64` | `AURN`, `JRRM` |
+| Save Relax position | sent once | `6E 01 00 66 D5` | `66` | `BLRM`, `BNRM`, `KGRN`, `M5RM`, `ZRA2` |
+| Save Relax position | sent once | `6E 01 00 95 04` | `95` | `BZRM`, `ZHRM`, `ZIRM` |
+| Save Relax position | sent once | `6E 01 00 F6 65` | `F6` | `FRRM` |
+| Save Rest position | sent once | `6E 01 00 65 D4` | `65` | `UIRM` |
+| Save S-shape sleep position | sent once | `6E 01 00 66 D5` | `66` | `AYRM` |
+| Save Side sleep position | sent once | `6E 01 00 66 D5` | `66` | `GCRM` |
+| Save Side sleep position | sent once | `6E 01 00 69 D8` | `69` | `JHRM` |
+| Save Side sleep position | sent once | `6E 01 00 BB 2A` | `BB` | `DMRM`, `DPRM` |
+| Save Side sleep position | sent once | `6E 01 00 F5 64` | `F5` | `H2RM` |
+| Save Side sleep position | tap | `6E 01 00 69 D8` | `69` | `JGRM` |
+| Save Sleep aid | sent once | `6E 01 00 2B 9A` | `2B` | `AURN`, `JRRM` |
+| Save Sleep aid | sent once | `6E 01 00 89 F8` | `89` | `TDRN`, `VARN` |
+| Save Sleep aid | sent once | `6E 01 00 F5 64` | `F5` | `LQRM` |
+| Save Sleep position | sent once | `6E 01 00 65 D4` | `65` | `TARM`, `WCRM` |
+| Save Sleep position | sent once | `6E 01 00 8F FE` | `8F` | `ZHRM`, `ZIRM` |
+| Save Sofa position | sent once | `6E 01 00 2B 9A` | `2B` | `WPRM` |
+| Save Sofa position | sent once | `6E 01 00 65 D4` | `65` | `WQRM` |
+| Save Soothing position | sent once | `6E 01 00 64 D3` | `64` | `E5RM`, `JWRM` |
+| Save Spine relief position | sent once | `6E 01 00 66 D5` | `66` | `BGRM`, `BHRM`, `BIRM`, `KNRM` |
+| Save TV position | sent once | `6E 01 00 64 D3` | `64` | 377 products |
+| Save TV position | tap | `6E 01 00 64 D3` | `64` | `APRM`, `BRRM`, `C2RM`, `C9RM`, `YGRM` |
+| Save TV position | tap | `6E 01 00 64 D3` | `64` | `JGRM` |
+| Save Tilt position | sent once | `6E 01 00 64 D3` | `64` | `U3RM` |
+| Save Unwind position | sent once | `6E 01 00 8D FC` | `8D` | `ZHRM`, `ZIRM` |
+| Save Wake up position | sent once | `6E 01 00 94 03` | `94` | `ZHRM`, `ZIRM` |
+| Save Yoga position | sent once | `6E 01 00 2C 9B` | `2C` | `A4RN`, `F8RM`, `LQRM`, `LRRM` |
+| Save Yoga position | sent once | `6E 01 00 2D 9C` | `2D` | `DFRM`, `DGRM` |
+| Save Yoga position | sent once | `6E 01 00 65 D4` | `65` | `BLRM`, `KGRN`, `U0RM`, `UZRM`, `X5RM` |
+| Save Yoga position | sent once | `6E 01 00 6A D9` | `6A` | `CDRN`, `CLRN`, `JSRM`, `W3RN` |
+| Save Yoga position | sent once | `6E 01 00 F1 60` | `F1` | `DNRM`, `G5RM`, `G6RM`, `HNRM`, `Y4RM` |
+| Save Zero gravity | sent once | `6E 01 00 66 D5` | `66` | 617 products |
+| Save Zero gravity | sent once | `6E 01 00 66 D5` | `66` | `A6RM`, `ACRN` |
+| Save Zero gravity | tap | `6E 01 00 66 D5` | `66` | 7 products |
+| Save Zero gravity | tap | `6E 01 00 66 D5` | `66` | `JGRM` |
+| Save Zero gravity 2 | sent once | `6E 01 00 6A D9` | `6A` | 14 products |
+| Seat tilt down | held | `6E 01 00 40 AF` | `40` | `R5RN` |
+| Seat tilt up | held | `6E 01 00 3F AE` | `3F` | `R5RN` |
+| Set position | tap | `6E 01 00 45 B4` | `35` | `ONRM`, `THRM` |
+| Side sleep position | held | `6E 01 00 46 B5` | `46` | `JGRM` |
+| Side sleep position | sent once | `6E 01 00 45 B4` | `45` | `GCRM` |
+| Side sleep position | sent once | `6E 01 00 46 B5` | `46` | `JHRM` |
+| Side sleep position | sent once | `6E 01 00 BA 29` | `BA` | `DMRM`, `DPRM` |
+| Side sleep position | sent once | `6E 01 00 F4 63` | `F4` | `H2RM` |
+| Sleep aid | sent once | `6E 01 00 2E 9D` | `2E` | `AURN`, `JRRM` |
+| Sleep aid | sent once | `6E 01 00 86 F5` | `86` | `TDRN`, `VARN` |
+| Sleep aid | sent once | `6E 01 00 F4 63` | `F4` | `LQRM` |
+| Sleep aid | tap | `6E 01 00 86 F5` | `86` | `EKRN`, `ESRN`, `G1RN`, `G2RN`, `GFRN`, `QKRN` |
+| Sleep aid 1 | sent once | `6E 01 00 86 F5` | `86` | `HNRM`, `L8RM` |
+| Sleep aid 2 | tap | `6E 01 00 87 F6` | `87` | `G1RN` |
+| Sleep aid 3 | tap | `6E 01 00 88 F7` | `88` | `G1RN` |
+| Sleep position | sent once | `6E 01 00 59 C8` | `59` | `TARM`, `WCRM` |
+| Sleep position | sent once | `6E 01 00 8E FD` | `8E` | `ZHRM`, `ZIRM` |
+| Sofa position | sent once | `6E 01 00 2E 9D` | `2E` | `WPRM` |
+| Sofa position | sent once | `6E 01 00 59 C8` | `59` | `WQRM` |
+| Soothing position | sent once | `6E 01 00 58 C7` | `58` | `E5RM`, `JWRM` |
+| Spine relief position | sent once | `6E 01 00 45 B4` | `45` | `BGRM`, `BHRM`, `BIRM`, `KNRM` |
+| Stomach relief position | tap | `6E 01 00 2F 9E` | `2F` | `PYRN` |
+| Stretch position | tap | `6E 01 00 31 A0` | `31` | `BLRM`, `KGRN` |
+| Stretch position | tap | `6E 01 00 6B DA` | `6B` | `G2RN` |
+| Sync off | sent once | `6E 01 00 BD 2C` | `BD` | 7 products |
+| Sync off | tap | `6E 01 00 BD 2C` | `BD` | 10 products |
+| Sync on | sent once | `6E 01 00 BC 2B` | `BC` | 7 products |
+| Sync on | tap | `6E 01 00 BC 2B` | `BC` | 18 products |
+| Synced bed operation | tap | `6E 01 00 23 92` | `23` | 7 products |
+| TV position | held | `6E 01 00 58 C7` | `58` | `J2RN` |
+| TV position | held | `6E 01 00 58 C7` | `58` | `JGRM` |
+| TV position | sent once | `6E 01 00 58 C7` | `58` | 377 products |
+| TV position | tap | `6E 01 00 58 C7` | `33` | `A3RM`, `BERM`, `MMRM`, `R2RM` |
+| TV position | tap | `6E 01 00 58 C7` | `58` | `APRM`, `BRRM`, `C2RM`, `C9RM`, `YGRM` |
+| TV position | tap | `6E 01 00 58 C7` | `58` | `GXRM`, `MXRN` |
+| Thigh 2 down | held | `6E 01 00 42 B1` | `42` | `JFRM` |
+| Thigh 2 up | held | `6E 01 00 41 B0` | `41` | `JFRM` |
+| Thigh down | held | `6E 01 00 27 96` | `27` | 18 products |
+| Thigh down | held | `6E 01 00 40 AF` | `40` | `CBRM` |
+| Thigh up | held | `6E 01 00 26 95` | `26` | 18 products |
+| Thigh up | held | `6E 01 00 3F AE` | `3F` | `CBRM` |
+| Tilt down | held | `6E 01 00 22 91` | `22` | `APRN`, `BORM`, `DYRM` |
+| Tilt down | held | `6E 01 00 2A 99` | `2A` | `CMRN` |
+| Tilt down | held | `6E 01 00 40 AF` | `40` | 25 products |
+| Tilt down | held | `6E 01 00 42 B1` | `42` | 7 products |
+| Tilt down | held | `6E 01 00 5C CB` | `5C` | 11 products |
+| Tilt down | held | `6E 01 00 72 E1` | `72` | `C2RM` |
+| Tilt position | sent once | `6E 01 00 58 C7` | `58` | `U3RM` |
+| Tilt up | held | `6E 01 00 21 90` | `21` | `APRN`, `BORM`, `DYRM` |
+| Tilt up | held | `6E 01 00 29 98` | `29` | `CMRN` |
+| Tilt up | held | `6E 01 00 3F AE` | `3F` | 25 products |
+| Tilt up | held | `6E 01 00 41 B0` | `41` | 7 products |
+| Tilt up | held | `6E 01 00 5B CA` | `5B` | 11 products |
+| Tilt up | held | `6E 01 00 71 E0` | `71` | `C2RM` |
+| USB music on/off | tap | `6E 01 00 C4 33` | `C4` | `FNRM`, `RNRN`, `RNRN/split` |
+| Unwind position | sent once | `6E 01 00 8C FB` | `8C` | `ZHRM`, `ZIRM` |
+| Upper arm down | held | `6E 01 00 74 E3` | `74` | `R5RN` |
+| Upper arm up | held | `6E 01 00 73 E2` | `73` | `R5RN` |
+| Wake up | sent once | `6E 01 00 85 F4` | `85` | `LQRM` |
+| Wake up position | sent once | `6E 01 00 93 02` | `93` | `ZHRM`, `ZIRM` |
+| Yoga position | sent once | `6E 01 00 2F 9E` | `2F` | `A4RN`, `F8RM`, `LQRM`, `LRRM` |
+| Yoga position | sent once | `6E 01 00 30 9F` | `30` | `DFRM`, `DGRM` |
+| Yoga position | sent once | `6E 01 00 59 C8` | `59` | `BLRM`, `KGRN`, `U0RM`, `UZRM`, `X5RM` |
+| Yoga position | sent once | `6E 01 00 6B DA` | `6B` | `CDRN`, `CLRN`, `JSRM`, `W3RN` |
+| Yoga position | sent once | `6E 01 00 F0 5F` | `F0` | `DNRM`, `G5RM`, `G6RM`, `HNRM`, `Y4RM` |
+| Yoga position | tap | `6E 01 00 6B DA` | `6B` | `GFRN`, `MXRN` |
+| Zero gravity | held | `6E 01 00 45 B4` | `45` | `J2RN`, `T4RM` |
+| Zero gravity | held | `6E 01 00 45 B4` | `45` | `JGRM` |
+| Zero gravity | sent once | `6E 01 00 45 B4` | `34` | `A6RM`, `ACRN` |
+| Zero gravity | sent once | `6E 01 00 45 B4` | `45` | 617 products |
+| Zero gravity | tap | `6E 01 00 45 B4` | `34` | `A3RM`, `BERM`, `MMRM`, `R2RM` |
+| Zero gravity | tap | `6E 01 00 45 B4` | `45` | 7 products |
+| Zero gravity | tap | `6E 01 00 45 B4` | `45` | `MXRN`, `UXRN` |
+| Zero gravity 2 | sent once | `6E 01 00 6B DA` | `6B` | 14 products |
+| Zero gravity motor down | held | `6E 01 00 40 AF` | `40` | `M5RM`, `T0RM`, `U2RM` |
+| Zero gravity motor down | held | `6E 01 00 40 AF` | `43` | `TZRM` |
+| Zero gravity motor up | held | `6E 01 00 3F AE` | `3F` | `M5RM`, `T0RM`, `U2RM` |
+| Zero gravity motor up | held | `6E 01 00 3F AE` | `42` | `TZRM` |
+<!-- /generated -->
+
+#### Timing
+
+- A held button sends its first frame 100 ms after the press and repeats it every
+  100 ms. STOP follows on release. A press shorter than 100 ms sends nothing.
+- A tap sends one frame, then STOP. A motor whose button is a tap runs until STOP.
+- A preset with a save, and every save, is sent once without STOP.
+- Frames are at least 100 ms apart.
+
+#### Notifications
+
+The frames are those of [RMControl](#rmcontrol). The clock reply opens the alarm
+and the light reply the light page. The sleep sensor name makes the anti-snore
+settings available. The app shows no motor positions, so there are none here.
+
+#### Services
+
+- [`set_alarm`](../SERVICES.md#set_alarm) with a wake action from the product's
+  list. Products with weekly alarms need `slot` 1 to 7, and setting a slot replaces
+  it. Turning an alarm off with its time keeps it stored; without a time it is
+  deleted. An alarm that another remote stored keeps its own settings when you turn
+  it off. The **Alarms** sensor and **Refresh alarms** show what the bed stores.
+  Other products run one countdown alarm; the **Last alarm reply** sensor shows the
+  bed's answer.
+- `QKRN` can also wake with `wake_up` (move to the wake position) or `none`
+  (stay), each with massage, light and one of three sounds.
+- [`rmcontrol_anti_snore`](../SERVICES.md#rmcontrol_anti_snore) on HNRN, HQRN, HSRN,
+  HURN, M7RN and MJRN: 1 to 30 interventions, or 5 to 30 minutes in steps of 5
+  until the bed goes flat.
+- [`sync_clock`](../SERVICES.md#sync_clock) on products with an alarm. It also runs
+  on every connection.
+
+Long frames put `20` before their length, unlike RMControl's own:
+
+<!-- generated:richmat-remote-apps-settings -->
+<!-- Generated by scripts/generate_codec_docs.py from the codec and profile data. Edit those, not this block. -->
+
+| Setting | Write |
+|---|---|
+| Greeting | `6E 02 01 00 71` |
+| Time zone, 2026-12-22 21:30:45 at UTC+1 | `6E 20 0C 08 02 01 6B 2A DD F5 01 0D` |
+| Calendar, the same moment | `6E 20 0D 08 03 01 38 0C 16 15 1E 2D 61` |
+| Sleep sensor name | `6E 20 08 06 03 00 00 9F` |
+| Clock support | `6E 08 01 01 78` |
+| Light support | `6E 0A 00 01 79` |
+| Read the weekly alarms | `6E 20 08 05 01 00 00 9C` |
+| Weekly alarm 1, 07:30, anti-snore, Monday to Friday | `6E 20 0D 05 01 01 01 00 07 1E 46 F9 07` |
+| The same alarm turned off | `6E 20 0D 05 01 01 01 00 07 1E 46 F8 06` |
+| QKRN special alarm: position on, vibration off, light off, sound 2 | `6E 20 11 05 01 01 01 00 07 1E FF 81 01 00 00 02 4F` |
+| Delete weekly alarm 3 | `6E 20 08 05 02 01 03 A1` |
+| Countdown alarm in 300 minutes, first frame | `6E 05 2C 00 9F` |
+| Countdown alarm, second frame with its key | `6E 06 01 46 BB` |
+| Light color red | `6E 0C FF FF 78 6E 0D 00 00 7B` |
+| Light on for 5 minutes | `6E 0B 01 2C A6` |
+| Light always on | `6E 0B FF FF 77` |
+| Light off | `6E 01 00 75 E4` |
+| Read anti-snore switch | `6E 20 08 06 01 00 00 9D` |
+| Read anti-snore settings | `6E 20 09 06 05 00 00 00 A2` |
+| Anti-snore on | `6E 20 09 06 01 01 00 01 A0` |
+| Anti-snore, 10 interventions | `6E 20 0A 06 05 01 01 00 0A AF` |
+| Anti-snore, 15 minutes until flat | `6E 20 0A 06 05 01 02 00 0F B5` |
+<!-- /generated -->
+
+#### Evidence
+
+Based on SleepMor 1.0.3 and 朗乐福智能床 2.0.5. The motor names come from the
+pictures in the apps. A motor whose picture is unclear is numbered.
+
+### SleepMor
+
+**App:** SleepMor 1.0.3 (10300), `com.richmat.SleepMor`
+
+**Status:** Not yet tested
+
+Behaves as the [Richmat remote apps family](#richmat-remote-apps-family), except as below.
+
+#### Setup
+
+Choose **SleepMor app · Richmat**. Its product list lacks the codes listed as
+"Longlife only", and `CORN` and `CPRN` have no alarms.
+
+### Longlife
+
+**App:** 朗乐福智能床 2.0.5 (20500), `com.richmat.longlife`
+
+**Status:** Not yet tested
+
+Behaves as the [Richmat remote apps family](#richmat-remote-apps-family), except as below.
+
+#### Setup
+
+Choose **朗乐福智能床 (Longlife) app · Richmat**. `VARN` has a light timer and a
+light off button without colors, and shows them without waiting for the bed.
+
 ### Richmat MH apps
 
 **App:** Revive Control 1.0.26, Best Mattress 1.1.1, Blvd Home 1.0.1, HARMONY 1.0.0 and Idealbed 2.4.2 (see [Apps](#apps))
@@ -3687,6 +4495,398 @@ control's number and name, and `alarm_actions` lists the names an alarm accepts.
 #### Evidence
 
 Based on the five classic apps. Not yet tested on hardware.
+
+### Early Richmat remote apps
+
+**App:** AppRMControl 18.2.5 (`com.richmat.AppRMControl`), Bailey's Bed Control 2.1.2 (`com.richmat.baileys`), INNOVA 1.0.0 (`com.richmat.appinnova`), LP Adjustable Base 2.0.0 (`com.richmat.LP`) and W.Silver Products 1.1.0 (`com.richmat.w.silver`)
+
+**Status:** Not yet tested
+
+These are older packages than the apps of the same names, which have rows of their
+own. They share one remote with a key table per layout, and send single characters
+to older beds. No other Richmat profile changes.
+
+#### Setup
+
+- Choose the row of the app you use: **RMControl app (18.2.5)**, **Bailey's Bed
+  Control app (older)**, **INNOVA app (Richmat)**, **LP Adjustable Base app (2.0)**
+  or **W.Silver Products app (1.1)**. The phone may show AppRMControl as RMControl.
+- Setup then asks for the remote layout. The first four characters of the Bluetooth
+  name preselect it, whatever their case. The aliases and choosers in the table
+  below count only at the start of the name.
+- Detection: none. A matching name only adds these apps as candidates beside the
+  detected Richmat route.
+- **Connection:** the apps take the third Bluetooth service and its first two
+  characteristics by position, and read no UUID. If the second characteristic has
+  the Write property, the bed takes bare characters there. Otherwise it takes
+  frames on the first one. INNOVA and LP know only bare characters. Home Assistant
+  follows the same rule, and counts the generic services that some adapters hide.
+- Keys with no framed code exist only on a bare connection. Home Assistant remembers
+  the connection a bed has, and lists the keys that work on it. If none of a
+  layout's keys do, the bed reports that the remote does not fit it.
+
+#### Controls
+
+Each layout has the motors, presets, memories, light, massage keys and timers its
+remote shows, listed in the table below.
+
+- **Motors** are named by the section the app's picture fills. BERM and I5RM draw
+  head and back on one pair of keys and the back alone on another. Where the
+  pictures contradict each other or show no section, the motor keeps a number:
+  V9RM, VMRM and VNRM (**Motor 1** and **Motor 3**), UNRM (**Motor 3**) and U3RM
+  (**Motor 3**, **4** and **5**). The same key can move another section on another
+  remote. GMRM prints only GM1 to GM6, so its motors are named from the same six
+  codes on the other Richmat remotes.
+- **U3RM** has one pair of arrows whose motor follows the last preset pressed, and
+  starts on head and lumbar. **GVRM** starts in head mode and has a leg mode. Both
+  choices only live in the phone, so Home Assistant offers every motor and massage
+  key directly.
+- **Saving** a preset or memory, programming a position on ONRM and THRM, and
+  resetting the bed's settings ask for confirmation. On U3RM the reset is a long
+  press of Flat in the app.
+- On a framed bed AppRMControl recalls a preset again right after saving it. Home
+  Assistant only saves, so that a save never starts a movement.
+- A2RM's older apps swap the save keys of memory 2 and 3. Home Assistant saves each
+  memory to the slot it recalls.
+- **Light** is a toggle. I1RM, ZRA0 and U5RM (INNOVA, LP and W.Silver) have separate
+  on and off keys and get a light. IBRM only has the off key.
+- B8RM's plus and minus and ONRM's P keep the names on the remote. P may program a
+  position, so it starts disabled and asks for confirmation.
+- V8RM and ZR50 have no 30 minute timer on a framed bed in AppRMControl, nor V8RM in
+  Bailey's: the app would send the factory reset there. BERM's Massage heading also
+  sends that byte and is not offered. V8RM's framed TV key is left out of the same two
+  apps, because its code belongs to no preset.
+
+A preset the remote repeats while held, and the raise-only key of U8RM, V5RM, V6RM
+and VARM, accept a [renewable hold](../SERVICES.md#renewable-holds) and
+[Hold control](../SERVICES.md#hold_control). A press of one sends the configured
+number of pulses.
+
+<!-- generated:richmat-early -->
+<!-- Generated by scripts/generate_codec_docs.py from the codec and profile data. Edit those, not this block. -->
+
+Letters mark each app in the key table.
+
+| App | Layouts | Bed connections | Name prefixes | Recall and save | Alarm layouts |
+|---|---|---|---|---|---|
+| RMControl (18.2.5) (A) | 116 | bare and framed | ZRS0 offers B8TT, B9TT; ZRS1 offers ZRI0, I4RM, I5RM; ZRS2 offers ZR00, ZR01 | 1 write and a release; framed: 2 recall writes, no release | I3RM, U4RM, V4RM, X1RM, ZR10, ZR50 |
+| Bailey's Bed Control (older) (B) | 127 | bare and framed | ZR12 opens UMRM; ZR90 opens S9RM; ZRS0 offers B8TT, B9TT; ZRS1 offers ZRI0, I4RM, I5RM; ZRS2 offers ZR00, ZR01 | 1 write and a release; framed: 1 recall write, no release | I3RM, IGRM, U4RM, V4RM, X1RM, ZR10, ZR50 |
+| INNOVA (Richmat) (I) | 49 | bare only | layout code only | 3 writes and a release | none |
+| LP Adjustable Base (2.0) (L) | 61 | bare only | layout code only | 3 writes and a release | none |
+| W.Silver Products (1.1) (W) | 135 | bare and framed | ZR12 opens UMRM; ZR90 opens S9RM; ZRS0 offers B8TT, B9TT; ZRS1 offers ZRI0, I4RM, I5RM; ZRS2 offers ZR00, ZR01 | 1 write and a release; framed: 1 recall write, no release | I3RM, IGRM, M3RM, O1RM, O4RM, U2RM, U4RM, ULRM, V2RM, V4RM, W2RM, X1RM, Y3RM, ZR10, ZR50 |
+
+| Step | Bytes and time |
+|---|---|
+| Framed greeting | `6E 02 01 00 71` once notifications are on, then 500 ms |
+| Held key | every 100 ms, then one release |
+| Tap | one write, then a release 100 ms later |
+| Release | `6E` bare, `6E 01 00 6E DD` framed |
+| BERM and THRM press | `6D` before the first write |
+| Alarm query and answer | `6E 08 01 01 78`, `6E 09 01 00 78` within 5000 ms |
+| Alarm in 90 minutes, zero gravity with massage | `6E 05 5A 00 CD`, 50 ms, `6E 06 00 79 ED` |
+| Alarm off | `6E 05 00 00 73`, `6E 06 00 00 74` |
+
+Keys show the byte a bare connection takes, and the code in the frame where it
+differs (`34→24`). A key marked `!` has no framed code, so it exists only on a
+bare connection. `*` is a preset the remote repeats while held. Two codes are up
+and down, or recall and save.
+
+| Layouts | Apps | Keys |
+|---|---|---|
+| 6BRM | AIL | Back `34!/37!`; Legs `36!/41!`; Back and legs `38!/39!` |
+| 6BRM | BW | Back `34→24/37→25`; Legs `36→26/41→27`; Back and legs `38→29/39→2A` |
+| A2RM | ABIL | Back `24!/25!`; Legs `26!/27!`; Back and legs `29!/2A!`; Memory 1 `2E!/2B!`; Memory 2 `2F!/2C!`; Memory 3 `30!/2D!`; Head massage `32!`; Foot massage `33!`; Massage intensity up `34!`; Massage intensity down `35!`; Massage speed up `36!`; Massage speed down `37!`; Massage wave `39!`; Pulse massage `38!`; Constant massage `3A!` |
+| A2RM | W | Back `24/25`; Legs `26/27`; Back and legs `29/2A`; Memory 1 `2E/2B`; Memory 2 `2F/2C`; Memory 3 `30/2D`; Head massage `32`; Foot massage `33`; Massage intensity up `34`; Massage intensity down `35`; Massage speed up `36`; Massage speed down `37`; Massage wave `39`; Pulse massage `38`; Constant massage `3A` |
+| A3RM | ABW | Back `35!/38!`; Legs `37!/41!`; Back and legs `36!/39!`; Flat `31!`; Zero gravity `34!*`; TV `33!*`; Lounge `32!*`; Memory 1 `42!/43!`; Memory 2 `44!/45!`; Light `46!`; Massage intensity up `48!`; Massage intensity down `4B!`; Massage mode `4A!`; Massage timer / all on `4C!`; Timer 10 `5F!`; Timer 20 `63!`; Timer 30 `61!` |
+| A3RM | IL | Back `35!/38!`; Legs `37!/41!`; Back and legs `36!/39!`; Flat `31!*`; Zero gravity `34!*`; TV `33!*`; Lounge `32!*`; Memory 1 `42!/43!`; Memory 2 `44!/45!`; Light `46!`; Massage intensity up `48!`; Massage intensity down `4B!`; Massage mode `4A!`; Massage timer / all on `4C!`; Timer 10 `4C!`; Timer 20 `4D!`; Timer 30 `4E!` |
+| A6RM | ABIL | Back `24!/25!`; Legs `26!/27!`; Flat `31!*`; Zero gravity `45!/66!` |
+| A6RM | W | Back `24/25`; Legs `26/27`; Flat `31*`; Zero gravity `45/66!` |
+| A7RM, VJRM | ABW | Back `24/25`; Legs `26/27`; Flat `31`; Memory 1 `2E/2B` |
+| A7RM | IL | Back `24!/25!`; Legs `26!/27!`; Flat `31!`; Memory 1 `2E!/2B!` |
+| B1RM | ABIL | Back `24!/25!`; Legs `26!/27!`; Flat `31!*`; Light `3C!`; Head massage `32!`; Foot massage `33!`; Low massage `67!`; High massage `68!`; Massage off `5A!` |
+| B1RM | W | Back `24/25`; Legs `26/27`; Flat `31`; Light `3C`; Head massage `32`; Foot massage `33`; Low massage `67`; High massage `68`; Massage off `5A` |
+| B2RM | ABL | Back `24!/25!` |
+| B2RM | W | Back `24/25` |
+| B6RM, B6RU | ABILW | Back `24!/25!`; Legs `26!/27!`; Back and legs `29!/2A!` |
+| B7RM | ABIL | Back `24!/25!`; Legs `26!/27!`; Back and legs `29!/2A!`; Flat `31!*` |
+| B7RM | W | Back `24/25`; Legs `26/27`; Back and legs `29/2A`; Flat `31*` |
+| B8RM | ABW | Back `24!/25!`; Legs `26!/27!`; Flat `31!`; Zero gravity `45!/66!`; Massage plus `48!`; Massage minus `4B!` |
+| B8TT | ABW | Back `24/25`; Legs `26/27`; Flat `31`; Zero gravity `45/66`; Foot massage up `4E`; Foot massage down `4F` |
+| B9TT | ABW | Back `24/25`; Legs `26/27`; Flat `31`; Zero gravity `45/66`; Memory 1 `2E/2B`; Foot massage up `4E`; Foot massage down `4F`; Massage on/off `5D`; Massage off `47`; Reset `62` |
+| BERM | ABW | Back `42!/43!`; Legs `37!/41!`; Head and back `35!/38!`; Pillow `44!/45!`; Flat `31!*`; Zero gravity `34!*`; TV `33!*`; Lounge `32!*`; Light `36!`; Head massage up `46!`; Head massage down `49!`; Foot massage up `48!`; Foot massage down `4B!`; Massage mode `4A!`; Massage off `47!`; Timer 15 `5F!`; Timer 20 `63!`; Timer 30 `61!` |
+| BERM | IL | Back `42!/43!`; Legs `37!/41!`; Head and back `35!/38!`; Pillow `44!/45!`; Flat `31!*`; Zero gravity `34!*`; TV `33!*`; Lounge `32!*`; Light `36!`; Head massage up `46!`; Head massage down `49!`; Foot massage up `48!`; Foot massage down `4B!`; Massage mode `4A!`; Massage off `47!`; Timer 15 `4C!`; Timer 20 `4D!`; Timer 30 `4E!` |
+| BZRM | ABILW | Back `24!/25!`; Legs `26!/27!`; Flat `31!*`; Zero gravity `45!/66!`; TV `58!/64!`; Lounge `59!/65!`; Memory 1 `2E!/2B!`; Memory 2 `30!/2D!`; Memory 3 `2F!/2C!`; Relax position `70!*`; Light `3C!`; Massage intensity up `34!`; Massage intensity down `35!`; Massage mode `48!`; Massage off `5F!`; Timer 10 `5F!`; Timer 20 `63!`; Timer 30 `61!` |
+| D0RM | W | Back `24/25`; Legs `26/27`; Flat `31`; Zero gravity `45/66`; Anti-snore `46/69`; Memory 1 `2E/2B`; Memory 2 `2F/2C`; Light `3C`; Head massage `4C`; Foot massage `4E`; Massage mode `48`; Massage off `5E`; Timer 120 `5F`; Timer 180 `63`; Timer 300 `61` |
+| D2RM | ABIL | Back `24!/25!`; Legs `26!/27!`; Back and legs `29!/2A!`; Flat `31!*`; Zero gravity `45!*`; TV `58!*`; Memory 1 `2E!/2B!`; Memory 2 `2F!/2C!`; Light `3C!`; Head massage `4C!`; Foot massage `4E!`; Massage mode `48!`; Massage off `5F!` |
+| D2RM | W | Back `24/25`; Legs `26/27`; Back and legs `29/2A`; Memory 1 `2E/2B`; Memory 2 `2F/2C` |
+| D4RM | A | Back `24/25`; Legs `26/27`; Lumbar `41/42`; Tilt `3F/40`; Flat `31`; Zero gravity `45`; Anti-snore `46`; TV `58`; Memory 1 `2E/2B`; Memory 2 `2F/2C`; Light `3C`; Head massage `4C`; Foot massage `4E`; Massage mode `48`; Massage off `5F` |
+| D4RM | BW | Back `24/25`; Legs `26/27`; Lumbar `41/42`; Tilt `3F/40`; Flat `31`; Zero gravity `45/66`; Anti-snore `46/69`; TV `58/64`; Memory 1 `2E/2B`; Memory 2 `2F/2C`; Light `3C`; Head massage `4C`; Foot massage `4E`; Massage mode `48`; Massage off `5F` |
+| D4RM | IL | Back `24!/25!`; Legs `26!/27!`; Lumbar `41!/42!`; Tilt `3F!/40!`; Flat `31!*`; Zero gravity `45!*`; Anti-snore `46!*`; TV `58!*`; Memory 1 `2E!/2B!`; Memory 2 `2F!/2C!`; Light `3C!`; Head massage `4C!`; Foot massage `4E!`; Massage mode `48!`; Massage off `5F!` |
+| GMRM | ABW | Back `34!/37!`; Legs `36!/41!`; Back and legs `38!/39!` |
+| GVRM | ABILW | Legs `33!/34!`; Head `31!/32!`; Flat `45!*`; Zero gravity `44!*`; TV `42!*`; Lounge `43!*`; Light `46!`; Head massage on/off `35!`; Foot massage on/off `36!`; Head massage up `37!`; Head massage down `38!`; Foot massage up `39!`; Foot massage down `41!`; Massage off `47!` |
+| I1RM | ABW | Back `24!/25!`; Legs `26!/27!`; Flat `31!*`; Zero gravity `45!/66!`; Anti-snore `46!/69!`; TV `58!/64!`; Memory 1 `2E!/2B!`; Memory 2 `2F!/2C!`; Light `3C!`; Light off `75!`; Head massage `4C!`; Foot massage `4E!`; Massage mode `48!`; Massage off `5E!`; Timer 10 `5F!`; Timer 20 `63!`; Timer 30 `61!` |
+| I1RM | L | Legs `26!/27!`; Pillow `3F!/40!`; Flat `31!*`; Zero gravity `45!/66!`; Anti-snore `46!/69!`; TV `58!/64!`; Memory 1 `2E!/2B!`; Memory 2 `2F!/2C!`; Light `3C!`; Light off `75!`; Head massage `4C!`; Foot massage `4E!`; Massage mode `48!`; Massage off `5E!`; Timer 10 `5F!`; Timer 20 `63!`; Timer 30 `61!` |
+| I2RM | ABW | Back `24/25`; Legs `26/27`; Back and legs `29/2A`; Flat `31`; Zero gravity `45/66`; Anti-snore `46/69`; TV `58/64`; Memory 1 `2E/2B`; Memory 2 `2F/2C`; Light `3C`; Head massage `4C`; Foot massage `4E`; Massage mode `48`; Massage on/off `5D` |
+| I2RM | L | Back `24!/25!`; Legs `26!/27!`; Back and legs `29!/2A!`; Flat `31!`; Zero gravity `45!/66!`; Anti-snore `46!/69!`; TV `58!/64!`; Memory 1 `2E!/2B!`; Memory 2 `2F!/2C!`; Light `3C!`; Head massage `4C!`; Foot massage `4E!`; Massage mode `48!`; Massage on/off `5D!` |
+| I3RM | ABW | Back `24/25`; Legs `26/27`; Back and legs `29/2A`; Flat `31`; Zero gravity `45/66`; Anti-snore `46/69`; TV `58/64`; Lounge `59/65`; Memory 1 `2E/2B`; Memory 2 `2F/2C` |
+| I3RM | L | Back `24!/25!`; Legs `26!/27!`; Back and legs `29!/2A!`; Flat `31!*`; Zero gravity `45!/66!`; Anti-snore `46!/69!`; TV `58!/64!`; Lounge `59!/65!`; Memory 1 `2E!/2B!`; Memory 2 `2F!/2C!` |
+| I4RM | ABW | Back `24/25`; Legs `26/27`; Pillow `3F/40`; Flat `31`; Zero gravity `45/66`; Anti-snore `46/69`; Memory 1 `2E/2B`; Light `3C`; Head massage up `4C`; Head massage down `4D`; Foot massage up `4E`; Foot massage down `4F`; Massage wave `39`; Massage off `47`; Reset `62` |
+| I5RM | ABW | Back `41/42`; Legs `26/27`; Head and back `24/25`; Pillow `3F/40`; Flat `31`; Zero gravity `45/66`; Anti-snore `46/69`; Memory 1 `2E/2B`; Memory 2 `2F/2C`; Light `3C`; Head massage up `4C`; Head massage down `4D`; Foot massage up `4E`; Foot massage down `4F`; Massage wave `39`; Massage off `47`; Reset `62` |
+| I6RM | ABW | Memory 1 `2E!/2B!`; Memory 2 `2F!/2C!` |
+| I7RM | ABW | Back `24/25`; Legs `26/27`; Flat `31`; Zero gravity `45/66`; Anti-snore `46/69`; Memory 1 `2E/2B`; Light `3C`; Head massage `4C`; Foot massage `4E`; Massage mode `48`; Massage on/off `5D` |
+| I8RM | ABW | Back `24!/25!`; Legs `26!/27!`; Pillow `3F!/40!`; Flat `31!`; Anti-snore `46!/69!`; Memory 1 `2E!/2B!`; Light `3C!`; Head massage `4C!`; Foot massage `4E!`; Massage mode `48!`; Massage on/off `5D!` |
+| I9RM | ABW | Back `24/25`; Legs `26/27`; Flat `31`; Anti-snore `46/69`; Memory 1 `2E/2B`; Head massage on/off `32` |
+| IARM | ABW | Back `24/25`; Legs `26/27`; Back and legs `29/2A`; Flat `31`; Zero gravity `45/66`; TV `58/64`; Memory 1 `2E/2B`; Memory 2 `2F/2C`; Light `3C`; Head massage `4C`; Foot massage `4E`; Massage mode `48`; Massage off `5F` |
+| IBRM | ABW | Back `24!/25!`; Legs `26!/27!`; Flat `31!*`; Zero gravity `45!/66!`; Anti-snore `46!/69!`; TV `58!/64!`; Memory 1 `2E!/2B!`; Light off `75!`; Head massage `4C!`; Foot massage `4E!`; Massage mode `48!`; Massage off `5E!`; Timer 10 `5F!`; Timer 20 `63!`; Timer 30 `61!` |
+| ICRM | ABW | Back `24!/25!`; Legs `26!/27!`; Pillow `3F!/40!`; Flat `31!`; Zero gravity `45!/66!`; Anti-snore `46!/69!`; Memory 1 `2E!/2B!`; Light `3C!`; Head massage `4C!`; Foot massage `4E!`; Massage mode `48!`; Massage on/off `5D!` |
+| IDRM | ABW | Back `24!/25!`; Legs `26!/27!`; Back and legs `29!/2A!`; Flat `31!`; Zero gravity `45!/66!`; TV `58!/64!`; Memory 1 `2E!/2B!`; Light `3C!` |
+| IERM | ABW | Back `24!/25!`; Legs `26!/27!`; Flat `31!`; Zero gravity `45!/66!`; Anti-snore `46!/69!`; Memory 1 `2E!`; Light `3C!`; Head massage `4C!`; Foot massage `4E!`; Massage mode `48!`; Massage on/off `5D!`; Massage off `5E!` |
+| IFRM | ABW | Back `24/25`; Legs `26/27`; Flat `31`; Anti-snore `46/69`; Memory 1 `2E/2B`; Massage on/off `5D` |
+| IGRM | BW | Back `24/25`; Legs `26/27`; Pillow `3F/40`; Flat `31`; Zero gravity `45/66`; Anti-snore `46/69`; TV `58/64`; Lounge `59/65`; Light `3C`; Head massage up `4C`; Foot massage up `4E`; Massage mode `48`; Massage off `5E` |
+| M3RM | AB | Back `24!/25!`; Legs `26!/27!`; Pillow `3F/40`; Flat `31!`; Zero gravity `45!/66!`; TV `58!/64!`; Lounge `59!/65!`; Memory 1 `2E!/2B!`; Memory 2 `2F!/2C!`; Light `3C!`; Head massage `4C!`; Foot massage `4E!`; Massage mode `48!`; Massage off `5F!`; Timer 10 `5F!`; Timer 20 `63!`; Timer 30 `61!` |
+| M3RM | IL | Back `24!/25!`; Legs `26!/27!`; Pillow `3F!/40!`; Flat `31!*`; Zero gravity `45!/66!`; TV `58!/64!`; Lounge `59!/65!`; Memory 1 `2E!/2B!`; Memory 2 `2F!/2C!`; Light `3C!`; Head massage `4C!`; Foot massage `4E!`; Massage mode `48!`; Massage off `5F!`; Timer 10 `5F!`; Timer 20 `63!`; Timer 30 `61!` |
+| M3RM | W | Back `24/25`; Legs `26/27`; Pillow `3F/40`; Flat `31`; Zero gravity `45/66`; TV `58/64`; Lounge `59/65`; Memory 1 `2E/2B`; Memory 2 `2F/2C`; Light `3C`; Head massage `4C`; Foot massage `4E`; Massage mode `48`; Massage off `5F`; Timer 10 `5F`; Timer 20 `63`; Timer 30 `61` |
+| M5RM | ABILW | Back `24!/25!`; Legs `26!/27!`; Headrest `73!/74!`; Lumbar `71!/72!`; Zero gravity motor `3F!/40!`; TV `58!/64!`; Lounge `59!/65!`; Memory 1 `2E!/2B!`; Memory 2 `2F!/2C!`; Memory 3 `30!/2D!`; Relax position `45!/66!`; Light `3C!` |
+| M9RM | ABW | Back `24/25`; Legs `26/27`; Flat `31`; Zero gravity `6B/6A`; Memory 1 `2E/2B`; Reset `62` |
+| M9RM | IL | Back `24!/25!`; Legs `26!/27!`; Flat `31!*`; Zero gravity `6B!/6A!`; Memory 1 `2E!/2B!`; Reset `62!` |
+| MLRM | A | Back `24/25`; Legs `26/27`; Flat `31`; Zero gravity `45/66`; Anti-snore `46/69`; Memory 1 `2E/2B`; Light `3C`; Head massage up `4C`; Head massage down `4D`; Foot massage up `4E`; Foot massage down `4F`; Massage wave `39`; Timer 15 `5F`; Timer 30 `61`; Reset `62` |
+| MLRM | BW | Back `24/25`; Legs `26/27`; Flat `31`; Zero gravity `45/66`; Anti-snore `46/69`; Memory 1 `2E/2B`; Light `3C`; Head massage up `4C`; Head massage down `4D`; Foot massage up `4E`; Foot massage down `4F`; Massage wave `39`; Massage off `47`; Timer 15 `5F`; Timer 30 `61`; Reset `62` |
+| MLRM | IL | Back `24!/25!`; Legs `26!/27!`; Flat `31!*`; Zero gravity `45!/66!`; Anti-snore `46!/69!`; Memory 1 `2E!/2B!`; Light `3C!`; Head massage up `4C!`; Head massage down `4D!`; Foot massage up `4E!`; Foot massage down `4F!`; Massage wave `39!`; Timer 15 `5F!`; Timer 30 `63!`; Reset `62!` |
+| MMRM | ABW | Back `35!/38!`; Legs `37!/41!`; Back and legs `36!/39!`; Flat `31!*`; Zero gravity `34!*`; TV `32!*`; Lounge `33!*`; Memory 1 `42!*/43!`; Memory 2 `44!*/45!`; Light `46!`; Massage intensity up `48!`; Massage intensity down `4B!`; Massage mode `4A!`; Massage timer / all off `49!`; Timer 10 `5F!`; Timer 20 `63!`; Timer 30 `61!` |
+| MMRM | IL | Back `35!/38!`; Legs `37!/41!`; Back and legs `36!/39!`; Flat `31!*`; Zero gravity `34!*`; TV `32!*`; Lounge `33!*`; Memory 1 `42!*/43!`; Memory 2 `44!*/45!`; Light `46!`; Massage intensity up `48!`; Massage intensity down `4B!`; Massage mode `4A!`; Massage timer / all off `49!`; Timer 10 `4C!`; Timer 20 `4D!`; Timer 30 `4E!` |
+| MRRM | ABILW | Back `24!/25!`; Legs `26!/27!`; Pillow `40!/3F!`; Flat `31!*`; Zero gravity `45!/66!`; TV `58!/64!`; Lounge `59!/65!`; Memory 1 `2E!/2B!`; Memory 2 `2F!/2C!`; Light `3C!`; Head massage `4C!`; Foot massage `4E!`; Massage mode `48!`; Massage off `5F!`; Timer 10 `5F!`; Timer 20 `63!`; Timer 30 `61!` |
+| O1RM | A | Back `24!/25!`; Legs `26!/27!`; Pillow `3F!/40!`; Flat `31!`; Zero gravity `45!/66!`; Anti-snore `46!/69!`; TV `58!/64!`; Memory 1 `2E!/2B!`; Memory 2 `2F!/2C!`; Light `3C!`; Head massage `4C!`; Foot massage `4E!`; Massage mode `48!`; Massage timer / all off `5F!`; Timer 10 `5F!`; Timer 20 `63!`; Timer 30 `61!` |
+| O1RM | B | Back `24!/25!`; Legs `26!/27!`; Pillow `3F!/40!`; Flat `31`; Zero gravity `45!/66!`; Anti-snore `46/69`; TV `58!/64!`; Memory 1 `2E!/2B!`; Memory 2 `2F!/2C!`; Light `3C!`; Head massage `4C!`; Foot massage `4E!`; Massage mode `48!`; Massage timer / all off `5F!`; Timer 10 `5F!`; Timer 20 `63!`; Timer 30 `61!` |
+| O1RM | W | Back `24/25`; Legs `26/27`; Pillow `3F/40`; Flat `31`; Zero gravity `45/66`; Anti-snore `46/69`; TV `58/64`; Memory 1 `2E/2B`; Memory 2 `2F/2C`; Light `3C`; Head massage `4C`; Foot massage `4E`; Massage mode `48`; Massage timer / all off `5F`; Timer 10 `5F`; Timer 20 `63`; Timer 30 `61` |
+| O2RM | AB | Back `24!/25!`; Legs `26!/27!`; Back and legs `29!/2A!`; Flat `31!*`; Zero gravity `45!/66!`; TV `58!*`; Lounge `59!*`; Memory 1 `2E!/2B!`; Memory 2 `2F!/2C!`; Light `3C!`; Massage intensity up `34!`; Massage intensity down `35!`; Massage mode `48!`; Massage timer / all off `5F!`; Timer 10 `5F!`; Timer 20 `63!`; Timer 30 `61!` |
+| O2RM | W | Back `24/25`; Legs `26/27`; Back and legs `29/2A`; Flat `31`; Zero gravity `45`; TV `58`; Lounge `59`; Memory 1 `2E/2B`; Memory 2 `2F/2C`; Light `3C`; Massage intensity up `34`; Massage intensity down `35`; Massage mode `48`; Massage timer / all off `5F`; Timer 10 `5F`; Timer 20 `63`; Timer 30 `61` |
+| O3RM | AB | Back `24!/25!`; Legs `26!/27!`; Back and legs `29!/2A!`; Flat `31!`; Zero gravity `45!/66!`; TV `58!/64!`; Lounge `59!/65!`; Memory 1 `2E!/2B!`; Memory 2 `2F!/2C!`; Memory 3 `30!/2D!`; Head massage `4C!`; Foot massage `4E!`; Massage mode `48!`; Massage timer / all off `5F!`; Timer 10 `5F!`; Timer 20 `63!`; Timer 30 `61!` |
+| O3RM | W | Back `24/25`; Legs `26/27`; Back and legs `29/2A`; Flat `31`; Zero gravity `45/66`; TV `58/64`; Lounge `59/65`; Memory 1 `2E/2B`; Memory 2 `2F/2C`; Memory 3 `30/2D`; Head massage `4C`; Foot massage `4E`; Massage mode `48`; Massage timer / all off `5F`; Timer 10 `5F`; Timer 20 `63`; Timer 30 `61` |
+| O4RM | AB | Back `24!/25!`; Legs `26!/27!`; Flat `31!`; Zero gravity `45!`; Anti-snore `46!`; TV `58!`; Memory 1 `2E/2B`; Memory 2 `2F/2C`; Light `3C!`; Head massage up `4C!`; Head massage down `4D!`; Foot massage up `4E!`; Foot massage down `4F!`; Massage speed up `36!`; Massage speed down `37!`; Massage mode `48!`; Massage off `47!` |
+| O4RM | W | Back `24/25`; Legs `26/27`; Flat `31`; Zero gravity `45/66`; Anti-snore `46/69`; TV `58/64`; Memory 1 `2E/2B`; Memory 2 `2F/2C`; Light `3C`; Head massage up `4C`; Head massage down `4D`; Foot massage up `4E`; Foot massage down `4F`; Massage speed up `36`; Massage speed down `37`; Massage mode `48`; Massage off `47` |
+| OMRM | AB | Back `24!/25!`; Legs `26!/27!`; Flat `31!`; Memory 1 `2E!/2B!`; Position 1 `21!`; Position 2 `23!`; Position 3 `22!`; Light `3C!`; Head massage on/off `32!`; Foot massage on/off `33!`; Massage intensity up `34!`; Massage intensity down `35!`; Massage speed up `36!`; Massage speed down `37!`; Massage wave `39!`; Pulse massage `38!`; Constant massage `3A!` |
+| OMRM | W | Back `24/25`; Legs `26/27`; Flat `31`; Memory 1 `2E/2B`; Position 1 `21`; Position 2 `23`; Position 3 `22`; Light `3C`; Head massage on/off `32`; Foot massage on/off `33`; Massage intensity up `34`; Massage intensity down `35`; Massage speed up `36`; Massage speed down `37`; Massage wave `39`; Pulse massage `38`; Constant massage `3A` |
+| ONRM | ABILW | Back `34!/37!`; Legs `36!/41!`; Flat `38!*`; Position 1 `31!*`; Position 2 `32!*`; Position 3 `33!*`; Program a position `35!`; Remote key P `39!`; Light `43!`; Head massage on/off `42!`; Foot massage on/off `44!`; Massage intensity up `4A!`; Massage intensity down `4B!`; Massage speed up `48!`; Massage speed down `49!`; Massage wave `45!`; Pulse massage `46!`; Constant massage `47!` |
+| OORM | AB | Back `24/25`; Legs `26/27`; Flat `31`; Memory 1 `2E/2B`; Position 1 `21!`; Position 2 `22!`; Position 3 `23!`; Light `3C`; Head massage on/off `32`; Foot massage on/off `33`; Massage intensity up `34`; Massage intensity down `35`; Massage speed up `36`; Massage speed down `37`; Massage wave `39`; Pulse massage `38`; Constant massage `3A` |
+| OORM | W | Back `24/25`; Legs `26/27`; Flat `31`; Memory 1 `2E/2B`; Position 1 `21`; Position 2 `22`; Position 3 `23`; Light `3C`; Head massage on/off `32`; Foot massage on/off `33`; Massage intensity up `34`; Massage intensity down `35`; Massage speed up `36`; Massage speed down `37`; Massage wave `39`; Pulse massage `38`; Constant massage `3A` |
+| OPRM | BW | Back `24/25`; Legs `26/27`; Back and legs `29/2A`; Flat `31`; Zero gravity `45/66`; Anti-snore `46/69`; TV `58/64`; Memory 1 `2E/2B`; Memory 2 `2F/2C`; Light `3C`; Head massage `4C`; Foot massage `4E`; Massage mode `48`; Massage timer / all off `5F`; Timer 10 `5F`; Timer 20 `63`; Timer 30 `61` |
+| OQRM | W | Back `24/25`; Legs `26/27`; Back and legs `29/2A`; Flat `31`; Zero gravity `45/66`; Anti-snore `46/69`; TV `58/64`; Memory 1 `2E/2B`; Memory 2 `2F/2C`; Memory 3 `30/2D`; Head massage `4C`; Foot massage `4E`; Massage mode `48`; Massage timer / all off `5F`; Timer 10 `5F`; Timer 20 `63`; Timer 30 `61` |
+| P9RM | ABIL | Back `24!/25!`; Legs `26!/27!`; Flat `31!*`; Memory 1 `2E!/2B!`; Memory 2 `2F!/2C!` |
+| P9RM | W | Back `24/25`; Legs `26/27`; Flat `31*`; Memory 1 `2E/2B`; Memory 2 `2F/2C` |
+| R2RM | ABLW | Back `35!/38!`; Legs `37!/41!`; Back and legs `36!/39!`; Flat `31!*`; Zero gravity `34!*`; TV `33!*`; Lounge `32!*`; Memory 1 `42!*/43!`; Memory 2 `44!*/45!`; Light `46!`; Head massage up `49!`; Head massage down `4A!`; Foot massage up `48!`; Foot massage down `4B!`; Low massage `4C!`; Medium massage `4D!`; High massage `4E!`; Massage off `50!` |
+| R5RM | ABW | Back `24/25`; Legs `26/27`; Back and legs `29/2A`; Flat `31`; Zero gravity `45/66`; TV `58/64`; Lounge `59/65`; Memory 1 `2E/2B`; Memory 2 `2F/2C`; Light `3C`; Head massage `4C`; Foot massage `4E`; Massage mode `48`; Massage off `5F`; Timer 10 `5F`; Timer 20 `63`; Timer 30 `61` |
+| R5RM, UFRM | IL | Back `24!/25!`; Legs `26!/27!`; Back and legs `29!/2A!`; Flat `31!*`; Zero gravity `45!/66!`; TV `58!/64!`; Lounge `59!/65!`; Memory 1 `2E!/2B!`; Memory 2 `2F!/2C!`; Light `3C!`; Head massage `4C!`; Foot massage `4E!`; Massage mode `48!`; Massage timer / all on `5F!`; Timer 10 `5F!`; Timer 20 `63!`; Timer 30 `61!` |
+| R6RM | ABILW | Back `24!/25!`; Legs `26!/27!`; Back and legs `29!/2A!`; Flat `31!*`; Position 1 `2E!/2B!`; Position 2 `2F!/2C!`; Position 3 `30!/2D!`; Head massage on/off `32!`; Foot massage on/off `33!`; Massage intensity up `34!`; Massage intensity down `35!`; Massage speed up `36!`; Massage speed down `37!`; Massage wave `39!`; Pulse massage `38!`; Constant massage `3A!` |
+| S9RM | ABW | Back `24/25`; Legs `26/27`; Flat `31`; Zero gravity `45/66`; Anti-snore `46/69`; Reset `62` |
+| S9RM | IL | Back `24!/25!`; Legs `26!/27!`; Flat `31!*`; Zero gravity `45!/66!`; Anti-snore `46!/69!`; Reset `62!` |
+| SARM | BW | Back `24/25`; Legs `26/27`; Flat `31`; Zero gravity `45/66`; Anti-snore `46/69` |
+| T0RM | BW | Back `24/25`; Legs `26/27`; Zero gravity motor `3F/40`; Flat `31` |
+| T1RM | ABILW | Back `26!/27!`; Pillow `24!/25!`; Thighs `3F!/40!`; Lower legs `41!/42!`; Memory 1 `2E!/2B!`; Memory 2 `2F!/2C!`; Light `3C!` |
+| T2RM | BW | Back `24/25`; Legs `26/27`; Pillow `3F/40`; Flat `31` |
+| THRM | ABILW | Back `34!/37!`; Legs `36!/41!`; Back and legs `38!/39!`; Position 1 `31!*`; Position 2 `32!*`; Position 3 `33!*`; Program a position `35!`; Light `43!`; Head massage on/off `42!`; Foot massage on/off `44!`; Massage intensity up `4A!`; Massage intensity down `4B!`; Massage speed up `48!`; Massage speed down `49!`; Massage wave `45!`; Pulse massage `46!`; Constant massage `47!` |
+| TLRM | ABW | Back `24/25`; Legs `26/27`; Back and legs `29/2A`; Light `3C` |
+| TLRM | IL | Back `24!/25!`; Legs `26!/27!` |
+| TWRM | AIL | Back `34!/37!`; Legs `36!/41!`; Back and legs `38!/39!`; Flat `32!*`; Light `31!` |
+| TWRM | BW | Back `34→24/37→25`; Legs `36→26/41→27`; Back and legs `38→29/39→2A`; Flat `32→31` |
+| TZRM | ABILW | Back `34!/37!`; Legs `36!/41!`; Zero gravity motor `42!/43!`; Flat `32!*` |
+| U1RM | ABW | Back `24/25`; Legs `26/27`; Back and legs `29/2A`; Flat `31`; Zero gravity `45/66`; TV `58/64`; Lounge `59/65`; Memory 1 `2E/2B`; Memory 2 `2F/2C`; Light `3C`; Massage intensity up `34`; Massage intensity down `35`; Massage mode `48`; Massage off `5F`; Timer 10 `5F`; Timer 20 `63`; Timer 30 `61` |
+| U1RM | IL | Back `24!/25!`; Legs `26!/27!`; Back and legs `29!/2A!`; Flat `31!*`; Zero gravity `45!/none`; TV `58!*`; Lounge `59!*`; Memory 1 `2E!/2B!`; Memory 2 `2F!/2C!`; Light `3C!`; Massage intensity up `34!`; Massage intensity down `35!`; Massage mode `48!`; Massage off `5F!`; Timer 10 `5F!`; Timer 20 `63!` |
+| U2RM | ABIL | Back `24!/25!`; Legs `26!/27!`; Zero gravity motor `3F!/40!`; Flat `31!*`; Zero gravity `45!/66!`; TV `58!/64!`; Lounge `59!/65!`; Memory 1 `2E!/2B!`; Memory 2 `2F!/2C!`; Light `3C!`; Massage intensity up `34!`; Massage intensity down `35!`; Massage mode `48!`; Massage off `5F!`; Timer 10 `5F!`; Timer 20 `63!`; Timer 30 `61!` |
+| U2RM | W | Back `24/25`; Legs `26/27`; Zero gravity motor `3F/40`; Flat `31`; Zero gravity `45/66`; TV `58/64`; Lounge `59/65`; Memory 1 `2E/2B`; Memory 2 `2F/2C`; Light `3C`; Massage intensity up `34`; Massage intensity down `35`; Massage mode `48`; Massage off `5F`; Timer 10 `5F`; Timer 20 `63`; Timer 30 `61` |
+| U3RM | AB | Back `24!/25!`; Legs `26!/27!`; Motor 3 `3F!/40!`; Motor 4 `41!/42!`; Motor 5 `71!/72!`; Flat `31!`; Zero gravity `45!/66!`; Anti-snore `46!/69!`; Lounge `59!/65!`; Memory 1 `2E!/2B!`; Tilt position `58!/64!`; Head and lumbar position `6B!/6A!`; Light `3C!`; Head massage `4C!`; Foot massage `4E!`; Massage mode `48!`; Massage timer / all off `5F!`; Timer 10 `5F!`; Timer 20 `63!`; Timer 30 `61!`; Reset `62!` |
+| U3RM | IL | Back `24!/25!`; Legs `26!/27!`; Motor 3 `3F!/40!`; Motor 4 `41!/42!`; Motor 5 `71!/72!`; Flat `31!*`; Lounge `59!*`; Memory 1 `2E!/2B!`; Memory 2 `2F!/2C!`; Light `3C!`; Head massage `4C!`; Foot massage `4E!`; Massage mode `48!`; Massage off `5F!`; Timer 10 `5F!`; Timer 20 `63!`; Timer 30 `61!` |
+| U3RM | W | Back `24/25`; Legs `26/27`; Motor 3 `3F/40`; Motor 4 `41/42`; Motor 5 `71/72`; Flat `31`; Zero gravity `45/66`; Anti-snore `46/69`; Lounge `59/65`; Memory 1 `2E/2B`; Tilt position `58/64`; Head and lumbar position `6B/6A`; Light `3C`; Head massage `4C`; Foot massage `4E`; Massage mode `48`; Massage timer / all off `5F`; Timer 10 `5F`; Timer 20 `63`; Timer 30 `61`; Reset `62` |
+| U4RM | ABW | Back `24/25`; Legs `26/27`; Back and legs `29/2A`; Flat `31`; Zero gravity `45/66`; Anti-snore `46/69`; TV `58/64`; Lounge `59/65`; Memory 1 `2E/2B`; Light `3C`; Head massage up `4C`; Foot massage up `4E`; Massage mode `48`; Massage off `5E`; Timer 10 `5F`; Timer 20 `63`; Timer 30 `61` |
+| U5RM | AB | Back `24/25`; Legs `26/27`; Pillow `3F/40`; Lumbar `41/42`; Flat `31*`; Zero gravity `45/66`; Anti-snore `46/69`; TV `58/64`; Memory 1 `2E/2B`; Memory 2 `2F/2C`; Light `3C`; Head massage `4C`; Foot massage `4E`; Massage mode `48`; Massage off `5E`; Timer 10 `5F`; Timer 20 `63`; Timer 30 `61` |
+| U5RM | IL | Back `24!/25!`; Legs `26!/27!`; Pillow `3F!/40!`; Lumbar `41!/42!`; Flat `31!*`; Zero gravity `45!/66!`; Anti-snore `46!/69!`; TV `58!/64!`; Memory 1 `2E!/2B!`; Memory 2 `2F!/2C!`; Light `3C!`; Light off `75!`; Head massage `4C!`; Foot massage `4E!`; Massage mode `48!`; Massage off `5E!`; Timer 10 `5F!`; Timer 20 `63!`; Timer 30 `61!` |
+| U5RM | W | Back `24/25`; Legs `26/27`; Pillow `3F/40`; Lumbar `41/42`; Flat `31`; Zero gravity `45/66`; Anti-snore `46/69`; TV `58/64`; Memory 1 `2E/2B`; Memory 2 `2F/2C`; Light `3C`; Light off `75`; Head massage `4C`; Foot massage `4E`; Massage mode `48`; Massage off `5E`; Timer 10 `5F`; Timer 20 `63`; Timer 30 `61` |
+| U7RM | A | Back `24/25`; Legs `26/27`; Flat `31*`; Zero gravity `45/66`; Anti-snore `46/69`; Memory 1 `2E/2B`; Light `3C`; Reset `62` |
+| U7RM | BW | Back `24/25`; Legs `26/27`; Flat `31`; Zero gravity `45/66`; Anti-snore `46/69`; Memory 1 `2E/2B`; Light `3C`; Reset `62` |
+| U7RM | IL | Back `24!/25!`; Legs `26!/27!`; Flat `31!*`; Zero gravity `45!/66!`; Anti-snore `46!/69!`; Memory 1 `2E!/2B!`; Light `3C!`; Reset `62!` |
+| U8RM | A | Back `24/25`; Legs `26/27`; Back and legs `29/none`; Flat `31*`; Zero gravity `45/66`; Anti-snore `46/69`; Memory 1 `2E/2B`; Light `3C`; Reset `62` |
+| U8RM | BW | Back `24/25`; Legs `26/27`; Back and legs `29/none`; Flat `31`; Zero gravity `45/66`; Anti-snore `46/69`; Memory 1 `2E/2B`; Light `3C`; Reset `62` |
+| U8RM | IL | Back `24!/25!`; Legs `26!/27!`; Back and legs `29!/none`; Flat `31!*`; Zero gravity `45!/66!`; Anti-snore `46!/69!`; Memory 1 `2E!/2B!`; Light `3C!`; Reset `62!` |
+| U9RM | A | Back `24/25`; Legs `26/27`; Pillow `3F/40`; Seat `41/42`; Flat `31`; Zero gravity `45/66`; Light `3C`; Head massage up `4C`; Head massage down `4D`; Foot massage up `4E`; Foot massage down `4F`; Massage wave `39`; Reset `62` |
+| U9RM | BW | Back `24/25`; Legs `26/27`; Pillow `3F/40`; Seat `41/42`; Flat `31`; Zero gravity `45/66`; Light `3C`; Head massage up `4C`; Head massage down `4D`; Foot massage up `4E`; Foot massage down `4F`; Massage wave `39`; Massage off `47`; Reset `62` |
+| U9RM | IL | Back `24!/25!`; Legs `26!/27!`; Pillow `3F!/40!`; Seat `41!/42!`; Flat `31!*`; Zero gravity `45!/66!`; Light `3C!`; Head massage up `4C!`; Head massage down `4D!`; Foot massage up `4E!`; Foot massage down `4F!`; Massage wave `39!`; Reset `62!` |
+| UARM | A | Back `24/25`; Legs `26/27`; Pillow `3F/40`; Flat `31`; Zero gravity `45/66`; Anti-snore `46/69`; Light `3C`; Head massage up `4C`; Head massage down `4D`; Foot massage up `4E`; Foot massage down `4F`; Massage wave `39`; Massage off `47!`; Timer 15 `5F`; Timer 30 `61`; Reset `62` |
+| UARM | BW | Back `24/25`; Legs `26/27`; Pillow `3F/40`; Flat `31`; Zero gravity `45/66`; Anti-snore `46/69`; Light `3C`; Head massage up `4C`; Head massage down `4D`; Foot massage up `4E`; Foot massage down `4F`; Massage wave `39`; Massage off `47`; Timer 10 `5F`; Timer 20 `61`; Reset `62` |
+| UARM | IL | Back `24!/25!`; Legs `26!/27!`; Pillow `3F!/40!`; Flat `31!*`; Zero gravity `45!/66!`; Anti-snore `46!/69!`; Light `3C!`; Head massage up `4C!`; Head massage down `4D!`; Foot massage up `4E!`; Foot massage down `4F!`; Massage wave `39!`; Timer 15 `5F!`; Timer 30 `63!`; Reset `62!` |
+| UBRM | A | Back `24/25`; Legs `26/27`; Bed tilt `3F/40`; Flat `31`; Zero gravity `45/66`; Anti-snore `46/69`; Light `3C`; Head massage up `4C`; Head massage down `4D`; Foot massage up `4E`; Foot massage down `4F`; Massage wave `39`; Timer 15 `5F`; Timer 30 `61`; Reset `62` |
+| UBRM | BW | Back `24/25`; Legs `26/27`; Bed tilt `3F/40`; Flat `31`; Zero gravity `45/66`; Anti-snore `46/69`; Light `3C`; Head massage up `4C`; Head massage down `4D`; Foot massage up `4E`; Foot massage down `4F`; Massage wave `39`; Massage off `47`; Timer 15 `5F`; Timer 30 `61`; Reset `62` |
+| UBRM | IL | Back `24!/25!`; Legs `26!/27!`; Bed tilt `3F!/40!`; Flat `31!*`; Zero gravity `45!/66!`; Anti-snore `46!/69!`; Light `3C!`; Head massage up `4C!`; Head massage down `4D!`; Foot massage up `4E!`; Foot massage down `4F!`; Massage wave `39!`; Timer 15 `5F!`; Timer 30 `63!`; Reset `62!` |
+| UCRM | ABW | Back `24!/25!`; Legs `26!/27!`; Back and legs `29!/2A!`; Flat `31!`; Zero gravity `45!/66!`; Anti-snore `46!/69!`; TV `58!/64!`; Lounge `59!/65!` |
+| UERM | ABILW | Back `24!/25!`; Legs `26!/27!`; Pillow `3F!/40!`; Flat `31!*`; Zero gravity `45!/66!`; TV `58!/64!`; Lounge `59!/65!`; Memory 1 `2E!/2B!`; Memory 2 `2F!/2C!`; Memory 3 `30!/2D!`; Head massage `4C!`; Foot massage `4E!`; Massage mode `48!`; Massage timer / all on `5F!`; Timer 10 `5F!`; Timer 20 `63!`; Timer 30 `61!` |
+| UFRM | ABW | Back `24/25`; Legs `26/27`; Back and legs `29/2A`; Flat `31`; Zero gravity `45/66`; TV `58/64`; Lounge `59/65`; Memory 1 `2E/2B`; Memory 2 `2F/2C`; Light `3C`; Head massage `4C`; Foot massage `4E`; Massage mode `48`; Massage timer / all off `5F`; Timer 10 `5F`; Timer 20 `63`; Timer 30 `61` |
+| UGRM | ABILW | Head left `26!/27!`; Head right `24!/25!`; Auxiliary `3F!/40!`; Flat `31!*`; Zero gravity `45!/66!`; Anti-snore `46!/69!`; TV `58!/64!`; Memory 1 `2E!/2B!`; Memory 2 `2F!/2C!`; Light `3C!`; Head massage `4C!`; Foot massage `4E!`; Massage mode `48!`; Massage timer / all on `5F!`; Timer 10 `5F!`; Timer 20 `63!`; Timer 30 `61!` |
+| UHRM | ABILW | Back `24!/25!`; Legs `26!/27!`; Lumbar `3F!/40!`; Lumbar in/out `41!/42!`; Flat `31!*`; Zero gravity `45!/66!`; TV `58!/64!`; Lounge `59!/65!`; Light `3C!`; Head massage `4C!`; Foot massage `4E!`; Massage mode `48!`; Massage timer / all on `5F!`; Timer 10 `5F!`; Timer 20 `63!`; Timer 30 `61!` |
+| UIRM | ABW | Back `24/25`; Legs `26/27`; Flat `31`; Zero gravity `45/66`; Anti-snore `46/69`; TV `58/64`; Lounge `59/65`; Memory 1 `2E/2B`; Memory 2 `2F/2C` |
+| UJRM | ABW | Back `24!/25!`; Legs `26!/27!`; Back and legs `29!/2A!`; Flat `31!*`; Zero gravity `45!/66!`; Anti-snore `46!/69!`; Light `3C!`; Head massage up `4C!`; Head massage down `4D!`; Foot massage up `4E!`; Foot massage down `4F!`; Massage wave `39!`; Massage off `47!`; Timer 15 `5F!`; Timer 30 `61!`; Reset `62!` |
+| UKRM | AB | Back `24!/25!`; Legs `26!/27!`; Back and legs `29!/2A!`; Flat `31!`; Zero gravity `45!`; Anti-snore `46!/none`; Memory 1 `2E!/2B!`; Memory 2 `2F!/2C!`; Memory 3 `30!/2D!`; Light `3C!`; Massage intensity up `34!`; Massage intensity down `35!`; Massage mode `48!`; Massage timer / all off `5F!`; Timer 10 `5F!`; Timer 20 `63!`; Timer 30 `61!` |
+| UKRM | W | Back `24/25`; Legs `26/27`; Back and legs `29/2A`; Flat `31`; Zero gravity `45`; Anti-snore `46`; Memory 1 `2E/2B`; Memory 2 `2F/2C`; Memory 3 `30/2D`; Light `3C`; Massage intensity up `34`; Massage intensity down `35`; Massage mode `48!`; Massage timer / all off `5F`; Timer 10 `5F`; Timer 20 `63`; Timer 30 `61` |
+| ULRM | AB | Back `24!/25!`; Legs `26!/27!`; Back and legs `29!/2A!`; Flat `31!`; Zero gravity `45!/66!`; Anti-snore `46!/69!`; Memory 1 `2E!/2B!`; Memory 2 `2F!/2C!`; Memory 3 `30!/2D!`; Light `3C!`; Head massage `4C!`; Foot massage `4E!`; Massage mode `48!`; Massage off `47` |
+| ULRM | W | Back `24/25`; Legs `26/27`; Back and legs `29/2A`; Flat `31`; Zero gravity `45/66`; Anti-snore `46/69`; Memory 1 `2E/2B`; Memory 2 `2F/2C`; Memory 3 `30/2D`; Light `3C`; Head massage `4C`; Foot massage `4E`; Massage mode `48`; Massage off `47` |
+| UMRM | ABW | Back `24/25`; Legs `26/27`; Flat `31`; Zero gravity `45/66`; TV `58/64`; Lounge `59/65`; Memory 1 `2E/2B`; Memory 2 `2F/2C`; Light `3C` |
+| UNRM | ABW | Back `24/25`; Legs `26/27`; Motor 3 `3F/40`; Flat `31`; Zero gravity `45/66`; Anti-snore `46/69`; TV `58/64`; Memory 1 `2E/2B`; Memory 2 `2F/2C`; Light `3C`; Head massage `4C`; Foot massage `4E`; Massage mode `48`; Massage timer / all off `5F`; Timer 10 `5F`; Timer 20 `63`; Timer 30 `61`; Reset `62` |
+| UORM | BW | Back `24/25`; Legs `26/27`; Flat `31`; Zero gravity `45/66`; Anti-snore `46/69`; TV `58/64`; Memory 1 `2E/2B`; Memory 2 `2F/2C`; Light `3C` |
+| UPRM | BW | Back `24/25`; Legs `26/27`; Back and legs `29/2A`; Flat `31`; Zero gravity `45/66`; TV `58/64`; Lounge `59/65`; Light `3C` |
+| V1RM | ABW | Back `24/25`; Legs `26/27`; Flat `31`; Zero gravity `45/66`; Anti-snore `46/69`; Memory 1 `2E/2B` |
+| V1RM | IL | Back `24!/25!`; Legs `26!/27!`; Flat `31!*`; Zero gravity `45!/66!`; Anti-snore `46!/69!`; Memory 1 `2E!/2B!` |
+| V2RM | ABIL | Back `24!/25!`; Legs `26!/27!`; Pillow `41!/42!`; Lumbar `3F!/40!`; Flat `31!*`; Zero gravity `45!/66!`; TV `58!/64!`; Lounge `59!/65!`; Light `3C!`; Head massage `4C!`; Foot massage `4E!`; Massage mode `48!`; Massage timer / all on `5F!`; Timer 10 `5F!`; Timer 20 `63!`; Timer 30 `61!` |
+| V2RM | W | Back `24/25`; Legs `26/27`; Pillow `41/42`; Lumbar `3F/40`; Flat `31`; Zero gravity `45/66`; TV `58/64`; Lounge `59/65`; Light `3C`; Head massage `4C`; Foot massage `4E`; Massage mode `48`; Massage timer / all on `5F`; Timer 10 `5F`; Timer 20 `63`; Timer 30 `61` |
+| V3RM | ABLW | Back `34!/37!`; Legs `36!/41!`; Back and legs `38!/39!`; Memory 1 `2E!*`; Light `3C!` |
+| V4RM | ABW | Back `24/25`; Legs `26/27`; Back and legs `29/2A`; Flat `31`; Zero gravity `45/66`; Anti-snore `46/69`; TV `58/64`; Memory 1 `2E/2B`; Memory 2 `2F/2C`; Light `3C`; Head massage `4C`; Foot massage `4E`; Massage mode `48`; Massage timer / all off `5F`; Timer 10 `5F`; Timer 20 `63`; Timer 30 `61` |
+| V4RM | L | Back `24!/25!`; Legs `26!/27!`; Back and legs `29!/2A!`; Flat `31!*`; Zero gravity `45!/66!`; Anti-snore `46!/69!`; TV `58!/64!`; Memory 1 `2E!/2B!`; Memory 2 `2F!/2C!`; Light `3C!`; Head massage `4C!`; Foot massage `4E!`; Massage mode `48!`; Massage timer / all on `5F!`; Timer 10 `5F!`; Timer 20 `63!`; Timer 30 `61!` |
+| V5RM | ABW | Back `24!/25!`; Legs `26!/27!`; Back and legs `29!/none`; Flat `31!`; Light `3C!` |
+| V5RM | L | Back `24!/25!`; Legs `26!/27!`; Back and legs `29!/none`; Flat `31!*`; Light `3C!` |
+| V6RM | ABLW | Back `24!/25!`; Legs `26!/27!`; Back and legs `29!/none`; Flat `31!*`; Zero gravity `45!/66!`; Anti-snore `46!/69!`; Light `3C!`; Head massage `4C!`; Foot massage `4E!`; Massage off `47!`; Reset `62!` |
+| V7RM | ABW | Back `24!/25!`; Legs `26!/27!`; Pillow `3F!/40!`; Flat `31!`; Zero gravity `45!/66!`; Anti-snore `46!/69!`; Memory 1 `2E!/2B!`; Memory 2 `2F!/2C!`; Memory 3 `30!/2D!`; Light `3C!`; Head massage up `4C!`; Head massage down `4D!`; Foot massage up `4E!`; Foot massage down `4F!`; Massage wave `39!`; Massage off `47!`; Reset `62!` |
+| V7RM | L | Back `24!/25!`; Legs `26!/27!`; Pillow `3F!/40!`; Flat `31!*`; Zero gravity `45!/66!`; Anti-snore `46!/69!`; Memory 1 `2E!/2B!`; Memory 2 `2F!/2C!`; Memory 3 `30!/2D!`; Light `3C!`; Head massage up `4C!`; Head massage down `4D!`; Foot massage up `4E!`; Foot massage down `4F!`; Massage wave `39!`; Massage off `47!`; Reset `62!` |
+| V8RM | AB | Back `24/25`; Legs `26/27`; Pillow `3F/40`; Flat `31`; Zero gravity `45`; TV `58!`; Lounge `59`; Memory 1 `2E/2B`; Memory 2 `2F/2C`; Light `3C`; Head massage `4C`; Foot massage `4E`; Massage mode `48`; Massage timer / all off `5F`; Timer 10 `5F`; Timer 20 `63`; Timer 30 `61!` |
+| V8RM | L | Back `24!/25!`; Legs `26!/27!`; Pillow `3F!/40!`; Flat `31!*`; Zero gravity `45!/66!`; TV `58!/64!`; Lounge `59!/65!`; Memory 1 `2E!/2B!`; Memory 2 `2F!/2C!`; Light `3C!`; Head massage `4C!`; Foot massage `4E!`; Massage mode `48!`; Massage off `5F!`; Timer 10 `5F!`; Timer 20 `63!`; Timer 30 `61!` |
+| V8RM | W | Back `24/25`; Legs `26/27`; Pillow `3F/40`; Flat `31`; Zero gravity `45`; TV `58`; Lounge `59`; Memory 1 `2E/2B`; Memory 2 `2F/2C`; Light `3C`; Head massage `4C`; Foot massage `4E`; Massage mode `48`; Massage timer / all off `5F`; Timer 10 `5F`; Timer 20 `63`; Timer 30 `61` |
+| V9RM | ABW | Legs `26!/27!`; Motor 1 `24!/25!`; Motor 3 `3F!/40!`; Flat `31!`; Zero gravity `45!/66!`; Anti-snore `46!/69!`; TV `58!/64!`; Memory 1 `2E!/2B!`; Memory 2 `2F!/2C!`; Light `3C!`; Head massage `4C!`; Foot massage `4E!`; Massage mode `48!`; Massage on/off `5D!` |
+| V9RM | L | Legs `26!/27!`; Motor 1 `24!/25!`; Motor 3 `3F!/40!`; Flat `31!*`; Zero gravity `45!/66!`; Anti-snore `46!/69!`; TV `58!/64!`; Memory 1 `2E!/2B!`; Memory 2 `2F!/2C!`; Light `3C!`; Head massage `4C!`; Foot massage `4E!`; Massage mode `48!`; Massage timer / all on `5D!` |
+| VARM | ABW | Back `24!/25!`; Legs `26!/27!`; Back and legs `29!/none`; Flat `31!*`; Zero gravity `45!/66!`; Anti-snore `46!/69!`; Light `3C!`; Reset `62!` |
+| VBRM | ABW | Back `24/25`; Legs `26/27`; Flat `31`; Zero gravity `45/66`; Anti-snore `46/69`; TV `58/64`; Lounge `59/65`; Memory 1 `2E/2B`; Memory 2 `2F/2C`; Light `3C`; Head massage `4C`; Foot massage `4E`; Massage mode `48`; Massage off `5E` |
+| VCRM | ABW | Back `24/25`; Legs `26/27`; Tilt `3F/40`; Flat `31`; Zero gravity `45/66`; TV `58/64`; Lounge `59/65`; Memory 1 `2E/2B`; Memory 2 `2F/2C`; Light `3C`; Head massage `4C`; Foot massage `4E`; Massage mode `48`; Massage timer / all off `5F`; Timer 10 `5F`; Timer 20 `63`; Timer 30 `61` |
+| VDRM | ABW | Back `24!/25!`; Legs `26!/27!`; Tilt `3F!/40!`; Flat `31!*`; Zero gravity `45!/66!`; TV `58!/64!`; Memory 1 `2E!/2B!`; Memory 2 `2F!/2C!`; Light `3C!`; Head massage `4C!`; Foot massage `4E!`; Massage mode `48!`; Massage off `5F!` |
+| VERM | ABW | Back `24/25`; Legs `26/27`; Lumbar `41/42`; Tilt `3F/40`; Flat `31`; Zero gravity `45/66`; Anti-snore `46/69`; TV `58/64`; Memory 1 `2E/2B`; Memory 2 `2F/2C`; Light `3C`; Head massage `4C`; Foot massage `4E`; Massage mode `48`; Massage off `5F` |
+| VFRM | ABW | Back `24/25`; Legs `26/27`; Lumbar `41/42`; Tilt `3F/40`; Flat `31`; Zero gravity `45/66`; TV `58/64`; Memory 1 `2E/2B`; Light `3C`; Head massage `4C`; Foot massage `4E`; Massage mode `48`; Massage timer / all off `5F`; Timer 10 `5F`; Timer 20 `63`; Timer 30 `61` |
+| VGRM | AB | Back `24!/25!`; Legs `26!/27!`; Flat `31!*`; Zero gravity `45!/66!`; Anti-snore `46!/69!`; Head massage on/off `32!` |
+| VGRM | W | Back `24/25`; Legs `26/27`; Flat `31`; Zero gravity `45/66`; Anti-snore `46/69`; Head massage on/off `32` |
+| VHRM | AB | Back `24!/25!`; Legs `26!/27!`; Flat `31!*`; Zero gravity `45!/66!`; Anti-snore `46!/69!`; TV `58!/64!`; Memory 1 `2E!/2B!` |
+| VHRM | W | Back `24/25`; Legs `26/27`; Flat `31`; Zero gravity `45/66`; Anti-snore `46/69`; TV `58/64`; Memory 1 `2E/2B` |
+| VIRM | ABW | Back `24/25`; Legs `26/27`; Pillow `3F/40`; Lumbar `41/42`; Flat `31`; Zero gravity `45/66`; Anti-snore `46/69`; Memory 1 `2E/2B!`; Light `3C`; Head massage `4C`; Foot massage `4E`; Massage mode `48`; Massage on/off `5D` |
+| VKRM | AB | Back `24!/25!`; Legs `26!/27!`; Flat `31!`; Zero gravity `45!/66!`; Anti-snore `46!/69!`; TV `58!/64!`; Memory 1 `2E!/2B!`; Memory 2 `2F!/2C!`; Light `3C!`; Head massage `4C!`; Foot massage `4E!`; Massage mode `48!`; Massage off `5E!`; Reset `62!` |
+| VKRM | W | Back `24/25`; Legs `26/27`; Flat `31`; Zero gravity `45/66`; Anti-snore `46/69`; TV `58/64`; Memory 1 `2E/2B`; Memory 2 `2F/2C`; Light `3C`; Head massage `4C`; Foot massage `4E`; Massage mode `48`; Massage off `5E`; Reset `62` |
+| VLRM | AB | Back `24!/25!`; Legs `26!/27!`; Pillow `3F!/40!`; Flat `31!`; Zero gravity `45!/66!`; Anti-snore `46!/69!`; Memory 1 `2E!/2B!`; Memory 2 `2F!/2C!`; Light `3C!`; Head massage `4C!`; Foot massage `4E!`; Massage mode `48!`; Massage off `5E!` |
+| VLRM | W | Back `24/25`; Legs `26/27`; Pillow `3F/40`; Flat `31`; Zero gravity `45/66`; Anti-snore `46/69`; Memory 1 `2E/2B`; Memory 2 `2F/2C`; Light `3C`; Head massage `4C`; Foot massage `4E`; Massage mode `48`; Massage off `5E` |
+| VMRM | AB | Legs `26!/27!`; Motor 1 `24!/25!`; Motor 3 `3F!/40!`; Flat `31!`; Zero gravity `45!/66!`; Anti-snore `46!/69!`; TV `58!/64!`; Memory 1 `2E!/2B!`; Memory 2 `2F!/2C!`; Light `3C!` |
+| VMRM | W | Legs `26/27`; Motor 1 `24/25`; Motor 3 `3F/40`; Flat `31`; Zero gravity `45!/66!`; Anti-snore `46/69`; TV `58/64`; Memory 1 `2E/2B`; Memory 2 `2F/2C`; Light `3C` |
+| VNRM | AB | Legs `26!/27!`; Motor 1 `24!/25!`; Motor 3 `3F!/40!`; Flat `31!`; Zero gravity `45!/66!`; Anti-snore `46!/69!`; Memory 1 `2E!/2B!`; Memory 2 `2F!/2C!`; Light `3C!`; Head massage `4C!`; Foot massage `4E!`; Massage mode `48!`; Massage on/off `5D` |
+| VNRM | W | Legs `26/27`; Motor 1 `24/25`; Motor 3 `3F/40`; Flat `31`; Zero gravity `45/66`; Anti-snore `46/69`; Memory 1 `2E/2B`; Memory 2 `2F/2C`; Light `3C`; Head massage `4C`; Foot massage `4E`; Massage mode `48`; Massage on/off `5D` |
+| VORM | BW | Back `24/25`; Legs `26/27`; Tilt `3F/40`; Auxiliary `41/42`; Flat `31`; Zero gravity `45/66`; Anti-snore `46/69`; TV `58/64`; Memory 1 `2E/2B`; Memory 2 `2F/2C`; Light `3C`; Head massage `4C`; Foot massage `4E`; Massage mode `48`; Massage off `5F` |
+| VPRM | W | Back `24/25`; Legs `26/27`; Pillow `3F/40`; Lumbar `41/42`; Flat `31`; Memory 1 `2E/2B`; Memory 2 `2F/2C`; Light `3C`; Head massage `4C`; Foot massage `4E`; Massage mode `48`; Massage off `5E` |
+| VQRM | W | Back `24/25`; Legs `26/27`; Flat `31`; Zero gravity `45/66`; Memory 1 `2E/2B`; Head massage up `4C`; Head massage down `4D`; Foot massage up `4E`; Foot massage down `4F` |
+| VRRM | W | Back `24/25`; Legs `26/27`; Bed height `43/44`; Head end tilt `3F/40`; Foot end tilt `41/42`; Flat `31`; Second flat position `6C`; Memory 1 `2E/2B`; Light `3C`; Head massage `4C`; Foot massage `4E`; Massage mode `48`; Massage timer / all off `5F`; Timer 10 `5F`; Timer 20 `63`; Timer 30 `61` |
+| VSRM | W | Back `24/25`; Legs `26/27`; Pillow `3F/40`; Lumbar `41/42`; Flat `31`; Zero gravity `45/66`; TV `58/64`; Memory 1 `2E/2B`; Light `3C`; Head massage `4C`; Foot massage `4E`; Massage mode `48`; Massage off `5E` |
+| VTRM | W | Back `24/25`; Legs `26/27`; Pillow `3F/40`; Lumbar `41/42`; Flat `31`; Zero gravity `45/66`; TV `58/64`; Light `3C`; Head massage `4C`; Foot massage `4E`; Massage mode `48`; Massage off `5E`; Timer 10 `5F`; Timer 20 `63`; Timer 30 `61` |
+| VURM | W | Back `24/25`; Legs `26/27`; Pillow `3F/40`; Lumbar `41/42`; Flat `31`; Zero gravity `45/66`; TV `58/64`; Light `3C`; Head massage `4C`; Foot massage `4E`; Massage mode `48`; Massage off `5E` |
+| W2RM | ABIL | Back `24!/25!`; Legs `26!/27!`; Back and legs `29!/2A!`; Flat `31!*`; Zero gravity `45!/66!`; TV `58!/64!`; Lounge `59!/65!`; Memory 1 `2E!/2B!`; Memory 2 `2F!/2C!`; Light `3C!`; Head massage `4C!`; Foot massage `4E!`; Massage mode `48!`; Massage off `5F!`; Timer 10 `5F!`; Timer 20 `63!`; Timer 30 `61!` |
+| W2RM | W | Back `24/25`; Legs `26/27`; Back and legs `29/2A`; Flat `31`; Zero gravity `45/66`; TV `58/64`; Lounge `59/65`; Memory 1 `2E/2B`; Memory 2 `2F/2C`; Light `3C`; Head massage `4C`; Foot massage `4E`; Massage mode `48`; Massage off `5F`; Timer 10 `5F`; Timer 20 `63`; Timer 30 `61` |
+| X1RM, ZR40 | ABW | Back `24/25`; Legs `26/27`; Flat `31`; Zero gravity `45/66`; Anti-snore `46/69` |
+| X1RM | IL | Back `24!/25!`; Legs `26!/27!`; Flat `31!*`; Zero gravity `45!/66!`; Anti-snore `46!/69!` |
+| Y2RM | ABIL | Back `24!/25!`; Legs `26!/27!`; Flat `31!*`; Zero gravity `45!/2D!`; Light `3C!`; Massage on/off `6F!` |
+| Y2RM | W | Back `24/25`; Legs `26/27`; Zero gravity `45/2D`; Light `3C`; Massage on/off `6F` |
+| Y3RM | AB | Back `24!/25!`; Legs `26!/27!`; Back and legs `29!/2A!`; Bed tilt `3F!/40!`; Flat `31!*`; Zero gravity `45!/66!`; TV `58!/64!`; Light `3C!`; Head massage up `4C!`; Head massage down `4D!`; Foot massage up `4E!`; Foot massage down `4F!`; Massage off `5F!` |
+| Y3RM | IL | Back `24!/25!`; Legs `26!/27!`; Back and legs `29!/2A!`; Bed tilt `3F!/40!`; Flat `31!*`; Zero gravity `45!/66!`; TV `58!/64!`; Light `3C!`; Head massage up `4C!`; Head massage down `4D!`; Foot massage up `4E!`; Foot massage down `4F!`; Massage off `5A!` |
+| Y3RM | W | Back `24/25`; Legs `26/27`; Back and legs `29/2A`; Bed tilt `3F/40`; Flat `31`; Zero gravity `45/66`; TV `58/64`; Light `3C`; Head massage up `4C`; Head massage down `4D`; Foot massage up `4E`; Foot massage down `4F`; Massage off `5F` |
+| ZR00 | ABW | Back `24/25`; Legs `26/27` |
+| ZR01 | ABW | Back `24/25` |
+| ZR10 | ABW | Back `24/25`; Legs `26/27`; Back and legs `29/2A`; Flat `31`; Zero gravity `45/66`; TV `58/64`; Memory 1 `2E/2B`; Light `3C` |
+| ZR11 | BW | Back `24/25`; Legs `26/27`; Pillow `3F/40`; Flat `31`; Zero gravity `45`; TV `58`; Lounge `59`; Light `3C` |
+| ZR20, ZR30 | ABW | Back `24/25`; Legs `26/27`; Back and legs `29/2A` |
+| ZR21 | B | Back `24/25`; Legs `26/27`; Flat `31`; Zero gravity `45/66` |
+| ZR21 | W | Back `24/25`; Legs `26/27`; Flat `31`; Zero gravity `45/66`; Reset `62` |
+| ZR50 | A | Back `24/25`; Legs `26/27`; Pillow `3F/40`; Lumbar `41/42`; Flat `31`; Zero gravity `45/66`; Anti-snore `46/69`; TV `58/64`; Lounge `59/65`; Memory 1 `2E/2B`; Memory 2 `2F/none`; Light `3C`; Head massage `4C`; Foot massage `4E`; Massage mode `48`; Massage off `5E`; Timer 10 `5F`; Timer 20 `63`; Timer 30 `61!` |
+| ZR50 | BW | Back `24/25`; Legs `26/27`; Pillow `3F/40`; Lumbar `41/42`; Flat `31`; Zero gravity `45/66`; Anti-snore `46/69`; TV `58/64`; Lounge `59/65`; Memory 1 `2E/2B`; Memory 2 `2F/2C`; Light `3C`; Head massage `4C`; Foot massage `4E`; Massage mode `48`; Massage off `5E`; Timer 10 `5F`; Timer 20 `63`; Timer 30 `61` |
+| ZR60 | ABW | Back `24/25`; Legs `26/27`; Flat `31`; Zero gravity `45/66`; Memory 1 `2E/2B`; Light `3C` |
+| ZR70 | ABW | Back `24/25`; Legs `26/27`; Back and legs `29/2A`; Bed height `43/44`; Bed tilt `5B/5C` |
+| ZR80 | ABW | Back `24/25`; Legs `26/27`; Back and legs `29/2A`; Bed height `43/44`; Bed tilt `5C/5B`; Memory 1 `2E/2B`; Memory 2 `2F/2C` |
+| ZRA0 | BW | Back `24/25`; Legs `26/27`; Back and legs `29/2A`; Bed height `3F/40`; Bed tilt `41/42`; Zero gravity `45/66`; Anti-snore `46/69`; TV `58/64`; Lounge `59/65`; Light `3C`; Light off `75` |
+| ZRI0 | ABW | Back `24/25`; Legs `26/27`; Bed tilt `3F/40`; Flat `31`; Zero gravity `45/66`; Anti-snore `46/69`; Memory 1 `2E/2B`; Light `3C`; Head massage up `4C`; Head massage down `4D`; Foot massage up `4E`; Foot massage down `4F`; Massage wave `39`; Massage off `47`; Reset `62` |
+
+Each framed code as it is sent:
+
+| Code | Frame |
+|---|---|
+| `21` | `6E 01 00 21 90` |
+| `22` | `6E 01 00 22 91` |
+| `23` | `6E 01 00 23 92` |
+| `24` | `6E 01 00 24 93` |
+| `25` | `6E 01 00 25 94` |
+| `26` | `6E 01 00 26 95` |
+| `27` | `6E 01 00 27 96` |
+| `29` | `6E 01 00 29 98` |
+| `2A` | `6E 01 00 2A 99` |
+| `2B` | `6E 01 00 2B 9A` |
+| `2C` | `6E 01 00 2C 9B` |
+| `2D` | `6E 01 00 2D 9C` |
+| `2E` | `6E 01 00 2E 9D` |
+| `2F` | `6E 01 00 2F 9E` |
+| `30` | `6E 01 00 30 9F` |
+| `31` | `6E 01 00 31 A0` |
+| `32` | `6E 01 00 32 A1` |
+| `33` | `6E 01 00 33 A2` |
+| `34` | `6E 01 00 34 A3` |
+| `35` | `6E 01 00 35 A4` |
+| `36` | `6E 01 00 36 A5` |
+| `37` | `6E 01 00 37 A6` |
+| `38` | `6E 01 00 38 A7` |
+| `39` | `6E 01 00 39 A8` |
+| `3A` | `6E 01 00 3A A9` |
+| `3C` | `6E 01 00 3C AB` |
+| `3F` | `6E 01 00 3F AE` |
+| `40` | `6E 01 00 40 AF` |
+| `41` | `6E 01 00 41 B0` |
+| `42` | `6E 01 00 42 B1` |
+| `43` | `6E 01 00 43 B2` |
+| `44` | `6E 01 00 44 B3` |
+| `45` | `6E 01 00 45 B4` |
+| `46` | `6E 01 00 46 B5` |
+| `47` | `6E 01 00 47 B6` |
+| `48` | `6E 01 00 48 B7` |
+| `4C` | `6E 01 00 4C BB` |
+| `4D` | `6E 01 00 4D BC` |
+| `4E` | `6E 01 00 4E BD` |
+| `4F` | `6E 01 00 4F BE` |
+| `58` | `6E 01 00 58 C7` |
+| `59` | `6E 01 00 59 C8` |
+| `5A` | `6E 01 00 5A C9` |
+| `5B` | `6E 01 00 5B CA` |
+| `5C` | `6E 01 00 5C CB` |
+| `5D` | `6E 01 00 5D CC` |
+| `5E` | `6E 01 00 5E CD` |
+| `5F` | `6E 01 00 5F CE` |
+| `61` | `6E 01 00 61 D0` |
+| `62` | `6E 01 00 62 D1` |
+| `63` | `6E 01 00 63 D2` |
+| `64` | `6E 01 00 64 D3` |
+| `65` | `6E 01 00 65 D4` |
+| `66` | `6E 01 00 66 D5` |
+| `67` | `6E 01 00 67 D6` |
+| `68` | `6E 01 00 68 D7` |
+| `69` | `6E 01 00 69 D8` |
+| `6A` | `6E 01 00 6A D9` |
+| `6B` | `6E 01 00 6B DA` |
+| `6C` | `6E 01 00 6C DB` |
+| `6F` | `6E 01 00 6F DE` |
+| `71` | `6E 01 00 71 E0` |
+| `72` | `6E 01 00 72 E1` |
+| `75` | `6E 01 00 75 E4` |
+<!-- /generated -->
+
+#### Timing
+
+See the table above. A framed preset or save ends without a release, as in the
+apps. AppRMControl also recalls a preset right after saving it, which Home
+Assistant leaves out because the bed is already there.
+
+#### Notifications
+
+INNOVA and LP never listen. The others recognize three whole messages: the alarm is
+available, stored or cleared. None reports a position, a motor, massage or light.
+
+#### Services
+
+[Set alarm](../SERVICES.md#set_alarm) works on the layouts listed above, once the
+bed has answered that it has an alarm. The wake actions are the layout's presets,
+and V4RM can add massage. The alarm runs once, at the next occurrence of the time.
+
+#### Evidence
+
+Based on the five app versions above.
 
 ### Dynasty DM9000
 
@@ -7441,13 +8641,15 @@ were exercised against offline Bluetooth mocks.
 
 ### Richmat 4.2.0
 
-**App:** [Richmat](https://play.google.com/store/apps/details?id=com.richmat.richmat) 4.2.0 (42006), `com.richmat.richmat`
+**App:** [Richmat](https://play.google.com/store/apps/details?id=com.richmat.richmat) 4.2.0 (42006), `com.richmat.richmat`; DOCK 86 1.0.3, `com.richmat.dock86`
 
 **Status:** Not yet tested
 
 #### Setup
 
-1. Choose **Richmat app · Richmat**, then search for the product code the app shows.
+1. Choose **Richmat or DOCK 86 app · Richmat**, then search for the product code the
+   app shows. DOCK 86 has you type or scan the code; it is on the bed's label. Its
+   733 products have the same buttons as in the Richmat app.
    Codes marked "restored product" are ones the app only reaches from a saved
    setup; choose one only when it is your bed's code.
 2. If your bed has a separate sleep sensor, add it as its own device with
@@ -7456,7 +8658,7 @@ were exercised against offline Bluetooth mocks.
 The product sets the motors, massage and timing. On a bed with two receivers,
 add each one and combine them; each side keeps its own product.
 
-Choose **Richmat app · Richmat** (version 4.2.0) and the exact product code. The searchable product
+Choose **Richmat or DOCK 86 app · Richmat** and the exact product code. The searchable product
 question lists the app's manual products first and labels the additional restored
 products explicitly. QR text is a product code, not a Bluetooth address. Product
 identity, protocol version and selected physical side remain independent.
@@ -7490,6 +8692,14 @@ with heat off, low, medium and high the **Heat level** select. The relieve
 zero-gravity and relieve snore setting actions reset a stored position: they
 ask first and start disabled. Motor reset, light, synchronization and box-lock
 controls keep their own product gates. Catalog declarations without a live control binding do not create bed entities.
+
+A motor is named after its picture, because one key moves another part on another
+product: the same key is a second lumbar on one product and tilts the whole bed on
+another. On 21 products the combined head and foot motor has no Down button. Its
+cover opens and stops, and does not close.
+
+The control box lock is one key that toggles, and its **Control box lock** button
+asks first. `A5RN`, `AFRN` and `CFRM` also report the lock in the **Bed lock** sensor.
 
 <!-- generated:richmat-app-commands -->
 <!-- Generated by scripts/generate_codec_docs.py from the codec and profile data. Edit those, not this block. -->
@@ -14614,6 +15824,7 @@ Based on ZERO G 1.1.
 |---|---|---|
 | [SleepEvolution](https://play.google.com/store/apps/details?id=com.richmat.nu503) | 3.5.5 (13) | `com.richmat.nu503` |
 | [W.Silver Products](https://play.google.com/store/apps/details?id=com.richmat.silver) | 3.3.7 (9) | `com.richmat.silver` |
+| W.Silver Products | 3.5.6 (14) | `com.richmat.wsilver` |
 
 Physical directions, preset, massage, light and reset effects, radio delivery
 and STOP response are not yet verified on hardware.
@@ -14624,7 +15835,12 @@ and STOP response are not yet verified on hardware.
    **W.Silver Products app (older) · Richmat** (W.Silver Products 3.x).
    The newer W.Silver Products app is a separate choice.
 2. Choose the start of the bed's Bluetooth name (**Bed model or remote**). It is
-   case-sensitive. A6, U3, U5 and X1 are offered only for SleepEvolution.
+   case-sensitive.
+
+W.Silver Products lists **GV** twice, because versions 3.3.7 and 3.5.6 send
+different commands to it. Choose the version you have. The bed's name cannot
+tell them apart, so nothing is preselected. If the buttons do nothing, choose the
+other one in **Reconfigure**. A6, T1, U3, U5 and X1 come from version 3.5.6.
 
 **Reconfigure** asks the same two questions. On a bed with two receivers, add
 each one and combine them; each keeps its own app and name. Left and Right
@@ -14635,8 +15851,7 @@ Search for **SleepEvolution app · Richmat** or
 prefix. A matching name can suggest a prefix only after app selection. Shared
 prefixes and Nordic UART services cannot choose between the apps. The newer
 W.Silver MH app remains a separate choice. `Ml`, `Mr` and `Ms` are case
-sensitive; `0B` is an alias for M4. A6, U3, U5 and X1 belong only to
-SleepEvolution. BE includes its separate massage screen.
+sensitive; `0B` is an alias for M4. BE includes its separate massage screen.
 
 Each receiver in a two-address pair keeps its own app and prefix. The apps have
 no bed-side field, so single-address paired addressing is unsupported. A
@@ -14673,11 +15888,23 @@ to foot (flag 1); W.Silver defaults to head (flag 0). Home Assistant has no axis
 picker: GV's position, massage power and +/− controls are separate Head and
 Foot buttons that choose the axis, then press. Likewise U3's selected-axis
 arrows are Lumbar, Tilt and Lounge Up/Down buttons for modes 1, 2 and 3. Their GV periodic maps and
-schedules differ, including W.Silver's off pictogram with no periodic write.
+schedules differ, including W.Silver 3.3.7's off pictogram with no periodic write.
+W.Silver 3.5.6 sends SleepEvolution's GV commands.
 Use only the chosen app's table. U3 starts in mode 0; its local lumbar selector
 selects mode 1, while mode 2/3 selectors also perform the listed bed writes.
 U5's LED request flag alternates locally. These choices reset with the physical
 session and are not confirmed device state.
+
+T1 pictures four sections, so it has **Head tilt**, **Back**, **Legs** and
+**Feet** covers. Its SET key makes M1 and M2 store instead of recall; here those are
+their **Save** buttons.
+
+On the layouts added from W.Silver 3.5.6 (GV 3.5.6, A6, T1, U3, U5 and X1), a preset,
+massage or light button is one tap, a save asks for confirmation, and a cancelled
+press does not recall a position. A movement button or cover runs for one second, as
+on the older layouts, which keep the behavior they had. U5's light key alternates
+between two commands; on the added layout they are the **Toggle light** and **Turn
+under-bed light off** buttons.
 
 States without a listed timer arm have no periodic write. **Bed release
 gesture** retains the direct bed effects of phone-torch handlers: `m`/`n`,
@@ -14797,6 +16024,12 @@ functions are excluded from these direct BLE bed profiles.
 | ZERO G | `zero_g:TW` | `TW*` | TW: 500 / 100 |
 | ZERO G | `zero_g:TZ` | `TZ*` | TZ: 0 / 300 |
 | ZERO G | `zero_g:V1` | `V1*` | V1: 0 / 150 |
+| W.Silver Products (3.x) | `wsilver_legacy:GV2` | `GV*` | GV: 500 / 100 |
+| W.Silver Products (3.x) | `wsilver_legacy:A6` | `A6*` | A6: 500 / 100 |
+| W.Silver Products (3.x) | `wsilver_legacy:T1` | `T1*` | T1: 0 / 100 |
+| W.Silver Products (3.x) | `wsilver_legacy:U3` | `U3*` | U3: 0 / 100 |
+| W.Silver Products (3.x) | `wsilver_legacy:U5` | `U5*` | U5: 0 / 100 |
+| W.Silver Products (3.x) | `wsilver_legacy:X1` | `X1*` | X1: 0 / 300 |
 
 ##### SleepEvolution
 
@@ -15968,7 +17201,7 @@ Exact name gates: `D4*`. Schedules (screen, initial/period ms): D4: 0/100.
 | `h26_min10` | LUMBAR up | D4 | `41` | 65: `41` | none | `6E` | none |
 | `h26_min30` | LUMBAR down | D4 | `42` | 66: `42` | none | `6E` | none |
 
-###### GV
+###### GV (app 3.3.7)
 
 Exact name gates: `GV*`. Schedules (screen, initial/period ms): GV: 0/300.
 
@@ -16546,6 +17779,130 @@ Exact name gates: `Z4*`. Schedules (screen, initial/period ms): Z4: 0/300.
 | `h26_min30` | 30MIN | Z4 | `61` | 54: `61` | none | `6E` | none |
 | `cancel_refresh` | Cancel app refresh | Z4 | none | none | none | none | cancel screen refresh; no wire write |
 
+###### GV (app 3.5.6)
+
+Exact name gates: `GV*`. Schedules (screen, initial/period ms): GV: 500/100.
+
+| Control key | App label / artwork | Screen | DOWN attempts | Periodic state: attempts | Short release | Unconditional release | Local effects |
+|---|---|---|---|---|---|---|---|
+| `btn_plus` | + | GV | `6D` | 37: `37`; 39: `39` | none | `6E` | axis 0: state 37; axis 1: state 39 |
+| `btn_power` | massage power pictogram | GV | `6D` | 35: `35`; 36: `36` | none | `6E` | axis 0: state 35; axis 1: state 36 |
+| `btn_substract` | − | GV | `6D` | 38: `38`; 41: `41` | none | `6E` | axis 0: state 38; axis 1: state 41 |
+| `btn_tv` | TV | GV | `6D` | 42: `42` | none | `6E` | none |
+| `btn_lounge` | LOUNGE | GV | `6D` | 43: `43` | none | `6E` | none |
+| `btn_gravity` | 0 GRAVITY | GV | `6D` | 44: `44` | none | `6E` | none |
+| `btn_flat` | FLAT | GV | `6D` | 45: `45` | none | `6E` | none |
+| `btn_posup` | POS up | GV | `6D` | 31: `31`; 33: `33` | none | `6E` | axis 0: state 31; axis 1: state 33 |
+| `btn_posdown` | POS down | GV | `6D` | 32: `32`; 34: `34` | none | `6E` | axis 0: state 32; axis 1: state 34 |
+| `btn_light` | under-bed light pictogram | GV | `6D` | 46: `46` | none | `6E` | none |
+| `btn_poweroff` | prohibited / off pictogram | GV | `6D` | 47: `47` | none | `6E` | none |
+| `select_head` | Select head axis | GV | none | none | none | none | select local axis 0 |
+| `select_foot` | Select foot axis | GV | none | none | none | none | select local axis 1 |
+
+###### A6
+
+Exact name gates: `A6*`. Schedules (screen, initial/period ms): A6: 500/100.
+
+| Control key | App label / artwork | Screen | DOWN attempts | Periodic state: attempts | Short release | Unconditional release | Local effects |
+|---|---|---|---|---|---|---|---|
+| `iv_post1` | Head up | A6 | `24` | 1: `24` | none | `6E` | none |
+| `iv_post2` | Head down | A6 | `25` | 2: `25` | none | `6E` | none |
+| `iv_post3` | Foot up | A6 | `26` | 3: `26` | none | `6E` | none |
+| `iv_post4` | Foot down | A6 | `27` | 4: `27` | none | `6E` | none |
+| `iv_post5` | Flat | A6 | `31` / `31` / `31` | none | none | `6E` | none |
+| `iv_post6` | Zero gravity | A6 | none | 6: `66` from event 21 (threshold 20) | `45` / `45` / `45` / `6E` if counter <15 | `6E` | reset screen counter on release |
+
+###### T1
+
+Exact name gates: `T1*`. Schedules (screen, initial/period ms): T1: 0/100.
+
+| Control key | App label / artwork | Screen | DOWN attempts | Periodic state: attempts | Short release | Unconditional release | Local effects |
+|---|---|---|---|---|---|---|---|
+| `h26_m1` | M1 | T1 | `2E` / `2E` / `2E` | none | none | `6E` | separate save after 0 ms: `2B` / `2B` / `2B` then release |
+| `h26_m2` | M2 | T1 | `2F` / `2F` / `2F` | none | none | `6E` | separate save after 0 ms: `2C` / `2C` / `2C` then release |
+| `h26_hdup` | Head section up | T1 | `24` | 1: `24` | none | `6E` | none |
+| `h26_hddn` | Head section down | T1 | `25` | 1: `25` | none | `6E` | none |
+| `h26_ftup` | Back section up | T1 | `26` | 1: `26` | none | `6E` | none |
+| `h26_ftdn` | Back section down | T1 | `27` | 1: `27` | none | `6E` | none |
+| `h26_wt1up` | Leg section up | T1 | `3F` | 1: `3F` | none | `6E` | none |
+| `h26_wt1dn` | Leg section down | T1 | `40` | 1: `40` | none | `6E` | none |
+| `h26_wt2up` | Foot section up | T1 | `41` | 1: `41` | none | `6E` | none |
+| `h26_wt2dn` | Foot section down | T1 | `42` | 1: `42` | none | `6E` | none |
+| `h26_led` | LED | T1 | `3C` | 1: `3C` | none | `6E` | none |
+
+###### U3
+
+Exact name gates: `U3*`. Schedules (screen, initial/period ms): U3: 0/100.
+
+| Control key | App label / artwork | Screen | DOWN attempts | Periodic state: attempts | Short release | Unconditional release | Local effects |
+|---|---|---|---|---|---|---|---|
+| `h26_flat` | FLAT | U3 | none | 31: `31` | none | `6E` | none |
+| `h26_lounge` | Tilt ZG selector (mode 2) | U3 | `59` / `59` / `59` | none | none | none | set local mode 2 |
+| `h26_zg` | Lounge | U3 | `59` / `59` / `59` | none | none | `6E` | set local mode 3 |
+| `h26_hdup` | head up pictogram | U3 | `24` | 35: `24` | none | `6E` | none |
+| `h26_tiltup` | Selected axis up | U3 | flag 0: none; flag 1: `3F`; flag 2: `41`; flag 3: none | 61: `3F`; 63: `41`; 65: `71` | none | `6E` | mode 0: state 0; mode 1: state 61; mode 2: state 63; mode 3: state 65 |
+| `h26_ftup` | foot up pictogram | U3 | `26` | 37: `26` | none | `6E` | none |
+| `h26_hddn` | head down pictogram | U3 | `25` | 38: `25` | none | `6E` | none |
+| `h26_tiltdn` | Selected axis down | U3 | flag 0: none; flag 1: `40`; flag 2: `42`; flag 3: `72` | 62: `40`; 64: `42`; 66: `72` | none | `6E` | mode 0: state 0; mode 1: state 62; mode 2: state 64; mode 3: state 66 |
+| `h26_ftdn` | foot down pictogram | U3 | `27` | 41: `27` | none | `6E` | none |
+| `h26_mema` | M1 | U3 | none | 42: `2B` from event 16 (threshold 15) | `2E` / `2E` / `2E` if counter <15 | `6E` | reset screen counter on release |
+| `h26_memb` | M2 | U3 | none | 44: `2C` from event 16 (threshold 15) | `2F` / `2F` / `2F` if counter <15 | `6E` | reset screen counter on release |
+| `h26_mhinc` | Bed light | U3 | `3C` | 46: `3C` | none | `6E` | none |
+| `h26_moff` | TIMER / ALL OFF | U3 | `5F` | 52: `5F` | none | `6E` | none |
+| `h26_mfinc` | Head massage | U3 | `4C` | 48: `4C` | none | `6E` | none |
+| `h26_mhdec` | Bed release gesture | U3 | `6D` | none | none | `6E` | none |
+| `h26_mode` | MODE massage | U3 | `48` | 50: `48` | none | `6E` | none |
+| `h26_mfdec` | Foot massage | U3 | `4E` | 51: `4E` | none | `6E` | none |
+| `h26_min10` | 10MIN | U3 | `5F` | 52: `5F` | none | `6E` | none |
+| `h26_min20` | 20MIN | U3 | `63` | 53: `63` | none | `6E` | none |
+| `h26_min30` | 30MIN | U3 | `61` | 54: `61` | none | `6E` | none |
+| `select_lumbar` | Select lumbar (mode 1) | U3 | none | none | none | none | set local mode 1 |
+
+###### U5
+
+Exact name gates: `U5*`. Schedules (screen, initial/period ms): U5: 0/100.
+
+| Control key | App label / artwork | Screen | DOWN attempts | Periodic state: attempts | Short release | Unconditional release | Local effects |
+|---|---|---|---|---|---|---|---|
+| `h26_flat` | FLAT | U5 | none | 31: `31` | none | `6E` | none |
+| `h26_lounge` | Anti snore | U5 | none | 32: `69` from event 21 (threshold 20) | `46` / `46` / `46` if counter <15 | `6E` | reset screen counter on release |
+| `h26_tv` | TV | U5 | none | 33: `64` from event 21 (threshold 20) | `58` / `58` / `58` if counter <15 | `6E` | reset screen counter on release |
+| `h26_zg` | Zero gravity | U5 | none | 34: `66` from event 21 (threshold 20) | `45` / `45` / `45` if counter <15 | `6E` | reset screen counter on release |
+| `neckinc` | Pillow up | U5 | `3F` | 70: `3F` | none | `6E` | none |
+| `neckdec` | Pillow down | U5 | `40` | 71: `40` | none | `6E` | none |
+| `h26_hdup` | head up pictogram | U5 | `24` | 35: `24` | none | `6E` | none |
+| `h26_tiltup` | upper-bed segment up pictogram | U5 | `41` | 63: `41` | none | `6E` | none |
+| `h26_tiltdn` | upper-bed segment down pictogram | U5 | `42` | 64: `42` | none | `6E` | none |
+| `h26_ftup` | foot up pictogram | U5 | `26` | 37: `26` | none | `6E` | none |
+| `h26_hddn` | head down pictogram | U5 | `25` | 38: `25` | none | `6E` | none |
+| `h26_ftdn` | foot down pictogram | U5 | `27` | 41: `27` | none | `6E` | none |
+| `h26_mema` | M1 | U5 | none | 42: `2B` from event 16 (threshold 15) | `2E` / `2E` / `2E` if counter <15 | `6E` | reset screen counter on release |
+| `h26_memb` | M2 | U5 | none | 44: `2C` from event 16 (threshold 15) | `2F` / `2F` / `2F` if counter <15 | `6E` | reset screen counter on release |
+| `h26_mhinc` | Bed light | U5 | `3C` / `3C` / `3C` | none | none | `6E` | none |
+| `light_off` | Turn under-bed light off | U5 | `75` / `75` / `75` | none | none | `6E` | none |
+| `h26_moff` | ALL OFF | U5 | `5E` | 72: `5E` | none | `6E` | none |
+| `h26_mfinc` | Head massage | U5 | `4C` | 48: `4C` | none | `6E` | none |
+| `h26_mhdec` | Bed release gesture | U5 | `6D` | none | none | `6E` | none |
+| `h26_mode` | MODE massage | U5 | `48` | 50: `48` | none | `6E` | none |
+| `h26_mfdec` | Foot massage | U5 | `4E` | 51: `4E` | none | `6E` | none |
+| `h26_min10` | 10MIN | U5 | `5F` | 52: `5F` | none | `6E` | none |
+| `h26_min20` | 20MIN | U5 | `63` | 53: `63` | none | `6E` | none |
+| `h26_min30` | 30MIN | U5 | `61` | 54: `61` | none | `6E` | none |
+
+###### X1
+
+Exact name gates: `X1*`. Schedules (screen, initial/period ms): X1: 0/300.
+
+| Control key | App label / artwork | Screen | DOWN attempts | Periodic state: attempts | Short release | Unconditional release | Local effects |
+|---|---|---|---|---|---|---|---|
+| `iv_post1` | Head up | X1 | `24` | 1: `24` | none | `6E` | none |
+| `iv_post2` | Foot up | X1 | `26` | 2: `26` | none | `6E` | none |
+| `iv_post3` | Head down | X1 | `25` | 3: `25` | none | `6E` | none |
+| `iv_post4` | Foot down | X1 | `27` | 4: `27` | none | `6E` | none |
+| `iv_post5` | Zero gravity | X1 | none | 5: `66` from event 21 (threshold 20) | `45` / `45` / `45` if counter <15 | `6E` | reset screen counter on release |
+| `iv_post6` | Anti snore | X1 | none | 6: `69` from event 21 (threshold 20) | `46` / `46` / `46` if counter <15 | `6E` | reset screen counter on release |
+| `iv_post8` | Flat | X1 | `31` | 8: `31` | none | `6E` | none |
+
 
 ##### ZERO G
 
@@ -17022,6 +18379,502 @@ for fields and an A1 recall/save example. There is no arbitrary-command interfac
 
 Based on SleepEvolution 3.5.5 (13) and W.Silver Products 3.3.7 (9).
 
+
+### MLILY 3.3.5
+
+**App:** MLILY 3.3.5 (6), `com.richmat.mlily`
+
+**Status:** Not yet tested
+
+#### Setup
+
+Choose **MLILY app (3.3.5)**, then select the first two characters of the bed's
+Bluetooth name under **Bed model or remote**. They are case-sensitive (`Ml`, `Mr`
+and `Ms`), and a matching name preselects them. The **MLILY app** and **MLILY app
+(older)** choices are for other versions, which list four-character remotes such as
+`M4RM`.
+
+Each receiver of a two-address pair keeps its own remote. The app has no bed
+side, so one receiver cannot be controlled by side.
+
+#### Controls
+
+Every remote sends the commands of the older W.Silver Products app, listed in the
+[fixed ASCII command tables](#wsilver-products-3x), except for the keys below.
+
+<!-- generated:mlily-legacy-remotes -->
+<!-- Generated by scripts/generate_codec_docs.py from the codec and profile data. Edit those, not this block. -->
+
+| Name starts with | W.Silver table | Timer start / period (ms) |
+|---|---|---|
+| `A1*` | A1 | 0 / 100 |
+| `A2*` | A2 | 0 / 100 |
+| `B1*` | B1 | 0 / 150 |
+| `B2*` | B2 | 0 / 100 |
+| `BZ*` | BZ | 0 / 100 |
+| `D2*` | D2 | 0 / 100 |
+| `D4*` | D4 | 0 / 100 |
+| `GV*` | GV | 0 / 300 |
+| `M2*` | M2 | 0 / 150 |
+| `M3*` | M3 | 0 / 100 |
+| `M4*`, `0B*` | M4 | 0 / 100 |
+| `M5*` | M5 | 0 / 100 |
+| `M9*` | M9 | 0 / 300 |
+| `Ml*` | Ml | 0 / 100 |
+| `Mr*` | Mr | 0 / 100 |
+| `Ms*` | Ms | 0 / 100 |
+| `LP*` | LP | 0 / 300 |
+| `P9*` | P9 | 0 / 100 |
+| `R5*` | R5 | 0 / 100 |
+| `S9*` | S9 | 0 / 300 |
+| `TH*` | TH | 0 / 300 |
+| `ON*` | ON | 0 / 300 |
+| `TL*` | TL | 0 / 300 |
+| `T3*` | T3 | 0 / 300 |
+| `T4*` | T4 | 0 / 300 |
+| `TW*` | TW | 500 / 100 |
+| `TZ*` | TZ | 0 / 300 |
+| `U1*` | U1 | 0 / 100 |
+| `U2*` | U2 | 0 / 100 |
+| `W2*` | W2 | 0 / 100 |
+| `Y2*` | Y2 | 0 / 100 |
+| `Y3*` | Y3 | 0 / 150 |
+| `BE*` | BE | 0 / 300; 0 / 300 |
+| `Z4*` | Z4 | 0 / 300 |
+| `6B*` | B6 | 500 / 100 |
+
+Keys that differ from that table:
+
+| Remote | Control key | Press | Here |
+|---|---|---|---|
+| A2 | `h26_tv` | `2F` / `2F` / `2F` | recall only |
+| A2 | `h26_zg` | `30` / `30` / `30` | recall only |
+| M3 | `h26_tiltup` | `3F` | named Head tilt up |
+| M3 | `h26_tiltdn` | `40` | named Head tilt down |
+| M4 | `h26_mema` | `41` | named Pillow up |
+| M4 | `h26_memb` | `42` | named Pillow down |
+| Mr | `h26_tiltup` | `3F` | named Head tilt up |
+| Mr | `h26_tiltdn` | `40` | named Head tilt down |
+| Ms | `h26_tiltup` | `3F` | named Head tilt up |
+| Ms | `h26_tiltdn` | `40` | named Head tilt down |
+| LP | `set` | `42` | named Set position |
+| TH | `hddn` | `25` | named Head down or foot up |
+| TH | `ftup` | `26` | named Foot up or head down |
+| TH | `syup` | `29` | named Head and foot up |
+| TH | `sydn` | `2A` | named Head and foot down |
+| ON | `hddn` | `25` | named Head down or foot up |
+| ON | `ftup` | `26` | named Foot up or head down |
+| ON | `syup` | `31` | named FLAT; a press, not a movement |
+| ON | `sydn` | `2E` | named P; a press, not a movement |
+| T4 | `h26_mema` | `41` | named Pillow up |
+| T4 | `h26_memb` | `42` | named Pillow down |
+| U1 | `h26_zg` | `45` / `45` / `45` | recall only |
+| U2 | `h26_zg` | `45` / `45` / `45` | recall only |
+| Y2 | `iv_post8` | `45` / `45` / `45` | recall only |
+| BE | `h26_lrup` | `41` | named Pillow up |
+| BE | `h26_lrdn` | `42` | named Pillow down |
+<!-- /generated -->
+
+- **TH and ON:** the pictures on two movement keys contradict the app's own key
+  names and every other remote. The keys are the buttons **Head down or foot up**
+  and **Foot up or head down**, and there are no head and foot covers. Try each
+  one briefly to learn what your bed does.
+- **A2, U1, U2 and Y2:** holding some keys stores the position under another key's
+  slot: A2 swaps memories 2 and 3, and the others store zero gravity as memory 3.
+  Those keys recall their position but have no **Save** button, so a save never
+  overwrites another slot.
+- **T3 and T4:** the app shows placeholder pictures until a key is pressed. The
+  buttons use the pictures that replace them.
+- **LP:** **Stop** and every STOP send the remote's own Stop key. **Set position**
+  is the remote's SET key.
+- **ON** has a key marked only **P**. What it does is not known, so it has no button.
+  [`richmat_legacy`](../SERVICES.md#richmat_legacy) can run it as `sydn`.
+
+Saves, **Set position** and **Factory reset** ask for confirmation.
+
+#### Timing
+
+A movement repeats its character every 100, 150 or 300 ms, depending on the
+remote, and sends `6E` when released. Some remotes send `6D` first. A preset or
+memory key recalls on a tap, with three writes, and stores after 15 or 20 timer
+ticks. The Save buttons wait for that and send the store once.
+
+#### Notifications
+
+The app reads nothing from the bed. Positions, massage and light state are unknown.
+
+#### Services
+
+[`adjustable_bed.richmat_legacy`](../SERVICES.md#richmat_legacy) runs a control
+by its key.
+
+#### Evidence
+
+Based on MLILY 3.3.5.
+
+### RMControl 5
+
+**App:** RMControl 5 (5), `com.richmat.rmcontrol`
+
+**Status:** Not yet tested
+
+#### Setup
+
+Choose **RMControl app (5)**, then select the first two characters of the bed's
+Bluetooth name under **Bed model or remote**. They are case-sensitive, and a
+matching name preselects them. **RMControl app** is the newer app, which asks for a
+product code instead.
+
+#### Controls
+
+RMControl 5 numbers the keys of each screen, so the same character means
+something else on another remote. Only LP and GV send commands that another
+two-character app also uses.
+
+- **ON** has a key marked only **P**. What it does is not known, so it has no button.
+  [`richmat_legacy`](../SERVICES.md#richmat_legacy) can run it as `p`.
+- **Set position** (ON, TH and LP) is the remote's SET key. It asks for
+  confirmation, as do the **Save** buttons of YT, MM, A3 and R2.
+- The flashlight key of YT, MM, TZ, TW and TL turns on the phone's lamp and also
+  sends the bed a character whose effect is not known. It has no button either;
+  its control is `flashlight`. A3 and GV send no command for it.
+- **R2** has a **Stop** button that starts disabled. It sits where the other remotes
+  have massage off, so STOP on R2 sends the normal release instead. On **LP**, STOP
+  sends the remote's Stop key.
+- **BE** and **YT** show the backrest section on its own (**Upper section**), and BE
+  the pillow (**Pillow**).
+
+<!-- generated:rmcontrol-legacy-commands -->
+<!-- Generated by scripts/generate_codec_docs.py from the codec and profile data. Edit those, not this block. -->
+
+##### 6B
+
+Exact name gates: `6B*`. Schedules (screen, initial/period ms): 6B: 500/100.
+
+| Control key | App label / artwork | Screen | DOWN attempts | Periodic state: attempts | Short release | Unconditional release | Local effects |
+|---|---|---|---|---|---|---|---|
+| `head_up` | Head up | 6B | `6D` | 1: `34` | none | `6E` | none |
+| `head_down` | Head down | 6B | `6D` | 1: `37` | none | `6E` | none |
+| `feet_up` | Foot up | 6B | `6D` | 1: `36` | none | `6E` | none |
+| `feet_down` | Foot down | 6B | `6D` | 1: `41` | none | `6E` | none |
+| `both_up` | Head and foot up | 6B | `6D` | 1: `38` | none | `6E` | none |
+| `both_down` | Head and foot down | 6B | `6D` | 1: `39` | none | `6E` | none |
+
+##### ON
+
+Exact name gates: `ON*`. Schedules (screen, initial/period ms): ON: 500/100.
+
+| Control key | App label / artwork | Screen | DOWN attempts | Periodic state: attempts | Short release | Unconditional release | Local effects |
+|---|---|---|---|---|---|---|---|
+| `post_1` | POST1 | ON | `31` | 1: `31` | none | `6E` | none |
+| `post_2` | POST2 | ON | `32` | 1: `32` | none | `6E` | none |
+| `post_3` | POST3 | ON | `33` | 1: `33` | none | `6E` | none |
+| `set` | Set position | ON | `35` | 1: `35` | none | `6E` | none |
+| `head_up` | Head up | ON | `34` | 1: `34` | none | `6E` | none |
+| `feet_up` | Foot up | ON | `36` | 1: `36` | none | `6E` | none |
+| `head_down` | Head down | ON | `37` | 1: `37` | none | `6E` | none |
+| `feet_down` | Foot down | ON | `41` | 1: `41` | none | `6E` | none |
+| `flat` | Flat | ON | `38` | 1: `38` | none | `6E` | none |
+| `p` | P | ON | `39` | 1: `39` | none | `6E` | none |
+| `massage_head_toggle` | Head massage on/off | ON | `42` | 1: `42` | none | `6E` | none |
+| `massage_foot_toggle` | Foot massage on/off | ON | `44` | 1: `44` | none | `6E` | none |
+| `light` | LED | ON | `43` | 1: `43` | none | `6E` | none |
+| `massage_wave` | Wave | ON | `45` | 1: `45` | none | `6E` | none |
+| `massage_pulse` | Pulse | ON | `46` | 1: `46` | none | `6E` | none |
+| `massage_constant` | Constant | ON | `47` | 1: `47` | none | `6E` | none |
+| `massage_speed_up` | Speed + | ON | `48` | 1: `48` | none | `6E` | none |
+| `massage_speed_down` | Speed − | ON | `49` | 1: `49` | none | `6E` | none |
+| `massage_up` | Intensity + | ON | `4A` | 1: `4A` | none | `6E` | none |
+| `massage_down` | Intensity − | ON | `4B` | 1: `4B` | none | `6E` | none |
+
+##### TH
+
+Exact name gates: `TH*`. Schedules (screen, initial/period ms): TH: 500/100.
+
+| Control key | App label / artwork | Screen | DOWN attempts | Periodic state: attempts | Short release | Unconditional release | Local effects |
+|---|---|---|---|---|---|---|---|
+| `post_1` | POST1 | TH | `6D` | 1: `31` | none | `6E` | none |
+| `post_2` | POST2 | TH | `6D` | 1: `32` | none | `6E` | none |
+| `post_3` | POST3 | TH | `6D` | 1: `33` | none | `6E` | none |
+| `set` | Set position | TH | `6D` | 1: `35` | none | `6E` | none |
+| `head_up` | Head up | TH | `6D` | 1: `34` | none | `6E` | none |
+| `feet_up` | Foot up | TH | `6D` | 1: `36` | none | `6E` | none |
+| `head_down` | Head down | TH | `6D` | 1: `37` | none | `6E` | none |
+| `feet_down` | Foot down | TH | `6D` | 1: `41` | none | `6E` | none |
+| `both_up` | Head and foot up | TH | `6D` | 1: `38` | none | `6E` | none |
+| `both_down` | Head and foot down | TH | `6D` | 1: `39` | none | `6E` | none |
+| `massage_head_toggle` | Head massage on/off | TH | `6D` | 1: `42` | none | `6E` | none |
+| `massage_foot_toggle` | Foot massage on/off | TH | `6D` | 1: `44` | none | `6E` | none |
+| `light` | LED | TH | `6D` | 1: `43` | none | `6E` | none |
+| `massage_wave` | Wave | TH | `6D` | 1: `45` | none | `6E` | none |
+| `massage_pulse` | Pulse | TH | `6D` | 1: `46` | none | `6E` | none |
+| `massage_constant` | Constant | TH | `6D` | 1: `47` | none | `6E` | none |
+| `massage_speed_up` | Speed + | TH | `6D` | 1: `48` | none | `6E` | none |
+| `massage_speed_down` | Speed − | TH | `6D` | 1: `49` | none | `6E` | none |
+| `massage_up` | Intensity + | TH | `6D` | 1: `4A` | none | `6E` | none |
+| `massage_down` | Intensity − | TH | `6D` | 1: `4B` | none | `6E` | none |
+
+##### LP
+
+Exact name gates: `LP*`. Schedules (screen, initial/period ms): LP: 500/100.
+
+| Control key | App label / artwork | Screen | DOWN attempts | Periodic state: attempts | Short release | Unconditional release | Local effects |
+|---|---|---|---|---|---|---|---|
+| `head_up` | Head up | LP | `6D` | 1: `31` | none | `6E` | none |
+| `stop` | Stop | LP | `6D` | 1: `32` | none | `6E` | none |
+| `head_down` | Head down | LP | `6D` | 1: `34` | none | `6E` | none |
+| `feet_up` | Foot up | LP | `6D` | 1: `33` | none | `6E` | none |
+| `flat` | Flat | LP | `6D` | 1: `35` | none | `6E` | none |
+| `feet_down` | Foot down | LP | `6D` | 1: `36` | none | `6E` | none |
+| `memory_1` | Memory 1 | LP | `6D` | 1: `37` | none | `6E` | none |
+| `memory_2` | Memory 2 | LP | `6D` | 1: `38` | none | `6E` | none |
+| `memory_3` | Memory 3 | LP | `6D` | 1: `39` | none | `6E` | none |
+| `massage_head_up` | Head massage + | LP | `6D` | 1: `41` | none | `6E` | none |
+| `set` | Set position | LP | `6D` | 1: `42` | none | `6E` | none |
+| `massage_foot_up` | Foot massage + | LP | `6D` | 1: `43` | none | `6E` | none |
+| `massage_head_down` | Head massage − | LP | `6D` | 1: `44` | none | `6E` | none |
+| `massage_toggle` | ON/OFF | LP | `6D` | 1: `45` | none | `6E` | none |
+| `massage_foot_down` | Foot massage − | LP | `6D` | 1: `46` | none | `6E` | none |
+| `gentle_touch_up` | Gentle touch + | LP | `6D` | 1: `47` | none | `6E` | none |
+| `light` | LED | LP | `6D` | 1: `48` | none | `6E` | none |
+| `gentle_touch_down` | Gentle touch − | LP | `6D` | 1: `49` | none | `6E` | none |
+
+##### GV
+
+Exact name gates: `GV*`. Schedules (screen, initial/period ms): GV: 500/100.
+
+| Control key | App label / artwork | Screen | DOWN attempts | Periodic state: attempts | Short release | Unconditional release | Local effects |
+|---|---|---|---|---|---|---|---|
+| `massage_head_up` | Head massage + | GV | `6D` | 1: `37` | none | `6E` | none |
+| `massage_foot_up` | Foot massage + | GV | `6D` | 1: `39` | none | `6E` | none |
+| `massage_head_toggle` | Head massage on/off | GV | `6D` | 1: `35` | none | `6E` | none |
+| `massage_foot_toggle` | Foot massage on/off | GV | `6D` | 1: `36` | none | `6E` | none |
+| `massage_head_down` | Head massage − | GV | `6D` | 1: `38` | none | `6E` | none |
+| `massage_foot_down` | Foot massage − | GV | `6D` | 1: `41` | none | `6E` | none |
+| `tv` | TV | GV | `6D` | 1: `42` | none | `6E` | none |
+| `lounge` | Lounge | GV | `6D` | 1: `43` | none | `6E` | none |
+| `zero_g` | Zero gravity | GV | `6D` | 1: `44` | none | `6E` | none |
+| `flat` | Flat | GV | `6D` | 1: `45` | none | `6E` | none |
+| `head_up` | Head up | GV | `6D` | 1: `31` | none | `6E` | none |
+| `feet_up` | Foot up | GV | `6D` | 1: `33` | none | `6E` | none |
+| `head_down` | Head down | GV | `6D` | 1: `32` | none | `6E` | none |
+| `feet_down` | Foot down | GV | `6D` | 1: `34` | none | `6E` | none |
+| `light` | LED | GV | `6D` | 1: `46` | none | `6E` | none |
+| `power_off` | Prohibited / off pictogram | GV | `6D` | 1: `47` | none | `6E` | none |
+
+##### YT
+
+Exact name gates: `YT*`. Schedules (screen, initial/period ms): YT: 500/100.
+
+| Control key | App label / artwork | Screen | DOWN attempts | Periodic state: attempts | Short release | Unconditional release | Local effects |
+|---|---|---|---|---|---|---|---|
+| `flat` | Flat | YT | `31` | 1: `31` | none | `6E` | none |
+| `lounge` | Lounge | YT | `32` | 1: `32` | none | `6E` | none |
+| `tv` | TV | YT | `33` | 1: `33` | none | `6E` | none |
+| `zero_g` | Zero gravity | YT | `34` | 1: `34` | none | `6E` | none |
+| `head_up` | Head up | YT | `35` | 1: `35` | none | `6E` | none |
+| `tilt_up` | Upper section up | YT | `36` | 1: `36` | none | `6E` | none |
+| `feet_up` | Foot up | YT | `37` | 1: `37` | none | `6E` | none |
+| `head_down` | Head down | YT | `38` | 1: `38` | none | `6E` | none |
+| `tilt_down` | Upper section down | YT | `39` | 1: `39` | none | `6E` | none |
+| `feet_down` | Foot down | YT | `41` | 1: `41` | none | `6E` | none |
+| `memory_1` | Memory 1 | YT | `42` | 1: `42` | none | `6E` | none |
+| `memory_1_save` | Save to Memory 1 | YT | `43` | 1: `43` | none | `6E` | none |
+| `memory_2` | Memory 2 | YT | `44` | 1: `44` | none | `6E` | none |
+| `memory_2_save` | Save to Memory 2 | YT | `45` | 1: `45` | none | `6E` | none |
+| `light` | LED | YT | `46` | 1: `46` | none | `6E` | none |
+| `timer_off` | Timer / all off | YT | `4C` | 1: `4C` | none | `6E` | none |
+| `massage_up` | Intensity + | YT | `48` | 1: `48` | none | `6E` | none |
+| `flashlight` | Flashlight | YT | `49` | none | none | `6E` | none |
+| `massage_mode` | Mode | YT | `4A` | 1: `4A` | none | `6E` | none |
+| `massage_down` | Intensity − | YT | `4B` | 1: `4B` | none | `6E` | none |
+| `timer_10` | 10MIN | YT | `4C` | 1: `4C` | none | `6E` | none |
+| `timer_20` | 20MIN | YT | `4D` | 1: `4D` | none | `6E` | none |
+| `timer_30` | 30MIN | YT | `4E` | 1: `4E` | none | `6E` | none |
+
+##### MM
+
+Exact name gates: `MM*`. Schedules (screen, initial/period ms): MM: 500/100.
+
+| Control key | App label / artwork | Screen | DOWN attempts | Periodic state: attempts | Short release | Unconditional release | Local effects |
+|---|---|---|---|---|---|---|---|
+| `flat` | Flat | MM | `31` | 1: `31` | none | `6E` | none |
+| `head_up_feet_down` | compound posture pictogram hufd | MM | `32` | 1: `32` | none | `6E` | none |
+| `head_up_feet_up` | compound posture pictogram hufu | MM | `33` | 1: `33` | none | `6E` | none |
+| `head_down_feet_up` | compound posture pictogram hdfu | MM | `34` | 1: `34` | none | `6E` | none |
+| `head_up` | Head up | MM | `35` | 1: `35` | none | `6E` | none |
+| `both_up` | Head and foot up | MM | `36` | 1: `36` | none | `6E` | none |
+| `feet_up` | Foot up | MM | `37` | 1: `37` | none | `6E` | none |
+| `head_down` | Head down | MM | `38` | 1: `38` | none | `6E` | none |
+| `both_down` | Head and foot down | MM | `39` | 1: `39` | none | `6E` | none |
+| `feet_down` | Foot down | MM | `41` | 1: `41` | none | `6E` | none |
+| `memory_1` | Memory 1 | MM | `42` | 1: `42` | none | `6E` | none |
+| `memory_1_save` | Save to Memory 1 | MM | `43` | 1: `43` | none | `6E` | none |
+| `memory_2` | Memory 2 | MM | `44` | 1: `44` | none | `6E` | none |
+| `memory_2_save` | Save to Memory 2 | MM | `45` | 1: `45` | none | `6E` | none |
+| `light` | LED | MM | `46` | 1: `46` | none | `6E` | none |
+| `timer_off` | Timer / all off | MM | `4C` | 1: `4C` | none | `6E` | none |
+| `massage_up` | Intensity + | MM | `48` | 1: `48` | none | `6E` | none |
+| `flashlight` | Flashlight | MM | `49` | none | none | `6E` | none |
+| `massage_mode` | Mode | MM | `4A` | 1: `4A` | none | `6E` | none |
+| `massage_down` | Intensity − | MM | `4B` | 1: `4B` | none | `6E` | none |
+| `timer_10` | 10MIN | MM | `4C` | 1: `4C` | none | `6E` | none |
+| `timer_20` | 20MIN | MM | `4D` | 1: `4D` | none | `6E` | none |
+| `timer_30` | 30MIN | MM | `4E` | 1: `4E` | none | `6E` | none |
+
+##### A3
+
+Exact name gates: `A3*`. Schedules (screen, initial/period ms): A3: 500/100.
+
+| Control key | App label / artwork | Screen | DOWN attempts | Periodic state: attempts | Short release | Unconditional release | Local effects |
+|---|---|---|---|---|---|---|---|
+| `flat` | Flat | A3 | `31` | 1: `31` | none | `6E` | none |
+| `lounge` | Lounge | A3 | `32` | 1: `32` | none | `6E` | none |
+| `tv` | TV | A3 | `33` | 1: `33` | none | `6E` | none |
+| `zero_g` | Zero gravity | A3 | `34` | 1: `34` | none | `6E` | none |
+| `head_up` | Head up | A3 | `35` | 1: `35` | none | `6E` | none |
+| `both_up` | Head and foot up | A3 | `36` | 1: `36` | none | `6E` | none |
+| `feet_up` | Foot up | A3 | `37` | 1: `37` | none | `6E` | none |
+| `head_down` | Head down | A3 | `38` | 1: `38` | none | `6E` | none |
+| `both_down` | Head and foot down | A3 | `39` | 1: `39` | none | `6E` | none |
+| `feet_down` | Foot down | A3 | `41` | 1: `41` | none | `6E` | none |
+| `memory_1` | Memory 1 | A3 | `42` | 1: `42` | none | `6E` | none |
+| `memory_1_save` | Save to Memory 1 | A3 | `43` | 1: `43` | none | `6E` | none |
+| `memory_2` | Memory 2 | A3 | `44` | 1: `44` | none | `6E` | none |
+| `memory_2_save` | Save to Memory 2 | A3 | `45` | 1: `45` | none | `6E` | none |
+| `light` | LED | A3 | `46` | 1: `46` | none | `6E` | none |
+| `timer_off` | Timer / all off | A3 | `4C` | 1: `4C` | none | `6E` | none |
+| `massage_up` | Intensity + | A3 | `48` | 1: `48` | none | `6E` | none |
+| `massage_mode` | Mode | A3 | `4A` | 1: `4A` | none | `6E` | none |
+| `massage_down` | Intensity − | A3 | `4B` | 1: `4B` | none | `6E` | none |
+| `timer_10` | 10MIN | A3 | `4C` | 1: `4C` | none | `6E` | none |
+| `timer_20` | 20MIN | A3 | `4D` | 1: `4D` | none | `6E` | none |
+| `timer_30` | 30MIN | A3 | `4E` | 1: `4E` | none | `6E` | none |
+
+##### R2
+
+Exact name gates: `R2*`. Schedules (screen, initial/period ms): R2: 500/100.
+
+| Control key | App label / artwork | Screen | DOWN attempts | Periodic state: attempts | Short release | Unconditional release | Local effects |
+|---|---|---|---|---|---|---|---|
+| `flat` | Flat | R2 | `31` | 1: `31` | none | `6E` | none |
+| `lounge` | Lounge | R2 | `32` | 1: `32` | none | `6E` | none |
+| `tv` | TV | R2 | `33` | 1: `33` | none | `6E` | none |
+| `zero_g` | Zero gravity | R2 | `34` | 1: `34` | none | `6E` | none |
+| `head_up` | Head up | R2 | `35` | 1: `35` | none | `6E` | none |
+| `both_up` | Head and foot up | R2 | `36` | 1: `36` | none | `6E` | none |
+| `feet_up` | Foot up | R2 | `37` | 1: `37` | none | `6E` | none |
+| `head_down` | Head down | R2 | `38` | 1: `38` | none | `6E` | none |
+| `both_down` | Head and foot down | R2 | `39` | 1: `39` | none | `6E` | none |
+| `feet_down` | Foot down | R2 | `41` | 1: `41` | none | `6E` | none |
+| `memory_1` | Memory 1 | R2 | `42` | 1: `42` | none | `6E` | none |
+| `memory_1_save` | Save to Memory 1 | R2 | `43` | 1: `43` | none | `6E` | none |
+| `memory_2` | Memory 2 | R2 | `44` | 1: `44` | none | `6E` | none |
+| `memory_2_save` | Save to Memory 2 | R2 | `45` | 1: `45` | none | `6E` | none |
+| `light` | LED | R2 | `46` | 1: `46` | none | `6E` | none |
+| `stop` | Stop | R2 | `50` | 1: `50` | none | `6E` | none |
+| `massage_foot_up` | Foot massage + | R2 | `48` | 1: `48` | none | `6E` | none |
+| `massage_head_up` | Head massage + | R2 | `49` | 1: `49` | none | `6E` | none |
+| `massage_head_down` | Head massage − | R2 | `4A` | 1: `4A` | none | `6E` | none |
+| `massage_foot_down` | Foot massage − | R2 | `4B` | 1: `4B` | none | `6E` | none |
+| `massage_level_1` | One intensity arc | R2 | `4C` | 1: `4C` | none | `6E` | none |
+| `massage_level_2` | Two intensity arcs | R2 | `4D` | 1: `4D` | none | `6E` | none |
+| `massage_level_3` | Three intensity arcs | R2 | `4E` | 1: `4E` | none | `6E` | none |
+
+##### TZ
+
+Exact name gates: `TZ*`. Schedules (screen, initial/period ms): TZ: 500/100.
+
+| Control key | App label / artwork | Screen | DOWN attempts | Periodic state: attempts | Short release | Unconditional release | Local effects |
+|---|---|---|---|---|---|---|---|
+| `head_up` | Head up | TZ | `6D` | 1: `34` | none | `6E` | none |
+| `head_down` | Head down | TZ | `6D` | 1: `37` | none | `6E` | none |
+| `feet_up` | Foot up | TZ | `6D` | 1: `36` | none | `6E` | none |
+| `feet_down` | Foot down | TZ | `6D` | 1: `41` | none | `6E` | none |
+| `zero_g_up` | ZG up | TZ | `6D` | 1: `42` | none | `6E` | none |
+| `zero_g_down` | ZG down | TZ | `6D` | 1: `43` | none | `6E` | none |
+| `flashlight` | Flashlight | TZ | `6D` | 1: `31` | none | `6E` | none |
+| `flat` | Flat | TZ | `6D` | 1: `32` | none | `6E` | none |
+
+##### TW
+
+Exact name gates: `TW*`. Schedules (screen, initial/period ms): TW: 500/100.
+
+| Control key | App label / artwork | Screen | DOWN attempts | Periodic state: attempts | Short release | Unconditional release | Local effects |
+|---|---|---|---|---|---|---|---|
+| `head_up` | Head up | TW | `6D` | 1: `34` | none | `6E` | none |
+| `head_down` | Head down | TW | `6D` | 1: `37` | none | `6E` | none |
+| `feet_up` | Foot up | TW | `6D` | 1: `36` | none | `6E` | none |
+| `feet_down` | Foot down | TW | `6D` | 1: `41` | none | `6E` | none |
+| `both_up` | Head and foot up | TW | `6D` | 1: `38` | none | `6E` | none |
+| `both_down` | Head and foot down | TW | `6D` | 1: `39` | none | `6E` | none |
+| `flashlight` | Flashlight | TW | `6D` | 1: `31` | none | `6E` | none |
+| `flat` | Flat | TW | `6D` | 1: `32` | none | `6E` | none |
+
+##### TL
+
+Exact name gates: `TL*`. Schedules (screen, initial/period ms): TL: 500/100.
+
+| Control key | App label / artwork | Screen | DOWN attempts | Periodic state: attempts | Short release | Unconditional release | Local effects |
+|---|---|---|---|---|---|---|---|
+| `head_up` | Head up | TL | `6D` | 1: `34` | none | `6E` | none |
+| `head_down` | Head down | TL | `6D` | 1: `37` | none | `6E` | none |
+| `feet_up` | Foot up | TL | `6D` | 1: `36` | none | `6E` | none |
+| `feet_down` | Foot down | TL | `6D` | 1: `41` | none | `6E` | none |
+| `both_up` | Head and foot up | TL | `6D` | 1: `38` | none | `6E` | none |
+| `both_down` | Head and foot down | TL | `6D` | 1: `39` | none | `6E` | none |
+| `flashlight` | Flashlight | TL | `6D` | 1: `31` | none | `6E` | none |
+| `light` | LED | TL | `32` | none | none | `6E` | none |
+
+##### BE
+
+Exact name gates: `BE*`. Schedules (screen, initial/period ms): BE: 500/100.
+
+| Control key | App label / artwork | Screen | DOWN attempts | Periodic state: attempts | Short release | Unconditional release | Local effects |
+|---|---|---|---|---|---|---|---|
+| `flat` | Flat | BE | `6D` | 1: `31` | none | `6E` | none |
+| `lounge` | Lounge | BE | `6D` | 1: `32` | none | `6E` | none |
+| `tv` | TV | BE | `6D` | 1: `33` | none | `6E` | none |
+| `zero_g` | Zero gravity | BE | `6D` | 1: `34` | none | `6E` | none |
+| `head_up` | Head up | BE | `6D` | 1: `35` | none | `6E` | none |
+| `light` | LED | BE | `6D` | 1: `36` | none | `6E` | none |
+| `feet_up` | Foot up | BE | `6D` | 1: `37` | none | `6E` | none |
+| `head_down` | Head down | BE | `6D` | 1: `38` | none | `6E` | none |
+| `feet_down` | Foot down | BE | `6D` | 1: `41` | none | `6E` | none |
+| `tilt_up` | Upper section up | BE | `6D` | 1: `42` | none | `6E` | none |
+| `tilt_down` | Upper section down | BE | `6D` | 1: `43` | none | `6E` | none |
+| `pillow_up` | Pillow up | BE | `6D` | 1: `44` | none | `6E` | none |
+| `pillow_down` | Pillow down | BE | `6D` | 1: `45` | none | `6E` | none |
+| `massage_head_up` | Head massage + | BE | `6D` | 1: `46` | none | `6E` | none |
+| `massage_off` | All off | BE | `6D` | 1: `47` | none | `6E` | none |
+| `massage_foot_up` | Foot massage + | BE | `6D` | 1: `48` | none | `6E` | none |
+| `massage_head_down` | Head massage − | BE | `6D` | 1: `49` | none | `6E` | none |
+| `massage_mode` | Mode | BE | `6D` | 1: `4A` | none | `6E` | none |
+| `massage_foot_down` | Foot massage − | BE | `6D` | 1: `4B` | none | `6E` | none |
+| `timer_10` | 10MIN | BE | `6D` | 1: `4C` | none | `6E` | none |
+| `timer_20` | 20MIN | BE | `6D` | 1: `4D` | none | `6E` | none |
+| `timer_30` | 30MIN | BE | `6D` | 1: `4E` | none | `6E` | none |
+
+<!-- /generated -->
+
+#### Timing
+
+A movement repeats its character every 100 ms while held and sends `6E` when
+released. The repeat timer starts 500 ms after connecting. Every other button sends
+its character once, then `6E`.
+
+#### Notifications
+
+The app reads nothing from the bed. Positions, massage and light state are unknown.
+
+#### Services
+
+[`adjustable_bed.richmat_legacy`](../SERVICES.md#richmat_legacy) runs a control
+by its key.
+
+#### Evidence
+
+Based on RMControl 5.
 
 ### SleepFunction Bed Control
 
@@ -18552,6 +20405,280 @@ establish that a slot is free.
 DoctorSleep 1.3.5 (9) supplies the model layouts and BLE exchanges.
 The [wire vectors](../../tests/doctor_sleep_vectors.py) and simulated
 receivers cover the protocol. Physical behavior remains unverified.
+
+### RMBed and RMSmart Bed
+
+**App:** RMBed 1.1.5 (9), `com.richmat.rmbed`, and RMSmart Bed 1.0.2 (3), `com.richmat.smartbed`
+
+**Status:** Not yet tested
+
+The two apps are builds of one program with the same numbered remote layouts.
+They differ in how they pick a layout and in a few buttons.
+
+#### Setup
+
+Choose **RMBed app** or **RMSmart Bed app**, whichever you use, then the four
+characters of your remote or control box, such as `A5RN`.
+
+- **RMSmart Bed, Automatic** reads the layout from the first four characters of
+  the Bluetooth name. `QRRM` and `Cool Touch` names carry no number, so choose
+  one. The short numbers, such as 4I, are never in a name either.
+- **RMBed, Automatic** opens the same layout for almost every bed: 6HRM for a
+  name starting with `6HRM`, otherwise UZRM. Choose the number if you entered
+  one in the app.
+- On some layouts RMSmart Bed shows other buttons for a bed picked by its name
+  than for one whose number was typed or scanned. The second kind of choice is
+  listed as **(no saved number)**, and Automatic uses it for those names. If
+  pillow and lumbar move the wrong way around, choose the other one in
+  **Reconfigure**.
+
+Detection: none. Several Richmat apps list the same names, so setup asks which
+app you use. The bed needs no pairing and no PIN. The first of the services N1,
+W1, W2, W3 and W4 that the bed has is used, then the first other service with a
+writable and a notifying characteristic. The separate HJ_Bed sleep monitor is
+not part of this profile.
+
+#### Controls
+
+A layout's buttons become covers, presets, memories, massage and light controls.
+Saving a position and the factory reset ask for confirmation. The bed answers a
+version and a feature query after connecting, and that decides the pages:
+
+| Bed answers | Controls |
+|---|---|
+| No version | The layout's buttons |
+| Version 1 | Degree sliders, massage levels and position reports on the layouts under Feedback pages; no motor, preset or massage controls on the others, as in the apps |
+| Version 2 | The sliders on 2I, 3I and 4I in this version's own records, the version 1 page on the other feedback layouts, and the layout's buttons elsewhere |
+
+- **Left and Right, or Mode 1 to 3:** 50 layouts have a selector. **Control
+  mode** picks the side or mode for every following press and keeps your choice.
+  The apps go back to the first one on each connection.
+- **Unclear motors:** on CYRN, CZRN, D1RN, D2RN, DJRN, DKRN and HLRM the apps
+  contradict themselves about pillow and lumbar, so these are named Motor 3 and
+  Motor 4.
+- **Light:** the bed must report a light. Colour and a timer up to 300 seconds
+  come with the layouts' colour page, or up to 15 minutes with their
+  button-light page. On version 1 every layout gets the colour page.
+- **Alarm:** a one-shot alarm if the bed reports it, or up to seven weekly alarms
+  on the layouts under Weekly alarms. 7IRM and AMRN have three alarm slots on
+  version 1.
+- **Waist mattress:** relax or wake on one side, decompression on both, and heat,
+  pressure, duration and alarm per side, on any layout when a powered pad reports
+  itself.
+- **Air mattress:** RMBed's UZRM layout only, on a bed without a version answer
+  and with a powered mattress. Pressure, heat, modes, leg pillow and alarm per
+  side.
+- **Snore response:** A5RN, AFRN and GARM always, CFRM when the bed reports it.
+- **Also on some layouts:** aroma times (UYRM and VYRM), a lock for the settings
+  (A5RN, AFRN, CFRM and GARM), USB music, and shortcuts for the apps' voice
+  phrases, which start disabled. The bed's self test appears when it is reported.
+- **Only in RMBed:** a button that lowers both massages together, on the layouts
+  that can raise them together.
+
+<!-- generated:rmbed-layouts -->
+<!-- Generated by scripts/generate_codec_docs.py from the codec and profile data. Edit those, not this block. -->
+
+RMSmart Bed has 573 numbered layouts, 97 of which it draws differently for a
+receiver chosen by its name. RMBed has 572.
+
+#### Keys
+
+The last column counts the layouts with the key.
+
+| Key | Layouts call it | Bytes, first side | Sent | Layouts |
+|---|---|---|---|---|
+| `21` | Head Up Foot Down | `6E 01 00 21 90` | once | 5 |
+| `22` | Head Down Foot Up | `6E 01 00 22 91` | once | 4 |
+| `23` | Head Up Foot Up | `6E 01 00 23 92` | once | 5 |
+| `24` | Back up | `6E 01 00 24 93` | every 80 ms | 568 |
+| `25` | Back down | `6E 01 00 25 94` | every 80 ms | 568 |
+| `26` | Foot up | `6E 01 00 26 95` | every 80 ms | 556 |
+| `27` | Foot down | `6E 01 00 27 96` | every 80 ms | 556 |
+| `29` | Back and foot up | `6E 01 00 29 98` | every 80 ms | 189 |
+| `2A` | Back and foot down | `6E 01 00 2A 99` | every 80 ms | 189 |
+| `2B` | Save M; Save M1; Save Mem; Save Memory; Save Memory A; Save Memory1; Save Movie; Save Reading; Save Yoga Mode | `6E 01 00 2B 9A` | once | 431 |
+| `2C` | Save Lactation; Save M2; Save Memory; Save Memory B; Save Memory2; Save Yoga | `6E 01 00 2C 9B` | once | 243 |
+| `2D` | Save Anti Snore; Save M3; Save Memory3; Save Yoga | `6E 01 00 2D 9C` | once | 57 |
+| `2E` | M; M1; Mem; Memory; Memory A; Memory1; Movie; Reading; Yoga Mode | `6E 01 00 2E 9D` | once | 431 |
+| `2F` | Lactation; M2; Memory; Memory B; Memory2; Yoga | `6E 01 00 2F 9E` | once | 243 |
+| `30` | Anti Snore; M3; Memory3; Yoga | `6E 01 00 30 9F` | once | 57 |
+| `31` | Flat | `6E 01 00 31 A0` | once | 533 |
+| `31` | Flat | `6E 01 00 31 A0` | every 80 ms | 2 |
+| `33` | Foot Massager | `6E 01 00 33 A2` | once | 11 |
+| `34` | Intensity; Massager Intensity+; Start Stop | `6E 01 00 34 A3` | once | 22 |
+| `35` | Massager Intensity- | `6E 01 00 35 A4` | once | 22 |
+| `36` | Massager Speed+ | `6E 01 00 36 A5` | once | 8 |
+| `37` | Massager Speed- | `6E 01 00 37 A6` | once | 8 |
+| `38` | Pulse | `6E 01 00 38 A7` | once | 19 |
+| `39` | Wave | `6E 01 00 39 A8` | once | 19 |
+| `3A` | Constant | `6E 01 00 3A A9` | once | 19 |
+| `3C` | Underbed light | `6E 01 00 3C AB` | once | 361 |
+| `3D` | Assist Mode; One-click Head Up; UP | `6E 01 00 3D AC` | once | 14 |
+| `3F` | Lumbar 2 up; Lumbar up; Motor 3 up; Pillow up | `6E 01 00 3F AE` | every 80 ms | 203 |
+| `40` | Lumbar 2 down; Lumbar down; Motor 3 down; Pillow down | `6E 01 00 40 AF` | every 80 ms | 203 |
+| `41` | Lumbar up; Motor 4 up; Pillow up | `6E 01 00 41 B0` | every 80 ms | 122 |
+| `42` | Lumbar down; Motor 4 down; Pillow down | `6E 01 00 42 B1` | every 80 ms | 122 |
+| `43` | Lift up | `6E 01 00 43 B2` | every 80 ms | 14 |
+| `44` | Lift down | `6E 01 00 44 B3` | every 80 ms | 14 |
+| `45` | ZG; Zero Gravity; Zero Gravity Mode; pos1 | `6E 01 00 45 B4` | once | 454 |
+| `46` | ANTI SNORE; Anti Snore; Anti-Snore; Snore Intervention; Snoring intervention | `6E 01 00 46 B5` | once | 355 |
+| `47` | All Off | `6E 01 00 47 B6` | once | 24 |
+| `48` | Blow/Suction; Mode; Virbration Mode | `6E 01 00 48 B7` | once | 335 |
+| `49` | Forward; Wave | `6E 01 00 49 B8` | once | 4 |
+| `4A` | Reverse; Wave | `6E 01 00 4A B9` | once | 4 |
+| `4C` | Back Fan; Head Intensity+; Head+; Massager Intensity; Massager Intensity+ | `6E 01 00 4C BB` | once | 336 |
+| `4D` | Head Intensity-; Massager Intensity- | `6E 01 00 4D BC` | once | 34 |
+| `4E` | Foot Fan; Foot Intensity+; Foot+; Massager Intensity | `6E 01 00 4E BD` | once | 337 |
+| `4F` | Foot Intensity- | `6E 01 00 4F BE` | once | 31 |
+| `50` | Light | `6E 01 00 50 BF` | once | 28 |
+| `56` | All motors up | `6E 01 00 56 C5` | every 80 ms | 1 |
+| `57` | All motors down | `6E 01 00 57 C6` | every 80 ms | 1 |
+| `58` | Movie Viewing Mode; Movie Watching; Reading; Reading Mode; Relieving stress; TV; TV/READ; Yoga Mode; pos2 | `6E 01 00 58 C7` | once | 291 |
+| `59` | Lounge; Lounge Mode; Sleeping; Yoga; pos3 | `6E 01 00 59 C8` | once | 147 |
+| `5B` | Motor 5 up; Tilt up | `6E 01 00 5B CA` | every 80 ms | 4 |
+| `5C` | Motor 6 up; Tilt down | `6E 01 00 5C CB` | every 80 ms | 4 |
+| `5D` | All On; ON/OFF; On/Off; Start Stop | `6E 01 00 5D CC` | once | 20 |
+| `5E` | All Off; ON/OFF; On/Off; Start Stop; Virbration Off; off | `6E 01 00 5E CD` | once | 217 |
+| `5F` | 10Min; 10Mins; 2Hours; All Off | `6E 01 00 5F CE` | once | 293 |
+| `60` | 15Min | `6E 01 00 60 CF` | once | 1 |
+| `61` | 30Min; 30Mins; 5Hours; All Off | `6E 01 00 61 D0` | once | 294 |
+| `62` | Factory Reset | `6E 01 00 62 D1` | once | 67 |
+| `63` | 20Min; 20Mins; 3Hours | `6E 01 00 63 D2` | once | 293 |
+| `64` | Save Movie Viewing Mode; Save Movie Watching; Save Reading; Save Reading Mode; Save Relieving stress; Save TV; Save TV/READ | `6E 01 00 64 D3` | once | 291 |
+| `65` | Save Lounge; Save Lounge Mode; Save Sleeping; Save Yoga | `6E 01 00 65 D4` | once | 147 |
+| `66` | Save ZG; Save Zero Gravity; Save Zero Gravity Mode | `6E 01 00 66 D5` | once | 454 |
+| `67` | Intensity1 | `6E 01 00 67 D6` | once | 2 |
+| `68` | Intensity3 | `6E 01 00 68 D7` | once | 2 |
+| `69` | Save ANTI SNORE; Save Anti Snore; Save Anti-Snore; Save Snore Intervention; Save Snoring intervention | `6E 01 00 69 D8` | once | 355 |
+| `6A` | Save Yoga; Save Yoga Mode; Save Zero Gravity2 | `6E 01 00 6A D9` | once | 4 |
+| `6B` | Yoga; Yoga Mode; Zero Gravity2 | `6E 01 00 6B DA` | once | 4 |
+| `6C` | FLAT2 | `6E 01 00 6C DB` | once | 1 |
+| `6F` | Start Stop | `6E 01 00 6F DE` | once | 5 |
+| `70` | Relax | `6E 01 00 70 DF` | once | 1 |
+| `71` | Lumbar 2 up; Motor 5 up | `6E 01 00 71 E0` | every 80 ms | 13 |
+| `72` | Lumbar 2 down; Motor 5 down | `6E 01 00 72 E1` | every 80 ms | 13 |
+| `73` | Motor 6 up | `6E 01 00 73 E2` | every 80 ms | 3 |
+| `74` | Motor 6 down | `6E 01 00 74 E3` | every 80 ms | 3 |
+| `75` | Button light off; Light off | `6E 01 00 75 E4` | once | 76 |
+| `76` | Sleep | `6E 01 00 76 E5` | once | 1 |
+| `84` | Smart set lock | `6E 01 00 84 F3` | once | 6 |
+| `86` | Sleep mode; Sleeping | `6E 01 00 86 F5` | once | 6 |
+| `8E` | Sleep | `6E 01 00 8E FD` | once | 1 |
+| `8F` | Save Sleep | `6E 01 00 8F FE` | once | 1 |
+| `90` | V30 | `6E 01 00 90 FF` | once | 1 |
+| `91` | Lumbar | `6E 01 00 91 00` | once | 1 |
+| `92` | Save Lumbar | `6E 01 00 92 01` | once | 1 |
+| `9C` | Off | `6E 01 00 9C 0B` | once | 1 |
+| `9D` | Low | `6E 01 00 9D 0C` | once | 1 |
+| `9E` | Medium | `6E 01 00 9E 0D` | once | 1 |
+| `9F` | High | `6E 01 00 9F 0E` | once | 1 |
+| `A0` | On/Off | `6E 01 00 A0 0F` | once | 1 |
+| `A1` | 30Min | `6E 01 00 A1 10` | once | 1 |
+| `A2` | 60Min | `6E 01 00 A2 11` | once | 1 |
+| `AF` | Intensity2 | `6E 01 00 AF 1E` | once | 2 |
+| `B2` | M4; Memory4 | `6E 01 00 B2 21` | once | 9 |
+| `B3` | Save M3; Save M4; Save Memory4 | `6E 01 00 B3 22` | once | 9 |
+| `B7` | Volume | `6E 01 00 B7 26` | once | 1 |
+| `B8` | Switch | `6E 01 00 B8 27` | once | 1 |
+| `B9` | On/Off | `6E 01 00 B9 28` | once | 1 |
+| `BC` | Sync | `6E 01 00 BC 2B` | once | 9 |
+| `C4` | USB Mode switch | `6E 01 00 C4 33` | once | 3 |
+| `C5` | Releasing press | `6E 01 00 C5 34` | once | 2 |
+| `D2` | Previous | `6E 01 00 D2 41` | once | 9 |
+| `D3` | Next | `6E 01 00 D3 42` | once | 9 |
+| `D4` | Volume+ | `6E 01 00 D4 43` | once | 29 |
+| `D5` | Volume- | `6E 01 00 D5 44` | once | 29 |
+| `D6` | +/-; Vibration Mode | `6E 01 00 D6 45` | once | 30 |
+| `D7` | Pause/Start | `6E 01 00 D7 46` | once | 19 |
+| `D8` | On/Off | `6E 01 00 D8 47` | once | 38 |
+| `E0` | Lumbar Intensity+ | `6E 01 00 E0 4F` | once | 4 |
+| `E1` | Fan Intensity+ | `6E 01 00 E1 50` | once | 1 |
+| `F0` | XiaoFeiYan; Yoga; Yoga Mode | `6E 01 00 F0 5F` | once | 6 |
+| `F1` | Save XiaoFeiYan; Save Yoga; Save Yoga Mode | `6E 01 00 F1 60` | once | 7 |
+| `F2` | Reading; Reading Mode | `6E 01 00 F2 61` | once | 8 |
+| `F3` | Save Reading; Save Reading Mode | `6E 01 00 F3 62` | once | 8 |
+| `F4` | Lactation Mode; M5; Memory5 | `6E 01 00 F4 63` | once | 11 |
+| `F5` | Save Lactation Mode; Save M5; Save Memory5 | `6E 01 00 F5 64` | once | 11 |
+| `F6` | Recline | `6E 01 00 F6 65` | once | 3 |
+| `F7` | Save Recline | `6E 01 00 F7 66` | once | 3 |
+| `F8` | Save UP | `6E 01 00 F8 67` | once | 1 |
+| `FE` | Timing levelling | `6E 01 00 FE 6D` | once | 2 |
+
+#### Pillow and lumbar keys
+
+On every layout not listed, `3F`/`40` move the pillow and `41`/`42` the lumbar
+pad.
+
+| `3F`/`40` | `41`/`42` | Layouts |
+|---|---|---|
+| Lumbar | Pillow | 7I, A5RN, A8RN, ADRN, AFRN, AMRN, ANRN, BIRN, C4RN, C7RN, CRRN, CURN, DBRN, DTRN, EERM, EFRN, EGRN, EZRN, FCRN, GARM, GGRM, HWRM, JTRM, JVRM, KRRM, LDRM, LERM, LFRM, LGRM, N5RM |
+| Lumbar | – | A6RN, AERN, BDRN, BFRN, BKRN, BORN, C6RN, CGRN, CJRN, CSRN, DDRN, DQRN, ENRN, EVRN, F2RN, FARN, FGRM, HRRM, JPRM, JWRM, K5RM, KDRM, KGRM, LHRM, M2RM, MQRM, MYRM |
+| Lumbar 2 | Lumbar | CERN |
+| Motor 3 | Motor 4 | D1RN, D2RN |
+| Motor 3 | – | CYRN, CZRN, DJRN, DKRN, HLRM |
+| – | Pillow | A2RN, AIRN, C5RN, CWRN, DZRN, EYRN, N4RM |
+
+#### Feedback pages
+
+| Layout | Version | Degrees | Massage levels | Motor mode |
+|---|---|---|---|---|
+| 2I | 2 | Back 0–180°; Foot 0–180° | – | – |
+| 3I | 1 | – | – | – |
+| 3I | 2 | Back 0–180°; Foot 0–180° | – | – |
+| 3I_2 | 1 | Back 0–180°; Foot 0–180° | – | – |
+| 4I | 1 | Back 0–35°; Foot 0–30° | 0–7 | – |
+| 4I | 2 | Back 0–35°; Foot 0–30° | 0–7 | – |
+| 4I_2 | 1 | Back 0–35°; Foot 0–30° | 0–7 | – |
+| 4IT | 1 | Back 0–75°; Foot 0–30°; Pillow 0–25° | 0–7 | – |
+| 5I | 1 | Back 0–70°; Foot 0–45° | 0–7 | – |
+| 6I | 1 | Back 0–70°; Foot 0–45°; Pillow 0–25° | 0–7 | – |
+| 7I | 1 | Back 0–70°; Foot 0–45°; Pillow 0–25° | 0–7 | – |
+| 7IRM | 1 | Back 0–70°; Foot 0–45°; Pillow 0–25° | 0–7 | Mode 1, Mode 2, Mode 3 |
+| AMRN | 1 | Back 0–70°; Foot 0–45°; Pillow 0–25° | 0–7 | – |
+| CERM | 1 | Back 0–58°; Foot 0–42° | – | – |
+| ELRM | 1 | Back 0–59°; Foot 0–34° | – | – |
+| KWRM | 1 | Back 0–64°; Foot 0–43° | 0–7 | Mode 1, Mode 2, Mode 3 |
+| LPRM | 1 | Back 0–64°; Foot 0–43° | 0–7 | Mode 1, Mode 2, Mode 3 |
+
+#### Weekly alarms
+
+AMRN, B1RN, BZRN, C3RN, C4RN, C6RN, C7RN, C8RN, CERN, CJRN, CNRN, CRRN, CSRN,
+CURN, CXRN, CYRN, CZRN, D2RN, DBRN, DDRN, DERN, DNRN, DORN, DQRN, DRRN, DTRN,
+DVRN, DXRN, DYRN, DZRN, E2RN, EHRN, EPRN, EZRN, F2RN, F5RN, F6RN, F7RN, F8RN,
+F9RN, FARN, FBRN, KJRM, N2RM, N3RM, N4RM, N5RM.
+<!-- /generated -->
+
+#### Timing
+
+A held key repeats every 80 ms. The release frame `6E 01 00 6E DD` follows 120 ms
+after a hold ends and 100 ms after a tap, with the same side or mode byte. A
+degree is written once, 100 ms after the change, and the bed drives there itself.
+
+The version query goes out 100 ms after subscribing and the feature queries
+300 ms later: 300 ms apart without a version and for version 2, 400 ms apart for
+version 1. If the version answer comes late, its own list follows the first one.
+
+#### Notifications
+
+Version 1 reports `6E 90`: `1x` motor mode, `3x` a motor's degrees, `Ax` massage
+levels, `4x` a reached memory and `Bx` the USB music switch. Version 2 uses
+`6E 20` records with their own length, which also carry the highest degree of each
+motor; the sliders follow it. Weekly alarms arrive as `6E 20` records too.
+`6E 23` reports the settings lock and the light lock. After a slider, Flat
+or a preset on a feedback page, Home Assistant keeps the connection until the
+reported degrees settle.
+
+#### Services
+
+See [RMBed and RMSmart Bed](../SERVICES.md#rmbed-and-rmsmart-bed) for alarms,
+clock, colour, aroma and named controls.
+
+#### Evidence
+
+Based on RMBed 1.1.5 and RMSmart Bed 1.0.2. The
+[frozen frames](../../tests/rmbed_vectors.py) and simulated receivers cover the
+protocol. What each key does to a real bed is taken from the apps' labels and
+pictures.
 
 ### Bed Tech
 

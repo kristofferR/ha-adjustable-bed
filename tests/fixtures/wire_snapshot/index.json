@@ -1085,6 +1085,10 @@
       "eshine_okin:eshine_e30003100",
       "eshine_okin:eshine_e5000"
     ],
+    "fitbed": [
+      "fitbed",
+      "fitbed:double"
+    ],
     "flex_remote": [
       "aireloom_remote",
       "aireloom_remote:p2",
@@ -1124,6 +1128,16 @@
       "furnimove:props_wwr",
       "furnimove:rf",
       "furnimove:unknown_handset"
+    ],
+    "glamour": [
+      "glamour_smart_bed",
+      "glamour_smart_bed:right",
+      "mls_sleep",
+      "mls_sleep:right",
+      "ruimengsi_sleep",
+      "ruimengsi_sleep:left_pair",
+      "ruimengsi_sleep:right",
+      "ruimengsi_sleep:right_pair"
     ],
     "glideaway_motion": [
       "glideaway_motion",
@@ -2581,6 +2595,12 @@
       "personal_comfort:reverie_v1",
       "personal_comfort:reverie_v2"
     ],
+    "pmt": [
+      "pmt",
+      "pmt:4",
+      "pmt:2",
+      "pmt:alert"
+    ],
     "qms_trimix": [
       "qms_trimix",
       "qms_trimix:duplicate_ffe1",
@@ -2720,6 +2740,8 @@
       "garvee:p2",
       "richmat_app",
       "richmat_app:7IRM:v1",
+      "richmat_app:A5RN",
+      "richmat_app:AERM",
       "richmat_app_sleep"
     ],
     "richmat_classic": [
@@ -2813,6 +2835,24 @@
       "richmat_classic_apps:tss_remote:ZWRM:w1",
       "richmat_classic_apps:zerogravity:6BRM",
       "richmat_classic_apps:zerogravity:6BRM:nordic"
+    ],
+    "richmat_early": [
+      "richmat_classic_apps:appinnova:MLRM:bare",
+      "richmat_classic_apps:appinnova:U3RM:bare",
+      "richmat_classic_apps:apprmcontrol:I1RM:bare",
+      "richmat_classic_apps:apprmcontrol:V4RM:bare",
+      "richmat_classic_apps:apprmcontrol:V4RM:framed",
+      "richmat_classic_apps:apprmcontrol:ZR50:framed",
+      "richmat_classic_apps:baileys:6BRM:bare",
+      "richmat_classic_apps:baileys:6BRM:framed",
+      "richmat_classic_apps:baileys:BERM:bare",
+      "richmat_classic_apps:baileys:VARM:bare",
+      "richmat_classic_apps:lp:GVRM:bare",
+      "richmat_classic_apps:lp:ONRM:bare",
+      "richmat_classic_apps:w_silver:D0RM:bare",
+      "richmat_classic_apps:w_silver:I5RM:framed",
+      "richmat_classic_apps:w_silver:U3RM:framed",
+      "richmat_classic_apps:w_silver:VRRM:framed"
     ],
     "richmat_legacy": [
       "sleep_evolution",
@@ -2928,9 +2968,14 @@
       "rize_home:remedy_iii"
     ],
     "rmcontrol": [
+      "longlife",
+      "longlife:BURM:w4",
+      "longlife:RNRN:w2",
       "rmcontrol:ADRM:right:w1",
       "rmcontrol:HNRN:n1",
-      "rmcontrol:MXRN:w1"
+      "rmcontrol:MXRN:w1",
+      "sleepmor",
+      "sleepmor:MMRM:n1"
     ],
     "roewa": [
       "roewa",

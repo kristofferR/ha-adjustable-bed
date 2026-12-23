@@ -115,3 +115,67 @@ def test_mobile_sessions(variant, layout, instant):
             f"select:smartlife_{s}_minutes=20",
         ):
             assert at[key][-1] - at[key][-2] == 1007
+
+
+@pytest.mark.parametrize("layout", ["single", "dual"])
+@pytest.mark.parametrize("instant", [0, 1])
+def test_iobed_sessions(layout, instant):
+    from scripts.wire_beds._smartlife_iobed import DUAL, SINGLE, SPARE_WRITER
+
+    single = layout == "single"
+    reply, receive = (SINGLE if single else DUAL)[1]
+    snapshot = wire_store.load(family="smartlife")
+    case = snapshot["scenarios"][f"smartlife:iobed:{layout}"]
+    info = case["info"]
+    assert info["receiver"] == "model" and not info.get("gaps")
+    assert set(info["time_controls"]) == {"alarm", "clock"}
+    writes, copies, at = defaultdict(list), defaultdict(list), defaultdict(list)
+    for op in wire_contract.timeline(case, snapshot["chars"], instant).operations:
+        if op.kind == "notify":
+            assert op.characteristic == reply
+        elif op.characteristic == SPARE_WRITER:
+            assert op.kind is True
+            copies[op.command].append(op.payload)
+        else:
+            assert op.characteristic == receive and op.kind is single
+            writes[op.command].append(op.payload)
+            at[op.command].append(op.at_ms)
+    # A module with two writable characteristics gets every frame on both.
+    assert copies == ({} if single else writes)
+    assert writes["connect"] == [
+        b"<VG>",
+        b"<RXLG0>",
+        b"<CTL0>",
+        b"<ING0>",
+        (b"<ST26010203046>", b"<ST26071602195>")[instant],
+        b"<QGL>",
+        b"<AG>",
+    ]
+    step = 7 if single else 14  # Each write takes 7 ms.
+    gaps = [later - now for now, later in zip(at["connect"], at["connect"][1:], strict=False)]
+    assert gaps == [step, 200 + step, 200 + step, step, 200 + step, 200 + step]
+    relief = [writes["button:smartlife_refresh"].index(f) for f in (b"<BRL>", b"<BRR>")]
+    refresh = at["button:smartlife_refresh"]
+    assert refresh[relief[1]] - refresh[relief[0]] == 500 + step
+    assert at["poll"][1] - at["poll"][0] == at["poll"][2] - at["poll"][1] == 300 + step
+    side = "L" if single else "R"
+    assert writes["sync_clock"] == writes["connect"][4:5]
+    assert writes["alarm:add:" + side][1] == (
+        b"<ASL011107051111100>" if single else b"<ASR021107051111100>"
+    )
+    name = "left" if single else "right"
+    minutes = at[f"select:smartlife_{name}_minutes=20"]
+    assert minutes[1] - minutes[0] == 200 + step
+    assert writes[f"switch:smartlife_{name}_relaxation=off"] == [
+        f"<RX{side}ED>".encode(),
+        f"<RX{side}G0>".encode(),
+    ]
+    assert writes[f"number:smartlife_{name}_firmness=9"] == [f"<CT{side}9>".encode()]
+    published = [
+        (key, value)
+        for _, _, _, key, value in info["published"]
+        if key == f"smartlife_{name}_adjusting"
+    ]
+    # The mattress reports that it is moving to the level, and later that it is there.
+    assert (f"smartlife_{name}_adjusting", True) in published
+    assert published[-1][1] is False

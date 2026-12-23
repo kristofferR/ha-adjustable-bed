@@ -108,7 +108,7 @@ class SwissSenseController(BedController):
                     continue
                 try:
                     await link.client.start_notify(char, receive)
-                except BleakError:
+                except BleakError, TimeoutError:
                     _LOGGER.debug("Reply subscription unavailable", exc_info=True)
                 else:
                     link.subscribed.append(char)

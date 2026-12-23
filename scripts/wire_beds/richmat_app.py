@@ -1,7 +1,9 @@
-"""Richmat 4.2.0 and Garvee 1.0.2 are separate app menus on these links.
+"""Richmat 4.2.0 (also shipped as DOCK 86) and Garvee 1.0.2 are separate app menus.
 
 Richmat's corrected STOP, catalog dispatch, runtime motor/preset and massage
 tables, packed builders and notification vectors cover 6BRM and 7IRM.
+DOCK 86's report adds A5RN, whose lock the bed reports, and AERM, whose combined
+motor has no Down button.
 Garvee's December correction covers ordinary CNRN, its probes and the 6e90
 parser. Its dynamic clock and alarm writes are HA observations only.
 The GATT properties, timing of replies, settings, target feedback and link
@@ -13,7 +15,7 @@ from __future__ import annotations
 import json
 from datetime import UTC, datetime
 
-from scripts.wire_calls import method, set_value, steps
+from scripts.wire_calls import method, press, set_value, steps
 
 from . import Notify, Recipe, Route
 from ._richmat_layouts import Link, endpoint
@@ -63,6 +65,14 @@ _MENUS = {
             "31 3c 4c 4e 48 5e 5f 63 61 46 69 45 66 58 64 2e 2b 2f 2c 30 2d b2 b3 f4 f5 62"
         ),
     ),
+    "A5RN": (
+        bytes.fromhex("24 25 26 27 3f 40 41 42 71 72"),
+        bytes.fromhex("2b 2e 31 3c 45 46 48 4c 4e 50 5e 5f 61 63 66 69 84 d4 d5 d6 d8"),
+    ),
+    "AERM": (
+        bytes.fromhex("24 25 26 27 29 3f 40"),
+        bytes.fromhex("2b 2c 2e 2f 31 3c 45 46 58 5e 5f 61 63 64 66 69 91 92"),
+    ),
     "garvee_cnrn": (
         bytes.fromhex("24 25 26 27"),
         bytes.fromhex("31 3c 4c 4e 48 5e 5f 63 61 45 66 46 69 58 64 59 65 2e 2b 2f 2c"),
@@ -95,6 +105,7 @@ class RichmatApp:
         self.alarm: bytes | None = None
         self.angles = [10, 20, 5, 68]
         self.massage = 0x1C
+        self.locked = False
 
     def respond(self, action: str, uuid: str, data: bytes, now_ms: int, notify: Notify) -> bytes:
         if action == "disconnect":
@@ -107,14 +118,18 @@ class RichmatApp:
             self.subscribed = True
             self.v1 = self.product == "7IRM" or self.switch_version and self.lost
             self.startup = [_EXIT]
-            if self.garvee:
+            if self.garvee or self.product == "A5RN":
+                # Products with an alarm list set the clock first.
                 self.startup.extend((_ZONE, _CALENDAR))
             self.startup.extend(_CHECKS)
             if self.v1:
                 self.startup.extend(_VERSION_ONE)
         elif action == "before":
             if self.startup or self.active or self.zone is not None:
-                raise ValueError("Incomplete product queries, release or clock pair")
+                raise ValueError(
+                    f"Incomplete product queries {[q.hex() for q in self.startup]}, "
+                    f"release {self.active} or clock pair {self.zone}"
+                )
         elif action == "write" and uuid == self.link.tx and self.subscribed:
             if now_ms - self.last_ms < 100:
                 raise ValueError("Missing Richmat app writer interval")
@@ -140,9 +155,9 @@ class RichmatApp:
         elif self.zone is not None:
             self._clock(data)
         elif raw and len(data) == 1:
-            self._key(0, data[0])
+            self._key(0, data[0], notify)
         elif not raw and len(data) == 5 and data[1] == 1 and _checked(data):
-            self._key(data[2], data[3])
+            self._key(data[2], data[3], notify)
         elif self.active:
             raise ValueError("Settings before movement STOP")
         elif data.startswith(_ZONE):
@@ -215,7 +230,7 @@ class RichmatApp:
         else:
             raise ValueError("Unavailable 7IRM target or massage level")
 
-    def _key(self, side: int, opcode: int) -> None:
+    def _key(self, side: int, opcode: int, notify: Notify) -> None:
         if side > (2 if self.product == "7IRM" else 0):
             raise ValueError("Side absent from app menu")
         if opcode == 0x6E:
@@ -232,6 +247,9 @@ class RichmatApp:
             self.active = side, opcode
         elif opcode not in taps:
             raise ValueError(f"Key {opcode:02x} absent from the {self.product} menu")
+        elif opcode == 0x84:
+            self.locked = not self.locked
+            notify(self.link.rx, bytes.fromhex("6e23018416" if self.locked else "6e23008415"))
 
     def intended(self, name: str, error: str, detail: str, *, declared: bool) -> str | None:
         if self.product == "6BRM" and not declared and error == "ValueError":
@@ -242,6 +260,10 @@ class RichmatApp:
                 return "6BRM offers only head, foot and combined movement"
             if name == "memory_program_1" and detail == "This product has no such memory slot":
                 return "6BRM has no memory slots"
+        if self.product == "AERM" and (name, detail) == (
+            "cover:richmat_app_headAndFoot_close", "This bed model does not offer that control",
+        ):
+            return "AERM's combined motor has no Down button"
         if self.garvee and self.lost and self.v1 and declared:
             if (name, error, detail) == (
                 "fault:link_loss",
@@ -316,7 +338,7 @@ def build(route: Route) -> Recipe | None:
         route.bed_type != "richmat_app"
         or product is None
         or (product, link.name)
-        not in {("garvee_cnrn", "n1"), ("garvee_cnrn", "w1"), ("6BRM", "w1"), ("7IRM", "w4")}
+        not in {("garvee_cnrn", "n1"), ("garvee_cnrn", "w1"), ("6BRM", "w1"), ("7IRM", "w4"), ("A5RN", "w1"), ("AERM", "w1")}
     ):
         return None
     v1 = product == "7IRM"
@@ -341,8 +363,11 @@ def build(route: Route) -> Recipe | None:
         extra["both:save"] = steps(
             set_value("select", "richmat_app_side", "both"), method("program_memory", 5)
         )
-    elif product == "6BRM":
-        control = "richmat_app_cb1d51"
+    elif product in ("6BRM", "A5RN", "AERM"):
+        control = "richmat_app_cb1d51" if product == "6BRM" else "richmat_app_cb18d1"
+        if product == "A5RN":
+            # The plan presses each button once, so this unlocks again.
+            extra = {"lock:again": press("richmat_app_caf751")}
     else:
         extra["gesture:early"] = method("hold_control", control, 99)
         extra["gesture:first_tick"] = method("hold_control", control, 100)

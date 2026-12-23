@@ -6,10 +6,12 @@ from typing import Final
 SERVICE: Final = "4880c12c-fdcb-4077-8920-a450d7f9b907"
 CHANNEL: Final = "fec26ec4-6d71-4442-9f81-55bc21d658d6"
 CCCD: Final = "00002902-0000-1000-8000-00805f9b34fb"
+IOBED: Final = "iobed"
 MOBILE_APPS: Final = {
     "iobed_remote": "iOBED Remote",
     "adaptive_sleep": "Adaptive Sleep",
     "auto_pilot": "Auto Pilot",
+    IOBED: "iOBED",
 }
 MOBILE_POLL: Final = 5.0
 MOBILE_STEP: Final = 1.0
@@ -19,6 +21,27 @@ MOBILE_START: Final = 0.2
 MOBILE_BATCH: Final = 0.1
 MOBILE_PENDING: Final = 2.0
 MOBILE_SETTINGS: Final = 5.0
+# iOBED names no service. It skips the 16-bit ones below, which Qt can name.
+IOBED_SKIPPED: Final = (
+    range(0x1000, 0x1003),
+    range(0x1101, 0x1109),
+    range(0x110A, 0x1110),
+    range(0x1112, 0x1113),
+    range(0x1115, 0x1128),
+    range(0x112D, 0x113C),
+    range(0x1200, 0x1205),
+    range(0x1303, 0x1306),
+    range(0x1400, 0x1403),
+    range(0x1800, 0x180B),
+    range(0x180D, 0x1815),
+    range(0x1816, 0x1817),
+    range(0x1818, 0x1820),
+)
+IOBED_POLL: Final = 0.3
+IOBED_STEP: Final = 0.2
+IOBED_RELIEF: Final = 0.5
+# The app reads today's sleep when its page opens. Home Assistant has no page to open.
+IOBED_SLEEP: Final = 3600.0
 COW_PREFIX: Final = "COW"
 REPLY_SECONDS: Final = 2.0
 HISTORY_DELAY: Final = 2.0
@@ -46,6 +69,11 @@ class Profile:
         return self.variant in MOBILE_APPS
 
     @property
+    def history(self) -> bool:
+        """iOBED gets older nights from its web service, never from the mattress."""
+        return self.variant != IOBED
+
+    @property
     def sides(self) -> str:
         return "L" if self.single else "LRC" if self.cow else "LR"
 
@@ -68,10 +96,12 @@ def registration(code: str, name: str | None, variant: str = "auto") -> Profile 
     if len(units) != 36 or not name:
         return None
     if variant in MOBILE_APPS:
-        tail = name.encode("utf-16-le", "surrogatepass")[-10:]
+        # iOBED also matches the product type, as in "A-12345".
+        suffix = units[8:10] + b"-\x00" + units[26:] if variant == IOBED else units[26:]
+        tail = name.encode("utf-16-le", "surrogatepass")[-len(suffix) :]
         if (
             tail.decode("utf-16-le", "surrogatepass").casefold()
-            != units[26:].decode("utf-16-le", "surrogatepass").casefold()
+            != suffix.decode("utf-16-le", "surrogatepass").casefold()
         ):
             return None
         return MOBILE[variant, units[8:10] == b"C\x00"]

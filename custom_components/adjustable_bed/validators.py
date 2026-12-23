@@ -45,6 +45,7 @@ from .const import (
     BED_TYPE_EMONS,
     BED_TYPE_ENSO2,
     BED_TYPE_ESHINE_OKIN,
+    BED_TYPE_FITBED,
     BED_TYPE_FLEXX_LINK,
     BED_TYPE_GALAXY,
     BED_TYPE_GLIDEAWAY_MOTION,
@@ -115,6 +116,7 @@ from .const import (
     DORSAL_ROUTES,
     DOUBLESLEEP_VARIANTS,
     ESHINE_OKIN_PROFILES,
+    GLAMOUR_BED_TYPES,
     GLIDEAWAY_MOTION_MODELS,
     JIECANG_APP_LAYOUTS,
     JOBS_VARIANTS,
@@ -130,6 +132,7 @@ from .const import (
     QPLUS_VARIANTS,
     REMACRO_VARIANTS,
     RICHMAT_MH_APPS,
+    RICHMAT_REMOTE_APPS,
     RICHMAT_VARIANTS,
     RONDURE_VARIANTS,
     SIMMONS_VARIANTS,
@@ -161,8 +164,10 @@ from .profiles.dynasty_base_a import CHOICES as DYNASTY_BASE_A_CHOICES
 from .profiles.emons import MODELS as EMONS_MODELS
 from .profiles.enso2 import LAYOUT_CHOICES as ENSO2_LAYOUT_CHOICES
 from .profiles.ergosportive import VARIANTS as ERGOSPORTIVE_CHOICES
+from .profiles.fitbed import TYPES as FITBED_TYPES
 from .profiles.flexx_link import CHOICES as FLEXX_LINK_CHOICES
 from .profiles.flexx_motion import CHOICES as FLEXX_CHOICES
+from .profiles.glamour import choices as glamour_choices
 from .profiles.gmcontrol import CHOICES as GMCONTROL_CHOICES
 from .profiles.gmmotors_302 import LAYOUTS as GMMOTORS_302_LAYOUTS
 from .profiles.harlequin import CHOICES as HARLEQUIN_VARIANTS
@@ -212,6 +217,7 @@ from .profiles.restonic import BRANCH_CHOICES as RESTONIC_BRANCHES
 from .profiles.richmat import BEDTECH_VARIANTS, GARVEE_LABEL, GARVEE_VARIANT
 from .profiles.richmat_legacy import APP_NAMES as LEGACY_APPS
 from .profiles.richmat_legacy import choices as legacy_choices
+from .profiles.richmat_remote_apps import choices as remote_app_choices
 from .profiles.roewa import LAYOUTS as ROEWA_LAYOUTS
 from .profiles.ronco_motion import CHOICES as RONCO_MOTION_VARIANTS
 from .profiles.saatva import CHOICES as SAATVA_CHOICES
@@ -308,6 +314,7 @@ VARIANTS_BY_BED_TYPE: dict[str, dict[str, str]] = {
     "symphony_sleep": {"box1": "Box 1 (P1)", "box2": "Box 2 (P2)", "fallback": "Box 1, without position readings"},
     "bedtech": BEDTECH_VARIANTS,
     BED_TYPE_GALAXY: GALAXY_PROFILES,
+    **{app: remote_app_choices(app) for app in RICHMAT_REMOTE_APPS},
     BED_TYPE_GMMOTORS_302: {key: key for key in GMMOTORS_302_LAYOUTS},
     BED_TYPE_GOODVIBE: GOODVIBE_PROFILES,
     BED_TYPE_MLILY: MLILY_PROFILES,
@@ -331,6 +338,8 @@ VARIANTS_BY_BED_TYPE: dict[str, dict[str, str]] = {
     BED_TYPE_HARLEQUIN: HARLEQUIN_VARIANTS,
     BED_TYPE_HEKA: HEKA_VARIANTS,
     BED_TYPE_ZLEEP: ZLEEP_VARIANTS,
+    BED_TYPE_FITBED: FITBED_TYPES,
+    **{bed_type: glamour_choices(bed_type) for bed_type in GLAMOUR_BED_TYPES},
     BED_TYPE_STAREEP: STAREEP_VARIANTS,
     "symphony": {"auto": AUTOMATIC_LABEL, **SYMPHONY_SELECTORS},
     BED_TYPE_GLIDEAWAY_MOTION: GLIDEAWAY_MOTION_MODELS,

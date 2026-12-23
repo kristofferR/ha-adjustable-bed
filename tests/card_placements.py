@@ -285,6 +285,7 @@ def runtime_variants(controllers: Iterable[BedController]) -> Iterator[BedContro
     from custom_components.adjustable_bed.beds.richmat_mh.app_controller import (
         RichmatMHAppController,
     )
+    from custom_components.adjustable_bed.beds.rmcontrol.apps import RemoteAppController
     from custom_components.adjustable_bed.beds.ruf_richmat.controller import RufRichmatController
     from custom_components.adjustable_bed.beds.simmons_blue import SimmonsBlueController
     from custom_components.adjustable_bed.beds.sleeptracker.controller import SleeptrackerController
@@ -439,6 +440,9 @@ def runtime_variants(controllers: Iterable[BedController]) -> Iterator[BedContro
             yield from (variant(controller, _layout=layout) for layout in SIMMONS_BLUE_LAYOUTS.values())
         if isinstance(controller, SmartBaseController):
             yield variant(controller, _flags={"led_on", "alarm"})
+        if isinstance(controller, RemoteAppController):
+            # The bed answered the light and clock questions.
+            yield variant(controller, _reported_capabilities={"light", "alarm"})
         if isinstance(controller, SmartBedController) and controller.protocol == 5:
             yield variant(controller, _sonic=True, _rgb=True, _motors=5)
         if isinstance(controller, CheersSmartButlerController):

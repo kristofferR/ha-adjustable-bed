@@ -102,6 +102,8 @@ async def handle(call: ServiceCall) -> ServiceResponse:
                 "status",
             ):
                 raise invalid("smartlife_profile")
+            if action in ("day", "month", "year") and not ctrl.profile.history:
+                raise invalid("smartlife_profile")
             if action != "alarms" and side not in tuple(ctrl.profile.sides):
                 raise invalid("smartlife_side")
             if data.get("slot", 1) > 19 or keep_side is not None:
