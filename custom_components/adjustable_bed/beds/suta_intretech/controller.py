@@ -180,6 +180,8 @@ class _Link:
     pin_modify_waiter: asyncio.Future[bool] | None = None
     rename_waiter: asyncio.Future[bool] | None = None
     alarm_ack_waiter: tuple[int, int, asyncio.Future[wire.AlarmAck]] | None = None
+    pending_alarm_acks: dict[int, int] = field(default_factory=dict)
+    tainted_alarm_beds: set[int] = field(default_factory=set)
     sensor_waiter: asyncio.Future[bool] | None = None
     status_waiter: asyncio.Future[wire.ElectronicStatusReport] | None = None
     position_waiter: tuple[int, asyncio.Future[wire.PositionReport]] | None = None
@@ -762,7 +764,17 @@ class SutaIntretechController(BedController):
         return side
 
     def _intretech_bed(self, side: str | None = None) -> int:
-        chosen = side if side in wire.SIDE_TO_INTRETECH_BED else self._effective_side()
+        if side is not None:
+            if side not in wire.SIDE_TO_INTRETECH_BED:
+                raise self.not_supported(side)
+            if self._bed_count != 2 and side in (SIDE_RIGHT, SIDE_BOTH):
+                raise self.not_supported("split dual-bed side control")
+            return wire.SIDE_TO_INTRETECH_BED[side]
+        if self.command_side in (SIDE_RIGHT, SIDE_BOTH) and self._bed_count != 2:
+            raise self.not_supported("split dual-bed side control")
+        if self.command_side is None and self._selection.side == SIDE_RIGHT and self._bed_count != 2:
+            raise self.not_supported("split dual-bed side control")
+        chosen = self._effective_side()
         if self._bed_count != 2:
             return wire.BED_LEFT
         return wire.SIDE_TO_INTRETECH_BED.get(chosen, wire.BED_LEFT)
@@ -833,7 +845,7 @@ class SutaIntretechController(BedController):
     async def select_controlled_side(self, option: str) -> None:
         if option not in (SIDE_BOTH, SIDE_LEFT, SIDE_RIGHT):
             raise invalid("option_unavailable")
-        if self._intretech and self._bed_count == 1 and option != SIDE_LEFT:
+        if self._intretech and self._bed_count != 2 and option != SIDE_LEFT:
             raise invalid("option_unavailable")
         self._selection.side = option
         self.forward_controller_state_updates(CONTROLLED_SIDE(option))
@@ -1176,7 +1188,11 @@ class SutaIntretechController(BedController):
                     and msg.clock_id in (expected_clock_id, -1)
                     and not waiter.done()
                 ):
+                    if link.pending_alarm_acks.get(msg.bed, 0) > 0:
+                        link.pending_alarm_acks[msg.bed] -= 1
                     waiter.set_result(msg)
+            elif link.pending_alarm_acks.get(msg.bed, 0) > 0:
+                link.pending_alarm_acks[msg.bed] -= 1
         elif isinstance(msg, wire.ElectronicStatusReport):
             self._electronic_status = msg
             self.forward_controller_state_updates(
@@ -1439,12 +1455,16 @@ class SutaIntretechController(BedController):
             key = _INTRETECH_MOTOR_KEYS[control]
             bed = self._intretech_bed()
 
+            def mark_intretech_submitted() -> None:
+                nonlocal submitted
+                submitted = True
+                link.active_key = key
+                link.active_bed = bed
+                link.last_axis_key[axis] = key
+
             async def release_intretech() -> None:
                 if not submitted:
                     return
-                if link.active_key == key:
-                    link.active_key = None
-                    link.active_bed = None
                 await self._send_intretech_key(
                     key,
                     is_action=False,
@@ -1453,21 +1473,21 @@ class SutaIntretechController(BedController):
                     track=False,
                     cancellable_pace=False,
                 )
+                if link.active_key == key and link.active_bed == bed:
+                    link.active_key = None
+                    link.active_bed = None
                 if context is not None:
                     context.cleanup_stop_sent = True
                     link.cleanup_context = context
 
             async with self.releasing(release_intretech):
-                link.active_key = key
-                link.active_bed = bed
-                link.last_axis_key[axis] = key
                 await self._send_intretech_key(
                     key,
                     is_action=True,
                     bed=bed,
                     cancel=cancel,
                     track=True,
-                    on_submit=mark_submitted,
+                    on_submit=mark_intretech_submitted,
                 )
                 if submitted:
                     hold_ms = max(
@@ -1541,9 +1561,6 @@ class SutaIntretechController(BedController):
             return
         key = link.last_axis_key.get(axis, _AXIS_DEFAULT_INTRETECH_KEY[axis])
         bed = link.active_bed if link.active_key == key and link.active_bed is not None else self._intretech_bed()
-        if link.active_key == key:
-            link.active_key = None
-            link.active_bed = None
         await self._send_intretech_key(
             key,
             is_action=False,
@@ -1552,6 +1569,9 @@ class SutaIntretechController(BedController):
             track=True,
             cancellable_pace=False,
         )
+        if link.active_key == key and link.active_bed == bed:
+            link.active_key = None
+            link.active_bed = None
 
     async def stop_all(self) -> None:
         link = self._live()
@@ -1575,8 +1595,6 @@ class SutaIntretechController(BedController):
             return
         key = link.active_key
         bed = link.active_bed if link.active_bed is not None else self._intretech_bed()
-        link.active_key = None
-        link.active_bed = None
         await self._send_intretech_key(
             key,
             is_action=False,
@@ -1585,6 +1603,9 @@ class SutaIntretechController(BedController):
             track=True,
             cancellable_pace=False,
         )
+        if link.active_key == key and link.active_bed == bed:
+            link.active_key = None
+            link.active_bed = None
 
     # Standard BedController abstract motor methods
     async def move_head_up(self) -> None:
@@ -1908,7 +1929,7 @@ class SutaIntretechController(BedController):
         if not self._intretech or self._link is None or not self._link.ready:
             return None
         axis = position_key
-        target_bed = self._intretech_bed()
+        target_bed: int | None = None
         for prefix, wire_bed in (
             (f"{SIDE_LEFT}_", wire.BED_LEFT),
             (f"{SIDE_RIGHT}_", wire.BED_RIGHT),
@@ -1917,6 +1938,12 @@ class SutaIntretechController(BedController):
                 axis = position_key.removeprefix(prefix)
                 target_bed = wire_bed
                 break
+        if target_bed == wire.BED_RIGHT and self._bed_count != 2:
+            return None
+        if target_bed is None:
+            if self._bed_count != 2 and self.command_side in (SIDE_RIGHT, SIDE_BOTH):
+                return None
+            target_bed = self._intretech_bed()
         expected_bed = wire.BED_LEFT if target_bed == wire.BED_BOTH else target_bed
         link = self._live()
         if (
@@ -1939,12 +1966,16 @@ class SutaIntretechController(BedController):
         del motor_count
         if not self._intretech or self._link is None or not self._link.ready:
             return
+        if self._bed_count != 2 and self.command_side in (SIDE_RIGHT, SIDE_BOTH):
+            return
         await self._query_position(
             self._live(), self._intretech_bed(), track=False, await_reply=True
         )
 
     async def async_refresh_diagnostics(self) -> None:
         if not self._intretech or self._link is None or not self._link.ready:
+            return
+        if self._bed_count != 2 and self.command_side in (SIDE_RIGHT, SIDE_BOTH):
             return
         await self._query_position(
             self._live(), self._intretech_bed(), track=False, await_reply=True
@@ -1993,6 +2024,7 @@ class SutaIntretechController(BedController):
         *,
         track: bool,
         allow_unready: bool = False,
+        on_submit: Callable[[], None] | None = None,
     ) -> None:
         now = dt_util.now()
         frame = wire.sync_time_frame(
@@ -2005,7 +2037,14 @@ class SutaIntretechController(BedController):
             second=now.second,
             package_index=self._next_package_index(link),
         )
-        await self._write_frame(link, frame, cancel, track=track, allow_unready=allow_unready)
+        await self._write_frame(
+            link,
+            frame,
+            cancel,
+            track=track,
+            allow_unready=allow_unready,
+            on_submit=on_submit,
+        )
 
     async def sync_clock(self) -> None:
         if not self._intretech:
@@ -2090,9 +2129,28 @@ class SutaIntretechController(BedController):
             raise self.not_supported("wake alarm")
         if refresh:
             link = self._live()
-            self._alarms.clear()
-            await self._send_sync_time(link, self._coordinator.cancel_command, track=False)
-            await cancellable(asyncio.sleep(_ALARM_LIST_SETTLE_S), self._coordinator.cancel_command)
+            cancel = self._coordinator.cancel_command
+            submitted = False
+
+            def clear_on_submit() -> None:
+                nonlocal submitted
+                submitted = True
+                self._alarms.clear()
+
+            await self._send_sync_time(
+                link, cancel, track=False, on_submit=clear_on_submit
+            )
+            if not submitted or cancel.is_set():
+                raise invalid("action_stopped")
+            try:
+                await cancellable(asyncio.sleep(_ALARM_LIST_SETTLE_S), cancel)
+            except asyncio.CancelledError:
+                current = asyncio.current_task()
+                if current is not None and current.cancelling():
+                    raise
+                raise invalid("action_stopped") from None
+            if not self._current(link):
+                raise BedNotConnectedError
         rows: list[JsonObjectType] = []
         for (_bed, _clock_id), record in sorted(self._alarms.items()):
             back_lvl, foot_lvl = wire.decode_alarm_shake_mask(record.shake_mask)
@@ -2125,13 +2183,22 @@ class SutaIntretechController(BedController):
         shake_mask: int,
         clock_type: int,
     ) -> wire.AlarmAck:
+        if bed in link.tainted_alarm_beds or link.pending_alarm_acks.get(bed, 0) > 0:
+            link.tainted_alarm_beds.add(bed)
+            raise BedNotConnectedError("suta_intretech_alarm_ambiguous")
+
         loop = asyncio.get_running_loop()
         ack_fut: asyncio.Future[wire.AlarmAck] = loop.create_future()
         submitted = False
+        replied = False
 
         def arm_alarm_ack() -> None:
             nonlocal submitted
             submitted = True
+            in_flight = link.pending_alarm_acks.get(bed, 0)
+            if in_flight > 0:
+                link.tainted_alarm_beds.add(bed)
+            link.pending_alarm_acks[bed] = in_flight + 1
             link.alarm_ack_waiter = (bed, clock_id, ack_fut)
 
         try:
@@ -2151,11 +2218,24 @@ class SutaIntretechController(BedController):
             )
             if not submitted:
                 raise invalid("action_stopped")
-            async with asyncio.timeout(app.ACK_TIMEOUT_S):
+
+            async def _wait() -> wire.AlarmAck:
                 return await ack_fut
+
+            async with asyncio.timeout(app.ACK_TIMEOUT_S):
+                ack = await cancellable(_wait(), self._coordinator.cancel_command)
+            replied = True
+            return ack
         except TimeoutError as err:
             raise BedNotConnectedError("suta_intretech_alarm_timeout") from err
+        except asyncio.CancelledError:
+            current = asyncio.current_task()
+            if current is not None and current.cancelling():
+                raise
+            raise invalid("action_stopped") from None
         finally:
+            if submitted and not replied:
+                link.tainted_alarm_beds.add(bed)
             if link.alarm_ack_waiter is not None and link.alarm_ack_waiter[2] is ack_fut:
                 link.alarm_ack_waiter = None
 
@@ -2194,7 +2274,12 @@ class SutaIntretechController(BedController):
         if not accepted:
             raise invalid("suta_intretech_rename_rejected")
 
-    async def change_pin(self, new_pin: str) -> None:
+    async def change_pin(
+        self,
+        new_pin: str,
+        *,
+        on_accepted: Callable[[], None] | None = None,
+    ) -> None:
         if not self._intretech:
             raise self.not_supported("PIN change")
         if len(new_pin) != 6 or not new_pin.isascii() or not new_pin.isdecimal():
@@ -2228,10 +2313,15 @@ class SutaIntretechController(BedController):
         if not accepted:
             raise invalid("suta_intretech_pin_change_rejected")
 
+        # Update local PIN and persist immediately once the receiver confirms
+        # 0x44/0x30 so a disconnect during 0x66/0x44 cannot leave the saved PIN stale.
+        self._pin = new_pin
+        if on_accepted is not None:
+            on_accepted()
+
         # Match BleActivity.java: send 0x66/0x44 reset BLE ACK so the firmware applies the new PIN.
         ack_frame = wire.reset_ble_ack_frame(package_index=self._next_package_index(link))
         await self._write_frame(link, ack_frame, asyncio.Event(), track=False, cancellable_pace=False)
-        self._pin = new_pin
 
 
 async def _move_motor(controller: BedController, *, control: str) -> None:

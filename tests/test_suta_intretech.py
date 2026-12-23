@@ -142,7 +142,10 @@ class _FakeSutaClient:
         drop_pin_reply: bool = False,
         reject_rename: bool = False,
         reject_alarm: bool = False,
+        drop_alarm_ack: bool = False,
         reject_pin_change: bool = False,
+        fail_reset_ack: bool = False,
+        fail_release_once: bool = False,
     ) -> None:
         self.address = address
         self.is_connected = True
@@ -169,7 +172,10 @@ class _FakeSutaClient:
         self.drop_pin_reply = drop_pin_reply
         self.reject_rename = reject_rename
         self.reject_alarm = reject_alarm
+        self.drop_alarm_ack = drop_alarm_ack
         self.reject_pin_change = reject_pin_change
+        self.fail_reset_ack = fail_reset_ack
+        self.fail_release_once = fail_release_once
         self.writes: list[tuple[str, bytes, bool]] = []
         self._notify_cb = None
 
@@ -234,6 +240,9 @@ class _FakeSutaClient:
             self.emit(_rx_frame(wire.RX_MODIFY_PIN, bytes((0 if self.reject_pin_change else 1,))))
         elif cmd_type == wire.CMD_MODIFY and subcmd == wire.SUBCMD_MODIFY_NAME:
             self.emit(_rx_frame(wire.RX_RENAME, bytes((0 if self.reject_rename else 1,))))
+        elif cmd_type == wire.CMD_RESET_ACK and subcmd == wire.SUBCMD_RESET_BLE:
+            if self.fail_reset_ack:
+                raise ConnectionError("BLE reset disconnect")
         elif cmd_type == wire.CMD_APP and subcmd == wire.SUBCMD_GET_BED_COUNT:
             self.emit(_rx_frame(wire.RX_BED_COUNT, bytes((self.bed_count,))))
         elif cmd_type == wire.CMD_APP and subcmd == wire.SUBCMD_GET_BED_POSITION:
@@ -269,6 +278,8 @@ class _FakeSutaClient:
         elif cmd_type == wire.CMD_APP and subcmd == wire.SUBCMD_GET_BED_STATUS:
             self.emit(_rx_frame(wire.RX_BED_STATUS, bytes((1, 1, 1, 0, 1, 1, 1, 1, 0, 1, 1, 1))))
         elif cmd_type == wire.CMD_APP and subcmd == wire.SUBCMD_SET_ALARM:
+            if self.drop_alarm_ack:
+                return
             ack_id = 0xFF if self.reject_alarm else raw[7]
             reply = _rx_frame(wire.RX_ALARM_ACK, bytes((raw[6], ack_id)))
             if self.alarm_ack_delay_s > 0:
@@ -284,6 +295,9 @@ class _FakeSutaClient:
                 self.side_back_pct[target_bed] = 0
         elif cmd_type == wire.CMD_APP and subcmd in (wire.KEY_BACK_UP, wire.KEY_BACK_DOWN):
             bed, is_action = raw[6], raw[7]
+            if is_action == 0 and self.fail_release_once:
+                self.fail_release_once = False
+                raise ConnectionError("Transient release write error")
             if is_action == 1:
                 delta = 10 if subcmd == wire.KEY_BACK_UP else -10
                 targets = (wire.BED_LEFT, wire.BED_RIGHT) if bed == wire.BED_BOTH else (bed,)
@@ -491,12 +505,13 @@ def test_detection_general_suta_name_candidate() -> None:
     assert result.confidence == 0.5
 
 
-def test_setup_profile_derivation_and_pin_validation() -> None:
+def test_setup_profile_derivation_and_pin_validation(hass: HomeAssistant) -> None:
     profile = setup_profile(BED_TYPE_SUTA_INTRETECH)
     assert profile is not None
     assert profile.validate is not None
     assert profile.normalize is not None
     assert profile.derive is not None
+    assert profile.seed is not None
     assert profile.validate({CONF_SUTA_INTRETECH_PIN: ""}) == {}
     assert profile.validate({CONF_SUTA_INTRETECH_PIN: "123456"}) == {}
     assert profile.validate({CONF_SUTA_INTRETECH_PIN: "12345"}) == {
@@ -507,22 +522,30 @@ def test_setup_profile_derivation_and_pin_validation() -> None:
     }
     assert profile.normalize({}, {CONF_SUTA_INTRETECH_PIN: " 654321 "})[CONF_SUTA_INTRETECH_PIN] == "654321"
 
+    discovered = MagicMock()
+    discovered.name = "SUTA 200i"
+    discovered.advertisement = MagicMock(local_name="SUTA 200i")
+    seeded = profile.seed(hass, {CONF_ADDRESS: INTRETECH_ADDR, CONF_PROTOCOL_VARIANT: "auto"}, discovered)
+    assert seeded[CONF_BLE_DEVICE_NAME] == "SUTA 200i"
+    assert profile.derive(seeded) == {
+        CONF_MOTOR_COUNT: 2,
+        CONF_HAS_MASSAGE: False,
+    }
+
     derived_200 = profile.derive(
         {CONF_ADDRESS: INTRETECH_ADDR, CONF_PROTOCOL_VARIANT: app.MODEL_200I}
     )
     assert derived_200 == {
         CONF_MOTOR_COUNT: 2,
         CONF_HAS_MASSAGE: False,
-        CONF_DISABLE_ANGLE_SENSING: False,
     }
     derived_legacy = profile.derive(
         {CONF_ADDRESS: LEGACY_ADDR, CONF_PROTOCOL_VARIANT: app.MODEL_800L}
     )
-    # Legacy RemoteOldFragment falls 800l through to 900i (4 motors, massage, no angle sensing).
+    # Legacy RemoteOldFragment falls 800l through to 900i (4 motors, massage).
     assert derived_legacy == {
         CONF_MOTOR_COUNT: 4,
         CONF_HAS_MASSAGE: True,
-        CONF_DISABLE_ANGLE_SENSING: True,
     }
 
 
@@ -785,7 +808,7 @@ async def test_intretech_services_change_pin_and_alarm(
     # Mock disconnect so service finishes cleanly without real Bleak teardown.
     cast(Any, coordinator).async_disconnect = AsyncMock()
 
-    # Alarm list service returns response dict.
+    # Alarm list service returns response dict with stream_complete_confirmed=False.
     listed = await hass.services.async_call(
         DOMAIN,
         SERVICE_SUTA_INTRETECH_ALARM,
@@ -794,6 +817,7 @@ async def test_intretech_services_change_pin_and_alarm(
         return_response=True,
     )
     assert isinstance(listed, dict)
+    assert listed["stream_complete_confirmed"] is False
     assert len(listed["alarms"]) == 1
 
     # Alarm delete without confirmation fails.
@@ -1476,7 +1500,9 @@ async def test_intretech_paired_parent_services_and_both_refresh(
             blocking=True,
             return_response=True,
         )
-        assert isinstance(listed, dict) and len(listed["alarms"]) == 1
+        assert isinstance(listed, dict)
+        assert listed["stream_complete_confirmed"] is False
+        assert len(listed["alarms"]) == 1
 
         client.writes.clear()
         await hass.services.async_call(
@@ -1495,7 +1521,9 @@ async def test_intretech_paired_parent_services_and_both_refresh(
             bytes((wire.SUBCMD_SET_ALARM, 0x08, wire.BED_RIGHT, 0))
         ]
 
-        # PIN change works against the paired parent and persists to the config entry.
+        # PIN change works against the paired parent, persists to the config entry,
+        # and does not issue post-reset position queries (0x53).
+        client.writes.clear()
         cast(Any, inner).async_disconnect = AsyncMock()
         await hass.services.async_call(
             DOMAIN,
@@ -1510,6 +1538,7 @@ async def test_intretech_paired_parent_services_and_both_refresh(
         )
         assert entry.data[CONF_SUTA_INTRETECH_PIN] == "654321"
         assert client.pin == "654321"
+        assert not any(w[1][4] == wire.SUBCMD_GET_BED_POSITION for w in client.writes)
         inner.async_disconnect.assert_awaited_once()
 
     inner._cancel_disconnect_timer()
@@ -1810,3 +1839,372 @@ async def test_intretech_seek_blocks_same_side_after_timed_out_query_until_recon
         )
     assert exc_startup.value.translation_key == "position_feedback_missing"
     coordinator._cancel_disconnect_timer()
+
+
+async def test_intretech_failed_release_retains_active_key_for_stop_all(
+    hass: HomeAssistant, fast_suta_timing: None
+) -> None:
+    """If motor release raises on an open link, active_key stays set so stop_all retries."""
+    coordinator, controller, client, _session = await _make_connected(
+        hass,
+        ble_name="SUTA 900i",
+        client_kwargs={"bed_count": 1, "fail_release_once": True},
+    )
+    assert controller._link is not None
+
+    # Pre-submit cancellation must not record active_key.
+    coordinator.cancel_command.set()
+    await controller.move_back_up()
+    assert controller._link.active_key is None
+    coordinator.cancel_command.clear()
+
+    # Transient failure on release write leaves active_key/active_bed intact.
+    client.writes.clear()
+    with pytest.raises(ConnectionError, match="Transient release"):
+        await controller.move_back_up()
+    assert controller._link.active_key == wire.KEY_BACK_UP
+    assert controller._link.active_bed == wire.BED_LEFT
+
+    # Follow-up stop_all retries the release frame and clears active_key upon success.
+    client.writes.clear()
+    await controller.stop_all()
+    assert len(client.writes) == 1
+    assert client.writes[0][1][4:8] == bytes((wire.KEY_BACK_UP, 0x02, wire.BED_LEFT, 0x00))
+    assert controller._link.active_key is None
+    assert controller._link.active_bed is None
+    coordinator._cancel_disconnect_timer()
+
+
+async def test_intretech_alarm_service_rejects_fractional_slot_and_stopped_execution(
+    hass: HomeAssistant, fast_suta_timing: None
+) -> None:
+    """Alarm service rejects fractional slots and surfaces action_stopped when preempted."""
+    from custom_components.adjustable_bed.services import async_register_services
+
+    coordinator, _controller, client, _session = await _make_connected(
+        hass, ble_name="SUTA 900i", client_kwargs={"bed_count": 1}
+    )
+    cast(Any, coordinator.entry).mock_state(hass, ConfigEntryState.LOADED)
+    hass.data.setdefault(DOMAIN, {})[coordinator.entry.entry_id] = coordinator
+    dev_reg = dr.async_get(hass)
+    device = dev_reg.async_get_or_create(
+        config_entry_id=coordinator.entry.entry_id,
+        identifiers={(DOMAIN, INTRETECH_ADDR)},
+        name="SUTA 900i",
+    )
+    await async_register_services(hass)
+
+    # Fractional slot must be rejected rather than truncated to slot 1.
+    client.writes.clear()
+    with pytest.raises(ServiceValidationError) as slot_exc:
+        await hass.services.async_call(
+            DOMAIN,
+            SERVICE_SUTA_INTRETECH_ALARM,
+            {"device_id": device.id, "action": "delete", "slot": 1.9, "confirmed": True},
+            blocking=True,
+        )
+    assert slot_exc.value.translation_key == "whole_number_required"
+    assert client.writes == []
+
+    # If _execute_sided returns early without running the callback (STOP/preempt), fail.
+    with (
+        patch(
+            "custom_components.adjustable_bed.beds.suta_intretech.services._execute_sided",
+            AsyncMock(return_value=None),
+        ),
+        pytest.raises(ServiceValidationError) as exc,
+    ):
+        await hass.services.async_call(
+            DOMAIN,
+            SERVICE_SUTA_INTRETECH_ALARM,
+            {"device_id": device.id, "action": "list"},
+            blocking=True,
+            return_response=True,
+        )
+    assert exc.value.translation_key == "action_stopped"
+    coordinator._cancel_disconnect_timer()
+
+
+async def test_intretech_change_pin_persists_before_reset_ack_and_checks_entry_first(
+    hass: HomeAssistant, fast_suta_timing: None
+) -> None:
+    """New PIN persists upon 0x44/0x30 acceptance even if 0x66/0x44 fails; bad entry aborts early."""
+    from custom_components.adjustable_bed.services import async_register_services
+
+    coordinator, controller, client, _session = await _make_connected(
+        hass,
+        ble_name="SUTA 900i",
+        client_kwargs={"bed_count": 1, "fail_reset_ack": True},
+    )
+    cast(Any, coordinator.entry).mock_state(hass, ConfigEntryState.LOADED)
+    hass.data.setdefault(DOMAIN, {})[coordinator.entry.entry_id] = coordinator
+    dev_reg = dr.async_get(hass)
+    device = dev_reg.async_get_or_create(
+        config_entry_id=coordinator.entry.entry_id,
+        identifiers={(DOMAIN, INTRETECH_ADDR)},
+        name="SUTA 900i",
+    )
+    await async_register_services(hass)
+
+    # Reset ACK (0x66/0x44) fails, but PIN was already persisted when 0x44/0x30 succeeded.
+    with pytest.raises(ConnectionError, match="BLE reset disconnect"):
+        await hass.services.async_call(
+            DOMAIN,
+            SERVICE_SUTA_INTRETECH_CHANGE_PIN,
+            {
+                "device_id": device.id,
+                CONF_SUTA_INTRETECH_PIN: "654321",
+                "suta_intretech_pin_confirmation": "654321",
+                "confirmed": True,
+            },
+            blocking=True,
+        )
+    assert coordinator.entry.data[CONF_SUTA_INTRETECH_PIN] == "654321"
+    assert controller._pin == "654321"
+
+    # Non-persistable entry rejects before sending any PIN modify frame.
+    client.writes.clear()
+    fake_entry = MagicMock()
+    with (
+        patch.object(coordinator, "entry", fake_entry),
+        pytest.raises(ServiceValidationError) as exc,
+    ):
+        await hass.services.async_call(
+            DOMAIN,
+            SERVICE_SUTA_INTRETECH_CHANGE_PIN,
+            {
+                "device_id": device.id,
+                CONF_SUTA_INTRETECH_PIN: "111222",
+                "suta_intretech_pin_confirmation": "111222",
+                "confirmed": True,
+            },
+            blocking=True,
+        )
+    assert exc.value.translation_key == "pin_not_saved"
+    assert client.writes == []
+    coordinator._cancel_disconnect_timer()
+
+
+async def test_intretech_single_bed_refuses_paired_right_and_both_side_fallback(
+    hass: HomeAssistant, fast_suta_timing: None
+) -> None:
+    """When bed_count != 2, paired Right/Both must never silently route to BED_LEFT."""
+    coordinator, controller, client, _session = await _make_connected(
+        hass, ble_name="SUTA 900i", client_kwargs={"bed_count": 1}
+    )
+    client.writes.clear()
+
+    with controller.side_scope(SIDE_RIGHT):
+        with pytest.raises(ServiceValidationError):
+            await controller.preset_flat()
+        with pytest.raises(ServiceValidationError):
+            await controller.move_back_up()
+        with pytest.raises(ServiceValidationError):
+            await controller.delete_alarm(1)
+        # Background reads return cleanly without querying Left.
+        await controller.read_positions()
+        assert await controller.async_read_confirmed_position("right_back") is None
+
+    with controller.side_scope(SIDE_BOTH), pytest.raises(ServiceValidationError):
+        await controller.preset_flat()
+
+    assert client.writes == []
+    coordinator._cancel_disconnect_timer()
+
+
+async def test_intretech_alarm_timeout_taints_bed_until_reconnect_and_list_checks_cancel(
+    hass: HomeAssistant, fast_suta_timing: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Timed-out alarm writes taint that bed until reconnect; list_alarms surfaces cancel/drop."""
+    coordinator, controller, client, _session = await _make_connected(
+        hass, ble_name="SUTA 900i", client_kwargs={"bed_count": 2}
+    )
+    monkeypatch.setattr(app, "ACK_TIMEOUT_S", 0.02)
+    fixed_now = datetime(2026, 12, 22, 14, 30, 45, tzinfo=ZoneInfo("UTC"))
+    req = AlarmRequest(
+        enabled=True,
+        hour=7,
+        minute=30,
+        weekdays=(0, 1, 2, 3, 4),
+        slot=1,
+        wake_action="zero_g",
+        head_massage_level=1,
+        foot_massage_level=0,
+        reference_time=fixed_now,
+    )
+
+    # First write on Left times out -> BED_LEFT is tainted on this link.
+    client.drop_alarm_ack = True
+    with controller.side_scope(SIDE_LEFT), pytest.raises(BedNotConnectedError) as timeout_exc:
+        await controller.configure_alarm(req)
+    assert timeout_exc.value.translation_key == "suta_intretech_alarm_timeout"
+
+    # Subsequent write on Left is refused even after ACKs resume, while Right still works.
+    client.drop_alarm_ack = False
+    client.writes.clear()
+    with controller.side_scope(SIDE_LEFT), pytest.raises(BedNotConnectedError) as tainted_exc:
+        await controller.delete_alarm(1)
+    assert tainted_exc.value.translation_key == "suta_intretech_alarm_ambiguous"
+    assert client.writes == []
+
+    with controller.side_scope(SIDE_RIGHT):
+        await controller.configure_alarm(req)
+    assert (wire.BED_RIGHT, 0) in controller._alarms
+
+    # Reconnect clears the taint so Left alarms work again.
+    controller.on_disconnect()
+    await controller.async_on_connect(_FakeSession(coordinator, controller))
+    with controller.side_scope(SIDE_LEFT):
+        await controller.configure_alarm(req)
+    assert (wire.BED_LEFT, 0) in controller._alarms
+
+    # list_alarms cancelled before submit preserves cached alarms and raises action_stopped.
+    coordinator.cancel_command.set()
+    with pytest.raises(ServiceValidationError) as pre_cancel_exc:
+        await controller.list_alarms(refresh=True)
+    assert pre_cancel_exc.value.translation_key == "action_stopped"
+    assert (wire.BED_LEFT, 0) in controller._alarms
+    coordinator.cancel_command.clear()
+
+    # list_alarms cancelled during settle window raises action_stopped.
+    monkeypatch.setattr(
+        "custom_components.adjustable_bed.beds.suta_intretech.controller._ALARM_LIST_SETTLE_S",
+        0.1,
+    )
+    asyncio.get_running_loop().call_later(0.01, coordinator.cancel_command.set)
+    with pytest.raises(ServiceValidationError) as settle_cancel_exc:
+        await controller.list_alarms(refresh=True)
+    assert settle_cancel_exc.value.translation_key == "action_stopped"
+    coordinator.cancel_command.clear()
+
+    # list_alarms disconnected during settle window raises BedNotConnectedError.
+    asyncio.get_running_loop().call_later(0.01, controller.on_disconnect)
+    with pytest.raises(BedNotConnectedError):
+        await controller.list_alarms(refresh=True)
+    coordinator._cancel_disconnect_timer()
+
+
+async def test_intretech_paired_both_seek_preempts_inflight_right_and_both_seeks(
+    hass: HomeAssistant, fast_suta_timing: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Split Both seeks preempt an in-flight Right seek and an in-flight Both seek."""
+    from custom_components.adjustable_bed import position_seek
+
+    monkeypatch.setattr(position_seek, "POSITION_CHECK_INTERVAL", 0.005)
+    monkeypatch.setattr(position_seek.PositionSeekPolicy, "check_interval", 0.005)
+
+    single_data = {
+        CONF_ADDRESS: INTRETECH_ADDR,
+        CONF_NAME: "SUTA 900i",
+        CONF_BED_TYPE: BED_TYPE_SUTA_INTRETECH,
+        CONF_PROTOCOL_VARIANT: app.MODEL_900I,
+        CONF_BLE_DEVICE_NAME: "SUTA 900i",
+        CONF_SUTA_INTRETECH_PIN: "",
+        CONF_MOTOR_COUNT: 4,
+        CONF_HAS_MASSAGE: True,
+        CONF_DISABLE_ANGLE_SENSING: False,
+        "capabilities": {BED_TYPE_SUTA_INTRETECH: {"bed_count": 2, "fw_minor": 22}},
+    }
+    paired_data = build_single_address_pair_entry_data(single_data, name="SUTA 900i")
+    entry = MockConfigEntry(
+        domain=DOMAIN, title="SUTA 900i", data=paired_data, unique_id=INTRETECH_ADDR
+    )
+    entry.add_to_hass(hass)
+
+    inner = AdjustableBedCoordinator(hass, entry)
+    client = _FakeSutaClient(
+        INTRETECH_ADDR,
+        bed_count=2,
+        side_back_pct={wire.BED_LEFT: 30, wire.BED_RIGHT: 30},
+    )
+    inner._client = cast(Any, client)
+    controller = await create_controller(
+        inner, BED_TYPE_SUTA_INTRETECH, app.MODEL_900I, cast(Any, client), device_name="SUTA 900i"
+    )
+    assert isinstance(controller, SutaIntretechController)
+    inner._controller = controller
+    await controller.async_on_connect(_FakeSession(inner, controller))
+
+    paired = SingleAddressPairedCoordinator(hass, entry, inner)
+
+    # Case 1: Right seek is actively holding Right; a Both seek must cancel Right immediately.
+    right_started = asyncio.Event()
+    right_cancelled = asyncio.Event()
+
+    async def slow_right_seek(ctrl: SutaIntretechController) -> None:
+        if ctrl.command_side == SIDE_RIGHT and not right_started.is_set():
+            right_started.set()
+            await inner.cancel_command.wait()
+            right_cancelled.set()
+            return
+        await ctrl.move_back_up()
+
+    with patch.object(inner, "async_ensure_connected", AsyncMock(return_value=True)):
+        right_task = asyncio.create_task(
+            paired.async_seek_position(
+                "back",
+                65.0,
+                cast(Any, slow_right_seek),
+                lambda c: c.move_back_down(),
+                lambda c: c.move_back_stop(),
+                side=SIDE_RIGHT,
+            )
+        )
+        await asyncio.wait_for(right_started.wait(), timeout=2.0)
+
+        both_task = asyncio.create_task(
+            paired.async_seek_position(
+                "back",
+                26.0,
+                lambda c: c.move_back_up(),
+                lambda c: c.move_back_down(),
+                lambda c: c.move_back_stop(),
+                side=SIDE_BOTH,
+            )
+        )
+        await asyncio.wait_for(right_cancelled.wait(), timeout=5.0)
+        await asyncio.wait_for(asyncio.gather(right_task, both_task), timeout=5.0)
+        assert paired.children[SIDE_LEFT].position_data["back"] == 26.0
+        assert paired.children[SIDE_RIGHT].position_data["back"] == 26.0
+
+        # Case 2: Both seek #1 is actively seeking Right; Both seek #2 must cancel it.
+        client.side_back_pct = {wire.BED_LEFT: 60, wire.BED_RIGHT: 40}
+        both_right_started = asyncio.Event()
+        both_right_cancelled = asyncio.Event()
+
+        async def slow_both_right(ctrl: SutaIntretechController) -> None:
+            if ctrl.command_side == SIDE_RIGHT and not both_right_started.is_set():
+                both_right_started.set()
+                await inner.cancel_command.wait()
+                both_right_cancelled.set()
+                return
+            await ctrl.move_back_up()
+
+        both1 = asyncio.create_task(
+            paired.async_seek_position(
+                "back",
+                39.0,
+                cast(Any, slow_both_right),
+                lambda c: c.move_back_down(),
+                lambda c: c.move_back_stop(),
+                side=SIDE_BOTH,
+            )
+        )
+        await asyncio.wait_for(both_right_started.wait(), timeout=5.0)
+
+        both2 = asyncio.create_task(
+            paired.async_seek_position(
+                "back",
+                32.5,
+                lambda c: c.move_back_up(),
+                lambda c: c.move_back_down(),
+                lambda c: c.move_back_stop(),
+                side=SIDE_BOTH,
+            )
+        )
+        await asyncio.wait_for(both_right_cancelled.wait(), timeout=5.0)
+        await asyncio.wait_for(asyncio.gather(both1, both2), timeout=5.0)
+        assert paired.children[SIDE_LEFT].position_data["back"] == 32.5
+        assert paired.children[SIDE_RIGHT].position_data["back"] == 32.5
+
+    inner._cancel_disconnect_timer()

@@ -540,18 +540,18 @@ def parse_intretech_notification(raw: bytes) -> IntretechNotification | None:
         return AlarmAck(bed=frame[4], clock_id=_signed_byte(frame[5]))
     if rx_type == RX_BED_COUNT and data_len == 1:
         return BedCountReport(frame[4])
-    if rx_type == RX_BED_POSITION and data_len == 15 and len(raw) >= 20:
-        head_pct = min(raw[5], 100)
-        foot_pct = min(raw[6], 100)
-        waist_pct = min(raw[7], 100)
-        back_pct = min(raw[8], 100)
-        head_max_time = (raw[9] << 8) | raw[10]
-        foot_max_time = (raw[11] << 8) | raw[12]
-        waist_max_time = (raw[13] << 8) | raw[14]
-        back_max_time = (raw[15] << 8) | raw[16]
-        head_shake, foot_shake = decode_alarm_shake_mask(raw[17])
+    if rx_type == RX_BED_POSITION and data_len == 15 and frame_len >= 20:
+        head_pct = min(frame[5], 100)
+        foot_pct = min(frame[6], 100)
+        waist_pct = min(frame[7], 100)
+        back_pct = min(frame[8], 100)
+        head_max_time = (frame[9] << 8) | frame[10]
+        foot_max_time = (frame[11] << 8) | frame[12]
+        waist_max_time = (frame[13] << 8) | frame[14]
+        back_max_time = (frame[15] << 8) | frame[16]
+        head_shake, foot_shake = decode_alarm_shake_mask(frame[17])
         return PositionReport(
-            bed=raw[4],
+            bed=frame[4],
             head_angle=(head_pct * HEAD_ANGLE_MAX) / 100.0,
             foot_angle=(foot_pct * -FOOT_ANGLE_MAX) / 100.0,
             waist_length_cm=(waist_pct * WAIST_LENGTH_MAX_CM) / 100.0,
@@ -562,7 +562,7 @@ def parse_intretech_notification(raw: bytes) -> IntretechNotification | None:
             back_max_time=back_max_time,
             head_shake_state=head_shake,
             foot_shake_state=foot_shake,
-            light_on=raw[18] == 1,
+            light_on=frame[18] == 1,
         )
     if rx_type == RX_BED_STATUS and data_len == 12 and frame_len >= 17:
         return ElectronicStatusReport(

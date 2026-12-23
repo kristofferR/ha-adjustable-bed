@@ -204,7 +204,7 @@ Frozen command and notification vectors live in `tests/suta_intretech_vectors.py
 #### Controls
 
 - Motors expose `cover` entities with latched hold support (`hold_control` / `timed_move`). On Intretech beds, `back`, `legs`, and `head` (`800h`/`900i`) also expose angle sliders (`number`), and `lumbar` (`800l`/`900i`) exposes a centimeter extension sensor (`0-9.0 cm`).
-- Saving memory slots and saving zero gravity require explicit confirmation (`press_confirmed` or `save_preset` with `confirmed: true`).
+- Saving memory slots requires explicit confirmation (`press_confirmed` on the **Save memory** button, or `save_preset` with `confirmed: true`). Saving zero gravity requires explicit confirmation via `press_confirmed` on the **Save zero gravity** button.
 - On `800l`/`800h`/`900i` Intretech beds whose firmware minor version is at least `22`, the **Automatic light** switch controls the under-bed lamp sensor (`0x71`/`0x72`).
 
 #### Timing
@@ -218,7 +218,7 @@ Frozen command and notification vectors live in `tests/suta_intretech_vectors.py
 #### Services
 
 - Standard actions: [`sync_clock`](../SERVICES.md#sync_clock), [`set_alarm`](../SERVICES.md#set_alarm), and [`rename`](../SERVICES.md#rename) (1 to 6 ASCII letters or digits).
-- Family actions: [`suta_intretech_change_pin`](../SERVICES.md#suta_intretech_change_pin) and [`suta_intretech_alarm`](../SERVICES.md#suta_intretech_alarm).
+- Family actions: [`suta_intretech_change_pin`](../SERVICES.md#suta_intretech_change_pin) and [`suta_intretech_alarm`](../SERVICES.md#suta_intretech_alarm) (`list` returns `alarms` received during a short settle window with `"stream_complete_confirmed": false`, because the bed sends `0x51` records without a count or end marker).
 
 #### Evidence
 

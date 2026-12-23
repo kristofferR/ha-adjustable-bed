@@ -50,6 +50,7 @@ from .command_scheduler import (
     HoldLease,
     HoldWindows,
     command_resources,
+    resources_overlap,
 )
 from .command_target import (
     capture_command_targets,
@@ -369,6 +370,7 @@ class PairedBedCoordinator:
         expected_pair_generations: Mapping[str, tuple[int, ...]] | None = None,
         expected_stop_epochs: Mapping[str, int] | None = None,
         lease: HoldLease | None = None,
+        read_positions_after_operation: bool = True,
     ) -> None:
         """Run ``command_fn`` on the targeted side(s) with the both-failure contract.
 
@@ -381,6 +383,9 @@ class PairedBedCoordinator:
         targets_by_child = {
             id(child): target_side for target_side, child in self.targets_for(side)
         }
+        extra_kwargs: dict[str, Any] = {}
+        if not read_positions_after_operation:
+            extra_kwargs["read_positions_after_operation"] = False
 
         async def op(child: BedChild) -> None:
             target_side = targets_by_child[id(child)]
@@ -398,6 +403,7 @@ class PairedBedCoordinator:
                     resources=resources,
                     expected_stop_epoch=expected_stop_epoch,
                     lease=lease,
+                    **extra_kwargs,
                 )
             elif expected_stop_epoch is None:
                 await child.async_execute_controller_command(
@@ -406,6 +412,7 @@ class PairedBedCoordinator:
                     skip_disconnect=skip_disconnect,
                     resource=resource,
                     resources=resources,
+                    **extra_kwargs,
                 )
             else:
                 await child.async_execute_controller_command(
@@ -415,6 +422,7 @@ class PairedBedCoordinator:
                     resource=resource,
                     resources=resources,
                     expected_stop_epoch=expected_stop_epoch,
+                    **extra_kwargs,
                 )
 
         await self._run(
@@ -539,7 +547,11 @@ class PairedBedCoordinator:
         )
         topology = self._topology
         command_scope = topology.command_scope(command_scope)
-        targets = topology.targets_for(side, split_both=split_both)
+        targets = (
+            topology.targets_for(side, split_both=True)
+            if split_both
+            else topology.targets_for(side)
+        )
         require_single_command_target(child for _, child in targets)
         if cancel_running and any(
             isinstance(controller := child.capability_controller, BedController)
@@ -568,17 +580,48 @@ class PairedBedCoordinator:
         # invalidates both sides of that physical stream.
         if cancel_running:
             cancel_targets = topology.cancellation_targets(targets)
+            cancel_sides = {target_side for target_side, _ in cancel_targets}
             for target_side, _child in cancel_targets:
                 admission.bump(target_side, command_scope)
             target_children = {child for _, child in cancel_targets}
             # The topology decides whether an overlapping active group or cycle
             # is preempted as a whole or left to finish while this one waits.
-            if any(
-                child in target_children for child in admission.active_children
-            ) and topology.preempts_active(command_scope):
+            # Deduplicate by wrapper identity (not ==) so single-address left
+            # and right wrappers both cancel their own side-scoped resources.
+            active_group = admission.active_group_targets
+            if active_group:
+                group_overlaps = any(
+                    active_side in cancel_sides for active_side, _ in active_group
+                )
+                group_children = list(
+                    {id(active_child): active_child for _, active_child in active_group}.values()
+                )
+            else:
+                group_overlaps = any(
+                    child in target_children for child in admission.active_children
+                )
+                group_children = list(admission.active_children)
+            if group_overlaps and topology.preempts_active(command_scope):
                 cancel_scope = admission.active_group_resources or command_scope
-                for child in list(admission.active_children):
+                for child in group_children:
                     child.request_command_cancel(resources=cancel_scope)
+            if len(targets) > 1:
+                # Multi-target operations (such as split-Both seeks or linked
+                # groups) may wait on group_lock or run another side first, so
+                # preempt overlapping in-flight single-side operations up front.
+                # Single-target replacements defer to their child scheduler so
+                # they atomically bypass disjoint waiting groups.
+                cancelled_singles: set[int] = set()
+                for active_side, active_child, active_resources in list(
+                    admission.active_single_targets.values()
+                ):
+                    if (
+                        active_side in cancel_sides
+                        and resources_overlap(active_resources, command_scope)
+                        and id(active_child) not in cancelled_singles
+                    ):
+                        cancelled_singles.add(id(active_child))
+                        active_child.request_command_cancel(resources=command_scope)
         entry_cancel = {s: admission.generation(s, command_scope) for s in target_sides}
 
         if (reservation_kind is not CommandKind.INSPECTION and cancel_running

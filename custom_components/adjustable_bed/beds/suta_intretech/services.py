@@ -30,11 +30,12 @@ from ...services import (
     _execute_sided,
     _get_controller_for_service,
     _release_preflighted,
+    _whole_number,
 )
-from .controller import SutaIntretechController
 
 if TYPE_CHECKING:
     from ..base import BedController
+    from .controller import SutaIntretechController
 
 SERVICE_SUTA_INTRETECH_CHANGE_PIN = "suta_intretech_change_pin"
 SERVICE_SUTA_INTRETECH_ALARM = "suta_intretech_alarm"
@@ -51,6 +52,8 @@ async def _single_suta_intretech_target(
     requested_bed_side: str | None = None,
 ) -> tuple[BedTarget, str, BedChild, SutaIntretechController]:
     """Connect and return exactly one physical Intretech-protocol SUTA receiver."""
+    from .controller import SutaIntretechController
+
     targets = _call_targets(call)
     if len(targets) != 1:
         raise invalid("one_bed_only")
@@ -86,6 +89,9 @@ async def _single_suta_intretech_target(
 
 async def handle_suta_intretech_change_pin(call: ServiceCall) -> None:
     """Change the 6-digit Bluetooth PIN on one SUTA (Intretech) bed."""
+    from ...coordinator import AdjustableBedCoordinator, ChildEntryView
+    from .controller import SutaIntretechController
+
     if call.data.get("confirmed") is not True:
         raise invalid("confirmation_required", action="change the bed PIN")
 
@@ -97,13 +103,34 @@ async def handle_suta_intretech_change_pin(call: ServiceCall) -> None:
         raise invalid("pin_mismatch")
 
     coordinator, side, target, _controller = await _single_suta_intretech_target(call)
+    entry = target.entry
+    if not isinstance(entry, (ConfigEntry, ChildEntryView)):
+        await _release_preflighted([(coordinator, target)])
+        raise invalid("pin_not_saved")
+
+    persisted = False
+
+    def persist_new_pin() -> None:
+        nonlocal persisted
+        if persisted:
+            return
+        if isinstance(target, AdjustableBedCoordinator):
+            target.persist_internal_entry_data({CONF_SUTA_INTRETECH_PIN: pin})
+        else:
+            data = {**entry.data, CONF_SUTA_INTRETECH_PIN: pin}
+            if isinstance(entry, ConfigEntry):
+                call.hass.config_entries.async_update_entry(entry, data=data)
+            else:
+                entry.persist_data(data, keys=(CONF_SUTA_INTRETECH_PIN,))
+        persisted = True
+
     changed = False
 
     async def change(controller: BedController) -> None:
         nonlocal changed
         if not isinstance(controller, SutaIntretechController) or not controller.is_intretech:
             raise invalid("not_supported_by_bed", feature="changing the bed PIN")
-        await controller.change_pin(pin)
+        await controller.change_pin(pin, on_accepted=persist_new_pin)
         changed = True
 
     try:
@@ -113,22 +140,15 @@ async def handle_suta_intretech_change_pin(call: ServiceCall) -> None:
             change,
             cancel_running=False,
             resource="configuration",
+            read_positions_after_operation=False,
         )
         if not changed:
             raise invalid("action_stopped")
     except (PermissionError, ValueError) as err:
         raise rejected(err) from err
 
-    entry = target.entry
-    data = {**entry.data, CONF_SUTA_INTRETECH_PIN: pin}
-    if isinstance(entry, ConfigEntry):
-        call.hass.config_entries.async_update_entry(entry, data=data)
-    else:
-        from ...coordinator import ChildEntryView
-
-        if not isinstance(entry, ChildEntryView):
-            raise invalid("pin_not_saved")
-        entry.persist_data(data, keys=(CONF_SUTA_INTRETECH_PIN,))
+    # Ensure persisted even if a custom/mocked controller skipped on_accepted.
+    persist_new_pin()
 
     # The bed resets Bluetooth after the 0x66/0x44 reset ACK so the new PIN takes effect.
     await target.async_disconnect()
@@ -136,6 +156,8 @@ async def handle_suta_intretech_change_pin(call: ServiceCall) -> None:
 
 async def handle_suta_intretech_alarm(call: ServiceCall) -> ServiceResponse:
     """List or delete stored wake alarms on one SUTA (Intretech) bed."""
+    from .controller import SutaIntretechController
+
     action = call.data[ATTR_ACTION]
     bed_side = call.data.get(ATTR_BED_SIDE)
     if action == "delete":
@@ -153,9 +175,10 @@ async def handle_suta_intretech_alarm(call: ServiceCall) -> ServiceResponse:
     )
     effective_bed_side = side if side in (SIDE_LEFT, SIDE_RIGHT) else bed_side
     alarms_result: list[JsonValueType] = []
+    completed = False
 
     async def run(controller: BedController) -> None:
-        nonlocal alarms_result
+        nonlocal alarms_result, completed
         if not isinstance(controller, SutaIntretechController) or not controller.is_intretech:
             raise invalid("not_supported_by_bed", feature="stored alarm management")
         if action == "delete":
@@ -164,6 +187,7 @@ async def handle_suta_intretech_alarm(call: ServiceCall) -> ServiceResponse:
         else:
             alarms_result.clear()
             alarms_result.extend(await controller.list_alarms(refresh=True))
+        completed = True
 
     try:
         await _execute_sided(
@@ -172,12 +196,15 @@ async def handle_suta_intretech_alarm(call: ServiceCall) -> ServiceResponse:
             run,
             cancel_running=False,
             resource="configuration",
+            read_positions_after_operation=False,
         )
+        if not completed:
+            raise invalid("action_stopped")
     except (PermissionError, ValueError) as err:
         raise rejected(err) from err
 
     if action == "list":
-        return {"alarms": alarms_result}
+        return {"alarms": alarms_result, "stream_complete_confirmed": False}
     return None
 
 
@@ -208,7 +235,7 @@ def async_register_suta_intretech_services(hass: HomeAssistant) -> None:
             {
                 **target_fields,
                 vol.Required(ATTR_ACTION): vol.In(("list", "delete")),
-                vol.Optional(ATTR_SLOT): vol.All(vol.Coerce(int), vol.Range(min=1, max=3)),
+                vol.Optional(ATTR_SLOT): vol.All(_whole_number, vol.Range(min=1, max=3)),
                 vol.Optional(ATTR_BED_SIDE): vol.In((SIDE_LEFT, SIDE_RIGHT, SIDE_BOTH)),
                 vol.Optional("confirmed", default=False): cv.boolean,
             }

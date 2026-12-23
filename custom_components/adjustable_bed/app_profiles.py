@@ -281,7 +281,6 @@ from .const import (
     CONF_RIZE_CONTEMPO_III_RECEIVER,
     CONF_SLEEPTRACKER_FOUNDATION,
     CONF_STARCODE_UI_SELECTOR,
-    CONF_SUTA_INTRETECH_PIN,
     CONF_VIBRADORM_APP_METADATA,
     CONF_VIBRADORM_APP_PROFILE,
     KAIDI_VARIANT_FLOYD,
@@ -551,7 +550,7 @@ _BY_BED_TYPE: Final[dict[str, SideProfile]] = {
     "suta": SideProfile("SUTA Smart Home name-selected layout"),
     BED_TYPE_SUTA_INTRETECH: SideProfile(
         "SUTA (Intretech) app",
-        frozenset({CONF_BLE_DEVICE_NAME, CONF_SUTA_INTRETECH_PIN}),
+        frozenset({CONF_BLE_DEVICE_NAME}),
         variant_owned=True,
     ),
     "suta_king_koil": SideProfile("King Koil SUTA app"),

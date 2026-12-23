@@ -196,7 +196,11 @@ def _capture_command_admission(
     """Capture the selected physical owners before live validation/connect waits."""
     scope = command_resources(*resources)
     if isinstance(coordinator, PairedBedCoordinator):
-        targets = coordinator.targets_for(side, split_both=split_both)
+        targets = (
+            coordinator.targets_for(side, split_both=True)
+            if split_both
+            else coordinator.targets_for(side)
+        )
         pair_generations = {
             target_side: coordinator.pair_cancel_generation(target_side, scope)
             for target_side, _child in targets
@@ -689,6 +693,7 @@ async def _execute_sided(
     expected_stop_epochs: Mapping[str, int] | None = None,
     lease: HoldLease | None = None,
     inspection: bool = False,
+    read_positions_after_operation: bool = True,
 ) -> None:
     """Run a command on the targeted side(s).
 
@@ -706,6 +711,9 @@ async def _execute_sided(
                 expected_pair_generations, expected_stop_epochs,
             )
             return
+        extra_kwargs: dict[str, Any] = {}
+        if not read_positions_after_operation:
+            extra_kwargs["read_positions_after_operation"] = False
         if isinstance(coordinator, PairedBedCoordinator):
             await coordinator.async_execute_controller_command(
                 command_fn,
@@ -717,6 +725,7 @@ async def _execute_sided(
                 expected_pair_generations=expected_pair_generations,
                 expected_stop_epochs=expected_stop_epochs,
                 lease=lease,
+                **extra_kwargs,
             )
         else:
             await coordinator.async_execute_controller_command(
@@ -727,6 +736,7 @@ async def _execute_sided(
                 resources=resources,
                 expected_stop_epoch=expected_stop_epoch,
                 lease=lease,
+                **extra_kwargs,
             )
 
 
@@ -1550,8 +1560,12 @@ async def _execute_position_requests(
                 return
             # Captured with no await since the STOP check above.
             if isinstance(coordinator, PairedBedCoordinator):
-                split_both = side == SIDE_BOTH and coordinator.splits_both_seek()
-                pair_targets = coordinator.targets_for(side, split_both=split_both)
+                split_both = side == SIDE_BOTH and coordinator.splits_both_seek() is True
+                pair_targets = (
+                    coordinator.targets_for(side, split_both=True)
+                    if split_both
+                    else coordinator.targets_for(side)
+                )
                 group = {
                     item
                     for target in _command_targets(coordinator, side)
@@ -1560,6 +1574,9 @@ async def _execute_position_requests(
                 admission = _capture_command_admission(
                     coordinator, side, group, split_both=split_both
                 )
+                run_kwargs: dict[str, Any] = {}
+                if split_both:
+                    run_kwargs["split_both"] = True
                 await coordinator.async_run_child_operation(
                     "set positions",
                     seek_all({id(child): child.stop_epoch for _, child in pair_targets}),
@@ -1567,7 +1584,7 @@ async def _execute_position_requests(
                     resources=group,
                     expected_pair_generations=admission.expected_pair_generations,
                     expected_stop_epochs=admission.expected_stop_epochs,
-                    split_both=split_both,
+                    **run_kwargs,
                 )
             else:
                 await seek_all({id(coordinator): coordinator.stop_epoch})(coordinator)

@@ -126,3 +126,13 @@ def test_rx_notification_vectors() -> None:
 
     legacy = wire.parse_legacy_notification(bytes.fromhex(vec.RX_LEGACY_900I_TIMER_30_HEX))
     assert legacy == wire.LegacyTimerReport("900i", 30)
+
+
+def test_rx_position_rejects_short_frame_with_trailing_bytes() -> None:
+    """RX_BED_POSITION must check frame_len >= 20, not len(raw) >= 20."""
+    body = bytes((wire.RX_HEAD, 10, wire.RX_BED_POSITION, 15, wire.BED_LEFT, 50, 25, 100, 50, 0, 10, 0))
+    short_frame = body + bytes((wire.ones_complement_checksum(body),))
+    assert len(short_frame) == 13
+    padded = short_frame + bytes(10)
+    assert len(padded) >= 20
+    assert wire.parse_intretech_notification(padded) is None

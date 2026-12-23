@@ -27627,6 +27627,9 @@
     "suta_intretech_alarm_timeout": {
       "message": "The SUTA (Intretech) bed did not confirm the alarm update in time."
     },
+    "suta_intretech_alarm_ambiguous": {
+      "message": "Reconnect to the SUTA (Intretech) bed before changing alarms again because an earlier alarm update was not confirmed."
+    },
     "suta_intretech_alarm_slot_invalid": {
       "message": "Alarm slot must be 1, 2 or 3."
     }

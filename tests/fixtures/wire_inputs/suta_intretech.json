@@ -14,7 +14,7 @@
     }
   },
   "scenarios": {
-    "suta_intretech:900i": {
+    "suta_intretech": {
       "bed_type": "suta_intretech",
       "protocol_variant": "suta_900i",
       "layout_id": "suta_intretech",

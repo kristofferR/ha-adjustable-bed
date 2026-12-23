@@ -13,7 +13,7 @@ from scripts import wire_contract, wire_inputs, wire_snapshot, wire_store
 from scripts.wire_beds import Route
 from scripts.wire_beds.suta_intretech import SutaIntretechBed, build
 
-_INTRETECH_900I = "suta_intretech:900i"
+_INTRETECH_900I = "suta_intretech"
 _INTRETECH_500I = "suta_intretech:500i"
 _LEGACY_900I = "suta_intretech:legacy_900i"
 _LEGACY_500I = "suta_intretech:legacy_500i"

@@ -2971,7 +2971,6 @@ def _suta_intretech_settings(data: Mapping[str, Any]) -> dict[str, Any]:
     return {
         CONF_MOTOR_COUNT: len(layout.motors),
         CONF_HAS_MASSAGE: layout.has_massage,
-        CONF_DISABLE_ANGLE_SENSING: not intretech,
     }
 
 
@@ -6309,10 +6308,10 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
         owns={
             CONF_MOTOR_COUNT: SET_BY_PROFILE,
             CONF_HAS_MASSAGE: SET_BY_PROFILE,
-            CONF_DISABLE_ANGLE_SENSING: SET_BY_PROFILE,
             CONF_MOTOR_PULSE_COUNT: 1,
             CONF_MOTOR_PULSE_DELAY_MS: 300,
         },
+        seed=_discovered_name_seed,
         normalize=_suta_intretech_normalize,
         validate=_suta_intretech_errors,
         derive=_suta_intretech_settings,

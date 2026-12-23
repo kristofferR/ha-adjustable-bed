@@ -140,12 +140,29 @@ class PairAdmission:
             SIDE_RIGHT: {},
         }
         self.active_children: set[BedChild] = set()
+        self.active_group_targets: list[PairTarget] = []
         self.active_group_resources: frozenset[str] = frozenset()
+        self.active_single_targets: dict[int, tuple[str, BedChild, frozenset[str]]] = {}
+        self._single_token: int = 0
         # Advanced by every STOP on a side and never by an ordinary command, so
         # a service can tell a STOP from its own preemption. A sequential side
         # that is already disconnected gets no STOP frame, so this is the only
         # trace such a STOP leaves.
         self.stop_count: dict[str, int] = {SIDE_LEFT: 0, SIDE_RIGHT: 0}
+
+    def register_single(
+        self, side: str, child: BedChild, resources: frozenset[str]
+    ) -> int:
+        """Track an active single-side operation so an overlapping group preempts it."""
+        self._single_token += 1
+        token = self._single_token
+        self.active_single_targets[token] = (side, child, resources)
+        return token
+
+    def unregister_single(self, token: int | None) -> None:
+        """Stop tracking a finished single-side operation."""
+        if token is not None:
+            self.active_single_targets.pop(token, None)
 
     def note_stop(self, side: str, resources: Collection[str]) -> None:
         """Record a STOP on ``side`` and invalidate its queued overlapping commands."""
@@ -647,6 +664,7 @@ class _SideLaneTopology(PairTopology):
                 return
 
             self._admission.active_children = {child for _, child in targets}
+            self._admission.active_group_targets = list(targets)
             self._admission.active_group_resources = resources
             try:
                 with hold_command_connections(targets):
@@ -662,6 +680,7 @@ class _SideLaneTopology(PairTopology):
                     )
             finally:
                 self._admission.active_children = set()
+                self._admission.active_group_targets = []
                 self._admission.active_group_resources = frozenset()
 
     async def _run_single(
@@ -677,11 +696,12 @@ class _SideLaneTopology(PairTopology):
         expected_stop_epoch: int | None = None,
         reservation_kind: CommandKind = CommandKind.GROUP,
     ) -> None:
-        """Admit one side without holding pair metadata across its operation."""
+        """Admit one side while tracking active single-side preemption scope."""
         del action
         admission = self._admission
         expected = {side: expected_stop_epoch} if expected_stop_epoch is not None else None
         handle: CommandHandle | None = None
+        active_token: int | None = None
         async with self.side_locks[side]:
             if not self._is_active():
                 raise ConnectionModeChanged
@@ -710,47 +730,52 @@ class _SideLaneTopology(PairTopology):
                     group_id=uuid4().hex,
                     expected_stop_epoch=expected_stop_epoch,
                 )
+            if reservation_kind is not CommandKind.INSPECTION:
+                active_token = admission.register_single(side, child, resources)
         try:
-            await child.async_wait_prepared_command(handle)
-        except PreparedCommandInvalidated:
-            await child.async_abort_prepared_command(handle)
-            return
-        except BaseException:
-            await child.async_abort_prepared_command(handle)
-            raise
-
-        # Waiting behind an earlier prepared group must not retain this side
-        # lane, because that group needs the lane to commit. Reacquire only for
-        # the synchronous validation/commit transition.
-        async with self.side_locks[side]:
-            if not self._is_active():
-                await child.async_abort_prepared_command(handle)
-                raise ConnectionModeChanged
             try:
                 await child.async_wait_prepared_command(handle)
-                if admission.was_cancelled(
-                    side, resources, entry_cancel
-                ) or not admission.stop_epochs_match([(side, child)], expected):
-                    await child.async_abort_prepared_command(handle)
-                    return
             except PreparedCommandInvalidated:
                 await child.async_abort_prepared_command(handle)
                 return
             except BaseException:
                 await child.async_abort_prepared_command(handle)
                 raise
-            child.commit_prepared_command(handle)
 
-        try:
-            await child.async_wait_prepared_command_result(handle)
-        except PreparedCommandInvalidated:
-            # Replacement and STOP are successful cancellation outcomes for an
-            # ordinary side command. Operation failures still arrive as their
-            # original exception and continue to propagate.
-            return
-        except asyncio.CancelledError:
-            await child.async_abort_prepared_command(handle)
-            raise
+            # Waiting behind an earlier prepared group must not retain this side
+            # lane, because that group needs the lane to commit. Reacquire only for
+            # the synchronous validation/commit transition.
+            async with self.side_locks[side]:
+                if not self._is_active():
+                    await child.async_abort_prepared_command(handle)
+                    raise ConnectionModeChanged
+                try:
+                    await child.async_wait_prepared_command(handle)
+                    if admission.was_cancelled(
+                        side, resources, entry_cancel
+                    ) or not admission.stop_epochs_match([(side, child)], expected):
+                        await child.async_abort_prepared_command(handle)
+                        return
+                except PreparedCommandInvalidated:
+                    await child.async_abort_prepared_command(handle)
+                    return
+                except BaseException:
+                    await child.async_abort_prepared_command(handle)
+                    raise
+                child.commit_prepared_command(handle)
+
+            try:
+                await child.async_wait_prepared_command_result(handle)
+            except PreparedCommandInvalidated:
+                # Replacement and STOP are successful cancellation outcomes for an
+                # ordinary side command. Operation failures still arrive as their
+                # original exception and continue to propagate.
+                return
+            except asyncio.CancelledError:
+                await child.async_abort_prepared_command(handle)
+                raise
+        finally:
+            admission.unregister_single(active_token)
 
     @abstractmethod
     async def _run_linked(
@@ -1476,6 +1501,7 @@ class SequentialTwoLinkTopology(PairTopology):
                 return
 
             admission.active_children = {child for _, child in targets}
+            admission.active_group_targets = list(targets)
             self._cycle = SequentialCycle(
                 asyncio.current_task(), tuple(entry_cancel.items()), resources
             )
@@ -1499,6 +1525,7 @@ class SequentialTwoLinkTopology(PairTopology):
             finally:
                 self._cycle = None
                 admission.active_children = set()
+                admission.active_group_targets = []
 
     async def _run_cycle(
         self,

@@ -268,7 +268,7 @@ class CoordinatorPositionsMixin:
         self: AdjustableBedCoordinator, position: str, policy: PositionSeekPolicy, *, after: float | None = None
     ) -> float | None:
         """Read this axis without promoting retained display state to feedback."""
-        if policy.requires_confirmed_position_read:
+        if policy.requires_confirmed_position_read is True:
             controller = self._controller
             if controller is None:
                 return None
@@ -704,7 +704,7 @@ class CoordinatorPositionsMixin:
                     if side is None and feedback_key is None
                     else None
                 )
-                if split_sides:
+                if isinstance(split_sides, tuple) and split_sides:
                     for split_side in split_sides:
                         if cancel_event.is_set():
                             self._record_seek_result(

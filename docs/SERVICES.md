@@ -4308,7 +4308,7 @@ massage adjustment buttons are not offered here; use the bed's buttons, and
 |---|---|---|
 | `device_id` | Yes | A configured SUTA (Intretech) bed |
 | `side` | No | Side of a paired bed (`both`, `left`, or `right`) |
-| `action` | Yes | `list` (returns stored alarms) or `delete` |
+| `action` | Yes | `list` (returns `alarms` collected during a short settle window and `stream_complete_confirmed: false`, since the receiver sends `0x51` records without a count or end marker) or `delete` |
 | `slot` | For `delete` | Alarm slot number (`1`, `2`, or `3`) |
 | `bed_side` | No | Target side (`left`, `right`, or `both`) when deleting an alarm on a split bed |
 | `confirmed` | For `delete` | Set `true` to confirm deleting the stored alarm |
