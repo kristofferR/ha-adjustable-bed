@@ -156,6 +156,26 @@ async def test_light_state_follows_what_was_sent_and_saves_ask_first(hass, monke
         await coordinator.async_shutdown()
 
 
+async def test_stop_is_sent_after_every_limit_command(hass, wired):
+    client = wired[ADDRESS]
+    entry = MockConfigEntry(domain=const.DOMAIN, data=selection(bed_type=TRANSFORMER))
+    entry.add_to_hass(hass)
+    coordinator = AdjustableBedCoordinator(hass, entry)
+    coordinator._max_retries = 1
+    limits = [action for action in FRAMES if action.endswith("_max")]
+    try:
+        assert await coordinator.async_connect()
+        buttons = {button.unique_id: button for button in _button_entities_for(hass, coordinator)}
+        for action in limits:
+            await buttons[coordinator.entity_unique_id(f"{TRANSFORMER}_{action}")].async_press()
+            await buttons[coordinator.entity_unique_id("stop")].async_press()
+        expected = [step for action in limits for step in (action, "stop")]
+        assert len(limits) == 6
+        assert written(client) == [FRAMES[action] for action in ("activate", *expected)]
+    finally:
+        await coordinator.async_shutdown()
+
+
 async def test_connecting_both_beds_moves_neither(hass, wired):
     data = build_pair_entry_data(
         selection(bed_type=TRANSFORMER), selection(RIGHT, bed_type=TRANSFORMER), name="Pair",

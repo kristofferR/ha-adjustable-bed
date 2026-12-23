@@ -15,7 +15,7 @@ from __future__ import annotations
 import asyncio
 import json
 import sys
-from collections.abc import Iterator, Mapping
+from collections.abc import Collection, Iterable, Iterator, Mapping
 from dataclasses import dataclass
 from types import SimpleNamespace
 from typing import Any
@@ -167,41 +167,39 @@ def _shown(entity: Entity, domain: str, strings: Mapping[str, Any]) -> ShownEnti
     )
 
 
-def _devices(controllers: list[BedController]) -> Iterator[Device]:
-    strings = entity_strings()
-    hass = MagicMock()
-    hass.data = {}
-    seen: set[tuple[str, tuple[ShownEntity, ...]]] = set()
-    for controller in runtime_variants(controllers):
-        runtime = _Runtime(controller)
-        entities = tuple(
-            _shown(entity, domain, strings)
-            for domain, build in _PLATFORMS.items()
-            for entity in build(hass, runtime)
-        )
-        signature = (runtime.bed_type, entities)
-        if signature not in seen:
-            seen.add(signature)
-            yield Device(runtime.bed_type, entities)
-
-
-async def devices() -> list[Device]:
-    """Every distinct entity set a bed type's offline variants create."""
+def shown_devices(
+    variants: Iterable[BedController], domains: Collection[str] = _PLATFORMS.keys()
+) -> Iterator[Device]:
+    """Every distinct entity set these controller variants create in ``domains``."""
     registry = MagicMock()
     registry.async_get_entity_id.return_value = None
     registry.async_get.return_value = None
     registry.entities = {}
+    strings = entity_strings()
+    hass = MagicMock()
+    hass.data = {}
+    seen: set[tuple[str, tuple[ShownEntity, ...]]] = set()
     with (
         patch("homeassistant.helpers.entity_registry.async_get", return_value=registry),
         patch("homeassistant.helpers.device_registry.async_get", return_value=MagicMock()),
     ):
-        controllers = await factory_controllers()
-        return list(_devices(controllers))
+        for controller in variants:
+            runtime = _Runtime(controller)
+            entities = tuple(
+                _shown(entity, domain, strings)
+                for domain, build in _PLATFORMS.items()
+                if domain in domains
+                for entity in build(hass, runtime)
+            )
+            signature = (runtime.bed_type, entities)
+            if signature not in seen:
+                seen.add(signature)
+                yield Device(runtime.bed_type, entities)
 
 
 def main() -> None:
     beds = set(sys.argv[1:])
-    for device in asyncio.run(devices()):
+    for device in shown_devices(runtime_variants(asyncio.run(factory_controllers()))):
         if beds and device.bed not in beds:
             continue
         print(f"== {device.bed}")
