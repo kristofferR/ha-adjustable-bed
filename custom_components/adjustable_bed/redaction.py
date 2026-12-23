@@ -15,10 +15,12 @@ from .beds.reverie.pairlink_protocol import (
     PAIRLINK_NOTIFY_UUID,
     PAIRLINK_WRITE_UUID,
 )
+from .codec import stagehands as stagehands_codec
 from .codec import zleep
 from .const import (
     BED_TYPE_REVERIE_PAIRLINK,
     BED_TYPE_SLEEP_NUMBER,
+    BED_TYPE_STAGEHANDS,
     CONF_ADJUSTABLE_LIFT_BED_RECEIVER,
     CONF_AEROFLEX_CONFIRMED_ADDRESS,
     CONF_BLE_DEVICE_NAME,
@@ -339,6 +341,61 @@ def redact_pairlink_frames(report: dict[str, Any]) -> None:
         report.get("integration", {}).get("bed_type"),
     ):
         secret |= _PAIRLINK_LOW_POWER_CHARACTERISTICS
+    for service in report.get("gatt_services", []):
+        for characteristic in service.get("characteristics", []):
+            result = characteristic.get("read_result")
+            if str(characteristic.get("uuid", "")).lower() in secret and isinstance(result, dict):
+                result["hex"] = REDACTED
+                result["ascii_preview"] = None
+    for notification in report.get("notifications", []):
+        if str(notification.get("characteristic", "")).lower() in secret:
+            notification["data_hex"] = REDACTED
+    for uuid, summary in report.get("notification_summary", {}).get("by_characteristic", {}).items():
+        if uuid.lower() in secret:
+            summary["top_repeated_payloads"] = []
+            summary["ascii_previews"] = []
+
+
+# Stagehands V2 authentication hashes DIS serial number + 16-byte nonce with a
+# fixed app key, while 0401/0402 carry user names/MACs and 0caaae86 carries Wi-Fi
+# credentials. Keep lengths and notification counts without publishing bytes.
+_STAGEHANDS_SECRET_CHARACTERISTICS = frozenset(
+    {
+        stagehands_codec.USER_NAME_WRITE,
+        stagehands_codec.USER_LIST_NOTIFY,
+        stagehands_codec.AUTH_NONCE_READ,
+        stagehands_codec.AUTH_HMAC_WRITE,
+        stagehands_codec.AUTH_STATUS_READ,
+        stagehands_codec.WIFI_CHAR,
+    }
+)
+_STAGEHANDS_UNIQUE_SERVICES = frozenset(
+    {
+        stagehands_codec.LED_SERVICE,
+        stagehands_codec.UNIFIED_V2_SERVICE,
+        stagehands_codec.AUTH_USER_SERVICE,
+        stagehands_codec.DEVICE_STATUS_SERVICE,
+        stagehands_codec.EVENT_LOG_SERVICE,
+    }
+)
+
+
+def redact_stagehands_secrets(report: dict[str, Any]) -> None:
+    """Redact Stagehands auth material, DIS serial, registered users, and Wi-Fi payloads."""
+    secret = set(_STAGEHANDS_SECRET_CHARACTERISTICS)
+    is_stagehands = BED_TYPE_STAGEHANDS in (
+        report.get("detection", {}).get("bed_type"),
+        report.get("integration", {}).get("bed_type"),
+    ) or any(
+        str(service.get("uuid", "")).lower() in _STAGEHANDS_UNIQUE_SERVICES
+        for service in report.get("gatt_services", [])
+    )
+    if is_stagehands:
+        secret.add(stagehands_codec.DIS_SERIAL)
+        device_info = report.get("device_information")
+        if isinstance(device_info, dict) and device_info.get("serial_number"):
+            device_info["serial_number"] = REDACTED
+
     for service in report.get("gatt_services", []):
         for characteristic in service.get("characteristics", []):
             result = characteristic.get("read_result")

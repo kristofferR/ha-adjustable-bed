@@ -3406,3 +3406,180 @@ def test_suta_intretech_remaining_layouts_reachability(
         f"missing={sorted(hex(k) for k in expected_keys - reached)}, "
         f"extra={sorted(hex(k) for k in reached - expected_keys)}"
     )
+
+
+@pytest.mark.parametrize("model_key", ["ceily", "wally"])
+@pytest.mark.parametrize("v2", [False, True])
+def test_stagehands_routes_reach_every_model_command(model_key: str, v2: bool) -> None:
+    """Every Stagehands Ceily and Wally control reaches the wire on both P1 and P2."""
+    from types import SimpleNamespace
+    from unittest.mock import AsyncMock, MagicMock
+
+    from custom_components.adjustable_bed.beds.stagehands.controller import StagehandsController
+    from custom_components.adjustable_bed.codec import stagehands as wire
+    from custom_components.adjustable_bed.profiles import stagehands as app
+
+    model = app.MODELS[model_key]
+
+    def _char(uuid: str, props: list[str]) -> MagicMock:
+        c = MagicMock()
+        c.uuid = uuid
+        c.properties = props
+        c.handle = 1
+        return c
+
+    def _svc(uuid: str, chars: list[MagicMock]) -> MagicMock:
+        s = MagicMock()
+        s.uuid = uuid
+        s.characteristics = chars
+        s.get_characteristic.side_effect = lambda u: next(
+            (c for c in chars if c.uuid.lower() == u.lower()), None
+        )
+        return s
+
+    async def exercise() -> tuple[StagehandsController, list[tuple[str, bytes]]]:
+        sent: list[tuple[str, bytes]] = []
+        services_list = [
+            _svc(
+                wire.LED_SERVICE,
+                [_char(wire.LED_WRITE, ["write"]), _char(wire.LED_STATUS, ["read", "notify"])],
+            ),
+            _svc(wire.DEVICE_STATUS_SERVICE, [_char(wire.DEVICE_STATUS, ["read", "notify"])]),
+            _svc(wire.EVENT_LOG_SERVICE, [_char(wire.EVENT_LOG_NOTIFY, ["notify"])]),
+            _svc(wire.DIS_SERVICE, [_char(wire.DIS_SERIAL, ["read"]), _char(wire.DIS_FW_REV, ["read"])]),
+        ]
+        auth_chars = [_char(wire.USER_NAME_WRITE, ["write"]), _char(wire.USER_LIST_NOTIFY, ["notify"])]
+        if v2:
+            services_list.append(_svc(wire.UNIFIED_V2_SERVICE, [_char(wire.UNIFIED_V2_WRITE, ["write"])]))
+            auth_chars.extend(
+                [
+                    _char(wire.AUTH_NONCE_READ, ["read"]),
+                    _char(wire.AUTH_HMAC_WRITE, ["write"]),
+                    _char(wire.AUTH_STATUS_READ, ["read"]),
+                ]
+            )
+        else:
+            services_list.append(_svc(wire.MOTOR_V1_SERVICE, [_char(wire.MOTOR_V1_WRITE, ["write"])]))
+        services_list.append(_svc(wire.AUTH_USER_SERVICE, auth_chars))
+
+        class _Services(list):
+            def get_service(self, u: str) -> Any:
+                return next((s for s in self if s.uuid.lower() == u.lower()), None)
+
+        reads = {
+            wire.DIS_FW_REV: b"v2.1.0-abc-p2",
+            wire.DIS_SERIAL: b"CEILY-0001",
+            wire.AUTH_NONCE_READ: bytes.fromhex("00112233445566778899aabbccddeeff"),
+            wire.AUTH_STATUS_READ: b"\x01",
+            wire.LED_STATUS: bytes([0, 40, 1, 1, 80, 1, 2, 60, 1, 3, 90, 1, 0]),
+            wire.DEVICE_STATUS: bytes([0x01, 0x01, 0x01, 0x03, wire.MotionCode.OPEN, 0x00, 100]),
+        }
+
+        class _Client:
+            is_connected = True
+            services = _Services(services_list)
+
+            async def start_notify(self, _c: Any, _cb: Any) -> None:
+                pass
+
+            async def read_gatt_char(self, char: Any) -> bytes:
+                return reads[char.uuid.lower()]
+
+            async def write_gatt_char(self, char: Any, data: bytes, response: bool = False) -> None:
+                del response
+                sent.append((char.uuid.lower(), bytes(data)))
+
+        coordinator = MagicMock()
+        coordinator.hass = SimpleNamespace(data={})
+        coordinator.address = "AA:BB:CC:DD:EE:01"
+        coordinator.client = _Client()
+        coordinator.connection_generation = 1
+        coordinator.cancel_command = asyncio.Event()
+        coordinator.entry = MagicMock()
+        coordinator.entry.data = {}
+        coordinator.controller_state = {}
+
+        ctrl = StagehandsController(coordinator, model)
+        session = SimpleNamespace(
+            coordinator=coordinator,
+            controller=ctrl,
+            client=coordinator.client,
+            generation=1,
+            is_current=lambda: True,
+            async_start_notify=ctrl.start_notify,
+            async_read_positions=ctrl.read_positions,
+            async_update_stored_capabilities=AsyncMock(),
+            async_update_entry_data=AsyncMock(),
+            notify_entity_discovery=lambda: None,
+        )
+        await ctrl.async_on_connect(session)  # type: ignore[arg-type]
+
+        for spec in ctrl.motor_control_specs:
+            await spec.open_fn(ctrl)
+            await spec.close_fn(ctrl)
+            await spec.stop_fn(ctrl)
+        await ctrl.lights_off()
+        await ctrl.lights_on()
+        await ctrl.set_light_level(50)
+        await ctrl.set_light_color((17, 34, 51))
+        for sw in ctrl.controller_switch_specs:
+            await sw.set_fn(ctrl, False)
+            await sw.set_fn(ctrl, True)
+        for num in ctrl.controller_number_specs:
+            await num.set_fn(ctrl, 60)
+        for sel in ctrl.controller_select_specs:
+            for opt in sel.options:
+                await sel.select_fn(ctrl, opt)
+        for btn in ctrl.controller_button_specs:
+            await btn.press_fn(ctrl)
+        await ctrl.register_user("Alice")
+        return ctrl, sent
+
+    ctrl, sent = asyncio.run(exercise())
+    assert [s.key for s in ctrl.motor_control_specs] == [model.cover_key]
+    expected_switches = ["stagehands_main_light", "stagehands_mood_light"] + (
+        ["stagehands_head_light"] if model.has_head_light else []
+    )
+    assert [s.key for s in ctrl.controller_switch_specs] == expected_switches
+    expected_numbers = ["stagehands_main_light_brightness", "stagehands_mood_light_brightness"] + (
+        ["stagehands_head_light_brightness"] if model.has_head_light else []
+    )
+    assert [s.key for s in ctrl.controller_number_specs] == expected_numbers
+
+    motor_char = wire.UNIFIED_V2_WRITE if v2 else wire.MOTOR_V1_WRITE
+    led_char = wire.UNIFIED_V2_WRITE if v2 else wire.LED_WRITE
+    expected_frames: set[tuple[str, bytes]] = {
+        (motor_char, wire.mux_motor(wire.MotorCommand.OPEN, v2=v2)),
+        (motor_char, wire.mux_motor(wire.MotorCommand.CLOSE, v2=v2)),
+        (motor_char, wire.mux_motor(wire.MotorCommand.STOP, v2=v2)),
+        (led_char, wire.led_power(wire.LightChannel.ALL, False, v2=v2)),
+        (led_char, wire.led_power(wire.LightChannel.ALL, True, v2=v2)),
+        (led_char, wire.led_brightness(wire.LightChannel.ALL, 50, v2=v2)),
+        (led_char, wire.led_mood_rgb(17, 34, 51, v2=v2)),
+        (led_char, wire.led_power(wire.LightChannel.DIRECT, False, v2=v2)),
+        (led_char, wire.led_power(wire.LightChannel.DIRECT, True, v2=v2)),
+        (led_char, wire.led_brightness(wire.LightChannel.DIRECT, 60, v2=v2)),
+        (led_char, wire.led_power(wire.LightChannel.MOOD, False, v2=v2)),
+        (led_char, wire.led_power(wire.LightChannel.MOOD, True, v2=v2)),
+        (led_char, wire.led_brightness(wire.LightChannel.MOOD, 60, v2=v2)),
+        (led_char, wire.led_mood_preset(wire.MoodPreset.WHITE, v2=v2)),
+        (led_char, wire.led_mood_preset(wire.MoodPreset.WARM, v2=v2)),
+        (wire.USER_NAME_WRITE, b"Alice"),
+    }
+    if model.has_head_light:
+        expected_frames.update(
+            {
+                (led_char, wire.led_power(wire.LightChannel.HEAD, False, v2=v2)),
+                (led_char, wire.led_power(wire.LightChannel.HEAD, True, v2=v2)),
+                (led_char, wire.led_brightness(wire.LightChannel.HEAD, 60, v2=v2)),
+            }
+        )
+    if v2:
+        expected_frames.add(
+            (
+                wire.AUTH_HMAC_WRITE,
+                wire.auth_hmac("CEILY-0001", bytes.fromhex("00112233445566778899aabbccddeeff")),
+            )
+        )
+    assert expected_frames <= set(sent), f"Missing frames: {expected_frames - set(sent)}"
+

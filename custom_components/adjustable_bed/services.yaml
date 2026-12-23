@@ -8043,3 +8043,25 @@ suta_intretech_alarm:
       default: false
       selector:
         boolean:
+
+stagehands_register_user:
+  name: "Stagehands: register user"
+  description: Send a registration user name (up to 32 UTF-8 bytes) to a Stagehands unit.
+  fields:
+    device_id:
+      name: Unit
+      required: true
+      selector:
+        device:
+          integration: adjustable_bed
+    side:
+      name: Side
+      selector:
+        select:
+          options: [both, left, right]
+          translation_key: side
+    name:
+      name: User name
+      required: true
+      selector:
+        text:

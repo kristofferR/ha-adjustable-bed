@@ -185,6 +185,7 @@ For named raise/lower/stop voice commands and Apple Home controls, see
 | [`sleeptracker_wave`](#sleeptracker_wave) | Sleeptracker: relaxation wave | Starts a wave massage at the chosen speed and for the chosen time. Use Stop massage to end it early. |
 | [`onlysnore_set_alarm`](#onlysnore_set_alarm) | Snore Monitor: set bed alarm | Set or turn off one of the bed's own alarms. |
 | [`shus_set_inflation`](#shus_set_inflation) | SHUS: set automatic inflation | Set or turn off the receiver's repeating inflation schedule. |
+| [`stagehands_register_user`](#stagehands_register_user) | Stagehands: register user | Send a registration user name (up to 32 UTF-8 bytes) to a Stagehands unit. |
 | [`shus_run_firmness_gauge`](#shus_run_firmness_gauge) | SHUS: run firmness gauge | Run the feedback-driven ONE layout sequence on one mattress side. |
 | [`shus_cancel_firmness_gauge`](#shus_cancel_firmness_gauge) | SHUS: cancel firmness gauge | End the active gauge before it sends any remaining steps. |
 | [`somos_action`](#somos_action) | Somos: press button | Press one of the selected Somos product's buttons. Every bed is checked before any is changed. |
@@ -4211,6 +4212,17 @@ Edit, turn on or off and delete need the `alarm_id` the bed reported; turning on
 or off changes nothing else. Home Assistant reads the alarm from the bed first if it
 has to; if that alarm changes meanwhile, nothing is sent. A new alarm needs the
 bed to report its alarm list first. See the [SonicSleep guide](beds/richmat.md#sonicsleep).
+
+## Stagehands
+
+<a id="stagehands_register_user"></a>
+**`stagehands_register_user`**: Write a UTF-8 registration user name (up to 32 bytes) to one [Stagehands](beds/stagehands.md) unit.
+
+| Field | Required | Meaning |
+|---|---|---|
+| `device_id` | Yes | A configured Stagehands unit |
+| `side` | No | Side of a paired entry (`both`, `left`, or `right`) |
+| `name` | Yes | Non-empty user name (at most 32 UTF-8 bytes) |
 
 ## Starcode
 

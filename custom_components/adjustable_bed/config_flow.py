@@ -382,6 +382,7 @@ from .const import (
     BED_TYPE_SOFTIDE_335,
     BED_TYPE_SOLACE,
     BED_TYPE_SS_SLEEP,
+    BED_TYPE_STAGEHANDS,
     BED_TYPE_STARCODE_ABM5_4,
     BED_TYPE_STARCODE_M5X5,
     BED_TYPE_STAREEP,
@@ -1973,7 +1974,7 @@ def _motor_count_options(
         return [2]  # Compatibility field; the app controls are declared explicitly.
     if bed_type in {
         BED_TYPE_OKIN_RF_ECO_BT, BED_TYPE_CHEERS_SMART_BED, BED_TYPE_ICTRL_B1,
-        BED_TYPE_LENART_WALL_BED, BED_TYPE_SOFASIS_HOME,
+        BED_TYPE_LENART_WALL_BED, BED_TYPE_SOFASIS_HOME, BED_TYPE_STAGEHANDS,
     }:
         return [1]
     if bed_type == BED_TYPE_FURNIMOVE:
