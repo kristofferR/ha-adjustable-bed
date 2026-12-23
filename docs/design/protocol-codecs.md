@@ -198,6 +198,7 @@ docstring names its routes and their evidence.
 | O1 Okin N-frame | `codec/okin_nframe.py` | `profiles/okin_nframe.py` | [Okin N-frame](../beds/okin-nframe.md) | `tests/okin_nframe_vectors.py` |
 | O2 Okin 5A | `codec/okin_5a.py` | `profiles/okin_5a.py` | [Okin 5A](../beds/okin-5a.md) | `tests/okin_5a_vectors.py` |
 | R1 Richmat 6E | `codec/richmat.py` | `profiles/richmat.py`, `profiles/gmcontrol.py`, `profiles/casper.py`, `profiles/hush.py` | [Richmat](../beds/richmat.md) | `tests/richmat_vectors.py`, `tests/gmcontrol_vectors.py`, `tests/casper_base_vectors.py`, `tests/hush_vectors.py` |
+| Stareep S3 mattress | `codec/stareep_mi.py` | `profiles/stareep_s3.py` | [Stareep](../beds/stareep.md#s3-mi) | `tests/stareep_102_vectors.py` |
 | AI MATTRESS | `codec/stareep_mi.py` | `profiles/ai_mattress.py` | [Stareep](../beds/stareep.md#ai-mattress) | `tests/ai_mattress_vectors.py` |
 | Taly Sleep | `codec/taly.py` | `profiles/taly.py` | [Taly Sleep](../beds/taly.md) | `tests/fixtures/taly_vectors.json` |
 | TEC MOON and Shindo | `codec/tec_moon.py` on `codec/json_record.py` | `profiles/tec_moon.py` | [TEC MOON and Shindo](../beds/tec-moon.md) | `tests/tec_moon_vectors.py` |
@@ -258,6 +259,13 @@ bytes. Its notification stream uses the declared length and checksum to
 separate messages. SensAI retains its own continuation rule. The two apps
 share the thermostat and level controls, with separate model selection,
 startup, feedback and app actions.
+
+## Stareep S3 mattress
+
+All 177 S3 commands of 希瑞智能床 1.0.2 match the Stareep MI encoder, so the mattress is
+profile data on it. The motor base and night light keep the app's sender, which drops
+a leading zero byte of the ciphertext. The mattress commands carry times and levels in
+many combinations, some of which hit that fault, so they keep the byte.
 
 ## BTvibro
 

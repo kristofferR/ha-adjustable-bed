@@ -327,6 +327,47 @@ class Notifications:
         return tuple(packets)
 
 
+SLEEP_SIGNS: Final = 0x72
+
+
+class PrivateReports:
+    """Find the notifications of one channel that hold sleepers' rates, whole or in part.
+
+    The key is public and each cipher block stands alone, so a fragment is
+    private until its frame turns out to be something else.
+    """
+
+    def __init__(self) -> None:
+        self._buffer = bytearray()
+
+    def feed(self, data: bytes) -> bool:
+        buffer = self._buffer
+        private = False
+        continued = bool(buffer)
+        buffer.extend(data)
+        while (start := buffer.find(_HEADER)) != -1:
+            del buffer[:start]
+            if len(buffer) < 3:
+                return private
+            size = buffer[2]
+            if size < _BLOCK_BYTES + 5 or size % _BLOCK_BYTES != 5:
+                del buffer[0]
+                continue
+            if len(buffer) < size:
+                return True
+            if elements := _elements(bytes(buffer[:size]), allow_partial=True):
+                private = private or any(op == SLEEP_SIGNS for op, _ in elements)
+                del buffer[:size]
+            else:
+                # Another family's frame, or one cut short that swallowed the start of the next.
+                private = private or continued
+                del buffer[0]
+            continued = False
+        # A header can be split between two notifications.
+        del buffer[:len(buffer) - buffer.endswith(_HEADER[:1])]
+        return private
+
+
 class BaseNotifications:
     """Decode only MI motor-base reports."""
 

@@ -7,8 +7,9 @@
 ## Known Models
 
 - R3 (FI10), R3 Pro (FI11), R3 Plus (FI12), R3 Ultra (FI21) and R3 XT (FI22).
-- S3 Air (MI01), S3 (MI10), S3 Pro (MI20), S3 Pro+ (MI21) and S3 Ultra (MI30)
-  with the motor base fitted.
+- S3 Air (MI01), S3 (MI10), S3 Pro (MI20) and S3 Ultra (MI30), with or without
+  the motor base.
+- S3 Pro+ (MI21) with the motor base fitted. Only its base is controlled.
 - MI 70 temperature control with independent left and right zones.
 - TSC SensAI Mattress H, M and D models and MM water pads. See the [model table](#sensai-models).
 - AI MATTRESS H, Z, M, D, T, S8, L22, sofa, MM and NEX models. See the [model table](#ai-mattress-models).
@@ -19,6 +20,7 @@
 | Analyzed | App | Package ID | Profiles |
 |----------|-----|------------|----------|
 | ✅ | [Stareep](https://play.google.com/store/apps/details?id=com.dreame.yuexsleep) 1.1.0 (17) | `com.dreame.yuexsleep` | [R3 (FI)](#r3-fi), [S3 (MI)](#s3-mi), [MI 70](#mi-70) |
+| ✅ | 希瑞智能床 1.0.2 (8), the Stareep app in Huawei AppGallery | `com.dreame.yuexsleep` | [R3 (FI)](#r3-fi), [S3 (MI)](#s3-mi) |
 | ✅ | Stareep 1.0.6 (12) | `com.dreames.yuexsleep` | [R3 (FI)](#r3-fi), [S3 (MI)](#s3-mi), [1.0.6 choice](#stareep-106) |
 | ✅ | [TSC SensAI Mattress](https://play.google.com/store/apps/details?id=com.mmzn.almattress) 1.9 (21) | `com.mmzn.almattress` | [TSC SensAI Mattress](#tsc-sensai-mattress) |
 | ✅ | [AI MATTRESS](https://play.google.com/store/apps/details?id=com.mmzn.cloudsteward) 3.6.4 (380) | `com.mmzn.cloudsteward` | [AI MATTRESS](#ai-mattress) |
@@ -28,24 +30,27 @@
 | Feature | R3 (FI) | S3 (MI) | MI 70 | TSC SensAI Mattress | AI MATTRESS |
 |---------|---------|---------|-------| --- | --- |
 | Movement | Back and legs. R3 Ultra and R3 XT also have head and waist controls. | Back and legs when the receiver reports both motors. | Unavailable | Head and foot level targets on motor models | Head and foot targets, flat timer |
-| Presets | Flat, Zero gravity, TV, Anti-snore, Cradle sleep, Stretch, Random position and other Stareep scenes. Waist care on Ultra and XT. | Flat, Zero gravity, TV, Cradle sleep, Reading, Flexible wake-up, Relax after standing, Edema relief and Stretch | Unavailable | Seven positions on motor models | Seven on motor models, sofa modes |
-| Lights | Night light with brightness and timer. Motion-activated light on R3 Pro, Plus, Ultra and XT. | Night light with brightness, timer and time remaining on S3 Ultra | Unavailable | Unavailable | Unavailable |
-| Child lock | Switch with state readback | Unavailable | Unavailable | Confirmed controls on motor models | Confirmed controls on motor models |
-| Anti-snore | One mode on R3 Pro, Plus, Ultra and XT. Sensitivity on Plus, and on Ultra and XT when the module reports it is connected. | Unavailable | Unavailable | Air models | Air models |
-| Massage | Separate back and leg controls and a sleep massage switch on Pro, Plus, Ultra and XT | Unavailable | Unavailable | Kneading and optional vibration on D models | D models and sofa |
+| Presets | Flat, Zero gravity, TV, Anti-snore, Cradle sleep, Stretch, Random position and other Stareep scenes. Waist care on Ultra and XT. | Flat, Zero gravity, TV, Cradle sleep, Reading, Flexible wake-up, Relax after standing, Edema relief and Stretch. Anti-snore, Random position and 18 more on S3 Air, S3, S3 Pro and S3 Ultra | Unavailable | Seven positions on motor models | Seven on motor models, sofa modes |
+| Lights | Night light with brightness and timer. Motion-activated light on R3 Pro, Plus, Ultra and XT. | Night light with brightness, timer and time remaining, and a breathing light with interval and time, on S3 Ultra | Unavailable | Unavailable | Unavailable |
+| Child lock | Switch with state readback | Confirmed controls on S3, S3 Pro and S3 Ultra | Unavailable | Confirmed controls on motor models | Confirmed controls on motor models |
+| Anti-snore | One mode on R3 Pro, Plus, Ultra and XT. Sensitivity on Plus, and on Ultra and XT when the module reports it is connected. | Per side on S3 Pro and S3 Ultra | Unavailable | Air models | Air models |
+| Massage | Separate back and leg controls and a sleep massage switch on Pro, Plus, Ultra and XT | Sleep aid with the mattress, per side | Unavailable | Kneading and optional vibration on D models | D models and sofa |
 | Cradle settings | Three Sleep aid rates on supported firmware | Lullaby sync, frequency and brightness on S3 Ultra | Unavailable | Unavailable | Unavailable |
-| Wake alarm | One alarm with optional repeat days, Zero gravity, massage and buzzer | Unavailable | Unavailable | Three per side on alarm models | Three per side on alarm models |
-| Temperature control | Unavailable | Unavailable | Left and right power, target and current temperature, and Normal, Turbo or Silent adjustment | Warm zones or MM water pad | Heat tiles and schedules or MM and NEX water pads |
-| Firmness | Unavailable | Unavailable | Unavailable | Three or six zones per side on air models | Three or six zones per side, one on L22 |
+| Wake alarm | One alarm with optional repeat days, Zero gravity, massage and buzzer | Three per side | Unavailable | Three per side on alarm models | Three per side on alarm models |
+| Temperature control | Unavailable | Heating per side with a timer on S3 Pro and S3 Ultra | Left and right power, target and current temperature, and Normal, Turbo or Silent adjustment | Warm zones or MM water pad | Heat tiles and schedules or MM and NEX water pads |
+| Firmness | Unavailable | Three to nine zones per side | Unavailable | Three or six zones per side on air models | Three or six zones per side, one on L22 |
 
 ## Choosing a profile
 
-In **Add integration → Adjustable Bed**, choose **Select by app**, then
-**Stareep app**. Select the same model and Bluetooth address
+Home Assistant finds a bed that advertises the name the app shows, such as
+`Stareep MI20 1234`, and fills in its model. To add one by hand, open
+**Add integration → Adjustable Bed**, choose **Select by app**, then
+**Stareep (希瑞智能床) app**. Select the same model and Bluetooth address
 you use in Stareep. Confirm that the address controls a standalone bed. Use
 **Reconfigure** to change the model or app version. Home Assistant checks the Bluetooth roles
-during setup. S3 setup checks for a motor base and MI 70 setup checks for a
-report from both temperature zones.
+during setup. S3 setup checks whether there is a motor base, and MI 70 setup
+checks for a report from both temperature zones. After adding a motor base to an
+S3 mattress, or removing it, use **Reconfigure** so its controls appear or go away.
 
 For **TSC SensAI Mattress (Al Mattress)**, select that app and confirm the
 full Bluetooth name of the mattress. The [model table](#sensai-models) shows
@@ -238,8 +243,9 @@ commands and its additive frames, including scene targets, settings and the wake
 the total frame length, AES-128 ECB ciphertext with PKCS#7 padding, and the
 app's CRC-16/MODBUS trailer. The decrypted data starts with its inclusive
 length and contains length-tagged elements. Each element has an inclusive
-length, an opcode and its payload. MI preserves the app's integer-to-hex
-formatting for the ciphertext and CRC.
+length, an opcode and its payload. The motor base, night light, lullaby and MI 70
+commands preserve the app's integer-to-hex formatting for the ciphertext and CRC,
+which drops a leading zero byte. The S3 mattress commands keep it.
 
 ### Command encoders
 
@@ -387,6 +393,97 @@ formatting for the ciphertext and CRC.
 | MI 70 right target 32.9 °C | `AA 10 15 D9 75 4F FE 65 27 F2 ED F9 70 14 45 F4 B6 C2 66 4B 63` |
 | MI 70 left Turbo | `AA 10 15 0B 96 FB F5 BF AC E9 5A 7C DD 7C 63 96 AE E7 A3 5F E9` |
 | MI 70 right Turbo | `AA 10 15 29 7D 13 75 30 88 7D E1 BC E2 CC CB 05 05 45 79 CE 17` |
+<!-- /generated -->
+
+<!-- generated:stareep-mattress -->
+<!-- Generated by scripts/generate_codec_docs.py from the codec and profile data. Edit those, not this block. -->
+
+#### S3 mattress cells
+
+| Zone | Stareep S3 Air (MI01) | Stareep S3 (MI10) | Stareep S3 Pro (MI20) | Stareep S3 Ultra (MI30) |
+|---|---|---|---|---|
+| Shoulder | P1, P4 | None | None | None |
+| Waist | P2, P5 | P3, P9 | None | P8, P18 |
+| Hip | P3, P6 | None | None | None |
+| Left shoulder | None | P1, P7 | P1, P7 | P1, P11 |
+| Right shoulder | None | P4, P10 | P6, P12 | P6, P16 |
+| Left hip | None | P5, P11 | P5, P11 | P7, P17 |
+| Right hip | None | P2, P8 | P2, P8 | P2, P12 |
+| Back and calf | None | None | P3, P9 | None |
+| Waist and thigh | None | None | P4, P10 | None |
+| Back | None | None | None | P3, P13 |
+| Thigh | None | None | None | P4, P14 |
+| Calf | None | None | None | P9, P19 |
+| Overall | None | None | None | P5, P15 |
+
+#### S3 mattress records for each side
+
+| Control | Left record | Right record |
+|---|---|---|
+| Shoulder or left shoulder firmness 50% | `8B FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF 00 00 00 01 00 5A` | `8B FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF 00 00 00 40 00 5A` |
+| Automatic adjustment on | `68 01 FF FF` | `69 01 FF FF` |
+| Automatic firmness on (S3 Ultra) | `68 1F FF FF` | `69 1F FF FF` |
+| Sleep aid, off | `68 FF 00 FF` | `69 FF 00 FF` |
+| Sleep aid, massage | `68 FF 01 FF` | `69 FF 01 FF` |
+| Sleep aid, floating | `68 FF 02 FF` | `69 FF 02 FF` |
+| Snore relief on | `68 FF FF 01` | `69 FF FF 01` |
+| Heat at 35 °C for 30 minutes | `66 20 FF FF FF FF FF FF FF 23 00 1E` | `66 02 FF FF FF FF FF FF FF 23 00 1E` |
+| Heating off | `66 20 FF FF FF FF FF FF FF 23 00 00` | `66 02 FF FF FF FF FF FF FF 23 00 00` |
+| Heating timer, weekdays 22:00 to 06:30 at 35 °C | `66 20 01 16 00 06 1E 1F 23 FF FF FF` | `66 02 01 16 00 06 1E 1F 23 FF FF FF` |
+| Heating timer off | `66 20 00 00 00 00 00 1F 1E FF FF FF` | `66 02 00 00 00 00 00 1F 1E FF FF FF` |
+| Bedtime 22:00 to 07:15 | `58 07 0F 16 00 FF FF FF FF` | `58 FF FF FF FF 07 0F 16 00` |
+| Query alarms | `94 6A` | `94 6B` |
+| Alarm 1 on at 07:30 on weekdays | `6A 01 07 1E 1F FF FF FF FF FF FF FF FF` | `6B 01 07 1E 1F FF FF FF FF FF FF FF FF` |
+| Alarm moves the mattress and base | `91 03 FF` | `91 FF 03` |
+
+#### S3 base, lock, light and music records
+
+| Control | Record |
+|---|---|
+| Assist standing | `18 0F 00 FF FF 08 08` |
+| After class | `18 03 14 FF FF 08 08` |
+| Relieve pressure | `18 03 14 FF FF 08 08` |
+| Browse videos | `18 14 0B FF FF 08 08` |
+| Watch short videos | `18 10 0B FF FF 08 08` |
+| Leg elevation | `18 03 14 FF FF 08 08` |
+| Postpartum rest | `18 04 14 FF FF 08 08` |
+| Breastfeeding | `18 14 0B FF FF 08 08` |
+| Low back and leg lift | `18 03 00 FF FF 08 08` |
+| Back and leg lift | `18 0F 14 FF FF 08 08` |
+| Apply face mask | `18 03 14 FF FF 08 08` |
+| Gentle back lift | `18 03 00 FF FF 08 08` |
+| Online shopping | `18 10 09 FF FF 08 08` |
+| Zero-pressure sleep | `18 04 0E FF FF 08 08` |
+| Study | `18 12 09 FF FF 08 08` |
+| Relax after exercise | `18 00 0E FF FF 08 08` |
+| Recline and relax | `18 13 0B FF FF 08 08` |
+| Entertainment | `18 14 0B FF FF 08 08` |
+| Anti-snore | `18 04 00 FF FF 08 08` |
+| Relax after standing, firmware before 00.00.68 | `18 03 0B FF FF 08 08` |
+| Edema relief, firmware before 00.00.68 | `18 00 0B FF FF 08 08` |
+| Alarm backrest angle, off | `9E FF 00 00 00 00 00` |
+| Alarm backrest angle, 20 | `9E 01 07 00 00 00 00` |
+| Alarm backrest angle, 30 | `9E 01 0A 00 00 00 00` |
+| Alarm backrest angle, 40 | `9E 01 0E 00 00 00 00` |
+| Snore relief moves the mattress | `90 01 01` |
+| Snore relief moves the base | `90 02 02` |
+| Snore relief moves the mattress and base | `90 03 03` |
+| Child lock on | `8D 01` |
+| Remote button sound on | `93 01` |
+| Set head travel start | `74 01 02` |
+| Set head travel end | `74 02 02` |
+| Reset head travel limits | `74 AA 02` |
+| Set foot travel start | `74 01 04` |
+| Set foot travel end | `74 02 04` |
+| Reset foot travel limits | `74 AA 04` |
+| Calibrate motor travel | `67 AA` |
+| Breathing light on, 3 seconds, 8 hours | `A5 01 03 01 E0 01 E0` |
+| Music play | `D1 FF 01 FF FF FF FF FF FF 00` |
+| Music next track | `D1 FF FF 01 FF FF FF FF FF 00` |
+| Music volume 40 | `D1 FF FF FF FF 28 FF FF FF 00` |
+| Music timer 30 minutes | `D1 FF FF FF FF FF 1E FF FF 00` |
+| Music shuffle | `D1 FF FF FF FF FF FF 02 FF 00` |
+| Music from Bluetooth | `D1 FF FF FF FF FF FF FF 01 00` |
 <!-- /generated -->
 
 <!-- generated:sensai-commands -->
@@ -539,7 +636,12 @@ report on the current connection first.
 Stareep MI reassembles `AA 10` notifications by length and decrypts their payloads.
 Motor-state opcodes `81` and `53` require at least four payload bytes. The
 first two bytes must both be `01` to enable back and leg movement. This
-check runs on every new S3 connection. S3 Ultra reports night-light power,
+check runs on every new S3 connection. The S3 mattress reports firmness in
+`8C` as 20 words from 0 to 180, the modes of each side in `68` and `69`, heating
+in `66` and alarms in `6A` and `6B`. In a mode report, `0F` and `1F` in the first
+byte are the S3 Ultra's automatic firmness, off and on, and `00` and `01` are the
+automatic adjustment. S3 Pro and S3 Ultra report heart and breathing rates, snoring
+and movement of both sleepers in `72`. A rate is unknown while nobody is in bed. S3 Ultra reports night-light power,
 brightness and minutes remaining in `AC`. MI 70 reports both zones in `E7`
 after a `35` refresh. The first two bytes are left and right power. The next
 four big-endian words are left actual, left target, right actual and right
@@ -568,11 +670,12 @@ a header from the next byte.
 
 On Stareep, each move sends one press frame. FI waits for its release interval and sends
 the same STOP for all axes. MI sends STOP for the active motor slot immediately
-on release. If the back release fails while the link stays up, an explicit
-leg STOP still sends its own frame and reports the back release failure.
+on release.
 Stretch cancels with the FI STOP or MI four-slot `92` frame. Each release
 uses the connection and characteristic that submitted the movement. If that
-connection drops, STOP delivery is unconfirmed.
+connection drops or takes no write, Home Assistant connects again and sends STOP
+before anything else. If the bed is out of reach, the action fails with an error
+and the next connection starts with that STOP.
 
 Pressing Stretch or Cradle sleep marks calibrated position estimates unknown.
 
@@ -583,7 +686,9 @@ already sent. Home Assistant cannot interrupt that movement.
 ### Vectors
 
 See [`tests/stareep_vectors.py`](../../tests/stareep_vectors.py) and
-[`tests/test_stareep.py`](../../tests/test_stareep.py). SensAI's records and
+[`tests/test_stareep.py`](../../tests/test_stareep.py). All commands of 希瑞智能床 1.0.2
+are in [`tests/stareep_102_vectors.py`](../../tests/stareep_102_vectors.py), checked by
+[`tests/test_stareep_s3.py`](../../tests/test_stareep_s3.py). SensAI's records and
 complete writes are in [`tests/sensai_vectors.py`](../../tests/sensai_vectors.py),
 checked by [`tests/test_sensai.py`](../../tests/test_sensai.py) and the
 [control routing tests](../../tests/test_route_reachability.py).
@@ -600,7 +705,8 @@ also exercise split notifications, setup, actions and cancellation.
 
 #### Setup
 
-Detection is manual. Choose the FI model that appears in the Stareep app.
+A bed named `Stareep FI10 1234` is found by its name, with the model filled in.
+Otherwise choose the FI model that appears in the Stareep app.
 
 #### Controls
 
@@ -642,7 +748,9 @@ the scene's original connection.
 
 #### Evidence
 
-Based on the common FI home and settings routes in Stareep 1.1.0.
+Based on the common FI home and settings routes in Stareep 1.1.0. 希瑞智能床 1.0.2
+sends the same R3 commands. It also shows Waist care on R3 Plus, which has no
+waist motor and which later versions leave out there.
 
 ### S3 (MI)
 
@@ -650,9 +758,10 @@ Based on the common FI home and settings routes in Stareep 1.1.0.
 
 #### Setup
 
-Detection is manual. Choose the MI model that appears in the Stareep app. If
+A bed named `Stareep MI20 1234` is found by its name, with the model filled in.
+Otherwise choose the MI model that appears in the Stareep app. If
 Home Assistant reports insufficient write capacity, use a Bluetooth adapter
-or proxy that can send the whole frame.
+or proxy that can send the whole frame. Firmness commands are the longest, at 69 bytes.
 
 #### Controls
 
@@ -669,11 +778,53 @@ from 6 to 18 per minute, and minimum and maximum brightness settings. Lowering
 the maximum also lowers the minimum if needed. **Use standard lullaby settings**
 applies the app's standard settings.
 
+S3 Air, S3, S3 Pro and S3 Ultra also have these mattress controls for each side:
+
+- **Firmness** from 30 to 100% in three zones on S3 Air, five on S3, six on S3 Pro
+  and eight on S3 Ultra, which also has an overall firmness. Two zones of S3 Pro
+  cover two parts of the body each. Use
+  [`stareep_set_firmness`](../SERVICES.md#stareep_set_firmness) to change several
+  zones in one adjustment.
+- **Automatic adjustment**, and **Automatic firmness** on S3 Ultra. In the app, S3
+  Ultra hides firmness zones and heating while automatic adjustment is on, and the
+  sleep aid while it is off. The bed accepts them in both states, and so does Home Assistant.
+- **Sleep aid** with Massage or Floating. S3 Air has Massage only.
+- **Snore relief** on S3 Pro and S3 Ultra. With a motor base, choose whether it moves
+  the mattress, the base or both.
+- **Heating** from 30 to 42 °C on S3 Pro and S3 Ultra, for 15 minutes to 8 hours. A
+  temperature or time chosen while heating is off applies the next time it starts. Use
+  [`stareep_set_heating_timer`](../SERVICES.md#stareep_set_heating_timer) for a weekly
+  heating period.
+- **Three alarms**, set with [Set alarm](../SERVICES.md#set_alarm). Their switches turn
+  an alarm on or off without changing its time. With a motor base, choose whether an
+  alarm also raises the base, and to which angle.
+- **Bedtime**, set with
+  [`stareep_set_sleep_schedule`](../SERVICES.md#stareep_set_sleep_schedule).
+
+**Remote button sound** turns the remote's beep on or off. S3, S3 Pro and S3 Ultra have
+child lock buttons that ask for confirmation. With a motor base they also have
+buttons that set, reset or calibrate the motors' travel. These are off by default and
+ask for confirmation, because they change how far the bed can move.
+
+S3 Ultra has a **Breathing light** with an interval of 1 to 5 seconds and a time of
+10 minutes, 8 hours or 10 hours. Its **Speaker** plays the bed's sleep music or
+Bluetooth audio, with a **Music timer** and **Music order**. Both need a report from
+the bed first, because each command repeats fields from it.
+
+S3 Pro and S3 Ultra show presence, snoring, movement, heart rate and breathing
+rate for each side.
+
+**Refresh alarms and bedtime** asks the bed for settings that it does not send by itself.
+
 #### Timing
 
 The motor base is checked after the notification subscription settles.
 Stretch sends the initial raise immediately, alternates raise and flat
 every 40 seconds for five pairs, then settles for three seconds.
+
+Snore relief, alarms, bedtime, the heating timer, locks and the remote button sound
+are sent twice, 500 ms apart, as the app does. After a change, Home Assistant ignores
+older reports of the same setting for 3 to 15 seconds.
 
 #### Evidence
 
@@ -682,7 +833,13 @@ wake-up, Relax after standing and Edema relief frames come from the Stareep
 1.0.6 report; 1.0.6 and 1.1.0 ship the same MI module. With an empty light cache,
 the app initializes night-light brightness to 0% and sends 0% on its first
 power-on. Its slider accepts 0–100% in integer steps. Home Assistant uses
-the lowest positive step for its first power-on.
+the lowest positive step for its first power-on. The mattress controls, the
+preset positions that set both motors at once and Anti-snore come from
+希瑞智能床 1.0.2, which reads the same models. Its Reading button sends a
+position, where later versions recall the bed's own Reading preset. Home
+Assistant uses that preset. Firmware before 00.00.68 gets
+positions for Relax after standing and Edema relief, because it lacks those modes.
+S3 Pro+ is not in 1.0.2, so it has only its motor base.
 
 ### MI 70
 
@@ -719,7 +876,7 @@ Based on the MI 70 temperature screen in Stareep 1.1.0.
 
 #### Setup
 
-Choose **Stareep app (older)** for Stareep 1.0.6, the FI or MI model you use in the app, and the same
+Choose **Stareep app (older)** for Stareep 1.0.6 only, the FI or MI model you use in the app, and the same
 standalone receiver address. All ten FI and MI motor models in the model table
 are offered.
 
@@ -925,6 +1082,6 @@ on physical hardware.
 
 ### Analysis provenance
 
-Based on Stareep 1.1.0 (17), package `com.dreame.yuexsleep`, and Stareep 1.0.6
-(12), package `com.dreames.yuexsleep`. The SensAI profile uses TSC SensAI
+Based on Stareep 1.1.0 (17) and 希瑞智能床 1.0.2 (8), package `com.dreame.yuexsleep`,
+and Stareep 1.0.6 (12), package `com.dreames.yuexsleep`. The SensAI profile uses TSC SensAI
 Mattress 1.9 (21), package `com.mmzn.almattress`.
