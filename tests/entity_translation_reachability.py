@@ -213,6 +213,7 @@ async def factory_controllers() -> list[BedController]:
         if bed_type in RICHMAT_REMOTE_APPS:
             from custom_components.adjustable_bed.profiles.richmat_remote_apps import (
                 controls,
+                pages,
                 products,
             )
 
@@ -221,7 +222,7 @@ async def factory_controllers() -> list[BedController]:
             for product, remote in products(bed_type).items():
                 shown = {
                     *((item, c.gesture, bool(c.save)) for item, c in controls(remote).items()),
-                    remote.light, remote.sides, remote.repeat_alarm,
+                    remote.light, remote.sides, remote.repeat_alarm, pages(bed_type, product),
                 }
                 if not shown <= seen:
                     seen |= shown
@@ -287,12 +288,40 @@ async def factory_controllers() -> list[BedController]:
 
     controllers.append(SmartlifeController(_FactoryCoordinator(), STANDARD))
 
+    from custom_components.adjustable_bed.beds.fangchuibo import FangchuiboController
+
+    controllers.append(FangchuiboController(_FactoryCoordinator()))
+
     from custom_components.adjustable_bed.beds.king_care.controller import KingCareController
     from custom_components.adjustable_bed.profiles.king_care import MODELS as KING_CARE_MODELS
 
     controllers.extend(
         KingCareController(_FactoryCoordinator(), model, None)
         for model in KING_CARE_MODELS.values()
+    )
+
+    from custom_components.adjustable_bed.beds.sofasis import SofasisController
+    from custom_components.adjustable_bed.profiles.sofasis import CONF_UNITS
+
+    # A main unit that has listed additional units.
+    controllers.append(SofasisController(
+        _FactoryCoordinator(), {CONF_UNITS: ["AA:BB:CC:DD:EE:02", "AA:BB:CC:DD:EE:03"]}
+    ))
+
+    from custom_components.adjustable_bed.beds.smartlife.berex import BerexController
+    from custom_components.adjustable_bed.profiles.berex import MODELS as BEREX_MODELS
+
+    controllers.extend(
+        BerexController(_FactoryCoordinator(), model, None) for model in BEREX_MODELS.values()
+    )
+
+    from custom_components.adjustable_bed.beds.sleepyq.controller import SleepyQController
+    from custom_components.adjustable_bed.profiles.sleepyq import Lift
+
+    controllers.extend(
+        SleepyQController(_FactoryCoordinator(), lift, None, None, plain=plain)
+        for lift in Lift
+        for plain in (False, True)
     )
 
     from custom_components.adjustable_bed.beds.cnzxa.controller import Controller as ZxaController
@@ -381,6 +410,15 @@ async def factory_controllers() -> list[BedController]:
 
     for selected in ("HHC00000E0DE0X", "HHC0000000DM0X", "HHC0000015B00H"):
         controllers.append(VivaSleepController(_FactoryCoordinator(), profile=VivaSleepProfile(selected)))
+    from custom_components.adjustable_bed.beds.bedgear.hollywood_dreams import (
+        HollywoodDreamsController,
+    )
+    from custom_components.adjustable_bed.profiles.hollywood_dreams import HollywoodDreamsProfile
+
+    for selected in ("HHC00000E0DE0X", "HHC0000000DM0X"):
+        controllers.append(
+            HollywoodDreamsController(_FactoryCoordinator(), profile=HollywoodDreamsProfile(selected))
+        )
     # MotoMotion decodes its panels from the advertised name. This name adds the
     # users, RGB and music panels that the default name lacks.
     controller = await _create_controller_for_bed_type(BED_TYPE_MOTOMOTION)
@@ -434,6 +472,13 @@ async def factory_controllers() -> list[BedController]:
         coordinator = _FactoryCoordinator()
         coordinator.entry.data["product_type"] = layout
         controllers.append(BevmarksController(coordinator))
+    from custom_components.adjustable_bed.beds.leisi.controller import LeisiController
+    from custom_components.adjustable_bed.profiles.leisi import LAYOUTS as LEISI_LAYOUTS
+    for layout in LEISI_LAYOUTS:
+        coordinator = _FactoryCoordinator()
+        coordinator.has_massage = True
+        coordinator.entry.data["product_type"] = layout
+        controllers.append(LeisiController(coordinator))
     return controllers
 
 

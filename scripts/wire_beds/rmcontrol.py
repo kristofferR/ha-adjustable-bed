@@ -14,9 +14,9 @@ from datetime import UTC, datetime
 
 from scripts.wire_calls import Description, method
 
-from . import Notify, Recipe, Route, _richmat_remote_apps
+from . import Notify, Recipe, Route, _richmat_brand_apps, _richmat_remote_apps
 
-BED_TYPES = ("richmat", "sleepmor", "longlife")
+BED_TYPES = ("richmat", "sleepmor", "longlife", *_richmat_brand_apps.BED_TYPES)
 _W1 = "0000fee9-0000-1000-8000-00805f9b34fb"
 _N1 = "6e400001-b5a3-f393-e0a9-e50e24dcca9e"
 _CHANNELS = {
@@ -348,6 +348,8 @@ def _alarm(enabled: bool, **fields: object) -> Description:
 
 
 def build(route: Route) -> Recipe | None:
+    if route.bed_type in _richmat_brand_apps.BED_TYPES:
+        return _richmat_brand_apps.build(route)
     if route.bed_type != "richmat":
         return _richmat_remote_apps.build(route)
     product = route.entry_data.get("rmcontrol_product")

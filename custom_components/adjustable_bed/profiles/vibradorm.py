@@ -5,8 +5,8 @@
   sent them.
 - ``VibradormAppProfile`` serves the ``vibradorm_app`` bed type: one validated
   layout of the Caresse Remote or Werkmeister app or of
-  the VMAT 1.11 (49) app, or the verified Froli Control 0.23 (20) subset,
-  keyed by app.
+  the VMAT 1.11 (49) app, the verified Froli Control 0.23 (20) subset, or
+  riposa remote 1.5 (16), keyed by app.
 
 V-MAT Basic has its own profile module, ``profiles/vmatbasic.py``. Each app keeps
 its own command table and timing; none reuses a sibling's.
@@ -19,6 +19,7 @@ from dataclasses import dataclass
 from typing import ClassVar, Final, Literal
 
 from ..codec import vibradorm as codec
+from ..const import VIBRADORM_NORDIC_APPS
 from ..controller_state import StateKey
 from ..execution import NO_EXECUTION_CAPABILITIES, ExecutionCapabilities
 
@@ -184,12 +185,17 @@ class VmatRemote:
     rgb: bool = False
     massage: bool = False
     light_extension: bool = False
+    label: str | None = None
+    """What setup calls the remote, for an app whose choices have no number."""
+
+    def title(self, ordinal: str) -> str:
+        return self.label or f"Remote {ordinal} ({self.asset})"
 
     @property
     def groups(self) -> tuple[str, ...]:
         if self.control_type in (2, 8):
             return ("back", "legs")
-        if self.control_type == 9:
+        if self.control_type in (6, 9):
             return ("head", "back", "legs")
         return ("head", "back", "legs", "feet")
 
@@ -220,6 +226,36 @@ FROLI_REMOTES: Final = {
     "03": VmatRemote("sender_110", 1, floor_light=True, rgb=True, massage=True, light_extension=True),
 }
 
+# riposa remote 1.5 (16), SelectRemote. The app's second and third pictures
+# both end on control type 7 with the floor light, so they are one choice.
+RIPOSA_REMOTES: Final = {
+    "1": VmatRemote(
+        "vif_cdl_cf_15_o_d_21_387_vi_c_99_3_d", 6,
+        label="First remote picture (3 motors, no light)",
+    ),
+    "2": VmatRemote(
+        "vif_cdl_cf_15_od_black, vif_prestige_f_21_555", 7, floor_light=True,
+        label="Second or third remote picture (4 motors and light)",
+    ),
+}
+REVISION_3_COMPANY: Final = 0xFFFF
+REVISION_3_MARKER: Final = b"\xba\xbe"
+"""How the apps recognise an older control box: test company ID, marker, two flag bytes."""
+
+
+def is_revision_3_advertisement(manufacturer_data: Mapping[int, bytes]) -> bool:
+    payload = manufacturer_data.get(REVISION_3_COMPANY, b"")
+    return len(payload) >= 4 and payload.startswith(REVISION_3_MARKER)
+
+
+RIPOSA_PRESETS: Final = {"anti_snore": MEMORY[4], "zero_g": MEMORY[5]}
+"""Recall-only positions; the app saves only its four memories."""
+RIPOSA_RECALL_MS: Final = 20_000
+"""Home Assistant's own limit for one recall press, as on the generic route.
+
+The app recalls only while its button is held and the bed never reports arrival.
+"""
+
 
 def app_remotes(app: str) -> Mapping[str, VmatRemote]:
     """An explicit app owns its remote ordinals and feature flags."""
@@ -227,6 +263,8 @@ def app_remotes(app: str) -> Mapping[str, VmatRemote]:
         return FROLI_REMOTES
     if app == "vmat":
         return VMAT_REMOTES
+    if app == "riposa":
+        return RIPOSA_REMOTES
     raise ValueError("This app has no remote catalog")
 
 
@@ -235,6 +273,11 @@ def get_app_remote(app: str, remote: str | None) -> VmatRemote:
     if not isinstance(remote, str) or remote not in remotes:
         raise ValueError("Select one of this app's shipped remotes")
     return remotes[remote]
+
+
+def fresh_floor_default(app: str, remote: VmatRemote) -> int:
+    """The brightness the app's light button uses before the user picks one."""
+    return 6 if app == "riposa" or remote.light_extension else 8
 
 # Froli's original-DEX ColorConversion and fixed-brightness palette caller.
 # This independent table retains the app's truncation, not raw RGB colors.
@@ -311,15 +354,25 @@ class VibradormAppProfile:
     @property
     def nordic_transport(self) -> bool:
         """These independently traced apps require exact roles and write types."""
-        return self.app_profile in ("vmat", "froli")
+        return self.app_profile in VIBRADORM_NORDIC_APPS
 
     @property
     def floor_overflow(self) -> int:
-        return 250 if self.app_profile == "vmat" else 200
+        return 250 if self.app_profile in ("vmat", "riposa") else 200
 
     @property
     def floor_max(self) -> int:
         return 6 if self.light_extension and self.app_profile != "vmat" else 8
+
+    @property
+    def paces_releases(self) -> bool:
+        """An issued write completes, and a release waits the app's gap after it."""
+        return self.app_profile in ("froli", "riposa")
+
+    @property
+    def separate_timer_controls(self) -> bool:
+        """These apps' released entities repeat the shared light timer."""
+        return self.app_profile not in ("froli", "riposa")
 
     @property
     def mood_effects(self) -> tuple[str, ...]:
@@ -331,7 +384,7 @@ class VibradormAppProfile:
 
     @property
     def article_requests(self) -> bool:
-        return self.control_type in (5, 6, 7)
+        return self.control_type in (5, 6, 7) and not self.nordic_transport
 
     @property
     def sync(self) -> bool:
@@ -340,6 +393,7 @@ class VibradormAppProfile:
             and self.control_type == 7
             or self.app_profile == "vmat"
             and self.control_type in (8, 9)
+            or self.app_profile == "riposa"
         )
 
 
@@ -355,7 +409,7 @@ def validate_vibradorm_app_profile(
     remote: str | None = None,
 ) -> VibradormAppProfile:
     """Validate an explicit app layout without consulting BLE or generic options."""
-    if app_profile in ("vmat", "froli"):
+    if app_profile in VIBRADORM_NORDIC_APPS:
         selected = get_app_remote(app_profile, remote)
         if (
             isinstance(control_type, bool)
@@ -377,7 +431,7 @@ def validate_vibradorm_app_profile(
             selected.light_extension,
             selected.groups,
             selected.control_type == 2,
-            0 if selected.control_type == 2 else 6,
+            4 if app_profile == "riposa" else 0 if selected.control_type == 2 else 6,
             remote,
         )
     if remote is not None:

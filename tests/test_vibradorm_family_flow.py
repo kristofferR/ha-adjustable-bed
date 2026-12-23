@@ -77,7 +77,7 @@ def entry_for(hass, data=None, options=None):
 def client_for(app):
     client = (
         make_vmat("07")
-        if app == "vmat"
+        if app in ("vmat", "riposa")
         else make_basic("cbi")
         if app == "vmatbasic"
         else make_app(7 if app == "werkmeister" else 2, app=app)
@@ -149,6 +149,8 @@ async def select_app(hass, entry, app):
     seed = (
         {const.CONF_VIBRADORM_VMAT_REMOTE: "07"}
         if app == "vmat"
+        else {const.CONF_VIBRADORM_VMAT_REMOTE: "2"}
+        if app == "riposa"
         else {const.CONF_VMATBASIC_PROFILE: "cbi"}
         if app == "vmatbasic"
         else {}
@@ -164,7 +166,7 @@ async def select_app(hass, entry, app):
     return await manager.async_configure(result["flow_id"])
 
 
-@pytest.mark.parametrize("app", ["caresse", "werkmeister", "vmat", "vmatbasic"])
+@pytest.mark.parametrize("app", ["caresse", "werkmeister", "vmat", "riposa", "vmatbasic"])
 @pytest.mark.parametrize("original_app", ["caresse", "werkmeister", "vmat"])
 async def test_family_selection_retains_metadata_only_for_unchanged_app(
     hass, original_app, app
@@ -195,7 +197,7 @@ async def test_family_selection_retains_metadata_only_for_unchanged_app(
     assert entry.data == original
 
 
-@pytest.mark.parametrize("app", ["caresse", "werkmeister", "vmat", "vmatbasic"])
+@pytest.mark.parametrize("app", ["caresse", "werkmeister", "vmat", "riposa", "vmatbasic"])
 async def test_managed_reconfigure_verifies_then_updates_same_entry_and_ids(
     hass, enable_custom_integrations, app
 ):
@@ -250,7 +252,7 @@ async def test_managed_reconfigure_verifies_then_updates_same_entry_and_ids(
     assert not client.is_connected
 
 
-@pytest.mark.parametrize("app", ["caresse", "werkmeister", "vmat", "vmatbasic"])
+@pytest.mark.parametrize("app", ["caresse", "werkmeister", "vmat", "riposa", "vmatbasic"])
 async def test_missing_selected_roles_cannot_finish_even_with_native_bond(
     hass, enable_custom_integrations, app
 ):
