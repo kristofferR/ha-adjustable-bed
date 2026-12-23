@@ -345,7 +345,7 @@ Each side has its own controls.
 - **Bed temperature** heats or cools for two hours. **Off** stops every heating or
   cooling program on that side: a level, the before-bed or overnight program and
   the wake program. The value is unknown while another program than a level runs,
-  so that Off stays available.
+  so that Off stays available, and until the mattress has listed its programs.
 - **Overnight adjustment** makes the running overnight program warmer or cooler.
   It is refused while no overnight program runs.
 - **Wave** runs for the chosen time. Firmness cannot change while either side moves.
@@ -395,8 +395,10 @@ gone. If it is still listed after about 20 seconds, Off reports an error, so che
 bed.
 
 The app gives the before-bed and overnight programs no length: the mattress ends
-those by itself. If a started program is not reported within 20 seconds, Home
-Assistant asks the mattress what runs and shows that.
+those by itself. The mattress's own list decides what is shown. Heating shows as off
+only once a list confirmed it. After an end report, or when a started program is not
+reported within 20 seconds, Home Assistant asks for the list. Until the mattress
+answers, the control shows the started program or is unknown.
 
 #### Notifications
 

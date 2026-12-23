@@ -196,11 +196,17 @@ class Link:
         timeout: float = app.RESPONSE_TIMEOUT,
         admit: Callable[[], bool] | None = None,
         on_ack: Callable[[bytes], None] | None = None,
+        on_refused: Callable[[], None] | None = None,
     ) -> bytes:
-        """Do not retry a fragment or move the rest of a batch onto a new link."""
+        """Do not retry a fragment or move the rest of a batch onto a new link.
+
+        ``on_refused`` tells a refusal from an answer that was lost.
+        """
         try:
             async with asyncio.timeout(timeout):
-                return await cancellable(self._exchange(request, cancel, admit, on_ack), cancel)
+                return await cancellable(
+                    self._exchange(request, cancel, admit, on_ack, on_refused), cancel
+                )
         except TimeoutError, ValueError:
             raise invalid("bryte_reply") from None
         except asyncio.CancelledError:
@@ -214,6 +220,7 @@ class Link:
         cancel: asyncio.Event | None,
         admit: Callable[[], bool] | None,
         on_ack: Callable[[bytes], None] | None,
+        on_refused: Callable[[], None] | None,
     ) -> bytes:
         async with self._lock:
             self.check()
@@ -240,6 +247,8 @@ class Link:
                 reply: wire.Reply = await future
                 self.check()
                 if reply.status != success:
+                    if on_refused is not None:
+                        on_refused()
                     raise invalid("bryte_reply")
                 return reply.data
             finally:

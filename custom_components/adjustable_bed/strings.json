@@ -10483,7 +10483,8 @@
           "overnight_cooler": "Overnight, cooler",
           "overnight_adjusted": "Overnight, adjusted",
           "wake": "Wake",
-          "poor_air": "Paused for poor air quality"
+          "poor_air": "Paused for poor air quality",
+          "other": "Other program"
         }
       },
       "bryte_right_temperature_program": {
@@ -10497,7 +10498,8 @@
           "overnight_cooler": "Overnight, cooler",
           "overnight_adjusted": "Overnight, adjusted",
           "wake": "Wake",
-          "poor_air": "Paused for poor air quality"
+          "poor_air": "Paused for poor air quality",
+          "other": "Other program"
         }
       },
       "bryte_left_temperature_remaining": {
