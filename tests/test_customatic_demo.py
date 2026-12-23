@@ -21,6 +21,7 @@ from custom_components.adjustable_bed.beds.customatic_demo.controller import (
     CustomaticDemoController,
 )
 from custom_components.adjustable_bed.codec import okin_nframe as codec
+from custom_components.adjustable_bed.command_scheduler import CommandKind, HoldLease
 from custom_components.adjustable_bed.const import BED_TYPE_CUSTOMATIC_DEMO, DOMAIN
 from custom_components.adjustable_bed.controller_factory import create_controller
 from custom_components.adjustable_bed.coordinator import AdjustableBedCoordinator
@@ -476,14 +477,51 @@ async def test_stop_ends_an_automatic_movement_that_outlives_its_key(key) -> Non
             assert written(ctrl) == STOP
 
 
-async def test_failed_head_up_tap_still_releases_and_is_sent_again() -> None:
+@pytest.mark.parametrize(
+    ("replies", "again"),
+    [([BleakError("lost"), None, None], END_AUTO), ([None, BleakError("lost"), None], STOP)],
+)
+async def test_failed_stop_repeats_only_what_the_bed_has_not_had(replies, again) -> None:
     ctrl = await connected()
     with virtual_clock():
         await ctrl.preset_flat()
         ctrl.client.write_gatt_char.reset_mock()
-        ctrl.client.write_gatt_char.side_effect = [BleakError("lost"), None, None]
+        ctrl.client.write_gatt_char.side_effect = replies
         with pytest.raises(BleakError):
             await ctrl.stop_all()
         ctrl.client.write_gatt_char.side_effect = None
         await ctrl.stop_all()
-    assert written(ctrl) == END_AUTO * 2
+    assert written(ctrl) == END_AUTO + again
+
+
+@pytest.mark.parametrize("ending", ["release", "cancel", "stop"])
+async def test_letting_go_of_flat_leaves_it_running(hass, ending) -> None:
+    entry = MockConfigEntry(
+        domain=DOMAIN, data={"address": "AA:BB:CC:DD:EE:FF", "bed_type": BED_TYPE_CUSTOMATIC_DEMO}
+    )
+    coordinator = AdjustableBedCoordinator(hass, entry)
+    coordinator._client = _coordinator().client
+    coordinator._client.stop_notify = AsyncMock()
+    coordinator._client.disconnect = AsyncMock()
+    ctrl = coordinator._controller = CustomaticDemoController(coordinator)
+    await ctrl.start_notify()
+    lease = HoldLease(owner="card", generation=1, action="auto_flat", duration_s=2)
+    try:
+        with virtual_clock():
+            coordinator.claim_hold_lease(lease)
+            held = asyncio.create_task(
+                coordinator.async_execute_controller_command(
+                    lambda ctrl: ctrl.hold_control("auto_flat", 30_000),
+                    kind=CommandKind.HOLD,
+                    lease=lease,
+                )
+            )
+            await asyncio.sleep(0.25)
+            if ending == "stop":
+                await coordinator.async_stop_command()
+            else:
+                await coordinator.async_release_hold("card", 1, cancelled=ending == "cancel")
+            await asyncio.gather(held, return_exceptions=True)
+    finally:
+        await coordinator.async_shutdown()
+    assert written(ctrl) == [FRAMES["auto_flat"]] * 3 + (END_AUTO if ending == "stop" else STOP)

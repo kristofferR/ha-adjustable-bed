@@ -33,10 +33,60 @@ from custom_components.adjustable_bed.services import async_register_services
 from tests.customatic_demo_vectors import FRAMES
 from tests.hold_lease_wire import virtual_clock
 from tests.test_okin_bedding_apps import _coordinator
+from tests.test_shared_action_hardening import beds
 
 NEUTRAL = FRAMES["stop"]
 # Like the app's STOP: the bed sits up by itself, and only Head up ends that.
 END_AUTO = [(SIDE_LEFT, FRAMES["back_up"]), (SIDE_LEFT, NEUTRAL), (SIDE_LEFT, NEUTRAL)]
+
+
+@pytest.mark.parametrize("route", ["bed", "cover"])
+async def test_stop_reconnects_a_side_whose_flat_outlives_its_link(hass, route) -> None:
+    async with beds(hass, topology="sequential", connected=False) as made:
+        pair, bed = made.pair, made.items[0]
+        assert pair is not None
+        links: list[list[str]] = []
+
+        async def connect(**kwargs):
+            if bed.is_connected:
+                return True
+            assert await bed.fake_connect(**kwargs)
+            frames: list[str] = []
+            links.append(frames)
+            bed.client.services = _coordinator().client.services
+            bed.client.start_notify = AsyncMock()
+            bed.client.stop_notify = AsyncMock()
+            bed.client.write_gatt_char = AsyncMock(
+                side_effect=lambda _char, data, **_kwargs: frames.append(data.hex())
+            )
+            bed._controller = CustomaticDemoController(bed)
+            await bed._controller.start_notify()
+            return True
+
+        async def stop() -> None:
+            if route == "bed":
+                await pair.async_stop_command(side="left")
+            else:
+                await pair.async_stop_motor(
+                    lambda ctrl: ctrl.move_legs_stop(), "motor:legs", side="left"
+                )
+
+        bed._offline_controller = CustomaticDemoController(bed)
+        bed.async_ensure_connected.side_effect = connect
+        bed.async_connect.side_effect = connect
+        with virtual_clock():
+            await pair.async_execute_controller_command(
+                lambda ctrl: ctrl.preset_flat(), side="left"
+            )
+            assert not bed.is_connected
+            await stop()
+            await stop()  # Nothing can still run: no third connection.
+        assert links == [
+            [FRAMES["auto_flat"], NEUTRAL, NEUTRAL],
+            [frame for _, frame in END_AUTO],
+        ]
+        assert not bed.is_connected
+        assert not made.items[1].is_connected
 
 
 @pytest.mark.parametrize(
@@ -255,7 +305,9 @@ async def test_paused_demo_releases_its_original_sequential_link(
                 await cover.async_close_cover()
             # Both public STOP calls wait for the new release, even when the
             # command cycle disconnects before their writer lane opens.
-            release = initial + END_AUTO * (2 if failed_neutrals else 1)
+            release = initial + END_AUTO
+            if failed_neutrals:
+                release += [(SIDE_LEFT, NEUTRAL)] * 2
             assert wire[: len(release)] == release
             if cancellations:
                 with pytest.raises(asyncio.CancelledError):

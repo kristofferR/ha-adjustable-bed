@@ -4178,7 +4178,9 @@ presses each key for 300 ms and gives the movement two minutes. The neutral pair
 does not end it. The app's STOP button sends Head up once, then the neutral pair
 200 and 300 ms later. Home Assistant's STOP does the same for two minutes after
 Flat or Sitting up, unless a motor button was used since. Otherwise STOP sends
-neutral only.
+neutral only. This follows from the app; no bed has confirmed it. A bed that has
+already arrived may lift the head slightly. Letting go of a held Flat sends
+neutral only, so it runs on.
 
 STOP or a replacement movement during the demo's pause ends the movement on
 the original link before a sequential pair can release it. On either public

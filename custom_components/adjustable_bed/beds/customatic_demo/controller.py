@@ -14,13 +14,22 @@ from homeassistant.const import UnitOfTime
 
 from ...card import CARD_LIGHTING, CARD_PRESETS
 from ...codec import okin_nframe as codec
-from ...command_scheduler import CommandOutcome, current_command_context, note_frame_skipped
+from ...command_scheduler import (
+    CommandOutcome,
+    current_command_context,
+    note_frame_skipped,
+)
 from ...const import DEVICE_INFO_SERVICE_UUID
 from ...controller_state import StateKey
 from ...errors import BedNotConnectedError, invalid
 from ...profiles import customatic_demo as app
 from ...profiles.okin_nframe import OkinNFrameProfile
-from ..base import BedController, ProfileExecution, require_controller
+from ..base import (
+    CONTROLLER_GESTURE_RELEASE,
+    BedController,
+    ProfileExecution,
+    require_controller,
+)
 from ..cancellation import settled
 from ..entity_specs import (
     ControllerButtonSpec,
@@ -96,6 +105,16 @@ class CustomaticDemoController(ProfileExecution[OkinNFrameProfile], BedControlle
     @property
     def sequential_stop_on_current_link(self) -> bool:
         return True
+
+    @property
+    def reconnect_for_explicit_stop(self) -> bool:
+        return self._auto_may_run and not CONTROLLER_GESTURE_RELEASE.get()
+
+    def on_gesture_release(self) -> bool:
+        """Letting go of a key sends neutral only, so Flat runs on as in the app."""
+        return True
+
+    on_gesture_cancel = on_gesture_release
 
     @property
     def supports_lights(self) -> bool:
@@ -271,12 +290,6 @@ class CustomaticDemoController(ProfileExecution[OkinNFrameProfile], BedControlle
             and asyncio.get_running_loop().time() - started < app.DEMO_PHASE_S
         )
 
-    def _note_stopped(self) -> None:
-        context = current_command_context()
-        if context is not None:
-            context.cleanup_stop_sent = True
-            self._released_intent_id = context.intent_id
-
     async def _stop_movement(self, link: _Link) -> None:
         """End every movement, including an automatic one its release leaves running.
 
@@ -286,12 +299,11 @@ class CustomaticDemoController(ProfileExecution[OkinNFrameProfile], BedControlle
         if not self._auto_may_run:
             await self._release(link)
             return
-        tap = codec.frame(self.profile.keys["back_up"], self.profile.width)
+        control = "back_up"
+        tap = codec.frame(self.profile.keys[control], self.profile.width)
         async with self.releasing(lambda: self._release(link)):
-            await self._write(link, tap, asyncio.Event(), track=False)
+            await self._write(link, tap, asyncio.Event(), track=False, control=control)
             await asyncio.sleep(app.STOP_TAP_MS / 1000)
-        self._auto_ended()
-        self._note_stopped()
 
     async def _release(self, link: _Link) -> None:
         cancel = asyncio.Event()
@@ -305,8 +317,10 @@ class CustomaticDemoController(ProfileExecution[OkinNFrameProfile], BedControlle
         finally:
             await asyncio.sleep(max(0, first_at + hold.release_ms / 1000 - loop.time()))
             await self._write(link, stop, cancel, track=False)
-        if not self._auto_may_run:
-            self._note_stopped()
+        context = current_command_context()
+        if context is not None and not self._auto_may_run:
+            context.cleanup_stop_sent = True
+            self._released_intent_id = context.intent_id
 
     async def _press(
         self,
