@@ -367,7 +367,13 @@ class OkinUartController(OkinNFrameController):
         release_frame: bytes | None = None,
         wait_for_release_after_write: bool = False,
         first_tick_ms: int = 0,
+        lead: tuple[bytes, ...] = (),
     ) -> None:
+        """Refresh ``frame`` until the hold ends, then release it.
+
+        ``lead`` holds the frames of the first refreshes, for a key that only
+        counts while another one is already down.
+        """
         link = self._live()
         cancel = self._coordinator.cancel_command
         loop = asyncio.get_running_loop()
@@ -460,7 +466,8 @@ class OkinUartController(OkinNFrameController):
                 submitted_at = started
                 try:
                     dispatched = await self._write(
-                        link, frame, cancel, deadline=deadline, before_send=mark_attempt,
+                        link, lead[writes] if writes < len(lead) else frame,
+                        cancel, deadline=deadline, before_send=mark_attempt,
                         on_write=mark_written, skip_if_busy=self.skip_busy_ticks,
                         on_submit=mark_submitted if self.pace_from_submission else None,
                     )

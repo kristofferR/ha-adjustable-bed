@@ -193,6 +193,8 @@ class ControllerMediaPlayerSpec:
     power_key: StateKey[bool | None] | None = field(default=None, kw_only=True)
     # Reported playing (True) or paused (False).
     playing_key: StateKey[bool | None] | None = field(default=None, kw_only=True)
+    # Reported name of the current track.
+    title_key: StateKey[str | None] | None = field(default=None, kw_only=True)
     # Reported volume in the bed's own steps, ``volume_min`` to ``volume_max``.
     volume_key: StateKey[int | None] | None = field(default=None, kw_only=True)
     volume_min: int = field(default=0, kw_only=True)
@@ -349,6 +351,9 @@ class MotorControlSpec:
     stop_only_state: AnyStateKey | None = field(default=None, kw_only=True)
     # The app draws no Down button for this motor, so close_fn is never offered.
     opens_only: bool = field(default=False, kw_only=True)
+    # One press runs until STOP or the end of travel. The card presses once and
+    # neither repeats it nor stops the motor on release.
+    single_press: bool = field(default=False, kw_only=True)
     # A two-link pair may only operate this motor through the parent.
     combined_only: bool = field(default=False, kw_only=True)
     # Logical sides drive the same physical actuator on a single receiver.

@@ -1,7 +1,13 @@
-"""All 40 command arrays of iFit Transformer 1.0 (4), in the frozen report's order."""
+"""All 40 command arrays of iFit Transformer, in the frozen reports' order.
+
+Both packages ship the same table under the same names.
+"""
 
 # Frozen report analysis.json SHA-256:
+# com.customatic.beddingworld.iFit 1.0 (4)
 # 2585d00272d1afa49da5d3349bb3ad0ef351dee4ee30785b11f4d55effe4a86d
+# com.rle.beddingworld.iFit 1.0 (2)
+# 339c41b71f7837466bf8aa9655a7485e724b3c8a90880a57db30bb4f28f9ddb6
 VECTORS = (
     ("CBOX_AUTHENTICATION", "activate", "5a 0b 00 a5"),
     ("CBOX_DISCONNECTION", "teardown", "5a 0d 00 a5"),

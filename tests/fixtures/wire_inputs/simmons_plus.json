@@ -1,0 +1,16 @@
+{
+  "layouts": {
+    "simmons_plus": {
+      "services": {
+        "0000ffe5-0000-1000-8000-00805f9b34fb": ["0000ffe9-0000-1000-8000-00805f9b34fb"],
+        "0000ffe0-0000-1000-8000-00805f9b34fb": ["0000ffe4-0000-1000-8000-00805f9b34fb"]
+      },
+      "properties": {"0000ffe9-0000-1000-8000-00805f9b34fb": ["write", "write-without-response"], "0000ffe4-0000-1000-8000-00805f9b34fb": ["notify"]}
+    }
+  },
+  "scenarios": {
+    "simmons_plus": {"bed_type": "simmons_plus", "entry_data": {"product_type": "basic", "ble_device_name": "KSBT01C000000", "disable_angle_sensing": true}, "startup": ["async_on_connect"]},
+    "simmons_plus:full": {"bed_type": "simmons_plus", "entry_data": {"product_type": "full", "ble_device_name": "KSBT05C000000", "disable_angle_sensing": true}, "startup": ["async_on_connect"], "layout_id": "simmons_plus"},
+    "simmons_plus:full:ksbt01c": {"bed_type": "simmons_plus", "entry_data": {"product_type": "full", "ble_device_name": "KSBT01C000000", "disable_angle_sensing": true}, "startup": ["async_on_connect"], "layout_id": "simmons_plus"}
+  }
+}

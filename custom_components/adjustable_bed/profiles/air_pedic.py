@@ -58,6 +58,14 @@ class Profile:
             return found in (None, "reverie", "rev")
         return found in (None, self.key.removeprefix("comfort_"))
 
+    @property
+    def shared_stop(self) -> bool:
+        """Whether one release frame stops every motor."""
+        return self.key == "reverie"
+
+    def frame(self, action: str, level: int = 0) -> tuple[str, bytes]:
+        return base_frame(self, action, level)
+
 
 _V2 = pc.reverie_uuid("db801000")
 _HOLD = ExecutionCapabilities(hold="latched")

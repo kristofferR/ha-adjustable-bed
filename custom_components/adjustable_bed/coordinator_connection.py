@@ -48,6 +48,7 @@ from .bluetooth_transport import (
     async_clear_proxy_gatt_cache,
     async_connection_paths,
     async_last_advertised_local_name,
+    async_last_advertised_name,
     async_path_for_source,
     async_prepare_fresh_proxy_gatt,
     client_source,
@@ -127,6 +128,7 @@ from .const import (
     BED_TYPE_SMARTLIFE,
     BED_TYPE_SOFTIDE_335,
     BED_TYPE_STAREEP,
+    BED_TYPE_TEC_MOON,
     BED_TYPE_TEMPUR_CHINA,
     BED_TYPE_TSI_RFP,
     BED_TYPE_VIBRA_SONIC,
@@ -146,13 +148,13 @@ from .const import (
     IDLE_DISCONNECT_KEEP_CONNECTED,
     IFLEX_RECEIVER_KEYS,
     JIECANG_MOTION_APPS,
-    KEESON_VARIANT_SIALIY,
     LOWRIDER_CODEC_BED_TYPES,
     MOTECK_ADAPTER_BED_TYPES,
     OKIMAT_SERVICE_UUID,
     OKIN_GATEWAY_APP_TYPES,
     OKIN_KEY_REMOTE_BED_TYPES,
     OKIN_LEGACY_REMOTE_BED_TYPES,
+    ORE_CHECKED_VARIANTS,
     PAIRLINK_ROLE_PERIPHERAL,
     PV20_BED_TYPES,
     SONIC_RECEIVER_TYPES,
@@ -175,6 +177,7 @@ from .detection import (
 from .diagnostic_payloads import new_connection_attempt_details
 from .errors import (
     BedGattAccessDeniedError,
+    BedModelMismatchError,
     BedNotConnectedError,
     ComfortBaseManagementBackendError,
     EmonsManagementBackendError,
@@ -187,6 +190,7 @@ from .profiles.axisdrive import is_axisdrive
 from .profiles.harlequin import receiver_advertisement as harlequin_receiver_advertisement
 from .profiles.keeson_qualified import RECEIVERS as QUALIFIED_KEESON_RECEIVERS
 from .profiles.smart_base import VERIFIED_APPS as VERIFIED_A8RM_APPS
+from .profiles.tec_moon import TEC_MOON
 from .runtime_data import DomainKey, domain_registry
 from .support_proxy_logs import capture_proxy_logs
 from .unsupported import delete_pairing_required_issue
@@ -957,7 +961,7 @@ class CoordinatorConnectionMixin:
             or is_okin_key_remote
             or self._is_dr_oz_profile()
             or self._bed_type in (BED_TYPE_AVOCADO_2, BED_TYPE_AVOCADO_PLUS)
-            or self._protocol_variant == KEESON_VARIANT_SIALIY
+            or self._protocol_variant in ORE_CHECKED_VARIANTS
             or self._bed_type in (
                 BED_TYPE_ADJUSTABLE_LIFT_BED, BED_TYPE_AEROFLEX_BED, BED_TYPE_AMINACH_CONTROL, BED_TYPE_AXIS, BED_TYPE_BEYOSA,
                 BED_TYPE_CHEERS_SMART_BUTLER, BED_TYPE_DEWERT_SMART_REMOTE,
@@ -1456,6 +1460,11 @@ class CoordinatorConnectionMixin:
                     else:
                         connection_class = LiftBedBleakClient
                         lift_bed_route = LiftBedRoute.require(self.hass, self._address, name, evidence.source)
+                elif self._bed_type == BED_TYPE_TEC_MOON and TEC_MOON.updating(
+                    async_last_advertised_name(self.hass, self._address)
+                ):
+                    adapter_result = AdapterSelectionResult(None, None, None, None, [])
+                    self._last_bed_admission_error = BedNotConnectedError("tec_moon_update_mode")
                 else:
                     adapter_result = await select_adapter(
                         self.hass,
@@ -1741,7 +1750,7 @@ class CoordinatorConnectionMixin:
                     is_svenson = svenson.is_route(self._bed_type, self._protocol_variant)
                     axisdrive = is_axisdrive(self.entry.data)
                     app_checks_gatt = (
-                        self._bed_type in (BED_TYPE_AI_MATTRESS, BED_TYPE_SENSAI) or dr_oz or is_svenson or axisdrive or self._protocol_variant == KEESON_VARIANT_SIALIY
+                        self._bed_type in (BED_TYPE_AI_MATTRESS, BED_TYPE_SENSAI) or dr_oz or is_svenson or axisdrive or self._protocol_variant in ORE_CHECKED_VARIANTS
                         or self._bed_type in (BED_TYPE_AVOCADO_2, BED_TYPE_AVOCADO_PLUS)
                     )
                     disable_cache = receiver is not None or bed_requires_pairing or app_checks_gatt or self._bed_type in (
@@ -2737,14 +2746,15 @@ class CoordinatorConnectionMixin:
 
                 # Track connection error for diagnostics (issue #168)
                 self._connecting = False
-                if self._bed_type in (
+                if isinstance(err, BedModelMismatchError) or (self._bed_type in (
                     BED_TYPE_ADJUSTABLE_LIFT_BED,
                     BED_TYPE_DUNLOPILLO_OFFLINE,
                     BED_TYPE_LUFFABENZPRO3,
                     BED_TYPE_OKIN_COWAY,
                     BED_TYPE_MATTRESS1ST,
+                    BED_TYPE_TEC_MOON,
                     BED_TYPE_TEMPUR_CHINA,
-                ) and isinstance(err, BedNotConnectedError):
+                ) and isinstance(err, BedNotConnectedError)):
                     self._last_bed_admission_error = err
                 self._last_connection_error = str(err)
                 self._last_connection_error_type = type(err).__name__
@@ -2765,7 +2775,7 @@ class CoordinatorConnectionMixin:
                 )
                 await self._async_cleanup_failed_connection()
                 self._connection_attempt_details.append(attempt_details)
-                if isinstance(err, BedGattAccessDeniedError) or (
+                if isinstance(err, (BedGattAccessDeniedError, BedModelMismatchError)) or (
                     self._bed_type == BED_TYPE_SOFTIDE_335 and self._last_bed_admission_error is err
                 ):
                     break

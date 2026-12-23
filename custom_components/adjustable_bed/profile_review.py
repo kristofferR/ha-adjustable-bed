@@ -56,6 +56,8 @@ from .const import (
     BED_TYPE_AVANTI_MOTION,
     BED_TYPE_BETTERLIVING2,
     BED_TYPE_COOLBASE,
+    BED_TYPE_DREAM_MOTION,
+    BED_TYPE_DREAM_RELAX,
     BED_TYPE_FSM_RELAX,
     BED_TYPE_JIECANG,
     BED_TYPE_KEESON,
@@ -322,6 +324,8 @@ _ADVERTISED_APPS: Final = frozenset({"ai_bed"}) | frozenset(
     {
         "askona",
         BED_TYPE_AVANTI_MOTION,
+        BED_TYPE_DREAM_MOTION,
+        BED_TYPE_DREAM_RELAX,
         BED_TYPE_FSM_RELAX,
         BED_TYPE_MOTION_BED,
         BED_TYPE_SMART_BED_LEA,

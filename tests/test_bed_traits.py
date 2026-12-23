@@ -79,6 +79,8 @@ def disconnect_after_command_default_enabled(bed_type: str, variant: str | None 
         ("air_pedic", "comfort_ras", DeviceKind.MATTRESS),
         ("air_pedic", "instant_base", DeviceKind.BED),
         ("air_pedic", "rev", DeviceKind.BED),
+        ("kingsdown", "pump", DeviceKind.MATTRESS),
+        ("kingsdown", "epitome", DeviceKind.BED),
         ("heka", "al_secondary", DeviceKind.MATTRESS),
         ("heka", "ai", DeviceKind.MATTRESS),
         ("heka", "l5", DeviceKind.BED),

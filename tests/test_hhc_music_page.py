@@ -1,4 +1,4 @@
-"""The music page's sound mixer on Bedgear, VivaSleep and MoodBase, through HA entities."""
+"""The music page's sound mixer on the HHC apps that have one, through HA entities."""
 
 from __future__ import annotations
 
@@ -10,6 +10,7 @@ from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from custom_components.adjustable_bed.number import AdjustableBedControllerNumber
 from custom_components.adjustable_bed.select import AdjustableBedControllerSelect
 from tests import test_bedgear as bedgear
+from tests import test_hollywood_dreams as hollywood_dreams
 from tests import test_moodbase as moodbase
 from tests import test_vivasleep as vivasleep
 from tests.test_bedgear import name, writes
@@ -17,7 +18,12 @@ from tests.test_bedgear import name, writes
 runtime = bedgear.runtime
 clock = bedgear.clock
 
-INSTALL = {"bedgear": bedgear.install, "vivasleep": vivasleep.install, "moodbase": moodbase.install}
+INSTALL = {
+    "bedgear": bedgear.install,
+    "vivasleep": vivasleep.install,
+    "moodbase": moodbase.install,
+    "hollywood_dreams": hollywood_dreams.install,
+}
 MIXER = ("volume", "treble", "bass", "sound_mode")
 
 

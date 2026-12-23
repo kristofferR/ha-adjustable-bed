@@ -1,0 +1,25 @@
+{
+  "layouts": {
+    "lenart_wall_bed": {
+      "services": {
+        "d6c48246-774a-8687-ee4b-8ffdba3ada6f": [
+          "d7c48246-774a-8687-ee4b-8ffdba3ada6f",
+          "d8c48246-774a-8687-ee4b-8ffdba3ada6f",
+          "dac48246-774a-8687-ee4b-8ffdba3ada6f",
+          "dcc48246-774a-8687-ee4b-8ffdba3ada6f",
+          "ddc48246-774a-8687-ee4b-8ffdba3ada6f",
+          "e1c48246-774a-8687-ee4b-8ffdba3ada6f"
+        ]
+      },
+      "properties": {
+        "d7c48246-774a-8687-ee4b-8ffdba3ada6f": ["write-without-response"],
+        "dcc48246-774a-8687-ee4b-8ffdba3ada6f": ["write-without-response"],
+        "d8c48246-774a-8687-ee4b-8ffdba3ada6f": ["notify"],
+        "*": ["read"]
+      }
+    }
+  },
+  "scenarios": {
+    "lenart_wall_bed": {"bed_type": "lenart_wall_bed", "entry_data": {"motor_count": 1}, "environment": {"preserve_hass_data": true}, "startup": ["async_on_connect", "async_after_connect"]}
+  }
+}
