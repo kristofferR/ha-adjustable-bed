@@ -122,10 +122,10 @@ async def test_production_commands_and_model_gates(hass, variant, route):
             "6e15010185",
         ]
     )
-    if variant != "RFRN":
+    if variant == "RFRN":
         startup[1:1] = ["6e200c08020165920080011d", "6e200d080301360101010000e0"]
     assert written(coord) == startup
-    assert ctrl.supports_clock_sync is (variant != "RFRN")
+    assert ctrl.supports_clock_sync is (variant == "RFRN")
     assert bool(ctrl.controller_select_specs) is (variant == "QSRN-SH")
     assert ctrl.memory_slot_count == 1 and not ctrl.supports_single_address_pairing
     assert ctrl.massage_timer_options == [10, 20, 30]
@@ -347,7 +347,10 @@ async def test_only_qsrn_has_the_music_page(hass, variant):
     ctrl.on_disconnect()
 
 
-async def test_rfrn_sets_and_cancels_one_countdown_alarm(hass):
+async def test_rfrn_adds_changes_and_turns_off_a_weekday_alarm(hass, monkeypatch):
+    """Product field 0x38 (clock) and 0x3c (weekday alarms) are true for RFRN alone."""
+    monkeypatch.setattr("custom_components.adjustable_bed.beds.richmat.alarms.LIST_SETTLE_S", 0)
+    monkeypatch.setattr("custom_components.adjustable_bed.beds.dreamsense.controller.ALARM_REFRESH_MS", 0)
     coord, ctrl = await runtime(hass, "RFRN", 1)
     await services.async_register_services(hass)
     writer = coord.client.write_gatt_char
@@ -358,11 +361,8 @@ async def test_rfrn_sets_and_cancels_one_countdown_alarm(hass):
             const.DOMAIN, "set_alarm", {"device_id": ["link"], **fields}, blocking=True
         )
 
-    request = {
-        "enabled": True,
-        "time": "07:30:00",
-        "wake_action": "zero_g",
-    }
+    request = {"enabled": True, "time": "07:30:00", "wake_action": "zero_g", "weekdays": ["monday"]}
+    listing, row = "6e2008050100009c", "6e200d0501020100071e45818f"
     with (
         patch(
             "custom_components.adjustable_bed.services._resolve_sided_targets",
@@ -375,29 +375,52 @@ async def test_rfrn_sets_and_cancels_one_countdown_alarm(hass):
     ):
         with raises_key("dreamsense_capability"):
             await set_alarm(**request)
-        notify(coord, "6e09010078")
-        assert ctrl.alarm_capability is not None
-        assert not ctrl.alarm_capability.weekdays
-        assert not ctrl.controller_button_available("dreamsense_refresh_alarms")
-        with raises_key("dreamsense_capability"):
-            await coord.async_execute_controller_command(lambda c: c.query_alarms())
         writer.assert_not_awaited()
+        notify(coord, "6e09010078")
+        await hass.async_block_till_done(wait_background_tasks=True)
+        writer.reset_mock()
+        assert ctrl.alarm_capability is not None and ctrl.alarm_capability.weekdays
+
+        # The bed lists alarm 1 again, so the new one takes slot 2.
+        async def reply(_char, data, **_kwargs):
+            if data.hex() == listing:
+                notify(coord, row)
+
+        writer.side_effect = reply
         await set_alarm(**request)
-        await set_alarm(enabled=False)
-        assert written(coord) == ["6e058600f9", "6e060145ba", "6e05000073", "6e06000074"]
+        assert written(coord) == [
+            listing, "6e200d0501010200071e45818f", listing,
+        ]
+        writer.reset_mock()
+        await set_alarm(enabled=False, slot=1)
+        assert written(coord) == [
+            listing, "6e200d0501010100071e45808d", listing,
+        ]
     ctrl.on_disconnect()
 
 
 @pytest.mark.parametrize("variant", ["S5RN", "QSRN", "QSRN-SH"])
-async def test_repeat_alarm_refresh_returns_before_replies_and_deletes_observed_rows(hass, variant):
+async def test_products_without_wake_positions_have_no_alarm_or_clock(hass, variant):
     coord, ctrl = await runtime(hass, variant, 1)
+    coord.client.write_gatt_char.reset_mock()
+    notify(coord, "6e09010078")
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert ctrl.alarm_capability is None and not ctrl.supports_clock_sync
+    assert not ctrl.controller_button_available("dreamsense_refresh_alarms")
+    with raises_key("dreamsense_capability"):
+        await coord.async_execute_controller_command(lambda c: c.query_alarms())
+    coord.client.write_gatt_char.assert_not_awaited()
+    ctrl.on_disconnect()
+
+
+async def test_repeat_alarm_refresh_returns_before_replies_and_deletes_observed_rows(hass):
+    coord, ctrl = await runtime(hass, "RFRN", 1)
     await services.async_register_services(hass)
     coord.client.write_gatt_char.reset_mock()
     notify(coord, "6e09010078")
     await hass.async_block_till_done(wait_background_tasks=True)
     assert written(coord) == ["6e2008050100009c"]
     coord.client.write_gatt_char.reset_mock()
-    assert ctrl.alarm_capability is None
     assert ctrl.controller_button_available("dreamsense_refresh_alarms")
 
     notify(coord, "6e200d0501020100071e45111f")
@@ -436,12 +459,6 @@ async def test_repeat_alarm_refresh_returns_before_replies_and_deletes_observed_
         "custom_components.adjustable_bed.services._resolve_sided_targets",
         return_value=([(coord, "both")], []),
     ):
-        with raises_key("alarm_not_supported"):
-            await hass.services.async_call(
-                const.DOMAIN, "set_alarm",
-                {"device_id": ["link"], "enabled": True, "time": "07:30:00", "wake_action": "zero_g"},
-                blocking=True,
-            )
         await hass.services.async_call(
             const.DOMAIN, "dreamsense_delete_alarm",
             {"device_id": ["link"], "alarm_number": 3}, blocking=True,

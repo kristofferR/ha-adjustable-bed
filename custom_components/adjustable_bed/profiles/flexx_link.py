@@ -67,7 +67,6 @@ def _profile(
     controls: tuple[Action, ...],
     *,
     alarm: dict[str, int] | None = None,
-    repeat: bool = False,
     light: bool = False,
     music: bool = False,
 ) -> DreamSenseProfile:
@@ -76,9 +75,12 @@ def _profile(
         remote=product,
         normal=True,
         controls=controls + _MASSAGE,
+        # The product with weekday alarms is also the only one whose clock the
+        # app sets. The others open a countdown page with no wake position to
+        # pick, so the app can never save an alarm there.
         alarm=alarm or {},
-        clock=alarm is not None or repeat,
-        repeat=repeat,
+        clock=alarm is not None,
+        repeat=alarm is not None,
         light=light,
         vibration=music,
         side=False,
@@ -89,7 +91,6 @@ def _profile(
 _QSRN = _profile(
     "QSRN",
     _HEAD_FOOT + _LUMBAR + _BED_CONTROLS + (_tap("LightBoard", 0x50),) + _PRESETS,
-    repeat=True,
     light=True,
     music=True,
 )
@@ -106,7 +107,6 @@ PROFILES: Final = {
         + _BED_CONTROLS
         + (_tap("LoungePosition", 0x59, 0x65), _tap("TVPosition", 0x58, 0x64))
         + _PRESETS,
-        repeat=True,
     ),
     "QSRN": _QSRN,
     "QSRN-SH": replace(_QSRN, product="QSRN-SH", side=True),
