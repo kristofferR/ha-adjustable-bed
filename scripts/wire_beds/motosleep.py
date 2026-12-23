@@ -89,7 +89,7 @@ class _MotoSleep(_Remote):
         elif action != "write" or uuid != _CHANNEL or not (self.legacy or self.subscribed):
             raise ValueError(f"Unexpected MotoSleep {action} on {uuid}")
         elif data == b"$z" and not self.legacy and not self.wrapped:
-            pass  # The motion sensor timer follows. The app drops $z for wrapped names.
+            pass  # A light setting follows. The app drops $z for wrapped names.
         elif self.wrapped and len(data) == 6 and data.startswith(b"$#$") and data.endswith(b"R\r"):
             self._key(data[3:4])
         elif not self.wrapped and len(data) == 2 and data.startswith(b"$"):
@@ -98,7 +98,7 @@ class _MotoSleep(_Remote):
             digits = _digits(data)
             timer = digits[:5] == b"00319" and int(digits[5:]) <= 540
             if not timer and digits not in (b"0001200000", b"0001500000"):  # MainPanel sync
-                self._color(int(digits[5:]), int(digits[:5]))
+                self._color(int(digits[:5]), int(digits[5:]))
         else:
             raise ValueError(f"Unexpected MotoSleep frame {data!r}")
         return b""

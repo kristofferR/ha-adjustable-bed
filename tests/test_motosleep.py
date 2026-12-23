@@ -302,13 +302,12 @@ def test_panel_j_has_no_stop_and_the_swing_page_has_one_memory() -> None:
     [
         ("HHC0000000CDEF", [b"$z", b"$#003190003000008R\r"], [b"$z", b"$#003150012000004R\r"]),
         ("HHC00000G0CDEF", [b"$z", b"$#003190003000008R\r"], [b"$z", b"$#003150012000004R\r"]),
-        ("HHC00000G0BDEF", [b"$z", b"$#003190003000008R\r"], [b"$#001200031500004R\r"]),
+        ("HHC00000G0BDEF", [b"$z", b"$#003190003000008R\r"], [b"$z", b"$#003150012000004R\r"]),
         ("HHC0000000CMEF", [b"$#003190003000008R\r"], [b"$#003150012000004R\r"]),
-        ("HHC0000000BMEF", [b"$#003190003000008R\r"], [b"$#001200031500004R\r"]),
     ],
 )
 async def test_settings_frames_follow_the_name(name, timer, red) -> None:
-    """MotoSleep colours need a B. Its writer drops $z for wrapped names."""
+    """Both apps put the register first. MotoSleep's writer drops $z for wrapped names."""
     controller, client = _controller(name)
     with patch("custom_components.adjustable_bed.beds.motosleep.asyncio.sleep"):
         await controller.set_motion_timer(30)
@@ -669,7 +668,7 @@ async def test_rgb_off_uses_absolute_zero_channels() -> None:
     await controller.lights_off()
 
     assert [call.args[1] for call in client.write_gatt_char.await_args_list] == [
-        ascii_command(0, selector) for selector in (315, 316, 317)
+        ascii_command(selector, 0) for selector in (315, 316, 317)
     ]
 
 

@@ -99,15 +99,13 @@ def _census(profile: MotoSleepProfile) -> set[str]:
         codec.letter_command(a, wrapped=profile.wrapped) for a in actions if isinstance(a, str)
     }
     frames |= {codec.ascii_command(opcode) for opcode in profile.synchro or ()}
-    power_bob = profile.transport is Transport.POWER_BOB_ASCII
     if profile.rgb_light:
         frames |= {
-            codec.ascii_command(s, level) if power_bob else codec.ascii_command(level, s)
+            codec.ascii_command(s, level)
             for s in (315, 316, 317)
             for level in (0, 120)
         }
-        if power_bob:
-            frames.add(codec.TIMER_PREFIX)
+        frames.add(codec.TIMER_PREFIX)
     if profile.motion_timer:
         frames.add(codec.TIMER_PREFIX)
         frames |= {codec.ascii_command(319, seconds) for seconds in (0, 30, 540)}

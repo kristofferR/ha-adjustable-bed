@@ -145,15 +145,14 @@ def test_pulses_and_both_finite_endings(
 def test_motosleep_color_and_sync(sid: str) -> None:
     for instant in (0, 1):
         trace = _Trace(sid, instant)
-        assert trace.writes("light_color") == [
-            (0, b"$#001200031500004R\r"),
-            (27, b"$#000600031600002R\r"),
-            (54, b"$#000000031700005R\r"),
-        ]
+        channels = [b"$#003150012000004R\r", b"$#003160006000002R\r", b"$#003170000000005R\r"]
+        if sid == _RAW:
+            channels = [frame for channel in channels for frame in (b"$z", channel)]
+        assert trace.writes("light_color") == [(i * 27, f) for i, f in enumerate(channels)]
         assert trace.writes("set_synchro_on") == [(0, b"$#000120000000003R\r")]
         assert trace.writes("set_synchro_off") == [(0, b"$#000150000000004R\r")]
         light = trace.rows["light_color"]["at_ms"]
-        assert {k: v for t, _, _, k, v in trace.stream.published if t == light + 61} == {
+        assert {k: v for t, _, _, k, v in trace.stream.published if t == light + len(channels) * 27 - 20} == {
             "under_bed_lights_on": True,
             "under_bed_lights_rgb": [255, 128, 0],
             "light_level": 255,
@@ -161,8 +160,8 @@ def test_motosleep_color_and_sync(sid: str) -> None:
         # The frozen inventory covers white and off; the others are a colour or a level.
         frames = {op.payload for op in trace.stream.operations if op.kind != "notify"}
         other = {f for f in frames if f.hex() not in MOTOSLEEP_FRAMES["motosleep"]}
-        assert b"$#000600031600002R\r" in other
-        assert {f[7:12] for f in other} <= {b"00315", b"00316", b"00317"}
+        assert b"$#003160006000002R\r" in other
+        assert {f[2:7] for f in other} <= {b"00315", b"00316", b"00317"}
 
 
 @pytest.mark.parametrize("instant", [0, 1])

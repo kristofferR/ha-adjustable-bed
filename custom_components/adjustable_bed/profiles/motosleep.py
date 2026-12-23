@@ -96,7 +96,6 @@ class MotoSleepProfile:
     memory_save: tuple[Command, ...] = ()
     light_toggle: Command | None = None
     rgb_light: bool = False
-    moto_rgb: bool = False  # MotoSleep's colour frames instead of Power Bob's.
     motion_timer: bool = False
     alarm: bool = False
     massage: Mapping[str, Command] = MappingProxyType({})
@@ -376,8 +375,6 @@ def _resolve_hhc(name: str) -> MotoSleepProfile:
         motor_labels=_frozen(dict(zip(motors, sections, strict=True))),
         spare_motors=_frozen({k: keys for k, keys in released.items() if k not in motors}),
         stop=None if panel == "j" else profile.stop,
-        # MotoSleep opens its colour page for "B" only.
-        moto_rgb=not power_bob and options[0] == "B",
         motion_timer=True,
         alarm=name[11] == "E",
         # MainPanel sends 00012 when the current bind state is false and 00015 when

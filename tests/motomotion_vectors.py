@@ -103,8 +103,15 @@ _RAW_LETTERS = (
 
 _ZERO_MASSAGE = (b"$E", b"$F", b"$G", b"$H", b"$I", b"$J")
 
-# Power Bob's Settings, reachable for every HHC name.
+# The light settings, reachable for every HHC name.
 _HHC_SETTINGS = (
+    # RGB white and off.
+    b"$#003150012000004R\r",
+    b"$#003160012000007R\r",
+    b"$#003170012000006R\r",
+    b"$#003150000000007R\r",
+    b"$#003160000000004R\r",
+    b"$#003170000000005R\r",
     # The settings prefix, then the motion sensor timer at off, 30 s and 540 s.
     b"$z",
     b"$#003190000000011R\r",
@@ -120,13 +127,6 @@ _HHC_SETTINGS = (
 MOTOSLEEP_FRAMES: dict[str, frozenset[str]] = {
     "power_bob": _hex(
         *_RAW_LETTERS,
-        # RGB white and off, selector before level.
-        b"$#003150012000004R\r",
-        b"$#003160012000007R\r",
-        b"$#003170012000006R\r",
-        b"$#003150000000007R\r",
-        b"$#003160000000004R\r",
-        b"$#003170000000005R\r",
         *_HHC_SETTINGS,
     ),
     "motosleep": _hex(
@@ -140,13 +140,6 @@ MOTOSLEEP_FRAMES: dict[str, frozenset[str]] = {
         *(b"$#$MR\r", b"$#$NR\r", b"$#$OR\r", b"$#$PR\r", b"$#$QR\r", b"$#$RR\r"),
         *(b"$#$SR\r", b"$#$TR\r", b"$#$UR\r", b"$#$VR\r", b"$#$WR\r", b"$#$ZR\r"),
         *(b"$#$aR\r", b"$#$bR\r", b"$#$pR\r", b"$#$qR\r"),
-        # RGB white and off, level before selector.
-        b"$#001200031500004R\r",
-        b"$#001200031600007R\r",
-        b"$#001200031700006R\r",
-        b"$#000000031500007R\r",
-        b"$#000000031600004R\r",
-        b"$#000000031700005R\r",
         # MainPanel sync enable and disable.
         b"$#000120000000003R\r",
         b"$#000150000000004R\r",

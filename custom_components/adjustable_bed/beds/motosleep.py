@@ -239,7 +239,7 @@ class MotoSleepController(BedController):
         return self.profile.alarm
 
     async def _write_setting_prefix(self) -> None:
-        """Send Power Bob's ``$z``, which MotoSleep's writer drops for wrapped names."""
+        """Send the apps' ``$z``, which MotoSleep's writer drops for wrapped names."""
         if not self.profile.wrapped:
             await self.write_command(TIMER_PREFIX)
 
@@ -762,14 +762,12 @@ class MotoSleepController(BedController):
         on = any(levels)
         if on and shown is not None:
             updates = (UNDER_BED_LIGHTS_RGB(shown), *updates)
-        # Power Bob sends the channel selector before its level; MotoSleep after.
-        moto = self.profile.moto_rgb
         frames = [
-            ascii_command(level, selector) if moto else ascii_command(selector, level)
+            ascii_command(selector, level)
             for selector, level in zip(RGB_REGISTERS, levels, strict=True)
         ]
-        if not moto and not self.profile.wrapped:
-            # A single colour change in Power Bob writes $z before each channel.
+        if not self.profile.wrapped:
+            # A single colour change in the apps writes $z before each channel.
             frames = [frame for channel in frames for frame in (TIMER_PREFIX, channel)]
         with self.sent_state(UNDER_BED_LIGHTS_ON(on), *updates):
             for index, frame in enumerate(frames):

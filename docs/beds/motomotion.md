@@ -476,11 +476,11 @@ sends `$W`, which stores the current position for Anti-snore.
 
 - Both apps scale each RGB component from 0..255 to 0..120. Red, green, and
   blue use decimal selectors `00315`, `00316`, and `00317`, with 20 ms between
-  writes. Power Bob writes `$z` before each channel, also 20 ms apart.
-- Power Bob places selector before value, A(selector,value); MotoSleep places
-  value before selector, A(value,selector). Values are five decimal digits.
+  writes. The apps write `$z` before each channel, also 20 ms apart.
+- The selector comes before the value, A(selector,value). Values are five
+  decimal digits.
 - Both XOR the decimal digits and append a five-digit decimal checksum plus
-  `R\r`, after a `$#` prefix. Example (MotoSleep, red 255): `$#001200031500004R\r`.
+  `R\r`, after a `$#` prefix. Example (red 255): `$#003150012000004R\r`.
 - RGB channels are absolute: a non-zero color turns the LEDs on and three zero
   channels turn them off. On RGB profiles, the light entity uses them for on and
   off and never sends `$A`. Power Bob keeps `$A` as a separate **Toggle light**
@@ -530,8 +530,7 @@ Behaves as the [MotoSleep and Power Bob family](#motosleep-and-power-bob-family)
 character 11 wrap a key such as `$K` as `$#$KR\r`. MotoSleep writes with response.
 Its models E to J and the wrapped names also have [Power Bob's
 Settings](#power-bob-light-settings), which that app opens for every HHC name.
-Wrapped names leave out its `$z`. With `B` as character 10, the colour uses
-MotoSleep's frames.
+Wrapped names leave out its `$z`.
 
 | Panel | Presets and memory | Light, massage, extras |
 |---|---|---|
