@@ -208,8 +208,8 @@ def is_alarm(route: str, data: bytes) -> bool:
     )
 
 
-def parse_alarm(route: str, data: bytes, previous: Alarm | None = None) -> Alarm | None:
-    """Bound unsafe app indexing; retain its raw time domain and mode-selection quirks."""
+def parse_alarm(route: str, data: bytes) -> Alarm | None:
+    """Bound unsafe app indexing and retain its raw time domain."""
     if route == "p1":
         if len(data) < 10:
             return None
@@ -227,9 +227,9 @@ def parse_alarm(route: str, data: bytes, previous: Alarm | None = None) -> Alarm
             m,
             w,
             any((h, m, w)),
-            mode == 9 or bool(previous and previous.massage),
-            mode == 17 or bool(previous and previous.memory_a),
-            mode == 19 or bool(previous and previous.memory_b),
+            mode == 9,
+            mode == 17,
+            mode == 19,
         )
     if route == "p3" and len(data) >= 10:
         return Alarm(

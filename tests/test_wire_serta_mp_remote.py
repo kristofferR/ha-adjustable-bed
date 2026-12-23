@@ -225,9 +225,12 @@ def test_p1_commands_and_session(sid: str, instant: int) -> None:
         ]
         assert angles == sorted(angles) and angles[-1] > angles[0]
 
-    for name, frame in (("edit:expire", "e5fe174f0e008028"), ("edit:stop", "e5fe177d0c0080fc")):
+    for name, frames in (
+        ("edit:expire", [(350, "e5fe174f0e008028")]),
+        ("edit:stop", [(350, "e5fe177d0c0080fc"), (357, _ZERO)]),
+    ):
         assert commands[name]["before_release"] == 0 and commands[name]["ended_ms"] == 350
-        assert writes[name] == [(350, frame)]
+        assert writes[name] == frames
     assert writes["after_edit:stop"] == [(0, _ZERO)]
 
     loss = commands["fault:link_loss"]

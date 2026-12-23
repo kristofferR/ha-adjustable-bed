@@ -34,7 +34,7 @@ async def test_every_command_uses_production_callers(
     action, expected = row["action"], [row["expected_bytes"]]
     with virtual_clock():
         if action in ("movement_release_stop", "preset_stop_same_button"):
-            await (c.stop_all if action == "movement_release_stop" else c.stop_preset)()
+            await (c._send_release if action == "movement_release_stop" else c.stop_preset)()
         elif action == "bed_reset_label":
             await next(
                 s for s in c.controller_button_specs if s.key == "comfortfurniture_reset"
@@ -89,6 +89,22 @@ async def test_presets_stop_on_second_tap_and_save_never_recalls(
     ]
     with pytest.raises(ValueError):
         await c.program_memory(2)
+
+
+@pytest.mark.parametrize("moved", [False, True])
+async def test_stop_on_a_new_connection_also_stops_a_preset_of_the_last_one(
+    hass, mock_coordinator_connected, mock_bleak_client, moved
+):
+    c = await make_bed(hass, mock_bleak_client)
+    with virtual_clock():
+        await c.preset_reading()
+        c.on_disconnect()
+        if moved:
+            await c.move_head_up()  # Proves nothing about the preset.
+        await c.stop_all()
+    sent = _written(mock_bleak_client)
+    assert sent[0] == "e5fe1621000004e1"
+    assert sent[-2:] == ["e5fe1621000000e5", "e5fe160000000006"]
 
 
 async def test_slider_persistence_start_sequence_and_timer_reset(
