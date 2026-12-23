@@ -60,7 +60,7 @@ from ..entity_specs import (
 )
 from ..richmat.labels import function_label
 from . import protocol as p
-from .catalog import ACTION_EXPANSIONS, ACTIONS, PRODUCTS, Action
+from .catalog import ACTION_EXPANSIONS, ACTIONS, PRODUCT_ACTIONS, PRODUCTS, Action
 from .receive import Notifications
 from .sleep import Realtime, Receiver, sleep_packet
 
@@ -203,7 +203,10 @@ def _is_flat(action: Action) -> bool:
     )
 
 
-GOODVIBE_CATALOG = Catalog("goodvibe", "Good Vibe Sleep", GOODVIBE, ACTIONS, PRODUCTS, ACTION_EXPANSIONS)
+GOODVIBE_CATALOG = Catalog(
+    "goodvibe", "Good Vibe Sleep", GOODVIBE, ACTIONS, PRODUCTS, ACTION_EXPANSIONS,
+    product_actions=PRODUCT_ACTIONS,
+)
 
 
 def select_link(
@@ -280,7 +283,7 @@ class GoodVibeController(BedController):
     ) -> None:
         super().__init__(coordinator)
         self.catalog = catalog
-        self.actions = catalog.actions
+        self.actions = {**catalog.actions, **catalog.product_actions.get(profile, {})}
         self.record = catalog.record
         self.queries = p.queries(self.record)
         if profile not in catalog.products and (
@@ -1208,11 +1211,13 @@ class GoodVibeController(BedController):
         """Whether the action's long press sends its own operand for a preset or memory.
 
         In this app vocabulary a preset's long operand saves it (``0x66`` saves
-        Zero gravity); a zero long operand sends nothing.
+        Zero gravity); a zero long operand sends nothing. A tapped or repeated
+        control never sends its long operand, however long it is held.
         """
         control = classify(function_label(action.label))
         return (
-            action.long not in (0, action.short)
+            (action.force_long or action.gesture in ("longPress", "shortAndLongPress"))
+            and action.long not in (0, action.short)
             and control is not None
             and control.kind in (Kind.PRESET, Kind.MEMORY)
         )

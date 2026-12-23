@@ -23172,10 +23172,10 @@ after 500 ms without another notification.
 | Foot down |  | `6E 01 00 27 96` |  |
 | Head down |  | `6E 01 00 25 94` |  |
 | Lumbar up |  | `6E 01 00 3F AE` |  |
-| Head and foot up |  | `6E 01 00 29 98` |  |
+| Head and foot up |  | `6E 01 00 56 C5` |  |
 | Toggle under-bed light | `6E 01 00 3C AB` |  |  |
 | Lumbar down |  | `6E 01 00 40 AF` |  |
-| Head and foot down |  | `6E 01 00 2A 99` |  |
+| Head and foot down |  | `6E 01 00 57 C6` |  |
 | Pillow up |  | `6E 01 00 41 B0` |  |
 | Sync on | `6E 01 00 BC 2B` |  |  |
 | Sync off | `6E 01 00 BD 2C` |  |  |
@@ -23234,6 +23234,7 @@ after 500 ms without another notification.
 | Bluetooth music on/off | `D8` / `D8` |  |  |
 | Controller lock on/off | `84` / `84` |  |  |
 | Controller lock on/off | `84` / `84` |  | `84` / `84` |
+| Controller lock on/off | `D9` / `D9` |  | `84` / `84` |
 | Cycle music track | `B8` / `B8` |  |  |
 | Cycle music volume | `B7` / `B7` |  |  |
 | Deep sleep position | `F6` / `F6` |  | `F7` / `F7` |
@@ -23248,7 +23249,9 @@ after 500 ms without another notification.
 | Flat |  | `31` / `31` |  |
 | Flat | `30` / `30` |  |  |
 | Flat | `31` / `31` |  |  |
+| Flat | `32` / `31` |  |  |
 | Flat | `38` / `31` |  |  |
+| Flat | `47` / `47` |  |  |
 | Flat position 2 | `6C` / `6C` |  |  |
 | Foot down |  | `27` / `27` |  |
 | Foot down |  | `41` / `27` |  |
@@ -23265,10 +23268,14 @@ after 500 ms without another notification.
 | Head and foot all up | `23` / `23` |  |  |
 | Head and foot down |  | `2A` / `2A` |  |
 | Head and foot down |  | `39` / `2A` |  |
+| Head and foot down |  | `57` / `57` |  |
+| Head and foot down |  | `97` / `97` |  |
 | Head and foot down | `2A` / `2A` |  |  |
 | Head and foot up |  | `29` / `29` |  |
 | Head and foot up |  | `36` / `29` |  |
 | Head and foot up |  | `38` / `29` |  |
+| Head and foot up |  | `56` / `56` |  |
+| Head and foot up |  | `96` / `96` |  |
 | Head and foot up | `29` / `29` |  |  |
 | Head down |  | `25` / `25` |  |
 | Head down |  | `37` / `25` |  |
@@ -23276,8 +23283,10 @@ after 500 ms without another notification.
 | Head down | `22` / `22` |  |  |
 | Head down | `25` / `25` |  |  |
 | Head down | `25` / `25` |  | `00` / `00` |
+| Head down | `31` / `31` |  |  |
 | Head down and foot up |  | `22` / `22` |  |
 | Head down and foot up | `22` / `22` |  |  |
+| Head up |  | `23` / `23` |  |
 | Head up |  | `24` / `24` |  |
 | Head up |  | `34` / `24` |  |
 | Head up |  | `35` / `24` |  |
@@ -23292,7 +23301,9 @@ after 500 ms without another notification.
 | Lounge position | `59` / `59` |  |  |
 | Lounge position | `59` / `59` |  | `65` / `65` |
 | Lumbar and pillow down |  | `44` / `44` |  |
+| Lumbar and pillow down |  | `74` / `74` |  |
 | Lumbar and pillow up |  | `43` / `43` |  |
+| Lumbar and pillow up |  | `73` / `73` |  |
 | Lumbar down |  | `40` / `40` |  |
 | Lumbar down |  | `42` / `42` |  |
 | Lumbar down |  | `43` / `40` |  |
@@ -23362,9 +23373,11 @@ after 500 ms without another notification.
 | Massage mode wave mode 2 | `4A` / `4A` |  |  |
 | Massage mode wave mode 3 | `4B` / `4B` |  |  |
 | Massage off |  | `5E` / `5E` |  |
+| Massage off | `34` / `34` |  |  |
 | Massage off | `39` / `5F` |  |  |
 | Massage off | `47` / `47` |  |  |
 | Massage off | `47` / `5F` |  |  |
+| Massage off | `48` / `48` |  |  |
 | Massage off | `49` / `5F` |  |  |
 | Massage off | `4C` / `4C` |  | `5E` / `5E` |
 | Massage off | `4C` / `5F` |  |  |
@@ -23436,6 +23449,7 @@ after 500 ms without another notification.
 | Pillow up | `41` / `41` |  |  |
 | Play or pause music | `D7` / `D7` |  |  |
 | Previous music track | `D2` / `D2` |  |  |
+| Raise head and stop foot | `30` / `30` |  |  |
 | Raise head and stop foot | `3D` / `3D` |  |  |
 | Reading position | `F2` / `F2` |  |  |
 | Reading position | `F2` / `F2` |  | `F3` / `F3` |
@@ -23480,12 +23494,13 @@ after 500 ms without another notification.
 | Yoga position | `F0` / `F0` |  | `F1` / `F1` |
 | Zero gravity |  | `45` / `45` |  |
 | Zero gravity | `34` / `45` |  |  |
+| Zero gravity | `34` / `45` |  | `66` / `66` |
 | Zero gravity | `45` / `45` |  |  |
 | Zero gravity | `45` / `45` |  | `66` / `66` |
 | Zero gravity 2 | `6B` / `6B` |  | `6A` / `6A` |
 | Zero gravity motor down |  | `72` / `72` |  |
 | Zero gravity motor up |  | `71` / `71` |  |
-| Zero gravity setting |  | `62` / `62` |  |
+| Zero gravity setting |  | `BE` / `BE` |  |
 | Zero gravity setting | `22` / `22` |  |  |
 | Zero gravity setting | `62` / `62` |  |  |
 

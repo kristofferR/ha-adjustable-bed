@@ -270,7 +270,7 @@ async def test_action_gesture_write_and_release_contract(coordinator, monkeypatc
     await obj.press(detail, duration)
     side = obj._side()
     primary = action_frame(
-        ACTIONS[detail], side, legacy, gesture in ("longPress", "shortAndLongPress")
+        obj.actions[detail], side, legacy, gesture in ("longPress", "shortAndLongPress")
     )
     if gesture == "sustainPress":
         assert writes(coordinator) == [primary] * 3 + [
