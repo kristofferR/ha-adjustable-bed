@@ -3939,9 +3939,12 @@ the guides for [SleepEvolution and W.Silver Products 3.x](beds/richmat.md#sleepe
 | `operation: program` | Only for a control that can save. Saves, then releases; `duration_ms` is not used |
 | `confirmed` | Set to true for ZERO G, MLILY 3.3.5, RMControl 5 and W.Silver Products 3.5.6 saves, including Set position, Factory reset and gestures long enough to save. Short recalls leave this off. |
 
-Use a confirmed save button or `richmat_legacy` with `confirmed: true` to save
-a position in these apps. The generic `hold_control` action accepts movement and
-bounded recalls. It rejects a hold that could save a position.
+On ZERO G, MLILY 3.3.5, RMControl 5 and the layouts of W.Silver Products 3.5.6 (GV
+3.5.6, A6, T1, U3, U5 and X1), use a confirmed save button or `richmat_legacy` with
+`confirmed: true` to save a position. There, [`hold_control`](#hold_control) rejects
+a hold that could save. On SleepEvolution and the other W.Silver Products layouts it
+does not: holding a preset or memory for a few seconds can overwrite its position, as
+on the remote. Keep recalls short there.
 
 For example, this recalls the displayed M1 control on the **A1** profile:
 

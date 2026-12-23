@@ -119,20 +119,24 @@ def test_v1_entry_marker_and_exact_confirmation_rejection() -> None:
     ("sid", "down", "head", "period"),
     [
         ("sleep_evolution", b"$", b"$", 100),
+        ("sleep_evolution:A2", b"$", b"$", 100),
         ("sleep_evolution:6B", b"m", b"$", 300),
         ("sleep_evolution:A6", b"$", b"$", 100),
         ("sleep_evolution:B6", b"$", b"$", 100),
         ("sleep_evolution:BE", b"m", b"$", 300),
         ("sleep_evolution:GV", b"m", b"1", 100),
+        ("sleep_evolution:ON", b"m", b"$", 300),
         ("sleep_evolution:U3", b"$", b"$", 100),
         ("sleep_evolution:U5", b"$", b"$", 100),
         ("sleep_evolution:X1", b"$", b"$", 300),
         ("wsilver_legacy", b"$", b"$", 100),
         ("wsilver_legacy:GV", b"m", b"$", 300),
+        ("wsilver_legacy:TL", b"m", b"$", 300),
         ("zero_g", b"m", b"$", 300),
         ("zero_g:02", b"m", b"$", 300),
         ("zero_g:BE", b"m", b"$", 300),
         ("zero_g:LP", b"m", b"1", 300),
+        ("zero_g:T3", b"m", b"$", 300),
         ("zero_g:TW", b"m", b"$", 100),
         ("zero_g:V1", b"m", b"$", 150),
     ],
@@ -159,6 +163,10 @@ def test_screen_alphabet_and_renewed_head_gestures(
         if zero_g
         else FROZEN_FRAMES[f"{info['bed_type']}:{prefix}"]
     )
+    if sid == "wsilver_legacy:TL":
+        expected = expected - {"32"} | {"3c"}  # The light key's own repeat timer.
+    elif sid == "zero_g:T3":
+        expected = expected | {"25", "27"}  # In the screen's command table, without a key.
     assert {op.payload.hex() for op in stream.operations} == expected
     if zero_g:
         control = rows["sample:two_ticks"]["call"]["args"][0]
@@ -214,6 +222,25 @@ def test_counter_gap_and_a6_extra_short_release(legacy: dict, instant: int) -> N
     for sid in ("sleep_evolution:6B", "zero_g"):
         _, _, six_b = _capture(legacy, sid, instant)
         assert six_b["sample:two_ticks"] == [(0, b"m"), (297, b"$"), (597, b"$"), (797, b"n")]
+
+
+@pytest.mark.parametrize("instant", [0, 1])
+def test_corrected_keys_send_what_their_names_say(legacy: dict, instant: int) -> None:
+    def codes(writes: Writes, name: str) -> bytes:
+        return b"".join(dict.fromkeys(value for _, value in writes[name]))
+
+    _, _, a2 = _capture(legacy, "sleep_evolution:A2", instant)
+    for key, recall, save in (("lounge", b".", b"+"), ("tv", b"/", b","), ("zg", b"0", b"-")):
+        assert codes(a2, f"{_BUTTON}h26_{key}") == recall + b"n"
+        assert codes(a2, f"{_BUTTON}h26_{key}_save") == save + b"n"
+    for sid in ("sleep_evolution:ON", "mlily_legacy:TH", "zero_g:T3"):
+        _, _, writes = _capture(legacy, sid, instant)
+        for name, code in (("back_up", b"$"), ("back_down", b"%"), ("legs_up", b"&"), ("legs_down", b"'")):
+            assert codes(writes, name) == b"m" + code + b"n", (sid, name)
+    _, _, y2 = _capture(legacy, "mlily_legacy:Y2", instant)
+    assert codes(y2, _BUTTON + "iv_post8_save") == b"fn"
+    _, _, light = _capture(legacy, "wsilver_legacy:TL", instant)
+    assert codes(light, _BUTTON + "iv_post8") == b"<n"
 
 
 @pytest.mark.parametrize("instant", [0, 1])
