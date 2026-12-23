@@ -64,6 +64,7 @@
     "gerbrsi:15": {"bed_type": "gerbrsi", "protocol_variant": "15", "startup": ["async_discover_capabilities", "async_on_connect:none"], "layout_id": "gerbrsi"},
     "gerbrsi:2": {"bed_type": "gerbrsi", "protocol_variant": "2", "startup": ["async_discover_capabilities", "async_on_connect:none"], "layout_id": "gerbrsi"},
     "gerbrsi:3": {"bed_type": "gerbrsi", "protocol_variant": "3", "startup": ["async_discover_capabilities", "async_on_connect:none"], "layout_id": "gerbrsi"},
+    "gerbrsi:300": {"bed_type": "gerbrsi", "protocol_variant": "300", "startup": ["async_discover_capabilities", "async_on_connect:none"], "layout_id": "gerbrsi"},
     "gerbrsi:4": {"bed_type": "gerbrsi", "protocol_variant": "4", "startup": ["async_discover_capabilities", "async_on_connect:none"], "layout_id": "gerbrsi"},
     "gerbrsi:5": {"bed_type": "gerbrsi", "protocol_variant": "5", "startup": ["async_discover_capabilities", "async_on_connect:none"], "layout_id": "gerbrsi"},
     "rmt_relax": {"bed_type": "rmt_relax", "protocol_variant": "2", "startup": ["async_discover_capabilities", "async_on_connect:none"], "environment": {"preserve_hass_data": true}, "receiver_options": {"drop_hold": true}},

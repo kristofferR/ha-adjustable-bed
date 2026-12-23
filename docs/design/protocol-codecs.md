@@ -962,7 +962,8 @@ including model 300's unconditional incrementing STOP triplet.
 
 RMT-Relax v1.202202101448, 芝华仕智能床-Z系 v1.202112141512, 博蕊斯 V1.0 and
 恩沃智能家居 1.2 reproduce every frozen frame through the same `p1` carrier, so
-they add no wire format. `profiles/relax_remote.py` holds each app's model table,
+they add no wire format. 索菲尼 V1.0 is 博蕊斯 under another name: all 59 beds and
+sofas both list are identical, so it extends that profile by its one extra model. `profiles/relax_remote.py` holds each app's model table,
 press and release. `codec/relax_remote.py` holds the serial counters of the first
 two apps, the storage bed's password and 恩沃智能家居's reports. 博蕊斯 and
 恩沃智能家居 count like EasyCtrl and use its counters and clock calculation.

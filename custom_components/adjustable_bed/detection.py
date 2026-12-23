@@ -904,7 +904,7 @@ BED_TYPE_DISPLAY_NAMES: dict[str, str] = {
     "cheerssleep": "CheersSleep app",
     BED_TYPE_RMT_RELAX: "RMT-Relax app",
     BED_TYPE_CHEERS_RELAX: "CHEERS Z series, BG200 and BH200 models (芝华仕智能床-Z系) app",
-    BED_TYPE_GERBRSI: "GERBRSI (博蕊斯) app",
+    BED_TYPE_GERBRSI: "GERBRSI (博蕊斯) / Sofaland (索菲尼) app",
     BED_TYPE_ENWO: "Enwo (恩沃智能家居) app",
     "agingplace": "Aging in Place / Dawn House app",
     "ergo_wellness": "Ergo Wellness app",

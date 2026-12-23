@@ -82,7 +82,7 @@ Devices & services > Adjustable Bed** and choose **Reconfigure**.
 | FitBed | [FitBed](beds/fitbed.md) |
 | Flexispot | [Flexispot](beds/flexispot.md) |
 | Floyd | [Kaidi](beds/kaidi.md) |
-| GERBRSI | [GERBRSI](beds/cheerssleep.md#gerbrsi) |
+| GERBRSI | [GERBRSI](beds/cheerssleep.md#gerbrsi-and-sofaland) |
 | Germany Motions | [GM Bed Control](beds/richmat.md#gm-bed-control) |
 | GhostBed | [Keeson](beds/keeson.md), [GhostBed app](beds/flexispot.md#ghostbed) |
 | Glamour | [Smart Bed](beds/glamour.md#smart-bed) |

@@ -4,6 +4,7 @@ and 恩沃智能家居 1.2 (4).
 ``tests/fixtures/relax_remote.json`` holds the frozen model tables of the four
 reports: motors, page commands and settings of every company ID. The bed checks
 serials, gesture timing and the commands its model's page offers.
+GERBRSI's model 300 comes from 索菲尼 V1.0 (5), the same app under another name.
 
 Synthetic: the storage bed's password, the reply latency and the serial in the
 reply, the write properties, and Enwo's heat levels, temperature, humidity and

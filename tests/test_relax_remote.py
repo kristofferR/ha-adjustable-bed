@@ -43,6 +43,10 @@ from tests.test_cheerssleep import make as cheers_make
 REPORTS = json.loads((Path(__file__).parent / "fixtures/relax_remote.json").read_text())
 ADDRESS = "AA:BB:CC:DD:EE:98"
 MODELS = [(kind, int(number)) for kind, report in REPORTS.items() for number in report["models"]]
+# Sofaland is the GERBRSI app under another name.
+SOFALAND = json.loads((Path(__file__).parent / "fixtures/sofaland.json").read_text())
+TABLES = [(kind, number, REPORTS[kind]["models"][str(number)]) for kind, number in MODELS]
+TABLES += [("gerbrsi", int(number), row) for number, row in SOFALAND["models"].items()]
 # A model with a back or head motor, a foot motor and two memories in each app.
 PLAIN = [("rmt_relax", 2), ("cheers_relax", 2), ("gerbrsi", 2), ("enwo", 314)]
 
@@ -105,9 +109,8 @@ def test_the_shared_encoder_reproduces_every_frozen_frame(bed_type):
             ) == literal
 
 
-@pytest.mark.parametrize(("bed_type", "number"), MODELS)
-def test_model_tables_match_the_report(bed_type, number):
-    frozen = REPORTS[bed_type]["models"][str(number)]
+@pytest.mark.parametrize(("bed_type", "number", "frozen"), TABLES)
+def test_model_tables_match_the_report(bed_type, number, frozen):
     model = app.MODELS[bed_type][number]
     page = model.page
     codes = {(code, 0) for code in page.presets.values()}
@@ -145,7 +148,7 @@ def test_the_tables_hold_every_reported_model_and_no_other():
     assert {kind: set(models) for kind, models in app.MODELS.items()} == {
         kind: {int(number) for number in report["models"]} for kind, report in REPORTS.items()
     }
-    assert [len(models) for models in app.MODELS.values()] == [58, 50, 65, 14]
+    assert [len(models) for models in app.MODELS.values()] == [58, 50, 66, 14]
 
 
 @pytest.mark.parametrize(("bed_type", "number"), MODELS)
@@ -164,7 +167,8 @@ async def test_setup_builds_every_model_with_its_motors(hass, bed_type, number):
     controller = await create_controller(coordinator, bed_type, str(number), coordinator.client)
     assert isinstance(controller, bed.RelaxRemoteController)
     assert [spec.key for spec in controller.motor_control_specs] == [a.key for a in model.axes]
-    kind = DeviceKind.SEAT if number >= 1000 else DeviceKind.BED
+    sofa = number >= 1000 or (bed_type, number) == ("gerbrsi", 300)
+    kind = DeviceKind.SEAT if sofa else DeviceKind.BED
     if not model.axes:
         kind = DeviceKind.MATTRESS
     assert bed_traits(bed_type, str(number)).kind is kind
@@ -189,6 +193,7 @@ async def test_an_unlisted_model_is_never_guessed(variant):
         ((100,), ["gerbrsi"]),
         ((115,), ["gerbrsi", "enwo"]),
         ((128,), ["rmt_relax", "cheers_relax", "enwo"]),
+        ((300,), ["gerbrsi"]),
         ((312,), ["enwo"]),
         ((1200,), ["enwo"]),
         ((1003,), ["gerbrsi"]),
@@ -211,7 +216,7 @@ def test_curtains_and_the_airer_are_not_offered_as_beds(company_id):
     assert detect_new_bed(advertisement(company_id)).bed_type is None
 
 
-@pytest.mark.parametrize("company_id", [2, 14, 100, 115, 128, 312, 1200])
+@pytest.mark.parametrize("company_id", [2, 14, 100, 115, 128, 300, 312, 1200])
 def test_beds_already_set_up_are_reviewed_as_before(company_id):
     info = advertisement(company_id)
     reviewed = detect_bed_type_detailed(info)
@@ -229,7 +234,7 @@ def test_a_bed_on_its_chosen_app_is_not_asked_to_change(bed_type, number):
 
 
 @pytest.mark.parametrize(
-    ("bed_type", "company_id", "chosen"), [("gerbrsi", 1003, None), ("rmt_relax", 45, "14"), ("enwo", 319, None), ("enwo", 1200, None)],
+    ("bed_type", "company_id", "chosen"), [("gerbrsi", 1003, None), ("rmt_relax", 45, "14"), ("gerbrsi", 300, None), ("enwo", 319, None), ("enwo", 1200, None)],
 )
 async def test_the_setup_form_starts_on_the_advertised_model(hass, bed_type, company_id, chosen):
     from custom_components.adjustable_bed.config_flow import AdjustableBedConfigFlow
@@ -289,7 +294,9 @@ async def test_a_discovered_sofa_is_set_up_with_its_model(hass):
     flow._async_transport_note = AsyncMock(return_value="")
     result = await flow.async_step_bluetooth(advertisement(1003))
     assert result["step_id"] == "bluetooth_disambiguate"
-    assert select_options(result, "bed_type_choice")["gerbrsi"] == "GERBRSI (博蕊斯) app"
+    assert select_options(result, "bed_type_choice")["gerbrsi"] == (
+        "GERBRSI (博蕊斯) / Sofaland (索菲尼) app"
+    )
     result = await flow.async_step_bluetooth_disambiguate({"bed_type_choice": "gerbrsi"})
     result = await flow.async_step_bluetooth_confirm({CONF_BED_TYPE: "gerbrsi"})
     assert result["step_id"] == "profile_questions"
@@ -724,6 +731,68 @@ def test_a_clock_the_app_cannot_set_is_refused(changes, error):
     controller, _ = make("gerbrsi", 7)
     with raises_key(error):
         controller.validate_alarm(clock(**changes))
+
+
+# Sofaland
+
+
+def test_sofaland_sends_gerbrsis_frames():
+    for _, _, literal in SOFALAND["vectors"]:
+        frame = bytes.fromhex(literal)
+        code, value = int.from_bytes(frame[2:4], "little"), int.from_bytes(frame[4:], "little")
+        counters = easyctrl.Counters()
+        build = counters.control if frame[1] == codec.CONTROL else counters.setting
+        assert build(code, value) == frame
+    assert {*app.NOT_BEDS} == {*SOFALAND["not_beds"]}
+
+
+@pytest.mark.parametrize("number", [13, 109, 110, 111, 118])
+def test_a_split_back_keeps_the_side_the_app_shows(number):
+    names = {"left+right back": "both backs", "foot": "feet", "all": "all motors"}
+    parts = [names.get(part, part) for part in SOFALAND["models"][str(number)]["parts"]]
+    assert [axis.label for axis in app.MODELS["gerbrsi"][number].axes] == parts
+
+
+def test_an_easyctrl_bed_with_sofalands_number_is_left_alone():
+    data = {CONF_BED_TYPE: "easyctrl", "product_type": "300", "address": ADDRESS}
+    assert recommend_profile(data, advertisement(300), {}) is None
+
+
+@pytest.mark.parametrize("row", SOFALAND["alarms"], ids=lambda row: row[0])
+async def test_sofaland_alarms(row, set_now):
+    name, text, days, today, offset, wake, massage, back, literals = row
+    hour, minute = map(int, text.split()[1].rstrip(",").split(":"))
+    now = datetime(2026, 12, 21 + today, hour, minute)
+    ring = now + timedelta(seconds=offset)
+    controller, coordinator = make("gerbrsi", 100)
+    await controller.start_notify()
+
+    async def program():
+        set_now(now)
+        await controller.configure_alarm(
+            clock(
+                hour=ring.hour,
+                minute=ring.minute,
+                weekdays=tuple(days),
+                reference_time=now,
+                slot=1 if wake else 2,
+                massage=wake and massage,
+                wake_action="backrest" if wake and back else "none",
+            )
+        )
+
+    assert await timeline(coordinator, program) == list(zip((0, 150), literals, strict=True)), name
+
+
+async def test_sofaland_model_300_has_no_memory_or_clock():
+    controller, coordinator = make("gerbrsi", 300)
+    await controller.start_notify()
+    assert controller.memory_slot_count == 0 and controller.alarm_capability is None
+    assert not [s for s in controller.controller_button_specs if s.key.startswith("program_")]
+    with pytest.raises(ValueError):
+        await controller.preset_memory(1)
+    await controller.preset_zero_g()
+    assert frames(coordinator) == ["0201030300000000"]
 
 
 # Storage bed password
