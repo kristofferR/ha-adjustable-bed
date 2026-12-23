@@ -7886,7 +7886,7 @@ you can retry turning it off. Remote 13 offers scheduled massage only.
 | 4 | 90566, 89927, 92169 | none | Flat, Zero-G, TV, Qs, Memory 1, Memory 2 | yes | yes | yes | yes | Zero Gravity, TV, M1, M2, None |
 | 5 | 90188, 92177 | Lumbar | Flat, Zero-G, Qs, Memory 1 | yes | yes | yes | yes | Zero Gravity, QS, M1, None |
 | 6 | 90192 | Extra section | Flat, Zero-G, Qs, Memory 1 | yes | yes | yes | yes | Zero Gravity, QS, M1, None |
-| 7 | 91869, 91871, 92379 | Extra section | Flat, Zero-G, Tilt, Memory 1 | yes | yes | yes | yes | Zero Gravity, M1, None |
+| 7 | 91869, 91871, 92379 | Extra section, Tilt | Flat, Zero-G, Memory 1 | yes | yes | yes | yes | Zero Gravity, M1, None |
 | 8 | 93567 | Head and foot | Flat, Zero-G, TV, Qs, Memory 1, Memory 2 | no | yes | no | no | Zero Gravity, TV, M1, M2, None |
 | 9 | 93372 | Head and foot | Flat, Zero-G, TV, Qs, Memory 1, Memory 2 | yes | yes | yes | yes | Zero Gravity, TV, M1, M2, None |
 | 10 | 93375 | Mid-body | Flat, Zero-G, TV, Qs, Memory 1, Memory 2 | yes | yes | no | yes | Zero Gravity, TV, M1, M2, None |

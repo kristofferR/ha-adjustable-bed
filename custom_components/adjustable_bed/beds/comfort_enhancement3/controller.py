@@ -236,7 +236,8 @@ class ComfortEnhancement3Controller(OkinWakeController):
                     "Tilt",
                     lambda c: _apex(c).move("tilt"),
                     scheduler_resource="*",
-                    hold=ControllerHoldSpec("tilt"),
+                    # A tap follows the movement per tap, like a press of the button.
+                    hold=ControllerHoldSpec("tilt", 200, tap_before_hold=True),
                     invalidates_position=True,
                     card=CARD_PRESETS,
                     translation_key="apex_tilt",

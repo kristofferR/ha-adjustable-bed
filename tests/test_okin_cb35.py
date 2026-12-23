@@ -25,6 +25,8 @@ from custom_components.adjustable_bed.const import (
 )
 from custom_components.adjustable_bed.coordinator import AdjustableBedCoordinator
 from custom_components.adjustable_bed.profiles.okin_5a import OKIN_CB35
+from tests.hold_lease_wire import virtual_clock
+from tests.test_shared_action_hardening import beds
 
 
 @pytest.fixture
@@ -470,3 +472,46 @@ async def test_stop_after_preset_disconnect_keeps_bounded_interrupt_window(
             assert (coordinator.okin_cb35_preset_started_at is None) is expired
         finally:
             await coordinator.async_shutdown()
+
+
+@pytest.mark.parametrize("route", ["bed", "cover"])
+async def test_stop_reconnects_a_paired_side_whose_preset_outlives_its_link(hass, route):
+    async with beds(hass, topology="sequential", connected=False) as made:
+        pair, bed = made.pair, made.items[0]
+        assert pair is not None
+        links: list[list[bytes]] = []
+
+        async def connect(**kwargs):
+            if bed.is_connected:
+                return True
+            assert await bed.fake_connect(**kwargs)
+            frames: list[bytes] = []
+            links.append(frames)
+            bed.client.write_gatt_char = AsyncMock(
+                side_effect=lambda _char, data, **_kwargs: frames.append(bytes(data))
+            )
+            bed._controller = OkinCB35Controller(bed)
+            bed._controller._initialized = True
+            return True
+
+        async def stop() -> None:
+            if route == "bed":
+                await pair.async_stop_command(side="left")
+            else:
+                await pair.async_stop_motor(
+                    lambda ctrl: ctrl.move_feet_stop(), "motor:feet", side="left"
+                )
+
+        bed._offline_controller = OkinCB35Controller(bed)
+        bed.async_ensure_connected.side_effect = connect
+        bed.async_connect.side_effect = connect
+        with virtual_clock():
+            await pair.async_execute_controller_command(lambda ctrl: ctrl.preset_flat(), side="left")
+            assert not bed.is_connected
+            # The bed confirms nothing, so each Stop taps while the preset may still run.
+            await stop()
+            await stop()
+            await asyncio.sleep(45)
+            await stop()
+        tap = [_cmd(0x00)] + [_cmd(0x0F)] * 3
+        assert links[1:] == [tap, tap]

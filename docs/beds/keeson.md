@@ -4297,7 +4297,7 @@ separately advertising receivers, use the ordinary two-address combined bed.
 | Feature | Supported |
 |---------|-----------|
 | Motor control | ✅ Exact product-labelled held buttons, including dual-head, tilt and lumbar layouts |
-| Hold until release | ✅ Every held button, as a [renewable hold](../SERVICES.md#renewable-holds) through `hold_control` |
+| Hold until release | ✅ Every held button, as a [renewable hold](../SERVICES.md#renewable-holds) through `hold_control`. A position key ends after 3.5 seconds, before the bed saves over it |
 | Split sides | ✅ Opt-in Left / Right / Both for P1 products, one Bluetooth address |
 | P2 split sides | ❌ No side field in this six-byte protocol |
 | Presets and memory | ✅ Product-labelled buttons; no invented memory slots or programming |
