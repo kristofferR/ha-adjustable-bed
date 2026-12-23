@@ -33,8 +33,6 @@ from .neomotion import MotionController
 from .qualified import Receiver, _Session, ordered_receivers
 
 if TYPE_CHECKING:
-    from collections.abc import Callable
-
     from bleak import BleakClient
 
     from ...alarm import AlarmRequest
@@ -83,7 +81,6 @@ class MotionAppController(MotionController):
     """Shared session, alarm, Flat hold and automatic-light behavior of these apps."""
 
     key_prefix: str
-    data_notify_ms: int
     resume_queries: Schedule
     """Queries the app repeats when it returns to the foreground on a bed with a light."""
     alarm_level_keys = HEAD_FOOT_LEVELS
@@ -101,12 +98,6 @@ class MotionAppController(MotionController):
     def _wrapped_name(self, receiver: Receiver) -> bool:
         # The app checks the FF12 flag first, independently of the final name target.
         return all(data.uuid.lower() != codec.TRANSPORTS["g1"].notify_uuid for data in receiver.data_channels)
-
-    async def start_notify(self, callback: Callable[[str, float], None] | None = None) -> None:
-        if self._session is None or not self._current(self._session):
-            if await self._pause(self.data_notify_ms, self._coordinator.cancel_command):
-                raise BedNotConnectedError(self.readiness_error)
-        await super().start_notify(callback)
 
     def _receive_name(self, session: _Session, payload: bytes) -> None:
         # Dispatch protocol reports on either subscription. Never trace name data.

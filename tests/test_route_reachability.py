@@ -232,16 +232,22 @@ def ativita_cases() -> Iterator[Case]:
     from custom_components.adjustable_bed.codec import ativita as wire
     from custom_components.adjustable_bed.profiles import ativita as app
 
+    def section(key: str) -> str:
+        return {"@U": "U", "P": "O", "T": "V", "I": "V", "H": "V", "J": "V"}.get(key, key.removeprefix("W"))
+
     for profile, settings in app.PROFILES.items():
+        if profile == "ativita_lite":
+            continue
         for dual in (False, True):
             name = profile + (":dual" if dual else "")
             rows = {
                 f"{bank}:{code}": wire.motion(bank, code)
                 for bank in app.BANKS if dual or bank == "M"
                 for code in ("", *wire.DIRECTIONS)
+                if "M" not in settings.sections_off
             }
             for key, options in {
-                **app.TIMERS,
+                **settings.timers,
                 "L": app.QUANTICA["M" if dual else "H"],
                 "F": range(1, len(app.SIDES) + 1),
                 "@U": range(1, len(app.SIDES) + 1),
@@ -253,12 +259,35 @@ def ativita_cases() -> Iterator[Case]:
             }.items():
                 if key in ("WO", "O", "P") and not settings.manual_light:
                     continue  # Only the routine rows below can write these settings.
+                if section(key) in settings.sections_off:
+                    continue
                 for option in options:
                     rows[f"{key}{option}"] = wire.setting(key, option)
             for routine, card in app.ROUTINES.items():
                 for frame in app.routine_frames(card, set()):
                     rows[f"{routine}:{frame.decode()}"] = frame
+            for day in settings.day_codes:
+                rows |= {f"{day}{on}": wire.setting("R" + day, on) for on in (0, 1)}
             yield Case("ativita", name, scenario(name), rows)
+
+    lite = app.PROFILES["ativita_lite"]
+    codes = ((), *((code,) for code in wire.DIRECTIONS), *lite.combined.values())
+    rows = {"+".join(code) or "stop": wire.motion("M", *code) for code in codes}
+    for key, options in {
+        **lite.timers, "L": app.QUANTICA["H"], "B": range(1, 21, 19), "D": (10,),
+        "F": range(1, 4), "O": range(1, 14), "H": (1, 10), "I": (1, 4),
+        **dict.fromkeys(("N", "WB", "WV", "WU", "WO", "WL", "WG", "RRE"), (0, 1)),
+        **{"R" + day: (0, 1) for day in wire.DAYS},
+    }.items():
+        rows |= {f"{key}{option}": wire.setting(key, option) for option in options}
+    yield Case("ativita", "ativita_lite", scenario("ativita_lite"), rows)
+    # A head-only board with two zones: N slots stay in every movement write.
+    rows = {
+        "+".join(code) or "stop": wire.motion("M", *code, absent=("PC", "PB"))
+        for code in ((), ("CC",), ("CB",))
+    }
+    rows |= {f"points {on}": wire.points("s", set(on)) for on in ((0,), (3,), (0, 3))}
+    yield Case("ativita", "ativita_lite:partial", scenario("ativita_lite:partial"), rows)
 
 
 def auping_cases() -> Iterator[Case]:
@@ -396,6 +425,26 @@ def dream_motion_cases() -> Iterator[Case]:
             "dream_motion", layout, scenario(sid, receiver_options={"sensor_report": False}),
             {label: bytes.fromhex(DREAM_MOTION[label]) for label in labels},
         )
+
+
+def dream_relax_cases() -> Iterator[Case]:
+    """Dream Relax 1.0.1: every live frame the app shows for each of its three beds."""
+    from tests.jiecang_vectors import DREAM_RELAX
+
+    everywhere = {key: DREAM_RELAX[key] for key in ("P1.release", "P1.reset")}
+    one_byte = {
+        key: frame for key, frame in DREAM_RELAX.items()
+        if key.startswith("P1") and "massage" not in key and "query" not in key
+    }
+    massage = {key: frame for key, frame in DREAM_RELAX.items() if "massage" in key}
+    middle = {key: frame for key, frame in DREAM_RELAX.items() if key.startswith("P2") and "query" not in key}
+    for model, frames in (
+        ("sydney", one_byte), ("vienna", one_byte | massage), ("middle_rail", middle),
+    ):
+        sid = "dream_relax" if model == "vienna" else f"dream_relax:{model}"
+        yield Case("dream_relax", model, scenario(sid), {
+            key: bytes.fromhex(frame) for key, frame in (everywhere | frames).items()
+        })
 
 
 def smart_bed_lea_cases() -> Iterator[Case]:
@@ -1452,7 +1501,7 @@ def cnzxa_cases() -> Iterator[Case]:
 
 
 def relax_remote_cases() -> Iterator[Case]:
-    """Each distinct motor and page layout of the three reports' model tables."""
+    """Each distinct motor and page layout of the four reports' model tables."""
 
     def frame(code: int, value: int = 0, kind: int = 1) -> bytes:
         return bytes((kind,)) + code.to_bytes(2, "little") + value.to_bytes(4, "little")
@@ -1461,10 +1510,12 @@ def relax_remote_cases() -> Iterator[Case]:
         seen: set[str] = set()
         for number, row in report["models"].items():
             layout = json.dumps({key: value for key, value in row.items() if key != "name"})
+            # The app sends a color with Light off, whichever was shown last.
+            colored_off = [0x500, 0xFFFFFF80] in row["codes"]
             if layout in seen:
                 continue
             seen.add(layout)
-            rows: dict[str, Frames] = {"stop": frame(1)}
+            rows: dict[str, Frames] = {"stop": frame(1)} if row["axes"] else {}
             for up, down, stop in row["axes"]:
                 rows |= {f"{code:04x}": frame(code) for code in (up, down)}
                 if bed_type != "cheers_relax" or row["screen"] == "Four":
@@ -1472,16 +1523,30 @@ def relax_remote_cases() -> Iterator[Case]:
             for code in row["codes"]:
                 command, value = code if isinstance(code, list) else (code, 0)
                 rows[f"{command:04x}:{value}"] = frame(command, value)
+            if colored_off:
+                # Every other light control may run first, so accept its color too.
+                rows["0500:4294967168"] = tuple(
+                    frame(0x500, color) for color in (0xFFFFFF80, 0xFFFFFF7F, 0xFFFFFFFF)
+                )
             if row.get("led"):
                 rows |= {"level": frame(0x501, 0xFFFFFF7F), "save": frame(0x50F, 0xFFFFFFFF)}
             if row.get("led") or [0x501, 0xFFFFFF80] in row["codes"]:
                 rows |= {"light time": frame(0x1101, 10, 3)}
             if row.get("clocks"):
-                rows |= {f"clock {code:04x}": frame(code) for code in (0x412, 0x415)}
-                rows |= {
-                    "wake clock": frame(0x411, 0x0104),
-                    "sleep clock": frame(0x414, 0x0103),
-                }
+                rows |= {"wake clock": frame(0x411, 0x0104), "wake clock off": frame(0x412)}
+                if bed_type == "enwo":
+                    rows |= {
+                        "sleep countdown": tuple(frame(0x441, 60 * m) for m in range(1, 121)),
+                        "sleep countdown function": frame(0x442, 3),
+                        "sleep countdown off": frame(0x443),
+                    }
+                else:
+                    rows |= {
+                        "sleep clock": frame(0x414, 0x0103),
+                        "sleep clock off": frame(0x415),
+                    }
+            if bed_type == "enwo" and not row["axes"]:
+                rows |= {f"read {code:04x}": frame(code, kind=4) for code in (0x301, 0x321)}
             if row.get("password"):
                 rows |= {
                     "enter password": frame(0xF000, 123456, 3),
@@ -1516,7 +1581,7 @@ def _relax_remote_actions(controller: Any) -> Iterator[Operation]:
     if controller.profile.clocks:
         now = dt_util.now()
         ring = now + timedelta(hours=1)
-        for slot in (1, 2):
+        for slot in range(1, controller.alarm_capability.slots + 1):
             for enabled in (True, False):
                 request = AlarmRequest(
                     enabled=enabled, hour=ring.hour, minute=ring.minute,
@@ -2254,6 +2319,7 @@ FAMILIES: tuple[Callable[[], Iterator[Case]], ...] = (
     vitapur_cases,
     dream_motion_cases,
     smart_bed_lea_cases,
+    dream_relax_cases,
     avocado_2_cases,
     avocado_plus_cases,
     richmat_remote_app_cases,

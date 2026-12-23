@@ -2,8 +2,7 @@
 
 from __future__ import annotations
 
-from contextlib import ExitStack
-from dataclasses import asdict, dataclass, field, replace
+from dataclasses import asdict, dataclass, replace
 from typing import TYPE_CHECKING, Final
 
 from homeassistant.util import dt as dt_util
@@ -13,8 +12,8 @@ from ...codec import jiecang as codec
 from ...const import CONF_HAS_LIGHT, CONF_HAS_MASSAGE
 from ...errors import BedNotConnectedError
 from ...profiles.jiecang import DUROFLEX_NAME_NOTIFY_MS, DUROFLEX_STANDARD, DUROFLEX_WAVE, Layout
-from ...state_keys import UNDER_BED_LIGHTS_ON, massage_intensity
-from .qualified import QualifiedJiecangController, Receiver, _Session, qualify_receiver
+from .accessories import AccessoryController, AccessorySession
+from .qualified import Receiver, qualify_receiver
 
 if TYPE_CHECKING:
     import asyncio
@@ -28,7 +27,6 @@ if TYPE_CHECKING:
 
 
 _WAKE_ACTIONS: Final[tuple[codec.Wake, ...]] = ("flat", "zero_g", "anti_snore", "memory_1", "memory_2")
-_MASSAGE_ZONES: Final[dict[str, codec.MassageZone]] = {"head": "back", "foot": "legs", "right": "right"}
 
 
 def select_receiver(client: BleakClient, address: str, variant: str | None) -> Receiver:
@@ -41,15 +39,12 @@ def select_receiver(client: BleakClient, address: str, variant: str | None) -> R
 
 
 @dataclass(slots=True)
-class _DuroflexSession(_Session):
-    light: bool | None = None
-    massage_reports: dict[str, int] = field(default_factory=dict)
+class _DuroflexSession(AccessorySession):
     alarm_visible: bool = False
     alarm: codec.AlarmState | None = None
-    clock_requested: bool = False
 
 
-class DuroflexWaveController(QualifiedJiecangController[_DuroflexSession]):
+class DuroflexWaveController(AccessoryController[_DuroflexSession]):
     address_error = "duroflex_address"
     gatt_error = "duroflex_gatt"
     layout_error = "duroflex_layout"
@@ -60,55 +55,27 @@ class DuroflexWaveController(QualifiedJiecangController[_DuroflexSession]):
         self, coordinator: AdjustableBedCoordinator, layout: Layout = DUROFLEX_STANDARD, *,
         has_light: bool = False, has_massage: bool = False,
     ) -> None:
-        super().__init__(coordinator, DUROFLEX_WAVE, layout, _DuroflexSession)
         self._split = layout in {"standard_3_split_upper", "split_series"}
-        self._has_light = has_light
-        self._has_massage = has_massage
+        super().__init__(
+            coordinator, DUROFLEX_WAVE, layout, _DuroflexSession, has_light=has_light, has_massage=has_massage,
+            massage_zones={"head": "back", "right": "right"} if self._split else {"head": "back", "foot": "legs"},
+        )
         self._alarm_seen = False
         self._clock_seen = False
 
     def _on_report(self, session: _DuroflexSession, report: codec.Notification) -> None:
-        if report.clock_requested:
-            self._clock_seen = session.clock_requested = True
-            if session.admitted:
-                self._coordinator.hass.async_create_task(self._answer_clock(session))
+        super()._on_report(session, report)
+        self._clock_seen |= report.clock_requested
         if report.alarm_visible:
             self._alarm_seen = session.alarm_visible = True
         if report.alarm is not None:
             session.alarm = report.alarm
-        if self._has_light and report.legacy_light is not None:
-            session.light = report.legacy_light
-            self.forward_controller_state_updates(UNDER_BED_LIGHTS_ON(session.light))
-        if self._has_massage:
-            values = (("head", report.massage_back), ("right" if self._split else "foot", report.massage_legs))
-            for zone, value in values:
-                if value is not None:
-                    session.massage_reports[zone] = session.massage_reports.get(zone, 0) + 1
-                    self.forward_controller_state_updates(
-                        massage_intensity(zone)(self.profile.massage_levels.index(value))
-                    )
-
-    async def _answer_clock(self, session: _DuroflexSession) -> None:
-        async def send(controller: BedController) -> None:
-            if controller is self and self._current(session):
-                await self.sync_clock()
-
-        await self._coordinator.async_execute_controller_command(
-            send, cancel_running=False, read_positions_after_operation=False,
-            admit_if=lambda: self._current(session),
-        )
 
     async def _finish_startup(self, session: _DuroflexSession, cancel: asyncio.Event) -> None:
         if session.clock_requested and not await self._write(
             session, codec.clock(dt_util.now()), cancel, command_frame=False,
         ):
             raise BedNotConnectedError(self.readiness_error)
-
-    async def move_head_up(self) -> None:
-        await self._move_axis("head" if "head" in self.profile.layouts[self._configured_layout] else "back", True)
-
-    async def move_head_down(self) -> None:
-        await self._move_axis("head" if "head" in self.profile.layouts[self._configured_layout] else "back", False)
 
     @property
     def motor_control_specs(self) -> tuple[MotorControlSpec, ...]:
@@ -124,106 +91,13 @@ class DuroflexWaveController(QualifiedJiecangController[_DuroflexSession]):
         )
 
     @property
-    def supports_lights(self) -> bool:
-        return self._layout_verified and self._has_light
-
-    @property
-    def supports_light_toggle_control(self) -> bool:
-        return self.supports_lights
-
-    @property
-    def supports_light_state_feedback(self) -> bool:
-        return self.supports_lights
-
-    @property
-    def publishes_rgb_light_state(self) -> bool:
-        return True
-
-    async def lights_toggle(self) -> None:
-        if not self.supports_lights:
-            raise self.not_supported("under-bed light")
-        session = self._live()
-        target = None if session.light is None else not session.light
-        # On/off needs a fresh report before another relative write.
-        session.light = None
-        with self.sent_state(
-            UNDER_BED_LIGHTS_ON(target),
-            is_current=lambda: self._current(session) and session.light is None,
-        ):
-            await self._tap(codec.light_toggle(), self.profile.recall)
-
-    async def _set_light(self, enabled: bool) -> None:
-        light = self._live().light
-        if light is None:
-            raise self.not_supported("light on/off without receiver state")
-        if light != enabled:
-            await self.lights_toggle()
-
-    async def lights_on(self) -> None:
-        await self._set_light(True)
-
-    async def lights_off(self) -> None:
-        await self._set_light(False)
-
-    @property
-    def supports_massage(self) -> bool:
-        return self._layout_verified and self._has_massage
-
-    @property
-    def supports_massage_intensity_control(self) -> bool:
-        return self.supports_massage
-
-    supports_massage_off_control = supports_massage_mode_step_control = supports_massage_intensity_control
-
-    @property
-    def massage_intensity_max(self) -> int:
-        return len(self.profile.massage_levels) - 1
-
-    @property
-    def massage_intensity_zones(self) -> list[str]:
-        return ["head", "right" if self._split else "foot"]
-
-    async def set_massage_intensity(self, zone: str, level: int) -> None:
-        if not self.supports_massage or zone not in self.massage_intensity_zones:
-            raise self.not_supported("massage zone")
-        if not 0 <= level <= self.massage_intensity_max:
-            raise self.not_supported("massage level")
-        frame = codec.massage(_MASSAGE_ZONES[zone], self.profile.massage_levels[level])
-        await self._write_massage_levels(frame, {zone: level})
-
-    async def _write_massage_levels(self, frame: bytes, levels: dict[str, int]) -> None:
-        session = self._live()
-        with ExitStack() as updates:
-            for zone, level in levels.items():
-                reports = session.massage_reports.get(zone, 0)
-                updates.enter_context(self.sent_state(
-                    massage_intensity(zone)(level),
-                    is_current=lambda zone=zone, reports=reports: (
-                        self._current(session) and session.massage_reports.get(zone, 0) == reports
-                    ),
-                ))
-            await self.write_command(frame)
-
-    async def massage_mode_step(self) -> None:
-        if not self.supports_massage:
-            raise self.not_supported("massage")
-        await self.write_command(codec.massage_mode())
-
-    async def massage_off(self) -> None:
-        if not self.supports_massage:
-            raise self.not_supported("massage")
-        await self._write_massage_levels(
-            codec.massage_stop(), dict.fromkeys(self.massage_intensity_zones, 0),
-        )
-
-    @property
     def supports_clock_sync(self) -> bool:
         return self._clock_seen
 
     async def sync_clock(self) -> None:
         if not self._live().clock_requested:
             raise self.not_supported("clock")
-        await self.write_command(codec.clock(dt_util.now()))
+        await super().sync_clock()
 
     @property
     def alarm_capability(self) -> AlarmCapability | None:

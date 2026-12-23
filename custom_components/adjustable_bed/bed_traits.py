@@ -71,6 +71,7 @@ from .const import (
     BED_TYPE_DEWERT_SMART_REMOTE,
     BED_TYPE_DOUBLESLEEP,
     BED_TYPE_DREAM_MOTION,
+    BED_TYPE_DREAM_RELAX,
     BED_TYPE_DREAMOTION_SMART,
     BED_TYPE_DUNLOPILLO,
     BED_TYPE_DUNLOPILLO_OFFLINE,
@@ -208,6 +209,7 @@ from .const import (
     BED_TYPE_SIMMONS,
     BED_TYPE_SIMMONS_BLUE,
     BED_TYPE_SLEEP_ASSIST_PRO,
+    BED_TYPE_SLEEP_AZ,
     BED_TYPE_SLEEP_NUMBER,
     BED_TYPE_SLEEP_NUMBER_MCR,
     BED_TYPE_SLEEP_SMARTER,
@@ -430,6 +432,11 @@ _ICTRL: Final = replace(
     _NO_ANGLES_SCOPED, owns_device_info_reads=True, single_address_native_both=False,
     session_bound_stop=True, scoped_hold_release=True, single_command_target=True,
 )
+_ATIVITA: Final = replace(
+    _NO_ANGLES_SCOPED, session_bound_stop=True, scoped_hold_release=True,
+    single_command_target=True, owns_device_info_reads=True,
+    single_address_native_both=False, connection_timeout=10,
+)
 _NO_ANGLES_PERSISTENT: Final = BedTraits(no_angle_feedback=True, persistent_connection=True)
 _PERCENT_FEEDBACK_SCOPED: Final = BedTraits(
     position_feedback=True, percentage_positions=True, connection_scoped_state=True
@@ -611,11 +618,8 @@ _BED_TRAITS: Final[dict[str, BedTraits]] = {
         single_address_native_both=False, single_command_target=True, allow_position_estimates=False,
         scoped_hold_release=True,
     )),
-    **dict.fromkeys(ATIVITA_BED_TYPES, replace(
-        _NO_ANGLES_SCOPED, session_bound_stop=True, scoped_hold_release=True,
-        single_command_target=True, owns_device_info_reads=True,
-        single_address_native_both=False, connection_timeout=10,
-    )),
+    **dict.fromkeys(ATIVITA_BED_TYPES, _ATIVITA),
+    BED_TYPE_SLEEP_AZ: replace(_ATIVITA, allow_position_estimates=False),
     BED_TYPE_OKIN_MOTIONBED: replace(_NO_ANGLES, owns_device_info_reads=True),
     BED_TYPE_OKIMATTMOTION: replace(_NO_ANGLES, owns_device_info_reads=True),
     BED_TYPE_COMFORT_ENHANCEMENT3: replace(_NO_ANGLES_SCOPED, owns_device_info_reads=True),
@@ -1035,6 +1039,10 @@ _BED_TRAITS: Final[dict[str, BedTraits]] = {
         _NO_ANGLES_SCOPED, owns_device_info_reads=True, single_address_native_both=False,
         cancellation_only_stop=True, single_command_target=True,
     ),
+    BED_TYPE_DREAM_RELAX: replace(
+        _NO_ANGLES_SCOPED, owns_device_info_reads=True, single_address_native_both=False,
+        cancellation_only_stop=True, single_command_target=True,
+    ),
     BED_TYPE_SMART_BED_LEA: replace(
         _NO_ANGLES_SCOPED, owns_device_info_reads=True, single_address_native_both=False,
         cancellation_only_stop=True, single_command_target=True,
@@ -1262,6 +1270,7 @@ _KINDS: Final[dict[str, DeviceKind]] = {
     BED_TYPE_ORTHO_WELL: DeviceKind.MATTRESS,
     BED_TYPE_ORTHOWELL_SMART: DeviceKind.MATTRESS,
     BED_TYPE_FITBED: DeviceKind.MATTRESS,
+    BED_TYPE_SLEEP_AZ: DeviceKind.MATTRESS,
     **dict.fromkeys(GLAMOUR_BED_TYPES, DeviceKind.MATTRESS),
     "aireloom_adapt": DeviceKind.MATTRESS,
     "ibedflex": DeviceKind.MATTRESS,
@@ -1313,6 +1322,13 @@ _VARIANT_KINDS: Final[dict[tuple[str, str], DeviceKind]] = {
         for bed_type, models in relax_remote.MODELS.items()
         for number, model in models.items()
         if model.seat
+    },
+    # The heated bed of the Enwo app has no motors.
+    **{
+        (bed_type, str(number)): DeviceKind.MATTRESS
+        for bed_type, models in relax_remote.MODELS.items()
+        for number, model in models.items()
+        if not model.axes
     },
     (BED_TYPE_RICHMAT_APP, "FWRM"): DeviceKind.DESK,
     (BED_TYPE_RICHMAT_APP, "WFRM"): DeviceKind.DESK,
@@ -1554,7 +1570,7 @@ MASSAGE_SETTING_UNUSED_BED_TYPES: Final = frozenset(
      BED_TYPE_GMMOTORS_302,
      "glideaway_motion", "gmmotor", "gmmotor_sleep_mm", "gmmotor_sleep_sxb", "goodvibe",
      "hjbed", "hush_base", "hush_remote", "hush_sleep_mm", "hush_sleep_sxb", "jalon",
-     "leggett_lp_legacy", BED_TYPE_ADAPTIQ, "logicdata_air_pump", "luuna", "malouf_app", "mlily", BED_TYPE_MLILY_CLASSIC,
+     "leggett_lp_legacy", BED_TYPE_ADAPTIQ, "logicdata_air_pump", "lotus_slimflex", "luuna", "malouf_app", "mlily", BED_TYPE_MLILY_CLASSIC,
      BED_TYPE_COSYWORLD, "motion_bed", "motomotion", "motosleep", "octo", "okin_motionbed", "okin_rf_eco_bt",
      "air_pedic", "kingsdown", BED_TYPE_BTVIBRO,
      "sven", "sinca_comfort", "omazz_adjusto_iii", "personal_comfort", "instant_comfort", "roewa", "avek", "bryte", "active_sleep", "paramount", "qplus_app", "remacro", "resident", "reverie",

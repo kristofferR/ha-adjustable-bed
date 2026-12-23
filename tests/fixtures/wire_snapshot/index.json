@@ -1710,6 +1710,10 @@
       "logicdata_app:tablet:p1:standard_2:t1",
       "logicdata_app:tablet:p2:middle:t1"
     ],
+    "lotus_slimflex": [
+      "lotus_slimflex",
+      "lotus_slimflex:split_wwr"
+    ],
     "lowrider": [
       "lowrider",
       "lowrider:write"
@@ -2717,6 +2721,20 @@
       "cheers_relax:5",
       "cheers_relax:6",
       "cheers_relax:9",
+      "enwo",
+      "enwo:115",
+      "enwo:118",
+      "enwo:1200",
+      "enwo:125",
+      "enwo:128",
+      "enwo:312",
+      "enwo:313",
+      "enwo:314",
+      "enwo:315",
+      "enwo:316",
+      "enwo:317",
+      "enwo:318",
+      "enwo:322",
       "gerbrsi",
       "gerbrsi:1",
       "gerbrsi:1000",
@@ -2748,6 +2766,7 @@
       "gerbrsi:15",
       "gerbrsi:2",
       "gerbrsi:3",
+      "gerbrsi:300",
       "gerbrsi:4",
       "gerbrsi:5",
       "rmt_relax",

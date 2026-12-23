@@ -5,7 +5,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import math
-from collections.abc import Callable, Mapping
+from collections.abc import Awaitable, Callable, Mapping
 from functools import partial
 from typing import TYPE_CHECKING, Any
 
@@ -207,19 +207,24 @@ class AdjustableBedAssumedLight(AdjustableBedEntity, RestoreEntity, LightEntity)
             self._attr_is_on = last_state.state == STATE_ON
 
     async def async_turn_on(self, **kwargs: object) -> None:
-        """Toggle only when the current estimate is off."""
+        """Send light-on, or toggle when the current estimate is off."""
         await self._async_set_state(True)
 
     async def async_turn_off(self, **kwargs: object) -> None:
-        """Toggle only when the current estimate is on."""
+        """Send light-off, or toggle when the current estimate is on."""
         await self._async_set_state(False)
 
     async def _async_set_state(self, is_on: bool) -> None:
         """Check and update the estimate inside the coordinator's command lock."""
 
         async def set_state(ctrl: BedController) -> None:
-            if self._attr_is_on != is_on:
-                await self._async_toggle_to(ctrl, is_on)
+            if (
+                ctrl.supports_explicit_light_on_control is True
+                and ctrl.supports_explicit_light_off_control is True
+            ):
+                await self._async_send_to(ctrl.lights_on if is_on else ctrl.lights_off, is_on)
+            elif self._attr_is_on != is_on:
+                await self._async_send_to(ctrl.lights_toggle, is_on)
 
         await self._coordinator.async_execute_controller_command(set_state, cancel_running=False)
 
@@ -227,12 +232,12 @@ class AdjustableBedAssumedLight(AdjustableBedEntity, RestoreEntity, LightEntity)
         """Always send one native toggle, then invert the estimate."""
 
         async def toggle(ctrl: BedController) -> None:
-            await self._async_toggle_to(ctrl, not self._attr_is_on)
+            await self._async_send_to(ctrl.lights_toggle, not self._attr_is_on)
 
         await self._coordinator.async_execute_controller_command(toggle, cancel_running=False)
 
-    async def _async_toggle_to(self, ctrl: BedController, is_on: bool) -> None:
-        """Toggle, then move the estimate only if the toggle reached the light.
+    async def _async_send_to(self, send: Callable[[], Awaitable[None]], is_on: bool) -> None:
+        """Send one light command, then move the estimate only if it reached the light.
 
         An unsent toggle must not invert the estimate for good. Its first frame
         is the toggle, so a partly sent one counts, also when cancellation
@@ -245,7 +250,7 @@ class AdjustableBedAssumedLight(AdjustableBedEntity, RestoreEntity, LightEntity)
                 self.async_write_ha_state()
 
         with delivered(show):
-            await ctrl.lights_toggle()
+            await send()
 
 
 class AdjustableBedLight(AdjustableBedEntity, RestoreEntity, LightEntity):

@@ -4,12 +4,14 @@ from __future__ import annotations
 
 import asyncio
 from collections.abc import Callable
+from contextlib import suppress
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, Final
 
 from bleak import BleakClient
 from bleak.backends.characteristic import BleakGATTCharacteristic
 from homeassistant.util import dt as dt_util
+from homeassistant.util.hass_dict import HassKey
 
 from ...alarm import ALARM_WRITE_ADMISSION, AlarmCapability, AlarmRequest
 from ...card import CARD_AUDIO, CARD_MASSAGE, CARD_PRESETS
@@ -21,6 +23,7 @@ from ...command_scheduler import (
     note_frame_skipped,
     note_frame_written,
 )
+from ...const import DOMAIN
 from ...errors import BedNotConnectedError, invalid
 from ...execution import LATCHED_HOLD_CEILING_MS
 from ...profiles import ativita as app
@@ -46,12 +49,44 @@ if TYPE_CHECKING:
 
 # HA reconnect budget, not a protocol delay or a required configuration ACK.
 RECONNECT_GRACE_SECONDS = 1.0
+# The first reports name the point zones, so entities wait until the bed falls quiet.
+FIRST_REPORT_SECONDS = 1.0
+QUIET_SECONDS = 0.3
+FIRST_LAYOUT_SECONDS = 3.0
+
+_MOTORS: Final = (*app.AXES, "head_legs")
+# Each bed's stops still to send, by motor bank. They outlive the link and its controller.
+_OWED_STOPS: Final[HassKey[dict[str, dict[str, bytes]]]] = HassKey(f"{DOMAIN}_ativita_owed_stops")
+# The section each control sits in, and the row that hides it alone.
+_CONTROLS: Final = {
+    "B": ("B", "B"),
+    "C": ("B", "C"),
+    "D": ("B", "D"),
+    "N": ("B", "NField"),
+    "F": ("B", "F"),
+    "E": ("B", "E"),
+    "I": ("V", "I"),
+    "H": ("V", "H"),
+    "T": ("V", "T"),
+    "J": ("V", "JField"),
+    "audio_side": ("V", "FField"),
+    "audio_points": ("V", "E"),
+    "L": ("L", "LField"),
+    "O": ("O", "O"),
+    "P": ("O", "P"),
+    "U": ("U", "U"),
+    "@U": ("U", "@U"),
+}
 
 
 @dataclass(frozen=True, slots=True)
 class Link:
     client: BleakClient
     endpoint: BleakGATTCharacteristic
+
+
+class _OtherDirection(Exception):
+    """The bed reported another direction while a start waited to be written."""
 
 
 class AtivitaController(ProfileExecution[app.AtivitaProfile], BedController):
@@ -65,13 +100,18 @@ class AtivitaController(ProfileExecution[app.AtivitaProfile], BedController):
         self._routine: str | None = None
         self._routine_generation = 0
         previous = coordinator.capability_controller
-        self._pending_layout = (
-            previous._reported_layout | previous._pending_layout
-            if isinstance(previous, AtivitaController)
-            else set()
+        self._owed = coordinator.hass.data.setdefault(_OWED_STOPS, {}).setdefault(
+            coordinator.address.upper(), {}
         )
+        self._pending_layout: set[str] = set()
+        self._first_layout = True
+        if isinstance(previous, AtivitaController):
+            self._pending_layout = previous._reported_layout | previous._pending_layout
+            self._first_layout = previous._first_layout
         self._reported_layout: set[str] = set()
         self._layout_ready = asyncio.Event()
+        self._reported = asyncio.Event()
+        self._status_ended = asyncio.Event()
 
     @property
     def control_characteristic_uuid(self) -> str:
@@ -95,8 +135,8 @@ class AtivitaController(ProfileExecution[app.AtivitaProfile], BedController):
 
     @property
     def controller_entity_discovery_complete(self) -> bool:
-        # The stream has no end-of-configuration marker.
-        return False
+        # Only Ativitá Lite marks the end of its status.
+        return self.status.complete
 
     @property
     def stop_session_token(self) -> object | None:
@@ -129,6 +169,7 @@ class AtivitaController(ProfileExecution[app.AtivitaProfile], BedController):
         self._pending_layout.update(self._reported_layout)
         self._reported_layout.clear()
         self._layout_ready.clear()
+        self._status_ended.clear()
         self.status = self.profile.new_status()
         self._audio_points = self.status.selected
         endpoint = next(
@@ -153,6 +194,15 @@ class AtivitaController(ProfileExecution[app.AtivitaProfile], BedController):
                 endpoint, lambda sender, data: self._receive(link, sender, bytes(data))
             )
             self._live(link)
+            # The link that started a motion was lost before its stop.
+            for bank, stop in tuple(self._owed.items()):
+                await self._send(link, stop, asyncio.Event(), startup=True)
+                self._owed.pop(bank, None)
+            if (wait := self.profile.status_wait) is not None:
+                await self._send(link, wire.CONFIG, asyncio.Event(), startup=True)
+                await self._wait_for(self._status_ended, wait)
+                await self._send(link, wire.clock(dt_util.now()), asyncio.Event(), startup=True)
+                return
             start = asyncio.get_running_loop().time()
             await self._send(link, wire.clock(dt_util.now()), asyncio.Event(), startup=True)
             # Z1's independent admission delay starts 500 ms after subscription.
@@ -171,18 +221,37 @@ class AtivitaController(ProfileExecution[app.AtivitaProfile], BedController):
         # or a routine on this link.
         link = self._live()
         if self._pending_layout:
-            try:
-                async with asyncio.timeout(RECONNECT_GRACE_SECONDS):
-                    await self._layout_ready.wait()
-            except TimeoutError:
-                pass
-            self._live(link)
+            await self._wait_for(self._layout_ready, RECONNECT_GRACE_SECONDS)
+        elif self._first_layout and self.profile.points == "drawn":
+            await self._settle_first_layout()
+        self._live(link)
+        self._first_layout = False
         self._coordinator.cache_capability_controller(allow_partial=True)
+
+    @staticmethod
+    async def _wait_for(event: asyncio.Event, seconds: float) -> bool:
+        try:
+            async with asyncio.timeout(seconds):
+                return await event.wait()
+        except TimeoutError:
+            return False
+
+    async def _settle_first_layout(self) -> None:
+        """Wait for the first reports. Most apps' beds send no end marker."""
+        loop = asyncio.get_running_loop()
+        deadline = loop.time() + FIRST_LAYOUT_SECONDS
+        quiet = QUIET_SECONDS if self._reported.is_set() else FIRST_REPORT_SECONDS
+        while not self.status.complete and loop.time() < deadline:
+            self._reported.clear()
+            if not await self._wait_for(self._reported, quiet):
+                return
+            quiet = QUIET_SECONDS
 
     def on_disconnect(self) -> None:
         link = self._link
         self._link = self._failed = None
         self._layout_ready.set()
+        self._status_ended.set()
         # Retain only the control layout for offline entities and preflight.
         # The next subscription starts with fresh state and must prove its own gates.
         old = self.status
@@ -193,6 +262,7 @@ class AtivitaController(ProfileExecution[app.AtivitaProfile], BedController):
         self.status.limit = old.limit
         self.status.unit = old.unit
         self.status.packages = old.packages
+        self.status.complete = old.complete
         self.status.values["V"] = old.values["V"]
         self._audio_points = self.status.selected
         self._routine = None
@@ -221,6 +291,12 @@ class AtivitaController(ProfileExecution[app.AtivitaProfile], BedController):
         key = self.status.receive(data)
         if key is None:
             return
+        self._reported.set()
+        if key == "Z":
+            # A row the bed left out of its status is not there.
+            self._pending_layout.clear()
+            self._layout_ready.set()
+            self._status_ended.set()
         if key in ("M", "ME", "#", "&", "B", "V", "E", "L"):
             # ME identifies the second bank. Only M supplies its direction mask.
             if key == "ME" and "M" not in self._reported_layout:
@@ -233,7 +309,7 @@ class AtivitaController(ProfileExecution[app.AtivitaProfile], BedController):
         if key == "E":
             # A report updates both editors. Between reports a tap edits only its own.
             self._audio_points = self.status.selected
-        updates = state.changed(self.status, key)
+        updates = state.changed(self.status, key, self.profile)
         if key == "O":
             # Re-evaluate light availability even before the first power report.
             updates.append(state.POWER["O"](self.status.enabled.get("O")))
@@ -338,18 +414,26 @@ class AtivitaController(ProfileExecution[app.AtivitaProfile], BedController):
     def held_control_options_require_live(self) -> bool:
         return True
 
-    def _controls(self) -> dict[str, tuple[str, str]]:
+    def _controls(self) -> dict[str, tuple[str, tuple[str, ...]]]:
         s = self.status
-        if "M" in s.hidden or (self._link is not None and "M" in self._pending_layout):
+        if not self._shows("M") or (self._link is not None and "M" in self._pending_layout):
             return {}
-        return {
-            f"{prefix}{axis}_{direction}": (bank, code)
+        # Ativitá Lite draws no arrow before a full report.
+        available = s.directions.get("M", () if self.profile.unreported else wire.DIRECTIONS)
+        controls: dict[str, tuple[str, tuple[str, ...]]] = {
+            f"{prefix}{axis}_{direction}": (bank, (code,))
             for bank, prefix in app.BANKS.items()
             if bank == "M" or bank in s.directions
             for axis, codes in app.AXES.items()
             for direction, code in zip(("up", "down"), codes, strict=True)
-            if code in s.directions.get("M", wire.DIRECTIONS)
+            if code in available
         }
+        controls.update(
+            (control, ("M", codes))
+            for control, codes in self.profile.combined.items()
+            if set(codes).issubset(available)
+        )
+        return controls
 
     def validate_hold_control(self, control: str, duration_ms: int) -> None:
         if control not in self._controls():
@@ -357,16 +441,56 @@ class AtivitaController(ProfileExecution[app.AtivitaProfile], BedController):
         if not 1 <= duration_ms <= LATCHED_HOLD_CEILING_MS:
             raise invalid("hold_lease_duration", min=1, max=LATCHED_HOLD_CEILING_MS)
 
-    async def _clear(self, link: Link, bank: str) -> None:
-        await self._send(link, wire.motion(bank), asyncio.Event())
+    def _motion(self, bank: str, *codes: str) -> bytes:
+        absent: tuple[str, ...] = ()
+        reported = self.status.directions.get(bank)
+        if self.profile.keeps_absent and reported is not None:
+            absent = tuple(code for code in wire.DIRECTIONS if code not in reported)
+        return wire.motion(bank, *codes, absent=absent)
+
+    def _runs_another(self, bank: str, codes: tuple[str, ...]) -> bool:
+        return self.profile.settles_motion and self.status.running.get(bank, ()) not in ((), codes)
+
+    async def _clear(self, link: Link, bank: str, *, due: float | None = None) -> None:
+        stop = self._motion(bank)
+        try:
+            await self._send(link, stop, asyncio.Event(), due=due)
+        except Exception:
+            if bank not in self._owed or self._link is not link:
+                raise
+            # Try once more, then end the link as the app does. The coordinator
+            # reconnects for the owed stop, whether or not the link reports its end.
+            try:
+                await self._send(link, stop, asyncio.Event())
+            except Exception:
+                with suppress(Exception):
+                    await self._coordinator.async_disconnect(
+                        expected_session=lambda: self._link is link
+                    )
+                raise
+        self._owed.pop(bank, None)
+        if self.profile.settles_motion:
+            # A bed that never reports the stop must not turn the next start into one.
+            self.status.running[bank] = ()
+
+    @property
+    def owes_stop(self) -> bool:
+        return bool(self._owed)
+
+    @property
+    def requests_connection_recovery(self) -> bool:
+        """Reconnect when the link drops before a motion's stop."""
+        return self.owes_stop
 
     async def hold_control(self, control: str, duration_ms: int) -> None:
         self.validate_hold_control(control, duration_ms)
         link = self._live()
-        bank, code = self._controls()[control]
-        if self.status.active.get(bank) == code:
+        bank, codes = self._controls()[control]
+        if self.status.running.get(bank, ()) == codes:
             await self._clear(link, bank)
             return
+        if self._runs_another(bank, codes):
+            await self._clear(link, bank)
         cancel = self._coordinator.cancel_command
         loop = asyncio.get_running_loop()
         delay = self.profile.write_delay_ms / 1000
@@ -375,7 +499,11 @@ class AtivitaController(ProfileExecution[app.AtivitaProfile], BedController):
         def start() -> None:
             nonlocal deadline
             self.validate_hold_control(control, duration_ms)
+            if self._runs_another(bank, codes):
+                raise _OtherDirection
             deadline = loop.time() + self.leased_hold_ms(duration_ms) / 1000
+            if self.profile.settles_motion:
+                self._owed[bank] = self._motion(bank)
 
         async def release() -> None:
             # Independent calls can overlap their pre-queue delays. A short tap's
@@ -383,15 +511,23 @@ class AtivitaController(ProfileExecution[app.AtivitaProfile], BedController):
             due = loop.time() + delay
             if deadline is not None:
                 due = min(due, deadline)
-            await self._send(link, wire.motion(bank), asyncio.Event(), due=due)
+            await self._clear(link, bank, due=due)
             if (context := current_command_context()) is not None:
                 context.cleanup_stop_sent = True
                 context.cleanup_stop_session = (self._coordinator.connection_generation, link)
-                resources = {f"motor:{app.BANKS[bank]}{axis}" for axis in app.AXES}
+                resources = {f"motor:{app.BANKS[bank]}{axis}" for axis in _MOTORS}
                 context.cleanup_covers_motor = resources.__contains__
 
         async with self.releasing(release):
-            if await self._send(link, wire.motion(bank, code), cancel, check=start):
+            frame = self._motion(bank, *codes)
+            started = False
+            for _ in range(2):
+                try:
+                    started = await self._send(link, frame, cancel, check=start)
+                    break
+                except _OtherDirection:
+                    await self._clear(link, bank)
+            if started:
                 assert deadline is not None
                 if loop.time() < deadline - delay:
                     try:
@@ -403,18 +539,30 @@ class AtivitaController(ProfileExecution[app.AtivitaProfile], BedController):
     async def _tap(self, control: str) -> None:
         count, _ = self.motor_pulse_settings()
         await self.hold_control(
-            control, min(max(1, count) * self.profile.write_delay_ms, LATCHED_HOLD_CEILING_MS)
+            control, min(max(1, count) * self.profile.tap_ms, LATCHED_HOLD_CEILING_MS)
         )
 
     def _can_clear_left(self) -> bool:
         return "ME" in self.status.directions or "ME" in self._pending_layout
 
     async def _stop_bank(self, bank: str) -> None:
+        if not self.supports_motor_control:
+            raise NotImplementedError
         if bank == "ME" and not self._can_clear_left():
             raise invalid("option_unavailable")
         await self._clear(self._live(), bank)
 
+    @property
+    def supports_motor_control(self) -> bool:
+        return "M" not in self.profile.sections_off
+
+    @property
+    def supports_stop_all(self) -> bool:
+        return self.supports_motor_control
+
     async def stop_all(self) -> None:
+        if not self.supports_stop_all:
+            raise NotImplementedError
         link = self._live()
         try:
             await self._clear(link, "M")
@@ -463,7 +611,7 @@ class AtivitaController(ProfileExecution[app.AtivitaProfile], BedController):
         controls = self._controls()
         specs: list[MotorControlSpec] = []
         for bank, prefix in app.BANKS.items():
-            for axis in app.AXES:
+            for axis in _MOTORS:
                 key = prefix + axis
                 up, down = f"{key}_up", f"{key}_down"
                 if up not in controls and down not in controls:
@@ -486,35 +634,23 @@ class AtivitaController(ProfileExecution[app.AtivitaProfile], BedController):
                 )
         return tuple(specs)
 
+    def _shows(self, section: str) -> bool:
+        return section not in self.profile.sections_off and section not in self.status.hidden
+
     def _available(self, key: str) -> bool:
-        s = self.status
-        visible = s.hidden.isdisjoint
+        section, row = _CONTROLS.get(key) or (key.removeprefix("W"), "")
         # Manual light controls have a separate build gate. Routine fields
         # follow the receiver's flags even on Kenko Patto Relax.
-        if key in ("WO", "O", "P") and not self.profile.manual_light:
+        if section == "O" and not self.profile.manual_light:
             return False
-        if key.startswith("W"):
-            return visible(key[1:])
-        if key == "F":
-            return visible("BF")
-        if key == "E":
-            return visible("B")
-        if key in ("audio_side", "audio_points"):
-            return visible("V")
-        if key in ("B", "C", "D", "N"):
-            return visible("B" if key == "N" else "B" + key)
-        if key in ("I", "H", "T", "J"):
-            return visible("V" if key == "J" else "V" + key) and (key != "T" or s.values["V"] == 2)
-        if key == "L":
-            return visible(("L", "LField"))
-        if key in ("O", "P"):
-            return visible("O" + key)
-        if key in ("U", "@U"):
-            return visible(("U", key))
-        return False
+        return (
+            self._shows(section)
+            and row not in self.status.hidden
+            and (key != "T" or self.status.values["V"] == 2)
+        )
 
     def _check(self, key: str) -> None:
-        if key == "WO" and not self.profile.manual_light:
+        if key == "WO" and (not self.profile.manual_light or "O" in self.profile.sections_off):
             raise NotImplementedError
         if not self._available(key):
             raise invalid("option_unavailable")
@@ -593,7 +729,7 @@ class AtivitaController(ProfileExecution[app.AtivitaProfile], BedController):
         return tuple(keys)
 
     async def _select(self, key: str, option: str) -> None:
-        options = state.labels(key, self.status)
+        options = state.labels(key, self.status, self.profile)
         if option not in options:
             raise invalid("option_unavailable")
         value = (
@@ -610,7 +746,7 @@ class AtivitaController(ProfileExecution[app.AtivitaProfile], BedController):
                 identity,
                 identity,
                 identity,
-                state.labels(key, self.status),
+                state.labels(key, self.status, self.profile),
                 lambda c, option, k=key: _bed(c)._select(k, option),
                 available_fn=lambda c, k=key: _bed(c)._available(k),
                 card=state.CARDS[key],
@@ -619,11 +755,11 @@ class AtivitaController(ProfileExecution[app.AtivitaProfile], BedController):
             if self._available(key)
         )
 
-    async def _point(self, group: str, index: int, on: bool) -> None:
+    async def _point(self, group: str, index: int, on: bool, key: str) -> None:
         s = self.status
         self._check(group)
         layout = s.layout
-        if index not in wire.POINTS[layout]:
+        if not self._has_point(group, index, key):
             raise invalid("option_unavailable")
 
         def current() -> set[int]:
@@ -662,6 +798,18 @@ class AtivitaController(ProfileExecution[app.AtivitaProfile], BedController):
                 link, wire.points(layout, selected), self._coordinator.cancel_command, check=check
             )
 
+    def _point_keys(self, group: str, index: int) -> tuple[str, str]:
+        """The entity key and name. Layouts share letters, not places, so a drawn zone is its own entity."""
+        prefix = "ativita_" if group == "E" else "ativita_audio_"
+        if self.profile.points == "drawn":
+            zone = prefix + app.DRAWN_ZONES[self.status.layout][index]
+            return zone, zone
+        zone = prefix + app.ZONES[index]
+        return zone, zone if self.profile.points == "named" else f"{prefix}point_{index + 1}"
+
+    def _has_point(self, group: str, index: int, key: str) -> bool:
+        return index in wire.POINTS[self.status.layout] and self._point_keys(group, index)[0] == key
+
     @property
     def controller_switch_specs(self) -> tuple[ControllerSwitchSpec, ...]:
         switches: list[ControllerSwitchSpec] = [
@@ -687,36 +835,56 @@ class AtivitaController(ProfileExecution[app.AtivitaProfile], BedController):
                     card=CARD_MASSAGE,
                 )
             )
-        for group, keys, prefix, placement in (
-            ("E", state.POINTS, "ativita_", CARD_MASSAGE),
-            ("audio_points", state.AUDIO_POINTS, "ativita_audio_", CARD_AUDIO),
+        for group, keys, placement in (
+            ("E", state.POINTS, CARD_MASSAGE),
+            ("audio_points", state.AUDIO_POINTS, CARD_AUDIO),
         ):
             if not self._available(group):
                 continue
             switches.extend(
                 ControllerSwitchSpec(
+                    key,
+                    label,
+                    lambda c, on, i=index, k=group, z=key: _bed(c)._point(k, i, on, z),
                     identity,
-                    identity if self.profile.named_points else f"{prefix}point_{index + 1}",
-                    lambda c, on, i=index, k=group: _bed(c)._point(k, i, on),
-                    identity,
-                    available_fn=lambda c, i=index, k=group: (
-                        _bed(c)._available(k) and i in wire.POINTS[_bed(c).status.layout]
+                    available_fn=lambda c, i=index, k=group, z=key: (
+                        _bed(c)._available(k) and _bed(c)._has_point(k, i, z)
                     ),
                     card=placement,
                 )
                 for index, identity in enumerate(keys)
                 if index in wire.POINTS[self.status.layout]
+                for key, label in (self._point_keys(group, index),)
             )
+        if not self._available("WG"):
+            return tuple(switches)
         switches.append(
             ControllerSwitchSpec(
                 "ativita_alarm",
                 "ativita_alarm",
                 lambda c, on: _bed(c)._alarm_switch(on),
                 state.POWER["G"],
+                available_fn=lambda c: _bed(c)._available("WG"),
             )
         )
+        if self.profile.separate_repeat:
+            switches.append(
+                ControllerSwitchSpec(
+                    state.REPEAT,
+                    state.REPEAT,
+                    lambda c, on: _bed(c)._repeat(on),
+                    state.REPEAT,
+                    available_fn=lambda c: _bed(c)._available("WG"),
+                )
+            )
         switches.extend(
-            ControllerSwitchSpec(day, day, lambda c, on, i=i: _bed(c)._day_switch(i, on), day)
+            ControllerSwitchSpec(
+                day,
+                day,
+                lambda c, on, i=i: _bed(c)._day_switch(i, on),
+                day,
+                available_fn=lambda c: _bed(c)._available("WG"),
+            )
             for i, day in enumerate(state.DAYS)
         )
         return tuple(switches)
@@ -770,7 +938,9 @@ class AtivitaController(ProfileExecution[app.AtivitaProfile], BedController):
 
     @property
     def light_timer_options(self) -> list[str]:
-        return list(state.labels("P", self.status)) if self.supports_light_timer else []
+        return (
+            list(state.labels("P", self.status, self.profile)) if self.supports_light_timer else []
+        )
 
     @property
     def light_timer_available_fn(self) -> Callable[[BedController], bool]:
@@ -805,8 +975,11 @@ class AtivitaController(ProfileExecution[app.AtivitaProfile], BedController):
         await self.write_command(wire.clock(dt_util.now()))
 
     @property
-    def alarm_capability(self) -> AlarmCapability:
-        return AlarmCapability(weekdays=True)
+    def alarm_capability(self) -> AlarmCapability | None:
+        return AlarmCapability(weekdays=True) if self._available("WG") else None
+
+    async def _repeat(self, on: bool) -> None:
+        await self._send(self._live(), wire.setting("RRE", on), self._coordinator.cancel_command)
 
     async def _day_switch(self, index: int, on: bool) -> None:
         await self._day(self._live(), index, on)
@@ -819,9 +992,11 @@ class AtivitaController(ProfileExecution[app.AtivitaProfile], BedController):
             (days.add if on else days.discard)(index)
 
         if not await self._send(
-            link, wire.setting("R" + wire.DAYS[index], on), cancel, check=change
+            link, wire.setting("R" + self.profile.day_codes[index], on), cancel, check=change
         ):
             return False
+        if self.profile.separate_repeat:
+            return await self._send(link, wire.clock(dt_util.now()), cancel)
         # A time report may clear the weekdays during the second admission delay.
         return await self._send(link, lambda: wire.setting("RRE", bool(days)), cancel)
 
@@ -835,19 +1010,21 @@ class AtivitaController(ProfileExecution[app.AtivitaProfile], BedController):
         ):
             raise invalid("option_unavailable")
         cancel = self._coordinator.cancel_command
-        now = dt_util.now()
+        # Ativitá Lite sends the enable on its own, without another clock.
+        split = enable and self.profile.separate_repeat
+        then = wire.setting("WG", 1) if split else wire.clock(dt_util.now())
         due = asyncio.get_running_loop().time() + self.profile.write_delay_ms / 1000
 
         if not await self._send(
             link,
-            wire.alarm(time, enable=enable),
+            wire.alarm(time, enable=enable and not split),
             cancel,
             due=due,
             check=None if enable else ALARM_WRITE_ADMISSION.get(),
         ):
             return False
         self.status.alarm_time = time
-        return await self._send(link, wire.clock(now), cancel, due=due)
+        return await self._send(link, then, cancel, due=due)
 
     async def _alarm_switch(self, on: bool) -> None:
         if on:
@@ -874,6 +1051,8 @@ class AtivitaController(ProfileExecution[app.AtivitaProfile], BedController):
         for index in range(7):
             if not await self._day(link, index, index in alarm.weekdays):
                 return
+        if self.profile.separate_repeat:
+            await self._repeat(bool(alarm.weekdays))
         await self._alarm_time(link, time, True)
 
     def _current_card(self) -> app.Routine:
@@ -883,7 +1062,7 @@ class AtivitaController(ProfileExecution[app.AtivitaProfile], BedController):
         ranges = {key: range(1, maximum + 1) for key, maximum in self._numbers().items()}
         valid = {
             **ranges,
-            **app.TIMERS,
+            **self.profile.timers,
             "N": range(2),
             "O": range(1, len(app.COLORS) + 1),
             # A minute layout can also echo the shipped cards’ raw values.
@@ -957,12 +1136,12 @@ class AtivitaController(ProfileExecution[app.AtivitaProfile], BedController):
     @property
     def controller_state_binary_sensor_specs(self) -> tuple[ControllerStateBinarySensorSpec, ...]:
         specs = [
-            ControllerStateBinarySensorSpec(
-                state.LIGHT_PROMPT, state.LIGHT_PROMPT, state.LIGHT_PROMPT, "mdi:lightbulb-alert"
-            ),
-            ControllerStateBinarySensorSpec(
-                state.INFINITE, state.INFINITE, state.INFINITE, "mdi:infinity"
-            ),
+            ControllerStateBinarySensorSpec(key, key, key, icon)
+            for row, key, icon in (
+                ("WM", state.LIGHT_PROMPT, "mdi:lightbulb-alert"),
+                ("Infinite", state.INFINITE, "mdi:infinity"),
+            )
+            if row not in self.profile.unreported
         ]
         if not self.profile.manual_light:
             specs.append(
@@ -983,7 +1162,11 @@ class AtivitaController(ProfileExecution[app.AtivitaProfile], BedController):
             ControllerStateSensorSpec(
                 key, key, key, icon, entity_registry_enabled_default=True, entity_category=None
             )
-            for key, icon in ((state.MOTION["M"], "mdi:bed"), (state.TIME, "mdi:alarm"))
+            for section, key, icon in (
+                ("M", state.MOTION["M"], "mdi:bed"),
+                ("G", state.TIME, "mdi:alarm"),
+            )
+            if self._shows(section)
         ]
         if not self.profile.manual_light:
             result.extend(
@@ -1000,7 +1183,7 @@ class AtivitaController(ProfileExecution[app.AtivitaProfile], BedController):
                     ("ativita_light_timer", LIGHT_TIMER_OPTION, "mdi:timer-outline"),
                 )
             )
-        if "ME" in self.status.directions:
+        if self._shows("M") and "ME" in self.status.directions:
             key = state.MOTION["ME"]
             result.append(
                 ControllerStateSensorSpec(

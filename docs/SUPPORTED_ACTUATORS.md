@@ -26,7 +26,7 @@ Devices & services > Adjustable Bed** and choose **Reconfigure**.
 | America's Sleep Specialists | [Reverie](beds/reverie.md#serta-motion-signature) |
 | AMINACH | [AMINACH Basic and Platinum](beds/aminach.md), [Aminach Control](beds/richmat.md#aminach-control) |
 | AR Connect | [Linak](beds/linak.md#ar-connect) |
-| Ativitá | [Ativitá](beds/ativita.md#ativitá) |
+| Ativitá | [Ativitá](beds/ativita.md#ativitá), [Ativitá Lite](beds/ativita.md#ativitá-lite) |
 | Auping | [Auping](beds/auping.md) with the Smart Base remote, [Linak](beds/linak.md) on older beds |
 | Avanti | [Avanti Motion](beds/jiecang.md#avanti-motion), [Avanti Bases](beds/keeson.md#ore-comfort-bed-profiles) |
 | AVEK | [AVEK Ergo System](beds/avek.md) |
@@ -59,6 +59,7 @@ Devices & services > Adjustable Bed** and choose **Reconfigure**.
 | Cosyworld | [OCTO Smart Control](beds/octo.md#cosyworld-smart-control) |
 | Customatic | [Customatic](beds/okin-nframe.md#customatic-family), [Independence (Customatic Demo)](beds/okin-nframe.md#independence-customatic-demo), [LowRider](beds/lowrider.md), [Power Bob Plus](beds/lowrider.md#power-bob-plus), [iFit Transformer](beds/okin-5a.md#ifit-transformer) |
 | CVB | [Okin](beds/okin-nframe.md) |
+| Damie | [Damie](beds/ativita.md#damie) |
 | DAUPHIN / FJORA | [DAUPHIN SMART CONTROL](beds/dauphin.md) (FJORA, FJORA CONFORT, FJORA SIGNATURE, FJORA DUO) |
 | Dawn House | [Aging in Place / Dawn House](beds/keeson.md#aging-in-place--dawn-house) |
 | Dewert | [DEWERT smart remote](beds/okin-nframe.md#dewert-smart-remote) |
@@ -68,12 +69,15 @@ Devices & services > Adjustable Bed** and choose **Reconfigure**.
 | Dorsal | [Dorsal / Roomi](beds/richmat.md#dorsal--roomi) |
 | Dr Oz Good Life | [Malouf / Lucid](beds/malouf.md#dr-oz-base) |
 | Dream Motion | [Jiecang](beds/jiecang.md), [Dream Motion 2](beds/jiecang.md#dream-motion-2) |
+| Dream Relax | [Dream Relax](beds/jiecang.md#dream-relax) (Cosmo Sydney Comfort, Cosmo Vienna Luxe and Middle Rail) |
 | Dream Sense | [Dream Sense Bed](beds/richmat.md#dream-sense-bed) |
 | Duroflex | [Duroflex Wave](beds/jiecang.md#duroflex-wave), [Neuma By Duroflex](beds/neuma.md) |
 | EasyCtrl | [CheersSleep / EasyCtrl](beds/cheerssleep.md#easyctrl) |
+| Eko’7 | [7Connect](beds/ativita.md#7connect) |
 | Elda BTH / MEGAMAT | [Okin](beds/okin-nframe.md) |
 | Emons | [Emons Motion Bed](beds/emons.md) |
 | ENSO Sleep | [ENSO Sleep Control](beds/richmat.md#enso-sleep-control), [Enso Remote](beds/keeson.md#enso-remote), [Titan by Enso](beds/keeson.md#titan-by-enso) |
+| Enwo | [Enwo](beds/cheerssleep.md#enwo) |
 | Ergo Wellness | [Ergo Wellness](beds/keeson.md#ergo-wellness) |
 | ErgoBQ | [ErgoBQ BED](beds/ergobq.md) |
 | Ergomotion | [Keeson](beds/keeson.md) |
@@ -84,13 +88,14 @@ Devices & services > Adjustable Bed** and choose **Reconfigure**.
 | Flex | [iBedFLEX](beds/aireloom-adapt.md#ibedflex) |
 | Flexispot | [Flexispot](beds/flexispot.md) |
 | Floyd | [Kaidi](beds/kaidi.md) |
-| GERBRSI | [GERBRSI](beds/cheerssleep.md#gerbrsi) |
+| GERBRSI | [GERBRSI](beds/cheerssleep.md#gerbrsi-and-sofaland) |
 | Germany Motions | [GM Bed Control](beds/richmat.md#gm-bed-control) |
 | GhostBed | [Keeson](beds/keeson.md), [GhostBed app](beds/flexispot.md#ghostbed) |
 | Glamour | [Smart Bed](beds/glamour.md#smart-bed) |
 | Glideaway | [Jiecang](beds/jiecang.md), [Keeson](beds/keeson.md) |
 | GM Control | [GM Control](beds/gmmotor.md) |
 | Good Vibe Sleep | [Good Vibe Sleep](beds/richmat.md#good-vibe-sleep) |
+| Haiflex | [Haiflex](beds/ativita.md#haiflex) |
 | Hankook Gallery | [Okin](beds/okin-nframe.md) |
 | Harmoniq | [Reverie](beds/reverie.md) |
 | HEKA | [HEKA](beds/heka.md) |
@@ -170,6 +175,7 @@ Devices & services > Adjustable Bed** and choose **Reconfigure**.
 | Perfect Spine | [Perfect Spine BTvibro](beds/btvibro.md#massage-mattress-apps) |
 | Personal Comfort | [Personal Comfort](beds/personal-comfort.md) |
 | Photon | [Photon BTvibro](beds/btvibro.md#massage-mattress-apps) |
+| Plenosono | [Plenosono](beds/ativita.md#plenosono) |
 | PMT | [PMT](beds/octo-star2.md#pmt) |
 | Power Bob | [MotoSleep / Power Bob](beds/motomotion.md#motosleep-and-power-bob-family), [Okin CST](beds/okin-nframe.md#okin-cst), [Power Bob Base](beds/richmat.md#power-bob-base), [Power Bob Plus](beds/lowrider.md#power-bob-plus), [Power Bob Ultra](beds/okin-5a.md#power-bob-ultra) |
 | Probel | [Probel Controle](beds/ativita.md#probel-controle) |
@@ -203,6 +209,7 @@ Devices & services > Adjustable Bed** and choose **Reconfigure**.
 | Simmons | [Okin](beds/okin-nframe.md) |
 | SimplicityFrame | [LOGICDATA](beds/logicdata.md) |
 | Sinca | [Sinca Comfort Bed](beds/mline.md#sinca-comfort-bed) |
+| Sleep AZ | [Sleep AZ](beds/ativita.md#sleep-az) |
 | Sleep Number | [Sleep Number](beds/sleep_number.md) |
 | Sleep Smart Vienna / Toronto / Middle Rail | [Sleep Smart Air Mattress](beds/jiecang.md#sleep-smart-air-mattress-bed) |
 | SleepMor | [SleepMor](beds/richmat.md#sleepmor) |
@@ -242,11 +249,13 @@ Devices & services > Adjustable Bed** and choose **Reconfigure**.
 | Thomas Cole | [Thomas Cole Sleep](beds/richmat.md#thomas-cole-sleep) |
 | TiMOTION | [TiMOTION AHF](beds/timotion-ahf.md) |
 | TL | [Solace](beds/ff_frame.md) |
+| Trinomio | [Trinomio](beds/ativita.md#trinomio) |
 | TSC | [TSC SensAI Mattress](beds/stareep.md#tsc-sensai-mattress) |
 | TSI RFP | [TSI RFP](beds/tsi-rfp.md) |
 | Ultra Series | [Leggett & Platt](beds/leggett-platt.md) |
 | Vibra Sonic | [Beyond Sleep](beds/beyond-sleep.md#beyond-sleep-app), [vibrasonic](beds/beyond-sleep.md#vibrasonic-app) |
 | Vibradorm | [Vibradorm](beds/vibradorm.md) |
+| Vida Mais | [Vida Mais](beds/ativita.md#vida-mais) |
 | Vida&Saúde | [Vida&Saúde BTvibro](beds/btvibro.md#massage-mattress-apps) |
 | Vispring | [Vispring Remote](beds/okin-nframe.md#vispring-remote) |
 | Vitapur | [Vitapur RisePro](beds/jiecang.md#vitapur-risepro) |

@@ -68,12 +68,14 @@ from .const import (
     BED_TYPE_DEWERT_SMART_REMOTE,
     BED_TYPE_DOUBLESLEEP,
     BED_TYPE_DREAM_MOTION,
+    BED_TYPE_DREAM_RELAX,
     BED_TYPE_DUNLOPILLO,
     BED_TYPE_DUNLOPILLO_OFFLINE,
     BED_TYPE_DUROFLEX_WAVE,
     BED_TYPE_DYNASTY_BASE_A,
     BED_TYPE_ELECTROBED,
     BED_TYPE_ENSO2,
+    BED_TYPE_ENWO,
     BED_TYPE_ERGOBED,
     BED_TYPE_ERGOGUEST,
     BED_TYPE_ESHINE,
@@ -384,7 +386,8 @@ _BY_BED_TYPE: Final[dict[str, SideProfile]] = {
     "cheerssleep": SideProfile("CheersSleep"),
     BED_TYPE_RMT_RELAX: SideProfile("RMT-Relax", variant_owned=True),
     BED_TYPE_CHEERS_RELAX: SideProfile("CHEERS Z series (BG200 and BH200)", variant_owned=True),
-    BED_TYPE_GERBRSI: SideProfile("GERBRSI", variant_owned=True),
+    BED_TYPE_GERBRSI: SideProfile("GERBRSI / Sofaland", variant_owned=True),
+    BED_TYPE_ENWO: SideProfile("Enwo", variant_owned=True),
     "askona": SideProfile("Askona model", variant_owned=True),
     "enso": SideProfile("Enso Remote", frozenset({CONF_MOTOR_COUNT})),
     BED_TYPE_TEMPUR_CHINA: SideProfile("Tempur China"),
@@ -485,6 +488,7 @@ _BY_BED_TYPE: Final[dict[str, SideProfile]] = {
     "row_control": SideProfile("ROW Control"),
     "ergo_slim": SideProfile("Ergo Slim"),
     "tempur_au": SideProfile("TEMPUR AU"),
+    "lotus_slimflex": SideProfile("Lotus Slimflex III"),
     "scott_living": SideProfile("Scott Living", frozenset({CONF_MOTOR_COUNT, CONF_BLE_DEVICE_NAME})),
     "casper_base": SideProfile("Casper Base product", variant_owned=True),
     "ronco_motion": SideProfile("Ronco Motion layout", variant_owned=True),
@@ -554,6 +558,9 @@ _BY_BED_TYPE: Final[dict[str, SideProfile]] = {
     ),
     BED_TYPE_DREAM_MOTION: SideProfile(
         "Dream Motion 2", frozenset({CONF_MOTOR_COUNT}), variant_owned=True
+    ),
+    BED_TYPE_DREAM_RELAX: SideProfile(
+        "Dream Relax", frozenset({CONF_MOTOR_COUNT, CONF_HAS_MASSAGE, CONF_HAS_LIGHT}), variant_owned=True
     ),
     BED_TYPE_SMART_BED_LEA: SideProfile(
         "Smart Bed or Smart Bed LEA", frozenset({CONF_MOTOR_COUNT, CONF_HAS_MASSAGE, CONF_HAS_LIGHT}), variant_owned=True

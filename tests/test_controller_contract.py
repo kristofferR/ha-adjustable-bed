@@ -382,6 +382,8 @@ async def _create_controller_for_bed_type(
         variant = "standard_2"
     if bed_type == const.BED_TYPE_SMART_BED_LEA and variant in (None, VARIANT_AUTO):
         variant = "ecstasy"
+    if bed_type == const.BED_TYPE_DREAM_RELAX and variant in (None, VARIANT_AUTO):
+        variant = "vienna"
     if bed_type == const.BED_TYPE_DUROFLEX_WAVE and variant in (None, VARIANT_AUTO):
         from custom_components.adjustable_bed.profiles.jiecang import DUROFLEX_STANDARD
 
@@ -494,8 +496,12 @@ async def _create_controller_for_bed_type(
         coordinator.entry.data[const.CONF_PRODUCT_TYPE] = "100"
     if bed_type == "cheerssleep":
         coordinator.entry.data[const.CONF_PRODUCT_TYPE] = "45"
-    if bed_type in (const.BED_TYPE_RMT_RELAX, const.BED_TYPE_CHEERS_RELAX, const.BED_TYPE_GERBRSI):
-        variant = variant or ("100" if bed_type == const.BED_TYPE_GERBRSI else "11")
+    if bed_type in (const.BED_TYPE_RMT_RELAX, const.BED_TYPE_CHEERS_RELAX):
+        variant = variant or "11"
+    if bed_type == const.BED_TYPE_GERBRSI:
+        variant = variant or "100"
+    if bed_type == const.BED_TYPE_ENWO:
+        variant = variant or "319"
     if bed_type in ("sleep_evolution", "wsilver_legacy"):
         coordinator.entry.data.update({const.CONF_BED_TYPE: bed_type, const.CONF_PROTOCOL_VARIANT: variant or "A1"})
         variant = variant or "A1"

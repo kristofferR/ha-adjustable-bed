@@ -3651,6 +3651,15 @@
       "massage_all_off": {
         "name": "Massage off"
       },
+      "linak_massage_power_both": {
+        "name": "Massage power"
+      },
+      "linak_massage_power_back": {
+        "name": "Back massage power"
+      },
+      "linak_massage_power_legs": {
+        "name": "Legs massage power"
+      },
       "massage_all_toggle": {
         "name": "Massage toggle"
       },
@@ -4779,6 +4788,9 @@
       "head_feet_up": {
         "name": "Head + feet up"
       },
+      "head_legs_up": {
+        "name": "Head + legs up"
+      },
       "bedsense_back_down": {
         "name": "Back down"
       },
@@ -4820,6 +4832,9 @@
       },
       "head_feet_down": {
         "name": "Head + feet down"
+      },
+      "head_legs_down": {
+        "name": "Head + legs down"
       },
       "elevate_actuator_2_down": {
         "name": "Lift actuator 2 down"
@@ -6778,6 +6793,9 @@
       },
       "head_feet": {
         "name": "Head + feet"
+      },
+      "head_legs": {
+        "name": "Head + legs"
       },
       "lumbar_pillow": {
         "name": "Lumbar and pillow"
@@ -10358,6 +10376,12 @@
       "mattress_room_temperature": {
         "name": "Room temperature"
       },
+      "relax_remote_temperature": {
+        "name": "Temperature"
+      },
+      "relax_remote_humidity": {
+        "name": "Humidity"
+      },
       "mattress_error": {
         "name": "Pad error"
       },
@@ -11431,6 +11455,12 @@
       "ativita_calves": {
         "name": "Calf massage"
       },
+      "ativita_back": {
+        "name": "Back massage"
+      },
+      "ativita_legs": {
+        "name": "Leg massage"
+      },
       "ativita_alarm_monday": {
         "name": "Repeat on Monday"
       },
@@ -11451,6 +11481,9 @@
       },
       "ativita_alarm_sunday": {
         "name": "Repeat on Sunday"
+      },
+      "ativita_alarm_repeat": {
+        "name": "Repeat alarm"
       },
       "ativita_point_1": {
         "name": "Massage point 1"
@@ -11475,6 +11508,12 @@
       },
       "ativita_audio_calves": {
         "name": "Audiovibe calves"
+      },
+      "ativita_audio_back": {
+        "name": "Audiovibe back"
+      },
+      "ativita_audio_legs": {
+        "name": "Audiovibe legs"
       },
       "ativita_audio_point_1": {
         "name": "Audiovibe point 1"
@@ -13228,6 +13267,12 @@
       },
       "relax_remote_light_time": {
         "name": "Light time"
+      },
+      "relax_remote_left_massage_strength": {
+        "name": "Left massage strength"
+      },
+      "relax_remote_right_massage_strength": {
+        "name": "Right massage strength"
       },
       "easyctrl_sleep_minutes": {
         "name": "Sleep countdown"
@@ -15304,6 +15349,42 @@
           "off": "Off",
           "level_1": "Level 1",
           "level_2": "Level 2"
+        }
+      },
+      "relax_remote_left_heat": {
+        "name": "Left heat level",
+        "state": {
+          "off": "Off",
+          "level_1": "Level 1",
+          "level_2": "Level 2",
+          "level_3": "Level 3"
+        }
+      },
+      "relax_remote_right_heat": {
+        "name": "Right heat level",
+        "state": {
+          "off": "Off",
+          "level_1": "Level 1",
+          "level_2": "Level 2",
+          "level_3": "Level 3"
+        }
+      },
+      "relax_remote_left_massage_mode": {
+        "name": "Left massage mode",
+        "state": {
+          "off": "Off",
+          "mode_1": "Mode 1",
+          "mode_2": "Mode 2",
+          "mode_3": "Mode 3"
+        }
+      },
+      "relax_remote_right_massage_mode": {
+        "name": "Right massage mode",
+        "state": {
+          "off": "Off",
+          "mode_1": "Mode 1",
+          "mode_2": "Mode 2",
+          "mode_3": "Mode 3"
         }
       },
       "easyctrl_swing_timer": {
@@ -21973,6 +22054,24 @@
     "dream_motion_layout_report": {
       "message": "The Dream Motion bed did not report that it was ready. Close the app, wake the bed and try again."
     },
+    "dream_relax_address": {
+      "message": "Bluetooth connected to a different address than the Dream Relax bed you selected."
+    },
+    "dream_relax_gatt": {
+      "message": "The selected device needs one complete Dream Relax Bluetooth service (FF12 or FE60)."
+    },
+    "dream_relax_model": {
+      "message": "Choose the bed you picked in the Dream Relax app."
+    },
+    "dream_relax_ready_report": {
+      "message": "The Dream Relax bed did not report that it was ready. Close the app, wake the bed and try again."
+    },
+    "dream_relax_is_middle_rail": {
+      "message": "This bed says it is a Middle Rail. Open Reconfigure and choose Middle Rail."
+    },
+    "dream_relax_not_middle_rail": {
+      "message": "This bed says it is not a Middle Rail. Open Reconfigure and choose Cosmo Sydney Comfort or Cosmo Vienna Luxe."
+    },
     "lea_address": {
       "message": "Bluetooth connected to a different address than the bed you selected."
     },
@@ -25950,6 +26049,7 @@
         "dreamask": "ERGOBALANCE app (Dreamask)",
         "dreamotion": "Dream Motion app (version 1)",
         "dream_motion": "Dream Motion app (version 2)",
+        "dream_relax": "Dream Relax app",
         "dreamhd": "Dream Motion HD app",
         "comfort_motion": "Comfort Motion app",
         "duroflex_wave": "Duroflex Wave app",
