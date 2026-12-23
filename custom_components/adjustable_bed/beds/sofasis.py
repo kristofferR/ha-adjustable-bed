@@ -79,6 +79,8 @@ class _Run:
     started: float | None = None
     acknowledged: float | None = None
     ended: asyncio.Event = field(default_factory=asyncio.Event)
+    # The motor itself reported that it stopped.
+    stopped: bool = False
     error: HomeAssistantError | None = None
 
     def awaits_reply(self, now: float) -> bool:
@@ -115,6 +117,8 @@ class SofasisController(BedController):
         self._session: ControllerSession | None = None
         self._subscribed: list[BleakGATTCharacteristic] = []
         self._run: _Run | None = None
+        # Units started on this link whose stop is not confirmed. None is the main unit.
+        self._running: set[str | None] = set()
         # The apps count up for as long as they run, across connections.
         self._numbers = app_session(
             coordinator.hass, coordinator.address, BED_TYPE_SOFASIS_HOME, lambda: count(1)
@@ -273,7 +277,9 @@ class SofasisController(BedController):
             self._acknowledged(key, reply, run, now)
         elif reply.event == "MOTOR_DONE":
             self._stopped(key, reply, run, now)
-        elif reply.event == "STATE" and reply.online is not None and key != app.MAIN:
+        elif reply.event == "STATE" and reply.online is not None and (
+            key != app.MAIN and reply.mac in self._rows
+        ):
             self.forward_controller_state_updates(_online(key)(reply.online))
 
     def _acknowledged(self, key: str, reply: codec.Status, run: _Run | None, now: float) -> None:
@@ -286,10 +292,11 @@ class SofasisController(BedController):
                 )
                 run.ended.set()
             return
-        if run is not None and run.awaits_reply(now):
+        if run is not None:
             if reply.relay not in (None, run.direction):
                 return  # The late answer to the STOP before this start.
-            run.acknowledged = now
+            if run.awaits_reply(now):
+                run.acknowledged = now
         if reply.relay is not None:
             motion = _MOTION.get(reply.relay, "stopped")
             updates = [_motion(key)(motion)]
@@ -303,6 +310,7 @@ class SofasisController(BedController):
                 return
             if (fault := _FAULTS.get(reply.reason or "")) is not None:
                 run.error = failed(fault)
+            run.stopped = True
             run.ended.set()
         elif reply.end is None and self._coordinator.controller_state.get(_motion(key)) == "stopped":
             return  # A repeated report says nothing new about where the motor rests.
@@ -345,7 +353,7 @@ class SofasisController(BedController):
                     track_command_write=track, on_submit=on_submit,
                 )
                 return
-            except BleakError as err:
+            except (BleakError, TimeoutError) as err:
                 if last or is_ble_authentication_error(err) or self._link_lost.is_set():
                     raise
             await asyncio.sleep(app.RETRY_S)
@@ -369,8 +377,15 @@ class SofasisController(BedController):
                 )
             except (BleakError, OSError) as err:
                 error = err
+            else:
+                self._running.discard(mac)
         if error is not None:
             raise error
+
+    async def async_prepare_disconnect(self, client: BleakClient) -> None:
+        """Try once more to stop a unit whose STOP failed, while the link is still open."""
+        if self._running and client is self.client:
+            await self._stop_units(tuple(self._running), track=False)
 
     async def _release(self, mac: str | None) -> None:
         """Stop a movement, on a new link if its own was lost.
@@ -381,6 +396,8 @@ class SofasisController(BedController):
             await self._stop_units((mac,), track=False)
             return
         except (BleakError, OSError):
+            if (client := self.client) is not None and client.is_connected:
+                raise
             _LOGGER.debug("Could not stop on the original link, reconnecting", exc_info=True)
         try:
             if not await self._coordinator.async_ensure_connected(reset_timer=False):
@@ -423,12 +440,13 @@ class SofasisController(BedController):
                 task.cancel()
 
     async def _move(
-        self, key: str, direction: codec.Direction, limit_ms: int, *, run_ms: int | None = None
+        self, key: str, direction: codec.Direction, limit_ms: int, *,
+        run_ms: int | None = None, held: bool = False,
     ) -> None:
         """Start one motor and end the movement with STOP, whatever ends it.
 
-        The motor's own report of a stop ends it early. ``run_ms`` also tells the
-        unit how long to run.
+        The motor's own report of a stop ends it early. As in the apps, a run without
+        a held button then needs no STOP. ``run_ms`` tells the unit how long to run.
         """
         self._require_listed(key)
         mac = self._mac_for(key)
@@ -439,10 +457,13 @@ class SofasisController(BedController):
         def submitted() -> None:
             if run.started is None:
                 run.started = loop.time()
+                self._running.add(mac)
 
         async def release() -> None:
             self._run = None
-            if run.started is not None:
+            if run.stopped and not held:
+                self._running.discard(mac)
+            elif run.started is not None:
                 await self._release(mac)
 
         self._run = run
@@ -483,7 +504,7 @@ class SofasisController(BedController):
         """Move for a set time. Under a hold lease the movement lasts as long as the lease."""
         direction: codec.Direction = "FWD" if opens else "REV"
         if (held_ms := self.leased_hold_ms(0)) > 0:
-            await self._move(key, direction, held_ms)
+            await self._move(key, direction, held_ms, held=True)
         else:
             await self._run_for(key, direction, duration_ms)
 
@@ -501,7 +522,7 @@ class SofasisController(BedController):
     async def hold_control(self, control: str, duration_ms: int) -> None:
         self.validate_hold_control(control, duration_ms)
         key, _, end = control.rpartition("_")
-        await self._move(key, _CONTROLS[end], self.leased_hold_ms(duration_ms))
+        await self._move(key, _CONTROLS[end], self.leased_hold_ms(duration_ms), held=True)
 
     async def stop_all(self) -> None:
         """Stop every unit the main unit may still have."""

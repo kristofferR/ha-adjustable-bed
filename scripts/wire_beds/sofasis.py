@@ -70,6 +70,8 @@ class Furniture:
         self.busy: str | None = None
         self.fault: str | None = None
         self.lost_run = False
+        # What a motor does when the link drops is not in the apps.
+        self.runs_without_link = False
         self.frames: list[str] = []
 
     def rows(self) -> bytes:
@@ -98,8 +100,9 @@ class Furniture:
                 raise ValueError("a motor was left running")
         elif action == "disconnect":
             self.lost_run = any(motor.direction for motor in self.motors.values())
-            for motor in self.motors.values():
-                motor.settle(now_ms)
+            if not self.runs_without_link:
+                for motor in self.motors.values():
+                    motor.settle(now_ms)
             self.subscribed.clear()
             self.number = 0  # An app that starts again counts from one.
         elif action == "subscribe" and uuid in (UNITS, STATUS):

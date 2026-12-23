@@ -52,19 +52,15 @@ def test_every_unit(sid: str, instant: int) -> None:
         key = "main" if unit.mac == MAIN else KEYS[unit.mac]
         # A unit that notices its ends runs there. The others get the apps' run time.
         dur = None if unit.senses else RUN_MS
-        travel = unit.travel_ms if unit.senses else RUN_MS
         for action, act in (("open", "FWD"), ("close", "REV")):
-            assert sent[f"cover:{key}_{action}"] == [
-                (0, frame(unit.mac, act, dur)), (travel + 7, frame(unit.mac, "STOP")),
-            ]
+            # The motor reports its stop, so no STOP follows.
+            assert sent[f"cover:{key}_{action}"] == [(0, frame(unit.mac, act, dur))]
             assert sent[f"hold_{key}_{action}"] == [
                 (0, frame(unit.mac, act)), (1000, frame(unit.mac, "STOP")),
             ]
             ms = 2000 if act == "FWD" else 1500
             name = "main" if unit.mac == MAIN else f"unit_{number}"
-            assert sent[f"{name}:timed_{action}"] == [
-                (0, frame(unit.mac, act, ms)), (ms + 7, frame(unit.mac, "STOP")),
-            ]
+            assert sent[f"{name}:timed_{action}"] == [(0, frame(unit.mac, act, ms))]
         assert sent[f"cover:{key}_stop"] == [(0, frame(unit.mac, "STOP"))]
     stops = [frame(unit.mac, "STOP") for unit in units]
     assert [row for _, row in sent["stop_all"]] == stops

@@ -48,15 +48,15 @@ def timing() -> str:
         return f"{ms / 1000:g} s"
 
     assert app.EXECUTION.hold_ceiling_ms is not None
-    return _block(_table(("Press", "Start frame", "STOP follows"), [
-        ("Hold", "Without `dur`", f"On release, or after {seconds(app.EXECUTION.hold_ceiling_ms)}"),
+    return _block(_table(("Press", "Start frame", "STOP is sent"), [
+        ("Hold", "Without `dur`", f"On release, when the motor reports that it stopped, or after {seconds(app.EXECUTION.hold_ceiling_ms)}"),
         ("Open or Close, unit with current sensing", "Without `dur`",
-         f"When the motor reports that it stopped, or after {seconds(app.MAX_RUN_MS)}"),
+         f"After {seconds(app.MAX_RUN_MS)}, unless the motor reports that it stopped"),
         ("Open or Close, other units", f"`dur` {app.RUN_MS}",
-         f"When the motor reports that it stopped, or after {seconds(app.RUN_MS + app.STOP_MARGIN_MS)}"),
+         f"After {seconds(app.RUN_MS + app.STOP_MARGIN_MS)}, unless the motor reports that it stopped"),
         ("Timed move", "`dur` with the chosen time",
-         f"When the motor reports that it stopped, or {seconds(app.STOP_MARGIN_MS)} after that time, "
-         f"never after more than {seconds(app.MAX_RUN_MS)}"),
+         f"{seconds(app.STOP_MARGIN_MS)} after that time, at most after {seconds(app.MAX_RUN_MS)}, "
+         "unless the motor reports that it stopped"),
     ]))
 
 

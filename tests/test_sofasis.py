@@ -301,7 +301,8 @@ async def test_open_and_close_run_to_the_end_the_motor_reports(home):
     assert home.state(app.MAIN) == "closed"
     await home.act("open", UNIT_2)
     assert (home.state(app.MAIN), home.state(UNIT_2)) == ("closed", "open")
-    assert home.frames == [FWD, STOP, REV, STOP, node(SECOND, "FWD"), node(SECOND, "STOP")]
+    # The motor stopped by itself, so the apps send no STOP.
+    assert home.frames == [FWD, REV, node(SECOND, "FWD")]
 
 
 async def test_a_unit_that_cannot_notice_its_ends_runs_for_the_apps_time(home):
@@ -309,8 +310,7 @@ async def test_a_unit_that_cannot_notice_its_ends_runs_for_the_apps_time(home):
     await home.act("open", UNIT_3)
     await home.act("close", UNIT_3)
     assert home.frames == [
-        node(THIRD, "FWD", dur=RUN_MS), node(THIRD, "STOP"),
-        node(THIRD, "REV", dur=RUN_MS), node(THIRD, "STOP"),
+        node(THIRD, "FWD", dur=RUN_MS), node(THIRD, "REV", dur=RUN_MS),
     ]
     assert home.state(UNIT_3) == "unknown"
 
@@ -320,8 +320,7 @@ async def test_a_main_unit_with_the_older_firmware(hass, home):
     await home.act("open")
     await home.act("close", UNIT_2)
     assert home.frames == [
-        '{"t":"MASTER","ch":"MOTOR1","act":"FWD","dur":80}', STOP,
-        node(SECOND, "REV", dur=RUN_MS), node(SECOND, "STOP"),
+        '{"t":"MASTER","ch":"MOTOR1","act":"FWD","dur":80}', node(SECOND, "REV", dur=RUN_MS),
     ]
     assert er.async_get(hass).async_get(home.entity("sensor", "sofasis_firmware")) is not None
 
@@ -333,7 +332,6 @@ async def test_no_movement_outlasts_the_apps_limit(hass, home, monkeypatch):
     for start in (
         home.act("open"),
         home.runtime.async_execute_controller_command(lambda c: c.hold_control("main_open", MAX_MS)),
-        home.runtime.async_execute_controller_command(lambda c: c._timed_move("main", True, MAX_MS)),
     ):
         home.furniture.motors[MAIN].position = 0.0
         began = loop.time()
@@ -379,13 +377,54 @@ async def test_a_lost_link_is_reopened_to_send_stop(home):
     move = await home.start(home.act("open"), FWD)
     lost = home.link
     assert lost is not None
+    home.furniture.runs_without_link = True
     lost.drop()
+    assert home.furniture.motors[MAIN].direction == "FWD"
     async with asyncio.timeout(3):
         with pytest.raises(HomeAssistantError) as error:
             await move
     assert error.value.translation_key == "bed_not_connected"
     assert home.frames == [FWD, LIST, STOP]
     assert home.links[-1] is not lost
+    assert home.furniture.motors[MAIN].direction is None
+
+
+async def test_a_stop_that_failed_is_sent_again_before_a_planned_disconnect(hass, home):
+    await home.setup()
+    home.furniture.motors[MAIN].travel_ms = 60_000
+    home.refuse = lambda frame: "GATT error 133" if frame.get("act") == "STOP" else None
+    with pytest.raises(HomeAssistantError):
+        await home.runtime.async_execute_controller_command(lambda c: c.hold_control("main_open", 20))
+    assert home.frames == [FWD]
+    home.refuse = lambda _frame: None
+    await hass.services.async_call(
+        "button", "press", {"entity_id": home.entity("button", "disconnect")}, blocking=True
+    )
+    assert home.frames == [FWD, STOP]
+    assert home.furniture.motors[MAIN].direction is None
+
+
+async def test_a_write_without_an_answer_is_repeated_once(home, monkeypatch):
+    monkeypatch.setattr(sofasis, "_WRITE_TIMEOUT", 0.02)
+    await home.setup()
+    assert home.link is not None
+    write, silent = home.link.write_gatt_char, [True]
+
+    async def answer(char, data, response):
+        if b"STOP" in data and silent:
+            silent.pop()
+            await asyncio.Event().wait()
+        await write(char, data, response)
+
+    home.link.write_gatt_char = answer
+    await home.act("stop")
+    assert home.frames == [STOP]
+
+
+async def test_a_hold_that_reaches_the_end_still_gets_its_release(home):
+    await home.setup()
+    await home.runtime.async_execute_controller_command(lambda c: c.hold_control("main_open", MAX_MS))
+    assert home.frames == [FWD, STOP]
 
 
 async def test_a_held_button_is_one_frame_until_its_lease_ends(home):
@@ -409,7 +448,7 @@ async def test_timed_move_tells_the_unit_how_long(hass, home, monkeypatch):
     await hass.services.async_call(DOMAIN, "timed_move", {
         "device_id": [row.device_id], "motor": UNIT_3, "direction": "down", "duration_ms": 100,
     }, blocking=True)
-    assert home.frames == [node(THIRD, "REV", dur=100), node(THIRD, "STOP")]
+    assert home.frames == [node(THIRD, "REV", dur=100)]
 
 
 async def test_a_second_unit_waits_for_the_first(home):
@@ -418,7 +457,7 @@ async def test_a_second_unit_waits_for_the_first(home):
     first = await home.start(home.act("open"), FWD)
     await home.act("open", UNIT_2)
     await first
-    assert home.frames == [FWD, STOP, node(SECOND, "FWD"), node(SECOND, "STOP")]
+    assert home.frames == [FWD, node(SECOND, "FWD")]
 
 
 # Replies
@@ -461,7 +500,7 @@ async def test_a_motor_that_stops_by_itself_says_why(home, monkeypatch, reason, 
     with pytest.raises(HomeAssistantError) as error:
         await home.act("open")
     assert error.value.translation_key == message
-    assert home.frames == [FWD, STOP]
+    assert home.frames == [FWD]
 
 
 async def test_a_late_report_of_the_previous_movement_does_not_end_this_one(home):
@@ -481,12 +520,14 @@ async def test_a_late_report_of_the_previous_movement_does_not_end_this_one(home
     real(*args, **fields)
     # Acknowledged, a run longer than this movement is still the previous one's.
     home.event("MOTOR_DONE", MAIN, relay="IDLE", reason="STOPPED", run=5000)
+    home.event("ACK", MAIN, status="ACCEPTED", relay="IDLE")
     await asyncio.sleep(0.02)
     assert not move.done() and home.state(app.MAIN) == "opening"
+    assert home.runtime.controller_state["sofasis_main_motion"] == "opening"
     home.event("MOTOR_DONE", MAIN, relay="IDLE", reason="END_REACHED", end="FWD", run=20)
     async with asyncio.timeout(0.2):
         await move
-    assert home.frames == [FWD, STOP]
+    assert home.frames == [FWD]
 
 
 async def test_the_handset_moves_the_state_too(home):
@@ -534,6 +575,9 @@ async def test_a_removed_unit_is_unavailable_and_never_another_one(hass, home):
     await home.refresh()
     assert home.state(UNIT_2) == STATE_UNAVAILABLE
     assert STATE_UNAVAILABLE not in (home.state(app.MAIN), home.state(UNIT_3))
+    # A late status does not bring it back.
+    home.event("STATE", SECOND, online=True)
+    assert home.state(UNIT_2) == STATE_UNAVAILABLE
     home.frames.clear()
     for control in (
         lambda c: c.hold_control(f"{UNIT_2}_open", 50),
@@ -559,6 +603,7 @@ async def test_a_removed_unit_is_unavailable_and_never_another_one(hass, home):
 async def test_an_offline_unit_is_unavailable_until_it_is_back(hass, home):
     await home.setup(*motors("group"))
     home.event("STATE", SECOND, online=False)
+    home.event("STATE", SECOND)
     assert home.state(UNIT_2) == STATE_UNAVAILABLE
     home.event("STATE", SECOND, online=True)
     assert home.state(UNIT_2) != STATE_UNAVAILABLE
@@ -588,7 +633,7 @@ async def test_a_failed_write_is_repeated_once(home):
     failures = ["GATT error 133"]
     home.refuse = lambda _frame: failures.pop() if failures else None
     await home.act("open")
-    assert home.frames == [FWD, STOP]
+    assert home.frames == [FWD]
     home.frames.clear()
     home.refuse = lambda frame: "GATT error 133" if frame.get("act") == "REV" else None
     with pytest.raises(HomeAssistantError):
