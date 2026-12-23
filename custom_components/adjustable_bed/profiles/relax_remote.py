@@ -1,7 +1,7 @@
-"""RMT-Relax, CHEERS Z series and GERBRSI remotes on CheersSleep's P1 frame.
+"""RMT-Relax, CHEERS Z series, GERBRSI and Enwo remotes on CheersSleep's P1 frame.
 
-Based on RMT-Relax v1.202202101448 (47), 芝华仕智能床-Z系 v1.202112141512 (15) and
-博蕊斯 V1.0 (3). In each app the lowest advertised company ID picks the model:
+Based on RMT-Relax v1.202202101448 (47), 芝华仕智能床-Z系 v1.202112141512 (15),
+博蕊斯 V1.0 (3) and 恩沃智能家居 1.2 (4). In each app the lowest advertised company ID picks the model:
 its motors, its control page and its settings. The apps give the same ID
 different names, motors and pages, and each has its own press and release.
 """
@@ -17,6 +17,7 @@ from ..execution import ExecutionCapabilities
 
 # Command codes, the same in every app.
 STOP: Final = 0x0001
+KEEP: Final = 0x0003
 FLAT: Final = 0x0111
 MASSAGE_OFF: Final = 0x0200
 MASSAGE_FORCE: Final = {"all": 0x0210, "head": 0x0211, "foot": 0x0212}
@@ -30,13 +31,22 @@ LIGHT_SAVE: Final = 0x050F
 LIGHT_TIME: Final = 0x1101
 LIGHT_TIMES: Final = (10, 120)
 HEAT_OFF: Final = 0x7000
+# The levels a bed with two heated sides reports.
+HEAT_STATUS: Final = {"left": 0x0301, "right": 0x0321}
 # Countdown, function with weekdays, and delete, of the wake-up and sleep clocks.
 CLOCKS: Final = ((0x0410, 0x0411, 0x0412), (0x0413, 0x0414, 0x0415))
 SLEEP_CLOCK_FUNCTION: Final = 3
+# Countdown, function and delete of the sleep countdown, in minutes.
+SLEEP_TIMER: Final = (0x0441, 0x0442, 0x0443)
+SLEEP_MINUTES: Final = (1, 120)
 
 LIGHT_SAVE_DELAY_MS: Final = 500
 CLOCK_DELAY_MS: Final = 150
 FORCE_DELAY_MS: Final = {"all": 100, "head": 200, "foot": 200}
+KEEP_DELAY_MS: Final = 50
+HEAT_QUERY_DELAYS_MS: Final = (200, 100)
+# The parameter a command always carries; the others send zero.
+PARAMETERS: Final = {0x0351: 1}
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -52,6 +62,18 @@ class App:
     # Every release stops all motors instead of the one that moved.
     stops_all: bool = False
     subscribes: bool = True
+    # KEEP frames after a tapped all-motors Down, which then runs on without STOP.
+    keeps: int = 0
+    force_delay_ms: Mapping[str, int] = field(default_factory=lambda: FORCE_DELAY_MS)
+    # The times Save light settings can send; None always sends the shortest.
+    light_times: tuple[int, int] | None = LIGHT_TIMES
+    light_save_delay_ms: int = LIGHT_SAVE_DELAY_MS
+    # The palettes of the older apps never send a color channel at zero.
+    min_channel: int = 1
+    # Light off repeats the last color instead of zero.
+    off_repeats_color: bool = False
+    clocks: int = len(CLOCKS)
+    sleep_timer: bool = False
 
 
 RMT_RELAX: Final = App(bed_type="rmt_relax", label="RMT-Relax", release_ms=(120,))
@@ -65,6 +87,21 @@ CHEERS_RELAX: Final = App(
 GERBRSI: Final = App(
     bed_type="gerbrsi", label="博蕊斯", release_ms=(0, 20, 40), subscribes=False
 )
+ENWO: Final = App(
+    bed_type="enwo",
+    label="恩沃智能家居",
+    release_ms=(0, 20, 40),
+    keeps=3,
+    force_delay_ms=dict.fromkeys(("all", "head", "foot", "left", "right"), 120),
+    light_times=None,
+    light_save_delay_ms=120,
+    min_channel=0,
+    off_repeats_color=True,
+    clocks=1,
+    sleep_timer=True,
+)
+# A second service the Enwo app scans for; its commands still use the first one.
+ENWO_SCAN_SERVICE: Final = "00003589-0000-1000-8000-00805f9b34fb"
 
 
 @dataclass(frozen=True, slots=True)
@@ -108,6 +145,10 @@ _PARTS: Final = {
     "head_back_feet": ("head + back + feet", "relax_remote_head_back_feet"),
     "back_feet": ("back + feet", "relax_remote_back_feet"),
     "back_middle": ("back + middle", "relax_remote_back_middle"),
+    "left_head": ("left head", "left_head"),
+    "left_feet": ("left feet", "left_feet"),
+    "right_head": ("right head", "right_head"),
+    "right_feet": ("right feet", "right_feet"),
 }
 
 
@@ -131,6 +172,11 @@ _BOTH_BACKS: Final = _axes(
     all_motors=_ALL, both_backs=_M13, right_back=_M1, feet=_M2, left_back=_M3
 )
 _FOUR: Final = _axes(all_motors=_ALL, back=_M1, feet=_M2, head=_M3, middle=_M4)
+_HEAD_WAIST: Final = _axes(all_motors=_ALL, head=_M1, feet=_M2, waist=_M3)
+_SPLIT_HEAD: Final = _axes(all_motors=_ALL, left_head=_M1, feet=_M2, right_head=_M3)
+_SPLIT: Final = _axes(
+    all_motors=_ALL, left_head=_M1, left_feet=_M2, right_head=_M3, right_feet=_M4
+)
 # Sofas join different parts on one motor.
 _SOFA_HEAD: Final = _axes(all_motors=_ALL, head=_M1, back_middle_feet=_M2)
 _SOFA_FEET: Final = _axes(all_motors=_ALL, feet=_M1, head_back_middle=_M2)
@@ -138,6 +184,13 @@ _SOFA_MIDDLE: Final = _axes(all_motors=_ALL, middle=_M1, head_back_feet=_M2)
 _SOFA_HEAD_MIDDLE: Final = _axes(all_motors=_ALL, head=_M1, middle=_M2, back_feet=_M3)
 _SOFA_FEET_HEAD: Final = _axes(all_motors=_ALL, feet=_M1, back_middle=_M2, head=_M3)
 _SOFA_MIDDLE_FEET: Final = _axes(all_motors=_ALL, middle=_M1, back=_M2, feet=_M3)
+
+
+# A command and the parameter it carries.
+type Command = tuple[int, int]
+_FORCES: Final[Mapping[str, tuple[Command, ...]]] = {
+    zone: tuple((code, force) for force in MASSAGE_FORCES) for zone, code in MASSAGE_FORCE.items()
+}
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -151,9 +204,15 @@ class Page:
     # The massage modes of each zone. Timed modes run for a chosen time and force.
     massage: Mapping[str, tuple[int, ...]] = field(default_factory=dict)
     timed_massage: bool = False
-    heat: tuple[int, ...] = ()
+    # A timed zone's strengths, weakest first.
+    forces: Mapping[str, tuple[Command, ...]] = field(default_factory=lambda: _FORCES)
+    massage_off: bool = True
+    # The levels of each heated zone, from off.
+    heat: Mapping[str, tuple[int, ...]] = field(default_factory=dict)
     # A lamp button that always sends the same frame, or a color light.
     light: Literal["button", "color"] | None = None
+    # Shows the temperature and humidity the bed reports.
+    climate: bool = False
 
 
 _SNORE: Final = {"anti_snore": 0x0301}
@@ -162,7 +221,7 @@ _ZERO_G: Final = {"zero_g": 0x0303}
 _ZERO_G_4: Final = {"zero_g": 0x0304}
 _HEAD_FOOT: Final = {"head": (0x0201, 0x0202, 0x0203), "foot": (0x0204, 0x0205, 0x0206)}
 _ZONES: Final = {**_HEAD_FOOT, "all": (0x0207, 0x0208, 0x0209)}
-_HEAT: Final = (0x7001, 0x7002)
+_HEAT: Final = {"all": (HEAT_OFF, 0x7001, 0x7002)}
 
 # The pages RMT-Relax and CHEERS Z series share.
 _PAGES: Final[dict[str, Page]] = {
@@ -213,10 +272,78 @@ _GERBRSI_PAGES: Final = {
     "ElevenOne": Page(memory=2, light="color"),
     "Twelve": Page(memory=2),
     "TwelveOne": Page(memory=2),
-    "FourteenOne": Page(memory=2, heat=(0x7001, 0x7003)),
+    "FourteenOne": Page(memory=2, heat={"all": (HEAT_OFF, 0x7001, 0x7003)}),
     "SofaoneML3Btn": Page(memory=2, massage={"all": (0x0201,)}, light="color"),
     "Threepush": Page(memory=2),
     "Twopush": Page(memory=2),
+}
+_LULL: Final = {"lull": 0x0380}
+_LULL_SIDES: Final = {"lull_left": 0x0390, "lull_right": 0x0391}
+_YOGA: Final = {"yoga": 0x0351}
+_ENWO_PRESETS: Final = _SNORE | _TV | _ZERO_G | _LULL
+_ENWO_HEAD: Final = ((0x0216, 0), (0x0217, 0), (0x0218, 0))
+_ENWO_FOOT: Final = ((0x0219, 0), (0x021A, 0), (0x021B, 0))
+_ENWO_ALL: Final = ((0x0213, 0), (0x0214, 0), (0x0215, 0))
+_ENWO_FORCES: Final = {"head": _ENWO_HEAD, "foot": _ENWO_FOOT, "all": _ENWO_ALL}
+_ENWO_PAGES: Final = {
+    "BedNoSleepBtn": Page(
+        presets=_ENWO_PRESETS,
+        memory=2,
+        massage=_ZONES,
+        timed_massage=True,
+        forces=_ENWO_FORCES,
+    ),
+    "BedMotoryoga": Page(presets=_ENWO_PRESETS | _YOGA, memory=2),
+    # The app draws the head and foot massage of this page as left and right.
+    "Bed4ControlSleep": Page(
+        presets=_ENWO_PRESETS | _LULL_SIDES,
+        memory=3,
+        massage={"left": _ZONES["head"], "right": _ZONES["foot"], "all": _ZONES["all"]},
+        timed_massage=True,
+        forces={"left": _ENWO_HEAD, "right": _ENWO_FOOT, "all": _ENWO_ALL},
+        climate=True,
+    ),
+    "Bed4Control": Page(
+        presets=_ENWO_PRESETS,
+        memory=2,
+        massage=_ZONES,
+        timed_massage=True,
+        forces=_ENWO_FORCES,
+        climate=True,
+    ),
+    "Bed2Control": Page(
+        presets=_ENWO_PRESETS | _YOGA,
+        memory=2,
+        massage={"all": _ZONES["all"]},
+        timed_massage=True,
+        massage_off=False,
+        light="color",
+        climate=True,
+    ),
+    "BedControlLed": Page(
+        presets=_ENWO_PRESETS,
+        memory=1,
+        massage=_ZONES,
+        timed_massage=True,
+        forces=_ENWO_FORCES,
+        light="color",
+        climate=True,
+    ),
+    "BedControlTLZH": Page(
+        presets=_ENWO_PRESETS | _LULL_SIDES,
+        memory=2,
+        massage=_ZONES,
+        timed_massage=True,
+        forces=_ENWO_FORCES,
+        light="color",
+        climate=True,
+    ),
+    "SofaControlHeat": Page(
+        heat={
+            "left": (HEAT_OFF, 0x7001, 0x7002, 0x7003),
+            "right": (0x7006, 0x7007, 0x7008, 0x7009),
+        }
+    ),
 }
 
 
@@ -235,9 +362,13 @@ class Model:
     password: bool = False
     clocks: bool = False
     seat: bool = False
+    # Shows the heart and breathing rates of its left and right sleeper.
+    sleep_rates: bool = False
 
     @property
     def execution(self) -> ExecutionCapabilities:
+        if not self.axes:
+            return ExecutionCapabilities()
         return ExecutionCapabilities(hold="stream" if self.app.refresh_ms else "latched")
 
     @property
@@ -266,12 +397,14 @@ class Model:
             ("presets", self.page.presets),
             ("massage", self.page.massage),
             ("heat", self.page.heat),
+            ("temperature and humidity", self.page.climate),
+            ("heart and breathing rate", self.sleep_rates),
             ("color light", self.page.light == "color"),
             ("light", self.page.light == "button" or self.page.light is None and self.light_settings),
             (f"{self.page.memory} memories" if self.page.memory > 1 else "1 memory", self.page.memory),
         ]
-        details = "; ".join([", ".join(parts), *(name for name, offered in extras if offered)])
-        return f"{self.name or 'Unnamed model'} ({self.number}): {details}"
+        details = [", ".join(parts), *(name for name, offered in extras if offered)]
+        return f"{self.name or 'Unnamed model'} ({self.number}): {'; '.join(filter(None, details))}"
 
 
 _Row = tuple[int, str, str, tuple[Axis, ...]]
@@ -456,7 +589,24 @@ _GERBRSI_ROWS: Final[tuple[_Row, ...]] = (
     (1502, "EC25 体感", "FourteenOne", _SINGLE),
     (1510, "EC24 制冷", "FourteenOne", _SINGLE),
 )
+_ENWO_ROWS: Final[tuple[_Row, ...]] = (
+    (115, "Two motors", "BedNoSleepBtn", _HEAD_BACK),
+    (118, "Four motors", "BedNoSleepBtn", _SPLIT),
+    (125, "Three motors", "BedNoSleepBtn", _SPLIT_HEAD),
+    (128, "Two motors", "BedMotoryoga", _HEAD_BACK),
+    (312, "Four motors", "Bed4ControlSleep", _SPLIT),
+    (313, "Three motors", "Bed4Control", _SPLIT_HEAD),
+    (314, "Two motors", "Bed4Control", _HEAD_BACK),
+    (315, "Four motors", "Bed4Control", _SPLIT),
+    (316, "Two motors", "Bed2Control", _HEAD_BACK),
+    (317, "Three motors", "BedControlLed", _SPLIT_HEAD),
+    (318, "Two motors", "BedControlLed", _HEAD_BACK),
+    (319, "Four motors", "BedControlTLZH", _SPLIT),
+    (322, "Three motors", "BedControlLed", _HEAD_WAIST),
+    (1200, "Left/right heating", "SofaControlHeat", ()),
+)
 # fmt: on
+_ENWO_SLEEP_RATES: Final = frozenset({312, 313, 314, 316, 317, 318, 319, 322})
 
 
 def _models(app: App, rows: tuple[_Row, ...], pages: Mapping[str, Page]) -> Mapping[int, Model]:
@@ -471,12 +621,13 @@ def _models(app: App, rows: tuple[_Row, ...], pages: Mapping[str, Page]) -> Mapp
                 axes=axes,
                 light_settings=(
                     pages[page].light == "color"
-                    if app is GERBRSI
+                    if app in (GERBRSI, ENWO)
                     else page in ("Two", "Three", "Four") or app is RMT_RELAX and page == "Eight"
                 ),
                 password=app is RMT_RELAX and number == 16,
-                clocks=app is GERBRSI and number < 1000,
-                seat=number >= 1000,
+                clocks=app in (GERBRSI, ENWO) and number < 1000,
+                seat=bool(axes) and number >= 1000,
+                sleep_rates=app is ENWO and number in _ENWO_SLEEP_RATES,
             )
             for number, name, page, axes in rows
         }
@@ -487,6 +638,7 @@ MODELS: Final[Mapping[str, Mapping[int, Model]]] = {
     RMT_RELAX.bed_type: _models(RMT_RELAX, _RMT_ROWS, _RMT_PAGES),
     CHEERS_RELAX.bed_type: _models(CHEERS_RELAX, _CHEERS_ROWS, _CHEERS_PAGES),
     GERBRSI.bed_type: _models(GERBRSI, _GERBRSI_ROWS, _GERBRSI_PAGES),
+    ENWO.bed_type: _models(ENWO, _ENWO_ROWS, _ENWO_PAGES),
 }
 # Curtains and a clothes airer that GERBRSI also controls.
 NOT_BEDS: Final = frozenset({2000, 2001, 2002, 2005, 2006, 2007, 2010, 2011, 2012, 3001})

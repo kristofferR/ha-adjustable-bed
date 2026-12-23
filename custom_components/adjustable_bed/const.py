@@ -505,6 +505,7 @@ BED_TYPE_CHEERSSLEEP: Final = "cheerssleep"
 BED_TYPE_RMT_RELAX: Final = "rmt_relax"
 BED_TYPE_CHEERS_RELAX: Final = "cheers_relax"
 BED_TYPE_GERBRSI: Final = "gerbrsi"
+BED_TYPE_ENWO: Final = "enwo"
 BED_TYPE_SMART_SLEEP: Final = "smart_sleep"
 BED_TYPE_AXIS: Final = "axis"
 BED_TYPE_SECRET_MOTIONBED: Final = "secret_motionbed"
@@ -864,6 +865,7 @@ VARIANT_REQUIRED_BED_TYPES: Final = frozenset(
         BED_TYPE_RMT_RELAX,
         BED_TYPE_CHEERS_RELAX,
         BED_TYPE_GERBRSI,
+        BED_TYPE_ENWO,
         BED_TYPE_GMMOTORS_302,
         BED_TYPE_LUNA,
         BED_TYPE_HEKA,
@@ -1242,6 +1244,7 @@ SUPPORTED_BED_TYPES: Final = [
     BED_TYPE_RMT_RELAX,
     BED_TYPE_CHEERS_RELAX,
     BED_TYPE_GERBRSI,
+    BED_TYPE_ENWO,
     BED_TYPE_AGINGPLACE,
     BED_TYPE_ERGO_WELLNESS,
     BED_TYPE_SMART_SLEEP,

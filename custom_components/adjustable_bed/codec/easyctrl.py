@@ -22,6 +22,11 @@ class Counters:
     def query(self, code: int) -> bytes:
         return p1(0, 2, code)
 
+    def read(self, code: int) -> bytes:
+        """Ask for one value; Enwo counts these with its commands."""
+        self.sequence += 1
+        return p1(self.sequence, 4, code)
+
     def setting(self, code: int, value: int) -> bytes:
         return p1(0, 3, code, value)
 

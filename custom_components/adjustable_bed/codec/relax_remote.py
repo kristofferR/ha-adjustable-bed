@@ -1,13 +1,13 @@
-"""Serials and the storage bed password of RMT-Relax and CHEERS Z series.
+"""Serials, the storage bed password and the reports of the RMT-Relax family.
 
-Their frames are CheersSleep's P1 frames. GERBRSI counts its serials like
-EasyCtrl, so it uses that app's counters.
+Their frames are CheersSleep's P1 frames. GERBRSI and Enwo count their serials
+like EasyCtrl, so they use that app's counters.
 """
 
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Final
+from typing import Final, Literal
 
 from .cheerssleep import p1
 
@@ -17,6 +17,11 @@ PASSWORD_ENTER: Final = 0xF000
 PASSWORD_CHANGE: Final = 0xF002
 _REPLY: Final = 0x81
 _REPLIES: Final = {0xF003: True, 0xF004: False}
+_RATES: Final = 0xF00A
+_SLEEP_MODULE: Final = 0xF00B
+_CLIMATE: Final = 0xF00C
+type Side = Literal["left", "right"]
+_SIDES: Final[dict[int, Side]] = {1: "left", 2: "right"}
 
 
 @dataclass(slots=True)
@@ -70,6 +75,28 @@ def is_password(frame: bytes) -> bool:
 
 def password_reply(data: bytes) -> bool | None:
     """Whether the bed accepted the password; None for any other notification."""
-    if len(data) < 4 or data[1] != _REPLY:
+    code = _reply(data)
+    return None if code is None else _REPLIES.get(code)
+
+
+def private_notification(data: bytes) -> bool:
+    """Whether a notification holds a sleeper's rates or the sleep module's identity."""
+    return _reply(data) in (_RATES, _SLEEP_MODULE)
+
+
+def sleep_rates(data: bytes) -> tuple[Side, int, int] | None:
+    """The side, heart rate and breathing rate of a sleeper."""
+    if _reply(data) != _RATES or len(data) < 7 or data[4] not in _SIDES:
         return None
-    return _REPLIES.get(int.from_bytes(data[2:4], "little"))
+    return _SIDES[data[4]], data[5], data[6]
+
+
+def climate(data: bytes) -> tuple[float, int] | None:
+    """The temperature in °C and the humidity in percent."""
+    if _reply(data) != _CLIMATE or len(data) < 7:
+        return None
+    return int.from_bytes(data[4:6], "little") / 10, data[6]
+
+
+def _reply(data: bytes) -> int | None:
+    return int.from_bytes(data[2:4], "little") if len(data) >= 4 and data[1] == _REPLY else None

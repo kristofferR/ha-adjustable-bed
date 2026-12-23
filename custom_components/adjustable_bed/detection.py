@@ -113,6 +113,7 @@ from .const import (
     BED_TYPE_ELECTROBED,
     BED_TYPE_EMONS,
     BED_TYPE_ENSO2,
+    BED_TYPE_ENWO,
     BED_TYPE_ERGOBED,
     BED_TYPE_ERGOMOTION_4,
     BED_TYPE_ERGOSPORTIVE,
@@ -891,6 +892,7 @@ BED_TYPE_DISPLAY_NAMES: dict[str, str] = {
     BED_TYPE_RMT_RELAX: "RMT-Relax app",
     BED_TYPE_CHEERS_RELAX: "CHEERS Z series, BG200 and BH200 models (芝华仕智能床-Z系) app",
     BED_TYPE_GERBRSI: "GERBRSI (博蕊斯) app",
+    BED_TYPE_ENWO: "Enwo (恩沃智能家居) app",
     "agingplace": "Aging in Place / Dawn House app",
     "ergo_wellness": "Ergo Wellness app",
     "smart_sleep": "OKIN Smart Sleep app",
@@ -1497,6 +1499,7 @@ PRODUCT_QUESTION_BED_TYPES: Final = frozenset(
         BED_TYPE_RMT_RELAX,
         BED_TYPE_CHEERS_RELAX,
         BED_TYPE_GERBRSI,
+        BED_TYPE_ENWO,
         BED_TYPE_DAUPHIN,
         BED_TYPE_RICHMAT_THOMAS,
         BED_TYPE_POSH_LAVISH,
@@ -2069,14 +2072,19 @@ def detect_new_bed(service_info: BluetoothServiceInfoBleak) -> DetectionResult:
         result.ambiguous_types = list(dict.fromkeys([*(result.ambiguous_types or ()), "relax_motion"]))
         result.signals.append("service:relax_motion_app_candidate")
         result.confidence = min(result.confidence, 0.5)
-    if first.service(BED_TYPE_GERBRSI) and not any(
+    remote_apps = [app for app in relax_remote.MODELS if first.service(app)]
+    if remote_apps and not any(
         signal.startswith("excluded:") for signal in result.signals
     ):
         # Several apps give the same company ID different models, so ask which one.
         company = relax_remote.advertised(service_info.manufacturer_data)
         if company in relax_remote.NOT_BEDS:
             return DetectionResult(None, 0.0, ["excluded:gerbrsi_curtain_or_airer"])
-        apps = [app for app, models in relax_remote.MODELS.items() if company in models]
+        apps = [app for app in remote_apps if company in relax_remote.MODELS[app]]
+        if apps and result.bed_type is None:
+            # Only the Enwo app knows its second service, and setup needs a lead.
+            result.bed_type, result.confidence = apps.pop(0), 0.3
+            result.signals.append("manufacturer:relax_remote_app_candidate")
         if apps:
             result.ambiguous_types = list(dict.fromkeys([*(result.ambiguous_types or ()), *apps]))
             result.signals.append("manufacturer:relax_remote_app_candidate")

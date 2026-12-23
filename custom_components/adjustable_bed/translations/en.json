@@ -10221,6 +10221,12 @@
       "mattress_room_temperature": {
         "name": "Room temperature"
       },
+      "relax_remote_temperature": {
+        "name": "Temperature"
+      },
+      "relax_remote_humidity": {
+        "name": "Humidity"
+      },
       "mattress_error": {
         "name": "Pad error"
       },
@@ -13041,6 +13047,12 @@
       "relax_remote_light_time": {
         "name": "Light time"
       },
+      "relax_remote_left_massage_strength": {
+        "name": "Left massage strength"
+      },
+      "relax_remote_right_massage_strength": {
+        "name": "Right massage strength"
+      },
       "easyctrl_sleep_minutes": {
         "name": "Sleep countdown"
       },
@@ -15051,6 +15063,42 @@
           "off": "Off",
           "level_1": "Level 1",
           "level_2": "Level 2"
+        }
+      },
+      "relax_remote_left_heat": {
+        "name": "Left heat level",
+        "state": {
+          "off": "Off",
+          "level_1": "Level 1",
+          "level_2": "Level 2",
+          "level_3": "Level 3"
+        }
+      },
+      "relax_remote_right_heat": {
+        "name": "Right heat level",
+        "state": {
+          "off": "Off",
+          "level_1": "Level 1",
+          "level_2": "Level 2",
+          "level_3": "Level 3"
+        }
+      },
+      "relax_remote_left_massage_mode": {
+        "name": "Left massage mode",
+        "state": {
+          "off": "Off",
+          "mode_1": "Mode 1",
+          "mode_2": "Mode 2",
+          "mode_3": "Mode 3"
+        }
+      },
+      "relax_remote_right_massage_mode": {
+        "name": "Right massage mode",
+        "state": {
+          "off": "Off",
+          "mode_1": "Mode 1",
+          "mode_2": "Mode 2",
+          "mode_3": "Mode 3"
         }
       },
       "easyctrl_swing_timer": {

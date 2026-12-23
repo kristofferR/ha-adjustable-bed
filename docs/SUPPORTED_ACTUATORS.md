@@ -69,6 +69,7 @@ Devices & services > Adjustable Bed** and choose **Reconfigure**.
 | Elda BTH / MEGAMAT | [Okin](beds/okin-nframe.md) |
 | Emons | [Emons Motion Bed](beds/emons.md) |
 | ENSO Sleep | [ENSO Sleep Control](beds/richmat.md#enso-sleep-control), [Enso Remote](beds/keeson.md#enso-remote), [Titan by Enso](beds/keeson.md#titan-by-enso) |
+| Enwo | [Enwo](beds/cheerssleep.md#enwo) |
 | Ergo Wellness | [Ergo Wellness](beds/keeson.md#ergo-wellness) |
 | ErgoBQ | [ErgoBQ BED](beds/ergobq.md) |
 | Ergomotion | [Keeson](beds/keeson.md) |
