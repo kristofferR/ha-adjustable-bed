@@ -2200,7 +2200,7 @@ class AdjustableBedCoordinator(
             ):
                 if requires_ack:
                     self._unconfirmed_stop_link = (client, generation)
-                await (controller.stop_all if cleanup is None else cleanup)()
+                await self._async_deliver_stop(controller.stop_all if cleanup is None else cleanup)
                 if requires_ack:
                     self._unconfirmed_stop_link = None
             elif (
@@ -2391,6 +2391,24 @@ class AdjustableBedCoordinator(
         except Exception:
             _LOGGER.debug("Stop on the unconfirmed link to %s failed", self._address, exc_info=True)
 
+    async def _async_deliver_stop(self, stop: Callable[[], Awaitable[None]]) -> None:
+        """Run STOP, and fail it if the link dropped before its first frame.
+
+        Many beds pause before that frame and skip it on a dead link. A STOP that
+        interrupted a movement leaves the frames, and their failure, to that one.
+        """
+        dropped = self._last_disconnected
+        await stop()
+        context = current_command_context()
+        if (
+            context is not None
+            and not context.wrote
+            and not context.preempted_contexts
+            and self._last_disconnected is not dropped
+            and self._last_disconnect_reason == "unexpected"
+        ):
+            raise self._not_connected_error()
+
     async def _async_send_stop_command(
         self,
         cleanup: Callable[[], Awaitable[None]] | None = None,
@@ -2449,7 +2467,7 @@ class AdjustableBedCoordinator(
 
                 # Use controller's stop_all method which knows the correct protocol
                 with bluetooth_errors_translated():
-                    await controller.stop_all()
+                    await self._async_deliver_stop(controller.stop_all)
                 _LOGGER.info("Stop command sent")
             finally:
                 if (
@@ -3066,7 +3084,7 @@ class AdjustableBedCoordinator(
                 if require_current_link:
                     raise self._not_connected_error()
                 return
-            await stop_fn(controller)
+            await self._async_deliver_stop(lambda: stop_fn(controller))
 
         async def stop_operation(context: CommandContext) -> None:
             with command_target_scope(targets):
@@ -3085,7 +3103,7 @@ class AdjustableBedCoordinator(
                 async with self._command_lock:
                     await self._async_stop_unconfirmed_link(stop_fn)
                 await self._async_execute_controller_operation(
-                    stop_fn,
+                    lambda ctrl: self._async_deliver_stop(lambda: stop_fn(ctrl)),
                     cancel_running=False,
                     skip_disconnect=False,
                     raise_on_lock_cancel=False,
