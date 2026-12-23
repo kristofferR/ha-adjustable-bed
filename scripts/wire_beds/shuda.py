@@ -63,18 +63,16 @@ class Shuda:
             raise ValueError(f"unexpected Shuda GATT operation {action} on {uuid}")
         if data in _QUERY_SLOTS:
             notify(NOTIFY, self._alarms[_QUERY_SLOTS[data]])
-        elif data[:2] == b"\x05\x02" and data[-1:] == b"\x00":
-            self._apply(data[2:-1])
+        elif data[:2] == b"\x05\x02" and data[-1:] == b"\x00" and data[2:-1] in _KEYS:
+            self.active_key = _KEYS[data[2:-1]]
+        elif len(data) == 9 and data[0] == 7:
+            self._setting(data)
         else:
             raise ValueError(f"invalid Shuda frame {data.hex()}")
         return b""
 
-    def _apply(self, body: bytes) -> None:
-        if body in _KEYS:
-            self.active_key = _KEYS[body]
-            return
-        if len(body) != 9 or body[0] != 7:
-            raise ValueError(f"unknown Shuda command {body.hex()}")
+    def _setting(self, body: bytes) -> None:
+        """The clock and alarms come without the 05 02 head of a key."""
         if body[1] == 4:
             year, month, day, weekday, hour, minute, second = body[2:]
             clock = datetime(2000 + year, month, day, hour, minute, second)

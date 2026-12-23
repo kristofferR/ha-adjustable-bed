@@ -68,7 +68,7 @@ class SimmonsBlue:
             index = _QUERIES.index(data)
             self.pending_query = None
             notify(_RX, bytes((0xA5, 0x0C + index, 0, 0)) + self.alarms[index])
-        elif len(data) == 12 and data.startswith(b"\x05\x02\x07") and not data[-1]:
+        elif len(data) == 9 and data[0] == 7:  # No 05 02 head: it is not a key.
             self._setting(data)
         elif data == _STOP:
             self.held = None
@@ -83,13 +83,13 @@ class SimmonsBlue:
         return b""
 
     def _setting(self, data: bytes) -> None:
-        if data[3] == 4:
-            year, month, day, weekday, hour, minute, second = data[4:11]
+        if data[1] == 4:
+            year, month, day, weekday, hour, minute, second = data[2:9]
             if datetime(2000 + year, month, day, hour, minute, second).isoweekday() != weekday:
                 raise ValueError("Wrong Simmons Blue local weekday")
             return
-        slot = data[3] - 5
-        week, mode, hour, minute, reserved, enabled, tail = data[4:11]
+        slot = data[1] - 5
+        week, mode, hour, minute, reserved, enabled, tail = data[2:9]
         if (
             slot not in range(3)
             or 0 < week < 128
@@ -101,7 +101,7 @@ class SimmonsBlue:
             or tail
         ):
             raise ValueError("Invalid Simmons Blue alarm")
-        self.alarms[slot] = data[4:10]
+        self.alarms[slot] = data[2:8]
         self.pending_query = _QUERIES[slot]
 
     def intended(self, name: str, error: str, detail: str, *, declared: bool) -> str | None:

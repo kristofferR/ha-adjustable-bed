@@ -18,7 +18,7 @@
       "inputs": {
         "local_time": "2026-11-24T14:37:42"
       },
-      "expected_bytes": "05 02 07 04 1A 0B 18 02 0E 25 2A 00"
+      "expected_bytes": "07 04 1A 0B 18 02 0E 25 2A"
     },
     {
       "id": "clock-2024",
@@ -26,7 +26,7 @@
       "inputs": {
         "local_time": "2024-01-07T23:59:00"
       },
-      "expected_bytes": "05 02 07 04 18 01 07 07 17 3B 00 00"
+      "expected_bytes": "07 04 18 01 07 07 17 3B 00"
     },
     {
       "id": "enable-slot1",
@@ -39,7 +39,7 @@
         "minute": 30,
         "enabled": 1
       },
-      "expected_bytes": "05 02 07 05 3E 05 07 1E 00 01 00 00"
+      "expected_bytes": "07 05 3E 05 07 1E 00 01 00"
     },
     {
       "id": "enable-slot2",
@@ -52,7 +52,7 @@
         "minute": 5,
         "enabled": 1
       },
-      "expected_bytes": "05 02 07 06 7F 01 16 05 00 01 00 00"
+      "expected_bytes": "07 06 7F 01 16 05 00 01 00"
     },
     {
       "id": "setup-builder-slot3-no-ui",
@@ -65,7 +65,7 @@
         "minute": 0,
         "enabled": 1
       },
-      "expected_bytes": "05 02 07 07 00 09 06 00 00 01 00 00"
+      "expected_bytes": "07 07 00 09 06 00 00 01 00"
     },
     {
       "id": "disable-slot1",
@@ -78,7 +78,7 @@
         "minute": 30,
         "enabled": 0
       },
-      "expected_bytes": "05 02 07 05 3E 05 07 1E 00 00 00 00"
+      "expected_bytes": "07 05 3E 05 07 1E 00 00 00"
     },
     {
       "id": "alarm-query-1",
@@ -126,7 +126,7 @@
         "minute": 30,
         "enabled": 1
       },
-      "expected_bytes": "05 02 07 05 00 05 07 1E 00 01 00 00"
+      "expected_bytes": "07 05 00 05 07 1E 00 01 00"
     },
     {
       "id": "edited-week-sunday",
@@ -142,7 +142,7 @@
         "minute": 30,
         "enabled": 1
       },
-      "expected_bytes": "05 02 07 05 81 05 07 1E 00 01 00 00"
+      "expected_bytes": "07 05 81 05 07 1E 00 01 00"
     },
     {
       "id": "edited-week-weekdays",
@@ -162,7 +162,7 @@
         "minute": 30,
         "enabled": 1
       },
-      "expected_bytes": "05 02 07 05 BE 05 07 1E 00 01 00 00"
+      "expected_bytes": "07 05 BE 05 07 1E 00 01 00"
     },
     {
       "id": "edited-week-daily",
@@ -184,7 +184,7 @@
         "minute": 30,
         "enabled": 1
       },
-      "expected_bytes": "05 02 07 05 FF 05 07 1E 00 01 00 00"
+      "expected_bytes": "07 05 FF 05 07 1E 00 01 00"
     }
   ],
   "notifications": [
