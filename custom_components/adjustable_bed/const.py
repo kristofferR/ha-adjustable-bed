@@ -833,6 +833,8 @@ BED_TYPE_POSH_LAVISH: Final = "posh_lavish"  # com.richmat.posh_lavish
 BED_TYPE_LOWRIDER: Final = "lowrider"
 BED_TYPE_KINGTRONIC: Final = "kingtronic"  # iFLEX Remote (com.reidea.kingtronic)
 BED_TYPE_POWER_BOB_PLUS: Final = "power_bob_plus"
+BED_TYPE_SLEEP_SMARTER: Final = "sleep_smarter"  # Ormatek (com.reidea.ormatek)
+BED_TYPE_LENART_WALL_BED: Final = "lenart_wall_bed"
 # The apps that send LowRider's key frame on service FF02.
 LOWRIDER_CODEC_BED_TYPES: Final = (BED_TYPE_LOWRIDER, BED_TYPE_KINGTRONIC, BED_TYPE_POWER_BOB_PLUS)
 BED_TYPE_LUNA: Final = "yuanfang_luna"
@@ -1340,6 +1342,8 @@ SUPPORTED_BED_TYPES: Final = [
     BED_TYPE_SONICSLEEP,
     BED_TYPE_ERGOBQ,
     *LOWRIDER_CODEC_BED_TYPES,
+    BED_TYPE_SLEEP_SMARTER,
+    BED_TYPE_LENART_WALL_BED,
     BED_TYPE_LUNIOSMART,
     BED_TYPE_SILKSNOW, BED_TYPE_HUSH_BASE, BED_TYPE_HUSH_SLEEP_MM, BED_TYPE_HUSH_SLEEP_SXB,
     # Protocol-based types (new naming)
@@ -1618,6 +1622,8 @@ OFFLINE_CAPABILITY_SAFE_BED_TYPES: Final = frozenset(
         BED_TYPE_SONICSLEEP,
         BED_TYPE_ERGOBQ,
         *LOWRIDER_CODEC_BED_TYPES,
+        BED_TYPE_SLEEP_SMARTER,
+        BED_TYPE_LENART_WALL_BED,
         BED_TYPE_LUNIOSMART,
         BED_TYPE_MOTOMOTION,
         BED_TYPE_RICHMAT_CLASSIC_APPS,

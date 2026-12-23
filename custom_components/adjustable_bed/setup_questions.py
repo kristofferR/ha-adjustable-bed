@@ -153,6 +153,7 @@ from .const import (
     BED_TYPE_LATTOFLEX,
     BED_TYPE_LEGGETT_LP_LEGACY,
     BED_TYPE_LEGGETT_WILINKE,
+    BED_TYPE_LENART_WALL_BED,
     BED_TYPE_LEVA,
     BED_TYPE_LIKIMIO,
     BED_TYPE_LIMOSS_REMOTE,
@@ -235,6 +236,7 @@ from .const import (
     BED_TYPE_SLEEP_ASSIST_PRO,
     BED_TYPE_SLEEP_NUMBER,
     BED_TYPE_SLEEP_NUMBER_MCR,
+    BED_TYPE_SLEEP_SMARTER,
     BED_TYPE_SLEEPTIME,
     BED_TYPE_SLEEPTONE,
     BED_TYPE_SLEEPTRACKER,
@@ -7108,6 +7110,22 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
         )
         for bed_type, motors in (
             (BED_TYPE_LOWRIDER, 2), (BED_TYPE_KINGTRONIC, 3), (BED_TYPE_POWER_BOB_PLUS, 2),
+        )
+    },
+    **{
+        bed_type: SetupProfile(
+            owns={
+                CONF_MOTOR_COUNT: motors,
+                CONF_HAS_MASSAGE: massage,
+                CONF_DISABLE_ANGLE_SENSING: True,
+                # A press starts the motor once; no command repeats.
+                CONF_MOTOR_PULSE_COUNT: SET_BY_PROFILE,
+                CONF_MOTOR_PULSE_DELAY_MS: SET_BY_PROFILE,
+                CONF_PROTOCOL_VARIANT: "auto",
+            },
+        )
+        for bed_type, motors, massage in (
+            (BED_TYPE_SLEEP_SMARTER, 2, True), (BED_TYPE_LENART_WALL_BED, 1, False),
         )
     },
     BED_TYPE_LUNA: SetupProfile(

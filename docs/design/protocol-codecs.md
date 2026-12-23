@@ -119,6 +119,8 @@ docstring names its routes and their evidence.
 | Octo Star2 `68`…`16` keys: Octo Remote Star2, Spirit Adaptix, Swiss Sense and PMT | `codec/octo_star2.py` | `profiles/swiss_sense.py`, `profiles/pmt.py` | [Octo Star2 receivers](../beds/octo-star2.md) | `tests/swiss_sense_vectors.py` |
 | BedJet PowerLayer `01` keys (from `main`) | `codec/bedjet_powerlayer.py` | `profiles/bedjet_powerlayer.py` | [BedJet PowerLayer](../beds/bedjet-powerlayer.md) | `tests/bedjet_powerlayer_vectors.py` |
 | Kaidi mesh: Rize Seat, Floyd Home and ISleep | `codec/kaidi.py` | `profiles/kaidi.py` | [Kaidi](../beds/kaidi.md) | `tests/kaidi_vectors.py` |
+| Sleep Smarter (Ormatek) | `codec/sleep_smarter.py` | `profiles/sleep_smarter.py` | [Sleep Smarter](../beds/sleep-smarter.md) | `tests/sleep_smarter_vectors.py` |
+| Lenart wall bed | `codec/lenart_wall_bed.py` | `profiles/lenart_wall_bed.py` | [Lenart wall bed](../beds/lenart-wall-bed.md) | `tests/lenart_wall_bed_vectors.py` |
 | JMC400: Jensen Adjustable Sleep and Svane Remote | `codec/jmc.py` | `profiles/jmc.py` | [JMC400](../beds/jmc.md) | `tests/jmc_vectors.py` |
 | Vibradorm VMAT: generic route, Caresse, Werkmeister, VMAT, Froli Control and V-MAT Basic | `codec/vibradorm.py` | `profiles/vibradorm.py`, `profiles/vmatbasic.py` | [Vibradorm](../beds/vibradorm.md) | `tests/vibradorm_vectors.py` |
 | Langjue P1: Comfort Smart Bed, Alya Smart Bed and Rest Assist | `codec/langjue.py` | `profiles/langjue.py` | [Langjue](../beds/langjue.md) | `tests/test_langjue.py`, `tests/test_langjue_rest_assist.py` |
@@ -1087,6 +1089,20 @@ examples but their fixed conversions do not describe this pump's scale.
 The profile resolves that scale by receiver name and live response. Its
 stream has its own SP2 layouts, rotating updates and memory flags, so the
 Smart Zone Bed decoder and selectors stay unchanged.
+
+## Sleep Smarter and the Lenart wall bed
+
+[Sleep Smarter](../beds/sleep-smarter.md) is an Ormatek app, but its 20-byte frames
+carry an ASCII tag. OrmatekSmartBed sends Okin N-frames and OrmatekTechnoSmart
+sends Keeson E5 or E6 words, and none of its frames passes either checksum or
+layout. Flexispot's 20-byte records start with `9B` or `9D` and end in a CRC, and
+Aidi's end in a 16-bit sum. Richmat's sum helper matches only when it is handed a
+finished body, so it is no encoder for these tags.
+
+The [Lenart wall bed](../beds/lenart-wall-bed.md) writes a bare opcode to one
+characteristic and the UTC time to another. No other app pairs a command with a
+clock. Its cover is the first with `MotorControlSpec.single_press`: one press runs
+until Stop, so the card neither repeats it nor stops it on release.
 
 ## stawett Remote
 

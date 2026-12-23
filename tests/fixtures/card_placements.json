@@ -2517,6 +2517,12 @@
   "card_role": "up",
   "card_motor": "legs"
  },
+ "button:lenart_wall_bed_calibrate": {
+  "card_section": "utility"
+ },
+ "button:lenart_wall_bed_read_records": {
+  "card_section": "hidden"
+ },
  "button:leva_home_anti_snore": {
   "card_section": "presets"
  },
@@ -5148,6 +5154,16 @@
  "button:wake_controller": {
   "card_section": "utility"
  },
+ "button:wall_bed_down": {
+  "card_section": "motors",
+  "card_role": "down",
+  "card_motor": "wall_bed"
+ },
+ "button:wall_bed_up": {
+  "card_section": "motors",
+  "card_role": "up",
+  "card_motor": "wall_bed"
+ },
  "button:yamada_query_alarms": {
   "card_section": "utility"
  },
@@ -6106,6 +6122,10 @@
  "cover:waist": {
   "card_section": "motors",
   "card_motor": "waist"
+ },
+ "cover:wall_bed": {
+  "card_section": "motors",
+  "card_motor": "wall_bed"
  },
  "light:under_bed_lights": {
   "card_section": "lighting"
@@ -7820,6 +7840,9 @@
  "select:sleep_assistant_palette": {
   "card_section": "lighting"
  },
+ "select:sleep_smarter_wave": {
+  "card_section": "massage"
+ },
  "select:sleepiq_auto_light_level": {
   "card_section": "lighting"
  },
@@ -8945,6 +8968,12 @@
   "card_section": "motors",
   "card_motor": "legs"
  },
+ "sensor:lenart_wall_bed_cycles": {
+  "card_section": "hidden"
+ },
+ "sensor:lenart_wall_bed_version": {
+  "card_section": "hidden"
+ },
  "sensor:light_sleep_left": {
   "card_section": "utility"
  },
@@ -9692,6 +9721,9 @@
  },
  "sensor:sleep_score_right": {
   "card_section": "utility"
+ },
+ "sensor:sleep_smarter_firmware": {
+  "card_section": "hidden"
  },
  "sensor:sleeptime_alarm_status": {
   "card_section": "hidden"
