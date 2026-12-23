@@ -241,6 +241,8 @@ class SmaticController(MattressController):
         link.last = None
 
         def written() -> None:
+            self._sent = None
+            self._coordinator.save_app_state(self)
             if not link.heard.is_set():
                 link.calibrating = True
                 self.forward_controller_state_updates(CALIBRATING(True))

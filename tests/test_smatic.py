@@ -191,9 +191,11 @@ async def test_a_lost_link_ends_the_recalibration():
     with virtual_clock():
         bed = await connected()
         bed.on_write({(CHANNEL, RECALIBRATE): ((CHANNEL, STARTED),)})
+        await bed.number(SHOULDER).async_set_native_value(20)
         await bed.button(RECALIBRATE_BUTTON).async_press_confirmed(True)
         bed.lose_link()
         assert bed.flag(CALIBRATING).is_on is None
+        assert bed.ctrl.persisted_app_state == {}
         await link(bed)
         assert bed.flag(CALIBRATING).is_on is False
         await bed.number(SHOULDER).async_set_native_value(5)
