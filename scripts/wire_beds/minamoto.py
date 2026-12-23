@@ -1,6 +1,7 @@
 """Minamoto Bed 1.1.4 (40), com.okin.minamotobed.release, December 1 report E06–E16.
 
-The December 3 addendum and audit correct inclined slot 2 to 07 07 and the reply marker to 0e.
+The December 3 addendum and audit correct the inclined reply marker to 0e. Inclined slot 2 is
+07 06: the app stores 0xC, a doubled 6, at 0x2bd020 and 0x33a6cc.
 The bed guide covers Home Assistant's regular table edits and saved schedules.
 Scanner names, initial slots, query-time readback, persistence across the link
 fault and delivery timing are synthetic. There is no position report.
@@ -47,7 +48,7 @@ _KEYS = {
 _STOP = {"p1": "e6fe16000000000005", "p2": "05020000000000"}
 _TABLE = b"\xed\x80\x03"
 _QUERY = {b"\x00\xc0": 1, b"\x00\xd0": 2}
-_SLOT = {b"\x07\x05": 1, b"\x07\x07": 2}
+_SLOT = {b"\x07\x05": 1, b"\x07\x06": 2}
 
 
 class _Receiver:

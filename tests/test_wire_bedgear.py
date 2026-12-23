@@ -109,9 +109,8 @@ def test_alarm_bytes_and_status_at_both_instants(snapshot: dict, instant: int) -
         marker, scheduled = _operations(run, command)
         assert scheduled.at_ms - marker.at_ms == 57
         fields, values = _feedback(run, command)
-        indices = (11, 12, 14) if app == "bedgear" else (8, 9, 11)
         assert len(fields) == 75
-        assert [fields[i] for i in indices] == ["06", "45", "1"]
+        assert [fields[i] for i in (8, 9, 11)] == ["06", "45", "1"]
         assert ["bedgear_alarm", "06:45"] in values
         assert ["bedgear_alarm_strength", 1] in values
 

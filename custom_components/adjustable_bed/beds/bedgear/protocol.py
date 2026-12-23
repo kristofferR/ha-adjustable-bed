@@ -100,7 +100,7 @@ class ErgoBedReceiver(Receiver):
 def token_fields(
     text: str,
     *,
-    alarm_indices: tuple[int, int, int] = (11, 12, 14),
+    alarm_indices: tuple[int, int, int] = (8, 9, 11),
     parse_sync: Callable[[str], int | None] | None = None,
 ) -> dict[str, object]:
     tokens = text.split(" ")

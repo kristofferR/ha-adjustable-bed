@@ -2111,9 +2111,9 @@ buttons to hold the corresponding key for five seconds and then release it.
 | Alarm example | P1 with the other slot empty | P2 |
 |---|---|---|
 | Set slot 1, Monday at 08:10, Memory 1 | `ED 80 03 08 0A 82 11 00 00 00 00 00 00 00 00 EA` | `07 05 82 05 08 0A 00 01 01` |
-| Set slot 2, Saturday at 22:37, Memory 2 | `ED 80 03 00 00 00 00 16 25 C0 13 00 00 00 00 81` | `07 07 C0 06 16 25 00 01 01` |
+| Set slot 2, Saturday at 22:37, Memory 2 | `ED 80 03 00 00 00 00 16 25 C0 13 00 00 00 00 81` | `07 06 C0 06 16 25 00 01 01` |
 | Disable slot 1 | `ED 80 03 00 00 00 00 00 00 00 00 00 00 00 00 8F` | `07 05 00 00 00 00 00 00 00` |
-| Disable slot 2 | `ED 80 03 00 00 00 00 00 00 00 00 00 00 00 00 8F` | `07 07 00 00 00 00 00 00 00` |
+| Disable slot 2 | `ED 80 03 00 00 00 00 00 00 00 00 00 00 00 00 8F` | `07 06 00 00 00 00 00 00 00` |
 
 | Timing | Delay |
 |---|---|

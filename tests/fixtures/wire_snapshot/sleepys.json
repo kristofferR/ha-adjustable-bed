@@ -1826,12 +1826,12 @@
 "sleepys_elite_app": {
 "info": {"bed_type":"sleepys_elite_app","controller":"SleepysEliteAppController","interrupted_writes":[[595,71310]],"module":"sleepys.app","plan_end_ms":71624,"pulse":[10,100],"receiver":"model","second":{"commands":{},"instant":1},"setup":{"cache_feedback":true,"entry_data":{"sleepys_elite_selector":"BOX24"},"factory_kwargs":{},"gatt":{"properties":{"00002a28-0000-1000-8000-00805f9b34fb":["read"],"00002a29-0000-1000-8000-00805f9b34fb":["read"],"6e400002-b5a3-f393-e0a9-e50e24dcca9e":["write","write-without-response"],"6e400003-b5a3-f393-e0a9-e50e24dcca9e":["notify"]},"services":[["0000180a-0000-1000-8000-00805f9b34fb",["00002a29-0000-1000-8000-00805f9b34fb","00002a28-0000-1000-8000-00805f9b34fb"]],["6e400001-b5a3-f393-e0a9-e50e24dcca9e",["6e400002-b5a3-f393-e0a9-e50e24dcca9e","6e400003-b5a3-f393-e0a9-e50e24dcca9e"]]]},"layout_id":null,"pair_primary":null,"properties":null,"protocol_variant":null,"stop_during_timed_move":false},"time_controls":[],
 "device": [
-[7,2,"notify","6e400003-b5a3-f393-e0a9-e50e24dcca9e","a50c0000010a0703",0],
+[7,2,"notify","6e400003-b5a3-f393-e0a9-e50e24dcca9e","a50c000001050703",0],
 [7,2,"notify","6e400003-b5a3-f393-e0a9-e50e24dcca9e","a50b0e000064020607",0],
 [7,3,"value","00002a29-0000-1000-8000-00805f9b34fb","536c6565707927732074657374"],
 [7,4,"value","00002a28-0000-1000-8000-00805f9b34fb","312e30"],
 [71306,"before:fault:link_loss","disconnect","-","","link_loss"],
-[71317,597,"notify","6e400003-b5a3-f393-e0a9-e50e24dcca9e","a50c0000010a0703",1],
+[71317,597,"notify","6e400003-b5a3-f393-e0a9-e50e24dcca9e","a50c000001050703",1],
 [71317,597,"notify","6e400003-b5a3-f393-e0a9-e50e24dcca9e","a50b0e000064020607",1],
 [71317,598,"value","00002a29-0000-1000-8000-00805f9b34fb","536c6565707927732074657374"],
 [71317,599,"read_error","00002a28-0000-1000-8000-00805f9b34fb","","Software revision unavailable after reconnect"]
@@ -1845,7 +1845,7 @@
 [7,2,"state","sleepys_app_field_0x0b",10],
 [7,2,"state","sleepys_app_field_0x23",1],
 [7,2,"state","sleepys_app_field_0x13",3],
-[7,2,"state","sleepys_app_field_0x1b",7],
+[7,2,"state","sleepys_app_field_0x1b",4],
 [340,4,"state","under_bed_lights_on",true],
 [3347,4,"state","under_bed_lights_on",false],
 [3361,4,"state","massage_active",false],
@@ -1910,7 +1910,7 @@
 [71317,7,"state","sleepys_app_field_0x0b",10],
 [71317,7,"state","sleepys_app_field_0x23",1],
 [71317,7,"state","sleepys_app_field_0x13",3],
-[71317,7,"state","sleepys_app_field_0x1b",7]
+[71317,7,"state","sleepys_app_field_0x1b",4]
 ]},
 "commands": {
 "connect": {"at_ms":0,"call":{"start":["async_discover_capabilities","start_notify","async_read_device_info"]},"status":"ok","step":0,"writes":[[0,"6e400002",true,"5a0b00a5",1,0],[7,"6e400003","notify","",1,0],[7,"00002a29","read","",1,0],[7,"00002a28","read","",1,0]]},
@@ -2022,7 +2022,7 @@
 "sleepys_elite_app:box25_star": {
 "info": {"bed_type":"sleepys_elite_app","controller":"SleepysEliteAppController","interrupted_writes":[[686,61097]],"module":"sleepys.app","plan_end_ms":61111,"pulse":[10,100],"receiver":"model","second":{"commands":{},"instant":1},"setup":{"cache_feedback":true,"entry_data":{"sleepys_elite_selector":"BOX25_STAR"},"environment":{"disable_angle_sensing":false},"factory_kwargs":{},"gatt":{"properties":{"00002a28-0000-1000-8000-00805f9b34fb":["read"],"00002a29-0000-1000-8000-00805f9b34fb":["read"],"6e400002-b5a3-f393-e0a9-e50e24dcca9e":["write","write-without-response"],"6e400003-b5a3-f393-e0a9-e50e24dcca9e":["notify"]},"services":[["0000180a-0000-1000-8000-00805f9b34fb",["00002a29-0000-1000-8000-00805f9b34fb","00002a28-0000-1000-8000-00805f9b34fb"]],["6e400001-b5a3-f393-e0a9-e50e24dcca9e",["6e400002-b5a3-f393-e0a9-e50e24dcca9e","6e400003-b5a3-f393-e0a9-e50e24dcca9e"]]]},"layout_id":"sleepys_elite_app","pair_primary":null,"properties":null,"protocol_variant":null,"stop_during_timed_move":false},"time_controls":[],
 "device": [
-[7,2,"notify","6e400003-b5a3-f393-e0a9-e50e24dcca9e","a50c0000010c0703",0],
+[7,2,"notify","6e400003-b5a3-f393-e0a9-e50e24dcca9e","a50c000001060703",0],
 [7,2,"notify","6e400003-b5a3-f393-e0a9-e50e24dcca9e","a50b0000006404050000000000002310",0],
 [7,3,"value","00002a29-0000-1000-8000-00805f9b34fb","536c6565707927732074657374"],
 [7,4,"value","00002a28-0000-1000-8000-00805f9b34fb","312e30"],
@@ -2161,7 +2161,7 @@
 [61090,685,"notify","6e400003-b5a3-f393-e0a9-e50e24dcca9e","a50d00005d000c00370000000000000000000000",0],
 [61090,685,"notify","6e400003-b5a3-f393-e0a9-e50e24dcca9e","a50b0000025804000000000000002110",0],
 [61093,"before:fault:link_loss","disconnect","-","","link_loss"],
-[61104,688,"notify","6e400003-b5a3-f393-e0a9-e50e24dcca9e","a50c0000010c0703",1],
+[61104,688,"notify","6e400003-b5a3-f393-e0a9-e50e24dcca9e","a50c000001060703",1],
 [61104,688,"notify","6e400003-b5a3-f393-e0a9-e50e24dcca9e","a50b0000025804000000000000002110",1],
 [61104,689,"value","00002a29-0000-1000-8000-00805f9b34fb","536c6565707927732074657374"],
 [61104,690,"read_error","00002a28-0000-1000-8000-00805f9b34fb","","Software revision unavailable after reconnect"],
