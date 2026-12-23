@@ -3,7 +3,7 @@
 from pathlib import Path
 from typing import Final
 
-from ..beds.richmat.labels import resource_label
+from ..beds.richmat.labels import drawn_label, resource_label
 from ..catalog_json import Node, load
 from .aeroflex_bed import LAYOUTS, REFRESH_MS, RELEASE_MS, CatalogAction, Code, Layout, Preset
 
@@ -59,10 +59,14 @@ def layout_for(layout: str, *, raw: bool) -> Layout:
             if name in ("com_msg_on", "com_msg_wave") and status == 3:
                 # A long press of the wave or on button stops massage.
                 massage_off, save = save, None
+            framed, single = (_code(short, False), _code(short, True))
+            if raw and name == "com_msg_10min" and single != framed:
+                name = "com_msg_off"  # Its single-byte code only turns massage off.
+            reused = single if raw or single == framed else None
             label = {
                 "com_reset": "Reset bed settings",
                 "com_zg2_return": "Second zero gravity",
-            }.get(name) or resource_label(name)
+            }.get(name) or drawn_label(layout, reused and reused.framed) or resource_label(name)
             held = status == 1 and not label.lower().startswith(("save", "reset"))
             actions[key] = CatalogAction(
                 label, code, save, held, variant.flag(), name == "com_reset",

@@ -24,9 +24,23 @@ CHOICES: Final = {
     "mi70": "Stareep MI 70 (temperature control)",
 }
 THERMAL_MODEL: Final = "mi70"
+# The app lists a bed by its name, "Stareep MI20 1234": three words, the model second.
+NAME_PREFIXES: Final = ("Stareep FI", "Stareep MI")
+
+
+def model_from_name(name: str | None) -> str | None:
+    """The model a bed's Bluetooth name gives, or None for a name the app does not list."""
+    match (name or "").split(" "):
+        case ["Stareep", code, _] if code.isupper() and code.lower() in CHOICES:
+            return code.lower()
+    return None
+
+
 MI_MOTOR_MODELS: Final = frozenset(
     model for model in CHOICES if model.startswith("mi") and model != THERMAL_MODEL
 )
+# These also have mattress controls, and work without a motor base.
+S3_MODELS: Final = MI_MOTOR_MODELS - {"mi21"}
 MI_NIGHT_MODEL: Final = "mi30"
 # The app starts at 0% and accepts integer percentages. Use its lowest positive
 # step on first power-on.

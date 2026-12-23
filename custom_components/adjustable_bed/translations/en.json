@@ -820,7 +820,7 @@
           "comfortbase_ore_receiver": "Confirm that ComfortBase controls the selected address. Choose the model shown in the app.",
           "froli_remote_receiver": "Confirm that Froli remote moves this bed at the Bluetooth address selected in setup.",
           "roewa_legacy_receiver": "Confirm that RÖWA remote moves this bed at the Bluetooth address selected in setup.",
-          "stareep_app_profile": "Choose Stareep app (older) for Stareep 1.0.6, or Stareep app for 1.1.0, as your app's settings list.",
+          "stareep_app_profile": "Choose Stareep app (older) for Stareep 1.0.6, or Stareep app for 1.1.0 and 希瑞智能床 1.0.2, as your app's settings list.",
           "stareep_receiver": "Confirm that the Stareep app controls a single standalone bed at this address.",
           "zinus_receiver": "Confirm that Zinus智能 controls this exact Bluetooth receiver.",
           "adjustable_lift_bed_receiver": "Enter the selected Bluetooth address after confirming that this exact receiver works in Adjustable Lift Bed. Use the Bluetooth name from the app’s device picker and close the app before continuing.",
@@ -1883,7 +1883,7 @@
           "aeroflex_confirmed_address": "Enter the address of the receiver you selected in Aeroflex. For Double, select the layout for this receiver’s side.",
           "aeroflex_receiver": "Confirm that Aeroflex Bed controls this exact Bluetooth device.",
           "aeroflex_transport": "Choose the receiver’s primary Bluetooth service. Home Assistant checks it before sending commands.",
-          "stareep_app_profile": "Choose Stareep app (older) for Stareep 1.0.6, or Stareep app for 1.1.0, as your app's settings list.",
+          "stareep_app_profile": "Choose Stareep app (older) for Stareep 1.0.6, or Stareep app for 1.1.0 and 希瑞智能床 1.0.2, as your app's settings list.",
           "stareep_receiver": "Confirm that the Stareep app controls a single standalone bed at this address.",
           "beyond_sleep_receiver": "Confirm that you can control this exact Bluetooth device with the selected Beyond Sleep screen.",
           "tsi_rfp_receiver": "Confirm that TSI RFP controls this exact Bluetooth address. Home Assistant checks the receiver’s Bluetooth service during setup.",
@@ -2306,7 +2306,7 @@
           "aeroflex_confirmed_address": "Enter the address of the receiver you selected in Aeroflex. For Double, select the layout for this receiver’s side.",
           "aeroflex_receiver": "Confirm that Aeroflex Bed controls this exact Bluetooth device.",
           "aeroflex_transport": "Choose the receiver’s primary Bluetooth service. Home Assistant checks it before sending commands.",
-          "stareep_app_profile": "Choose Stareep app (older) for Stareep 1.0.6, or Stareep app for 1.1.0, as your app's settings list.",
+          "stareep_app_profile": "Choose Stareep app (older) for Stareep 1.0.6, or Stareep app for 1.1.0 and 希瑞智能床 1.0.2, as your app's settings list.",
           "stareep_receiver": "Confirm that the Stareep app controls a single standalone bed at this address.",
           "morpheus_receiver": "Confirm the exact Bluetooth address controlled by your Morpheus Bed app. Home Assistant checks its Bluetooth service before saving.",
           "bryte_license": "Enter the local authorization input you are entitled to use for your mattress. Software 4.0 and later requires it. Leave blank for earlier software. Home Assistant stores this with the entry.",
@@ -2626,7 +2626,7 @@
           "aeroflex_confirmed_address": "Enter the address of the receiver you selected in Aeroflex. For Double, select the layout for this receiver’s side.",
           "aeroflex_receiver": "Confirm that Aeroflex Bed controls this exact Bluetooth device.",
           "aeroflex_transport": "Choose the receiver’s primary Bluetooth service. Home Assistant checks it before sending commands.",
-          "stareep_app_profile": "Choose Stareep app (older) for Stareep 1.0.6, or Stareep app for 1.1.0, as your app's settings list.",
+          "stareep_app_profile": "Choose Stareep app (older) for Stareep 1.0.6, or Stareep app for 1.1.0 and 希瑞智能床 1.0.2, as your app's settings list.",
           "stareep_receiver": "Confirm that the Stareep app controls a single standalone bed at this address.",
           "morpheus_receiver": "Confirm the exact Bluetooth address controlled by your Morpheus Bed app. Home Assistant checks its Bluetooth service before saving.",
           "bryte_license": "Enter the local authorization input you are entitled to use for your mattress. Software 4.0 and later requires it. Leave blank for earlier software. Home Assistant stores this with the entry.",
@@ -6905,6 +6905,15 @@
       },
       "sofasis_unit_down": {
         "name": "Close unit"
+      },
+      "stareep_lock": {
+        "name": "Enable child lock"
+      },
+      "stareep_unlock": {
+        "name": "Disable child lock"
+      },
+      "stareep_refresh": {
+        "name": "Refresh alarms and bedtime"
       }
     },
     "cover": {
@@ -11416,6 +11425,45 @@
       },
       "sofasis_firmware": {
         "name": "Firmware version"
+      },
+      "stareep_left_alarm_1": {
+        "name": "Left side alarm 1 time"
+      },
+      "stareep_left_alarm_2": {
+        "name": "Left side alarm 2 time"
+      },
+      "stareep_left_alarm_3": {
+        "name": "Left side alarm 3 time"
+      },
+      "stareep_left_sleep_schedule": {
+        "name": "Left side bedtime"
+      },
+      "stareep_left_heating_timer": {
+        "name": "Left side heating timer"
+      },
+      "stareep_left_heating_remaining": {
+        "name": "Left side heating time left"
+      },
+      "stareep_right_alarm_1": {
+        "name": "Right side alarm 1 time"
+      },
+      "stareep_right_alarm_2": {
+        "name": "Right side alarm 2 time"
+      },
+      "stareep_right_alarm_3": {
+        "name": "Right side alarm 3 time"
+      },
+      "stareep_right_sleep_schedule": {
+        "name": "Right side bedtime"
+      },
+      "stareep_right_heating_timer": {
+        "name": "Right side heating timer"
+      },
+      "stareep_right_heating_remaining": {
+        "name": "Right side heating time left"
+      },
+      "stareep_music_remaining": {
+        "name": "Music time left"
       }
     },
     "light": {
@@ -12412,6 +12460,48 @@
       },
       "ghostbed_topper_heating": {
         "name": "Heating"
+      },
+      "stareep_left_automatic_adjustment": {
+        "name": "Left side automatic adjustment"
+      },
+      "stareep_left_automatic_firmness": {
+        "name": "Left side automatic firmness"
+      },
+      "stareep_left_snore_relief": {
+        "name": "Left side snore relief"
+      },
+      "stareep_left_alarm_1_enabled": {
+        "name": "Left side alarm 1"
+      },
+      "stareep_left_alarm_2_enabled": {
+        "name": "Left side alarm 2"
+      },
+      "stareep_left_alarm_3_enabled": {
+        "name": "Left side alarm 3"
+      },
+      "stareep_right_automatic_adjustment": {
+        "name": "Right side automatic adjustment"
+      },
+      "stareep_right_automatic_firmness": {
+        "name": "Right side automatic firmness"
+      },
+      "stareep_right_snore_relief": {
+        "name": "Right side snore relief"
+      },
+      "stareep_right_alarm_1_enabled": {
+        "name": "Right side alarm 1"
+      },
+      "stareep_right_alarm_2_enabled": {
+        "name": "Right side alarm 2"
+      },
+      "stareep_right_alarm_3_enabled": {
+        "name": "Right side alarm 3"
+      },
+      "stareep_breathing_light": {
+        "name": "Breathing light"
+      },
+      "stareep_key_tone": {
+        "name": "Remote button sound"
       }
     },
     "binary_sensor": {
@@ -13092,6 +13182,9 @@
       },
       "zleep_night_light": {
         "name": "Night light"
+      },
+      "stareep_child_lock": {
+        "name": "Child lock"
       }
     },
     "number": {
@@ -14495,6 +14588,87 @@
       },
       "ghostbed_topper_intensity": {
         "name": "Massage intensity"
+      },
+      "stareep_left_shoulder_firmness": {
+        "name": "Left side shoulder firmness"
+      },
+      "stareep_left_waist_firmness": {
+        "name": "Left side waist firmness"
+      },
+      "stareep_left_hip_firmness": {
+        "name": "Left side hip firmness"
+      },
+      "stareep_left_left_shoulder_firmness": {
+        "name": "Left side left shoulder firmness"
+      },
+      "stareep_left_right_shoulder_firmness": {
+        "name": "Left side right shoulder firmness"
+      },
+      "stareep_left_left_hip_firmness": {
+        "name": "Left side left hip firmness"
+      },
+      "stareep_left_right_hip_firmness": {
+        "name": "Left side right hip firmness"
+      },
+      "stareep_left_back_and_calf_firmness": {
+        "name": "Left side back and calf firmness"
+      },
+      "stareep_left_waist_and_thigh_firmness": {
+        "name": "Left side waist and thigh firmness"
+      },
+      "stareep_left_back_firmness": {
+        "name": "Left side back firmness"
+      },
+      "stareep_left_thigh_firmness": {
+        "name": "Left side thigh firmness"
+      },
+      "stareep_left_calf_firmness": {
+        "name": "Left side calf firmness"
+      },
+      "stareep_left_overall_firmness": {
+        "name": "Left side overall firmness"
+      },
+      "stareep_right_shoulder_firmness": {
+        "name": "Right side shoulder firmness"
+      },
+      "stareep_right_waist_firmness": {
+        "name": "Right side waist firmness"
+      },
+      "stareep_right_hip_firmness": {
+        "name": "Right side hip firmness"
+      },
+      "stareep_right_left_shoulder_firmness": {
+        "name": "Right side left shoulder firmness"
+      },
+      "stareep_right_right_shoulder_firmness": {
+        "name": "Right side right shoulder firmness"
+      },
+      "stareep_right_left_hip_firmness": {
+        "name": "Right side left hip firmness"
+      },
+      "stareep_right_right_hip_firmness": {
+        "name": "Right side right hip firmness"
+      },
+      "stareep_right_back_and_calf_firmness": {
+        "name": "Right side back and calf firmness"
+      },
+      "stareep_right_waist_and_thigh_firmness": {
+        "name": "Right side waist and thigh firmness"
+      },
+      "stareep_right_back_firmness": {
+        "name": "Right side back firmness"
+      },
+      "stareep_right_thigh_firmness": {
+        "name": "Right side thigh firmness"
+      },
+      "stareep_right_calf_firmness": {
+        "name": "Right side calf firmness"
+      },
+      "stareep_right_overall_firmness": {
+        "name": "Right side overall firmness"
+      },
+      "stareep_breathing_interval": {
+        "name": "Breathing light interval"
       }
     },
     "select": {
@@ -17120,6 +17294,105 @@
           "legs": "Legs",
           "meditate": "Meditate"
         }
+      },
+      "stareep_left_sleep_aid": {
+        "name": "Left side sleep aid",
+        "state": {
+          "off": "Off",
+          "massage": "Massage",
+          "floating": "Floating"
+        }
+      },
+      "stareep_left_heating_time": {
+        "name": "Left side heating time",
+        "state": {
+          "15_minutes": "15 minutes",
+          "30_minutes": "30 minutes",
+          "45_minutes": "45 minutes",
+          "1_hour": "1 hour",
+          "2_hours": "2 hours",
+          "4_hours": "4 hours",
+          "8_hours": "8 hours"
+        }
+      },
+      "stareep_left_alarm_action": {
+        "name": "Left side alarm wakes with",
+        "state": {
+          "mattress": "Mattress",
+          "mattress_and_base": "Mattress and base"
+        }
+      },
+      "stareep_right_sleep_aid": {
+        "name": "Right side sleep aid",
+        "state": {
+          "off": "Off",
+          "massage": "Massage",
+          "floating": "Floating"
+        }
+      },
+      "stareep_right_heating_time": {
+        "name": "Right side heating time",
+        "state": {
+          "15_minutes": "15 minutes",
+          "30_minutes": "30 minutes",
+          "45_minutes": "45 minutes",
+          "1_hour": "1 hour",
+          "2_hours": "2 hours",
+          "4_hours": "4 hours",
+          "8_hours": "8 hours"
+        }
+      },
+      "stareep_right_alarm_action": {
+        "name": "Right side alarm wakes with",
+        "state": {
+          "mattress": "Mattress",
+          "mattress_and_base": "Mattress and base"
+        }
+      },
+      "stareep_alarm_lift": {
+        "name": "Alarm backrest angle",
+        "state": {
+          "off": "Off",
+          "20": "20 degrees",
+          "30": "30 degrees",
+          "40": "40 degrees"
+        }
+      },
+      "stareep_snore_action": {
+        "name": "Snore relief moves",
+        "state": {
+          "mattress": "Mattress",
+          "base": "Base",
+          "mattress_and_base": "Mattress and base"
+        }
+      },
+      "stareep_breathing_time": {
+        "name": "Breathing light time",
+        "state": {
+          "10_minutes": "10 minutes",
+          "8_hours": "8 hours",
+          "10_hours": "10 hours"
+        }
+      },
+      "stareep_music_timer": {
+        "name": "Music timer",
+        "state": {
+          "off": "Off",
+          "15_minutes": "15 minutes",
+          "30_minutes": "30 minutes",
+          "45_minutes": "45 minutes",
+          "1_hour": "1 hour",
+          "2_hours": "2 hours",
+          "4_hours": "4 hours"
+        }
+      },
+      "stareep_music_order": {
+        "name": "Music order",
+        "state": {
+          "in_order": "In order",
+          "repeat_track": "Repeat one track",
+          "shuffle": "Shuffle"
+        }
       }
     },
     "climate": {
@@ -17164,6 +17437,12 @@
       },
       "zleep_right_leg_heat": {
         "name": "Right leg heating"
+      },
+      "stareep_left_heating": {
+        "name": "Left side heating"
+      },
+      "stareep_right_heating": {
+        "name": "Right side heating"
       }
     }
   },
@@ -23169,6 +23448,75 @@
           "description": "For Automatic firmness: the sleeper's weight in kilograms. The integration does not store these values."
         }
       }
+    },
+    "stareep_set_firmness": {
+      "name": "Set Stareep mattress firmness",
+      "description": "Apply one level to selected mattress zones in a single adjustment.",
+      "fields": {
+        "device_id": {
+          "name": "Bed"
+        },
+        "side": {
+          "name": "Side"
+        },
+        "zones": {
+          "name": "Zones"
+        },
+        "level": {
+          "name": "Firmness"
+        }
+      }
+    },
+    "stareep_set_sleep_schedule": {
+      "name": "Set Stareep bedtime",
+      "description": "Set the start and end of sleep for one side of the mattress.",
+      "fields": {
+        "device_id": {
+          "name": "Bed"
+        },
+        "side": {
+          "name": "Side"
+        },
+        "mattress_side": {
+          "name": "Mattress side"
+        },
+        "start_time": {
+          "name": "Start time"
+        },
+        "end_time": {
+          "name": "End time"
+        }
+      }
+    },
+    "stareep_set_heating_timer": {
+      "name": "Set Stareep heating timer",
+      "description": "Heat one side of the mattress between two times on selected days, or turn its timer off.",
+      "fields": {
+        "device_id": {
+          "name": "Bed"
+        },
+        "side": {
+          "name": "Side"
+        },
+        "mattress_side": {
+          "name": "Mattress side"
+        },
+        "enabled": {
+          "name": "Enabled"
+        },
+        "start_time": {
+          "name": "Start time"
+        },
+        "end_time": {
+          "name": "End time"
+        },
+        "weekdays": {
+          "name": "Weekdays"
+        },
+        "temperature": {
+          "name": "Temperature"
+        }
+      }
     }
   },
   "exceptions": {
@@ -27029,6 +27377,21 @@
     },
     "btvibro_heating_off": {
       "message": "Choose a heating time first."
+    },
+    "stareep_zones": {
+      "message": "Select zones that this Stareep mattress has."
+    },
+    "stareep_alarms": {
+      "message": "The bed has not reported this alarm. Set its time and days to turn it on or off."
+    },
+    "stareep_report_needed": {
+      "message": "The bed has not reported this setting yet. Try again in a few seconds."
+    },
+    "stareep_minutes": {
+      "message": "Use whole minutes for the start and end time."
+    },
+    "stareep_heating_timer": {
+      "message": "Choose a start time, an end time, at least one weekday and a temperature for the heating timer."
     }
   },
   "issues": {
@@ -29744,6 +30107,36 @@
       "options": {
         "male": "Male",
         "female": "Female"
+      }
+    },
+    "stareep_zone": {
+      "options": {
+        "left_shoulder": "Left side shoulder",
+        "left_waist": "Left side waist",
+        "left_hip": "Left side hip",
+        "left_left_shoulder": "Left side left shoulder",
+        "left_right_shoulder": "Left side right shoulder",
+        "left_left_hip": "Left side left hip",
+        "left_right_hip": "Left side right hip",
+        "left_back_and_calf": "Left side back and calf",
+        "left_waist_and_thigh": "Left side waist and thigh",
+        "left_back": "Left side back",
+        "left_thigh": "Left side thigh",
+        "left_calf": "Left side calf",
+        "left_overall": "Left side overall",
+        "right_shoulder": "Right side shoulder",
+        "right_waist": "Right side waist",
+        "right_hip": "Right side hip",
+        "right_left_shoulder": "Right side left shoulder",
+        "right_right_shoulder": "Right side right shoulder",
+        "right_left_hip": "Right side left hip",
+        "right_right_hip": "Right side right hip",
+        "right_back_and_calf": "Right side back and calf",
+        "right_waist_and_thigh": "Right side waist and thigh",
+        "right_back": "Right side back",
+        "right_thigh": "Right side thigh",
+        "right_calf": "Right side calf",
+        "right_overall": "Right side overall"
       }
     }
   }

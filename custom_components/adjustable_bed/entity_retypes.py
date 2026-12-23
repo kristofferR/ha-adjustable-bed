@@ -26,13 +26,16 @@ from homeassistant.helpers.start import async_at_started
 
 from .automation_references import entity_users
 from .const import (
+    BED_TYPE_BEDTECH_BED_CONTROL,
     BED_TYPE_DREAMSENSE,
     BED_TYPE_OCTO,
     BED_TYPE_REVERIE,
     BED_TYPE_REVERIE_NIGHTSTAND,
     BED_TYPE_RICHMAT_CLASSIC_APPS,
+    BED_TYPE_RICHMAT_EASY_REST,
     BED_TYPE_RICHMAT_THOMAS,
     BED_TYPE_SCOTT_LIVING,
+    BED_TYPE_SMART_BASE,
     DOMAIN,
 )
 from .paired_coordinator import PairedBedCoordinator, entity_runtimes
@@ -78,6 +81,16 @@ def _tss_fixed_timer(controller: BedController, *, key: str) -> bool:
     )
 
 
+def _smart_base_layout(controller: BedController, *, product: str) -> bool:
+    from .beds.richmat.smart_base import SmartBaseController
+
+    return isinstance(controller, SmartBaseController) and controller.product == product
+
+
+_SMART_BASE_APPS: Final = frozenset(
+    {BED_TYPE_BEDTECH_BED_CONTROL, BED_TYPE_RICHMAT_EASY_REST, BED_TYPE_SMART_BASE}
+)
+
 def _maxprime_light(controller: BedController, *, color: bool) -> bool:
     from .beds.richmat_classic.maxprime import MaxprimeController
 
@@ -89,6 +102,18 @@ def _maxprime_light(controller: BedController, *, color: bool) -> bool:
 
 
 RETYPES: Final[tuple[Retype, ...]] = (
+    # GVRM and BERM reuse codes that these apps' catalogs named after an earlier remote.
+    *(
+        Retype(
+            "button", old, domain, new, only_on=_SMART_BASE_APPS,
+            applies=partial(_smart_base_layout, product=product), identity_only=domain == "button",
+        )
+        for product, old, domain, new in (
+            ("GVRM", "preset_memory_1", "button", "preset_tv"),
+            ("GVRM", "preset_memory_2", "button", "preset_zero_g"),
+            ("BERM", "smart_base_motor_4_down", "cover", "motor_4"),
+        )
+    ),
     # Catalog node IDs with a fixed-duration appearance in the accepted TSS app.
     # The live layout predicate prevents retyping another action at the same node.
     *(

@@ -45,7 +45,7 @@ from ..entity_specs import (
     MotorControlSpec,
 )
 from ..goodvibe.controller import light_option
-from ..richmat.labels import function_label
+from ..richmat.labels import function_label, tap_saves
 from ..richmat.transport import AppLink, select_app_link
 from .controller import WRITE_SPACING_MS, RmcontrolController
 from .profiles import (
@@ -168,6 +168,22 @@ def control_name(item: str) -> str:
     return LABELS.get(item) or function_label(_ITEM + item)
 
 
+def _controls(remote: app.Remote) -> dict[str, Control]:
+    """The remote's buttons, each with its recall as ``code`` and its save as ``save``.
+
+    FIRM and FRRM save two positions on a tap and recall them on a long press.
+    """
+    return {
+        item: control._replace(
+            code=control.save, nordic=control.nordic_save, gesture=control.save_gesture,
+            save=control.code, nordic_save=control.nordic, save_gesture=control.gesture,
+        )
+        if control.save and tap_saves(_ITEM + item, control.code)
+        else control
+        for item, control in app.controls(remote).items()
+    }
+
+
 def _product_profile(code: str, remote: app.Remote) -> RichmatProductProfile:
     """The product in the form RMControl's own helpers read."""
 
@@ -183,7 +199,7 @@ def _product_profile(code: str, remote: app.Remote) -> RichmatProductProfile:
         (
             *(
                 action(_PAGE, index, item, control)
-                for index, (item, control) in enumerate(app.controls(remote).items())
+                for index, (item, control) in enumerate(_controls(remote).items())
             ),
             *(
                 action(_ALARMS, index, name, Control(name, ONCE, key))
@@ -239,7 +255,7 @@ class RemoteAppController(RmcontrolController):
         )
         self._app = app.APPS[app_key]
         self._remote = remote
-        self._controls = app.controls(remote)
+        self._controls = _controls(remote)
         self._alarm_keys = app.alarm_codes(product, remote)
         self._link: AppLink | None = None
 

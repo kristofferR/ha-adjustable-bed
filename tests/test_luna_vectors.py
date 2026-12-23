@@ -54,7 +54,7 @@ def test_frozen_luna_frames(vector):
                 assert replies.feed(frame[:4]) == ()
                 assert replies.feed(frame[4:]) == (langjue.Notification(langjue.Op(op), bytes(decoded)),)
         case "meimeng":
-            frame = stareep_mi.mattress_frame(*(bytes(tlv) for tlv in args[0]))
+            frame = stareep_mi.frame(*(bytes(tlv) for tlv in args[0]))
         case "meimeng_notification":
             replies = stareep_mi.Notifications(mattress=True)
             assert replies.feed(literal[:7]) == ()

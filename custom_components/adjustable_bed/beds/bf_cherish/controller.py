@@ -20,6 +20,7 @@ from ...alarm import AlarmCapability, AlarmRequest
 from ...app_session import app_session
 from ...card import CARD_MASSAGE, CardRole, motor_card
 from ...codec import keeson as codec
+from ...command_scheduler import Delivery, delivered
 from ...controller_state import StateKey
 from ...profiles import keeson as keeson_profiles
 from ...state_keys import MASSAGE_TIMER_MINUTES
@@ -453,9 +454,16 @@ class BfCherishController(ProfileExecution[keeson_profiles.KeesonProfile], BedCo
         key = ({1: 0x21000014, 2: 0x21000016} if self.cherish else {1: 0x20000008, 2: 0x20000009})[
             memory_num
         ]
-        if await self._key(key):
-            self.state.last_position = PRESET_POSITIONS[f"memory_{memory_num}"]
-            # Long-save preserves the shared count, including the initial -1 no-write branch.
+
+        def saved(delivery: Delivery) -> None:
+            if delivery is not Delivery.NONE:
+                # The app keeps its shared tap count here, so its next tap on the saved
+                # position stops the bed or sends nothing. That tap is a recall.
+                self.state.last_position = PRESET_POSITIONS[f"memory_{memory_num}"]
+                self.state.count = 0
+
+        with delivered(saved):
+            await self._key(key)
 
     @property
     def supports_lights(self) -> bool:

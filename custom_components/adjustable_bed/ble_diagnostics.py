@@ -43,6 +43,7 @@ from .codec import shus as shus_codec
 from .codec import sleep_assistant as sleep_assistant_codec
 from .codec import smartlife as smartlife_codec
 from .codec import sofasis as sofasis_codec
+from .codec import stareep_mi as stareep_codec
 from .codec import tec_moon as tec_moon_codec
 from .codec import zleep as zleep_codec
 from .codec.keeson import parse_json_indication
@@ -62,6 +63,7 @@ from .const import (
     BED_TYPE_OKIN_UUID,
     BED_TYPE_SINCA_COMFORT,
     BED_TYPE_SMARTLIFE,
+    BED_TYPE_STAREEP,
     COMFORT_MOTION_BTNAME_CHAR_UUID,
     COMFORT_MOTION_LIERDA3_BTNAME_CHAR_UUID,
     CONF_BED_TYPE,
@@ -335,6 +337,7 @@ class BLEDiagnosticRunner:
         self._richmat_capture: dict[str, richmat_codec.PrivateRecordFilter] = {}
         self._smartlife_capture: dict[str, smartlife_codec.PrivateText] = {}
         self._richmat_reads: dict[str, richmat_codec.PrivateRecordFilter] = {}
+        self._stareep_capture: dict[str, stareep_codec.PrivateReports] = {}
         self._mline_capture: tuple[BleakClient | None, dict[str, mline_codec.Assembler]] | None = (
             None
         )
@@ -968,6 +971,7 @@ class BLEDiagnosticRunner:
                 or uuid == smartlife.CHANNEL
                 or (uuid == tec_moon_codec.NOTIFY and tec_moon_codec.private(bytes(value)))
                 or self._private_iobed_value(bytes(value), smartlife_codec.PrivateText())
+                or self._private_stareep_value(bytes(value), stareep_codec.PrivateReports())
                 or self._private_bryte_channel(uuid)
                 or (
                     uuid in {KEESON_JSON_WRITE_CHAR_UUID, KEESON_JSON_NOTIFY_CHAR_UUID}
@@ -1379,6 +1383,10 @@ class BLEDiagnosticRunner:
                 payload, self._smartlife_capture.setdefault(uuid, smartlife_codec.PrivateText())
             ):
                 sensitive = True
+            if self._private_stareep_value(
+                payload, self._stareep_capture.setdefault(uuid, stareep_codec.PrivateReports())
+            ):
+                sensitive = True
             if uuid in smart_zone_bed.NOTIFIERS:
                 payload = self._redact_pump_id(uuid, payload)
             if sensitive:
@@ -1403,6 +1411,11 @@ class BLEDiagnosticRunner:
         """The iOBED app picks its characteristics at run time, so no UUID names them."""
         private = text.feed(payload)
         return private or self._iobed_capture
+
+    def _private_stareep_value(self, payload: bytes, reports: stareep_codec.PrivateReports) -> bool:
+        """The Stareep app picks its characteristics at run time too. Another bed's are its own."""
+        configured = self.coordinator.bed_type if self.coordinator is not None else BED_TYPE_STAREEP
+        return configured == BED_TYPE_STAREEP and reports.feed(payload)
 
     def _private_richmat_value(
         self, uuid: str, payload: bytes, streams: dict[str, richmat_codec.PrivateRecordFilter]

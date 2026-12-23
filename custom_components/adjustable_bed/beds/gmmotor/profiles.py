@@ -65,12 +65,19 @@ class Action:
     def phases(self) -> frozenset[Phase]:
         return frozenset(row[1] for row in self.transitions)
 
-    def codes(self, phase: Phase) -> frozenset[int]:
-        """The command bytes this phase sends from any state; empty if it sends none."""
+    def codes(self, phase: Phase, state: int | None = None) -> frozenset[int]:
+        """The command bytes this phase sends from one app state, or from any; empty if none."""
         return frozenset(
             material(target).code(single=False, long=long)
-            for _state, row_phase, _after, emit, long, target in self.transitions
-            if row_phase == phase and emit
+            for row_state, row_phase, _after, emit, long, target in self.transitions
+            if row_phase == phase and emit and state in (None, row_state)
+        )
+
+    def saves_from(self, state: int) -> bool:
+        """Whether a press from this app state sends the control's save operand."""
+        return any(
+            row_state == state and phase == "normal" and long
+            for row_state, phase, _after, _emit, long, _target in self.transitions
         )
 
     @property

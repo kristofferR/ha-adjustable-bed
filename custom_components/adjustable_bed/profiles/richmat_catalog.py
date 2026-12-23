@@ -43,6 +43,8 @@ class Catalog:
     products: Mapping[str, Product]
     expansions: Mapping[str, tuple[str, ...]]
     bed: BedRuntime | None = None
+    # Shared controls whose codes differ on one product, by product and action key.
+    product_actions: Mapping[str, Mapping[str, Action]] = field(default_factory=dict)
     # Entity names by action key (``<key>_long`` for a long press). Without one
     # the app identifier is spelled out.
     labels: Mapping[str, str] = field(default_factory=dict)

@@ -3803,6 +3803,7 @@ def _import_service_registrars() -> tuple[Callable[[HomeAssistant], None], ...]:
     from .beds.smartlife.services import register_services as register_smartlife_services
     from .beds.sonicsleep.services import async_register_sonicsleep_services
     from .beds.starcode.accessory_group import register_group_services
+    from .beds.stareep.services import register_services as register_stareep_services
     from .beds.superior_sleep.services import register_services as register_superior_sleep_services
     from .beds.suta.services import register_services as register_suta_services
     from .beds.suta_king_koil.services import register_services as register_suta_king_koil_services
@@ -3918,6 +3919,7 @@ def _import_service_registrars() -> tuple[Callable[[HomeAssistant], None], ...]:
         register_heka_services,
         register_ai_mattress_services,
         register_sensai_services,
+        register_stareep_services,
         register_shus_services,
         register_customatic_demo_services,
         async_register_logicdata_app_services,

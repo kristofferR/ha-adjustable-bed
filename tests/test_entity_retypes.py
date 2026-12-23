@@ -108,6 +108,32 @@ async def test_light_takes_over_the_switch_with_the_users_settings(hass: HomeAss
     ]
 
 
+@pytest.mark.parametrize(
+    ("product", "old", "new"),
+    [
+        ("GVRM", "button.preset_memory_1", "button.preset_tv"),
+        ("GVRM", "button.preset_memory_2", "button.preset_zero_g"),
+        ("BERM", "button.smart_base_motor_4_down", "cover.motor_4"),
+        ("R2RM", "button.preset_memory_1", "button.preset_memory_1"),
+    ],
+)
+async def test_smart_base_buttons_follow_what_the_app_draws(
+    hass: HomeAssistant, product: str, old: str, new: str
+) -> None:
+    from tests.test_smart_base import controller
+
+    registry = er.async_get(hass)
+    entry = _entry(hass)
+    domain, key = old.split(".")
+    _row(registry, entry, domain, key, "bed_old")
+    runtime = _runtime("smart_base")
+    runtime.capability_controller, _ = controller(product=product)
+    async_carry_over_retyped_entities(hass, entry, runtime)
+    (row,) = er.async_entries_for_config_entry(registry, entry.entry_id)
+    assert f"{row.domain}.{row.unique_id.removeprefix(f'{ADDRESS}_')}" == new
+    assert row.entity_id.endswith(".bed_old")
+
+
 @pytest.mark.parametrize("layout", ["ONRM", "THRM"])
 @pytest.mark.parametrize("color", [False, True])
 async def test_maxprime_light_button_becomes_the_light_control_the_bed_gets(

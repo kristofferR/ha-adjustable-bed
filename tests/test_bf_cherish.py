@@ -17,6 +17,8 @@ from homeassistant.exceptions import ServiceValidationError
 
 from custom_components.adjustable_bed.app_profiles import hidden_generic_fields, per_side_profile
 from custom_components.adjustable_bed.beds.bf_cherish.controller import (
+    BF_PRESETS,
+    CH_PRESETS,
     NOTIFY_UUID,
     WRITE_UUID,
     BfCherishController,
@@ -25,6 +27,11 @@ from custom_components.adjustable_bed.beds.bf_cherish.controller import (
     query_frame,
 )
 from custom_components.adjustable_bed.codec import keeson as codec
+from custom_components.adjustable_bed.command_scheduler import (
+    _CURRENT_COMMAND_CONTEXT,
+    CommandContext,
+    CommandKind,
+)
 from custom_components.adjustable_bed.const import (
     BED_TYPE_BF,
     BED_TYPE_CHERISH,
@@ -106,20 +113,38 @@ async def test_preset_vectors_and_second_tap_stop(hass, cherish, name, expected)
         (True, 2, "E5FE1621000016CF"),
     ],
 )
-async def test_long_save_preserves_shared_count_and_suppresses_initial_same_slot(
-    hass, cherish, slot, expected
-):
+async def test_a_saved_memory_is_recalled_by_its_next_tap(hass, cherish, slot, expected):
     ctrl, _, client = make_controller(hass, cherish)
+    recall = control_frame(
+        (CH_PRESETS if cherish else BF_PRESETS)[f"memory_{slot}"], ctrl.profile
+    ).hex().upper()
     await ctrl.program_memory(slot)
     await ctrl.preset_memory(slot)
-    assert frames(client) == [expected]
-    assert ctrl.state.count == -1
+    assert frames(client) == [expected, recall]
     await ctrl.preset_flat()
     await ctrl.program_memory(slot)
     await ctrl.preset_memory(slot)
-    assert frames(client)[-1] == ("E5FE1621000000E5" if cherish else "E5FE160100000005")
+    assert frames(client)[-1] == recall
     with pytest.raises(ValueError):
         await ctrl.program_memory(3)
+
+
+async def test_a_save_that_stop_reaches_too_late_still_counts(hass):
+    ctrl, coordinator, client = make_controller(hass, True)
+    await ctrl.preset_memory(1)
+    cancel = coordinator.cancel_command
+    context = CommandContext(object(), cancel, 0, "save", CommandKind.COMMAND, None, frozenset("*"))
+    client.write_gatt_char.side_effect = lambda *_args, **_kwargs: cancel.set()
+    token = _CURRENT_COMMAND_CONTEXT.set(context)
+    try:
+        await ctrl.program_memory(1)
+    finally:
+        _CURRENT_COMMAND_CONTEXT.reset(token)
+    client.write_gatt_char.side_effect = None
+    cancel.clear()
+    await ctrl.preset_memory(1)
+    recall = control_frame(CH_PRESETS["memory_1"], ctrl.profile).hex().upper()
+    assert [frames(client)[0], frames(client)[-1]] == [recall, recall]
 
 
 @pytest.mark.parametrize(

@@ -79,7 +79,7 @@ def test_every_frozen_resource_event_uses_its_member_getter_and_wire(app, total)
                 assert excluded == (row["scope"] == "EXCLUDED_ACCESSORY" and (dead or not music)), row
             # Every ordinary frozen event remains bound to this app's exact
             # getter. Dynamic selector branches are exercised below.
-            assert resource in button.resource_keys.values() or row["event"] == "release" or row.get("dynamic") or "stop" in row["event"].lower(), row
+            assert resource in (button.app_resource_keys or button.resource_keys).values() or row["event"] == "release" or row.get("dynamic") or "stop" in row["event"].lower(), row
             for mode, literal in row["bytes"].items():
                 code = bytes.fromhex(row["command_hex"])
                 assert control(code, "RAW" if raw else "FRAMED", int(mode)).hex() == literal.lower(), row

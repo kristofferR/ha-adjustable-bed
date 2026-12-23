@@ -54,7 +54,8 @@ _PANELS = {
         bytes.fromhex("24 25 26 27 31"), bytes.fromhex("3c bc bd"), bytes.fromhex("45 66 46 69")
     ),
     "corn": Panel(
-        bytes.fromhex("24 25 26 27 29 2a 3f 40 41 42"),
+        # Head and foot carry their own short keys on this project (a9c001, a9bf01).
+        bytes.fromhex("24 25 26 27 56 57 3f 40 41 42"),
         bytes.fromhex("3c bc bd"),
         bytes.fromhex("45 66 46 69 2e 2b 2f 2c"),
     ),
@@ -250,6 +251,8 @@ class Dorsal:
         moves = (
             (0x35, 0x38, 0x37, 0x41, 0x36, 0x39)
             if self.panel is _A3_SINGLE
+            else (0x24, 0x25, 0x26, 0x27, 0x56, 0x57)
+            if self.project == "corn"
             else (0x24, 0x25, 0x26, 0x27, 0x29, 0x2A)
         )
         if key not in moves:

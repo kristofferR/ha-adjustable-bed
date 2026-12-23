@@ -206,6 +206,7 @@ class Receiver(ProfileExecution[app.Profile], BedController):
         cleanup: bool = False,
         automatic: bool = False,
         on_submit: Callable[[], None] | None = None,
+        on_write: Callable[[], None] | None = None,
     ) -> None:
         self.live(link)
         path = path or self.profile.path
@@ -232,6 +233,8 @@ class Receiver(ProfileExecution[app.Profile], BedController):
             written = True
             if op == Op.PARTITION:
                 link.partition = data[0]
+            if on_write is not None:
+                on_write()
 
         await self._write_gatt_with_retry(
             codec.WRITE,

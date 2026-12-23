@@ -8,10 +8,11 @@ from scripts.codec_docs._common import _block, _hex, _table
 
 
 def render() -> str:
-    controls: dict[app.Control, list[str]] = defaultdict(list)
+    controls: dict[tuple[app.Control, str], list[str]] = defaultdict(list)
     for layout in app.LAYOUTS.values():
-        for control in dict.fromkeys(layout.controls.values()):
-            controls[control].append(layout.name)
+        rows = zip(layout.controls.values(), layout.raw_controls.values(), strict=True)
+        for row in dict.fromkeys((control, raw.label) for control, raw in rows):
+            controls[row].append(layout.name)
 
     def frame(key: int | None, *, raw: bool = False) -> str:
         return _hex(app.key_frame(key, 0, raw=raw)) if key is not None else "—"
@@ -66,8 +67,8 @@ def render() -> str:
             (
                 (
                     control.label
-                    if control.raw_label is None
-                    else f"{control.label} / {control.raw_label} (raw)",
+                    if raw_label == control.label
+                    else f"{control.label} / {raw_label} (raw)",
                     frame(control.framed),
                     frame(control.raw, raw=True),
                     f"{frame(control.alternate)} / {frame(control.alternate, raw=True)}"
@@ -76,7 +77,7 @@ def render() -> str:
                     timing(control),
                     ", ".join(layouts),
                 )
-                for control, layouts in controls.items()
+                for (control, raw_label), layouts in controls.items()
             ),
         ),
         _table(
