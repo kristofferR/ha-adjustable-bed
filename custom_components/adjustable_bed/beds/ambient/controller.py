@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import logging
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field, replace
@@ -97,6 +98,7 @@ class _HeatTimer:
     covered: p2.Zones | None = None
     submitted_at: float = 0
     task: asyncio.Task[None] | None = None
+    reconnected: asyncio.Event = field(default_factory=asyncio.Event)
 
     def due(self, zones: p2.Zones) -> int | None:
         """The hours these reported levels still need, or None if they need no timer."""
@@ -269,6 +271,7 @@ class AmbientController(BedController):
     async def async_after_connect(self, session: ControllerSession) -> None:
         if session.is_current():
             await self.refresh_state(startup=True)
+            self._heat_timer.reconnected.set()
             self._finish_heat_timer()
 
     async def _write(
@@ -680,7 +683,9 @@ class AmbientController(BedController):
         async def finish() -> None:
             try:
                 for delay in app.HEAT_TIMER_RETRIES_S:
-                    await asyncio.sleep(delay)
+                    pending.reconnected.clear()
+                    with contextlib.suppress(TimeoutError):
+                        await asyncio.wait_for(pending.reconnected.wait(), delay)
                     if not pending.owed:
                         return
                     try:

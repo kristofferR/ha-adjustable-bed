@@ -34,7 +34,8 @@ HEAT_PROBE_INTERVAL: Final = 0.800
 HEAT_PROBES: Final = 4
 HEAT_TIMEOUT: Final = 5.0
 HEAT_TIMER_DELAY: Final = 3.0
-# Waits before each try to start a shut-off timer that an interruption left out.
+# Longest waits before each try to start a shut-off timer that an interruption left
+# out. A reconnect ends the wait.
 HEAT_TIMER_RETRIES_S: Final = (HEAT_TIMEOUT, 15.0, 60.0, 120.0, 300.0)
 
 

@@ -166,8 +166,10 @@ or a 12-hour timer for low heat (every zone below 24). The automatic
 timer waits for confirmation on the same connection and applies to both sides.
 If anything ends the change before the timer went out, such as Stop, another
 control or a lost connection, Home Assistant starts the timer a few seconds
-later, or with the next heat change. After five failed tries the log asks you to
-turn the heat off by hand. Heat sliders moved one after the other all take effect.
+later, when the bed reconnects, or with the next heat change. After five failed
+tries the log asks you to turn the heat off by hand. Home Assistant does not
+remember an owed timer when it restarts: if it stops within seconds of a heat
+change, set the heat again or turn it off by hand. Heat sliders moved one after the other all take effect.
 The heat action also accepts an explicit duration. Turning off both
 massage zones sends shoulder off first, then feet off after that write succeeds.
 Each position command is a single target. There is no protocol STOP or held

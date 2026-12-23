@@ -955,6 +955,22 @@ async def test_a_retry_the_pad_takes_late_still_gets_its_timer(hass, monkeypatch
     assert (max(pad.zones), pad.timer) == (30, app.HEAT_HIGH_POWER_TIMER_HOURS)
 
 
+async def test_a_reconnect_starts_the_timer_without_waiting_for_the_next_retry(hass):
+    runtime = await _runtime(hass)
+    await runtime.controller.start_notify()
+    pad = _Pad(runtime)
+    pad.fault = "unanswered"
+    with virtual_clock():
+        with pytest.raises(BleakError):
+            await runtime.controller.set_heat(Side.LEFT, {0: 12})
+        runtime.client.write_gatt_char.side_effect = BleakError("out of range")
+        await asyncio.sleep(30)  # Two tries have failed. The next is most of a minute away.
+        runtime.client.write_gatt_char.side_effect = pad.answer
+        await runtime.controller.async_after_connect(SimpleNamespace(is_current=lambda: True))
+        await asyncio.sleep(10)
+    assert pad.timer == app.HEAT_LOW_POWER_TIMER_HOURS
+
+
 async def test_the_same_heat_level_again_starts_a_timer_the_bed_never_got(hass):
     runtime = await _runtime(hass)
     await runtime.controller.start_notify()
