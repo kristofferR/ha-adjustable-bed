@@ -380,6 +380,41 @@ async def test_jinyatu_expired_countdown_hands_reset_to_scheduler(hass, stop_ear
         await coordinator.async_shutdown()
 
 
+@pytest.mark.parametrize(("route", "action"), [
+    (app.Route.AIDI, lambda c: c.preset_flat()),
+    (app.Route.AIDI, lambda c: c._preset("yoga")),
+    (app.Route.AIDI, lambda c: c.set_motor_position("back", 30)),
+    (app.Route.SINO_FRAME, lambda c: c.set_motor_position("back", 30)),
+    (app.Route.SINO_FRAME, lambda c: c.preset_flat()),
+    (app.Route.XIAOMENG, lambda c: c.preset_flat()),
+    (app.Route.XIAOMENG, lambda c: c.stop_all()),
+])
+async def test_an_undelivered_release_goes_out_before_the_next_command(hass, route, action):
+    """The receiver still holds the key, so whatever is sent next would run with it down."""
+    coordinator, controller, client, _, _ = await _attach(hass, route)
+    assert isinstance(controller, LunaFrameController)
+    release = controller._motor_frames("back_up")[1]
+    lost = True
+
+    async def write(_char, data, **_kwargs):
+        if lost and data == release:
+            raise TimeoutError
+
+    client.write_gatt_char.side_effect = write
+    try:
+        with virtual_clock():
+            with pytest.raises((TimeoutError, BedNotConnectedError)):
+                await controller.hold_control("back_up", 300)
+            lost = False
+            client.write_gatt_char.reset_mock()
+            await action(controller)
+            await action(controller)
+        assert _writes(client)[0] == release
+        assert controller._pending_release is None
+    finally:
+        await coordinator.async_shutdown()
+
+
 async def test_sino_target_wait_releases_immediately_on_stop(hass):
     coordinator, controller, client, _, _ = await _attach(hass, app.Route.SINO_FRAME)
     try:
