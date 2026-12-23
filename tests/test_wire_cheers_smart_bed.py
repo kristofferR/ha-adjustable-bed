@@ -150,7 +150,7 @@ def test_storage_gestures_and_latched_lease(sid: str, instant: int) -> None:
         assert op.characteristic == _TX and op.kind is response
         writes[op.command].append((op.at_ms - rows[op.command]["at_ms"], op.payload.hex()))
     delay = 0 if variant == "storage_101" else 100
-    startup = 1000 if variant == "storage_101" else 1200
+    startup = 1200
     expected = {
         "cover:lift_open": [(delay, _UP), (delay + 357, _UP_RELEASE)],
         "cover:lift_close": [(0, _DOWN), (357, _DOWN_RELEASE)],

@@ -43,11 +43,13 @@ class Profile:
     initialize_delay_ms: int | None = None
 
 
-AUTHENTICATED_STORAGE: Final = Profile({"up": 0, "down": 0}, initialize_delay_ms=1000)
-# Smart Bed and 5-Star Mattress are the same program. A saved bed waits 200 ms after
-# connecting, then req1 waits a second and unlocks the bed.
+# In every app a saved bed waits 200 ms after connecting, then req1 waits a second and
+# unlocks the bed. Smart Bed 1.3.0 and 5-Star Mattress are the same program.
 SAVED_INITIALIZE_MS: Final = 200 + 1000
 DEFAULT: Final = Profile(PRESS_DELAY_MS, initialize_delay_ms=SAVED_INITIALIZE_MS)
+AUTHENTICATED_STORAGE: Final = Profile(
+    {"up": 0, "down": 0}, initialize_delay_ms=SAVED_INITIALIZE_MS
+)
 ADD_CONNECT_MS: Final = 500
 ADD_INITIALIZE_MS: Final = 100 + 1200
 MISSING_HISTORY_MS: Final = 100

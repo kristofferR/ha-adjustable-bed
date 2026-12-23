@@ -189,10 +189,8 @@ async def connect(controller, session):
     session.client.write_gatt_char = write
 
 
-@pytest.mark.parametrize(
-    ("variant", "wait"), [("auto", 1.2), (app.STORAGE_101, 1.0), (app.FIVE_STAR, 1.2)]
-)
-async def test_every_app_unlocks_the_bed_on_every_connection(hass, variant, wait):
+@pytest.mark.parametrize("variant", ["auto", app.STORAGE_101, app.FIVE_STAR])
+async def test_every_app_unlocks_the_bed_on_every_connection(hass, variant):
     client, writer = make_client()
     coordinator, controller, session = await make_controller(hass, client, variant=variant)
     try:
@@ -200,7 +198,7 @@ async def test_every_app_unlocks_the_bed_on_every_connection(hass, variant, wait
             with virtual_clock():
                 started = asyncio.get_running_loop().time()
                 await controller.async_on_connect(session)
-                assert asyncio.get_running_loop().time() - started == pytest.approx(wait)
+                assert asyncio.get_running_loop().time() - started == pytest.approx(1.2)
         assert client.write_gatt_char.await_args_list == [
             call(writer, b"AT+AUTH=123456", response=False)
         ] * 2
@@ -775,7 +773,7 @@ async def test_101_initializes_before_immediate_press_and_releases_on_the_same_l
             start = asyncio.get_running_loop().time()
             await controller.async_on_connect(session)
             await controller.hold_control("lift_up", 250)
-        assert [t - start for t in times] == pytest.approx([1, 1, 1.35])
+        assert [t - start for t in times] == pytest.approx([1.2, 1.2, 1.55])
         assert client.write_gatt_char.await_args_list == [
             call(writer, codec.initialize(), response=False),
             call(writer, WIRE["raise_press"], response=False),
