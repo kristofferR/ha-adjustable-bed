@@ -263,7 +263,7 @@ def render_kaidi_floyd_commands() -> str:
     other = _table(
         ("Command", "Command byte", "Parameter"),
         (
-            ("Stop all", _op(floyd.stop_all), "retained"),
+            ("Stop all", ", ".join(dict.fromkeys(_op(stop) for _, stop in profiles.FLOYD.holds.values())), "retained"),
             (
                 f"Save {' / '.join(map(str, floyd.memory_save))}",
                 " / ".join(_op(v) for v in floyd.memory_save.values()),

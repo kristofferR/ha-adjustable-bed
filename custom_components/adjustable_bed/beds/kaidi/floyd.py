@@ -9,6 +9,7 @@ from __future__ import annotations
 import asyncio
 import time
 from collections.abc import Callable
+from functools import partial
 from typing import TYPE_CHECKING, Final
 
 from bleak import BleakClient
@@ -18,6 +19,7 @@ from ...codec import kaidi as codec
 from ...const import CONF_KAIDI_ROOM_ID
 from ...controller_state import StateKey
 from ...profiles.kaidi import FLOYD, KaidiProductFamily
+from ..cancellation import attempt_all
 from ..entity_specs import ControllerStateBinarySensorSpec, MotorControlSpec
 from .controller import KaidiController
 from .protocol import extract_kaidi_advertisement, is_floyd_advertisement
@@ -228,6 +230,18 @@ class FloydController(KaidiController):
             await self._settle_release(
                 self._send(release_packet, cancel_event=asyncio.Event(), client=client)
             )
+
+    async def stop_all(self) -> None:
+        """Send the release of the back, the legs and both together. Each only ends its own."""
+        await self._ensure_session_ready()
+        client = self.client
+        packets = [
+            self._build_control_packet(code)
+            for code in dict.fromkeys(stop for _, stop in FLOYD.holds.values())
+        ]
+        await attempt_all(
+            partial(self._send, packet, asyncio.Event(), client=client) for packet in packets
+        )
 
     async def _move_with_stop_command(
         self, keys: Callable[[], tuple[int, int, int]], *, up: bool,

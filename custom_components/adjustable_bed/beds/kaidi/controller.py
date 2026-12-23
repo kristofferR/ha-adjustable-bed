@@ -885,13 +885,6 @@ class KaidiController(BedController):
 
     async def stop_all(self) -> None:
         profile = self._command_profile
-        if profile.stop_all is not None:
-            await self._write_control_command(
-                profile.stop_all,
-                cancel_event=asyncio.Event(),
-            )
-            return
-
         # The apps use ALL_MOTOR_STOP (1C/1D) for Flat. Release only the
         # axes this Seat layout can drive, respecting any bound side. An
         # unknown product may have any of them running.

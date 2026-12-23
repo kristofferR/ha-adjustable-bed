@@ -7,6 +7,7 @@ from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
+from bleak.exc import BleakError
 from homeassistant.exceptions import ServiceValidationError
 
 from custom_components.adjustable_bed.beds.kaidi.floyd import FloydController
@@ -80,7 +81,7 @@ def test_profile_selection_and_capability_boundaries(floyd: FloydController) -> 
     ("program_memory", (1,), 0x25), ("program_memory", (2,), 0x26),
     ("program_memory", (3,), 0x27),
     ("lights_on", (), 0x5C), ("lights_off", (), 0x5D),
-    ("stop_all", (), 9), ("move_head_stop", (), 3), ("move_legs_stop", (), 6),
+    ("move_head_stop", (), 3), ("move_legs_stop", (), 6),
 ])
 async def test_normal_command_vectors(floyd: FloydController, method: str, args: tuple, opcode: int) -> None:
     await getattr(floyd, method)(*args)
@@ -141,6 +142,13 @@ async def test_cancel_and_write_failure_still_release(floyd: FloydController) ->
     assert [call.args[1][11] for call in floyd._write_gatt_with_retry.call_args_list] == [8, 9]
 
 
+async def test_stop_releases_the_back_the_legs_and_both(floyd: FloydController) -> None:
+    floyd.client.write_gatt_char.side_effect = [BleakError("lost"), None, None]
+    with pytest.raises(BleakError):
+        await floyd.stop_all()
+    assert [p[11] for p in writes(floyd)] == [3, 6, 9]
+
+
 async def test_battery_event_gates_up_but_never_release(floyd: FloydController) -> None:
     notify(floyd, "0300000000200403020101a60100")
     assert floyd._battery_mode is True
@@ -149,7 +157,7 @@ async def test_battery_event_gates_up_but_never_release(floyd: FloydController) 
         await floyd.hold_control("head_feet_up", 1)
     await floyd.hold_control("head_down", 1)
     await floyd.stop_all()
-    assert [p[11] for p in writes(floyd)] == [2, 3, 9]
+    assert [p[11] for p in writes(floyd)] == [2, 3, 3, 6, 9]
     notify(floyd, "0300000000200403020101a60000")
     assert floyd._battery_mode is False
 

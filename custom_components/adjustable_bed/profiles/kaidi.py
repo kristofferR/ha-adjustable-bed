@@ -57,7 +57,6 @@ class KaidiCommandProfile:
     foot_up: int
     foot_down: int
     foot_stop: int
-    stop_all: int | None = None
     # Memory presets
     memory_save: Mapping[int, int] = field(default_factory=dict)
     memory_recall: Mapping[int, int] = field(default_factory=dict)
@@ -479,7 +478,7 @@ FLOYD: Final = FloydProfile(
     key=KAIDI_VARIANT_FLOYD,
     head_up=1, head_down=2, head_stop=3,
     foot_up=4, foot_down=5, foot_stop=6,
-    stop_all=9, preset_flat=0x1C, preset_zero_g=0x62, preset_anti_snore=0x65,
+    preset_flat=0x1C, preset_zero_g=0x62, preset_anti_snore=0x65,
     memory_save={1: 0x25, 2: 0x26, 3: 0x27},
     memory_recall={1: 0x29, 2: 0x2A, 3: 0x2B},
     light_on=0x5C, light_off=0x5D,

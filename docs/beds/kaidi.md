@@ -550,7 +550,7 @@ loaded HA entry, and a fresh integration load starts at zero.
 
 | Command | Command byte | Parameter |
 |---|---|---|
-| Stop all | `0x09` | retained |
+| Stop all | `0x03`, `0x06`, `0x09` | retained |
 | Save 1 / 2 / 3 | `0x25` / `0x26` / `0x27` | retained |
 | Light on / off | `0x5C` / `0x5D` | retained |
 | `save_zero_g` | `0xA7` | `01` |
