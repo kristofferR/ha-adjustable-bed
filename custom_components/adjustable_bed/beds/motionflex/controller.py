@@ -1175,8 +1175,10 @@ class MotionFlexController(RichmatProfileController):
         finally:
             if submitted and self._link_is_current(link):
                 self._clear_repeat_alarms()
-                if deletes:
-                    self._listed_alarms.discard(identity[0])
+                # The bed can have saved it even if the write failed or STOP cut it short.
+                self._listed_alarms.add(identity[0])
+        if deletes:
+            self._listed_alarms.discard(identity[0])
         await cancellable(asyncio.sleep(REPEAT_ALARM_REFRESH_S), self._coordinator.cancel_command)
         self._check(link)
         await self.refresh_alarms(own=False)

@@ -1,6 +1,7 @@
 """MotionFlex model, native actions and exact-session safety contracts."""
 
 import asyncio
+import contextlib
 from dataclasses import replace
 from datetime import UTC, datetime
 from itertools import pairwise
@@ -8,6 +9,7 @@ from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
+from bleak.exc import BleakError
 from homeassistant.exceptions import ServiceValidationError
 
 from custom_components.adjustable_bed import const
@@ -617,6 +619,36 @@ async def test_a_silent_bed_never_gets_a_new_alarm_over_one_it_listed():
     await controller.check_alarm(alarm)
     assert (identity := controller.alarm_record_identity(alarm)) is not None
     assert identity[0] == 1
+
+
+@pytest.mark.parametrize("change", ["saved", "maybe saved", "not deleted"])
+async def test_a_slot_stays_taken_until_the_bed_confirms_it_is_free(change):
+    controller, c = await ready("series_3")
+    notify(c, "6e09010078")
+    listed = [1]
+    lost = codec.record_20_len(5, 2, 1, (1,))[:5] if change == "not deleted" else b"\x6e\x20\x0d\x05\x01"
+
+    async def answer(_char, frame, **_kwargs):
+        if change != "saved" and frame.startswith(lost):
+            raise BleakError("lost")
+        for index in listed:
+            notify(c, codec.record_20_len(5, 1, 2, (index, 0, 6, 30, 1, 0x45)).hex())
+
+    c.client.write_gatt_char.side_effect = answer
+    alarm = AlarmRequest(
+        enabled=True, hour=6, minute=30, wake_action="zero_g",
+        slot_provided=False, reference_time=datetime(2026, 12, 5, tzinfo=UTC),
+    )
+    if change != "not deleted":
+        await controller.check_alarm(alarm)
+        with contextlib.suppress(BleakError):
+            await controller.configure_alarm(alarm)  # Slot 2, which the bed then fails to list.
+    else:
+        with pytest.raises(BleakError):
+            await controller.delete_repeat_alarm(1)
+        listed.clear()
+    with raises_key("motionflex_alarm_list"):
+        await controller.check_alarm(alarm)
 
 
 async def test_repeat_alarm_changed_before_dispatch_is_never_overwritten():

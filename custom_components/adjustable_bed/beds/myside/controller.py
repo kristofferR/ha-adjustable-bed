@@ -81,6 +81,8 @@ class MySideController(ProfileExecution[app.MySideProfile], BedController):
         self._alarm_generation = 0
         self._alarm_query_started = False
         self._alarm_queried = False
+        # Set once the whole list has arrived: its first row must not free the other slots.
+        self._alarm_list_read = False
         # A partial refresh cannot prove an old or pending slot is empty.
         self._occupied_alarm_ids: set[int] = set()
         self._pending_alarm_ids: set[int] = set()
@@ -291,7 +293,7 @@ class MySideController(ProfileExecution[app.MySideProfile], BedController):
         self.features.clear()
         self.alarms.clear()
         self._alarm_generation += 1
-        self._alarm_query_started = self._alarm_queried = False
+        self._alarm_query_started = self._alarm_queried = self._alarm_list_read = False
         self._occupied_alarm_ids.clear()
         self._pending_alarm_ids.clear()
         self._alarm_slot_tokens.clear()
@@ -656,13 +658,15 @@ class MySideController(ProfileExecution[app.MySideProfile], BedController):
         if mutation:
             admission = admission or self.alarm_admission()
             self._check_alarm_admission(admission)
-        if operation == "add" and not self._alarm_queried:
+        if operation == "add" and not self._alarm_list_read:
             # The app adds from its alarm page, which has read the list.
-            with command_frames_not_counted():
-                await self.operation("query")
+            if not self._alarm_queried:
+                with command_frames_not_counted():
+                    await self.operation("query")
             await alarm_list_settled(
                 lambda: self._alarm_generation, self._coordinator.cancel_command
             )
+            self._alarm_list_read = True
             admission = self.alarm_admission()
         if operation == "query":
             data = ALARM_QUERY
@@ -684,7 +688,7 @@ class MySideController(ProfileExecution[app.MySideProfile], BedController):
             if operation == "query":
                 self.alarms.clear()
                 self._alarm_query_started = True
-                self._alarm_queried = False
+                self._alarm_queried = self._alarm_list_read = False
             elif mutation:
                 assert admission is not None
                 self._check_alarm_admission(admission)

@@ -1169,6 +1169,7 @@ class RmcontrolController(RichmatController):
             # Repeating products keep seven numbered alarms; others count down once.
             weekdays=repeat,
             slots=7 if repeat else 1,
+            requires_slot=repeat,
             # The app always asks which action the alarm runs.
             requires_wake_action=True,
         )

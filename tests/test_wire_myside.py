@@ -130,7 +130,7 @@ def test_picker_routes_use_selected_handles_fifo_and_release(instant: int) -> No
                 "link_loss",
             ] in trace.device
             assert rows[_AGAIN]["handles"][:2] == [[258, tx], [259, rx]]
-            startup[4] = ("6e200d08030138010203043a23", "6e200d0803013807100214313d")[instant]
+            startup[4] = ("6e200d080301380102030500ea", "6e200d0803013807100214333f")[instant]
             assert _writes(trace, _AGAIN) == startup
             assert _writes(trace, "after_reconnect:foot_down") == [
                 "27" if single else "6e01002796"

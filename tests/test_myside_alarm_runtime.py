@@ -69,6 +69,17 @@ async def test_the_first_add_reads_the_list_before_it_takes_a_number(hass, runti
         assert frames(client) == [QUERY, expected]
 
 
+@pytest.mark.parametrize("refreshed_before", [False, True])
+async def test_an_add_waits_for_the_whole_list_of_a_running_refresh(hass, runtime, refreshed_before):
+    """The first row says nothing about slot 2, whose row is still on its way."""
+    _, ctrl, client, device = runtime
+    ctrl._alarm_list_read = refreshed_before
+    await query(hass, ctrl, device)
+    asyncio.get_running_loop().call_later(1, receive_alarm, ctrl, Alarm(2, 0, 9, 0, 46, 0))
+    await invoke(hass, [device.id], "add", hour=7, minute=30, mode="memory1", weekdays=["monday"])
+    assert frames(client) == [QUERY, "6e200d0501010300071e2e8179"]
+
+
 async def test_update_before_any_list_record_reserves_its_slot_and_invalidates_admission(
     hass, runtime,
 ):
