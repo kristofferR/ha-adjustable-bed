@@ -388,6 +388,11 @@ def parse_notification(
     return None
 
 
+def parse_middle_rail(data: bytes) -> bool | None:
+    """Read whether the bed says it is a Middle Rail. Only Dream Relax asks its beds for this."""
+    return data[4] == 1 if data[:3] == b"\xf2\xf2\x11" and len(data) >= 5 else None
+
+
 def parse_sendinfo_record(data: bytes) -> tuple[int, bytes] | None:
     """Read Dreamotion Smart's callback fields, without trusting its length/trailer.
 

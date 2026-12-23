@@ -378,6 +378,8 @@ async def _create_controller_for_bed_type(
         variant = "standard_2"
     if bed_type == const.BED_TYPE_SMART_BED_LEA and variant in (None, VARIANT_AUTO):
         variant = "ecstasy"
+    if bed_type == const.BED_TYPE_DREAM_RELAX and variant in (None, VARIANT_AUTO):
+        variant = "vienna"
     if bed_type == const.BED_TYPE_DUROFLEX_WAVE and variant in (None, VARIANT_AUTO):
         from custom_components.adjustable_bed.profiles.jiecang import DUROFLEX_STANDARD
 

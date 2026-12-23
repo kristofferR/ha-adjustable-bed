@@ -67,6 +67,7 @@ from .const import (
     BED_TYPE_DEWERT_SMART_REMOTE,
     BED_TYPE_DOUBLESLEEP,
     BED_TYPE_DREAM_MOTION,
+    BED_TYPE_DREAM_RELAX,
     BED_TYPE_DUNLOPILLO,
     BED_TYPE_DUNLOPILLO_OFFLINE,
     BED_TYPE_DUROFLEX_WAVE,
@@ -543,6 +544,9 @@ _BY_BED_TYPE: Final[dict[str, SideProfile]] = {
     ),
     BED_TYPE_DREAM_MOTION: SideProfile(
         "Dream Motion 2", frozenset({CONF_MOTOR_COUNT}), variant_owned=True
+    ),
+    BED_TYPE_DREAM_RELAX: SideProfile(
+        "Dream Relax", frozenset({CONF_MOTOR_COUNT, CONF_HAS_MASSAGE, CONF_HAS_LIGHT}), variant_owned=True
     ),
     BED_TYPE_SMART_BED_LEA: SideProfile(
         "Smart Bed or Smart Bed LEA", frozenset({CONF_MOTOR_COUNT, CONF_HAS_MASSAGE, CONF_HAS_LIGHT}), variant_owned=True
