@@ -1,4 +1,4 @@
-"""Smart Zone Bed receivers and the single and dual Saatva Solaire layouts."""
+"""Smart Zone Bed receivers and the layouts shared by Saatva Solaire and Digital Sleep."""
 
 from dataclasses import dataclass
 from typing import Final
