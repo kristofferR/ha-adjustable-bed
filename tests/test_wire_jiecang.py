@@ -795,16 +795,21 @@ def test_vitapur_risepro_sessions(snapshot, instant, sid):
     assert report["left_massage_level" if split else "foot_massage_level"] == 3
 
 
-@pytest.mark.parametrize("model", ["ecstasy", "opulence"])
-def test_smart_bed_lea_sessions(snapshot, instant, model):
-    sid = "smart_bed_lea" if model == "ecstasy" else "smart_bed_lea:opulence"
+@pytest.mark.parametrize(("model", "massage", "light"), [
+    ("ecstasy", True, True), ("opulence", True, False),
+    ("base", False, False), ("base_massage", True, False), ("base_massage_lamp", True, True),
+])
+def test_smart_bed_lea_sessions(snapshot, instant, model, massage, light):
+    sid = "smart_bed_lea" if model == "ecstasy" else f"smart_bed_lea:{model}"
     actuators, timer, touch_up = "f1f1000101027e", "f1f1000102037e", "f1f10000007e"
     # Beds that advertise both write types get the Android default, without a response.
-    x = Exchange(snapshot, sid, instant, _G1, response=model == "opulence")
-    assert x.writes["connect"] == [
-        (0, actuators), (100, actuators), (200, actuators), (207, actuators), (214, actuators),
+    x = Exchange(snapshot, sid, instant, _G1, response=model not in ("ecstasy", "base"))
+    startup = [(0, actuators), (100, actuators), (200, actuators)]
+    page = [
+        (207, actuators), (214, actuators),
         (257, _VIBRATION), (357, _VIBRATION), (457, _VIBRATION), (507, timer), (707, timer),
     ]
+    assert x.writes["connect"] == startup + (page if massage else [])
     assert dict(x.feedback("connect", actuators, "f2f201050100010000087e"))["lea_back_step"] == 1
     # A lease moves the bed one reported step per refresh and ends with the touch-up only.
     assert x.writes["lease:expire"] == [(i * 200, _DOWN) for i in range(10)] + [(2000, touch_up)]
@@ -815,6 +820,65 @@ def test_smart_bed_lea_sessions(snapshot, instant, model):
     assert x.writes["preset_flat"] == [(0, touch_up), (7, "f1f10801010a7e")]
     assert x.writes["memory_recall_3"] == [(0, touch_up), (7, "f1f11801011a7e")]
     assert x.writes["memory_program_3"] == [(0, "f1f1170101197e"), (7, touch_up)]
-    assert x.writes["button:lea_massage_timer"] == [(0, "f1f10e000e7e"), (100, timer)]
-    assert x.writes["lights_toggle"] == ([(0, touch_up), (7, "f1f10f0101117e")] if model == "ecstasy" else [])
+    if massage:
+        assert x.writes["button:lea_massage_timer"] == [(0, "f1f10e000e7e"), (100, timer)]
+    else:
+        assert not any(writes for key, writes in x.writes.items() if "massage" in key)
+    assert x.writes["lights_toggle"] == ([(0, touch_up), (7, "f1f10f0101117e")] if light else [])
     assert x.writes["rename_device"] == [(0, "426564")]
+
+
+_DREAM_MOTION_SESSIONS = {
+    "dream_motion": ("standard_4_legacy", _G3),
+    "dream_motion:plain": ("standard_2", _G1),
+    "dream_motion:standard_2": ("standard_2", _G1),
+    "dream_motion:standard_3_hi_low": ("standard_3_hi_low", _G2),
+    "dream_motion:standard_3_lumbar": ("standard_3_lumbar", _G1),
+    "dream_motion:standard_3_neck": ("standard_3_neck", _G3),
+    "dream_motion:standard_3_split_upper": ("standard_3_split_upper", _G1),
+}
+
+
+@pytest.mark.parametrize("sid", _DREAM_MOTION_SESSIONS)
+def test_dream_motion_2_sessions(snapshot, instant, sid):
+    layout, link = _DREAM_MOTION_SESSIONS[sid]
+    fitted = sid != "dream_motion:plain"
+    # Beds that advertise both write types get the Android default, without a response.
+    x = Exchange(
+        snapshot, sid, instant, link, subscribe_ms=1000,
+        response=sid not in ("dream_motion:standard_2", "dream_motion:standard_3_neck"),
+    )
+    assert x.subscriptions == [("connect", 1000, link[1])] + ([("connect", 4000, link[2])] if link == _G3 else [])
+    if link == _G2:
+        clock = ("f1f1500738010205030406a47e", "f1f1500738071004021339f87e")[instant]
+        assert x.writes["connect"] == [(1000, clock)]
+        assert not x.writes["rename_device"]
+    else:
+        clock = ("f1f1500738010205030407a57e", "f1f150073807100402133af97e")[instant]
+        assert x.writes["connect"] == _pairs(_PHONE, 1000) + [(2907, clock)]
+        x.feedback("connect", _HARDWARE, "f2f20f0100107e")
+        name = "01fc0703426564" if link == _G3 else "426564"
+        assert x.writes["rename_device"] == [(0, name), (500, name)]
+    # A motor ends with the short release alone; nothing else has one.
+    x.lease(_DOWN, [(2100, _SHORT)], [(1450, _SHORT)], counts=(21, 14))
+    flat = "f1f10801010a7e"
+    assert x.writes["preset_flat"] == [(0, flat)]
+    assert x.writes["hold_flat"] == [(i * 100, flat) for i in range(11)]
+    assert x.writes["memory_recall_1"] == [(0, "f1f10b0200000d7e")]
+    assert x.writes["memory_program_1"] == [(i * 30, "f1f10a0200000c7e") for i in range(3)]
+    if fitted:
+        assert [at for at, _ in x.writes["lights_toggle"]] == [0, 200]
+        assert x.writes["lights_toggle"][1][1] == _RELAY
+        assert x.writes["massage_mode_step"] == [(0, "f1f116010a217e")]
+    if x.writes["light_color"]:
+        assert [at for at, _ in x.writes["light_level_50"]] == [0, 100, 200]
+        assert [at for at, _ in x.writes["light_timer_60"]] == [0, 100]
+    # A passing color test shows the picker; a sensor report on its own does not.
+    assert bool(x.writes["light_color"]) is (fitted and sid != "dream_motion:standard_3_lumbar")
+    # Without massage the bed's own levels, 2 and 0, go back unchanged.
+    alarm = "f1f1510801018a071e060103147e" if fitted else "f1f1510801018a071e0102000d7e"
+    assert x.writes["alarm:enabled"] == [(0, alarm)]
+    report = dict(x.feedback("alarm:enabled", alarm, "f2f2" + alarm[4:]))
+    assert (report["avanti_alarm_time"], report["wake_action"]) == ("07:30", "yoga" if fitted else "anti_snore")
+    side = "first" if layout == "standard_3_split_upper" else "head"
+    assert report[f"{side}_massage_level"] == (1 if fitted else 2)

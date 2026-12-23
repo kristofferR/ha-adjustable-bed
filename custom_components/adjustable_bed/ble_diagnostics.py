@@ -29,7 +29,8 @@ from .adapter import (
 )
 from .address_lock import async_get_connect_lock
 from .beds.kaidi.protocol import extract_kaidi_advertisement, kaidi_advertisement_to_dict
-from .codec import adaptiq, aireloom_adapt, auto_pilot_2, cnzxa
+from .bluetooth_transport import async_last_advertised_name
+from .codec import adaptiq, aireloom_adapt, auping, auto_pilot_2, cnzxa
 from .codec import ativita as ativita_codec
 from .codec import fitbed as fitbed_codec
 from .codec import heka as heka_codec
@@ -38,6 +39,8 @@ from .codec import richmat as richmat_codec
 from .codec import shus as shus_codec
 from .codec import sleep_assistant as sleep_assistant_codec
 from .codec import smartlife as smartlife_codec
+from .codec import tec_moon as tec_moon_codec
+from .codec import zleep as zleep_codec
 from .codec.keeson import parse_json_indication
 from .codec.smart_zone_bed import PumpIdRedactor
 from .const import (
@@ -82,16 +85,19 @@ from .diagnostic_payloads import (
     payload_ascii_preview,
     summarize_repeated_payloads,
 )
+from .errors import BedNotConnectedError
 from .profiles import (
     ai_bed,
     avocado_plus,
     bryte,
     ergo_wellness,
     heka,
+    king_care,
     sensai,
     smart_zone_bed,
     smartlife,
 )
+from .profiles.tec_moon import TEC_MOON
 from .redaction import (
     CREDENTIAL_PAYLOAD,
     REDACTED,
@@ -111,7 +117,11 @@ _LOGGER = logging.getLogger(__name__)
 _PRIVATE_CHARACTERISTICS = {
     *SLEEPTRACKER_SECRET_CHARACTERISTICS,
     *aireloom_adapt.PRIVATE,
+    *auping.PRIVATE,
     *auto_pilot_2.PRIVATE,
+    # King Care's wrapped alarms and sleep records. Its plain route is Smartlife's channel.
+    king_care.WRAPPED.notify,
+    king_care.WRAPPED.write,
     COMFORT_MOTION_BTNAME_CHAR_UUID,
     COMFORT_MOTION_LIERDA3_BTNAME_CHAR_UUID,
 }
@@ -723,6 +733,12 @@ class BLEDiagnosticRunner:
                 # already holds it for this capture, the reentrant lock makes
                 # this a no-op for the same task.
                 async with async_get_connect_lock(self.hass, self.address):
+                    if TEC_MOON.never_connect(
+                        async_last_advertised_name(self.hass, self.address),
+                        self.address,
+                        self.coordinator.bed_type if self.coordinator is not None else None,
+                    ):
+                        raise BedNotConnectedError("tec_moon_update_mode")
                     self._client = await establish_connection(
                         BleakClient,
                         device,
@@ -926,7 +942,9 @@ class BLEDiagnosticRunner:
                     uuid == heka.IO
                     and (heka_codec.private(bytes(value)) or fitbed_codec.private(bytes(value)))
                 )
+                or self._private_property_channel(uuid)
                 or uuid == smartlife.CHANNEL
+                or (uuid == tec_moon_codec.NOTIFY and tec_moon_codec.private(bytes(value)))
                 or self._private_iobed_value(bytes(value), smartlife_codec.PrivateText())
                 or self._private_bryte_channel(uuid)
                 or (
@@ -1274,6 +1292,10 @@ class BLEDiagnosticRunner:
                         err,
                     )
 
+    def _private_property_channel(self, uuid: str) -> bool:
+        """Sleep readings share these channels. A controller filters its own messages first."""
+        return uuid in zleep_codec.ROLES.values() and not self._using_coordinator_connection
+
     def _private_mattress_value(self, uuid: str) -> bool:
         if self._aireloom_capture and (uuid in aireloom_adapt.SERVICES or uuid in auto_pilot_2.PRIVATE or uuid in DEVICE_INFO_CHARS.values()):
             return True
@@ -1303,8 +1325,10 @@ class BLEDiagnosticRunner:
                 uuid == heka.IO
                 and (heka_codec.private(payload) or fitbed_codec.private(payload))
             )
+            or self._private_property_channel(uuid)
             or self._private_bryte_channel(uuid)
             or uuid == smartlife.CHANNEL
+            or (uuid == tec_moon_codec.NOTIFY and tec_moon_codec.private(payload))
             or (uuid == ativita_codec.CHARACTERISTIC and payload.startswith(ativita_codec.RENAME))
             or (uuid == sleep_assistant_codec.NOTIFY and sleep_assistant_codec.private_notification(payload))
             # SHUS and SensAI can carry both sleepers' rates across multiple notifications.

@@ -349,6 +349,9 @@ class MotorControlSpec:
     stop_only_state: AnyStateKey | None = field(default=None, kw_only=True)
     # The app draws no Down button for this motor, so close_fn is never offered.
     opens_only: bool = field(default=False, kw_only=True)
+    # One press runs until STOP or the end of travel. The card presses once and
+    # neither repeats it nor stops the motor on release.
+    single_press: bool = field(default=False, kw_only=True)
     # A two-link pair may only operate this motor through the parent.
     combined_only: bool = field(default=False, kw_only=True)
     # Logical sides drive the same physical actuator on a single receiver.

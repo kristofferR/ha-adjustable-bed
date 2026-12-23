@@ -575,6 +575,7 @@ _QUIET_BED_TYPES = (
     const.BED_TYPE_DOUBLESLEEP,
     const.BED_TYPE_FURNIMOVE,
     const.BED_TYPE_HEKA,
+    const.BED_TYPE_ZLEEP,
     const.BED_TYPE_ISLEEP,
     const.BED_TYPE_KOMFYD,
     const.BED_TYPE_COMFYDS,
