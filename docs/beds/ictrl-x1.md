@@ -39,9 +39,9 @@ and enter the bed's Bluetooth address. The receiver selects the layout.
 
 | Bed type | Device name contains | Startup | Held key | STOP |
 |---|---|---|---|---|
-| `ictrl_x1` | `iCtrl-` | Query, then subscribe | 50 ms between attempts | 5 attempts, 50 ms after each |
-| `ictrl_k1` | `iCtrl-` | Query, then subscribe | 50 ms between attempts | 5 attempts, 50 ms after each |
-| `ictrl_b1` | `iCtrl` | Query, then subscribe | 50 ms between attempts | 5 attempts, 50 ms after each |
+| `ictrl_x1` | `iCtrl-` | Subscribe, then query | 50 ms between attempts | 5 attempts, 50 ms after each |
+| `ictrl_k1` | `iCtrl-` | Subscribe, then query | 50 ms between attempts | 5 attempts, 50 ms after each |
+| `ictrl_b1` | `iCtrl` | Subscribe, then query | 50 ms between attempts | 5 attempts, 50 ms after each |
 <!-- /generated -->
 
 ## Wire codec
