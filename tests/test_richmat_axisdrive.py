@@ -880,7 +880,8 @@ async def test_public_stop_deduplicates_an_end_already_in_flight(hass, linked_en
         settle.set()
         await stop
         await hold
-    assert _writes(client) == [HEAD_UP, END]
+    # The hold sends its release once, and the Stop its own two frames.
+    assert _writes(client) == [HEAD_UP, END, "6e010047b6", END]
 
 
 async def test_cancelled_ygrm_selection_keeps_the_delivered_hold_mode(hass, linked_entry):
@@ -924,6 +925,8 @@ async def test_cancelled_ygrm_selection_keeps_the_delivered_hold_mode(hass, link
         await _hold(hass, selector.device_id, 0.3, "richmat_classic_18_hold")
     assert _writes(client) == [
         "6e01002291",
+        END,
+        "6e010047b6",
         END,
         "6e01002e9d",
         "6e01002e9d",

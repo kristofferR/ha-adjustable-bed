@@ -39,6 +39,7 @@ from ..entity_specs import (
     ControllerSelectSpec,
 )
 from ..lifecycle import CapabilitySnapshotPolicy
+from ..richmat_stop import ends_position, release_held_key
 from . import protocol as p
 from .caller import Selection, nordic_label, short_operand
 from .controller import APP, LAYOUT, PREFERENCES, REJECTION, STATE, STATUS
@@ -356,6 +357,10 @@ class DreamlabController(SessionController):
                 if plan.release_ms is not None:
                     await self._release(plan.release_ms, mode=target)
 
+    def _stop_modes(self, session: Transport) -> tuple[int, ...]:
+        return (self._target(session.wire),)
+
+    @ends_position
     async def stop_all(self) -> None:
         if not CONTROLLER_GESTURE_RELEASE.get():
             with self._transaction() as session:
@@ -434,7 +439,7 @@ class DreamlabController(SessionController):
             ControllerButtonSpec(
                 self.release_key,
                 "Release",
-                lambda c: c.stop_all(),
+                release_held_key,
                 translation_key="richmat_classic_release",
                 release_only=True,
                 card=CARD_HIDDEN,

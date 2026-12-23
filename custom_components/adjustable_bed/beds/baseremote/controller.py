@@ -42,6 +42,7 @@ from ...profiles.baseremote import (
     sender_interval,
 )
 from ...profiles.richmat import RICHMAT_CODES
+from ...profiles.richmat_stop import StopKeys
 from ...state_keys import MASSAGE_TIMER_MINUTES, UNDER_BED_LIGHTS_ON, UNDER_BED_LIGHTS_RGB
 from ..base import CONTROLLER_GESTURE_RELEASE, BedController
 from ..cancellation import attempt_all, settled
@@ -87,6 +88,7 @@ from ..richmat_classic.protocol import (
 from ..richmat_classic.receive import MalformedFrame, ReceiveState
 from ..richmat_classic.session import SessionController
 from ..richmat_classic.transport import Transport, group_lane, select
+from ..richmat_stop import ends_position, release_held_key
 from . import protocol as p
 
 if TYPE_CHECKING:
@@ -720,7 +722,7 @@ class BaseRemoteController(SessionController):
             ControllerButtonSpec(
                 "baseremote_release",
                 "Stop",
-                lambda c: c.stop_all(),
+                release_held_key,
                 translation_key=_RELEASE,
                 release_only=True,
                 card=CARD_HIDDEN,
@@ -1026,6 +1028,14 @@ class BaseRemoteController(SessionController):
                         "Failed to close Base Remote's failed group operation", exc_info=True
                     )
 
+    @property
+    def stop_keys(self) -> StopKeys | None:
+        return None if self._group_only else super().stop_keys
+
+    def _stop_modes(self, session: Transport) -> tuple[int, ...]:
+        return (0,) if session.wire == "RAW" else self._modes
+
+    @ends_position
     async def stop_all(self) -> None:
         self._worker.cancel()
         if self._group_only or CONTROLLER_GESTURE_RELEASE.get():
@@ -1033,7 +1043,7 @@ class BaseRemoteController(SessionController):
         with self._transaction() as session:
             await attempt_all(
                 partial(self._release, HELD_RELEASE_MS, mode=mode)
-                for mode in ((0,) if session.wire == "RAW" else self._modes)
+                for mode in self._stop_modes(session)
             )
             if self._session is not session:
                 raise BedNotConnectedError  # A release after the lost link was left out.
