@@ -7324,6 +7324,33 @@ king_care:
       selector:
         boolean:
 
+mianchong_sleep:
+  fields:
+    device_id:
+      required: true
+      selector:
+        device:
+          integration: adjustable_bed
+    action:
+      required: true
+      selector:
+        select:
+          options: [alarms, toggle, delete, history]
+          translation_key: mianchong_sleep_action
+    slot:
+      selector:
+        number:
+          min: 1
+          max: 5
+          mode: box
+    enabled:
+      selector:
+        boolean:
+    confirmed:
+      default: false
+      selector:
+        boolean:
+
 smartlife_command:
   fields:
     device_id:

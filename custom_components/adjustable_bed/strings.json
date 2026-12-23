@@ -6688,6 +6688,9 @@
       "king_care_refresh": {
         "name": "Refresh mattress settings"
       },
+      "mianchong_refresh": {
+        "name": "Refresh bed status"
+      },
       "zleep_pillow_height_low": {
         "name": "Low pillow height"
       },
@@ -7549,6 +7552,58 @@
       },
       "orthowell_right_pressure": {
         "name": "Right pressure"
+      },
+      "mianchong_activity": {
+        "name": "Activity",
+        "state": {
+          "idle": "Idle",
+          "stopped": "Stopped",
+          "lowering": "Lowering",
+          "back_up": "Back moving up",
+          "back_down": "Back moving down",
+          "legs_up": "Legs moving up",
+          "legs_down": "Legs moving down",
+          "entertainment": "Entertainment",
+          "zero_gravity": "Zero gravity",
+          "saved_position": "Saved position",
+          "get_up": "Get-up assist",
+          "sleep_program": "One-tap sleep"
+        }
+      },
+      "mianchong_alarms": {
+        "name": "Alarms"
+      },
+      "mianchong_firmware": {
+        "name": "Firmware version"
+      },
+      "mianchong_mode": {
+        "name": "Mattress mode",
+        "state": {
+          "standby": "Standby",
+          "adaptive": "Adaptive",
+          "manual": "Manual"
+        }
+      },
+      "mianchong_sleep_aid_left": {
+        "name": "Sleep aid time left"
+      },
+      "mianchong_head_pressure": {
+        "name": "Head pressure"
+      },
+      "mianchong_shoulder_pressure": {
+        "name": "Shoulder pressure"
+      },
+      "mianchong_back_pressure": {
+        "name": "Back pressure"
+      },
+      "mianchong_waist_pressure": {
+        "name": "Waist pressure"
+      },
+      "mianchong_hip_pressure": {
+        "name": "Hip pressure"
+      },
+      "mianchong_leg_pressure": {
+        "name": "Leg pressure"
       },
       "ahb_mybed_left_pressure": {
         "name": "Left pressure"
@@ -10743,6 +10798,15 @@
       "auping_anti_snore_lift": {
         "name": "Anti-snore lift"
       },
+      "mianchong_anti_snore": {
+        "name": "Automatic anti-snore"
+      },
+      "mianchong_sleep_program": {
+        "name": "One-tap sleep"
+      },
+      "mianchong_adaptive": {
+        "name": "Adaptive adjustment"
+      },
       "emons_massage": {
         "name": "Massage"
       },
@@ -11540,6 +11604,18 @@
       "orthowell_moving": {
         "name": "Adjusting pressure"
       },
+      "mianchong_adjusting": {
+        "name": "Adjusting firmness"
+      },
+      "mianchong_fault_overheated": {
+        "name": "Control board overheated"
+      },
+      "mianchong_fault_pump": {
+        "name": "Pump fault"
+      },
+      "mianchong_fault_leak": {
+        "name": "Air leak"
+      },
       "ahb_mybed_left_adjusting": {
         "name": "Left side adjusting"
       },
@@ -12255,6 +12331,24 @@
       },
       "orthowell_right_target": {
         "name": "Right target pressure"
+      },
+      "mianchong_zone_1": {
+        "name": "Zone 1 softness"
+      },
+      "mianchong_zone_2": {
+        "name": "Zone 2 softness"
+      },
+      "mianchong_zone_3": {
+        "name": "Zone 3 softness"
+      },
+      "mianchong_zone_4": {
+        "name": "Zone 4 softness"
+      },
+      "mianchong_zone_5": {
+        "name": "Zone 5 softness"
+      },
+      "mianchong_zone_6": {
+        "name": "Zone 6 softness"
       },
       "ahb_mybed_left_firmness": {
         "name": "Left firmness"
@@ -13417,6 +13511,31 @@
           "plush_medium": "Plush/medium",
           "medium": "Medium",
           "firm": "Firm"
+        }
+      },
+      "mianchong_firmness": {
+        "name": "Firmness",
+        "state": {
+          "soft": "Soft",
+          "medium": "Medium",
+          "firm": "Firm"
+        }
+      },
+      "mianchong_sleep_aid": {
+        "name": "Sleep aid",
+        "state": {
+          "off": "Off",
+          "wave": "Waves",
+          "breath": "Breathing"
+        }
+      },
+      "mianchong_sleep_aid_timer": {
+        "name": "Sleep aid timer",
+        "state": {
+          "none": "No timer",
+          "15": "15 minutes",
+          "20": "20 minutes",
+          "30": "30 minutes"
         }
       },
       "cnzxa_zone": {
@@ -21445,6 +21564,32 @@
           "description": "Required to change or delete an alarm. The mattress keeps no copy."
         }
       }
+    },
+    "mianchong_sleep": {
+      "name": "Mianchong Sleep bed base",
+      "description": "Read, switch or delete the bed's alarms, or read the sleep data it has stored. Keep the response private.",
+      "fields": {
+        "device_id": {
+          "name": "Device",
+          "description": "Choose one bed base."
+        },
+        "action": {
+          "name": "Action",
+          "description": "Use Set alarm to add or change an alarm."
+        },
+        "slot": {
+          "name": "Alarm number",
+          "description": "A number from Read alarms."
+        },
+        "enabled": {
+          "name": "Alarm enabled",
+          "description": "Whether to turn the alarm on or off. Needed for that action only."
+        },
+        "confirmed": {
+          "name": "Confirm deletion",
+          "description": "Required to delete an alarm. The alarms after it move up one number."
+        }
+      }
     }
   },
   "exceptions": {
@@ -24889,6 +25034,39 @@
     "king_care_alarm_enabled": {
       "message": "Turning an alarm on or off takes only the alarm number and whether it is enabled. Use the change action for its time and weekdays."
     },
+    "mianchong_receiver": {
+      "message": "This device does not have the Bluetooth channels of a Mianchong Sleep bed base or air mattress. Check the address and the selected product."
+    },
+    "mianchong_silent": {
+      "message": "{device_name} does not answer, so nothing was changed. Check that it has power and that no phone app is connected to it."
+    },
+    "mianchong_not_saved": {
+      "message": "{device_name} did not confirm that it saved this. Try again."
+    },
+    "mianchong_history": {
+      "message": "{device_name} sent sleep data that could not be read. Try again."
+    },
+    "mianchong_sleep_aid_on": {
+      "message": "Changing a zone would switch the sleep aid off. Turn the sleep aid off first."
+    },
+    "mianchong_alarm_days": {
+      "message": "Choose at least one weekday. This bed has no one-time alarms."
+    },
+    "mianchong_alarm_next": {
+      "message": "This bed numbers its alarms without gaps. The next free alarm is number {slot}."
+    },
+    "mianchong_alarm_time": {
+      "message": "Another alarm already has this time. Choose another time or change that alarm."
+    },
+    "mianchong_alarm_missing": {
+      "message": "The bed has no alarm with number {slot}."
+    },
+    "mianchong_alarm_slot": {
+      "message": "Choose the alarm number."
+    },
+    "mianchong_alarm_enabled": {
+      "message": "Choose whether the alarm is on or off."
+    },
     "king_care_alarm_nothing": {
       "message": "Choose a new time, new weekdays or whether the alarm is on."
     },
@@ -27584,6 +27762,14 @@
         "toggle": "Turn an alarm on or off",
         "delete": "Delete an alarm",
         "history": "Read tossing and turning"
+      }
+    },
+    "mianchong_sleep_action": {
+      "options": {
+        "alarms": "Read alarms",
+        "toggle": "Turn an alarm on or off",
+        "delete": "Delete an alarm",
+        "history": "Read stored sleep data"
       }
     }
   }

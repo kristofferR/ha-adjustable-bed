@@ -108,6 +108,13 @@ is the characteristic, and the alarm counts signed seconds from Monday in UTC. N
 other bed in the wire snapshot sends any of its movement, STOP, recall or
 anti-snore [frames](../../tests/auping_vectors.py).
 
+[Mianchong Sleep](../beds/mianchong.md) needs `codec/mianchong.py`. Its frame starts
+and ends with `7E` and escapes both `7E` and `5E`. None of its
+[frames](../../tests/fixtures/mianchong_vectors.json) is sent by another bed in the wire
+snapshot or built by another codec: Jiecang only ends with `7E`, and OCTO P1 escapes
+other bytes around a length field. The bed base and the air mattress share the frame
+and two command numbers but no payload, so one codec serves two controllers.
+
 ## Codec families
 
 Each codec module's docstring describes its frame; each profile module's
@@ -131,6 +138,7 @@ docstring names its routes and their evidence.
 | Glamour: Smart Bed, MLS Sleep and 瑞梦思Sleep | `codec/glamour.py` on `codec/heka.py` | `profiles/glamour.py` | [Glamour air mattresses](../beds/glamour.md) | `tests/glamour_vectors.py` |
 | FitBed | `codec/fitbed.py` | `profiles/fitbed.py` | [FitBed](../beds/fitbed.md) | `tests/fitbed_vectors.py` |
 | Ortho-Well and OrthoWell Smart | `codec/orthowell.py` on `codec/ahb_mybed.py`, `codec/smart_air_bed.py` and `codec/smart_zone_bed.py` | `profiles/orthowell.py` | [Ortho-Well air mattresses](../beds/orthowell.md) | `tests/orthowell_vectors.py` |
+| Mianchong Sleep | `codec/mianchong.py` | `profiles/mianchong.py` | [Mianchong Sleep](../beds/mianchong.md) | `tests/test_mianchong_vectors.py` |
 | HHC `$#` frames: MotoMotion (from `main`), MotoSleep and Power Bob | `codec/motomotion.py` | `profiles/motomotion.py`, `profiles/motosleep.py` | [HHC `$#` frames](../beds/motomotion.md) | `tests/motomotion_vectors.py` |
 | Octo Star2 `68`…`16` keys: Octo Remote Star2, Spirit Adaptix, Swiss Sense, OCTO-Intelligent Home and PMT | `codec/octo_star2.py` | `profiles/swiss_sense.py`, `profiles/pmt.py` | [Octo Star2 receivers](../beds/octo-star2.md) | `tests/swiss_sense_vectors.py` |
 | BedJet PowerLayer `01` keys (from `main`) | `codec/bedjet_powerlayer.py` | `profiles/bedjet_powerlayer.py` | [BedJet PowerLayer](../beds/bedjet-powerlayer.md) | `tests/bedjet_powerlayer_vectors.py` |

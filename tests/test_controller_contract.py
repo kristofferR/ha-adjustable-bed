@@ -160,6 +160,8 @@ def _protocol_variant_for_bed_type(bed_type: str) -> str | None:
         return "anm"
     if bed_type == "kingsdown":
         return "pump"
+    if bed_type == "mianchong_sleep":
+        return "bed_base"
     if bed_type == "myisense":
         return "queen"
     if bed_type == "intellibed":

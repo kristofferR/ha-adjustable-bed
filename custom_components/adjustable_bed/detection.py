@@ -197,6 +197,7 @@ from .const import (
     BED_TYPE_MALOUF_NEW_OKIN,
     BED_TYPE_MATTRESS1ST,
     BED_TYPE_MEISEMOBELL,
+    BED_TYPE_MIANCHONG_SLEEP,
     BED_TYPE_MINAMOTO,
     BED_TYPE_MLILY,
     BED_TYPE_MLILY0,
@@ -974,6 +975,7 @@ BED_TYPE_DISPLAY_NAMES: dict[str, str] = {
     "personal_comfort": "Personal Comfort app",
     "air_pedic": "Air-Pedic Adjustable Air Bed app",
     "kingsdown": "Kingsdown SleepSmart app",
+    "mianchong_sleep": "Mianchong Sleep app (眠虫睡眠, bed base or air mattress)",
     "instant_comfort": "Instant Comfort app",
     "mline": "M Line app",
     "sinca_comfort": "Sinca Comfort Bed app",
@@ -1526,6 +1528,7 @@ PRODUCT_QUESTION_BED_TYPES: Final = frozenset(
         *JIECANG_MOTION_APPS,
         "air_pedic",
         "kingsdown",
+        "mianchong_sleep",
         BED_TYPE_DUNLOPILLO, BED_TYPE_DYNASTY_BASE_A, BED_TYPE_MOVITA, "softide", "ergosportive", BED_TYPE_ALYA, BED_TYPE_RONCO_MOTION, BED_TYPE_AMBIENT, BED_TYPE_RESTONIC, BED_TYPE_FLEXISPOT, BED_TYPE_BEVMARKS, "kingkoil", "konfurt", BED_TYPE_ENSO2, BED_TYPE_LIKIMIO, BED_TYPE_NORDIC_ERGO, BED_TYPE_XPBASE, "flexx_motion", "awmotion", "dreamsense", "muuegm", "saatva", "majestichome", BED_TYPE_LEVA, BED_TYPE_LINX, BED_TYPE_JUNASLEEP, BED_TYPE_SOMOS, "bobpowerbase", BED_TYPE_COMFORT_ENHANCEMENT3, BED_TYPE_ORMATEK_SMARTBED, BED_TYPE_SYMPHONY_SLEEP, BED_TYPE_YAMADA, BED_TYPE_MYSIDE, BED_TYPE_RICHMAT_APP, BED_TYPE_RICHMAT_APP_SLEEP, BED_TYPE_GALAXY, BED_TYPE_MLILY, BED_TYPE_MLILY0, BED_TYPE_MLILY_CLASSIC, BED_TYPE_MLILY_REMOTE, BED_TYPE_OKIMIKI, "luuna", BED_TYPE_GOODVIBE, BED_TYPE_HJBED, BED_TYPE_CASPER_BASE, BED_TYPE_COMFORT_ENHANCEMENTS, BED_TYPE_COMFORTBASE, "sleep_evolution", "wsilver_legacy", "zero_g", "mlily_legacy", "rmcontrol_legacy", "personal_comfort", "instant_comfort"}
 ).union({"sven", "roewa", "intellibed", *RICHMAT_REMOTE_APPS, BED_TYPE_PURELY_SLEEP, BED_TYPE_AVOCADO_2, "motionflex", BED_TYPE_BETTERLIVING2, BED_TYPE_JEROME_ADJUSTABLE_BASE, BED_TYPE_SLEEPTIME, BED_TYPE_SLEEPTONE, BED_TYPE_HARLEQUIN, "sealy_posturematic", "askona", "mattresspoint"})
 # Routes named after their protocol, not an app or brand. They stay off the
@@ -2145,7 +2148,29 @@ def detect_new_bed(service_info: BluetoothServiceInfoBleak) -> DetectionResult:
                 ]))
             result.signals.append("name:kingsdown_app_candidate")
         _offer_orthowell(service_info, first, result)
+        if first.name(BED_TYPE_MIANCHONG_SLEEP):
+            _offer_mianchong(service_info, result)
     return result
+
+
+def _offer_mianchong(service_info: BluetoothServiceInfoBleak, result: DetectionResult) -> None:
+    """Put this app before a guess from the service many beds share.
+
+    Only the two bedstead names are its own. A name with MB-650 can be either
+    product, and a stronger match keeps its place.
+    """
+    from .profiles.mianchong import BASE_NAMES
+
+    names = (service_info.name, advertised_local_name(service_info))
+    exact = any(name in BASE_NAMES for name in names)
+    found = [result.bed_type] if result.bed_type else []
+    choices = [*found, *(result.ambiguous_types or ())]
+    if result.confidence < 0.7:
+        choices = [BED_TYPE_MIANCHONG_SLEEP, *choices]
+        result.confidence = 0.7 if exact else 0.3
+    result.bed_type, *others = dict.fromkeys([*choices, BED_TYPE_MIANCHONG_SLEEP])
+    result.ambiguous_types = others or None
+    result.signals.append("name:mianchong_sleep_app_candidate")
 
 
 def _offer_orthowell(

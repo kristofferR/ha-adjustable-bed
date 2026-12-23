@@ -1893,6 +1893,23 @@ def orthowell_cases() -> Iterator[Case]:
         yield Case("orthowell", dialect, scenario(sid), {**queries, **targets})
 
 
+def mianchong_cases() -> Iterator[Case]:
+    """Both products, and the bed base under both kinds of name."""
+    from tests.test_mianchong_vectors import VECTORS
+
+    literals = {vector["id"]: bytes.fromhex(vector["expected_bytes"]) for vector in VECTORS}
+    # Pairing sends its own code. Settings and alarms start from what the bed reports, so
+    # tests/test_mianchong.py checks those frames with the reports they need.
+    for sid, prefixes in (
+        ("mianchong_sleep", ("BR", "A01")),
+        ("mianchong_sleep:mb_650", ("BN", "A01")),
+        ("mianchong_sleep:air_mattress", ("M01", "M03", "M13", "M14", "M20", "M26")),
+    ):
+        yield Case("mianchong", sid, scenario(sid), {
+            key: frame for key, frame in literals.items() if key.startswith(prefixes)
+        })
+
+
 def xpbase_cases() -> Iterator[Case]:
     from custom_components.adjustable_bed.profiles.xpbase import PROFILES
 
@@ -2065,6 +2082,7 @@ FAMILIES: tuple[Callable[[], Iterator[Case]], ...] = (
     myisense_cases,
     ahb_mybed_cases,
     orthowell_cases,
+    mianchong_cases,
     neuma_cases,
     solaire_cases,
     bedtech_cases,

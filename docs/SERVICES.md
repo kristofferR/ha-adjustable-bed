@@ -166,6 +166,7 @@ For named raise/lower/stop voice commands and Apple Home controls, see
 | [`rize_program_preset`](#rize_program_preset) | Rize: set default preset | Store the current position as a default preset on one physical Rize bed. Select one side of a combined bed and explicitly confirm. |
 | [`serta_wake_up`](#serta_wake_up) | Serta Motion Signature and America's Sleep Specialists wake-up | Run selected massage and lift steps, optionally flattening the bed and stopping massage afterwards. |
 | [`king_care`](#king-care) | KINGKOIL King Care | Read, change or delete alarms, or read the hourly tossing and turning. |
+| [`mianchong_sleep`](#mianchong-sleep) | Mianchong Sleep bed base | Read, switch or delete alarms, or read the stored sleep data. |
 | [`smartlife_command`](#kingkoil-smartlife) | KingKoil Smartlife, iOBED, iOBED Remote, Adaptive Sleep, Auto Pilot | Read sleep history, manage alarms, schedule a self-check or run a relaxation step. |
 | [`sleep_number_command`](#sleep_number_command) | Sleep Number: run control | Runs a Sleep Number control or reading. Readings return their results. See the actions guide for each command's options. |
 | [`sleep_assist_pro_timed_flat`](#sleep-assist-pro) | Schedule flat position | Lower a Sleep Assist Pro P3 bed after a delay or cancel its existing timer. |
@@ -722,6 +723,7 @@ data:
 | [KINGKOIL King Care](#king-care) | None | Provide `time` in steps of 10 minutes and at least one of `weekdays`. With two sleepers, also `mattress_side`. Set alarm adds an alarm, up to five. |
 | [KingKoil Smartlife](#kingkoil-smartlife) | None | Provide `time` and `mattress_side`. Set alarm adds a new record, optionally repeating on `weekdays`. |
 | [Langjue](beds/langjue.md#clock-and-alarm) | From the bed's preset list, required to turn on | One-time or repeating on `weekdays`. For sequential pairs, set each side in a separate action. |
+| [Mianchong Sleep bed base](#mianchong-sleep) | None | `slot` 1–5 is required, with `weekdays`. Alarms are numbered without gaps. A `time` with `enabled: false` stores an alarm that is off. |
 | Dorsal saved projects with alarm modes | [From the project’s wake actions](beds/richmat.md#dorsal--roomi) | `slot` 1–7, `weekdays` or once. Turning off preserves the stored time, mode and weekdays. |
 | Richmat app calendar models | From the model's alarm list | `slot` 1–7, `weekdays`; `mattress_side` for the vibrating mattress |
 | RMControl | From the product's alarm list; required to turn an alarm on | Repeating products: `slot` 1–7 with at least one weekday. Others: once, as a countdown |
@@ -2850,6 +2852,27 @@ copy of these reports.
 
 The **Test anti-snore head lift** and **Test anti-snore elevation** buttons
 run the corresponding demo after confirmation.
+
+## Mianchong Sleep
+
+Choose one [Mianchong Sleep bed base](beds/mianchong.md#bed-base) by `device_id`. Use
+[`set_alarm`](#set_alarm) with `slot`, `enabled`, `time` and `weekdays` to add or change
+an alarm.
+
+<a id="mianchong_sleep"></a>
+**`mianchong_sleep`**: Reads, switches or deletes the bed's alarms, or reads the sleep
+data it has stored.
+
+| Action | Fields and effect |
+|---|---|
+| `alarms` | Return the alarms with number, time, weekdays and enabled state. |
+| `toggle` | Turn the alarm in `slot` on or off with `enabled`. |
+| `delete` | Delete the alarm in `slot`. Needs `confirmed: true`. The alarms after it move up one number. |
+| `history` | Return each stored day with one value for every minute: `heart_rate` and `breathing_rate` (0 is no reading), `snoring` and `stage_codes`. |
+
+Older firmware stores no heart and breathing rates. The app does not say what the sleep
+stage numbers mean. The responses are private. Avoid publishing them or sharing
+automation traces that include them.
 
 ## MLILY
 

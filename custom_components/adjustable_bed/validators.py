@@ -200,6 +200,7 @@ from .profiles.lp_control import VARIANT as LP_CONTROL_VARIANT
 from .profiles.luna import CHOICES as LUNA_CHOICES
 from .profiles.luuna import VARIANTS as LUUNA_VARIANTS
 from .profiles.majestichome import PROFILE_CHOICES as MAJESTICHOME_PROFILES
+from .profiles.mianchong import CHOICES as MIANCHONG_PRODUCTS
 from .profiles.mlily0 import VARIANTS as MLILY0_PROFILES
 from .profiles.mlily_choices import PROFILE_CHOICES as MLILY_PROFILES
 from .profiles.mlily_classic import VARIANTS as MLILY_CLASSIC_FACEPLATES
@@ -378,6 +379,7 @@ VARIANTS_BY_BED_TYPE: dict[str, dict[str, str]] = {
     "personal_comfort": PERSONAL_COMFORT_ROUTES,
     "air_pedic": AIR_PEDIC_ROUTES,
     "kingsdown": KINGSDOWN_ROUTES,
+    "mianchong_sleep": MIANCHONG_PRODUCTS,
     "instant_comfort": INSTANT_COMFORT_ROUTES,
     "mlily_remote": MLILY_REMOTE_PROFILES,
     "mlily0": MLILY0_PROFILES,

@@ -326,6 +326,18 @@
  "binary_sensor:memory_save_response_observed": {
   "card_section": "utility"
  },
+ "binary_sensor:mianchong_adjusting": {
+  "card_section": "firmness"
+ },
+ "binary_sensor:mianchong_fault_leak": {
+  "card_section": "hidden"
+ },
+ "binary_sensor:mianchong_fault_overheated": {
+  "card_section": "hidden"
+ },
+ "binary_sensor:mianchong_fault_pump": {
+  "card_section": "hidden"
+ },
  "binary_sensor:mline_anti_enabled": {
   "card_section": "hidden"
  },
@@ -508,6 +520,9 @@
  },
  "binary_sensor:smartlife_right_adjusting": {
   "card_section": "hidden"
+ },
+ "binary_sensor:snoring": {
+  "card_section": "utility"
  },
  "binary_sensor:snoring_left": {
   "card_section": "utility"
@@ -2929,6 +2944,9 @@
  },
  "button:memory_save_key": {
   "card_section": "utility"
+ },
+ "button:mianchong_refresh": {
+  "card_section": "hidden"
  },
  "button:mid_body_down": {
   "card_section": "motors",
@@ -7004,6 +7022,24 @@
  "number:maxprime_lamp_seconds": {
   "card_section": "lighting"
  },
+ "number:mianchong_zone_1": {
+  "card_section": "firmness"
+ },
+ "number:mianchong_zone_2": {
+  "card_section": "firmness"
+ },
+ "number:mianchong_zone_3": {
+  "card_section": "firmness"
+ },
+ "number:mianchong_zone_4": {
+  "card_section": "firmness"
+ },
+ "number:mianchong_zone_5": {
+  "card_section": "firmness"
+ },
+ "number:mianchong_zone_6": {
+  "card_section": "firmness"
+ },
  "number:mlily0_music_volume": {
   "card_section": "audio",
   "card_role": "volume"
@@ -8044,6 +8080,15 @@
  },
  "select:maxprime_side": {
   "card_section": "motors"
+ },
+ "select:mianchong_firmness": {
+  "card_section": "firmness"
+ },
+ "select:mianchong_sleep_aid": {
+  "card_section": "utility"
+ },
+ "select:mianchong_sleep_aid_timer": {
+  "card_section": "utility"
  },
  "select:mlily0_music_sync": {
   "card_section": "massage"
@@ -9846,6 +9891,39 @@
  "sensor:meisemobell_massage_time": {
   "card_section": "hidden"
  },
+ "sensor:mianchong_activity": {
+  "card_section": "hidden"
+ },
+ "sensor:mianchong_alarms": {
+  "card_section": "hidden"
+ },
+ "sensor:mianchong_back_pressure": {
+  "card_section": "firmness"
+ },
+ "sensor:mianchong_firmware": {
+  "card_section": "hidden"
+ },
+ "sensor:mianchong_head_pressure": {
+  "card_section": "firmness"
+ },
+ "sensor:mianchong_hip_pressure": {
+  "card_section": "firmness"
+ },
+ "sensor:mianchong_leg_pressure": {
+  "card_section": "firmness"
+ },
+ "sensor:mianchong_mode": {
+  "card_section": "firmness"
+ },
+ "sensor:mianchong_shoulder_pressure": {
+  "card_section": "firmness"
+ },
+ "sensor:mianchong_sleep_aid_left": {
+  "card_section": "hidden"
+ },
+ "sensor:mianchong_waist_pressure": {
+  "card_section": "firmness"
+ },
  "sensor:mlily_remote": {
   "card_section": "hidden"
  },
@@ -11512,6 +11590,15 @@
   "card_section": "massage"
  },
  "switch:meise_motion_privacy": {
+  "card_section": "utility"
+ },
+ "switch:mianchong_adaptive": {
+  "card_section": "firmness"
+ },
+ "switch:mianchong_anti_snore": {
+  "card_section": "utility"
+ },
+ "switch:mianchong_sleep_program": {
   "card_section": "utility"
  },
  "switch:moodbase_light_timer_enabled": {
