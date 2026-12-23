@@ -12,7 +12,7 @@ from collections.abc import Awaitable, Callable
 from typing import Any, ClassVar
 
 from ..command_scheduler import PAIRED_CLEANUP_STOP
-from .base import CONTROLLER_GESTURE_RELEASE, BedController
+from .base import CONTROLLER_GESTURE_RELEASE, MOVEMENT_RELEASE, BedController
 from .cancellation import settled
 
 type _Send = Callable[[], Awaitable[object]]
@@ -112,8 +112,12 @@ class RunningPosition(BedController):
 
 
 def only_releases() -> bool:
-    """Whether this STOP lets a key go: a card's, or a pair's after a failed movement."""
-    return CONTROLLER_GESTURE_RELEASE.get() or PAIRED_CLEANUP_STOP.get() is not None
+    """Whether nobody pressed this STOP: it lets a key go, or cleans up after a movement."""
+    return (
+        CONTROLLER_GESTURE_RELEASE.get()
+        or MOVEMENT_RELEASE.get()
+        or PAIRED_CLEANUP_STOP.get() is not None
+    )
 
 
 async def _send_both(first: _Send, second: _Send) -> None:
