@@ -59,6 +59,7 @@ from .const import (
     BED_TYPE_HASTENS,
     BED_TYPE_HEKA,
     BED_TYPE_HJBED,
+    BED_TYPE_IBEDFLEX,
     BED_TYPE_JOBS,
     BED_TYPE_JUNASLEEP,
     BED_TYPE_KAIDI,
@@ -179,6 +180,7 @@ from .profiles.gmmotors_302 import LAYOUTS as GMMOTORS_302_LAYOUTS
 from .profiles.harlequin import CHOICES as HARLEQUIN_VARIANTS
 from .profiles.heka import CHOICES as HEKA_VARIANTS
 from .profiles.hush import HUSH_BASE_VARIANTS
+from .profiles.ibedflex import APPS as IBEDFLEX_APPS
 from .profiles.instant_comfort import ROUTES as INSTANT_COMFORT_ROUTES
 from .profiles.jiecang import (
     AVANTI_MODELS,
@@ -407,6 +409,7 @@ VARIANTS_BY_BED_TYPE: dict[str, dict[str, str]] = {
     BED_TYPE_MINAMOTO: MINAMOTO_VARIANTS,
     # The MlRM remote, or LP Control on the same Richmat receiver.
     BED_TYPE_LEGGETT_WILINKE: {"auto": "MlRM remote", LP_CONTROL_VARIANT: LP_CONTROL_LABEL},
+    BED_TYPE_IBEDFLEX: {key: app.label for key, app in IBEDFLEX_APPS.items()},
     BED_TYPE_LANGJUE: {
         "auto": "Comfort Smart Bed", ALYA_VARIANT: ALYA_LABEL, REST_ASSIST_VARIANT: REST_ASSIST_LABEL,
     },

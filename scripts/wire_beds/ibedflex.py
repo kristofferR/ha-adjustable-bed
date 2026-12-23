@@ -1,4 +1,7 @@
-"""iBedFLEX 3.2.2 and BlueTec 3.2.6 mattresses, from their frozen reports. Readings are synthetic."""
+"""iBedFLEX 3.2.2, BlueTec 3.2.6, Rezet 1.0.0 and NGmatt 1.2.1 mattresses, from their reports.
+
+Readings are synthetic.
+"""
 
 from __future__ import annotations
 
@@ -23,11 +26,17 @@ _READINGS = {
 # Pressures of the two timed levels are not stated; -10 s and -6 s stand in as 0.
 _SMART_PRO = {-10, -6, -3, 0, 10, 30, 70, 127}
 _SMART = {-10, -6, -3, 0, 15, 30, 70, 126}
+_SOFT_10 = ("NGmatt", "wtc_x")
+# Rezet gives these the tubes and levels of another type.
+_REZET = {"NGM-WF": "NGmatt", "RZT-TP": "NGM-LC"}
 
 
 class Mattress:
-    def __init__(self, model: str, layout: str, code: str) -> None:
-        self.values = _SMART_PRO if model in ("NGmatt", "wtc_x") else _SMART
+    def __init__(self, model: str, layout: str, code: str, app: str | None = None) -> None:
+        if app == "rezet":
+            model = _REZET.get(model, model)
+        self.app = app
+        self.values = _SMART_PRO if model in _SOFT_10 else _SMART
         # The WTC-X names report two motion sensors, and some take only the short frame.
         self.sensors = model.startswith("wtc_x")
         self.short = model == "wtc_x_readings"
@@ -35,7 +44,7 @@ class Mattress:
         self.layout = layout
         self.code = bytes(int(digit) for digit in code)
         self.subscribed: set[str] = set()
-        soft = 10 if model in ("NGmatt", "wtc_x") else 15
+        soft = 10 if model in _SOFT_10 else 15
         self.targets = [soft] * 12
         # Zone 1 of each side lost its air.
         self.pressures = [3, *([soft] * 5)] * 2
@@ -109,7 +118,7 @@ class Mattress:
                 self.recording[half] = 0
             answer({b"": 3, b"\0": 1, b"\1": 2}[payload])
             notify(_STATUS, self.status())
-        elif op == 0x15 and payload == bytes([self.layout != "single"]):
+        elif op == 0x15 and self.app != "ngmatt" and payload == bytes([self.layout != "single"]):
             answer(0xA0, 0, 0x53, 0x65, 0x65)
             answer(0xA2, 50)
             answer(0xC0, 0x2C, 1, 0, 0, 0, 4, *bytes(8))
@@ -168,18 +177,20 @@ def build(route: Route) -> Recipe | None:
     }
     if model == "wtc_x_readings":
         extra = {}
-    elif layout == "one_sleeper" and model in ("NGmatt", "wtc_x"):
+    elif layout == "one_sleeper" and (
+        model in _SOFT_10 or (route.variant, model) == ("rezet", "NGM-WF")
+    ):
         extra |= {f"copy:{side}": method("copy_side", side) for side in ("left", "right")}
     extra["code:set"] = method("set_code", "1234")
     extra["code:reset"] = method("reset_code")
     if model == "wtc_x_readings":
         return Recipe(
-            Mattress(model, layout, code),
+            Mattress(model, layout, code, route.variant),
             finite=FiniteProbe(method("send_layout"), 5, 3, cancel_only=True),
             extra=extra,
         )
     return Recipe(
-        Mattress(model, layout, code),
+        Mattress(model, layout, code, route.variant),
         # A STOP before the firmness frame cancels the change. Nothing stops it later.
         finite=FiniteProbe(
             method("set_firmness", sides[0], (2,) * 6, (75, 180)), 1000, 500, cancel_only=True

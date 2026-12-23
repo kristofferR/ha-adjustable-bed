@@ -2770,15 +2770,17 @@ def ibedflex_cases() -> Iterator[Case]:
         rows = {
             f"{side} {level}": bytes.fromhex(mode[:4] + frame[4:])
             for side in (() if short else sides)
-            for level, frame in enumerate(v.MATRIX[model, side])
+            for level, frame in enumerate(v.levels(setup.protocol_variant, model, side))
         }
         rows |= {f"end {side}": bytes.fromhex(v.SESSIONS[side]) for side in sessions}
         rows |= {
             "arrangement": bytes.fromhex(v.SHORT[layout] if short else mode),
-            "leak test": bytes.fromhex(v.LEAK_SINGLE if layout == "single" else v.LEAK_TWO_SIDES),
             "set code": bytes.fromhex(v.SET_1234),
             "reset code": bytes.fromhex(v.RESET),
         }
+        # NGmatt has no way to start it.
+        if setup.protocol_variant != "ngmatt":
+            rows["leak test"] = bytes.fromhex(v.LEAK_SINGLE if layout == "single" else v.LEAK_TWO_SIDES)
         yield Case("ibedflex", sid, setup, rows, family_actions=_ibedflex_actions)
 
 

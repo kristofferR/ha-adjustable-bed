@@ -1,11 +1,13 @@
-"""iBedFLEX 3.2.2 and BlueTec 3.2.6: mattress types, sleeping arrangements and firmness levels.
+"""iBedFLEX 3.2.2, BlueTec 3.2.6, Rezet 1.0.0 and NGmatt 1.2.1: types, arrangements, firmness.
 
-Both apps share one code base. BlueTec knows more Bluetooth names.
+The apps share one code base. BlueTec knows the most Bluetooth names. Rezet has its own
+tubes and levels for two of them.
 """
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from collections.abc import Mapping
+from dataclasses import dataclass, field, replace
 from typing import Final
 
 from ..codec import aireloom_adapt as wire
@@ -115,6 +117,63 @@ MODELS: Final = {
         firmness=False,
     ),
 }
+
+
+@dataclass(frozen=True, slots=True)
+class App:
+    """What one app offers. The protocol variant chooses it."""
+
+    label: str
+    models: Mapping[str, Model]
+    # NGmatt has the air leak test in its code, but no way to start it.
+    leak_test: bool = True
+
+
+# Outside the first two types, Rezet and NGmatt show status and sleep on web pages, and so
+# never offer a refill. They still read the pressures over Bluetooth to calibrate a sleeper,
+# except on Rezet's RZT-TP.
+APPS: Final = {
+    "auto": App("iBedFLEX and BlueTec", MODELS),
+    "rezet": App(
+        "Rezet app (tube mattress)",
+        {
+            "NGmatt": MODELS["NGmatt"],
+            "NGM-LC": MODELS["NGM-LC"],
+            "NGM-WF": Model(
+                "12 tubes with Wi-Fi (Bluetooth name NGM-WF)",
+                ("NGM-WF",),
+                (10, 30, 70, 127),
+                (0, 0, 0, 0, 0),
+                refills=False,
+                copies=True,
+            ),
+            "RZT-TP": Model(
+                "4 tubes with Wi-Fi (Bluetooth name RZT-TP)",
+                ("RZT-TP",),
+                (15, 30, 70, 126),
+                (0, 0, 0, 0, 0),
+                zones=2,
+                live_zones=0,
+                refills=False,
+            ),
+        },
+    ),
+    "ngmatt": App(
+        "NGmatt / Affinity app (tube mattress)",
+        {
+            "NGmatt": MODELS["NGmatt"],
+            "NGM-LC": MODELS["NGM-LC"],
+            "NGM-WF": replace(MODELS["NGM-WF"], live_zones=ZONES),
+        },
+        leak_test=False,
+    ),
+}
+
+
+def app_for(variant: object) -> App:
+    return APPS.get(str(variant), APPS["auto"])
+
+
 # BlueTec finds these by name alone, in any case. The rest need the mattress service.
 FOUND_BY_NAME: Final = frozenset(
     {"WTC-04", "BCG", *MODELS["wtc_x"].names, *MODELS["wtc_x_readings"].names}
@@ -166,6 +225,7 @@ def _half(side: str) -> range:
 class Mattress:
     model: Model
     layout: Layout
+    leak_test: bool = True
     execution: ExecutionCapabilities = field(default_factory=ExecutionCapabilities)
 
     @property
@@ -242,9 +302,9 @@ class Mattress:
         return self.frame(empty + half if side == "left" else half + empty)
 
 
-def model_for(name: str | None) -> str:
-    """The type for a Bluetooth name. BlueTec decides where only it knows the name."""
-    return next((key for key, model in MODELS.items() if name in model.names), "NGmatt")
+def model_for(name: str | None, models: Mapping[str, Model] = MODELS) -> str:
+    """The app's type for a Bluetooth name. BlueTec decides where only it knows the name."""
+    return next((key for key, model in models.items() if name in model.names), "NGmatt")
 
 
 def motion_status(data: bytes) -> wire.Status | None:

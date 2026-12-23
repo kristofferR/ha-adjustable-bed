@@ -843,7 +843,7 @@ app, separate the beds, Reconfigure that bed, then combine them again.
 | HJBed | [The exact app product](beds/richmat.md#hjbed). |
 | Home Zone Adjustable | Choose the app and an explicit four-character bed layout (layout picker destinations are in the same field). Its exact Bluetooth name controls the refresh interval. See [Home Zone Adjustable](beds/richmat.md#home-zone-adjustable). |
 | HomeLink | [Select the electric bed](beds/homelink.md#setup), a local BlueZ adapter, the source family and an existing network address or a new device ID. Registration requires separate confirmation. |
-| iBedFLEX and BlueTec | The [mattress type and who sleeps where](beds/aireloom-adapt.md#ibedflex). Setup asks for the four-digit bed key only if the mattress refuses the default one. |
+| iBedFLEX, BlueTec, Rezet and NGmatt | The [mattress type and who sleeps where](beds/aireloom-adapt.md#ibedflex). Setup asks for the four-digit bed key only if the mattress refuses the default one. |
 | iCtrl | Choose [iCtrl X1, iCtrlK1 or iCtrl B1](beds/ictrl-x1.md#choosing-a-profile). The bed reports its layout when it connects. |
 | Innova Control | Choose **Innova Control app**, then the remote layout or concrete model-picker choice. It is a different app from INNOVA. Mode tabs remain logical modes, not paired bed sides. Optional light and aroma entities require capability replies on the current connection. See [Innova Control](beds/richmat.md#innova-control). |
 | INNOVA Sleep System | Choose the [bed type](beds/innova-sleep-system.md#bed-types) the app shows in its settings. It is a different app from INNOVA and Innova Control. |

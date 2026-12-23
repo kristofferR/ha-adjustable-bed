@@ -173,6 +173,7 @@ Devices & services > Adjustable Bed** and choose **Reconfigure**.
 | Nectar | [Nectar](beds/okin-5a.md#nectar), [Nectar Move (Okin CST)](beds/okin-nframe.md#nectar-move-profile), [Nectar Premier (Resident Adjustable Base)](beds/okin-nframe.md#resident-adjustable-base) |
 | NeomotionF | [NeomotionF](beds/jiecang.md#neomotionf) |
 | Nerum | [Nerum](beds/nerum.md) |
+| NGmatt | [NGmatt](beds/aireloom-adapt.md#ibedflex) |
 | NipponBrasil | [NipponBrasil](beds/ativita.md#nipponbrasil) |
 | Nisco | [Nisco](beds/richmat.md#nisco), [Nisco Base](beds/richmat.md#nisco-base) |
 | NORA_CON / NORACON | [Okin](beds/okin-nframe.md) |
@@ -208,6 +209,7 @@ Devices & services > Adjustable Bed** and choose **Reconfigure**.
 | Restonic | [Keeson](beds/keeson.md), [Restonic app](beds/restonic.md), [Leisi](beds/leisi.md) in China |
 | Reverie | [Reverie](beds/reverie.md) |
 | Revigore | [Revigore BTvibro](beds/btvibro.md#massage-mattress-apps) |
+| Rezet | [Rezet](beds/aireloom-adapt.md#ibedflex) |
 | riposa | [riposa remote](beds/vibradorm.md#riposa-remote) |
 | Rize | [Customatic](beds/okin-nframe.md#customatic-family) (Clarity, Remedy), [Kaidi](beds/kaidi.md) (Remedy III and newer Mouselet-based beds), [Okin](beds/okin-nframe.md), [Okin CST](beds/okin-nframe.md#okin-cst) (Sanctuary, Aviada, Bob, Contempo, II Carefree, II Clarity) |
 | RMT | [RMT-Relax](beds/cheerssleep.md#rmt-relax) |

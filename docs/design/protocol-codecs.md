@@ -1425,7 +1425,10 @@ mattress types, the sleeping arrangements, both pressure tables and the refill
 limits. Its status frame names the sides in the opposite order from Adapt, and the
 progress formula is the one Auto Pilot 2.0 already uses. BlueTec shares iBedFLEX's
 code base and sends identical frames, so it adds only names and two types to this
-profile. Its `WTC-X` names use Auto Pilot 2.0's sensor status.
+profile. Its `WTC-X` names use Auto Pilot 2.0's sensor status. Rezet and
+NGmatt come from the same code base and also send identical frames. Rezet writes other
+tubes and levels to `NGM-WF` and `RZT-TP` than BlueTec does, and NGmatt has no way to
+start the leak test, so each is its own app choice (`APPS` in the profile).
 
 ## AirWavy text codec
 
