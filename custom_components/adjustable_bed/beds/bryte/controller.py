@@ -3,7 +3,8 @@
 from __future__ import annotations
 
 import asyncio
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Generator, Mapping, Sequence
+from contextlib import AbstractContextManager, contextmanager
 from functools import partial
 from typing import TYPE_CHECKING, Any
 
@@ -14,6 +15,8 @@ from homeassistant.util import dt as dt_util
 from ...card import CARD_FIRMNESS
 from ...codec import bryte as wire
 from ...codec.bryte import Side
+from ...command_scheduler import Delivery, delivered
+from ...controller_state import StateUpdate
 from ...errors import invalid
 from ...profiles import bryte as app
 from ..base import BedController, require_controller
@@ -45,11 +48,34 @@ def _percent(values: Sequence[int]) -> int:
     return (sum(values) // 8 + 2) // 5 * 5
 
 
+@contextmanager
+def _request(settle: Callable[[bool], None]) -> Generator[Callable[[], None]]:
+    """Call ``settle`` once the mattress may have acted on the request sent inside.
+
+    It gets False when the answer was lost. Yields the request's ``on_refused``:
+    a refused request changed nothing, like one that was never sent.
+    """
+    refused = False
+
+    def refuse() -> None:
+        nonlocal refused
+        refused = True
+
+    def show(delivery: Delivery) -> None:
+        if delivery is not Delivery.NONE and not refused:
+            settle(delivery is Delivery.SENT)
+
+    with delivered(show):
+        yield refuse
+
+
 class BryteController(BryteMattress):
     def __init__(self, coordinator: AdjustableBedCoordinator) -> None:
         super().__init__(coordinator)
         self._ops = Operations()
+        # Zones known to be saved, also after this connection.
         self._saved: dict[Side, tuple[int, ...]] = {}
+        # Zones last asked for on this connection, which the next slider step moves.
         self._preview: dict[Side, tuple[int, ...]] = {}
         self._waiting: dict[tuple[Side, int], Callable[[wire.Operation], None]] = {}
         self._timers: dict[tuple[Side, int], tuple[Playback | None, asyncio.TimerHandle]] = {}
@@ -139,6 +165,7 @@ class BryteController(BryteMattress):
         *,
         timeout: float = app.RESPONSE_TIMEOUT,
         playback: tuple[str | None, str | None] | None = None,
+        on_refused: Callable[[], None] | None = None,
     ) -> bytes:
         # Only the ACK tells us the numeric ID. Retain the latest matching
         # report per ID so a late completion for old content cannot replace it.
@@ -171,7 +198,9 @@ class BryteController(BryteMattress):
         self._confirmation(side, code, start=False)
         self._waiting[key] = observe
         try:
-            data = await self._live().exchange(request, cancel, timeout=timeout, on_ack=acknowledged)
+            data = await self._live().exchange(
+                request, cancel, timeout=timeout, on_ack=acknowledged, on_refused=on_refused
+            )
             if not data:
                 raise invalid("bryte_reply")
             return data
@@ -491,6 +520,41 @@ class BryteController(BryteMattress):
         if any(self._ops.motion(target) or self._ops.player(target) for target in sides(side)):
             raise invalid("bryte_busy")
 
+    def _settle(self, answered: bool, *updates: StateUpdate) -> None:
+        """Publish what a request set, or unknown values when its answer was lost.
+
+        Also when the link dropped, since no later connection reads these back.
+        """
+        self.forward_controller_state_updates(
+            *(update if answered else StateUpdate(update.key, None) for update in updates)
+        )
+        # Publishing makes the coordinator save its current controller. Without a
+        # link that can be an older one, so the zones of this one are saved last.
+        self._coordinator.save_app_state(self)
+
+    def _zones(
+        self, side: Side, values: Sequence[int], *, save: bool = False
+    ) -> AbstractContextManager[Callable[[], None]]:
+        """Follow the zones that the request sent inside sets."""
+        link = self._live()
+        zones = tuple(values)
+
+        def settle(answered: bool) -> None:
+            for target in sides(side):
+                if save:
+                    self._saved.pop(target, None)
+                    if answered:
+                        self._saved[target] = zones
+                if self._link is link:
+                    # Every request sets all eight zones, so the next one can build on
+                    # these even when the mattress may not have taken them.
+                    self._preview[target] = zones
+            self._settle(
+                answered, *(SURFACES[target].firmness(_percent(zones)) for target in sides(side))
+            )
+
+        return _request(settle)
+
     async def adjust(
         self, side: Side, values: Sequence[int], *, restore: bool = False, code: str = "default"
     ) -> None:
@@ -503,14 +567,11 @@ class BryteController(BryteMattress):
             await cancellable(asyncio.sleep(app.PREVIEW_DELAY), cancel)
             self._check_firmness(side, values)
         request = wire.quick(side, values, code, restore=restore)
-        with self.sent_state(
-            *(SURFACES[key].firmness(_percent(values)) for key in sides(side)),
-            is_current=lambda: self._link is link,
-        ):
-            data = await self._confirmed_exchange(side, wire.QUICK, request, cancel)
+        with self._zones(side, values) as refused:
+            data = await self._confirmed_exchange(
+                side, wire.QUICK, request, cancel, on_refused=refused
+            )
         self._details["firmness_operation"] = data[0]
-        for target in sides(side):
-            self._preview[target] = tuple(values)
 
     async def set_level(self, side: Side, value: float) -> None:
         current = self._preview.get(side, self._saved.get(side, (50,) * 8))
@@ -546,14 +607,12 @@ class BryteController(BryteMattress):
                 wire.adaptive(side, target, level), self._coordinator.cancel_command
             )
         else:
-            with self.sent_state(
-                *(SURFACES[key].firmness(_percent(values)) for key in sides(side)),
-                is_current=lambda: self._link is link,
-            ):
-                await link.exchange(wire.zones(side, values), self._coordinator.cancel_command)
-            for key in sides(side):
-                self._preview[key] = self._saved[key] = tuple(values)
-            self._coordinator.save_app_state(self)
+            with self._zones(side, values, save=True) as refused:
+                await link.exchange(
+                    wire.zones(side, values),
+                    self._coordinator.cancel_command,
+                    on_refused=refused,
+                )
 
     def _wake_supported(self, *, offset: bool = False) -> bool:
         return self._premium and (not offset or self._live().firmware >= (3, 8))
@@ -607,7 +666,7 @@ class BryteController(BryteMattress):
                     updates.append(SURFACES[key].wake(settings["wake_assist"]))
             if "profile" in settings:
                 await self.stop_all()
-            with self.sent_state(*updates, is_current=lambda: self._link is link):
+            with _request(lambda answered: self._settle(answered, *updates)):
                 await link.exchange(wire.side_settings(side, rows), cancel)
             if "profile" in settings:
                 self._clear_operations()
@@ -621,7 +680,7 @@ class BryteController(BryteMattress):
         if not self._developer:
             raise invalid("bryte_feature")
         link = self._live()
-        with self.sent_state(REPORTING(enabled), is_current=lambda: self._link is link):
+        with _request(lambda answered: self._settle(answered, REPORTING(enabled))):
             await link.exchange(wire.reporting(enabled), self._coordinator.cancel_command)
 
     async def control(self, side: Side, action: str, *, minutes: int = 0) -> None:
@@ -638,12 +697,24 @@ class BryteController(BryteMattress):
         elif action == "restart":
             await link.exchange(wire.RESTART, cancel)
         elif action in ("reset_side", "reset"):
+            whole = action == "reset"
+            targets = sides(Side.BOTH if whole else side)
+
+            def erased(answered: bool) -> None:
+                for target in targets:
+                    self._saved.pop(target, None)
+                    if not answered:
+                        self._preview.pop(target, None)
+                self._settle(
+                    answered, *(SURFACES[t].firmness(None) for t in targets if not answered)
+                )
+
             await self.stop_all()
-            await link.exchange(wire.RESET if action == "reset" else wire.reset_side(side), cancel)
+            with _request(erased) as refused:
+                await link.exchange(
+                    wire.RESET if whole else wire.reset_side(side), cancel, on_refused=refused
+                )
             self._clear_operations()
-            for target in sides(Side.BOTH if action == "reset" else side):
-                self._saved.pop(target, None)
-            self._coordinator.save_app_state(self)
         elif self._developer and action == "bed_info":
             self._settings_report(
                 wire.fields(await link.exchange(wire.read_settings(6, 5), cancel))
