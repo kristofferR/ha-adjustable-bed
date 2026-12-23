@@ -459,7 +459,9 @@ class FlexRemoteController(BedController):
         # refresh never dispatched, the timer still had its original count of ten.
         tail = app.RELEASE_TICKS if next_tick is not None else app.RELEASE_TICKS + 1
         first_tick = next_tick
+        end = loop.time() + (tail + 1) * _INTERVAL + PROXY_WRITE_TIMEOUT
         failure: BleakError | ConnectionError | TimeoutError | None = None
+        unanswered: BleakError | ConnectionError | TimeoutError | None = None
         sent = False
         for tick in range(tail + 1):
             if tick and next_tick is not None:
@@ -473,12 +475,13 @@ class FlexRemoteController(BedController):
                     isinstance(err, TimeoutError) and link.writer.response
                     and native_bluez_backend(link.client) is None
                 ):
-                    if sent:
-                        raise
-                    # The rest may still get through a link that owes an answer.
-                    if not link.uncertain_key_reply or not self._is_current(link):
+                    # The rest still goes out, but the next answer may be this frame's.
+                    unanswered = unanswered or err
+                    if not self._is_current(link) or loop.time() >= end:
                         break
             else:
+                if unanswered is not None:
+                    continue
                 sent = True
                 link.pending_release = False
                 if context is not None:
@@ -487,6 +490,8 @@ class FlexRemoteController(BedController):
                 # The first idle timer tick follows the previous refresh's clock.
                 next_tick = first_tick
 
+        if sent and unanswered is not None:
+            raise unanswered
         if not sent:
             error = BedNotConnectedError("bed_stop_unconfirmed")
             if context is not None and context.hold_owns_release:
