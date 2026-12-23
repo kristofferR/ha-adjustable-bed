@@ -178,6 +178,8 @@ For named raise/lower/stop voice commands and Apple Home controls, see
 | [`sleep_assist_pro_motion_parameters`](#sleep-assist-pro) | Set bed movement parameters | Apply the lift and lowering settings for the bed model. |
 | [`sleeptracker_climate`](#sleeptracker_climate) | Sleeptracker: climate | Set the left, right or both fan modes and levels. Level 0 stops the selected fans. Heat runs for one hour and cool for ten hours. The bed does not report the time left. |
 | [`sleeptracker_massage`](#sleeptracker_massage) | Sleeptracker: massage | Steps a massage zone or pattern, picks a vibration speed, or stops the massage. |
+| [`suta_intretech_alarm`](#suta_intretech_alarm) | SUTA (Intretech): manage stored alarms | Lists stored wake alarms from a SUTA (Intretech) bed or deletes one slot. |
+| [`suta_intretech_change_pin`](#suta_intretech_change_pin) | SUTA (Intretech): change Bluetooth PIN | Changes the six-digit Bluetooth PIN on a SUTA (Intretech) bed, saves it on the entry and reconnects. |
 | [`sleeptracker_preset`](#sleeptracker_preset) | Sleeptracker: preset | Moves to or saves a preset. The presets depend on the bed. |
 | [`sleeptracker_relaxation`](#sleeptracker_relaxation) | Sleeptracker: relaxation | Starts the wind-down routine or the bed's relaxation movement. |
 | [`sleeptracker_wave`](#sleeptracker_wave) | Sleeptracker: relaxation wave | Starts a wave massage at the chosen speed and for the chosen time. Use Stop massage to end it early. |
@@ -4286,6 +4288,31 @@ control runs for `duration_ms`. Under-bed motion activation on and off run for f
 massage adjustment buttons are not offered here; use the bed's buttons, and
 [`hold_control`](#hold_control) for held buttons.
 
+## SUTA (Intretech)
+
+<a id="suta_intretech_change_pin"></a>
+**`suta_intretech_change_pin`**: Change the six-digit Bluetooth PIN on one `A4:0D:BC` [SUTA (Intretech)](beds/suta-intretech.md) receiver, persist the new PIN to the config entry and disconnect so the bed restarts Bluetooth with the new PIN.
+
+| Field | Required | Meaning |
+|---|---|---|
+| `device_id` | Yes | A configured SUTA (Intretech) bed |
+| `side` | No | Side of a paired bed (`both`, `left`, or `right`) |
+| `suta_intretech_pin` | Yes | New six-digit numeric PIN |
+| `suta_intretech_pin_confirmation` | Yes | Matching confirmation of the new PIN |
+| `confirmed` | Yes | Set `true` to confirm changing the bed's Bluetooth PIN |
+
+<a id="suta_intretech_alarm"></a>
+**`suta_intretech_alarm`**: List stored wake alarms or delete one stored alarm slot on an `A4:0D:BC` [SUTA (Intretech)](beds/suta-intretech.md) bed. Use [`set_alarm`](#set_alarm) to create, modify, enable or disable an alarm, and [`sync_clock`](#sync_clock) to synchronize the clock.
+
+| Field | Required | Meaning |
+|---|---|---|
+| `device_id` | Yes | A configured SUTA (Intretech) bed |
+| `side` | No | Side of a paired bed (`both`, `left`, or `right`) |
+| `action` | Yes | `list` (returns `alarms` collected during a short settle window and `stream_complete_confirmed: false`, since the receiver sends `0x51` records without a count or end marker) or `delete` |
+| `slot` | For `delete` | Alarm slot number (`1`, `2`, or `3`) |
+| `bed_side` | No | Target side (`left`, `right`, or `both`) when deleting an alarm on a split bed |
+| `confirmed` | For `delete` | Set `true` to confirm deleting the stored alarm |
+
 ## SUTA Smart Home
 
 <a id="suta"></a>
@@ -4299,7 +4326,7 @@ massage adjustment buttons are not offered here; use the bed's buttons, and
 | `value` | Value | Needed when a mattress or heating command offers several values. |
 | `confirmed` | Confirm reset | Required (`true`) when running `reset_on` on an ES204 bed. Defaults to false. |
 
-### SUTA Smart Home commands
+## SUTA Smart Home commands
 
 
 `adjustable_bed.suta` runs the commands of your bed's layout, which its

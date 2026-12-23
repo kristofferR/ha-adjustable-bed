@@ -43,8 +43,10 @@ from custom_components.adjustable_bed.command_scheduler import (
 from custom_components.adjustable_bed.const import BED_TYPE_SERTA_MP_REMOTE
 from custom_components.adjustable_bed.profiles.keeson import (
     APP_LAYOUTS,
+    RECALL_LIMIT_MS,
     app_profile,
 )
+from tests.hold_lease_wire import virtual_clock
 from tests.state_helpers import state_writer
 
 FIXTURES = json.loads((Path(__file__).parent / "fixtures/keeson_layout_app/vectors.json").read_text())
@@ -551,6 +553,34 @@ async def test_cancelled_hold_has_fresh_release_and_no_late_control_packets(app)
     await ctrl.hold_control("head_up", 60000)
     assert packets(coord)[0] == ctrl._frame(1)
     assert packets(coord)[1:] == ([b"\0\xb0"] * 3 if app == "qplus_app" else [codec.frame(0)])
+
+
+@pytest.mark.parametrize(
+    ("app", "layout", "control", "held_ms"),
+    [
+        ("serta_mp_remote", None, "lounge", RECALL_LIMIT_MS),
+        ("tempur_curve", None, "anti_snore_I", RECALL_LIMIT_MS),
+        ("qplus_app", "M2", "tv", RECALL_LIMIT_MS),
+        # Motors move on, and Reset needs the five seconds.
+        ("serta_mp_remote", None, "head_up", 8000),
+        ("serta_mp_remote", None, "reset", 8000),
+    ],
+)
+async def test_a_held_position_is_released_before_the_bed_saves_over_it(
+    app, layout, control, held_ms
+):
+    ctrl, coord = await ready(app, layout)
+    at = []
+
+    async def wait(ms, **_kwargs):
+        await asyncio.sleep(ms / 1000)
+        return False
+
+    ctrl._wait.side_effect = wait
+    with virtual_clock() as clock:
+        coord.client.write_gatt_char.side_effect = lambda *_a, **_k: at.append(clock.now)
+        await ctrl.hold_control(control, 8000)
+    assert round((at[-1] - at[0]) * 1000) == held_ms
 
 
 @pytest.mark.parametrize(

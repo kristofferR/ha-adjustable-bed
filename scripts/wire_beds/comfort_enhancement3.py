@@ -92,7 +92,7 @@ class _Receiver:
         if remote["flat_preset"]:
             self.taps.add(0x10000000)
         if remote["tilt_preset"]:
-            self.taps.add(0x90)
+            self.motors.add(0x90)
         if remote["under_bed_light"]:
             self.taps.add(_LIGHT)
 

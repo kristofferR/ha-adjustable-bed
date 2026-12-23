@@ -2200,7 +2200,12 @@ pulse targets. Hardware behavior remains unverified.
 - Cover stop and **Stop all** send the zero key frame (MX: the release queries).
 - Keys printed I, II or III are **Position I** to **Position III**, and a printed M
   is **Memory** (MI and M1 are **Memory 1**, M2 is **Memory 2**). They are presets,
-  not memory slots: no app has a key that saves a position.
+  not memory slots: no app has a key of its own that saves a position.
+- Holding a position key saves over it. The Serta Motion Perfect III manual says to
+  hold a favorite for at least five seconds, and these apps hold exactly the
+  positions that can be changed and only tap Flat and Zero G. A held position is
+  therefore released after 3.5 seconds; the bed finishes the move alone. Home
+  Assistant offers no save on these remotes.
 - An X among the massage keys is **Massage off**. Waves over the whole bed are
   **Massage all**.
 - An earlier release created some of these buttons disabled. Startup enables them
@@ -4292,7 +4297,7 @@ separately advertising receivers, use the ordinary two-address combined bed.
 | Feature | Supported |
 |---------|-----------|
 | Motor control | ✅ Exact product-labelled held buttons, including dual-head, tilt and lumbar layouts |
-| Hold until release | ✅ Every held button, as a [renewable hold](../SERVICES.md#renewable-holds) through `hold_control` |
+| Hold until release | ✅ Every held button, as a [renewable hold](../SERVICES.md#renewable-holds) through `hold_control`. A position key ends after 3.5 seconds, before the bed saves over it |
 | Split sides | ✅ Opt-in Left / Right / Both for P1 products, one Bluetooth address |
 | P2 split sides | ❌ No side field in this six-byte protocol |
 | Presets and memory | ✅ Product-labelled buttons; no invented memory slots or programming |

@@ -1298,7 +1298,7 @@ class MotionBedController(ProfileExecution[MotionBedProfile], BedController, Mot
                 await self._hold(duration, sleep_adjust=action.context == "sleep_adjust")
             finally:
                 try:
-                    await self._release_held_session(session)
+                    await self._settle_release(self._release_held_session(session))
                 finally:
                     if self._held_session is session:
                         self._held_session = None

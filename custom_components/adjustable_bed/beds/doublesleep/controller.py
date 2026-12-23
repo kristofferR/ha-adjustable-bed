@@ -779,7 +779,7 @@ class DoubleSleepController(ProfileExecution[OkinNFrameProfile], BedController):
                     with suppress(TimeoutError):
                         await asyncio.wait_for(cancel.wait(), delay)
         finally:
-            await self.execute(1, cancel=asyncio.Event())
+            await self._settle_release(self.execute(1, cancel=asyncio.Event()))
 
     async def read_positions(self, motor_count: int = 2) -> None:
         return  # This app reports sensor data, never measured motor positions.
@@ -911,7 +911,7 @@ class DoubleSleepController(ProfileExecution[OkinNFrameProfile], BedController):
                     except TimeoutError:
                         pass
         finally:
-            await self.execute(1, cancel=asyncio.Event())
+            await self._settle_release(self.execute(1, cancel=asyncio.Event()))
 
     async def _preset(self, index: int) -> None:
         if self.protocol == "p1":
@@ -922,7 +922,7 @@ class DoubleSleepController(ProfileExecution[OkinNFrameProfile], BedController):
         try:
             await self.execute(index)
         finally:
-            await self.execute(1, cancel=asyncio.Event())
+            await self._settle_release(self.execute(1, cancel=asyncio.Event()))
 
     async def move_head_up(self) -> None:
         await self._move(2)
@@ -994,7 +994,7 @@ class DoubleSleepController(ProfileExecution[OkinNFrameProfile], BedController):
         try:
             await self.execute(index)
         finally:
-            await self.execute(1, cancel=asyncio.Event())
+            await self._settle_release(self.execute(1, cancel=asyncio.Event()))
 
     @property
     def motor_control_specs(self) -> tuple[MotorControlSpec, ...]:
