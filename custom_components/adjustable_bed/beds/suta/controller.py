@@ -561,7 +561,7 @@ class SutaController(BedController):
                 state = moon(packet)
             elif self.family == "TEMP":
                 state = temp(packet)
-            elif self.name.startswith("SUTA-RBHC"):
+            elif self.name.startswith("SUTA-RBHC") and not packet.startswith((b"+OK:", b"+ERR:")):
                 state = {}
                 if len(packet) >= 9:
                     import struct
@@ -622,20 +622,28 @@ class SutaController(BedController):
 
     async def _refresh_heating_state(self, link: Link) -> None:
         """Ask for the full state, as the app does when it shows a side."""
+        asked = False
 
         async def send(controller: BedController) -> None:
+            nonlocal asked
+            asked = True
             # Only on the link that acknowledged; a later link reads state on connect.
             if controller is self and self._link is link:
                 query = BINARY["temperature_controller_state"].prefixes[0]
                 await self._send(link, codec.from_prefix(query), self._coordinator.cancel_command)
 
-        try:
-            # An inspection never preempts a running or queued command.
-            await self._coordinator.async_execute_controller_command(
-                send, kind=CommandKind.INSPECTION, read_positions_after_operation=False
-            )
-        except Exception as err:  # noqa: BLE001 - the setpoints stay unknown
-            _LOGGER.debug("SUTA heating state was not refreshed: %s", err)
+        while self._link is link:
+            try:
+                # An inspection never preempts a running or queued command.
+                await self._coordinator.async_execute_controller_command(
+                    send, kind=CommandKind.INSPECTION, read_positions_after_operation=False
+                )
+            except Exception as err:  # noqa: BLE001 - the setpoints stay unknown
+                _LOGGER.debug("SUTA heating state was not refreshed: %s", err)
+                return
+            if asked:
+                return
+            await asyncio.sleep(1)  # Stop or a newer command dropped the question.
 
     def on_disconnect(self) -> None:
         self._link = None

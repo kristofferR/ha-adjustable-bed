@@ -603,3 +603,45 @@ async def test_es204_reset_excluded_from_hold_and_requires_confirmation(hass, ru
 
     await action(hass, "reset_on", confirmed=True)
     assert any(packet == b"AT+RESET=ON\r\n" for packet in written(client))
+
+
+@pytest.mark.parametrize("runtime", ["SUTA-TEMP"], indirect=True)
+async def test_the_setpoint_question_survives_another_command(hass, runtime):
+    """Heating was just turned on: without an answer both setpoints stay unknown."""
+    target, client, _ = runtime
+    assert await target.async_connect()
+    sender, callback = client.start_notify.call_args.args
+    client.write_gatt_char.reset_mock()
+    busy, free = asyncio.Event(), asyncio.Event()
+
+    async def hold(_controller):
+        busy.set()
+        await free.wait()
+
+    running = asyncio.create_task(target.async_execute_controller_command(hold))
+    await busy.wait()
+    callback(sender, bytearray(codec.binary(0xA1, 0x81, b"\x01")))
+    for _ in range(3):
+        await asyncio.sleep(0)  # The question waits behind the running command.
+
+    async def press(_controller):
+        """A newer command, which drops everything that still waits."""
+
+    await target.async_execute_controller_command(press)
+    free.set()
+    await asyncio.gather(running, return_exceptions=True)
+    await target.controller._heating_refresh
+    assert written(client) == [codec.binary(0xA1, 5, b"\x0f")]
+
+
+@pytest.mark.parametrize("runtime", ["SUTA-RBHC"], indirect=True)
+async def test_a_text_reply_is_not_read_as_angles(hass, runtime):
+    target, client, _ = runtime
+    assert await target.async_connect()
+    sender, callback = client.start_notify.call_args.args
+    positions = MagicMock()
+    target.controller._notify_callback = positions
+    callback(sender, bytearray(b"+OK:ALR=0070001\r\n"))
+    positions.assert_not_called()
+    callback(sender, bytearray(bytes.fromhex("00001e0000fff60000")))
+    assert [call.args for call in positions.call_args_list] == [("back", 30.0), ("legs", -10.0)]
