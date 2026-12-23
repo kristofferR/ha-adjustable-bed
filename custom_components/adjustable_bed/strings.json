@@ -1304,7 +1304,7 @@
           "confirm": "I confirm this is my mattress at the address above"
         },
         "data_description": {
-          "registration": "Printed on the mattress. For iOBED, scan the mattress QR code with your phone and enter its text."
+          "registration": "Printed on the mattress. For iOBED, scan the mattress QR code with your phone and enter its text. For BEREX, enter the product ID from the label."
         }
       },
       "homelink": {
@@ -12684,6 +12684,9 @@
       "king_care_resetting": {
         "name": "Air cells resetting"
       },
+      "king_care_combined": {
+        "name": "Both sides controlled together"
+      },
       "sleepyq_anti_snore_active": {
         "name": "Anti-snore mode"
       },
@@ -22400,8 +22403,8 @@
       }
     },
     "king_care": {
-      "name": "King Care mattress",
-      "description": "Read or change the mattress's alarms, or read the tossing and turning it has stored. Keep the response private.",
+      "name": "King Care or BEREX mattress",
+      "description": "Read or change the alarms of a King Care or BEREX mattress, or read the tossing and turning it has stored. Keep the response private.",
       "fields": {
         "device_id": {
           "name": "Device",
@@ -22421,7 +22424,7 @@
         },
         "time": {
           "name": "Time",
-          "description": "New local time, in steps of 10 minutes."
+          "description": "New local time. King Care takes steps of 10 minutes."
         },
         "weekdays": {
           "name": "Repeat on",
@@ -26047,7 +26050,7 @@
       "message": "The mattress did not send a complete alarm list. Try again."
     },
     "king_care_alarm_add": {
-      "message": "Set alarm adds a new alarm and needs a time. Use the King Care mattress action to change, turn off or delete an alarm."
+      "message": "Set alarm adds a new alarm and needs a time. Use the King Care or BEREX mattress action to change, turn off or delete an alarm."
     },
     "king_care_alarm_side": {
       "message": "Choose the mattress side for this alarm: left, right or both."
@@ -26081,6 +26084,33 @@
     },
     "king_care_running": {
       "message": "Stop the running massage, care program or lift before you switch between one side and both."
+    },
+    "berex_relax": {
+      "message": "The relax massage is still active on this side. Stop it or wait until it has ended."
+    },
+    "berex_firmness": {
+      "message": "The mattress is still changing its firmness. Wait for it to finish and try again."
+    },
+    "berex_care": {
+      "message": "A care program is still active on this side. Stop it or wait until it has ended."
+    },
+    "berex_posture": {
+      "message": "The head, back or legs of this side are still moving. Only one of them moves at a time. Stop it or wait until it has ended."
+    },
+    "berex_flat": {
+      "message": "This side is still flattening. Stop it or wait until it has ended."
+    },
+    "berex_other_relax": {
+      "message": "The fast relax massage works on one side at a time. Stop the massage on the other side first."
+    },
+    "berex_other_fast": {
+      "message": "The other side is using the fast relax massage. Stop it first."
+    },
+    "berex_alarm_days": {
+      "message": "Choose at least one weekday."
+    },
+    "berex_alarm_overlap": {
+      "message": "This side already has an alarm at that time."
     },
     "sleepyq_receiver": {
       "message": "This device does not have the Bluetooth channels of a SleepyQ bed. Check that you selected the right bed."

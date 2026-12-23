@@ -614,7 +614,7 @@ from .profiles.smart_base import EASY_REST_LAYOUTS, receiver_layout
 from .profiles.smart_base import NAME as SMART_BASE_NAME
 from .profiles.smart_sleep import advertisement as smart_sleep_advertisement
 from .profiles.smart_zone_bed import solaire_name
-from .profiles.smartlife import MOBILE_APPS as SMARTLIFE_APPS
+from .profiles.smartlife import APPS as SMARTLIFE_APPS
 from .profiles.sophie import accepts_name as accepts_sophie_name
 from .profiles.tec_moon import TEC_MOON
 from .profiles.teralife import TERALIFE

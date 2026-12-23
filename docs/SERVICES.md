@@ -166,7 +166,7 @@ For named raise/lower/stop voice commands and Apple Home controls, see
 | [`mlily_remote`](#mlily_remote) | MLILY Remote: settings | Sets the countdown alarm of an MLILY MS600 remote, or runs the anti-snore movement of an MS300-SH remote on the left side. Set the clock with Set bed clock. |
 | [`rize_program_preset`](#rize_program_preset) | Rize: set default preset | Store the current position as a default preset on one physical Rize bed. Select one side of a combined bed and explicitly confirm. |
 | [`serta_wake_up`](#serta_wake_up) | Serta Motion Signature and America's Sleep Specialists wake-up | Run selected massage and lift steps, optionally flattening the bed and stopping massage afterwards. |
-| [`king_care`](#king-care) | KINGKOIL King Care | Read, change or delete alarms, or read the hourly tossing and turning. |
+| [`king_care`](#king-care) | KINGKOIL King Care, BEREX Smart Mattress | Read, change or delete alarms, or read the hourly tossing and turning. |
 | [`sleepyq`](#sleepyq) | SleepyQ bed | Set the air top-up schedule, automatic firmness or its hours. |
 | [`smartlife_command`](#kingkoil-smartlife) | KingKoil Smartlife, iOBED, iOBED Remote, Adaptive Sleep, Auto Pilot | Read sleep history, manage alarms, schedule a self-check or run a relaxation step. |
 | [`sleep_number_command`](#sleep_number_command) | Sleep Number: run control | Runs a Sleep Number control or reading. Readings return their results. See the actions guide for each command's options. |
@@ -733,6 +733,7 @@ data:
 | Richmat app beds | From the model's alarm page | Once (the bed counts down), `slot` 1–3 on three-alarm models, `massage` with zone. `mattress_side` sets the vibrating mattress alarm, once or every day, with intensity 1–3 |
 | [iOBED, iOBED Remote, Adaptive Sleep and Auto Pilot](#iobed-remote-adaptive-sleep-and-auto-pilot) | None | Provide `time`, `enabled: true`, `mattress_side` and optional `weekdays`. |
 | [KINGKOIL King Care](#king-care) | None | Provide `time` in steps of 10 minutes and at least one of `weekdays`. With two sleepers, also `mattress_side`. Set alarm adds an alarm, up to five. |
+| [BEREX Smart Mattress](#king-care) | None | Deluxe and DeluxePlus. Provide `time` and at least one of `weekdays`. With two sleepers, also `mattress_side`. Set alarm adds an alarm, up to five. |
 | [SleepyQ](beds/sleepyq.md#controls) | None | `slot` 1–5 and at least one of `weekdays`. Split heads also need `mattress_side`. The bed rings by its own clock, which Home Assistant can only set with the optional app phone number. `confirm_slot_overwrite` replaces alarms set elsewhere. |
 | [KingKoil Smartlife](#kingkoil-smartlife) | None | Provide `time` and `mattress_side`. Set alarm adds a new record, optionally repeating on `weekdays`. |
 | [Langjue](beds/langjue.md#clock-and-alarm) | From the bed's preset list, required to turn on | One-time or repeating on `weekdays`. For sequential pairs, set each side in a separate action. |
@@ -2414,10 +2415,12 @@ automation can repeat Start to keep it going.
 
 ## King Care
 
-Choose one [King Care mattress](beds/king-care.md) by `device_id`. Use
+Choose one [King Care](beds/king-care.md) or [BEREX](beds/smartlife.md#berex) mattress by `device_id`. Use
 [`set_alarm`](#set_alarm) with `enabled: true`, `time`, `weekdays` and, with two
-sleepers, `mattress_side` to add an alarm. The time must be in steps of 10
-minutes. A side cannot have two alarms at the same time on the same day.
+sleepers, `mattress_side` to add an alarm. On King Care the time must be in steps
+of 10 minutes, and a side cannot have two alarms at the same time on the same day.
+BEREX takes any minute, but only one alarm a side at the same time. BEREX Standard
+mattresses have no alarms or history.
 
 <a id="king_care"></a>
 **`king_care`**: Reads or changes the mattress's alarms, or reads the tossing and

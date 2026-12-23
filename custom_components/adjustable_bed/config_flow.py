@@ -8984,7 +8984,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
         self, user_input: dict[str, Any] | None = None,
     ) -> ConfigFlowResult:
         """Use the registration once. The display name is never a matching signal."""
-        from .profiles.smartlife import MOBILE_APPS, registration
+        from .profiles.smartlife import APPS, registration
 
         assert self._manual_data is not None
         data = self._manual_data
@@ -9017,7 +9017,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                 vol.Required("confirm", default=False): bool,
             }),
             errors=errors, description_placeholders={
-                "address": address, "app": MOBILE_APPS.get(variant, "KingKoil Smartlife"),
+                "address": address, "app": APPS.get(variant, "KingKoil Smartlife"),
             }, last_step=False,
         )
 

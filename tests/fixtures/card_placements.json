@@ -272,6 +272,9 @@
  "binary_sensor:king_care_adjusting": {
   "card_section": "hidden"
  },
+ "binary_sensor:king_care_combined": {
+  "card_section": "hidden"
+ },
  "binary_sensor:king_care_combined_adjusting": {
   "card_section": "hidden"
  },

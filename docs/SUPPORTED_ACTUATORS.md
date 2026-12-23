@@ -43,6 +43,7 @@ Devices & services > Adjustable Bed** and choose **Reconfigure**.
 | BedSmart / X-Series | [Richmat](beds/richmat.md#bedsmart--x-series) |
 | BedTech | [BedTech, newer app](beds/richmat.md#bedtech), [Bed Tech, older app](beds/richmat.md#bed-tech) |
 | Bell’Arte | [Bell’Arte](beds/ativita.md#bellarte) |
+| BEREX | [BEREX Smart Mattress](beds/smartlife.md#berex) |
 | BERUN | [BERUN](beds/berun.md) |
 | BetterLiving | [Keeson](beds/keeson.md#betterliving2) |
 | Bevmarks | [Bevmarks](beds/flexispot.md#bevmarks) |
@@ -57,6 +58,7 @@ Devices & services > Adjustable Bed** and choose **Reconfigure**.
 | CheersSleep | [CheersSleep](beds/cheerssleep.md) |
 | Costco | [Keeson](beds/keeson.md) |
 | Cosyworld | [OCTO Smart Control](beds/octo.md#cosyworld-smart-control) |
+| Coway | [BEREX Smart Mattress](beds/smartlife.md#berex), [King Care](beds/king-care.md) |
 | Customatic | [Customatic](beds/okin-nframe.md#customatic-family), [Independence (Customatic Demo)](beds/okin-nframe.md#independence-customatic-demo), [LowRider](beds/lowrider.md), [Power Bob Plus](beds/lowrider.md#power-bob-plus), [iFit Transformer](beds/okin-5a.md#ifit-transformer) |
 | CVB | [Okin](beds/okin-nframe.md) |
 | Damie | [Damie](beds/ativita.md#damie) |

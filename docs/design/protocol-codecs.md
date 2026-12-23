@@ -1226,6 +1226,19 @@ existing codec has that wrapper. The routes, models and limits are in
 `profiles/king_care.py`. The Smartlife COW profile stays a separate app, although
 it registers some of the same names.
 
+## BEREX
+
+[BEREX](../beds/smartlife.md#berex) sends the same text to the same
+characteristic as KingKoil Smartlife and King Care. Between them, the two codecs
+already produced 74 of its 75 frames. The other one stops a care program without
+naming its rounds, and `codec/king_care.py` now builds that too. It needs no
+codec of its own, only `parse_berex`, because this app reads replies by position
+and joins fragments, while King Care matches patterns in each notification.
+
+It is a variant of the Smartlife bed type, whose setup already matches an
+18-character code with the Bluetooth name. The controller extends King Care's,
+which has the same functions. Its models are in `profiles/berex.py`.
+
 ## SleepyQ
 
 [SleepyQ](../beds/sleepyq.md) (星港智能) has two protocols, chosen by the Bluetooth
