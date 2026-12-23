@@ -364,8 +364,7 @@ async def test_public_idle_stop_retries_on_the_same_link(hass, route):
         with virtual_time(FakeClock()):
             if route != "all_time_out":
                 await hass.services.async_call(const.DOMAIN, "stop_all", {"device_id": device_id}, blocking=True)
-                # Here the second answer may be the first write's, sent late.
-                assert attempts == (3 if plain else 2)
+                assert attempts == 2
             else:
                 with pytest.raises(BedNotConnectedError) as error:
                     await hass.services.async_call(const.DOMAIN, "stop_all", {"device_id": device_id}, blocking=True)
@@ -444,15 +443,15 @@ async def test_public_hold_retries_neutral_timeouts(hass, monkeypatch, bluez_tra
         await coordinator.async_shutdown()
 
 
-async def test_an_unanswered_key_never_holds_back_a_later_stop(hass):
+async def test_an_unanswered_key_never_holds_back_stop(hass):
     client = client_for(plain=True, css=False)
-    entry, coordinator, _ = await bind(hass, client)
+    entry, coordinator, controller = await bind(hass, client)
     frames = []
-    answers = False
+    silent = {PLAIN_UP}
 
     async def write(_char, data, **_kwargs):
         frames.append(data)
-        if not answers:
+        if data in silent:
             await asyncio.Event().wait()
 
     async def stop():
@@ -466,14 +465,44 @@ async def test_an_unanswered_key_never_holds_back_a_later_stop(hass):
             with pytest.raises(BedCommandTimedOutError):
                 await hold_back_up(hass, device_id)
             assert frames == [PLAIN_UP] + [PLAIN_NEUTRAL] * 11
+            # The proxy may pass off the key's late answer as the first neutral's.
+            await stop()
+            assert frames == [PLAIN_NEUTRAL] * 2
+            silent.add(PLAIN_NEUTRAL)
             with pytest.raises(BedNotConnectedError) as error:
                 await stop()
             assert error.value.translation_key == "bed_stop_unconfirmed"
             assert frames == [PLAIN_NEUTRAL] * 11
-            answers = True
-            await stop()
-            assert frames == [PLAIN_NEUTRAL] * 11
+        # Moving again takes a new link, where every answer is the right one.
+        assert controller.requires_connection_reset
+        frames.clear()
+        coordinator.cancel_command.clear()
+        with pytest.raises(BedNotConnectedError):
+            await controller.hold_control("back_up", 500)
+        assert PLAIN_UP not in frames
+    finally:
+        await coordinator.async_shutdown()
+
+
+async def test_a_late_answer_to_the_key_confirms_no_release(hass):
+    client = client_for(plain=True, css=False)
+    entry, coordinator, controller = await bind(hass, client)
+    neutrals = 0
+
+    async def write(_char, data, **_kwargs):
+        nonlocal neutrals
+        neutrals += data == PLAIN_NEUTRAL
+        if data == PLAIN_UP or neutrals > 1:
+            await asyncio.Event().wait()
+
+    client.write_gatt_char.side_effect = write
+    try:
+        device_id = await register_service_target(hass, entry)
+        with virtual_time(FakeClock()), pytest.raises(BedCommandTimedOutError):
             await hold_back_up(hass, device_id)
+        assert neutrals == 11
+        # One answer came, and it was the key's. The release is still owed.
+        assert controller._link.release_pending
     finally:
         await coordinator.async_shutdown()
 

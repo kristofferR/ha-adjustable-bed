@@ -133,7 +133,7 @@ class _Link:
     ready: bool = False
     release_pending: bool = False
     # Key writes nobody answered in time. A backend that does not correlate replies
-    # may hand such a late answer to a later write.
+    # may hand their late answers to the writes after them, in order.
     unanswered: int = 0
     led_mask: int = 0
     status_octet: int | None = None
@@ -295,6 +295,8 @@ class VispringController(BedController):
 
         def admit() -> None:
             self._require_current(link)
+            if writer is link.roles.key and link.unanswered and frame != link.roles.encode(0):
+                raise BedNotConnectedError("bed_stop_unconfirmed")
             if deadline is not None and (
                 cancel.is_set() or caller_cancelling() or loop.time() >= deadline
                 or (context is not None and (
@@ -354,8 +356,7 @@ class VispringController(BedController):
                     # its caller. Preserve that failure through the outer timer.
                     backend_timed_out = True
                     if submitted_at is not None and writer is link.roles.key and writer.response and backend is None:
-                        # At most as many as one full release can pay off.
-                        link.unanswered = min(link.unanswered + 1, app.RELEASE_TICKS)
+                        link.unanswered += 1
                     raise
                 finally:
                     if lease_waiter is not None:
@@ -365,9 +366,6 @@ class VispringController(BedController):
                 raise
             if submitted_at is None:
                 note_frame_skipped()
-        else:
-            if submitted_at is not None and writer is link.roles.key and link.unanswered:
-                link.unanswered -= 1
         return submitted_at
 
     @staticmethod
@@ -386,13 +384,12 @@ class VispringController(BedController):
         loop = asyncio.get_running_loop()
         last_error: BleakError | ConnectionError | TimeoutError | None = None
         sent = False
+        # The answers to older keys come first and confirm nothing about these.
+        owed, answers = link.unanswered, 0
         # A hold sends its immediate release and ten zero ticks. An explicit
         # idle STOP stops at the first confirmed write, using the same retry cap.
         for tick in range(app.RELEASE_TICKS + 1):
             started = loop.time()
-            # An answer may belong to an older, unanswered key. It pays that one
-            # off; the bitmap still goes out, and only a later answer confirms it.
-            confirms = not link.unanswered
             try:
                 submitted = await self._send(link, link.roles.key, zero, fresh, counted=idle_stop)
             except (BleakError, TimeoutError) as error:
@@ -406,9 +403,10 @@ class VispringController(BedController):
                 break
             else:
                 if submitted is not None:
-                    if idle_stop and confirms:
+                    answers += 1
+                    sent = answers > owed
+                    if idle_stop and sent:
                         return
-                    sent = sent or confirms
                     started = submitted
             if 0 < tick < app.RELEASE_TICKS:
                 await self._wait(fresh, started + _INTERVAL)
@@ -421,6 +419,11 @@ class VispringController(BedController):
         link.release_pending = False
         if context is not None:
             context.cleanup_stop_sent = True
+
+    @property
+    def requires_connection_reset(self) -> bool:
+        # A new link has no old answers to mistake for the next key's.
+        return self._link is not None and self._link.unanswered > 0
 
     async def _press(self, word: int, duration_ms: int, cancel: asyncio.Event) -> None:
         link = self._live()

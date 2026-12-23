@@ -76,7 +76,7 @@ class _Link:
     is_current: Callable[[], bool]
     release_count: int = 0
     # Command writes nobody answered in time. A backend that does not correlate
-    # replies may hand such a late answer to a later write.
+    # replies may hand their late answers to the writes after them, in order.
     unanswered: int = 0
     subscriptions: list[BleakGATTCharacteristic] = field(default_factory=list)
     notify_token: object | None = None
@@ -341,7 +341,7 @@ class DewertSmartRemoteController(ProfileExecution[OkinNFrameProfile], BedContro
                 await asyncio.sleep(max(0, link.poll_due - loop.time()))
                 self._check_link(link)
                 if loop.time() >= link.poll_due:
-                    if not link.poll_lane.locked() and not link.release_count:
+                    if not (link.poll_lane.locked() or link.release_count or link.unanswered):
                         async with link.poll_lane:
                             await self._query(link, link.tx, app.FEEDBACK_REQUEST)
                     link.poll_due = max(link.poll_due, loop.time() + app.POLL_SECONDS)
@@ -373,8 +373,7 @@ class DewertSmartRemoteController(ProfileExecution[OkinNFrameProfile], BedContro
         deadline: float | None = None,
         admit_movement: Callable[[], None] | None = None,
         on_submit: Callable[[], None] | None = None,
-    ) -> bool:
-        """Write one frame; False when its answer may belong to an older frame."""
+    ) -> None:
         self._check_link(link)
         char = char if char is not None else link.tx
         response = "write" in char.properties
@@ -383,6 +382,8 @@ class DewertSmartRemoteController(ProfileExecution[OkinNFrameProfile], BedContro
 
         def admit() -> None:
             self._check_link(link)
+            if link.unanswered and frame != link.frame(0):
+                raise BedNotConnectedError("bed_stop_unconfirmed")
             if deadline is not None and asyncio.get_running_loop().time() >= deadline:
                 raise GattWriteDeadlineExpired()
             if admit_movement is not None:
@@ -421,14 +422,9 @@ class DewertSmartRemoteController(ProfileExecution[OkinNFrameProfile], BedContro
                 submitted and char is link.tx and response and bluez is None
                 and _response_uncertain(err, link.client, char)
             ):
-                # At most as many as one full release can pay off.
-                link.unanswered = min(link.unanswered + 1, self.profile.hold.releases)
+                link.unanswered += 1
             raise
         self._check_link(link)
-        if not submitted or char is not link.tx or not link.unanswered:
-            return True
-        link.unanswered -= 1
-        return False
 
     @property
     def held_control_options(self) -> tuple[str, ...]:
@@ -530,7 +526,8 @@ class DewertSmartRemoteController(ProfileExecution[OkinNFrameProfile], BedContro
         loop = asyncio.get_running_loop()
         deadline = loop.time() + _RELEASE_TIMEOUT
         cancel, neutral = asyncio.Event(), link.frame(0)
-        delivered = False
+        # The answers to older frames come first and confirm nothing about these.
+        owed, answers = link.unanswered, 0
         failure: Exception | None = None
         timer = asyncio.timeout_at(deadline)
         try:
@@ -538,17 +535,18 @@ class DewertSmartRemoteController(ProfileExecution[OkinNFrameProfile], BedContro
                 for tick in range(link.release_count):
                     started = loop.time()
                     try:
-                        if await self._write(link, neutral, cancel, deadline=deadline, track=False):
-                            delivered = True
+                        await self._write(link, neutral, cancel, deadline=deadline, track=False)
                     except (BleakError, TimeoutError) as err:
                         failure = err
+                    else:
+                        answers += 1
                     if tick + 1 < link.release_count:
                         await asyncio.sleep(max(0, started + app.REFRESH_MS / 1000 - loop.time()))
         except TimeoutError as err:
             if not timer.expired():
                 raise
             failure = err
-        if not delivered:
+        if answers <= owed:
             raise BedNotConnectedError("bed_stop_unconfirmed") from failure
         link.release_count = 0
         if (context := current_command_context()) is not None:
@@ -561,12 +559,14 @@ class DewertSmartRemoteController(ProfileExecution[OkinNFrameProfile], BedContro
                 await self._release(link)
                 return
             context = current_command_context()
-            if context is None or not any(owner.cleanup_stop_sent for owner in context.preempted_contexts):
-                try:
-                    while not await self._write(link, link.frame(0), asyncio.Event()):
-                        pass
-                except (BleakError, TimeoutError) as err:
-                    raise BedNotConnectedError("bed_stop_unconfirmed") from err
+            if context is not None and any(owner.cleanup_stop_sent for owner in context.preempted_contexts):
+                return
+            if link.unanswered:
+                # One answer proves nothing here, so send a whole, bounded release.
+                link.release_count = self.profile.hold.releases
+                await self._release(link)
+                return
+            await self._write(link, link.frame(0), asyncio.Event())
 
     async def write_command(
         self, command: bytes, repeat_count: int = 1, repeat_delay_ms: int = app.REFRESH_MS,
@@ -599,6 +599,11 @@ class DewertSmartRemoteController(ProfileExecution[OkinNFrameProfile], BedContro
         )
 
     @property
+    def requires_connection_reset(self) -> bool:
+        # A new link has no old answers to mistake for the next frame's.
+        return self._link is not None and self._link.unanswered > 0
+
+    @property
     def stream_tick_s(self) -> float:
         return app.REFRESH_MS / 1000
 
@@ -607,6 +612,8 @@ class DewertSmartRemoteController(ProfileExecution[OkinNFrameProfile], BedContro
         link = self._live()
         async with link.poll_lane:
             self._check_link(link)
+            if link.unanswered:
+                raise BedNotConnectedError("bed_stop_unconfirmed")
             if link.release_count:
                 await self._release(link)
             self._stream_link = link

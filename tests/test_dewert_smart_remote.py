@@ -495,8 +495,8 @@ async def test_finite_move_keeps_its_wire_window_after_a_submitted_poll(public_m
     )
 
 
-async def test_an_unanswered_poll_holds_back_neither_a_motion_nor_stop(public_motion):
-    coordinator, _, client, move, _ = public_motion
+async def test_an_unanswered_poll_does_not_hold_back_stop(public_motion):
+    coordinator, controller, client, _, _ = public_motion
     poll_started = asyncio.Event()
 
     async def write(_char, frame, *, response):
@@ -507,13 +507,16 @@ async def test_an_unanswered_poll_holds_back_neither_a_motion_nor_stop(public_mo
 
     client.write_gatt_char.side_effect = write
     await poll_started.wait()
-    # The first answer may be the poll's, so Stop asks for a second one.
+    # The first answer may be the poll's, so one alone would not confirm Stop.
     await coordinator.async_stop_command()
     neutral = (codec.WRITE_UUID, "040200000000", True)
-    assert written(client) == [(codec.WRITE_UUID, "0004", True), neutral, neutral]
-    client.write_gatt_char.reset_mock()
-    await move()
-    assert written(client)[-1] == neutral and len(written(client)) == 14
+    assert written(client) == [(codec.WRITE_UUID, "0004", True)] + [neutral] * 11
+    # A movement waits for a new link, where every answer is the right one.
+    assert controller.requires_connection_reset
+    coordinator.cancel_command.clear()
+    with pytest.raises(BedNotConnectedError):
+        await controller.hold_control("back_up", 100)
+    assert {frame for _, frame, _ in written(client)} == {"0004", "040200000000"}
 
 
 @pytest.mark.parametrize("runtime", [False, True], ids=["setup", "runtime"])

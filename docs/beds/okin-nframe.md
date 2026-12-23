@@ -9195,8 +9195,9 @@ Release sends an immediate neutral frame and ten more at 90 ms intervals. An
 early release before the first refresh sends eleven more. The entire release
 stays on the connection that started the movement. A transient write error
 leaves the remaining release attempts in place. If a timed-out response could
-be confused with a later one, the integration reports an unconfirmed stop and
-requires a fresh connection before sending more frames.
+be confused with a later one, release and Stop frames still go out on that
+connection. They count as confirmed once more of them were answered than frames
+were left unanswered before. The next movement gets a fresh connection first.
 
 #### Notifications
 
