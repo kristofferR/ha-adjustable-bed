@@ -18,8 +18,10 @@ from pytest_homeassistant.common import MockConfigEntry
 from custom_components.adjustable_bed import services
 from custom_components.adjustable_bed.beds.base import CONTROLLER_GESTURE_RELEASE
 from custom_components.adjustable_bed.beds.starcode import accessory_group
-from custom_components.adjustable_bed.const import DOMAIN
+from custom_components.adjustable_bed.command_scheduler import PAIRED_CLEANUP_STOP
+from custom_components.adjustable_bed.const import DOMAIN, SIDE_LEFT
 from custom_components.adjustable_bed.coordinator import AdjustableBedCoordinator
+from custom_components.adjustable_bed.paired_coordinator import SingleAddressPairedCoordinator
 from scripts import wire_inputs, wire_snapshot
 from tests.test_stop_running_position import (
     BOX25_INTERRUPT,
@@ -247,3 +249,28 @@ async def test_a_timed_move_ends_with_a_release(hass: HomeAssistant) -> None:
         sent = await bed.sent(coordinator.async_execute_controller_command(move))
         assert STAR_INTERRUPT not in sent
         assert sent[-1] == STAR_STOP
+
+
+async def test_a_one_address_pairs_cleanup_only_lets_go(hass: HomeAssistant) -> None:
+    """Its STOP runs in the command worker, which here an ordinary command created."""
+    async with live(hass, "sleepys_box25:box25_star", maker=b"star", pair_id="pair") as bed:
+        pair = SingleAddressPairedCoordinator(hass, bed.coordinator.entry, bed.coordinator)
+        side: Any = pair.child_for_side(SIDE_LEFT)
+        finish = asyncio.Event()
+
+        async def busy(_controller: Any) -> None:
+            await finish.wait()
+
+        async def stop(*, cleanup: bool) -> None:
+            finish.clear()
+            running = asyncio.create_task(bed.coordinator.async_execute_controller_command(busy))
+            await asyncio.sleep(0.1)
+            token = PAIRED_CLEANUP_STOP.set({} if cleanup else None)
+            stopping = asyncio.create_task(side.async_stop_command(cancel_running=False))
+            PAIRED_CLEANUP_STOP.reset(token)
+            await asyncio.sleep(0.1)
+            finish.set()
+            await asyncio.gather(running, stopping)
+
+        assert await bed.sent(stop(cleanup=True)) == [STAR_STOP]
+        assert await bed.sent(stop(cleanup=False)) == [STAR_STOP, STAR_INTERRUPT]
