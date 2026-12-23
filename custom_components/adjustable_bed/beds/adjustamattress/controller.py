@@ -452,7 +452,10 @@ class AdjustaMattressController(
             self._preferences.strength_edited = False
             await self._send_snore()  # Auto-enable preserves demonstration.
             await self._at(started, INTERVAL_S)
-        await self._send("toggleSleeping")
+        # The app fixes the direction before the anti-snore step.
+        packet = frame(self.model, "toggleSleeping", sleeping=not start)
+        if packet is not None:
+            await self.write_command(packet)
         await self._at(started, 0.5)
         await self._send("queryControlBoxStatus")
 
