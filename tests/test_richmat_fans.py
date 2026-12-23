@@ -245,9 +245,9 @@ def test_the_fan_keys_are_named_as_the_remote_draws_them(remote: str, keys: dict
 
 @pytest.mark.parametrize(
     ("right", "names"),
-    [("D3RM", ("Head fan", "Fan off")), ("ZERM", ("Head fan", None)), ("A0RM", (None, None))],
+    [("D3RM", ("Head fan", "Fan off")), ("ZERM", ("Head fan", "Fan off")), ("A0RM", (None, None))],
 )
-def test_a_pair_shows_the_fans_both_remotes_draw(right: str, names: tuple[str | None, ...]) -> None:
+def test_a_pair_shows_a_fan_when_both_remotes_run_it(right: str, names: tuple[str | None, ...]) -> None:
     from custom_components.adjustable_bed.button import (
         BUTTON_DESCRIPTIONS,
         _shown_description,

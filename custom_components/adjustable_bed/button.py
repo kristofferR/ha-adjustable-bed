@@ -132,17 +132,17 @@ def _fan_remotes(runtimes: Iterable[EntityRuntime]) -> list[FanRemote | None]:
 def _shown_spec(
     spec: ControllerButtonSpec, remotes: Iterable[FanRemote | None]
 ) -> ControllerButtonSpec:
-    """The button as every one of these remotes draws it: some run fans with a massage key."""
-    first, *others = (fans.button(spec) if fans is not None else spec for fans in remotes)
-    return first if all(other == first for other in others) else spec
+    """The button as the first of these remotes draws it, if it runs a fan on all of them."""
+    shown = [fans.button(spec) if fans is not None else spec for fans in remotes]
+    return spec if any(item is spec for item in shown) else shown[0]
 
 
 def _shown_description(
     description: AdjustableBedButtonEntityDescription, remotes: Iterable[FanRemote | None]
 ) -> AdjustableBedButtonEntityDescription:
     """The same for a shared button."""
-    shown = {fans.shared_button(description.key) if fans is not None else None for fans in remotes}
-    if len(shown) != 1 or (fan := shown.pop()) is None:
+    shown = [fans.shared_button(description.key) if fans is not None else None for fans in remotes]
+    if None in shown or (fan := shown[0]) is None:
         return description
     name, icon = fan
     return replace(
