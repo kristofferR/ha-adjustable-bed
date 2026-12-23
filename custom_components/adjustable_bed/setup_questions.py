@@ -233,6 +233,7 @@ from .const import (
     BED_TYPE_SIMMONS,
     BED_TYPE_SIMMONS_BLUE,
     BED_TYPE_SLEEP_ASSIST_PRO,
+    BED_TYPE_SLEEP_AZ,
     BED_TYPE_SLEEP_NUMBER,
     BED_TYPE_SLEEP_NUMBER_MCR,
     BED_TYPE_SLEEPTIME,
@@ -6898,6 +6899,9 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
             CONF_MOTOR_PULSE_DELAY_MS: 300,
         },
     )),
+    BED_TYPE_SLEEP_AZ: SetupProfile(
+        owns={**_MATTRESS_ONLY, CONF_HAS_MASSAGE: True, CONF_PROTOCOL_VARIANT: VARIANT_AUTO},
+    ),
     BED_TYPE_OKIN_MOTIONBED: SetupProfile(
         owns={
             CONF_MOTOR_COUNT: 2,  # Compatibility field, not a physical actuator claim.

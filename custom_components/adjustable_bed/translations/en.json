@@ -4731,6 +4731,9 @@
       "head_feet_up": {
         "name": "Head + feet up"
       },
+      "head_legs_up": {
+        "name": "Head + legs up"
+      },
       "bedsense_back_down": {
         "name": "Back down"
       },
@@ -4772,6 +4775,9 @@
       },
       "head_feet_down": {
         "name": "Head + feet down"
+      },
+      "head_legs_down": {
+        "name": "Head + legs down"
       },
       "elevate_actuator_2_down": {
         "name": "Lift actuator 2 down"
@@ -6655,6 +6661,9 @@
       },
       "head_feet": {
         "name": "Head + feet"
+      },
+      "head_legs": {
+        "name": "Head + legs"
       },
       "lumbar_pillow": {
         "name": "Lumbar and pillow"
@@ -10949,6 +10958,12 @@
       "ativita_calves": {
         "name": "Calf massage"
       },
+      "ativita_back": {
+        "name": "Back massage"
+      },
+      "ativita_legs": {
+        "name": "Leg massage"
+      },
       "ativita_alarm_monday": {
         "name": "Repeat on Monday"
       },
@@ -10969,6 +10984,9 @@
       },
       "ativita_alarm_sunday": {
         "name": "Repeat on Sunday"
+      },
+      "ativita_alarm_repeat": {
+        "name": "Repeat alarm"
       },
       "ativita_point_1": {
         "name": "Massage point 1"
@@ -10993,6 +11011,12 @@
       },
       "ativita_audio_calves": {
         "name": "Audiovibe calves"
+      },
+      "ativita_audio_back": {
+        "name": "Audiovibe back"
+      },
+      "ativita_audio_legs": {
+        "name": "Audiovibe legs"
       },
       "ativita_audio_point_1": {
         "name": "Audiovibe point 1"

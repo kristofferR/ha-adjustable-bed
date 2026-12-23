@@ -2123,6 +2123,16 @@
   "card_role": "up",
   "card_motor": "head_feet"
  },
+ "button:head_legs_down": {
+  "card_section": "motors",
+  "card_role": "down",
+  "card_motor": "head_legs"
+ },
+ "button:head_legs_up": {
+  "card_section": "motors",
+  "card_role": "up",
+  "card_motor": "head_legs"
+ },
  "button:head_tilt_down": {
   "card_section": "motors",
   "card_role": "down",
@@ -5581,6 +5591,10 @@
  "cover:head_left": {
   "card_section": "motors",
   "card_motor": "head_left"
+ },
+ "cover:head_legs": {
+  "card_section": "motors",
+  "card_motor": "head_legs"
  },
  "cover:head_right": {
   "card_section": "motors",
@@ -10631,6 +10645,9 @@
  "switch:ativita_alarm_monday": {
   "card_section": "utility"
  },
+ "switch:ativita_alarm_repeat": {
+  "card_section": "utility"
+ },
  "switch:ativita_alarm_saturday": {
   "card_section": "utility"
  },
@@ -10646,7 +10663,13 @@
  "switch:ativita_alarm_wednesday": {
   "card_section": "utility"
  },
+ "switch:ativita_audio_back": {
+  "card_section": "audio"
+ },
  "switch:ativita_audio_calves": {
+  "card_section": "audio"
+ },
+ "switch:ativita_audio_legs": {
   "card_section": "audio"
  },
  "switch:ativita_audio_lumbar": {
@@ -10676,11 +10699,17 @@
  "switch:ativita_automatic": {
   "card_section": "massage"
  },
+ "switch:ativita_back": {
+  "card_section": "massage"
+ },
  "switch:ativita_calves": {
   "card_section": "massage"
  },
  "switch:ativita_heat": {
   "card_section": "climate"
+ },
+ "switch:ativita_legs": {
+  "card_section": "massage"
  },
  "switch:ativita_lumbar": {
   "card_section": "massage"

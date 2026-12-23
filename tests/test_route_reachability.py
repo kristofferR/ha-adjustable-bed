@@ -232,16 +232,22 @@ def ativita_cases() -> Iterator[Case]:
     from custom_components.adjustable_bed.codec import ativita as wire
     from custom_components.adjustable_bed.profiles import ativita as app
 
+    def section(key: str) -> str:
+        return {"@U": "U", "P": "O", "T": "V", "I": "V", "H": "V", "J": "V"}.get(key, key.removeprefix("W"))
+
     for profile, settings in app.PROFILES.items():
+        if profile == "ativita_lite":
+            continue
         for dual in (False, True):
             name = profile + (":dual" if dual else "")
             rows = {
                 f"{bank}:{code}": wire.motion(bank, code)
                 for bank in app.BANKS if dual or bank == "M"
                 for code in ("", *wire.DIRECTIONS)
+                if "M" not in settings.sections_off
             }
             for key, options in {
-                **app.TIMERS,
+                **settings.timers,
                 "L": app.QUANTICA["M" if dual else "H"],
                 "F": range(1, len(app.SIDES) + 1),
                 "@U": range(1, len(app.SIDES) + 1),
@@ -253,12 +259,35 @@ def ativita_cases() -> Iterator[Case]:
             }.items():
                 if key in ("WO", "O", "P") and not settings.manual_light:
                     continue  # Only the routine rows below can write these settings.
+                if section(key) in settings.sections_off:
+                    continue
                 for option in options:
                     rows[f"{key}{option}"] = wire.setting(key, option)
             for routine, card in app.ROUTINES.items():
                 for frame in app.routine_frames(card, set()):
                     rows[f"{routine}:{frame.decode()}"] = frame
+            for day in settings.day_codes:
+                rows |= {f"{day}{on}": wire.setting("R" + day, on) for on in (0, 1)}
             yield Case("ativita", name, scenario(name), rows)
+
+    lite = app.PROFILES["ativita_lite"]
+    codes = ((), *((code,) for code in wire.DIRECTIONS), *lite.combined.values())
+    rows = {"+".join(code) or "stop": wire.motion("M", *code) for code in codes}
+    for key, options in {
+        **lite.timers, "L": app.QUANTICA["H"], "B": range(1, 21, 19), "D": (10,),
+        "F": range(1, 4), "O": range(1, 14), "H": (1, 10), "I": (1, 4),
+        **dict.fromkeys(("N", "WB", "WV", "WU", "WO", "WL", "WG", "RRE"), (0, 1)),
+        **{"R" + day: (0, 1) for day in wire.DAYS},
+    }.items():
+        rows |= {f"{key}{option}": wire.setting(key, option) for option in options}
+    yield Case("ativita", "ativita_lite", scenario("ativita_lite"), rows)
+    # A head-only board with two zones: N slots stay in every movement write.
+    rows = {
+        "+".join(code) or "stop": wire.motion("M", *code, absent=("PC", "PB"))
+        for code in ((), ("CC",), ("CB",))
+    }
+    rows |= {f"points {on}": wire.points("s", set(on)) for on in ((0,), (3,), (0, 3))}
+    yield Case("ativita", "ativita_lite:partial", scenario("ativita_lite:partial"), rows)
 
 
 def ictrl_x1_cases() -> Iterator[Case]:

@@ -25,6 +25,22 @@
     "takeda_colchoes": {"bed_type":"takeda_colchoes", "layout_id":"ativita", "startup":["async_discover_capabilities","async_on_connect"]},
     "takeda_colchoes:dual": {"bed_type":"takeda_colchoes", "layout_id":"ativita", "receiver_options":{"dual":true}, "startup":["async_discover_capabilities","async_on_connect"]},
     "relaxmag_infinity": {"bed_type":"relaxmag_infinity", "layout_id":"ativita", "startup":["async_discover_capabilities","async_on_connect"]},
-    "relaxmag_infinity:dual": {"bed_type":"relaxmag_infinity", "layout_id":"ativita", "receiver_options":{"dual":true}, "startup":["async_discover_capabilities","async_on_connect"]}
+    "relaxmag_infinity:dual": {"bed_type":"relaxmag_infinity", "layout_id":"ativita", "receiver_options":{"dual":true}, "startup":["async_discover_capabilities","async_on_connect"]},
+    "vida_mais": {"bed_type":"vida_mais", "layout_id":"ativita", "environment":{"preserve_hass_data":true}, "startup":["async_discover_capabilities","async_on_connect"]},
+    "vida_mais:dual": {"bed_type":"vida_mais", "layout_id":"ativita", "environment":{"preserve_hass_data":true}, "receiver_options":{"dual":true}, "startup":["async_discover_capabilities","async_on_connect"]},
+    "haiflex": {"bed_type":"haiflex", "layout_id":"ativita", "environment":{"preserve_hass_data":true}, "startup":["async_discover_capabilities","async_on_connect"]},
+    "haiflex:dual": {"bed_type":"haiflex", "layout_id":"ativita", "environment":{"preserve_hass_data":true}, "receiver_options":{"dual":true}, "startup":["async_discover_capabilities","async_on_connect"]},
+    "sleep_az": {"bed_type":"sleep_az", "layout_id":"ativita", "startup":["async_discover_capabilities","async_on_connect"]},
+    "sleep_az:dual": {"bed_type":"sleep_az", "layout_id":"ativita", "receiver_options":{"dual":true}, "startup":["async_discover_capabilities","async_on_connect"]},
+    "damie": {"bed_type":"damie", "layout_id":"ativita", "environment":{"preserve_hass_data":true}, "startup":["async_discover_capabilities","async_on_connect"]},
+    "damie:dual": {"bed_type":"damie", "layout_id":"ativita", "environment":{"preserve_hass_data":true}, "receiver_options":{"dual":true}, "startup":["async_discover_capabilities","async_on_connect"]},
+    "trinomio": {"bed_type":"trinomio", "layout_id":"ativita", "environment":{"preserve_hass_data":true}, "startup":["async_discover_capabilities","async_on_connect"]},
+    "trinomio:dual": {"bed_type":"trinomio", "layout_id":"ativita", "environment":{"preserve_hass_data":true}, "receiver_options":{"dual":true}, "startup":["async_discover_capabilities","async_on_connect"]},
+    "plenosono": {"bed_type":"plenosono", "layout_id":"ativita", "environment":{"preserve_hass_data":true}, "startup":["async_discover_capabilities","async_on_connect"]},
+    "plenosono:dual": {"bed_type":"plenosono", "layout_id":"ativita", "environment":{"preserve_hass_data":true}, "receiver_options":{"dual":true}, "startup":["async_discover_capabilities","async_on_connect"]},
+    "seven_connect": {"bed_type":"seven_connect", "layout_id":"ativita", "environment":{"preserve_hass_data":true}, "startup":["async_discover_capabilities","async_on_connect"]},
+    "seven_connect:dual": {"bed_type":"seven_connect", "layout_id":"ativita", "environment":{"preserve_hass_data":true}, "receiver_options":{"dual":true}, "startup":["async_discover_capabilities","async_on_connect"]},
+    "ativita_lite": {"bed_type":"ativita_lite", "layout_id":"ativita", "environment":{"preserve_hass_data":true}, "startup":["async_discover_capabilities","async_on_connect"]},
+    "ativita_lite:partial": {"bed_type":"ativita_lite", "layout_id":"ativita", "environment":{"preserve_hass_data":true}, "receiver_options":{"partial":true}, "startup":["async_discover_capabilities","async_on_connect"]}
   }
 }
