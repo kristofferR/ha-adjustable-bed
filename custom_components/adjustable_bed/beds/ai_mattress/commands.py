@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 from datetime import time
 
+from ...codec.stareep_mi import frame
 from ...errors import invalid
 from ...profiles import ai_mattress as app
 from ...profiles import sensai as shared
@@ -32,7 +33,7 @@ class Commands(Pad):
         if axis not in s.LEVEL or not shared.MOTOR_LEVEL.in_range(level):
             raise invalid("option_unavailable")
         await self._change(
-            wire.message(wire.motor(side, axis, round(level), count or 2)),
+            frame(wire.motor(side, axis, round(level), count or 2)),
             pending=0x18,
             check=lambda: self.require_motion(side, count),
         )
@@ -50,7 +51,7 @@ class Commands(Pad):
         if not 0 <= minutes <= 60:
             raise invalid("option_unavailable")
         await self._change(
-            wire.message(wire.partial(0x80, 6, 3 * SIDES.index(side), round(minutes))),
+            frame(wire.partial(0x80, 6, 3 * SIDES.index(side), round(minutes))),
             state.FLAT[side](round(minutes)),
             pending=0x80,
             check=lambda: self.require_motion(side, count),
@@ -86,7 +87,7 @@ class Commands(Pad):
             raise invalid("option_unavailable")
         # Saved settings always use the shared foot slot, even on four motors.
         await self._change(
-            wire.message(wire.motor(side, "head", head, 3), wire.motor(side, "foot", foot, 3)),
+            frame(wire.motor(side, "head", head, 3), wire.motor(side, "foot", foot, 3)),
             pending=0x18,
             check=lambda: self.require_motion(side, count),
         )
@@ -109,7 +110,7 @@ class Commands(Pad):
                 raise invalid("sensai_volume")
 
         record = wire.pressure(op, len(self.profile.zones), indexed, saved=saved)
-        await self._change(wire.message(record), pending=op, check=check)
+        await self._change(frame(record), pending=op, check=check)
 
     async def step_pressure(self, zone: str, up: bool) -> None:
         (index,) = self.selected_zones([zone])
@@ -123,7 +124,7 @@ class Commands(Pad):
             raise invalid("option_unavailable")
         level = min(100, max(15, round(value)))
         await self._change(
-            wire.message(wire.pressure(0x62, 1, {SIDES.index(side): level})),
+            frame(wire.pressure(0x62, 1, {SIDES.index(side): level})),
             state.L22[side](level),
             pending=0x62,
         )
@@ -143,7 +144,7 @@ class Commands(Pad):
         )
         key = (s.MINUTES if timer else s.HEAT)[zone][side]
         await self._change(
-            wire.message(record), key(round(value)), pending=0x66, remember=self.refresh
+            frame(record), key(round(value)), pending=0x66, remember=self.refresh
         )
 
     def refresh(self) -> None:
@@ -164,7 +165,7 @@ class Commands(Pad):
             for key, tile in app.TILES.items()
             if key in settings
         ]
-        await self._change(wire.message(*records), pending=0x66, remember=self.refresh)
+        await self._change(frame(*records), pending=0x66, remember=self.refresh)
 
     async def schedule(
         self, tile: int, enabled: bool, start: time, end: time, days: int, preset: int, current: int
@@ -182,7 +183,7 @@ class Commands(Pad):
             if self.tiles.get(tile) is prior:
                 self._tile(record[1:])
 
-        await self._send(wire.message(record), on_write=remember)
+        await self._send(frame(record), on_write=remember)
 
     async def apply_schedules(self) -> None:
         tiles = self.tiles.copy()
@@ -197,7 +198,7 @@ class Commands(Pad):
 
         check()
         await self._send(
-            wire.message(*(b"\x66" + tiles[tile][:9] + b"\xff\xff" for tile in app.TILES.values())),
+            frame(*(b"\x66" + tiles[tile][:9] + b"\xff\xff" for tile in app.TILES.values())),
             on_submit=check,
             on_write=self.refresh,
         )
@@ -227,7 +228,7 @@ class Commands(Pad):
             self.test_armed = asyncio.get_running_loop().time() + app.TEST_DELAY
             self.test_latched = False
 
-        await self._change(wire.message(b"\x6d\xaa"), state.QUALITY("Starting"), remember=arm)
+        await self._change(frame(b"\x6d\xaa"), state.QUALITY("Starting"), remember=arm)
 
     async def sofa(self, op: int, level: float) -> None:
         value = min(10 if op == 0xF4 else 100, max(0, round(level)))
@@ -237,11 +238,11 @@ class Commands(Pad):
             if op == 0xF2:
                 self.sofa_level = value
 
-        await self._change(wire.message(record), state.SOFA[op](value), remember=remember)
+        await self._change(frame(record), state.SOFA[op](value), remember=remember)
 
     async def sofa_mode(self, index: int, option: str) -> None:
         record = wire.partial(0xF3, 2, index, app.SOFA_MODES[index][option])
-        await self._change(wire.message(record), state.SOFA_MODE[index](option))
+        await self._change(frame(record), state.SOFA_MODE[index](option))
 
     async def sofa_memory(self) -> None:
-        await self.write_command(wire.message(bytes((0xF5, self.sofa_level))))
+        await self.write_command(frame(bytes((0xF5, self.sofa_level))))

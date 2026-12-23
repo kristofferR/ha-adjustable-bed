@@ -1410,11 +1410,11 @@ def _ai_mattress_actions(controller: Any) -> Iterator[Operation]:
 def sensai_cases() -> Iterator[Case]:
     """Exercise each catalog row, including both pressure formats and all visible sides."""
     from scripts.wire_beds.sensai import MODELS, SLOTS, _mi_report
-    from tests.sensai_vectors import VECTORS
+    from tests.sensai_vectors import VECTORS, WHOLE
 
     literals: dict[int, list[bytes]] = {}
     for command, _, wire in VECTORS:
-        literals.setdefault(command, []).append(bytes.fromhex(wire))
+        literals.setdefault(command, []).append(bytes.fromhex(WHOLE.get(wire, wire)))
     for model, flags in MODELS.items():
         name = {"other": "H-other", "MM": "MM_012"}.get(model, model + "-123")
         single = "a" in flags

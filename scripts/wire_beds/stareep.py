@@ -69,21 +69,16 @@ def _mi_report(*items: bytes) -> bytes:
     return frame + _crc(frame).to_bytes(2, "little")
 
 
-def _mi_items(frame: bytes, *, full_crc: bool = False) -> tuple[bytes, ...]:
-    """Validate an Android write, including its BigInteger and short-CRC quirks."""
+def _mi_items(frame: bytes) -> tuple[bytes, ...]:
+    """A bed takes whole cipher blocks and both CRC bytes, unlike the apps' own senders."""
     if len(frame) < 6 or frame[:2] != b"\xaa\x10" or frame[2] != len(frame):
         raise ValueError("invalid MI length or header")
-    crc = _crc(frame[:-2])
-    # One prepended zero nibble. An unpaired final nibble is dropped.
-    if crc < 256 and not full_crc:
-        trailer = bytes((0, crc if crc < 16 else crc >> 4))
-    else:
-        trailer = crc.to_bytes(2, "little")
-    if frame[-2:] != trailer:
+    if len(frame) % 16 != 5:
+        raise ValueError("invalid MI cipher block")
+    if frame[-2:] != _crc(frame[:-2]).to_bytes(2, "little"):
         raise ValueError("invalid MI CRC")
-    encrypted = frame[3:-2]
     cipher = _CIPHER.decryptor()
-    plain = cipher.update(bytes(-len(encrypted) % 16) + encrypted) + cipher.finalize()
+    plain = cipher.update(frame[3:-2]) + cipher.finalize()
     pad = plain[-1]
     if (
         not 1 <= pad <= 16
@@ -234,7 +229,7 @@ class Stareep:
                     raise ValueError("invalid FI header or checksum")
                 if reply := self._fi_reply(data[4:-2]):
                     notify(self.receiver, reply)
-            elif reply := self._mi_reply(items := self._decode(data), notify):
+            elif reply := self._mi_reply(items := _mi_items(data), notify):
                 notify(self.receiver, reply[:3])
                 notify(self.receiver, reply[3:])
                 if self.model in _CELLS and items == _BASE_QUERY:
@@ -248,12 +243,6 @@ class Stareep:
             return _fi(bytes.fromhex("0500000000"))
         slots = bytes(0 if slot == self.motion else 255 for slot in range(4))
         return _mi_report(b"\x92" + slots)
-
-    def _decode(self, data: bytes) -> tuple[bytes, ...]:
-        """A bed takes whole cipher blocks and both CRC bytes, unlike the app's own sender."""
-        if len(data) % 16 != 5:
-            raise ValueError("invalid MI cipher block")
-        return _mi_items(data, full_crc=True)
 
     def _fi_reply(self, body: bytes) -> bytes:
         if body.startswith(b"\x05\x00") and len(body) == 5:
