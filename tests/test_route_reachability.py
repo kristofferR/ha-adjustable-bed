@@ -2399,6 +2399,20 @@ def fitbed_cases() -> Iterator[Case]:
         yield Case("fitbed", setup.protocol_variant, setup, rows, family_actions=_fitbed_actions)
 
 
+def emma_motion_cases() -> Iterator[Case]:
+    """Both hardware versions, whose receivers take different bytes for three actions."""
+    from tests.emma_motion_vectors import COMMANDS, INVENTORY_REQUEST, SIDE_SLEEPER, STEPS
+
+    for version, sid in (("v1", "emma_motion:v1"), ("v2", "emma_motion")):
+        rows = {**STEPS, "inventory": INVENTORY_REQUEST}
+        rows.update({action: frame for action, (_, frame) in COMMANDS[version].items()})
+        yield Case(
+            "emma_motion", version, scenario(sid),
+            {label: bytes.fromhex(frame) for label, frame in rows.items()},
+            before=(bytes.fromhex(SIDE_SLEEPER),),
+        )
+
+
 def _ibedflex_actions(controller: Any) -> Iterator[Operation]:
     # The action's own operations, after the entities. The code comes last.
     if controller.copies_sides:
@@ -2500,6 +2514,7 @@ FAMILIES: tuple[Callable[[], Iterator[Case]], ...] = (
     ahb_mybed_cases,
     orthowell_cases,
     neuma_cases,
+    emma_motion_cases,
     teralife_cases,
     tec_moon_cases,
     solaire_cases,

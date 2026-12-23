@@ -53,6 +53,9 @@ class ControllerButtonSpec:
     requires_confirmation: bool = field(default=False, kw_only=True)
     # Reject ordinary presses before command admission.
     enforce_confirmation: bool = field(default=False, kw_only=True)
+    # What to know before confirming: an ``exceptions`` key for an ordinary press,
+    # and the card's ``confirm.<key>`` text in its dialog.
+    confirmation_key: str | None = field(default=None, kw_only=True)
     # An explicitly acknowledged action; an ordinary button press cannot grant it.
     confirmed_press_fn: MotorCommandCallable | None = field(default=None, kw_only=True)
     # Re-evaluate negotiated availability on connect and disconnect.

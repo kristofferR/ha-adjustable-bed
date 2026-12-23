@@ -111,6 +111,7 @@ from .const import (
     BED_TYPE_DYNASTY_BASE_A,
     BED_TYPE_EASY_REST,
     BED_TYPE_ELECTROBED,
+    BED_TYPE_EMMA_MOTION,
     BED_TYPE_EMONS,
     BED_TYPE_ENSO2,
     BED_TYPE_ERGOBED,
@@ -268,6 +269,7 @@ from .const import (
     BED_TYPE_SMART_ZONE_BED,
     BED_TYPE_SMARTLIFE,
     BED_TYPE_SMARTREST,
+    BED_TYPE_SMATIC,
     BED_TYPE_SOFLIER,
     BED_TYPE_SOFTIDE_335,
     BED_TYPE_SOMOS,
@@ -4884,6 +4886,12 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
     "myisense": SetupProfile(
         questions=(Question(CONF_PROTOCOL_VARIANT, _routes("myisense")),),
         owns={CONF_MOTOR_COUNT: 2, CONF_HAS_MASSAGE: True, CONF_DISABLE_ANGLE_SENSING: True},
+    ),
+    BED_TYPE_EMMA_MOTION: SetupProfile(
+        owns=_MATTRESS_ONLY, title=lambda _data: "Emma Motion mattress"
+    ),
+    BED_TYPE_SMATIC: SetupProfile(
+        owns=_MATTRESS_ONLY, title=lambda _data: "S-Matic mattress"
     ),
     BED_TYPE_NEUMA: SetupProfile(
         questions=(Question(CONF_PRODUCT_TYPE, {"queen": "Queen", "king": "King"}),),

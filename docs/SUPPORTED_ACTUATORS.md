@@ -75,6 +75,7 @@ Devices & services > Adjustable Bed** and choose **Reconfigure**.
 | EasyCtrl | [CheersSleep / EasyCtrl](beds/cheerssleep.md#easyctrl) |
 | Eko’7 | [7Connect](beds/ativita.md#7connect) |
 | Elda BTH / MEGAMAT | [Okin](beds/okin-nframe.md) |
+| Emma | [Emma Motion](beds/emma-motion.md) |
 | Emons | [Emons Motion Bed](beds/emons.md) |
 | ENSO Sleep | [ENSO Sleep Control](beds/richmat.md#enso-sleep-control), [Enso Remote](beds/keeson.md#enso-remote), [Titan by Enso](beds/keeson.md#titan-by-enso) |
 | Enwo | [Enwo](beds/cheerssleep.md#enwo) |
@@ -233,6 +234,7 @@ Devices & services > Adjustable Bed** and choose **Reconfigure**.
 | Star International | [Galaxy Bed Control](beds/richmat.md#galaxy-bed-control) |
 | StarCode | [StarCode](beds/okin-nframe.md#adjustablem5x4) |
 | Stareep | [Stareep](beds/stareep.md) |
+| Starsprings | [S-Matic](beds/smatic.md) |
 | Stawett | [Limoss / Stawett](beds/limoss.md) |
 | Structures | [Malouf / Lucid](beds/malouf.md) |
 | Super Colchones | [Super Colchones](beds/richmat.md#super-colchones) |
