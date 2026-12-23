@@ -2366,7 +2366,8 @@ is not silently relabeled as a particular physical axis.
 
 Light timer: seconds, 0 sends `ff ff` (Always On). See
 [Variable frames](#variable-frames) for alarms, time sync and snore intervention;
-`repeat_mask` uses bit 7 for Monday through bit 1 for Sunday.
+`repeat_mask` uses bit 7 for Monday through bit 1 for Sunday, and bit 0 turns the
+alarm on.
 
 #### Timing
 

@@ -242,7 +242,8 @@ class RMControl:
                 or hour >= 24
                 or minute >= 60
                 or not days
-                or days & 1
+                # The app appends its on/off switch as the last bit (getRepeatCode).
+                or not days & 1
                 or command not in _ALARMS["MXRN"]
             ):
                 raise ValueError("Bad repeat alarm fields")
