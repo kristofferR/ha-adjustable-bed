@@ -236,7 +236,7 @@ class OkinMotionBedController(ProfileExecution[OkinNFrameProfile], OkinNFrameCon
         finally:
             # Never retarget an old gesture's release to a replacement session.
             if self.client is client and self._session_client is client:
-                await self._send_stop()
+                await self._settle_release(self._send_stop())
 
     async def _move(self, axis: str, up: bool) -> None:
         interval = self.profile.hold.repeat_ms

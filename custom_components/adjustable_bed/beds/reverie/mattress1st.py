@@ -521,7 +521,7 @@ class Mattress1stController(BedController):
         )
 
     def capture_stop(self) -> Callable[[], Coroutine[object, object, None]] | None:
-        """Bind STOP to a link with a bounded submission lane free of response waits."""
+        """Bind STOP to a link that is free of response waits."""
         link = self._link
         pending = self._coordinator.controller_state.get(_PENDING_LIFT)
         if link is None or (pending is not None and pending != link.generation):
@@ -533,7 +533,7 @@ class Mattress1stController(BedController):
         link: _Link,
         has_receipt: Callable[[], bool] | None = None,
     ) -> Callable[[], Coroutine[object, object, None]] | None:
-        if not link.bounded_release or link.response_pending:
+        if link.response_pending and link.bounded_release:
             return None
 
         async def stop() -> None:
@@ -541,7 +541,10 @@ class Mattress1stController(BedController):
                 return
             try:
                 with command_frames_counted():
-                    await self._write(link, xor(app.LIFT_RELEASE), asyncio.Event(), bounded=True)
+                    # A link without the bounded lane takes STOP the way it takes a preset.
+                    await self._write(
+                        link, xor(app.LIFT_RELEASE), asyncio.Event(), bounded=link.bounded_release
+                    )
             except (ConnectionError, BleakError, TimeoutError) as err:
                 raise BedNotConnectedError(_STOP_UNCONFIRMED) from err
             if self._coordinator.controller_state.get(_PENDING_LIFT) == link.generation:

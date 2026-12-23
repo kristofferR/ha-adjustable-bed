@@ -605,7 +605,9 @@ class FurniMoveController(BedController):
 
         async def first() -> None:
             if row is not None:
-                await self._write_release_frame(self._frame(row, dot=dot), fresh)
+                await self._settle_release(
+                    self._write_release_frame(self._frame(row, dot=dot), fresh)
+                )
 
         async def second() -> None:
             # End refresh even with no release row. Delay work stays inside HA's lock.
@@ -637,14 +639,18 @@ class FurniMoveController(BedController):
             self._cleanup_done = True
             return
         if self._cleanup_kind == "massage":
-            await self.write_command(
-                self._frame(self.profile.first("DisobeyStandbyTime"), dot=False),
-                cancel_event=asyncio.Event(),
+            await self._settle_release(
+                self.write_command(
+                    self._frame(self.profile.first("DisobeyStandbyTime"), dot=False),
+                    cancel_event=asyncio.Event(),
+                )
             )
         elif self._cleanup_kind == "massage_stop":
             row = self.profile.first("MassagerStop")
             if row is not None:
-                await self.write_command(self._frame(row, dot=False), cancel_event=asyncio.Event())
+                await self._settle_release(
+                    self.write_command(self._frame(row, dot=False), cancel_event=asyncio.Event())
+                )
         elif self._cleanup_kind not in (None, "once"):
             await self._release(
                 self._cleanup_kind, dot=self._cleanup_dot, query=self._cleanup_query
