@@ -22,6 +22,7 @@ from custom_components.adjustable_bed import const
 from custom_components.adjustable_bed.beds.auping import AupingController
 from custom_components.adjustable_bed.ble_diagnostics import BLEDiagnosticRunner, CharacteristicInfo
 from custom_components.adjustable_bed.codec import auping as codec
+from custom_components.adjustable_bed.command_scheduler import HoldLease
 from custom_components.adjustable_bed.config_flow import AdjustableBedConfigFlow
 from custom_components.adjustable_bed.const import DOMAIN
 from custom_components.adjustable_bed.detection import detect_bed_type_detailed, detect_new_bed
@@ -307,6 +308,20 @@ async def test_a_lost_link_is_reopened_to_send_stop(hass, bed):
     assert error.value.translation_key == "bed_not_connected"
     assert bed.writes == both(BACK_UP) + both(STOP)
     assert bed.links[:2] == [lost] * 2 and lost not in bed.links[2:]
+
+
+async def test_a_leased_hold_that_loses_its_link_is_stopped_on_a_new_one(hass, bed):
+    entry = await setup(hass, bed)
+    runtime = entry_runtime(hass, entry.entry_id)
+    hold = asyncio.create_task(runtime.async_execute_controller_command(
+        lambda c: c.hold_control("back_up", 9_000), lease=HoldLease("card", 1, "back_up", 5),
+    ))
+    await bed.moving(2)
+    assert bed.link is not None
+    bed.link.drop()
+    async with asyncio.timeout(3):
+        await asyncio.wait((hold,))
+    assert bed.writes == both(BACK_UP) + both(STOP)
 
 
 async def test_an_unreachable_bed_reports_that_stop_was_not_sent(hass, bed, caplog):
