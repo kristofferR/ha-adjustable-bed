@@ -196,6 +196,13 @@ def controls(remote: Remote) -> dict[str, Control]:
     return {control.item: control for control in listed}
 
 
+def reset_code(code: str) -> int | None:
+    """The key this remote draws as "Factory Reset", whichever Richmat app shows the remote."""
+    remote = _table().get(code)
+    reset = controls(remote).get("FactoryReset") if remote is not None else None
+    return reset.code if reset is not None else None
+
+
 def alarm_codes(code: str, remote: Remote) -> dict[str, int]:
     """The key each wake action of this product stores in an alarm."""
     own = _ALARM_CODES_BY_PRODUCT.get(code, {})
