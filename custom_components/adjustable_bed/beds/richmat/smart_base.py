@@ -127,7 +127,9 @@ _GVRM_LABELS: Final = {
     "massage_head_off": "Toggle head massage",
     "massage_pulse": "Toggle bed light",
 }
-_GVRM_ZONED: Final = frozenset({"motor_2_up", "flat", "massage_head_off", "lounge", "motor_1_2_up"})
+_GVRM_ZONED: Final = frozenset(
+    {"motor_1_up", "motor_1_down", "motor_2_up", "massage_head_off", "motor_1_2_up"}
+)
 _TRANSPORT_PRIORITY: Final[tuple[codec.TransportKey, ...]] = ("w1", "w2", "n1", "w4")
 _WRITE_ROLES: Final = frozenset({"write", "write-without-response"})
 _NOTIFY_ROLES: Final = frozenset({"notify", "indicate"})
@@ -209,7 +211,7 @@ class SmartBaseController(AtlasLiftController):
             raise invalid(app.product_error)
         super().__init__(coordinator, profile=replace(p.PROFILE, codes={}) if layout else p.PROFILE)
         self._app = app
-        self._product = product
+        self.product = product
         self._layout = layout
         self._device_name = device_name
         self._mode = 0
@@ -226,7 +228,7 @@ class SmartBaseController(AtlasLiftController):
 
     @property
     def persisted_app_state_key(self) -> str:
-        return f"{self._app.key}:{self._product}"
+        return f"{self._app.key}:{self.product}"
 
     @property
     def persisted_app_state(self) -> Mapping[str, object]:
@@ -250,7 +252,7 @@ class SmartBaseController(AtlasLiftController):
     @property
     def protocol_diagnostics(self) -> dict[str, object]:
         return {
-            "product": self._product,
+            "product": self.product,
             "settings_flags": sorted(self._flags),
             **({"alarm_acknowledgement": self._alarm_ack} if self._alarm_ack else {}),
             "hardware": "UNVERIFIED",
@@ -268,7 +270,7 @@ class SmartBaseController(AtlasLiftController):
         if client is None or not session.is_current():
             raise BedNotConnectedError
         if self._app.requires_verified_receiver:
-            name = require_receiver(session.hass, session.address, self._app, self._product)
+            name = require_receiver(session.hass, session.address, self._app, self.product)
             link = select_link(client, self._app, address=session.address)
         else:
             link = select_link(client, self._app)
@@ -297,7 +299,7 @@ class SmartBaseController(AtlasLiftController):
                 self.forward_controller_state_update(REMOTE_MODE, mode)
             if self._press_styles:
                 self.forward_controller_state_update(PRESS_STYLE, self._press_style)
-            if self._product == "GVRM":
+            if self.product == "GVRM":
                 self.forward_controller_state_update(HEAD_OR_FOOT, self._head_or_foot)
             if self._has_fan_timer:
                 self.forward_controller_state_update(FAN_TIMER, self._fan_hours)
@@ -575,7 +577,7 @@ class SmartBaseController(AtlasLiftController):
             binding = bindings.get(f"hold:{action}", binding)
         if binding is None:
             raise invalid("option_unavailable")
-        if self._product == "GVRM" and self._head_or_foot == "foot" and action in _GVRM_ZONED:
+        if self.product == "GVRM" and self._head_or_foot == "foot" and action in _GVRM_ZONED:
             note_frame_skipped()  # This branch reads the unpopulated long-old operand.
             return
         link = self._current_link()
@@ -590,7 +592,7 @@ class SmartBaseController(AtlasLiftController):
             wait = (binding.delay_ms // tick + 1) * tick
             await cancellable(asyncio.sleep(wait / 1000), self._coordinator.cancel_command)
         release = p.TAP_RELEASE_MS
-        if self._product == "E3RM" and action.startswith("save_memory_"):
+        if self.product == "E3RM" and action.startswith("save_memory_"):
             release = p.HELD_RELEASE_MS
         if not binding.raw_release:
             release = None if link.single else p.HELD_RELEASE_MS
@@ -608,7 +610,7 @@ class SmartBaseController(AtlasLiftController):
                 "smart_base_press_style", "richmat_classic_hold", PRESS_STYLE,
                 styles, self._set_press_style,
             ),)
-        if self._product == "GVRM":
+        if self.product == "GVRM":
             return (ControllerSelectSpec(
                 "smart_base_head_foot", "dreamlab_head_foot", HEAD_OR_FOOT,
                 ("head", "foot"), self._select_head_foot,
@@ -722,7 +724,7 @@ class SmartBaseController(AtlasLiftController):
                 ):
                     continue
                 label = _BUTTON_LABELS.get(action, action.replace("_", " ").capitalize())
-                if self._product == "GVRM":
+                if self.product == "GVRM":
                     label = _GVRM_LABELS.get(action, label)
                 key = f"smart_base_{action}"
                 # The light-off key also updates a reported light's state.
@@ -780,7 +782,7 @@ class SmartBaseController(AtlasLiftController):
 
     @property
     def _has_alarm_shortcut(self) -> bool:
-        return self._app is p.EASY_REST and self._product in p.EASY_REST_ALARM_SHORTCUTS
+        return self._app is p.EASY_REST and self.product in p.EASY_REST_ALARM_SHORTCUTS
 
     @property
     def alarm_capability(self) -> AlarmCapability | None:
@@ -891,9 +893,9 @@ class SmartBaseController(AtlasLiftController):
 
     @property
     def massage_timer_options(self) -> list[int]:
-        if self._app is not p.EASY_REST and self._product == "Y6RM":
+        if self._app is not p.EASY_REST and self.product == "Y6RM":
             return [15, 30, 45]
-        if self._app is p.BEDTECH and self._product in ("D1RM", "D9RM"):
+        if self._app is p.BEDTECH and self.product in ("D1RM", "D9RM"):
             return [10, 20, 30]
         if self._app is p.EASY_REST and self._layout:
             return sorted(
@@ -904,8 +906,8 @@ class SmartBaseController(AtlasLiftController):
 
     @property
     def massage_timer_can_turn_off(self) -> bool:
-        return self._has("massage_off") or self._product in ("D1RM", "D9RM") or (
-            self._product == "Y6RM" and self._app is p.SMART_BASE
+        return self._has("massage_off") or self.product in ("D1RM", "D9RM") or (
+            self.product == "Y6RM" and self._app is p.SMART_BASE
         )
 
     async def set_massage_timer(self, minutes: int) -> None:
@@ -915,11 +917,11 @@ class SmartBaseController(AtlasLiftController):
         if minutes not in self.massage_timer_options and (minutes or not self.massage_timer_can_turn_off):
             raise invalid("option_unavailable")
         with self.sent_state(MASSAGE_TIMER_MINUTES(minutes), is_current=lambda: self._link is link):
-            if self._product == "Y6RM" and self._app is not p.EASY_REST and (minutes or self._app is p.SMART_BASE):
+            if self.product == "Y6RM" and self._app is not p.EASY_REST and (minutes or self._app is p.SMART_BASE):
                 code = {0: 0x5E, 15: 0x5F, 30: 0x63, 45: 0x61}[minutes]
                 await self._write_on(link, codec.command(code), self._coordinator.cancel_command)
-            elif self._product in ("D1RM", "D9RM"):
-                off = 0x5E if self._product == "D1RM" else 0x8B
+            elif self.product in ("D1RM", "D9RM"):
+                off = 0x5E if self.product == "D1RM" else 0x8B
                 code = {0: off, 10: 0x5F, 20: 0x63, 30: 0x61}[minutes]
                 await self._write_on(link, codec.command(code), self._coordinator.cancel_command)
             else:
@@ -1080,18 +1082,18 @@ class SmartBaseController(AtlasLiftController):
 
     @property
     def _has_fan_timer(self) -> bool:
-        return self._app is p.SMART_BASE and self._product in ("D1RM", "D9RM")
+        return self._app is p.SMART_BASE and self.product in ("D1RM", "D9RM")
 
     @property
     def _has_easy_rest_timer(self) -> bool:
-        return self._app is p.EASY_REST and self._product in p.EASY_REST_TIMER_OFF
+        return self._app is p.EASY_REST and self.product in p.EASY_REST_TIMER_OFF
 
     @staticmethod
     async def _set_easy_rest_timer(controller: BedController, option: str) -> None:
         target = require_controller(controller, SmartBaseController)
         if not target._has_easy_rest_timer or option not in p.EASY_REST_TIMER_OPTIONS:
             raise invalid("option_unavailable")
-        code = p.EASY_REST_TIMER_OFF[target._product] if option == "0" else p.EASY_REST_TIMER_CODES[option]
+        code = p.EASY_REST_TIMER_OFF[target.product] if option == "0" else p.EASY_REST_TIMER_CODES[option]
         link = target._current_link()
 
         def remember(delivery: Delivery) -> None:
@@ -1105,7 +1107,7 @@ class SmartBaseController(AtlasLiftController):
         if not self._has_fan_timer or value not in range(6):
             raise invalid("option_unavailable")
         hours = int(value)
-        off = 0x5E if self._product == "D1RM" else 0x8B
+        off = 0x5E if self.product == "D1RM" else 0x8B
         code = {0: off, 2: 0x5F, 3: 0x63, 5: 0x61}.get(hours, hours)
         link = self._current_link()
 
