@@ -274,6 +274,10 @@ def test_fixed_product_profiles_expose_exact_reachable_entity_surface(
 
     assert tuple(spec.key for spec in controller.motor_control_specs) == expected.motors
     assert controller.has_lumbar_support is ("lumbar" in expected.motors)
+    # Only the Aviada app calls the lumbar keys "Leg".
+    names = {spec.key: spec.translation_key for spec in controller.motor_control_specs}
+    if "lumbar" in expected.motors:
+        assert names["lumbar"] == ("legs" if expected.variant == OKIN_CST_VARIANT_AVIADA else "lumbar")
     assert controller.supports_preset_zero_g is True
     assert controller.supports_preset_anti_snore is True
     assert controller.supports_preset_lounge is expected.lounge

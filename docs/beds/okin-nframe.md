@@ -218,7 +218,7 @@ The 96-bit profiles:
 
 | Feature | Okin CST | Jordan's Serenity | Jordan's Tranquil | Customatic Z-Series |
 |---|---|---|---|---|
-| Motor control | ✅ Head, foot; lumbar on Aviada, Contempo, MF900 and Support | ✅ Head, foot, remote selectors 4 and 5 | ✅ Head, foot, remote selectors 4 and 5 | ✅ Head, foot; Z-230 head and foot together, Z-280 selector 5 |
+| Motor control | ✅ Head, foot; lumbar on Contempo, MF900 and Support, legs on Aviada | ✅ Head, foot, remote selectors 4 and 5 | ✅ Head, foot, remote selectors 4 and 5 | ✅ Head, foot; Z-230 head and foot together, Z-280 selector 5 |
 | Presets | ✅ Flat, Zero-G, Anti-snore; Lounge, Incline, Reading per product | ✅ Flat, Zero-G, TV, Leisure, Anti-snore | ✅ Flat, Zero-G, Lounge, Anti-snore | ✅ Flat, Zero-G, TV, Anti-snore |
 | Memory presets | ✅ One to four per product, with save | ✅ M1, M2 with save | ✅ M1, M2 with save | ✅ M1 (Z-230) or M1, M2 (Z-280), with save |
 | Massage | ⚠️ Per product | ✅ Head, foot, mode, timer, waves, off | ✅ Head, foot, mode, timer, waves, off | ✅ Toggle, mode, timer; zones or intensity per page |
@@ -361,8 +361,8 @@ are unchanged.
 | Support | `cst_support` | `okin_cst` | 96-bit | plain frame | with response | head, feet, lumbar | 3 |
 | Nectar Move | `cst_nectar_move` | `okin_cst` | 96-bit | plain frame | with response | head, feet | 2 |
 | Independence (Customatic Demo) | `customatic_demo` | `customatic_demo` | 96-bit | plain frame | from the characteristic's properties | back, legs, seat, rotation | 0 |
-| JobsAI mode1 | `jobs_mode1` | `jobs` | 96-bit | plain frame | from the characteristic's properties | head, feet | 2 |
-| JobsAI mode2 | `jobs_mode2` | `jobs` | 96-bit | plain frame | from the characteristic's properties | head, feet | 2 |
+| JobsAI Model X / Y | `jobs_mode1` | `jobs` | 96-bit | plain frame | from the characteristic's properties | head, feet | 2 |
+| JobsAI Model Z | `jobs_mode2` | `jobs` | 96-bit | plain frame | from the characteristic's properties | head, feet | 2 |
 | Jordan's Serenity | `serenity` | `serenity` | 96-bit | plain frame | from the characteristic's properties | head, feet | 2 |
 | Jordan's Tranquil | `tranquil` | `tranquil` | 96-bit | plain frame | from the characteristic's properties | head, feet | 2 |
 | Customatic Z-230 | `zseries_z230` | `customatic_zseries` | 96-bit | plain frame | from the characteristic's properties | head, feet | 1 |
@@ -452,8 +452,8 @@ are unchanged.
 | Support | entry pulse delay | entry pulse count; until release with a renewable hold | 2 STOP at 100 ms, 100 ms after the last write |
 | Nectar Move | 100 ms | entry pulse count; until release with a renewable hold | 2 STOP at 100 ms, 100 ms after the last write |
 | Independence (Customatic Demo) | 100 ms | entry pulse count; until release with a renewable hold | 2 STOP at 100 ms, 100 ms after release |
-| JobsAI mode1 | 200 ms | entry pulse count; until release with a renewable hold | 2 STOP at 100 ms, 100 ms after the last write |
-| JobsAI mode2 | 200 ms | entry pulse count; until release with a renewable hold | 2 STOP at 100 ms, 100 ms after the last write |
+| JobsAI Model X / Y | 200 ms | entry pulse count; until release with a renewable hold | 2 STOP at 100 ms, 100 ms after the last write |
+| JobsAI Model Z | 200 ms | entry pulse count; until release with a renewable hold | 2 STOP at 100 ms, 100 ms after the last write |
 | Jordan's Serenity | 100 ms | entry pulse count; until release with a renewable hold | 2 STOP at 100 ms, 100 ms after the last write |
 | Jordan's Tranquil | 100 ms | entry pulse count; until release with a renewable hold | 2 STOP at 100 ms, 100 ms after the last write |
 | Customatic Z-230 | 100 ms | entry pulse count; until release with a renewable hold | 2 STOP at 100 ms, 100 ms after the last write |
@@ -545,8 +545,8 @@ Entry pulse settings are the configured motor pulse count and delay.
 | Support | 6 × 100 ms, 2 STOP | 6 × 100 ms, 2 STOP | n/a | n/a | 6 × 100 ms, 2 STOP | n/a |
 | Nectar Move | once, 2 STOP | once, 2 STOP | n/a | n/a | once, 2 STOP | n/a |
 | Independence (Customatic Demo) | once, 2 STOP | n/a | n/a | n/a | once, 2 STOP | n/a |
-| JobsAI mode1 | held to its deadline, 2 STOP | held to its deadline, 2 STOP | held to its deadline, 2 STOP | n/a | held to its deadline, 2 STOP | n/a |
-| JobsAI mode2 | held to its deadline, 2 STOP | held to its deadline, 2 STOP | held to its deadline, 2 STOP | n/a | held to its deadline, 2 STOP | n/a |
+| JobsAI Model X / Y | held to its deadline, 2 STOP | held to its deadline, 2 STOP | held to its deadline, 2 STOP | n/a | held to its deadline, 2 STOP | n/a |
+| JobsAI Model Z | held to its deadline, 2 STOP | held to its deadline, 2 STOP | held to its deadline, 2 STOP | n/a | held to its deadline, 2 STOP | n/a |
 | Jordan's Serenity | held to its deadline, 2 STOP | held to its deadline, 2 STOP | held to its deadline, 2 STOP | n/a | held to its deadline, 2 STOP | n/a |
 | Jordan's Tranquil | held to its deadline, 2 STOP | held to its deadline, 2 STOP | held to its deadline, 2 STOP | n/a | held to its deadline, 2 STOP | n/a |
 | Customatic Z-230 | held to its deadline, 2 STOP | held to its deadline, 2 STOP | held to its deadline, 2 STOP | n/a | held to its deadline, 2 STOP | n/a |
@@ -8018,7 +8018,8 @@ Select the explicit Alya BLE type and motor layout. The [Alya app guide](alya.md
 
 #### Setup
 
-Choose **JobsAI智能助眠床 / Jobs AI app**, then the mode selected in the app.
+Choose **JobsAI智能助眠床 / Jobs AI app**, then the model selected in the app:
+**Model X / Model Y** or **Model Z**. The app has no massage page for Model Z.
 Automatic uses mode 1. Both modes use the same command table; mode 2 hides
 its massage page but its live voice handler still sends those controls.
 
@@ -8060,8 +8061,8 @@ below generates the Jobs setting encoders and available alarm actions.
 | Clear wake |  | `07 07 00 00 00 00 00 00 00` |
 | wake | none | `07 07 FF 00 08 00 00 01 00` |
 | wake | memory_2 | `07 07 FF 08 08 00 00 01 00` |
-| wake | automatic mode1 | `07 07 FF 0C 08 00 00 01 00` |
-| wake | automatic mode2 | `07 07 FF 07 08 00 00 01 00` |
+| wake | automatic, Model X or Y | `07 07 FF 0C 08 00 00 01 00` |
+| wake | automatic, Model Z | `07 07 FF 07 08 00 00 01 00` |
 <!-- /generated -->
 
 #### Timing

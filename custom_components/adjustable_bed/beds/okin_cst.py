@@ -268,7 +268,7 @@ class OkinCstController(ProfileExecution[OkinNFrameProfile], BedController):
             ),
             MotorControlSpec(
                 key="lumbar",
-                translation_key="lumbar",
+                translation_key=self._profile.lumbar_name,
                 open_fn=lambda ctrl: ctrl.move_lumbar_up(),
                 close_fn=lambda ctrl: ctrl.move_lumbar_down(),
                 stop_fn=lambda ctrl: ctrl.move_lumbar_stop(),
