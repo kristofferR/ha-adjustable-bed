@@ -157,6 +157,33 @@ async def test_a_hold_whose_link_drops_before_its_release_fails(scenario_id: str
     assert error.translation_key == "bed_lost_during_movement"
 
 
+@pytest.mark.parametrize("scenario_id", ["ar_connect", "hilding_anders", "richmat_thomas"])
+async def test_stop_sends_a_release_that_failed(scenario_id: str) -> None:
+    """These have no free-standing Stop frame, so theirs only sends an owed release."""
+    async with connected_bed(scenario_id) as (controller, client, scheduler):
+        sent: list[bytes] = []
+        failing = True
+
+        def fail(data: bytes) -> None:
+            sent.append(data)
+            if failing and data != sent[0]:
+                raise BleakError("lost")
+
+        on_write(client, fail)
+        movement = motor(None, lambda ctrl: ctrl.motor_control_specs[0].open_fn(ctrl))
+        handle = await scheduler.enqueue(CommandIntent(runs(controller, scheduler, movement)))
+        await asyncio.wait((handle.future,))
+        assert isinstance(handle.future.exception(), BleakError)
+        release = sent[-1]
+        failing = False
+        sent.clear()
+        await controller.stop_all()
+        assert sent and set(sent) == {release}
+        sent.clear()
+        await controller.stop_all()
+        assert not sent
+
+
 async def test_a_link_lost_before_the_first_movement_frame_is_reported() -> None:
     """This remote sends a mode key first; the bed never got the movement itself."""
     sent, error = await hold("zero_g:02", drop=1)

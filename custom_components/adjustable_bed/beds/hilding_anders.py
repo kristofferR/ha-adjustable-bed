@@ -87,6 +87,8 @@ class HildingAndersController(ProfileExecution[OkinNFrameProfile], BedController
 
     profile = HILDING_ANDERS
     _link: _Link | None = None
+    # The link whose release never went out.
+    _unreleased: _Link | None = None
 
     @property
     def control_characteristic_uuid(self) -> str:
@@ -210,6 +212,7 @@ class HildingAndersController(ProfileExecution[OkinNFrameProfile], BedController
                         await asyncio.sleep(max(0, following_tick - loop.time()))
         except GattWriteDeadlineExpired as err:
             failure = failure or err
+        self._unreleased = None if sent else link
         if not sent:
             raise failure or BedNotConnectedError()
 
@@ -339,7 +342,12 @@ class HildingAndersController(ProfileExecution[OkinNFrameProfile], BedController
     move_feet_down = move_legs_down
 
     async def stop_all(self) -> None:
-        """The scheduler ends movement and its owning hold releases the link."""
+        """The scheduler ends movement and its owning hold releases the link.
+
+        Only a release that never went out is left to send.
+        """
+        if self._unreleased is not None and self._unreleased is self._link:
+            await self._release(self._unreleased)
 
     move_back_stop = move_legs_stop = move_head_stop = move_feet_stop = stop_all
 
