@@ -1461,6 +1461,44 @@ async def test_leaving_remacro_clears_its_model_issues(hass: HomeAssistant) -> N
     assert issues.async_get_issue(DOMAIN, "remacro_model_AA:BB:CC:DD:EE:81") is None
 
 
+@pytest.mark.parametrize("side", [None, "right"])
+async def test_app_repair_left_open_refuses_a_bed_that_left_remacro(
+    hass: HomeAssistant, enable_custom_integrations, side: str | None
+) -> None:
+    from homeassistant.data_entry_flow import FlowResultType
+
+    from custom_components.adjustable_bed.beds.remacro.discovery import (
+        async_refresh_remacro_issues,
+    )
+    from custom_components.adjustable_bed.pairing import with_updated_child
+
+    assert await async_setup_component(hass, DOMAIN, {})
+    address = "AA:BB:CC:DD:EE:72"
+    if side is None:
+        entry = _remacro_entry(hass, address, **{CONF_PROTOCOL_VARIANT: "jeromes"})
+    else:
+        entry, _children = _remacro_pair(hass, None, None)
+        _set_side_variants(hass, entry, "auto", "jeromes")
+    assert await async_setup_component(hass, "repairs", {})
+    manager = repairs_flow_manager(hass)
+    assert manager is not None
+    with patch(_HISTORY, return_value=MagicMock(manufacturer_data={54: b""})):
+        async_refresh_remacro_issues(hass, entry)
+    form = await manager.async_init(DOMAIN, context={"issue_id": f"remacro_model_{address}"})
+    assert (form["type"], form["step_id"]) == (FlowResultType.FORM, "init")
+
+    moved = (
+        {**entry.data, CONF_BED_TYPE: "linak"}
+        if side is None
+        else with_updated_child(entry.data, side, {CONF_BED_TYPE: "linak"})
+    )
+    hass.config_entries.async_update_entry(entry, data=moved)
+    result = await manager.async_configure(form["flow_id"], {CONF_PROTOCOL_VARIANT: "auto"})
+    assert result["type"] is FlowResultType.ABORT
+    assert result["reason"] == "entry_missing"
+    assert entry.data == moved
+
+
 async def test_light_starts_unknown_and_side_select_needs_no_link(
     hass: HomeAssistant,
     mock_coordinator_connected,
