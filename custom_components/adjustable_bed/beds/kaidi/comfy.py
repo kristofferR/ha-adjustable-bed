@@ -20,6 +20,7 @@ from ...app_session import app_session
 from ...card import CARD_PRESETS, CARD_UTILITY
 from ...codec import kaidi as codec
 from ...command_scheduler import (
+    CommandContext,
     command_frames_not_counted,
     current_command_context,
     note_frame_written,
@@ -594,11 +595,16 @@ class ComfyController(KaidiAppController):
                 and client
                 and client.is_connected
             ):
-                await self.write_command(
-                    codec.control(wire_target(target), own, release), cancel_event=asyncio.Event()
-                )
-                if context is not None:
-                    context.cleanup_stop_sent = True
+                await self._settle_release(self._send_release(target, own, release, context))
+
+    async def _send_release(
+        self, target: int, own: int, release: int, context: CommandContext | None
+    ) -> None:
+        await self.write_command(
+            codec.control(wire_target(target), own, release), cancel_event=asyncio.Event()
+        )
+        if context is not None:
+            context.cleanup_stop_sent = True
 
     def _consume_preempted_release(self) -> bool:
         context = current_command_context()

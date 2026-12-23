@@ -213,7 +213,7 @@ class FloydController(KaidiController):
                 pass
         finally:
             # Never let a cancellation signal suppress the release frame.
-            await self._send(release_packet, cancel_event=asyncio.Event())
+            await self._settle_release(self._send(release_packet, cancel_event=asyncio.Event()))
 
     async def _move_with_stop_command(
         self, keys: Callable[[], tuple[int, int, int]], *, up: bool,

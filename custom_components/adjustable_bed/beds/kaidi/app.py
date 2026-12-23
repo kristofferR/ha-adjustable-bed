@@ -501,9 +501,13 @@ class KaidiAppController(BedController):
                 and client.is_connected
             ):
                 assert own is not None and target is not None
-                await self.write_command(
-                    codec.control(target, own, self._opcode(axis + "_stop", lane), self._parameter),
-                    cancel_event=asyncio.Event(),
+                await self._settle_release(
+                    self.write_command(
+                        codec.control(
+                            target, own, self._opcode(axis + "_stop", lane), self._parameter
+                        ),
+                        cancel_event=asyncio.Event(),
+                    )
                 )
 
     async def _stop(self, axis: str) -> None:
