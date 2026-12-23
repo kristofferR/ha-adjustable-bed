@@ -1150,7 +1150,7 @@ Okimat angles are `raw / max_raw × max_angle`, clamped:
 
 | App | A pressed Stop sends | Read in |
 |---|---|---|
-| CST products, Serenity, Tranquil, Restful, JobsAI, Customatic Z-Series, Rize Remedy II | Head up for 100 ms, then the two STOPs | The apps' spoken "stop": `headUp()`, then `delayStop(100)` in `FunctionActivity`. Nectar Move, Rize Resident and Z-Series share that code, but have no live spoken "stop" |
+| CST products, Serenity, Tranquil, Restful, JobsAI, Customatic Z-Series, Rize Remedy II | Head up for 100 ms, then the two STOPs | The apps' spoken "stop": `headUp()`, then `delayStop(100)` in `FunctionActivity`. Nothing reaches that code in Rize Resident and Z-Series, and Nectar Move has none: they follow their sibling apps |
 | Independence | The same, for 120 seconds | The same |
 | Sleeptone | Back up, then STOP 200 ms later | The app's spoken "stop" |
 | Superior sleep, Rize Home | Head up and Head down together, then STOP | The apps' spoken "stop", `05 02 00 00 00 03 00` |
