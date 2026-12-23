@@ -83,7 +83,7 @@ _FIRST_ALARMS: Final = frozenset({"I3RM", "U4RM", "V4RM", "X1RM", "ZR10", "ZR50"
 APPS: Final[Mapping[str, EarlyApp]] = MappingProxyType(
     {
         "apprmcontrol": EarlyApp(
-            "RMControl (older)", "A", framed_recalls=2, pickers=_PICKERS,
+            "RMControl (18.2.5)", "A", framed_recalls=2, pickers=_PICKERS,
             alarm_layouts=_FIRST_ALARMS,
         ),
         "baileys": EarlyApp(
@@ -100,7 +100,7 @@ APPS: Final[Mapping[str, EarlyApp]] = MappingProxyType(
 )
 # The app rows' own labels; the other classic apps are "<name> app".
 ROW_LABELS: Final = {
-    "apprmcontrol": "RMControl app (older)",
+    "apprmcontrol": "RMControl app (18.2.5)",
     "baileys": "Bailey's Bed Control app (older)",
     "appinnova": "INNOVA app (Richmat)",
     "lp": "LP Adjustable Base app (2.0)",

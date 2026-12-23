@@ -391,5 +391,6 @@ def zero_g_profiles() -> dict[str, LegacyProfile]:
             single_tick_press=True,
             prefer_unacknowledged=True,
             stop_control="h26_tv" if code == "LP" else None,
+            strict=True,
         )
     return result

@@ -5,7 +5,12 @@ from collections.abc import Iterable
 from custom_components.adjustable_bed.beds.richmat_legacy.protocol import packet
 from custom_components.adjustable_bed.codec.richmat import TRANSPORTS
 from custom_components.adjustable_bed.profiles import gmcontrol as gm
-from custom_components.adjustable_bed.profiles.richmat_legacy import APP_NAMES, Action, profiles
+from custom_components.adjustable_bed.profiles.richmat_legacy import (
+    APP_NAMES,
+    Action,
+    LegacyProfile,
+    profiles,
+)
 from scripts.codec_docs._common import Block, _block, _table
 
 
@@ -38,16 +43,12 @@ def _local_effects(action: Action) -> str:
     return "; ".join(effects) or "none"
 
 
-def render() -> str:
-    catalog = profiles()
-    parts: list[str] = []
-    route = TRANSPORTS["n1"]
-    parts += _table(
-        ("Service", "Write", "Local notify target (no subscription handshake)"),
-        [(f"`{route.service_uuid}`", f"`{route.write_uuid}`", f"`{route.notify_uuid}`")],
-    )
-    parts += ["", "##### App and prefix catalog", ""]
-    parts += _table(
+# Apps with a block of their own.
+_OWN_BLOCK = ("mlily_legacy", "rmcontrol_legacy")
+
+
+def _catalog_table(catalog: Iterable[LegacyProfile]) -> list[str]:
+    return _table(
         ("App", "Profile key", "Exact name prefixes", "Screen: initial / period (ms)"),
         (
             (
@@ -59,91 +60,161 @@ def render() -> str:
                     for screen, initial, period in profile.schedules
                 ),
             )
-            for profile in catalog.values()
+            for profile in catalog
         ),
     )
-    for app, name in APP_NAMES.items():
-        parts.extend(["", f"##### {name}", ""])
-        for profile in catalog.values():
-            if profile.app != app:
-                continue
-            parts += [
-                f"###### {profile.code}",
-                "",
-                "Exact name gates: "
-                + ", ".join(f"`{p}*`" for p in profile.routes)
-                + ". "
-                + "Schedules (screen, initial/period ms): "
-                + "; ".join(f"{s}: {initial}/{period}" for s, initial, period in profile.schedules)
-                + ".",
-                "",
-            ]
-            rows = []
-            for action in profile.actions:
-                branch = (
-                    "; ".join(
-                        f"{arm}: {_writes(b.writes)}"
-                        + (
-                            f" from event {b.threshold + 1} (threshold {b.threshold})"
-                            if b.threshold is not None
-                            else ""
-                        )
-                        for arm, b in action.branches
-                    )
-                    or "none"
+
+
+def _profile(profile: LegacyProfile, *, heading: str = "######") -> list[str]:
+    parts = [
+        f"{heading} {profile.label or profile.code}",
+        "",
+        "Exact name gates: "
+        + ", ".join(f"`{p}*`" for p in profile.routes)
+        + ". "
+        + "Schedules (screen, initial/period ms): "
+        + "; ".join(f"{s}: {initial}/{period}" for s, initial, period in profile.schedules)
+        + ".",
+        "",
+    ]
+    rows = []
+    for action in profile.actions:
+        branch = (
+            "; ".join(
+                f"{arm}: {_writes(b.writes)}"
+                + (
+                    f" from event {b.threshold + 1} (threshold {b.threshold})"
+                    if b.threshold is not None
+                    else ""
                 )
-                down = (
-                    "; ".join(
-                        f"flag {i}: {_writes(v)}" for i, v in enumerate(action.down_by_selection)
-                    )
-                    if action.down_by_selection
-                    else _writes(action.down)
-                )
-                short = (
-                    _writes(action.short) + f" if counter <{action.short_guard}"
-                    if action.short_guard is not None
-                    else "none"
-                )
-                rows.append(
-                    (
-                        f"`{action.key}`",
-                        action.label.replace("|", "/"),
-                        action.screen,
-                        down,
-                        branch,
-                        short,
-                        _writes(action.release),
-                        _local_effects(action),
-                    )
-                )
-            parts += _table(
-                (
-                    "Control key",
-                    "App label / artwork",
-                    "Screen",
-                    "DOWN attempts",
-                    "Periodic state: attempts",
-                    "Short release",
-                    "Unconditional release",
-                    "Local effects",
-                ),
-                rows,
+                for arm, b in action.branches
             )
-            parts.append("")
-            if profile.startup:
-                parts.extend([f"Screen-entry marker: {_writes(profile.startup)}.", ""])
-            if profile.routine:
-                parts += _table(
-                    ("Duration (ms)", "Marker period (ms)", "Marker", "Marker limit", "Refresh", "Release"),
-                    (
-                        (
-                            str(stage.duration_ms), str(stage.marker_period_ms), _writes(stage.marker),
-                            str(stage.marker_limit or "all"), _writes(stage.refresh), _writes(stage.release),
-                        )
-                        for stage in profile.routine
-                    ),
+            or "none"
+        )
+        down = (
+            "; ".join(f"flag {i}: {_writes(v)}" for i, v in enumerate(action.down_by_selection))
+            if action.down_by_selection
+            else _writes(action.down)
+        )
+        short = (
+            _writes(action.short) + f" if counter <{action.short_guard}"
+            if action.short_guard is not None
+            else "none"
+        )
+        rows.append(
+            (
+                f"`{action.key}`",
+                action.label.replace("|", "/"),
+                action.screen,
+                down,
+                branch,
+                short,
+                _writes(action.release),
+                _local_effects(action),
+            )
+        )
+    parts += _table(
+        (
+            "Control key",
+            "App label / artwork",
+            "Screen",
+            "DOWN attempts",
+            "Periodic state: attempts",
+            "Short release",
+            "Unconditional release",
+            "Local effects",
+        ),
+        rows,
+    )
+    parts.append("")
+    if profile.startup:
+        parts.extend([f"Screen-entry marker: {_writes(profile.startup)}.", ""])
+    if profile.routine:
+        parts += _table(
+            ("Duration (ms)", "Marker period (ms)", "Marker", "Marker limit", "Refresh", "Release"),
+            (
+                (
+                    str(stage.duration_ms), str(stage.marker_period_ms), _writes(stage.marker),
+                    str(stage.marker_limit or "all"), _writes(stage.refresh), _writes(stage.release),
                 )
-                parts.append("")
+                for stage in profile.routine
+            ),
+        )
+        parts.append("")
+    return parts
+
+
+def render() -> str:
+    catalog = [p for p in profiles().values() if p.app not in _OWN_BLOCK]
+    parts: list[str] = []
+    route = TRANSPORTS["n1"]
+    parts += _table(
+        ("Service", "Write", "Local notify target (no subscription handshake)"),
+        [(f"`{route.service_uuid}`", f"`{route.write_uuid}`", f"`{route.notify_uuid}`")],
+    )
+    parts += ["", "##### App and prefix catalog", ""]
+    parts += _catalog_table(catalog)
+    for app, name in APP_NAMES.items():
+        if app in _OWN_BLOCK:
+            continue
+        parts.extend(["", f"##### {name}", ""])
+        for profile in catalog:
+            if profile.app == app:
+                parts += _profile(profile)
+    return _block(parts)
+
+
+def _difference(action: Action, twin: Action) -> str:
+    notes = []
+    if action.label != twin.label:
+        notes.append(f"named {action.label}")
+    if twin.programmable and not action.programmable:
+        notes.append("recall only")
+    if twin.motion and not action.motion:
+        notes.append("a press, not a movement")
+    return "; ".join(notes)
+
+
+def _command(action: Action) -> tuple[str, ...]:
+    """The code a tap sends, without the wake and release characters."""
+    pressed = tuple(value for value in (*action.down, *action.short) if value not in ("m", "n"))
+    return pressed or tuple(value for _, b in action.branches for value in b.writes)
+
+
+def render_mlily() -> str:
+    """Each screen by the W.Silver table it shares, then the keys that differ."""
+    catalog = profiles()
+    layouts, changes = [], []
+    for profile in catalog.values():
+        if profile.app != "mlily_legacy":
+            continue
+        source = "B6" if profile.code == "6B" else profile.code
+        twin = catalog[f"wsilver_legacy:{source}"]
+        layouts.append(
+            (
+                ", ".join(f"`{prefix}*`" for prefix in profile.routes),
+                source,
+                "; ".join(f"{start} / {period}" for _, start, period in profile.schedules),
+            )
+        )
+        changes += [
+            (profile.code, f"`{action.key}`", _writes(_command(action)), note)
+            for action, other in zip(profile.actions, twin.actions, strict=True)
+            if (note := _difference(action, other))
+        ]
+    parts = _table(
+        ("Name starts with", "W.Silver table", "Timer start / period (ms)"), layouts
+    )
+    parts += ["", "Keys that differ from that table:", ""]
+    parts += _table(("Remote", "Control key", "Press", "Here"), changes)
+    return _block(parts)
+
+
+def render_rmcontrol() -> str:
+    parts: list[str] = []
+    for profile in profiles().values():
+        if profile.app == "rmcontrol_legacy":
+            parts += _profile(profile, heading="#####")
     return _block(parts)
 
 
@@ -185,5 +256,7 @@ def render_gmcontrol() -> str:
 
 BLOCKS: list[Block] = [
     ("docs/beds/richmat.md", "richmat-legacy-ascii", render),
+    ("docs/beds/richmat.md", "mlily-legacy-remotes", render_mlily),
+    ("docs/beds/richmat.md", "rmcontrol-legacy-commands", render_rmcontrol),
     ("docs/beds/richmat.md", "gmcontrol-commands", render_gmcontrol),
 ]

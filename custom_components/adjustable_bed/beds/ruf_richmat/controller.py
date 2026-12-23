@@ -292,6 +292,8 @@ class RufRichmatController(RichmatMhController):
                 "lumbar1": "lumbar",
                 "lumbar2": "richmat_mh_lumbar_2",
                 "head_feet": "head_feet",
+                "motor3": "motor_3",
+                "motor4": "motor_4",
                 "motor5": "richmat_mh_motor_5",
                 "motor6": "richmat_mh_motor_6",
                 "pillow_lumbar_both": "richmat_mh_pillow_lumbar",

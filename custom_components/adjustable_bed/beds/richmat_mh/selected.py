@@ -185,6 +185,9 @@ class SelectedSurfaceController(RichmatMHAppController):
     app_key = "bedtech_classic"
     button_prefix = "bedtech"
     calendar_models = CALENDAR_MODELS
+    init_delay_s = 0.3
+    # A version answer that arrives after the no-answer queries started gets its own list.
+    lists_late_version = False
 
     def __init__(
         self, coordinator: AdjustableBedCoordinator, *, variant: str, name: str | None = None
@@ -334,7 +337,7 @@ class SelectedSurfaceController(RichmatMHAppController):
                     characteristic.uuid,
                     frame,
                     cancel_event=cancel_event,
-                    response="write" in characteristic.properties,
+                    response=self._write_with_response,
                     characteristic=characteristic,
                     expected_client=owner.client,
                     before_write=validate,
@@ -344,6 +347,10 @@ class SelectedSurfaceController(RichmatMHAppController):
                 )
             )
         self._check(owner, cleanup=True)
+
+    @property
+    def _write_with_response(self) -> bool:
+        return self._write_char is not None and "write" in self._write_char.properties
 
     async def write_command(
         self,
@@ -945,15 +952,18 @@ class SelectedSurfaceController(RichmatMHAppController):
         self._preparing = True
         try:
             with self._operation():
-                await asyncio.sleep(0.3)
+                await asyncio.sleep(self.init_delay_s)
                 await self._write_query(p.TX_VERSION)
                 await asyncio.sleep(0.3)
-                self._classifier.rx_type = "INIT"
-                frames, interval = self._startup_frames(pending.version)
-                for frame in frames:
-                    if self._send_probe(frame):
-                        await self._write_query(frame)
-                    await asyncio.sleep(interval)
+                listed = None
+                while listed is None or self.lists_late_version and listed != pending.version:
+                    listed = pending.version
+                    self._classifier.rx_type = "INIT"
+                    frames, interval = self._startup_frames(listed)
+                    for frame in frames:
+                        if self._send_probe(frame):
+                            await self._write_query(frame)
+                        await asyncio.sleep(interval)
                 self._check(_OPERATION.get() or self._owner())
                 self._version, self._call_page = pending.version, pending.call_page
                 self._dev, self._waist, self._detection = (
