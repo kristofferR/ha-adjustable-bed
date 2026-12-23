@@ -6124,10 +6124,6 @@
   "card_section": "motors",
   "card_motor": "lumbar_lower"
  },
- "cover:lumbar_pillow": {
-  "card_section": "motors",
-  "card_motor": "lumbar_pillow"
- },
  "cover:lumbar_upper": {
   "card_section": "motors",
   "card_motor": "lumbar_upper"
@@ -7789,7 +7785,7 @@
   "card_section": "firmness"
  },
  "number:smart_base_fan_timer": {
-  "card_section": "utility"
+  "card_section": "climate"
  },
  "number:smart_base_lamp_seconds": {
   "card_section": "lighting"
@@ -8507,7 +8503,7 @@
   "card_section": "firmness"
  },
  "select:innova_control_timer_progress": {
-  "card_section": "massage"
+  "card_section": "climate"
  },
  "select:intellibed_hhc_light_color": {
   "card_section": "lighting"
@@ -8742,8 +8738,11 @@
  "select:richmat_classic_program": {
   "card_section": "utility"
  },
- "select:richmat_easy_rest_timer": {
+ "select:richmat_classic_side": {
   "card_section": "utility"
+ },
+ "select:richmat_easy_rest_timer": {
+  "card_section": "climate"
  },
  "select:richmat_mh_motor_mode": {
   "card_section": "utility"

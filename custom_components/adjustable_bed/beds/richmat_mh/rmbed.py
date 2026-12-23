@@ -414,7 +414,7 @@ class RMBedController(DoctorSleepController):
         if self._normal_ready:
             specs += [
                 catalog_button(
-                    f"rmbed_reset_{name}_pillow",
+                    f"{self.button_prefix}_reset_{name}_pillow",
                     f"Reset {name} mattress pillow",
                     partial(_reset_pillow, side=side),
                     kind=Kind.EXTRA,

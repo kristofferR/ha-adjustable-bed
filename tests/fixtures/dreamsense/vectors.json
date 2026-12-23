@@ -65,7 +65,7 @@
         36
       ],
       "kwargs": {
-        "nordic": true,
+        "framed": true,
         "side": 0
       }
     },
@@ -82,7 +82,7 @@
         36
       ],
       "kwargs": {
-        "nordic": true,
+        "framed": true,
         "side": 1
       }
     },
@@ -99,7 +99,7 @@
         110
       ],
       "kwargs": {
-        "nordic": true,
+        "framed": true,
         "side": 0
       }
     },
@@ -116,7 +116,7 @@
         63
       ],
       "kwargs": {
-        "nordic": true,
+        "framed": true,
         "side": 0
       }
     },
@@ -133,7 +133,7 @@
         65
       ],
       "kwargs": {
-        "nordic": true,
+        "framed": true,
         "side": 0
       }
     },
@@ -150,7 +150,7 @@
         43
       ],
       "kwargs": {
-        "nordic": true,
+        "framed": true,
         "side": 0
       }
     },
@@ -167,7 +167,7 @@
         0
       ],
       "kwargs": {
-        "nordic": true,
+        "framed": true,
         "prefix": [
           110,
           2,
@@ -188,7 +188,7 @@
         1
       ],
       "kwargs": {
-        "nordic": true,
+        "framed": true,
         "prefix": [
           110,
           8,
@@ -209,7 +209,7 @@
         1
       ],
       "kwargs": {
-        "nordic": true,
+        "framed": true,
         "prefix": [
           110,
           10,
@@ -230,7 +230,7 @@
         1
       ],
       "kwargs": {
-        "nordic": true,
+        "framed": true,
         "prefix": [
           110,
           21,

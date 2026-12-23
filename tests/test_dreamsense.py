@@ -49,7 +49,7 @@ def test_native_codec_matches_frozen_builder_literals(row):
         }
         action = "deviceFunctionItem" + prefixes[tuple(kw["prefix"])] if "prefix" in kw else ""
         result = codec.function(
-            args[0], kw.get("side", 0), action=action, single=not kw.get("nordic", False)
+            args[0], kw.get("side", 0), action=action, single=not kw.get("framed", False)
         )
     elif builder == "single_clock":
         result = codec.countdown(*args)
@@ -108,7 +108,7 @@ def make_client(layout=0, *, without_response=True):
     )
 
 
-async def runtime(hass, product="blue", layout=0):
+async def runtime(hass, product="blue", layout=1):
     entry = MockConfigEntry(
         domain=const.DOMAIN,
         title="Dream Sense",
@@ -148,7 +148,7 @@ async def test_exact_startup_probes_and_gatt_properties(hass, layout):
         await ctrl.start_notify()  # no second initialization on this session
     assert written(c) == (
         ["6e02010071", "6e08010178", "6e0a000179", "6e15010185"]
-        if layout == 0
+        if layout
         else ["00", "01", "01", "01"]
     )
     assert all(
@@ -159,8 +159,8 @@ async def test_exact_startup_probes_and_gatt_properties(hass, layout):
 
 
 def test_gatt_first_endpoints_last_format_and_write_property():
-    client = make_client(1, without_response=False)
-    client.services += make_client(0).services
+    client = make_client(0, without_response=False)
+    client.services += make_client(1).services
     selected = select(client, 2, "blue")
     assert selected.write is client.services[0].characteristics[0]
     assert selected.single is False and selected.response is True
@@ -182,9 +182,9 @@ async def test_all_product_actions_native_buttons_and_timer_shapes(hass, product
             await c.async_execute_controller_command(
                 lambda live, action=a: live.press(action.action, duration_ms=100)
             )
-        expected = [codec.function(a.code, single=layout == 1).hex()]
+        expected = [codec.function(a.code, single=layout == 0).hex()]
         if a.release:
-            expected += ["6e" if layout == 1 else "6e01006edd"]
+            expected += ["6e" if layout == 0 else "6e01006edd"]
         assert written(c) == expected
         c.client.write_gatt_char.reset_mock()
         if a.save is not None:
@@ -192,7 +192,7 @@ async def test_all_product_actions_native_buttons_and_timer_shapes(hass, product
             assert spec.hold is None
             with patch.object(ctrl, "_wait", AsyncMock()):
                 await c.async_execute_controller_command(spec.press_fn)
-            assert written(c) == [codec.function(a.save, single=layout == 1).hex()]
+            assert written(c) == [codec.function(a.save, single=layout == 0).hex()]
             c.client.write_gatt_char.reset_mock()
     assert not any("MinuteTimer" in s.key for s in ctrl.controller_button_specs)
     if product == "L2RM":
@@ -584,7 +584,7 @@ async def test_selection_survives_controller_rebuild_and_raw_link_rejects_right(
         for e in _select_entities_for(hass, c)
         if getattr(getattr(e, "_spec", None), "key", None) == "dreamsense_selected_side"
     )
-    for layout in (0, 1):
+    for layout in (1, 0):
         ctrl.on_disconnect()
         c._client = make_client(layout)
         replacement = await create_controller(c, "dreamsense", "orange", c._client)
@@ -593,7 +593,7 @@ async def test_selection_survives_controller_rebuild_and_raw_link_rejects_right(
         await replacement.start_notify()
         c.client.write_gatt_char.reset_mock()
         assert replacement._selection.side == "right"
-        if layout == 0:
+        if layout == 1:
             await c.async_execute_controller_command(
                 lambda live: live.press("HeadUp", duration_ms=100)
             )
@@ -663,7 +663,7 @@ async def test_cancelled_timer_final_write_preserves_delivery(hass):
 
 
 @pytest.mark.parametrize(
-    ("layout", "frames"), [(0, ["6e0100bc2b", "6e0100bd2c"]), (1, ["bc", "bd"])]
+    ("layout", "frames"), [(1, ["6e0100bc2b", "6e0100bd2c"]), (0, ["bc", "bd"])]
 )
 async def test_sync_switch_sends_once_and_publishes_each_change(hass, layout, frames):
     from custom_components.adjustable_bed.beds.dreamsense.controller import SYNC
@@ -1001,7 +1001,7 @@ async def test_repeat_alarm_identity_ignores_other_records_but_fences_changes(
 async def test_same_raw_created_selector_tracks_framed_and_raw_reconnects(hass):
     from custom_components.adjustable_bed.select import _select_entities_for
 
-    c, ctrl = await runtime(hass, "orange", 1)
+    c, ctrl = await runtime(hass, "orange", 0)
     selector = next(
         e
         for e in _select_entities_for(hass, c)
@@ -1012,7 +1012,7 @@ async def test_same_raw_created_selector_tracks_framed_and_raw_reconnects(hass):
     assert selector.options == ["left"]
     unsubscribe = c.register_controller_state_callback(selector._handle_controller_state_update)
     try:
-        for layout in (0, 1):
+        for layout in (1, 0):
             ctrl.on_disconnect()
             c._client = make_client(layout)
             ctrl = await create_controller(c, "dreamsense", "orange", c._client)
@@ -1020,7 +1020,7 @@ async def test_same_raw_created_selector_tracks_framed_and_raw_reconnects(hass):
             ctrl._wait = AsyncMock()
             await ctrl.start_notify()
             c.client.write_gatt_char.reset_mock()
-            if layout == 0:
+            if layout == 1:
                 assert selector.options == ["left", "right"]
                 assert shown[-1] == ["left", "right"]
                 await selector.async_select_option("right")
@@ -1049,7 +1049,7 @@ async def test_raw_cached_selector_stays_left_only_during_disconnect(hass):
     from custom_components.adjustable_bed.beds.dreamsense.controller import DreamSenseController
     from custom_components.adjustable_bed.select import _select_entities_for
 
-    c, ctrl = await runtime(hass, "orange", 1)
+    c, ctrl = await runtime(hass, "orange", 0)
     selector = next(
         e
         for e in _select_entities_for(hass, c)
@@ -1065,7 +1065,7 @@ async def test_raw_cached_selector_stays_left_only_during_disconnect(hass):
         await selector.async_select_option("right")
     assert ctrl._selection.side == "left"
     await selector.async_select_option("left")
-    assert snapshot["single"] is True
+    assert snapshot["bare_keys"] is True
     # A matching stored snapshot also gates a fresh process's offline controller.
     other = AdjustableBedCoordinator(
         hass,

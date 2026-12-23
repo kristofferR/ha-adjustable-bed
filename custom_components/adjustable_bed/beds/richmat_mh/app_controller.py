@@ -16,7 +16,7 @@ from ...command_scheduler import current_command_context
 from ...const import RICHMAT_MH_APP_CATALOGS
 from ...controller_state import StateKey
 from ...execution import HOLD_CEILING_MS
-from ...profiles import rmbed
+from ...profiles import fafacasa, rmbed
 from ...profiles.richmat_mh_apps import APPS
 from ..base import BedController
 from ..builder import BuildContext
@@ -823,6 +823,14 @@ async def build_controller(ctx: BuildContext) -> BedController:
         await ctx.coordinator.hass.async_add_executor_job(catalog, app)
         return RMBedController(
             ctx.coordinator, app=app, variant=ctx.variant or "auto", name=ctx.live_device_name
+        )
+    if app == fafacasa.APP:
+        await ctx.preload("richmat_mh.fafacasa")
+        from .fafacasa import FafacasaController
+
+        await ctx.coordinator.hass.async_add_executor_job(catalog, app)
+        return FafacasaController(
+            ctx.coordinator, variant=ctx.variant or "auto", name=ctx.live_device_name
         )
     if app == "bedtech_classic":
         await ctx.preload("bedtech.classic")

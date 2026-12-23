@@ -1003,6 +1003,7 @@ BED_TYPE_DISPLAY_NAMES: dict[str, str] = {
             ("doctor_sleep", "DoctorSleep"),
             ("rmbed", "RMBed"),
             ("rm_smart_bed", "RMSmart Bed"),
+            ("fafacasa", "花花卡莎 (Fafacasa)"),
         )
     },
     "richmat_sleep_receiver": "W.Silver / AMERICANSTAR / Bailey / TX sleep receiver",

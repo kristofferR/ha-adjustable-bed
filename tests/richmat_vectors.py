@@ -14,6 +14,7 @@ from pathlib import Path
 from tests.bedtech_classic_vectors import FROZEN_FRAMES as BEDTECH_CLASSIC_FRAMES
 from tests.bedtech_vectors import FROZEN_FRAMES as BEDTECH_APP_FRAMES
 from tests.doctor_sleep_vectors import FROZEN_FRAMES as DOCTOR_SLEEP_FRAMES
+from tests.fafacasa_vectors import FROZEN_FRAMES as FAFACASA_FRAMES
 from tests.jerome_vectors import FROZEN_FRAMES as JEROME_FROZEN_FRAMES
 from tests.richmat_axisdrive_vectors import CATALOG as AXISDRIVE_CATALOG
 from tests.richmat_axisdrive_vectors import VECTORS as AXISDRIVE_VECTORS
@@ -2416,6 +2417,7 @@ FROZEN_FRAMES["richmat_classic_sleepfunction"] = _sleepfunction_frames()
 FROZEN_FRAMES["richmat_mh_bedtech_classic"] = BEDTECH_CLASSIC_FRAMES
 FROZEN_FRAMES["richmat_mh_doctor_sleep"] = DOCTOR_SLEEP_FRAMES
 FROZEN_FRAMES.update({f"richmat_mh_{app}": frames for app, frames in RMBED_FRAMES.items()})
+FROZEN_FRAMES["richmat_mh_fafacasa"] = FAFACASA_FRAMES
 
 
 # L&P Adjustable Base 2.3.25, ordinary and direct literal writes.
@@ -2509,6 +2511,66 @@ FROZEN_FRAMES["richmat_classic_innova2"] = frozenset({
     "6e01000170", "6e01000473", "6e01005ecd", "6e01005fce",
     "6e010061d0", "6e010063d2", "6e01008bfa",
 })
+
+
+# The bed frames in each download-page app's accepted report, desks left out. Every page's
+# keys are in fixtures/richmat_page_apps, which test_richmat_page_apps presses.
+_PAGE_APP_SESSION = (
+    "6e 6e01006edd 6e02010071 6e08010178 6e0a000179 6e1a000088 6e05000073 6e06000074 "
+    "6e01005ecd 6e01005fce 6e010061d0 6e010063d2"
+)
+for _app, _frames in {
+    "ilift": (
+        "6e01002493 6e01002b9a 6e01002e9d 6e010031a0 6e01003fae 6e010041b0 6e010071e0 "
+        "6e0100f665 6e0100ff6e 6e05010074 6e055a00cd 6e05a00013 6e060058cc 6e0600a81c "
+        "6e060579f2 6e0b000079 6e0b00017a 6e0b002da6 6e0b003cb5 6e0b00ff78 6e0cffff78 "
+        "6e0d448847 6e0dffff79 6e1b000a93 6e1c00149e 6e1d00038e"
+    ),
+    "zaozuo": (
+        "6e01002493 6e01002b9a 6e01002e9d 6e010031a0 6e059f0012 6e05a00013 6e060558d1 "
+        "6e060579f2 6e0b000079 6e0b002da6 6e0cffff78 6e0d8000fb 6e1b000a93 6e1c00058f "
+        "6e1d00028d"
+    ),
+    "fule": (
+        "6e01002493 6e01002b9a 6e01002e9d 6e010041b0 6e052b009e 6e06027cf2 6e0b002da6 "
+        "6e0cffff78 6e0d444403 6e0dffff79 6e1b001ea7 6e1c000a94 6e1d00028d"
+    ),
+    "brentwood": (
+        "6e01002493 6e01002b9a 6e010031a0 6e05fe0071 6e060179ee 6e0b012ca6 6e0cff9811 "
+        "6e0dcb0046 6e1b00018a 6e1c003cc6 6e1d00028d"
+    ),
+    "platinum": (
+        "6e01002493 6e01002594 6e01002695 6e01002796 6e01002998 6e01002a99 6e01002b9a "
+        "6e01002c9b 6e01002e9d 6e010031a0 6e01003cab 6e01003fae 6e010041b0 6e010045b4 "
+        "6e010066d5 6e010071e0 6e0100b322 6e0100f160 6e055a00cd 6e05a00013 6e060045b9 "
+        "6e060579f2 6e0b002da6 6e0b00c841 6e0cff017a 6e0dddff57 6e1b00058e 6e1c000791 "
+        "6e1d00028d"
+    ),
+    "dezzen": (
+        "6e01002493 6e01002594 6e01002695 6e01002796 6e010031a0 6e010045b4 6e010066d5 "
+        "6e01008bfa 6e010131a1 6e010231a2 6e055a00cd 6e05a00013 6e06005dd1 6e060545be "
+        "6e0b012ca6 6e0cff0079 6e0dff007a 6e1b00018a 6e1c00018b 6e1d00028d"
+    ),
+    "mika": (
+        "6e01002493 6e01002594 6e01002695 6e01002796 6e01002998 6e01002a99 6e01002b9a "
+        "6e010031a0 6e01003fae 6e010040af 6e010041b0 6e010042b1 6e010045b4 6e010066d5 "
+        "6e010071e0 6e010084f3 6e01016ede 6e01022495 6e055a00cd 6e05a00013 6e060045b9 "
+        "6e060577f0 6e0b012ca6 6e0cffff78 6e0d444403 6e1b00018a 6e1c00018b 6e1d00028d"
+    ),
+    "ohkawa": (
+        "6e01002493 6e01002594 6e01002695 6e01002796 6e01002998 6e01002a99 6e01002b9a "
+        "6e01002e9d 6e010031a0 6e01003cab 6e01003fae 6e010040af 6e010041b0 6e010042b1 "
+        "6e010045b4 6e010066d5 6e01008bfa 6e0100d443 6e01012494 6e01016ede 6e01022495 "
+        "6e055a00cd 6e05a00013 6e060045b9 6e060558d1 6e0b012ca6 6e0bffff77 6e0cffff78 "
+        "6e0d8000fb 6e1b000a93 6e1c00149e 6e1d00038e"
+    ),
+}.items():
+    FROZEN_FRAMES[f"richmat_classic_{_app}"] = frozenset((_PAGE_APP_SESSION + " " + _frames).split())
+# The reports' command tables: D9RM's off mark, and the end code of the second and third tab.
+for _app in ("fule", "brentwood", "platinum", "dezzen", "mika", "ohkawa"):
+    FROZEN_FRAMES[f"richmat_classic_{_app}"] |= {"6e01008bfa"}
+for _app in ("dezzen", "mika", "ohkawa"):
+    FROZEN_FRAMES[f"richmat_classic_{_app}"] |= {"6e01016ede", "6e01026edf"}
 
 
 FROZEN_FRAMES["richmat_classic_tss_remote"] = _tss_remote_frames()

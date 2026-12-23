@@ -6861,8 +6861,8 @@ but the app's selector does not establish physical Left and Right controls.
 
 #### Controls
 
-The app uses a 40-bit N-frame with tail `01` for control and a zero word
-with tail `00` for release. It offers head and foot movement, six recalls,
+The app uses a 40-bit N-frame with tail `00`, for controls and for the zero
+word that releases them. It offers head and foot movement, six recalls,
 an under-bed light toggle and massage controls. The clock fields are
 year minus 2000, month, day, weekday, hour, minute and second. The alarm
 fields are weekday mask, wake code, hour, minute, zero, enabled and
@@ -6881,29 +6881,29 @@ to today's bit if its time is still ahead, otherwise tomorrow's bit.
 
 | Control | Bytes |
 |---|---|
-| Head up | `05 02 00 00 00 01 01` |
-| Head down | `05 02 00 00 00 02 01` |
-| Foot up | `05 02 00 00 00 04 01` |
-| Foot down | `05 02 00 00 00 08 01` |
-| Flat | `05 02 08 00 00 00 01` |
-| Zero gravity | `05 02 00 00 10 00 01` |
-| Anti-snore | `05 02 00 00 80 00 01` |
-| Reading | `05 02 00 00 20 00 01` |
-| TV | `05 02 00 00 40 00 01` |
-| Memory 1 | `05 02 00 01 00 00 01` |
-| Toggle under-bed light | `05 02 00 02 00 00 01` |
-| Cycle massage timer | `05 02 00 00 02 00 01` |
-| Increase massage intensity | `05 02 00 00 0C 00 01` |
-| Decrease massage intensity | `05 02 01 80 00 00 01` |
-| Next massage mode | `05 02 10 00 00 00 01` |
-| Previous massage mode | `05 02 04 00 00 00 01` |
-| Toggle massage | `05 02 00 00 01 00 01` |
-| Reset memory chord | `05 02 08 00 10 00 01` |
+| Head up | `05 02 00 00 00 01 00` |
+| Head down | `05 02 00 00 00 02 00` |
+| Foot up | `05 02 00 00 00 04 00` |
+| Foot down | `05 02 00 00 00 08 00` |
+| Flat | `05 02 08 00 00 00 00` |
+| Zero gravity | `05 02 00 00 10 00 00` |
+| Anti-snore | `05 02 00 00 80 00 00` |
+| Reading | `05 02 00 00 20 00 00` |
+| TV | `05 02 00 00 40 00 00` |
+| Memory 1 | `05 02 00 01 00 00 00` |
+| Toggle under-bed light | `05 02 00 02 00 00 00` |
+| Cycle massage timer | `05 02 00 00 02 00 00` |
+| Increase massage intensity | `05 02 00 00 0C 00 00` |
+| Decrease massage intensity | `05 02 01 80 00 00 00` |
+| Next massage mode | `05 02 10 00 00 00 00` |
+| Previous massage mode | `05 02 04 00 00 00 00` |
+| Toggle massage | `05 02 00 00 01 00 00` |
+| Reset memory chord | `05 02 08 00 10 00 00` |
 | Release | `05 02 00 00 00 00 00` |
 | Query massage | `00 B0` |
 | Query alarm | `00 C0` |
 | Clock (2026-12-01 07:08:09) | `07 04 1A 0C 01 02 07 08 09` |
-| Alarm (Monday to Friday, 07:30, Zero gravity) | `07 05 BE 01 07 1E 00 01 01` |
+| Alarm (Monday to Friday, 07:30, Zero gravity) | `07 05 BE 01 07 1E 00 01 00` |
 
 | Gesture | App timing |
 |---|---|

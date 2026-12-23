@@ -19,12 +19,14 @@ from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
 from .beds.base import CONTROLLER_GESTURE_RELEASE, controller_as, require_controller
+from .beds.catalog_buttons import CLIMATE_KEY
 from .beds.entity_specs import ProductButtonSpec
 from .beds.family_actions import MotionBedModuleActions, SolaceAudioActions, YogaPresetActions
 from .beds.limoss.remote_state import LIMOSS_REMOTE_MEMORY_NAMES
 from .beds.octo.runtime import octo_controller
 from .beds.remacro.discovery import remacro_side_lacks_global_stop
 from .card import (
+    CARD_CLIMATE,
     CARD_HIDDEN,
     CARD_LIGHT_TOGGLE,
     CARD_MASSAGE,
@@ -76,6 +78,7 @@ if TYPE_CHECKING:
         ControllerMotorHoldSpec,
         MotorControlSpec,
     )
+    from .beds.richmat.fans import FanRemote
     from .coordinator import AdjustableBedCoordinator
 
 _LOGGER = logging.getLogger(__name__)
@@ -104,6 +107,8 @@ class AdjustableBedButtonEntityDescription(ButtonEntityDescription):
     memory_slot: int | None = None
     # Whether this is a memory programming button (requires supports_memory_programming)
     is_program_button: bool = False
+    # Fills the ``{action}`` of a translated name.
+    action: str | None = None
     # Memory and massage buttons are placed by memory_slot and requires_massage.
     card: CardPlacement = CARD_UTILITY
 
@@ -115,6 +120,35 @@ def _button_card(description: AdjustableBedButtonEntityDescription) -> CardPlace
     if description.requires_massage:
         return CARD_MASSAGE
     return description.card
+
+
+def _fan_remotes(runtimes: Iterable[EntityRuntime]) -> list[FanRemote | None]:
+    return [
+        controller.fan_remote if (controller := runtime.capability_controller) else None
+        for runtime in runtimes
+    ]
+
+
+def _shown_spec(
+    spec: ControllerButtonSpec, remotes: Iterable[FanRemote | None]
+) -> ControllerButtonSpec:
+    """The button as the first of these remotes draws it, if it runs a fan on all of them."""
+    shown = [fans.button(spec) if fans is not None else spec for fans in remotes]
+    return spec if any(item is spec for item in shown) else shown[0]
+
+
+def _shown_description(
+    description: AdjustableBedButtonEntityDescription, remotes: Iterable[FanRemote | None]
+) -> AdjustableBedButtonEntityDescription:
+    """The same for a shared button."""
+    shown = [fans.shared_button(description.key) if fans is not None else None for fans in remotes]
+    if None in shown or (fan := shown[0]) is None:
+        return description
+    name, icon = fan
+    return replace(
+        description, translation_key=CLIMATE_KEY, action=name, icon=icon,
+        card=CARD_CLIMATE, requires_massage=False,
+    )
 
 
 def _supports_solace_audio(controller: BedController) -> bool:
@@ -939,6 +973,7 @@ def _button_entities_for(hass: HomeAssistant, coordinator: EntityRuntime) -> lis
     controller = coordinator.capability_controller
     octo = octo_controller(controller)
     has_massage = _massage_entities_enabled(coordinator, controller)
+    remotes = _fan_remotes((coordinator,))
 
     if octo is not None and not octo.controller_entity_discovery_complete:
         return [
@@ -958,7 +993,7 @@ def _button_entities_for(hass: HomeAssistant, coordinator: EntityRuntime) -> lis
             continue
         if not _should_add_button(description, controller, has_massage):
             continue
-        entities.append(AdjustableBedButton(coordinator, description))
+        entities.append(AdjustableBedButton(coordinator, _shown_description(description, remotes)))
 
     if controller is not None:
         specs = tuple(
@@ -968,7 +1003,7 @@ def _button_entities_for(hass: HomeAssistant, coordinator: EntityRuntime) -> lis
         )
         entities.extend(AdjustableBedProductButton(coordinator, spec) for spec in specs)
         entities.extend(
-            ControllerActionButton(coordinator, spec)
+            ControllerActionButton(coordinator, _shown_spec(spec, remotes))
             for spec in controller.controller_button_specs
             if not isinstance(spec, ProductButtonSpec) and not spec.combined_only
         )
@@ -1000,6 +1035,7 @@ def _combined_button_entities_for(
     if any(child.capability_controller is None for child in children):
         return []
     eligible = children
+    remotes = _fan_remotes(eligible)
     entities: list[ButtonEntity] = []
     for description in BUTTON_DESCRIPTIONS:
         if description.is_coordinator_action or description.press_fn is None:
@@ -1019,7 +1055,7 @@ def _combined_button_entities_for(
             )
         ):
             continue
-        entities.append(PairedBedCombinedButton(coordinator, description))
+        entities.append(PairedBedCombinedButton(coordinator, _shown_description(description, remotes)))
 
     # Cover-based pairs (e.g. Linak) move via covers, not discrete up/down
     # buttons, and paired setup creates no combined cover — so add per-motor
@@ -1078,6 +1114,7 @@ def _combined_controller_buttons_for(
         return
     with controller_side_scope(children[0]):
         specs = controller.controller_button_specs
+    remotes = _fan_remotes(children)
     for spec in specs:
         if not spec.combine_sides or not all(
             _child_combined_spec(child, spec) for child in children
@@ -1090,17 +1127,19 @@ def _combined_controller_buttons_for(
                 raise invalid("not_supported_by_bed", feature=common.name)
             await (current.confirmed_press_fn or current.press_fn)(ctrl)
 
+        shown = _shown_spec(spec, remotes)
         yield PairedBedCombinedButton(
             coordinator,
             AdjustableBedButtonEntityDescription(
                 key=spec.key,
-                translation_key=spec.translation_key,
-                icon=spec.icon,
+                translation_key=shown.translation_key,
+                icon=shown.icon,
                 press_fn=press,
                 cancel_movement=spec.cancel_movement,
-                card=spec.card,
+                card=shown.card,
             ),
             spec=spec,
+            shown=shown,
         )
 
 
@@ -1424,6 +1463,8 @@ class AdjustableBedButton(AdjustableBedEntity, ButtonEntity):
             (coordinator,),
         )
         self._attr_translation_key = translation_key
+        if description.action is not None:
+            self._attr_translation_placeholders = {"action": description.action}
 
         # Beds that name their memory slots (Octo CAP_MEMINFO reports e.g.
         # Zero-G or Anti-Snore) are far more useful with that name than with
@@ -1812,8 +1853,9 @@ class PairedBedCombinedButton(RenamesInPlace, PlacedInCard, ButtonEntity):
         description: AdjustableBedButtonEntityDescription,
         *,
         spec: ControllerButtonSpec | None = None,
+        shown: ControllerButtonSpec | None = None,
     ) -> None:
-        """Initialize the combined button."""
+        """Initialize the combined button; ``shown`` is how ``spec`` reads on this remote."""
         self._coordinator = coordinator
         self._spec = spec
         self.entity_description = description
@@ -1824,8 +1866,10 @@ class PairedBedCombinedButton(RenamesInPlace, PlacedInCard, ButtonEntity):
         self._attr_unique_id = _paired_entity_unique_id(coordinator, f"{description.key}_both")
         self._attr_device_info = coordinator.device_info
         self._card = _button_card(description)
+        if description.action is not None:
+            self._attr_translation_placeholders = {"action": description.action}
         if spec is not None:
-            _describe_controller_action(self, spec)
+            _describe_controller_action(self, shown or spec)
         if isinstance(coordinator, SingleAddressPairedCoordinator):
             self._attr_extra_state_attributes = {"bed_side": SIDE_BOTH}
 

@@ -306,7 +306,7 @@ async def test_startup_and_movement_use_exact_roles_and_release(hass, monkeypatc
         )
         await controller.hold_control("back_up", 650)
     assert times == [0, 300, 600, 750]
-    assert _writes(client) == [bytes.fromhex("05 02 00 00 00 01 01")] * 3 + [app.STOP]
+    assert _writes(client) == [bytes.fromhex("05 02 00 00 00 01 00")] * 3 + [app.STOP]
     assert all(
         call.args[0] is writer and call.kwargs == {"response": False}
         for call in client.write_gatt_char.await_args_list
@@ -324,9 +324,9 @@ async def test_cancelled_hold_releases_before_the_next_press(hass, monkeypatch):
             await movement
         await controller.lights_toggle()
     assert _writes(client) == [
-        bytes.fromhex("05 02 00 00 00 04 01"),
+        bytes.fromhex("05 02 00 00 00 04 00"),
         app.STOP,
-        bytes.fromhex("05 02 00 02 00 00 01"),
+        bytes.fromhex("05 02 00 02 00 00 00"),
         app.STOP,
     ]
     assert coordinator.client is client
@@ -347,7 +347,7 @@ async def test_pending_release_and_old_status_cannot_cross_a_generation(hass, mo
         coordinator._client = new
         old_notify(sender, MASSAGE_REPORT)
         await movement
-    assert _writes(old) == [bytes.fromhex("05 02 00 00 00 02 01")]
+    assert _writes(old) == [bytes.fromhex("05 02 00 00 00 02 00")]
     new.write_gatt_char.assert_not_awaited()
     publish.assert_not_called()
 
@@ -389,10 +389,10 @@ async def test_public_stop_stays_on_the_admitted_link(hass, monkeypatch, active_
             client.write_gatt_char.side_effect = hold_write
             movement = asyncio.create_task(call("hold_control", control="back_up", duration=3))
             await asyncio.wait_for(write_started.wait(), 2)
-            expected = [bytes.fromhex("05 02 00 00 00 01 01")]
+            expected = [bytes.fromhex("05 02 00 00 00 01 00")]
         else:
             await call("goto_preset", preset=1)
-            expected = [bytes.fromhex("05 02 00 01 00 00 01"), app.STOP]
+            expected = [bytes.fromhex("05 02 00 01 00 00 00"), app.STOP]
             await coordinator._command_lock.acquire()
 
         coordinator.async_ensure_connected.reset_mock()
@@ -469,11 +469,11 @@ async def test_recalls_release_and_memory_programming_requires_confirmation(hass
         assert reset.extra_state_attributes == {"requires_confirmation": True}
         await reset.async_press_confirmed(True)
     assert _writes(client) == [
-        bytes.fromhex("05 02 00 00 20 00 01"),
+        bytes.fromhex("05 02 00 00 20 00 00"),
         app.STOP,
-        *([bytes.fromhex("05 02 00 01 00 00 01")] * 21),
+        *([bytes.fromhex("05 02 00 01 00 00 00")] * 21),
         app.STOP,
-        *([bytes.fromhex("05 02 08 00 10 00 01")] * 21),
+        *([bytes.fromhex("05 02 08 00 10 00 00")] * 21),
         app.STOP,
     ]
 
@@ -497,7 +497,7 @@ async def test_massage_followups_decode_state_without_a_stop_write(hass, monkeyp
         client.write_gatt_char.side_effect = write
         await controller.massage_intensity_down()
     assert times == [0, 300, 600, 900]
-    assert _writes(client) == [bytes.fromhex("05 02 01 80 00 00 01"), *([app.MASSAGE_QUERY] * 3)]
+    assert _writes(client) == [bytes.fromhex("05 02 01 80 00 00 00"), *([app.MASSAGE_QUERY] * 3)]
     publish.assert_called_with(
         runtime.MASSAGE_ACTIVE(True),
         runtime.MASSAGE_INTENSITY(4),
@@ -509,8 +509,8 @@ async def test_massage_followups_decode_state_without_a_stop_write(hass, monkeyp
 @pytest.mark.parametrize(
     ("weekdays", "expected"),
     [
-        (["monday", "tuesday", "wednesday", "thursday", "friday"], "07 05 be 01 07 1e 00 01 01"),
-        ([], "07 05 04 01 07 1e 00 01 01"),
+        (["monday", "tuesday", "wednesday", "thursday", "friday"], "07 05 be 01 07 1e 00 01 00"),
+        ([], "07 05 04 01 07 1e 00 01 00"),
     ],
     ids=["recurring", "once"],
 )
@@ -584,8 +584,8 @@ async def test_alarm_disable_preflights_every_receiver_before_first_setting(
     assert trace == preflight + [
         (address, frame)
         for address, setting in (
-            (ADDRESS, "07 05 be 03 07 1e 00 00 01"),
-            (OTHER, "07 05 84 08 06 2d 00 00 01"),
+            (ADDRESS, "07 05 be 03 07 1e 00 00 00"),
+            (OTHER, "07 05 84 08 06 2d 00 00 00"),
         )
         for frame in [bytes.fromhex(setting)] * 2 + [app.ALARM_QUERY] * 3
     ]
@@ -639,7 +639,7 @@ async def test_alarm_disable_uses_the_latest_report_seen_during_its_query(hass, 
         )
     assert _writes(client) == [
         app.ALARM_QUERY,
-        *([bytes.fromhex("07 05 84 08 06 2d 00 00 01")] * 2),
+        *([bytes.fromhex("07 05 84 08 06 2d 00 00 00")] * 2),
         *([app.ALARM_QUERY] * 3),
     ]
 
@@ -774,5 +774,5 @@ async def test_alarm_disable_cannot_repeat_its_setting_on_a_replacement_link(has
         await hass.services.async_call(
             DOMAIN, "set_alarm", {"device_id": "bed", "enabled": False}, blocking=True
         )
-    assert _writes(client) == [app.ALARM_QUERY, bytes.fromhex("07 05 be 03 07 1e 00 00 01")]
+    assert _writes(client) == [app.ALARM_QUERY, bytes.fromhex("07 05 be 03 07 1e 00 00 00")]
     replacement.write_gatt_char.assert_not_awaited()

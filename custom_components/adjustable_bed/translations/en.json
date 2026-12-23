@@ -6376,16 +6376,16 @@
         "name": "Refresh bed status"
       },
       "junasleep_tilt_up": {
-        "name": "Auxiliary head in"
-      },
-      "junasleep_tilt_down": {
         "name": "Auxiliary head out"
       },
+      "junasleep_tilt_down": {
+        "name": "Auxiliary head in"
+      },
       "junasleep_lumbar_up": {
-        "name": "Waist in"
+        "name": "Waist out"
       },
       "junasleep_lumbar_down": {
-        "name": "Waist out"
+        "name": "Waist in"
       },
       "mattresspoint_on": {
         "name": "Start massage"
@@ -6955,9 +6955,6 @@
       },
       "head_legs": {
         "name": "Head + legs"
-      },
-      "lumbar_pillow": {
-        "name": "Lumbar and pillow"
       },
       "tilt": {
         "name": "Tilt"
@@ -14938,7 +14935,7 @@
         }
       },
       "richmat_easy_rest_timer": {
-        "name": "Timer",
+        "name": "Fan timer",
         "state": {
           "0": "Off",
           "2": "2 hours",
@@ -15324,14 +15321,14 @@
         }
       },
       "innova_control_timer_progress": {
-        "name": "Massage timer",
+        "name": "Fan timer",
         "state": {
-          "0": "0",
+          "0": "Off",
           "1": "1",
-          "2": "2",
-          "3": "3",
+          "2": "2 hours",
+          "3": "3 hours",
           "4": "4",
-          "5": "5"
+          "5": "5 hours"
         }
       },
       "suta_king_koil_massage_mode": {
@@ -15439,6 +15436,9 @@
       },
       "massage_timer": {
         "name": "Massage timer"
+      },
+      "fan_timer": {
+        "name": "Fan timer"
       },
       "massage_left_timer": {
         "name": "Left massage timer"
@@ -15852,6 +15852,13 @@
         "state": {
           "recall": "Recall",
           "armed": "Save"
+        }
+      },
+      "richmat_classic_side": {
+        "name": "Controlled side",
+        "state": {
+          "0": "Left",
+          "1": "Right"
         }
       },
       "richmat_classic_hold": {
@@ -18063,7 +18070,7 @@
         },
         "seconds": {
           "name": "Light duration",
-          "description": "0 keeps the light on. Otherwise choose 1 to 300 seconds."
+          "description": "0 keeps the light on. Otherwise choose 1 to 300 seconds, or whole minutes up to 900 seconds with the OHKAWA app."
         },
         "aroma_times": {
           "name": "Aromatherapy times",
@@ -28369,7 +28376,16 @@
         "nisco_base": "Nisco Base app",
         "position_beds": "Position Beds app",
         "velocity_sleep": "Velocity Sleep app",
-        "perdormire": "普托米亚 (Perdormire) app"
+        "perdormire": "普托米亚 (Perdormire) app",
+        "ilift": "iLift Bed Control app",
+        "zaozuo": "造作新家智能床 app (ZaoZuo)",
+        "fule": "福乐智能 app (Fule)",
+        "brentwood": "Brentwood Base app",
+        "platinum": "Platinum by MLILY app",
+        "dezzen": "Dezzen app",
+        "mika": "MIKA control app",
+        "ohkawa": "OHKAWA app",
+        "fafacasa": "花花卡莎 app (Fafacasa)"
       }
     },
     "setup_start": {

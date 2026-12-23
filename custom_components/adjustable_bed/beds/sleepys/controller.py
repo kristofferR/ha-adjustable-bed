@@ -2,11 +2,9 @@
 
 Reverse-engineered from MFRM Sleepy's Elite app v1.1.4 (com.okin.bedding.sleepy).
 
-Sleepy's Elite beds use two distinct protocols:
-- BOX15: 9-byte commands with checksum via FFE5 service (lumbar support)
-- BOX24: 7-byte commands via OKIN 64-bit service (no lumbar)
-
-The app auto-detects the protocol based on available BLE services.
+- BOX15: nine-byte E6 frames with a checksum on the FFE5 service (lumbar support)
+- BOX24: seven-byte Okin N-frames on the 62741523 service (no lumbar), the
+  service on which the app sends the same frames to its BOX3633
 """
 
 from __future__ import annotations
@@ -15,6 +13,7 @@ import asyncio
 import logging
 from typing import TYPE_CHECKING
 
+from ...codec import okin_nframe
 from ...const import KEESON_BASE_WRITE_CHAR_UUID, SLEEPYS_BOX24_WRITE_CHAR_UUID
 from ...profiles import keeson as keeson_profiles
 from ..base import BedController, ProfileExecution
@@ -38,8 +37,9 @@ class SleepysBox15Commands:
     HEAD_DOWN = 0x02
     FOOT_UP = 0x04
     FOOT_DOWN = 0x08
-    LUMBAR_UP = 0x10
-    LUMBAR_DOWN = 0x20
+    # 0x10 and 0x20 are this box's head tilt.
+    LUMBAR_UP = 0x40
+    LUMBAR_DOWN = 0x80
 
     # Presets (byte 4 + byte 6 combinations) - SMI decoded
     FLAT_BYTE4 = 0x00
@@ -49,24 +49,15 @@ class SleepysBox15Commands:
 
 
 class SleepysBox24Commands:
-    """BOX24 protocol command values (SMI-decoded from blutter output).
+    """BOX24's 32-bit key words, sent as Okin N-frames."""
 
-    7-byte packets (no checksum):
-    [0xA5, 0x5A, 0x00, 0x00, 0x00, 0x20, motor_cmd]
-    """
-
-    HEADER = bytes([0xA5, 0x5A, 0x00, 0x00, 0x00, 0x20])
-
-    # Motor commands (byte 6) - SMI decoded (stored_value >> 1)
-    STOP = 0x00
-    HEAD_UP = 0x01
-    HEAD_DOWN = 0x02
-    FOOT_UP = 0x03
-    FOOT_DOWN = 0x04
-
-    # Presets (byte 6) - SMI decoded
-    FLAT = 0x66
-    ZERO_G = 0x60
+    STOP = 0x00000000
+    HEAD_UP = 0x00000001
+    HEAD_DOWN = 0x00000002
+    FOOT_UP = 0x00000004
+    FOOT_DOWN = 0x00000008
+    FLAT = 0x08000000
+    ZERO_G = 0x00001000
 
 
 class SleepysBox15Controller(ProfileExecution[keeson_profiles.KeesonProfile], BedController):
@@ -260,13 +251,10 @@ class SleepysBox24Controller(BedController):
 
     Protocol characteristics:
     - Service: 62741523-52f9-8864-b1ab-3b3a8d65950b (OKIN 64-bit)
-    - Write characteristic: 62741625-52f9-8864-b1ab-3b3a8d65950b
-    - Command format: 7 bytes (no checksum)
-      [0xA5, 0x5A, 0x00, 0x00, 0x00, 0x20, motor_cmd]
+    - Write characteristic: 62741525-52f9-8864-b1ab-3b3a8d65950b
+      (62741625 is the bed's own notify characteristic)
+    - Command format: 7 bytes (no checksum), [0x05, 0x02, key word, 0x00]
     """
-
-    # BOX24 writes are fire-and-forget.
-    _write_with_response = False
 
     def __init__(self, coordinator: AdjustableBedCoordinator) -> None:
         """Initialize the Sleepy's BOX24 controller."""
@@ -303,15 +291,8 @@ class SleepysBox24Controller(BedController):
         return False
 
     def _build_command(self, motor_cmd: int) -> bytes:
-        """Build a 7-byte BOX24 command packet.
-
-        Args:
-            motor_cmd: Motor/preset command byte
-
-        Returns:
-            7-byte command packet
-        """
-        return SleepysBox24Commands.HEADER + bytes([motor_cmd])
+        """Build a seven-byte N-frame from a key word."""
+        return okin_nframe.frame40(motor_cmd)
 
     # BedController never calls this helper; only this family does, with its own command type.
     async def _move_with_stop(self, motor_cmd: int) -> None:  # ty: ignore[incompatible-method-override]

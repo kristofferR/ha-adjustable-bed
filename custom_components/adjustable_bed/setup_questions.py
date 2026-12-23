@@ -531,6 +531,7 @@ from .profiles import (
     pmt,
     relax_remote,
     richmat_early,
+    richmat_page_apps,
     sealy_smart_life,
     secret_motionbed,
     simmons_plus,
@@ -1969,6 +1970,17 @@ def _classic_seed(
                 return seeded
             if layout not in innova_control.EXCLUDED_LAYOUTS:
                 seeded.setdefault(CONF_PRODUCT_TYPE, layout)
+        return seeded
+    if (page_app := richmat_page_apps.APPS.get(str(variant))) is not None:
+        name = advertised_local_name(discovered)
+        if name is None or not page_app.scan_matches(name):
+            return dict(data)
+        seeded = {**data, CONF_BLE_DEVICE_NAME: name}
+        layout = page_app.layout_for_name(
+            name, russian=hass.config.language.partition("-")[0] == "ru"
+        )
+        if layout is not None:
+            seeded.setdefault(CONF_PRODUCT_TYPE, layout)
         return seeded
     if variant != maxprime.APP:
         return dict(data)
@@ -5788,7 +5800,7 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
                 default=OPTIONAL,
                 text=True,
                 advanced=True,
-                when={"field": CONF_PROTOCOL_VARIANT, "operator": ConditionOperator.IN, "value": ["dreamlab2", "tss_remote", "homezone", "innova2"]},
+                when={"field": CONF_PROTOCOL_VARIANT, "operator": ConditionOperator.IN, "value": ["dreamlab2", "tss_remote", "homezone", "innova2", *richmat_page_apps.APPS]},
             ),
         ),
         normalize=_classic_normalize,

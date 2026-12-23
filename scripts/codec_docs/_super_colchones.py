@@ -13,7 +13,7 @@ def render() -> str:
             for p in app.PROFILES.values()
         )),
         _table(("GATT route", "Service", "Write", "Nominal notify", "Wire"), (
-            (key, f"`{route.service_uuid}`", f"`{route.write_uuid}`", f"`{route.notify_uuid}`", "framed" if key == "n1" else "raw")
+            (key, f"`{route.service_uuid}`", f"`{route.write_uuid}`", f"`{route.notify_uuid}`", "raw" if route.single else "framed")
             for key in app.ROUTES for route in (codec.TRANSPORTS[key],)
         )),
         _table(("Action", "Raw", "Framed", "Alternate raw", "Alternate framed", "Products"), (

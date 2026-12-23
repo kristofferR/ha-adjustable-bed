@@ -594,6 +594,7 @@ actions; its bounded `hold_control` behavior has separate timing in the
 | Vitapur RisePro app | `vitapur_risepro` | 1 | 100 ms |
 | Zinus智能 app | `zinus` | 1 | 150 ms |
 | アシステック / ASSISTEC / Yamada app | `yamada` | 4 | 300 ms |
+| 花花卡莎 (Fafacasa) app | `fafacasa` | 8 | 120 ms |
 | 라클라우드 파라오 모션케어 app (BODYFRIEND LACLOUD Pharaoh) | `lacloud_pharaoh` | 10 | 120 ms |
 
 Every other bed type defaults to 10 pulses 100 ms apart.
@@ -826,6 +827,7 @@ app, separate the beds, Reconfigure that bed, then combine them again.
 | ErgoSportive | Choose the [remote subset](beds/sleep-assistant.md#ergosportive-subset), explicit standard or Hardware221 release, and only controls your remote offers. Sensor readings require the confirmed OldDSP normal stream; automatic firmware/model selection is unavailable. |
 | Eshine | [Explicit app profile](beds/richmat.md#eshine) with a fixed head, feet, lumbar, pillow, massage and light layout. |
 | eShine E2000 / E3000 / E3100 / E5000 | [The product the app shows](beds/okin-nframe.md#eshine); E3000 and E3100 are one choice. Each bed of a combined pair keeps its own; Left and Right controls on one address are not available. |
+| Fafacasa (花花卡莎) | [Choose the app, then the four characters of your remote or control box](beds/richmat.md#fafacasa), or Automatic to read them from the Bluetooth name. |
 | Fangchuibo (纺锤波) | Only the Bluetooth address. The [mattress](beds/fangchuibo.md#choosing-a-profile) reports whether it is set for one or two sleepers. |
 | Fisiosonno | Choose the [Fisiosonno app](beds/ativita.md#fisiosonno) and Bluetooth address. The bed reports the available controls. |
 | FitBed | [Single or double mattress](beds/fitbed.md#setup), and whether the app shows an adjustment speed button. Double mattresses use Left and Right controls on one address. |
@@ -846,6 +848,7 @@ app, separate the beds, Reconfigure that bed, then combine them again.
 | HomeLink | [Select the electric bed](beds/homelink.md#setup), a local BlueZ adapter, the source family and an existing network address or a new device ID. Registration requires separate confirmation. |
 | iBedFLEX, BlueTec, Rezet and NGmatt | The [mattress type and who sleeps where](beds/aireloom-adapt.md#ibedflex). Setup asks for the four-digit bed key only if the mattress refuses the default one. |
 | iCtrl | Choose [iCtrl X1, iCtrlK1 or iCtrl B1](beds/ictrl-x1.md#choosing-a-profile). The bed reports its layout when it connects. |
+| iLift, ZaoZuo, Fule, Brentwood Base, Platinum by MLILY, Dezzen, MIKA, OHKAWA | [Choose your app, then the four characters of your remote or control box](beds/richmat.md#richmat-download-page-apps). Setup suggests the ones in the Bluetooth name. |
 | Innova Control | Choose **Innova Control app**, then the remote layout or concrete model-picker choice. It is a different app from INNOVA. Mode tabs remain logical modes, not paired bed sides. Optional light and aroma entities require capability replies on the current connection. See [Innova Control](beds/richmat.md#innova-control). |
 | INNOVA Sleep System | Choose the [bed type](beds/innova-sleep-system.md#bed-types) the app shows in its settings. It is a different app from INNOVA and Innova Control. |
 | Instant Comfort | Select **Instant Comfort app** and the [air-unit or base route](beds/personal-comfort.md#instant-comfort). Air units and bases are separate devices. Base setup asks for its model; ANM V5 asks for its two- or four-channel pressure layout. Combine only two Instant Comfort base entries, each with its own model and route; the air unit stays separate. |

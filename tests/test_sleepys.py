@@ -14,6 +14,7 @@ from homeassistant.const import CONF_ADDRESS, CONF_NAME
 from homeassistant.core import HomeAssistant
 from pytest_homeassistant.common import MockConfigEntry
 
+from custom_components.adjustable_bed.beds.sleepys.app_routes import ROUTES
 from custom_components.adjustable_bed.beds.sleepys.box25 import (
     Box25Commands,
     SleepysBox25Controller,
@@ -36,9 +37,7 @@ from custom_components.adjustable_bed.const import (
     CONF_PREFERRED_ADAPTER,
     CONF_PROTOCOL_VARIANT,
     DOMAIN,
-    KEESON_BASE_WRITE_CHAR_UUID,
     NORDIC_UART_WRITE_CHAR_UUID,
-    SLEEPYS_BOX24_WRITE_CHAR_UUID,
     SLEEPYS_BOX25_VARIANT_LEGACY,
     SLEEPYS_BOX25_VARIANT_STAR,
     VARIANT_AUTO,
@@ -164,8 +163,8 @@ class TestSleepysBox15Commands:
         assert SleepysBox15Commands.HEAD_DOWN == 0x02
         assert SleepysBox15Commands.FOOT_UP == 0x04
         assert SleepysBox15Commands.FOOT_DOWN == 0x08
-        assert SleepysBox15Commands.LUMBAR_UP == 0x10
-        assert SleepysBox15Commands.LUMBAR_DOWN == 0x20
+        assert SleepysBox15Commands.LUMBAR_UP == 0x40
+        assert SleepysBox15Commands.LUMBAR_DOWN == 0x80
 
     def test_preset_byte_values(self):
         """Verify preset command byte values."""
@@ -175,26 +174,51 @@ class TestSleepysBox15Commands:
         assert SleepysBox15Commands.ZERO_G_BYTE6 == 0x00
 
 
-class TestSleepysBox24Commands:
-    """Test BOX24 command constants."""
-
-    def test_header_is_6_bytes(self):
-        """Header should be exactly 6 bytes."""
-        assert len(SleepysBox24Commands.HEADER) == 6
-        assert bytes([0xA5, 0x5A, 0x00, 0x00, 0x00, 0x20]) == SleepysBox24Commands.HEADER
-
-    def test_motor_command_values(self):
-        """Verify motor command values."""
-        assert SleepysBox24Commands.STOP == 0x00
-        assert SleepysBox24Commands.HEAD_UP == 0x01
-        assert SleepysBox24Commands.HEAD_DOWN == 0x02
-        assert SleepysBox24Commands.FOOT_UP == 0x03
-        assert SleepysBox24Commands.FOOT_DOWN == 0x04
-
-    def test_preset_command_values(self):
-        """Verify preset command values."""
-        assert SleepysBox24Commands.FLAT == 0x66
-        assert SleepysBox24Commands.ZERO_G == 0x60
+@pytest.mark.parametrize(
+    ("bed_type", "selector", "extra"),
+    [
+        (
+            BED_TYPE_SLEEPYS_BOX15,
+            "BOX15",
+            {"lumbarUp": "move_lumbar_up", "lumbarDown": "move_lumbar_down"},
+        ),
+        # The app's box on this receiver's 62741523 service.
+        (BED_TYPE_SLEEPYS_BOX24, "BOX3633", {}),
+    ],
+)
+async def test_receivers_send_the_apps_own_frames(
+    hass: HomeAssistant,
+    mock_sleepys_box15_config_entry_data: dict,
+    mock_coordinator_connected,
+    bed_type: str,
+    selector: str,
+    extra: dict[str, str],
+) -> None:
+    entry = MockConfigEntry(
+        domain=DOMAIN, data={**mock_sleepys_box15_config_entry_data, CONF_BED_TYPE: bed_type}
+    )
+    entry.add_to_hass(hass)
+    coordinator = AdjustableBedCoordinator(hass, entry)
+    await coordinator.async_connect()
+    controller = coordinator.controller
+    controller.write_command = AsyncMock()
+    stop = ROUTES["stop", selector]
+    assert stop.write_characteristic.lower() in controller.control_characteristic_uuid
+    keys = {
+        "headUp": "move_head_up",
+        "headDown": "move_head_down",
+        "footUp": "move_feet_up",
+        "footDown": "move_feet_down",
+        "flatPosition": "preset_flat",
+        "zeroGravity": "preset_zero_g",
+        "stop": "stop_all",
+        **extra,
+    }
+    for key, method in keys.items():
+        controller.write_command.reset_mock()
+        await getattr(controller, method)()
+        sent = list(dict.fromkeys(call.args[0] for call in controller.write_command.call_args_list))
+        assert sent == list(dict.fromkeys((ROUTES[key, selector].payload, stop.payload))), key
 
 
 # -----------------------------------------------------------------------------
@@ -568,91 +592,6 @@ class TestSleepysBox24Controller:
         assert coordinator.controller.supports_memory_programming is False
 
 
-class TestSleepysBox24CommandFormat:
-    """Test BOX24 command packet format."""
-
-    async def test_command_is_7_bytes(
-        self,
-        hass: HomeAssistant,
-        mock_sleepys_box24_config_entry,
-        mock_coordinator_connected,
-    ):
-        """BOX24 commands should be exactly 7 bytes."""
-        coordinator = AdjustableBedCoordinator(hass, mock_sleepys_box24_config_entry)
-        await coordinator.async_connect()
-
-        command = coordinator.controller._build_command(SleepysBox24Commands.HEAD_UP)
-        assert len(command) == 7
-
-    async def test_command_header(
-        self,
-        hass: HomeAssistant,
-        mock_sleepys_box24_config_entry,
-        mock_coordinator_connected,
-    ):
-        """Commands should start with correct header."""
-        coordinator = AdjustableBedCoordinator(hass, mock_sleepys_box24_config_entry)
-        await coordinator.async_connect()
-
-        command = coordinator.controller._build_command(SleepysBox24Commands.HEAD_UP)
-        assert command[0:6] == SleepysBox24Commands.HEADER
-
-    async def test_command_last_byte_is_motor_cmd(
-        self,
-        hass: HomeAssistant,
-        mock_sleepys_box24_config_entry,
-        mock_coordinator_connected,
-    ):
-        """Last byte should be the motor/preset command."""
-        coordinator = AdjustableBedCoordinator(hass, mock_sleepys_box24_config_entry)
-        await coordinator.async_connect()
-
-        command = coordinator.controller._build_command(SleepysBox24Commands.FOOT_DOWN)
-        assert command[6] == SleepysBox24Commands.FOOT_DOWN
-
-    async def test_stop_command_format(
-        self,
-        hass: HomeAssistant,
-        mock_sleepys_box24_config_entry,
-        mock_coordinator_connected,
-    ):
-        """STOP command should have correct format."""
-        coordinator = AdjustableBedCoordinator(hass, mock_sleepys_box24_config_entry)
-        await coordinator.async_connect()
-
-        command = coordinator.controller._build_command(SleepysBox24Commands.STOP)
-        expected = bytes([0xA5, 0x5A, 0x00, 0x00, 0x00, 0x20, 0x00])
-        assert command == expected
-
-    async def test_flat_preset_command_format(
-        self,
-        hass: HomeAssistant,
-        mock_sleepys_box24_config_entry,
-        mock_coordinator_connected,
-    ):
-        """FLAT preset command should have correct format."""
-        coordinator = AdjustableBedCoordinator(hass, mock_sleepys_box24_config_entry)
-        await coordinator.async_connect()
-
-        command = coordinator.controller._build_command(SleepysBox24Commands.FLAT)
-        expected = bytes([0xA5, 0x5A, 0x00, 0x00, 0x00, 0x20, 0x66])
-        assert command == expected
-
-    async def test_zero_g_preset_command_format(
-        self,
-        hass: HomeAssistant,
-        mock_sleepys_box24_config_entry,
-        mock_coordinator_connected,
-    ):
-        """ZERO_G preset command should have correct format."""
-        coordinator = AdjustableBedCoordinator(hass, mock_sleepys_box24_config_entry)
-        await coordinator.async_connect()
-
-        command = coordinator.controller._build_command(SleepysBox24Commands.ZERO_G)
-        expected = bytes([0xA5, 0x5A, 0x00, 0x00, 0x00, 0x20, 0x60])
-        assert command == expected
-
-
 class TestSleepysBox24Movement:
     """Test BOX24 movement commands."""
 
@@ -671,7 +610,7 @@ class TestSleepysBox24Movement:
 
         calls = mock_client.write_gatt_char.call_args_list
         first_call_data = calls[0][0][1]
-        assert first_call_data[6] == SleepysBox24Commands.HEAD_UP
+        assert first_call_data[5] == SleepysBox24Commands.HEAD_UP
 
     async def test_move_head_down_sends_command(
         self,
@@ -688,7 +627,7 @@ class TestSleepysBox24Movement:
 
         calls = mock_client.write_gatt_char.call_args_list
         first_call_data = calls[0][0][1]
-        assert first_call_data[6] == SleepysBox24Commands.HEAD_DOWN
+        assert first_call_data[5] == SleepysBox24Commands.HEAD_DOWN
 
     async def test_move_feet_up_sends_command(
         self,
@@ -705,7 +644,7 @@ class TestSleepysBox24Movement:
 
         calls = mock_client.write_gatt_char.call_args_list
         first_call_data = calls[0][0][1]
-        assert first_call_data[6] == SleepysBox24Commands.FOOT_UP
+        assert first_call_data[5] == SleepysBox24Commands.FOOT_UP
 
     async def test_move_feet_down_sends_command(
         self,
@@ -722,7 +661,7 @@ class TestSleepysBox24Movement:
 
         calls = mock_client.write_gatt_char.call_args_list
         first_call_data = calls[0][0][1]
-        assert first_call_data[6] == SleepysBox24Commands.FOOT_DOWN
+        assert first_call_data[5] == SleepysBox24Commands.FOOT_DOWN
 
     async def test_stop_all_sends_stop_command(
         self,
@@ -739,7 +678,7 @@ class TestSleepysBox24Movement:
 
         calls = mock_client.write_gatt_char.call_args_list
         call_data = calls[0][0][1]
-        assert call_data[6] == SleepysBox24Commands.STOP
+        assert call_data[5] == SleepysBox24Commands.STOP
 
     async def test_movement_sends_stop_after_command(
         self,
@@ -756,195 +695,12 @@ class TestSleepysBox24Movement:
 
         calls = mock_client.write_gatt_char.call_args_list
         last_call_data = calls[-1][0][1]
-        assert last_call_data[6] == SleepysBox24Commands.STOP
-
-
-class TestSleepysBox24Presets:
-    """Test BOX24 preset commands."""
-
-    async def test_preset_flat_sends_correct_command(
-        self,
-        hass: HomeAssistant,
-        mock_sleepys_box24_config_entry,
-        mock_coordinator_connected,
-    ):
-        """preset_flat should send FLAT command."""
-        coordinator = AdjustableBedCoordinator(hass, mock_sleepys_box24_config_entry)
-        await coordinator.async_connect()
-        mock_client = coordinator._client
-
-        await coordinator.controller.preset_flat()
-
-        calls = mock_client.write_gatt_char.call_args_list
-        first_call_data = calls[0][0][1]
-        assert first_call_data[6] == SleepysBox24Commands.FLAT
-
-    async def test_preset_zero_g_sends_correct_command(
-        self,
-        hass: HomeAssistant,
-        mock_sleepys_box24_config_entry,
-        mock_coordinator_connected,
-    ):
-        """preset_zero_g should send ZERO_G command."""
-        coordinator = AdjustableBedCoordinator(hass, mock_sleepys_box24_config_entry)
-        await coordinator.async_connect()
-        mock_client = coordinator._client
-
-        await coordinator.controller.preset_zero_g()
-
-        calls = mock_client.write_gatt_char.call_args_list
-        first_call_data = calls[0][0][1]
-        assert first_call_data[6] == SleepysBox24Commands.ZERO_G
-
-    async def test_preset_sends_stop_after(
-        self,
-        hass: HomeAssistant,
-        mock_sleepys_box24_config_entry,
-        mock_coordinator_connected,
-    ):
-        """Presets should send STOP after preset command."""
-        coordinator = AdjustableBedCoordinator(hass, mock_sleepys_box24_config_entry)
-        await coordinator.async_connect()
-        mock_client = coordinator._client
-
-        await coordinator.controller.preset_flat()
-
-        calls = mock_client.write_gatt_char.call_args_list
-        last_call_data = calls[-1][0][1]
-        assert last_call_data[6] == SleepysBox24Commands.STOP
-
-    async def test_preset_memory_logs_warning(
-        self,
-        hass: HomeAssistant,
-        mock_sleepys_box24_config_entry,
-        mock_coordinator_connected,
-        caplog,
-    ):
-        """preset_memory should log warning that it's not supported."""
-        coordinator = AdjustableBedCoordinator(hass, mock_sleepys_box24_config_entry)
-        await coordinator.async_connect()
-
-        await coordinator.controller.preset_memory(1)
-
-        assert "don't support memory presets" in caplog.text
-
-    async def test_program_memory_logs_warning(
-        self,
-        hass: HomeAssistant,
-        mock_sleepys_box24_config_entry,
-        mock_coordinator_connected,
-        caplog,
-    ):
-        """program_memory should log warning that it's not supported."""
-        coordinator = AdjustableBedCoordinator(hass, mock_sleepys_box24_config_entry)
-        await coordinator.async_connect()
-
-        await coordinator.controller.program_memory(1)
-
-        assert "don't support programming memory presets" in caplog.text
+        assert last_call_data[5] == SleepysBox24Commands.STOP
 
 
 # -----------------------------------------------------------------------------
 # Protocol Difference Tests
 # -----------------------------------------------------------------------------
-
-
-class TestSleepysProtocolDifferences:
-    """Test differences between BOX15 and BOX24 protocols."""
-
-    async def test_box15_has_lumbar_box24_does_not(
-        self,
-        hass: HomeAssistant,
-        mock_sleepys_box15_config_entry,
-        mock_sleepys_box24_config_entry,
-        mock_coordinator_connected,
-    ):
-        """BOX15 supports lumbar, BOX24 does not."""
-        box15_coordinator = AdjustableBedCoordinator(hass, mock_sleepys_box15_config_entry)
-        await box15_coordinator.async_connect()
-
-        box24_coordinator = AdjustableBedCoordinator(hass, mock_sleepys_box24_config_entry)
-        await box24_coordinator.async_connect()
-
-        assert box15_coordinator.controller.has_lumbar_support is True
-        assert box24_coordinator.controller.has_lumbar_support is False
-
-    async def test_box15_command_length_9_box24_length_7(
-        self,
-        hass: HomeAssistant,
-        mock_sleepys_box15_config_entry,
-        mock_sleepys_box24_config_entry,
-        mock_coordinator_connected,
-    ):
-        """BOX15 uses 9-byte commands, BOX24 uses 7-byte commands."""
-        box15_coordinator = AdjustableBedCoordinator(hass, mock_sleepys_box15_config_entry)
-        await box15_coordinator.async_connect()
-
-        box24_coordinator = AdjustableBedCoordinator(hass, mock_sleepys_box24_config_entry)
-        await box24_coordinator.async_connect()
-
-        box15_cmd = box15_coordinator.controller._build_motor_command(SleepysBox15Commands.HEAD_UP)
-        box24_cmd = box24_coordinator.controller._build_command(SleepysBox24Commands.HEAD_UP)
-        assert len(box15_cmd) == 9
-        assert len(box24_cmd) == 7
-
-    async def test_box15_has_checksum_box24_does_not(
-        self,
-        hass: HomeAssistant,
-        mock_sleepys_box15_config_entry,
-        mock_sleepys_box24_config_entry,
-        mock_coordinator_connected,
-    ):
-        """BOX15 commands have checksum, BOX24 do not."""
-        box15_coordinator = AdjustableBedCoordinator(hass, mock_sleepys_box15_config_entry)
-        await box15_coordinator.async_connect()
-
-        box24_coordinator = AdjustableBedCoordinator(hass, mock_sleepys_box24_config_entry)
-        await box24_coordinator.async_connect()
-
-        box15_cmd = box15_coordinator.controller._build_motor_command(SleepysBox15Commands.HEAD_UP)
-        # BOX15 checksum is in last byte
-        expected_checksum = codec.checksum(box15_cmd[0:8])
-        assert box15_cmd[8] == expected_checksum
-
-        # BOX24 has no checksum - last byte is the command itself
-        box24_cmd = box24_coordinator.controller._build_command(SleepysBox24Commands.HEAD_UP)
-        assert box24_cmd[6] == SleepysBox24Commands.HEAD_UP
-
-    async def test_different_characteristic_uuids(
-        self,
-        hass: HomeAssistant,
-        mock_sleepys_box15_config_entry,
-        mock_sleepys_box24_config_entry,
-        mock_coordinator_connected,
-    ):
-        """BOX15 and BOX24 use different characteristic UUIDs."""
-        box15_coordinator = AdjustableBedCoordinator(hass, mock_sleepys_box15_config_entry)
-        await box15_coordinator.async_connect()
-
-        box24_coordinator = AdjustableBedCoordinator(hass, mock_sleepys_box24_config_entry)
-        await box24_coordinator.async_connect()
-
-        assert (
-            box15_coordinator.controller.control_characteristic_uuid == KEESON_BASE_WRITE_CHAR_UUID
-        )
-        assert (
-            box24_coordinator.controller.control_characteristic_uuid
-            == SLEEPYS_BOX24_WRITE_CHAR_UUID
-        )
-
-    def test_different_headers(self):
-        """BOX15 and BOX24 use different header bytes."""
-        assert bytes([0xA5, 0x5A, 0x00, 0x00, 0x00, 0x20]) == SleepysBox24Commands.HEADER
-
-    def test_different_foot_command_values(self):
-        """BOX15 and BOX24 use different values for foot commands."""
-        # BOX15: FOOT_UP=0x04, FOOT_DOWN=0x08
-        assert SleepysBox15Commands.FOOT_UP == 0x04
-        assert SleepysBox15Commands.FOOT_DOWN == 0x08
-        # BOX24: FOOT_UP=0x03, FOOT_DOWN=0x04
-        assert SleepysBox24Commands.FOOT_UP == 0x03
-        assert SleepysBox24Commands.FOOT_DOWN == 0x04
 
 
 class TestSleepysBox25Controller:

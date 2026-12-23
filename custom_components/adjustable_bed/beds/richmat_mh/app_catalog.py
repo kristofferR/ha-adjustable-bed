@@ -7,7 +7,7 @@ from functools import cache
 from pathlib import Path
 
 from ...catalog_json import Node, load
-from ...profiles import posh_lavish, rmbed
+from ...profiles import fafacasa, posh_lavish, rmbed
 from ...profiles.richmat_mh_apps import APPS, models
 from .controller import Control, Features, Model
 
@@ -113,6 +113,65 @@ def _rmbed_surfaces(app: str) -> dict[str, Surface]:
     return result
 
 
+def _fafacasa_surfaces() -> dict[str, Surface]:
+    """MLILY Supreme's button pages with this app's differences, and only the pages it has."""
+    shared = _surfaces(fafacasa.TABLE)
+    keys = {c.code: c for s in shared.values() for c in s.model.controls if c.route == "L"}
+    # A lone arrow of the shared table is one of a pair here.
+    keys |= {
+        c.code: c
+        for s in shared.values()
+        for c in s.model.controls
+        if c.route == "L" and c.kind in ("up", "down")
+    }
+    plain = Features(
+        led=False, btn_led=False, aroma=False, snore=False, music=False, sleep=False,
+        sleep_type=None, speech=False, smart_set_lock=False, smart_light_lock=False,
+        new_alarm=False, alarm=(), snore_list=(), alarm_call=(), angles=(), intensity=(),
+        motor_modes=(), call=False,
+    )
+    result = {}
+    for model in models(fafacasa.APP):
+        base = shared[model].model
+        labels = fafacasa.UZRM_LABELS if model == fafacasa.AIR_MATTRESS else fafacasa.LABELS
+        controls = [
+            keys[c.code] if c.kind == "press" and c.keep_ms else c
+            for c in base.controls
+            if c.route == "L" and c.code not in fafacasa.REMOVED.get(model, ())
+        ]
+        for code in fafacasa.ADDED.get(model, ()):
+            # A second arrow goes beside the first, any other key last.
+            group = [i for i, c in enumerate(controls) if c.group == keys[code].group]
+            controls.insert(group[-1] + 1 if group else len(controls), keys[code])
+        result[model] = Surface(
+            Model(
+                fafacasa.APP,
+                model,
+                tuple(
+                    c._replace(
+                        keep_ms=fafacasa.HOLD_REFRESH_MS
+                        if c.kind in ("up", "down") or c.code in fafacasa.HELD
+                        else 0,
+                        label=labels.get(c.code, c.label),
+                    )
+                    for c in controls
+                ),
+                plain._replace(
+                    led=model == fafacasa.COLOUR_LIGHT,
+                    aroma=model in fafacasa.AROMA,
+                    alarm=fafacasa.UZRM_ALARM
+                    if model == fafacasa.AIR_MATTRESS
+                    else base.features.alarm,
+                ),
+            ),
+            {"SINGLE": ()},
+            (),
+            (),
+            (),
+        )
+    return result
+
+
 @cache
 def _surfaces(app: str) -> dict[str, Surface]:
     """Load off the HA event loop, only for the explicitly selected app."""
@@ -122,6 +181,8 @@ def _surfaces(app: str) -> dict[str, Surface]:
         return _posh_surfaces()
     if app in rmbed.BUILDS:
         return _rmbed_surfaces(app)
+    if app == fafacasa.APP:
+        return _fafacasa_surfaces()
     result = {}
     for model, node in load(Path(__file__).with_name("data"), app).entries().items():
         record = node.record("controls", "features", "mode_groups", "aliases", "speech", "remote_long")

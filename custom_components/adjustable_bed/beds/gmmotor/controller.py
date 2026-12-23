@@ -34,7 +34,8 @@ from ..entity_specs import (
     ControllerStateSensorSpec,
     MotorControlSpec,
 )
-from ..richmat.labels import function_label, tap_saves
+from ..richmat.fans import FanRemote, fan_remote
+from ..richmat.labels import PRESS_SETTING, function_label, tap_saves
 from .catalog_types import Phase
 from .notifications import Event, Value, common, desk21, extra
 from .profiles import Action, command_name, load_profile
@@ -81,7 +82,10 @@ def _name(action: Action) -> str:
 
 
 def _label(action: Action) -> str:
-    return function_label(_name(action).replace("VersionOne", ""))
+    name = _name(action)
+    if name in PRESS_SETTING and any(row[0] != row[2] for row in action.transitions):
+        return PRESS_SETTING[name]
+    return function_label(name.replace("VersionOne", ""))
 
 
 def _is_flat(action: Action) -> bool:
@@ -165,6 +169,10 @@ class GmmotorController(BedController, GmmotorActions):
         )
 
     @property
+    def fan_remote(self) -> FanRemote | None:
+        return fan_remote(self.profile.key)
+
+    @property
     def control_characteristic_uuid(self) -> str:
         return self._transport.write.uuid if self._transport else ""
 
@@ -242,7 +250,7 @@ class GmmotorController(BedController, GmmotorActions):
             return False
         phase: Phase = "long" if key.endswith("_long") or action.gesture == 2 else "normal"
         if phase == "normal" and action.codes(phase, self._ui_state) == {0}:
-            # BRRM, YFRM and YGRM save only after Foot up and head down; until
+            # BRRM, YFRM and YGRM save only after Press and hold; until
             # then the key sends an empty command.
             return not _tap_saves(action)
         return any(row[0] == self._ui_state and row[1] == phase for row in action.transitions)
