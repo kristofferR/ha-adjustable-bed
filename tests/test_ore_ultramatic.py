@@ -139,6 +139,25 @@ async def test_p1_presets_save_massage_and_native_entities(hass, target):
     assert not any(e.unique_id.endswith("_ore_ultramatic_massage_toggle") for e in buttons)
 
 
+@pytest.mark.parametrize("between", ("stop", "save"))
+async def test_a_recall_after_stop_or_save_moves_the_bed(target, between):
+    coordinator, client = await target()
+    recall, stop = "e5fe160100000104", "e5fe160000000006"
+
+    async def press():
+        await coordinator.async_execute_controller_command(lambda c: c.preset_zero_g())
+        return _written(client)[-1]
+
+    with virtual_clock():
+        assert await press() == recall
+        if between == "stop":
+            await coordinator.async_stop_command()
+        else:
+            await coordinator.async_execute_controller_command(lambda c: c.program_zero_g())
+        assert await press() == recall
+        assert await press() == stop
+
+
 async def test_p2_native_buttons_and_held_preset(hass, target):
     coordinator, client = await target("P2")
     ctrl = coordinator.controller

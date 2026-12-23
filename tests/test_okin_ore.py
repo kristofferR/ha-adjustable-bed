@@ -13,6 +13,7 @@ from pytest_homeassistant.common import MockConfigEntry
 from custom_components.adjustable_bed.beds.okin_ore import (
     OkinOreCommands,
 )
+from custom_components.adjustable_bed.button import _button_entities_for
 from custom_components.adjustable_bed.codec import okin_ore
 from custom_components.adjustable_bed.const import (
     BED_TYPE_OKIN_ORE,
@@ -202,4 +203,35 @@ class TestOkinOreController:
             expected_down,
             expected_down,
             expected_down,
+        ]
+
+    @pytest.mark.parametrize(
+        ("key", "command"),
+        [
+            ("massage_wave_next", OkinOreCommands.CMD_WAVE_PLUS),
+            ("massage_wave_previous", OkinOreCommands.CMD_WAVE_MINUS),
+        ],
+    )
+    async def test_wave_buttons_send_the_wave_steps(
+        self,
+        hass: HomeAssistant,
+        mock_okin_ore_config_entry,
+        mock_coordinator_connected,
+        mock_bleak_client: MagicMock,
+        key: str,
+        command: int,
+    ):
+        coordinator = AdjustableBedCoordinator(hass, mock_okin_ore_config_entry)
+        await coordinator.async_connect()
+        mock_bleak_client.write_gatt_char.reset_mock()
+
+        (button,) = (
+            entity
+            for entity in _button_entities_for(hass, coordinator)
+            if (entity.unique_id or "").endswith(f"_{key}")
+        )
+        await button.async_press()
+
+        assert [call.args[1] for call in mock_bleak_client.write_gatt_char.call_args_list] == [
+            okin_ore.frame(command)
         ]

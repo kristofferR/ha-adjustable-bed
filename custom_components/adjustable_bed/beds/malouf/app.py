@@ -619,6 +619,10 @@ class MaloufAppController(ProfileExecution[MaloufAppProfile], BedController):
         return False
 
     @property
+    def supports_light_toggle_control(self) -> bool:
+        return self.supports_lights
+
+    @property
     def supports_light_state_feedback(self) -> bool:
         return self.supports_lights and self._transport in {"okin_legacy", "okin_new"}
 
@@ -859,7 +863,7 @@ class MaloufAppController(ProfileExecution[MaloufAppProfile], BedController):
         if state.massage_remaining_minutes != self._massage_remaining:
             self._massage_remaining = state.massage_remaining_minutes
             updates.append(MASSAGE_REMAINING_MINUTES(self._massage_remaining))
-        if self._transport != "okin_custom" and state.light_status != self._light_status:
+        if self.supports_light_state_feedback and state.light_status != self._light_status:
             self._light_status = state.light_status
             # RemoteFragment.setLightStatus selects the light for every
             # nonzero integer, including signed legacy notification values.

@@ -15,6 +15,7 @@ from ...card import CARD_MASSAGE
 from ...codec import jiecang as codec
 from ...command_scheduler import current_command_context, note_frame_skipped
 from ...const import CONF_HAS_LIGHT, CONF_HAS_MASSAGE, CONF_JIECANG_APP_TRANSPORT
+from ...controller_state import StateUpdate
 from ...errors import BedNotConnectedError, invalid
 from ...profiles.jiecang import (
     MOTION_LIGHT_DEFAULT,
@@ -289,7 +290,14 @@ class MotionController(QualifiedJiecangController[_Session], YogaPresetActions):
         return alarm.head_massage_level, alarm.foot_massage_level
 
     async def _write_alarm(self, state: codec.AlarmState, frame: bytes) -> None:
-        await self.write_command(frame)
+        session = self._live()
+
+        def written() -> None:
+            # Turning the alarm off later repeats this time, not an older reported one.
+            if self._current(session):
+                self._alarm = state
+
+        await self._write(session, frame, self._coordinator.cancel_command, on_written=written)
 
     @property
     def supports_preset_yoga(self) -> bool:
@@ -492,9 +500,13 @@ class MotionController(QualifiedJiecangController[_Session], YogaPresetActions):
     def _publish_rgb(self, rgb: codec.RGBState) -> None:
         self.forward_controller_state_updates(
             UNDER_BED_LIGHTS_ON(rgb.on), UNDER_BED_LIGHTS_RGB((rgb.red, rgb.green, rgb.blue)),
-            LIGHT_LEVEL(rgb.brightness),
-            LIGHT_TIMER_OPTION(str(rgb.seconds) if rgb.seconds in MOTION_LIGHT_TIMERS else None),
+            LIGHT_LEVEL(rgb.brightness), self._timer_update(rgb),
         )
+
+    @staticmethod
+    def _timer_update(rgb: codec.RGBState) -> StateUpdate:
+        """Another app can store a time this one does not offer."""
+        return LIGHT_TIMER_OPTION(str(rgb.seconds) if rgb.seconds in MOTION_LIGHT_TIMERS else None)
 
     def _known_rgb(self) -> codec.RGBState:
         self._live()
@@ -578,14 +590,14 @@ class MotionController(QualifiedJiecangController[_Session], YogaPresetActions):
         session = self._live()
         cancel = self._coordinator.cancel_command
 
-        def submitted() -> None:
+        def written() -> None:
             if self._rgb is previous:
                 self._rgb = rgb
                 self._light_on = True
 
         with self.sent_state(
             UNDER_BED_LIGHTS_ON(True), UNDER_BED_LIGHTS_RGB((rgb.red, rgb.green, rgb.blue)),
-            LIGHT_LEVEL(rgb.brightness), LIGHT_TIMER_OPTION(str(rgb.seconds)),
+            LIGHT_LEVEL(rgb.brightness), self._timer_update(rgb),
             is_current=lambda: self._current(session) and self._rgb is rgb,
         ):
             loop = asyncio.get_running_loop()
@@ -595,8 +607,9 @@ class MotionController(QualifiedJiecangController[_Session], YogaPresetActions):
                 nonlocal started
                 started = loop.time()
 
-            if await self._write(session, self._rgb_frame(rgb), cancel, on_submit=mark_start):
-                submitted()
+            if await self._write(
+                session, self._rgb_frame(rgb), cancel, on_submit=mark_start, on_written=written,
+            ):
                 for sent in range(1, repeats + 1):
                     wait = sent * 100 - (loop.time() - started) * 1000 if self.profile.fixed_rate else 100
                     # Every repeat is the same complete state, so a STOP here loses nothing.

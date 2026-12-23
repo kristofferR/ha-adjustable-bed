@@ -741,6 +741,27 @@ async def test_sleep_toggle_uses_fresh_report_instead_of_reconnect_defaults(slee
     assert packets == expected
 
 
+async def test_a_status_after_the_anti_snore_step_does_not_reverse_the_sleep_request():
+    c = await ready("P4")
+    sleep = next(s for s in c.controller_switch_specs if s.key == "adjustamattress_sleep")
+    status = bytearray((165, 11, *(0,) * 12, 3, 0, 1, 0, 0, 0))
+    packets = []
+
+    async def write(packet, **kwargs):
+        packets.append(packet)
+        if packet == b"\x00\xb0" and len(packets) == 1:
+            c._notification(None, status)
+        elif packet[0] == 5:
+            c._notification(None, status[:-1] + b"\x04")  # The bed's own remote started sleep.
+
+    with (
+        patch.object(c, "write_command", side_effect=write),
+        patch.object(c, "_delay", new=AsyncMock()),
+    ):
+        await sleep.set_fn(c, True)
+    assert packets[2] == bytes((1, 181, 1))
+
+
 async def test_sleep_status_timeout_cannot_reuse_earlier_reply_or_send_toggle():
     c = await ready("P4")
     c._notification(

@@ -28,7 +28,10 @@ from .automation_references import entity_users
 from .const import (
     BED_TYPE_BEDTECH_BED_CONTROL,
     BED_TYPE_DREAMSENSE,
+    BED_TYPE_KAIDI,
     BED_TYPE_OCTO,
+    BED_TYPE_ORTHO_FALCON,
+    BED_TYPE_ORTHO_FALCON_102,
     BED_TYPE_REVERIE,
     BED_TYPE_REVERIE_NIGHTSTAND,
     BED_TYPE_RICHMAT_CLASSIC_APPS,
@@ -43,6 +46,7 @@ from .paired_coordinator import PairedBedCoordinator, entity_runtimes
 if TYPE_CHECKING:
     from .beds.base import BedController
     from .coordinator import AdjustableBedCoordinator
+    from .entity_runtime import EntityRuntime
 
 
 @dataclass(frozen=True, slots=True)
@@ -136,6 +140,17 @@ RETYPES: Final[tuple[Retype, ...]] = (
         )
         for layout in ("onrm", "thrm")
         for domain, key in (("button", "toggle_light"), ("light", "under_bed_lights"))
+    ),
+    # Kaidi's sliders were named after positions; the app's codes set massage strength.
+    *(
+        Retype(
+            "number", old, "number", new,
+            only_on=frozenset({BED_TYPE_KAIDI}), identity_only=True, pair_parent=True,
+        )
+        for old, new in (
+            ("back_position", "massage_head_intensity"),
+            ("legs_position", "massage_foot_intensity"),
+        )
     ),
     # Scott Living's catalog presets replace its standard preset buttons.
     *(
@@ -309,6 +324,12 @@ RETYPES: Final[tuple[Retype, ...]] = (
         "controller_select_reverie_massage_wave",
         only_on=frozenset({BED_TYPE_REVERIE, BED_TYPE_REVERIE_NIGHTSTAND}),
     ),
+    # The Ortho Falcon app has one wave button, and it sends what "previous" sent.
+    Retype(
+        "button", "massage_wave_previous", "button", "massage_wave",
+        only_on=frozenset({BED_TYPE_ORTHO_FALCON, BED_TYPE_ORTHO_FALCON_102}),
+        identity_only=True, pair_parent=True,
+    ),
     # Richmat massage sliders that were a 0-5 number are the app's four stops.
     *(
         Retype("number", f"controller_number_{key}", "select", "massage_timer")
@@ -362,18 +383,20 @@ def async_carry_over_retyped_entities(
         if row is not None and row.disabled_by is er.RegistryEntryDisabler.INTEGRATION:
             registry.async_update_entity(row.entity_id, disabled_by=None)
 
+    def applies(retype: Retype, runtime: EntityRuntime) -> bool:
+        if runtime.bed_type in retype.keep_on or (
+            retype.only_on and runtime.bed_type not in retype.only_on
+        ):
+            return False
+        controller = runtime.capability_controller
+        return retype.applies is None or controller is not None and retype.applies(controller)
+
     runtimes = entity_runtimes(coordinator)
     sides_enabled: list[frozenset[tuple[str, str]]] = []
     for runtime in runtimes:
         for retype in RETYPES:
-            if runtime.bed_type in retype.keep_on or (
-                retype.only_on and runtime.bed_type not in retype.only_on
-            ):
+            if not applies(retype, runtime):
                 continue
-            if retype.applies is not None:
-                controller = runtime.capability_controller
-                if controller is None or not retype.applies(controller):
-                    continue
             _carry_over(
                 registry,
                 entry,
@@ -388,7 +411,7 @@ def async_carry_over_retyped_entities(
             enable(runtime.entity_unique_id(key), domain)
     if isinstance(coordinator, PairedBedCoordinator):
         for retype in RETYPES:
-            if retype.pair_parent:
+            if retype.pair_parent and all(applies(retype, runtime) for runtime in runtimes):
                 _carry_over(
                     registry,
                     entry,

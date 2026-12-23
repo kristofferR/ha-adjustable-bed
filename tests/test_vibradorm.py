@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 from collections.abc import Callable, Coroutine
 from typing import Any
 from unittest.mock import AsyncMock, MagicMock, patch
@@ -1110,6 +1111,36 @@ class TestVibradormPresets:
         # Last 4 calls: STOP (1-byte motor commands)
         for i in range(5, 9):
             assert sent[i] == bytes([0xFF])
+
+    async def test_toggle_bit_keeps_alternating_after_stop_interrupts_a_save(
+        self,
+        hass: HomeAssistant,
+        mock_vibradorm_config_entry,
+        mock_coordinator_connected,
+    ):
+        """The frame on its way when STOP arrives has used up its toggle bit."""
+        coordinator = AdjustableBedCoordinator(hass, mock_vibradorm_config_entry)
+        await coordinator.async_connect()
+        mock_client = coordinator._client
+        sent, submitted = [], asyncio.Event()
+
+        async def write(_char, data, **_kwargs):
+            if len(data) > 1:
+                sent.append(bytes(data))
+                if len(sent) == 2:
+                    submitted.set()
+                    await asyncio.Event().wait()
+
+        mock_client.write_gatt_char.side_effect = write
+        save = asyncio.create_task(
+            coordinator.async_execute_controller_command(lambda c: c.program_memory(1))
+        )
+        await submitted.wait()
+        await coordinator.async_stop_command()
+        await asyncio.gather(save, return_exceptions=True)
+        await coordinator.async_execute_controller_command(lambda c: c.program_memory(1))
+
+        assert [frame[0] >> 7 for frame in sent[:7]] == [0, 1] * 3 + [0]
 
     async def test_program_memory_6_sends_selected_slot(
         self,

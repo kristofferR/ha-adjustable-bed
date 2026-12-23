@@ -6821,7 +6821,7 @@ control, the 3-motor layout adds the head, and the 4-motor layout adds waist
 and lumbar. Motor position feedback is unavailable.
 
 P1 recalls and programs Flat, Zero Gravity, M1 and M2. A second press of the
-same recalled preset sends STOP. P1 also provides separate head, foot and
+same recalled preset sends STOP, except after **Stop** or a save. P1 also provides separate head, foot and
 wave massage levels, massage start and stop, three timer durations, and
 light on and off with assumed state. P2 holds Flat, Zero Gravity, M1 and M2
 and provides held massage toggle, timer, wave, head and foot controls. P2 has
@@ -6977,7 +6977,8 @@ captured after connection, including for offline paired-side entities.
 Both routes expose back/feet plus the selected screen's combined, head, waist
 or lumbar controls. The waist label uses head/neck artwork in the app; actual
 linkage still needs testing. P1 recalls M1/M2/Zero G/Flat with one packet and
-stops a repeated tap of the same target. Each can be programmed independently.
+stops a repeated tap of the same target, except after **Stop** or a save. Each
+can be programmed independently.
 P2 holds TV/Anti Snore/Zero G/Flat and offers no programming. Its alarm label ZG
 uses a different action from its Anti Snore preset, so the integration preserves
 both paths.
@@ -9159,8 +9160,7 @@ response. There is no app initialization write or bond handshake.
 | massage foot down | `0x01000000` | `E6 FE 16 00 00 00 01 00 04` |
 | massage head up | `0x00000800` | `E6 FE 16 00 08 00 00 00 FD` |
 | massage head down | `0x00800000` | `E6 FE 16 00 00 80 00 00 85` |
-| massage wave next | `0x00400000` | `E6 FE 16 00 00 40 00 00 C5` |
-| massage wave previous | `0x10000000` | `E6 FE 16 00 00 00 10 00 F5` |
+| massage wave | `0x10000000` | `E6 FE 16 00 00 00 10 00 F5` |
 
 | App version | Motor count | Memory A | Memory B | Complete 23-byte report |
 |---|---|---|---|---|
@@ -9188,9 +9188,9 @@ card can hold each of the five presets. A held preset repeats the recall frame.
 Whether a full hold stores a position on the receiver remains unverified.
 
 The bed light and massage master each have a toggle button. Head and foot
-massage provide increase and decrease buttons. Wave and timer buttons step
-through the bed's choices. There are no absolute lighting, massage or timer
-settings.
+massage provide increase and decrease buttons. One wave button and one timer
+button step through the bed's choices. There are no absolute lighting, massage
+or timer settings.
 
 #### Timing
 
@@ -9284,7 +9284,7 @@ available, and subscribes to reports before accepting commands.
 | massage foot down | `0x01000000` | `E6 FE 16 00 00 00 01 00 04` |
 | massage head up | `0x00000800` | `E6 FE 16 00 08 00 00 00 FD` |
 | massage head down | `0x00800000` | `E6 FE 16 00 00 80 00 00 85` |
-| Wave | `0x10000000` | `E6 FE 16 00 00 00 10 00 F5` |
+| massage wave | `0x10000000` | `E6 FE 16 00 00 00 10 00 F5` |
 
 | App version | Motor count | Memory A | Memory B | Complete 23-byte report |
 |---|---|---|---|---|

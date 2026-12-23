@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import contextlib
 from collections.abc import Callable
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock
@@ -20,6 +21,13 @@ from custom_components.adjustable_bed.beds.kaidi.protocol import (
     parse_kaidi_manufacturer_payload,
 )
 from custom_components.adjustable_bed.codec import kaidi as codec
+from custom_components.adjustable_bed.command_scheduler import (
+    _CURRENT_COMMAND_CONTEXT,
+    CommandContext,
+    CommandIntent,
+    CommandKind,
+    DeviceCommandScheduler,
+)
 from custom_components.adjustable_bed.const import (
     CONF_KAIDI_ROOM_ID,
     KAIDI_VARIANT_SEAT_1,
@@ -31,12 +39,16 @@ from custom_components.adjustable_bed.const import (
     SIDE_RIGHT,
     VARIANT_AUTO,
 )
-from custom_components.adjustable_bed.controller_state import ControllerState
+from custom_components.adjustable_bed.controller_state import ControllerState, StateUpdate, sided
 from custom_components.adjustable_bed.profiles.kaidi import (
     SEAT_PROFILES,
     resolve_kaidi_variant,
 )
-from custom_components.adjustable_bed.state_keys import MASSAGE_TIMER_MINUTES
+from custom_components.adjustable_bed.state_keys import (
+    MASSAGE_TIMER_MINUTES,
+    massage_intensity,
+    massage_state_side,
+)
 from tests.hold_lease_wire import virtual_clock
 
 BROADCAST_MANUFACTURER_DATA = {
@@ -74,6 +86,9 @@ class _KaidiCoordinator(SimpleNamespace):
 
     def handle_controller_state_update(self, key: str, value: object) -> None:
         self.controller_state[key] = value
+
+    def handle_controller_state_updates(self, *updates: StateUpdate) -> None:
+        self.controller_state.update((update.key, update.value) for update in updates)
 
 
 async def _prepare_controller(
@@ -523,19 +538,23 @@ async def test_book_and_leisure_presets_map_to_tv_and_lounge_capabilities(
 
 
 @pytest.mark.asyncio
-async def test_direct_position_progress_commands_use_progress_parameter(
+async def test_strength_codes_set_massage_and_are_not_bed_positions(
     mock_bleak_client: MagicMock,
 ) -> None:
-    """Kaidi direct position writes should send the APK-backed progress opcodes."""
+    """The apps name codes 77 and 79 massage strength; no app sets a position."""
     controller = await _prepare_controller(mock_bleak_client, variant=KAIDI_VARIANT_SEAT_1)
 
-    await controller.set_motor_position("back", 37)
-    await controller.set_motor_position("legs", 64)
+    assert not controller.supports_direct_position_control
+    assert controller.massage_intensity_zones == ["head", "foot"]
+
+    await controller.set_massage_intensity("head", 37)
+    await controller.set_massage_intensity("foot", 64)
 
     calls = mock_bleak_client.write_gatt_char.await_args_list
-    assert len(calls) == 2
-    assert calls[0].args[1] == controller._build_control_packet(0x4D, param=37)
-    assert calls[1].args[1] == controller._build_control_packet(0x4F, param=64)
+    assert [call.args[1] for call in calls] == [
+        controller._build_control_packet(0x4D, param=37),
+        controller._build_control_packet(0x4F, param=64),
+    ]
 
 
 @pytest.mark.asyncio
@@ -560,6 +579,32 @@ async def test_massage_timer_commands_update_local_state(
     assert controller._coordinator.controller_state[MASSAGE_TIMER_MINUTES] == 30
     await controller.massage_off()
     assert controller._coordinator.controller_state[MASSAGE_TIMER_MINUTES] == 0
+
+
+@pytest.mark.asyncio
+async def test_a_timer_only_one_seat_got_is_not_shown_for_the_whole_base(
+    mock_bleak_client: MagicMock,
+) -> None:
+    controller = await _prepare_controller(mock_bleak_client, variant=KAIDI_VARIANT_SEAT_1_2)
+    coordinator = controller._coordinator
+    await controller.set_massage_timer(15)
+    mock_bleak_client.write_gatt_char.reset_mock()
+
+    async def stop_between_the_seats(_char, _data, **_kwargs):
+        coordinator.cancel_command.set()
+
+    async def start(context):
+        coordinator.cancel_command = context.cancel_event
+        await controller.set_massage_timer(30)
+
+    mock_bleak_client.write_gatt_char.side_effect = stop_between_the_seats
+    scheduler = DeviceCommandScheduler("kaidi-seats")
+    await scheduler.execute(CommandIntent(start))
+    await scheduler.async_shutdown()
+    mock_bleak_client.write_gatt_char.assert_awaited_once()
+    assert coordinator.controller_state[MASSAGE_TIMER_MINUTES] is None
+    # The seat that did start still counts, so the toggle turns it off.
+    assert controller._massage_active
 
 
 @pytest.mark.asyncio
@@ -849,6 +894,64 @@ async def test_seat_1_2_both_binding_preserves_dual_write(
         controller._build_control_packet(0x68),
         controller._build_control_packet(0x69),
     ]
+
+
+@pytest.mark.asyncio
+async def test_a_split_base_keeps_each_sides_massage_apart(mock_bleak_client: MagicMock) -> None:
+    controller = await _prepare_controller(mock_bleak_client, variant=KAIDI_VARIANT_SEAT_1_2)
+    state = controller._coordinator.controller_state
+
+    def shown(side: str) -> tuple[object, object]:
+        own = massage_state_side("kaidi", side, controller_side=side)
+        return state.get(sided(massage_intensity("head"), own)), state.get(
+            sided(MASSAGE_TIMER_MINUTES, own)
+        )
+
+    with controller.side_scope(SIDE_LEFT):
+        await controller.massage_toggle()
+        await controller.set_massage_intensity("head", 40)
+        await controller.set_massage_timer(15)
+    assert shown(SIDE_LEFT) == (40, 15)
+    assert shown(SIDE_RIGHT) == (None, 0)
+
+    with controller.side_scope(SIDE_RIGHT):
+        await controller.massage_toggle()
+        start = mock_bleak_client.write_gatt_char.await_args.args[1]
+        assert start == controller._build_control_packet(SEAT_PROFILES[KAIDI_VARIANT_SEAT_2].massage_start)
+        await controller.massage_off()
+    assert shown(SIDE_LEFT) == (40, 15)
+    assert shown(SIDE_RIGHT) == (0, 0)
+
+    with controller.side_scope(SIDE_LEFT):
+        await controller.massage_off()
+    assert shown(SIDE_LEFT) == shown(SIDE_RIGHT) == (0, 0)
+
+    await controller.massage_toggle()  # Both sides are off, so this starts them.
+    start = mock_bleak_client.write_gatt_char.await_args.args[1]
+    assert start == controller._build_control_packet(SEAT_PROFILES[KAIDI_VARIANT_SEAT_2].massage_start)
+
+
+@pytest.mark.parametrize("cut", ["before", "during"])
+async def test_a_stop_between_the_seats_keeps_showing_their_massage(
+    mock_bleak_client: MagicMock, cut: str
+) -> None:
+    controller = await _prepare_controller(mock_bleak_client, variant=KAIDI_VARIANT_SEAT_1_2)
+    coordinator = controller._coordinator
+    await controller.set_massage_timer(15)
+    cancel = coordinator.cancel_command
+    context = CommandContext(object(), cancel, 0, "massage", CommandKind.COMMAND, None, frozenset("*"))
+    if cut == "before":
+        mock_bleak_client.write_gatt_char = AsyncMock(side_effect=lambda *_a, **_k: cancel.set())
+    else:
+        mock_bleak_client.write_gatt_char = AsyncMock(side_effect=[None, asyncio.CancelledError])
+    token = _CURRENT_COMMAND_CONTEXT.set(context)
+    try:
+        with contextlib.suppress(asyncio.CancelledError):
+            await controller.massage_off()
+    finally:
+        _CURRENT_COMMAND_CONTEXT.reset(token)
+    assert coordinator.controller_state[MASSAGE_TIMER_MINUTES] == 15
+    assert controller._massage_active  # The next toggle still turns massage off.
 
 
 def test_only_seat_1_2_supports_single_address_pairing() -> None:

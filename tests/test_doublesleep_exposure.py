@@ -177,3 +177,8 @@ def test_motor_covers_expose_the_shared_app_hold_owner(driver):
         entity = AdjustableBedCover(runtime, _build_cover_description(spec))
         assert entity.extra_state_attributes["held_stop_scope"] == "side"
         assert entity.extra_state_attributes["held_control_up"] == spec.hold.up_control
+
+
+@pytest.mark.parametrize(("driver", "offered"), [("p1", False), ("p2", True)])
+def test_massage_time_down_is_unavailable_where_it_sends_nothing(driver, offered):
+    assert Bed(driver, 3).bed.controller_button_available("doublesleep_32") is offered

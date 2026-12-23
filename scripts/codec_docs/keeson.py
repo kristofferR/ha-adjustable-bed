@@ -865,11 +865,8 @@ def _render_ortho(*keys: str) -> str:
            if wire.lumbar else {}),
         "Movement release / raw alarm follow-up": keeson_codec.RELEASE,
         **wire.presets,
-        **{label: word for label, word in app.ACCESSORIES.items()
-           if wire.wave_controls or not label.startswith("massage_wave_")},
+        **app.ACCESSORIES,
     }
-    if profile.wave_word is not None:
-        commands["Wave"] = profile.wave_word
     return _block(
         _table(("Role", "Service", "Characteristic"), [
             ("Commands", f"`{keeson_codec.JALON_WRITE_SERVICE}`", f"`{keeson_codec.JALON_WRITE}`"),

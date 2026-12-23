@@ -87,6 +87,7 @@ from custom_components.adjustable_bed.number import (
     AdjustableBedPositionNumber,
     AdjustableBedSideStateNumber,
     AdjustableBedSleepNumberSettingNumber,
+    PairedBedCombinedMassageNumber,
     PairedBedCombinedPositionNumber,
     _build_position_description,
 )
@@ -668,6 +669,7 @@ def description_entities() -> list[Entity]:
         *(AdjustableBedPositionNumber(runtime, d) for d in NUMBER_DESCRIPTIONS),
         *(PairedBedCombinedPositionNumber(runtime, d) for d in NUMBER_DESCRIPTIONS),
         *(AdjustableBedMassageNumber(runtime, d) for d in MASSAGE_NUMBER_DESCRIPTIONS),
+        *(PairedBedCombinedMassageNumber(runtime, d) for d in MASSAGE_NUMBER_DESCRIPTIONS),
         *(AdjustableBedLevelNumber(runtime, d) for d in (LIGHT_LEVEL_DESCRIPTION, FAN_LEVEL_DESCRIPTION)),
         AdjustableBedSleepNumberSettingNumber(runtime, SLEEP_NUMBER_SETTING_DESCRIPTION),
         *(

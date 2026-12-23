@@ -120,7 +120,11 @@ def test_complete_indications_not_stream_reassembly_and_local_info_fields():
 
 def test_timers_and_observed_diagnostic_maxima_do_not_invent_currents():
     observations = Observations(mode=0, bed_side=0, selected_side=0)
-    for key, (name, total) in app.CYCLE_TOTALS.items():
+    for key, name, total in (
+        ("0x20000000", "circulation", 5400),
+        ("0x10000000", "sleep", 930),
+        ("0x08020000", "relax_cycle", 600),
+    ):
         state = {u.key: u.value for u in observations.consume({"data": {"timer": 17, "key": key}})}
         assert state[NUMBERS[f"{name}_remaining"]] == total - 17
     observations.consume({"chkStatu": 1, "headPlus": 8, "footPlus": 4})

@@ -541,7 +541,7 @@ async def test_picker_publishes_power_and_new_color_together(hass, live):
     assert changes == [("on", (255, 255, 255))]
 
 
-async def test_neomotion_first_picker_write_alone_does_not_publish_the_new_level():
+async def test_neomotion_first_picker_write_alone_publishes_the_new_level():
     client, _, data, _ = receiver()
     co, controller = await neo.make_controller(client)
     co.handle_controller_state_updates = state_writer(co.controller_state)
@@ -552,8 +552,9 @@ async def test_neomotion_first_picker_write_alone_does_not_publish_the_new_level
         assert co.controller_state[LIGHT_LEVEL] == 25
         client.writes.clear()
         await cancel_during_write(co, client, controller.set_light_level(63))
+        # Every repeat is the same complete state, so the first one already set it.
         assert len(client.writes) == 1
-        assert co.controller_state[LIGHT_LEVEL] == 25
+        assert co.controller_state[LIGHT_LEVEL] == 63
 
 
 @pytest.mark.parametrize("live", ["livwell", "livlt", "livlt_head_split", "livlt_split"], indirect=True)
