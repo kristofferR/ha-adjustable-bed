@@ -240,7 +240,7 @@ async def test_response_only_proxy_sends_stop_but_no_key_after_uncertain_write(r
     target.cancel_command.clear()
     with pytest.raises(BedNotConnectedError):
         await controller.hold_control("back_up", 100)
-    assert written(client) == [FRAMES["head-up"], *release, *release]
+    assert written(client) == [FRAMES["head-up"], *release, FRAMES["position-stop"], *release]
     assert all(call.args[0] is writer and call.kwargs == {"response": True}
                for call in client.write_gatt_char.await_args_list)
     target._cancel_disconnect_timer()
