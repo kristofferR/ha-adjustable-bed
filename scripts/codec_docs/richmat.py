@@ -2231,7 +2231,7 @@ def render_baseremote() -> str:
                 continue
             resource = (c.resource_keys.get("press_long") if c.excluded_short else c.resource_keys.get("press_short") or c.resource_keys.get("press_short_old") or c.resource_keys.get("press_long")) or ""
             key = (
-                "Set" if resource == "@string/k_set_old" else resource_label(resource.removeprefix("@string/")),
+                resource_label(resource.removeprefix("@string/")),
                 short or "", old or "", long or "", c.status, c.threshold_ms,
             )
             commands.setdefault(key, []).append(layout)

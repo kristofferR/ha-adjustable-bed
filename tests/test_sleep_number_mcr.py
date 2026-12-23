@@ -938,6 +938,72 @@ async def test_response_timeout_retries_exactly_three_times(controller):
     assert controller._async_send_frame_once.await_count == 4
 
 
+@pytest.fixture
+def pump(controller):
+    """Answer each request 100 ms after its write, in the notifications a pump sends (#939)."""
+    controller._client_address, controller._bed_address = 0x584E, 0xA54C
+    sent: list[tuple[str, int]] = []
+    status = ("161641a54c584e41a54c920f4120203434000000", "00000100010044580f")
+    ack = ("161651a54c584e51a54c9b0015d6",)
+    fake = SimpleNamespace(sent=sent, start=0, lost=0, first_answer=0.100, status_parts=2)
+    written = bytearray()
+
+    def notify(data: str) -> None:
+        controller._handle_mcr_notification(None, bytearray.fromhex(data))
+
+    async def write(_uuid, chunk, *, response):
+        written.extend(chunk)
+        if len(written) < 14 + (written[11] & 15):
+            return
+        node, payload = written[2], bytes(written[12:-2])
+        written.clear()
+        loop = asyncio.get_running_loop()
+        sent.append((payload.decode() or "status", round(loop.time() * 1000) - fake.start))
+        if len(sent) == fake.lost:
+            return
+        delay = fake.first_answer if len(sent) == 1 else 0.100
+        for index, part in enumerate(status[: fake.status_parts] if node == 0x42 else ack):
+            loop.call_later(delay + 0.020 * index, notify, part)
+
+    controller.client.write_gatt_char = AsyncMock(side_effect=write)
+    return fake
+
+
+@pytest.mark.parametrize("status_parts", [2, 1])
+async def test_half_received_status_does_not_swallow_the_stop_answer(
+    controller, pump, status_parts
+):
+    """The other side's halt must not wait for a repeat of the first one."""
+    pump.status_parts = status_parts
+    with virtual_clock():
+        pump.start = round(asyncio.get_running_loop().time() * 1000)
+        status = asyncio.create_task(controller._read_foundation(keep_adjusting="left"))
+        await asyncio.sleep(0.110)
+        status.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await status
+        await controller._stop_sides(("right", "left"))
+    assert pump.sent == [("status", 0), ("MFHR110", 110), ("MFHL110", 210)]
+
+
+@pytest.mark.parametrize(("stop_at", "answer_at"), [(50, 100), (850, 910)])
+async def test_late_position_answer_does_not_confirm_a_lost_stop(
+    controller, pump, stop_at, answer_at
+):
+    """Both commands get the same answer, and a halt the base missed must be repeated."""
+    pump.lost = 2
+    pump.first_answer = answer_at / 1000
+    with virtual_clock():
+        pump.start = round(asyncio.get_running_loop().time() * 1000)
+        position = asyncio.create_task(controller._se_write("MFUL", b"90_0"))
+        await asyncio.sleep(stop_at / 1000)
+        position.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await position
+        await controller._stop_side("left")
+    assert pump.sent == [("MFUL90_0", 0), ("MFHL110", stop_at), ("MFHL110", stop_at + 900)]
+
+
 async def test_long_read_select_rejects_error_selector(controller):
     controller._async_send_frame = AsyncMock(
         return_value=[SimpleNamespace(side=14, payload=bytes(8))]
@@ -1027,7 +1093,7 @@ async def test_pump_cleanup_uses_fresh_token(controller):
 
 
 async def test_busy_pump_cleanup_deadline_releases_request_state(controller):
-    def reply_busy(raw, *, cancel_event=None, track_command_write=True):
+    def reply_busy(raw, **_options):
         request = controller._parse_frame(raw)
         response = controller._build_frame(
             command_type=2,

@@ -232,6 +232,15 @@ def test_text_fragment_behavior_and_alarm_fields():
     assert receiver.feed(b"Update=261116\r\n")["version"] == "1.0\n261116"
 
 
+async def test_version_reply_is_read_after_other_replies(clock):
+    controller, c = make()
+    await controller.start_notify()
+    _, receive = c.client.start_notify.call_args.args
+    for reply in (b"+OK:GD=2611161210\r\n", b"+OK:Version=1.0,", b"Update=2611", b"16\r\n"):
+        receive(char("notify-role"), bytearray(reply))
+    assert controller.protocol_diagnostics["observations"]["version"] == "1.0\n261116"
+
+
 async def test_adaptive_stiffness_requires_observed_mode_but_fixed_soft_is_usable(clock):
     controller, c = make("SUTA-MOON")
     await controller.start_notify()

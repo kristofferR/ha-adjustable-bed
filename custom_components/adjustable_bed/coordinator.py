@@ -2203,6 +2203,12 @@ class AdjustableBedCoordinator(
                 await (controller.stop_all if cleanup is None else cleanup)()
                 if requires_ack:
                     self._unconfirmed_stop_link = None
+            elif (
+                self._controller is not None and self.is_connected
+                and any(c.cleanup_stop_relinked for c in context.preempted_contexts)
+            ):
+                # The interrupted movement already replaced the link this STOP was meant for.
+                await self._controller.stop_all()
             elif current_link_only or requires_ack:
                 raise BedNotConnectedError
 
@@ -2642,6 +2648,7 @@ class AdjustableBedCoordinator(
                 and command_context.kind not in (CommandKind.STOP, CommandKind.SAFETY)
             )
             cancel_event = self.cancel_command
+            operation_link: BleakClient | None = None
             controller_before_prepare = self._controller
             disconnected_transport = (
                 controller_before_prepare is not None
@@ -2729,6 +2736,7 @@ class AdjustableBedCoordinator(
                     return None
                 self._active_operation_name = operation_name
                 self._last_protocol_operation_start = datetime.now(UTC)
+                operation_link = self._client
 
                 poll_stop: asyncio.Event | None = None
                 poll_task: asyncio.Task[None] | None = None
@@ -2808,6 +2816,18 @@ class AdjustableBedCoordinator(
                 return result
             except BedCommandFailedError, BedCommandTimedOutError:
                 raise
+            except asyncio.CancelledError as err:
+                # A lost link cancels the reply a controller waits for. Nobody
+                # cancelled the command, so its caller must hear that it failed.
+                caller = asyncio.current_task()
+                if (
+                    operation_link is None
+                    or (self._client is operation_link and operation_link.is_connected)
+                    or cancel_event.is_set()
+                    or (caller is not None and caller.cancelling())
+                ):
+                    raise
+                raise BedNotConnectedError from err
             # The one place a Bluetooth error or timeout from an admitted
             # command or motor STOP gets the integration's wording.
             except TimeoutError as err:

@@ -552,6 +552,21 @@ async def test_cancelled_hold_has_fresh_release_and_no_late_control_packets(app)
     assert packets(coord)[1:] == ([b"\0\xb0"] * 3 if app == "qplus_app" else [codec.frame(0)])
 
 
+@pytest.mark.parametrize(
+    ("layout", "head", "foot"),
+    [
+        ("Zero-G Box", "bed_tilt_up", "bed_tilt_down"),
+        ("Elevate", "massage_head_up", "massage_foot_up"),
+    ],
+)
+def test_row_names_the_two_top_keys_after_what_its_remote_shows(layout, head, foot):
+    """The Zero-G Box remote draws a tilting bed on the keys its code calls massage."""
+    ctrl = AppController(coordinator(), app_profile("row_control", layout))
+    specs = {spec.key: spec for spec in ctrl.controller_button_specs}
+    assert specs["massage_head"].translation_key == head
+    assert specs["massage_foot"].translation_key == foot
+
+
 async def test_mx_zero_g_is_a_single_preset_followed_by_status_queries():
     ctrl, coord = await ready("qplus_app", "MX")
     preset = next(s for s in ctrl.controller_button_specs if s.key == "zero_g")

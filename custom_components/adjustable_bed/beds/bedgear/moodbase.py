@@ -413,7 +413,7 @@ class MoodBaseController(BedgearController):
             if not self._link_is_current(link):
                 return
             if delivery is Delivery.SENT:
-                if remember:
+                if remember and any(rgb):
                     self._selected_rgb, self._color_level = rgb, level
                 # Feedback can describe intermediate channels. The effective
                 # value of all three sent frames is the coherent result; a

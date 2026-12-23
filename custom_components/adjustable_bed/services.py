@@ -1262,7 +1262,7 @@ def _position_config(
         raise invalid("angle_sensing_disabled", device_name=coordinator.name)
 
     # Define motor configurations.
-    # Direct setters with percentage sliders (Kaidi, BOX25 and others) and
+    # Direct setters with percentage sliders (BOX25 and others) and
     # setters with their own native bounds target their position sliders.
     # For Keeson/Ergomotion: only head and feet are valid, they map to back/legs keys.
     # For standard beds: based on motor_count (2=back/legs, 3=+head, 4=+feet).
@@ -3803,6 +3803,7 @@ def _import_service_registrars() -> tuple[Callable[[HomeAssistant], None], ...]:
     from .beds.smartlife.services import register_services as register_smartlife_services
     from .beds.sonicsleep.services import async_register_sonicsleep_services
     from .beds.starcode.accessory_group import register_group_services
+    from .beds.stareep.services import register_services as register_stareep_services
     from .beds.superior_sleep.services import register_services as register_superior_sleep_services
     from .beds.suta.services import register_services as register_suta_services
     from .beds.suta_king_koil.services import register_services as register_suta_king_koil_services
@@ -3918,6 +3919,7 @@ def _import_service_registrars() -> tuple[Callable[[HomeAssistant], None], ...]:
         register_heka_services,
         register_ai_mattress_services,
         register_sensai_services,
+        register_stareep_services,
         register_shus_services,
         register_customatic_demo_services,
         async_register_logicdata_app_services,

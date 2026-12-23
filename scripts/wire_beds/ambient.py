@@ -98,9 +98,8 @@ class AmbientBed:
             self.subscribed = False
             self.template_lumbar = 0
             self.last_write = b""
-            # A queued timer needs confirmation on this link. A running timer persists.
+            # A timer still due needs confirmation on the new link. A running one persists.
             self.confirmed_ms = None
-            self.timer_hours = 0
         elif action == "subscribe" and uuid == _NOTIFY and not self.subscribed:
             self.subscribed = True
         elif action == "before":
@@ -198,7 +197,9 @@ class AmbientBed:
         elif len(body) == 10 and body.startswith(b"\x01\x08\x03\x06") and max(body[4:]) <= 30:
             requested = body[4:]
             hours = _timer_hours(requested)
-            self.timer_hours = hours if hours != _timer_hours(self.heat) else 0
+            # A timer the bed never got stays due for as long as the heat is on.
+            due = self.timer_hours or hours != _timer_hours(self.heat)
+            self.timer_hours = hours if due else 0
             self.confirmed_ms = None
             self.pending_heat = (now_ms + 250, requested) if requested != self.heat else None
         elif len(body) == 5 and body[:2] == b"\x01\x03" and body[2] in self.fans and body[3] == 1:

@@ -312,7 +312,7 @@ def test_luna_detection_uses_aidi_name_when_service_is_shared():
     ("route", "expected"),
     [
         (app.Route.SINO_MATTRESS, sino.control(5, 21, 55)),
-        (app.Route.MEIMENG, stareep_mi.mattress_frame(bytes((98,)) + bytes(18) + b"\x00\x37" + bytes(4))),
+        (app.Route.MEIMENG, stareep_mi.frame(bytes((98,)) + bytes(18) + b"\x00\x37" + bytes(4))),
     ],
 )
 async def test_luna_mattress_right_waist_does_not_touch_left(hass, route, expected):

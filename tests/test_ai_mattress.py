@@ -39,7 +39,7 @@ def test_app_frames_and_receive_boundaries():
     assert set(VECTORS) == set(range(1, 216))
     for row, (records, wire) in VECTORS.items():
         inputs = tuple(map(bytes.fromhex, records.split()))
-        assert stareep_mi.frame(*inputs).hex() == wire, row
+        assert stareep_mi.app_frame(*inputs).hex() == wire, row
         assert protocol.message(*inputs).hex() == wire, row
     stream = stareep_mi.MattressNotifications()
     packet = _mi_report(b"\x75\x01\x02", b"\x8d\x01")

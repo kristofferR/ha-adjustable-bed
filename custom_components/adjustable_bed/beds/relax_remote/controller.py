@@ -115,6 +115,8 @@ class LocalState:
     counters: codec.Counters | easyctrl.Counters
     rgb: tuple[int, int, int] = _WHITE
     brightness: int = 255
+    # The last level above 0, to turn on with.
+    lit_level: int = 255
     light_time: int = app.LIGHT_TIMES[0]
     zone: str = "all"
     # The zone a timed massage runs in, and when its time is up.
@@ -129,7 +131,7 @@ class LocalState:
 
 def _local_state(model: app.Model) -> LocalState:
     if model.app in (app.GERBRSI, app.ENWO):
-        return LocalState(easyctrl.Counters(), brightness=128)
+        return LocalState(easyctrl.Counters(), brightness=128, lit_level=128)
     return LocalState(codec.Counters())
 
 
@@ -547,10 +549,11 @@ class RelaxRemoteController(ProfileExecution[app.Model], SynDataController):
     async def _show_light(self, rgb: tuple[int, int, int], level: int) -> None:
         def commit() -> None:
             self.local.rgb, self.local.brightness = rgb, level
+            self.local.lit_level = level or self.local.lit_level
 
         updates = [LIGHT_LEVEL(level)]
         if self._color:
-            updates += [UNDER_BED_LIGHTS_RGB(rgb), UNDER_BED_LIGHTS_ON(True)]
+            updates += [UNDER_BED_LIGHTS_RGB(rgb), UNDER_BED_LIGHTS_ON(level > 0)]
         with self._sent(*updates, commit=commit):
             await self._control(app.LIGHT_COLOR, carrier.rgb_parameter(*rgb, level))
 
@@ -560,9 +563,12 @@ class RelaxRemoteController(ProfileExecution[app.Model], SynDataController):
         if not self._color:
             raise self._unsupported()
         rgb = self.local.rgb if rgb_color is None else rgb_color
-        level = self.local.brightness if level is None else level
+        level = self.local.brightness or self.local.lit_level if level is None else level
         if len(rgb) != 3 or any(type(v) is not int or not 0 <= v <= 255 for v in (*rgb, level)):
             raise self._unsupported()
+        if not any(rgb):
+            await self.lights_off()  # Black is not a color to turn on with either.
+            return
         red, green, blue = (max(self.profile.app.min_channel, channel) for channel in rgb)
         await self._show_light((red, green, blue), level)
 

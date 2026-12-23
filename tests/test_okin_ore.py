@@ -13,6 +13,7 @@ from pytest_homeassistant.common import MockConfigEntry
 from custom_components.adjustable_bed.beds.okin_ore import (
     OkinOreCommands,
 )
+from custom_components.adjustable_bed.button import _button_entities_for
 from custom_components.adjustable_bed.codec import okin_ore
 from custom_components.adjustable_bed.const import (
     BED_TYPE_OKIN_ORE,
@@ -72,6 +73,31 @@ class TestOkinOreController:
         assert OkinOreCommands.CMD_ALL_DOWN == 0x200C
         assert OkinOreCommands.CMD_HEAD_MASSAGE_UP == 0x2020
         assert OkinOreCommands.CMD_LIGHT_TOGGLE == 0x2080
+
+    async def test_covers_move_what_the_apps_call_them(
+        self,
+        hass: HomeAssistant,
+        mock_okin_ore_config_entry,
+        mock_coordinator_connected,
+        mock_bleak_client: MagicMock,
+    ) -> None:
+        """Four apps lift the back with 2001, and only a third motor tilts the head with 2005."""
+        coordinator = AdjustableBedCoordinator(hass, mock_okin_ore_config_entry)
+        await coordinator.async_connect()
+        controller = coordinator.controller
+        coordinator._motor_count = 3
+        covers = {spec.key: spec for spec in controller.motor_control_specs}
+        sent = {}
+        for key in ("back", "legs", "head"):
+            mock_bleak_client.write_gatt_char.reset_mock()
+            await covers[key].open_fn(controller)
+            sent[key] = mock_bleak_client.write_gatt_char.call_args_list[0].args[1]
+        assert sent == {
+            "back": okin_ore.frame(0x2001),
+            "legs": okin_ore.frame(0x2003),
+            "head": okin_ore.frame(0x2005),
+        }
+        assert covers["head"].translation_key == "head_tilt"
 
     async def test_write_command_skips_when_cancel_event_pre_set(
         self,
@@ -177,4 +203,35 @@ class TestOkinOreController:
             expected_down,
             expected_down,
             expected_down,
+        ]
+
+    @pytest.mark.parametrize(
+        ("key", "command"),
+        [
+            ("massage_wave_next", OkinOreCommands.CMD_WAVE_PLUS),
+            ("massage_wave_previous", OkinOreCommands.CMD_WAVE_MINUS),
+        ],
+    )
+    async def test_wave_buttons_send_the_wave_steps(
+        self,
+        hass: HomeAssistant,
+        mock_okin_ore_config_entry,
+        mock_coordinator_connected,
+        mock_bleak_client: MagicMock,
+        key: str,
+        command: int,
+    ):
+        coordinator = AdjustableBedCoordinator(hass, mock_okin_ore_config_entry)
+        await coordinator.async_connect()
+        mock_bleak_client.write_gatt_char.reset_mock()
+
+        (button,) = (
+            entity
+            for entity in _button_entities_for(hass, coordinator)
+            if (entity.unique_id or "").endswith(f"_{key}")
+        )
+        await button.async_press()
+
+        assert [call.args[1] for call in mock_bleak_client.write_gatt_char.call_args_list] == [
+            okin_ore.frame(command)
         ]
