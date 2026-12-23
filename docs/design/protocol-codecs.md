@@ -1193,6 +1193,17 @@ existing codec has that wrapper. The routes, models and limits are in
 `profiles/king_care.py`. The Smartlife COW profile stays a separate app, although
 it registers some of the same names.
 
+## SleepyQ
+
+[SleepyQ](../beds/sleepyq.md) (星港智能) has two protocols, chosen by the Bluetooth
+name. `codec/shus.py` reproduces every plain frame: mode, top-up schedule, lift
+vector and, with the account bytes as an argument, the clock. The encrypted frames
+use the AA 10 envelope of `codec/stareep_mi.py` (AES-128-ECB, CRC-16/MODBUS) under
+another key, so that module's `seal` and `unseal` take the cipher. None of its
+commands or reports match, nor do those of the AI Bed and SensAI codecs on the same
+envelope. `codec/sleepyq.py` adds them. It always sends the full ciphertext: the app
+drops leading zero bytes and then never writes 32 of its 9,261 lift targets.
+
 ## Smart Air Bed
 
 [Smart Air Bed](../beds/smart-zone-bed.md#smart-air-bed) shares Smart Zone

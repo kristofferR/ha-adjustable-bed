@@ -485,6 +485,15 @@
  "binary_sensor:sleeptracker_wireless_sync": {
   "card_section": "hidden"
  },
+ "binary_sensor:sleepyq_anti_snore_active": {
+  "card_section": "hidden"
+ },
+ "binary_sensor:sleepyq_left_adjusting": {
+  "card_section": "hidden"
+ },
+ "binary_sensor:sleepyq_right_adjusting": {
+  "card_section": "hidden"
+ },
  "binary_sensor:smart_sleep_alarm_on": {
   "card_section": "hidden"
  },
@@ -4549,6 +4558,12 @@
  "button:sleeptracker_wind_down_2": {
   "card_section": "massage"
  },
+ "button:sleepyq_left_automatic_reset": {
+  "card_section": "utility"
+ },
+ "button:sleepyq_right_automatic_reset": {
+  "card_section": "utility"
+ },
  "button:sleepys_app_light_brightness_down": {
   "card_section": "lighting"
  },
@@ -7542,6 +7557,39 @@
  "number:sleeptracker_wave_minutes": {
   "card_section": "massage"
  },
+ "number:sleepyq_left_hip_firmness": {
+  "card_section": "firmness"
+ },
+ "number:sleepyq_left_leg_firmness": {
+  "card_section": "firmness"
+ },
+ "number:sleepyq_left_shoulder_firmness": {
+  "card_section": "firmness"
+ },
+ "number:sleepyq_left_snore_sensitivity": {
+  "card_section": "utility"
+ },
+ "number:sleepyq_left_waist_firmness": {
+  "card_section": "firmness"
+ },
+ "number:sleepyq_right_hip_firmness": {
+  "card_section": "firmness"
+ },
+ "number:sleepyq_right_leg_firmness": {
+  "card_section": "firmness"
+ },
+ "number:sleepyq_right_shoulder_firmness": {
+  "card_section": "firmness"
+ },
+ "number:sleepyq_right_snore_sensitivity": {
+  "card_section": "utility"
+ },
+ "number:sleepyq_right_waist_firmness": {
+  "card_section": "firmness"
+ },
+ "number:sleepyq_snore_sensitivity": {
+  "card_section": "utility"
+ },
  "number:sleepys_app_target_axis_0": {
   "card_section": "utility"
  },
@@ -8540,6 +8588,27 @@
  },
  "select:sleeptracker_wave_frequency": {
   "card_section": "massage"
+ },
+ "select:sleepyq_left_snore_duration": {
+  "card_section": "utility"
+ },
+ "select:sleepyq_left_snore_strength": {
+  "card_section": "utility"
+ },
+ "select:sleepyq_right_snore_duration": {
+  "card_section": "utility"
+ },
+ "select:sleepyq_right_snore_strength": {
+  "card_section": "utility"
+ },
+ "select:sleepyq_snore_duration": {
+  "card_section": "utility"
+ },
+ "select:sleepyq_snore_strength": {
+  "card_section": "utility"
+ },
+ "select:sleepyq_wake_strength": {
+  "card_section": "utility"
  },
  "select:sleepys_app_light_color": {
   "card_section": "lighting"
@@ -10680,6 +10749,57 @@
  "sensor:sleeptracker_right_commanded_timer_seconds": {
   "card_section": "hidden"
  },
+ "sensor:sleepyq_alarms": {
+  "card_section": "hidden"
+ },
+ "sensor:sleepyq_bluetooth_version": {
+  "card_section": "hidden"
+ },
+ "sensor:sleepyq_left_alarms": {
+  "card_section": "hidden"
+ },
+ "sensor:sleepyq_left_automatic": {
+  "card_section": "hidden"
+ },
+ "sensor:sleepyq_left_hip_pressure": {
+  "card_section": "hidden"
+ },
+ "sensor:sleepyq_left_leg_pressure": {
+  "card_section": "hidden"
+ },
+ "sensor:sleepyq_left_shoulder_pressure": {
+  "card_section": "hidden"
+ },
+ "sensor:sleepyq_left_waist_pressure": {
+  "card_section": "hidden"
+ },
+ "sensor:sleepyq_mainboard_version": {
+  "card_section": "hidden"
+ },
+ "sensor:sleepyq_right_alarms": {
+  "card_section": "hidden"
+ },
+ "sensor:sleepyq_right_automatic": {
+  "card_section": "hidden"
+ },
+ "sensor:sleepyq_right_hip_pressure": {
+  "card_section": "hidden"
+ },
+ "sensor:sleepyq_right_leg_pressure": {
+  "card_section": "hidden"
+ },
+ "sensor:sleepyq_right_shoulder_pressure": {
+  "card_section": "hidden"
+ },
+ "sensor:sleepyq_right_waist_pressure": {
+  "card_section": "hidden"
+ },
+ "sensor:sleepyq_snore_strength": {
+  "card_section": "hidden"
+ },
+ "sensor:sleepyq_top_up": {
+  "card_section": "hidden"
+ },
  "sensor:sleepys_app_position_axis_0": {
   "card_section": "utility"
  },
@@ -12037,6 +12157,15 @@
  },
  "switch:sleeptracker_sound_massage": {
   "card_section": "massage"
+ },
+ "switch:sleepyq_child_mode": {
+  "card_section": "utility"
+ },
+ "switch:sleepyq_extra_pressure": {
+  "card_section": "utility"
+ },
+ "switch:sleepyq_privacy": {
+  "card_section": "utility"
  },
  "switch:sleepys_app_motion_sensor": {
   "card_section": "utility"

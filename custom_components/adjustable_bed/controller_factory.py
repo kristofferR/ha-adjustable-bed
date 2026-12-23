@@ -647,6 +647,7 @@ _BUILDERS: Final[dict[str, _BuilderSpec]] = {
     "aeroflex": _BuilderSpec("richmat.aeroflex_app"),
     "smartlife": _BuilderSpec("smartlife.controller"),
     "king_care": _BuilderSpec("king_care.controller"),
+    "sleepyq": _BuilderSpec("sleepyq.controller"),
     "auto_pilot_2": _BuilderSpec("auto_pilot_2.controller"),
     "aireloom_adapt": _BuilderSpec("aireloom_adapt.controller"),
     "ibedflex": _BuilderSpec("ibedflex.controller"),

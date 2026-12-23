@@ -788,6 +788,7 @@
           "sleep_assistant_lighting": "Lighting model",
           "ergobq_serial": "ErgoBQ six-byte serial (hex, optional)",
           "active_sleep_auth_id": "Existing Active Sleep authentication ID (optional)",
+          "sleepyq_account": "App phone number (optional)",
           "taly_pin": "Taly Sleep Bluetooth PIN (optional)",
           "ergobq_stamp": "ErgoBQ channel stamp (leave blank if unused)",
           "bryte_license": "Existing Bryte authorization input",
@@ -906,6 +907,7 @@
           "sleep_assistant_lighting": "Choose the lighting model selected in Sleep Assist.",
           "ergobq_serial": "Optional six-byte serial from the bed’s Bluetooth advertisement. Leave blank for the two-motor default.",
           "active_sleep_auth_id": "Use an existing authentication ID from your own registered Active Sleep setup. This integration cannot obtain an ID or register an account. Leave blank to configure it later.",
+          "sleepyq_account": "Only if you want Home Assistant to set the bed's clock. The clock message carries the phone number you sign in to the 星港智能 app with, so the bed receives this number. Leave empty to send nothing: everything else works without it.",
           "ergobq_stamp": "An existing channel authentication input. This integration does not retrieve account credentials.",
           "bryte_license": "Enter the local authorization input you are entitled to use for your mattress. Software 4.0 and later requires it. Leave blank for earlier software. Home Assistant stores this with the entry.",
           "bryte_registered": "Enable feature package checks for a registered mattress. No account details or ID are needed.",
@@ -1577,7 +1579,8 @@
       "homelink_new_entry": "Add HomeLink as a new bed to verify its Bluetooth address and family.",
       "homelink_invalid": "Confirm ownership, check the family key or ID and enter either an unused network address for an existing bed or the device ID for registration. Check that another setup does not own this device or address.",
       "ai_mattress_name": "Enter the full Bluetooth device name for a supported AI MATTRESS model. Check the capitalization and suffix.",
-      "ibedflex_code": "The mattress refused this bed key. Check it and try again."
+      "ibedflex_code": "The mattress refused this bed key. Check it and try again.",
+      "sleepyq_account": "Enter the full phone number, digits only, such as an 11-digit Chinese mobile number. Shorter numbers do not fit the bed's clock message."
     }
   },
   "options": {
@@ -1621,6 +1624,7 @@
           "ergosportive_controls": "Controls available on your bed",
           "ergobq_serial": "ErgoBQ six-byte serial (hex, optional)",
           "active_sleep_auth_id": "Existing Active Sleep authentication ID (optional)",
+          "sleepyq_account": "App phone number (optional)",
           "taly_pin": "Taly Sleep Bluetooth PIN (optional)",
           "ergobq_stamp": "ErgoBQ channel stamp (leave blank if unused)",
           "motor_count": "Number of motors",
@@ -1931,6 +1935,7 @@
           "smartrest_confirmed_address": "Enter the selected Bluetooth address after verifying that the Smartrest Motion Bed app moves this bed.",
           "ergobq_serial": "Optional six-byte serial from the bed’s Bluetooth advertisement. Leave blank for the two-motor default.",
           "active_sleep_auth_id": "Use an existing authentication ID from your own registered Active Sleep setup. This integration cannot obtain an ID or register an account. Leave blank to configure it later.",
+          "sleepyq_account": "Only if you want Home Assistant to set the bed's clock. The clock message carries the phone number you sign in to the 星港智能 app with, so the bed receives this number. Leave empty to send nothing: everything else works without it.",
           "ergobq_stamp": "An existing channel authentication input. This integration does not retrieve account credentials.",
           "bryte_license": "Enter the local authorization input you are entitled to use for your mattress. Software 4.0 and later requires it. Leave blank for earlier software. Home Assistant stores this with the entry.",
           "bryte_registered": "Enable feature package checks for a registered mattress. No account details or ID are needed.",
@@ -2031,6 +2036,7 @@
           "ergosportive_controls": "Controls available on your bed",
           "ergobq_serial": "ErgoBQ six-byte serial (hex, optional)",
           "active_sleep_auth_id": "Existing Active Sleep authentication ID (optional)",
+          "sleepyq_account": "App phone number (optional)",
           "taly_pin": "Taly Sleep Bluetooth PIN (optional)",
           "ergobq_stamp": "ErgoBQ channel stamp (leave blank if unused)",
           "preferred_adapter": "Bluetooth adapter",
@@ -2292,6 +2298,7 @@
           "smartrest_confirmed_address": "Enter the selected Bluetooth address after verifying that the Smartrest Motion Bed app moves this bed.",
           "ergobq_serial": "Optional six-byte serial from the bed’s Bluetooth advertisement. Leave blank for the two-motor default.",
           "active_sleep_auth_id": "Use an existing authentication ID from your own registered Active Sleep setup. This integration cannot obtain an ID or register an account. Leave blank to configure it later.",
+          "sleepyq_account": "Only if you want Home Assistant to set the bed's clock. The clock message carries the phone number you sign in to the 星港智能 app with, so the bed receives this number. Leave empty to send nothing: everything else works without it.",
           "ergobq_stamp": "An existing channel authentication input. This integration does not retrieve account credentials.",
           "adjustable_lift_bed_receiver": "Enter the selected Bluetooth address after confirming that this exact receiver works in Adjustable Lift Bed. Use the Bluetooth name from the app’s device picker and close the app before continuing.",
           "zinus_receiver": "Confirm that Zinus智能 controls this exact Bluetooth receiver.",
@@ -2349,6 +2356,7 @@
           "ergosportive_controls": "Controls available on your bed",
           "ergobq_serial": "ErgoBQ six-byte serial (hex, optional)",
           "active_sleep_auth_id": "Existing Active Sleep authentication ID (optional)",
+          "sleepyq_account": "App phone number (optional)",
           "taly_pin": "Taly Sleep Bluetooth PIN (optional)",
           "ergobq_stamp": "ErgoBQ channel stamp (leave blank if unused)",
           "preferred_adapter": "Bluetooth adapter",
@@ -2610,6 +2618,7 @@
           "smartrest_confirmed_address": "Enter the selected Bluetooth address after verifying that the Smartrest Motion Bed app moves this bed.",
           "ergobq_serial": "Optional six-byte serial from the bed’s Bluetooth advertisement. Leave blank for the two-motor default.",
           "active_sleep_auth_id": "Use an existing authentication ID from your own registered Active Sleep setup. This integration cannot obtain an ID or register an account. Leave blank to configure it later.",
+          "sleepyq_account": "Only if you want Home Assistant to set the bed's clock. The clock message carries the phone number you sign in to the 星港智能 app with, so the bed receives this number. Leave empty to send nothing: everything else works without it.",
           "ergobq_stamp": "An existing channel authentication input. This integration does not retrieve account credentials.",
           "adjustable_lift_bed_receiver": "Enter the selected Bluetooth address after confirming that this exact receiver works in Adjustable Lift Bed. Use the Bluetooth name from the app’s device picker and close the app before continuing.",
           "zinus_receiver": "Confirm that Zinus智能 controls this exact Bluetooth receiver.",
@@ -2848,7 +2857,8 @@
       "bryte_already_configured": "This mattress has already been added.",
       "homelink_confirm": "Select a saved position and confirm the change.",
       "homelink_name": "Enter a name of up to 12 ASCII or six Japanese characters.",
-      "homelink_unavailable": "Wait until the bed reports its angles."
+      "homelink_unavailable": "Wait until the bed reports its angles.",
+      "sleepyq_account": "Enter the full phone number, digits only, such as an 11-digit Chinese mobile number. Shorter numbers do not fit the bed's clock message."
     },
     "progress": {
       "connecting": "Connecting over Bluetooth…",
@@ -6761,6 +6771,12 @@
       },
       "king_care_refresh": {
         "name": "Refresh mattress settings"
+      },
+      "sleepyq_left_automatic_reset": {
+        "name": "Reset left automatic firmness"
+      },
+      "sleepyq_right_automatic_reset": {
+        "name": "Reset right automatic firmness"
       },
       "fangchuibo_left_softest": {
         "name": "Left softest"
@@ -10718,6 +10734,77 @@
       "king_care_alarm_count": {
         "name": "Saved alarms"
       },
+      "sleepyq_top_up": {
+        "name": "Automatic air top-up",
+        "state": {
+          "off": "Off"
+        }
+      },
+      "sleepyq_snore_strength": {
+        "name": "Anti-snore lift strength",
+        "state": {
+          "low": "Low",
+          "medium": "Medium",
+          "high": "High"
+        }
+      },
+      "sleepyq_left_automatic": {
+        "name": "Left automatic firmness",
+        "state": {
+          "off": "Off",
+          "adaptive": "Adaptive",
+          "sleep": "Sleep",
+          "sleep_aid": "Sleep aid"
+        }
+      },
+      "sleepyq_right_automatic": {
+        "name": "Right automatic firmness",
+        "state": {
+          "off": "Off",
+          "adaptive": "Adaptive",
+          "sleep": "Sleep",
+          "sleep_aid": "Sleep aid"
+        }
+      },
+      "sleepyq_left_shoulder_pressure": {
+        "name": "Left shoulder air pressure"
+      },
+      "sleepyq_left_waist_pressure": {
+        "name": "Left waist air pressure"
+      },
+      "sleepyq_left_hip_pressure": {
+        "name": "Left hip air pressure"
+      },
+      "sleepyq_left_leg_pressure": {
+        "name": "Left leg air pressure"
+      },
+      "sleepyq_right_shoulder_pressure": {
+        "name": "Right shoulder air pressure"
+      },
+      "sleepyq_right_waist_pressure": {
+        "name": "Right waist air pressure"
+      },
+      "sleepyq_right_hip_pressure": {
+        "name": "Right hip air pressure"
+      },
+      "sleepyq_right_leg_pressure": {
+        "name": "Right leg air pressure"
+      },
+      "sleepyq_alarms": {
+        "name": "Wake-up alarms"
+      },
+      "sleepyq_left_alarms": {
+        "name": "Left wake-up alarms"
+      },
+      "sleepyq_right_alarms": {
+        "name": "Right wake-up alarms"
+      },
+      "sleepyq_mainboard_version": {
+        "name": "Mainboard firmware"
+      },
+      "sleepyq_bluetooth_version": {
+        "name": "Bluetooth firmware"
+      },
       "fangchuibo_left_current_firmness": {
         "name": "Left current firmness"
       },
@@ -11782,6 +11869,15 @@
       "king_care_combined": {
         "name": "Control both sides together"
       },
+      "sleepyq_child_mode": {
+        "name": "Child mode"
+      },
+      "sleepyq_privacy": {
+        "name": "Privacy mode"
+      },
+      "sleepyq_extra_pressure": {
+        "name": "Extra automatic pressure"
+      },
       "zleep_left_snore_intervention": {
         "name": "Left snore intervention"
       },
@@ -12449,6 +12545,15 @@
       },
       "king_care_resetting": {
         "name": "Air cells resetting"
+      },
+      "sleepyq_anti_snore_active": {
+        "name": "Anti-snore mode"
+      },
+      "sleepyq_left_adjusting": {
+        "name": "Left firmness adjusting"
+      },
+      "sleepyq_right_adjusting": {
+        "name": "Right firmness adjusting"
       },
       "zleep_night_light": {
         "name": "Night light"
@@ -13699,6 +13804,39 @@
       },
       "king_care_leg_firmness": {
         "name": "Leg firmness"
+      },
+      "sleepyq_left_shoulder_firmness": {
+        "name": "Left shoulder firmness"
+      },
+      "sleepyq_left_waist_firmness": {
+        "name": "Left waist firmness"
+      },
+      "sleepyq_left_hip_firmness": {
+        "name": "Left hip firmness"
+      },
+      "sleepyq_left_leg_firmness": {
+        "name": "Left leg firmness"
+      },
+      "sleepyq_right_shoulder_firmness": {
+        "name": "Right shoulder firmness"
+      },
+      "sleepyq_right_waist_firmness": {
+        "name": "Right waist firmness"
+      },
+      "sleepyq_right_hip_firmness": {
+        "name": "Right hip firmness"
+      },
+      "sleepyq_right_leg_firmness": {
+        "name": "Right leg firmness"
+      },
+      "sleepyq_snore_sensitivity": {
+        "name": "Anti-snore threshold"
+      },
+      "sleepyq_left_snore_sensitivity": {
+        "name": "Left anti-snore threshold"
+      },
+      "sleepyq_right_snore_sensitivity": {
+        "name": "Right anti-snore threshold"
       },
       "fangchuibo_left_firmness": {
         "name": "Left firmness"
@@ -16040,6 +16178,119 @@
           "3": "3 rounds",
           "4": "4 rounds",
           "5": "5 rounds"
+        }
+      },
+      "sleepyq_snore_strength": {
+        "name": "Anti-snore lift strength",
+        "state": {
+          "low": "Low",
+          "medium": "Medium",
+          "high": "High"
+        }
+      },
+      "sleepyq_left_snore_strength": {
+        "name": "Left anti-snore lift strength",
+        "state": {
+          "low": "Low",
+          "medium": "Medium",
+          "high": "High"
+        }
+      },
+      "sleepyq_right_snore_strength": {
+        "name": "Right anti-snore lift strength",
+        "state": {
+          "low": "Low",
+          "medium": "Medium",
+          "high": "High"
+        }
+      },
+      "sleepyq_snore_duration": {
+        "name": "Anti-snore duration",
+        "state": {
+          "1_min": "1 minute",
+          "2_min": "2 minutes",
+          "3_min": "3 minutes",
+          "4_min": "4 minutes",
+          "5_min": "5 minutes",
+          "6_min": "6 minutes",
+          "7_min": "7 minutes",
+          "8_min": "8 minutes",
+          "9_min": "9 minutes",
+          "10_min": "10 minutes",
+          "20_min": "20 minutes",
+          "30_min": "30 minutes",
+          "40_min": "40 minutes",
+          "50_min": "50 minutes",
+          "1_h": "1 hour",
+          "2_h": "2 hours",
+          "3_h": "3 hours",
+          "4_h": "4 hours",
+          "5_h": "5 hours",
+          "6_h": "6 hours",
+          "7_h": "7 hours",
+          "8_h": "8 hours"
+        }
+      },
+      "sleepyq_left_snore_duration": {
+        "name": "Left anti-snore duration",
+        "state": {
+          "1_min": "1 minute",
+          "2_min": "2 minutes",
+          "3_min": "3 minutes",
+          "4_min": "4 minutes",
+          "5_min": "5 minutes",
+          "6_min": "6 minutes",
+          "7_min": "7 minutes",
+          "8_min": "8 minutes",
+          "9_min": "9 minutes",
+          "10_min": "10 minutes",
+          "20_min": "20 minutes",
+          "30_min": "30 minutes",
+          "40_min": "40 minutes",
+          "50_min": "50 minutes",
+          "1_h": "1 hour",
+          "2_h": "2 hours",
+          "3_h": "3 hours",
+          "4_h": "4 hours",
+          "5_h": "5 hours",
+          "6_h": "6 hours",
+          "7_h": "7 hours",
+          "8_h": "8 hours"
+        }
+      },
+      "sleepyq_right_snore_duration": {
+        "name": "Right anti-snore duration",
+        "state": {
+          "1_min": "1 minute",
+          "2_min": "2 minutes",
+          "3_min": "3 minutes",
+          "4_min": "4 minutes",
+          "5_min": "5 minutes",
+          "6_min": "6 minutes",
+          "7_min": "7 minutes",
+          "8_min": "8 minutes",
+          "9_min": "9 minutes",
+          "10_min": "10 minutes",
+          "20_min": "20 minutes",
+          "30_min": "30 minutes",
+          "40_min": "40 minutes",
+          "50_min": "50 minutes",
+          "1_h": "1 hour",
+          "2_h": "2 hours",
+          "3_h": "3 hours",
+          "4_h": "4 hours",
+          "5_h": "5 hours",
+          "6_h": "6 hours",
+          "7_h": "7 hours",
+          "8_h": "8 hours"
+        }
+      },
+      "sleepyq_wake_strength": {
+        "name": "Wake-up lift strength",
+        "state": {
+          "low": "Low",
+          "medium": "Medium",
+          "high": "High"
         }
       },
       "fangchuibo_mode": {
@@ -22008,6 +22259,60 @@
           "description": "Required to change or delete an alarm. The mattress keeps no copy."
         }
       }
+    },
+    "sleepyq": {
+      "name": "SleepyQ bed",
+      "description": "Set the automatic air top-up or the automatic firmness of a SleepyQ bed.",
+      "fields": {
+        "device_id": {
+          "name": "Device",
+          "description": "Choose one bed."
+        },
+        "action": {
+          "name": "Action",
+          "description": "What to set."
+        },
+        "enabled": {
+          "name": "Enabled",
+          "description": "For Air top-up: on or off."
+        },
+        "time": {
+          "name": "Time",
+          "description": "For Air top-up: when to top up. For Hours: when automatic firmness may start."
+        },
+        "end_time": {
+          "name": "End time",
+          "description": "For Hours: when automatic firmness goes to rest."
+        },
+        "weekdays": {
+          "name": "Weekdays",
+          "description": "For Air top-up: the days it repeats."
+        },
+        "mattress_side": {
+          "name": "Mattress side",
+          "description": "For Automatic firmness and Hours: the side to change."
+        },
+        "mode": {
+          "name": "Mode",
+          "description": "For Automatic firmness: the mode to turn on, or Off."
+        },
+        "sex": {
+          "name": "Sex",
+          "description": "For Automatic firmness: the sleeper's sex, which the bed uses with age, height and weight."
+        },
+        "age": {
+          "name": "Age",
+          "description": "For Automatic firmness: the sleeper's age in years."
+        },
+        "height": {
+          "name": "Height",
+          "description": "For Automatic firmness: the sleeper's height in centimeters."
+        },
+        "weight": {
+          "name": "Weight",
+          "description": "For Automatic firmness: the sleeper's weight in kilograms. The integration does not store these values."
+        }
+      }
     }
   },
   "exceptions": {
@@ -25545,6 +25850,51 @@
     "king_care_running": {
       "message": "Stop the running massage, care program or lift before you switch between one side and both."
     },
+    "sleepyq_receiver": {
+      "message": "This device does not have the Bluetooth channels of a SleepyQ bed. Check that you selected the right bed."
+    },
+    "sleepyq_child_mode": {
+      "message": "Child mode is on. Turn off child mode before using this control."
+    },
+    "sleepyq_child_conflict": {
+      "message": "Turn off anti-snore, privacy mode and every wake-up alarm before turning on child mode."
+    },
+    "sleepyq_not_reported": {
+      "message": "The bed has not reported its current settings, so nothing was changed. Try again in a moment."
+    },
+    "sleepyq_position_unknown": {
+      "message": "The bed has not reported where its other parts are, so moving one part could move them too. Use a preset for the whole bed first, or set every part together."
+    },
+    "sleepyq_automatic_on": {
+      "message": "This side adjusts its firmness automatically. Turn off automatic firmness for this side first."
+    },
+    "sleepyq_automatic_off": {
+      "message": "Automatic firmness is off on this side, so there is nothing to reset."
+    },
+    "sleepyq_nothing_saved": {
+      "message": "No firmness is saved for this side. Use Save firmness first."
+    },
+    "sleepyq_person": {
+      "message": "Provide sex, age, height and weight to turn on automatic firmness."
+    },
+    "sleepyq_alarm_side": {
+      "message": "Choose the left or right side for this alarm."
+    },
+    "sleepyq_alarm_weekdays": {
+      "message": "Choose at least one weekday for this alarm."
+    },
+    "sleepyq_alarm_table": {
+      "message": "The number of wake-up alarms in the bed differs from what Home Assistant has set, or the bed did not report it. The bed only takes all alarms at once, so this change would delete the others. Turn on Confirm slot overwrite to replace them."
+    },
+    "sleepyq_fields": {
+      "message": "This action also needs: {fields}."
+    },
+    "sleepyq_top_up": {
+      "message": "Provide a time and at least one weekday to turn on air top-up."
+    },
+    "sleepyq_stop_unavailable": {
+      "message": "Home Assistant cancelled what had not been sent. This bed has no stop command, so it finishes a movement it has already received."
+    },
     "fangchuibo_receiver": {
       "message": "This Bluetooth device does not offer the Fangchuibo mattress controls. Close the app and check that you chose the right device."
     },
@@ -28277,6 +28627,27 @@
         "toggle": "Turn an alarm on or off",
         "delete": "Delete an alarm",
         "history": "Read tossing and turning"
+      }
+    },
+    "sleepyq_action": {
+      "options": {
+        "air_top_up": "Air top-up",
+        "automatic": "Automatic firmness",
+        "automatic_hours": "Hours for automatic firmness"
+      }
+    },
+    "sleepyq_mode": {
+      "options": {
+        "off": "Off",
+        "adaptive": "Adaptive",
+        "sleep": "Sleep",
+        "sleep_aid": "Sleep aid"
+      }
+    },
+    "sleepyq_sex": {
+      "options": {
+        "male": "Male",
+        "female": "Female"
       }
     }
   }
