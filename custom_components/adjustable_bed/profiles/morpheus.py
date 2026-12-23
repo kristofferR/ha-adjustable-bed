@@ -144,7 +144,7 @@ def alarm_frame(
         weekday = (now.weekday() + 1 + (target <= now)) % 7
         weekday_mask = 1 << weekday
     return codec.alarm(
-        (weekday_mask, WAKE_CODES[wake_action], hour, minute, 0, int(not enabled), SELECTOR)
+        (weekday_mask, WAKE_CODES[wake_action], hour, minute, 0, int(enabled), SELECTOR)
     )
 
 

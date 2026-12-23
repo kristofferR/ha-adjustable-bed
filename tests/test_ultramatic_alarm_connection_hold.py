@@ -68,7 +68,7 @@ async def set_alarm(hass):
 
 def expected(coordinator):
     return [
-        bytes.fromhex("0705020221090000") + bytes([app.SELECTORS[coordinator.controller._side()]])
+        bytes.fromhex("0705820221090000") + bytes([app.SELECTORS[coordinator.controller._side()]])
     ] * 2 + [app.QUERY_ALARM] * 3
 
 

@@ -2555,7 +2555,7 @@ remaining for that side.
 | Save anti snore | Unavailable | `AA 00 00 01 05 01 24` | Unavailable | `AA 02 00 01 05 01 24` |
 | Save memory 1 | Unavailable | `AA 00 00 01 05 01 25` | Unavailable | `AA 02 00 01 05 01 25` |
 | Save memory 2 | Unavailable | `AA 00 00 01 05 01 26` | Unavailable | `AA 02 00 01 05 01 26` |
-| Set alarm example | `07 05 01 05 06 2D 00 01 01 7F` | `AA 00 00 03 02 08 01 01 05 01 06 2D 00 7F` | `07 05 01 05 06 2D 00 01 02 7F` | `AA 02 00 03 02 08 01 7F 05 01 06 2D 00 01` |
+| Set alarm example (daily at 06:45, Memory 1) | `07 05 FF 05 06 2D 00 01 01 01` | `AA 00 00 03 02 08 01 FF 05 01 06 2D 00 01` | `07 05 FF 05 06 2D 00 01 02 01` | `AA 02 00 03 02 08 01 FF 05 01 06 2D 00 01` |
 | Disable alarm | `07 05 00 00 00 00 00 00 00 00` | `AA 00 00 03 02 08 01 00 00 00 00 00 00 00` | `07 05 00 00 00 00 00 00 02 00` | `AA 02 00 03 02 08 01 00 00 00 00 00 00 00` |
 <!-- /generated -->
 
@@ -2590,8 +2590,10 @@ wait for the current hold and its release.
 Use `adjustable_bed.set_alarm` on all Harlequin receivers.
 Wake actions are Zero gravity, Flat, Memory 1, Memory 2
 and Vibration. A memory wake action needs `confirm_custom_position: true`.
-Omit repeat days to use the next local occurrence. Enabling calibrates the
-clock before setting the alarm, and the controller requests a report 300 ms
+Repeat days are bits with Sunday as bit 0, and `80` is added to repeat them.
+Omit repeat days to use the next local occurrence, sent as that day's bit
+alone. A reported day byte below `80` is likewise a one-time alarm and shows no
+repeat days. Enabling calibrates the clock before setting the alarm, and the controller requests a report 300 ms
 afterward. On both split receivers the alarm write uses **Controlled side**.
 XiaoBao Split checks both sides' alarm reports before enabling an alarm and
 rejects a time already in use on the other side.
@@ -2913,7 +2915,7 @@ color commands.
 | Index | Command | P1 bytes | P2 bytes |
 |---|---|---|---|
 | 47 | Clock | `07 04 (year-1900) (month-1) day (ISO_weekday-1) hour minute second` | `AA 00 00 03 01 08 (year-2000) month day ISO_weekday hour minute second UTC_hours` |
-| 49 | Alarm | `07 05 massage preset hour minute 00 01 01 days` | `AA 00 00 03 02 08 01 days preset 01 hour minute 00 massage` |
+| 49 | Alarm | `07 05 days preset hour minute 00 01 01 massage` | `AA 00 00 03 02 08 01 days preset 01 hour minute 00 massage` |
 | 57 | MFP capabilities | Unavailable | `2A 00 00 05 81 09 page FF FF 00 00 22 25 12 4B` |
 | 62 | Anti-snore | `02 0B operation strength_code 01` | `AA 00 00 07 01 08 operation 02 mode 01 pwm timer 00 00` |
 | 67 | Sensitivities | Unavailable | `AA 00 00 07 04 03 side left right` |
@@ -6474,7 +6476,7 @@ of physical actuators. 404 exposes Flat only when choosing an alarm mode.
 | Massage query | `00 B0` |
 | Alarm query | `00 C0` |
 | Clock example (2026-11-26 21:42:57) | `07 04 1A 0B 1A 04 15 2A 39` |
-| Vibration alarm example (daily at 06:30) | `07 05 08 FF 06 1E 00 01 00` |
+| Vibration alarm example (daily at 06:30) | `07 05 FF 08 06 1E 00 01 00` |
 
 | Gesture | Timing |
 |---|---|
@@ -6505,8 +6507,9 @@ release fails, STOP retries on the same receiver. The integration serializes
 actions and binds all delayed writes to their own payload and connection.
 
 The clock uses binary local calendar fields with Sunday numbered zero. The
-alarm uses Sunday as bit 0, the app's `FF` daily selection or a bitmask for
-custom days. A once request chooses today's bit if the time is still ahead,
+alarm sends the days before the wake mode, with Sunday as bit 0. Repeating
+alarms add `80` to the chosen days, so daily is `FF` and Monday to Friday is
+`BE`. A once request chooses today's bit if the time is still ahead,
 otherwise tomorrow's. For a disable, the integration requests the current
 settings and sends them with the open field cleared.
 
@@ -6804,6 +6807,8 @@ Massage time is big-endian; the display buckets are off, 10, 20 and 30 minutes,
 without claiming raw hardware units or ranges. Alarm receive order is
 `side, days, type, BCDhour, BCDminute, ignored, enabled`. It differs from the
 send order `days, type, BCDhour, BCDminute, zero, enabled, side`.
+Days count Sunday as bit 0. A repeating alarm adds `80`, so daily is `FF`. A
+one-time alarm sends only the next occurrence's bit.
 Zero days and mismatched AB records use the app's local-time default. Invalid
 BCD nibbles and unknown type indices remain visible as diagnostics, but cannot
 be sent back by Toggle. Truncated recognized reports are safely ignored. The
@@ -6859,8 +6864,8 @@ The app uses a 40-bit N-frame with tail `01` for control and a zero word
 with tail `00` for release. It offers head and foot movement, six recalls,
 an under-bed light toggle and massage controls. The clock fields are
 weekday, day, hour, minute, second, year minus 2000 and month. The alarm
-fields are weekday mask, wake code, hour, minute, zero, inverse of the app
-switch and selector. Sunday is weekday and bit zero. Recurring alarms
+fields are weekday mask, wake code, hour, minute, zero, enabled and
+selector. Sunday is weekday and bit zero. Recurring alarms
 set bit 7 alongside the selected weekdays. The once sentinel `80` resolves
 to today's bit if its time is still ahead, otherwise tomorrow's bit.
 
@@ -6897,7 +6902,7 @@ to today's bit if its time is still ahead, otherwise tomorrow's bit.
 | Query massage | `00 B0` |
 | Query alarm | `00 C0` |
 | Clock (2026-12-01 07:08:09) | `07 04 02 01 07 08 09 1A 0C` |
-| Alarm (Monday to Friday, 07:30, Zero gravity) | `07 05 BE 01 07 1E 00 00 01` |
+| Alarm (Monday to Friday, 07:30, Zero gravity) | `07 05 BE 01 07 1E 00 01 01` |
 
 | Gesture | App timing |
 |---|---|

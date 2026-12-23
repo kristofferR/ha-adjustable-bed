@@ -329,7 +329,7 @@
       "minute": 30,
       "enabled": 1
     },
-    "expected_bytes": "07 05 08 aa 06 1e 00 01 00"
+    "expected_bytes": "07 05 aa 08 06 1e 00 01 00"
   },
   {
     "id": "alarm-disable",
@@ -341,7 +341,7 @@
       "minute": 59,
       "enabled": 0
     },
-    "expected_bytes": "07 05 06 04 17 3b 00 00 00"
+    "expected_bytes": "07 05 04 06 17 3b 00 00 00"
   },
   {
     "id": "alarm-once-sun",
@@ -353,7 +353,7 @@
       "minute": 5,
       "enabled": 1
     },
-    "expected_bytes": "07 05 05 01 07 05 00 01 00"
+    "expected_bytes": "07 05 01 05 07 05 00 01 00"
   },
   {
     "id": "alarm-once-today",
@@ -365,7 +365,7 @@
       "minute": 7,
       "enabled": 1
     },
-    "expected_bytes": "07 05 09 10 15 07 00 01 00"
+    "expected_bytes": "07 05 10 09 15 07 00 01 00"
   },
   {
     "id": "massage-state",

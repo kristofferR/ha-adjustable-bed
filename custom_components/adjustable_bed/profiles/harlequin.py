@@ -105,12 +105,10 @@ class HarlequinProfile:
         return okin_nframe.alarm((0, 0, 0, 0, 0, 0, side if self.split else 0), reserved=0)
 
     def alarm_setup(self, hour: int, minute: int, repeat: int, wake: int, flag: bool, side: int = 1) -> bytes:
-        if self.split_sleep:
-            return xiaobao.alarm((repeat, wake, 1, hour, minute, 0, int(flag)), side)
         if self.sleep:
-            return xiaobao.alarm((int(flag), wake, 1, hour, minute, 0, repeat))
+            return xiaobao.alarm((repeat, wake, 1, hour, minute, 0, int(flag)), side if self.split else 0)
         return okin_nframe.alarm(
-            (int(flag), wake, hour, minute, 0, 1, side if self.split else 1), reserved=repeat,
+            (repeat, wake, hour, minute, 0, 1, side if self.split else 1), reserved=int(flag),
         )
 
     def alarm_status(self, data: bytes) -> xiaobao.AlarmStatus | None:
@@ -118,7 +116,7 @@ class HarlequinProfile:
             return xiaobao.alarm_status(data)
         if len(data) >= 11 and data.startswith(b"\xa5\x0c"):
             return xiaobao.AlarmStatus(
-                0 if data[4] == 0x80 else data[4], data[5], data[6], data[7],
+                xiaobao.alarm_days(data[4]), data[5], data[6], data[7],
                 data[9] == 1, data[10] == 1,
             )
         return None
@@ -157,12 +155,12 @@ CHOICES: Final = {key: profile.label for key, profile in PROFILES.items()}
 
 
 def alarm_repeat(weekdays: tuple[int, ...], now: datetime, hour: int, minute: int) -> int:
-    """Use Sunday as bit zero, choosing the next local calendar day for a one-shot."""
-    if not weekdays:
-        today = now.replace(hour=hour, minute=minute, second=0, microsecond=0)
-        target = now if today.timestamp() >= now.timestamp() else now + timedelta(days=1)
-        weekdays = (target.weekday(),)
-    return sum(1 << ((day + 1) % 7) for day in set(weekdays))
+    """Sunday is bit zero and bit 7 repeats; a one-time alarm is the next day's bit alone."""
+    if weekdays:
+        return 0x80 | sum(1 << ((day + 1) % 7) for day in set(weekdays))
+    today = now.replace(hour=hour, minute=minute, second=0, microsecond=0)
+    target = now if today.timestamp() >= now.timestamp() else now + timedelta(days=1)
+    return 1 << (target.isoweekday() % 7)
 
 
 def matches_receiver(

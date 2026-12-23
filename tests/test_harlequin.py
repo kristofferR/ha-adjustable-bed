@@ -529,10 +529,10 @@ def test_split_sleep_preset_and_save_vectors():
 
 
 @pytest.mark.parametrize(("variant", "reply", "clock", "setup", "query"), [
-    ("okin24", "a50c00007f05062d000101", "07041a0b0102062d09", "07050105062d0001017f", "00c0"),
-    ("okin24_split", "a50c00007f05062d000101", "07041a0b0102062d09", "07050005062d0001027f", "00c0"),
-    ("xiaobao", "2a0000038108017f0501062d01", "aa00000301081a0c0102062d0900",
-     "aa000003020801010501062d007f", "2a000003810101"),
+    ("okin24", "a50c0000ff05062d000101", "07041a0b0102062d09", "0705ff05062d00010101", "00c0"),
+    ("okin24_split", "a50c0000ff05062d000101", "07041a0b0102062d09", "0705ff05062d00010200", "00c0"),
+    ("xiaobao", "2a000003810801ff0501062d01", "aa00000301081a0c0102062d0900",
+     "aa000003020801ff0501062d0001", "2a000003810101"),
 ])
 @pytest.mark.parametrize("enabled", [True, False])
 async def test_alarm_setup_preserves_reported_flag_when_its_route_is_known(
@@ -575,13 +575,25 @@ async def test_alarm_setup_preserves_reported_flag_when_its_route_is_known(
     assert controller.protocol_diagnostics["alarm"] is None
 
 
+@pytest.mark.parametrize(("variant", "reply"), [
+    ("okin24", "a50c0000{}09062d000101"), ("xiaobao", "2a000003810801{}0901062d01"),
+])
+@pytest.mark.parametrize(("day_byte", "weekdays"), [("82", ("monday",)), ("02", ())])
+def test_reported_day_without_the_repeat_bit_is_a_one_time_alarm(variant, reply, day_byte, weekdays):
+    controller = HarlequinController(_FactoryCoordinator(), harlequin.PROFILES[variant])
+    with patch.object(controller, "forward_controller_state_updates") as publish:
+        controller._notification(bytes.fromhex(reply.format(day_byte)))
+    states = {update.key: update.value for call in publish.call_args_list for update in call.args}
+    assert states["harlequin_alarm_time"] == "06:45" and states["harlequin_alarm_weekdays"] == weekdays
+
+
 def test_one_shot_alarm_uses_the_next_local_weekday():
     saturday = datetime(2026, 12, 5, 12, 30, 1, tzinfo=UTC)
     assert harlequin.alarm_repeat((), saturday, 12, 31) == 0x40
     assert harlequin.alarm_repeat((), saturday.replace(second=0), 12, 30) == 0x40
     assert harlequin.alarm_repeat((), saturday, 12, 30) == 0x01
     assert harlequin.alarm_repeat((), saturday, 12, 29) == 0x01
-    assert harlequin.alarm_repeat((0, 6), saturday, 12, 29) == 0x03
+    assert harlequin.alarm_repeat((0, 6), saturday, 12, 29) == 0x83
     fall_back = datetime(2026, 10, 25, 12, tzinfo=ZoneInfo("Europe/Oslo"))
     assert harlequin.alarm_repeat((), fall_back, 0, 0) == 0x02
 
@@ -660,11 +672,11 @@ async def test_split_status_updates_follow_the_selected_side_and_clear_on_discon
 
 
 @pytest.mark.parametrize(("side", "first_query", "peer_query", "setup", "close_frame", "error"), [
-    (const.SIDE_LEFT, "2a010003810101", "2a020003810101", "aa0100030208017f0101071e0001",
+    (const.SIDE_LEFT, "2a010003810101", "2a020003810101", "aa010003020801ff0101071e0001",
      "aa01000302080100000000000000", None),
-    (const.SIDE_RIGHT, "2a020003810101", "2a010003810101", "aa0200030208017f0101071e0001",
+    (const.SIDE_RIGHT, "2a020003810101", "2a010003810101", "aa020003020801ff0101071e0001",
      "aa02000302080100000000000000", None),
-    (const.SIDE_RIGHT, "2a020003810101", "2a010003810101", "aa0200030208017f0101071e0000",
+    (const.SIDE_RIGHT, "2a020003810101", "2a010003810101", "aa020003020801ff0101071e0000",
      "aa02000302080100000000000000", None),
     (const.SIDE_RIGHT, "2a020003810101", "2a010003810101", None, None, "harlequin_alarm_conflict"),
     (const.SIDE_RIGHT, "2a020003810101", "2a010003810101", None, None, "alarm_refresh_needed"),

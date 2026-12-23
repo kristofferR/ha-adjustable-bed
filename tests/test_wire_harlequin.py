@@ -287,7 +287,7 @@ def _clock(trace: _Trace, name: str, delay: int = 0) -> str:
 def test_alarm_time_flag_peer_guard_and_report(trace: _Trace) -> None:
     writes = trace.writes
     assert writes["sync_clock"] == [(0, _clock(trace, "sync_clock"))]
-    day, bit = ("thursday", "10") if trace.instant else ("saturday", "40")
+    bit = "10" if trace.instant else "40"  # The next 03:00: Thursday or Saturday, once.
     daily, close, once = "set_alarm:True", "set_alarm:False", "alarm:once"
     if trace.sleep and trace.split:
         for name, side, peer, query in (
@@ -298,7 +298,7 @@ def test_alarm_time_flag_peer_guard_and_report(trace: _Trace) -> None:
                 (0, peer),
                 (7, query),
                 (14, _clock(trace, name, 14)),
-                (21, f"aa{side}00030208017f0101071e0001"),
+                (21, f"aa{side}0003020801ff0101071e0001"),
                 (328, query),
             ]
             trace.report(
@@ -333,23 +333,23 @@ def test_alarm_time_flag_peer_guard_and_report(trace: _Trace) -> None:
             (21, f"aa020003020801{bit}090103000001"),
             (328, _RIGHT),
         ]
-        response = "2a020003810801" + ("90" if trace.instant else "c0") + "0901030001"
+        response = f"2a020003810801{bit}0901030001"
     else:
         if trace.sleep:
             query, enable, disable = (
                 "2a000003810101",
-                "aa000003020801010501062d007f",
+                "aa000003020801ff0501062d0001",
                 "aa00000302080100000000000000",
             )
-            single = f"aa000003020801000901030000{bit}"
-            active, off = "2a0000038108017f0501062d01", "2a000003810801000000000000"
+            single = f"aa000003020801{bit}090103000000"
+            active, off = "2a000003810801ff0501062d01", "2a000003810801000000000000"
             response = f"2a000003810801{bit}0901030000"
         else:
             query = "00c0"
-            enable = "07050005062d0001027f" if trace.split else "07050105062d0001017f"
+            enable = "0705ff05062d00010200" if trace.split else "0705ff05062d00010101"
             disable = "07050000000000000200" if trace.split else "07050000000000000000"
-            single = ("070500090300000102" if trace.split else "070500090300000101") + bit
-            active = "a50c00007f05062d000100" if trace.split else "a50c00007f05062d000101"
+            single = f"0705{bit}09030000010{2 if trace.split else 1}00"
+            active = "a50c0000ff05062d000100" if trace.split else "a50c0000ff05062d000101"
             off, response = "a50c000000000000000000", f"a50c0000{bit}090300000100"
         assert writes[daily] == [(0, _clock(trace, daily)), (7, enable), (314, query)]
         assert writes[close] == [(0, disable), (307, query)]
@@ -368,7 +368,7 @@ def test_alarm_time_flag_peer_guard_and_report(trace: _Trace) -> None:
         response,
         harlequin_alarm_enabled=True,
         harlequin_alarm_time="03:00",
-        harlequin_alarm_weekdays=[day],
+        harlequin_alarm_weekdays=[],
         harlequin_alarm_wake="flat",
     )
     if trace.split:
@@ -378,7 +378,7 @@ def test_alarm_time_flag_peer_guard_and_report(trace: _Trace) -> None:
             2 if trace.sleep else 0,
             harlequin_alarm_enabled=True,
             harlequin_alarm_time="03:00",
-            harlequin_alarm_weekdays=[day],
+            harlequin_alarm_weekdays=[],
         )
 
 
@@ -649,7 +649,7 @@ def test_receiver_rejects_inconsistent_settings_alarm_and_massage() -> None:
         "aa0200020503010101",
         "aa0000070403030202",
         "aa0000070403010102",
-        "aa0200030208017f0101071e0001",
+        "aa020003020801ff0101071e0001",
         "aa00000301081a01020403040500",
     ):
         with pytest.raises(ValueError):

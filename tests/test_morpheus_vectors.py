@@ -68,11 +68,11 @@ def test_clock_uses_morpheus_field_order(local_time, expected):
 @pytest.mark.parametrize(
     ("mask", "wake", "hour", "minute", "enabled", "expected"),
     [
-        (0x3E, "zero_g", 7, 30, True, "07 05 3e 01 07 1e 00 00 01"),
-        (0x06, "none", 22, 15, False, "07 05 06 00 16 0f 00 01 01"),
-        (0x80, "massage", 23, 31, True, "07 05 40 08 17 1f 00 00 01"),
-        (0x80, "reading", 23, 30, True, "07 05 01 02 17 1e 00 00 01"),
-        (0x80, "flat", 7, 0, True, "07 05 01 09 07 00 00 00 01"),
+        (0x3E, "zero_g", 7, 30, True, "07 05 3e 01 07 1e 00 01 01"),
+        (0x06, "none", 22, 15, False, "07 05 06 00 16 0f 00 00 01"),
+        (0x80, "massage", 23, 31, True, "07 05 40 08 17 1f 00 01 01"),
+        (0x80, "reading", 23, 30, True, "07 05 01 02 17 1e 00 01 01"),
+        (0x80, "flat", 7, 0, True, "07 05 01 09 07 00 00 01 01"),
     ],
     ids=["recurring", "disabled", "once-today", "once-equal", "once-past"],
 )

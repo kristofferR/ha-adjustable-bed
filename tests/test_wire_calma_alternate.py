@@ -181,14 +181,14 @@ def test_cb37_configuration_retry_during_latched_arrow_and_alarm_slot_zero(insta
     for key, frame, reply, time, enabled in (
         (
             "alarm:anti_snore",
-            "aa000003020800048101061e0000",
+            "aa000003020800810401061e0000",
             "aa000003810000810001061e000000",
             "06:30",
             True,
         ),
         (
             "alarm:disable",
-            "aa00000302080009000000000000",
+            "aa00000302080000090000000000",
             "aa0000038100000000000000000000",
             "00:00",
             False,

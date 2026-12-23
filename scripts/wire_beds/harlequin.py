@@ -134,7 +134,8 @@ class Harlequin:
     def _enable(self, side: int, alarm: _Alarm) -> None:
         if (
             not self.calibrated
-            or not 1 <= alarm.days <= 127
+            # Bit 7 repeats the chosen days. Without it one day is set, once.
+            or (alarm.days <= 0x80 and alarm.days not in (1, 2, 4, 8, 16, 32, 64))
             or alarm.wake not in (1, 5, 6, 8, 9)
             or alarm.hour >= 24
             or alarm.minute >= 60
@@ -163,7 +164,7 @@ class Harlequin:
         elif data.startswith(b"\x07\x04"):
             self._clock(data[2:])
         elif data.startswith(b"\x07\x05"):
-            flag, wake, hour, minute, reserved, enable, side, days = data[2:]
+            days, wake, hour, minute, reserved, enable, side, flag = data[2:]
             if side not in (self.sides if self.split else (enable,)) or reserved:
                 raise ValueError("Invalid legacy alarm fields")
             if enable == 1:
@@ -210,10 +211,8 @@ class Harlequin:
             side = data[1]
             if data[0] == 0x2A and data[3:] == bytes.fromhex("03810101"):
                 a = self.alarms[side]
-                # Use the high-bit split mask from the synthetic alarm examples.
-                days = a.days | 0x80 if self.split and a.days else a.days
                 header = bytes((0x2A, side, 0, 3, 0x81, 8, 1))
-                notify(_RX, header + bytes((days, a.wake, bool(a.days), a.hour, a.minute, a.flag)))
+                notify(_RX, header + bytes((a.days, a.wake, bool(a.days), a.hour, a.minute, a.flag)))
                 self.reported.add((side, a))
             elif data[0] == 0xAA:
                 self._command(side, data)
@@ -239,10 +238,9 @@ class Harlequin:
             if body[4:] == bytes(7):
                 self.alarms[side] = _Alarm()
                 return
-            first, wake, enable, hour, minute, reserved, last = body[4:]
+            days, wake, enable, hour, minute, reserved, flag = body[4:]
             if enable != 1 or reserved:
                 raise ValueError("Invalid XiaoBao alarm fields")
-            days, flag = (first, last) if self.split else (last, first)
             self._enable(side, _Alarm(days, wake, hour, minute, flag))
         elif body.startswith(b"\x02"):
             self._massage(side, body[1:])
@@ -339,7 +337,7 @@ class Harlequin:
                 self.sleep
                 and self.split
                 and name == "alarm:conflict"
-                and (1, _Alarm(127, 1, 7, 30, 1)) in self.reported
+                and (1, _Alarm(0xFF, 1, 7, 30, 1)) in self.reported
                 and error == "ServiceValidationError"
                 and detail
                 == "The other side already has an alarm at that time. Choose a different time."

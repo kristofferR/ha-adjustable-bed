@@ -94,19 +94,18 @@ class _Receiver:
             other = bytes.fromhex("02 04 03 07 1e 00 01") if self.two_records else bytes(7)
             notify(_RX, b"\xa5\x0c\x0e" + self.alarm + other)
         elif len(data) == 9 and data[:2] == b"\x07\x05":
-            week, wake, hour, minute, zero, off, selector = data[2:]
+            week, wake, hour, minute, zero, enabled, selector = data[2:]
             if (
                 not week & 127
                 or wake not in (0, 1, 2, 3, 4, 5, 8, 9)
                 or hour >= 24
                 or minute >= 60
                 or zero
-                or off > 1
+                or enabled > 1
                 or selector != 1
             ):
                 raise ValueError("Invalid Morpheus alarm fields")
-            # The switch bit is inverted on writes only.
-            self.alarm = bytes((selector, week, wake, hour, minute, 0, 1 - off))
+            self.alarm = bytes((selector, week, wake, hour, minute, 0, enabled))
         else:
             self._massage(data.hex())
 

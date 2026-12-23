@@ -156,8 +156,8 @@ def test_selector_clock_holds_and_reports(sid: str, instant: int) -> None:
     assert reports["button:morpheus_refresh_alarm"] == [
         (_PAIRED if sid == _TWO else _SINGLE, before)
     ]
-    setting = "0705be01071e000001"
-    disable = "0705be01071e000101"
+    setting = "0705be01071e000101"
+    disable = "0705be01071e000001"
     queries = [(500, "00c0"), (600, "00c0"), (700, "00c0")]
     assert writes["set_alarm:True"] == [(0, setting), (300, setting), *queries]
     assert writes["set_alarm:False"] == [
@@ -182,7 +182,7 @@ def test_selector_clock_holds_and_reports(sid: str, instant: int) -> None:
     assert reports["set_alarm:True"] == [active] * 3
     assert reports["set_alarm:False"] == [active] + [disabled] * 3
     week = ("40", "10")[instant]
-    once = f"0705{week}020300000001"
+    once = f"0705{week}020300000101"
     assert writes["alarm:once"] == [(0, once), (300, once), *queries]
     saved = {**before, "alarm_time": "03:00", "alarm_wake_action": "reading"}
     assert reports["after_reconnect:alarm"] == [(f"a50c0e01{week}0203000001" + other, saved)]

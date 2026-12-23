@@ -509,8 +509,8 @@ async def test_massage_followups_decode_state_without_a_stop_write(hass, monkeyp
 @pytest.mark.parametrize(
     ("weekdays", "expected"),
     [
-        (["monday", "tuesday", "wednesday", "thursday", "friday"], "07 05 be 01 07 1e 00 00 01"),
-        ([], "07 05 04 01 07 1e 00 00 01"),
+        (["monday", "tuesday", "wednesday", "thursday", "friday"], "07 05 be 01 07 1e 00 01 01"),
+        ([], "07 05 04 01 07 1e 00 01 01"),
     ],
     ids=["recurring", "once"],
 )
@@ -584,8 +584,8 @@ async def test_alarm_disable_preflights_every_receiver_before_first_setting(
     assert trace == preflight + [
         (address, frame)
         for address, setting in (
-            (ADDRESS, "07 05 be 03 07 1e 00 01 01"),
-            (OTHER, "07 05 84 08 06 2d 00 01 01"),
+            (ADDRESS, "07 05 be 03 07 1e 00 00 01"),
+            (OTHER, "07 05 84 08 06 2d 00 00 01"),
         )
         for frame in [bytes.fromhex(setting)] * 2 + [app.ALARM_QUERY] * 3
     ]
@@ -639,7 +639,7 @@ async def test_alarm_disable_uses_the_latest_report_seen_during_its_query(hass, 
         )
     assert _writes(client) == [
         app.ALARM_QUERY,
-        *([bytes.fromhex("07 05 84 08 06 2d 00 01 01")] * 2),
+        *([bytes.fromhex("07 05 84 08 06 2d 00 00 01")] * 2),
         *([app.ALARM_QUERY] * 3),
     ]
 
@@ -774,5 +774,5 @@ async def test_alarm_disable_cannot_repeat_its_setting_on_a_replacement_link(has
         await hass.services.async_call(
             DOMAIN, "set_alarm", {"device_id": "bed", "enabled": False}, blocking=True
         )
-    assert _writes(client) == [app.ALARM_QUERY, bytes.fromhex("07 05 be 03 07 1e 00 01 01")]
+    assert _writes(client) == [app.ALARM_QUERY, bytes.fromhex("07 05 be 03 07 1e 00 00 01")]
     replacement.write_gatt_char.assert_not_awaited()

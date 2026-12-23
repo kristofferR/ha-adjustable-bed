@@ -1096,7 +1096,7 @@ async def test_alternate_startup_and_position_controls(hass, receiver, manufactu
         (calma.Receiver.CB25_STAR, "a50c00008109061e000100000000000000",
          "07058109061e0001a5", "07058109061e0000a5", "5ac000a5"),
         (calma.Receiver.CB37, "aa000003810000810001061e000000",
-         "aa000003020800098101061e0000", "aa00000302080009000000000000", "2a000003810100"),
+         "aa000003020800810901061e0000", "aa00000302080000090000000000", "2a000003810100"),
     ],
 )
 async def test_alternate_alarm_actions_verify_reported_slot_zero(

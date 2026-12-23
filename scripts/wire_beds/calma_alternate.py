@@ -186,7 +186,7 @@ class Alternate(Calma):
     def _set_cb37(self, data: bytes) -> None:
         if len(data) != 14 or data[6] or data[12:] != b"\0\0":
             raise ValueError("invalid CB37 alarm slot or padding")
-        wake, repeat, enabled, hour, minute = data[7:12]
+        repeat, wake, enabled, hour, minute = data[7:12]
         if (
             enabled > 1
             or hour >= 24

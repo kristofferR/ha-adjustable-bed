@@ -98,7 +98,7 @@ def report(client, data=MATCHING):
 
 
 def expected(operation, selector=0):
-    frame = bytes.fromhex("0705020221090000" if operation == "set" else "07057f0106300000")
+    frame = bytes.fromhex("0705820221090000" if operation == "set" else "07057f0106300000")
     return [frame + bytes([selector])] * 2 + [app.QUERY_ALARM] * 3
 
 
