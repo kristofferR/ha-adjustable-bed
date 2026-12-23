@@ -284,10 +284,10 @@ mapping):
 |----|----------|------|-------|----------------|
 | 129 | `BED_TYPE_SINGLE` | All | 2 | None (head + foot) |
 | 130 | `BED_TYPE_DOUBLE2_4` | All | 2 | None |
-| 131 | `BED_TYPE_SINGLE3` | All | 3 | Back |
-| 132 | `BED_TYPE_SINGLE4` | All | 4 | Back, waist |
-| 133 | `BED_TYPE_DOUBLE3` | All | 3 | Back |
-| 134 | `BED_TYPE_DOUBLE4` | All | 4 | Back, waist |
+| 131 | `BED_TYPE_SINGLE3` | All | 3 | Separate head |
+| 132 | `BED_TYPE_SINGLE4` | All | 4 | Separate head, waist |
+| 133 | `BED_TYPE_DOUBLE3` | All | 3 | Separate head |
+| 134 | `BED_TYPE_DOUBLE4` | All | 4 | Separate head, waist |
 | 135 | `REMEDY_3` | Rize/Floyd | 5 | Back, waist, lights, Book, Leisure |
 | 136 | `REMEDY_4` | Rize/Floyd | 6 | Back, waist, lights, Book, Leisure |
 | 137 | `CONTEMPORARY_4` | Rize/Floyd | 7 | Back, waist, lights, Leisure |
