@@ -110,6 +110,24 @@ def test_catalog_frames_have_valid_checksum_and_keep_uncertain_labels() -> None:
                     assert action.framed[-1] == sum(action.framed[:-1]) & 0xFF
 
 
+def test_motor_names_say_what_the_key_moves() -> None:
+    """The pictures fill in the moving section, and each key sends that section's code."""
+    codes = {
+        "head up": 0x24, "head down": 0x25, "foot up": 0x26, "foot down": 0x27,
+        "bed head-and-foot up pictogram": 0x29, "bed head-and-foot down pictogram": 0x2A,
+        "pillow up": 0x3F, "pillow down": 0x40, "lumbar up": 0x41, "lumbar down": 0x42,
+    }
+    wrong = [
+        (code, item.key, item.label)
+        for code in LP_LEGACY_PROFILE_CODES
+        for item in get_lp_legacy_profile(code).controls
+        if item.label in codes
+        and item.press.framed is not None
+        and item.press.framed[3] != codes[item.label]
+    ]
+    assert wrong == []
+
+
 def test_profiles_are_immutable_and_unknown_codes_never_fall_back() -> None:
     profile = get_lp_legacy_profile(" a7rm ")
     assert profile is get_lp_legacy_profile("A7RM")

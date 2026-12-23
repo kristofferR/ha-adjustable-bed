@@ -1,4 +1,9 @@
-"""Germany Motions GM Bed Control 3.0.0 remote screens and single-byte gestures."""
+"""Germany Motions GM Bed Control 3.0.0 remote screens and single-byte gestures.
+
+The app stores some positions under another key's slot: A2RM swaps memories 2 and
+3, and U1RM and Y2RM store zero gravity as memory 3. They save to their own slot
+here, as in the vendor's later apps and on this app's U2RM.
+"""
 
 from __future__ import annotations
 
@@ -96,7 +101,7 @@ SCREENS: Final = {
         ),
         _screen(
             "A2RM",
-            Control("Memory 3", "0", 4, save=","),
+            Control("Memory 3", "0", 4, save="-"),
             Control("Back up", "$", move=True),
             Control("Double up", ")", move=True),
             Control("Foot up", "&", move=True),
@@ -108,7 +113,7 @@ SCREENS: Final = {
             Control("Intensity increase", "4"),
             Control("Speed increase", "6"),
             Control("Memory 1", ".", 4, save="+"),
-            Control("Memory 2", "/", 4, save="-"),
+            Control("Memory 2", "/", 4, save=","),
             Control("Head massage", "2"),
             Control("Intensity decrease", "5"),
             Control("Wave", "9"),
@@ -676,7 +681,7 @@ SCREENS: Final = {
             "U1RM",
             Control("TV", "X"),
             Control("Lounge", "Y"),
-            Control("Zero gravity", "E", 4, save="-"),
+            Control("Zero gravity", "E", 4, save="f"),
             Control("Back up", "$", move=True),
             Control("Double up", ")", move=True),
             Control("Foot up", "&", move=True),
@@ -1129,7 +1134,7 @@ SCREENS: Final = {
             Control("TV", "o"),
             Control("Under-bed light", "<"),
             Control("Flat", "1"),
-            Control("Zero gravity", "E", 4, save="-"),
+            Control("Zero gravity", "E", 4, save="f"),
         ),
         _screen(
             "Y3RM",

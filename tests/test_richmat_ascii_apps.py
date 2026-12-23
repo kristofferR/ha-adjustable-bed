@@ -1,13 +1,15 @@
 """MLILY 3.3.5, RMControl 5 and W.Silver Products 3.5.6 against their frozen reports."""
 
 import asyncio
-from collections import Counter
 
 import pytest
 from homeassistant.exceptions import ServiceValidationError
 
 from custom_components.adjustable_bed.beds.richmat_legacy.protocol import LocalState, begin, packet
+from custom_components.adjustable_bed.card import CardSection
+from custom_components.adjustable_bed.profiles.richmat_ascii_apps import ascii_app_profiles
 from custom_components.adjustable_bed.profiles.richmat_legacy import (
+    app_profiles,
     choices,
     matching_profile,
     profiles,
@@ -26,111 +28,166 @@ NEW_CODES = {screen: code for code, screen in NEW_WSILVER.items()}
 _NOTHING = {"6d", "6e"}
 
 
-def frozen(app, screen):
-    """The gestures a frozen screen's controls make, each with its writes per tick count."""
-    found = Counter()
-    for row in ASCII_APPS[app][screen]["controls"]:
-        gesture = tuple(tuple(ascii_app_gesture(row, ticks)) for ticks in TICKS)
-        if any(set(writes) - _NOTHING for writes in gesture):
-            found[gesture] += 1
-    return found
+# What each app sends, before the corrections in richmat_legacy._FIXES.
+AS_APP = app_profiles() | ascii_app_profiles(app_profiles())
+
+# The report names a control by its view; the layouts keep the app's field names.
+_VIEWS = {
+    "h26_flattest": "h26_flat", "h26_motor": "h26_hddn", "h72hddn": "h26_hddn",
+    "h26_massage": "h26_ftdn", "h55_snore": "h26_lounge",
+    "h72_neckinc": "neckinc", "h72_neckdec": "neckdec",
+}
+_TOUCH_VIEWS = {
+    "tv_post1": "post1", "tv_post2": "post2", "tv_post3": "post3", "tv_set": "set",
+    "posture1": "hdup", "posture2": "ftup", "posture3": "hddn", "posture4": "ftdn",
+    "up_btn": "syup", "down_btn": "sydn", "iv_switch1": "mhon", "iv_switch2": "ledb",
+    "iv_switch3": "mfon", "tv_wave": "wave", "tv_pulse": "puls", "tv_constant": "cnst",
+    "add_speed": "sinc", "sub_speed": "sdec", "add_intensity": "iinc", "sub_intensity": "idec",
+}
+_SCREEN_VIEWS = {
+    "TH": _TOUCH_VIEWS,
+    "ON": _TOUCH_VIEWS,
+    "BE": {"h26_mema": "h26_tiltup", "h26_memb": "h26_lrup", "h26_remmemb": "h26_lrdn"},
+    "LP": {
+        "h26_lounge": "hdup", "h55_snore": "hdup", "h26_tv": "stop", "h26_hdup": "hddn",
+        "h26_zg": "ftup", "h26_led": "flat", "h26_ftup": "ftdn", "h26_motor": "m1",
+        "h72hddn": "m1", "h26_remlounge": "m2", "h26_massage": "m3", "h26_tiltdn": "hdinc",
+        "h26_memb": "set", "h26_remmemb": "ftinc", "h26_mhinc": "hddec", "h26_moff": "swicth",
+        "h26_mfinc": "ftdec", "h26_mhdec": "add", "h26_mode": "led", "h26_mfdec": "sub",
+    },
+}
+_RMCONTROL_KEYS = {
+    "memory_a": "memory_1", "memory_a_save": "memory_1_save", "memory_b": "memory_2",
+    "memory_b_save": "memory_2_save", "timer_all_off": "timer_off", "all_off": "massage_off",
+    "massage_plus": "massage_up", "massage_minus": "massage_down",
+    "massage_intensity_up": "massage_up", "massage_intensity_down": "massage_down",
+    "massage_bars_1": "massage_level_1", "massage_bars_2": "massage_level_2",
+    "massage_bars_3": "massage_level_3", "head_massage_plus": "massage_head_up",
+    "head_massage_minus": "massage_head_down", "head_massage_power": "massage_head_toggle",
+    "leg_massage_plus": "massage_foot_up", "leg_massage_minus": "massage_foot_down",
+    "leg_massage_power": "massage_foot_toggle", "head_position_up": "head_up",
+    "head_position_down": "head_down", "leg_position_up": "feet_up",
+    "leg_position_down": "feet_down", "lr_up": "pillow_up", "lr_down": "pillow_down",
+    "stop_key": "stop", "on_off": "massage_toggle", "unknown_p": "p",
+}
 
 
-def shipped(profile, screen):
-    found = Counter()
-    for action in profile.actions:
-        if action.screen != screen:
-            continue
-        states = (
-            [LocalState(0, mode) for mode in range(4)]
-            if action.select == "mode"
-            else [LocalState(axis) for axis in (0, 1)]
-            if action.select == "axis"
-            else [LocalState(0, 0, led) for led in (0, 1)]
-            if action.select == "led"
-            else [LocalState(0)]
-        )
-        for state in states:
-            gesture = []
-            for ticks in TICKS:
-                phase = begin(action, LocalState(state.axis, state.mode, state.led))
-                writes, count = list(phase.down), 0
-                for _ in range(ticks):
-                    sent, count = phase.tick(count)
-                    writes.extend(sent)
-                gesture.append(tuple(packet(v).hex() for v in (*writes, *phase.release(count))))
-            if any(set(writes) - _NOTHING for writes in gesture):
-                found[tuple(gesture)] += 1
-    return found
-
-
-def screens(app):
-    return [screen for screen in ASCII_APPS[app] if app != "wsilver_legacy" or screen in NEW_WSILVER.values()]
-
-
-# The app stores these under another slot's key, so only the recall is offered.
-RECALL_ONLY = {"A2": 2, "U1": 1, "U2": 1, "Y2": 1}
-
-
-@pytest.mark.parametrize(
-    ("app", "screen"), [(app, screen) for app in APPS[:2] for screen in screens(app)]
-)
-def test_every_frozen_control_sends_its_frames(app, screen):
-    code, _, page = screen.partition("/")
-    profile = profiles()[f"{app}:{code}"]
-    source = ASCII_APPS[app][screen]
-    name = code if app == "rmcontrol_legacy" or not page else "BE_massage"
-    assert [name, *source["schedule"]] in [list(schedule) for schedule in profile.schedules]
-    actual = shipped(profile, name)
-    expected = frozen(app, screen)
+def action_key(app, screen, control):
     if app == "rmcontrol_legacy":
-        # BE's two pages share one schedule, so they are one layout here.
-        if code == "BE":
-            expected = frozen(app, "BE") + frozen(app, "BE/massage")
-    else:
-        # LP's SET key has two listeners in the report.
-        expected = Counter(set(expected)) if code == "LP" else expected
-    if app == "mlily_legacy" and code in RECALL_ONLY:
-        saves = [g for g in expected if g not in actual]
-        assert len(saves) == RECALL_ONLY[code]
-        for save in saves:
-            # Same recall, then nothing but the release however long the hold.
-            assert save[0] in {g[0] for g in actual}
-            assert {g[-1] for g in actual if g[0] == save[0]} == {save[0]}
-        return
-    assert actual == expected
+        return _RMCONTROL_KEYS.get(control, control)
+    code, _, page = screen.partition("/")
+    control = control.partition(".")[0]  # GV's rows add the zone they act on.
+    if page:
+        return f"massage_{control}"
+    if control in _SCREEN_VIEWS.get(code, {}):
+        return _SCREEN_VIEWS[code][control]
+    keys = {action.key for action in AS_APP[f"wsilver_legacy:{NEW_CODES.get(screen, code)}"].actions}
+    return control if control in keys else _VIEWS.get(control, control)
 
 
-@pytest.mark.parametrize(("code", "screen"), NEW_WSILVER.items())
-def test_every_newer_wsilver_control_sends_its_frames(code, screen):
-    profile = profiles()[f"wsilver_legacy:{code}"]
-    source = ASCII_APPS["wsilver_legacy"][screen]
-    assert [list(schedule) for schedule in profile.schedules] == [[screen, *source["schedule"]]]
-    # A selector key repeats its row per state; the choice buttons press once each.
-    assert set(shipped(profile, screen)) >= set(frozen("wsilver_legacy", screen)) - _t1_saves()
+def gestures(action):
+    """What the key writes per tick count, once for each choice it depends on."""
+    states = {
+        "axis": [LocalState(axis) for axis in (0, 1)],
+        "mode": [LocalState(0, mode) for mode in range(4)],
+        "led": [LocalState(0, 0, led) for led in (0, 1)],
+    }.get(action.select, [LocalState(0)])
+    found = []
+    for state in states:
+        gesture = []
+        for ticks in TICKS:
+            phase = begin(action, LocalState(state.axis, state.mode, state.led))
+            writes, count = list(phase.down), 0
+            for _ in range(ticks):
+                sent, count = phase.tick(count)
+                writes.extend(sent)
+            gesture.append(tuple(packet(v).hex() for v in (*writes, *phase.release(count))))
+        found.append(tuple(gesture))
+    if action.delayed_save and action.key in ("h26_m1", "h26_m2"):
+        # T1's memory keys store while its SET key is armed: the Save buttons.
+        store = tuple(packet(value).hex() for value in (*action.delayed_save[1], "n"))
+        found.append((store,) * len(TICKS))
+    return [gesture for gesture in found if any(set(writes) - _NOTHING for writes in gesture)]
 
 
-def _t1_saves():
-    """T1's M1 and M2 rows with SET armed, which the Save buttons send."""
-    return {
-        tuple((value,) * 3 + ("6e",) for _ in TICKS)
-        for value in ("2b", "2c")
-    }
+def layouts():
+    for app in APPS:
+        found = {}
+        for screen in ASCII_APPS[app]:
+            found.setdefault(screen.partition("/")[0], []).append(screen)
+        for code, pages in found.items():
+            yield pytest.param(app, code, pages, id=f"{app}-{code}")
 
 
-def test_the_other_wsilver_screens_equal_the_released_ones():
-    for screen in ASCII_APPS["wsilver_legacy"]:
-        code, _, page = screen.partition("/")
-        if code in NEW_WSILVER.values():
+@pytest.mark.parametrize(("app", "code", "pages"), layouts())
+def test_every_frozen_control_sends_its_frames(app, code, pages):
+    """Each key against the same key in the report, so exchanged directions fail."""
+    shipped = NEW_CODES.get(code, code) if app == "wsilver_legacy" else code
+    profile = AS_APP[f"{app}:{shipped}"]
+    schedules = {schedule[0]: list(schedule[1:]) for schedule in profile.schedules}
+    expected = {}
+    for screen in pages:
+        source = ASCII_APPS[app][screen]
+        massage = "BE_massage" if screen == "BE/massage" and app != "rmcontrol_legacy" else code
+        assert schedules[massage] == source["schedule"], screen
+        for row in source["controls"]:
+            gesture = tuple(tuple(ascii_app_gesture(row, ticks)) for ticks in TICKS)
+            if any(set(writes) - _NOTHING for writes in gesture):
+                expected.setdefault(action_key(app, screen, row["control"]), []).append(gesture)
+    if app == "wsilver_legacy" and code == "U5":
+        # The report's one alternating light key is two keys here.
+        expected["light_off"] = [expected["h26_mhinc"].pop()]
+    actual = {a.key: sent for a in profile.actions if (sent := gestures(a))}
+    if app == "wsilver_legacy" and code == "Ml":
+        # 3.5.6 dropped this All off key; the released button stays.
+        (key,) = actual.keys() - expected.keys()
+        assert actual.pop(key)[0][0] == ("47", "6e")
+    assert actual.keys() == expected.keys()
+    for key, rows in expected.items():
+        if profile.action(key).select == "axis":
+            assert actual[key] == rows, key
+        else:
+            # A chooser's rows repeat keys whose gesture the choice does not change.
+            assert set(actual[key]) == set(rows), key
+
+
+def test_the_corrected_keys_differ_from_the_apps_only_where_listed():
+    """What each app sends or shows, and what the key does here instead."""
+    sent, renamed = {}, {}
+    for key, profile in profiles().items():
+        if key not in AS_APP:
             continue
-        profile = profiles()[f"wsilver_legacy:{code}"]
-        extra = shipped(profile, "BE_massage" if page else code) - Counter(
-            set(frozen("wsilver_legacy", screen))
-            if code == "LP"
-            else frozen("wsilver_legacy", screen)
-        )
-        # 3.5.6 dropped Ml's All off key; the released button stays.
-        assert [g[0] for g in extra] == ([("47", "6e")] if code == "Ml" else [])
+        for ours, theirs in zip(profile.actions, AS_APP[key].actions, strict=True):
+            assert ours.key == theirs.key
+            if ours.label != theirs.label:
+                renamed.setdefault((profile.code, ours.key), set()).add(ours.label)
+            if gestures(ours) != gestures(theirs):
+                sent.setdefault((profile.code, ours.key), set()).add(
+                    (" ".join(gestures(theirs)[0][-1][-2:]), " ".join(gestures(ours)[0][-1][-2:]))
+                )
+    assert sent == {
+        # Saves that landed in another key's slot, and a light key that ran head massage.
+        ("A2", "h26_tv"): {("2d 6e", "2c 6e")},
+        ("A2", "h26_zg"): {("2c 6e", "2d 6e")},
+        ("U1", "h26_zg"): {("2d 6e", "66 6e")},
+        ("U2", "h26_zg"): {("2d 6e", "66 6e")},
+        ("Y2", "iv_post8"): {("2d 6e", "66 6e")},
+        ("TL", "iv_post8"): {("32 6e", "3c 6e")},
+    }
+    assert renamed == {
+        ("TH", "hddn"): {"Head down"}, ("TH", "ftup"): {"Foot up"},
+        ("TH", "syup"): {"Head and foot up"}, ("TH", "sydn"): {"Head and foot down"},
+        ("ON", "hddn"): {"Head down"}, ("ON", "ftup"): {"Foot up"},
+        ("ON", "syup"): {"Flat"}, ("ON", "sydn"): {"Position P"},
+        ("M4", "h26_mema"): {"Pillow up"}, ("M4", "h26_memb"): {"Pillow down"},
+        ("T4", "h26_mema"): {"Pillow up"}, ("T4", "h26_memb"): {"Pillow down"},
+        ("BE", "h26_lrup"): {"Pillow up"}, ("BE", "h26_lrdn"): {"Pillow down"},
+        ("U5", "neckinc"): {"Pillow up"}, ("U5", "neckdec"): {"Pillow down"},
+        **{
+            (code, f"h26_tilt{way[:2] if way == 'up' else 'dn'}"): {f"Head tilt {way}"}
+            for code in ("M3", "Mr", "Ms") for way in ("up", "down")
+        },
+    }
 
 
 def sent(profile, screen, ticks):
@@ -151,10 +208,6 @@ def sent(profile, screen, ticks):
     return gestures
 
 
-# Holding these keys stores under another slot's key, which is not offered.
-_WRONG_SLOT = {"V12", "V13", "V35"}
-
-
 @pytest.mark.parametrize("vector", ASCII_APPS["vectors"]["mlily_legacy"], ids=lambda v: v[0])
 def test_mlily_frozen_timelines_are_sent(vector):
     name, control, hold_ms, phase_ms, expected = vector
@@ -163,17 +216,17 @@ def test_mlily_frozen_timelines_are_sent(vector):
         "New": "LP", "YtMotor": "BE", "YtMassage": "BE_massage", "ControlCenterOne": "ON",
         "ControlCenterDetail": "TH", "B6": "6B", "Tl": "TL", "Touch3": "T3",
     }.get(screen, screen)
-    profile = profiles()[f"mlily_legacy:{code.partition('_')[0]}"]
+    profile = AS_APP[f"mlily_legacy:{code.partition('_')[0]}"]
     period = next(schedule[2] for schedule in profile.schedules if schedule[0] == code)
     ticks = len(range(phase_ms, hold_ms, period))
-    assert (expected in sent(profile, code, ticks)) == (name not in _WRONG_SLOT)
+    assert expected in sent(profile, code, ticks), name
 
 
 @pytest.mark.parametrize("vector", ASCII_APPS["vectors"]["wsilver_legacy"], ids=lambda v: v["id"])
 def test_wsilver_frozen_gestures_are_sent(vector):
     code = NEW_CODES.get(vector.get("prefix"), vector.get("prefix"))
     # The one vector without a name prefix is on BE's massage page.
-    profile = profiles()[f"wsilver_legacy:{code or 'BE'}"]
+    profile = AS_APP[f"wsilver_legacy:{code or 'BE'}"]
     screen = vector.get("prefix") or "BE_massage"
     for (_button, ticks), expected in zip(
         vector["steps"], vector["expected"].lower().split(" / "), strict=True
@@ -201,6 +254,40 @@ def test_both_wsilver_versions_of_gv_are_offered_and_the_name_picks_neither():
     assert matching_profile("wsilver_legacy", "GVRM01") == ""
 
 
+# The vendor's shared code list. LP, GV and RMControl 5 number their keys themselves,
+# and T1's rows are four sections of their own.
+_MOVES = {
+    "Head up": "$", "Head down": "%", "Foot up": "&", "Foot down": "'",
+    "Head and foot up": ")", "Head and foot down": "*",
+}
+_SLOTS = {".": "+", "/": ",", "0": "-", "E": "f", "F": "i", "X": "d", "Y": "e", "k": "j"}
+
+
+@pytest.mark.parametrize(
+    "key",
+    [
+        key for key, profile in profiles().items()
+        if profile.app != "rmcontrol_legacy" and profile.code not in ("LP", "GV", "GV2", "T1")
+    ],
+)
+def test_keys_move_what_they_name_and_save_where_they_recall(key):
+    ctrl, _ = make(*key.split(":"))
+    named = {
+        spec.hold.control: spec.name
+        for spec in ctrl.controller_button_specs if spec.hold is not None
+    }
+    for cover, name in (("back", "Head"), ("legs", "Foot")):
+        for spec in ctrl.motor_control_specs:
+            if spec.key == cover:
+                named |= {spec.hold.up_control: f"{name} up", spec.hold.down_control: f"{name} down"}
+    for action in ctrl.profile.actions:
+        writes = {write for _, branch in action.branches for write in branch.writes}
+        if expected := _MOVES.get(named.get(action.key, "")):
+            assert writes == {expected}, action.key
+        if action.programmable and action.short:
+            assert writes == {_SLOTS[action.short[0]]}, action.key
+
+
 def names(app, code):
     ctrl, _ = make(app, code)
     return {spec.name for spec in ctrl.controller_button_specs}
@@ -217,17 +304,31 @@ def test_rmcontrol_names_come_from_its_own_key_numbers():
     assert {"Head On/Off", "Foot On/Off", "All Off"} <= names("rmcontrol_legacy", "GV")
 
 
+@pytest.mark.parametrize("app", ("sleep_evolution", "wsilver_legacy", "mlily_legacy"))
 @pytest.mark.parametrize("code", ("TH", "ON"))
-def test_mlily_directions_the_app_contradicts_are_not_covers(code):
-    ctrl, _ = make("mlily_legacy", code)
-    assert ctrl.motor_control_specs == ()
-    specs = {spec.name: spec for spec in ctrl.controller_button_specs}
-    for name, key in (("Head down or foot up", "hddn"), ("Foot up or head down", "ftup")):
-        assert specs[name].hold is not None and specs[name].hold.control == key
-    # Released apps keep the covers their users have.
-    for app in ("sleep_evolution", "wsilver_legacy"):
-        old, _ = make(app, code)
-        assert [spec.key for spec in old.motor_control_specs] == ["back", "legs"]
+async def test_head_down_lowers_the_head_and_foot_up_raises_the_feet(clock, app, code):
+    ctrl, coordinator = make(app, code)
+    await ctrl.start_notify()
+    covers = {spec.key: spec.hold for spec in ctrl.motor_control_specs}
+    assert covers.keys() == {"back", "legs"}
+    for control, command in (
+        (covers["back"].up_control, "24"), (covers["back"].down_control, "25"),
+        (covers["legs"].up_control, "26"), (covers["legs"].down_control, "27"),
+    ):
+        coordinator.client.write_gatt_char.reset_mock()
+        await ctrl.hold_control(control, 1000)
+        assert set(frames(coordinator)) == {"6d", command, "6e"}
+
+
+@pytest.mark.parametrize("app", ("sleep_evolution", "wsilver_legacy"))
+def test_released_keys_keep_their_kind_of_button(app):
+    """FLAT and P on ON are hold buttons since their release; only the names changed."""
+    ctrl, _ = make(app, "ON")
+    specs = {spec.key: spec for spec in ctrl.controller_button_specs}
+    for key, name in (("syup", "Flat"), ("sydn", "Position P")):
+        spec = specs[f"richmat_legacy_{key}"]
+        assert spec.name == name and spec.hold.control == key
+        assert spec.card.section == CardSection.PRESETS
 
 
 def test_labels_follow_the_pictures_that_replace_the_placeholders():
@@ -243,7 +344,6 @@ def test_labels_follow_the_pictures_that_replace_the_placeholders():
     ("app", "code", "key", "expected"),
     [
         ("mlily_legacy", "ON", "sydn", "6d 2e 6e"),
-        ("rmcontrol_legacy", "ON", "p", "39 6e"),
         ("rmcontrol_legacy", "YT", "flashlight", "49 6e"),
         ("rmcontrol_legacy", "TW", "flashlight", "6d 31 6e"),
     ],
@@ -305,7 +405,14 @@ async def press(app, code, name, clock):
         ("mlily_legacy", "Y2", "Zero Gravity", "45 45 45 6e"),
         ("mlily_legacy", "Y2", "Massage on/off", "6f 6e"),
         ("mlily_legacy", "S9", "Factory Reset", "62 6e"),
-        ("mlily_legacy", "TL", "Toggle Light", "32 6e"),
+        ("mlily_legacy", "TL", "Toggle Light", "3c 6e"),
+        ("sleep_evolution", "TL", "Toggle Light", "3c 6e"),
+        ("mlily_legacy", "A2", "Save to Memory 2", "2c 6e"),
+        ("sleep_evolution", "A2", "Save to Memory 2", "2c 6e"),
+        ("wsilver_legacy", "A2", "Save to Memory 3", "2d 6e"),
+        ("mlily_legacy", "U1", "Save Zero Gravity", "66 6e"),
+        ("sleep_evolution", "U2", "Save Zero Gravity", "66 6e"),
+        ("wsilver_legacy", "Y2", "Save Zero Gravity", "66 6e"),
         ("mlily_legacy", "GV", "Flat", "6d 31 6e"),
         ("mlily_legacy", "LP", "Flat", "6d 35 6e"),
         ("wsilver_legacy", "T1", "Memory 1", "2e 2e 2e 6e"),
@@ -318,6 +425,7 @@ async def press(app, code, name, clock):
         ("rmcontrol_legacy", "TH", "Position 1", "6d 31 6e"),
         ("rmcontrol_legacy", "TL", "Toggle Light", "32 6e"),
         ("rmcontrol_legacy", "R2", "Stop", "50 6e"),
+        ("rmcontrol_legacy", "ON", "All Off", "39 6e"),
         ("rmcontrol_legacy", "GV", "All Off", "6d 47 6e"),
     ],
 )

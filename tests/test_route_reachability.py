@@ -594,7 +594,7 @@ def keeson_layout_app_cases() -> Iterator[Case]:
 
 def gmcontrol_cases() -> Iterator[Case]:
     """All GM Bed Control screens, including the second press of the local light toggle."""
-    from tests.gmcontrol_vectors import EVENTS, SCREENS, sid
+    from tests.gmcontrol_vectors import EVENTS, OWN_SAVES, SCREENS, sid
 
     def alternate_light(controller: Any) -> Iterator[Operation]:
         light = next(s for s in controller.controller_button_specs if s.key == "gmcontrol_under_bed_light")
@@ -604,8 +604,9 @@ def gmcontrol_cases() -> Iterator[Case]:
         yield Case(
             "gmcontrol", code, scenario(sid(code)),
             {
-                f"{key}:{ref}:{byte}": bytes.fromhex(byte)
+                f"{key}:{ref}:{byte}": bytes.fromhex(own if byte == stored else byte)
                 for key, refs in controls.items()
+                for stored, own in (OWN_SAVES.get((code, key), ("", "")),)
                 for ref in refs for byte in EVENTS[ref][2].split()
             },
             family_actions=alternate_light if code in {"I1RM", "U5RM"} else None,

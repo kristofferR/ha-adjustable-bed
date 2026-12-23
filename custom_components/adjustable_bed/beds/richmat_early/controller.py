@@ -555,8 +555,6 @@ class EarlyRemoteController(FixedRichmatAppController):
         for key, label, writes in (
             # The next position key overwrites that position.
             ("set", "Program a position", None),
-            # ONRM prints only a P on it, and it may program a position too.
-            ("p_key", "Remote key P", None),
             ("reset", "Reset bed settings", self.app.burst),
         ):
             if key in keys:
@@ -570,6 +568,17 @@ class EarlyRemoteController(FixedRichmatAppController):
                         enforce_confirmation=True,
                     )
                 )
+        if "p_key" in keys:
+            # ONRM prints only a P on it. The vendor's later apps show massage off in
+            # its place and name its code "massage off (old)".
+            specs.append(
+                catalog_button(
+                    f"{_PREFIX}p_key",
+                    "Massage off",
+                    partial(self._press_key, key="p_key"),
+                    kind=Kind.MASSAGE,
+                )
+            )
         return tuple(spec for spec in specs if spec is not None)
 
     # The bed's own alarm

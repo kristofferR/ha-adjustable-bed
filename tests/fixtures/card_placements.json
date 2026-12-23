@@ -2102,16 +2102,6 @@
  "button:estimate_remote_used": {
   "card_section": "saved_positions"
  },
- "button:extra_down": {
-  "card_section": "motors",
-  "card_role": "down",
-  "card_motor": "extra"
- },
- "button:extra_up": {
-  "card_section": "motors",
-  "card_role": "up",
-  "card_motor": "extra"
- },
  "button:factory_reset": {
   "card_section": "utility"
  },
@@ -2879,16 +2869,6 @@
   "card_section": "motors",
   "card_role": "up",
   "card_motor": "lower_legs"
- },
- "button:lower_section_down": {
-  "card_section": "motors",
-  "card_role": "down",
-  "card_motor": "lower_section"
- },
- "button:lower_section_up": {
-  "card_section": "motors",
-  "card_role": "up",
-  "card_motor": "lower_section"
  },
  "button:lp_control_second_head_down": {
   "card_section": "motors",
