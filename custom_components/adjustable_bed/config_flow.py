@@ -242,6 +242,7 @@ from .const import (
     BED_TYPE_FLEXX_LINK,
     BED_TYPE_FURNIMOVE,
     BED_TYPE_GALAXY,
+    BED_TYPE_GHOSTBED_TOPPER,
     BED_TYPE_GMCONTROL,
     BED_TYPE_GMMOTOR,
     BED_TYPE_GMMOTORS_302,
@@ -1950,6 +1951,7 @@ def _motor_count_options(
         BED_TYPE_ADAPTIQ,
         BED_TYPE_AIRELOOM_ADAPT,
         BED_TYPE_AUTO_PILOT_2,
+        BED_TYPE_GHOSTBED_TOPPER,
         BED_TYPE_KING_CARE,
         BED_TYPE_LOGICDATA_AIR_PUMP,
     }:
@@ -2629,6 +2631,7 @@ TAP_COUNT_UNUSED: Final = frozenset(
         BED_TYPE_ADAPTIQ,
         BED_TYPE_AIRELOOM_ADAPT,
         BED_TYPE_AUTO_PILOT_2,
+        BED_TYPE_GHOSTBED_TOPPER,
         BED_TYPE_KING_CARE,
         "paramount",
         BED_TYPE_GOODVIBE,

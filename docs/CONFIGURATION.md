@@ -803,6 +803,7 @@ app, separate the beds, Reconfigure that bed, then combine them again.
 | Galaxy Bed Control | The product code and remote; V9RM and RNRN also ask base, standard or split head. Each bed of a combined pair keeps its own. See [Galaxy](beds/richmat.md#galaxy-bed-control). |
 | GERBRSI | Choose the [bed or sofa model](beds/cheerssleep.md#gerbrsi) the bed advertises. It sets the motors and controls. |
 | Germany Motions GM Bed Control 3.0.2 | [Choose a remote](beds/richmat.md#germany-motions-gm-bed-control) by name, ZRS list or QR result. |
+| GhostBed Massage Topper | Choose **GhostBed Massage Topper app**. The [topper](beds/ghostbed-topper.md) has one layout and nothing else to choose. |
 | GM Bed Control | Choose **Germany Motions GM Bed Control (3.0.0)** and confirm the [four-character screen code](beds/richmat.md#gm-bed-control) from the original Bluetooth name. |
 | GM Control | [The product, configuration and app side](beds/gmmotor.md#detection--setup). Sleep modules (MM or SXB) are added as their own beds. |
 | Good Vibe Sleep | [The exact product, configuration or remote alias](beds/richmat.md#good-vibe-sleep); sleep sensors (RM- or HJ-) are added as their own beds. Split beds use Left and Right controls on one address; light duration and snore settings are entities on the device. |

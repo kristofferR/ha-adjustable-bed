@@ -120,6 +120,7 @@ from .const import (
     BED_TYPE_GALAXY,
     BED_TYPE_GARDAFLEX,
     BED_TYPE_GHOSTBED,
+    BED_TYPE_GHOSTBED_TOPPER,
     BED_TYPE_GLIDEAWAY_MOTION,
     BED_TYPE_GMCONTROL,
     BED_TYPE_GMMOTOR,
@@ -5941,6 +5942,10 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
     # The one-use registration is checked against the selected address by the flow.
     BED_TYPE_SMARTLIFE: SetupProfile(
         owns={CONF_MOTOR_COUNT: 2, CONF_HAS_MASSAGE: False, CONF_DISABLE_ANGLE_SENSING: True,
+              CONF_MOTOR_PULSE_COUNT: 1, CONF_MOTOR_PULSE_DELAY_MS: 0},
+    ),
+    BED_TYPE_GHOSTBED_TOPPER: SetupProfile(
+        owns={CONF_MOTOR_COUNT: 2, CONF_HAS_MASSAGE: True, CONF_DISABLE_ANGLE_SENSING: True,
               CONF_MOTOR_PULSE_COUNT: 1, CONF_MOTOR_PULSE_DELAY_MS: 0},
     ),
     BED_TYPE_KING_CARE: _asking(

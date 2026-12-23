@@ -1,0 +1,11 @@
+{
+  "layouts": {
+    "ghostbed_topper": {
+      "services": {"0000ff00-0000-1000-8000-00805f9b34fb": ["0000ff01-0000-1000-8000-00805f9b34fb", "0000ff02-0000-1000-8000-00805f9b34fb"]},
+      "properties": {"0000ff01-0000-1000-8000-00805f9b34fb": ["notify"], "0000ff02-0000-1000-8000-00805f9b34fb": ["write", "write-without-response"]}
+    }
+  },
+  "scenarios": {
+    "ghostbed_topper": {"bed_type": "ghostbed_topper", "environment": {"queue_empty": true}}
+  }
+}

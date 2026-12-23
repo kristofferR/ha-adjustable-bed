@@ -164,6 +164,7 @@ For named raise/lower/stop voice commands and Apple Home controls, see
 | [`mlily_remote`](#mlily_remote) | MLILY Remote: settings | Sets the countdown alarm of an MLILY MS600 remote, or runs the anti-snore movement of an MS300-SH remote on the left side. Set the clock with Set bed clock. |
 | [`rize_program_preset`](#rize_program_preset) | Rize: set default preset | Store the current position as a default preset on one physical Rize bed. Select one side of a combined bed and explicitly confirm. |
 | [`serta_wake_up`](#serta_wake_up) | Serta Motion Signature and America's Sleep Specialists wake-up | Run selected massage and lift steps, optionally flattening the bed and stopping massage afterwards. |
+| [`ghostbed_topper_start`](#ghostbed-topper) | GhostBed Massage Topper: start program | Turns the topper on and starts a massage program with all its settings at once. It replaces a program that is already running. |
 | [`king_care`](#king-care) | KINGKOIL King Care | Read, change or delete alarms, or read the hourly tossing and turning. |
 | [`smartlife_command`](#kingkoil-smartlife) | KingKoil Smartlife, iOBED, iOBED Remote, Adaptive Sleep, Auto Pilot | Read sleep history, manage alarms, schedule a self-check or run a relaxation step. |
 | [`sleep_number_command`](#sleep_number_command) | Sleep Number: run control | Runs a Sleep Number control or reading. Readings return their results. See the actions guide for each command's options. |
@@ -589,6 +590,8 @@ to set its wake alarm's local clock.
 [TSC SensAI Mattress](beds/stareep.md#tsc-sensai-mattress) also sets its clock after an alarm is turned on.
 HJBed's own `hjbed` action also keeps its Set bed clock operation, which does
 the same. A bed whose two sides share one receiver has its clock set once.
+The [GhostBed Massage Topper](beds/ghostbed-topper.md) keeps its clock in UTC. It is
+also set on every connection.
 
 ### `set_aroma_timers`
 
@@ -1920,6 +1923,33 @@ it is. Galaxy has no separate sleep sensor.
 
 ## GhostBed
 GhostBed app beds support `set_alarm` slots 1–4 with weekdays and `wake_mode_1` (Basic) or `wake_mode_2` (Pro). Both bank reports must be available before editing. `sync_clock` writes HA local time. Confirmed native Delete alarm buttons compact the four records; see [GhostBed](beds/flexispot.md#ghostbed).
+
+## GhostBed topper
+
+<a id="ghostbed_topper_start"></a>
+**`ghostbed_topper_start`**: Turns a [GhostBed Massage Topper](beds/ghostbed-topper.md)
+on and starts a program with all its settings at once. It replaces a program that is
+already running. Every field is required, so heating is always your choice.
+
+| Field | Values |
+|-------|--------|
+| `device_id` | One or more toppers |
+| `program` | `sleep`, `stretch`, `wave`, `shoulder_back`, `thigh_lumbar`, `legs` or `meditate` |
+| `vibration` | 0 (off) to 3 |
+| `heating` | `true` or `false` |
+| `intensity` | 1 to 3 |
+| `duration` | 10, 20 or 30 minutes. The topper itself ends the program |
+
+```yaml
+action: adjustable_bed.ghostbed_topper_start
+data:
+  device_id: 0123456789abcdef0123456789abcdef
+  program: shoulder_back
+  vibration: 1
+  heating: false
+  intensity: 2
+  duration: 20
+```
 
 ## Glamour and FitBed mattresses
 

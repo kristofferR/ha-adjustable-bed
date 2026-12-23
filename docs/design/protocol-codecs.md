@@ -1116,6 +1116,16 @@ existing codec has that wrapper. The routes, models and limits are in
 `profiles/king_care.py`. The Smartlife COW profile stays a separate app, although
 it registers some of the same names.
 
+## GhostBed Massage Topper
+
+No codec builds the topper's `51 98 00 01 00` frame with a command, a length and no
+checksum. `codec/ghostbed_topper.py` holds its button, start, status and clock frames
+and the two reply layouts. The profile holds the program and timer numbers. The app
+sets a level only as part of the frame that starts a program, so a single control
+steps with its button and checks each step against the reported value. See
+[GhostBed Massage Topper](../beds/ghostbed-topper.md) and
+`tests/ghostbed_topper_vectors.py`.
+
 ## Smart Air Bed
 
 [Smart Air Bed](../beds/smart-zone-bed.md#smart-air-bed) shares Smart Zone

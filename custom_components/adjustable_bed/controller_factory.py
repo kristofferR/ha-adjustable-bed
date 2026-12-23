@@ -465,6 +465,7 @@ _SIMPLE_CONTROLLERS: Final[dict[str, _ControllerSpec]] = {
     BED_TYPE_SYMPHONY_SLEEP: _ControllerSpec("keeson.symphony_sleep", "SymphonySleepController"),
     BED_TYPE_BEVMARKS: _ControllerSpec("flexispot.bevmarks", "BevmarksController"),
     BED_TYPE_GHOSTBED: _ControllerSpec("flexispot.ghostbed", "GhostBedController"),
+    "ghostbed_topper": _ControllerSpec("ghostbed_topper.controller", "GhostBedTopperController"),
     BED_TYPE_FLEXISPOT: _ControllerSpec("flexispot.controller", "FlexispotController"),
     BED_TYPE_JALON_BED: _ControllerSpec("jalon_bed.controller", "JalonBedController"),
     BED_TYPE_ORTHO_FALCON: _ControllerSpec(
