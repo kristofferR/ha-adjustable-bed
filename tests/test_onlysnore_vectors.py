@@ -57,8 +57,13 @@ def test_alarm_preprocessing(row):
         if row["route"] == "single"
         else codec.set_triple(model, now, now)
     )
-    assert frame == bytes.fromhex(row["expected_bytes"])
-    assert week == row["expected_week_before_octet_mask"]
+    expected = bytearray.fromhex(row["expected_bytes"])
+    if (app_week := row["expected_week_before_octet_mask"]) != week:
+        # The app's triple alarm loses its Sunday (128) and its next Monday (256).
+        assert row["route"] == "triple" and now.isoweekday() == 7
+        assert {app_week: week} in ({128: 1}, {256: 2})
+        expected[2] = week
+    assert frame == expected
     assert model.week == row["expected_model_week"]
 
 
@@ -91,4 +96,4 @@ def test_octet_mask_and_independent_triple_clock():
     assert codec.setting(-1, 257) == b"\x01\xff\x01"
     model = codec.AlarmModel(0, 7, 30)
     _, week = codec.set_triple(model, datetime(2026, 11, 21, 23, 59), datetime(2026, 11, 22))
-    assert week == 256 and model.week == 0
+    assert week == 2 and model.week == 0

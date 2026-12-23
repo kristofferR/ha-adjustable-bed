@@ -6,7 +6,7 @@ reuse the existing encoder; no checksum, side selector or length repair is added
 """
 
 from dataclasses import dataclass
-from datetime import UTC, datetime, timedelta
+from datetime import datetime, timedelta
 from typing import Final
 
 from .okin_nframe import parameter_record
@@ -103,28 +103,25 @@ class AlarmModel:
 
 
 def open_single(model: AlarmModel, now: datetime) -> tuple[bytes, int]:
-    """A001: retains seconds, floors subseconds, advances by elapsed 24 hours."""
+    """A001: retains seconds, floors subseconds; a passed time means the next day."""
     if model.week in (0, 128):
         target = now.replace(hour=model.hour, minute=model.minute, microsecond=0)
         if target < now:
-            target = (
-                (target.astimezone(UTC) + timedelta(hours=24)).astimezone(now.tzinfo)
-                if now.tzinfo
-                else target + timedelta(hours=24)
-            )
-        weekday = target.isoweekday()
-        model.week = 1 << (0 if weekday == 7 else weekday)
+            target += timedelta(days=1)
+        model.week = 1 << (target.isoweekday() % 7)
     return single_alarm(model.week, model.type_index, model.hour, model.minute), model.week
 
 
 def set_triple(model: AlarmModel, now: datetime, weekday_now: datetime) -> tuple[bytes, int]:
-    """A001: independent weekday clock, zero seconds, local mask, no mutation."""
+    """A001: independent weekday clock, zero seconds, local mask, no mutation.
+
+    The app overflows its Sunday here, into the repeat bit or out of the byte. Its
+    single alarm has Sunday as bit 0, like the repeat days of both.
+    """
     week = model.week
     if week in (0, 128):
         target = now.replace(hour=model.hour, minute=model.minute, second=0, microsecond=0)
-        weekday = weekday_now.isoweekday()
-        exponent = (0 if weekday == 6 else weekday + 1) if target < now else weekday
-        week = 1 << exponent
+        week = 1 << ((weekday_now.isoweekday() + (target < now)) % 7)
     action = ACTION_CODES[model.type_index] if 0 <= model.type_index < 5 else 1
     return triple_alarm(
         model.index, week, action, model.hour, model.minute, model.opened, model.soft

@@ -464,10 +464,10 @@ def test_alarm_restrictions_and_distinct_source_week_paths():
     now = datetime(2026, 11, 22, 12)
     single, triple = controller(), controller(alarm_count=3)
     assert single.alarm_frame(1, True, 7, 30, 0, 0, False, now=now)[2] == 2
-    assert triple.alarm_frame(1, True, 7, 30, 0, 0, False, now=now, weekday_now=now)[2] == 0
+    assert triple.alarm_frame(1, True, 7, 30, 0, 0, False, now=now, weekday_now=now)[2] == 2
     assert triple.alarm_frame(
         3, False, 7, 30, 0, 0, False, now=now, weekday_now=now
-    ) == bytes.fromhex("07070001071e00000000")
+    ) == bytes.fromhex("07070201071e00000000")
     with pytest.raises(ValueError, match="slot"):
         single.alarm_frame(2, True, 7, 30, 0, 0, False)
     with pytest.raises(ValueError, match="soft wake"):
