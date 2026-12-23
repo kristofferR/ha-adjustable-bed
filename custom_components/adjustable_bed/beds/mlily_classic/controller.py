@@ -25,7 +25,13 @@ from ...state_keys import MASSAGE_TIMER_MINUTES, SYNCHRO_MODE
 from ..base import CONTROLLER_GESTURE_RELEASE, BedController, require_controller
 from ..builder import BuildContext
 from ..cancellation import settled
-from ..catalog_buttons import Kind, catalog_button, on_off_switch, save_button
+from ..catalog_buttons import (
+    Kind,
+    catalog_button,
+    child_lock_button,
+    on_off_switch,
+    save_button,
+)
 from ..entity_specs import (
     ControllerButtonSpec,
     ControllerHoldSpec,
@@ -748,6 +754,10 @@ class MlilyClassicController(BedController):
     def supports_child_lock(self) -> bool:
         return self._extra("child_lock") is not None
 
+    @property
+    def replaced_standard_button_keys(self) -> frozenset[str]:
+        return super().replaced_standard_button_keys | {"child_lock_toggle"}
+
     async def child_lock_toggle(self) -> None:
         await self._extra_press(self, key="child_lock")
 
@@ -839,6 +849,8 @@ class MlilyClassicController(BedController):
             )
             assert direction is not None
             specs.append(direction)
+        if self.supports_child_lock:
+            specs.append(child_lock_button())
         if self.profile.reset is not None:
             reset = catalog_button(
                 "mlily_classic_reset", "Reset bed settings",

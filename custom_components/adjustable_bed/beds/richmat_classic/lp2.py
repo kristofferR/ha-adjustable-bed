@@ -115,8 +115,9 @@ class Gesture:
         return self.saves or self.resource.removeprefix("@string/") in _SET_KEYS
 
     @property
-    def resets(self) -> bool:
-        return self.resource.removeprefix("@string/") == "com_reset"
+    def asks(self) -> bool:
+        """Whether it resets the bed or locks the control box."""
+        return self.resource.removeprefix("@string/") in ("com_reset", "k_lock")
 
     @property
     def key(self) -> str:

@@ -232,9 +232,9 @@ def test_saves_and_resets_always_ask(app):
             # 62 resets the bed, whatever the key shows: UZRM draws a child lock on it.
             assert (code in (0x62, 0xCB)) == (spec.name == "Factory reset"), layout
             if spec.enforce_confirmation:
-                # A reset follows the shared rule; a save or a lock belongs to one side.
+                # A reset or a lock follows the shared rule; a save or a lock belongs to one side.
                 reset = spec.name == "Factory reset"
-                assert (spec.confirmed_press_fn is None) == reset, (layout, spec.name)
+                assert (spec.confirmed_press_fn is None) == (reset or code == 0x84), (layout, spec.name)
                 assert (spec.combine_sides and spec.combine_confirmed) == reset, (layout, spec.name)
                 assert not (reset and spec.entity_registry_enabled_default), layout
 
