@@ -51,8 +51,10 @@ from .const import (
     BED_TYPE_EMONS,
     BED_TYPE_ERGOMOTION_4,
     BED_TYPE_ESHINE_OKIN,
+    BED_TYPE_FITBED,
     BED_TYPE_FROLI_REMOTE,
     BED_TYPE_GARDAFLEX,
+    BED_TYPE_GLAMOUR_SMART_BED,
     BED_TYPE_GLIDEAWAY_MOTION,
     BED_TYPE_GMMOTOR,
     BED_TYPE_GMMOTORS_302,
@@ -137,6 +139,7 @@ from .const import (
     CONF_SIDE,
     CONF_VMATBASIC_PROFILE,
     ESHINE_OKIN_PROFILES,
+    GLAMOUR_BED_TYPES,
     GLIDEAWAY_MOTION_MODELS,
     KAIDI_VARIANT_SEAT_1,
     KAIDI_VARIANT_SEAT_1_2,
@@ -164,6 +167,8 @@ from .profiles.air_pedic import BASES as AIR_PEDIC_BASES
 from .profiles.alya import PROFILES as ALYA_PROFILES
 from .profiles.bobpowerbase import PROFILE_CHOICES as BOB_PROFILES
 from .profiles.comfortbase import PRODUCTS as COMFORTBASE_PRODUCTS
+from .profiles.fitbed import TYPES as FITBED_TYPES
+from .profiles.glamour import APPS as GLAMOUR_APPS
 from .profiles.majestichome import PROFILE_CHOICES as MAJESTICHOME_PROFILES
 from .profiles.mlily_choices import PROFILE_CHOICES as MLILY_PROFILES
 from .profiles.mlily_remote import VARIANTS as MLILY_REMOTE_PROFILES
@@ -181,6 +186,8 @@ from .profiles.saatva import TWO_RECEIVER_PROFILES as SAATVA_TWO_RECEIVER_PROFIL
 OFFLINE_CAPABILITY_SAFE_VARIANTS: Final[dict[str, frozenset[str]]] = {
     "myisense": frozenset(MYISENSE_LAYOUTS),
     "air_pedic": AIR_PEDIC_BASES,
+    BED_TYPE_FITBED: frozenset(FITBED_TYPES),
+    **{bed_type: frozenset(app.receivers) for bed_type, app in GLAMOUR_APPS.items()},
     "instant_comfort": frozenset({"malouf", "reverie_v1", "reverie_v2"}),
     BED_TYPE_ADJUSTAMATTRESS: frozenset(v for v in ADJUSTAMATTRESS_VARIANTS if v != VARIANT_AUTO),
     BED_TYPE_COMFORT_ENHANCEMENTS: frozenset(COMFORT_ENHANCEMENTS_VARIANTS),
@@ -330,6 +337,8 @@ SINGLE_ADDRESS_SIDE_AWARE_BED_TYPES: Final = frozenset(
         "bedtech",
         BED_TYPE_MLILY_REMOTE,
         BED_TYPE_ERGOMOTION_4,
+        BED_TYPE_FITBED,
+        BED_TYPE_GLAMOUR_SMART_BED,
         BED_TYPE_KEESON,
         BED_TYPE_QPLUS_APP,
         BED_TYPE_RONDURE,
@@ -382,6 +391,8 @@ def supports_single_address_pairing(
     if bed_type == BED_TYPE_ALYA:
         profile = ALYA_PROFILES.get(protocol_variant or "")
         return profile is not None and profile.side_controls
+    if bed_type == BED_TYPE_FITBED:
+        return protocol_variant == "double"
     if bed_type == "cheerssleep":
         return str(product_type) in {"51", "52", "140", "141", "172"}
     if bed_type == BED_TYPE_MLILY_REMOTE:
@@ -642,8 +653,11 @@ def with_updated_child(
 
 
 _OTHER_SIDE: Final = {SIDE_LEFT: SIDE_RIGHT, SIDE_RIGHT: SIDE_LEFT}
-# The left receiver's model or layout decides what these apps offer on each side.
-_LEFT_RECEIVER_ROLE_BED_TYPES: Final = frozenset({BED_TYPE_AEROFLEX, BED_TYPE_TRUEMOTION})
+# The left receiver's model or layout decides what these apps offer on each side,
+# or, for the Glamour mattresses, each receiver is built as the left or right one.
+_LEFT_RECEIVER_ROLE_BED_TYPES: Final = frozenset(
+    {BED_TYPE_AEROFLEX, BED_TYPE_TRUEMOTION, *GLAMOUR_BED_TYPES}
+)
 
 
 def can_swap_sides(

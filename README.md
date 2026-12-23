@@ -118,7 +118,9 @@ open its guide. Each guide says whether the bed has been tested.
 | [DewertOkin ELEVATE](docs/beds/okin-5a.md#dewertokin-elevate) | [Adjustable Comfort M1X12](docs/beds/starcode-m1x12.md), DewertOkin ELEVATE lift | DewertOkin |
 | [Emons Motion Bed](docs/beds/emons.md) | Emons Motion Bed | Emons |
 | [ErgoBQ BED](docs/beds/ergobq.md) | ErgoBQ BED | ErgoBQ |
+| [FitBed](docs/beds/fitbed.md) | FitBed | FitBed AI Mattress |
 | [Flexispot](docs/beds/flexispot.md) | Flexispot, [GhostBed](docs/beds/flexispot.md#ghostbed) | Flexispot, GhostBed |
+| [Glamour air mattresses](docs/beds/glamour.md) | [Smart Bed (Glamour)](docs/beds/glamour.md#smart-bed), [MLS Sleep](docs/beds/glamour.md#mls-sleep), [瑞梦思Sleep](docs/beds/glamour.md#瑞梦思sleep) | Glamour, MLS, Ruimengsi |
 | [GM Control](docs/beds/gmmotor.md) | GM Control, [GM Control sleep module](docs/beds/gmmotor.md#sleep-modules) | GM Control |
 | [HEKA](docs/beds/heka.md) | HEKA | HEKA electric bases and mattresses |
 | [HomeLink](docs/beds/homelink.md) | HomeLink | LinkJapan |

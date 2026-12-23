@@ -116,6 +116,7 @@ from .const import (
     BED_TYPE_ERGOSPORTIVE,
     BED_TYPE_ESHINE,
     BED_TYPE_ESHINE_OKIN,
+    BED_TYPE_FITBED,
     BED_TYPE_FLEX_REMOTE,
     BED_TYPE_FLEXISPOT,
     BED_TYPE_FLEXX_LINK,
@@ -125,6 +126,7 @@ from .const import (
     BED_TYPE_GALAXY,
     BED_TYPE_GARDAFLEX,
     BED_TYPE_GHOSTBED,
+    BED_TYPE_GLAMOUR_SMART_BED,
     BED_TYPE_GLIDEAWAY_MOTION,
     BED_TYPE_GMCONTROL,
     BED_TYPE_GMMOTOR,
@@ -192,6 +194,7 @@ from .const import (
     BED_TYPE_MLILY_CLASSIC,
     BED_TYPE_MLILY_REMOTE,
     BED_TYPE_MLINE,
+    BED_TYPE_MLS_SLEEP,
     BED_TYPE_MOODBASE,
     BED_TYPE_MORPHEUS,
     BED_TYPE_MOTECK_TBA3,
@@ -262,6 +265,7 @@ from .const import (
     BED_TYPE_ROEWA_LEGACY,
     BED_TYPE_RONCO_MOTION,
     BED_TYPE_RONDURE,
+    BED_TYPE_RUIMENGSI_SLEEP,
     BED_TYPE_RUMMEL_REMOTE,
     BED_TYPE_SAATVA_SOLAIRE,
     BED_TYPE_SCOTT_LIVING,
@@ -357,6 +361,7 @@ from .const import (
     DORSAL_ROUTES,
     ERGOMOTION_NAME_PATTERNS,
     ESHINE_OKIN_PROFILES,
+    GLAMOUR_BED_TYPES,
     GLIDEAWAY_MOTION_MODELS,
     JENSEN_LINON_NAME_PATTERNS,
     JENSEN_NAME_FRAGMENT,
@@ -993,6 +998,10 @@ BED_TYPE_DISPLAY_NAMES: dict[str, str] = {
     BED_TYPE_N32_MOTION_BED: "N32 Motion Bed app",
     BED_TYPE_SHUDA: "Shuda app",
     BED_TYPE_HEKA: "HEKA app (electric base or mattress)",
+    BED_TYPE_FITBED: "FitBed app (AI Mattress)",
+    BED_TYPE_GLAMOUR_SMART_BED: "Smart Bed app (Glamour air mattress)",
+    BED_TYPE_MLS_SLEEP: "MLS Sleep app",
+    BED_TYPE_RUIMENGSI_SLEEP: "瑞梦思Sleep app (Ruimengsi)",
     BED_TYPE_SHUS: "SHUS app (mattress comfort)",
     BED_TYPE_SIMMONS_BLUE: "Simmons Blue app",
     BED_TYPE_RESIDENT: "Resident Adjustable Base app",
@@ -1431,6 +1440,8 @@ PRODUCT_QUESTION_BED_TYPES: Final = frozenset(
         BED_TYPE_GMCONTROL,
         BED_TYPE_GMMOTORS_302,
         BED_TYPE_HEKA,
+        BED_TYPE_FITBED,
+        *GLAMOUR_BED_TYPES,
         BED_TYPE_LUNA,
         BED_TYPE_SOFTIDE_335,
         BED_TYPE_QMS_TRIMIX,
@@ -2133,6 +2144,36 @@ def _detect_with_first_pass(
         elif result.bed_type != BED_TYPE_HEKA:
             result.ambiguous_types = list(dict.fromkeys([*(result.ambiguous_types or ()), BED_TYPE_HEKA]))
         result.signals.append("name:heka")
+    if (
+        new_device
+        and result.confidence < 0.7
+        and not any(s.startswith("excluded:") for s in result.signals)
+    ):
+        # HEKA and other beds share these names, so only a new setup is asked which app it uses.
+        apps = [app for app in (BED_TYPE_FITBED, *GLAMOUR_BED_TYPES) if first.name(app)]
+        if SOLACE_SERVICE_UUID in (service_info.service_uuids or ()) and not any(
+            signal.startswith("name:") for signal in result.signals
+        ):
+            # Nothing else knows this name on the shared service, so the apps' own rules
+            # apply. They need no hyphen, and some are too short for a discovery hint.
+            from .profiles import fitbed, glamour
+
+            names = [
+                name
+                for name in (advertised_local_name(service_info), service_info.name)
+                if isinstance(name, str)
+            ]
+            rules = {
+                BED_TYPE_FITBED: fitbed.advertised,
+                **{key: app.receiver for key, app in glamour.APPS.items()},
+            }
+            apps = [app for app, rule in rules.items() if app in apps or any(map(rule, names))]
+        for app in apps:
+            if result.bed_type is None:
+                result = DetectionResult(app, 0.3, result.signals)
+            else:
+                result.ambiguous_types = list(dict.fromkeys([*(result.ambiguous_types or ()), app]))
+            result.signals.append(f"name:{app}")
     luna_name = service_info.name or ""
     luna_route = advertised_luna_route(
         luna_name, service_info.service_uuids or (), service_data,

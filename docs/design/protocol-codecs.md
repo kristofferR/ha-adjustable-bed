@@ -111,6 +111,8 @@ docstring names its routes and their evidence.
 | L1 Limoss DD | `codec/limoss.py` | `profiles/limoss.py` | [Limoss](../beds/limoss.md) | `tests/limoss_vectors.py` |
 | Malouf (O2 Okin-like Malouf frames) | `codec/malouf.py` | `profiles/malouf.py` | [Malouf](../beds/malouf.md) | `tests/malouf_vectors.py` |
 | HEKA | `codec/aidi.py`, `codec/heka.py`, `codec/heka_report.py` | `profiles/heka.py` | [HEKA](../beds/heka.md) | `tests/heka_vectors.py` |
+| Glamour: Smart Bed, MLS Sleep and 瑞梦思Sleep | `codec/glamour.py` on `codec/heka.py` | `profiles/glamour.py` | [Glamour air mattresses](../beds/glamour.md) | `tests/glamour_vectors.py` |
+| FitBed | `codec/fitbed.py` | `profiles/fitbed.py` | [FitBed](../beds/fitbed.md) | `tests/fitbed_vectors.py` |
 | HHC `$#` frames: MotoMotion (from `main`), MotoSleep and Power Bob | `codec/motomotion.py` | `profiles/motomotion.py`, `profiles/motosleep.py` | [HHC `$#` frames](../beds/motomotion.md) | `tests/motomotion_vectors.py` |
 | Octo Star2 `68`…`16` keys: Octo Remote Star2, Spirit Adaptix and Swiss Sense | `codec/octo_star2.py` | `profiles/swiss_sense.py` | [Octo Star2 receivers](../beds/octo-star2.md) | `tests/swiss_sense_vectors.py` |
 | BedJet PowerLayer `01` keys (from `main`) | `codec/bedjet_powerlayer.py` | `profiles/bedjet_powerlayer.py` | [BedJet PowerLayer](../beds/bedjet-powerlayer.md) | `tests/bedjet_powerlayer_vectors.py` |
@@ -166,6 +168,21 @@ seven- or nine-byte body. The Jinyatu CRLF prefix would change those bytes.
 Stored reports and live monitoring use a second format with an EA EA prefix,
 an operation and XOR. Personal Comfort's XOR builder uses a different header.
 Both new formats share the mattress link and its notification owner.
+
+## Glamour and FitBed
+
+Smart Bed, MLS Sleep and 瑞梦思Sleep reproduce through HEKA's mattress frame,
+except three shapes: version and sensor requests stop after five bytes, and the
+clock has six data bytes and a weekday that only the sum counts. `codec/glamour.py`
+adds those to `heka.frame`. One controller drives the three apps. The profile
+says which sides' modes each receiver sets, since MLS Sleep and 瑞梦思Sleep
+send both sides' modes over the left link.
+
+FitBed is from the same maker and uses the same characteristic, but none of its
+183 frames fit HEKA's encoder. Its sum is low byte first, and it leaves the sum
+out of some frames, cuts it short in others and miscounts it in one. The app's
+own frame builder produced the vectors. All four apps share the link in
+`beds/heka/transport.py`.
 
 ## iCtrl X1
 

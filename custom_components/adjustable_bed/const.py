@@ -832,6 +832,15 @@ BED_TYPE_POWER_BOB_PLUS: Final = "power_bob_plus"
 LOWRIDER_CODEC_BED_TYPES: Final = (BED_TYPE_LOWRIDER, BED_TYPE_KINGTRONIC, BED_TYPE_POWER_BOB_PLUS)
 BED_TYPE_LUNA: Final = "yuanfang_luna"
 BED_TYPE_HEKA: Final = "heka"
+BED_TYPE_FITBED: Final = "fitbed"
+BED_TYPE_GLAMOUR_SMART_BED: Final = "glamour_smart_bed"
+BED_TYPE_MLS_SLEEP: Final = "mls_sleep"
+BED_TYPE_RUIMENGSI_SLEEP: Final = "ruimengsi_sleep"
+GLAMOUR_BED_TYPES: Final = (
+    BED_TYPE_GLAMOUR_SMART_BED, BED_TYPE_MLS_SLEEP, BED_TYPE_RUIMENGSI_SLEEP
+)
+# The app's account marks mattresses with adjustment speed and sleep records.
+CONF_FITBED_EXTRAS: Final = "fitbed_extras"
 BED_TYPE_AIR_PEDIC: Final = "air_pedic"
 VARIANT_REQUIRED_BED_TYPES: Final = frozenset(
     {
@@ -841,6 +850,8 @@ VARIANT_REQUIRED_BED_TYPES: Final = frozenset(
         BED_TYPE_GMMOTORS_302,
         BED_TYPE_LUNA,
         BED_TYPE_HEKA,
+        BED_TYPE_FITBED,
+        *GLAMOUR_BED_TYPES,
         BED_TYPE_RICHMAT_THOMAS,
         BED_TYPE_POSH_LAVISH,
         "intellibed",
@@ -1406,6 +1417,8 @@ SUPPORTED_BED_TYPES: Final = [
     BED_TYPE_N32_MOTION_BED,
     BED_TYPE_SHUDA,
     BED_TYPE_HEKA,
+    BED_TYPE_FITBED,
+    *GLAMOUR_BED_TYPES,
     BED_TYPE_SHUS,
     BED_TYPE_COMFORT_ENHANCEMENTS,
     BED_TYPE_JD_JINGZAO,

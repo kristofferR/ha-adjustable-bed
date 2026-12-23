@@ -1301,6 +1301,9 @@
       "local_name": "FKR[MN]*"
     },
     {
+      "local_name": "FL1*"
+    },
+    {
       "local_name": "FLR[MN]*"
     },
     {
@@ -1316,7 +1319,13 @@
       "local_name": "FQR[MN]*"
     },
     {
+      "local_name": "FR1*"
+    },
+    {
       "local_name": "FRR[MN]*"
+    },
+    {
+      "local_name": "FS1*"
     },
     {
       "local_name": "FSR[MN]*"
@@ -2245,6 +2254,9 @@
       "local_name": "MKRN*"
     },
     {
+      "local_name": "ML-*"
+    },
+    {
       "local_name": "MLR[MNm]*"
     },
     {
@@ -2301,6 +2313,9 @@
     },
     {
       "local_name": "MQR[MN]*"
+    },
+    {
+      "local_name": "MR-*"
     },
     {
       "local_name": "MRR[MNm]*"

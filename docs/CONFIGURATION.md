@@ -786,6 +786,7 @@ app, separate the beds, Reconfigure that bed, then combine them again.
 | Eshine | [Explicit app profile](beds/richmat.md#eshine) with a fixed head, feet, lumbar, pillow, massage and light layout. |
 | eShine E2000 / E3000 / E3100 / E5000 | [The product the app shows](beds/okin-nframe.md#eshine); E3000 and E3100 are one choice. Each bed of a combined pair keeps its own; Left and Right controls on one address are not available. |
 | Fisiosonno | Choose the [Fisiosonno app](beds/ativita.md#fisiosonno) and Bluetooth address. The bed reports the available controls. |
+| FitBed | [Single or double mattress](beds/fitbed.md#setup), and whether the app shows an adjustment speed button. Double mattresses use Left and Right controls on one address. |
 | FSM Relax | Answer the [Limoss question](beds/limoss.md#home-assistant-setup) with the FSM Relax app, then its [bed/chair layout, light/massage, reversal settings and memory names](beds/limoss.md#fsm-relax). |
 | FurniMove / OKIN Smart Remote | Answer the [Okin question](beds/okin-nframe.md#home-assistant-setup) with **FurniMove / OKIN Smart Remote app**, then the [exact handset ID](beds/furnimove.md); also includes a guided repair for older RF ECO BT entries. |
 | Galaxy Bed Control | The product code and remote; V9RM and RNRN also ask base, standard or split head. Each bed of a combined pair keeps its own. See [Galaxy](beds/richmat.md#galaxy-bed-control). |
@@ -830,6 +831,7 @@ app, separate the beds, Reconfigure that bed, then combine them again.
 | meise.motion | Choose the app manually, then select the Bluetooth device and layout you use in the app. Turn on light and massage controls if your bed has them. See [meise.motion setup](beds/mline.md#meisemotion). |
 | MLILY Control | The product the app shows, or the remote. Sleep sensors (RM- or HJ-) are added as their own beds. See the [product table](beds/richmat.md#mlily-control). |
 | MLILY Remote | See the [setup steps](beds/richmat.md#mlily-remote). |
+| MLS Sleep | [Left or right receiver](beds/glamour.md#mls-sleep) by Bluetooth name. Add both and combine them. |
 | MoodBase | Choose the MoodBase app and enter its exact Bluetooth name. That name controls which motors, presets and optional features appear. Each Bluetooth receiver keeps its own name when combined. See [MoodBase setup](beds/motomotion.md#moodbase). |
 | Motion Bed | [Layout and saved app settings](beds/ff_frame.md#motion-bed), and the bed's exact Bluetooth name. |
 | MotoMotion | [The exact Bluetooth name](beds/motomotion.md#motomotion), which selects the panel and its feature flags; preserve its case. |
@@ -878,6 +880,7 @@ app, separate the beds, Reconfigure that bed, then combine them again.
 | Sleepy's Elite | [One question](beds/sleepys.md#home-assistant-setup) for the MFRM Sleepy's Elite app or the BOX15, BOX24 or BOX25 receiver. The [app profile](beds/sleepys.md#explicit-sleepys-elite-app-profile) asks the control box the app lists, for each physical receiver. Change an existing bed's app, control box or BOX25 dialect with **Reconfigure**. |
 | Smart Air Bed | Confirm the [Bluetooth name prefix](beds/smart-zone-bed.md#smart-air-bed) of the nearby pump. The prefix sets the side and zone choices. |
 | Smart Base | Choose the layout shown in the app. Refresh bed settings to check for optional light, alarm and aroma controls on the current connection. See the [Smart Base guide](beds/richmat.md#smart-base). |
+| Smart Bed (Glamour) | [Left or right receiver](beds/glamour.md#smart-bed) by Bluetooth name. One receiver controls both sides, with Left and Right controls on one address. |
 | Smart Bed LEA | [Choose Ecstasy Bed or Opulence Bed](beds/jiecang.md#smart-bed-lea), as in the app. Only the Ecstasy Bed has a light. |
 | SmartBed app | The receiver, the motor count and the bed's Bluetooth name. A CB24AB receiver also asks which side of a split bed the entry controls. See [choosing a profile](beds/smartbed.md#choosing-a-profile). |
 | Softide | Choose the [local model and ordinary or care remote](beds/sleep-assistant.md#softide), exact Bluetooth name and sleep sensor selection. First-use massage initialization is optional and stored after completion. A/B labels never select physical Left/Right sides; Reading mode is a named preset, with no memory programming. |
@@ -902,6 +905,7 @@ app, separate the beds, Reconfigure that bed, then combine them again.
 | VivaSleep | Choose VivaSleep and enter the exact original Bluetooth name. It selects all motor and optional controls. Each receiver keeps its own name when combined. See [VivaSleep setup](beds/motomotion.md#vivasleep). |
 | ZXA | Choose the [layout and side](beds/cnzxa.md#choosing-a-profile) shown in 众信安智能设备. |
 | アシステック / Yamada | See the [setup steps](beds/keeson.md#アシステック--yamada). |
+| 瑞梦思Sleep | [One mattress on its own, or the left or right one of two](beds/glamour.md#瑞梦思sleep). |
 
 ### Octo PIN
 
@@ -1146,8 +1150,9 @@ swapped, the old sides come back. Swap again to undo it.
 The option is not shown for a bed with one Bluetooth address, where left and
 right are part of the bed's own commands. It is also not shown for Aeroflex,
 TrueMotion, Tempur Relax Control and AA Control My Bed pairs, where the app gives
-the left receiver a role of its own. To change those, separate the beds and
-combine them again.
+the left receiver a role of its own, or for Smart Bed (Glamour), MLS Sleep and
+瑞梦思Sleep pairs, whose receivers are made for one side. To change those, separate
+the beds and combine them again.
 
 If a sync cable or the bed's firmware already makes either frame control both
 sides, keep a single entry rather than combining those frames as independent

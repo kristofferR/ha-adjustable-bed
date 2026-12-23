@@ -7082,6 +7082,59 @@ heka_mattress:
       selector:
         boolean:
 
+mattress_self_check:
+  fields:
+    device_id:
+      required: true
+      selector:
+        device:
+          integration: adjustable_bed
+    side:
+      selector:
+        select:
+          options: [left, right, both]
+          translation_key: side
+    check:
+      default: empty
+      selector:
+        select:
+          options: [empty, load]
+          translation_key: mattress_check
+    ignore_warnings:
+      default: false
+      selector:
+        boolean:
+    confirmed:
+      required: true
+      selector:
+        boolean:
+
+fitbed_mattress:
+  fields:
+    device_id:
+      required: true
+      selector:
+        device:
+          integration: adjustable_bed
+    side:
+      selector:
+        select:
+          options: [left, right, both]
+          translation_key: side
+    operation:
+      required: true
+      selector:
+        select:
+          options: [send_profile, level, capture_pressure, upload_pressure, read_records, erase_records]
+          translation_key: fitbed_operation
+    settings:
+      selector:
+        object:
+    confirmed:
+      required: true
+      selector:
+        boolean:
+
 adaptiq_profile:
   fields:
     device_id:
