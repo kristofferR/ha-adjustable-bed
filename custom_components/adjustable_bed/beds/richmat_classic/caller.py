@@ -104,7 +104,7 @@ def selected_operand(
     if argument == 3:
         # All accepted constructors leave the legacy-long getter uninitialized.
         return decode_resource(button.long)
-    if argument == 10 and wire == "FRAMED":
+    if argument == 10:
         return decode_resource(button.long if button.long is not None else button.short)
     return RETAIN
 
@@ -150,7 +150,9 @@ def transition(
         payload = selected_operand(button, wire, argument, selection)
         mode = prior_mode
         if isinstance(payload, bytes):
-            mode = (4 if status == 1 else 2) if argument == 10 else argument
+            # The apps send a RAW armed save from a branch their touch code never
+            # reaches (release instead of press), so the bytes and mode are theirs.
+            mode = (4 if status == 1 or wire == "RAW" else 2) if argument == 10 else argument
         return Transition(payload, mode, count, consume_arm=consume, owner="take")
     if status == 8 and selection.voice_permission in ("GRANTED", "CHECK_THROWS"):
         return Transition(
