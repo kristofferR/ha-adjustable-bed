@@ -266,6 +266,22 @@ async def test_a_stop_during_a_disconnect_opens_a_new_link(hass: HomeAssistant) 
         await disconnecting
 
 
+@pytest.mark.parametrize("scenario", ["starcode_m5x5", "starcode_m1x12"])
+async def test_the_light_cycle_key_is_no_memory_recall(hass: HomeAssistant, scenario: str) -> None:
+    """On a legacy box both are the same bytes."""
+    async with live(hass, scenario) as bed:
+        coordinator = bed.coordinator
+        cycled = await bed.sent(
+            coordinator.async_execute_controller_command(lambda ctrl: ctrl.lights_cycle())
+        )
+        assert coordinator.position_started_at is None
+        recalled = await bed.sent(
+            coordinator.async_execute_controller_command(lambda ctrl: ctrl.preset_memory(2))
+        )
+        assert coordinator.position_started_at is not None
+        assert cycled[0] == recalled[0]
+
+
 @pytest.mark.parametrize("target", [5, 40])
 async def test_a_move_to_a_position_ends_with_a_release(hass: HomeAssistant, target: int) -> None:
     """The seek overshoots 40 and reverses. Nobody presses Stop."""

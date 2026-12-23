@@ -908,7 +908,9 @@ class StarcodeM1X12Controller(RunningPosition, StarcodeGroupMember):
                 packet = normal_packet(0x03103070, "star")
                 await self._rgb(packet, dialect="star")
             else:
-                await self._send_finite(packet or b"", 2)
+                # On a legacy box this key has the bytes of Memory 2.
+                with self._no_recall():
+                    await self._send_finite(packet or b"", 2)
             return
         if action == "light_on" or action == "light_off":
             packet = self._normal(action)

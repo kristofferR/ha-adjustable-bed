@@ -856,9 +856,12 @@ class StarcodeM5X5Controller(RunningPosition, StarcodeGroupMember):
         await self._rgb(packet, 1 if self.profile in ("f23", "kneading") else 2)
 
     async def lights_cycle(self) -> None:
-        await self._rgb(
-            self.packet("light_cycle", rgb=True), 1 if self.profile in ("f23", "kneading") else 2
-        )
+        # On a legacy box this key has the bytes of Memory 2.
+        with self._no_recall():
+            await self._rgb(
+                self.packet("light_cycle", rgb=True),
+                1 if self.profile in ("f23", "kneading") else 2,
+            )
 
     async def set_brightness(self, value: float) -> None:
         if not math.isfinite(value) or value != int(value) or not 0 <= value <= 6:

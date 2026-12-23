@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Generator
 from typing import TYPE_CHECKING, Any, ClassVar
 
 from ..command_scheduler import PAIRED_CLEANUP_STOP
@@ -69,6 +69,15 @@ class RunningPosition(BedController):
     def _position_ended(self) -> None:
         self._coordinator.position_started_at = None
 
+    @contextlib.contextmanager
+    def _no_recall(self) -> Generator[None]:
+        """Leave the time alone for a key that neither starts nor supersedes a position."""
+        started = self._coordinator.position_started_at
+        try:
+            yield
+        finally:
+            self._coordinator.position_started_at = started
+
     def _position_saved(self, cancel: asyncio.Event) -> None:
         """A recall key held until the bed saves with it moves nothing. Cut short, it recalls."""
         if not cancel.is_set():
@@ -106,14 +115,11 @@ class RunningPosition(BedController):
         if not self._position_may_run:
             await stop()
             return
-        started = self._coordinator.position_started_at
 
         async def press() -> None:
-            try:
+            with self._no_recall():
                 await tap()
                 await asyncio.sleep(self.tap_hold_s)
-            finally:
-                self._coordinator.position_started_at = started
 
         await settled(_send_both(press, stop))
 
