@@ -4689,6 +4689,9 @@ class TestOfflineSafeBedTypes:
                 child[CONF_BLE_DEVICE_NAME] = "SealyMF Base"
             elif bed_type == BED_TYPE_AIRELOOM_ADAPT:
                 child[CONF_PRODUCT_TYPE] = "2" if child[CONF_SIDE] == SIDE_LEFT else "3"
+            elif bed_type == "ibedflex":
+                child[CONF_PRODUCT_TYPE] = "NGmatt"
+                child["ibedflex_layout"] = "single"
             elif bed_type == BED_TYPE_AUTO_PILOT_2:
                 child[CONF_PRODUCT_TYPE] = "WTC-X3"
                 child[CONF_AUTO_PILOT_LAYOUT] = child[CONF_SIDE]

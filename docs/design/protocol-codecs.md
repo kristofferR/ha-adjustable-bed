@@ -1138,6 +1138,23 @@ coordinates multipart replies, the supervised test and verification of a saved
 download before erasure. The [Aireloom Remote base](../beds/okin-nframe.md#aireloom-remote)
 keeps its independent controls.
 
+iBedFLEX comes from the same maker and sends the same serial, clock and firmness
+envelopes to the same channels, so it is a profile on this codec. All of its
+firmness, clock, body data and session frames match byte for byte. The codec gains
+the user code and leak test opcodes and the 28-byte stored firmness read. Its
+[profile](../../custom_components/adjustable_bed/profiles/ibedflex.py) owns the
+three tube types, the sleeping arrangements, both pressure tables and the refill
+limits. Its status frame names the sides in the opposite order from Adapt, and the
+progress formula is the one Auto Pilot 2.0 already uses.
+
+## AirWavy text codec
+
+AirWavy sends bare text such as `BAR=5` and `PON`. Among the text codecs,
+`codec/ascii_io.py` writes `AT+IO` outputs and `codec/instant_comfort.py` ends each
+line and separates its fields with `>`. Neither reproduces a single frame, so
+[`codec/airwavy.py`](../../custom_components/adjustable_bed/codec/airwavy.py) covers
+the commands and reports. See [AirWavy](../beds/airwavy.md) and `tests/test_airwavy.py`.
+
 ## Auto Pilot 2.0
 
 [Diamond Mattress](../beds/auto-pilot-2.md) uses the Aireloom Adapt

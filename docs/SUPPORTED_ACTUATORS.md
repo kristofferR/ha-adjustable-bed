@@ -20,6 +20,7 @@ Devices & services > Adjustable Bed** and choose **Reconfigure**.
 | AI Bed | [AI Bed](beds/ai_bed.md) |
 | Air-Pedic Adjustable Air Bed | [Air-Pedic](beds/air-pedic.md) |
 | Aireloom | [Adapt / React pressure mattress](beds/aireloom-adapt.md), [Aireloom Remote adjustable base](beds/okin-nframe.md#aireloom-remote) |
+| AirWavy | [AirWavy](beds/airwavy.md) |
 | Alya | [Alya Smart Furnishing](beds/alya.md), [Alya Smart Bed (Affairs)](beds/langjue.md#alya-smart-bed) |
 | Amada | [SmartBed app](beds/smartbed.md), [Amada Smart](beds/okin-nframe.md#amada-smart) |
 | America's Sleep Specialists | [Reverie](beds/reverie.md#serta-motion-signature) |
@@ -76,6 +77,7 @@ Devices & services > Adjustable Bed** and choose **Reconfigure**.
 | eShine | [eShine E2000 to E5000](beds/okin-nframe.md#eshine), [eShine E6000](beds/richmat.md#eshine) |
 | Fisiosonno | [Fisiosonno](beds/ativita.md#fisiosonno) |
 | FitBed | [FitBed](beds/fitbed.md) |
+| Flex | [iBedFLEX](beds/aireloom-adapt.md#ibedflex) |
 | Flexispot | [Flexispot](beds/flexispot.md) |
 | Floyd | [Kaidi](beds/kaidi.md) |
 | Germany Motions | [GM Bed Control](beds/richmat.md#gm-bed-control) |

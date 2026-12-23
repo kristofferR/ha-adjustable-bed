@@ -413,6 +413,7 @@ class _BuilderSpec:
 # plus fixed kwargs".
 _SIMPLE_CONTROLLERS: Final[dict[str, _ControllerSpec]] = {
     "bryte": _ControllerSpec("bryte.controller", "BryteController"),
+    "airwavy": _ControllerSpec("airwavy", "AirWavyController"),
     BED_TYPE_HOMELINK: _ControllerSpec("homelink.controller", "HomeLinkController"),
     "myisense_pump": _ControllerSpec("myisense.pump", "Pump"),
     "ahb_mybed": _ControllerSpec("ahb_mybed.base", "MyBedBase"),
@@ -613,6 +614,7 @@ _BUILDERS: Final[dict[str, _BuilderSpec]] = {
     "smartlife": _BuilderSpec("smartlife.controller"),
     "auto_pilot_2": _BuilderSpec("auto_pilot_2.controller"),
     "aireloom_adapt": _BuilderSpec("aireloom_adapt.controller"),
+    "ibedflex": _BuilderSpec("ibedflex.controller"),
     "cnzxa": _BuilderSpec("cnzxa.controller"),
     "intex": _BuilderSpec("intex"),
     "saatva_solaire": _BuilderSpec("saatva_solaire"),

@@ -512,6 +512,18 @@ _BED_TRAITS: Final[dict[str, BedTraits]] = {
         cancellation_only_stop=True, single_command_target=True, single_address_native_both=False,
         connection_timeout=10,
     ),
+    # A firmness change reports its progress for minutes, on the link that started it.
+    "ibedflex": replace(
+        _NO_ANGLES_SCOPED, owns_device_info_reads=True, allow_position_estimates=False,
+        cancellation_only_stop=True, single_command_target=True, single_address_native_both=False,
+        connection_timeout=10, persistent_connection=True,
+    ),
+    # Losing the link does not stop the pump, so it is held to keep STOP at hand.
+    "airwavy": replace(
+        _NO_ANGLES_SCOPED, owns_device_info_reads=True, allow_position_estimates=False,
+        single_command_target=True, single_address_native_both=False,
+        connection_timeout=10, persistent_connection=True,
+    ),
     "cnzxa": BedTraits(
         position_feedback=True, connection_scoped_state=True, owns_device_info_reads=True,
         allow_position_estimates=False, single_address_native_both=False, single_command_target=True,
@@ -1182,6 +1194,8 @@ _KINDS: Final[dict[str, DeviceKind]] = {
     BED_TYPE_FITBED: DeviceKind.MATTRESS,
     **dict.fromkeys(GLAMOUR_BED_TYPES, DeviceKind.MATTRESS),
     "aireloom_adapt": DeviceKind.MATTRESS,
+    "ibedflex": DeviceKind.MATTRESS,
+    "airwavy": DeviceKind.MATTRESS,
     "auto_pilot_2": DeviceKind.MATTRESS,
     "bryte": DeviceKind.MATTRESS,
     "intex": DeviceKind.MATTRESS,

@@ -7109,6 +7109,31 @@ mattress_self_check:
       selector:
         boolean:
 
+ibedflex_mattress:
+  fields:
+    device_id:
+      required: true
+      selector:
+        device:
+          integration: adjustable_bed
+    side:
+      selector:
+        select:
+          options: [left, right, both]
+          translation_key: side
+    operation:
+      required: true
+      selector:
+        select:
+          options: [set_zones, copy_side, set_user_code, reset_user_code]
+          translation_key: ibedflex_operation
+    settings:
+      selector:
+        object:
+    confirmed:
+      selector:
+        boolean:
+
 fitbed_mattress:
   fields:
     device_id:

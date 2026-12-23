@@ -99,7 +99,8 @@ open its guide. Each guide says whether the bed has been tested.
 | [AHB MyBed](docs/beds/ahb-mybed.md) | [AHB MyBed adjustable base](docs/beds/keeson.md#ahb-mybed-base), AHB MyBed mattress pump | A H Beard |
 | [AI Bed / MPE Smart Bedding](docs/beds/ai_bed.md) | AI Bed, [MPE Smart Bedding](docs/beds/ai_bed.md#mpe-smart-bedding) | AI Bed, MPE Smart Bedding |
 | [Air-Pedic](docs/beds/air-pedic.md) | Air-Pedic Adjustable Air Bed | Air-Pedic |
-| [Aireloom Adapt / React](docs/beds/aireloom-adapt.md) | Aireloom Adapt / React | Aireloom pressure mattresses |
+| [Aireloom Adapt / React](docs/beds/aireloom-adapt.md) | Aireloom Adapt / React, [iBedFLEX](docs/beds/aireloom-adapt.md#ibedflex) | Aireloom pressure mattresses, Flex iBedFLEX Smart and Smart Pro mattresses |
+| [AirWavy](docs/beds/airwavy.md) | AirWavy | AirWavy air mattresses |
 | [Alya Smart Furnishing](docs/beds/alya.md) | Alya Smart Furnishing | Alya |
 | [AMINACH Basic and Platinum](docs/beds/aminach.md) | AMINACH Basic, AMINACH Platinum | AMINACH |
 | [Ativitá family](docs/beds/ativita.md) | Ativitá, Sono Quality, Kenko Light, NipponBrasil, Probel Controle, Kenko Patto Relax, Fisiosonno, Bell’Arte, Takeda Colchões, RelaxMag Infinity | Ativitá, Sono Quality, Kenko Light, NipponBrasil, Probel, Kenko Patto, Fisiosonno, Bell’Arte, Takeda, RelaxMag |

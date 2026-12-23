@@ -302,6 +302,9 @@
       "aireloom_adapt:F4",
       "aireloom_adapt:single"
     ],
+    "airwavy": [
+      "airwavy"
+    ],
     "alya": [
       "alya",
       "alya:bluetooth_2",
@@ -1294,6 +1297,17 @@
       "hush_sleep_sxb",
       "hush_sleep_sxb:props_write",
       "hush_sleep_sxb:props_wwr"
+    ],
+    "ibedflex": [
+      "ibedflex",
+      "ibedflex:4_tubes",
+      "ibedflex:4_tubes_one_sleeper",
+      "ibedflex:left",
+      "ibedflex:one_sleeper",
+      "ibedflex:own_code",
+      "ibedflex:right",
+      "ibedflex:single",
+      "ibedflex:wifi"
     ],
     "ictrl_x1": [
       "ictrl_x1",

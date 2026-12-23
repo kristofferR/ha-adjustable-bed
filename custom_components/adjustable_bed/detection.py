@@ -48,6 +48,7 @@ from .const import (
     BED_TYPE_AI_MATTRESS,
     BED_TYPE_AIRELOOM_ADAPT,
     BED_TYPE_AIRELOOM_REMOTE,
+    BED_TYPE_AIRWAVY,
     BED_TYPE_ALYA,
     BED_TYPE_AMADA,
     BED_TYPE_AMBIENT,
@@ -141,6 +142,7 @@ from .const import (
     BED_TYPE_HJBED,
     BED_TYPE_HOMELINK,
     BED_TYPE_HUGEL,
+    BED_TYPE_IBEDFLEX,
     BED_TYPE_ICTRL_B1,
     BED_TYPE_ICTRL_K1,
     BED_TYPE_ICTRL_X1,
@@ -1226,6 +1228,8 @@ BED_TYPE_DISPLAY_NAMES: dict[str, str] = {
     BED_TYPE_LOGICDATA_APP: "MOTIONrelax and Sleep Smart apps (LOGICDATA)",
     BED_TYPE_AUTO_PILOT_2: "Auto Pilot 2.0 (Diamond Mattress)",
     BED_TYPE_AIRELOOM_ADAPT: "Aireloom Adapt / React (mattress)",
+    BED_TYPE_IBEDFLEX: "iBedFLEX app (tube mattress)",
+    BED_TYPE_AIRWAVY: "AirWavy app (air mattress)",
     BED_TYPE_ADAPTIQ: "Adaptiq Sleep (Swiss Sense)",
     BED_TYPE_LOGICDATA_AIR_PUMP: "Logicdata Sleep Smart air mattress pump",
     BED_TYPE_MALOUF_APP: "Malouf Base / Lucid Base apps",
@@ -2125,7 +2129,15 @@ def _detect_with_first_pass(
     ):
         return DetectionResult(BED_TYPE_NEUMA, 1.0, ["service:neuma", "name:neuma"])
     if first.service(BED_TYPE_AIRELOOM_ADAPT):
-        return DetectionResult(BED_TYPE_AIRELOOM_ADAPT, 0.3, ["service:aireloom_adapt"])
+        apps = [BED_TYPE_AIRELOOM_ADAPT]
+        if new_device:
+            # Both apps know this service. Only iBedFLEX tells mattress types apart by name.
+            apps.insert(0 if first.name(BED_TYPE_IBEDFLEX) else 1, BED_TYPE_IBEDFLEX)
+        return DetectionResult(
+            apps[0], 0.3, [f"service:{apps[0]}"], ambiguous_types=apps[1:] or None
+        )
+    if first.name(BED_TYPE_AIRWAVY):
+        return DetectionResult(BED_TYPE_AIRWAVY, 0.9, ["name:airwavy"])
     if first.name(BED_TYPE_AUTO_PILOT_2):
         return DetectionResult(BED_TYPE_AUTO_PILOT_2, 0.3, ["name:auto_pilot_2"])
     if first.service(BED_TYPE_ADAPTIQ):

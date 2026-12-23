@@ -401,6 +401,9 @@
       "local_name": "AIRBED-10*"
     },
     {
+      "local_name": "AIRWAVY*"
+    },
+    {
       "local_name": "AIR[MN]*"
     },
     {
@@ -2557,7 +2560,16 @@
       "local_name": "NFRN*"
     },
     {
+      "local_name": "NGM-LC*"
+    },
+    {
+      "local_name": "NGM-WF*"
+    },
+    {
       "local_name": "NGRN*"
+    },
+    {
+      "local_name": "NGmatt*"
     },
     {
       "local_name": "NHRN*"

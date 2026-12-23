@@ -1766,7 +1766,46 @@ def fitbed_cases() -> Iterator[Case]:
         yield Case("fitbed", setup.protocol_variant, setup, rows, family_actions=_fitbed_actions)
 
 
+def _ibedflex_actions(controller: Any) -> Iterator[Operation]:
+    # The action's own operations, after the entities. The code comes last.
+    if controller.copies_sides:
+        for side in ("left", "right"):
+            yield f"copy:{side}", lambda s=side: controller.copy_side(s)
+    yield "set code", lambda: controller.set_code("1234")
+    yield "reset code", controller.reset_code
+
+
+def ibedflex_cases() -> Iterator[Case]:
+    """Each tube type and sleeping arrangement against the frames its app sends for it."""
+    from tests import ibedflex_vectors as v
+
+    for sid in scenario_ids("ibedflex"):
+        setup = scenario(sid)
+        model, layout = setup.entry_data["product_type"], setup.entry_data["ibedflex_layout"]
+        sides, sessions, mode = {
+            "one_sleeper": (("both",), ("both",), v.ONE_SLEEPER),
+            "left": (("left",), ("left",), v.TWO_SLEEPERS),
+            "right": (("right",), ("right",), v.TWO_SLEEPERS),
+            "two_sleepers": (tuple(v.SESSIONS), tuple(v.SESSIONS), v.TWO_SLEEPERS),
+            "single": (("left",), ("both",), v.TWO_SLEEPERS),
+        }[layout]
+        rows = {
+            f"{side} {level}": bytes.fromhex(mode[:4] + frame[4:])
+            for side in sides
+            for level, frame in enumerate(v.MATRIX[model, side])
+        }
+        rows |= {f"end {side}": bytes.fromhex(v.SESSIONS[side]) for side in sessions}
+        rows |= {
+            "arrangement": bytes.fromhex(mode),
+            "leak test": bytes.fromhex(v.LEAK_SINGLE if layout == "single" else v.LEAK_TWO_SIDES),
+            "set code": bytes.fromhex(v.SET_1234),
+            "reset code": bytes.fromhex(v.RESET),
+        }
+        yield Case("ibedflex", sid, setup, rows, family_actions=_ibedflex_actions)
+
+
 FAMILIES: tuple[Callable[[], Iterator[Case]], ...] = (
+    ibedflex_cases,
     richmat_early_cases,
     richmat_ascii_cases,
     glamour_cases,

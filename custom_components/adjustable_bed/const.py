@@ -517,6 +517,8 @@ BED_TYPE_SMARTLIFE: Final = "smartlife"
 BED_TYPE_AUTO_PILOT_2: Final = "auto_pilot_2"
 CONF_AUTO_PILOT_LAYOUT: Final = "auto_pilot_layout"
 BED_TYPE_AIRELOOM_ADAPT: Final = "aireloom_adapt"
+BED_TYPE_IBEDFLEX: Final = "ibedflex"
+BED_TYPE_AIRWAVY: Final = "airwavy"
 BED_TYPE_CNZXA: Final = "cnzxa"
 BED_TYPE_INTEX: Final = "intex"
 BED_TYPE_SMART_AIR_BED: Final = "smart_air_bed"
@@ -1242,6 +1244,8 @@ SUPPORTED_BED_TYPES: Final = [
     BED_TYPE_AEROFLEX,
     BED_TYPE_SMARTLIFE,
     BED_TYPE_AIRELOOM_ADAPT,
+    BED_TYPE_IBEDFLEX,
+    BED_TYPE_AIRWAVY,
     BED_TYPE_AUTO_PILOT_2,
     BED_TYPE_CNZXA,
     BED_TYPE_INTEX,
@@ -1693,6 +1697,8 @@ OFFLINE_CAPABILITY_SAFE_BED_TYPES: Final = frozenset(
         # Fixed pump controls; pressure is live-link state only.
         BED_TYPE_ADAPTIQ,
         BED_TYPE_AIRELOOM_ADAPT,
+        BED_TYPE_IBEDFLEX,
+        BED_TYPE_AIRWAVY,
         BED_TYPE_AUTO_PILOT_2,
         BED_TYPE_LOGICDATA_AIR_PUMP,
         # The constructor refuses offline UART catalogs whose nonpositive C

@@ -329,6 +329,8 @@ _BY_BED_TYPE: Final[dict[str, SideProfile]] = {
     "smartlife": SideProfile("KingKoil Smartlife", frozenset({CONF_PRODUCT_TYPE}), variant_owned=True),
     "auto_pilot_2": SideProfile("Auto Pilot 2.0 (Diamond Mattress)"),
     "aireloom_adapt": SideProfile("Aireloom Adapt / React"),
+    "ibedflex": SideProfile("iBedFLEX"),
+    "airwavy": SideProfile("AirWavy"),
     "cnzxa": SideProfile("众信安智能设备", frozenset({CONF_BLE_DEVICE_NAME})),
     "intex": SideProfile("INTEX Air Mattress Remote", frozenset({CONF_BLE_DEVICE_NAME})),
     "saatva_solaire": SideProfile("Saatva Solaire"),

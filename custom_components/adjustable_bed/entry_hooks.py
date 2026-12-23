@@ -18,6 +18,7 @@ from homeassistant.core import HomeAssistant
 
 from .beds.furnimove.repair import async_load_offline_furnimove_entry
 from .beds.homelink.setup import setup_local as setup_homelink
+from .beds.ibedflex.code import async_clear_code_issue
 from .beds.kaidi.metadata import async_cache_kaidi_entry_metadata
 from .beds.octo.runtime import async_refresh_octo_pin_issue
 from .beds.remacro.discovery import async_prepare_remacro_entry
@@ -94,6 +95,7 @@ ENTRY_PREPARE_STEPS: Final[tuple[PrepareEntry, ...]] = (
     async_cache_kaidi_entry_metadata,
     async_prepare_remacro_entry,
     async_refresh_octo_pin_issue,
+    async_clear_code_issue,
 )
 
 _ENTRY_HOOKS: Final[Mapping[str, EntryHooks]] = {

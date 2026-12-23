@@ -298,7 +298,9 @@ class BLEDiagnosticRunner:
         self.coordinator = coordinator
 
         self._client: BleakClient | None = None
-        self._aireloom_capture = coordinator is not None and coordinator.bed_type in {"aireloom_adapt", "auto_pilot_2"}
+        self._aireloom_capture = coordinator is not None and coordinator.bed_type in {
+            "aireloom_adapt", "auto_pilot_2", "ibedflex"
+        }
         self._adaptiq_capture = coordinator is not None and coordinator.bed_type == "adaptiq"
         self._iobed_capture = (
             coordinator is not None

@@ -2186,6 +2186,24 @@
   "card_role": "up",
   "card_motor": "hjbed_sofa_travel"
  },
+ "button:ibedflex_end_session": {
+  "card_section": "firmness"
+ },
+ "button:ibedflex_end_session_left": {
+  "card_section": "firmness"
+ },
+ "button:ibedflex_end_session_right": {
+  "card_section": "firmness"
+ },
+ "button:ibedflex_leak_test": {
+  "card_section": "utility"
+ },
+ "button:ibedflex_refill": {
+  "card_section": "firmness"
+ },
+ "button:ibedflex_send_layout": {
+  "card_section": "utility"
+ },
  "button:ictrl_clear_memory": {
   "card_section": "utility"
  },
@@ -6270,6 +6288,12 @@
  "number:air_pedic_right_middle": {
   "card_section": "firmness"
  },
+ "number:airwavy_target": {
+  "card_section": "firmness"
+ },
+ "number:airwavy_vibration": {
+  "card_section": "massage"
+ },
  "number:ambient_feet": {
   "card_section": "utility"
  },
@@ -7587,6 +7611,15 @@
  "select:hjbed_layout": {
   "card_section": "utility"
  },
+ "select:ibedflex_firmness": {
+  "card_section": "firmness"
+ },
+ "select:ibedflex_firmness_left": {
+  "card_section": "firmness"
+ },
+ "select:ibedflex_firmness_right": {
+  "card_section": "firmness"
+ },
  "select:innova_control_timer_progress": {
   "card_section": "massage"
  },
@@ -8197,6 +8230,12 @@
  },
  "sensor:aireloom_adapt_session_right": {
   "card_section": "hidden"
+ },
+ "sensor:airwavy_pressure": {
+  "card_section": "firmness"
+ },
+ "sensor:airwavy_pump": {
+  "card_section": "firmness"
  },
  "sensor:amada_alarm_kind": {
   "card_section": "hidden"
@@ -8919,6 +8958,18 @@
  },
  "sensor:hush_sleep_settings": {
   "card_section": "hidden"
+ },
+ "sensor:ibedflex_activity": {
+  "card_section": "firmness"
+ },
+ "sensor:ibedflex_firmware": {
+  "card_section": "hidden"
+ },
+ "sensor:ibedflex_leak_test": {
+  "card_section": "hidden"
+ },
+ "sensor:ibedflex_progress": {
+  "card_section": "firmness"
  },
  "sensor:ictrl_position_received": {
   "card_section": "hidden"

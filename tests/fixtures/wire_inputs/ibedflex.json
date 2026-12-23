@@ -1,0 +1,179 @@
+{
+  "layouts": {
+    "ibedflex": {
+      "services": {
+        "00001800-0000-1000-8000-00805f9b34fb": [
+          "00002a00-0000-1000-8000-00805f9b34fb"
+        ],
+        "0000180a-0000-1000-8000-00805f9b34fb": [
+          "00002a27-0000-1000-8000-00805f9b34fb",
+          "00002a26-0000-1000-8000-00805f9b34fb",
+          "00002a28-0000-1000-8000-00805f9b34fb"
+        ],
+        "866f7780-5a90-11e4-bb37-0002a5d5c51b": [
+          "aa40ed00-65c2-11e4-9de0-0002a5d5c51b"
+        ],
+        "3dfafd40-90ef-11e4-b4ef-0002a5d5c51b": [
+          "def0d9a0-90ee-11e4-8e4a-0002a5d5c51b"
+        ],
+        "f3740520-86bf-11e4-a036-0002a5d5c51b": [
+          "0ccd9540-86c0-11e4-9f08-0002a5d5c51b"
+        ],
+        "f2348740-5a80-11e4-86f7-0002a5d5c51b": [
+          "96dcd8c0-5a8a-11e4-b07a-0002a5d5c51b",
+          "83e26b60-5a8d-11e4-8a2e-0002a5d5c51b",
+          "b6bab720-5f80-11e4-94d6-0002a5d5c51b"
+        ]
+      },
+      "properties": {
+        "*": [
+          "read"
+        ],
+        "aa40ed00-65c2-11e4-9de0-0002a5d5c51b": [
+          "read",
+          "write",
+          "notify"
+        ],
+        "0ccd9540-86c0-11e4-9f08-0002a5d5c51b": [
+          "read",
+          "write",
+          "notify"
+        ],
+        "96dcd8c0-5a8a-11e4-b07a-0002a5d5c51b": [
+          "read",
+          "write",
+          "notify"
+        ],
+        "83e26b60-5a8d-11e4-8a2e-0002a5d5c51b": [
+          "read",
+          "notify"
+        ],
+        "b6bab720-5f80-11e4-94d6-0002a5d5c51b": [
+          "read",
+          "write",
+          "notify"
+        ]
+      }
+    }
+  },
+  "scenarios": {
+    "ibedflex": {
+      "bed_type": "ibedflex",
+      "layout_id": "ibedflex",
+      "entry_data": {
+        "product_type": "NGmatt",
+        "ibedflex_layout": "two_sleepers"
+      },
+      "startup": [
+        "async_discover_capabilities",
+        "async_on_connect"
+      ],
+      "cache_updates": true
+    },
+    "ibedflex:one_sleeper": {
+      "bed_type": "ibedflex",
+      "layout_id": "ibedflex",
+      "entry_data": {
+        "product_type": "NGmatt",
+        "ibedflex_layout": "one_sleeper"
+      },
+      "startup": [
+        "async_discover_capabilities",
+        "async_on_connect"
+      ],
+      "cache_updates": true
+    },
+    "ibedflex:left": {
+      "bed_type": "ibedflex",
+      "layout_id": "ibedflex",
+      "entry_data": {
+        "product_type": "NGmatt",
+        "ibedflex_layout": "left"
+      },
+      "startup": [
+        "async_discover_capabilities",
+        "async_on_connect"
+      ],
+      "cache_updates": true
+    },
+    "ibedflex:right": {
+      "bed_type": "ibedflex",
+      "layout_id": "ibedflex",
+      "entry_data": {
+        "product_type": "NGmatt",
+        "ibedflex_layout": "right"
+      },
+      "startup": [
+        "async_discover_capabilities",
+        "async_on_connect"
+      ],
+      "cache_updates": true
+    },
+    "ibedflex:single": {
+      "bed_type": "ibedflex",
+      "layout_id": "ibedflex",
+      "entry_data": {
+        "product_type": "NGmatt",
+        "ibedflex_layout": "single"
+      },
+      "startup": [
+        "async_discover_capabilities",
+        "async_on_connect"
+      ],
+      "cache_updates": true
+    },
+    "ibedflex:4_tubes": {
+      "bed_type": "ibedflex",
+      "layout_id": "ibedflex",
+      "entry_data": {
+        "product_type": "NGM-LC",
+        "ibedflex_layout": "two_sleepers"
+      },
+      "startup": [
+        "async_discover_capabilities",
+        "async_on_connect"
+      ],
+      "cache_updates": true
+    },
+    "ibedflex:4_tubes_one_sleeper": {
+      "bed_type": "ibedflex",
+      "layout_id": "ibedflex",
+      "entry_data": {
+        "product_type": "NGM-LC",
+        "ibedflex_layout": "one_sleeper"
+      },
+      "startup": [
+        "async_discover_capabilities",
+        "async_on_connect"
+      ],
+      "cache_updates": true
+    },
+    "ibedflex:wifi": {
+      "bed_type": "ibedflex",
+      "layout_id": "ibedflex",
+      "entry_data": {
+        "product_type": "NGM-WF",
+        "ibedflex_layout": "two_sleepers"
+      },
+      "startup": [
+        "async_discover_capabilities",
+        "async_on_connect"
+      ],
+      "cache_updates": true
+    },
+    "ibedflex:own_code": {
+      "bed_type": "ibedflex",
+      "layout_id": "ibedflex",
+      "entry_data": {
+        "product_type": "NGM-LC",
+        "ibedflex_layout": "single",
+        "ibedflex_user_code": "1234"
+      },
+      "startup": [
+        "async_discover_capabilities",
+        "async_on_connect"
+      ],
+      "cache_updates": true
+    }
+  }
+}
