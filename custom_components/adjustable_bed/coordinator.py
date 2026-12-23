@@ -1225,13 +1225,13 @@ class AdjustableBedCoordinator(
         ) and not CONTROLLER_GESTURE_RELEASE.get()
 
     @property
-    def _position_outlives_link(self) -> bool:
-        """Whether STOP needs a new link, to end a position that runs on after its own closed."""
-        return (
-            self.position_started_at is not None
-            and not self.is_connected
-            and self.reconnect_for_explicit_stop
-        )
+    def position_may_run(self) -> bool:
+        """Whether an explicit STOP has a position to end that runs on by itself.
+
+        The release of a movement ends none, so it cannot stand in for that STOP, and a
+        released link has to be opened again for it.
+        """
+        return self.position_started_at is not None and self.reconnect_for_explicit_stop
 
     @property
     def controller(self) -> BedController | None:
@@ -2122,7 +2122,7 @@ class AdjustableBedCoordinator(
     ) -> asyncio.Task[None]:
         """Reserve STOP before yielding, optionally on its admitted link alone."""
         _LOGGER.info("Stop requested - cancelling current command")
-        opens_link = not current_link_only and self._position_outlives_link
+        opens_link = not current_link_only and not self.is_connected and self.position_may_run
         aviada_stop = (
             self._bed_type == BED_TYPE_RIZE_AVIADA
             and not opens_link
@@ -2189,7 +2189,9 @@ class AdjustableBedCoordinator(
             if aviada_stop:
                 if admitted_aviada_stop is None:
                     raise BedNotConnectedError
-                if not any(owner.cleanup_stop_sent for owner in context.preempted_contexts):
+                if self.position_may_run or not any(
+                    owner.cleanup_stop_sent for owner in context.preempted_contexts
+                ):
                     await admitted_aviada_stop()
                 return
             if self._bed_type == BED_TYPE_MOVITA:
@@ -2209,8 +2211,13 @@ class AdjustableBedCoordinator(
                 return
             # An active sequential operation may release the receiver before
             # this STOP acquires the writer. Its acknowledged release owns STOP.
-            if (requires_ack or (current_link_only and not distinct_stop)) and any(
-                c.cleanup_stop_matches(generation, stop_session) for c in context.preempted_contexts
+            if (
+                (requires_ack or (current_link_only and not distinct_stop))
+                and not self.position_may_run
+                and any(
+                    c.cleanup_stop_matches(generation, stop_session)
+                    for c in context.preempted_contexts
+                )
             ):
                 return
             if requires_ack and self._unconfirmed_stop_link is not None:
@@ -3090,18 +3097,16 @@ class AdjustableBedCoordinator(
         generation = self.connection_generation
         traits = bed_traits(self._bed_type, self._protocol_variant)
         cancellation_only = traits.cancellation_only_stop
-        opens_link = not require_current_link and self._position_outlives_link
+        opens_link = (
+            not require_current_link and not self.is_connected and self.position_may_run
+        )
         require_current_link = require_current_link or (
             traits.session_bound_stop and not opens_link
         )
         stop_session = getattr(controller, "stop_session_token", None) if require_current_link else None
 
         async def stop_current_link(context: CommandContext) -> None:
-            # A release already sent does not end a position the bed runs by itself.
-            ends_position = (
-                self.position_started_at is not None and self.reconnect_for_explicit_stop
-            )
-            if require_current_link and not ends_position and any(
+            if require_current_link and not self.position_may_run and any(
                 owner.cleanup_stop_matches(generation, stop_session)
                 and (owner.cleanup_covers_motor is None or owner.cleanup_covers_motor(resource))
                 for owner in context.preempted_contexts

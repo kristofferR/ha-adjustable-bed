@@ -836,6 +836,8 @@ class StarcodeM1X12Controller(RunningPosition, StarcodeGroupMember):
         return _key_packet(key, self.dialect)
 
     async def _send_stop(self) -> None:
+        if self._interrupted:
+            return
         # It waits for the sender's next tick, which a new command must not cut short.
         await settled(self.write_command(self._normal("stop") or b"", cancel_event=asyncio.Event()))
 
@@ -861,6 +863,8 @@ class StarcodeM1X12Controller(RunningPosition, StarcodeGroupMember):
         """Send the app's interruptMotor key, which it sends before lights and massage too."""
         self._clear_progress_queue()
         await self.write_command(self._normal("interrupt") or b"", cancel_event=asyncio.Event())
+        if self.dialect == "star":
+            self._interrupted_client = self.client
 
     async def _interrupt_group(self) -> None:
         from .accessory_group import interrupt_conflicting_group
@@ -1417,6 +1421,8 @@ class StarElevateM1X12Controller(StarElevateController):
         cancel_event: asyncio.Event,
     ) -> None:
         """Write one held frame only to the captured, still-current BLE session."""
+        if self._interrupted and command == StarElevateCommands.STOP:
+            return
         if cancel_event.is_set():
             note_frame_skipped()
             return
@@ -1451,6 +1457,7 @@ class StarElevateM1X12Controller(StarElevateController):
                 or not client.is_connected
             ):
                 raise BedNotConnectedError
+            self._frame_submitted(command)
             await client.write_gatt_char(
                 self.control_characteristic_uuid,
                 command,

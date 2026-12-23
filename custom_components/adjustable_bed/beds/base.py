@@ -103,6 +103,16 @@ _FOLLOW_BOUND_SECONDS = 90.0
 _RELEASE_ANSWER_SECONDS = 0.5
 
 CONTROLLER_GESTURE_RELEASE: ContextVar[bool] = ContextVar("controller_gesture_release", default=False)
+MOVEMENT_RELEASE: ContextVar[bool] = ContextVar("movement_release", default=False)
+
+
+async def end_movement(stop: Callable[[], Awaitable[None]]) -> None:
+    """End a movement with its motor's Stop method. Nobody pressed Stop, so it only lets go."""
+    token = MOVEMENT_RELEASE.set(True)
+    try:
+        await stop()
+    finally:
+        MOVEMENT_RELEASE.reset(token)
 
 # The standard motor layout: axis -> motor_count needed before it is exposed.
 _STANDARD_POSITION_AXES: Final[tuple[tuple[str, int], ...]] = (

@@ -546,6 +546,8 @@ class SleepysBox25Controller(RunningPosition):
 
     async def _send_stop(self) -> None:
         """Send motor stop command with a fresh cancel event."""
+        if self._interrupted:
+            return
         stop_event = asyncio.Event()
         await self.write_command(Box25Commands.MOTOR_STOP, cancel_event=stop_event)
 
@@ -649,11 +651,7 @@ class SleepysBox25Controller(RunningPosition):
         # of the arm frames before it stays the error the user sees.
         # Fresh cancel event so a pending Stop All can't suppress the commit
         # packet — without it the preset never executes.
-        async with self.releasing(
-            lambda: self.write_command(
-                Box25Commands.STAR_PRESET_TERMINATOR, cancel_event=asyncio.Event()
-            )
-        ):
+        async with self.releasing(self._send_stop):
             await self.write_command(
                 preset_cmd,
                 repeat_count=_PRESET_REPEAT_COUNT,
@@ -876,10 +874,8 @@ class SleepysBox25LegacyController(SleepysBox25Controller):
 
     async def stop_all(self) -> None:
         # A position frame could move a bed that stands still.
-        if self._position_may_run:
-            await super().stop_all()
-        else:
-            await self._send_stop()
+        interrupt = self._interrupt if self._position_may_run else None
+        await self._stop_then_interrupt(self._send_stop, interrupt)
 
     async def write_command(
         self,

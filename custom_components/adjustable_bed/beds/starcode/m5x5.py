@@ -191,6 +191,8 @@ class StarcodeM5X5Controller(RunningPosition, StarcodeGroupMember):
     """One address and sender; accessory groups keep independent coordinators."""
 
     _write_with_response = False
+    position_frames = _packets(_RECALLS)
+    motor_frames = _packets(_MOTORS)
 
     def __init__(
         self, coordinator: AdjustableBedCoordinator, *, profile: str, device_name: str | None = None
@@ -752,6 +754,8 @@ class StarcodeM5X5Controller(RunningPosition, StarcodeGroupMember):
         return _packet(action, dialect)
 
     async def _send_stop(self) -> None:
+        if self._interrupted:
+            return
         key = 0x0310300F if self.dialect == "star" else 0
         # It waits for the sender's next tick, which a new command must not cut short.
         await settled(
@@ -777,8 +781,11 @@ class StarcodeM5X5Controller(RunningPosition, StarcodeGroupMember):
 
     async def interrupt(self) -> None:
         """Send the app's interruptMotor key, which it sends before lights and massage too."""
-        key = 0x0310301F if self.dialect == "star" else 0
-        await self.write_command(normal_packet(key, self.dialect), cancel_event=asyncio.Event())
+        if self.dialect != "star":
+            await self.write_command(normal_packet(0, self.dialect), cancel_event=asyncio.Event())
+            return
+        await self.write_command(normal_packet(0x0310301F, "star"), cancel_event=asyncio.Event())
+        self._interrupted_client = self.client
 
     async def app_action(self, action: str) -> None:
         if action == "query":

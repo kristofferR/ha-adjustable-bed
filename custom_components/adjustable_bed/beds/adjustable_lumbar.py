@@ -463,6 +463,8 @@ class AdjustableLumbarController(
         ``interrupt`` sends the star box's stopVoice right after each. It goes last,
         because STOP is also what sets a recalled position moving there.
         """
+        if self._interrupted and not interrupt:
+            return
         actions = ("stop", "voice_stop") if interrupt else ("stop",)
 
         async def release() -> None:
@@ -474,6 +476,8 @@ class AdjustableLumbarController(
                 for action in actions:
                     try:
                         await self.write_command(self._frame(action), cancel_event=asyncio.Event())
+                        if action == "voice_stop":
+                            self._interrupted_client = self.client
                     except Exception as error:
                         failure = failure or error
             if failure is not None:
