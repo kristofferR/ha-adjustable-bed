@@ -24,6 +24,18 @@
         "0000fff1-0000-1000-8000-00805f9b34fb": ["notify"]
       }
     },
+    "perdormire": {
+      "services": {
+        "0000e0ff-3c17-d293-8e48-14fe2e4da212": [
+          "00000002-3c17-d293-8e48-14fe2e4da212",
+          "00000003-3c17-d293-8e48-14fe2e4da212"
+        ]
+      },
+      "properties": {
+        "00000002-3c17-d293-8e48-14fe2e4da212": ["write", "write-without-response"],
+        "00000003-3c17-d293-8e48-14fe2e4da212": ["notify"]
+      }
+    },
     "rmcontrol:w1": {
       "services": {
         "0000fee9-0000-1000-8000-00805f9b34fb": [
@@ -61,6 +73,30 @@
       "properties": ["write", "write-without-response"],
       "property_target": "6e400002-b5a3-f393-e0a9-e50e24dcca9e"
     },
+    "nisco_base": {"bed_type": "nisco_base", "protocol_variant": "NXCD450", "layout_id": "rmcontrol:w1"},
+    "nisco_base:LUMBAR5:w4": {
+      "bed_type": "nisco_base", "protocol_variant": "LUMBAR5", "layout_id": "longlife:BURM:w4"
+    },
+    "nisco_base:BASEPLUS:n1": {
+      "bed_type": "nisco_base",
+      "protocol_variant": "BASEPLUS",
+      "layout_id": "rmcontrol:n1",
+      "properties": ["write", "write-without-response"],
+      "property_target": "6e400002-b5a3-f393-e0a9-e50e24dcca9e"
+    },
+    "nisco_base:BNLP500SH:w2": {
+      "bed_type": "nisco_base", "protocol_variant": "BNLP500SH", "layout_id": "longlife:RNRN:w2"
+    },
+    "velocity_sleep": {"bed_type": "velocity_sleep", "protocol_variant": "VIP3SH", "layout_id": "rmcontrol:w1"},
+    "perdormire": {"bed_type": "perdormire", "protocol_variant": "ICARE_MASSAGE"},
+    "perdormire:ICARE:n1": {
+      "bed_type": "perdormire",
+      "protocol_variant": "ICARE",
+      "layout_id": "rmcontrol:n1",
+      "properties": ["write", "write-without-response"],
+      "property_target": "6e400002-b5a3-f393-e0a9-e50e24dcca9e"
+    },
+    "position_beds": {"bed_type": "position_beds", "protocol_variant": "IQRM", "layout_id": "rmcontrol:w1"},
     "rmcontrol:ADRM:right:w1": {
       "bed_type": "richmat",
       "layout_id": "rmcontrol:w1",

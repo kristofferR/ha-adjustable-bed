@@ -51,7 +51,7 @@ def capabilities() -> str:
                     "One countdown alarm",
                     having(lambda remote: remote.alarms and not remote.repeat_alarm),
                 ),
-                ("Alarms without the bed's reply", _codes(sorted(app.ALARM_WITHOUT_REPLY))),
+                ("Alarms without the bed's reply", _codes(sorted(app.ALARM_WITHOUT_REPLY & _ALL.keys()))),
                 ("Sleep sensor name query", having(lambda remote: remote.sleep_sensor)),
                 *(
                     (f"Light page: {text}", having(lambda remote, kind=kind: remote.light == kind))
@@ -70,7 +70,8 @@ def controls() -> str:
     users: dict[int, list[str]] = {}
     for code, remote in _ALL.items():
         for index in remote.controls:
-            users.setdefault(index, []).append(code)
+            if isinstance(index, int):
+                users.setdefault(index, []).append(code)
 
     def used_by(index: int) -> str:
         codes = users[index]

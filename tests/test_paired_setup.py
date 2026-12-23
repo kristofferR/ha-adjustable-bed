@@ -4689,12 +4689,15 @@ class TestOfflineSafeBedTypes:
                 child[CONF_BLE_DEVICE_NAME] = "SealyMF Base"
             elif bed_type == BED_TYPE_AIRELOOM_ADAPT:
                 child[CONF_PRODUCT_TYPE] = "2" if child[CONF_SIDE] == SIDE_LEFT else "3"
+            elif bed_type == "ibedflex":
+                child[CONF_PRODUCT_TYPE] = "NGmatt"
+                child["ibedflex_layout"] = "single"
             elif bed_type == BED_TYPE_AUTO_PILOT_2:
                 child[CONF_PRODUCT_TYPE] = "WTC-X3"
                 child[CONF_AUTO_PILOT_LAYOUT] = child[CONF_SIDE]
             elif bed_type == BED_TYPE_AMADA:
                 child[CONF_PRODUCT_TYPE] = "a" if child[CONF_SIDE] == SIDE_LEFT else "b"
-            elif bed_type in ("bedgear", "ergobed", "l2motion", "moodbase", "vivasleep"):
+            elif bed_type in ("bedgear", "ergobed", "l2motion", "moodbase", "vivasleep", "hollywood_dreams"):
                 child[CONF_BLE_DEVICE_NAME] = "HHC0000001D00X"
             elif bed_type == "adjustable_lift_bed":
                 child["adjustable_lift_bed_receiver"] = child[CONF_ADDRESS]

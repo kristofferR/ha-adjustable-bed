@@ -48,7 +48,10 @@ from .const import (
     BED_TYPE_GMMOTORS_302,
     BED_TYPE_GOODVIBE,
     BED_TYPE_HJBED,
+    BED_TYPE_HOLLYWOOD_DREAMS,
     BED_TYPE_IFIT,
+    BED_TYPE_INNOVA_SLEEP,
+    BED_TYPE_JIECANG,
     BED_TYPE_KEESON,
     BED_TYPE_LIKIMIO,
     BED_TYPE_MLILY,
@@ -79,6 +82,7 @@ from .const import (
     BED_TYPE_RONCO_MOTION,
     BED_TYPE_SEALY_SMART_LIFE,
     BED_TYPE_SIMMONS_BLUE,
+    BED_TYPE_SIMMONS_PLUS,
     BED_TYPE_SLEEP_ASSIST_PRO,
     BED_TYPE_SLEEPYS_BOX25,
     BED_TYPE_SOMOS,
@@ -177,7 +181,7 @@ _APP_HINTS: Final = _GMMOTOR_APP_HINTS | {
     BED_TYPE_PURELY_SLEEP,
     "air_pedic",
     "instant_comfort", "berun", BED_TYPE_SIMMONS_BLUE, "dorsal", BED_TYPE_ENSO2, BED_TYPE_MOODBASE,
-    BED_TYPE_ERGOBED, BED_TYPE_TRUEMOTION, BED_TYPE_SUTA_KING_KOIL, BED_TYPE_AXIS, BED_TYPE_SLEEP_ASSIST_PRO, BED_TYPE_RONCO_MOTION,
+    BED_TYPE_ERGOBED, BED_TYPE_HOLLYWOOD_DREAMS, BED_TYPE_TRUEMOTION, BED_TYPE_SUTA_KING_KOIL, BED_TYPE_AXIS, BED_TYPE_SLEEP_ASSIST_PRO, BED_TYPE_RONCO_MOTION,
     BED_TYPE_SEALY_SMART_LIFE,
     BED_TYPE_MLILY0, BED_TYPE_MLILY_CLASSIC, BED_TYPE_AMADA, BED_TYPE_MYSIDE, "muuegm", "silksnow", "motionflex", "awmotion",
     *ORTHO_APP_BED_TYPES,
@@ -362,6 +366,12 @@ def recommend_profile(
         and detected.bed_type == BED_TYPE_OCTO
     ):
         # The Star2 receiver these apps drive is detected as Octo.
+        return None
+    if bed_type == BED_TYPE_SIMMONS_PLUS and detected.bed_type == BED_TYPE_KEESON:
+        # SIMMONS+ lists names that detection reads as generic Keeson.
+        return None
+    if bed_type == BED_TYPE_INNOVA_SLEEP and detected.bed_type == BED_TYPE_JIECANG:
+        # The app's receiver only shows the service it shares with Jiecang beds.
         return None
     if bed_type in _APP_HINTS and bed_type in (detected.ambiguous_types or ()):
         return None  # The user's explicit companion app resolves this shared identity.

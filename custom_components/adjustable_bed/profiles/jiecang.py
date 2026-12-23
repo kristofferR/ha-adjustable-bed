@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import re
 from collections.abc import Mapping
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Final, Literal
 
 from ..codec import jiecang as codec
@@ -88,6 +88,8 @@ class JiecangProfile:
     memory_payload: bytes
     massage_levels: tuple[int, ...]
     """Wire byte for each user-facing massage level, starting at off."""
+    motion_payload: bytes | None = None
+    """Payload of every motor frame; ``None`` follows the layout."""
     fixed_rate: bool = False
     """Repeats keep absolute offsets; otherwise each waits its interval after a write."""
     bootstrap: Schedule = ()
@@ -178,6 +180,8 @@ MOTION_LIGHT_DEFAULT: Final = codec.RGBState(255, 255, 255, 100, 0, False)
 NEOMOTION_LIGHT_FALLBACK: Final = codec.light_toggle(BILATERAL)
 MOTION_NAME_NOTIFY_MS: Final = 3000
 MOTION_RENAME_REPEAT_MS: Final = 500
+MOTION_LIGHT_TOGGLE: Final = (200, codec.light_toggle(BILATERAL))
+"""Avanti Motion and Dream Motion 2: milliseconds after the light frame, and the toggle."""
 MOTION_LIGHT_TIMERS: Final = (0, 60, 120, 180, 240, 300, 600, 900, 1200, 1500, 1800)
 NEOMOTION_MOTOR_COUNTS: Final[dict[Layout, int]] = {
     "split_after_bilateral": 4,
@@ -334,7 +338,6 @@ AVANTI_MOTION: Final = JiecangProfile(
 AVANTI_DATA_NOTIFY_MS: Final = 1000
 AVANTI_PICKER_DELAY_MS: Final = 100
 AVANTI_RESUME: Final = _repeat_pairs((0, QUERY_SOFTWARE), (200, QUERY_LIGHT))
-AVANTI_TOGGLE: Final = (200, codec.light_toggle(BILATERAL))
 
 
 # Vitapur RisePro 1.0.1. The owner answers the app's motor questions; nothing
@@ -383,6 +386,94 @@ VITAPUR_WAKE_UP: Final = codec.motion("right_legs", False, BILATERAL)
 # The four-motor new type releases after a massage level; the other layouts do not.
 VITAPUR_DIVIDED_MASSAGE: Final = Tap(release_after_ms=800, release=codec.LONG_RELEASE)
 VITAPUR_RESUME: Final = _repeat_pairs((0, QUERY_SOFTWARE), (200, QUERY_LIGHT))
+
+
+# Dream Motion 2.4.3 (com.dreamotion.app.android.bed), a different app from Dream
+# Motion 1.0.5 (DREAMOTION). The owner answers its motor questions.
+DREAM_MOTION_LAYOUT_CHOICES: Final[dict[Layout, str]] = {
+    "standard_2": "2 motors: head and foot",
+    "standard_3_neck": "3 motors: neck, head and foot",
+    "standard_3_lumbar": "3 motors: head, lumbar and foot",
+    "standard_3_hi_low": "3 motors: head, foot and height (Hi-Low)",
+    "standard_3_split_upper": "3 motors: separate left and right head, one foot (Top Split)",
+    "standard_4_legacy": "4 motors: neck, head, lumbar and foot",
+}
+DREAM_MOTION: Final = JiecangProfile(
+    key="dream_motion",
+    execution=STREAM_HOLD,
+    fixed_rate=True,
+    layouts={
+        "standard_2": ("back", "legs"),
+        "standard_3_neck": ("head", "back", "legs"),
+        "standard_3_lumbar": ("back", "lumbar", "legs"),
+        "standard_3_hi_low": ("back", "legs", "bed_height"),
+        "standard_3_split_upper": ("back", "right_back", "both_backs", "legs"),
+        "standard_4_legacy": ("head", "back", "lumbar", "legs"),
+    },
+    transports=("g1", "g3", "g2"),
+    hold=Hold(repeat_ms=100, final_frame=True, releases=((100, codec.SHORT_RELEASE),)),
+    recall=Tap(),
+    memory_save=Tap(repeats=3, repeat_ms=30),
+    memory_slots=2,
+    memory_payload=BILATERAL,
+    massage_levels=(0, 2, 3, 4),
+    bootstrap=_DREAM_BOOTSTRAP,
+    name_rule=_DREAM_NAME,
+)
+DREAM_MOTION_DATA_NOTIFY_MS: Final = 1000
+DREAM_MOTION_RESUME: Final = _repeat_pairs((0, QUERY_SOFTWARE), (200, QUERY_LIGHT))
+DREAM_MOTION_BRIGHTNESS_REPEATS: Final = 2
+"""Releasing the brightness slider sends its frame three times, 100 ms apart."""
+
+
+# Dream Relax 1.0.1 (com.logicdata.app.android.bed.dotmove). The Middle Rail
+# takes the two-byte payload; the other two beds take the one-byte one.
+DREAM_RELAX: Final = JiecangProfile(
+    key="dream_relax",
+    execution=STREAM_HOLD,
+    layouts={"standard_2": ("back", "legs")},
+    transports=("g1", "g3", "g2"),
+    hold=Hold(repeat_ms=100, final_frame=True, releases=((100, codec.SHORT_RELEASE),)),
+    recall=Tap(),
+    memory_save=Tap(repeats=3, repeat_ms=30),
+    memory_slots=2,
+    memory_payload=STANDARD,
+    massage_levels=(0, 2, 3, 4),
+    bootstrap=_repeat_pairs((1000, codec.query(b"\x50")), (1200, QUERY_HARDWARE), (1400, QUERY_VIBRATION)),
+    name_rule=_DREAM_NAME,
+)
+DREAM_RELAX_MIDDLE_RAIL: Final = replace(
+    DREAM_RELAX,
+    key="dream_relax_middle_rail",
+    memory_payload=BILATERAL,
+    motion_payload=BILATERAL,
+    bootstrap=_repeat_pairs((1000, codec.query(b"\x50")), (1200, QUERY_SOFTWARE), (1400, QUERY_VIBRATION)),
+)
+
+
+@dataclass(frozen=True, slots=True)
+class DreamRelaxModel:
+    label: str
+    profile: JiecangProfile
+    massage: bool = False
+    light: bool = False
+
+
+DREAM_RELAX_MODELS: Final = {
+    "sydney": DreamRelaxModel("Cosmo Sydney Comfort", DREAM_RELAX, light=True),
+    "vienna": DreamRelaxModel("Cosmo Vienna Luxe", DREAM_RELAX, massage=True, light=True),
+    "middle_rail": DreamRelaxModel("Middle Rail", DREAM_RELAX_MIDDLE_RAIL),
+}
+DREAM_RELAX_RECALL: Final = Hold(repeat_ms=200, releases=((100, codec.SHORT_RELEASE),))
+"""Flat and the memories move the bed only while held. A tap sends nothing."""
+DREAM_RELAX_RECALL_PRESS_MS: Final = 5000
+"""Home Assistant's own limit for one press: the bed never reports that it has arrived."""
+DREAM_RELAX_DATA_NOTIFY_MS: Final = 1000
+DREAM_RELAX_CLOCK_MS: Final = (3000, 3100)
+DREAM_RELAX_LIGHT_RELEASES: Final[Schedule] = (
+    (80, codec.SHORT_RELEASE), (80, codec.LONG_RELEASE), (100, codec.SHORT_RELEASE),
+)
+DREAM_RELAX_MODE_RELEASES: Final[Schedule] = ((1000, codec.LONG_RELEASE), (1100, codec.SHORT_RELEASE))
 
 
 @dataclass(frozen=True, slots=True)
@@ -585,7 +676,7 @@ def motion_payload(layout: Layout | None) -> bytes:
 def motion_command(profile: JiecangProfile, layout: Layout, axis: Axis, up: bool) -> bytes:
     if axis not in profile.layouts.get(layout, ()):
         raise ValueError(f"{axis} is unavailable for {layout}")
-    return codec.motion(axis, up, motion_payload(layout))
+    return codec.motion(axis, up, profile.motion_payload or motion_payload(layout))
 
 
 def memory_command(profile: JiecangProfile, slot: int, *, save: bool = False) -> bytes:

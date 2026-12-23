@@ -1427,12 +1427,25 @@ class SingleAddressSideCoordinator(EntityRuntimeView):
         """Resume both physical and logical hydration through the paired owner."""
         self._single_hydration_owner.resume_position_hydration()
 
+    def _end_other_side_hold(self) -> None:
+        """Release the shared lane for this side's STOP, where the controller asks for it.
+
+        The STOP keeps its own side's resources, so a later press on the other
+        side cannot replace it.
+        """
+        controller = self.capability_controller
+        if controller is not None and controller.side_stop_ends_other_hold is True:
+            self._single_inner.request_command_cancel(resources=[
+                f"side:{side}:motor:*" for side in PAIR_SIDES if side != self._single_side
+            ])
+
     async def async_stop_command(
         self, *, cancel_running: bool = True, **_kwargs: Any
     ) -> None:
         gesture_release = CONTROLLER_GESTURE_RELEASE.get()
         if cancel_running:
             self.request_command_cancel()
+            self._end_other_side_hold()
 
         async def stop(controller: BedController) -> None:
             # This STOP can run in a scheduler worker created by an older call.
@@ -1457,9 +1470,11 @@ class SingleAddressSideCoordinator(EntityRuntimeView):
 
         Both sides share the receiver's scheduler, so this is a queued STOP: it
         pre-empts this side's motion only, never the other side's, and leaves
-        the shared STOP epoch alone.
+        the shared STOP epoch alone. A controller can opt into ending a hold on
+        the other side first.
         """
         del stream_member  # one-address sides never stream
+        self._end_other_side_hold()
         await self.async_execute_controller_command(
             stop_fn, resource=resource, kind=CommandKind.STOP
         )

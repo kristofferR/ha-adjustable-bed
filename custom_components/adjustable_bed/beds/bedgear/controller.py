@@ -1,4 +1,4 @@
-"""Shared HHC letter sessions for Bedgear, L2 Motion and MoodBase."""
+"""Shared HHC letter sessions for the apps built on the ``hhc_layout`` panels."""
 
 from __future__ import annotations
 
@@ -38,6 +38,7 @@ from ...errors import failed, invalid
 from ...labels import display_label
 from ...profiles.bedgear import BedgearProfile, Control
 from ...profiles.ergobed import ErgoBedProfile
+from ...profiles.hollywood_dreams import HollywoodDreamsProfile
 from ...profiles.l2motion import L2MotionProfile
 from ...profiles.moodbase import MoodBaseProfile
 from ...profiles.vivasleep import VivaSleepProfile
@@ -119,7 +120,14 @@ async def press(controller: BedController, *, key: str) -> None:
 
 
 class BedgearController(
-    ProfileExecution[BedgearProfile | L2MotionProfile | MoodBaseProfile | ErgoBedProfile | VivaSleepProfile],
+    ProfileExecution[
+        BedgearProfile
+        | L2MotionProfile
+        | MoodBaseProfile
+        | ErgoBedProfile
+        | VivaSleepProfile
+        | HollywoodDreamsProfile
+    ],
     BedController,
 ):
     _receiver_type: ClassVar[type[Receiver]] = Receiver
@@ -132,7 +140,12 @@ class BedgearController(
         coordinator: AdjustableBedCoordinator,
         *,
         name: str,
-        profile: L2MotionProfile | MoodBaseProfile | ErgoBedProfile | VivaSleepProfile | None = None,
+        profile: L2MotionProfile
+        | MoodBaseProfile
+        | ErgoBedProfile
+        | VivaSleepProfile
+        | HollywoodDreamsProfile
+        | None = None,
     ) -> None:
         super().__init__(coordinator)
         self.profile = profile if profile is not None else BedgearProfile(name)
@@ -612,7 +625,9 @@ class BedgearController(
             if isinstance(bind, dict):
                 self._bind = (bind["available"] is True, bind["active"] is True)
                 value = fields.get("sync_type")
-                if isinstance(value, int) or not isinstance(self.profile, (MoodBaseProfile, VivaSleepProfile)):
+                if isinstance(value, int) or not isinstance(
+                    self.profile, (MoodBaseProfile, VivaSleepProfile, HollywoodDreamsProfile)
+                ):
                     self._sync = value if isinstance(value, int) else None
             self._publish()
 

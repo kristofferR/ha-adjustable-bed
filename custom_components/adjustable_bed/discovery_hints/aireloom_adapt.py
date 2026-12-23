@@ -1,8 +1,8 @@
 """The service has a variable six-byte suffix. HA can only index exact UUIDs."""
 
-from ..const import BED_TYPE_AIRELOOM_ADAPT
+from ..const import BED_TYPE_AIRELOOM_ADAPT, BED_TYPE_IBEDFLEX
 from ..profiles.aireloom_adapt import PREFIX
-from ._hints import Advertisement, Matcher, ServiceHint
+from ._hints import Advertisement, Matcher, ServiceHint, names
 
 
 class MattressService(ServiceHint):
@@ -27,4 +27,9 @@ class MattressService(ServiceHint):
         )
 
 
-HINTS = (MattressService(uuid=PREFIX, bed_types=frozenset({BED_TYPE_AIRELOOM_ADAPT})),)
+HINTS = (
+    MattressService(uuid=PREFIX, bed_types=frozenset({BED_TYPE_AIRELOOM_ADAPT, BED_TYPE_IBEDFLEX})),
+    # These names start discovery. Detection also requires the service.
+    # The WTC-, RZT- and BCG names already do, for Auto Pilot 2.0.
+    names("NGmatt", "NGM-LC", "NGM-WF", "ERA-TP", bed_types={BED_TYPE_IBEDFLEX}),
+)

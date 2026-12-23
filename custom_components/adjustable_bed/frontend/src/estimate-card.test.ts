@@ -339,9 +339,10 @@ test("the full card's size follows the sections it shows", () => {
 
 test("only a save's confirmation says it replaces the saved preset", () => {
   const { card } = fixture("tracking");
-  const ask = (id: string, role?: string): string => {
+  const ask = (id: string, role?: string, key?: string): string => {
     card.hass.states[id] = { entity_id: id, state: "unknown", last_changed: "", last_updated: "",
-      attributes: { requires_confirmation: true, ...(role ? { card_role: role } : {}) } };
+      attributes: { requires_confirmation: true, ...(role ? { card_role: role } : {}),
+        ...(key ? { confirmation_key: key } : {}) } };
     return text((card as unknown as { _confirmDialog(id: string): TemplateResult })._confirmDialog(id));
   };
   expect(ask("button.save_tv", "save")).toContain("This replaces the saved preset.");
@@ -349,6 +350,10 @@ test("only a save's confirmation says it replaces the saved preset", () => {
   expect(reset).toContain("Send ");
   expect(reset).toContain(" to the bed?");
   expect(reset).not.toContain("saved preset");
+  // An action with its own text says what to know before confirming.
+  const remove = ask("button.remove_devices", undefined, "emma_motion_confirm_remove");
+  expect(remove).toContain("Home Assistant may have to pair again");
+  expect(remove).not.toContain("Send ");
 });
 
 test("a card whose bed was removed asks to pick the bed again", () => {

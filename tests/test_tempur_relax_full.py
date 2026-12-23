@@ -14,6 +14,7 @@ from homeassistant.helpers import device_registry as dr
 from custom_components.adjustable_bed import const, services
 from custom_components.adjustable_bed.alarm import AlarmRequest
 from custom_components.adjustable_bed.beds.linak.protocol import (
+    LINAK_ERROR_NAMES,
     LinakModelVariant,
     build_timer_recurrence,
 )
@@ -324,7 +325,7 @@ async def test_control_error_signed_enum_and_short_null_are_native_state(hass):
     )
 
     c = runtime(hass)
-    for code in range(1, 105):
+    for code in LINAK_ERROR_NAMES:
         c.controller._handle_error_data(bytes((1, 0, code, 0xAA)))
         assert c.controller_state.get(PROTOCOL_ERROR_CODE) == code
         assert c.controller_state.get(PROTOCOL_ERROR_PAYLOAD) == bytes((code, 0xAA)).hex()

@@ -74,22 +74,35 @@ def test_reference_parser_rejects_every_non_four_byte_payload(length: int) -> No
         decode_reference(bytes(length))
 
 
-def test_all_104_error_codes_follow_the_one_based_enum() -> None:
-    """Every frozen diagnostic enum member is reachable through its exact index."""
-    assert len(LINAK_ERROR_NAMES) == 104
-    for code, expected_name in enumerate(LINAK_ERROR_NAMES, start=1):
+def test_all_104_error_codes_keep_the_gaps_of_the_apps() -> None:
+    """The apps skip 20 to 22 and 97 to 99, so a name's place in the list is not its code."""
+    assert sorted(LINAK_ERROR_NAMES) == [*range(1, 20), *range(23, 97), *range(100, 111)]
+    assert len(set(LINAK_ERROR_NAMES.values())) == 104
+    for code, name in {
+        1: "position_lost", 18: "missing_initialisation_plug", 19: "lin_power_below_acceptable_level",
+        23: "channel_one_missing", 28: "channel_six_missing", 29: "channel_one_type",
+        35: "channel_one_pulse", 41: "channel_one_overload_up", 46: "channel_six_overload_up",
+        47: "channel_one_overload_down", 52: "channel_six_overload_down",
+        53: "channel_one_anti_collision", 59: "channel_one_sls_activation", 65: "channel_one_b_type",
+        71: "channel_one_a_shorted", 72: "channel_one_b_shorted", 82: "channel_six_b_shorted",
+        83: "massage", 86: "master", 89: "slave_three", 90: "motor_temp_exceeded", 96: "oem_id",
+        100: "forced_initialisation_reference_one", 107: "forced_initialisation_reference_eight",
+        108: "error_ref_input", 110: "error_slave_reset",
+    }.items():
+        assert LINAK_ERROR_NAMES[code] == name
+    for code in LINAK_ERROR_NAMES:
         state = decode_error(bytes((1, 0, code, 0xAA)))
         assert state is not None
         assert state.code == code
-        assert state.name == expected_name
         assert state.payload == bytes((code, 0xAA))
 
     assert decode_error(bytes((1, 0, 0))) is None
     assert decode_error(b"") is None
     with pytest.raises(ValueError, match="Unsupported Linak error type"):
         decode_error(bytes((2, 0, 1)))
-    with pytest.raises(ValueError, match="Unknown Linak error code"):
-        decode_error(bytes((1, 0, 105)))
+    for code in (20, 22, 97, 99, 111):
+        with pytest.raises(ValueError, match="Unknown Linak error code"):
+            decode_error(bytes((1, 0, code)))
 
 
 def test_timer_builders_match_frozen_vectors() -> None:
