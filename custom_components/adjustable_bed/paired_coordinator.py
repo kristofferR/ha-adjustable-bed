@@ -766,6 +766,8 @@ class PairedBedCoordinator:
                     tasks[side] = child.admit_stop_command(
                         current_link_only=child.bed_type != BED_TYPE_MLILY_CLASSIC, resources=resources
                     )
+                elif child.reconnect_for_explicit_stop:
+                    remaining.append((side, child))
                 else:
                     child.request_command_cancel(resources=resources)
             except Exception as err:

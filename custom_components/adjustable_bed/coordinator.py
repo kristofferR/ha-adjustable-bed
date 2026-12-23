@@ -1221,6 +1221,15 @@ class AdjustableBedCoordinator(
         ) and not CONTROLLER_GESTURE_RELEASE.get()
 
     @property
+    def _position_outlives_link(self) -> bool:
+        """Whether STOP needs a new link, to end a position that runs on after its own closed."""
+        return (
+            self.position_started_at is not None
+            and not self.is_connected
+            and self.reconnect_for_explicit_stop
+        )
+
+    @property
     def controller(self) -> BedController | None:
         """Return the bed controller."""
         return self._controller
@@ -2099,7 +2108,12 @@ class AdjustableBedCoordinator(
     ) -> asyncio.Task[None]:
         """Reserve STOP before yielding, optionally on its admitted link alone."""
         _LOGGER.info("Stop requested - cancelling current command")
-        aviada_stop = self._bed_type == BED_TYPE_RIZE_AVIADA and not CONTROLLER_GESTURE_RELEASE.get()
+        opens_link = not current_link_only and self._position_outlives_link
+        aviada_stop = (
+            self._bed_type == BED_TYPE_RIZE_AVIADA
+            and not opens_link
+            and not CONTROLLER_GESTURE_RELEASE.get()
+        )
 
         if self._bed_type in STARCODE_GROUP_BED_TYPES:
             from .beds.starcode.accessory_group import cancel_group_operations
@@ -2129,7 +2143,7 @@ class AdjustableBedCoordinator(
         client = self._client
         traits = bed_traits(self._bed_type, self._protocol_variant)
         cancellation_only = traits.cancellation_only_stop
-        current_link_only = current_link_only or traits.session_bound_stop
+        current_link_only = current_link_only or (traits.session_bound_stop and not opens_link)
         distinct_stop = traits.session_bound_stop and not CONTROLLER_GESTURE_RELEASE.get()
         requires_ack = traits.requires_stop_ack
         stop_session = getattr(controller, "stop_session_token", None) if current_link_only else None
@@ -3062,7 +3076,10 @@ class AdjustableBedCoordinator(
         generation = self.connection_generation
         traits = bed_traits(self._bed_type, self._protocol_variant)
         cancellation_only = traits.cancellation_only_stop
-        require_current_link = require_current_link or traits.session_bound_stop
+        opens_link = not require_current_link and self._position_outlives_link
+        require_current_link = require_current_link or (
+            traits.session_bound_stop and not opens_link
+        )
         stop_session = getattr(controller, "stop_session_token", None) if require_current_link else None
 
         async def stop_current_link(context: CommandContext) -> None:

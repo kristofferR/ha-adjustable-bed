@@ -11,6 +11,7 @@ import contextlib
 from collections.abc import Awaitable, Callable
 from typing import Any, ClassVar
 
+from ..command_scheduler import PAIRED_CLEANUP_STOP
 from .base import CONTROLLER_GESTURE_RELEASE, BedController
 from .cancellation import settled
 
@@ -56,16 +57,18 @@ class RunningPosition(BedController):
 
     @property
     def _position_may_run(self) -> bool:
+        """Whether this Stop has a position to end. Letting go of a key never does."""
         started = self._coordinator.position_started_at
         return (
             started is not None
             and asyncio.get_running_loop().time() - started < self.position_window_s
+            and not only_releases()
         )
 
     @property
     def reconnect_for_explicit_stop(self) -> bool:
         """A position runs on when a pair closes this side's link."""
-        return self._position_may_run and not CONTROLLER_GESTURE_RELEASE.get()
+        return self._position_may_run
 
     async def _write_gatt_with_retry(
         self, char_uuid: str, command: bytes, *args: Any, **kwargs: Any
@@ -102,7 +105,15 @@ class RunningPosition(BedController):
         (#372). If a recall never got its release, this STOP starts it, so the
         interrupt has to follow.
         """
+        if only_releases():
+            await stop()
+            return
         await settled(_send_both(stop, interrupt))
+
+
+def only_releases() -> bool:
+    """Whether this STOP lets a key go: a card's, or a pair's after a failed movement."""
+    return CONTROLLER_GESTURE_RELEASE.get() or PAIRED_CLEANUP_STOP.get() is not None
 
 
 async def _send_both(first: _Send, second: _Send) -> None:

@@ -10,17 +10,26 @@ import contextlib
 from collections.abc import AsyncGenerator, Awaitable, Callable
 from dataclasses import dataclass, field, replace
 from typing import Any
-from unittest.mock import patch
+from unittest.mock import AsyncMock, patch
 
 import pytest
 from bleak.exc import BleakError
 from freezegun import freeze_time
 
+from custom_components.adjustable_bed.beds.base import CONTROLLER_GESTURE_RELEASE
+from custom_components.adjustable_bed.beds.easy_rest import EasyRestController
+from custom_components.adjustable_bed.beds.okin_cb35 import OkinCB35Controller
+from custom_components.adjustable_bed.beds.rize_aviada import RizeAviadaController
 from custom_components.adjustable_bed.beds.sleepstar import SleepStarCommands
+from custom_components.adjustable_bed.beds.sleeptone import SleeptoneController
 from custom_components.adjustable_bed.beds.sleepys.app import SleepysEliteAppController
+from custom_components.adjustable_bed.beds.starcode.star_elevate import StarElevateController
 from custom_components.adjustable_bed.codec import okin_5a, okin_nframe
 from custom_components.adjustable_bed.errors import BedNotConnectedError
+from custom_components.adjustable_bed.paired_coordinator import PairedSideError
 from scripts import wire_inputs, wire_snapshot
+from tests.hold_lease_wire import virtual_clock
+from tests.test_shared_action_hardening import beds
 
 type Step = Callable[[Any], Awaitable[None]]
 
@@ -401,3 +410,82 @@ async def test_a_pair_reopens_the_lift_only_while_flat_may_run(scenario: str, ke
         assert made.controller.reconnect_for_explicit_stop
         await made.sent(key)
         assert not made.controller.reconnect_for_explicit_stop
+
+
+@pytest.mark.parametrize("motor", [False, True])
+@pytest.mark.parametrize(
+    ("bed_type", "make", "topology"),
+    [
+        pytest.param(bed_type, make, topology, id=f"{bed_type}-{topology}")
+        for bed_type, make in (
+            ("rize_aviada", RizeAviadaController),
+            ("easy_rest", EasyRestController),
+            ("sleeptone", lambda side: SleeptoneController(side, "box24")),
+        )
+        for topology in ("sequential", "concurrent")
+    ],
+)
+async def test_a_pair_reopens_a_released_side_whose_position_may_still_run(
+    hass: Any, topology: str, motor: bool, bed_type: str, make: Callable[[Any], Any]
+) -> None:
+    async with beds(hass, topology=topology, connected=False) as made:
+        pair, side = made.pair, made.items[0]
+        assert pair is not None
+        side._bed_type = bed_type
+        controller = side._offline_controller = make(side)
+        controller.stop_all = AsyncMock()
+
+        async def connect(**kwargs: Any) -> bool:
+            if not side.is_connected:
+                assert await side.fake_connect(**kwargs)
+                side._controller = controller
+            return True
+
+        side.async_ensure_connected.side_effect = side.async_connect.side_effect = connect
+
+        async def press() -> None:
+            # A side that cannot take the STOP reports it, or has nothing to stop.
+            with contextlib.suppress(PairedSideError):
+                if motor:
+                    await pair.async_stop_motor(
+                        lambda ctrl: ctrl.stop_all(), "motor:*", side="left"
+                    )
+                else:
+                    await pair.async_stop_command(side="left")
+
+        with virtual_clock():
+            controller._position_started()
+            release = CONTROLLER_GESTURE_RELEASE.set(True)
+            await press()
+            CONTROLLER_GESTURE_RELEASE.reset(release)
+            controller.stop_all.assert_not_awaited()
+            await press()
+            controller.stop_all.assert_awaited_once()
+
+
+@pytest.mark.parametrize(
+    ("make", "released"),
+    [(OkinCB35Controller, [STAR_STOP] * 3), (StarElevateController, [STAR_STOP])],
+)
+async def test_a_failed_pair_movement_lets_go_without_a_stop(
+    hass: Any, make: Callable[[Any], Any], released: list[bytes]
+) -> None:
+    async with beds(hass, topology="concurrent") as made:
+        assert made.pair is not None
+        left, right = made.items
+        sent: list[bytes] = []
+        left.client.write_gatt_char = AsyncMock(
+            side_effect=lambda _char, data, **_kwargs: sent.append(bytes(data))
+        )
+        controller = left._controller = left._offline_controller = make(left)
+        controller._initialized = True
+
+        async def move(ctrl: Any) -> None:
+            if ctrl is not controller:
+                raise BleakError("refused")
+            controller._position_started()
+
+        with virtual_clock(), pytest.raises(PairedSideError):
+            await made.pair.async_execute_controller_command(move)
+        assert sent == released
+        assert right.client is not None

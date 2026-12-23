@@ -363,7 +363,7 @@ class OkinUartController(RunningPosition, OkinNFrameController):
 
     async def stop_all(self) -> None:
         tap = self.tap_frame
-        if tap is None or not self._position_may_run or CONTROLLER_GESTURE_RELEASE.get():
+        if tap is None or not self._position_may_run:
             await self._send_stop()
             return
         # STOP only lets a key go. A motor key ends a position the box runs by itself.
