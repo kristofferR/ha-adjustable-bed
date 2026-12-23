@@ -26,6 +26,7 @@ from custom_components.adjustable_bed.beds.leggett.lp_legacy_profiles import (
 )
 from custom_components.adjustable_bed.beds.luniosmart.discovery import ALIASES as LUNIO_ALIASES
 from custom_components.adjustable_bed.beds.luuna import controller as luuna_bed
+from custom_components.adjustable_bed.beds.richmat.labels import FAN_KEYS
 from custom_components.adjustable_bed.beds.richmat_classic import dynasty as dynasty_frames
 from custom_components.adjustable_bed.beds.richmat_classic import protocol as classic_frames
 from custom_components.adjustable_bed.beds.richmat_classic import (
@@ -85,10 +86,10 @@ from scripts.codec_docs import (
     _motionflex,
     _muuegm,
     _okimiki,
+    _richmat_brand_apps,
     _richmat_early,
     _richmat_legacy,
     _richmat_mh_apps,
-    _richmat_brand_apps,
     _richmat_remote_apps,
     _rmbed,
     _sleepfunction,
@@ -537,6 +538,23 @@ def render_richmat_memory() -> str:
         ),
         "The Richmat remote code decides how many slots appear (up to three); "
         "recall and save accept every listed slot.",
+    )
+
+
+def render_richmat_fans() -> str:
+    route = richmat_profiles.RICHMAT["wilinke"]
+    keys: dict[tuple[str, int], list[str]] = {}
+    for remote, names in FAN_KEYS.items():
+        for code, name in names.items():
+            keys.setdefault((name, code), []).append(remote)
+    return _block(
+        _table(
+            ("Key", "Nordic", "Framed", "Remotes"),
+            (
+                (name, f"`{code:02X}`", _hex(route.frame(code)), ", ".join(remotes))
+                for (name, code), remotes in sorted(keys.items())
+            ),
+        )
     )
 
 
@@ -1669,6 +1687,7 @@ BLOCKS: list[Block] = [
     (GUIDE, "richmat-framing", render_richmat_framing),
     (GUIDE, "richmat-commands", render_richmat_commands),
     (GUIDE, "richmat-memory", render_richmat_memory),
+    (GUIDE, "richmat-fans", render_richmat_fans),
     (GUIDE, "richmat-ggrm", render_richmat_ggrm),
     (GUIDE, "richmat-lights", render_richmat_lights),
     (GUIDE, "richmat-functions", render_richmat_functions),
