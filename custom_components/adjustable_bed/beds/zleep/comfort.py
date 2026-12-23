@@ -310,7 +310,7 @@ class ZleepMattressController(ZleepComfortController):
 
     @property
     def controller_button_specs(self) -> tuple[ControllerButtonSpec, ...]:
-        return tuple(
+        return super().controller_button_specs + tuple(
             save_button(
                 f"zleep_{side}_save_firmness", f"Save {side} custom firmness",
                 lambda c, s=side: _mattress(c).save_target(s), enforce_confirmation=True,
@@ -441,6 +441,7 @@ class ZleepPillowController(ZleepComfortController):
     @property
     def controller_button_specs(self) -> tuple[ControllerButtonSpec, ...]:
         return (
+            *super().controller_button_specs,
             *(
                 ControllerButtonSpec(
                     key, f"{name.capitalize()} height", lambda c, n=name: _pillow(c).set_height(n),

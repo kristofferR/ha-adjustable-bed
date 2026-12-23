@@ -54,6 +54,7 @@ from .const import (
     OKIN_CST_VARIANT_NECTAR_MOVE,
     RUNTIME_BOND_KEYS,
     VIBRADORM_APP_ONBOARDING_TIMEOUT_SECONDS,
+    VIBRADORM_NORDIC_APPS,
     VIBRADORM_VMAT_ONBOARDING_TIMEOUT_SECONDS,
     connection_gated_by_bond,
     grants_one_connection_per_pairing_window,
@@ -703,10 +704,9 @@ class CoordinatorBondsMixin:
                         _LOGGER.debug("Could not save failed pairing state", exc_info=True)
                 raise
             finally:
-                app_profile = self.entry.data.get(CONF_VIBRADORM_APP_PROFILE)
                 if pairing_details.get("froli_teardown_owed"):
                     await self._async_finish_froli_pairing(client, pairing_details)
-                elif app_profile == "vmat" and pairing_details.get("vmat_setup_started"):
+                elif pairing_details.get("vmat_setup_started"):
                     from .beds.vibradorm.vmat_setup import async_close_vmat_setup as close_setup
 
                     self._intentional_disconnect = True
@@ -714,7 +714,7 @@ class CoordinatorBondsMixin:
                     try:
                         if client.is_connected:
                             try:
-                                if pairing_details.get(f"{app_profile}_setup_started"):
+                                if pairing_details.get("vmat_setup_started"):
                                     with contextlib.suppress(Exception):
                                         await close_setup(client)
                             finally:
@@ -873,7 +873,7 @@ class CoordinatorBondsMixin:
 
         onboarding_timeout = (
             VIBRADORM_VMAT_ONBOARDING_TIMEOUT_SECONDS
-            if self.entry.data.get(CONF_VIBRADORM_APP_PROFILE) in ("vmat", "froli")
+            if self.entry.data.get(CONF_VIBRADORM_APP_PROFILE) in VIBRADORM_NORDIC_APPS
             else VIBRADORM_APP_ONBOARDING_TIMEOUT_SECONDS
         )
         deadline = onboarding_deadline
@@ -933,7 +933,7 @@ class CoordinatorBondsMixin:
             else:
                 raise ValueError("Invalid retained Vibradorm control type")
             app_profile = self.entry.data.get(CONF_VIBRADORM_APP_PROFILE)
-            if app_profile in ("vmat", "froli"):
+            if app_profile in VIBRADORM_NORDIC_APPS:
                 if app_profile == "froli":
                     from .beds.vibradorm.froli_setup import async_wait_froli_native
                     from .beds.vibradorm.vmat_setup import validate_vmat_roles
@@ -950,7 +950,7 @@ class CoordinatorBondsMixin:
                         await async_wait_froli_native(
                             controller.stop_notify(), pairing_details, deadline=deadline,
                         )
-                pairing_details[f"{app_profile}_setup_started"] = True
+                pairing_details[f"{'froli' if app_profile == 'froli' else 'vmat'}_setup_started"] = True
                 self._vmat_unready_client = client
                 self._link_ready = False
             metadata = await async_prepare_vibradorm_app_pairing(
@@ -964,7 +964,7 @@ class CoordinatorBondsMixin:
                 "model": metadata.model, "firmware": metadata.firmware,
                 "software": metadata.software,
             }
-            if self.entry.data.get(CONF_VIBRADORM_APP_PROFILE) in ("vmat", "froli"):
+            if self.entry.data.get(CONF_VIBRADORM_APP_PROFILE) in VIBRADORM_NORDIC_APPS:
                 completed_metadata.update(metadata_progress)
             if isinstance(metadata.main_firmware_article, str):
                 completed_metadata["main_firmware_article"] = metadata.main_firmware_article
@@ -1002,7 +1002,7 @@ class CoordinatorBondsMixin:
                 self._persist_bond_flags(established=False, profile_metadata=stored_metadata)
                 await self._async_raise_pairing_issue()
                 return False
-            if self.entry.data.get(CONF_VIBRADORM_APP_PROFILE) in ("vmat", "froli"):
+            if self.entry.data.get(CONF_VIBRADORM_APP_PROFILE) in VIBRADORM_NORDIC_APPS:
                 self._persist_bond_flags(established=False, profile_metadata=stored_metadata)
                 self._record_bond_verification("unverified")
                 pairing_details["native_pairing"] = "unverified"

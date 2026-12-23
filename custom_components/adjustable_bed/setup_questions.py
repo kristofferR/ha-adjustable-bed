@@ -486,6 +486,7 @@ from .const import (
     SVANE_VARIANT_JENSEN_LINON,
     VARIANT_AUTO,
     VIBRADORM_APP_PROFILES,
+    VIBRADORM_NORDIC_APPS,
     VIBRADORM_RESTORED_CONTROLS,
     VIBRADORM_WERKMEISTER_CONTROLS,
     VMATBASIC_PROFILES,
@@ -498,6 +499,7 @@ from .profiles import (
     auto_pilot_2,
     avocado_2,
     bryte,
+    bryte_sleep,
     cheers_smart_butler,
     cheers_z_series,
     dauphin,
@@ -1577,14 +1579,14 @@ def _vibradorm_title(data: Mapping[str, Any]) -> str:
         return f"V-MAT Basic: {product}" if product else "V-MAT Basic"
     app = data.get(CONF_VIBRADORM_APP_PROFILE, "")
     control = str(data.get(CONF_VIBRADORM_CONTROL_TYPE))
-    if app in ("vmat", "froli"):
+    if app in VIBRADORM_NORDIC_APPS:
         from .profiles.vibradorm import app_remotes
 
         remotes = app_remotes(app)
 
         remote = data.get(CONF_VIBRADORM_VMAT_REMOTE)
         detail = (
-            f"Remote {remote} ({remotes[remote].asset})"
+            remotes[remote].title(remote)
             if isinstance(remote, str) and remote in remotes else None
         )
     elif app == "werkmeister":
@@ -1601,7 +1603,7 @@ def _vmat_remotes(_data: Mapping[str, Any]) -> Mapping[Any, str]:
     from .profiles.vibradorm import app_remotes
 
     return {
-        remote: f"Remote {remote} ({profile.asset})"
+        remote: profile.title(remote)
         for remote, profile in app_remotes(_data[CONF_VIBRADORM_APP_PROFILE]).items()
     }
 
@@ -2798,6 +2800,27 @@ def _kingsdown_settings(data: Mapping[str, Any]) -> dict[str, Any]:
         CONF_HAS_MASSAGE: profile is not None and "massage_head" in profile.codes,
         CONF_DISABLE_ANGLE_SENSING: True,
     }
+
+
+def _mianchong_seed(
+    hass: HomeAssistant, data: Mapping[str, Any], discovered: BluetoothServiceInfoBleak | None
+) -> dict[str, Any]:
+    """Two names belong to the bed base. No other name says which product it is."""
+    from .profiles.mianchong import BASE, BASE_NAMES
+
+    seeded = _discovered_name_seed(hass, data, discovered)
+    if (
+        seeded.get(CONF_BLE_DEVICE_NAME) in BASE_NAMES
+        and seeded.get(CONF_PROTOCOL_VARIANT) in (None, VARIANT_AUTO)
+    ):
+        seeded[CONF_PROTOCOL_VARIANT] = BASE
+    return seeded
+
+
+def _mianchong_settings(data: Mapping[str, Any]) -> dict[str, Any]:
+    from .profiles.mianchong import BASE
+
+    return {CONF_HAS_MASSAGE: data.get(CONF_PROTOCOL_VARIANT) == BASE}
 
 
 def _instant_comfort_models(_data: Mapping[str, Any]) -> Mapping[str, str]:
@@ -4774,17 +4797,12 @@ def _jd_jingzao_seed(
     return seeded
 
 
-def _bryte_seed(
-    hass: HomeAssistant, data: Mapping[str, Any], discovered: BluetoothServiceInfoBleak | None,
-) -> dict[str, Any]:
+def _bryte_advertisement(
+    hass: HomeAssistant, address: str, discovered: BluetoothServiceInfoBleak | None = None,
+) -> BluetoothServiceInfoBleak | None:
     from homeassistant.components import bluetooth
 
     from .bluetooth_freshness import has_fresh_advertisement_timestamp
-
-    address = data.get(CONF_ADDRESS)
-    seeded = dict(data)
-    if not isinstance(address, str):
-        return seeded
 
     def current(info: BluetoothServiceInfoBleak | None) -> bool:
         return bool(info and info.connectable and info.address.casefold() == address.casefold()
@@ -4792,13 +4810,35 @@ def _bryte_seed(
 
     if not current(discovered):
         discovered = bluetooth.async_last_service_info(hass, address, connectable=True)
-    if (discovered and current(discovered)
+    return discovered if current(discovered) else None
+
+
+def _bryte_seed(
+    hass: HomeAssistant, data: Mapping[str, Any], discovered: BluetoothServiceInfoBleak | None,
+) -> dict[str, Any]:
+    address = data.get(CONF_ADDRESS)
+    seeded = dict(data)
+    if not isinstance(address, str):
+        return seeded
+    if ((discovered := _bryte_advertisement(hass, address, discovered))
             and bryte.V4.service in (uuid.lower() for uuid in discovered.service_uuids or ())
             and (identity := bryte.advertised(discovered.service_data or {}))):
         seeded.update({CONF_PRODUCT_TYPE: identity.model, "bryte_serial": identity.serial})
     else:
         seeded.pop("bryte_serial", None)
     return seeded
+
+
+def _bryte_sleep_check(context: FlowContext, data: Mapping[str, Any]) -> dict[str, str]:
+    """Refuse a mattress whose advertisement names another generation."""
+    info = _bryte_advertisement(context.hass, data[CONF_ADDRESS])
+    if info is None:
+        return {}
+    kind = bryte_sleep.advertised(info.service_data or {})
+    other = bryte.V4.service in (uuid.lower() for uuid in info.service_uuids or ())
+    if other or kind is not None and not bryte_sleep.supported(kind):
+        return {"base": "bryte_sleep_session"}
+    return {}
 
 
 def _bryte_check(context: FlowContext, data: Mapping[str, Any]) -> dict[str, str]:
@@ -4890,6 +4930,9 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
         owns=dict.fromkeys(GENERIC_FIELDS, SET_BY_PROFILE),
         seed=_bryte_seed,
         check=_bryte_check,
+    ),
+    "bryte_sleep": SetupProfile(
+        owns=dict.fromkeys(GENERIC_FIELDS, SET_BY_PROFILE), check=_bryte_sleep_check,
     ),
     "active_sleep": SetupProfile(
         questions=(Question("active_sleep_auth_id", default="",
@@ -5600,6 +5643,14 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
         title=_vibradorm_title,
     ),
     f"{BED_TYPE_VIBRADORM_APP}@froli": _asking(
+        BED_TYPE_VIBRADORM_APP,
+        questions=(Question(CONF_VIBRADORM_VMAT_REMOTE, _vmat_remotes),),
+        normalize=_vibradorm_normalize,
+        validate=_vibradorm_errors,
+        derive=_vibradorm_profile,
+        title=_vibradorm_title,
+    ),
+    f"{BED_TYPE_VIBRADORM_APP}@riposa": _asking(
         BED_TYPE_VIBRADORM_APP,
         questions=(Question(CONF_VIBRADORM_VMAT_REMOTE, _vmat_remotes),),
         normalize=_vibradorm_normalize,
@@ -6871,6 +6922,17 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
         "kingsdown",
         questions=(Question(CONF_PROTOCOL_VARIANT, _routes("kingsdown"), _kingsdown_device),),
         seed=_discovered_name_seed, derive=_kingsdown_settings, imports=("profiles.kingsdown",),
+    ),
+    "mianchong_sleep": SetupProfile(
+        owns={
+            CONF_MOTOR_COUNT: 2, CONF_HAS_MASSAGE: SET_BY_PROFILE,
+            CONF_DISABLE_ANGLE_SENSING: True, CONF_MOTOR_PULSE_DELAY_MS: 100,
+        },
+        questions=(Question(CONF_PROTOCOL_VARIANT, _routes("mianchong_sleep")),),
+        seed=_mianchong_seed, derive=_mianchong_settings, imports=("profiles.mianchong",),
+        title=lambda data: "Mianchong Sleep " + (
+            "air mattress" if data.get(CONF_PROTOCOL_VARIANT) == "air_mattress" else "bed base"
+        ),
     ),
     "instant_comfort": _asking(
         "instant_comfort",

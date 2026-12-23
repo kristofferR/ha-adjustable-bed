@@ -116,8 +116,10 @@ CONF_VIBRADORM_RGB: Final = "vibradorm_rgb"
 CONF_VIBRADORM_LIGHT_EXTENSION: Final = "vibradorm_light_extension"
 VIBRADORM_APP_PROFILES: Final = {
     "caresse": "Caresse Diamant", "werkmeister": "Werkmeister", "vmat": "VMAT",
-    "froli": "Froli Control",
+    "froli": "Froli Control", "riposa": "riposa remote",
 }
+VIBRADORM_NORDIC_APPS: Final = ("vmat", "froli", "riposa")
+"""Apps that pick a remote, resolve exact GATT roles and need a proven bond."""
 VIBRADORM_APP_ONBOARDING_TIMEOUT_SECONDS: Final = 10.0
 # HA operation budget includes the app's bounded queries and native OS pairing.
 # It is not an app/device pairing timing claim.
@@ -895,6 +897,7 @@ GLAMOUR_BED_TYPES: Final = (
 CONF_FITBED_EXTRAS: Final = "fitbed_extras"
 BED_TYPE_AIR_PEDIC: Final = "air_pedic"
 BED_TYPE_KINGSDOWN: Final = "kingsdown"
+BED_TYPE_MIANCHONG_SLEEP: Final = "mianchong_sleep"
 VARIANT_REQUIRED_BED_TYPES: Final = frozenset(
     {
         BED_TYPE_GMCONTROL,
@@ -932,6 +935,7 @@ VARIANT_REQUIRED_BED_TYPES: Final = frozenset(
         BED_TYPE_STAREEP,
         BED_TYPE_AIR_PEDIC,
         BED_TYPE_KINGSDOWN,
+        BED_TYPE_MIANCHONG_SLEEP,
         BED_TYPE_ERGOSPORTIVE, BED_TYPE_KONFURT, BED_TYPE_RONCO_MOTION, BED_TYPE_AMBIENT, BED_TYPE_RESTONIC, BED_TYPE_KINGKOIL, BED_TYPE_FLEXX_LINK, BED_TYPE_FLEXX_MOTION, BED_TYPE_AWMOTION, BED_TYPE_DREAMSENSE, BED_TYPE_MUUEGM, BED_TYPE_LIKIMIO, BED_TYPE_NORDIC_ERGO, BED_TYPE_XPBASE, BED_TYPE_SAATVA, BED_TYPE_MAJESTICHOME, BED_TYPE_LEVA, BED_TYPE_LINX, BED_TYPE_JUNASLEEP, BED_TYPE_SOMOS, BED_TYPE_BOBPOWERBASE, "sleep_evolution", "wsilver_legacy", "zero_g", "mlily_legacy", "rmcontrol_legacy", BED_TYPE_SYMPHONY_SLEEP, "comfort_enhancement3", BED_TYPE_ORMATEK_SMARTBED, BED_TYPE_YAMADA, BED_TYPE_MYSIDE, BED_TYPE_RICHMAT_APP, BED_TYPE_RICHMAT_APP_SLEEP, BED_TYPE_ENSO2, "luuna", "personal_comfort", "instant_comfort", "richmat_sleep_receiver", BED_TYPE_MLILY, BED_TYPE_MLILY0, BED_TYPE_MLILY_CLASSIC, BED_TYPE_MLILY_REMOTE, BED_TYPE_GALAXY, *RICHMAT_REMOTE_APPS, BED_TYPE_OKIMIKI, BED_TYPE_GOODVIBE, BED_TYPE_HJBED, BED_TYPE_ALYA, BED_TYPE_ESHINE_OKIN, BED_TYPE_ZSERIES, BED_TYPE_GLIDEAWAY_MOTION, BED_TYPE_COMFORT_ENHANCEMENTS, BED_TYPE_COMFORTBASE, "casper_base", BED_TYPE_RICHMAT_CLASSIC_APPS}
 ).union({"sven", "roewa", BED_TYPE_DYNASTY_BASE_A, BED_TYPE_MOVITA, "ai_bed", BED_TYPE_PURELY_SLEEP, BED_TYPE_AVOCADO_2, BED_TYPE_MOTIONFLEX, BED_TYPE_ASKONA, BED_TYPE_BETTERLIVING2, BED_TYPE_JEROME_ADJUSTABLE_BASE, BED_TYPE_SLEEPTIME, BED_TYPE_SLEEPTONE, "mattresspoint"})
 # Aging in Place / Dawn House has one fixed profile; these filter observations.
@@ -1206,6 +1210,7 @@ BED_TYPE_SVEN: Final = "sven"
 BED_TYPE_ROEWA: Final = "roewa"
 BED_TYPE_AVEK: Final = "avek"
 BED_TYPE_BRYTE: Final = "bryte"
+BED_TYPE_BRYTE_SLEEP: Final = "bryte_sleep"
 BED_TYPE_ACTIVE_SLEEP: Final = "active_sleep"
 BED_TYPE_PARAMOUNT: Final = "paramount"
 BED_TYPE_TIMOTION_AHF: Final = "timotion_ahf"  # TiMOTION AHF 11-byte bitmask protocol
@@ -1357,6 +1362,7 @@ SUPPORTED_BED_TYPES: Final = [
     BED_TYPE_ROEWA,
     BED_TYPE_AVEK,
     BED_TYPE_BRYTE,
+    BED_TYPE_BRYTE_SLEEP,
     BED_TYPE_ACTIVE_SLEEP,
     BED_TYPE_PARAMOUNT,
     BED_TYPE_RICHMAT_CLASSIC_APPS,
@@ -1428,6 +1434,7 @@ SUPPORTED_BED_TYPES: Final = [
     BED_TYPE_PERSONAL_COMFORT,
     BED_TYPE_AIR_PEDIC,
     BED_TYPE_KINGSDOWN,
+    BED_TYPE_MIANCHONG_SLEEP,
     BED_TYPE_INSTANT_COMFORT,
     BED_TYPE_MLINE,
     BED_TYPE_MEISE_MOTION,

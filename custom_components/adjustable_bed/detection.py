@@ -209,6 +209,7 @@ from .const import (
     BED_TYPE_MALOUF_NEW_OKIN,
     BED_TYPE_MATTRESS1ST,
     BED_TYPE_MEISEMOBELL,
+    BED_TYPE_MIANCHONG_SLEEP,
     BED_TYPE_MINAMOTO,
     BED_TYPE_MLILY,
     BED_TYPE_MLILY0,
@@ -564,6 +565,8 @@ from .profiles.bedgear import ergobed_eligible
 from .profiles.bobpowerbase import PROFILE_CHOICES as BOB_PROFILES
 from .profiles.bobpowerbase import SCAN_KEYWORDS as BOB_SCAN_KEYWORDS
 from .profiles.bryte import advertised as bryte_identity
+from .profiles.bryte_sleep import advertised as bryte_sleep_kind
+from .profiles.bryte_sleep import supported as bryte_sleep_supported
 from .profiles.calma import matches_advertisement as calma_advertisement
 from .profiles.calma import receiver_name as calma_receiver_name
 from .profiles.comfort_bed import SCAN_KEYWORDS as COMFORT_BED_SCAN_KEYWORDS
@@ -1015,6 +1018,7 @@ BED_TYPE_DISPLAY_NAMES: dict[str, str] = {
     "personal_comfort": "Personal Comfort app",
     "air_pedic": "Air-Pedic, Instant Comfort 1.6 and Personal Comfort 1.6 apps",
     "kingsdown": "Kingsdown SleepSmart app",
+    "mianchong_sleep": "Mianchong Sleep app (眠虫睡眠, bed base or air mattress)",
     "instant_comfort": "Instant Comfort app",
     "mline": "M Line app",
     "sinca_comfort": "Sinca Comfort Bed app",
@@ -1346,12 +1350,13 @@ BED_TYPE_DISPLAY_NAMES: dict[str, str] = {
     "avek": "AVEK Ergo System",
     "active_sleep": "Active Sleep (Paramount)",
     "bryte": "Bryte Balance",
+    "bryte_sleep": "BRYTE Bed & Sleep Service",
     "paramount": "Paramount Bed Operation (ベッド操作)",
     BED_TYPE_BEDJET_POWERLAYER: "BedJet PowerLayer adjustable frame",
     BED_TYPE_SVANE: "Svane Remote app",
     BED_TYPE_TIMOTION_AHF: "TiMOTION AHF",
-    BED_TYPE_VIBRADORM: "Vibradorm: VMAT, Caresse Diamant, Werkmeister, V-MAT Basic",
-    BED_TYPE_VIBRADORM_APP: "Vibradorm apps: VMAT, Caresse Diamant or Werkmeister",
+    BED_TYPE_VIBRADORM: "Vibradorm: VMAT, riposa remote, Caresse Diamant, Werkmeister, V-MAT Basic",
+    BED_TYPE_VIBRADORM_APP: "Vibradorm apps: VMAT, riposa remote, Caresse Diamant or Werkmeister",
     BED_TYPE_VMATBASIC: "V-MAT Basic app",
     BED_TYPE_STARCODE_ABM5_4: "AdjustableM5X4 app",
     BED_TYPE_MOTION_BED: "Motion Bed app",
@@ -1586,6 +1591,7 @@ PRODUCT_QUESTION_BED_TYPES: Final = frozenset(
         *JIECANG_MOTION_APPS,
         "air_pedic",
         "kingsdown",
+        "mianchong_sleep",
         BED_TYPE_DUNLOPILLO, BED_TYPE_DYNASTY_BASE_A, BED_TYPE_MOVITA, "softide", "ergosportive", BED_TYPE_ALYA, BED_TYPE_RONCO_MOTION, BED_TYPE_AMBIENT, BED_TYPE_RESTONIC, BED_TYPE_FLEXISPOT, BED_TYPE_BEVMARKS, BED_TYPE_DIAMOND_MATTRESS, BED_TYPE_LEISI, "kingkoil", "konfurt", BED_TYPE_ENSO2, BED_TYPE_LIKIMIO, BED_TYPE_NORDIC_ERGO, BED_TYPE_XPBASE, "flexx_motion", "awmotion", "dreamsense", "muuegm", "saatva", "majestichome", BED_TYPE_LEVA, BED_TYPE_LINX, BED_TYPE_JUNASLEEP, BED_TYPE_SOMOS, "bobpowerbase", BED_TYPE_COMFORT_ENHANCEMENT3, BED_TYPE_ORMATEK_SMARTBED, BED_TYPE_SYMPHONY_SLEEP, BED_TYPE_YAMADA, BED_TYPE_MYSIDE, BED_TYPE_RICHMAT_APP, BED_TYPE_RICHMAT_APP_SLEEP, BED_TYPE_GALAXY, BED_TYPE_MLILY, BED_TYPE_MLILY0, BED_TYPE_MLILY_CLASSIC, BED_TYPE_MLILY_REMOTE, BED_TYPE_OKIMIKI, "luuna", BED_TYPE_GOODVIBE, BED_TYPE_HJBED, BED_TYPE_CASPER_BASE, BED_TYPE_COMFORT_ENHANCEMENTS, BED_TYPE_COMFORTBASE, "sleep_evolution", "wsilver_legacy", "zero_g", "mlily_legacy", "rmcontrol_legacy", "personal_comfort", "instant_comfort"}
 ).union({"sven", "roewa", "intellibed", *RICHMAT_REMOTE_APPS, BED_TYPE_PURELY_SLEEP, BED_TYPE_AVOCADO_2, "motionflex", BED_TYPE_BETTERLIVING2, BED_TYPE_JEROME_ADJUSTABLE_BASE, BED_TYPE_SLEEPTIME, BED_TYPE_SLEEPTONE, BED_TYPE_HARLEQUIN, "sealy_posturematic", "askona", "mattresspoint"})
 # Routes named after their protocol, not an app or brand. They stay off the
@@ -2167,6 +2173,19 @@ def detect_new_bed(service_info: BluetoothServiceInfoBleak) -> DetectionResult:
             result.ambiguous_types = list(dict.fromkeys([*(result.ambiguous_types or ()), *apps]))
             result.signals.append("manufacturer:relax_remote_app_candidate")
             result.confidence = min(result.confidence, 0.5)
+    if (
+        result.bed_type is None
+        and first.manufacturer(BED_TYPE_VIBRADORM)
+        and not any(signal.startswith("excluded:") for signal in result.signals)
+    ):
+        from .profiles.vibradorm import REVISION_3_COMPANY, is_revision_3_advertisement
+
+        if is_revision_3_advertisement(service_info.manufacturer_data):
+            # The record names the maker, not the app, so setup asks which one.
+            result = DetectionResult(
+                BED_TYPE_VIBRADORM, 0.6, ["manufacturer:vibradorm_revision_3"],
+                manufacturer_id=REVISION_3_COMPANY,
+            )
     if "app_hint:axis" in result.signals:
         # These names also fit Sleep Assist Pro P2 and generic KSBT.
         # Keep the receiver candidates but require a choice on a new entry.
@@ -2240,7 +2259,29 @@ def detect_new_bed(service_info: BluetoothServiceInfoBleak) -> DetectionResult:
                 ]))
             result.signals.append("name:kingsdown_app_candidate")
         _offer_orthowell(service_info, first, result)
+        if first.name(BED_TYPE_MIANCHONG_SLEEP):
+            _offer_mianchong(service_info, result)
     return result
+
+
+def _offer_mianchong(service_info: BluetoothServiceInfoBleak, result: DetectionResult) -> None:
+    """Put this app before a guess from the service many beds share.
+
+    Only the two bedstead names are its own. A name with MB-650 can be either
+    product, and a stronger match keeps its place.
+    """
+    from .profiles.mianchong import BASE_NAMES
+
+    names = (service_info.name, advertised_local_name(service_info))
+    exact = any(name in BASE_NAMES for name in names)
+    found = [result.bed_type] if result.bed_type else []
+    choices = [*found, *(result.ambiguous_types or ())]
+    if result.confidence < 0.7:
+        choices = [BED_TYPE_MIANCHONG_SLEEP, *choices]
+        result.confidence = 0.7 if exact else 0.3
+    result.bed_type, *others = dict.fromkeys([*choices, BED_TYPE_MIANCHONG_SLEEP])
+    result.ambiguous_types = others or None
+    result.signals.append("name:mianchong_sleep_app_candidate")
 
 
 def _offer_orthowell(
@@ -2375,6 +2416,11 @@ def _detect_with_first_pass(
     service_data = getattr(service_info, "service_data", None) or {}
     if first.service("bryte") and bryte_identity(service_data):
         return DetectionResult("bryte", 0.99, ["service_data:bryte_balance"])
+    if first.service_data("bryte_sleep") and (kind := bryte_sleep_kind(service_data)):
+        # A Jensen bed has the same service without this record.
+        if not bryte_sleep_supported(kind) or first.service("bryte"):
+            return DetectionResult(None, 0.0, ["excluded:bryte_other_generation"])
+        return DetectionResult("bryte_sleep", 0.99, ["service_data:bryte_sleep"])
     if first.service(BED_TYPE_VIBRASONIC) and vibrasonic_matches(service_info):
         return DetectionResult(BED_TYPE_VIBRASONIC, 0.99, ["uuid:vibrasonic", "name:vibrasonic"])
     if first.service(BED_TYPE_NEUMA) and NEUMA.matches(

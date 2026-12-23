@@ -171,6 +171,9 @@
       "service_uuid": "ffffd1fd-388d-938b-344a-939d1f6efee0"
     },
     {
+      "service_data_uuid": "00001234-0000-1000-8000-00805f9b34fb"
+    },
+    {
       "service_data_uuid": "0000fec5-0000-1000-8000-00805f9b34fb"
     },
     {
@@ -221,6 +224,13 @@
     },
     {
       "manufacturer_id": 65520
+    },
+    {
+      "manufacturer_id": 65535,
+      "manufacturer_data_start": [
+        186,
+        190
+      ]
     },
     {
       "manufacturer_id": 65535,
@@ -2297,6 +2307,9 @@
     {
       "local_name": "MAn[wW][aA][hH]*",
       "connectable": true
+    },
+    {
+      "local_name": "MB-650*"
     },
     {
       "local_name": "MBR[MN]*"

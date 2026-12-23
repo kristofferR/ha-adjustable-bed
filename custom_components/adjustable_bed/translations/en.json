@@ -1574,6 +1574,7 @@
       "easyctrl_model": "Choose the EasyCtrl model shown in the app or advertised by the bed.",
       "bryte_receiver": "Wake a supported Bryte Balance mattress so Home Assistant can check its Bluetooth advertisement.",
       "bryte_already_configured": "This mattress has already been added.",
+      "bryte_sleep_session": "This mattress belongs to another Bryte generation. S models need the Bryte Balance app, and type B2 has no Bluetooth controls here.",
       "smartlife_registration": "The registration code does not match the selected Bluetooth name. Check the code and wake the mattress.",
       "smartlife_confirm": "Confirm the selected Bluetooth address.",
       "homelink_new_entry": "Add HomeLink as a new bed to verify its Bluetooth address and family.",
@@ -2855,6 +2856,7 @@
       "truemotion_pair": "Choose a trueMotion receiver that supports split control as the left side.",
       "bryte_receiver": "Wake a supported Bryte Balance mattress so Home Assistant can check its Bluetooth advertisement.",
       "bryte_already_configured": "This mattress has already been added.",
+      "bryte_sleep_session": "This mattress belongs to another Bryte generation. S models need the Bryte Balance app, and type B2 has no Bluetooth controls here.",
       "homelink_confirm": "Select a saved position and confirm the change.",
       "homelink_name": "Enter a name of up to 12 ASCII or six Japanese characters.",
       "homelink_unavailable": "Wait until the bed reports its angles.",
@@ -6814,6 +6816,9 @@
       "king_care_refresh": {
         "name": "Refresh mattress settings"
       },
+      "mianchong_refresh": {
+        "name": "Refresh bed status"
+      },
       "sleepyq_left_automatic_reset": {
         "name": "Reset left automatic firmness"
       },
@@ -6868,6 +6873,9 @@
       "fangchuibo_refresh": {
         "name": "Refresh mattress state"
       },
+      "zleep_read_sleep_report": {
+        "name": "Read sleep report"
+      },
       "zleep_pillow_height_low": {
         "name": "Low pillow height"
       },
@@ -6876,6 +6884,15 @@
       },
       "zleep_pillow_height_high": {
         "name": "High pillow height"
+      },
+      "bryte_left_skip_wake": {
+        "name": "Skip left wake program today"
+      },
+      "bryte_right_skip_wake": {
+        "name": "Skip right wake program today"
+      },
+      "bryte_resume_temperature": {
+        "name": "Resume bed temperature after poor air quality"
       },
       "sofasis_main_unit_up": {
         "name": "Open main unit"
@@ -7774,6 +7791,58 @@
       },
       "orthowell_right_pressure": {
         "name": "Right pressure"
+      },
+      "mianchong_activity": {
+        "name": "Activity",
+        "state": {
+          "idle": "Idle",
+          "stopped": "Stopped",
+          "lowering": "Lowering",
+          "back_up": "Back moving up",
+          "back_down": "Back moving down",
+          "legs_up": "Legs moving up",
+          "legs_down": "Legs moving down",
+          "entertainment": "Entertainment",
+          "zero_gravity": "Zero gravity",
+          "saved_position": "Saved position",
+          "get_up": "Get-up assist",
+          "sleep_program": "One-tap sleep"
+        }
+      },
+      "mianchong_alarms": {
+        "name": "Alarms"
+      },
+      "mianchong_firmware": {
+        "name": "Firmware version"
+      },
+      "mianchong_mode": {
+        "name": "Mattress mode",
+        "state": {
+          "standby": "Standby",
+          "adaptive": "Adaptive",
+          "manual": "Manual"
+        }
+      },
+      "mianchong_sleep_aid_left": {
+        "name": "Sleep aid time left"
+      },
+      "mianchong_head_pressure": {
+        "name": "Head pressure"
+      },
+      "mianchong_shoulder_pressure": {
+        "name": "Shoulder pressure"
+      },
+      "mianchong_back_pressure": {
+        "name": "Back pressure"
+      },
+      "mianchong_waist_pressure": {
+        "name": "Waist pressure"
+      },
+      "mianchong_hip_pressure": {
+        "name": "Hip pressure"
+      },
+      "mianchong_leg_pressure": {
+        "name": "Leg pressure"
       },
       "ahb_mybed_left_pressure": {
         "name": "Left pressure"
@@ -9673,6 +9742,198 @@
       "breathing_rate_right": {
         "name": "Right breathing rate"
       },
+      "bedtime": {
+        "name": "Bedtime"
+      },
+      "bedtime_left": {
+        "name": "Left bedtime"
+      },
+      "bedtime_right": {
+        "name": "Right bedtime"
+      },
+      "sleep_start": {
+        "name": "Sleep start"
+      },
+      "sleep_start_left": {
+        "name": "Left sleep start"
+      },
+      "sleep_start_right": {
+        "name": "Right sleep start"
+      },
+      "sleep_end": {
+        "name": "Sleep end"
+      },
+      "sleep_end_left": {
+        "name": "Left sleep end"
+      },
+      "sleep_end_right": {
+        "name": "Right sleep end"
+      },
+      "getting_up_time": {
+        "name": "Getting-up time"
+      },
+      "getting_up_time_left": {
+        "name": "Left getting-up time"
+      },
+      "getting_up_time_right": {
+        "name": "Right getting-up time"
+      },
+      "sleep_duration": {
+        "name": "Sleep duration"
+      },
+      "sleep_duration_left": {
+        "name": "Left sleep duration"
+      },
+      "sleep_duration_right": {
+        "name": "Right sleep duration"
+      },
+      "total_time_in_bed": {
+        "name": "Total time in bed"
+      },
+      "total_time_in_bed_left": {
+        "name": "Left total time in bed"
+      },
+      "total_time_in_bed_right": {
+        "name": "Right total time in bed"
+      },
+      "time_to_fall_asleep": {
+        "name": "Time to fall asleep"
+      },
+      "time_to_fall_asleep_left": {
+        "name": "Left time to fall asleep"
+      },
+      "time_to_fall_asleep_right": {
+        "name": "Right time to fall asleep"
+      },
+      "time_to_rem_sleep": {
+        "name": "Time to REM sleep"
+      },
+      "time_to_rem_sleep_left": {
+        "name": "Left time to REM sleep"
+      },
+      "time_to_rem_sleep_right": {
+        "name": "Right time to REM sleep"
+      },
+      "deep_sleep_time": {
+        "name": "Deep sleep time"
+      },
+      "deep_sleep_time_left": {
+        "name": "Left deep sleep time"
+      },
+      "deep_sleep_time_right": {
+        "name": "Right deep sleep time"
+      },
+      "moderate_sleep_time": {
+        "name": "Moderate sleep time"
+      },
+      "moderate_sleep_time_left": {
+        "name": "Left moderate sleep time"
+      },
+      "moderate_sleep_time_right": {
+        "name": "Right moderate sleep time"
+      },
+      "light_sleep_time": {
+        "name": "Light sleep time"
+      },
+      "light_sleep_time_left": {
+        "name": "Left light sleep time"
+      },
+      "light_sleep_time_right": {
+        "name": "Right light sleep time"
+      },
+      "rem_sleep_time": {
+        "name": "REM sleep time"
+      },
+      "rem_sleep_time_left": {
+        "name": "Left REM sleep time"
+      },
+      "rem_sleep_time_right": {
+        "name": "Right REM sleep time"
+      },
+      "awake_time": {
+        "name": "Awake time"
+      },
+      "awake_time_left": {
+        "name": "Left awake time"
+      },
+      "awake_time_right": {
+        "name": "Right awake time"
+      },
+      "sleep_efficiency": {
+        "name": "Sleep efficiency"
+      },
+      "sleep_efficiency_left": {
+        "name": "Left sleep efficiency"
+      },
+      "sleep_efficiency_right": {
+        "name": "Right sleep efficiency"
+      },
+      "times_awake": {
+        "name": "Times awake"
+      },
+      "times_awake_left": {
+        "name": "Left times awake"
+      },
+      "times_awake_right": {
+        "name": "Right times awake"
+      },
+      "times_out_of_bed": {
+        "name": "Times out of bed"
+      },
+      "times_out_of_bed_left": {
+        "name": "Left times out of bed"
+      },
+      "times_out_of_bed_right": {
+        "name": "Right times out of bed"
+      },
+      "night_body_movements": {
+        "name": "Night body movements"
+      },
+      "night_body_movements_left": {
+        "name": "Left night body movements"
+      },
+      "night_body_movements_right": {
+        "name": "Right night body movements"
+      },
+      "average_heart_rate": {
+        "name": "Average heart rate"
+      },
+      "average_heart_rate_left": {
+        "name": "Left average heart rate"
+      },
+      "average_heart_rate_right": {
+        "name": "Right average heart rate"
+      },
+      "average_breathing_rate": {
+        "name": "Average breathing rate"
+      },
+      "average_breathing_rate_left": {
+        "name": "Left average breathing rate"
+      },
+      "average_breathing_rate_right": {
+        "name": "Right average breathing rate"
+      },
+      "heart_rate_variability": {
+        "name": "Heart rate variability"
+      },
+      "heart_rate_variability_left": {
+        "name": "Left heart rate variability"
+      },
+      "heart_rate_variability_right": {
+        "name": "Right heart rate variability"
+      },
+      "fatigue": {
+        "name": "Fatigue"
+      },
+      "fatigue_left": {
+        "name": "Left fatigue"
+      },
+      "fatigue_right": {
+        "name": "Right fatigue"
+      },
+      "sleep_score": {
+        "name": "Sleep score"
+      },
       "sleep_score_left": {
         "name": "Left sleep score"
       },
@@ -10210,6 +10471,51 @@
       },
       "bryte_right_pressure_8": {
         "name": "Right zone 8 pressure"
+      },
+      "bryte_left_temperature_program": {
+        "name": "Left temperature program",
+        "state": {
+          "off": "Off",
+          "manual": "Manual",
+          "before_bed": "Before bed",
+          "overnight": "Overnight",
+          "overnight_warmer": "Overnight, warmer",
+          "overnight_cooler": "Overnight, cooler",
+          "overnight_adjusted": "Overnight, adjusted",
+          "wake": "Wake",
+          "poor_air": "Paused for poor air quality",
+          "other": "Other program"
+        }
+      },
+      "bryte_right_temperature_program": {
+        "name": "Right temperature program",
+        "state": {
+          "off": "Off",
+          "manual": "Manual",
+          "before_bed": "Before bed",
+          "overnight": "Overnight",
+          "overnight_warmer": "Overnight, warmer",
+          "overnight_cooler": "Overnight, cooler",
+          "overnight_adjusted": "Overnight, adjusted",
+          "wake": "Wake",
+          "poor_air": "Paused for poor air quality",
+          "other": "Other program"
+        }
+      },
+      "bryte_left_temperature_remaining": {
+        "name": "Left temperature time remaining"
+      },
+      "bryte_right_temperature_remaining": {
+        "name": "Right temperature time remaining"
+      },
+      "bryte_bed_check": {
+        "name": "Bed check",
+        "state": {
+          "idle": "Idle",
+          "running": "Running",
+          "passed": "Passed",
+          "problem": "Problem found"
+        }
       },
       "heka_version": {
         "name": "Firmware version"
@@ -11228,6 +11534,15 @@
       "auping_anti_snore_lift": {
         "name": "Anti-snore lift"
       },
+      "mianchong_anti_snore": {
+        "name": "Automatic anti-snore"
+      },
+      "mianchong_sleep_program": {
+        "name": "One-tap sleep"
+      },
+      "mianchong_adaptive": {
+        "name": "Adaptive adjustment"
+      },
       "emons_massage": {
         "name": "Massage"
       },
@@ -11741,6 +12056,36 @@
       "bryte_right_wake": {
         "name": "Right wake assist"
       },
+      "bryte_left_sleep_tracking": {
+        "name": "Left sleep tracking"
+      },
+      "bryte_right_sleep_tracking": {
+        "name": "Right sleep tracking"
+      },
+      "bryte_left_sleep_assist": {
+        "name": "Left sleep assist"
+      },
+      "bryte_right_sleep_assist": {
+        "name": "Right sleep assist"
+      },
+      "bryte_left_overnight": {
+        "name": "Left overnight temperature"
+      },
+      "bryte_right_overnight": {
+        "name": "Right overnight temperature"
+      },
+      "bryte_left_wake_warming": {
+        "name": "Left bed warming at wake"
+      },
+      "bryte_right_wake_warming": {
+        "name": "Right bed warming at wake"
+      },
+      "bryte_left_wake_wave": {
+        "name": "Left wave at wake"
+      },
+      "bryte_right_wake_wave": {
+        "name": "Right wave at wake"
+      },
       "heka_work": {
         "name": "Automatic adjustment"
       },
@@ -12117,6 +12462,18 @@
       },
       "orthowell_moving": {
         "name": "Adjusting pressure"
+      },
+      "mianchong_adjusting": {
+        "name": "Adjusting firmness"
+      },
+      "mianchong_fault_overheated": {
+        "name": "Control board overheated"
+      },
+      "mianchong_fault_pump": {
+        "name": "Pump fault"
+      },
+      "mianchong_fault_leak": {
+        "name": "Air leak"
       },
       "ahb_mybed_left_adjusting": {
         "name": "Left side adjusting"
@@ -12854,6 +13211,24 @@
       },
       "orthowell_right_target": {
         "name": "Right target pressure"
+      },
+      "mianchong_zone_1": {
+        "name": "Zone 1 softness"
+      },
+      "mianchong_zone_2": {
+        "name": "Zone 2 softness"
+      },
+      "mianchong_zone_3": {
+        "name": "Zone 3 softness"
+      },
+      "mianchong_zone_4": {
+        "name": "Zone 4 softness"
+      },
+      "mianchong_zone_5": {
+        "name": "Zone 5 softness"
+      },
+      "mianchong_zone_6": {
+        "name": "Zone 6 softness"
       },
       "ahb_mybed_left_firmness": {
         "name": "Left firmness"
@@ -14147,6 +14522,31 @@
           "plush_medium": "Plush/medium",
           "medium": "Medium",
           "firm": "Firm"
+        }
+      },
+      "mianchong_firmness": {
+        "name": "Firmness",
+        "state": {
+          "soft": "Soft",
+          "medium": "Medium",
+          "firm": "Firm"
+        }
+      },
+      "mianchong_sleep_aid": {
+        "name": "Sleep aid",
+        "state": {
+          "off": "Off",
+          "wave": "Waves",
+          "breath": "Breathing"
+        }
+      },
+      "mianchong_sleep_aid_timer": {
+        "name": "Sleep aid timer",
+        "state": {
+          "none": "No timer",
+          "15": "15 minutes",
+          "20": "20 minutes",
+          "30": "30 minutes"
         }
       },
       "cnzxa_zone": {
@@ -15984,6 +16384,118 @@
           "0": "0 minutes",
           "5": "5 minutes",
           "10": "10 minutes"
+        }
+      },
+      "bryte_left_bed_temperature": {
+        "name": "Left bed temperature",
+        "state": {
+          "off": "Off",
+          "automatic": "Before-bed setting",
+          "max_heat": "Max heat",
+          "heat": "Heat",
+          "cool": "Cool",
+          "max_cool": "Max cool"
+        }
+      },
+      "bryte_right_bed_temperature": {
+        "name": "Right bed temperature",
+        "state": {
+          "off": "Off",
+          "automatic": "Before-bed setting",
+          "max_heat": "Max heat",
+          "heat": "Heat",
+          "cool": "Cool",
+          "max_cool": "Max cool"
+        }
+      },
+      "bryte_left_overnight_adjustment": {
+        "name": "Left overnight adjustment",
+        "state": {
+          "off": "None",
+          "warmer": "Warmer",
+          "cooler": "Cooler"
+        }
+      },
+      "bryte_right_overnight_adjustment": {
+        "name": "Right overnight adjustment",
+        "state": {
+          "off": "None",
+          "warmer": "Warmer",
+          "cooler": "Cooler"
+        }
+      },
+      "bryte_left_wave": {
+        "name": "Left wave",
+        "state": {
+          "off": "Off",
+          "5": "5 minutes",
+          "10": "10 minutes",
+          "15": "15 minutes",
+          "20": "20 minutes",
+          "25": "25 minutes",
+          "30": "30 minutes"
+        }
+      },
+      "bryte_right_wave": {
+        "name": "Right wave",
+        "state": {
+          "off": "Off",
+          "5": "5 minutes",
+          "10": "10 minutes",
+          "15": "15 minutes",
+          "20": "20 minutes",
+          "25": "25 minutes",
+          "30": "30 minutes"
+        }
+      },
+      "bryte_left_contour": {
+        "name": "Left firmness profile",
+        "state": {
+          "medium": "Medium",
+          "soft": "Soft and snuggly",
+          "sitting": "Sitting up"
+        }
+      },
+      "bryte_right_contour": {
+        "name": "Right firmness profile",
+        "state": {
+          "medium": "Medium",
+          "soft": "Soft and snuggly",
+          "sitting": "Sitting up"
+        }
+      },
+      "bryte_left_before_bed": {
+        "name": "Left before-bed temperature",
+        "state": {
+          "warm": "Warm",
+          "cool": "Cool",
+          "neutral": "Neutral",
+          "off": "Off"
+        }
+      },
+      "bryte_right_before_bed": {
+        "name": "Right before-bed temperature",
+        "state": {
+          "warm": "Warm",
+          "cool": "Cool",
+          "neutral": "Neutral",
+          "off": "Off"
+        }
+      },
+      "bryte_left_overnight_level": {
+        "name": "Left overnight cooling",
+        "state": {
+          "low": "Low",
+          "medium": "Medium",
+          "high": "High"
+        }
+      },
+      "bryte_right_overnight_level": {
+        "name": "Right overnight cooling",
+        "state": {
+          "low": "Low",
+          "medium": "Medium",
+          "high": "High"
         }
       },
       "heka_waist": {
@@ -22141,8 +22653,8 @@
       }
     },
     "bryte_firmness": {
-      "name": "Adjust firmness (Bryte Balance)",
-      "description": "Preview or restore eight zones, or save a firmness configuration.",
+      "name": "Adjust firmness (Bryte)",
+      "description": "Preview or restore eight zones, or save a firmness configuration. Adaptive adjustments and preference names are for Bryte Balance.",
       "fields": {
         "device_id": {
           "name": "Device"
@@ -22209,8 +22721,8 @@
       }
     },
     "bryte_preferences": {
-      "name": "Save mattress settings (Bryte Balance)",
-      "description": "Apply only the settings supplied. A schedule replaces the entire week.",
+      "name": "Save mattress settings (Bryte)",
+      "description": "Apply only the settings supplied. On Bryte Balance a schedule replaces the entire week. The BRYTE Bed & Sleep Service mattress keeps days and times you leave out, and accepts the bed name, time zone, privacy, wake assist, wake motion and weekly schedule.",
       "fields": {
         "device_id": {
           "name": "Device"
@@ -22254,7 +22766,7 @@
         },
         "days": {
           "name": "Weekly schedule",
-          "description": "List day (Monday 1 through Sunday 7), wake and bed in minutes past midnight. Omitted days and times are cleared."
+          "description": "List day (Monday 1 through Sunday 7), wake and bed in minutes past midnight. Bryte Balance clears omitted days and times."
         },
         "confirmed": {
           "name": "Confirm",
@@ -22263,8 +22775,8 @@
       }
     },
     "bryte_control": {
-      "name": "Control mattress (Bryte Balance)",
-      "description": "Refresh state, stop motion or perform maintenance on one mattress.",
+      "name": "Control mattress (Bryte)",
+      "description": "Refresh state, start or stop a program, or perform maintenance on one mattress. Actions the mattress has no request for are refused.",
       "fields": {
         "device_id": {
           "name": "Device"
@@ -22277,11 +22789,15 @@
         },
         "action": {
           "name": "Action",
-          "description": "Reset erases the whole mattress. Reset side clears the selected side’s settings."
+          "description": "Temperature, wave and bed check actions are for the BRYTE Bed & Sleep Service mattress. Take everything off the bed before a bed check. Reset erases the whole mattress. Reset side clears the selected side’s settings."
+        },
+        "minutes": {
+          "name": "Wave minutes",
+          "description": "5, 10, 15, 20, 25 or 30. Only for the wave."
         },
         "confirmed": {
           "name": "Confirm",
-          "description": "Required for restart, reset, and changes to occupancy or rebalancing."
+          "description": "Required for restart, reset, bed checks, and changes to occupancy or rebalancing."
         }
       }
     },
@@ -22571,6 +23087,32 @@
         "confirmed": {
           "name": "Confirm change",
           "description": "Required to change or delete an alarm. The mattress keeps no copy."
+        }
+      }
+    },
+    "mianchong_sleep": {
+      "name": "Mianchong Sleep bed base",
+      "description": "Read, switch or delete the bed's alarms, or read the sleep data it has stored. Keep the response private.",
+      "fields": {
+        "device_id": {
+          "name": "Device",
+          "description": "Choose one bed base."
+        },
+        "action": {
+          "name": "Action",
+          "description": "Use Set alarm to add or change an alarm."
+        },
+        "slot": {
+          "name": "Alarm number",
+          "description": "A number from Read alarms."
+        },
+        "enabled": {
+          "name": "Alarm enabled",
+          "description": "Whether to turn the alarm on or off. Needed for that action only."
+        },
+        "confirmed": {
+          "name": "Confirm deletion",
+          "description": "Required to delete an alarm. The alarms after it move up one number."
         }
       }
     },
@@ -25853,7 +26395,7 @@
       "message": "Check the profile settings. Start with both body shape and weight, and supply a valid comfort code or zone and level for the selected operation."
     },
     "bryte_receiver": {
-      "message": "Check the mattress identity and the Bluetooth services for your Bryte Balance bed."
+      "message": "Check the mattress identity and the Bluetooth services for your Bryte bed."
     },
     "bryte_reply": {
       "message": "The mattress did not return the expected response. Reconnect and try again."
@@ -25893,6 +26435,27 @@
     },
     "bryte_whole": {
       "message": "Select both sides for a change that affects the whole mattress."
+    },
+    "bryte_sleep_session": {
+      "message": "This mattress belongs to another Bryte generation. S models need the Bryte Balance app, and type B2 has no Bluetooth controls here."
+    },
+    "bryte_program_unreported": {
+      "message": "The mattress has not confirmed that the program stopped. Check the bed and try again in a few seconds."
+    },
+    "bryte_overnight_only": {
+      "message": "Warmer and cooler work while the overnight temperature program runs."
+    },
+    "bryte_poor_air": {
+      "message": "The mattress paused its temperature system because of poor air quality. Resume it first if the air is fine."
+    },
+    "bryte_air_clear": {
+      "message": "The mattress reports no pause for poor air quality."
+    },
+    "bryte_wave_minutes": {
+      "message": "Provide 5, 10, 15, 20, 25 or 30 minutes for the wave, and no minutes for other actions."
+    },
+    "bryte_coils_off": {
+      "message": "The mattress reports that its dynamic coils are off, so firmness cannot change."
     },
     "heka_receiver": {
       "message": "Check the selected HEKA receiver, model and Bluetooth connection."
@@ -26229,6 +26792,39 @@
     },
     "king_care_alarm_enabled": {
       "message": "Turning an alarm on or off takes only the alarm number and whether it is enabled. Use the change action for its time and weekdays."
+    },
+    "mianchong_receiver": {
+      "message": "This device does not have the Bluetooth channels of a Mianchong Sleep bed base or air mattress. Check the address and the selected product."
+    },
+    "mianchong_silent": {
+      "message": "{device_name} does not answer, so nothing was changed. Check that it has power and that no phone app is connected to it."
+    },
+    "mianchong_not_saved": {
+      "message": "{device_name} did not confirm that it saved this. Try again."
+    },
+    "mianchong_history": {
+      "message": "{device_name} sent sleep data that could not be read. Try again."
+    },
+    "mianchong_sleep_aid_on": {
+      "message": "Changing a zone would switch the sleep aid off. Turn the sleep aid off first."
+    },
+    "mianchong_alarm_days": {
+      "message": "Choose at least one weekday. This bed has no one-time alarms."
+    },
+    "mianchong_alarm_next": {
+      "message": "This bed numbers its alarms without gaps. The next free alarm is number {slot}."
+    },
+    "mianchong_alarm_time": {
+      "message": "Another alarm already has this time. Choose another time or change that alarm."
+    },
+    "mianchong_alarm_missing": {
+      "message": "The bed has no alarm with number {slot}."
+    },
+    "mianchong_alarm_slot": {
+      "message": "Choose the alarm number."
+    },
+    "mianchong_alarm_enabled": {
+      "message": "Choose whether the alarm is on or off."
     },
     "king_care_alarm_nothing": {
       "message": "Choose a new time, new weekdays or whether the alarm is on."
@@ -29119,6 +29715,14 @@
         "toggle": "Turn an alarm on or off",
         "delete": "Delete an alarm",
         "history": "Read tossing and turning"
+      }
+    },
+    "mianchong_sleep_action": {
+      "options": {
+        "alarms": "Read alarms",
+        "toggle": "Turn an alarm on or off",
+        "delete": "Delete an alarm",
+        "history": "Read stored sleep data"
       }
     },
     "sleepyq_action": {

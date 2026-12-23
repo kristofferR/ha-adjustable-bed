@@ -61,6 +61,14 @@ UNSENT = {
     ("w_silver", "Y2RM", True): {0x38},
 }
 
+# The apps store Y2RM's zero gravity in memory 3's place; it has its own save here.
+CORRECTED = {"Y2RM": {0x2D: 0x66}}
+
+
+def key_frame(code, nordic):
+    return f"{code:02x}" if nordic else bytes((0x6E, 1, 0, code, 0x6F + code & 0xFF)).hex()
+
+
 
 def characteristic(uuid, handle, *properties):
     return SimpleNamespace(uuid=uuid, handle=handle, properties=properties, descriptors=[])
@@ -167,10 +175,11 @@ async def test_every_layout_sends_exactly_the_keys_its_app_stores(app, nordic):
     assert set(FROZEN[app]) == set(early.layouts(app))
     for layout, keys in FROZEN[app].items():
         expected = {raw if nordic else framed for raw, framed in keys} - {None}
-        expected -= {
-            f"{code:02x}" if nordic else bytes((0x6E, 1, 0, code, 0x6F + code & 0xFF)).hex()
-            for code in UNSENT.get((app, layout, nordic), ())
-        }
+        expected -= {key_frame(code, nordic) for code in UNSENT.get((app, layout, nordic), ())}
+        for stored, own in CORRECTED.get(layout, {}).items():
+            if expected:
+                expected.remove(key_frame(stored, nordic))
+                expected.add(key_frame(own, nordic))
         if not expected:
             # The app has nothing to say to this kind of bed.
             with virtual_clock(), pytest.raises(BedNotConnectedError, match="keys do not work"):
@@ -386,9 +395,8 @@ async def test_an_on_and_an_off_key_make_one_light():
 async def test_programming_a_position_and_saving_a_memory_ask_first():
     with virtual_clock():
         controller, client = await connected("lp", "ONRM")
-        for key in ("set", "p_key"):
-            spec = buttons(controller)[f"richmat_early_{key}"]
-            assert spec.requires_confirmation and spec.enforce_confirmation
+        spec = buttons(controller)["richmat_early_set"]
+        assert spec.requires_confirmation and spec.enforce_confirmation
         controller, client = await connected("apprmcontrol", "A2RM")
         with pytest.raises(ServiceValidationError):
             await controller.program_memory(2)

@@ -40,6 +40,7 @@ from custom_components.adjustable_bed.command_scheduler import (
 from custom_components.adjustable_bed.const import DOMAIN
 from custom_components.adjustable_bed.controller_factory import create_controller
 from custom_components.adjustable_bed.coordinator import AdjustableBedCoordinator
+from custom_components.adjustable_bed.import_executor import async_import_modules
 from custom_components.adjustable_bed.profiles import taly
 from custom_components.adjustable_bed.services import async_register_services
 from scripts import wire_calls, wire_inputs, wire_store
@@ -51,6 +52,8 @@ from tests.test_tempur_relax import runtime as tempur_runtime
 # ``set_alarm`` hands these families the whole call: they check every selected
 # bed in their own write plans.
 OWN_ACTION = {"betterliving2", "symphony", "ultramatic_smart_bed"}
+# These can only turn an alarm off, so the wire scenarios list no alarm for them.
+TURN_OFF_ONLY = {"linx"}
 # Beds whose alarm starts with a frame that does not carry its time. That frame
 # is part of the alarm: a stop after it would leave the alarm half changed.
 ALARM_STARTS_EARLIER = {
@@ -244,7 +247,8 @@ def _scenarios(family: str) -> dict[str, dict[str, Any]]:
     chosen: dict[tuple[Any, ...], tuple[str, dict[str, Any]]] = {}
     for sid, row in wire_store.load(family=family)["scenarios"].items():
         info = row["info"]
-        if "alarm" in info.get("time_controls", ()) and info["bed_type"] not in OWN_ACTION:
+        has_alarm = "alarm" in info.get("time_controls", ()) or info["bed_type"] in TURN_OFF_ONLY
+        if has_alarm and info["bed_type"] not in OWN_ACTION:
             variant = info["setup"].get("protocol_variant")
             chosen.setdefault((info["bed_type"], variant, info["module"], info["controller"]), (sid, row))
     return dict(chosen.values())
@@ -497,6 +501,8 @@ async def test_stopping_the_first_bed_keeps_the_second_beds_alarm(
     hass: HomeAssistant, monkeypatch: pytest.MonkeyPatch, sid: str, stop_after: str
 ) -> None:
     """The second bed waits for its write slot, or has only its clock, when the first is stopped."""
+    # Load this in real time: the virtual clock does not wait for an import.
+    await async_import_modules(hass, "beds.serenity.services")
     beds, devices = await _beds(hass, sid)
     first, second = beds
     monkeypatch.setattr(

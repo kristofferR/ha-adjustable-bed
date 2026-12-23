@@ -788,6 +788,7 @@ app, separate the beds, Reconfigure that bed, then combine them again.
 | Beyosa | [Beyosa](beds/jiecang.md#beyosa) is a Jiecang app choice for one receiver. Enter the address from the stock app and choose its receiver service and motor layout. |
 | BF / Cherish | [The exact app](beds/keeson.md#bf-and-cherish); it sets the layout. |
 | Bryte Balance | [Existing local authorization input](beds/bryte.md#setup) for software 4.0 and later, registered mattress, development controls and environment. |
+| BRYTE Bed & Sleep Service | [No questions](beds/bryte.md#bryte-bed--sleep-service-profile). Choose it by hand if the mattress is suggested as a Jensen bed. |
 | BTvibro massage mattresses | [Choose your app](beds/btvibro.md#choosing-a-profile). It decides which controls you get. |
 | Casper Base | [PRO/MAX product](beds/casper-base.md#home-assistant-setup); sleep sensors and the RCRM handset are separate entries. |
 | CHEERS 5-Star Mattress | Choose the [storage bed receiver](beds/cheers-smart-bed.md#cheers-5-star-mattress) shown in the app. Setup checks it over Bluetooth. |
@@ -873,6 +874,7 @@ app, separate the beds, Reconfigure that bed, then combine them again.
 | Malouf / Lucid | Answer the [Malouf question](beds/malouf.md#choosing-a-profile) with your app or receiver: the [Malouf Base and Lucid Base apps](beds/malouf.md#malouf-base--lucid-base-family) ask the exact model, primary/secondary role and transport; [Dr Oz Base](beds/malouf.md#dr-oz-base) asks the Good Life model and confirmation of its Bluetooth address; the Nordic UART and FFE5 receivers ask the [layout and memory positions](#malouflucid-layout-and-memory). Change an existing bed's app with **Reconfigure**. |
 | MattressPoint | Select **MattressPoint** and explicitly choose **BOX2422** (back, legs, combined) or **BOX2442** (adds head tilt and lumbar). See [MattressPoint](beds/okin-nframe.md#mattresspoint). |
 | meise.motion | Choose the app manually, then select the Bluetooth device and layout you use in the app. Turn on light and massage controls if your bed has them. See [meise.motion setup](beds/mline.md#meisemotion). |
+| Mianchong Sleep | Choose the [bed base or the AI air mattress](beds/mianchong.md#choosing-a-profile). Two bases can be combined. |
 | MLILY 3.3.5 | Choose the first two characters of the Bluetooth name. See the [setup steps](beds/richmat.md#mlily-335). |
 | MLILY Control | The product the app shows, or the remote. Sleep sensors (RM- or HJ-) are added as their own beds. See the [product table](beds/richmat.md#mlily-control). |
 | MLILY Remote | See the [setup steps](beds/richmat.md#mlily-remote). |
@@ -965,7 +967,7 @@ app, separate the beds, Reconfigure that bed, then combine them again.
 | trueMotion app | [Complete case-sensitive Bluetooth name](beds/suta.md#truemotion). Each receiver keeps its own name in a pair, and the left receiver selects the split editor. |
 | TSC SensAI Mattress | Confirm the exact Bluetooth name. It selects the [mattress layout](beds/stareep.md#sensai-models). The bed reports its motor count and firmness format. |
 | Velocity Sleep | VIP 3.0 or VIP 3.0-SH, as in the app. See [Velocity Sleep](beds/richmat.md#velocity-sleep). |
-| Vibradorm | [Caresse / Werkmeister](beds/vibradorm.md#caresse-and-werkmeister), [VMAT](beds/vibradorm.md#vmat), [Froli Control](beds/vibradorm.md#froli-control), [V-MAT Basic](beds/vibradorm.md#v-mat-basic): app, exact remote or product, and offered light settings. [Lattoflex app](beds/vibradorm.md#lattoflex): confirm the exact Bluetooth receiver and verify it using a BlueZ adapter or an active ESPHome Bluetooth proxy. |
+| Vibradorm | [Caresse / Werkmeister](beds/vibradorm.md#caresse-and-werkmeister), [VMAT](beds/vibradorm.md#vmat), [Froli Control](beds/vibradorm.md#froli-control), [riposa remote](beds/vibradorm.md#riposa-remote), [V-MAT Basic](beds/vibradorm.md#v-mat-basic): app, exact remote or product, and offered light settings. [Lattoflex app](beds/vibradorm.md#lattoflex): confirm the exact Bluetooth receiver and verify it using a BlueZ adapter or an active ESPHome Bluetooth proxy. |
 | Vida Mais | Choose the [Vida Mais app](beds/ativita.md#vida-mais) and Bluetooth address. The bed reports the available controls. |
 | Vitapur RisePro | [Choose the motor layout you picked in the app](beds/jiecang.md#vitapur-risepro), then whether the bed has massage and a light. |
 | VivaSleep | Choose VivaSleep and enter the exact original Bluetooth name. It selects all motor and optional controls. Each receiver keeps its own name when combined. See [VivaSleep setup](beds/motomotion.md#vivasleep). |

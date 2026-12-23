@@ -10,7 +10,7 @@ from typing import TYPE_CHECKING, Any, Final, Literal
 
 from homeassistant.components.binary_sensor import BinarySensorDeviceClass
 from homeassistant.components.sensor import SensorDeviceClass, SensorStateClass
-from homeassistant.const import PERCENTAGE, EntityCategory, UnitOfLength
+from homeassistant.const import PERCENTAGE, EntityCategory, UnitOfLength, UnitOfTime
 
 from ..card import CARD_AUDIO, CARD_HIDDEN, CARD_UTILITY, CardPlacement, CardSection
 from ..controller_state import AnyStateKey, StateKey
@@ -590,6 +590,71 @@ def sleep_share_sensor_spec(
         card=CARD_UTILITY,
         state_class=SensorStateClass.MEASUREMENT,
         entity_category=None,
+    )
+
+
+type SleepNight = Literal[
+    "bedtime", "sleep_start", "sleep_end", "getting_up_time",
+    "sleep_duration", "total_time_in_bed", "time_to_fall_asleep", "time_to_rem_sleep",
+    "deep_sleep_time", "moderate_sleep_time", "light_sleep_time", "rem_sleep_time", "awake_time",
+    "sleep_efficiency", "times_awake", "times_out_of_bed", "night_body_movements",
+    "average_heart_rate", "average_breathing_rate", "heart_rate_variability", "fatigue",
+]
+_CLOCK: Final = (SensorDeviceClass.TIMESTAMP, None)
+_MINUTES: Final = (SensorDeviceClass.DURATION, UnitOfTime.MINUTES)
+# Icon, device class and unit of one figure about a finished night.
+_SLEEP_NIGHTS: Final[
+    dict[SleepNight, tuple[str, tuple[SensorDeviceClass | None, str | None]]]
+] = {
+    "bedtime": ("mdi:bed-clock", _CLOCK),
+    "sleep_start": ("mdi:sleep", _CLOCK),
+    "sleep_end": ("mdi:weather-sunset-up", _CLOCK),
+    "getting_up_time": ("mdi:exit-run", _CLOCK),
+    "sleep_duration": ("mdi:sleep", _MINUTES),
+    "total_time_in_bed": ("mdi:bed-clock", _MINUTES),
+    "time_to_fall_asleep": ("mdi:timer-sand", _MINUTES),
+    "time_to_rem_sleep": ("mdi:timer-sand", _MINUTES),
+    "deep_sleep_time": ("mdi:weather-night", _MINUTES),
+    "moderate_sleep_time": ("mdi:weather-night-partly-cloudy", _MINUTES),
+    "light_sleep_time": ("mdi:weather-partly-cloudy", _MINUTES),
+    "rem_sleep_time": ("mdi:eye-outline", _MINUTES),
+    "awake_time": ("mdi:eye", _MINUTES),
+    "sleep_efficiency": ("mdi:percent", (None, PERCENTAGE)),
+    "times_awake": ("mdi:counter", (None, None)),
+    "times_out_of_bed": ("mdi:counter", (None, None)),
+    "night_body_movements": ("mdi:motion-sensor", (None, None)),
+    "average_heart_rate": ("mdi:heart-pulse", (None, "bpm")),
+    "average_breathing_rate": ("mdi:lungs", (None, "breaths/min")),
+    "heart_rate_variability": ("mdi:heart-flash", (None, UnitOfTime.MILLISECONDS)),
+    "fatigue": ("mdi:battery-low", (None, None)),
+}
+
+
+def sleep_night_sensor_spec(
+    kind: SleepNight,
+    key: str,
+    state_key: AnyStateKey,
+    side: SleepSide = None,
+    *,
+    attribute_keys: tuple[AnyStateKey, ...] = (),
+    enabled: bool = True,
+) -> ControllerStateSensorSpec:
+    """One figure of a finished night's report: a time, whole minutes or a count."""
+    icon, (device_class, unit) = _SLEEP_NIGHTS[kind]
+    return ControllerStateSensorSpec(
+        key,
+        _sleep_translation_key(kind, side),
+        state_key,
+        icon,
+        native_unit_of_measurement=unit,
+        attribute_keys=attribute_keys,
+        # The bed card shows a night's score; the details are for dashboards.
+        entity_registry_enabled_default=enabled,
+        state_class=(
+            None if device_class is SensorDeviceClass.TIMESTAMP else SensorStateClass.MEASUREMENT
+        ),
+        entity_category=None,
+        device_class=device_class,
     )
 
 

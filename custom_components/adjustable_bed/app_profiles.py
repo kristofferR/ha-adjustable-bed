@@ -464,6 +464,7 @@ _BY_BED_TYPE: Final[dict[str, SideProfile]] = {
     BED_TYPE_ROEWA_LEGACY: SideProfile("RÖWA remote", variant_owned=True),
     "avek": SideProfile("AVEK Ergo System"),
     "bryte": SideProfile("Bryte Balance", frozenset({CONF_PRODUCT_TYPE, "bryte_serial"})),
+    "bryte_sleep": SideProfile("BRYTE Bed & Sleep Service"),
     BED_TYPE_NEUMA: SideProfile("Neuma By Duroflex"),
     BED_TYPE_EMMA_MOTION: SideProfile("Emma Remote Control"),
     BED_TYPE_SMATIC: SideProfile("S-Matic 2.0"),
@@ -524,6 +525,9 @@ _BY_BED_TYPE: Final[dict[str, SideProfile]] = {
     "ahb_mybed": SideProfile("AHB MyBed"),
     "air_pedic": SideProfile("Air-Pedic Adjustable Air Bed", variant_owned=True),
     "kingsdown": SideProfile("Kingsdown SleepSmart", variant_owned=True),
+    "mianchong_sleep": SideProfile(
+        "Mianchong Sleep", frozenset({CONF_BLE_DEVICE_NAME}), variant_owned=True
+    ),
     "instant_comfort": SideProfile("Instant Comfort", variant_owned=True),
     "personal_comfort": SideProfile("Personal Comfort", variant_owned=True),
     "mline": SideProfile("M Line protocol and layout", frozenset({CONF_BLE_DEVICE_NAME}), variant_owned=True),

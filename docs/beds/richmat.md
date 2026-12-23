@@ -4938,12 +4938,12 @@ remote shows, listed in the table below.
   press of Flat in the app.
 - On a framed bed AppRMControl recalls a preset again right after saving it. Home
   Assistant only saves, so that a save never starts a movement.
-- A2RM's older apps swap the save keys of memory 2 and 3. Home Assistant saves each
-  memory to the slot it recalls.
+- A2RM's older apps swap the save keys of memory 2 and 3, and Y2RM saves zero gravity
+  as memory 3. Home Assistant saves each position to the slot it recalls.
 - **Light** is a toggle. I1RM, ZRA0 and U5RM (INNOVA, LP and W.Silver) have separate
   on and off keys and get a light. IBRM only has the off key.
-- B8RM's plus and minus and ONRM's P keep the names on the remote. P may program a
-  position, so it starts disabled and asks for confirmation.
+- B8RM's plus and minus keep the names on the remote. ONRM's P is **Massage off**:
+  the vendor's later apps show massage off in its place and name its code that.
 - V8RM and ZR50 have no 30 minute timer on a framed bed in AppRMControl, nor V8RM in
   Bailey's: the app would send the factory reset there. BERM's Massage heading also
   sends that byte and is not offered. V8RM's framed TV key is left out of the same two
@@ -5169,8 +5169,8 @@ and down, or recall and save.
 | W2RM | W | Back `24/25`; Legs `26/27`; Back and legs `29/2A`; Flat `31`; Zero gravity `45/66`; TV `58/64`; Lounge `59/65`; Memory 1 `2E/2B`; Memory 2 `2F/2C`; Light `3C`; Head massage `4C`; Foot massage `4E`; Massage mode `48`; Massage off `5F`; Timer 10 `5F`; Timer 20 `63`; Timer 30 `61` |
 | X1RM, ZR40 | ABW | Back `24/25`; Legs `26/27`; Flat `31`; Zero gravity `45/66`; Anti-snore `46/69` |
 | X1RM | IL | Back `24!/25!`; Legs `26!/27!`; Flat `31!*`; Zero gravity `45!/66!`; Anti-snore `46!/69!` |
-| Y2RM | ABIL | Back `24!/25!`; Legs `26!/27!`; Flat `31!*`; Zero gravity `45!/2D!`; Light `3C!`; Massage on/off `6F!` |
-| Y2RM | W | Back `24/25`; Legs `26/27`; Zero gravity `45/2D`; Light `3C`; Massage on/off `6F` |
+| Y2RM | ABIL | Back `24!/25!`; Legs `26!/27!`; Flat `31!*`; Zero gravity `45!/66!`; Light `3C!`; Massage on/off `6F!` |
+| Y2RM | W | Back `24/25`; Legs `26/27`; Zero gravity `45/66`; Light `3C`; Massage on/off `6F` |
 | Y3RM | AB | Back `24!/25!`; Legs `26!/27!`; Back and legs `29!/2A!`; Bed tilt `3F!/40!`; Flat `31!*`; Zero gravity `45!/66!`; TV `58!/64!`; Light `3C!`; Head massage up `4C!`; Head massage down `4D!`; Foot massage up `4E!`; Foot massage down `4F!`; Massage off `5F!` |
 | Y3RM | IL | Back `24!/25!`; Legs `26!/27!`; Back and legs `29!/2A!`; Bed tilt `3F!/40!`; Flat `31!*`; Zero gravity `45!/66!`; TV `58!/64!`; Light `3C!`; Head massage up `4C!`; Head massage down `4D!`; Foot massage up `4E!`; Foot massage down `4F!`; Massage off `5A!` |
 | Y3RM | W | Back `24/25`; Legs `26/27`; Back and legs `29/2A`; Bed tilt `3F/40`; Flat `31`; Zero gravity `45/66`; TV `58/64`; Light `3C`; Head massage up `4C`; Head massage down `4D`; Foot massage up `4E`; Foot massage down `4F`; Massage off `5F` |
@@ -5911,10 +5911,10 @@ seconds. A tap, or a card press shorter than 300 ms, still sends the configured
 number of presses. Long-press buttons, and buttons whose completion the app sends
 only after a short touch-up (state 4), stay taps.
 
-The app's labels describe the available actions. Some are pictograms with
-uncertain physical meaning, so the integration keeps those descriptions instead
-of assigning guessed head, foot or lumbar axes. Memory, massage and lights exist
-only as the selected layout's named buttons; there is no RGB control.
+Buttons carry the app's own text, or the section its picture fills in: head, foot,
+pillow, lumbar or hips. Every one of those pictures agrees with the command the key
+sends. Arrows without a bed picture keep a plain description. Memory, massage and
+lights exist only as the selected layout's named buttons; there is no RGB control.
 
 ##### Packet modes
 
@@ -15837,6 +15837,9 @@ sends the release on both screens.
 - **I1RM** and **U5RM** alternate two light requests locally. The first request
   after connecting starts the sequence again. A press cannot tell you the
   actual light state.
+- The app swaps the saves of memory 2 and 3 on **A2RM**, and saves zero gravity as
+  memory 3 on **U1RM** and **Y2RM**. Home Assistant saves each position to the slot
+  it recalls.
 - For a key with two gestures, use its normal button for a tap and confirm
   **Save** or **Long press** for the other gesture. On **T1RM**, confirm
   **Save memory** for the desired slot. This combines the app's local Set
@@ -15858,7 +15861,7 @@ on every second press.
 | 6BRM, A3RM, MMRM, ONRM, R2RM, TWRM, TZRM, V3RM | Foot down | `foot_down` | `41` / `6E` | none | none |
 | 6BRM, TLRM, TWRM, V3RM | Back and foot up | `back_and_foot_up` | `38` / `6E` | none | none |
 | 6BRM, TWRM, V3RM | Back and foot down | `back_and_foot_down` | `39` / `6E` | none | none |
-| A2RM | Memory 3 | none | `30` / `30` / `30` / `6E` | `2C` / `2C` / `2C` / `6E` | none |
+| A2RM, M5RM, UERM, V7RM | Memory 3 | none | `30` / `30` / `30` / `6E` | `2D` / `2D` / `2D` / `6E` | none |
 | A2RM, A6RM, A7RM, B1RM, B2RM, B6RM, B6RU, B7RM, BZRM, D2RM, D4RM, M3RM, M5RM, M9RM, MLRM, MRRM, P9RM, R5RM, R6RM, S9RM, TLRM, U1RM, U2RM, U3RM, U5RM, U7RM, U8RM, U9RM, UARM, UBRM, UERM, UFRM, UHRM, V2RM, V4RM, V5RM, V6RM, V7RM, V8RM, W2RM, X1RM, Y2RM, Y3RM | Back up | `back_up` | `24` / `6E` | none | none |
 | A2RM, D2RM, I2RM, I3RM, R5RM, R6RM, U1RM, U8RM, UFRM, V4RM, V5RM, V6RM, W2RM, Y3RM | Double up | `double_up` | `29` / `6E` | none | none |
 | A2RM, A6RM, A7RM, B1RM, B6RM, B6RU, B7RM, BZRM, D2RM, D4RM, I1RM, I2RM, I3RM, M3RM, M5RM, M9RM, MLRM, MRRM, P9RM, R5RM, R6RM, S9RM, TLRM, U1RM, U2RM, U3RM, U5RM, U7RM, U8RM, U9RM, UARM, UBRM, UERM, UFRM, UHRM, V1RM, V2RM, V4RM, V5RM, V6RM, V7RM, V8RM, W2RM, X1RM, Y2RM, Y3RM | Foot up | `foot_up` | `26` / `6E` | none | none |
@@ -15870,7 +15873,7 @@ on every second press.
 | A2RM, R6RM | Intensity increase | none | `34` / `6E` | none | none |
 | A2RM, R6RM | Speed increase | none | `36` / `6E` | none | none |
 | A2RM, BZRM, D2RM, D4RM, I1RM, I2RM, I3RM, M3RM, M5RM, MRRM, R5RM, U1RM, U2RM, U3RM, U5RM, UERM, UFRM, UGRM, V4RM, V7RM, V8RM, W2RM | Memory 1 | none | `2E` / `2E` / `2E` / `6E` | `2B` / `2B` / `2B` / `6E` | none |
-| A2RM | Memory 2 | none | `2F` / `2F` / `2F` / `6E` | `2D` / `2D` / `2D` / `6E` | none |
+| A2RM, D2RM, D4RM, I1RM, I2RM, I3RM, M3RM, M5RM, MRRM, R5RM, U1RM, U2RM, U3RM, U5RM, UERM, UFRM, UGRM, V4RM, V7RM, V8RM, W2RM | Memory 2 | none | `2F` / `2F` / `2F` / `6E` | `2C` / `2C` / `2C` / `6E` | none |
 | A2RM | Head massage | none | `32` / `6E` | none | none |
 | A2RM, R6RM | Intensity decrease | none | `35` / `6E` | none | none |
 | A2RM, MLRM, R6RM, U9RM, UARM, UBRM | Wave | none | `39` / `6E` | none | none |
@@ -15895,7 +15898,7 @@ on every second press.
 | A3RM, MMRM | Plus | none | `48` / `6E` | none | none |
 | A3RM, R2RM | Lounge | none | `32` / `6E` | none | none |
 | A3RM, R2RM | TV | none | `33` / `6E` | none | none |
-| A6RM, BZRM, I1RM, I2RM, I3RM, M3RM, MLRM, R5RM, S9RM, U2RM, U5RM, U7RM, U8RM, U9RM, UARM, UBRM, UERM, UFRM, UGRM, UHRM, V1RM, V2RM, V4RM, V6RM, V7RM, V8RM, W2RM, X1RM, Y3RM | Zero gravity | none | `45` / `45` / `45` / `6E` | `66` / `66` / `66` / `6E` | none |
+| A6RM, BZRM, I1RM, I2RM, I3RM, M3RM, MLRM, R5RM, S9RM, U1RM, U2RM, U5RM, U7RM, U8RM, U9RM, UARM, UBRM, UERM, UFRM, UGRM, UHRM, V1RM, V2RM, V4RM, V6RM, V7RM, V8RM, W2RM, X1RM, Y2RM, Y3RM | Zero gravity | none | `45` / `45` / `45` / `6E` | `66` / `66` / `66` / `6E` | none |
 | A7RM, I2RM | Flat | none | `31` / `31` / `31` / `6E` | none | none |
 | A7RM, M9RM, MLRM, U7RM, U8RM, V1RM | Memory | none | `2E` / `2E` / `2E` / `6E` | `2B` / `2B` / `2B` / `6E` | none |
 | B1RM | Bed position | none | `32` / `6E` | none | none |
@@ -15946,7 +15949,6 @@ on every second press.
 | D2RM, D4RM, R5RM, U3RM, UERM, UFRM, UGRM, UHRM, V2RM, V4RM, V8RM | Head | none | `4C` / `6E` | none | none |
 | D2RM, D4RM, R5RM, U3RM, UERM, UFRM, UGRM, UHRM, V2RM, V4RM, V8RM | Foot | none | `4E` / `6E` | none | none |
 | D2RM, D4RM | Zero gravity | none | `45` / `6E` | none | none |
-| D2RM, D4RM, I1RM, I2RM, I3RM, M3RM, M5RM, MRRM, R5RM, U1RM, U2RM, U3RM, U5RM, UERM, UFRM, UGRM, V4RM, V7RM, V8RM, W2RM | Memory 2 | none | `2F` / `2F` / `2F` / `6E` | `2C` / `2C` / `2C` / `6E` | none |
 | D4RM | Lumbar down | `lumbar_down` | `42` / `6E` | none | none |
 | D4RM | Tilt up | `tilt_up` | `3F` / `6E` | none | none |
 | D4RM | Tilt down | `tilt_down` | `40` / `6E` | none | none |
@@ -15986,7 +15988,6 @@ on every second press.
 | M5RM | Relax | none | `45` / `45` / `45` / `6E` | `66` / `66` / `66` / `6E` | none |
 | M5RM, U2RM | Zero gravity up | `zero_gravity_up` | `3F` / `6E` | none | none |
 | M5RM, U2RM | Zero gravity down | `zero_gravity_down` | `40` / `6E` | none | none |
-| M5RM, UERM, V7RM | Memory 3 | none | `30` / `30` / `30` / `6E` | `2D` / `2D` / `2D` / `6E` | none |
 | M5RM | Lumbar down | `lumbar_down` | `72` / `6E` | none | none |
 | M5RM | Headrest down | `headrest_down` | `74` / `6E` | none | none |
 | M5RM | Lumbar up | `lumbar_up` | `71` / `6E` | none | none |
@@ -16080,7 +16081,6 @@ on every second press.
 | TZRM | Zero gravity down | `zero_gravity_down` | `43` / `6E` | none | none |
 | TZRM | Zero gravity up | `zero_gravity_up` | `42` / `6E` | none | none |
 | U1RM | Lounge | none | `59` / `6E` | none | none |
-| U1RM, Y2RM | Zero gravity | none | `45` / `45` / `45` / `6E` | `2D` / `2D` / `2D` / `6E` | none |
 | U1RM, U3RM | Mode / all on | none | `48` / `6E` | none | none |
 | U1RM | 30-minute timer | none | `34` / `6E` | none | none |
 | U3RM | Select lounge | none | `6E` / `6E` | none | none |
@@ -16177,11 +16177,17 @@ On T2 and T3, the key the app labels SET works like their M1 and M2 keys: a
 tap recalls its position and a long hold stores the current one, so it is
 **Memory 3** there. Other layouts keep it as zero gravity.
 
-T2 and T3 show three picture-only keys whose bed effect the app does not
-name. **Head section** and **Foot section** are the bed pictures between each
-row's arrows, and **Flashlight** is the flashlight key. Each sends one function
-event; their physical effect is unverified, so they start disabled. Enable them
-on the device page to use them.
+T2 and T3 open with placeholder pictures, such as a flashlight. On the first touch
+each key shows the picture of what it sends, and Home Assistant names it after that
+one. The app has no key for Head down or Foot down there. The **Back** and **Legs**
+covers lower them with the commands T4 uses, which the T2 and T3 screens also list.
+
+ON's **Flat** and **P** keys sit under the movement arrows. **Position P** sends
+`2E`, the code that recalls memory 1 on other remotes. What it does on ON is not
+confirmed.
+
+TL's light button sends `3C`. The app's press sends `32`, which switches head
+massage on every other remote, while its repeat timer for the same key has `3C`.
 
 #### Timing
 
@@ -16270,10 +16276,20 @@ remain distinct. The live characteristic's properties select ATT write mode;
 radio delivery remains still needs testing on hardware.
 
 Control keys identify the selected profile's app labels/artwork, rather than a
-universal command map. For example, A1 and A2 recall the same displayed slots
-but have different M2/M3 save associations. BZ's displayed M2/M3 associations
-also remain exactly as listed. The source field name alone does not identify a
+universal command map. BZ's M2 key recalls and saves what other remotes call
+memory 3, and its M3 key memory 2. The source field name alone does not identify a
 control: M5's `h26_flat` is bed-light artwork.
+
+A few keys differ from what these two apps show or send, because the apps
+contradict themselves there. The vendor's later apps agree with these choices:
+
+| Remote | Key | App | Home Assistant |
+|---|---|---|---|
+| TH, ON | `hddn`, `ftup` | The head down picture sends foot up, and the foot up picture head down | Each key is named after what it moves |
+| ON | `syup`, `sydn` | FLAT, and a letter P with no other explanation | **Flat** and **Position P**. P sends `2E`, which recalls memory 1 on other remotes; its effect here is not confirmed |
+| A2 | `h26_tv`, `h26_zg` | A long press on M2 saves memory 3, and on M3 memory 2 | Each saves its own memory |
+| U1, U2, Y2 | `h26_zg`, `iv_post8` | A long press on zero gravity saves memory 3 | It saves zero gravity |
+| TL | `iv_post8` | The light key sends head massage | It toggles the under-bed light |
 
 GV's head/foot flag selects an axis, never a bed side. SleepEvolution defaults
 to foot (flag 1); W.Silver defaults to head (flag 0). Home Assistant has no axis
@@ -16457,8 +16473,8 @@ Exact name gates: `A2*`. Schedules (screen, initial/period ms): A2: 0/100.
 | Control key | App label / artwork | Screen | DOWN attempts | Periodic state: attempts | Short release | Unconditional release | Local effects |
 |---|---|---|---|---|---|---|---|
 | `h26_lounge` | M1 | A2 | none | 32: `2B` from event 21 (threshold 20) | `2E` / `2E` / `2E` if counter <15 | `6E` | reset screen counter on release |
-| `h26_tv` | M2 | A2 | none | 33: `2D` from event 21 (threshold 20) | `2F` / `2F` / `2F` if counter <15 | `6E` | reset screen counter on release |
-| `h26_zg` | M3 | A2 | none | 34: `2C` from event 21 (threshold 20) | `30` / `30` / `30` if counter <15 | `6E` | reset screen counter on release |
+| `h26_tv` | M2 | A2 | none | 33: `2C` from event 21 (threshold 20) | `2F` / `2F` / `2F` if counter <15 | `6E` | reset screen counter on release |
+| `h26_zg` | M3 | A2 | none | 34: `2D` from event 21 (threshold 20) | `30` / `30` / `30` if counter <15 | `6E` | reset screen counter on release |
 | `h26_hdup` | head up pictogram | A2 | `24` | 35: `24` | none | `6E` | none |
 | `h26_tiltup` | double up arrows | A2 | `29` | 36: `29` | none | `6E` | none |
 | `h26_ftup` | foot up pictogram | A2 | `26` | 37: `26` | none | `6E` | none |
@@ -16595,11 +16611,11 @@ Exact name gates: `TH*`. Schedules (screen, initial/period ms): TH: 0/300.
 | `post3` | POST3 | TH | `6D` | 33: `30` | none | `6E` | none |
 | `set` | SET | TH | `6D` | 35: none | none | `6E` | none |
 | `hdup` | head up pictogram | TH | `6D` | 34: `24` | none | `6E` | none |
-| `hddn` | foot up pictogram | TH | `6D` | 36: `25` | none | `6E` | none |
-| `ftup` | head down pictogram | TH | `6D` | 37: `26` | none | `6E` | none |
+| `hddn` | Head down | TH | `6D` | 36: `25` | none | `6E` | none |
+| `ftup` | Foot up | TH | `6D` | 37: `26` | none | `6E` | none |
 | `ftdn` | foot down pictogram | TH | `6D` | 41: `27` | none | `6E` | none |
-| `syup` | Additional up arrow | TH | `6D` | 38: `29` | none | `6E` | none |
-| `sydn` | Additional down arrow | TH | `6D` | 39: `2A` | none | `6E` | none |
+| `syup` | Head and foot up | TH | `6D` | 38: `29` | none | `6E` | none |
+| `sydn` | Head and foot down | TH | `6D` | 39: `2A` | none | `6E` | none |
 | `mhon` | head massage ON/OFF | TH | `6D` | 42: `32` | none | `6E` | none |
 | `mfon` | foot massage ON/OFF | TH | `6D` | 44: `33` | none | `6E` | none |
 | `ledb` | under-bed light pictogram | TH | `6D` | 43: `3C` | none | `6E` | none |
@@ -16622,11 +16638,11 @@ Exact name gates: `ON*`. Schedules (screen, initial/period ms): ON: 0/300.
 | `post3` | POST3 | ON | `6D` | 33: `23` | none | `6E` | none |
 | `set` | SET | ON | `6D` | 35: none | none | `6E` | none |
 | `hdup` | head up pictogram | ON | `6D` | 34: `24` | none | `6E` | none |
-| `hddn` | foot up pictogram | ON | `6D` | 36: `25` | none | `6E` | none |
-| `ftup` | head down pictogram | ON | `6D` | 37: `26` | none | `6E` | none |
+| `hddn` | Head down | ON | `6D` | 36: `25` | none | `6E` | none |
+| `ftup` | Foot up | ON | `6D` | 37: `26` | none | `6E` | none |
 | `ftdn` | foot down pictogram | ON | `6D` | 41: `27` | none | `6E` | none |
-| `syup` | Additional up arrow | ON | `6D` | 38: `31` | none | `6E` | none |
-| `sydn` | Additional down arrow | ON | `6D` | 39: `2E` | none | `6E` | none |
+| `syup` | Flat | ON | `6D` | 38: `31` | none | `6E` | none |
+| `sydn` | Position P | ON | `6D` | 39: `2E` | none | `6E` | none |
 | `mhon` | head massage ON/OFF | ON | `6D` | 42: `32` | none | `6E` | none |
 | `mfon` | foot massage ON/OFF | ON | `6D` | 44: `33` | none | `6E` | none |
 | `ledb` | under-bed light pictogram | ON | `6D` | 43: `3C` | none | `6E` | none |
@@ -16748,10 +16764,10 @@ Exact name gates: `M3*`. Schedules (screen, initial/period ms): M3: 0/100.
 | `h26_tv` | TV | M3 | `58` | 33: `58` | none | `6E` | none |
 | `h26_zg` | ZG | M3 | `45` | 34: `45` | none | `6E` | none |
 | `h26_hdup` | head up pictogram | M3 | `24` | 35: `24` | none | `6E` | none |
-| `h26_tiltup` | upper-bed segment up pictogram | M3 | `3F` | 36: `3F` | none | `6E` | none |
+| `h26_tiltup` | Head tilt up | M3 | `3F` | 36: `3F` | none | `6E` | none |
 | `h26_ftup` | foot up pictogram | M3 | `26` | 37: `26` | none | `6E` | none |
 | `h26_hddn` | head down pictogram | M3 | `25` | 38: `25` | none | `6E` | none |
-| `h26_tiltdn` | upper-bed segment down pictogram | M3 | `40` | 39: `40` | none | `6E` | none |
+| `h26_tiltdn` | Head tilt down | M3 | `40` | 39: `40` | none | `6E` | none |
 | `h26_ftdn` | foot down pictogram | M3 | `27` | 41: `27` | none | `6E` | none |
 | `h26_mema` | M1 | M3 | none | 42: `2B` from event 16 (threshold 15) | `2E` / `2E` / `2E` if counter <15 | `6E` | reset screen counter on release |
 | `h26_memb` | M2 | M3 | none | 44: `2C` from event 16 (threshold 15) | `2F` / `2F` / `2F` if counter <15 | `6E` | reset screen counter on release |
@@ -16781,8 +16797,8 @@ Exact name gates: `M4*`, `0B*`. Schedules (screen, initial/period ms): M4: 0/100
 | `h26_hddn` | head down pictogram | M4 | `6D` | 38: `25` | none | `6E` | none |
 | `h26_tiltdn` | upper-bed segment down pictogram | M4 | `6D` | 39: `40` | none | `6E` | none |
 | `h26_ftdn` | foot down pictogram | M4 | `6D` | 41: `27` | none | `6E` | none |
-| `h26_mema` | lower-bed segment up pictogram | M4 | `6D` | 42: `41` | none | `6E` | none |
-| `h26_memb` | lower-bed segment down pictogram | M4 | `6D` | 44: `42` | none | `6E` | none |
+| `h26_mema` | Pillow up | M4 | `6D` | 42: `41` | none | `6E` | none |
+| `h26_memb` | Pillow down | M4 | `6D` | 44: `42` | none | `6E` | none |
 | `h26_mhinc` | under-bed light pictogram | M4 | `3C` | 46: `3C` | none | `6E` | none |
 | `h26_moff` | TIMER / ALL OFF | M4 | `5F` | 52: `5F` | none | `6E` | none |
 | `h26_mfinc` | HEAD | M4 | `4C` | 48: `4C` | none | `6E` | none |
@@ -16869,10 +16885,10 @@ Exact name gates: `Mr*`. Schedules (screen, initial/period ms): Mr: 0/100.
 | `h26_tv` | compound posture pictogram hufd | Mr | none | 33: `64` from event 21 (threshold 20) | `58` / `58` / `58` if counter <15 | `6E` | reset screen counter on release |
 | `h26_zg` | compound posture pictogram hdfu | Mr | none | 34: `66` from event 21 (threshold 20) | `45` / `45` / `45` if counter <15 | `6E` | reset screen counter on release |
 | `h26_hdup` | head up pictogram | Mr | `24` | 35: `24` | none | `6E` | none |
-| `h26_tiltup` | upper-bed segment up pictogram | Mr | `3F` | 36: `3F` | none | `6E` | none |
+| `h26_tiltup` | Head tilt up | Mr | `3F` | 36: `3F` | none | `6E` | none |
 | `h26_ftup` | foot up pictogram | Mr | `26` | 37: `26` | none | `6E` | none |
 | `h26_hddn` | head down pictogram | Mr | `25` | 38: `25` | none | `6E` | none |
-| `h26_tiltdn` | upper-bed segment down pictogram | Mr | `40` | 39: `40` | none | `6E` | none |
+| `h26_tiltdn` | Head tilt down | Mr | `40` | 39: `40` | none | `6E` | none |
 | `h26_ftdn` | foot down pictogram | Mr | `27` | 41: `27` | none | `6E` | none |
 | `h26_mema` | M1 | Mr | none | 42: `2B` from event 16 (threshold 15) | `2E` / `2E` / `2E` if counter <15 | `6E` | reset screen counter on release |
 | `h26_memb` | M2 | Mr | none | 44: `2C` from event 16 (threshold 15) | `2F` / `2F` / `2F` if counter <15 | `6E` | reset screen counter on release |
@@ -16897,10 +16913,10 @@ Exact name gates: `Ms*`. Schedules (screen, initial/period ms): Ms: 0/100.
 | `h26_tv` | TV | Ms | `58` | 33: `58` | none | `6E` | none |
 | `h26_zg` | ZG | Ms | `45` | 34: `45` | none | `6E` | none |
 | `h26_hdup` | head up pictogram | Ms | `24` | 35: `24` | none | `6E` | none |
-| `h26_tiltup` | upper-bed segment up pictogram | Ms | `3F` | 36: `3F` | none | `6E` | none |
+| `h26_tiltup` | Head tilt up | Ms | `3F` | 36: `3F` | none | `6E` | none |
 | `h26_ftup` | foot up pictogram | Ms | `26` | 37: `26` | none | `6E` | none |
 | `h26_hddn` | head down pictogram | Ms | `25` | 38: `25` | none | `6E` | none |
-| `h26_tiltdn` | upper-bed segment down pictogram | Ms | `40` | 39: `40` | none | `6E` | none |
+| `h26_tiltdn` | Head tilt down | Ms | `40` | 39: `40` | none | `6E` | none |
 | `h26_ftdn` | foot down pictogram | Ms | `27` | 41: `27` | none | `6E` | none |
 | `h26_mema` | M1 | Ms | none | 42: `2B` from event 16 (threshold 15) | `2E` / `2E` / `2E` if counter <15 | `6E` | reset screen counter on release |
 | `h26_memb` | M2 | Ms | none | 44: `2C` from event 16 (threshold 15) | `2F` / `2F` / `2F` if counter <15 | `6E` | reset screen counter on release |
@@ -17010,7 +17026,7 @@ Exact name gates: `TL*`. Schedules (screen, initial/period ms): TL: 0/300.
 | `iv_post5` | head and foot up pictogram | TL | `6D` | 5: `29` | none | `6E` | none |
 | `iv_post6` | head and foot down pictogram | TL | `6D` | 6: `2A` | none | `6E` | none |
 | `iv_post7` | Bed release gesture | TL | `6D` | 7: none | none | `6E` | none |
-| `iv_post8` | under-bed light pictogram | TL | `32` | none | none | `6E` | none |
+| `iv_post8` | under-bed light pictogram | TL | `3C` | none | none | `6E` | none |
 
 ###### T3
 
@@ -17047,8 +17063,8 @@ Exact name gates: `T4*`. Schedules (screen, initial/period ms): T4: 0/300.
 | `h26_hddn` | head down pictogram | T4 | `6D` | 38: `25` | none | `6E` | none |
 | `h26_tiltdn` | upper-bed segment down pictogram | T4 | `6D` | 39: `40` | none | `6E` | none |
 | `h26_ftdn` | foot down pictogram | T4 | `6D` | 41: `27` | none | `6E` | none |
-| `h26_mema` | lower-bed segment up pictogram | T4 | `6D` | 42: `41` | none | `6E` | none |
-| `h26_memb` | lower-bed segment down pictogram | T4 | `6D` | 44: `42` | none | `6E` | none |
+| `h26_mema` | Pillow up | T4 | `6D` | 42: `41` | none | `6E` | none |
+| `h26_memb` | Pillow down | T4 | `6D` | 44: `42` | none | `6E` | none |
 | `h26_mhinc` | under-bed light pictogram | T4 | `6D` | 46: `3C` | none | `6E` | none |
 | `h26_moff` | TIMER / ALL OFF | T4 | `6D` | 52: `5F` | none | `6E` | none |
 | `h26_mfinc` | HEAD | T4 | `6D` | 48: `4C` | none | `6E` | none |
@@ -17095,7 +17111,7 @@ Exact name gates: `U1*`. Schedules (screen, initial/period ms): U1: 0/100.
 | `h26_flat` | FLAT | U1 | none | 31: `31` | none | `6E` | none |
 | `h26_lounge` | LOUNGE | U1 | `59` | 32: `59` | none | `6E` | none |
 | `h26_tv` | TV | U1 | `58` | 33: `58` | none | `6E` | none |
-| `h26_zg` | ZG | U1 | none | 34: `2D` from event 21 (threshold 20) | `45` / `45` / `45` if counter <15 | `6E` | reset screen counter on release |
+| `h26_zg` | ZG | U1 | none | 34: `66` from event 21 (threshold 20) | `45` / `45` / `45` if counter <15 | `6E` | reset screen counter on release |
 | `h26_hdup` | head up pictogram | U1 | `24` | 35: `24` | none | `6E` | none |
 | `h26_tiltup` | double up arrows | U1 | `29` | 36: `29` | none | `6E` | none |
 | `h26_ftup` | foot up pictogram | U1 | `26` | 37: `26` | none | `6E` | none |
@@ -17123,7 +17139,7 @@ Exact name gates: `U2*`. Schedules (screen, initial/period ms): U2: 0/100.
 | `h26_flat` | FLAT | U2 | none | 31: `31` | none | `6E` | none |
 | `h26_lounge` | LOUNGE | U2 | `59` | 32: `59` | none | `6E` | none |
 | `h26_tv` | TV | U2 | `58` | 33: `58` | none | `6E` | none |
-| `h26_zg` | ZG | U2 | none | 34: `2D` from event 21 (threshold 20) | `45` / `45` / `45` if counter <15 | `6E` | reset screen counter on release |
+| `h26_zg` | ZG | U2 | none | 34: `66` from event 21 (threshold 20) | `45` / `45` / `45` if counter <15 | `6E` | reset screen counter on release |
 | `h26_hdup` | head up pictogram | U2 | `24` | 35: `24` | none | `6E` | none |
 | `h26_tiltup` | ZG up | U2 | `3F` | 36: `3F` | none | `6E` | none |
 | `h26_ftup` | foot up pictogram | U2 | `26` | 37: `26` | none | `6E` | none |
@@ -17180,8 +17196,8 @@ Exact name gates: `U5*`. Schedules (screen, initial/period ms): U5: 0/100.
 | `h26_lounge` | Anti snore | U5 | none | 32: `69` from event 21 (threshold 20) | `46` / `46` / `46` if counter <15 | `6E` | reset screen counter on release |
 | `h26_tv` | TV | U5 | none | 33: `64` from event 21 (threshold 20) | `58` / `58` / `58` if counter <15 | `6E` | reset screen counter on release |
 | `h26_zg` | Zero gravity | U5 | none | 34: `66` from event 21 (threshold 20) | `45` / `45` / `45` if counter <15 | `6E` | reset screen counter on release |
-| `neckinc` | lower-bed segment up pictogram | U5 | `3F` | 70: `3F` | none | `6E` | none |
-| `neckdec` | lower-bed segment down pictogram | U5 | `40` | 71: `40` | none | `6E` | none |
+| `neckinc` | Pillow up | U5 | `3F` | 70: `3F` | none | `6E` | none |
+| `neckdec` | Pillow down | U5 | `40` | 71: `40` | none | `6E` | none |
 | `h26_hdup` | head up pictogram | U5 | `24` | 35: `24` | none | `6E` | none |
 | `h26_tiltup` | upper-bed segment up pictogram | U5 | `41` | 63: `41` | none | `6E` | none |
 | `h26_tiltdn` | upper-bed segment down pictogram | U5 | `42` | 64: `42` | none | `6E` | none |
@@ -17255,7 +17271,7 @@ Exact name gates: `Y2*`. Schedules (screen, initial/period ms): Y2: 0/100.
 | `iv_post5` | bed/massage ON/OFF pictogram | Y2 | `6F` | 5: `6F` | none | `6E` | none |
 | `iv_post6` | under-bed light pictogram | Y2 | `3C` | 6: `3C` | none | `6E` | none |
 | `iv_post7` | FLAT | Y2 | `31` | 7: `31` | none | `6E` | none |
-| `iv_post8` | ZERO/G | Y2 | none | 8: `2D` from event 21 (threshold 20) | `45` / `45` / `45` if counter <15 | `6E` | reset screen counter on release |
+| `iv_post8` | ZERO/G | Y2 | none | 8: `66` from event 21 (threshold 20) | `45` / `45` / `45` if counter <15 | `6E` | reset screen counter on release |
 
 ###### Y3
 
@@ -17299,8 +17315,8 @@ Exact name gates: `BE*`. Schedules (screen, initial/period ms): BE: 0/300; BE_ma
 | `h26_ftdn` | foot down pictogram | BE | `6D` | 41: `27` | none | `6E` | none |
 | `h26_tiltup` | upper-bed segment up pictogram | BE | `6D` | 42: `3F` | none | `6E` | none |
 | `h26_tiltdn` | upper-bed segment down pictogram | BE | `6D` | 43: `40` | none | `6E` | none |
-| `h26_lrup` | lower-bed segment up pictogram | BE | `6D` | 44: `41` | none | `6E` | none |
-| `h26_lrdn` | lower-bed segment down pictogram | BE | `6D` | 45: `42` | none | `6E` | none |
+| `h26_lrup` | Pillow up | BE | `6D` | 44: `41` | none | `6E` | none |
+| `h26_lrdn` | Pillow down | BE | `6D` | 45: `42` | none | `6E` | none |
 | `massage_h26_mhinc` | head massage increase pictogram | BE_massage | `6D` | 46: `4C` | none | `6E` | none |
 | `massage_h26_moff` | ALL OFF | BE_massage | `6D` | 47: `5E` | none | `6E` | none |
 | `massage_h26_mfinc` | foot massage increase pictogram | BE_massage | `6D` | 48: `4E` | none | `6E` | none |
@@ -17374,8 +17390,8 @@ Exact name gates: `A2*`. Schedules (screen, initial/period ms): A2: 0/100.
 | Control key | App label / artwork | Screen | DOWN attempts | Periodic state: attempts | Short release | Unconditional release | Local effects |
 |---|---|---|---|---|---|---|---|
 | `h26_lounge` | M1 | A2 | none | 32: `2B` from event 21 (threshold 20) | `2E` / `2E` / `2E` if counter <15 | `6E` | reset screen counter on release |
-| `h26_tv` | M2 | A2 | none | 33: `2D` from event 21 (threshold 20) | `2F` / `2F` / `2F` if counter <15 | `6E` | reset screen counter on release |
-| `h26_zg` | M3 | A2 | none | 34: `2C` from event 21 (threshold 20) | `30` / `30` / `30` if counter <15 | `6E` | reset screen counter on release |
+| `h26_tv` | M2 | A2 | none | 33: `2C` from event 21 (threshold 20) | `2F` / `2F` / `2F` if counter <15 | `6E` | reset screen counter on release |
+| `h26_zg` | M3 | A2 | none | 34: `2D` from event 21 (threshold 20) | `30` / `30` / `30` if counter <15 | `6E` | reset screen counter on release |
 | `h26_hdup` | head up pictogram | A2 | `24` | 35: `24` | none | `6E` | none |
 | `h26_tiltup` | double up arrows | A2 | `29` | 36: `29` | none | `6E` | none |
 | `h26_ftup` | foot up pictogram | A2 | `26` | 37: `26` | none | `6E` | none |
@@ -17499,11 +17515,11 @@ Exact name gates: `TH*`. Schedules (screen, initial/period ms): TH: 0/300.
 | `post3` | POST3 | TH | `6D` | 33: `30` | none | `6E` | none |
 | `set` | SET | TH | `6D` | 35: none | none | `6E` | none |
 | `hdup` | head up pictogram | TH | `6D` | 34: `24` | none | `6E` | none |
-| `hddn` | foot up pictogram | TH | `6D` | 36: `25` | none | `6E` | none |
-| `ftup` | head down pictogram | TH | `6D` | 37: `26` | none | `6E` | none |
+| `hddn` | Head down | TH | `6D` | 36: `25` | none | `6E` | none |
+| `ftup` | Foot up | TH | `6D` | 37: `26` | none | `6E` | none |
 | `ftdn` | foot down pictogram | TH | `6D` | 41: `27` | none | `6E` | none |
-| `syup` | Additional up arrow | TH | `6D` | 38: `29` | none | `6E` | none |
-| `sydn` | Additional down arrow | TH | `6D` | 39: `2A` | none | `6E` | none |
+| `syup` | Head and foot up | TH | `6D` | 38: `29` | none | `6E` | none |
+| `sydn` | Head and foot down | TH | `6D` | 39: `2A` | none | `6E` | none |
 | `mhon` | head massage ON/OFF | TH | `6D` | 42: `32` | none | `6E` | none |
 | `mfon` | foot massage ON/OFF | TH | `6D` | 44: `33` | none | `6E` | none |
 | `ledb` | under-bed light pictogram | TH | `6D` | 43: `3C` | none | `6E` | none |
@@ -17526,11 +17542,11 @@ Exact name gates: `ON*`. Schedules (screen, initial/period ms): ON: 0/300.
 | `post3` | POST3 | ON | `6D` | 33: `23` | none | `6E` | none |
 | `set` | SET | ON | `6D` | 35: none | none | `6E` | none |
 | `hdup` | head up pictogram | ON | `6D` | 34: `24` | none | `6E` | none |
-| `hddn` | foot up pictogram | ON | `6D` | 36: `25` | none | `6E` | none |
-| `ftup` | head down pictogram | ON | `6D` | 37: `26` | none | `6E` | none |
+| `hddn` | Head down | ON | `6D` | 36: `25` | none | `6E` | none |
+| `ftup` | Foot up | ON | `6D` | 37: `26` | none | `6E` | none |
 | `ftdn` | foot down pictogram | ON | `6D` | 41: `27` | none | `6E` | none |
-| `syup` | Additional up arrow | ON | `6D` | 38: `31` | none | `6E` | none |
-| `sydn` | Additional down arrow | ON | `6D` | 39: `2E` | none | `6E` | none |
+| `syup` | Flat | ON | `6D` | 38: `31` | none | `6E` | none |
+| `sydn` | Position P | ON | `6D` | 39: `2E` | none | `6E` | none |
 | `mhon` | head massage ON/OFF | ON | `6D` | 42: `32` | none | `6E` | none |
 | `mfon` | foot massage ON/OFF | ON | `6D` | 44: `33` | none | `6E` | none |
 | `ledb` | under-bed light pictogram | ON | `6D` | 43: `3C` | none | `6E` | none |
@@ -17593,7 +17609,9 @@ Exact name gates: `D4*`. Schedules (screen, initial/period ms): D4: 0/100.
 | `h26_min10` | LUMBAR up | D4 | `41` | 65: `41` | none | `6E` | none |
 | `h26_min30` | LUMBAR down | D4 | `42` | 66: `42` | none | `6E` | none |
 
-###### GV (app 3.3.7)
+###### GV
+
+Shown in setup as **GV (app 3.3.7)**.
 
 Exact name gates: `GV*`. Schedules (screen, initial/period ms): GV: 0/300.
 
@@ -17652,10 +17670,10 @@ Exact name gates: `M3*`. Schedules (screen, initial/period ms): M3: 0/100.
 | `h26_tv` | TV | M3 | `58` | 33: `58` | none | `6E` | none |
 | `h26_zg` | ZG | M3 | `45` | 34: `45` | none | `6E` | none |
 | `h26_hdup` | head up pictogram | M3 | `24` | 35: `24` | none | `6E` | none |
-| `h26_tiltup` | upper-bed segment up pictogram | M3 | `3F` | 36: `3F` | none | `6E` | none |
+| `h26_tiltup` | Head tilt up | M3 | `3F` | 36: `3F` | none | `6E` | none |
 | `h26_ftup` | foot up pictogram | M3 | `26` | 37: `26` | none | `6E` | none |
 | `h26_hddn` | head down pictogram | M3 | `25` | 38: `25` | none | `6E` | none |
-| `h26_tiltdn` | upper-bed segment down pictogram | M3 | `40` | 39: `40` | none | `6E` | none |
+| `h26_tiltdn` | Head tilt down | M3 | `40` | 39: `40` | none | `6E` | none |
 | `h26_ftdn` | foot down pictogram | M3 | `27` | 41: `27` | none | `6E` | none |
 | `h26_mema` | M1 | M3 | none | 42: `2B` from event 16 (threshold 15) | `2E` / `2E` / `2E` if counter <15 | `6E` | reset screen counter on release |
 | `h26_memb` | M2 | M3 | none | 44: `2C` from event 16 (threshold 15) | `2F` / `2F` / `2F` if counter <15 | `6E` | reset screen counter on release |
@@ -17685,8 +17703,8 @@ Exact name gates: `M4*`, `0B*`. Schedules (screen, initial/period ms): M4: 0/100
 | `h26_hddn` | head down pictogram | M4 | `6D` | 38: `25` | none | `6E` | none |
 | `h26_tiltdn` | upper-bed segment down pictogram | M4 | `6D` | 39: `40` | none | `6E` | none |
 | `h26_ftdn` | foot down pictogram | M4 | `6D` | 41: `27` | none | `6E` | none |
-| `h26_mema` | lower-bed segment up pictogram | M4 | `6D` | 42: `41` | none | `6E` | none |
-| `h26_memb` | lower-bed segment down pictogram | M4 | `6D` | 44: `42` | none | `6E` | none |
+| `h26_mema` | Pillow up | M4 | `6D` | 42: `41` | none | `6E` | none |
+| `h26_memb` | Pillow down | M4 | `6D` | 44: `42` | none | `6E` | none |
 | `h26_mhinc` | under-bed light pictogram | M4 | `3C` | 46: `3C` | none | `6E` | none |
 | `h26_moff` | TIMER / ALL OFF | M4 | `5F` | 52: `5F` | none | `6E` | none |
 | `h26_mfinc` | HEAD | M4 | `4C` | 48: `4C` | none | `6E` | none |
@@ -17773,10 +17791,10 @@ Exact name gates: `Mr*`. Schedules (screen, initial/period ms): Mr: 0/100.
 | `h26_tv` | compound posture pictogram hufd | Mr | none | 33: `64` from event 21 (threshold 20) | `58` / `58` / `58` if counter <15 | `6E` | reset screen counter on release |
 | `h26_zg` | compound posture pictogram hdfu | Mr | none | 34: `66` from event 21 (threshold 20) | `45` / `45` / `45` if counter <15 | `6E` | reset screen counter on release |
 | `h26_hdup` | head up pictogram | Mr | `24` | 35: `24` | none | `6E` | none |
-| `h26_tiltup` | upper-bed segment up pictogram | Mr | `3F` | 36: `3F` | none | `6E` | none |
+| `h26_tiltup` | Head tilt up | Mr | `3F` | 36: `3F` | none | `6E` | none |
 | `h26_ftup` | foot up pictogram | Mr | `26` | 37: `26` | none | `6E` | none |
 | `h26_hddn` | head down pictogram | Mr | `25` | 38: `25` | none | `6E` | none |
-| `h26_tiltdn` | upper-bed segment down pictogram | Mr | `40` | 39: `40` | none | `6E` | none |
+| `h26_tiltdn` | Head tilt down | Mr | `40` | 39: `40` | none | `6E` | none |
 | `h26_ftdn` | foot down pictogram | Mr | `27` | 41: `27` | none | `6E` | none |
 | `h26_mema` | M1 | Mr | none | 42: `2B` from event 16 (threshold 15) | `2E` / `2E` / `2E` if counter <15 | `6E` | reset screen counter on release |
 | `h26_memb` | M2 | Mr | none | 44: `2C` from event 16 (threshold 15) | `2F` / `2F` / `2F` if counter <15 | `6E` | reset screen counter on release |
@@ -17801,10 +17819,10 @@ Exact name gates: `Ms*`. Schedules (screen, initial/period ms): Ms: 0/100.
 | `h26_tv` | TV | Ms | `58` | 33: `58` | none | `6E` | none |
 | `h26_zg` | ZG | Ms | `45` | 34: `45` | none | `6E` | none |
 | `h26_hdup` | head up pictogram | Ms | `24` | 35: `24` | none | `6E` | none |
-| `h26_tiltup` | upper-bed segment up pictogram | Ms | `3F` | 36: `3F` | none | `6E` | none |
+| `h26_tiltup` | Head tilt up | Ms | `3F` | 36: `3F` | none | `6E` | none |
 | `h26_ftup` | foot up pictogram | Ms | `26` | 37: `26` | none | `6E` | none |
 | `h26_hddn` | head down pictogram | Ms | `25` | 38: `25` | none | `6E` | none |
-| `h26_tiltdn` | upper-bed segment down pictogram | Ms | `40` | 39: `40` | none | `6E` | none |
+| `h26_tiltdn` | Head tilt down | Ms | `40` | 39: `40` | none | `6E` | none |
 | `h26_ftdn` | foot down pictogram | Ms | `27` | 41: `27` | none | `6E` | none |
 | `h26_mema` | M1 | Ms | none | 42: `2B` from event 16 (threshold 15) | `2E` / `2E` / `2E` if counter <15 | `6E` | reset screen counter on release |
 | `h26_memb` | M2 | Ms | none | 44: `2C` from event 16 (threshold 15) | `2F` / `2F` / `2F` if counter <15 | `6E` | reset screen counter on release |
@@ -17914,7 +17932,7 @@ Exact name gates: `TL*`. Schedules (screen, initial/period ms): TL: 0/300.
 | `iv_post5` | head and foot up pictogram | TL | `6D` | 5: `29` | none | `6E` | none |
 | `iv_post6` | head and foot down pictogram | TL | `6D` | 6: `2A` | none | `6E` | none |
 | `iv_post7` | Bed release gesture | TL | `6D` | 7: none | none | `6E` | none |
-| `iv_post8` | under-bed light pictogram | TL | `32` | none | none | `6E` | none |
+| `iv_post8` | under-bed light pictogram | TL | `3C` | none | none | `6E` | none |
 
 ###### T3
 
@@ -17951,8 +17969,8 @@ Exact name gates: `T4*`. Schedules (screen, initial/period ms): T4: 0/300.
 | `h26_hddn` | head down pictogram | T4 | `6D` | 38: `25` | none | `6E` | none |
 | `h26_tiltdn` | upper-bed segment down pictogram | T4 | `6D` | 39: `40` | none | `6E` | none |
 | `h26_ftdn` | foot down pictogram | T4 | `6D` | 41: `27` | none | `6E` | none |
-| `h26_mema` | lower-bed segment up pictogram | T4 | `6D` | 42: `41` | none | `6E` | none |
-| `h26_memb` | lower-bed segment down pictogram | T4 | `6D` | 44: `42` | none | `6E` | none |
+| `h26_mema` | Pillow up | T4 | `6D` | 42: `41` | none | `6E` | none |
+| `h26_memb` | Pillow down | T4 | `6D` | 44: `42` | none | `6E` | none |
 | `h26_mhinc` | under-bed light pictogram | T4 | `6D` | 46: `3C` | none | `6E` | none |
 | `h26_moff` | TIMER / ALL OFF | T4 | `6D` | 52: `5F` | none | `6E` | none |
 | `h26_mfinc` | HEAD | T4 | `6D` | 48: `4C` | none | `6E` | none |
@@ -17999,7 +18017,7 @@ Exact name gates: `U1*`. Schedules (screen, initial/period ms): U1: 0/100.
 | `h26_flat` | FLAT | U1 | none | 31: `31` | none | `6E` | none |
 | `h26_lounge` | LOUNGE | U1 | `59` | 32: `59` | none | `6E` | none |
 | `h26_tv` | TV | U1 | `58` | 33: `58` | none | `6E` | none |
-| `h26_zg` | ZG | U1 | none | 34: `2D` from event 21 (threshold 20) | `45` / `45` / `45` if counter <15 | `6E` | reset screen counter on release |
+| `h26_zg` | ZG | U1 | none | 34: `66` from event 21 (threshold 20) | `45` / `45` / `45` if counter <15 | `6E` | reset screen counter on release |
 | `h26_hdup` | head up pictogram | U1 | `24` | 35: `24` | none | `6E` | none |
 | `h26_tiltup` | double up arrows | U1 | `29` | 36: `29` | none | `6E` | none |
 | `h26_ftup` | foot up pictogram | U1 | `26` | 37: `26` | none | `6E` | none |
@@ -18027,7 +18045,7 @@ Exact name gates: `U2*`. Schedules (screen, initial/period ms): U2: 0/100.
 | `h26_flat` | FLAT | U2 | none | 31: `31` | none | `6E` | none |
 | `h26_lounge` | LOUNGE | U2 | `59` | 32: `59` | none | `6E` | none |
 | `h26_tv` | TV | U2 | `58` | 33: `58` | none | `6E` | none |
-| `h26_zg` | ZG | U2 | none | 34: `2D` from event 21 (threshold 20) | `45` / `45` / `45` if counter <15 | `6E` | reset screen counter on release |
+| `h26_zg` | ZG | U2 | none | 34: `66` from event 21 (threshold 20) | `45` / `45` / `45` if counter <15 | `6E` | reset screen counter on release |
 | `h26_hdup` | head up pictogram | U2 | `24` | 35: `24` | none | `6E` | none |
 | `h26_tiltup` | ZG up | U2 | `3F` | 36: `3F` | none | `6E` | none |
 | `h26_ftup` | foot up pictogram | U2 | `26` | 37: `26` | none | `6E` | none |
@@ -18087,7 +18105,7 @@ Exact name gates: `Y2*`. Schedules (screen, initial/period ms): Y2: 0/100.
 | `iv_post5` | bed/massage ON/OFF pictogram | Y2 | `6F` | 5: `6F` | none | `6E` | none |
 | `iv_post6` | under-bed light pictogram | Y2 | `3C` | 6: `3C` | none | `6E` | none |
 | `iv_post7` | FLAT | Y2 | `31` | 7: `31` | none | `6E` | none |
-| `iv_post8` | ZERO/G | Y2 | none | 8: `2D` from event 21 (threshold 20) | `45` / `45` / `45` if counter <15 | `6E` | reset screen counter on release |
+| `iv_post8` | ZERO/G | Y2 | none | 8: `66` from event 21 (threshold 20) | `45` / `45` / `45` if counter <15 | `6E` | reset screen counter on release |
 
 ###### Y3
 
@@ -18131,8 +18149,8 @@ Exact name gates: `BE*`. Schedules (screen, initial/period ms): BE: 0/300; BE_ma
 | `h26_ftdn` | foot down pictogram | BE | `6D` | 41: `27` | none | `6E` | none |
 | `h26_tiltup` | upper-bed segment up pictogram | BE | `6D` | 42: `3F` | none | `6E` | none |
 | `h26_tiltdn` | upper-bed segment down pictogram | BE | `6D` | 43: `40` | none | `6E` | none |
-| `h26_lrup` | lower-bed segment up pictogram | BE | `6D` | 44: `41` | none | `6E` | none |
-| `h26_lrdn` | lower-bed segment down pictogram | BE | `6D` | 45: `42` | none | `6E` | none |
+| `h26_lrup` | Pillow up | BE | `6D` | 44: `41` | none | `6E` | none |
+| `h26_lrdn` | Pillow down | BE | `6D` | 45: `42` | none | `6E` | none |
 | `massage_h26_mhinc` | head massage increase pictogram | BE_massage | `6D` | 46: `4C` | none | `6E` | none |
 | `massage_h26_moff` | ALL OFF | BE_massage | `6D` | 47: `5E` | none | `6E` | none |
 | `massage_h26_mfinc` | foot massage increase pictogram | BE_massage | `6D` | 48: `4E` | none | `6E` | none |
@@ -18538,8 +18556,8 @@ Exact name gates: `ON*`. Schedules (screen, initial/period ms): ON: 0/300.
 | `posture3` | Head down | ON | `6D` | tick: `25` | none | `6E` | none |
 | `posture2` | Foot up | ON | `6D` | tick: `26` | none | `6E` | none |
 | `posture4` | Foot down | ON | `6D` | tick: `27` | none | `6E` | none |
-| `up_btn` | Head and foot up | ON | `6D` | tick: `31` | none | `6E` | none |
-| `down_btn` | Head and foot down | ON | `6D` | tick: `2E` | none | `6E` | none |
+| `up_btn` | Flat | ON | `6D` | tick: `31` | none | `6E` | none |
+| `down_btn` | Position P | ON | `6D` | tick: `2E` | none | `6E` | none |
 | `iv_switch1` | Head massage on/off | ON | `6D` | tick: `32` | none | `6E` | none |
 | `iv_switch3` | Foot massage on/off | ON | `6D` | tick: `33` | none | `6E` | none |
 | `iv_switch2` | Bed light | ON | `6D` | tick: `3C` | none | `6E` | none |
@@ -18561,13 +18579,15 @@ Exact name gates: `T2*`. Schedules (screen, initial/period ms): T2: 0/300.
 | `h26_tv` | Memory 1 | T2 | `6D` | tick: `64` from event 21 (threshold 20) | `58` / `58` / `58` if counter <15 | `6E` | reset screen counter on release |
 | `h26_zg` | Memory 3 | T2 | `6D` | tick: `66` from event 21 (threshold 20) | `45` / `45` / `45` if counter <15 | `6E` | reset screen counter on release |
 | `h26_hdup` | Head up | T2 | `6D` | tick: `24` | none | `6E` | none |
-| `h26_ftup` | Head down | T2 | `6D` | tick: `26` | none | `6E` | none |
-| `h26_mfinc` | Foot up | T2 | `6D` | tick: `4C` | none | `6E` | none |
-| `h26_mode` | Bed light | T2 | `6D` | tick: `48` | none | `6E` | none |
-| `h26_mfdec` | Foot down | T2 | `6D` | tick: `4E` | none | `6E` | none |
-| `h26_tiltup` | Head section | T2 | `6D` | tick: `3F` | none | `6E` | none |
-| `h26_mhinc` | Foot section | T2 | `6D` | tick: `3C` | none | `6E` | none |
-| `h26_moff` | Flashlight | T2 | `6D` | tick: `5F` | none | `6E` | none |
+| `h26_motor` | Head down | T2 | `6D` | tick: `25` | none | `6E` | none |
+| `h26_ftup` | Foot up | T2 | `6D` | tick: `26` | none | `6E` | none |
+| `h26_massage` | Foot down | T2 | `6D` | tick: `27` | none | `6E` | none |
+| `h26_tiltup` | Tilt up | T2 | `6D` | tick: `3F` | none | `6E` | none |
+| `h26_mhinc` | Bed light | T2 | `6D` | tick: `3C` | none | `6E` | none |
+| `h26_moff` | Timer / all off | T2 | `6D` | tick: `5F` | none | `6E` | none |
+| `h26_mfinc` | Head massage up | T2 | `6D` | tick: `4C` | none | `6E` | none |
+| `h26_mode` | Massage mode | T2 | `6D` | tick: `48` | none | `6E` | none |
+| `h26_mfdec` | Foot massage up | T2 | `6D` | tick: `4E` | none | `6E` | none |
 
 ###### T3
 
@@ -18579,13 +18599,15 @@ Exact name gates: `T3*`. Schedules (screen, initial/period ms): T3: 0/300.
 | `h26_tv` | Memory 1 | T3 | `6D` | tick: `64` from event 21 (threshold 20) | `58` / `58` / `58` if counter <15 | `6E` | reset screen counter on release |
 | `h26_zg` | Memory 3 | T3 | `6D` | tick: `66` from event 21 (threshold 20) | `45` / `45` / `45` if counter <15 | `6E` | reset screen counter on release |
 | `h26_hdup` | Head up | T3 | `6D` | tick: `24` | none | `6E` | none |
-| `h26_ftup` | Head down | T3 | `6D` | tick: `26` | none | `6E` | none |
-| `h26_mfinc` | Foot up | T3 | `6D` | tick: `4C` | none | `6E` | none |
-| `h26_mode` | Bed light | T3 | `6D` | tick: `48` | none | `6E` | none |
-| `h26_mfdec` | Foot down | T3 | `6D` | tick: `4E` | none | `6E` | none |
-| `h26_tiltup` | Head section | T3 | `6D` | tick: `3F` | none | `6E` | none |
-| `h26_mhinc` | Foot section | T3 | `6D` | tick: `3C` | none | `6E` | none |
-| `h26_moff` | Flashlight | T3 | `6D` | tick: `5F` | none | `6E` | none |
+| `h26_motor` | Head down | T3 | `6D` | tick: `25` | none | `6E` | none |
+| `h26_ftup` | Foot up | T3 | `6D` | tick: `26` | none | `6E` | none |
+| `h26_massage` | Foot down | T3 | `6D` | tick: `27` | none | `6E` | none |
+| `h26_tiltup` | Tilt up | T3 | `6D` | tick: `3F` | none | `6E` | none |
+| `h26_mhinc` | Bed light | T3 | `6D` | tick: `3C` | none | `6E` | none |
+| `h26_moff` | Timer / all off | T3 | `6D` | tick: `5F` | none | `6E` | none |
+| `h26_mfinc` | Head massage up | T3 | `6D` | tick: `4C` | none | `6E` | none |
+| `h26_mode` | Massage mode | T3 | `6D` | tick: `48` | none | `6E` | none |
+| `h26_mfdec` | Foot massage up | T3 | `6D` | tick: `4E` | none | `6E` | none |
 
 ###### T4
 
@@ -18649,7 +18671,7 @@ Exact name gates: `TL*`. Schedules (screen, initial/period ms): TL: 0/300.
 | `iv_post4` | Foot down | TL | `6D` | tick: `27` | none | `6E` | none |
 | `iv_post5` | Head and foot up | TL | `6D` | tick: `29` | none | `6E` | none |
 | `iv_post6` | Head and foot down | TL | `6D` | tick: `2A` | none | `6E` | none |
-| `iv_post8` | Bed light | TL | `32` | none | none | `6E` | none |
+| `iv_post8` | Bed light | TL | `3C` | none | none | `6E` | none |
 
 ###### TW
 
@@ -18791,8 +18813,10 @@ side, so one receiver cannot be controlled by side.
 
 #### Controls
 
-Every remote sends the commands of the older W.Silver Products app, listed in the
-[fixed ASCII command tables](#wsilver-products-3x), except for the keys below.
+Every remote uses a table of the older W.Silver Products app, from the
+[fixed ASCII command tables](#wsilver-products-3x), except for the keys below. MLILY
+has the same mistakes on TH, ON, A2, U1, U2, Y2 and TL as that app, and they are
+[corrected the same way](#sleepevolution--wsilver-products-3x).
 
 <!-- generated:mlily-legacy-remotes -->
 <!-- Generated by scripts/generate_codec_docs.py from the codec and profile data. Edit those, not this block. -->
@@ -18839,47 +18863,17 @@ Keys that differ from that table:
 
 | Remote | Control key | Press | Here |
 |---|---|---|---|
-| A2 | `h26_tv` | `2F` / `2F` / `2F` | recall only |
-| A2 | `h26_zg` | `30` / `30` / `30` | recall only |
-| M3 | `h26_tiltup` | `3F` | named Head tilt up |
-| M3 | `h26_tiltdn` | `40` | named Head tilt down |
-| M4 | `h26_mema` | `41` | named Pillow up |
-| M4 | `h26_memb` | `42` | named Pillow down |
-| Mr | `h26_tiltup` | `3F` | named Head tilt up |
-| Mr | `h26_tiltdn` | `40` | named Head tilt down |
-| Ms | `h26_tiltup` | `3F` | named Head tilt up |
-| Ms | `h26_tiltdn` | `40` | named Head tilt down |
 | LP | `set` | `42` | named Set position |
-| TH | `hddn` | `25` | named Head down or foot up |
-| TH | `ftup` | `26` | named Foot up or head down |
-| TH | `syup` | `29` | named Head and foot up |
-| TH | `sydn` | `2A` | named Head and foot down |
-| ON | `hddn` | `25` | named Head down or foot up |
-| ON | `ftup` | `26` | named Foot up or head down |
-| ON | `syup` | `31` | named FLAT; a press, not a movement |
+| ON | `syup` | `31` | a press, not a movement |
 | ON | `sydn` | `2E` | named P; a press, not a movement |
-| T4 | `h26_mema` | `41` | named Pillow up |
-| T4 | `h26_memb` | `42` | named Pillow down |
-| U1 | `h26_zg` | `45` / `45` / `45` | recall only |
-| U2 | `h26_zg` | `45` / `45` / `45` | recall only |
-| Y2 | `iv_post8` | `45` / `45` / `45` | recall only |
-| BE | `h26_lrup` | `41` | named Pillow up |
-| BE | `h26_lrdn` | `42` | named Pillow down |
 <!-- /generated -->
 
-- **TH and ON:** the pictures on two movement keys contradict the app's own key
-  names and every other remote. The keys are the buttons **Head down or foot up**
-  and **Foot up or head down**, and there are no head and foot covers. Try each
-  one briefly to learn what your bed does.
-- **A2, U1, U2 and Y2:** holding some keys stores the position under another key's
-  slot: A2 swaps memories 2 and 3, and the others store zero gravity as memory 3.
-  Those keys recall their position but have no **Save** button, so a save never
-  overwrites another slot.
 - **T3 and T4:** the app shows placeholder pictures until a key is pressed. The
   buttons use the pictures that replace them.
 - **LP:** **Stop** and every STOP send the remote's own Stop key. **Set position**
   is the remote's SET key.
-- **ON** has a key marked only **P**. What it does is not known, so it has no button.
+- **ON** has a key marked only **P**, which sends the code that recalls memory 1 on
+  other remotes. Nothing in the app confirms that, so it has no button.
   [`richmat_legacy`](../SERVICES.md#richmat_legacy) can run it as `sydn`.
 
 Saves, **Set position** and **Factory reset** ask for confirmation.
@@ -18887,9 +18881,11 @@ Saves, **Set position** and **Factory reset** ask for confirmation.
 #### Timing
 
 A movement repeats its character every 100, 150 or 300 ms, depending on the
-remote, and sends `6E` when released. Some remotes send `6D` first. A preset or
-memory key recalls on a tap, with three writes, and stores after 15 or 20 timer
-ticks. The Save buttons wait for that and send the store once.
+remote, and sends `6E` when released. Some remotes send `6D` first. A key that can
+store, listed in its table with a counter, recalls on a tap with three writes and
+stores after 15 or 20 timer ticks. Its Save button waits for that and sends the store
+once. Any other preset, such as B1's FLAT, sends its character once and has no Save
+button.
 
 #### Notifications
 
@@ -18923,8 +18919,8 @@ RMControl 5 numbers the keys of each screen, so the same character means
 something else on another remote. Only LP and GV send commands that another
 two-character app also uses.
 
-- **ON** has a key marked only **P**. What it does is not known, so it has no button.
-  [`richmat_legacy`](../SERVICES.md#richmat_legacy) can run it as `p`.
+- **ON** has a key marked only **P**. It is **All off** under massage: the vendor's
+  later apps show massage off in its place and name its code that.
 - **Set position** (ON, TH and LP) is the remote's SET key. It asks for
   confirmation, as do the **Save** buttons of YT, MM, A3 and R2.
 - The flashlight key of YT, MM, TZ, TW and TL turns on the phone's lamp and also
@@ -18967,7 +18963,7 @@ Exact name gates: `ON*`. Schedules (screen, initial/period ms): ON: 500/100.
 | `head_down` | Head down | ON | `37` | 1: `37` | none | `6E` | none |
 | `feet_down` | Foot down | ON | `41` | 1: `41` | none | `6E` | none |
 | `flat` | Flat | ON | `38` | 1: `38` | none | `6E` | none |
-| `p` | P | ON | `39` | 1: `39` | none | `6E` | none |
+| `p` | Massage off | ON | `39` | 1: `39` | none | `6E` | none |
 | `massage_head_toggle` | Head massage on/off | ON | `42` | 1: `42` | none | `6E` | none |
 | `massage_foot_toggle` | Foot massage on/off | ON | `44` | 1: `44` | none | `6E` | none |
 | `light` | LED | ON | `43` | 1: `43` | none | `6E` | none |

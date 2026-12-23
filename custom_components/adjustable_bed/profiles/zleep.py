@@ -57,6 +57,7 @@ NOTIFY_SETTLE_S: Final = 0.5
 WRITE_GAP_S: Final = 0.5
 CLOCK_GAP_S: Final = 0.2
 REPLY_TIMEOUT_S: Final = 5.0
+REPORT_GAP_S: Final = 0.2
 WRITE_TIMEOUT_S: Final = 15.0
 REFRESH_S: Final = 15.0
 CLOCK_ATTEMPTS: Final = 3
@@ -241,6 +242,11 @@ class App:
     stale_s: float | None
     # Sends the time in passes instead of reading it back.
     clock_passes: int | None
+    # A sleep report's smallest size, whether the size goes with the request for
+    # its first part, and whether its length, side and end are checked.
+    report_min: int
+    report_repeats_size: bool
+    report_strict: bool
 
     @property
     def clock_tries(self) -> int:
@@ -252,6 +258,7 @@ ZLEEP: Final = App(
     switches_light=False, pillow_wakes=(0,), snore_needs_monitor=True, tunes=False,
     one_at_a_time=False, stops_at_once=False,
     poll_s=REFRESH_S, stale_s=None, clock_passes=None,
+    report_min=1, report_repeats_size=False, report_strict=True,
 )
 # SLEEPONE AI and the older SE SLEEP run the same products in the same way. Their
 # preset lists differ, so a bed gets every preset either app sends to it.
@@ -264,6 +271,7 @@ SLEEPONE: Final = App(
     switches_light=True, pillow_wakes=(2, 0), snore_needs_monitor=False, tunes=True,
     one_at_a_time=True, stops_at_once=True,
     poll_s=10.0, stale_s=60.0, clock_passes=2,
+    report_min=1000, report_repeats_size=True, report_strict=False,
 )
 APPS: Final = {BED_TYPE_ZLEEP: ZLEEP, BED_TYPE_SLEEPONE: SLEEPONE}
 
@@ -290,6 +298,8 @@ class Profile:
     large_adjustments: Field | None = None
     # How long, and past which two thresholds, before it adjusts itself.
     tuning: Mapping[str, Field] = field(default_factory=dict)
+    # Carries the stored sleep reports.
+    reports: Property | None = None
 
     @property
     def alarms(self) -> dict[tuple[Side | None, int], Property]:
@@ -396,6 +406,7 @@ def _mattress(
         clock=Clock(Property(9, 4), Property(9, 2)), alarm_service=8, sides=sides,
         zones=ZONES[:zones], sleep={side: _sleep(MATTRESS[side].sleep, 100) for side in sides},
         large_adjustments=_field(9, 8, bool), tuning=_tuning(9),
+        reports=Property(9, 1),
     )
 
 
@@ -404,7 +415,7 @@ def _pillow(key: str, label: str, program: str) -> Profile:
         key=key, label=label, programs=(program,), family=Family.PILLOW,
         clock=Clock(Property(7, 4), Property(7, 2)), alarm_service=6,
         sleep={None: _sleep(3, 200)}, large_adjustments=_field(7, 8, bool),
-        tuning=_tuning(7),
+        tuning=_tuning(7), reports=Property(7, 1),
     )
 
 

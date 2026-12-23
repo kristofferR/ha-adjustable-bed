@@ -44,11 +44,13 @@ _BE = _Screen(b"$%&'1<?@ABEHLMNOXY^_c", "h26_hdup", wake=True)
 _SCREENS = {
     "sleep_evolution": {
         "A1": _A1,
+        "A2": _Screen(b"$%&')*+,-./023456789:", "h26_hdup", triples=b"./0"),
         "6B": _6B,
         "A6": _Screen(b"$%&'1Ef", "iv_post1", triples=b"1E"),
         "B6": _Screen(b"$%&')*", "iv_post1"),
         "BE": _BE,
         "GV": _Screen(b"123456789ABCDEFG", "btn_posup@0", wake=True),
+        "ON": _Screen(b"!#$%&'.123456789:<", "hdup", wake=True),
         "U3": _Screen(b"$%&'+,./1<?@ABHLNY_acqr", "h26_hdup", triples=b"./Y"),
         "U5": _Screen(b"$%&'+,./1<?@ABEFHLNX^_acdfiu", "h26_hdup", triples=b"./EFX<u"),
         "X1": _Screen(b"$%&'1EFfi", "iv_post1", triples=b"EF"),
@@ -58,6 +60,8 @@ _SCREENS = {
         "GV": _Screen(b"$%&'123<ELMNOXY", "btn_posup@0", wake=True),
         "GV2": _Screen(b"123456789ABCDEFG", "btn_posup@0", wake=True),
         "T1": _Screen(b"$%&'+,./<?@AB", "h26_hdup", triples=b"+,./"),
+        # The app's press sends 2 for the light, and its repeat timer <.
+        "TL": _Screen(b"$%&')*<", "iv_post1", woken=b"$%&')*"),
         "U5": _Screen(
             b"$%&'+,./1<?@ABEFHLNX^_acdfiu", "h26_hdup", triples=b"./EFX<u", free_light=True
         ),
@@ -70,8 +74,8 @@ _SCREENS = {
         ),
         "M9": _Screen(b"$%&'+.1bjk", "h26_hdup", triples=b".k"),
         "TH": _Screen(b"$%&')*./0<23456789:", "hdup", wake=True),
-        # The app also stores zero gravity under memory 3's key (-).
-        "Y2": _Screen(b"$%&'1<Eo", "iv_post1", triples=b"E"),
+        # The app stores zero gravity under memory 3's key (-); f is its own.
+        "Y2": _Screen(b"$%&'1<Efo", "iv_post1", triples=b"E"),
     },
     "rmcontrol_legacy": {
         "6B": _Screen(b"46789A", "head_up", wake=True),
@@ -88,6 +92,8 @@ _SCREENS = {
         "02": _Screen(b"$%&'+,./145<?@EHXY_acdef", "h26_hdup", wake=True, triples=b"EXY"),
         "BE": _BE,
         "LP": _Screen(b"123456789ABCDEFGHI", "h26_lounge", wake=True),
+        # The app shows no key for % and ', which its command table lists.
+        "T3": _Screen(b"$%&'<?EHLNXY_def", "h26_hdup", wake=True, triples=b"EXY"),
         "TW": _Screen(b"$%&')*1", "iv_post1", wake=True),
         "V1": _Screen(b"$%&'+.1EFXYdefi", "h26_hdup", triples=b".XY"),
     },

@@ -441,6 +441,7 @@ class _BuilderSpec:
 # plus fixed kwargs".
 _SIMPLE_CONTROLLERS: Final[dict[str, _ControllerSpec]] = {
     "bryte": _ControllerSpec("bryte.controller", "BryteController"),
+    "bryte_sleep": _ControllerSpec("bryte.sleep", "BryteSleepController"),
     "airwavy": _ControllerSpec("airwavy", "AirWavyController"),
     "fangchuibo": _ControllerSpec("fangchuibo", "FangchuiboController"),
     BED_TYPE_HOMELINK: _ControllerSpec("homelink.controller", "HomeLinkController"),
@@ -802,6 +803,7 @@ _BUILDERS: Final[dict[str, _BuilderSpec]] = {
     "personal_comfort": _BuilderSpec("personal_comfort.controller"),
     "air_pedic": _BuilderSpec("air_pedic.controller"),
     "kingsdown": _BuilderSpec("kingsdown.controller"),
+    "mianchong_sleep": _BuilderSpec("mianchong.controller"),
     "instant_comfort": _BuilderSpec("instant_comfort.controller"),
     "mline": _BuilderSpec("mline.controller"),
     "meise_motion": _BuilderSpec("meise_motion.controller"),

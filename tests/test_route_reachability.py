@@ -594,7 +594,7 @@ def keeson_layout_app_cases() -> Iterator[Case]:
 
 def gmcontrol_cases() -> Iterator[Case]:
     """All GM Bed Control screens, including the second press of the local light toggle."""
-    from tests.gmcontrol_vectors import EVENTS, SCREENS, sid
+    from tests.gmcontrol_vectors import EVENTS, OWN_SAVES, SCREENS, sid
 
     def alternate_light(controller: Any) -> Iterator[Operation]:
         light = next(s for s in controller.controller_button_specs if s.key == "gmcontrol_under_bed_light")
@@ -604,8 +604,9 @@ def gmcontrol_cases() -> Iterator[Case]:
         yield Case(
             "gmcontrol", code, scenario(sid(code)),
             {
-                f"{key}:{ref}:{byte}": bytes.fromhex(byte)
+                f"{key}:{ref}:{byte}": bytes.fromhex(own if byte == stored else byte)
                 for key, refs in controls.items()
+                for stored, own in (OWN_SAVES.get((code, key), ("", "")),)
                 for ref in refs for byte in EVENTS[ref][2].split()
             },
             family_actions=alternate_light if code in {"I1RM", "U5RM"} else None,
@@ -2390,6 +2391,23 @@ def orthowell_cases() -> Iterator[Case]:
         yield Case("orthowell", dialect, scenario(sid), {**queries, **targets})
 
 
+def mianchong_cases() -> Iterator[Case]:
+    """Both products, and the bed base under both kinds of name."""
+    from tests.test_mianchong_vectors import VECTORS
+
+    literals = {vector["id"]: bytes.fromhex(vector["expected_bytes"]) for vector in VECTORS}
+    # Pairing sends its own code. Settings and alarms start from what the bed reports, so
+    # tests/test_mianchong.py checks those frames with the reports they need.
+    for sid, prefixes in (
+        ("mianchong_sleep", ("BR", "A01")),
+        ("mianchong_sleep:mb_650", ("BN", "A01")),
+        ("mianchong_sleep:air_mattress", ("M01", "M03", "M13", "M14", "M20", "M26")),
+    ):
+        yield Case("mianchong", sid, scenario(sid), {
+            key: frame for key, frame in literals.items() if key.startswith(prefixes)
+        })
+
+
 def xpbase_cases() -> Iterator[Case]:
     from custom_components.adjustable_bed.profiles.xpbase import PROFILES
 
@@ -2663,6 +2681,7 @@ FAMILIES: tuple[Callable[[], Iterator[Case]], ...] = (
     myisense_cases,
     ahb_mybed_cases,
     orthowell_cases,
+    mianchong_cases,
     neuma_cases,
     emma_motion_cases,
     teralife_cases,

@@ -50,7 +50,7 @@ Devices & services > Adjustable Bed** and choose **Reconfigure**.
 | Beyond Sleep | [Beyond Sleep](beds/beyond-sleep.md) |
 | BlueTec | [BlueTec](beds/aireloom-adapt.md#ibedflex) |
 | Bob Mills Furniture | [MoodBase](beds/motomotion.md#moodbase) |
-| Bryte | [Bryte Balance](beds/bryte.md) |
+| Bryte | [Bryte Balance and BRYTE Bed & Sleep Service](beds/bryte.md) |
 | Caresse | [Vibradorm](beds/vibradorm.md) |
 | Carpe Diem Beds | [Linak](beds/linak.md), [Vindö](beds/vindo.md) |
 | Casper | [Casper Base](beds/casper-base.md), [Richmat](beds/richmat.md) |
@@ -171,6 +171,7 @@ Devices & services > Adjustable Bed** and choose **Reconfigure**.
 | NORA_CON / NORACON | [Okin](beds/okin-nframe.md) |
 | Nordic-Ergo | [Nordic-Ergo](beds/richmat.md#nordic-ergo) |
 | OCTO | [OCTO Smart Control](beds/octo.md), [OCTO-Intelligent Home](beds/octo-star2.md#octo-intelligent-home) |
+| Ogawa | [Mianchong Sleep](beds/mianchong.md) |
 | Okimat | [Okin](beds/okin-nframe.md) |
 | Okimiki | [Okimiki](beds/richmat.md#okimiki) |
 | OKIN | [M Line](beds/mline.md), [OKIN Smart Sleep](beds/smart-sleep.md), [Snore Monitor](beds/onlysnore.md), [BERUN](beds/berun.md) |
@@ -198,6 +199,7 @@ Devices & services > Adjustable Bed** and choose **Reconfigure**.
 | Resident | [Okin](beds/okin-nframe.md), [Okin CST](beds/okin-nframe.md#okin-cst) |
 | Restonic | [Keeson](beds/keeson.md), [Restonic app](beds/restonic.md), [Leisi](beds/leisi.md) in China |
 | Reverie | [Reverie](beds/reverie.md) |
+| riposa | [riposa remote](beds/vibradorm.md#riposa-remote) |
 | Rize | [Customatic](beds/okin-nframe.md#customatic-family) (Clarity, Remedy), [Kaidi](beds/kaidi.md) (Remedy III and newer Mouselet-based beds), [Okin](beds/okin-nframe.md), [Okin CST](beds/okin-nframe.md#okin-cst) (Sanctuary, Aviada, Bob, Contempo, II Carefree, II Clarity) |
 | RMT | [RMT-Relax](beds/cheerssleep.md#rmt-relax) |
 | Rondure | [Rt02 Rotobed (Rest Assist)](beds/langjue.md#rest-assist), [1500 Tilt Base](beds/keeson.md#rondure) |

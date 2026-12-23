@@ -55,6 +55,10 @@ and reachability query fail byte comparison with Active Sleep's length and
 XOR, AI Bed Adaptive's encrypted CRC format and SleepIQ's weighted checksum.
 Bryte splits one transaction into fixed 20-byte fragments with a distinct
 final fragment and no checksum. Both session routes use this framing.
+The first-generation mattress of the BRYTE Bed & Sleep Service app uses it too, on
+the same characteristics but without a session. All 99 frozen frames of that app
+match, so it is a profile on this codec. It is a separate bed type because the
+generations advertise different services, and each app refuses the other's models.
 
 The independently audited OkinComfortBed Ⅱ (Jalon) profile reproduces all of its
 control, current-time and alarm literals through `codec/keeson.py`. Its model
@@ -161,6 +165,13 @@ is the characteristic, and the alarm counts signed seconds from Monday in UTC. N
 other bed in the wire snapshot sends any of its movement, STOP, recall or
 anti-snore [frames](../../tests/auping_vectors.py).
 
+[Mianchong Sleep](../beds/mianchong.md) needs `codec/mianchong.py`. Its frame starts
+and ends with `7E` and escapes both `7E` and `5E`. None of its
+[frames](../../tests/fixtures/mianchong_vectors.json) is sent by another bed in the wire
+snapshot or built by another codec: Jiecang only ends with `7E`, and OCTO P1 escapes
+other bytes around a length field. The bed base and the air mattress share the frame
+and two command numbers but no payload, so one codec serves two controllers.
+
 [Sofasis](../beds/sofasis.md) sends compact JSON text that `codec/json_record.py`
 already writes byte for byte, so `codec/sofasis.py` only adds its typed movement and
 unit list records and the parsers for the list, status and information replies. No
@@ -200,6 +211,7 @@ docstring names its routes and their evidence.
 | Emma Motion | `codec/emma_motion.py` | `profiles/emma_motion.py` | [Emma Motion](../beds/emma-motion.md) | `tests/emma_motion_vectors.py` |
 | S-Matic | `codec/smatic.py` | `profiles/smatic.py` | [S-Matic](../beds/smatic.md) | `tests/smatic_vectors.py` |
 | Ortho-Well and OrthoWell Smart | `codec/orthowell.py` on `codec/ahb_mybed.py`, `codec/smart_air_bed.py` and `codec/smart_zone_bed.py` | `profiles/orthowell.py` | [Ortho-Well air mattresses](../beds/orthowell.md) | `tests/orthowell_vectors.py` |
+| Mianchong Sleep | `codec/mianchong.py` | `profiles/mianchong.py` | [Mianchong Sleep](../beds/mianchong.md) | `tests/test_mianchong_vectors.py` |
 | HHC `$#` frames: MotoMotion (from `main`), MotoSleep and Power Bob | `codec/motomotion.py` | `profiles/motomotion.py`, `profiles/motosleep.py` | [HHC `$#` frames](../beds/motomotion.md) | `tests/motomotion_vectors.py` |
 | Octo Star2 `68`…`16` keys: Octo Remote Star2, Spirit Adaptix, Swiss Sense, OCTO-Intelligent Home and PMT | `codec/octo_star2.py` | `profiles/swiss_sense.py`, `profiles/pmt.py` | [Octo Star2 receivers](../beds/octo-star2.md) | `tests/swiss_sense_vectors.py` |
 | INNOVA Sleep System `A5 5A 01 01` keys | `codec/innova_sleep.py` | `profiles/innova_sleep.py` | [INNOVA Sleep System](../beds/innova-sleep-system.md) | `tests/innova_sleep_vectors.py` |
@@ -208,7 +220,7 @@ docstring names its routes and their evidence.
 | Sleep Smarter (Ormatek) | `codec/sleep_smarter.py` | `profiles/sleep_smarter.py` | [Sleep Smarter](../beds/sleep-smarter.md) | `tests/sleep_smarter_vectors.py` |
 | Lenart wall bed | `codec/lenart_wall_bed.py` | `profiles/lenart_wall_bed.py` | [Lenart wall bed](../beds/lenart-wall-bed.md) | `tests/lenart_wall_bed_vectors.py` |
 | JMC400: Jensen Adjustable Sleep and Svane Remote | `codec/jmc.py` | `profiles/jmc.py` | [JMC400](../beds/jmc.md) | `tests/jmc_vectors.py` |
-| Vibradorm VMAT: generic route, Caresse, Werkmeister, VMAT, Froli Control and V-MAT Basic | `codec/vibradorm.py` | `profiles/vibradorm.py`, `profiles/vmatbasic.py` | [Vibradorm](../beds/vibradorm.md) | `tests/vibradorm_vectors.py` |
+| Vibradorm VMAT: generic route, Caresse, Werkmeister, VMAT, Froli Control, riposa remote and V-MAT Basic | `codec/vibradorm.py` | `profiles/vibradorm.py`, `profiles/vmatbasic.py` | [Vibradorm](../beds/vibradorm.md) | `tests/vibradorm_vectors.py` |
 | Langjue P1: Comfort Smart Bed, Alya Smart Bed and Rest Assist | `codec/langjue.py` | `profiles/langjue.py` | [Langjue](../beds/langjue.md) | `tests/test_langjue.py`, `tests/test_langjue_rest_assist.py` |
 
 Each family's guide lists the bed types it backs.
@@ -1166,6 +1178,14 @@ initialization and chair diagnostic builders have no selectable bed caller;
 they do not create controls or inferred feedback. No app, remote or measured
 hardware capability is inferred from shared UUIDs.
 
+## riposa remote
+
+riposa remote 1.5 (16) reproduces all its frozen frames through the Vibradorm
+codec, and its setup requests are VMAT's. No VMAT remote has its four motors,
+light and sync together, so it is its own app profile with two remotes. Its small
+controller subclass adds the two fixed positions, confirmed saves and a hold
+release that stays on the link the hold started on.
+
 
 ## HomeLink
 
@@ -1436,3 +1456,8 @@ offer more presets by firmware revision, switch the night light, send a stop
 without the usual gap, wait for each read's answer, and send the time in passes
 instead of reading it back. The two agree on all of that, so they are one bed
 type. Where their lists differ, the product and its firmware decide.
+
+All three apps read stored sleep reports the same way, through
+`codec/zleep_sleep.py`. The delete two of them offer is left out of the codec.
+`beds/zleep/nights.py` keeps the last night and an unfinished download by address
+in memory, never on disk, because a controller lives for one connection.

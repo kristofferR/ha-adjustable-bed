@@ -54,7 +54,7 @@ from ..controller_state import (
     StateKey,
     StateUpdate,
 )
-from ..errors import invalid
+from ..errors import BedNotConnectedError, invalid
 from ..execution import (
     HOLD_CEILING_MS,
     NO_EXECUTION_CAPABILITIES,
@@ -3262,6 +3262,22 @@ class BedController(GattWriter):
 
     async def async_prepare_disconnect(self, client: BleakClient) -> None:
         """Run protocol teardown before intentionally closing this live client."""
+
+    async def reconnect_to_stop(self, client: BleakClient | None) -> BedController:
+        """Return a new link's controller after STOP failed on this client.
+
+        A stalled link still says it is connected and would only be reused, so drop it.
+        """
+        if client is not None and client.is_connected:
+            await self._coordinator.async_disconnect(
+                "stop_unconfirmed", expected_session=lambda: self.client is client
+            )
+        if not await self._coordinator.async_ensure_connected(reset_timer=False):
+            raise BedNotConnectedError
+        controller = self._coordinator.controller
+        if controller is None:
+            raise BedNotConnectedError
+        return controller
 
     async def stop_keepalive(self) -> None:
         """Stop session-owned keepalive work before the link is released."""

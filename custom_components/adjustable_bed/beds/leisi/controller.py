@@ -202,16 +202,7 @@ class LeisiController(BedController):
         side = self.command_side or "both"
         _UNSTOPPED.setdefault(self._coordinator.address, set()).add(side)
         try:
-            if client is not None and client.is_connected:
-                # This link no longer answers, and a stalled one would only be reused.
-                await self._coordinator.async_disconnect(
-                    "stop_unconfirmed", expected_session=lambda: self.client is client
-                )
-            if not await self._coordinator.async_ensure_connected(reset_timer=False):
-                raise BedNotConnectedError
-            controller = self._coordinator.controller
-            if controller is None:
-                raise BedNotConnectedError
+            controller = await self.reconnect_to_stop(client)
             # A new link already sent it while connecting.
             await require_controller(controller, LeisiController)._stop_unstopped()
         except (BleakError, OSError) as err:

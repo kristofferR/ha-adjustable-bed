@@ -480,6 +480,11 @@ _BED_TRAITS: Final[dict[str, BedTraits]] = {
         persistent_connection=True, session_bound_stop=True, single_command_target=True,
         connection_timeout=30, reconnect_delay=2, preserve_unrelated_on_stop=True,
     ),
+    "bryte_sleep": replace(
+        _NO_ANGLES_SCOPED, owns_device_info_reads=True, allow_position_estimates=False,
+        persistent_connection=True, session_bound_stop=True, single_command_target=True,
+        connection_timeout=30, reconnect_delay=2, preserve_unrelated_on_stop=True,
+    ),
     "active_sleep": BedTraits(position_feedback=True, connection_scoped_state=True, persistent_connection=True, owns_device_info_reads=True),
     "paramount": BedTraits(position_feedback=True, connection_scoped_state=True, max_angles={"head": 75, "back": 75, "legs": 30, "feet": 30}),
     "myisense": replace(_NO_ANGLES_SCOPED, owns_device_info_reads=True, connection_timeout=15, cancellation_only_stop=True),
@@ -991,6 +996,10 @@ _BED_TRAITS: Final[dict[str, BedTraits]] = {
         session_bound_stop=True,
     ),
     "kingsdown": replace(_NO_ANGLES_SCOPED, owns_device_info_reads=True, single_address_native_both=False),
+    "mianchong_sleep": replace(
+        _NO_ANGLES_SCOPED, owns_device_info_reads=True, single_address_native_both=False,
+        allow_position_estimates=False, connection_timeout=10,
+    ),
     "instant_comfort": replace(_NO_ANGLES_SCOPED, owns_device_info_reads=True, single_address_native_both=False),
     "personal_comfort": replace(_NO_ANGLES_SCOPED, owns_device_info_reads=True, single_address_native_both=False),
     "aminach": replace(_NO_ANGLES_SCOPED, owns_device_info_reads=True, single_address_native_both=False),
@@ -1335,6 +1344,7 @@ _KINDS: Final[dict[str, DeviceKind]] = {
     "airwavy": DeviceKind.MATTRESS,
     "auto_pilot_2": DeviceKind.MATTRESS,
     "bryte": DeviceKind.MATTRESS,
+    "bryte_sleep": DeviceKind.MATTRESS,
     "intex": DeviceKind.MATTRESS,
     BED_TYPE_LOGICDATA_AIR_PUMP: DeviceKind.MATTRESS,
     "myisense_pump": DeviceKind.MATTRESS,
@@ -1419,6 +1429,7 @@ _VARIANT_KINDS: Final[dict[tuple[str, str], DeviceKind]] = {
         for air_unit in ("anm", "ras", "comfort_anm", "comfort_ras")
     },
     ("kingsdown", "pump"): DeviceKind.MATTRESS,
+    ("mianchong_sleep", "air_mattress"): DeviceKind.MATTRESS,
     **{
         (BED_TYPE_HEKA, model): DeviceKind.MATTRESS
         for model in heka.CHOICES if model not in heka.BASES
@@ -1471,6 +1482,8 @@ def _route_traits(resolved: str, protocol_variant: str | None) -> BedTraits:
     if resolved == BED_TYPE_HEKA and protocol_variant in heka.BASES:
         return replace(traits, no_angle_feedback=False, position_feedback=True, angle_sensors=True,
                        cancellation_only_stop=False)
+    if resolved == "mianchong_sleep" and protocol_variant == "air_mattress":
+        return replace(traits, cancellation_only_stop=True)
     if resolved == BED_TYPE_BTVIBRO and protocol_variant in BTVIBRO_MATTRESSES:
         # Nothing moves, and no setting replaces another.
         return replace(traits, cancellation_only_stop=True, queue_conflicting_commands=True)
@@ -1651,8 +1664,8 @@ MASSAGE_SETTING_UNUSED_BED_TYPES: Final = frozenset(
      "hjbed", "hush_base", "hush_remote", "hush_sleep_mm", "hush_sleep_sxb", "jalon",
      "leggett_lp_legacy", BED_TYPE_ADAPTIQ, "logicdata_air_pump", "lotus_slimflex", "luuna", "malouf_app", "mlily", BED_TYPE_MLILY_CLASSIC,
      BED_TYPE_COSYWORLD, "motion_bed", "motomotion", "motosleep", "octo", "okin_motionbed", "okin_rf_eco_bt",
-     "air_pedic", "kingsdown", BED_TYPE_BTVIBRO,
-     "sven", "sinca_comfort", "omazz_adjusto_iii", "personal_comfort", "instant_comfort", "roewa", "avek", "bryte", "active_sleep", "paramount", "qplus_app", "remacro", "resident", "reverie",
+     "air_pedic", "kingsdown", "mianchong_sleep", BED_TYPE_BTVIBRO,
+     "sven", "sinca_comfort", "omazz_adjusto_iii", "personal_comfort", "instant_comfort", "roewa", "avek", "bryte", "bryte_sleep", "active_sleep", "paramount", "qplus_app", "remacro", "resident", "reverie",
      BED_TYPE_REVERIE_REMOTE, BED_TYPE_SERTA_MOTION_SIGNATURE, "reverie_nightstand", "richmat_americanstar", "myside", "richmat_app", "richmat_app_sleep",
      "richmat_best_mattress", "richmat_blvd_home", "richmat_classic_apps",
      "richmat_harmony", "richmat_idealbed", "richmat_revive", "richmat_sleep_receiver",
