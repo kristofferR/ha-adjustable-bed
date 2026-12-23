@@ -586,15 +586,23 @@ class PairedBedCoordinator:
             target_children = {child for _, child in cancel_targets}
             # The topology decides whether an overlapping active group or cycle
             # is preempted as a whole or left to finish while this one waits.
-            # Deduplicate by wrapper identity (not ==) so single-address left
-            # and right wrappers both cancel their own side-scoped resources.
+            # When sides have independent scopes, deduplicate by wrapper id so
+            # single-address left/right wrappers each cancel their own scope;
+            # on a shared command timer, one physical cancel covers both sides.
             active_group = admission.active_group_targets
             if active_group:
                 group_overlaps = any(
                     active_side in cancel_sides for active_side, _ in active_group
                 )
                 group_children = list(
-                    {id(active_child): active_child for _, active_child in active_group}.values()
+                    {
+                        (
+                            active_child.operation_identity
+                            if topology.shared_command_timer
+                            else id(active_child)
+                        ): active_child
+                        for _, active_child in active_group
+                    }.values()
                 )
             else:
                 group_overlaps = any(
@@ -605,12 +613,16 @@ class PairedBedCoordinator:
                 cancel_scope = admission.active_group_resources or command_scope
                 for child in group_children:
                     child.request_command_cancel(resources=cancel_scope)
-            if len(targets) > 1:
-                # Multi-target operations (such as split-Both seeks or linked
-                # groups) may wait on group_lock or run another side first, so
-                # preempt overlapping in-flight single-side operations up front.
-                # Single-target replacements defer to their child scheduler so
-                # they atomically bypass disjoint waiting groups.
+            if (
+                not topology.shared_command_timer
+                and len({id(child) for _, child in targets}) > 1
+            ):
+                # Multi-target operations with side-scoped resources (such as
+                # split-Both seeks or non-native Both fan-out) may run one side
+                # before touching the other, so preempt overlapping in-flight
+                # single-side operations up front. Single-target replacements
+                # defer to their child scheduler to preserve queue bypass, and
+                # shared-timer receivers cancel both sides on the first write.
                 cancelled_singles: set[int] = set()
                 for active_side, active_child, active_resources in list(
                     admission.active_single_targets.values()
