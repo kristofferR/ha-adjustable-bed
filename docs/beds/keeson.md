@@ -4260,7 +4260,7 @@ separately advertising receivers, use the ordinary two-address combined bed.
 
 | Feature | Supported |
 |---------|-----------|
-| Motor control | ✅ Exact product-labelled held buttons, including dual-head and tilt/waist layouts |
+| Motor control | ✅ Exact product-labelled held buttons, including dual-head, tilt and lumbar layouts |
 | Hold until release | ✅ Every held button, as a [renewable hold](../SERVICES.md#renewable-holds) through `hold_control` |
 | Split sides | ✅ Opt-in Left / Right / Both for P1 products, one Bluetooth address |
 | P2 split sides | ❌ No side field in this six-byte protocol |
@@ -4268,20 +4268,31 @@ separately advertising receivers, use the ordinary two-address combined bed.
 | Massage | ✅ Product-specific steps, modes, timer, stop and nine custom patterns |
 | Lights | ✅ One light where the status reports it (RGB, M16, M19 and custom products), otherwise the product's toggle button; RGB and three brightness levels on eligible products |
 | Position feedback | ❌ No measured motor positions in this app |
-| Reported state | ✅ Massage timer, light state and RGB where reported |
+| Reported state | ✅ Massage timer (massage wave on M10), light state and RGB where reported |
 | Local bed configuration | ✅ Rename, clock sync, two three-slot alarm tables and wake-vibration dismissal |
 | Meditation | ✅ BLE start/stop on the four eligible product/name routes; repeat using HA automations |
 
 ##### Ergomotion 4.0 commands
 
 Every control below is exposed as a named HA button. Motion, preset, massage
-and light buttons start enabled in their card section; reset, music,
-demonstration and meditation start disabled. The Label column is the app's own,
-often an icon name; HA names a control by what it moves: simple and double
-heads and feet, a waist layout's head and a dual-head bed's first head are
-**Head** and **Foot**, its second head is **Head 2**, Level is **Massage level**
-and Timer is **Massage timer**. Held controls include hold metadata and work with
-`adjustable_bed.hold_control`. The control key is shown for automation use.
+and light buttons start enabled in their card section; reset, demonstration,
+meditation and M4's **M** start disabled. HA names a control after what the
+remote's screen shows, because the app's code often calls it something else:
+
+- Keys printed I, II or III are **Position I** to **Position III**. A printed M
+  is **Memory**, except on M4, whose M sends a key of unknown meaning.
+- Lumbar and head tilt follow the picture. M5's third motor and H's second pair
+  are the **Head tilt**; M21's extra motor is the **Lumbar**.
+- M6 draws the whole flat bed: **Head end tilt**, **Foot end tilt** and, for both
+  ends together, **Bed height**.
+- Dual-head products say Side A and Side B, and so do their buttons.
+- M10's star is **Star** and its wave key is **Massage wave**. M22's moon is
+  **Sleep**.
+- The key `100` is an X on H and M1, **Massage off**, and the whole bed on M2,
+  M3, M4 and M12, **Massage all**.
+
+Held controls include hold metadata and work with `adjustable_bed.hold_control`.
+The control key is shown for automation use.
 The table contains exactly the frames and sequences shipped in the controller.
 P1 examples show Both; a side-bound action replaces every P1 frame, including
 release, with the nine-byte frame for that same side.
@@ -4291,45 +4302,45 @@ then every 100 ms until the bounded hold ends. A regular button/cover-sized
 burst uses motor pulse count ×100 ms; `hold_control` accepts 1–60000 ms.
 A source reset chord is exposed as its own held **Reset chord** button.
 
-| Source control | HA control key | Label | Press bytes / sequence | Release |
+| Source control | HA control key | HA name | Press bytes / sequence | Release |
 |----------------|----------------|-------|------------------------|---------|
-| C001 | `c001` | Foot down | hold `04 02 00 00 00 08` | query ×3 |
-| C002 | `c002` | Foot down double | hold `04 02 00 00 00 20` | query ×3 |
-| C003 | `c003` | Foot down simple | hold `04 02 00 00 00 08` | query ×3 |
+| C001 | `c001` | Feet down | hold `04 02 00 00 00 08` | query ×3 |
+| C002 | `c002` | Feet down | hold `04 02 00 00 00 20` | query ×3 |
+| C003 | `c003` | Feet down | hold `04 02 00 00 00 08` | query ×3 |
 | C004 | `c004` | Foot tilt down | hold `04 02 00 00 00 A0` | query ×3 |
 | C005 | `c005` | Foot tilt up | hold `04 02 00 00 00 50` | query ×3 |
-| C006 | `c006` | Foot up | hold `04 02 00 00 00 04` | query ×3 |
-| C007 | `c007` | Foot up double | hold `04 02 00 00 00 10` | query ×3 |
-| C008 | `c008` | Foot up simple | hold `04 02 00 00 00 04` | query ×3 |
+| C006 | `c006` | Feet up | hold `04 02 00 00 00 04` | query ×3 |
+| C007 | `c007` | Feet up | hold `04 02 00 00 00 10` | query ×3 |
+| C008 | `c008` | Feet up | hold `04 02 00 00 00 04` | query ×3 |
 | C009 | `c009` | Head down | hold `04 02 00 00 00 02` | query ×3 |
-| C010 | `c010` | Head down side1 | hold `04 02 00 00 00 02` | query ×3 |
-| C011 | `c011` | Head down side2 | hold `04 02 00 00 00 08` | query ×3 |
-| C012 | `c012` | Head down simple | hold `04 02 00 00 00 02` | query ×3 |
+| C010 | `c010` | Side A head down | hold `04 02 00 00 00 02` | query ×3 |
+| C011 | `c011` | Side B head down | hold `04 02 00 00 00 08` | query ×3 |
+| C012 | `c012` | Head down | hold `04 02 00 00 00 02` | query ×3 |
 | C013 | `c013` | Head tilt down | hold `04 02 00 00 00 20` | query ×3 |
 | C014 | `c014` | Head tilt up | hold `04 02 00 00 00 10` | query ×3 |
 | C015 | `c015` | Head up | hold `04 02 00 00 00 01` | query ×3 |
-| C016 | `c016` | Head up side1 | hold `04 02 00 00 00 01` | query ×3 |
-| C017 | `c017` | Head up side2 | hold `04 02 00 00 00 04` | query ×3 |
-| C018 | `c018` | Head up simple | hold `04 02 00 00 00 01` | query ×3 |
-| C019 | `c019` | Waist down | hold `04 02 00 00 00 80` | query ×3 |
-| C020 | `c020` | Waist head down | hold `04 02 00 00 00 02` | query ×3 |
-| C021 | `c021` | Waist head up | hold `04 02 00 00 00 01` | query ×3 |
-| C022 | `c022` | Waist up | hold `04 02 00 00 00 40` | query ×3 |
-| C023 | `c023` | Foot massage down | `04 02 01 00 00 00`; wait 300 ms; query ×3 | none |
-| C024 | `c024` | Foot massage up | `04 02 00 00 04 00`; wait 300 ms; query ×3 | none |
-| C025 | `c025` | Head massage down | `04 02 00 80 00 00`; wait 300 ms; query ×3 | none |
-| C026 | `c026` | Head massage up | `04 02 00 00 08 00`; wait 300 ms; query ×3 | none |
+| C016 | `c016` | Side A head up | hold `04 02 00 00 00 01` | query ×3 |
+| C017 | `c017` | Side B head up | hold `04 02 00 00 00 04` | query ×3 |
+| C018 | `c018` | Head up | hold `04 02 00 00 00 01` | query ×3 |
+| C019 | `c019` | Lumbar down | hold `04 02 00 00 00 80` | query ×3 |
+| C020 | `c020` | Head down | hold `04 02 00 00 00 02` | query ×3 |
+| C021 | `c021` | Head up | hold `04 02 00 00 00 01` | query ×3 |
+| C022 | `c022` | Lumbar up | hold `04 02 00 00 00 40` | query ×3 |
+| C023 | `c023` | Massage foot down | `04 02 01 00 00 00`; wait 300 ms; query ×3 | none |
+| C024 | `c024` | Massage foot up | `04 02 00 00 04 00`; wait 300 ms; query ×3 | none |
+| C025 | `c025` | Massage head down | `04 02 00 80 00 00`; wait 300 ms; query ×3 | none |
+| C026 | `c026` | Massage head up | `04 02 00 00 08 00`; wait 300 ms; query ×3 | none |
 | C027 | `c027` | Brightness high | RGB at 100% | none |
 | C028 | `c028` | Brightness low | RGB at 20% | none |
 | C029 | `c029` | Brightness medium | RGB at 60% | none |
 | C030 | `c030` | Flat | `04 02 08 00 00 00`; wait 500 ms; query ×3 | none |
-| C031 | `c031` | Flat double | `04 02 08 00 00 00`; wait 500 ms; query ×3 | none |
-| C032 | `c032` | Flat simple | `04 02 08 00 00 00`; wait 500 ms; query ×3 | none |
-| C033 | `c033` | Waist flat | `04 02 08 00 00 00`; wait 500 ms; query ×3 | none |
-| C034 | `c034` | Waist Zero G | `04 02 00 00 10 00` | none |
-| C035 | `c035` | Zero G | `04 02 00 00 10 00` | none |
-| C036 | `c036` | Zero G double | `04 02 00 00 10 00` | none |
-| C037 | `c037` | Light toggle | `04 02 00 02 00 00`; wait 300 ms; query ×3 | none |
+| C031 | `c031` | Flat | `04 02 08 00 00 00`; wait 500 ms; query ×3 | none |
+| C032 | `c032` | Flat | `04 02 08 00 00 00`; wait 500 ms; query ×3 | none |
+| C033 | `c033` | Flat | `04 02 08 00 00 00`; wait 500 ms; query ×3 | none |
+| C034 | `c034` | Zero gravity | `04 02 00 00 10 00` | none |
+| C035 | `c035` | Zero gravity | `04 02 00 00 10 00` | none |
+| C036 | `c036` | Zero gravity | `04 02 00 00 10 00` | none |
+| C037 | `c037` | Under-bed light entity | `04 02 00 02 00 00`; wait 300 ms; query ×3 | none |
 | C038 | `c038` | Foot massage | `04 02 00 00 04 00`; wait 300 ms; query ×3 | none |
 | C039 | `c039` | Foot massage | `04 02 00 00 04 00`; wait 300 ms; query ×3 | none |
 | C040 | `c040` | Head massage | `04 02 00 00 08 00`; wait 300 ms; query ×3 | none |
@@ -4339,337 +4350,337 @@ A source reset chord is exposed as its own held **Reset chord** button.
 | C044 | `c044` | Memory | hold `04 02 00 01 00 00` | query ×3 |
 | C045 | `c045` | Relax | hold `04 02 00 00 20 00` | query ×3 |
 | C046 | `c046` | TV | hold `04 02 00 00 40 00` | query ×3 |
-| C047 | `c047` | Foot down | hold `04 02 00 00 00 08` | query ×3 |
-| C048 | `c048` | Foot up | hold `04 02 00 00 00 04` | query ×3 |
-| C049 | `c049` | Anti Snore | hold `E5 FE 16 00 80 00 00 86` | `E5 FE 16 00 00 00 00 06` |
+| C047 | `c047` | Feet down | hold `04 02 00 00 00 08` | query ×3 |
+| C048 | `c048` | Feet up | hold `04 02 00 00 00 04` | query ×3 |
+| C049 | `c049` | Position I | hold `E5 FE 16 00 80 00 00 86` | `E5 FE 16 00 00 00 00 06` |
 | C050 | `c050` | Flat | `E5 FE 16 00 00 00 08 FE` | none |
-| C051 | `c051` | Foot Down | hold `E5 FE 16 08 00 00 00 FE` | `E5 FE 16 00 00 00 00 06` |
-| C052 | `c052` | Foot Up | hold `E5 FE 16 04 00 00 00 02` | `E5 FE 16 00 00 00 00 06` |
-| C053 | `c053` | Head Down | hold `E5 FE 16 02 00 00 00 04` | `E5 FE 16 00 00 00 00 06` |
-| C054 | `c054` | Head Up | hold `E5 FE 16 01 00 00 00 05` | `E5 FE 16 00 00 00 00 06` |
-| C055 | `c055` | Level | `E5 FE 16 00 01 00 00 05` | none |
-| C056 | `c056` | Light | `E5 FE 16 00 00 02 00 04` | none |
-| C057 | `c057` | Lumbar Down | hold `E5 FE 16 80 00 00 00 86` | `E5 FE 16 00 00 00 00 06` |
-| C058 | `c058` | Lumbar Up | hold `E5 FE 16 40 00 00 00 C6` | `E5 FE 16 00 00 00 00 06` |
-| C059 | `c059` | Massage Foot Add | `E5 FE 16 00 04 00 00 02`; wait 300 ms; `E5 FE 16 00 00 00 00 06` | none |
-| C060 | `c060` | Massage Head Add | `E5 FE 16 00 08 00 00 FE`; wait 300 ms; `E5 FE 16 00 00 00 00 06` | none |
-| C061 | `c061` | Massage Lumbar Add | `E5 FE 16 00 00 40 00 C6`; wait 300 ms; `E5 FE 16 00 00 00 00 06` | none |
-| C062 | `c062` | Massage Mode1 | wait 300 ms; `E5 FE 16 00 00 00 00 06`; `E5 FE 16 00 00 10 00 F6` | none |
-| C063 | `c063` | Massage Mode2 | `E5 FE 16 00 00 20 00 E6`; wait 300 ms; `E5 FE 16 00 00 00 00 06` | none |
-| C064 | `c064` | Massage Mode3 | `E5 FE 16 00 00 08 00 FE`; wait 300 ms; `E5 FE 16 00 00 00 00 06` | none |
-| C065 | `c065` | Read | hold `E5 FE 16 00 20 00 00 E6` | `E5 FE 16 00 00 00 00 06` |
+| C051 | `c051` | Feet down | hold `E5 FE 16 08 00 00 00 FE` | `E5 FE 16 00 00 00 00 06` |
+| C052 | `c052` | Feet up | hold `E5 FE 16 04 00 00 00 02` | `E5 FE 16 00 00 00 00 06` |
+| C053 | `c053` | Head down | hold `E5 FE 16 02 00 00 00 04` | `E5 FE 16 00 00 00 00 06` |
+| C054 | `c054` | Head up | hold `E5 FE 16 01 00 00 00 05` | `E5 FE 16 00 00 00 00 06` |
+| C055 | `c055` | Massage off | `E5 FE 16 00 01 00 00 05` | none |
+| C056 | `c056` | Toggle light | `E5 FE 16 00 00 02 00 04` | none |
+| C057 | `c057` | Lumbar down | hold `E5 FE 16 80 00 00 00 86` | `E5 FE 16 00 00 00 00 06` |
+| C058 | `c058` | Lumbar up | hold `E5 FE 16 40 00 00 00 C6` | `E5 FE 16 00 00 00 00 06` |
+| C059 | `c059` | Massage foot up | `E5 FE 16 00 04 00 00 02`; wait 300 ms; `E5 FE 16 00 00 00 00 06` | none |
+| C060 | `c060` | Massage head up | `E5 FE 16 00 08 00 00 FE`; wait 300 ms; `E5 FE 16 00 00 00 00 06` | none |
+| C061 | `c061` | Massage lumbar add | `E5 FE 16 00 00 40 00 C6`; wait 300 ms; `E5 FE 16 00 00 00 00 06` | none |
+| C062 | `c062` | Massage mode 1 | wait 300 ms; `E5 FE 16 00 00 00 00 06`; `E5 FE 16 00 00 10 00 F6` | none |
+| C063 | `c063` | Massage mode 2 | `E5 FE 16 00 00 20 00 E6`; wait 300 ms; `E5 FE 16 00 00 00 00 06` | none |
+| C064 | `c064` | Massage mode 3 | `E5 FE 16 00 00 08 00 FE`; wait 300 ms; `E5 FE 16 00 00 00 00 06` | none |
+| C065 | `c065` | Position II | hold `E5 FE 16 00 20 00 00 E6` | `E5 FE 16 00 00 00 00 06` |
 | C066 | `c066` | Reset | hold `E5 FE 16 00 10 00 08 EE` | `E5 FE 16 00 00 00 00 06` |
-| C067 | `c067` | Tilt Down | hold `E5 FE 16 20 00 00 00 E6` | `E5 FE 16 00 00 00 00 06` |
-| C068 | `c068` | Tilt Up | hold `E5 FE 16 10 00 00 00 F6` | `E5 FE 16 00 00 00 00 06` |
-| C069 | `c069` | Tv | hold `E5 FE 16 00 40 00 00 C6` | `E5 FE 16 00 00 00 00 06` |
-| C070 | `c070` | Zero G | `E5 FE 16 00 10 00 00 F6` | none |
-| C071 | `c071` | Anti Snore | hold `04 02 00 00 80 00` | query ×3 |
+| C067 | `c067` | Head tilt down | hold `E5 FE 16 20 00 00 00 E6` | `E5 FE 16 00 00 00 00 06` |
+| C068 | `c068` | Head tilt up | hold `E5 FE 16 10 00 00 00 F6` | `E5 FE 16 00 00 00 00 06` |
+| C069 | `c069` | Position III | hold `E5 FE 16 00 40 00 00 C6` | `E5 FE 16 00 00 00 00 06` |
+| C070 | `c070` | Zero gravity | `E5 FE 16 00 10 00 00 F6` | none |
+| C071 | `c071` | Anti-snore | hold `04 02 00 00 80 00` | query ×3 |
 | C072 | `c072` | Flat | `04 02 08 00 00 00` | none |
-| C073 | `c073` | Foot Down | hold `04 02 00 00 00 08` | query ×3 |
-| C074 | `c074` | Foot Up | hold `04 02 00 00 00 04` | query ×3 |
-| C075 | `c075` | Head Down | hold `04 02 00 00 00 02` | query ×3 |
-| C076 | `c076` | Head Up | hold `04 02 00 00 00 01` | query ×3 |
-| C077 | `c077` | Light | `04 02 00 02 00 00` | none |
-| C078 | `c078` | Lounge | hold `04 02 00 01 00 00` | query ×3 |
-| C079 | `c079` | Massage Foot Add | `04 02 00 00 04 00`; wait 300 ms; query ×3 | none |
-| C080 | `c080` | Massage Head Add | `04 02 00 00 08 00`; wait 300 ms; query ×3 | none |
+| C073 | `c073` | Feet down | hold `04 02 00 00 00 08` | query ×3 |
+| C074 | `c074` | Feet up | hold `04 02 00 00 00 04` | query ×3 |
+| C075 | `c075` | Head down | hold `04 02 00 00 00 02` | query ×3 |
+| C076 | `c076` | Head up | hold `04 02 00 00 00 01` | query ×3 |
+| C077 | `c077` | Toggle light | `04 02 00 02 00 00` | none |
+| C078 | `c078` | Star | hold `04 02 00 01 00 00` | query ×3 |
+| C079 | `c079` | Massage foot up | `04 02 00 00 04 00`; wait 300 ms; query ×3 | none |
+| C080 | `c080` | Massage head up | `04 02 00 00 08 00`; wait 300 ms; query ×3 | none |
 | C081 | `c081` | Reset | hold `04 02 08 00 10 00` | query ×3 |
-| C082 | `c082` | Timer | `04 02 04 00 00 00`; wait 300 ms; query ×3 | none |
-| C083 | `c083` | Tv | hold `04 02 00 00 40 00` | query ×3 |
-| C084 | `c084` | Zero G | `04 02 00 00 10 00` | none |
+| C082 | `c082` | Massage wave | `04 02 04 00 00 00`; wait 300 ms; query ×3 | none |
+| C083 | `c083` | TV | hold `04 02 00 00 40 00` | query ×3 |
+| C084 | `c084` | Zero gravity | `04 02 00 00 10 00` | none |
 | C085 | `c085` | Flat | `04 02 08 00 00 00` | none |
 | C085_reset | `c085_reset` | Reset chord | hold `04 02 08 00 10 00` | query ×3 |
-| C086 | `c086` | Foot Down | hold `04 02 00 00 00 08` | query ×3 |
-| C087 | `c087` | Foot Up | hold `04 02 00 00 00 04` | query ×3 |
-| C088 | `c088` | Head Down | hold `04 02 00 00 00 02` | query ×3 |
-| C089 | `c089` | Head Up | hold `04 02 00 00 00 01` | query ×3 |
-| C090 | `c090` | Light | `04 02 00 02 00 00` | none |
-| C091 | `c091` | Lounge | hold `04 02 00 00 20 00` | query ×3 |
-| C092 | `c092` | Massage Foot Add | `04 02 00 00 04 00`; wait 300 ms; query ×3 | none |
-| C093 | `c093` | Massage Head Add | `04 02 00 00 08 00`; wait 300 ms; query ×3 | none |
-| C094 | `c094` | Massage Stop | `04 02 02 00 00 00` | none |
-| C095 | `c095` | Music | hold `04 02 00 01 00 00` | query ×3 |
-| C096 | `c096` | Zero G | `04 02 00 00 10 00` | none |
-| C096_reset | `c096_reset` | Reset chord | hold `04 02 08 00 10 00` | query ×3 |
+| C086 | `c086` | Feet down | hold `04 02 00 00 00 08` | query ×3 |
+| C087 | `c087` | Feet up | hold `04 02 00 00 00 04` | query ×3 |
+| C088 | `c088` | Head down | hold `04 02 00 00 00 02` | query ×3 |
+| C089 | `c089` | Head up | hold `04 02 00 00 00 01` | query ×3 |
+| C090 | `c090` | Toggle light | `04 02 00 02 00 00` | none |
+| C091 | `c091` | Position II | hold `04 02 00 00 20 00` | query ×3 |
+| C092 | `c092` | Massage foot up | `04 02 00 00 04 00`; wait 300 ms; query ×3 | none |
+| C093 | `c093` | Massage head up | `04 02 00 00 08 00`; wait 300 ms; query ×3 | none |
+| C094 | `c094` | Massage stop | `04 02 02 00 00 00` | none |
+| C095 | `c095` | Position I | hold `04 02 00 01 00 00` | query ×3 |
+| C096 | `c096` | Zero gravity | `04 02 00 00 10 00` | none |
+| C096_reset | `c096_reset` | Reset chord 2 | hold `04 02 08 00 10 00` | query ×3 |
 | C097 | `c097` | Flat | `E5 FE 16 00 00 00 08 FE` | none |
 | C097_reset | `c097_reset` | Reset chord | hold `E5 FE 16 00 10 00 08 EE` | `E5 FE 16 00 00 00 00 06` |
-| C098 | `c098` | Foot Down | hold `E5 FE 16 08 00 00 00 FE` | `E5 FE 16 00 00 00 00 06` |
-| C099 | `c099` | Foot Up | hold `E5 FE 16 04 00 00 00 02` | `E5 FE 16 00 00 00 00 06` |
-| C100 | `c100` | Head Down | hold `E5 FE 16 02 00 00 00 04` | `E5 FE 16 00 00 00 00 06` |
-| C101 | `c101` | Head Up | hold `E5 FE 16 01 00 00 00 05` | `E5 FE 16 00 00 00 00 06` |
-| C102 | `c102` | Light | `E5 FE 16 00 00 02 00 04` | none |
-| C103 | `c103` | Lounge | hold `E5 FE 16 00 40 00 00 C6` | `E5 FE 16 00 00 00 00 06` |
-| C104 | `c104` | Massage Foot Add | `E5 FE 16 00 04 00 00 02`; wait 300 ms; `E5 FE 16 00 00 00 00 06` | none |
-| C105 | `c105` | Massage Head Add | `E5 FE 16 00 08 00 00 FE`; wait 300 ms; `E5 FE 16 00 00 00 00 06` | none |
-| C106 | `c106` | Massage Stop | `E5 FE 16 00 00 00 02 04` | none |
-| C107 | `c107` | Music | hold `E5 FE 16 00 20 00 00 E6` | `E5 FE 16 00 00 00 00 06` |
-| C108 | `c108` | Zero G | `E5 FE 16 00 10 00 00 F6` | none |
-| C108_reset | `c108_reset` | Reset chord | hold `E5 FE 16 00 10 00 08 EE` | `E5 FE 16 00 00 00 00 06` |
+| C098 | `c098` | Feet down | hold `E5 FE 16 08 00 00 00 FE` | `E5 FE 16 00 00 00 00 06` |
+| C099 | `c099` | Feet up | hold `E5 FE 16 04 00 00 00 02` | `E5 FE 16 00 00 00 00 06` |
+| C100 | `c100` | Head down | hold `E5 FE 16 02 00 00 00 04` | `E5 FE 16 00 00 00 00 06` |
+| C101 | `c101` | Head up | hold `E5 FE 16 01 00 00 00 05` | `E5 FE 16 00 00 00 00 06` |
+| C102 | `c102` | Toggle light | `E5 FE 16 00 00 02 00 04` | none |
+| C103 | `c103` | Position II | hold `E5 FE 16 00 40 00 00 C6` | `E5 FE 16 00 00 00 00 06` |
+| C104 | `c104` | Massage foot up | `E5 FE 16 00 04 00 00 02`; wait 300 ms; `E5 FE 16 00 00 00 00 06` | none |
+| C105 | `c105` | Massage head up | `E5 FE 16 00 08 00 00 FE`; wait 300 ms; `E5 FE 16 00 00 00 00 06` | none |
+| C106 | `c106` | Massage stop | `E5 FE 16 00 00 00 02 04` | none |
+| C107 | `c107` | Position I | hold `E5 FE 16 00 20 00 00 E6` | `E5 FE 16 00 00 00 00 06` |
+| C108 | `c108` | Zero gravity | `E5 FE 16 00 10 00 00 F6` | none |
+| C108_reset | `c108_reset` | Reset chord 2 | hold `E5 FE 16 00 10 00 08 EE` | `E5 FE 16 00 00 00 00 06` |
 | C110 | `c110` | Flat | `04 02 08 00 00 00` | none |
-| C111 | `c111` | Foot Up | hold `04 02 00 00 00 04` | query ×3 |
-| C112 | `c112` | Head Down | hold `04 02 00 00 00 02` | query ×3 |
-| C113 | `c113` | Head Up | hold `04 02 00 00 00 01` | query ×3 |
-| C114 | `c114` | Light | `04 02 00 02 00 00` | none |
-| C115 | `c115` | Massage Foot Add | `04 02 00 00 04 00`; wait 300 ms; query ×3 | none |
-| C116 | `c116` | Massage Head Add | `04 02 00 00 08 00`; wait 300 ms; query ×3 | none |
-| C117 | `c117` | Read | hold `04 02 00 00 20 00` | query ×3 |
-| C118 | `c118` | TV | hold `04 02 00 00 40 00` | query ×3 |
-| C119 | `c119` | Timer | `04 02 00 00 02 00`; wait 300 ms; query ×3 | none |
-| C120 | `c120` | Zero G | `04 02 00 00 10 00` | none |
-| C121 | `c121` | Foot down | hold `04 02 00 00 00 08` | query ×3 |
-| C122 | `c122` | Anti snore | hold `04 02 00 00 80 00` | query ×3 |
+| C111 | `c111` | Feet up | hold `04 02 00 00 00 04` | query ×3 |
+| C112 | `c112` | Head down | hold `04 02 00 00 00 02` | query ×3 |
+| C113 | `c113` | Head up | hold `04 02 00 00 00 01` | query ×3 |
+| C114 | `c114` | Toggle light | `04 02 00 02 00 00` | none |
+| C115 | `c115` | Massage foot up | `04 02 00 00 04 00`; wait 300 ms; query ×3 | none |
+| C116 | `c116` | Massage head up | `04 02 00 00 08 00`; wait 300 ms; query ×3 | none |
+| C117 | `c117` | Position I | hold `04 02 00 00 20 00` | query ×3 |
+| C118 | `c118` | Position II | hold `04 02 00 00 40 00` | query ×3 |
+| C119 | `c119` | Massage timer | `04 02 00 00 02 00`; wait 300 ms; query ×3 | none |
+| C120 | `c120` | Zero gravity | `04 02 00 00 10 00` | none |
+| C121 | `c121` | Feet down | hold `04 02 00 00 00 08` | query ×3 |
+| C122 | `c122` | Anti-snore | hold `04 02 00 00 80 00` | query ×3 |
 | C123 | `c123` | Flat | `04 02 08 00 00 00` | none |
-| C124 | `c124` | Foot down | hold `04 02 00 00 00 08` | query ×3 |
-| C125 | `c125` | Foot up | hold `04 02 00 00 00 04` | query ×3 |
+| C124 | `c124` | Feet down | hold `04 02 00 00 00 08` | query ×3 |
+| C125 | `c125` | Feet up | hold `04 02 00 00 00 04` | query ×3 |
 | C126 | `c126` | Head down | hold `04 02 00 00 00 02` | query ×3 |
 | C127 | `c127` | Head up | hold `04 02 00 00 00 01` | query ×3 |
 | C128 | `c128` | Massage all | `04 02 00 00 01 00`; wait 300 ms; query ×3 | none |
 | C129 | `c129` | Massage foot | `04 02 00 00 04 00`; wait 300 ms; query ×3 | none |
 | C130 | `c130` | Massage head | `04 02 00 00 08 00`; wait 300 ms; query ×3 | none |
 | C131 | `c131` | Massage timer | `04 02 00 00 02 00`; wait 300 ms; query ×3 | none |
-| C132 | `c132` | Tv | hold `04 02 00 00 40 00` | query ×3 |
-| C133 | `c133` | Zero G | `04 02 00 00 10 00` | none |
+| C132 | `c132` | TV | hold `04 02 00 00 40 00` | query ×3 |
+| C133 | `c133` | Zero gravity | `04 02 00 00 10 00` | none |
 | C134 | `c134` | Flat | `04 02 08 00 00 00` | none |
-| C135 | `c135` | Foot Up | hold `04 02 00 00 00 04` | query ×3 |
-| C136 | `c136` | Head Down | hold `04 02 00 00 00 02` | query ×3 |
-| C137 | `c137` | Head Up | hold `04 02 00 00 00 01` | query ×3 |
-| C138 | `c138` | Light | `04 02 00 02 00 00`; wait 300 ms; query ×3 | none |
-| C139 | `c139` | Massage Foot Add | `04 02 00 00 04 00`; wait 300 ms; query ×3 | none |
-| C140 | `c140` | Massage Head Add | `04 02 00 00 08 00`; wait 300 ms; query ×3 | none |
-| C141 | `c141` | Read | hold `04 02 00 00 20 00` | query ×3 |
-| C142 | `c142` | TV | hold `04 02 00 00 40 00` | query ×3 |
-| C143 | `c143` | Timer | `04 02 00 00 02 00`; wait 300 ms; query ×3 | none |
+| C135 | `c135` | Feet up | hold `04 02 00 00 00 04` | query ×3 |
+| C136 | `c136` | Head down | hold `04 02 00 00 00 02` | query ×3 |
+| C137 | `c137` | Head up | hold `04 02 00 00 00 01` | query ×3 |
+| C138 | `c138` | Under-bed light entity | `04 02 00 02 00 00`; wait 300 ms; query ×3 | none |
+| C139 | `c139` | Massage foot up | `04 02 00 00 04 00`; wait 300 ms; query ×3 | none |
+| C140 | `c140` | Massage head up | `04 02 00 00 08 00`; wait 300 ms; query ×3 | none |
+| C141 | `c141` | Position I | hold `04 02 00 00 20 00` | query ×3 |
+| C142 | `c142` | Position II | hold `04 02 00 00 40 00` | query ×3 |
+| C143 | `c143` | Massage timer | `04 02 00 00 02 00`; wait 300 ms; query ×3 | none |
 | C144 | `c144` | Brightness high | RGB at 100% | none |
 | C145 | `c145` | Brightness low | RGB at 20% | none |
 | C146 | `c146` | Brightness medium | RGB at 60% | none |
-| C147 | `c147` | Foot down | hold `04 02 00 00 00 08` | query ×3 |
-| C148 | `c148` | Anti Snore | hold `04 02 00 00 80 00` | query ×3 |
+| C147 | `c147` | Feet down | hold `04 02 00 00 00 08` | query ×3 |
+| C148 | `c148` | Anti-snore | hold `04 02 00 00 80 00` | query ×3 |
 | C149 | `c149` | Flat | `04 02 08 00 00 00`; wait 300 ms; query ×3 | none |
-| C150 | `c150` | Foot Up | hold `04 02 00 00 00 04` | query ×3 |
-| C151 | `c151` | Head Down | hold `04 02 00 00 00 02` | query ×3 |
-| C152 | `c152` | Head Up | hold `04 02 00 00 00 01` | query ×3 |
-| C153 | `c153` | Light | `04 02 00 02 00 00` | none |
-| C154 | `c154` | Lumbar Down | hold `04 02 00 00 00 80` | query ×3 |
-| C155 | `c155` | Lumbar Up | hold `04 02 00 00 00 40` | query ×3 |
-| C156 | `c156` | Massage Foot Add | `04 02 00 00 04 00`; wait 300 ms; query ×3 | none |
-| C157 | `c157` | Massage Head Add | `04 02 00 00 08 00`; wait 300 ms; query ×3 | none |
-| C158 | `c158` | Read | hold `04 02 00 00 20 00` | query ×3 |
-| C159 | `c159` | TV | hold `04 02 00 00 40 00` | query ×3 |
-| C160 | `c160` | Timer | `04 02 00 00 02 00`; wait 300 ms; query ×3 | none |
-| C161 | `c161` | Zero G | `04 02 00 00 10 00` | none |
-| C162 | `c162` | Foot down | hold `04 02 00 00 00 08` | query ×3 |
-| C163 | `c163` | Music | hold `04 02 00 01 00 00` | query ×3 |
+| C150 | `c150` | Feet up | hold `04 02 00 00 00 04` | query ×3 |
+| C151 | `c151` | Head down | hold `04 02 00 00 00 02` | query ×3 |
+| C152 | `c152` | Head up | hold `04 02 00 00 00 01` | query ×3 |
+| C153 | `c153` | Toggle light | `04 02 00 02 00 00` | none |
+| C154 | `c154` | Lumbar down | hold `04 02 00 00 00 80` | query ×3 |
+| C155 | `c155` | Lumbar up | hold `04 02 00 00 00 40` | query ×3 |
+| C156 | `c156` | Massage foot up | `04 02 00 00 04 00`; wait 300 ms; query ×3 | none |
+| C157 | `c157` | Massage head up | `04 02 00 00 08 00`; wait 300 ms; query ×3 | none |
+| C158 | `c158` | Position I | hold `04 02 00 00 20 00` | query ×3 |
+| C159 | `c159` | Position II | hold `04 02 00 00 40 00` | query ×3 |
+| C160 | `c160` | Massage timer | `04 02 00 00 02 00`; wait 300 ms; query ×3 | none |
+| C161 | `c161` | Zero gravity | `04 02 00 00 10 00` | none |
+| C162 | `c162` | Feet down | hold `04 02 00 00 00 08` | query ×3 |
+| C163 | `c163` | Position I | hold `04 02 00 01 00 00` | query ×3 |
 | C164 | `c164` | Flat | `04 02 08 00 00 00`; wait 500 ms; query ×3 | none |
-| C165 | `c165` | Foot down | hold `04 02 00 00 00 08` | query ×3 |
-| C166 | `c166` | Foot up | hold `04 02 00 00 00 04` | query ×3 |
+| C165 | `c165` | Feet down | hold `04 02 00 00 00 08` | query ×3 |
+| C166 | `c166` | Feet up | hold `04 02 00 00 00 04` | query ×3 |
 | C167 | `c167` | Head down | hold `04 02 00 00 00 02` | query ×3 |
 | C168 | `c168` | Head up | hold `04 02 00 00 00 01` | query ×3 |
-| C169 | `c169` | Light | `04 02 00 02 00 00` | none |
+| C169 | `c169` | Toggle light | `04 02 00 02 00 00` | none |
 | C170 | `c170` | Massage foot | `04 02 00 00 04 00`; wait 300 ms; query ×3 | none |
-| C171 | `c171` | Read | hold `04 02 00 00 20 00` | query ×3 |
-| C172 | `c172` | Tv | hold `04 02 00 00 40 00` | query ×3 |
-| C173 | `c173` | Zero G | `04 02 00 00 10 00` | none |
-| C174 | `c174` | Music | hold `04 02 00 00 80 00` | query ×3 |
+| C171 | `c171` | Position II | hold `04 02 00 00 20 00` | query ×3 |
+| C172 | `c172` | Position III | hold `04 02 00 00 40 00` | query ×3 |
+| C173 | `c173` | Zero gravity | `04 02 00 00 10 00` | none |
+| C174 | `c174` | Position I | hold `04 02 00 00 80 00` | query ×3 |
 | C175 | `c175` | Flat | `04 02 08 00 00 00`; wait 500 ms; query ×3 | none |
-| C176 | `c176` | Foot down | hold `04 02 00 00 00 08` | query ×3 |
-| C177 | `c177` | Foot up | hold `04 02 00 00 00 04` | query ×3 |
+| C176 | `c176` | Feet down | hold `04 02 00 00 00 08` | query ×3 |
+| C177 | `c177` | Feet up | hold `04 02 00 00 00 04` | query ×3 |
 | C178 | `c178` | Head down | hold `04 02 00 00 00 02` | query ×3 |
 | C179 | `c179` | Head up | hold `04 02 00 00 00 01` | query ×3 |
-| C180 | `c180` | Light | `04 02 00 02 00 00`; wait 300 ms; query ×3 | none |
-| C181 | `c181` | Read | hold `04 02 00 00 20 00` | query ×3 |
-| C182 | `c182` | Tv | hold `04 02 00 00 40 00` | query ×3 |
-| C183 | `c183` | Zero G | `04 02 00 00 10 00` | none |
+| C180 | `c180` | Under-bed light entity | `04 02 00 02 00 00`; wait 300 ms; query ×3 | none |
+| C181 | `c181` | Position II | hold `04 02 00 00 20 00` | query ×3 |
+| C182 | `c182` | Position III | hold `04 02 00 00 40 00` | query ×3 |
+| C183 | `c183` | Zero gravity | `04 02 00 00 10 00` | none |
 | C184 | `c184` | Brightness high | RGB at 100% | none |
 | C185 | `c185` | Brightness low | RGB at 20% | none |
 | C186 | `c186` | Brightness medium | RGB at 60% | none |
 | C187 | `c187` | Flat | `04 02 08 00 00 00`; wait 500 ms; query ×3 | none |
-| C188 | `c188` | Foot down | hold `04 02 00 00 00 08` | query ×3 |
-| C189 | `c189` | Foot up | hold `04 02 00 00 00 04` | query ×3 |
+| C188 | `c188` | Feet down | hold `04 02 00 00 00 08` | query ×3 |
+| C189 | `c189` | Feet up | hold `04 02 00 00 00 04` | query ×3 |
 | C190 | `c190` | Head down | hold `04 02 00 00 00 02` | query ×3 |
 | C191 | `c191` | Head up | hold `04 02 00 00 00 01` | query ×3 |
-| C192 | `c192` | Zero G | `04 02 00 00 10 00` | none |
-| C193 | `c193` | Music | hold `04 02 00 01 00 00` | query ×3 |
-| C194 | `c194` | Anti snore | hold `04 02 00 00 80 00` | query ×3 |
+| C192 | `c192` | Zero gravity | `04 02 00 00 10 00` | none |
+| C193 | `c193` | Position I | hold `04 02 00 01 00 00` | query ×3 |
+| C194 | `c194` | Anti-snore | hold `04 02 00 00 80 00` | query ×3 |
 | C195 | `c195` | Flat | `04 02 08 00 00 00`; wait 500 ms; query ×3 | none |
-| C196 | `c196` | Foot down | hold `04 02 00 00 00 08` | query ×3 |
-| C197 | `c197` | Foot tilt down | hold `04 02 00 00 00 80` | query ×3 |
-| C198 | `c198` | Foot tilt up | hold `04 02 00 00 00 40` | query ×3 |
-| C199 | `c199` | Foot up | hold `04 02 00 00 00 04` | query ×3 |
+| C196 | `c196` | Feet down | hold `04 02 00 00 00 08` | query ×3 |
+| C197 | `c197` | Lumbar down | hold `04 02 00 00 00 80` | query ×3 |
+| C198 | `c198` | Lumbar up | hold `04 02 00 00 00 40` | query ×3 |
+| C199 | `c199` | Feet up | hold `04 02 00 00 00 04` | query ×3 |
 | C200 | `c200` | Head down | hold `04 02 00 00 00 02` | query ×3 |
 | C201 | `c201` | Head up | hold `04 02 00 00 00 01` | query ×3 |
-| C202 | `c202` | Light | `04 02 00 02 00 00` | none |
+| C202 | `c202` | Toggle light | `04 02 00 02 00 00` | none |
 | C203 | `c203` | Massage foot | `04 02 00 00 04 00`; wait 300 ms; query ×3 | none |
-| C204 | `c204` | Read | hold `04 02 00 00 20 00` | query ×3 |
-| C205 | `c205` | Tv | hold `04 02 00 00 40 00` | query ×3 |
-| C206 | `c206` | Zero G | `04 02 00 00 10 00` | none |
-| C207 | `c207` | Custom Massage0 | `07 D0 04 04 00 00 10 00 00` | none |
-| C208 | `c208` | Custom Massage1 | `07 D0 02 06 00 00 09 00 01` | none |
-| C209 | `c209` | Custom Massage2 | `07 D0 02 04 00 00 09 00 02` | none |
-| C210 | `c210` | Custom Massage3 | `07 D0 02 04 00 00 09 00 03` | none |
-| C211 | `c211` | Custom Massage4 | `07 D0 02 04 00 00 09 00 04` | none |
-| C212 | `c212` | Custom Massage5 | `07 D0 04 06 00 00 09 00 05` | none |
-| C213 | `c213` | Custom Massage6 | `07 D0 04 06 00 00 09 00 06` | none |
-| C214 | `c214` | Custom Massage7 | `07 D0 04 06 00 00 09 00 07` | none |
-| C215 | `c215` | Custom Massage8 | `07 D0 04 06 00 00 09 00 08` | none |
+| C204 | `c204` | Position II | hold `04 02 00 00 20 00` | query ×3 |
+| C205 | `c205` | Position III | hold `04 02 00 00 40 00` | query ×3 |
+| C206 | `c206` | Zero gravity | `04 02 00 00 10 00` | none |
+| C207 | `c207` | Custom massage 0 | `07 D0 04 04 00 00 10 00 00` | none |
+| C208 | `c208` | Custom massage 1 | `07 D0 02 06 00 00 09 00 01` | none |
+| C209 | `c209` | Custom massage 2 | `07 D0 02 04 00 00 09 00 02` | none |
+| C210 | `c210` | Custom massage 3 | `07 D0 02 04 00 00 09 00 03` | none |
+| C211 | `c211` | Custom massage 4 | `07 D0 02 04 00 00 09 00 04` | none |
+| C212 | `c212` | Custom massage 5 | `07 D0 04 06 00 00 09 00 05` | none |
+| C213 | `c213` | Custom massage 6 | `07 D0 04 06 00 00 09 00 06` | none |
+| C214 | `c214` | Custom massage 7 | `07 D0 04 06 00 00 09 00 07` | none |
+| C215 | `c215` | Custom massage 8 | `07 D0 04 06 00 00 09 00 08` | none |
 | C216 | `c216` | Flat | `04 02 08 00 00 00`; wait 500 ms; query ×3 | none |
-| C217 | `c217` | Foot massage down | `04 02 01 00 00 00`; wait 300 ms; query ×3 | none |
-| C218 | `c218` | Foot massage up | `04 02 00 00 04 00`; wait 300 ms; query ×3 | none |
-| C219 | `c219` | Head massage down | `04 02 00 80 00 00`; wait 300 ms; query ×3 | none |
-| C220 | `c220` | Head massage up | `04 02 00 00 08 00`; wait 300 ms; query ×3 | none |
-| C221 | `c221` | Lounge | hold `04 02 00 00 20 00` | query ×3 |
+| C217 | `c217` | Massage foot down | `04 02 01 00 00 00`; wait 300 ms; query ×3 | none |
+| C218 | `c218` | Massage foot up | `04 02 00 00 04 00`; wait 300 ms; query ×3 | none |
+| C219 | `c219` | Massage head down | `04 02 00 80 00 00`; wait 300 ms; query ×3 | none |
+| C220 | `c220` | Massage head up | `04 02 00 00 08 00`; wait 300 ms; query ×3 | none |
+| C221 | `c221` | Sleep | hold `04 02 00 00 20 00` | query ×3 |
 | C222 | `c222` | Massage all | `04 02 00 00 01 00`; wait 300 ms; query ×3 | none |
 | C223 | `c223` | Massage all stop | `04 02 02 00 00 00`; wait 300 ms; query ×3 | none |
-| C224 | `c224` | Zero G | `04 02 00 00 10 00` | none |
-| C225 | `c225` | Anti Snore | hold `E5 FE 16 00 80 00 00 86` | `E5 FE 16 00 00 00 00 06` |
+| C224 | `c224` | Zero gravity | `04 02 00 00 10 00` | none |
+| C225 | `c225` | Anti-snore | hold `E5 FE 16 00 80 00 00 86` | `E5 FE 16 00 00 00 00 06` |
 | C226 | `c226` | Flat | `E5 FE 16 00 00 00 08 FE` | none |
-| C227 | `c227` | Foot Down | hold `E5 FE 16 08 00 00 00 FE` | `E5 FE 16 00 00 00 00 06` |
-| C228 | `c228` | Foot Up | hold `E5 FE 16 04 00 00 00 02` | `E5 FE 16 00 00 00 00 06` |
-| C229 | `c229` | Head Down | hold `E5 FE 16 02 00 00 00 04` | `E5 FE 16 00 00 00 00 06` |
-| C230 | `c230` | Head Up | hold `E5 FE 16 01 00 00 00 05` | `E5 FE 16 00 00 00 00 06` |
-| C231 | `c231` | Level | `E5 FE 16 00 01 00 00 05` | none |
-| C232 | `c232` | Light | `E5 FE 16 00 00 02 00 04` | none |
-| C233 | `c233` | Massage Foot Add | `E5 FE 16 00 04 00 00 02`; wait 300 ms; `E5 FE 16 00 00 00 00 06` | none |
-| C234 | `c234` | Massage Head Add | `E5 FE 16 00 08 00 00 FE`; wait 300 ms; `E5 FE 16 00 00 00 00 06` | none |
-| C235 | `c235` | Music | hold `E5 FE 16 00 00 01 00 05` | `E5 FE 16 00 00 00 00 06` |
-| C236 | `c236` | Read | hold `E5 FE 16 00 20 00 00 E6` | `E5 FE 16 00 00 00 00 06` |
+| C227 | `c227` | Feet down | hold `E5 FE 16 08 00 00 00 FE` | `E5 FE 16 00 00 00 00 06` |
+| C228 | `c228` | Feet up | hold `E5 FE 16 04 00 00 00 02` | `E5 FE 16 00 00 00 00 06` |
+| C229 | `c229` | Head down | hold `E5 FE 16 02 00 00 00 04` | `E5 FE 16 00 00 00 00 06` |
+| C230 | `c230` | Head up | hold `E5 FE 16 01 00 00 00 05` | `E5 FE 16 00 00 00 00 06` |
+| C231 | `c231` | Massage all | `E5 FE 16 00 01 00 00 05` | none |
+| C232 | `c232` | Toggle light | `E5 FE 16 00 00 02 00 04` | none |
+| C233 | `c233` | Massage foot up | `E5 FE 16 00 04 00 00 02`; wait 300 ms; `E5 FE 16 00 00 00 00 06` | none |
+| C234 | `c234` | Massage head up | `E5 FE 16 00 08 00 00 FE`; wait 300 ms; `E5 FE 16 00 00 00 00 06` | none |
+| C235 | `c235` | Position I | hold `E5 FE 16 00 00 01 00 05` | `E5 FE 16 00 00 00 00 06` |
+| C236 | `c236` | Position II | hold `E5 FE 16 00 20 00 00 E6` | `E5 FE 16 00 00 00 00 06` |
 | C237 | `c237` | Reset | hold `E5 FE 16 00 10 00 08 EE` | `E5 FE 16 00 00 00 00 06` |
-| C238 | `c238` | Tv | hold `E5 FE 16 00 40 00 00 C6` | `E5 FE 16 00 00 00 00 06` |
-| C239 | `c239` | Zero G | `E5 FE 16 00 10 00 00 F6` | none |
-| C240 | `c240` | Anti Snore | hold `E5 FE 16 00 80 00 00 86` | `E5 FE 16 00 00 00 00 06` |
+| C238 | `c238` | Position III | hold `E5 FE 16 00 40 00 00 C6` | `E5 FE 16 00 00 00 00 06` |
+| C239 | `c239` | Zero gravity | `E5 FE 16 00 10 00 00 F6` | none |
+| C240 | `c240` | Anti-snore | hold `E5 FE 16 00 80 00 00 86` | `E5 FE 16 00 00 00 00 06` |
 | C241 | `c241` | Flat | `E5 FE 16 00 00 00 08 FE`; wait 300 ms; `E5 FE 16 00 00 00 00 06` | none |
-| C242 | `c242` | Foot Down | hold `E5 FE 16 08 00 00 00 FE` | `E5 FE 16 00 00 00 00 06` |
-| C243 | `c243` | Foot Up | hold `E5 FE 16 04 00 00 00 02` | `E5 FE 16 00 00 00 00 06` |
-| C244 | `c244` | Head Down | hold `E5 FE 16 02 00 00 00 04` | `E5 FE 16 00 00 00 00 06` |
-| C245 | `c245` | Head Up | hold `E5 FE 16 01 00 00 00 05` | `E5 FE 16 00 00 00 00 06` |
-| C246 | `c246` | Level | `E5 FE 16 00 01 00 00 05` | none |
-| C247 | `c247` | Light | `E5 FE 16 00 00 02 00 04` | none |
-| C248 | `c248` | Massage Foot Add | `E5 FE 16 00 04 00 00 02`; wait 300 ms; `E5 FE 16 00 00 00 00 06` | none |
-| C249 | `c249` | Massage Head Add | `E5 FE 16 00 08 00 00 FE`; wait 300 ms; `E5 FE 16 00 00 00 00 06` | none |
-| C250 | `c250` | Music | hold `E5 FE 16 00 00 01 00 05` | `E5 FE 16 00 00 00 00 06` |
-| C251 | `c251` | Read | hold `E5 FE 16 00 20 00 00 E6` | `E5 FE 16 00 00 00 00 06` |
+| C242 | `c242` | Feet down | hold `E5 FE 16 08 00 00 00 FE` | `E5 FE 16 00 00 00 00 06` |
+| C243 | `c243` | Feet up | hold `E5 FE 16 04 00 00 00 02` | `E5 FE 16 00 00 00 00 06` |
+| C244 | `c244` | Head down | hold `E5 FE 16 02 00 00 00 04` | `E5 FE 16 00 00 00 00 06` |
+| C245 | `c245` | Head up | hold `E5 FE 16 01 00 00 00 05` | `E5 FE 16 00 00 00 00 06` |
+| C246 | `c246` | Massage all | `E5 FE 16 00 01 00 00 05` | none |
+| C247 | `c247` | Toggle light | `E5 FE 16 00 00 02 00 04` | none |
+| C248 | `c248` | Massage foot up | `E5 FE 16 00 04 00 00 02`; wait 300 ms; `E5 FE 16 00 00 00 00 06` | none |
+| C249 | `c249` | Massage head up | `E5 FE 16 00 08 00 00 FE`; wait 300 ms; `E5 FE 16 00 00 00 00 06` | none |
+| C250 | `c250` | Position I | hold `E5 FE 16 00 00 01 00 05` | `E5 FE 16 00 00 00 00 06` |
+| C251 | `c251` | Position II | hold `E5 FE 16 00 20 00 00 E6` | `E5 FE 16 00 00 00 00 06` |
 | C252 | `c252` | Reset | hold `E5 FE 16 00 10 00 08 EE` | `E5 FE 16 00 00 00 00 06` |
-| C253 | `c253` | Tv | hold `E5 FE 16 00 40 00 00 C6` | `E5 FE 16 00 00 00 00 06` |
-| C254 | `c254` | Zero G | `E5 FE 16 00 10 00 00 F6` | none |
+| C253 | `c253` | Position III | hold `E5 FE 16 00 40 00 00 C6` | `E5 FE 16 00 00 00 00 06` |
+| C254 | `c254` | Zero gravity | `E5 FE 16 00 10 00 00 F6` | none |
 | C255 | `c255` | Head down | hold `04 02 00 00 00 02` | query ×3 |
 | C256 | `c256` | Head up | hold `04 02 00 00 00 01` | query ×3 |
 | C257 | `c257` | Flat | `E5 FE 16 00 00 00 08 FE` | none |
-| C258 | `c258` | Foot Down | hold `E5 FE 16 08 00 00 00 FE` | `E5 FE 16 00 00 00 00 06` |
-| C259 | `c259` | Foot Up | hold `E5 FE 16 04 00 00 00 02` | `E5 FE 16 00 00 00 00 06` |
-| C260 | `c260` | Head Down | hold `E5 FE 16 02 00 00 00 04` | `E5 FE 16 00 00 00 00 06` |
-| C261 | `c261` | Head Up | hold `E5 FE 16 01 00 00 00 05` | `E5 FE 16 00 00 00 00 06` |
-| C262 | `c262` | Level | `E5 FE 16 00 01 00 00 05` | none |
-| C263 | `c263` | Read | hold `E5 FE 16 00 20 00 00 E6` | `E5 FE 16 00 00 00 00 06` |
+| C258 | `c258` | Feet down | hold `E5 FE 16 08 00 00 00 FE` | `E5 FE 16 00 00 00 00 06` |
+| C259 | `c259` | Feet up | hold `E5 FE 16 04 00 00 00 02` | `E5 FE 16 00 00 00 00 06` |
+| C260 | `c260` | Head down | hold `E5 FE 16 02 00 00 00 04` | `E5 FE 16 00 00 00 00 06` |
+| C261 | `c261` | Head up | hold `E5 FE 16 01 00 00 00 05` | `E5 FE 16 00 00 00 00 06` |
+| C262 | `c262` | Massage all | `E5 FE 16 00 01 00 00 05` | none |
+| C263 | `c263` | Memory | hold `E5 FE 16 00 20 00 00 E6` | `E5 FE 16 00 00 00 00 06` |
 | C264 | `c264` | Reset | hold `E5 FE 16 00 10 00 08 EE` | `E5 FE 16 00 00 00 00 06` |
-| C265 | `c265` | Zero G | `E5 FE 16 00 10 00 00 F6` | none |
-| C266 | `c266` | Anti Snore | hold `E5 FE 16 00 80 00 00 86` | `E5 FE 16 00 00 00 00 06` |
+| C265 | `c265` | Zero gravity | `E5 FE 16 00 10 00 00 F6` | none |
+| C266 | `c266` | Anti-snore | hold `E5 FE 16 00 80 00 00 86` | `E5 FE 16 00 00 00 00 06` |
 | C267 | `c267` | Flat | `E5 FE 16 00 00 00 08 FE` | none |
-| C268 | `c268` | Foot Down | hold `E5 FE 16 08 00 00 00 FE` | `E5 FE 16 00 00 00 00 06` |
-| C269 | `c269` | Foot Up | hold `E5 FE 16 04 00 00 00 02` | `E5 FE 16 00 00 00 00 06` |
-| C270 | `c270` | Head Down | hold `E5 FE 16 02 00 00 00 04` | `E5 FE 16 00 00 00 00 06` |
-| C271 | `c271` | Head Up | hold `E5 FE 16 01 00 00 00 05` | `E5 FE 16 00 00 00 00 06` |
-| C272 | `c272` | Level | `E5 FE 16 00 01 00 00 05` | none |
+| C268 | `c268` | Feet down | hold `E5 FE 16 08 00 00 00 FE` | `E5 FE 16 00 00 00 00 06` |
+| C269 | `c269` | Feet up | hold `E5 FE 16 04 00 00 00 02` | `E5 FE 16 00 00 00 00 06` |
+| C270 | `c270` | Head down | hold `E5 FE 16 02 00 00 00 04` | `E5 FE 16 00 00 00 00 06` |
+| C271 | `c271` | Head up | hold `E5 FE 16 01 00 00 00 05` | `E5 FE 16 00 00 00 00 06` |
+| C272 | `c272` | Massage all | `E5 FE 16 00 01 00 00 05` | none |
 | C273 | `c273` | M | hold `E5 FE 16 00 00 00 40 C6` | `E5 FE 16 00 00 00 00 06` |
-| C274 | `c274` | Massage Foot Add | `E5 FE 16 00 04 00 00 02`; wait 300 ms; `E5 FE 16 00 00 00 00 06` | none |
-| C275 | `c275` | Massage Head Add | `E5 FE 16 00 08 00 00 FE`; wait 300 ms; `E5 FE 16 00 00 00 00 06` | none |
-| C276 | `c276` | Music | hold `E5 FE 16 00 00 01 00 05` | `E5 FE 16 00 00 00 00 06` |
-| C277 | `c277` | Read | hold `E5 FE 16 00 20 00 00 E6` | `E5 FE 16 00 00 00 00 06` |
+| C274 | `c274` | Massage foot up | `E5 FE 16 00 04 00 00 02`; wait 300 ms; `E5 FE 16 00 00 00 00 06` | none |
+| C275 | `c275` | Massage head up | `E5 FE 16 00 08 00 00 FE`; wait 300 ms; `E5 FE 16 00 00 00 00 06` | none |
+| C276 | `c276` | Position I | hold `E5 FE 16 00 00 01 00 05` | `E5 FE 16 00 00 00 00 06` |
+| C277 | `c277` | Position II | hold `E5 FE 16 00 20 00 00 E6` | `E5 FE 16 00 00 00 00 06` |
 | C278 | `c278` | Reset | hold `E5 FE 16 00 10 00 08 EE` | `E5 FE 16 00 00 00 00 06` |
-| C279 | `c279` | Tv | hold `E5 FE 16 00 40 00 00 C6` | `E5 FE 16 00 00 00 00 06` |
-| C280 | `c280` | Zero G | `E5 FE 16 00 10 00 00 F6` | none |
-| C281 | `c281` | Anti Snore | hold `E5 FE 16 00 80 00 00 86` | `E5 FE 16 00 00 00 00 06` |
+| C279 | `c279` | Position III | hold `E5 FE 16 00 40 00 00 C6` | `E5 FE 16 00 00 00 00 06` |
+| C280 | `c280` | Zero gravity | `E5 FE 16 00 10 00 00 F6` | none |
+| C281 | `c281` | Anti-snore | hold `E5 FE 16 00 80 00 00 86` | `E5 FE 16 00 00 00 00 06` |
 | C282 | `c282` | Flat | `E5 FE 16 00 00 00 08 FE` | none |
-| C283 | `c283` | Foot Up | hold `E5 FE 16 04 00 00 00 02` | `E5 FE 16 00 00 00 00 06` |
-| C284 | `c284` | Head Down | hold `E5 FE 16 02 00 00 00 04` | `E5 FE 16 00 00 00 00 06` |
-| C285 | `c285` | Head Up | hold `E5 FE 16 01 00 00 00 05` | `E5 FE 16 00 00 00 00 06` |
-| C286 | `c286` | Light | `E5 FE 16 00 00 02 00 04` | none |
-| C287 | `c287` | Lumbar Down | hold `E5 FE 16 80 00 00 00 86` | `E5 FE 16 00 00 00 00 06` |
-| C288 | `c288` | Lumbar Up | hold `E5 FE 16 40 00 00 00 C6` | `E5 FE 16 00 00 00 00 06` |
-| C289 | `c289` | Massage Foot Add | `E5 FE 16 00 04 00 00 02`; wait 300 ms; `E5 FE 16 00 00 00 00 06` | none |
-| C290 | `c290` | Massage Head Add | `E5 FE 16 00 08 00 00 FE`; wait 300 ms; `E5 FE 16 00 00 00 00 06` | none |
-| C291 | `c291` | Music | hold `E5 FE 16 00 20 00 00 E6` | `E5 FE 16 00 00 00 00 06` |
-| C292 | `c292` | Read | hold `E5 FE 16 00 40 00 00 C6` | `E5 FE 16 00 00 00 00 06` |
-| C293 | `c293` | Timer | `E5 FE 16 00 02 00 00 04`; wait 300 ms; `E5 FE 16 00 00 00 00 06` | none |
-| C294 | `c294` | Zero G | `E5 FE 16 00 10 00 00 F6` | none |
-| C295 | `c295` | Foot down | hold `E5 FE 16 08 00 00 00 FE` | `E5 FE 16 00 00 00 00 06` |
-| C296 | `c296` | Anti snore | hold `E5 FE 16 00 80 00 00 86` | `E5 FE 16 00 00 00 00 06` |
+| C283 | `c283` | Feet up | hold `E5 FE 16 04 00 00 00 02` | `E5 FE 16 00 00 00 00 06` |
+| C284 | `c284` | Head down | hold `E5 FE 16 02 00 00 00 04` | `E5 FE 16 00 00 00 00 06` |
+| C285 | `c285` | Head up | hold `E5 FE 16 01 00 00 00 05` | `E5 FE 16 00 00 00 00 06` |
+| C286 | `c286` | Toggle light | `E5 FE 16 00 00 02 00 04` | none |
+| C287 | `c287` | Head tilt down | hold `E5 FE 16 80 00 00 00 86` | `E5 FE 16 00 00 00 00 06` |
+| C288 | `c288` | Head tilt up | hold `E5 FE 16 40 00 00 00 C6` | `E5 FE 16 00 00 00 00 06` |
+| C289 | `c289` | Massage foot up | `E5 FE 16 00 04 00 00 02`; wait 300 ms; `E5 FE 16 00 00 00 00 06` | none |
+| C290 | `c290` | Massage head up | `E5 FE 16 00 08 00 00 FE`; wait 300 ms; `E5 FE 16 00 00 00 00 06` | none |
+| C291 | `c291` | Position I | hold `E5 FE 16 00 20 00 00 E6` | `E5 FE 16 00 00 00 00 06` |
+| C292 | `c292` | Position II | hold `E5 FE 16 00 40 00 00 C6` | `E5 FE 16 00 00 00 00 06` |
+| C293 | `c293` | Massage timer | `E5 FE 16 00 02 00 00 04`; wait 300 ms; `E5 FE 16 00 00 00 00 06` | none |
+| C294 | `c294` | Zero gravity | `E5 FE 16 00 10 00 00 F6` | none |
+| C295 | `c295` | Feet down | hold `E5 FE 16 08 00 00 00 FE` | `E5 FE 16 00 00 00 00 06` |
+| C296 | `c296` | Anti-snore | hold `E5 FE 16 00 80 00 00 86` | `E5 FE 16 00 00 00 00 06` |
 | C297 | `c297` | Flat | `E5 FE 16 00 00 00 08 FE` | none |
-| C298 | `c298` | Foot down | hold `E5 FE 16 08 00 00 00 FE` | `E5 FE 16 00 00 00 00 06` |
-| C299 | `c299` | Foot tilt down | hold `E5 FE 16 80 00 00 00 86` | `E5 FE 16 00 00 00 00 06` |
-| C300 | `c300` | Foot tilt up | hold `E5 FE 16 40 00 00 00 C6` | `E5 FE 16 00 00 00 00 06` |
-| C301 | `c301` | Foot up | hold `E5 FE 16 04 00 00 00 02` | `E5 FE 16 00 00 00 00 06` |
+| C298 | `c298` | Feet down | hold `E5 FE 16 08 00 00 00 FE` | `E5 FE 16 00 00 00 00 06` |
+| C299 | `c299` | Foot end tilt down | hold `E5 FE 16 80 00 00 00 86` | `E5 FE 16 00 00 00 00 06` |
+| C300 | `c300` | Foot end tilt up | hold `E5 FE 16 40 00 00 00 C6` | `E5 FE 16 00 00 00 00 06` |
+| C301 | `c301` | Feet up | hold `E5 FE 16 04 00 00 00 02` | `E5 FE 16 00 00 00 00 06` |
 | C302 | `c302` | Head down | hold `E5 FE 16 02 00 00 00 04` | `E5 FE 16 00 00 00 00 06` |
-| C303 | `c303` | Head foot down | hold `E5 FE 16 A0 00 00 00 66` | `E5 FE 16 00 00 00 00 06` |
-| C304 | `c304` | Head foot up | hold `E5 FE 16 50 00 00 00 B6` | `E5 FE 16 00 00 00 00 06` |
-| C305 | `c305` | Head tilt down | hold `E5 FE 16 20 00 00 00 E6` | `E5 FE 16 00 00 00 00 06` |
-| C306 | `c306` | Head tilt up | hold `E5 FE 16 10 00 00 00 F6` | `E5 FE 16 00 00 00 00 06` |
+| C303 | `c303` | Bed height down | hold `E5 FE 16 A0 00 00 00 66` | `E5 FE 16 00 00 00 00 06` |
+| C304 | `c304` | Bed height up | hold `E5 FE 16 50 00 00 00 B6` | `E5 FE 16 00 00 00 00 06` |
+| C305 | `c305` | Head end tilt down | hold `E5 FE 16 20 00 00 00 E6` | `E5 FE 16 00 00 00 00 06` |
+| C306 | `c306` | Head end tilt up | hold `E5 FE 16 10 00 00 00 F6` | `E5 FE 16 00 00 00 00 06` |
 | C307 | `c307` | Head up | hold `E5 FE 16 01 00 00 00 05` | `E5 FE 16 00 00 00 00 06` |
-| C308 | `c308` | Light | `E5 FE 16 00 00 02 00 04` | none |
+| C308 | `c308` | Toggle light | `E5 FE 16 00 00 02 00 04` | none |
 | C309 | `c309` | Massage foot | `E5 FE 16 00 04 00 00 02`; wait 300 ms; `E5 FE 16 00 00 00 00 06` | none |
 | C310 | `c310` | Massage head | `E5 FE 16 00 08 00 00 FE`; wait 300 ms; `E5 FE 16 00 00 00 00 06` | none |
 | C311 | `c311` | Massage timer | `E5 FE 16 00 02 00 00 04`; wait 300 ms; `E5 FE 16 00 00 00 00 06` | none |
-| C312 | `c312` | Read | hold `E5 FE 16 00 20 00 00 E6` | `E5 FE 16 00 00 00 00 06` |
-| C313 | `c313` | Tv | hold `E5 FE 16 00 40 00 00 C6` | `E5 FE 16 00 00 00 00 06` |
-| C314 | `c314` | Zero G | `E5 FE 16 00 10 00 00 F6` | none |
-| C315 | `c315` | All Massage | `E5 FE 16 00 01 00 00 05`; wait 300 ms; `E5 FE 16 00 00 00 00 06` | none |
-| C316 | `c316` | Anti Snore | hold `E5 FE 16 00 80 00 00 86` | `E5 FE 16 00 00 00 00 06` |
+| C312 | `c312` | Position I | hold `E5 FE 16 00 20 00 00 E6` | `E5 FE 16 00 00 00 00 06` |
+| C313 | `c313` | Position II | hold `E5 FE 16 00 40 00 00 C6` | `E5 FE 16 00 00 00 00 06` |
+| C314 | `c314` | Zero gravity | `E5 FE 16 00 10 00 00 F6` | none |
+| C315 | `c315` | All massage | `E5 FE 16 00 01 00 00 05`; wait 300 ms; `E5 FE 16 00 00 00 00 06` | none |
+| C316 | `c316` | Position I | hold `E5 FE 16 00 80 00 00 86` | `E5 FE 16 00 00 00 00 06` |
 | C317 | `c317` | Flat | `E5 FE 16 00 00 00 08 FE` | none |
-| C318 | `c318` | Foot Up | hold `E5 FE 16 04 00 00 00 02` | `E5 FE 16 00 00 00 00 06` |
-| C319 | `c319` | Head Down | hold `E5 FE 16 02 00 00 00 04` | `E5 FE 16 00 00 00 00 06` |
-| C320 | `c320` | Head Up | hold `E5 FE 16 01 00 00 00 05` | `E5 FE 16 00 00 00 00 06` |
-| C321 | `c321` | Light | `E5 FE 16 00 00 02 00 04` | none |
-| C322 | `c322` | Massage Foot Add | `E5 FE 16 00 04 00 00 02`; wait 300 ms; `E5 FE 16 00 00 00 00 06` | none |
-| C323 | `c323` | Massage Head Add | `E5 FE 16 00 08 00 00 FE`; wait 300 ms; `E5 FE 16 00 00 00 00 06` | none |
-| C324 | `c324` | Music | hold `E5 FE 16 00 00 01 00 05` | `E5 FE 16 00 00 00 00 06` |
-| C325 | `c325` | Read | hold `E5 FE 16 00 20 00 00 E6` | `E5 FE 16 00 00 00 00 06` |
-| C326 | `c326` | TV | hold `E5 FE 16 00 40 00 00 C6` | `E5 FE 16 00 00 00 00 06` |
-| C327 | `c327` | Timer | `E5 FE 16 00 02 00 00 04`; wait 300 ms; `E5 FE 16 00 00 00 00 06` | none |
-| C328 | `c328` | Zero G | `E5 FE 16 00 10 00 00 F6` | none |
-| C329 | `c329` | Foot down | hold `E5 FE 16 08 00 00 00 FE` | `E5 FE 16 00 00 00 00 06` |
-| C330 | `c330` | Anti snore | hold `04 02 00 00 80 00` | query ×3 |
+| C318 | `c318` | Feet up | hold `E5 FE 16 04 00 00 00 02` | `E5 FE 16 00 00 00 00 06` |
+| C319 | `c319` | Head down | hold `E5 FE 16 02 00 00 00 04` | `E5 FE 16 00 00 00 00 06` |
+| C320 | `c320` | Head up | hold `E5 FE 16 01 00 00 00 05` | `E5 FE 16 00 00 00 00 06` |
+| C321 | `c321` | Toggle light | `E5 FE 16 00 00 02 00 04` | none |
+| C322 | `c322` | Massage foot up | `E5 FE 16 00 04 00 00 02`; wait 300 ms; `E5 FE 16 00 00 00 00 06` | none |
+| C323 | `c323` | Massage head up | `E5 FE 16 00 08 00 00 FE`; wait 300 ms; `E5 FE 16 00 00 00 00 06` | none |
+| C324 | `c324` | Memory | hold `E5 FE 16 00 00 01 00 05` | `E5 FE 16 00 00 00 00 06` |
+| C325 | `c325` | Position II | hold `E5 FE 16 00 20 00 00 E6` | `E5 FE 16 00 00 00 00 06` |
+| C326 | `c326` | Position III | hold `E5 FE 16 00 40 00 00 C6` | `E5 FE 16 00 00 00 00 06` |
+| C327 | `c327` | Massage timer | `E5 FE 16 00 02 00 00 04`; wait 300 ms; `E5 FE 16 00 00 00 00 06` | none |
+| C328 | `c328` | Zero gravity | `E5 FE 16 00 10 00 00 F6` | none |
+| C329 | `c329` | Feet down | hold `E5 FE 16 08 00 00 00 FE` | `E5 FE 16 00 00 00 00 06` |
+| C330 | `c330` | Position I | hold `04 02 00 00 80 00` | query ×3 |
 | C331 | `c331` | Flat | `04 02 08 00 00 00` | none |
-| C332 | `c332` | Foot down | hold `04 02 00 00 00 08` | query ×3 |
-| C333 | `c333` | Foot up | hold `04 02 00 00 00 04` | query ×3 |
+| C332 | `c332` | Feet down | hold `04 02 00 00 00 08` | query ×3 |
+| C333 | `c333` | Feet up | hold `04 02 00 00 00 04` | query ×3 |
 | C334 | `c334` | Head down | hold `04 02 00 00 00 02` | query ×3 |
 | C335 | `c335` | Head tilt down | hold `04 02 00 00 00 20` | query ×3 |
 | C336 | `c336` | Head tilt up | hold `04 02 00 00 00 10` | query ×3 |
 | C337 | `c337` | Head up | hold `04 02 00 00 00 01` | query ×3 |
-| C338 | `c338` | Light | `04 02 00 02 00 00` | none |
-| C339 | `c339` | M | hold `04 02 00 01 00 00` | query ×3 |
+| C338 | `c338` | Toggle light | `04 02 00 02 00 00` | none |
+| C339 | `c339` | Memory | hold `04 02 00 01 00 00` | query ×3 |
 | C340 | `c340` | Massage foot | `04 02 00 00 04 00`; wait 300 ms; query ×3 | none |
 | C341 | `c341` | Massage head | `04 02 00 00 08 00`; wait 300 ms; query ×3 | none |
 | C342 | `c342` | Massage timer | `04 02 00 00 02 00`; wait 300 ms; query ×3 | none |
-| C343 | `c343` | Read | hold `04 02 00 00 20 00` | query ×3 |
-| C344 | `c344` | Tv | hold `04 02 00 00 40 00` | query ×3 |
-| C345 | `c345` | Zero G | `04 02 00 00 10 00` | none |
+| C343 | `c343` | Position II | hold `04 02 00 00 20 00` | query ×3 |
+| C344 | `c344` | Position III | hold `04 02 00 00 40 00` | query ×3 |
+| C345 | `c345` | Zero gravity | `04 02 00 00 10 00` | none |
 | C346 | `c346` | Demonstration | hold `04 02 40 00 00 00` | query ×3 |
-| C348 | `c348` | Anti Snore | hold `04 02 00 00 80 00` | query ×3 |
+| C348 | `c348` | Anti-snore | hold `04 02 00 00 80 00` | query ×3 |
 | C349 | `c349` | Flat | `04 02 08 00 00 00` | none |
-| C350 | `c350` | Foot Up | hold `04 02 00 00 00 04` | query ×3 |
-| C351 | `c351` | Head Down | hold `04 02 00 00 00 02` | query ×3 |
-| C352 | `c352` | Head Up | hold `04 02 00 00 00 01` | query ×3 |
-| C353 | `c353` | Light | `04 02 00 02 00 00` | none |
-| C354 | `c354` | Massage Foot Add | `04 02 00 00 04 00`; wait 300 ms; query ×3 | none |
-| C355 | `c355` | Massage Head Add | `04 02 00 00 08 00`; wait 300 ms; query ×3 | none |
-| C356 | `c356` | Read | hold `04 02 00 00 20 00` | query ×3 |
-| C357 | `c357` | TV | hold `04 02 00 00 40 00` | query ×3 |
-| C358 | `c358` | Timer | `04 02 00 00 02 00`; wait 300 ms; query ×3 | none |
-| C359 | `c359` | Zero G | `04 02 00 00 10 00` | none |
-| C360 | `c360` | Foot down | hold `04 02 00 00 00 08` | query ×3 |
-| C361 | `c361` | Anti Snore | hold `E5 FE 16 00 80 00 00 86` | `E5 FE 16 00 00 00 00 06` |
+| C350 | `c350` | Feet up | hold `04 02 00 00 00 04` | query ×3 |
+| C351 | `c351` | Head down | hold `04 02 00 00 00 02` | query ×3 |
+| C352 | `c352` | Head up | hold `04 02 00 00 00 01` | query ×3 |
+| C353 | `c353` | Toggle light | `04 02 00 02 00 00` | none |
+| C354 | `c354` | Massage foot up | `04 02 00 00 04 00`; wait 300 ms; query ×3 | none |
+| C355 | `c355` | Massage head up | `04 02 00 00 08 00`; wait 300 ms; query ×3 | none |
+| C356 | `c356` | Reading | hold `04 02 00 00 20 00` | query ×3 |
+| C357 | `c357` | Memory | hold `04 02 00 00 40 00` | query ×3 |
+| C358 | `c358` | Massage timer | `04 02 00 00 02 00`; wait 300 ms; query ×3 | none |
+| C359 | `c359` | Zero gravity | `04 02 00 00 10 00` | none |
+| C360 | `c360` | Feet down | hold `04 02 00 00 00 08` | query ×3 |
+| C361 | `c361` | Position I | hold `E5 FE 16 00 80 00 00 86` | `E5 FE 16 00 00 00 00 06` |
 | C362 | `c362` | Flat | `E5 FE 16 00 00 00 08 FE` | none |
-| C363 | `c363` | Foot Down | hold `E5 FE 16 08 00 00 00 FE` | `E5 FE 16 00 00 00 00 06` |
-| C364 | `c364` | Foot Up | hold `E5 FE 16 04 00 00 00 02` | `E5 FE 16 00 00 00 00 06` |
-| C365 | `c365` | Head Down | hold `E5 FE 16 02 00 00 00 04` | `E5 FE 16 00 00 00 00 06` |
-| C366 | `c366` | Head Up | hold `E5 FE 16 01 00 00 00 05` | `E5 FE 16 00 00 00 00 06` |
-| C367 | `c367` | Level | `E5 FE 16 00 01 00 00 05` | none |
-| C368 | `c368` | Light | `E5 FE 16 00 00 02 00 04` | none |
-| C369 | `c369` | Massage Foot Add | `E5 FE 16 00 04 00 00 02`; wait 300 ms; `E5 FE 16 00 00 00 00 06` | none |
-| C370 | `c370` | Massage Head Add | `E5 FE 16 00 08 00 00 FE`; wait 300 ms; `E5 FE 16 00 00 00 00 06` | none |
-| C371 | `c371` | Massage Lumbar Add | `E5 FE 16 00 00 40 00 C6` | none |
-| C372 | `c372` | Read | hold `E5 FE 16 00 20 00 00 E6` | `E5 FE 16 00 00 00 00 06` |
+| C363 | `c363` | Feet down | hold `E5 FE 16 08 00 00 00 FE` | `E5 FE 16 00 00 00 00 06` |
+| C364 | `c364` | Feet up | hold `E5 FE 16 04 00 00 00 02` | `E5 FE 16 00 00 00 00 06` |
+| C365 | `c365` | Head down | hold `E5 FE 16 02 00 00 00 04` | `E5 FE 16 00 00 00 00 06` |
+| C366 | `c366` | Head up | hold `E5 FE 16 01 00 00 00 05` | `E5 FE 16 00 00 00 00 06` |
+| C367 | `c367` | Massage off | `E5 FE 16 00 01 00 00 05` | none |
+| C368 | `c368` | Toggle light | `E5 FE 16 00 00 02 00 04` | none |
+| C369 | `c369` | Massage foot up | `E5 FE 16 00 04 00 00 02`; wait 300 ms; `E5 FE 16 00 00 00 00 06` | none |
+| C370 | `c370` | Massage head up | `E5 FE 16 00 08 00 00 FE`; wait 300 ms; `E5 FE 16 00 00 00 00 06` | none |
+| C371 | `c371` | Massage lumbar add | `E5 FE 16 00 00 40 00 C6` | none |
+| C372 | `c372` | Position II | hold `E5 FE 16 00 20 00 00 E6` | `E5 FE 16 00 00 00 00 06` |
 | C373 | `c373` | Reset | hold `E5 FE 16 00 10 00 08 EE` | `E5 FE 16 00 00 00 00 06` |
-| C374 | `c374` | Tv | hold `E5 FE 16 00 40 00 00 C6` | `E5 FE 16 00 00 00 00 06` |
-| C375 | `c375` | Zero G | `E5 FE 16 00 10 00 00 F6` | none |
+| C374 | `c374` | Position III | hold `E5 FE 16 00 40 00 00 C6` | `E5 FE 16 00 00 00 00 06` |
+| C375 | `c375` | Zero gravity | `E5 FE 16 00 10 00 00 F6` | none |
 
 ###### Ergomotion 4.0 shared configuration and meditation
 
@@ -4731,7 +4742,7 @@ P1 held controls release with a same-side zero frame. P2 releases cancel the
 refresh and issue queries, without inventing a motor STOP frame. One-shot
 buttons retain their individual waits and release sequences from the table.
 H's mode 1 specifically waits 300 ms, writes zero, then writes the mode key.
-M10's massage timer sends key `04000000`, not a substituted common timer key.
+M10 has a massage wave key, `04000000`, and no timer key.
 
 Cancellation and failed pulse writes still attempt the recovered cleanup with
 a fresh cancellation event. Cleanup stays on its original session and side;
@@ -4747,7 +4758,7 @@ remain owned by Home Assistant. No firmware watchdog timing is inferred.
 |-----------------|--------------|
 | 11 bytes | No state update |
 | 18 / `A5 0B 0F` | Timer seconds `[3:5]` big-endian, light byte 12 |
-| 16 / `A5 0B 0D` | M10 signed timer byte 5; otherwise seconds `[3:5]`, with light byte 12 on M16/M19/generic |
+| 16 / `A5 0B 0D` | M10 massage wave in byte 5; otherwise seconds `[3:5]`, with light byte 12 on M16/M19/generic |
 | 16 / other | Ignore when byte 13 bit 5 is set; otherwise signed timer byte 14 |
 | 19 / `A5 0D 10` | No state update |
 | 19 / other, M19/generic | Seconds `[3:5]`, light byte 12, RGB bytes 15–17 |
@@ -4759,6 +4770,8 @@ remain owned by Home Assistant. No firmware watchdog timing is inferred.
 | 31 / other | Seconds `[2:4]` |
 | Other lengths/prefixes | Ignored |
 
+M10 lights its wave step 1, 2 or 3 above the wave key; 0 is off and other values
+change nothing. Its sensor is **Massage wave** instead of **Massage timer**.
 Seconds 1–600 map to timer status 1, 601–1200 to 2, 1201–1800 to 3,
 otherwise -1. Raw signed byte values are retained. Side bit 1 selects Right;
 bit 0 without bit 1 rejects Right; no side bits admit all sides. Side-bound

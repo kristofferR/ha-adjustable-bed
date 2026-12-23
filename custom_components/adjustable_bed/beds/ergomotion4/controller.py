@@ -11,7 +11,7 @@ from dataclasses import replace
 from time import monotonic
 from typing import TYPE_CHECKING, Final, TypedDict, cast
 
-from ...card import CARD_MASSAGE_TIMER, CardRole, motor_card
+from ...card import CARD_MASSAGE, CARD_MASSAGE_TIMER, CardRole, motor_card
 from ...codec import keeson as codec
 from ...controller_state import StateKey, StateUpdate
 from ...profiles.keeson import ergomotion_4_profile
@@ -51,40 +51,89 @@ RX_UUIDS = frozenset(
         "6e400003-b5a3-f393-e0a9-38534c454550",
     )
 )
-# Controls the app names by icon or terse button text the shared description
-# cannot read, by action key or label, as (name, kind). The bits each sends
-# stay the app's.
+# Keys the remotes print as I, II, III or M. The app's code calls them TV, Read,
+# Lounge, Music or Anti Snore, and the same call prints another numeral elsewhere.
+_PRINTED_KEYS: Final[dict[str, tuple[str, ...]]] = {
+    "Position I": (
+        "c049", "c095", "c107", "c117", "c141", "c158", "c163", "c174", "c193",
+        "c235", "c250", "c276", "c291", "c312", "c316", "c330", "c361",
+    ),
+    "Position II": (
+        "c065", "c091", "c103", "c118", "c142", "c159", "c171", "c181", "c204",
+        "c236", "c251", "c277", "c292", "c313", "c325", "c343", "c372",
+    ),
+    "Position III": (
+        "c069", "c172", "c182", "c205", "c238", "c253", "c279", "c326", "c344", "c374",
+    ),
+    # M3, M7, M8 and M9. M4's M sends a key of unknown meaning and stays an extra.
+    "Memory": ("c263", "c324", "c339", "c357"),
+}
+# What the remote's screen shows for a control the app's code names otherwise, by
+# action key or label, as (name, kind). The bits each sends stay the app's.
 _CONTROLS: Final[dict[str, tuple[str, Kind | None]]] = {
+    **{
+        key: (name, Kind.PRESET) for name, keys in _PRINTED_KEYS.items() for key in keys
+    },
     "Head up simple": ("Head up", Kind.MOTOR),
     "Head down simple": ("Head down", Kind.MOTOR),
     "Foot up simple": ("Foot up", Kind.MOTOR),
     "Foot down simple": ("Foot down", Kind.MOTOR),
     "Foot up double": ("Foot up", Kind.MOTOR),
     "Foot down double": ("Foot down", Kind.MOTOR),
-    # The head beside a waist motor.
+    # The head beside a waist motor, whose picture is the lumbar.
     "Waist head up": ("Head up", Kind.MOTOR),
     "Waist head down": ("Head down", Kind.MOTOR),
-    # A dual-head bed's two heads; the app does not say which side is which.
-    "Head up side1": ("Head up", Kind.MOTOR),
-    "Head down side1": ("Head down", Kind.MOTOR),
-    "Head up side2": ("Head 2 up", Kind.MOTOR),
-    "Head down side2": ("Head 2 down", Kind.MOTOR),
-    "Head foot up": ("Head and foot up", Kind.MOTOR),
-    "Head foot down": ("Head and foot down", Kind.MOTOR),
+    "Waist up": ("Lumbar up", Kind.MOTOR),
+    "Waist down": ("Lumbar down", Kind.MOTOR),
+    "Waist flat": ("Flat", Kind.PRESET),
+    "Waist Zero G": ("Zero G", Kind.PRESET),
+    # A dual-head bed's two heads.
+    "Head up side1": ("Side A head up", Kind.MOTOR),
+    "Head down side1": ("Side A head down", Kind.MOTOR),
+    "Head up side2": ("Side B head up", Kind.MOTOR),
+    "Head down side2": ("Side B head down", Kind.MOTOR),
+    # H and M5 draw the pillow end of the backrest, as the head tilt elsewhere.
+    "Tilt Up": ("Head tilt up", Kind.MOTOR),
+    "Tilt Down": ("Head tilt down", Kind.MOTOR),
+    "c288": ("Head tilt up", Kind.MOTOR),
+    "c287": ("Head tilt down", Kind.MOTOR),
+    # M6 draws the flat bed raised at its head end, its foot end or both.
+    "c306": ("Head end tilt up", Kind.MOTOR),
+    "c305": ("Head end tilt down", Kind.MOTOR),
+    "c300": ("Foot end tilt up", Kind.MOTOR),
+    "c299": ("Foot end tilt down", Kind.MOTOR),
+    "Head foot up": ("Bed height up", Kind.MOTOR),
+    "Head foot down": ("Bed height down", Kind.MOTOR),
+    # M21 draws the lumbar.
+    "c198": ("Lumbar up", Kind.MOTOR),
+    "c197": ("Lumbar down", Kind.MOTOR),
     "Flat simple": ("Flat", Kind.PRESET),
     "Flat double": ("Flat", Kind.PRESET),
     "Zero G double": ("Zero G", Kind.PRESET),
     "Memory": ("Memory", Kind.PRESET),
-    # M8's M recalls the same key as Memory; M4's sends a key of unknown meaning.
-    "c339": ("Memory", Kind.PRESET),
-    "Level": ("Massage level", Kind.MASSAGE),
+    # M10 prints a star, M22 a moon.
+    "c078": ("Star", Kind.PRESET),
+    "c221": ("Sleep", Kind.PRESET),
+    # An X between the massage keys on H and M1, the whole bed on the others.
+    "c055": ("Massage off", Kind.MASSAGE),
+    "c367": ("Massage off", Kind.MASSAGE),
+    "Level": ("Massage all", Kind.MASSAGE),
+    "c082": ("Massage wave", Kind.MASSAGE),
     "Timer": ("Massage timer", None),
     "Brightness high": ("Brightness high", Kind.LIGHT),
     "Brightness medium": ("Brightness medium", Kind.LIGHT),
     "Brightness low": ("Brightness low", Kind.LIGHT),
 }
-# The second head has no shared motor row of its own.
-_SECOND_HEAD: Final = {"Head 2 up": CardRole.UP, "Head 2 down": CardRole.DOWN}
+# Neither head of a dual-head bed has a shared motor row.
+_DUAL_HEADS: Final = {
+    f"Side {side} head {role.value}": motor_card(motor, role)
+    for side, motor in (("A", "head"), ("B", "head_2"))
+    for role in (CardRole.UP, CardRole.DOWN)
+}
+# Music keys earlier releases created disabled, now the positions they recall.
+_MUSIC_KEYS: Final = frozenset(
+    action.key for action in ACTIONS.values() if action.name == "Music"
+)
 
 # This subscribed suffix never reaches the app's broadcast receiver.
 SILENT_RX = "6e400003-b5a3-f393-e0a9-38534c454550"
@@ -129,6 +178,7 @@ MASSAGE_KEYS = tuple(f"m{i}" for i in range(1, 11))
 CONF_MODEL_KEYS = "ergomotion4_model_keys"
 CONF_MASSAGE_KEYS = "ergomotion4_massage_keys"
 LIGHT: Final = StateKey[bool | None]("ergomotion4_light")
+MASSAGE_WAVE: Final = StateKey[int | None]("ergomotion4_massage_wave")
 
 
 def _side_key[T](key: StateKey[T], side: str | None) -> StateKey[T]:
@@ -201,6 +251,7 @@ class Status(TypedDict, total=False):
     """Fields one status notification reports."""
 
     timer: int
+    wave: int
     light: bool
     rgb: tuple[int, int, int]
 
@@ -222,7 +273,8 @@ def parse_status(
     if n == 16:
         if data[:3] == b"\xa5\x0b\x0d":
             if style == "M10":
-                return {"timer": signed(5)}
+                # The step M10 lights as 1, 2 or 3 above its wave key; 0 is off.
+                return {"wave": signed(5)}
             result: Status = {"timer": timer(int.from_bytes(data[3:5], "big"))}
             if style in ("M16", "M19") or dynamic:
                 result["light"] = bool(data[12])
@@ -340,8 +392,8 @@ class Ergomotion4Controller(AppController):
                 kind=kind,
                 hold=ControllerHoldSpec(a.key, 0, 0) if a.held else None,
             )
-            if spec is not None and (role := _SECOND_HEAD.get(name)) is not None:
-                spec = replace(spec, card=motor_card("head_2", role))
+            if spec is not None and (card := _DUAL_HEADS.get(name)) is not None:
+                spec = replace(spec, card=card)
             return spec
 
         specs = [
@@ -370,6 +422,12 @@ class Ergomotion4Controller(AppController):
                 )
             )
         return unique_buttons(specs)
+
+    @property
+    def newly_enabled_entities(self) -> frozenset[tuple[str, str]]:
+        return super().newly_enabled_entities | {
+            ("button", action.key) for action in self._actions() if action.key in _MUSIC_KEYS
+        }
 
     def controller_button_available(self, key: str) -> bool:
         if key in {"dismiss_alarm", "meditation_start", "meditation_stop"}:
@@ -457,7 +515,8 @@ class Ergomotion4Controller(AppController):
                     _side_key(UNDER_BED_LIGHTS_ON, side)(None),
                     _side_key(UNDER_BED_LIGHTS_RGB, side)(None),
                 )
-            )
+            ),
+            *((MASSAGE_WAVE(None),) if self.product.style == "M10" else ()),
         )
 
     async def _steps(self, steps: tuple[Step, ...], *, cleanup: bool = False) -> None:
@@ -707,6 +766,19 @@ class Ergomotion4Controller(AppController):
 
     @property
     def controller_state_sensor_specs(self) -> tuple[ControllerStateSensorSpec, ...]:
+        if self.product.style == "M10":
+            # M10 shows no timer. The sensor keeps the key it was released under.
+            return (
+                ControllerStateSensorSpec(
+                    "app_timer_status",
+                    "ergomotion4_massage_wave",
+                    MASSAGE_WAVE,
+                    "mdi:sine-wave",
+                    entity_registry_enabled_default=True,
+                    card=CARD_MASSAGE,
+                    entity_category=None,
+                ),
+            )
         return (
             massage_timer_sensor_spec(
                 "app_timer_status",
@@ -744,6 +816,8 @@ class Ergomotion4Controller(AppController):
             if "rgb" in parsed:
                 updates.append(_side_key(UNDER_BED_LIGHTS_RGB, side)(parsed["rgb"]))
             if side == "both":
+                if (wave := parsed.get("wave")) in (0, 1, 2, 3):
+                    updates.append(MASSAGE_WAVE(wave))
                 if "light" in parsed:
                     self._light = bool(parsed["light"])
                     self._light_state_changed.set()

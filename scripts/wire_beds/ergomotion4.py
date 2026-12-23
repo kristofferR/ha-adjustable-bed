@@ -2,9 +2,10 @@
 
 E-GATT, E-P1, E-P2, E-PARSER, E-ALARM and the corrected command gates
 describe the wire. RGB starts off and its color, timer activation/expiry,
-and changed status returned at query completion are synthetic. The report
-proves the status fields, but leaves query response timing and which firmware
-sends them open. No position, alarm readback or command receipt is simulated.
+M10's wave step after a press and changed status returned at query completion
+are synthetic. The report proves the status fields, but leaves query response
+timing and which firmware sends them open. No position, alarm readback or
+command receipt is simulated.
 """
 
 from __future__ import annotations
@@ -104,6 +105,7 @@ class Ergomotion4:
         self.light = False
         self.rgb = (16, 32, 48)
         self.timer_end = 0
+        self.wave = 0
         self.last_report = b""
         self.clock: datetime | None = None
         self.alarms: dict[int, bytes] = {}
@@ -174,7 +176,9 @@ class Ergomotion4:
                 self.meditating = False
             if key == 0x20000:
                 self.light = not self.light
-            elif key in {0x200, 0x04000000}:
+            elif key == 0x04000000:
+                self.wave = (self.wave + 1) % 4
+            elif key == 0x200:
                 remaining = max(0, self.timer_end - now_ms)
                 next_slot = ((remaining + 599_999) // 600_000 + 1) % 4
                 self.timer_end = now_ms + next_slot * 600_000
@@ -186,8 +190,7 @@ class Ergomotion4:
     def _report(self, now_ms: int, notify: Notify) -> None:
         seconds = max(0, self.timer_end - now_ms + 999) // 1000
         if self.product == "M10":
-            slot = (seconds + 599) // 600 if seconds else 255
-            status = bytes.fromhex("a50b0d") + bytes((0, 0, slot)) + bytes(10)
+            status = bytes.fromhex("a50b0d") + bytes((0, 0, self.wave)) + bytes(10)
         elif self.product == "custom":
             status = (
                 b"\xa5\x0b\x0d"

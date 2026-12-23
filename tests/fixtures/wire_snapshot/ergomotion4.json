@@ -213,7 +213,7 @@
 "ergomotion_4:M10": {
 "info": {"bed_type":"ergomotion_4","controller":"Ergomotion4Controller","module":"ergomotion4.controller","plan_end_ms":53803,"pulse":[10,100],"receiver":"model","second":{"commands":{"alarm:once":{"at_ms":52789,"call":{"args":[{"alarm":{"enabled":true,"hour":7,"massage":true,"minute":30,"record_identity":null,"reference_time":"local_start","slot":2,"weekdays":[]}}],"expect":"supported","kwargs":{},"method":"configure_alarm"},"status":"ok","step":49,"writes":[[0,"0000ffe9-0000-1000-8000-00805f9b34fb",true,"ed8002050a040300000000000000007a",1,0]]},"sync_clock":{"at_ms":6361,"call":{"args":[],"expect":"supported","kwargs":{},"method":"sync_clock"},"status":"ok","step":20,"writes":[[0,"0000ffe9-0000-1000-8000-00805f9b34fb",true,"e780017e0610021402eb",1,0]]}},"instant":1},"setup":{"cache_feedback":true,"entry_data":{"product_type":"M10"},"factory_kwargs":{},"gatt":{"properties":{"0000ffe4-0000-1000-8000-00805f9b34fb":["notify"],"0000ffe9-0000-1000-8000-00805f9b34fb":["write"]},"services":[["0000ffe5-0000-1000-8000-00805f9b34fb",["0000ffe4-0000-1000-8000-00805f9b34fb","0000ffe9-0000-1000-8000-00805f9b34fb"]]]},"layout_id":"ergomotion_4","pair_primary":null,"properties":null,"protocol_variant":null,"stop_during_timed_move":false},"time_controls":["clock","alarm"],
 "device": [
-[307,2,"notify","0000ffe4-0000-1000-8000-00805f9b34fb","a50b0d0000ff00000000000000000000",0],
+[307,2,"notify","0000ffe4-0000-1000-8000-00805f9b34fb","a50b0d00000000000000000000000000",0],
 [38774,233,"notify","0000ffe4-0000-1000-8000-00805f9b34fb","a50b0d00000100000000000000000000",0]
 ],
 "published": [
@@ -229,12 +229,9 @@
 [0,0,"state","right_ergomotion4_light",null],
 [0,0,"state","right_under_bed_lights_on",null],
 [0,0,"state","right_under_bed_lights_rgb",null],
-[307,1,"state","app_timer_status",0],
-[307,1,"state","left_app_timer_status",0],
-[307,1,"state","right_app_timer_status",0],
-[38774,2,"state","app_timer_status",10],
-[38774,2,"state","left_app_timer_status",10],
-[38774,2,"state","right_app_timer_status",10]
+[0,0,"state","ergomotion4_massage_wave",null],
+[307,1,"state","ergomotion4_massage_wave",0],
+[38774,2,"state","ergomotion4_massage_wave",1]
 ]},
 "commands": {
 "connect": {"at_ms":0,"call":{"start":["async_discover_capabilities","start_notify"]},"status":"ok","step":0,"writes":[[0,"0000ffe4","notify","",1,0],[300,"0000ffe9",true,"00b0",3,307]]},

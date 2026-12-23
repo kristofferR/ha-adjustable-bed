@@ -414,7 +414,7 @@
     },
     "expected_bytes": "a50b0d02590200000000010b010dff0b",
     "expected_state": {
-      "timer": 2
+      "wave": 2
     }
   },
   {

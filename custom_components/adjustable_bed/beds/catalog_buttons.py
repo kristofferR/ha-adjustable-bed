@@ -131,9 +131,12 @@ _MOTORS: Final[dict[str, str]] = {
     "all motor": "all_motors",
     "all motors": "all_motors",
     "whole bed": "all_motors",
-    "bed height": "bed_height",
+    # display_label drops the leading "Bed" of "Bed height".
+    "height": "bed_height",
     "head tilt": "head_tilt",
     "foot tilt": "foot_tilt",
+    "head end tilt": "head_end_tilt",
+    "foot end tilt": "foot_end_tilt",
     "headrest": "headrest",
     "head rest": "headrest",
     "mid-body": "mid_body",

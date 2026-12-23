@@ -9879,6 +9879,9 @@
  "sensor:ergoguest_anti_snore_sensitivity": {
   "card_section": "hidden"
  },
+ "sensor:ergomotion4_massage_wave": {
+  "card_section": "massage"
+ },
  "sensor:ergosportive_anti_snore_angle": {
   "card_section": "hidden"
  },
