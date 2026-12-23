@@ -590,6 +590,7 @@ actions; its bounded `hold_control` behavior has separate timing in the
 | Vitapur RisePro app | `vitapur_risepro` | 1 | 100 ms |
 | Zinus智能 app | `zinus` | 1 | 150 ms |
 | アシステック / ASSISTEC / Yamada app | `yamada` | 4 | 300 ms |
+| 라클라우드 파라오 모션케어 app (BODYFRIEND LACLOUD Pharaoh) | `lacloud_pharaoh` | 10 | 120 ms |
 
 Every other bed type defaults to 10 pulses 100 ms apart.
 <!-- /generated -->
@@ -863,6 +864,7 @@ app, separate the beds, Reconfigure that bed, then combine them again.
 | KomfyD / ComfyDS | See the [setup steps](beds/kaidi.md#komfyd-and-comfyds). |
 | KONFURT | Choose the [2-, 3- or 4-motor app layout](beds/keeson.md#konfurt). All layouts include light and massage; no position sensing or app inference from advertisements. |
 | L2 Motion | See the [setup steps](beds/motomotion.md#l2-motion). |
+| LACLOUD Pharaoh | Choose **라클라우드 파라오 모션케어 app (BODYFRIEND LACLOUD Pharaoh)**. Setup asks because many beds have `OKIN` in their name. See [LACLOUD Pharaoh](beds/keeson.md#lacloud-pharaoh). |
 | Leggett & Platt | Answer the [L&P question](beds/leggett-platt.md#home-assistant-setup) with your app: [Prodigy CE, Prodigy 2, Prodigy 2L or U Series](beds/okin-nframe.md#leggett-okin-family) sets the layout; LP Control and the L&P Adjustable Base app also name the receiver or remote. [L&P legacy](beds/richmat.md#lp-legacy-app): model, connection mode and characteristic IDs. |
 | Leisi (蕾丝智慧睡眠V8) | Choose the [controls your bed has](beds/leisi.md#choosing-a-profile): back and legs, with lumbar, or with a left and right side. Setup preselects them from a known serial number. Turn on massage if the bed has it. |
 | Leva Bed Remote (Leva Smart App) | Choose the model and Bluetooth receiver for each bed. See the [setup steps](beds/okin-nframe.md#leva-bed-remote). |

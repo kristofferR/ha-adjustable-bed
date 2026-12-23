@@ -957,6 +957,7 @@ BED_TYPE_MEISEMOBELL: Final = "meisemobell"
 BED_TYPE_SIMMONS: Final = "simmons"  # Explicit SIMMONS app profile (com.okin.simmons)
 BED_TYPE_SIMMONS_BLUE: Final = "simmons_blue"
 BED_TYPE_SIMMONS_PLUS: Final = "simmons_plus"  # SIMMONS+ (com.keeson.ximengsi)
+BED_TYPE_LACLOUD_PHARAOH: Final = "lacloud_pharaoh"  # com.bodyfriend.pharaohbed
 # Explicit Adjustable bed (Lumbar) app profile (com.okin.bedding.adjustablelumbar)
 BED_TYPE_ADJUSTAMATTRESS: Final = "adjustamattress"
 BED_TYPE_ADJUSTABLE_BED: Final = "adjustable_bed"
@@ -1519,6 +1520,7 @@ SUPPORTED_BED_TYPES: Final = [
     BED_TYPE_SIMMONS,
     BED_TYPE_SIMMONS_BLUE,
     BED_TYPE_SIMMONS_PLUS,
+    BED_TYPE_LACLOUD_PHARAOH,
     BED_TYPE_ADJUSTAMATTRESS,
     BED_TYPE_ADJUSTABLE_BED,
     BED_TYPE_ADJUSTABLE_LUMBAR,
@@ -1798,6 +1800,7 @@ OFFLINE_CAPABILITY_SAFE_BED_TYPES: Final = frozenset(
         BED_TYPE_SIMMONS,
         BED_TYPE_SIMMONS_BLUE,
         BED_TYPE_SIMMONS_PLUS,
+        BED_TYPE_LACLOUD_PHARAOH,
         # Controls are identical for all three tables; only the live link picks one.
         BED_TYPE_ADJUSTABLE_BED,
         BED_TYPE_ADJUSTABLE_LUMBAR,
@@ -3836,6 +3839,7 @@ BED_MOTOR_PULSE_DEFAULTS: Final = {
     BED_TYPE_ZSERIES: (10, 100),
     BED_TYPE_SIMMONS_BLUE: (5, 200),  # Finite HA press at the app's hold cadence.
     BED_TYPE_SIMMONS_PLUS: (10, 100),  # The app refreshes a held key every 100 ms.
+    BED_TYPE_LACLOUD_PHARAOH: (10, 120),  # The app refreshes a held key every 120 ms.
     BED_TYPE_SIMMONS: (4, 300),  # APK 300 ms hold refresh; ~1.2 s HA movement
     BED_TYPE_RESTONIC: (10, 200),
     BED_TYPE_SOFTIDE: (3, 300),  # Finite HA tap policy, independent source cadence.

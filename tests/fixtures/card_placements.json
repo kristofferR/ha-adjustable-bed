@@ -302,6 +302,9 @@
  "binary_sensor:konfurt_alarm_on": {
   "card_section": "hidden"
  },
+ "binary_sensor:lacloud_pharaoh_alarm_enabled": {
+  "card_section": "hidden"
+ },
  "binary_sensor:leggett_alarm_indicator": {
   "card_section": "hidden"
  },
@@ -2676,6 +2679,9 @@
  },
  "button:konfurt_query_alarm": {
   "card_section": "utility"
+ },
+ "button:lacloud_pharaoh_refresh_alarm": {
+  "card_section": "hidden"
  },
  "button:langjue_alarm_refresh": {
   "card_section": "hidden"
@@ -10400,6 +10406,9 @@
   "card_role": "timer"
  },
  "sensor:konfurt_wave": {
+  "card_section": "hidden"
+ },
+ "sensor:lacloud_pharaoh_alarm_time": {
   "card_section": "hidden"
  },
  "sensor:langjue_alarm_time": {

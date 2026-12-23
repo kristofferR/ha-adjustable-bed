@@ -580,6 +580,7 @@ set their clock here include [Ativitá family](beds/ativita.md),
 [Nisco Base, Velocity Sleep and Perdormire](beds/richmat.md#richmat-brand-apps-family) products
 with a clock, the [Malouf Base / Lucid Base](beds/malouf.md#malouf-base--lucid-base-family)
 app beds, [OKIN motion Bed (Coway)](beds/keeson.md#okin-motion-bed-coway),
+[LACLOUD Pharaoh](beds/keeson.md#pharaoh-alarm-and-clock),
 [Glideaway Motion / Montion](beds/keeson.md#alarm-and-clock),
 [Minamoto Bed](beds/okin-nframe.md#minamoto-bed), [SIMMONS](beds/okin-nframe.md#alarms-and-clock),
 [Simmons Blue](beds/okin-nframe.md#simmons-blue), and
@@ -757,6 +758,7 @@ data:
 | Shuda | `memory_1`, `flat`, `zero_g` (required to turn on) | Slots 1 and 2, optionally repeating on `weekdays`. Memory 1 needs `confirm_custom_position: true`. Turning off keeps the reported schedule |
 | SIMMONS | `custom_position`, `flat`, `anti_snore` (regular bed) | `slot` 1–2, `weekdays`, `confirm_custom_position`. Both alarms are read from the bed first |
 | [SIMMONS+](beds/keeson.md#alarms-and-clock) | `zero_g`, `head_up` (required to turn on) | `slot` 1–3, `weekdays` or once. All three alarms are sent together. The first change, also one that turns an alarm off, needs `confirm_slot_overwrite: true` because it erases the alarms set in the app |
+| [LACLOUD Pharaoh](beds/keeson.md#pharaoh-alarm-and-clock) | `memory_1` (A), `memory_2` (B) (required to turn on) | One daily alarm. Select all seven weekdays and set `confirm_custom_position: true` |
 | Solace | `none`, `zero_g`, `memory_1` | `weekdays`, `massage`, `sound` |
 | Sophie (Solace) | `none`, `zero_g`, `memory_1`; side models `none`, `zero_g_left`, `zero_g_right`, `zero_g` | `weekdays`, `massage` (not QMS2), `sound: alarm` rings. Once the bed reports alarm support |
 | [Stareep S3](beds/stareep.md#s3-mi) | None | On S3 Air, S3, S3 Pro and S3 Ultra, choose `slot` 1 to 3 and `mattress_side` (default left). Optional `weekdays`. The other alarms stay unchanged. To turn an alarm off without its time, the bed must have reported it. |

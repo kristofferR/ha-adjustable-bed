@@ -3066,6 +3066,9 @@
       "combined_movement_down": {
         "name": "Lower sections together"
       },
+      "lacloud_pharaoh_refresh_alarm": {
+        "name": "Refresh alarm"
+      },
       "okin_coway_refresh_alarm": {
         "name": "Refresh alarm"
       },
@@ -8098,6 +8101,9 @@
       "falcon_massage_foot_level": {
         "name": "Foot massage intensity"
       },
+      "lacloud_pharaoh_alarm_time": {
+        "name": "Alarm time"
+      },
       "okin_coway_alarm_time": {
         "name": "Alarm time"
       },
@@ -12666,6 +12672,9 @@
       },
       "falcon_massage_on": {
         "name": "Massage running"
+      },
+      "lacloud_pharaoh_alarm_enabled": {
+        "name": "Alarm enabled"
       },
       "okin_coway_alarm_enabled": {
         "name": "Alarm enabled"

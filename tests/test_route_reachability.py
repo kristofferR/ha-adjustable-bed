@@ -1678,6 +1678,17 @@ def pmt_cases() -> Iterator[Case]:
         )
 
 
+def lacloud_pharaoh_cases() -> Iterator[Case]:
+    """The alarm itself is covered through ``set_alarm`` in tests/test_lacloud_pharaoh.py."""
+    from tests.lacloud_pharaoh_vectors import ALARM_READ, KEYS, STOP
+
+    frames = {**KEYS, "stop": STOP, "alarm_read": ALARM_READ}
+    yield Case(
+        "lacloud_pharaoh", "one_remote", scenario("lacloud_pharaoh"),
+        {key: bytes.fromhex(frame) for key, frame in frames.items()},
+    )
+
+
 def simmons_plus_cases() -> Iterator[Case]:
     """Each SIMMONS+ remote sends its own keys, and the full one also asks for status."""
     from tests.simmons_plus_vectors import KEYS, POLL, SNORE_RESPONSE
@@ -2804,6 +2815,7 @@ FAMILIES: tuple[Callable[[], Iterator[Case]], ...] = (
     hollywood_dreams_cases,
     pmt_cases,
     simmons_plus_cases,
+    lacloud_pharaoh_cases,
     cnzxa_cases,
     relax_remote_cases,
     smart_air_bed_cases,
