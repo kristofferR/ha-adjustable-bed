@@ -9,6 +9,7 @@ from typing import TYPE_CHECKING, Final
 
 from homeassistant.util import dt as dt_util
 
+from ...codec.stareep_mi import frame
 from ...controller_state import StateKey
 from ...errors import invalid
 from ...profiles import ai_mattress as app
@@ -159,7 +160,7 @@ class Pad(Feedback):
                     self.pad_power = power
 
             await self._change(
-                wire.message(bytes((0xE0, *(int(power) if s in sides else 255 for s in SIDES)))),
+                frame(bytes((0xE0, *(int(power) if s in sides else 255 for s in SIDES)))),
                 *(s.POWER[k](power) for k in sides),
                 pending=0xE7,
                 remember=remember,
@@ -183,7 +184,7 @@ class Pad(Feedback):
                 raise invalid("sensai_pad_disabled")
 
         await self._change(
-            wire.message(*(bytes((0xE1, SIDES.index(k), level)) for k in sides)),
+            frame(*(bytes((0xE1, SIDES.index(k), level)) for k in sides)),
             *(s.TARGET[k](_degrees(level, unit)) for k in sides),
             pending=0xE7,
             check=check,
@@ -219,7 +220,7 @@ class Pad(Feedback):
                 for k in sides
             ]
         await self._change(
-            wire.message(*records),
+            frame(*records),
             *(HOURS[k](None if confirmed else round(hours)) for k in sides),
             *(s.POWER[k](on) for k, on in powers.items()),
             pending=0xE7,
@@ -233,7 +234,7 @@ class Pad(Feedback):
                 raise invalid("option_unavailable")
 
         await self._change(
-            wire.message(bytes((0x93, 255, int(option == "fahrenheit")))),
+            frame(bytes((0x93, 255, int(option == "fahrenheit")))),
             UNIT(option),
             pending=0xE7,
             check=check,
@@ -260,7 +261,7 @@ class Pad(Feedback):
                 self.pad_power = bool(value)
 
         await self._change(
-            wire.message(*(bytes((0xE2, i, value)) for i in range(2))),
+            frame(*(bytes((0xE2, i, value)) for i in range(2))),
             MITE(mode),
             pending=0xE7,
             check=check,
@@ -273,7 +274,7 @@ class Pad(Feedback):
                 raise invalid("option_unavailable")
 
         await self._send(
-            wire.message(wire.reservation(dt_util.now(), start, enabled, short)), on_submit=check
+            frame(wire.reservation(dt_util.now(), start, enabled, short)), on_submit=check
         )
 
     def _show_plans(self, index: int) -> None:
@@ -348,7 +349,7 @@ class Pad(Feedback):
                     self._show_plans(i)
 
         try:
-            await self._send(wire.message(*records), on_submit=check, on_write=remember)
+            await self._send(frame(*records), on_submit=check, on_write=remember)
         except BaseException:
             for i, old in previous.items():
                 if self.plans[i] is old:
@@ -432,7 +433,7 @@ class Pad(Feedback):
                     self._plan_report(1, early)
 
         await self._change(
-            wire.message(bytes((0xEB, dual))), pending=0xE7, check=begin, remember=remember
+            frame(bytes((0xEB, dual))), pending=0xE7, check=begin, remember=remember
         )
         if not switched or not self._owns(link):
             return
@@ -444,7 +445,7 @@ class Pad(Feedback):
                 record = wire.plan_record(1, left)
                 try:
                     await self._send(
-                        wire.message(record),
+                        frame(record),
                         on_submit=start_copy,
                         on_write=copied,
                     )
@@ -473,7 +474,7 @@ class Pad(Feedback):
                 raise invalid("ai_mattress_sync")
 
         await self._send(
-            wire.message(*(bytes((0xF0 + SIDES.index(k),)) + body for k in sides)), on_submit=check
+            frame(*(bytes((0xF0 + SIDES.index(k),)) + body for k in sides)), on_submit=check
         )
 
     def _record(self, op: int, data: bytes) -> None:

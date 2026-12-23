@@ -264,7 +264,8 @@ class Link:
             await self.client.write_gatt_char(
                 self._writer, frame, response="write" in self._writer.properties
             )
-        if cancel is None:
+        # The mattress acts on a request only once its last fragment (1) arrived.
+        if cancel is None or frame[2] != 1:
             note_write_not_counted()
         else:
             note_frame_written(cancel)
