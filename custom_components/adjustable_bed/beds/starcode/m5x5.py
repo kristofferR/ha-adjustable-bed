@@ -27,10 +27,12 @@ from ...card import (
 from ...codec import okin_5a
 from ...const import CONF_BLE_DEVICE_NAME, CONF_STARCODE_M5X5_PROFILE
 from ...controller_state import StateUpdate
+from ...errors import BedNotConnectedError
 from ...execution import ExecutionCapabilities
 from ...state_keys import UNDER_BED_LIGHTS_ON
 from ..base import BedController
 from ..builder import BuildContext
+from ..cancellation import settled
 from ..catalog_buttons import as_save
 from ..entity_specs import (
     POSITION_UNIT_PERCENT,
@@ -218,7 +220,7 @@ class StarcodeM5X5Controller(BedController, StarcodeGroupMember):
                 or not self._ready
                 or not owned.is_connected
             ):
-                raise asyncio.CancelledError("AdjustableM5X5 write session was superseded")
+                raise BedNotConnectedError
 
     @property
     def profile(self) -> str:
@@ -736,7 +738,10 @@ class StarcodeM5X5Controller(BedController, StarcodeGroupMember):
 
     async def _send_stop(self) -> None:
         key = 0x0310300F if self.dialect == "star" else 0
-        await self.write_command(normal_packet(key, self.dialect), cancel_event=asyncio.Event())
+        # It waits for the sender's next tick, which a new command must not cut short.
+        await settled(
+            self.write_command(normal_packet(key, self.dialect), cancel_event=asyncio.Event())
+        )
 
     async def stop_all(self) -> None:
         from .accessory_group import cancel_group_operations

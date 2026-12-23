@@ -25609,6 +25609,9 @@
     "bed_gatt_access_denied": {
       "message": "The receiver denied access to its Bluetooth feedback channel."
     },
+    "bed_lost_during_movement": {
+      "message": "The connection to the bed was lost during the movement. Check that the bed has stopped."
+    },
     "bed_not_connected": {
       "message": "The bed is not connected. Check that it is powered on and in range, then try again."
     },

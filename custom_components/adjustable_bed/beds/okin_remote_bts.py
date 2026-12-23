@@ -260,8 +260,9 @@ class OkinSmartRemoteController(BedController):
     def requires_connection_reset(self) -> bool:
         return self._link is not None and self._link.unconfirmed is not None
 
-    def _require_current(self, link: _Link) -> None:
-        if link.unconfirmed is not None:
+    def _require_current(self, link: _Link, *, release: bool = False) -> None:
+        # An unconfirmed write bars new keys, never a release or Stop.
+        if link.unconfirmed is not None and not release:
             raise link.unconfirmed
         if (
             self._link is not link or self.client is not link.client or not link.session.is_current()
@@ -274,11 +275,11 @@ class OkinSmartRemoteController(BedController):
             raise BedNotConnectedError()
         require_peer(link.client, link.session.address)
 
-    def _live(self) -> _Link:
+    def _live(self, *, release: bool = False) -> _Link:
         link = self._link
         if link is None or not link.ready:
             raise BedNotConnectedError()
-        self._require_current(link)
+        self._require_current(link, release=release)
         return link
 
     async def async_on_connect(self, session: ControllerSession) -> None:
@@ -403,7 +404,8 @@ class OkinSmartRemoteController(BedController):
         track: bool, on_submit: Callable[[], None] | None = None,
         admit_until: float | None = None, settle_until: float | None = None,
     ) -> bool:
-        self._require_current(link)
+        release = writer is link.roles.control and payload == link.frame(0)
+        self._require_current(link, release=release)
         char = writer.characteristic
         loop = asyncio.get_running_loop()
         lane_deadline = min(admit_until if admit_until is not None else float("inf"), loop.time() + _WRITE_TIMEOUT)
@@ -418,7 +420,7 @@ class OkinSmartRemoteController(BedController):
                 lane_timeout.reschedule(loop.time())
 
         def admit() -> None:
-            self._require_current(link)
+            self._require_current(link, release=release)
             if link.services.get_characteristic(char.handle) is not char:
                 raise BedNotConnectedError()
             if cancel.is_set():
@@ -513,7 +515,7 @@ class OkinSmartRemoteController(BedController):
         loop = asyncio.get_running_loop()
         neutral = link.frame(0)
         deadline = loop.time() + link.release_ticks * _INTERVAL + _WRITE_TIMEOUT
-        failure: BleakError | None = None
+        failure: BleakError | ConnectionError | None = None
         sent = False
         try:
             for tick in range(link.release_ticks + 1):
@@ -528,6 +530,10 @@ class OkinSmartRemoteController(BedController):
                     sent |= sent_now
                 except BleakError as error:
                     failure = error
+                except ConnectionError as error:
+                    if error is not link.unconfirmed:
+                        raise
+                    failure = error  # This one got no answer. The next still may.
             self._require_current(link)
             if not sent:
                 raise failure or BedNotConnectedError()
@@ -590,7 +596,7 @@ class OkinSmartRemoteController(BedController):
                 return
 
     async def stop_all(self) -> None:
-        link = self._live()
+        link = self._live(release=True)
         if link.release_ticks:
             await settled(self._release(link))
         else:

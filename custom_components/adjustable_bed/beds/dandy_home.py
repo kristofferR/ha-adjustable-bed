@@ -616,7 +616,7 @@ class DandyHomeController(BedController):
         for offset in profile.STOP_OFFSETS_S:
             await asyncio.sleep(max(0, start + offset - loop.time()))
             if not self._current(link):
-                if track and not wrote:
+                if not wrote and last_error is None:
                     raise BedNotConnectedError()
                 break
             # Keep the immediate STOP delivery path. On the qualified alarm

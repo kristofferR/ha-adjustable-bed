@@ -47,6 +47,7 @@ def target(profile=BED_TYPE_CUSTOMATIC_REMEDY):
         ),
         validate_hold_control=MagicMock(),
         hold_control=AsyncMock(),
+        client=SimpleNamespace(is_connected=True),
         requires_disconnected_transport=False,
         requires_connection_reset=False,
         requires_linked_live_readiness=False,

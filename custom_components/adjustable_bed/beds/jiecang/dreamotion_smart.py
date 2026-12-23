@@ -313,8 +313,16 @@ class DreamotionSmartController(JiecangProfileController):
                 return
             await self._write(link, command, cancel)
 
-    async def _sequence(self, link: _Link, steps: Schedule, *, cleanup: bool = False) -> None:
-        cancel = asyncio.Event() if cleanup else self._coordinator.cancel_command
+    async def _release_axis(self, link: _Link) -> None:
+        """Send the app's delayed release on the link the hold started on."""
+        loop = asyncio.get_running_loop()
+        start = loop.time()
+        for offset, frame in self.profile.hold.releases:
+            await self._pause(offset - (loop.time() - start) * 1000, self._hold_interrupted())
+            await self._write(link, frame, asyncio.Event())
+
+    async def _sequence(self, link: _Link, steps: Schedule) -> None:
+        cancel = self._coordinator.cancel_command
         start = asyncio.get_running_loop().time()
         for offset, frame in steps:
             if await self._pause(
@@ -382,7 +390,7 @@ class DreamotionSmartController(JiecangProfileController):
         finally:
             # Cancellation still releases, but never into a replacement session.
             if self._link is link and self.client is link.client and link.client.is_connected:
-                await self._sequence(link, self.profile.hold.releases, cleanup=True)
+                await settled(self._release_axis(link))
 
     async def move_lumbar_up(self) -> None:
         await self._move_axis("lumbar", True)

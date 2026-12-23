@@ -958,7 +958,6 @@ async def test_unconfirmed_native_write_retires_link_and_fails_stop(
             assert isinstance(controller, LegacyRemoteController)
             await controller.async_on_connect(session(coordinator, device.client))
             loop = asyncio.get_running_loop()
-            start = loop.time()
             movement = asyncio.create_task(coordinator.async_execute_controller_command(
                 lambda ctrl: ctrl.hold_control("back_up", 45), resource="motor:back",
             ))
@@ -969,24 +968,23 @@ async def test_unconfirmed_native_write_retires_link_and_fails_stop(
             assert isinstance(stop_result, BedNotConnectedError)
             assert stop_result.translation_key == "okin_legacy_write_unconfirmed"
             expected_elapsed = 1.0 if fault == "success" else latency
-            assert loop.time() - submitted_at == pytest.approx(expected_elapsed)
+            # Then the release tries on for as long as a normal one takes, plus one answer.
+            assert expected_elapsed <= loop.time() - submitted_at < expected_elapsed + 2.2
             assert controller.requires_connection_reset
             assert controller.protocol_diagnostics == {}
             with pytest.raises(BedNotConnectedError) as late_move:
                 await controller.hold_control("back_up", 90)
             assert late_move.value.translation_key == "okin_legacy_write_unconfirmed"
+            late_at = len([None for _, _, form, _ in device.calls if form != "notify"])
             with pytest.raises(BedNotConnectedError) as late_stop:
                 await coordinator.async_stop_command()
             assert late_stop.value.translation_key == "okin_legacy_write_unconfirmed"
             if latency is not None:
                 await bus.settled.wait()
-        expected = [(0, mode, move_frame)]
-        if failed_frame == "neutral":
-            expected.append((45, mode, neutral))
-        assert [
-            (round((time - start) * 1000), form, frame)
-            for time, _, form, frame in device.calls if form != "notify"
-        ] == expected
+        sent = [(form, frame) for _, _, form, frame in device.calls if form != "notify"]
+        assert sent[0] == (mode, move_frame)
+        # The release goes out on the same link, and again with the later Stop.
+        assert set(sent[1:late_at]) == set(sent[late_at:]) == {(mode, neutral)}
         mock_establish_connection.assert_awaited_once()
         device.client.write_gatt_char.assert_not_called()
     finally:

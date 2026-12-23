@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 from collections.abc import Awaitable, Callable
 from unittest.mock import AsyncMock, MagicMock, call, patch
 
@@ -252,3 +253,24 @@ class TestOkinCstCommands:
 
         await okin_cst_controller.stop_notify()
         mock_bleak_client.stop_notify.assert_awaited_once_with(OKIMAT_NOTIFY_CHAR_UUID)
+
+
+async def test_the_next_movement_waits_for_the_release_of_the_last(okin_cst_controller):
+    """The app pauses before its STOP pair, and a command in that pause used to drop the pair."""
+    coordinator, client = okin_cst_controller._coordinator, okin_cst_controller.client
+    sent: list[bytes] = []
+    moved = asyncio.Event()
+
+    async def write(_char, data, **_kwargs):
+        sent.append(bytes(data))
+        moved.set()
+
+    client.write_gatt_char.side_effect = write
+    back = asyncio.create_task(
+        coordinator.async_execute_controller_command(lambda c: c.move_back_up(), pulse_count=1)
+    )
+    await moved.wait()
+    await asyncio.sleep(0.02)
+    await coordinator.async_execute_controller_command(lambda c: c.move_legs_up(), pulse_count=1)
+    await back
+    assert sent == [frame96(1), frame96(0), frame96(0), frame96(4), frame96(0), frame96(0)]

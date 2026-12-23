@@ -13,7 +13,7 @@ from bleak import BleakClient
 from bleak.backends.characteristic import BleakGATTCharacteristic
 
 from ...codec import limoss as codec
-from ...command_scheduler import note_frame_written
+from ...command_scheduler import note_frame_written, note_release_failed
 from ...const import (
     CONF_HAS_LIGHT,
     CONF_HAS_MASSAGE,
@@ -786,9 +786,10 @@ class LimossRemoteController(ProfileExecution[LimossProfile], BedController):
         original = sys.exception()
         try:
             await self._release(calibration=calibration)
-        except Exception:
+        except Exception as err:
             if original is None:
                 raise
+            note_release_failed(err)
             _LOGGER.debug("Release failed after an earlier command error", exc_info=True)
 
     async def stop_all(self) -> None:

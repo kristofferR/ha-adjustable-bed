@@ -44,10 +44,12 @@ from ..bed_traits import BedTraits
 from ..codec import cheerssleep as cheerssleep_codec
 from ..codec import relax_remote as relax_remote_codec
 from ..command_scheduler import (
+    CommandOutcome,
     Delivery,
     command_frames_not_counted,
     current_command_context,
     delivered,
+    note_release_failed,
     sequence_continues,
 )
 from ..controller_state import (
@@ -710,17 +712,19 @@ class BedController(GattWriter):
         """Run the movement in the block, then always ``release`` it.
 
         A failed release raises, unless the movement already failed: its own
-        error then wins and the release failure is logged. Either way the
-        position estimate stops trusting the movement. The release finishes
-        even when the caller is cancelled again meanwhile.
+        error then wins and the release failure is logged. A cancelled movement
+        stays cancelled, and the coordinator reports the release failure. Either
+        way the position estimate stops trusting the movement. The release
+        finishes even when the caller is cancelled again meanwhile.
         """
         try:
             yield
         except BaseException:
             try:
                 await settled(release())
-            except Exception:
+            except Exception as err:
                 notify_release_failed(self._coordinator)
+                note_release_failed(err)
                 _LOGGER.warning("Could not stop the bed after a failed movement", exc_info=True)
             raise
         try:
@@ -728,6 +732,22 @@ class BedController(GattWriter):
         except Exception:
             notify_release_failed(self._coordinator)
             raise
+
+    def _hold_interrupted(self) -> asyncio.Event:
+        """Return the event that ends the app's pause before a release.
+
+        It is set when Stop, a new command or a let-go button ends the hold. A lease
+        that runs out also sets the cancel event, but keeps the pause.
+        """
+        cancel = self._coordinator.cancel_command
+        context = current_command_context()
+        if (
+            context is not None
+            and context.cancel_event is cancel
+            and context.cancel_reason in (CommandOutcome.RELEASED, CommandOutcome.EXPIRED)
+        ):
+            return context.cancel_event_after(context.cancel_generation)
+        return cancel
 
     async def _move_with_stop(self, command: bytes) -> None:
         """Execute a movement command with guaranteed STOP at end.

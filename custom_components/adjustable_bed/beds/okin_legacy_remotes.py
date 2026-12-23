@@ -85,8 +85,9 @@ class _Link:
     def encode(self, mask: int) -> bytes:
         return codec.frame(mask) if self.revision_one else codec.gateway_frame(mask)
 
-    def check(self) -> None:
-        if self.unconfirmed is not None:
+    def check(self, *, release: bool = False) -> None:
+        # An unconfirmed write bars new keys, never a release or Stop.
+        if self.unconfirmed is not None and not release:
             raise self.unconfirmed
         if (
             not self.is_current()
@@ -242,10 +243,10 @@ class LegacyRemoteController(ProfileExecution[app.LegacyRemoteProfile], BedContr
             details["auxiliary_range"] = link.auxiliary_range
         return details
 
-    def _check(self, link: _Link) -> None:
+    def _check(self, link: _Link, *, release: bool = False) -> None:
         if self._link is not link or self.client is not link.client:
             raise BedNotConnectedError()
-        link.check()
+        link.check(release=release)
 
     def _live(self) -> _Link:
         link = self._link
@@ -359,11 +360,12 @@ class LegacyRemoteController(ProfileExecution[app.LegacyRemoteProfile], BedContr
         owner = asyncio.current_task()
         loop = asyncio.get_running_loop()
         wait_for_lane = asyncio.timeout_at(deadline)
+        release = roles is link.main and frame == link.encode(0)
 
         def admit() -> None:
-            self._check(link)
+            self._check(link, release=release)
             if (
-                (roles is link.main and not link.ready)
+                (roles is link.main and not link.ready and not release)
                 or link.services.get_characteristic(roles.writer.handle) is not roles.writer
             ):
                 raise BedNotConnectedError()
@@ -542,8 +544,8 @@ class LegacyRemoteController(ProfileExecution[app.LegacyRemoteProfile], BedContr
         # Only a completed neutral burst resolves the admitted key. The
         # receiver's controller can disappear while this intent settles.
         self._coordinator.okin_legacy_stop_unconfirmed = True
+        await self._release(link, refreshed=submissions > 1)
         if link.unconfirmed is None:
-            await self._release(link, refreshed=submissions > 1)
             self._coordinator.okin_legacy_stop_unconfirmed = False
 
     async def _release(self, link: _Link, *, refreshed: bool) -> None:
@@ -556,18 +558,33 @@ class LegacyRemoteController(ProfileExecution[app.LegacyRemoteProfile], BedContr
         try:
             for index in range(count):
                 due = loop.time() + _REFRESH
-                await self._write(link, link.main, neutral, cancel, min(end, due), track=False)
+                try:
+                    await self._write(link, link.main, neutral, cancel, min(end, due), track=False)
+                except (ConnectionError, GattWriteDeadlineExpired):
+                    # The rest may still get through an unconfirmed link, in the time left.
+                    if link.unconfirmed is None:
+                        raise
+                    self._check(link, release=True)
+                    if loop.time() >= end:
+                        break
                 if index + 1 < count:
                     await asyncio.sleep(max(0, due - loop.time()))
+            link.check()
         except Exception as error:
             if context is not None:
-                context.hold_cleanup_error = error
+                context.hold_cleanup_error = link.unconfirmed or error
             raise
         if context is not None:
             context.cleanup_stop_sent = True
 
     async def stop_all(self) -> None:
-        """The coordinator fences movement and reports its neutral release outcome."""
+        """The coordinator fences movement and reports its neutral release outcome.
+
+        Only a release nobody confirmed is left to send, on its own link.
+        """
+        link = self._link
+        if link is not None and link.unconfirmed is not None:
+            await self._release(link, refreshed=True)
 
     move_head_stop = move_back_stop = move_legs_stop = move_feet_stop = stop_all
 

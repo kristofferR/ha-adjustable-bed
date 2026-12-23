@@ -351,15 +351,12 @@ class LimossController(ProfileExecution[LimossProfile], BedController):
     # BedController never calls this helper; only this family does, with its own command type.
     async def _move_with_stop(self, opcode: int) -> None:  # ty: ignore[incompatible-method-override]
         """Send a hold-style movement command and then stop."""
-        try:
+        async with self.releasing(self._send_stop):
             await self.write_command(
                 codec.body(opcode),
                 repeat_count=self._coordinator.motor_pulse_count,
                 repeat_delay_ms=self._coordinator.motor_pulse_delay_ms,
             )
-        finally:
-            with contextlib.suppress(BleakError, ConnectionError):
-                await self._send_stop()
 
     # Motor control methods. Head is motor 3 on 3+ motor beds, else motor 1;
     # feet is motor 4 on 4-motor beds, else motor 2.

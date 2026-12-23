@@ -7,7 +7,7 @@ from typing import TYPE_CHECKING
 
 from bleak.exc import BleakError
 
-from ..bluetooth_transport import client_source, esphome_backend
+from ..bluetooth_transport import client_source, client_uses_esphome_proxy, esphome_backend
 from ..command_scheduler import note_write_not_counted
 from ..errors import BedNotConnectedError
 
@@ -33,6 +33,27 @@ def esphome_peer(client: BleakClient, address: str) -> ESPHomeClient | None:
     ):
         return None
     return proxy
+
+
+def response_uncertain(
+    error: BleakError | TimeoutError, client: BleakClient, char: BleakGATTCharacteristic,
+) -> bool:
+    """Whether a submitted write failed in a way that can leave its answer to come."""
+    if isinstance(error, TimeoutError):
+        return True
+    if error.__cause__ is None or not client_uses_esphome_proxy(client):
+        return False
+    from aioesphomeapi.core import APIConnectionError, BluetoothGATTAPIError
+
+    cause = error.__cause__
+    # The proxy identifies its GATT response by address and handle. A
+    # corresponding ATT rejection settles this write and permits another.
+    return isinstance(cause, APIConnectionError) and not (
+        isinstance(cause, BluetoothGATTAPIError)
+        and cause.error.error > 0
+        and cause.error.address == int(client.address.replace(":", ""), 16)
+        and cause.error.handle == char.handle
+    )
 
 
 def proxy_disconnect_confirmation(
