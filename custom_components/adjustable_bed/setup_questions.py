@@ -103,6 +103,7 @@ from .const import (
     BED_TYPE_DEWERT_SMART_REMOTE,
     BED_TYPE_DOUBLESLEEP,
     BED_TYPE_DREAM_MOTION,
+    BED_TYPE_DREAM_RELAX,
     BED_TYPE_DREAMOTION_SMART,
     BED_TYPE_DUNLOPILLO,
     BED_TYPE_DUNLOPILLO_OFFLINE,
@@ -115,6 +116,7 @@ from .const import (
     BED_TYPE_ERGOBED,
     BED_TYPE_ESHINE,
     BED_TYPE_ESHINE_OKIN,
+    BED_TYPE_FANGCHUIBO,
     BED_TYPE_FITBED,
     BED_TYPE_FLEXISPOT,
     BED_TYPE_FLEXX_LINK,
@@ -248,12 +250,14 @@ from .const import (
     BED_TYPE_SIMMONS_BLUE,
     BED_TYPE_SIMMONS_PLUS,
     BED_TYPE_SLEEP_ASSIST_PRO,
+    BED_TYPE_SLEEP_AZ,
     BED_TYPE_SLEEP_NUMBER,
     BED_TYPE_SLEEP_NUMBER_MCR,
     BED_TYPE_SLEEP_SMARTER,
     BED_TYPE_SLEEPTIME,
     BED_TYPE_SLEEPTONE,
     BED_TYPE_SLEEPTRACKER,
+    BED_TYPE_SLEEPYQ,
     BED_TYPE_SLEEPYS_BOX15,
     BED_TYPE_SLEEPYS_BOX24,
     BED_TYPE_SLEEPYS_BOX25,
@@ -281,6 +285,7 @@ from .const import (
     BED_TYPE_TALY,
     BED_TYPE_TEC_MOON,
     BED_TYPE_TEMPUR_CHINA,
+    BED_TYPE_TERALIFE,
     BED_TYPE_TIMOTION_AHF,
     BED_TYPE_TITAN_ENSO,
     BED_TYPE_TOPCARE,
@@ -748,6 +753,7 @@ _OWNED_BY_BED_TYPE: Final[dict[str, frozenset[str]]] = {
     BED_TYPE_VITAPUR_RISEPRO: GENERIC_FIELDS,
     BED_TYPE_SMART_BED_LEA: GENERIC_FIELDS,
     BED_TYPE_DREAM_MOTION: GENERIC_FIELDS,
+    BED_TYPE_DREAM_RELAX: GENERIC_FIELDS,
     "dreamotion_smart": GENERIC_FIELDS - {CONF_MOTOR_PULSE_COUNT},
     BED_TYPE_FLEXX_LINK: _APP_DEFINED - {CONF_PROTOCOL_VARIANT},
     "flexx_motion": _APP_DEFINED - {CONF_PROTOCOL_VARIANT},
@@ -929,6 +935,8 @@ class Question:
     searchable: bool = False
     multiple: bool = False
     context_choices: ContextChoices | None = None
+    # An optional value of its own ``validator`` that emptying the field removes.
+    clearable: bool = False
 
     def asked(self, data: Mapping[str, Any]) -> bool:
         """Return True when the condition holds for these answers."""
@@ -3921,9 +3929,25 @@ def _avanti_settings(data: Mapping[str, Any]) -> Mapping[str, Any]:
     }
 
 
-def _lea_settings(data: Mapping[str, Any]) -> Mapping[str, Any]:
-    model = jiecang_profiles.LEA_MODELS.get(str(data.get(CONF_PROTOCOL_VARIANT)))
-    return {} if model is None else {CONF_HAS_MASSAGE: model.massage, CONF_HAS_LIGHT: model.light}
+def _jiecang_model_app(
+    bed_type: str, models: Mapping[str, jiecang_profiles.LeaModel | jiecang_profiles.DreamRelaxModel], repeat_ms: int,
+) -> SetupProfile:
+    """Smart Bed LEA and Dream Relax ask for the bed, which decides its massage and light."""
+
+    def settings(data: Mapping[str, Any]) -> Mapping[str, Any]:
+        model = models.get(str(data.get(CONF_PROTOCOL_VARIANT)))
+        return {} if model is None else {CONF_HAS_MASSAGE: model.massage, CONF_HAS_LIGHT: model.light}
+
+    return SetupProfile(
+        owns={
+            CONF_MOTOR_COUNT: 2,
+            CONF_HAS_MASSAGE: SET_BY_PROFILE,
+            CONF_DISABLE_ANGLE_SENSING: True,
+            CONF_MOTOR_PULSE_DELAY_MS: repeat_ms,
+        },
+        questions=(Question(CONF_PROTOCOL_VARIANT, _routes(bed_type), lambda _data: REQUIRED),),
+        derive=settings,
+    )
 
 
 def _a80_models(_data: Mapping[str, Any]) -> Mapping[str, str]:
@@ -4416,8 +4440,11 @@ def _ibedflex_seed(
     _hass: HomeAssistant, data: Mapping[str, Any], discovered: BluetoothServiceInfoBleak | None,
 ) -> dict[str, Any]:
     """Preselect the type the app opens for the mattress's Bluetooth name."""
-    if discovered and discovered.name:
-        return {CONF_PRODUCT_TYPE: ibedflex.model_for(discovered.name), **data}
+    from .bluetooth_transport import advertised_local_name
+
+    # Home Assistant's own name can be an older or chosen one.
+    if discovered and (name := advertised_local_name(discovered) or discovered.name):
+        return {CONF_PRODUCT_TYPE: ibedflex.model_for(name), **data}
     return dict(data)
 
 
@@ -4503,6 +4530,43 @@ def _king_care_seed(
         if discovered is not None else None
     )
     return {**data, CONF_PRODUCT_TYPE: model} if model else dict(data)
+
+
+def _sleepyq_lifts(_data: Mapping[str, Any]) -> dict[str, str]:
+    from .profiles.sleepyq import LIFTS
+
+    return {str(lift): label for lift, label in LIFTS.items()}
+
+
+def _sleepyq_seed(
+    hass: HomeAssistant, data: Mapping[str, Any], discovered: BluetoothServiceInfoBleak | None,
+) -> dict[str, Any]:
+    """Keep the Bluetooth name: it selects the protocol, zones and strengths."""
+    from homeassistant.components import bluetooth
+
+    address = data[CONF_ADDRESS]
+    if discovered is None or discovered.address.casefold() != address.casefold():
+        discovered = bluetooth.async_last_service_info(hass, address, connectable=True)
+    name = discovered.name if discovered is not None else None
+    return {**data, CONF_BLE_DEVICE_NAME: name} if name else dict(data)
+
+
+def _sleepyq_errors(data: Mapping[str, Any]) -> dict[str, str]:
+    from .codec.sleepyq import account
+    from .profiles.sleepyq import CONF_ACCOUNT
+
+    if not (number := data.get(CONF_ACCOUNT)):
+        return {}
+    try:
+        account(number)
+    except ValueError:
+        return {CONF_ACCOUNT: "sleepyq_account"}
+    return {}
+
+
+def _sleepyq_settings(data: Mapping[str, Any]) -> dict[str, Any]:
+    lift = data.get(CONF_PRODUCT_TYPE)
+    return {CONF_MOTOR_COUNT: 3 if lift == "split" else 2, CONF_DISABLE_ANGLE_SENSING: lift == "none"}
 
 
 def _smart_air_seed(
@@ -4825,6 +4889,11 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
         owns={CONF_MOTOR_COUNT: 2, CONF_HAS_MASSAGE: False, CONF_DISABLE_ANGLE_SENSING: True,
               CONF_MOTOR_PULSE_COUNT: 1},
         title=lambda _data: "Neuma By Duroflex",
+    ),
+    BED_TYPE_TERALIFE: SetupProfile(
+        owns={CONF_MOTOR_COUNT: 2, CONF_HAS_MASSAGE: True, CONF_DISABLE_ANGLE_SENSING: True,
+              CONF_MOTOR_PULSE_COUNT: 1},
+        title=lambda _data: "Teralife",
     ),
     BED_TYPE_TEC_MOON: SetupProfile(
         owns={CONF_MOTOR_COUNT: 2, CONF_HAS_MASSAGE: False, CONF_DISABLE_ANGLE_SENSING: True,
@@ -6060,12 +6129,28 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
         owns={CONF_MOTOR_COUNT: 2, CONF_HAS_MASSAGE: False, CONF_DISABLE_ANGLE_SENSING: True,
               CONF_MOTOR_PULSE_COUNT: 1, CONF_MOTOR_PULSE_DELAY_MS: 0},
     ),
+    BED_TYPE_FANGCHUIBO: SetupProfile(
+        owns={CONF_MOTOR_COUNT: 2, CONF_HAS_MASSAGE: False, CONF_DISABLE_ANGLE_SENSING: True,
+              CONF_MOTOR_PULSE_COUNT: 1, CONF_MOTOR_PULSE_DELAY_MS: 0},
+    ),
     BED_TYPE_KING_CARE: _asking(
         BED_TYPE_KING_CARE,
         questions=(Question(CONF_PRODUCT_TYPE, {k: m.label for k, m in king_care.MODELS.items()}),),
         seed=_king_care_seed,
         owns={CONF_MOTOR_COUNT: 2, CONF_HAS_MASSAGE: False, CONF_DISABLE_ANGLE_SENSING: True,
               CONF_MOTOR_PULSE_COUNT: 1, CONF_MOTOR_PULSE_DELAY_MS: 0},
+    ),
+    BED_TYPE_SLEEPYQ: SetupProfile(
+        owns={CONF_MOTOR_COUNT: SET_BY_PROFILE, CONF_HAS_MASSAGE: False,
+              CONF_DISABLE_ANGLE_SENSING: SET_BY_PROFILE,
+              CONF_MOTOR_PULSE_COUNT: 1, CONF_MOTOR_PULSE_DELAY_MS: 0},
+        questions=(
+            Question(CONF_PRODUCT_TYPE, _sleepyq_lifts),
+            Question("sleepyq_account", default="", clearable=True,
+                     validator=TextSelector(TextSelectorConfig(type=TextSelectorType.PASSWORD))),
+        ),
+        seed=_sleepyq_seed, validate=_sleepyq_errors, derive=_sleepyq_settings,
+        imports=("profiles.sleepyq",),
     ),
     BED_TYPE_AUTO_PILOT_2: _asking(
         BED_TYPE_AUTO_PILOT_2,
@@ -7183,6 +7268,9 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
             CONF_MOTOR_PULSE_DELAY_MS: 300,
         },
     )),
+    BED_TYPE_SLEEP_AZ: SetupProfile(
+        owns={**_MATTRESS_ONLY, CONF_HAS_MASSAGE: True, CONF_PROTOCOL_VARIANT: VARIANT_AUTO},
+    ),
     BED_TYPE_OKIN_MOTIONBED: SetupProfile(
         owns={
             CONF_MOTOR_COUNT: 2,  # Compatibility field, not a physical actuator claim.
@@ -7288,16 +7376,8 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
     ),
     BED_TYPE_VITAPUR_RISEPRO: _jiecang_layout_app(BED_TYPE_VITAPUR_RISEPRO),
     BED_TYPE_DREAM_MOTION: _jiecang_layout_app(BED_TYPE_DREAM_MOTION),
-    BED_TYPE_SMART_BED_LEA: SetupProfile(
-        owns={
-            CONF_MOTOR_COUNT: 2,
-            CONF_HAS_MASSAGE: SET_BY_PROFILE,
-            CONF_DISABLE_ANGLE_SENSING: True,
-            CONF_MOTOR_PULSE_DELAY_MS: 200,
-        },
-        questions=(Question(CONF_PROTOCOL_VARIANT, _routes(BED_TYPE_SMART_BED_LEA), lambda _data: REQUIRED),),
-        derive=_lea_settings,
-    ),
+    BED_TYPE_SMART_BED_LEA: _jiecang_model_app(BED_TYPE_SMART_BED_LEA, jiecang_profiles.LEA_MODELS, 200),
+    BED_TYPE_DREAM_RELAX: _jiecang_model_app(BED_TYPE_DREAM_RELAX, jiecang_profiles.DREAM_RELAX_MODELS, 100),
     BED_TYPE_DUROFLEX_WAVE: SetupProfile(
         owns={
             CONF_MOTOR_COUNT: SET_BY_PROFILE,

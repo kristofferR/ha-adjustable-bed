@@ -1,4 +1,4 @@
-"""iBedFLEX 3.2.2 frames and reports, frozen from its shipped code."""
+"""iBedFLEX 3.2.2 and BlueTec 3.2.6 frames and reports, frozen from their shipped code."""
 
 ZERO = "0000"
 CHECK_1234 = "ff051a001001020304"
@@ -29,6 +29,22 @@ LEAK_SINGLE = "ff0215001500"
 LEAK_TWO_SIDES = "ff0216001501"
 # Never sent: erase all, left and right, download, and the other app's master code.
 EXCLUDED = ("ff01020002", "ff010b000b", "ff010c000c", "ff00", "ff0525000f05050606")
+
+# BlueTec only: the short frame, its two replies, the sensor status and odd stored words.
+SHORT = {"two_sleepers": "0faf0000", "one_sleeper": "0fbf0000"}
+SHORT_DONE, SHORT_FAILED = "ff010000", "ff000000"
+SENSOR_STATUS = "0000c03f000080400000484200004441050af700"
+STORED_ODD = "ff000000f6800ac08afffafffdbf3f8040807f0080000040fff6000a"
+# Name, the type it gets and the frame for one side, all zones soft.
+NAMES = (
+    ("RZT-TP", "NGM-WF", "0faf5a00" + "000f" * 6 + ZERO * 6),
+    ("WTC-01", "NGM-WF", "0faf5a00" + "000f" * 6 + ZERO * 6),
+    ("WTC-02", "NGM-WF", "0faf5a00" + "000f" * 6 + ZERO * 6),
+    ("WTC-03", "NGM-WF", "0faf5a00" + "000f" * 6 + ZERO * 6),
+    ("WTC-X6A", "wtc_x", "0faf3c00" + "000a" * 6 + ZERO * 6),
+    ("WTC-04", "NGmatt", "0faf3c00" + "000a" * 6 + ZERO * 6),
+    ("WTC-X3", "wtc_x_readings", None),
+)
 
 STATUS = "0a0a1e1e467f00000505050501020f001f002c01"
 STORED = "ff0000000a00f6ff8580" + "00" * 18
@@ -108,3 +124,5 @@ MATRIX = {
         "0fafe805007e007e007e007e007e007e007e007e007e007e007e007e",
     ),
 }
+# The same frames as NGmatt, by BlueTec's default type.
+MATRIX |= {("wtc_x", side): MATRIX["NGmatt", side] for side in ("left", "right", "both")}

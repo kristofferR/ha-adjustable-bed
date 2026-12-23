@@ -177,6 +177,7 @@ from .detection import (
 from .diagnostic_payloads import new_connection_attempt_details
 from .errors import (
     BedGattAccessDeniedError,
+    BedModelMismatchError,
     BedNotConnectedError,
     ComfortBaseManagementBackendError,
     EmonsManagementBackendError,
@@ -2745,7 +2746,7 @@ class CoordinatorConnectionMixin:
 
                 # Track connection error for diagnostics (issue #168)
                 self._connecting = False
-                if self._bed_type in (
+                if isinstance(err, BedModelMismatchError) or (self._bed_type in (
                     BED_TYPE_ADJUSTABLE_LIFT_BED,
                     BED_TYPE_DUNLOPILLO_OFFLINE,
                     BED_TYPE_LUFFABENZPRO3,
@@ -2753,7 +2754,7 @@ class CoordinatorConnectionMixin:
                     BED_TYPE_MATTRESS1ST,
                     BED_TYPE_TEC_MOON,
                     BED_TYPE_TEMPUR_CHINA,
-                ) and isinstance(err, BedNotConnectedError):
+                ) and isinstance(err, BedNotConnectedError)):
                     self._last_bed_admission_error = err
                 self._last_connection_error = str(err)
                 self._last_connection_error_type = type(err).__name__
@@ -2774,7 +2775,7 @@ class CoordinatorConnectionMixin:
                 )
                 await self._async_cleanup_failed_connection()
                 self._connection_attempt_details.append(attempt_details)
-                if isinstance(err, BedGattAccessDeniedError) or (
+                if isinstance(err, (BedGattAccessDeniedError, BedModelMismatchError)) or (
                     self._bed_type == BED_TYPE_SOFTIDE_335 and self._last_bed_admission_error is err
                 ):
                     break

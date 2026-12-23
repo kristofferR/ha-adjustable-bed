@@ -169,7 +169,7 @@ def ibedflex_types() -> str:
             (
                 (
                     row.title,
-                    str(row.zones),
+                    str(row.zones) if row.firmness else "–",
                     f"{row.live_zones} on each side" if row.live_zones else "None",
                     "Yes" if row.refills else "No",
                 )
@@ -185,7 +185,7 @@ def ibedflex_types() -> str:
         ),
         "Each tube takes a time in seconds or a pressure in mbar.",
         _table(
-            ("Firmness", *(f"`{name}`, first two / others" for name in ibedflex.MODELS)),
+            ("Firmness", *(f"`{model.names[0]}`, first two / others" for model in ibedflex.MODELS.values() if model.firmness)),
             (
                 (
                     label,
@@ -198,6 +198,7 @@ def ibedflex_types() -> str:
                             )
                         )
                         for model in ibedflex.MODELS.values()
+                        if model.firmness
                     ),
                 )
                 for level, label in enumerate(names)

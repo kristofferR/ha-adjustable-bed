@@ -1,5 +1,6 @@
 """One LOGICDATA app question, and guided changes between the bed routes (#676)."""
 
+import re
 from contextlib import ExitStack
 from unittest.mock import AsyncMock, patch
 
@@ -53,7 +54,8 @@ def test_one_row_names_every_app_and_finds_each_by_name():
     rows = {option["value"]: option["label"] for option in get_bed_type_options()}
     label = rows[const.BED_TYPE_LOGICDATA_APP]
     for app in ("SILVERmotion", "MOTIONrelax", "Sleep Smart"):
-        assert [value for value, row in rows.items() if app.lower() in row.lower()] == [
+        name = re.compile(rf"\b{re.escape(app)}\b", re.IGNORECASE)
+        assert [value for value, row in rows.items() if name.search(row)] == [
             const.BED_TYPE_LOGICDATA_APP
         ], app
     assert label.endswith(" · LOGICDATA")

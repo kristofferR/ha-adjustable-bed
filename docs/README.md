@@ -37,11 +37,11 @@ app. Every guide follows the [bed guide format](BED_GUIDE_FORMAT.md).
 | [AHB MyBed](beds/ahb-mybed.md) | [Adjustable base](beds/keeson.md#ahb-mybed-base) and mattress pump with a firmness per side | |
 | [AI Bed and MPE Smart Bedding](beds/ai_bed.md) | Numbered AI Bed and MPE Smart Bedding models, Limos, HJ001, QRRM and the H122, M62BS and M61S adaptive mattresses | Shared |
 | [Air-Pedic and Kingsdown SleepSmart](beds/air-pedic.md) | ANM and RAS mattresses, Reverie, RPLC and REV bases, SleepSmart pump and ZedBed bases | Shared |
-| [Aireloom Adapt / React and iBedFLEX](beds/aireloom-adapt.md) | Pressure mattresses with chamber controls and sleep recording | Shared |
+| [Aireloom Adapt / React, iBedFLEX and BlueTec](beds/aireloom-adapt.md) | Pressure mattresses with chamber controls and sleep recording | Shared |
 | [AirWavy](beds/airwavy.md) | Air mattress with pressure, vibration and a speaker | |
 | [Alya Smart Furnishing](beds/alya.md) | Alya app BLE types and twelve explicit layouts | |
 | [AMINACH Basic and Platinum](beds/aminach.md) | Basic and Platinum apps with one, two or three motors | Shared |
-| [Ativitá family](beds/ativita.md) | Ativitá, Sono Quality, Kenko Light, NipponBrasil, Probel Controle, Kenko Patto Relax, Fisiosonno, Bell’Arte, Takeda Colchões, RelaxMag Infinity | Shared |
+| [Ativitá family](beds/ativita.md) | Ativitá, Sono Quality, Kenko Light, NipponBrasil, Probel Controle, Kenko Patto Relax, Fisiosonno, Bell’Arte, Takeda Colchões, RelaxMag Infinity, Vida Mais, Haiflex, Sleep AZ, Damie, Trinomio, Plenosono, 7Connect, Ativitá Lite | Shared |
 | [Auping](beds/auping.md) | Auping Connect with the Smart Base remote: one to three motors, single, double and large beds | |
 | [Auto Pilot 2.0](beds/auto-pilot-2.md) | Diamond Mattress firmness, heating, vibration, massage and sleep readings | |
 | [AVEK Ergo System and MOTECK Bluetooth adapters](beds/avek.md) | AVEK firmness controls and MOTECK TBA5 / SIGMA BK, BLE Adapter and UMEC BLE Adapter motor controls | Shared |
@@ -54,10 +54,11 @@ app. Every guide follows the [bed guide format](BED_GUIDE_FORMAT.md).
 | [Casper Base](beds/casper-base.md) | The Casper Base app, sleep sensors and remote finder | |
 | [CHEERS Smart Bed](beds/cheers-smart-bed.md) | CHEERS Smart Bed and 5-Star Mattress storage beds | Shared |
 | [CHEERS Smart Butler](beds/cheers-smart-butler.md) | Adjustable mattress and numbered motor receivers | |
-| [CheersSleep / EasyCtrl](beds/cheerssleep.md) | CheersSleep, EasyCtrl, RMT-Relax, CHEERS Z series (BG200 and BH200) and GERBRSI apps on the P1 carrier | |
+| [CheersSleep / EasyCtrl](beds/cheerssleep.md) | CheersSleep, EasyCtrl, RMT-Relax, CHEERS Z series (BG200 and BH200), GERBRSI, Sofaland and Enwo apps on the P1 carrier | |
 | [DAUPHIN SMART CONTROL](beds/dauphin.md) | FJORA, FJORA CONFORT, FJORA SIGNATURE, FJORA DUO | |
 | [Emons Motion Bed](beds/emons.md) | Emons Motion Bed app for M0, M1 and M2 E-motion mattresses | |
 | [ErgoBQ BED](beds/ergobq.md) | The ErgoBQ direct electric-bed route | |
+| [Fangchuibo](beds/fangchuibo.md) | 纺锤波 mattress with firmness for one or two sleepers | |
 | [FitBed](beds/fitbed.md) | Mattress with zone firmness, sleep positions and sleep records | |
 | [Flexispot](beds/flexispot.md) | Flexispot app, EB632, EB703, EB704 and EB803 models, and the GhostBed and Bevmarks apps | |
 | [FurniMove / OKIN Smart Remote](beds/furnimove.md) | The FurniMove app, OKIN handset codes and the Dunlopillo app's offline controls | Shared |
@@ -120,6 +121,7 @@ app. Every guide follows the [bed guide format](BED_GUIDE_FORMAT.md).
 | [SleepSpa S9000AI](beds/sleepstar.md) | The SleepSpa S9000AI | |
 | [Sleeptracker](beds/sleeptracker.md) | The Tempur Sleeptracker-AI processor | |
 | [Sleepy's Elite](beds/sleepys.md) | The MFRM Sleepy's Elite app and the BOX15, BOX24 and BOX25 receivers | |
+| [SleepyQ](beds/sleepyq.md) | Air bed firmness, lift positions, anti-snore and wake-up alarms | Shared |
 | [Smart Comfort seats](beds/smart-comfort.md) | Smart Comfort by SYNARGY and Smart Comfort (SYNERGY) | |
 | [Smart Zone Bed](beds/smart-zone-bed.md) | 2ZONE, iZONE, 6ZONE, [Saatva Solaire](beds/smart-zone-bed.md#saatva-solaire) and [Smart Air Bed](beds/smart-zone-bed.md#smart-air-bed) mattress pressure controls | Shared |
 | [SmartBed app](beds/smartbed.md) | SmartBed receiver profiles and headboards | |
@@ -133,6 +135,7 @@ app. Every guide follows the [bed guide format](BED_GUIDE_FORMAT.md).
 | [Svane Remote](beds/svane.md) | The Svane Remote app | |
 | [Taly Sleep](beds/taly.md) | Taly frames, Trimix hubs and air chambers, Sealy Trial A12, and Taly temperature units | Shared |
 | [TEC MOON and Shindo](beds/tec-moon.md) | Massage mattresses with five programs, four zones and heat | |
+| [Teralife](beds/teralife.md) | Two-sided massage mattress with zones, speed, intensity and programs per side | |
 | [TiMOTION AHF](beds/timotion-ahf.md) | TiMOTION AHF | |
 | [TSI RFP](beds/tsi-rfp.md) | Five TSI RFP layouts with movement, presets, massage, routines and under-bed light | |
 | [Vibradorm](beds/vibradorm.md) | Vibradorm remotes, Caresse, Werkmeister, VMAT, Froli Control, V-MAT Basic and Lattoflex | Shared |
@@ -167,6 +170,7 @@ dependencies from Home Assistant's own manifests.
 | [Design notes](#design-notes) | Codecs and profiles, execution capabilities, command lifecycle and paired runtimes |
 | [APK Protocol Audit workflow](apk-analysis/phase4-coordinator-workflow.md) | Coordination and evidence gates |
 | [APK tracker rules](apk-analysis/TRACKERS.md) | What the #1670, #436, #443 and #447 issue bodies hold, the guard that keeps them clean, and the generated wire snapshot tracker in #936 |
+| [Updates to audited apps](apk-analysis/APP_UPDATES.md) | The weekly check for new app versions, how each one is judged and how it reaches the queue |
 | [Analysis tooling](apk-analysis/TOOLING.md) | Protocol-neutral decompiler setup and stack coverage |
 | [Analyst prompt](apk-analysis/phase4-analyst-prompt.md) and [schema](apk-analysis/analysis.schema.json) | Pinned clean-room inputs |
 

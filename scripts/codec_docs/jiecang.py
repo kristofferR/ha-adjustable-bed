@@ -17,6 +17,7 @@ from scripts.codec_docs import (
     _a80,
     _avanti,
     _dream_motion,
+    _dream_relax,
     _dreamotion_smart,
     _duroflex,
     _lea,
@@ -81,6 +82,7 @@ _OWN_BED_TYPES = {
         ("Vitapur RisePro", jiecang_profiles.VITAPUR),
         ("Smart Bed and Smart Bed LEA", jiecang_profiles.SMART_BED_LEA),
         ("Dream Motion (version 2)", jiecang_profiles.DREAM_MOTION),
+        ("Dream Relax", jiecang_profiles.DREAM_RELAX),
     )
 }
 
@@ -639,6 +641,7 @@ BLOCKS: list[Block] = [
     (GUIDE, "vitapur-risepro", _vitapur.render),
     (GUIDE, "smart-bed-lea", _lea.render),
     (GUIDE, "dream-motion-2", _dream_motion.render),
+    (GUIDE, "dream-relax", _dream_relax.render),
 ]
 
 BLOCKS.append((GUIDE, 'dreamotion-smart', _dreamotion_smart.render))

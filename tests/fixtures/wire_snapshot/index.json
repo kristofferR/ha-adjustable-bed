@@ -1118,6 +1118,11 @@
       "eshine_okin:eshine_e30003100",
       "eshine_okin:eshine_e5000"
     ],
+    "fangchuibo": [
+      "fangchuibo",
+      "fangchuibo:fixed",
+      "fangchuibo:single"
+    ],
     "fitbed": [
       "fitbed",
       "fitbed:double"
@@ -1337,7 +1342,11 @@
       "ibedflex:own_code",
       "ibedflex:right",
       "ibedflex:single",
-      "ibedflex:wifi"
+      "ibedflex:wifi",
+      "ibedflex:wtc_x",
+      "ibedflex:wtc_x_one_sleeper",
+      "ibedflex:wtc_x_readings",
+      "ibedflex:wtc_x_readings_one_sleeper"
     ],
     "ictrl_x1": [
       "ictrl_x1",
@@ -1716,6 +1725,10 @@
       "logicdata_app:tablet:p1:split_series:t3",
       "logicdata_app:tablet:p1:standard_2:t1",
       "logicdata_app:tablet:p2:middle:t1"
+    ],
+    "lotus_slimflex": [
+      "lotus_slimflex",
+      "lotus_slimflex:split_wwr"
     ],
     "lowrider": [
       "lowrider",
@@ -2724,6 +2737,20 @@
       "cheers_relax:5",
       "cheers_relax:6",
       "cheers_relax:9",
+      "enwo",
+      "enwo:115",
+      "enwo:118",
+      "enwo:1200",
+      "enwo:125",
+      "enwo:128",
+      "enwo:312",
+      "enwo:313",
+      "enwo:314",
+      "enwo:315",
+      "enwo:316",
+      "enwo:317",
+      "enwo:318",
+      "enwo:322",
       "gerbrsi",
       "gerbrsi:1",
       "gerbrsi:1000",
@@ -2755,6 +2782,7 @@
       "gerbrsi:15",
       "gerbrsi:2",
       "gerbrsi:3",
+      "gerbrsi:300",
       "gerbrsi:4",
       "gerbrsi:5",
       "rmt_relax",
@@ -3367,6 +3395,15 @@
     "sleeptracker": [
       "sleeptracker"
     ],
+    "sleepyq": [
+      "sleepyq",
+      "sleepyq:none",
+      "sleepyq:other_name",
+      "sleepyq:plain_none",
+      "sleepyq:plain_split",
+      "sleepyq:plain_whole",
+      "sleepyq:whole"
+    ],
     "sleepys": [
       "sleepys_box15",
       "sleepys_box24",
@@ -3622,6 +3659,9 @@
     ],
     "tempur_curve": [
       "tempur_curve"
+    ],
+    "teralife": [
+      "teralife"
     ],
     "thrivesleep": [
       "thrivesleep",

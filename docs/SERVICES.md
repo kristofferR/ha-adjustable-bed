@@ -38,7 +38,7 @@ For named raise/lower/stop voice commands and Apple Home controls, see
 | [`adaptiq_profile`](#adaptiq_profile) | Adaptiq Sleep firmness profile | Apply firmness settings, import a comfort code or manage automatic posture presets on one mattress. |
 | [`auto_pilot_2`](#auto_pilot_2) | Auto Pilot 2.0 mattress | Adjust firmness, set profiles, calibrate or read live values. |
 | [`aireloom_adapt`](#aireloom_adapt) | Aireloom Adapt / React mattress | Apply firmness, read pressure, manage sleep recordings or test an empty mattress. |
-| [`ibedflex_mattress`](#ibedflex_mattress) | iBedFLEX mattress | Sets the firmness of each zone, copies one side to the other, or changes the bed key. |
+| [`ibedflex_mattress`](#ibedflex_mattress) | iBedFLEX and BlueTec mattress | Sets the firmness of each zone, copies one side to the other, or changes the bed key. |
 | [`aeroflex_aroma_timers`](#aeroflex_aroma_timers) | Set Aeroflex aroma timers | Sets aromatherapy durations after the receiver reports the accessory. |
 | [`set_alarm`](#set_alarm) | Set alarm | Sets or turns off the alarm stored in the bed. Each bed accepts only the options its own app offers; Home Assistant checks every selected bed before changing any. |
 | [`baseremote_settings`](#baseremote_settings) | Base Remote: color and receiver group | Sets the light color of a Base Remote bed, or changes the Bluetooth group stored in its receiver. |
@@ -167,6 +167,7 @@ For named raise/lower/stop voice commands and Apple Home controls, see
 | [`rize_program_preset`](#rize_program_preset) | Rize: set default preset | Store the current position as a default preset on one physical Rize bed. Select one side of a combined bed and explicitly confirm. |
 | [`serta_wake_up`](#serta_wake_up) | Serta Motion Signature and America's Sleep Specialists wake-up | Run selected massage and lift steps, optionally flattening the bed and stopping massage afterwards. |
 | [`king_care`](#king-care) | KINGKOIL King Care | Read, change or delete alarms, or read the hourly tossing and turning. |
+| [`sleepyq`](#sleepyq) | SleepyQ bed | Set the air top-up schedule, automatic firmness or its hours. |
 | [`smartlife_command`](#kingkoil-smartlife) | KingKoil Smartlife, iOBED, iOBED Remote, Adaptive Sleep, Auto Pilot | Read sleep history, manage alarms, schedule a self-check or run a relaxation step. |
 | [`sleep_number_command`](#sleep_number_command) | Sleep Number: run control | Runs a Sleep Number control or reading. Readings return their results. See the actions guide for each command's options. |
 | [`sleep_assist_pro_timed_flat`](#sleep-assist-pro) | Schedule flat position | Lower a Sleep Assist Pro P3 bed after a delay or cancel its existing timer. |
@@ -526,7 +527,7 @@ the name against its own rules before any name changes:
 | [Linak Bed Control](beds/linak.md) | Up to 17 UTF-8 bytes. The bed then disconnects so it can show the new name |
 | [AA Control My Bed](beds/linak.md#aa-control-my-bed) | Up to 17 UTF-16 code units. Most characters use one unit and supplementary characters such as emoji use two |
 | [LOGICDATA app profiles](beds/jiecang.md#logicdata-app-family) | Phone and tablet: 1 to 255 plain letters, digits, spaces and punctuation. Sleep Smart [beds](beds/jiecang.md#sleep-smart-air-mattress-bed) and [pumps](beds/logicdata-sleep-smart.md): 1 to 20 letters, digits, ä, ö, ü or ß |
-| [ERGOBALANCE](beds/jiecang.md#ergobalance-dreamask), [Dream Motion](beds/jiecang.md#dream-motion-dreamotion) and [Dream Motion 2](beds/jiecang.md#dream-motion-2) | 1 to 20 plain letters or digits |
+| [ERGOBALANCE](beds/jiecang.md#ergobalance-dreamask), [Dream Motion](beds/jiecang.md#dream-motion-dreamotion), [Dream Motion 2](beds/jiecang.md#dream-motion-2) and [Dream Relax](beds/jiecang.md#dream-relax) | 1 to 20 plain letters or digits |
 | [Dream Motion HD](beds/jiecang.md#dream-motion-hd) | 1 to 20 plain letters, digits, spaces and punctuation |
 | [Ativitá family](beds/ativita.md) | 1 to 13 UTF-16 code units after the bed reports rename support. Only the low byte of each unit is sent |
 | [Comfort Motion app](beds/jiecang.md#comfort-motion-app) | 1 to 18 plain letters, digits, dots or underscores, on beds that report a renameable name |
@@ -591,6 +592,8 @@ module; on a hub, select the module first.
 [Shuda](beds/okin-nframe.md#shuda) also sets the bed clock on connection.
 [SHUS](beds/shus.md) sets the guest clock when the connection opens and offers
 this action to resynchronize it.
+[SleepyQ](beds/sleepyq.md#setup) offers this action once you have entered your app
+phone number, which the bed receives with the clock.
 [Stareep R3 with the 1.1.0 app profile](beds/stareep.md#r3-fi) uses this action
 to set its wake alarm's local clock.
 [TSC SensAI Mattress](beds/stareep.md#tsc-sensai-mattress) also sets its clock after an alarm is turned on.
@@ -729,6 +732,7 @@ data:
 | Richmat app beds | From the model's alarm page | Once (the bed counts down), `slot` 1–3 on three-alarm models, `massage` with zone. `mattress_side` sets the vibrating mattress alarm, once or every day, with intensity 1–3 |
 | [iOBED, iOBED Remote, Adaptive Sleep and Auto Pilot](#iobed-remote-adaptive-sleep-and-auto-pilot) | None | Provide `time`, `enabled: true`, `mattress_side` and optional `weekdays`. |
 | [KINGKOIL King Care](#king-care) | None | Provide `time` in steps of 10 minutes and at least one of `weekdays`. With two sleepers, also `mattress_side`. Set alarm adds an alarm, up to five. |
+| [SleepyQ](beds/sleepyq.md#controls) | None | `slot` 1–5 and at least one of `weekdays`. Split heads also need `mattress_side`. The bed rings by its own clock, which Home Assistant can only set with the optional app phone number. `confirm_slot_overwrite` replaces alarms set elsewhere. |
 | [KingKoil Smartlife](#kingkoil-smartlife) | None | Provide `time` and `mattress_side`. Set alarm adds a new record, optionally repeating on `weekdays`. |
 | [Langjue](beds/langjue.md#clock-and-alarm) | From the bed's preset list, required to turn on | One-time or repeating on `weekdays`. For sequential pairs, set each side in a separate action. |
 | Dorsal saved projects with alarm modes | [From the project’s wake actions](beds/richmat.md#dorsal--roomi) | `slot` 1–7, `weekdays` or once. Turning off preserves the stored time, mode and weekdays. |
@@ -2177,18 +2181,18 @@ Use [`set_alarm`](#set_alarm) for the layout’s alarm.
 The [Hush Base guide](beds/hush-base.md#configuration-actions) explains each
 operation and how to add the separate sleep sensor and remote.
 
-## iBedFLEX
+## iBedFLEX and BlueTec
 
 ### `ibedflex_mattress`
 
-Run one operation on a connected [iBedFLEX](beds/aireloom-adapt.md#ibedflex)
+Run one operation on a connected [iBedFLEX or BlueTec](beds/aireloom-adapt.md#ibedflex)
 mattress. Use an administrator account. Send the inputs in `settings`, which Home
 Assistant keeps out of its service event.
 
 | Operation | Settings and effect |
 |---|---|
-| `set_zones` | Sets each zone of a side. `levels` lists one firmness for each zone from head to foot: six on a 12-tube mattress, two on a 4-tube one. `mattress_side` is `left`, `right` or `both`, and is needed when you control both sides. `weight` (kg) and `height` (cm) optionally send body data first. |
-| `copy_side` | Gives the other half the firmness of `mattress_side`. For a Smart Pro mattress set to one sleeper across both sides. |
+| `set_zones` | Sets each zone of a side. `levels` lists one firmness for each zone from head to foot: six on a 12-tube mattress, two on a 4-tube one. Mattresses with readings only have none. `mattress_side` is `left`, `right` or `both`, and is needed when you control both sides. `weight` (kg) and `height` (cm) optionally send body data first. |
+| `copy_side` | Gives the other half the firmness of `mattress_side`. For the `NGmatt` and `WTC-X1` types, set to one sleeper across both sides. |
 | `set_user_code` | Sets a new four-digit bed key, `user_code`, on the mattress and in Home Assistant. Needs `confirmed: true`. |
 | `reset_user_code` | Removes the bed key from the mattress and from Home Assistant. Needs `confirmed: true`. |
 
@@ -2649,7 +2653,8 @@ A memory name can be empty. Each side of a combined bed keeps its own settings.
 
 AA Control My Bed requires both motors to move in the same direction. Back
 and Legs are always selectable. Head, Feet and Base depend on the Advanced
-receiver's actuator mask. On a two-receiver bed, targeting both sides uses
+receiver's actuator mask. On a receiver that reports no motors, Head and Feet
+follow the number of motors in setup. On a two-receiver bed, targeting both sides uses
 the primary receiver's available motors.
 Vindö accepts the back and legs axes and limits movement to 20,000 milliseconds.
 At the elapsed limit, it finishes any write already in progress and sends STOP.
@@ -3973,6 +3978,36 @@ Use `sleeptracker_massage` with `action: "off"` to stop massage, wave or
 wind-down. Use `stop_all` to stop movement and the light animation. Whether the
 wave minutes and sides match the app is not yet confirmed on a real bed. The
 climate timers show what was sent; the bed does not report the time left.
+
+## SleepyQ
+
+`stop_all` cancels what has not been sent and reports that the
+[SleepyQ bed](beds/sleepyq.md#stop-and-release-behavior) has no stop. A target it
+has already received goes on.
+
+<a id="sleepyq"></a>
+**`sleepyq`**: Sets one bed's air top-up or automatic firmness.
+
+| Action | Fields and effect |
+|---|---|
+| `air_top_up` | With `enabled: true`, tops up the air at `time` on `weekdays`. With `enabled: false`, turns the schedule off. |
+| `automatic` | Sets the `mode` of a `mattress_side`: `adaptive`, `sleep`, `sleep_aid` or `off`. All but `off` need the sleeper's `sex`, `age`, `height` in centimeters and `weight` in kilograms. The integration sends them to the bed and does not store them. An automation keeps the ones you write in it. |
+| `automatic_hours` | Automatic firmness of a `mattress_side` works from `time` to `end_time` and rests outside those hours. |
+
+```yaml
+action: adjustable_bed.sleepyq
+data:
+  device_id: abc123
+  action: automatic
+  mattress_side: left
+  mode: sleep
+  sex: female
+  age: 34
+  height: 168
+  weight: 61
+```
+
+Avoid sharing automation traces that include these values.
 
 ## Snore Monitor
 

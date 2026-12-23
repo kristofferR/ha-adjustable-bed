@@ -28,6 +28,9 @@
       "service_uuid": "00001527-9f03-0de5-96c5-b8f4f3081186"
     },
     {
+      "service_uuid": "00003589-0000-1000-8000-00805f9b34fb"
+    },
+    {
       "service_uuid": "0000681e-0000-1000-8000-00805f9b34fb"
     },
     {
@@ -782,6 +785,9 @@
       "local_name": "Ber[Mm]*"
     },
     {
+      "local_name": "Bioquantico*"
+    },
+    {
       "local_name": "BzR[Mm]*"
     },
     {
@@ -1232,6 +1238,9 @@
       "local_name": "EQRM*"
     },
     {
+      "local_name": "ERA-TP*"
+    },
+    {
       "local_name": "ERRM*"
     },
     {
@@ -1299,6 +1308,9 @@
     },
     {
       "local_name": "FC200*"
+    },
+    {
+      "local_name": "FCB*"
     },
     {
       "local_name": "FCR[MN]*"
@@ -1377,6 +1389,9 @@
     },
     {
       "local_name": "FZR[MN]*"
+    },
+    {
+      "local_name": "FangChuiBo*"
     },
     {
       "local_name": "Fc200*"
@@ -3750,6 +3765,9 @@
     },
     {
       "local_name": "XFRM*"
+    },
+    {
+      "local_name": "XG0B*"
     },
     {
       "local_name": "XGRM*"

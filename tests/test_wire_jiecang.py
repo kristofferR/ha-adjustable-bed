@@ -882,3 +882,43 @@ def test_dream_motion_2_sessions(snapshot, instant, sid):
     assert (report["avanti_alarm_time"], report["wake_action"]) == ("07:30", "yoga" if fitted else "anti_snore")
     side = "first" if layout == "standard_3_split_upper" else "head"
     assert report[f"{side}_massage_level"] == (1 if fitted else 2)
+
+
+@pytest.mark.parametrize(("model", "link", "massage", "light"), [
+    ("vienna", _G1, True, True), ("sydney", _G3, False, True), ("middle_rail", _G3, False, False),
+])
+def test_dream_relax_sessions(snapshot, instant, model, link, massage, light):
+    middle = model == "middle_rail"
+    sid = "dream_relax" if model == "vienna" else f"dream_relax:{model}"
+    # The Sydney receiver advertises both write types and gets the Android default.
+    x = Exchange(snapshot, sid, instant, link, subscribe_ms=1000, response=model != "sydney")
+    assert x.subscriptions == [("connect", 1000, link[1])] + ([("connect", 4000, link[2])] if link == _G3 else [])
+    kind = _SOFTWARE if middle else _HARDWARE
+    queries = [(1000, "f1f1000150517e"), (1200, kind), (1400, _VIBRATION)]
+    connect = x.writes["connect"]
+    assert connect[:6] == _pairs(queries, 1000)
+    assert [at for at, _ in connect[6:]] == [4000, 4100]
+    assert all(bytes.fromhex(frame)[:4] == b"\xf1\xf1\x50\x07" for _, frame in connect[6:])
+    x.feedback("connect", kind, "f2f2110101137e" if middle else "f2f2110100127e")
+    x.feedback("connect", _VIBRATION, "f2f20f0100107e")
+
+    def command(op: int) -> str:
+        body = bytes((op, 2, 0, 0)) if middle else bytes((op, 1, 1))
+        return (b"\xf1\xf1" + body + bytes((sum(body), 0x7E))).hex()
+
+    x.lease(command(2), [(2100, _SHORT)], [(1450, _SHORT)])
+    assert x.writes["back_up"] == [(0, command(1)), (100, _SHORT)]
+    for name, op in (("preset_flat", 0x08), ("memory_recall_1", 0x0B), ("memory_recall_2", 0x0D)):
+        assert x.writes[name] == [*((at, command(op)) for at in range(0, 5000, 200)), (5100, _SHORT)]
+    assert x.writes["hold_flat"] == [*((at, command(8)) for at in range(0, 1000, 200)), (1100, _SHORT)]
+    assert x.writes["memory_program_2"] == [(at, command(0x0C)) for at in (0, 30, 60)]
+    assert x.writes["button:dream_relax_factory_reset"] == [(0, "f1f11d0200001f7e")]
+    assert x.writes["rename_device"] == [(0, "426564" if link == _G1 else "01fc0703426564")]
+    # The app writes both releases at 80 ms; a write takes 7 ms here.
+    lamp = [(0, "f1f10f000f7e"), (80, _SHORT), (87, _LONG), (100, _SHORT)]
+    assert x.writes["lights_toggle"] == (lamp if light else [])
+    mode = [(0, "f1f116010a217e"), (1000, _LONG), (1100, _SHORT)]
+    assert x.writes["massage_mode_step"] == (mode if massage else [])
+    if light:
+        report = x.feedback("lights_toggle", "f1f10f000f7e", "0000050000000000" + "40")
+        assert dict(report)["under_bed_lights_on"] is True

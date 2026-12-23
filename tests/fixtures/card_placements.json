@@ -485,6 +485,15 @@
  "binary_sensor:sleeptracker_wireless_sync": {
   "card_section": "hidden"
  },
+ "binary_sensor:sleepyq_anti_snore_active": {
+  "card_section": "hidden"
+ },
+ "binary_sensor:sleepyq_left_adjusting": {
+  "card_section": "hidden"
+ },
+ "binary_sensor:sleepyq_right_adjusting": {
+  "card_section": "hidden"
+ },
  "binary_sensor:smart_sleep_alarm_on": {
   "card_section": "hidden"
  },
@@ -573,6 +582,30 @@
   "card_section": "hidden"
  },
  "binary_sensor:taly_child_lock": {
+  "card_section": "hidden"
+ },
+ "binary_sensor:teralife_a_zone_1_active": {
+  "card_section": "hidden"
+ },
+ "binary_sensor:teralife_a_zone_2_active": {
+  "card_section": "hidden"
+ },
+ "binary_sensor:teralife_a_zone_3_active": {
+  "card_section": "hidden"
+ },
+ "binary_sensor:teralife_a_zone_4_active": {
+  "card_section": "hidden"
+ },
+ "binary_sensor:teralife_b_zone_1_active": {
+  "card_section": "hidden"
+ },
+ "binary_sensor:teralife_b_zone_2_active": {
+  "card_section": "hidden"
+ },
+ "binary_sensor:teralife_b_zone_3_active": {
+  "card_section": "hidden"
+ },
+ "binary_sensor:teralife_b_zone_4_active": {
   "card_section": "hidden"
  },
  "binary_sensor:tsi_rfp_music_massage": {
@@ -2040,6 +2073,54 @@
  "button:falcon_refresh_alarm": {
   "card_section": "hidden"
  },
+ "button:fangchuibo_firmer": {
+  "card_section": "utility"
+ },
+ "button:fangchuibo_firmest": {
+  "card_section": "utility"
+ },
+ "button:fangchuibo_left_firmer": {
+  "card_section": "utility"
+ },
+ "button:fangchuibo_left_firmest": {
+  "card_section": "utility"
+ },
+ "button:fangchuibo_left_middle": {
+  "card_section": "utility"
+ },
+ "button:fangchuibo_left_softer": {
+  "card_section": "utility"
+ },
+ "button:fangchuibo_left_softest": {
+  "card_section": "utility"
+ },
+ "button:fangchuibo_middle": {
+  "card_section": "utility"
+ },
+ "button:fangchuibo_refresh": {
+  "card_section": "hidden"
+ },
+ "button:fangchuibo_right_firmer": {
+  "card_section": "utility"
+ },
+ "button:fangchuibo_right_firmest": {
+  "card_section": "utility"
+ },
+ "button:fangchuibo_right_middle": {
+  "card_section": "utility"
+ },
+ "button:fangchuibo_right_softer": {
+  "card_section": "utility"
+ },
+ "button:fangchuibo_right_softest": {
+  "card_section": "utility"
+ },
+ "button:fangchuibo_softer": {
+  "card_section": "utility"
+ },
+ "button:fangchuibo_softest": {
+  "card_section": "utility"
+ },
  "button:feet_down": {
   "card_section": "motors",
   "card_role": "down",
@@ -2174,6 +2255,16 @@
   "card_section": "motors",
   "card_role": "up",
   "card_motor": "head_feet"
+ },
+ "button:head_legs_down": {
+  "card_section": "motors",
+  "card_role": "down",
+  "card_motor": "head_legs"
+ },
+ "button:head_legs_up": {
+  "card_section": "motors",
+  "card_role": "up",
+  "card_motor": "head_legs"
  },
  "button:head_tilt_down": {
   "card_section": "motors",
@@ -4467,6 +4558,12 @@
  "button:sleeptracker_wind_down_2": {
   "card_section": "massage"
  },
+ "button:sleepyq_left_automatic_reset": {
+  "card_section": "utility"
+ },
+ "button:sleepyq_right_automatic_reset": {
+  "card_section": "utility"
+ },
  "button:sleepys_app_light_brightness_down": {
   "card_section": "lighting"
  },
@@ -5049,6 +5146,15 @@
   "card_section": "motors",
   "card_role": "up",
   "card_motor": "t_flat"
+ },
+ "button:teralife_a_timer": {
+  "card_section": "massage"
+ },
+ "button:teralife_b_timer": {
+  "card_section": "massage"
+ },
+ "button:teralife_both_timer": {
+  "card_section": "massage"
  },
  "button:thighs_down": {
   "card_section": "motors",
@@ -5749,6 +5855,10 @@
  "cover:head_left": {
   "card_section": "motors",
   "card_motor": "head_left"
+ },
+ "cover:head_legs": {
+  "card_section": "motors",
+  "card_motor": "head_legs"
  },
  "cover:head_right": {
   "card_section": "motors",
@@ -6743,6 +6853,15 @@
  "number:fan_level": {
   "card_section": "climate"
  },
+ "number:fangchuibo_firmness": {
+  "card_section": "firmness"
+ },
+ "number:fangchuibo_left_firmness": {
+  "card_section": "firmness"
+ },
+ "number:fangchuibo_right_firmness": {
+  "card_section": "firmness"
+ },
  "number:feet_position": {
   "card_section": "motors",
   "card_motor": "feet"
@@ -7235,10 +7354,16 @@
  "number:relax_motion_snore_interval": {
   "card_section": "utility"
  },
+ "number:relax_remote_left_massage_strength": {
+  "card_section": "massage"
+ },
  "number:relax_remote_light_time": {
   "card_section": "lighting"
  },
  "number:relax_remote_massage_strength": {
+  "card_section": "massage"
+ },
+ "number:relax_remote_right_massage_strength": {
   "card_section": "massage"
  },
  "number:reverie_body_tilt": {
@@ -7432,6 +7557,39 @@
  "number:sleeptracker_wave_minutes": {
   "card_section": "massage"
  },
+ "number:sleepyq_left_hip_firmness": {
+  "card_section": "firmness"
+ },
+ "number:sleepyq_left_leg_firmness": {
+  "card_section": "firmness"
+ },
+ "number:sleepyq_left_shoulder_firmness": {
+  "card_section": "firmness"
+ },
+ "number:sleepyq_left_snore_sensitivity": {
+  "card_section": "utility"
+ },
+ "number:sleepyq_left_waist_firmness": {
+  "card_section": "firmness"
+ },
+ "number:sleepyq_right_hip_firmness": {
+  "card_section": "firmness"
+ },
+ "number:sleepyq_right_leg_firmness": {
+  "card_section": "firmness"
+ },
+ "number:sleepyq_right_shoulder_firmness": {
+  "card_section": "firmness"
+ },
+ "number:sleepyq_right_snore_sensitivity": {
+  "card_section": "utility"
+ },
+ "number:sleepyq_right_waist_firmness": {
+  "card_section": "firmness"
+ },
+ "number:sleepyq_snore_sensitivity": {
+  "card_section": "utility"
+ },
  "number:sleepys_app_target_axis_0": {
   "card_section": "utility"
  },
@@ -7586,6 +7744,24 @@
   "card_section": "massage"
  },
  "number:tec_moon_zone_4_level": {
+  "card_section": "massage"
+ },
+ "number:teralife_a_intensity": {
+  "card_section": "massage"
+ },
+ "number:teralife_a_program": {
+  "card_section": "massage"
+ },
+ "number:teralife_a_speed": {
+  "card_section": "massage"
+ },
+ "number:teralife_b_intensity": {
+  "card_section": "massage"
+ },
+ "number:teralife_b_program": {
+  "card_section": "massage"
+ },
+ "number:teralife_b_speed": {
   "card_section": "massage"
  },
  "number:thrivesleep_light_seconds": {
@@ -7904,6 +8080,12 @@
  "select:ergobq_side": {
   "card_section": "utility"
  },
+ "select:fangchuibo_layout": {
+  "card_section": "utility"
+ },
+ "select:fangchuibo_mode": {
+  "card_section": "utility"
+ },
  "select:fitbed_mode": {
   "card_section": "firmness"
  },
@@ -8188,7 +8370,19 @@
  "select:relax_remote_heat": {
   "card_section": "climate"
  },
+ "select:relax_remote_left_heat": {
+  "card_section": "climate"
+ },
+ "select:relax_remote_left_massage_mode": {
+  "card_section": "massage"
+ },
  "select:relax_remote_massage_mode": {
+  "card_section": "massage"
+ },
+ "select:relax_remote_right_heat": {
+  "card_section": "climate"
+ },
+ "select:relax_remote_right_massage_mode": {
   "card_section": "massage"
  },
  "select:remacro_control_side": {
@@ -8394,6 +8588,27 @@
  },
  "select:sleeptracker_wave_frequency": {
   "card_section": "massage"
+ },
+ "select:sleepyq_left_snore_duration": {
+  "card_section": "utility"
+ },
+ "select:sleepyq_left_snore_strength": {
+  "card_section": "utility"
+ },
+ "select:sleepyq_right_snore_duration": {
+  "card_section": "utility"
+ },
+ "select:sleepyq_right_snore_strength": {
+  "card_section": "utility"
+ },
+ "select:sleepyq_snore_duration": {
+  "card_section": "utility"
+ },
+ "select:sleepyq_snore_strength": {
+  "card_section": "utility"
+ },
+ "select:sleepyq_wake_strength": {
+  "card_section": "utility"
  },
  "select:sleepys_app_light_color": {
   "card_section": "lighting"
@@ -9292,6 +9507,21 @@
  },
  "sensor:falcon_massage_wave": {
   "card_section": "massage"
+ },
+ "sensor:fangchuibo_current_firmness": {
+  "card_section": "firmness"
+ },
+ "sensor:fangchuibo_firmware_version": {
+  "card_section": "hidden"
+ },
+ "sensor:fangchuibo_hardware_version": {
+  "card_section": "hidden"
+ },
+ "sensor:fangchuibo_left_current_firmness": {
+  "card_section": "firmness"
+ },
+ "sensor:fangchuibo_right_current_firmness": {
+  "card_section": "firmness"
  },
  "sensor:feet_angle": {
   "card_section": "motors",
@@ -10223,6 +10453,12 @@
  "sensor:qms_trimix_wave_steps": {
   "card_section": "massage"
  },
+ "sensor:relax_remote_humidity": {
+  "card_section": "climate"
+ },
+ "sensor:relax_remote_temperature": {
+  "card_section": "climate"
+ },
  "sensor:resident_massage_timer": {
   "card_section": "massage"
  },
@@ -10530,6 +10766,57 @@
   "card_section": "hidden"
  },
  "sensor:sleeptracker_right_commanded_timer_seconds": {
+  "card_section": "hidden"
+ },
+ "sensor:sleepyq_alarms": {
+  "card_section": "hidden"
+ },
+ "sensor:sleepyq_bluetooth_version": {
+  "card_section": "hidden"
+ },
+ "sensor:sleepyq_left_alarms": {
+  "card_section": "hidden"
+ },
+ "sensor:sleepyq_left_automatic": {
+  "card_section": "hidden"
+ },
+ "sensor:sleepyq_left_hip_pressure": {
+  "card_section": "hidden"
+ },
+ "sensor:sleepyq_left_leg_pressure": {
+  "card_section": "hidden"
+ },
+ "sensor:sleepyq_left_shoulder_pressure": {
+  "card_section": "hidden"
+ },
+ "sensor:sleepyq_left_waist_pressure": {
+  "card_section": "hidden"
+ },
+ "sensor:sleepyq_mainboard_version": {
+  "card_section": "hidden"
+ },
+ "sensor:sleepyq_right_alarms": {
+  "card_section": "hidden"
+ },
+ "sensor:sleepyq_right_automatic": {
+  "card_section": "hidden"
+ },
+ "sensor:sleepyq_right_hip_pressure": {
+  "card_section": "hidden"
+ },
+ "sensor:sleepyq_right_leg_pressure": {
+  "card_section": "hidden"
+ },
+ "sensor:sleepyq_right_shoulder_pressure": {
+  "card_section": "hidden"
+ },
+ "sensor:sleepyq_right_waist_pressure": {
+  "card_section": "hidden"
+ },
+ "sensor:sleepyq_snore_strength": {
+  "card_section": "hidden"
+ },
+ "sensor:sleepyq_top_up": {
   "card_section": "hidden"
  },
  "sensor:sleepys_app_position_axis_0": {
@@ -10980,6 +11267,15 @@
  "sensor:taly_water_temperature": {
   "card_section": "hidden"
  },
+ "sensor:teralife_a_remaining": {
+  "card_section": "massage"
+ },
+ "sensor:teralife_b_remaining": {
+  "card_section": "massage"
+ },
+ "sensor:teralife_quantilife_frequency": {
+  "card_section": "hidden"
+ },
  "sensor:thrivesleep": {
   "card_section": "hidden"
  },
@@ -11277,6 +11573,9 @@
  "switch:ativita_alarm_monday": {
   "card_section": "utility"
  },
+ "switch:ativita_alarm_repeat": {
+  "card_section": "utility"
+ },
  "switch:ativita_alarm_saturday": {
   "card_section": "utility"
  },
@@ -11292,7 +11591,13 @@
  "switch:ativita_alarm_wednesday": {
   "card_section": "utility"
  },
+ "switch:ativita_audio_back": {
+  "card_section": "audio"
+ },
  "switch:ativita_audio_calves": {
+  "card_section": "audio"
+ },
+ "switch:ativita_audio_legs": {
   "card_section": "audio"
  },
  "switch:ativita_audio_lumbar": {
@@ -11322,11 +11627,17 @@
  "switch:ativita_automatic": {
   "card_section": "massage"
  },
+ "switch:ativita_back": {
+  "card_section": "massage"
+ },
  "switch:ativita_calves": {
   "card_section": "massage"
  },
  "switch:ativita_heat": {
   "card_section": "climate"
+ },
+ "switch:ativita_legs": {
+  "card_section": "massage"
  },
  "switch:ativita_lumbar": {
   "card_section": "massage"
@@ -11866,6 +12177,15 @@
  "switch:sleeptracker_sound_massage": {
   "card_section": "massage"
  },
+ "switch:sleepyq_child_mode": {
+  "card_section": "utility"
+ },
+ "switch:sleepyq_extra_pressure": {
+  "card_section": "utility"
+ },
+ "switch:sleepyq_privacy": {
+  "card_section": "utility"
+ },
  "switch:sleepys_app_motion_sensor": {
   "card_section": "utility"
  },
@@ -11994,6 +12314,42 @@
  },
  "switch:tec_moon_zone": {
   "card_section": "massage"
+ },
+ "switch:teralife_a_power": {
+  "card_section": "massage"
+ },
+ "switch:teralife_a_zone_1": {
+  "card_section": "massage"
+ },
+ "switch:teralife_a_zone_2": {
+  "card_section": "massage"
+ },
+ "switch:teralife_a_zone_3": {
+  "card_section": "massage"
+ },
+ "switch:teralife_a_zone_4": {
+  "card_section": "massage"
+ },
+ "switch:teralife_b_power": {
+  "card_section": "massage"
+ },
+ "switch:teralife_b_zone_1": {
+  "card_section": "massage"
+ },
+ "switch:teralife_b_zone_2": {
+  "card_section": "massage"
+ },
+ "switch:teralife_b_zone_3": {
+  "card_section": "massage"
+ },
+ "switch:teralife_b_zone_4": {
+  "card_section": "massage"
+ },
+ "switch:teralife_both_power": {
+  "card_section": "massage"
+ },
+ "switch:teralife_quantilife": {
+  "card_section": "utility"
  },
  "switch:thrivesleep_anti_snore": {
   "card_section": "utility"
