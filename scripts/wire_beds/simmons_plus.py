@@ -1,7 +1,8 @@
-"""SIMMONS+ 1.1.0 (10): the basic and full remotes.
+"""SIMMONS+ 1.1.0 (10): the basic and full remotes, and SIMMONS HK 1.1.1 (11).
 
-Command bytes, the status layout and the release rules come from the frozen
-report. It proves no reply to a key, so the immediate status replies, the
+Command bytes, the status layout, the write queue and the release rules come from
+each app's frozen report. SIMMONS HK sends the poll whatever the bed is called.
+Neither report proves no reply to a key, so the immediate status replies, the
 starting values, each key's step and the lost link are synthetic. The bed has no
 position report.
 """
@@ -35,10 +36,13 @@ _REFUSED = {
 
 
 class Bed:
-    loss_deadline_ms = 200  # The refresh after the loss finds the link gone.
-
-    def __init__(self, *, full: bool, status: bool) -> None:
-        self.full, self.status = full, status
+    def __init__(self, *, full: bool, status: bool, hk: bool = False) -> None:
+        self.full, self.status, self.hk = full, status, hk
+        self.refresh_ms = 200 if hk else 100
+        # The refresh after the loss finds the link gone. SIMMONS HK's first frame
+        # waits 93 ms for the write queue here, and its next one comes 200 ms later.
+        self.loss_deadline_ms = 293 if hk else 200
+        self.last_write: int | None = None
         self.keys = _FULL_KEYS if full else _BASIC_KEYS
         self.subscribed = False
         # Each held motor's last refresh, and whether another key is still down.
@@ -59,12 +63,17 @@ class Bed:
         if action == "disconnect":
             self.held.clear()
             self.pressed = self.subscribed = False
+            self.last_write = None
             return b""
-        if action == "subscribe" and uuid == _NOTIFY and self.status:
+        if action == "subscribe" and uuid == _NOTIFY and (self.status or self.hk):
             self.subscribed = True
             return b""
         if action != "write" or uuid != _WRITE:
             raise ValueError("The app writes FFE9 and listens on FFE4 only")
+        if self.hk:
+            if self.last_write is not None and now_ms - self.last_write < 100:
+                raise ValueError("The app's queue starts writes at least 100 ms apart")
+            self.last_write = now_ms
         frame = data.hex()
         if data[:3] in (b"\xe7\x80\x01", b"\xed\x80\x03"):
             self._setting(data)
@@ -76,8 +85,10 @@ class Bed:
             if self.pressed:
                 raise ValueError("A motor key before the last key's release")
             last = self.held.get(motor)
-            if last is not None and (last[0] != frame or now_ms - last[1] < 100):
-                raise ValueError("A held motor repeats one key every 100 ms")
+            if last is not None and (last[0] != frame or now_ms - last[1] < self.refresh_ms):
+                raise ValueError(f"A held motor repeats one key every {self.refresh_ms} ms")
+            if self.hk and self.held.keys() - {motor}:
+                raise ValueError("The app holds one motor at a time")
             self.held[motor] = frame, now_ms
         elif frame == "00b0":
             if not self.subscribed:
@@ -160,27 +171,28 @@ def _alarm(
 
 
 def build(route: Route) -> Recipe | None:
+    hk = route.variant == "simmons_hk"
     remote = route.entry_data.get("product_type")
-    if remote not in ("basic", "full"):
+    if not hk and remote not in ("basic", "full"):
         return None
-    full = remote == "full"
+    full = hk or remote == "full"
     status = full and str(route.entry_data.get("ble_device_name", "")).startswith("KSBT05C")
     extra: dict[str, Description] = {
         "alarm:unconfirmed": _alarm(1, 7, 30, [0, 1, 2, 3, 4], "head_up"),
         "alarm:weekdays": _alarm(1, 7, 30, [0, 1, 2, 3, 4], "head_up", confirm=True),
         "alarm:once": _alarm(3, 22, 5, [], "zero_g"),
-        "overlap:both_motors": {
+        **({} if hk else {"overlap:both_motors": {
             "overlap": [
                 {"motor": "back", "action": "up", "at_ms": 0, "duration_ms": 900},
                 {"motor": "legs", "action": "up", "at_ms": 150, "duration_ms": 900},
             ]
-        },
+        }}),
         "fault:link_loss": method("move_back_up"),
     }
     if status:
         extra["program:status"] = steps(press("lull"), method("async_refresh_diagnostics"))
         extra["light:off_then_on"] = steps(method("lights_off"), method("lights_on"))
     return Recipe(
-        Bed(full=full, status=status), renew=(1200, 800), stop_ms=2050,
-        loss_after_ms=150, extra=extra,
+        Bed(full=full, status=status, hk=hk), renew=(1200, 800), stop_ms=2050,
+        loss_after_ms=250 if hk else 150, extra=extra,
     )

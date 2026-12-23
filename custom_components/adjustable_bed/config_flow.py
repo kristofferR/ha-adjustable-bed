@@ -536,6 +536,7 @@ from .const import (
     SIDE_BOTH,
     SIDE_LEFT,
     SIDE_RIGHT,
+    SIMMONS_PLUS_VARIANT_HK,
     SOLACE_VARIANT_SLEEP_SOPHIE,
     SOLACE_VARIANT_SOPHIE,
     SOLACE_VARIANT_WOOSA,
@@ -3509,8 +3510,8 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
         ):
             # Said before the app's own questions, which would lead nowhere.
             return await self._async_show_split("standalone_only", {"app": app})
-        # Smartlife's unqualified row explicitly selects the KingKoil app.
-        if bed_type == BED_TYPE_SMARTLIFE and variant is None:
+        # Their unqualified row explicitly selects the KingKoil or SIMMONS+ app.
+        if bed_type in (BED_TYPE_SMARTLIFE, BED_TYPE_SIMMONS_PLUS) and variant is None:
             variant = VARIANT_AUTO
         hint = self.context.get(SUGGESTED_VARIANT)
         if variant is None and isinstance(hint, str) and bed_type == self.context.get(
@@ -4662,7 +4663,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             saved_variant = saved.get(CONF_PROTOCOL_VARIANT)
             # Routes whose answers name "auto" explicitly: no saved variant is auto.
             if saved_variant is None and bed_type in (
-                BED_TYPE_LANGJUE, BED_TYPE_LEGGETT_WILINKE, BED_TYPE_SMARTLIFE
+                BED_TYPE_LANGJUE, BED_TYPE_LEGGETT_WILINKE, BED_TYPE_SIMMONS_PLUS, BED_TYPE_SMARTLIFE
             ):
                 saved_variant = VARIANT_AUTO
             if bed_type == saved.get(CONF_BED_TYPE) and variant in (
@@ -4968,6 +4969,10 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             return await self.async_step_profile_questions()
         if profile is not None:
             await async_import_profile(self.hass, profile)
+            if profile.seed is not None:
+                self._manual_data = profile.seed(
+                    self.hass, self._manual_data, self._discovery_info
+                )
             self._manual_data.update(profile.settled(self._manual_data))
         return await self._async_finish_family_route()
 
@@ -5200,6 +5205,8 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
         evidence ranks it above a name-only candidate; otherwise every
         candidate is equally likely and the list is alphabetical.
         """
+        from .profile_review import choice_label
+
         self._disambiguation_types = None
         self._disambiguated_bed_type = None
 
@@ -5215,10 +5222,13 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                 candidate = BED_TYPE_VIBRADORM
             if candidate not in candidates:
                 candidates.append(candidate)
+        if BED_TYPE_SIMMONS_PLUS in candidates:
+            # Its two apps list the same names, so both are named here.
+            candidates.append(bed_type_choice(BED_TYPE_SIMMONS_PLUS, SIMMONS_PLUS_VARIANT_HK))
         lead = candidates[:1] if detection_result.confidence > _NAME_ONLY_CONFIDENCE else []
         self._disambiguation_types = [
             *lead,
-            *sorted(candidates[len(lead) :], key=lambda key: bed_type_label(key).lower()),
+            *sorted(candidates[len(lead) :], key=lambda key: choice_label(key).lower()),
         ]
         return True
 
@@ -5729,16 +5739,24 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                 # Every app, with this device's journey after it.
                 _LOGGER.debug("User chose to search every app")
                 return await self._async_search_every_app()
+            bed_type, app = resolve_bed_type_choice(user_input["bed_type_choice"])
+            if app is not None:
+                # The choice names the exact app, so there is nothing to confirm.
+                self._new_bed_origin = "discovered"
+                return await self._async_start_new_bed(bed_type, app)
             self._disambiguated_bed_type = selected
             _LOGGER.debug("User disambiguated bed type to: %s", selected)
             return await self.async_step_bluetooth_confirm()
 
-        from .profile_review import route_label
+        from .profile_review import choice_label, route_label
 
         # Build options for disambiguation - only the detected candidates
         detection = detect_new_bed(self._discovery_info)
         options: list[SelectOptionDict] = []
         for bed_type in self._disambiguation_types:
+            if resolve_bed_type_choice(bed_type)[1] is not None:
+                options.append(SelectOptionDict(value=bed_type, label=choice_label(bed_type)))
+                continue
             # The detected bed type keeps the variant its advertisement names.
             variant = detection.variant if bed_type == detection.bed_type else None
             display_name = route_label({CONF_BED_TYPE: bed_type, CONF_PROTOCOL_VARIANT: variant})

@@ -1,4 +1,4 @@
-"""SIMMONS+ 1.1.0 (10): the app's two remotes, its alarms, clock and status."""
+"""SIMMONS+ 1.1.0 (10) and SIMMONS HK 1.1.1 (11): remotes, alarms, clock and status."""
 
 from __future__ import annotations
 
@@ -32,6 +32,7 @@ from custom_components.adjustable_bed.controller_factory import create_controlle
 from custom_components.adjustable_bed.coordinator import AdjustableBedCoordinator
 from custom_components.adjustable_bed.detection import detect_bed_type_detailed, detect_new_bed
 from custom_components.adjustable_bed.errors import BedNotConnectedError
+from custom_components.adjustable_bed.profile_migration import reconfigure_context
 from custom_components.adjustable_bed.profile_recommendations import recommend_profile
 from custom_components.adjustable_bed.profiles import simmons_plus as app
 from custom_components.adjustable_bed.services import async_register_services
@@ -42,6 +43,8 @@ from custom_components.adjustable_bed.state_keys import (
 )
 from scripts import wire_inputs, wire_store
 from scripts.wire_snapshot import FakeServices
+from tests import simmons_hk_vectors as hk_frozen
+from tests import simmons_plus_vectors as plus_frozen
 from tests.entity_sends import entity_sends, scenario
 from tests.error_helpers import raises_key
 from tests.form_helpers import complete, form_fields, options_of, select_options, suggested
@@ -61,6 +64,8 @@ from tests.test_vmatbasic_public import close
 
 ADDRESS = "AA:BB:CC:DD:EE:FF"
 BED = const.BED_TYPE_SIMMONS_PLUS
+HK = const.SIMMONS_PLUS_VARIANT_HK
+HK_CHOICE = f"{BED}:{HK}"
 BASIC_NAME, FULL_NAME = "KSBT01C000000", "KSBT05C000000"
 WRITE = "0000ffe9-0000-1000-8000-00805f9b34fb"
 NOTIFY = "0000ffe4-0000-1000-8000-00805f9b34fb"
@@ -81,21 +86,23 @@ WORDS = {
 }
 
 
-def test_the_keeson_codec_reproduces_every_frozen_frame():
-    assert {key: codec.p2(word, "p2_padded").hex() for key, word in WORDS.items()} == KEYS
-    assert codec.STATUS_QUERY.hex() == POLL
-    assert codec.SIMMONS_PLUS_SNORE.hex() == SNORE_RESPONSE
-    for local, frame in CLOCKS.items():
+@pytest.mark.parametrize("frozen", [plus_frozen, hk_frozen], ids=["plus", "hk"])
+def test_the_keeson_codec_reproduces_every_frozen_frame(frozen):
+    assert {key: codec.p2(word, "p2_padded").hex() for key, word in WORDS.items()} == frozen.KEYS
+    assert codec.STATUS_QUERY.hex() == frozen.POLL
+    assert codec.SIMMONS_PLUS_SNORE.hex() == frozen.SNORE_RESPONSE
+    for local, frame in frozen.CLOCKS.items():
         assert codec.clock(datetime.fromisoformat(local)).hex() == frame
-    for slots, frame in ALARMS:
+    for slots, frame in frozen.ALARMS:
         assert app.alarms([slot and app.alarm_record(*slot) for slot in slots]).hex() == frame
 
 
-def test_status_parses_the_frozen_replies_only():
-    for frame, values in STATUS.items():
+@pytest.mark.parametrize("frozen", [plus_frozen, hk_frozen], ids=["plus", "hk"])
+def test_status_parses_the_frozen_replies_only(frozen):
+    for frame, values in frozen.STATUS.items():
         status = codec.parse_simmons_plus_status(bytes.fromhex(frame))
         assert status is not None and astuple(status) == values
-    assert not any(map(codec.parse_simmons_plus_status, map(bytes.fromhex, IGNORED_STATUS)))
+    assert not any(map(codec.parse_simmons_plus_status, map(bytes.fromhex, frozen.IGNORED_STATUS)))
     # The level is a signed Java byte.
     levels = {0: 0, 1: 1, 2: 1, 3: 2, 4: 2, 5: 3, 0x7F: 3, 0x80: 1, 0xFF: 1}
     for raw, level in levels.items():
@@ -169,6 +176,7 @@ async def test_discovery_offers_the_app_and_asks_for_the_remote(
         choices = select_options(result, "bed_type_choice")
         assert next(iter(choices)) == const.BED_TYPE_KEESON
         assert choices[BED] == "SIMMONS+ app"
+        assert choices[HK_CHOICE] == "SIMMONS HK app"
         result = await flow.async_configure(result["flow_id"], {"bed_type_choice": BED})
         result = await flow.async_configure(result["flow_id"], {const.CONF_BED_TYPE: BED})
         assert result["step_id"] == "profile_questions"
@@ -208,7 +216,71 @@ _FULL_BUTTONS = {
 }
 
 
-@pytest.mark.parametrize("sid", ["simmons_plus", "simmons_plus:full", "simmons_plus:full:ksbt01c"])
+@pytest.mark.parametrize("name", [BASIC_NAME, FULL_NAME])
+async def test_discovery_sets_up_simmons_hk_without_asking_for_a_remote(
+    hass, enable_custom_integrations, sighting, name
+):
+    flow = hass.config_entries.flow
+    with (
+        _PatchGate("hci0", -55),
+        patch("bleak_retry_connector.establish_connection", AsyncMock(side_effect=lambda *a, **k: _client())),
+        patch.object(hass.config_entries, "async_setup", return_value=True),
+    ):
+        result = await flow.async_init(
+            const.DOMAIN, context={"source": SOURCE_BLUETOOTH}, data=sighting(name)
+        )
+        result = await flow.async_configure(result["flow_id"], {"bed_type_choice": HK_CHOICE})
+        while result["type"] is not FlowResultType.CREATE_ENTRY:
+            if result["type"] is FlowResultType.SHOW_PROGRESS:
+                await hass.async_block_till_done()
+                result = await flow.async_configure(result["flow_id"])
+                continue
+            fields = form_fields(result["data_schema"])
+            assert not {const.CONF_PRODUCT_TYPE, const.CONF_PROTOCOL_VARIANT} & set(fields)
+            result = await complete(hass, result)
+    data = result["data"]
+    assert (data[const.CONF_BED_TYPE], data[const.CONF_PROTOCOL_VARIANT]) == (BED, HK)
+    assert data[const.CONF_BLE_DEVICE_NAME] == name
+    assert data[const.CONF_MOTOR_COUNT] == 2
+    assert (data[const.CONF_MOTOR_PULSE_COUNT], data[const.CONF_MOTOR_PULSE_DELAY_MS]) == (5, 200)
+
+
+@pytest.mark.parametrize(
+    ("saved", "choice", "asks", "variant"),
+    [
+        ({const.CONF_PRODUCT_TYPE: app.FULL}, HK_CHOICE, False, HK),
+        ({const.CONF_PROTOCOL_VARIANT: HK}, BED, True, "auto"),
+    ],
+)
+async def test_reconfigure_switches_between_the_two_apps(
+    hass, enable_custom_integrations, saved, choice, asks, variant
+):
+    entry = MockConfigEntry(domain=const.DOMAIN, unique_id=ADDRESS, title="Bed", data={
+        CONF_ADDRESS: ADDRESS, CONF_NAME: "Bed", const.CONF_BED_TYPE: BED,
+        const.CONF_BLE_DEVICE_NAME: FULL_NAME, **saved,
+    })
+    entry.add_to_hass(hass)
+    flow = hass.config_entries.flow
+    result = await flow.async_init(const.DOMAIN, context=reconfigure_context(entry))
+    result = await flow.async_configure(result["flow_id"], {const.CONF_BED_TYPE: choice})
+    assert (result["step_id"] == "profile_questions") is asks
+    if asks:
+        result = await flow.async_configure(result["flow_id"], {const.CONF_PRODUCT_TYPE: app.BASIC})
+    assert result["step_id"] == "migration_confirm"
+    with patch.object(hass.config_entries, "async_schedule_reload"):
+        result = await flow.async_configure(result["flow_id"], {"action": "apply"})
+    assert result["reason"] == "migration_applied"
+    assert entry.data[const.CONF_BED_TYPE] == BED
+    assert entry.data[const.CONF_PROTOCOL_VARIANT] == variant
+    assert entry.data[const.CONF_BLE_DEVICE_NAME] == FULL_NAME
+    if asks:
+        assert entry.data[const.CONF_PRODUCT_TYPE] == app.BASIC
+
+
+@pytest.mark.parametrize("sid", [
+    "simmons_plus", "simmons_plus:full", "simmons_plus:full:ksbt01c",
+    "simmons_plus:simmons_hk", "simmons_plus:simmons_hk:ksbt01c",
+])
 async def test_every_remote_offers_only_its_own_keys(sid):
     full = sid != "simmons_plus"
     drive = await entity_sends(scenario(sid))
@@ -235,16 +307,17 @@ async def test_every_remote_offers_only_its_own_keys(sid):
 async def link(hass):
     coordinators: list[AdjustableBedCoordinator] = []
 
-    async def connect(client, remote=app.FULL, name=FULL_NAME):
+    async def connect(client, remote=app.FULL, name=FULL_NAME, variant=None):
         entry = MockConfigEntry(domain=const.DOMAIN, data={
             CONF_ADDRESS: ADDRESS, CONF_NAME: "Bed", const.CONF_BED_TYPE: BED,
             const.CONF_PRODUCT_TYPE: remote, const.CONF_BLE_DEVICE_NAME: name,
             const.CONF_MOTOR_COUNT: 2, const.CONF_DISABLE_ANGLE_SENSING: True,
+            **({const.CONF_PROTOCOL_VARIANT: variant} if variant else {}),
         })
         coordinator = AdjustableBedCoordinator(hass, entry)
         coordinators.append(coordinator)
         coordinator._client = client
-        coordinator._controller = await create_controller(coordinator, BED, None, client)
+        coordinator._controller = await create_controller(coordinator, BED, variant, client)
         await coordinator._controller.async_on_connect(SimpleNamespace(
             client=client, is_current=lambda: coordinator.client is client,
             async_start_notify=coordinator.async_start_notify,
@@ -265,29 +338,33 @@ def _writes(client):
 
 
 @pytest.mark.parametrize(
-    ("remote", "name", "listens"),
+    ("remote", "name", "variant", "polls", "listens"),
     [
-        (app.BASIC, BASIC_NAME, False),
-        (app.FULL, BASIC_NAME, False),
-        (app.BASIC, FULL_NAME, False),
-        (app.FULL, FULL_NAME, True),
+        (app.BASIC, BASIC_NAME, None, False, False),
+        (app.FULL, BASIC_NAME, None, False, False),
+        (app.BASIC, FULL_NAME, None, False, False),
+        (app.FULL, FULL_NAME, None, True, True),
+        # SIMMONS HK always has the full remote, whatever a former choice was.
+        (app.BASIC, BASIC_NAME, HK, True, False),
+        (app.BASIC, FULL_NAME, HK, True, True),
     ],
 )
 async def test_each_connection_sets_the_clock_and_reads_status_where_the_app_does(
-    link, freezer, remote, name, listens
+    link, freezer, remote, name, variant, polls, listens
 ):
     freezer.move_to("2026-12-23T09:05:30+00:00")
     client = _client()
     with patch.object(bed.dt_util, "DEFAULT_TIME_ZONE", ZoneInfo("UTC")):
-        coordinator = await link(client, remote, name)
+        coordinator = await link(client, remote, name, variant)
     assert _writes(client) == [CLOCKS["2026-12-23T09:05:30"]]
-    assert client.start_notify.await_count == int(listens)
+    assert client.start_notify.await_count == int(polls)
     controller = coordinator.controller
-    assert controller.diagnostic_poll_interval == (1 if listens else None)
+    controller._next_write_at = 0.0  # The frozen clock never leaves SIMMONS HK's write pause.
+    assert controller.diagnostic_poll_interval == (1 if polls else None)
     assert bool(controller.controller_state_sensor_specs) is listens
     client.write_gatt_char.reset_mock()
     await controller.async_refresh_diagnostics()
-    assert _writes(client) == ([POLL] if listens else [])
+    assert _writes(client) == ([POLL] if polls else [])
 
 
 async def test_status_drives_the_light_massage_and_program_entities(link):
@@ -437,6 +514,61 @@ async def test_stop_during_a_tap_still_releases_the_key(link):
     assert frames[0] == (0, KEYS["zero_g"])
     assert {frame for _, frame in frames[1:]} == {KEYS["release"]}
     assert frames[1][0] == 50
+
+
+async def _hk(link):
+    client = _client()
+    coordinator = await link(client, variant=HK)
+    coordinator.controller._next_write_at = 0.0  # The virtual clock starts over.
+    return client, coordinator
+
+
+async def test_simmons_hk_repeats_a_hold_every_200_ms_and_releases_it_once(link):
+    client, coordinator = await _hk(link)
+    lease = HoldLease(owner="head", generation=1, action="up", duration_s=5)
+    with virtual_clock():
+        frames = _timed(client)
+        coordinator.claim_hold_lease(lease)
+        task = asyncio.create_task(coordinator.async_execute_controller_command(
+            lambda ctrl: ctrl.move_back_up(), lease=lease
+        ))
+        await asyncio.sleep(0.6 - 0.05)
+        await coordinator.async_stop_command()
+        await asyncio.gather(task, return_exceptions=True)
+    held = [(at, hk_frozen.KEYS[key]) for at, key in hk_frozen.HOLD_700 if key != "release"]
+    expected = [*held, (550, hk_frozen.KEYS["release"])]
+    assert frames[:len(expected)] == expected
+    assert {frame for _, frame in frames[len(expected):]} <= {hk_frozen.KEYS["release"]}
+
+
+async def test_simmons_hk_keeps_100_ms_between_writes(link):
+    client, coordinator = await _hk(link)
+    controller = coordinator.controller
+    with virtual_clock():
+        frames = _timed(client)
+        await controller.async_refresh_diagnostics()
+        await controller.preset_flat()
+        await controller.stop_all()
+    keys = hk_frozen.KEYS
+    assert frames == [
+        (0, hk_frozen.POLL), (100, keys["flat"]), (200, keys["release"]), (300, keys["release"]),
+    ]
+
+
+async def test_simmons_hk_ignores_a_ksbt01c_beds_reports(link):
+    client = _client()
+    coordinator = await link(client, name=BASIC_NAME, variant=HK)
+    char, receive = client.start_notify.await_args.args
+    receive(char, bytearray.fromhex(next(iter(STATUS))))
+    assert coordinator.controller_state.get(UNDER_BED_LIGHTS_ON) is None
+    assert coordinator.controller_state.get(bed.PROGRAM) is None
+    assert not coordinator.controller.supports_light_state_feedback
+
+
+async def test_simmons_hk_moves_one_motor_at_a_time(link):
+    _, coordinator = await _hk(link)
+    assert coordinator.controller.execution.concurrent == frozenset()
+    assert coordinator.controller.execution.hold == "stream"
 
 
 NOW = datetime(2026, 12, 23, 9, 0, tzinfo=ZoneInfo("Europe/Oslo"))
