@@ -1232,6 +1232,11 @@ class AdjustableBedCoordinator(
         return self.position_started_at is not None and self.reconnect_for_explicit_stop
 
     @property
+    def stop_opens_link(self) -> bool:
+        """Whether that STOP needs a new link: this one is closed, or closing already."""
+        return self.position_may_run and (self._intentional_disconnect or not self.is_connected)
+
+    @property
     def controller(self) -> BedController | None:
         """Return the bed controller."""
         return self._controller
@@ -2120,7 +2125,7 @@ class AdjustableBedCoordinator(
     ) -> asyncio.Task[None]:
         """Reserve STOP before yielding, optionally on its admitted link alone."""
         _LOGGER.info("Stop requested - cancelling current command")
-        opens_link = not current_link_only and not self.is_connected and self.position_may_run
+        opens_link = not current_link_only and self.stop_opens_link
         aviada_stop = (
             self._bed_type == BED_TYPE_RIZE_AVIADA
             and not opens_link
@@ -3095,9 +3100,7 @@ class AdjustableBedCoordinator(
         generation = self.connection_generation
         traits = bed_traits(self._bed_type, self._protocol_variant)
         cancellation_only = traits.cancellation_only_stop
-        opens_link = (
-            not require_current_link and not self.is_connected and self.position_may_run
-        )
+        opens_link = not require_current_link and self.stop_opens_link
         require_current_link = require_current_link or (
             traits.session_bound_stop and not opens_link
         )

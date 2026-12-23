@@ -1091,12 +1091,13 @@ async def test_stop_preempts_refresh_and_settles_before_replacement(
         assert writes == [(100, FROZEN["head_up"]), (300, FROZEN["stop"])]
 
 
-@pytest.mark.parametrize("pressed_at", [0.11, 0.15, 0.35, 0.8])
+@pytest.mark.parametrize("pressed_at", [0.11, 0.15, 0.35, 0.8, "closing"])
 @pytest.mark.parametrize("motor_stop", [False, True])
 @pytest.mark.parametrize(
     "mode", [const.PAIR_CONNECTION_MODE_CONCURRENT, const.PAIR_CONNECTION_MODE_SEQUENTIAL],
 )
 async def test_a_recalls_own_release_is_not_the_pairs_stop(hass, mode, motor_stop, pressed_at):
+    """Nor does the Stop bind to a link the sequential pair is already closing."""
     entry = MockConfigEntry(domain=const.DOMAIN, data={
         CONF_ADDRESS: ADDRESS, CONF_NAME: "Easy Rest", const.CONF_BED_TYPE: const.BED_TYPE_EASY_REST,
     })
@@ -1105,12 +1106,18 @@ async def test_a_recalls_own_release_is_not_the_pairs_stop(hass, mode, motor_sto
     pair_entry = MockConfigEntry(domain=const.DOMAIN, data={const.CONF_PAIR_ID: "easy-rest-test"})
     pair_entry.add_to_hass(hass)
     pair = PairedBedCoordinator(hass, pair_entry, {const.SIDE_LEFT: left}, connection_mode=mode)
-    sent = []
+    sent, closing = [], asyncio.Event()
+
+    async def close_slowly(*_args):
+        closing.set()
+        await asyncio.sleep(0.5)
 
     async def connect(**_kwargs):
-        if left.is_connected:
-            return True
+        async with left._lock:  # As the real one does, wait for a link that is closing.
+            if left.is_connected:
+                return True
         client = _uart()
+        client.stop_notify.side_effect = close_slowly
         client.write_gatt_char.side_effect = lambda _char, data, **_kw: sent.append(bytes(data))
         left._client, left._link_ready = client, True
         left._position_connection_generation += 1
@@ -1127,7 +1134,15 @@ async def test_a_recalls_own_release_is_not_the_pairs_stop(hass, mode, motor_sto
             recall = asyncio.create_task(
                 pair.async_execute_controller_command(lambda c: c.preset_flat(), side=const.SIDE_LEFT)
             )
-            await asyncio.sleep(pressed_at)
+            if pressed_at != "closing":
+                await asyncio.sleep(pressed_at)
+            elif mode == const.PAIR_CONNECTION_MODE_SEQUENTIAL:
+                await closing.wait()
+            else:
+                await recall
+                disconnecting = asyncio.create_task(left.async_disconnect())
+                await closing.wait()
+                assert not disconnecting.done()
             if motor_stop:
                 await pair.async_stop_motor(
                     lambda c: c.stop_all(), "motor:*", side=const.SIDE_LEFT

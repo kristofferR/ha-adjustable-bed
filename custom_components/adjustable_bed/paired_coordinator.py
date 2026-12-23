@@ -832,7 +832,7 @@ class PairedBedCoordinator:
                 remaining.append((side, child))
                 continue
             try:
-                if child.is_connected:
+                if child.is_connected and not child.stop_opens_link:
                     tasks[side] = child.admit_stop_command(
                         current_link_only=child.bed_type != BED_TYPE_MLILY_CLASSIC, resources=resources
                     )

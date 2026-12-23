@@ -28,6 +28,7 @@ from tests.test_stop_running_position import (
     LIFT_INTERRUPT,
     STAR_INTERRUPT,
     STAR_STOP,
+    WORD_HEAD_UP,
     WORD_STOP,
     flat,
     head_up,
@@ -219,6 +220,25 @@ async def test_a_disconnect_without_a_stop_keeps_its_release(
     async with live(hass, scenario, maker=b"star") as bed:
         await bed.coordinator.async_execute_controller_command(flat)
         assert await bed.sent(disconnect(bed.coordinator)) == [STAR_STOP]
+
+
+async def test_a_stop_during_a_disconnect_opens_a_new_link(hass: HomeAssistant) -> None:
+    async with live(hass, "sleeptone:box24") as bed:
+        coordinator = bed.coordinator
+        client: Any = coordinator.client
+        closing, stop_notify = asyncio.Event(), client.stop_notify
+
+        async def close_slowly(*args: Any) -> None:
+            closing.set()
+            await asyncio.sleep(0.5)
+            await stop_notify(*args)
+
+        client.stop_notify = close_slowly
+        await coordinator.async_execute_controller_command(flat)
+        disconnecting = asyncio.create_task(disconnect(coordinator))
+        await closing.wait()
+        assert await bed.sent(coordinator.async_stop_command()) == [WORD_HEAD_UP, WORD_STOP]
+        await disconnecting
 
 
 @pytest.mark.parametrize("target", [5, 40])
