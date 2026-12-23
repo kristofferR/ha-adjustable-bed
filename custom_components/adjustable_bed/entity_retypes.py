@@ -37,6 +37,7 @@ from .const import (
     BED_TYPE_RICHMAT_CLASSIC_APPS,
     BED_TYPE_RICHMAT_EASY_REST,
     BED_TYPE_RICHMAT_THOMAS,
+    BED_TYPE_RONDURE,
     BED_TYPE_SCOTT_LIVING,
     BED_TYPE_SMART_BASE,
     DOMAIN,
@@ -128,6 +129,11 @@ RETYPES: Final[tuple[Retype, ...]] = (
         )
         for node in (1, 2, 3, 6, 11, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 32, 34)
         for key in (f"tss_{node}", f"tss_{node}_raw")
+    ),
+    # Rondure's TV button sent the key its remote prints zZZ.
+    Retype(
+        "button", "preset_tv", "button", "preset_anti_snore",
+        only_on=frozenset({BED_TYPE_RONDURE}), identity_only=True, pair_parent=True,
     ),
     # Maxprime's light key on receivers with the short command format: the ordinary
     # light toggle, or the light itself on a receiver that reports its color.

@@ -42,6 +42,7 @@ def _expected() -> dict[str, list[tuple[int, str]]]:
             *_press("auto_sit", 3, 400),
             *((120000 + at, frame) for at, frame in _press("auto_flat", 3, 400)),
         ],
+        "demo:stop": _press("back_up", 1, 207),
         "lease:expire": _press("back_up", 20, 2100),
         "lease:stop": _press("back_up", 14, 1475),
         FAULT: [(0, FRAMES["back_up"])],

@@ -790,7 +790,7 @@ class SleepysEliteAppController(BedController):
                 "field_0x0b": code * 10,
                 "field_0x23": raw[6] - 1,
                 "field_0x13": _conv3(raw[7] & 0x0F),
-                "field_0x1b": raw[8],
+                "field_0x1b": _conv3(raw[8]),
             }
         return None
 
@@ -1672,7 +1672,7 @@ def _conv3(value: int) -> int:
 
 
 def _status_fields(raw: bytes) -> dict[str, _ParsedValue]:
-    field_7b = {10: 17, 12: 19}.get(raw[5], 9)
+    field_7b = {5: 17, 6: 19}.get(raw[5], 9)
     field_83 = raw[4]
     return {
         "field_0x6b": raw[6],

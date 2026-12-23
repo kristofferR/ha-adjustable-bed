@@ -7,7 +7,6 @@ receivers pass supportOkimiki; 1025 library entries do not. Hardware UNVERIFIED.
 from dataclasses import dataclass
 from typing import Final, Literal
 
-from ..codec import richmat as codec
 from .richmat import RichmatProfile
 from .richmat_catalog import Action, Catalog
 from .richmat_catalog import Product as CatalogProduct
@@ -129,7 +128,6 @@ CATALOG: Final = Catalog(
         for code, product in PRODUCTS.items()
     },
     {},
-    record=codec.record,
     reply_gated_menus=True,
     startup=(("", 0), ("deviceFunctionItemCheckClock", 1), ("deviceFunctionItemCheckLight", 1)),
 )

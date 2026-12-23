@@ -123,7 +123,6 @@ def test_all_side_frames_finite_moves_and_rejections(
         "stop_all": 0,
         "preset_flat": 0x08000000,
         "preset_zero_g": 0x1000,
-        "preset_tv": 0x8000,
         "preset_anti_snore": 0x8000,
         "lights_toggle": 0x20000,
         "lights_on": 0x20000,

@@ -80,6 +80,7 @@ class ICtrlX1Controller(ProfileExecution[ICtrlProfile], BedController):
         self._link: BleakClient | None = None
         self._subscribed: BleakGATTCharacteristic | None = None
         self._entry: asyncio.Event | None = None
+        self._entry_asked = False
         self._capture: asyncio.Future[bytes | None] | None = None
         self._unanswered = False
         self._target_pending = False
@@ -167,17 +168,24 @@ class ICtrlX1Controller(ProfileExecution[ICtrlProfile], BedController):
         self._link = session.client
         self._unanswered = False
         self._manual_disconnect = False
-        self._entry = asyncio.Event()
+        self._entry, self._entry_asked = asyncio.Event(), False
+
+        def asked() -> None:
+            self._entry_asked = True
+
         try:
-            self._characteristic(codec.NOTIFY)
+            # The apps register for replies in the same call as the question. Here that
+            # takes a round trip, so listen first or a quick answer is lost.
+            await session.async_start_notify()
             try:
-                await self.write_command(codec.QUERY, cancel_event=asyncio.Event())
+                await self.write_command(
+                    codec.QUERY, cancel_event=asyncio.Event(), on_submit=asked
+                )
             except (BleakError, OSError):
                 # Only B1's Main write failure triggers Stop, never an editor failure.
                 if self.profile is B1 and self.client is session.client:
                     await settled(self._stop(session.client))
                 raise
-            await session.async_start_notify()
             async with asyncio.timeout(_REPLY_TIMEOUT):
                 await self._entry.wait()
         except TimeoutError as exc:
@@ -204,6 +212,8 @@ class ICtrlX1Controller(ProfileExecution[ICtrlProfile], BedController):
     def _notification(self, data: bytes) -> None:
         self.forward_raw_notification(codec.NOTIFY, data)
         if self._entry is not None:
+            if not self._entry_asked:  # A stray report must not pick the layout.
+                return
             layout = select_layout(data, self.session.layout, self.profile)
             if layout is not None:
                 self.session.layout = layout

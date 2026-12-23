@@ -173,8 +173,8 @@ async def test_registered_alarm_actions_and_native_save_entity(hass):
         entity.async_write_ha_state = MagicMock()
         await entity.async_press()
     assert frames(client) == [
-        "6e0d200501010137061e45a8eb",
-        "6e0d200501010100061e45a9b5",
+        "6e200d0501010137061e45a8eb",
+        "6e200d0501010100061e45a9b5",
         "6e010066d5",
     ]
 
@@ -259,5 +259,5 @@ async def test_paired_child_routes_and_preserves_product_gates(hass):
     with virtual_clock() as clock, patch.object(bed, "monotonic", lambda: clock.now):
         await invoke(hass, [child.id], "query")
     assert frames(left[2]) == []
-    assert frames(right[2]) == ["6e0820050100009c"]
+    assert frames(right[2]) == ["6e2008050100009c"]
     assert not left[1].supports_massage and right[1].supports_massage

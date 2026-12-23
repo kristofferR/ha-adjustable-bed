@@ -3,15 +3,18 @@
 from __future__ import annotations
 
 import asyncio
+from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock, call, patch
 
 import pytest
 
 from custom_components.adjustable_bed.beds.motosleep import MotoSleepController
+from custom_components.adjustable_bed.button import _combined_motor_buttons_for
 from custom_components.adjustable_bed.codec.motomotion import ascii_command, binary_command
 from custom_components.adjustable_bed.const import BED_TYPE_MOTOSLEEP, MOTOSLEEP_CHAR_UUID
 from custom_components.adjustable_bed.controller_factory import create_controller
 from custom_components.adjustable_bed.cover import _build_cover_description
+from custom_components.adjustable_bed.detection import _is_motosleep_local_name
 from custom_components.adjustable_bed.profiles.motosleep import (
     MotoSleepTransport,
     resolve_motosleep_profile,
@@ -23,7 +26,7 @@ runtime = bedgear.runtime
 
 def _moto_name(page: str, *, feature: str = "Q", led: str = "D") -> str:
     """Build an exact-length name accepted by MotoPageModel."""
-    return f"MOTOB00{page}4{led}{feature}NX" + "0" * 15
+    return f"MOTOB00{page}4{led}{feature}NX0"
 
 
 @pytest.mark.parametrize(
@@ -109,25 +112,27 @@ def test_power_bob_accepts_exact_length_name_containing_hhc() -> None:
     assert profile.profile_id == "power_bob_a15"
 
 
-def test_power_bob_unmatched_selector_exposes_no_guessed_panel() -> None:
-    """The APK has no default root route for unmatched 14-character selectors."""
+@pytest.mark.parametrize("name", ["HHC5070345CDEF", "MOTOB0044DQNX0"])
+def test_a_name_padded_with_empty_bytes_is_the_same_bed(name: str) -> None:
+    assert resolve_motosleep_profile(f"{name}\0\0") == resolve_motosleep_profile(name)
+    assert _is_motosleep_local_name(f"{name}\0\0".lower())
+
+
+def test_unknown_model_gets_the_apps_default_panel() -> None:
     profile = resolve_motosleep_profile("XXHHC000X00000")
 
-    assert len("XXHHC000X00000") == 14
-    assert profile.profile_id == "power_bob_unknown"
-    assert not profile.motors
-    assert profile.stop is None
+    assert profile.profile_id == "motosleep_hhc_one"
+    assert set(profile.motors) == {"back", "neck", "legs"}
 
 
 def test_power_bob_capabilities_are_not_universal() -> None:
-    """A two-button PanelFive must not inherit lumbar, memory, or lights."""
+    """PanelFive has one motor and Home, without lumbar, memory or lights."""
     profile = resolve_motosleep_profile("HHC0000050CDEF")
 
     assert profile.motors == {"back": ("K", "L")}
-    assert not profile.presets
+    assert profile.presets == {"flat": "O"}
     assert not profile.memory_recall
     assert profile.light_toggle is None
-    assert profile.stop is None
 
 
 @pytest.mark.parametrize("name", ["HHC0000010CDEF", "HHC0000050CDEF"])
@@ -162,124 +167,201 @@ def test_power_bob_light_page_keeps_the_remote_toggle(page: str, rgb: bool) -> N
     assert _should_add_button(toggle, controller, False) is True
 
 
-def test_neutral_axis_builds_a_generic_cover_description() -> None:
-    """An APK-proven axis with tentative semantics must still create an entity."""
-    controller, _client = _controller("HHC0000040CDEF")
-    auxiliary = next(spec for spec in controller.motor_control_specs if spec.key == "auxiliary_1")
-
-    description = _build_cover_description(auxiliary)
-
-    assert description.key == "auxiliary_1"
-    assert description.translation_key == "auxiliary_1"
-    assert description.icon == "mdi:bed-outline"
+K, M, P, LOW = ("K", "L"), ("M", "N"), ("P", "Q"), ("p", "q")
+BACK, LEGS = {"back": ("back", K)}, {"legs": ("legs", M)}
 
 
-def _hhc_name(c16: str, c18: str = "0", c22: str = "0", c26: str = "0") -> str:
-    chars = list("HHC" + "0" * 24)
-    chars[16] = c16
-    chars[18] = c18
-    chars[22] = c22
-    chars[26] = c26
-    return "".join(chars)
+@pytest.mark.parametrize(
+    ("name", "motors", "spare"),
+    [
+        # Names from owners' reports.
+        ("HHC0069815CDEF", {**BACK, **LEGS, "lumbar": ("lumbar", P)}, ()),
+        ("HHC0069835CDEF", {**BACK, **LEGS, "auxiliary": ("neck", P)}, ()),
+        ("HHC5070345CDEF", {**BACK, **LEGS, "auxiliary": ("lumbar", P)}, ()),
+        ("HHC3611243CDEF", {**BACK, **LEGS, "auxiliary_2": ("neck", P)}, ("auxiliary_1",)),
+        ("HHC2920282CDEF", {**BACK, **LEGS}, ()),
+        ("HHC0005772CDEF", {**BACK, **LEGS}, ()),
+        # The other models with a third or fourth motor.
+        ("HHC0000000CDEF", {**BACK, **LEGS, "lumbar": ("head_feet", LOW), "tilt": ("tilt", P)}, ()),
+        ("HHC0000011CDEF", BACK, ()),
+        ("HHC0000016CDEF", {**BACK, **LEGS, "tilt": ("tilt", P)}, ()),
+        ("HHC0000023CDEF", {**BACK, **LEGS, "auxiliary_2": ("neck", P)}, ("auxiliary_1",)),
+        ("HHC0000025CDEF", {**BACK, **LEGS, "auxiliary_2": ("lumbar", P)}, ("auxiliary_1",)),
+        ("HHC0000034CDEF", {**BACK, **LEGS, "neck": ("neck", P), "lumbar": ("lumbar", LOW)}, ()),
+        ("HHC0000036CDEF", {**BACK, **LEGS, "tilt": ("tilt", P)}, ()),
+        ("HHC0000041CDEF", BACK, ("legs", "auxiliary_1", "auxiliary_2")),
+        ("HHC0000042CDEF", {**BACK, **LEGS}, ("auxiliary_1", "auxiliary_2")),
+        (
+            "HHC0000044CDEF",
+            {**BACK, **LEGS, "auxiliary_1": ("lumbar", LOW), "auxiliary_2": ("neck", P)},
+            (),
+        ),
+        ("HHC0000046CDEF", {**BACK, **LEGS, "auxiliary_2": ("tilt", P)}, ("auxiliary_1",)),
+        (
+            "HHC0000055CDEF",
+            {**BACK, **LEGS, "auxiliary_1": ("tilt", LOW), "auxiliary_2": ("neck", P)},
+            (),
+        ),
+        ("HHC0000065CDEF", {**BACK, **LEGS, "lumbar": ("lumbar", P)}, ()),
+        ("HHC0000075CDEF", {**BACK, **LEGS, "neck": ("neck", P), "lumbar": ("lumbar", LOW)}, ()),
+        ("HHC0000085CDEF", {**BACK, **LEGS, "auxiliary": ("tilt", P)}, ()),
+        ("HHC0000095CDEF", {**BACK, **LEGS, "auxiliary": ("tilt", P)}, ("lumbar",)),
+        ("HHC0000096CDEF", {**BACK, **LEGS}, ("lumbar", "auxiliary")),
+        (
+            "HHC0000097CDEF",
+            {**BACK, **LEGS, "auxiliary": ("neck", P), "lumbar": ("lumbar", LOW)},
+            (),
+        ),
+        ("HHC0000098CDEF", {**BACK, **LEGS, "lumbar": ("lumbar", LOW)}, ("auxiliary",)),
+        ("HHC00000C0CDEF", {**BACK, **LEGS, "auxiliary": ("neck", P)}, ()),
+        ("HHC00000G0CDEF", {**BACK, **LEGS, "lumbar": ("lumbar", LOW)}, ()),
+        ("HHC00000H0CDEF", {**BACK, **LEGS, "tilt": ("tilt", LOW)}, ()),
+        ("HHC00000I0CDEF", BACK, ()),
+        ("HHC00000J0CDEF", {}, ()),
+        # "H" as character 13 puts the third motor of these panels on the other keys.
+        ("HHC0000015CDEH", {**BACK, **LEGS, "lumbar": ("lumbar", LOW)}, ()),
+        ("HHC0000035CDEH", {**BACK, **LEGS, "auxiliary": ("neck", LOW)}, ()),
+        ("HHC0000045CDHF", {**BACK, **LEGS, "auxiliary": ("lumbar", LOW)}, ()),
+        # Wrapped keys move the same motors.
+        ("HHC0000043CMEF", {**BACK, **LEGS, "auxiliary_2": ("neck", P)}, ("auxiliary_1",)),
+    ],
+)
+def test_each_model_has_the_motors_its_app_draws(name, motors, spare) -> None:
+    """Released motors keep their key and get the app's name. One that the app does
+    not draw on this model stays too, off for new setups."""
+    controller, _client = _controller(name)
+    profile = controller.profile
+
+    assert {key: (profile.motor_labels[key], pair) for key, pair in profile.motors.items()} == motors
+    descriptions = [_build_cover_description(spec) for spec in controller.motor_control_specs]
+    assert {(d.key, d.translation_key, d.entity_registry_enabled_default) for d in descriptions} == {
+        *((key, label, True) for key, (label, _pair) in motors.items()),
+        *((key, key, False) for key in spare),
+    }
+
+
+@pytest.mark.parametrize("name", ["HHC0000043CDEF", "HHC0000043CMEF", "HHC00000G0CDEF", "HHC00000J0CEEF"])
+def test_every_hhc_model_keeps_power_bobs_settings(name: str) -> None:
+    controller, _client = _controller(name)
+
+    assert controller.supports_light_color_control and controller.supports_light_level_control
+    assert [spec.key for spec in controller.controller_number_specs] == [
+        "power_bob_motion_sensor_timer"
+    ]
+    assert controller.supports_clock_sync is (name[11] == "E")
+
+
+@pytest.mark.parametrize(
+    ("models", "labels", "enabled"),
+    [
+        (("35", "35"), {"back", "legs", "neck"}, {"back", "legs", "neck"}),
+        # Neck on one side and Lumbar on the other keep the released neutral name.
+        (("35", "45"), {"back", "legs", "auxiliary"}, {"back", "legs", "auxiliary"}),
+        # Only model 43 draws the second pair, whichever side comes first.
+        (("43", "41"), {"back", "legs", "auxiliary_1", "auxiliary_2"}, {"back"}),
+        (("41", "43"), {"back", "legs", "auxiliary_1", "auxiliary_2"}, {"back"}),
+    ],
+)
+def test_pair_buttons_of_two_different_models(models, labels, enabled) -> None:
+    sides = [
+        SimpleNamespace(
+            controller_side=None, capability_controller=_controller(f"HHC00000{model}CDEF")[0]
+        )
+        for model in models
+    ]
+    buttons = _combined_motor_buttons_for(MagicMock(pair_id="pair", device_info={}), sides)
+    up = [b for b in buttons if b._attr_unique_id.endswith("_up_both")]
+
+    assert {b._attr_translation_key.removesuffix("_up") for b in up} == labels
+    assert {
+        b._attr_translation_key.removesuffix("_up")
+        for b in up
+        if b._attr_entity_registry_enabled_default
+    } == enabled
+
+
+def test_the_letter_h_hides_massage_on_model_36() -> None:
+    names = ("HHC0000036CDEF", "HHC0000036CDHF", "HHC0000036CDEH")
+    full, no_foot, none = map(resolve_motosleep_profile, names)
+
+    assert set(full.massage) == {"head_toggle", "foot_toggle", "off"}
+    assert set(no_foot.massage) == {"head_toggle", "off"}
+    assert not none.massage
+    assert full.presets == no_foot.presets == none.presets
+    assert full.memory_save == no_foot.memory_save == none.memory_save
+
+
+def test_panel_j_has_no_stop_and_the_swing_page_has_one_memory() -> None:
+    assert resolve_motosleep_profile("HHC00000J0CDEF").stop is None
+    swing = resolve_motosleep_profile(_moto_name("8"))
+    assert (swing.memory_recall, swing.memory_save) == ((0x800C,), (0x811D,))
+
+
+@pytest.mark.parametrize(
+    ("name", "timer", "red"),
+    [
+        ("HHC0000000CDEF", [b"$z", b"$#003190003000008R\r"], [b"$z", b"$#003150012000004R\r"]),
+        ("HHC00000G0CDEF", [b"$z", b"$#003190003000008R\r"], [b"$z", b"$#003150012000004R\r"]),
+        ("HHC00000G0BDEF", [b"$z", b"$#003190003000008R\r"], [b"$z", b"$#003150012000004R\r"]),
+        ("HHC0000000CMEF", [b"$#003190003000008R\r"], [b"$#003150012000004R\r"]),
+    ],
+)
+async def test_settings_frames_follow_the_name(name, timer, red) -> None:
+    """Both apps put the register first. MotoSleep's writer drops $z for wrapped names."""
+    controller, client = _controller(name)
+    with patch("custom_components.adjustable_bed.beds.motosleep.asyncio.sleep"):
+        await controller.set_motion_timer(30)
+        assert [c.args[1] for c in client.write_gatt_char.await_args_list] == timer
+        client.write_gatt_char.reset_mock()
+        await controller.set_light_color((255, 0, 0))
+        assert [c.args[1] for c in client.write_gatt_char.await_args_list][: len(red)] == red
+
+
+@pytest.mark.parametrize(
+    ("properties", "report"),
+    [
+        ({"ffe1": ["write", "notify"]}, "ffe1"),  # The bed of issue #445.
+        ({"ffe1": ["write"], "ffe2": ["notify"]}, "ffe2"),
+        ({"ffe1": []}, "ffe1"),
+    ],
+)
+def test_reports_come_from_the_channel_that_can_notify(properties, report) -> None:
+    controller, client = _controller("HHC0069815CDEF")
+    chars = [MagicMock(uuid=uuid, properties=props) for uuid, props in properties.items()]
+    client.services = [MagicMock(uuid="ffe0", characteristics=chars)]
+    characteristic = controller._report_characteristic()
+    assert characteristic is not None and characteristic.uuid == report
 
 
 @pytest.mark.parametrize(
     ("name", "profile_id"),
     [
-        (_hhc_name("F"), "motosleep_hhc_f"),
-        (_hhc_name("G"), "motosleep_hhc_g"),
-        (_hhc_name("H"), "motosleep_hhc_h"),
-        (_hhc_name("1", "5"), "motosleep_hhc_a"),
-        (_hhc_name("4", "6"), "motosleep_hhc_one"),
-        (_hhc_name("3", "5"), "motosleep_hhc_d"),
-        (_hhc_name("4", "0"), "motosleep_hhc_four"),
-        (_hhc_name("9", "5"), "motosleep_hhc_wr1140"),
-        (_hhc_name("0"), "motosleep_hhc_zero"),
-        (_hhc_name("2"), "motosleep_hhc_two"),
-        (_hhc_name("3"), "motosleep_hhc_three"),
-        (_hhc_name("5", c26="I"), "motosleep_hhc_five_new"),
-        (_hhc_name("5"), "motosleep_hhc_five"),
-        (_hhc_name("6", c26="I"), "motosleep_hhc_six_new"),
-        (_hhc_name("6"), "motosleep_hhc_six"),
-        (_hhc_name("7"), "motosleep_hhc_seven"),
-        (_hhc_name("8", c26="I"), "motosleep_hhc_eight_new"),
-        (_hhc_name("8"), "motosleep_hhc_eight"),
-        (_hhc_name("9"), "motosleep_hhc_nine"),
-        (_hhc_name("D"), "motosleep_hhc_six_zg"),
-        (_hhc_name("E"), "motosleep_hhc_e"),
+        ("HHC00000F0CDEF", "motosleep_hhc_f"),
+        ("HHC00000G0CDEF", "motosleep_hhc_g"),
+        ("HHC00000H0CDEF", "motosleep_hhc_h"),
+        ("HHC00000E0CDEF", "motosleep_hhc_e"),
+        ("HHC0000035CMEF", "motosleep_hhc_d345"),
+        ("HHC0000050CDEI", "power_bob_five_new"),
+        ("HHC0000060CDEI", "power_bob_six_new"),
+        ("HHC0000080CDEI", "power_bob_eight"),
     ],
 )
-def test_motosleep_hhc_selector_matrix(name: str, profile_id: str) -> None:
-    """Every MotoSleep HHC page selector resolves to its own profile."""
+def test_motosleep_only_models_and_options(name: str, profile_id: str) -> None:
     assert resolve_motosleep_profile(name).profile_id == profile_id
     assert resolve_motosleep_profile(name.lower()).profile_id == profile_id
 
 
-@pytest.mark.parametrize(
-    ("name", "profile_id"),
-    [
-        ("HHC000000000000", "motosleep_hhc_one"),
-        ("HHC0000000000000", "motosleep_hhc_one"),
-        ("HHC00000000000009", "motosleep_hhc_nine"),
-        ("HHC000000000000090", "motosleep_hhc_nine"),
-    ],
-)
-def test_hhc_names_without_the_selector_characters(name: str, profile_id: str) -> None:
-    controller, _client = _controller(name)
-
-    assert controller.profile.profile_id == profile_id
+async def test_character_11_selects_the_wrapped_frames() -> None:
+    """The app wraps every key when it is an M."""
+    controller, client = _controller("HHC0000015CMEF")
+    await controller.preset_flat()
+    client.write_gatt_char.assert_awaited_once_with(
+        MOTOSLEEP_CHAR_UUID, b"$#$OR\r", response=True
+    )
 
 
-def test_hhc_raw_and_wrapped_transport_selection() -> None:
-    """Name index 22 selects the APK's raw HHC write path."""
-    raw = resolve_motosleep_profile(_hhc_name("G"))
-    wrapped = resolve_motosleep_profile(_hhc_name("G", c22="M"))
-
-    assert raw.raw_hhc is True
-    assert wrapped.raw_hhc is False
-
-
-def test_panel_e_preserves_unlabelled_w_action() -> None:
-    """PanelE's proven $W callsite remains available under a neutral label."""
-    profile = resolve_motosleep_profile(_hhc_name("E"))
-
-    assert profile.auxiliary_action == "W"
-
-
-def test_current_hhc_accepts_long_name_containing_hhc() -> None:
-    """MotoSleep's scan filter also accepts HHC away from index zero."""
-    chars = list(_hhc_name("G"))
-    chars[:6] = "XXXHHC"
-
-    assert resolve_motosleep_profile("".join(chars)).profile_id == "motosleep_hhc_g"
-
-
-@pytest.mark.parametrize(
-    ("name", "expected_motors"),
-    [
-        (
-            _hhc_name("1", "5", c26="H"),
-            {"back": ("K", "L"), "legs": ("M", "N"), "lumbar": ("p", "q")},
-        ),
-        (_hhc_name("1", "5"), {"back": ("K", "L"), "legs": ("M", "N"), "tilt": ("P", "Q")}),
-        (
-            _hhc_name("3", "5", c26="H"),
-            {"back": ("K", "L"), "legs": ("M", "N"), "neck": ("p", "q")},
-        ),
-        (_hhc_name("3", "6"), {"back": ("K", "L"), "legs": ("M", "N"), "tilt": ("P", "Q")}),
-        (
-            _hhc_name("4", "5", c26="H"),
-            {"back": ("K", "L"), "legs": ("M", "N"), "lumbar": ("p", "q")},
-        ),
-        (_hhc_name("8", "5"), {"back": ("K", "L"), "legs": ("M", "N"), "tilt": ("P", "Q")}),
-        (_hhc_name("C"), {"back": ("K", "L"), "legs": ("M", "N"), "auxiliary": ("P", "Q")}),
-    ],
-)
-def test_hhc_conditional_axis_labels(
-    name: str, expected_motors: dict[str, tuple[str, str]]
-) -> None:
-    """Only axes with an APK-proven physical label receive that label."""
-    assert resolve_motosleep_profile(name).motors == expected_motors
+def test_panel_e_can_save_the_anti_snore_position() -> None:
+    assert resolve_motosleep_profile("HHC00000E0CDEF").auxiliary_action == "W"
 
 
 @pytest.mark.parametrize(
@@ -301,7 +383,7 @@ def test_binary_moto_selector_matrix(page: str, profile_id: str) -> None:
     """All ten binary bed pages resolve from local-name index 7."""
     name = _moto_name(page)
 
-    assert len(name) == 28
+    assert len(name) == 14
     assert resolve_motosleep_profile(name).profile_id == profile_id
 
 
@@ -349,7 +431,7 @@ def test_binary_moto_selector_matrix(page: str, profile_id: str) -> None:
                 "legs": (0x0008, 0x0004),
             },
         ),
-        ("7", {"back": (0x0002, 0x0001), "legs": (0x0008, 0x0004), "lumbar": (0x0080, 0x0040)}),
+        ("7", {"back": (0x000A, 0x0005), "legs": (0x00A0, 0x0050), "lumbar": (0x0200, 0x0100)}),
         (
             "8",
             {
@@ -433,14 +515,16 @@ def _controller(name: str) -> tuple[MotoSleepController, MagicMock]:
 
 
 async def test_issue_445_manual_lumbar_writes_raw_p_uppercase() -> None:
-    """A15 manual lumbar uses the Power Bob no-response P command."""
+    """A15 manual lumbar uses the Power Bob no-response P command, then the app's stop."""
     controller, client = _controller("HHC0069815CDEF")
 
     with patch("custom_components.adjustable_bed.beds.motosleep.asyncio.sleep") as sleep:
         await controller.move_lumbar_up()
 
-    sleep.assert_awaited_once_with(0.1)
-    client.write_gatt_char.assert_awaited_once_with(MOTOSLEEP_CHAR_UUID, b"$P", response=False)
+    assert sleep.await_args_list[0] == call(0.1)
+    assert client.write_gatt_char.await_args_list == [
+        call(MOTOSLEEP_CHAR_UUID, frame, response=False) for frame in (b"$P", *[b"$b"] * 5)
+    ]
 
 
 async def test_factory_passes_device_name_into_profile_routing(hass) -> None:
@@ -460,7 +544,7 @@ async def test_factory_passes_device_name_into_profile_routing(hass) -> None:
 
 async def test_current_hhc_wraps_short_actions_and_stops_five_times() -> None:
     """MotoSleep HHC writes wrapped actions and the recovered release schedule."""
-    controller, client = _controller(_hhc_name("G", c22="M"))
+    controller, client = _controller("HHC00000G0CMEF")
 
     await controller.move_lumbar_up()
 
@@ -472,7 +556,7 @@ async def test_current_hhc_wraps_short_actions_and_stops_five_times() -> None:
 
 async def test_panel_e_auxiliary_action_writes_exact_frame() -> None:
     """The neutral PanelE action follows its model's exact raw transport."""
-    controller, client = _controller(_hhc_name("E"))
+    controller, client = _controller("HHC00000E0CDEF")
 
     await controller.auxiliary_action()
 
@@ -481,7 +565,7 @@ async def test_panel_e_auxiliary_action_writes_exact_frame() -> None:
 
 def test_control_characteristic_prefers_ffe1_and_falls_back_to_fff1() -> None:
     """The controller follows both APKs' discovered write-role precedence."""
-    controller, client = _controller(_hhc_name("G"))
+    controller, client = _controller("HHC00000G0CDEF")
     fff1 = MagicMock(uuid="0000fff1-0000-1000-8000-00805f9b34fb")
     client.services = [MagicMock(characteristics=[fff1])]
     assert controller.control_characteristic_uuid == fff1.uuid
@@ -509,7 +593,7 @@ async def test_power_bob_presets_and_memory_are_single_raw_no_response_writes() 
 
 async def test_hhc_massage_uses_only_profile_proven_controls() -> None:
     """HHC massage capabilities and bytes come from the selected panel."""
-    controller, client = _controller(_hhc_name("F", c22="M"))
+    controller, client = _controller("HHC00000F0CMEF")
 
     assert controller.auto_enable_massage is True
     assert controller.supports_head_massage_toggle_control is True
@@ -525,7 +609,7 @@ async def test_hhc_massage_uses_only_profile_proven_controls() -> None:
 
 async def test_hhc_zero_profile_uses_separate_massage_intensity_actions() -> None:
     """PanelZero retains its extended head and foot massage command family."""
-    controller, client = _controller(_hhc_name("0"))
+    controller, client = _controller("HHC0000000CDEF")
 
     assert controller.supports_head_massage_intensity_step_control is True
     assert controller.supports_foot_massage_intensity_step_control is True
@@ -540,7 +624,7 @@ async def test_hhc_zero_profile_uses_separate_massage_intensity_actions() -> Non
 
 async def test_hhc_zero_profile_routes_zone_on_off_actions_as_toggles() -> None:
     """PanelZero J/I actions retain their APK-proven on-off semantics."""
-    controller, client = _controller(_hhc_name("0"))
+    controller, client = _controller("HHC0000000CDEF")
 
     assert controller.profile.massage["head_toggle"] == "J"
     assert controller.profile.massage["foot_toggle"] == "I"
@@ -577,20 +661,20 @@ async def test_power_bob_rgb_matches_clean_room_channel_vectors() -> None:
 
 async def test_rgb_off_uses_absolute_zero_channels() -> None:
     """RGB profiles expose idempotent off instead of the unrelated $A toggle."""
-    controller, client = _controller(_hhc_name("5", c22="M", c26="I"))
+    controller, client = _controller("HHC0000050BMEI")
 
     assert controller.supports_discrete_light_control is True
     assert controller.supports_explicit_light_on_control is False
     await controller.lights_off()
 
     assert [call.args[1] for call in client.write_gatt_char.await_args_list] == [
-        ascii_command(0, selector) for selector in (315, 316, 317)
+        ascii_command(selector, 0) for selector in (315, 316, 317)
     ]
 
 
 async def test_hhc_sync_uses_distinct_enable_and_disable_opcodes() -> None:
     """Current MainPanel bind state maps to the two proven numeric frames."""
-    controller, client = _controller(_hhc_name("G", c22="M"))
+    controller, client = _controller("HHC00000G0CMEF")
 
     assert controller.supports_synchro is True
     await controller.set_synchro(True)
@@ -668,7 +752,7 @@ async def test_power_bob_motion_sensor_timer_matches_app_vectors() -> None:
         b"$#003190000000011R\r",
     ]
     assert sleep.await_args_list == [call(0.05), call(0.05)]
-    assert resolve_motosleep_profile(_hhc_name("0")).motion_timer is False
+    assert resolve_motosleep_profile("MOTOB0044DQNX0").motion_timer is False
 
 
 async def test_power_bob_brightness_scales_the_mood_light_channels(runtime) -> None:

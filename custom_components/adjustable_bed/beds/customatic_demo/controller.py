@@ -14,13 +14,22 @@ from homeassistant.const import UnitOfTime
 
 from ...card import CARD_LIGHTING, CARD_PRESETS
 from ...codec import okin_nframe as codec
-from ...command_scheduler import current_command_context, note_frame_skipped
+from ...command_scheduler import (
+    CommandOutcome,
+    current_command_context,
+    note_frame_skipped,
+)
 from ...const import DEVICE_INFO_SERVICE_UUID
 from ...controller_state import StateKey
 from ...errors import BedNotConnectedError, invalid
 from ...profiles import customatic_demo as app
 from ...profiles.okin_nframe import OkinNFrameProfile
-from ..base import BedController, ProfileExecution, require_controller
+from ..base import (
+    CONTROLLER_GESTURE_RELEASE,
+    BedController,
+    ProfileExecution,
+    require_controller,
+)
 from ..cancellation import settled
 from ..entity_specs import (
     ControllerButtonSpec,
@@ -42,6 +51,14 @@ LIGHT_TIMER: Final = StateKey[int | None]("customatic_demo_light_timer")
 DEMO_MODE: Final = StateKey[bool | None]("customatic_demo_mode")
 BED_PROBLEM: Final = StateKey[bool | None]("customatic_demo_problem")
 _WRITE_TIMEOUT_S: Final = 5.0  # HA transport bound for each GATT attempt.
+
+
+def _frames(controls: tuple[str, ...]) -> frozenset[bytes]:
+    return frozenset(codec.frame(app.PROFILE.keys[key], app.PROFILE.width) for key in controls)
+
+
+_AUTO_FRAMES: Final = _frames(app.AUTO_CONTROLS)
+_MOTOR_FRAMES: Final = _frames(app.MOTOR_CONTROLS)
 
 
 class _DemoPhaseAborted(Exception):
@@ -78,6 +95,7 @@ class CustomaticDemoController(ProfileExecution[OkinNFrameProfile], BedControlle
         self._link: _Link | None = None
         self._released_intent_id: str | None = None
         self._demo_cancel: asyncio.Event | None = None
+        self._pressed: str | None = None
         self._reported_demo = False
         self._reported_problem = False
 
@@ -96,6 +114,21 @@ class CustomaticDemoController(ProfileExecution[OkinNFrameProfile], BedControlle
     @property
     def sequential_stop_on_current_link(self) -> bool:
         return True
+
+    @property
+    def reconnect_for_explicit_stop(self) -> bool:
+        """Flat and sitting up can outlive their link. A running demo ends its own."""
+        return (
+            self._auto_may_run
+            and self._demo_cancel is None
+            and not CONTROLLER_GESTURE_RELEASE.get()
+        )
+
+    def on_gesture_release(self) -> bool | None:
+        """Letting go of a button is no STOP: neutral only, so Flat runs on as in the app."""
+        return True if self._pressed in app.BUTTON_CONTROLS else None
+
+    on_gesture_cancel = on_gesture_release
 
     @property
     def supports_lights(self) -> bool:
@@ -250,9 +283,39 @@ class CustomaticDemoController(ProfileExecution[OkinNFrameProfile], BedControlle
                     expected_client=link.client,
                     before_write=require_session,
                     track_command_write=track,
+                    on_submit=self._auto_started if command in _AUTO_FRAMES else None,
+                    on_write=self._auto_ended if command in _MOTOR_FRAMES else None,
                 )
         except _DemoPhaseAborted:
             return
+
+    def _auto_started(self) -> None:
+        self._coordinator.customatic_demo_auto_started_at = asyncio.get_running_loop().time()
+
+    def _auto_ended(self) -> None:
+        self._coordinator.customatic_demo_auto_started_at = None
+
+    @property
+    def _auto_may_run(self) -> bool:
+        started = self._coordinator.customatic_demo_auto_started_at
+        return (
+            started is not None
+            and asyncio.get_running_loop().time() - started < app.DEMO_PHASE_S
+        )
+
+    async def _stop_movement(self, link: _Link) -> None:
+        """End every movement, including an automatic one its release leaves running.
+
+        The bed goes flat or sits up by itself after a short press and the
+        neutral pair. The app's STOP taps Head up to end that.
+        """
+        if not self._auto_may_run:
+            await self._release(link)
+            return
+        tap = codec.frame(self.profile.keys["back_up"], self.profile.width)
+        async with self.releasing(lambda: self._release(link)):
+            await self._write(link, tap, asyncio.Event(), track=False)
+            await asyncio.sleep(app.STOP_TAP_MS / 1000)
 
     async def _release(self, link: _Link) -> None:
         cancel = asyncio.Event()
@@ -267,7 +330,7 @@ class CustomaticDemoController(ProfileExecution[OkinNFrameProfile], BedControlle
             await asyncio.sleep(max(0, first_at + hold.release_ms / 1000 - loop.time()))
             await self._write(link, stop, cancel, track=False)
         context = current_command_context()
-        if context is not None:
+        if context is not None and not self._auto_may_run:
             context.cleanup_stop_sent = True
             self._released_intent_id = context.intent_id
 
@@ -288,7 +351,16 @@ class CustomaticDemoController(ProfileExecution[OkinNFrameProfile], BedControlle
             context.cleanup_stop_sent = False
         self._released_intent_id = None
         command = codec.frame(self.profile.keys[control], self.profile.width)
-        async with self.releasing(lambda: self._release(link)):
+
+        async def release() -> None:
+            self._pressed = None
+            stopped = (
+                context is not None and context.cancel_reason is CommandOutcome.STOPPED
+            ) or (still_admitted is not None and not still_admitted())
+            await (self._stop_movement if stopped else self._release)(link)
+
+        self._pressed = control
+        async with self.releasing(release):
             if duration_ms is None:
                 await self._write(link, command, cancel, still_admitted=still_admitted, abort=abort)
                 return
@@ -336,7 +408,7 @@ class CustomaticDemoController(ProfileExecution[OkinNFrameProfile], BedControlle
             )
         ):
             return
-        await self._release(self._require_link())
+        await self._stop_movement(self._require_link())
 
     @property
     def held_control_options(self) -> tuple[str, ...]:
@@ -533,9 +605,9 @@ class CustomaticDemoController(ProfileExecution[OkinNFrameProfile], BedControlle
                     await asyncio.gather(*tasks, return_exceptions=True)
                 interrupted = False
             finally:
-                # Settle fresh neutral before the pair can give up this link.
+                # End the movement before the pair can give up this link.
                 if (stopped() or interrupted) and self._link_is_current(link):
-                    await settled(self._release(link))
+                    await settled(self._stop_movement(link))
             if not stopped() and not abort.is_set() and self._link_is_current(link):
                 await self._press(
                     "auto_flat", app.DEMO_PRESS_MS, still_admitted=still_admitted, abort=abort

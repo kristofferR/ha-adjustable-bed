@@ -133,7 +133,7 @@ def _decode(data: bytes) -> bytes:
     if _is_rgb_pair(data):
         return codec.rgb(data[3], data[7], data[8])
     if data[0] == codec.BED and data[1] == len(data) and data[2] == 0x20:
-        return codec.record(data[3], data[4], data[5], data[6:-1])
+        return codec.record_20_len(data[3], data[4], data[5], data[6:-1])
     if len(data) >= 7 and data[0] == codec.BED and data[1] == 0x20 and data[2] == len(data):
         return codec.record_20_len(data[3], data[4], data[5], data[6:-1])
     return codec.frame(*data[:-1])
@@ -399,7 +399,7 @@ def _census(key: str) -> set[str]:
             codec.function(code, action=action, single=single).hex()
             for action, code in majestichome.catalog("FARM").startup
             for single in (False, True)
-        } | {codec.record(5, 1, 0, (0,)).hex()}
+        } | {codec.record_20_len(5, 1, 0, (0,)).hex()}
     if key == "okimiki":
         # Actual four-product controls, STOP/light-off and startup builders.
         # Parameterized alarms, RGB, time and duration retain their 71 literals.
@@ -418,7 +418,7 @@ def _census(key: str) -> set[str]:
             codec.function(code, action=action, single=single).hex()
             for action, code in OKIMIKI_CATALOG.startup for single in (False, True)
         } | {
-            codec.record(5, 1, 0, (0,)).hex(),
+            codec.record_20_len(5, 1, 0, (0,)).hex(),
             *(frame.hex() for frame in okimiki.countdown(0, 0)),
         }
     if key == "bobpowerbase":

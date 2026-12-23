@@ -97,14 +97,16 @@ def rtc_frame(now: datetime) -> bytes:
 
 
 def alarm_frame(enabled: bool, hour: int, minute: int, wake: str, now: datetime) -> bytes:
-    """Literal AlarmFragment day selection, not an inferred weekly scheduler.
+    """The app's frame for one local time, with its own rule for the day bit.
 
-    Public hour is the wire hour (0..23). The app's wheel labels 1..12 but sends
-    its zero-based index plus AM/PM*12. Its weekday rule is also retained.
+    The bed's clock runs an hour behind (see ``rtc_frame``), so the app sends
+    7 AM as hour 6: the position on a wheel labelled from 1. The day rule
+    compares that hour too.
     """
     if not 0 <= hour <= 23 or not 0 <= minute <= 59 or wake not in WAKE_MODES:
         raise ValueError("Invalid Glideaway alarm time or wake mode")
     if enabled:
+        hour = (hour - 1) % 24
         sunday_one = (now.weekday() + 1) % 7 + 1
         bit = sunday_one - 1 if (hour, minute) <= (now.hour, now.minute) else sunday_one % 7
         fields = bytes((hour, minute, 1 << bit, WAKE_MODES[wake]))
@@ -533,9 +535,11 @@ class GlideawayMotionController(ProfileExecution[keeson_profiles.KeesonProfile],
             hour, minute, day, wake = packet[3:7]
             signed_hour = hour if hour < 128 else hour - 256
             signed_minute = minute if minute < 128 else minute - 256
+            alarm_on = any((hour, minute, day, wake))
             self.forward_controller_state_updates(
-                STATE_ALARM("on" if any((hour, minute, day, wake)) else "off"),
-                STATE_ALARM_HOUR(signed_hour),
+                STATE_ALARM("on" if alarm_on else "off"),
+                # Stored an hour behind, like the bed's clock.
+                STATE_ALARM_HOUR((signed_hour + 1) % 24 if alarm_on else signed_hour),
                 STATE_ALARM_MINUTE(signed_minute),
                 STATE_ALARM_WAKE(next((k for k, v in WAKE_MODES.items() if v == wake), "none")),
             )

@@ -17,7 +17,7 @@ _TX = "00000002-3c17-d293-8e48-14fe2e4da212"
 _RX = "00000003-3c17-d293-8e48-14fe2e4da212"
 _UP = "6e01012494"
 _STOP = "6e01016ede"
-_QUERY = "6e0820050100009c"
+_QUERY = "6e2008050100009c"
 _ALARM = "6e200d0501020500062d580134"
 _RECONNECT = "reconnect:fault:link_loss"
 _STOPS = ("head_stop", "back_stop", "legs_stop", "feet_stop", "stop_all")
@@ -77,9 +77,9 @@ def test_receiver_checks_setup_side_release_and_alarm_mode() -> None:
     write(0, "6e02010071")
     # Timestamp and calendar vectors from the accepted menu trace.
     with pytest.raises(ValueError, match="setup or clock order"):
-        write(100, "6e0d20080301350b0e0c22385b")
-    write(100, "6e0c200802016553f1000553")
-    write(200, "6e0d20080301350b0e0c22385b")
+        write(100, "6e200d080301350b0e0c22385b")
+    write(100, "6e200c0802016553f1000553")
+    write(200, "6e200d080301350b0e0c22385b")
     write(500, "6e08010178")
     write(800, "6e0a000179")
     assert replies == [(_RX, "6e09010078"), (_RX, "6e0e00037f")]
@@ -97,8 +97,8 @@ def test_receiver_checks_setup_side_release_and_alarm_mode() -> None:
     write(1000, _STOP)
     assert replies[-2:] == [(_RX, "6e200a010302010203a4"), (_RX, "6e200a010302010204a5")]
     with pytest.raises(ValueError, match="invalid KBRN"):
-        write(1100, "6e0d200501010500062d2401ff")  # Motion key instead of an alarm choice.
-    write(1100, "6e0d200501010500062d580133")
+        write(1100, "6e200d0501010500062d2401ff")  # Motion key instead of an alarm choice.
+    write(1100, "6e200d0501010500062d580133")
     write(1200, _QUERY)
     assert replies[-1] == (_RX, _ALARM)
 
@@ -121,14 +121,14 @@ def test_kbrn_right_startup_clock_and_reconnect(instant: int) -> None:
     # UTC and Kathmandu, including the app's whole-hour zone byte.
     start, sync, reconnect = (
         (
-            ("6e0c20080201695735a5003f", "6e0d20080301380102030405ee"),
-            ("6e0c20080201695735d5006f", "6e0d200803013801020304351e"),
-            ("6e0c20080201695735db0075", "6e0d2008030138010203043b24"),
+            ("6e200c080201695735a5003f", "6e200d080301380102030405ee"),
+            ("6e200c080201695735d5006f", "6e200d0803013801020304351e"),
+            ("6e200c080201695735db0075", "6e200d08030138010203043b24"),
         ),
         (
-            ("6e0c200802016a57eef00549", "6e0d2008030138071002133843"),
-            ("6e0c200802016a57ef20057a", "6e0d2008030138071002142c38"),
-            ("6e0c200802016a57ef260580", "6e0d200803013807100214323e"),
+            ("6e200c0802016a57eef00549", "6e200d08030138071002133843"),
+            ("6e200c0802016a57ef20057a", "6e200d08030138071002142c38"),
+            ("6e200c0802016a57ef260580", "6e200d0803013807100214323e"),
         ),
     )[instant]
     for name, clock in (("connect", start), (_RECONNECT, reconnect)):
@@ -242,7 +242,7 @@ def test_enabled_alarm_survives_loss_but_requires_fresh_menu_reply(instant: int)
         "6e200a040202000102a3",
         62,
     )
-    assert _writes(stream, "alarm:set") == ["6e0d200501010500062d580133"]
+    assert _writes(stream, "alarm:set") == ["6e200d0501010500062d580133"]
     request = commands["alarm:set"]["call"]["data"]
     assert request["enabled"] is True and request["status"] == 1
     assert request["mode"] == "deviceFunctionItemTVPosition"
@@ -261,7 +261,7 @@ def test_enabled_alarm_survives_loss_but_requires_fresh_menu_reply(instant: int)
     assert state["gmmotor_alarms"] == [
         {"id": 5, "repeat": 0, "hour": 6, "minute": 45, "mode": 88, "status": 1}
     ]
-    assert _writes(stream, "alarm:delete") == ["6e082005020105a3"]
+    assert _writes(stream, "alarm:delete") == ["6e200805020105a3"]
     assert _writes(stream, "alarm:empty") == [_QUERY] and not _feedback(stream, "alarm:empty")
     assert stream.published[-1][3:] == ["gmmotor_alarms", []]
 

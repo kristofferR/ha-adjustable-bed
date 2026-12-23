@@ -175,21 +175,21 @@ commands.
 
 | Operation | Exact construction / field meaning |
 |-----------|------------------------------------|
-| Clock ([`sync_clock`](../SERVICES.md#sync_clock)) | `6E 0C 20 08 02 01 UNIX_BE32 ZONE_HOURS SUM8`, then `6E 0D 20 08 03 01 YEAR_MINUS_1970 MONTH DAY HOUR MINUTE SECOND SUM8` |
+| Clock ([`sync_clock`](../SERVICES.md#sync_clock)) | `6E 20 0C 08 02 01 UNIX_BE32 ZONE_HOURS SUM8`, then `6E 20 0D 08 03 01 YEAR_MINUS_1970 MONTH DAY HOUR MINUTE SECOND SUM8` |
 | `alarm` | `6E 05 MINUTES_LOW 00 SUM8`, then `6E 06 MINUTES_HIGH MODE SUM8` |
-| `alarm_at` | Same countdown frames; HA local hour/minute, seconds removed, nonpositive difference plus exactly 86400 seconds |
+| `alarm_at` | Same countdown frames; minutes to the next time the local clock shows the hour and minute |
 | `alarm_cancel` | The two countdown frames with minutes/mode zero |
-| `repeat_alarm` | `6E 0D 20 05 01 01 ID REPEAT HOUR MINUTE MODE STATUS SUM8`; the action sends `REPEAT` 0 and `STATUS` 1, whose other values have no established meaning |
-| `repeat_delete` | `6E 08 20 05 02 01 ID SUM8` |
-| `repeat_query` | `6E 08 20 05 01 00 00 SUM8` |
+| `repeat_alarm` | `6E 20 0D 05 01 01 ID REPEAT HOUR MINUTE MODE STATUS SUM8`; the action sends `REPEAT` 0 and `STATUS` 1, whose other values have no established meaning |
+| `repeat_delete` | `6E 20 08 05 02 01 ID SUM8` |
+| `repeat_query` | `6E 20 08 05 01 00 00 SUM8` |
 | `light_color` | `6E 0C FF RED SUM8`, then `6E 0D GREEN BLUE SUM8`, concatenated in one write |
 | `light_timeout` | `6E 0B SECONDS_HIGH SECONDS_LOW SUM8`; 0–900 seconds, zero encodes the unlimited `FFFF` sentinel |
 | `light_off` | Product material opcode `75` hex, using the current app side / single-byte mode |
-| `snore_enabled` | `6E 09 20 06 01 01 00 ENABLED SUM8` |
-| `snore_query` | `6E 08 20 06 01 00 00 SUM8`, then `6E 09 20 06 05 00 00 00 SUM8` |
-| `snore_count` / `snore_time` | `6E 0A 20 06 05 01 SELECTOR 00 VALUE SUM8`; selector 1 count (1–30), 2 time (5–30) |
+| `snore_enabled` | `6E 20 09 06 01 01 00 ENABLED SUM8` |
+| `snore_query` | `6E 20 08 06 01 00 00 SUM8`, then `6E 20 09 06 05 00 00 00 SUM8` |
+| `snore_count` / `snore_time` | `6E 20 0A 06 05 01 SELECTOR 00 VALUE SUM8`; selector 1 count (1–30), 2 time (5–30) |
 | `massage_timer` | Source choices 0–3; D9RM opcodes `8B,5F,63,61`, D1RM `5E,5F,63,61` |
-| `sleep_name` | `6E 08 20 06 03 00 00 SUM8`; only when the selected profile admits BLE sleep monitoring |
+| `sleep_name` | `6E 20 08 06 03 00 00 SUM8`; only when the selected profile admits BLE sleep monitoring |
 | `refresh` | CheckClock `6E 08 01 01 78`, then CheckLight `6E 0A 00 01 79` (framed modes); single-byte mode sends `01` for each |
 
 `mode` is the exact action name listed in that product's alarm catalog. Alarm

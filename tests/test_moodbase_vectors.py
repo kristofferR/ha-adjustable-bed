@@ -4,7 +4,6 @@ import pytest
 
 from custom_components.adjustable_bed.beds.bedgear.protocol import color_parameters, token_fields
 from custom_components.adjustable_bed.codec import motomotion
-from custom_components.adjustable_bed.profiles.moodbase import lighting_frame
 
 
 @pytest.mark.parametrize(
@@ -64,30 +63,30 @@ def test_decimal_fields(first, second, expected):
 @pytest.mark.parametrize(
     "channel,value,brightness,expected",
     [
-        (0, 255, 1, b"$#001200031500004R\r"),
-        (0, 21, 1, b"$#000000031500007R\r"),
-        (0, 22, 1, b"$#000100031500006R\r"),
-        (1, 63, 1, b"$#000000031600004R\r"),
-        (1, 64, 1, b"$#000300031600007R\r"),
-        (2, 128, 0.5, b"$#000300031700006R\r"),
-        (2, 255, 1, b"$#001200031700006R\r"),
+        (0, 255, 1, b"$#003150012000004R\r"),
+        (0, 21, 1, b"$#003150000000007R\r"),
+        (0, 22, 1, b"$#003150001000006R\r"),
+        (1, 63, 1, b"$#003160000000004R\r"),
+        (1, 64, 1, b"$#003160003000007R\r"),
+        (2, 128, 0.5, b"$#003170003000006R\r"),
+        (2, 255, 1, b"$#003170012000006R\r"),
     ],
 )
 def test_rgb_thresholds_and_field_order(channel, value, brightness, expected):
     scaled = color_parameters((value, value, value), brightness)[channel]
-    assert lighting_frame((315, 316, 317)[channel], scaled) == expected
+    assert motomotion.ascii_command((315, 316, 317)[channel], scaled) == expected
 
 
 @pytest.mark.parametrize(
     "minutes,expected",
     [
-        (90, b"$#000900031900002R\r"),
-        (10, b"$#000100031900010R\r"),
-        (0, b"$#000000031900011R\r"),
+        (90, b"$#003190009000002R\r"),
+        (10, b"$#003190001000010R\r"),
+        (0, b"$#003190000000011R\r"),
     ],
 )
 def test_rgb_timer(minutes, expected):
-    assert lighting_frame(319, minutes) == expected
+    assert motomotion.ascii_command(319, minutes) == expected
 
 
 def test_vibration_uses_only_its_own_channel():

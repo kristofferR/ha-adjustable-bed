@@ -158,7 +158,7 @@ async def test_protocol_state_stays_available_without_raw_sensor(hass, reply, na
     with virtual_clock() as clock, patch.object(bed, "monotonic", lambda: clock.now):
         await ctrl.operation("query")
         await invoke(hass, [device.id], "name")
-    assert frames(client) == ["6e0820050100009c", "6e0820060300009f"]
+    assert frames(client) == ["6e2008050100009c", "6e2008060300009f"]
 
     alarm = Alarm(1, 55, 6, 30, 69, 169)
     receive_alarm(ctrl, alarm)

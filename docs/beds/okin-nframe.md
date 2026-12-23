@@ -2111,9 +2111,9 @@ buttons to hold the corresponding key for five seconds and then release it.
 | Alarm example | P1 with the other slot empty | P2 |
 |---|---|---|
 | Set slot 1, Monday at 08:10, Memory 1 | `ED 80 03 08 0A 82 11 00 00 00 00 00 00 00 00 EA` | `07 05 82 05 08 0A 00 01 01` |
-| Set slot 2, Saturday at 22:37, Memory 2 | `ED 80 03 00 00 00 00 16 25 C0 13 00 00 00 00 81` | `07 07 C0 06 16 25 00 01 01` |
+| Set slot 2, Saturday at 22:37, Memory 2 | `ED 80 03 00 00 00 00 16 25 C0 13 00 00 00 00 81` | `07 06 C0 06 16 25 00 01 01` |
 | Disable slot 1 | `ED 80 03 00 00 00 00 00 00 00 00 00 00 00 00 8F` | `07 05 00 00 00 00 00 00 00` |
-| Disable slot 2 | `ED 80 03 00 00 00 00 00 00 00 00 00 00 00 00 8F` | `07 07 00 00 00 00 00 00 00` |
+| Disable slot 2 | `ED 80 03 00 00 00 00 00 00 00 00 00 00 00 00 8F` | `07 06 00 00 00 00 00 00 00` |
 
 | Timing | Delay |
 |---|---|
@@ -4152,7 +4152,8 @@ release, followed by the second 100 ms later.
 Ordinary motion buttons use the configured pulse count. Card holds and
 `adjustable_bed.hold_control` refresh the selected control until release, STOP
 or expiry. Preset and light taps send one control frame before the two
-neutral attempts. Neutral applies to the entire physical receiver.
+neutral attempts. Neutral applies to the entire physical receiver. Flat and
+Sitting up run on after it; see [Demo and STOP](#demo-and-stop).
 
 A status notification of at least 14 bytes reports the light timer in byte 10
 (`1` = 2 min, `2` = 3 min, `3` = 5 min). Other values clear the reading.
@@ -4172,14 +4173,22 @@ The press deadline bounds in-flight movement writes. Each neutral attempt
 has its own five-second transport timeout, so a stalled first attempt leaves
 time for the second. A failed or overrun phase ends the demo.
 
-STOP or a replacement movement during the pause settles fresh neutral on
+The bed goes flat or sits up by itself after the key's release: the app's demo
+presses each key for 300 ms and gives the movement two minutes. The neutral pair
+does not end it. The app's STOP button sends Head up once, then the neutral pair
+200 and 300 ms later. Home Assistant's STOP does the same for two minutes after
+Flat or Sitting up, unless a motor button was used since. Otherwise STOP sends
+neutral only. This follows from the app; no bed has confirmed it. A bed that has
+already arrived may lift the head slightly. Letting go of a held Flat sends
+neutral only, so it runs on.
+
+STOP or a replacement movement during the demo's pause ends the movement on
 the original link before a sequential pair can release it. On either public
 STOP route, the pair reserves STOP before yielding and the Flat write checks
-that no STOP has intervened. If the fresh neutral pair fails, sequential
-teardown waits for the admitted same-link fallback to finish. Link loss, a
-reported problem or a demo-mode off transition ends the demo. A status abort
-during a press ends its movement refreshes and releases with the neutral pair.
-STOP sends neutral only.
+that no STOP has intervened. If that fails, sequential teardown waits for the
+admitted same-link fallback to finish. Link loss, a reported problem or a
+demo-mode off transition ends the demo. A status abort during a press ends its
+movement refreshes and releases with the neutral pair.
 
 ##### Analysis provenance
 
@@ -5898,8 +5907,9 @@ its live session; disable also rejects a changed report while waiting for the
 wire.
 
 Recurring masks retain the app's high bit with Sunday in bit 0. Once and a
-retained empty recurring mask use the next scheduled ISO weekday, including
-Sunday as 128. Disable retains fields and follows the same once conversion.
+retained empty recurring mask use the next scheduled weekday in the same order.
+The app sends a one-time Sunday as 128, which is the repeat bit without a day;
+HA sends Sunday's bit. Disable retains fields and follows the same once conversion.
 Delete bypasses that conversion, zeros all editable fields and queries the
 same slot. No capacity beyond these three UI slots is asserted.
 
@@ -6123,8 +6133,8 @@ while the receiver's advertisement or saved alarm profile qualifies it.
 Use `adjustable_bed.set_alarm` to set, update or clear the first alarm. The
 integration reads before writing, protects any additional slots, and checks
 the result with another read. Clearing an alarm set outside Home Assistant
-requires **Refresh alarm status** on the current link and
-`confirm_custom_position: true`.
+requires pressing **Refresh alarm status** first and
+`confirm_custom_position: true`. If the alarm has changed since, refresh again.
 
 `adjustable_bed.sync_clock` writes the current local clock for the selected
 dialect. A positively identified receiver can also sync when it connects.
@@ -6805,8 +6815,9 @@ alarm, Right is B and Both is AB; a standalone bed uses its configured side
 (Both by default). With `enabled` and a
 `time`, it writes the whole alarm: `wake_action` is `massage` (Vibrate),
 `zero_g` (ZG) or `memory_1` (M1), and `weekdays` sets the Sunday-bit-0 day mask.
-No weekdays sends the app's mask 128, which chooses today only if the selected
-minute is strictly after local now, otherwise tomorrow. `enabled: false`
+No weekdays names one day: today only if the selected minute is strictly after
+local now, otherwise tomorrow. On a Saturday the app sends tomorrow as 128, the
+repeat bit without a day; HA sends Sunday's bit. `enabled: false`
 without a time turns off the alarm reported on this connection and keeps its
 other fields; it needs a current report (press **Refresh alarm** first) and
 sends nothing when that alarm is already off. Every target is validated before
@@ -7798,7 +7809,10 @@ and ACKs carry no actuator, light or massage telemetry.
 `set_alarm` selects the current or next day, a slot,
 optional massage/light and an exact supported preset. It removes the old slot
 before rebuilding. `set_alarm` removes one slot.
-There is no known read/list operation or physical slot maximum.
+There is no known read/list operation or physical slot maximum. The app numbers
+wake-ups from 1, and stopping a massage writes slot 0, so a wake-up needs slot 1
+or higher. Slot 0 can still be cleared, for a wake-up an older version of the
+integration put there.
 
 The schedule encoder concatenates `0B0D`, decimal slot/step text padded to two
 characters, eight hexadecimal delay characters, eight command characters and
@@ -8076,9 +8090,9 @@ Read Sleep/Wake Alarm buttons request the corresponding state.
 `adjustable_bed.set_alarm` takes `device_id`, optional paired `side`,
 `slot` (1 for sleep, 2 for wake), `enabled`, minute-precision `time`,
 `wake_action` and optional `weekdays` (Monday through Sunday, as in the
-shared action). Selected weekdays recur. An empty selection sets today's
-one-shot bit; a past time stays on today's bit, without inventing a repair
-for the app's broken rollover logic.
+shared action). Selected weekdays recur. An empty selection sets the one-shot
+bit of the day the alarm goes off: today, or tomorrow once the time has passed.
+The app tries the same but its rollover never runs, so it keeps today's bit.
 
 Sleep actions are `flat`, `memory_1` (the app's custom Anti/M1 label),
 and `none`. Wake actions are `wake_up` (automatic for the selected mode),

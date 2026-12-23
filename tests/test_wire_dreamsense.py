@@ -200,7 +200,10 @@ def test_clock_calendar_and_local_countdowns(snapshot: wire_store.Snapshot, inst
         assert request["reference_time"] == "local_start" and request["enabled"]
         writes = _writes(trace, "alarm:enable")
         if writes[0].startswith("6e20"):
-            assert writes[0] in {"6e200d050101010145071e000e", "6e200d0501010100071e45f906"}
+            # Dream Sense reads the list before its first add on a connection.
+            assert [frame for frame in writes if frame != _LIST] in (
+                ["6e200d0501010100071e45010e"], ["6e200d0501010100071e45f906"],
+            )
             continue
         local = start + timedelta(milliseconds=row["at_ms"])
         minutes = ((request["hour"] - local.hour) * 60 + request["minute"] - local.minute) % 1440
@@ -237,8 +240,8 @@ def test_probes_gates_and_model_specific_frames(snapshot: wire_store.Snapshot) -
     assert _writes(orange, "switch:dreamsense_split=off") == ["6e20090b02010002a7"]
     assert [row[4] for row in orange.device if row[4].startswith("6e20090b")] == [
         "6e20090b02020002a8",
-        "6e20090b03020000a7",
-        "6e20090b03020002a9",
+        "6e20090b02030000a7",
+        "6e20090b02030002a9",
     ]
     assert [
         v for _, seen, _, key, v in orange.published if key == "dreamsense_split" and 3 <= seen <= 5
@@ -285,9 +288,9 @@ def test_live_repeat_allocation_and_record_readback(
 ) -> None:
     dream = _timeline(snapshot, "dreamsense:ABF07", instant)
     assert _writes(dream, "button:dreamsense_refresh_alarms") == [_LIST]
-    assert _writes(dream, "alarm:enable") == ["6e200d050101010145071e000e", _LIST]
-    assert _writes(dream, "alarm:next_slot") == ["6e200d05010102f92e162d000e", _LIST]
-    assert _writes(dream, "alarm:disable") == [_LIST, "6e200d050101010045071e000d", _LIST]
+    assert _writes(dream, "alarm:enable") == [_LIST, "6e200d0501010100071e45010e", _LIST]
+    assert _writes(dream, "alarm:next_slot") == ["6e200d0501010200162d2ef90e", _LIST]
+    assert _writes(dream, "alarm:disable") == [_LIST, "6e200d0501010100071e45000d", _LIST]
     lists = [v for v in _published(dream, "dreamsense_alarms") if "2" in v]
     assert lists[0]["1"]["repeat"] == 1
     assert lists[-1]["1"]["repeat"] == 0
@@ -297,7 +300,7 @@ def test_live_repeat_allocation_and_record_readback(
         "minute": 45,
         "mode": 46,
         "repeat": 249,
-        "second": 0,
+        "reserved": 0,
     }
     assert lists[-1]["3"] == lists[0]["3"]
     for sid in ("muuegm:ABF07:gatt:0", "flexx_motion:PB325:gatt:1"):

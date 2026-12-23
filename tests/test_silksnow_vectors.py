@@ -13,7 +13,7 @@ SAVED_ALARMS = json.loads((Path(__file__).parent / "fixtures/silksnow_legacy_ala
 
 
 def build(action, args):
-    record = codec.record
+    record = codec.record_20_len
     if action == "generic":
         return codec.function(
             args["opcode"],

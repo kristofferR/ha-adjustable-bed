@@ -298,18 +298,11 @@ def function(code: int, side: int = 0, *, action: str = "", single: bool = False
     return frame(*FUNCTION_PREFIXES.get(action, (BED, 0x01, side)), code)
 
 
-def extended(*body: int) -> bytes:
-    """``6E len body sum8``, where ``len`` counts the whole frame."""
-    return frame(BED, len(body) + 3, *body)
-
-
-def record(domain: int, command_id: int, operation: int, data: Iterable[int]) -> bytes:
-    """Extended domain record: ``6E len 20 domain command operation data sum8``."""
-    return extended(0x20, domain, command_id, operation, *data)
-
-
 def record_20_len(domain: int, command_id: int, operation: int, data: Iterable[int]) -> bytes:
-    """``6E 20 len domain command operation data sum8``; ``len`` counts the whole frame."""
+    """Extended domain record: ``6E 20 len domain command operation data sum8``.
+
+    The app inserts ``len``, which counts the whole frame, at list index 2.
+    """
     body = (domain, command_id, operation, *data)
     return frame(BED, 0x20, len(body) + 4, *body)
 
@@ -321,7 +314,7 @@ def time_sync(
     now: datetime,
     zone: datetime | None = None,
     *,
-    build: Record = record,
+    build: Record = record_20_len,
     first_hex: bool = False,
 ) -> tuple[bytes, bytes]:
     """Unix seconds and whole-hour zone, then the local calendar, as ``build`` records.
@@ -340,7 +333,7 @@ def time_sync(
     )
 
 
-def calendar(now: datetime, *, build: Record = record) -> bytes:
+def calendar(now: datetime, *, build: Record = record_20_len) -> bytes:
     """The local calendar record: ``08 03 01 year-1970 month day hour minute second``."""
     return build(8, 3, 1, (now.year - 1970, now.month, now.day, now.hour, now.minute, now.second))
 
@@ -377,21 +370,6 @@ def countdown(minutes: int, action: int, slot: int = 0) -> tuple[bytes, bytes]:
 def signed_countdown(minutes: int, action: int) -> tuple[bytes, bytes]:
     """Dart divides restored delays toward zero before masking the high byte."""
     return countdown(int(minutes / 256) << 8 | minutes & 0xFF, action)
-
-
-def fixed_length_repeat_alarm_list() -> bytes:
-    """List repeat alarms on routes that use a fixed 05 byte in alarm requests."""
-    return frame(BED, 0x20, 0x05, 0x01, 0x00, 0x00)
-
-
-def motionflex_repeat_alarm(number: int, auxiliary: int, hour: int, minute: int, preset: int, mask: int) -> bytes:
-    """MotionFlex's 13-byte repeat-alarm add/update record."""
-    return frame(0xDC, 0x20, 13, 5, 1, 1, number, auxiliary, hour, minute, preset, mask)
-
-
-def motionflex_delete_alarm(number: int) -> bytes:
-    """MotionFlex's eight-byte repeat-alarm delete record."""
-    return frame(0xDC, 0x20, 8, 5, 2, 1, number)
 
 
 def strip(command_id: int, payload: bytes) -> bytes:

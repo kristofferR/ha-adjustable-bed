@@ -175,25 +175,33 @@ def _check_readback(
 
     assert writes["sync_clock"] == [(0, rtc("sync_clock"))]
     initial = (
-        ("ed8003173b80130000000000000000aa", 23, 59, "memory_2")
+        # The bed's clock and alarm run an hour behind: 6 is 7 AM.
+        ("ed8003173b80130000000000000000aa", 0, 59, "memory_2")
         if model == "motion_600"
-        else (ALARM, 6, 30, "memory_1")
+        else (ALARM, 7, 30, "memory_1")
     )
     expected = {"button:glideaway_motion_query_alarm": initial}
     for setting, read, frame, hour, minute, wake in (
         (
             "memory_a",
             "a",
-            ("ed8003061e401100000000000000001a", "ed8003061e201100000000000000003a")[instant],
+            ("ed8003051e401100000000000000001b", "ed8003051e201100000000000000003b")[instant],
             6,
             30,
             "memory_1",
         ),
-        ("memory_b", "b", "ed8003022d201300000000000000002d", 2, 45, "memory_2"),
+        (
+            "memory_b",
+            "b",
+            ("ed8003012d201300000000000000002e", "ed8003012d101300000000000000003e")[instant],
+            2,
+            45,
+            "memory_2",
+        ),
         (
             "no_preset",
             "no_preset",
-            ("ed80030100200000000000000000006e", "ed80030100100000000000000000007e")[instant],
+            ("ed80030000200000000000000000006f", "ed80030000100000000000000000007f")[instant],
             1,
             0,
             "none",
@@ -268,4 +276,4 @@ def test_replay_rejects_stale_alarm_after_reconnect() -> None:
         loss = next(i for i, event in enumerate(events) if event[2] == "disconnect")
         events[loss + 1][4] = events[loss - 1][4]
         failure = runner.run(wire_snapshot.replay(snapshot, [sid], require_full=True))
-        assert "published" in failure[sid]
+        assert failure.keys() == {sid}

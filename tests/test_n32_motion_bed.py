@@ -101,11 +101,13 @@ def test_frozen_raw_frames_and_once_dates(row):
     elif function == "calibrate":
         actual = clock_frame(datetime.fromisoformat(args["now"]))
     else:
+        # The app sends a one-time Sunday as 80, the repeat bit; Sunday is 01.
+        expected = 1 if row["id"] == "v-once-rollover-sunday" else row["expected"]
         assert (
             effective_week(
                 args["week"], args["hour"], args["minute"], datetime.fromisoformat(args["now"])
             )
-            == row["expected"]
+            == expected
         )
         return
     assert actual == bytes.fromhex(row["expected"])
@@ -197,7 +199,9 @@ def test_corrected_set_disable_delete_literals_are_distinct(row):
         )
     expected = row["expected"]
     if isinstance(expected, dict):
-        assert actual.hex(" ") == expected["bytes"]
+        # The app's one-time Sunday overflows into the repeat bit; HA sends Sunday's own.
+        sent = expected["bytes"].replace("07 06 80", "07 06 01") if expected["week"] == 0 else expected["bytes"]
+        assert actual.hex(" ") == sent
     else:
         assert [actual.hex(" "), query_frame(model["slot"]).hex(" ")] == expected
 
@@ -467,7 +471,7 @@ async def test_disable_requires_new_report_and_preserves_fields(bed, monkeypatch
 
     client.write_gatt_char.side_effect = write
     await c.apply_alarm(3, "disable", None)
-    assert writes(client) == [query_frame(3), bytes.fromhex("07078006082d00000100"), query_frame(3)]
+    assert writes(client) == [query_frame(3), bytes.fromhex("07070106082d00000100"), query_frame(3)]
 
 
 async def test_missing_report_never_overwrites_unknown_fields(bed, monkeypatch):
@@ -545,7 +549,7 @@ async def test_once_date_is_selected_at_actual_alarm_dispatch(bed, monkeypatch):
         await asyncio.sleep(0)
         now = datetime(2026, 11, 14, 9)
     await task
-    assert writes(client) == [bytes.fromhex("07068006082d00010100"), query_frame(2)]
+    assert writes(client) == [bytes.fromhex("07060106082d00010100"), query_frame(2)]
 
 
 async def test_recreated_controller_keeps_display_but_invalidates_write_freshness(bed):

@@ -19,10 +19,10 @@ _SINGLE = "okimiki:IQRM:nordic"
 _REPEAT = "okimiki:KWRN:nordic"
 _MINIMAL = "okimiki:IPRM:nordic"
 _ROUTES = ("okimiki", "okimiki:HCRN:nordic", _MINIMAL, _SINGLE, _REPEAT, _SAVED)
-_QUERY = "6e0820050100009c"
+_QUERY = "6e2008050100009c"
 _START_CLOCK = (
-    ("6e0c20080201695735a5003f", "6e0d20080301380102030405ee"),
-    ("6e0c200802016a57eef00549", "6e0d2008030138071002133843"),
+    ("6e200c080201695735a5003f", "6e200d080301380102030405ee"),
+    ("6e200c0802016a57eef00549", "6e200d08030138071002133843"),
 )
 
 
@@ -161,13 +161,13 @@ def test_setup_queries_gate_clock_alarm_and_light(sid: str, instant: int) -> Non
         setup += [(100, epoch), (200, calendar)]
         sync = (
             (
-                ("6e0c20080201695735d0006a", "6e0d2008030138010203043019"),
-                ("6e0c200802016a57ef1b0575", "6e0d2008030138071002142733"),
+                ("6e200c080201695735d0006a", "6e200d08030138010203043019"),
+                ("6e200c0802016a57ef1b0575", "6e200d08030138071002142733"),
             )
             if nordic
             else (
-                ("6e0c20080201695735cf0069", "6e0d2008030138010203042f18"),
-                ("6e0c200802016a57ef1a0574", "6e0d2008030138071002142632"),
+                ("6e200c080201695735cf0069", "6e200d08030138010203042f18"),
+                ("6e200c0802016a57ef1a0574", "6e200d08030138071002142632"),
             )
         )[instant]
         assert c.writes("sync_clock") == [(93, sync[0]), (193, sync[1])]
@@ -299,12 +299,12 @@ def test_kwrn_saved_record_survives_edit_disconnect_and_reload_until_delete(
         ]
 
     if sid == _REPEAT:
-        assert c.writes("alarm:repeat") == [(0, "6e0d200501010100071e5989aa")]
+        assert c.writes("alarm:repeat") == [(0, "6e200d0501010100071e5989aa")]
         record(3, "alarm:list", _QUERY, "6e200d0501020100071e5989ab", enabled=True)
         record(
             4,
             "alarm:disable",
-            "6e0d200501010100071e5988a9",
+            "6e200d0501010100071e5988a9",
             "6e200d0501030100071e5988ab",
             enabled=False,
         )
@@ -319,14 +319,14 @@ def test_kwrn_saved_record_survives_edit_disconnect_and_reload_until_delete(
                 "weekdays": ["sunday"],
             }
         ]
-        edit = "6e0d2005010101a5071e59894f"
+        edit = "6e200d05010101a5071e59894f"
         assert c.writes("alarm:repeat") == [(93, edit)]
         record(3, "alarm:repeat", edit, "6e200d05010301a5071e598951", enabled=True)
         record(4, "alarm:list", _QUERY, "6e200d05010201a5071e598950", enabled=True)
         record(
             5,
             "alarm:disable",
-            "6e0d2005010101a5071e59884e",
+            "6e200d05010101a5071e59884e",
             "6e200d05010301a5071e598850",
             enabled=False,
         )
@@ -346,8 +346,8 @@ def test_kwrn_saved_record_survives_edit_disconnect_and_reload_until_delete(
         assert c.rows[reconnect]["at_ms"] == fault["at_ms"] + 201
         assert c.rows[reconnect]["handles"] == [[258, _TX], [259, _RX]]
         epoch, calendar = (
-            ("6e0c20080201695735d70071", "6e0d2008030138010203043720"),
-            ("6e0c200802016a57ef22057c", "6e0d2008030138071002142e3a"),
+            ("6e200c080201695735d70071", "6e200d08030138010203043720"),
+            ("6e200c0802016a57ef22057c", "6e200d08030138071002142e3a"),
         )[instant]
         assert c.writes(reconnect) == [
             (0, ""),
@@ -367,7 +367,7 @@ def test_kwrn_saved_record_survives_edit_disconnect_and_reload_until_delete(
         record(8, "alarm:reloaded", _QUERY, "6e200d05010201a5071e59884f", enabled=False)
         record(9, "alarm:enable", edit, "6e200d05010301a5071e598951", enabled=True)
     assert c.writes("alarm:list") == [(93, _QUERY)]
-    assert c.writes("alarm:delete") == [(93, "6e0820050201019f")]
+    assert c.writes("alarm:delete") == [(93, "6e2008050201019f")]
     assert c.writes("alarm:empty") == [(93, _QUERY)]
     n = 4 if sid == _REPEAT else 9
     assert len(c.stream.device) == n

@@ -363,7 +363,7 @@
     "protocol": "P3",
     "action": "query bed-linked sleep advertisement name",
     "inputs": {},
-    "expected_bytes": "6e0820060300009f"
+    "expected_bytes": "6e2008060300009f"
   },
   {
     "id": "notify-alarm",

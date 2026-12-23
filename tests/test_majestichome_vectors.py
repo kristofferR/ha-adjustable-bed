@@ -29,11 +29,11 @@ def test_candidate_codec_literals(v):
     elif v["protocol"] == "P_EXT":
         builder = q["builder"]
         if builder == "alarm_list":
-            actual = codec.record(5, 1, 0, (0,))
+            actual = codec.record_20_len(5, 1, 0, (0,))
         elif builder == "alarm_delete":
-            actual = codec.record(5, 2, 1, (q["number"],))
+            actual = codec.record_20_len(5, 2, 1, (q["number"],))
         elif builder == "alarm_add":
-            actual = codec.record(
+            actual = codec.record_20_len(
                 5,
                 1,
                 1,
@@ -43,14 +43,14 @@ def test_candidate_codec_literals(v):
             now = datetime.fromtimestamp(
                 q["epoch_seconds"], timezone(timedelta(hours=q["offset_hours"]))
             )
-            actual = codec.time_sync(now, build=codec.record, first_hex=True)[0]
+            actual = codec.time_sync(now, build=codec.record_20_len, first_hex=True)[0]
         else:
             actual = codec.calendar(
                 datetime(
                     *(q[k] for k in ("year", "month", "day", "hour", "minute", "second")),
                     tzinfo=UTC,
                 ),
-                build=codec.record,
+                build=codec.record_20_len,
             )
     elif v["protocol"] == "P_RX":
         # Reconstruct from the candidate's independently existing literal table.
@@ -65,6 +65,6 @@ def test_candidate_codec_literals(v):
 
 def test_majestic_epoch_first_eight_hex_digits_and_legacy_default():
     now = datetime.fromtimestamp(0x100000000, UTC)
-    assert codec.time_sync(now, first_hex=True)[0].hex() == "6e0c200802011000000000b5"
+    assert codec.time_sync(now, first_hex=True)[0].hex() == "6e200c0802011000000000b5"
     with pytest.raises(OverflowError):
         codec.time_sync(now)

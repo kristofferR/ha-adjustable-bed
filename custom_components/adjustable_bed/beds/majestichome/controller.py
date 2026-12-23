@@ -58,8 +58,8 @@ class Plan:
     request: Request
     link: Link
     packets: tuple[bytes, ...]
-    records: tuple[Alarm, ...]
-    stale: frozenset[int]
+    record: Alarm | None
+    stale: bool
 
 
 _TIMERS: Final = (10, 20, 30)
@@ -532,7 +532,7 @@ class MajesticHomeController(GoodVibeController):
             else:
                 assert request.number is not None
                 if request.operation == "delete":
-                    packets = (codec.record(5, 2, 1, (request.number,)),)
+                    packets = (codec.record_20_len(5, 2, 1, (request.number,)),)
                 else:
                     alarm = self.alarms.get(request.number)
                     if alarm is None or request.number in self._stale:
@@ -540,7 +540,12 @@ class MajesticHomeController(GoodVibeController):
                             "Query current alarm fields before changing their enabled state"
                         )
                     packets = (alarm.toggle(request.enabled).packet(),)
-        return Plan(request, link, packets, tuple(self.alarms.values()), frozenset(self._stale))
+        return Plan(request, link, packets, *self._alarm_basis(request))
+
+    def _alarm_basis(self, request: Request) -> tuple[Alarm | None, bool]:
+        """The chosen alarm's record and whether it is stale. The bed may still be sending the others."""
+        number = request.number
+        return (None if number is None else self.alarms.get(number)), number in self._stale
 
     async def _wait_for_settings(
         self,
@@ -652,10 +657,9 @@ class MajesticHomeController(GoodVibeController):
     def validate_plan(self, plan: Plan) -> None:
         if (
             self._current_link() is not plan.link
-            or tuple(self.alarms.values()) != plan.records
-            or frozenset(self._stale) != plan.stale
+            or self._alarm_basis(plan.request) != (plan.record, plan.stale)
         ):
-            raise ValueError("The bed's connection or alarm list changed while the action was starting. Try again")
+            raise ValueError("The bed's connection or this alarm changed while the action was starting. Try again")
 
     async def execute_prepared(
         self,

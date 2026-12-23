@@ -16,7 +16,7 @@ class Alarm:
     repeat: int
 
     def frame(self) -> bytes:
-        return codec.record(
+        return codec.record_20_len(
             5, 1, 1, (self.number, self.unknown, self.hour, self.minute, self.opcode, self.repeat)
         )
 
@@ -64,5 +64,5 @@ def repeat_mask(days: tuple[int, ...], enabled: bool) -> int:
     return int(enabled) | sum(1 << (7 - day) for day in set(days))
 
 
-ALARM_QUERY = codec.record(5, 1, 0, (0,))
-NAME_QUERY = codec.record(6, 3, 0, (0,))
+ALARM_QUERY = codec.record_20_len(5, 1, 0, (0,))
+NAME_QUERY = codec.record_20_len(6, 3, 0, (0,))

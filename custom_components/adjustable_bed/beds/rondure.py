@@ -58,8 +58,8 @@ class RondureCommands:
     TIMER_LEVEL = 0x00000100  # Timer/Level toggle
     ZERO_G = 0x00001000
     READ_PRESET = 0x00002000  # Reading position preset
-    MUSIC_MEMORY = 0x00004000  # Music/Memory preset
-    TV_ANTI_SNORE = 0x00008000  # TV or Anti-snore preset
+    MUSIC_MEMORY = 0x00004000  # SBKDT prints it I
+    ANTI_SNORE = 0x00008000  # SBKDT prints it zZZ and has no TV key
     FLAT = 0x08000000
 
     # Massage control
@@ -117,7 +117,7 @@ class RondureController(ProfileExecution[keeson_profiles.KeesonProfile], BedCont
         return True
 
     @property
-    def supports_preset_tv(self) -> bool:
+    def supports_preset_anti_snore(self) -> bool:
         return True
 
     @property
@@ -261,13 +261,9 @@ class RondureController(ProfileExecution[keeson_profiles.KeesonProfile], BedCont
         """Go to zero gravity position."""
         await self._send_command(RondureCommands.ZERO_G)
 
-    async def preset_tv(self) -> None:
-        """Go to TV/anti-snore position."""
-        await self._send_command(RondureCommands.TV_ANTI_SNORE)
-
     async def preset_anti_snore(self) -> None:
-        """Go to anti-snore position (same as TV on this bed)."""
-        await self.preset_tv()
+        """Go to the anti-snore position."""
+        await self._send_command(RondureCommands.ANTI_SNORE)
 
     async def preset_memory(self, memory_num: int) -> None:
         """Go to memory preset (not supported on Rondure beds)."""

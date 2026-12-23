@@ -101,43 +101,45 @@ _RAW_LETTERS = (
     *(b"$b", b"$p", b"$q"),
 )
 
+_ZERO_MASSAGE = (b"$E", b"$F", b"$G", b"$H", b"$I", b"$J")
+
+# The light settings, reachable for every HHC name.
+_HHC_SETTINGS = (
+    # RGB white and off.
+    b"$#003150012000004R\r",
+    b"$#003160012000007R\r",
+    b"$#003170012000006R\r",
+    b"$#003150000000007R\r",
+    b"$#003160000000004R\r",
+    b"$#003170000000005R\r",
+    # The settings prefix, then the motion sensor timer at off, 30 s and 540 s.
+    b"$z",
+    b"$#003190000000011R\r",
+    b"$#003190003000008R\r",
+    b"$#003190054000010R\r",
+    # The clock at 07:05:09, then the alarm at 06:30 Off, Strength 1 and 2.
+    b"$#759110000011A\r",
+    b"$#063000001700003R\r",
+    b"$#063000011800013R\r",
+    b"$#063000021900015R\r",
+)
+
 MOTOSLEEP_FRAMES: dict[str, frozenset[str]] = {
     "power_bob": _hex(
         *_RAW_LETTERS,
-        # RGB white and off, selector before level.
-        b"$#003150012000004R\r",
-        b"$#003160012000007R\r",
-        b"$#003170012000006R\r",
-        b"$#003150000000007R\r",
-        b"$#003160000000004R\r",
-        b"$#003170000000005R\r",
-        # The settings prefix, then the motion sensor timer at off, 30 s and 540 s.
-        b"$z",
-        b"$#003190000000011R\r",
-        b"$#003190003000008R\r",
-        b"$#003190054000010R\r",
-        # The clock at 07:05:09, then the alarm at 06:30 Off, Strength 1 and 2.
-        b"$#759110000011A\r",
-        b"$#063000001700003R\r",
-        b"$#063000011800013R\r",
-        b"$#063000021900015R\r",
+        *_HHC_SETTINGS,
     ),
     "motosleep": _hex(
-        *_RAW_LETTERS,
+        *_HHC_SETTINGS,
+        # Raw: the models E to H. PanelZero's massage keys E to J are Power Bob's here.
+        *(letter for letter in _RAW_LETTERS if letter not in _ZERO_MASSAGE),
         b"$W",
-        # Wrapped letters (name index 22 is M).
+        # Wrapped letters (character 11 of the name is M).
         *(b"$#$AR\r", b"$#$BR\r", b"$#$CR\r", b"$#$DR\r", b"$#$ER\r", b"$#$FR\r"),
         *(b"$#$GR\r", b"$#$HR\r", b"$#$IR\r", b"$#$JR\r", b"$#$KR\r", b"$#$LR\r"),
         *(b"$#$MR\r", b"$#$NR\r", b"$#$OR\r", b"$#$PR\r", b"$#$QR\r", b"$#$RR\r"),
         *(b"$#$SR\r", b"$#$TR\r", b"$#$UR\r", b"$#$VR\r", b"$#$WR\r", b"$#$ZR\r"),
         *(b"$#$aR\r", b"$#$bR\r", b"$#$pR\r", b"$#$qR\r"),
-        # RGB white and off, level before selector.
-        b"$#001200031500004R\r",
-        b"$#001200031600007R\r",
-        b"$#001200031700006R\r",
-        b"$#000000031500007R\r",
-        b"$#000000031600004R\r",
-        b"$#000000031700005R\r",
         # MainPanel sync enable and disable.
         b"$#000120000000003R\r",
         b"$#000150000000004R\r",

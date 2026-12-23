@@ -245,7 +245,8 @@ async def test_alarm_action_selection_weekdays_and_cancel_frames() -> None:
     assert ctrl.supports_rmcontrol_alarm
     await ctrl.rmcontrol_repeat_alarm(2, 7, 30, (0, 6), "TVPosition")
     frame = ctrl.write_command.call_args.args[0]
-    assert frame[6:-1] == bytes([2, 0, 7, 30, 0x58, 0x82])
+    # Monday and Sunday, switched on (bit 0).
+    assert frame[6:-1] == bytes([2, 0, 7, 30, 0x58, 0x83])
     ctrl = controller("A4RN")
     ctrl.write_command = AsyncMock()
     ctrl._accept_notification(Notification("capability", {"alarm": True}))
@@ -310,7 +311,7 @@ async def test_sleep_query_uses_exact_factory_gate(code: str, expected: bool) ->
     ctrl.write_command = AsyncMock()
     await ctrl.start_notify()
     packets = [call.args[0] for call in ctrl.write_command.call_args_list]
-    assert (bytes.fromhex("6e0820060300009f") in packets) is expected
+    assert (bytes.fromhex("6e2008060300009f") in packets) is expected
 
 
 async def test_light_reply_requires_selected_factory_light_flag() -> None:
@@ -457,8 +458,8 @@ async def test_alarm_time_sync_startup_does_not_require_repeat_or_reply() -> Non
     packets = [call.args[0] for call in ctrl.write_command.call_args_list]
     assert packets == [
         b"\x00",
-        bytes.fromhex("6e0c200802010000000000a5"),
-        bytes.fromhex("6e0d20080301000101000000a9"),
+        bytes.fromhex("6e200c0802010000000000a5"),
+        bytes.fromhex("6e200d080301000101000000a9"),
         b"\x01",
         b"\x01",
     ]

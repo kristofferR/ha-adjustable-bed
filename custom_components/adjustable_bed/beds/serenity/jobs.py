@@ -14,7 +14,7 @@ if TYPE_CHECKING:
 from bleak import BleakClient
 from homeassistant.util import dt as dt_util
 
-from ...alarm import AlarmCapability, AlarmError, AlarmRequest
+from ...alarm import AlarmCapability, AlarmError, AlarmRequest, day_bit
 from ...card import CARD_HIDDEN, CARD_MASSAGE, CARD_UTILITY
 from ...codec import okin_nframe as codec
 from ...controller_state import StateKey
@@ -70,13 +70,9 @@ def alarm_frame(kind: AlarmKind, repeat: int, action: int, hour: int, minute: in
     )
 
 
-def repeat_mask(now: datetime, weekdays: Sequence[int]) -> int:
-    """Selected Sunday-zero days recur; no selection uses today's one-shot bit."""
-    return (
-        0x80 | sum(1 << day for day in set(weekdays))
-        if weekdays
-        else 1 << ((now.weekday() + 1) % 7)
-    )
+def repeat_mask(once: datetime, weekdays: Sequence[int]) -> int:
+    """Selected Sunday-zero days recur; no selection names the day of ``once``."""
+    return 0x80 | sum(1 << day for day in set(weekdays)) if weekdays else day_bit(once)
 
 
 class JobsController(SessionBeddingAppController):
@@ -186,7 +182,7 @@ class JobsController(SessionBeddingAppController):
             hour=alarm.hour,
             minute=alarm.minute,
             weekdays=tuple((day + 1) % 7 for day in alarm.weekdays),
-            reference_time=alarm.reference_time,
+            once=alarm.occurrence(),
         )
 
     def _handle_notification(self, _: object, data: bytearray) -> None:
@@ -351,11 +347,11 @@ class JobsController(SessionBeddingAppController):
         hour: int,
         minute: int,
         weekdays: Sequence[int],
-        reference_time: datetime | None = None,
+        once: datetime | None = None,
     ) -> None:
         code = self.validate_alarm_action(kind, action) if enabled else 0
         write = self._press_writer()
-        repeat = repeat_mask(reference_time or dt_util.now(), weekdays) if enabled else 0
+        repeat = repeat_mask(once or dt_util.now(), weekdays) if enabled else 0
         await write(
             alarm_frame(kind, repeat, code, hour if enabled else 0, minute if enabled else 0)
         )

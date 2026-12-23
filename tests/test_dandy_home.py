@@ -417,6 +417,58 @@ async def test_alarm_writes_and_verifies_each_app_dialect(
     assert controller.persisted_app_state["owned_alarm"] is None
 
 
+async def test_only_the_owners_own_refresh_lets_a_foreign_alarm_be_cleared(receiver, monkeypatch):
+    """Neither the connect-time read nor a refused attempt counts as having seen the alarm."""
+    _, controller, client, writer = receiver
+    reader = _enable_alarm_gatt(client, writer)
+    now = datetime(2026, 12, 3, 5, 7, 9, tzinfo=UTC)
+    monkeypatch.setattr("custom_components.adjustable_bed.beds.dandy_home.dt_util.now", lambda: now)
+    monkeypatch.setattr(
+        "custom_components.adjustable_bed.beds.dandy_home.async_freshest_raw_advertisements",
+        lambda *_: (("receiver", OK6),),
+    )
+    foreign = profile.Version6AlarmStatus("06:45", 0x83, 14, False)
+    empty = profile.Version6AlarmStatus(None, 0, None, False)
+    stored = foreign
+
+    async def write(_char, frame, *, response):
+        nonlocal stored
+        if frame == profile.alarm_frame(profile.V6, empty):
+            stored = empty
+        elif frame == profile.ALARM_QUERIES[profile.V6]:
+            client.start_notify.await_args.args[1](
+                reader, bytearray(profile.alarm_frame(profile.V6, stored))
+            )
+
+    client.write_gatt_char.side_effect = write
+    clear = AlarmRequest(enabled=False, confirm_custom_position=True, reference_time=now)
+    with virtual_clock():
+        await controller.async_after_connect(Mock())
+        for _ in range(2):
+            with pytest.raises(ServiceValidationError) as error:
+                await controller.configure_alarm(clear)
+            assert error.value.translation_key == "dandy_home_alarm_conflict"
+        assert stored == foreign
+        await controller.refresh_alarm_status()
+        await controller.configure_alarm(clear)
+        assert stored == empty
+        # The same alarm set again later is a new one the owner has not looked at.
+        stored = foreign
+        with pytest.raises(ServiceValidationError) as error:
+            await controller.configure_alarm(clear)
+        assert error.value.translation_key == "dandy_home_alarm_conflict"
+        # So is one that replaced another alarm, also when only a refused clock sync saw that.
+        await controller.refresh_alarm_status()
+        stored = profile.Version6AlarmStatus("06:46", 0x10, 14, False)
+        with pytest.raises(ServiceValidationError):
+            await controller.sync_clock()
+        stored = foreign
+        with pytest.raises(ServiceValidationError) as error:
+            await controller.configure_alarm(clear)
+        assert error.value.translation_key == "dandy_home_alarm_conflict"
+    assert stored == foreign
+
+
 @pytest.mark.parametrize("case", ["legacy", "owned_near", "foreign_matching", "invalid_batch"])
 async def test_alarm_admission_checks_receiver_and_batch_before_setting_writes(receiver, monkeypatch, case):
     _, controller, client, writer = receiver
