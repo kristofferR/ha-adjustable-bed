@@ -1,0 +1,21 @@
+{
+  "layouts": {
+    "sleepyq": {
+      "services": {"0000ffe0-0000-1000-8000-00805f9b34fb": ["0000ffe1-0000-1000-8000-00805f9b34fb", "0000ffe2-0000-1000-8000-00805f9b34fb"]},
+      "properties": {"0000ffe1-0000-1000-8000-00805f9b34fb": ["notify"], "0000ffe2-0000-1000-8000-00805f9b34fb": ["write", "write-without-response"]}
+    },
+    "sleepyq:plain": {
+      "services": {"00003000-0606-0505-0404-030302020101": ["00003001-0606-0505-0404-030302020101", "00003002-0606-0505-0404-030302020101"]},
+      "properties": {"00003001-0606-0505-0404-030302020101": ["write"], "00003002-0606-0505-0404-030302020101": ["notify"]}
+    }
+  },
+  "scenarios": {
+    "sleepyq": {"bed_type": "sleepyq", "entry_data": {"product_type": "split", "ble_device_name": "XG0B12-34-0001", "sleepyq_account": "13800000000"}, "factory_kwargs": {"device_name": "XG0B12-34-0001"}, "environment": {"queue_empty": true}},
+    "sleepyq:whole": {"bed_type": "sleepyq", "layout_id": "sleepyq", "entry_data": {"product_type": "whole", "ble_device_name": "XG0B44-34-0001"}, "factory_kwargs": {"device_name": "XG0B44-34-0001"}, "environment": {"queue_empty": true}},
+    "sleepyq:none": {"bed_type": "sleepyq", "layout_id": "sleepyq", "entry_data": {"product_type": "none", "ble_device_name": "XG0B12-34-0001"}, "factory_kwargs": {"device_name": "XG0B12-34-0001"}, "environment": {"queue_empty": true}},
+    "sleepyq:other_name": {"bed_type": "sleepyq", "layout_id": "sleepyq", "entry_data": {"product_type": "whole", "ble_device_name": "XL03-34-0001"}, "factory_kwargs": {"device_name": "XL03-34-0001"}, "environment": {"queue_empty": true}, "receiver_options": {"short": true}},
+    "sleepyq:plain_split": {"bed_type": "sleepyq", "layout_id": "sleepyq:plain", "entry_data": {"product_type": "split", "ble_device_name": "XG0B_0001", "sleepyq_account": "13800000000"}, "factory_kwargs": {"device_name": "XG0B_0001"}, "environment": {"queue_empty": true}, "receiver_options": {"plain": true}},
+    "sleepyq:plain_whole": {"bed_type": "sleepyq", "layout_id": "sleepyq:plain", "entry_data": {"product_type": "whole", "ble_device_name": "XG0B_0001"}, "factory_kwargs": {"device_name": "XG0B_0001"}, "environment": {"queue_empty": true}, "receiver_options": {"plain": true}},
+    "sleepyq:plain_none": {"bed_type": "sleepyq", "layout_id": "sleepyq:plain", "entry_data": {"product_type": "none", "ble_device_name": "XG0B_0001"}, "factory_kwargs": {"device_name": "XG0B_0001"}, "environment": {"queue_empty": true}, "receiver_options": {"plain": true}}
+  }
+}

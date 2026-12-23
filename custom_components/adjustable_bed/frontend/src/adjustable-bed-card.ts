@@ -1435,13 +1435,23 @@ export class AdjustableBedCard extends LitElement {
     // Without a cover, Stop or release control, letting go would send nothing.
     const disabled = !entityId || coverDirectionDisabled || (!canStop && !m.releaseButton) ||
       (this._config?.layout === "compact" && (!canStop || !this._available(entityId)));
-    if (!m.cover && entityId &&
-        this.hass?.states[entityId]?.attributes.requires_confirmation === true) {
-      // A button that asks first is one confirmed press: no hold, pulse or tap move.
+    const asksFirst = !m.cover && !!entityId &&
+      this.hass?.states[entityId]?.attributes.requires_confirmation === true;
+    if (entityId && (m.singlePress || asksFirst)) {
+      // One press each: no hold, pulse or tap move. A cover that runs on by
+      // itself keeps going until Stop, and a button that asks first is confirmed.
       return html`
         <button class="cg-btn"
           aria-label=${localize(this.hass, `action.motor_${direction}`, { motor: this._motorName(m) })}
-          @click=${() => this._press(entityId)}
+          @keydown=${(e: KeyboardEvent) => {
+            // A held Enter repeats native clicks; one keypress is one press.
+            if (e.repeat && (e.key === "Enter" || e.key === " ")) e.preventDefault();
+          }}
+          @click=${() => {
+            if (!m.cover) return this._press(entityId);
+            this._markCompactTarget(m, stopId);
+            this._cover(m.cover, direction === "up" ? "open_cover" : "close_cover");
+          }}
           ?disabled=${disabled}
         ><ha-icon icon=${`mdi:chevron-${direction}`}></ha-icon></button>`;
     }

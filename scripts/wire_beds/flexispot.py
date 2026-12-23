@@ -12,9 +12,9 @@ from __future__ import annotations
 
 from scripts.wire_calls import Description, method, press
 
-from . import Notify, Recipe, Route
+from . import Notify, Recipe, Route, _bevmarks
 
-BED_TYPES = ("flexispot", "ghostbed")
+BED_TYPES = ("flexispot", "ghostbed", "bevmarks")
 _SERVICE = "0000fff0-0000-1000-8000-00805f9b34fb"
 _WRITE = "0000fff2-0000-1000-8000-00805f9b34fb"
 _NOTIFY = "0000fff1-0000-1000-8000-00805f9b34fb"
@@ -264,6 +264,8 @@ def _alarm(
 
 
 def build(route: Route) -> Recipe | None:
+    if route.bed_type == "bevmarks":
+        return _bevmarks.build(route)
     if route.bed_type not in BED_TYPES or route.variant not in (None, "auto"):
         return None
     ghost = route.bed_type == "ghostbed"

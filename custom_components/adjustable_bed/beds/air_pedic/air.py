@@ -6,12 +6,12 @@ import asyncio
 from collections.abc import Callable
 from dataclasses import dataclass
 from functools import partial
-from typing import TYPE_CHECKING, Final
+from typing import TYPE_CHECKING, ClassVar, Final
 
 from ...app_session import app_session
 from ...card import CardPlacement, CardSection
 from ...codec import air_pedic as wire
-from ...codec.myisense import WRITE
+from ...codec.myisense import PUMP_SERVICE, WRITE
 from ...codec.personal_comfort import Side, ra_status
 from ...controller_state import StateKey
 from ...errors import failed, invalid
@@ -30,8 +30,8 @@ _CARD = CardPlacement(CardSection.FIRMNESS)
 # The app shows the opposite side when viewed from the foot of the bed.
 _DISPLAY: Final[dict[Side, Side]] = {"left": "right", "right": "left"}
 _KEYS: Final = {
-    (side, zone): StateKey[int | None](f"air_pedic_{display}_{zone}")
-    for side, display in _DISPLAY.items()
+    (display, zone): StateKey[int | None](f"air_pedic_{display}_{zone}")
+    for display in _DISPLAY.values()
     for zone in ("middle", "ends")
 }
 
@@ -49,12 +49,17 @@ async def _set(ctrl: BedController, value: float, *, side: Side, zone: str) -> N
 
 
 class Mattress(Session):
+    # The side the app shows for each receiver side.
+    display: ClassVar[dict[Side, Side]] = _DISPLAY
+    encode = staticmethod(wire.anm)
+    encode_target = staticmethod(wire.anm_target)
+
     def __init__(self, coordinator: AdjustableBedCoordinator, profile: Profile) -> None:
         super().__init__(coordinator, profile)
         self.layout = app_session(
             coordinator.hass, coordinator.address, ("air_pedic", profile.key), _Layout
         )
-        self.ras = profile.key == "ras"
+        self.ras = profile.service == PUMP_SERVICE
         self.maximum = 99 if self.ras else 50
         self.values: dict[Side, wire.Pressure] = {}
         self._buffer = bytearray()
@@ -100,9 +105,16 @@ class Mattress(Session):
     def controller_number_specs(self) -> tuple[ControllerNumberSpec, ...]:
         return tuple(
             ControllerNumberSpec(
-                key, key, key, 10, self.maximum, 1, partial(_set, side=side, zone=zone), card=_CARD
+                key,
+                key,
+                key,
+                10,
+                self.maximum,
+                1,
+                partial(_set, side=self.display[shown], zone=zone),
+                card=_CARD,
             )
-            for (side, zone), key in _KEYS.items()
+            for (shown, zone), key in _KEYS.items()
             if zone == "middle"
             or self.ras
             or (self.controller_entity_discovery_complete and self.layout.ports != 2)
@@ -159,11 +171,18 @@ class Mattress(Session):
         self.values[side] = value
         self.forward_controller_state_updates(
             *(
-                _KEYS[side, zone](min(self.maximum, max(10, raw)))
+                _KEYS[self.display[side], zone](min(self.maximum, max(10, raw)))
                 for zone, raw in (("middle", value.middle), ("ends", value.ends))
                 if raw is not None
             )
         )
+
+    def port_count(self, frame: bytes) -> int:
+        return frame[1]
+
+    def kept(self, current: wire.Pressure) -> wire.Pressure:
+        """The levels sent for a zone the caller leaves as it is."""
+        return current
 
     def receive(self, uuid: str, packet: bytes) -> None:
         if self.ras:
@@ -175,7 +194,7 @@ class Mattress(Session):
                 if self._running and not busy:
                     self._complete.set()
                 self._running = busy
-                for side, display in _DISPLAY.items():
+                for side, display in self.display.items():
                     if state.startswith(side):
                         state = state.replace(side, display, 1)
                         break
@@ -191,11 +210,11 @@ class Mattress(Session):
             if self._request == wire.PORTS:
                 if self._ready.is_set():
                     continue
-                self.layout.ports = frame[1]
+                self.layout.ports = self.port_count(frame)
                 self._verified = True
                 self._ready.set()
                 continue
-            if (frame[1] == 2) != (self.layout.ports == 2):
+            if (self.port_count(frame) == 2) != (self.layout.ports == 2):
                 continue
             if frame[7] in (2, 3) and frame[7] != wire.SIDES[self.layout.selected]:
                 continue
@@ -206,7 +225,7 @@ class Mattress(Session):
                     self._ready.set()
             elif self._request == wire.RESERVE and op == wire.RESERVE:
                 self._ready.set()
-            elif self._request == wire.STOP and op in (wire.STOP, 0x88):
+            elif self._request == wire.STOP and op in (wire.STOP, wire.BUSY):
                 self._state("idle")
             elif self._running:
                 if op == wire.COMPLETE:
@@ -236,7 +255,7 @@ class Mattress(Session):
                 await self.transmit(
                     owner,
                     wire.ANM_WRITE,
-                    wire.anm(self.layout.ports, op, self.layout.selected),
+                    self.encode(self.layout.ports, op, self.layout.selected),
                     command=False,
                     cleanup=cleanup,
                     on_submit=arm,
@@ -310,7 +329,7 @@ class Mattress(Session):
     async def set_display_pressures(
         self, sleeper: Side, middle: float | None, ends: float | None
     ) -> None:
-        await self.set_pressures(_DISPLAY[sleeper], middle, ends)
+        await self.set_pressures(self.display[sleeper], middle, ends)
 
     async def set_pressures(self, side: Side, middle: float | None, ends: float | None) -> None:
         owner = self.capture()
@@ -330,9 +349,10 @@ class Mattress(Session):
         else:
             await self._request_anm(owner, wire.PRESSURE)
         current = self.values[side]
+        kept = self.kept(current)
         target = wire.Pressure(
-            current.middle if middle is None else int(middle),
-            current.ends if ends is None else int(ends),
+            kept.middle if middle is None else int(middle),
+            kept.ends if ends is None else int(ends),
         )
         self.validate_targets(target.middle, target.ends)
         if target == current and (self.ras or self.layout.ports != 2):
@@ -403,7 +423,7 @@ class Mattress(Session):
             self._submitted = True
             self._running = True
             self._state("adjusting")
-            return wire.anm_target(self.layout.ports, side, target, live)
+            return self.encode_target(self.layout.ports, side, target, live)
 
         await self.transmit(owner, wire.ANM_WRITE, b"", command_factory=dispatch)
         loop = asyncio.get_running_loop()
@@ -428,7 +448,7 @@ class Mattress(Session):
             uuid, data = (
                 wire.ras_stop()
                 if self.ras
-                else (wire.ANM_WRITE, wire.anm(self.layout.ports, wire.STOP, side))
+                else (wire.ANM_WRITE, self.encode(self.layout.ports, wire.STOP, side))
             )
             await self.transmit(
                 owner, uuid, data, cleanup=True, count=1 if watchdog else 4, interval=300

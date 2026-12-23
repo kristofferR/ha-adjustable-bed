@@ -1,0 +1,18 @@
+{
+  "layouts": {
+    "teralife": {
+      "services": {
+        "0000ae01-0000-1000-8000-00805f9b34fb": ["0000ae02-0000-1000-8000-00805f9b34fb"]
+      },
+      "properties": {
+        "0000ae02-0000-1000-8000-00805f9b34fb": ["write-without-response", "notify"]
+      }
+    }
+  },
+  "scenarios": {
+    "teralife": {
+      "bed_type": "teralife", "layout_id": "teralife",
+      "factory_kwargs": {"device_name": "Bioquantico"}
+    }
+  }
+}

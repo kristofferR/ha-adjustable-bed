@@ -1,0 +1,13 @@
+{
+  "layouts": {
+    "fangchuibo": {
+      "services": {"0000fff0-0000-1000-8000-00805f9b34fb": ["0000fff1-0000-1000-8000-00805f9b34fb", "0000fff2-0000-1000-8000-00805f9b34fb"]},
+      "properties": {"0000fff1-0000-1000-8000-00805f9b34fb": ["notify"], "0000fff2-0000-1000-8000-00805f9b34fb": ["write-without-response"]}
+    }
+  },
+  "scenarios": {
+    "fangchuibo": {"bed_type": "fangchuibo", "environment": {"queue_empty": true}},
+    "fangchuibo:single": {"bed_type": "fangchuibo", "layout_id": "fangchuibo", "environment": {"queue_empty": true}, "receiver_options": {"single": true}},
+    "fangchuibo:fixed": {"bed_type": "fangchuibo", "layout_id": "fangchuibo", "environment": {"queue_empty": true}, "receiver_options": {"fixed": true}}
+  }
+}

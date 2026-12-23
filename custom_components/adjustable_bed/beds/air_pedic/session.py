@@ -19,6 +19,8 @@ if TYPE_CHECKING:
 
 
 class Session(ProfileExecution[Profile], PersonalComfortSession):
+    mismatch = "Check the selected Air-Pedic controller"
+
     def __init__(self, coordinator: AdjustableBedCoordinator, profile: Profile) -> None:
         super().__init__(coordinator)
         self.profile = profile
@@ -31,14 +33,17 @@ class Session(ProfileExecution[Profile], PersonalComfortSession):
     def check_owner(self, owner: Owner, *, cleanup: bool = False) -> None:
         super().check_owner(owner, cleanup=cleanup)
         if owner.client.address.upper() != self._coordinator.address.upper():
-            raise ConnectionError("Air-Pedic destination changed")
+            raise ConnectionError("Bluetooth destination changed")
+
+    def find(self, owner: Owner, service: str, uuid: str) -> BleakGATTCharacteristic | None:
+        group = owner.client.services.get_service(service)
+        return group.get_characteristic(uuid) if group else None
 
     def role(self, owner: Owner, uuid: str, *, read: bool = False) -> BleakGATTCharacteristic:
-        group = owner.client.services.get_service(self.profile.service)
-        char = group.get_characteristic(uuid) if group else None
+        char = self.find(owner, self.profile.service, uuid)
         required = {"read"} if read else {"write", "write-without-response"}
         if char is None or required.isdisjoint(char.properties):
-            raise invalid("action_rejected", reason="Check the selected Air-Pedic controller")
+            raise invalid("action_rejected", reason=self.mismatch)
         return char
 
     async def transmit(
@@ -86,8 +91,7 @@ class Session(ProfileExecution[Profile], PersonalComfortSession):
     async def subscribe(self, owner: Owner) -> None:
         self.check_owner(owner)
         for service, uuid in self.profile.notifications:
-            group = owner.client.services.get_service(service)
-            char = group.get_characteristic(uuid) if group else None
+            char = self.find(owner, service, uuid)
             if char is None or "notify" not in char.properties:
                 continue
 

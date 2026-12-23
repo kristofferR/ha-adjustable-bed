@@ -41,6 +41,8 @@ from ..alarm_table import (
     WeeklyAlarmRecord as WeeklyAlarmRecord,
 )
 from ..bed_traits import BedTraits
+from ..codec import cheerssleep as cheerssleep_codec
+from ..codec import relax_remote as relax_remote_codec
 from ..command_scheduler import (
     Delivery,
     command_frames_not_counted,
@@ -219,6 +221,10 @@ class BedController(GattWriter):
             data: The raw notification data bytes.
             log_payload: Include bytes in debug logs. Private channels log only their length.
         """
+        if characteristic_uuid.lower() == cheerssleep_codec.NOTIFY:
+            # Several apps share this channel, so a bed can report a sleeper's rates
+            # whichever app it is set up with.
+            log_payload = log_payload and not relax_remote_codec.private_notification(data)
         _LOGGER.debug(
             "GATT notify from %s (%s): %s",
             self._coordinator.address,
@@ -276,6 +282,14 @@ class BedController(GattWriter):
     @property
     def commands_share_timer(self) -> bool:
         """Whether every command replaces one physical stream, across axes and sides."""
+        return False
+
+    @property
+    def side_stop_ends_other_hold(self) -> bool:
+        """Whether one side's STOP ends a hold on the other side of a one-address pair.
+
+        Otherwise that STOP waits for the hold, up to its ceiling.
+        """
         return False
 
     @property
@@ -1526,6 +1540,15 @@ class BedController(GattWriter):
     @property
     def requests_connection_recovery(self) -> bool:
         """Whether a user-started background session needs recovery after link loss."""
+        return False
+
+    @property
+    def owes_stop(self) -> bool:
+        """Whether a motor may still run because its stop was never delivered.
+
+        The bed then reconnects even after an intentional disconnect, so that
+        startup can send the stop.
+        """
         return False
 
     def on_connection_release(self, reason: str) -> None:
