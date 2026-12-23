@@ -888,6 +888,9 @@
  "button:ativita_meditacao": {
   "card_section": "presets"
  },
+ "button:auping_anti_snore_nudge": {
+  "card_section": "presets"
+ },
  "button:auxiliary_1_down": {
   "card_section": "motors",
   "card_role": "down",
@@ -8211,6 +8214,12 @@
  "sensor:ativita_routine": {
   "card_section": "hidden"
  },
+ "sensor:auping_serial": {
+  "card_section": "hidden"
+ },
+ "sensor:auping_software": {
+  "card_section": "hidden"
+ },
  "sensor:auto_pilot_2_progress": {
   "card_section": "hidden"
  },
@@ -10419,6 +10428,9 @@
  },
  "switch:ativita_thighs": {
   "card_section": "massage"
+ },
+ "switch:auping_anti_snore_lift": {
+  "card_section": "presets"
  },
  "switch:auto_pilot_2_heater": {
   "card_section": "utility"
