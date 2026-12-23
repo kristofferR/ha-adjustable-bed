@@ -26,6 +26,7 @@ type Step = Callable[[Any], Awaitable[None]]
 STAR_STOP = okin_5a.command(0x0F)
 STAR_INTERRUPT = okin_5a.command(0x1F)
 STAR_HEAD_UP = okin_5a.command(0x00)
+LIFT_INTERRUPT = okin_5a.command(0x4F)
 WORD_STOP = okin_nframe.frame40(0)
 WORD_HEAD_UP = okin_nframe.frame40(1)
 BOX25_INTERRUPT = okin_nframe.position_target(7, 0)
@@ -150,6 +151,15 @@ async def test_the_star_table_interrupts_after_each_of_its_two_stops(
             sent = await made.sent(step)
             assert sent[-1] == (STAR_INTERRUPT if step is stop else STAR_STOP)
             assert await made.sent(stop) == [STAR_STOP, STAR_INTERRUPT] * 2
+
+
+async def test_stop_ends_the_elevate_lifts_flat_with_its_own_interrupt() -> None:
+    async with bed("star_elevate") as made:
+        # The app sends Flat once and no STOP, and the lift goes all the way down.
+        assert await made.sent(flat) == [okin_5a.command(0x46)]
+        for step in (stop, lambda lift: lift.move_head_stop()):
+            assert await made.sent(step) == [STAR_STOP, LIFT_INTERRUPT]
+        assert (await made.sent(head_up))[-1] == STAR_STOP
 
 
 @pytest.mark.parametrize(("scenario", "options", "ordinary", "interrupt", "idle"), INTERRUPTED)
