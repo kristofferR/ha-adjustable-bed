@@ -13,7 +13,7 @@ from bleak.exc import BleakError
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.util import dt as dt_util
 
-from ...alarm import AlarmCapability, AlarmRequest
+from ...alarm import ALARM_WRITE_ADMISSION, AlarmCapability, AlarmRequest
 from ...card import (
     CARD_AUDIO,
     CARD_CLIMATE,
@@ -138,6 +138,7 @@ class BTvibroController(BedController):
         link: _Link | None = None,
         cancel: asyncio.Event | None = None,
         command_frame: bool = True,
+        before_write: Callable[[], None] | None = None,
         on_submit: Callable[[], None] | None = None,
     ) -> None:
         link = link or self._live()
@@ -151,6 +152,7 @@ class BTvibroController(BedController):
             expected_client=link.client,
             settle_write=True,
             write_timeout=_WRITE_TIMEOUT,
+            before_write=before_write,
             on_submit=on_submit,
             track_command_write=command_frame,
         )
@@ -380,7 +382,9 @@ class BTvibroController(BedController):
                 hour=alarm.hour,
                 minute=alarm.minute,
                 weekdays=alarm.weekdays,
-            )
+            ),
+            # A stop on another bed of the same action must still hold this alarm back.
+            before_write=ALARM_WRITE_ADMISSION.get(),
         )
 
     # Base movement

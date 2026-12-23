@@ -59,8 +59,8 @@ class Link:
     # A level report ends the hello repeats.
     greeted: asyncio.Event = field(default_factory=asyncio.Event)
     pump_idle: asyncio.Event = field(default_factory=asyncio.Event)
-    # The last pressure the pump reported; the app counts from 0.
-    pressure: int = 0
+    # The last pressure the pump reported on this link, None before the first report.
+    pressure: int | None = None
     available: set[str] = field(default_factory=set)
 
 
@@ -122,6 +122,9 @@ class AirWavyController(MattressController):
             raise BedNotConnectedError("airwavy_receiver")
         self._link = link = Link(client, writer, notifier, session.is_current)
         await session.async_start_notify()
+        if self._coordinator in _STOP_OWED:
+            # Before the hello: a mattress that never answers it may still have its pump running.
+            await self._pump_off(link, track=False)
         await asyncio.sleep(app.HELLO_DELAY)
         for _ in range(app.HELLO_ATTEMPTS):
             await self.send(link, wire.HELLO, cancel=asyncio.Event(), track=False)
@@ -191,7 +194,7 @@ class AirWavyController(MattressController):
                 link.pump_idle.set()
                 _STOP_OWED.discard(self._coordinator)
             updates.append(PUMP("running" if running else "idle"))
-            if kind == "pump_stopped":
+            if kind == "pump_stopped" and link.pressure is not None:
                 # Stopped on the way, so the target is where the pressure got to.
                 updates.append(TARGET(link.pressure))
         elif kind.startswith("amplifier_"):
