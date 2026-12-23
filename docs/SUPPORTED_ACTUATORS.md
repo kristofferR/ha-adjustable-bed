@@ -192,6 +192,7 @@ Devices & services > Adjustable Bed** and choose **Reconfigure**.
 | SleepMor | [SleepMor](beds/richmat.md#sleepmor) |
 | SleepSpa | [SleepSpa S9000AI](beds/sleepstar.md) |
 | Sleepy's | [Sleepy's Elite](beds/sleepys.md) |
+| SleepyQ (星港智能) | [SleepyQ](beds/sleepyq.md) |
 | Slumberland | [Remacro](beds/remacro.md) |
 | Smart Bed (Jiecang) | [Smart Bed](beds/jiecang.md#smart-bed-and-smart-bed-lea) (Base, Base + Massage, Base + Massage + Night Lamp) |
 | Smart Bed LEA | [Smart Bed LEA](beds/jiecang.md#smart-bed-and-smart-bed-lea) (Ecstasy Bed and Opulence Bed) |

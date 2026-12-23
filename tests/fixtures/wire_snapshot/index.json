@@ -3288,6 +3288,15 @@
     "sleeptracker": [
       "sleeptracker"
     ],
+    "sleepyq": [
+      "sleepyq",
+      "sleepyq:none",
+      "sleepyq:other_name",
+      "sleepyq:plain_none",
+      "sleepyq:plain_split",
+      "sleepyq:plain_whole",
+      "sleepyq:whole"
+    ],
     "sleepys": [
       "sleepys_box15",
       "sleepys_box24",

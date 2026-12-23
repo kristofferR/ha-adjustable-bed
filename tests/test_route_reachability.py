@@ -24,6 +24,8 @@ import gzip
 import json
 from collections.abc import Callable, Iterable, Iterator, Mapping
 from dataclasses import dataclass, field
+from datetime import UTC, datetime
+from itertools import pairwise
 from pathlib import Path
 from typing import Any
 
@@ -1563,6 +1565,94 @@ def king_care_cases() -> Iterator[Case]:
         )
 
 
+def sleepyq_cases() -> Iterator[Case]:
+    """The bed type sets the lift, the name sets the protocol and the zones.
+
+    Modes 1 and 3 need a bed that reports anti-snore; tests/test_sleepyq.py sends them.
+    """
+    from custom_components.adjustable_bed.codec import shus
+    from custom_components.adjustable_bed.codec import sleepyq as wire
+    from custom_components.adjustable_bed.profiles import sleepyq as app
+
+    for sid in scenario_ids("sleepyq"):
+        setup = scenario(sid)
+        lift, name = setup.entry_data["product_type"], setup.entry_data["ble_device_name"]
+        plain = not app.encrypted(name)
+        send_lift = shus.motor_vector if plain else wire.lift
+        rows: dict[str, Frames] = {
+            f"mode {mode}": (shus if plain else wire).mode(mode) for mode in (0, 2, 4)
+        }
+        if lift != "none":
+            for preset, (head, foot, _label) in app.PRESETS.items():
+                rows[preset] = send_lift(head // 5, foot // 5, head // 5, foot // 5)
+        top_up = (22, 30, 65)
+        rows["top up"] = (
+            shus.schedule(shus.ScheduleKind.INFLATION, *top_up) if plain else wire.top_up(*top_up)
+        )
+        if not plain:
+            rows |= {
+                "automatic query": wire.AUTOMATIC_QUERY,
+                "version query": wire.VERSION_QUERY,
+                "pressure on": wire.experience(True),
+                "pressure off": wire.experience(False),
+            }
+            for side in (0, 1):
+                rows[f"automatic off {side}"] = wire.automatic_off(side)
+                rows[f"automatic reset {side}"] = wire.automatic_reset(side)
+                rows[f"hours {side}"] = wire.automatic_hours(side, (22, 30), (7, 5))
+                for mode, code in app.AUTOMATIC.items():
+                    rows[f"automatic {mode} {side}"] = wire.automatic(
+                        side, code, age=30, height=175, weight=65, sex=1, levels=(55, 70, 60, 55)
+                    )
+                for zone in range(len(app.zones(name))):
+                    for level in (15, 100):
+                        values = [0] * 8
+                        values[side * 4 + zone] = level
+                        rows[f"zone {side} {zone} {level}"] = wire.zones(
+                            values, short=app.short_zones(name)
+                        )
+            if lift != "none":
+                # The select drive decides which lift strength the alarm gets.
+                alarms = [[(6, 40, 31, level)] for level in app.STRENGTHS.values()]
+                rows["alarm"] = tuple(
+                    wire.wake([], alarm) if lift == "split" else wire.wake(alarm, [])
+                    for alarm in alarms
+                )
+                rows["no alarm"] = wire.wake([], [])
+        yield Case("sleepyq", sid, setup, rows, family_actions=_sleepyq_actions)
+
+
+def _sleepyq_actions(controller: Any) -> Iterator[Operation]:
+    from custom_components.adjustable_bed.alarm import AlarmRequest
+
+    call = functools.partial
+    # The switch drive leaves child mode on, which refuses most of the rest.
+    yield "child off", call(controller.set_child, False)
+    yield "privacy on", call(controller.set_privacy, True)
+    yield "privacy off", call(controller.set_privacy, False)
+    yield "startup", controller.async_refresh_diagnostics
+    yield "top_up", call(controller.set_top_up, (22, 30), 65)
+    if controller.plain:
+        return
+    for side in ("left", "right"):
+        for mode in ("adaptive", "sleep", "sleep_aid"):
+            yield mode, call(controller.set_automatic, side, mode, ("male", 30, 175, 65))
+        yield "reset", call(controller.reset_automatic, side)
+        yield "off", call(controller.set_automatic, side, "off", None)
+        yield "hours", call(controller.set_automatic_hours, side, (22, 30), (7, 5))
+    if controller.alarm_capability is not None:
+        for enabled in (True, False):
+            alarm = AlarmRequest(
+                enabled=enabled,
+                hour=6,
+                minute=40,
+                weekdays=(0, 1, 2, 3, 4),
+                mattress_side="right" if controller.alarm_capability.mattress_sides else None,
+                reference_time=datetime(2026, 1, 2, tzinfo=UTC),
+            )
+            yield "alarm", call(controller.configure_alarm, alarm)
+
+
 def _king_care_modes(controller: Any) -> Iterator[Operation]:
     """The side switch refuses while the massage runs that an earlier tap left on."""
     yield "stop", controller.stop_all
@@ -2023,6 +2113,7 @@ FAMILIES: tuple[Callable[[], Iterator[Case]], ...] = (
     intex_cases,
     smartlife_cases,
     king_care_cases,
+    sleepyq_cases,
     alya_cases,
     heka_cases,
     zleep_cases,
@@ -2064,6 +2155,10 @@ async def unreached(case: Case) -> tuple[list[str], list[str]]:
         sent = {packet[7:] for packet in sent}
     if case.family == "relax_remote":
         sent = {packet[1:] for packet in sent}  # The serial counts on.
+    if case.family == "sleepyq":
+        # An encrypted command goes out in two parts.
+        parts = [send.payload for send in drive.sends]
+        sent |= {a + b for a, b in pairwise(parts) if a.startswith(b"\xaa\x10")}
     if case.family == "homelink":
         from scripts.wire_beds.homelink import command
 

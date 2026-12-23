@@ -356,6 +356,7 @@ from .const import (
     BED_TYPE_SLEEPTIME,
     BED_TYPE_SLEEPTONE,
     BED_TYPE_SLEEPTRACKER,
+    BED_TYPE_SLEEPYQ,
     BED_TYPE_SMART_AIR_BED,
     BED_TYPE_SMART_BED_LEA,
     BED_TYPE_SMARTLIFE,
@@ -1757,6 +1758,7 @@ _DECLARED_QUESTION_ROUTES: Final = frozenset(
         BED_TYPE_AUTO_PILOT_2,
         BED_TYPE_CNZXA,
         BED_TYPE_INTEX,
+        BED_TYPE_SLEEPYQ,
         BED_TYPE_KING_CARE,
         BED_TYPE_NEUMA,
         BED_TYPE_SMART_AIR_BED,
@@ -2479,6 +2481,15 @@ def _question_field(
     marker_type = (
         data_entry_flow.Required if default is REQUIRED else data_entry_flow.Optional
     )
+    if question.clearable and question.validator is not None:
+        # A default would put the old value back when the user empties the field.
+        return (
+            data_entry_flow.Optional(
+                _form_key(question), description={"suggested_value": default},
+                visible=visible or None,
+            ),
+            question.validator,
+        )
     options = question.options(data, context)
     picker = (
         _SearchableSelect(
@@ -2605,6 +2616,8 @@ def _profile_answers(
             answers[question.key] = (
                 not answer if key != question.key and isinstance(answer, bool) else answer
             )
+        elif user_input and question.clearable:
+            answers[question.key] = ""
         elif user_input and (default := question.default_for(data, context)) not in (
             REQUIRED,
             OPTIONAL,
@@ -2629,6 +2642,7 @@ TAP_COUNT_UNUSED: Final = frozenset(
         BED_TYPE_ADAPTIQ,
         BED_TYPE_AIRELOOM_ADAPT,
         BED_TYPE_AUTO_PILOT_2,
+        BED_TYPE_SLEEPYQ,
         BED_TYPE_KING_CARE,
         "paramount",
         BED_TYPE_GOODVIBE,

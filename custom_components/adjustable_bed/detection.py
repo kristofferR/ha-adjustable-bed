@@ -298,6 +298,7 @@ from .const import (
     BED_TYPE_SLEEPTIME,
     BED_TYPE_SLEEPTONE,
     BED_TYPE_SLEEPTRACKER,
+    BED_TYPE_SLEEPYQ,
     BED_TYPE_SLEEPYS_BOX15,
     BED_TYPE_SLEEPYS_BOX24,
     BED_TYPE_SLEEPYS_BOX25,
@@ -910,6 +911,7 @@ BED_TYPE_DISPLAY_NAMES: dict[str, str] = {
     BED_TYPE_AEROFLEX: "Aeroflex app",
     "smartlife": "KingKoil Smartlife",
     BED_TYPE_KING_CARE: "KINGKOIL King Care",
+    BED_TYPE_SLEEPYQ: "SleepyQ (星港智能)",
     BED_TYPE_CNZXA: "众信安智能设备 (Zhong Xin An / ZXA)",
     BED_TYPE_INTEX: "INTEX Air Mattress Remote",
     "smart_air_bed": "Smart Air Bed app",
@@ -2584,6 +2586,18 @@ def _detect_with_first_pass(
         elif result.bed_type != BED_TYPE_SMART_ZONE_BED and result.confidence < 0.8:
             result.ambiguous_types = list(dict.fromkeys([
                 *(result.ambiguous_types or ()), BED_TYPE_SMART_ZONE_BED,
+            ]))
+            result.signals.append(hint)
+    if first.name(BED_TYPE_SLEEPYQ) and not any(
+        signal.startswith("excluded:") for signal in result.signals
+    ):
+        # The app lists only this prefix. FFE0 alone still belongs to other beds.
+        hint = "name:sleepyq_app_candidate"
+        if result.bed_type is None or (result.bed_type == BED_TYPE_OCTO and result.confidence == 0.5):
+            result = DetectionResult(BED_TYPE_SLEEPYQ, 0.3, [hint, *result.signals])
+        elif result.bed_type != BED_TYPE_SLEEPYQ:
+            result.ambiguous_types = list(dict.fromkeys([
+                *(result.ambiguous_types or ()), BED_TYPE_SLEEPYQ,
             ]))
             result.signals.append(hint)
     air_match = first.name(BED_TYPE_SMART_AIR_BED)

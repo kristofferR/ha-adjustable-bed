@@ -243,6 +243,7 @@ from .const import (
     BED_TYPE_SLEEPTIME,
     BED_TYPE_SLEEPTONE,
     BED_TYPE_SLEEPTRACKER,
+    BED_TYPE_SLEEPYQ,
     BED_TYPE_SLEEPYS_BOX15,
     BED_TYPE_SLEEPYS_BOX24,
     BED_TYPE_SLEEPYS_BOX25,
@@ -911,6 +912,8 @@ class Question:
     searchable: bool = False
     multiple: bool = False
     context_choices: ContextChoices | None = None
+    # An optional value of its own ``validator`` that emptying the field removes.
+    clearable: bool = False
 
     def asked(self, data: Mapping[str, Any]) -> bool:
         """Return True when the condition holds for these answers."""
@@ -4403,6 +4406,43 @@ def _king_care_seed(
     return {**data, CONF_PRODUCT_TYPE: model} if model else dict(data)
 
 
+def _sleepyq_lifts(_data: Mapping[str, Any]) -> dict[str, str]:
+    from .profiles.sleepyq import LIFTS
+
+    return {str(lift): label for lift, label in LIFTS.items()}
+
+
+def _sleepyq_seed(
+    hass: HomeAssistant, data: Mapping[str, Any], discovered: BluetoothServiceInfoBleak | None,
+) -> dict[str, Any]:
+    """Keep the Bluetooth name: it selects the protocol, zones and strengths."""
+    from homeassistant.components import bluetooth
+
+    address = data[CONF_ADDRESS]
+    if discovered is None or discovered.address.casefold() != address.casefold():
+        discovered = bluetooth.async_last_service_info(hass, address, connectable=True)
+    name = discovered.name if discovered is not None else None
+    return {**data, CONF_BLE_DEVICE_NAME: name} if name else dict(data)
+
+
+def _sleepyq_errors(data: Mapping[str, Any]) -> dict[str, str]:
+    from .codec.sleepyq import account
+    from .profiles.sleepyq import CONF_ACCOUNT
+
+    if not (number := data.get(CONF_ACCOUNT)):
+        return {}
+    try:
+        account(number)
+    except ValueError:
+        return {CONF_ACCOUNT: "sleepyq_account"}
+    return {}
+
+
+def _sleepyq_settings(data: Mapping[str, Any]) -> dict[str, Any]:
+    lift = data.get(CONF_PRODUCT_TYPE)
+    return {CONF_MOTOR_COUNT: 3 if lift == "split" else 2, CONF_DISABLE_ANGLE_SENSING: lift == "none"}
+
+
 def _smart_air_seed(
     hass: HomeAssistant, data: Mapping[str, Any], discovered: BluetoothServiceInfoBleak | None,
 ) -> dict[str, Any]:
@@ -5949,6 +5989,18 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
         seed=_king_care_seed,
         owns={CONF_MOTOR_COUNT: 2, CONF_HAS_MASSAGE: False, CONF_DISABLE_ANGLE_SENSING: True,
               CONF_MOTOR_PULSE_COUNT: 1, CONF_MOTOR_PULSE_DELAY_MS: 0},
+    ),
+    BED_TYPE_SLEEPYQ: SetupProfile(
+        owns={CONF_MOTOR_COUNT: SET_BY_PROFILE, CONF_HAS_MASSAGE: False,
+              CONF_DISABLE_ANGLE_SENSING: SET_BY_PROFILE,
+              CONF_MOTOR_PULSE_COUNT: 1, CONF_MOTOR_PULSE_DELAY_MS: 0},
+        questions=(
+            Question(CONF_PRODUCT_TYPE, _sleepyq_lifts),
+            Question("sleepyq_account", default="", clearable=True,
+                     validator=TextSelector(TextSelectorConfig(type=TextSelectorType.PASSWORD))),
+        ),
+        seed=_sleepyq_seed, validate=_sleepyq_errors, derive=_sleepyq_settings,
+        imports=("profiles.sleepyq",),
     ),
     BED_TYPE_AUTO_PILOT_2: _asking(
         BED_TYPE_AUTO_PILOT_2,

@@ -295,6 +295,15 @@ async def factory_controllers() -> list[BedController]:
         for model in KING_CARE_MODELS.values()
     )
 
+    from custom_components.adjustable_bed.beds.sleepyq.controller import SleepyQController
+    from custom_components.adjustable_bed.profiles.sleepyq import Lift
+
+    controllers.extend(
+        SleepyQController(_FactoryCoordinator(), lift, None, None, plain=plain)
+        for lift in Lift
+        for plain in (False, True)
+    )
+
     from custom_components.adjustable_bed.beds.cnzxa.controller import Controller as ZxaController
     from custom_components.adjustable_bed.profiles.cnzxa import PROFILES as ZXA_PROFILES
 

@@ -172,6 +172,7 @@ open its guide. Each guide says whether the bed has been tested.
 | [Sleep Number](docs/beds/sleep_number.md) | [Climate 360 and FlexFit](docs/beds/sleep_number.md#fuzion--climate-360--flexfit), [Older i8 and 360 bases](docs/beds/sleep_number.md#bam--mcr-older-i8--360-flexfit-2), SleepIQ | Sleep Number |
 | [SleepSpa S9000AI](docs/beds/sleepstar.md) | SleepSpa S9000AI | SleepSpa |
 | [Sleepy's Elite](docs/beds/sleepys.md) | [MFRM Sleepy's Elite](docs/beds/sleepys.md#explicit-sleepys-elite-app-profile), [Sleepy's Elite receivers](docs/beds/sleepys.md#protocol-variants) | Mattress Firm, Sleepy's |
+| [SleepyQ](docs/beds/sleepyq.md) | 星港智能 (SleepyQ) | |
 | [Smart Comfort seats](docs/beds/smart-comfort.md) | [Smart Comfort](docs/beds/smart-comfort.md#synergy), [Smart Comfort by SYNARGY](docs/beds/smart-comfort.md#synargy) | Smart Comfort, SYNARGY |
 | [Smart Zone Bed](docs/beds/smart-zone-bed.md) | [Saatva Solaire](docs/beds/smart-zone-bed.md#saatva-solaire), Smart Zone Bed, Smart Air Bed | Saatva, Smart Zone Bed, [Smart Air Bed](docs/beds/smart-zone-bed.md#smart-air-bed) |
 | [SmartBed](docs/beds/smartbed.md) | SmartBed | Amada, Lucid, OKIN |

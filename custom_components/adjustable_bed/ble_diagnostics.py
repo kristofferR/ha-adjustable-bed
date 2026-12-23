@@ -91,6 +91,7 @@ from .profiles import (
     heka,
     king_care,
     sensai,
+    sleepyq,
     smart_zone_bed,
     smartlife,
 )
@@ -385,6 +386,17 @@ class BLEDiagnosticRunner:
             and self.coordinator.address.upper() == self.address
             and self.coordinator.bed_type in (BED_TYPE_AI_BED, BED_TYPE_MPE_V2)
             and self.coordinator.entry.data.get(CONF_PROTOCOL_VARIANT) in ai_bed.ADAPTIVE_MODELS
+        )
+
+    def _private_sleepyq_channel(self, uuid: str) -> bool:
+        """SleepyQ encrypts both sleepers' rates with a public key, on a shared channel."""
+        if uuid not in (sleepyq.codec.NOTIFY_UUID, sleepyq.codec.WRITE_UUID):
+            return False
+        seen = (self._selected_ble_device, *(snapshot for snapshot, _ in self._advertisement_snapshots))
+        return self.coordinator is not None and self.coordinator.bed_type == "sleepyq" or any(
+            isinstance(name := getattr(device, "name", None), str)
+            and name.startswith((sleepyq.PREFIX, *sleepyq.OTHER_NAMES))
+            for device in seen
         )
 
     @functools.cached_property
@@ -921,6 +933,7 @@ class BLEDiagnosticRunner:
             control_uuid = controller.control_characteristic_uuid.lower() if controller else None
             if (
                 self._private_sensai_channel(uuid)
+                or self._private_sleepyq_channel(uuid)
                 # Track private fragments even when the shared channel already hides them.
                 or self._private_richmat_value(uuid, bytes(value), self._richmat_reads)
                 or (avocado is not None and avocado.privacy_revision != revision)
@@ -1321,6 +1334,7 @@ class BLEDiagnosticRunner:
             # SHUS and SensAI can carry both sleepers' rates across multiple notifications.
             or self._private_zxa_channel(uuid, payload)
             or uuid == shus_codec.NOTIFY_UUID.lower() or self._private_sensai_channel(uuid)
+            or self._private_sleepyq_channel(uuid)
             # Both capture modes: a raw-address capture bypasses the controller.
             or CREDENTIAL_PAYLOAD.search(payload) is not None
             # The JSON channel can carry private identifiers and provisioning fragments.
