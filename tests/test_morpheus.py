@@ -295,7 +295,7 @@ async def test_startup_and_movement_use_exact_roles_and_release(hass, monkeypatc
         assert motor.hold.release_button_key == "release_held_control"
     writer, notifier = client.services[0].characteristics
     assert client.start_notify.await_args.args[0] is notifier
-    assert _writes(client) == [bytes.fromhex("07 04 02 01 07 08 09 1a 0c"), b"\0\xb0", b"\0\xb0"]
+    assert _writes(client) == [bytes.fromhex("07 04 1a 0c 01 02 07 08 09"), b"\0\xb0", b"\0\xb0"]
     client.write_gatt_char.reset_mock()
     times = []
     with virtual_clock():
@@ -509,8 +509,8 @@ async def test_massage_followups_decode_state_without_a_stop_write(hass, monkeyp
 @pytest.mark.parametrize(
     ("weekdays", "expected"),
     [
-        (["monday", "tuesday", "wednesday", "thursday", "friday"], "07 05 be 01 07 1e 00 00 00"),
-        ([], "07 05 04 01 07 1e 00 00 00"),
+        (["monday", "tuesday", "wednesday", "thursday", "friday"], "07 05 be 01 07 1e 00 01 00"),
+        ([], "07 05 04 01 07 1e 00 01 00"),
     ],
     ids=["recurring", "once"],
 )
@@ -584,8 +584,8 @@ async def test_alarm_disable_preflights_every_receiver_before_first_setting(
     assert trace == preflight + [
         (address, frame)
         for address, setting in (
-            (ADDRESS, "07 05 be 03 07 1e 00 01 00"),
-            (OTHER, "07 05 84 08 06 2d 00 01 00"),
+            (ADDRESS, "07 05 be 03 07 1e 00 00 00"),
+            (OTHER, "07 05 84 08 06 2d 00 00 00"),
         )
         for frame in [bytes.fromhex(setting)] * 2 + [app.ALARM_QUERY] * 3
     ]
@@ -639,7 +639,7 @@ async def test_alarm_disable_uses_the_latest_report_seen_during_its_query(hass, 
         )
     assert _writes(client) == [
         app.ALARM_QUERY,
-        *([bytes.fromhex("07 05 84 08 06 2d 00 01 00")] * 2),
+        *([bytes.fromhex("07 05 84 08 06 2d 00 00 00")] * 2),
         *([app.ALARM_QUERY] * 3),
     ]
 
@@ -774,5 +774,5 @@ async def test_alarm_disable_cannot_repeat_its_setting_on_a_replacement_link(has
         await hass.services.async_call(
             DOMAIN, "set_alarm", {"device_id": "bed", "enabled": False}, blocking=True
         )
-    assert _writes(client) == [app.ALARM_QUERY, bytes.fromhex("07 05 be 03 07 1e 00 01 00")]
+    assert _writes(client) == [app.ALARM_QUERY, bytes.fromhex("07 05 be 03 07 1e 00 00 00")]
     replacement.write_gatt_char.assert_not_awaited()

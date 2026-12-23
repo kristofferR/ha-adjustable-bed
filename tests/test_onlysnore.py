@@ -518,7 +518,7 @@ async def test_registered_alarm_service_validates_every_target_before_writes(has
         first.set_alarm.assert_awaited_once()
         second.set_alarm.assert_awaited_once()
         # The app's repeat bits: 1 Sunday, 2 Monday, 64 Saturday; its default action.
-        assert first.set_alarm.await_args.kwargs["week"] == 0b1000011
+        assert first.set_alarm.await_args.kwargs["week"] == 0b11000011
         assert first.set_alarm.await_args.kwargs["type_index"] == 0
 
 

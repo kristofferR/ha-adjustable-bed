@@ -685,7 +685,7 @@ async def test_settings_startup_and_notification_gates(bed, advertisement, light
             await bed.hass.services.async_call(
                 const.DOMAIN, "set_alarm", {"device_id": ["bed"], "enabled": False}, blocking=True,
             )
-            assert writes(bed)[-2:] == [b"$z", b"$#001707050000004R\r"]
+            assert writes(bed)[-2:] == [b"$z", b"$#070500001700004R\r"]
         controller.on_disconnect()
         for chunk in CASES["notifications"][0]["chunks"]:
             receive(target, bytearray.fromhex(chunk))

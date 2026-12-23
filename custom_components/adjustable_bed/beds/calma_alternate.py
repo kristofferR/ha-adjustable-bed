@@ -206,7 +206,7 @@ class CalmaAlternateController(CalmaUartController):
         else:
             repeat = wake = hour = minute = 0
         if self.receiver is Receiver.CB37:
-            return okin_cb37.alarm((0, wake, repeat), alarm.enabled, hour, minute)
+            return okin_cb37.alarm((0, repeat, wake), alarm.enabled, hour, minute)
         return okin_nframe.alarm((repeat, wake, hour, minute, 0, int(alarm.enabled), 0xA5))
 
     async def configure_alarm(self, alarm: AlarmRequest) -> None:

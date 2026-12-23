@@ -281,7 +281,7 @@ _OKIN_5A_STARCODE: tuple[tuple[str, str, bytes], ...] = (
     (
         "Clock",
         "`5A 14 07 [seven field bytes] A5`",
-        okin_5a_codec.clock((26, 7, 16, 13, 45, 30, 4)),
+        okin_5a_codec.clock((0x4A, 7, 16, 4, 13, 45, 30)),
     ),
 )
 

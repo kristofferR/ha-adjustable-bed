@@ -50,9 +50,9 @@ def test_selector_batches_and_releases(sid: str, side: str, instant: int) -> Non
         if v["kind"] == "command" and v["inputs"]["selector"] == int(side, 16)
     }
     for name, clock in (
-        ("connect", ("0704011a0205030405", "0704071a1004021338")[instant]),
-        ("sync_clock", ("0704011a0205030421", "0704071a1004021418")[instant]),
-        ("reconnect:fault:link_loss", ("0704011a0205030520", "0704071a1004021517")[instant]),
+        ("connect", ("07041a010205030405", "07041a071004021338")[instant]),
+        ("sync_clock", ("07041a010205030421", "07041a071004021418")[instant]),
+        ("reconnect:fault:link_loss", ("07041a010205030520", "07041a071004021517")[instant]),
     ):
         if name.startswith("reconnect") and side != "00":
             continue
@@ -217,8 +217,8 @@ def test_amada_checks_clock_selector_and_release() -> None:
     with pytest.raises(ValueError, match="clock batch"):
         write("050200000001aa")
     with pytest.raises(ValueError, match="weekday"):
-        write("0704011b0307173b3a")  # Sunday is zero.
-    for clock in ("07040b1a1b0508090a", "0704011b0300173b3a"):
+        write("07041b010307173b3a")  # Sunday is zero.
+    for clock in ("07041a0b1b0508090a", "07041b010300173b3a"):
         write(clock)
         with pytest.raises(ValueError, match="out of order"):
             write("00b0")

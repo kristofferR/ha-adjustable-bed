@@ -26,7 +26,7 @@ def render() -> str:
             ('Alarm query', _hex(codec.request(0xC0))),
             ('Explicit query', '4 copies; utility tails are listed above'),
             ('Startup / sync clock', 'clock ×4, massage query ×2, alarm query ×2'),
-            ('Clock', '`07 04 month (year-2000) day weekday hour minute second`, Sunday=0'),
+            ('Clock', '`07 04 (year-2000) month day weekday hour minute second`, Sunday=0'),
             ('Alarm', '`07 05 repeat type hour minute 00 enabled selector`'),
             ('Alarm actions', ', '.join(f'{key}={value}' for key, value in p.ALARM_MODES.items())),
             ('Name admission', f'case-insensitive `{p.NAME_PREFIX}*`, app choice only'),

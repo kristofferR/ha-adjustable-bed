@@ -75,12 +75,13 @@ class Sleeptime:
             if datetime(2000 + year, month, day, hour, minute, second).isoweekday() % 7 != weekday:
                 raise ValueError("Wrong Sleeptime Sunday-zero weekday")
         elif data.startswith(b"\x07\x05") and len(data) == 9:
-            mode, mask, hour, minute, reserved, enabled, tail = data[2:]
+            mask, mode, hour, minute, reserved, enabled, tail = data[2:]
             if (
                 mode not in {1, 2, 3, 4, 5, 6, 8, 9}
                 or self.selector == "404"
                 and mode in {1, 3}
-                or not mask
+                # Bit 7 repeats the chosen days. Without it one day is set, once.
+                or (mask <= 0x80 and mask not in (1, 2, 4, 8, 16, 32, 64))
                 or hour >= 24
                 or minute >= 60
                 or reserved
@@ -88,7 +89,6 @@ class Sleeptime:
                 or tail
             ):
                 raise ValueError("Invalid Sleeptime alarm")
-            # Settings put mode first. Replies carry the weekday mask first.
             report = bytes((mask, mode, hour, minute, 0, enabled))
             if report != self.alarm:
                 self.alarm = report

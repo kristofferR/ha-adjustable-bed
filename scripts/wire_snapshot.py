@@ -1135,7 +1135,7 @@ def plan_commands(
         for wake_type in (1, 2, 3):
             plan.append(Command(f"ultramatic_alarm_type_{wake_type}", {
                 "service": "ultramatic.set_alarm",
-                "data": asdict(AlarmSettings(6, 30, 127, wake_type, True)),
+                "data": asdict(AlarmSettings(6, 30, 0xFF, wake_type, True)),
             }, True))
         if combined:
             plan.append(Command("ultramatic_disable_equal", {
