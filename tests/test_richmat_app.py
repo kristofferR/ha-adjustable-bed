@@ -12,6 +12,7 @@ from custom_components.adjustable_bed.beds.base import CONTROLLER_GESTURE_RELEAS
 from custom_components.adjustable_bed.beds.richmat_app import controller as bed
 from custom_components.adjustable_bed.beds.richmat_app.catalog import (
     ACTIONS,
+    ENUM_CODES,
     FOUR_COLORS,
     PRODUCTS,
     PROFILE_CHOICES,
@@ -23,6 +24,7 @@ from custom_components.adjustable_bed.beds.richmat_app.protocol import BlanketSl
 from custom_components.adjustable_bed.beds.richmat_app.receive import Receiver
 from custom_components.adjustable_bed.beds.richmat_app.requests import DemoStep, Request
 from custom_components.adjustable_bed.beds.richmat_app.sleep import SleepController, parse_response
+from custom_components.adjustable_bed.profiles.richmat_remote_apps import reset_code
 from tests.state_helpers import state_writer
 
 
@@ -562,18 +564,51 @@ async def test_unchanged_blanket_mode_preserves_current_temperatures(coordinator
 
 
 def test_a_demo_cannot_run_a_factory_reset(coordinator):
-    def demo(product, action, version=0):
+    def accepts(product, action, version=0):
         c = controller(coordinator, product)
         c.version = version
-        c.validate_request(Request("demo", steps=(DemoStep(action, False, 0, 0),)))
+        try:
+            c.validate_request(Request("demo", steps=(DemoStep(action, False, 0, 0),)))
+        except ValueError as error:
+            assert "factory reset" in str(error)
+            return False
+        return True
 
-    with pytest.raises(ValueError, match="factory reset"):
-        demo("7IRM", "deviceFunctionItemRelieveZeroGravitySetting")
-    # The airbag switch's code is the reset on EQRM only.
+    airbag, anti_pinch = (
+        "deviceFunctionAirbagAllSwitch", "deviceFunctionAntiPinchSensitivityModeChange",
+    )
+    assert not accepts("7IRM", "deviceFunctionItemRelieveZeroGravitySetting")
+    # EQRM and GXRM reset with a code that is another control on other remotes.
     for version in (0, 1):
-        with pytest.raises(ValueError, match="factory reset"):
-            demo("EQRM", "deviceFunctionAirbagAllSwitch", version)
-    demo("7IRM", "deviceFunctionAirbagAllSwitch")
+        assert not accepts("EQRM", airbag, version)
+        assert not accepts("GXRM", anti_pinch, version)
+        assert accepts("7IRM", airbag, version)
+        assert accepts("H2RN", anti_pinch, version)  # this remote has the setting
+
+
+def test_no_product_sends_a_known_reset_from_another_action(coordinator):
+    """No button or alarm shares a reset's code, and a demo refuses every action that does."""
+    for product, row in PRODUCTS.items():
+        own = {
+            ACTIONS[str(preset[0])]["short"]
+            for version in row["versions"].values()
+            for preset in version["presets"]
+            if "Relieve" in ACTIONS[str(preset[0])]["enum"]
+        }
+        resets = own | {reset_code(product)} - {None}
+        if not resets:
+            continue
+        c = controller(coordinator, product)
+        for version in (0, 1):
+            c.version = version
+            offered = {ACTIONS[d]["enum"]: ACTIONS[d] for d in (*c._allowed(), *c.alarm_actions)}
+            assert not [
+                enum for enum, action in offered.items()
+                if "Relieve" not in enum and resets & {action["short"], action["long"]}
+            ], product
+        for action in (enum for enum, code in ENUM_CODES.items() if code in resets):
+            with pytest.raises(ValueError, match="factory reset"):
+                c.validate_request(Request("demo", steps=(DemoStep(action, False, 0, 0),)))
 
 
 @pytest.mark.parametrize("operation", ["hold", "demo"])

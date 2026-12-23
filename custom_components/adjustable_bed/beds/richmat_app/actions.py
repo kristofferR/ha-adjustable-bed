@@ -8,6 +8,7 @@ from typing import TYPE_CHECKING, cast
 from homeassistant.util import dt as dt_util
 
 from ...codec import richmat as codec
+from ...profiles.richmat_remote_apps import reset_code
 from . import protocol as p
 from .catalog import ACTIONS, ENUM_CODES, FOUR_COLORS, PALETTE, descriptors
 from .requests import CLOCK_SYNC, OPERATIONS, Request
@@ -183,16 +184,12 @@ def validate(c: RichmatAppController, r: Request) -> None:
         ):
             raise ValueError("A repeating demo needs a delay or a bed action")
         # "Relieve ... setting" is the app's factory reset, which needs its own confirmation.
-        # Another action can share its code: EQRM's reset is the airbag switch elsewhere.
-        # Look at every protocol version's page: one version of the bed may list no controls.
-        resets = {
-            action["short"]
-            for route in c.product["versions"].values()
-            for row in route["presets"]
-            if "Relieve" in (action := ACTIONS[str(row[0])])["enum"]
-        }
+        # Another action can share its code: GXRM's reset is the anti-pinch setting elsewhere.
+        reset = reset_code(c.product_key)
         if any(
-            "Relieve" in step.action or ENUM_CODES.get(step.action) in resets for step in r.steps
+            "Relieve" in step.action
+            or reset is not None and ENUM_CODES.get(step.action) == reset
+            for step in r.steps
         ):
             raise ValueError("A demo cannot run a factory reset")
         if not r.steps or any(
