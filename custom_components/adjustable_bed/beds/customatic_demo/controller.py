@@ -53,6 +53,14 @@ BED_PROBLEM: Final = StateKey[bool | None]("customatic_demo_problem")
 _WRITE_TIMEOUT_S: Final = 5.0  # HA transport bound for each GATT attempt.
 
 
+def _frames(controls: tuple[str, ...]) -> frozenset[bytes]:
+    return frozenset(codec.frame(app.PROFILE.keys[key], app.PROFILE.width) for key in controls)
+
+
+_AUTO_FRAMES: Final = _frames(app.AUTO_CONTROLS)
+_MOTOR_FRAMES: Final = _frames(app.MOTOR_CONTROLS)
+
+
 class _DemoPhaseAborted(Exception):
     """A status notification retired this phase before the write reached BLE."""
 
@@ -108,11 +116,16 @@ class CustomaticDemoController(ProfileExecution[OkinNFrameProfile], BedControlle
 
     @property
     def reconnect_for_explicit_stop(self) -> bool:
-        return self._auto_may_run and not CONTROLLER_GESTURE_RELEASE.get()
+        """Flat and sitting up can outlive the link they were sent on."""
+        return (
+            self._auto_may_run
+            and not self._coordinator.is_connected
+            and not CONTROLLER_GESTURE_RELEASE.get()
+        )
 
-    def on_gesture_release(self) -> bool:
-        """Letting go of a key sends neutral only, so Flat runs on as in the app."""
-        return True
+    def on_gesture_release(self) -> bool | None:
+        """Letting go of Flat is no STOP: neutral only, and the bed runs on as in the app."""
+        return True if self._auto_may_run else None
 
     on_gesture_cancel = on_gesture_release
 
@@ -243,7 +256,6 @@ class CustomaticDemoController(ProfileExecution[OkinNFrameProfile], BedControlle
         deadline: float | None = None,
         still_admitted: Callable[[], bool] | None = None,
         abort: asyncio.Event | None = None,
-        control: str | None = None,
     ) -> None:
         def require_session() -> None:
             self._require_link(link)
@@ -270,8 +282,8 @@ class CustomaticDemoController(ProfileExecution[OkinNFrameProfile], BedControlle
                     expected_client=link.client,
                     before_write=require_session,
                     track_command_write=track,
-                    on_submit=self._auto_started if control in app.AUTO_CONTROLS else None,
-                    on_write=self._auto_ended if control in app.MOTOR_CONTROLS else None,
+                    on_submit=self._auto_started if command in _AUTO_FRAMES else None,
+                    on_write=self._auto_ended if command in _MOTOR_FRAMES else None,
                 )
         except _DemoPhaseAborted:
             return
@@ -299,10 +311,9 @@ class CustomaticDemoController(ProfileExecution[OkinNFrameProfile], BedControlle
         if not self._auto_may_run:
             await self._release(link)
             return
-        control = "back_up"
-        tap = codec.frame(self.profile.keys[control], self.profile.width)
+        tap = codec.frame(self.profile.keys["back_up"], self.profile.width)
         async with self.releasing(lambda: self._release(link)):
-            await self._write(link, tap, asyncio.Event(), track=False, control=control)
+            await self._write(link, tap, asyncio.Event(), track=False)
             await asyncio.sleep(app.STOP_TAP_MS / 1000)
 
     async def _release(self, link: _Link) -> None:
@@ -348,14 +359,7 @@ class CustomaticDemoController(ProfileExecution[OkinNFrameProfile], BedControlle
 
         async with self.releasing(release):
             if duration_ms is None:
-                await self._write(
-                    link,
-                    command,
-                    cancel,
-                    still_admitted=still_admitted,
-                    abort=abort,
-                    control=control,
-                )
+                await self._write(link, command, cancel, still_admitted=still_admitted, abort=abort)
                 return
 
             loop = asyncio.get_running_loop()
@@ -372,7 +376,6 @@ class CustomaticDemoController(ProfileExecution[OkinNFrameProfile], BedControlle
                     deadline=deadline,
                     still_admitted=still_admitted,
                     abort=abort,
-                    control=control,
                 )
                 try:
                     async with asyncio.timeout_at(min(deadline, started + app.REFRESH_MS / 1000)):

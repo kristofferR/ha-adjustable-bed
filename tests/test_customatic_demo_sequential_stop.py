@@ -284,13 +284,23 @@ async def test_paused_demo_releases_its_original_sequential_link(
                     DOMAIN, "stop_all", {"device_id": device.id}, blocking=True
                 )
             elif action == "other_side_stop":
-                await hass.services.async_call(
-                    DOMAIN,
-                    "stop_all",
-                    {"device_id": device.id, "side": SIDE_RIGHT},
-                    blocking=True,
+                waiting = asyncio.create_task(
+                    pair.async_execute_controller_command(
+                        lambda ctrl: ctrl.move_legs_up(), side=SIDE_LEFT, cancel_running=False
+                    )
                 )
+                await asyncio.sleep(0)
+                # Neither the demo nor the command waiting for it delays this STOP.
+                async with asyncio.timeout(1):
+                    await hass.services.async_call(
+                        DOMAIN,
+                        "stop_all",
+                        {"device_id": device.id, "side": SIDE_RIGHT},
+                        blocking=True,
+                    )
                 assert wire == initial
+                waiting.cancel()
+                await asyncio.gather(waiting, return_exceptions=True)
                 await demo
                 assert wire == (
                     initial

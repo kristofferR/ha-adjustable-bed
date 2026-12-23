@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+from contextlib import asynccontextmanager
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock, patch
 
@@ -494,8 +495,9 @@ async def test_failed_stop_repeats_only_what_the_bed_has_not_had(replies, again)
     assert written(ctrl) == END_AUTO + again
 
 
-@pytest.mark.parametrize("ending", ["release", "cancel", "stop"])
-async def test_letting_go_of_flat_leaves_it_running(hass, ending) -> None:
+@asynccontextmanager
+async def _live(hass):
+    """The controller on a real, connected coordinator."""
     entry = MockConfigEntry(
         domain=DOMAIN, data={"address": "AA:BB:CC:DD:EE:FF", "bed_type": BED_TYPE_CUSTOMATIC_DEMO}
     )
@@ -505,23 +507,50 @@ async def test_letting_go_of_flat_leaves_it_running(hass, ending) -> None:
     coordinator._client.disconnect = AsyncMock()
     ctrl = coordinator._controller = CustomaticDemoController(coordinator)
     await ctrl.start_notify()
-    lease = HoldLease(owner="card", generation=1, action="auto_flat", duration_s=2)
     try:
+        yield coordinator, ctrl
+    finally:
+        await coordinator.async_shutdown()
+
+
+def _hold(coordinator, control) -> asyncio.Task[None]:
+    """Hold a key as the dashboard card does."""
+    lease = HoldLease(owner="card", generation=1, action=control, duration_s=2)
+    coordinator.claim_hold_lease(lease)
+    return asyncio.create_task(
+        coordinator.async_execute_controller_command(
+            lambda ctrl: ctrl.hold_control(control, 30_000), kind=CommandKind.HOLD, lease=lease
+        )
+    )
+
+
+@pytest.mark.parametrize("ending", ["release", "cancel", "stop"])
+async def test_letting_go_of_flat_leaves_it_running(hass, ending) -> None:
+    async with _live(hass) as (coordinator, ctrl):
         with virtual_clock():
-            coordinator.claim_hold_lease(lease)
-            held = asyncio.create_task(
-                coordinator.async_execute_controller_command(
-                    lambda ctrl: ctrl.hold_control("auto_flat", 30_000),
-                    kind=CommandKind.HOLD,
-                    lease=lease,
-                )
-            )
+            held = _hold(coordinator, "auto_flat")
             await asyncio.sleep(0.25)
             if ending == "stop":
                 await coordinator.async_stop_command()
             else:
                 await coordinator.async_release_hold("card", 1, cancelled=ending == "cancel")
             await asyncio.gather(held, return_exceptions=True)
-    finally:
-        await coordinator.async_shutdown()
     assert written(ctrl) == [FRAMES["auto_flat"]] * 3 + (END_AUTO if ending == "stop" else STOP)
+
+
+async def test_letting_go_of_a_motor_key_does_not_wait_for_a_stuck_write(hass) -> None:
+    async with _live(hass) as (coordinator, ctrl):
+        stopped_at = []
+
+        async def write(_char, data, **_kwargs):
+            if data.hex() == FRAMES["back_up"]:
+                await asyncio.Future()
+            stopped_at.append(asyncio.get_running_loop().time())
+
+        ctrl.client.write_gatt_char.side_effect = write
+        with virtual_clock():
+            held = _hold(coordinator, "back_up")
+            await asyncio.sleep(0.25)
+            await coordinator.async_release_hold("card", 1)
+            await asyncio.gather(held, return_exceptions=True)
+        assert stopped_at == pytest.approx([0.35, 0.45])
