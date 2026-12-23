@@ -1241,6 +1241,15 @@
   "card_role": "up",
   "card_motor": "both"
  },
+ "button:bryte_left_skip_wake": {
+  "card_section": "utility"
+ },
+ "button:bryte_resume_temperature": {
+  "card_section": "climate"
+ },
+ "button:bryte_right_skip_wake": {
+  "card_section": "utility"
+ },
  "button:calma_reset_memory": {
   "card_section": "presets",
   "card_role": "save"
@@ -7698,10 +7707,46 @@
  "select:bevmarks_massage_mode": {
   "card_section": "massage"
  },
+ "select:bryte_left_bed_temperature": {
+  "card_section": "climate"
+ },
+ "select:bryte_left_before_bed": {
+  "card_section": "climate"
+ },
+ "select:bryte_left_contour": {
+  "card_section": "firmness"
+ },
  "select:bryte_left_offset": {
   "card_section": "utility"
  },
+ "select:bryte_left_overnight_adjustment": {
+  "card_section": "climate"
+ },
+ "select:bryte_left_overnight_level": {
+  "card_section": "climate"
+ },
+ "select:bryte_left_wave": {
+  "card_section": "utility"
+ },
+ "select:bryte_right_bed_temperature": {
+  "card_section": "climate"
+ },
+ "select:bryte_right_before_bed": {
+  "card_section": "climate"
+ },
+ "select:bryte_right_contour": {
+  "card_section": "firmness"
+ },
  "select:bryte_right_offset": {
+  "card_section": "utility"
+ },
+ "select:bryte_right_overnight_adjustment": {
+  "card_section": "climate"
+ },
+ "select:bryte_right_overnight_level": {
+  "card_section": "climate"
+ },
+ "select:bryte_right_wave": {
   "card_section": "utility"
  },
  "select:cheers_smart_butler_foot_massage": {
@@ -8781,6 +8826,9 @@
  "sensor:breathing_rate_right": {
   "card_section": "utility"
  },
+ "sensor:bryte_bed_check": {
+  "card_section": "hidden"
+ },
  "sensor:bryte_left_adjustment": {
   "card_section": "hidden"
  },
@@ -8818,6 +8866,12 @@
   "card_section": "hidden"
  },
  "sensor:bryte_left_remaining": {
+  "card_section": "hidden"
+ },
+ "sensor:bryte_left_temperature_program": {
+  "card_section": "climate"
+ },
+ "sensor:bryte_left_temperature_remaining": {
   "card_section": "hidden"
  },
  "sensor:bryte_package": {
@@ -8866,6 +8920,12 @@
   "card_section": "hidden"
  },
  "sensor:bryte_right_remaining": {
+  "card_section": "hidden"
+ },
+ "sensor:bryte_right_temperature_program": {
+  "card_section": "climate"
+ },
+ "sensor:bryte_right_temperature_remaining": {
   "card_section": "hidden"
  },
  "sensor:calma_alarm_time": {
@@ -11241,10 +11301,40 @@
  "switch:bedtech_usb_music": {
   "card_section": "audio"
  },
+ "switch:bryte_left_overnight": {
+  "card_section": "utility"
+ },
+ "switch:bryte_left_sleep_assist": {
+  "card_section": "utility"
+ },
+ "switch:bryte_left_sleep_tracking": {
+  "card_section": "utility"
+ },
  "switch:bryte_left_wake": {
   "card_section": "utility"
  },
+ "switch:bryte_left_wake_warming": {
+  "card_section": "utility"
+ },
+ "switch:bryte_left_wake_wave": {
+  "card_section": "utility"
+ },
+ "switch:bryte_right_overnight": {
+  "card_section": "utility"
+ },
+ "switch:bryte_right_sleep_assist": {
+  "card_section": "utility"
+ },
+ "switch:bryte_right_sleep_tracking": {
+  "card_section": "utility"
+ },
  "switch:bryte_right_wake": {
+  "card_section": "utility"
+ },
+ "switch:bryte_right_wake_warming": {
+  "card_section": "utility"
+ },
+ "switch:bryte_right_wake_wave": {
   "card_section": "utility"
  },
  "switch:casper_music_bluetooth": {

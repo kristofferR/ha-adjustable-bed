@@ -61,6 +61,7 @@ _CREDENTIAL_KEYS = {
     "bryte_license",
     "bryte_serial",
     bryte.V4.service,  # Service data contains the serial even before setup.
+    bryte.V3.service,
     zleep.ADVERTISEMENT,  # Service data contains the device's address.
     "registration",
     "homelink_key",

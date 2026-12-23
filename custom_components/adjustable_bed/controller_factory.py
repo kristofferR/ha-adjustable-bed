@@ -425,6 +425,7 @@ class _BuilderSpec:
 # plus fixed kwargs".
 _SIMPLE_CONTROLLERS: Final[dict[str, _ControllerSpec]] = {
     "bryte": _ControllerSpec("bryte.controller", "BryteController"),
+    "bryte_sleep": _ControllerSpec("bryte.sleep", "BryteSleepController"),
     BED_TYPE_HOMELINK: _ControllerSpec("homelink.controller", "HomeLinkController"),
     "myisense_pump": _ControllerSpec("myisense.pump", "Pump"),
     "ahb_mybed": _ControllerSpec("ahb_mybed.base", "MyBedBase"),

@@ -706,6 +706,7 @@ _EXPLICIT_APP_HINTS = frozenset(
         "kingsdown",
         "ar_connect",
         "bryte",
+        "bryte_sleep",
         BED_TYPE_AMINACH_BASIC,
         BED_TYPE_AMINACH_CONTROL,
         BED_TYPE_AEROFLEX_BED,
@@ -3427,6 +3428,10 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             )
             if problem == "not_in_app":
                 return "remacro_model_not_in_app"
+        # A route without questions has no form of its own to refuse the bed on.
+        profile = setup_profile_for({**data, CONF_BED_TYPE: bed_type, CONF_PROTOCOL_VARIANT: variant})
+        if profile is not None and not profile.questions and profile.check is not None:
+            return next(iter(profile.check(FlowContext(self.hass), data).values()), None)
         return None
 
     async def _async_reconfigure_chosen(
@@ -6145,6 +6150,8 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                 entry.update(questions.settled(entry))
         elif (profile := setup_profile_for(entry)) is not None and not profile.questions:
             # A fixed app still owns its defaults when it has no questions to ask.
+            if profile.check is not None:
+                errors.update(profile.check(FlowContext(self.hass), entry))
             entry.update(profile.settled(entry))
         read = submitted.get(CONF_READ_POSITIONS)
         store_read_positions(

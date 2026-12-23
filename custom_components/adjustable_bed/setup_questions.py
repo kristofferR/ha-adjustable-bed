@@ -478,6 +478,7 @@ from .profiles import (
     auto_pilot_2,
     avocado_2,
     bryte,
+    bryte_sleep,
     cheers_smart_butler,
     cheers_z_series,
     dauphin,
@@ -4642,17 +4643,12 @@ def _jd_jingzao_seed(
     return seeded
 
 
-def _bryte_seed(
-    hass: HomeAssistant, data: Mapping[str, Any], discovered: BluetoothServiceInfoBleak | None,
-) -> dict[str, Any]:
+def _bryte_advertisement(
+    hass: HomeAssistant, address: str, discovered: BluetoothServiceInfoBleak | None = None,
+) -> BluetoothServiceInfoBleak | None:
     from homeassistant.components import bluetooth
 
     from .bluetooth_freshness import has_fresh_advertisement_timestamp
-
-    address = data.get(CONF_ADDRESS)
-    seeded = dict(data)
-    if not isinstance(address, str):
-        return seeded
 
     def current(info: BluetoothServiceInfoBleak | None) -> bool:
         return bool(info and info.connectable and info.address.casefold() == address.casefold()
@@ -4660,13 +4656,35 @@ def _bryte_seed(
 
     if not current(discovered):
         discovered = bluetooth.async_last_service_info(hass, address, connectable=True)
-    if (discovered and current(discovered)
+    return discovered if current(discovered) else None
+
+
+def _bryte_seed(
+    hass: HomeAssistant, data: Mapping[str, Any], discovered: BluetoothServiceInfoBleak | None,
+) -> dict[str, Any]:
+    address = data.get(CONF_ADDRESS)
+    seeded = dict(data)
+    if not isinstance(address, str):
+        return seeded
+    if ((discovered := _bryte_advertisement(hass, address, discovered))
             and bryte.V4.service in (uuid.lower() for uuid in discovered.service_uuids or ())
             and (identity := bryte.advertised(discovered.service_data or {}))):
         seeded.update({CONF_PRODUCT_TYPE: identity.model, "bryte_serial": identity.serial})
     else:
         seeded.pop("bryte_serial", None)
     return seeded
+
+
+def _bryte_sleep_check(context: FlowContext, data: Mapping[str, Any]) -> dict[str, str]:
+    """Refuse a mattress whose advertisement names another generation."""
+    info = _bryte_advertisement(context.hass, data[CONF_ADDRESS])
+    if info is None:
+        return {}
+    kind = bryte_sleep.advertised(info.service_data or {})
+    other = bryte.V4.service in (uuid.lower() for uuid in info.service_uuids or ())
+    if other or kind is not None and not bryte_sleep.supported(kind):
+        return {"base": "bryte_sleep_session"}
+    return {}
 
 
 def _bryte_check(context: FlowContext, data: Mapping[str, Any]) -> dict[str, str]:
@@ -4758,6 +4776,9 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
         owns=dict.fromkeys(GENERIC_FIELDS, SET_BY_PROFILE),
         seed=_bryte_seed,
         check=_bryte_check,
+    ),
+    "bryte_sleep": SetupProfile(
+        owns=dict.fromkeys(GENERIC_FIELDS, SET_BY_PROFILE), check=_bryte_sleep_check,
     ),
     "active_sleep": SetupProfile(
         questions=(Question("active_sleep_auth_id", default="",
