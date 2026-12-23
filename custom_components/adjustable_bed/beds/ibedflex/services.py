@@ -1,4 +1,4 @@
-"""Zone firmness, side copy and the user code of one iBedFLEX, BlueTec or Rezet mattress."""
+"""Zone firmness, side copy and the user code of one iBedFLEX, BlueTec, Rezet or NGmatt mattress."""
 
 from __future__ import annotations
 

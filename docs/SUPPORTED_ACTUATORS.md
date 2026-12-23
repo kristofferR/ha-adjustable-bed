@@ -169,6 +169,7 @@ Devices & services > Adjustable Bed** and choose **Reconfigure**.
 | Nectar | [Nectar](beds/okin-5a.md#nectar), [Nectar Move (Okin CST)](beds/okin-nframe.md#nectar-move-profile), [Nectar Premier (Resident Adjustable Base)](beds/okin-nframe.md#resident-adjustable-base) |
 | NeomotionF | [NeomotionF](beds/jiecang.md#neomotionf) |
 | Nerum | [Nerum](beds/nerum.md) |
+| NGmatt | [NGmatt](beds/aireloom-adapt.md#ibedflex) |
 | NipponBrasil | [NipponBrasil](beds/ativita.md#nipponbrasil) |
 | Nisco | [Nisco](beds/richmat.md#nisco), [Nisco Base](beds/richmat.md#nisco-base) |
 | NORA_CON / NORACON | [Okin](beds/okin-nframe.md) |

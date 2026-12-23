@@ -1,4 +1,4 @@
-"""iBedFLEX, BlueTec and Rezet: every type and arrangement, the user code, and work no frame stops."""
+"""iBedFLEX, BlueTec, Rezet and NGmatt: every type and arrangement, the user code, and work no frame stops."""
 
 from __future__ import annotations
 
@@ -7,6 +7,7 @@ from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 from bleak.exc import BleakError, BleakGATTProtocolError
+from homeassistant.config_entries import SOURCE_BLUETOOTH
 from homeassistant.const import EVENT_CALL_SERVICE
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers import issue_registry as ir
@@ -27,6 +28,7 @@ from scripts.wire_inputs import case
 from scripts.wire_snapshot import FakeServices
 from tests import ibedflex_vectors as v
 from tests.fake_mattress import ADDRESS, Setup, skip_waits
+from tests.form_helpers import select_options, suggested
 
 pytestmark = pytest.mark.usefixtures("mock_coordinator_connected", "enable_custom_integrations")
 LEVELS = app.LEVELS
@@ -35,13 +37,17 @@ LEVELS = app.LEVELS
 @pytest.fixture
 def setup(hass, mock_bleak_client, monkeypatch):
     async def start(
-        model: str = "NGmatt", layout: str = "two_sleepers", *, own: str = "5566", saved: str = ""
+        model: str = "NGmatt", layout: str = "two_sleepers", *, own: str = "5566", saved: str = "",
+        variant: str = "auto",
     ) -> Setup:
         skip_waits(monkeypatch, 1, 1.5)
-        data = {"bed_type": "ibedflex", "product_type": model, "ibedflex_layout": layout}
+        data = {
+            "bed_type": "ibedflex", "product_type": model, "ibedflex_layout": layout,
+            "protocol_variant": variant,
+        }
         if saved:
             data["ibedflex_user_code"] = saved
-        bed = Mattress(model, layout, own)
+        bed = Mattress(model, layout, own, variant)
         return await Setup(hass, mock_bleak_client, bed, "ibedflex", data).start()
 
     return start
@@ -99,11 +105,15 @@ def test_refill_and_copy():
     assert right.refill(medium, (0,) * 12).hex()[8:] == "0000" * 6 + "001e001e" + "0000" * 4
 
 
-@pytest.mark.parametrize(("name", "model", "side", "mode", "levels", "frame"), v.REZET)
-def test_rezet_firmness_frames(name, model, side, mode, levels, frame):
-    assert name in app.MODELS[model].names
+@pytest.mark.parametrize(
+    ("variant", "name", "model", "side", "mode", "levels", "frame"),
+    [("rezet", *row) for row in v.REZET] + [("ngmatt", *row) for row in v.NGMATT],
+)
+def test_rezet_and_ngmatt_firmness_frames(variant, name, model, side, mode, levels, frame):
+    models = app.APPS[variant].models
+    assert app.model_for(name, models) == model
     layout = app.LAYOUTS["one_sleeper" if mode == 0xBF else "two_sleepers"]
-    assert app.Mattress(app.MODELS[model], layout).firmness(side, levels).hex() == frame
+    assert app.Mattress(models[model], layout).firmness(side, levels).hex() == frame
 
 
 def test_rezet_frames_and_reports_are_the_shared_ones():
@@ -112,12 +122,26 @@ def test_rezet_frames_and_reports_are_the_shared_ones():
     assert wire.user_code(wire.CHECK_CODE, code).hex() == check
     stored = wire.stored_profile(bytes.fromhex(v.REZET_STORED))
     assert [target.value for target in stored] == [-10, -6, 10, 30, 70, 127] * 2
-    bed = app.Mattress(app.MODELS["ngm_wf_12_tubes"], app.LAYOUTS["one_sleeper"])
+    bed = app.Mattress(app.APPS["rezet"].models["NGM-WF"], app.LAYOUTS["one_sleeper"])
     assert bed.copied("left", stored).hex() == v.REZET_COPY
     for model, layout, targets, pressures, frame in v.REZET_REFILL:
         values = tuple(wire.Value(x, "s" if x < 0 else "mb") for x in targets)
         mattress = app.Mattress(app.MODELS[model], app.LAYOUTS[layout])
         assert mattress.refill(values, pressures).hex() == frame
+
+
+def test_ngmatt_frames_and_reports_are_the_shared_ones():
+    assert tuple(wire.calibration(side, 70, 170).hex() for side in ("left", "right")) == v.NGMATT_BODY
+    for epoch, frame in v.NGMATT_CLOCK:
+        assert clock_frame(epoch).hex() == frame
+    soft = (wire.Value(15, "mb"),) * 12
+    lc = app.Mattress(app.APPS["ngmatt"].models["NGM-LC"], app.LAYOUTS["two_sleepers"])
+    assert lc.refill(soft, (0,) * 12).hex() == v.NGMATT_REFILL_LC
+    stored = wire.stored_profile(bytes.fromhex(v.NGMATT_STORED))
+    assert [target.value for target in stored] == [10, 30, 70, 127, -10, -6, -3, 5, 0, 15, 126, 10]
+    assert [target.unit for target in stored] == ["mb"] * 4 + ["s"] * 4 + ["mb"] * 4
+    for data, versions in v.NGMATT_VERSIONS:
+        assert app.firmware(bytes.fromhex(data)) == versions
 
 
 @pytest.mark.parametrize(
@@ -139,9 +163,8 @@ def test_leak_verdict(zones, result):
         ("ERA-TP", "ibedflex", "NGmatt"),
         ("WTC-02", "ibedflex", "NGM-WF"),
         ("Mattress", "aireloom_adapt", "NGmatt"),
-        # BlueTec and Rezet write different tubes and levels to these.
-        ("NGM-WF", "ibedflex", None),
-        ("RZT-TP", "ibedflex", None),
+        ("NGM-WF", "ibedflex", "NGM-WF"),
+        ("RZT-TP", "ibedflex", "NGM-WF"),
     ),
 )
 def test_new_setup_offers_both_apps(mock_bluetooth_service_info, name, first, seed):
@@ -156,7 +179,7 @@ def test_new_setup_offers_both_apps(mock_bluetooth_service_info, name, first, se
     assert detect_bed_type_detailed(info).bed_type == "aireloom_adapt"
     assert not detect_bed_type_detailed(info).ambiguous_types
     seeded = SETUP_PROFILES["ibedflex"].seed
-    assert seeded is not None and seeded(MagicMock(), {}, info).get("product_type") == seed
+    assert seeded is not None and seeded(MagicMock(), {}, info)["product_type"] == seed
 
 
 @pytest.mark.parametrize(
@@ -208,6 +231,42 @@ def test_the_advertised_name_beats_an_older_one(mock_bluetooth_service_info):
     assert [result.bed_type, *(result.ambiguous_types or ())] == ["auto_pilot_2", "ibedflex"]
     seeded = SETUP_PROFILES["ibedflex"].seed
     assert seeded and seeded(MagicMock(), {}, info)["product_type"] == "wtc_x_readings"
+
+
+@pytest.mark.parametrize(
+    ("name", "app_row", "model"),
+    (
+        ("RZT-TP", "ibedflex", "NGM-WF"),
+        ("NGM-WF", "ibedflex", "NGM-WF"),
+        ("RZT-TP", "ibedflex:rezet", "RZT-TP"),
+        ("NGM-WF", "ibedflex:rezet", "NGM-WF"),
+        ("RZT-TP", "ibedflex:ngmatt", "NGM-WF"),
+        ("NGM-LC", "ibedflex:rezet", "NGM-LC"),
+        ("WTC-02", "ibedflex:rezet", "NGmatt"),
+    ),
+)
+async def test_the_chosen_app_preselects_its_own_type(
+    hass, mock_bluetooth_service_info, mock_establish_connection, name, app_row, model
+):
+    """The app row is on a step every discovered mattress already has, with iBedFLEX suggested."""
+    info = mock_bluetooth_service_info
+    info.name = info.device.name = info.advertisement.local_name = name
+    info.manufacturer_data, info.raw, info.service_uuids = {}, b"", [PREFIX + "ffeeddccbbaa"]
+    flow = await hass.config_entries.flow.async_init(
+        DOMAIN, context={"source": SOURCE_BLUETOOTH}, data=info
+    )
+    label = select_options(flow, "bed_type_choice")["ibedflex"]
+    assert "Rezet" in label and "NGmatt" in label
+    configure = hass.config_entries.flow.async_configure
+    flow = await configure(flow["flow_id"], {"bed_type_choice": "ibedflex"})
+    assert flow["step_id"] == "bluetooth_confirm"
+    assert set(select_options(flow, "bed_type")) == {
+        "ibedflex", "ibedflex:rezet", "ibedflex:ngmatt", "another",
+    }
+    assert suggested(flow, "bed_type") == "ibedflex"
+    flow = await configure(flow["flow_id"], {"bed_type": app_row})
+    assert flow["step_id"] == "profile_questions"
+    assert suggested(flow, "product_type") == model
 
 
 async def test_setup_asks_for_the_code_only_when_the_default_is_refused(hass):
@@ -314,10 +373,12 @@ async def test_code_actions_save_the_code_and_keep_it_private(hass, setup):
 # Every type and arrangement
 
 
-@pytest.mark.parametrize("model", app.MODELS)
+@pytest.mark.parametrize(
+    ("variant", "model"), [(key, model) for key, row in app.APPS.items() for model in row.models]
+)
 @pytest.mark.parametrize("layout", app.LAYOUTS)
-async def test_every_type_and_arrangement(setup, model, layout):
-    bed = await setup(model, layout)
+async def test_every_type_and_arrangement(setup, variant, model, layout):
+    bed = await setup(model, layout, variant=variant)
     mode = "bf" if layout == "one_sleeper" else "af"
     assert bed.writes[0] == v.CHECK_DEFAULT and bed.writes[1].startswith("0f0f")
     assert len(bed.writes) == 2
@@ -336,7 +397,7 @@ async def test_every_type_and_arrangement(setup, model, layout):
     for key, side in selects.items():
         for number, level in enumerate(LEVELS):
             frames = await bed.call("select", "select_option", key, option=level)
-            assert frames == ["0f" + mode + v.MATRIX[model, side][number][4:]]
+            assert frames == ["0f" + mode + v.levels(variant, model, side)[number][4:]]
             # The fake bed refuses tubes and pressures its type does not have.
             assert bed.state("select", key).state == level
             assert bed.state("sensor", "ibedflex_activity").state == "idle"
@@ -351,11 +412,14 @@ async def test_every_type_and_arrangement(setup, model, layout):
         arrangement = v.SHORT["one_sleeper" if layout == "one_sleeper" else "two_sleepers"]
     assert await bed.call("button", "press", "ibedflex_send_layout") == [arrangement]
     assert bed.state("sensor", "ibedflex_activity").state == "idle"
-    zones = {"NGmatt": 6, "NGM-LC": 2, "ngm_wf_12_tubes": 6}.get(model, 0)
+    zones = {"NGmatt": 6, "NGM-LC": 2, "NGM-WF": 0 if variant == "auto" else 6}.get(model, 0)
     halves = {"left": (0,), "single": (0,), "right": (6,)}.get(layout, (0, 6))
     shown = {f"aireloom_adapt_pressure_{half + zone + 1}" for half in halves for zone in range(zones)}
     assert {key for key in bed.keys("sensor") if "pressure" in key} == shown
     assert ("ibedflex_refill" in bed.keys("button")) == (model in ("NGmatt", "NGM-LC"))
+    # NGmatt cannot start the leak test.
+    assert ("ibedflex_leak_test" in bed.keys("button")) == (variant != "ngmatt")
+    assert ("ibedflex_leak_test" in bed.keys("sensor")) == (variant != "ngmatt")
     sides = {"left": {"bed_presence", "body_movement"}}
     sides["single"] = sides["right"] = sides["left"]
     expected = sides.get(layout) or {f"{k}_{s}" for k in ("bed_presence", "body_movement") for s in ("left", "right")}
@@ -381,8 +445,24 @@ async def test_live_status_and_stored_firmness(setup):
     assert bed.state("select", "ibedflex_firmness_right").state == "soft"
 
 
+@pytest.mark.parametrize(("data", "flags", "sessions"), v.NGMATT_STATUS)
+@pytest.mark.parametrize("model", ("NGmatt", "NGM-WF"))
+async def test_both_status_layouts(setup, model, data, flags, sessions):
+    """The bytes that change meaning with byte 13 bit 5 feed no entity."""
+    bed = await setup(model, variant="ngmatt")
+    bed.notify(wire.STATUS, bytes.fromhex(data))
+    await bed.hass.async_block_till_done()
+    state = bed.coordinator.controller_state
+    assert [state[key] for key in module.PRESSURES] == list(bytes.fromhex(data)[:12])
+    assert tuple(state[key] for key in module.RECORDING) == sessions
+    assert tuple(
+        bed.state("binary_sensor", key).state
+        for key in ("bed_presence_left", "bed_presence_right", "body_movement_left", "body_movement_right")
+    ) == flags
+
+
 async def test_rezet_live_status(setup):
-    bed = await setup("ngm_wf_12_tubes")
+    bed = await setup("NGM-WF", variant="rezet")
     bed.notify(wire.STATUS, bytes.fromhex(v.REZET_STATUS))
     await bed.hass.async_block_till_done()
     state = bed.coordinator.controller_state
@@ -455,18 +535,18 @@ async def test_zone_action(setup):
         await bed.action("ibedflex_mattress", operation="copy_side", settings={"mattress_side": "left"})
 
 
-@pytest.mark.parametrize("model", ("NGM-LC", "rzt_tp_4_tubes"))
-async def test_four_tubes_take_two_zones_and_copy_needs_one_sleeper(setup, model):
-    bed = await setup(model)
+@pytest.mark.parametrize(("variant", "model"), (("auto", "NGM-LC"), ("rezet", "RZT-TP"), ("ngmatt", "NGM-LC")))
+async def test_four_tubes_take_two_zones_and_copy_needs_one_sleeper(setup, variant, model):
+    bed = await setup(model, variant=variant)
     assert await bed.action(
         "ibedflex_mattress", operation="set_zones",
         settings={"mattress_side": "both", "levels": ["firm", "soft"]},
     ) == [v.FIRMNESS[5][4]]
 
 
-@pytest.mark.parametrize("model", ("NGmatt", "ngm_wf_12_tubes"))
-async def test_copy_side(setup, model):
-    bed = await setup(model, "one_sleeper")
+@pytest.mark.parametrize(("variant", "model"), (("auto", "NGmatt"), ("rezet", "NGM-WF"), ("ngmatt", "NGmatt")))
+async def test_copy_side(setup, variant, model):
+    bed = await setup(model, "one_sleeper", variant=variant)
     await bed.call("select", "select_option", "ibedflex_firmness", option="medium")
     assert await bed.action(
         "ibedflex_mattress", operation="copy_side", settings={"mattress_side": "left"}

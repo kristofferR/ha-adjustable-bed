@@ -577,6 +577,7 @@ from .profiles.easyctrl import advertised_model as easyctrl_model
 from .profiles.ergobq import product as ergobq_product
 from .profiles.fangchuibo import MODULE_NAME as FANGCHUIBO_MODULE_NAME
 from .profiles.flexirest import accepts_name as accepts_flexirest_name
+from .profiles.ibedflex import APPS as IBEDFLEX_APPS
 from .profiles.ibedflex import FOUND_BY_NAME as IBEDFLEX_NAMES
 from .profiles.ibedflex import MODELS as IBEDFLEX_MODELS
 from .profiles.king_care import identify as king_care_model
@@ -1326,7 +1327,7 @@ BED_TYPE_DISPLAY_NAMES: dict[str, str] = {
     BED_TYPE_LOGICDATA_APP: "MOTIONrelax and Sleep Smart apps (LOGICDATA)",
     BED_TYPE_AUTO_PILOT_2: "Auto Pilot 2.0 (Diamond Mattress)",
     BED_TYPE_AIRELOOM_ADAPT: "Aireloom Adapt / React (mattress)",
-    BED_TYPE_IBEDFLEX: "iBedFLEX, BlueTec and Rezet apps (tube mattress)",
+    BED_TYPE_IBEDFLEX: "iBedFLEX and BlueTec apps (tube mattress)",
     BED_TYPE_AIRWAVY: "AirWavy app (air mattress)",
     BED_TYPE_ADAPTIQ: "Adaptiq Sleep (Swiss Sense)",
     BED_TYPE_LOGICDATA_AIR_PUMP: "Logicdata Sleep Smart air mattress pump",
@@ -1393,6 +1394,7 @@ APP_VARIANT_CHOICES: dict[tuple[str, str], str] = {
     },
     **{(BED_TYPE_CHEERS_SMART_BED, key): label for key, label in cheers_smart_bed_app.STORAGE_APPS.items()},
     **{(BED_TYPE_LUNA, variant): f"智眠Luna ({label})" for variant, label in LUNA_CHOICES.items()},
+    **{(BED_TYPE_IBEDFLEX, key): app.label for key, app in IBEDFLEX_APPS.items() if key != VARIANT_AUTO},
     (BED_TYPE_LANGJUE, ALYA_VARIANT): ALYA_LABEL,
     (BED_TYPE_LANGJUE, REST_ASSIST_VARIANT): REST_ASSIST_LABEL,
     (BED_TYPE_MINAMOTO, "p1"): "Minamoto Bed app (name starts with OKIN)",
@@ -1521,6 +1523,11 @@ _UNLISTED_LABELS: Final[dict[str, str]] = {
 }
 
 
+# A detected bed's list of candidates names every app of these bed types. The
+# step after it has a row for each.
+CANDIDATE_LABELS: Final = {
+    BED_TYPE_IBEDFLEX: "iBedFLEX, BlueTec, Rezet or NGmatt app (tube mattress)",
+}
 # One Restonic BT row: its follow-up asks the remote style the app's settings chose.
 _APP_ROW_LABELS: Final[dict[tuple[str, str], str]] = {
     (BED_TYPE_KEESON, KEESON_VARIANT_RESTONIC_A): "Restonic BT app",

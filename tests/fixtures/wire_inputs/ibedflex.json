@@ -227,11 +227,12 @@
       ],
       "cache_updates": true
     },
-    "ibedflex:rezet_ngm_wf": {
+    "ibedflex:rezet": {
       "bed_type": "ibedflex",
+      "protocol_variant": "rezet",
       "layout_id": "ibedflex",
       "entry_data": {
-        "product_type": "ngm_wf_12_tubes",
+        "product_type": "NGM-WF",
         "ibedflex_layout": "two_sleepers"
       },
       "startup": [
@@ -240,11 +241,12 @@
       ],
       "cache_updates": true
     },
-    "ibedflex:rezet_ngm_wf_one_sleeper": {
+    "ibedflex:rezet:one_sleeper": {
       "bed_type": "ibedflex",
+      "protocol_variant": "rezet",
       "layout_id": "ibedflex",
       "entry_data": {
-        "product_type": "ngm_wf_12_tubes",
+        "product_type": "NGM-WF",
         "ibedflex_layout": "one_sleeper"
       },
       "startup": [
@@ -253,11 +255,12 @@
       ],
       "cache_updates": true
     },
-    "ibedflex:rezet_rzt_tp": {
+    "ibedflex:rezet:rzt_tp": {
       "bed_type": "ibedflex",
+      "protocol_variant": "rezet",
       "layout_id": "ibedflex",
       "entry_data": {
-        "product_type": "rzt_tp_4_tubes",
+        "product_type": "RZT-TP",
         "ibedflex_layout": "two_sleepers"
       },
       "startup": [
@@ -266,11 +269,82 @@
       ],
       "cache_updates": true
     },
-    "ibedflex:rezet_rzt_tp_one_sleeper": {
+    "ibedflex:rezet:rzt_tp_one_sleeper": {
       "bed_type": "ibedflex",
+      "protocol_variant": "rezet",
       "layout_id": "ibedflex",
       "entry_data": {
-        "product_type": "rzt_tp_4_tubes",
+        "product_type": "RZT-TP",
+        "ibedflex_layout": "one_sleeper"
+      },
+      "startup": [
+        "async_discover_capabilities",
+        "async_on_connect"
+      ],
+      "cache_updates": true
+    },
+    "ibedflex:ngmatt": {
+      "bed_type": "ibedflex",
+      "protocol_variant": "ngmatt",
+      "layout_id": "ibedflex",
+      "entry_data": {
+        "product_type": "NGmatt",
+        "ibedflex_layout": "two_sleepers"
+      },
+      "startup": [
+        "async_discover_capabilities",
+        "async_on_connect"
+      ],
+      "cache_updates": true
+    },
+    "ibedflex:ngmatt:one_sleeper": {
+      "bed_type": "ibedflex",
+      "protocol_variant": "ngmatt",
+      "layout_id": "ibedflex",
+      "entry_data": {
+        "product_type": "NGmatt",
+        "ibedflex_layout": "one_sleeper"
+      },
+      "startup": [
+        "async_discover_capabilities",
+        "async_on_connect"
+      ],
+      "cache_updates": true
+    },
+    "ibedflex:ngmatt:4_tubes": {
+      "bed_type": "ibedflex",
+      "protocol_variant": "ngmatt",
+      "layout_id": "ibedflex",
+      "entry_data": {
+        "product_type": "NGM-LC",
+        "ibedflex_layout": "two_sleepers"
+      },
+      "startup": [
+        "async_discover_capabilities",
+        "async_on_connect"
+      ],
+      "cache_updates": true
+    },
+    "ibedflex:ngmatt:wifi": {
+      "bed_type": "ibedflex",
+      "protocol_variant": "ngmatt",
+      "layout_id": "ibedflex",
+      "entry_data": {
+        "product_type": "NGM-WF",
+        "ibedflex_layout": "two_sleepers"
+      },
+      "startup": [
+        "async_discover_capabilities",
+        "async_on_connect"
+      ],
+      "cache_updates": true
+    },
+    "ibedflex:ngmatt:wifi_one_sleeper": {
+      "bed_type": "ibedflex",
+      "protocol_variant": "ngmatt",
+      "layout_id": "ibedflex",
+      "entry_data": {
+        "product_type": "NGM-WF",
         "ibedflex_layout": "one_sleeper"
       },
       "startup": [

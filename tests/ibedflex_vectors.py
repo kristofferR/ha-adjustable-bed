@@ -1,4 +1,4 @@
-"""iBedFLEX 3.2.2, BlueTec 3.2.6 and Rezet 1.0.0 frames and reports, frozen from their shipped code."""
+"""iBedFLEX 3.2.2, BlueTec 3.2.6, Rezet 1.0.0 and NGmatt 1.2.1 frames and reports, frozen from their shipped code."""
 
 ZERO = "0000"
 CHECK_1234 = "ff051a001001020304"
@@ -37,6 +37,7 @@ SENSOR_STATUS = "0000c03f000080400000484200004441050af700"
 STORED_ODD = "ff000000f6800ac08afffafffdbf3f8040807f0080000040fff6000a"
 # Name, the type it gets and the frame for one side, all zones soft.
 NAMES = (
+    ("RZT-TP", "NGM-WF", "0faf5a00" + "000f" * 6 + ZERO * 6),
     ("WTC-01", "NGM-WF", "0faf5a00" + "000f" * 6 + ZERO * 6),
     ("WTC-02", "NGM-WF", "0faf5a00" + "000f" * 6 + ZERO * 6),
     ("WTC-03", "NGM-WF", "0faf5a00" + "000f" * 6 + ZERO * 6),
@@ -52,10 +53,10 @@ REZET = (
     ("NGmatt", "NGmatt", "left", 0xAF, (0, 1, 2, 3, 4, 5), "0fafdb04" + _RAMP + ZERO * 6),
     ("NGmatt", "NGmatt", "right", 0xAF, (0, 1, 2, 3, 4, 5), "0fafdb04" + ZERO * 6 + _RAMP),
     ("NGmatt", "NGmatt", "both", 0xAF, (0, 1, 2, 3, 4, 5), "0fafb609" + _RAMP * 2),
-    ("NGM-WF", "ngm_wf_12_tubes", "left", 0xAF, (0, 1, 2, 3, 4, 5), "0fafdb04" + _RAMP + ZERO * 6),
+    ("NGM-WF", "NGM-WF", "left", 0xAF, (0, 1, 2, 3, 4, 5), "0fafdb04" + _RAMP + ZERO * 6),
     ("NGM-LC", "NGM-LC", "both", 0xBF, (5, 2, 0, 0, 0, 0), "0fbf1a01" + ("007e000f" + ZERO * 4) * 2),
-    ("RZT-TP", "rzt_tp_4_tubes", "both", 0xBF, (5, 2, 0, 0, 0, 0), "0fbf1a01" + ("007e000f" + ZERO * 4) * 2),
-    ("RZT-TP", "rzt_tp_4_tubes", "left", 0xAF, (0, 1, 0, 0, 0, 0), "0fafee03" + "fff6fffa" + ZERO * 10),
+    ("RZT-TP", "RZT-TP", "both", 0xBF, (5, 2, 0, 0, 0, 0), "0fbf1a01" + ("007e000f" + ZERO * 4) * 2),
+    ("RZT-TP", "RZT-TP", "left", 0xAF, (0, 1, 0, 0, 0, 0), "0fafee03" + "fff6fffa" + ZERO * 10),
 )
 REZET_KEY = ("00:07:80:A7:FB:DF", "7353", "ff0522001007030503")
 # Copies the ramp above, and the refills of an NGmatt and the left side of an NGM-LC.
@@ -65,6 +66,33 @@ REZET_REFILL = (
      (0, 0, 5, 22, 40, 80, 21, *(6,) * 5), "0f0f2800" + ZERO * 2 + "000a" + ZERO * 3 + "001e" + ZERO * 5),
     ("NGM-LC", "left", (15, 30, 0, 0, 0, 0, 70, 126, 0, 0, 0, 0),
      (9, 25, *(0,) * 10), "0f0f0f00000f" + ZERO * 11),
+)
+# NGmatt only: name, its type, side, mode byte, levels and frame.
+NGMATT = (
+    ("NGmatt", "NGmatt", "both", 0xAF, (2,) * 6, "0faf7800" + "000a" * 12),
+    ("RZT-6V", "NGmatt", "both", 0xBF, (5,) * 6, "0fbff405" + "007f" * 12),
+    ("WTC-00", "NGmatt", "left", 0xAF, (0,) * 6, "0fafce0b" + "fff6" * 2 + "fffa" * 4 + ZERO * 6),
+    ("ERA-TP", "NGmatt", "right", 0xAF, (1,) * 6, "0fafe20b" + ZERO * 6 + "fffa" * 2 + "fffd" * 4),
+    ("Other", "NGmatt", "left", 0xAF, (0, 2, 3, 3, 4, 5), "0faf0003fff6000a001e001e0046007f" + ZERO * 6),
+    ("NGM-LC", "NGM-LC", "both", 0xAF, (2,) * 6, "0faf3c00" + ("000f" * 2 + ZERO * 4) * 2),
+    *(
+        (name, "NGM-WF", "left", 0xAF, (5,) * 6, "0faff402" + "007e" * 6 + ZERO * 6)
+        for name in ("NGM-WF", "RZT-TP", "WTC-01", "WTC-02", "WTC-03")
+    ),
+)
+NGMATT_REFILL_LC = "0f0f3c00" + ("000f" * 2 + ZERO * 4) * 2
+NGMATT_BODY = ("ff04f500040146aa", "ff04f600040246aa")
+NGMATT_CLOCK = ((1704067200, "0f0f7780009265"), (1798030800, "0f0f2bd0c52b6b"))
+NGMATT_STORED = "ff0000000a001e0046007f00f6fffafffdff058000000f007e000a00"
+# Status with byte 13 bit 5 clear, then set with a quality of the right and the left side.
+NGMATT_STATUS = (
+    ("0a0b0c0d0e0f10111213141531023f200f502c01", ("on", "off", "on", "off"), ("recording", "standby")),
+    ("0a0a0a0a0a0a0a0a0a0a0a0a4272c0a1c0b3100e", ("off", "on", "off", "on"), ("recording", "standby")),
+    ("0a0a0a0a0a0a0a0a0a0a0a0a512a3f100020100e", ("on", "off", "off", "off"), ("recording", "recording")),
+)
+NGMATT_VERSIONS = (
+    ("200a45", ("2.0.10", "5.1")), ("110307", ("1.1.3", "7")), ("000008", ("0.0.8", "-")),
+    ("3f0101", ("63.1.1", "-")), ("013100", ("0.1.49", "0")),
 )
 REZET_STATUS = "0a0a1e467f7f0a0a1e467f7f01220f000f003c00"
 REZET_STORED = "ff000000f6fffaff0a001e0046007f00f6fffaff0a001e0046007f00"
@@ -147,9 +175,12 @@ MATRIX = {
         "0fafe805007e007e007e007e007e007e007e007e007e007e007e007e",
     ),
 }
-# The same frames as NGmatt, by BlueTec's default type. Rezet gives two names other tubes.
-MATRIX |= {
-    (model, side): MATRIX[like, side]
-    for model, like in (("wtc_x", "NGmatt"), ("ngm_wf_12_tubes", "NGmatt"), ("rzt_tp_4_tubes", "NGM-LC"))
-    for side in ("left", "right", "both")
-}
+# The same frames as NGmatt, by BlueTec's default type.
+MATRIX |= {("wtc_x", side): MATRIX["NGmatt", side] for side in ("left", "right", "both")}
+# Rezet gives these the tubes and levels of another type.
+REZET_TYPES = {"NGM-WF": "NGmatt", "RZT-TP": "NGM-LC"}
+
+
+def levels(app: str | None, model: str, side: str) -> tuple[str, ...]:
+    """The app's six frames for one level on every zone of ``side``."""
+    return MATRIX[REZET_TYPES.get(model, model) if app == "rezet" else model, side]

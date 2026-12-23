@@ -162,9 +162,15 @@ def ibedflex_types() -> str:
         bed = ibedflex.Mattress(ibedflex.MODELS[model], ibedflex.LAYOUTS[layout])
         return _hex(bed.firmness(side, levels))
 
-    def heading(model: ibedflex.Model) -> str:
-        app = "Rezet " if model.title.startswith("Rezet") else ""
-        return f"{app}`{model.names[0]}`, first two / others"
+    # Each app's own types, after the shared ones of iBedFLEX and BlueTec.
+    types = [
+        (f"{app}: " if app else "", model)
+        for app, variant in (("", "auto"), ("Rezet", "rezet"), ("NGmatt", "ngmatt"))
+        for model in ibedflex.APPS[variant].models.values()
+        if not app or model not in ibedflex.MODELS.values()
+    ]
+    # NGmatt writes the same levels as BlueTec.
+    levels = [(app, model) for app, model in types if model.firmness and not app.startswith("NGmatt")]
 
     names = [name.replace("_", " ").capitalize() for name in ibedflex.LEVELS]
     return _block(
@@ -172,12 +178,12 @@ def ibedflex_types() -> str:
             ("Mattress", "Tubes on each side", "Shown pressures", "Refills soft zones"),
             (
                 (
-                    row.title,
+                    app + row.title,
                     str(row.zones) if row.firmness else "–",
                     f"{row.live_zones} on each side" if row.live_zones else "None",
                     "Yes" if row.refills else "No",
                 )
-                for row in ibedflex.MODELS.values()
+                for app, row in types
             ),
         ),
         _table(
@@ -189,7 +195,7 @@ def ibedflex_types() -> str:
         ),
         "Each tube takes a time in seconds or a pressure in mbar.",
         _table(
-            ("Firmness", *(heading(model) for model in ibedflex.MODELS.values() if model.firmness)),
+            ("Firmness", *(f"{app}`{model.names[0]}`, first two / others" for app, model in levels)),
             (
                 (
                     label,
@@ -201,8 +207,7 @@ def ibedflex_types() -> str:
                                 model.frame_values((level,) * ibedflex.ZONES)[2],
                             )
                         )
-                        for model in ibedflex.MODELS.values()
-                        if model.firmness
+                        for _app, model in levels
                     ),
                 )
                 for level, label in enumerate(names)

@@ -565,6 +565,7 @@ from .const import (
 )
 from .detection import (
     APP_VARIANT_CHOICES,
+    CANDIDATE_LABELS,
     HIDDEN_APP_CHOICES,
     PRODUCT_QUESTION_BED_TYPES,
     PROTOCOL_ROUTES,
@@ -5738,7 +5739,9 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
         for bed_type in self._disambiguation_types:
             # The detected bed type keeps the variant its advertisement names.
             variant = detection.variant if bed_type == detection.bed_type else None
-            display_name = route_label({CONF_BED_TYPE: bed_type, CONF_PROTOCOL_VARIANT: variant})
+            display_name = CANDIDATE_LABELS.get(bed_type) or route_label(
+                {CONF_BED_TYPE: bed_type, CONF_PROTOCOL_VARIANT: variant}
+            )
             options.append(SelectOptionDict(value=bed_type, label=display_name))
 
         # Every app stays one choice away, with a translated label

@@ -363,7 +363,7 @@ _BY_BED_TYPE: Final[dict[str, SideProfile]] = {
     "fangchuibo": SideProfile("纺锤波 (Fangchuibo)"),
     "auto_pilot_2": SideProfile("Auto Pilot 2.0 (Diamond Mattress)"),
     "aireloom_adapt": SideProfile("Aireloom Adapt / React"),
-    "ibedflex": SideProfile("iBedFLEX, BlueTec and Rezet"),
+    "ibedflex": SideProfile("iBedFLEX, BlueTec, Rezet and NGmatt", variant_owned=True),
     "airwavy": SideProfile("AirWavy"),
     "cnzxa": SideProfile("众信安智能设备", frozenset({CONF_BLE_DEVICE_NAME})),
     "intex": SideProfile("INTEX Air Mattress Remote", frozenset({CONF_BLE_DEVICE_NAME})),

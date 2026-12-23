@@ -22858,7 +22858,7 @@
       }
     },
     "ibedflex_mattress": {
-      "name": "iBedFLEX, BlueTec and Rezet mattress",
+      "name": "iBedFLEX, BlueTec, Rezet and NGmatt mattress",
       "description": "Sets the firmness of each zone, copies one side to the other, or changes the bed key.",
       "fields": {
         "device_id": {

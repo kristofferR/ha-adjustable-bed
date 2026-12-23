@@ -4505,16 +4505,15 @@ def _simmons_plus_seed(
 
 
 def _ibedflex_seed(
+    models: Mapping[str, ibedflex.Model],
     _hass: HomeAssistant, data: Mapping[str, Any], discovered: BluetoothServiceInfoBleak | None,
 ) -> dict[str, Any]:
     """Preselect the type the app opens for the mattress's Bluetooth name."""
     from .bluetooth_transport import advertised_local_name
 
     # Home Assistant's own name can be an older or chosen one.
-    name = (advertised_local_name(discovered) or discovered.name) if discovered else None
-    # The apps disagree about some names, so setup asks without a suggestion.
-    if name and (model := ibedflex.model_for(name)):
-        return {CONF_PRODUCT_TYPE: model, **data}
+    if discovered and (name := advertised_local_name(discovered) or discovered.name):
+        return {CONF_PRODUCT_TYPE: ibedflex.model_for(name, models), **data}
     return dict(data)
 
 
@@ -6287,17 +6286,20 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
         owns={CONF_MOTOR_COUNT: 2, CONF_HAS_MASSAGE: False, CONF_DISABLE_ANGLE_SENSING: True},
     ),
     # The user code is asked for only when the mattress refuses the default one.
-    BED_TYPE_IBEDFLEX: _asking(
-        BED_TYPE_IBEDFLEX,
-        questions=(
-            Question(CONF_PRODUCT_TYPE, {k: v.title for k, v in ibedflex.MODELS.items()}),
-            Question(
-                ibedflex.CONF_LAYOUT, {k: v.title for k, v in ibedflex.LAYOUTS.items()}
+    **{
+        BED_TYPE_IBEDFLEX if variant == VARIANT_AUTO else f"{BED_TYPE_IBEDFLEX}:{variant}": _asking(
+            BED_TYPE_IBEDFLEX,
+            questions=(
+                Question(CONF_PRODUCT_TYPE, {k: v.title for k, v in app.models.items()}),
+                Question(
+                    ibedflex.CONF_LAYOUT, {k: v.title for k, v in ibedflex.LAYOUTS.items()}
+                ),
             ),
-        ),
-        seed=_ibedflex_seed,
-        owns={CONF_MOTOR_COUNT: 2, CONF_HAS_MASSAGE: False, CONF_DISABLE_ANGLE_SENSING: True},
-    ),
+            seed=partial(_ibedflex_seed, app.models),
+            owns={CONF_MOTOR_COUNT: 2, CONF_HAS_MASSAGE: False, CONF_DISABLE_ANGLE_SENSING: True},
+        )
+        for variant, app in ibedflex.APPS.items()
+    },
     BED_TYPE_AIRWAVY: SetupProfile(
         owns={CONF_MOTOR_COUNT: 2, CONF_HAS_MASSAGE: False, CONF_DISABLE_ANGLE_SENSING: True},
     ),
