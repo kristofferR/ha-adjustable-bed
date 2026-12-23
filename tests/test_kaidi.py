@@ -77,6 +77,7 @@ class _KaidiCoordinator(SimpleNamespace):
             cancel_command=asyncio.Event(),
             motor_pulse_count=1,
             motor_pulse_delay_ms=1,
+            hass=MagicMock(),
             address=address,
             name="Kaidi Test Bed",
             entry=SimpleNamespace(data={}),
@@ -385,7 +386,10 @@ async def test_stop_during_the_handshake_does_not_wait_for_a_reply_to_nothing(
         await move
     profile = controller._command_profile
     assert written[:2] == [codec.join(0x12345678)] * 2
-    assert [frame[11] for frame in written[2:]] == [profile.head_stop, profile.foot_stop]
+    # The product is unknown, so any of the motors may be running.
+    assert [frame[11] for frame in written[2:]] == [
+        profile.head_stop, profile.foot_stop, profile.back_stop, profile.waist_stop,
+    ]
     await coordinator.async_shutdown()
 
 
@@ -669,7 +673,7 @@ async def test_seat_3_massage_follows_the_product(
         controller._build_control_packet(code) for code in (89, 90, 91)
     ]
     if "foot" not in zones:
-        with pytest.raises(NotImplementedError):
+        with pytest.raises(ServiceValidationError):
             await controller.set_massage_intensity("foot", 50)
 
 
@@ -848,7 +852,8 @@ async def test_memory_programming_commands_use_variant_specific_profile(
         (KAIDI_VARIANT_SEAT_1_2, 133, "move_back_up", (1, 10, 3, 12)),
         (KAIDI_VARIANT_SEAT_1_2, 134, "move_head_down", (123, 126, 124, 127)),
         (KAIDI_VARIANT_SEAT_1_2, 134, "move_back_stop", (3, 12)),
-        (KAIDI_VARIANT_SEAT_1_2, 134, "move_head_stop", (124, 127)),
+        # Head may have been started on the back's keys before the product was known.
+        (KAIDI_VARIANT_SEAT_1_2, 134, "move_head_stop", (124, 127, 3, 12)),
         # One key lifts the whole upper body: HEAD on most beds, BACK on 142.
         (KAIDI_VARIANT_SEAT_1, 129, "move_back_up", (1, 3)),
         (KAIDI_VARIANT_SEAT_1, 142, "move_back_up", (122, 124)),
@@ -888,15 +893,16 @@ async def test_seat_3_head_never_moves_the_back_instead(
         await controller.move_head_up()
         controller.validate_timed_movement("head", "up", 1000)
         return
-    for call in (controller.move_head_up, controller.move_head_down, controller.move_head_stop):
+    for call in (controller.move_head_up, controller.move_head_down):
         with pytest.raises(ServiceValidationError):
             await call()
     with pytest.raises(ServiceValidationError):
         controller.validate_timed_movement("head", "up", 1000)
     mock_bleak_client.write_gatt_char.assert_not_awaited()
+    await controller.move_head_stop()  # A Stop is never refused.
     await controller.move_back_up()
     assert [call.args[1] for call in mock_bleak_client.write_gatt_char.await_args_list] == [
-        controller._build_control_packet(code) for code in (19, 21)
+        controller._build_control_packet(code) for code in (21, 19, 21)
     ]
 
 

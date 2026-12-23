@@ -184,7 +184,9 @@ def test_every_route_holds_and_releases_the_original_axes(instant: int) -> None:
             )
         if sid == "kaidi:type134":  # HEAD keys lift the back, BACK keys the pillow end.
             assert _frames(trace, "back_stop") == [_SEAT + "030000", _SEAT + "0c0000"]
-            assert _frames(trace, "head_stop") == [_SEAT + "7c0000", _SEAT + "7f0000"]
+            assert _frames(trace, "head_stop") == [
+                _SEAT + code + "0000" for code in ("7c", "7f", "03", "0c")
+            ]
             assert _frames(trace, "cover:head_open")[0] == _SEAT + "7a0000"
 
 

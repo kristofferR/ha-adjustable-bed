@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import asyncio
 import time
+from collections.abc import Callable
 from typing import TYPE_CHECKING, Final
 
 from bleak.backends.characteristic import BleakGATTCharacteristic
@@ -184,10 +185,6 @@ class FloydController(KaidiController):
             self.forward_controller_state_update(RETAINED_PARAMETER, param)
         await self._send(self._build_control_packet(command_id), cancel_event)
 
-    async def prepare_for_movement(self) -> None:
-        """Finish authentication before the caller starts its movement deadline."""
-        await self._ensure_session_ready()
-
     def validate_timed_movement(self, motor: str, direction: str, duration_ms: int) -> None:
         axis = {"back": "head", "legs": "feet"}.get(motor)
         self.validate_hold_control(f"{axis}_{direction}", duration_ms)
@@ -218,8 +215,12 @@ class FloydController(KaidiController):
             # Never let a cancellation signal suppress the release frame.
             await self._send(release_packet, cancel_event=asyncio.Event())
 
-    async def _move_with_stop_command(self, move_command: int, stop_command: int) -> None:
-        control = next(key for key, pair in FLOYD.holds.items() if pair == (move_command, stop_command))
+    async def _move_with_stop_command(
+        self, keys: Callable[[], tuple[int, int, int]], *, up: bool,
+    ) -> None:
+        up_command, down_command, stop_command = keys()
+        pressed = (up_command if up else down_command, stop_command)
+        control = next(key for key, pair in FLOYD.holds.items() if pair == pressed)
         count, delay = self.motor_pulse_settings()
         await self.hold_control(control, max(1, min(30000, count * delay)))
 

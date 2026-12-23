@@ -23,6 +23,7 @@ from ..beds.kaidi.protocol import (
     parse_kaidi_manufacturer_payload,
 )
 from ..const import (
+    BED_TYPE_KAIDI,
     CONF_KAIDI_PRODUCT_ID,
     CONF_KAIDI_ROOM_ID,
     CONF_KAIDI_SOFA_ACU_NO,
@@ -422,15 +423,27 @@ def resolve_kaidi_variant(
     return resolved(KAIDI_VARIANT_SEAT_1, "legacy_fallback")
 
 
+def stored_kaidi_product(data: Mapping[str, Any]) -> tuple[int | None, int | None]:
+    """The product ID and actuator word of an entry, as a later command learned them if any did."""
+    capabilities = data.get("capabilities")
+    learned = capabilities.get(BED_TYPE_KAIDI) if isinstance(capabilities, Mapping) else None
+    stored = {**data, **learned} if isinstance(learned, Mapping) else data
+    return (
+        _coerce_int(stored.get(CONF_KAIDI_PRODUCT_ID)),
+        _coerce_int(stored.get(CONF_KAIDI_SOFA_ACU_NO)),
+    )
+
+
 def resolve_kaidi_variant_from_entry_data(
     entry_data: Mapping[str, Any],
     protocol_variant: str | None = None,
 ) -> KaidiVariantResolution:
     """Resolve a Kaidi variant from config-entry metadata."""
+    product_id, sofa_acu_no = stored_kaidi_product(entry_data)
     return resolve_kaidi_variant(
         protocol_variant or entry_data.get(CONF_PROTOCOL_VARIANT, VARIANT_AUTO),
-        product_id=_coerce_int(entry_data.get(CONF_KAIDI_PRODUCT_ID)),
-        sofa_acu_no=_coerce_int(entry_data.get(CONF_KAIDI_SOFA_ACU_NO)),
+        product_id=product_id,
+        sofa_acu_no=sofa_acu_no,
     )
 
 
