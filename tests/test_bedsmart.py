@@ -14,7 +14,7 @@ from custom_components.adjustable_bed.beds.richmat_classic.profiles import (
     load_catalog,
     resolve_layout,
 )
-from custom_components.adjustable_bed.beds.richmat_classic.protocol import Worker
+from custom_components.adjustable_bed.beds.richmat_classic.protocol import Worker, control
 from custom_components.adjustable_bed.beds.richmat_classic.receive import ReceiveState
 from custom_components.adjustable_bed.beds.richmat_classic.removed_layouts import REMOVED_LAYOUTS
 from custom_components.adjustable_bed.card import CardRole
@@ -369,6 +369,24 @@ def test_all_layouts_expose_only_supported_source_gestures():
     for layout in REMOVED_LAYOUTS:
         with pytest.raises(ValueError, match="factory test"):
             controller(layout)
+
+
+@pytest.mark.parametrize(("wire", "stop"), [("RAW", "6e"), ("FRAMED", "6e01006edd")])
+@pytest.mark.parametrize(
+    ("layout", "saves"),
+    [("YFRM", ["2b", "2c"]), *((code, ["66", "69", "2b", "64", "2c"]) for code in ("BRRM", "YGRM"))],
+)
+async def test_hold_mode_save_keys_are_single_presses(clock, layout, saves, wire, stop):
+    c, co = controller(layout, wire)
+    keys = sorted(
+        (s for s in c.controller_button_specs if (s.name or "").startswith("Save") and "(hold)" in s.name),
+        key=lambda s: int(s.key.split("_")[2]),
+    )
+    assert len(keys) == len(saves)
+    for spec, code in zip(keys, saves, strict=True):
+        co.client.write_gatt_char.reset_mock()
+        await spec.press_fn(c)
+        assert packets(co) == [control(bytes.fromhex(code), wire).hex(), stop]
 
 
 # The music remotes' speaker keys (ff4rm, ffgrm, ffmrm, ffnrm, fg7rm and fcwrm):
