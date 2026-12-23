@@ -8,11 +8,13 @@ an app profile.
 from __future__ import annotations
 
 import asyncio
+import logging
 from collections.abc import Callable, Mapping
 from dataclasses import replace
 from datetime import date
 from typing import TYPE_CHECKING, Any, Final, Literal, cast
 
+from bleak.exc import BleakError
 from homeassistant.util import dt as dt_util
 
 from ...alarm import AlarmCapability, AlarmRequest
@@ -44,6 +46,8 @@ if TYPE_CHECKING:
     from bleak.backends.characteristic import BleakGATTCharacteristic
 
     from ...coordinator import AdjustableBedCoordinator
+
+_LOGGER = logging.getLogger(__name__)
 
 FFE4 = "0000ffe4-0000-1000-8000-00805f9b34fb"
 FFE9 = "0000ffe9-0000-1000-8000-00805f9b34fb"
@@ -104,6 +108,11 @@ _APP_CONTROLS: Final[dict[str, tuple[str, Kind | None]]] = {
     "anti_snooze": ("Anti-snooze", Kind.PRESET),
     "m4": ("M4", Kind.PRESET),
     "mx_memory1": ("Memory 1", Kind.PRESET),
+    # Lotus Slimflex III prints I, II, III and M on its keys and has no save command.
+    "position_i": ("Position I", Kind.PRESET),
+    "position_ii": ("Position II", Kind.PRESET),
+    "position_iii": ("Position III", Kind.PRESET),
+    "memory": ("Memory", Kind.PRESET),
     "memory_2": ("Memory 2", Kind.PRESET),
     "memory_3": ("Memory 3", Kind.PRESET),
     "memory_4": ("Memory 4", Kind.PRESET),
@@ -155,6 +164,7 @@ class AppController(ProfileExecution[AppProfile], BedController):
         self._session_client = None
         self._tx: BleakGATTCharacteristic | None = None
         self._rx: BleakGATTCharacteristic | None = None
+        self._subscribed = False
         self._session_cancel = asyncio.Event()
         self._timer_status: int | None = None
         self._next_query: float | None = None
@@ -429,7 +439,14 @@ class AppController(ProfileExecution[AppProfile], BedController):
             if client is self._session_client and not session_cancel.is_set():
                 self._on_notification(sender, data)
 
-        await client.start_notify(self._rx, notify)
+        try:
+            await client.start_notify(self._rx, notify)
+            self._subscribed = True
+        except (BleakError, TimeoutError) as err:
+            if self.profile.subscription_required or not client.is_connected:
+                raise
+            # Only the massage timer arrives this way; the keys work without it.
+            _LOGGER.debug("The bed refused notifications, so its massage timer stays unknown: %s", err)
         if self._qplus:
             if self._mx:
                 await self._queries((300, 600, 900))
@@ -443,13 +460,14 @@ class AppController(ProfileExecution[AppProfile], BedController):
         self._session_cancel.set()
         self._session_client = None
         self._tx = self._rx = None
+        self._subscribed = False
         self._notify_callback = None
         self._next_query = None
 
     async def stop_notify(self) -> None:
-        rx, client = self._rx, self._session_client
+        rx, client, subscribed = self._rx, self._session_client, self._subscribed
         self.on_disconnect()
-        if client is not None and client.is_connected and rx is not None:
+        if subscribed and client is not None and client.is_connected and rx is not None:
             await client.stop_notify(rx)
 
     async def _queries(self, offsets: tuple[int, ...], *, cleanup: bool = False) -> None:
@@ -839,7 +857,7 @@ class AppController(ProfileExecution[AppProfile], BedController):
                 return None
             return data[14]
         if len(data) == 19:
-            if parser in ("omazz_adjusto_iii", "serta_mp_remote"):
+            if parser in ("omazz_adjusto_iii", "serta_mp_remote", "lotus_slimflex"):
                 return None
             if parser == "ergomotion_app":
                 return data[14] if data[0] == 0xF1 else data[15]
@@ -850,7 +868,7 @@ class AppController(ProfileExecution[AppProfile], BedController):
                     return None
                 return None if data[16] & 2 else data[15]
             return None if data[14] & 32 else data[15]
-        if len(data) == 20 and parser != "serta_mp_remote":
+        if len(data) == 20 and parser not in ("serta_mp_remote", "lotus_slimflex"):
             return data[14]
         if len(data) == 23 and parser in ("omazz_adjusto_iii", "qplus_app"):
             return data[15]
