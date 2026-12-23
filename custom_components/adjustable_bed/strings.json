@@ -7659,6 +7659,12 @@
       "luna_right_snore_count": {
         "name": "Right snore count"
       },
+      "bevmarks_head_massage_level": {
+        "name": "Head massage level"
+      },
+      "bevmarks_foot_massage_level": {
+        "name": "Foot massage level"
+      },
       "luna_head_massage": {
         "name": "Head massage level"
       },
@@ -13810,6 +13816,15 @@
         "state": {
           "normal": "Normal",
           "fast": "Fast"
+        }
+      },
+      "bevmarks_massage_mode": {
+        "name": "Massage mode",
+        "state": {
+          "mode_0": "Mode 0",
+          "mode_1": "Mode 1",
+          "mode_2": "Mode 2",
+          "mode_3": "Mode 3"
         }
       },
       "ghostbed_massage_mode": {
@@ -24193,6 +24208,15 @@
     },
     "truemotion_massage_off": {
       "message": "Start a massage timer before changing the massage level."
+    },
+    "bevmarks_control_unavailable": {
+      "message": "Choose a control and value offered by the selected Bevmarks layout (holds must be 1 to 30,000 milliseconds)."
+    },
+    "bevmarks_gatt_roles": {
+      "message": "This Bevmarks bed does not expose the expected command and status channels."
+    },
+    "bevmarks_layout_required": {
+      "message": "Choose S5-V1 or S5-V2 for this Bevmarks bed in Reconfigure before connecting."
     },
     "flexispot_model_required": {
       "message": "Choose the exact Flexispot bed model in Reconfigure before connecting."
