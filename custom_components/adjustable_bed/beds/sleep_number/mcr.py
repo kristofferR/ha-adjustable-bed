@@ -1866,6 +1866,8 @@ class SleepNumberMcrController(BedController, SleepNumberActions):
             # While this request waits, a slow earlier reply can still arrive in its place.
             self._unanswered = [
                 replace(request, reply_due=max(request.reply_due, reply_due))
+                if (request.node, request.key[0]) == (command_type, request_key[0])
+                else request
                 for request in self._unanswered
                 if request.reply_due > now
             ]
