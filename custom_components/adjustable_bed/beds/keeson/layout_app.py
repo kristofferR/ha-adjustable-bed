@@ -244,12 +244,15 @@ class AppController(ProfileExecution[AppProfile], BedController):
 
             return run
 
+        controls = _APP_CONTROLS
+        if self._zero_g_box:
+            controls = {k: v for k, v in controls.items() if not k.startswith("massage_")}
         specs = [
             catalog_button(
                 a.key,
-                _APP_CONTROLS.get(a.key, (a.name, None))[0],
+                controls.get(a.key, (a.name, None))[0],
                 press(a.key),
-                kind=_APP_CONTROLS.get(a.key, (a.name, None))[1],
+                kind=controls.get(a.key, (a.name, None))[1],
                 hold=ControllerHoldSpec(a.key, 0, _CARD_RELEASE_DELAY_MS)
                 if a.mode in ("held", "held_zeros")
                 else None,

@@ -13,7 +13,7 @@ from __future__ import annotations
 import re
 from typing import Final
 
-from ..catalog_buttons import MUSIC_KEYS
+from ..catalog_buttons import MUSIC_KEYS, Kind, classify
 
 _PREFIXES: Final = ("deviceFunctionItem", "deviceFunctionSofa", "deviceFunction")
 
@@ -143,6 +143,26 @@ _SCREEN: Final[dict[str, str]] = {
 }
 
 
+# The enum's long-press operands: each stores the current position in its preset.
+_PRESET_SAVES: Final = frozenset({
+    0x2B, 0x2C, 0x2D, 0x64, 0x65, 0x66, 0x69, 0x6A, 0x6D, 0x8D, 0x8F,
+    0x92, 0x94, 0x95, 0xB3, 0xBB, 0xF1, 0xF3, 0xF5, 0xF7, 0xF8,
+})
+
+
+def tap_saves(enum: str, code: int) -> bool:
+    """Whether a ``deviceFunction*`` control's own tap saves its position.
+
+    Some layouts list a preset's save as a second control under the preset's
+    name (HCRM's memory 1 is ``2B`` and ``2E``), and FIRM and FRRM swap the two:
+    a tap saves Reading (``F3``) and a long press recalls it (``F2``).
+    """
+    if code not in _PRESET_SAVES:
+        return False
+    control = classify(function_label(enum))
+    return control is not None and control.kind in (Kind.PRESET, Kind.MEMORY)
+
+
 def screen_label(text: str) -> str:
     """Tidy a vendor screen label: one line, no shouting, known typos fixed."""
     words = " ".join(text.split())
@@ -260,6 +280,38 @@ def resource_label(name: str) -> str:
     if save and not label.startswith(("M", "TV", "Zero Gravity", "Anti-snore")):
         label = label[:1].lower() + label[1:]
     return f"Save {label}" if save else label
+
+
+# Later remotes reuse the first ones' single-byte codes for other keys, and the apps keep the
+# first key's resource name ("k_m1_set_old2"). These name such a key after what the app draws.
+# "_btn" keeps the light key the button it was released as, not a light entity.
+REUSED_CODES: Final[dict[str, dict[int, str]]] = {
+    "A3RM": {0x46: "k_ubl_on_off_btn"},
+    "BERM": {
+        0x42: "k_motor3_up_old", 0x43: "k_motor3_down_old",
+        0x44: "k_motor4_up_old", 0x45: "k_motor4_down_old",
+    },
+    "GVRM": {
+        0x31: "k_motor1_up_old", 0x32: "k_motor1_down_old", 0x35: "k_msg1_on_off_old",
+        0x37: "k_msg1_intensity_inc_old", 0x38: "k_msg1_intensity_dec_old",
+        0x42: "k_tv_back_old", 0x43: "k_lounge_back_old", 0x44: "k_zg_back_old",
+        0x45: "k_flat_old", 0x46: "k_ubl_on_off_btn",
+    },
+    "MMRM": {0x49: "k_msg_off_old"},
+    "R2RM": {
+        0x46: "k_ubl_on_off_btn",
+        0x48: "k_msg2_intensity_inc_old", 0x49: "k_msg1_intensity_inc_old",
+        0x4A: "k_msg1_intensity_dec_old", 0x4B: "k_msg2_intensity_dec_old",
+    },
+    "TWRM": {0x32: "k_flat_old"},
+    "TZRM": {0x32: "k_flat_old", 0x42: "k_motor3_up_old", 0x43: "k_motor3_down_old"},
+}
+
+
+def drawn_label(layout: str, code: int | None) -> str | None:
+    """Name the key behind a reused single-byte ``code``; None when the app's own name is right."""
+    drawn = REUSED_CODES.get(layout, {}).get(code) if code is not None else None
+    return resource_label(drawn) if drawn else None
 
 
 # ---------------------------------------------------------------- MH family

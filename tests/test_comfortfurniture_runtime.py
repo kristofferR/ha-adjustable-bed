@@ -175,7 +175,8 @@ async def test_card_lease_stop_invalidates_generation(runtime):
     frames = _written(client)
     index = frames.index("e5fe160000000006")
     assert frames[0] == "e5fe160000000105"
-    assert all(frame == "e5fe160000000006" for frame in frames[index:])
+    # The motor stop and the preset stop, for a preset from before this connection.
+    assert set(frames[index:]) == {"e5fe160000000006", "e5fe1621000000e5"}
 
 
 async def test_all_target_memory_admission_precedes_any_command(runtime):

@@ -195,7 +195,7 @@ async def test_fresh_cleanup_frames_do_not_deliver_the_cancelled_command(hass):
         assert context is not None
         context.cancel_event.set()
         with delivered(results.append):
-            await controller._cleanup(controller._live(), 2, controller._serial, context)
+            await controller._cleanup(controller._live(), (0, 0), controller._serial, context)
 
     try:
         with ready(child), virtual_clock():
