@@ -308,10 +308,14 @@ class PowersBeddingController(KeesonController):
         if context is not None and any(c.cleanup_stop_sent for c in context.preempted_contexts):
             return
         link = self._live()
-        if link.route == "p1" and self._last_preset is not None:
-            await self._send(link, app.normal(link.route, 0x01000000), asyncio.Event())
-        else:
-            await self._release(link)
+        try:
+            if link.route == "p1":
+                await self._send(link, app.normal(link.route, 0x01000000), asyncio.Event())
+        finally:
+            # Without a preset of this connection, either a motor or an
+            # earlier connection's preset may be running.
+            if self._last_preset is None or link.route != "p1":
+                await self._release(link)
         self._last_preset = None
 
     def motor_pulse_settings(self) -> tuple[int, int]:
@@ -709,7 +713,7 @@ class PowersBeddingController(KeesonController):
             alarm_reply = app.is_alarm(link.route, raw)
             # P1 has no header and the app parses only while viewing its alarm tab.
             if alarm_reply:
-                parsed = app.parse_alarm(link.route, raw, self._alarm)
+                parsed = app.parse_alarm(link.route, raw)
                 if parsed is not None:
                     self._alarm = parsed
                     valid = 0 <= parsed.hour <= 23 and 0 <= parsed.minute <= 59

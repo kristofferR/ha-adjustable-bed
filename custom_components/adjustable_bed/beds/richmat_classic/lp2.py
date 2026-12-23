@@ -467,7 +467,12 @@ class Lp2Controller(RichmatClassicController):
             self._gesture(node, selected, long=long, held=held, head=head, flag=flag)
             for selected in wires
         )
-        if held and any(g.once or g.status != 1 for g in gestures):
+        # A key with its own Hold mode gesture may be a single press there, such as a save.
+        if (
+            held
+            and not super()._button(node).hold_affected
+            and any(g.once or g.status != 1 for g in gestures)
+        ):
             raise ValueError("This control does not support held execution")
         context = current_command_context()
         if context and context.lease and any(g.once or g.status != 1 for g in gestures):

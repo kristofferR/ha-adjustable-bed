@@ -234,7 +234,7 @@ class BetterLiving2Controller(KeesonController):
                     catalog_button(
                         "betterliving2_stop_preset",
                         "Stop preset",
-                        lambda c: require(c).tap(app.P1_PRESET_STOP),
+                        lambda c: require(c).stop_preset(),
                         kind=Kind.PRESET,
                     ),
                     massage_button(
@@ -515,17 +515,21 @@ class BetterLiving2Controller(KeesonController):
                 return
 
     async def _cleanup(
-        self, link: Link, count: int, serial: int, context: CommandContext | None = None
+        self,
+        link: Link,
+        words: tuple[int, ...],
+        serial: int,
+        context: CommandContext | None = None,
     ) -> None:
         async def send() -> None:
             failure: Exception | None = None
-            for index in range(count):
+            for index, word in enumerate(words):
                 if index:
                     await asyncio.sleep(app.RELEASE_MS / 1000)
                 try:
                     await self._send(
                         link,
-                        app.command(self.wire, 0),
+                        app.command(self.wire, word),
                         asyncio.Event(),
                         serial=serial,
                         cleanup=True,
@@ -546,7 +550,7 @@ class BetterLiving2Controller(KeesonController):
         *,
         duration_ms: int = 0,
         interval_ms: int = 100,
-        releases: int = 0,
+        releases: tuple[int, ...] = (),
         recall: bool = False,
         expected: Link | None = None,
         receive_kind: str | None = None,
@@ -652,7 +656,9 @@ class BetterLiving2Controller(KeesonController):
             finally:
                 try:
                     if admitted and releases and (reached_wire or not frames):
-                        await self._cleanup(link, releases, serial, context)
+                        # The zero word after a P1 recall does not stop the preset.
+                        stops = not (recall and self.wire == "P1")
+                        await self._cleanup(link, releases, serial, context if stops else None)
                 finally:
                     if admitted and self._serial == serial:
                         self._active_cancel = None
@@ -697,7 +703,7 @@ class BetterLiving2Controller(KeesonController):
             (app.command(self.wire, words[direction == "down"]),),
             duration_ms=self.leased_hold_ms(duration_ms),
             interval_ms=screen.refresh_ms,
-            releases=2,
+            releases=(0, 0),
         )
 
     async def _preset(self, preset: Preset) -> None:
@@ -707,13 +713,16 @@ class BetterLiving2Controller(KeesonController):
         if name not in app.PRESETS[self.wire]:
             raise ValueError("Unknown BetterLiving2 preset")
         if self.wire == "P1" and self._active_recall == name:
-            self._active_recall = None
-            await self.tap(app.P1_PRESET_STOP)
+            await self.stop_preset()
         else:
             await self._run(
-                (app.command(self.wire, app.PRESETS[self.wire][name]),), releases=1, recall=True
+                (app.command(self.wire, app.PRESETS[self.wire][name]),), releases=(0,), recall=True
             )
             self._active_recall = name
+
+    async def stop_preset(self) -> None:
+        self._active_recall = None
+        await self.tap(app.P1_PRESET_STOP)
 
     async def preset_memory(self, memory_num: int) -> None:
         self.validate_memory_recall(memory_num)
@@ -726,6 +735,7 @@ class BetterLiving2Controller(KeesonController):
     async def program(self, name: str) -> None:
         if name not in app.PROGRAM[self.wire]:
             raise ValueError("Unknown BetterLiving2 programmable preset")
+        self._active_recall = None  # The app's next tap after a save recalls the preset.
         await self._run(
             (app.command(self.wire, app.PROGRAM[self.wire][name]),),
             duration_ms=app.PROGRAM_DURATION_MS,
@@ -745,7 +755,9 @@ class BetterLiving2Controller(KeesonController):
                 self._completed_cleanup = None
                 self._active_recall = None
                 return
-        await self._run((), releases=2, cancel_override=asyncio.Event())
+        # On P1 the zero word releases motors only; a running preset has its own stop.
+        preset_stop = (app.P1_PRESET_STOP,) if self.wire == "P1" else ()
+        await self._run((), releases=(*preset_stop, 0, 0), cancel_override=asyncio.Event())
         self._active_recall = None
 
     async def tap(self, word: int) -> None:
@@ -1056,7 +1068,7 @@ class BetterLiving2Controller(KeesonController):
                         async with asyncio.timeout(12):
                             async with self._operation_lock:
                                 if self._serial == serial and self._link is link:
-                                    await self._cleanup(link, 1, serial)
+                                    await self._cleanup(link, (0,), serial)
                                     latest, self._pending_alarm = self._pending_alarm, None
                                     if latest is not None and self._notify_token is token:
                                         self._live(link)

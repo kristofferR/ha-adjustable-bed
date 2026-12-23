@@ -413,10 +413,7 @@ class VivaSleepController(BedgearController):
         await self.set_light_color_with_level((0, 0, 0), 255)
 
     async def set_light_color(self, rgb_color: tuple[int, int, int]) -> None:
-        await self.set_light_color_with_level(
-            rgb_color,
-            self._light_selection.level if self._light_selection.level is not None else 255,
-        )
+        await self.set_light_color_with_level(rgb_color, self._light_selection.level or 255)
 
     async def set_light_level(self, level: int) -> None:
         if not self.profile.brightness:

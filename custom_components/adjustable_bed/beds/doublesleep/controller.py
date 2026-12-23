@@ -1152,6 +1152,8 @@ class DoubleSleepController(ProfileExecution[OkinNFrameProfile], BedController):
             return False
         if index in range(79, 91) and not self.ui.sonic_ui:
             return False
+        if index == 32 and self.protocol == "p1":
+            return False  # This box has no such key: the app's button sends nothing.
         return not (index in (28, 29, 31, 32, 35, 36, 37, 38, 40, 41) and self.ui.sonic_ui)
 
     @property

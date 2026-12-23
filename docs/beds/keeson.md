@@ -1948,8 +1948,9 @@ combined control. These controls share one stream and global release; there is
 no arbitrary multi-axis composition. All five named presets support save and
 recall. The indexed Memory action maps only to the named Memory target.
 A second recall of the same selected preset sends preset stop, and so does Stop
-while a preset started in the same BLE session runs; Stop preset sends it at any
-time. Saves send once, without
+while a preset runs. On a new connection, which may follow a preset that still
+runs, Stop sends preset stop and then the movement release; Stop preset sends
+preset stop at any time. Saves send once, without
 an automatic recall. Reset keeps the app's label and asks for confirmation in the
 native card. Its physical effect is unknown, so it is a diagnostic entity,
 disabled by default: enable it before it appears. No factory-reset or
@@ -2619,10 +2620,9 @@ physical meaning is assumed for it.
   foot 0-45°, and writes one pulse target on release, to the current session
   only. It sends no movement or zero-key frame. A button press holds for the
   pulse count × 200 ms.
-- Cancelling an edit through Home Assistant still writes its target. That write
-  satisfies only the STOP that cancelled it (same scheduler, STOP epoch and
-  session, including a paired group); a later genuine STOP still sends the zero
-  key frame.
+- Letting go, or pressing another button, still writes the target of the edit and
+  sends no zero-key frame. Every Stop writes the target too, and then the zero-key
+  frame.
 
 #### Memory
 
@@ -2737,6 +2737,8 @@ the `keeson` `ergomotion` variant, which uses the [Ergomotion](#ergomotion) prof
 **Status:** Not yet tested
 
 Bed type `row_control`. The Zero-G Box layout has no **Massage timer** sensor.
+Its keys `massage_head` and `massage_foot` tilt the whole bed up and down. Only
+the app's code calls them massage; the remote on screen shows a tilting bed.
 
 #### Controls
 
@@ -2760,8 +2762,8 @@ Bed type `row_control`. The Zero-G Box layout has no **Massage timer** sensor.
 | Massage Foot | `massage_foot` | `0x400` | `E5 FE 16 00 04 00 00 02` | `pulse` | Elevate, Lifestyle, Curve, Lifestyle Plus |
 | Light | `light` | `0x20000` | `E5 FE 16 00 00 02 00 04` | `single` | Curve, Lifestyle Plus, Zero-G Box |
 | Lounge | `lounge` | `0x10000` | `E5 FE 16 00 00 01 00 05` | `held` | Zero-G Box |
-| Massage Head | `massage_head` | `0x50` | `E5 FE 16 50 00 00 00 B6` | `held` | Zero-G Box |
-| Massage Foot | `massage_foot` | `0xa0` | `E5 FE 16 A0 00 00 00 66` | `held` | Zero-G Box |
+| Whole bed tilt up | `massage_head` | `0x50` | `E5 FE 16 50 00 00 00 B6` | `held` | Zero-G Box |
+| Whole bed tilt down | `massage_foot` | `0xa0` | `E5 FE 16 A0 00 00 00 66` | `held` | Zero-G Box |
 <!-- /generated -->
 
 ### Ergo Slim
@@ -6152,6 +6154,11 @@ timer and unowned delayed recall STOP. Ending refresh alone is not known to be a
 physical STOP. Renewable holds are restricted to the six named movement
 controls; they do not assert renewable generic timed movement.
 
+On P1, pressing the same preset again sends the preset stop, as in the app.
+Saving the preset or pressing **Stop preset** makes the next press recall it.
+Stop sends the preset stop and then the movement release, because the zero word
+that follows every P1 recall does not stop the preset.
+
 #### Evidence
 
 Based on BetterLiving2 1.3.0 (`com.ore.betterliving2`). Hardware is not yet
@@ -6814,7 +6821,7 @@ control, the 3-motor layout adds the head, and the 4-motor layout adds waist
 and lumbar. Motor position feedback is unavailable.
 
 P1 recalls and programs Flat, Zero Gravity, M1 and M2. A second press of the
-same recalled preset sends STOP. P1 also provides separate head, foot and
+same recalled preset sends STOP, except after **Stop** or a save. P1 also provides separate head, foot and
 wave massage levels, massage start and stop, three timer durations, and
 light on and off with assumed state. P2 holds Flat, Zero Gravity, M1 and M2
 and provides held massage toggle, timer, wave, head and foot controls. P2 has
@@ -6970,7 +6977,8 @@ captured after connection, including for offline paired-side entities.
 Both routes expose back/feet plus the selected screen's combined, head, waist
 or lumbar controls. The waist label uses head/neck artwork in the app; actual
 linkage still needs testing. P1 recalls M1/M2/Zero G/Flat with one packet and
-stops a repeated tap of the same target. Each can be programmed independently.
+stops a repeated tap of the same target, except after **Stop** or a save. Each
+can be programmed independently.
 P2 holds TV/Anti Snore/Zero G/Flat and offers no programming. Its alarm label ZG
 uses a different action from its Anti Snore preset, so the integration preserves
 both paths.
@@ -7877,11 +7885,13 @@ light, massage and alarm state becomes unknown on disconnect.
 #### Timing
 
 See the generated schedules above. Repeating the same preset sends the distinct
-preset-cancel key. Movement and lighting preserve that preset selection. Explicit
-STOP cancels a preset started in the current session; the separate Cancel preset
-button sends that key unconditionally. Held movement always finishes with its
-zero-key release, including cancellation and write failure, while that exact
-connection is still current. Cleanup never transfers to a replacement connection.
+preset-cancel key. Movement and lighting preserve that preset selection.
+Explicit STOP cancels a running preset. On a new connection, which may follow a
+preset that still runs, it sends the preset-cancel key and then the zero key.
+The separate Cancel preset button sends the preset-cancel key unconditionally.
+Held movement always finishes with its zero-key release, including cancellation
+and write failure, while that exact connection is still current. Cleanup never
+transfers to a replacement connection.
 
 #### Notifications
 
@@ -8580,12 +8590,13 @@ level or wrap count. P1 lighting is on/off; P2/P3 lighting is a toggle.
 
 #### Timing
 
-Movement refreshes at the cadence above and releases with two driver STOPs.
-Home Assistant completes release after cancellation on the original link.
-Preset taps send once. Repeating the same P1 preset tap sends its separate
-preset-stop word. Saving zero gravity or memory holds the save word for six
-seconds; release ends refresh without an additional STOP frame. No save ACK
-or hardware completion is implied.
+Movement refreshes at the cadence above and releases with two driver STOPs. Home
+Assistant completes release after cancellation on the original link. Preset taps
+send once. Repeating the same P1 preset tap sends its separate preset-stop word.
+Stop sends that word too while a P1 preset runs; when no preset was started on
+this connection, the two driver STOPs follow it. Saving zero gravity or memory
+holds the save word for six seconds; release ends refresh without an additional
+STOP frame. No save ACK or hardware completion is implied.
 
 P1 massage start writes the timer when needed, waits 100 ms, then sends foot,
 head and wave levels twice each, with 100 ms between zone groups. Stop sends
@@ -8602,12 +8613,12 @@ alarm reply cannot stop a later movement.
 #### Notifications
 
 P1 alarm replies have no header test, require ten bytes, and use signed time
-fields. Its `FF` weekday reply means disabled even though an all-days write
-uses that value. P2 recognizes `ED 80 03` alarms and retains previously selected
-wake modes; P3 recognizes `A5 0C` and clears old modes. Short replies are
-ignored safely. P2/P3 massage parsers retain the source's signed arithmetic and
-show level and timer indicators. Those indicators are not measured countdowns.
-No route reports measured motor position, battery or other bed sensors.
+fields. Its `FF` weekday reply means disabled even though an all-days write uses
+that value. P2 recognizes `ED 80 03` alarms and P3 recognizes `A5 0C`; each
+reply names one wake action. Short replies are ignored safely. P2/P3 massage
+parsers retain the source's signed arithmetic and show level and timer
+indicators. Those indicators are not measured countdowns. No route reports
+measured motor position, battery or other bed sensors.
 
 Raw route and alarm fields stay in diagnostics. State set by P1 commands is
 assumed state, cleared on disconnect. No checksum validation, receive
@@ -9084,9 +9095,9 @@ A one-shot uses today's bit when its local time is still ahead and tomorrow's
 bit otherwise.
 
 Massage replies use `A5 0B 0E`, `ED FE 16` or `F4 FE 16`. The app
-interprets A5 header bytes as values, which yields inactive massage without a
-recognized intensity or mode. ED packs the mode and timer into the high and low
-nibbles of byte 14. F4 reads the little-endian timer counter at bytes 14–17 and
+reads the A5 report's header bytes as its values, which always looks like
+massage off. Home Assistant leaves that report out instead.
+ED packs the mode and timer into the high and low nibbles of byte 14. F4 reads the little-endian timer counter at bytes 14–17 and
 mode at byte 21. FFE4 carries both alarm and massage reports.
 
 #### Evidence
@@ -9149,8 +9160,7 @@ response. There is no app initialization write or bond handshake.
 | massage foot down | `0x01000000` | `E6 FE 16 00 00 00 01 00 04` |
 | massage head up | `0x00000800` | `E6 FE 16 00 08 00 00 00 FD` |
 | massage head down | `0x00800000` | `E6 FE 16 00 00 80 00 00 85` |
-| massage wave next | `0x00400000` | `E6 FE 16 00 00 40 00 00 C5` |
-| massage wave previous | `0x10000000` | `E6 FE 16 00 00 00 10 00 F5` |
+| massage wave | `0x10000000` | `E6 FE 16 00 00 00 10 00 F5` |
 
 | App version | Motor count | Memory A | Memory B | Complete 23-byte report |
 |---|---|---|---|---|
@@ -9178,9 +9188,9 @@ card can hold each of the five presets. A held preset repeats the recall frame.
 Whether a full hold stores a position on the receiver remains unverified.
 
 The bed light and massage master each have a toggle button. Head and foot
-massage provide increase and decrease buttons. Wave and timer buttons step
-through the bed's choices. There are no absolute lighting, massage or timer
-settings.
+massage provide increase and decrease buttons. One wave button and one timer
+button step through the bed's choices. There are no absolute lighting, massage
+or timer settings.
 
 #### Timing
 
@@ -9274,7 +9284,7 @@ available, and subscribes to reports before accepting commands.
 | massage foot down | `0x01000000` | `E6 FE 16 00 00 00 01 00 04` |
 | massage head up | `0x00000800` | `E6 FE 16 00 08 00 00 00 FD` |
 | massage head down | `0x00800000` | `E6 FE 16 00 00 80 00 00 85` |
-| Wave | `0x10000000` | `E6 FE 16 00 00 00 10 00 F5` |
+| massage wave | `0x10000000` | `E6 FE 16 00 00 00 10 00 F5` |
 
 | App version | Motor count | Memory A | Memory B | Complete 23-byte report |
 |---|---|---|---|---|
@@ -9947,7 +9957,9 @@ cleanup attempts two immediate manual movement STOP frames on the original
 connection after a movement write was submitted. Position recall starts with
 one write and uses its own single STOP frame. The connection holds the
 last recall for the repeat-tap gesture, and disconnect clears that state.
-Starting manual movement after a recall sends position STOP first.
+Starting manual movement after a recall sends position STOP first. Stop on a new
+connection, which may follow a recall that still runs, sends position STOP and
+then the movement STOP frames.
 Memory and Flat saves each make two immediate attempts on the same connection.
 
 #### Notifications

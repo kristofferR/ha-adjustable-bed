@@ -44,7 +44,7 @@ from ..entity_specs import (
     MotorControlSpec,
 )
 from ..richmat.controller import RichmatController
-from ..richmat.labels import function_label
+from ..richmat.labels import function_label, tap_saves
 from .profiles import RichmatAction, RichmatProductProfile, get_product_profile
 from .protocol import (
     Notification,
@@ -466,6 +466,11 @@ class RmcontrolController(RichmatController):
         actions = sorted(
             self.product_profile.actions, key=lambda a: a.getter != "get _ detailsPageDisplayList"
         )
+        saved = {
+            self._frames(action, False)[0]: function_label(action.action)
+            for action in actions
+            if _is_transport_action(action) and tap_saves(action.action, action.short_opcode)
+        }
         for action in actions:
             if not _is_transport_action(action):
                 continue
@@ -479,14 +484,23 @@ class RmcontrolController(RichmatController):
             getter_key = action.getter.removeprefix("get _ ")
             action_key = action.action.removeprefix("deviceFunction")
             label = function_label(action.action)
-            for long_press in gestures:
+            tap_save = tap_saves(action.action, action.short_opcode)
+            # Where a tap saves and a long press recalls, each button does what it says.
+            swapped = tap_save and len(gestures) == 2 and _long_press_saves(action, label)
+            for button_long in gestures:
+                long_press = button_long != swapped
                 frames = self._frames(action, long_press)
                 if frames[0] == MUSIC_LOCK_CODE or frames in sent.setdefault(action.action, set()):
                     continue
+                # On this receiver another control's save can have this very code.
+                other_save = None if tap_save else saved.get(frames[0])
                 sent[action.action].add(frames)
-                others = set(shown.setdefault((action.action, long_press), set()))
-                shown[(action.action, long_press)].add(frames)
-                saves = long_press and _long_press_saves(action, label)
+                saves = other_save is not None or tap_save and not long_press or (
+                    long_press and not tap_save and _long_press_saves(action, label)
+                )
+                group = (action.action, button_long or saves)
+                others = set(shown.setdefault(group, set()))
+                shown[group].add(frames)
 
                 async def press(
                     ctrl: BedController,
@@ -502,9 +516,9 @@ class RmcontrolController(RichmatController):
 
                 long_only = action.operate == "longPress"
                 name = (
-                    "Save " + label
+                    "Save " + (other_save or label)
                     if saves
-                    else label + (" (long press)" if long_press and not long_only else "")
+                    else label + (" (long press)" if button_long and not long_only else "")
                 )
                 if others:
                     # Another command under a listed control's name: an extra.
@@ -514,15 +528,25 @@ class RmcontrolController(RichmatController):
                     catalog_button(
                         # The product-action namespace keeps earlier unique IDs.
                         f"product_action_rmcontrol_{getter_key}_{action_key}_{action.occurrence}"
-                        f"_{'long' if long_press else 'short'}".lower(),
+                        f"_{'long' if button_long else 'short'}".lower(),
                         name,
                         press,
                         kind=Kind.SAVE if saves else Kind.EXTRA if others else None,
                         # Another long operand's effect is unnamed: there to enable.
-                        enabled=not others and (not long_press or long_only or bool(saves)),
+                        enabled=not (others or other_save)
+                        and (not button_long or long_only or bool(saves)),
                     )
                 )
         return unique_buttons(specs)
+
+    @property
+    def newly_enabled_entities(self) -> frozenset[tuple[str, str]]:
+        # A recall or save listed second under its name was once a disabled extra.
+        return frozenset(
+            ("button", spec.key)
+            for spec in self.controller_button_specs
+            if spec.entity_registry_enabled_default
+        )
 
     @property
     def motor_control_specs(self) -> tuple[MotorControlSpec, ...]:

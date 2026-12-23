@@ -232,9 +232,13 @@ class OreDualRouteController(OreComfortBedController):
         if self._capture_link().route == "P2":
             await self._hold(self._p2_presets[name])
         else:
-            word = 0 if self._last_preset == name else app.P1_RECALL[name]
-            self._last_preset = None if word == 0 else name
-            await self._send_single(word)
+            again = self._last_preset == name
+            await self._send_single(0 if again else app.P1_RECALL[name])
+            self._last_preset = None if again else name
+
+    async def stop_all(self) -> None:
+        self._last_preset = None
+        await super().stop_all()
 
     async def preset_flat(self) -> None:
         await self._preset("flat")
@@ -250,6 +254,8 @@ class OreDualRouteController(OreComfortBedController):
     async def _save(self, name: str) -> None:
         if self._capture_link().route != "P1":
             raise ValueError(f"{self._app.name} P2 has no programmable presets")
+        # The app's next tap after a save recalls the preset.
+        self._last_preset = None
         await self._send_single(app.P1_SAVE[name])
 
     async def program_memory(self, memory_num: int) -> None:

@@ -58,6 +58,8 @@ class LocalState:
     rgb: tuple[int, int, int] = (255, 255, 255)
     brightness: int = 128
     packed: int = -128
+    # The last color and level that were not dark, to turn on with.
+    lit: tuple[tuple[int, int, int], int] = ((255, 255, 255), 128)
     minutes: dict[str, int] = field(default_factory=lambda: dict.fromkeys(MODES, 10))
     zone: str = "all"
     sleep_minutes: int = 1
@@ -394,6 +396,9 @@ class EasyCtrlController(ProfileExecution[app.EasyCtrlProfile], SynDataControlle
     async def lights_on(self) -> None:
         if not self.supports_lights:
             raise invalid("easyctrl_control")
+        if self.profile.rgb and not (any(self.local.rgb) and self.local.brightness):
+            await self.set_light_color_with_level(*self.local.lit)
+            return
         with self._sent(UNDER_BED_LIGHTS_ON(True)):
             await self._control(
                 app.CONTROL_CODES["light_on"], 0 if self.profile.key == 14 else self.local.packed
@@ -415,19 +420,23 @@ class EasyCtrlController(ProfileExecution[app.EasyCtrlProfile], SynDataControlle
         packed = carrier.rgb_parameter(*rgb_color, level)
         link = self._live()
 
+        lit = any(rgb_color) and level > 0
+
         def commit() -> None:
             self.local.rgb, self.local.brightness, self.local.packed = rgb_color, level, packed
+            if lit:  # Black and level 0 are nothing to turn on with.
+                self.local.lit = rgb_color, level
 
         with self._sent(
             UNDER_BED_LIGHTS_RGB(rgb_color),
             LIGHT_LEVEL(level),
-            UNDER_BED_LIGHTS_ON(True),
+            UNDER_BED_LIGHTS_ON(lit),
             commit=commit,
         ):
             await self._control(app.CONTROL_CODES["light_on"], packed, link=link)
 
     async def set_light_color(self, rgb_color: tuple[int, int, int]) -> None:
-        await self.set_light_color_with_level(rgb_color, self.local.brightness)
+        await self.set_light_color_with_level(rgb_color, self.local.brightness or 255)
 
     async def set_light_level(self, level: int) -> None:
         await self.set_light_color_with_level(self.local.rgb, level)

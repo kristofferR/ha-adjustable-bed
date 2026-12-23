@@ -159,8 +159,10 @@ def _check_products(sid: str, rows: dict, writes: Writes) -> None:
         assert writes["preset_reading"] == _burst(saves["reading"]) + _burst(_SPEAK, 407)
     assert {key for key in rows if key.startswith("save:")} == {f"save:{key}" for key in saves}
     for key, frame in saves.items():
-        # Speech is sticky. Selecting button again restores a full programming hold.
-        assert writes[f"button:rize_home_save_{key}"] == _burst(frame) + _burst(_SPEAK, 6000)
+        # Speech is sticky and only changes the release: a save still holds its recall.
+        assert writes[f"button:rize_home_save_{key}"] == _burst(frame, count=30) + _burst(
+            _SPEAK, 6000
+        )
         assert writes[f"save:{key}"] == _burst(frame, count=30) + _burst(_STOP, 6000)
     assert writes["button:rize_home_reset_memories"] == _burst("050208001000", count=30) + _burst(
         _SPEAK, 6000

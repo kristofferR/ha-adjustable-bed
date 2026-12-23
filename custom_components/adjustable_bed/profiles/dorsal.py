@@ -42,6 +42,20 @@ class Product:
 
 type ActionRow = tuple[str, Opcode | None, Opcode | None, Opcode | None, Release]
 type ProfileRow = tuple[str, dict[str, int]]
+# A tap and a long press that one product sends in place of the shared control's.
+type CodeRow = tuple[Opcode, Opcode | None]
+
+
+def _with_codes(control: Control, row: CodeRow | None) -> Control:
+    if row is None:
+        return control
+    tap, long = ((code[0], code[1]) if code is not None else None for code in row)
+    return replace(
+        control,
+        short=tap if control.short is not None else None,
+        sustain=tap if control.sustain is not None else None,
+        long=long,
+    )
 
 
 @cache
@@ -67,8 +81,12 @@ def products() -> dict[str, Product]:
         layout: tuple(controls[key] for key in keys)
         for layout, keys in cast("dict[str, list[str]]", catalog["layouts"]).items()
     }
+    codes = cast("dict[str, dict[str, CodeRow]]", catalog["codes"])
     return {
-        code: Product(layouts[layout], modes)
+        code: Product(
+            tuple(_with_codes(item, codes.get(code, {}).get(item.key)) for item in layouts[layout]),
+            modes,
+        )
         for code, (layout, modes) in cast("dict[str, ProfileRow]", catalog["profiles"]).items()
     }
 

@@ -300,8 +300,9 @@ _HHC_COMMANDS = {
 
 
 def _resolve_hhc(name: str) -> MotoSleepProfile:
-    c16 = name[16] if len(name) > 16 else ""
-    c18 = name[18] if len(name) > 18 else ""
+    # A missing character is a space, which no rule matches.
+    padded = name.ljust(19)
+    c16, c18 = padded[16], padded[18]
     is_new = len(name) > 26 and name[26] == "I"
 
     if c16 in "FGH":

@@ -424,6 +424,24 @@ async def test_stop_and_disconnect_clear_cache_without_a_reconnect_query(runtime
         await co.async_execute_controller_command(lambda ctrl: ctrl.set_sync(False))
 
 
+async def test_light_turns_on_visibly_after_its_level_was_set_to_zero(runtime, clock):
+    hass, co = runtime
+    await install(co, name(mode="M"))
+    light = AdjustableBedLight(co, LIGHT_DESCRIPTION)
+    light.hass = hass
+    light.async_write_ha_state = MagicMock()
+    light.async_get_last_state = AsyncMock(return_value=None)
+    await light.async_added_to_hass()
+    await light.async_turn_on(rgb_color=(255, 0, 0), brightness=255)
+    lit = writes(co).copy()
+    await co.async_execute_controller_command(lambda ctrl: ctrl.set_light_level(0))
+    assert co.controller_state[UNDER_BED_LIGHTS_ON] is False
+    co.client.write_gatt_char.reset_mock()
+    await light.async_turn_on()
+    assert writes(co)[-3:] == lit[-3:]
+    assert co.controller_state[UNDER_BED_LIGHTS_ON] is True
+
+
 async def test_native_rgb_off_preserves_the_last_on_color(runtime, clock):
     hass, co = runtime
     bed = await install(co, name(mode="M"))

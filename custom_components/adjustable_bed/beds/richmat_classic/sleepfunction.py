@@ -589,7 +589,7 @@ class SleepFunctionController(ResourceBedController):
             labels = {
                 "37": "Increase head massage",
                 "31": "Head up",
-                "35": "Head massage off",
+                "35": "Head massage on/off",
                 "32": "Head down",
                 "38": "Decrease head massage",
             }
