@@ -109,6 +109,7 @@ if TYPE_CHECKING:
     from .logicdata.air_pump import LogicdataAirPumpController as LogicdataAirPumpController
     from .logicdata.app import LogicdataAppController as LogicdataAppController
     from .logicdata.controller import LogicdataController as LogicdataController
+    from .lotus_slimflex import LotusSlimflexController as LotusSlimflexController
     from .luniosmart.controller import LunioSmartController as LunioSmartController
     from .majestichome.controller import MajesticHomeController as MajesticHomeController
     from .malouf.app import MaloufAppController as MaloufAppController
@@ -259,6 +260,7 @@ _EXPORT_MODULES = {
     'ErgoBQController': 'ergobq.controller',
     'ErgoSlimController': 'ergo_slim',
     'TempurAUController': 'tempur_au',
+    "LotusSlimflexController": "lotus_slimflex",
     "CasperBaseController": "casper_base.controller",
     "HushBaseController": "hush_base.controller",
     "SilkSnowController": "casper_base.silksnow",
@@ -422,6 +424,7 @@ __all__ = [
     'ErgoBQController',
     'ErgoSlimController',
     'TempurAUController',
+    "LotusSlimflexController",
 
     # Base class
     "BedController",

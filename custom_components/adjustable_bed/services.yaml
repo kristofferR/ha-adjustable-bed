@@ -7349,6 +7349,70 @@ king_care:
       selector:
         boolean:
 
+sleepyq:
+  fields:
+    device_id:
+      required: true
+      selector:
+        device:
+          integration: adjustable_bed
+    action:
+      required: true
+      selector:
+        select:
+          options: [air_top_up, automatic, automatic_hours]
+          translation_key: sleepyq_action
+    enabled:
+      selector:
+        boolean:
+    time:
+      selector:
+        time:
+    end_time:
+      selector:
+        time:
+    weekdays:
+      selector:
+        select:
+          multiple: true
+          options: [monday, tuesday, wednesday, thursday, friday, saturday, sunday]
+          translation_key: weekday
+    mattress_side:
+      selector:
+        select:
+          options: [left, right]
+          translation_key: side
+    mode:
+      selector:
+        select:
+          options: ["off", adaptive, sleep, sleep_aid]
+          translation_key: sleepyq_mode
+    sex:
+      selector:
+        select:
+          options: [male, female]
+          translation_key: sleepyq_sex
+    age:
+      selector:
+        number:
+          min: 1
+          max: 120
+          mode: box
+    height:
+      selector:
+        number:
+          min: 100
+          max: 250
+          unit_of_measurement: cm
+          mode: box
+    weight:
+      selector:
+        number:
+          min: 10
+          max: 250
+          unit_of_measurement: kg
+          mode: box
+
 smartlife_command:
   fields:
     device_id:

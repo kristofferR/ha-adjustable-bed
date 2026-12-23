@@ -87,6 +87,12 @@ then queries an unsigned byte on a second service. A raw byte writer can
 serialize a precomputed opcode, but neither the pressure encoder nor the
 status decoder matches the [Neuma vectors](../../tests/neuma_vectors.py).
 
+[Teralife](../beds/teralife.md) uses `codec/teralife.py`. None of the existing
+encoders builds its fixed-length frames, which hold an opcode, plain arguments
+and zero padding without a checksum. The CheersSleep serial encoder happens to
+produce the timer button of one side, but no level, zone or power frame in the
+[Teralife vectors](../../tests/teralife_vectors.py).
+
 Spirit Adaptix, Swiss Sense, OCTO-Intelligent Home and PMT send the same seven
 keys in the frame the Octo Star2 controller wrote as literals. Six of them equal
 its motor frames, so all build through `codec/octo_star2.py`, and the seventh is
@@ -267,7 +273,9 @@ frames is profile data. LowRider's Flat timers and massage levels stay its own.
 iFit Transformer 1.0 (4) reproduces all 40 of its command arrays through
 `codec/okin_5a.py`. It opens, repeats and closes a session as the other iFlex
 apps do, so it is a profile on their shared controller. iFit's keys are the
-same, but its refresh times, save gesture and light timing are not. See
+same, but its refresh times, save gesture and light timing are not. The older
+package `com.rle.beddingworld.iFit` 1.0 (2) sends the same 40 arrays with the same
+timing, so it uses this profile too. See
 [iFit Transformer](../beds/okin-5a.md#ifit-transformer).
 
 ## Snore Monitor BED records
@@ -472,6 +480,7 @@ Two payload shapes address the controller: `STANDARD` (`01`) and `BILATERAL`
 | `recall` | Presets and memory recall: repeats, release delay and release frame |
 | `memory_save`, `memory_slots`, `memory_payload` | Memory programming and capacity |
 | `massage_levels` | Wire byte for each user-facing level |
+| `motion_payload` | Payload of every motor frame, for an app that picks it by bed instead of layout |
 | `fixed_rate` | Repeats keep absolute offsets instead of waiting after each write |
 | `bootstrap` | Queries sent after notifications start |
 | `name_rule` | Device names the app accepts |
@@ -484,6 +493,7 @@ Two payload shapes address the controller: `STANDARD` (`01`) and `BILATERAL`
 | `DREAMOTION` | Dreamotion 1.0.5 |
 | `DREAMHD` | Dream Motion HD 1.0.4 |
 | `DREAM_MOTION` | Dream Motion 2.4.3 (bed type `dream_motion`) |
+| `DREAM_RELAX`, `DREAM_RELAX_MIDDLE_RAIL` | Dream Relax 1.0.1 (bed type `dream_relax`) |
 
 Bed types, transports, layouts, hold and release timing, recall and save timing,
 memory slots and massage levels are generated from these definitions into the
@@ -919,6 +929,15 @@ Kenko Patto Relax can report light settings even though only its built-in
 routines write them. The manual gate stays separate from the receiver flags
 that filter routine writes.
 
+Vida Mais, Haiflex, Damie, Trinomio, Plenosono, 7Connect and Sleep AZ ship the
+same protocol code. Their profiles add the body picture's point names, the
+sections a build switches off and Sleep AZ's day codes. Ativitá Lite sends the
+same records from older code. It reproduces through the same encoders, so it is a
+profile too, with its own status reader: every `N` hides a row, nothing shows
+before its report, and `Z` ends the status. Home Assistant adds two safeguards to
+these eight profiles. It stops a running motor before another direction and sends
+a stop first when the link was lost during a movement.
+
 ## AMINACH Basic and Platinum
 
 AMINACH Platinum 1.36 adds `codec/aminach.py`. None of the existing codecs
@@ -985,14 +1004,16 @@ and timing; the shared SynData physical-session base fences both app controllers
 The EasyCtrl extension owns its parser, alarm calendar and release gestures,
 including model 300's unconditional incrementing STOP triplet.
 
-RMT-Relax v1.202202101448, 芝华仕智能床-Z系 v1.202112141512 and 博蕊斯 V1.0 reproduce
-every frozen frame through the same `p1` carrier, so they add no wire format.
-`profiles/relax_remote.py` holds each app's model table, press and release.
-`codec/relax_remote.py` holds the serial counters of the first two apps and the
-storage bed's password. 博蕊斯 counts like EasyCtrl and uses its counters and
-clock calculation. `beds/syndata.py` holds the press loop and release burst that
-this family and EasyCtrl share. `tests/fixtures/relax_remote.json` holds the
-frozen vectors and model tables.
+RMT-Relax v1.202202101448, 芝华仕智能床-Z系 v1.202112141512, 博蕊斯 V1.0 and
+恩沃智能家居 1.2 reproduce every frozen frame through the same `p1` carrier, so
+they add no wire format. 索菲尼 V1.0 is 博蕊斯 under another name: all 59 beds and
+sofas both list are identical, so it extends that profile by its one extra model. `profiles/relax_remote.py` holds each app's model table,
+press and release. `codec/relax_remote.py` holds the serial counters of the first
+two apps, the storage bed's password and 恩沃智能家居's reports. 博蕊斯 and
+恩沃智能家居 count like EasyCtrl and use its counters and clock calculation.
+`beds/syndata.py` holds the press loop and release burst that this family and
+EasyCtrl share. `tests/fixtures/relax_remote.json` holds the frozen vectors and
+model tables.
 
 ## Cosyworld Smart Control
 
@@ -1071,6 +1092,11 @@ The shared-runtime extension keeps signed parser quirks, local favorite/name
 persistence, primary ownership, ordered HA pairing and the complete alarm write
 sequence without an application ACK wait. Source-complete does not mean hardware
 verified. See the [Tempur profile](../beds/linak.md#tempur-relax-control).
+
+AA Control My Bed 4.0.5 and Tempur Relax Control 2.2.0 are older apps for the
+same beds. `codec/linak.py` reproduces every frozen frame of both, so they extend
+the choices of their current versions instead of adding their own. Where an older
+app differs only in timing or release, the current version's behavior stays.
 
 ## Froli Control
 
@@ -1155,6 +1181,15 @@ iOBED has 42 command vectors on the same codec. Only the query for today's
 sleep is new. It is a mobile profile with its own pacing, a choice of
 service at run time instead of a fixed UUID and no history over Bluetooth.
 
+## Fangchuibo
+
+The [Fangchuibo](../beds/fangchuibo.md) mattress uses register frames in the shape of
+Modbus RTU. None of its 43 frozen frames comes from an existing codec: only
+SleepStar has the same function and register layout, inside its own wrapper and
+only for reading. `codec/fangchuibo.py` adds the frames, the mode register and the
+checked state reply. It takes the CRC from `codec/ff_frame.py`, as Taly and SleepStar do.
+Set-points, steps and the level scale are in `profiles/fangchuibo.py`.
+
 ## King Care
 
 [King Care](../beds/king-care.md) sends the same bracketed text as
@@ -1167,6 +1202,17 @@ imports the shared builders and adds those, with its own reply patterns. No
 existing codec has that wrapper. The routes, models and limits are in
 `profiles/king_care.py`. The Smartlife COW profile stays a separate app, although
 it registers some of the same names.
+
+## SleepyQ
+
+[SleepyQ](../beds/sleepyq.md) (星港智能) has two protocols, chosen by the Bluetooth
+name. `codec/shus.py` reproduces every plain frame: mode, top-up schedule, lift
+vector and, with the account bytes as an argument, the clock. The encrypted frames
+use the AA 10 envelope of `codec/stareep_mi.py` (AES-128-ECB, CRC-16/MODBUS) under
+another key, so that module's `seal` and `unseal` take the cipher. None of its
+commands or reports match, nor do those of the AI Bed and SensAI codecs on the same
+envelope. `codec/sleepyq.py` adds them. It always sends the full ciphertext: the app
+drops leading zero bytes and then never writes 32 of its 9,261 lift targets.
 
 ## Smart Air Bed
 
@@ -1253,9 +1299,11 @@ envelopes to the same channels, so it is a profile on this codec. All of its
 firmness, clock, body data and session frames match byte for byte. The codec gains
 the user code and leak test opcodes and the 28-byte stored firmness read. Its
 [profile](../../custom_components/adjustable_bed/profiles/ibedflex.py) owns the
-three tube types, the sleeping arrangements, both pressure tables and the refill
+mattress types, the sleeping arrangements, both pressure tables and the refill
 limits. Its status frame names the sides in the opposite order from Adapt, and the
-progress formula is the one Auto Pilot 2.0 already uses.
+progress formula is the one Auto Pilot 2.0 already uses. BlueTec shares iBedFLEX's
+code base and sends identical frames, so it adds only names and two types to this
+profile. Its `WTC-X` names use Auto Pilot 2.0's sensor status.
 
 ## AirWavy text codec
 

@@ -1,4 +1,4 @@
-"""iBedFLEX 3.2.2 tube mattress, from its frozen report. Readings are synthetic."""
+"""iBedFLEX 3.2.2 and BlueTec 3.2.6 mattresses, from their frozen reports. Readings are synthetic."""
 
 from __future__ import annotations
 
@@ -27,12 +27,15 @@ _SMART = {-10, -6, -3, 0, 15, 30, 70, 126}
 
 class Mattress:
     def __init__(self, model: str, layout: str, code: str) -> None:
-        self.values = _SMART_PRO if model == "NGmatt" else _SMART
+        self.values = _SMART_PRO if model in ("NGmatt", "wtc_x") else _SMART
+        # The WTC-X names report two motion sensors, and some take only the short frame.
+        self.sensors = model.startswith("wtc_x")
+        self.short = model == "wtc_x_readings"
         self.four_tubes = model == "NGM-LC"
         self.layout = layout
         self.code = bytes(int(digit) for digit in code)
         self.subscribed: set[str] = set()
-        soft = 10 if model == "NGmatt" else 15
+        soft = 10 if model in ("NGmatt", "wtc_x") else 15
         self.targets = [soft] * 12
         # Zone 1 of each side lost its air.
         self.pressures = [3, *([soft] * 5)] * 2
@@ -64,6 +67,9 @@ class Mattress:
 
     def status(self) -> bytes:
         """Empty, with both sides recording until a session is ended."""
+        if self.sensors:
+            sessions = (self.recording[0] and 4) | (self.recording[1] and 8)
+            return bytes(12) + bytes.fromhex("0000803f") + bytes([5, 5, sessions, 0])
         flags = self.recording[0] | self.recording[1] << 2
         return bytes([*self.pressures, 0, flags]) + bytes(6)
 
@@ -112,6 +118,11 @@ class Mattress:
             raise ValueError("unexpected serial operation")
 
     def firmness(self, data: bytes, reply, notify: Notify) -> None:
+        if self.short:
+            if data != bytes([0x0F, 0xBF if self.layout == "one_sleeper" else 0xAF, 0, 0]):
+                raise ValueError("this mattress takes only its sleeping arrangement")
+            reply(bytes.fromhex("ff010000"))
+            return
         if len(data) != 28 or data[0] != 0x0F or int.from_bytes(data[2:4], "little") != sum(data[4:]):
             raise ValueError("invalid firmness frame")
         if data[1] not in (0x0F, 0xBF if self.layout == "one_sleeper" else 0xAF):
@@ -155,10 +166,18 @@ def build(route: Route) -> Recipe | None:
     extra = {
         f"zones:{side}": method("set_firmness", side, levels, (75, 180)) for side in sides
     }
-    if layout == "one_sleeper" and model == "NGmatt":
+    if model == "wtc_x_readings":
+        extra = {}
+    elif layout == "one_sleeper" and model in ("NGmatt", "wtc_x"):
         extra |= {f"copy:{side}": method("copy_side", side) for side in ("left", "right")}
     extra["code:set"] = method("set_code", "1234")
     extra["code:reset"] = method("reset_code")
+    if model == "wtc_x_readings":
+        return Recipe(
+            Mattress(model, layout, code),
+            finite=FiniteProbe(method("send_layout"), 5, 3, cancel_only=True),
+            extra=extra,
+        )
     return Recipe(
         Mattress(model, layout, code),
         # A STOP before the firmness frame cancels the change. Nothing stops it later.
@@ -166,5 +185,5 @@ def build(route: Route) -> Recipe | None:
             method("set_firmness", sides[0], (2,) * 6, (75, 180)), 1000, 500, cancel_only=True
         ),
         extra=extra,
-        first_command="button:ibedflex_refill" if model != "NGM-WF" else None,
+        first_command="button:ibedflex_refill" if model in ("NGmatt", "NGM-LC") else None,
     )

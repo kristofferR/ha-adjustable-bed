@@ -54,6 +54,7 @@ of this one (see [Nectar](#nectar)).
 | ✅ | Jerome's C3 1.8 (7) | `com.customatic.jeromesContempo3` | [Jerome C3](#jerome-c3) |
 | ✅ | Power Bob Ultra 1.1 (5) | `com.customatic.milea` | [Power Bob Ultra](#power-bob-ultra) |
 | ✅ | iFit Transformer 1.0 (4) | `com.customatic.beddingworld.iFit` | [iFit Transformer](#ifit-transformer) |
+| ✅ | iFit Transformer 1.0 (2), older package | `com.rle.beddingworld.iFit` | [iFit Transformer](#ifit-transformer) |
 | ⬜ | Nectar Adjustable | (no longer available) | [Nectar](#nectar) |
 | ✅ | Nectar Motion / Nectar Move | `com.okin.bedding.nectarmotion` | Not this codec: select [Nectar Move](okin-nframe.md#nectar-move-profile) under Okin CST |
 | See [Okin CST](okin-nframe.md#okin-cst) | Mattress Firm 900 - O / MFirm 900-O | `com.okin.bedding.rizemf900` | Not this codec: [Okin CST](okin-nframe.md#okin-cst) |
@@ -1355,7 +1356,9 @@ persistence and accessory effects remain to be verified on hardware.
 
 ### iFit Transformer
 
-**App** iFit Transformer 1.0 (4), `com.customatic.beddingworld.iFit`
+**App:** iFit Transformer 1.0 (4), `com.customatic.beddingworld.iFit`, and the older
+1.0 (2), `com.rle.beddingworld.iFit`. Both send the same commands and share one
+setup choice.
 
 **Status:** Not yet tested
 
@@ -1456,8 +1459,8 @@ a named position.
 
 #### Evidence
 
-Based on iFit Transformer 1.0 (4). Which part each motor moves, and whether the
-bed stops as soon as the repeats end, remain to be verified on hardware.
+Based on iFit Transformer 1.0 (4) and 1.0 (2). Which part each motor moves, and
+whether the bed stops as soon as the repeats end, remain to be verified on hardware.
 
 ### Rize Aviada
 

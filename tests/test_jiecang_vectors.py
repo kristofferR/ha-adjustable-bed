@@ -293,3 +293,114 @@ def test_dream_motion_2_vectors():
             assert repeats == list(range(i["longpress_ms"], i["held_ms"], hold.repeat_ms))
     assert offered.pop("legacy-series2") == offered["3-topsplit"]
     assert {layouts[layout]: tuple(axes) for layout, axes in offered.items()} == profile.layouts
+
+
+def test_dream_relax_vectors():
+    """All 82 vectors of the Dream Relax 1.0.1 report, rebuilt from the codec and the profiles."""
+    import json
+    from datetime import datetime
+    from typing import Any, cast
+
+    from tests.jiecang_vectors import DREAM_RELAX, DREAM_RELAX_VECTORS
+
+    layout: profiles.Layout = "standard_2"
+    assert [model.profile for model in profiles.DREAM_RELAX_MODELS.values()] == [
+        profiles.DREAM_RELAX, profiles.DREAM_RELAX, profiles.DREAM_RELAX_MIDDLE_RAIL,
+    ]
+    for profile, prefix in ((profiles.DREAM_RELAX, "P1"), (profiles.DREAM_RELAX_MIDDLE_RAIL, "P2")):
+        assert profile.layouts == {layout: ("back", "legs")}
+        sent = {
+            *(profiles.motion_command(profile, layout, axis, up) for axis in profile.layouts[layout] for up in (True, False)),
+            *(profiles.memory_command(profile, slot, save=save) for slot in (1, 2) for save in (True, False)),
+            codec.preset("flat", profile.memory_payload), *(frame for _, frame in profile.bootstrap),
+        }
+        if prefix == "P1":
+            sent |= {
+                codec.light_toggle(), codec.LONG_RELEASE, codec.massage_stop(), codec.massage_mode(),
+                *(codec.massage(zone, level) for zone in ("back", "legs") for level in profile.massage_levels),
+                codec.SHORT_RELEASE, codec.FACTORY_RESET,
+            }
+        else:
+            sent -= {frame for _, frame in profiles.DREAM_RELAX.bootstrap}
+        assert {frame.hex() for frame in sent} == {
+            frame for key, frame in DREAM_RELAX.items() if key.startswith(prefix)
+        }
+
+    positions: dict[str, codec.Wake] = {"zero_gravity": "zero_g", "memory2": "memory_2"}
+    days = {"Mon-Fri": range(5), "Sat,Sun": range(5, 7)}
+    profile, release = profiles.DREAM_RELAX, codec.SHORT_RELEASE
+    hold, recall = profile.hold, profiles.DREAM_RELAX_RECALL
+    recalls = {"SEQ.memory_hold", "SEQ.flat_hold_middle"}
+    scheduled = {
+        "SEQ.light": ((0, codec.light_toggle()), *profiles.DREAM_RELAX_LIGHT_RELEASES),
+        "SEQ.massage_mode": ((0, codec.massage_mode()), *profiles.DREAM_RELAX_MODE_RELEASES),
+        "SEQ.memory_save": tuple(
+            (index * profile.memory_save.repeat_ms, codec.memory(2, save=True, payload=codec.BILATERAL))
+            for index in range(profile.memory_save.repeats)
+        ),
+    }
+    assert len(DREAM_RELAX_VECTORS) == 82
+    for key, inputs, expected in DREAM_RELAX_VECTORS:
+        i = cast("dict[str, Any]", inputs)
+        if not i:
+            data = bytes.fromhex(expected)
+            assert codec.frame(data[2], data[4:-2]) == data
+        elif key.startswith("P1.clock"):
+            assert codec.clock(datetime.fromisoformat(i["local"].split()[0])).hex() == expected
+        elif key.startswith("P1.alarm"):
+            hour, minute = map(int, i["time"].split(":"))
+            assert codec.alarm(
+                i["enabled"] == 1, tuple(day in days[i["days"]] for day in range(7)), hour, minute,
+                positions[i["position"]], i["back"], i["leg"],
+            ).hex() == expected
+        elif key.startswith("P1.rename"):
+            assert profile.name_rule is not None
+            raw = profile.name_rule.encode(i["name"])
+            assert (raw if key.endswith("ff12") else codec.g3_name(raw)).hex() == expected
+        elif key.startswith("SEQ.init"):
+            bed = profiles.DREAM_RELAX_MIDDLE_RAIL if i["bed_type"] == 1 else profile
+            steps = [f"{at}:{frame.hex()}" for at, frame in bed.bootstrap]
+            steps += [f"{at}:clock" for at in profiles.DREAM_RELAX_CLOCK_MS]
+            if i["layout"] == "fe60":
+                steps.insert(-1, f"{profiles.MOTION_NAME_NOTIFY_MS}:cccd fe63 = 0100")
+            assert " ".join(steps) == expected
+        elif key.startswith("SEQ"):
+            steps = [(int(at), bytes.fromhex(frame)) for at, _, frame in (step.partition(":") for step in expected.split())]
+            if key in scheduled:
+                assert tuple(steps) == scheduled[key]
+            elif key == "SEQ.wake_flat":  # The hidden alarm page.
+                assert {frame for _, frame in steps} == {codec.preset("flat"), codec.LONG_RELEASE}
+            else:
+                # The hold itself runs in test_dream_relax.py and the wire snapshot.
+                timing, held = recall if key in recalls else hold, i.get("held_ms", 0)
+                (delay, frame), = timing.releases
+                assert steps.pop() == (held + delay, frame) == (held + 100, release)
+                if timing.final_frame:
+                    assert steps.pop()[0] == held
+                assert [at for at, _ in steps] == list(range(0, held, timing.repeat_ms))
+        elif key.startswith("STEP"):
+            zone: codec.MassageZone = "back" if "back" in key else "legs"
+            step = 1 if key.endswith("plus") else -1
+            frames = []
+            for level in i["levels"]:
+                index = profile.massage_levels.index(level) + step if level in profile.massage_levels else -1
+                frames.append(
+                    profiles.massage_command(profile, layout, zone, index).hex()
+                    if 0 <= index < len(profile.massage_levels) else "none"
+                )
+            assert " ".join(frames) == expected
+        else:
+            assert key.startswith("PARSE")
+            payload, facts = bytes.fromhex(i["bytes"]), json.loads(expected)
+            # What a mismatch does is tested in test_dream_relax.py.
+            assert codec.parse_middle_rail(payload) is facts.get("middle_flag")
+            seen = codec.parse_notification(payload, massage_levels=profile.massage_levels)
+            if seen is None:
+                assert "middle_flag" in facts
+                continue
+            assert seen.reapply_layout is (facts.get("action") in ("show_controls", "select_fail"))
+            assert seen.clock_requested is (facts.get("action") == "send_clock")
+            assert (seen.legacy_light, seen.massage_back, seen.massage_legs) == (
+                facts.get("light"), facts.get("back_level"), facts.get("leg_level"),
+            )
+            assert seen.alarm_visible is ("alarm" in facts)

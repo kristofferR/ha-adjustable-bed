@@ -1131,6 +1131,13 @@ async def _cancel_held_button(entity: Entity, _call: ServiceCall) -> None:
     await entity.async_cancel_hold()
 
 
+# Beds that only take absolute targets: Stop can cancel what waits, nothing more.
+_NO_STOP_COMMAND: Final = {
+    BED_TYPE_AI_MATTRESS: "ai_mattress_stop_unavailable",
+    "sleepyq": "sleepyq_stop_unavailable",
+}
+
+
 async def handle_stop_all(call: ServiceCall) -> None:
     """Handle stop_all service call."""
     hass = call.hass
@@ -1173,9 +1180,9 @@ async def handle_stop_all(call: ServiceCall) -> None:
             await coordinator.async_stop_command(side=side)
         else:
             await coordinator.async_stop_command()
-            if coordinator.bed_type == BED_TYPE_AI_MATTRESS:
+            if (error := _NO_STOP_COMMAND.get(coordinator.bed_type)) is not None:
                 # The scheduler has cancelled queued work. No packet can stop a submitted target.
-                raise invalid("ai_mattress_stop_unavailable")
+                raise invalid(error)
 
     results = await asyncio.gather(
         *(_stop_one(coordinator, side) for coordinator, side in targets),
@@ -3779,6 +3786,7 @@ def _import_service_registrars() -> tuple[Callable[[HomeAssistant], None], ...]:
     from .beds.sinca_comfort.services import register_services as register_sinca_comfort_services
     from .beds.sleep_number.services import async_register_sleep_number_services
     from .beds.sleeptracker.services import async_register_sleeptracker_services
+    from .beds.sleepyq.services import register_services as register_sleepyq_services
     from .beds.smartlife.services import register_services as register_smartlife_services
     from .beds.sonicsleep.services import async_register_sonicsleep_services
     from .beds.starcode.accessory_group import register_group_services
@@ -3804,6 +3812,7 @@ def _import_service_registrars() -> tuple[Callable[[HomeAssistant], None], ...]:
         register_meise_motion_services,
         register_smartlife_services,
         register_king_care_services,
+        register_sleepyq_services,
         register_sinca_comfort_services,
         register_air_pedic_services,
         register_kingsdown_services,

@@ -27,8 +27,11 @@ def _with_xor(frame: bytes) -> bytes:
     return frame + bytes((reduce(xor, frame[1:], 0),))
 
 
-def clock(now: datetime) -> bytes:
-    """Encode the local clock and fixed guest identity."""
+_GUEST: Final = b"\x01\x00\x00\x00\x01"
+
+
+def clock(now: datetime, account: bytes = _GUEST) -> bytes:
+    """Encode the local clock and the account, which is a fixed guest in SHUS."""
     return _with_xor(
         bytes(
             (
@@ -42,13 +45,9 @@ def clock(now: datetime) -> bytes:
                 now.minute,
                 now.second,
                 0xF1,
-                1,
-                0,
-                0,
-                0,
-                1,
             )
         )
+        + account
     )
 
 
@@ -68,7 +67,7 @@ def sections(left: int, right: int, left_waist: int, right_waist: int) -> bytes:
     return bytes((0xAA, 8, 0xC5, left, right, left_waist, right_waist))
 
 
-def mode(value: Mode) -> bytes:
+def mode(value: int) -> bytes:
     return bytes((0xAA, 10, 0xD8, value, 0, 0, 0, 0, 0))
 
 
@@ -110,6 +109,8 @@ class Vitals:
 @dataclass(frozen=True, slots=True)
 class Waist:
     firmness: Firmness
+    # Anti-snore lift strength, in the longer report only.
+    anti_snore: int | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -162,7 +163,7 @@ def _decode(frame: bytearray) -> Notification | None:
     if subtype == 3:
         return Vitals(frame[9], frame[10])
     if subtype == 6:
-        return Waist(_firmness(frame, 4))
+        return Waist(_firmness(frame, 4), frame[10] if len(frame) > 11 else None)
     return Settings(
         (frame[4], frame[5], frame[6], frame[7]),
         frame[8],

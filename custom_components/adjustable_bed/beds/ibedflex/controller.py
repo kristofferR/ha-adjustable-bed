@@ -1,4 +1,4 @@
-"""iBedFLEX tube mattresses: firmness a mattress works on by itself, and live readings.
+"""iBedFLEX and BlueTec mattresses: firmness a mattress works on by itself, and live readings.
 
 One firmness frame starts up to 750 seconds of inflation that no frame stops. The
 command ends once the mattress accepts it, and its reports show the rest.
@@ -181,14 +181,22 @@ class IBedFlex(MattressLink[app.Mattress]):
         )
 
     def _receive(self, link: Link, uuid: str, data: bytes) -> None:
+        model = self.profile.model
+        if uuid == wire.STATUS and not model.tube_status:
+            link.latest = sample = app.motion_status(data)
+            if sample is not None:
+                self.forward_controller_state_updates(*self.readings(link, sample))
+            return
         super()._receive(link, uuid, data)
         if len(data) < 2:
             return
         if uuid == wire.PROFILE:
             if data[:2] == b"\xff\0" and len(data) == 28:
                 link.targets = wire.stored_profile(data)
-            elif data[0] == 0xFF:
+            elif data[0] == 0xFF and model.firmness:
                 self._firmness_report(link, data)
+            elif data[0] == 0xFF:
+                self._short_report(data[1])
         elif uuid == wire.SERIAL:
             self._leak_report(data)
         elif uuid == wire.SOFTWARE:
@@ -219,6 +227,16 @@ class IBedFlex(MattressLink[app.Mattress]):
         elif result is not None or tag == app.FAILED:
             self._finish(work, result or "errors", link)
 
+    def _short_report(self, tag: int) -> None:
+        """The short frame has one reply, and 00 means failed there."""
+        work = _WORK.get(self._coordinator)
+        if work is None or work.kind != ADJUSTING:
+            return
+        if tag == 1:
+            self._finish(work)
+        elif tag == 0 or tag in wire.FAILURES:
+            self._finish(work, wire.FAILURES.get(tag, "refused"))
+
     def _leak_report(self, data: bytes) -> None:
         work = _WORK.get(self._coordinator)
         if work is None or work.kind != TESTING:
@@ -244,7 +262,9 @@ class IBedFlex(MattressLink[app.Mattress]):
         self._show_work()
 
     def _begin(self, kind: str, wanted: tuple[StateUpdate, ...] = ()) -> Work:
-        deadline = asyncio.get_running_loop().time() + app.WORKING
+        short = kind == ADJUSTING and not self.profile.model.firmness
+        limit = app.WORKING_SHORT if short else app.WORKING
+        deadline = asyncio.get_running_loop().time() + limit
         work = _WORK[self._coordinator] = Work(kind, deadline, wanted=wanted)
         self._watch(work)
         self._show_work()
@@ -290,6 +310,8 @@ class IBedFlex(MattressLink[app.Mattress]):
         )
 
     def _show_firmness(self, link: Link) -> None:
+        if not self.profile.model.firmness:
+            return
         self.forward_controller_state_updates(
             *(
                 FIRMNESS[side](self.profile.level(side, link.targets))
@@ -342,12 +364,14 @@ class IBedFlex(MattressLink[app.Mattress]):
             )
             if work is None:
                 return  # Cancelled before anything was sent.
+            answered = work.answered
+
+            async def reply() -> None:
+                await cancellable(answered.wait(), link.closed)
+
             async with asyncio.timeout(app.FIRST_REPLY):
                 # A STOP ends this wait only. The mattress goes on working.
-                await cancellable(
-                    cancellable(work.answered.wait(), link.closed),
-                    self._coordinator.cancel_command,
-                )
+                await cancellable(reply(), self._coordinator.cancel_command)
         except asyncio.CancelledError:
             if link.closed.is_set():
                 raise BedNotConnectedError from None
@@ -362,6 +386,8 @@ class IBedFlex(MattressLink[app.Mattress]):
             raise
         if work.problem == "busy":
             raise invalid("ibedflex_busy")
+        if work.problem == "timeout":
+            raise failed("aireloom_adapt_reply")
         if work.problem:
             raise failed("ibedflex_refused")
 
@@ -372,6 +398,8 @@ class IBedFlex(MattressLink[app.Mattress]):
         body: tuple[int, int] | None = None,
     ) -> None:
         """Set each zone of ``side``. ``body`` is a weight in kg and a height in cm."""
+        if not self.profile.model.firmness:
+            raise invalid("ibedflex_no_firmness")
         if side not in self.profile.layout.sides:
             raise invalid("aireloom_adapt_options")
         link = self.allowed()
@@ -417,12 +445,12 @@ class IBedFlex(MattressLink[app.Mattress]):
     async def send_layout(self) -> None:
         """Tell the mattress who sleeps where, without changing its firmness."""
         await self.start(
-            self.allowed(), wire.PROFILE, self.profile.frame((0,) * 2 * app.ZONES), ADJUSTING
+            self.allowed(), wire.PROFILE, self.profile.arrangement, ADJUSTING
         )
 
     @property
     def copies_sides(self) -> bool:
-        return self.profile.model is app.MODELS["NGmatt"] and self.profile.layout.mode == 0xBF
+        return self.profile.model.copies and self.profile.layout.mode == 0xBF
 
     async def copy_side(self, side: str) -> None:
         """Give the other half this side's firmness, for one sleeper across both."""
@@ -482,6 +510,8 @@ class IBedFlex(MattressLink[app.Mattress]):
                 card=CARD_FIRMNESS,
             )
 
+        if not self.profile.model.firmness:
+            return ()
         sides = self.profile.layout.sides
         if len(sides) == 1:
             return (spec(sides[0], FIRMNESS["both"]),)

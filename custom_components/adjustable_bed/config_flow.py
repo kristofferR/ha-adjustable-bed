@@ -232,6 +232,7 @@ from .const import (
     BED_TYPE_DORSAL,
     BED_TYPE_DOUBLESLEEP,
     BED_TYPE_DREAM_MOTION,
+    BED_TYPE_DREAM_RELAX,
     BED_TYPE_DUNLOPILLO_OFFLINE,
     BED_TYPE_DUROFLEX_WAVE,
     BED_TYPE_EASY_REST,
@@ -243,6 +244,7 @@ from .const import (
     BED_TYPE_ERGOBED,
     BED_TYPE_ERGOGUEST,
     BED_TYPE_ESHINE_OKIN,
+    BED_TYPE_FANGCHUIBO,
     BED_TYPE_FLEXX_LINK,
     BED_TYPE_FURNIMOVE,
     BED_TYPE_GALAXY,
@@ -364,6 +366,7 @@ from .const import (
     BED_TYPE_SLEEPTIME,
     BED_TYPE_SLEEPTONE,
     BED_TYPE_SLEEPTRACKER,
+    BED_TYPE_SLEEPYQ,
     BED_TYPE_SMART_AIR_BED,
     BED_TYPE_SMART_BED_LEA,
     BED_TYPE_SMARTLIFE,
@@ -566,6 +569,7 @@ from .detection import (
     get_bed_type_options,
     is_mac_like_name,
     resolve_bed_type_choice,
+    suggested_app,
 )
 from .discovery_hints import started_by_foreign_service_data
 from .discovery_log import async_get_discovery_log
@@ -1774,6 +1778,7 @@ _DECLARED_QUESTION_ROUTES: Final = frozenset(
         BED_TYPE_AUTO_PILOT_2,
         BED_TYPE_CNZXA,
         BED_TYPE_INTEX,
+        BED_TYPE_SLEEPYQ,
         BED_TYPE_KING_CARE,
         BED_TYPE_NEUMA,
         BED_TYPE_TEC_MOON,
@@ -1977,6 +1982,7 @@ def _motor_count_options(
         BED_TYPE_IBEDFLEX,
         BED_TYPE_AIRWAVY,
         BED_TYPE_AUTO_PILOT_2,
+        BED_TYPE_FANGCHUIBO,
         BED_TYPE_KING_CARE,
         BED_TYPE_LOGICDATA_AIR_PUMP,
     }:
@@ -2506,6 +2512,15 @@ def _question_field(
     marker_type = (
         data_entry_flow.Required if default is REQUIRED else data_entry_flow.Optional
     )
+    if question.clearable and question.validator is not None:
+        # A default would put the old value back when the user empties the field.
+        return (
+            data_entry_flow.Optional(
+                _form_key(question), description={"suggested_value": default},
+                visible=visible or None,
+            ),
+            question.validator,
+        )
     options = question.options(data, context)
     picker = (
         _SearchableSelect(
@@ -2632,6 +2647,8 @@ def _profile_answers(
             answers[question.key] = (
                 not answer if key != question.key and isinstance(answer, bool) else answer
             )
+        elif user_input and question.clearable:
+            answers[question.key] = ""
         elif user_input and (default := question.default_for(data, context)) not in (
             REQUIRED,
             OPTIONAL,
@@ -2659,6 +2676,8 @@ TAP_COUNT_UNUSED: Final = frozenset(
         BED_TYPE_IBEDFLEX,
         BED_TYPE_AIRWAVY,
         BED_TYPE_AUTO_PILOT_2,
+        BED_TYPE_SLEEPYQ,
+        BED_TYPE_FANGCHUIBO,
         BED_TYPE_KING_CARE,
         "paramount",
         BED_TYPE_GOODVIBE,
@@ -6542,10 +6561,15 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             self._selected_bed_type = bed_type
             self._selected_protocol_variant = variant or self._detected_variant(bed_type)
             return await self._async_after_app_choice()
+        picked = self._discovery_info if self._app_after_device == "device" else None
+        suggested = suggested_app(picked) if picked is not None else None
         marker = (
             vol.Required(CONF_BED_TYPE, default=picker.shown(detected))
             if detected is not None
-            else vol.Required(CONF_BED_TYPE)
+            else vol.Required(
+                CONF_BED_TYPE,
+                description={"suggested_value": picker.shown(suggested)} if suggested else None,
+            )
         )
         return self.async_show_form(
             step_id="select_app",
@@ -10766,6 +10790,12 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                             )
 
                             select_dream_motion_receiver(client, address)
+                        elif bed_type == BED_TYPE_DREAM_RELAX:
+                            from .beds.jiecang.dream_relax import (
+                                select_receiver as select_dream_relax_receiver,
+                            )
+
+                            select_dream_relax_receiver(client, address)
                         elif bed_type == BED_TYPE_SMART_BED_LEA:
                             from .beds.jiecang.lea import select_receiver as select_lea_receiver
 

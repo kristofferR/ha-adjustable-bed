@@ -37,6 +37,7 @@ BED_TYPES = (
     "vitapur_risepro",
     "smart_bed_lea",
     "dream_motion",
+    "dream_relax",
 )
 
 
@@ -1234,7 +1235,99 @@ class Lea(Receiver):
         return None
 
 
+# Dream Relax 1.0.1: whether each bed shows the massage page and the light button.
+DREAM_RELAX_BEDS = {"sydney": (False, True), "vienna": (True, True), "middle_rail": (False, False)}
+
+
+class DreamRelax(Receiver):
+    """No positions. The bed says whether it is a Middle Rail, then that it is ready.
+
+    The app does not name its three queries. Which reply answers which query, the
+    reply contents and their timing are synthetic, in the order the app needs.
+    """
+
+    def __init__(self, link: Link, model: str) -> None:
+        self.massage, self.light = DREAM_RELAX_BEDS[model]
+        self.middle = model == "middle_rail"
+        self.payload = b"\0\0" if self.middle else b"\x01"
+        super().__init__(link, b"\x01\x02\x03\x04", self.payload, (SHORT,))
+        # Flat and memory recall repeat while held too, and end with the same release.
+        self.moves |= {bytes((op,)) + self.payload for op in (8, 0x0B, 0x0D)}
+        self.kind = b"\0\x40\0" if self.middle else b"\0\x40"
+        clocks = (b"\x50", b"\x50")
+        self.startup = tuple(q for q in (b"\0\x50", self.kind, b"\0\x08") for _ in range(2)) + clocks
+        self.on = False
+        self.levels = [2, 4]
+        self.saves: tuple[bytes, ...] = ()
+
+    def respond(self, action: str, uuid: str, data: bytes, now_ms: int, notify: Notify) -> bytes:
+        if action == "subscribe" and uuid == G3.name and self.link == G3 and self.subscribed and len(self.remaining) == 2:
+            return b""
+        if action == "before" and self.saves:
+            raise ValueError("A memory save takes three writes")
+        return super().respond(action, uuid, data, now_ms, notify)
+
+    def rename(self, data: bytes) -> None:
+        if self.link == G3:
+            if data[:3] != b"\x01\xfc\x07" or len(data) < 5 or data[3] != len(data) - 4:
+                raise ValueError("Invalid Dream Relax name envelope")
+            data = data[4:]
+        if not re.fullmatch(rb"[0-9A-Za-z]{1,20}", data):
+            raise ValueError("Invalid Dream Relax name")
+
+    def command(self, key: bytes, now_ms: int, notify: Notify) -> None:
+        rx, op, fields = self.link.rx, key[0], key[1:]
+        if self.saves:
+            if key != self.saves[0]:
+                raise ValueError("A memory save repeats one frame three times")
+            self.saves = self.saves[1:]
+        elif key == b"\0\x50":
+            if self.remaining and self.remaining[0] != key:
+                notify(rx, _report(0x50))
+        elif key == self.kind:
+            notify(rx, _report(0x11, bytes((self.middle,))))
+        elif key == b"\0\x08":
+            notify(rx, _report(0x0F, b"\0"))
+            self.status(notify, 6, *self.levels, self.on)
+        elif op == 0x50:
+            _clock(fields)
+        elif op in (0x0A, 0x0C) and fields == self.payload:
+            self.saves = (key, key)
+        elif key == b"\x0f" and self.light:
+            self.on = not self.on
+            self.pending = (SHORT, LONG, SHORT)
+            self.status(notify, 5, 0, 0, self.on)
+        elif key == b"\x1d\0\0":
+            return
+        elif self.massage and key == b"\x11\x08":
+            self.levels = [0, 0]
+            self.status(notify, 6, 0, 0, self.on)
+        elif self.massage and key == b"\x16\x0a":
+            self.pending = (LONG, SHORT)
+        elif self.massage and op in (0x12, 0x14) and len(fields) == 2 and fields[0] == 8 and fields[1] in (0, 2, 3, 4):
+            self.levels[int(op == 0x14)] = fields[1]
+            self.status(notify, 6, *self.levels, self.on)
+        else:
+            super().command(key, now_ms, notify)
+
+    def intended(self, name: str, error: str, detail: str, *, declared: bool) -> str | None:
+        if declared or error != "ServiceValidationError":
+            return None
+        if not self.light and name in ("lights_toggle", "lights_on", "lights_off"):
+            return "A Middle Rail has no light button."
+        if not self.massage and name.startswith("massage"):
+            return "Only the Cosmo Vienna Luxe has a massage page."
+        if name in ("preset_zero_g", "preset_anti_snore"):
+            return "The app hides these buttons on every bed."
+        return None
+
+
 def build(route: Route) -> Recipe | None:
+    if route.bed_type == "dream_relax":
+        link = next((candidate for candidate in (G1, G3) if candidate.present(route)), None)
+        if link is None or route.variant not in DREAM_RELAX_BEDS:
+            return None
+        return Recipe(DreamRelax(link, route.variant), renew=(1200, 800), stop_ms=1350, timed_lease=True)
     if route.bed_type == "avanti_motion":
         return _avanti_recipe(route)
     if route.bed_type == "vitapur_risepro":
