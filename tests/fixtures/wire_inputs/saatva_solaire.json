@@ -10,6 +10,7 @@
   },
   "scenarios": {
     "saatva_solaire": {"bed_type": "saatva_solaire", "entry_data": {"product_type": "single_queen"}, "factory_kwargs": {"device_name": "FAP1"}},
-    "saatva_solaire:dual": {"bed_type": "saatva_solaire", "entry_data": {"product_type": "dual_queen"}, "factory_kwargs": {"device_name": "FAP2"}, "layout_id": "saatva_solaire", "properties": ["write"], "property_target": "0000ffe1-0000-1000-8000-00805f9b34fb"}
+    "saatva_solaire:dual": {"bed_type": "saatva_solaire", "entry_data": {"product_type": "dual_queen"}, "factory_kwargs": {"device_name": "FAP2"}, "layout_id": "saatva_solaire", "properties": ["write"], "property_target": "0000ffe1-0000-1000-8000-00805f9b34fb"},
+    "saatva_solaire:2618bd": {"bed_type": "saatva_solaire", "entry_data": {"product_type": "dual_king"}, "factory_kwargs": {"device_name": "FAP-123456"}, "layout_id": "saatva_solaire", "receiver_options": {"four_channels": true}}
   }
 }

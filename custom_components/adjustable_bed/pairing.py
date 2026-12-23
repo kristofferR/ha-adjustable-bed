@@ -355,7 +355,7 @@ _STANDALONE_ONLY_APP_NAMES: Final = {
     BED_TYPE_INTEX: "INTEX Air Mattress Remote",
     BED_TYPE_SMART_AIR_BED: "Smart Air Bed",
     BED_TYPE_SMART_ZONE_BED: "Smart Zone Bed",
-    BED_TYPE_SAATVA_SOLAIRE: "Saatva Solaire",
+    BED_TYPE_SAATVA_SOLAIRE: "Saatva Solaire / Digital Sleep",
     BED_TYPE_SOFTIDE_335: "Softide (舒福德)",
     BED_TYPE_TSI_RFP: "TSI RFP",
     BED_TYPE_MORPHEUS: "Morpheus Bed",

@@ -965,7 +965,7 @@ BED_TYPE_DISPLAY_NAMES: dict[str, str] = {
     BED_TYPE_INTEX: "INTEX Air Mattress Remote",
     "smart_air_bed": "Smart Air Bed app",
     "smart_zone_bed": "Smart Zone Bed app",
-    BED_TYPE_SAATVA_SOLAIRE: "Saatva Solaire (air mattress)",
+    BED_TYPE_SAATVA_SOLAIRE: "Saatva Solaire / Digital Sleep (air mattress)",
     "tsi_rfp": "TSI RFP app",
     BED_TYPE_ZINUS: "Zinus智能 app",
     "smart_comfort_synargy": "Smart Comfort by SYNARGY app",
