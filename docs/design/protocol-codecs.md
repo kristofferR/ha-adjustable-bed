@@ -960,14 +960,15 @@ and timing; the shared SynData physical-session base fences both app controllers
 The EasyCtrl extension owns its parser, alarm calendar and release gestures,
 including model 300's unconditional incrementing STOP triplet.
 
-RMT-Relax v1.202202101448, 芝华仕智能床-Z系 v1.202112141512 and 博蕊斯 V1.0 reproduce
-every frozen frame through the same `p1` carrier, so they add no wire format.
-`profiles/relax_remote.py` holds each app's model table, press and release.
-`codec/relax_remote.py` holds the serial counters of the first two apps and the
-storage bed's password. 博蕊斯 counts like EasyCtrl and uses its counters and
-clock calculation. `beds/syndata.py` holds the press loop and release burst that
-this family and EasyCtrl share. `tests/fixtures/relax_remote.json` holds the
-frozen vectors and model tables.
+RMT-Relax v1.202202101448, 芝华仕智能床-Z系 v1.202112141512, 博蕊斯 V1.0 and
+恩沃智能家居 1.2 reproduce every frozen frame through the same `p1` carrier, so
+they add no wire format. `profiles/relax_remote.py` holds each app's model table,
+press and release. `codec/relax_remote.py` holds the serial counters of the first
+two apps, the storage bed's password and 恩沃智能家居's reports. 博蕊斯 and
+恩沃智能家居 count like EasyCtrl and use its counters and clock calculation.
+`beds/syndata.py` holds the press loop and release burst that this family and
+EasyCtrl share. `tests/fixtures/relax_remote.json` holds the frozen vectors and
+model tables.
 
 ## Cosyworld Smart Control
 

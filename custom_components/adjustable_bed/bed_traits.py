@@ -1296,6 +1296,13 @@ _VARIANT_KINDS: Final[dict[tuple[str, str], DeviceKind]] = {
         for number, model in models.items()
         if model.seat
     },
+    # The heated bed of the Enwo app has no motors.
+    **{
+        (bed_type, str(number)): DeviceKind.MATTRESS
+        for bed_type, models in relax_remote.MODELS.items()
+        for number, model in models.items()
+        if not model.axes
+    },
     (BED_TYPE_RICHMAT_APP, "FWRM"): DeviceKind.DESK,
     (BED_TYPE_RICHMAT_APP, "WFRM"): DeviceKind.DESK,
     **{

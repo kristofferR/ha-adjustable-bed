@@ -32,9 +32,11 @@ from .beds.kaidi.protocol import extract_kaidi_advertisement, kaidi_advertisemen
 from .bluetooth_transport import async_last_advertised_name
 from .codec import adaptiq, aireloom_adapt, auping, auto_pilot_2, cnzxa
 from .codec import ativita as ativita_codec
+from .codec import cheerssleep as cheerssleep_codec
 from .codec import fitbed as fitbed_codec
 from .codec import heka as heka_codec
 from .codec import mline as mline_codec
+from .codec import relax_remote as relax_remote_codec
 from .codec import richmat as richmat_codec
 from .codec import shus as shus_codec
 from .codec import sleep_assistant as sleep_assistant_codec
@@ -943,6 +945,7 @@ class BLEDiagnosticRunner:
                     and (heka_codec.private(bytes(value)) or fitbed_codec.private(bytes(value)))
                 )
                 or self._private_property_channel(uuid)
+                or self._private_relax_remote_value(uuid, bytes(value))
                 or uuid == smartlife.CHANNEL
                 or (uuid == tec_moon_codec.NOTIFY and tec_moon_codec.private(bytes(value)))
                 or self._private_iobed_value(bytes(value), smartlife_codec.PrivateText())
@@ -1296,6 +1299,10 @@ class BLEDiagnosticRunner:
         """Sleep readings share these channels. A controller filters its own messages first."""
         return uuid in zleep_codec.ROLES.values() and not self._using_coordinator_connection
 
+    @staticmethod
+    def _private_relax_remote_value(uuid: str, payload: bytes) -> bool:
+        return uuid == cheerssleep_codec.NOTIFY and relax_remote_codec.private_notification(payload)
+
     def _private_mattress_value(self, uuid: str) -> bool:
         if self._aireloom_capture and (uuid in aireloom_adapt.SERVICES or uuid in auto_pilot_2.PRIVATE or uuid in DEVICE_INFO_CHARS.values()):
             return True
@@ -1331,6 +1338,7 @@ class BLEDiagnosticRunner:
             or (uuid == tec_moon_codec.NOTIFY and tec_moon_codec.private(payload))
             or (uuid == ativita_codec.CHARACTERISTIC and payload.startswith(ativita_codec.RENAME))
             or (uuid == sleep_assistant_codec.NOTIFY and sleep_assistant_codec.private_notification(payload))
+            or self._private_relax_remote_value(uuid, payload)
             # SHUS and SensAI can carry both sleepers' rates across multiple notifications.
             or self._private_zxa_channel(uuid, payload)
             or uuid == shus_codec.NOTIFY_UUID.lower() or self._private_sensai_channel(uuid)

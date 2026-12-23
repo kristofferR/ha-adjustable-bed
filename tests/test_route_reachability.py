@@ -1415,7 +1415,7 @@ def cnzxa_cases() -> Iterator[Case]:
 
 
 def relax_remote_cases() -> Iterator[Case]:
-    """Each distinct motor and page layout of the three reports' model tables."""
+    """Each distinct motor and page layout of the four reports' model tables."""
 
     def frame(code: int, value: int = 0, kind: int = 1) -> bytes:
         return bytes((kind,)) + code.to_bytes(2, "little") + value.to_bytes(4, "little")
@@ -1424,10 +1424,12 @@ def relax_remote_cases() -> Iterator[Case]:
         seen: set[str] = set()
         for number, row in report["models"].items():
             layout = json.dumps({key: value for key, value in row.items() if key != "name"})
+            # The app sends a color with Light off, whichever was shown last.
+            colored_off = [0x500, 0xFFFFFF80] in row["codes"]
             if layout in seen:
                 continue
             seen.add(layout)
-            rows: dict[str, Frames] = {"stop": frame(1)}
+            rows: dict[str, Frames] = {"stop": frame(1)} if row["axes"] else {}
             for up, down, stop in row["axes"]:
                 rows |= {f"{code:04x}": frame(code) for code in (up, down)}
                 if bed_type != "cheers_relax" or row["screen"] == "Four":
@@ -1435,16 +1437,30 @@ def relax_remote_cases() -> Iterator[Case]:
             for code in row["codes"]:
                 command, value = code if isinstance(code, list) else (code, 0)
                 rows[f"{command:04x}:{value}"] = frame(command, value)
+            if colored_off:
+                # Every other light control may run first, so accept its color too.
+                rows["0500:4294967168"] = tuple(
+                    frame(0x500, color) for color in (0xFFFFFF80, 0xFFFFFF7F, 0xFFFFFFFF)
+                )
             if row.get("led"):
                 rows |= {"level": frame(0x501, 0xFFFFFF7F), "save": frame(0x50F, 0xFFFFFFFF)}
             if row.get("led") or [0x501, 0xFFFFFF80] in row["codes"]:
                 rows |= {"light time": frame(0x1101, 10, 3)}
             if row.get("clocks"):
-                rows |= {f"clock {code:04x}": frame(code) for code in (0x412, 0x415)}
-                rows |= {
-                    "wake clock": frame(0x411, 0x0104),
-                    "sleep clock": frame(0x414, 0x0103),
-                }
+                rows |= {"wake clock": frame(0x411, 0x0104), "wake clock off": frame(0x412)}
+                if bed_type == "enwo":
+                    rows |= {
+                        "sleep countdown": tuple(frame(0x441, 60 * m) for m in range(1, 121)),
+                        "sleep countdown function": frame(0x442, 3),
+                        "sleep countdown off": frame(0x443),
+                    }
+                else:
+                    rows |= {
+                        "sleep clock": frame(0x414, 0x0103),
+                        "sleep clock off": frame(0x415),
+                    }
+            if bed_type == "enwo" and not row["axes"]:
+                rows |= {f"read {code:04x}": frame(code, kind=4) for code in (0x301, 0x321)}
             if row.get("password"):
                 rows |= {
                     "enter password": frame(0xF000, 123456, 3),
@@ -1479,7 +1495,7 @@ def _relax_remote_actions(controller: Any) -> Iterator[Operation]:
     if controller.profile.clocks:
         now = dt_util.now()
         ring = now + timedelta(hours=1)
-        for slot in (1, 2):
+        for slot in range(1, controller.alarm_capability.slots + 1):
             for enabled in (True, False):
                 request = AlarmRequest(
                     enabled=enabled, hour=ring.hour, minute=ring.minute,

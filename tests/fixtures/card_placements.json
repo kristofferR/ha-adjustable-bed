@@ -7205,10 +7205,16 @@
  "number:relax_motion_snore_interval": {
   "card_section": "utility"
  },
+ "number:relax_remote_left_massage_strength": {
+  "card_section": "massage"
+ },
  "number:relax_remote_light_time": {
   "card_section": "lighting"
  },
  "number:relax_remote_massage_strength": {
+  "card_section": "massage"
+ },
+ "number:relax_remote_right_massage_strength": {
   "card_section": "massage"
  },
  "number:reverie_body_tilt": {
@@ -8137,7 +8143,19 @@
  "select:relax_remote_heat": {
   "card_section": "climate"
  },
+ "select:relax_remote_left_heat": {
+  "card_section": "climate"
+ },
+ "select:relax_remote_left_massage_mode": {
+  "card_section": "massage"
+ },
  "select:relax_remote_massage_mode": {
+  "card_section": "massage"
+ },
+ "select:relax_remote_right_heat": {
+  "card_section": "climate"
+ },
+ "select:relax_remote_right_massage_mode": {
   "card_section": "massage"
  },
  "select:remacro_control_side": {
@@ -10150,6 +10168,12 @@
  },
  "sensor:qms_trimix_wave_steps": {
   "card_section": "massage"
+ },
+ "sensor:relax_remote_humidity": {
+  "card_section": "climate"
+ },
+ "sensor:relax_remote_temperature": {
+  "card_section": "climate"
  },
  "sensor:resident_massage_timer": {
   "card_section": "massage"

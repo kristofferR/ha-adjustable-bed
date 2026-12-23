@@ -1,12 +1,14 @@
-"""RMT-Relax v1.202202101448 (47), 芝华仕智能床-Z系 v1.202112141512 (15) and 博蕊斯 V1.0 (3).
+"""RMT-Relax v1.202202101448 (47), 芝华仕智能床-Z系 v1.202112141512 (15), 博蕊斯 V1.0 (3)
+and 恩沃智能家居 1.2 (4).
 
-``tests/fixtures/relax_remote.json`` holds the frozen model tables of the three
+``tests/fixtures/relax_remote.json`` holds the frozen model tables of the four
 reports: motors, page commands and settings of every company ID. The bed checks
 serials, gesture timing and the commands its model's page offers.
 
 Synthetic: the storage bed's password, the reply latency and the serial in the
-reply, and the write properties. No app parses any other notification, so the
-bed reports nothing else. The bed's own light and massage timeouts are not
+reply, the write properties, and Enwo's heat levels, temperature, humidity and
+sleepers' rates with the moment it reports them. No app parses any other
+notification, so the bed reports nothing else. The bed's own light and massage timeouts are not
 modelled.
 """
 
@@ -21,13 +23,14 @@ from typing import Any
 
 from scripts import wire_calls
 
-from . import Notify, Recipe, Route, gatt_properties
+from . import FiniteProbe, Notify, Recipe, Route, gatt_properties
 from .cheerssleep import RX, SERVICE, TX, SynData, p1_fields
 
-BED_TYPES = ("rmt_relax", "cheers_relax", "gerbrsi")
+BED_TYPES = ("rmt_relax", "cheers_relax", "gerbrsi", "enwo")
 _TABLES = Path(__file__).resolve().parents[2] / "tests/fixtures/relax_remote.json"
 _WHITE = 0xFFFFFF00
 _STOP = 0x0001
+_KEEP = 0x0003
 _FLAT = 0x0111
 _LIGHT = 0x0501
 _PASSWORD_WINDOW_MS = 300_000
@@ -51,10 +54,17 @@ _GESTURES = {
     "rmt_relax": Gesture(None, (120,)),
     "cheers_relax": Gesture(100, (0, 20, 40)),
     "gerbrsi": Gesture(None, (0, 20, 40)),
+    "enwo": Gesture(None, (0, 20, 40)),
 }
 
 
 class Remote(SynData):
+    # When each zone's strength follows its mode, and its possible codes.
+    strengths: tuple[tuple[set[int], int], ...] = (({0x211}, 200), ({0x212}, 200), ({0x210}, 100))
+    save_delay_ms = 500
+    light_times = range(10, 121)
+    zero_channels = False
+
     def __init__(self, app: str, number: str, *, password: int = 123456) -> None:
         self.app = app
         self.number = number
@@ -66,8 +76,8 @@ class Remote(SynData):
         self.taps = {tuple(c) if isinstance(c, list) else (c, 0) for c in codes}
         self.led: bool = row.get("led", False)
         self.clocks: bool = row.get("clocks", False)
-        self.color = app == "gerbrsi" and any(code == _LIGHT for code, _ in self.taps)
-        self.timed = any(code == 0x210 for code, _ in self.taps)
+        self.color = app in {"gerbrsi", "enwo"} and any(code == _LIGHT for code, _ in self.taps)
+        self.timed = any(code == 0x207 and value for code, value in self.taps)
         # Up, Stop and Down are taps on this page, with no Flat.
         self.storage = app == "rmt_relax" and not codes
         self.flat = (_FLAT, 0) in self.taps
@@ -85,7 +95,7 @@ class Remote(SynData):
         self.saving: int | None = None
         self.light_parameter = 0xFFFFFF80 if self.color else 0xFFFFFFFF
         self.clock: tuple[int, int] | None = None
-        self.forcing: tuple[int, int] | None = None
+        self.forcing: tuple[set[int], int] | None = None
         self.target: int | None = None
         self.memory: dict[int, int | None] = {}
         self.lost_during_hold = False
@@ -152,11 +162,11 @@ class Remote(SynData):
             self._tap(code, value, now)
 
     def _is_stop(self, code: int) -> bool:
-        return any(code == axis[2] for axis in self.axes) or code == _STOP
+        return bool(self.axes) and (code == _STOP or any(code == axis[2] for axis in self.axes))
 
     def _serial(self, serial: int, code: int) -> bool:
         """Check the app's counter; return whether a motor code can be a press."""
-        if self.app == "gerbrsi":
+        if self.app in {"gerbrsi", "enwo"}:
             self.command += 1
             expected = [self.command]
             press = True
@@ -218,13 +228,13 @@ class Remote(SynData):
         self._end_flat()
         if self.held is not None or self.release and len(self.release) != self.release_size:
             raise ValueError("a tap interrupted a movement")
-        if self.forcing is not None and code != self.forcing[0]:
+        if self.forcing is not None and code not in self.forcing[0]:
             raise ValueError("expected the massage strength")
         if self.clock is not None and code != self.clock[0]:
             raise ValueError("expected the clock's function")
         if code == 0x050F and self.saving is not None:
-            if now - self.saving < 500 or value != self.light_parameter:
-                raise ValueError("Save must repeat the shown light 500 ms after its time")
+            if now - self.saving < self.save_delay_ms or value != self.light_parameter:
+                raise ValueError("Save must repeat the shown light, a while after its time")
             self.saving = None
         elif self.saving is not None:
             raise ValueError("expected the light save")
@@ -234,7 +244,7 @@ class Remote(SynData):
             self.light_parameter = value
         elif code == _LIGHT and self.color:
             # The palette sends no color with a channel at zero.
-            if not all(value >> shift & 0xFF for shift in (8, 16, 24)):
+            if not self.zero_channels and not all(value >> shift & 0xFF for shift in (8, 16, 24)):
                 raise ValueError("a color channel is zero")
             self.light_parameter = value
         elif self.clocks and self._clock(code, value, now):
@@ -242,8 +252,8 @@ class Remote(SynData):
         elif (code, value) not in self.taps:
             raise ValueError(f"model {self.number} has no command {code:04x} with {value}")
         elif self.timed and 0x201 <= code <= 0x209:
-            zone = (code - 0x201) // 3
-            self.forcing = ((0x211, 0x212, 0x210)[zone], now + (200, 200, 100)[zone])
+            codes, delay = self.strengths[(code - 0x201) // 3]
+            self.forcing = (codes, now + delay)
         elif self.forcing is not None:
             if now < self.forcing[1]:
                 raise ValueError("the massage strength came too soon")
@@ -272,8 +282,8 @@ class Remote(SynData):
         return True
 
     def _setting(self, serial: int, code: int, value: int, now: int, notify: Notify) -> None:
-        if code == 0x1101 and (self.led or self.color) and 10 <= value <= 120:
-            if serial != (0 if self.app == "gerbrsi" else self.settings % 256):
+        if code == 0x1101 and (self.led or self.color) and value in self.light_times:
+            if serial != (0 if self.app in {"gerbrsi", "enwo"} else self.settings % 256):
                 raise ValueError(f"wrong setting serial {serial}")
             self.settings += 1
             self.saving = now
@@ -290,6 +300,9 @@ class Remote(SynData):
         else:
             accepted = value == self.password
         notify(RX, bytes((serial, 0x81, 3 if accepted else 4, 0xF0, 0, 0, 0, 0)))
+
+    def _missing_part(self) -> str:
+        return "No motor of this model moves only that part."
 
     def intended(self, name: str, error: str, detail: str, *, declared: bool) -> str | None:
         if declared:
@@ -309,13 +322,18 @@ class Remote(SynData):
             return None
         part, _, direction = name.rpartition("_")
         if direction in {"up", "down"} and part in {"head", "back", "legs", "feet"}:
-            return "No motor of this model moves only that part."
+            return self._missing_part()
         missing = {
             "preset_flat": (_FLAT, "The storage page has Up, Stop and Down, but no Flat."),
             "preset_zero_g": (0x303, "This page has no zero gravity button."),
             "preset_tv": (0x302, "This page has no TV button."),
             "preset_anti_snore": (0x301, "This page has no anti-snore button."),
-            "massage_off": (0x200, "This page has no massage."),
+            "massage_off": (
+                0x200,
+                "This page has no way to end its timed massage."
+                if self.timed
+                else "This page has no massage.",
+            ),
             "lights_off": (0x500, "This page has no light off command."),
             "lights_on": (0x500, "This page has no separate light on command."),
             "lights_toggle": (_LIGHT, "This page has no lamp button."),
@@ -323,9 +341,100 @@ class Remote(SynData):
         }
         if name == "preset_anti_snore" and 0x380 in codes:
             return "This page labels the command Deep sleep."
+        if name == "preset_flat" and not self.axes:
+            return "The heated bed has no motors."
         if name in missing and (missing[name][0] not in codes or name == "lights_toggle"):
             return missing[name][1]
         return None
+
+
+class Enwo(Remote):
+    """A bed or the heated bed of the Enwo app."""
+
+    strengths = (
+        ({0x216, 0x217, 0x218}, 120),
+        ({0x219, 0x21A, 0x21B}, 120),
+        ({0x213, 0x214, 0x215}, 120),
+    )
+    save_delay_ms = 120
+    light_times = range(10, 11)
+    zero_channels = True
+
+    def __init__(self, number: str) -> None:
+        super().__init__("enwo", number)
+        row = _tables()["enwo"]["models"][number]
+        if (0x210, 5) in self.taps:
+            self.strengths = (*self.strengths[:2], ({0x210}, 120))
+        self.climate: bool = row.get("climate", False)
+        self.rates: bool = row.get("rates", False)
+        self.keeps: list[int] = []
+        self.heat = {} if self.axes else {0x301: 2, 0x321: 0}
+        self.asked: list[int] = []
+        self.subscribed_at = 0
+
+    def respond(self, action: str, uuid: str, data: bytes, now_ms: int, notify: Notify) -> bytes:
+        value = super().respond(action, uuid, data, now_ms, notify)
+        if action == "subscribe":
+            self.asked, self.subscribed_at = [], now_ms
+            if self.climate:
+                notify(RX, bytes.fromhex("00810cf0e1003700"))  # 22.5 °C, 55 %
+            if self.rates:
+                notify(RX, bytes.fromhex("00810af0013e0e00"))
+                notify(RX, bytes.fromhex("00810af002000000"))  # Nobody on the right.
+        elif action == "disconnect":
+            self.keeps = []
+        return value
+
+    def _missing_part(self) -> str:
+        return super()._missing_part() if self.axes else "The heated bed has no motors."
+
+    def _end_flat(self) -> None:
+        """Only three KEEP frames let the all-motors Down run on."""
+
+    def _write(self, data: bytes, now: int, notify: Notify) -> None:
+        serial, kind, code, value = p1_fields(data)
+        if kind == 4:
+            self._serial(serial, code)
+            due = self.asked[-1] + 100 if self.asked else self.subscribed_at + 200
+            if value or code != (0x301, 0x321)[len(self.asked) % 2] or not self.heat or now < due:
+                raise ValueError("the heat levels are read left, then right")
+            self.asked.append(now)
+            notify(RX, bytes((serial, 0x82)) + data[2:4] + bytes((self.heat[code], 0, 0, 0)))
+        elif (kind, code, value) == (1, _KEEP, 0):
+            self._serial(serial, code)
+            if self.held != _FLAT or now - (self.keeps or [self.moved_at])[-1] < 50:
+                raise ValueError("KEEP must follow a tapped all-motors Down after 50 ms")
+            self.keeps.append(now)
+            if len(self.keeps) == 3:
+                self.held, self.keeps = None, []
+        else:
+            super()._write(data, now, notify)
+
+    def _stop(self, code: int, now: int) -> None:
+        self.keeps = []
+        super()._stop(code, now)
+
+    def _tap(self, code: int, value: int, now: int) -> None:
+        if code == 0x500 and self.color:
+            if value != self.light_parameter:
+                raise ValueError("light off repeats the color")
+            value = 0xFFFFFF80
+        super()._tap(code, value, now)
+        if self.heat and 0x7000 <= code <= 0x7009:
+            self.heat[0x321 if code >= 0x7006 else 0x301] = (code - 0x7000) % 6
+
+    def _clock(self, code: int, value: int, now: int) -> bool:
+        if code == 0x441 and value in range(60, 7201, 60):
+            self.clock = (code + 1, now + 150)
+        elif code == 0x442 and value == 3:
+            if self.clock is None or now < self.clock[1]:
+                raise ValueError("the countdown's function must follow its time by 150 ms")
+            self.clock = None
+        elif code == 0x443 and value == 0:
+            pass
+        else:
+            return code in {0x410, 0x411, 0x412} and super()._clock(code, value, now)
+        return True
 
 
 def _alarm(
@@ -363,14 +472,29 @@ def _extra(bed: Remote, options: Mapping[str, Any]) -> dict[str, wire_calls.Desc
             "alarm:wake_massage": _alarm(1, massage=True),
             "alarm:wake_quiet": _alarm(1),
             "alarm:wake_off": _alarm(1, enabled=False),
-            "alarm:sleep": _alarm(2),
-            "alarm:sleep_off": _alarm(2, enabled=False),
-            "alarm:sleep_action": _alarm(2, massage=True),
-            "alarm:never_repeat": _alarm(1, weekdays=()),
+        }
+        if bed.app == "gerbrsi":
+            extra |= {
+                "alarm:sleep": _alarm(2),
+                "alarm:sleep_off": _alarm(2, enabled=False),
+                "alarm:sleep_action": _alarm(2, massage=True),
+            }
+        extra["alarm:never_repeat"] = _alarm(1, weekdays=())
+    if isinstance(bed, Enwo) and bed.axes:
+        extra |= {
+            "sleep:countdown": wire_calls.steps(
+                wire_calls.set_value("number", "relax_remote_sleep_minutes", 30),
+                wire_calls.set_value("switch", "relax_remote_sleep_timer", True),
+                wire_calls.set_value("switch", "relax_remote_sleep_timer", False),
+            ),
+            "flat:explicit_stop": wire_calls.steps(
+                wire_calls.method("preset_flat"), wire_calls.method("stop_all")
+            ),
         }
     if bed.led or bed.color:
+        time = wire_calls.set_value("number", "relax_remote_light_time", 30)
         extra["light:save"] = wire_calls.steps(
-            wire_calls.set_value("number", "relax_remote_light_time", 30),
+            *(() if isinstance(bed, Enwo) else (time,)),
             wire_calls.press("relax_remote_save_light"),
         )
     if bed.color:
@@ -378,10 +502,28 @@ def _extra(bed: Remote, options: Mapping[str, Any]) -> dict[str, wire_calls.Desc
             "lights_on_rgb", {"tuple": [18, 0, 86]}, 120
         )
     if bed.timed:
+        # Model 316 has the whole-bed zone alone, and 312 names its zones by side.
+        zone = {"312": "right", "316": "all"}.get(bed.number, "foot") if bed.app == "enwo" else "foot"
         extra["massage:stronger"] = wire_calls.steps(
-            wire_calls.set_value("select", "relax_remote_foot_massage", "mode_2"),
-            wire_calls.set_value("number", "relax_remote_foot_force", 3),
-            wire_calls.method("massage_off"),
+            wire_calls.set_value("select", f"relax_remote_{zone}_massage", "mode_2"),
+            wire_calls.set_value("number", f"relax_remote_{zone}_force", 3),
+            *(() if zone == "all" else (wire_calls.method("massage_off"),)),
+        )
+    if isinstance(bed, Enwo) and bed.timed:
+        # Every strength has its own code.
+        zones = {"312": ("left", "right", "all"), "316": ("all",)}.get(
+            bed.number, ("head", "foot", "all")
+        )
+        extra["massage:strengths"] = wire_calls.steps(
+            *(
+                call
+                for zone in zones
+                for call in (
+                    wire_calls.set_value("select", f"relax_remote_{zone}_massage", "mode_1"),
+                    wire_calls.set_value("number", f"relax_remote_{zone}_force", 2),
+                    wire_calls.set_value("number", f"relax_remote_{zone}_force", 3),
+                )
+            )
         )
     if bed.locked:
         extra |= {
@@ -391,7 +533,9 @@ def _extra(bed: Remote, options: Mapping[str, Any]) -> dict[str, wire_calls.Desc
             "password:new": wire_calls.method("send_password", "012345", change=False),
         }
     if options.get("drop_hold"):
-        extra["fault:link_loss"] = wire_calls.method("hold_control", "back_up", 1000)
+        extra["fault:link_loss"] = wire_calls.method(
+            "hold_control", "head_back_up" if bed.app == "enwo" else "back_up", 1000
+        )
         extra["after_reconnect:flat"] = wire_calls.method("preset_flat")
     return extra
 
@@ -407,8 +551,12 @@ def build(route: Route) -> Recipe | None:
         return None
     if not {"write", "write-without-response"}.intersection(gatt_properties(route.layout, TX)):
         return None
-    bed = Remote(route.bed_type, number)
+    bed = Enwo(number) if route.bed_type == "enwo" else Remote(route.bed_type, number)
     drop_hold = route.receiver_options.get("drop_hold") is True
+    if not bed.axes:
+        # Nothing moves on the heated bed; interrupt one of its taps.
+        tap = wire_calls.set_value("select", "relax_remote_left_heat", "level_1")
+        return Recipe(bed, finite=FiniteProbe(tap, 5, 3, cancel_only=True))
     return Recipe(
         bed,
         timed_lease=True,
