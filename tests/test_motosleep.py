@@ -148,6 +148,22 @@ def test_power_bob_minimal_panels_keep_orthogonal_rgb_settings(name: str) -> Non
     assert controller.supports_light_toggle_control is False
 
 
+async def test_motosleep_shows_its_color_wheel_for_a_d_and_waits_longer(monkeypatch) -> None:
+    """MotoSleep 5.1.7 `panel_rgb.dart`: the wheel is there for D, with 100 ms steps."""
+    waits: list[float] = []
+
+    async def sleep(seconds: float) -> None:
+        waits.append(seconds)
+
+    monkeypatch.setattr("custom_components.adjustable_bed.beds.motosleep.asyncio.sleep", sleep)
+    for name, step in (("HHC00000G0DDEF", 0.1), ("HHC0000000CDEF", 0.02)):
+        controller, _client = _controller(name)
+        assert controller.supports_light_color_control is True
+        waits.clear()
+        await controller.set_light_color((255, 0, 0))
+        assert set(waits) == {step}
+
+
 @pytest.mark.parametrize(("page", "rgb"), [("C", True), ("D", False)])
 def test_power_bob_light_page_keeps_the_remote_toggle(page: str, rgb: bool) -> None:
     """Index 10 D selects Night (timer only), anything else Mood (colour).
