@@ -13,6 +13,7 @@ Reverie Nightstand uses direct writes to specific characteristics:
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import logging
 from collections.abc import Callable, Mapping
 from dataclasses import replace
@@ -48,7 +49,6 @@ from ...state_keys import (
 )
 from ..base import BedController
 from ..builder import BuildContext
-from ..cancellation import cancellable
 from ..entity_specs import (
     POSITION_UNIT_PERCENT,
     ControllerMotorHoldSpec,
@@ -1176,7 +1176,9 @@ class ReverieNightstandController(BedController, ReverieComfortActions):
                 await self._write_stk_command(0x01 if is_up else 0x03, side=stk_side)
             else:
                 await start()
-            await cancellable(asyncio.sleep(duration_ms / 1000), self._coordinator.cancel_command)
+            # STOP or a replacement ends the wait, so a failed release still raises.
+            with contextlib.suppress(TimeoutError):
+                await asyncio.wait_for(self._coordinator.cancel_command.wait(), duration_ms / 1000)
 
     # Preset methods
     async def preset_flat(self) -> None:

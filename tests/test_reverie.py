@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 from collections.abc import Coroutine
+from contextlib import nullcontext
 from typing import Any
 from unittest.mock import MagicMock, patch
 
@@ -11,6 +12,7 @@ import pytest
 from bleak.exc import BleakError
 from homeassistant.const import CONF_ADDRESS, CONF_NAME
 from homeassistant.core import HomeAssistant
+from homeassistant.exceptions import HomeAssistantError
 from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.adjustable_bed.beds.reverie.comfort import ReverieComfortRequest
@@ -19,6 +21,7 @@ from custom_components.adjustable_bed.beds.reverie.controller import (
     ReverieController,
 )
 from custom_components.adjustable_bed.beds.reverie.nightstand import ReverieNightstandController
+from custom_components.adjustable_bed.command_scheduler import CommandKind, HoldLease
 from custom_components.adjustable_bed.const import (
     BED_TYPE_REVERIE,
     CONF_BED_TYPE,
@@ -275,12 +278,34 @@ class TestReverieMovement:
                 await coordinator.async_execute_controller_command(
                     lambda controller: controller.preset_flat()
                 )
-                await hold
+                with pytest.raises(HomeAssistantError) if release_fails else nullcontext():
+                    await hold
             assert finished == expected
         finally:
             hold.cancel()
             await asyncio.gather(hold, return_exceptions=True)
             await coordinator.async_shutdown()
+
+    async def test_an_expired_hold_reports_a_failed_release(
+        self,
+        hass: HomeAssistant,
+        mock_reverie_config_entry,
+        mock_coordinator_connected,
+        mock_bleak_client: MagicMock,
+    ):
+        coordinator = AdjustableBedCoordinator(hass, mock_reverie_config_entry)
+        await coordinator.async_connect()
+        mock_bleak_client.write_gatt_char.side_effect = [None, BleakError("Release failed")]
+
+        with pytest.raises(HomeAssistantError):
+            await coordinator.async_execute_controller_command(
+                lambda controller: controller.hold_control("back_up", 10_000),
+                kind=CommandKind.HOLD,
+                lease=HoldLease(owner="card", generation=1, action="up", duration_s=0.05),
+            )
+
+        assert mock_bleak_client.write_gatt_char.call_count == 2
+        await coordinator.async_shutdown()
 
 
 class TestReveriePresets:

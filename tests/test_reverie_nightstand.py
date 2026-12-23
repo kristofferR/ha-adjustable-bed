@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import asyncio
-from unittest.mock import AsyncMock, MagicMock, patch
+from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 from bleak.exc import BleakError
@@ -351,8 +351,7 @@ class TestReverieNightstandMovement:
         await coordinator.async_connect()
         mock_client = coordinator._client
 
-        with patch("custom_components.adjustable_bed.beds.reverie.nightstand.asyncio.sleep"):
-            await coordinator.controller.hold_control("back_up", 250)
+        await coordinator.controller.hold_control("back_up", 100)
 
         calls = mock_client.write_gatt_char.call_args_list
         assert [call.args[1] for call in calls] == [b"\x01", b"\x00"]
@@ -414,7 +413,8 @@ class TestReverieNightstandMovement:
             coordinator.cancel_command.set()
             # A timeout here must not cancel the hold itself.
             await asyncio.wait({hold}, timeout=1)
-            assert hold.cancelled()
+            assert hold.done()
+            await hold
             assert writes == [press, release]
         finally:
             hold.cancel()

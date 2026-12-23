@@ -825,18 +825,12 @@ async def test_pairlink_harmoniq_hides_lumbar_control_and_held_contract() -> Non
     controller.async_send_payload.assert_not_awaited()
 
 
-async def test_pairlink_held_axis_has_one_press_and_same_axis_release(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
+async def test_pairlink_held_axis_has_one_press_and_same_axis_release() -> None:
     controller, client, runtime, tasks = _controller()
     await _join_central(controller, client, runtime, tasks)
     controller.async_send_payload = AsyncMock()
-    monkeypatch.setattr(
-        "custom_components.adjustable_bed.beds.reverie.pairlink.asyncio.sleep",
-        AsyncMock(),
-    )
 
-    await controller.hold_control("back_up", 150)
+    await controller.hold_control("back_up", 100)
 
     assert tuple(call.args[0] for call in controller.async_send_payload.await_args_list) == (
         bytes.fromhex("0101FF00"),
@@ -865,7 +859,9 @@ async def test_pairlink_cancel_event_alone_ends_a_hold_on_its_axis(release_fails
         controller._coordinator.cancel_command.set()
         # A timeout here must not cancel the hold itself.
         await asyncio.wait({hold}, timeout=1)
-        assert hold.cancelled()
+        assert hold.done()
+        with pytest.raises(ConnectionError) if release_fails else nullcontext():
+            await hold
         assert sent == [bytes.fromhex("0104FF00"), bytes.fromhex("01060000")]
     finally:
         hold.cancel()

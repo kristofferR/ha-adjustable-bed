@@ -11,6 +11,7 @@ zero-initialized virtual address remains valid until a source command replaces i
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import logging
 import math
 from collections.abc import Callable, Mapping
@@ -37,7 +38,6 @@ from ...state_keys import (
 )
 from ..base import BedController
 from ..builder import BuildContext
-from ..cancellation import cancellable
 from ..entity_specs import (
     POSITION_UNIT_PERCENT,
     ControllerMotorHoldSpec,
@@ -2307,7 +2307,9 @@ class ReveriePairlinkController(BedController, PairlinkComfortActions):
                 dashboard_payload(start_command, 0xFF),
                 prepared_snapshot=captured,
             )
-            await cancellable(asyncio.sleep(duration_ms / 1000), self._coordinator.cancel_command)
+            # STOP or a replacement ends the wait, so a failed release still raises.
+            with contextlib.suppress(TimeoutError):
+                await asyncio.wait_for(self._coordinator.cancel_command.wait(), duration_ms / 1000)
 
     async def _move(self, command: int, value: int = 0xFF) -> None:
         await self.async_send_payload(dashboard_payload(command, value))
