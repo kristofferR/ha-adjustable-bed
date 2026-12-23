@@ -6152,6 +6152,9 @@ timer and unowned delayed recall STOP. Ending refresh alone is not known to be a
 physical STOP. Renewable holds are restricted to the six named movement
 controls; they do not assert renewable generic timed movement.
 
+On P1, pressing the same preset again sends the preset stop, as in the app.
+Saving the preset or pressing **Stop preset** makes the next press recall it.
+
 #### Evidence
 
 Based on BetterLiving2 1.3.0 (`com.ore.betterliving2`). Hardware is not yet

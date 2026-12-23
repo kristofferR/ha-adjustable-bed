@@ -234,7 +234,7 @@ class BetterLiving2Controller(KeesonController):
                     catalog_button(
                         "betterliving2_stop_preset",
                         "Stop preset",
-                        lambda c: require(c).tap(app.P1_PRESET_STOP),
+                        lambda c: require(c).stop_preset(),
                         kind=Kind.PRESET,
                     ),
                     massage_button(
@@ -707,13 +707,16 @@ class BetterLiving2Controller(KeesonController):
         if name not in app.PRESETS[self.wire]:
             raise ValueError("Unknown BetterLiving2 preset")
         if self.wire == "P1" and self._active_recall == name:
-            self._active_recall = None
-            await self.tap(app.P1_PRESET_STOP)
+            await self.stop_preset()
         else:
             await self._run(
                 (app.command(self.wire, app.PRESETS[self.wire][name]),), releases=1, recall=True
             )
             self._active_recall = name
+
+    async def stop_preset(self) -> None:
+        self._active_recall = None
+        await self.tap(app.P1_PRESET_STOP)
 
     async def preset_memory(self, memory_num: int) -> None:
         self.validate_memory_recall(memory_num)
@@ -726,6 +729,7 @@ class BetterLiving2Controller(KeesonController):
     async def program(self, name: str) -> None:
         if name not in app.PROGRAM[self.wire]:
             raise ValueError("Unknown BetterLiving2 programmable preset")
+        self._active_recall = None  # The app's next tap after a save recalls the preset.
         await self._run(
             (app.command(self.wire, app.PROGRAM[self.wire][name]),),
             duration_ms=app.PROGRAM_DURATION_MS,

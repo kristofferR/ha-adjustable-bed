@@ -162,6 +162,28 @@ async def test_all_six_live_routes_startup_and_stale_notify_fence(hass, wire, la
         await coordinator.async_shutdown()
 
 
+@pytest.mark.parametrize("between", ("save", "stop_button"))
+async def test_p1_recalls_a_preset_again_after_a_save_or_preset_stop(hass, between):
+    coordinator, controller, client, _ = await bed(hass)
+    try:
+        with virtual_clock():
+            await controller.preset_memory(1)
+            if between == "save":
+                await controller.program_memory(1)
+            else:
+                spec = next(
+                    spec
+                    for spec in controller.controller_button_specs
+                    if spec.key == "betterliving2_stop_preset"
+                )
+                await spec.press_fn(controller)
+            client.write_gatt_char.reset_mock()
+            await controller.preset_memory(1)
+        assert writes(client)[0] == app.command("P1", app.PRESETS["P1"]["memory_1"])
+    finally:
+        await coordinator.async_shutdown()
+
+
 @pytest.mark.parametrize("ack", (0, 0.04, 0.4))
 async def test_strict_elapsed_hold_and_drained_release(hass, ack):
     coordinator, controller, client, _ = await bed(hass)
