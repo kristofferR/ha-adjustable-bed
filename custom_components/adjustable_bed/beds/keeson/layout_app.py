@@ -573,7 +573,9 @@ class AppController(ProfileExecution[AppProfile], BedController):
         if self._mx:
             await self._queries((300, 600, 900), cleanup=True)
         else:
-            await self.write_command(self._frame(codec.RELEASE), cancel_event=asyncio.Event())
+            await self._settle_release(
+                self.write_command(self._frame(codec.RELEASE), cancel_event=asyncio.Event())
+            )
 
     async def hold_control(self, control: str, duration_ms: int) -> None:
         self.validate_hold_control(control, duration_ms)
