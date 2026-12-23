@@ -40,6 +40,7 @@ from .const import (
     BED_TYPE_BETTERLIVING2,
     BED_TYPE_COMFORT_ENHANCEMENT3,
     BED_TYPE_COSYWORLD,
+    BED_TYPE_DIAMOND_MATTRESS,
     BED_TYPE_DOCTOR_SLEEP,
     BED_TYPE_ENSO2,
     BED_TYPE_ERGOBED,
@@ -145,7 +146,7 @@ from .profile_review import (
     profile_review_mark,
     related_app_choices,
 )
-from .profiles import relax_remote
+from .profiles import diamond_mattress, relax_remote
 from .validators import get_variants_for_bed_type
 
 # These name hints ask the user which companion app they use. They are not
@@ -362,6 +363,9 @@ def recommend_profile(
         and detected.bed_type == BED_TYPE_OCTO
     ):
         # The Star2 receiver these apps drive is detected as Octo.
+        return None
+    if bed_type == BED_TYPE_DIAMOND_MATTRESS and diamond_mattress.matches_name(info.name):
+        # Many Richmat receivers share this name, and nothing on them names the app.
         return None
     if bed_type in _APP_HINTS and bed_type in (detected.ambiguous_types or ()):
         return None  # The user's explicit companion app resolves this shared identity.

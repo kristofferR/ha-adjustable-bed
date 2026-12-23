@@ -50,6 +50,7 @@ from custom_components.adjustable_bed.codec import richmat as richmat_codec
 from custom_components.adjustable_bed.profiles import (
     aeroflex,
     aeroflex_bed,
+    diamond_mattress,
     dreamsense,
     lp_control,
     mlily_classic,
@@ -95,6 +96,7 @@ from scripts.codec_docs import (
 from scripts.codec_docs._awmotion import BLOCKS as AWMOTION_BLOCKS
 from scripts.codec_docs._bedsmart import BLOCKS as BEDSMART_BLOCKS
 from scripts.codec_docs._common import Block, _block, _hex, _table
+from scripts.codec_docs._diamond_mattress import BLOCKS as DIAMOND_MATTRESS_BLOCKS
 from scripts.codec_docs._dreamsense import BLOCKS as DREAMSENSE_BLOCKS
 from scripts.codec_docs._innova_control import render as render_innova_control
 from scripts.codec_docs._likimio import BLOCKS as LIKIMIO_BLOCKS
@@ -124,6 +126,10 @@ _RICHMAT_NAMES = {
     "richmat_prefixaa": "Richmat PrefixAA",
     "bedtech": "BedTech legacy",
     **{p.key: f"Saatva {saatva.CHOICES[key]}" for key, p in saatva.PROFILES.items()},
+    **{
+        p.key: f"Diamond Mattress {key.upper().replace('_', '-')}"
+        for key, p in diamond_mattress.PROFILES.items()
+    },
     **{
         profile.key: f"BedTech app {model.upper()}"
         for model, profile in richmat_profiles.BEDTECH_APP_PROFILES.items()
@@ -163,6 +169,7 @@ _FIXED_ROUTES = (
     *richmat_profiles.RICHMAT.values(),
     richmat_profiles.BEDTECH,
     *saatva.PROFILES.values(),
+    *diamond_mattress.PROFILES.values(),
     *richmat_profiles.BEDTECH_APP_PROFILES.values(),
     richmat_profiles.LEGGETT_WILINKE,
     lp_control.profile("pillow_head_lumbar_feet", massage=True, light=True),
@@ -239,6 +246,10 @@ def bed_types() -> dict[str, tuple[str, ...]]:
         "afeg302": ("super_colchones",),
         "afeg350": ("super_colchones",),
         **{p.key: ("saatva",) for p in saatva.PROFILES.values()},
+        **{
+            p.key: (_const.BED_TYPE_DIAMOND_MATTRESS,)
+            for p in diamond_mattress.PROFILES.values()
+        },
         "luniosmart": (_const.BED_TYPE_LUNIOSMART,),
         **{key: (profile.app,) for key, profile in legacy_profiles().items()},
         **{
@@ -2417,6 +2428,7 @@ def render_atlas_lift() -> str:
 
 
 BLOCKS.append((GUIDE, "atlas-lift", render_atlas_lift))
+BLOCKS.extend(DIAMOND_MATTRESS_BLOCKS)
 
 
 def render_jerome_adjustable_models() -> str:

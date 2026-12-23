@@ -24215,6 +24215,12 @@
     "bevmarks_gatt_roles": {
       "message": "This Bevmarks bed does not expose the expected command and status channels."
     },
+    "diamond_mattress_gatt": {
+      "message": "This Bluetooth device does not have the control channel the Diamond Mattress app uses. Check the device and the selected app."
+    },
+    "diamond_mattress_layout_required": {
+      "message": "Choose AF-DM05 or AF-DM06 for this Diamond Mattress base in Reconfigure before connecting."
+    },
     "bevmarks_layout_required": {
       "message": "Choose S5-V1 or S5-V2 for this Bevmarks bed in Reconfigure before connecting."
     },
@@ -25649,6 +25655,7 @@
         "avocado_2": "Avocado 2.0 (Eco V2, Eco Plus V2, Avocado Plus Adjustable Base)",
         "avocado_plus": "Avocado Adjustable Base (Plus)",
         "atlas_lift": "Atlas Lift (Cama Lift)",
+        "diamond_mattress": "Diamond Mattress (AF-DM05 and AF-DM06 bases)",
         "purely_sleep": "Purely Sleep app",
         "gmmotors_302": "Germany Motions GM Bed Control 3.0.2",
         "enso2": "ENSO Sleep Control (Enso 2)",

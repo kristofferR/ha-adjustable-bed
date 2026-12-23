@@ -519,6 +519,9 @@ async def _create_controller_for_bed_type(
     if bed_type == "bevmarks":
         coordinator.entry.data[const.CONF_PRODUCT_TYPE] = "s5_v2"
 
+    if bed_type == const.BED_TYPE_DIAMOND_MATTRESS:
+        coordinator.entry.data[const.CONF_PRODUCT_TYPE] = "af_dm05"
+
     if bed_type == "flexispot":
         coordinator.entry.data[const.CONF_PRODUCT_TYPE] = "eb632"
 

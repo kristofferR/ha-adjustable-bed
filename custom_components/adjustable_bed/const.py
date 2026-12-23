@@ -805,6 +805,7 @@ BED_TYPE_LANGJUE: Final = "langjue"
 BED_TYPE_LINX: Final = "linx"
 BED_TYPE_TALY: Final = "taly"
 BED_TYPE_BEVMARKS: Final = "bevmarks"
+BED_TYPE_DIAMOND_MATTRESS: Final = "diamond_mattress"
 BED_TYPE_GHOSTBED: Final = "ghostbed"
 BED_TYPE_FLEXISPOT: Final = "flexispot"
 BED_TYPE_COMFORT_ENHANCEMENTS: Final = "comfort_enhancements"
@@ -1335,6 +1336,7 @@ SUPPORTED_BED_TYPES: Final = [
     BED_TYPE_LINX,
     BED_TYPE_TALY,
     BED_TYPE_BEVMARKS,
+    BED_TYPE_DIAMOND_MATTRESS,
     BED_TYPE_GHOSTBED,
     BED_TYPE_FLEXISPOT,
     BED_TYPE_SYMPHONY_SLEEP,
@@ -3788,6 +3790,7 @@ BED_MOTOR_PULSE_DEFAULTS: Final = {
     BED_TYPE_VISPRING: (2, 90),
     BED_TYPE_LANGJUE: (2, 500),  # HA tap at the app's refresh rate.
     BED_TYPE_BEVMARKS: (5, 200),  # Finite HA tap; the app refreshes every 200 ms.
+    BED_TYPE_DIAMOND_MATTRESS: (7, 150),  # Finite HA tap; the app refreshes every 150 ms.
     BED_TYPE_GHOSTBED: (5, 200),
     BED_TYPE_GMMOTORS_302: (10, 100),
     BED_TYPE_FLEXISPOT: (5, 200),

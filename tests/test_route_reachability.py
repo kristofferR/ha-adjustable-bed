@@ -549,6 +549,13 @@ def bevmarks_cases() -> Iterator[Case]:
         )
 
 
+def diamond_mattress_cases() -> Iterator[Case]:
+    from tests.diamond_mattress_vectors import FRAMES
+
+    for layout, sid in (("af_dm05", "diamond_mattress"), ("af_dm06", "diamond_mattress:af_dm06")):
+        yield Case("diamond_mattress", layout, scenario(sid), FRAMES[layout])
+
+
 def gmmotors_302_cases() -> Iterator[Case]:
     """Check the frozen branches independently of the profile's command table."""
     vectors = json.loads((FIXTURES / "gmmotors_302.json").read_text())
@@ -2014,6 +2021,7 @@ FAMILIES: tuple[Callable[[], Iterator[Case]], ...] = (
     gmcontrol_cases,
     flexispot_cases,
     bevmarks_cases,
+    diamond_mattress_cases,
     gmmotors_302_cases,
     cheers_z_series_cases,
     pmt_cases,
