@@ -440,6 +440,7 @@ Two payload shapes address the controller: `STANDARD` (`01`) and `BILATERAL`
 | `DREAMASK` | Dreamask (ERGOBALANCE) 1.0.8 |
 | `DREAMOTION` | Dreamotion 1.0.5 |
 | `DREAMHD` | Dream Motion HD 1.0.4 |
+| `DREAM_MOTION` | Dream Motion 2.4.3 (bed type `dream_motion`) |
 
 Bed types, transports, layouts, hold and release timing, recall and save timing,
 memory slots and massage levels are generated from these definitions into the
