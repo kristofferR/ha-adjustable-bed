@@ -29,6 +29,7 @@ For named raise/lower/stop voice commands and Apple Home controls, see
 | [`l2motion`](#l2motion) | L2 Motion: settings | Sets the light color of an L2 Motion bed, or switches its two bases between wired and wireless sync. |
 | [`instant_comfort_firmness`](#instant_comfort_firmness) | Instant Comfort: set firmness | Sets the main or lumbar firmness for one sleeper of an Instant Comfort air unit. |
 | [`air_pedic_firmness`](#air_pedic_firmness) | Air-Pedic firmness | Sets one or both firmness zones for one sleeper. |
+| [`kingsdown_firmness`](#kingsdown_firmness) | Kingsdown SleepSmart firmness | Sets one or both firmness zones for one side. |
 | [`personal_comfort_sequence`](#personal_comfort_sequence) | Personal Comfort / Instant Comfort: run sequence | Runs a full body massage, or moves one base of a pair to a preset while the other base lowers its feet for 30 seconds. |
 | [`sleepfunction_settings`](#sleepfunction_settings) | SleepFunction: set fan and aroma | Sets the head fan, foot fan or aroma of a SleepFunction bed. |
 | [`name_memory`](#name_memory) | Name a favorite | Saves the favorite label locally for apps that support editable favorites. |
@@ -37,6 +38,7 @@ For named raise/lower/stop voice commands and Apple Home controls, see
 | [`adaptiq_profile`](#adaptiq_profile) | Adaptiq Sleep firmness profile | Apply firmness settings, import a comfort code or manage automatic posture presets on one mattress. |
 | [`auto_pilot_2`](#auto_pilot_2) | Auto Pilot 2.0 mattress | Adjust firmness, set profiles, calibrate or read live values. |
 | [`aireloom_adapt`](#aireloom_adapt) | Aireloom Adapt / React mattress | Apply firmness, read pressure, manage sleep recordings or test an empty mattress. |
+| [`ibedflex_mattress`](#ibedflex_mattress) | iBedFLEX mattress | Sets the firmness of each zone, copies one side to the other, or changes the bed key. |
 | [`aeroflex_aroma_timers`](#aeroflex_aroma_timers) | Set Aeroflex aroma timers | Sets aromatherapy durations after the receiver reports the accessory. |
 | [`set_alarm`](#set_alarm) | Set alarm | Sets or turns off the alarm stored in the bed. Each bed accepts only the options its own app offers; Home Assistant checks every selected bed before changing any. |
 | [`baseremote_settings`](#baseremote_settings) | Base Remote: color and receiver group | Sets the light color of a Base Remote bed, or changes the Bluetooth group stored in its receiver. |
@@ -116,6 +118,7 @@ For named raise/lower/stop voice commands and Apple Home controls, see
 | [`logicdata_hold_preset`](#logicdata_hold_preset) | LOGICDATA: hold preset | Holds a flat, preset or memory button for a set time, then releases it. |
 | [`luuna`](#luuna) | Luuna: settings | Sets the light of a Luuna bed, or reads the name of its sleep sensor. Set its alarm with Set alarm and its clock with Set bed clock. Only the options your bed reports can run. |
 | [`richmat_rise`](#richmat_rise) | Luuna Rise and Power Cool: settings | Sets light, aromatherapy and massage timers for a Luuna Rise or Power Cool bed. Set its alarm with Set alarm. Light and aromatherapy settings require a capability reply from the bed. |
+| [`rmt_relax_password`](#rmt_relax_password) | RMT-Relax storage bed password | Enter or change the password of an RMT-Relax storage bed. |
 | [`sinca_comfort_command`](#sinca_comfort_command) | Sinca Comfort Bed controls | Refresh settings, read or disable the alarm, adjust automatic anti-snore, or consume local history. |
 | [`mattress_self_check`](#mattress_self_check) | Mattress self-check | Runs the self-check of a Smart Bed, MLS Sleep, 瑞梦思Sleep or FitBed mattress and returns what it finds. It can take 20 minutes. |
 | [`meise_motion_sleep`](#meise_motion_sleep) | meise.motion sleep settings | Configure automatic anti-snore or read local history on Sleep receivers. |
@@ -154,7 +157,7 @@ For named raise/lower/stop voice commands and Apple Home controls, see
 | [`majestichome`](#majestichome) | Majestic Home: settings | Read, create, edit, turn on or off, or delete the bed's alarms. Set the clock with Set bed clock. |
 | [`richmat_mh_control`](#richmat_mh_control) | Richmat app: run control | Run one of the selected app and model's controls, read one setting from the bed, or set the app mode used by later controls. |
 | [`richmat_mh_sleep_mode`](#richmat_mh_sleep_mode) | Nisco: sleep sensor mode | Set the separate sleep sensor for one or two sleepers. |
-| [`richmat_legacy`](#richmat_legacy) | SleepEvolution, W.Silver Products (older) and ZERO G: run control | Run a control from the selected app and name prefix, as a press or a save. |
+| [`richmat_legacy`](#richmat_legacy) | Older Richmat apps: run control | Run a control of the SleepEvolution, W.Silver Products (older), ZERO G, MLILY 3.3.5 or RMControl 5 app, as a press or a save. |
 | [`gmmotors_302_key`](#gm-bed-control-302) | Press a GM Bed Control key | A numbered key on the selected remote. |
 | [`gmmotors_302_recording`](#gm-bed-control-302) | Record or play a sequence | TE00 movement steps, timing and playback controls. |
 | [`enso2_light_color`](#enso-2-accessories) | Set bed light color | Sends one RGB update after the receiver reports a color light. |
@@ -163,6 +166,7 @@ For named raise/lower/stop voice commands and Apple Home controls, see
 | [`mlily_remote`](#mlily_remote) | MLILY Remote: settings | Sets the countdown alarm of an MLILY MS600 remote, or runs the anti-snore movement of an MS300-SH remote on the left side. Set the clock with Set bed clock. |
 | [`rize_program_preset`](#rize_program_preset) | Rize: set default preset | Store the current position as a default preset on one physical Rize bed. Select one side of a combined bed and explicitly confirm. |
 | [`serta_wake_up`](#serta_wake_up) | Serta Motion Signature and America's Sleep Specialists wake-up | Run selected massage and lift steps, optionally flattening the bed and stopping massage afterwards. |
+| [`king_care`](#king-care) | KINGKOIL King Care | Read, change or delete alarms, or read the hourly tossing and turning. |
 | [`smartlife_command`](#kingkoil-smartlife) | KingKoil Smartlife, iOBED, iOBED Remote, Adaptive Sleep, Auto Pilot | Read sleep history, manage alarms, schedule a self-check or run a relaxation step. |
 | [`sleep_number_command`](#sleep_number_command) | Sleep Number: run control | Runs a Sleep Number control or reading. Readings return their results. See the actions guide for each command's options. |
 | [`sleep_assist_pro_timed_flat`](#sleep-assist-pro) | Schedule flat position | Lower a Sleep Assist Pro P3 bed after a delay or cancel its existing timer. |
@@ -253,7 +257,7 @@ are buttons where the bed has them. On [Limoss](beds/limoss.md) receivers,
 Other beds can store the memory in the bed itself.
 
 `goto_preset` accepts an optional `duration`, 0.1 to 60 seconds, on beds that
-recall a memory by holding its button, such as Bedgear, Caresse (Limoss), FSM Relax, stawett Remote, Limoss
+recall a memory by holding its button, such as Bedgear, Caresse (Limoss), Dreams by Hollywood, FSM Relax, stawett Remote, Limoss
 Remote, M Line, MoodBase, MotoMotion, Nerum, Octo, Paramount, PM Control, Sealy and Symphony Sleep.
 Other beds refuse it before any bed moves. Leave it unset to use the bed's own
 recall.
@@ -443,7 +447,7 @@ action. Other buttons refuse this action.
 Send a button action that asks for confirmation. Target the button entity and
 set `confirmed: true` only after you have acknowledged the action. The dashboard
 card does this after its confirmation dialog. An ordinary `button.press` cannot
-change VivaSleep's wired or wireless synchronization mode.
+change the wired or wireless synchronization mode of a VivaSleep or Dreams by Hollywood bed.
 
 ### `hold_control`
 
@@ -459,14 +463,17 @@ entities, including the light colors, are separate.
 | Bed | Controls | Notes |
 |-----|----------|-------|
 | [Leva Bed Remote](beds/okin-nframe.md#leva-bed-remote) | `back_up`, `back_down`, `legs_up`, `legs_down`; Ascent, Evolution LX and Quest Elite with Nordic UART also have `pillow_up`, `pillow_down`, `lumbar_up` and `lumbar_down` | Remote motor directions only. Presets, light and massage run once. |
+| [Sleep Smarter](beds/sleep-smarter.md#controls) | `head_up`, `head_down`, `feet_up`, `feet_down` | At most 10 seconds. Presets, light and massage run once |
 | [Super Colchones](beds/richmat.md#super-colchones) | `head_up`, `head_down`, `foot_up`, `foot_down`; AFEG350 also `lumbar_up`, `lumbar_down` | |
 | [BedSmart / X-Series](beds/richmat.md#bedsmart--x-series) | The `richmat_classic_<node>` controls of the selected remote layout that can be held | Saves cannot be held |
+| [Early Richmat remote apps](beds/richmat.md#early-richmat-remote-apps) | The presets the layout repeats while held (`flat`, `tv`, `memory_1` and so on), and `back_legs_up` on U8RM, V5RM, V6RM and VARM | Saves and massage keys cannot be held |
 | [TSS Remote](beds/richmat.md#tss-remote) | The available `tss_<node>` controls with a held gesture | Saves and one-shot controls cannot be held |
 | [Dreamlab Control](beds/richmat.md#dreamlab-control) | The available `dreamlab_<node>` controls with a held gesture | Saves and one-shot controls cannot be held |
 | [Base Remote](beds/richmat.md#base-remote) | The held controls of the selected layout and mode | Saves cannot be held |
 | [Maxprime](beds/richmat.md#maxprime) | The selected layout's held controls, listed as `held_control` on the buttons | Applies the receiver mode selected when the hold starts. Save actions use confirmed buttons |
 | [Dream Sense Bed](beds/richmat.md#dream-sense-bed) | The selected product's held controls, such as `HeadUp` | Save buttons are separate |
 | [MoodBase](beds/motomotion.md#moodbase) | The layout’s motor directions, presets and memory recalls, prefixed with `moodbase_` | Up to 60 seconds. Motor release follows the layout’s STOP behavior |
+| [Dreams by Hollywood](beds/motomotion.md#dreams-by-hollywood) | The panel's motor directions, presets, memory recalls and panel Zero's massage buttons, prefixed with `hollywood_dreams_` | Up to 60 seconds |
 | [Sleepy's Elite app](beds/sleepys.md#explicit-sleepys-elite-app-profile) | Motor directions and app buttons that can be held | 100 to 60000 ms. Motion sensor actions end after five seconds. BOX25 voice positions run once |
 | [OKIN motion Bed (Coway)](beds/keeson.md#okin-motion-bed-coway) | `back_up`, `back_down`, `legs_up`, `legs_down`, `head_up`, `head_down` (head tilt) | All six directions support renewable holds. Repeating a preset can overwrite it, so only confirmed saves repeat preset keys. |
 | [Glideaway Motion / Montion](beds/keeson.md#glideaway-motion) | Axes, presets, memories, light and massage controls by model, listed in the guide | At most 30 seconds. Memory recalls take under 5 seconds; save with `save_preset` |
@@ -487,6 +494,7 @@ entities, including the light colors, are separate.
 | [Jerome's Adjustable Base](beds/richmat.md#jeromes-adjustable-base) | `jerome_adjustable_base_head_up`, `jerome_adjustable_base_feet_up`, `jerome_adjustable_base_head_feet_up` and their down directions | Sends STOP on the admitted side |
 | [Jerome's power base](beds/richmat.md#jeromes-power-base) | `jerome_` controls of the selected layout that can be held, such as `jerome_head_up` | Saves cannot be held |
 | [INNOVA](beds/keeson.md#innova-profile) | `back_up`, `back_down`, `legs_up`, `legs_down`, `memory_a`, `memory_b`, `memory_timer`, plus `combined_up`/`combined_down` (2M), `lumbar_up`/`lumbar_down` (3M, 4M) and `waist_up`/`waist_down` (4M) | |
+| [INNOVA Sleep System](beds/innova-sleep-system.md#bed-types) | The bed type's motors, such as `back_up` or `bed_tilt_down`, plus `flat`, `memory_1` to `memory_3` (`memory_4` on M5W), `light` and the massage keys | Save memories with the Save buttons |
 | [AdjustableM5X4](beds/okin-nframe.md#adjustablem5x4) | Movement, preset, save and massage controls | Flat runs 600 ms; save and reset always take six seconds. Massage controls work only while massage is on. One receiver at a time |
 | [Adjustable Comfort M1X12](beds/starcode-m1x12.md) | Parts 1, 2, 4, 8, 16 and combined movement, massage wave and intensity, plus the ELEVATE controls | |
 | [Caresse / Werkmeister](beds/vibradorm.md#caresse-and-werkmeister) | Motor directions, `all_up`, `all_down`, `memory_1` to `memory_6`, Werkmeister `sync` | All down is a held direction, not a flat preset. Save memories with the Save buttons |
@@ -518,7 +526,7 @@ the name against its own rules before any name changes:
 | [Linak Bed Control](beds/linak.md) | Up to 17 UTF-8 bytes. The bed then disconnects so it can show the new name |
 | [AA Control My Bed](beds/linak.md#aa-control-my-bed) | Up to 17 UTF-16 code units. Most characters use one unit and supplementary characters such as emoji use two |
 | [LOGICDATA app profiles](beds/jiecang.md#logicdata-app-family) | Phone and tablet: 1 to 255 plain letters, digits, spaces and punctuation. Sleep Smart [beds](beds/jiecang.md#sleep-smart-air-mattress-bed) and [pumps](beds/logicdata-sleep-smart.md): 1 to 20 letters, digits, ä, ö, ü or ß |
-| [ERGOBALANCE](beds/jiecang.md#ergobalance-dreamask) and [Dream Motion](beds/jiecang.md#dream-motion-dreamotion) | 1 to 20 plain letters or digits |
+| [ERGOBALANCE](beds/jiecang.md#ergobalance-dreamask), [Dream Motion](beds/jiecang.md#dream-motion-dreamotion) and [Dream Motion 2](beds/jiecang.md#dream-motion-2) | 1 to 20 plain letters or digits |
 | [Dream Motion HD](beds/jiecang.md#dream-motion-hd) | 1 to 20 plain letters, digits, spaces and punctuation |
 | [Ativitá family](beds/ativita.md) | 1 to 13 UTF-16 code units after the bed reports rename support. Only the low byte of each unit is sent |
 | [Comfort Motion app](beds/jiecang.md#comfort-motion-app) | 1 to 18 plain letters, digits, dots or underscores, on beds that report a renameable name |
@@ -531,8 +539,8 @@ the name against its own rules before any name changes:
 | [DEWERT smart remote](beds/okin-nframe.md#dewert-smart-remote) and [Hästens remote](beds/okin-nframe.md#hästens-remote) | One receiver at a time; 1 to 18 UTF-8 bytes on receivers with the CSS settings service, otherwise 1 to 20 |
 | [HILDING ANDERS](beds/okin-nframe.md#hilding-anders) | One receiver at a time; 1 to 30 UTF-16 code units after leading and trailing spaces are removed. Most characters use one unit and some emoji, such as 😀, use two |
 | [V-MAT Basic](beds/vibradorm.md#v-mat-basic) | One receiver at a time; at most 10 characters after leading and trailing spaces are removed (empty allowed), and fewer for some special characters |
-| [swissflex](beds/okin-nframe.md#swissflex) and [rummel remote](beds/okin-nframe.md#rummel-remote) | 1 to 30 UTF-16 code units after leading and trailing spaces are removed. Most characters use one unit and supplementary characters such as emoji use two. The receiver needs a writable name characteristic |
-| [BicoFlex](beds/okin-nframe.md#bicoflex) | 1 to 18 UTF-8 bytes on receivers with the settings service, otherwise 1 to 20 on the name characteristic |
+| [swissflex and Grand Luxe](beds/okin-nframe.md#swissflex) and [rummel remote](beds/okin-nframe.md#rummel-remote) | 1 to 30 UTF-16 code units after leading and trailing spaces are removed. Most characters use one unit and supplementary characters such as emoji use two. The receiver needs a writable name characteristic |
+| [BicoFlex](beds/okin-nframe.md#bicoflex) and [RUF Betten Motor](beds/okin-nframe.md#ruf-betten-motor) | 1 to 18 UTF-8 bytes on receivers with the settings service, otherwise 1 to 20 on the name characteristic |
 
 ```yaml
 action: adjustable_bed.rename
@@ -559,7 +567,8 @@ favorite after saving the local change.
 
 
 Sets the clock of each selected bed to Home Assistant's local time. Beds that
-set their clock here include [Ativitá family](beds/ativita.md), [RMControl](beds/richmat.md#rmcontrol), [SleepMor and Longlife](beds/richmat.md#richmat-remote-apps-family) products
+set their clock here include [Ativitá family](beds/ativita.md),
+[BTvibro massage mattresses](beds/btvibro.md#services), [RMControl](beds/richmat.md#rmcontrol), [SleepMor and Longlife](beds/richmat.md#richmat-remote-apps-family) products
 with a clock, the [Malouf Base / Lucid Base](beds/malouf.md#malouf-base--lucid-base-family)
 app beds, [OKIN motion Bed (Coway)](beds/keeson.md#okin-motion-bed-coway),
 [Glideaway Motion / Montion](beds/keeson.md#alarm-and-clock),
@@ -573,7 +582,8 @@ Control products with an alarm, OKIN SleepEase, HJBed, Richmat app beds and
 their separate sleep sensor, Bed Tech (including its separate intervention
 receiver), Dream Sense Bed, Luuna +, [ErgoBed Control](beds/motomotion.md#ergobed-control) on alarm layouts,
 [Power Bob](beds/motomotion.md#power-bob-status-clock-and-alarm) on names with `E` at index 11,
-[Langjue](beds/langjue.md#clock-and-alarm) and
+[Langjue](beds/langjue.md#clock-and-alarm),
+[INNOVA Sleep System](beds/innova-sleep-system.md#alarm-and-clock) and
 [Leva Bed Remote on the Ascent route](beds/okin-nframe.md#leva-bed-remote) set
 their clock here too. On a Motion Bed it sets the clock of the motor or heating
 module; on a hub, select the module first.
@@ -634,8 +644,8 @@ refused with a message naming it. An empty `weekdays` list, `massage: false`
 | `duration` | Complete wake-routine duration in minutes. Required for AR Connect headboards: 1, 2, 5, 10, 20, 30, 60 or 120 |
 | `light`, `sound` | Turn on the light or play a sound at the alarm, where available |
 | `gentle_wake` | Use gentle wake where the receiver supports it |
-| `mattress_side` | Set the alarm of a vibrating mattress topper on that side instead of the bed's |
-| `confirm_custom_position` | Required for SIMMONS saved custom positions and saved-memory wake actions on BANVILLE, Minamoto Bed P2, Shuda, Sleeptone, Jerome's power base, Dream Sense Bed and OrmatekSmartBed |
+| `mattress_side` | Set the alarm of a vibrating mattress topper on that side instead of the bed's. On a two-sided air mattress, the side the alarm belongs to |
+| `confirm_custom_position` | Required for SIMMONS saved custom positions and saved-memory wake actions on BANVILLE, Minamoto Bed P2, Shuda, Sleeptone, Jerome's power base, Dream Sense Bed, OrmatekSmartBed and ZLEEP AI |
 | `side` | Side of a combined bed |
 
 ```yaml
@@ -650,6 +660,8 @@ data:
 
 | Bed | Wake actions | Other options |
 |-----|--------------|---------------|
+| [Auping](beds/auping.md#alarm) | None; the bed raises the back | Once, at the next occurrence. Setting one side clears the other side's alarm, and turning it off clears both |
+| [BTvibro massage mattresses](beds/btvibro.md#services) | None | One weekly alarm. Choose at least one weekday to turn it on. |
 | [BANVILLE SMART CONTROL](beds/banville.md) | `memory_1`, `memory_2`, `massage` | One app-default alarm schedule, optional `gentle_wake`. Saved positions need `confirm_custom_position: true`. |
 | Bed Tech | From the selected model's alarm choices | Countdown or three-slot alarms on supported models. Calendar models use a uniquely reported `slot`, with `weekdays` or once. `mattress_side` selects the separate vibrating mattress alarm, with intensity 1–3 |
 | Bedgear | None | Once; leave `slot` out. `massage_intensity` 1 or 2 |
@@ -668,15 +680,18 @@ data:
 | [Alya Smart Furnishing](beds/alya.md#clock-and-alarms) | From the selected BLE layout, including its supported presets, massage or light | `weekdays` or the app route's no-weekday repeat flag. P1 and DACHENG two-motor have no alarm. Use `sync_clock` separately |
 | [AR Connect headboard](beds/linak.md#ar-connect) | Creates a wake light routine | `duration`, time and `weekdays`. Use the routine action and its returned id to disable, edit or remove an existing record; `set_alarm` rejects `enabled: false` |
 | [Ativitá family](beds/ativita.md#configuration-clock-and-alarm) | One alarm | Time and optional `weekdays`. Include `time` with `enabled: false` to set a time and keep the alarm off. Time edits and enabling also set the local clock |
+| [Dream Motion 2](beds/jiecang.md#dream-motion-2) | `flat`, `zero_g`, `anti_snore`, `memory_1`, `memory_2`, `yoga` where reported | `weekdays` or once. Massage levels 0–3 when fitted; on Top Split it is not known which side each level runs. |
 | eShine | `zero_g`, `flat`, `massage` (by model) | Once; the bed clock is set first |
 | [Silk & Snow](beds/richmat.md#silk--snow) | From the selected product's alarm list. Hush L400, Hush L500 and Nisco Base Plus also accept `last_saved` after a confirmed save. CORE, ENHANCED and PREMIER offer cancellation only | Once on countdown products. Repeating products require an explicit `slot` 1–7 when enabling and accept `weekdays`. Alarm availability must be reported on the current connection |
 | Glideaway Motion | `none`, `memory_1`, `memory_2` | Once |
 | [Harlequin adjustable mattress](beds/okin-nframe.md#harlequin-adjustable-mattress) | `zero_g`, `flat`, `memory_1`, `memory_2`, `massage` (vibration) | Once or selected weekdays. Okin 24 Split uses Controlled side. Saved positions need `confirm_custom_position: true`. |
+| [INNOVA Sleep System](beds/innova-sleep-system.md#alarm-and-clock) | `none`, `memory_1` to `memory_3`, and `memory_4` on M5W. Memories need `confirm_custom_position: true` | One alarm, `weekdays` or once. `massage`, or `massage_zone` for `head`, `feet` or `both`; required with `none`. The bed clock is set first |
 | Jiecang apps | `flat`, `zero_g`, `anti_snore`, `memory_1`, `memory_2`, `yoga` where reported | `weekdays`, head and foot massage levels 0–3 |
 | [Progressive Sleep Drift Pro and Elite](beds/jiecang.md#progressive-sleep-a80) | `flat`, `anti_snore`, `zero_g`, `memory_1`, `memory_2` | Requires `slot` 1–5. Choose `weekdays` or leave them empty for once. Head and foot massage levels 0–3, `light`. The bed clock is set first |
 | [Keeson app layouts](beds/keeson.md#alarm-tables) (Ergomotion 4.0, Q-Plus and others) | None | `slot` 1–6: up to three with `weekdays` and three once (today only), `massage` (wake vibration). Turning off a slot rewrites its table; with no slot set it clears both |
 | L2 Motion | None | Once; leave `slot` out. `massage_intensity` 1 or 2 |
 | [SleepSpa S9000AI (SLEEPSTAR)](beds/sleepstar.md#alarms) | `none`, `anti_snore`, `flat` | `slot` 1 (sleep alarm) or 2 (wake-up alarm), every day. `light` (white) or `light_effect: turn_off`, `massage` with `massage_intensity` 1–3, `duration` 10, 20 or 30. The bed clock is set first |
+| [Dreams by Hollywood](beds/motomotion.md#dreams-by-hollywood) | None | Once, on names with `E` as character 11 (from 0); leave `slot` out. `massage_intensity` 1 or 2. Turning off keeps the time the bed reported unless you supply one |
 | MoodBase | None | Once on E-name layouts; leave `slot` out. `massage_intensity` 1 or 2 |
 | [Power Bob](beds/motomotion.md#power-bob-status-clock-and-alarm) | None | Once on names with `E` at index 11; leave `slot` out. `massage_intensity` 1 or 2. Turning off keeps the last known time unless you supply one, otherwise 00:00 |
 | Jerome's Adjustable Base | TV, Anti-snore, Zero gravity and Memory 1. Wave models add Lounge and Memory 2. | Countdown on non-SH models. SH models use slots 1–7 and optional weekdays. Saved-memory actions need `confirm_custom_position: true`. |
@@ -690,6 +705,7 @@ data:
 | Linx | None | Turn off only (`enabled: false`), `slot` 1–6 |
 | Logicdata app | `flat`, `zero_g`, `anti_snore`, `memory_1`, `memory_2` | `weekdays`, head and foot massage levels 0–3 |
 | Luuna + | The product's alarm positions: `tv`, `zero_g`, `anti_snore`, `memory_1`, `memory_2`; required to turn the alarm on | Once, at the next occurrence. Needs the bed to report its alarm on the current connection |
+| [Early Richmat remote apps](beds/richmat.md#early-richmat-remote-apps) | The selected layout's `tv`, `zero_g` and `anti_snore`; required to turn the alarm on | `massage` on V4RM (then `none` is allowed). Once, at the next occurrence. The bed must report its alarm on the current connection |
 | TSS Remote | From the selected layout; required to turn the alarm on | One occurrence with optional supported massage zones. Availability must be reported on this connection unless the layout has a direct alarm button |
 | Dreamlab Control | From the selected layout; required to turn the alarm on | One occurrence with optional supported massage zones. The receiver reports availability on the current connection, or the layout has a direct alarm button |
 | Luuna Rise and Power Cool | From the selected layout's alarm controls; required to turn the alarm on | `massage` with the layout's zones (then `none` is allowed). Once, at the next occurrence. Needs the bed to report its alarm on the current connection |
@@ -712,6 +728,7 @@ data:
 | OrmatekTechnoSmart | New: `massage`, `memory_1`, `flat`. Lite: `zero_g`, `tv` | Daily, one alarm |
 | Richmat app beds | From the model's alarm page | Once (the bed counts down), `slot` 1–3 on three-alarm models, `massage` with zone. `mattress_side` sets the vibrating mattress alarm, once or every day, with intensity 1–3 |
 | [iOBED, iOBED Remote, Adaptive Sleep and Auto Pilot](#iobed-remote-adaptive-sleep-and-auto-pilot) | None | Provide `time`, `enabled: true`, `mattress_side` and optional `weekdays`. |
+| [KINGKOIL King Care](#king-care) | None | Provide `time` in steps of 10 minutes and at least one of `weekdays`. With two sleepers, also `mattress_side`. Set alarm adds an alarm, up to five. |
 | [KingKoil Smartlife](#kingkoil-smartlife) | None | Provide `time` and `mattress_side`. Set alarm adds a new record, optionally repeating on `weekdays`. |
 | [Langjue](beds/langjue.md#clock-and-alarm) | From the bed's preset list, required to turn on | One-time or repeating on `weekdays`. For sequential pairs, set each side in a separate action. |
 | Dorsal saved projects with alarm modes | [From the project’s wake actions](beds/richmat.md#dorsal--roomi) | `slot` 1–7, `weekdays` or once. Turning off preserves the stored time, mode and weekdays. |
@@ -738,6 +755,9 @@ data:
 | Ultramatic Smart Bed | `massage`, `zero_g`, `memory_1` (required to turn on) | `weekdays` or once. Left, Right and Both set the A, B and AB alarms; a standalone bed uses its configured side. Turning off without a time keeps the reported alarm's other fields; refresh the alarm first |
 | [Vitapur RisePro](beds/jiecang.md#vitapur-risepro) | `flat`, `zero_g`, `anti_snore`, `yoga`, `sleep`, `wake_up`, `memory_1`, `memory_2` | `weekdays` or once. Massage levels 0–3 when fitted; on left and right layouts head is the right side and foot the left. |
 | Yamada | By app version | `slot` 1–2, `weekdays`. Refresh the bed's alarms first |
+| [ZLEEP AI](beds/zleep.md) SMART BED | `zero_g`, `reading`, `tv`, `flat`, `anti_snore`, `sleep`, `leisure`, `memory_1`, `memory_2` (required to turn on) | `slot` 1–5, `weekdays` or once. Saved memories need `confirm_custom_position: true`. Turning off keeps the stored alarm |
+| [ZLEEP AI](beds/zleep.md) AI MATTRESS | `wave`, `breath`, `undulation`; `wave` when left out | `slot` 1–5, `weekdays` or once. `mattress_side` chooses the side, and is required on the A8 and A12 |
+| [ZLEEP AI](beds/zleep.md) AI PILLOW | None | `slot` 1–5, `weekdays` or once |
 | Casper Base, classic Richmat apps, Galaxy Bed Control, GM Control, Good Vibe Sleep, HJBed, Hush Base, Majestic Home, MLILY, MLILY Remote, OKIN SleepEase, Okimiki, Power Bob Base, Richmat app (`richmat_app` bed type), Snore Monitor, SonicSleep | Use the bed's own action | See [Casper Base](#casper_base), [classic Richmat apps](#richmat_classic), [Galaxy](#galaxy), [GM Control](#gmmotor), [Good Vibe Sleep](#good-vibe-sleep), [HJBed](#hjbed), [Hush Base](#hush_base), [Majestic Home](#majestichome), [MLILY](#mlily), [MLILY Remote](#mlily-remote), [OKIN SleepEase](#doublesleep_configure), [Okimiki](#okimiki), [Power Bob Base](#bobpowerbase), [Richmat app](#richmat_app), [`onlysnore_set_alarm`](#onlysnore_set_alarm) and [SonicSleep](#sonicsleep) |
 
 ### Estimated positions
@@ -2157,6 +2177,35 @@ Use [`set_alarm`](#set_alarm) for the layout’s alarm.
 The [Hush Base guide](beds/hush-base.md#configuration-actions) explains each
 operation and how to add the separate sleep sensor and remote.
 
+## iBedFLEX
+
+### `ibedflex_mattress`
+
+Run one operation on a connected [iBedFLEX](beds/aireloom-adapt.md#ibedflex)
+mattress. Use an administrator account. Send the inputs in `settings`, which Home
+Assistant keeps out of its service event.
+
+| Operation | Settings and effect |
+|---|---|
+| `set_zones` | Sets each zone of a side. `levels` lists one firmness for each zone from head to foot: six on a 12-tube mattress, two on a 4-tube one. `mattress_side` is `left`, `right` or `both`, and is needed when you control both sides. `weight` (kg) and `height` (cm) optionally send body data first. |
+| `copy_side` | Gives the other half the firmness of `mattress_side`. For a Smart Pro mattress set to one sleeper across both sides. |
+| `set_user_code` | Sets a new four-digit bed key, `user_code`, on the mattress and in Home Assistant. Needs `confirmed: true`. |
+| `reset_user_code` | Removes the bed key from the mattress and from Home Assistant. Needs `confirmed: true`. |
+
+The levels are `supersoft`, `very_soft`, `soft`, `medium`, `firm` and `extra_firm`.
+A firmness change cannot be stopped and can take up to 13 minutes. A second one is
+refused until it ends.
+
+```yaml
+action: adjustable_bed.ibedflex_mattress
+data:
+  device_id: YOUR_DEVICE_ID
+  operation: set_zones
+  settings:
+    mattress_side: left
+    levels: [soft, soft, medium, firm, medium, soft]
+```
+
 ## iFit
 
 ### iFit save preset
@@ -2312,7 +2361,9 @@ actions below. For its stored alarm, use [set_alarm](#set_alarm). On a split
 Livlt, the stored alarm’s head level controls the right side and its foot
 level controls the left side. The same goes for [Vitapur
 RisePro](beds/jiecang.md#vitapur-risepro) beds with left and right massage, which
-have a stored alarm but no immediate wake actions.
+have a stored alarm but no immediate wake actions. [Dream Motion
+2](beds/jiecang.md#dream-motion-2) beds have a stored alarm too, but the app does
+not say consistently which side each level controls.
 
 <a id="jiecang_stop_wake"></a>
 **`jiecang_stop_wake`**: Stop active wake massage without disabling the stored weekly clock alarm.
@@ -2354,6 +2405,28 @@ use its light button. The high, medium and low buttons set 100, 60 and 20%
 brightness. Meditation Start and Stop are on the products the guide lists; an
 automation can repeat Start to keep it going.
 
+## King Care
+
+Choose one [King Care mattress](beds/king-care.md) by `device_id`. Use
+[`set_alarm`](#set_alarm) with `enabled: true`, `time`, `weekdays` and, with two
+sleepers, `mattress_side` to add an alarm. The time must be in steps of 10
+minutes. A side cannot have two alarms at the same time on the same day.
+
+<a id="king_care"></a>
+**`king_care`**: Reads or changes the mattress's alarms, or reads the tossing and
+turning it has stored.
+
+| Action | Fields and effect |
+|---|---|
+| `alarms` | Return the alarms with number, time, weekdays, enabled state and side. |
+| `toggle` | Turn the alarm in `slot` on or off with `enabled`. |
+| `edit` | Change `time`, `weekdays` or `enabled` of the alarm in `slot`. Omitted fields keep their value. Needs `confirmed: true`. |
+| `delete` | Delete the alarm in `slot`. Needs `confirmed: true`. |
+| `history` | Return the hourly tossing and turning for each sleeper, from `date` to `end_date`. Omit both for everything stored. |
+
+`total` is empty for a day the mattress sent only in part. The responses are
+private. Avoid publishing them or sharing automation traces that include them.
+
 ## KingKoil Smartlife
 
 Choose one [Smartlife mattress](beds/smartlife.md) by `device_id`. Its own
@@ -2383,6 +2456,22 @@ To change existing alarms or read records, call
 Use a Home Assistant automation for the timing of steps. Cancel future steps
 before stopping the routine. Read actions return private data. Avoid publishing
 their responses or sharing automation traces that include them.
+
+## Kingsdown SleepSmart
+
+<a id="kingsdown_firmness"></a>
+**`kingsdown_firmness`** sets one side of a SleepSmart mattress in one adjustment.
+Supply at least one zone. The mattress is read first to preserve an omitted zone.
+
+| Field | Name | Meaning |
+|-------|------|---------|
+| `mattress_side` | Mattress side | `left` or `right`, as in the app. |
+| `middle` | Middle firmness | A whole number from 5 to 50. |
+| `head_foot` | Head and foot firmness | The same range, applied to both ends. |
+
+It waits for a running adjustment and fails if the pump is busy. Use
+[Stop](#movement-and-memory) to interrupt it. See the
+[SleepSmart guide](beds/air-pedic.md#kingsdown-sleepsmart).
 
 ## KomfyD and ComfyDS
 
@@ -3595,6 +3684,17 @@ for one receiver.
 action too, with the limits their app has: 1 to 30 nudges, or 5 to 30 minutes in
 steps of 5.
 
+## RMT-Relax
+
+<a id="rmt_relax_password"></a>
+**`rmt_relax_password`**: Enter or change the password of an RMT-Relax storage bed (model 16). The action fails when the bed refuses the password or does not answer.
+
+| Field | Name | Meaning |
+|-------|------|---------|
+| `password` | Password | Six digits. Leave it empty for a bed without a password. |
+| `change` | Change password | Save this as the bed's new password. Do this within five minutes after turning on the bed's power. |
+| `password_confirmation` | Confirm new password | The same password again, needed when you change it. |
+
 ## Ronco Motion
 Use `adjustable_bed.set_alarm` with a Ronco Motion `device_id` and optional paired
 `side`. Set `enabled: true`, `time: "07:15:00"`, and `wake_action: zero_g`,
@@ -3720,34 +3820,34 @@ supported commands and parameter values. Use **Set bed clock**
 ([`sync_clock`](#sync_clock)) for the clock, and the diagnostic **Calibrate bed
 position** and **Restart bed** buttons for homing and restarting.
 
-## SleepEvolution and W.Silver Products 3.x
+## SleepEvolution and other older Richmat apps
 
 <a id="richmat_legacy"></a>
-**`richmat_legacy`**: Run a control from the selected app and name prefix, as a press or a save.
+**`richmat_legacy`**: Run a control of the SleepEvolution, W.Silver Products (older), ZERO G, MLILY 3.3.5 or RMControl 5 app, as a press or a save.
 
 | Field | Name | Meaning |
 |-------|------|---------|
 | `control` | Control | Name of a control on your bed's remote, as listed in the Richmat guide. |
 | `operation` | Operation | Press holds the control for the requested duration. Some controls save when held long enough. Save runs only the save step. One of `gesture` (Press) or `program` (Save). |
 | `duration_ms` | Press length | Milliseconds, 1 to 60000. Applies to a press only. |
-| `confirmed` | Confirm save | Set to true for ZERO G when the control can overwrite a position. |
+| `confirmed` | Confirm save | Set to true for ZERO G, MLILY 3.3.5, RMControl 5 and W.Silver Products 3.5.6 when the control can overwrite a position or reset the bed. |
 
-### SleepEvolution, W.Silver Products 3.x and ZERO G controls
+### Controls of the older Richmat apps
 
 `adjustable_bed.richmat_legacy` runs a `control` of your bed's remote. The
 control names depend on the app and the start of the bed's Bluetooth name, as
-the guides for [SleepEvolution and W.Silver Products 3.x](beds/richmat.md#sleepevolution--wsilver-products-3x) and [ZERO G](beds/richmat.md#zero-g-remfit) list.
+the guides for [SleepEvolution and W.Silver Products 3.x](beds/richmat.md#sleepevolution--wsilver-products-3x), [ZERO G](beds/richmat.md#zero-g-remfit), [MLILY 3.3.5](beds/richmat.md#mlily-335) and [RMControl 5](beds/richmat.md#rmcontrol-5) list.
 
 | Field | What it does |
 |---|---|
 | `operation: gesture` (default) | Presses the control as the app's button does. Presets that use a hold counter can save after a long press. ZERO G V1 uses a separate Save operation. |
 | `duration_ms` | How long the press lasts, 1 to 60000 ms, default 1000 |
 | `operation: program` | Only for a control that can save. Saves, then releases; `duration_ms` is not used |
-| `confirmed` | Set to true for ZERO G saves, including Set position and gestures long enough to save. Short recalls leave this off. |
+| `confirmed` | Set to true for ZERO G, MLILY 3.3.5, RMControl 5 and W.Silver Products 3.5.6 saves, including Set position, Factory reset and gestures long enough to save. Short recalls leave this off. |
 
 Use a confirmed save button or `richmat_legacy` with `confirmed: true` to save
-a ZERO G position. The generic `hold_control` action accepts movement and
-bounded recalls. It rejects a ZERO G hold that could save a position.
+a position in these apps. The generic `hold_control` action accepts movement and
+bounded recalls. It rejects a hold that could save a position.
 
 For example, this recalls the displayed M1 control on the **A1** profile:
 

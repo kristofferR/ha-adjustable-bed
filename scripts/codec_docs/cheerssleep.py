@@ -5,6 +5,7 @@ from custom_components.adjustable_bed.profiles import cheerssleep as app
 
 from ._common import Block, _block, _hex, _table
 from ._easyctrl import BLOCKS as EASYCTRL_BLOCKS
+from ._relax_remote import BLOCKS as RELAX_REMOTE_BLOCKS
 
 GUIDE = "docs/beds/cheerssleep.md"
 
@@ -245,3 +246,4 @@ def massage_and_settings() -> str:
 BLOCKS.append((GUIDE, "cheerssleep-massage-settings", massage_and_settings))
 
 BLOCKS.extend(EASYCTRL_BLOCKS)
+BLOCKS.extend(RELAX_REMOTE_BLOCKS)

@@ -1,0 +1,17 @@
+{
+  "layouts": {
+    "innova_sleep": {"services": {"0000fe60-0000-1000-8000-00805f9b34fb": ["0000fe61-0000-1000-8000-00805f9b34fb", "0000fe62-0000-1000-8000-00805f9b34fb"]}, "properties": {"0000fe61-0000-1000-8000-00805f9b34fb": ["write", "write-without-response"], "0000fe62-0000-1000-8000-00805f9b34fb": ["notify"]}},
+    "innova_sleep:write": {"services": {"0000fe60-0000-1000-8000-00805f9b34fb": ["0000fe61-0000-1000-8000-00805f9b34fb", "0000fe62-0000-1000-8000-00805f9b34fb"]}, "properties": {"0000fe61-0000-1000-8000-00805f9b34fb": ["write"], "0000fe62-0000-1000-8000-00805f9b34fb": ["notify"]}}
+  },
+  "scenarios": {
+    "innova_sleep": {"bed_type": "innova_sleep", "entry_data": {"product_type": "M5W", "motor_count": 2, "has_massage": true, "disable_angle_sensing": true}, "startup": ["async_discover_capabilities", "async_on_connect"], "environment": {"preserve_hass_data": true}},
+    "innova_sleep:m7w": {"bed_type": "innova_sleep", "entry_data": {"product_type": "M7W", "motor_count": 4, "has_massage": true, "disable_angle_sensing": true}, "startup": ["async_discover_capabilities", "async_on_connect"], "environment": {"preserve_hass_data": true}, "layout_id": "innova_sleep"},
+    "innova_sleep:m7v": {"bed_type": "innova_sleep", "entry_data": {"product_type": "M7V", "motor_count": 3, "has_massage": true, "disable_angle_sensing": true}, "startup": ["async_discover_capabilities", "async_on_connect"], "environment": {"preserve_hass_data": true}, "layout_id": "innova_sleep"},
+    "innova_sleep:m9w": {"bed_type": "innova_sleep", "entry_data": {"product_type": "M9W", "motor_count": 3, "has_massage": true, "disable_angle_sensing": true}, "startup": ["async_discover_capabilities", "async_on_connect"], "environment": {"preserve_hass_data": true}, "layout_id": "innova_sleep"},
+    "innova_sleep:m9p": {"bed_type": "innova_sleep", "entry_data": {"product_type": "M9P", "motor_count": 3, "has_massage": true, "disable_angle_sensing": true}, "startup": ["async_discover_capabilities", "async_on_connect"], "environment": {"preserve_hass_data": true}, "layout_id": "innova_sleep"},
+    "innova_sleep:m9i": {"bed_type": "innova_sleep", "entry_data": {"product_type": "M9I", "motor_count": 3, "has_massage": true, "disable_angle_sensing": true}, "startup": ["async_discover_capabilities", "async_on_connect"], "environment": {"preserve_hass_data": true}, "layout_id": "innova_sleep"},
+    "innova_sleep:m9lr": {"bed_type": "innova_sleep", "entry_data": {"product_type": "M9LR", "motor_count": 3, "has_massage": true, "disable_angle_sensing": true}, "startup": ["async_discover_capabilities", "async_on_connect"], "environment": {"preserve_hass_data": true}, "layout_id": "innova_sleep"},
+    "innova_sleep:m9rb": {"bed_type": "innova_sleep", "entry_data": {"product_type": "M9RB", "motor_count": 2, "has_massage": true, "disable_angle_sensing": true}, "startup": ["async_discover_capabilities", "async_on_connect"], "environment": {"preserve_hass_data": true}, "layout_id": "innova_sleep"},
+    "innova_sleep:write": {"bed_type": "innova_sleep", "entry_data": {"product_type": "M7W", "motor_count": 4, "has_massage": true, "disable_angle_sensing": true}, "startup": ["async_discover_capabilities", "async_on_connect"], "environment": {"preserve_hass_data": true}, "layout_id": "innova_sleep:write"}
+  }
+}

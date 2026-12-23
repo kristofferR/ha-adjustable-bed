@@ -1,8 +1,9 @@
 """The service has a variable six-byte suffix. HA can only index exact UUIDs."""
 
-from ..const import BED_TYPE_AIRELOOM_ADAPT
+from ..const import BED_TYPE_AIRELOOM_ADAPT, BED_TYPE_IBEDFLEX
 from ..profiles.aireloom_adapt import PREFIX
-from ._hints import Advertisement, Matcher, ServiceHint
+from ..profiles.ibedflex import MODELS
+from ._hints import Advertisement, Matcher, ServiceHint, names
 
 
 class MattressService(ServiceHint):
@@ -27,4 +28,8 @@ class MattressService(ServiceHint):
         )
 
 
-HINTS = (MattressService(uuid=PREFIX, bed_types=frozenset({BED_TYPE_AIRELOOM_ADAPT})),)
+HINTS = (
+    MattressService(uuid=PREFIX, bed_types=frozenset({BED_TYPE_AIRELOOM_ADAPT, BED_TYPE_IBEDFLEX})),
+    # These names start discovery. Detection also requires the service.
+    names(*(model.name for model in MODELS.values()), bed_types={BED_TYPE_IBEDFLEX}),
+)

@@ -1124,9 +1124,15 @@ class RichmatClassicController(BedController):
 async def build_controller(ctx: BuildContext) -> BedController:
     """Build the controller after loading the app's gzip catalog off the event loop."""
     from ...profiles import axisdrive
+    from ...profiles.richmat_early import APPS as EARLY_APPS
     from ...profiles.svenson import APP as SVENSON
     from .profiles import load_catalog
 
+    if ctx.variant in EARLY_APPS:
+        await ctx.preload("richmat_early.controller")
+        from ..richmat_early import controller as early
+
+        return await early.build_controller(ctx)
     if ctx.variant == SVENSON:
         await ctx.preload("richmat.svenson")
         from ..richmat.svenson import SvenSonController

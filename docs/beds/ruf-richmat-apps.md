@@ -7,6 +7,8 @@
 ## Known Models
 
 - RUF uses the fixed six-button BQRM remote, including names recognized by its app.
+  RUF beds used with DewertOkin's older app have their own
+  [RUF Betten Motor](okin-nframe.md#ruf-betten-motor) profile.
 - W.Silver Products: 508 remote models to choose from, including its B6RM, Y2RM, U1RM,
   A6RM, UFRM, A8RM, UVRM, O1RM, DIRM, FJRM, AWRM, AXRM, JPRM and ACRN choices.
 - AMERICANSTAR: 532 remote models; Bailey's Bed Control: 572; TX: 495. Setup

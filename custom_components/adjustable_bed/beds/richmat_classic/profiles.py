@@ -13,6 +13,7 @@ from typing import Final
 
 from ...catalog_json import Node, load
 from ...profiles import axisdrive, dreamlab, svenson, tss_remote
+from ...profiles.richmat_early import APPS as EARLY_APPS
 from ...profiles.richmat_resource_apps import APPS as RESOURCE_APPS
 
 DATA_DIR: Final = Path(__file__).with_name("data")
@@ -46,6 +47,7 @@ APP_NAMES = {
     dreamlab.APP: dreamlab.NAME,
     tss_remote.APP: tss_remote.NAME,
     **{app: profile.name for app, profile in RESOURCE_APPS.items()},
+    **{app: profile.name for app, profile in EARLY_APPS.items()},
 }
 
 RISE_APPS: Final = frozenset({"luunarise2", "powercool"})

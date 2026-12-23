@@ -1,7 +1,8 @@
-"""Aireloom mattress layout, channel, timing and example frame tables."""
+"""Aireloom and iBedFLEX mattress layout, channel, timing and example frame tables."""
 
 from custom_components.adjustable_bed.codec import aireloom_adapt as wire
 from custom_components.adjustable_bed.profiles import aireloom_adapt as app
+from custom_components.adjustable_bed.profiles import ibedflex
 from scripts.codec_docs._common import Block, _block, _hex, _table
 
 GUIDE = "docs/beds/aireloom-adapt.md"
@@ -20,7 +21,7 @@ CHANNELS = {
 
 
 def bed_types() -> dict[str, tuple[str, ...]]:
-    return {"Aireloom Adapt / React": ("aireloom_adapt",)}
+    return {"Aireloom Adapt / React": ("aireloom_adapt",), "iBedFLEX": ("ibedflex",)}
 
 
 def profiles() -> str:
@@ -156,9 +157,87 @@ def timing() -> str:
     )
 
 
+def ibedflex_types() -> str:
+    def frames(levels: tuple[int, ...], layout: str, side: str, model: str = "NGmatt") -> str:
+        bed = ibedflex.Mattress(ibedflex.MODELS[model], ibedflex.LAYOUTS[layout])
+        return _hex(bed.firmness(side, levels))
+
+    names = [name.replace("_", " ").capitalize() for name in ibedflex.LEVELS]
+    return _block(
+        _table(
+            ("Mattress", "Tubes on each side", "Shown pressures", "Refills soft zones"),
+            (
+                (
+                    row.title,
+                    str(row.zones),
+                    f"{row.live_zones} on each side" if row.live_zones else "None",
+                    "Yes" if row.refills else "No",
+                )
+                for row in ibedflex.MODELS.values()
+            ),
+        ),
+        _table(
+            ("Who sleeps where", "Firmness controls", "Mode"),
+            (
+                (row.title, ", ".join(row.sides), f"`{row.mode:02X}`")
+                for row in ibedflex.LAYOUTS.values()
+            ),
+        ),
+        "Each tube takes a time in seconds or a pressure in mbar.",
+        _table(
+            ("Firmness", *(f"`{name}`, first two / others" for name in ibedflex.MODELS)),
+            (
+                (
+                    label,
+                    *(
+                        " / ".join(
+                            f"{value} s" if value < 0 else f"{value} mbar" if value else "–"
+                            for value in (
+                                model.frame_values((level,) * ibedflex.ZONES)[1],
+                                model.frame_values((level,) * ibedflex.ZONES)[2],
+                            )
+                        )
+                        for model in ibedflex.MODELS.values()
+                    ),
+                )
+                for level, label in enumerate(names)
+            ),
+        ),
+        _table(
+            ("Action", "Channel", "Write"),
+            (
+                ("Check the default bed key of `AA:BB:CC:DD:EE:FF`", "Serial",
+                 _hex(wire.user_code(wire.CHECK_CODE, ibedflex.default_code("AA:BB:CC:DD:EE:FF")))),
+                ("Check bed key 1234", "Serial", _hex(wire.user_code(wire.CHECK_CODE, "1234"))),
+                ("Set bed key 1234", "Serial", _hex(wire.user_code(wire.SET_CODE, "1234"))),
+                ("Remove the bed key", "Serial", _hex(wire.serial(wire.RESET_CODE))),
+                ("Body data, left, 75 kg, 180 cm", "Serial", _hex(wire.calibration("left", 75, 180))),
+                ("Both sides Soft, two sleepers", "Profile", frames((2,) * 6, "two_sleepers", "both")),
+                ("Both sides Soft, one sleeper", "Profile", frames((2,) * 6, "one_sleeper", "both")),
+                ("Left side, one level for each zone", "Profile", frames((0, 1, 2, 3, 4, 5), "two_sleepers", "left")),
+                ("Left side Extra firm, 4 tubes", "Profile", frames((5,) * 6, "two_sleepers", "left", "NGM-LC")),
+                ("Sleeping arrangement, two sleepers", "Profile", _hex(wire.profile(0xAF, (0,) * 12))),
+                ("Sleeping arrangement, one sleeper", "Profile", _hex(wire.profile(0xBF, (0,) * 12))),
+                ("Refill the third left zone", "Profile",
+                 _hex(wire.profile(ibedflex.REFILL_MODE, (0, 0, 30, *((0,) * 9))))),
+                ("Air leak test, single mattress", "Serial", _hex(wire.serial(wire.LEAK_TEST, b"\0"))),
+                ("Air leak test, two sides", "Serial", _hex(wire.serial(wire.LEAK_TEST, b"\1"))),
+            ),
+        ),
+        _table(
+            ("Refill a zone set to", *(f"`{name}` below" for name in ("NGmatt", "NGM-LC"))),
+            (
+                (label, *(f"{ibedflex.MODELS[name].refill[i]} mbar" for name in ("NGmatt", "NGM-LC")))
+                for i, label in enumerate(names[2:])
+            ),
+        ),
+    )
+
+
 BLOCKS: tuple[Block, ...] = (
     (GUIDE, "aireloom-adapt-profiles", profiles),
     (GUIDE, "aireloom-adapt-transports", transports),
     (GUIDE, "aireloom-adapt-commands", commands),
     (GUIDE, "aireloom-adapt-timing", timing),
+    (GUIDE, "ibedflex-types", ibedflex_types),
 )

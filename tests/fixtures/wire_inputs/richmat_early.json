@@ -1,0 +1,24 @@
+{
+  "layouts": {
+    "richmat_early:bare": {"note": "A bed whose second characteristic takes acknowledged writes. The apps read the third service, whatever its UUID.", "services": {"00001800-0000-1000-8000-00805f9b34fb": ["00002a00-0000-1000-8000-00805f9b34fb"], "00001801-0000-1000-8000-00805f9b34fb": ["00002a05-0000-1000-8000-00805f9b34fb"], "6e400001-b5a3-f393-e0a9-e50e24dcca9e": ["6e400003-b5a3-f393-e0a9-e50e24dcca9e", "6e400002-b5a3-f393-e0a9-e50e24dcca9e"]}, "properties": {"00002a00-0000-1000-8000-00805f9b34fb": ["read"], "00002a05-0000-1000-8000-00805f9b34fb": ["indicate"], "6e400003-b5a3-f393-e0a9-e50e24dcca9e": ["notify"], "6e400002-b5a3-f393-e0a9-e50e24dcca9e": ["write", "write-without-response"]}},
+    "richmat_early:framed": {"services": {"00001800-0000-1000-8000-00805f9b34fb": ["00002a00-0000-1000-8000-00805f9b34fb"], "00001801-0000-1000-8000-00805f9b34fb": ["00002a05-0000-1000-8000-00805f9b34fb"], "0000fee9-0000-1000-8000-00805f9b34fb": ["d44bc439-abfd-45a2-b575-925416129600", "d44bc439-abfd-45a2-b575-925416129601"]}, "properties": {"00002a00-0000-1000-8000-00805f9b34fb": ["read"], "00002a05-0000-1000-8000-00805f9b34fb": ["indicate"], "d44bc439-abfd-45a2-b575-925416129600": ["write"], "d44bc439-abfd-45a2-b575-925416129601": ["notify"]}}
+  },
+  "scenarios": {
+    "richmat_classic_apps:apprmcontrol:V4RM:framed": {"bed_type": "richmat_classic_apps", "protocol_variant": "apprmcontrol", "entry_data": {"product_type": "V4RM"}, "layout_id": "richmat_early:framed"},
+    "richmat_classic_apps:apprmcontrol:V4RM:bare": {"bed_type": "richmat_classic_apps", "protocol_variant": "apprmcontrol", "entry_data": {"product_type": "V4RM"}, "layout_id": "richmat_early:bare"},
+    "richmat_classic_apps:apprmcontrol:I1RM:bare": {"bed_type": "richmat_classic_apps", "protocol_variant": "apprmcontrol", "entry_data": {"product_type": "I1RM"}, "layout_id": "richmat_early:bare"},
+    "richmat_classic_apps:apprmcontrol:ZR50:framed": {"bed_type": "richmat_classic_apps", "protocol_variant": "apprmcontrol", "entry_data": {"product_type": "ZR50"}, "layout_id": "richmat_early:framed"},
+    "richmat_classic_apps:baileys:6BRM:framed": {"bed_type": "richmat_classic_apps", "protocol_variant": "baileys", "entry_data": {"product_type": "6BRM"}, "layout_id": "richmat_early:framed"},
+    "richmat_classic_apps:baileys:6BRM:bare": {"bed_type": "richmat_classic_apps", "protocol_variant": "baileys", "entry_data": {"product_type": "6BRM"}, "layout_id": "richmat_early:bare"},
+    "richmat_classic_apps:baileys:BERM:bare": {"bed_type": "richmat_classic_apps", "protocol_variant": "baileys", "entry_data": {"product_type": "BERM"}, "layout_id": "richmat_early:bare"},
+    "richmat_classic_apps:baileys:VARM:bare": {"bed_type": "richmat_classic_apps", "protocol_variant": "baileys", "entry_data": {"product_type": "VARM"}, "layout_id": "richmat_early:bare"},
+    "richmat_classic_apps:appinnova:U3RM:bare": {"bed_type": "richmat_classic_apps", "protocol_variant": "appinnova", "entry_data": {"product_type": "U3RM"}, "layout_id": "richmat_early:bare"},
+    "richmat_classic_apps:appinnova:MLRM:bare": {"bed_type": "richmat_classic_apps", "protocol_variant": "appinnova", "entry_data": {"product_type": "MLRM"}, "layout_id": "richmat_early:bare"},
+    "richmat_classic_apps:lp:GVRM:bare": {"bed_type": "richmat_classic_apps", "protocol_variant": "lp", "entry_data": {"product_type": "GVRM"}, "layout_id": "richmat_early:bare"},
+    "richmat_classic_apps:lp:ONRM:bare": {"bed_type": "richmat_classic_apps", "protocol_variant": "lp", "entry_data": {"product_type": "ONRM"}, "layout_id": "richmat_early:bare"},
+    "richmat_classic_apps:w_silver:U3RM:framed": {"bed_type": "richmat_classic_apps", "protocol_variant": "w_silver", "entry_data": {"product_type": "U3RM"}, "layout_id": "richmat_early:framed"},
+    "richmat_classic_apps:w_silver:VRRM:framed": {"bed_type": "richmat_classic_apps", "protocol_variant": "w_silver", "entry_data": {"product_type": "VRRM"}, "layout_id": "richmat_early:framed"},
+    "richmat_classic_apps:w_silver:I5RM:framed": {"bed_type": "richmat_classic_apps", "protocol_variant": "w_silver", "entry_data": {"product_type": "I5RM"}, "layout_id": "richmat_early:framed"},
+    "richmat_classic_apps:w_silver:D0RM:bare": {"bed_type": "richmat_classic_apps", "protocol_variant": "w_silver", "entry_data": {"product_type": "D0RM"}, "layout_id": "richmat_early:bare"}
+  }
+}

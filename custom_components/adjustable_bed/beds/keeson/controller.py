@@ -30,6 +30,7 @@ from ...const import (
     KEESON_JSON_SERVICE_UUID,
     KEESON_SINO_NAME_PATTERNS,
     KEESON_VARIANT_ADJUSTABLE_LITE,
+    KEESON_VARIANT_CHEERS_REMOTE,
     KEESON_VARIANT_COMFORTFURNITURE,
     KEESON_VARIANT_ERGOMOTION,
     KEESON_VARIANT_HEAL_EVERY_NIGHT,
@@ -1503,6 +1504,11 @@ async def build_controller(ctx: BuildContext) -> BedController:
         from .sialiy import SialiyController
 
         return SialiyController(coordinator)
+    if variant == KEESON_VARIANT_CHEERS_REMOTE:
+        await ctx.preload("keeson.cheers_remote")
+        from .cheers_remote import CheersRemoteController
+
+        return CheersRemoteController(coordinator)
     if variant in ORE_COMFORT_BED_VARIANTS:
         # Explicit app profile with its own controller; Auto never selects it.
         await ctx.preload("ore_comfort_bed")
