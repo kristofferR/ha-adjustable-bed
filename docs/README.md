@@ -100,6 +100,7 @@ app. Every guide follows the [bed guide format](BED_GUIDE_FORMAT.md).
 | [Nectar, Mattress Firm 900 and Sealy (Okin)](beds/okin-5a.md) | Nectar, Mattress Firm 900 / iFlex, Sealy Posturematic (the CB35 receiver and the Sealy Posturematic app), DewertOkin ELEVATE, Rize Contempo III, Rize Clarity II, Jerome's C3, Power Bob Ultra, iFit Transformer and Rize Aviada | Shared |
 | [Nerum](beds/nerum.md) | The Nerum app | |
 | [Neuma By Duroflex](beds/neuma.md) | Two-chamber air mattresses with firmness controls and pressure readings | |
+| [Nowsleep and whaleSLEEP](beds/nowsleep.md) | The Nowsleep, Nova & Sleep, Bed Stay, Motion Shop and whaleSLEEP remotes from Korea | |
 | [OCTO Smart Control](beds/octo.md) | OCTO receivers, the RTV TV lift, Octo Remote Star2 and Cosyworld Smart Control | |
 | [Octo Star2 receivers](beds/octo-star2.md) | Spirit Adaptix, Swiss Sense, OCTO-Intelligent Home and PMT remotes, and the Star2 key frames | Shared |
 | [Okin and DewertOkin](beds/okin-nframe.md) | Flex Remote, DANDY HOME, HILDING ANDERS, Easy Rest ER-800, BicoFlex, OKIN smart remote 2.1, swissflex, Grand Luxe, rummel remote, RUF Betten Motor, RÖWA Fernbedienung, Okimat, DewertOkin, DEWERT smart remote, Okin CST and DOT, Leggett & Platt Okin, Customatic, Jordan's, SIMMONS, Simmons Blue, SleepEase, Harlequin adjustable mattress, StarCode AdjustableM5X4, Shuda, Okin 64-Bit, eShine E2000 to E5000, Superior sleep, Leva Bed Remote and other Okin apps | Shared |

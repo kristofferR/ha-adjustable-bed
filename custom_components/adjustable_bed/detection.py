@@ -236,6 +236,7 @@ from .const import (
     BED_TYPE_NEOMOTION,
     BED_TYPE_NEUMA,
     BED_TYPE_NORDIC_ERGO,
+    BED_TYPE_NOWSLEEP,
     BED_TYPE_OCTO,
     BED_TYPE_OCTO_INTELLIGENT_HOME,
     BED_TYPE_OKIMATTMOTION,
@@ -379,6 +380,7 @@ from .const import (
     BED_TYPE_VIVASLEEP,
     BED_TYPE_VMATBASIC,
     BED_TYPE_WELLNESS_RETREAT,
+    BED_TYPE_WHALE_SLEEP,
     BED_TYPE_XPBASE,
     BED_TYPE_YAMADA,
     BED_TYPE_ZERO_G,
@@ -552,6 +554,7 @@ from .profiles import (
     lacloud_pharaoh,
     leisi,
     lenart_wall_bed,
+    nowsleep,
     pmt,
     relax_remote,
     reverie_remote,
@@ -905,7 +908,7 @@ def _rests_on_shared_service(
                     "avek", BED_TYPE_AMINACH, BED_TYPE_AMINACH_BASIC, *MOTECK_ADAPTER_BED_TYPES,
                     "softide", BED_TYPE_SMART_AIR_BED, BED_TYPE_CHEERS_Z_SERIES, BED_TYPE_SS_SLEEP,
                     BED_TYPE_SWISS_SENSE, BED_TYPE_OCTO_INTELLIGENT_HOME, BED_TYPE_PMT, BED_TYPE_SMATIC,
-                    BED_TYPE_FANGCHUIBO,
+                    BED_TYPE_FANGCHUIBO, BED_TYPE_NOWSLEEP, BED_TYPE_WHALE_SLEEP,
                 }
             )
             for hint in first.hints
@@ -950,6 +953,10 @@ BED_TYPE_DISPLAY_NAMES: dict[str, str] = {
     BED_TYPE_CHEERS_SMART_BUTLER: "CHEERS Smart Butler (芝华仕智能管家) app",
     BED_TYPE_INNOVA_SLEEP: "INNOVA Sleep System app",
     BED_TYPE_CHEERS_Z_SERIES: "CHEERS Z series, Z007 to Z009 models (芝华仕智能床Z系) app",
+    BED_TYPE_NOWSLEEP: (
+        "Nowsleep (나우슬립), Nova & Sleep (노바앤슬립), Bed Stay (베드스테이) or Motion Shop (모션샵) app"
+    ),
+    BED_TYPE_WHALE_SLEEP: "whaleSLEEP (웨일슬립) app",
     BED_TYPE_SS_SLEEP: "SS-Sleep app",
     BED_TYPE_SECRET_MOTIONBED: "Secret Motion Bed (시크릿 모션베드) app",
     BED_TYPE_OKIN_REMOTE_BTS: "OKIN smart remote app (DewertOkin)",
@@ -2305,6 +2312,7 @@ def detect_new_bed(service_info: BluetoothServiceInfoBleak) -> DetectionResult:
                 *(result.ambiguous_types or ()), BED_TYPE_MOBE_MOTIONBED,
             ]))
             result.signals.append("hint:mobe_motionbed_app_candidate")
+        _offer_nowsleep(service_info, result)
     return result
 
 
@@ -2427,6 +2435,27 @@ def _offer_name_rule_apps(
         else:
             result.ambiguous_types = [*(result.ambiguous_types or ()), BED_TYPE_SMATIC]
         result.signals.append("name:smatic_app_candidate")
+
+
+def _offer_nowsleep(service_info: BluetoothServiceInfoBleak, result: DetectionResult) -> None:
+    """Offer the Paulsvee Labs remotes for the Richmat and OKIN names they list.
+
+    Other apps list the same names. A receiver that was recognized keeps its setup,
+    so these only join a question setup asks anyway or name a device nothing knows.
+    """
+    name = nowsleep.app_name(advertised_local_name(service_info), service_info.name)
+    box = nowsleep.control_box(name)
+    if (
+        box is None
+        or result.confidence >= 0.7
+        or result.bed_type is None and (name or "").strip().upper().startswith(nowsleep.BROAD_NAME)
+    ):
+        return
+    apps = [BED_TYPE_NOWSLEEP] if box == "richmat" else [BED_TYPE_NOWSLEEP, BED_TYPE_WHALE_SLEEP]
+    if result.bed_type is None:
+        result.bed_type, result.confidence = apps.pop(0), 0.3
+    result.ambiguous_types = list(dict.fromkeys([*(result.ambiguous_types or ()), *apps])) or None
+    result.signals.append("name:nowsleep_app_candidate")
 
 
 def suggested_app(service_info: BluetoothServiceInfoBleak) -> str | None:

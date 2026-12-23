@@ -507,6 +507,8 @@ CONF_EMONS_CONFIRMED_ADDRESS: Final = "emons_confirmed_address"
 BED_TYPE_CHEERS_SMART_BED: Final = "cheers_smart_bed"
 BED_TYPE_CHEERS_SMART_BUTLER: Final = "cheers_smart_butler"
 BED_TYPE_CHEERS_Z_SERIES: Final = "cheers_z_series"
+BED_TYPE_NOWSLEEP: Final = "nowsleep"
+BED_TYPE_WHALE_SLEEP: Final = "whale_sleep"
 BED_TYPE_SS_SLEEP: Final = "ss_sleep"
 BED_TYPE_INNOVA_SLEEP: Final = "innova_sleep"  # INNOVA Sleep System (com.innova.bedding.bt)
 BED_TYPE_CHEERSSLEEP: Final = "cheerssleep"
@@ -1309,6 +1311,8 @@ SUPPORTED_BED_TYPES: Final = [
     BED_TYPE_HOMELINK,
     BED_TYPE_CHEERS_SMART_BED,
     BED_TYPE_CHEERS_Z_SERIES,
+    BED_TYPE_NOWSLEEP,
+    BED_TYPE_WHALE_SLEEP,
     BED_TYPE_SS_SLEEP,
     BED_TYPE_INNOVA_SLEEP,
     BED_TYPE_CHEERSSLEEP,
