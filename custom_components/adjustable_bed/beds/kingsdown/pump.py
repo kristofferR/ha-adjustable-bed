@@ -8,6 +8,8 @@ from dataclasses import dataclass, field
 from functools import partial
 from typing import TYPE_CHECKING, Final
 
+from homeassistant.exceptions import HomeAssistantError
+
 from ...app_session import app_session
 from ...card import CARD_FIRMNESS
 from ...codec import air_pedic as wire
@@ -56,7 +58,7 @@ class _Reservation:
 class _Request:
     side: Side
     replies: tuple[int, ...]
-    reply: int | None = None
+    frame: bytes | None = None
     done: asyncio.Event = field(default_factory=asyncio.Event)
 
 
@@ -74,12 +76,12 @@ async def _set_preset(controller: BedController, option: str, *, side: Side) -> 
 class Pump(Link):
     def __init__(self, coordinator: AdjustableBedCoordinator, profile: Profile) -> None:
         super().__init__(coordinator, profile)
-        self.values: dict[Side, wire.Pressure] = {}
         self._reservation = app_session(
             coordinator.hass, coordinator.address, ("kingsdown_pump",), _Reservation
         )
         self._buffer = bytearray()
         self._request: _Request | None = None
+        self._asked = 0  # Pressure requests the pump has not answered yet.
         self._adjusting = False
         self._reset = False
 
@@ -164,7 +166,6 @@ class Pump(Link):
 
     def on_disconnect(self) -> None:
         super().on_disconnect()
-        self.values.clear()
         self._buffer.clear()
         self._adjusting = False
         if self._request is not None:
@@ -183,31 +184,33 @@ class Pump(Link):
         for frame in wire.packets(self._buffer, packet):
             op = frame[2]
             if op == wire.PRESSURE:
+                self._asked = max(0, self._asked - 1)
                 self._pressures(frame)
             request = self._request
             if (
                 request is not None
+                and request.frame is None
                 and op in request.replies
+                # Replies come in order, so earlier requests are answered first.
+                and (op != wire.PRESSURE or not self._asked)
                 # A reply that names the other side answers another request.
                 and (frame[7] not in (2, 3) or frame[7] == wire.SIDES[request.side])
             ):
-                request.reply = op
+                request.frame = frame
                 request.done.set()
 
     def _pressures(self, frame: bytes) -> None:
         for side in wire.SIDES:
-            value = wire.pressure(frame, side, _PORTS)
-            assert value.ends is not None
-            # The app drops a side unless both of its signed readings are above zero.
-            if not (0 < value.middle < 128 and 0 < value.ends < 128):
-                continue
-            self.values[side] = value
-            self.forward_controller_state_updates(
-                _KEYS[side, "middle"](_clamp(value.middle)),
-                _KEYS[side, "ends"](_clamp(value.ends)),
-            )
+            if (value := _reading(frame, side)) is not None:
+                self._show(side, value)
         if not self._adjusting:
             self._state("idle")
+
+    def _show(self, side: Side, value: wire.Pressure) -> None:
+        assert value.ends is not None
+        self.forward_controller_state_updates(
+            _KEYS[side, "middle"](_clamp(value.middle)), _KEYS[side, "ends"](_clamp(value.ends))
+        )
 
     async def _exchange(
         self,
@@ -219,7 +222,7 @@ class Pump(Link):
         *,
         on_submit: Callable[[], None] | None = None,
         command: bool = True,
-    ) -> int:
+    ) -> bytes:
         request = _Request(side, replies)
 
         def arm() -> None:
@@ -235,8 +238,8 @@ class Pump(Link):
                 if not request.done.is_set():
                     await cancellable(request.done.wait(), owner.cancel)
             self.check_owner(owner)
-            assert request.reply is not None
-            return request.reply
+            assert request.frame is not None
+            return request.frame
         except TimeoutError as err:
             raise failed("air_pedic_reply") from err
         finally:
@@ -256,13 +259,32 @@ class Pump(Link):
         for side in wire.SIDES:
             await self._ask(owner, side)
 
+    def _count_ask(self) -> None:
+        self._asked += 1
+
     async def _ask(self, owner: Owner, side: Side) -> None:
         frame = wire.anm(_PORTS, wire.PRESSURE, side)
-        await self.transmit(owner, wire.ANM_WRITE, frame, command=False)
+        await self.transmit(
+            owner, wire.ANM_WRITE, frame, command=False, on_submit=self._count_ask
+        )
 
-    async def _read(self, owner: Owner, side: Side) -> None:
+    async def _read(self, owner: Owner, side: Side) -> wire.Pressure | None:
+        """This side's zones now, or None when the pump reports none."""
         frame = wire.anm(_PORTS, wire.PRESSURE, side)
-        await self._exchange(owner, side, frame, (wire.PRESSURE,), _REPLY_S, command=False)
+        try:
+            reply = await self._exchange(
+                owner,
+                side,
+                frame,
+                (wire.PRESSURE,),
+                _REPLY_S,
+                on_submit=self._count_ask,
+                command=False,
+            )
+        except HomeAssistantError:
+            self._asked = 0  # A reply that never came must not hold up the next read.
+            raise
+        return _reading(reply, side)
 
     @property
     def diagnostic_poll_interval(self) -> float:
@@ -290,10 +312,12 @@ class Pump(Link):
     ) -> None:
         self.validate_targets(middle, ends)
         owner = self.capture()
+        # The pump answers in order, so this reply also puts any answer to an earlier,
+        # stopped change behind us.
+        current = await self._read(owner, side)
         if middle is None or ends is None:
             # A target frame always carries both zones, so keep the other as it is now.
-            await self._read(owner, side)
-            if (current := self.values.get(side)) is None or current.ends is None:
+            if current is None or current.ends is None:
                 raise failed("air_pedic_reply")
             middle = _clamp(current.middle) if middle is None else middle
             ends = _clamp(current.ends) if ends is None else ends
@@ -310,8 +334,9 @@ class Pump(Link):
                 self.forward_controller_state_updates(_PRESETS[side](None))
                 await settled(self._stop(owner, side))
             raise
+        # The pump has just said it is there. The next refresh reads it back.
+        self._show(side, target)
         self._state("idle")
-        await self._read(owner, side)
 
     async def _reserve(self, owner: Owner, side: Side) -> None:
         """Get the pump for one side. Targets are only sent after it answers yes."""
@@ -327,7 +352,7 @@ class Pump(Link):
         # A late answer to a request that gave up could pass for the next one's, so
         # only an answered request keeps this connection.
         self._reset = False
-        if reply == wire.BUSY:
+        if reply[2] == wire.BUSY:
             self._reservation.side = None
             self._state("busy")
             raise invalid("myisense_busy")
@@ -340,9 +365,13 @@ class Pump(Link):
         return True
 
     async def _stop(self, owner: Owner, *sides: Side) -> None:
+        # After a stop that failed, only a new connection may start another change:
+        # it stops the reserved side first.
+        reset, self._reset = self._reset, True
         for side in sides:
             frame = wire.anm(_PORTS, wire.STOP, side)
             await self.transmit(owner, wire.ANM_WRITE, frame, cleanup=True)
+        self._reset = reset
         self._reservation.side = None
         self._state("idle")
 
@@ -363,6 +392,13 @@ class Pump(Link):
         raise NotImplementedError
 
     program_memory = preset_memory
+
+
+def _reading(frame: bytes, side: Side) -> wire.Pressure | None:
+    """One side of a pressure reply. The app drops it unless both signed bytes are above zero."""
+    value = wire.pressure(frame, side, _PORTS)
+    assert value.ends is not None
+    return value if 0 < value.middle < 128 and 0 < value.ends < 128 else None
 
 
 def _clamp(value: int) -> int:
