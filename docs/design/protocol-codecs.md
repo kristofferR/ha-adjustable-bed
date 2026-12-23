@@ -114,6 +114,7 @@ docstring names its routes and their evidence.
 | Malouf (O2 Okin-like Malouf frames) | `codec/malouf.py` | `profiles/malouf.py` | [Malouf](../beds/malouf.md) | `tests/malouf_vectors.py` |
 | HEKA | `codec/aidi.py`, `codec/heka.py`, `codec/heka_report.py` | `profiles/heka.py` | [HEKA](../beds/heka.md) | `tests/heka_vectors.py` |
 | Glamour: Smart Bed, MLS Sleep and 瑞梦思Sleep | `codec/glamour.py` on `codec/heka.py` | `profiles/glamour.py` | [Glamour air mattresses](../beds/glamour.md) | `tests/glamour_vectors.py` |
+| BTvibro massage apps | `codec/btvibro.py` on `codec/suta.py` | `profiles/btvibro.py` | [BTvibro massage mattresses](../beds/btvibro.md) | `tests/btvibro_vectors.py` |
 | FitBed | `codec/fitbed.py` | `profiles/fitbed.py` | [FitBed](../beds/fitbed.md) | `tests/fitbed_vectors.py` |
 | HHC `$#` frames: MotoMotion (from `main`), MotoSleep and Power Bob | `codec/motomotion.py` | `profiles/motomotion.py`, `profiles/motosleep.py` | [HHC `$#` frames](../beds/motomotion.md) | `tests/motomotion_vectors.py` |
 | Octo Star2 `68`…`16` keys: Octo Remote Star2, Spirit Adaptix, Swiss Sense and PMT | `codec/octo_star2.py` | `profiles/swiss_sense.py`, `profiles/pmt.py` | [Octo Star2 receivers](../beds/octo-star2.md) | `tests/swiss_sense_vectors.py` |
@@ -158,6 +159,16 @@ bytes. Its notification stream uses the declared length and checksum to
 separate messages. SensAI retains its own continuation rule. The two apps
 share the thermostat and level controls, with separate model selection,
 startup, feedback and app actions.
+
+## BTvibro
+
+The nine [BTvibro massage apps](../beds/btvibro.md) are one app sold under nine names
+and send the same bytes. Their line, text plus CR LF, is `codec/suta.py`'s, so
+`codec/btvibro.py` builds on it and adds the letters, the digit widths and the digit
+orders, which SUTA's word commands lack. Ativitá's settings carry no `AT+`, padding or
+line end, and CHEERS writes unterminated `AT+IO` commands. Neither builds the
+[frozen lines](../../tests/btvibro_vectors.py). What an app shows and where it writes
+are fields of its row in `profiles/btvibro.py`.
 
 ## HEKA
 

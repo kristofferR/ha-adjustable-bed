@@ -1,8 +1,8 @@
 """Frozen lines of the BTvibro massage apps, without their CR LF.
 
 Therapy BTvibro 1.8.1 (32), Keiko BTvibro 1.7.3 (30), KenkoLight BTvibro 1.7.3 (30),
-mills power 1.5.5 (25), Photon BTvibro 1.4.1, Perfect Spine BTvibro 1.9.0 (37) and
-Sol BTvibro 1.9.0 (37). All send the same bytes for a control they show.
+mills power 1.5.5 (25), Photon BTvibro 1.4.1, and Perfect Spine, Sol, Olpe and
+Beaumont BTvibro 1.9.0 (37). All send the same bytes for a control they show.
 """
 
 SERVICE = "0000ffe0-0000-1000-8000-00805f9b34fb"
@@ -94,6 +94,8 @@ APPS = {
     "photon": ("quantum",),
     "perfect_spine": ("quantum",),
     "sol": ("quantum",),
+    "olpe": ("quantum",),
+    "beaumont": (),
 }
 # Apps that name FFE1 in FFE0. The others use the first characteristic of the
 # table that takes writes without response.

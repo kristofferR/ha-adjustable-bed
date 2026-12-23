@@ -560,7 +560,8 @@ favorite after saving the local change.
 
 
 Sets the clock of each selected bed to Home Assistant's local time. Beds that
-set their clock here include [Ativitá family](beds/ativita.md), [RMControl](beds/richmat.md#rmcontrol), [SleepMor and Longlife](beds/richmat.md#richmat-remote-apps-family) products
+set their clock here include [Ativitá family](beds/ativita.md),
+[BTvibro massage mattresses](beds/btvibro.md#services), [RMControl](beds/richmat.md#rmcontrol), [SleepMor and Longlife](beds/richmat.md#richmat-remote-apps-family) products
 with a clock, the [Malouf Base / Lucid Base](beds/malouf.md#malouf-base--lucid-base-family)
 app beds, [OKIN motion Bed (Coway)](beds/keeson.md#okin-motion-bed-coway),
 [Glideaway Motion / Montion](beds/keeson.md#alarm-and-clock),
@@ -651,6 +652,7 @@ data:
 
 | Bed | Wake actions | Other options |
 |-----|--------------|---------------|
+| [BTvibro massage mattresses](beds/btvibro.md#services) | None | One weekly alarm. Choose at least one weekday to turn it on. |
 | [BANVILLE SMART CONTROL](beds/banville.md) | `memory_1`, `memory_2`, `massage` | One app-default alarm schedule, optional `gentle_wake`. Saved positions need `confirm_custom_position: true`. |
 | Bed Tech | From the selected model's alarm choices | Countdown or three-slot alarms on supported models. Calendar models use a uniquely reported `slot`, with `weekdays` or once. `mattress_side` selects the separate vibrating mattress alarm, with intensity 1–3 |
 | Bedgear | None | Once; leave `slot` out. `massage_intensity` 1 or 2 |

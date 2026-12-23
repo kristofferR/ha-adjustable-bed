@@ -597,10 +597,12 @@
     ],
     "btvibro": [
       "btvibro",
+      "btvibro:beaumont",
       "btvibro:keiko",
       "btvibro:kenko",
       "btvibro:mills",
       "btvibro:mills:other_first",
+      "btvibro:olpe",
       "btvibro:perfect_spine",
       "btvibro:photon",
       "btvibro:sol",

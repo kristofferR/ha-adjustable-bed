@@ -47,6 +47,8 @@ APPS: Final[dict[str, App]] = {
     "photon": App(label="Photon BTvibro", package="com.therapy.controltherapy.kenkopatto", version="1.4.1", names=_OLDER_NAMES, fixed_writer=True),
     "perfect_spine": App(label="Perfect Spine BTvibro", package="com.therapy.controltherapy.perfectspine", version="1.9.0"),
     "sol": App(label="Sol BTvibro", package="com.therapy.controltherapy.sol", version="1.9.0"),
+    "olpe": App(label="Olpe BTvibro", package="com.therapy.controltherapy.olpe", version="1.9.0"),
+    "beaumont": App(label="Beaumont BTvibro", package="com.therapy.controltherapy.beaumont", version="1.9.0", quantum=False),
 }
 # fmt: on
 MATTRESSES: Final = tuple(key for key, app in APPS.items() if not app.movement)

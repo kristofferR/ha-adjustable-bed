@@ -6421,6 +6421,12 @@
  "number:bryte_right_firmness": {
   "card_section": "firmness"
  },
+ "number:btvibro_dynamic": {
+  "card_section": "massage"
+ },
+ "number:btvibro_program": {
+  "card_section": "massage"
+ },
  "number:cheerssleep_bass": {
   "card_section": "utility"
  },
@@ -7375,6 +7381,18 @@
   "card_section": "utility"
  },
  "select:bryte_right_offset": {
+  "card_section": "utility"
+ },
+ "select:btvibro_heat": {
+  "card_section": "climate"
+ },
+ "select:btvibro_heat_side": {
+  "card_section": "climate"
+ },
+ "select:btvibro_light": {
+  "card_section": "lighting"
+ },
+ "select:btvibro_quantum": {
   "card_section": "utility"
  },
  "select:cheers_smart_butler_foot_massage": {
@@ -10517,6 +10535,33 @@
  },
  "switch:bryte_right_wake": {
   "card_section": "utility"
+ },
+ "switch:btvibro_automatic": {
+  "card_section": "massage"
+ },
+ "switch:btvibro_left_side": {
+  "card_section": "massage"
+ },
+ "switch:btvibro_lower_massage": {
+  "card_section": "massage"
+ },
+ "switch:btvibro_massage": {
+  "card_section": "massage"
+ },
+ "switch:btvibro_right_side": {
+  "card_section": "massage"
+ },
+ "switch:btvibro_sleep": {
+  "card_section": "utility"
+ },
+ "switch:btvibro_sound": {
+  "card_section": "audio"
+ },
+ "switch:btvibro_turbo": {
+  "card_section": "massage"
+ },
+ "switch:btvibro_upper_massage": {
+  "card_section": "massage"
  },
  "switch:casper_music_bluetooth": {
   "card_section": "audio"
