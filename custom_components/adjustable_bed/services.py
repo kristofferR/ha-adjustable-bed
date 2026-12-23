@@ -1262,7 +1262,7 @@ def _position_config(
         raise invalid("angle_sensing_disabled", device_name=coordinator.name)
 
     # Define motor configurations.
-    # Direct setters with percentage sliders (Kaidi, BOX25 and others) and
+    # Direct setters with percentage sliders (BOX25 and others) and
     # setters with their own native bounds target their position sliders.
     # For Keeson/Ergomotion: only head and feet are valid, they map to back/legs keys.
     # For standard beds: based on motor_count (2=back/legs, 3=+head, 4=+feet).

@@ -457,10 +457,6 @@ class OrthoFalconController(ProfileExecution[KeesonProfile], BedController):
         return True
 
     @property
-    def supports_massage_wave_direction_control(self) -> bool:
-        return self.profile.wave_controls
-
-    @property
     def massage_mode_step_is_timer(self) -> bool:
         return True
 
@@ -482,20 +478,8 @@ class OrthoFalconController(ProfileExecution[KeesonProfile], BedController):
     async def massage_foot_down(self) -> None:
         await self._tap(app.ACCESSORIES["massage_foot_down"])
 
-    async def massage_wave_next(self) -> None:
-        if not self.supports_massage_wave_direction_control:
-            return await super().massage_wave_next()
-        await self._tap(app.ACCESSORIES["massage_wave_next"])
-
-    async def massage_wave_previous(self) -> None:
-        if not self.supports_massage_wave_direction_control:
-            return await super().massage_wave_previous()
-        await self._tap(app.ACCESSORIES["massage_wave_previous"])
-
     async def press_wave(self) -> None:
-        if (word := self._app.wave_word) is None:
-            raise self.not_supported("massage wave")
-        await self._tap(word)
+        await self._tap(app.ACCESSORIES["massage_wave"])
 
     @property
     def supports_clock_sync(self) -> bool:
@@ -541,7 +525,7 @@ class OrthoFalconController(ProfileExecution[KeesonProfile], BedController):
 
     @property
     def controller_button_specs(self) -> tuple[ControllerButtonSpec, ...]:
-        buttons = (
+        return (
             ControllerButtonSpec(
                 "falcon_refresh_alarm",
                 "Refresh alarm",
@@ -551,11 +535,6 @@ class OrthoFalconController(ProfileExecution[KeesonProfile], BedController):
                 entity_registry_enabled_default=False,
                 cancel_movement=False,
             ),
-        )
-        if self._app.wave_word is None:
-            return buttons
-        return (
-            *buttons,
             ControllerButtonSpec(
                 "massage_wave",
                 "Wave",

@@ -577,7 +577,11 @@ class VibradormController(BedController):
             self._cbi_char_uuid,
             data,
             response=self._write_with_response,
+            on_submit=self._flip_cbi_toggle,
         )
+
+    def _flip_cbi_toggle(self) -> None:
+        """Count a CBI frame that goes out, not one STOP held back."""
         self._cbi_toggle = not self._cbi_toggle
 
     def _log_missing_cbi_once(self, detail: str) -> None:
@@ -625,8 +629,8 @@ class VibradormController(BedController):
                 self._cbi_char_uuid,
                 data,
                 response=self._write_with_response,
+                on_submit=self._flip_cbi_toggle,
             )
-            self._cbi_toggle = not self._cbi_toggle
         except BleakCharacteristicNotFoundError:
             self._has_cbi_characteristic = False
             self._log_missing_cbi_once(f"{self._cbi_char_uuid} not found")

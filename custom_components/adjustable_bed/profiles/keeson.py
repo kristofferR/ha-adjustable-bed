@@ -671,7 +671,7 @@ ORTHO_FALCON: Final = KeesonProfile(
     release=Release(steps=((0, codec.RELEASE), (0, codec.RELEASE))),
     presets={"flat": 0x08000000, "zero_g": 0x1000, "reading": 0x2000, "anti_snore": 0x8000},
     memory={1: 0x10000, 2: 0x40000}, memory_slots=2,
-    massage="zone_steps", wave_controls=True, tilt=False, keeson_motor_names=False,
+    massage="zone_steps", tilt=False, keeson_motor_names=False,
 )
 
 # Ortho Falcon 1.0.2 (3) maps its two memory buttons to different words.
@@ -681,7 +681,7 @@ ORTHO_FALCON_102: Final = replace(
 
 # Ortho Titan 1.0.2 (4) shares the newer memory words and uses two axes.
 ORTHO_TITAN: Final = replace(
-    ORTHO_FALCON_102, key="ortho_titan", lumbar=False, wave_controls=False,
+    ORTHO_FALCON_102, key="ortho_titan", lumbar=False,
 )
 
 # Ortho Titan 1.0 (1), com.ore.jalon.otromattresss2motor, has its own slot words.

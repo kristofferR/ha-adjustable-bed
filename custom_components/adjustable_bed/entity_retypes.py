@@ -28,7 +28,10 @@ from .automation_references import entity_users
 from .const import (
     BED_TYPE_BEDTECH_BED_CONTROL,
     BED_TYPE_DREAMSENSE,
+    BED_TYPE_KAIDI,
     BED_TYPE_OCTO,
+    BED_TYPE_ORTHO_FALCON,
+    BED_TYPE_ORTHO_FALCON_102,
     BED_TYPE_REVERIE,
     BED_TYPE_REVERIE_NIGHTSTAND,
     BED_TYPE_RICHMAT_CLASSIC_APPS,
@@ -143,6 +146,17 @@ RETYPES: Final[tuple[Retype, ...]] = (
         )
         for layout in ("onrm", "thrm")
         for domain, key in (("button", "toggle_light"), ("light", "under_bed_lights"))
+    ),
+    # Kaidi's sliders were named after positions; the app's codes set massage strength.
+    *(
+        Retype(
+            "number", old, "number", new,
+            only_on=frozenset({BED_TYPE_KAIDI}), identity_only=True, pair_parent=True,
+        )
+        for old, new in (
+            ("back_position", "massage_head_intensity"),
+            ("legs_position", "massage_foot_intensity"),
+        )
     ),
     # Scott Living's catalog presets replace its standard preset buttons.
     *(
@@ -315,6 +329,12 @@ RETYPES: Final[tuple[Retype, ...]] = (
         "select",
         "controller_select_reverie_massage_wave",
         only_on=frozenset({BED_TYPE_REVERIE, BED_TYPE_REVERIE_NIGHTSTAND}),
+    ),
+    # The Ortho Falcon app has one wave button, and it sends what "previous" sent.
+    Retype(
+        "button", "massage_wave_previous", "button", "massage_wave",
+        only_on=frozenset({BED_TYPE_ORTHO_FALCON, BED_TYPE_ORTHO_FALCON_102}),
+        identity_only=True, pair_parent=True,
     ),
     # Richmat massage sliders that were a 0-5 number are the app's four stops.
     *(
