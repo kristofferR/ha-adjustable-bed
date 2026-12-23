@@ -7778,8 +7778,8 @@ bottom massage countdown; D9RM has its own off operand.
 | 907892216e64 | Lumbar memory position | shortAndLongPress | `6E 01 00 91 00` / `6E 01 00 92 01` | `91` / `92` |  |
 | ef00e521377c | Reading position | shortAndLongPress | `6E 01 00 F2 61` / `6E 01 00 F3 62` | `F2` / `F3` |  |
 | 6ae8f5f37ad8 | Control box lock | shortAndLongPress | `6E 01 00 84 F3` / `6E 01 00 84 F3` | `84` / `84` |  |
-| a69312fb7952 | Head up and foot down | shortPress | `6E 01 00 21 90` / `6E 01 00 00 6F` | `21` / `00` | toggle latch |
-| b0198fb326ef | Foot up and head down | shortPress | `6E 01 00 22 91` / `6E 01 00 00 6F` | `22` / `00` | toggle latch |
+| a69312fb7952 | Press and release | shortPress | `6E 01 00 21 90` / `6E 01 00 00 6F` | `21` / `00` | toggle latch |
+| b0198fb326ef | Press and hold | shortPress | `6E 01 00 22 91` / `6E 01 00 00 6F` | `22` / `00` | toggle latch |
 | 61a7fe7954d9 | Zero gravity | shortPress | `6E 01 00 45 B4` / `6E 01 00 66 D5` | `45` / `66` |  |
 | acbeb1054bf8 | Zero gravity (long press) | shortPress | `6E 01 00 45 B4` / `6E 01 00 66 D5` | `45` / `66` | force long |
 | 85a65e824cea | Anti-snore | shortPress | `6E 01 00 46 B5` / `6E 01 00 69 D8` | `46` / `69` |  |

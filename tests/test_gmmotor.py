@@ -388,3 +388,17 @@ def test_the_lock_keys_music_lock_tap_is_refused_and_its_long_press_kept() -> No
     with pytest.raises(ValueError):
         ctrl.validate_hold_control("gm_0", 0)
     ctrl.validate_hold_control("gm_0", 3000)
+
+
+def test_press_setting_keys_carry_the_app_s_words() -> None:
+    """These two keys change how the remote's held keys work; elsewhere they move two motors."""
+    def names(product):
+        ctrl = controller(product)
+        specs = {s.key: s.name for s in ctrl.controller_button_specs}
+        return [
+            specs[named(ctrl, f"deviceFunctionItem{key}")]
+            for key in ("HeadUpAndFootDown", "FootUpAndHeadDown")
+        ]
+
+    assert names("BRRM") == ["Press and release", "Press and hold"]
+    assert names("OURM") == ["Head up and foot down", "Foot up and head down"]

@@ -175,12 +175,15 @@ async def test_press_setting_swaps_the_held_keys_as_in_the_app(coordinator):
         await obj.press(action("deviceFunctionItemZeroGravity", force_long=True), 10)
         return writes(coordinator)[0].hex()
 
+    names = {spec.name for spec in obj.controller_button_specs}
+    assert {"Press and release", "Press and hold"} <= names
     empty, save = "6e0100006f", "6e010066d5"
     assert obj.choices.release and await zero_gravity_long() == empty
-    # The app names the two setting keys after motors: this one turns release off,
+    # In the app's code the two setting keys are named after motors: "Press and hold"
+    # turns release off,
     await obj.press(action("deviceFunctionItemFootUpAndHeadDown", force_long=False), 10)
     assert await zero_gravity_long() == save
-    # and this one turns it on again.
+    # and "Press and release" turns it on again.
     await obj.press(action("deviceFunctionItemHeadUpAndFootDown", force_long=False), 10)
     assert await zero_gravity_long() == empty
 

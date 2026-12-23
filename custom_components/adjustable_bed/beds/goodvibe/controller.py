@@ -58,7 +58,7 @@ from ..entity_specs import (
     sleep_flag_binary_sensor_spec,
     sleep_rate_sensor_spec,
 )
-from ..richmat.labels import function_label, tap_saves
+from ..richmat.labels import PRESS_SETTING, function_label, tap_saves
 from . import protocol as p
 from .catalog import ACTION_EXPANSIONS, ACTIONS, PRODUCT_ACTIONS, PRODUCTS, Action
 from .receive import Notifications
@@ -190,6 +190,8 @@ def light_option(seconds: int) -> str:
 
 
 def label(action: Action) -> str:
+    if action.memory_toggle and action.label in PRESS_SETTING:
+        return PRESS_SETTING[action.label]
     suffix = " (long press)" if action.force_long else ""
     return function_label(action.label) + suffix
 

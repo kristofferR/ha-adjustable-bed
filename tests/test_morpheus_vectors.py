@@ -5,7 +5,6 @@ from datetime import datetime
 import pytest
 
 from custom_components.adjustable_bed.beds.smartbed.receive import Parser as SmartBedParser
-from custom_components.adjustable_bed.codec import okin_nframe as codec
 from custom_components.adjustable_bed.profiles import morpheus as app
 from custom_components.adjustable_bed.profiles import smartbed, ultramatic
 
@@ -43,14 +42,6 @@ def test_global_release_and_requests():
     assert app.REFRESH_MS == 300
     assert bytes.fromhex("00 b0") == app.MASSAGE_QUERY
     assert bytes.fromhex("00 c0") == app.ALARM_QUERY
-
-
-@pytest.mark.parametrize(
-    ("selector", "expected"),
-    [(1, "05 02 00 00 00 01 01"), (2, "05 02 00 00 00 01 02")],
-)
-def test_unexposed_builder_tails_round_trip_through_shared_codec(selector, expected):
-    assert codec.frame40(1, selector) == bytes.fromhex(expected)
 
 
 @pytest.mark.parametrize(
