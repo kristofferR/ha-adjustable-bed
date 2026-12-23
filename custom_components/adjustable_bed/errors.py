@@ -60,6 +60,10 @@ class BedNotConnectedError(HomeAssistantError, ConnectionError):
         super().__init__(message, **keywords)
 
 
+class BedModelMismatchError(BedNotConnectedError):
+    """The bed says it is not the model chosen in setup, so trying again cannot help."""
+
+
 class BedGattAccessDeniedError(BedNotConnectedError):
     """A receiver explicitly denied startup access to a GATT operation."""
 

@@ -4658,6 +4658,35 @@ air_pedic_firmness:
           max: 99
           step: 1
 
+kingsdown_firmness:
+  fields:
+    device_id:
+      required: true
+      selector:
+        device:
+          integration: adjustable_bed
+          multiple: true
+    mattress_side:
+      required: true
+      selector:
+        select:
+          translation_key: side
+          options:
+            - left
+            - right
+    middle:
+      selector:
+        number:
+          min: 5
+          max: 50
+          step: 1
+    head_foot:
+      selector:
+        number:
+          min: 5
+          max: 50
+          step: 1
+
 instant_comfort_firmness:
   fields:
     device_id:
@@ -7132,6 +7161,31 @@ mattress_self_check:
         boolean:
     confirmed:
       required: true
+      selector:
+        boolean:
+
+ibedflex_mattress:
+  fields:
+    device_id:
+      required: true
+      selector:
+        device:
+          integration: adjustable_bed
+    side:
+      selector:
+        select:
+          options: [left, right, both]
+          translation_key: side
+    operation:
+      required: true
+      selector:
+        select:
+          options: [set_zones, copy_side, set_user_code, reset_user_code]
+          translation_key: ibedflex_operation
+    settings:
+      selector:
+        object:
+    confirmed:
       selector:
         boolean:
 

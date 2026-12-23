@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import re
+from collections.abc import Collection
 from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Final
@@ -13,6 +14,7 @@ RENAME: Final = b"&RN"
 CONFIG: Final = b"Z1"
 DIRECTIONS: Final = ("CC", "CB", "PC", "PB")
 DAYS: Final = ("SI", "TE", "QA", "QI", "SE", "SB", "DO")  # Monday first in HA.
+ENGLISH_DAYS: Final = ("MO", "TU", "WE", "TH", "FR", "SA", "SU")  # Only ever sent.
 POINTS: Final = {"S": (0, 1, 2, 3), "$": (0, 2, 3), "s": (0, 3)}
 
 
@@ -33,10 +35,16 @@ def setting(key: str, value: int) -> bytes:
     return f"{key}{int(value)}".encode()
 
 
-def motion(bank: str, direction: str = "") -> bytes:
-    if bank not in ("M", "ME") or direction and direction not in DIRECTIONS:
+def motion(bank: str, *directions: str, absent: Collection[str] = ()) -> bytes:
+    """Run ``directions`` and clear the rest. ``absent`` slots repeat the bed's N."""
+    if bank not in ("M", "ME") or not {"", *DIRECTIONS}.issuperset(directions):
         raise ValueError("Invalid motion bank or direction")
-    return bank.encode() + b"".join(setting(key, key == direction) for key in DIRECTIONS)
+    if any(set(pair).issubset(directions) for pair in (DIRECTIONS[:2], DIRECTIONS[2:])):
+        raise ValueError("Opposite directions")
+    return bank.encode() + b"".join(
+        key.encode() + b"N" if key in absent else setting(key, key in directions)
+        for key in DIRECTIONS
+    )
 
 
 def points(layout: str, active: set[int]) -> bytes:
@@ -64,7 +72,7 @@ class Status:
     hidden: set[str] = field(default_factory=set)
     enabled: dict[str, bool] = field(default_factory=dict)
     values: dict[str, int | None] = field(default_factory=dict)
-    active: dict[str, str] = field(default_factory=dict)
+    running: dict[str, tuple[str, ...]] = field(default_factory=dict)
     directions: dict[str, tuple[str, ...]] = field(default_factory=dict)
     selected: set[int] = field(default_factory=set)
     layout: str = "S"
@@ -78,6 +86,9 @@ class Status:
     rename: bool = False
     alarm_time: str = ""
     days: set[int] = field(default_factory=set)
+    # Only Ativitá Lite reports these: the alarm's repeat flag and the end of a status.
+    repeat: bool | None = None
+    complete: bool = False
 
     def _visible(self, key: str, visible: bool) -> bool:
         if visible:
@@ -109,7 +120,7 @@ class Status:
             self.hidden.discard(key)
             bits = dict(zip(DIRECTIONS, (value[i : i + 1] for i in (2, 5, 8, 11)), strict=True))
             self.directions[key] = tuple(d for d in DIRECTIONS if bits[d] != "N")
-            self.active[key] = next((d for d in ("CC", "CB", "PB", "PC") if bits[d] == "1"), "")
+            self.running[key] = tuple(d for d in ("CC", "CB", "PB", "PC") if bits[d] == "1")[:1]
         elif key == "E":
             self.layout = value[:1] if value[:1] in POINTS else "S"
             self.selected = {i for i in POINTS[self.layout] if value[1 + 2 * i : 2 + 2 * i] == "1"}
@@ -160,3 +171,79 @@ class Status:
         else:
             return None
         return key
+
+
+# The rows Ativitá Lite shows only after their report, by the letter that reports them.
+_LITE_ROWS: Final = {
+    **{key: (key,) for key in "BCDGHIMOPUV"},
+    "F": ("F", "FField"),
+    "J": ("JField",),
+    "L": ("L",),
+    "N": ("NField",),
+    "Y": ("LField",),
+}
+# Its screens start empty. The rows it never shows stay hidden.
+LITE_UNREPORTED: Final = frozenset(
+    {"E", "K", "T", "@U", "WM", "Infinite", *(row for rows in _LITE_ROWS.values() for row in rows)}
+)
+
+
+class LiteStatus(Status):
+    """Ativitá Lite reads the same letters under older rules.
+
+    Every N hides its own row, Y can show the Quântica timer again, an alarm
+    time keeps its weekdays, and head and legs run at the same time.
+    """
+
+    __slots__ = ()
+
+    def receive(self, data: bytes) -> str | None:
+        text = data.decode("latin1")
+        key, value = text[:1], text[1:]
+        if key == "Z":
+            self.complete = True
+            return key
+        if key == "W":
+            return super().receive(data) if value[:1] in tuple("BGLOUV") else None
+        if key == "E":
+            if value[:1] not in POINTS:
+                return None
+            self.hidden.discard("E")
+            return super().receive(data)
+        if key == "R":
+            if value[:2] != "RE":
+                return super().receive(data)
+            self.repeat = value[2:3] == "1"
+            return "RRE"
+        if key not in _LITE_ROWS or key == "M" and value[:1] == "E":
+            return None
+        shown = value[:1] != "N"
+        for row in _LITE_ROWS[key]:
+            self._visible(row, shown)
+        if not shown:
+            return key
+        # Two digits at most. A leading zero reads as zero.
+        n = _number(value[:2]) if value[:1] != "0" or key in "CJPU" else 0
+        if key == "M":
+            if value[:1] != "0":  # M0 shows the page and changes no arrow.
+                super().receive(data)
+                self.running[key] = tuple(
+                    d for d, bit in zip(DIRECTIONS, value[2::3], strict=False) if bit == "1"
+                )
+        elif key == "G":
+            self.alarm_time = value[:4]
+        elif key == "N":
+            self.values[key] = int(value[:1] != "0")
+        elif key == "L":
+            self.hidden.discard("LField")
+            if n:
+                self.values[key] = n
+        elif key == "Y":
+            if value[:1] != "1":
+                self.values["L"] = n
+        elif key in "BI":
+            self.values[key] = n or 1
+        elif key in "CJPU" or n and key in "DFHO":
+            self.values[key] = n
+            self.reported_h |= key == "H"
+        return "L" if key == "Y" else key

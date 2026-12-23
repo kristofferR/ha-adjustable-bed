@@ -1,4 +1,4 @@
-"""Aireloom Adapt mattress. Separate serial, profile, clock and session channels."""
+"""Aireloom Adapt and iBedFLEX mattresses. Separate serial, profile, clock and session channels."""
 
 from __future__ import annotations
 
@@ -38,6 +38,7 @@ def serial(op: int, data: bytes = b"") -> bytes:
     return bytes([255, len(body)]) + sum(body).to_bytes(2, "little") + body
 
 
+CHECK_CODE, SET_CODE, RESET_CODE, LEAK_TEST = 0x10, 0x0E, 0x11, 0x15
 CONFIG = serial(7)
 ERASE = serial(2)
 STOPS = {"both": serial(1), "left": serial(1, b"\0"), "right": serial(1, b"\1")}
@@ -91,19 +92,35 @@ def clock_reply(data: bytes) -> tuple[bool, int | None]:
     return not data.startswith(b"\xff\xf1"), _le(data[3:7]) if len(data) >= 3 else None
 
 
-def serial_reply(op: int, data: bytes) -> dict[str, object] | None:
+def user_code(op: int, code: str) -> bytes:
+    """Check or set the iBedFLEX user code, one byte per digit."""
+    return serial(op, bytes(int(digit) for digit in code))
+
+
+def reply_data(op: int, data: bytes) -> bytes | None:
+    """A reply's payload, empty when the mattress rejected the frame. None is not our reply."""
     if data.startswith(b"\0"):
         return None
-    if len(data) < 5 or not 1 <= data[1] <= 12 or len(data) < 4 + data[1]:
+    if len(data) < 5 or not data[1] or len(data) < 4 + data[1]:
         raise ValueError
     if data[0] in (241, 242):
-        return {"result": "failed"}
+        return b""
     # Never count a different operation's delayed reply as an acknowledgement.
     if data[0] != 255 or data[4] != op:
         return None
-    payload = data[5 : 4 + data[1]]
-    if not payload:
+    if data[1] == 1:
         raise ValueError
+    return data[5 : 4 + data[1]]
+
+
+def serial_reply(op: int, data: bytes) -> dict[str, object] | None:
+    if not data.startswith(b"\0") and len(data) > 1 and data[1] > 12:
+        raise ValueError
+    payload = reply_data(op, data)
+    if payload is None:
+        return None
+    if not payload:
+        return {"result": "failed"}
     code = payload[0]
     if op == 7:
         if len(payload) < 9 or code > 1:
@@ -138,6 +155,14 @@ def direct(data: bytes) -> tuple[Value, ...]:
     )
 
 
+def stored_profile(data: bytes) -> tuple[Value, ...]:
+    """The twelve targets of an ``FF 00`` read, low byte first."""
+    return tuple(
+        Value(_signed(lo), "mb") if hi < 128 else Value(_signed(lo) if lo & 64 else lo & 63, "s")
+        for lo, hi in zip(data[4:28:2], data[5:28:2], strict=True)
+    )
+
+
 def cached_profile(data: bytes) -> tuple[Value, ...] | None:
     if len(data) < 4:
         raise ValueError
@@ -147,12 +172,7 @@ def cached_profile(data: bytes) -> tuple[Value, ...] | None:
         return direct(data[4:16])
     # The app's pair loop requires a trailing byte after the last complete word.
     if data.startswith(b"\xff\0") and len(data) > 28:
-        return tuple(
-            Value(_signed(lo), "mb")
-            if hi < 128
-            else Value(_signed(lo) if lo & 64 else lo & 63, "s")
-            for lo, hi in zip(data[4:28:2], data[5:28:2], strict=True)
-        )
+        return stored_profile(data)
     return None
 
 

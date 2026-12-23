@@ -18,7 +18,9 @@ continue in #1670 under the same order IDs. #436 takes no new rows.
 
 A new app, or a new version of one, gets a `QUEUED` row at the end of #1670
 before work on it starts. Its order ID is the next free `A` number counted
-across both queues; #436 ends at A197.
+across both queues; #436 ends at A197. A weekly check finds new versions of audited
+apps and adds the ones that matter as "Update of" their finished row, which stays as it
+is. See [Updates to audited apps](APP_UPDATES.md).
 
 ## The final step: record the PR
 

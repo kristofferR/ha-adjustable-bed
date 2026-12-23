@@ -28,6 +28,9 @@
       "service_uuid": "00001527-9f03-0de5-96c5-b8f4f3081186"
     },
     {
+      "service_uuid": "00003589-0000-1000-8000-00805f9b34fb"
+    },
+    {
       "service_uuid": "0000681e-0000-1000-8000-00805f9b34fb"
     },
     {
@@ -147,6 +150,9 @@
     },
     {
       "service_uuid": "b9934c43-5c91-462b-80a1-30fccc29d758"
+    },
+    {
+      "service_uuid": "c1457816-ce55-48a1-aa97-42cf9db791e3"
     },
     {
       "service_uuid": "d44bc439-abfd-45a2-b575-925416129600"
@@ -404,6 +410,9 @@
       "local_name": "AIRBED-10*"
     },
     {
+      "local_name": "AIRWAVY*"
+    },
+    {
       "local_name": "AIR[MN]*"
     },
     {
@@ -450,6 +459,9 @@
     },
     {
       "local_name": "AORM*"
+    },
+    {
+      "local_name": "APEX BLE Bedding*"
     },
     {
       "local_name": "APR[MN]*"
@@ -501,6 +513,9 @@
     },
     {
       "local_name": "ATs-*"
+    },
+    {
+      "local_name": "AUPING_CM*"
     },
     {
       "local_name": "AUR[MN]*"
@@ -768,6 +783,9 @@
     },
     {
       "local_name": "Ber[Mm]*"
+    },
+    {
+      "local_name": "Bioquantico*"
     },
     {
       "local_name": "BzR[Mm]*"
@@ -1051,6 +1069,12 @@
       "local_name": "DFR[MN]*"
     },
     {
+      "local_name": "DG+*"
+    },
+    {
+      "local_name": "DG-*"
+    },
+    {
       "local_name": "DGR[MN]*"
     },
     {
@@ -1214,6 +1238,9 @@
       "local_name": "EQRM*"
     },
     {
+      "local_name": "ERA-TP*"
+    },
+    {
       "local_name": "ERRM*"
     },
     {
@@ -1281,6 +1308,9 @@
     },
     {
       "local_name": "FC200*"
+    },
+    {
+      "local_name": "FCB*"
     },
     {
       "local_name": "FCR[MN]*"
@@ -1359,6 +1389,9 @@
     },
     {
       "local_name": "FZR[MN]*"
+    },
+    {
+      "local_name": "FangChuiBo*"
     },
     {
       "local_name": "Fc200*"
@@ -2248,6 +2281,9 @@
       "local_name": "MBR[MN]*"
     },
     {
+      "local_name": "MC-*"
+    },
+    {
       "local_name": "MCR[MN]*"
     },
     {
@@ -2572,7 +2608,16 @@
       "local_name": "NFRN*"
     },
     {
+      "local_name": "NGM-LC*"
+    },
+    {
+      "local_name": "NGM-WF*"
+    },
+    {
       "local_name": "NGRN*"
+    },
+    {
+      "local_name": "NGmatt*"
     },
     {
       "local_name": "NHRN*"
@@ -4655,6 +4700,9 @@
     },
     {
       "local_name": "l22*"
+    },
+    {
+      "local_name": "lenart-wallbed*"
     },
     {
       "local_name": "limos*"

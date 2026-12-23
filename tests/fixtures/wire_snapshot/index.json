@@ -216,6 +216,8 @@
     "db8010a0": "db8010a0-f324-29c3-38d1-85c0c2e86885",
     "db8010a7": "db8010a7-f324-29c3-38d1-85c0c2e86885",
     "db8010d0": "db8010d0-f324-29c3-38d1-85c0c2e86885",
+    "eef9b4a7": "eef9b4a7-947d-45dd-9562-622958bd2d2a",
+    "f4320c41": "f4320c41-5031-410f-a4c4-83743594b086",
     "ffffd1fd-388d-938b-344a-939d1f6efee1": "ffffd1fd-388d-938b-344a-939d1f6efee1",
     "ffffd1fd-388d-938b-344a-939d1f6efee2": "ffffd1fd-388d-938b-344a-939d1f6efee2"
   },
@@ -302,6 +304,9 @@
       "aireloom_adapt:F4",
       "aireloom_adapt:single"
     ],
+    "airwavy": [
+      "airwavy"
+    ],
     "alya": [
       "alya",
       "alya:bluetooth_2",
@@ -354,6 +359,20 @@
       "ativita:dual",
       "sono_quality",
       "sono_quality:dual"
+    ],
+    "auping": [
+      "auping",
+      "auping:double_1",
+      "auping:double_2",
+      "auping:double_mixed",
+      "auping:large_1",
+      "auping:large_2",
+      "auping:large_3",
+      "auping:other",
+      "auping:single_1",
+      "auping:single_2",
+      "auping:single_3",
+      "auping:unreported"
     ],
     "auto_pilot_2": [
       "auto_pilot_2",
@@ -594,6 +613,20 @@
     "bryte": [
       "bryte",
       "bryte:v3"
+    ],
+    "btvibro": [
+      "btvibro",
+      "btvibro:beaumont",
+      "btvibro:keiko",
+      "btvibro:kenko",
+      "btvibro:mills",
+      "btvibro:mills:other_first",
+      "btvibro:olpe",
+      "btvibro:perfect_spine",
+      "btvibro:photon",
+      "btvibro:sol",
+      "btvibro:sol:other_first",
+      "btvibro:vida_saude"
     ],
     "calma": [
       "calma",
@@ -1085,6 +1118,11 @@
       "eshine_okin:eshine_e30003100",
       "eshine_okin:eshine_e5000"
     ],
+    "fangchuibo": [
+      "fangchuibo",
+      "fangchuibo:fixed",
+      "fangchuibo:single"
+    ],
     "fitbed": [
       "fitbed",
       "fitbed:double"
@@ -1294,6 +1332,21 @@
       "hush_sleep_sxb",
       "hush_sleep_sxb:props_write",
       "hush_sleep_sxb:props_wwr"
+    ],
+    "ibedflex": [
+      "ibedflex",
+      "ibedflex:4_tubes",
+      "ibedflex:4_tubes_one_sleeper",
+      "ibedflex:left",
+      "ibedflex:one_sleeper",
+      "ibedflex:own_code",
+      "ibedflex:right",
+      "ibedflex:single",
+      "ibedflex:wifi",
+      "ibedflex:wtc_x",
+      "ibedflex:wtc_x_one_sleeper",
+      "ibedflex:wtc_x_readings",
+      "ibedflex:wtc_x_readings_one_sleeper"
     ],
     "ictrl_x1": [
       "ictrl_x1",
@@ -1560,6 +1613,13 @@
       "king_care:wrapped",
       "king_care:wrapped_s5"
     ],
+    "kingsdown": [
+      "kingsdown",
+      "kingsdown:body_motion",
+      "kingsdown:epitome",
+      "kingsdown:lifted",
+      "kingsdown:reverie"
+    ],
     "langjue": [
       "langjue",
       "langjue:5515",
@@ -1594,6 +1654,9 @@
       "lp_comfort:7",
       "lp_comfort:8",
       "lp_comfort:9"
+    ],
+    "lenart_wall_bed": [
+      "lenart_wall_bed"
     ],
     "leva": [
       "leva",
@@ -1651,6 +1714,10 @@
       "logicdata_app:tablet:p1:split_series:t3",
       "logicdata_app:tablet:p1:standard_2:t1",
       "logicdata_app:tablet:p2:middle:t1"
+    ],
+    "lotus_slimflex": [
+      "lotus_slimflex",
+      "lotus_slimflex:split_wwr"
     ],
     "lowrider": [
       "lowrider",
@@ -2593,6 +2660,11 @@
       "ortho_titan_10",
       "ortho_titan_10:scoped_wwr"
     ],
+    "orthowell": [
+      "ortho_well",
+      "orthowell_smart",
+      "orthowell_smart:dg_minus"
+    ],
     "paramount": [
       "paramount"
     ],
@@ -2654,6 +2726,20 @@
       "cheers_relax:5",
       "cheers_relax:6",
       "cheers_relax:9",
+      "enwo",
+      "enwo:115",
+      "enwo:118",
+      "enwo:1200",
+      "enwo:125",
+      "enwo:128",
+      "enwo:312",
+      "enwo:313",
+      "enwo:314",
+      "enwo:315",
+      "enwo:316",
+      "enwo:317",
+      "enwo:318",
+      "enwo:322",
       "gerbrsi",
       "gerbrsi:1",
       "gerbrsi:1000",
@@ -2685,6 +2771,7 @@
       "gerbrsi:15",
       "gerbrsi:2",
       "gerbrsi:3",
+      "gerbrsi:300",
       "gerbrsi:4",
       "gerbrsi:5",
       "rmt_relax",
@@ -3272,6 +3359,10 @@
       "sleep_number:unbonded",
       "sleep_number_mcr"
     ],
+    "sleep_smarter": [
+      "sleep_smarter",
+      "sleep_smarter:write"
+    ],
     "sleepstar": [
       "sleepstar"
     ],
@@ -3543,12 +3634,18 @@
       "taly:sealy-trial",
       "taly:stereo-v2"
     ],
+    "tec_moon": [
+      "tec_moon"
+    ],
     "tempur_au": [
       "tempur_au",
       "tempur_au:D1"
     ],
     "tempur_curve": [
       "tempur_curve"
+    ],
+    "teralife": [
+      "teralife"
     ],
     "thrivesleep": [
       "thrivesleep",

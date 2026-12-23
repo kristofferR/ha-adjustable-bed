@@ -3116,7 +3116,7 @@ async def _async_setup_standalone_entry(
         last_attempt = (coordinator.connection_attempt_details or [{}])[-1]
         if last_attempt.get("connect_elapsed_seconds") is not None and last_attempt.get("error"):
             # The link came up, so range/power advice would mislead.
-            raise not_ready("setup_startup_failed", name=entry.title, error=last_attempt['error'], hint=_connection_failure_hint(coordinator))
+            raise not_ready("setup_startup_failed", name=entry.title, error=str(last_attempt['error']).removesuffix("."), hint=_connection_failure_hint(coordinator))
         raise not_ready("setup_connect_failed", name=entry.title, hint="")
 
     # The connection proves an advertisement, which the review may still need.
