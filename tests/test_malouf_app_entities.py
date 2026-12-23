@@ -123,6 +123,23 @@ async def test_feedback_light_entity_toggles_without_initial_state(
     assert controller._light_status is None
 
 
+async def test_a_model_without_a_light_shows_no_light_controls(hass: HomeAssistant) -> None:
+    controller = make_controller("okin_legacy", "E450")
+    coordinator = configure_entity_runtime(hass, controller)
+
+    assert not _light_entities_for(hass, coordinator)
+    assert "bed_toggle_light_left" not in {
+        entity.unique_id for entity in _button_entities_for(hass, coordinator)
+    }
+    data = bytearray(10)
+    data[7] = 0x40
+    controller._notification_handler(
+        MagicMock(uuid=TRANSPORTS["okin_legacy"].notify_characteristic), data
+    )
+    published = controller._coordinator.handle_controller_state_updates.call_args_list
+    assert UNDER_BED_LIGHTS_ON not in {update.key for call in published for update in call.args}
+
+
 @pytest.mark.parametrize(("light_byte", "is_on"), [(0x40, True), (0, False)])
 async def test_light_entity_reflects_the_published_light_state(
     hass: HomeAssistant, light_byte: int, is_on: bool
