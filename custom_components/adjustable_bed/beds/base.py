@@ -3237,62 +3237,63 @@ class BedController(GattWriter):
         """
         raise NotImplementedError("Fan control not supported on this bed")
 
-    # Circulation massage control (optional - for beds with loop massage modes)
+    # Movement loops (optional): the bed raises and lowers a section until Stop. The
+    # names are older than that reading; the entities' keys follow them.
 
     @property
     def supports_circulation_massage(self) -> bool:
-        """Return True if bed supports full body, head and leg circulation massage."""
+        """Return True if the bed has whole-bed, head and leg movement loops."""
         return False
 
     @property
     def supports_hip_circulation_massage(self) -> bool:
-        """Return True if the bed's fourth circulation zone is the hip."""
+        """Return True if the bed\'s fourth loop moves the hip."""
         return self.supports_circulation_massage
 
     @property
     def supports_lumbar_circulation_massage(self) -> bool:
-        """Return True if the bed's fourth circulation zone is the lumbar."""
+        """Return True if the bed\'s fourth loop moves the lumbar."""
         return False
 
     async def massage_circulation_full_body(self) -> None:
-        """Start full body circulation massage.
+        """Start the full body movement loop.
 
         Raises:
-            NotImplementedError: If the bed doesn't support circulation massage
+            NotImplementedError: If the bed has no movement loops
         """
-        raise NotImplementedError("Circulation massage not supported on this bed")
+        raise NotImplementedError("This bed has no movement loops")
 
     async def massage_circulation_head(self) -> None:
-        """Start head circulation massage.
+        """Start the head movement loop.
 
         Raises:
-            NotImplementedError: If the bed doesn't support circulation massage
+            NotImplementedError: If the bed has no movement loops
         """
-        raise NotImplementedError("Circulation massage not supported on this bed")
+        raise NotImplementedError("This bed has no movement loops")
 
     async def massage_circulation_leg(self) -> None:
-        """Start leg circulation massage.
+        """Start the leg movement loop.
 
         Raises:
-            NotImplementedError: If the bed doesn't support circulation massage
+            NotImplementedError: If the bed has no movement loops
         """
-        raise NotImplementedError("Circulation massage not supported on this bed")
+        raise NotImplementedError("This bed has no movement loops")
 
     async def massage_circulation_hip(self) -> None:
-        """Start hip circulation massage.
+        """Start the hip movement loop.
 
         Raises:
-            NotImplementedError: If the bed doesn't support circulation massage
+            NotImplementedError: If the bed has no movement loops
         """
-        raise NotImplementedError("Circulation massage not supported on this bed")
+        raise NotImplementedError("This bed has no movement loops")
 
     async def massage_circulation_lumbar(self) -> None:
-        """Start lumbar circulation massage.
+        """Start the lumbar movement loop.
 
         Raises:
-            NotImplementedError: If the bed doesn't support circulation massage
+            NotImplementedError: If the bed has no movement loops
         """
-        raise NotImplementedError("Circulation massage not supported on this bed")
+        raise NotImplementedError("This bed has no movement loops")
 
     # --- Connection lifecycle ---------------------------------------------
     # The coordinator calls these, in this order, on every connection once the

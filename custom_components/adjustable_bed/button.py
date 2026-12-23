@@ -688,12 +688,13 @@ BUTTON_DESCRIPTIONS: tuple[AdjustableBedButtonEntityDescription, ...] = (
         press_fn=lambda ctrl: ctrl.set_massage_intensity_preset(3),
         is_supported=lambda c: c.supports_massage_intensity_preset_control,
     ),
-    # Circulation massage buttons (only for beds with circulation massage support)
+    # Movement loops: the bed raises and lowers a section until Stop. The apps draw
+    # them on the motor page. They were released as massage, hence the keys.
     AdjustableBedButtonEntityDescription(
         key="massage_circulation_full_body",
         translation_key="massage_circulation_full_body",
         icon="mdi:human",
-        requires_massage=True,
+        card=CARD_PRESETS,
         cancel_movement=True,
         press_fn=lambda ctrl: ctrl.massage_circulation_full_body(),
         is_supported=lambda c: c.supports_circulation_massage,
@@ -702,7 +703,7 @@ BUTTON_DESCRIPTIONS: tuple[AdjustableBedButtonEntityDescription, ...] = (
         key="massage_circulation_head",
         translation_key="massage_circulation_head",
         icon="mdi:head",
-        requires_massage=True,
+        card=CARD_PRESETS,
         cancel_movement=True,
         press_fn=lambda ctrl: ctrl.massage_circulation_head(),
         is_supported=lambda c: c.supports_circulation_massage,
@@ -711,7 +712,7 @@ BUTTON_DESCRIPTIONS: tuple[AdjustableBedButtonEntityDescription, ...] = (
         key="massage_circulation_leg",
         translation_key="massage_circulation_leg",
         icon="mdi:foot-print",
-        requires_massage=True,
+        card=CARD_PRESETS,
         cancel_movement=True,
         press_fn=lambda ctrl: ctrl.massage_circulation_leg(),
         is_supported=lambda c: c.supports_circulation_massage,
@@ -720,7 +721,7 @@ BUTTON_DESCRIPTIONS: tuple[AdjustableBedButtonEntityDescription, ...] = (
         key="massage_circulation_hip",
         translation_key="massage_circulation_hip",
         icon="mdi:human-handsdown",
-        requires_massage=True,
+        card=CARD_PRESETS,
         cancel_movement=True,
         press_fn=lambda ctrl: ctrl.massage_circulation_hip(),
         is_supported=lambda c: c.supports_hip_circulation_massage,
@@ -729,7 +730,7 @@ BUTTON_DESCRIPTIONS: tuple[AdjustableBedButtonEntityDescription, ...] = (
         key="massage_circulation_lumbar",
         translation_key="massage_circulation_lumbar",
         icon="mdi:human-handsdown",
-        requires_massage=True,
+        card=CARD_PRESETS,
         cancel_movement=True,
         press_fn=lambda ctrl: ctrl.massage_circulation_lumbar(),
         is_supported=lambda c: c.supports_lumbar_circulation_massage,
@@ -819,8 +820,8 @@ def _button_resource(key: str) -> str | None:
 
 
 def _moves_untimed(key: str, *, held: bool = False) -> bool:
-    """Hardware presets, memory recalls and held actions move the bed untimed."""
-    return held or key.startswith("preset_")
+    """Hardware presets, memory recalls, loops and held actions move the bed untimed."""
+    return held or key.startswith(("preset_", "massage_circulation_"))
 
 
 @records_entities(Platform.BUTTON)

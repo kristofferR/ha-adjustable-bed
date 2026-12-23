@@ -3739,19 +3739,19 @@
         "name": "Massage intensity level 3"
       },
       "massage_circulation_full_body": {
-        "name": "Massage full body loop"
+        "name": "Whole bed movement loop"
       },
       "massage_circulation_head": {
-        "name": "Massage head loop"
+        "name": "Head movement loop"
       },
       "massage_circulation_leg": {
-        "name": "Massage leg loop"
+        "name": "Leg movement loop"
       },
       "massage_circulation_hip": {
-        "name": "Massage hip loop"
+        "name": "Hip movement loop"
       },
       "massage_circulation_lumbar": {
-        "name": "Massage lumbar loop"
+        "name": "Lumbar movement loop"
       },
       "shuda_release": {
         "name": "Release held control"
@@ -9117,10 +9117,10 @@
         "name": "Current massage timer"
       },
       "bedsense_circulation": {
-        "name": "Circulation mode"
+        "name": "Movement loop"
       },
       "qms_trimix_circulation": {
-        "name": "Circulation mode"
+        "name": "Movement loop"
       },
       "bedsense_head_steps": {
         "name": "Head massage level"
