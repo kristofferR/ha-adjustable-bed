@@ -33,6 +33,7 @@ _MAKER = "00002a29-0000-1000-8000-00805f9b34fb"
 _WAKE = bytes.fromhex("5a0b00a5")
 _QUERY = bytes.fromhex("00b0")
 _STOP = bytes.fromhex("05020000000000")
+_INTERRUPT = bytes.fromhex("03f0070000")
 _PRESETS = {0x1000, 0x2000, 0x4000, 0x8000, 0x10000, 0x08000000, 0x88000000}
 _ABM_KEYS = _PRESETS | {0x80001000, 0x80002000, 0x80004000}
 _CB25_KEYS = _PRESETS | {0x40000, 0x08001000, 0x08002000, 0x08004000, 0x08010000, 0x08040000}
@@ -122,6 +123,11 @@ class Starcode:
             raise ValueError("unknown ELEVATE key")
 
     def _base(self, data: bytes, now: int, notify: Notify) -> None:
+        if self.abm and not self.legacy and data == _INTERRUPT:
+            # control_command.dart voiceStop for BOX25. Travel is synthetic, so nothing runs on.
+            if self._active:
+                raise ValueError("StarCode movement interrupted before STOP")
+            return
         if self._active:
             if data == self._active:
                 return

@@ -3288,6 +3288,7 @@ domains below.
 |---|---|---|
 | Movement and Memory A recall | Immediate frame, repeat every 100 ms while held; immediate STOP on up/cancel | Bounded cancellable held action; fresh-event STOP |
 | Other preset hold | 100 ms stream; release STOP only for U8/9 | Preserve U-dependent release, serialized by target |
+| Stop while a preset may run | No interrupt: nothing calls the app's `voiceStop` builders | BOX25: STOP, then `voiceStop`, `03 F0 07 00 00`. Star box and the other key boxes: Head up, then STOP. BOX15 and BOX1220: STOP |
 | Flat | Starts on release, runs 600 ms; cleanup follows U; save/reset combination suppresses Flat | Expose the complete release-triggered operation |
 | Save/reset combination | Exact C frame starts immediately and streams through the 6 s local confirmation interval | Await bounded writes; preserve safety cleanup without claiming a device ACK |
 | Massage strength step | Single shot | Relative head/foot increase/decrease only |

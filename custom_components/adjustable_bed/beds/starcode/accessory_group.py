@@ -61,10 +61,17 @@ def _is_m5x5_group_member(data: Mapping[str, object]) -> bool:
 
 @dataclass
 class _CleanupStopScope:
+    releases_hold: bool
     active: bool = True
 
 
 _GROUP_CLEANUP: ContextVar[_CleanupStopScope | None] = ContextVar("starcode_group_cleanup", default=None)
+
+
+def releases_group_hold() -> bool:
+    """Whether this STOP only lets go of a held group movement, which the app never interrupts."""
+    scope = _GROUP_CLEANUP.get()
+    return scope is not None and scope.active and scope.releases_hold
 
 
 def _tasks(hass: HomeAssistant, *, cleanup: bool = False) -> GroupTasks:
@@ -222,10 +229,9 @@ def _not_stopped(failures: Sequence[tuple[str, BaseException]]) -> Exception:
 
 
 async def _stop_failures(
-    targets: Sequence[AdjustableBedCoordinator], *, cleanup: bool = False
+    targets: Sequence[AdjustableBedCoordinator], *, scope: _CleanupStopScope | None = None
 ) -> list[tuple[str, BaseException]]:
     # Safety STOP tasks inherit this invocation's context, unlike retained command workers.
-    scope = _CleanupStopScope() if cleanup else None
     token = _GROUP_CLEANUP.set(scope)
     try:
         results = await asyncio.gather(
@@ -244,8 +250,8 @@ async def _stop_failures(
     ]
 
 
-async def _stop(targets: Sequence[AdjustableBedCoordinator], *, cleanup: bool = False) -> None:
-    if failures := await _stop_failures(targets, cleanup=cleanup):
+async def _stop(targets: Sequence[AdjustableBedCoordinator], scope: _CleanupStopScope) -> None:
+    if failures := await _stop_failures(targets, scope=scope):
         raise _not_stopped(failures)
 
 
@@ -495,7 +501,7 @@ async def run_group(main: AdjustableBedCoordinator, action: str) -> None:
                     _tasks(hass).pop(target.entry.entry_id, None)
         try:
             if not completed or action != "flat":
-                await _stop(admitted, cleanup=True)
+                await _stop(admitted, _CleanupStopScope(releases_hold=action != "flat"))
         finally:
             connections.close()
             for target in targets:

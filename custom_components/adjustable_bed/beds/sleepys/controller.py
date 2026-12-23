@@ -11,12 +11,14 @@ from __future__ import annotations
 
 import asyncio
 import logging
+from collections.abc import Awaitable, Callable
 from typing import TYPE_CHECKING
 
 from ...codec import okin_nframe
 from ...const import KEESON_BASE_WRITE_CHAR_UUID, SLEEPYS_BOX24_WRITE_CHAR_UUID
 from ...profiles import keeson as keeson_profiles
 from ..base import BedController, ProfileExecution
+from ..running_position import RunningPosition
 
 if TYPE_CHECKING:
     from ...coordinator import AdjustableBedCoordinator
@@ -246,7 +248,7 @@ class SleepysBox15Controller(ProfileExecution[keeson_profiles.KeesonProfile], Be
         )
 
 
-class SleepysBox24Controller(BedController):
+class SleepysBox24Controller(RunningPosition):
     """Controller for Sleepy's Elite beds using BOX24 protocol.
 
     Protocol characteristics:
@@ -255,6 +257,19 @@ class SleepysBox24Controller(BedController):
       (62741625 is the bed's own notify characteristic)
     - Command format: 7 bytes (no checksum), [0x05, 0x02, key word, 0x00]
     """
+
+    position_frames = frozenset(
+        okin_nframe.frame40(word) for word in (SleepysBox24Commands.FLAT, SleepysBox24Commands.ZERO_G)
+    )
+    motor_frames = frozenset(
+        okin_nframe.frame40(word)
+        for word in (
+            SleepysBox24Commands.HEAD_UP,
+            SleepysBox24Commands.HEAD_DOWN,
+            SleepysBox24Commands.FOOT_UP,
+            SleepysBox24Commands.FOOT_DOWN,
+        )
+    )
 
     def __init__(self, coordinator: AdjustableBedCoordinator) -> None:
         """Initialize the Sleepy's BOX24 controller."""
@@ -318,10 +333,7 @@ class SleepysBox24Controller(BedController):
 
     async def move_head_stop(self) -> None:
         """Stop head movement."""
-        await self.write_command(
-            self._build_command(SleepysBox24Commands.STOP),
-            cancel_event=asyncio.Event(),
-        )
+        await self.stop_all()
 
     async def move_back_up(self) -> None:
         """Move back up (same as head)."""
@@ -357,16 +369,21 @@ class SleepysBox24Controller(BedController):
 
     async def move_feet_stop(self) -> None:
         """Stop feet movement."""
-        await self.write_command(
-            self._build_command(SleepysBox24Commands.STOP),
-            cancel_event=asyncio.Event(),
-        )
+        await self.stop_all()
 
     async def stop_all(self) -> None:
-        """Stop all movement."""
-        await self.write_command(
-            self._build_command(SleepysBox24Commands.STOP),
-            cancel_event=asyncio.Event(),
+        """Stop all movement.
+
+        The app's STOP only lets a key go, which ends no preset the box runs by itself.
+        """
+
+        def send(motor_cmd: int) -> Callable[[], Awaitable[None]]:
+            return lambda: self.write_command(
+                self._build_command(motor_cmd), cancel_event=asyncio.Event()
+            )
+
+        await self._tap_then_stop(
+            send(SleepysBox24Commands.HEAD_UP), send(SleepysBox24Commands.STOP)
         )
 
     # Preset methods

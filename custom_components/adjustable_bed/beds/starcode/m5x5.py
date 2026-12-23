@@ -46,6 +46,7 @@ from ..entity_specs import (
     build_position_number_spec,
 )
 from ..family_actions import StarcodeGroupMember
+from ..running_position import RunningPosition
 from .dialect import (
     extended_packet,
     long_packet,
@@ -171,7 +172,7 @@ _ENABLED_STATE: Final = frozenset(
 )
 
 
-class StarcodeM5X5Controller(BedController, StarcodeGroupMember):
+class StarcodeM5X5Controller(RunningPosition, StarcodeGroupMember):
     """One address and sender; accessory groups keep independent coordinators."""
 
     _write_with_response = False
@@ -658,7 +659,7 @@ class StarcodeM5X5Controller(BedController, StarcodeGroupMember):
         self._generation += 1
         try:
             if self.ready and self.client is self._subscription_client:
-                await self.stop_all()
+                await self._release()
         finally:
             self._ready = False
             self._notify_callback = None
@@ -743,13 +744,25 @@ class StarcodeM5X5Controller(BedController, StarcodeGroupMember):
             self.write_command(normal_packet(key, self.dialect), cancel_event=asyncio.Event())
         )
 
-    async def stop_all(self) -> None:
+    async def _release(self) -> None:
+        """Let go of any key. A running position runs on, as when the app disconnects."""
         from .accessory_group import cancel_group_operations
 
         cancel_group_operations(self._coordinator.hass, self._coordinator.entry.entry_id)
         await self._send_stop()
 
+    async def stop_all(self) -> None:
+        from .accessory_group import releases_group_hold
+
+        if self.dialect != "star" or releases_group_hold():
+            # A legacy box is interrupted by the ordinary Stop key.
+            await self._release()
+            return
+        # On a star box Stop only lets a key go, so a position runs on.
+        await self._stop_then_interrupt(self._release, self.interrupt)
+
     async def interrupt(self) -> None:
+        """Send the app's interruptMotor key, which it sends before lights and massage too."""
         key = 0x0310301F if self.dialect == "star" else 0
         await self.write_command(normal_packet(key, self.dialect), cancel_event=asyncio.Event())
 
@@ -764,7 +777,7 @@ class StarcodeM5X5Controller(BedController, StarcodeGroupMember):
             await self.light_mode()
             return
         if action.startswith("save_") or action == "reset":
-            await self.stop_all()
+            await self._release()
             try:
                 await self.write_command(self.packet(action), repeat_count=55)
             finally:
@@ -784,6 +797,10 @@ class StarcodeM5X5Controller(BedController, StarcodeGroupMember):
             from .accessory_group import interrupt_conflicting_group
 
             await interrupt_conflicting_group(self._coordinator)
+            if recall:
+                self._position_started()
+            else:
+                self._position_ended()
         count = (
             self.motor_pulse_settings()[0] if held else 2 if action.startswith("massage_") else 3
         )

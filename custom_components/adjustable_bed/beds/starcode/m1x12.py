@@ -50,6 +50,7 @@ from ..entity_specs import (
     MotorControlSpec,
 )
 from ..family_actions import StarcodeGroupMember
+from ..running_position import RunningPosition
 from .dialect import (
     extended_packet,
     long_packet,
@@ -238,7 +239,7 @@ def _state_card(key: str) -> CardPlacement:
     return CARD_UTILITY
 
 
-class StarcodeM1X12Controller(BedController, StarcodeGroupMember):
+class StarcodeM1X12Controller(RunningPosition, StarcodeGroupMember):
     """Controller for one explicitly configured Adjustable Comfort M1X12 address."""
 
     _write_with_response = False
@@ -822,14 +823,26 @@ class StarcodeM1X12Controller(BedController, StarcodeGroupMember):
         # It waits for the sender's next tick, which a new command must not cut short.
         await settled(self.write_command(self._normal("stop") or b"", cancel_event=asyncio.Event()))
 
-    async def stop_all(self) -> None:
+    async def _release(self) -> None:
+        """Let go of any key. A running position runs on."""
         from .accessory_group import cancel_group_operations
 
         cancel_group_operations(self._coordinator.hass, self._coordinator.entry.entry_id)
         self._clear_progress_queue()
         await self._send_stop()
 
+    async def stop_all(self) -> None:
+        from .accessory_group import releases_group_hold
+
+        if self.dialect != "star" or releases_group_hold():
+            # A legacy box is interrupted by the ordinary Stop key.
+            await self._release()
+            return
+        # On a star box Stop only lets a key go, so a position runs on.
+        await self._stop_then_interrupt(self._release, self.interrupt)
+
     async def interrupt(self) -> None:
+        """Send the app's interruptMotor key, which it sends before lights and massage too."""
         self._clear_progress_queue()
         await self.write_command(self._normal("interrupt") or b"", cancel_event=asyncio.Event())
 
@@ -841,6 +854,7 @@ class StarcodeM1X12Controller(BedController, StarcodeGroupMember):
     async def _move(self, action: str) -> None:
         await self._interrupt_group()
         self._clear_progress_queue()
+        self._position_ended()
         pulse_count, _ = self.motor_pulse_settings()
         try:
             await self.write_command(self._normal(action) or b"", repeat_count=pulse_count)
@@ -865,7 +879,7 @@ class StarcodeM1X12Controller(BedController, StarcodeGroupMember):
             await self.light_mode(1)
             return
         if action in _SAVE_ACTIONS:
-            await self.stop_all()
+            await self._release()
             await self._sequence(action, 55, release=False)
             return
         if action == "light_cycle":
@@ -895,6 +909,7 @@ class StarcodeM1X12Controller(BedController, StarcodeGroupMember):
         if action in _PRESET_ACTIONS:
             await self._interrupt_group()
             self._clear_progress_queue()
+            self._position_started()
             await self._sequence(action, 3)
             # The recall runs on after its STOP; the bed's reports say when it ends.
             await self.follow_autonomous_move()
@@ -956,6 +971,8 @@ class StarcodeM1X12Controller(BedController, StarcodeGroupMember):
             return
         await self._interrupt_group()
         self._clear_progress_queue()
+        if not control.startswith("massage_"):
+            self._position_ended()
         cancel = self._coordinator.cancel_command
         generation = self._generation
         client = self._coordinator.client

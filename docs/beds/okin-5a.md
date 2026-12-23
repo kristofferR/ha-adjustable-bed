@@ -289,9 +289,16 @@ sends is in its own guide.
   cancel event so a pending stop request cannot suppress it.
 - Presets and memory recall repeat their key, then send STOP; ELEVATE flat sends
   no STOP. Repeat counts are in the [timing table](#choosing-a-profile).
-- The CB35 also releases presets with its STOP burst, and taps a motor key before
-  STOP while a preset may still be moving; see
-  [its Timing](#sealy-posturematic-cb35).
+- STOP only lets a key go, so a position the box runs by itself runs on. A pressed
+  Stop, also a single cover's, ends it as
+  [Scheduling and cancellation](../COMMAND_LIFECYCLE.md#stop) describes:
+
+| Bed | A pressed Stop sends | Read in |
+|---|---|---|
+| [AdjustableM5X5](starcode-m5x5.md), [Adjustable Comfort M1X12](starcode-m1x12.md) | STOP, then the interrupt `5A 01 03 10 30 1F A5` | `CB25BaseBleDevice.interruptMotor`, which the app sends before a light, massage or lift action |
+| [Sleepy's BOX25 Star](sleepys.md) | The same two frames | `ControlCommand.voiceStop`, the spoken "stop" |
+| [AdjustableM5X4](okin-nframe.md#adjustablem5x4) on a star box | Head up, then STOP, while a preset may run | The app has no interrupt: its `voiceStop` is STOP |
+| Sealy Posturematic (CB35) | Head up, then STOP, while a preset may run | Proven on a bed; see [its Timing](#sealy-posturematic-cb35) |
 
 ### Vectors
 

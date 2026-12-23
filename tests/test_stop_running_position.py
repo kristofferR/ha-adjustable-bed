@@ -1,0 +1,197 @@
+"""Stop on beds whose positions run on by themselves after the release.
+
+Each bed is the recorded one of its wire scenario, on virtual time.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import contextlib
+from collections.abc import AsyncGenerator, Awaitable, Callable
+from dataclasses import dataclass, field, replace
+from typing import Any
+
+import pytest
+from bleak.exc import BleakError
+from freezegun import freeze_time
+
+from custom_components.adjustable_bed.beds.sleepys.app import SleepysEliteAppController
+from custom_components.adjustable_bed.codec import okin_5a, okin_nframe
+from scripts import wire_inputs, wire_snapshot
+
+type Step = Callable[[Any], Awaitable[None]]
+
+STAR_STOP = okin_5a.command(0x0F)
+STAR_INTERRUPT = okin_5a.command(0x1F)
+STAR_HEAD_UP = okin_5a.command(0x00)
+WORD_STOP = okin_nframe.frame40(0)
+WORD_HEAD_UP = okin_nframe.frame40(1)
+BOX25_INTERRUPT = okin_nframe.position_target(7, 0)
+MANUFACTURER = "00002a29"
+STAR = {"maker": b"star"}
+
+
+@dataclass
+class Bed:
+    controller: Any
+    recorder: Any
+    refused: set[bytes] = field(default_factory=set)
+    """Frames whose writes fail."""
+
+    async def sent(self, step: Step) -> list[bytes]:
+        """Run one step and return the frames it wrote."""
+        self.recorder.events.clear()
+        await step(self.controller)
+        await asyncio.sleep(1)
+        return [
+            data
+            for _at, _uuid, kind, data in self.recorder.events
+            if kind not in ("notify", "unnotify", "read", "pair")
+        ]
+
+
+@contextlib.asynccontextmanager
+async def bed(scenario_id: str, *, maker: bytes = b"", **entry_data: Any) -> AsyncGenerator[Bed]:
+    scenario, layout = wire_inputs.case(scenario_id)
+    scenario = replace(scenario, entry_data={**scenario.entry_data, **entry_data})
+    with freeze_time(wire_snapshot.FROZEN_NOW, real_asyncio=True) as frozen:
+        clock = wire_snapshot.FakeClock(frozen)
+        recorder = wire_snapshot.Recorder(clock)
+        with (
+            wire_snapshot.deterministic_process_state(scenario.bcrypt_salt, memory_store=False),
+            wire_snapshot.virtual_time(clock),
+        ):
+            client = wire_snapshot.FakeClient(recorder, layout, scenario.replies)
+            made = Bed(None, recorder)
+            write, read = client.write_gatt_char, client.read_gatt_char
+
+            async def writing(char: Any, data: bytes, *args: Any, **kwargs: Any) -> Any:
+                if bytes(data) in made.refused:
+                    raise BleakError("refused")
+                return await write(char, data, *args, **kwargs)
+
+            async def reading(char: Any, **kwargs: Any) -> bytes:
+                if maker and MANUFACTURER in str(getattr(char, "uuid", char)).lower():
+                    return maker
+                return bytes(await read(char, **kwargs))
+
+            client.write_gatt_char, client.read_gatt_char = writing, reading
+            controller = made.controller = await wire_snapshot._build(scenario, client)
+            await wire_snapshot._connect(controller, recorder, clock)
+            await asyncio.sleep(1)
+            await controller.stop_all()  # Some sessions wake with their first command.
+            yield made
+            made.refused = set()
+            await controller.stop_notify()
+
+
+async def flat(controller: Any) -> None:
+    if isinstance(controller, SleepysEliteAppController):
+        await controller._press_app_action("sleepys_app_preset_flat", "flatPosition")
+    else:
+        await controller.preset_flat()
+
+
+async def stop(controller: Any) -> None:
+    await controller.stop_all()
+
+
+async def head_up(controller: Any) -> None:
+    if isinstance(controller, SleepysEliteAppController):
+        await controller.hold_control("headUp", 300)
+    else:
+        await controller.move_head_up()
+
+
+# Beds whose app has an interrupt command: scenario, its options, STOP, the interrupt, and
+# whether it also goes out while no position can be running.
+INTERRUPTED = [
+    pytest.param("starcode_m5x5", STAR, STAR_STOP, STAR_INTERRUPT, True, id="m5x5"),
+    pytest.param("starcode_m1x12", STAR, STAR_STOP, STAR_INTERRUPT, True, id="m1x12"),
+    pytest.param("starcode_abm5_4:box25", {}, WORD_STOP, BOX25_INTERRUPT, False, id="m5x4-box25"),
+    pytest.param("sleepys_box25:box25_star", {}, STAR_STOP, STAR_INTERRUPT, True, id="sleepys-star"),
+    pytest.param(
+        "sleepys_box25:box25_legacy", {}, WORD_STOP, BOX25_INTERRUPT, False, id="sleepys-box25"
+    ),
+    pytest.param(
+        "sleepys_elite_app:box25_star", {}, STAR_STOP, STAR_INTERRUPT, True, id="elite-star"
+    ),
+    pytest.param(
+        "sleepys_elite_app:box25_star", {"sleepys_elite_selector": "BOX25"},
+        WORD_STOP, BOX25_INTERRUPT, False, id="elite-box25",
+    ),
+]
+
+
+@pytest.mark.parametrize(("scenario", "options", "ordinary", "interrupt", "idle"), INTERRUPTED)
+async def test_stop_ends_a_position_with_the_apps_interrupt(
+    scenario: str, options: dict[str, Any], ordinary: bytes, interrupt: bytes, idle: bool
+) -> None:
+    async with bed(scenario, **options) as made:
+        always = [ordinary, interrupt] if idle else [ordinary]
+        assert await made.sent(stop) == always
+        # The recall itself still ends with the ordinary STOP, which sets the bed moving.
+        assert (await made.sent(flat))[-1] == ordinary
+        # The bed confirms nothing, so a second Stop interrupts again.
+        for _ in range(2):
+            assert await made.sent(stop) == [ordinary, interrupt]
+        # Letting go of a motor key is not a Stop, and the key superseded the position.
+        assert (await made.sent(head_up))[-1] == ordinary
+        assert await made.sent(stop) == always
+
+
+@pytest.mark.parametrize(("scenario", "options", "ordinary", "interrupt", "idle"), INTERRUPTED)
+async def test_a_position_waiting_for_its_release_is_interrupted_last(
+    scenario: str, options: dict[str, Any], ordinary: bytes, interrupt: bytes, idle: bool
+) -> None:
+    """The ordinary STOP sets such a position moving (#372), so it must not be last."""
+    async with bed(scenario, **options) as made:
+        made.refused = {ordinary}
+        with pytest.raises(BleakError):
+            await made.sent(flat)
+        made.refused = set()
+        assert (await made.sent(stop))[-1] == interrupt
+        # A refused STOP does not hold the interrupt back.
+        made.refused = {ordinary}
+        with pytest.raises(BleakError):
+            await made.sent(stop)
+        assert made.recorder.events[-1][3] == interrupt
+
+
+# Beds whose app has none, so a motor key ends the position: scenario, STOP, the key.
+TAPPED = [
+    pytest.param("starcode_abm5_4:box25", STAR, STAR_STOP, STAR_HEAD_UP, id="m5x4-star"),
+    pytest.param("starcode_abm5_4", {}, WORD_STOP, WORD_HEAD_UP, id="m5x4-box3633"),
+    pytest.param(
+        "sleepys_elite_app", {"sleepys_elite_selector": "BOX24"},
+        WORD_STOP, WORD_HEAD_UP, id="elite-box24",
+    ),
+    pytest.param("sleepys_box24", {}, WORD_STOP, WORD_HEAD_UP, id="sleepys-box24"),
+    pytest.param("okin_cb35", {}, STAR_STOP, STAR_HEAD_UP, id="sealy-cb35"),
+]
+
+
+@pytest.mark.parametrize(("scenario", "options", "ordinary", "tap"), TAPPED)
+async def test_stop_ends_a_position_with_a_motor_key(
+    scenario: str, options: dict[str, Any], ordinary: bytes, tap: bytes
+) -> None:
+    async with bed(scenario, **options) as made:
+        idle = await made.sent(stop)
+        assert set(idle) == {ordinary}
+        assert tap not in await made.sent(flat)
+        # The key goes first, so that the STOP lets it go. No key is confirmed, so a
+        # second Stop taps again.
+        for _ in range(2):
+            assert await made.sent(stop) == [tap, *idle]
+        # A refused tap does not hold the STOP back.
+        made.refused = {tap}
+        with pytest.raises(BleakError):
+            await made.sent(stop)
+        assert made.recorder.events[-1][3] == ordinary
+        made.refused = set()
+        # Neither a bed standing still nor one that follows a motor key gets a nudge.
+        await asyncio.sleep(60)
+        assert await made.sent(stop) == idle
+        await made.sent(flat)
+        await made.sent(head_up)
+        assert await made.sent(stop) == idle

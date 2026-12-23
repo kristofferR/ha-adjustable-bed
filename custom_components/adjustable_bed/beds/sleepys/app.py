@@ -9,7 +9,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import math
-from collections.abc import Callable, Sequence
+from collections.abc import Awaitable, Callable, Sequence
 from contextlib import AbstractContextManager
 from dataclasses import replace
 from typing import TYPE_CHECKING, Final, cast
@@ -53,7 +53,6 @@ from ...state_keys import (
     UNDER_BED_LIGHTS_ON,
     massage_intensity,
 )
-from ..base import BedController
 from ..builder import BuildContext
 from ..catalog_buttons import as_save, on_off_switch
 from ..entity_specs import (
@@ -69,6 +68,7 @@ from ..entity_specs import (
     PositionNumberSpec,
     build_position_number_spec,
 )
+from ..running_position import RunningPosition
 from .app_routes import CANONICAL_ROUTE_SHA256, ROUTES, SleepysAppRoute
 
 if TYPE_CHECKING:
@@ -87,6 +87,14 @@ _POSITION_SLIDER_SELECTORS = frozenset(
     {"none", "BOX15", "BOX24", "BOX1220", "BOX1221", "BOX2422", "BOX2442"}
 )
 _POSITION_UI_SELECTORS = _POSITION_SLIDER_SELECTORS | _BOX25_SELECTORS
+# Boxes whose STOP is a command of its own. On the others STOP only lets a key go.
+_DISTINCT_STOP_SELECTORS = frozenset({"BOX15", "BOX1220"})
+_POSITION_BUILDERS = frozenset({"flatPosition", "anti", "zeroGravity", "lounge", "tv", "m1", "m2"})
+_MOTOR_BUILDERS = frozenset(
+    f"{part}{direction}"
+    for part in ("head", "foot", "lumbar", "neckTilt")
+    for direction in ("Up", "Down")
+)
 # The app's position axes 0, 1 and 2 belong to its head, foot and lumbar controllers.
 _POSITION_AXES: Final = ("head", "feet", "lumbar")
 _APP_REFRESH_MS = 100
@@ -212,7 +220,7 @@ def _target_key(axis: int) -> StateKey[int | None]:
     return StateKey[int | None](f"sleepys_app_target_axis_{axis}")
 
 
-class SleepysEliteAppController(BedController):
+class SleepysEliteAppController(RunningPosition):
     """Controller for one explicitly selected Sleepy's Elite app selector."""
 
     def __init__(
@@ -423,6 +431,8 @@ class SleepysEliteAppController(BedController):
             response=route.write_with_response,
             characteristic=characteristic,
             wall_clock_pacing=wall_clock_pacing,
+            on_submit=self._position_started if route.builder in _POSITION_BUILDERS else None,
+            on_write=self._position_ended if route.builder in _MOTOR_BUILDERS else None,
         )
 
     async def send(self, builder: str) -> None:
@@ -1339,6 +1349,7 @@ class SleepysEliteAppController(BedController):
 
     async def _send_position_value(self, axis: int, target: int) -> None:
         route = self._value_route(f"position_axis_{axis}", float(target))
+        self._position_started()
         await self._send_dynamic(route.builder, route.logical_values)
         self._targets[axis] = target
         self.forward_controller_state_updates(_target_key(axis)(target))
@@ -1627,6 +1638,25 @@ class SleepysEliteAppController(BedController):
         await self.stop_all()
 
     async def stop_all(self) -> None:
+        """Stop, and end a position the box runs by itself.
+
+        The app sends voiceStop to a star box and a BOX25 one only. On the star box it
+        moves nothing, so it goes out at any time; on BOX25 it is a position frame, so
+        only while a position may run. The other boxes get the app's ordinary STOP, which
+        only lets a key go: a motor key ends the position there, as on their sibling apps.
+        """
+
+        def send(builder: str) -> Callable[[], Awaitable[object]]:
+            return lambda: self._send_with_cleanup(builder)
+
+        if self.selector == _STAR_CODE_SELECTOR or (
+            self.selector in _BOX25_SELECTORS and self._position_may_run
+        ):
+            await self._stop_then_interrupt(send("stop"), send("voiceStop"))
+            return
+        if self.selector not in _DISTINCT_STOP_SELECTORS and self._position_may_run:
+            await self._tap_then_stop(send("headUp"), send("stop"))
+            return
         context = current_command_context()
         if context is not None:
             for preempted in context.preempted_contexts:

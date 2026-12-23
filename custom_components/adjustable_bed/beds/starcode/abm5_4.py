@@ -52,7 +52,10 @@ from ..entity_specs import (
     PositionNumberSpec,
     massage_timer_sensor_spec,
 )
+from ..running_position import RunningPosition
 from .abm5_4_profiles import (
+    BOX25_INTERRUPT,
+    DISTINCT_STOP_SELECTORS,
     FIRMWARE_UUID,
     MANUFACTURER_UUID,
     TRANSPORTS,
@@ -86,6 +89,9 @@ _PRESETS = {
     "zero_g": "zeroGravity",
     "anti_snore": "anti",
 }
+# Positions the bed goes on to by itself after the key is let go.
+_POSITION_ACTIONS = frozenset({*_PRESETS.values(), "m1"})
+_MOTOR_ACTIONS = frozenset(_MOVEMENT.values()) - _POSITION_ACTIONS
 _SAVES = {
     "memory_1": "saveM1",
     "tv": "saveTv",
@@ -138,7 +144,7 @@ def _state_key(field: str) -> AnyStateKey:
     )
 
 
-class StarcodeAbm5_4Controller(ProfileExecution[OkinNFrameProfile | None], BedController):
+class StarcodeAbm5_4Controller(ProfileExecution[OkinNFrameProfile | None], RunningPosition):
     """C builds/parses, D selects roles/write mode, U consumes state/releases."""
 
     # ProfileExecution only reads profile; this controller derives it.
@@ -647,7 +653,11 @@ class StarcodeAbm5_4Controller(ProfileExecution[OkinNFrameProfile | None], BedCo
                 and self._session_valid(client, session)
             ):
                 started = asyncio.get_running_loop().time()
+                if action in _POSITION_ACTIONS:
+                    self._position_started()
                 await self._send_refresh(packet, event, client=client)
+                if action in _MOTOR_ACTIONS:
+                    self._position_ended()
                 first = False
                 remaining = deadline - asyncio.get_running_loop().time()
                 if remaining <= 0:
@@ -832,7 +842,18 @@ class StarcodeAbm5_4Controller(ProfileExecution[OkinNFrameProfile | None], BedCo
 
     async def stop(self) -> None:
         self._operation_generation += 1
-        await self._send(build_frame(self.command_selector, "stop"), asyncio.Event())
+
+        def send(frame: bytes) -> Callable[[], Coroutine[object, object, None]]:
+            return lambda: self._send(frame, asyncio.Event())
+
+        stop = send(build_frame(self.command_selector, "stop"))
+        if self.command_selector == "BOX25" and self._position_may_run:
+            await self._stop_then_interrupt(stop, send(BOX25_INTERRUPT))
+        elif self.command_selector in DISTINCT_STOP_SELECTORS:
+            await stop()
+        else:
+            # The app has no interrupt for these, only the STOP that lets a key go.
+            await self._tap_then_stop(send(build_frame(self.command_selector, "headUp")), stop)
 
     def _assumed_light(self, on: bool) -> tuple[StateUpdate, ...]:
         """What the assumed on/off light shows; a reporting bed shows only its reports."""
