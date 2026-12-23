@@ -22,6 +22,7 @@ from homeassistant.helpers.issue_registry import (
 )
 
 from .const import DOMAIN
+from .diagnostic_payloads import PRIVATE_COMPANIES
 from .redaction import redact_text
 from .runtime_data import DomainKey, domain_registry, domain_value
 
@@ -132,9 +133,11 @@ def capture_device_info(
         address=discovery_info.address,
         name=discovery_info.name,
         service_uuids=[str(uuid) for uuid in service_uuids] if service_uuids else [],
-        manufacturer_data={k: bytes(v) for k, v in discovery_info.manufacturer_data.items()}
-        if discovery_info.manufacturer_data
-        else {},
+        manufacturer_data={
+            k: bytes(v)
+            for k, v in (discovery_info.manufacturer_data or {}).items()
+            if k not in PRIVATE_COMPANIES
+        },
         rssi=getattr(discovery_info, "rssi", None),
     )
 

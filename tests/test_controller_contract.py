@@ -184,6 +184,8 @@ def _protocol_variant_for_bed_type(bed_type: str) -> str | None:
         return "BOX2422"
     if bed_type == const.BED_TYPE_HEKA:
         return "l3"
+    if bed_type == const.BED_TYPE_ZLEEP:
+        return "k1"
     if bed_type == const.BED_TYPE_FITBED:
         return "double"
     if bed_type in const.GLAMOUR_BED_TYPES:
@@ -347,6 +349,8 @@ async def _create_controller_for_bed_type(
         return await create_controller(
             coordinator, bed_type, variant or _protocol_variant_for_bed_type(bed_type), client=None
         )
+    if bed_type == const.BED_TYPE_ZLEEP:
+        return await create_controller(coordinator, bed_type, variant or "k1", client=None)
     if bed_type == const.BED_TYPE_BANVILLE:
         return await create_controller(coordinator, bed_type, variant or "p1_2", client=None)
     if bed_type == const.BED_TYPE_LP_COMFORT:

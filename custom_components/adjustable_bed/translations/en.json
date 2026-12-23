@@ -6617,6 +6617,15 @@
       },
       "ormatek_smartbed_step_intensity": {
         "name": "Step massage intensity"
+      },
+      "zleep_pillow_height_low": {
+        "name": "Low pillow height"
+      },
+      "zleep_pillow_height_medium": {
+        "name": "Medium pillow height"
+      },
+      "zleep_pillow_height_high": {
+        "name": "High pillow height"
       }
     },
     "cover": {
@@ -10139,6 +10148,137 @@
       },
       "mattress_reservation": {
         "name": "Anti-mite schedule"
+      },
+      "zleep_left_shoulder_current_firmness": {
+        "name": "Left shoulder current firmness"
+      },
+      "zleep_left_back_current_firmness": {
+        "name": "Left back current firmness"
+      },
+      "zleep_left_waist_current_firmness": {
+        "name": "Left waist current firmness"
+      },
+      "zleep_left_hip_current_firmness": {
+        "name": "Left hip current firmness"
+      },
+      "zleep_left_legs_current_firmness": {
+        "name": "Left leg current firmness"
+      },
+      "zleep_left_feet_current_firmness": {
+        "name": "Left foot current firmness"
+      },
+      "zleep_left_time_in_bed": {
+        "name": "Left time in bed"
+      },
+      "zleep_left_body_movements": {
+        "name": "Left body movements"
+      },
+      "zleep_left_snore_count": {
+        "name": "Left snore count"
+      },
+      "zleep_left_alarm_1": {
+        "name": "Left alarm 1"
+      },
+      "zleep_left_alarm_2": {
+        "name": "Left alarm 2"
+      },
+      "zleep_left_alarm_3": {
+        "name": "Left alarm 3"
+      },
+      "zleep_left_alarm_4": {
+        "name": "Left alarm 4"
+      },
+      "zleep_left_alarm_5": {
+        "name": "Left alarm 5"
+      },
+      "zleep_right_shoulder_current_firmness": {
+        "name": "Right shoulder current firmness"
+      },
+      "zleep_right_back_current_firmness": {
+        "name": "Right back current firmness"
+      },
+      "zleep_right_waist_current_firmness": {
+        "name": "Right waist current firmness"
+      },
+      "zleep_right_hip_current_firmness": {
+        "name": "Right hip current firmness"
+      },
+      "zleep_right_legs_current_firmness": {
+        "name": "Right leg current firmness"
+      },
+      "zleep_right_feet_current_firmness": {
+        "name": "Right foot current firmness"
+      },
+      "zleep_right_time_in_bed": {
+        "name": "Right time in bed"
+      },
+      "zleep_right_body_movements": {
+        "name": "Right body movements"
+      },
+      "zleep_right_snore_count": {
+        "name": "Right snore count"
+      },
+      "zleep_right_alarm_1": {
+        "name": "Right alarm 1"
+      },
+      "zleep_right_alarm_2": {
+        "name": "Right alarm 2"
+      },
+      "zleep_right_alarm_3": {
+        "name": "Right alarm 3"
+      },
+      "zleep_right_alarm_4": {
+        "name": "Right alarm 4"
+      },
+      "zleep_right_alarm_5": {
+        "name": "Right alarm 5"
+      },
+      "zleep_time_in_bed": {
+        "name": "Time in bed"
+      },
+      "zleep_body_movements": {
+        "name": "Body movements"
+      },
+      "zleep_snore_count": {
+        "name": "Snore count"
+      },
+      "zleep_alarm_1": {
+        "name": "Alarm 1"
+      },
+      "zleep_alarm_2": {
+        "name": "Alarm 2"
+      },
+      "zleep_alarm_3": {
+        "name": "Alarm 3"
+      },
+      "zleep_alarm_4": {
+        "name": "Alarm 4"
+      },
+      "zleep_alarm_5": {
+        "name": "Alarm 5"
+      },
+      "zleep_preset": {
+        "name": "Current preset",
+        "state": {
+          "zero_g": "Zero gravity",
+          "reading": "Reading",
+          "tv": "TV",
+          "flat": "Flat",
+          "anti_snore": "Anti-snore",
+          "memory_1": "Memory 1",
+          "memory_2": "Memory 2",
+          "sleep": "Sleep",
+          "leisure": "Leisure"
+        }
+      },
+      "zleep_pillow_left_current_height": {
+        "name": "Left pillow current height"
+      },
+      "zleep_pillow_neck_current_height": {
+        "name": "Neck pillow current height"
+      },
+      "zleep_pillow_right_current_height": {
+        "name": "Right pillow current height"
       }
     },
     "light": {
@@ -10904,6 +11044,24 @@
       },
       "mattress_buzzer": {
         "name": "Pad buzzer"
+      },
+      "zleep_left_snore_intervention": {
+        "name": "Left snore intervention"
+      },
+      "zleep_right_snore_intervention": {
+        "name": "Right snore intervention"
+      },
+      "zleep_back_massage": {
+        "name": "Back massage"
+      },
+      "zleep_legs_massage": {
+        "name": "Leg massage"
+      },
+      "zleep_snore_intervention": {
+        "name": "Snore intervention"
+      },
+      "zleep_large_adjustments": {
+        "name": "Large adjustments"
       }
     },
     "binary_sensor": {
@@ -11491,6 +11649,9 @@
       },
       "mattress_dual": {
         "name": "Separate pad zones"
+      },
+      "zleep_night_light": {
+        "name": "Night light"
       }
     },
     "number": {
@@ -12606,6 +12767,69 @@
       },
       "mattress_electric": {
         "name": "Electric level"
+      },
+      "zleep_left_shoulder_firmness": {
+        "name": "Left shoulder firmness"
+      },
+      "zleep_left_back_firmness": {
+        "name": "Left back firmness"
+      },
+      "zleep_left_waist_firmness": {
+        "name": "Left waist firmness"
+      },
+      "zleep_left_hip_firmness": {
+        "name": "Left hip firmness"
+      },
+      "zleep_left_legs_firmness": {
+        "name": "Left leg firmness"
+      },
+      "zleep_left_feet_firmness": {
+        "name": "Left foot firmness"
+      },
+      "zleep_right_shoulder_firmness": {
+        "name": "Right shoulder firmness"
+      },
+      "zleep_right_back_firmness": {
+        "name": "Right back firmness"
+      },
+      "zleep_right_waist_firmness": {
+        "name": "Right waist firmness"
+      },
+      "zleep_right_hip_firmness": {
+        "name": "Right hip firmness"
+      },
+      "zleep_right_legs_firmness": {
+        "name": "Right leg firmness"
+      },
+      "zleep_right_feet_firmness": {
+        "name": "Right foot firmness"
+      },
+      "zleep_night_light_minutes": {
+        "name": "Night light duration"
+      },
+      "zleep_back_massage_frequency": {
+        "name": "Back massage frequency"
+      },
+      "zleep_back_massage_intensity": {
+        "name": "Back massage intensity"
+      },
+      "zleep_legs_massage_frequency": {
+        "name": "Leg massage frequency"
+      },
+      "zleep_legs_massage_intensity": {
+        "name": "Leg massage intensity"
+      },
+      "zleep_pillow_left_height": {
+        "name": "Left pillow height"
+      },
+      "zleep_pillow_neck_height": {
+        "name": "Neck pillow height"
+      },
+      "zleep_pillow_right_height": {
+        "name": "Right pillow height"
+      },
+      "zleep_led_brightness": {
+        "name": "LED brightness"
       }
     },
     "select": {
@@ -14591,6 +14815,54 @@
           "four_hours": "Four hours",
           "two_hours": "Two hours"
         }
+      },
+      "zleep_left_mode": {
+        "name": "Left mattress mode",
+        "state": {
+          "ai": "AI control",
+          "manual": "Manual",
+          "yoga_wave": "Yoga: wave",
+          "yoga_breath": "Yoga: breath",
+          "yoga_undulation": "Yoga: undulation",
+          "traction_shoulder": "Traction: shoulder",
+          "traction_back": "Traction: back",
+          "traction_waist": "Traction: waist",
+          "traction_hip": "Traction: hip",
+          "traction_legs": "Traction: leg",
+          "traction_feet": "Traction: foot"
+        }
+      },
+      "zleep_right_mode": {
+        "name": "Right mattress mode",
+        "state": {
+          "ai": "AI control",
+          "manual": "Manual",
+          "yoga_wave": "Yoga: wave",
+          "yoga_breath": "Yoga: breath",
+          "yoga_undulation": "Yoga: undulation",
+          "traction_shoulder": "Traction: shoulder",
+          "traction_back": "Traction: back",
+          "traction_waist": "Traction: waist",
+          "traction_hip": "Traction: hip",
+          "traction_legs": "Traction: leg",
+          "traction_feet": "Traction: foot"
+        }
+      },
+      "zleep_back_massage_timer": {
+        "name": "Back massage timer"
+      },
+      "zleep_legs_massage_timer": {
+        "name": "Leg massage timer"
+      },
+      "zleep_pillow_mode": {
+        "name": "Pillow mode",
+        "state": {
+          "manual": "Manual",
+          "ai": "AI control",
+          "relaxation": "Neck relaxation",
+          "traction": "Neck traction",
+          "breath": "Neck breath"
+        }
       }
     },
     "climate": {
@@ -14629,6 +14901,12 @@
       },
       "footwarming_climate_right": {
         "name": "Footwarming right"
+      },
+      "zleep_left_leg_heat": {
+        "name": "Left leg heating"
+      },
+      "zleep_right_leg_heat": {
+        "name": "Right leg heating"
       }
     }
   },
@@ -23686,6 +23964,42 @@
     "ai_mattress_fields": {
       "message": "Check the settings for the selected AI MATTRESS action. Use whole minutes and the fields listed in Actions and Automations."
     },
+    "zleep_receiver": {
+      "message": "This device does not have the Bluetooth connection the ZLEEP AI app uses."
+    },
+    "zleep_advertisement": {
+      "message": "The device has not sent the Bluetooth information the ZLEEP AI app needs. Keep it powered on and in range, then try again."
+    },
+    "zleep_model": {
+      "message": "This device is an {model}. Choose that model in Reconfigure."
+    },
+    "zleep_choose_model": {
+      "message": "Choose the ZLEEP AI model in Reconfigure."
+    },
+    "zleep_handshake": {
+      "message": "The device did not accept the connection. Close the ZLEEP AI app, then try again."
+    },
+    "zleep_message_size": {
+      "message": "This Bluetooth connection cannot send a full ZLEEP AI command. Try another Bluetooth adapter or proxy."
+    },
+    "zleep_no_answer": {
+      "message": "The device did not answer in time. Try again."
+    },
+    "zleep_massage_running": {
+      "message": "Turn off this massage before changing its timer."
+    },
+    "zleep_no_heating": {
+      "message": "This side reports no leg heating."
+    },
+    "zleep_no_sleep_monitor": {
+      "message": "Snore intervention needs the pillow's sleep monitor, which is not working now."
+    },
+    "zleep_alarm_side": {
+      "message": "Choose the left or right side of the mattress for this alarm."
+    },
+    "zleep_alarm_empty": {
+      "message": "Alarm {slot} is not set."
+    },
     "richmat_remote_gatt": {
       "message": "This Bluetooth device lacks the channel the app writes to. Check that you chose the right device and app."
     },
@@ -25649,7 +25963,11 @@
         "wake_mode_1": "Wake mode 1",
         "wake_mode_2": "Wake mode 2",
         "last_saved": "Last saved wake mode",
-        "flat_sleep": "Flat sleep"
+        "flat_sleep": "Flat sleep",
+        "leisure": "Leisure",
+        "wave": "Wave",
+        "breath": "Breath",
+        "undulation": "Undulation"
       }
     },
     "set_alarm_light_effect": {

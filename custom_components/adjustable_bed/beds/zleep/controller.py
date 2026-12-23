@@ -1,0 +1,463 @@
+"""What every ZLEEP AI product shares: state, reads, clock, alarms and capabilities."""
+
+from __future__ import annotations
+
+from collections import deque
+from collections.abc import Callable, Iterable, Mapping
+from dataclasses import replace
+from itertools import batched
+from typing import TYPE_CHECKING, Any, Final
+
+from homeassistant.components.sensor import SensorDeviceClass
+from homeassistant.util import dt as dt_util
+
+from ...alarm import ALARM_WRITE_ADMISSION, AlarmCapability, AlarmRequest
+from ...card import CARD_UTILITY
+from ...codec import zleep as codec
+from ...codec.zleep import Property
+from ...const import BED_TYPE_ZLEEP
+from ...controller_state import AnyStateKey, StateKey, StateUpdate
+from ...errors import BedNotConnectedError, failed, invalid
+from ...profiles import zleep as app
+from ...profiles.zleep import Family, Feature
+from ..entity_specs import (
+    ControllerStateBinarySensorSpec,
+    ControllerStateSensorSpec,
+    sleep_flag_binary_sensor_spec,
+    sleep_rate_sensor_spec,
+    sleep_rate_value,
+)
+from ..lifecycle import CapabilitySnapshotPolicy
+from . import state
+from .link import Link, ZleepLink
+
+if TYPE_CHECKING:
+    from ...coordinator import AdjustableBedCoordinator
+    from ..builder import BuildContext
+    from ..lifecycle import ControllerSession
+
+_DAYS: Final = ("sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday")
+# The wake action an alarm stores. A pillow stores no choice.
+WAKE_ACTIONS: Final[dict[Family, dict[str, int]]] = {
+    Family.BED: app.PRESETS,
+    Family.MATTRESS: {name: index for index, name in enumerate(app.YOGA_MODES)},
+    Family.PILLOW: {},
+}
+
+
+class ZleepController(ZleepLink):
+    """Interpret one product's reports and run the actions every product has."""
+
+    def __init__(
+        self,
+        coordinator: AdjustableBedCoordinator,
+        profile: app.Profile,
+        stored: Mapping[str, Any] | None,
+    ) -> None:
+        super().__init__(coordinator, profile)
+        known = stored is not None and stored.get("model") == profile.key
+        # Whether an earlier connection already learned what this bed has.
+        self._known = known
+        self.features = {
+            Feature(name)
+            for name in (stored or {}).get("features", ())
+            if known and name in Feature
+        }
+        self._readers: dict[Property, tuple[app.Field, Callable[[Any], None]]] = {}
+        # Live readings end with the link; settings keep their last known value.
+        self._live_keys: list[AnyStateKey] = []
+        # Read messages still to send on this link.
+        self._pending: deque[tuple[Property, ...]] = deque()
+        self._clock_tries = 0
+        self._session: ControllerSession | None = None
+        self._info: dict[str, object] = {}
+        self._on(app.FAULT, lambda value: self._info.__setitem__("fault", value))
+        for name, target in app.INFO.items():
+            self._on(
+                app.Field(target, str), lambda value, n=name: self._info.__setitem__(n, value)
+            )
+        for key, target in profile.alarms.items():
+            self._on(app.Field(target, str), lambda value, k=key: self._show_alarm(k, value))
+        for side, sleep in profile.sleep.items():
+            for field in (
+                sleep.present, sleep.in_bed, sleep.heart, sleep.breath,
+                sleep.movements, sleep.snores, sleep.monitor,
+            ):
+                self._on(field, lambda _value, s=side: self._show_sleep(s))
+            self._live_keys += [
+                state.PRESENT[side], state.HEART[side], state.BREATH[side], state.IN_BED[side],
+                state.MOVEMENTS[side], state.SNORES[side],
+            ]
+        if (field := profile.large_adjustments) is not None:
+            self._on(field, self._show_large_adjustments)
+
+    # --- Reports -----------------------------------------------------------
+
+    def _on(self, field: app.Field, reader: Callable[[Any], None]) -> None:
+        """Consume a property's converted reports with ``reader``."""
+        self._readers[field.target] = (field, reader)
+
+    def _show[T](self, field: app.Field, key: StateKey[T], *, live: bool = False) -> None:
+        """Publish a property's converted reports under ``key``."""
+        self._on(field, lambda value: self.forward_controller_state_updates(key(value)))
+        if live:
+            self._live_keys.append(key)
+
+    def _report(self, link: Link, target: Property, value: object) -> None:
+        if (known := self._readers.get(target)) is None:
+            return
+        field, reader = known
+        if value == "" and field.empty is not None:
+            value = field.empty
+        if (converted := codec.convert(value, field.kind, field.low, field.high)) is not None:
+            link.values[target] = converted
+            reader(converted)
+
+    def _last(self, field: app.Field) -> Any:
+        """The property's last report on this link, or None."""
+        return None if self._link is None else self._link.values.get(field.target)
+
+    async def _current(self, field: app.Field) -> Any:
+        """The property's last report on this link, asked for when there is none."""
+        if field.target not in (link := self._live()).values:
+            await self._ask(link, (field.target,))
+        return link.values.get(field.target)
+
+    def _fits(self, feature: Feature, fitted: bool) -> None:
+        """Remember whether the device has a feature the app shows only then."""
+        if fitted is (feature in self.features):
+            return
+        (self.features.add if fitted else self.features.discard)(feature)
+        # A report after the first read changes which entities the device has.
+        if (session := self._session) is not None and session.is_current():
+            session.persist_capability_snapshot(reconcile=True)
+
+    @property
+    def _feature_names(self) -> list[str]:
+        return sorted(feature.value for feature in self.features)
+
+    def _show_large_adjustments(self, value: bool) -> None:
+        self._fits(Feature.LARGE_ADJUSTMENTS, True)
+        self.forward_controller_state_updates(state.LARGE_ADJUSTMENTS(value))
+
+    def _show_sleep(self, side: state.Sleeper) -> None:
+        """Publish a sleeper's readings, which count only while the monitor reports 1."""
+        sleep = self.profile.sleep[side]
+        monitored = self._last(sleep.monitor) == 1
+        present = self._last(sleep.present) if monitored else None
+
+        def reading(field: app.Field) -> Any:
+            return self._last(field) if monitored else None
+
+        self.forward_controller_state_updates(
+            state.PRESENT[side](present),
+            # Zero is the app's "still measuring".
+            state.HEART[side]((present and sleep_rate_value(reading(sleep.heart))) or None),
+            state.BREATH[side]((present and sleep_rate_value(reading(sleep.breath))) or None),
+            state.IN_BED[side](reading(sleep.in_bed)),
+            state.MOVEMENTS[side](reading(sleep.movements)),
+            state.SNORES[side](reading(sleep.snores)),
+        )
+
+    def _forget(self) -> None:
+        self._pending.clear()
+        self._clock_tries = 0
+        if self._live_keys and getattr(self._coordinator, "controller", self) in (self, None):
+            self.forward_controller_state_updates(
+                *(StateUpdate(key, None) for key in self._live_keys)
+            )
+
+    @property
+    def protocol_diagnostics(self) -> dict[str, object]:
+        return {
+            "model": self.profile.label,
+            "characteristic": self.control_characteristic_uuid,
+            "features": self._feature_names,
+            **self._info,
+        }
+
+    # --- Capabilities --------------------------------------------------------
+
+    @property
+    def capability_snapshot_policy(self) -> CapabilitySnapshotPolicy:
+        return CapabilitySnapshotPolicy(
+            deferred_reload=True, reconcile_on_persistent_link=True, after_operations=True
+        )
+
+    def capability_snapshot(self) -> dict[str, Any] | None:
+        if not self._known:
+            return None
+        return {"model": self.profile.key, "features": self._feature_names}
+
+    async def async_after_connect(self, session: ControllerSession) -> None:
+        link = self._live()
+        self._queue(link, self.profile.startup)
+        if not self._known:
+            # Entities need this once. A device can leave a property out, so one
+            # unanswered read settles it too; a later report still adds to it.
+            await self._ask(link, self.profile.gates)
+            self._known = True
+        if session.is_current():
+            self._session = session
+            session.persist_capability_snapshot()
+
+    # --- Reads and the clock ---------------------------------------------------
+
+    @property
+    def diagnostic_poll_interval(self) -> float:
+        return app.REFRESH_S
+
+    async def async_refresh_diagnostics(self) -> None:
+        """Set the clock and read the settings once, then keep live readings current.
+
+        Every message is sent without waiting for its reply, and a command goes
+        first: the next run continues where this one stopped.
+        """
+        await self.async_refresh_auth()
+        link = self._live()
+        clock = self.profile.clock.time
+        if clock not in link.seen and self._clock_tries < app.CLOCK_ATTEMPTS:
+            for frame in self._clock_frames():
+                if not await self._send_behind(link, frame, app.CLOCK_GAP_S):
+                    return
+            if not await self._send_behind(link, codec.query((clock,))):
+                return
+            self._clock_tries += 1
+        if not self._pending:
+            self._queue_refresh(link)
+        while self._pending:
+            if not await self._send_behind(link, codec.query(self._pending[0])):
+                return
+            self._pending.popleft()
+
+    async def _send_behind(self, link: Link, frame: bytes, gap: float | None = None) -> bool:
+        """Send a background message unless a command waits; return whether it was sent."""
+        sent = False
+
+        def written() -> None:
+            nonlocal sent
+            sent = True
+
+        await self._write(
+            link, frame, self._cancel_event, track=False, gap=gap, yields=True, on_write=written
+        )
+        return sent
+
+    def _queue(self, link: Link, targets: Iterable[Property]) -> None:
+        """Queue one page's reads, as many per message as this module takes."""
+        self._pending.extend(batched(targets, link.read_size, strict=False))
+
+    def _queue_refresh(self, link: Link) -> None:
+        """Queue what the app reads again while its live page is open."""
+        self._queue(link, self.profile.refresh)
+
+    def _clock_frames(self) -> tuple[bytes, bytes]:
+        """The offset, in tenths of whole hours, and the time."""
+        clock = self.profile.clock
+        now = dt_util.now()
+        offset = now.utcoffset()
+        hours = int(offset.total_seconds() / 3600) if offset is not None else 0
+        return (
+            codec.control(clock.offset, hours * 10),
+            codec.control(clock.time, int(now.timestamp())),
+        )
+
+    @property
+    def supports_clock_sync(self) -> bool:
+        return True
+
+    async def sync_clock(self) -> None:
+        link = self._live()
+        for _ in range(app.CLOCK_ATTEMPTS):
+            for frame in self._clock_frames():
+                await self._write(link, frame, self._cancel_event, gap=app.CLOCK_GAP_S)
+            if await self._ask(link, (self.profile.clock.time,)):
+                return
+        raise failed("zleep_no_answer")
+
+    # --- Alarms ----------------------------------------------------------------
+
+    @property
+    def alarm_capability(self) -> AlarmCapability:
+        actions = WAKE_ACTIONS[self.profile.family]
+        return AlarmCapability(
+            weekdays=True, slots=app.ALARM_SLOTS, requires_slot=True,
+            mattress_sides=self.profile.sides, wake_actions=tuple(actions),
+            requires_wake_action=self.profile.family is Family.BED,
+            confirm_actions=frozenset(name for name in actions if name.startswith("memory_")),
+            live_check=True,
+        )
+
+    def _alarm_key(self, alarm: AlarmRequest) -> tuple[state.Sleeper, int]:
+        sides = self.profile.sides or (None,)
+        if alarm.mattress_side is None and len(sides) > 1:
+            raise invalid("zleep_alarm_side")
+        side = next((s for s in sides if alarm.mattress_side in (s, None)), None)
+        return side, alarm.slot
+
+    def validate_alarm(self, alarm: AlarmRequest) -> None:
+        self._alarm_key(alarm)
+
+    async def check_alarm(self, alarm: AlarmRequest) -> None:
+        if not alarm.enabled:
+            await self._stored_alarm(alarm, ask=True)
+
+    async def _stored_alarm(self, alarm: AlarmRequest, *, ask: bool = False) -> codec.Alarm:
+        """The alarm the device holds, whose time and days turning it off keeps."""
+        link = self._live()
+        target = self.profile.alarms[self._alarm_key(alarm)]
+        if (ask or target not in link.values) and not await self._ask(link, (target,)):
+            raise failed("zleep_no_answer")
+        if (stored := codec.Alarm.parse(link.values.get(target, ""))) is None:
+            raise invalid("zleep_alarm_empty", slot=alarm.slot)
+        return stored
+
+    async def configure_alarm(self, alarm: AlarmRequest) -> None:
+        key = self._alarm_key(alarm)
+        if alarm.enabled:
+            # A one-time alarm sets only the day it rings on.
+            days = alarm.weekdays or (alarm.occurrence().weekday(),)
+            record = codec.Alarm(
+                True, bool(alarm.weekdays), sum(1 << (day + 1) % 7 for day in set(days)),
+                alarm.hour, alarm.minute,
+                WAKE_ACTIONS[self.profile.family].get(alarm.wake_action, 0),
+            )
+        else:
+            record = replace(await self._stored_alarm(alarm), enabled=False)
+        link = self._live()
+        target = self.profile.alarms[key]
+        text = record.encode()
+        with self.sent_state(*self._alarm_updates(key, record)):
+            await self._write(
+                link, codec.control(target, text), self._coordinator.cancel_command,
+                on_submit=ALARM_WRITE_ADMISSION.get(),
+                on_write=lambda: link.values.__setitem__(target, text),
+            )
+
+    def _show_alarm(self, key: tuple[state.Sleeper, int], text: str) -> None:
+        self.forward_controller_state_updates(
+            *self._alarm_updates(key, codec.Alarm.parse(text))
+        )
+
+    def _alarm_updates(
+        self, key: tuple[state.Sleeper, int], alarm: codec.Alarm | None
+    ) -> tuple[StateUpdate, ...]:
+        if alarm is None:
+            return (
+                state.ALARM[key](None), state.ALARM_ENABLED[key](None),
+                state.ALARM_DAYS[key](None), state.ALARM_ACTION[key](None),
+            )
+        actions = WAKE_ACTIONS[self.profile.family]
+        return (
+            state.ALARM[key](f"{alarm.hour:02}:{alarm.minute:02}"),
+            state.ALARM_ENABLED[key](alarm.enabled),
+            state.ALARM_DAYS[key](
+                tuple(day for bit, day in enumerate(_DAYS) if alarm.days & 1 << bit)
+            ),
+            state.ALARM_ACTION[key](
+                next((name for name, value in actions.items() if value == alarm.action), None)
+            ),
+        )
+
+    # --- Entities --------------------------------------------------------------
+
+    @property
+    def controller_state_sensor_specs(self) -> tuple[ControllerStateSensorSpec, ...]:
+        specs = []
+        for side in self.profile.sleep:
+            specs += [
+                sleep_rate_sensor_spec("heart_rate", state.HEART[side], state.HEART[side], side),
+                sleep_rate_sensor_spec(
+                    "breathing_rate", state.BREATH[side], state.BREATH[side], side
+                ),
+                *_sleep_counts(side),
+            ]
+        for key in self.profile.alarms:
+            name = state.ALARM[key]
+            attributes: tuple[AnyStateKey, ...] = (state.ALARM_ENABLED[key], state.ALARM_DAYS[key])
+            if WAKE_ACTIONS[self.profile.family]:
+                attributes += (state.ALARM_ACTION[key],)
+            specs.append(
+                ControllerStateSensorSpec(name, name, name, "mdi:alarm", attribute_keys=attributes)
+            )
+        return tuple(specs)
+
+    @property
+    def controller_state_binary_sensor_specs(self) -> tuple[ControllerStateBinarySensorSpec, ...]:
+        return tuple(
+            sleep_flag_binary_sensor_spec(
+                "bed_presence", state.PRESENT[side], state.PRESENT[side], side
+            )
+            for side in self.profile.sleep
+        )
+
+    # --- Motors ----------------------------------------------------------------
+    # Only the motor bed has any; it overrides these.
+
+    @property
+    def supports_motor_control(self) -> bool:
+        return False
+
+    @property
+    def supports_preset_flat(self) -> bool:
+        return False
+
+    @property
+    def supports_stop_all(self) -> bool:
+        return False
+
+    async def _no_motor(self) -> None:
+        raise self.not_supported("Motor movement")
+
+    move_head_up = move_head_down = move_head_stop = _no_motor
+    move_back_up = move_back_down = move_back_stop = _no_motor
+    move_legs_up = move_legs_down = move_legs_stop = _no_motor
+    move_feet_up = move_feet_down = move_feet_stop = _no_motor
+    stop_all = _no_motor
+
+    async def preset_flat(self) -> None:
+        raise self.not_supported("Flat")
+
+    async def preset_memory(self, memory_num: int) -> None:
+        raise self.not_supported("Memory position")
+
+    async def program_memory(self, memory_num: int) -> None:
+        raise self.not_supported("Save memory")
+
+
+def _sleep_counts(side: state.Sleeper) -> tuple[ControllerStateSensorSpec, ...]:
+    return (
+        ControllerStateSensorSpec(
+            state.IN_BED[side], state.IN_BED[side], state.IN_BED[side], "mdi:bed-clock", "s",
+            entity_registry_enabled_default=True, card=CARD_UTILITY, entity_category=None,
+            device_class=SensorDeviceClass.DURATION,
+        ),
+        *(
+            ControllerStateSensorSpec(
+                key, key, key, icon,
+                entity_registry_enabled_default=True, card=CARD_UTILITY, entity_category=None,
+            )
+            for key, icon in (
+                (state.MOVEMENTS[side], "mdi:motion-sensor"),
+                (state.SNORES[side], "mdi:sleep"),
+            )
+        ),
+    )
+
+
+async def build_controller(ctx: BuildContext) -> ZleepController:
+    """Build the selected product's controller."""
+    if (profile := app.PROFILES.get(ctx.variant or "")) is None:
+        raise BedNotConnectedError("zleep_choose_model")
+    stored = ctx.stored_capabilities(BED_TYPE_ZLEEP)
+    if profile.family is Family.BED:
+        await ctx.preload("zleep.bed")
+        from .bed import ZleepBedController
+
+        return ZleepBedController(ctx.coordinator, profile, stored)
+    await ctx.preload("zleep.comfort")
+    from .comfort import ZleepMattressController, ZleepPillowController
+
+    if profile.family is Family.MATTRESS:
+        return ZleepMattressController(ctx.coordinator, profile, stored)
+    return ZleepPillowController(ctx.coordinator, profile, stored)
