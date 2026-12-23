@@ -116,8 +116,10 @@ CONF_VIBRADORM_RGB: Final = "vibradorm_rgb"
 CONF_VIBRADORM_LIGHT_EXTENSION: Final = "vibradorm_light_extension"
 VIBRADORM_APP_PROFILES: Final = {
     "caresse": "Caresse Diamant", "werkmeister": "Werkmeister", "vmat": "VMAT",
-    "froli": "Froli Control",
+    "froli": "Froli Control", "riposa": "riposa remote",
 }
+VIBRADORM_NORDIC_APPS: Final = ("vmat", "froli", "riposa")
+"""Apps that pick a remote, resolve exact GATT roles and need a proven bond."""
 VIBRADORM_APP_ONBOARDING_TIMEOUT_SECONDS: Final = 10.0
 # HA operation budget includes the app's bounded queries and native OS pairing.
 # It is not an app/device pairing timing claim.
@@ -1208,6 +1210,7 @@ BED_TYPE_SVEN: Final = "sven"
 BED_TYPE_ROEWA: Final = "roewa"
 BED_TYPE_AVEK: Final = "avek"
 BED_TYPE_BRYTE: Final = "bryte"
+BED_TYPE_BRYTE_SLEEP: Final = "bryte_sleep"
 BED_TYPE_ACTIVE_SLEEP: Final = "active_sleep"
 BED_TYPE_PARAMOUNT: Final = "paramount"
 BED_TYPE_TIMOTION_AHF: Final = "timotion_ahf"  # TiMOTION AHF 11-byte bitmask protocol
@@ -1359,6 +1362,7 @@ SUPPORTED_BED_TYPES: Final = [
     BED_TYPE_ROEWA,
     BED_TYPE_AVEK,
     BED_TYPE_BRYTE,
+    BED_TYPE_BRYTE_SLEEP,
     BED_TYPE_ACTIVE_SLEEP,
     BED_TYPE_PARAMOUNT,
     BED_TYPE_RICHMAT_CLASSIC_APPS,

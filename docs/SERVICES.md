@@ -73,9 +73,9 @@ For named raise/lower/stop voice commands and Apple Home controls, see
 | [`bedsmart`](#bedsmart) | BedSmart / X-Series: settings | Sets the lighting and aroma of a BedSmart or X-Series bed, or presses a bed button. Use Set alarm for wake-up alarms. |
 | [`betterliving2_diagnostic_action`](#betterliving2_diagnostic_action) | BetterLiving2: refresh status | Asks the bed for its current alarm or massage status, so its sensors update. |
 | [`betterliving2_massage`](#betterliving2_massage) | BetterLiving2: massage levels | Sets the head and foot massage levels. 0 turns a zone off. |
-| [`bryte_control`](#bryte_control) | Bryte Balance maintenance | Refresh or stop activity, read bed details and manage local controls. |
-| [`bryte_firmness`](#bryte_firmness) | Bryte Balance firmness | Preview, restore or save a mattress setting. |
-| [`bryte_preferences`](#bryte_preferences) | Bryte Balance preferences | Set wake times and mattress or side preferences. |
+| [`bryte_control`](#bryte_control) | Bryte programs and maintenance | Start or stop heating, cooling and waves, refresh activity, check the bed and manage local controls. |
+| [`bryte_firmness`](#bryte_firmness) | Bryte firmness | Preview, restore or save a mattress setting. |
+| [`bryte_preferences`](#bryte_preferences) | Bryte preferences | Set wake times and mattress or side preferences. |
 | [`bryte_timeline`](#bryte_timeline) | Bryte Balance timeline | Start or stop a bed motion timeline. |
 | [`casper_base`](#casper_base) | Casper Base: settings | Sets the light, alarms and clock of a Casper Base, reads its separate sleep sensor, or finds its remote. Only the options your product has can run. |
 | [`cheerssleep`](#cheerssleep) | CheersSleep: run control | Run one of the bed's controls, such as movement, presets, massage or the light. Every selected bed is checked before any of them changes. |
@@ -502,6 +502,7 @@ entities, including the light colors, are separate.
 | [AdjustableM5X4](beds/okin-nframe.md#adjustablem5x4) | Movement, preset, save and massage controls | Flat runs 600 ms; save and reset always take six seconds. Massage controls work only while massage is on. One receiver at a time |
 | [Adjustable Comfort M1X12](beds/starcode-m1x12.md) | Parts 1, 2, 4, 8, 16 and combined movement, massage wave and intensity, plus the ELEVATE controls | |
 | [Caresse / Werkmeister](beds/vibradorm.md#caresse-and-werkmeister) | Motor directions, `all_up`, `all_down`, `memory_1` to `memory_6`, Werkmeister `sync` | All down is a held direction, not a flat preset. Save memories with the Save buttons |
+| [riposa remote](beds/vibradorm.md#riposa-remote) | Motor directions, `all_up`, `all_down`, `memory_1` to `memory_4`, `anti_snore`, `zero_g`, `sync` | The bed moves only while held. `sync` acts once the bed answers |
 | [V-MAT Basic](beds/vibradorm.md#v-mat-basic) | `all_up`, `all_down`, `back_up`, `back_down`, `legs_up`, `legs_down`, XT-only `floor_hold` | Both sides need two ready receivers. `floor_hold` acts on one receiver |
 | [OCTO Smart Control](beds/octo.md) | The bed's motor directions and `memory_1` up to its memory count | At most 60 seconds per call. The card starts another call only while you still hold the control |
 | [Sleeptone](beds/okin-nframe.md#sleeptone) | `back_up`, `back_down`, `legs_up`, `legs_down`, `neck_up`, `neck_down`, `flat`, `zero_g`, `anti_snore`, `tv`, `lounge`, `light_toggle`, `massage_head`, `massage_foot`, `massage_wave`, `massage_timer` | A motor or massage hold shorter than 200 ms sends only STOP. |
@@ -1454,11 +1455,13 @@ button. Not yet confirmed on real beds.
 an empty `weekdays` list means the next occurrence) and the clock with
 [`sync_clock`](#sync_clock). See the [BetterLiving2 guide](beds/keeson.md#betterliving2).
 
-## Bryte Balance
+## Bryte
 
 Select one [Bryte mattress](beds/bryte.md) with `device_id`. If it belongs
 to a combined pair, `side` selects the physical mattress. Always specify
-`surface` as `left`, `right` or `both` within that mattress.
+`surface` as `left`, `right` or `both` within that mattress. The actions serve
+Bryte Balance and the first-generation BRYTE Bed & Sleep Service mattress, and
+refuse what the selected mattress has no request for.
 
 ### bryte_control
 
@@ -1466,7 +1469,21 @@ Use `action: refresh` to query operations or `package` to read the feature
 package on firmware 3.6 or later. Use `stop_motion` for the current motion,
 `stop_wake` for wake motion only or `stop_surface` for a surface STOP.
 `restart` and `reset` require both surfaces. `reset_side` resets the selected
-surface settings. Both resets stop the entire mattress first.
+surface settings. On Bryte Balance both resets stop the entire mattress first.
+
+A first-generation mattress also takes:
+
+| `action` | Effect |
+|---|---|
+| `max_heat`, `heat`, `cool`, `max_cool` | Heat or cool for two hours (firmware 1.0 or later) |
+| `automatic` | Start the before-bed temperature setting now (firmware before 1.0) |
+| `temperature_off` | Stop every heating or cooling program on the surface |
+| `warmer`, `cooler`, `adjustment_off` | Adjust the running overnight program |
+| `resume_temperature` | End a pause for poor air quality (firmware 1.0.5 or later) |
+| `wave` | Run the wave for `minutes`: 5, 10, 15, 20, 25 or 30 |
+| `stop_motion`, `stop_wake` | Stop the wave, or skip today's wake program |
+| `check_sensors`, `check_air`, `check_temperature` | Run a bed check on both surfaces, with `confirmed: true` and nothing on the bed |
+| `stop_checks` | Stop running bed checks |
 
 Development mode adds `bed_info`, `occupied`, `empty`, `rebalance` and
 `disable_rebalancing`. Rebalancing takes a single surface. Restart, resets,
@@ -1478,7 +1495,9 @@ Set `mode` to `preview` or `save` with eight `zones` in bed order, each 0–100.
 Use `restore` with explicit zones or the last local save. Preview and restore
 accept an optional preference `code`. For `equalize` supply a `target` from
 0 to 100. For `accentuate` also supply `level`, encoded in tenths.
-All modes except preview require `confirmed: true`.
+All modes except preview require `confirmed: true`. A first-generation mattress
+has `preview`, `restore` and `save`, without a `code`. Its restore uses the values
+saved in the mattress.
 
 ### bryte_preferences
 
@@ -1491,6 +1510,8 @@ defaults the country to US, stops both surfaces and refreshes activity.
 Providing `days` replaces the schedule. Each row has a `day` (Monday 1 to
 Sunday 7) and optional `wake` and `bed` times in minutes after midnight.
 Missing times and unlisted days are cleared. An empty list clears the week.
+A first-generation mattress accepts `bed_name`, `time_zone`, `privacy`,
+`wake_assist`, `wake_surface` and `days`, and keeps the days and times you leave out.
 
 ### bryte_timeline
 

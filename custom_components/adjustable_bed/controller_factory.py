@@ -274,8 +274,8 @@ from .const import (
     BED_TYPE_SMART_BED_LEA,
     BED_TYPE_SMART_LIFE_BASE,
     BED_TYPE_SMARTREST,
-    BED_TYPE_SOFASIS_HOME,
     BED_TYPE_SMATIC,
+    BED_TYPE_SOFASIS_HOME,
     BED_TYPE_SOFLIER,
     BED_TYPE_SOFTIDE_335,
     BED_TYPE_SOLACE,
@@ -441,6 +441,7 @@ class _BuilderSpec:
 # plus fixed kwargs".
 _SIMPLE_CONTROLLERS: Final[dict[str, _ControllerSpec]] = {
     "bryte": _ControllerSpec("bryte.controller", "BryteController"),
+    "bryte_sleep": _ControllerSpec("bryte.sleep", "BryteSleepController"),
     "airwavy": _ControllerSpec("airwavy", "AirWavyController"),
     "fangchuibo": _ControllerSpec("fangchuibo", "FangchuiboController"),
     BED_TYPE_HOMELINK: _ControllerSpec("homelink.controller", "HomeLinkController"),

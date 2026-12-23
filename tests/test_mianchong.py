@@ -51,6 +51,7 @@ class Link:
     def __init__(self, home: Home, on_disconnect: Callable[[Any], None]) -> None:
         self.home, self.on_disconnect = home, on_disconnect
         self.is_connected = True
+        self.stalled = False
         self.address, self.mtu_size = ADDRESS, 517
         self.services = FakeServices(case(BED)[1])
         self.receive: Callable[[Any, bytearray], None] | None = None
@@ -76,6 +77,9 @@ class Link:
         assert char.uuid == WRITE and response is False
         if not self.is_connected:
             raise BleakError("Not connected")
+        if self.stalled:
+            self.home.unanswered.append(bytes(data))
+            await asyncio.Event().wait()
         if self.home.refuse(bytes(data)):
             raise BleakError("Refused")
         self.home.writes.append((self, bytes(data)))
@@ -100,6 +104,7 @@ class Home:
         self.hass, self.product = hass, product
         self.writes: list[tuple[Link, bytes]] = []
         self.wrote = asyncio.Event()
+        self.unanswered: list[bytes] = []
         self.refuse: Callable[[bytes], bool] = lambda _frame: False
         self.link: Link | None = None
         self.entry: MockConfigEntry | None = None
@@ -179,6 +184,9 @@ def quick(monkeypatch, mock_coordinator_connected, enable_custom_integrations):
         monkeypatch.setattr(app, name, value)
     monkeypatch.setattr(MianchongController.ask, "__kwdefaults__", {
         **MianchongController.ask.__kwdefaults__, "wait": 0.02,
+    })
+    monkeypatch.setattr(MianchongController.send, "__kwdefaults__", {
+        **MianchongController.send.__kwdefaults__, "timeout": 0.05,
     })
     monkeypatch.setattr(MianchongController, "diagnostic_poll_interval", None)
 
@@ -482,6 +490,82 @@ async def test_a_lost_link_owes_the_stop(attach, monkeypatch, start, stop):
         assert not home.product.running
     after = [frame for link, frame in home.writes if link is not lost]
     assert after[0] == LITERAL[stop]
+
+
+@pytest.mark.parametrize(("start", "started", "stop"), [
+    (lambda c: c.hold_control("back_up", 200), "BR04", "BR05"),
+    (lambda c: c.preset_zero_g(), "BR13", "BR02"),
+])
+@pytest.mark.parametrize("ending", ["end", "stop"])
+async def test_a_stalled_link_is_replaced_to_stop(
+    attach, monkeypatch, start, started, stop, ending
+):
+    """Writes never return, and the client still says it is connected."""
+    monkeypatch.setattr("scripts.wire_beds.mianchong.PRESET_MS", 10**9)
+    home = await bed(attach)
+    move = home.start(start)
+    await home.until(LITERAL[started])
+    stalled = home.link
+    stalled.stalled = True
+    async with asyncio.timeout(3):
+        if ending == "stop":
+            await home.runtime.async_stop_command()
+        await asyncio.wait((move,))
+    # A preset reports the write that failed. It was stopped all the same.
+    assert move.cancelled() or not isinstance(move.exception(), AssertionError)
+    assert not home.product.running
+    assert not stalled.is_connected and home.link is not stalled
+    after = [frame for link, frame in home.writes if link is not stalled]
+    assert after[0] == LITERAL[stop]
+    # The dead link is not tried again while it is closed.
+    assert home.unanswered.count(LITERAL[stop]) <= 1
+    assert not home.runtime.controller.owes_stop
+
+
+@pytest.mark.parametrize("how", ["button", "cover"])
+async def test_stop_replaces_a_stalled_link(attach, how):
+    """A phone started the motor, so nothing is owed that a new link would send."""
+    home = await bed(attach)
+    home.product.mode = 0x07
+    stalled = home.link
+    stalled.stalled = True
+    async with asyncio.timeout(3):
+        if how == "button":
+            await home.call("button", "stop", "press")
+        else:
+            await home.call("cover", "back", "stop_cover")
+    assert not home.product.running and home.link is not stalled
+
+
+async def test_an_owed_stop_on_a_stalled_link_does_not_hold_back_stop(attach):
+    home = await bed(attach)
+    home.product.silent = True
+    with pytest.raises(HomeAssistantError):
+        await home.call("cover", "back", "open_cover")
+    assert home.runtime.controller.owes_stop
+    home.product.silent, home.product.mode = False, 0x05
+    stalled = home.link
+    stalled.stalled = True
+    # No new movement may start before that stop.
+    with pytest.raises((HomeAssistantError, TimeoutError)):
+        await home.call("cover", "legs", "open_cover")
+    assert LITERAL["BR08"] not in home.unanswered
+    home.unanswered.clear()
+    async with asyncio.timeout(3):
+        await home.call("cover", "back", "stop_cover")
+    assert not home.product.running and home.link is not stalled
+    assert len(home.unanswered) == 1
+
+
+async def test_a_bed_that_ignores_stop_keeps_its_working_link(attach, monkeypatch):
+    home = await bed(attach)
+    link = home.link
+    monkeypatch.setattr(home.product, "operate", lambda _payload: bytes((0x52, 0, 0x05, 0)))
+    for key, service in (("back", "open_cover"), ("back", "stop_cover")):
+        with pytest.raises(HomeAssistantError) as error:
+            await home.call("cover", key, service)
+        assert error.value.translation_key == "bed_stop_unconfirmed"
+    assert home.link is link and link.is_connected
 
 
 async def test_a_refused_stop_is_repeated(attach):

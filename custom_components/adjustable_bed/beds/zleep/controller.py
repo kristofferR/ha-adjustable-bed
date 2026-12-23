@@ -21,16 +21,21 @@ from ...controller_state import AnyStateKey, StateKey, StateUpdate
 from ...errors import BedNotConnectedError, failed, invalid
 from ...profiles import zleep as app
 from ...profiles.zleep import Family, Feature
+from ..base import require_controller
 from ..entity_specs import (
+    ControllerButtonSpec,
     ControllerStateBinarySensorSpec,
     ControllerStateSensorSpec,
     sleep_flag_binary_sensor_spec,
+    sleep_night_sensor_spec,
     sleep_rate_sensor_spec,
     sleep_rate_value,
+    sleep_share_sensor_spec,
 )
 from ..lifecycle import CapabilitySnapshotPolicy
 from . import state
 from .link import Link, ZleepLink
+from .nights import NightReader
 
 if TYPE_CHECKING:
     from ...coordinator import AdjustableBedCoordinator
@@ -85,6 +90,7 @@ class ZleepController(ZleepLink):
             ]
         if (field := profile.large_adjustments) is not None:
             self._on(field, self._show_large_adjustments)
+        self._nights = NightReader(self) if profile.reports is not None else None
 
     # --- Reports -----------------------------------------------------------
 
@@ -99,6 +105,10 @@ class ZleepController(ZleepLink):
             self._live_keys.append(key)
 
     def _report(self, link: Link, target: Property, value: object) -> None:
+        if self._nights is not None and target == self.profile.reports:
+            # A stored night is health data, so it is not kept with the link's values.
+            self._nights.receive(value)
+            return
         if (known := self._readers.get(target)) is None:
             return
         field, reader = known
@@ -189,6 +199,8 @@ class ZleepController(ZleepLink):
 
     async def async_after_connect(self, session: ControllerSession) -> None:
         link = self._live()
+        if self._nights is not None:
+            self._nights.show()
         if self.app.stale_s is not None:
             self._queue(link, self.profile.sleep_state)
         self._queue(link, self.profile.startup)
@@ -219,6 +231,7 @@ class ZleepController(ZleepLink):
 
         A command goes first: the next run continues where this one stopped.
         """
+        end = asyncio.get_running_loop().time() + self.app.poll_s
         await self.async_refresh_auth()
         link = self._live()
         in_passes = self.app.clock_passes is not None
@@ -247,6 +260,27 @@ class ZleepController(ZleepLink):
             ):
                 # The app gives up on a secondary module's page at its first silence.
                 self._pending.clear()
+        if self._nights is not None:
+            await self._nights.read(link, end)
+
+    async def read_nights(self) -> None:
+        """Look for a new sleep report now."""
+        if self._nights is not None and not await self._nights.read(self._live()):
+            raise failed("zleep_no_answer")
+
+    async def exchange(self, link: Link, frame: bytes, done: Callable[[], bool]) -> bool:
+        """Send a report request, then wait for ``done``; False without an answer."""
+        await self._write(
+            link, frame, self._cancel_event, track=False, gap=app.REPORT_GAP_S, yields=True
+        )
+        try:
+            async with asyncio.timeout(app.REPLY_TIMEOUT_S):
+                while not done():
+                    # Look up now and then for a command that waits.
+                    await self._until(link, done, 0.25)
+        except TimeoutError:
+            return False
+        return True
 
     async def _tell_time(self, link: Link) -> bool:
         """Set the clock while tries are left; False when a command goes first."""
@@ -450,7 +484,23 @@ class ZleepController(ZleepLink):
             specs.append(
                 ControllerStateSensorSpec(name, name, name, "mdi:alarm", attribute_keys=attributes)
             )
+        if self._nights is not None:
+            specs += [_night_spec(side, figure) for side in self.profile.sleep for figure in state.NIGHT]
         return tuple(specs)
+
+    @property
+    def controller_button_specs(self) -> tuple[ControllerButtonSpec, ...]:
+        if self._nights is None:
+            return ()
+        key = "zleep_read_sleep_report"
+        return (
+            ControllerButtonSpec(
+                key, "Read sleep report",
+                lambda c: require_controller(c, ZleepController).read_nights(),
+                "mdi:refresh", translation_key=key,
+                diagnostic=True, inspection=True, cancel_movement=False,
+            ),
+        )
 
     @property
     def controller_state_binary_sensor_specs(self) -> tuple[ControllerStateBinarySensorSpec, ...]:
@@ -493,6 +543,20 @@ class ZleepController(ZleepLink):
 
     async def program_memory(self, memory_num: int) -> None:
         raise self.not_supported("Save memory")
+
+
+def _night_spec(side: state.Sleeper, figure: state.Figure) -> ControllerStateSensorSpec:
+    key = state.night_key(side, figure)
+    beside = tuple(state.night_key(side, figure, name) for name in figure.beside)
+    if figure.kind != "score":
+        return sleep_night_sensor_spec(
+            figure.kind, key, key, side, attribute_keys=beside, enabled=figure.enabled
+        )
+    return replace(
+        sleep_share_sensor_spec("sleep_score", key, key, side, attribute_keys=beside),
+        # Points, not a share.
+        native_unit_of_measurement=None,
+    )
 
 
 def _sleep_counts(side: state.Sleeper) -> tuple[ControllerStateSensorSpec, ...]:

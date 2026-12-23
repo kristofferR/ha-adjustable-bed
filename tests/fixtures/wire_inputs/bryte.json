@@ -50,6 +50,31 @@
           "write-without-response"
         ]
       }
+    },
+    "bryte_sleep": {
+      "services": {
+        "00001234-0000-1000-8000-00805f9b34fb": [
+          "00000002-0000-1000-8000-00805f9b34fb",
+          "00000001-0000-1000-8000-00805f9b34fb",
+          "00000003-0000-1000-8000-00805f9b34fb"
+        ],
+        "0000180a-0000-1000-8000-00805f9b34fb": [
+          "00002a24-0000-1000-8000-00805f9b34fb",
+          "00002a25-0000-1000-8000-00805f9b34fb",
+          "00002a29-0000-1000-8000-00805f9b34fb",
+          "00002a26-0000-1000-8000-00805f9b34fb",
+          "00002a28-0000-1000-8000-00805f9b34fb"
+        ]
+      },
+      "properties": {
+        "*": [
+          "read",
+          "notify"
+        ],
+        "00000002-0000-1000-8000-00805f9b34fb": [
+          "write"
+        ]
+      }
     }
   },
   "scenarios": {
@@ -75,6 +100,21 @@
         "bryte_developer": true,
         "bryte_registered": true
       },
+      "startup": [
+        "async_on_connect",
+        "async_after_connect"
+      ]
+    },
+    "bryte_sleep": {
+      "bed_type": "bryte_sleep",
+      "startup": [
+        "async_on_connect",
+        "async_after_connect"
+      ]
+    },
+    "bryte_sleep:early": {
+      "bed_type": "bryte_sleep",
+      "layout_id": "bryte_sleep",
       "startup": [
         "async_on_connect",
         "async_after_connect"

@@ -5346,6 +5346,29 @@ bryte_control:
           - empty
           - rebalance
           - disable_rebalancing
+          - max_heat
+          - heat
+          - cool
+          - max_cool
+          - automatic
+          - temperature_off
+          - warmer
+          - cooler
+          - adjustment_off
+          - resume_temperature
+          - wave
+          - check_sensors
+          - check_air
+          - check_temperature
+          - stop_checks
+    minutes:
+      selector:
+        number:
+          min: 5
+          max: 30
+          step: 5
+          mode: box
+          unit_of_measurement: min
     confirmed:
       selector:
         boolean: {}

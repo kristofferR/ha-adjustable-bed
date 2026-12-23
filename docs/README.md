@@ -49,7 +49,7 @@ app. Every guide follows the [bed guide format](BED_GUIDE_FORMAT.md).
 | [BedJet PowerLayer](beds/bedjet-powerlayer.md) | The BedJet PowerLayer adjustable frame | |
 | [BERUN](beds/berun.md) | BERUN versions 6–9 | Shared |
 | [Beyond Sleep](beds/beyond-sleep.md) | Beyond Sleep adjustable base and Vibra Sonic mattress, [vibrasonic](beds/beyond-sleep.md#vibrasonic-app) audio and vibration | Shared |
-| [Bryte Balance](beds/bryte.md) | Mattress firmness, motion timelines and wake settings | |
+| [Bryte](beds/bryte.md) | Bryte Balance and BRYTE Bed & Sleep Service mattress firmness, heating and cooling, waves and wake settings | |
 | [BTvibro massage mattresses](beds/btvibro.md) | Ten Brazilian massage apps: programs, sides, heating, light, alarm, and the Therapy BTvibro base | Shared |
 | [Casper Base](beds/casper-base.md) | The Casper Base app, sleep sensors and remote finder | |
 | [CHEERS Smart Bed](beds/cheers-smart-bed.md) | CHEERS Smart Bed and 5-Star Mattress storage beds | Shared |
@@ -145,7 +145,7 @@ app. Every guide follows the [bed guide format](BED_GUIDE_FORMAT.md).
 | [Teralife and Controle Bioquântico](beds/teralife.md) | Two-sided massage mattress with zones, speed, intensity and programs per side | |
 | [TiMOTION AHF](beds/timotion-ahf.md) | TiMOTION AHF | |
 | [TSI RFP](beds/tsi-rfp.md) | Five TSI RFP layouts with movement, presets, massage, routines and under-bed light | |
-| [Vibradorm](beds/vibradorm.md) | Vibradorm remotes, Caresse, Werkmeister, VMAT, Froli Control, V-MAT Basic and Lattoflex | Shared |
+| [Vibradorm](beds/vibradorm.md) | Vibradorm remotes, Caresse, Werkmeister, VMAT, Froli Control, riposa remote, V-MAT Basic and Lattoflex | Shared |
 | [Vindö](beds/vindo.md) | Carpe Diem Beds Vindö (Linak two-byte controls) | |
 | [Zinus智能](beds/zinus.md) | Zinus智能 B800 / B900 app controls | |
 | [ZLEEP AI, SLEEPONE AI and SE SLEEP](beds/zleep.md) | Motor bed, air mattresses, air pillows and live sleep readings | |

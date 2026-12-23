@@ -16,6 +16,7 @@ from ...codec import bryte as wire
 from ...command_scheduler import note_frame_skipped, note_frame_written, note_write_not_counted
 from ...errors import BedNotConnectedError, invalid
 from ...profiles import bryte as app
+from ...profiles import bryte_sleep as sleep
 from ..cancellation import cancellable, settled
 
 if TYPE_CHECKING:
@@ -28,6 +29,8 @@ class _Pending:
     opcode: int
     tx: int
     future: asyncio.Future[wire.Reply]
+    # Multipart replies carry no separate status.
+    success: int | None
     on_ack: Callable[[bytes], None] | None
 
 
@@ -94,7 +97,7 @@ class Link:
                         reply = self._responses.feed(bytes(value))
                         if reply:
                             # A broadcast can arrive before the writer resumes.
-                            if reply.status == 1 and pending.on_ack is not None:
+                            if reply.status == pending.success and pending.on_ack is not None:
                                 pending.on_ack(reply.data)
                             pending.future.set_result(reply)
             except ValueError:
@@ -159,6 +162,32 @@ class Link:
         self.reachable = wire.reachability(await self.exchange(wire.information(1)))
         self.ready = True
 
+    async def open_without_session(self) -> None:
+        """Open a first-generation mattress, which answers requests as they come.
+
+        A mattress that needs the negotiated channel or authorization is refused
+        before the first request.
+        """
+        if self.client.services.get_service(app.V4.service):
+            raise invalid("bryte_sleep_session")
+        self.route = app.V3
+        values = []
+        for uuid in self.route.reads:
+            char = self._characteristic(self.route.info, uuid, "read")
+            values.append((await self.client.read_gatt_char(char)).decode().strip("\0 "))
+        model, self.serial, _, firmware, software = values
+        if not sleep.supported(model) or sleep.needs_session(software):
+            raise invalid("bryte_sleep_session")
+        self._writer = self._characteristic(
+            self.route.service, self.route.writer, "write", "write-without-response"
+        )
+        await self._subscribe(self.route.response, True)
+        await self._subscribe(self.route.broadcast, False)
+        # The answer proves that the mattress takes requests without a session.
+        info = wire.fields(await self.exchange(wire.information(sleep.FIRMWARE_INFO)))
+        self.firmware = app.version(info.get(sleep.FIRMWARE_INFO, b"").decode() or firmware)
+        self.ready = True
+
     async def exchange(
         self,
         request: wire.Request,
@@ -167,11 +196,17 @@ class Link:
         timeout: float = app.RESPONSE_TIMEOUT,
         admit: Callable[[], bool] | None = None,
         on_ack: Callable[[bytes], None] | None = None,
+        on_refused: Callable[[], None] | None = None,
     ) -> bytes:
-        """Do not retry a fragment or move the rest of a batch onto a new link."""
+        """Do not retry a fragment or move the rest of a batch onto a new link.
+
+        ``on_refused`` tells a refusal from an answer that was lost.
+        """
         try:
             async with asyncio.timeout(timeout):
-                return await cancellable(self._exchange(request, cancel, admit, on_ack), cancel)
+                return await cancellable(
+                    self._exchange(request, cancel, admit, on_ack, on_refused), cancel
+                )
         except TimeoutError, ValueError:
             raise invalid("bryte_reply") from None
         except asyncio.CancelledError:
@@ -185,6 +220,7 @@ class Link:
         cancel: asyncio.Event | None,
         admit: Callable[[], bool] | None,
         on_ack: Callable[[bytes], None] | None,
+        on_refused: Callable[[], None] | None,
     ) -> bytes:
         async with self._lock:
             self.check()
@@ -192,7 +228,15 @@ class Link:
                 return b""
             self._tx = self._tx % 250 + 1
             future = asyncio.get_running_loop().create_future()
-            self._pending = _Pending(request.command, self._tx, future, on_ack)
+            multipart = request.command in (
+                wire.Command.CHALLENGE,
+                wire.Command.OPERATIONS,
+                wire.Command.READ_SETTINGS,
+                wire.Command.READ_SIDE_SETTINGS,
+                wire.Command.INFORMATION,
+            )
+            success = None if multipart else 1
+            self._pending = _Pending(request.command, self._tx, future, success, on_ack)
             try:
                 for frame in request.frames(self._tx):
                     self.check()
@@ -202,13 +246,9 @@ class Link:
                     await settled(self._send(frame, cancel), eager_start=admit is not None)
                 reply: wire.Reply = await future
                 self.check()
-                multipart = request.command in (
-                    wire.Command.CHALLENGE,
-                    wire.Command.OPERATIONS,
-                    wire.Command.READ_SETTINGS,
-                    wire.Command.INFORMATION,
-                )
-                if reply.status != (None if multipart else 1):
+                if reply.status != success:
+                    if on_refused is not None:
+                        on_refused()
                     raise invalid("bryte_reply")
                 return reply.data
             finally:

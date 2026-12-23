@@ -136,7 +136,7 @@ class EmmaMotionController(MattressController):
         def receive(_sender: BleakGATTCharacteristic, payload: bytearray) -> None:
             if self._link is link and link.current():
                 data = bytes(payload)
-                self.forward_raw_notification(uuid, data)
+                self.forward_raw_notification(uuid, data, log_payload=uuid not in wire.PRIVATE)
                 self._receive(link, uuid, data)
 
         async with self._ble_lock, asyncio.timeout(app.SUBSCRIBE_TIMEOUT):

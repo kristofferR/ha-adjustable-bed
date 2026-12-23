@@ -90,9 +90,15 @@ class Bench:
             while (
                 (controller := self.controller) is None
                 or not controller._clock_tries or controller._pending
+                or self.reading_nights(controller)
             ):
                 await asyncio.sleep(0)
         self.writes.clear()
+
+    @staticmethod
+    def reading_nights(controller: Any) -> bool:
+        nights = controller._nights
+        return nights is not None and any(m.checked is None for m in nights._sleepers.values())
 
     async def drop(self) -> None:
         self.client.is_connected = False
@@ -158,7 +164,7 @@ def bench(
 ):
     """Set up a product through its setup question and connect it."""
     client = mock_bleak_client
-    for name in ("WRITE_GAP_S", "CLOCK_GAP_S", "NOTIFY_SETTLE_S"):
+    for name in ("WRITE_GAP_S", "CLOCK_GAP_S", "REPORT_GAP_S", "NOTIFY_SETTLE_S"):
         monkeypatch.setattr(app, name, 0)
 
     async def start(

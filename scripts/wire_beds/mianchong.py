@@ -102,7 +102,7 @@ class Base(Product):
     def __init__(self, direction: int) -> None:
         super().__init__()
         self.direction, self.any_direction = direction, False
-        self.mode, self.since, self.goal = 2, 0, 0
+        self.mode, self.since, self.started = 2, 0, 0
         self.position = [0, 0]
         self.saved = (10, 10)
         self.settings = 0
@@ -113,7 +113,8 @@ class Base(Product):
     def respond(self, action: str, uuid: str, data: bytes, now_ms: int, notify: Notify) -> bytes:
         if action == "disconnect":
             self.now = now_ms
-            self.lost = self.dropped = self.running
+            # Only what this controller started is known to need its stop.
+            self.lost = self.dropped = self.running and self.mode == self.started
         elif action == "write" and self.lost:
             _, payload = decode(data)
             if payload[1:3] != (bytes((self.mode, 1)) if self.mode in MOTORS else b"\x03\x00"):
@@ -185,7 +186,8 @@ class Base(Product):
             self.saved = (self.position[0], self.position[1])
             return bytes((direction, 0x0C, 1))
         elif operation in (4, 0x11, *MOTORS, *PRESETS):
-            self.mode, self.since = operation, self.now
+            self.mode = self.started = operation
+            self.since = self.now
         else:
             raise ValueError(f"the app has no operation {operation:02X}")
         return payload

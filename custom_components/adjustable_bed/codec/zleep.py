@@ -212,6 +212,18 @@ def whole_message(data: bytes) -> tuple[bytes, dict[str, Any]] | None:
     return None
 
 
+def addressed(message: Mapping[str, Any]) -> list[Property]:
+    """Every property a message names, whether or not it reports a value."""
+    params = message.get("params")
+    found = []
+    for item in params if isinstance(params, list) else [params]:
+        if isinstance(item, dict):
+            siid, piid = _integer(item.get("siid")), _integer(item.get("piid"))
+            if siid is not None and piid is not None:
+                found.append(Property(siid, piid))
+    return found
+
+
 def is_answer(message: Mapping[str, Any]) -> bool:
     """Whether a message answers a read, as opposed to a write or an action."""
     method = str(message.get("method"))

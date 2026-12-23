@@ -110,7 +110,7 @@ open its guide. Each guide says whether the bed has been tested.
 | [BedJet PowerLayer](docs/beds/bedjet-powerlayer.md) | BedJet PowerLayer adjustable frame | BedJet |
 | [BERUN](docs/beds/berun.md) | BERUN | OKIN, Smartbed |
 | [Beyond Sleep](docs/beds/beyond-sleep.md) | Beyond Sleep, [vibrasonic](docs/beds/beyond-sleep.md#vibrasonic-app) | Beyond Sleep, Vibra Sonic |
-| [Bryte Balance](docs/beds/bryte.md) | Bryte Balance S1, S2, S4 and S5 | Bryte |
+| [Bryte](docs/beds/bryte.md) | Bryte Balance S1, S2, S4 and S5, first-generation BRYTE Bed (BRYTE Bed & Sleep Service app) | Bryte |
 | [BTvibro massage mattresses](docs/beds/btvibro.md) | Therapy BTvibro, Keiko BTvibro, Vida&Saúde BTvibro, KenkoLight BTvibro, mills power, Photon BTvibro, Perfect Spine BTvibro, Sol BTvibro, Olpe BTvibro, Beaumont BTvibro | Therapy, Keiko, Vida&Saúde, Kenko Light, Mills, Photon, Perfect Spine, Sol, Olpe, Beaumont |
 | [Casper Base](docs/beds/casper-base.md) | Casper Base, [Casper Base remote finder](docs/beds/casper-base.md#remote-finder), [Casper Base sleep sensor](docs/beds/casper-base.md#separate-sleep-sensors-and-remote-finder) | Casper |
 | [CHEERS Smart Bed](docs/beds/cheers-smart-bed.md) | CHEERS Smart Bed / 芝华仕智能床, [CHEERS 5-Star Mattress / 芝华仕5星床垫](docs/beds/cheers-smart-bed.md#cheers-5-star-mattress) | CHEERS |
@@ -203,7 +203,7 @@ open its guide. Each guide says whether the bed has been tested.
 | [Teralife](docs/beds/teralife.md) | Teralife, Controle Bioquântico | Teralife / Bioquantico massage mattress |
 | [TiMOTION AHF](docs/beds/timotion-ahf.md) | TiMOTION AHF | TiMOTION |
 | [TSI RFP](docs/beds/tsi-rfp.md) | TSI RFP | TSI RFP |
-| [Vibradorm](docs/beds/vibradorm.md) | [Caresse Diamant](docs/beds/vibradorm.md#caresse-and-werkmeister), [Froli Control](docs/beds/vibradorm.md#froli-control), [Lattoflex](docs/beds/vibradorm.md#lattoflex), [V-MAT Basic](docs/beds/vibradorm.md#v-mat-basic), Vibradorm remotes, [VMAT](docs/beds/vibradorm.md#vmat), [Werkmeister](docs/beds/vibradorm.md#caresse-and-werkmeister) | Caresse, Lattoflex, Vibradorm, Werkmeister |
+| [Vibradorm](docs/beds/vibradorm.md) | [Caresse Diamant](docs/beds/vibradorm.md#caresse-and-werkmeister), [Froli Control](docs/beds/vibradorm.md#froli-control), [Lattoflex](docs/beds/vibradorm.md#lattoflex), [riposa remote](docs/beds/vibradorm.md#riposa-remote), [V-MAT Basic](docs/beds/vibradorm.md#v-mat-basic), Vibradorm remotes, [VMAT](docs/beds/vibradorm.md#vmat), [Werkmeister](docs/beds/vibradorm.md#caresse-and-werkmeister) | Caresse, Lattoflex, riposa, Vibradorm, Werkmeister |
 | [Vindö](docs/beds/vindo.md) | Vindö | Carpe Diem Beds |
 | [Zinus智能](docs/beds/zinus.md) | Zinus智能 | Zinus |
 | [ZLEEP AI, SLEEPONE AI and SE SLEEP](docs/beds/zleep.md) | SE SLEEP, SLEEPONE AI, ZLEEP AI | SLEEPONE and ZLEEP motor beds, air mattresses and pillows |
