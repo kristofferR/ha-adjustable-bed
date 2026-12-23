@@ -1,4 +1,4 @@
-"""Smart Bed LEA 1.2 setup, status and controls. The app has no stop frame."""
+"""Smart Bed LEA 1.2 and Smart Bed 1.2 setup, status and controls. The app has no stop frame."""
 
 from __future__ import annotations
 
@@ -9,6 +9,7 @@ import pytest
 from bleak.exc import BleakError
 from homeassistant.const import CONF_ADDRESS
 from homeassistant.data_entry_flow import FlowResultType
+from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers import entity_registry as er
 from pytest_homeassistant.common import MockConfigEntry
 
@@ -31,6 +32,11 @@ BED = const.BED_TYPE_SMART_BED_LEA
 W = LEA_VECTORS
 TOUCH_UP = W["status_query"]
 STATUS = "f2f20105010002000000007e"
+# Bed type, massage page and light button.
+MODELS = [
+    ("ecstasy", True, True), ("opulence", True, False),
+    ("base", False, False), ("base_massage", True, False), ("base_massage_lamp", True, True),
+]
 
 
 def report(client, channel, payload: str) -> None:
@@ -52,15 +58,15 @@ def lea_receiver(status: str = "qualified"):
 
 @pytest.fixture
 async def live(request, hass, enable_custom_integrations, mock_coordinator_connected, mock_establish_connection):
-    model = getattr(request, "param", "ecstasy")
+    model, massage, light = getattr(request, "param", MODELS[0])
     client, _, data, _ = lea_receiver()
     mock_establish_connection.side_effect = [client]
     entry = MockConfigEntry(
         domain=const.DOMAIN, unique_id=ADDRESS,
         data={
             CONF_ADDRESS: ADDRESS, const.CONF_BED_TYPE: BED, const.CONF_PROTOCOL_VARIANT: model,
-            const.CONF_MOTOR_COUNT: 2, const.CONF_MOTOR_PULSE_COUNT: 1, const.CONF_HAS_MASSAGE: True,
-            const.CONF_HAS_LIGHT: model == "ecstasy",
+            const.CONF_MOTOR_COUNT: 2, const.CONF_MOTOR_PULSE_COUNT: 1, const.CONF_HAS_MASSAGE: massage,
+            const.CONF_HAS_LIGHT: light,
             const.CONF_DISABLE_ANGLE_SENSING: True, const.CONF_CONNECTION_MODE: "always",
         },
     )
@@ -85,9 +91,9 @@ def test_only_the_ff12_service_offers_the_app(key, offered, mock_bluetooth_servi
     assert (BED in (result.ambiguous_types or ())) is offered
 
 
-@pytest.mark.parametrize(("model", "light"), [("ecstasy", True), ("opulence", False)])
+@pytest.mark.parametrize(("model", "massage", "light"), MODELS)
 async def test_setup_asks_for_the_bed_type_and_checks_without_writing(
-    hass, enable_custom_integrations, monkeypatch, model, light,
+    hass, enable_custom_integrations, monkeypatch, model, massage, light,
 ):
     client, *_ = lea_receiver()
     evidence, device = _fresh_gate("hci0", -55)
@@ -103,7 +109,7 @@ async def test_setup_asks_for_the_bed_type_and_checks_without_writing(
     result = await hass.config_entries.flow.async_configure(result["flow_id"], {})
     assert result["type"] is FlowResultType.CREATE_ENTRY
     data = result["data"]
-    assert (data[const.CONF_MOTOR_COUNT], data[const.CONF_HAS_MASSAGE], data[const.CONF_HAS_LIGHT]) == (2, True, light)
+    assert (data[const.CONF_MOTOR_COUNT], data[const.CONF_HAS_MASSAGE], data[const.CONF_HAS_LIGHT]) == (2, massage, light)
     client.start_notify.assert_not_called()
     client.write_gatt_char.assert_not_called()
 
@@ -125,19 +131,22 @@ async def make_controller(client, model="ecstasy"):
         return await build(client, model)
 
 
-async def test_startup_queries_then_the_massage_page():
+@pytest.mark.parametrize(("model", "massage"), [("ecstasy", True), ("base", False)])
+async def test_startup_queries_then_the_massage_page(model, massage):
     client, write, *_ = lea_receiver()
-    _, controller = await make_controller(client)
+    _, controller = await make_controller(client, model)
     with virtual_clock() as clock:
         start = clock.time()
         await admit(controller)
     actuators, strength, timer = (
         W[key] for key in ("actuator_status_query", "massage_strength_query", "massage_timer_query")
     )
-    assert wire(client, start) == [
-        (0, actuators), (100, actuators), (200, actuators),
+    page = [
         (200, actuators), (200, actuators), (250, strength), (350, strength), (450, strength),
         (500, timer), (700, timer),
+    ]
+    assert wire(client, start) == [
+        (0, actuators), (100, actuators), (200, actuators), *(page if massage else ()),
     ]
     # The app keeps Android's default write type for the characteristic.
     assert all(char is write and not response for _, char, _, response in client.writes)
@@ -156,10 +165,11 @@ async def test_a_silent_bed_is_refused_after_the_app_timeout():
             await controller.move_back_up()
 
 
-@pytest.mark.parametrize("live", ["ecstasy", "opulence"], indirect=True)
+@pytest.mark.parametrize("live", MODELS, indirect=True, ids=[model for model, *_ in MODELS])
 async def test_every_control_sends_the_app_frames(hass, live):
     client, _ = live
-    light_fitted = hass.config_entries.async_entries(const.DOMAIN)[0].data[const.CONF_HAS_LIGHT]
+    data = hass.config_entries.async_entries(const.DOMAIN)[0].data
+    massage_fitted, light_fitted = data[const.CONF_HAS_MASSAGE], data[const.CONF_HAS_LIGHT]
 
     async def press(key):
         return await service_wire(hass, client, "button", "press", {"entity_id": entity_id(hass, "button", key)})
@@ -176,27 +186,50 @@ async def test_every_control_sends_the_app_frames(hass, live):
         ("preset_memory_3", "recall_memory_c"),
     ):
         assert await press(key) == [(0, TOUCH_UP), (0, W[vector])]
-    for key, vector in (
-        ("lea_massage_start", "massage_start"), ("massage_all_off", "massage_stop"),
-        ("massage_mode_step", "massage_mode_step"),
-    ):
-        assert await press(key) == [(0, W[vector])]
-    assert await press("lea_massage_timer") == [(0, W["massage_timer_step"]), (100, W["massage_timer_query"])]
-    for zone in ("head", "foot"):
-        target = {"entity_id": entity_id(hass, "number", f"massage_{zone}_intensity")}
-        assert hass.states.get(target["entity_id"]).attributes["max"] == 7
-        for level in range(8):
-            assert await service_wire(hass, client, "number", "set_value", {**target, "value": level}) == [
-                (0, W[f"{zone}_massage_strength_{level}"]),
-            ]
+    if massage_fitted:
+        for key, vector in (
+            ("lea_massage_start", "massage_start"), ("massage_all_off", "massage_stop"),
+            ("massage_mode_step", "massage_mode_step"),
+        ):
+            assert await press(key) == [(0, W[vector])]
+        assert await press("lea_massage_timer") == [(0, W["massage_timer_step"]), (100, W["massage_timer_query"])]
+        for zone in ("head", "foot"):
+            target = {"entity_id": entity_id(hass, "number", f"massage_{zone}_intensity")}
+            assert hass.states.get(target["entity_id"]).attributes["max"] == 7
+            for level in range(8):
+                assert await service_wire(hass, client, "number", "set_value", {**target, "value": level}) == [
+                    (0, W[f"{zone}_massage_strength_{level}"]),
+                ]
     device = {"device_id": er.async_get(hass).async_get(entity_id(hass, "cover", "back")).device_id}
     for slot, memory in enumerate("abc", 1):
         assert await service_wire(hass, client, const.DOMAIN, "save_preset", {
             **device, "preset": slot, "confirmed": True,
         }) == [(0, W[f"save_memory_{memory}"]), (0, TOUCH_UP)]
 
-    lights = [entry for entry in er.async_get(hass).entities.values() if entry.domain == "light"]
-    assert bool(lights) is light_fitted
+    entries = er.async_get(hass).entities.values()
+    assert any(entry.domain == "light" for entry in entries) is light_fitted
+    assert any("massage" in entry.unique_id for entry in entries) is massage_fitted
+
+
+@pytest.mark.parametrize("live", [MODELS[2]], indirect=True, ids=["base"])
+async def test_a_base_bed_shows_positions_and_refuses_massage(hass, live):
+    client, data = live
+    entry, = hass.config_entries.async_entries(const.DOMAIN)
+    co = entry_runtime(hass, entry.entry_id)
+    for payload in ("f2f20105040003000800007e", "f2f20205030000000800007e", "f2f20405020003000800007e"):
+        report(client, data, payload)
+    await hass.async_block_till_done()
+    steps = [hass.states.get(entity_id(hass, "sensor", key)).state for key in ("lea_back_step", "lea_legs_step")]
+    assert steps == ["4", "3"]
+    assert not [key for key in co.controller_state if "massage" in key or "light" in key]
+    client.writes.clear()
+    for command in (
+        co.controller.massage_off, co.controller.massage_mode_step,
+        lambda: co.controller.set_massage_intensity("head", 3),
+    ):
+        with pytest.raises(ServiceValidationError):
+            await command()
+    assert not client.writes
 
 
 @pytest.mark.parametrize("pushes", [True, False])

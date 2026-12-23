@@ -21552,16 +21552,16 @@
       "message": "The Vitapur RisePro bed did not report that it was ready. Close the app, wake the bed and try again."
     },
     "lea_address": {
-      "message": "Bluetooth connected to a different address than the Smart Bed LEA bed you selected."
+      "message": "Bluetooth connected to a different address than the bed you selected."
     },
     "lea_gatt": {
-      "message": "The selected device needs the complete Smart Bed LEA Bluetooth service (FF12)."
+      "message": "The selected device needs the complete Bluetooth service (FF12) of the Smart Bed and Smart Bed LEA apps."
     },
     "lea_model": {
-      "message": "Choose the bed type you picked in the Smart Bed LEA app."
+      "message": "Choose the bed type you picked in the Smart Bed or Smart Bed LEA app."
     },
     "lea_status_report": {
-      "message": "The Smart Bed LEA bed did not report its position. Close the app, wake the bed and try again."
+      "message": "The bed did not report its position. Close the Smart Bed or Smart Bed LEA app, wake the bed and try again."
     },
     "lea_name": {
       "message": "Use 1 to 28 letters (A–Z, a–z), digits, dots or underscores for the Bluetooth name."
@@ -25398,7 +25398,7 @@
       "options": {
         "avanti_motion": "Avanti Motion app",
         "beyosa": "Beyosa app",
-        "smart_bed_lea": "Smart Bed LEA app",
+        "smart_bed_lea": "Smart Bed and Smart Bed LEA apps",
         "vitapur_risepro": "Vitapur RisePro app",
         "dreamask": "ERGOBALANCE app (Dreamask)",
         "dreamotion": "Dream Motion app",
