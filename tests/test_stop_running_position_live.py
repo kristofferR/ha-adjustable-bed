@@ -17,6 +17,7 @@ from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.adjustable_bed import services
 from custom_components.adjustable_bed.beds.base import CONTROLLER_GESTURE_RELEASE
+from custom_components.adjustable_bed.beds.running_position import RunningPosition
 from custom_components.adjustable_bed.beds.starcode import accessory_group
 from custom_components.adjustable_bed.beds.starcode.m1x12 import StarcodeM1X12Controller
 from custom_components.adjustable_bed.command_scheduler import PAIRED_CLEANUP_STOP
@@ -271,10 +272,12 @@ async def test_the_light_cycle_key_is_no_memory_recall(hass: HomeAssistant, scen
     """On a legacy box both are the same bytes."""
     async with live(hass, scenario) as bed:
         coordinator = bed.coordinator
-        cycled = await bed.sent(
-            coordinator.async_execute_controller_command(lambda ctrl: ctrl.lights_cycle())
-        )
-        assert coordinator.position_started_at is None
+        with patch.object(RunningPosition, "_position_started") as marked:
+            cycled = await bed.sent(
+                coordinator.async_execute_controller_command(lambda ctrl: ctrl.lights_cycle())
+            )
+        # Not even while the key goes out: a pair would drop the other side's move.
+        marked.assert_not_called()
         recalled = await bed.sent(
             coordinator.async_execute_controller_command(lambda ctrl: ctrl.preset_memory(2))
         )

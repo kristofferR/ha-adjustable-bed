@@ -40,6 +40,8 @@ class RunningPosition(BedController):
     # through the shared writer reports them to the two methods below.
     position_frames: frozenset[bytes] = frozenset()
     motor_frames: frozenset[bytes] = frozenset()
+    # A key is going out that neither starts nor supersedes a position.
+    _position_untouched: bool = False
     # The link whose last key was the app's interrupt.
     _interrupted_client: BleakClient | None = None
 
@@ -56,11 +58,11 @@ class RunningPosition(BedController):
         """A recall counts from here: a failed write may still have reached the bed."""
         if len(frame) >= _SHORTEST_KEY:
             self._interrupted_client = None
-        if frame in self.position_frames:
+        if frame in self.position_frames and not self._position_untouched:
             self._position_started()
 
     def _frame_written(self, frame: bytes) -> None:
-        if frame in self.motor_frames:
+        if frame in self.motor_frames and not self._position_untouched:
             self._position_ended()
 
     def _position_started(self) -> None:
@@ -72,11 +74,11 @@ class RunningPosition(BedController):
     @contextlib.contextmanager
     def _no_recall(self) -> Generator[None]:
         """Leave the time alone for a key that neither starts nor supersedes a position."""
-        started = self._coordinator.position_started_at
+        self._position_untouched = True
         try:
             yield
         finally:
-            self._coordinator.position_started_at = started
+            self._position_untouched = False
 
     def _position_saved(self, cancel: asyncio.Event) -> None:
         """A recall key held until the bed saves with it moves nothing. Cut short, it recalls."""
