@@ -244,12 +244,18 @@ def test_mi_frozen_frames():
     assert codec.thermal_power(codec.ThermalSide.RIGHT, False).hex() == vectors.MI70_RIGHT_OFF
     assert codec.thermal_target(codec.ThermalSide.LEFT, 16).hex() == vectors.MI70_LEFT_16
     assert codec.thermal_target(codec.ThermalSide.RIGHT, 32.9).hex() == vectors.MI70_RIGHT_32_9
-    for plain, frame in vectors.MI_SHORT_FORMAT:
-        assert codec.app_frame(bytes.fromhex(plain)).hex() == frame
+
+
+def _app_gets_wrong(sent: bytes) -> bool:
+    """The app's sender drops a zero byte at the start or writes checksums 0001 to 00FF wrong."""
+    return not sent[3] or 0 < int.from_bytes(sent[-2:], "little") < 0x100
 
 
 def test_night_light_and_temperature_frames_are_whole():
     """Only the ten settings that the app's sender shortens differ from the app."""
+    for plain, wire in vectors.MI_SHORT_FORMAT:
+        sent = codec.frame(bytes.fromhex(plain))
+        assert (sent.hex() != wire) is _app_gets_wrong(sent)
     lights = {
         (level, name): (
             codec.night_light(True, level, minutes),
@@ -270,10 +276,10 @@ def test_night_light_and_temperature_frames_are_whole():
     for sent, record in (*lights.values(), *targets.values()):
         assert sent == _mi_report(record)
     assert {
-        key: sent.hex() for key, (sent, record) in lights.items() if sent != codec.app_frame(record)
+        key: sent.hex() for key, (sent, _) in lights.items() if _app_gets_wrong(sent)
     } == {(level, name): wire for level, name, wire in vectors.MI_WHOLE_NIGHT_LIGHT}
     assert {
-        key: sent.hex() for key, (sent, record) in targets.items() if sent != codec.app_frame(record)
+        key: sent.hex() for key, (sent, _) in targets.items() if _app_gets_wrong(sent)
     } == {
         (codec.ThermalSide.RIGHT, celsius): wire for celsius, wire in vectors.MI_WHOLE_RIGHT_TARGET
     }

@@ -9,6 +9,7 @@ from typing import TYPE_CHECKING
 from homeassistant.const import UnitOfTemperature, UnitOfTime
 
 from ...card import CARD_CLIMATE, CARD_FIRMNESS
+from ...codec.stareep_mi import frame
 from ...const import CONF_BLE_DEVICE_NAME
 from ...errors import BedNotConnectedError
 from ...profiles import ai_mattress as app
@@ -28,7 +29,6 @@ from ..entity_specs import (
 from ..sensai import state as s
 from . import pad, state
 from .commands import Commands
-from .protocol import message
 
 if TYPE_CHECKING:
     from ..builder import BuildContext
@@ -85,7 +85,7 @@ class AiMattressController(Commands):
                 "restore",
                 "Factory reset" if self.route.factory_reset else "Restore mattress settings",
                 lambda c: _bed(c).write_command(
-                    message(b"\xee\x01" if _bed(c).route.factory_reset else b"\xb3\x01")
+                    frame(b"\xee\x01" if _bed(c).route.factory_reset else b"\xb3\x01")
                 ),
             ),
         ]
@@ -236,7 +236,7 @@ class AiMattressController(Commands):
                     pad.BUZZER,
                     pad.BUZZER,
                     lambda c, on: _bed(c)._change(
-                        message(bytes((0x93, on, 255))), pad.BUZZER(on), pending=0xE7
+                        frame(bytes((0x93, on, 255))), pad.BUZZER(on), pending=0xE7
                     ),
                     state_key=pad.BUZZER,
                 ),
@@ -296,7 +296,7 @@ class AiMattressController(Commands):
     async def fan(self, option: str) -> None:
         code = app.PAD_FANS.index(option)
         await self._change(
-            message(bytes((0xF4, code, code))), pad.FAN(option), pending=0xE7, check=self._pad_check
+            frame(bytes((0xF4, code, code))), pad.FAN(option), pending=0xE7, check=self._pad_check
         )
 
     @property

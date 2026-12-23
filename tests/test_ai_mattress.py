@@ -39,8 +39,7 @@ def test_app_frames_and_receive_boundaries():
     assert set(VECTORS) == set(range(1, 216))
     for row, (records, wire) in VECTORS.items():
         inputs = tuple(map(bytes.fromhex, records.split()))
-        assert stareep_mi.app_frame(*inputs).hex() == wire, row
-        assert protocol.message(*inputs).hex() == wire, row
+        assert stareep_mi.frame(*inputs).hex() == wire, row
     stream = stareep_mi.MattressNotifications()
     packet = _mi_report(b"\x75\x01\x02", b"\x8d\x01")
     assert not stream.feed(packet[:-1] + bytes([packet[-1] ^ 1]) + packet[:1])
@@ -410,7 +409,7 @@ async def test_queued_changes_and_session_gates(live, hass):
             await live.action("recall_motor", **fields)
     report(b"\x8d\0")
     await live.action("recall_motor", **fields)
-    assert _mi_items(sent.await_args.args[1], full_crc=True) == (
+    assert _mi_items(sent.await_args.args[1]) == (
         bytes.fromhex("18ffff0aff"),
         bytes.fromhex("18ff01ffff"),
     )
@@ -422,7 +421,7 @@ async def test_queued_changes_and_session_gates(live, hass):
                 sent.await_args.args[1].hex()
                 == VECTORS[(86 if count == 3 else 88) + int(gear > 0)][1]
             )
-        assert _mi_items(sent.await_args.args[1], full_crc=True) == (
+        assert _mi_items(sent.await_args.args[1]) == (
             protocol.partial(24, 4, slot, 20),
         )
     async with bed.ble_lock:
@@ -453,6 +452,17 @@ async def test_queued_changes_and_session_gates(live, hass):
     bed.on_disconnect()
     report(b"\x8d\0")
     assert bed.locked is None and not bed.slots
+
+
+async def test_settings_that_the_app_shortens_are_sent_whole(live):
+    """The app drops the zero byte that these start with. None of its frozen messages has one."""
+    live.report(b"\x81\0\0\1\1", b"\x8d\0")
+    await live.bed.heat("left", 0, False, 32)
+    assert live.sent.await_args_list[0].args[1].hex() == (
+        "aa10150016fe95bbb38899731cf3366375bcdde4d6"
+    )
+    await live.bed.motor("right", "head", 19)
+    assert live.sent.await_args.args[1].hex() == "aa1015004086b72343ecdc7298fa4682ab5f0f84ea"
 
 
 async def test_air_gesture_and_chunk_settlement(live):
@@ -519,7 +529,7 @@ async def test_pad_firmware_plans_and_timers(live, monkeypatch):
             await bed.change_layout(True)
     else:
         await bed.change_layout(True)
-        assert _mi_items(sent.await_args.args[1], full_crc=True) == (
+        assert _mi_items(sent.await_args.args[1]) == (
             bytes.fromhex(VECTORS[206][0].split()[1]),
         )
         for i, side in enumerate(shared.SIDES):
@@ -559,14 +569,14 @@ async def test_separate_pad_preserves_plan_slots_and_deletions(live):
     second = bytes.fromhex("1700061e021c021f021c013e0101")
     report(b"\xf2" + first + second + blank, b"\xf3" + blank * 3)
     await bed.change_layout(True)
-    assert [_mi_items(c.args[1], full_crc=True) for c in sent.await_args_list] == [
+    assert [_mi_items(c.args[1]) for c in sent.await_args_list] == [
         (b"\xeb\x01",),
         (b"\xf3" + first + second + blank,),
     ]
     # The pad subsequently removes the first plan. Editing slot three must keep it absent.
     report(b"\xf3" + blank + second + blank)
     await bed.edit_plan("right", 3, "edit", first)
-    assert _mi_items(sent.await_args.args[1], full_crc=True) == (b"\xf3" + blank + second + first,)
+    assert _mi_items(sent.await_args.args[1]) == (b"\xf3" + blank + second + first,)
 
 
 @pytest.mark.parametrize("live", ["NEX_012"], indirect=True)
@@ -579,7 +589,7 @@ async def test_pad_copy_waits_for_right_feedback_and_accepts_deleted_active(live
     previous = bed.persisted_app_state["plans"][1]
 
     async def clear_right(_tx, packet, **kwargs):
-        if during_write and _mi_items(packet, full_crc=True)[0][0] == 0xF3:
+        if during_write and _mi_items(packet)[0][0] == 0xF3:
             report(b"\xf3" + blank * 3)
 
     sent.side_effect = clear_right
@@ -592,7 +602,7 @@ async def test_pad_copy_waits_for_right_feedback_and_accepts_deleted_active(live
     report(b"\xf3" + blank * 3)
     sent.side_effect = None
     await bed.edit_plan("right", 2, "edit", PLAN[:14])
-    assert _mi_items(sent.await_args.args[1], full_crc=True) == (b"\xf3" + blank + PLAN[:14] + blank,)
+    assert _mi_items(sent.await_args.args[1]) == (b"\xf3" + blank + PLAN[:14] + blank,)
 
 
 @pytest.mark.parametrize("live", ["NEX_012"], indirect=True)
@@ -610,7 +620,7 @@ async def test_separation_preserves_copied_fields_in_short_feedback(live, width)
     bed.restore_persisted_app_state(saved)
     report(b"\xf3" + active[:width] + blank[:width] * 2)
     await bed.edit_plan("right", 2, "edit", PLAN[:14])
-    assert _mi_items(sent.await_args.args[1], full_crc=True) == (b"\xf3" + active + PLAN[:14] + blank,)
+    assert _mi_items(sent.await_args.args[1]) == (b"\xf3" + active + PLAN[:14] + blank,)
 
 
 @pytest.mark.parametrize("live", ["NEX_012"], indirect=True)
@@ -628,7 +638,7 @@ async def test_unrecognized_short_copy_report_cannot_seed_a_write(live, width):
     assert sent.await_count == 2
     report(b"\xf3" + changed + blank * 2)
     await bed.edit_plan("right", 2, "edit", PLAN[:14])
-    assert _mi_items(sent.await_args.args[1], full_crc=True) == (b"\xf3" + changed + PLAN[:14] + blank,)
+    assert _mi_items(sent.await_args.args[1]) == (b"\xf3" + changed + PLAN[:14] + blank,)
 
 
 @pytest.mark.parametrize("live", ["NEX_012"], indirect=True)
@@ -638,7 +648,7 @@ async def test_pad_separation_rechecks_left_and_can_retry(live):
     changed = bytes.fromhex(VECTORS[210][0])[1:]
 
     async def replace_left(_tx, packet, **kwargs):
-        if _mi_items(packet, full_crc=True) == (b"\xeb\x01",):
+        if _mi_items(packet) == (b"\xeb\x01",):
             report(b"\xf2" + changed)
 
     sent.side_effect = replace_left
@@ -666,7 +676,7 @@ async def test_pad_power_and_target_together(live, power):
     await bed.pad_climate("left", True, 35)
     expected = [] if power == "0101" else [(b"\xe0\x01\x01",)]
     expected.append((b"\xe1\x00\x23", b"\xe1\x01\x23"))
-    assert [_mi_items(c.args[1], full_crc=True) for c in sent.await_args_list] == expected
+    assert [_mi_items(c.args[1]) for c in sent.await_args_list] == expected
 
 
 @pytest.mark.parametrize("live", ["NEX_012"], indirect=True)
@@ -675,7 +685,7 @@ async def test_failed_plan_copy_leaves_sides_unavailable_until_linked(live):
     report(b"\xf2" + PLAN, b"\xf3" + bytes(42))
 
     async def interrupt(_tx, packet, **kwargs):
-        if _mi_items(packet, full_crc=True)[0][0] == 0xF3:
+        if _mi_items(packet)[0][0] == 0xF3:
             assert not bed.dual
             raise BleakError("Write failed")
 
@@ -694,7 +704,7 @@ async def test_failed_plan_copy_leaves_sides_unavailable_until_linked(live):
     sent.assert_not_awaited()
     await live.coordinator.async_execute_controller_command(lambda c: c.change_layout(False))
     assert not bed.persisted_app_state["separating"]
-    assert _mi_items(sent.await_args.args[1], full_crc=True) == (b"\xeb\x00",)
+    assert _mi_items(sent.await_args.args[1]) == (b"\xeb\x00",)
 
 
 @pytest.mark.parametrize("live", ["NEX_012"], indirect=True)
@@ -708,7 +718,7 @@ async def test_stale_report_during_successful_copy_cannot_replace_plan(live, wid
     report(b"\xf2" + copied + blank * 2, b"\xf3" + PLAN)
 
     async def stale(_tx, packet, **kwargs):
-        if _mi_items(packet, full_crc=True)[0][0] == 0xF3:
+        if _mi_items(packet)[0][0] == 0xF3:
             report(b"\xf3" + {"empty": blank[:width] * 3, "full": PLAN, "short": short}[early])
 
     sent.side_effect = stale
@@ -720,7 +730,7 @@ async def test_stale_report_during_successful_copy_cannot_replace_plan(live, wid
     assert sent.await_count == 2
     report(b"\xf3" + short)
     await live.action("delete_plan", confirmed=True, mattress_side="right", slot=2)
-    assert _mi_items(sent.await_args.args[1], full_crc=True) == (b"\xf3" + copied + blank * 2,)
+    assert _mi_items(sent.await_args.args[1]) == (b"\xf3" + copied + blank * 2,)
 
 
 @pytest.mark.parametrize("live", ["NEX_012"], indirect=True)
@@ -740,7 +750,7 @@ async def test_failed_copy_cannot_supply_omitted_fields(live, width, early):
     report(b"\xf2" + proposed + blank * 2, b"\xf3" + PLAN)
 
     async def interrupt(_tx, packet, **kwargs):
-        if _mi_items(packet, full_crc=True)[0][0] == 0xF3:
+        if _mi_items(packet)[0][0] == 0xF3:
             report(before_failure[early])
             raise BleakError("Write failed")
 
@@ -761,7 +771,7 @@ async def test_failed_copy_cannot_supply_omitted_fields(live, width, early):
     if early == "full":
 
         async def echo(_tx, packet, **kwargs):
-            if _mi_items(packet, full_crc=True)[0][0] == 0xF3:
+            if _mi_items(packet)[0][0] == 0xF3:
                 report(b"\xf3" + proposed + blank * 2)
 
         sent.side_effect = echo
@@ -773,7 +783,7 @@ async def test_failed_copy_cannot_supply_omitted_fields(live, width, early):
         report(b"\xf3" + PLAN)
         await live.action("delete_plan", confirmed=True, mattress_side="left", slot=2)
         expected = old
-    assert _mi_items(sent.await_args.args[1], full_crc=True) == (b"\xf3" + expected + blank * 2,)
+    assert _mi_items(sent.await_args.args[1]) == (b"\xf3" + expected + blank * 2,)
 
 
 @pytest.mark.parametrize("live", ["NEX_012"], indirect=True)
@@ -809,7 +819,7 @@ async def test_single_heat_side_has_separate_four_tile_schedule(live):
         preset=33,
         temperature=32,
     )
-    assert _mi_items(live.sent.await_args.args[1], full_crc=True) == (
+    assert _mi_items(live.sent.await_args.args[1]) == (
         bytes.fromhex("66010116000700022120ffff"),
     )
 
@@ -934,7 +944,7 @@ def test_two_way_wire(instant, local):
         clocks = []
         for write in writes:
             assert write.kind is True and write.characteristic == shared.WRITE
-            for item in _mi_items(write.payload, full_crc=True):
+            for item in _mi_items(write.payload):
                 if item[0] == 18:
                     clocks.append(item)
                     assert int.from_bytes(item[1:], "big") == int(

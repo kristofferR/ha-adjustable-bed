@@ -50,30 +50,11 @@ def _crc(body: bytes) -> int:
     return crc
 
 
-def _trailer(body: bytes) -> bytes:
-    digits = f"{_crc(body):x}"
-    if len(digits) < 4:
-        digits = "0" + digits
-    # Android drops an unpaired nibble and puts a lone byte at the end.
-    if len(digits) < 4:
-        return bytes((0, int(digits[:2], 16)))
-    return bytes.fromhex(digits)[::-1]
-
-
-def _message(elements: tuple[bytes, ...]) -> bytes:
-    body = b"".join(bytes((len(element) + 1,)) + element for element in elements)
-    return bytes((len(body) + 1,)) + body
-
-
-def _encrypt(plain: bytes, cipher: Cipher[modes.ECB]) -> bytes:
-    padder = padding.PKCS7(128).padder()
-    encryptor = cipher.encryptor()
-    return encryptor.update(padder.update(plain) + padder.finalize()) + encryptor.finalize()
-
-
 def seal(plain: bytes, *, cipher: Cipher[modes.ECB] = _CIPHER) -> bytes:
     """Encrypt plaintext that already carries its lengths. SleepyQ has its own key."""
-    sealed = _encrypt(plain, cipher)
+    padder = padding.PKCS7(128).padder()
+    encryptor = cipher.encryptor()
+    sealed = encryptor.update(padder.update(plain) + padder.finalize()) + encryptor.finalize()
     packet = _HEADER + bytes((len(sealed) + 5,)) + sealed
     return packet + _crc(packet).to_bytes(2, "little")
 
@@ -81,17 +62,10 @@ def seal(plain: bytes, *, cipher: Cipher[modes.ECB] = _CIPHER) -> bytes:
 def frame(*elements: bytes) -> bytes:
     """Build a frame with whole cipher blocks and both checksum bytes.
 
-    The Stareep app's own sender loses leading zero bytes. That fault is not copied.
+    The Stareep, SensAI and AI MATTRESS apps lose leading zero bytes. That fault is not copied.
     """
-    return seal(_message(elements))
-
-
-def app_frame(*elements: bytes) -> bytes:
-    """Build a frame as the SensAI and AI MATTRESS apps do, without leading zero bytes."""
-    # The apps convert through an unsigned BigInteger before writing the carrier.
-    sealed = _encrypt(_message(elements), _CIPHER).lstrip(b"\x00") or b"\x00"
-    packet = _HEADER + bytes((len(sealed) + 5,)) + sealed
-    return packet + _trailer(packet)
+    body = b"".join(bytes((len(element) + 1,)) + element for element in elements)
+    return seal(bytes((len(body) + 1,)) + body)
 
 
 BASE_QUERY: Final = frame(b"\x34\x00", b"\x35\x00")
@@ -416,11 +390,6 @@ class SensaiNotifications:
         return _decrypt(bytes(self._buffer[3:3 + size]), allow_partial=True, slice_total=True)
 
 
-def standard_trailer(packet: bytes) -> bytes:
-    """AI MATTRESS retains minimal unsigned ciphertext, but always sends both CRC bytes."""
-    return packet[:-2] + _crc(packet[:-2]).to_bytes(2, "little")
-
-
 class MattressNotifications:
     """AI MATTRESS scans for AA10 and resynchronizes one byte after a bad checksum."""
 
@@ -448,7 +417,7 @@ class MattressNotifications:
             if len(buf) < size:
                 break
             packet = bytes(buf[:size])
-            if standard_trailer(packet) != packet:
+            if int.from_bytes(packet[-2:], "little") != _crc(packet[:-2]):
                 del buf[0]
                 continue
             del buf[:size]

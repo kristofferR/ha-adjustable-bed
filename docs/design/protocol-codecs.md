@@ -253,19 +253,17 @@ route writes LinonPI frames, so its controller is not a profile over the codec.
 
 ## AI MATTRESS
 
-All 215 complete writes match the existing Stareep MI encoder. This profile
-uses the minimal unsigned representation and always includes both checksum
-bytes. Its notification stream uses the declared length and checksum to
-separate messages. SensAI retains its own continuation rule. The two apps
-share the thermostat and level controls, with separate model selection,
-startup, feedback and app actions.
+All 215 frozen writes match the existing Stareep MI encoder. Its notification
+stream uses the declared length and checksum to separate messages. SensAI retains
+its own continuation rule. The two apps share the thermostat and level controls,
+with separate model selection, startup, feedback and app actions.
 
 ## Stareep S3 mattress
 
 All 177 S3 commands of 希瑞智能床 1.0.2 match the Stareep MI encoder, so the mattress is
 profile data on it. The app's sender drops a leading zero byte of the ciphertext and
-writes a wrong checksum below `0100`. Every Stareep command goes through `frame()`, which
-keeps both. `app_frame()` copies the app's sender, and only SensAI and AI MATTRESS use it.
+writes a wrong checksum from `0001` to `00FF`. SensAI has the same faults and AI MATTRESS the first
+one. All three go through `frame()`, which keeps every cipher byte and both checksum bytes.
 
 ## BTvibro
 
