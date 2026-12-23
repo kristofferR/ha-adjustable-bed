@@ -193,15 +193,19 @@ async def test_waiting_replacements_preserve_cleanup_and_shared_member_ownership
                 with pytest.raises(asyncio.CancelledError):
                     await old
         after = writes[start:]
-        stops = set(after if cancel_waiter in ("stop", "ordinary_stop") else after[:4])
-        assert stops == {(member.address, bytes.fromhex("5a010310300fa5")) for member in members}
+        # Flat runs on by itself, so its cleanup interrupts every bed after the STOP.
+        stop, interrupt = bytes.fromhex("5a010310300fa5"), bytes.fromhex("5a010310301fa5")
+        beds = [member for member in members if member is not members[1]]
+        expected = {(member.address, stop) for member in members}
+        expected |= {(member.address, interrupt) for member in beds}
+        assert set(after if cancel_waiter in ("stop", "ordinary_stop") else after[:7]) == expected
         if cancel_waiter:
-            assert all(frame == bytes.fromhex("5a010310300fa5") for _, frame in after)
+            assert set(after) == expected
             assert len(after) == (
-                8 if cancel_waiter == "stop" else 5 if cancel_waiter == "ordinary_stop" else 4
+                14 if cancel_waiter == "stop" else 8 if cancel_waiter == "ordinary_stop" else 7
             )
         else:
-            assert (members[1].address, bytes.fromhex("5a0103103045a5")) in after[4:]
+            assert (members[1].address, bytes.fromhex("5a0103103045a5")) in after[7:]
         assert not any(frame == bytes.fromhex("5a0103103046a5") for _, frame in after)
         assert all(not member._command_scheduler.has_pending for member in runtimes)
     finally:
@@ -266,7 +270,7 @@ async def test_stop_during_connection_preflight_admits_no_movement(
             with pytest.raises(asyncio.CancelledError):
                 await running
         assert all(
-            call.args[0] == bytes.fromhex("5a010310300fa5")
+            call.args[0] in (bytes.fromhex("5a010310300fa5"), bytes.fromhex("5a010310301fa5"))
             for member in members
             for call in member.controller.write_command.await_args_list
         )

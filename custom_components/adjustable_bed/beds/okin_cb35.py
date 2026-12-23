@@ -20,14 +20,14 @@ from __future__ import annotations
 
 import asyncio
 import logging
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Final
 
 from bleak.exc import BleakError
 
-from ..profiles.okin_5a import OKIN_CB35
-from .base import CONTROLLER_GESTURE_RELEASE
+from ..profiles.okin_5a import OKIN_CB35, Action
 from .entity_specs import MotorControlSpec
 from .okin_7byte import Okin7ByteController
+from .running_position import RunningPosition
 
 if TYPE_CHECKING:
     from bleak.backends.characteristic import BleakGATTCharacteristic
@@ -36,49 +36,27 @@ if TYPE_CHECKING:
 
 _LOGGER = logging.getLogger(__name__)
 
+_POSITIONS: Final[tuple[Action, ...]] = (
+    "flat", "zero_g", "anti_snore", "lounge", "tv", "incline", "memory_1", "memory_2",
+)
+_MOTORS: Final[tuple[Action, ...]] = (
+    "head_up", "head_down", "feet_up", "feet_down", "lumbar_up", "lumbar_down",
+    "neck_up", "neck_down", "hips_up", "hips_down",
+)
 
-class OkinCB35Controller(Okin7ByteController):
+
+class OkinCB35Controller(RunningPosition, Okin7ByteController):
     """The Okin 5A controller over the ``okin_cb35`` profile."""
+
+    position_frames = frozenset(OKIN_CB35.frame(action) for action in _POSITIONS)
+    motor_frames = frozenset(OKIN_CB35.frame(action) for action in _MOTORS)
 
     def __init__(self, coordinator: AdjustableBedCoordinator) -> None:
         super().__init__(coordinator, profile=OKIN_CB35)
 
-    @property
-    def _preset_started_at(self) -> float | None:
-        """Keep the interrupt window across BLE reconnects on this physical bed."""
-        return self._coordinator.okin_cb35_preset_started_at
-
-    @_preset_started_at.setter
-    def _preset_started_at(self, value: float | None) -> None:
-        self._coordinator.okin_cb35_preset_started_at = value
-
     # ─── Presets and stop ─────────────────────────────────────────────
     # The CB35 protocol doc records the app's release as STOP sent three times
     # at 300 ms; the profile's recall and stop taps hold that timing.
-
-    # Longer than any preset's full travel on the tested bed (~30 s).
-    _PRESET_INTERRUPT_WINDOW_S = 45.0
-
-    @property
-    def _preset_may_run(self) -> bool:
-        started = self._preset_started_at
-        return (
-            started is not None
-            and asyncio.get_running_loop().time() - started < self._PRESET_INTERRUPT_WINDOW_S
-        )
-
-    @property
-    def reconnect_for_explicit_stop(self) -> bool:
-        """A preset runs on when a pair closes this side's link."""
-        return self._preset_may_run and not CONTROLLER_GESTURE_RELEASE.get()
-
-    def _record_preset_write(self) -> None:
-        """Remember a transmitted preset, including partially cancelled taps."""
-        self._preset_started_at = asyncio.get_running_loop().time()
-
-    def _record_motor_write(self) -> None:
-        """A transmitted motor key supersedes the previous preset."""
-        self._preset_started_at = None
 
     async def _preset_with_stop(
         self, command: bytes, repeat_count: int = 100, repeat_delay_ms: int = 300
@@ -91,7 +69,6 @@ class OkinCB35Controller(Okin7ByteController):
                 command,
                 repeat_count=repeat_count,
                 repeat_delay_ms=repeat_delay_ms,
-                on_write=self._record_preset_write,
             )
 
     async def _move_with_stop(self, command: bytes) -> None:
@@ -102,7 +79,6 @@ class OkinCB35Controller(Okin7ByteController):
                 command,
                 repeat_count=pulse_count,
                 repeat_delay_ms=pulse_delay,
-                on_write=self._record_motor_write,
             )
 
     async def stop_all(self) -> None:
@@ -112,26 +88,10 @@ class OkinCB35Controller(Okin7ByteController):
         while one may be in flight. Outside that window send STOP alone so an
         idle stop does not nudge the bed.
         """
-        if not self._preset_may_run:
-            self._preset_started_at = None
-            await self._send_stop()
-            return
-
-        # The bed takes keys without confirming them, so this one can get lost. The
-        # window stays open: a second Stop has to tap again.
-        interrupt_succeeded = False
-        try:
-            await self.write_command(
-                self.profile.frame("head_up"), repeat_count=1, cancel_event=asyncio.Event()
-            )
-            interrupt_succeeded = True
-        finally:
-            try:
-                await self._send_stop()
-            except BleakError, ConnectionError:
-                _LOGGER.debug("Failed to send STOP after preset interrupt", exc_info=True)
-                if interrupt_succeeded:
-                    raise
+        await self._tap_then_stop(
+            lambda: self.write_command(self.profile.frame("head_up"), cancel_event=asyncio.Event()),
+            self._send_stop,
+        )
 
     # A running preset moves every motor, and a cover's Stop has to end it as well.
     move_head_stop = stop_all

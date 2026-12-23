@@ -90,6 +90,8 @@ async def test_explicit_selector_owns_setup_motor_and_release(selector: str) -> 
         if selector in {"BOX25", "BOX25_STAR"}:
             await controller.set_motor_position("lumbar", 55)
             sequence = ("changePosition",)
+            if selector == "BOX25_STAR":
+                sequence = ("voiceStop", "changePosition")
         else:
             # The exact BOX15 reduction is an empty GATT value.
             await controller.set_massage_intensity("all", 2)
@@ -256,6 +258,9 @@ def test_lease_session_and_feedback(sid: str, instant: int) -> None:
         releases = [(until, stop)]
         if not app and end == "stop":
             releases.append((until + 7, stop))
+        if stop == _STAR_STOP and end == "stop":
+            # The pressed Stop sends its own STOP and ends with the app's interrupt.
+            releases = [(until, stop), (until + 7, stop), (until + 14, "5a010310301fa5")]
         assert frames[name] == presses + releases
 
     if finite:

@@ -164,6 +164,12 @@ FRAMES: Final[dict[str, dict[str, bytes]]] = {
 }
 
 
+# The app's voiceStop frame for BOX25, which Sleepy's Elite sends for a spoken "stop".
+BOX25_INTERRUPT: Final = codec.position_target(0x07, 0x00)
+# STOP is a command of its own here. On the other boxes it only lets a key go.
+DISTINCT_STOP_SELECTORS: Final = frozenset({"BOX15", "BOX1220"})
+
+
 def validate_selector(value: str) -> str:
     if value not in SELECTORS:
         raise ValueError("Unsupported AdjustableM5X4 selector")

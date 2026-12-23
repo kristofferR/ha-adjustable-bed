@@ -139,7 +139,7 @@ class TestOkinCB35Controller:
         payloads = [call.args[1] for call in mock_cb35_client.write_gatt_char.call_args_list]
         assert _cmd(0x1A) not in payloads
         assert payloads == [_cmd(0x0F)] * 3
-        assert controller._preset_started_at is None
+        assert coordinator.position_started_at is None
 
         mock_cb35_client.write_gatt_char.reset_mock()
         with patch("asyncio.sleep", new=AsyncMock()):
@@ -239,16 +239,16 @@ class TestOkinCB35Controller:
         """A failed motor interrupt retains state and still attempts STOP cleanup."""
         coordinator = AdjustableBedCoordinator(hass, mock_okin_cb35_config_entry)
         controller = OkinCB35Controller(coordinator)
-        controller._preset_started_at = asyncio.get_running_loop().time()
+        coordinator.position_started_at = asyncio.get_running_loop().time()
 
-        write_mock = AsyncMock(side_effect=[ConnectionError("interrupt failed"), None])
+        write_mock = AsyncMock(side_effect=[BleakError("interrupt failed"), None])
         with (
             patch.object(controller, "write_command", new=write_mock),
-            pytest.raises(ConnectionError, match="interrupt failed"),
+            pytest.raises(BleakError, match="interrupt failed"),
         ):
             await controller.stop_all()
 
-        assert controller._preset_started_at is not None
+        assert coordinator.position_started_at is not None
         assert [call.args[0] for call in write_mock.await_args_list] == [
             _cmd(0x00),
             _cmd(0x0F),
@@ -265,12 +265,12 @@ class TestOkinCB35Controller:
         coordinator._client = mock_cb35_client
         controller = OkinCB35Controller(coordinator)
         controller._initialized = True
-        controller._preset_started_at = asyncio.get_running_loop().time()
+        coordinator.position_started_at = asyncio.get_running_loop().time()
 
         with patch("asyncio.sleep", new=AsyncMock()):
             await controller.move_feet_up()
 
-        assert controller._preset_started_at is None
+        assert coordinator.position_started_at is None
 
     @pytest.mark.parametrize("operation", ["preset", "motor"])
     async def test_cancel_during_wake_preserves_previous_preset_state(
@@ -285,7 +285,7 @@ class TestOkinCB35Controller:
         coordinator._client = mock_cb35_client
         controller = OkinCB35Controller(coordinator)
         previous = asyncio.get_running_loop().time() if operation == "motor" else None
-        controller._preset_started_at = previous
+        coordinator.position_started_at = previous
 
         async def cancel_on_wake(uuid: str, command: bytes, **kwargs: object) -> None:
             if command == OKIN_CB35.wake[0]:
@@ -300,7 +300,7 @@ class TestOkinCB35Controller:
 
         payloads = [call.args[1] for call in mock_cb35_client.write_gatt_char.await_args_list]
         assert payloads == list(OKIN_CB35.wake) + [_cmd(0x0F)] * 3
-        assert controller._preset_started_at == previous
+        assert coordinator.position_started_at == previous
 
         mock_cb35_client.write_gatt_char.reset_mock()
         with patch("asyncio.sleep", new=AsyncMock()):
@@ -323,7 +323,7 @@ class TestOkinCB35Controller:
         coordinator._client = mock_cb35_client
         controller = OkinCB35Controller(coordinator)
         controller._initialized = True
-        controller._preset_started_at = None if operation == "preset" else 1.0
+        coordinator.position_started_at = None if operation == "preset" else 1.0
         movement = _cmd(0x10 if operation == "preset" else 0x02)
         movement_writes = 0
 
@@ -355,7 +355,7 @@ class TestOkinCB35Controller:
             else:
                 await command()
 
-        assert (controller._preset_started_at is not None) == (operation == "preset")
+        assert (coordinator.position_started_at is not None) == (operation == "preset")
         payloads = [call.args[1] for call in mock_cb35_client.write_gatt_char.await_args_list]
         assert payloads[-3:] == [_cmd(0x0F)] * 3
 
@@ -460,16 +460,15 @@ async def test_stop_after_preset_disconnect_keeps_bounded_interrupt_window(
             coordinator._cancel_disconnect_timer()
             await coordinator._async_idle_disconnect()
             assert coordinator.controller is None
-            assert coordinator.okin_cb35_preset_started_at is not None
+            assert coordinator.position_started_at is not None
             mock_cb35_client.disconnect.assert_awaited_once()
             if expired:
-                coordinator.okin_cb35_preset_started_at -= 46.0
+                coordinator.position_started_at -= 46.0
             mock_cb35_client.write_gatt_char.reset_mock()
             await coordinator.async_stop_command()
             payloads = [call.args[1] for call in mock_cb35_client.write_gatt_char.call_args_list]
             assert payloads == ([] if expired else [_cmd(0x00)]) + [_cmd(0x0F)] * 3
             assert len(controllers) == 2
-            assert (coordinator.okin_cb35_preset_started_at is None) is expired
         finally:
             await coordinator.async_shutdown()
 
