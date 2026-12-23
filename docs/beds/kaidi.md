@@ -390,6 +390,7 @@ bound to one seat).
 | Light on / off | `0x5C` / `0x5D` | `0x5E` / `0x5F` | `0x60` / `0x61` |
 | Massage start / stop | `0x47` / `0x48` | `0x49` / `0x4A` | `0x4B` / `0x4C` |
 | Massage timer 15 / 30 / 45 min | `0x53` / `0x54` / `0x55` | `0x56` / `0x57` / `0x58` | `0x59` / `0x5A` / `0x5B` |
+| Massage timer cancel | `0x77` | `0x78` | `0x79` |
 | Neck up / down / stop (not sent) | `0x8C` / `0x8D` / `0x8E` | `0x8F` / `0x90` / `0x91` | `0x92` / `0x93` / `0x94` |
 | All up / down / stop (not sent) | `0x07` / `0x08` / `0x09` | none | none |
 | New All up / down / stop (not sent) | `0x95` / `0x96` / `0x97` | `0x98` / `0x99` / `0x9A` | `0x9B` / `0x9C` / `0x9D` |
@@ -407,6 +408,8 @@ bound to one seat).
 - **Book** and **Leisure** need a Book or Leisure product, and **lights** a
   light product.
 - **Massage** toggle sends start or stop from local state.
+- Turning the **massage timer** off cancels the timer only; the massage and its
+  strengths carry on.
 - The Neck, All and New All values come from the app tables; no entity sends
   them.
 

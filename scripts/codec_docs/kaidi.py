@@ -45,6 +45,7 @@ _SEAT_ROWS: tuple[tuple[str, tuple[str, ...]], ...] = (
         "Massage timer 15 / 30 / 45 min",
         ("massage_timer_15", "massage_timer_30", "massage_timer_45"),
     ),
+    ("Massage timer cancel", ("massage_timer_cancel",)),
     ("Neck up / down / stop (not sent)", ("neck_up", "neck_down", "neck_stop")),
     ("All up / down / stop (not sent)", ("all_up", "all_down", "all_stop")),
     ("New All up / down / stop (not sent)", ("new_all_up", "new_all_down", "new_all_stop")),

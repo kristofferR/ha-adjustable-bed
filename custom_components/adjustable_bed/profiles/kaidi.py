@@ -94,6 +94,7 @@ class KaidiCommandProfile:
     massage_timer_15: int | None = None
     massage_timer_30: int | None = None
     massage_timer_45: int | None = None
+    massage_timer_cancel: int | None = None
     massage_mode_1: int | None = None
     massage_mode_2: int | None = None
     massage_mode_3: int | None = None
@@ -149,6 +150,7 @@ SEAT_1: Final = KaidiCommandProfile(
     massage_timer_15=0x53,  # SEAT_1_MASSAGE_15 = 83
     massage_timer_30=0x54,  # SEAT_1_MASSAGE_30 = 84
     massage_timer_45=0x55,  # SEAT_1_MASSAGE_45 = 85
+    massage_timer_cancel=0x77,  # SEAT_1_TIME_CACEL = 119
 )
 SEAT_2: Final = KaidiCommandProfile(
     key=KAIDI_VARIANT_SEAT_2,
@@ -190,6 +192,7 @@ SEAT_2: Final = KaidiCommandProfile(
     massage_timer_15=0x56,  # SEAT_2_MASSAGE_15 = 86
     massage_timer_30=0x57,  # SEAT_2_MASSAGE_30 = 87
     massage_timer_45=0x58,  # SEAT_2_MASSAGE_45 = 88
+    massage_timer_cancel=0x78,  # SEAT_2_TIME_CACEL = 120
 )
 SEAT_3: Final = KaidiCommandProfile(
     key=KAIDI_VARIANT_SEAT_3,
@@ -229,6 +232,7 @@ SEAT_3: Final = KaidiCommandProfile(
     massage_timer_15=0x59,  # SEAT_1_2_MASSAGE_15 = 89
     massage_timer_30=0x5A,  # SEAT_1_2_MASSAGE_30 = 90
     massage_timer_45=0x5B,  # SEAT_1_2_MASSAGE_45 = 91
+    massage_timer_cancel=0x79,  # SEAT_1_2_TIME_CACEL = 121
 )
 # Seat 1+2 sends the Seat 1 table, then each command's Seat 2 equivalent.
 SEAT_1_2: Final = replace(SEAT_1, key=KAIDI_VARIANT_SEAT_1_2)

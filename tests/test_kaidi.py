@@ -643,6 +643,36 @@ async def test_massage_timer_commands_update_local_state(
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("variant", "codes"),
+    [
+        (KAIDI_VARIANT_SEAT_1, (119,)),
+        (KAIDI_VARIANT_SEAT_2, (120,)),
+        (KAIDI_VARIANT_SEAT_3, (121,)),
+        (KAIDI_VARIANT_SEAT_1_2, (119, 120)),
+    ],
+)
+async def test_turning_the_timer_off_leaves_the_massage_running(
+    mock_bleak_client: MagicMock, variant: str, codes: tuple[int, ...]
+) -> None:
+    controller = await _prepare_controller(mock_bleak_client, variant=variant)
+    state = controller._coordinator.controller_state
+    await controller.massage_toggle()
+    await controller.set_massage_intensity("head", 40)
+    await controller.set_massage_timer(15)
+    mock_bleak_client.write_gatt_char.reset_mock()
+
+    await controller.set_massage_timer(0)
+
+    assert [call.args[1] for call in mock_bleak_client.write_gatt_char.await_args_list] == [
+        controller._build_control_packet(code) for code in codes
+    ]
+    assert state[MASSAGE_TIMER_MINUTES] == 0
+    assert state[massage_intensity("head")] == 40
+    assert controller._massage_active
+
+
+@pytest.mark.asyncio
 async def test_a_timer_only_one_seat_got_is_not_shown_for_the_whole_base(
     mock_bleak_client: MagicMock,
 ) -> None:

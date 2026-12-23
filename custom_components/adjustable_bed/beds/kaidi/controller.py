@@ -969,9 +969,14 @@ class KaidiController(BedController):
         self._massage_mode_index = next_mode_index + 1
 
     async def set_massage_timer(self, minutes: int) -> None:
-        """Set the Kaidi massage timer to 15, 30, or 45 minutes."""
+        """Set the Kaidi massage timer to 15, 30, or 45 minutes, or cancel it with 0."""
         if minutes == 0:
-            await self.massage_off()
+            # As in the apps, the massage and its strengths carry on.
+            with self.sent_state(*self._massage_state(MASSAGE_TIMER_MINUTES, 0)):
+                await self._write_optional_control_command(
+                    self._command_profile.massage_timer_cancel,
+                    "cancelling the massage timer",
+                )
             return
 
         command_by_minutes = {
