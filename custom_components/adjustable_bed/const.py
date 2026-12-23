@@ -501,6 +501,7 @@ BED_TYPE_HOMELINK: Final = "homelink"
 BED_TYPE_EMONS: Final = "emons"
 BED_TYPE_SOFASIS_HOME: Final = "sofasis_home"  # Sofasis Home and Sofasis Home Bluetooth
 BED_TYPE_AUPING: Final = "auping"  # Auping Connect with the Smart Base remote
+BED_TYPE_MOBE_MOTIONBED: Final = "mobe_motionbed"
 BED_TYPE_MOK_PLANET: Final = "mok_planet"  # 莫克星球, SDC100 anti-snoring bed
 CONF_EMONS_CONFIRMED_ADDRESS: Final = "emons_confirmed_address"
 BED_TYPE_CHEERS_SMART_BED: Final = "cheers_smart_bed"
@@ -1542,6 +1543,7 @@ SUPPORTED_BED_TYPES: Final = [
     BED_TYPE_EASY_REST,
     BED_TYPE_SOFASIS_HOME,
     BED_TYPE_AUPING,
+    BED_TYPE_MOBE_MOTIONBED,
     BED_TYPE_MOK_PLANET,
     BED_TYPE_EMONS,
     BED_TYPE_ULTRAMATIC_SMART_BED,
@@ -3890,6 +3892,7 @@ BED_MOTOR_PULSE_DEFAULTS: Final = {
     BED_TYPE_N32_MOTION_BED: (5, 200),  # Finite caller pulse; app refresh is 200 ms.
     BED_TYPE_SHUDA: (5, 200),
     BED_TYPE_SECRET_MOTIONBED: (2, 300),
+    BED_TYPE_MOBE_MOTIONBED: (2, 300),
     BED_TYPE_ZINUS: (1, 150),
     BED_TYPE_SEALY_SMART_LIFE: (2, 400),
     BED_TYPE_VISPRING: (2, 90),

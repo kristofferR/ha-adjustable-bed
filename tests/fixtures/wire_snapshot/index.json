@@ -2400,6 +2400,10 @@
       "mline:unknown:triple",
       "mline:unknown:two"
     ],
+    "mobe_motionbed": [
+      "mobe_motionbed",
+      "mobe_motionbed:stubborn"
+    ],
     "mok_planet": [
       "mok_planet",
       "mok_planet:silent"
