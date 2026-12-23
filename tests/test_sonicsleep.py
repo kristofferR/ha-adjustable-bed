@@ -71,7 +71,7 @@ async def test_routes_exact_startup_roles_and_all_public_commands(clock, route, 
     await ctrl.start_notify()
     raw = route == "Nordic"
     assert c.client.start_notify.call_args.args[0].uuid == "first-notify"
-    assert frames(c) == (["00", "01"] if raw else ["6e02010071", "6e08010178"]) + ["6e0820060300009f", "6e0c200802016af50180058a", "6e0d20080301380b0c051e0019"]
+    assert frames(c) == (["00", "01"] if raw else ["6e02010071", "6e08010178"]) + ["6e2008060300009f", "6e200c0802016af50180058a", "6e200d080301380b0c051e0019"]
     c.client.write_gatt_char.reset_mock()
     for row in VECTORS["commands"]:
         p = row["inputs"]
@@ -174,11 +174,11 @@ async def test_alarm_mutation_ack_cannot_make_old_fields_writable(clock, monkeyp
     monkeypatch.setattr(bed, "STATE_WAIT_S", 0.01)
     with pytest.raises(ValueError, match="No current-connection"):
         await ctrl.execute_request(bed.Request("toggle", id=3, enabled=False))
-    assert frames(c) == ["6e0820050100009c"]  # Query only, no stale mutation.
+    assert frames(c) == ["6e2008050100009c"]  # Query only, no stale mutation.
     notify(c, "6e200d0501020300072d4583a2")
     c.client.write_gatt_char.reset_mock()
     await ctrl.execute_request(bed.Request("toggle", id=3, enabled=False))
-    assert frames(c) == ["6e0d200501010300072d4582a0"]
+    assert frames(c) == ["6e200d0501010300072d4582a0"]
 
 
 @pytest.mark.parametrize("wait", ["tick", "lock"])
@@ -222,7 +222,7 @@ async def test_alarm_latest_received_fields_win_over_older_duplicate_list_record
     assert len(ctrl.alarms) == 2  # Preserve the source's full-record list dedup.
     c.client.write_gatt_char.reset_mock()
     await ctrl.execute_request(bed.Request("toggle", id=3, enabled=False))
-    assert frames(c) == ["6e0d200501010307061e458297"]
+    assert frames(c) == ["6e200d0501010307061e458297"]
 
 
 async def test_missing_cache_rejects_without_alarm_mutation(clock, monkeypatch):
@@ -233,11 +233,11 @@ async def test_missing_cache_rejects_without_alarm_mutation(clock, monkeypatch):
     monkeypatch.setattr(bed, "STATE_WAIT_S", 0.01)
     with pytest.raises(ValueError, match="No current-connection"):
         await ctrl.execute_request(bed.Request("toggle", id=3))
-    assert frames(c) == ["6e0820050100009c"]
+    assert frames(c) == ["6e2008050100009c"]
     c.client.write_gatt_char.reset_mock()
     with pytest.raises(ValueError, match="No current-connection"):
         await ctrl.execute_request(bed.Request("new"))
-    assert frames(c) == ["6e0820050100009c"]
+    assert frames(c) == ["6e2008050100009c"]
 
 
 async def test_new_allocator_reads_current_cache_and_form_zero(clock):
@@ -247,12 +247,12 @@ async def test_new_allocator_reads_current_cache_and_form_zero(clock):
     c.client.write_gatt_char.reset_mock()
 
     async def reply(_char, packet, **kwargs):
-        if packet.hex() == "6e0820050100009c":
+        if packet.hex() == "6e2008050100009c":
             notify(c, "6e200d0501020307061e458399")
 
     c.client.write_gatt_char.side_effect = reply
     await ctrl.execute_request(bed.Request("new", hour=6, minute=30))
-    assert frames(c) == ["6e0820050100009c", form_alarm(1, 6, 30, "zero_gravity", (), True).packet().hex()]
+    assert frames(c) == ["6e2008050100009c", form_alarm(1, 6, 30, "zero_gravity", (), True).packet().hex()]
 
 
 async def test_stale_notifications_and_prepared_settings_are_fenced(clock):
@@ -390,7 +390,7 @@ def test_raw_byte_character_link_and_diagnostic_bed_only():
     assert decode(codec.record_20_len(6, 3, 2, (0, 195, 169, 0)))["link_name"] == "Ã©\0"
     assert "diagnostic" in decode(codec.record_20_len(10, 5, 0, (0,)))
     assert not decode(codec.record_20_len(10, 6, 0, (0,)))
-    assert Alarm(9, 136, 250, 251, 167, 85).toggle(False).packet().hex() == "6e0d200501010988fafba75423"
+    assert Alarm(9, 136, 250, 251, 167, 85).toggle(False).packet().hex() == "6e200d0501010988fafba75423"
 
 
 @pytest.mark.parametrize("route", ("sonicsleep", "sonicsleep:Nordic", "sonicsleep:W2", "sonicsleep:W3", "sonicsleep:W4", "sonicsleep:W5"))

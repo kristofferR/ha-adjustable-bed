@@ -53,19 +53,19 @@ def add_alarm(alarm: Alarm) -> bytes:
     ]
     if alarm.kind == 1 or (alarm.kind == 0 and alarm.code == 255):
         data.extend(alarm.data)
-    return codec.record(5, 1, 1, data)
+    return codec.record_20_len(5, 1, 1, data)
 
 
 def delete_alarm(number: int) -> bytes:
-    return codec.record(5, 2, 1, (number,))
+    return codec.record_20_len(5, 2, 1, (number,))
 
 
 def query_alarms() -> bytes:
-    return codec.record(5, 1, 0, (0,))
+    return codec.record_20_len(5, 1, 0, (0,))
 
 
 def control_mode(mode: int | None = None) -> bytes:
-    return codec.record(11, 2, 0, (0,)) if mode is None else codec.record(11, 2, 1, (0, mode))
+    return codec.record_20_len(11, 2, 0, (0,)) if mode is None else codec.record_20_len(11, 2, 1, (0, mode))
 
 
 def sync_time(now: datetime, offset_now: datetime) -> tuple[bytes, bytes]:

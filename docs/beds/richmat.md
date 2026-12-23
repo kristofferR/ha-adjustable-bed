@@ -465,10 +465,8 @@ profile's Setup). The Richmat routes try W0 to W5, then N1, then fall back to W1
 | prefixaa | `AA 01 00 code sum8` | `AA 01 00 31 DC` |
 <!-- /generated -->
 
-- **Extended records** are `6E len 20 domain command operation data sum8`, where
-  `len` counts the whole frame. Notifications, Good Vibe Sleep's settings records
-  and every Casper Base and Hush Base record place the length after `20`:
-  `6E 20 len domain command operation data sum8`.
+- **Extended records** are `6E 20 len domain command operation data sum8` in both
+  directions, where `len` counts the whole frame.
 - `6E 40` notifications carry a two-byte length and end in a big-endian
   CRC-16/XMODEM instead of `sum8`.
 - Richmat MH **mattress** frames use the `5E` header with the same checksum and
@@ -607,9 +605,7 @@ send only the first four, Good Vibe Sleep the first three.
 | Control mode (HJBed) | Extended `0B 02 00` (query) and `0B 02 01` (set) |
 | RGB strip (QRRM family) | `04 len command 01 00 payload 00 00 sum8` |
 
-Good Vibe Sleep sends its repeating-alarm, snore and time-sync records with the
-length after `20` (see [its settings](#alarms-and-snore-settings)); Casper Base and
-Hush Base send every record that way and their own countdown order (see the
+Casper Base and Hush Base have their own countdown order (see the
 [Casper and Hush family](#casper-and-hush-family)).
 
 ### Responses
@@ -4202,7 +4198,7 @@ See [Catalog app timing](#catalog-app-timing).
 |---|---|---|---|
 | Exit limit | first | `6E 02 01 00 71` | `00` |
 | Time sync | next, two frames | extended `08 02 01` then `08 03 01` | same |
-| Control mode query | blue, green and orange; green and orange only in the Motion layout | `6E 08 20 0B 02 00 00 A3` | same |
+| Control mode query | blue, green and orange; green and orange only in the Motion layout | `6E 20 08 0B 02 00 00 A3` | same |
 | Clock menu probe | +300 ms | `6E 08 01 01 78` | `01` |
 | Light menu probe | +600 ms | `6E 0A 00 01 79` | `01` |
 | Music menu probe | +900 ms | `6E 15 01 01 85` | `01` |
@@ -4231,8 +4227,8 @@ no app-owned PIN, challenge, authentication or bonding exchange to reproduce.
 
 Generic packets are one command byte on the selected Nordic mode, otherwise
 `6e 01 side code sum8`. Exit and three menu probes have exact separate prefixes.
-Variable outbound frames are `6e length 20 ... sum8`; inbound extended frames
-place length after `20` or `21`. Every final integer is masked to eight bits.
+Extended frames are `6e 20 length ... sum8` in both directions; some inbound ones
+have `21` instead of `20`. Every final integer is masked to eight bits.
 Clock synchronization uses timestamp/calendar from one snapshot and timezone
 from a second snapshot, with whole-hour offset truncation.
 
@@ -4254,13 +4250,13 @@ These are exact examples from the shipped builders; fields vary with the request
 | Light timeout: 600 seconds | `6e0b0258d3` |
 | Light always on: 0 seconds | `6e0bffff77` |
 | RGB: 11, 22, 33; one combined write | `6e0cff0b846e0d1621b2` |
-| Repeat alarm: slot1, kind0, 07:30, code45, Monday enabled | `6e0d200501010100071e45818e` |
-| Delete repeat slot1 | `6e0820050201019f` |
-| Query repeat list | `6e0820050100009c` |
-| Clock sync: 2026-11-03 12:00:00 +01:00 | `6e0c200802016ae9beb00167`; `6e0d20080301380b030c0000f9` |
-| Query control mode | `6e08200b020000a3` |
-| Split-head mode0 | `6e09200b02010000a5` |
-| Standard mode2 | `6e09200b02010002a7` |
+| Repeat alarm: slot1, kind0, 07:30, code45, Monday enabled | `6e200d0501010100071e45818e` |
+| Delete repeat slot1 | `6e2008050201019f` |
+| Query repeat list | `6e2008050100009c` |
+| Clock sync: 2026-11-03 12:00:00 +01:00 | `6e200c0802016ae9beb00167`; `6e200d080301380b030c0000f9` |
+| Query control mode | `6e20080b020000a3` |
+| Split-head mode0 | `6e20090b02010000a5` |
+| Standard mode2 | `6e20090b02010002a7` |
 
 
 Use `adjustable_bed.hjbed` with `device_id` and `operation`. All selected physical
@@ -6640,13 +6636,13 @@ never creates extra control entities or calibrated position sliders.
 
 | Extended operation (all routes) | Frame |
 |---|---|
-| List alarms | `6E 08 20 05 01 00 00 9C` |
-| Query bed link name | `6E 08 20 06 03 00 00 9F` |
-| Delete received ID 7 | `6E 08 20 05 02 01 07 A5` |
-| New/edit ID 3, 06:30, zero gravity, Monday/Sunday, enabled | `6E 0D 20 05 01 01 03 00 06 1E 45 83 91` |
-| Cached ID 3, opaque 07, 06:30, mode 45, Monday/Sunday, disabled | `6E 0D 20 05 01 01 03 07 06 1E 45 82 97` |
-| Epoch, +05:30 truncated to 05 | `6E 0C 20 08 02 01 6A F5 01 80 05 8A` |
-| Calendar, 2026-11-12 05:30:00 | `6E 0D 20 08 03 01 38 0B 0C 05 1E 00 19` |
+| List alarms | `6E 20 08 05 01 00 00 9C` |
+| Query bed link name | `6E 20 08 06 03 00 00 9F` |
+| Delete received ID 7 | `6E 20 08 05 02 01 07 A5` |
+| New/edit ID 3, 06:30, zero gravity, Monday/Sunday, enabled | `6E 20 0D 05 01 01 03 00 06 1E 45 83 91` |
+| Cached ID 3, opaque 07, 06:30, mode 45, Monday/Sunday, disabled | `6E 20 0D 05 01 01 03 07 06 1E 45 82 97` |
+| Epoch, +05:30 truncated to 05 | `6E 20 0C 08 02 01 6A F5 01 80 05 8A` |
+| Calendar, 2026-11-12 05:30:00 | `6E 20 0D 08 03 01 38 0B 0C 05 1E 00 19` |
 <!-- /generated -->
 
 #### Timing
@@ -10900,9 +10896,9 @@ new hardware timing guarantees or changes to the app's enqueue cadence.
 | Exit limit | `6E 02 01 00 71` |
 | Clock query | `6E 08 01 01 78` |
 | STOP | `6E 01 00 6E DD` |
-| Alarm list | `6E 08 20 05 01 00 00 9C` |
-| Delete alarm 1 | `6E 08 20 05 02 01 01 9F` |
-| Alarm 1, memory 1, 07:30 weekdays enabled | `6E 0D 20 05 01 01 01 00 07 1E 2E F9 EF` |
+| Alarm list | `6E 20 08 05 01 00 00 9C` |
+| Delete alarm 1 | `6E 20 08 05 02 01 01 9F` |
+| Alarm 1, memory 1, 07:30 weekdays enabled | `6E 20 0D 05 01 01 01 00 07 1E 2E F9 EF` |
 <!-- /generated -->
 
 #### Timing
@@ -13218,15 +13214,15 @@ subframes in one write. No raw-command or separate-sensor service is exposed.
 
 | Setting / query | Write |
 |---|---|
-| alarms | `6E 08 20 05 01 00 00 9C` |
-| sleep_name | `6E 08 20 06 03 00 00 9F` |
-| snore_switch | `6E 08 20 06 01 00 00 9D` |
-| snore_config | `6E 09 20 06 05 00 00 00 A2` |
-| snore on | `6E 09 20 06 01 01 00 01 A0` |
-| snore count 3 | `6E 0A 20 06 05 01 01 00 03 A8` |
-| snore time 15 | `6E 0A 20 06 05 01 02 00 0F B5` |
-| repeat slot 1, 07:30, mode 2, Mon/Sun enabled | `6E 0D 20 05 01 01 01 00 07 1E 02 83 4D` |
-| delete slot 3 | `6E 08 20 05 02 01 03 A1` |
+| alarms | `6E 20 08 05 01 00 00 9C` |
+| sleep_name | `6E 20 08 06 03 00 00 9F` |
+| snore_switch | `6E 20 08 06 01 00 00 9D` |
+| snore_config | `6E 20 09 06 05 00 00 00 A2` |
+| snore on | `6E 20 09 06 01 01 00 01 A0` |
+| snore count 3 | `6E 20 0A 06 05 01 01 00 03 A8` |
+| snore time 15 | `6E 20 0A 06 05 01 02 00 0F B5` |
+| repeat slot 1, 07:30, mode 2, Mon/Sun enabled | `6E 20 0D 05 01 01 01 00 07 1E 02 83 4D` |
+| delete slot 3 | `6E 20 08 05 02 01 03 A1` |
 | light 300 seconds | `6E 0B 01 2C A6` |
 | red | `6E 0C FF FF 78 6E 0D 00 00 7B` |
 | D1RM massage countdown 0 min | `6E 01 00 5E CD` |
@@ -14510,8 +14506,8 @@ app-specific retries. Duration changes retain the slider-end delay.
 
 #### Notifications
 
-Common notifications consume the entire available buffer. Extended inbound
-records use `6E 20 LENGTH`, distinct from outbound `6E LENGTH 20`. Add/cancel
+Common notifications consume the entire available buffer. Extended
+records use `6E 20 LENGTH`, as the commands do. Add/cancel
 replies are alarm acknowledgments, never music or confirmation of a particular
 scheduled time. Recurring list items and updates retain all returned fields.
 Capabilities and observed alarms are cleared when their session ends. Local
@@ -22841,7 +22837,7 @@ not imply absolute intensity levels.
 | USB music on/off, side 0, no release | `6E 01 00 C4 33` |
 | Single alarm: cancel | `6E 05 00 00 73` then `6E 06 00 00 74` |
 | List existing repeat alarms | `6E 20 08 05 01 00 00 9C` |
-| Save repeat alarm 1 example | `6E 20 0D 05 01 01 01 01 45 07 1E 00 0E` |
+| Save repeat alarm 1 example | `6E 20 0D 05 01 01 01 00 07 1E 45 01 0E` |
 | Delete existing alarm 1 example | `6E 20 08 05 02 01 01 9F` |
 
 Clock, light and music capability probes run in that order at 300 ms intervals,
@@ -22922,9 +22918,9 @@ Lighting settings and light off require a current light reply.
 
 Clock-enabled products use shared `sync_clock` and `set_alarm`. On repeat
 alarm products, leave `slot` out of an enabled request to add an alarm at the
-lowest available number from 1 to 7, using the reports and submitted adds on
-the current connection. An empty cache starts at 1. If all seven are in use,
-delete an alarm before adding another.
+lowest free number from 1 to 7. The first add on a connection reads the bed's
+list first and waits two seconds for it. If all seven are in use, delete an
+alarm before adding another.
 Include a reported `slot` to edit or turn off that alarm. Turning it off clears
 its enabled bit and preserves the record. The controller requests an updated
 list 200 ms after saving. `dreamsense_delete_alarm` removes an existing
@@ -25581,22 +25577,22 @@ White timers retain half-minute precision; RGB timers use whole minutes.
 | deviceFunctionItemCheckClock | `6E 08 01 01 78` |
 | deviceFunctionItemCheckLight | `6E 0A 00 01 79` |
 | deviceFunctionItemCheckMusic | `6E 15 01 01 85` |
-| RGB power on | `6E 09 20 04 04 01 00 01 A1` |
-| RGB power off | `6E 09 20 04 04 01 00 00 A0` |
-| RGB color 18, 52, 86 | `6E 0B 20 04 01 01 00 12 34 56 3B` |
-| RGB timer 300 minutes | `6E 0A 20 04 02 01 00 01 2C CC` |
-| RGB scroll | `6E 0A 20 04 05 01 00 02 04 A8` |
-| RGB cycling | `6E 0A 20 04 05 01 00 01 03 A6` |
-| RGB breathe | `6E 08 20 04 06 01 00 A1` |
+| RGB power on | `6E 20 09 04 04 01 00 01 A1` |
+| RGB power off | `6E 20 09 04 04 01 00 00 A0` |
+| RGB color 18, 52, 86 | `6E 20 0B 04 01 01 00 12 34 56 3B` |
+| RGB timer 300 minutes | `6E 20 0A 04 02 01 00 01 2C CC` |
+| RGB scroll | `6E 20 0A 04 05 01 00 02 04 A8` |
+| RGB cycling | `6E 20 0A 04 05 01 00 01 03 A6` |
+| RGB breathe | `6E 20 08 04 06 01 00 A1` |
 | White color 18, 52, 86 (one write) | `6E 0C FF 12 8B 6E 0D 34 56 05` |
 | White timer 300 seconds | `6E 0B 01 2C A6` |
 | White always on | `6E 0B FF FF 77` |
 | Cancel legacy clock, low then high | `6E 05 00 00 73`; `6E 06 00 00 74` |
-| List repeating alarms | `6E 08 20 05 01 00 00 9C` |
-| Delete alarm 1 | `6E 08 20 05 02 01 01 9F` |
-| Local calendar example | `6E 0D 20 08 03 01 38 0B 1B 08 1E 0F 3A` |
+| List repeating alarms | `6E 20 08 05 01 00 00 9C` |
+| Delete alarm 1 | `6E 20 08 05 02 01 01 9F` |
+| Local calendar example | `6E 20 0D 08 03 01 38 0B 1B 08 1E 0F 3A` |
 | Set legacy alarm to zero gravity in 300 minutes, low then high | `6E 05 2C 00 9F`; `6E 06 01 45 BA` |
-| Set repeating alarm 1 to zero gravity at 07:30 on Monday and Sunday | `6E 0D 20 05 01 01 01 00 07 1E 45 83 90` |
+| Set repeating alarm 1 to zero gravity at 07:30 on Monday and Sunday | `6E 20 0D 05 01 01 01 00 07 1E 45 83 90` |
 <!-- /generated -->
 
 #### Timing
@@ -26928,9 +26924,9 @@ reloads. Each connection needs a fresh reply before the controls are available.
 | Series 3 USB music switch | `6E 01 00 C4 33` / `C4` |
 | Light timer, always on / maximum | `6E 0B FF FF 77` / `6E 0B 03 84 00` |
 | RGB byte channels 18,52,86 (one write) | `6E 0C FF 12 8B 6E 0D 34 56 05` |
-| Series 3 repeat alarm list | `6E 20 05 01 00 00 94` |
-| Series 3 save alarm 1, 06:30, weekdays, zero gravity | `DC 20 0D 05 01 01 01 00 06 1E 45 F9 73` |
-| Series 3 delete alarm 1 | `DC 20 08 05 02 01 01 0D` |
+| Series 3 repeat alarm list | `6E 20 08 05 01 00 00 9C` |
+| Series 3 save alarm 1, 06:30, weekdays, zero gravity | `6E 20 0D 05 01 01 01 00 06 1E 45 F9 05` |
+| Series 3 delete alarm 1 | `6E 20 08 05 02 01 01 9F` |
 | Legacy single alarm, 300 minutes / zero gravity | `6E 05 2C 00 9F` / `6E 06 01 45 BA` |
 | Cancel legacy single alarm | `6E 05 00 00 73` / `6E 06 00 00 74` |
 <!-- /generated -->

@@ -204,7 +204,7 @@ async def test_callbacks_and_alarm_plans_are_physical_session_owned(clock):
     notify(c, "6e200d0501020100071e2ef9f0")
     assert obj.alarms[1] == Alarm(1, 0, 7, 30, 46, 249)
     plan = obj.prepare(Request("toggle", number=1, enabled=False))
-    assert plan.packets[0].hex() == "6e0d200501010100071e2ef8ee"
+    assert plan.packets[0].hex() == "6e200d0501010100071e2ef8ee"
     await obj.execute_prepared(plan)
     assert obj.alarms[1].repeat == 249
     with pytest.raises(ValueError, match="Query current"):

@@ -209,7 +209,7 @@ class RmcontrolController(RichmatController):
     """Artifact-derived opt-in app profile without changing legacy controllers."""
 
     # How the app orders the header of its long frames.
-    _record: codec.Record = staticmethod(codec.record)
+    _record: codec.Record = staticmethod(codec.record_20_len)
 
     def __init__(
         self,
@@ -1195,6 +1195,7 @@ class RmcontrolController(RichmatController):
             # Repeating products keep seven numbered alarms; others count down once.
             weekdays=repeat,
             slots=7 if repeat else 1,
+            requires_slot=repeat,
             # The app always asks which action the alarm runs.
             requires_wake_action=True,
         )

@@ -34,7 +34,8 @@ def test_existing_codec(v):
     if kind == "ordinary":
         actual = codec.function(q["opcode"], q["side"], single=q["nordic"])
     elif kind == "extended":
-        actual = codec.extended(*q["payload"])
+        _, domain, command, operation, *data = q["payload"]
+        actual = codec.record_20_len(domain, command, operation, data)
     elif kind == "prefix":
         actual = codec.frame(*q["prefix"])
     elif kind in ("clock_low", "clock_high"):
@@ -88,7 +89,7 @@ def test_existing_codec(v):
             assert bean == v["expected_projection"]
             fields = [bean[k] for k in ("number", "unknown", "hour", "minute", "opcode")]
             repeat = bean["repeat"]
-        actual = codec.record(5, 1, 1, (*fields, repeat))
+        actual = codec.record_20_len(5, 1, 1, (*fields, repeat))
     elif kind == "gatt_order_projection":
         services = []
         for service in q["services"]:

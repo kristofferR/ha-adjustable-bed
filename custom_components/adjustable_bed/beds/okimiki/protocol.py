@@ -35,7 +35,7 @@ class Alarm:
     mask: int
 
     def frame(self) -> bytes:
-        return codec.record(
+        return codec.record_20_len(
             5, 1, 1, (self.id, self.reserved, self.hour, self.minute, self.opcode, self.mask)
         )
 
@@ -55,7 +55,7 @@ def sync_time(now: datetime, zone: datetime) -> tuple[bytes, bytes]:
         raise ValueError("Clock synchronization requires local aware datetimes")
     digits = f"{int(now.timestamp()):08x}"
     epoch = bytes.fromhex(digits[:8])
-    return codec.record(8, 2, 1, (*epoch, trunc(offset.total_seconds() / 3600))), codec.calendar(
+    return codec.record_20_len(8, 2, 1, (*epoch, trunc(offset.total_seconds() / 3600))), codec.calendar(
         now
     )
 

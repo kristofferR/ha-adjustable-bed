@@ -43,7 +43,7 @@ _MOTION = bytes.fromhex("24 25 26 27 29 2a 3f 40 41 42")
 _TAP_RELEASE = (0x4C, 0x4E)
 _P1 = ("00", "01", "01", "01")
 _P2 = ("6e02010071", "6e08010178", "6e0a000179", "6e15010185")
-_CALENDAR = bytes.fromhex("6e0d20080301")
+_CALENDAR = bytes.fromhex("6e200d080301")
 _UNAVAILABLE = "This S&S Base product does not offer that control."
 _OFFLINE = "The bed is not connected. Check that it is powered on and in range, then try again."
 _REFUSAL = {
@@ -258,11 +258,11 @@ class Base:
         if data.startswith(_CALENDAR):
             self._calendar(data)
             return
-        if data.hex() == "6e0820050100009c":
+        if data.hex() == "6e2008050100009c":
             for fields in self.alarms.values():
                 notify(self.link.rx, _report(5, 1, fields))
             return
-        if len(data) < 8 or data[1] != len(data) or data[2] != 0x20 or data[5] != 1:
+        if len(data) < 8 or data[1] != 0x20 or data[2] != len(data) or data[5] != 1:
             raise ValueError("Invalid S&S record")
         kind, item, fields = data[3], data[4], data[6:-1]
         if kind == 5 and item == 1 and len(fields) == 6:

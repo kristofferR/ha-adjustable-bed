@@ -18,9 +18,9 @@ def alarm_list() -> bytes:
 
 
 def alarm_add(
-    number: int, repeat: int, mode: int, hour: int, minute: int, second: int = 0
+    number: int, hour: int, minute: int, mode: int, repeat: int, reserved: int = 0
 ) -> bytes:
-    return codec.record_20_len(5, 1, 1, (number, repeat, mode, hour, minute, second))
+    return codec.record_20_len(5, 1, 1, (number, reserved, hour, minute, mode, repeat))
 
 
 def alarm_delete(number: int) -> bytes:

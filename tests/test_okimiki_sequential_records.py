@@ -33,7 +33,7 @@ from tests.test_paired_setup import LEFT_ADDR, RIGHT_ADDR, _paired_entry_data
 
 
 def mutation(data: bytes) -> bool:
-    return len(data) >= 7 and data[2:4] == b"\x20\x05" and (data[4], data[5]) in ((1, 1), (2, 1))
+    return len(data) >= 7 and data[1] == 0x20 and data[3] == 5 and (data[4], data[5]) in ((1, 1), (2, 1))
 
 
 @pytest.fixture
@@ -133,7 +133,7 @@ async def record_pair(
                     # Menus are fresh for every actual subscription. Records
                     # deliberately require the integration's proven list query.
                     packet = bytes.fromhex("6e09010078")
-                elif data == codec.record(5, 1, 0, (0,)):
+                elif data == codec.record_20_len(5, 1, 0, (0,)):
                     state.queries.append((address, len(state.sessions[address])))
                     row = state.records[address]
                     packet = codec.record_20_len(

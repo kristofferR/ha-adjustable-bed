@@ -24,8 +24,8 @@ _WRITERS = {
 }
 _PROBES = tuple(map(bytes.fromhex, ("6e02010071", "6e08010178", "6e0a000179", "6e15010185")))
 _REPLIES = tuple(map(bytes.fromhex, ("6e09010078", "6e0e00037f", "6e16010186")))
-_NAME = bytes.fromhex("6e0820060300009f")
-_LIST = bytes.fromhex("6e0820050100009c")
+_NAME = bytes.fromhex("6e2008060300009f")
+_LIST = bytes.fromhex("6e2008050100009c")
 # Side 0. A text button held for three seconds sends 00, distinct from STOP.
 _BASIC = {0, 0x24, 0x25, 0x26, 0x27, 0x2B, 0x2C, 0x2E, 0x2F, 0x31, 0x6E}
 _WAKE = {0x45, 0x46, 0x58, 0x2E, 0x2F, 0x30}
@@ -83,7 +83,7 @@ class MySide:
             self.phase += 1
             return
 
-        if self.coaxing and self.phase == 4 and not data.startswith(b"\x6e\x0d\x20\x08\x03\x01"):
+        if self.coaxing and self.phase == 4 and not data.startswith(b"\x6e\x20\x0d\x08\x03\x01"):
             raise ValueError("expected My Side startup calendar")
         if self.sleep and self.phase == 4 + self.coaxing and data != _NAME:
             raise ValueError("expected My Side linked name query")
@@ -95,7 +95,7 @@ class MySide:
         if not self.single and len(data) == 5 and data[1:3] == b"\x01\x00":
             self._ordinary(data[3])
             return
-        if self.held is not None or len(data) < 8 or data[1] != len(data) or data[2] != 0x20:
+        if self.held is not None or len(data) < 8 or data[1] != 0x20 or data[2] != len(data):
             raise ValueError("invalid My Side record or missing STOP")
         if self.coaxing and len(data) == 13 and data[3:6] == b"\x08\x03\x01":
             datetime(1970 + data[6], data[7], data[8], data[9], data[10], data[11])
