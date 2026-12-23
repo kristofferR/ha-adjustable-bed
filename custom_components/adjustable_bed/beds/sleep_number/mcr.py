@@ -1867,7 +1867,8 @@ class SleepNumberMcrController(BedController, SleepNumberActions):
         # parsing on the event loop sees the new key.
         self._outstanding_request_key = request_key
         self._outstanding_node = command_type
-        self._response_buffer.clear()
+        # Like the app, keep a half-received answer to an earlier request. Without
+        # its first half, the second half would swallow this request's own answer.
         self._response_frames.clear()
         self._response_event.clear()
 
@@ -1893,6 +1894,8 @@ class SleepNumberMcrController(BedController, SleepNumberActions):
                 async with asyncio.timeout(response_timeout):
                     await cancellable(self._response_event.wait(), coordinator_cancel)
             except TimeoutError as err:
+                # Whatever is still incomplete now has lost its remainder.
+                self._response_buffer.clear()
                 if not require_response:
                     self._quarantine_response_key(request_key, deadline=time.monotonic() + timeout)
                     return list(self._response_frames)

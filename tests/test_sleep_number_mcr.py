@@ -938,6 +938,47 @@ async def test_response_timeout_retries_exactly_three_times(controller):
     assert controller._async_send_frame_once.await_count == 4
 
 
+@pytest.fixture
+def pump(controller):
+    """Answer each request 100 ms after its write, in the notifications a pump sends (#939)."""
+    controller._client_address, controller._bed_address = 0x584E, 0xA54C
+    sent: list[tuple[str, int]] = []
+    status = ("161641a54c584e41a54c920f4120203434000000", "00000100010044580f")
+    ack = ("161651a54c584e51a54c9b0015d6",)
+    fake = SimpleNamespace(sent=sent, start=0)
+    written = bytearray()
+
+    def notify(data: str) -> None:
+        controller._handle_mcr_notification(None, bytearray.fromhex(data))
+
+    async def write(_uuid, chunk, *, response):
+        written.extend(chunk)
+        if len(written) < 14 + (written[11] & 15):
+            return
+        node, payload = written[2], bytes(written[12:-2])
+        written.clear()
+        loop = asyncio.get_running_loop()
+        sent.append((payload.decode() or "status", round(loop.time() * 1000) - fake.start))
+        for index, part in enumerate(status if node == 0x42 else ack):
+            loop.call_later(0.100 + 0.020 * index, notify, part)
+
+    controller.client.write_gatt_char = AsyncMock(side_effect=write)
+    return fake
+
+
+async def test_half_received_status_does_not_swallow_the_stop_answer(controller, pump):
+    """The other side's halt must not wait for a repeat of the first one."""
+    with virtual_clock():
+        pump.start = round(asyncio.get_running_loop().time() * 1000)
+        status = asyncio.create_task(controller._read_foundation(keep_adjusting="left"))
+        await asyncio.sleep(0.110)
+        status.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await status
+        await controller._stop_sides(("right", "left"))
+    assert pump.sent == [("status", 0), ("MFHR110", 110), ("MFHL110", 210)]
+
+
 async def test_long_read_select_rejects_error_selector(controller):
     controller._async_send_frame = AsyncMock(
         return_value=[SimpleNamespace(side=14, payload=bytes(8))]
