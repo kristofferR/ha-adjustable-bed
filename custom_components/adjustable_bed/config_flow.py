@@ -695,6 +695,7 @@ _EXPLICIT_APP_HINTS = frozenset(
         "ahb_mybed",
         "ahb_mybed_pump",
         "air_pedic",
+        "kingsdown",
         "ar_connect",
         "bryte",
         BED_TYPE_AMINACH_BASIC,

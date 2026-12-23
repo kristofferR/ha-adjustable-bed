@@ -33,6 +33,7 @@ from .pairing import (
     truemotion_pair_supported,
 )
 from .profiles.air_pedic import BASES as AIR_PEDIC_BASES
+from .profiles.kingsdown import BASES as KINGSDOWN_BASES
 from .profiles.myisense import PAIRED as MYISENSE_PAIRED
 from .profiles.saatva import TWO_RECEIVER_PROFILES as SAATVA_TWO_RECEIVER_PROFILES
 
@@ -76,6 +77,8 @@ def active_pairing_candidates(hass: HomeAssistant) -> list[ConfigEntry]:
         and standalone_only_app(entry.options.get(CONF_BED_TYPE)) is None
         and not (entry.data.get(CONF_BED_TYPE) == "air_pedic"
                  and entry.data.get(CONF_PROTOCOL_VARIANT) not in AIR_PEDIC_BASES)
+        and not (entry.data.get(CONF_BED_TYPE) == "kingsdown"
+                 and entry.data.get(CONF_PROTOCOL_VARIANT) not in KINGSDOWN_BASES)
         and not (entry.data.get(CONF_BED_TYPE) == "myisense"
                  and entry.data.get(CONF_PROTOCOL_VARIANT) not in MYISENSE_PAIRED)
         and not (entry.data.get(CONF_BED_TYPE) in {"personal_comfort", "instant_comfort"}
@@ -92,7 +95,7 @@ def active_pairing_candidates(hass: HomeAssistant) -> list[ConfigEntry]:
     protocols = Counter(_protocol(entry) for entry in standalone)
     return [
         entry for entry in standalone if protocols[_protocol(entry)] >= 2 and (
-            _protocol(entry) not in (BED_TYPE_TRUEMOTION, "myisense", "air_pedic") or any(
+            _protocol(entry) not in (BED_TYPE_TRUEMOTION, "myisense", "air_pedic", "kingsdown") or any(
                 other is not entry and (_can_pair(entry, other) or _can_pair(other, entry))
                 for other in standalone
             )
@@ -104,6 +107,9 @@ def _can_pair(left: ConfigEntry, right: ConfigEntry) -> bool:
     if _protocol(left) == _protocol(right) == "air_pedic":
         layout = left.data.get(CONF_PROTOCOL_VARIANT)
         return layout in AIR_PEDIC_BASES and layout == right.data.get(CONF_PROTOCOL_VARIANT)
+    if _protocol(left) == _protocol(right) == "kingsdown":
+        layout = left.data.get(CONF_PROTOCOL_VARIANT)
+        return layout in KINGSDOWN_BASES and layout == right.data.get(CONF_PROTOCOL_VARIANT)
     if _protocol(left) == _protocol(right) == "myisense":
         layout = left.data.get(CONF_PROTOCOL_VARIANT)
         return layout in MYISENSE_PAIRED and layout == right.data.get(CONF_PROTOCOL_VARIANT)

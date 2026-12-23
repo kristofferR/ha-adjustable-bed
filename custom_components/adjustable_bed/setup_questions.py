@@ -644,6 +644,7 @@ _OWNED_BY_BED_TYPE: Final[dict[str, frozenset[str]]] = {
     "silksnow": GENERIC_FIELDS - {CONF_PROTOCOL_VARIANT},
     "luuna": GENERIC_FIELDS - {CONF_PROTOCOL_VARIANT, CONF_MOTOR_PULSE_COUNT},
     "air_pedic": frozenset({CONF_MOTOR_COUNT, CONF_HAS_MASSAGE, CONF_DISABLE_ANGLE_SENSING}),
+    "kingsdown": GENERIC_FIELDS - {CONF_PROTOCOL_VARIANT},
     "instant_comfort": frozenset({CONF_MOTOR_COUNT, CONF_HAS_MASSAGE, CONF_DISABLE_ANGLE_SENSING}),
     "personal_comfort": frozenset({CONF_MOTOR_COUNT, CONF_HAS_MASSAGE, CONF_DISABLE_ANGLE_SENSING}),
     "mline": GENERIC_FIELDS - {CONF_PROTOCOL_VARIANT, CONF_HAS_MASSAGE, CONF_MOTOR_PULSE_COUNT},
@@ -2637,6 +2638,23 @@ def _air_pedic_settings(data: Mapping[str, Any]) -> dict[str, Any]:
     return {
         CONF_MOTOR_COUNT: 3 if variant == "rev_lumbar" else 2,
         CONF_HAS_MASSAGE: variant in BASES,
+        CONF_DISABLE_ANGLE_SENSING: True,
+    }
+
+
+def _kingsdown_device(data: Mapping[str, Any]) -> object:
+    from .profiles.kingsdown import route
+
+    return route(str(data.get(CONF_BLE_DEVICE_NAME, ""))) or REQUIRED
+
+
+def _kingsdown_settings(data: Mapping[str, Any]) -> dict[str, Any]:
+    from .profiles.kingsdown import PROFILES
+
+    profile = PROFILES.get(str(data.get(CONF_PROTOCOL_VARIANT)))
+    return {
+        CONF_MOTOR_COUNT: len(profile.axes) if profile else 2,
+        CONF_HAS_MASSAGE: profile is not None and "massage_head" in profile.codes,
         CONF_DISABLE_ANGLE_SENSING: True,
     }
 
@@ -6347,6 +6365,11 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
         "air_pedic",
         questions=(Question(CONF_PROTOCOL_VARIANT, _routes("air_pedic"), _air_pedic_route),),
         seed=_discovered_name_seed, derive=_air_pedic_settings, imports=("profiles.air_pedic",),
+    ),
+    "kingsdown": _asking(
+        "kingsdown",
+        questions=(Question(CONF_PROTOCOL_VARIANT, _routes("kingsdown"), _kingsdown_device),),
+        seed=_discovered_name_seed, derive=_kingsdown_settings, imports=("profiles.kingsdown",),
     ),
     "instant_comfort": _asking(
         "instant_comfort",

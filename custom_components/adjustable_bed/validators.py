@@ -182,6 +182,7 @@ from .profiles.jiecang import (
 )
 from .profiles.junasleep import CHOICES as JUNASLEEP_CHOICES
 from .profiles.kingkoil import CHOICES as KINGKOIL_CHOICES
+from .profiles.kingsdown import ROUTES as KINGSDOWN_ROUTES
 from .profiles.konfurt import CHOICES as KONFURT_CHOICES
 from .profiles.langjue import ALYA_LABEL, ALYA_VARIANT, REST_ASSIST_LABEL, REST_ASSIST_VARIANT
 from .profiles.leva import RECEIVERS as LEVA_RECEIVERS
@@ -363,6 +364,7 @@ VARIANTS_BY_BED_TYPE: dict[str, dict[str, str]] = {
     "myisense": MYISENSE_LAYOUTS,
     "personal_comfort": PERSONAL_COMFORT_ROUTES,
     "air_pedic": AIR_PEDIC_ROUTES,
+    "kingsdown": KINGSDOWN_ROUTES,
     "instant_comfort": INSTANT_COMFORT_ROUTES,
     "mlily_remote": MLILY_REMOTE_PROFILES,
     "mlily0": MLILY0_PROFILES,

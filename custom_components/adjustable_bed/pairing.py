@@ -169,6 +169,7 @@ from .profiles.bobpowerbase import PROFILE_CHOICES as BOB_PROFILES
 from .profiles.comfortbase import PRODUCTS as COMFORTBASE_PRODUCTS
 from .profiles.fitbed import TYPES as FITBED_TYPES
 from .profiles.glamour import APPS as GLAMOUR_APPS
+from .profiles.kingsdown import BASES as KINGSDOWN_BASES
 from .profiles.majestichome import PROFILE_CHOICES as MAJESTICHOME_PROFILES
 from .profiles.mlily_choices import PROFILE_CHOICES as MLILY_PROFILES
 from .profiles.mlily_remote import VARIANTS as MLILY_REMOTE_PROFILES
@@ -186,6 +187,7 @@ from .profiles.saatva import TWO_RECEIVER_PROFILES as SAATVA_TWO_RECEIVER_PROFIL
 OFFLINE_CAPABILITY_SAFE_VARIANTS: Final[dict[str, frozenset[str]]] = {
     "myisense": frozenset(MYISENSE_LAYOUTS),
     "air_pedic": AIR_PEDIC_BASES,
+    "kingsdown": KINGSDOWN_BASES,
     BED_TYPE_FITBED: frozenset(FITBED_TYPES),
     **{bed_type: frozenset(app.receivers) for bed_type, app in GLAMOUR_APPS.items()},
     "instant_comfort": frozenset({"malouf", "reverie_v1", "reverie_v2"}),
@@ -988,6 +990,12 @@ def build_pair_entry_data(
         or left_data.get(CONF_PROTOCOL_VARIANT) != right_data.get(CONF_PROTOCOL_VARIANT)
     ):
         raise invalid("action_rejected", reason="Choose two matching Air-Pedic bases")
+    if "kingsdown" in (left_data.get(CONF_BED_TYPE), right_data.get(CONF_BED_TYPE)) and (
+        left_data.get(CONF_BED_TYPE) != right_data.get(CONF_BED_TYPE)
+        or left_data.get(CONF_PROTOCOL_VARIANT) not in KINGSDOWN_BASES
+        or left_data.get(CONF_PROTOCOL_VARIANT) != right_data.get(CONF_PROTOCOL_VARIANT)
+    ):
+        raise invalid("action_rejected", reason="Choose two SleepSmart bases of the same model")
     if "myisense" in (left_data.get(CONF_BED_TYPE), right_data.get(CONF_BED_TYPE)) and (
         left_data.get(CONF_BED_TYPE) != right_data.get(CONF_BED_TYPE)
         or left_data.get(CONF_PROTOCOL_VARIANT) not in MYISENSE_PAIRED
