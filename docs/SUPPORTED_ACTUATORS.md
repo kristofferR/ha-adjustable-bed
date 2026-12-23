@@ -94,6 +94,7 @@ Devices & services > Adjustable Bed** and choose **Reconfigure**.
 | Hush | [Hush Base](beds/hush-base.md) (L200 to L500, S175 to S575 and SH split-head models) |
 | iCtrl B1, iCtrl X1, iCtrlK1 | [iCtrl](beds/ictrl-x1.md) |
 | iFlex | [Mattress Firm 900 / iFlex](beds/okin-5a.md#mattress-firm-900--iflex) |
+| INNOVA | [INNOVA app](beds/keeson.md#innova-profile), [Innova Control](beds/richmat.md#innova-control), [INNOVA Sleep System](beds/innova-sleep-system.md) (M5W to M9RB) |
 | Instant Comfort | [Personal Comfort / Instant Comfort](beds/personal-comfort.md#instant-comfort) |
 | Intellibed | [Intellibed Sleep Genius OLD](beds/keeson.md#intellibed-sleep-genius-old), [Intellibed Sleep Genius HHC](beds/motomotion.md#intellibed-sleep-genius-hhc) |
 | INTEX | [INTEX Air Mattress Remote](beds/intex.md) |

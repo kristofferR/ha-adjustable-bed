@@ -1254,6 +1254,26 @@ def _sensai_actions(controller: Any) -> Iterator[Operation]:
         yield "combined firmness", functools.partial(controller.firmness, zones, 15)
 
 
+def innova_sleep_cases() -> Iterator[Case]:
+    """Each bed type's keys. The counter is left out: it runs through every frame sent."""
+    from custom_components.adjustable_bed.codec import innova_sleep as codec
+    from custom_components.adjustable_bed.profiles import innova_sleep as app
+
+    for name, bed in app.BED_TYPES.items():
+        codes = {key: control.opcode for key, control in bed.controls().items()}
+        codes.update({f"save_{slot}": memory.save for slot, memory in enumerate(bed.memories, 1)})
+        codes.update(settings=app.SETTINGS, stop=codec.STOP)
+        yield Case(
+            "innova_sleep", name,
+            scenario("innova_sleep" if name == "M5W" else f"innova_sleep:{name.lower()}"),
+            # Whichever counter value a press happened to use reaches the row.
+            {
+                key: tuple(codec.key(opcode, counter) for counter in range(256))
+                for key, opcode in codes.items()
+            },
+        )
+
+
 def cheers_z_series_cases() -> Iterator[Case]:
     """Each model's remote, with its own motors and either presets or massage."""
     from custom_components.adjustable_bed.codec.motomotion import binary_command
@@ -1790,6 +1810,7 @@ FAMILIES: tuple[Callable[[], Iterator[Case]], ...] = (
     flexispot_cases,
     gmmotors_302_cases,
     cheers_z_series_cases,
+    innova_sleep_cases,
     pmt_cases,
     cnzxa_cases,
     smart_air_bed_cases,

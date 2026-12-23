@@ -96,6 +96,7 @@ from .const import (
     BED_TYPE_ICTRL_K1,
     BED_TYPE_ICTRL_X1,
     BED_TYPE_IFIT_TRANSFORMER,
+    BED_TYPE_INNOVA_SLEEP,
     BED_TYPE_ISLEEP,
     BED_TYPE_JALON,
     BED_TYPE_JALON_BED,
@@ -434,6 +435,7 @@ _BY_BED_TYPE: Final[dict[str, SideProfile]] = {
     BED_TYPE_CHEERS_Z_SERIES: SideProfile(
         "CHEERS Z series (Z007 to Z009)", frozenset({CONF_MOTOR_COUNT, CONF_HAS_MASSAGE}),
     ),
+    BED_TYPE_INNOVA_SLEEP: SideProfile("INNOVA Sleep System", frozenset({CONF_MOTOR_COUNT})),
     BED_TYPE_SECRET_MOTIONBED: SideProfile("Secret Motion Bed"),
     BED_TYPE_ZINUS: SideProfile("Zinus智能", variant_owned=True),
     BED_TYPE_OKIN_REMOTE_BTS: SideProfile(

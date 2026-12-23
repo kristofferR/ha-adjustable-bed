@@ -93,6 +93,15 @@ Star2 keeps its own field-tested tap timing.
 through `codec/motomotion.py`'s binary command with a zero parameter. The
 [profile](../beds/motomotion.md#cheers-z-series) holds the five remotes.
 
+[INNOVA Sleep System](../beds/innova-sleep-system.md) needs `codec/innova_sleep.py`.
+Its `A5 5A` start is shared with Okin ORE, Sleepy's BOX and HomeLink, but Okin ORE
+puts the checksum third and has no counter, BOX has a fixed header and HomeLink
+masks its bytes. No encoder builds the [key vectors](../../tests/innova_sleep_vectors.py)
+with their running counter. Only Keeson's inverted sum matches, so the codec uses it
+as its trailer. Innova Control sends Richmat frames and the INNOVA app Keeson
+frames. The profile holds the eight bed types, because the opcodes 1005 to 1008
+change meaning between them.
+
 ## Codec families
 
 Each codec module's docstring describes its frame; each profile module's
@@ -117,6 +126,7 @@ docstring names its routes and their evidence.
 | FitBed | `codec/fitbed.py` | `profiles/fitbed.py` | [FitBed](../beds/fitbed.md) | `tests/fitbed_vectors.py` |
 | HHC `$#` frames: MotoMotion (from `main`), MotoSleep and Power Bob | `codec/motomotion.py` | `profiles/motomotion.py`, `profiles/motosleep.py` | [HHC `$#` frames](../beds/motomotion.md) | `tests/motomotion_vectors.py` |
 | Octo Star2 `68`…`16` keys: Octo Remote Star2, Spirit Adaptix, Swiss Sense and PMT | `codec/octo_star2.py` | `profiles/swiss_sense.py`, `profiles/pmt.py` | [Octo Star2 receivers](../beds/octo-star2.md) | `tests/swiss_sense_vectors.py` |
+| INNOVA Sleep System `A5 5A 01 01` keys | `codec/innova_sleep.py` | `profiles/innova_sleep.py` | [INNOVA Sleep System](../beds/innova-sleep-system.md) | `tests/innova_sleep_vectors.py` |
 | BedJet PowerLayer `01` keys (from `main`) | `codec/bedjet_powerlayer.py` | `profiles/bedjet_powerlayer.py` | [BedJet PowerLayer](../beds/bedjet-powerlayer.md) | `tests/bedjet_powerlayer_vectors.py` |
 | Kaidi mesh: Rize Seat, Floyd Home and ISleep | `codec/kaidi.py` | `profiles/kaidi.py` | [Kaidi](../beds/kaidi.md) | `tests/kaidi_vectors.py` |
 | JMC400: Jensen Adjustable Sleep and Svane Remote | `codec/jmc.py` | `profiles/jmc.py` | [JMC400](../beds/jmc.md) | `tests/jmc_vectors.py` |

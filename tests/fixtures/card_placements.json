@@ -8927,6 +8927,9 @@
   "card_section": "massage",
   "card_role": "timer"
  },
+ "sensor:innova_sleep_alarm_time": {
+  "card_section": "hidden"
+ },
  "sensor:intex_activity": {
   "card_section": "hidden"
  },

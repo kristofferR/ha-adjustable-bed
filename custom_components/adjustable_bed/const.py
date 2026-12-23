@@ -501,6 +501,7 @@ CONF_EMONS_CONFIRMED_ADDRESS: Final = "emons_confirmed_address"
 BED_TYPE_CHEERS_SMART_BED: Final = "cheers_smart_bed"
 BED_TYPE_CHEERS_SMART_BUTLER: Final = "cheers_smart_butler"
 BED_TYPE_CHEERS_Z_SERIES: Final = "cheers_z_series"
+BED_TYPE_INNOVA_SLEEP: Final = "innova_sleep"  # INNOVA Sleep System (com.innova.bedding.bt)
 BED_TYPE_CHEERSSLEEP: Final = "cheerssleep"
 BED_TYPE_SMART_SLEEP: Final = "smart_sleep"
 BED_TYPE_AXIS: Final = "axis"
@@ -1225,6 +1226,7 @@ SUPPORTED_BED_TYPES: Final = [
     BED_TYPE_HOMELINK,
     BED_TYPE_CHEERS_SMART_BED,
     BED_TYPE_CHEERS_Z_SERIES,
+    BED_TYPE_INNOVA_SLEEP,
     BED_TYPE_CHEERSSLEEP,
     BED_TYPE_AGINGPLACE,
     BED_TYPE_ERGO_WELLNESS,
@@ -3750,6 +3752,7 @@ BED_MOTOR_PULSE_DEFAULTS: Final = {
     BED_TYPE_COMFORT_ENHANCEMENT3: (10, 100),
     BED_TYPE_ORMATEK_SMARTBED: (1, 100),
     BED_TYPE_AMADA: (10, 100),
+    BED_TYPE_INNOVA_SLEEP: (10, 100),  # The app refreshes a held key every 100 ms.
     BED_TYPE_N32_MOTION_BED: (5, 200),  # Finite caller pulse; app refresh is 200 ms.
     BED_TYPE_SHUDA: (5, 200),
     BED_TYPE_SECRET_MOTIONBED: (2, 300),
