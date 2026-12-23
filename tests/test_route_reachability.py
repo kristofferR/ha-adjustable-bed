@@ -1577,6 +1577,19 @@ def cheers_z_series_cases() -> Iterator[Case]:
         )
 
 
+def nowsleep_cases() -> Iterator[Case]:
+    """Each control box, in every frame format its app picks from the bed's services."""
+    from custom_components.adjustable_bed.profiles.nowsleep import APPS
+    from scripts import wire_inputs
+
+    for sid in wire_inputs.load_inputs("nowsleep").families["nowsleep"]:
+        case = scenario(sid)
+        bed_type, choice = case.bed_type, case.entry_data["product_type"]
+        services = wire_inputs.layouts()[case.layout_id]["services"]
+        route = next(r for r in APPS[bed_type][choice].routes if r.service in services)
+        yield Case(bed_type, f"{choice} on {route.key}", case, dict(route.frames))
+
+
 def ss_sleep_cases() -> Iterator[Case]:
     """Each SS-Sleep model, with its own motors, positions, presets, massage and light."""
     from custom_components.adjustable_bed.codec.motomotion import binary_command
@@ -2799,6 +2812,7 @@ FAMILIES: tuple[Callable[[], Iterator[Case]], ...] = (
     diamond_mattress_cases,
     gmmotors_302_cases,
     cheers_z_series_cases,
+    nowsleep_cases,
     ss_sleep_cases,
     innova_sleep_cases,
     hollywood_dreams_cases,

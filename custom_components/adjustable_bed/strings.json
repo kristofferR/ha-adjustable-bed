@@ -27150,6 +27150,12 @@
     "mianchong_not_saved": {
       "message": "{device_name} did not confirm that it saved this. Try again."
     },
+    "nowsleep_not_saved": {
+      "message": "{device_name} did not confirm that it saved this position. Recall it to check, or save it again."
+    },
+    "nowsleep_save_refused": {
+      "message": "{device_name} refused to save this position."
+    },
     "mianchong_history": {
       "message": "{device_name} sent sleep data that could not be read. Try again."
     },

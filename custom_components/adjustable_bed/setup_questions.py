@@ -518,6 +518,7 @@ from .profiles import (
     luna,
     moteck_tba3,
     moteck_tba5,
+    nowsleep,
     okin_gateway_apps,
     okin_remote_bts,
     ormatek_smartbed,
@@ -4535,6 +4536,26 @@ def _model_from_name_seed(
     return {**data, CONF_PRODUCT_TYPE: model} if model else dict(data)
 
 
+def _nowsleep_seed(
+    bed_type: str,
+    hass: HomeAssistant,
+    data: Mapping[str, Any],
+    discovered: BluetoothServiceInfoBleak | None,
+) -> dict[str, Any]:
+    """Preselect the control box the advertisement shows."""
+    from homeassistant.components import bluetooth
+
+    from .bluetooth_transport import advertised_local_name
+
+    if data.get(CONF_PRODUCT_TYPE) in nowsleep.APPS[bed_type]:
+        return dict(data)
+    info = discovered or bluetooth.async_last_service_info(hass, data[CONF_ADDRESS])
+    choice = info and nowsleep.CHOOSE[bed_type](
+        (info.name, advertised_local_name(info)), info.service_uuids or ()
+    )
+    return {**data, CONF_PRODUCT_TYPE: choice} if choice else dict(data)
+
+
 def _cnzxa_seed(
     hass: HomeAssistant, data: Mapping[str, Any], discovered: BluetoothServiceInfoBleak | None,
 ) -> dict[str, Any]:
@@ -6322,6 +6343,21 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
             _model_from_name_seed, cheers_z_series.remote_from_name, cheers_z_series.REMOTES
         ),
     ),
+    **{
+        bed_type: SetupProfile(
+            questions=(
+                Question(CONF_PRODUCT_TYPE, {key: box.label for key, box in boxes.items()}),
+            ),
+            owns={
+                CONF_MOTOR_COUNT: 2,
+                CONF_HAS_MASSAGE: False,
+                CONF_DISABLE_ANGLE_SENSING: True,
+                CONF_MOTOR_PULSE_DELAY_MS: SET_BY_PROFILE,
+            },
+            seed=partial(_nowsleep_seed, bed_type),
+        )
+        for bed_type, boxes in nowsleep.APPS.items()
+    },
     BED_TYPE_SS_SLEEP: SetupProfile(
         questions=(
             Question(

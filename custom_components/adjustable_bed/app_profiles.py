@@ -156,6 +156,7 @@ from .const import (
     BED_TYPE_NEOMOTION,
     BED_TYPE_NEUMA,
     BED_TYPE_NORDIC_ERGO,
+    BED_TYPE_NOWSLEEP,
     BED_TYPE_OCTO_INTELLIGENT_HOME,
     BED_TYPE_OKIMATTMOTION,
     BED_TYPE_OKIMIKI,
@@ -239,6 +240,7 @@ from .const import (
     BED_TYPE_VIVASLEEP,
     BED_TYPE_VMATBASIC,
     BED_TYPE_WELLNESS_RETREAT,
+    BED_TYPE_WHALE_SLEEP,
     BED_TYPE_XPBASE,
     BED_TYPE_YAMADA,
     BED_TYPE_ZINUS,
@@ -480,6 +482,8 @@ _BY_BED_TYPE: Final[dict[str, SideProfile]] = {
     BED_TYPE_CHEERS_Z_SERIES: SideProfile(
         "CHEERS Z series (Z007 to Z009)", frozenset({CONF_MOTOR_COUNT, CONF_HAS_MASSAGE}),
     ),
+    BED_TYPE_NOWSLEEP: SideProfile("Nowsleep"),
+    BED_TYPE_WHALE_SLEEP: SideProfile("whaleSLEEP"),
     BED_TYPE_SS_SLEEP: SideProfile(
         "SS-Sleep", frozenset({CONF_MOTOR_COUNT, CONF_HAS_MASSAGE}),
     ),

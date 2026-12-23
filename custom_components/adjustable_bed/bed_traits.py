@@ -167,6 +167,7 @@ from .const import (
     BED_TYPE_NEOMOTION,
     BED_TYPE_NEUMA,
     BED_TYPE_NORDIC_ERGO,
+    BED_TYPE_NOWSLEEP,
     BED_TYPE_OCTO,
     BED_TYPE_OCTO_INTELLIGENT_HOME,
     BED_TYPE_OKIMATTMOTION,
@@ -263,6 +264,7 @@ from .const import (
     BED_TYPE_VIVASLEEP,
     BED_TYPE_VMATBASIC,
     BED_TYPE_WELLNESS_RETREAT,
+    BED_TYPE_WHALE_SLEEP,
     BED_TYPE_XPBASE,
     BED_TYPE_YAMADA,
     BED_TYPE_ZINUS,
@@ -762,6 +764,13 @@ _BED_TRAITS: Final[dict[str, BedTraits]] = {
     BED_TYPE_CHEERS_Z_SERIES: replace(
         _NO_ANGLES, owns_device_info_reads=True, single_address_native_both=False,
         connection_timeout=10,
+    ),
+    **dict.fromkeys(
+        (BED_TYPE_NOWSLEEP, BED_TYPE_WHALE_SLEEP),
+        replace(
+            _NO_ANGLES, owns_device_info_reads=True, single_address_native_both=False,
+            connection_timeout=12.0,
+        ),
     ),
     BED_TYPE_SS_SLEEP: replace(
         _NO_ANGLES, owns_device_info_reads=True, single_address_native_both=False,

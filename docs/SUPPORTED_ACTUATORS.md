@@ -36,6 +36,7 @@ Devices & services > Adjustable Bed** and choose **Reconfigure**.
 | Banville | [BANVILLE SMART CONTROL](beds/banville.md) |
 | Beaumont | [Beaumont BTvibro](beds/btvibro.md#massage-mattress-apps) |
 | Beautyrest | [Keeson](beds/keeson.md) |
+| Bed Stay | [Nowsleep and whaleSLEEP](beds/nowsleep.md) |
 | Bed Tech | [Bed Tech, older app](beds/richmat.md#bed-tech) |
 | Bedgear | [Bedgear](beds/motomotion.md#bedgear) |
 | BedJet | [BedJet PowerLayer](beds/bedjet-powerlayer.md) (the frame, not the BedJet climate unit) |
@@ -158,6 +159,7 @@ Devices & services > Adjustable Bed** and choose **Reconfigure**.
 | Mok Planet | [Mok Planet](beds/mok-planet.md) SDC100 |
 | Morpheus | [Morpheus Bed](beds/okin-nframe.md#morpheus-bed) |
 | MOTECK TBA5 | [MOTECK TBA5](beds/avek.md#moteck-tba5) |
+| Motion Shop | [Nowsleep and whaleSLEEP](beds/nowsleep.md) |
 | MotionFlex | [MotionFlex](beds/richmat.md#motionflex) |
 | MotoMotion | [MotoMotion](beds/motomotion.md) |
 | MPE Smart Bedding | [MPE Smart Bedding](beds/ai_bed.md#mpe-smart-bedding) |
@@ -170,6 +172,8 @@ Devices & services > Adjustable Bed** and choose **Reconfigure**.
 | Nisco | [Nisco](beds/richmat.md#nisco), [Nisco Base](beds/richmat.md#nisco-base) |
 | NORA_CON / NORACON | [Okin](beds/okin-nframe.md) |
 | Nordic-Ergo | [Nordic-Ergo](beds/richmat.md#nordic-ergo) |
+| Nova & Sleep | [Nowsleep and whaleSLEEP](beds/nowsleep.md) |
+| Nowsleep | [Nowsleep and whaleSLEEP](beds/nowsleep.md) |
 | OCTO | [OCTO Smart Control](beds/octo.md), [OCTO-Intelligent Home](beds/octo-star2.md#octo-intelligent-home) |
 | Ogawa | [Mianchong Sleep](beds/mianchong.md) |
 | Okimat | [Okin](beds/okin-nframe.md) |
@@ -278,6 +282,7 @@ Devices & services > Adjustable Bed** and choose **Reconfigure**.
 | Vispring | [Vispring Remote](beds/okin-nframe.md#vispring-remote) |
 | Vitapur | [Vitapur RisePro](beds/jiecang.md#vitapur-risepro) |
 | Werkmeister | [Vibradorm](beds/vibradorm.md) |
+| whaleSLEEP | [Nowsleep and whaleSLEEP](beds/nowsleep.md) |
 | Woosa | [Solace](beds/ff_frame.md) |
 | Zhong Xin An | [ZXA](beds/cnzxa.md) |
 | Zinus | [Zinus智能](beds/zinus.md), [Zinus智能 M666](beds/suta.md#zinus-m666) |

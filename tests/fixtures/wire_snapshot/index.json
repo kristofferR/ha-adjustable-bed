@@ -2538,6 +2538,20 @@
       "neuma",
       "neuma:king"
     ],
+    "nowsleep": [
+      "nowsleep",
+      "nowsleep:okin",
+      "nowsleep:okin:ffe5",
+      "nowsleep:richmat:w0",
+      "nowsleep:richmat:w1",
+      "nowsleep:richmat:w2",
+      "nowsleep:richmat:w3",
+      "nowsleep:richmat:w4",
+      "nowsleep:richmat:w5",
+      "whale_sleep",
+      "whale_sleep:ffe5",
+      "whale_sleep:smartbed_18"
+    ],
     "octo": [
       "cosyworld",
       "cosyworld:1:notify",

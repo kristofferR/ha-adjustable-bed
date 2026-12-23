@@ -184,6 +184,14 @@ CRC-32. Bryte's is a check of a whole transfer and Sleep Number's envelope has o
 fields and no fixed ending. The bed finds the end of a frame only by that ending, so the
 controller never leaves a frame half sent.
 
+The [Nowsleep family](../beds/nowsleep.md) of remotes needs no codec. Its Richmat
+bytes and frames reproduce through `codec/richmat.py`, its `E6 FE 16` frames through
+`codec/keeson.py`, its `08 02` frames through `codec/okin_nframe.py`, and its
+configuration request and save through `codec/okin_cb37.py`. Keys and presets use
+the CB37 fields behind the `2A` query header, so that codec gained two builders and
+the parser for the save reply. The app and the control box select the format, so
+one profile holds all of them.
+
 ## Codec families
 
 Each codec module's docstring describes its frame; each profile module's
