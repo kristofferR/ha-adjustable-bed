@@ -95,6 +95,7 @@ class CustomaticDemoController(ProfileExecution[OkinNFrameProfile], BedControlle
         self._link: _Link | None = None
         self._released_intent_id: str | None = None
         self._demo_cancel: asyncio.Event | None = None
+        self._pressed: str | None = None
         self._reported_demo = False
         self._reported_problem = False
 
@@ -116,16 +117,16 @@ class CustomaticDemoController(ProfileExecution[OkinNFrameProfile], BedControlle
 
     @property
     def reconnect_for_explicit_stop(self) -> bool:
-        """Flat and sitting up can outlive the link they were sent on."""
+        """Flat and sitting up can outlive their link. A running demo ends its own."""
         return (
             self._auto_may_run
-            and not self._coordinator.is_connected
+            and self._demo_cancel is None
             and not CONTROLLER_GESTURE_RELEASE.get()
         )
 
     def on_gesture_release(self) -> bool | None:
-        """Letting go of Flat is no STOP: neutral only, and the bed runs on as in the app."""
-        return True if self._auto_may_run else None
+        """Letting go of a button is no STOP: neutral only, so Flat runs on as in the app."""
+        return True if self._pressed in app.BUTTON_CONTROLS else None
 
     on_gesture_cancel = on_gesture_release
 
@@ -352,11 +353,13 @@ class CustomaticDemoController(ProfileExecution[OkinNFrameProfile], BedControlle
         command = codec.frame(self.profile.keys[control], self.profile.width)
 
         async def release() -> None:
+            self._pressed = None
             stopped = (
                 context is not None and context.cancel_reason is CommandOutcome.STOPPED
             ) or (still_admitted is not None and not still_admitted())
             await (self._stop_movement if stopped else self._release)(link)
 
+        self._pressed = control
         async with self.releasing(release):
             if duration_ms is None:
                 await self._write(link, command, cancel, still_admitted=still_admitted, abort=abort)

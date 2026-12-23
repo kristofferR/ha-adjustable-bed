@@ -538,19 +538,36 @@ async def test_letting_go_of_flat_leaves_it_running(hass, ending) -> None:
     assert written(ctrl) == [FRAMES["auto_flat"]] * 3 + (END_AUTO if ending == "stop" else STOP)
 
 
-async def test_letting_go_of_a_motor_key_does_not_wait_for_a_stuck_write(hass) -> None:
+async def test_a_light_button_leaves_flat_running(hass) -> None:
+    async with _live(hass) as (coordinator, ctrl):
+        with virtual_clock():
+            await coordinator.async_execute_controller_command(lambda ctrl: ctrl.preset_flat())
+            held = _hold(coordinator, "light_toggle")
+            await asyncio.sleep(0.05)
+            await coordinator.async_release_hold("card", 1)
+            await asyncio.gather(held, return_exceptions=True)
+        assert written(ctrl) == [FRAMES["auto_flat"], *STOP, FRAMES["light_toggle"], *STOP]
+
+
+@pytest.mark.parametrize("after_flat", [False, True])
+async def test_letting_go_of_a_motor_key_does_not_wait_for_a_stuck_write(hass, after_flat) -> None:
     async with _live(hass) as (coordinator, ctrl):
         stopped_at = []
 
         async def write(_char, data, **_kwargs):
-            if data.hex() == FRAMES["back_up"]:
+            if data.hex() == FRAMES["legs_up"]:
                 await asyncio.Future()
             stopped_at.append(asyncio.get_running_loop().time())
 
-        ctrl.client.write_gatt_char.side_effect = write
         with virtual_clock():
-            held = _hold(coordinator, "back_up")
+            if after_flat:
+                await coordinator.async_execute_controller_command(lambda ctrl: ctrl.preset_flat())
+            ctrl.client.write_gatt_char.side_effect = write
+            held = _hold(coordinator, "legs_up")
             await asyncio.sleep(0.25)
+            released_at = asyncio.get_running_loop().time()
             await coordinator.async_release_hold("card", 1)
             await asyncio.gather(held, return_exceptions=True)
-        assert stopped_at == pytest.approx([0.35, 0.45])
+        # The key may not have reached the bed, so Flat may still run and is ended too.
+        offsets = [0, 0.2, 0.3] if after_flat else [0.1, 0.2]
+        assert stopped_at == pytest.approx([released_at + offset for offset in offsets])

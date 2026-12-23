@@ -40,12 +40,14 @@ NEUTRAL = FRAMES["stop"]
 END_AUTO = [(SIDE_LEFT, FRAMES["back_up"]), (SIDE_LEFT, NEUTRAL), (SIDE_LEFT, NEUTRAL)]
 
 
+@pytest.mark.parametrize("closing", [False, True])
 @pytest.mark.parametrize("route", ["bed", "cover"])
-async def test_stop_reconnects_a_side_whose_flat_outlives_its_link(hass, route) -> None:
+async def test_stop_reconnects_a_side_whose_flat_outlives_its_link(hass, route, closing) -> None:
     async with beds(hass, topology="sequential", connected=False) as made:
         pair, bed = made.pair, made.items[0]
         assert pair is not None
         links: list[list[str]] = []
+        closes, close = asyncio.Event(), asyncio.Event()
 
         async def connect(**kwargs):
             if bed.is_connected:
@@ -61,6 +63,14 @@ async def test_stop_reconnects_a_side_whose_flat_outlives_its_link(hass, route) 
             )
             bed._controller = CustomaticDemoController(bed)
             await bed._controller.start_notify()
+            disconnect = bed.client.disconnect.side_effect
+
+            async def slow_disconnect() -> None:
+                closes.set()
+                await close.wait()
+                await disconnect()
+
+            bed.client.disconnect.side_effect = slow_disconnect
             return True
 
         async def stop() -> None:
@@ -75,11 +85,18 @@ async def test_stop_reconnects_a_side_whose_flat_outlives_its_link(hass, route) 
         bed.async_ensure_connected.side_effect = connect
         bed.async_connect.side_effect = connect
         with virtual_clock():
-            await pair.async_execute_controller_command(
-                lambda ctrl: ctrl.preset_flat(), side="left"
+            flat = asyncio.create_task(
+                pair.async_execute_controller_command(lambda ctrl: ctrl.preset_flat(), side="left")
             )
-            assert not bed.is_connected
-            await stop()
+            await closes.wait()
+            if not closing:
+                close.set()
+                await flat
+                assert not bed.is_connected
+            stopping = asyncio.create_task(stop())
+            await asyncio.sleep(0)
+            close.set()
+            await asyncio.gather(flat, stopping)
             await stop()  # Nothing can still run: no third connection.
         assert links == [
             [FRAMES["auto_flat"], NEUTRAL, NEUTRAL],
