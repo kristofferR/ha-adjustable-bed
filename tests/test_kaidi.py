@@ -853,7 +853,7 @@ async def test_memory_programming_commands_use_variant_specific_profile(
         (KAIDI_VARIANT_SEAT_1_2, 134, "move_head_down", (123, 126, 124, 127)),
         (KAIDI_VARIANT_SEAT_1_2, 134, "move_back_stop", (3, 12)),
         # Head may have been started on the back's keys before the product was known.
-        (KAIDI_VARIANT_SEAT_1_2, 134, "move_head_stop", (124, 127, 3, 12)),
+        (KAIDI_VARIANT_SEAT_1_2, 134, "move_head_stop", (124, 127)),
         # One key lifts the whole upper body: HEAD on most beds, BACK on 142.
         (KAIDI_VARIANT_SEAT_1, 129, "move_back_up", (1, 3)),
         (KAIDI_VARIANT_SEAT_1, 142, "move_back_up", (122, 124)),
@@ -1102,7 +1102,7 @@ async def test_a_split_base_keeps_each_sides_massage_apart(mock_bleak_client: Ma
         await controller.set_massage_intensity("head", 40)
         await controller.set_massage_timer(15)
     assert shown(SIDE_LEFT) == (40, 15)
-    assert shown(SIDE_RIGHT) == (None, 0)
+    assert shown(SIDE_RIGHT) == (None, None)
 
     with controller.side_scope(SIDE_RIGHT):
         await controller.massage_toggle()

@@ -40,9 +40,9 @@ def floyd(mock_bleak_client: MagicMock) -> FloydController:
     # Queue pacing is tested independently, never wait on protocol timers here.
     original_send = controller._send
 
-    async def send(packet: bytes, cancel_event: asyncio.Event | None = None) -> None:
+    async def send(packet: bytes, cancel_event: asyncio.Event | None = None, **link) -> None:
         controller._next_write_at = 0
-        await original_send(packet, cancel_event)
+        await original_send(packet, cancel_event, **link)
 
     controller._send = send
     return controller
@@ -158,7 +158,7 @@ async def test_authentication_ping_identity_and_zero_target(floyd: FloydControll
     floyd.on_disconnect()
     packets: list[bytes] = []
 
-    async def send(packet: bytes, cancel_event=None) -> None:
+    async def send(packet: bytes, cancel_event=None, **_link) -> None:
         packets.append(packet)
         if packet[:2] == b"\x01\x16":
             notify(floyd, "010a00000000")
@@ -246,11 +246,24 @@ async def test_factory_selects_floyd_from_advertisement(hass, mock_bleak_client)
     assert isinstance(result, FloydController)
 
 
+async def test_a_release_never_moves_to_another_link(floyd: FloydController) -> None:
+    started, other = floyd._coordinator.client, MagicMock(is_connected=True, write_gatt_char=AsyncMock())
+
+    async def reconnect(*_args, **_kwargs) -> None:
+        floyd._coordinator.client = other
+
+    started.write_gatt_char.side_effect = reconnect
+    with pytest.raises(ConnectionError):
+        await floyd.hold_control("head_up", 1)
+    assert [call.args[1][11] for call in started.write_gatt_char.await_args_list] == [1]
+    other.write_gatt_char.assert_not_awaited()
+
+
 async def test_release_uses_started_target_after_topology_change(floyd: FloydController) -> None:
     original_send = floyd._send
 
-    async def send(packet: bytes, cancel_event=None) -> None:
-        await original_send(packet, cancel_event)
+    async def send(packet: bytes, cancel_event=None, **link) -> None:
+        await original_send(packet, cancel_event, **link)
         if packet[11] == 1:
             notify(floyd, "01020000000000000200")
 

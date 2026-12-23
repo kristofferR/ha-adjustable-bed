@@ -109,7 +109,6 @@ class KaidiController(BedController):
         self._write_with_response = True
         self._massage_active: set[str | None] = set()
         self._massage_mode_index = 0
-        self.forward_controller_state_updates(*self._massage_state(MASSAGE_TIMER_MINUTES, 0))
 
         entry_data = self._coordinator.entry.data
         cached_room_id = entry_data.get(CONF_KAIDI_ROOM_ID)
@@ -825,16 +824,13 @@ class KaidiController(BedController):
         return up, down, stop
 
     def _upper_stops(self, section: Literal["back", "head"]) -> tuple[int, ...]:
-        """The section's own release, then any other its motor may need.
-
-        A press made while the product was unknown used the head row, and an
-        unknown product may have either motor running.
-        """
+        """The section's own release. An unknown product may have either motor running."""
         profile = self._command_profile
-        stops = [self._upper_row(section)[2], profile.head_stop]
-        if self._product_id is None and profile.back_stop is not None:
-            stops.append(profile.back_stop)
-        return tuple(dict.fromkeys(stops))
+        own = self._upper_row(section)[2]
+        if self._product_id is not None:
+            return (own,)
+        stops = (own, profile.head_stop, profile.back_stop)
+        return tuple(dict.fromkeys(stop for stop in stops if stop is not None))
 
     async def move_head_up(self) -> None:
         await self._move_with_stop_command(self._head_keys, up=True)

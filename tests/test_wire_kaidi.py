@@ -164,11 +164,12 @@ def test_every_route_holds_and_releases_the_original_axes(instant: int) -> None:
             assert row["ended_ms"] == end
             presses = range(0, end, 107) if legacy else [50 if ending == "expire" else 0]
             assert row["before_release"] == len(presses)
-            # Comfy consumes the preempted gesture's release. Other routes
-            # follow it with the explicit STOP, including both Seat 1+2 banks.
+            # Comfy's STOP leaves out the axis the gesture just released. Other routes
+            # follow it with the whole STOP, including both Seat 1+2 banks.
             releases = cleanup
-            if ending == "stop" and app not in ("komfyd", "comfyds"):
-                releases += stop_all
+            if ending == "stop":
+                comfy = app in ("komfyd", "comfyds")
+                releases += stop_all.removeprefix(cleanup) if comfy else stop_all
             assert writes[name] == [
                 *((at, f"{header}{press}0000") for at in presses),
                 *(
@@ -185,7 +186,7 @@ def test_every_route_holds_and_releases_the_original_axes(instant: int) -> None:
         if sid == "kaidi:type134":  # HEAD keys lift the back, BACK keys the pillow end.
             assert _frames(trace, "back_stop") == [_SEAT + "030000", _SEAT + "0c0000"]
             assert _frames(trace, "head_stop") == [
-                _SEAT + code + "0000" for code in ("7c", "7f", "03", "0c")
+                _SEAT + code + "0000" for code in ("7c", "7f")
             ]
             assert _frames(trace, "cover:head_open")[0] == _SEAT + "7a0000"
 

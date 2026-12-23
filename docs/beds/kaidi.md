@@ -198,8 +198,6 @@ Other incoming routes have no bed-state consumer; raw diagnostics retain them.
   delay, then sends that motor's stop command with a fresh cancel event.
   Stop all sends each supported axis's release on the selected side or sides.
   While the product is not known, a Stop also releases the back and waist rows.
-  The Stop of Back or Head also releases the head row, which a press made before
-  the product was known would have used.
   The Rize, ISleep and Floyd Home apps send the misleadingly named
   `ALL_MOTOR_STOP` values from their Flat button, so Stop never sends them.
 - **Floyd Home:** one start, a timed hold, then the matching release to the

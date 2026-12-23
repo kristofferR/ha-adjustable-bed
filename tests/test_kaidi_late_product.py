@@ -169,7 +169,7 @@ async def test_a_head_without_a_key_is_refused_by_the_first_press(late_bed) -> N
 async def test_the_first_timed_move_uses_the_products_key(late_bed, lease: dict[str, object]) -> None:
     async with late_bed(KAIDI_VARIANT_SEAT_1, 134) as bed:
         await bed.timed_move(motor="head", direction="up", **lease)
-        assert set(bed.codes) == {122, 124, 3}
+        assert set(bed.codes) == {122, 124}
         assert bed.codes[0] == 122 and bed.codes[-1] != 122
 
 
@@ -184,6 +184,9 @@ async def test_the_first_timer_choice_uses_the_products_minutes(late_bed) -> Non
     async with late_bed(KAIDI_VARIANT_SEAT_3, 143) as bed:
         await bed.call("select", "select_option", "massage_timer", option="30 min")
         assert bed.codes == [91]
+        timer = _state(bed.hass, bed.entity_id("select", "massage_timer"))
+        assert timer.state == "30 min"
+        assert timer.attributes["options"] == ["Off", "10 min", "20 min", "30 min"]
 
 
 @pytest.mark.parametrize(

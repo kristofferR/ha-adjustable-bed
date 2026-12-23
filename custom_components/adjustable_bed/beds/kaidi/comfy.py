@@ -72,6 +72,8 @@ class ComfyController(KaidiAppController):
 
     def __init__(self, coordinator: AdjustableBedCoordinator) -> None:
         super().__init__(coordinator, validate_comfy_profile(coordinator.entry.data))
+        # The movement that sent the last release, and the axis it moved.
+        self._last_release: tuple[CommandContext, str | None] | None = None
         # ComfyDS explicitly starts with zero and retains the installed source
         # across reconnect. KomfyD's initial source is unestablished: await it.
         self._source = app_session(
@@ -565,12 +567,12 @@ class ComfyController(KaidiAppController):
         self._ordinary_guard()
         # The shared gesture captures side, destination, source and generation
         # for its release. Its wire target needs the app's -2 normalization.
+        axis = self._axis(axis)
         await self._gesture(
-            self._opcode(self._axis(axis) + ("_up" if up else "_down")),
-            self._opcode(self._axis(axis) + "_stop"),
+            self._opcode(axis + ("_up" if up else "_down")), self._opcode(axis + "_stop"), axis
         )
 
-    async def _gesture(self, opcode: int, release: int) -> None:
+    async def _gesture(self, opcode: int, release: int, axis: str | None = None) -> None:
         client, generation, target, own = self.client, self._generation, self._target, self._own
         assert target is not None and own is not None
         context = current_command_context()
@@ -595,40 +597,39 @@ class ComfyController(KaidiAppController):
                 and client
                 and client.is_connected
             ):
-                await self._settle_release(self._send_release(target, own, release, context))
+                await self._settle_release(self._send_release(target, own, release, context, axis))
 
     async def _send_release(
-        self, target: int, own: int, release: int, context: CommandContext | None
+        self, target: int, own: int, release: int, context: CommandContext | None, axis: str | None
     ) -> None:
         await self.write_command(
             codec.control(wire_target(target), own, release), cancel_event=asyncio.Event()
         )
         if context is not None:
             context.cleanup_stop_sent = True
+            self._last_release = (context, axis)
 
-    def _consume_preempted_release(self) -> bool:
+    def _released_by_preempted(self, axis: str) -> bool:
+        """Whether the movement this STOP ended has just released ``axis`` itself."""
         context = current_command_context()
-        if context is not None:
-            for preempted in context.preempted_contexts:
-                if preempted.cleanup_stop_sent:
-                    preempted.cleanup_stop_sent = False
-                    return True
-        return False
+        if context is None or self._last_release is None:
+            return False
+        owner, released = self._last_release
+        return released == axis and any(owner is ended for ended in context.preempted_contexts)
 
     async def _stop(self, axis: str) -> None:
-        if self._consume_preempted_release():
+        axis = self._axis(axis)
+        if self._released_by_preempted(axis):
             return
         if self._ready and self._target is not None and self._own is not None:
             self._ordinary_guard(release=True)
             await self._send_opcode(
-                self._opcode(self._axis(axis) + "_stop"),
+                self._opcode(axis + "_stop"),
                 cancel=asyncio.Event(),
                 required_route=self._mesh_route,
             )
 
     async def stop_all(self) -> None:
-        if self._consume_preempted_release():
-            return
         # Protocol-specific fan-out only; no fabricated global/memory STOP.
         await self._stop_axes(self.profile.axes)
 
