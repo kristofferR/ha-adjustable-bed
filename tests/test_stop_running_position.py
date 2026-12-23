@@ -181,11 +181,13 @@ async def test_stop_ends_a_position_with_the_apps_interrupt(
         assert await made.sent(stop) == always
         # The recall itself still ends with the ordinary STOP, which sets the bed moving.
         assert (await made.sent(flat))[-1] == ordinary
+        assert made.controller.reconnect_for_explicit_stop
         # The bed confirms nothing, so a second Stop interrupts again.
         for _ in range(2):
             assert await made.sent(stop) == [ordinary, interrupt]
         # Letting go of a motor key is not a Stop, and the key superseded the position.
         assert (await made.sent(head_up))[-1] == ordinary
+        assert not made.controller.reconnect_for_explicit_stop
         assert await made.sent(stop) == always
 
 

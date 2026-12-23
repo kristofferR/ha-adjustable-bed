@@ -191,6 +191,8 @@ class StarcodeM5X5Controller(RunningPosition, StarcodeGroupMember):
     """One address and sender; accessory groups keep independent coordinators."""
 
     _write_with_response = False
+    position_frames = _packets(_RECALLS)
+    motor_frames = _packets(_MOTORS)
 
     def __init__(
         self, coordinator: AdjustableBedCoordinator, *, profile: str, device_name: str | None = None
