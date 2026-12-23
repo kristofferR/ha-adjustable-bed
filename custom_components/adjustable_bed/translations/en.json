@@ -26998,7 +26998,7 @@
       "message": "Choose the mattress receiver whose Bluetooth name starts with FAP and select the matching size and layout."
     },
     "solaire_stop_unavailable": {
-      "message": "Home Assistant cancelled what had not been sent. This pump has no Stop command, so it may still be running. Its instructions say that pressing any button ends the adjustment. Press Increase or Decrease once, then check the pump activity."
+      "message": "Home Assistant cancelled what had not been sent. This pump has no Stop command, so it may still be running. Check the pump activity first. If it shows the pump inflating or deflating, press Increase or Decrease once: the app's instructions say that any button ends the adjustment. If the pump has stopped, that press starts a new one."
     },
     "solaire_gatt": {
       "message": "The mattress receiver does not provide the required Bluetooth write and notification channel."

@@ -388,9 +388,10 @@ applies to the whole mattress.
 **Increase** and **Decrease** start the pump and leave it running. **Recall**
 runs until the pump reaches the saved pressure. The app's instructions say that
 pressing any button stops the pump, and that is the only way the app has to end
-a run early. In Home Assistant, press **Increase** or **Decrease** once more and
-check **Pump activity**. If the pump has already stopped, that press starts a new
-adjustment. **Pump activity** shows only what the pump reports, and it becomes
+a run early. In Home Assistant, check **Pump activity** first. If the pump is
+inflating or deflating, press **Increase** or **Decrease** once and check again.
+If it has already stopped, do not press: that would start a new adjustment.
+**Pump activity** shows only what the pump reports, and it becomes
 unknown when Home Assistant is not connected.
 
 #### Timing
