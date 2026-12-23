@@ -4422,8 +4422,11 @@ def _ibedflex_seed(
     _hass: HomeAssistant, data: Mapping[str, Any], discovered: BluetoothServiceInfoBleak | None,
 ) -> dict[str, Any]:
     """Preselect the type the app opens for the mattress's Bluetooth name."""
-    if discovered and discovered.name:
-        return {CONF_PRODUCT_TYPE: ibedflex.model_for(discovered.name), **data}
+    from .bluetooth_transport import advertised_local_name
+
+    # Home Assistant's own name can be an older or chosen one.
+    if discovered and (name := advertised_local_name(discovered) or discovered.name):
+        return {CONF_PRODUCT_TYPE: ibedflex.model_for(name), **data}
     return dict(data)
 
 

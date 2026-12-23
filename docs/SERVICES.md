@@ -38,7 +38,7 @@ For named raise/lower/stop voice commands and Apple Home controls, see
 | [`adaptiq_profile`](#adaptiq_profile) | Adaptiq Sleep firmness profile | Apply firmness settings, import a comfort code or manage automatic posture presets on one mattress. |
 | [`auto_pilot_2`](#auto_pilot_2) | Auto Pilot 2.0 mattress | Adjust firmness, set profiles, calibrate or read live values. |
 | [`aireloom_adapt`](#aireloom_adapt) | Aireloom Adapt / React mattress | Apply firmness, read pressure, manage sleep recordings or test an empty mattress. |
-| [`ibedflex_mattress`](#ibedflex_mattress) | iBedFLEX mattress | Sets the firmness of each zone, copies one side to the other, or changes the bed key. |
+| [`ibedflex_mattress`](#ibedflex_mattress) | iBedFLEX and BlueTec mattress | Sets the firmness of each zone, copies one side to the other, or changes the bed key. |
 | [`aeroflex_aroma_timers`](#aeroflex_aroma_timers) | Set Aeroflex aroma timers | Sets aromatherapy durations after the receiver reports the accessory. |
 | [`set_alarm`](#set_alarm) | Set alarm | Sets or turns off the alarm stored in the bed. Each bed accepts only the options its own app offers; Home Assistant checks every selected bed before changing any. |
 | [`baseremote_settings`](#baseremote_settings) | Base Remote: color and receiver group | Sets the light color of a Base Remote bed, or changes the Bluetooth group stored in its receiver. |
@@ -2173,18 +2173,18 @@ Use [`set_alarm`](#set_alarm) for the layout’s alarm.
 The [Hush Base guide](beds/hush-base.md#configuration-actions) explains each
 operation and how to add the separate sleep sensor and remote.
 
-## iBedFLEX
+## iBedFLEX and BlueTec
 
 ### `ibedflex_mattress`
 
-Run one operation on a connected [iBedFLEX](beds/aireloom-adapt.md#ibedflex)
+Run one operation on a connected [iBedFLEX or BlueTec](beds/aireloom-adapt.md#ibedflex)
 mattress. Use an administrator account. Send the inputs in `settings`, which Home
 Assistant keeps out of its service event.
 
 | Operation | Settings and effect |
 |---|---|
-| `set_zones` | Sets each zone of a side. `levels` lists one firmness for each zone from head to foot: six on a 12-tube mattress, two on a 4-tube one. `mattress_side` is `left`, `right` or `both`, and is needed when you control both sides. `weight` (kg) and `height` (cm) optionally send body data first. |
-| `copy_side` | Gives the other half the firmness of `mattress_side`. For a Smart Pro mattress set to one sleeper across both sides. |
+| `set_zones` | Sets each zone of a side. `levels` lists one firmness for each zone from head to foot: six on a 12-tube mattress, two on a 4-tube one. Mattresses with readings only have none. `mattress_side` is `left`, `right` or `both`, and is needed when you control both sides. `weight` (kg) and `height` (cm) optionally send body data first. |
+| `copy_side` | Gives the other half the firmness of `mattress_side`. For the `NGmatt` and `WTC-X1` types, set to one sleeper across both sides. |
 | `set_user_code` | Sets a new four-digit bed key, `user_code`, on the mattress and in Home Assistant. Needs `confirmed: true`. |
 | `reset_user_code` | Removes the bed key from the mattress and from Home Assistant. Needs `confirmed: true`. |
 

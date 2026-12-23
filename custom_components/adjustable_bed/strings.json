@@ -834,7 +834,7 @@
           "lattoflex_receiver": "Confirm that the Lattoflex app controls the selected address over Bluetooth.",
           "jd_jingzao_receiver": "Confirm that the stock JD Jingzao app controls this exact bed over Bluetooth. Select the Normal or Plus layout shown for the bed in the app.",
           "auto_pilot_layout": "Match the app. Only include sides that are yours or unassigned.",
-          "ibedflex_layout": "Choose the same as in the iBedFLEX app. It decides which sides Home Assistant can adjust.",
+          "ibedflex_layout": "Choose the same as in the iBedFLEX or BlueTec app. It decides which sides Home Assistant can adjust.",
           "product_type": "The product, model or layout the app shows for this bed.",
           "shus_lift_layout": "Choose the lift layout shown in the SHUS app.",
           "fitbed_extras": "Turn on if the FitBed app shows an adjustment speed button for this mattress.",
@@ -998,7 +998,7 @@
       },
       "verify_ibedflex_code": {
         "title": "Enter the bed key",
-        "description": "**{name}** is protected with a bed key. Enter the four-digit key you use in the iBedFLEX app.\n\nIf nobody remembers it, reset the bed key in the app first, then start again.",
+        "description": "**{name}** is protected with a bed key. Enter the four-digit key you use in the iBedFLEX or BlueTec app.\n\nIf nobody remembers it, reset the bed key in the app first, then start again.",
         "data": {
           "ibedflex_user_code": "Bed key"
         },
@@ -1888,7 +1888,7 @@
           "lattoflex_receiver": "Confirm that the Lattoflex app controls the selected address over Bluetooth.",
           "jd_jingzao_receiver": "Confirm that the stock JD Jingzao app controls this exact bed over Bluetooth. Select the Normal or Plus layout shown for the bed in the app.",
           "auto_pilot_layout": "Match the app. Only include sides that are yours or unassigned.",
-          "ibedflex_layout": "Choose the same as in the iBedFLEX app. It decides which sides Home Assistant can adjust.",
+          "ibedflex_layout": "Choose the same as in the iBedFLEX or BlueTec app. It decides which sides Home Assistant can adjust.",
           "product_type": "The product, model or layout the app shows for this bed.",
           "shus_lift_layout": "Choose the lift layout shown in the SHUS app.",
           "fitbed_extras": "Turn on if the FitBed app shows an adjustment speed button for this mattress.",
@@ -2233,7 +2233,7 @@
           "sleeptracker_restricted": "Leave off. Turn on only if the app connects to this processor without signing in.",
           "furnimove_remote": "The handset ID printed on your remote or shown in the FurniMove / OKIN Smart Remote app.",
           "auto_pilot_layout": "Match the app. Only include sides that are yours or unassigned.",
-          "ibedflex_layout": "Choose the same as in the iBedFLEX app. It decides which sides Home Assistant can adjust.",
+          "ibedflex_layout": "Choose the same as in the iBedFLEX or BlueTec app. It decides which sides Home Assistant can adjust.",
           "product_type": "The product, model or layout the app shows for this bed.",
           "shus_lift_layout": "Choose the lift layout shown in the SHUS app.",
           "fitbed_extras": "Turn on if the FitBed app shows an adjustment speed button for this mattress.",
@@ -2551,7 +2551,7 @@
           "sleeptracker_restricted": "Leave off. Turn on only if the app connects to this processor without signing in.",
           "furnimove_remote": "The handset ID printed on your remote or shown in the FurniMove / OKIN Smart Remote app.",
           "auto_pilot_layout": "Match the app. Only include sides that are yours or unassigned.",
-          "ibedflex_layout": "Choose the same as in the iBedFLEX app. It decides which sides Home Assistant can adjust.",
+          "ibedflex_layout": "Choose the same as in the iBedFLEX or BlueTec app. It decides which sides Home Assistant can adjust.",
           "product_type": "The product, model or layout the app shows for this bed.",
           "shus_lift_layout": "Choose the lift layout shown in the SHUS app.",
           "fitbed_extras": "Turn on if the FitBed app shows an adjustment speed button for this mattress.",
@@ -21532,7 +21532,7 @@
       }
     },
     "ibedflex_mattress": {
-      "name": "iBedFLEX mattress",
+      "name": "iBedFLEX and BlueTec mattress",
       "description": "Sets the firmness of each zone, copies one side to the other, or changes the bed key.",
       "fields": {
         "device_id": {
@@ -25174,7 +25174,10 @@
       "message": "No zone needs a refill."
     },
     "ibedflex_copy": {
-      "message": "Copying a side needs a Smart Pro mattress set to one sleeper across both sides, with a saved firmness on that side."
+      "message": "Copying a side needs an NGmatt or WTC-X1 type mattress set to one sleeper across both sides, with a saved firmness on that side."
+    },
+    "ibedflex_no_firmness": {
+      "message": "This mattress has no firmness control in its app. Home Assistant shows its readings only."
     },
     "ibedflex_zones": {
       "message": "Give one firmness for each zone, from head to foot. This mattress has {count} zones on each side."
@@ -25742,7 +25745,7 @@
         "step": {
           "init": {
             "title": "Enter the bed key for {name}",
-            "description": "**{name}** refused the bed key Home Assistant uses, so its controls do not work. Enter the four-digit key from the iBedFLEX app. Home Assistant saves it and reconnects.\n\nIf nobody remembers it, reset it in the app or with the **iBedFLEX mattress** action.",
+            "description": "**{name}** refused the bed key Home Assistant uses, so its controls do not work. Enter the four-digit key from the iBedFLEX or BlueTec app. Home Assistant saves it and reconnects.\n\nIf nobody remembers it, reset it in the app or with the **iBedFLEX and BlueTec mattress** action.",
             "data": {
               "ibedflex_user_code": "Bed key"
             }

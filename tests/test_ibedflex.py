@@ -1,4 +1,4 @@
-"""iBedFLEX: every type and arrangement, the user code, and work no frame stops."""
+"""iBedFLEX and BlueTec: every type and arrangement, the user code, and work no frame stops."""
 
 from __future__ import annotations
 
@@ -112,7 +112,13 @@ def test_leak_verdict(zones, result):
 
 @pytest.mark.parametrize(
     ("name", "first", "seed"),
-    (("NGM-LC", "ibedflex", "NGM-LC"), ("NGmatt", "ibedflex", "NGmatt"), ("Mattress", "aireloom_adapt", "NGmatt")),
+    (
+        ("NGM-LC", "ibedflex", "NGM-LC"),
+        ("NGmatt", "ibedflex", "NGmatt"),
+        ("ERA-TP", "ibedflex", "NGmatt"),
+        ("WTC-02", "ibedflex", "NGM-WF"),
+        ("Mattress", "aireloom_adapt", "NGmatt"),
+    ),
 )
 def test_new_setup_offers_both_apps(mock_bluetooth_service_info, name, first, seed):
     info = mock_bluetooth_service_info
@@ -120,12 +126,64 @@ def test_new_setup_offers_both_apps(mock_bluetooth_service_info, name, first, se
     info.service_uuids = [PREFIX + "ffeeddccbbaa"]
     result = detect_new_bed(info)
     assert result.bed_type == first and result.confidence < 0.5
-    assert {result.bed_type, *(result.ambiguous_types or ())} == {"ibedflex", "aireloom_adapt"}
+    shared = {"auto_pilot_2"} if name.startswith("WTC-") else set()
+    assert {result.bed_type, *(result.ambiguous_types or ())} == {"ibedflex", "aireloom_adapt"} | shared
     # A mattress already set up on Aireloom Adapt is not asked about it.
     assert detect_bed_type_detailed(info).bed_type == "aireloom_adapt"
     assert not detect_bed_type_detailed(info).ambiguous_types
     seeded = SETUP_PROFILES["ibedflex"].seed
     assert seeded is not None and seeded(MagicMock(), {}, info)["product_type"] == seed
+
+
+@pytest.mark.parametrize(
+    ("name", "offered", "seed"),
+    (
+        ("WTC-X5", ["auto_pilot_2", "ibedflex"], "wtc_x"),
+        ("WTC-X3", ["auto_pilot_2", "ibedflex"], "wtc_x_readings"),
+        ("WTC-X61B", ["auto_pilot_2", "ibedflex"], "wtc_x"),
+        ("BCG", ["auto_pilot_2", "ibedflex"], "NGmatt"),
+        ("wtc-x5", ["ibedflex"], "NGmatt"),
+        ("WTC-X5 2", ["auto_pilot_2"], None),
+        ("IoT-Mattress", ["auto_pilot_2"], None),
+        ("IoT-X1", ["auto_pilot_2"], None),
+    ),
+)
+def test_names_bluetec_finds_without_the_service(mock_bluetooth_service_info, name, offered, seed):
+    info = mock_bluetooth_service_info
+    info.name, info.manufacturer_data, info.raw, info.service_uuids = name, {}, b"", []
+    result = detect_new_bed(info)
+    assert [result.bed_type, *(result.ambiguous_types or ())] == offered
+    assert result.confidence < 0.5
+    configured = detect_bed_type_detailed(info)
+    assert configured.bed_type != "ibedflex" and not configured.ambiguous_types
+    seeded = SETUP_PROFILES["ibedflex"].seed
+    if seed and seeded:
+        assert seeded(MagicMock(), {}, info)["product_type"] == seed
+
+
+@pytest.mark.parametrize(("name", "model", "frame"), v.NAMES)
+def test_bluetec_names_get_the_frame_their_type_takes(name, model, frame):
+    assert app.model_for(name) == model
+    bed = app.Mattress(app.MODELS[model], app.LAYOUTS["left"])
+    if frame is not None:
+        assert bed.firmness("left", (2,) * 6).hex() == frame
+    assert bed.model.firmness is (frame is not None)
+
+
+def test_odd_stored_words():
+    values = wire.stored_profile(bytes.fromhex(v.STORED_ODD))
+    assert [value.value for value in values] == [-10, 10, 10, -6, -3, 63, 64, 127, -128, 0, -1, 0]
+    assert [value.unit for value in values] == ["s"] * 7 + ["mb"] * 3 + ["s", "mb"]
+
+
+def test_the_advertised_name_beats_an_older_one(mock_bluetooth_service_info):
+    info = mock_bluetooth_service_info
+    info.name, info.manufacturer_data, info.service_uuids = "NGmatt", {}, []
+    info.raw = b"\x07\x09WTC-X3"
+    result = detect_new_bed(info)
+    assert [result.bed_type, *(result.ambiguous_types or ())] == ["auto_pilot_2", "ibedflex"]
+    seeded = SETUP_PROFILES["ibedflex"].seed
+    assert seeded and seeded(MagicMock(), {}, info)["product_type"] == "wtc_x_readings"
 
 
 async def test_setup_asks_for_the_code_only_when_the_default_is_refused(hass):
@@ -248,6 +306,8 @@ async def test_every_type_and_arrangement(setup, model, layout):
             "ibedflex_firmness": "both", "ibedflex_firmness_left": "left", "ibedflex_firmness_right": "right",
         },
     }[layout]
+    if model == "wtc_x_readings":
+        selects = {}
     assert bed.keys("select") == selects.keys()
     for key, side in selects.items():
         for number, level in enumerate(LEVELS):
@@ -262,14 +322,16 @@ async def test_every_type_and_arrangement(setup, model, layout):
     }[layout]
     for suffix, side in sessions.items():
         assert await bed.call("button", "press", "ibedflex_end_session" + suffix) == [v.SESSIONS[side]]
-    assert await bed.call("button", "press", "ibedflex_send_layout") == [
-        v.ONE_SLEEPER if layout == "one_sleeper" else v.TWO_SLEEPERS
-    ]
-    zones = {"NGmatt": 6, "NGM-LC": 2, "NGM-WF": 0}[model]
+    arrangement = v.ONE_SLEEPER if layout == "one_sleeper" else v.TWO_SLEEPERS
+    if model == "wtc_x_readings":
+        arrangement = v.SHORT["one_sleeper" if layout == "one_sleeper" else "two_sleepers"]
+    assert await bed.call("button", "press", "ibedflex_send_layout") == [arrangement]
+    assert bed.state("sensor", "ibedflex_activity").state == "idle"
+    zones = {"NGmatt": 6, "NGM-LC": 2}.get(model, 0)
     halves = {"left": (0,), "single": (0,), "right": (6,)}.get(layout, (0, 6))
     shown = {f"aireloom_adapt_pressure_{half + zone + 1}" for half in halves for zone in range(zones)}
     assert {key for key in bed.keys("sensor") if "pressure" in key} == shown
-    assert ("ibedflex_refill" in bed.keys("button")) == (model != "NGM-WF")
+    assert ("ibedflex_refill" in bed.keys("button")) == (model in ("NGmatt", "NGM-LC"))
     sides = {"left": {"bed_presence", "body_movement"}}
     sides["single"] = sides["right"] = sides["left"]
     expected = sides.get(layout) or {f"{k}_{s}" for k in ("bed_presence", "body_movement") for s in ("left", "right")}
@@ -293,6 +355,44 @@ async def test_live_status_and_stored_firmness(setup):
     await bed.call("select", "select_option", "ibedflex_firmness_left", option="firm")
     assert bed.state("select", "ibedflex_firmness").state == "unknown"
     assert bed.state("select", "ibedflex_firmness_right").state == "soft"
+
+
+@pytest.mark.parametrize("model", ("wtc_x", "wtc_x_readings"))
+async def test_sensor_status(setup, model):
+    bed = await setup(model)
+    bed.notify(wire.STATUS, bytes.fromhex(v.SENSOR_STATUS))
+    await bed.hass.async_block_till_done()
+    for key in ("bed_presence_left", "bed_presence_right", "body_movement_left", "body_movement_right"):
+        assert bed.state("binary_sensor", key).state == "on"
+    state = bed.coordinator.controller_state
+    assert [state[key] for key in module.RECORDING] == ["recording", "standby"]
+    # Someone is on it.
+    bed.bed.status = lambda: bytes.fromhex(v.SENSOR_STATUS)
+    with pytest.raises(ServiceValidationError, match="Get off"):
+        await bed.coordinator.async_execute_controller_command(module.IBedFlex.test_leaks)
+    # An unreadable status does not leave an older empty one to go by.
+    bed.notify(wire.STATUS, bytes(20))
+    bed.bed.status = lambda: bytes(5)
+    with pytest.raises(ServiceValidationError, match="Get off"):
+        await bed.coordinator.async_execute_controller_command(module.IBedFlex.test_leaks)
+
+
+async def test_readings_only_mattress_never_gets_a_firmness_frame(setup):
+    bed = await setup("wtc_x_readings")
+    for operation, settings in (
+        ("set_zones", {"mattress_side": "left", "levels": list(LEVELS)}),
+        ("copy_side", {"mattress_side": "left"}),
+    ):
+        with pytest.raises(ServiceValidationError):
+            await bed.action("ibedflex_mattress", operation=operation, settings=settings)
+        assert bed.writes == []
+    answer(bed, v.SHORT_FAILED)
+    with pytest.raises(HomeAssistantError):
+        await bed.call("button", "press", "ibedflex_send_layout")
+    assert bed.state("sensor", "ibedflex_activity").state == "failed"
+    answer(bed, v.SHORT_DONE)
+    assert await bed.call("button", "press", "ibedflex_send_layout") == [v.SHORT["two_sleepers"]]
+    assert bed.state("sensor", "ibedflex_activity").state == "idle"
 
 
 async def test_zone_action(setup):

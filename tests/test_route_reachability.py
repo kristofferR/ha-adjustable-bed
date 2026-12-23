@@ -2272,14 +2272,15 @@ def ibedflex_cases() -> Iterator[Case]:
             "two_sleepers": (tuple(v.SESSIONS), tuple(v.SESSIONS), v.TWO_SLEEPERS),
             "single": (("left",), ("both",), v.TWO_SLEEPERS),
         }[layout]
+        short = model == "wtc_x_readings"
         rows = {
             f"{side} {level}": bytes.fromhex(mode[:4] + frame[4:])
-            for side in sides
+            for side in (() if short else sides)
             for level, frame in enumerate(v.MATRIX[model, side])
         }
         rows |= {f"end {side}": bytes.fromhex(v.SESSIONS[side]) for side in sessions}
         rows |= {
-            "arrangement": bytes.fromhex(mode),
+            "arrangement": bytes.fromhex(v.SHORT[layout] if short else mode),
             "leak test": bytes.fromhex(v.LEAK_SINGLE if layout == "single" else v.LEAK_TWO_SIDES),
             "set code": bytes.fromhex(v.SET_1234),
             "reset code": bytes.fromhex(v.RESET),

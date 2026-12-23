@@ -1,4 +1,7 @@
-"""iBedFLEX 3.2.2: tube mattress types, sleeping arrangements and firmness levels."""
+"""iBedFLEX 3.2.2 and BlueTec 3.2.6: mattress types, sleeping arrangements and firmness levels.
+
+Both apps share one code base. BlueTec knows more Bluetooth names.
+"""
 
 from __future__ import annotations
 
@@ -7,6 +10,7 @@ from typing import Final
 
 from ..codec import aireloom_adapt as wire
 from ..codec.auto_pilot_2 import legacy_progress
+from ..codec.auto_pilot_2 import status as sensor_status
 from ..execution import ExecutionCapabilities
 
 # Settings outside the shared keys.
@@ -22,11 +26,14 @@ _DEFLATE: Final = ((-10, -6), (-6, -3))
 BEFORE_FIRMNESS: Final = 1.5
 FIRST_REPLY: Final = 15
 WORKING: Final = 750
+WORKING_SHORT: Final = 15
 # Reports that the mattress accepted a firmness frame or is still working on it.
 _ACCEPTED, _PART_ONE, _ZONE_PROGRESS, _PART_TWO, _ACK = 0x00, 0xE4, 0xE5, 0xE6, 0xF0
 PROGRESS_REPORTS: Final = frozenset({_PART_ONE, _ZONE_PROGRESS, _PART_TWO})
 WORKING_REPORTS: Final = PROGRESS_REPORTS | {_ACCEPTED, _ACK}
 FAILED: Final = 0xE3
+# The third session state of the tube status.
+STATES_RECORDING: Final = 2
 
 TEST_STARTED, TEST_PROGRESS, TEST_ZONES, TEST_ENDED, TEST_FAILED = 0xA0, 0xA2, 0xC0, 0xC2, 0xFF
 
@@ -34,8 +41,8 @@ TEST_STARTED, TEST_PROGRESS, TEST_ZONES, TEST_ENDED, TEST_FAILED = 0xA0, 0xA2, 0
 @dataclass(frozen=True, slots=True)
 class Model:
     title: str
-    # Bluetooth name the app selects this type by. Every other name is the 12 tube type.
-    name: str
+    # Exact Bluetooth names of this type. Any other name is the first type.
+    names: tuple[str, ...]
     # The four pressures in millibar, after the two timed levels.
     pressures: tuple[int, int, int, int]
     # Lowest measured pressure per target before the app refills a zone, then its default.
@@ -44,6 +51,12 @@ class Model:
     zones: int = ZONES
     live_zones: int = ZONES
     refills: bool = True
+    # The app copies one side to the other on its default type only.
+    copies: bool = False
+    # Twelve tubes in the status frame, or two motion sensors.
+    tube_status: bool = True
+    # False where the frame is cut to its first four bytes, which hold no firmness.
+    firmness: bool = True
 
     def frame_values(self, levels: tuple[int, ...]) -> tuple[int, ...]:
         """One side's six tube values. Tubes this type lacks stay 0."""
@@ -57,14 +70,15 @@ class Model:
 
 MODELS: Final = {
     "NGmatt": Model(
-        "Smart Pro: 12 tubes (Bluetooth name NGmatt or any other)",
-        "NGmatt",
+        "12 tubes, such as Smart Pro (Bluetooth name NGmatt or any other)",
+        ("NGmatt", "RZT-4V", "RZT-6V", "RZT-12", "ERA-TP", "WTC-00", "WTC-04", "BCG"),
         (10, 30, 70, 127),
         (6, 22, 40, 80, 2),
+        copies=True,
     ),
     "NGM-LC": Model(
-        "Smart: 4 tubes (Bluetooth name NGM-LC)",
-        "NGM-LC",
+        "4 tubes, such as Smart (Bluetooth name NGM-LC)",
+        ("NGM-LC",),
         (15, 30, 70, 126),
         (10, 25, 40, 80, 7),
         zones=2,
@@ -72,14 +86,39 @@ MODELS: Final = {
     ),
     # The app draws no tubes for this type, but writes all of them.
     "NGM-WF": Model(
-        "Bluetooth name NGM-WF",
-        "NGM-WF",
+        "Bluetooth name NGM-WF, RZT-TP, WTC-01, WTC-02 or WTC-03",
+        ("NGM-WF", "RZT-TP", "WTC-01", "WTC-02", "WTC-03"),
         (15, 30, 70, 126),
         (0, 0, 0, 0, 0),
         live_zones=0,
         refills=False,
     ),
+    "wtc_x": Model(
+        "Bluetooth name WTC-X1, X2, X2V, X5, X6A, X6B, X61B or X6BT",
+        ("WTC-X1", "WTC-X2", "WTC-X2V", "WTC-X5", "WTC-X6A", "WTC-X6B", "WTC-X61B", "WTC-X6BT"),
+        (10, 30, 70, 127),
+        (0, 0, 0, 0, 0),
+        live_zones=0,
+        refills=False,
+        copies=True,
+        tube_status=False,
+    ),
+    # Their motion sensor board takes the sleeping arrangement, but no firmness.
+    "wtc_x_readings": Model(
+        "Bluetooth name WTC-X0A, X3, X3V, X3H, X4A or X4B (readings only, no firmness)",
+        ("WTC-X0A", "WTC-X3", "WTC-X3V", "WTC-X3H", "WTC-X4A", "WTC-X4B"),
+        (0, 0, 0, 0),
+        (0, 0, 0, 0, 0),
+        live_zones=0,
+        refills=False,
+        tube_status=False,
+        firmness=False,
+    ),
 }
+# BlueTec finds these by name alone, in any case. The rest need the mattress service.
+FOUND_BY_NAME: Final = frozenset(
+    {"WTC-04", "BCG", *MODELS["wtc_x"].names, *MODELS["wtc_x_readings"].names}
+)
 
 
 @dataclass(frozen=True, slots=True)
@@ -114,7 +153,7 @@ LAYOUTS: Final = {
         ("left", "right"),
         ("both", "left", "right"),
     ),
-    "single": Layout("Single mattress (90 or 120 cm)", ("left",), ("left",), ("both",)),
+    "single": Layout("Single mattress (120 cm or narrower)", ("left",), ("left",), ("both",)),
 }
 REFILL_MODE: Final = 0x0F
 
@@ -153,6 +192,12 @@ class Mattress:
 
     def frame(self, values: tuple[int, ...]) -> bytes:
         return wire.profile(self.layout.mode, values)
+
+    @property
+    def arrangement(self) -> bytes:
+        """The sleeping arrangement alone, with no firmness for any tube."""
+        frame = self.frame((0,) * 2 * ZONES)
+        return frame if self.model.firmness else frame[:4]
 
     def level(self, side: str, targets: tuple[wire.Value, ...]) -> str | None:
         """The one level every zone of ``side`` is set to, or None."""
@@ -198,8 +243,26 @@ class Mattress:
 
 
 def model_for(name: str | None) -> str:
-    """The type the app picks for a Bluetooth name."""
-    return name if name in MODELS else "NGmatt"
+    """The type for a Bluetooth name. BlueTec decides where only it knows the name."""
+    return next((key for key, model in MODELS.items() if name in model.names), "NGmatt")
+
+
+def motion_status(data: bytes) -> wire.Status | None:
+    """The status of a mattress with two motion sensors, in the shape of the tube one."""
+    if (sample := sensor_status(data, angles=True)) is None:
+        return None
+    left, right = sample.presence
+    return wire.Status(
+        pressures=(0,) * 2 * ZONES,
+        presence=(right, left),
+        states=(
+            STATES_RECORDING * sample.sessions[0],
+            STATES_RECORDING * sample.sessions[1],
+        ),
+        occupied=0,
+        movement=0b1111 * sample.moving[0] | (0b1111 << ZONES) * sample.moving[1],
+        since_movement=sample.last_movement,
+    )
 
 
 def firmware(data: bytes) -> tuple[str, str]:

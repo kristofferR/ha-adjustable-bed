@@ -543,6 +543,7 @@ from .profiles.aeroflex import SCAN_NAME as AEROFLEX_SCAN_NAME
 from .profiles.ai_bed import ADAPTIVE_MODELS as AI_BED_ADAPTIVE_MODELS
 from .profiles.ai_bed import ROUTE_CHOICES as AI_BED_ROUTES
 from .profiles.ativita import PROFILES as ATIVITA_PROFILES
+from .profiles.auto_pilot_2 import PREFIXES as AUTO_PILOT_2_NAMES
 from .profiles.bedgear import eligible as bedgear_eligible
 from .profiles.bedgear import ergobed_eligible
 from .profiles.bobpowerbase import PROFILE_CHOICES as BOB_PROFILES
@@ -557,6 +558,8 @@ from .profiles.easyctrl import advertised_model as easyctrl_model
 from .profiles.ergobq import product as ergobq_product
 from .profiles.fangchuibo import MODULE_NAME as FANGCHUIBO_MODULE_NAME
 from .profiles.flexirest import accepts_name as accepts_flexirest_name
+from .profiles.ibedflex import FOUND_BY_NAME as IBEDFLEX_NAMES
+from .profiles.ibedflex import MODELS as IBEDFLEX_MODELS
 from .profiles.king_care import identify as king_care_model
 from .profiles.kingtronic import SCAN_SERVICE as KINGTRONIC_SCAN_SERVICE
 from .profiles.langjue import (
@@ -1290,7 +1293,7 @@ BED_TYPE_DISPLAY_NAMES: dict[str, str] = {
     BED_TYPE_LOGICDATA_APP: "MOTIONrelax and Sleep Smart apps (LOGICDATA)",
     BED_TYPE_AUTO_PILOT_2: "Auto Pilot 2.0 (Diamond Mattress)",
     BED_TYPE_AIRELOOM_ADAPT: "Aireloom Adapt / React (mattress)",
-    BED_TYPE_IBEDFLEX: "iBedFLEX app (tube mattress)",
+    BED_TYPE_IBEDFLEX: "iBedFLEX and BlueTec apps (tube mattress)",
     BED_TYPE_AIRWAVY: "AirWavy app (air mattress)",
     BED_TYPE_ADAPTIQ: "Adaptiq Sleep (Swiss Sense)",
     BED_TYPE_LOGICDATA_AIR_PUMP: "Logicdata Sleep Smart air mattress pump",
@@ -2314,18 +2317,35 @@ def _detect_with_first_pass(
         return DetectionResult(BED_TYPE_LENART_WALL_BED, 0.99, ["name:lenart_wall_bed"])
     if first.name(BED_TYPE_AUPING):
         return DetectionResult(BED_TYPE_AUPING, 0.9, ["name:auping"])
+    # A new setup goes by the name on the air. Home Assistant's own can be an older one.
+    name = ""
+    if new_device and isinstance(
+        aired := advertised_local_name(service_info) or service_info.name, str
+    ):
+        name = aired
+    diamond = first.name(BED_TYPE_AUTO_PILOT_2) or name.startswith(AUTO_PILOT_2_NAMES)
     if first.service(BED_TYPE_AIRELOOM_ADAPT):
         apps = [BED_TYPE_AIRELOOM_ADAPT]
         if new_device:
-            # Both apps know this service. Only iBedFLEX tells mattress types apart by name.
-            apps.insert(0 if first.name(BED_TYPE_IBEDFLEX) else 1, BED_TYPE_IBEDFLEX)
+            # Both apps know this service. Only iBedFLEX and BlueTec go by the name as well.
+            named = any(name in model.names for model in IBEDFLEX_MODELS.values())
+            apps.insert(0 if named else 1, BED_TYPE_IBEDFLEX)
+            if diamond:
+                apps.append(BED_TYPE_AUTO_PILOT_2)
         return DetectionResult(
             apps[0], 0.3, [f"service:{apps[0]}"], ambiguous_types=apps[1:] or None
         )
     if first.name(BED_TYPE_AIRWAVY):
         return DetectionResult(BED_TYPE_AIRWAVY, 0.9, ["name:airwavy"])
-    if first.name(BED_TYPE_AUTO_PILOT_2):
-        return DetectionResult(BED_TYPE_AUTO_PILOT_2, 0.3, ["name:auto_pilot_2"])
+    # BlueTec finds these by name alone. A mattress already set up is not asked about it.
+    bluetec = name.upper() in IBEDFLEX_NAMES
+    if diamond:
+        return DetectionResult(
+            BED_TYPE_AUTO_PILOT_2, 0.3, ["name:auto_pilot_2"],
+            ambiguous_types=[BED_TYPE_IBEDFLEX] if bluetec else None,
+        )
+    if bluetec:
+        return DetectionResult(BED_TYPE_IBEDFLEX, 0.3, ["name:ibedflex"])
     if first.service(BED_TYPE_ADAPTIQ):
         return DetectionResult(BED_TYPE_ADAPTIQ, 1.0, ["service:adaptiq"])
     if first.name(BED_TYPE_INTEX):
