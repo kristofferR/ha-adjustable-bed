@@ -383,13 +383,18 @@ class LogicdataAppController(ProfileExecution[LogicdataProfile], BedController):
         return False
 
     async def _write_to(
-        self, uuid: str, packet: bytes, cancel_event: asyncio.Event | None = None
+        self,
+        uuid: str,
+        packet: bytes,
+        cancel_event: asyncio.Event | None = None,
+        before_write: Callable[[], None] | None = None,
     ) -> None:
         char = self._get_characteristic(uuid)
         if not {"write", "write-without-response"}.intersection(char.properties):
             raise ValueError("Selected MOTIONrelax characteristic is not writable")
         await self._write_gatt_with_retry(
-            uuid, packet, cancel_event=cancel_event, response="write" in char.properties
+            uuid, packet, cancel_event=cancel_event, response="write" in char.properties,
+            before_write=before_write,
         )
 
     async def write_command(
@@ -399,15 +404,21 @@ class LogicdataAppController(ProfileExecution[LogicdataProfile], BedController):
         repeat_delay_ms: int = 100,
         cancel_event: asyncio.Event | None = None,
     ) -> None:
-        if self._family_matches is False and command not in (
-            codec.SHORT_RELEASE,
-            codec.LONG_RELEASE,
-        ):
-            raise ValueError("MOTIONrelax bed reports a different packet family; reconfigure it")
+        def check_family() -> None:
+            # The bed's report can arrive between two frames of one command.
+            if self._family_matches is False and command not in (
+                codec.SHORT_RELEASE,
+                codec.LONG_RELEASE,
+            ):
+                raise ValueError("MOTIONrelax bed reports a different packet family; reconfigure it")
+
+        check_family()
         loop = asyncio.get_running_loop()
         started = loop.time()
         for index in range(repeat_count):
-            await self._write_to(self.control_characteristic_uuid, command, cancel_event)
+            await self._write_to(
+                self.control_characteristic_uuid, command, cancel_event, check_family
+            )
             if index < repeat_count - 1 and not await self._pause(
                 max(0, started + (index + 1) * repeat_delay_ms / 1000 - loop.time()),
                 cancel_event,
