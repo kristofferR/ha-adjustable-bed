@@ -92,20 +92,14 @@ def query_alarm(slot: int) -> bytes:
 
 
 def alarm_frame(slot: int, week: int, mode: int, hour: int, minute: int, enabled: int) -> bytes:
-    """Program one alarm slot, including the reserved trailing bytes."""
-    opcode = {2: 6, 3: 7}.get(slot, 5)
-    return codec.parameter_record(
-        2, (7, opcode, week, mode, hour, minute, 0, enabled, 0, 0), size=5
-    )
+    """Program one alarm slot. Unlike a key, a setting goes out without the 05 02 head."""
+    return codec.alarm((week, mode, hour, minute, 0, enabled, 0), slot if slot in (2, 3) else 1)
 
 
 def clock_frame(now: datetime) -> bytes:
     """Encode local date and time, with Monday as weekday 1."""
-    return codec.parameter_record(
-        2,
+    return codec.clock(
         (
-            7,
-            4,
             (now.year - 2000) & 0xFF,
             now.month,
             now.day,
@@ -113,9 +107,7 @@ def clock_frame(now: datetime) -> bytes:
             now.hour,
             now.minute,
             now.second,
-            0,
-        ),
-        size=5,
+        )
     )
 
 

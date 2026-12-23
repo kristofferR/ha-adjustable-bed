@@ -40,9 +40,9 @@ _MOTION = (*_BALANCE, "second_up", "second_down", "flat", "relax", "tv", "anti_s
 _COMBINED = (*_MOTION, "combined_up", "combined_down")
 
 NOW = datetime(2026, 11, 24, 13, 45, 6)
-CLOCK = bytes.fromhex("05 02 07 04 1a 0b 18 02 0d 2d 06 00")
+CLOCK = bytes.fromhex("07 04 1a 0b 18 02 0d 2d 06")
 ALARM_2 = bytes.fromhex("a5 0d 00 00 82 06 08 0f 00 01")
-DISABLE_2 = bytes.fromhex("05 02 07 06 00 09 08 0f 00 00 00 00")
+DISABLE_2 = bytes.fromhex("07 06 00 09 08 0f 00 00 00")
 QUERY_2 = b"\x00\xd0"
 STOP = bytes.fromhex("05 02 00 00 00 00 00")
 
@@ -311,7 +311,7 @@ async def test_native_alarm_action_targets_one_physical_side(hass):
         left, right = pair.items
         assert _frames(left.client) == []
         assert _frames(right.client) == [
-            bytes.fromhex("05 02 07 05 82 05 07 1e 00 01 00 00"),
+            bytes.fromhex("07 05 82 05 07 1e 00 01 00"),
             bytes.fromhex("00 c0"),
         ]
 

@@ -16,7 +16,7 @@ FAMILY = "simmons_blue"
 SERVICE = "6e400001-b5a3-f393-e0a9-e50e24dcca9e"
 TX = "6e400002-b5a3-f393-e0a9-e50e24dcca9e"
 RX = "6e400003-b5a3-f393-e0a9-e50e24dcca9e"
-MONDAY = "050207058205071e00010000"
+MONDAY = "07058205071e000100"
 REPORT = "a50c00008205071e0001"
 
 
@@ -49,9 +49,9 @@ def test_acknowledged_link_selection_and_release_guard() -> None:
     write(KEYS["flat"])
     bed.respond("before", "-", b"", 207, notify)
     with pytest.raises(ValueError, match="weekday"):
-        write("050207041a0b18030d2d0600")
+        write("07041a0b18030d2d06")
     with pytest.raises(ValueError, match="Invalid Simmons Blue alarm"):
-        write("050207058205071e00020000")
+        write("07058205071e000200")
     write(MONDAY)
     with pytest.raises(ValueError, match="slot query"):
         write("00d0")
@@ -98,8 +98,6 @@ def test_sections_clocks_and_slot_reports(layout: str, instant: int) -> None:
         local = start + timedelta(milliseconds=rows[name]["at_ms"])
         clock = bytes(
             (
-                5,
-                2,
                 7,
                 4,
                 local.year - 2000,
@@ -109,7 +107,6 @@ def test_sections_clocks_and_slot_reports(layout: str, instant: int) -> None:
                 local.hour,
                 local.minute,
                 local.second,
-                0,
             )
         )
         assert writes[name] == [(0, clock.hex())]
@@ -154,7 +151,7 @@ def test_sections_clocks_and_slot_reports(layout: str, instant: int) -> None:
     queries = [(0, "00c0"), (7, "00d0"), (14, "00e0")]
     assert writes["button:refresh_alarms"] == queries
     assert writes["alarm:monday"] == [(0, MONDAY), (7, "00c0")]
-    assert writes["alarm:disable_second"] == [(0, "050207060009080f00000000"), (7, "00d0")]
+    assert writes["alarm:disable_second"] == [(0, "07060009080f000000"), (7, "00d0")]
     reports = [
         "a50c0000000000000001",
         "a50d00008206080f0001",
@@ -169,10 +166,10 @@ def test_sections_clocks_and_slot_reports(layout: str, instant: int) -> None:
     }
     assert not rejected.intersection(writes)
     if layout == "balance":
-        assert writes["alarm:once"] == [(0, "050207050006173b00010000"), (7, "00c0")]
+        assert writes["alarm:once"] == [(0, "07050006173b000100"), (7, "00c0")]
         reports.append("a50c00000006173b0001")
     if layout == "motion4":
-        assert writes["alarm:daily"] == [(0, "05020707ff02060000010000"), (7, "00e0")]
+        assert writes["alarm:daily"] == [(0, "0707ff020600000100"), (7, "00e0")]
         reports.append("a50e0000ff0206000001")
         rejected.add("fault:link_loss")
         fault = rows["fault:link_loss"]

@@ -5759,9 +5759,9 @@ button still need to be confirmed on a bed. The bed sends alarm reports.
 | Query alarm 1 | `00 C0` |
 | Query alarm 2 | `00 D0` |
 | Query alarm 3 | `00 E0` |
-| Alarm 1, Monday 07:30, Memory 1 | `05 02 07 05 82 05 07 1E 00 01 00 00` |
-| Turn off alarm 2 at 08:15 | `05 02 07 06 00 09 08 0F 00 00 00 00` |
-| Clock (2026-11-24 13:45:06 local) | `05 02 07 04 1A 0B 18 02 0D 2D 06 00` |
+| Alarm 1, Monday 07:30, Memory 1 | `07 05 82 05 07 1E 00 01 00` |
+| Turn off alarm 2 at 08:15 | `07 06 00 09 08 0F 00 00 00` |
+| Clock (2026-11-24 13:45:06 local) | `07 04 1A 0B 18 02 0D 2D 06` |
 
 | Behavior | Value |
 |---|---|
@@ -7439,9 +7439,9 @@ long-press save gesture. Physical memory retention still needs testing.
 
 | Alarm and clock operation | Example frame |
 |---|---|
-| Sync local clock (2026-11-24 14:37:42) | `05 02 07 04 1A 0B 18 02 0E 25 2A 00` |
-| Set slot 1, weekdays at 07:30, memory 1 | `05 02 07 05 BE 05 07 1E 00 01 00 00` |
-| Turn off the same slot, retaining its schedule | `05 02 07 05 BE 05 07 1E 00 00 00 00` |
+| Sync local clock (2026-11-24 14:37:42) | `07 04 1A 0B 18 02 0E 25 2A` |
+| Set slot 1, weekdays at 07:30, memory 1 | `07 05 BE 05 07 1E 00 01 00` |
+| Turn off the same slot, retaining its schedule | `07 05 BE 05 07 1E 00 00 00` |
 | Query slot 1 | `00 C0` |
 | Query slot 2 | `00 D0` |
 | Query slot 3 | `00 E0` |
