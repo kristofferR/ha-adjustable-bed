@@ -200,6 +200,14 @@ async def test_stop_clears_failed_lift_release_only_after_retry_succeeds(hass, m
             virtual_clock(),
             patch.object(coordinator, "async_ensure_connected", AsyncMock(return_value=True)),
         ):
+            # One press runs Flat or Zero gravity all the way, and each Stop ends it.
+            for recall, frame in ((controller.preset_flat, "550550"), (controller.preset_zero_g, "551540")):
+                await coordinator.async_execute_controller_command(lambda _ctrl, recall=recall: recall())
+                assert written(client) == [frame]
+                await stop()
+                assert written(client) == [frame, "55ffaa"]
+                client.write_gatt_char.reset_mock()
+            client.write_gatt_char.side_effect = [None, BleakError("release"), BleakError("retry"), None]
             with pytest.raises(BleakError):
                 await controller.hold_control("back_up", 500)
             assert coordinator.has_failed_hold_release
