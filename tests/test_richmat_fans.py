@@ -21,7 +21,7 @@ from custom_components.adjustable_bed.beds.catalog_buttons import catalog_button
 from custom_components.adjustable_bed.beds.galaxy.catalog import PROFILE_CHOICES as GALAXY
 from custom_components.adjustable_bed.beds.gmmotor.catalog import PROFILES as GMMOTOR
 from custom_components.adjustable_bed.beds.goodvibe.catalog import PRODUCTS as GOODVIBE
-from custom_components.adjustable_bed.beds.richmat.fans import fan_remote
+from custom_components.adjustable_bed.beds.richmat.key_names import key_names
 from custom_components.adjustable_bed.beds.richmat.labels import FAN_KEYS
 from custom_components.adjustable_bed.beds.richmat_app.catalog import PRODUCTS as RICHMAT_APP
 from custom_components.adjustable_bed.beds.richmat_classic.profiles import APP_NAMES, load_catalog
@@ -37,6 +37,7 @@ from custom_components.adjustable_bed.profiles import (
     svenson,
 )
 from custom_components.adjustable_bed.profiles.mlily import catalog as mlily_catalog
+from custom_components.adjustable_bed.profiles.richmat_drawn_names import CORRECTED
 from tests.entity_sends import entity_sends, scenario, scenario_ids
 
 ROOT = Path(__file__).parents[1]
@@ -112,7 +113,8 @@ def apps() -> Iterator[App]:
         ("bedtech_bed_control", smart_base.BEDTECH),
         ("richmat_easy_rest", smart_base.EASY_REST),
     ):
-        layouts = [r for r in (*FAN_KEYS, *MASSAGE_REMOTES) if smart_base.app_layout(app, r)]
+        remotes = {*FAN_KEYS, *MASSAGE_REMOTES, *(key[:4] for key in CORRECTED.split())}
+        layouts = [r for r in sorted(remotes) if smart_base.app_layout(app, r)]
         yield App(name, scenario(name), layouts, "product_type", ("smart_base", "dorsal:n1"))
     for name, base, remotes, field, links in (
         ("gmmotor", "gmmotor", GMMOTOR, "product_type", ("gmmotor", NORDIC)),
@@ -254,7 +256,7 @@ def test_a_pair_shows_a_fan_when_both_remotes_run_it(right: str, names: tuple[st
         _shown_spec,
     )
 
-    remotes = [fan_remote("D1RM"), fan_remote(right)]
+    remotes = [key_names("D1RM"), key_names(right)]
     for key, name in zip(("massage_head_up", "massage_all_off"), names, strict=True):
         description = next(d for d in BUTTON_DESCRIPTIONS if d.key == key)
         assert _shown_description(description, remotes).action == name

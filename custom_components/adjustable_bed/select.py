@@ -35,7 +35,7 @@ from .state_keys import (
 
 if TYPE_CHECKING:
     from .beds.base import BedController
-    from .beds.richmat.fans import FanRemote
+    from .beds.richmat.key_names import KeyNames
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -190,7 +190,7 @@ def _select_entities_for(hass: HomeAssistant, coordinator: EntityRuntime) -> lis
     # Set up massage timer select (only for beds with massage and timer support)
     if has_massage and controller is not None and controller.supports_massage_timer:
         timer_options = controller.massage_timer_options
-        fans = controller.fan_remote
+        names = controller.key_names
         if timer_options:
             _LOGGER.debug(
                 "Setting up massage timer select for %s (options: %s)",
@@ -200,10 +200,10 @@ def _select_entities_for(hass: HomeAssistant, coordinator: EntityRuntime) -> lis
             entities.append(
                 AdjustableBedMassageTimerSelect(
                     coordinator,
-                    MASSAGE_TIMER_DESCRIPTION if fans is None else FAN_TIMER_DESCRIPTION,
+                    FAN_TIMER_DESCRIPTION if names and names.fans else MASSAGE_TIMER_DESCRIPTION,
                     timer_options,
                     has_off=controller.massage_timer_can_turn_off,
-                    fans=fans,
+                    names=names,
                 )
             )
 
@@ -432,8 +432,8 @@ class AdjustableBedMassageTimerSelect(AdjustableBedEntity, SelectEntity):
     _attr_should_poll = False
 
     entity_description: SelectEntityDescription
-    # The remote whose timer keys run fans, if this is one.
-    _fans: FanRemote | None = None
+    # The remote whose timer keys print other times than the app names, if this is one.
+    _names: KeyNames | None = None
 
     def __init__(
         self,
@@ -442,10 +442,10 @@ class AdjustableBedMassageTimerSelect(AdjustableBedEntity, SelectEntity):
         timer_options: list[int],
         *,
         has_off: bool = True,
-        fans: FanRemote | None = None,
+        names: KeyNames | None = None,
     ) -> None:
         """Initialize the massage timer select entity."""
-        super().__init__(coordinator, CARD_MASSAGE_TIMER if fans is None else CARD_CLIMATE)
+        super().__init__(coordinator, CARD_CLIMATE if names and names.fans else CARD_MASSAGE_TIMER)
         self.entity_description = description
         self._attr_translation_key = description.translation_key or description.key
         self._attr_unique_id = coordinator.entity_unique_id(description.key)
@@ -453,16 +453,16 @@ class AdjustableBedMassageTimerSelect(AdjustableBedEntity, SelectEntity):
         self._attr_assumed_state = bool(controller and controller.massage_timer_is_assumed)
         self._timer_options = timer_options
         self._has_off = has_off
-        self._fans = fans
+        self._names = names
 
         # The durations, after "Off" when the bed has an off command.
         self._attr_options = (["Off"] if has_off else []) + [self._option(m) for m in timer_options]
         self._unregister_callback: Callable[[], None] | None = None
 
     def _option(self, minutes: int | str | None) -> str:
-        """The option for a timer: a fan remote's says the time printed on its key."""
-        if self._fans is not None and isinstance(minutes, int):
-            minutes = self._fans.printed_minutes(minutes)
+        """The option for a timer: the time the remote prints on its key."""
+        if self._names is not None and isinstance(minutes, int):
+            minutes = self._names.printed_minutes(minutes)
         return f"{minutes} min"
 
     async def async_added_to_hass(self) -> None:

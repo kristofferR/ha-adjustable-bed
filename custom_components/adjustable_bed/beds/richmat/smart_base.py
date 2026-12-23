@@ -47,8 +47,8 @@ from ..entity_specs import (
 )
 from ..richmat_classic.protocol import aroma as aroma_frame
 from .atlas_lift import AtlasLiftController
-from .fans import FanRemote, fan_remote
 from .fixed import _Link
+from .key_names import KeyNames, key_names
 
 if TYPE_CHECKING:
     from bleak import BleakClient
@@ -228,8 +228,8 @@ class SmartBaseController(AtlasLiftController):
         self._led_revision = 0
 
     @property
-    def fan_remote(self) -> FanRemote | None:
-        return fan_remote(self.product)
+    def key_names(self) -> KeyNames | None:
+        return key_names(self.product, drawn=True)
 
     @property
     def persisted_app_state_key(self) -> str:
@@ -751,6 +751,8 @@ class SmartBaseController(AtlasLiftController):
                     enforce_confirmation=action == "reset",
                     hold=ControllerHoldSpec(key) if binding.held else None,
                     invalidates_position=binding.held,
+                    # The save of a shared preset goes by that preset's name.
+                    key_code=None if action.removeprefix("save_") in _PRESETS else binding.framed,
                 ):
                     specs.append(spec)
         if self._alarm_admitted:

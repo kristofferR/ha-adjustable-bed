@@ -101,6 +101,15 @@ class Control:
         return self.view_id or f"Control {self.node}"
 
 
+    def code(self, *, long: bool = False) -> int | None:
+        """The key's code, whichever operand the connection sends for it."""
+        operand = self.long if long else self.short or self.short_old
+        try:
+            return int(operand, 16) if operand else None
+        except ValueError:
+            return None
+
+
 @dataclass(frozen=True, slots=True)
 class Model:
     """One layout: its controls, operating modes, app views and name aliases."""

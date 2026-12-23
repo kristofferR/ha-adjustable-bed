@@ -19,14 +19,12 @@ from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
 from .beds.base import CONTROLLER_GESTURE_RELEASE, controller_as, require_controller
-from .beds.catalog_buttons import CLIMATE_KEY
 from .beds.entity_specs import ProductButtonSpec
 from .beds.family_actions import MotionBedModuleActions, SolaceAudioActions, YogaPresetActions
 from .beds.limoss.remote_state import LIMOSS_REMOTE_MEMORY_NAMES
 from .beds.octo.runtime import octo_controller
 from .beds.remacro.discovery import remacro_side_lacks_global_stop
 from .card import (
-    CARD_CLIMATE,
     CARD_HIDDEN,
     CARD_LIGHT_TOGGLE,
     CARD_MASSAGE,
@@ -78,7 +76,7 @@ if TYPE_CHECKING:
         ControllerMotorHoldSpec,
         MotorControlSpec,
     )
-    from .beds.richmat.fans import FanRemote
+    from .beds.richmat.key_names import KeyNames
     from .coordinator import AdjustableBedCoordinator
 
 _LOGGER = logging.getLogger(__name__)
@@ -122,32 +120,37 @@ def _button_card(description: AdjustableBedButtonEntityDescription) -> CardPlace
     return description.card
 
 
-def _fan_remotes(runtimes: Iterable[EntityRuntime]) -> list[FanRemote | None]:
+def _key_names(runtimes: Iterable[EntityRuntime]) -> list[KeyNames | None]:
     return [
-        controller.fan_remote if (controller := runtime.capability_controller) else None
+        controller.key_names if (controller := runtime.capability_controller) else None
         for runtime in runtimes
     ]
 
 
 def _shown_spec(
-    spec: ControllerButtonSpec, remotes: Iterable[FanRemote | None]
+    spec: ControllerButtonSpec, remotes: Iterable[KeyNames | None]
 ) -> ControllerButtonSpec:
-    """The button as the first of these remotes draws it, if it runs a fan on all of them."""
-    shown = [fans.button(spec) if fans is not None else spec for fans in remotes]
+    """The button as the first of these remotes draws it, if all of them draw another key."""
+    shown = [names.button(spec) if names is not None else spec for names in remotes]
     return spec if any(item is spec for item in shown) else shown[0]
 
 
 def _shown_description(
-    description: AdjustableBedButtonEntityDescription, remotes: Iterable[FanRemote | None]
+    description: AdjustableBedButtonEntityDescription, remotes: Iterable[KeyNames | None]
 ) -> AdjustableBedButtonEntityDescription:
     """The same for a shared button."""
-    shown = [fans.shared_button(description.key) if fans is not None else None for fans in remotes]
-    if None in shown or (fan := shown[0]) is None:
+    shown = [
+        names.shared_button(description.key) if names is not None else None for names in remotes
+    ]
+    if None in shown or (look := shown[0]) is None:
         return description
-    name, icon = fan
     return replace(
-        description, translation_key=CLIMATE_KEY, action=name, icon=icon,
-        card=CARD_CLIMATE, requires_massage=False,
+        description,
+        translation_key=look.translation_key,
+        action=(look.placeholders or {}).get("action"),
+        icon=look.icon or description.icon,
+        card=look.card or _button_card(description),
+        requires_massage=False,
     )
 
 
@@ -973,7 +976,7 @@ def _button_entities_for(hass: HomeAssistant, coordinator: EntityRuntime) -> lis
     controller = coordinator.capability_controller
     octo = octo_controller(controller)
     has_massage = _massage_entities_enabled(coordinator, controller)
-    remotes = _fan_remotes((coordinator,))
+    remotes = _key_names((coordinator,))
 
     if octo is not None and not octo.controller_entity_discovery_complete:
         return [
@@ -1035,7 +1038,7 @@ def _combined_button_entities_for(
     if any(child.capability_controller is None for child in children):
         return []
     eligible = children
-    remotes = _fan_remotes(eligible)
+    remotes = _key_names(eligible)
     entities: list[ButtonEntity] = []
     for description in BUTTON_DESCRIPTIONS:
         if description.is_coordinator_action or description.press_fn is None:
@@ -1114,7 +1117,7 @@ def _combined_controller_buttons_for(
         return
     with controller_side_scope(children[0]):
         specs = controller.controller_button_specs
-    remotes = _fan_remotes(children)
+    remotes = _key_names(children)
     for spec in specs:
         if not spec.combine_sides or not all(
             _child_combined_spec(child, spec) for child in children

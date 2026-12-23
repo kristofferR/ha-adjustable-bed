@@ -726,7 +726,10 @@ class JeromeController(RichmatClassicController):
                 and not action.name.startswith("Save ")
             ):
                 hold = ControllerHoldSpec(f"jerome_{key}", release_button_key="jerome_release")
-            spec = catalog_button(f"jerome_{key}", action.name, partial(_press, key=key), hold=hold)
+            spec = catalog_button(
+                f"jerome_{key}", action.name, partial(_press, key=key), hold=hold,
+                key_code=self._button(action.node).code(long=action.long_press),
+            )
             if spec is not None and action.long_press:
                 spec = replace(spec, requires_confirmation=spec.card.section != "memory", hold=None)
             result.append(spec)

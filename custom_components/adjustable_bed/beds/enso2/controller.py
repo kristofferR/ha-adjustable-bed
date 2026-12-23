@@ -34,7 +34,7 @@ from ..entity_specs import (
     ControllerStateSensorSpec,
     MotorControlSpec,
 )
-from ..richmat.fans import FanRemote, fan_remote
+from ..richmat.key_names import KeyNames, key_names
 from . import receive as rx
 
 if TYPE_CHECKING:
@@ -153,8 +153,8 @@ class Enso2Controller(BedController):
         self._selected_motor = 53
 
     @property
-    def fan_remote(self) -> FanRemote | None:
-        return fan_remote(self.layout.name)
+    def key_names(self) -> KeyNames | None:
+        return key_names(self.layout.name, drawn=True)
 
     @property
     def control_characteristic_uuid(self) -> str:
@@ -710,6 +710,7 @@ class Enso2Controller(BedController):
                             enabled=control.label != "Reset",
                             invalidates_position=held or moves,
                             scheduler_resource="*",
+                            key_code=control.framed,
                         )
                     )
             if control.alternate is not None and self.controller_button_available(

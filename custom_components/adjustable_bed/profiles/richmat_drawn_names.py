@@ -454,6 +454,38 @@ DRAWN: Final[dict[str, str]] = {
 }
 
 
+# The keys whose released name says something else than the picture, as ``<remote>.<key>.<code>``.
+# The apps with a catalog of their own number the keys differently, so they look a key up by code.
+# A motor key is here with its other direction, and one of two heads with all other motors.
+CORRECTED: Final = (
+    "A6RM.6.45 ABRM.2.2E ACRM.6.59 ADRM.6.59 AERM.13.91 ALRM.13.91 APRM.1.21 APRM.2.23 APRM.3.22 "
+    "APRM.26.5F APRM.27.63 AQRM.1.23 AQRM.2.21 AQRM.3.22 B8RM.3.25 BERM.22.5F BLRM.11.2F "
+    "BLRM.12.31 BNRM.11.2F BORM.1.21 BORM.3.22 BRRM.1.21 BRRM.2.23 BRRM.3.22 C2RM.2.21 C2RM.3.23 "
+    "C2RM.4.22 C2RM.32.5F C2RM.34.63 C6RM.1.24 C6RM.2.3F C6RM.3.25 C6RM.4.40 C6RM.5.26 C6RM.6.27 "
+    "C9RM.1.21 C9RM.2.23 C9RM.3.22 CERM.1.2E CERM.15.31 D0RM.17.5F D0RM.18.63 D0RM.19.61 "
+    "DARM.1.24 DARM.2.3F DARM.3.26 DARM.4.25 DARM.5.40 DARM.6.27 DJRM.2.2E DJRM.6.3D DKRM.2.2E "
+    "DKRM.6.3D DLRM.2.2E DLRM.6.3D DYRM.1.21 DYRM.2.22 E5RM.2.58 EVRM.2.3F EVRM.5.40 EVRM.6.3D "
+    "EWRM.2.2E EWRM.6.3D EZRM.1.24 EZRM.2.26 EZRM.3.25 EZRM.4.27 F4RM.7.D6 F8RM.5.31 FDRM.2.2E "
+    "FDRM.6.3D FFRM.2.2E FFRM.6.3D FGRM.6.D6 FIRM.3.F7 FMRM.7.D6 FNRM.10.D6 FRRM.3.F7 G5RM.9.59 "
+    "G6RM.9.59 GVRM.4.31 GVRM.8.32 HCRM.1.21 HCRM.2.23 HCRM.3.22 HERM.14.46 ILRM.6.90 JSRM.6.3D "
+    "JWRM.1.58 L3RM.6.3D LCRM.6.3D LMRM.2.47 LNRM.1.24 LNRM.3.25 LNRM.4.26 LNRM.6.27 M9RM.2.25 "
+    "MLRM.17.5F MLRM.19.63 O0RM.20.5F O6RM.1.58 O6RM.2.59 O6RM.3.45 O7RM.4.24 O7RM.5.3F O7RM.6.26 "
+    "O7RM.7.25 O7RM.8.40 O7RM.9.27 OARM.10.2E OARM.12.31 OMRM.1.58 OMRM.2.59 OMRM.3.45 ONRM.2.59 "
+    "ONRM.3.58 ONRM.4.45 OORM.1.21 OORM.2.23 OORM.3.22 OTRM.20.5F OWRM.3.22 OWRM.6.21 OYRM.20.5F "
+    "OYRM.22.63 P2RM.14.46 THRM.1.31 THRM.2.59 THRM.3.58 THRM.4.45 U0RM.12.30 U3RM.2.58 "
+    "U3RM.12.6B UARM.15.5F UARM.18.63 UBRM.15.5F UBRM.18.63 UGRM.4.24 UGRM.5.3F UGRM.6.26 "
+    "UGRM.7.25 UGRM.8.40 UGRM.9.27 UJRM.15.5F UJRM.18.63 UYRM.6.3B UZRM.12.30 VPRM.18.5E "
+    "VRRM.2.2E VURM.14.4C VURM.16.4E VVRM.11.4C VVRM.13.4E VWRM.11.4C VWRM.13.4E VYRM.11.3B "
+    "W7RM.7.31 WPRM.8.2F WPRM.9.58 WQRM.5.45 WXRM.1.24 WXRM.2.3F WXRM.3.26 WXRM.4.25 WXRM.5.40 "
+    "WXRM.6.27 WYRM.1.58 WYRM.5.21 X0RM.12.30 XFRM.6.3D XGRM.9.3D XLRM.5.3D XWRM.2.29 XWRM.5.2A "
+    "YFRM.1.23 YFRM.2.21 YFRM.3.22 YGRM.1.21 YGRM.2.23 YGRM.3.22 YGRM.26.5F YGRM.27.63 YIRM.11.3D "
+    "YMRM.1.3D YNRM.1.3D YORM.11.3D YPRM.1.3D Z6RM.1.24 Z6RM.2.3F Z6RM.3.26 Z6RM.4.25 Z6RM.5.40 "
+    "Z6RM.6.27 ZDRM.1.2E ZORM.2.96 ZORM.5.97 ZRRM.7.24 ZRRM.8.26 ZRRM.9.25 ZRRM.10.27 ZRRM.11.3F "
+    "ZRRM.12.40 ZSRM.1.24 ZSRM.2.3F ZSRM.3.26 ZSRM.4.25 ZSRM.5.40 ZSRM.6.27 ZTRM.1.24 ZTRM.3.26 "
+    "ZTRM.4.25 ZTRM.6.27 ZTRM.11.3F ZTRM.13.41 ZTRM.14.40 ZTRM.16.42 ZVRM.10.5E"
+)
+
+
 @cache
 def _drawn() -> dict[tuple[str, int], str]:
     drawn = {}
@@ -467,3 +499,17 @@ def _drawn() -> dict[tuple[str, int], str]:
 def drawn_name(layout: str, node: int, code: int | None) -> str | None:
     """The name of a remote's key: what it shows, else what its code usually shows."""
     return _drawn().get((layout, node)) or (CODE_NAMES.get(code) if code is not None else None)
+
+
+@cache
+def corrected_names(layout: str) -> dict[int, str]:
+    """What the ``CORRECTED`` keys of a remote show, by the code they send."""
+    keys = [key.split(".") for key in CORRECTED.split() if key.startswith(f"{layout}.")]
+    codes = {int(key[2], 16): int(key[1]) for key in keys}
+    names: dict[int, str] = {}
+    # Of two keys with one picture, the one with the usual code keeps the plain name.
+    for code in sorted(codes, key=lambda c: ((layout, codes[c]) in _drawn(), codes[c])):
+        name = drawn_name(layout, codes[code], code)
+        assert name is not None
+        names[code] = f"{name} 2" if name in names.values() else name
+    return names
