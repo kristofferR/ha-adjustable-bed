@@ -374,7 +374,9 @@ class FlexRemoteController(BedController):
         validate_press: Callable[[], None] | None = None,
     ) -> None:
         self._check_link(link)
-        if link.uncertain_key_reply:
+        # An unanswered write bars new keys, never a release or Stop.
+        release = writer is link.writer and frame == app.key_frame(0, k1=link.k1)
+        if link.uncertain_key_reply and not release:
             raise BedNotConnectedError("bed_stop_unconfirmed")
         context = current_command_context()
         caller_is_cancelling = capture_caller_cancellation()
@@ -420,7 +422,7 @@ class FlexRemoteController(BedController):
             await write_proxy_response(
                 link.client, proxy, writer.characteristic, payload,
                 lock=address_lock, caller=caller, submit=submit,
-                check_link=lambda: self._check_link(link), ambiguous=ambiguous,
+                check_link=lambda: self._check_link(link), ambiguous=ambiguous, release=release,
             )
 
         write_operation = write_native if backend is not None else write_proxy if proxy is not None else None
@@ -473,7 +475,9 @@ class FlexRemoteController(BedController):
                 ):
                     if sent:
                         raise
-                    break
+                    # The rest may still get through a link that owes an answer.
+                    if not link.uncertain_key_reply or not self._is_current(link):
+                        break
             else:
                 sent = True
                 link.pending_release = False

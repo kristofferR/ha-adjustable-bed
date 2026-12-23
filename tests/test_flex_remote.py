@@ -695,7 +695,12 @@ async def test_proxy_keeps_late_response_with_its_movement_or_fences_handle(hass
                         "device_id": [device.id],
                     }, blocking=True)
                 assert failure.value.translation_key == "bed_stop_unconfirmed"
-                assert receiver.frames == [vector("back_up", False)]
+                # The hold's release and the later STOP both went out on this link.
+                sent = [vector("back_up", False)] + [idle] * 24
+                assert receiver.frames == sent
+                with pytest.raises(BedNotConnectedError):
+                    await controller.hold_control("back_up", 90)
+                assert receiver.frames == sent
                 lock = async_get_connect_lock(hass, ADDRESS)
                 assert lock.proxy_disconnect_pending
 
