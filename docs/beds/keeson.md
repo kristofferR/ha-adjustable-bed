@@ -2621,7 +2621,8 @@ physical meaning is assumed for it.
   only. It sends no movement or zero-key frame. A button press holds for the
   pulse count × 200 ms.
 - Letting go, or pressing another button, still writes the target of the edit and
-  sends no zero-key frame. Stop writes the target too, and then the zero-key frame.
+  sends no zero-key frame. Every Stop writes the target too, and then the zero-key
+  frame.
 
 #### Memory
 
