@@ -75,7 +75,8 @@ async def test_stop_preempts_the_lease(scenario: str) -> None:
     wire = await leased_hold(scenario, ROUTES[scenario], end_after_s=1, end="stop")
     after = [write.data.hex() for write in wire.after]
     assert {write.data.hex() for write in wire.held} == {HELD}
-    assert after and set(after) == {STOP}
+    # The hold's release, then the pressed Stop with the app's interrupt.
+    assert after == [STOP, STOP, ELEVATE.frame("interrupt").hex()]
 
 
 async def test_default_route_finite_move_keeps_the_entry_pulses() -> None:
