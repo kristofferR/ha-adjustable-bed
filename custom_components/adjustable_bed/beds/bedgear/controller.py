@@ -31,6 +31,7 @@ from ...command_scheduler import (
     current_command_context,
     delivered,
     note_frame_skipped,
+    recheck_next_frame,
 )
 from ...const import CONF_BLE_DEVICE_NAME
 from ...controller_state import StateKey
@@ -1211,6 +1212,7 @@ class BedgearController(
                 )
             await self._send(self._letter("z"), link, cancel)
             if await self._wait(0.05, cancel):
+                recheck_next_frame()
                 await self._send(frame, link, cancel)
             else:
                 note_frame_skipped()

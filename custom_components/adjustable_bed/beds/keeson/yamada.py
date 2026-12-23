@@ -15,6 +15,7 @@ from ...alarm import AlarmCapability, AlarmError, AlarmRequest
 from ...card import CARD_UTILITY
 from ...command_scheduler import (
     CommandContext,
+    admit_frame,
     current_command_context,
     note_frame_skipped,
     note_frame_written,
@@ -237,6 +238,7 @@ class YamadaController(KeesonController):
             if cancel.is_set():
                 note_frame_skipped()
                 return
+            admit_frame(cancel)
             if alarm_revision is not None:
                 if alarm_revision != self._alarm_revision:
                     raise ValueError(

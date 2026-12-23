@@ -11,11 +11,12 @@ from typing import TYPE_CHECKING
 
 from homeassistant.util import dt as dt_util
 
-from ...alarm import ALARM_WRITE_ADMISSION, AlarmCapability, AlarmRequest
+from ...alarm import AlarmCapability, AlarmRequest
 from ...card import CARD_LIGHT_TOGGLE, CARD_LIGHTING
 from ...codec import richmat as codec
 from ...command_scheduler import (
     Delivery,
+    admit_frame,
     delivered,
     note_frame_skipped,
     note_frame_written,
@@ -315,6 +316,8 @@ class MotionFlexController(RichmatProfileController):
                 return False
             if unless is not None and unless():
                 return False
+            if own and not cleanup:
+                admit_frame(cancel)
             if dispatch is not None:
                 dispatch()
             response = "write-without-response" not in link.tx.properties
@@ -1152,8 +1155,6 @@ class MotionFlexController(RichmatProfileController):
 
         def admit() -> None:
             nonlocal submitted
-            if (check_selection := ALARM_WRITE_ADMISSION.get()) is not None:
-                check_selection()
             if current_identity() != identity:
                 raise invalid("motionflex_alarm_record")
             submitted = True
@@ -1222,24 +1223,30 @@ class MotionFlexController(RichmatProfileController):
             return
         link = self._current()
         packets = self._alarm_packets(alarm)
-        self._pending_alarm = {
-            "enabled": alarm.enabled,
-            "hour": alarm.hour,
-            "minute": alarm.minute,
-            "wake_action": alarm.wake_action,
-        }
-        self._alarm_complete = False
-        self._alarm_ack_armed = False
-        self._alarm_ack = None
+        started = False
+
+        def start() -> None:
+            nonlocal started
+            started = True
+            self._pending_alarm = {
+                "enabled": alarm.enabled,
+                "hour": alarm.hour,
+                "minute": alarm.minute,
+                "wake_action": alarm.wake_action,
+            }
+            self._alarm_complete = False
+            self._alarm_ack_armed = False
+            self._alarm_ack = None
+
         try:
             for index, packet in enumerate(packets):
-                await self._write(
-                    link, packet, dispatch=self._arm_alarm_ack if index == 1 else None
-                )
+                await self._write(link, packet, dispatch=self._arm_alarm_ack if index else start)
             self._alarm_complete = True
             self._ack_alarm()
             self._publish()
         except BaseException:
+            if not started:
+                raise  # The bed still has its previous alarm.
             self._pending_alarm = self._alarm = None
             self._alarm_complete = False
             self._alarm_ack_armed = False

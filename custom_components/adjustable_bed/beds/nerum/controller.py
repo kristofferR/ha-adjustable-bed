@@ -13,7 +13,13 @@ from homeassistant.util import dt as dt_util
 
 from ...alarm import AlarmCapability, AlarmError, AlarmRequest
 from ...card import CARD_HIDDEN, CARD_LIGHTING
-from ...command_scheduler import current_command_context, note_frame_skipped, note_frame_written
+from ...command_scheduler import (
+    admit_frame,
+    current_command_context,
+    note_frame_skipped,
+    note_frame_written,
+    recheck_next_frame,
+)
 from ...const import CONF_BLE_DEVICE_NAME, CONF_PRODUCT_TYPE, CONF_PROTOCOL_VARIANT
 from ...profiles import nerum as app
 from ...state_keys import UNDER_BED_LIGHTS_ON
@@ -128,10 +134,14 @@ class NerumController(ProfileExecution[app.NerumProfile], BedController):
             ):
                 note_frame_skipped()
                 return
+            admit_frame(cancel)
             self._record_command_trace(
                 link.write.uuid, command, response=link.response, characteristic=link.write
             )
-            await settled(link.client.write_gatt_char(link.write, command, response=link.response))
+            await settled(
+                link.client.write_gatt_char(link.write, command, response=link.response),
+                eager_start=True,
+            )
             note_frame_written(cancel)
             self._live(link)
 
@@ -409,6 +419,7 @@ class NerumController(ProfileExecution[app.NerumProfile], BedController):
         loop = asyncio.get_running_loop()
         started = loop.time()
         await self._write(link, app.clock(self.profile.key, dt_util.now()), cancel)
+        recheck_next_frame()
         frames = app.alarms(self.profile.key, bank)
         for index, frame in enumerate(frames, 1):
             offset = 0.3 if self.profile.key == "p2" else index * 0.1

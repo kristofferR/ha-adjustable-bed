@@ -14,7 +14,9 @@ from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from typing import Final
 
-# A service's synchronous selection check for the controller's first setting write.
+# The selection check of a running ``set_alarm`` call. The write path runs it
+# before the first alarm frame; a controller only reads it here to hold back an
+# uncounted frame it sends before the alarm, such as a clock or a side selection.
 ALARM_WRITE_ADMISSION: Final[ContextVar[Callable[[], None] | None]] = ContextVar(
     "adjustable_bed_alarm_write_admission", default=None
 )

@@ -16,6 +16,7 @@ from homeassistant.util import dt as dt_util
 from ...alarm import AlarmCapability, AlarmRequest
 from ...card import CARD_MASSAGE_TIMER
 from ...codec import keeson as codec
+from ...command_scheduler import recheck_next_frame
 from ...const import KEESON_BASE_NOTIFY_CHAR_UUID, KEESON_BASE_WRITE_CHAR_UUID
 from ...profiles import comfortbase as app
 from ...profiles.comfortbase import NOTIFY_SERVICE as NOTIFY_SERVICE
@@ -269,6 +270,7 @@ class ComfortBaseController(KeesonController):
         if alarm.enabled:
             await self.sync_clock()
             await asyncio.sleep(app.ALARM_DELAY_SECONDS)
+            recheck_next_frame()
             # The app always writes FF in the third field.
             fields = bytes(
                 (alarm.hour, alarm.minute, 0xFF, 0x0E if alarm.wake_action == "memory_1" else 0x0F)

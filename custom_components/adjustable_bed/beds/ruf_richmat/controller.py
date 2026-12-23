@@ -14,6 +14,7 @@ from ...alarm import AlarmCapability, AlarmError
 from ...alarm import AlarmRequest as SharedAlarm
 from ...card import CARD_MASSAGE, CARD_UTILITY, CardPlacement, CardRole, CardSection
 from ...codec import richmat as codec
+from ...command_scheduler import recheck_next_frame
 from ...controller_state import StateKey, StateUpdate
 from ...errors import BedNotConnectedError
 from ..entity_specs import (
@@ -1048,6 +1049,7 @@ class RufRichmatController(RichmatMhController):
             request = replace(
                 request, bed=self._calendar_alarms.get(request.slot, {}).get("bed", 0)
             )
+        recheck_next_frame()
         await self.write_command(alarm_frame(request, now))
         if request.family == "calendar":
             await asyncio.sleep(0.3)

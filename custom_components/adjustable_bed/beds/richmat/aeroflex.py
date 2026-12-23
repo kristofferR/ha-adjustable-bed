@@ -16,7 +16,7 @@ from bleak.exc import BleakError
 from homeassistant.const import CONF_ADDRESS
 from homeassistant.util import dt as dt_util
 
-from ...alarm import ALARM_WRITE_ADMISSION, AlarmCapability, AlarmRequest
+from ...alarm import AlarmCapability, AlarmRequest
 from ...bluetooth_transport import async_last_advertised_local_name
 from ...card import CardRole, CardSection, motor_card
 from ...codec import richmat
@@ -809,7 +809,7 @@ class AeroflexBedController(BedController):
         minutes = alarm.minutes_until(dt_util.now()) if alarm.enabled else 0
         frames = richmat.countdown(minutes, self._alarm_operand(alarm))
         expected = "alarm_set" if alarm.enabled else "alarm_cancel"
-        await self._write_settings(receiver, frames, 300, expected, check=ALARM_WRITE_ADMISSION.get())
+        await self._write_settings(receiver, frames, 300, expected)
 
     @staticmethod
     def validate_aroma(times: tuple[int, int, int]) -> None:
@@ -825,15 +825,15 @@ class AeroflexBedController(BedController):
 
     async def _write_settings(
         self, receiver: Receiver, frames: tuple[bytes, ...], spacing_ms: int, expected: str,
-        *, rejected: str | None = None, check: Callable[[], None] | None = None,
+        *, rejected: str | None = None,
     ) -> None:
         for frame in frames[:-1]:
-            await self._send(receiver, frame, check=check)
+            await self._send(receiver, frame)
             await self._setting_delay(spacing_ms)
         reply: asyncio.Future[str] = asyncio.get_running_loop().create_future()
         self._reply = (frozenset({expected, rejected} if rejected else {expected}), reply)
         try:
-            await self._send(receiver, frames[-1], check=check)
+            await self._send(receiver, frames[-1])
             result = await cancellable(asyncio.wait_for(reply, 2), self._coordinator.cancel_command)
             self._current(receiver)
             if result != expected:

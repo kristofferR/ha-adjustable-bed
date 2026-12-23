@@ -9,7 +9,7 @@ from typing import TYPE_CHECKING, Final
 
 from bleak.exc import BleakError
 
-from ..alarm import ALARM_WRITE_ADMISSION, AlarmCapability, AlarmRequest
+from ..alarm import AlarmCapability, AlarmRequest
 from ..card import CARD_PRESETS
 from ..codec import auping as codec
 from ..command_scheduler import note_frame_skipped
@@ -430,7 +430,6 @@ class AupingController(BedController):
         """Once the first side is written, finish the second: a Stop must not leave half an alarm."""
         client = self.client
         cancel = self._coordinator.cancel_command
-        admit = ALARM_WRITE_ADMISSION.get()
         written = False
         error: Exception | None = None
 
@@ -442,8 +441,7 @@ class AupingController(BedController):
             try:
                 await self._write_gatt_with_retry(
                     codec.ALARM[side], frame, cancel_event=asyncio.Event() if written else cancel,
-                    expected_client=client, before_write=None if written else admit,
-                    on_submit=submitted, write_timeout=_WRITE_TIMEOUT,
+                    expected_client=client, on_submit=submitted, write_timeout=_WRITE_TIMEOUT,
                 )
             except (BleakError, OSError) as err:
                 if not clearing:

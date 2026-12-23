@@ -13,7 +13,7 @@ from bleak.exc import BleakError
 from homeassistant.components import bluetooth
 from homeassistant.util import dt as dt_util
 
-from ...alarm import ALARM_WRITE_ADMISSION, AlarmCapability, AlarmRequest
+from ...alarm import AlarmCapability, AlarmRequest
 from ...bluetooth_freshness import (
     MAX_ADVERTISEMENT_AGE_SECONDS,
     RSSI_INVALIDATED,
@@ -857,17 +857,14 @@ class SmartBaseController(AtlasLiftController):
         if not self._alarm_admitted:
             raise invalid("smart_base_settings")
         minutes = self._alarm_minutes(alarm)
-        admission = ALARM_WRITE_ADMISSION.get()
         cancel = self._coordinator.cancel_command
         packets = codec.countdown(minutes, self._alarm_operand(alarm))
-        def admit_first() -> None:
-            if admission is not None:
-                admission()
+
+        def forget_ack() -> None:
             self._alarm_ack = None
 
         for index, packet in enumerate(packets):
-            before_write = admit_first if index == 0 else admission
-            await self._write_on(link, packet, cancel, before_write=before_write)
+            await self._write_on(link, packet, cancel, before_write=None if index else forget_ack)
             try:
                 await cancellable(asyncio.sleep(p.ALARM_MS / 1000), cancel)
             except asyncio.CancelledError:

@@ -12,7 +12,7 @@ from typing import TYPE_CHECKING
 
 from ...app_session import app_session
 from ...codec import motomotion as codec
-from ...command_scheduler import Delivery, delivered, note_frame_skipped
+from ...command_scheduler import Delivery, delivered, note_frame_skipped, recheck_next_frame
 from ...const import CONF_BLE_DEVICE_NAME
 from ...controller_state import StateKey
 from ...errors import BedNotConnectedError, invalid, setup_stopped
@@ -335,6 +335,7 @@ class VivaSleepController(BedgearController):
     async def _settings_frame(self, frame: bytes, link: Link, cancel: asyncio.Event) -> None:
         await self._send(self._letter("z"), link, cancel)
         if await self._wait(app.SETTINGS_DELAY_MS / 1000, cancel):
+            recheck_next_frame()
             await self._send(frame, link, cancel)
         else:
             note_frame_skipped()

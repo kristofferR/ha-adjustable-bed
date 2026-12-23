@@ -15,12 +15,13 @@ from bleak.backends.characteristic import BleakGATTCharacteristic
 from homeassistant.const import STATE_UNKNOWN
 from homeassistant.util import dt as dt_util
 
-from ...alarm import ALARM_WRITE_ADMISSION, AlarmCapability, AlarmRequest
+from ...alarm import AlarmCapability, AlarmRequest
 from ...app_session import app_session
 from ...card import CARD_HIDDEN, CARD_LIGHTING
 from ...codec import richmat as codec
 from ...command_scheduler import (
     Delivery,
+    admit_frame,
     current_command_context,
     delivered,
     note_frame_skipped,
@@ -372,6 +373,8 @@ class DreamSenseController(BedController):
                     return False
                 if validate is not None:
                     validate()
+                if own:
+                    admit_frame(cancel)
                 frame = packet if isinstance(packet, bytes) else packet()
                 self._last_write = monotonic()
                 self._record_command_trace(
@@ -1281,10 +1284,7 @@ class DreamSenseController(BedController):
                 self._alarm_code(alarm) if alarm.enabled else 0,
             )
             for i, frame in enumerate(frames):
-                await self._send(
-                    frame, self._coordinator.cancel_command,
-                    validate=ALARM_WRITE_ADMISSION.get() if i == 0 else None,
-                )
+                await self._send(frame, self._coordinator.cancel_command)
                 if i + 1 < len(frames):
                     try:
                         await self._wait(self._tick_ms, self._coordinator.cancel_command)
@@ -1300,8 +1300,6 @@ class DreamSenseController(BedController):
         adding = self._allocates_repeat_alarms and not alarm.slot_provided
 
         def admit() -> None:
-            if (check_selection := ALARM_WRITE_ADMISSION.get()) is not None:
-                check_selection()
             if self.alarm_record_identity(alarm) != identity:
                 raise invalid("dreamsense_alarm_record")
 

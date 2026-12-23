@@ -14,7 +14,7 @@ from typing import TYPE_CHECKING, Any, Final
 from bleak.exc import BleakError
 from homeassistant.util import dt as dt_util
 
-from ..alarm import ALARM_WRITE_ADMISSION, AlarmCapability, AlarmRequest
+from ..alarm import AlarmCapability, AlarmRequest
 from ..app_session import app_session
 from ..card import CARD_MASSAGE, CARD_MASSAGE_TIMER
 from ..codec import keeson as codec
@@ -600,10 +600,7 @@ class SimmonsPlusController(ProfileExecution[app.Remote], BedController):
         slots = range(1, app.ALARM_SLOTS + 1)
         frame = app.alarms([alarms[slot].record() if slot in alarms else None for slot in slots])
         with delivered(commit):
-            await self._send(
-                self._live(), frame, self._coordinator.cancel_command,
-                on_submit=ALARM_WRITE_ADMISSION.get(),
-            )
+            await self._send(self._live(), frame, self._coordinator.cancel_command)
 
     @property
     def persisted_app_state(self) -> Mapping[str, Any]:

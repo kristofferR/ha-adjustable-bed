@@ -10,7 +10,12 @@ from bleak import BleakClient
 from bleak.backends.characteristic import BleakGATTCharacteristic
 
 from ...codec import mline as codec
-from ...command_scheduler import note_frame_skipped, note_frame_written, note_write_not_counted
+from ...command_scheduler import (
+    admit_frame,
+    note_frame_skipped,
+    note_frame_written,
+    note_write_not_counted,
+)
 from ..base import BedController
 from ..cancellation import settled
 
@@ -105,10 +110,14 @@ class MLineTransportController(BedController):
                 if track:
                     note_frame_skipped()
                 return
+            if track:
+                admit_frame(cancel)
             self._record_command_trace(
                 link.write.uuid, data, response=False, characteristic=link.write
             )
-            await settled(link.client.write_gatt_char(link.write, data, response=False))
+            await settled(
+                link.client.write_gatt_char(link.write, data, response=False), eager_start=True
+            )
             if track:
                 note_frame_written(cancel)
             else:

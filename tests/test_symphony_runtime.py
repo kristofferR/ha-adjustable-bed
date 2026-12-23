@@ -394,6 +394,40 @@ async def test_registered_split_alarm_hydrates_peer_and_repeats_captured_frame(h
     assert controller._alarm_cache is not None
 
 
+async def test_stopping_the_first_bed_holds_back_the_second_beds_waiting_alarm(hass, monkeypatch):
+    first, _, first_client, _, first_device = await target(hass, monkeypatch)
+    second, controller, client, _, device = await target(hass, monkeypatch)
+    await async_register_services(hass)
+    monkeypatch.setattr(
+        "custom_components.adjustable_bed.services._resolve_sided_targets",
+        lambda *_: ([(first, "both"), (second, "both")], []),
+    )
+    lane = controller.ble_lock
+
+    async def write(_char, _frame, **_kwargs):
+        # Both beds are checked first; then the first bed's alarm is the first record.
+        if len(first_client.write_gatt_char.call_args_list) == 4 and not lane.locked():
+            await lane.acquire()
+
+    first_client.write_gatt_char.side_effect = write
+    with virtual_clock():
+        call = asyncio.create_task(hass.services.async_call(
+            DOMAIN,
+            "set_alarm",
+            {"device_id": [first_device, device], "enabled": True, "time": "09:15:00",
+             "wake_action": controller.alarm_capability.wake_actions[0]},
+            blocking=True,
+        ))
+        await asyncio.sleep(10)
+        assert lane.locked() and not call.done()
+        prepared = packets(client)
+        await first.async_stop_command()
+        lane.release()
+        with pytest.raises(PreparedCommandInvalidated):
+            await call
+    assert packets(client) == prepared
+
+
 @pytest.mark.parametrize("side", (1, 2))
 @pytest.mark.parametrize("enabled", (False, True))
 async def test_split_p3_midnight_conflict_only_blocks_enabling(hass, monkeypatch, side, enabled):

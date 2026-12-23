@@ -15,7 +15,12 @@ from homeassistant.util import dt as dt_util
 from ...alarm import AlarmCapability, AlarmRequest
 from ...card import CARD_CONTROLLED_SIDE
 from ...codec import richmat as codec
-from ...command_scheduler import note_frame_skipped, note_frame_written, note_write_not_counted
+from ...command_scheduler import (
+    admit_frame,
+    note_frame_skipped,
+    note_frame_written,
+    note_write_not_counted,
+)
 from ...command_target import admitted_command_target
 from ...controller_state import StateKey
 from ...errors import BedNotConnectedError, invalid
@@ -324,6 +329,8 @@ class PurelySleepController(RichmatSessionController):
                     raise asyncio.CancelledError
                 if track_command_write and not version_one_allowed:
                     self._require_frame_available(link, command)
+                if track_command_write:
+                    admit_frame(cancel)
                 if before_write is not None:
                     before_write()
                 response = "write-without-response" not in link.tx.properties

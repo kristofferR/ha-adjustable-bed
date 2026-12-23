@@ -9,7 +9,7 @@ from typing import Any
 from bleak.exc import BleakError
 from homeassistant.util import dt as dt_util
 
-from ...alarm import ALARM_WRITE_ADMISSION, AlarmCapability, AlarmRequest
+from ...alarm import AlarmCapability, AlarmRequest
 from ...codec import keeson as codec
 from ...command_scheduler import Delivery, delivered
 from ...errors import invalid
@@ -104,10 +104,7 @@ class TempurChinaController(QualifiedKeesonController):
         frame = app.alarm_table([None if slot is None else slot[0] for slot in alarms])
         try:
             with delivered(show):
-                await self._write(
-                    self._connection(), frame, self._coordinator.cancel_command,
-                    on_submit=ALARM_WRITE_ADMISSION.get(),
-                )
+                await self._write(self._connection(), frame, self._coordinator.cancel_command)
         except _HoldEnded:
             return
 

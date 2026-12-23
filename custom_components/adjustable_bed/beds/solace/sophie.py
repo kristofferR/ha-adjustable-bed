@@ -18,6 +18,7 @@ from ...alarm import AlarmCapability, AlarmRequest
 from ...card import CARD_PRESET_SAVE
 from ...codec import ff_frame as codec
 from ...command_scheduler import (
+    admit_frame,
     copy_context_without_command,
     current_command_context,
     note_frame_written,
@@ -200,6 +201,7 @@ class SophieControls(SolaceController):
     ) -> None:
         if response is None:
             response = "write" in char.properties
+        admit_frame(cancel_event)
         self._record_command_trace(char.uuid, command, response=response, characteristic=char)
         await client.write_gatt_char(char, command, response=response)
         note_frame_written(cancel_event)

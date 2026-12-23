@@ -9,7 +9,7 @@ from typing import TYPE_CHECKING
 
 from homeassistant.util import dt as dt_util
 
-from ...alarm import ALARM_WRITE_ADMISSION, AlarmCapability, AlarmRequest
+from ...alarm import AlarmCapability, AlarmRequest
 from ...card import CARD_MASSAGE, CARD_PRESETS, CardRole, memory_card, motor_card
 from ...codec import richmat as codec
 from ...command_scheduler import Delivery, current_command_context, delivered, note_frame_skipped
@@ -233,13 +233,11 @@ class SvenSonController(FixedRichmatAppController):
     ) -> None:
         cancel = self._coordinator.cancel_command
         before = BEFORE_SETTINGS_WRITE.get()
-        alarm_admission = ALARM_WRITE_ADMISSION.get()
 
         def admit() -> None:
             if before is not None:
                 before()
-            if alarm_admission is not None:
-                alarm_admission()
+
 
         for index, frame in enumerate(frames):
             if index:

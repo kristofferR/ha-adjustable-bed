@@ -16,7 +16,12 @@ from homeassistant.const import EntityCategory
 from ...app_session import app_session
 from ...card import CARD_HIDDEN, CARD_MASSAGE_TIMER
 from ...codec.suta import text
-from ...command_scheduler import current_command_context, note_frame_skipped, note_frame_written
+from ...command_scheduler import (
+    admit_frame,
+    current_command_context,
+    note_frame_skipped,
+    note_frame_written,
+)
 from ...const import CONF_BLE_DEVICE_NAME, SIDE_LEFT
 from ...controller_state import StateKey
 from ...coordinator import ChildEntryView
@@ -219,6 +224,7 @@ class TrueMotionController(ProfileExecution[app.Profile], BedController):
                 return False
             if not self._link_is_current(link):
                 raise BedNotConnectedError
+            admit_frame(cancel)
             if on_submit is not None:
                 on_submit()
             await settled(write(), eager_start=True)
