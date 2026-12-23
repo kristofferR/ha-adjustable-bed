@@ -197,6 +197,9 @@ Other incoming routes have no bed-state consumer; raw diagnostics retain them.
 - **Seat:** movement repeats the move command at the configured pulse count and
   delay, then sends that motor's stop command with a fresh cancel event.
   Stop all sends each supported axis's release on the selected side or sides.
+  While the product is not known, a Stop also releases the back and waist rows.
+  The Stop of Back or Head also releases the head row, which a press made before
+  the product was known would have used.
   The Rize, ISleep and Floyd Home apps send the misleadingly named
   `ALL_MOTOR_STOP` values from their Flat button, so Stop never sends them.
 - **Floyd Home:** one start, a timed hold, then the matching release to the
@@ -329,8 +332,12 @@ Home Assistant follows the same bootstrap flow as the OEM apps:
   reported. The parameter byte is `00` except for massage strength.
 - Writes use response when the write characteristic reports the `write`
   property, otherwise write without response.
-- If no room ID is in the stored or constructor data, the controller tries Home
-  Assistant's Bluetooth scanner before failing.
+- If no room ID or product ID is in the stored or constructor data, the controller
+  looks in Home Assistant's Bluetooth scanner. Without a room ID the command
+  fails. Without a product ID it uses the basic layout.
+- Every command finishes this setup before it picks a key that depends on the
+  product. A product learned here is stored, and the entities are rebuilt for it
+  once the Bluetooth link is released.
 
 ##### Command families
 
@@ -347,17 +354,18 @@ variants.
 | `seat_1_2` | Dual base, sends the matching Seat 1 and Seat 2 commands |
 
 - The Seat variants expose core movement and four memory recall/save slots.
-- Every Seat variant exposes Flat, Zero G, Anti-Snore, massage start/stop, head
-  and foot massage strengths (0-100) and 15/30/45-minute timers.
-  The two strength sliders are always there. The other massage entities also
-  require **Has massage** in configuration.
+- Every Seat variant exposes Flat, Zero G, Anti-Snore and massage: start/stop,
+  strengths (0-100) and a timer with three choices. The strength sliders are
+  always there. The other massage entities also require **Has massage** in
+  configuration.
+- Massage strength covers the head and the foot, and the timer choices are 15, 30
+  and 45 minutes, except on Seat 3 with product 143. There, as in the ISleep app,
+  only the head has a strength and the same three timer commands are 10, 20 and
+  30 minutes.
 - Product metadata gates extra axes, lights, and Book/Leisure presets. Unknown
   products retain the basic layout rather than gaining every optional feature.
 - Seat 3 sends the commands the apps send with both sides selected, including
   lumbar movement.
-- On product 143 Seat 3 has no foot massage strength, and its three timer choices
-  are 10, 20 and 30 minutes, as in the ISleep app. Seats 1 and 2 still offer foot
-  massage and 15, 30 and 45 minutes there, with the same commands.
 - The strength commands were once offered as back and legs position targets. No
   app can move these beds to a position.
 
@@ -401,14 +409,16 @@ bound to one seat).
 | Recall 1 / 2 / 3 / 4 | `0x29` / `0x2A` / `0x2B` / `0x2C` | `0x31` / `0x32` / `0x33` / `0x34` | `0x39` / `0x3A` / `0x3B` / `0x3C` |
 <!-- /generated -->
 
-- **Back** sends the head row and **Head** the back row on products 131 to 134.
-  The apps draw the back row as the pillow end of the bed there, and the head
-  row as the back.
-- On products 135 to 138 and 142 **Back** sends the back row and **Head** the
-  head row. On every other product, and on Seat 3, both send the head row.
-- **Head** is unavailable on Seat 3 on products 131 to 134. The apps never control
-  both sides of those beds through one box, so no app sends a key for both pillow
-  ends.
+Which row **Back** and **Head** send depends on the seat and the product:
+
+| Seat | Products | Back sends | Head sends |
+|------|----------|------------|------------|
+| Seat 1, Seat 2, Seat 1+2 | 131 to 134 | Head row, drawn as the back in the apps | Back row, drawn as the pillow end |
+| Seat 1, Seat 2, Seat 1+2 | 135 to 138, 142 | Back row | Head row |
+| Seat 1, Seat 2, Seat 1+2 | Any other, or not known | Head row | Head row |
+| Seat 3 | 131 to 134 | Head row | Nothing. Head is unavailable, because no app controls both sides of these beds through one box |
+| Seat 3 | Any other, or not known | Head row | Head row |
+
 - **Waist** needs a waist product; Seat 3 always has it.
 - **Head and foot massage strength** carry 0-100 in the parameter byte.
 - **Book** and **Leisure** need a Book or Leisure product, and **lights** a
