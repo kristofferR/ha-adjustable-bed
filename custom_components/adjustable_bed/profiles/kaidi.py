@@ -276,6 +276,9 @@ class KaidiProductFamily:
     has_massage: bool = False
     has_book: bool = False
     has_leisure: bool = False
+    has_foot_massage: bool = True
+    timer_minutes: tuple[int, int, int] = (15, 30, 45)
+    """What the app writes on its three massage timer keys."""
 
     @property
     def back_keys_tilt_head(self) -> bool:
@@ -318,7 +321,7 @@ KAIDI_PRODUCT_FAMILIES: Final[dict[int, KaidiProductFamily]] = {
         bed_ui=5, has_back=True, has_waist=True, has_all=True,
         has_lights=True, has_massage=True, has_book=True, has_leisure=True,
     ),
-    143: KaidiProductFamily(bed_ui=2),
+    143: KaidiProductFamily(bed_ui=2, has_foot_massage=False, timer_minutes=(10, 20, 30)),
 }
 # fmt: on
 # Default for beds without a known product ID.

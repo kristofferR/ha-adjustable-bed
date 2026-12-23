@@ -355,6 +355,9 @@ variants.
   products retain the basic layout rather than gaining every optional feature.
 - Seat 3 sends the commands the apps send with both sides selected, including
   lumbar movement.
+- On product 143 Seat 3 has no foot massage strength, and its three timer choices
+  are 10, 20 and 30 minutes, as in the ISleep app. Seats 1 and 2 still offer foot
+  massage and 15, 30 and 45 minutes there, with the same commands.
 - The strength commands were once offered as back and legs position targets. No
   app can move these beds to a position.
 

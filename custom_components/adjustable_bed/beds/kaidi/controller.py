@@ -186,6 +186,17 @@ class KaidiController(BedController):
         return DEFAULT_PRODUCT_FAMILY
 
     @property
+    def _massage_family(self) -> KaidiProductFamily:
+        """The product whose massage limits apply.
+
+        Seats 1 and 2 were released with foot massage and 15/30/45 minutes on
+        every product, so only Seat 3 follows the product.
+        """
+        if self._variant == KAIDI_VARIANT_SEAT_3:
+            return self._product_family
+        return DEFAULT_PRODUCT_FAMILY
+
+    @property
     def _command_profile(self) -> KaidiCommandProfile:
         """Return the profile for the logical side bound to this command."""
         if self._variant != KAIDI_VARIANT_SEAT_1_2:
@@ -300,7 +311,9 @@ class KaidiController(BedController):
 
     @property
     def massage_intensity_zones(self) -> list[str]:
-        return ["head", "foot"] if self.supports_massage_intensity_control else []
+        if not self.supports_massage_intensity_control:
+            return []
+        return ["head", "foot"] if self._massage_family.has_foot_massage else ["head"]
 
     @property
     def massage_intensity_max(self) -> int:
@@ -326,15 +339,19 @@ class KaidiController(BedController):
         return self._product_family.has_waist
 
     @property
+    def _massage_timer_codes(self) -> dict[int, int]:
+        """The timer keys by the minutes the app writes on them."""
+        profile = self._command_profile
+        codes = profile.massage_timer_15, profile.massage_timer_30, profile.massage_timer_45
+        return {
+            minutes: code
+            for minutes, code in zip(self._massage_family.timer_minutes, codes, strict=True)
+            if code is not None
+        }
+
+    @property
     def massage_timer_options(self) -> list[int]:
-        options: list[int] = []
-        if self._command_profile.massage_timer_15 is not None:
-            options.append(15)
-        if self._command_profile.massage_timer_30 is not None:
-            options.append(30)
-        if self._command_profile.massage_timer_45 is not None:
-            options.append(45)
-        return options
+        return list(self._massage_timer_codes)
 
     # ------------------------------------------------------------------
     # BLE transport
@@ -940,7 +957,7 @@ class KaidiController(BedController):
             "head": self._command_profile.head_massage,
             "foot": self._command_profile.leg_massage,
         }.get(zone)
-        if command_id is None:
+        if command_id is None or zone not in self.massage_intensity_zones:
             raise NotImplementedError(f"Kaidi variant {self._variant} has no {zone} massage strength")
         if not 0 <= level <= 100:
             raise ValueError("Massage strength must be from 0 to 100")
@@ -969,7 +986,7 @@ class KaidiController(BedController):
         self._massage_mode_index = next_mode_index + 1
 
     async def set_massage_timer(self, minutes: int) -> None:
-        """Set the Kaidi massage timer to 15, 30, or 45 minutes, or cancel it with 0."""
+        """Set the massage timer to one of the bed's choices, or cancel it with 0."""
         if minutes == 0:
             # As in the apps, the massage and its strengths carry on.
             with self.sent_state(*self._massage_state(MASSAGE_TIMER_MINUTES, 0)):
@@ -979,12 +996,7 @@ class KaidiController(BedController):
                 )
             return
 
-        command_by_minutes = {
-            15: self._command_profile.massage_timer_15,
-            30: self._command_profile.massage_timer_30,
-            45: self._command_profile.massage_timer_45,
-        }
-        command_id = command_by_minutes.get(minutes)
+        command_id = self._massage_timer_codes.get(minutes)
         if command_id is None:
             raise ValueError(
                 f"Unsupported Kaidi massage timer value {minutes}; expected one of {self.massage_timer_options}"

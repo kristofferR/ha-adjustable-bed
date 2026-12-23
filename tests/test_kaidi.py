@@ -644,6 +644,36 @@ async def test_massage_timer_commands_update_local_state(
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize(
+    ("variant", "product", "zones", "minutes"),
+    [
+        (KAIDI_VARIANT_SEAT_3, 130, ["head", "foot"], [15, 30, 45]),
+        (KAIDI_VARIANT_SEAT_3, 143, ["head"], [10, 20, 30]),
+        # Released with every control on every product.
+        (KAIDI_VARIANT_SEAT_1_2, 143, ["head", "foot"], [15, 30, 45]),
+    ],
+)
+async def test_seat_3_massage_follows_the_product(
+    mock_bleak_client: MagicMock, variant: str, product: int, zones: list[str], minutes: list[int]
+) -> None:
+    """ISleep has no foot massage on 143 and writes 10/20/30 on the same timer keys."""
+    controller = await _prepare_controller(mock_bleak_client, variant=variant)
+    controller._product_id = product
+    assert controller.massage_intensity_zones == zones
+    assert controller.massage_timer_options == minutes
+    if variant != KAIDI_VARIANT_SEAT_3:
+        return
+    for choice in minutes:
+        await controller.set_massage_timer(choice)
+    assert [call.args[1] for call in mock_bleak_client.write_gatt_char.await_args_list] == [
+        controller._build_control_packet(code) for code in (89, 90, 91)
+    ]
+    if "foot" not in zones:
+        with pytest.raises(NotImplementedError):
+            await controller.set_massage_intensity("foot", 50)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
     ("variant", "codes"),
     [
         (KAIDI_VARIANT_SEAT_1, (119,)),
