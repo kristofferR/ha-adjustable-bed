@@ -231,7 +231,7 @@ async def test_first_alarm_switch_works_while_the_bed_still_lists_the_others(clo
     plan = await obj.prepare_live(Request("toggle", number=1, enabled=False))
     notify(c, "6e200d0501020200071e2ef9f1")
     await obj.execute_prepared(plan)
-    off = "6e0d200501010100071e2ef8ee"
+    off = Alarm(1, 0, 7, 30, 0x2E, 0xF8).packet().hex()
     assert written(c) == [bed.LIST_ALARMS.hex(), off]
     # A change to the chosen alarm itself still ends the action.
     plan = await obj.prepare_live(Request("toggle", number=1, enabled=False))

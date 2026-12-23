@@ -14,7 +14,12 @@ import pytest
 from custom_components.adjustable_bed import const
 from custom_components.adjustable_bed.app_profiles import per_side_profile
 from custom_components.adjustable_bed.beds.sonicsleep import controller as bed
-from custom_components.adjustable_bed.beds.sonicsleep.protocol import Alarm, decode, form_alarm
+from custom_components.adjustable_bed.beds.sonicsleep.protocol import (
+    Alarm,
+    decode,
+    delete_alarm,
+    form_alarm,
+)
 from custom_components.adjustable_bed.card import CARD_PRESET_SAVE
 from custom_components.adjustable_bed.codec import richmat as codec
 from custom_components.adjustable_bed.detection import bed_type_label, get_bed_type_options
@@ -213,8 +218,8 @@ async def test_alarm_plan_revalidated_at_actual_ble_write_boundary(clock, monkey
 
 
 @pytest.mark.parametrize(("operation", "packet"), [
-    ("toggle", "6e0d200501010107071e458296"), ("delete", "6e0820050201019f"),
-])
+    ("toggle", Alarm(1, 7, 7, 30, 0x45, 0x82).packet()), ("delete", delete_alarm(1)),
+], ids=["toggle", "delete"])
 async def test_first_alarm_change_works_while_the_bed_still_lists_the_others(clock, monkeypatch, operation, packet):
     ctrl, c = make()
     await ctrl.start_notify()
@@ -234,7 +239,7 @@ async def test_first_alarm_change_works_while_the_bed_still_lists_the_others(clo
     c.client.write_gatt_char.side_effect = reply
     monkeypatch.setattr(bed, "_pause", pause)
     await ctrl.execute_request(bed.Request(operation, id=1, enabled=False))
-    assert frames(c) == [bed.LIST_ALARMS.hex(), packet]
+    assert frames(c) == [bed.LIST_ALARMS.hex(), packet.hex()]
     assert len(ctrl.alarms) == 2
 
 
