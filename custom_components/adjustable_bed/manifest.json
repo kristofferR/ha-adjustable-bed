@@ -763,6 +763,9 @@
       "connectable": true
     },
     {
+      "local_name": "BTCB*"
+    },
+    {
       "local_name": "BTR[MN]*"
     },
     {
@@ -2729,6 +2732,9 @@
       "local_name": "OARM*"
     },
     {
+      "local_name": "OKIMAT*"
+    },
+    {
       "local_name": "OKIN*"
     },
     {
@@ -2920,6 +2926,9 @@
       "local_name": "QR-*"
     },
     {
+      "local_name": "QRM*"
+    },
+    {
       "local_name": "QRR[Mm]*"
     },
     {
@@ -2969,6 +2978,9 @@
     },
     {
       "local_name": "REv*"
+    },
+    {
+      "local_name": "RF3409*"
     },
     {
       "local_name": "RHRN*"
@@ -3059,6 +3071,9 @@
     },
     {
       "local_name": "SLEEPSTAR*"
+    },
+    {
+      "local_name": "SMART BED*"
     },
     {
       "local_name": "SMARTBED*",
@@ -4119,7 +4134,7 @@
       "local_name": "ZRRM*"
     },
     {
-      "local_name": "ZRS[0123456]*"
+      "local_name": "ZRS*"
     },
     {
       "local_name": "ZSRM*"
