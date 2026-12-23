@@ -8,24 +8,20 @@ from typing import Final
 from bleak import BleakClient
 from bleak.backends.characteristic import BleakGATTCharacteristic
 
-from ...const import NORDIC_UART_SERVICE_UUID
 from ...errors import invalid
 
 type GattRoute = tuple[str, str, bool]
 
-# This app's W1..W5 are not the classic app's transport order or RAW mapping.
+# This app's W1..W5 are not the classic app's transport order. The last value
+# says whether the route takes the bare code: Nordic UART does, the others take
+# the five-byte frame.
 ROUTES: Final[tuple[GattRoute, ...]] = (
-    ("6e400001-b5a3-f393-e0a9-e50e24dcca9e", "6e400002-b5a3-f393-e0a9-e50e24dcca9e", False),
-    ("0000fee9-0000-1000-8000-00805f9b34fb", "d44bc439-abfd-45a2-b575-925416129600", True),
-    ("0000fee9-0000-1000-8000-00805f9b34bb", "d44bc439-abfd-45a2-b575-925416129622", True),
-    ("0000ffe0-0000-1000-8000-00805f9b34fb", "0000ffe2-0000-1000-8000-00805f9b34fb", True),
-    ("0000fff0-0000-1000-8000-00805f9b34fb", "0000fff2-0000-1000-8000-00805f9b34fb", True),
-    ("0000e0ff-3c17-d293-8e48-14fe2e4da212", "00000002-3c17-d293-8e48-14fe2e4da212", True),
-)
-
-# Likimio recognizes the same endpoints, but sends bare opcodes only on Nordic.
-LIKIMIO_ROUTES: Final = tuple(
-    (service, write, service == NORDIC_UART_SERVICE_UUID) for service, write, _ in ROUTES
+    ("6e400001-b5a3-f393-e0a9-e50e24dcca9e", "6e400002-b5a3-f393-e0a9-e50e24dcca9e", True),
+    ("0000fee9-0000-1000-8000-00805f9b34fb", "d44bc439-abfd-45a2-b575-925416129600", False),
+    ("0000fee9-0000-1000-8000-00805f9b34bb", "d44bc439-abfd-45a2-b575-925416129622", False),
+    ("0000ffe0-0000-1000-8000-00805f9b34fb", "0000ffe2-0000-1000-8000-00805f9b34fb", False),
+    ("0000fff0-0000-1000-8000-00805f9b34fb", "0000fff2-0000-1000-8000-00805f9b34fb", False),
+    ("0000e0ff-3c17-d293-8e48-14fe2e4da212", "00000002-3c17-d293-8e48-14fe2e4da212", False),
 )
 
 

@@ -2823,12 +2823,12 @@ def render_topcare() -> str:
         )),
         _table(("Service", "Write", "Declared notify", "Encoding"), (
             (f"`{route.service_uuid}`", f"`{route.write_uuid}`", f"`{route.notify_uuid}`",
-             "Framed" if key == "n1" else "Single byte")
-            for key, route in ((key, codec.TRANSPORTS[key]) for key in profile.transports)
+             "Single byte" if route.single else "Framed")
+            for route in (codec.TRANSPORTS[key] for key in profile.transports)
         )),
-        _table(("Action", "Nordic (framed)", "W1–W5 (single byte)"), (
-            (name, _hex(codec.function(code, action=action)),
-             _hex(codec.function(code, action=action, single=True)))
+        _table(("Action", "Nordic (single byte)", "W1–W5 (framed)"), (
+            (name, _hex(codec.function(code, action=action, single=True)),
+             _hex(codec.function(code, action=action)))
             for name, code, action in commands
         )),
     )

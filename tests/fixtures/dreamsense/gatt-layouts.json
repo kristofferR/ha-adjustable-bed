@@ -6,7 +6,7 @@
     "write": "6e400002-b5a3-f393-e0a9-e50e24dcca9e",
     "declared_notify": "6e400003-b5a3-f393-e0a9-e50e24dcca9e",
     "effective_notify": "First NOTIFY-property characteristic in matching discovered service, not filtered by declared_notify",
-    "generic_format": "P2"
+    "generic_format": "P1"
   },
   {
     "id": "bleServiceUUIDW1",
@@ -15,7 +15,7 @@
     "write": "D44BC439-ABFD-45A2-B575-925416129600",
     "declared_notify": "D44BC439-ABFD-45A2-B575-925416129601",
     "effective_notify": "First NOTIFY-property characteristic in matching discovered service, not filtered by declared_notify",
-    "generic_format": "P1"
+    "generic_format": "P2"
   },
   {
     "id": "bleServiceUUIDW2",
@@ -24,7 +24,7 @@
     "write": "D44BC439-ABFD-45A2-B575-925416129622",
     "declared_notify": "D44BC439-ABFD-45A2-B575-925416129611",
     "effective_notify": "First NOTIFY-property characteristic in matching discovered service, not filtered by declared_notify",
-    "generic_format": "P1"
+    "generic_format": "P2"
   },
   {
     "id": "bleServiceUUIDW3",
@@ -33,7 +33,7 @@
     "write": "0000FFE2-0000-1000-8000-00805F9B34FB",
     "declared_notify": "0000FFE1-0000-1000-8000-00805F9B34FB",
     "effective_notify": "First NOTIFY-property characteristic in matching discovered service, not filtered by declared_notify",
-    "generic_format": "P1"
+    "generic_format": "P2"
   },
   {
     "id": "bleServiceUUIDW4",
@@ -42,7 +42,7 @@
     "write": "0000FFF2-0000-1000-8000-00805F9B34FB",
     "declared_notify": "0000FFF1-0000-1000-8000-00805F9B34FB",
     "effective_notify": "First NOTIFY-property characteristic in matching discovered service, not filtered by declared_notify",
-    "generic_format": "P1"
+    "generic_format": "P2"
   },
   {
     "id": "bleServiceUUIDW5",
@@ -51,6 +51,6 @@
     "write": "00000002-3c17-d293-8e48-14fe2e4da212",
     "declared_notify": "00000003-3c17-d293-8e48-14fe2e4da212",
     "effective_notify": "First NOTIFY-property characteristic in matching discovered service, not filtered by declared_notify",
-    "generic_format": "P1"
+    "generic_format": "P2"
   }
 ]

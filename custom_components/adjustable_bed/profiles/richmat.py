@@ -139,7 +139,6 @@ ATLAS_LIFT: Final = RichmatProfile(
 )
 
 
-# TOP CARE 1.0.0: Nordic is framed, the five W services are code-only.
 TOPCARE_SCAN_KEYWORD: Final = "RMTC"
 TOPCARE_INITIALIZATION: Final = (("deviceFunctionItemExitLimit", 0x00),)
 TOPCARE: Final = RichmatProfile(
