@@ -254,6 +254,10 @@ async def test_aireloom_publishes_current_light_and_outlet_indicators(hass, k1):
             await controller.set_outlet(False)
         assert receiver.frames[0] == vector("outlet", k1)
         assert all(event[-1] is True for event in receiver.events if event[:2] == ("write", receiver.writer))
+        # A snapshot that carries only the status byte still replaces every indicator.
+        receiver.emit(receiver.notifier, "010ba500" if k1 else "e2fe0ba5")
+        assert coordinator.controller_state.get(UNDER_BED_LIGHTS_ON) is False
+        assert coordinator.controller_state.get(AIRELOOM_OUTLET_ON) is False
         await controller.stop_notify()
         assert coordinator.controller_state.get(UNDER_BED_LIGHTS_ON) is None
         assert coordinator.controller_state.get(AIRELOOM_OUTLET_ON) is None

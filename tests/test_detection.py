@@ -460,6 +460,26 @@ class TestDetectBedTypeByServiceUUID:
             == "Reverie Pairlink (R510L / Harmoniq)"
         )
 
+    @pytest.mark.parametrize("company_id", [0xFFFF, 0x05B9])
+    @pytest.mark.parametrize(
+        ("product", "bed_type"),
+        [
+            (144, BED_TYPE_REVERIE_PAIRLINK),
+            (145, BED_TYPE_REVERIE_PAIRLINK),
+            (143, BED_TYPE_KAIDI),
+        ],
+    )
+    def test_shared_mesh_record_is_told_apart_by_its_product(self, product, bed_type, company_id):
+        """Kaidi and Reverie share the service and record. Only Reverie's app admits 144 and 145."""
+        service_info = _make_service_info(
+            name="",
+            service_uuids=[REVERIE_PAIRLINK_SERVICE_UUID],
+            manufacturer_data={
+                company_id: b"\xc0\xff\x01" + bytes(4) + bytes((product, 0, 0)) + bytes(6)
+            },
+        )
+        assert detect_bed_type(service_info) == bed_type
+
     def test_detect_octo_star2_by_uuid(self):
         """Test Octo Star2 detection by unique service UUID."""
         service_info = _make_service_info(
