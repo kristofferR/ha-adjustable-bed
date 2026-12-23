@@ -306,7 +306,6 @@ from .const import (
     BED_TYPE_XPBASE,
     BED_TYPE_YAMADA,
     BED_TYPE_ZINUS,
-    BED_TYPE_ZLEEP,
     BED_TYPE_ZSERIES,
     CB24_BED_SELECTION_A,
     CB24_BED_SELECTION_B,
@@ -1805,7 +1804,10 @@ def _heka_seed(
 
 
 def _zleep_seed(
-    hass: HomeAssistant, data: Mapping[str, Any], discovered: BluetoothServiceInfoBleak | None
+    app: zleep.App,
+    hass: HomeAssistant,
+    data: Mapping[str, Any],
+    discovered: BluetoothServiceInfoBleak | None,
 ) -> dict[str, Any]:
     from homeassistant.components import bluetooth
 
@@ -1813,9 +1815,13 @@ def _zleep_seed(
     if discovered is None and isinstance(address, str):
         discovered = bluetooth.async_last_service_info(hass, address, connectable=True)
     found = zleep.identify(discovered.service_data) if discovered is not None else None
-    if found is None:
+    if found is None or zleep.trusted_product(app, found[1]) is None:
         return dict(data)
     return {**data, CONF_PROTOCOL_VARIANT: found[0].key}
+
+
+def _zleep_title(app: zleep.App, data: Mapping[str, Any]) -> str:
+    return f"{app.name.split()[0]} {zleep.CHOICES.get(data.get(CONF_PROTOCOL_VARIANT), 'AI')}"
 
 
 def _fitbed_seed(
@@ -5166,20 +5172,23 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
             CONF_DISABLE_ANGLE_SENSING: data.get(CONF_PROTOCOL_VARIANT) not in heka.BASES,
         },
     ),
-    BED_TYPE_ZLEEP: SetupProfile(
-        # Only the motor bed moves, so only it asks how long a tap moves it.
-        owns={
-            CONF_MOTOR_COUNT: 2, CONF_HAS_MASSAGE: SET_BY_PROFILE,
-            CONF_DISABLE_ANGLE_SENSING: SET_BY_PROFILE, CONF_MOTOR_PULSE_DELAY_MS: 100,
-        },
-        questions=(Question(CONF_PROTOCOL_VARIANT, zleep.CHOICES),),
-        seed=_zleep_seed,
-        derive=lambda data: {
-            CONF_HAS_MASSAGE: data.get(CONF_PROTOCOL_VARIANT) == "k1",
-            CONF_DISABLE_ANGLE_SENSING: data.get(CONF_PROTOCOL_VARIANT) != "k1",
-        },
-        title=lambda data: f"ZLEEP {zleep.CHOICES.get(data.get(CONF_PROTOCOL_VARIANT), 'AI')}",
-    ),
+    **{
+        bed_type: SetupProfile(
+            # Only the motor bed moves, so only it asks how long a tap moves it.
+            owns={
+                CONF_MOTOR_COUNT: 2, CONF_HAS_MASSAGE: SET_BY_PROFILE,
+                CONF_DISABLE_ANGLE_SENSING: SET_BY_PROFILE, CONF_MOTOR_PULSE_DELAY_MS: 100,
+            },
+            questions=(Question(CONF_PROTOCOL_VARIANT, zleep.CHOICES),),
+            seed=partial(_zleep_seed, app),
+            derive=lambda data: {
+                CONF_HAS_MASSAGE: data.get(CONF_PROTOCOL_VARIANT) == "k1",
+                CONF_DISABLE_ANGLE_SENSING: data.get(CONF_PROTOCOL_VARIANT) != "k1",
+            },
+            title=partial(_zleep_title, app),
+        )
+        for bed_type, app in zleep.APPS.items()
+    },
     BED_TYPE_FITBED: SetupProfile(
         owns=_MATTRESS_ONLY,
         questions=(

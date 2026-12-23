@@ -1,4 +1,4 @@
-"""ZLEEP AI 1.4.0 (89), com.zleep.smart.ai: motor bed, air mattresses and pillows.
+"""ZLEEP AI 1.4.0 (89), com.zleep.smart.ai, SLEEPONE AI and SE SLEEP: bed, air mattresses and pillows.
 
 The frozen report fixes the handshake, the message formats, every writable
 property with its range, and the spacing between writes. Reply texts, travel,
@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+from collections.abc import Collection
 from typing import Any
 
 from scripts.wire_calls import (
@@ -36,6 +37,7 @@ _PROGRAMS = {
 }
 _ALARM = "02be071e01"
 type _Property = tuple[int, int]
+BED_TYPES = ("zleep", "sleepone")
 
 
 def _span(siid: int, first: int, last: int, low: int, high: int) -> dict[_Property, range]:
@@ -110,10 +112,13 @@ class Zleep:
 
     # The hold still runs its time after the link drops.
     loss_deadline_ms = 1500
+    # The clock messages may follow each other sooner than the rest.
+    min_spacing = 200
 
     def __init__(self, model: str, io: str) -> None:
         self.model, self.io = model, io
-        self.numbers, self.switches, self.alarms = _writable(model)
+        numbers, self.switches, self.alarms = _writable(model)
+        self.numbers: dict[_Property, Collection[int]] = {**numbers}
         self.clock = (9 if model.startswith("a") else 8 if model == "k1" else 7,
                       3 if model == "k1" else 2)
         self.state = _initial(model)
@@ -140,7 +145,7 @@ class Zleep:
                 raise ValueError("messages closer than the app sends them")
             self.last_write = now_ms
             if self.phase == "ready":
-                self.spacing = 200
+                self.spacing = self.min_spacing
                 self._message(data, notify)
             else:
                 self._authenticate(data, notify)
@@ -283,6 +288,50 @@ class Zleep:
         return None
 
 
+_SLEEPONE_PRESETS = (1, 2, 3, 4, 5, 6, 7, 10, 11, 14, 15, 17, 18)
+
+
+class Sleepone(Zleep):
+    """The same receiver as SLEEPONE AI 1.3.5 (57), com.sleepone.smart, and SE SLEEP
+    1.3.4 (48), com.zhoujinyan.sleepone, use it.
+
+    Their reports fix the property ranges, the 0.5 s after each write that a stop
+    does not wait for, and the time sent twice in two passes. The apps send no
+    handshake, so this receiver asks for none.
+    """
+
+    min_spacing = 500
+
+    def __init__(self, model: str, io: str) -> None:
+        super().__init__(model, io)
+        if model == "k1":
+            self.numbers[2, 2] = _SLEEPONE_PRESETS
+            self.switches.add((3, 1))
+            self.state[1, 4] = "V1.0R14"
+            return
+        siid = 7 if model.startswith("p") else 9
+        self.numbers |= _span(siid, 5, 7, 0, 100)
+        self.state |= {(siid, 5): 10, (siid, 6): 20, (siid, 7): 30}
+        if model.startswith("p"):
+            self.state[6, 1] = "02be071e02"
+
+    def respond(self, action: str, uuid: str, data: bytes, now_ms: int, notify: Notify) -> bytes:
+        if action == "write" and self.phase == "ready" and self._is_stop(data):
+            self.last_write = now_ms - self.spacing
+        result = super().respond(action, uuid, data, now_ms, notify)
+        if action == "subscribe":
+            self.phase, self.spacing = "ready", 0
+        return result
+
+    @staticmethod
+    def _is_stop(data: bytes) -> bool:
+        message = json.loads(data)
+        if message["method"] != "control":
+            return False
+        (item,) = message["params"]
+        return item["siid"] == 11 and item["value"] == 0
+
+
 def _alarm(**kwargs: Any) -> Description:
     alarm = {"alarm": {
         "hour": 7, "minute": 30, "weekdays": [], "reference_time": "local_start",
@@ -358,7 +407,7 @@ def _pillow_actions() -> dict[str, Description]:
 
 
 def build(route: Route) -> Recipe | None:
-    if route.bed_type != "zleep" or route.variant not in _PROGRAMS:
+    if route.variant not in _PROGRAMS:
         return None
     model = route.variant
     services = route.layout.get("services", {})
@@ -371,8 +420,13 @@ def build(route: Route) -> Recipe | None:
         else _pillow_actions() if model.startswith("p")
         else _mattress_actions(model)
     )
+    if route.bed_type == "sleepone" and model == "k1":
+        actions |= {
+            f"preset:{name}": press(f"zleep_preset_{name}")
+            for name in ("get_up", "gaming", "sleep_aid", "yoga")
+        }
     return Recipe(
-        Zleep(model, io),
+        (Sleepone if route.bed_type == "sleepone" else Zleep)(model, io),
         connect=("async_on_connect", "async_after_connect", "async_refresh_diagnostics"),
         scanner={
             "backend": "service_info", "source": "AA:BB:CC:DD:EE:01", "connectable": True,

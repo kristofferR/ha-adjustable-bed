@@ -1,6 +1,6 @@
-"""ZLEEP AI products, messages and properties."""
+"""ZLEEP AI, SLEEPONE AI and SE SLEEP products, messages and properties."""
 
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 
 from custom_components.adjustable_bed.codec import zleep as wire
 from custom_components.adjustable_bed.profiles import zleep as app
@@ -74,9 +74,60 @@ def transports() -> str:
                 ("Between messages", f"{app.WRITE_GAP_S:g} s"),
                 ("Between clock messages", f"{app.CLOCK_GAP_S:g} s"),
                 ("Wait for a reply", f"{app.REPLY_TIMEOUT_S:g} s"),
-                ("Live readings", f"every {app.REFRESH_S:g} s"),
             ),
         ),
+    )
+
+
+def apps() -> str:
+    def presets(source: app.App, later: bool) -> str:
+        found = sorted(
+            (value, name) for name, value in source.presets.items()
+            if (name in source.later_presets) is later
+        )
+        return ", ".join(f"{value} {name}" for value, name in found) or "–"
+
+    def row(name: str, fn: Callable[[app.App], str]) -> tuple[str, ...]:
+        return (name, *(fn(source) for source in app.APPS.values()))
+
+    return _block(
+        _table(
+            ("", *(source.name for source in app.APPS.values())),
+            (
+                row("Handshake", lambda a: "Opened by the app" if a.handshake else "Only answered"),
+                row("Bed presets", lambda a: presets(a, False)),
+                row(
+                    f"Bed presets from firmware revision {app.LATER_PRESETS_REVISION}",
+                    lambda a: presets(a, True),
+                ),
+                row(
+                    "Night light",
+                    lambda a: "On, off and duration" if a.switches_light else "Duration",
+                ),
+                row("Pillow alarm action", lambda a: ", or ".join(map(str, a.pillow_wakes))),
+                row(
+                    "Stop",
+                    lambda a: "At once" if a.stops_at_once
+                    else f"{app.WRITE_GAP_S:g} s after the last message",
+                ),
+                row(
+                    "Reads",
+                    lambda a: "One at a time, each answered first" if a.one_at_a_time
+                    else f"{app.WRITE_GAP_S:g} s apart",
+                ),
+                row(
+                    "Time",
+                    lambda a: f"Offset and time twice, in {a.clock_passes} passes {a.poll_s:g} s apart"
+                    if a.clock_passes else f"Read back, up to {a.clock_tries} tries",
+                ),
+                row(
+                    "Live readings",
+                    lambda a: f"Every {a.poll_s:g} s" if a.stale_s is None
+                    else f"Reported; every {a.poll_s:g} s levels older than {a.stale_s:g} s and a "
+                    "sleep monitor that is not working",
+                ),
+            ),
+        )
     )
 
 
@@ -103,7 +154,7 @@ def bed() -> str:
                 (f"Position {axis}", _path(field.target), f"0 to {field.high}")
                 for axis, field in app.POSITION.items()
             ),
-            ("Preset", _path(app.PRESET.target), ", ".join(f"{v} {n}" for n, v in app.PRESETS.items())),
+            ("Preset", _path(app.PRESET.target), "[By app](#differences-between-the-apps)"),
             *(
                 (f"Save memory {slot}", _path(target), "1")
                 for slot, target in enumerate(app.MEMORY_SAVE, 1)
@@ -118,6 +169,7 @@ def bed() -> str:
                     (f"Massage {zone} intensity", _path(massage.intensity.target), "30 to 85"),
                 )
             ),
+            ("Night light (not ZLEEP AI)", _path(app.LIGHT_ON.target), "true, false"),
             ("Night light minutes", _path(app.LIGHT_MINUTES.target), f"0 to {app.LIGHT_MINUTES.high}"),
             ("Has a lumbar motor", _path(app.LUMBAR_FITTED.target), "Read only"),
             ("Has massage", _path(app.MASSAGE_FITTED.target), "Read only"),
@@ -153,6 +205,10 @@ def mattress() -> str:
         _properties([
             *rows,
             ("Large adjustments", _path(profile.large_adjustments.target), "true, false"),
+            *(
+                (f"Automatic adjustment {name.replace('_', ' ')} (not ZLEEP AI)", _path(field.target), "0 to 100")
+                for name, field in profile.tuning.items()
+            ),
             *_alarms(profile),
             *_clock(profile.clock),
         ])
@@ -175,6 +231,10 @@ def pillow() -> str:
             ("LED brightness", _path(app.LED.target), "0 to 100"),
             ("Save heights", f"{app.PILLOW_SAVE_SERVICE}, action 1", "–"),
             ("Large adjustments", _path(profile.large_adjustments.target), "true, false"),
+            *(
+                (f"Automatic adjustment {name.replace('_', ' ')} (not ZLEEP AI)", _path(field.target), "0 to 100")
+                for name, field in profile.tuning.items()
+            ),
             *_alarms(profile),
             *_clock(profile.clock),
         ])
@@ -202,5 +262,5 @@ def sleep() -> str:
 
 BLOCKS: list[Block] = [
     (GUIDE, f"zleep-{fn.__name__}", fn)
-    for fn in (profiles, transports, messages, bed, mattress, pillow, sleep)
+    for fn in (profiles, apps, transports, messages, bed, mattress, pillow, sleep)
 ]

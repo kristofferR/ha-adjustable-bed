@@ -201,7 +201,7 @@ open its guide. Each guide says whether the bed has been tested.
 | [Vibradorm](docs/beds/vibradorm.md) | [Caresse Diamant](docs/beds/vibradorm.md#caresse-and-werkmeister), [Froli Control](docs/beds/vibradorm.md#froli-control), [Lattoflex](docs/beds/vibradorm.md#lattoflex), [V-MAT Basic](docs/beds/vibradorm.md#v-mat-basic), Vibradorm remotes, [VMAT](docs/beds/vibradorm.md#vmat), [Werkmeister](docs/beds/vibradorm.md#caresse-and-werkmeister) | Caresse, Lattoflex, Vibradorm, Werkmeister |
 | [Vindö](docs/beds/vindo.md) | Vindö | Carpe Diem Beds |
 | [Zinus智能](docs/beds/zinus.md) | Zinus智能 | Zinus |
-| [ZLEEP AI](docs/beds/zleep.md) | ZLEEP AI | ZLEEP motor beds, air mattresses and pillows |
+| [ZLEEP AI, SLEEPONE AI and SE SLEEP](docs/beds/zleep.md) | SE SLEEP, SLEEPONE AI, ZLEEP AI | SLEEPONE and ZLEEP motor beds, air mattresses and pillows |
 | [ZXA](docs/beds/cnzxa.md) | 众信安智能设备 | Zhong Xin An |
 
 When setup asks for an app or remote, choose the one that came with your bed.

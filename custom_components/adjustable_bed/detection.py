@@ -310,6 +310,7 @@ from .const import (
     BED_TYPE_SLEEP_NUMBER,
     BED_TYPE_SLEEP_NUMBER_MCR,
     BED_TYPE_SLEEP_SMARTER,
+    BED_TYPE_SLEEPONE,
     BED_TYPE_SLEEPSTAR,
     BED_TYPE_SLEEPTIME,
     BED_TYPE_SLEEPTONE,
@@ -517,6 +518,7 @@ from .const import (
     VIBRADORM_NAME_PATTERNS,
     VIBRADORM_SECONDARY_SERVICE_UUID,
     VIBRADORM_SERVICE_UUID,
+    ZLEEP_BED_TYPES,
     ZSERIES_VARIANT_Z230,
     ZSERIES_VARIANT_Z280,
     # Detection result type
@@ -1069,6 +1071,7 @@ BED_TYPE_DISPLAY_NAMES: dict[str, str] = {
     BED_TYPE_SHUDA: "Shuda app",
     BED_TYPE_HEKA: "HEKA app (electric base or mattress)",
     BED_TYPE_ZLEEP: "ZLEEP AI app (bed, mattress or pillow)",
+    BED_TYPE_SLEEPONE: "SLEEPONE AI / SE SLEEP app (bed, mattress or pillow)",
     BED_TYPE_FITBED: "FitBed app (AI Mattress)",
     BED_TYPE_GLAMOUR_SMART_BED: "Smart Bed app (Glamour air mattress)",
     BED_TYPE_MLS_SLEEP: "MLS Sleep app",
@@ -1539,7 +1542,7 @@ PRODUCT_QUESTION_BED_TYPES: Final = frozenset(
         BED_TYPE_GMCONTROL,
         BED_TYPE_GMMOTORS_302,
         BED_TYPE_HEKA,
-        BED_TYPE_ZLEEP,
+        *ZLEEP_BED_TYPES,
         BED_TYPE_FITBED,
         BED_TYPE_ORTHOWELL_SMART,
         *GLAMOUR_BED_TYPES,
@@ -2069,9 +2072,14 @@ def detect_new_bed(service_info: BluetoothServiceInfoBleak) -> DetectionResult:
         if zleep_product(service_info.service_data) is not None:
             # Luna reads another field of the same record, so a new setup asks
             # which app runs the bed. A configured bed is reviewed as before.
+            # SLEEPONE AI and SE SLEEP have the same products, but find none that
+            # also sends manufacturer data.
             return DetectionResult(
                 BED_TYPE_ZLEEP, 0.6, ["service_data:zleep_program"],
-                ambiguous_types=[BED_TYPE_LUNA],
+                ambiguous_types=[
+                    BED_TYPE_LUNA,
+                    *(() if service_info.manufacturer_data else (BED_TYPE_SLEEPONE,)),
+                ],
             )
     shared_okin_ffe = result.bed_type == BED_TYPE_KEESON and result.variant == KEESON_VARIANT_OKIN
     movita_candidate = (

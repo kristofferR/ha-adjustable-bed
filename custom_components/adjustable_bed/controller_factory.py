@@ -312,7 +312,6 @@ from .const import (
     BED_TYPE_XPBASE,
     BED_TYPE_YAMADA,
     BED_TYPE_ZINUS,
-    BED_TYPE_ZLEEP,
     BED_TYPE_ZSERIES,
     CONF_BED_TYPE,
     CONF_SLEEPYS_ELITE_SELECTOR,
@@ -331,6 +330,7 @@ from .const import (
     RICHMAT_WILINKE_SERVICE_UUIDS,
     SLEEPYS_BOX24_WRITE_CHAR_UUID,
     SOFTIDE_EEBB_BED_TYPES,
+    ZLEEP_BED_TYPES,
 )
 from .profiles.reverie_remote import SERTA
 from .profiles.swiss_sense import OCTO_INTELLIGENT_HOME
@@ -636,7 +636,7 @@ _BUILDERS: Final[dict[str, _BuilderSpec]] = {
     BED_TYPE_SUTA: _BuilderSpec("suta.controller"),
     BED_TYPE_SHUDA: _BuilderSpec("shuda.controller"),
     BED_TYPE_HEKA: _BuilderSpec("heka.controller"),
-    BED_TYPE_ZLEEP: _BuilderSpec("zleep.controller"),
+    **dict.fromkeys(ZLEEP_BED_TYPES, _BuilderSpec("zleep.controller")),
     BED_TYPE_FITBED: _BuilderSpec("fitbed.controller"),
     BED_TYPE_ORTHO_WELL: _BuilderSpec("orthowell"),
     BED_TYPE_ORTHOWELL_SMART: _BuilderSpec("orthowell"),

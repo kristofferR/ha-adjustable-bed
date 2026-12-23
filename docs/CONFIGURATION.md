@@ -962,7 +962,7 @@ app, separate the beds, Reconfigure that bed, then combine them again.
 | Vida Mais | Choose the [Vida Mais app](beds/ativita.md#vida-mais) and Bluetooth address. The bed reports the available controls. |
 | Vitapur RisePro | [Choose the motor layout you picked in the app](beds/jiecang.md#vitapur-risepro), then whether the bed has massage and a light. |
 | VivaSleep | Choose VivaSleep and enter the exact original Bluetooth name. It selects all motor and optional controls. Each receiver keeps its own name when combined. See [VivaSleep setup](beds/motomotion.md#vivasleep). |
-| ZLEEP AI | Home Assistant reads the [model](beds/zleep.md#choosing-a-profile) from the Bluetooth advertisement. Choose it by its name in the app if it does not. |
+| ZLEEP AI, SLEEPONE AI, SE SLEEP | Home Assistant reads the [model](beds/zleep.md#choosing-a-profile) from the Bluetooth advertisement. Choose it by its name in the app if it does not. |
 | ZXA | Choose the [layout and side](beds/cnzxa.md#choosing-a-profile) shown in 众信安智能设备. |
 | アシステック / Yamada | See the [setup steps](beds/keeson.md#アシステック--yamada). |
 | 瑞梦思Sleep | [One mattress on its own, or the left or right one of two](beds/glamour.md#瑞梦思sleep). |
