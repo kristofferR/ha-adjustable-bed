@@ -1689,6 +1689,9 @@
   "card_role": "up",
   "card_motor": "dorsal_zero_gravity"
  },
+ "button:dream_comfort_refresh": {
+  "card_section": "hidden"
+ },
  "button:dream_motion_automatic_light": {
   "card_section": "lighting"
  },
@@ -9774,6 +9777,9 @@
  },
  "sensor:doublesleep_use_side": {
   "card_section": "utility"
+ },
+ "sensor:dream_comfort_alarm_time": {
+  "card_section": "hidden"
  },
  "sensor:dream_motion_alarm_time": {
   "card_section": "hidden"

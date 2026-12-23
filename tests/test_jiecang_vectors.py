@@ -295,6 +295,76 @@ def test_dream_motion_2_vectors():
     assert {layouts[layout]: tuple(axes) for layout, axes in offered.items()} == profile.layouts
 
 
+def test_dream_comfort_vectors():
+    """The frames and parser cases of the Dream Comfort 1.0.0 report, rebuilt from the codec and the profile."""
+    from datetime import datetime
+
+    from tests.jiecang_vectors import (
+        DREAM_COMFORT,
+        DREAM_COMFORT_NOT_OFFERED,
+        DREAM_COMFORT_REPORTS,
+    )
+
+    profile = profiles.DREAM_COMFORT
+    fixed = _census(profile) | {profiles.NEOMOTION_LIGHT_FALLBACK.hex(), codec.SHORT_RELEASE.hex()}
+    fixed |= {frame.hex() for _, frame in profiles.DREAM_COMFORT_RECALL.releases}
+    fixed -= {codec.light_toggle().hex(), codec.AUTOMATIC_LIGHT_TOGGLE.hex()}  # The census adds other apps' toggles.
+
+    weekdays = (True,) * 5 + (False,) * 2
+    computed = {
+        "clock_wed": codec.clock(datetime(2026, 12, 23, 14, 5, 9), iso_weekday=profile.clock_iso_weekday),
+        "alarm_weekdays": codec.alarm(True, weekdays, 7, 0, "zero_g", 0, 0),
+        "alarm_once": codec.alarm(True, (False,) * 7, 23, 45, "memory_1", 2, 3),
+        "alarm_off_yoga": codec.alarm(False, (False,) * 5 + (True,) * 2, 9, 30, "yoga", 0, 0),
+        "alarm_massage_default_1_1": codec.alarm(True, weekdays, 7, 0, "zero_g", 1, 1),
+        **{f"alarm_massage_back_{n}": codec.alarm(True, weekdays, 7, 0, "zero_g", n, 0) for n in (1, 2, 3)},
+        **{f"alarm_massage_foot_{n}": codec.alarm(True, weekdays, 7, 0, "zero_g", 0, n) for n in (1, 2, 3)},
+        "light_white": codec.rgb(255, 255, 255, 100, 0, True),
+        "light_colour": codec.rgb(0x11, 0x22, 0x33, 50, profiles.MOTION_LIGHT_TIMERS[10], True),
+        "light_off": codec.rgb(255, 255, 255, 100, 0, False),
+        "rename_p1": b"Bed1",
+        "rename_p2_4": codec.g3_name(b"Bed1"),
+        "rename_p2_16": codec.g3_name(b"ABCDEFGHIJKLMNOP"),
+    }
+    for key, frame in computed.items():
+        assert frame.hex() == DREAM_COMFORT[key], key
+    # The app sends weekday 7 on Sundays but sums it as 0. Home Assistant sends the matching checksum.
+    app = bytes.fromhex(DREAM_COMFORT["clock_sun"])
+    sunday = codec.clock(datetime(2026, 12, 27, 14, 5, 9), iso_weekday=profile.clock_iso_weekday)
+    assert (sunday[:-2], sunday[-2], sunday[-1]) == (app[:-2], app[-2] + 7, app[-1])
+
+    others = {*computed, "clock_sun", *DREAM_COMFORT_NOT_OFFERED}
+    assert fixed == {frame for key, frame in DREAM_COMFORT.items() if key not in others}
+
+    for payload, expected in DREAM_COMFORT_REPORTS:
+        seen = codec.parse_notification(bytes.fromhex(payload), massage_levels=profile.massage_levels)
+        assert seen is not None
+        facts: dict[str, object] = {}
+        if (can := seen.capabilities) is not None:
+            facts = {"color": can.light_config, "yoga": can.yoga}
+        if seen.reapply_layout:
+            facts["ready"] = True
+        if seen.clock_requested:
+            facts["clock"] = True
+        if (alarm := seen.alarm) is not None:
+            assert alarm.enabled and alarm.weekdays == weekdays
+            facts = {
+                "days": sum(alarm.weekdays), "time": (alarm.hour, alarm.minute), "wake": alarm.wake,
+                "levels": (alarm.back_level, alarm.leg_level),
+            }
+        if (rgb := seen.rgb) is not None:
+            facts = {
+                "rgb": (rgb.red, rgb.green, rgb.blue), "brightness": rgb.brightness, "seconds": rgb.seconds, "light": rgb.on,
+            }
+        if seen.automatic_light is not None:
+            facts["person"] = seen.automatic_light == 0
+        if seen.massage_back is not None:
+            facts["massage"] = (seen.massage_back, seen.massage_legs)
+        if seen.legacy_light is not None:
+            facts["light"] = seen.legacy_light
+        assert facts == expected, payload
+
+
 def test_dream_relax_vectors():
     """All 82 vectors of the Dream Relax 1.0.1 report, rebuilt from the codec and the profiles."""
     import json

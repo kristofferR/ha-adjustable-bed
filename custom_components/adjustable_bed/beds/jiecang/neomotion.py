@@ -205,11 +205,14 @@ class MotionController(QualifiedJiecangController[_Session], YogaPresetActions):
             aliases["legs"] = "motion_bed_left_legs"
         return tuple(replace(spec, translation_key=aliases.get(spec.key, spec.translation_key)) for spec in specs)
 
+    def _clock_frame(self) -> bytes:
+        return codec.clock(dt_util.now(), iso_weekday=self.profile.clock_iso_weekday)
+
     async def _reply_to_clock(self, session: _Session, *, startup: bool) -> None:
         async def reply(controller: BedController) -> None:
             if controller is self and self._current(session) and session.admitted:
                 await self._write(
-                    session, codec.clock(dt_util.now()), self._coordinator.cancel_command,
+                    session, self._clock_frame(), self._coordinator.cancel_command,
                     command_frame=False,
                 )
 
@@ -219,7 +222,7 @@ class MotionController(QualifiedJiecangController[_Session], YogaPresetActions):
             try:
                 if startup:
                     # The notification session is qualified before the app shows motion controls.
-                    await self._write(session, codec.clock(dt_util.now()), asyncio.Event(), command_frame=False)
+                    await self._write(session, self._clock_frame(), asyncio.Event(), command_frame=False)
                 else:
                     await self._coordinator.async_execute_controller_command(reply, cancel_running=False)
             except (ConnectionError, TimeoutError, BleakError):
@@ -235,7 +238,7 @@ class MotionController(QualifiedJiecangController[_Session], YogaPresetActions):
         self._live()
         if not self.supports_clock_sync:
             raise invalid("clock_sync_not_supported", device_name=self._coordinator.name)
-        await self.write_command(codec.clock(dt_util.now()))
+        await self.write_command(self._clock_frame())
 
     @property
     def protocol_diagnostics(self) -> dict[str, object]:

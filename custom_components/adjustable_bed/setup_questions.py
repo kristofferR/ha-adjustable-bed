@@ -103,6 +103,7 @@ from .const import (
     BED_TYPE_DEWERT_SMART_REMOTE,
     BED_TYPE_DIAMOND_MATTRESS,
     BED_TYPE_DOUBLESLEEP,
+    BED_TYPE_DREAM_COMFORT,
     BED_TYPE_DREAM_MOTION,
     BED_TYPE_DREAM_RELAX,
     BED_TYPE_DREAMOTION_SMART,
@@ -769,6 +770,7 @@ _OWNED_BY_BED_TYPE: Final[dict[str, frozenset[str]]] = {
     BED_TYPE_VITAPUR_RISEPRO: GENERIC_FIELDS,
     BED_TYPE_SMART_BED_LEA: GENERIC_FIELDS,
     BED_TYPE_DREAM_MOTION: GENERIC_FIELDS,
+    BED_TYPE_DREAM_COMFORT: GENERIC_FIELDS,
     BED_TYPE_DREAM_RELAX: GENERIC_FIELDS,
     "dreamotion_smart": GENERIC_FIELDS - {CONF_MOTOR_PULSE_COUNT},
     BED_TYPE_FLEXX_LINK: _APP_DEFINED - {CONF_PROTOCOL_VARIANT},
@@ -3971,7 +3973,7 @@ def _linx_errors(data: Mapping[str, Any]) -> dict[str, str]:
 
 
 def _jiecang_layout_app(bed_type: str) -> SetupProfile:
-    """Vitapur RisePro and Dream Motion ask for the motor layout, massage and light."""
+    """Vitapur RisePro, Dream Motion and Dream Comfort ask for the motor layout, massage and light."""
     return SetupProfile(
         owns={
             CONF_MOTOR_COUNT: SET_BY_PROFILE,
@@ -7535,6 +7537,7 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
     ),
     BED_TYPE_VITAPUR_RISEPRO: _jiecang_layout_app(BED_TYPE_VITAPUR_RISEPRO),
     BED_TYPE_DREAM_MOTION: _jiecang_layout_app(BED_TYPE_DREAM_MOTION),
+    BED_TYPE_DREAM_COMFORT: _jiecang_layout_app(BED_TYPE_DREAM_COMFORT),
     BED_TYPE_SMART_BED_LEA: _jiecang_model_app(BED_TYPE_SMART_BED_LEA, jiecang_profiles.LEA_MODELS, 200),
     BED_TYPE_DREAM_RELAX: _jiecang_model_app(BED_TYPE_DREAM_RELAX, jiecang_profiles.DREAM_RELAX_MODELS, 100),
     BED_TYPE_DUROFLEX_WAVE: SetupProfile(

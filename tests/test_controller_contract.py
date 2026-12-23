@@ -380,7 +380,7 @@ async def _create_controller_for_bed_type(
         variant = variant or "bed 4mot 10 buttons"
     if bed_type == const.BED_TYPE_AVANTI_MOTION and variant in (None, VARIANT_AUTO):
         variant = "livwell"
-    if bed_type in (const.BED_TYPE_DREAM_MOTION, const.BED_TYPE_NEOMOTION, const.BED_TYPE_VITAPUR_RISEPRO) and variant in (None, VARIANT_AUTO):
+    if bed_type in (const.BED_TYPE_DREAM_COMFORT, const.BED_TYPE_DREAM_MOTION, const.BED_TYPE_NEOMOTION, const.BED_TYPE_VITAPUR_RISEPRO) and variant in (None, VARIANT_AUTO):
         variant = "standard_2"
     if bed_type == const.BED_TYPE_SMART_BED_LEA and variant in (None, VARIANT_AUTO):
         variant = "ecstasy"

@@ -613,6 +613,7 @@ BED_TYPE_VITAPUR_RISEPRO: Final = "vitapur_risepro"
 BED_TYPE_SMART_BED_LEA: Final = "smart_bed_lea"
 BED_TYPE_DREAM_MOTION: Final = "dream_motion"
 BED_TYPE_DREAM_RELAX: Final = "dream_relax"
+BED_TYPE_DREAM_COMFORT: Final = "dream_comfort"
 # Apps on one verified Jiecang receiver: their module in beds/jiecang, which is
 # also the prefix of their receiver errors.
 JIECANG_MOTION_APPS: Final = {
@@ -622,6 +623,7 @@ JIECANG_MOTION_APPS: Final = {
     BED_TYPE_SMART_BED_LEA: "lea",
     BED_TYPE_DREAM_MOTION: "dream_motion",
     BED_TYPE_DREAM_RELAX: "dream_relax",
+    BED_TYPE_DREAM_COMFORT: "dream_comfort",
 }
 BED_TYPE_DUROFLEX_WAVE: Final = "duroflex_wave"
 BED_TYPE_ALYA: Final = "alya"
@@ -1491,6 +1493,7 @@ SUPPORTED_BED_TYPES: Final = [
     BED_TYPE_SMART_BED_LEA,
     BED_TYPE_DREAM_MOTION,
     BED_TYPE_DREAM_RELAX,
+    BED_TYPE_DREAM_COMFORT,
     BED_TYPE_DUROFLEX_WAVE,
     BED_TYPE_RICHMAT,
     BED_TYPE_SOLACE,
@@ -3988,6 +3991,7 @@ BED_MOTOR_PULSE_DEFAULTS: Final = {
     BED_TYPE_SMART_BED_LEA: (1, 200),
     BED_TYPE_DREAM_MOTION: (1, 100),
     BED_TYPE_DREAM_RELAX: (1, 100),
+    BED_TYPE_DREAM_COMFORT: (1, 100),
     BED_TYPE_DUROFLEX_WAVE: (1, 100),
     BED_TYPE_PROGRESSIVE_SLEEP: (4, 200),
     BED_TYPE_DREAMOTION_SMART: (4, 300),  # Bounded HA press; app refreshes every 300 ms.
