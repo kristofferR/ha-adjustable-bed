@@ -117,6 +117,7 @@ Devices & services > Adjustable Bed** and choose **Reconfigure**.
 | Langjue | [Langjue](beds/langjue.md) |
 | Lattoflex | [Lattoflex app](beds/vibradorm.md#lattoflex), [Okin OKIMAT 4 IPS/M](beds/okin-nframe.md) |
 | Leggett & Platt | [Leggett & Platt](beds/leggett-platt.md) |
+| Lenart | [Lenart wall bed](beds/lenart-wall-bed.md) |
 | Leon's | [L2 Motion](beds/motomotion.md#l2-motion) |
 | Leva | [Leva Bed Remote](beds/okin-nframe.md#leva-bed-remote) |
 | Likimio ABM10 | [Likimio](beds/richmat.md#likimio) |
@@ -156,6 +157,7 @@ Devices & services > Adjustable Bed** and choose **Reconfigure**.
 | Okimiki | [Okimiki](beds/richmat.md#okimiki) |
 | OKIN | [M Line](beds/mline.md), [OKIN Smart Sleep](beds/smart-sleep.md), [Snore Monitor](beds/onlysnore.md), [BERUN](beds/berun.md) |
 | OKIN FFE 13/15 series | [Keeson](beds/keeson.md) |
+| Ormatek | [Sleep Smarter](beds/sleep-smarter.md), [OrmatekSmartBed](beds/okin-nframe.md#ormateksmartbed), [OrmatekTechnoSmart](beds/keeson.md#ormatek-technosmart) |
 | Ortho-Well | [Ortho-Well](beds/orthowell.md#ortho-well), [OrthoWell Smart](beds/orthowell.md#orthowell-smart) |
 | Paramount | [Active Sleep](beds/active-sleep.md), [Paramount](beds/paramount.md) |
 | Personal Comfort | [Personal Comfort](beds/personal-comfort.md) |
@@ -270,6 +272,8 @@ diagnostics, often points to its family:
 - `Sleepy*` or `MFRM*` → [Sleepy's Elite](beds/sleepys.md#home-assistant-setup); setup asks for the app or the receiver the bed advertises
 - `SLEEPSTAR*` → [SleepSpa S9000AI](beds/sleepstar.md) (`SLEEPBT*` is a different, unsupported device)
 - `VMAT*` → Vibradorm
+- `APEX BLE Bedding` → [Sleep Smarter](beds/sleep-smarter.md) (Ormatek)
+- `lenart-wallbed` → [Lenart wall bed](beds/lenart-wall-bed.md)
 - `SUTA-*` → [SUTA Smart Home](beds/suta.md)
 - `AHF*` → TiMOTION AHF
 - `Limoss*`, `Stawett*` → Limoss

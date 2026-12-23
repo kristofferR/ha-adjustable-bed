@@ -462,6 +462,7 @@ entities, including the light colors, are separate.
 | Bed | Controls | Notes |
 |-----|----------|-------|
 | [Leva Bed Remote](beds/okin-nframe.md#leva-bed-remote) | `back_up`, `back_down`, `legs_up`, `legs_down`; Ascent, Evolution LX and Quest Elite with Nordic UART also have `pillow_up`, `pillow_down`, `lumbar_up` and `lumbar_down` | Remote motor directions only. Presets, light and massage run once. |
+| [Sleep Smarter](beds/sleep-smarter.md#controls) | `head_up`, `head_down`, `feet_up`, `feet_down` | At most 10 seconds. Presets, light and massage run once |
 | [Super Colchones](beds/richmat.md#super-colchones) | `head_up`, `head_down`, `foot_up`, `foot_down`; AFEG350 also `lumbar_up`, `lumbar_down` | |
 | [BedSmart / X-Series](beds/richmat.md#bedsmart--x-series) | The `richmat_classic_<node>` controls of the selected remote layout that can be held | Saves cannot be held |
 | [Early Richmat remote apps](beds/richmat.md#early-richmat-remote-apps) | The presets the layout repeats while held (`flat`, `tv`, `memory_1` and so on), and `back_legs_up` on U8RM, V5RM, V6RM and VARM | Saves and massage keys cannot be held |

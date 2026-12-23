@@ -1616,6 +1616,9 @@
       "lp_comfort:8",
       "lp_comfort:9"
     ],
+    "lenart_wall_bed": [
+      "lenart_wall_bed"
+    ],
     "leva": [
       "leva",
       "leva:ascent:dual",
@@ -3301,6 +3304,10 @@
       "sleep_number:footwarmer",
       "sleep_number:unbonded",
       "sleep_number_mcr"
+    ],
+    "sleep_smarter": [
+      "sleep_smarter",
+      "sleep_smarter:write"
     ],
     "sleepstar": [
       "sleepstar"

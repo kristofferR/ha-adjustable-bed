@@ -131,6 +131,7 @@ from .const import (
     BED_TYPE_LEGGETT_LP_LEGACY,
     BED_TYPE_LEGGETT_PLATT,
     BED_TYPE_LEGGETT_WILINKE,
+    BED_TYPE_LENART_WALL_BED,
     BED_TYPE_LIKIMIO,
     BED_TYPE_LIMOSS,
     BED_TYPE_LIMOSS_REMOTE,
@@ -208,6 +209,7 @@ from .const import (
     BED_TYPE_SLEEP_ASSIST_PRO,
     BED_TYPE_SLEEP_NUMBER,
     BED_TYPE_SLEEP_NUMBER_MCR,
+    BED_TYPE_SLEEP_SMARTER,
     BED_TYPE_SLEEPSTAR,
     BED_TYPE_SLEEPTRACKER,
     BED_TYPE_SLEEPYS_BOX25,
@@ -317,6 +319,8 @@ class DeviceKind(StrEnum):
     COUNTER_LIFT = "counter_lift"
     # Any other single lift: a loft stair, a lift under a bed.
     LIFT = "lift"
+    # A bed that folds up into the wall as a whole.
+    WALL_BED = "wall_bed"
     # A mattress or its unit with no frame motors: air, firmness, vibration or temperature.
     MATTRESS = "mattress"
     # A pillow with its own air bags.
@@ -1051,6 +1055,16 @@ _BED_TRAITS: Final[dict[str, BedTraits]] = {
         _NO_ANGLES_SCOPED, owns_device_info_reads=True, cancellation_only_stop=True,
         single_address_native_both=False, allow_position_estimates=False,
     )),
+    # Presets run on after their frames, so the link stays up for Stop.
+    BED_TYPE_SLEEP_SMARTER: replace(
+        _NO_ANGLES_SCOPED, owns_device_info_reads=True, single_address_native_both=False,
+        allow_position_estimates=False,
+    ),
+    # Open and Close run on after their frame, so the link stays up for Stop.
+    BED_TYPE_LENART_WALL_BED: replace(
+        _NO_ANGLES_SCOPED, owns_device_info_reads=True, single_address_native_both=False,
+        allow_position_estimates=False, connection_timeout=5,
+    ),
     BED_TYPE_LUNA: replace(
         _NO_ANGLES_SCOPED, owns_device_info_reads=True, single_address_native_both=False,
         session_bound_stop=True, scoped_hold_release=True, allow_position_estimates=False,
@@ -1221,6 +1235,7 @@ _KINDS: Final[dict[str, DeviceKind]] = {
     # A loft stair, and the ELEVATE lift that raises a whole bed.
     BED_TYPE_OKIN_RF_ECO_BT: DeviceKind.LIFT,
     "star_elevate": DeviceKind.LIFT,
+    BED_TYPE_LENART_WALL_BED: DeviceKind.WALL_BED,
     BED_TYPE_ADAPTIQ: DeviceKind.MATTRESS,
     "ahb_mybed_pump": DeviceKind.MATTRESS,
     BED_TYPE_ORTHO_WELL: DeviceKind.MATTRESS,

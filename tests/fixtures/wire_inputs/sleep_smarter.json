@@ -1,0 +1,30 @@
+{
+  "layouts": {
+    "sleep_smarter": {
+      "services": {
+        "0000f1a0-0000-1000-8000-00805f9b34fb": ["0000f1a1-0000-1000-8000-00805f9b34fb", "0000f1a4-0000-1000-8000-00805f9b34fb"],
+        "0000180a-0000-1000-8000-00805f9b34fb": ["00002a26-0000-1000-8000-00805f9b34fb"]
+      },
+      "properties": {
+        "0000f1a1-0000-1000-8000-00805f9b34fb": ["write-without-response", "write"],
+        "0000f1a4-0000-1000-8000-00805f9b34fb": ["notify"],
+        "00002a26-0000-1000-8000-00805f9b34fb": ["read"]
+      }
+    },
+    "sleep_smarter_write": {
+      "services": {
+        "0000f1a0-0000-1000-8000-00805f9b34fb": ["0000f1a1-0000-1000-8000-00805f9b34fb", "0000f1a4-0000-1000-8000-00805f9b34fb"],
+        "0000180a-0000-1000-8000-00805f9b34fb": ["00002a26-0000-1000-8000-00805f9b34fb"]
+      },
+      "properties": {
+        "0000f1a1-0000-1000-8000-00805f9b34fb": ["write"],
+        "0000f1a4-0000-1000-8000-00805f9b34fb": ["notify"],
+        "00002a26-0000-1000-8000-00805f9b34fb": ["read"]
+      }
+    }
+  },
+  "scenarios": {
+    "sleep_smarter": {"bed_type": "sleep_smarter", "entry_data": {"has_massage": true}, "environment": {"preserve_hass_data": true}, "startup": ["async_on_connect"]},
+    "sleep_smarter:write": {"bed_type": "sleep_smarter", "entry_data": {"has_massage": true}, "environment": {"preserve_hass_data": true}, "layout_id": "sleep_smarter_write", "startup": ["async_on_connect"]}
+  }
+}

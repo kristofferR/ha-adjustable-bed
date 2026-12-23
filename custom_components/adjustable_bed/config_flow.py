@@ -274,6 +274,7 @@ from .const import (
     BED_TYPE_LEGGETT_OKIN,
     BED_TYPE_LEGGETT_PLATT,
     BED_TYPE_LEGGETT_WILINKE,
+    BED_TYPE_LENART_WALL_BED,
     BED_TYPE_LEVA,
     BED_TYPE_LIKIMIO,
     BED_TYPE_LIMOSS_REMOTE,
@@ -1929,7 +1930,10 @@ def _motor_count_options(
         return [2]
     if bed_type == "ultramatic_smart_bed":
         return [2]  # Compatibility field; the app controls are declared explicitly.
-    if bed_type in {BED_TYPE_OKIN_RF_ECO_BT, BED_TYPE_CHEERS_SMART_BED, BED_TYPE_ICTRL_B1}:
+    if bed_type in {
+        BED_TYPE_OKIN_RF_ECO_BT, BED_TYPE_CHEERS_SMART_BED, BED_TYPE_ICTRL_B1,
+        BED_TYPE_LENART_WALL_BED,
+    }:
         return [1]
     if bed_type == BED_TYPE_FURNIMOVE:
         return [1, 2, 3, 4]

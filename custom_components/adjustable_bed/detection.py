@@ -177,6 +177,7 @@ from .const import (
     BED_TYPE_LEGGETT_OKIN,
     BED_TYPE_LEGGETT_PLATT,
     BED_TYPE_LEGGETT_WILINKE,
+    BED_TYPE_LENART_WALL_BED,
     BED_TYPE_LEVA,
     BED_TYPE_LIKIMIO,
     BED_TYPE_LIMOSS,
@@ -299,6 +300,7 @@ from .const import (
     BED_TYPE_SLEEP_ASSIST_PRO,
     BED_TYPE_SLEEP_NUMBER,
     BED_TYPE_SLEEP_NUMBER_MCR,
+    BED_TYPE_SLEEP_SMARTER,
     BED_TYPE_SLEEPSTAR,
     BED_TYPE_SLEEPTIME,
     BED_TYPE_SLEEPTONE,
@@ -520,9 +522,11 @@ from .profiles import (
     aeroflex_bed,
     ahb_mybed,
     cheers_z_series,
+    lenart_wall_bed,
     pmt,
     relax_remote,
     reverie_remote,
+    sleep_smarter,
     swiss_sense,
 )
 from .profiles import cheers_smart_bed as cheers_smart_bed_app
@@ -1212,6 +1216,8 @@ BED_TYPE_DISPLAY_NAMES: dict[str, str] = {
     BED_TYPE_LOWRIDER: "LowRider app (Customatic)",
     BED_TYPE_KINGTRONIC: "iFLEX Remote app (Kingtronic)",
     BED_TYPE_POWER_BOB_PLUS: "Power Bob Plus / Bob Remote app",
+    BED_TYPE_SLEEP_SMARTER: "Sleep Smarter app (Ormatek)",
+    BED_TYPE_LENART_WALL_BED: "Lenart Electric Bed Concept app (wall bed)",
     BED_TYPE_LUNA: "智眠Luna app",
     BED_TYPE_LINAK: "Linak (Bed Control, Bed Connect and Performance Series apps)",
     BED_TYPE_AMBIENT: "M3 Ambient app",
@@ -2242,6 +2248,11 @@ def _detect_with_first_pass(
         getattr(service_info.device, "name", None), advertised_local_name(service_info)
     ):
         return DetectionResult(BED_TYPE_NEUMA, 1.0, ["service:neuma", "name:neuma"])
+    # Both apps accept exactly one name.
+    if first.name(BED_TYPE_SLEEP_SMARTER) and service_info.name == sleep_smarter.NAME:
+        return DetectionResult(BED_TYPE_SLEEP_SMARTER, 0.99, ["name:sleep_smarter"])
+    if first.name(BED_TYPE_LENART_WALL_BED) and service_info.name == lenart_wall_bed.NAME:
+        return DetectionResult(BED_TYPE_LENART_WALL_BED, 0.99, ["name:lenart_wall_bed"])
     if first.name(BED_TYPE_AUPING):
         return DetectionResult(BED_TYPE_AUPING, 0.9, ["name:auping"])
     if first.service(BED_TYPE_AIRELOOM_ADAPT):

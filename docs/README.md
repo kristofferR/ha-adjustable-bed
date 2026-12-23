@@ -75,6 +75,7 @@ app. Every guide follows the [bed guide format](BED_GUIDE_FORMAT.md).
 | [KingKoil Smartlife, iOBED, iOBED Remote, Adaptive Sleep and Auto Pilot](beds/smartlife.md) | Air mattress firmness, pressure, relaxation, alarms and sleep history | Shared |
 | [Langjue](beds/langjue.md) | Comfort Smart Bed, Alya Smart Bed (Affairs), and Rest Assist for Rondure Rt02 Rotobed | Shared |
 | [Leggett & Platt](beds/leggett-platt.md) | LP Comfort (Prodigy, Flight and Gen2 beds), LP Control, LP Comfort Connect and the L&P remotes | |
+| [Lenart wall bed](beds/lenart-wall-bed.md) | Motorized wall beds with the Lenart Electric Bed Concept app | |
 | [Limoss](beds/limoss.md) | Limoss Remote, FSM Relax, Caresse, stawett Remote, PM Control, Stawett and older Limoss controls | Shared |
 | [Linak](beds/linak.md) | Linak Bed Control, Bed Connect, Tempur Relax Control, iloom bed control, Performance Series and AR Connect native beds and headboards | |
 | [Linx](beds/linx.md) | The Linx app | |
@@ -112,6 +113,7 @@ app. Every guide follows the [bed guide format](BED_GUIDE_FORMAT.md).
 | [Sleep Assist](beds/sleep-assistant.md) | The original Sleep Assist app, ErgoSportive, Smart Life Base, Wellness Retreat and Softide | |
 | [Sleep Assist Pro](beds/sleep-assist-pro.md) | The Sleep Assist Pro app and its five Bluetooth routes | |
 | [Sleep Number](beds/sleep_number.md) | Sleep Number Fuzion and BAM/MCR bases ([commands](beds/sleep-number-services.md)) | |
+| [Sleep Smarter](beds/sleep-smarter.md) | Ormatek bases with the Sleep Smarter app | |
 | [SleepSpa S9000AI](beds/sleepstar.md) | The SleepSpa S9000AI | |
 | [Sleeptracker](beds/sleeptracker.md) | The Tempur Sleeptracker-AI processor | |
 | [Sleepy's Elite](beds/sleepys.md) | The MFRM Sleepy's Elite app and the BOX15, BOX24 and BOX25 receivers | |

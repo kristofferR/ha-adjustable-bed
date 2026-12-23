@@ -2857,6 +2857,18 @@
   },
   "entity": {
     "button": {
+      "lenart_wall_bed_read_records": {
+        "name": "Read cycle count and event log"
+      },
+      "wall_bed_up": {
+        "name": "Open wall bed"
+      },
+      "wall_bed_down": {
+        "name": "Close wall bed"
+      },
+      "lenart_wall_bed_calibrate": {
+        "name": "Calibrate"
+      },
       "air_pedic_refresh": {
         "name": "Refresh firmness"
       },
@@ -6699,6 +6711,9 @@
       }
     },
     "cover": {
+      "wall_bed": {
+        "name": "Wall bed"
+      },
       "mlily_classic_selected_section": {
         "name": "Selected section"
       },
@@ -7445,6 +7460,15 @@
       }
     },
     "sensor": {
+      "lenart_wall_bed_cycles": {
+        "name": "Cycle count"
+      },
+      "lenart_wall_bed_version": {
+        "name": "Controller version"
+      },
+      "sleep_smarter_firmware": {
+        "name": "Firmware version"
+      },
       "cnzxa_status": {
         "name": "Bed activity"
       },
@@ -13401,6 +13425,14 @@
       }
     },
     "select": {
+      "sleep_smarter_wave": {
+        "name": "Massage wave",
+        "state": {
+          "1": "Wave 1",
+          "2": "Wave 2",
+          "3": "Wave 3"
+        }
+      },
       "kingsdown_left_preset": {
         "name": "Left firmness preset",
         "state": {
@@ -21534,6 +21566,9 @@
     },
     "power_bob_plus_receiver": {
       "message": "Select a named Bluetooth device with the control channel the Power Bob Plus app uses."
+    },
+    "lenart_wall_bed_version": {
+      "message": "This wall bed's controller reports version {version}. Home Assistant only knows the commands of version {supported}, so nothing was sent."
     },
     "luna_receiver": {
       "message": "The selected Luna route did not find a writable characteristic on this receiver."
