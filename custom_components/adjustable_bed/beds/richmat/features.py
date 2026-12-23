@@ -531,6 +531,15 @@ RICHMAT_REMOTE_FEATURES_GENERATED: Final[dict[str, RichmatFeatures]] = {
 # fmt: on
 
 
+def is_richmat_remote(remote_code: str) -> bool:
+    """Whether the code is a remote of Richmat's own app, and not Auto or a retail name."""
+    return remote_code.lower() in RICHMAT_REMOTE_FEATURES_GENERATED or (
+        len(remote_code) == 4
+        and remote_code.lower() != RICHMAT_REMOTE_AUTO
+        and remote_code.upper() in RICHMAT_REMOTE_FEATURES
+    )
+
+
 def get_richmat_features(remote_code: str) -> RichmatFeatures:
     """Get features for a Richmat remote code.
 

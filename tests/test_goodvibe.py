@@ -31,6 +31,7 @@ def coordinator(hass):
     c.hass = hass
     c.address = "AA:BB:CC:DD:EE:16"
     c.cancel_command = asyncio.Event()
+    c.position_started_at = None
     c.client.is_connected = True
     c.client.mtu_size = 23
     c.client.write_gatt_char = AsyncMock()

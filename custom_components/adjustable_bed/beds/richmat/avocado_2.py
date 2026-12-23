@@ -21,6 +21,7 @@ from ...controller_state import StateKey
 from ...errors import BedNotConnectedError, invalid
 from ...profiles import avocado_2 as app
 from ...profiles.richmat import Button
+from ...profiles.richmat_stop import StopKeys
 from ..base import BedController, require_controller
 from ..cancellation import settled
 from ..entity_specs import ControllerStateSensorSpec, ControllerSwitchSpec
@@ -55,6 +56,7 @@ class Avocado2Controller(AvocadoPlusController):
     _release_before_first_tick = False
     _listen_during_enable = True
     original_plus = False
+    sends_all_off = True
 
     def __init__(self, coordinator: AdjustableBedCoordinator, model: str) -> None:
         if model not in app.PROFILES:
@@ -174,6 +176,11 @@ class Avocado2Controller(AvocadoPlusController):
     def normal_controls_available(self) -> bool:
         return self._version != 1
 
+    @property
+    def stop_keys(self) -> StopKeys | None:
+        # A version 1 bed has none of these keys, and nothing here sets it moving.
+        return super().stop_keys if self.normal_controls_available else None
+
     def _require_normal(self) -> None:
         if not self.normal_controls_available:
             raise invalid("avocado_2_version")
@@ -255,8 +262,10 @@ class Avocado2Controller(AvocadoPlusController):
             )
 
             async def write() -> None:
+                self._frame_submitted(command)
                 async with asyncio.timeout(self._write_timeout_s):
                     await link.client.write_gatt_char(link.tx, command, response=response)
+                self._frame_written(command)
                 if track_command_write:
                     note_frame_written(cancel)
                 else:

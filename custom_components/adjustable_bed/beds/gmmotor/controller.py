@@ -15,8 +15,10 @@ from homeassistant.util import dt as dt_util
 
 from ...alarm import countdown_minutes
 from ...card import CARD_UTILITY
+from ...codec import richmat as codec
 from ...const import CONF_GMMOTOR_SIDE, CONF_PRODUCT_TYPE
 from ...controller_state import StateKey, sided
+from ...profiles.richmat_stop import StopKeys, stop_keys
 from ...state_keys import MASSAGE_TIMER_MINUTES
 from ..base import BedController
 from ..builder import BuildContext
@@ -36,6 +38,7 @@ from ..entity_specs import (
 )
 from ..richmat.key_names import KeyNames, key_names
 from ..richmat.labels import PRESS_SETTING, function_label, tap_saves
+from ..richmat_stop import RichmatStop, ends_position
 from .catalog_types import Phase
 from .notifications import Event, Value, common, desk21, extra
 from .profiles import Action, command_name, load_profile
@@ -138,7 +141,7 @@ SLEEP_NAME: Final = StateKey[str]("gmmotor_sleep_name")
 INVALID_NOTIFICATIONS: Final = StateKey[int]("gmmotor_invalid_notifications")
 
 
-class GmmotorController(BedController, GmmotorActions):
+class GmmotorController(RichmatStop, GmmotorActions):
     """One physical P1 session with an explicitly selected app product."""
 
     def __init__(
@@ -471,6 +474,26 @@ class GmmotorController(BedController, GmmotorActions):
             if sent and action.gesture in (0, 1) and "release" in action.phases:
                 await self._phase(action, "release", asyncio.Event())
 
+    @property
+    def stop_keys(self) -> StopKeys | None:
+        single = self._single
+        materials = [action.material for action in self.profile.controls if not action.phone_only]
+        return stop_keys(
+            {item.code(single=False): item.code(single=single) for item in materials},
+            sends_all_off=True, remote=self.profile.key, one_byte=single,
+        )
+
+    @property
+    def _stopped_side(self) -> int | None:
+        return None if self._single else self._side_value
+
+    async def _write_stop_key(self, code: int) -> None:
+        await self.write_command(
+            codec.function(code, self._side_value, single=self._single),
+            cancel_event=asyncio.Event(),
+        )
+
+    @ends_position
     async def stop_all(self) -> None:
         await self.write_command(
             stop_packet(side=self._side_value, single=self._single), cancel_event=asyncio.Event()
@@ -742,7 +765,11 @@ class GmmotorController(BedController, GmmotorActions):
 
     move_head_up = move_head_down = move_back_up = move_back_down = _unmapped_axis
     move_legs_up = move_legs_down = move_feet_up = move_feet_down = _unmapped_axis
-    move_head_stop = move_back_stop = move_legs_stop = move_feet_stop = stop_all
+    async def move_back_stop(self) -> None:
+        """A class that extends Stop extends this one too."""
+        await self.stop_all()
+
+    move_head_stop = move_legs_stop = move_feet_stop = move_back_stop
     preset_flat = _unmapped_axis
 
     async def preset_memory(self, memory_num: int) -> None:

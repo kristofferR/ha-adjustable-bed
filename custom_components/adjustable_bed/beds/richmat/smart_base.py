@@ -29,6 +29,7 @@ from ...controller_state import StateKey
 from ...errors import BedNotConnectedError, failed, invalid
 from ...import_executor import async_import_modules
 from ...profiles import smart_base as p
+from ...profiles.richmat_stop import StopKeys, stop_keys
 from ...state_keys import (
     MASSAGE_TIMER_MINUTES,
     SYNCHRO_MODE,
@@ -422,6 +423,22 @@ class SmartBaseController(AtlasLiftController):
 
     def _encode(self, link: _Link, command_byte: int) -> bytes:
         return codec.encode("nordic", command_byte) if link.single else codec.command(command_byte, self._mode)
+
+    @property
+    def stop_keys(self) -> StopKeys | None:
+        single = self._link is not None and self._link.single
+        if self._layout is None:
+            codes = (*(self.profile.codes or {}).values(), *(code for pair in p.MOTORS for code in pair))
+            return stop_keys(codes, sends_all_off=True, remote=self.product, one_byte=single)
+        bindings = self._layout.bindings.values()
+        return stop_keys(
+            {
+                binding.framed: binding.raw if single else binding.framed
+                for binding in bindings
+                if binding.framed is not None and (not single or binding.raw is not None)
+            },
+            sends_all_off=True, remote=self.product, one_byte=single,
+        )
 
     def motor_pulse_settings(self) -> tuple[int, int]:
         return self._coordinator.motor_pulse_count, self._worker_ms

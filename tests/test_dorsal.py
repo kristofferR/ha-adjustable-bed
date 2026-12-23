@@ -58,6 +58,8 @@ class Coordinator:
         self.client = client
         self.address = "00:11:22:33:44:55"
         self.cancel_command = asyncio.Event()
+        self.position_started_at = None
+        self.position_side = None
         self.motor_pulse_count = 2
         self.record_command_trace = MagicMock()
         self.handle_controller_state_updates = MagicMock()
@@ -320,6 +322,7 @@ async def test_s655_plus_uses_frozen_frames_and_releases_only_movement(
     assert _wire(client) == [
         roomi_vectors.CONTROLS["ReadingPosition"][index],
         roomi_vectors.AUTO_SNORE_RECALL[index],
+        roomi_vectors.CONTROLS["HeadUp"][index],  # Ends the position that still runs.
         roomi_vectors.STOP[index],
     ]
 

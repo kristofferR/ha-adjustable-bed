@@ -150,8 +150,10 @@ async def test_stop_preempts_a_lease_with_the_release() -> None:
     wire = await leased_hold("goodvibe:selector-0004", _hold(HEAD_UP), end_after_s=1, end="stop")
 
     assert wire.held and {write.data for write in wire.held} == {_packet(HEAD_UP)}
-    # The held task's own release, then the explicit STOP: the same frame.
-    assert {write.data for write in wire.after} == {RELEASE}
+    # The held task's own release, then the explicit STOP.
+    assert [write.data for write in wire.after] == [
+        RELEASE, bytes.fromhex("6e010047b6"), RELEASE
+    ]
 
 
 @pytest.mark.parametrize("control", [BED_LIGHT, ZERO_GRAVITY])

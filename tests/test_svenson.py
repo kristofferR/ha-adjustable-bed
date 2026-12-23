@@ -74,6 +74,8 @@ def controller_for(client, *, layout="A8RM", name="200IV2"):
         entry=SimpleNamespace(data={"product_type": layout}),
         client=client,
         cancel_command=asyncio.Event(),
+        position_started_at=None,
+        position_side=None,
         motor_pulse_count=2,
         motor_count=2,
         name="Bed",

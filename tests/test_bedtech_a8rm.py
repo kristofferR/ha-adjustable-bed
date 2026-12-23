@@ -95,7 +95,7 @@ def make_client(*services, address=ADDRESS):
 
 def make_controller(hass, client, verified_app, product=None):
     coordinator = MagicMock(
-        hass=hass, client=client, cancel_command=asyncio.Event(), motor_pulse_count=3
+        hass=hass, client=client, cancel_command=asyncio.Event(), position_started_at=None, motor_pulse_count=3
     )
     coordinator.entry.data = entry_profile(verified_app)
     if product is not None:
@@ -1117,6 +1117,8 @@ async def test_preempting_stop_consumes_same_link_cleanup(
             assert not stop.done()
             complete.set()
             await asyncio.gather(movement, stop)
-        assert [frame.hex() for frame in frames(client)] == [command, "6e01006edd"]
+        assert [frame.hex() for frame in frames(client)] == [
+            command, "6e01006edd", "6e010047b6", "6e01006edd"
+        ]
     finally:
         await coordinator.async_shutdown()

@@ -88,6 +88,7 @@ def make(code="Y6RM", *services, name=None, third_service=False):
     client = make_client(*(services or (route(2),)))
     c = SimpleNamespace(
         client=client, cancel_command=asyncio.Event(), motor_pulse_count=3, motor_count=2,
+        position_started_at=None, position_side=None,
         name="Bed", address="AA:BB:CC:DD:EE:FF", record_command_trace=Mock(),
         handle_controller_state_updates=Mock(),
     )
@@ -1029,7 +1030,8 @@ async def test_stop_settles_the_movement_release_on_its_original_link(
         await pending
         ensure.assert_not_awaited()
 
-    assert frames(old) == (["24"] if replace_link else ["24", "6e"])
+    # The movement's own release, then the Stop.
+    assert frames(old) == (["24"] if replace_link else ["24", "6e", "47", "6e"])
     assert frames(replacement) == []
     await coordinator.async_shutdown()
 

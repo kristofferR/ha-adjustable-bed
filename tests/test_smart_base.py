@@ -49,7 +49,7 @@ def service():
 
 def controller(client=None, *, product=p.PRODUCT, device_name=None):
     client = client or client_on(service())
-    coordinator = MagicMock(client=client, cancel_command=asyncio.Event(), motor_pulse_count=3)
+    coordinator = MagicMock(client=client, cancel_command=asyncio.Event(), position_started_at=None, motor_pulse_count=3)
     coordinator.entry.data = {const.CONF_PRODUCT_TYPE: product}
     return SmartBaseController(coordinator, device_name=device_name), client
 
@@ -796,7 +796,9 @@ async def test_inflight_write_settles_before_stop(runtime):
     assert not stop.done()
     finish.set()
     await asyncio.gather(movement, stop)
-    assert frames(client) == [bytes.fromhex("6e01002493"), bytes.fromhex("6e01006edd")]
+    assert [frame.hex() for frame in frames(client)] == [
+        "6e01002493", "6e01006edd", "6e010047b6", "6e01006edd"
+    ]
 
 
 async def test_pair_child_ownership_and_selected_side_settings(hass):

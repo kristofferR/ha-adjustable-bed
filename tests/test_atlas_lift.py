@@ -89,7 +89,7 @@ def packet_info(name, local_name, services=(), manufacturer=None):
 async def test_startup_uses_the_exact_same_service_role_and_encoding(route, no_response):
     gatt = service(route, *("write", "write-without-response") if no_response else ("write",))
     client = client_on(gatt)
-    controller = AtlasLiftController(MagicMock(client=client, cancel_command=asyncio.Event()))
+    controller = AtlasLiftController(MagicMock(client=client, cancel_command=asyncio.Event(), position_started_at=None))
     await controller.async_on_connect(session_for(controller, client))
     framing = "nordic" if route == "n1" else "framed"
     assert frames(client) == frozen(framing, *STARTUP)
@@ -635,13 +635,14 @@ async def test_sequential_pair_stop_reconnects_only_the_selected_released_receiv
         assert len({id(client) for _, client in sessions}) == len(sessions)
         for index, (side, client) in enumerate(sessions):
             framing = "nordic" if side == "left" else "framed"
-            action = "Memory 1 recall" if index < 2 else "Motor release STOP"
-            assert frames(client) == frozen(framing, *STARTUP, action)
+            # The recall may still run, so a Head up tap ends it.
+            actions = ("Memory 1 recall",) if index < 2 else ("Head up", "Motor release STOP")
+            assert frames(client) == frozen(framing, *STARTUP, *actions)
 
 
 async def test_replaced_link_cannot_receive_a_queued_write():
     old = client_on(service("w1", "write"))
-    coordinator = MagicMock(client=old, cancel_command=asyncio.Event())
+    coordinator = MagicMock(client=old, cancel_command=asyncio.Event(), position_started_at=None)
     controller = AtlasLiftController(coordinator)
     await controller.async_on_connect(session_for(controller, old))
     old.write_gatt_char.reset_mock()

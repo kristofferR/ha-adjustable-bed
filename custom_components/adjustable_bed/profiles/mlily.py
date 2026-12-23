@@ -50,5 +50,5 @@ def catalog() -> Catalog:
     return Catalog(
         "mlily", "MLILY Control", MLILY, actions, products,
         {key: _strings(row) for key, row in data["expansions"].entries().items()},
-        reply_gated_menus=True,
+        reply_gated_menus=True, sends_all_off=True,
     )

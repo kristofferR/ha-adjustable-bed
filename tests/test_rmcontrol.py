@@ -176,10 +176,10 @@ async def test_fixed_queue_spacing_and_cancelled_write_cleanup() -> None:
         ctrl._coordinator.cancel_command.set()
         await ctrl.write_command(b"cancelled")
         await ctrl.stop_all()
-    assert write.call_count == 2
-    assert write.call_args_list[0].args[1] == b"first"
-    assert write.call_args_list[1].args[1] == bytes.fromhex("6e 01 00 6e dd")
-    assert not write.call_args_list[1].kwargs["cancel_event"].is_set()
+    assert [call.args[1] for call in write.call_args_list][:3] == [
+        b"first", bytes.fromhex("6e010047b6"), bytes.fromhex("6e01006edd")
+    ]
+    assert not any(c.kwargs["cancel_event"].is_set() for c in write.call_args_list[1:])
 
 
 async def test_transport_detection_requires_exact_writable_pair() -> None:

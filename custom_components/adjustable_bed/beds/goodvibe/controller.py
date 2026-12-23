@@ -31,6 +31,7 @@ from ...errors import invalid
 from ...execution import NO_EXECUTION_CAPABILITIES, ExecutionCapabilities
 from ...profiles.richmat import GOODVIBE, RichmatProfile
 from ...profiles.richmat_catalog import Catalog
+from ...profiles.richmat_stop import StopKeys, stop_keys
 from ...state_keys import LIGHT_TIMER_OPTION, MASSAGE_TIMER_MINUTES
 from ..base import CONTROLLER_GESTURE_RELEASE, BedController
 from ..builder import BuildContext
@@ -60,6 +61,7 @@ from ..entity_specs import (
 )
 from ..richmat.key_names import KeyNames, key_names
 from ..richmat.labels import PRESS_SETTING, function_label, tap_saves
+from ..richmat_stop import RichmatStop, ends_position
 from . import protocol as p
 from .catalog import ACTION_EXPANSIONS, ACTIONS, PRODUCT_ACTIONS, PRODUCTS, Action
 from .receive import Notifications
@@ -208,7 +210,7 @@ def _is_flat(action: Action) -> bool:
 
 GOODVIBE_CATALOG = Catalog(
     "goodvibe", "Good Vibe Sleep", GOODVIBE, ACTIONS, PRODUCTS, ACTION_EXPANSIONS,
-    product_actions=PRODUCT_ACTIONS,
+    product_actions=PRODUCT_ACTIONS, sends_all_off=True,
 )
 
 
@@ -277,7 +279,7 @@ _FLAG_FIELDS: Final[tuple[tuple[str, SleepFlag], ...]] = (
 )
 
 
-class GoodVibeController(BedController):
+class GoodVibeController(RichmatStop):
     """A normal product or a separate RM-/HJ- sleep device, chosen explicitly."""
 
     def __init__(
@@ -715,6 +717,7 @@ class GoodVibeController(BedController):
             )
             if on_submit is not None:
                 on_submit()
+            self._frame_submitted(data)
             if self.catalog.bed is None:
                 await link.client.write_gatt_char(link.tx, data, response=response)
                 note_frame_written(cancel)
@@ -735,6 +738,7 @@ class GoodVibeController(BedController):
                     note_frame_written(cancel)
                     raise
                 note_frame_written(cancel)
+            self._frame_written(data)
             self._last_write = asyncio.get_running_loop().time()
         return True
 
@@ -1623,6 +1627,29 @@ class GoodVibeController(BedController):
             for name, kind in _FLAG_FIELDS
         )
 
+    @property
+    def stop_keys(self) -> StopKeys | None:
+        if self.product is None:
+            return None
+        legacy = self._link is not None and self._link.legacy
+        return stop_keys(
+            {
+                action.short: action.legacy_short if legacy else action.short
+                for action in (self.actions[detail] for detail in self.control_actions)
+            },
+            sends_all_off=self.catalog.sends_all_off, remote=self.product.label, one_byte=legacy,
+        )
+
+    @property
+    def _stopped_side(self) -> int | None:
+        return None if self._link is None or self._link.legacy else self._side()
+
+    async def _write_stop_key(self, code: int) -> None:
+        link = self._current_link()
+        frame = codec.function(code, self._side(), single=link.legacy)
+        await self._send(frame, cleanup=True, link=link)
+
+    @ends_position
     async def stop_all(self) -> None:
         if CONTROLLER_GESTURE_RELEASE.get():
             return

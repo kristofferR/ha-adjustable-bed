@@ -149,7 +149,8 @@ async def test_registered_stop_during_lazy_import_fences_first_write(
     client.write_gatt_char.reset_mock()
     with patch.object(app_services, "async_import_modules", importing):
         await invoke(hass, operation, **fields)
-    assert written(client) == ["6e01006edd"]  # The explicit STOP itself is allowed.
+    # The explicit STOP itself is allowed.
+    assert written(client) == ["6e010047b6", "6e01006edd"]
 
 
 async def test_all_target_preflight_rejects_before_first_settings_write(hass, runtime, virtual):

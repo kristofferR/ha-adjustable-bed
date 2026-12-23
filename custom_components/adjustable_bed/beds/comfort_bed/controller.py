@@ -103,7 +103,15 @@ class ComfortBedController(AtlasLiftController):
     def _encode(self, link: _Link, command_byte: int) -> bytes:
         scope = _SIDE.get()
         side = scope[1] if scope is not None and scope[0] is self else self._side
+        if self.command_side is not None:  # Stop, for the side that still runs.
+            side = int(self.command_side == "right")
         return codec.function(command_byte, side, single=link.single)
+
+    @property
+    def _stopped_side(self) -> int | None:
+        if self.command_side is not None or self._link is None or self._link.single:
+            return super()._stopped_side
+        return self._side
 
     async def async_on_connect(self, session: ControllerSession) -> None:
         client = session.client
@@ -220,7 +228,9 @@ class ComfortBedController(AtlasLiftController):
                 self._next_write = asyncio.get_running_loop().time() + TICK_S
                 # A failed app FIFO item is not retried. Drain an admitted ATT write
                 # before movement cleanup; never send a stale frame on a replacement.
+                self._frame_submitted(command)
                 await link.client.write_gatt_char(link.tx, command, response=response)
+                self._frame_written(command)
                 if track_command_write:
                     note_frame_written(cancel)
                 else:

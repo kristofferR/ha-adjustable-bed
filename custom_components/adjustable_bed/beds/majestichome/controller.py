@@ -33,6 +33,7 @@ from ..entity_specs import (
     MotorControlSpec,
 )
 from ..goodvibe.controller import Gesture, GoodVibeController, Link
+from ..richmat_stop import ends_position
 from .protocol import LIST_ALARMS, Alarm, Receiver, decode
 from .requests import Request
 
@@ -400,6 +401,7 @@ class MajesticHomeController(GoodVibeController):
                 link=link,
             )
 
+    @ends_position
     async def stop_all(self) -> None:
         if not CONTROLLER_GESTURE_RELEASE.get():
             link = self._current_link()
