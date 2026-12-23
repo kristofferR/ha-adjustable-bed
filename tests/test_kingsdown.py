@@ -338,6 +338,7 @@ async def test_one_zone_keeps_the_other_as_it_is_now(hass, clock):
         reply(wire.RESERVE, 3).hex(),
         reply(wire.TARGET, 3, bytes((20, 40, 0, 0))).hex(),
     ]
+    assert not ctrl.requires_connection_reset
     assert c.controller_state["kingsdown_left_middle"] == 20
     assert c.controller_state["personal_comfort_adjustment"] == "idle"
 
@@ -358,7 +359,7 @@ async def test_a_busy_pump_gets_no_target_and_no_stop(hass, clock):
     ctrl, c, pump = await connected(hass, grant=wire.BUSY)
     with pytest.raises(ServiceValidationError):
         await ctrl.set_pressures("right", 20, 30)
-    assert pump.ops() == [wire.PRESSURE, wire.RESERVE]
+    assert pump.ops() == [wire.RESERVE]
     assert c.controller_state["personal_comfort_adjustment"] == "busy"
     assert not ctrl.requires_connection_reset
 
@@ -367,8 +368,7 @@ async def test_an_unanswered_reservation_is_released_without_a_target(hass, cloc
     ctrl, _, pump = await connected(hass, grant=None)
     with pytest.raises(HomeAssistantError):
         await ctrl.set_pressures("right", 20, 30)
-    assert pump.ops() == [wire.PRESSURE, wire.RESERVE, wire.STOP]
-    # Its late answer must not pass for the next reservation's.
+    assert pump.ops() == [wire.RESERVE, wire.STOP]
     assert ctrl.requires_connection_reset
 
 
@@ -378,10 +378,10 @@ async def test_the_other_sides_answer_is_not_a_grant(hass, clock):
     await asyncio.sleep(1)
     ctrl.receive(NOTIFY, reply(wire.RESERVE, 3))
     await asyncio.sleep(1)
-    assert pump.ops() == [wire.PRESSURE, wire.RESERVE]
+    assert pump.ops() == [wire.RESERVE]
     ctrl.receive(NOTIFY, reply(wire.RESERVE, 2))
     await change
-    assert pump.ops() == [wire.PRESSURE, wire.RESERVE, wire.TARGET]
+    assert pump.ops() == [wire.RESERVE, wire.TARGET]
 
 
 @pytest.mark.parametrize("during", ["reservation", "adjustment"])
@@ -399,17 +399,19 @@ async def test_a_cancelled_change_stops_the_pump(hass, clock, during, task):
     with pytest.raises(asyncio.CancelledError):
         await change
     assert pump.ops() == [
-        wire.PRESSURE, wire.RESERVE, *([wire.TARGET] if during == "adjustment" else []), wire.STOP
+        wire.RESERVE, *([wire.TARGET] if during == "adjustment" else []), wire.STOP
     ]
     assert pump.log[-1] == "550404000000000360aa"
     assert c.controller_state["personal_comfort_adjustment"] == "idle"
+    # A late answer to this change must not pass for the next one's.
+    assert ctrl.requires_connection_reset
 
 
 async def test_a_change_that_never_ends_is_stopped(hass, clock):
     ctrl, _, pump = await connected(hass, reach=False)
     with pytest.raises(HomeAssistantError):
         await ctrl.set_pressures("left", 20, 30)
-    assert pump.ops() == [wire.PRESSURE, wire.RESERVE, wire.TARGET, wire.STOP]
+    assert pump.ops() == [wire.RESERVE, wire.TARGET, wire.STOP]
 
 
 async def test_a_dropped_link_stops_the_pump_once_on_the_next_connection(hass, clock):
@@ -463,6 +465,15 @@ async def test_only_this_reads_own_reply_keeps_the_other_zone(hass, clock):
     assert wire.RESERVE not in pump.ops()
 
 
+async def test_an_unanswered_read_needs_a_new_connection(hass, clock):
+    ctrl, c, pump = await connected(hass)
+    c.client.write_gatt_char.side_effect = lambda _char, packet, **_k: pump.log.append(packet.hex())
+    with pytest.raises(HomeAssistantError):
+        await ctrl.set_pressures("left", 20, None)
+    assert pump.ops() == [wire.PRESSURE]
+    assert ctrl.requires_connection_reset
+
+
 async def test_the_first_answer_to_a_reservation_counts(hass, clock):
     ctrl, _, pump = await connected(hass, grant=None)
     change = asyncio.create_task(ctrl.set_pressures("right", 20, 30))
@@ -505,5 +516,5 @@ async def test_firmness_action_sets_both_zones_in_one_change(hass, clock):
             {"device_id": ["pump"], "mattress_side": "right", "middle": 20, "head_foot": 30},
             blocking=True,
         )
-    assert pump.ops() == [wire.PRESSURE, wire.RESERVE, wire.TARGET]
+    assert pump.ops() == [wire.RESERVE, wire.TARGET]
     assert pump.log[-1] == "550403141e00000290aa"

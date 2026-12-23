@@ -282,7 +282,7 @@ class Pump(Link):
                 command=False,
             )
         except HomeAssistantError:
-            self._asked = 0  # A reply that never came must not hold up the next read.
+            self._reset = True  # Its late reply could pass for the next read's.
             raise
         return _reading(reply, side)
 
@@ -312,11 +312,9 @@ class Pump(Link):
     ) -> None:
         self.validate_targets(middle, ends)
         owner = self.capture()
-        # The pump answers in order, so this reply also puts any answer to an earlier,
-        # stopped change behind us.
-        current = await self._read(owner, side)
         if middle is None or ends is None:
             # A target frame always carries both zones, so keep the other as it is now.
+            current = await self._read(owner, side)
             if current is None or current.ends is None:
                 raise failed("air_pedic_reply")
             middle = _clamp(current.middle) if middle is None else middle
@@ -328,7 +326,7 @@ class Pump(Link):
             self.forward_controller_state_updates(_PRESETS[side](preset))
             frame = wire.anm(_PORTS, wire.TARGET, side, target)
             await self._exchange(owner, side, frame, (wire.COMPLETE,), _ADJUST_S)
-            self._reservation.side = None
+            self._ended()
         except BaseException:
             if self._reservation.side is not None and self._linked(owner):
                 self.forward_controller_state_updates(_PRESETS[side](None))
@@ -342,6 +340,8 @@ class Pump(Link):
         """Get the pump for one side. Targets are only sent after it answers yes."""
 
         def submitted() -> None:
+            # A late answer to an abandoned change could pass for the next one's, so
+            # only a change that ends keeps this connection.
             self._reservation.side = side
             self._reset = True
 
@@ -349,13 +349,14 @@ class Pump(Link):
         reply = await self._exchange(
             owner, side, frame, (wire.RESERVE, wire.BUSY), _REPLY_S, on_submit=submitted
         )
-        # A late answer to a request that gave up could pass for the next one's, so
-        # only an answered request keeps this connection.
-        self._reset = False
         if reply[2] == wire.BUSY:
-            self._reservation.side = None
+            self._ended()
             self._state("busy")
             raise invalid("myisense_busy")
+
+    def _ended(self) -> None:
+        self._reservation.side = None
+        self._reset = False
 
     def _linked(self, owner: Owner) -> bool:
         try:
@@ -365,13 +366,9 @@ class Pump(Link):
         return True
 
     async def _stop(self, owner: Owner, *sides: Side) -> None:
-        # After a stop that failed, only a new connection may start another change:
-        # it stops the reserved side first.
-        reset, self._reset = self._reset, True
         for side in sides:
             frame = wire.anm(_PORTS, wire.STOP, side)
             await self.transmit(owner, wire.ANM_WRITE, frame, cleanup=True)
-        self._reset = reset
         self._reservation.side = None
         self._state("idle")
 
