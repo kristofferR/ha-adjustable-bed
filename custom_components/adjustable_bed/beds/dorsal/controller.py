@@ -495,6 +495,7 @@ class DorsalController(BedController):
                             name,
                             _call(item, save=swapped),
                             kind=controls.kind(item),
+                            locks=controls.speaker_lock(item),
                             hold=ControllerHoldSpec(item.key) if self._held(item) else None,
                             invalidates_position=bool(
                                 item.sustain
@@ -523,7 +524,8 @@ class DorsalController(BedController):
                     result.append(
                         catalog_button(
                             item.key + "_long",
-                            f"{name} (alternate)" if item.short else name,
+                            controls.BED_LOCK if controls.speaker_lock(item)
+                            else f"{name} (alternate)" if item.short else name,
                             _call(item, save=True),
                             kind=controls.kind(item),
                             requires_confirmation=True,

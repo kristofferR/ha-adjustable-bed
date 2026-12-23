@@ -800,10 +800,15 @@ class RichmatClassicController(BedController):
                     # The long press is this button's only action.
                     result.append(catalog_button(key + "_long", label, long))
                 elif control is not None and control.kind in (Kind.PRESET, Kind.MEMORY):
-                    # A preset's long press saves the position there.
-                    # K2RM's Flat locks the control box instead.
-                    locks = button.resource_keys.get("press_long") == "@string/k_lock"
-                    result.append(catalog_button(key + "_long", "Save " + label, long, kind=Kind.SAVE, requires_confirmation=locks, locks=locks))
+                    if button.resource_keys.get("press_long") == "@string/k_lock":
+                        # K2RM's Flat locks the control box instead of saving.
+                        lock = catalog_button(key + "_long", "Lock", long, requires_confirmation=True)
+                        assert lock is not None
+                        # It was released enabled, as a save.
+                        result.append(replace(lock, entity_registry_enabled_default=True))
+                    else:
+                        # A preset's long press saves the position there.
+                        result.append(catalog_button(key + "_long", "Save " + label, long, kind=Kind.SAVE))
                 elif button.long != button.short:
                     # Another long operand's effect is unnamed: there to enable.
                     result.append(catalog_button(key + "_long", self._long_press_label(button, label), long, enabled=False))

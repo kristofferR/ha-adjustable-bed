@@ -37,6 +37,8 @@ from ..builder import BuildContext
 from ..cancellation import settled
 from ..catalog_buttons import (
     EXTRA_KEY,
+    MUSIC_LOCK_CODE,
+    SPEAKER_LOCK,
     Kind,
     catalog_button,
     classify,
@@ -193,8 +195,15 @@ def light_option(seconds: int) -> str:
 def label(action: Action) -> str:
     if action.memory_toggle and action.label in PRESS_SETTING:
         return PRESS_SETTING[action.label]
+    if _speaker_lock(action):
+        return SPEAKER_LOCK
     suffix = " (long press)" if action.force_long else ""
     return function_label(action.label) + suffix
+
+
+def _speaker_lock(action: Action) -> bool:
+    """A lock key whose tap is the speaker's; only its long press locks the bed."""
+    return action.label == "deviceFunctionItemControlBoxLock" and action.short == MUSIC_LOCK_CODE
 
 
 def _is_flat(action: Action) -> bool:
@@ -1182,6 +1191,8 @@ class GoodVibeController(BedController):
                         if swapped
                         else partial(_press, detail=detail),
                         kind=Kind.SAVE if only_saves and not power_bob else None,
+                        # Held for three seconds, this key locks the bed.
+                        locks=_speaker_lock(action),
                         enabled=power_bob or not action.force_long or saves,
                         # Holding a control whose long press saves would save unconfirmed.
                         hold=(ControllerHoldSpec(key, 0, 0, "goodvibe_release")
@@ -1199,7 +1210,7 @@ class GoodVibeController(BedController):
                         labels.get(detail + "_long", "Save " + function_label(action.label))
                         if power_bob or saves
                         else function_label(action.label)
-                        + ("" if long_only else " (long press)"),
+                        + ("" if long_only or _speaker_lock(action) else " (long press)"),
                         partial(_press, detail=detail)
                         if swapped
                         else partial(_press, detail=detail, duration=3100),
