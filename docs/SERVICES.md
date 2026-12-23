@@ -154,7 +154,7 @@ For named raise/lower/stop voice commands and Apple Home controls, see
 | [`majestichome`](#majestichome) | Majestic Home: settings | Read, create, edit, turn on or off, or delete the bed's alarms. Set the clock with Set bed clock. |
 | [`richmat_mh_control`](#richmat_mh_control) | Richmat app: run control | Run one of the selected app and model's controls, read one setting from the bed, or set the app mode used by later controls. |
 | [`richmat_mh_sleep_mode`](#richmat_mh_sleep_mode) | Nisco: sleep sensor mode | Set the separate sleep sensor for one or two sleepers. |
-| [`richmat_legacy`](#richmat_legacy) | SleepEvolution, W.Silver Products (older) and ZERO G: run control | Run a control from the selected app and name prefix, as a press or a save. |
+| [`richmat_legacy`](#richmat_legacy) | Older Richmat apps: run control | Run a control of the SleepEvolution, W.Silver Products (older), ZERO G, MLILY 3.3.5 or RMControl (older) app, as a press or a save. |
 | [`gmmotors_302_key`](#gm-bed-control-302) | Press a GM Bed Control key | A numbered key on the selected remote. |
 | [`gmmotors_302_recording`](#gm-bed-control-302) | Record or play a sequence | TE00 movement steps, timing and playback controls. |
 | [`enso2_light_color`](#enso-2-accessories) | Set bed light color | Sends one RGB update after the receiver reports a color light. |
@@ -3719,34 +3719,34 @@ supported commands and parameter values. Use **Set bed clock**
 ([`sync_clock`](#sync_clock)) for the clock, and the diagnostic **Calibrate bed
 position** and **Restart bed** buttons for homing and restarting.
 
-## SleepEvolution and W.Silver Products 3.x
+## SleepEvolution and other older Richmat apps
 
 <a id="richmat_legacy"></a>
-**`richmat_legacy`**: Run a control from the selected app and name prefix, as a press or a save.
+**`richmat_legacy`**: Run a control of the SleepEvolution, W.Silver Products (older), ZERO G, MLILY 3.3.5 or RMControl (older) app, as a press or a save.
 
 | Field | Name | Meaning |
 |-------|------|---------|
 | `control` | Control | Name of a control on your bed's remote, as listed in the Richmat guide. |
 | `operation` | Operation | Press holds the control for the requested duration. Some controls save when held long enough. Save runs only the save step. One of `gesture` (Press) or `program` (Save). |
 | `duration_ms` | Press length | Milliseconds, 1 to 60000. Applies to a press only. |
-| `confirmed` | Confirm save | Set to true for ZERO G when the control can overwrite a position. |
+| `confirmed` | Confirm save | Set to true for ZERO G, MLILY 3.3.5, RMControl (older) and W.Silver Products 3.5.6 when the control can overwrite a position or reset the bed. |
 
-### SleepEvolution, W.Silver Products 3.x and ZERO G controls
+### Controls of the older Richmat apps
 
 `adjustable_bed.richmat_legacy` runs a `control` of your bed's remote. The
 control names depend on the app and the start of the bed's Bluetooth name, as
-the guides for [SleepEvolution and W.Silver Products 3.x](beds/richmat.md#sleepevolution--wsilver-products-3x) and [ZERO G](beds/richmat.md#zero-g-remfit) list.
+the guides for [SleepEvolution and W.Silver Products 3.x](beds/richmat.md#sleepevolution--wsilver-products-3x), [ZERO G](beds/richmat.md#zero-g-remfit), [MLILY 3.3.5](beds/richmat.md#mlily-335) and [RMControl 5](beds/richmat.md#rmcontrol-5) list.
 
 | Field | What it does |
 |---|---|
 | `operation: gesture` (default) | Presses the control as the app's button does. Presets that use a hold counter can save after a long press. ZERO G V1 uses a separate Save operation. |
 | `duration_ms` | How long the press lasts, 1 to 60000 ms, default 1000 |
 | `operation: program` | Only for a control that can save. Saves, then releases; `duration_ms` is not used |
-| `confirmed` | Set to true for ZERO G saves, including Set position and gestures long enough to save. Short recalls leave this off. |
+| `confirmed` | Set to true for ZERO G, MLILY 3.3.5, RMControl 5 and W.Silver Products 3.5.6 saves, including Set position, Factory reset and gestures long enough to save. Short recalls leave this off. |
 
 Use a confirmed save button or `richmat_legacy` with `confirmed: true` to save
-a ZERO G position. The generic `hold_control` action accepts movement and
-bounded recalls. It rejects a ZERO G hold that could save a position.
+a position in these apps. The generic `hold_control` action accepts movement and
+bounded recalls. It rejects a hold that could save a position.
 
 For example, this recalls the displayed M1 control on the **A1** profile:
 

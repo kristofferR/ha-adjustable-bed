@@ -18633,8 +18633,8 @@
       }
     },
     "richmat_legacy": {
-      "name": "SleepEvolution, W.Silver Products (older) and ZERO G: run control",
-      "description": "Run a control from the selected app and name prefix, as a press or a save.",
+      "name": "Older Richmat apps: run control",
+      "description": "Run a control of the SleepEvolution, W.Silver Products (older), ZERO G, MLILY 3.3.5 or RMControl (older) app, as a press or a save.",
       "fields": {
         "device_id": {
           "name": "Bed",
@@ -18654,7 +18654,7 @@
         },
         "confirmed": {
           "name": "Confirm save",
-          "description": "Required for ZERO G controls that can overwrite a position, including presses long enough to save."
+          "description": "Required for ZERO G, MLILY 3.3.5, RMControl (older) and W.Silver Products 3.5.6 controls that can overwrite a position or reset the bed, including presses long enough to save."
         },
         "side": {
           "name": "Side",
@@ -24504,6 +24504,8 @@
         "sleep_evolution": "SleepEvolution app",
         "wsilver_legacy": "W.Silver Products app (older)",
         "zero_g": "ZERO G app (Remfit)",
+        "mlily_legacy": "MLILY app (3.3.5)",
+        "rmcontrol_legacy": "RMControl app (older)",
         "nisco": "Nisco app",
         "mlily_supreme": "MLILY Supreme app",
         "okimiki": "Okimiki app",

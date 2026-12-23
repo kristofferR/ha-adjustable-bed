@@ -491,6 +491,8 @@ _BY_BED_TYPE: Final[dict[str, SideProfile]] = {
     "wsilver_legacy": SideProfile("W.Silver Products (older)", frozenset({CONF_BLE_DEVICE_NAME}), variant_owned=True),
     "gmcontrol": SideProfile("GM Bed Control", frozenset({CONF_BLE_DEVICE_NAME}), variant_owned=True),
     "zero_g": SideProfile("ZERO G", frozenset({CONF_BLE_DEVICE_NAME}), variant_owned=True),
+    "mlily_legacy": SideProfile("MLILY 3.3.5", frozenset({CONF_BLE_DEVICE_NAME}), variant_owned=True),
+    "rmcontrol_legacy": SideProfile("RMControl (older)", frozenset({CONF_BLE_DEVICE_NAME}), variant_owned=True),
     "thrivesleep": SideProfile("Thrive Sleep product", variant_owned=True),
     "super_colchones": SideProfile("Super Colchones product", variant_owned=True),
     "adaptiq": SideProfile("Adaptiq Sleep"),

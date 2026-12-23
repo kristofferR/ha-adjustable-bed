@@ -1590,6 +1590,41 @@ def xpbase_cases() -> Iterator[Case]:
             yield Case("xpbase", model, scenario("xpbase:" + model), rows)
 
 
+def richmat_ascii_cases() -> Iterator[Case]:
+    """MLILY 3.3.5, RMControl 5 and W.Silver 3.5.6: every character of every screen."""
+    from custom_components.adjustable_bed.profiles.richmat_legacy import profiles
+
+    def unnamed_keys(controller: Any) -> Iterator[Operation]:
+        """``richmat_legacy`` for the keys no entity shows, as its handler runs it."""
+        for action in controller.profile.actions:
+            if action.action_only:
+                yield action.key, functools.partial(controller.action, action.key)
+
+    for profile in profiles().values():
+        if not profile.strict or profile.app == "zero_g":
+            continue
+        rows = {
+            f"{action.key}:{char}": char.encode()
+            for action in profile.actions
+            for char in {
+                *action.down, *action.short,
+                *(value for values in action.down_by_selection for value in values),
+                *(value for _, branch in action.branches for value in branch.writes),
+                *(action.delayed_save[1] if action.delayed_save else ""),
+            }
+            # Wake and release are sent with every key.
+            if char not in ("m", "n")
+        }
+        route = scenario(
+            profile.app, protocol_variant=profile.code,
+            entry_data={"protocol_variant": profile.code},
+        )
+        yield Case(
+            "richmat_ascii", f"{profile.app}:{profile.code}", route, rows,
+            family_actions=unnamed_keys,
+        )
+
+
 def _glamour_actions(controller: Any) -> Iterator[Operation]:
     yield "check", lambda: controller.self_check(load=False, proceed=True)
     if controller.app.feel:
@@ -1698,6 +1733,7 @@ def fitbed_cases() -> Iterator[Case]:
 
 
 FAMILIES: tuple[Callable[[], Iterator[Case]], ...] = (
+    richmat_ascii_cases,
     glamour_cases,
     fitbed_cases,
     ai_mattress_cases,

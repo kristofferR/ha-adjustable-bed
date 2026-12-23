@@ -223,10 +223,10 @@ async def factory_controllers() -> list[BedController]:
                     seen |= shown
                     controllers.append(await _create_controller_for_bed_type(bed_type, product))
             continue
-        if bed_type == "zero_g":
-            from custom_components.adjustable_bed.profiles.zero_g import PREFIXES
+        if bed_type in ("zero_g", "mlily_legacy", "rmcontrol_legacy"):
+            from custom_components.adjustable_bed.profiles.richmat_legacy import choices
 
-            for prefix in PREFIXES:
+            for prefix in choices(bed_type):
                 controllers.append(await _create_controller_for_bed_type(bed_type, prefix))
             continue
         default = await _create_controller_for_bed_type(bed_type)

@@ -581,6 +581,8 @@ _BUILDERS: Final[dict[str, _BuilderSpec]] = {
     "sleep_evolution": _BuilderSpec("richmat_legacy.controller"),
     "wsilver_legacy": _BuilderSpec("richmat_legacy.controller"),
     "zero_g": _BuilderSpec("richmat_legacy.controller"),
+    "mlily_legacy": _BuilderSpec("richmat_legacy.controller"),
+    "rmcontrol_legacy": _BuilderSpec("richmat_legacy.controller"),
     BED_TYPE_SUPERIOR_SLEEP: _BuilderSpec("superior_sleep.controller"),
     BED_TYPE_RIZE_HOME: _BuilderSpec("rize_home.controller"),
     "dorsal": _BuilderSpec("dorsal.controller"),
