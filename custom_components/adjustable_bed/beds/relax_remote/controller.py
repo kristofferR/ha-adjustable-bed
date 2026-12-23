@@ -93,7 +93,7 @@ _FORCE_NAMES: Final = {
 }
 _PRESET_BUTTONS: Final = {
     "deep_sleep": "Deep sleep",
-    "sleep": "Automatic sleep",
+    "sleep": "One-touch sleep",
     "lull": "Lull to sleep",
     "lull_left": "Left lull to sleep",
     "lull_right": "Right lull to sleep",
