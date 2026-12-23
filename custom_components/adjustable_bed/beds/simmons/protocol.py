@@ -88,11 +88,11 @@ def control_frame(protocol: Protocol, action: str) -> bytes:
 
 def clock_frame(protocol: Protocol, now: datetime) -> bytes:
     """Return the local clock sync frame sent when the control page links."""
-    fields = [now.year - 1900, now.month - 1, now.day, now.hour, now.minute, now.second]
+    time = (now.hour, now.minute, now.second)
     if protocol == "okin":
-        return checked([0xE7, 0x80, 0x01, *fields])
+        return checked([0xE7, 0x80, 0x01, now.year - 1900, now.month - 1, now.day, *time])
     # Dart DateTime.weekday: Monday 1 through Sunday 7.
-    return okin_nframe.clock(wire([*fields, now.isoweekday()]))
+    return okin_nframe.clock(wire([now.year - 2000, now.month, now.day, now.isoweekday(), *time]))
 
 
 def query_frames(protocol: Protocol) -> tuple[bytes, ...]:

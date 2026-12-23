@@ -210,7 +210,8 @@ class DreamSenseController(BedController):
         self._active_action = False
         self._local_stop = asyncio.Event()
         saved = capability_snapshot or {}
-        single = saved.get("single")
+        # Dream Sense stored the opposite under "single" before its routes were corrected.
+        single = saved.get("bare_keys")
         if (
             self._selection.single is None
             and saved.get("product") == product
@@ -571,7 +572,7 @@ class DreamSenseController(BedController):
     def capability_snapshot(self) -> dict[str, object]:
         return {
             "product": self.profile.product,
-            "single": self._selection.single,
+            "bare_keys": self._selection.single,
             **{k: k in self._known for k in ("clock", "light", "music")},
         }
 

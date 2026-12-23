@@ -51,7 +51,7 @@ def render() -> str:
                     "Clock example (2026-11-26 21:42:57)",
                     _hex(app.clock(datetime(2026, 11, 26, 21, 42, 57))),
                 ),
-                ("Vibration alarm example (daily at 06:30)", _hex(app.alarm(8, 255, 6, 30, True))),
+                ("Vibration alarm example (daily at 06:30)", _hex(app.alarm(255, 8, 6, 30, True))),
             ),
         ),
         _table(

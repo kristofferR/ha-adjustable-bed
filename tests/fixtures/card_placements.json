@@ -6127,10 +6127,6 @@
   "card_section": "motors",
   "card_motor": "lumbar_lower"
  },
- "cover:lumbar_pillow": {
-  "card_section": "motors",
-  "card_motor": "lumbar_pillow"
- },
  "cover:lumbar_upper": {
   "card_section": "motors",
   "card_motor": "lumbar_upper"

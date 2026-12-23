@@ -21,7 +21,7 @@ class Action:
 @dataclass(frozen=True, slots=True)
 class Profile:
     key: str
-    codec: Literal["limoss", "limoss-plaintext-sum", "richmat", "ai_bed"]
+    codec: Literal["limoss", "richmat", "ai_bed"]
     refresh_ms: int
     actions: dict[str, Action]
     service: str
@@ -49,8 +49,6 @@ class Profile:
     def encode(self, action: Action) -> bytes:
         if self.codec == "limoss":
             return limoss.frame(limoss.body(action.code), 1)
-        if self.codec == "limoss-plaintext-sum":
-            return limoss.plaintext_sum_frame(limoss.body(action.code), 1)
         if self.codec == "richmat":
             return richmat.command(action.code)
         return ai_bed.frame(action.code, action.parameters)

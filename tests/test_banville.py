@@ -133,9 +133,9 @@ async def test_live_builder_selects_driver_from_platform_name():
 @pytest.mark.parametrize(
     ("driver", "motion", "stop", "flat", "before_clock", "clock"),
     (
-        ("p1", "05024000000000", "05020000000000", "05020800000000", (),
+        ("p1", "05020000005000", "05020000000000", "05020800000000", (),
          "07047e0b0202132531"),
-        ("p2", "aa000001010400010000", "aa000001010400000000", "aa000001030109",
+        ("p2", "aa000001010450000000", "aa000001010400000000", "aa000001030109",
          ("2a000005810901ffff00002225124b", "2a000005810902ffff00002225124b"),
          "aa00000301081a0c020313253100"),
     ),
@@ -283,7 +283,7 @@ async def test_p2_accessories_query_before_writing_and_alarm_requeries(hass):
         reply = {
             "2a0000048100": "2a0000048106020104030201",
             "2a000002810103": "2a00000281ff0349580223b004",
-            "2a000003810101": "2a00000381ff01800616110101",
+            "2a000003810101": "2a00000381ff01800601161101",
         }.get(frame)
         if reply:
             client.start_notify.await_args.args[1](None, bytearray.fromhex(reply))
@@ -307,7 +307,7 @@ async def test_p2_accessories_query_before_writing_and_alarm_requeries(hass):
         )
     assert frames == [
         (0, "2a0000048100"), (0, "aa0000040106020004030201"), (0, "2a0000048100"),
-        (0, "2a000002810103"), (0, "aa000002010103"),
+        (0, "2a000002810103"), (0, "aa000002010156"),
         (200, "2a000002810103"),
         (200, "aa000003020801ff060116110001"), (500, "2a000003810101"),
     ]
@@ -317,8 +317,8 @@ async def test_p2_accessories_query_before_writing_and_alarm_requeries(hass):
 
 
 @pytest.mark.parametrize(("driver", "alarm_query", "alarm_response"), (
-    ("p1", "00c0", "a50c0000ff061705000101"),
-    ("p2", "2a000003810101", "2a000003810001ff0506170101"),
+    ("p1", "00c0", "a50c0000ff050617000101"),
+    ("p2", "2a000003810101", "2a000003810001ff0501061701"),
 ))
 async def test_alarm_hydration_and_exact_observer_enabled(driver, alarm_query, alarm_response):
     coordinator = _FactoryCoordinator()
@@ -339,7 +339,7 @@ async def test_alarm_hydration_and_exact_observer_enabled(driver, alarm_query, a
         ALARM_ENABLED(True), ALARM_TIME("06:23"),
     )
     packet = bytearray.fromhex(alarm_response)
-    packet[9 if driver == "p1" else 11] = 2
+    packet[9] = 2
     client.start_notify.await_args.args[1](None, packet)
     coordinator.handle_controller_state_updates.assert_called_with(
         ALARM_ENABLED(False), ALARM_TIME(None),
@@ -394,7 +394,7 @@ async def test_default_layout_allows_massage_as_an_alarm_mode(hass, driver, fram
 
 @pytest.mark.parametrize(("driver", "query", "feedback", "motion", "values"), (
     ("p1", "00b0", "a50b0000580203f401", "05021000000000", (3, 1, 3)),
-    ("p2", "2a000002810103", "2a00000281ff0349580223b004", "aa000002010101", (4, 2, 4)),
+    ("p2", "2a000002810103", "2a00000281ff0349580223b004", "aa000002010142", (4, 2, 4)),
 ))
 async def test_massage_feedback_at_entry_and_after_cycle(driver, query, feedback, motion, values):
     coordinator = _FactoryCoordinator()

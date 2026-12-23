@@ -44,7 +44,7 @@ class Banville:
         self.mode = 0 if normal_light else 2
         self.channels = bytes((1, 2, 3, 4) if normal_light else (4, 3, 2, 1))
         self.light_on = True
-        self.alarm = bytes.fromhex("2a000003810101800616110101" if p2 else "a50c00007f062a05000100")
+        self.alarm = bytes.fromhex("2a000003810101800601161101" if p2 else "a50c00007f05062a000100")
         self.status = bytes.fromhex(
             "a50b0000341200000000000000004050060000"
             if product == "unknown"
@@ -173,11 +173,11 @@ class Banville:
         if self.p2:
             # The parser checks byte 6, but leaves byte 5 unconstrained.
             self.alarm = bytes.fromhex("2a000003810001") + bytes(
-                (week, wake, hour, minute, enabled, soft)
+                (week, wake, enabled, hour, minute, soft)
             )
         else:
             self.alarm = bytes.fromhex("a50c0000") + bytes(
-                (week, hour, minute, wake, 0, enabled, soft)
+                (week, wake, hour, minute, 0, enabled, soft)
             )
 
     def _p2(self, data: bytes, notify: Notify) -> None:
@@ -212,16 +212,18 @@ class Banville:
             raise ValueError(f"unexpected BANVILLE P2 frame {data.hex()}")
 
     def _step(self, value: int) -> None:
-        # P2 carries only the new index, shared by all four controls. For
-        # synthetic readback break ties in foot/head/pattern/timer order.
-        if value == (self.foot + 1) % 5:
-            self.foot = value
-        elif value == (self.head + 1) % 5:
-            self.head = value
-        elif value == self.pattern % 4 + 1:
-            self.pattern = value
-        elif value == (0x41 if self.timer == 3 else self.timer + 1):
-            self.timer = 0 if value == 0x41 else value
+        # Every control has its own levels. Foot off and head 4 share a code, so
+        # synthetic readback takes the one that is a step from the reported state.
+        if not self.timer:  # Off, the bed reports no levels, so steps start again.
+            self.foot = self.head = self.pattern = 0
+        if value == 0x53 + (self.foot + 1) % 5:
+            self.foot = value - 0x53
+        elif value == 0x4F + (self.head + 1) % 5:
+            self.head = value - 0x4F
+        elif value == 0x42 + self.pattern % 4:
+            self.pattern = value - 0x41
+        elif value == (0x41 if self.timer == 3 else 0x49 + self.timer):
+            self.timer = 0 if value == 0x41 else value - 0x48
         else:
             raise ValueError("BANVILLE index is not a step from the reported state")
 

@@ -204,8 +204,8 @@ These names describe device commands and make no clinical efficacy claim.
 
 `adjustable_bed.onlysnore_set_alarm` (**Snore Monitor: set bed alarm**) takes the
 one-based slot, enabled state, minute-precision time, `weekdays` (`monday` to
-`sunday`, sent as the app's week mask: 1 Sunday, 2 Monday up to 64 Saturday;
-leave it empty for a one-time alarm), triple-only soft wake and `wake_action`.
+`sunday`, sent as the app's week mask: 1 Sunday, 2 Monday up to 64 Saturday, plus
+128 to repeat; leave it empty for a one-time alarm), triple-only soft wake and `wake_action`.
 The wake actions are the app's alarm choices in its order, ZG, FLAT, M1, M2 and
 VIBRATION, offered as `zero_g` (the app's default), `flat`, `memory_1`,
 `memory_2` and `massage`; each sends the app's action code for that choice (see

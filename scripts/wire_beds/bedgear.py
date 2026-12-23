@@ -328,9 +328,7 @@ class Bed:
             return
 
         self._consume_marker()
-        strength, clock = (
-            (body[:4], body[4:]) if self.app in _REFRESH_ONLY else (body[-4:], body[:-4])
-        )
+        strength, clock = body[-4:], body[:-4]
         if self.has_alarm and strength in _ALARM_FIELDS and clock.endswith("00"):
             hour, minute = int(clock[:2]), int(clock[2:4])
             if hour > 23 or minute > 59:

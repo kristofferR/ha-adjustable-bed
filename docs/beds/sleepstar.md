@@ -67,7 +67,7 @@ The [Okin 5A codec](okin-5a.md#starcode-frames) builds every StarCode frame:
 | Extended value | `5A E0 04 key value value2 value3 A5` |
 | Direct motor position | `5A F0 03 zone position 00 A5` |
 | Query | `5A key 00 A5` |
-| Date/time | `5A 14 07 YY MM DD hh mm ss weekday A5` |
+| Date/time | `5A 14 07 YY MM DD weekday hh mm ss A5` (YY is year − 4000 as one byte, `4A` for 2026) |
 
 Position is clamped to 0 through 100 and zones 0 through 4 address the five
 controllable actuator parts.
@@ -251,8 +251,8 @@ slider position sends which value is not traced yet.
 | Frame | Bytes |
 |-------|-------|
 | CB37 configuration page 1-8 | `2A 00 00 05 81 09 page FF FF 00 00 22 25 12 4B` |
-| CB37 date/time | `AA 00 00 03 01 08 YY MM DD hh mm ss weekday tz` (year − 2000, ISO weekday, whole-hour offset) |
-| Wrapped StarCode date/time | control-box wrapper around `5A 14 07 YY MM DD hh mm ss weekday A5` |
+| CB37 date/time | `AA 00 00 03 01 08 YY MM DD weekday hh mm ss tz` (year − 2000, ISO weekday, whole-hour offset) |
+| Wrapped StarCode date/time | control-box wrapper around `5A 14 07 YY MM DD weekday hh mm ss A5`, YY as above |
 | Sleep-sensor firmware version | `2A 00 00 08 81 00` |
 | Motor / light / alarm status query | wrapped `5A D0 00 A5` / `5A B0 00 A5` / `5A C0 00 A5` |
 | Sleep configuration query | `2A 00 00 07 81 00` |

@@ -764,7 +764,8 @@ class OnlySnoreController(ProfileExecution[app.OnlySnoreProfile], BedController)
             i = parsed.index
             self.forward_controller_state_updates(
                 keys.ALARM_TIME[i](f"{parsed.hour:02}:{parsed.minute:02}"),
-                keys.ALARM_WEEK[i](parsed.week),
+                # Without the repeat bit it names the one day it rings on.
+                keys.ALARM_WEEK[i](parsed.week & 0x7F if parsed.week >= 0x80 else 0),
                 keys.ALARM_ACTION[i](parsed.action_code),
                 keys.ALARM_OPEN[i](parsed.opened == 1),
             )

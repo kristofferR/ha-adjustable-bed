@@ -35,7 +35,7 @@ from ..entity_specs import (
     MotorControlSpec,
 )
 from ..richmat.fans import FanRemote, fan_remote
-from ..richmat.labels import function_label, tap_saves
+from ..richmat.labels import PRESS_SETTING, function_label, tap_saves
 from .catalog_types import Phase
 from .notifications import Event, Value, common, desk21, extra
 from .profiles import Action, command_name, load_profile
@@ -82,7 +82,10 @@ def _name(action: Action) -> str:
 
 
 def _label(action: Action) -> str:
-    return function_label(_name(action).replace("VersionOne", ""))
+    name = _name(action)
+    if name in PRESS_SETTING and any(row[0] != row[2] for row in action.transitions):
+        return PRESS_SETTING[name]
+    return function_label(name.replace("VersionOne", ""))
 
 
 def _is_flat(action: Action) -> bool:
@@ -221,12 +224,17 @@ class GmmotorController(BedController, GmmotorActions):
 
     @property
     def held_control_options(self) -> tuple[str, ...]:
-        return tuple(f"gm_{i}" for i, a in enumerate(self.profile.controls) if not a.phone_only)
+        # A hold carries no confirmation, so it never reaches the control box lock.
+        return tuple(
+            f"gm_{i}" for i, a in enumerate(self.profile.controls)
+            if not a.phone_only and "ControlBoxLock" not in a.material.name
+        )
 
     def _control(self, control: str) -> Action:
-        if control not in self.held_control_options:
-            raise ValueError("This GM Control action is not in the selected product")
-        return self.profile.controls[int(control.removeprefix("gm_"))]
+        for i, action in enumerate(self.profile.controls):
+            if control == f"gm_{i}" and not action.phone_only:
+                return action
+        raise ValueError("This GM Control action is not in the selected product")
 
     def validate_hold_control(self, control: str, duration_ms: int) -> None:
         action = self._control(control)
@@ -247,7 +255,7 @@ class GmmotorController(BedController, GmmotorActions):
             return False
         phase: Phase = "long" if key.endswith("_long") or action.gesture == 2 else "normal"
         if phase == "normal" and action.codes(phase, self._ui_state) == {0}:
-            # BRRM, YFRM and YGRM save only after Foot up and head down; until
+            # BRRM, YFRM and YGRM save only after Press and hold; until
             # then the key sends an empty command.
             return not _tap_saves(action)
         return any(row[0] == self._ui_state and row[1] == phase for row in action.transitions)

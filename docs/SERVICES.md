@@ -101,7 +101,7 @@ For named raise/lower/stop voice commands and Apple Home controls, see
 | [`hush_base`](#hush_base) | Hush Base: settings | Sets the light, alarms and clock of a Hush Base, reads and sets its separate sleep sensor, or finds its remote. Only the options your product has can run. See the Hush Base guide. |
 | [`jerome_repeat_alarm`](#jerome_repeat_alarm) | Jerome’s Adjustable Base: manage repeat alarms | Refresh, enable or delete alarms on SH models. |
 | [`motionflex_delete_alarm`](#motionflex_delete_alarm) | MotionFlex: delete repeat alarm | Delete a reported Series 3 alarm by number. |
-| [`jerome_bed`](#jerome_bed) | Jerome’s power base: control bed | Run an action from the selected bed layout, or change the receiver's Bluetooth group. Preset saves, long-press controls, Factory reset and group changes require confirmation. |
+| [`jerome_bed`](#jerome_bed) | Jerome’s power base: control bed | Run an action from the selected bed layout, or change the receiver's Bluetooth group. Preset saves, long-press controls, Lock, Factory reset and group changes require confirmation. |
 | [`jiecang_stop_wake`](#jiecang_stop_wake) | Jiecang: stop wake massage | Stop active wake massage without disabling the stored weekly clock alarm. |
 | [`jiecang_wake`](#jiecang_wake) | Jiecang: start wake routine | Move to a preset and start the selected wake massage levels immediately. |
 | [`comfy_control`](#comfy_control) | KomfyD and ComfyDS: settings | Moves the bed or runs its timer and lock buttons. |
@@ -2380,14 +2380,14 @@ fails and the integration keeps blocking ambiguous records.
 ## Jerome's power base
 
 <a id="jerome_bed"></a>
-**`jerome_bed`**: Run an action from the selected bed layout, or change the receiver's Bluetooth group. Preset saves, long-press controls, Factory reset and group changes require confirmation.
+**`jerome_bed`**: Run an action from the selected bed layout, or change the receiver's Bluetooth group. Preset saves, long-press controls, Lock, Factory reset and group changes require confirmation.
 
 | Field | Name | Meaning |
 |-------|------|---------|
 | `action` | Action | Named layout action, such as head_up, zero_gravity or save_m1. Available actions are listed in the bed guide. join_group and leave_group change the receiver's Bluetooth group. |
 | `keep` | Keep moving | Keep moving until the duration ends, on controls that support it. |
 | `mode` | Operating mode | Mode 0, 1 or 2 on layouts with Mode 1, Mode 2 and Mode 3 controls. Use Side for layouts labeled Left and Right. |
-| `confirm` | Confirm action | Required for preset saves, long-press actions, Factory reset and group changes. |
+| `confirm` | Confirm action | Required for preset saves, long-press actions, Lock, Factory reset and group changes. |
 | `duration_ms` | Movement duration | How long a continuous control runs, 1 to 60000 milliseconds. Default 1000. |
 | `rgb_color` | Light color | For light_color: red, green and blue values. |
 | `aroma_times` | Aroma settings | For aroma_settings: mode 2 time in minutes, mode 3 time in minutes, and mode 3 pause in hours. |
@@ -2396,7 +2396,7 @@ fails and the integration keeps blocking ambiguous records.
 
 Run a control of your [Jerome's power base](beds/richmat.md#jeromes-power-base)
 layout, such as `head_up`, `zero_gravity` or `save_m1`; the guide lists each
-layout's controls. Saves, long-press-only controls and Factory reset need `confirm: true`.
+layout's controls. Saves, long-press-only controls, `lock` and Factory reset need `confirm: true`.
 `long_press: true` picks the long press when the same save is also a short press.
 Saves cannot use `keep: true`.
 
@@ -2581,7 +2581,7 @@ buttons work as in the app. See the [KomfyD and ComfyDS guide](beds/kaidi.md#kom
 | `fan` | Fan | For Set fan: the head or foot fan. One of `head` or `foot`. |
 | `intensity` | Intensity (%) | For Set fan: 0 to 100 percent in steps of 20. |
 | `duration` | Fan duration | For Set fan: duration choice 0 to 6, required for either fan. Only the head fan uses it. |
-| `confirm` | Confirm programming, saving or reset | Required for a control's long press, save or factory reset. |
+| `confirm` | Confirm programming, saving, reset or lock | Required for a control's long press, save, factory reset or lock. |
 | `control` | Control | For Run control: the control's number in your bed's remote layout, from the layout's list in the Richmat guide. A number that cannot send the chosen press on your bed is refused. |
 | `mode` | Control mode | For Run control: the layout's control mode, 0 to 2, one your layout offers. Default 0. |
 | `long` | Long press | For Run control: send the control's long press. Needs Confirm. |
@@ -3337,7 +3337,7 @@ while keeping its time. See [N32 Motion Bed](beds/okin-nframe.md#n32-motion-bed)
 |-------|------|---------|
 | `action` | Action | Press a control, save with a remote button, read one setting, or set the app mode used by later controls. One of `press` (Press control), `remote_long` (Save with remote button), `query` (Read setting) or `app_mode` (Set app mode). |
 | `control` | Control | The control's name, as its button or the app shows it, such as Flat, Memory 1, Save M1 or Massage: Mode. Add up or down for a motor, such as Back up. |
-| `confirmed` | Confirm reset | Required to run Factory reset. |
+| `confirmed` | Confirm reset or lock | Required to run Factory reset or a lock control. |
 | `query` | Setting to read | For Read setting: the setting to read. One of `version` (Firmware version), `exit_one_minute` (Leave one-minute mode), `alarm`, `light`, `mattress`, `waist_mattress`, `snore` (Snore intervention), `diagnostics` (Component check), `motor_mode`, `motor1_angle` (Motor 1 angle), `motor2_angle` (Motor 2 angle), `motor3_angle` (Motor 3 angle), `motor4_angle` (Motor 4 angle), `massage` or `light_lock`. |
 | `transmit_mode` | Transmit mode | For Set app mode: the app's transmit mode setting, which later controls use. Default 0. One of `mode_0` (Transmit mode 0 (default)), `mode_1` (Transmit mode 1) or `mode_2` (Transmit mode 2). |
 | `motor_group` | Motor group | For Set app mode: the app's motor group, which decides the motor mode choices. One of `single`, `group_sync` (Synchronized group) or `group_split` (Split group). |

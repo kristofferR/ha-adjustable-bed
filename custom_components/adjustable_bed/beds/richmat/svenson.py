@@ -845,6 +845,7 @@ class SvenSonController(FixedRichmatAppController):
             spec = catalog_button(
                 extra.key, extra.label, press, kind=extra.kind,
                 hold=ControllerHoldSpec(extra.key) if extra.gesture == "hold" else None,
+                locks=extra.key == "svenson_control_lock",
             )
             if spec is not None:
                 moves = spec.card == CARD_PRESETS or extra.kind is Kind.MOTOR

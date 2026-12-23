@@ -398,6 +398,7 @@ class ThomasController(RichmatMhController):
                 ControllerButtonSpec(
                     "richmat_thomas_child_lock", "Toggle child lock", _toggle_child_lock,
                     translation_key="richmat_thomas_child_lock", icon="mdi:lock",
+                    requires_confirmation=True, enforce_confirmation=True, combine_confirmed=True,
                 ),
             )
         return specs

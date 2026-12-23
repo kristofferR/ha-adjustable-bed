@@ -39,6 +39,7 @@ from custom_components.adjustable_bed.profile_migration import reconfigure_conte
 from custom_components.adjustable_bed.profiles import harlequin
 from custom_components.adjustable_bed.services import async_register_services
 from custom_components.adjustable_bed.state_keys import MASSAGE_ACTIVE, MASSAGE_TIMER_MINUTES
+from tests.error_helpers import raises_key
 from tests.hold_lease_wire import virtual_clock
 from tests.test_config_flow import _advance_progress, _fresh_gate, answer_app
 from tests.test_controller_contract import _FactoryCoordinator
@@ -328,7 +329,7 @@ def test_frozen_non_split_frames():
     [
         ("okin24", "05028000000000", "05020000000000", "05020000080000", "00b0",
          "07050000000000000000", "00c0"),
-        ("xiaobao", "aa00000901080000008000000000", "aa000001010400000000", "aa000002010100",
+        ("xiaobao", "aa00000901080000008000000000", "aa000001010400000000", None,
          "2a000002810103", "aa00000302080100000000000000", "2a000003810101"),
     ],
 )
@@ -343,12 +344,97 @@ async def test_extended_commands_use_receiver_specific_frames(
         await controller.async_discover_capabilities()
         await controller.start_notify()
         await controller.hold_control("stretch", 301)
-        await controller.massage_head_up()
+        if massage:
+            await controller.massage_head_up()
         await controller.configure_alarm(AlarmRequest(enabled=False, reference_time=datetime.now(UTC)))
     movement = [stretch, stretch, release] if variant == "okin24" else [stretch]
     assert [call.args[1].hex() for call in client.write_gatt_char.await_args_list] == [
-        *movement, massage, query, close, alarm_query,
+        *movement, *([massage, query] if massage else []), close, alarm_query,
     ]
+
+
+def _massage_report(head, head_ticks, foot, foot_ticks):
+    zones = bytes((head, *head_ticks.to_bytes(2, "little"), foot, *foot_ticks.to_bytes(2, "little")))
+    return bytes.fromhex("2a000002810103") + zones
+
+
+@pytest.mark.parametrize(("report", "codes"), [
+    # Off: every control starts at its first level.
+    (_massage_report(0, 0, 0, 0), ("49", "42", "50", "54")),
+    # Mode 2, head 2, foot 3 and the second ten minutes.
+    (_massage_report(0x24, 900, 0x27, 0), ("4b", "44", "52", "57")),
+    # The last timer and mode go back to the first, the last level turns the zone off.
+    (_massage_report(0x4A, 1500, 0x4A, 1500), ("49", "42", "4f", "53")),
+    # So does anything past the last, such as a full 30 minutes.
+    (_massage_report(0x5F, 1800, 0x5F, 1800), ("49", "42", "4f", "53")),
+    # Head 3 to 4 sends the code that also means foot off.
+    (_massage_report(0x17, 300, 0, 0), ("4a", "43", "53", "54")),
+])
+async def test_single_bed_massage_steps_from_the_reported_level(report, codes):
+    """The app sends a level counted from the bed's report, not a step."""
+    coordinator = _FactoryCoordinator()
+    coordinator.record_command_trace = MagicMock()
+    client = coordinator.client = _client()
+    controller = HarlequinController(coordinator, XIAOBAO)
+    timer = next(spec for spec in controller.controller_button_specs if spec.key == "harlequin_massage_timer")
+
+    async def write(_char, data, *, response):
+        if data.hex() == "2a000002810103":
+            controller._notification(report)
+
+    client.write_gatt_char.side_effect = write
+    with virtual_clock():
+        await controller.async_discover_capabilities()
+        await controller.start_notify()
+        await timer.press_fn(controller)
+        await controller.massage_mode_step()
+        await controller.massage_head_up()
+        await controller.massage_foot_up()
+    assert [
+        frame for call in client.write_gatt_char.await_args_list
+        if (frame := call.args[1].hex()) != "2a000002810103"
+    ] == [f"aa0000020101{code}" for code in codes]
+
+
+async def test_single_bed_massage_steps_follow_delayed_reports():
+    """Each step waits for the answer to its own question."""
+    coordinator = _FactoryCoordinator()
+    coordinator.record_command_trace = MagicMock()
+    client = coordinator.client = _client()
+    controller = HarlequinController(coordinator, XIAOBAO)
+    raw = {0x4F: 0, 0x50: 1, 0x51: 4, 0x52: 7, 0x53: 10}
+    level = 0x4F
+    sent = []
+
+    async def write(_char, data, *, response):
+        nonlocal level
+        if data.hex() == "2a000002810103":
+            report = _massage_report(raw[level], 300, 0, 0)
+            asyncio.get_running_loop().call_later(0.2, controller._notification, report)
+        else:
+            level = data[-1]
+            sent.append(level)
+
+    client.write_gatt_char.side_effect = write
+    with virtual_clock():
+        await controller.async_discover_capabilities()
+        await controller.start_notify()
+        for _ in range(4):
+            await controller.massage_head_up()
+    assert sent == [0x50, 0x51, 0x52, 0x53]
+
+
+async def test_single_bed_massage_is_not_guessed_without_a_report():
+    coordinator = _FactoryCoordinator()
+    coordinator.record_command_trace = MagicMock()
+    client = coordinator.client = _client()
+    controller = HarlequinController(coordinator, XIAOBAO)
+    with virtual_clock():
+        await controller.async_discover_capabilities()
+        await controller.start_notify()
+        with raises_key("dauphin_massage_state_unknown"):
+            await controller.massage_head_up()
+    assert [call.args[1].hex() for call in client.write_gatt_char.await_args_list] == ["2a000002810103"]
 
 
 def test_frozen_xiaobao_saves_and_massage():
@@ -358,10 +444,7 @@ def test_frozen_xiaobao_saves_and_massage():
         "memory_1": "aa000001050125", "memory_2": "aa000001050126",
     }
     assert {key: XIAOBAO.save(key).hex() for key in expected} == expected
-    assert [XIAOBAO.massage(key).hex() for key in ("on", "off", "timer", "mode", "head", "foot")] == [
-        "aa000002010140", "aa000002010141", "aa000002010101", "aa000002010101",
-        "aa000002010100", "aa000002010100",
-    ]
+    assert [XIAOBAO.massage(key).hex() for key in ("on", "off")] == ["aa000002010140", "aa000002010141"]
 
 
 @pytest.mark.parametrize(("variant", "name", "company", "value", "accepted"), [
@@ -446,10 +529,10 @@ def test_split_sleep_preset_and_save_vectors():
 
 
 @pytest.mark.parametrize(("variant", "reply", "clock", "setup", "query"), [
-    ("okin24", "a50c00007f05062d000101", "07041a0b0102062d09", "07050105062d0001017f", "00c0"),
-    ("okin24_split", "a50c00007f05062d000101", "07041a0b0102062d09", "07050005062d0001027f", "00c0"),
-    ("xiaobao", "2a0000038108017f0501062d01", "aa00000301081a0c0102062d0900",
-     "aa000003020801010501062d007f", "2a000003810101"),
+    ("okin24", "a50c0000ff05062d000101", "07041a0b0102062d09", "0705ff05062d00010101", "00c0"),
+    ("okin24_split", "a50c0000ff05062d000101", "07041a0c0102062d09", "0705ff05062d00010200", "00c0"),
+    ("xiaobao", "2a000003810801ff0501062d01", "aa00000301081a0c0102062d0900",
+     "aa000003020801ff0501062d0001", "2a000003810101"),
 ])
 @pytest.mark.parametrize("enabled", [True, False])
 async def test_alarm_setup_preserves_reported_flag_when_its_route_is_known(
@@ -478,9 +561,12 @@ async def test_alarm_setup_preserves_reported_flag_when_its_route_is_known(
         report = bytearray.fromhex(reply)
         report[9] = int(enabled)
         notify(char, report)
-        assert controller.protocol_diagnostics["alarm"] == {
-            "repeat": 127, "wake": 5, "hour": 6, "minute": 45, "enabled": enabled, "flag": True,
-        }
+        alarm = {"repeat": 127, "wake": 5, "hour": 6, "minute": 45, "enabled": enabled, "flag": True}
+        if controller.profile.split:
+            del alarm["flag"]
+            assert controller.protocol_diagnostics["split_alarms"] == {"left": alarm}
+        else:
+            assert controller.protocol_diagnostics["alarm"] == alarm
         capability = controller.alarm_capability
         assert capability is not None and capability.confirm_actions == {"memory_1", "memory_2"}
         await controller.configure_alarm(AlarmRequest(
@@ -492,13 +578,45 @@ async def test_alarm_setup_preserves_reported_flag_when_its_route_is_known(
     assert controller.protocol_diagnostics["alarm"] is None
 
 
+@pytest.mark.parametrize(("variant", "reply"), [
+    ("okin24", "a50c0000{}09062d000101"), ("xiaobao", "2a000003810801{}0901062d01"),
+])
+@pytest.mark.parametrize(("day_byte", "weekdays"), [("82", ("monday",)), ("02", ())])
+def test_reported_day_without_the_repeat_bit_is_a_one_time_alarm(variant, reply, day_byte, weekdays):
+    controller = HarlequinController(_FactoryCoordinator(), harlequin.PROFILES[variant])
+    with patch.object(controller, "forward_controller_state_updates") as publish:
+        controller._notification(bytes.fromhex(reply.format(day_byte)))
+    states = {update.key: update.value for call in publish.call_args_list for update in call.args}
+    assert states["harlequin_alarm_time"] == "06:45" and states["harlequin_alarm_weekdays"] == weekdays
+
+
+def test_okin_24_split_reads_each_side_s_own_alarm():
+    controller = HarlequinController(_FactoryCoordinator(), harlequin.PROFILES["okin24_split"])
+    states = {}
+    with patch.object(
+        controller, "forward_controller_state_updates",
+        side_effect=lambda *updates: states.update((update.key, update.value) for update in updates),
+    ):
+        controller._notification(bytes.fromhex("a50c0000" "8205062d000100" "04090300000100"))
+        assert (states["harlequin_alarm_time"], states["harlequin_alarm_weekdays"]) == ("06:45", ("monday",))
+        controller._select_side(const.SIDE_RIGHT)
+        assert (states["harlequin_alarm_time"], states["harlequin_alarm_weekdays"]) == ("03:00", ())
+        # Switching the right one off clears what it showed.
+        controller._notification(bytes.fromhex("a50c0000" "8205062d000100" "00000000000000"))
+        assert states["harlequin_alarm_enabled"] is False
+        assert states["harlequin_alarm_time"] is states["harlequin_alarm_weekdays"] is None
+        # An enabled record without day, action or time is no alarm either.
+        controller._notification(bytes.fromhex("a50c0000" "8205062d000100" "00000000000100"))
+        assert states["harlequin_alarm_enabled"] is False and states["harlequin_alarm_time"] is None
+
+
 def test_one_shot_alarm_uses_the_next_local_weekday():
     saturday = datetime(2026, 12, 5, 12, 30, 1, tzinfo=UTC)
     assert harlequin.alarm_repeat((), saturday, 12, 31) == 0x40
     assert harlequin.alarm_repeat((), saturday.replace(second=0), 12, 30) == 0x40
     assert harlequin.alarm_repeat((), saturday, 12, 30) == 0x01
     assert harlequin.alarm_repeat((), saturday, 12, 29) == 0x01
-    assert harlequin.alarm_repeat((0, 6), saturday, 12, 29) == 0x03
+    assert harlequin.alarm_repeat((0, 6), saturday, 12, 29) == 0x83
     fall_back = datetime(2026, 10, 25, 12, tzinfo=ZoneInfo("Europe/Oslo"))
     assert harlequin.alarm_repeat((), fall_back, 0, 0) == 0x02
 
@@ -577,11 +695,11 @@ async def test_split_status_updates_follow_the_selected_side_and_clear_on_discon
 
 
 @pytest.mark.parametrize(("side", "first_query", "peer_query", "setup", "close_frame", "error"), [
-    (const.SIDE_LEFT, "2a010003810101", "2a020003810101", "aa0100030208017f0101071e0001",
+    (const.SIDE_LEFT, "2a010003810101", "2a020003810101", "aa010003020801ff0101071e0001",
      "aa01000302080100000000000000", None),
-    (const.SIDE_RIGHT, "2a020003810101", "2a010003810101", "aa0200030208017f0101071e0001",
+    (const.SIDE_RIGHT, "2a020003810101", "2a010003810101", "aa020003020801ff0101071e0001",
      "aa02000302080100000000000000", None),
-    (const.SIDE_RIGHT, "2a020003810101", "2a010003810101", "aa0200030208017f0101071e0000",
+    (const.SIDE_RIGHT, "2a020003810101", "2a010003810101", "aa020003020801ff0101071e0000",
      "aa02000302080100000000000000", None),
     (const.SIDE_RIGHT, "2a020003810101", "2a010003810101", None, None, "harlequin_alarm_conflict"),
     (const.SIDE_RIGHT, "2a020003810101", "2a010003810101", None, None, "alarm_refresh_needed"),

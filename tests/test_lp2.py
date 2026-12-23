@@ -481,6 +481,7 @@ async def test_stop_on_later_target_aborts_batch_before_first_write(hass, stop_d
     [
         ("MMRM", "RAW", {"control": 12}, "Confirm"),
         ("ABRM", "FRAMED", {"control": 11}, "Confirm"),  # Factory reset
+        ("DSRM", "FRAMED", {"control": 11}, "Confirm"),  # Lock
         ("E3RM", "FRAMED", {"control": 1, "long": True, "held": True, "confirm": True}, "either"),
     ],
 )

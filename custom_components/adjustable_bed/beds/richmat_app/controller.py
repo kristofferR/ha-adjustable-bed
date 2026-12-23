@@ -915,14 +915,13 @@ class RichmatAppController(ProfileExecution[RichmatProfile], BedController):
                     name = preset_name(meaning)
             else:
                 name, clear = richmat_app_name(enum, label)
-            # The lock toggles without saying which way, so it asks first.
             lock = enum == _LOCK
             spec = catalog_button(
                 "richmat_app_" + detail,
                 name,
                 partial(_press, detail=detail),
                 meaning=meaning,
-                enforce_confirmation=lock,
+                combine_sides=not lock,
                 enabled=clear and not lock,
             )
             rows.append(spec if clear or spec is None else own_label(spec))

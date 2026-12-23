@@ -193,6 +193,8 @@ def validate(c: RichmatAppController, r: Request) -> None:
             for step in r.steps
         ):
             raise ValueError("A demo cannot run a factory reset")
+        if any(step.action == "deviceFunctionItemControlBoxLock" for step in r.steps):
+            raise ValueError("A demo cannot lock the bed")
         if not r.steps or any(
             step.action not in ENUM_CODES
             or "Desk" in step.action

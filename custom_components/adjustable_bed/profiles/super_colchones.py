@@ -1,4 +1,4 @@
-"""Super Colchones 1.0.2's explicit products and inverted GATT framing."""
+"""Super Colchones 1.0.2's explicit products."""
 
 from dataclasses import dataclass
 from typing import Final
@@ -45,8 +45,6 @@ STARTUP: Final = (
 TICK_S: Final = 0.1
 LONG_PRESS_MS: Final = 3000
 RESIDUAL_EXPIRY_S: Final = 0.5
-# The source selects P1 on Nordic and P2 on every W route. This is the
-# opposite of the codec transport's usual single-byte convention.
 ROUTES: Final[tuple[codec.TransportKey, ...]] = ("n1", "w1", "w5", "w4", "w3", "w2")
 
 

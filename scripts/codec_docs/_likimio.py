@@ -2,7 +2,7 @@
 
 from custom_components.adjustable_bed.beds.dreamsense.protocol import light_seconds
 from custom_components.adjustable_bed.beds.dreamsense.receive import SIGNALS
-from custom_components.adjustable_bed.beds.dreamsense.transport import LIKIMIO_ROUTES
+from custom_components.adjustable_bed.beds.dreamsense.transport import ROUTES
 from custom_components.adjustable_bed.codec import richmat as codec
 from custom_components.adjustable_bed.profiles.dreamsense import PROBE_MS, TICK_MS
 from custom_components.adjustable_bed.profiles.likimio import ABM10, PROFILES
@@ -23,7 +23,7 @@ def render() -> str:
             ("Service", "Write", "Generic commands"),
             (
                 (f"`{service}`", f"`{write}`", "Single byte" if single else "Checksummed")
-                for service, write, single in LIKIMIO_ROUTES
+                for service, write, single in ROUTES
             ),
         ),
         "##### ABM10 controls",

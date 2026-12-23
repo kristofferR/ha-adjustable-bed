@@ -1770,7 +1770,7 @@ The selected panel defines which motors, recall and save controls, massage
 and bed-light buttons appear. The original A8RM panel has two motors, Flat,
 Zero gravity and a light toggle. Layouts with remote modes offer a numbered
 mode selection on framed transports. Child lock, synchronization and reset
-are offered where the panel binds them. Reset requires confirmation.
+are offered where the panel binds them. Child lock and reset require confirmation.
 The bed speaker's keys are buttons too:
 CWRM's volume, track and music-off keys (`B7`–`B9`) and the previous, next,
 volume, music massage, play/pause and Bluetooth music keys (`D2`–`D8`) of
@@ -1884,7 +1884,8 @@ panel's separate save command.
 
 Every other layout shows the keys its app panel draws: numbered motors and
 grouped moves, presets and their saves, massage keys and timers, the light,
-child lock, reset and the bed speaker's keys. These include
+child lock, reset and the bed speaker's keys. Child lock and reset require
+confirmation. The speaker's keys include
 CWRM's volume, track and music-off keys (`B7`–`B9`) and the previous, next,
 volume, music massage, play/pause and Bluetooth music keys (`D2`–`D8`) of
 F4RM, FGRM, FMRM, FNRM and G7RM, as each panel draws them (the music lock key's
@@ -3765,7 +3766,7 @@ Answer the Richmat question with the app your phone uses, for example **Revive C
 | Presets, memories, massage, motor-page buttons | Standard presets and memory slots, buttons named for what their command does (below) | Tap: one frame, STOP 120 ms later |
 | LED page | Colour (RGB light when the motor page has the light toggle, else the colour action), light timeout 0–300 s (0 = always on) | `6e0c ff R s 6e0d G B s`, `6e 0b HH LL` |
 | Button-light page | Colour as above, timeout (Blvd Home: 0–15 min); **Button light off** only in Revive Control and Best Mattress, the apps with an emitting OFF button | as above, OFF `75` |
-| Smart set lock | **Toggle smart set lock** button, **Smart set lock** state | `6e 01 M 84` once |
+| Smart set lock | **Toggle smart set lock** button (asks first), **Smart set lock** state | `6e 01 M 84` once |
 | Snore intervention | Select: off, anti-snore, zero gravity (the model's list) | `6e 13 M code` |
 | Detection | Start/stop buttons (diagnostic, disabled by default), **Component check** sensor with per-device results | `6e88c210c8`, `6e88c220d8` |
 | VER1 angles | Back/foot/pillow angle numbers in the model's range | `6e 88 (30\|bits<<2) angle`, 100 ms after release |
@@ -4613,9 +4614,11 @@ visibility, current mode and short or long gesture decide what it sends. Local
 mode, head/foot, memory-arm and Hold/Release selectors appear where the layout
 has them.
 
-The key the app draws as Factory Reset is **Factory reset**. It starts disabled
-and is only sent after a confirmation: the card asks, and an automation uses
-[`press_confirmed`](../SERVICES.md#press_confirmed).
+The key the app draws as Factory Reset is **Factory reset**, and the key that
+locks the control box is **Lock**. Both start disabled and are only sent after a
+confirmation: the card asks, and an automation uses
+[`press_confirmed`](../SERVICES.md#press_confirmed). K2RM has no lock key of its
+own. A long press of its Flat locks, so that button, **Save Flat**, asks as well.
 
 On a Nordic UART (RAW) bed, eight layouts send a legacy operand that the app
 names differently from the current one for some keys: A3RM, BERM, MMRM, ONRM,
@@ -6969,6 +6972,7 @@ toggles, the massage toggle, massage off, **Child lock** and the
 **Synchronized movement** switch on E3RM and DXRM. The app sends the AORM and
 E9RM lock and the DXRM sync keys only on a long press. Home Assistant sends
 them the same way and ends them as the app does when the key is let go.
+**Child lock** asks first.
 
 On P1, layouts with Left and Right tabs offer **Control side**. Layouts
 with three numbered tabs offer **Control mode**. The command and its release
@@ -7810,8 +7814,8 @@ bottom massage countdown; D9RM has its own off operand.
 | 907892216e64 | Lumbar memory position | shortAndLongPress | `6E 01 00 91 00` / `6E 01 00 92 01` | `91` / `92` |  |
 | ef00e521377c | Reading position | shortAndLongPress | `6E 01 00 F2 61` / `6E 01 00 F3 62` | `F2` / `F3` |  |
 | 6ae8f5f37ad8 | Control box lock | shortAndLongPress | `6E 01 00 84 F3` / `6E 01 00 84 F3` | `84` / `84` |  |
-| a69312fb7952 | Head up and foot down | shortPress | `6E 01 00 21 90` / `6E 01 00 00 6F` | `21` / `00` | toggle latch |
-| b0198fb326ef | Foot up and head down | shortPress | `6E 01 00 22 91` / `6E 01 00 00 6F` | `22` / `00` | toggle latch |
+| a69312fb7952 | Press and release | shortPress | `6E 01 00 21 90` / `6E 01 00 00 6F` | `21` / `00` | toggle latch |
+| b0198fb326ef | Press and hold | shortPress | `6E 01 00 22 91` / `6E 01 00 00 6F` | `22` / `00` | toggle latch |
 | 61a7fe7954d9 | Zero gravity | shortPress | `6E 01 00 45 B4` / `6E 01 00 66 D5` | `45` / `66` |  |
 | acbeb1054bf8 | Zero gravity (long press) | shortPress | `6E 01 00 45 B4` / `6E 01 00 66 D5` | `45` / `66` | force long |
 | 85a65e824cea | Anti-snore | shortPress | `6E 01 00 46 B5` / `6E 01 00 69 D8` | `46` / `69` |  |
@@ -22389,7 +22393,7 @@ Six GATT routes are supported. The first supported WRITE-property characteristic
 and first NOTIFY-property characteristic are retained in discovered service
 order. A later supported service selects framing independently of those roles.
 The actual notification characteristic need not match the nominal notify UUID.
-Nordic uses framed commands; the other five routes use raw command bytes.
+Nordic takes raw command bytes; the other five routes take framed commands.
 Writes use without-response only when the selected writable characteristic
 supports it. No PIN, forced bonding or required MTU is added.
 
@@ -22417,12 +22421,12 @@ cycle/toggle command. Timer state is unknown until a successful timer write.
 
 | GATT route | Service | Write | Nominal notify | Wire |
 |---|---|---|---|---|
-| n1 | `6e400001-b5a3-f393-e0a9-e50e24dcca9e` | `6e400002-b5a3-f393-e0a9-e50e24dcca9e` | `6e400003-b5a3-f393-e0a9-e50e24dcca9e` | framed |
-| w1 | `0000fee9-0000-1000-8000-00805f9b34fb` | `d44bc439-abfd-45a2-b575-925416129600` | `d44bc439-abfd-45a2-b575-925416129601` | raw |
-| w5 | `0000e0ff-3c17-d293-8e48-14fe2e4da212` | `00000002-3c17-d293-8e48-14fe2e4da212` | `00000003-3c17-d293-8e48-14fe2e4da212` | raw |
-| w4 | `0000fff0-0000-1000-8000-00805f9b34fb` | `0000fff2-0000-1000-8000-00805f9b34fb` | `0000fff1-0000-1000-8000-00805f9b34fb` | raw |
-| w3 | `0000ffe0-0000-1000-8000-00805f9b34fb` | `0000ffe2-0000-1000-8000-00805f9b34fb` | `0000ffe1-0000-1000-8000-00805f9b34fb` | raw |
-| w2 | `0000fee9-0000-1000-8000-00805f9b34bb` | `d44bc439-abfd-45a2-b575-925416129622` | `d44bc439-abfd-45a2-b575-925416129611` | raw |
+| n1 | `6e400001-b5a3-f393-e0a9-e50e24dcca9e` | `6e400002-b5a3-f393-e0a9-e50e24dcca9e` | `6e400003-b5a3-f393-e0a9-e50e24dcca9e` | raw |
+| w1 | `0000fee9-0000-1000-8000-00805f9b34fb` | `d44bc439-abfd-45a2-b575-925416129600` | `d44bc439-abfd-45a2-b575-925416129601` | framed |
+| w5 | `0000e0ff-3c17-d293-8e48-14fe2e4da212` | `00000002-3c17-d293-8e48-14fe2e4da212` | `00000003-3c17-d293-8e48-14fe2e4da212` | framed |
+| w4 | `0000fff0-0000-1000-8000-00805f9b34fb` | `0000fff2-0000-1000-8000-00805f9b34fb` | `0000fff1-0000-1000-8000-00805f9b34fb` | framed |
+| w3 | `0000ffe0-0000-1000-8000-00805f9b34fb` | `0000ffe2-0000-1000-8000-00805f9b34fb` | `0000ffe1-0000-1000-8000-00805f9b34fb` | framed |
+| w2 | `0000fee9-0000-1000-8000-00805f9b34bb` | `d44bc439-abfd-45a2-b575-925416129622` | `d44bc439-abfd-45a2-b575-925416129611` | framed |
 
 | Action | Raw | Framed | Alternate raw | Alternate framed | Products |
 |---|---|---|---|---|---|
@@ -22942,12 +22946,12 @@ vibration effect and measured position mappings remain unverified.
 
 | Service | Write | Generic commands |
 |---|---|---|
-| `6e400001-b5a3-f393-e0a9-e50e24dcca9e` | `6e400002-b5a3-f393-e0a9-e50e24dcca9e` | Side-scoped 6E frame |
-| `0000fee9-0000-1000-8000-00805f9b34fb` | `d44bc439-abfd-45a2-b575-925416129600` | Single byte |
-| `0000fee9-0000-1000-8000-00805f9b34bb` | `d44bc439-abfd-45a2-b575-925416129622` | Single byte |
-| `0000ffe0-0000-1000-8000-00805f9b34fb` | `0000ffe2-0000-1000-8000-00805f9b34fb` | Single byte |
-| `0000fff0-0000-1000-8000-00805f9b34fb` | `0000fff2-0000-1000-8000-00805f9b34fb` | Single byte |
-| `0000e0ff-3c17-d293-8e48-14fe2e4da212` | `00000002-3c17-d293-8e48-14fe2e4da212` | Single byte |
+| `6e400001-b5a3-f393-e0a9-e50e24dcca9e` | `6e400002-b5a3-f393-e0a9-e50e24dcca9e` | Single byte |
+| `0000fee9-0000-1000-8000-00805f9b34fb` | `d44bc439-abfd-45a2-b575-925416129600` | Side-scoped 6E frame |
+| `0000fee9-0000-1000-8000-00805f9b34bb` | `d44bc439-abfd-45a2-b575-925416129622` | Side-scoped 6E frame |
+| `0000ffe0-0000-1000-8000-00805f9b34fb` | `0000ffe2-0000-1000-8000-00805f9b34fb` | Side-scoped 6E frame |
+| `0000fff0-0000-1000-8000-00805f9b34fb` | `0000fff2-0000-1000-8000-00805f9b34fb` | Side-scoped 6E frame |
+| `0000e0ff-3c17-d293-8e48-14fe2e4da212` | `00000002-3c17-d293-8e48-14fe2e4da212` | Side-scoped 6E frame |
 
 The first writable matching endpoint and first notify-property characteristic are
 retained. The last recognized service selects the generic framing, in the device’s
@@ -28766,10 +28770,12 @@ initialization once. No PIN exchange is required on this motor route.
 
 #### Controls
 
-Head, foot, head and foot together, lumbar and pillow together, and tilt each
-have up, down and side-wide STOP controls. The combined controls do not provide
-independent lumbar or pillow movement. This profile has no controls for
-presets, memory, massage, lighting or position targets.
+Head, foot, head and foot together, bed height and tilt each have up, down and
+side-wide STOP controls. Tilt up raises the head end and tilt down the foot end.
+The app's code calls the height keys lumbar and pillow, but its buttons show the
+flat bed rising and sinking, so Home Assistant shows them as **Bed height**. The
+`timed_move` action still names that motor `lumbar_pillow`. This profile has no
+controls for presets, memory, massage, lighting or position targets.
 
 <!-- generated:topcare -->
 <!-- Generated by scripts/generate_codec_docs.py from the codec and profile data. Edit those, not this block. -->
@@ -28780,27 +28786,27 @@ presets, memory, massage, lighting or position targets.
 
 | Service | Write | Declared notify | Encoding |
 |---|---|---|---|
-| `6e400001-b5a3-f393-e0a9-e50e24dcca9e` | `6e400002-b5a3-f393-e0a9-e50e24dcca9e` | `6e400003-b5a3-f393-e0a9-e50e24dcca9e` | Framed |
-| `0000fee9-0000-1000-8000-00805f9b34fb` | `d44bc439-abfd-45a2-b575-925416129600` | `d44bc439-abfd-45a2-b575-925416129601` | Single byte |
-| `0000fee9-0000-1000-8000-00805f9b34bb` | `d44bc439-abfd-45a2-b575-925416129622` | `d44bc439-abfd-45a2-b575-925416129611` | Single byte |
-| `0000ffe0-0000-1000-8000-00805f9b34fb` | `0000ffe2-0000-1000-8000-00805f9b34fb` | `0000ffe1-0000-1000-8000-00805f9b34fb` | Single byte |
-| `0000fff0-0000-1000-8000-00805f9b34fb` | `0000fff2-0000-1000-8000-00805f9b34fb` | `0000fff1-0000-1000-8000-00805f9b34fb` | Single byte |
-| `0000e0ff-3c17-d293-8e48-14fe2e4da212` | `00000002-3c17-d293-8e48-14fe2e4da212` | `00000003-3c17-d293-8e48-14fe2e4da212` | Single byte |
+| `6e400001-b5a3-f393-e0a9-e50e24dcca9e` | `6e400002-b5a3-f393-e0a9-e50e24dcca9e` | `6e400003-b5a3-f393-e0a9-e50e24dcca9e` | Single byte |
+| `0000fee9-0000-1000-8000-00805f9b34fb` | `d44bc439-abfd-45a2-b575-925416129600` | `d44bc439-abfd-45a2-b575-925416129601` | Framed |
+| `0000fee9-0000-1000-8000-00805f9b34bb` | `d44bc439-abfd-45a2-b575-925416129622` | `d44bc439-abfd-45a2-b575-925416129611` | Framed |
+| `0000ffe0-0000-1000-8000-00805f9b34fb` | `0000ffe2-0000-1000-8000-00805f9b34fb` | `0000ffe1-0000-1000-8000-00805f9b34fb` | Framed |
+| `0000fff0-0000-1000-8000-00805f9b34fb` | `0000fff2-0000-1000-8000-00805f9b34fb` | `0000fff1-0000-1000-8000-00805f9b34fb` | Framed |
+| `0000e0ff-3c17-d293-8e48-14fe2e4da212` | `00000002-3c17-d293-8e48-14fe2e4da212` | `00000003-3c17-d293-8e48-14fe2e4da212` | Framed |
 
-| Action | Nordic (framed) | W1–W5 (single byte) |
+| Action | Nordic (single byte) | W1–W5 (framed) |
 |---|---|---|
-| head_up | `6E 01 00 24 93` | `24` |
-| head_down | `6E 01 00 25 94` | `25` |
-| feet_up | `6E 01 00 26 95` | `26` |
-| feet_down | `6E 01 00 27 96` | `27` |
-| head_feet_up | `6E 01 00 29 98` | `29` |
-| head_feet_down | `6E 01 00 2A 99` | `2A` |
-| lumbar_pillow_up | `6E 01 00 43 B2` | `43` |
-| lumbar_pillow_down | `6E 01 00 44 B3` | `44` |
-| tilt_up | `6E 01 00 5B CA` | `5B` |
-| tilt_down | `6E 01 00 5C CB` | `5C` |
-| stop | `6E 01 00 6E DD` | `6E` |
-| deviceFunctionItemExitLimit | `6E 02 01 00 71` | `00` |
+| head_up | `24` | `6E 01 00 24 93` |
+| head_down | `25` | `6E 01 00 25 94` |
+| feet_up | `26` | `6E 01 00 26 95` |
+| feet_down | `27` | `6E 01 00 27 96` |
+| head_feet_up | `29` | `6E 01 00 29 98` |
+| head_feet_down | `2A` | `6E 01 00 2A 99` |
+| lumbar_pillow_up | `43` | `6E 01 00 43 B2` |
+| lumbar_pillow_down | `44` | `6E 01 00 44 B3` |
+| tilt_up | `5B` | `6E 01 00 5B CA` |
+| tilt_down | `5C` | `6E 01 00 5C CB` |
+| stop | `6E` | `6E 01 00 6E DD` |
+| deviceFunctionItemExitLimit | `00` | `6E 02 01 00 71` |
 <!-- /generated -->
 
 #### Timing

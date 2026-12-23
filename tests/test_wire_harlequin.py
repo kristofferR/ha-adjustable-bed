@@ -64,7 +64,7 @@ class _Trace:
         run = wire_contract.timeline(case, snapshot["chars"], instant, write_ms=7)
         self.writes: dict[str, list[tuple[int, str]]] = defaultdict(list)
         self.reports: dict[str, list[tuple[str, dict[str, object]]]] = defaultdict(list)
-        queries = {"00c0"} if not self.sleep else {_MFP, _STATE, "2a000003810101"}
+        queries = {"00c0"} if not self.sleep else {_MFP, _STATE, _MASSAGE, "2a000003810101"}
         if self.split and self.sleep:
             queries = {_MFP, _STATE, _MASSAGE, _LEFT, _RIGHT}
         subscriptions = []
@@ -269,7 +269,7 @@ def _clock(trace: _Trace, name: str, delay: int = 0) -> str:
     values = bytes(
         (
             26,
-            t.month if trace.sleep else t.month - 1,
+            t.month if trace.sleep or trace.split else t.month - 1,
             t.day,
             t.isoweekday(),
             t.hour,
@@ -287,7 +287,7 @@ def _clock(trace: _Trace, name: str, delay: int = 0) -> str:
 def test_alarm_time_flag_peer_guard_and_report(trace: _Trace) -> None:
     writes = trace.writes
     assert writes["sync_clock"] == [(0, _clock(trace, "sync_clock"))]
-    day, bit = ("thursday", "10") if trace.instant else ("saturday", "40")
+    bit = "10" if trace.instant else "40"  # The next 03:00: Thursday or Saturday, once.
     daily, close, once = "set_alarm:True", "set_alarm:False", "alarm:once"
     if trace.sleep and trace.split:
         for name, side, peer, query in (
@@ -298,7 +298,7 @@ def test_alarm_time_flag_peer_guard_and_report(trace: _Trace) -> None:
                 (0, peer),
                 (7, query),
                 (14, _clock(trace, name, 14)),
-                (21, f"aa{side}00030208017f0101071e0001"),
+                (21, f"aa{side}0003020801ff0101071e0001"),
                 (328, query),
             ]
             trace.report(
@@ -333,24 +333,26 @@ def test_alarm_time_flag_peer_guard_and_report(trace: _Trace) -> None:
             (21, f"aa020003020801{bit}090103000001"),
             (328, _RIGHT),
         ]
-        response = "2a020003810801" + ("90" if trace.instant else "c0") + "0901030001"
+        response = f"2a020003810801{bit}0901030001"
     else:
         if trace.sleep:
             query, enable, disable = (
                 "2a000003810101",
-                "aa000003020801010501062d007f",
+                "aa000003020801ff0501062d0001",
                 "aa00000302080100000000000000",
             )
-            single = f"aa000003020801000901030000{bit}"
-            active, off = "2a0000038108017f0501062d01", "2a000003810801000000000000"
+            single = f"aa000003020801{bit}090103000000"
+            active, off = "2a000003810801ff0501062d01", "2a000003810801000000000000"
             response = f"2a000003810801{bit}0901030000"
         else:
             query = "00c0"
-            enable = "07050005062d0001027f" if trace.split else "07050105062d0001017f"
+            enable = "0705ff05062d00010200" if trace.split else "0705ff05062d00010101"
             disable = "07050000000000000200" if trace.split else "07050000000000000000"
-            single = ("070500090300000102" if trace.split else "070500090300000101") + bit
-            active = "a50c00007f05062d000100" if trace.split else "a50c00007f05062d000101"
-            off, response = "a50c000000000000000000", f"a50c0000{bit}090300000100"
+            single = f"0705{bit}09030000010{2 if trace.split else 1}00"
+            # The split receiver reports the left alarm too, here an empty one before the right.
+            head = "a50c0000" + "00" * 7 * trace.split
+            active = head + ("ff05062d000100" if trace.split else "ff05062d000101")
+            off, response = head + "00" * 7, f"{head}{bit}090300000100"
         assert writes[daily] == [(0, _clock(trace, daily)), (7, enable), (314, query)]
         assert writes[close] == [(0, disable), (307, query)]
         assert writes[once] == [(0, _clock(trace, once)), (7, single), (314, query)]
@@ -362,13 +364,16 @@ def test_alarm_time_flag_peer_guard_and_report(trace: _Trace) -> None:
             harlequin_alarm_weekdays=_DAYS,
             harlequin_alarm_wake="memory_1",
         )
-        trace.report(close, off, harlequin_alarm_enabled=False)
+        trace.report(
+            close, off, harlequin_alarm_enabled=False, harlequin_alarm_time=None,
+            harlequin_alarm_weekdays=None, harlequin_alarm_wake=None,
+        )
     trace.report(
         once,
         response,
         harlequin_alarm_enabled=True,
         harlequin_alarm_time="03:00",
-        harlequin_alarm_weekdays=[day],
+        harlequin_alarm_weekdays=[],
         harlequin_alarm_wake="flat",
     )
     if trace.split:
@@ -378,7 +383,7 @@ def test_alarm_time_flag_peer_guard_and_report(trace: _Trace) -> None:
             2 if trace.sleep else 0,
             harlequin_alarm_enabled=True,
             harlequin_alarm_time="03:00",
-            harlequin_alarm_weekdays=[day],
+            harlequin_alarm_weekdays=[],
         )
 
 
@@ -406,10 +411,11 @@ def test_massage_and_diagnostic_queries(trace: _Trace) -> None:
         frames = {
             on: "aa000002010140",
             off: "aa000002010141",
-            timer: "aa000002010101",
-            mode: "aa000002010101",
-            "massage_head_up": "aa000002010100",
-            "massage_foot_up": "aa000002010100",
+            # Each press reads the levels and sends the one after.
+            timer: "aa00000201014a",
+            mode: "aa000002010144",
+            "massage_head_up": "aa000002010151",
+            "massage_foot_up": "aa000002010156",
         }
     else:
         queries = [_MASSAGE, _LEFT, _RIGHT, _MFP, _STATE]
@@ -463,6 +469,12 @@ def test_massage_and_diagnostic_queries(trace: _Trace) -> None:
             massage_timer=20,
         )
     for name, frame in frames.items():
+        if trace.sleep and not trace.split and name not in (on, off):
+            assert writes[name] == [(0, _MASSAGE), (7, frame)]
+            continue
+        if trace.sleep and not trace.split:
+            assert writes[name] == [(0, frame)]
+            continue
         assert writes[name] == [(0, frame), (307 if trace.sleep and trace.split else 7, queries[0])]
     assert (
         writes["button:harlequin_status_refresh"]
@@ -642,7 +654,7 @@ def test_receiver_rejects_inconsistent_settings_alarm_and_massage() -> None:
         "aa0200020503010101",
         "aa0000070403030202",
         "aa0000070403010102",
-        "aa0200030208017f0101071e0001",
+        "aa020003020801ff0101071e0001",
         "aa00000301081a01020403040500",
     ):
         with pytest.raises(ValueError):

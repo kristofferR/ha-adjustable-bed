@@ -183,10 +183,11 @@ class Kaidi:
 
     def _axes(self) -> tuple[int, ...]:
         if self.app == "legacy":
+            # Seat 3's waist keys start at 137. 25 to 27 move the whole bed.
             return tuple(
                 start
                 for lane in _LEGACY_LANES[self.seat]
-                for start in _SEAT_AXES[lane][: 3 if lane == 2 else 2]
+                for start in ((19, 22, 137) if lane == 2 else _SEAT_AXES[lane][:2])
             )
         if self.app == "rize":
             return _RIZE_AXES[self.product]

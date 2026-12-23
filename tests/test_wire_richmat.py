@@ -321,15 +321,14 @@ def test_all_remote_holds_and_release_order(snapshot: wire_store.Snapshot, insta
         _STOP,
         (0, 50, 40, 28, 2000, 1375),
     )
-    # Top Care reverses the usual framing on all five WiLinke routes.
     top = (100, 100, 19, 13, 2000, 1375)
     check("avocado_plus", _N1, False, "25", "6e", top)
     check("avocado_2 avocado_2:UTRM:n1 avocado_2:URRM:n1", _N1, False, "25", "6e", top)
     check("avocado_2:P4RN:w1 avocado_2:UTRM:w1 avocado_2:URRM:w1", _W1, False, "6e01002594", _STOP, top)
-    check("topcare", _N1, False, "6e01002594", _STOP, top)
+    check("topcare", _N1, False, "25", "6e", top)
     for i, link in enumerate((_W1, _W2, _W3, _W4, _W5), start=1):
         check(f"avocado_plus:w{i}", link, False, "6e01002594", _STOP, top)
-        check(f"topcare:w{i}", link, False, "25", "6e", top)
+        check(f"topcare:w{i}", link, False, "6e01002594", _STOP, top)
     assert seen == snapshot["scenarios"].keys()
 
 

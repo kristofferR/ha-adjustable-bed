@@ -134,8 +134,11 @@ async def handle_control(call: ServiceCall) -> None:
             assert control is not None
             code = controller.control_named(control)
             controller.validate_control(code, remote_long=action == "remote_long")
-            if code == FACTORY_RESET_CODE and not call.data["confirmed"]:
-                raise invalid("confirmation_required", action="reset the bed")
+            if not call.data["confirmed"]:
+                if code == FACTORY_RESET_CODE:
+                    raise invalid("confirmation_required", action="reset the bed")
+                if code == protocol.SMART_SET_LOCK_CODE:
+                    raise invalid("confirmation_required", action="lock or unlock the bed")
 
     async def execute(controller: RichmatMHAppController) -> None:
         if action == "query":

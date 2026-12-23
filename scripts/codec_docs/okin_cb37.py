@@ -23,8 +23,8 @@ def render() -> str:
             ("Set local clock (Sunday 2026-11-29 06:30:51 UTC)",
                 calma.alternate_clock(now, calma.Receiver.CB37, star=False)),
             ("Read alarm", codec.QUERY_ALARM),
-            ("Enable alarm at 06:30 Sundays", codec.alarm((0, 9, 0x81), True, 6, 30)),
-            ("Disable alarm", codec.alarm((0, 9, 0), False, 0, 0)),
+            ("Enable alarm at 06:30 Sundays", codec.alarm((0, 0x81, 9), True, 6, 30)),
+            ("Disable alarm", codec.alarm((0, 0, 9), False, 0, 0)),
         )),
     ))
 

@@ -1635,11 +1635,11 @@ def render_harlequin_controls() -> str:
           for key in ("head", "foot")),
         *(row(f"Save {key.replace('_', ' ')}", lambda p, key=key: p.save(key, 2) if p.sleep else None)
           for key in harlequin.SAVE_SELECTORS),
-        row("Set alarm example", lambda p: p.alarm_setup(6, 45, 0x7F, 5, True, 2)),
+        row("Set alarm example (daily at 06:45, Memory 1)", lambda p: p.alarm_setup(6, 45, 0xFF, 5, True, 2)),
         row("Disable alarm", lambda p: p.alarm_close(2)),
     ))
     return _block(_table((
-        "Control", "Okin 24", "XiaoBao and XiaoBao Single",
+        "Control", "Okin 24", "XiaoBao and XiaoBao Single (massage steps from off)",
         "Okin 24 Split, right", "XiaoBao Split, right",
     ), rows))
 

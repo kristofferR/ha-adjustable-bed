@@ -5,7 +5,7 @@
       "protocol": "P1",
       "action": "head_up",
       "inputs": {
-        "nordic": true,
+        "nordic": false,
         "enum_code": 36
       },
       "expected_bytes": "6e01002493",
@@ -22,7 +22,7 @@
       "protocol": "P1",
       "action": "head_down",
       "inputs": {
-        "nordic": true,
+        "nordic": false,
         "enum_code": 37
       },
       "expected_bytes": "6e01002594",
@@ -39,7 +39,7 @@
       "protocol": "P1",
       "action": "foot_up",
       "inputs": {
-        "nordic": true,
+        "nordic": false,
         "enum_code": 38
       },
       "expected_bytes": "6e01002695",
@@ -56,7 +56,7 @@
       "protocol": "P1",
       "action": "foot_down",
       "inputs": {
-        "nordic": true,
+        "nordic": false,
         "enum_code": 39
       },
       "expected_bytes": "6e01002796",
@@ -73,7 +73,7 @@
       "protocol": "P1",
       "action": "head_and_foot_up",
       "inputs": {
-        "nordic": true,
+        "nordic": false,
         "enum_code": 41
       },
       "expected_bytes": "6e01002998",
@@ -90,7 +90,7 @@
       "protocol": "P1",
       "action": "head_and_foot_down",
       "inputs": {
-        "nordic": true,
+        "nordic": false,
         "enum_code": 42
       },
       "expected_bytes": "6e01002a99",
@@ -107,7 +107,7 @@
       "protocol": "P1",
       "action": "lumber_and_pillow_up",
       "inputs": {
-        "nordic": true,
+        "nordic": false,
         "enum_code": 67
       },
       "expected_bytes": "6e010043b2",
@@ -124,7 +124,7 @@
       "protocol": "P1",
       "action": "lumber_and_pillow_down",
       "inputs": {
-        "nordic": true,
+        "nordic": false,
         "enum_code": 68
       },
       "expected_bytes": "6e010044b3",
@@ -141,7 +141,7 @@
       "protocol": "P1",
       "action": "tile_up",
       "inputs": {
-        "nordic": true,
+        "nordic": false,
         "enum_code": 91
       },
       "expected_bytes": "6e01005bca",
@@ -158,7 +158,7 @@
       "protocol": "P1",
       "action": "tile_down",
       "inputs": {
-        "nordic": true,
+        "nordic": false,
         "enum_code": 92
       },
       "expected_bytes": "6e01005ccb",
@@ -175,7 +175,7 @@
       "protocol": "P1",
       "action": "stop",
       "inputs": {
-        "nordic": true,
+        "nordic": false,
         "enum_code": 110
       },
       "expected_bytes": "6e01006edd",
@@ -192,7 +192,7 @@
       "protocol": "P1",
       "action": "exit_limit",
       "inputs": {
-        "nordic": true,
+        "nordic": false,
         "enum_code": 0
       },
       "expected_bytes": "6e02010071",
@@ -208,7 +208,7 @@
       "protocol": "P2",
       "action": "head_up",
       "inputs": {
-        "nordic": false,
+        "nordic": true,
         "enum_code": 36
       },
       "expected_bytes": "24",
@@ -225,7 +225,7 @@
       "protocol": "P2",
       "action": "head_down",
       "inputs": {
-        "nordic": false,
+        "nordic": true,
         "enum_code": 37
       },
       "expected_bytes": "25",
@@ -242,7 +242,7 @@
       "protocol": "P2",
       "action": "foot_up",
       "inputs": {
-        "nordic": false,
+        "nordic": true,
         "enum_code": 38
       },
       "expected_bytes": "26",
@@ -259,7 +259,7 @@
       "protocol": "P2",
       "action": "foot_down",
       "inputs": {
-        "nordic": false,
+        "nordic": true,
         "enum_code": 39
       },
       "expected_bytes": "27",
@@ -276,7 +276,7 @@
       "protocol": "P2",
       "action": "head_and_foot_up",
       "inputs": {
-        "nordic": false,
+        "nordic": true,
         "enum_code": 41
       },
       "expected_bytes": "29",
@@ -293,7 +293,7 @@
       "protocol": "P2",
       "action": "head_and_foot_down",
       "inputs": {
-        "nordic": false,
+        "nordic": true,
         "enum_code": 42
       },
       "expected_bytes": "2a",
@@ -310,7 +310,7 @@
       "protocol": "P2",
       "action": "lumber_and_pillow_up",
       "inputs": {
-        "nordic": false,
+        "nordic": true,
         "enum_code": 67
       },
       "expected_bytes": "43",
@@ -327,7 +327,7 @@
       "protocol": "P2",
       "action": "lumber_and_pillow_down",
       "inputs": {
-        "nordic": false,
+        "nordic": true,
         "enum_code": 68
       },
       "expected_bytes": "44",
@@ -344,7 +344,7 @@
       "protocol": "P2",
       "action": "tile_up",
       "inputs": {
-        "nordic": false,
+        "nordic": true,
         "enum_code": 91
       },
       "expected_bytes": "5b",
@@ -361,7 +361,7 @@
       "protocol": "P2",
       "action": "tile_down",
       "inputs": {
-        "nordic": false,
+        "nordic": true,
         "enum_code": 92
       },
       "expected_bytes": "5c",
@@ -378,7 +378,7 @@
       "protocol": "P2",
       "action": "stop",
       "inputs": {
-        "nordic": false,
+        "nordic": true,
         "enum_code": 110
       },
       "expected_bytes": "6e",
@@ -395,7 +395,7 @@
       "protocol": "P2",
       "action": "exit_limit",
       "inputs": {
-        "nordic": false,
+        "nordic": true,
         "enum_code": 0
       },
       "expected_bytes": "00",

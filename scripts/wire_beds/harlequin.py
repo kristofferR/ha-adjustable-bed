@@ -2,8 +2,8 @@
 
 The Nordic UART receiver accepts one of the two app dialects. The split
 drivers change the side and, for XiaoBao, the frame length and field order.
-Only documented queries produce input. No position report, write ACK or
-non-split massage readback is assumed. Initial values, reserved report bytes,
+Only documented queries produce input. No position report or
+write ACK is assumed. Initial values, reserved report bytes,
 massage cycles, timer changes, retention across link loss and immediate replies
 are synthetic.
 """
@@ -30,6 +30,14 @@ _SLEEP_PRESETS = (
 _MFP = bytes.fromhex("2a000005810900ffff00002225124b")
 _SETTINGS = bytes.fromhex("2a0000078100")
 _MASSAGE = bytes.fromhex("2a000002810103")
+_MASSAGE_REPORT = bytes.fromhex("2a000002810103")
+# Level 0 of each control, and the levels the app sends.
+_LEVEL_CODES = (
+    ("timer", 0x48, range(1, 4)),
+    ("mode", 0x41, range(1, 5)),
+    ("head", 0x4F, range(4)),
+    ("foot", 0x53, range(5)),
+)
 
 
 @dataclass(frozen=True)
@@ -65,10 +73,12 @@ class Harlequin:
         self.release: bytes | None = None
         self.last_press_ms = 0
         self.lost: bytes | None = None
-        # Legacy alarm reports have no side. They expose only the last record.
+        # Okin 24 has one alarm. The split receiver reports both of its alarms at once.
         self.alarms = {0: _Alarm(flag=int(not self.split)), 1: _Alarm(), 2: _Alarm()}
         self.reported: set[tuple[int, _Alarm]] = set()
         self.massage = {1: _Massage(2, 3, 600), 2: _Massage(3, 2, 0)}
+        # Without sides the bed keeps one mode and timer, and a level per zone.
+        self.levels = {"timer": 1, "mode": 2, "head": 1, "foot": 2}
         self.part = part
         self.left = self.right = self.strength = 1
         self.mode = self.pwm = 0
@@ -116,7 +126,7 @@ class Harlequin:
                 raise ValueError("Invalid XiaoBao clock offset")
             fields = fields[:7]
         year, month, day, weekday, hour, minute, second = fields
-        stamp = datetime(2000 + year, month + int(not self.sleep), day, hour, minute, second)
+        stamp = datetime(2000 + year, month + int(not self.sleep and not self.split), day, hour, minute, second)
         if stamp.isoweekday() != weekday:
             raise ValueError("Wrong local weekday")
         self.calibrated = True
@@ -124,7 +134,8 @@ class Harlequin:
     def _enable(self, side: int, alarm: _Alarm) -> None:
         if (
             not self.calibrated
-            or not 1 <= alarm.days <= 127
+            # Bit 7 repeats the chosen days. Without it one day is set, once.
+            or (alarm.days <= 0x80 and alarm.days not in (1, 2, 4, 8, 16, 32, 64))
             or alarm.wake not in (1, 5, 6, 8, 9)
             or alarm.hour >= 24
             or alarm.minute >= 60
@@ -145,21 +156,20 @@ class Harlequin:
         if data == b"\x00\xb0":
             return
         if data == b"\x00\xc0":
-            a = self.alarms[0]
-            notify(
-                _RX,
-                bytes((0xA5, 12, 0, 0, a.days, a.wake, a.hour, a.minute, 0, bool(a.days), a.flag)),
-            )
+            alarms = [self.alarms[side] for side in self.sides]
+            notify(_RX, b"\xa5\x0c\0\0" + b"".join(
+                bytes((a.days, a.wake, a.hour, a.minute, 0, bool(a.days), a.flag)) for a in alarms
+            ))
         elif data.startswith(b"\x07\x04"):
             self._clock(data[2:])
         elif data.startswith(b"\x07\x05"):
-            flag, wake, hour, minute, reserved, enable, side, days = data[2:]
+            days, wake, hour, minute, reserved, enable, side, flag = data[2:]
             if side not in (self.sides if self.split else (enable,)) or reserved:
                 raise ValueError("Invalid legacy alarm fields")
             if enable == 1:
-                self._enable(0, _Alarm(days, wake, hour, minute, flag))
+                self._enable(side if self.split else 0, _Alarm(days, wake, hour, minute, flag))
             elif not any((flag, wake, hour, minute, enable, days)):
-                self.alarms[0] = _Alarm()
+                self.alarms[side if self.split else 0] = _Alarm()
             else:
                 raise ValueError("Invalid legacy alarm close")
         elif len(data) == 7 and data[:2] == b"\x05\x02" and data[6] in self.sides:
@@ -190,6 +200,8 @@ class Harlequin:
                     + self.massage[1].report()
                     + self.massage[2].report(),
                 )
+            else:
+                notify(_RX, _MASSAGE_REPORT + self._zone("head") + self._zone("foot"))
         elif data.startswith(bytes.fromhex("aa000007")):
             self._settings(data[4:])
         elif data.startswith(bytes.fromhex("aa0000030108")):
@@ -198,10 +210,8 @@ class Harlequin:
             side = data[1]
             if data[0] == 0x2A and data[3:] == bytes.fromhex("03810101"):
                 a = self.alarms[side]
-                # Use the high-bit split mask from the synthetic alarm examples.
-                days = a.days | 0x80 if self.split and a.days else a.days
                 header = bytes((0x2A, side, 0, 3, 0x81, 8, 1))
-                notify(_RX, header + bytes((days, a.wake, bool(a.days), a.hour, a.minute, a.flag)))
+                notify(_RX, header + bytes((a.days, a.wake, bool(a.days), a.hour, a.minute, a.flag)))
                 self.reported.add((side, a))
             elif data[0] == 0xAA:
                 self._command(side, data)
@@ -227,10 +237,9 @@ class Harlequin:
             if body[4:] == bytes(7):
                 self.alarms[side] = _Alarm()
                 return
-            first, wake, enable, hour, minute, reserved, last = body[4:]
+            days, wake, enable, hour, minute, reserved, flag = body[4:]
             if enable != 1 or reserved:
                 raise ValueError("Invalid XiaoBao alarm fields")
-            days, flag = (first, last) if self.split else (last, first)
             self._enable(side, _Alarm(days, wake, hour, minute, flag))
         elif body.startswith(b"\x02"):
             self._massage(side, body[1:])
@@ -242,8 +251,11 @@ class Harlequin:
             if payload[2] in (0x40, 0x41):
                 if self.split:
                     self.massage[side].ticks = 1200 if payload[2] == 0x40 else 0
+                else:
+                    self.levels["timer"] = 2 if payload[2] == 0x40 else 0
                 return
-            if not self.split and payload[2] in (0, 1):
+            if not self.split:
+                self._level(payload[2])
                 return
         if (
             not self.split
@@ -261,6 +273,22 @@ class Harlequin:
             group.mode = (group.mode + 1) % 4
         else:
             raise ValueError("Unknown massage cycle")
+
+    def _zone(self, zone: str) -> bytes:
+        level, timer = self.levels[zone], self.levels["timer"]
+        raw = self.levels["mode"] << 4 | (3 * level - 2 if level else 0)
+        return bytes([raw]) + (600 * timer - 300 if timer else 0).to_bytes(2, "little")
+
+    def _level(self, code: int) -> None:
+        # Head 4 and foot off share a code. Take the one that is a step from here.
+        if code == 0x53 and self.levels["head"] == 3:
+            self.levels["head"] = 4
+            return
+        for control, base, levels in _LEVEL_CODES:
+            if code - base in levels:
+                self.levels[control] = code - base
+                return
+        raise ValueError(f"Unknown massage level {code:02x}")
 
     def _settings(self, body: bytes) -> None:
         if body.startswith(b"\x04\x03"):
@@ -308,7 +336,7 @@ class Harlequin:
                 self.sleep
                 and self.split
                 and name == "alarm:conflict"
-                and (1, _Alarm(127, 1, 7, 30, 1)) in self.reported
+                and (1, _Alarm(0xFF, 1, 7, 30, 1)) in self.reported
                 and error == "ServiceValidationError"
                 and detail
                 == "The other side already has an alarm at that time. Choose a different time."

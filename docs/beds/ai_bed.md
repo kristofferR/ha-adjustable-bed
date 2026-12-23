@@ -379,9 +379,8 @@ characteristics for those roles. H122, M62BS and M61S use service
 GATT cache so Home Assistant can verify the roles after reconnecting through
 that proxy.
 
-Choose **Limos (MPE Smart Bedding only)** if MPE Smart Bedding controls your bed.
-The AI Bed app has its own Limos option with a different command checksum. Both
-variants advertise the same name and service.
+Choose **Limos** if MPE Smart Bedding controls your Limos bed. The AI Bed app has
+its own Limos option, which sends the same commands.
 
 ### Controls
 
@@ -455,16 +454,16 @@ one second, following the app's programming gesture.
 
 | Action | Frame | Gesture |
 |---|---|---|
-| Sleep recall | `DD DB A6 0A 8F B9 DD 02 B1 58` | Recall |
-| Deep recall | `DD 49 F7 40 EF 79 42 7F 97 5C` | Recall |
-| Leisure recall | `DD 4A C2 4A 6B 81 22 9F EC 5E` | Recall |
-| Deep program | `DD 56 8D F0 0F 9C F1 43 08 5A` | Save |
-| Head up | `DD 86 65 5C 88 F6 0B B7 34 7A` | Held |
-| Foot up | `DD 78 A1 AA 60 1F 82 58 18 9A` | Held |
-| Head down | `DD A4 C8 64 39 81 47 5F AB 7C` | Held |
-| Foot down | `DD E7 73 8F 1B AC F3 B3 A0 9C` | Held |
-| Both up | `DD 1F 05 26 3A 25 CA B1 EC F6` | Held |
-| Both down | `DD 28 6D D2 E9 42 A6 4D AA F8` | Held |
+| Sleep recall | `DD DB A6 0A 8F B9 DD 02 B1 40` | Recall |
+| Deep recall | `DD 49 F7 40 EF 79 42 7F 97 1D` | Recall |
+| Leisure recall | `DD 4A C2 4A 6B 81 22 9F EC CC` | Recall |
+| Deep program | `DD 56 8D F0 0F 9C F1 43 08 97` | Save |
+| Head up | `DD 86 65 5C 88 F6 0B B7 34 98` | Held |
+| Foot up | `DD 78 A1 AA 60 1F 82 58 18 11` | Held |
+| Head down | `DD A4 C8 64 39 81 47 5F AB B8` | Held |
+| Foot down | `DD E7 73 8F 1B AC F3 B3 A0 D3` | Held |
+| Both up | `DD 1F 05 26 3A 25 CA B1 EC ED` | Held |
+| Both down | `DD 28 6D D2 E9 42 A6 4D AA 0C` | Held |
 <!-- /generated -->
 
 H122, M62BS and M61S are described under
