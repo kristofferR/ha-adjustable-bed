@@ -646,17 +646,25 @@ class BryteSleepController(BryteMattress):
             raise invalid("bryte_busy")
         if self._coils_off.intersection(sides(side)):
             raise invalid("bryte_coils_off")
-        await link.exchange(
-            wire.zones(side, values, preview=not save), self._coordinator.cancel_command
-        )
-        for target in sides(side):
-            self._firmness[target] = tuple(values)
-            if save:
-                self._saved[target] = tuple(values)
-            self.forward_controller_state_updates(*self._firmness_updates(target))
+
+        def show(delivery: Delivery) -> None:
+            if delivery is Delivery.NONE or self._link is not link:
+                return
+            for target in sides(side):
+                for zones in (self._firmness, self._saved) if save else (self._firmness,):
+                    zones.pop(target, None)
+                    if delivery is Delivery.SENT:
+                        zones[target] = tuple(values)
+                self.forward_controller_state_updates(*self._firmness_updates(target))
+
+        # The next step builds on these zones, so they follow the state shown.
+        with delivered(show):
+            await link.exchange(
+                wire.zones(side, values, preview=not save), self._coordinator.cancel_command
+            )
 
     async def set_level(self, side: Side, value: float) -> None:
-        current = self._firmness.get(side, app.FIRMNESS["medium"])
+        current = self._firmness.get(side) or self._saved.get(side, app.FIRMNESS["medium"])
         change = min(100 - max(current), max(-min(current), int(value) - _average(current)))
         await self.adjust(side, [zone + change for zone in current])
 
@@ -682,9 +690,12 @@ class BryteSleepController(BryteMattress):
     # Settings
 
     async def _set_side(self, side: Side, key: Setting, value: int, *updates: StateUpdate) -> None:
-        request = wire.side_settings(side, [wire.setting(key, value)])
-        await self._live().exchange(request, self._coordinator.cancel_command)
-        self.forward_controller_state_updates(*updates)
+        link = self._live()
+        with self.sent_state(*updates, is_current=lambda: self._link is link):
+            await link.exchange(
+                wire.side_settings(side, [wire.setting(key, value)]),
+                self._coordinator.cancel_command,
+            )
 
     async def set_switch(self, side: Side, key: Setting, enabled: bool) -> None:
         on, off = app.SWITCHES[key]
@@ -748,14 +759,13 @@ class BryteSleepController(BryteMattress):
                 wire.Request(wire.Command.SYSTEM_SETTINGS, b"".join(system)), cancel
             )
         if rows:
-            await link.exchange(wire.side_settings(side, rows), cancel)
-            self.forward_controller_state_updates(
-                *(
-                    SLEEP[target].switches[key](enabled)
-                    for target in sides(side)
-                    for key, enabled in switches.items()
-                )
+            updates = (
+                SLEEP[target].switches[key](enabled)
+                for target in sides(side)
+                for key, enabled in switches.items()
             )
+            with self.sent_state(*updates, is_current=lambda: self._link is link):
+                await link.exchange(wire.side_settings(side, rows), cancel)
 
     def _forget_reset(self, link: Link, side: Side) -> None:
         """Drop the settings a reset erased, and ask again for those and the programs."""

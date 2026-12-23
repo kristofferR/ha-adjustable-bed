@@ -1104,6 +1104,49 @@ def short_answers(monkeypatch):
     monkeypatch.setattr(Link, "exchange", soon)
 
 
+@pytest.mark.parametrize("save", [False, True])
+async def test_firmness_with_a_lost_answer_is_unknown_and_not_built_on(short_answers, save):
+    ctrl, _, receiver = await bed()
+    respond = lose_answer(receiver, 22)
+    with raises_key("bryte_reply"):
+        await command(ctrl, lambda: ctrl.adjust(Side.LEFT, [70] * 8, save=save))
+    assert state(ctrl)[LEFT.firmness] is None and state(ctrl)[LEFT.contour] is None
+    assert receiver.preview[0] == bytes([70] * 8)
+    receiver.respond = respond
+    await command(ctrl, lambda: ctrl.set_level(Side.LEFT, 30))
+    # The next step starts from known zones, never from the ones before the lost answer.
+    known = bryte_sleep.FIRMNESS["medium" if save else "soft"]
+    assert receiver.preview[0] == bytes(z + 30 - round(sum(known) / 8) for z in known)
+    assert state(ctrl)[LEFT.firmness] == 30
+
+
+async def test_a_preview_replaced_before_its_answer_is_not_built_on():
+    ctrl, _, receiver = await bed()
+    respond = lose_answer(receiver, 22, then=lambda: ctrl._coordinator.cancel_command.set())
+    await command(ctrl, lambda: ctrl.adjust(Side.LEFT, bryte_sleep.FIRMNESS["sitting"]))
+    assert receiver.preview[0] == bytes(bryte_sleep.FIRMNESS["sitting"])
+    assert state(ctrl)[LEFT.firmness] is None
+    receiver.respond = respond
+    await command(ctrl, lambda: ctrl.set_level(Side.LEFT, 30))
+    assert receiver.preview[0] == bytes(z + 10 for z in bryte_sleep.FIRMNESS["soft"])
+
+
+async def test_settings_with_a_lost_answer_are_unknown(short_answers):
+    ctrl, _, receiver = await bed()
+    lose_answer(receiver, 23)
+    tracking = LEFT.switches[Setting.PRIVACY]
+    assert state(ctrl)[tracking] is True and state(ctrl)[LEFT.before_bed] == "off"
+    for action in (
+        lambda: ctrl.set_before_bed(Side.LEFT, "warm"),
+        lambda: ctrl.preferences(Side.LEFT, {"privacy": True}),
+    ):
+        with raises_key("bryte_reply"):
+            await command(ctrl, action)
+    assert state(ctrl)[LEFT.before_bed] is None and state(ctrl)[tracking] is None
+    await ctrl.refresh()
+    assert state(ctrl)[LEFT.before_bed] == "warm" and state(ctrl)[tracking] is False
+
+
 @pytest.mark.parametrize("lost", [False, True])
 async def test_a_side_reset_keeps_the_other_sides_programs(short_answers, lost):
     ctrl, _, receiver = await bed()
