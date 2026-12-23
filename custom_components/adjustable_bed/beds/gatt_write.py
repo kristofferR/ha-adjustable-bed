@@ -14,6 +14,7 @@ from bleak import BleakClient
 from bleak.exc import BleakError
 
 from ..command_scheduler import (
+    admit_frame,
     current_command_context,
     note_frame_skipped,
     note_frame_written,
@@ -318,6 +319,8 @@ class GattWriter(ABC):
                         raise ConnectionError("Command belongs to a previous BLE connection")
                     if wall_clock_pacing:
                         write_started = asyncio.get_running_loop().time()
+                    if track_command_write:
+                        admit_frame(effective_cancel)
                     if before_write is not None:
                         before_write()
                     outbound = command_factory() if command_factory is not None else command

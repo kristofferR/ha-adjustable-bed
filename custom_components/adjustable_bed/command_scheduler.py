@@ -1019,13 +1019,87 @@ def note_frame_written(cancel_event: asyncio.Event | None) -> None:
     own event counts: a STOP or release frame sent with a fresh event during
     cleanup is not the command's frame, and neither is link preparation.
     """
+    context = _frame_owner(cancel_event)
+    if context is not None:
+        context.frames_written += 1
+
+
+def _frame_owner(cancel_event: asyncio.Event | None) -> CommandContext | None:
+    """Return the running command when a write gated on ``cancel_event`` is its own frame."""
     context = current_command_context()
     if (
         context is not None
         and (cancel_event is context.cancel_event or _FRAMES_COUNTED.get())
         and not _preparing_link(context)
     ):
-        context.frames_written += 1
+        return context
+    return None
+
+
+@dataclass(slots=True)
+class _FirstFrameCheck:
+    check: Callable[[], object]
+    # The command this check is for. A STOP started from its task is another one.
+    command: CommandContext | None
+    pending: bool = True
+
+    def __call__(self) -> None:
+        try:
+            self.check()
+        except BaseException:
+            note_frame_skipped()
+            raise
+
+
+# One object per block, so every task the command starts sees when it is spent.
+_FIRST_FRAME_CHECK: ContextVar[_FirstFrameCheck | None] = ContextVar(
+    "adjustable_bed_first_frame_check", default=None
+)
+
+
+@contextlib.contextmanager
+def check_first_frame(check: Callable[[], object]) -> Generator[Callable[[], None]]:
+    """Run ``check`` right before the first of the command's own frames sent in this block.
+
+    ``check`` raises to hold the frame back. Once a frame has passed, the ones
+    after it always go out, so a setting is never left half written. Writes
+    that are not the command's frames (a STOP, a release, a keep-alive, a
+    query) are never checked: see ``note_frame_written``. Yields the same check
+    for a controller to run itself before one of those.
+    """
+    first = _FirstFrameCheck(check, current_command_context())
+    token = _FIRST_FRAME_CHECK.set(first)
+    try:
+        yield first
+    finally:
+        # A task that outlives the block keeps this object in its context.
+        first.check = lambda: None
+        _FIRST_FRAME_CHECK.reset(token)
+
+
+def admit_frame(cancel_event: asyncio.Event | None) -> None:
+    """Hold back a frame that ``check_first_frame`` refuses.
+
+    The shared GATT writer calls this. A controller with its own write loop
+    calls it under its write lock, right before ``write_gatt_char``, with the
+    event it gives ``note_frame_written``.
+    """
+    first = _FIRST_FRAME_CHECK.get()
+    if first is None or not first.pending:
+        return
+    command = _frame_owner(cancel_event)
+    if command is not None and command is first.command:
+        first()
+        first.pending = False
+
+
+def recheck_next_frame() -> None:
+    """Check the next frame too: the ones sent so far only prepared for it.
+
+    For a command that sends a clock or a wake frame, and then its setting.
+    """
+    if (first := _FIRST_FRAME_CHECK.get()) is not None:
+        first.pending = True
 
 
 def note_write_not_counted() -> None:

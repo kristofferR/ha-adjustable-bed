@@ -10,7 +10,7 @@ from typing import TYPE_CHECKING, Final
 from homeassistant.const import UnitOfTime
 from homeassistant.util import dt as dt_util
 
-from ...alarm import ALARM_WRITE_ADMISSION, WEEKDAYS, AlarmCapability, AlarmRequest
+from ...alarm import WEEKDAYS, AlarmCapability, AlarmRequest
 from ...card import CARD_HIDDEN, CARD_MASSAGE, CARD_PRESET_SAVE, CARD_UTILITY
 from ...codec import okin_nframe as codec
 from ...command_scheduler import note_frame_skipped
@@ -170,7 +170,6 @@ class MattressPointController(ProfileExecution[OkinNFrameProfile], OkinUartContr
         cancel: asyncio.Event,
         *,
         track: bool = True,
-        before_first_send: Callable[[], None] | None = None,
         after_write: Callable[[], None] | None = None,
     ) -> None:
         start = asyncio.get_running_loop().time()
@@ -189,10 +188,7 @@ class MattressPointController(ProfileExecution[OkinNFrameProfile], OkinUartContr
                         note_frame_skipped()
                     return
                 # Finish a submitted write before cancellation may settle sent state.
-                await self._write(
-                    link, frame, cancel, track=track, on_write=written,
-                    before_send=before_first_send if remaining == len(offsets) else None,
-                )
+                await self._write(link, frame, cancel, track=track, on_write=written)
         except BaseException:
             if track and remaining:
                 note_frame_skipped()
@@ -469,9 +465,7 @@ class MattressPointController(ProfileExecution[OkinNFrameProfile], OkinUartContr
             ALARM_TIME(time),
             is_current=lambda: self._current(link) and self._alarm_version == version,
         ):
-            await self._sequence(
-                link, frame, app.ALARM_OFFSETS, cancel, before_first_send=ALARM_WRITE_ADMISSION.get()
-            )
+            await self._sequence(link, frame, app.ALARM_OFFSETS, cancel)
         # The phone's refresh can overwrite the delayed settings. Run it after them.
         await self._sequence(link, app.ALARM_QUERY, app.ALARM_REFRESH_OFFSETS, cancel, track=False)
 

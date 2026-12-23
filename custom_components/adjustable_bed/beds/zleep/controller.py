@@ -13,7 +13,7 @@ from typing import TYPE_CHECKING, Any, Final
 from homeassistant.components.sensor import SensorDeviceClass
 from homeassistant.util import dt as dt_util
 
-from ...alarm import ALARM_WRITE_ADMISSION, AlarmCapability, AlarmRequest
+from ...alarm import AlarmCapability, AlarmRequest
 from ...card import CARD_UTILITY
 from ...codec import zleep as codec
 from ...codec.zleep import Property
@@ -420,7 +420,6 @@ class ZleepController(ZleepLink):
         with self.sent_state(*self._alarm_updates(key, record)):
             await self._write(
                 link, codec.control(target, text), self._coordinator.cancel_command,
-                on_submit=ALARM_WRITE_ADMISSION.get(),
                 on_write=lambda: link.values.__setitem__(target, text),
             )
 

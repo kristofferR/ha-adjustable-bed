@@ -21,6 +21,7 @@ from ...codec import suta as codec
 from ...command_scheduler import (
     CommandKind,
     Delivery,
+    admit_frame,
     current_command_context,
     delivered,
     note_frame_skipped,
@@ -701,6 +702,7 @@ class SutaController(BedController):
                 if cancel.is_set() or deadline is not None and monotonic() >= deadline:
                     note_frame_skipped()
                     return
+                admit_frame(cancel)
                 stamp = monotonic()
                 # Normal BED h writes retain Android WRITE_TYPE_DEFAULT (2).
                 self._record_command_trace(link.write.uuid, packet, response=True, characteristic=link.write)

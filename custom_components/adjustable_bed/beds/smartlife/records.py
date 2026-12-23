@@ -9,7 +9,7 @@ from datetime import date, time, timedelta
 from homeassistant.util import dt as dt_util
 from homeassistant.util.json import JsonArrayType, JsonObjectType
 
-from ...alarm import ALARM_WRITE_ADMISSION, WEEKDAYS, AlarmCapability, AlarmRequest
+from ...alarm import WEEKDAYS, AlarmCapability, AlarmRequest
 from ...codec import smartlife as wire
 from ...command_scheduler import note_frame_skipped
 from ...errors import BedCommandTimedOutError, invalid
@@ -185,8 +185,6 @@ class SmartlifeRecords(SmartlifeLink):
                     raise invalid("smartlife_alarm")
 
         def check() -> None:
-            if (admit := ALARM_WRITE_ADMISSION.get()) is not None:
-                admit()
             if link.alarms is not records or link.incoming is not None:
                 note_frame_skipped()
                 raise invalid("smartlife_alarm")

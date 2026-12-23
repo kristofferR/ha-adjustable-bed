@@ -13,7 +13,7 @@ import logging
 from typing import TYPE_CHECKING
 
 from ...codec import jiecang as codec
-from ...command_scheduler import note_frame_skipped, note_frame_written
+from ...command_scheduler import admit_frame, note_frame_skipped, note_frame_written
 from ...const import JIECANG_CHAR_UUID
 from ...profiles.jiecang import (
     LEGACY,
@@ -101,6 +101,7 @@ class JiecangProfileController(ProfileExecution[JiecangProfile], BedController):
                 note_frame_skipped()
                 return
             async with self._ble_lock:
+                admit_frame(cancel)
                 await self.client.write_gatt_char(
                     self._write_uuid, command, response=self._write_with_response
                 )

@@ -450,18 +450,22 @@ async def test_family_alarm_all_targets_validated_before_requested_writes_and_la
     second.controller._live = original_live
     original_send = first.controller._send
     stopped = False
+    alarm = app.alarm("box1", enabled=True, hour=6, minute=0, wake="none")
+
     async def stop_later(link, packet, event):
+        # A STOP before the first bed's alarm would hold back both.
         nonlocal stopped
-        if not stopped:
+        await original_send(link, packet, event)
+        if not stopped and (service == "sync_clock" or packet == alarm):
             stopped = True
             await second.async_stop_command()
-        await original_send(link, packet, event)
+
     monkeypatch.setattr(first.controller, "_send", stop_later)
     with virtual_clock():
         await hass.services.async_call(DOMAIN, service, {"device_id": devices, **data}, blocking=True)
-    alarm = app.alarm("box1", enabled=True, hour=6, minute=0, wake="none").hex()
+    assert stopped
     if service == "set_alarm":
-        assert frames(mock_bleak_client).count(alarm) == 1
+        assert frames(mock_bleak_client).count(alarm.hex()) == 1
     else:
         assert sum(frame.startswith("e78001") for frame in frames(mock_bleak_client)) == 1
     await first.async_disconnect()

@@ -15,7 +15,12 @@ from homeassistant.util import dt as dt_util
 from ...alarm import AlarmCapability, AlarmRequest
 from ...card import CARD_LIGHT_TOGGLE, CARD_PRESET_SAVE
 from ...codec import richmat as codec
-from ...command_scheduler import note_frame_skipped, note_frame_written, note_write_not_counted
+from ...command_scheduler import (
+    admit_frame,
+    note_frame_skipped,
+    note_frame_written,
+    note_write_not_counted,
+)
 from ...errors import invalid
 from ...profiles.ronco_motion import (
     END,
@@ -223,7 +228,9 @@ class RoncoMotionController(ProfileExecution[RoncoMotionProfile], BedController)
         self._record_command_trace(
             link.write.uuid, data, response=response, characteristic=link.write
         )
-        task = asyncio.create_task(link.client.write_gatt_char(link.write, data, response=response))
+        task = asyncio.create_task(
+            link.client.write_gatt_char(link.write, data, response=response), eager_start=True
+        )
         cancelled = False
         while not task.done():
             try:
@@ -243,6 +250,7 @@ class RoncoMotionController(ProfileExecution[RoncoMotionProfile], BedController)
             if event.is_set() or not self._live(link):
                 note_frame_skipped()
                 return False
+            admit_frame(event)
             await self._settle_write(link, data, event)
             return not event.is_set() and self._live(link)
 

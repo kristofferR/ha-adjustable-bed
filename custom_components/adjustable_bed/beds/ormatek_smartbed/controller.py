@@ -14,7 +14,7 @@ from typing import TYPE_CHECKING, Final, cast
 from homeassistant.components.sensor import SensorDeviceClass
 from homeassistant.util import dt as dt_util
 
-from ...alarm import ALARM_WRITE_ADMISSION, AlarmCapability, AlarmError, AlarmRequest
+from ...alarm import AlarmCapability, AlarmError, AlarmRequest
 from ...card import CARD_MASSAGE, CARD_PRESETS, memory_card
 from ...codec import okin_nframe as codec
 from ...command_scheduler import copy_context_without_command, note_frame_skipped
@@ -686,7 +686,7 @@ class OrmatekSmartBedController(OkinWakeController):
             return
         link, cancel = self._live(), self._coordinator.cancel_command
         frame = codec.schedule_step(slot, 0, 0, 0, 0)
-        if await self._write(link, frame, cancel, admit=ALARM_WRITE_ADMISSION.get()):
+        if await self._write(link, frame, cancel):
             self._cancel_timer(slot)
             if operation == "delete":
                 self._wakes.pop(slot, None)
@@ -710,7 +710,6 @@ class OrmatekSmartBedController(OkinWakeController):
     async def _replace_wake(
         self, link: _Link, slot: int, wake: Wake, cancel: asyncio.Event
     ) -> None:
-        admit = ALARM_WRITE_ADMISSION.get()
         previous = self._wakes.get(slot)
         cleared: Wake | None = None
         if previous is not None and previous.enabled:
@@ -719,8 +718,6 @@ class OrmatekSmartBedController(OkinWakeController):
 
             def admit_edit() -> None:
                 nonlocal next_write
-                if admit is not None:
-                    admit()
                 # Allow a full delay tick beyond the mandatory inter-frame pause.
                 if wake.target.timestamp() - dt_util.now().timestamp() < 1 + p.WAKE_INTERVAL:
                     raise AlarmError(
@@ -740,7 +737,7 @@ class OrmatekSmartBedController(OkinWakeController):
                 raise asyncio.CancelledError
 
         try:
-            await self._send_wake_program(link, slot, wake, cancel, admit)
+            await self._send_wake_program(link, slot, wake, cancel)
         except AlarmError as error:
             # A long GATT acknowledgement can consume the whole edit window.
             # Restore the old future program without retargeting either schedule.
@@ -752,7 +749,7 @@ class OrmatekSmartBedController(OkinWakeController):
                 and not cancel.is_set()
             ):
                 try:
-                    await self._send_wake_program(link, slot, cleared, cancel, admit)
+                    await self._send_wake_program(link, slot, cleared, cancel)
                 except Exception as recovery_error:
                     raise error from recovery_error
             raise
@@ -763,7 +760,6 @@ class OrmatekSmartBedController(OkinWakeController):
         slot: int,
         wake: Wake,
         cancel: asyncio.Event,
-        admit: Callable[[], None] | None,
     ) -> None:
         frames = self._validate_wake(slot, wake)
         complete = False
@@ -772,8 +768,6 @@ class OrmatekSmartBedController(OkinWakeController):
 
         def first_frame() -> bytes:
             nonlocal sampled, ticks
-            if admit is not None:
-                admit()
             # Take the delay sample while the captured link owns the write lock.
             now = dt_util.now()
             first = self._validate_wake(slot, wake, now)[0]

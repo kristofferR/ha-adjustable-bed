@@ -24,7 +24,7 @@ from homeassistant.util import dt as dt_util
 from ...alarm import WEEKDAYS, AlarmCapability, AlarmRequest
 from ...card import CARD_LIGHTING, CARD_MASSAGE, CARD_UTILITY
 from ...codec import richmat as codec
-from ...command_scheduler import copy_context_without_command
+from ...command_scheduler import copy_context_without_command, recheck_next_frame
 from ...const import DEVICE_INFO_READ_TIMEOUT, LEGGETT_RICHMAT_CHAR_UUID
 from ...controller_state import StateKey, StateUpdate
 from ...errors import BedNotConnectedError, invalid
@@ -719,6 +719,7 @@ class LpControlRichmatController(RichmatProfileController):
         if alarm.wake_action not in lp_control.ALARM_ACTIONS:
             raise self.not_supported(f"wake action {alarm.wake_action}")
         await self.write_command(lp_control.set_time(dt_util.now()))
+        recheck_next_frame()
         stored = lp_control.AlarmSlot(
             alarm.slot, alarm.hour, alarm.minute, alarm.wake_action, alarm.weekdays, enabled=True
         )

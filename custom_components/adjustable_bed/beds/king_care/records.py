@@ -11,7 +11,7 @@ from datetime import date, time
 
 from homeassistant.util.json import JsonArrayType, JsonObjectType
 
-from ...alarm import ALARM_WRITE_ADMISSION, WEEKDAYS, AlarmCapability, AlarmRequest
+from ...alarm import WEEKDAYS, AlarmCapability, AlarmRequest
 from ...codec import king_care as wire
 from ...codec.smartlife import Alarm
 from ...command_scheduler import note_frame_skipped
@@ -154,8 +154,6 @@ class KingCareRecords(KingCareLink):
         self, link: Link, alarms: dict[int, Alarm], request: wire.Request
     ) -> None:
         def check() -> None:
-            if (admit := ALARM_WRITE_ADMISSION.get()) is not None:
-                admit()
             # A newer list may hold another alarm in this slot.
             if link.alarms is not alarms or link.incoming is not None:
                 note_frame_skipped()

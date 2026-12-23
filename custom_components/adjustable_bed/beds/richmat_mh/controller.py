@@ -1522,11 +1522,12 @@ class RichmatMhController(ProfileExecution[RichmatProfile], BedController, YogaP
             frames = (
                 alarm_frames(minutes, action, slot) if action is not None else alarm_delete_frames(slot)
             )
-            await self._write_sequence(frames, MULTI_ALARM_SLEEP_S)
-        elif action is None:
-            await self._write_sequence(TX_ALARM_CANCEL, ALARM_TASK_SLEEP_S)
+            sleep_s = MULTI_ALARM_SLEEP_S
         else:
-            await self._write_sequence(alarm_frames(minutes, action), ALARM_TASK_SLEEP_S)
+            frames = TX_ALARM_CANCEL if action is None else alarm_frames(minutes, action)
+            sleep_s = ALARM_TASK_SLEEP_S
+        with command_frames_counted():
+            await self._write_sequence(frames, sleep_s)
 
     @property
     def supports_richmat_mh_aroma(self) -> bool:
@@ -1572,7 +1573,8 @@ class RichmatMhController(ProfileExecution[RichmatProfile], BedController, YogaP
             )
         else:
             frame = waist_frame(WAIST_ALARM, codes[3])
-        await self.write_command(frame, cancel_event=asyncio.Event())
+        with command_frames_counted():
+            await self.write_command(frame, cancel_event=asyncio.Event())
 
     async def _write_sequence(self, frames: Sequence[bytes], sleep_s: float) -> None:
         """The app's task list: each frame, then its fixed sleep before the next."""

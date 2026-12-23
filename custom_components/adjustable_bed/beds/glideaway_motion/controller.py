@@ -20,6 +20,7 @@ from homeassistant.util import dt as dt_util
 from ...alarm import AlarmCapability, AlarmRequest
 from ...card import CARD_MASSAGE_TIMER
 from ...codec import keeson as codec
+from ...command_scheduler import recheck_next_frame
 from ...const import GLIDEAWAY_MOTION_MODELS
 from ...controller_state import StateKey
 from ...profiles import keeson as keeson_profiles
@@ -463,6 +464,7 @@ class GlideawayMotionController(ProfileExecution[keeson_profiles.KeesonProfile],
         packet = alarm_frame(enabled, hour, minute, preset, now)
         await self.write_command(rtc_frame(now))
         await asyncio.sleep(HOLD_INTERVAL)
+        recheck_next_frame()
         await self.write_command(packet)
 
     async def query_alarm(self) -> None:

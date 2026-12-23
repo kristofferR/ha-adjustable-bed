@@ -17,7 +17,7 @@ from homeassistant.util import dt as dt_util
 from ...alarm import AlarmCapability, AlarmError, AlarmRequest
 from ...card import CARD_MASSAGE, CARD_UTILITY
 from ...codec import keeson as codec
-from ...command_scheduler import current_command_context
+from ...command_scheduler import current_command_context, recheck_next_frame
 from ...const import (
     KEESON_VARIANT_LEVA_SLEEP,
     KEESON_VARIANT_ORE_ULTRAMATIC,
@@ -460,6 +460,7 @@ class OreDualRouteController(OreComfortBedController):
         )
         if link.route == "P2":
             await self._single_on(link, codec.clock(now))
+            recheck_next_frame()
         await self._single_on(link, frame)
         await self._single_on(link, app.query(link.route, dt_util.now()), app.QUERY_MS)
 

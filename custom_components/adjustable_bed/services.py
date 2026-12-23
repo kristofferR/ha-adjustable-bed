@@ -68,6 +68,7 @@ from .command_scheduler import (
     HoldLease,
     HoldWindow,
     StaleHoldLease,
+    check_first_frame,
     command_resources,
     current_command_context,
 )
@@ -2986,21 +2987,29 @@ async def handle_set_alarm(call: ServiceCall) -> None:
         await set_symphony_alarm(call, alarm, given)
         return
     if route == "zseries":
+        zseries = _Selection.capture(targets, primary_feature="alarm")
         await async_import_modules(call.hass, "beds.serenity.services")
         from .beds.serenity.services import _execute_zseries_alarm
 
         # Z-Series alarms exist only after a live manufacturer read. The options
         # are checked on every target, connecting where needed, before anything
         # is scheduled.
+        def admit_zseries() -> None:
+            zseries.require_unchanged(call)
+            if zseries.stopped():
+                raise _AlarmWriteStopped
+
         async def write_zseries(controller: BedController) -> None:
-            await controller.configure_alarm(
-                _check_alarm(controller._coordinator.name, controller, alarm, given)
-            )
+            request = _check_alarm(controller._coordinator.name, controller, alarm, given)
+            with contextlib.suppress(_AlarmWriteStopped), check_first_frame(admit_zseries):
+                await controller.configure_alarm(request)
 
         def check_zseries(controller: BedController) -> None:
             _check_alarm(controller._coordinator.name, controller, alarm, given)
 
-        await _execute_zseries_alarm(call, write_zseries, validate=check_zseries)
+        await _execute_zseries_alarm(
+            call, write_zseries, validate=check_zseries, stopped=zseries.stopped
+        )
         return
 
     selection = _Selection.capture(targets, primary_feature="alarm")
@@ -3271,25 +3280,22 @@ async def _write_checked_alarms(
                 )
             if _capability.live_slots and request.mattress_side is None and request.record_identity is None:
                 raise _bed_changed()
-            if needs_live_options:
-                def check_admission() -> None:
-                    nonlocal stopped
-                    if not unchanged(written):
-                        stopped = True
-                        raise asyncio.CancelledError
+            # A live check read this side's own session too, so verify it with the others.
+            admitted = written if needs_live_options else skip
 
-                await controller.configure_checked_alarm(request, check_admission)
-            else:
-                def admit_first_setting() -> None:
-                    if not unchanged(skip):
-                        raise _AlarmWriteStopped
+            def admit_first_setting() -> None:
+                if not unchanged(admitted):
+                    raise _AlarmWriteStopped
 
-                try:
-                    with ALARM_WRITE_ADMISSION.set(admit_first_setting):
-                        await controller.configure_alarm(request)
-                except _AlarmWriteStopped:
-                    stopped = True
-                    return
+            try:
+                with (
+                    check_first_frame(admit_first_setting) as admit,
+                    ALARM_WRITE_ADMISSION.set(admit),
+                ):
+                    await controller.configure_alarm(request)
+            except _AlarmWriteStopped:
+                stopped = True
+                return
             written.add(id(child))
 
         return step(configure)

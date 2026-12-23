@@ -277,7 +277,6 @@ class MianchongController(BedController):
         track: bool = True,
         cancel: asyncio.Event | None = None,
         on_submit: Callable[[], None] | None = None,
-        before_write: Callable[[], None] | None = None,
         timeout: float = app.WRITE_TIMEOUT,
         skip_if_busy: bool = False,
     ) -> None:
@@ -295,7 +294,6 @@ class MianchongController(BedController):
             skip_if_busy=skip_if_busy,
             track_command_write=track,
             on_submit=on_submit,
-            before_write=before_write,
         )
 
     async def ask(
@@ -308,7 +306,6 @@ class MianchongController(BedController):
         wait: float = app.REPLY,
         track: bool = False,
         cancel: asyncio.Event | None = None,
-        before_write: Callable[[], None] | None = None,
     ) -> codec.Message | None:
         """Write until the reply arrives. ``None`` means silence or a cancelled command."""
         cancel = cancel or self._coordinator.cancel_command
@@ -316,10 +313,7 @@ class MianchongController(BedController):
         link.waiting[key] = reply
         try:
             for attempt in range(attempts):
-                await self.send(
-                    link, data, track=track and not attempt, cancel=cancel,
-                    before_write=before_write,
-                )
+                await self.send(link, data, track=track and not attempt, cancel=cancel)
                 if await self._either(reply, cancel, wait):
                     break
             if reply.done() and not reply.cancelled():

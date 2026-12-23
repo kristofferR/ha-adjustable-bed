@@ -14,6 +14,7 @@ from ...alarm import AlarmCapability, AlarmRequest
 from ...card import memory_card
 from ...codec import jiecang as codec
 from ...command_scheduler import (
+    admit_frame,
     capture_caller_cancellation,
     current_command_context,
     note_frame_skipped,
@@ -249,6 +250,8 @@ class A80Controller(JiecangProfileController):
                 return False
 
             async def send() -> None:
+                if command_frame:
+                    admit_frame(cancel)
                 self._record_command_trace(
                     link.write.uuid, command, response=link.response, characteristic=link.write
                 )

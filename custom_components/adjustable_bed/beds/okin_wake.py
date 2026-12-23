@@ -12,7 +12,12 @@ from typing import TYPE_CHECKING, Final
 from bleak.exc import BleakError
 
 from ..codec import okin_nframe as codec
-from ..command_scheduler import current_command_context, note_frame_skipped, note_frame_written
+from ..command_scheduler import (
+    admit_frame,
+    current_command_context,
+    note_frame_skipped,
+    note_frame_written,
+)
 from ..controller_state import StateKey
 from ..profiles.okin_wake import MASSAGE_KEYS
 from .entity_specs import PositionNumberSpec
@@ -280,6 +285,7 @@ class OkinWakeController(OkinHandleController):
             if cancel.is_set():
                 note_frame_skipped()
                 return False
+            admit_frame(cancel)
             if admit is not None:
                 admit()
             frame = data if isinstance(data, bytes) else data()

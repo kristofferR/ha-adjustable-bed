@@ -13,7 +13,7 @@ from bleak.exc import BleakError
 from homeassistant.components.sensor import SensorDeviceClass
 from homeassistant.util import dt as dt_util
 
-from ...alarm import ALARM_WRITE_ADMISSION, AlarmCapability, AlarmRequest
+from ...alarm import AlarmCapability, AlarmRequest
 from ...card import (
     CARD_HIDDEN,
     CARD_LIGHT_TOGGLE,
@@ -808,7 +808,7 @@ class SleepAssistProController(ProfileExecution[app.Profile], BedController):
             frame = codec.clear_extended_alarm(slot)
         else:
             frame = sleep_assistant.clear_alarm(slot)
-        await self._write_alarm_setting(frame, ALARM_WRITE_ADMISSION.get())
+        await self._write_alarm_setting(frame)
 
     async def set_timed_flat(self, minutes: int) -> None:
         when = dt_util.now() + timedelta(minutes=minutes)
@@ -818,12 +818,8 @@ class SleepAssistProController(ProfileExecution[app.Profile], BedController):
         )
         await self._write_alarm_setting(frame)
 
-    async def _write_alarm_setting(
-        self, frame: bytes, admission: Callable[[], None] | None = None
-    ) -> None:
+    async def _write_alarm_setting(self, frame: bytes) -> None:
         def started() -> None:
-            if admission is not None:
-                admission()
             self._alarm_records = None
 
         await self.write_bed_setting(frame, on_start=started)

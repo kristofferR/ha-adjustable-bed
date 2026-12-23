@@ -21,6 +21,7 @@ from homeassistant.util import dt as dt_util
 
 from ...alarm import AlarmCapability, AlarmRequest
 from ...card import CARD_PRESETS
+from ...command_scheduler import command_frames_counted
 from ...const import (
     CONF_BLE_DEVICE_NAME,
     SIMMONS_VARIANT_INCLINED,
@@ -767,7 +768,8 @@ class SimmonsController(ProfileExecution[OkinNFrameProfile], BedController):
         index, display, frame = await self._plan_alarm(
             slot, enabled, hour, minute, weekdays, mode, confirm_custom_mode
         )
-        await self._configure_write(frame)
+        with command_frames_counted():
+            await self._configure_write(frame)
         # Local state follows only a successful write, so a failed write cannot
         # change the overlays applied to later replies.
         if self._protocol == "okin":

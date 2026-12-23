@@ -15,7 +15,7 @@ from homeassistant.data_entry_flow import FlowResultType
 from homeassistant.exceptions import HomeAssistantError
 
 from custom_components.adjustable_bed import const, coordinator_connection
-from custom_components.adjustable_bed.alarm import ALARM_WRITE_ADMISSION, AlarmRequest
+from custom_components.adjustable_bed.alarm import AlarmRequest
 from custom_components.adjustable_bed.bed_traits import DeviceKind, bed_traits
 from custom_components.adjustable_bed.beds.ativita.controller import AtivitaController
 from custom_components.adjustable_bed.binary_sensor import AdjustableBedControllerStateBinarySensor
@@ -565,16 +565,6 @@ async def test_alarm_days_recheck_after_first_write_and_time_validation(bed):
     assert enable == b"G0710WG1" and clock.startswith(b"WT")
     await switches["alarm"].async_turn_off()
     assert bed.sent() == [b"WG0"]
-    with (
-        ALARM_WRITE_ADMISSION.set(Mock(side_effect=asyncio.CancelledError)),
-        pytest.raises(asyncio.CancelledError),
-    ):
-        await bed.ctrl.configure_alarm(
-            AlarmRequest(
-                enabled=True, hour=7, minute=10, reference_time=datetime(2026, 1, 1, tzinfo=UTC)
-            )
-        )
-    assert not bed.sent()
 
 
 @pytest.mark.parametrize(("report", "enabled"), [("G0800", False), ("RDO1", True)])

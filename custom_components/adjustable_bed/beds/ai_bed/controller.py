@@ -27,7 +27,12 @@ from ...card import (
     CardSection,
 )
 from ...codec import ai_bed as codec
-from ...command_scheduler import current_command_context, note_frame_skipped, note_frame_written
+from ...command_scheduler import (
+    admit_frame,
+    current_command_context,
+    note_frame_skipped,
+    note_frame_written,
+)
 from ...const import BED_TYPE_MPE_V2, CONF_BLE_DEVICE_NAME, CONF_HAS_LIGHT, CONF_HAS_MASSAGE
 from ...controller_state import StateKey, StateUpdate
 from ...errors import BedNotConnectedError, failed, invalid
@@ -775,6 +780,7 @@ class AiBedController(BedController):
                             or monotonic() > deadline
                         ):
                             return False
+                        admit_frame(cancel)
                         if on_attempt is not None:
                             on_attempt()
                         async with asyncio.timeout(2 if reliable else 10):

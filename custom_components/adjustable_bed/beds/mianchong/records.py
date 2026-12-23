@@ -13,7 +13,7 @@ from bleak.exc import BleakError
 from homeassistant.util import dt as dt_util
 from homeassistant.util.json import JsonArrayType, JsonObjectType
 
-from ...alarm import ALARM_WRITE_ADMISSION, WEEKDAYS, AlarmCapability, AlarmRequest
+from ...alarm import WEEKDAYS, AlarmCapability, AlarmRequest
 from ...codec import mianchong as codec
 from ...command_scheduler import note_frame_skipped
 from ...errors import failed, invalid
@@ -95,10 +95,9 @@ class MianchongBed(BedBase):
         await self._save(link, alarms)
 
     async def _save(self, link: Link, alarms: list[codec.Alarm]) -> None:
-        admit = ALARM_WRITE_ADMISSION.get()
         reply = await self.ask(
             link, codec.save_alarms(alarms), (codec.ALARM_SAVE, None),
-            attempts=app.ALARM_ATTEMPTS, wait=app.ALARM_INTERVAL, track=True, before_write=admit,
+            attempts=app.ALARM_ATTEMPTS, wait=app.ALARM_INTERVAL, track=True,
         )
         if self._coordinator.cancel_command.is_set():
             return

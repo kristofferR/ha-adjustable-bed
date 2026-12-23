@@ -13,6 +13,7 @@ from homeassistant.util import dt as dt_util
 from ..alarm import AlarmCapability, AlarmError, AlarmRequest
 from ..card import CARD_LIGHTING
 from ..codec.motomotion import TIMER_PREFIX, ascii_command, binary_command, letter_command
+from ..command_scheduler import recheck_next_frame
 from ..const import MOTOSLEEP_CHAR_UUID
 from ..controller_state import StateKey, StateUpdate
 from ..errors import invalid
@@ -321,6 +322,7 @@ class MotoSleepController(BedController):
         strength = alarm.massage_intensity if alarm.enabled else 0
         await self.write_command(TIMER_PREFIX)
         await asyncio.sleep(SETTING_DELAY_MS / 1000)
+        recheck_next_frame()
         with self.sent_state(ALARM_TIME(f"{hour:02d}:{minute:02d}"), ALARM_STRENGTH(strength)):
             await self.write_command(alarm_frame(hour, minute, strength))
 

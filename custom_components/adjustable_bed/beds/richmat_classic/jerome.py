@@ -21,6 +21,7 @@ from ...card import CARD_HIDDEN, CARD_LIGHTING, CARD_MASSAGE, CARD_UTILITY
 from ...codec.richmat import local_group
 from ...command_scheduler import (
     Delivery,
+    admit_frame,
     current_command_context,
     delivered,
     note_frame_skipped,
@@ -209,6 +210,8 @@ class JeromeController(RichmatClassicController):
                 if cancel is not None and cancel.is_set():
                     note_frame_skipped()
                     return
+                if cancel is not None:
+                    admit_frame(cancel)
                 self._record_command_trace(
                     session.write.uuid,
                     packet,

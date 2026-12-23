@@ -13,11 +13,12 @@ from bleak.backends.characteristic import BleakGATTCharacteristic
 from homeassistant.util import dt as dt_util
 from homeassistant.util.hass_dict import HassKey
 
-from ...alarm import ALARM_WRITE_ADMISSION, AlarmCapability, AlarmRequest
+from ...alarm import AlarmCapability, AlarmRequest
 from ...card import CARD_AUDIO, CARD_MASSAGE, CARD_PRESETS
 from ...codec import ativita as wire
 from ...command_scheduler import (
     Delivery,
+    admit_frame,
     current_command_context,
     delivered,
     note_frame_skipped,
@@ -352,6 +353,8 @@ class AtivitaController(ProfileExecution[app.AtivitaProfile], BedController):
                 return False
             if check:
                 check()
+            if not startup:
+                admit_frame(cancel)
             payload = frame if isinstance(frame, bytes) else frame()
             self._record_command_trace(
                 wire.CHARACTERISTIC, payload, response=False, characteristic=link.endpoint
@@ -1020,7 +1023,6 @@ class AtivitaController(ProfileExecution[app.AtivitaProfile], BedController):
             wire.alarm(time, enable=enable and not split),
             cancel,
             due=due,
-            check=None if enable else ALARM_WRITE_ADMISSION.get(),
         ):
             return False
         self.status.alarm_time = time
@@ -1034,7 +1036,6 @@ class AtivitaController(ProfileExecution[app.AtivitaProfile], BedController):
                 self._live(),
                 wire.setting("WG", 0),
                 self._coordinator.cancel_command,
-                check=ALARM_WRITE_ADMISSION.get(),
             )
 
     async def configure_alarm(self, alarm: AlarmRequest) -> None:

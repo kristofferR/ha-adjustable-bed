@@ -495,26 +495,6 @@ async def test_setup_rejects_the_other_transport_without_writing(
     client.start_notify.assert_not_called()
 
 
-@pytest.mark.parametrize("route", VECTORS)
-async def test_delayed_alarm_rechecks_the_selected_target_at_submission(route):
-    from custom_components.adjustable_bed.alarm import ALARM_WRITE_ADMISSION
-
-    controller, client, _ = await connected(route)
-
-    def changed():
-        raise RuntimeError("target changed")
-
-    with (
-        virtual_clock(),
-        ALARM_WRITE_ADMISSION.set(changed),
-        pytest.raises(RuntimeError, match="target changed"),
-    ):
-        await controller.configure_alarm(
-            AlarmRequest(enabled=True, hour=6, minute=45, wake_action="massage", reference_time=NOW)
-        )
-    client.write_gatt_char.assert_not_called()
-
-
 async def service_coordinator(hass, monkeypatch, route):
     from pytest_homeassistant.common import MockConfigEntry
 

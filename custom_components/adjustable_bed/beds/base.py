@@ -2582,13 +2582,6 @@ class BedController(GattWriter):
         """Bind a live slot to its reported receiver for subsequent dispatch."""
         return None
 
-    async def configure_checked_alarm(
-        self, alarm: AlarmRequest, check_admission: Callable[[], None]
-    ) -> None:
-        """Check the batch before writing a live-validated alarm."""
-        check_admission()
-        await self.configure_alarm(alarm)
-
     async def configure_alarm(self, alarm: AlarmRequest) -> None:
         """Write one alarm. The default suits beds built on ``configure_clock_alarm``."""
         await self.configure_clock_alarm(

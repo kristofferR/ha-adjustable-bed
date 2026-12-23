@@ -9,7 +9,7 @@ from typing import TYPE_CHECKING, Final
 
 from homeassistant.util import dt as dt_util
 
-from ..alarm import ALARM_WRITE_ADMISSION, AlarmCapability, AlarmRequest
+from ..alarm import AlarmCapability, AlarmRequest
 from ..card import CARD_HIDDEN, CARD_MASSAGE, CARD_MASSAGE_TIMER, CARD_PRESET_SAVE, CARD_UTILITY
 from ..command_scheduler import note_frame_skipped
 from ..const import (
@@ -479,17 +479,10 @@ class MorpheusController(OkinUartController):
             mask, action, hour, minute, enabled=alarm.enabled, now=alarm.reference_time
         )
 
-        admit = ALARM_WRITE_ADMISSION.get()
-
         def check_first_setting() -> None:
-            try:
-                if revision is not None and revision != self._alarm_revision:
-                    raise invalid("morpheus_alarm_unavailable")
-                if admit is not None:
-                    admit()
-            except Exception:
+            if revision != self._alarm_revision:
                 note_frame_skipped()
-                raise
+                raise invalid("morpheus_alarm_unavailable")
 
         await self._send_sequence(
             link,
@@ -498,9 +491,7 @@ class MorpheusController(OkinUartController):
                 for ms, setting in app.ALARM_SCHEDULE
             ),
             cancel,
-            before_first_write=(
-                check_first_setting if revision is not None or admit is not None else None
-            ),
+            before_first_write=check_first_setting if revision is not None else None,
         )
 
     @property

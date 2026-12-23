@@ -13,7 +13,12 @@ from typing import TYPE_CHECKING, Final
 from homeassistant.util import dt as dt_util
 
 from ...codec import richmat as codec
-from ...command_scheduler import note_frame_skipped, note_frame_written, note_write_not_counted
+from ...command_scheduler import (
+    admit_frame,
+    note_frame_skipped,
+    note_frame_written,
+    note_write_not_counted,
+)
 from ...controller_state import StateKey
 from ...profiles.mlily_remote import ACTIONS, PROFILES, SAVE_MS, STARTUP, TICK_S
 from ..base import BedController, require_controller
@@ -190,6 +195,8 @@ class MlilyRemoteController(CasperBaseController):
             if deadline is not None and loop.time() > deadline + 1e-9:
                 note_frame_skipped()
                 return False
+            if not cleanup:
+                admit_frame(cancel)
             self._next_write = loop.time() + TICK_S
             response = "write-without-response" not in link.tx.properties
             self._coordinator.record_command_trace(
