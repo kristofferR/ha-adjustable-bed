@@ -52,7 +52,8 @@ class AupingController(BedController):
         super().__init__(coordinator)
         self._snapshot: dict[str, object] = dict(snapshot) if snapshot else {}
         self._layout = app.stored_layout(snapshot)
-        self._holding: asyncio.Event | None = None
+        # Set once. Each connection has its own controller.
+        self._link_lost = asyncio.Event()
 
     @property
     def control_characteristic_uuid(self) -> str:
@@ -113,9 +114,7 @@ class AupingController(BedController):
         return self._snapshot
 
     def on_disconnect(self) -> None:
-        # The bed no longer hears this hold's release. End it now, to send STOP on a new link.
-        if self._holding is not None:
-            self._holding.set()
+        self._link_lost.set()
 
     # Writes
 
@@ -186,7 +185,6 @@ class AupingController(BedController):
         through whole, so a choice of both sides never moves one of them alone.
         """
         sides = self._sides
-        client = self.client
         cancel = self._coordinator.cancel_command
         loop = asyncio.get_running_loop()
         started: float | None = None
@@ -201,24 +199,27 @@ class AupingController(BedController):
             if started is not None and not finished:
                 await self._release(sides)
 
-        self._holding = cancel if duration_ms is not None else None
+        async with self.releasing(release):
+            await self._write_sides(
+                codec.MOVE, [(side, frame) for side in sides], cancel, on_submit=submitted
+            )
+            if duration_ms is None:
+                finished = not cancel.is_set()
+            elif started is not None:
+                await self._hold(cancel, started + duration_ms / 1000 - loop.time())
+                if self._link_lost.is_set():
+                    raise BedNotConnectedError
+
+    async def _hold(self, cancel: asyncio.Event, seconds: float) -> None:
+        """Wait for the end of a press. A lost link ends it at once, to send STOP on a new one."""
+        endings = [asyncio.create_task(event.wait()) for event in (cancel, self._link_lost)]
         try:
-            async with self.releasing(release):
-                await self._write_sides(
-                    codec.MOVE, [(side, frame) for side in sides], cancel, on_submit=submitted
-                )
-                if duration_ms is None:
-                    finished = not cancel.is_set()
-                elif started is not None:
-                    try:
-                        async with asyncio.timeout_at(started + duration_ms / 1000):
-                            await cancel.wait()
-                    except TimeoutError:
-                        pass
-                    if client is None or not client.is_connected:
-                        raise BedNotConnectedError
+            await asyncio.wait(
+                endings, timeout=max(0, seconds), return_when=asyncio.FIRST_COMPLETED
+            )
         finally:
-            self._holding = None
+            for ending in endings:
+                ending.cancel()
 
     async def write_command(
         self,
