@@ -785,7 +785,10 @@ CONF_HILDING_ANDERS_RECEIVER_ADDRESS: Final = "hilding_anders_receiver_address"
 BED_TYPE_SWISSFLEX: Final = "swissflex"
 BED_TYPE_RUMMEL_REMOTE: Final = "rummel_remote"
 BED_TYPE_BICOFLEX: Final = "bicoflex"
-OKIN_GATEWAY_APP_TYPES: Final = (BED_TYPE_SWISSFLEX, BED_TYPE_RUMMEL_REMOTE, BED_TYPE_BICOFLEX)
+BED_TYPE_RUF_BETTEN_MOTOR: Final = "ruf_betten_motor"
+OKIN_GATEWAY_APP_TYPES: Final = (
+    BED_TYPE_SWISSFLEX, BED_TYPE_RUMMEL_REMOTE, BED_TYPE_BICOFLEX, BED_TYPE_RUF_BETTEN_MOTOR,
+)
 CONF_OKIN_GATEWAY_RECEIVER: Final = "okin_gateway_receiver"
 CONF_M_FIRM_900_RECEIVER: Final = "m_firm_900_receiver"
 CONF_RIZE_AVIADA_RECEIVER: Final = "rize_aviada_receiver"
@@ -2693,6 +2696,10 @@ KEESON_VARIANT_AMERICANSTAR: Final = "americanstar"
 KEESON_VARIANT_MAXCOIL_UNA: Final = "maxcoil_una"
 KEESON_VARIANT_DYNASTY_BASES: Final = "dynasty_bases"
 KEESON_VARIANT_SIALIY: Final = "sialiy"
+# com.ore.jalon.cheersandroid: the two-motor ORE words with its own stops and reset.
+KEESON_VARIANT_CHEERS_REMOTE: Final = "cheers_remote"
+# Setup and every connection check these apps' writer on the live receiver.
+ORE_CHECKED_VARIANTS: Final = (KEESON_VARIANT_SIALIY, KEESON_VARIANT_CHEERS_REMOTE)
 ORE_COMFORT_BED_VARIANTS: Final = frozenset(
     {
         KEESON_VARIANT_MAXCOIL_UNA,
@@ -2704,6 +2711,7 @@ ORE_COMFORT_BED_VARIANTS: Final = frozenset(
         *ORE_GATT_ROUTED_VARIANTS,
         KEESON_VARIANT_AMERICANSTAR,
         KEESON_VARIANT_SIALIY,
+        KEESON_VARIANT_CHEERS_REMOTE,
     }
 )
 # Keeson's share of ``pairing.OFFLINE_CAPABILITY_SAFE_VARIANTS``: variants whose
@@ -2740,6 +2748,7 @@ KEESON_VARIANTS: Final = {
     KEESON_VARIANT_MAXCOIL_UNA: "MaxCoil Una app (2M / 3M / 4M motor count)",
     KEESON_VARIANT_DYNASTY_BASES: "Dynasty Bases app (2M / 3M / 4M motor count)",
     KEESON_VARIANT_SIALIY: "SIALIY app (2M / 3M / 4M motor count)",
+    KEESON_VARIANT_CHEERS_REMOTE: "芝华仕 app (CHEERS Bluetooth Bed Remote)",
     KEESON_VARIANT_RESTONIC_A: "Restonic BT app, remote A (6 buttons)",
     KEESON_VARIANT_RESTONIC_B: "Restonic BT app, remote B (10 buttons)",
     KEESON_VARIANT_ERGOMOTION: "Ergomotion base (reports positions)",
