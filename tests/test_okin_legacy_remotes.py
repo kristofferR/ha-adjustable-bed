@@ -7,6 +7,8 @@ from types import SimpleNamespace
 from unittest.mock import AsyncMock, Mock
 
 import pytest
+from aioesphomeapi.core import BluetoothGATTAPIError
+from aioesphomeapi.model import BluetoothGATTError
 from bleak.backends.bluezdbus.client import BleakClientBlueZDBus
 from bleak.exc import BleakError
 from bleak_esphome.backend.client import ESPHomeClient
@@ -205,6 +207,33 @@ async def test_uncertain_esphome_response_blocks_new_keys_but_not_stop(
             assert not lock.proxy_disconnect_pending
     finally:
         await coordinator.async_shutdown()
+
+
+@pytest.mark.parametrize(("loss", "position"), [("unanswered", 1), ("unanswered", 3), ("refused", 1)])
+async def test_one_lost_neutral_does_not_hold_back_the_rest_of_the_release(loss, position):
+    device = proxy_receiver("r1")
+    neutral, move, *_ = FRAMES["r1"]
+    sent = []
+
+    async def lose_one(_char, data, *, response):
+        sent.append(data.hex())
+        if data.hex() == neutral and sent.count(neutral) == position:
+            if loss == "refused":
+                raise BleakError("refused") from BluetoothGATTAPIError(BluetoothGATTError.from_dict({
+                    "address": device.client._backend._address_as_int,
+                    "handle": device.chars[codec.WRITE_UUID].handle, "error": 3,
+                }))
+            await asyncio.Event().wait()
+
+    with virtual_clock() as clock:
+        _, controller = await controller_for(device, selection())
+        device.client.write_gatt_char.side_effect = lose_one
+        start = clock.time()
+        with pytest.raises(BleakError if loss == "refused" else BedNotConnectedError):
+            await controller.hold_control("back_up", 200)
+        assert sent == [move] * 3 + [neutral] * app.RELEASE_AFTER_REFRESH
+        # At most one write's own wait on top of the hold and its normal release.
+        assert clock.time() - start <= 0.2 + 1 + app.RELEASE_AFTER_REFRESH * app.REFRESH_MS / 1000
 
 
 @pytest.mark.parametrize(("bed", "variant", "key", "command"), [
