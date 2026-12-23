@@ -644,7 +644,10 @@ async def test_stop_waits_for_the_answer_to_a_preset_on_a_response_only_link(run
     )
     await submitted.wait()
     stop = coordinator.admit_stop_command()
-    await asyncio.sleep(0)
+    for _ in range(10):
+        await asyncio.sleep(0)
+    assert not stop.done()
+    assert written(client) == [xor(app.PRESETS["flat"])]
     answered.set()
     await asyncio.gather(preset, stop)
     assert written(client) == [xor(app.PRESETS["flat"]), RELEASE]
