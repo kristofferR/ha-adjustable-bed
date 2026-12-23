@@ -17,6 +17,7 @@ from tests.super_colchones_vectors import FIXTURES, WIRE
 
 _APP = "super_colchones"
 _MIXED = "super_colchones:afeg350:n1_w1"
+_FRAMED = "super_colchones:afeg302:w1"
 _AGAIN = "reconnect:fault:link_loss"
 _OBSERVATIONS = "super_colchones_observations"
 _ANGLE = "deviceVersionOneMotorAngleEvent"
@@ -62,13 +63,13 @@ def _route(sid: str) -> Route:
 
 
 def test_receiver_enforces_session_product_refresh_and_release() -> None:
-    route = _route(_APP)
+    route = _route(_FRAMED)
     assert build(replace(route, variant="afeg350")) is None
     assert build(replace(route, variant="other", entry_data={})) is None
     recipe = build(route)
     assert recipe
     bed, notify = recipe.bed, Mock()
-    tx, rx = _GATT["n1"]["write"], _GATT["n1"]["notify_candidate"]
+    tx, rx = (_GATT["w1"][key].lower() for key in ("write", "notify_candidate"))
 
     def write(frame: str, at: int = 0) -> None:
         bed.respond("write", tx, bytes.fromhex(frame), at, notify)
@@ -113,7 +114,7 @@ def test_receiver_enforces_session_product_refresh_and_release() -> None:
     )
 
 
-def test_raw_route_loss_requires_a_delivered_head_tick() -> None:
+def test_route_loss_requires_a_delivered_head_tick() -> None:
     recipe = build(_route(_MIXED))
     assert recipe
     bed, notify = recipe.bed, Mock()
@@ -122,12 +123,12 @@ def test_raw_route_loss_requires_a_delivered_head_tick() -> None:
     detail = "The Super Colchones connection or product changed. Reconnect and try again."
     bed.respond("subscribe", rx, b"", 0, notify)
     with pytest.raises(ValueError, match="GATT"):
-        bed.respond("write", _GATT["w1"]["write"].lower(), b"\x00", 7, notify)
-    for at, code in ((7, 0), (14, 1), (21, 1)):
-        bed.respond("write", tx, bytes([code]), at, notify)
-    with pytest.raises(ValueError, match="P2"):
-        bed.respond("write", tx, bytes.fromhex("6e01002493"), 128, notify)
-    bed.respond("write", tx, b"\x24", 128, notify)
+        bed.respond("write", _GATT["w1"]["write"].lower(), bytes.fromhex("6e02010071"), 7, notify)
+    for at, frame in ((7, "6e02010071"), (14, "6e08010178"), (21, "6e0a000179")):
+        bed.respond("write", tx, bytes.fromhex(frame), at, notify)
+    with pytest.raises(ValueError, match="P1"):
+        bed.respond("write", tx, b"\x24", 128, notify)
+    bed.respond("write", tx, bytes.fromhex("6e01002493"), 128, notify)
     assert not bed.intended("fault:link_loss", "HomeAssistantError", detail, declared=True)
     bed.respond("disconnect", "-", b"", 171, notify)
     assert bed.intended("fault:link_loss", "HomeAssistantError", detail, declared=True)
@@ -135,7 +136,7 @@ def test_raw_route_loss_requires_a_delivered_head_tick() -> None:
     assert not bed.intended("fault:link_loss", "HomeAssistantError", detail, declared=False)
     assert not bed.intended("after_reconnect:head", "HomeAssistantError", detail, declared=True)
     with pytest.raises(ValueError, match="GATT"):
-        bed.respond("write", tx, b"\x6e", 221, notify)
+        bed.respond("write", tx, bytes.fromhex("6e01006edd"), 221, notify)
 
 
 async def test_write_without_response_alone_does_not_select_a_writer() -> None:
@@ -179,7 +180,7 @@ def test_each_selected_action_matches_its_frozen_vector_and_timing(sid: str, ins
     afeg350 = "afeg350" in sid
     tx = _GATT[route.split("_")[0]]["write"].lower()
     rx = _GATT[route.split("_")[-1]]["notify_candidate"].lower()
-    prefix = "framed-" if route == "n1" else "raw-"
+    prefix = "raw-" if route == "n1" else "framed-"
     vectors = {
         row["id"].removeprefix(prefix).removeprefix("deviceFunctionItem"): bytes.fromhex(
             row["expected_bytes"]
@@ -256,12 +257,12 @@ def test_mixed_service_feedback_and_link_ownership(instant: int) -> None:
     assert lost["intended"] and lost["elapsed_ms"] == 200
     assert fresh["at_ms"] == lost["at_ms"] + 200
     assert fresh["handles"] == [[258, tx], [260, _GATT["w1"]["write"].lower()], [261, rx]]
-    assert [op.payload.hex() for op in run.operations if op.command == "fault:link_loss"] == ["24"]
+    assert [op.payload.hex() for op in run.operations if op.command == "fault:link_loss"] == ["6e01002493"]
     assert [op.payload.hex() for op in run.operations if op.command == _AGAIN] == [
         "",
-        "00",
-        "01",
-        "01",
+        "6e02010071",
+        "6e08010178",
+        "6e0a000179",
     ]
     drop = [lost["at_ms"] + 150, "before:fault:link_loss", "disconnect", "-", "", "link_loss"]
     assert [drop[0], run.device.index(drop) + 1, "state", _OBSERVATIONS, {}] in run.published
@@ -281,7 +282,7 @@ def test_mixed_service_feedback_and_link_ownership(instant: int) -> None:
             if op.command == name:
                 assert (at, kind, uuid, subscription) == (op.at_ms + 7, "notify", rx, link)
                 assert op.payload.hex() == request
-                if name.startswith("lease:") and request == "24":
+                if name.startswith("lease:") and request == "6e01002493":
                     assert op.at_ms == commands[name]["at_ms"] + 400
                 assert [at, i, "state", "super_colchones_product", "AFEG350"] in run.published
                 return next(
@@ -289,26 +290,26 @@ def test_mixed_service_feedback_and_link_ownership(instant: int) -> None:
                 )
         pytest.fail(f"no {reply} for {name}")
 
-    assert observation("head_up", "24", "6e90352356")[_ANGLE] == {"no": 1, "status": 1, "angle": 35}
-    assert observation("head_up", "6e", "6e90342d5f")[_ANGLE] == {"no": 1, "status": 0, "angle": 45}
-    assert observation("lease:expire", "24", "6e90352659")[_ANGLE] == {
+    assert observation("head_up", "6e01002493", "6e90352356")[_ANGLE] == {"no": 1, "status": 1, "angle": 35}
+    assert observation("head_up", "6e01006edd", "6e90342d5f")[_ANGLE] == {"no": 1, "status": 0, "angle": 45}
+    assert observation("lease:expire", "6e01002493", "6e90352659")[_ANGLE] == {
         "no": 1,
         "status": 1,
         "angle": 38,
     }
-    assert observation("lease:expire", "6e", "6e90343668")[_ANGLE]["angle"] == 54
-    assert observation("lease:stop", "24", "6e9035396c")[_ANGLE] == {
+    assert observation("lease:expire", "6e01006edd", "6e90343668")[_ANGLE]["angle"] == 54
+    assert observation("lease:stop", "6e01002493", "6e9035396c")[_ANGLE] == {
         "no": 1,
         "status": 1,
         "angle": 57,
     }
-    assert observation("lease:stop", "6e", "6e90344375")[_ANGLE]["angle"] == 67
-    assert observation("lights_toggle", "3c", "6e200903010200019e")[_LED] is True
-    assert observation(_AGAIN, "01", "6e09010078", 1) == {_CLOCK: True}
-    assert observation(_AGAIN, "01", "6e0e00037f", 1) == {_CLOCK: True, _LIGHT: True}
-    assert observation("after_reconnect:head", "25", "6e90364478", 1)[_ANGLE]["angle"] == 68
-    assert observation("after_reconnect:head", "6e", "6e90343a6c", 1)[_ANGLE]["angle"] == 58
-    assert observation("after_reconnect:light", "3c", "6e200903010300009e", 1)[_LED] is False
+    assert observation("lease:stop", "6e01006edd", "6e90344375")[_ANGLE]["angle"] == 67
+    assert observation("lights_toggle", "6e01003cab", "6e200903010200019e")[_LED] is True
+    assert observation(_AGAIN, "6e08010178", "6e09010078", 1) == {_CLOCK: True}
+    assert observation(_AGAIN, "6e0a000179", "6e0e00037f", 1) == {_CLOCK: True, _LIGHT: True}
+    assert observation("after_reconnect:head", "6e01002594", "6e90364478", 1)[_ANGLE]["angle"] == 68
+    assert observation("after_reconnect:head", "6e01006edd", "6e90343a6c", 1)[_ANGLE]["angle"] == 58
+    assert observation("after_reconnect:light", "6e01003cab", "6e200903010300009e", 1)[_LED] is False
 
 
 async def test_replay_rejects_stale_light_feedback_on_the_new_link() -> None:

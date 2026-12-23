@@ -26,7 +26,7 @@ GATT = json.loads((FIXTURES / "gatt.json").read_text())
 INBOUND = json.loads((FIXTURES / "inbound.json").read_text())
 
 
-def make(route=0, product="afeg350", properties=("write", "write-without-response")):
+def make(route=1, product="afeg350", properties=("write", "write-without-response")):
     c = _FactoryCoordinator()
     c.entry.data[const.CONF_PROTOCOL_VARIANT] = product
     c.handle_controller_state_updates = MagicMock()
@@ -68,7 +68,7 @@ def notify(c, packet):
 async def test_all_routes_startup_and_every_selected_literal(clock, route, properties, response):
     ctrl, c = make(route, properties=properties)
     await ctrl.start_notify()
-    raw = route != 0
+    raw = GATT[route]["wire_mode"] == "P2"
     assert frames(c) == (["00", "01", "01"] if raw else ["6e02010071", "6e08010178", "6e0a000179"])
     assert c.client.start_notify.call_args.args[0].uuid == "first-notify"
     c.client.write_gatt_char.reset_mock()
@@ -90,11 +90,11 @@ async def test_all_routes_startup_and_every_selected_literal(clock, route, prope
 
 
 async def test_first_roles_and_last_service_framing_are_independent(clock):
-    ctrl, c = make()
+    ctrl, c = make(0)
     route = codec.TRANSPORTS["w1"]
     c.client.services.append(SimpleNamespace(uuid=route.service_uuid, characteristics=[char(route.write_uuid, "write"), char("later", "notify")]))
     await ctrl.start_notify()
-    assert frames(c) == ["00", "01", "01"]
+    assert frames(c) == ["6e02010071", "6e08010178", "6e0a000179"]
     assert all(call.args[0].uuid.lower() == GATT[0]["write"] for call in c.client.write_gatt_char.call_args_list)
     ctrl.on_disconnect()
 
