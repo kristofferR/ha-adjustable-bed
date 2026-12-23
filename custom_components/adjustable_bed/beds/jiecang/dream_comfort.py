@@ -102,8 +102,6 @@ class DreamComfortController(OwnerLayoutController):
 
     @property
     def controller_button_specs(self) -> tuple[ControllerButtonSpec, ...]:
-        if not self._layout_verified:
-            return ()
         return (*super().controller_button_specs, *self._light_button_specs)
 
     # Massage

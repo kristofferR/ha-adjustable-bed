@@ -2786,8 +2786,9 @@ There is no position feedback.
 - `adjustable_bed.save_preset` stores memory 1 or 2 with confirmation.
 - `adjustable_bed.set_alarm` stores the bed's wake alarm once the bed has sent an
   alarm report. Wake actions are the presets above and both memories; Yoga only when
-  the bed reports it. Alarm massage levels go from 0 to 3. Without massage the bed
-  keeps the levels it reported.
+  the bed reports it. Alarm massage levels go from 0 to 3. Each call sets the whole
+  alarm, so a level you leave out is off. On a bed without massage the levels it
+  reported stay as they are.
 - On the layouts with left and right massage, `head_massage_level` is the first
   stored level and `foot_massage_level` the second. The app calls the first level
   left on its massage screen and right on its alarm screen, so which side each one
