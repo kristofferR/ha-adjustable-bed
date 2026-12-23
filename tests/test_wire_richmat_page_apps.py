@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pytest
 
-from scripts import wire_store
+from scripts import wire_contract, wire_store
 from scripts.wire_beds._richmat_page_apps import APPS, PageRemote
 
 WRITE, REPLY = "write", "reply"
@@ -99,3 +99,39 @@ def test_captured_remotes_send_the_reports_literals(snapshot, scenario, command,
     commands = snapshot["scenarios"][f"richmat_classic_apps:{scenario}"]["commands"]
     captured = commands[commands[command].get("as", command)]
     assert [w[3] for w in captured.get("writes", []) if w[2] != "notify"] == frames
+
+
+@pytest.mark.parametrize("instant", [0, 1])
+def test_an_alarm_counts_the_minutes_from_the_request(snapshot, instant):
+    # 6:45 is 221 minutes after the first instant and 265 after the second.
+    minutes, high = (("6e05dd0050", 0), ("6e0509007c", 1))[instant]
+    codes = {
+        "brentwood:YGRM": 0x45, "dezzen:Y6RM:nordic": 0x46, "ilift:A9RM": 0x45,
+        "mika:FFRM": 0xF6, "ohkawa:LQRM": 0x85, "platinum:XVRM": 0x2F, "zaozuo:YMRM": 0x58,
+    }
+    family = {sid.removeprefix("richmat_classic_apps:"): c for sid, c in snapshot["scenarios"].items()}
+    assert codes.keys() == {sid for sid, c in family.items() if "alarm:set" in c["commands"]}
+    for sid, code in codes.items():
+        case = family[sid]
+        stream = wire_contract.timeline(case, snapshot["chars"], instant)
+
+        def sent(command, case=case, stream=stream):
+            start = case["commands"][command]["at_ms"]
+            return [
+                (op.at_ms - start, op.payload.hex())
+                for op in stream.operations
+                if op.command == command and op.payload
+            ]
+
+        checksum = (0x6E + 0x06 + high + code) & 0xFF
+        assert sent("alarm:set") == [
+            (0, minutes), (307, f"6e06{high:02x}{code:02x}{checksum:02x}"),
+        ], sid
+        assert sent("alarm:cancel") == [(0, "6e05000073"), (307, "6e06000074")], sid
+        # The bed answers the second frame of each.
+        replies = [
+            (event[4], stream.operations[event[1] - 1].command)
+            for event in stream.device
+            if event[4].startswith("6e07")
+        ]
+        assert replies == [("6e07010177", "alarm:set"), ("6e07010278", "alarm:cancel")], sid

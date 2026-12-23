@@ -408,7 +408,8 @@ def test_local_alarms_and_replies(snapshot: wire_store.Snapshot, instant: int) -
                 "action": "node_9",
                 "local_time": [6, 45],
             }
-        elif "alarm" not in info["time_controls"]:
+        elif "alarm" not in info["time_controls"] or "alarm:set" in commands:
+            # tests/test_wire_richmat_page_apps.py checks the apps that use Set alarm.
             assert "alarm:enabled" not in commands
             continue
         else:
