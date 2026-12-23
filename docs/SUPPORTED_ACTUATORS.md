@@ -95,7 +95,7 @@ Devices & services > Adjustable Bed** and choose **Reconfigure**.
 | Hush | [Hush Base](beds/hush-base.md) (L200 to L500, S175 to S575 and SH split-head models) |
 | iCtrl B1, iCtrl X1, iCtrlK1 | [iCtrl](beds/ictrl-x1.md) |
 | iFlex | [Mattress Firm 900 / iFlex](beds/okin-5a.md#mattress-firm-900--iflex) |
-| Instant Comfort | [Personal Comfort / Instant Comfort](beds/personal-comfort.md#instant-comfort) |
+| Instant Comfort | [Personal Comfort / Instant Comfort](beds/personal-comfort.md#instant-comfort), [version 1.6 of the app](beds/air-pedic.md#instant-comfort-16) |
 | Intellibed | [Intellibed Sleep Genius OLD](beds/keeson.md#intellibed-sleep-genius-old), [Intellibed Sleep Genius HHC](beds/motomotion.md#intellibed-sleep-genius-hhc) |
 | INTEX | [INTEX Air Mattress Remote](beds/intex.md) |
 | iOBED | [iOBED](beds/smartlife.md#iobed), [iOBED Remote](beds/smartlife.md#iobed-remote) |
@@ -153,7 +153,7 @@ Devices & services > Adjustable Bed** and choose **Reconfigure**.
 | OKIN | [M Line](beds/mline.md), [OKIN Smart Sleep](beds/smart-sleep.md), [Snore Monitor](beds/onlysnore.md), [BERUN](beds/berun.md) |
 | OKIN FFE 13/15 series | [Keeson](beds/keeson.md) |
 | Paramount | [Active Sleep](beds/active-sleep.md), [Paramount](beds/paramount.md) |
-| Personal Comfort | [Personal Comfort](beds/personal-comfort.md) |
+| Personal Comfort | [Personal Comfort](beds/personal-comfort.md), [version 1.6 of the app](beds/air-pedic.md#personal-comfort-16) |
 | PMT | [PMT](beds/octo-star2.md#pmt) |
 | Power Bob | [MotoSleep / Power Bob](beds/motomotion.md#motosleep-and-power-bob-family), [Okin CST](beds/okin-nframe.md#okin-cst), [Power Bob Base](beds/richmat.md#power-bob-base), [Power Bob Plus](beds/lowrider.md#power-bob-plus), [Power Bob Ultra](beds/okin-5a.md#power-bob-ultra) |
 | Probel | [Probel Controle](beds/ativita.md#probel-controle) |

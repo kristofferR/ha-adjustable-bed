@@ -2674,11 +2674,12 @@ def _air_pedic_route(data: Mapping[str, Any]) -> object:
 
 
 def _air_pedic_settings(data: Mapping[str, Any]) -> dict[str, Any]:
-    from .profiles.air_pedic import BASES
+    from .profiles.air_pedic import BASES, PROFILES
 
     variant = data.get(CONF_PROTOCOL_VARIANT)
+    profile = PROFILES.get(str(variant))
     return {
-        CONF_MOTOR_COUNT: 3 if variant == "rev_lumbar" else 2,
+        CONF_MOTOR_COUNT: len(profile.axes) if profile else 2,
         CONF_HAS_MASSAGE: variant in BASES,
         CONF_DISABLE_ANGLE_SENSING: True,
     }

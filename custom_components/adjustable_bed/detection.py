@@ -960,7 +960,7 @@ BED_TYPE_DISPLAY_NAMES: dict[str, str] = {
     "majestichome": "Majestic Home app",
     "luuna": "Luuna + app",
     "personal_comfort": "Personal Comfort app",
-    "air_pedic": "Air-Pedic Adjustable Air Bed app",
+    "air_pedic": "Air-Pedic, Instant Comfort 1.6 and Personal Comfort 1.6 apps",
     "instant_comfort": "Instant Comfort app",
     "mline": "M Line app",
     "sinca_comfort": "Sinca Comfort Bed app",

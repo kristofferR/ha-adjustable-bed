@@ -6,13 +6,13 @@ import asyncio
 from collections.abc import Callable, Generator
 from contextlib import contextmanager
 from functools import partial
-from typing import TYPE_CHECKING, Final
+from typing import TYPE_CHECKING, ClassVar, Final
 
 from ...app_session import app_session
 from ...card import memory_card
 from ...command_scheduler import Delivery, delivered
 from ...errors import invalid
-from ...profiles.air_pedic import BASES, PROFILES, Profile, base_frame, route
+from ...profiles.air_pedic import BASES, PROFILES, Profile, base_frame
 from ...state_keys import UNDER_BED_LIGHTS_ON, massage_intensity
 from ..base import BedController, require_controller
 from ..builder import BuildContext
@@ -43,6 +43,8 @@ async def _full(controller: BedController, *, step: int) -> None:
 
 
 class Base(Session):
+    opening_stop: ClassVar[str] = "head_stop"
+
     def __init__(self, coordinator: AdjustableBedCoordinator, profile: Profile) -> None:
         super().__init__(coordinator, profile)
         self._levels = app_session(
@@ -71,12 +73,12 @@ class Base(Session):
             "massage_head",
             "massage_foot",
             "light_toggle" if self.profile.key == "reverie" else "light_on",
-            *(("lumbar_stop",) if self.has_lumbar_support else ()),
+            *(f"{axis}_stop" for axis in self.profile.axes[2:]),
         ):
             self.role(owner, base_frame(self.profile, action)[0])
         await self.subscribe(owner)
         start = asyncio.get_running_loop().time()
-        await self.action(owner, "head_stop")
+        await self.action(owner, self.opening_stop)
         await self.pause(owner, start + 1 - asyncio.get_running_loop().time())
         await self.action(owner, "feet_stop")
         if self.profile.key == "reverie":
@@ -97,6 +99,14 @@ class Base(Session):
     def has_lumbar_support(self) -> bool:
         return "lumbar" in self.profile.axes
 
+    def motor_hold(self, axis: str) -> ControllerMotorHoldSpec:
+        return ControllerMotorHoldSpec(
+            f"{axis}_up",
+            f"{axis}_down",
+            press_is_native=True,
+            stop_scope="side" if self.profile.key == "reverie" else "motor",
+        )
+
     @property
     def motor_control_specs(self) -> tuple[MotorControlSpec, ...]:
         return tuple(
@@ -106,12 +116,7 @@ class Base(Session):
                 up,
                 down,
                 stop,
-                hold=ControllerMotorHoldSpec(
-                    f"{axis}_up",
-                    f"{axis}_down",
-                    press_is_native=True,
-                    stop_scope="side" if self.profile.key == "reverie" else "motor",
-                ),
+                hold=self.motor_hold(axis),
             )
             for key, axis, up, down, stop in (
                 (
@@ -493,12 +498,18 @@ async def build_controller(ctx: BuildContext) -> BedController:
         raise invalid("action_rejected", reason="Choose an Air-Pedic mattress or base")
     if ctx.client is not None:
         name = ctx.advertisement_local_name or ctx.advertisement_name or ctx.live_device_name or ""
-        expected = route(name)
-        if expected and expected != profile.key.removesuffix("_lumbar"):
+        if not profile.accepts(name):
             raise invalid(
                 "action_rejected",
                 reason="The Air-Pedic receiver name does not match the selected controller",
             )
+    if profile.key.startswith(("comfort_", "instant_")):
+        await ctx.preload("air_pedic.comfort")
+        from .comfort import ComfortMattress, InstantBase
+
+        if profile.key in BASES:
+            return InstantBase(ctx.coordinator, profile)
+        return ComfortMattress(ctx.coordinator, profile)
     if profile.key in BASES:
         return Base(ctx.coordinator, profile)
     return Mattress(ctx.coordinator, profile)

@@ -29,6 +29,13 @@ fixed trailing bytes, and Instant Comfort's text commands do not match.
 The Air-Pedic profile supplies its own base commands, including four memory
 slots, the light key and zone intensity scaling.
 
+Instant Comfort and Personal Comfort 1.6.219 are earlier builds of the Air-Pedic
+app. All their base and RAS frames reproduce through the Air-Pedic codec, so
+they are choices of the same bed type. `codec/comfort_air.py` holds the ANM
+encoder that differs: a two-port target fills both value bytes, the port request
+names a side and the pump's own port count is sent. The version 2 apps of the
+same names keep their own codec.
+
 The [vibrasonic app](../beds/beyond-sleep.md#vibrasonic-app) shares the
 Vibra Sonic encoder with Beyond Sleep. All fourteen key frames match. The
 version request uses a separate length and command envelope with the same

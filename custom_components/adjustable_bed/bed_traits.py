@@ -1264,8 +1264,10 @@ _VARIANT_KINDS: Final[dict[tuple[str, str], DeviceKind]] = {
     (BED_TYPE_LUNA, "meimeng"): DeviceKind.MATTRESS,
     (BED_TYPE_LUNA, "sino_mattress"): DeviceKind.MATTRESS,
     # The air units, as opposed to the bases the same apps control.
-    ("air_pedic", "anm"): DeviceKind.MATTRESS,
-    ("air_pedic", "ras"): DeviceKind.MATTRESS,
+    **{
+        ("air_pedic", air_unit): DeviceKind.MATTRESS
+        for air_unit in ("anm", "ras", "comfort_anm", "comfort_ras")
+    },
     **{
         (BED_TYPE_HEKA, model): DeviceKind.MATTRESS
         for model in heka.CHOICES if model not in heka.BASES

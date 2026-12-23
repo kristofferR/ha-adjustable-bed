@@ -2015,10 +2015,14 @@ if __name__ == "__main__":
     main()
 
 
-@pytest.mark.parametrize("variant", ["reverie", "rev", "rev_lumbar"])
+@pytest.mark.parametrize(
+    "variant", ["reverie", "rev", "rev_lumbar", "instant_base", "instant_base_pillow"]
+)
 def test_air_pedic_base_routes(variant: str) -> None:
+    from custom_components.adjustable_bed.codec.comfort_air import pillow_setup
     from custom_components.adjustable_bed.profiles.air_pedic import (
         OCTETS,
+        PILLOW,
         PROFILES,
         XOR,
         base_frame,
@@ -2034,25 +2038,36 @@ def test_air_pedic_base_routes(variant: str) -> None:
         if not name.startswith("lumbar_") or "lumbar" in profile.axes
         for level in (range(11) if name in {"massage_head", "massage_foot"} else [0])
     }
+    if variant.startswith("instant_"):
+        pillow = "pillow" in profile.axes
+        expected |= {
+            base_frame(profile, name) for name in (PILLOW if pillow else ["pillow_stop"])
+        }
+        expected.add(pillow_setup(pillow))
     assert not expected - reached
     assert not reached - expected
 
 
-@pytest.mark.parametrize("variant", ["anm2", "anm4", "ras"])
+@pytest.mark.parametrize(
+    "variant", ["anm2", "anm4", "ras", "comfort_anm2", "comfort_anm4", "comfort_ras"]
+)
 def test_air_pedic_mattress_routes(variant: str) -> None:
     from custom_components.adjustable_bed.codec import air_pedic as wire
+    from custom_components.adjustable_bed.codec import comfort_air
+
+    encode = comfort_air.anm if variant.startswith("comfort_") else wire.anm
 
     drive = asyncio.run(entity_sends(scenario(f"air_pedic:{variant}")))
     reached = {(s.char, s.payload) for s in drive.sends}
-    if variant == "ras":
+    if variant.endswith("ras"):
         assert wire.ras_stop() in reached
         for side in wire.SIDES:
             assert wire.ras_target(side, wire.Pressure(99, 99)) in reached
         return
     ports = int(variant[-1])
     for side in wire.SIDES:
-        assert (wire.ANM_WRITE, wire.anm(ports, wire.RESERVE, side)) in reached
-        assert (wire.ANM_WRITE, wire.anm(ports, wire.PRESSURE, side)) in reached
+        assert (wire.ANM_WRITE, encode(ports, wire.RESERVE, side)) in reached
+        assert (wire.ANM_WRITE, encode(ports, wire.PRESSURE, side)) in reached
         assert {payload[2] for _,payload in reached if payload[7] == wire.SIDES[side]} >= (
             {1, 2} if ports == 2 else {3}
         )

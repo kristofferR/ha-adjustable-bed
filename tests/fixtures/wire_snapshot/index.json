@@ -290,6 +290,11 @@
     "air_pedic": [
       "air_pedic:anm2",
       "air_pedic:anm4",
+      "air_pedic:comfort_anm2",
+      "air_pedic:comfort_anm4",
+      "air_pedic:comfort_ras",
+      "air_pedic:instant_base",
+      "air_pedic:instant_base_pillow",
       "air_pedic:ras",
       "air_pedic:rev",
       "air_pedic:rev_lumbar",

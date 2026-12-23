@@ -9,11 +9,17 @@
 Air-Pedic mattresses with ANM or RAS air units and separately controlled
 Reverie, RPLC or REV bases. Add the air unit and each base separately.
 
+Instant Comfort and Personal Comfort beds that use the 1.6 version of their app
+work the same way. Beds that use version 2 of those apps have their
+[own guide](personal-comfort.md).
+
 ## Apps
 
 | Analyzed | App | Package ID |
 |----------|-----|------------|
 | ✅ | [Air-Pedic Adjustable Air Bed](https://play.google.com/store/apps/details?id=com.reliefmart.airpedic2021) 1.2.238 (238) | `com.reliefmart.airpedic2021` |
+| ✅ | [Instant Comfort](https://play.google.com/store/apps/details?id=com.americannationalmfg.instantcomfort) 1.6.219 (219) | `com.americannationalmfg.instantcomfort` |
+| ✅ | [Personal Comfort](https://play.google.com/store/apps/details?id=com.personalcomfort) 1.6.219 (219) | `com.personalcomfort` |
 
 ## Features
 
@@ -24,12 +30,15 @@ Reverie, RPLC or REV bases. Add the air unit and each base separately.
 | Pump feedback | Adjustment | Zone and direction | No | No |
 | Back and legs | No | No | Yes | Yes |
 | Lumbar | No | No | No | Optional |
-| Presets, massage and wake-up | No | No | Yes | Yes |
+| Pillow | No | No | No | Instant Comfort 1.6, optional |
+| Presets, four memories and massage | No | No | Yes | Yes |
+| Wake-up | No | No | Yes | Not on Instant Comfort 1.6 |
 | Light | No | No | Toggle | On and off |
 
 ## Choosing a profile
 
-Choose **Air-Pedic Adjustable Air Bed app** for each address. Shared Bluetooth
+Choose **Air-Pedic, Instant Comfort 1.6 and Personal Comfort 1.6 apps** for each
+address, then the choice that names your app. Shared Bluetooth
 names can also suggest other apps. Check the receiver in the app before pairing.
 Only choose lumbar if your REV base has that control.
 
@@ -41,8 +50,12 @@ Only choose lumbar if your REV base has that control.
 | anm | ANM mattress (automatic port detection) | Firmness only |
 | ras | RAS mattress | Firmness only |
 | reverie | Reverie or RPLC base | head, feet |
-| rev | Other REV base | head, feet |
-| rev_lumbar | Other REV base with lumbar controls | head, feet, lumbar |
+| rev | Other REV base, or a Personal Comfort 1.6 base | head, feet |
+| rev_lumbar | Other REV base, or a Personal Comfort 1.6 base, with lumbar controls | head, feet, lumbar |
+| comfort_anm | ANM air unit used with Instant Comfort 1.6 or Personal Comfort 1.6 | Firmness only |
+| comfort_ras | RAS air unit used with Instant Comfort 1.6 or Personal Comfort 1.6 | Firmness only |
+| instant_base | Instant Comfort 1.6 base | head, feet |
+| instant_base_pillow | Instant Comfort 1.6 base with adjustable pillow | head, feet, pillow |
 <!-- /generated -->
 
 ## Wire codec
@@ -63,6 +76,10 @@ notification channel. RAS uses explicit reads as well.
 | reverie | `1b1d9641-b942-4da8-89cc-98e6a58fbd93` | `6af87926-dc79-412e-a3e0-5f85c2d55de2` | `6af87926-dc79-412e-a3e0-5f85c2d55de2` |
 | rev | `db801000-f324-29c3-38d1-85c0c2e86885` | `db8010d0-f324-29c3-38d1-85c0c2e86885` | `db801040-f324-29c3-38d1-85c0c2e86885`<br>`db801041-f324-29c3-38d1-85c0c2e86885`<br>`db801042-f324-29c3-38d1-85c0c2e86885`<br>`db801043-f324-29c3-38d1-85c0c2e86885`<br>`db8010e0-f324-29c3-38d1-85c0c2e86885` |
 | rev_lumbar | `db801000-f324-29c3-38d1-85c0c2e86885` | `db8010d0-f324-29c3-38d1-85c0c2e86885` | `db801040-f324-29c3-38d1-85c0c2e86885`<br>`db801041-f324-29c3-38d1-85c0c2e86885`<br>`db801042-f324-29c3-38d1-85c0c2e86885`<br>`db801043-f324-29c3-38d1-85c0c2e86885`<br>`db8010e0-f324-29c3-38d1-85c0c2e86885` |
+| instant_base | `db801000-f324-29c3-38d1-85c0c2e86885` | `db8010d0-f324-29c3-38d1-85c0c2e86885` | `db801040-f324-29c3-38d1-85c0c2e86885`<br>`db801041-f324-29c3-38d1-85c0c2e86885`<br>`db801042-f324-29c3-38d1-85c0c2e86885`<br>`db801043-f324-29c3-38d1-85c0c2e86885`<br>`db8010e0-f324-29c3-38d1-85c0c2e86885` |
+| instant_base_pillow | `db801000-f324-29c3-38d1-85c0c2e86885` | `db8010d0-f324-29c3-38d1-85c0c2e86885` | `db801040-f324-29c3-38d1-85c0c2e86885`<br>`db801041-f324-29c3-38d1-85c0c2e86885`<br>`db801042-f324-29c3-38d1-85c0c2e86885`<br>`db801043-f324-29c3-38d1-85c0c2e86885`<br>`db8010e0-f324-29c3-38d1-85c0c2e86885` |
+| comfort_anm | `0000ffe5-0000-1000-8000-00805f9b34fb` | `0000ffe9-0000-1000-8000-00805f9b34fb` | `0000ffe0-0000-1000-8000-00805f9b34fb` / `0000ffe4-0000-1000-8000-00805f9b34fb`<br>`0000ffe9-0000-1000-8000-00805f9b34fb` |
+| comfort_ras | `57e34968-7076-417f-b645-4789bd9e02df` | `ff8b5e76-a610-4ccd-9e7e-354f72c902df` | `a3cded49-47e6-4d77-8e10-3e2c5d6602df`<br>`0638f1b8-f242-4c47-b5b1-a07623cc02df`<br>`084103c2-3350-4fec-9900-84e468c702df` |
 <!-- /generated -->
 
 ### Framing and checksum
@@ -71,6 +88,10 @@ ANM sends ten bytes with a start marker, layout, operation, four data bytes,
 side, low byte of the sum so far and end marker. RAS sends the shared end
 level on either side of the middle level. Reverie uses an XOR check byte.
 Other REV bases receive one byte on a command-specific characteristic.
+
+The 1.6 apps put the firmness of a two-port pump in both value bytes, where
+Air-Pedic leaves the first at zero. They also send the pump's own port count and
+name a side in the port request.
 
 ### Command encoders
 
@@ -104,6 +125,35 @@ Sides below are receiver sides. The four-port example sets head and foot to 10.
 | 4 | right | Stop | `55 04 04 00 00 00 00 02 5F AA` |
 | 4 | right | Middle 15 to 20 | `55 04 03 14 0A 00 00 02 7C AA` |
 
+#### ANM air unit with the 1.6 apps
+
+A two-port target fills both value bytes and the port request names a side.
+
+| Ports | Side | Action | Frame |
+|---|---|---|---|
+| 2 | left | Ports | `55 02 92 00 00 00 00 03 EC AA` |
+| 2 | left | Pressure | `55 02 83 00 00 00 00 03 DD AA` |
+| 2 | left | Reserve | `55 02 69 00 00 00 00 03 C3 AA` |
+| 2 | left | Stop | `55 02 04 00 00 00 00 03 5E AA` |
+| 2 | left | Middle 15 to 20 | `55 02 01 14 14 00 00 03 83 AA` |
+| 2 | left | Middle 25 to 20 | `55 02 02 14 14 00 00 03 84 AA` |
+| 2 | right | Ports | `55 02 92 00 00 00 00 02 EB AA` |
+| 2 | right | Pressure | `55 02 83 00 00 00 00 02 DC AA` |
+| 2 | right | Reserve | `55 02 69 00 00 00 00 02 C2 AA` |
+| 2 | right | Stop | `55 02 04 00 00 00 00 02 5D AA` |
+| 2 | right | Middle 15 to 20 | `55 02 01 14 14 00 00 02 82 AA` |
+| 2 | right | Middle 25 to 20 | `55 02 02 14 14 00 00 02 83 AA` |
+| 4 | left | Ports | `55 04 92 00 00 00 00 03 EE AA` |
+| 4 | left | Pressure | `55 04 83 00 00 00 00 03 DF AA` |
+| 4 | left | Reserve | `55 04 69 00 00 00 00 03 C5 AA` |
+| 4 | left | Stop | `55 04 04 00 00 00 00 03 60 AA` |
+| 4 | left | Middle 15 to 20 | `55 04 03 14 0A 00 00 03 7D AA` |
+| 4 | right | Ports | `55 04 92 00 00 00 00 02 ED AA` |
+| 4 | right | Pressure | `55 04 83 00 00 00 00 02 DE AA` |
+| 4 | right | Reserve | `55 04 69 00 00 00 00 02 C4 AA` |
+| 4 | right | Stop | `55 04 04 00 00 00 00 02 5F AA` |
+| 4 | right | Middle 15 to 20 | `55 04 03 14 0A 00 00 02 7C AA` |
+
 #### RAS mattress
 
 This example sets the middle to 33 and both ends to 44.
@@ -119,7 +169,8 @@ This example sets the middle to 33 and both ends to 44.
 
 #### Base commands
 
-Zone massage examples use level 5. Lumbar rows require the lumbar layout.
+Zone massage examples use level 5. Lumbar rows require the lumbar layout. The
+Instant Comfort 1.6 bases send the REV rows plus their own.
 
 | Route | Control | Characteristic | Frame |
 |---|---|---|---|
@@ -179,6 +230,11 @@ Zone massage examples use level 5. Lumbar rows require the lumbar layout.
 | rev_lumbar | full_2 | `db801080-f324-29c3-38d1-85c0c2e86885` | `02` |
 | rev_lumbar | full_3 | `db801080-f324-29c3-38d1-85c0c2e86885` | `03` |
 | rev_lumbar | full_4 | `db801080-f324-29c3-38d1-85c0c2e86885` | `04` |
+| instant_base_pillow | pillow_stop | `db801020-f324-29c3-38d1-85c0c2e86885` | `00` |
+| instant_base_pillow | pillow_up | `db801020-f324-29c3-38d1-85c0c2e86885` | `01` |
+| instant_base_pillow | pillow_down | `db801020-f324-29c3-38d1-85c0c2e86885` | `02` |
+| instant_base | pillow_setup | `db8010e0-f324-29c3-38d1-85c0c2e86885` | `01 0A 00 00` |
+| instant_base_pillow | pillow_setup | `db8010e0-f324-29c3-38d1-85c0c2e86885` | `01 0A 01 00` |
 <!-- /generated -->
 
 ### Responses
@@ -195,7 +251,10 @@ a motor's direction. Base write echoes do not report position.
 A mattress Stop keeps the selected sleeper throughout four requests spaced
 300 ms apart and refreshes after one second. RAS stops the whole pump. An ANM
 running reply starts a 90-second watchdog that sends a direct Stop and refresh.
-Adjustments have a two-minute limit.
+Adjustments have a two-minute limit. A change that is cancelled, fails or
+reaches a limit is stopped and never starts again by itself. With the 1.6 apps'
+air units this includes a change that was still waiting for the pump to answer
+or whose firmness could not be read.
 
 A direction latches on press. Release follows 100 ms after the hold ends,
 including cancellation. Reverie releases all motion and REV releases the
@@ -204,7 +263,9 @@ selected motor. Cleanup stays on the original connection.
 ### Vectors
 
 See [receiver examples](../../tests/air_pedic_vectors.py) and their
-[encoder tests](../../tests/test_air_pedic_vectors.py).
+[encoder tests](../../tests/test_air_pedic_vectors.py). The 1.6 apps have
+[their own](../../tests/comfort_air_vectors.py), with
+[pump and base tests](../../tests/test_comfort_air.py).
 
 ## Profiles
 
@@ -217,8 +278,9 @@ See [receiver examples](../../tests/air_pedic_vectors.py) and their
 #### Setup
 
 Bluetooth names starting with ANM or RAS suggest the matching mattress.
-Reverie and RPLC select the XOR base before the broader REV match. Names
-ignore case. ANM discovers the port count on connection. Two matching bases
+Reverie and RPLC suggest the XOR base before the broader REV match. Names
+ignore case. The REV and Instant Comfort 1.6 choices accept all three base
+names, and the base must offer the chosen control service. ANM discovers the port count on connection. Two matching bases
 can be combined. Choose one side or the pair for each command.
 
 #### Controls
@@ -266,9 +328,84 @@ or both zones together and [stop_all](../SERVICES.md#movement-and-memory) to sto
 Android version 1.2.238, build 238. All six layouts have simulated two-way
 replay. Physical effects remain unverified.
 
+### Instant Comfort 1.6
+
+**App:** [Instant Comfort](https://play.google.com/store/apps/details?id=com.americannationalmfg.instantcomfort) 1.6.219, `com.americannationalmfg.instantcomfort`
+
+**Status:** Not yet tested on hardware
+
+Behaves as the [Air-Pedic app](#air-pedic-adjustable-air-bed-1), except as below.
+
+#### Setup
+
+For the air unit choose **ANM air unit** or **RAS air unit** used with Instant
+Comfort 1.6, matching the Bluetooth name. For the base choose **Instant Comfort
+1.6 base**, with or without adjustable pillow. The app uses this choice for every
+Reverie, RPLC and REV name, so ignore a suggested Reverie base unless setup
+reports that the base does not match.
+
+A base first set up with an older version of the app can use the XOR format. For
+that one choose **Reverie or RPLC base**.
+
+#### Controls
+
+Left and right are the sides as the app shows them, which is the pump's own
+left and right. The back, feet and optional pillow each have a cover. The base
+has the same presets, memories, massage and light as other REV bases, but no
+wake-up button.
+
+**Set up base with adjustable pillow** or **without adjustable pillow** tells the
+base which kind it is. The app does this once during setup. The button asks for
+confirmation and is disabled by default. Enable it only for a base that was
+never set up in the app.
+
+A four-port pump gets both the middle and the head and foot firmness you set.
+The app sends only the head and foot level.
+
+#### Timing
+
+Connection sends a pillow release, then a feet release one second later.
+
+An air unit reads its firmness on the current connection before every change. On
+a two-port pump that reading decides whether to inflate or deflate. If you change
+one zone and the other reads outside the allowed range, the nearest allowed level
+is sent for it.
+
+#### Evidence
+
+Based on Instant Comfort 1.6.219. All new layouts have simulated two-way replay.
+Physical effects remain unverified.
+
+### Personal Comfort 1.6
+
+**App:** [Personal Comfort](https://play.google.com/store/apps/details?id=com.personalcomfort) 1.6.219, `com.personalcomfort`
+
+**Status:** Not yet tested on hardware
+
+Behaves as the [Air-Pedic app](#air-pedic-adjustable-air-bed-1), except as below.
+
+#### Setup
+
+For the air unit choose **ANM air unit** or **RAS air unit** used with Personal
+Comfort 1.6. For the base choose **Other REV base, or a Personal Comfort 1.6
+base**, with lumbar controls if your base has them, also when its name starts
+with Reverie or RPLC. An older saved base can need **Reverie or RPLC base**.
+
+#### Controls
+
+The air units behave as with [Instant Comfort 1.6](#instant-comfort-16). The app
+itself shows only the middle firmness. Home Assistant also offers the head and
+foot level where the pump has one. The base sends the same commands as with
+Air-Pedic. The wake-up button comes from the Air-Pedic app.
+
+#### Evidence
+
+Based on Personal Comfort 1.6.219. Physical effects remain unverified.
+
 ## Notes
 
 ### Analysis provenance
 
 The Android app supplies the Bluetooth commands and response layouts. Its
 alarm schedule, nicknames and three firmness favorites per side live on the phone.
+Instant Comfort and Personal Comfort 1.6.219 are earlier builds of the same app.
