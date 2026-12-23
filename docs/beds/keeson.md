@@ -2620,10 +2620,8 @@ physical meaning is assumed for it.
   foot 0-45°, and writes one pulse target on release, to the current session
   only. It sends no movement or zero-key frame. A button press holds for the
   pulse count × 200 ms.
-- Cancelling an edit through Home Assistant still writes its target. That write
-  satisfies only the STOP that cancelled it (same scheduler, STOP epoch and
-  session, including a paired group); a later genuine STOP still sends the zero
-  key frame.
+- Letting go, or pressing another button, still writes the target of the edit and
+  sends no zero-key frame. Stop writes the target too, and then the zero-key frame.
 
 #### Memory
 
@@ -2738,6 +2736,8 @@ the `keeson` `ergomotion` variant, which uses the [Ergomotion](#ergomotion) prof
 **Status:** Not yet tested
 
 Bed type `row_control`. The Zero-G Box layout has no **Massage timer** sensor.
+Its keys `massage_head` and `massage_foot` tilt the whole bed up and down. Only
+the app's code calls them massage; the remote on screen shows a tilting bed.
 
 #### Controls
 
@@ -2761,8 +2761,8 @@ Bed type `row_control`. The Zero-G Box layout has no **Massage timer** sensor.
 | Massage Foot | `massage_foot` | `0x400` | `E5 FE 16 00 04 00 00 02` | `pulse` | Elevate, Lifestyle, Curve, Lifestyle Plus |
 | Light | `light` | `0x20000` | `E5 FE 16 00 00 02 00 04` | `single` | Curve, Lifestyle Plus, Zero-G Box |
 | Lounge | `lounge` | `0x10000` | `E5 FE 16 00 00 01 00 05` | `held` | Zero-G Box |
-| Massage Head | `massage_head` | `0x50` | `E5 FE 16 50 00 00 00 B6` | `held` | Zero-G Box |
-| Massage Foot | `massage_foot` | `0xa0` | `E5 FE 16 A0 00 00 00 66` | `held` | Zero-G Box |
+| Whole bed tilt up | `massage_head` | `0x50` | `E5 FE 16 50 00 00 00 B6` | `held` | Zero-G Box |
+| Whole bed tilt down | `massage_foot` | `0xa0` | `E5 FE 16 A0 00 00 00 66` | `held` | Zero-G Box |
 <!-- /generated -->
 
 ### Ergo Slim
