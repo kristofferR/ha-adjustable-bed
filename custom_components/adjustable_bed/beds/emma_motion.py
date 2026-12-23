@@ -267,7 +267,7 @@ class EmmaMotionController(MattressController):
             raise invalid("emma_motion_empty")
         await self._write(link, app.Command(wire.LEVEL, wire.level_step(zone, firmer=firmer)))
 
-    async def factory_reset(self) -> None:
+    async def reset_mattress(self) -> None:
         link = self._live()
         await self._write(link, link.hardware.reset)
 
@@ -312,7 +312,7 @@ class EmmaMotionController(MattressController):
             await require_controller(controller, EmmaMotionController).step(zone, firmer=firmer)
 
         async def reset(controller: BedController) -> None:
-            await controller.factory_reset()
+            await require_controller(controller, EmmaMotionController).reset_mattress()
 
         async def remove(controller: BedController) -> None:
             await require_controller(controller, EmmaMotionController).remove_other_devices()

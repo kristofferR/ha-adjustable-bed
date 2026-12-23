@@ -1034,6 +1034,10 @@
       "electrobed:w3_qms3",
       "electrobed:w4"
     ],
+    "emma_motion": [
+      "emma_motion",
+      "emma_motion:v1"
+    ],
     "emons": [
       "emons",
       "emons:m1",
@@ -3275,6 +3279,9 @@
       "smartlife",
       "smartlife:combined",
       "smartlife:cow"
+    ],
+    "smatic": [
+      "smatic"
     ],
     "softide_eebb": [
       "luxury_20_remote",
