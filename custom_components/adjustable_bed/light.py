@@ -624,6 +624,9 @@ class AdjustableBedLight(AdjustableBedEntity, RestoreEntity, LightEntity):
     async def _send_rgb(self, ctrl: BedController, kwargs: Mapping[str, Any]) -> Callable[[], None]:
         """Send an RGB turn-on; return how to show it once it was sent."""
         requested_rgb = _normalize_rgb_color(kwargs.get(ATTR_RGB_COLOR))
+        if requested_rgb is None and self._attr_rgb_color == (0, 0, 0):
+            # Black is not a color to turn on with.
+            requested_rgb = self._default_rgb_color or (255, 255, 255)
         if ctrl.uses_native_rgb_power is True:
             brightness = kwargs.get(ATTR_BRIGHTNESS)
             level = (
@@ -645,7 +648,7 @@ class AdjustableBedLight(AdjustableBedEntity, RestoreEntity, LightEntity):
         requested_brightness = kwargs.get(ATTR_BRIGHTNESS)
         carries_level = ctrl.light_color_carries_level is True
         brightness = requested_brightness or (
-            None if self._attr_is_on and not carries_level else self._attr_brightness
+            None if self._attr_is_on and not carries_level else self._attr_brightness or None
         )
         level = (
             _brightness_to_level(brightness, self._light_level_max, min_level=ctrl.light_level_min)
@@ -698,10 +701,14 @@ class AdjustableBedLight(AdjustableBedEntity, RestoreEntity, LightEntity):
     ) -> Callable[[], None]:
         """Send an RGBW turn-on; return how to show it once it was sent."""
         requested_rgbw = _normalize_rgbw_color(kwargs.get(ATTR_RGBW_COLOR))
-        target_rgbw = requested_rgbw or self._attr_rgbw_color or (255, 255, 255, 255)
+        target_rgbw = requested_rgbw or self._attr_rgbw_color
+        if target_rgbw is None or requested_rgbw is None and not any(target_rgbw):
+            target_rgbw = (255, 255, 255, 255)
         requested_brightness = kwargs.get(ATTR_BRIGHTNESS)
         intensity = (
-            max(0, min(255, requested_brightness)) if type(requested_brightness) is int else None
+            max(0, min(255, requested_brightness)) if type(requested_brightness) is int
+            # Without one the bed keeps its level, and 0 is not one to turn on with.
+            else 255 if self._attr_brightness == 0 else None
         )
         if ctrl.supports_explicit_light_on_control:
             await ctrl.lights_on()

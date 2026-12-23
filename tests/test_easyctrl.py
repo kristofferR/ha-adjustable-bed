@@ -530,3 +530,21 @@ def test_model_labels_are_searchable_without_selecting_capabilities_from_their_n
         (261, 262),
         (265, 266),
     ]
+
+
+@pytest.mark.parametrize("dark", [((0, 0, 0), 200), ((255, 16, 32), 0)])
+async def test_the_light_never_turns_on_dark(dark):
+    ctrl, c = make()
+    await ctrl.start_notify()
+    await ctrl.set_light_color_with_level((255, 16, 32), 200)
+    await ctrl.set_light_color_with_level(*dark)
+    assert c.controller_state[UNDER_BED_LIGHTS_ON] is False
+    await ctrl.lights_on()
+    lit, off, again = (frame[-8:] for frame in frames(c)[-3:])
+    assert off != lit
+    assert again == lit
+    # Save keeps the setting last sent, not the one to turn on with.
+    await ctrl.set_light_color_with_level(*dark)
+    with virtual_clock():
+        await ctrl.save_light()
+    assert frames(c)[-1][-8:] == off
