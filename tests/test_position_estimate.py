@@ -6,7 +6,7 @@ import asyncio
 from collections.abc import Callable
 from types import SimpleNamespace
 from typing import Any
-from unittest.mock import AsyncMock
+from unittest.mock import AsyncMock, call
 
 import pytest
 from bleak.exc import BleakError
@@ -57,6 +57,8 @@ def controller(hass: HomeAssistant, address: str, entry_id: str = "entry") -> An
         },
         estimated_movement_requires_delivery=False,
         motor_control_specs=(SimpleNamespace(key="back", hold=held),),
+        client=SimpleNamespace(is_connected=True),
+        requires_disconnected_transport=False,
     )
 
 
@@ -312,12 +314,16 @@ async def test_paired_sides_are_estimated_independently(hass: HomeAssistant, clo
     assert manager.beds[LEFT].tracking(["back", "legs"])
 
 
-async def test_wrappers_are_untouched_without_estimates(hass: HomeAssistant) -> None:
-    command = AsyncMock()
-    assert pe.track_motor_command(hass, "back", "up", command) is command
-    assert pe.track_held_control(hass, "back_up", command) is command
-    assert pe.invalidate_on_command(hass, command) is command
-    assert pe.track_motor_command(None, "back", "up", command) is command
+async def test_wrappers_only_run_the_command_without_estimates(hass: HomeAssistant) -> None:
+    command, ctrl = AsyncMock(), controller(hass, LEFT)
+    for wrapped in (
+        pe.track_motor_command(hass, "back", "up", command),
+        pe.track_held_control(hass, "back_up", command),
+        pe.track_motor_command(None, "back", "up", command),
+        pe.invalidate_on_command(hass, command),
+    ):
+        await wrapped(ctrl)
+    assert command.await_args_list == [call(ctrl)] * 4
 
 
 async def test_restart_restores_an_unconfirmed_estimate(

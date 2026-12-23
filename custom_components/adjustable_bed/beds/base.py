@@ -48,6 +48,7 @@ from ..command_scheduler import (
     command_frames_not_counted,
     current_command_context,
     delivered,
+    note_release_failed,
     sequence_continues,
 )
 from ..controller_state import (
@@ -710,17 +711,19 @@ class BedController(GattWriter):
         """Run the movement in the block, then always ``release`` it.
 
         A failed release raises, unless the movement already failed: its own
-        error then wins and the release failure is logged. Either way the
-        position estimate stops trusting the movement. The release finishes
-        even when the caller is cancelled again meanwhile.
+        error then wins and the release failure is logged. A cancelled movement
+        stays cancelled, and the coordinator reports the release failure. Either
+        way the position estimate stops trusting the movement. The release
+        finishes even when the caller is cancelled again meanwhile.
         """
         try:
             yield
         except BaseException:
             try:
                 await settled(release())
-            except Exception:
+            except Exception as err:
                 notify_release_failed(self._coordinator)
+                note_release_failed(err)
                 _LOGGER.warning("Could not stop the bed after a failed movement", exc_info=True)
             raise
         try:

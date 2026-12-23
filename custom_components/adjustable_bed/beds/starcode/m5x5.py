@@ -27,6 +27,7 @@ from ...card import (
 from ...codec import okin_5a
 from ...const import CONF_BLE_DEVICE_NAME, CONF_STARCODE_M5X5_PROFILE
 from ...controller_state import StateUpdate
+from ...errors import BedNotConnectedError
 from ...execution import ExecutionCapabilities
 from ...state_keys import UNDER_BED_LIGHTS_ON
 from ..base import BedController
@@ -218,7 +219,7 @@ class StarcodeM5X5Controller(BedController, StarcodeGroupMember):
                 or not self._ready
                 or not owned.is_connected
             ):
-                raise asyncio.CancelledError("AdjustableM5X5 write session was superseded")
+                raise BedNotConnectedError
 
     @property
     def profile(self) -> str:

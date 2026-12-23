@@ -27,7 +27,7 @@ from homeassistant.helpers.storage import Store
 from ...app_state_store import jensen_memory_store_key
 from ...card import CARD_PRESETS
 from ...codec import jmc
-from ...command_scheduler import Delivery, delivered
+from ...command_scheduler import Delivery, delivered, note_release_failed
 from ...const import CONF_JENSEN_PIN
 from ...execution import ExecutionCapabilities
 from ...profiles.jmc import JENSEN, JmcProfile
@@ -791,7 +791,8 @@ class JensenController(BedController):
         except BaseException:
             try:
                 await settled(self._send_stop())
-            except (BleakError, ConnectionError):
+            except (BleakError, ConnectionError) as err:
+                note_release_failed(err)
                 _LOGGER.debug("Failed to send Jensen STOP after an interrupted move")
             raise
 
@@ -988,7 +989,8 @@ class JensenController(BedController):
             self._program_running = False
             try:
                 await settled(self._send_stop())
-            except (BleakError, ConnectionError):
+            except (BleakError, ConnectionError) as err:
+                note_release_failed(err)
                 _LOGGER.debug("Failed to send Jensen STOP after an interrupted program")
             raise
         finally:

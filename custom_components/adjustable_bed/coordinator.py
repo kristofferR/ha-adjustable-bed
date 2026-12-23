@@ -2584,6 +2584,12 @@ class AdjustableBedCoordinator(
                 except asyncio.CancelledError:
                     if caller_task is not None and caller_task.cancelling():
                         raise
+                if (
+                    context is not None
+                    and context.release_error is not None
+                    and not context.stop_reports_release
+                ):
+                    raise context.release_error
                 if raise_on_cancel:
                     raise asyncio.CancelledError
                 return None

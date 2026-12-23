@@ -32,6 +32,7 @@ from ...command_scheduler import (
     delivered,
     note_frame_skipped,
     note_frame_written,
+    note_release_failed,
     note_write_not_counted,
 )
 from ...const import (
@@ -1083,9 +1084,10 @@ class VibradormAppController(BedController):
         original = sys.exception()
         try:
             await self._release(count, link)
-        except Exception:
+        except Exception as err:
             if original is None:
                 raise
+            note_release_failed(err)
             _LOGGER.debug("Release failed after an earlier operation failure", exc_info=True)
 
     async def stop_all(self) -> None:

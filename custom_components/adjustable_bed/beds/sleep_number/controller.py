@@ -24,7 +24,12 @@ from homeassistant.const import EntityCategory
 
 from ...card import CARD_LIGHTING
 from ...codec import sleepiq as codec
-from ...command_scheduler import note_frame_skipped, note_frame_written, note_write_not_counted
+from ...command_scheduler import (
+    note_frame_skipped,
+    note_frame_written,
+    note_release_failed,
+    note_write_not_counted,
+)
 from ...const import (
     SLEEP_NUMBER_AUTH_CHAR_UUID,
     SLEEP_NUMBER_BAMKEY_CHAR_UUID,
@@ -564,7 +569,8 @@ class SleepNumberController(BedController, SleepNumberActions):
                 # a replacement must not race the old command's global halt.
                 try:
                     await settled(self.stop_all())
-                except Exception:
+                except Exception as err:
+                    note_release_failed(err)
                     _LOGGER.warning("Sleep Number movement cleanup failed", exc_info=True)
             raise
         if spec.key in {"ACHA", "ACCP"} and not self._coordinator.disable_angle_sensing:

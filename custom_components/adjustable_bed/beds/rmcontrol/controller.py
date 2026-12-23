@@ -18,6 +18,7 @@ from homeassistant.util import dt as dt_util
 
 from ...alarm import AlarmCapability, AlarmError, AlarmRequest
 from ...codec import richmat as codec
+from ...command_scheduler import note_release_failed
 from ...const import RICHMAT_PROTOCOL_SINGLE, RICHMAT_PROTOCOL_WILINKE, RichmatFeatures
 from ...controller_state import StateKey
 from ...execution import NO_EXECUTION_CAPABILITIES, ExecutionCapabilities
@@ -395,9 +396,10 @@ class RmcontrolController(RichmatController):
         finally:
             try:
                 await self.write_command(self._build_stop_command(), cancel_event=asyncio.Event())
-            except Exception:
+            except Exception as err:
                 if not movement_failed:
                     raise
+                note_release_failed(err)
                 _LOGGER.warning("Failed to release RMControl held action", exc_info=True)
 
     def _frames(self, action: RichmatAction, long_press: bool) -> Frames:

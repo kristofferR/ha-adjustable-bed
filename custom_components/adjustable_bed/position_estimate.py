@@ -44,7 +44,12 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
 
-from .command_scheduler import Delivery, current_command_context, delivered
+from .command_scheduler import (
+    Delivery,
+    current_command_context,
+    delivered,
+    fail_on_lost_release,
+)
 from .const import CONF_SIDE, DOMAIN, SIDE_BOTH
 from .errors import failed, invalid
 from .pairing import iter_children
@@ -897,8 +902,11 @@ async def _run_tracked(
         with delivered(record) if check_delivery else contextlib.nullcontext():
             await command(controller)
     except asyncio.CancelledError:
-        # STOP or a replacing command ended the move; the stop time is known.
-        bed.end_move(token, direction, elapsed())
+        # STOP or a replacing command ended the move; the stop time is known,
+        # unless the bed was never told to stop.
+        context = current_command_context()
+        lost = context is not None and context.release_error is not None
+        bed.end_move(token, direction, None if lost else elapsed())
         raise
     except BaseException:
         bed.end_move(token, direction, None)
@@ -916,6 +924,7 @@ def track_motor_command(
 
     Wrap only the movement itself, so delays around it are not counted.
     """
+    command = fail_on_lost_release(command)
     if not _estimates_active(hass):
         return command
 
@@ -985,6 +994,7 @@ def track_held_control(
     hass: HomeAssistant | None, control: str, command: MotorCommand
 ) -> MotorCommand:
     """Time a held control that a motor spec declares; others make estimates unknown."""
+    command = fail_on_lost_release(command)
     if not _estimates_active(hass):
         return command
 
@@ -1021,8 +1031,15 @@ def invalidate_on_command(
     hass: HomeAssistant | None,
     command: MotorCommand,
     reason: EstimateReason = EstimateReason.HARDWARE_PRESET,
+    *,
+    held: bool = False,
 ) -> MotorCommand:
-    """Mark estimates unknown before an untimed movement such as a hardware preset."""
+    """Mark estimates unknown before an untimed movement such as a hardware preset.
+
+    A ``held`` one ends with a release, a preset the bed finishes on its own.
+    """
+    if held:
+        command = fail_on_lost_release(command)
     if not _estimates_active(hass):
         return command
 

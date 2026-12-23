@@ -20,7 +20,11 @@ from bleak.exc import BleakError
 
 from ...card import CARD_LIGHTING
 from ...codec import sleepiq as codec
-from ...command_scheduler import command_frames_not_counted, note_frame_skipped
+from ...command_scheduler import (
+    command_frames_not_counted,
+    note_frame_skipped,
+    note_release_failed,
+)
 from ...const import (
     CONF_SLEEP_NUMBER_MCR_CLIENT_ID,
     SLEEP_NUMBER_MCR_RX_CHAR_UUID,
@@ -1330,7 +1334,8 @@ class SleepNumberMcrController(BedController, SleepNumberActions):
         except BaseException:
             try:
                 await settled(self._finish_foundation_motion(sides))
-            except Exception:
+            except Exception as err:
+                note_release_failed(err)
                 _LOGGER.warning("Foundation cleanup failed after movement error", exc_info=True)
             raise
         else:

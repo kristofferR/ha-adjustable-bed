@@ -10,7 +10,7 @@ from unittest.mock import AsyncMock, Mock
 import pytest
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.core import HomeAssistant
-from homeassistant.exceptions import ServiceValidationError
+from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers import device_registry as dr
 from pytest_homeassistant.common import MockConfigEntry
 
@@ -508,7 +508,8 @@ async def test_m1x12_elevate_hold_cannot_write_after_owned_session_disconnect(
     replacement_controller._initialized = True
     source._controller = replacement_controller
     old_controller.ble_lock.release()
-    await service
+    with pytest.raises(HomeAssistantError):
+        await service
 
     assert replacement_writes == []
     assert not any(event[0] == "write" for event in old_client.events)

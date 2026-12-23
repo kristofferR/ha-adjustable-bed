@@ -34,6 +34,7 @@ from ...command_scheduler import (
     current_command_context,
     delivered,
     note_frame_skipped,
+    note_release_failed,
 )
 from ...const import (
     CONF_SLEEPYS_ELITE_SELECTOR,
@@ -586,9 +587,10 @@ class SleepysEliteAppController(BedController):
             if release:
                 try:
                     await self._send_with_cleanup("stop", acknowledge_context=context)
-                except Exception:
+                except Exception as err:
                     if not failed:
                         raise
+                    note_release_failed(err)
                     _LOGGER.debug("Sleepy's STOP cleanup failed", exc_info=True)
         return written
 
@@ -1329,9 +1331,10 @@ class SleepysEliteAppController(BedController):
         finally:
             try:
                 await self._send_with_cleanup("stop", acknowledge_context=context)
-            except Exception:
+            except Exception as err:
                 if not failed:
                     raise
+                note_release_failed(err)
                 _LOGGER.debug("Sleepy's position STOP cleanup failed", exc_info=True)
 
     async def _send_position_value(self, axis: int, target: int) -> None:
@@ -1507,9 +1510,10 @@ class SleepysEliteAppController(BedController):
             if unreleased:
                 try:
                     await self._send_with_cleanup("stop", acknowledge_context=context)
-                except Exception:
+                except Exception as err:
                     if not failed:
                         raise
+                    note_release_failed(err)
                     _LOGGER.debug("Sleepy's STOP cleanup failed", exc_info=True)
 
     def _massage_is_active(self) -> bool:

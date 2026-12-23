@@ -713,20 +713,7 @@ class SutaController(BedController):
                     if on_written is not None:
                         on_written()
 
-        task = asyncio.create_task(write())
-        interrupted = False
-        while not task.done():
-            try:
-                await asyncio.shield(task)
-            except asyncio.CancelledError:
-                interrupted = True
-            except Exception:
-                break
-        if interrupted:
-            if not task.cancelled():
-                task.exception()
-            raise asyncio.CancelledError
-        task.result()
+        await settled(write())
         return stamp
 
     async def _schedule(self, link: Link, command: Command, suffix: str, cancel: asyncio.Event) -> None:

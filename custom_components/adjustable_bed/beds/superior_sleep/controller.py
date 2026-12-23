@@ -16,7 +16,12 @@ from homeassistant.util import dt as dt_util
 from ... import errors
 from ...alarm import AlarmCapability, AlarmRequest
 from ...card import CARD_MASSAGE
-from ...command_scheduler import admit_frame, note_frame_skipped, note_frame_written
+from ...command_scheduler import (
+    admit_frame,
+    note_frame_skipped,
+    note_frame_written,
+    note_write_not_counted,
+)
 from ...profiles import superior_sleep as p
 from ..base import BedController, ProfileExecution
 from ..cancellation import cancellable, settled
@@ -503,6 +508,8 @@ class SuperiorSleepController(ProfileExecution[p.SuperiorSleepProfile], OkinNFra
                         await link.client.write_gatt_char(link.write, frame, response=False)
                         if count_delivery:
                             note_frame_written(cancel)
+                        else:
+                            note_write_not_counted()
                     return True
 
                 return await settled(write())

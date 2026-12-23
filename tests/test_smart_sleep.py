@@ -378,7 +378,7 @@ async def test_all_real_entity_specs_build_and_actions_reach_wire(fmt, no_delays
         entity.hass = ctrl._coordinator.hass
         with patch(
             "custom_components.adjustable_bed.button.invalidate_on_command",
-            side_effect=lambda _hass, command: command,
+            side_effect=lambda _hass, command, **_kwargs: command,
         ):
             await entity.async_press()
         runtime.async_execute_controller_command.assert_awaited_once()
@@ -813,7 +813,7 @@ async def test_real_memory_and_preset_entities_publish_card_routes(hass, fmt, no
         entity.hass = hass
         with patch(
             "custom_components.adjustable_bed.button.invalidate_on_command",
-            side_effect=lambda _hass, command: command,
+            side_effect=lambda _hass, command, **_kwargs: command,
         ):
             await entity.async_press()
         assert [call.args[1] for call in ctrl.client.write_gatt_char.call_args_list] == [
