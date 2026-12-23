@@ -229,6 +229,7 @@ from .const import (
     BED_TYPE_DORSAL,
     BED_TYPE_DOUBLESLEEP,
     BED_TYPE_DREAM_MOTION,
+    BED_TYPE_DREAM_RELAX,
     BED_TYPE_DUNLOPILLO_OFFLINE,
     BED_TYPE_DUROFLEX_WAVE,
     BED_TYPE_EASY_REST,
@@ -10718,6 +10719,12 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                             )
 
                             select_dream_motion_receiver(client, address)
+                        elif bed_type == BED_TYPE_DREAM_RELAX:
+                            from .beds.jiecang.dream_relax import (
+                                select_receiver as select_dream_relax_receiver,
+                            )
+
+                            select_dream_relax_receiver(client, address)
                         elif bed_type == BED_TYPE_SMART_BED_LEA:
                             from .beds.jiecang.lea import select_receiver as select_lea_receiver
 

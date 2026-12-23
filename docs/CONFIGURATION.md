@@ -469,6 +469,7 @@ actions; its bounded `hold_control` behavior has separate timing in the
 | DANDY HOME app | `dandy_home` | 1 | 300 ms |
 | DAUPHIN SMART CONTROL app (FJORA) | `dauphin` | 1 | 200 ms |
 | Dream Motion app (version 2) | `dream_motion` | 1 | 100 ms |
+| Dream Relax app | `dream_relax` | 1 | 100 ms |
 | Dreamotion Smart (DreamMotion Pro app) | `dreamotion_smart` | 4 | 300 ms |
 | Duroflex Wave app | `duroflex_wave` | 1 | 100 ms |
 | Easy Rest app (OKIN) | `easy_rest` | 2 | 100 ms |
@@ -787,6 +788,7 @@ app, separate the beds, Reconfigure that bed, then combine them again.
 | DoctorSleep | [Choose the model code](beds/richmat.md#doctorsleep) or use Automatic for a named receiver. QRRM and Cool Touch need a model. Use the unsaved layout for a receiver without a saved number. |
 | Dorsal app / Roomi | Choose CPRN, CORN, a saved Dorsal project, or Roomi controls. Enter the exact case-sensitive code for a saved project. Roomi needs a receiver with QRRM in its Bluetooth name and accepts an optional saved code. See the [Dorsal guide](beds/richmat.md#dorsal--roomi). |
 | Dream Motion (version 2) | [Choose the motor layout you picked in the app](beds/jiecang.md#dream-motion-2), then whether the bed has massage and a light. |
+| Dream Relax | [Choose the bed you picked in the app](beds/jiecang.md#dream-relax). It sets whether the bed has massage and a light. A Middle Rail and the other two beds need different commands, so the wrong choice is refused when the bed connects. |
 | Dunlopillo | Choose **Dunlopillo app** and select the bed's receiver. Home Assistant uses the app's [two-motor offline layout](beds/furnimove.md#dunlopillo-offline-controls). |
 | Easy Rest (Richmat) | Choose **Easy Rest app · Richmat**, then confirm A8RM, A0RM or A1RM. Setup checks the complete Bluetooth name and the current connection's GATT roles. See the [Richmat Easy Rest guide](beds/richmat.md#richmat-easy-rest). |
 | ENSO Sleep Control (Enso 2) | Choose the layout shown in the app. The Bluetooth name suggests a layout when it has a recognized prefix. For a generic name, Cool Touch or 209A05, choose the app’s manual layout code. Enable **Property-based Bluetooth receiver** only for receivers that use the third-service fallback. See the [Enso 2 profile](beds/richmat.md#enso-sleep-control). |

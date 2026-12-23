@@ -398,6 +398,26 @@ def dream_motion_cases() -> Iterator[Case]:
         )
 
 
+def dream_relax_cases() -> Iterator[Case]:
+    """Dream Relax 1.0.1: every live frame the app shows for each of its three beds."""
+    from tests.jiecang_vectors import DREAM_RELAX
+
+    everywhere = {key: DREAM_RELAX[key] for key in ("P1.release", "P1.reset")}
+    one_byte = {
+        key: frame for key, frame in DREAM_RELAX.items()
+        if key.startswith("P1") and "massage" not in key and "query" not in key
+    }
+    massage = {key: frame for key, frame in DREAM_RELAX.items() if "massage" in key}
+    middle = {key: frame for key, frame in DREAM_RELAX.items() if key.startswith("P2") and "query" not in key}
+    for model, frames in (
+        ("sydney", one_byte), ("vienna", one_byte | massage), ("middle_rail", middle),
+    ):
+        sid = "dream_relax" if model == "vienna" else f"dream_relax:{model}"
+        yield Case("dream_relax", model, scenario(sid), {
+            key: bytes.fromhex(frame) for key, frame in (everywhere | frames).items()
+        })
+
+
 def smart_bed_lea_cases() -> Iterator[Case]:
     """Smart Bed LEA 1.2 and Smart Bed 1.2: every live frame the app shows for each bed type."""
     from scripts.wire_beds.jiecang import LEA_TYPES
@@ -2074,6 +2094,7 @@ FAMILIES: tuple[Callable[[], Iterator[Case]], ...] = (
     vitapur_cases,
     dream_motion_cases,
     smart_bed_lea_cases,
+    dream_relax_cases,
     avocado_2_cases,
     avocado_plus_cases,
     richmat_remote_app_cases,
