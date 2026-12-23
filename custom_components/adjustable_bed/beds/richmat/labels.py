@@ -13,7 +13,7 @@ from __future__ import annotations
 import re
 from typing import Final
 
-from ..catalog_buttons import MUSIC_KEYS
+from ..catalog_buttons import MUSIC_KEYS, Kind, classify
 
 _PREFIXES: Final = ("deviceFunctionItem", "deviceFunctionSofa", "deviceFunction")
 
@@ -141,6 +141,26 @@ _SCREEN: Final[dict[str, str]] = {
     "POS2": "Position 2",
     "POS3": "Position 3",
 }
+
+
+# The enum's long-press operands: each stores the current position in its preset.
+_PRESET_SAVES: Final = frozenset({
+    0x2B, 0x2C, 0x2D, 0x64, 0x65, 0x66, 0x69, 0x6A, 0x6D, 0x8D, 0x8F,
+    0x92, 0x94, 0x95, 0xB3, 0xBB, 0xF1, 0xF3, 0xF5, 0xF7, 0xF8,
+})
+
+
+def tap_saves(enum: str, code: int) -> bool:
+    """Whether a ``deviceFunction*`` control's own tap saves its position.
+
+    Some layouts list a preset's save as a second control under the preset's
+    name (HCRM's memory 1 is ``2B`` and ``2E``), and FIRM and FRRM swap the two:
+    a tap saves Reading (``F3``) and a long press recalls it (``F2``).
+    """
+    if code not in _PRESET_SAVES:
+        return False
+    control = classify(function_label(enum))
+    return control is not None and control.kind in (Kind.PRESET, Kind.MEMORY)
 
 
 def screen_label(text: str) -> str:

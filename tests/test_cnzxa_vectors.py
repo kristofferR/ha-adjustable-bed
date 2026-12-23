@@ -3,8 +3,9 @@
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import json
-from datetime import date
+from datetime import date, datetime
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, Mock
@@ -14,6 +15,7 @@ from homeassistant.const import CONF_ADDRESS
 from homeassistant.exceptions import ServiceValidationError
 
 from custom_components.adjustable_bed import config_flow
+from custom_components.adjustable_bed.alarm import AlarmRequest
 from custom_components.adjustable_bed.beds.cnzxa import controller
 from custom_components.adjustable_bed.beds.cnzxa import state as st
 from custom_components.adjustable_bed.beds.cnzxa.reports import Transfer, summary_slot
@@ -188,6 +190,33 @@ async def test_side_queue_or_active_stop(key, mask, mode, frame):
     bed.notify(0x02A4, {10: bed.ctrl.profile.side, 22: 1, 23: 1, 24: mode})
     await bed.press("fit")
     assert bed.writes == (frame,)
+    bed.ctrl.on_disconnect()
+
+
+async def test_a_write_that_stop_interrupts_still_counts_once_it_reached_the_bed():
+    bed = await Bed("zxap").start()
+    bed.notify(0x0680, {68: 0})
+    link = bed.link
+
+    async def write(*_args, **_kwargs):
+        # Stop cancels the running command; the write itself still finishes.
+        bed.owner.cancel_command.set()
+        running.cancel()
+        await asyncio.sleep(0)
+
+    bed.client.write_gatt_char.side_effect = write
+    alarm = AlarmRequest(
+        enabled=True, hour=7, wake_action="wake_up", weekdays=(0,), reference_time=datetime(2026, 1, 1)
+    )
+    for command in (lambda: bed.ctrl.configure_alarm(alarm), lambda: bed.ctrl.scene(link, "waist_traction")):
+        bed.owner.cancel_command.clear()
+        running = asyncio.create_task(command())
+        with contextlib.suppress(asyncio.CancelledError):
+            await running
+    assert len(bed.writes) == 2
+    # The alarm is read back, and the chosen scene is the remembered one.
+    assert not link.wake_read
+    assert bed.ctrl.saved_scene == "waist_traction"
     bed.ctrl.on_disconnect()
 
 

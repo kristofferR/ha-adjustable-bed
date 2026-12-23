@@ -58,7 +58,7 @@ from ..entity_specs import (
     sleep_flag_binary_sensor_spec,
     sleep_rate_sensor_spec,
 )
-from ..richmat.labels import function_label
+from ..richmat.labels import function_label, tap_saves
 from . import protocol as p
 from .catalog import ACTION_EXPANSIONS, ACTIONS, PRODUCT_ACTIONS, PRODUCTS, Action
 from .receive import Notifications
@@ -1156,20 +1156,26 @@ class GoodVibeController(BedController):
             # A long press sends the action's own long operand. A preset's saves it;
             # another distinct operand is its own control; a zero operand sends nothing.
             distinct_long = action.long not in (0, action.short)
-            saves = self._long_press_saves(action)
+            tap_save = tap_saves(action.label, action.short)
+            saves = self._long_press_saves(action) or tap_save
+            # Where a tap saves and a long press recalls, each button does what it says.
+            swapped = tap_save and distinct_long
+            only_saves = (action.force_long or tap_save) and saves and not swapped
             # A long-press-only control's short press sends nothing.
             long_only = action.gesture == "longPress"
             if (power_bob or not long_only) and (
-                power_bob or not action.force_long or distinct_long
+                power_bob or not action.force_long or distinct_long or tap_save
             ):
                 buttons.append(
                     catalog_button(
                         key,
                         "Save " + function_label(action.label)
-                        if action.force_long and saves and not power_bob
+                        if only_saves and not power_bob
                         else "Flat" if detail in flat else labels.get(detail, label(action)),
-                        partial(_press, detail=detail),
-                        kind=Kind.SAVE if action.force_long and saves and not power_bob else None,
+                        partial(_press, detail=detail, duration=3100)
+                        if swapped
+                        else partial(_press, detail=detail),
+                        kind=Kind.SAVE if only_saves and not power_bob else None,
                         enabled=power_bob or not action.force_long or saves,
                         # Holding a control whose long press saves would save unconfirmed.
                         hold=(ControllerHoldSpec(key, 0, 0, "goodvibe_release")
@@ -1188,7 +1194,9 @@ class GoodVibeController(BedController):
                         if power_bob or saves
                         else function_label(action.label)
                         + ("" if long_only else " (long press)"),
-                        partial(_press, detail=detail, duration=3100),
+                        partial(_press, detail=detail)
+                        if swapped
+                        else partial(_press, detail=detail, duration=3100),
                         kind=Kind.SAVE if power_bob or saves else None,
                         # Another long operand's effect is unnamed: there to enable.
                         enabled=power_bob or saves or long_only,

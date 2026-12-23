@@ -12,6 +12,8 @@ import pytest
 from homeassistant.exceptions import ServiceValidationError
 
 from custom_components.adjustable_bed.beds.richmat_classic import controller as bed
+from custom_components.adjustable_bed.beds.richmat_classic.caller import Selection
+from custom_components.adjustable_bed.beds.richmat_classic.models import MODEL_CHOICES
 from custom_components.adjustable_bed.beds.richmat_classic.requests import Request
 from custom_components.adjustable_bed.beds.richmat_classic.transport import Transport
 from tests.state_helpers import published
@@ -47,6 +49,22 @@ def instant(monkeypatch):
 
 def packets(coord):
     return [c.args[1].hex() for c in coord.client.write_gatt_char.await_args_list]
+
+
+@pytest.mark.parametrize("app", APP_NAMES)
+@pytest.mark.parametrize("layout", ["GXRM", "JDRM", "JFRM", "JGRM"])
+@pytest.mark.parametrize(
+    ("wire", "saved"), [("RAW", ["2b", "6e"]), ("FRAMED", ["6e01002b9a", "6e01006edd"])]
+)
+async def test_an_armed_save_reaches_both_receiver_types(instant, app, layout, wire, saved):
+    if layout not in MODEL_CHOICES[app]:
+        pytest.skip("not in this app")
+    ctrl, coord = controller(app, layout, wire)
+    memory = next(c for c in ctrl._controls if c.select_special and c.long == "2B")
+    ctrl._selection = Selection(armed=True)
+    await ctrl.execute_action(memory.node)
+    assert packets(coord) == saved
+    assert not ctrl._selection.armed
 
 
 async def test_null_worker_boundaries_preserve_raw_drop_and_framed_failure(instant):
@@ -126,18 +144,6 @@ async def test_long_preset_suppresses_short_recall_after_saving(app, instant):
     node = next(c.node for c in ctrl._controls if c.short == "58" and c.status == 3)
     await ctrl.execute_action(node, long=True)
     assert packets(coord) == ["6e010064d3", "6e01006edd"]
-
-
-async def test_armed_selectview_is_consumed_and_raw_does_not_emit_program(instant):
-    ctrl, coord = controller()
-    ctrl._selection = replace(ctrl._selection, armed=True)
-    await ctrl.execute_action(4)
-    assert packets(coord) == ["6e01002b9a", "6e01006edd"]
-    assert not ctrl._selection.armed
-    raw, raw_coord = controller(wire="RAW")
-    raw._selection = replace(raw._selection, armed=True)
-    await raw.execute_action(4)
-    assert packets(raw_coord) == []  # Idle original1 UP guard does not invent a release.
 
 
 async def test_cancelled_task_still_sends_fresh_release(instant):
