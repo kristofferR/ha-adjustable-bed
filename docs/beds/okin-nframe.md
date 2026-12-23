@@ -9753,9 +9753,10 @@ handset keys.
 Each hold releases the key with neutral writes on the connection that received
 it. The hold deadline also applies when the Bluetooth write lane is busy.
 Home Assistant gives a submitted write and the neutral sequence bounded times
-to finish. If it cannot confirm release, it reports the failure and prevents
-further writes on that link. An uncertain ESPHome write request also blocks
-new operations on that address until the original proxy confirms disconnection.
+to finish. If it cannot confirm release, it reports the failure and accepts
+only release and Stop frames on that link. An uncertain ESPHome write request
+also blocks new operations on that address until the original proxy confirms
+disconnection.
 Android inherits the platform characteristic's write mode. Home Assistant
 chooses a write request when the receiver declares it, with write without
 response available for command-only characteristics.

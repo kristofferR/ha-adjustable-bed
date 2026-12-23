@@ -121,3 +121,32 @@ async def test_old_write_cannot_settle_a_new_proxy_reservation(hass: HomeAssista
     assert lock.proxy_write_in_flight and lock.proxy_disconnect_pending
     lock.finish_proxy_write(replacement, settled=True)
     assert not lock.proxy_write_in_flight and not lock.proxy_disconnect_pending
+
+
+async def test_only_a_release_on_its_own_link_joins_an_unresolved_write(hass: HomeAssistant) -> None:
+    lock = async_get_connect_lock(hass, TEST_ADDRESS)
+    link = ("client", "handle")
+
+    async def key() -> None:
+        pass
+
+    async def stop() -> None:
+        pytest.fail("Only the unresolved write's own disconnect may free the address")
+
+    assert lock.reserve_proxy_write(key, link=link)
+    # The key still waits for its reply.
+    assert not lock.reserve_proxy_write(stop, link=link, release=True)
+    lock.finish_proxy_write(key, settled=False)
+    assert not lock.reserve_proxy_write(stop, link=link)
+    assert not lock.reserve_proxy_write(stop, link=("replacement", "handle"), release=True)
+    # A disconnect that is under way owns the address.
+    await lock._acquire(allow_retained=False, allow_proxy_disconnect=True)
+    assert not lock.reserve_proxy_write(stop, link=link, release=True)
+    lock.release()
+
+    assert lock.reserve_proxy_write(stop, link=link, release=True)
+    assert lock.proxy_write_in_flight
+    lock.finish_proxy_write(stop, settled=True)
+    assert lock.proxy_disconnect_pending and not lock.proxy_write_in_flight
+    await lock.async_confirm_proxy_disconnect()
+    assert not lock.proxy_disconnect_pending

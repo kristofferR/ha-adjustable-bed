@@ -1345,9 +1345,8 @@ async def test_public_stop_fences_unattributable_proxy_responses(
         else:
             assert isinstance(stopped, HomeAssistantError)
             assert stopped.translation_key == transport.UNCONFIRMED
-            expected = [FROZEN["Head raise"]]
-            if outcome == "release_stalled":
-                expected.append(KEY_RELEASE)
+            # The release goes out before the link is closed.
+            expected = [FROZEN["Head raise"], KEY_RELEASE, KEY_RELEASE]
             assert frames == expected
             proxy.disconnect.assert_awaited()
             assert addr_lock.proxy_disconnect_pending == fails_close
@@ -1369,6 +1368,9 @@ async def test_public_stop_fences_unattributable_proxy_responses(
                         blocking=True,
                     )
                 assert idle.value.translation_key == transport.UNCONFIRMED
+                # An open link takes every later STOP, a dropped one none.
+                again = [KEY_RELEASE] * 2 if client.is_connected else []
+                assert frames == expected + again
                 back = next(entity for entity in entities if entity.translation_key == "back")
                 with pytest.raises(BedNotConnectedError) as motor:
                     await hass.services.async_call(
@@ -1378,6 +1380,8 @@ async def test_public_stop_fences_unattributable_proxy_responses(
                         blocking=True,
                     )
                 assert motor.value.translation_key == transport.UNCONFIRMED
+                expected += again * 2
+                assert frames == expected
                 flat = next(
                     entity for entity in entities if entity.translation_key == "preset_flat"
                 )

@@ -6,6 +6,8 @@ import asyncio
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Final, Literal
 
+from bleak.exc import BleakError
+
 from ..address_lock import async_get_connect_lock
 from ..card import memory_card
 from ..codec import okin_nframe as codec
@@ -390,7 +392,7 @@ class LegacyRemoteController(ProfileExecution[app.LegacyRemoteProfile], BedContr
                         await write_proxy_response(
                             link.client, proxy, lock, roles.writer, outbound,
                             loop.time() + _WRITE_SETTLEMENT_S, admit=admit, on_submit=on_submit,
-                            owner=owner, error_key="okin_legacy_write_unconfirmed",
+                            owner=owner, error_key="okin_legacy_write_unconfirmed", release=release,
                         )
                     except BedNotConnectedError:
                         if lock.proxy_disconnect_pending:
@@ -555,21 +557,25 @@ class LegacyRemoteController(ProfileExecution[app.LegacyRemoteProfile], BedContr
         loop = asyncio.get_running_loop()
         end = loop.time() + count * _REFRESH
         neutral = link.encode(0)
+        failure: Exception | None = None
         try:
             for index in range(count):
                 due = loop.time() + _REFRESH
                 try:
                     await self._write(link, link.main, neutral, cancel, min(end, due), track=False)
-                except (ConnectionError, GattWriteDeadlineExpired):
-                    # The rest may still get through an unconfirmed link, in the time left.
-                    if link.unconfirmed is None:
-                        raise
+                except (BleakError, ConnectionError, GattWriteDeadlineExpired) as error:
                     self._check(link, release=True)
-                    if loop.time() >= end:
+                    if failure is None:
+                        failure = error
+                        # Waiting for this answer can use up the time. The rest still gets its own.
+                        end = max(end, loop.time() + (count - index - 1) * _REFRESH)
+                    elif loop.time() >= end:
                         break
                 if index + 1 < count:
                     await asyncio.sleep(max(0, due - loop.time()))
             link.check()
+            if failure is not None:
+                raise failure
         except Exception as error:
             if context is not None:
                 context.hold_cleanup_error = link.unconfirmed or error

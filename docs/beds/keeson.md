@@ -9885,7 +9885,8 @@ and use different movement and STOP frames. The write mode follows Android's def
 characteristic. Home Assistant uses Write Command when the live characteristic
 offers it and Write Request otherwise. Active ESPHome proxies support both
 write modes. When a write response is uncertain, further commands wait for
-the original proxy to confirm disconnection. The Home Assistant HCI
+the original proxy to confirm disconnection. Release and Stop still go out on
+the open connection, without confirmation. The Home Assistant HCI
 management backend can queue writes beyond the movement window.
 
 #### Controls
