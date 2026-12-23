@@ -377,7 +377,7 @@ class GattWriter(ABC):
                 if not releasing or client is None or not client.is_connected:
                     if failure is None:
                         raise
-                    raise failure
+                    raise failure from err
                 failure = failure or err
 
             if i < repeat_count - 1:
