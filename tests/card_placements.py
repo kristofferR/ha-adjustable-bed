@@ -250,6 +250,8 @@ def runtime_variants(controllers: Iterable[BedController]) -> Iterator[BedContro
     from custom_components.adjustable_bed.beds.harlequin import HarlequinController
     from custom_components.adjustable_bed.beds.ictrl_x1 import ICtrlX1Controller
     from custom_components.adjustable_bed.beds.jiecang.avanti import AvantiController
+    from custom_components.adjustable_bed.beds.jiecang.lea import LeaController
+    from custom_components.adjustable_bed.beds.jiecang.vitapur import VitapurController
     from custom_components.adjustable_bed.beds.keeson.enso import EnsoController
     from custom_components.adjustable_bed.beds.keeson.ergosportive import ErgoSportiveController
     from custom_components.adjustable_bed.beds.langjue import LangjueController
@@ -283,6 +285,7 @@ def runtime_variants(controllers: Iterable[BedController]) -> Iterator[BedContro
     from custom_components.adjustable_bed.beds.richmat_mh.app_controller import (
         RichmatMHAppController,
     )
+    from custom_components.adjustable_bed.beds.rmcontrol.apps import RemoteAppController
     from custom_components.adjustable_bed.beds.ruf_richmat.controller import RufRichmatController
     from custom_components.adjustable_bed.beds.simmons_blue import SimmonsBlueController
     from custom_components.adjustable_bed.beds.sleeptracker.controller import SleeptrackerController
@@ -347,6 +350,13 @@ def runtime_variants(controllers: Iterable[BedController]) -> Iterator[BedContro
             yield variant(controller, status=status)
         if isinstance(controller, AvantiController):
             yield variant(controller, _layout_verified=True, _alarm_visible=True, _human_visible=controller.model.human)
+        if isinstance(controller, VitapurController):
+            yield variant(
+                controller, _layout_verified=True, _alarm_visible=True, _human_visible=True,
+                _has_light=True, _has_massage=True,
+            )
+        if isinstance(controller, LeaController):
+            yield variant(controller, _layout_verified=True)
         if isinstance(controller, ICtrlX1Controller):
             yield variant(controller, session=replace(controller.session, layout=controller.profile.layouts[4]))
         if isinstance(controller, ErgoSportiveController):
@@ -426,6 +436,9 @@ def runtime_variants(controllers: Iterable[BedController]) -> Iterator[BedContro
             yield from (variant(controller, _layout=layout) for layout in SIMMONS_BLUE_LAYOUTS.values())
         if isinstance(controller, SmartBaseController):
             yield variant(controller, _flags={"led_on", "alarm"})
+        if isinstance(controller, RemoteAppController):
+            # The bed answered the light and clock questions.
+            yield variant(controller, _reported_capabilities={"light", "alarm"})
         if isinstance(controller, SmartBedController) and controller.protocol == 5:
             yield variant(controller, _sonic=True, _rgb=True, _motors=5)
         if isinstance(controller, CheersSmartButlerController):

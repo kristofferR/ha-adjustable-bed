@@ -80,6 +80,19 @@ then queries an unsigned byte on a second service. A raw byte writer can
 serialize a precomputed opcode, but neither the pressure encoder nor the
 status decoder matches the [Neuma vectors](../../tests/neuma_vectors.py).
 
+Spirit Adaptix, Swiss Sense and PMT send the same seven keys in the frame the
+Octo Star2 controller wrote as literals. Six of them equal its motor frames, so
+all build through `codec/octo_star2.py`, and the seventh is the light key. The
+OCTO P1 packet escapes its payload and has other delimiters. Spirit Adaptix and
+Swiss Sense share one bed profile because their frames, names, session and
+timing match. PMT has its own seat profile (`profiles/pmt.py`) for its three
+button-count recliner layouts, inverted footrest icons and tap-only light.
+Star2 keeps its own field-tested tap timing.
+
+芝华仕智能床Z系 (CHEERS Z series) needs no codec. All 26 of its literals reproduce
+through `codec/motomotion.py`'s binary command with a zero parameter. The
+[profile](../beds/motomotion.md#cheers-z-series) holds the five remotes.
+
 ## Codec families
 
 Each codec module's docstring describes its frame; each profile module's
@@ -100,7 +113,10 @@ docstring names its routes and their evidence.
 | L1 Limoss DD | `codec/limoss.py` | `profiles/limoss.py` | [Limoss](../beds/limoss.md) | `tests/limoss_vectors.py` |
 | Malouf (O2 Okin-like Malouf frames) | `codec/malouf.py` | `profiles/malouf.py` | [Malouf](../beds/malouf.md) | `tests/malouf_vectors.py` |
 | HEKA | `codec/aidi.py`, `codec/heka.py`, `codec/heka_report.py` | `profiles/heka.py` | [HEKA](../beds/heka.md) | `tests/heka_vectors.py` |
+| Glamour: Smart Bed, MLS Sleep and 瑞梦思Sleep | `codec/glamour.py` on `codec/heka.py` | `profiles/glamour.py` | [Glamour air mattresses](../beds/glamour.md) | `tests/glamour_vectors.py` |
+| FitBed | `codec/fitbed.py` | `profiles/fitbed.py` | [FitBed](../beds/fitbed.md) | `tests/fitbed_vectors.py` |
 | HHC `$#` frames: MotoMotion (from `main`), MotoSleep and Power Bob | `codec/motomotion.py` | `profiles/motomotion.py`, `profiles/motosleep.py` | [HHC `$#` frames](../beds/motomotion.md) | `tests/motomotion_vectors.py` |
+| Octo Star2 `68`…`16` keys: Octo Remote Star2, Spirit Adaptix, Swiss Sense and PMT | `codec/octo_star2.py` | `profiles/swiss_sense.py`, `profiles/pmt.py` | [Octo Star2 receivers](../beds/octo-star2.md) | `tests/swiss_sense_vectors.py` |
 | BedJet PowerLayer `01` keys (from `main`) | `codec/bedjet_powerlayer.py` | `profiles/bedjet_powerlayer.py` | [BedJet PowerLayer](../beds/bedjet-powerlayer.md) | `tests/bedjet_powerlayer_vectors.py` |
 | Kaidi mesh: Rize Seat, Floyd Home and ISleep | `codec/kaidi.py` | `profiles/kaidi.py` | [Kaidi](../beds/kaidi.md) | `tests/kaidi_vectors.py` |
 | JMC400: Jensen Adjustable Sleep and Svane Remote | `codec/jmc.py` | `profiles/jmc.py` | [JMC400](../beds/jmc.md) | `tests/jmc_vectors.py` |
@@ -154,6 +170,21 @@ seven- or nine-byte body. The Jinyatu CRLF prefix would change those bytes.
 Stored reports and live monitoring use a second format with an EA EA prefix,
 an operation and XOR. Personal Comfort's XOR builder uses a different header.
 Both new formats share the mattress link and its notification owner.
+
+## Glamour and FitBed
+
+Smart Bed, MLS Sleep and 瑞梦思Sleep reproduce through HEKA's mattress frame,
+except three shapes: version and sensor requests stop after five bytes, and the
+clock has six data bytes and a weekday that only the sum counts. `codec/glamour.py`
+adds those to `heka.frame`. One controller drives the three apps. The profile
+says which sides' modes each receiver sets, since MLS Sleep and 瑞梦思Sleep
+send both sides' modes over the left link.
+
+FitBed is from the same maker and uses the same characteristic, but none of its
+183 frames fit HEKA's encoder. Its sum is low byte first, and it leaves the sum
+out of some frames, cuts it short in others and miscounts it in one. The app's
+own frame builder produced the vectors. All four apps share the link in
+`beds/heka/transport.py`.
 
 ## iCtrl X1
 
@@ -336,6 +367,15 @@ The profile retains the app's four-byte negative time zone with the original
 length field. The shared selected-layout controller owns the BLE link, gesture
 mode and release. DoctorSleep supplies its own model tables, initialization,
 reply gates and weekly alarm policy.
+
+## RMBed and RMSmart Bed
+
+[RMBed and RMSmart Bed](../beds/richmat.md#rmbed-and-rmsmart-bed) use the Richmat
+codec: its encoders reproduce every frozen frame of both apps. The apps are two
+builds of one program, so they share one catalog and one controller. The catalog
+holds each distinct layout once, with a list per build of the layouts only that
+build draws its own way. The controller extends DoctorSleep's with the version 2
+pages, the air mattress and this program's 80 ms refresh.
 
 ## Registering a family
 
@@ -1022,7 +1062,7 @@ continues to use Richmat 6E.
 
 ## KingKoil Smartlife
 
-[Smartlife](../beds/smartlife.md) has one ASCII codec for four apps. Each command and each response ends at a closing angle bracket.
+[Smartlife](../beds/smartlife.md) has one ASCII codec for five apps. Each command and each response ends at a closing angle bracket.
 The Keeson King Koil Bed layouts use binary packets. Smart Zone Bed uses
 line-terminated pump commands and separate status framing. Neither encoder
 can produce the Smartlife vectors. Registration selects the settings and
@@ -1031,6 +1071,9 @@ iOBED Remote, Adaptive Sleep and Auto Pilot reproduce the same ASCII writes
 with right-side coverage and year keys added to the history encoder. They use
 a separate signal parser, fixed registration layouts and a mobile session
 worker. The Auto Pilot cache tests a saved row’s timestamp for completeness.
+iOBED has 42 command vectors on the same codec. Only the query for today's
+sleep is new. It is a mobile profile with its own pacing, a choice of
+service at run time instead of a fixed UUID and no history over Bluetooth.
 
 ## Smart Air Bed
 

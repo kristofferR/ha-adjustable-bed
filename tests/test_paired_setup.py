@@ -676,6 +676,7 @@ class TestPairedSetup:
             "settings",
             "left_settings",
             "right_settings",
+            "swap_sides",
             "unpair",
         }
 

@@ -644,6 +644,14 @@
       "cheers_smart_butler:9",
       "cheers_smart_butler:mattress"
     ],
+    "cheers_z_series": [
+      "cheers_z_series",
+      "cheers_z_series:z007",
+      "cheers_z_series:z008-a",
+      "cheers_z_series:z008-b",
+      "cheers_z_series:z009-b",
+      "cheers_z_series:z009-b:write"
+    ],
     "cheerssleep": [
       "cheerssleep",
       "cheerssleep:134",
@@ -1077,6 +1085,10 @@
       "eshine_okin:eshine_e30003100",
       "eshine_okin:eshine_e5000"
     ],
+    "fitbed": [
+      "fitbed",
+      "fitbed:double"
+    ],
     "flex_remote": [
       "aireloom_remote",
       "aireloom_remote:p2",
@@ -1116,6 +1128,16 @@
       "furnimove:props_wwr",
       "furnimove:rf",
       "furnimove:unknown_handset"
+    ],
+    "glamour": [
+      "glamour_smart_bed",
+      "glamour_smart_bed:right",
+      "mls_sleep",
+      "mls_sleep:right",
+      "ruimengsi_sleep",
+      "ruimengsi_sleep:left_pair",
+      "ruimengsi_sleep:right",
+      "ruimengsi_sleep:right_pair"
     ],
     "glideaway_motion": [
       "glideaway_motion",
@@ -2573,6 +2595,12 @@
       "personal_comfort:reverie_v1",
       "personal_comfort:reverie_v2"
     ],
+    "pmt": [
+      "pmt",
+      "pmt:4",
+      "pmt:2",
+      "pmt:alert"
+    ],
     "qms_trimix": [
       "qms_trimix",
       "qms_trimix:duplicate_ffe1",
@@ -2712,6 +2740,8 @@
       "garvee:p2",
       "richmat_app",
       "richmat_app:7IRM:v1",
+      "richmat_app:A5RN",
+      "richmat_app:AERM",
       "richmat_app_sleep"
     ],
     "richmat_classic": [
@@ -2920,9 +2950,14 @@
       "rize_home:remedy_iii"
     ],
     "rmcontrol": [
+      "longlife",
+      "longlife:BURM:w4",
+      "longlife:RNRN:w2",
       "rmcontrol:ADRM:right:w1",
       "rmcontrol:HNRN:n1",
-      "rmcontrol:MXRN:w1"
+      "rmcontrol:MXRN:w1",
+      "sleepmor",
+      "sleepmor:MMRM:n1"
     ],
     "roewa": [
       "roewa",
@@ -3377,6 +3412,10 @@
       "svane:props_write",
       "svane:props_wwr",
       "svane:svane_remote_jmc"
+    ],
+    "swiss_sense": [
+      "swiss_sense",
+      "swiss_sense:alert"
     ],
     "symphony": [
       "symphony",

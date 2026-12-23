@@ -138,7 +138,8 @@ class MobileController(SmartlifeController):
             await self.status(self.mobile.selected)
         await self._extra(link)
 
-    async def status(self, side: str) -> None:
+    async def status(self, side: str, gap: float | None = None) -> None:
+        gap = app.MOBILE_STEP if gap is None else gap
         link = await self._target(side)
         if self.mobile.selected != side:
             self.mobile.history.deselect()
@@ -146,9 +147,9 @@ class MobileController(SmartlifeController):
         for key in (("RR", side), ("CP", side), ("IN", "")):
             self.mobile.reports.pop(key, None)
         await self.request(link, wire.relaxation(side), required=False)
-        await asyncio.sleep(app.MOBILE_STEP)
+        await asyncio.sleep(gap)
         await self.request(link, wire.firmness(side), required=False)
-        await asyncio.sleep(app.MOBILE_STEP)
+        await asyncio.sleep(gap)
         await self.request(link, wire.CALIBRATING, required=False)
 
     def passive_readings(self, side: str) -> JsonObjectType:
@@ -259,8 +260,11 @@ class MobileController(SmartlifeController):
         if not self._ready(side):
             raise invalid("smartlife_busy")
         await self.request(link, wire.firmness(side, level), track=True)
+        await self._read_back(link, wire.firmness(side))
+
+    async def _read_back(self, link: Link, request: wire.Request) -> None:
         await asyncio.sleep(app.MOBILE_STEP)
-        await self.request(link, wire.firmness(side))
+        await self.request(link, request)
 
     async def relaxation(self, side: str, on: bool) -> None:
         link = await self._select(side)
@@ -272,15 +276,13 @@ class MobileController(SmartlifeController):
             raise invalid("smartlife_busy")
         await self.request(link, wire.relaxation(side, on), track=True)
         if not on:
-            await asyncio.sleep(app.MOBILE_STEP)
-            await self.request(link, wire.relaxation(side))
+            await self._read_back(link, wire.relaxation(side))
 
     async def setting(self, side: str, relief: bool, setting: str) -> None:
         link = await self._target(side)
         if not relief and setting in app.DURATIONS:
             await self.request(link, wire.duration(side, int(setting)), track=True)
-            await asyncio.sleep(app.MOBILE_STEP)
-            await self.request(link, wire.duration(side))
+            await self._read_back(link, wire.duration(side))
         elif relief and setting in ("automatic", "off"):
             if self._coordinator.controller_state.get(state.RELIEF[side]) == setting:
                 note_frame_skipped()

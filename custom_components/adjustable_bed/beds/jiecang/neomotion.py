@@ -273,15 +273,19 @@ class MotionController(QualifiedJiecangController[_Session], YogaPresetActions):
                 raise invalid("not_supported_by_bed", feature="alarm massage")
             state = codec.AlarmState(
                 alarm.enabled, tuple(day in alarm.weekdays for day in range(7)),
-                alarm.hour, alarm.minute, cast("codec.Wake", alarm.wake_action),
-                alarm.head_massage_level, alarm.foot_massage_level,
+                alarm.hour, alarm.minute, cast("codec.StoredWake", alarm.wake_action),
+                *self._alarm_levels(alarm),
             )
         assert state.wake is not None
-        frame = codec.alarm(
-            state.enabled, state.weekdays, state.hour, state.minute, state.wake,
+        frame = codec.alarm_for_code(
+            state.enabled, state.weekdays, state.hour, state.minute, self.profile.wake_codes[state.wake],
             state.back_level, state.leg_level,
         )
         await self._write_alarm(state, frame)
+
+    def _alarm_levels(self, alarm: AlarmRequest) -> tuple[int, int]:
+        """The two massage bytes of a new alarm, in wire order."""
+        return alarm.head_massage_level, alarm.foot_massage_level
 
     async def _write_alarm(self, state: codec.AlarmState, frame: bytes) -> None:
         await self.write_command(frame)

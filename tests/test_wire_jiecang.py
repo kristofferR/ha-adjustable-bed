@@ -743,3 +743,78 @@ def test_avanti_motion_sessions(snapshot, instant, model, link):
     report = dict(x.feedback("alarm:enabled", alarm, "f2f2" + alarm[4:]))
     assert report["avanti_alarm_time"] == "07:30"
     assert report["weekdays"] == ["monday", "wednesday", "sunday"]
+
+
+_VITAPUR_SESSIONS = {
+    "vitapur_risepro": ("standard_4_legacy", _G3),
+    "vitapur_risepro:plain": ("standard_2", _G1),
+    "vitapur_risepro:standard_2": ("standard_2", _G1),
+    "vitapur_risepro:standard_3_hi_low": ("standard_3_hi_low", _G2),
+    "vitapur_risepro:standard_3_lumbar": ("standard_3_lumbar", _G1),
+    "vitapur_risepro:standard_3_neck": ("standard_3_neck", _G3),
+    "vitapur_risepro:standard_3_split_upper": ("standard_3_split_upper", _G1),
+    "vitapur_risepro:standard_4_bilateral": ("standard_4_bilateral", _G3),
+}
+
+
+@pytest.mark.parametrize("sid", _VITAPUR_SESSIONS)
+def test_vitapur_risepro_sessions(snapshot, instant, sid):
+    layout, link = _VITAPUR_SESSIONS[sid]
+    fitted, divided = sid != "vitapur_risepro:plain", layout == "standard_4_bilateral"
+    x = Exchange(snapshot, sid, instant, link, subscribe_ms=1000)
+    assert x.subscriptions == [("connect", 1000, link[1])] + ([("connect", 4000, link[2])] if link == _G3 else [])
+    if link == _G2:
+        clock = ("f1f1500738010205030406a47e", "f1f1500738071004021339f87e")[instant]
+        assert x.writes["connect"] == [(1000, clock)]
+        assert not x.writes["rename_device"]
+    else:
+        clock = ("f1f1500738010205030407a57e", "f1f150073807100402133af97e")[instant]
+        assert x.writes["connect"] == _pairs(_PHONE, 1000) + [(2907, clock)]
+        x.feedback("connect", _HARDWARE, "f2f20f0100107e")
+        name = "01fc0703426564" if link == _G3 else "426564"
+        assert x.writes["rename_device"] == [(0, name), (500, name)]
+    x.lease(
+        _DIVIDED_DOWN if divided else _DOWN, [(2100, _SHORT), (2800, _LONG)], [(1450, _SHORT), (2150, _LONG)],
+    )
+    flat = "f1f1080200000a7e" if divided else "f1f10801010a7e"
+    assert x.writes["preset_flat"] == [(0, flat), (800, _LONG)]
+    assert x.writes["hold_flat"] == [(i * 100, flat) for i in range(11)]
+    assert x.writes["button:vitapur_sleep"] == [(0, "f1f12a0200002c7e"), (800, _LONG)]
+    assert x.writes["button:vitapur_wake_up"] == [(0, "f1f12b0200002d7e"), (800, _LONG)]
+    assert x.writes["memory_program_1"] == [(i * 30, "f1f10a0200000c7e") for i in range(3)]
+    if fitted:
+        assert [frame for _, frame in x.writes["lights_toggle"]][1:] == [_RELAY, _SHORT, _LONG]
+        assert [at for at, _ in x.writes["lights_toggle"]] == [0, 150, 230, 237]
+    # Without massage the bed's own levels, 0 and 3, go back unchanged.
+    alarm = "f1f1510801018a071e080103167e" if fitted else "f1f1510801018a071e070003147e"
+    assert x.writes["alarm:enabled"] == [(0, alarm)]
+    report = dict(x.feedback("alarm:enabled", alarm, "f2f2" + alarm[4:]))
+    assert report["avanti_alarm_time"] == "07:30"
+    assert report["wake_action"] == ("wake_up" if fitted else "sleep")
+    split = divided or layout == "standard_3_split_upper"
+    assert report["left_massage_level" if split else "foot_massage_level"] == 3
+
+
+@pytest.mark.parametrize("model", ["ecstasy", "opulence"])
+def test_smart_bed_lea_sessions(snapshot, instant, model):
+    sid = "smart_bed_lea" if model == "ecstasy" else "smart_bed_lea:opulence"
+    actuators, timer, touch_up = "f1f1000101027e", "f1f1000102037e", "f1f10000007e"
+    # Beds that advertise both write types get the Android default, without a response.
+    x = Exchange(snapshot, sid, instant, _G1, response=model == "opulence")
+    assert x.writes["connect"] == [
+        (0, actuators), (100, actuators), (200, actuators), (207, actuators), (214, actuators),
+        (257, _VIBRATION), (357, _VIBRATION), (457, _VIBRATION), (507, timer), (707, timer),
+    ]
+    assert dict(x.feedback("connect", actuators, "f2f201050100010000087e"))["lea_back_step"] == 1
+    # A lease moves the bed one reported step per refresh and ends with the touch-up only.
+    assert x.writes["lease:expire"] == [(i * 200, _DOWN) for i in range(10)] + [(2000, touch_up)]
+    assert x.writes["lease:stop"] == [(i * 200, _DOWN) for i in range(7)] + [(1350, touch_up)]
+    assert x.writes["back_up"] == [(0, _UP), (200, touch_up)]
+    assert x.writes["stop:back_open"] == [(0, _UP), (125, touch_up)]
+    assert not x.writes["stop_all"] and not x.writes["cover:back_stop"]
+    assert x.writes["preset_flat"] == [(0, touch_up), (7, "f1f10801010a7e")]
+    assert x.writes["memory_recall_3"] == [(0, touch_up), (7, "f1f11801011a7e")]
+    assert x.writes["memory_program_3"] == [(0, "f1f1170101197e"), (7, touch_up)]
+    assert x.writes["button:lea_massage_timer"] == [(0, "f1f10e000e7e"), (100, timer)]
+    assert x.writes["lights_toggle"] == ([(0, touch_up), (7, "f1f10f0101117e")] if model == "ecstasy" else [])
+    assert x.writes["rename_device"] == [(0, "426564")]

@@ -1917,6 +1917,8 @@ class PairedBedCombinedButton(RenamesInPlace, PlacedInCard, ButtonEntity):
                     hold_release_delay_ms=held.release_delay_ms,
                     hold_release_button_key=held.release_button_key or "stop_both", **lease,
                 )
+                if held.tap_before_hold:
+                    attributes["tap_before_hold"] = True
                 return attributes
         motor = next(
             (candidate for candidate in ("head", "legs") if action.startswith(f"{candidate}_")),
@@ -1984,6 +1986,7 @@ class PairedBedCombinedMotorButton(RenamesInPlace, PlacedInCard, ButtonEntity):
         # label overrides); unique_id stays on the stable spec.key.
         self._attr_translation_key = f"{spec.translation_key}_{direction}"
         self._attr_unique_id = _paired_entity_unique_id(coordinator, f"{spec.key}_{direction}_both")
+        self._no_direction = direction == "down" and spec.opens_only
         self._attr_device_info = coordinator.device_info
         self._card = motor_card(
             spec.translation_key, CardRole.UP if direction == "up" else CardRole.DOWN
@@ -2046,8 +2049,8 @@ class PairedBedCombinedMotorButton(RenamesInPlace, PlacedInCard, ButtonEntity):
 
     @property
     def available(self) -> bool:
-        """Available unless a side blocks normal controls."""
-        return not _paired_controls_locked(self._coordinator)
+        """Available unless a side blocks normal controls or the motor only goes up."""
+        return not self._no_direction and not _paired_controls_locked(self._coordinator)
 
     async def async_press(self) -> None:
         """Move this motor on both sides."""

@@ -86,6 +86,8 @@ from scripts.codec_docs import (
     _okimiki,
     _richmat_legacy,
     _richmat_mh_apps,
+    _richmat_remote_apps,
+    _rmbed,
     _sleepfunction,
     _tss_remote,
 )
@@ -146,7 +148,7 @@ _RICHMAT_NAMES = {
             (
                 *("Revive Control", "Best Mattress", "Blvd Home", "HARMONY", "Posh+ Lavish", "Idealbed", "Thomas Cole Sleep"),
                 *("RUF Betten", "W.Silver", "AMERICANSTAR", "Bailey", "TX"),
-                *("Nisco", "MLILY Supreme", "Bed Tech", "DoctorSleep"),
+                *("Nisco", "MLILY Supreme", "Bed Tech", "DoctorSleep", "RMBed", "RMSmart Bed"),
             ),
             strict=True,
         )
@@ -1682,6 +1684,7 @@ BLOCKS += THRIVESLEEP_BLOCKS
 BLOCKS += _galaxy.BLOCKS
 BLOCKS += _okimiki.BLOCKS
 BLOCKS += _richmat_mh_apps.BLOCKS
+BLOCKS += _richmat_remote_apps.BLOCKS
 
 
 def render_ruf_richmat_legacy_command_modes() -> str:
@@ -2081,6 +2084,7 @@ BLOCKS.append((GUIDE, "mlily-remote-commands", render_mlily_remote))
 BLOCKS += _sleepfunction.BLOCKS
 
 BLOCKS += _bedtech_classic.BLOCKS
+BLOCKS += _rmbed.BLOCKS
 BLOCKS += _dreamlab.BLOCKS
 BLOCKS += _tss_remote.BLOCKS
 

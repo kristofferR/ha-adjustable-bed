@@ -1,0 +1,9 @@
+{
+  "layouts": {
+    "fitbed": {"services": {"0000ffe0-0000-1000-8000-00805f9b34fb": ["0000ffe1-0000-1000-8000-00805f9b34fb"]}, "properties": {"0000ffe1-0000-1000-8000-00805f9b34fb": ["write", "write-without-response", "notify"]}}
+  },
+  "scenarios": {
+    "fitbed": {"bed_type": "fitbed", "protocol_variant": "single", "layout_id": "fitbed", "startup": ["async_discover_capabilities", "async_on_connect"], "cache_updates": true},
+    "fitbed:double": {"bed_type": "fitbed", "protocol_variant": "double", "layout_id": "fitbed", "startup": ["async_discover_capabilities", "async_on_connect"], "cache_updates": true, "entry_data": {"fitbed_extras": true}}
+  }
+}
