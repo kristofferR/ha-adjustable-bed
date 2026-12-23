@@ -1,8 +1,9 @@
 {
   "layouts": {
-    "silvermotion": {"services": {"b9934c43-5c91-462b-80a1-30fccc29d758": ["b9934c44-5c91-462b-80a1-30fccc29d758"]}, "properties": {"*": ["write-without-response", "notify"]}}
+    "silvermotion": {"services": {"b9934c43-5c91-462b-80a1-30fccc29d758": ["b9934c44-5c91-462b-80a1-30fccc29d758"]}, "properties": {"b9934c44-5c91-462b-80a1-30fccc29d758": ["write-without-response", "notify"]}, "descriptors": {"b9934c44-5c91-462b-80a1-30fccc29d758": ["00002902-0000-1000-8000-00805f9b34fb"]}}
   },
   "scenarios": {
-    "silvermotion": {"bed_type": "silvermotion", "entry_data": {"product_type": "queen", "has_massage": true}}
+    "silvermotion": {"bed_type": "silvermotion", "entry_data": {"product_type": "queen", "has_massage": true}, "environment": {"queue_empty": true, "serialize_commands": true, "preserve_hass_data": true}},
+    "silvermotion:no_ack": {"bed_type": "silvermotion", "entry_data": {"product_type": "queen", "has_massage": true}, "layout_id": "silvermotion", "receiver_options": {"silent": true}}
   }
 }

@@ -230,6 +230,8 @@ def runtime_variants(controllers: Iterable[BedController]) -> Iterator[BedContro
     offline configuration reaches.
     """
     from custom_components.adjustable_bed.beds.active_sleep.controller import ActiveSleepController
+    from custom_components.adjustable_bed.beds.ativita.controller import AtivitaController
+    from custom_components.adjustable_bed.beds.auto_pilot_2.controller import AutoPilotController
     from custom_components.adjustable_bed.beds.baseremote.controller import BaseRemoteController
     from custom_components.adjustable_bed.beds.cheers_smart_butler.controller import (
         CheersSmartButlerController,
@@ -241,10 +243,17 @@ def runtime_variants(controllers: Iterable[BedController]) -> Iterator[BedContro
     from custom_components.adjustable_bed.beds.dreamsense.flexx_motion import FlexxMotionController
     from custom_components.adjustable_bed.beds.dreamsense.likimio import LikimioController
     from custom_components.adjustable_bed.beds.dreamsense.muuegm import MuuegmController
+    from custom_components.adjustable_bed.beds.dreamsense.xpbase import XPBaseController
     from custom_components.adjustable_bed.beds.ergobq.controller import ErgoBQController
-    from custom_components.adjustable_bed.beds.fsm_relax.caresse import CaresseController
+    from custom_components.adjustable_bed.beds.fsm_relax.caresse import KeyboardController
     from custom_components.adjustable_bed.beds.fsm_relax.controller import FsmRelaxSetup
     from custom_components.adjustable_bed.beds.harlequin import HarlequinController
+    from custom_components.adjustable_bed.beds.ictrl_x1 import ICtrlX1Controller
+    from custom_components.adjustable_bed.beds.jiecang.avanti import AvantiController
+    from custom_components.adjustable_bed.beds.jiecang.dream_motion import DreamMotionController
+    from custom_components.adjustable_bed.beds.jiecang.dream_relax import DreamRelaxController
+    from custom_components.adjustable_bed.beds.jiecang.lea import LeaController
+    from custom_components.adjustable_bed.beds.jiecang.vitapur import VitapurController
     from custom_components.adjustable_bed.beds.keeson.enso import EnsoController
     from custom_components.adjustable_bed.beds.keeson.ergosportive import ErgoSportiveController
     from custom_components.adjustable_bed.beds.langjue import LangjueController
@@ -278,6 +287,7 @@ def runtime_variants(controllers: Iterable[BedController]) -> Iterator[BedContro
     from custom_components.adjustable_bed.beds.richmat_mh.app_controller import (
         RichmatMHAppController,
     )
+    from custom_components.adjustable_bed.beds.rmcontrol.apps import RemoteAppController
     from custom_components.adjustable_bed.beds.ruf_richmat.controller import RufRichmatController
     from custom_components.adjustable_bed.beds.simmons_blue import SimmonsBlueController
     from custom_components.adjustable_bed.beds.sleeptracker.controller import SleeptrackerController
@@ -299,6 +309,7 @@ def runtime_variants(controllers: Iterable[BedController]) -> Iterator[BedContro
     from custom_components.adjustable_bed.beds.truemotion.controller import TrueMotionController
     from custom_components.adjustable_bed.beds.vibradorm.app import VibradormAppController
     from custom_components.adjustable_bed.beds.vmatbasic.controller import VMatBasicController
+    from custom_components.adjustable_bed.beds.zleep.controller import ZleepController
     from custom_components.adjustable_bed.codec import active_sleep as active_sleep_codec
     from custom_components.adjustable_bed.const import DORSAL_ROOMI_S655_PLUS
     from custom_components.adjustable_bed.profiles import (
@@ -312,6 +323,7 @@ def runtime_variants(controllers: Iterable[BedController]) -> Iterator[BedContro
     )
     from custom_components.adjustable_bed.profiles import langjue as langjue_profiles
     from custom_components.adjustable_bed.profiles import vmatbasic as vmat_profiles
+    from custom_components.adjustable_bed.profiles.auto_pilot_2 import MODELS as AUTO_PILOT_MODELS
     from custom_components.adjustable_bed.profiles.awmotion import PROFILES as AWMOTION_PROFILES
     from custom_components.adjustable_bed.profiles.dreamsense import PROFILES as DREAMSENSE_PROFILES
     from custom_components.adjustable_bed.profiles.enso import PROFILES as ENSO_PROFILES
@@ -320,6 +332,7 @@ def runtime_variants(controllers: Iterable[BedController]) -> Iterator[BedContro
         LAYOUTS as SIMMONS_BLUE_LAYOUTS,
     )
     from custom_components.adjustable_bed.profiles.suta import ROUTES as SUTA_ROUTES
+    from custom_components.adjustable_bed.profiles.zleep import Feature as ZleepFeature
 
     def variant(controller: BedController, **attributes: object) -> BedController:
         clone = copy.copy(controller)
@@ -332,6 +345,24 @@ def runtime_variants(controllers: Iterable[BedController]) -> Iterator[BedContro
 
     dorsal_catalog_covered = False
     for controller in controllers:
+        if isinstance(controller, AutoPilotController):
+            yield variant(controller, profile=AUTO_PILOT_MODELS["WTC-X6A"])
+        if isinstance(controller, AtivitaController):
+            status = controller.profile.new_status()
+            for frame in (b"MECC0CB0PC0PB0", b"V2", b"#P1"):
+                status.receive(frame)
+            yield variant(controller, status=status)
+        if isinstance(controller, AvantiController):
+            yield variant(controller, _layout_verified=True, _alarm_visible=True, _human_visible=controller.model.human)
+        if isinstance(controller, (DreamMotionController, VitapurController)):
+            yield variant(
+                controller, _layout_verified=True, _alarm_visible=True, _human_visible=True,
+                _has_light=True, _has_massage=True,
+            )
+        if isinstance(controller, (DreamRelaxController, LeaController)):
+            yield variant(controller, _layout_verified=True)
+        if isinstance(controller, ICtrlX1Controller):
+            yield variant(controller, session=replace(controller.session, layout=controller.profile.layouts[4]))
         if isinstance(controller, ErgoSportiveController):
             yield ErgoSportiveController(
                 controller._coordinator,
@@ -354,7 +385,7 @@ def runtime_variants(controllers: Iterable[BedController]) -> Iterator[BedContro
             sleep = HarlequinController(controller._coordinator, harlequin.PROFILES["xiaobao_split"])
             sleep._settings.slow_supported = True
             yield sleep
-        if isinstance(controller, CaresseController):
+        if isinstance(controller, KeyboardController):
             for keys in (2, 4, 6, 8):
                 capabilities = bytes((2, keys, 1, 0, 8))
                 yield variant(controller, _capabilities=capabilities, setup=FsmRelaxSetup("chair"))
@@ -390,6 +421,8 @@ def runtime_variants(controllers: Iterable[BedController]) -> Iterator[BedContro
         yield controller
         if isinstance(controller, ErgoBQController):
             yield variant(controller, axes=(1, 2, 3, 4))
+        if isinstance(controller, ZleepController):
+            yield variant(controller, features=set(ZleepFeature))
         if isinstance(controller, RestonicController):
             for layout in ("lombar", "infinity"):
                 yield RestonicController(controller._coordinator, branch="box24", layout=layout)
@@ -409,6 +442,9 @@ def runtime_variants(controllers: Iterable[BedController]) -> Iterator[BedContro
             yield from (variant(controller, _layout=layout) for layout in SIMMONS_BLUE_LAYOUTS.values())
         if isinstance(controller, SmartBaseController):
             yield variant(controller, _flags={"led_on", "alarm"})
+        if isinstance(controller, RemoteAppController):
+            # The bed answered the light and clock questions.
+            yield variant(controller, _reported_capabilities={"light", "alarm"})
         if isinstance(controller, SmartBedController) and controller.protocol == 5:
             yield variant(controller, _sonic=True, _rgb=True, _motors=5)
         if isinstance(controller, CheersSmartButlerController):
@@ -442,6 +478,8 @@ def runtime_variants(controllers: Iterable[BedController]) -> Iterator[BedContro
         elif isinstance(controller, LikimioController):
             yield variant(controller, _known={"light"})
             yield variant(controller, profile=likimio.PROFILES[likimio.NO_PRODUCT], _known={"clock"})
+        elif isinstance(controller, XPBaseController):
+            yield variant(controller, _known={"light"})
         elif isinstance(controller, DreamSenseController):
             for profile in DREAMSENSE_PROFILES.values():
                 yield variant(controller, profile=profile, _known={"clock", "light", "music"})

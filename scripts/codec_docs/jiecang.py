@@ -13,7 +13,7 @@ from custom_components.adjustable_bed.const import (
     JIECANG_APP_PROFILES,
 )
 from custom_components.adjustable_bed.profiles import jiecang as jiecang_profiles
-from scripts.codec_docs import _a80, _dreamotion_smart, _duroflex, _neomotion
+from scripts.codec_docs import _a80, _avanti, _dream_motion, _dream_relax, _dreamotion_smart, _duroflex, _lea, _neomotion, _vitapur
 from scripts.codec_docs._common import Block, _block, _hex, _table
 
 GUIDE = "docs/beds/jiecang.md"
@@ -64,11 +64,26 @@ _QUERY_NAMES = {
 }
 
 
+# Apps with their own bed type and generated section. They join only the transport table.
+_OWN_BED_TYPES = {
+    profile.key: (name, profile)
+    for name, profile in (
+        ("Avanti Motion", jiecang_profiles.AVANTI_MOTION),
+        ("Vitapur RisePro", jiecang_profiles.VITAPUR),
+        ("Smart Bed and Smart Bed LEA", jiecang_profiles.SMART_BED_LEA),
+        ("Dream Motion (version 2)", jiecang_profiles.DREAM_MOTION),
+        ("Dream Relax", jiecang_profiles.DREAM_RELAX),
+    )
+}
+
+
 def _profiles() -> dict[str, jiecang_profiles.JiecangProfile]:
     return {"legacy": jiecang_profiles.LEGACY, **jiecang_profiles.APP_PROFILES}
 
 
 def _name(key: str) -> str:
+    if key in _OWN_BED_TYPES:
+        return _OWN_BED_TYPES[key][0]
     return "Legacy route" if key == "legacy" else JIECANG_APP_PROFILES[key]
 
 
@@ -249,7 +264,7 @@ def render_jiecang_profiles() -> str:
 
 
 def render_jiecang_transports() -> str:
-    profiles = _profiles()
+    profiles = _profiles() | {key: profile for key, (_, profile) in _OWN_BED_TYPES.items()}
     return _block(
         _table(
             ("Selection", "Service", "Write", "Notify", "Name", "Profiles"),
@@ -612,6 +627,11 @@ BLOCKS: list[Block] = [
     (GUIDE, "jiecang-queries", render_jiecang_queries),
     (GUIDE, "jiecang-wake", render_jiecang_wake),
     (GUIDE, "beyosa", render_beyosa),
+    (GUIDE, "avanti-motion", _avanti.render),
+    (GUIDE, "vitapur-risepro", _vitapur.render),
+    (GUIDE, "smart-bed-lea", _lea.render),
+    (GUIDE, "dream-motion-2", _dream_motion.render),
+    (GUIDE, "dream-relax", _dream_relax.render),
 ]
 
 BLOCKS.append((GUIDE, 'dreamotion-smart', _dreamotion_smart.render))

@@ -508,6 +508,21 @@ def test_existing_hj_clock_and_partition_only(instant: int) -> None:
         assert op.payload == bytes.fromhex(header) + body.encode()
 
 
+def test_dock_86_lock_follows_the_bed_and_the_up_only_motor_never_sends_key_zero() -> None:
+    commands, stream = _capture("richmat_app:A5RN", 0)
+    for name in ("button:richmat_app_caf751", "lock:again"):
+        assert _frames(stream, name) == ["6e010084f3"]
+    assert [row[4] for row in stream.device if row[4].startswith("6e23")][-2:] == [
+        "6e23018416", "6e23008415",
+    ]
+    commands, stream = _capture("richmat_app:AERM", 0)
+    move = "cover:richmat_app_headAndFoot_"
+    assert _frames(stream, move + "open") == ["6e01002998"] * 9 + ["6e01006edd"]
+    assert commands[move + "close"]["intended"] == "AERM's combined motor has no Down button"
+    assert not _frames(stream, move + "close")
+    assert "6e0100006f" not in {op.payload.hex() for op in stream.operations if op.payload}
+
+
 def test_replay_catches_changed_alarm_and_target_feedback() -> None:
     snapshot = wire_store.load(family="richmat_app")
     cases = snapshot["scenarios"]

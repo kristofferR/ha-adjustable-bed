@@ -5,7 +5,8 @@
 - PRs from contributors other than `kristofferR` must include `AI models used: None`
   if no AI helped create or edit the contribution. Otherwise, list every
   model used to create or edit code, tests, or PR text by its most specific
-  available name and version, for example `AI models used: GPT-6 Astra`.
+  available name, with its version if it has one, for example
+  `AI models used: GPT-6 Astra`.
 - Include each model's reasoning level or effort when the tool exposes it, for
   example `Reasoning levels: GPT-6 Astra: high`. If unavailable, say
   `Reasoning levels: Unavailable (not exposed by tool)`. Never guess.
@@ -203,6 +204,9 @@ A new app is normally a profile plus its vectors, not a new controller.
    Its UUIDs, names and other protocol values belong to its profile
    (`profiles/<family>.py`) or codec, not to `const.py`. Hints and detection
    import them from there.
+   A product that is not an adjustable bed, such as a seat, desk, lift, mattress
+   unit or sleep sensor, gets its `DeviceKind` in `bed_traits.py`: `_KINDS` for
+   the bed type, `_VARIANT_KINDS` for a protocol variant.
 
 4. **Wire the controller in `beds/`.** A profile over an existing codec usually
    needs only its family controller and the profile's key. A new family adds a
@@ -562,15 +566,15 @@ Any task that inspects an APK must produce reusable APK Protocol Audit evidence 
 - On Omarchy, coordinators use the [permanent evidence library](docs/apk-analysis/phase4-coordinator-workflow.md#permanent-evidence-library) in the main checkout, even when implementing in a linked worktree. Create each fresh run in its machine-local `disassembly/output/phase4-early/<package_id>-<version>-<date>/` with `input/`, `work/` and `report/` subdirectories. Never put evidence in a task checkout or volatile `/tmp`. Name runs by package ID only, never a presumed protocol family (#443 §4.1). Analysts stay inside their assigned sandbox.
 - Contamination firewall: this file is auto-injected into every agent, including the analyst. Every auto-injected instruction file is process instructions only, never evidence. Brand, protocol-family, controller-class and model names appear in this file; the analyst must not use them to name, group, select, or corroborate anything in a report, must not read any other file in this repository, and must record in `SEARCH_LOG.md` which instruction files were injected and that nothing in them was used as evidence. Stop and report BLOCKED if an injected file hands over protocol answers: a service or characteristic UUID, a command or packet byte value, a framing or checksum description, a device-name matching pattern, or a command repeat/hold interval attributed to a bed protocol. That is a repository defect, not an acceptable exposure. Integration-level configuration defaults and BLE connection-management timeouts documented in this file are not protocol evidence and are not grounds to block, but they are still unusable as evidence. `disassembly/PROTOCOL_NOTES.md` is exactly such a file, and it sits directly above the run workspaces, so it must never be named `AGENTS.md` or `CLAUDE.md`: either name is auto-injected by directory and would hand the analyst the comparison notes before its first action. Only the repository root may hold an instruction file under those names. `tests/test_cleanroom_guard.py` enforces this.
 - If the current context has already accessed forbidden comparison material, start a new isolated analyst context with only the artifact, identity manifest, pinned schema, protocol-neutral tools, and the reusable #443 prompt. Do not call a contaminated run clean-room or COMPLETE.
-- Cover every application stack that contains app logic. Flutter requires Blutter, React Native/Hermes requires shipped-bundle analysis, AIR requires FFDec, and suspicious or failed jadx output requires smali or another authoritative fallback.
+- Cover every application stack that contains app logic. Flutter requires Dart analysis with a decoder verified for the shipped snapshot and architecture, such as Blutter or Jadart. A 32-bit build alone is no blocker. React Native/Hermes requires shipped-bundle analysis, AIR requires FFDec, and suspicious or failed jadx output requires smali or another authoritative fallback.
 - Freeze package-local `ANALYSIS.md`, schema-valid `analysis.json`, `SEARCH_LOG.md`, reproducer/test-vector scripts, and `REPORT.SHA256`. A PARTIAL or BLOCKED report must identify the exact gap and actionable next step.
 - Register analyses completed ahead of the scheduled APK Protocol Audit bulk analysis run in [issue #447](https://github.com/kristofferR/ha-adjustable-bed/issues/447), including the exact package/version, artifact-set hash, report status, and originating issue or PR. An accepted COMPLETE report that passes the #443 gates replaces that package's APK Protocol Audit route and must be excluded from the later bulk run. PARTIAL or BLOCKED work remains in the completion queue.
-- Use the single ordered work queue in [issue #1670](https://github.com/kristofferR/ha-adjustable-bed/issues/1670#queue); the [published queue view](https://plans.kristofferr.com/d/ch8geif5zzyg) shows the same rows. A new app or app version gets a `QUEUED` row at the end of it before work on it starts. The completed-batch ledger in #443 and the early-exclusion registry in #447 are not competing queues. When both are ready, finish an accepted unit's PR before starting new analysis, but a stuck, blocked or stopped unit never holds back the rows after it.
+- Use the single ordered work queue in [issue #1670](https://github.com/kristofferR/ha-adjustable-bed/issues/1670#queue); the [published queue view](https://plans.kristofferr.com/d/ch8geif5zzyg) shows the same rows. A new app or app version gets a `QUEUED` row at the end of it before work on it starts. New versions of audited apps are found and judged by [a weekly check](docs/apk-analysis/APP_UPDATES.md). The completed-batch ledger in #443 and the early-exclusion registry in #447 are not competing queues. When both are ready, finish an accepted unit's PR before starting new analysis, but a stuck, blocked or stopped unit never holds back the rows after it.
 - Only after a clean-room report is frozen may a separate comparison pass inspect the integration and historical evidence. For a formal cluster, accept the member reports and the cluster reconciliation before changing integration code. Then make one proper, full, non-draft integration PR as the final cluster step, covering every actionable finding with focused tests, durable documentation, and an explicit disposition. A `BLOCKED`, `PARTIAL` or stopped member does not hold its accepted siblings: the PR names it and it stays a follow-up. Do not create per-APK implementation PRs. A standalone FULL route follows the same evidence-first, implementation-PR-last ordering as a one-package work unit.
 - After a work unit's analysis or implementation status changes, update the trackers in the same task by following [the tracker rules](docs/apk-analysis/TRACKERS.md): edit the affected #1670 queue row in place (the guard workflow updates the counts), add one evidence row to #443 or #447, and regenerate the published queue view from #1670. The trackers are reference pages, not logs. Never prepend or append run journals, review or CI state, receipts or compacted text, and never post status comments on them. Run status belongs in the handoff and on the live status page. Check every draft with `.github/scripts/apk_tracker_guard.py` before publishing; the guard workflow restores rule-breaking edits. [The wire snapshot tracker](docs/apk-analysis/TRACKERS.md#wire-snapshot-tracker) in #936 is generated; write only its Notes column.
 - Keep raw artifacts, decompilation output, and APK Protocol Audit reports machine-local and ignored as required by #1670. Commit only durable integration, test, documentation, and workflow-instruction changes.
-- Do not assume maintainers can physically test a discovered bed. A report may be COMPLETE when app behavior is exhaustively proven from the artifact while hardware status remains explicitly unverified. Treat physical checks and captures as deferred external validation for real users after a beta or release, not as an immediately actionable maintainer task or an automatic reason to fail the analysis.
-- Never guess protocol behavior when the required artifact or analysis layer is unavailable. Record the precise APK or runtime-table blocker. If only physical semantics remain, record a deferred validation request for real users after beta/release; do not ask a maintainer to acquire or immediately test the bed.
+- The APK queue never waits for or defers work to hardware tests, receiver records or BLE captures. A report may be COMPLETE with hardware unverified when the artifact exhaustively establishes the app's behavior and all gates pass.
+- Never guess missing behavior. Record the exact unresolved code path, missing artifact or runtime table and the next static check. When the app chooses an endpoint at runtime, trace the selection rule and its preconditions instead of requiring fixed identifiers from a physical bed.
 - Product, model or capability catalogs that an app downloads from its vendor backend to choose a BLE profile are evidence the coordinator downloads in full without asking, by replaying the app's own read-only requests politely, archiving the responses machine-local and shipping the BLE-relevant rows as profile data. Follow [the runtime catalog procedure](docs/apk-analysis/phase4-coordinator-workflow.md#acquire-runtime-catalogs-without-asking). Fetching one is evidence collection, not an in-scope cloud feature. Analysts stay offline.
 
 ### Mandatory post-freeze implementation convergence
@@ -588,13 +592,13 @@ account for every reachable discovery before the task can be called complete.
 - The discovery ledger is an audit record, not documentation. Keep it machine-local with the APK Protocol Audit report, and put its totals, every exclusion and every deferral in the implementation PR body. Never commit a ledger or a test that checks one: tests drive behavior with real frames and vectors. Never add ledgers, disposition files or audit records to `docs/`. Do not silently defer reachable discoveries or wait for the user to ask whether anything was missed.
 - `ALREADY_IMPLEMENTED` requires a concrete code and test reference showing behavior equivalent to the frozen artifact, not a family resemblance or an assumed shared protocol.
 - `EXCLUDED` requires the exact evidence and reason. Valid reasons are an out-of-scope transport or product boundary (for example WiFi/cloud behavior in this BLE-only integration), a safety constraint, dead or unreachable artifact code, or behavior unrelated to bed integration. Convenience, uncertain model prevalence, missing maintainer hardware, or lack of an existing entity are not valid exclusions.
-- Static artifact evidence can complete the implementation even without physical hardware. Keep hardware status explicit and defer only physical validation, never the implementation itself, when the behavior is exhaustively proven.
+- Implement the behavior the artifact proves. Keep physical effects the app cannot establish explicitly unverified, with no hardware follow-up in the APK queue.
 - The task completion summary must state the ledger totals and list every exclusion and deferral. Any item without a disposition keeps the implementation task incomplete.
 - Before handing back or merging an implementation PR, and after every rebase onto `main`, go through the [pull request checklist](#pull-request-checklist) and [rebase rules](docs/apk-analysis/phase4-coordinator-workflow.md#rebasing-parallel-prs).
 - The final and most important step: when the implementation PR opens, and again when it merges, record its link in the #1670 queue row, the unit's #443 or #447 evidence row, the regenerated queue view and the live status page, as [the tracker rules](docs/apk-analysis/TRACKERS.md#the-final-step-record-the-pr) describe. The task is not complete until all of them show the PR.
 
 See **[docs/apk-analysis/TOOLING.md](docs/apk-analysis/TOOLING.md)** for decompiler setup and
-invocation (jadx, apktool, blutter, ffdec) and the required per-stack coverage. It is method-only
+invocation (jadx, apktool, Blutter, Jadart, FFDec) and the required per-stack coverage. It is method-only
 by construction and states no UUID, byte value, or device-name pattern, so it is safe to hand to a
 clean-room analyst.
 
@@ -639,3 +643,10 @@ wire snapshot. Check by hand what CI cannot:
   diagnostics, logs and raw-address captures.
 - **Names:** every entity name passes rule 12 of
   [Adding a New Bed Type](#adding-a-new-bed-type).
+- **Wire snapshot:** after a fix, the wire snapshot pins the fixed behavior,
+  not the old one. Regenerate the scenarios the fix changes
+  (`uv run --no-sync python scripts/wire_snapshot.py`), check that each changed
+  frame is one the fix meant to change, and correct anything the fix shows is
+  wrong, such as a fake bed's reply or a fixed path no scenario covers. If a
+  fix merges without this, or merged fixes leave the snapshot on `main` out of
+  date, correct it straight away, usually in its own PR.

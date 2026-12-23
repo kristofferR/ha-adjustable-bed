@@ -857,9 +857,9 @@ class TestSleepNumberMcrCoordinatorLifecycle:
             assert connect.await_count == (1 if recovers else 0)
         coordinator._cancel_auto_reconnect()
 
-    @pytest.mark.parametrize("command_running", [False, True])
+    @pytest.mark.parametrize("command", ["none", "running", "arrives"])
     async def test_auto_reconnect_ignores_stop_left_over_from_idle(
-        self, hass: HomeAssistant, command_running: bool
+        self, hass: HomeAssistant, command: str
     ):
         """An idle STOP must not cancel the next auto-reconnect's initialization."""
         entry = MockConfigEntry(
@@ -883,14 +883,45 @@ class TestSleepNumberMcrCoordinatorLifecycle:
             seen.append(coordinator.cancel_command.is_set())
             return True
 
-        coordinator._async_connect_locked = _connect
-        if command_running:
+        coordinator._async_connect_link_locked = _connect
+        if command == "running":
             async with coordinator._command_lock:
                 await coordinator._async_auto_reconnect()
+        elif command == "arrives":
+            async with coordinator._lock:
+                reconnect = asyncio.create_task(coordinator._async_auto_reconnect())
+                await asyncio.sleep(0)
+                await coordinator._command_lock.acquire()
+            await reconnect
+            coordinator._command_lock.release()
         else:
             await coordinator._async_auto_reconnect()
         # A running command still owns the event and its pending cancel.
-        assert seen == [command_running]
+        assert seen == [command == "running"]
+
+    async def test_connect_after_stop_initializes_the_link(
+        self,
+        hass: HomeAssistant,
+        mock_config_entry,
+        mock_coordinator_connected,
+    ):
+        """Connect outside a command must not inherit an earlier STOP's cancel (#1833)."""
+        coordinator = AdjustableBedCoordinator(hass, mock_config_entry)
+        assert await coordinator.async_connect()
+        await coordinator.async_stop_command()
+        await coordinator.async_disconnect()
+
+        cancelled: list[bool] = []
+        connect_link = coordinator._async_connect_link_locked
+
+        async def _connect(reset_timer: bool = True) -> bool:
+            cancelled.append(coordinator.cancel_command.is_set())
+            return await connect_link(reset_timer)
+
+        with patch.object(coordinator, "_async_connect_link_locked", _connect):
+            assert await coordinator.async_ensure_connected()
+        assert cancelled == [False]
+        await coordinator.async_disconnect()
 
     async def test_sleep_number_mcr_keeps_connecting_guard_through_startup_disconnect(
         self,

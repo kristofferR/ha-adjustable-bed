@@ -22,6 +22,7 @@ from homeassistant.helpers.issue_registry import (
 )
 
 from .const import DOMAIN
+from .diagnostic_payloads import PRIVATE_COMPANIES
 from .redaction import redact_text
 from .runtime_data import DomainKey, domain_registry, domain_value
 
@@ -76,7 +77,7 @@ class UnsupportedDeviceInfo:
             mfr_str = "  None"
 
         if self.service_uuids:
-            uuid_str = "\n".join(f"  - `{uuid}`" for uuid in self.service_uuids)
+            uuid_str = "\n".join(f"  - `{redact_text(uuid)}`" for uuid in self.service_uuids)
         else:
             uuid_str = "  None"
 
@@ -132,9 +133,11 @@ def capture_device_info(
         address=discovery_info.address,
         name=discovery_info.name,
         service_uuids=[str(uuid) for uuid in service_uuids] if service_uuids else [],
-        manufacturer_data={k: bytes(v) for k, v in discovery_info.manufacturer_data.items()}
-        if discovery_info.manufacturer_data
-        else {},
+        manufacturer_data={
+            k: bytes(v)
+            for k, v in (discovery_info.manufacturer_data or {}).items()
+            if k not in PRIVATE_COMPANIES
+        },
         rssi=getattr(discovery_info, "rssi", None),
     )
 

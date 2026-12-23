@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import re
 from collections.abc import Mapping
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta, timezone
 
 from custom_components.adjustable_bed import const as _const
 from custom_components.adjustable_bed.beds.casper_base import controller as casper_bed
@@ -84,8 +84,11 @@ from scripts.codec_docs import (
     _motionflex,
     _muuegm,
     _okimiki,
+    _richmat_early,
     _richmat_legacy,
     _richmat_mh_apps,
+    _richmat_remote_apps,
+    _rmbed,
     _sleepfunction,
     _tss_remote,
 )
@@ -146,7 +149,7 @@ _RICHMAT_NAMES = {
             (
                 *("Revive Control", "Best Mattress", "Blvd Home", "HARMONY", "Posh+ Lavish", "Idealbed", "Thomas Cole Sleep"),
                 *("RUF Betten", "W.Silver", "AMERICANSTAR", "Bailey", "TX"),
-                *("Nisco", "MLILY Supreme", "Bed Tech"),
+                *("Nisco", "MLILY Supreme", "Bed Tech", "DoctorSleep", "RMBed", "RMSmart Bed"),
             ),
             strict=True,
         )
@@ -175,6 +178,7 @@ _BUTTON_LABELS: dict[richmat_profiles.Button, str] = {
     "pillow_down": "Pillow down",
     "lumbar_up": "Lumbar up",
     "lumbar_down": "Lumbar down",
+    "sleep_aid": "Sleep aid",
     "flat": "Flat",
     "zero_g": "Zero-G",
     "anti_snore": "Anti-Snore",
@@ -360,6 +364,8 @@ def render_richmat_profiles() -> str:
             ("MLILY 1.0.3", "`mlily_classic`",
              ", ".join(key.upper() for key in richmat_profiles.CLASSIC_TRANSPORTS),
              "explicit remote layout", "renewable lease"),
+            ("Early remote apps", "`richmat_classic_apps`", "third service, by position",
+             "per-layout keys", "renewable lease"),
             *(
                 (
                     _RICHMAT_NAMES[key],
@@ -1681,6 +1687,7 @@ BLOCKS += THRIVESLEEP_BLOCKS
 BLOCKS += _galaxy.BLOCKS
 BLOCKS += _okimiki.BLOCKS
 BLOCKS += _richmat_mh_apps.BLOCKS
+BLOCKS += _richmat_remote_apps.BLOCKS
 
 
 def render_ruf_richmat_legacy_command_modes() -> str:
@@ -2080,8 +2087,10 @@ BLOCKS.append((GUIDE, "mlily-remote-commands", render_mlily_remote))
 BLOCKS += _sleepfunction.BLOCKS
 
 BLOCKS += _bedtech_classic.BLOCKS
+BLOCKS += _rmbed.BLOCKS
 BLOCKS += _dreamlab.BLOCKS
 BLOCKS += _tss_remote.BLOCKS
+BLOCKS += _richmat_early.BLOCKS
 
 
 BLOCKS += LP2_BLOCKS
@@ -2250,6 +2259,120 @@ BLOCKS.append((GUIDE, "baseremote", render_baseremote))
 from scripts.codec_docs import _enso2  # noqa: E402
 
 BLOCKS.append((GUIDE, "enso2", _enso2.render))
+
+
+def render_avocado_plus() -> str:
+    from custom_components.adjustable_bed.beds.richmat_app import protocol
+    from custom_components.adjustable_bed.profiles import avocado_plus as app
+
+    profile = app.PROFILE
+    assert profile.codes is not None and profile.stop is not None
+    commands = [
+        (label, code, selector)
+        for label, (selector, code) in zip(
+            ("Exit limit mode", "Check clock", "Check light", "Check music"),
+            app.STARTUP, strict=True,
+        )
+    ]
+    commands.extend((_BUTTON_LABELS[key], code, "") for key, code in profile.codes.items())
+    commands.append(("Stop", profile.stop, ""))
+    commands.extend((f"Massage {m} min", code, "") for m, code in app.TIMERS.items())
+    commands.extend((label, app.LONG_CODE, "") for label in app.LONG_KEYS.values())
+    commands.extend((f"Save {app.LABELS[key]}", code, "") for key, (_, code) in app.PRESETS.items())
+    for slot, (recall, save) in enumerate(app.MEMORY, 1):
+        commands.extend([(f"Recall memory {slot}", recall, ""), (f"Save memory {slot}", save, "")])
+
+    def alarm(code: int, enabled: bool = True) -> bytes:
+        return protocol.repeat_alarm(3, 0, 7, 30, code, protocol.repeat_mask((0, 2, 4), enabled))
+
+    return _block(
+        _table(("Local name contains", "Motor refresh"), (
+            (", ".join(f"`{term}`" for term in app.SCAN_TERMS), f"{profile.motor_repeat_ms} ms"),
+        )),
+        _table(("Transport", "Service", "Write characteristic", "Framing"), (
+            (key.upper(), f"`{route.service_uuid}`", f"`{route.write_uuid}`",
+             "Nordic" if route.single else "Richmat 6E")
+            for key, route in ((key, codec.TRANSPORTS[key]) for key in profile.transports)
+        )),
+        _table(("Action", "Nordic", "Richmat 6E"), (
+            (label, _hex(codec.function(code, action=selector, single=True)),
+             _hex(codec.function(code, action=selector)))
+            for label, code, selector in commands
+        )),
+        _table(("Clock and alarm examples", "Both encodings"), (
+            ("Sync 2026-12-15 06:07:08", _hex(codec.calendar(
+                datetime(2026, 12, 15, 6, 7, 8), build=codec.record_20_len,
+            ))),
+            ("List alarms", _hex(protocol.QUERY["alarms"])),
+            ("Delete slot 3", _hex(protocol.delete_alarm(3))),
+            *((f"Slot 3 at 07:30 Mon/Wed/Fri, `{name}`", _hex(alarm(code)))
+              for name, code in app.WAKE_ACTIONS.items()),
+            ("Disable that TV alarm", _hex(alarm(app.WAKE_ACTIONS["tv"], False))),
+        )),
+    )
+
+
+BLOCKS.append((GUIDE, "avocado-plus", render_avocado_plus))
+
+
+def render_avocado_2() -> str:
+    from custom_components.adjustable_bed.beds.richmat_app import protocol
+    from custom_components.adjustable_bed.profiles import avocado_2 as app
+    from custom_components.adjustable_bed.profiles import avocado_plus as shared
+
+    actions: dict[tuple[str, int, str], list[str]] = {}
+    for model, profile in app.PROFILES.items():
+        assert profile.codes and profile.stop
+        commands = [("Exit limit mode", 0, "deviceFunctionItemExitLimit")]
+        for prefix, probes in (("Item", app.PROBES), ("VersionOne", app.VERSION_ONE)):
+            for name, code in probes:
+                label = re.sub(r"(?<=[a-z0-9])(?=[A-Z])", " ", name).lower()
+                label = "Version 1, " + label if prefix == "VersionOne" else label.capitalize()
+                commands.append((label, code, f"deviceFunction{prefix}{name}"))
+        commands.extend((_BUTTON_LABELS[key], code, "") for key, code in profile.codes.items())
+        commands.append(("Stop motion", profile.stop, ""))
+        commands.extend((f"Massage {m} min", code, "") for m, code in shared.TIMERS.items())
+        commands.extend((f"Save {shared.LABELS[key]}", code, "")
+                        for key, (_, code) in shared.PRESETS.items() if key in profile.codes)
+        for slot, (recall, save) in enumerate(profile.memory, 1):
+            commands.extend([(f"Recall memory {slot}", recall, ""), (f"Save memory {slot}", save, "")])
+        commands.extend([("Start self-test", 16, "deviceFunctionItemSendStartDetection"),
+                         ("Stop self-test", 0, "")])
+        for command in commands:
+            actions.setdefault(command, []).append(model)
+
+    plus = app.PROFILES["P4RN"]
+    epoch, calendar = codec.time_sync(
+        datetime(2026, 12, 15, 6, 7, 8, tzinfo=UTC),
+        build=codec.record_20_len, first_hex=plus.epoch_first_hex,
+    )
+    return _block(
+        _table(("Model", "Services", "Motors", "Refresh interval"), (
+            (name, ", ".join(k.upper() for k in app.PROFILES[key].transports),
+             str(app.MOTORS[key]), f"{app.PROFILES[key].motor_repeat_ms} ms")
+            for key, name in app.PRODUCTS.items()
+        )),
+        _table(("Action", "Models", "Nordic", "Richmat 6E"), (
+            (label, "All" if len(models) == len(app.PROFILES) else ", ".join(models),
+             _hex(codec.function(code, single=True, action=selector)),
+             _hex(codec.function(code, action=selector)))
+            for (label, code, selector), models in actions.items()
+        )),
+        _table(("P4RN clock and alarm examples", "Both encodings"), (
+            ("Epoch and zone, 2026-12-15 06:07:08 UTC", _hex(epoch)),
+            ("Local calendar", _hex(calendar)),
+            *((f"Slot 3 at 07:30 Mon/Wed/Fri, `{name}`", _hex(protocol.repeat_alarm(
+                3, 0, 7, 30, code, protocol.repeat_mask((0, 2, 4), True),
+            ))) for name, code in shared.WAKE_ACTIONS.items()),
+            ("Disable that TV alarm", _hex(protocol.repeat_alarm(
+                3, 0, 7, 30, shared.WAKE_ACTIONS["tv"], protocol.repeat_mask((0, 2, 4), False),
+            ))),
+            ("Delete slot 3", _hex(protocol.delete_alarm(3))),
+        )),
+    )
+
+
+BLOCKS.append((GUIDE, "avocado-2", render_avocado_2))
 
 
 def render_atlas_lift() -> str:
@@ -2816,3 +2939,11 @@ BLOCKS.append((GUIDE, "axisdrive-motion", render_axisdrive_motion))
 from scripts.codec_docs import _nordic_ergo  # noqa: E402
 
 BLOCKS.append((GUIDE, "nordic-ergo", _nordic_ergo.render))
+
+from scripts.codec_docs import _gmmotors_302  # noqa: E402
+
+BLOCKS.append((GUIDE, "gmmotors-302", _gmmotors_302.render))
+
+from scripts.codec_docs import _xpbase  # noqa: E402
+
+BLOCKS.append((GUIDE, "xpbase", _xpbase.render))

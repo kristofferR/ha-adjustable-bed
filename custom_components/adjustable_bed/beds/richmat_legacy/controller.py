@@ -22,6 +22,7 @@ from ...command_scheduler import (
 )
 from ...const import BED_TYPE_ZERO_G, CONF_BED_TYPE, CONF_PROTOCOL_VARIANT
 from ...errors import invalid
+from ...execution import ExecutionProfile
 from ...position_estimate import notify_untracked_preset
 from ...profiles.richmat_legacy import Action, LegacyProfile, profiles
 from ...state_keys import MASSAGE_TIMER_MINUTES
@@ -98,9 +99,12 @@ _NAMES: Final = {
     "foot massage increase pictogram": "Massage: Foot Up",
     "foot massage decrease pictogram": "Massage: Foot Down",
     "three intensity arcs": "Massage: Intensity Level 3",
+    "two intensity arcs": "Massage: Intensity Level 2",
     "one intensity arc": "Massage: Intensity Level 1",
+    "set position": "Set position",
 }
 # Labels whose meaning depends on the screen: name them by the command they send.
+# RMControl 5 numbers its keys, so its labels never reach this.
 _BY_COMMAND: Final = {
     "2": "Massage: Head Toggle", "3": "Massage: Foot Toggle",
     "4": "Massage: Intensity Up", "5": "Massage: Intensity Down",
@@ -129,6 +133,7 @@ _MH_WORDING: Final = {
     "Massage: Wave": "Wave",
     "Massage: Constant": "Constant",
     "Massage: Intensity Level 1": "Intensity 1",
+    "Massage: Intensity Level 2": "Intensity 2",
     "Massage: Intensity Level 3": "Intensity 3",
 }
 _PRESET_NAMES: Final = frozenset({
@@ -207,28 +212,10 @@ async def _pause(seconds: float, cancel: asyncio.Event) -> bool:
     return True
 
 
-class RichmatLegacyController(ProfileExecution[LegacyProfile], BedController):
-    def __init__(
-        self,
-        coordinator: AdjustableBedCoordinator,
-        *,
-        app: str | None = None,
-        code: str | None = None,
-    ) -> None:
-        super().__init__(coordinator)
-        app = app or str(coordinator.entry.data[CONF_BED_TYPE])
-        code = code or str(coordinator.entry.data[CONF_PROTOCOL_VARIANT])
-        try:
-            self.profile = profiles()[f"{app}:{code}"]
-        except KeyError as error:
-            raise ValueError(
-                "Choose an explicit app and its reachable case-sensitive prefix"
-            ) from error
-        self._link: Link | None = None
+class SingleByteController[P: ExecutionProfile](ProfileExecution[P], BedController):
+    """One live writer, with no receiver reports or generic memory slots."""
 
-    @property
-    def control_characteristic_uuid(self) -> str:
-        return TRANSPORTS["n1"].write_uuid
+    _link: Link | None = None
 
     @property
     def supports_single_address_pairing(self) -> bool:
@@ -258,6 +245,142 @@ class RichmatLegacyController(ProfileExecution[LegacyProfile], BedController):
     async def async_read_device_info(self, session: ControllerSession) -> bool:
         return True
 
+    def on_disconnect(self) -> None:
+        self._link = None
+
+    def _live(self, link: Link | None = None) -> Link:
+        current = self._link
+        if (
+            current is None
+            or (link is not None and current is not link)
+            or self._coordinator is not current.owner
+            or self._coordinator.controller is not self
+            or self.client is not current.client
+            or not current.client.is_connected
+        ):
+            raise ConnectionError("The physical bed session changed")
+        if self.command_side is not None:
+            raise ValueError("This bed has no sides. Leave out the side")
+        return current
+
+    async def _send(
+        self,
+        link: Link,
+        literal: str,
+        cancel: asyncio.Event,
+        deadline: float | None = None,
+        *,
+        repositions: bool = False,
+    ) -> bool:
+        self._live(link)
+
+        async def write() -> bool:
+            async with self._ble_lock:
+                self._live(link)
+                if cancel.is_set() or deadline is not None and monotonic() >= deadline:
+                    note_frame_skipped()
+                    return False
+                data = packet(literal)
+                self._record_command_trace(
+                    link.write.uuid, data, response=link.response, characteristic=link.write
+                )
+                if repositions and literal not in ("m", "n"):
+                    notify_untracked_preset(link.owner)
+                async with asyncio.timeout(WRITE_TIMEOUT_S):
+                    await link.client.write_gatt_char(link.write, data, response=link.response)
+                    if literal in ("m", "n"):
+                        # The wake/release gesture readies the bed; it is not the request.
+                        note_write_not_counted()
+                    else:
+                        note_frame_written(cancel)
+                return True
+
+        # Drain submitted GATT work before cleanup or releasing ownership.
+        task = asyncio.create_task(write())
+        cancelled = False
+        while not task.done():
+            try:
+                await asyncio.shield(task)
+            except asyncio.CancelledError:
+                cancelled = True
+        sent = task.result()
+        if cancelled:
+            raise asyncio.CancelledError
+        return sent
+
+    async def write_command(
+        self,
+        command: bytes,
+        repeat_count: int = 1,
+        repeat_delay_ms: int = 100,
+        cancel_event: asyncio.Event | None = None,
+    ) -> None:
+        raise NotImplementedError("Use a declared app control")
+
+    async def stop_all(self) -> None:
+        await self._send(self._live(), "n", asyncio.Event())
+
+    async def move_back_stop(self) -> None:
+        await self.stop_all()
+
+    move_head_stop = move_legs_stop = move_feet_stop = move_back_stop
+
+    async def _axis(self, axis: str, up: bool) -> None:
+        spec = next((s for s in self.motor_control_specs if s.key == axis), None)
+        if spec is None:
+            raise NotImplementedError("This profile has no matching direction control")
+        await (spec.open_fn(self) if up else spec.close_fn(self))
+
+    async def move_back_up(self) -> None:
+        await self._axis("back", True)
+
+    async def move_back_down(self) -> None:
+        await self._axis("back", False)
+
+    move_head_up = move_back_up
+    move_head_down = move_back_down
+
+    async def move_legs_up(self) -> None:
+        await self._axis("legs", True)
+
+    async def move_legs_down(self) -> None:
+        await self._axis("legs", False)
+
+    move_feet_up = move_legs_up
+    move_feet_down = move_legs_down
+
+    async def preset_flat(self) -> None:
+        raise NotImplementedError("Use the exact app-labelled control")
+
+    async def preset_memory(self, memory_num: int) -> None:
+        raise NotImplementedError("Use the displayed slot's app-labelled control")
+
+    async def program_memory(self, memory_num: int) -> None:
+        raise NotImplementedError("Use the displayed slot's dedicated Save control")
+
+
+class RichmatLegacyController(SingleByteController[LegacyProfile]):
+    def __init__(
+        self,
+        coordinator: AdjustableBedCoordinator,
+        *,
+        app: str | None = None,
+        code: str | None = None,
+    ) -> None:
+        super().__init__(coordinator)
+        app = app or str(coordinator.entry.data[CONF_BED_TYPE])
+        code = code or str(coordinator.entry.data[CONF_PROTOCOL_VARIANT])
+        try:
+            self.profile = profiles()[f"{app}:{code}"]
+        except KeyError as error:
+            raise ValueError(
+                "Choose an explicit app and its reachable case-sensitive prefix"
+            ) from error
+
+    @property
+    def control_characteristic_uuid(self) -> str:
+        return TRANSPORTS["n1"].write_uuid
+
     async def async_on_connect(self, session: ControllerSession) -> None:
         # These apps consume no notifications and require no authentication or query.
         await self.start_notify()
@@ -267,6 +390,9 @@ class RichmatLegacyController(ProfileExecution[LegacyProfile], BedController):
                 await self._send(self._live(), literal, asyncio.Event())
             except (BleakError, ConnectionError, TimeoutError, OSError):
                 _LOGGER.debug("Unable to send the screen-entry marker", exc_info=True)
+
+    async def stop_notify(self) -> None:
+        self.on_disconnect()
 
     async def start_notify(self, callback: Callable[[str, float], None] | None = None) -> None:
         self.on_disconnect()
@@ -299,27 +425,6 @@ class RichmatLegacyController(ProfileExecution[LegacyProfile], BedController):
             {screen: now for screen, _, _ in self.profile.schedules},
             response,
         )
-
-    async def stop_notify(self) -> None:
-        self.on_disconnect()
-
-    def on_disconnect(self) -> None:
-        self._link = None
-
-    def _live(self, link: Link | None = None) -> Link:
-        current = self._link
-        if (
-            current is None
-            or (link is not None and current is not link)
-            or self._coordinator is not current.owner
-            or self._coordinator.controller is not self
-            or self.client is not current.client
-            or not current.client.is_connected
-        ):
-            raise ConnectionError("The physical bed session changed")
-        if self.command_side is not None:
-            raise ValueError("This bed has no sides. Leave out the side")
-        return current
 
     @property
     def held_control_options(self) -> tuple[str, ...]:
@@ -390,6 +495,7 @@ class RichmatLegacyController(ProfileExecution[LegacyProfile], BedController):
                 or action.key in timers
                 or not sent - {"m", "n"}
                 or action.label == "Tilt ZG selector (mode 2)"
+                or action.action_only
             ):
                 continue
             for variant in _variants(action):
@@ -400,7 +506,7 @@ class RichmatLegacyController(ProfileExecution[LegacyProfile], BedController):
                     label = shown
                     if program:
                         label = ("Save to " if name.startswith("Memory") else "Save ") + shown
-                    if program or zero_g and label.startswith("Save "):
+                    if program or label.startswith("Save "):
                         kind: Kind | None = Kind.SAVE
                     elif action.motion:
                         kind = Kind.MOTOR
@@ -418,7 +524,7 @@ class RichmatLegacyController(ProfileExecution[LegacyProfile], BedController):
                         kind = Kind.LIGHT
                     else:
                         kind = None
-                    confirm = action.destructive or zero_g and program
+                    confirm = action.destructive or self.profile.strict and program
                     press = partial(_press, control=control, program=program)
                     specs.append(
                         catalog_button(
@@ -460,6 +566,11 @@ class RichmatLegacyController(ProfileExecution[LegacyProfile], BedController):
             for axis, names in (
                 ("back", ("head up", "head down")),
                 ("legs", ("foot up", "foot down")),
+                # A four-section remote pictures each section on its own row.
+                ("head_tilt", ("head section up", "head section down")),
+                ("back", ("back section up", "back section down")),
+                ("legs", ("leg section up", "leg section down")),
+                ("feet", ("foot section up", "foot section down")),
             ):
                 if a.motion and label in names:
                     pairs.setdefault(axis, {})[label == names[0]] = a.key
@@ -493,13 +604,15 @@ class RichmatLegacyController(ProfileExecution[LegacyProfile], BedController):
         context = current_command_context()
         if context is not None and context.lease is not None and (program or not action.motion):
             raise ValueError("Only movement controls can be held until released")
-        if self.profile.app == BED_TYPE_ZERO_G and not confirmed:
+        if self.profile.strict and not confirmed:
             self._require_save_confirmation(action, duration_ms, program=program, press=press)
         return action
 
     def _require_save_confirmation(
         self, action: Action, duration_ms: int, *, program: bool, press: bool
     ) -> None:
+        if action.label.lower() == "factory reset":
+            raise invalid("confirmation_required", action="reset the bed")
         if program or action.destructive:
             raise invalid("confirmation_required", action="save the bed position")
         # A native recall skips the programming counter. A timed hold may run it.
@@ -521,51 +634,6 @@ class RichmatLegacyController(ProfileExecution[LegacyProfile], BedController):
     async def hold_control(self, control: str, duration_ms: int) -> None:
         self.validate_hold_control(control, duration_ms)
         await self.action(control, duration_ms=duration_ms)
-
-    async def _send(
-        self,
-        link: Link,
-        literal: str,
-        cancel: asyncio.Event,
-        deadline: float | None = None,
-        *,
-        repositions: bool = False,
-    ) -> bool:
-        self._live(link)
-
-        async def write() -> bool:
-            async with self._ble_lock:
-                self._live(link)
-                if cancel.is_set() or deadline is not None and monotonic() >= deadline:
-                    note_frame_skipped()
-                    return False
-                data = packet(literal)
-                self._record_command_trace(
-                    link.write.uuid, data, response=link.response, characteristic=link.write
-                )
-                if repositions and literal not in ("m", "n"):
-                    notify_untracked_preset(link.owner)
-                async with asyncio.timeout(WRITE_TIMEOUT_S):
-                    await link.client.write_gatt_char(link.write, data, response=link.response)
-                    if literal in ("m", "n"):
-                        # The wake/release gesture readies the bed; it is not the request.
-                        note_write_not_counted()
-                    else:
-                        note_frame_written(cancel)
-                return True
-
-        # Drain submitted GATT work before cleanup or releasing ownership.
-        task = asyncio.create_task(write())
-        cancelled = False
-        while not task.done():
-            try:
-                await asyncio.shield(task)
-            except asyncio.CancelledError:
-                cancelled = True
-        sent = task.result()
-        if cancelled:
-            raise asyncio.CancelledError
-        return sent
 
     async def _release(
         self,
@@ -727,10 +795,10 @@ class RichmatLegacyController(ProfileExecution[LegacyProfile], BedController):
             # Dedicated save cancellation must never turn into short recall.
             if action.reset_counter:
                 link.counters[action.screen] = 0
-            recall = not program and (completed or self.profile.app != BED_TYPE_ZERO_G)
+            recall = not program and (completed or not self.profile.strict)
             await self._release(
                 link, phase, count, recall=recall,
-                request_cancel=cancel if self.profile.app == BED_TYPE_ZERO_G else None,
+                request_cancel=cancel if self.profile.strict else None,
                 repositions=action.repositions,
             )
         if program and not completed and not cancel.is_set():
@@ -780,56 +848,12 @@ class RichmatLegacyController(ProfileExecution[LegacyProfile], BedController):
                     link, Phases((), None, (), None, (stage.release,)), 0, recall=False
                 )
 
-    async def write_command(
-        self,
-        command: bytes,
-        repeat_count: int = 1,
-        repeat_delay_ms: int = 100,
-        cancel_event: asyncio.Event | None = None,
-    ) -> None:
-        raise NotImplementedError("Use a declared app control")
-
     async def stop_all(self) -> None:
         if self.profile.stop_control is not None:
             # A distinct Stop key on this layout uses the app's entire gesture.
             await self.action(self.profile.stop_control, press=True, cancel_event=asyncio.Event())
             return
-        await self._send(self._live(), "n", asyncio.Event())
-
-    move_head_stop = move_back_stop = move_legs_stop = move_feet_stop = stop_all
-
-    async def _axis(self, axis: str, up: bool) -> None:
-        spec = next((s for s in self.motor_control_specs if s.key == axis), None)
-        if spec is None:
-            raise NotImplementedError("This profile has no matching direction control")
-        await (spec.open_fn(self) if up else spec.close_fn(self))
-
-    async def move_back_up(self) -> None:
-        await self._axis("back", True)
-
-    async def move_back_down(self) -> None:
-        await self._axis("back", False)
-
-    move_head_up = move_back_up
-    move_head_down = move_back_down
-
-    async def move_legs_up(self) -> None:
-        await self._axis("legs", True)
-
-    async def move_legs_down(self) -> None:
-        await self._axis("legs", False)
-
-    move_feet_up = move_legs_up
-    move_feet_down = move_legs_down
-
-    async def preset_flat(self) -> None:
-        raise NotImplementedError("Use the exact app-labelled control")
-
-    async def preset_memory(self, memory_num: int) -> None:
-        raise NotImplementedError("Use the displayed slot's app-labelled control")
-
-    async def program_memory(self, memory_num: int) -> None:
-        raise NotImplementedError("Use the displayed slot's dedicated Save control")
+        await super().stop_all()
 
 
 async def build_controller(ctx: BuildContext) -> RichmatLegacyController:

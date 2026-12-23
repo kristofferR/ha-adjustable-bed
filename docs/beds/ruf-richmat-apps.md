@@ -7,6 +7,8 @@
 ## Known Models
 
 - RUF uses the fixed six-button BQRM remote, including names recognized by its app.
+  RUF beds used with DewertOkin's older app have their own
+  [RUF Betten Motor](okin-nframe.md#ruf-betten-motor) profile.
 - W.Silver Products: 508 remote models to choose from, including its B6RM, Y2RM, U1RM,
   A6RM, UFRM, A8RM, UVRM, O1RM, DIRM, FJRM, AWRM, AXRM, JPRM and ACRN choices.
 - AMERICANSTAR: 532 remote models; Bailey's Bed Control: 572; TX: 495. Setup
@@ -325,6 +327,11 @@ completion is separate. No Wi-Fi or firmware administration action is exposed.
 | Query spacing | Legacy/VER2 300 ms; VER1 400 ms |
 | Angle queries after a one-frame move | VER1: the four motor queries, 400 ms apart; VER2: motor 1 and the extended angle record, 300 ms apart |
 | Separate sleep receiver | Subscribe after 1 second; heartbeat immediately after subscription, then every 5 seconds; 300 ms setting pacing |
+
+Bailey 2i exposes Flat on the legacy and VER2 motor pages. Home Assistant sends
+one Flat frame and schedules END 100 ms later. In the VER2 app, releasing a
+tap while it is still queued sends the key once and schedules END after 120 ms.
+Releasing a tap the worker already picked up adds no second command.
 
 W.Silver legacy initialization sends only Exit One Minute and Diagnostics.
 TX omits Music USB from both initialization lists. Other apps include that

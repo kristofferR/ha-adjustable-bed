@@ -690,6 +690,10 @@ class SleepysEliteAppController(BedController):
                     continue
                 timer_code = value if type(value) is int else None
                 self._app_fields[key] = value
+                if key == "field_0x47":
+                    # The app's light flag. Kept by the coordinator, so it
+                    # outlives this controller, which each connection replaces.
+                    state_updates.append(UNDER_BED_LIGHTS_ON(value is True))
                 if isinstance(value, bool):
                     value = int(value)
                 state_updates.append(_field_key(key)(value))
@@ -1509,12 +1513,14 @@ class SleepysEliteAppController(BedController):
                     _LOGGER.debug("Sleepy's STOP cleanup failed", exc_info=True)
 
     def _massage_is_active(self) -> bool:
-        active = self._app_fields.get("field_0x4b")
-        return active is True or (type(active) is int and active > 0)
+        # HomeState's active flag comes from either reported strength. The
+        # same field offset on the device holds the light palette instead.
+        return any(self._app_fields.get(key, 0) > 0 for key in ("field_0x13", "field_0x1b"))
 
     def _light_ui_enabled(self) -> bool:
-        enabled = self._app_fields.get("field_0x53")
-        return enabled is True or (type(enabled) is int and enabled > 0)
+        # The reported palette nibble, which controls power independently of
+        # brightness, or a later On or Off sent from Home Assistant.
+        return self._coordinator.controller_state.get(UNDER_BED_LIGHTS_ON) is True
 
     async def lights_on(self) -> None:
         if self.selector in _VIEW36_SELECTORS:
@@ -1526,7 +1532,10 @@ class SleepysEliteAppController(BedController):
             with self.sent_state(UNDER_BED_LIGHTS_ON(True)):
                 await self._send36((("underbedLighting", _STEP36_MS), ("stop", 0)))
             return
-        await self.send("turnonUnderbedLighting")
+        # Counts until the bed's next report, since Home Assistant does not
+        # always receive one after its own command (#1808).
+        with self.sent_state(UNDER_BED_LIGHTS_ON(True)):
+            await self.send("turnonUnderbedLighting")
 
     async def lights_off(self) -> None:
         if self.selector in _VIEW36_SELECTORS:
@@ -1538,7 +1547,8 @@ class SleepysEliteAppController(BedController):
                     (*(("underbedLighting", _APP_REFRESH_MS),) * presses, ("stop", 0))
                 )
             return
-        await self.send("turnoffUnderbedLighting")
+        with self.sent_state(UNDER_BED_LIGHTS_ON(False)):
+            await self.send("turnoffUnderbedLighting")
         self._light_level = 0
         self._light_level_known = True
         self.forward_controller_state_updates(LIGHT_LEVEL(0))

@@ -1,0 +1,74 @@
+{
+  "layouts": {
+    "smartlife:iobed:dual": {
+      "services": {
+        "00001812-0000-1000-8000-00805f9b34fb": ["00002a4d-0000-1000-8000-00805f9b34fb"],
+        "f000ffc0-0451-4000-b000-000000000000": ["f000ffc1-0451-4000-b000-000000000000"],
+        "a3400001-6d61-4774-8265-73732d613334": [
+          "a3400002-6d61-4774-8265-73732d613334",
+          "a3400003-6d61-4774-8265-73732d613334",
+          "a3400004-6d61-4774-8265-73732d613334"
+        ]
+      },
+      "properties": {
+        "00002a4d-0000-1000-8000-00805f9b34fb": ["read", "write", "notify"],
+        "f000ffc1-0451-4000-b000-000000000000": ["write", "notify"],
+        "a3400002-6d61-4774-8265-73732d613334": ["notify"],
+        "a3400003-6d61-4774-8265-73732d613334": ["write-without-response"],
+        "a3400004-6d61-4774-8265-73732d613334": ["write"]
+      },
+      "descriptors": {
+        "00002a4d-0000-1000-8000-00805f9b34fb": ["00002902-0000-1000-8000-00805f9b34fb"],
+        "f000ffc1-0451-4000-b000-000000000000": ["00002902-0000-1000-8000-00805f9b34fb"],
+        "a3400002-6d61-4774-8265-73732d613334": ["00002902-0000-1000-8000-00805f9b34fb"]
+      }
+    },
+    "smartlife:iobed:single": {
+      "services": {
+        "0000180a-0000-1000-8000-00805f9b34fb": ["00002a24-0000-1000-8000-00805f9b34fb"],
+        "0000ffe0-0000-1000-8000-00805f9b34fb": ["0000ffe1-0000-1000-8000-00805f9b34fb"]
+      },
+      "properties": {
+        "00002a24-0000-1000-8000-00805f9b34fb": ["read"],
+        "0000ffe1-0000-1000-8000-00805f9b34fb": ["read", "write", "indicate"]
+      },
+      "descriptors": {
+        "0000ffe1-0000-1000-8000-00805f9b34fb": ["00002902-0000-1000-8000-00805f9b34fb"]
+      }
+    },
+    "smartlife:mobile": {
+      "services": {"4880c12c-fdcb-4077-8920-a450d7f9b907": ["fec26ec4-6d71-4442-9f81-55bc21d658d6"]},
+      "properties": {"*": ["write-without-response", "notify"]},
+      "descriptors": {"fec26ec4-6d71-4442-9f81-55bc21d658d6": ["00002902-0000-1000-8000-00805f9b34fb"]}
+    },
+    "smartlife": {
+      "services": {"4880c12c-fdcb-4077-8920-a450d7f9b907": ["fec26ec4-6d71-4442-9f81-55bc21d658d6"]},
+      "properties": {"*": ["write-without-response", "notify"]}
+    }
+  },
+  "scenarios": {
+    "smartlife:iobed:dual": {
+      "bed_type": "smartlife",
+      "protocol_variant": "iobed",
+      "entry_data": {"product_type": "iobed_dual"},
+      "factory_kwargs": {"device_name": "iOBED-A-78901"},
+      "cache_updates": true
+    },
+    "smartlife:iobed:single": {
+      "bed_type": "smartlife",
+      "protocol_variant": "iobed",
+      "entry_data": {"product_type": "iobed_single"},
+      "factory_kwargs": {"device_name": "iOBED-C-78901"},
+      "cache_updates": true
+    },
+    "smartlife:auto_pilot:dual": {"bed_type": "smartlife", "protocol_variant": "auto_pilot", "layout_id": "smartlife:mobile", "entry_data": {"product_type": "auto_pilot_dual"}, "factory_kwargs": {"device_name": "A-78901"}, "cache_updates": true},
+    "smartlife:auto_pilot:single": {"bed_type": "smartlife", "protocol_variant": "auto_pilot", "layout_id": "smartlife:mobile", "entry_data": {"product_type": "auto_pilot_single"}, "factory_kwargs": {"device_name": "C-78901"}, "cache_updates": true, "properties": ["notify", "write"]},
+    "smartlife:adaptive_sleep:dual": {"bed_type": "smartlife", "protocol_variant": "adaptive_sleep", "layout_id": "smartlife:mobile", "entry_data": {"product_type": "adaptive_sleep_dual"}, "factory_kwargs": {"device_name": "A-78901"}, "cache_updates": true},
+    "smartlife:adaptive_sleep:single": {"bed_type": "smartlife", "protocol_variant": "adaptive_sleep", "layout_id": "smartlife:mobile", "entry_data": {"product_type": "adaptive_sleep_single"}, "factory_kwargs": {"device_name": "C-78901"}, "cache_updates": true, "properties": ["notify", "write"]},
+    "smartlife:iobed_remote:dual": {"bed_type": "smartlife", "protocol_variant": "iobed_remote", "layout_id": "smartlife:mobile", "entry_data": {"product_type": "iobed_remote_dual"}, "factory_kwargs": {"device_name": "A-78901"}, "cache_updates": true},
+    "smartlife:iobed_remote:single": {"bed_type": "smartlife", "protocol_variant": "iobed_remote", "layout_id": "smartlife:mobile", "entry_data": {"product_type": "iobed_remote_single"}, "factory_kwargs": {"device_name": "C-78901"}, "cache_updates": true, "properties": ["notify", "write"]},
+    "smartlife": {"bed_type": "smartlife", "entry_data": {"product_type": "standard"}, "factory_kwargs": {"device_name": "abc-reset-A-78901"}},
+    "smartlife:cow": {"bed_type": "smartlife", "layout_id": "smartlife", "entry_data": {"product_type": "cow"}, "factory_kwargs": {"device_name": "cowAB78901"}},
+    "smartlife:combined": {"bed_type": "smartlife", "layout_id": "smartlife", "entry_data": {"product_type": "cow"}, "factory_kwargs": {"device_name": "cowAB78901"}, "receiver_options": {"combined": true}, "properties": ["write-without-response", "indicate"]}
+  }
+}

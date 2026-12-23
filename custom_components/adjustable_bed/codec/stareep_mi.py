@@ -60,7 +60,7 @@ def _trailer(body: bytes) -> bytes:
     return bytes.fromhex(digits)[::-1]
 
 
-def _frame(*elements: bytes, preserve_ciphertext: bool = False) -> bytes:
+def frame(*elements: bytes, preserve_ciphertext: bool = False) -> bytes:
     body = b"".join(bytes((len(element) + 1,)) + element for element in elements)
     plain = bytes((len(body) + 1,)) + body
     padder = padding.PKCS7(128).padder()
@@ -77,15 +77,15 @@ def _frame(*elements: bytes, preserve_ciphertext: bool = False) -> bytes:
 
 def mattress_frame(*elements: bytes) -> bytes:
     """Luna's Meimeng variant carries a full AES block and a two-byte CRC."""
-    return _frame(*elements, preserve_ciphertext=True)
+    return frame(*elements, preserve_ciphertext=True)
 
 
-BASE_QUERY: Final = _frame(b"\x34\x00", b"\x35\x00")
-THERMAL_QUERY: Final = _frame(b"\x35\x00")
+BASE_QUERY: Final = frame(b"\x34\x00", b"\x35\x00")
+THERMAL_QUERY: Final = frame(b"\x35\x00")
 WRITE_SIZE: Final = len(BASE_QUERY)
-STRETCH_RAISE: Final = _frame(bytes.fromhex("181014ffff0101"))
-STRETCH_FLAT: Final = _frame(bytes.fromhex("18000000000101"))
-STRETCH_STOP: Final = _frame(bytes.fromhex("9200000000"))
+STRETCH_RAISE: Final = frame(bytes.fromhex("181014ffff0101"))
+STRETCH_FLAT: Final = frame(bytes.fromhex("18000000000101"))
+STRETCH_STOP: Final = frame(bytes.fromhex("9200000000"))
 LULLABY_OPCODE: Final = 0xA9
 
 
@@ -104,7 +104,7 @@ def lullaby_settings(values: dict[LullabyField, int]) -> bytes:
     payload = bytearray(b"\xff" * 8)
     for field, value in values.items():
         payload[field] = value
-    return _frame(bytes((LULLABY_OPCODE,)) + payload)
+    return frame(bytes((LULLABY_OPCODE,)) + payload)
 
 
 LULLABY_STANDARD_SETTINGS: Final = {
@@ -113,7 +113,7 @@ LULLABY_STANDARD_SETTINGS: Final = {
     LullabyField.MAXIMUM_BRIGHTNESS: 0,
     LullabyField.MINIMUM_BRIGHTNESS: 100,
 }
-LULLABY_STANDARD: Final = _frame(
+LULLABY_STANDARD: Final = frame(
     bytes((LULLABY_OPCODE, 0xFF, *LULLABY_STANDARD_SETTINGS.values(), 1, 12, 4))
 )
 
@@ -124,22 +124,22 @@ def motor(slot: int, motion: Motion) -> bytes:
         raise ValueError("Expected the back or leg motor slot")
     slots = bytearray(b"\xff" * 4)
     slots[slot] = motion
-    return _frame(b"\x92" + slots)
+    return frame(b"\x92" + slots)
 
 
 def recall(preset: Preset) -> bytes:
-    return _frame(bytes((0x53, preset, 0xFF)))
+    return frame(bytes((0x53, preset, 0xFF)))
 
 
 def comfort_mode(mode: ComfortMode) -> bytes:
-    return _frame(bytes((0x68, 0xFF, mode, 0xFF)), bytes((0x69, 0xFF, mode, 0xFF)))
+    return frame(bytes((0x68, 0xFF, mode, 0xFF)), bytes((0x69, 0xFF, mode, 0xFF)))
 
 
 def night_light(on: bool, level: int, minutes: int) -> bytes:
     payload = (
         bytes((1, level)) + (minutes or 0xFFFF).to_bytes(2, "big") if on else b"\x00\xff\xff\xff"
     )
-    return _frame(b"\xac" + payload)
+    return frame(b"\xac" + payload)
 
 
 def night_state(payload: bytes) -> tuple[bool, int | None, int | None] | None:
@@ -174,19 +174,19 @@ class ThermalState:
 def thermal_power(side: ThermalSide, on: bool) -> bytes:
     zones = bytearray(b"\xff\xff")
     zones[side] = int(on)
-    return _frame(b"\xe0" + zones)
+    return frame(b"\xe0" + zones)
 
 
 def thermal_target(side: ThermalSide, celsius: float) -> bytes:
     if not 16 <= celsius <= 40:
         raise ValueError("Expected a temperature between 16 and 40 °C")
-    return _frame(bytes((0xE1, side)) + round(celsius * 10).to_bytes(2, "big"))
+    return frame(bytes((0xE1, side)) + round(celsius * 10).to_bytes(2, "big"))
 
 
 def thermal_adjustment(side: ThermalSide, mode: ThermalAdjustment) -> bytes:
     zones = bytearray(b"\xff\xff")
     zones[side] = mode
-    return _frame(b"\xf0" + zones)
+    return frame(b"\xf0" + zones)
 
 
 def thermal_adjustment_state(payload: bytes) -> tuple[tuple[ThermalSide, ThermalAdjustment], ...]:
@@ -216,7 +216,10 @@ type Elements = tuple[tuple[int, bytes], ...]
 
 
 def _elements(frame: bytes, *, allow_partial: bool = False) -> Elements:
-    cipher = frame[3:-2]
+    return _decrypt(frame[3:-2], allow_partial=allow_partial)
+
+
+def _decrypt(cipher: bytes, *, allow_partial: bool, slice_total: bool = False) -> Elements:
     if not cipher or len(cipher) % _BLOCK_BYTES:
         return ()
     try:
@@ -226,6 +229,8 @@ def _elements(frame: bytes, *, allow_partial: bool = False) -> Elements:
         plain = unpadder.update(padded) + unpadder.finalize()
     except ValueError:
         return ()
+    if slice_total and plain:
+        plain = plain[:plain[0]]
     return _plain_elements(plain, 1, allow_partial=allow_partial)
 
 
@@ -317,3 +322,69 @@ class BaseNotifications:
             for elements in self._stream.feed(data)
             if (state := base_state(elements)) is not None
         )
+
+
+class SensaiNotifications:
+    """Only a short continuation dispatches this app's encrypted records."""
+
+    def __init__(self) -> None:
+        self._buffer = bytearray()
+
+    def feed(self, data: bytes) -> Elements:
+        if data.startswith(_HEADER):
+            self._buffer = bytearray(data[:255]) if len(data) <= 255 else bytearray()
+            return ()
+        if not self._buffer or not data:
+            return ()
+        if len(self._buffer) + len(data) > 255:
+            self._buffer.clear()
+            return ()
+        self._buffer.extend(data)
+        if len(data) >= 20:
+            return ()
+        size = self._buffer[2] - 5
+        if len(self._buffer) < size:
+            size = len(self._buffer) - 5
+        if not 0 < size <= len(self._buffer) - 3:
+            return ()
+        return _decrypt(bytes(self._buffer[3:3 + size]), allow_partial=True, slice_total=True)
+
+
+def standard_trailer(packet: bytes) -> bytes:
+    """AI MATTRESS retains minimal unsigned ciphertext, but always sends both CRC bytes."""
+    return packet[:-2] + _crc(packet[:-2]).to_bytes(2, "little")
+
+
+class MattressNotifications:
+    """AI MATTRESS scans for AA10 and resynchronizes one byte after a bad checksum."""
+
+    def __init__(self) -> None:
+        self._buffer = bytearray()
+
+    def feed(self, data: bytes) -> Elements:
+        buf = self._buffer
+        if len(buf) > 1024:
+            buf.clear()
+        buf.extend(data)
+        records = []
+        while buf:
+            start = buf.find(_HEADER)
+            if start < 0:
+                del buf[:len(buf) - int(buf[-1] == 0xAA)]
+                break
+            del buf[:start]
+            if len(buf) < 3:
+                break
+            size = buf[2]
+            if size < 5:
+                del buf[:2]
+                continue
+            if len(buf) < size:
+                break
+            packet = bytes(buf[:size])
+            if standard_trailer(packet) != packet:
+                del buf[0]
+                continue
+            del buf[:size]
+            records.extend(_decrypt(packet[3:-2], allow_partial=True, slice_total=True))
+        return tuple(records)

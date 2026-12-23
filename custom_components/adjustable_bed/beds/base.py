@@ -41,6 +41,8 @@ from ..alarm_table import (
     WeeklyAlarmRecord as WeeklyAlarmRecord,
 )
 from ..bed_traits import BedTraits
+from ..codec import cheerssleep as cheerssleep_codec
+from ..codec import relax_remote as relax_remote_codec
 from ..command_scheduler import (
     Delivery,
     command_frames_not_counted,
@@ -219,6 +221,10 @@ class BedController(GattWriter):
             data: The raw notification data bytes.
             log_payload: Include bytes in debug logs. Private channels log only their length.
         """
+        if characteristic_uuid.lower() == cheerssleep_codec.NOTIFY:
+            # Several apps share this channel, so a bed can report a sleeper's rates
+            # whichever app it is set up with.
+            log_payload = log_payload and not relax_remote_codec.private_notification(data)
         _LOGGER.debug(
             "GATT notify from %s (%s): %s",
             self._coordinator.address,
@@ -279,6 +285,14 @@ class BedController(GattWriter):
         return False
 
     @property
+    def side_stop_ends_other_hold(self) -> bool:
+        """Whether one side's STOP ends a hold on the other side of a one-address pair.
+
+        Otherwise that STOP waits for the hold, up to its ceiling.
+        """
+        return False
+
+    @property
     def reconnect_for_explicit_stop(self) -> bool:
         """Whether a released paired side must reconnect for a user-requested STOP."""
         return False
@@ -324,6 +338,14 @@ class BedController(GattWriter):
     def stream_tick_s(self) -> float:
         """Refresh interval of a merged stream's composed frames."""
         raise NotImplementedError("This controller does not compose concurrent motors")
+
+    @property
+    def stream_press_ms(self) -> int | None:
+        """How long a cover press moves its motor as a stream member.
+
+        ``None`` runs the press as its own serial command, behind any other motor.
+        """
+        return None
 
     @property
     def stream_deadline(self) -> float | None:
@@ -422,6 +444,11 @@ class BedController(GattWriter):
         STOP and in-flight cleanup still use their captured connection.
         """
         return False
+
+    @property
+    def uses_ble_connection(self) -> bool:
+        """Whether connection controls and a BLE connection sensor make sense."""
+        return True
 
     @property
     def requires_disconnected_transport(self) -> bool:
@@ -1417,6 +1444,11 @@ class BedController(GattWriter):
         """
         return ()
 
+    @property
+    def normal_controls_available(self) -> bool:
+        """Whether the live session admits ordinary controls beyond STOP and connection."""
+        return True
+
     def controller_button_available(self, key: str) -> bool:
         """Whether a named action remains valid for current discovered capabilities."""
         return True
@@ -1494,6 +1526,11 @@ class BedController(GattWriter):
         does not identify it (a handset, a model selection, an alias-free profile)."""
         return None
 
+    @property
+    def explicit_app_state_writes(self) -> bool:
+        """Only persist confirmed edits, never autosave a notification's view of them."""
+        return False
+
     def restore_persisted_app_state(self, state: Mapping[str, Any]) -> None:
         """Apply stored app-local state; raise ValueError or TypeError if invalid."""
 
@@ -1508,6 +1545,15 @@ class BedController(GattWriter):
     @property
     def requests_connection_recovery(self) -> bool:
         """Whether a user-started background session needs recovery after link loss."""
+        return False
+
+    @property
+    def owes_stop(self) -> bool:
+        """Whether a motor may still run because its stop was never delivered.
+
+        The bed then reconnects even after an intentional disconnect, so that
+        startup can send the stop.
+        """
         return False
 
     def on_connection_release(self, reason: str) -> None:

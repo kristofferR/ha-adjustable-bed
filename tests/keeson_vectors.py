@@ -24,6 +24,20 @@ from pathlib import Path
 from pathlib import Path as _Path
 
 FROZEN_FRAMES: dict[str, frozenset[str]] = {
+    # 芝华仕 1.0 (1), com.ore.jalon.cheersandroid. Its 32 live orders, V01 to V32.
+    "cheers_remote": frozenset({
+        "e5fe160000000006", "e5fe160000000105", "e5fe160000000204",
+        "e5fe160000000402", "e5fe1600000008fe", "e5fe1600000010f6",
+        "e5fe1600000020e6", "e5fe16ffffffff0a", "e5fe160100000104",
+        "e5fe160100000203", "e5fe1601000008fd", "e5fe1601000009fc",
+        "e5fe160100000005", "e5fe1620000008de", "e5fe1620000009dd",
+        "e5fe1610000030c6", "e5fe1610000031c5", "e5fe1610000032c4",
+        "e5fe1610000020d6", "e5fe1610000021d5", "e5fe1610000022d4",
+        "e5fe1610000023d3", "e5fe1610000010e6", "e5fe1610000011e5",
+        "e5fe1610000012e4", "e5fe1610000013e3", "e5fe1611000010e5",
+        "e5fe1611000011e4", "e5fe1611000012e3", "e5fe1611000013e2",
+        "e5fe1631000000d5", "e5fe1631000001d4",
+    }),
     # SIALIY 1.0 (1), com.ore.sialiy. All distinct reachable APK payloads.
     "sialiy": frozenset({
         "e5fe160000000006", "e5fe160000000105", "e5fe160000000204",
@@ -727,6 +741,28 @@ FROZEN_FRAMES: dict[str, frozenset[str]] = {
             "040208000000",
         }
     ),
+    # Member's Mark Base Remote 1.0.9 (com.sfd.mm), MMKDT remote: every
+    # buildMmkdtBluetoothPackage literal BedMmkdtView sends, and the 00 B0 query.
+    "mmkdt": frozenset(
+        {
+            "00b0",
+            "040200000001",
+            "040200000002",
+            "040200000004",
+            "040200000008",
+            "040200000010",
+            "040200000020",
+            "040200000100",
+            "040200000200",
+            "040200000400",
+            "040200000800",
+            "040200001000",
+            "040200002000",
+            "040200004000",
+            "040200008000",
+            "040208000000",
+        }
+    ),
     # com.keeson.restonicBT-1.2.0-2026-10-02-queue-903926b6-20261002-058-002
     "restonic_a": frozenset(
         {
@@ -1367,6 +1403,31 @@ FROZEN_FRAMES: dict[str, frozenset[str]] = {
             "e5fe1678563412f2",
             "e780017e091a120620be",
             "ef024265642d4e616d652d30303030310037",
+        }
+    ),
+    # com.sfd.LotusRemote 1.0 (5): report vectors
+    "lotus_slimflex": frozenset(
+        {
+            "e5fe160000000006",
+            "e5fe1600000008fe",
+            "e5fe160000010005",
+            "e5fe160000020004",
+            "e5fe160001000005",
+            "e5fe160002000004",
+            "e5fe160004000002",
+            "e5fe1600080000fe",
+            "e5fe1600100000f6",
+            "e5fe1600200000e6",
+            "e5fe1600400000c6",
+            "e5fe160080000086",
+            "e5fe160100000005",
+            "e5fe160200000004",
+            "e5fe160400000002",
+            "e5fe1608000000fe",
+            "ef024142434445464748494a4b4c4d4e0025",
+            "ef0242656400000000000000000000000003",
+            "ef024c6f74757320536c696d666c6500000b",
+            "ef025a6fc300000000000000000000000082",
         }
     ),
     # com.sfd.tempur_au 1.6: report vectors
@@ -2028,4 +2089,12 @@ FROZEN_FRAMES["leva_sleep"] = frozenset(
     row["expected_bytes"].replace(" ", "")
     for row in json.loads((Path(__file__).parent / "fixtures/leva_sleep/vectors.json").read_text())
     if row["inputs"]["kind"] != "parser"
+)
+
+# com.isensesleep 5.0.3, P1-001 through P1-016, in report order.
+MYISENSE_FRAMES = (
+    "e5fe160100000005", "e5fe160200000004", "e5fe160400000002", "e5fe1608000000fe",
+    "e5fe1600100000f6", "e5fe1600400000c6", "e5fe160080000086", "e5fe1600000008fe",
+    "e5fe1600100008ee", "e5fe1600080000fe", "e5fe160000800086", "e5fe160004000002",
+    "e5fe160000000105", "e5fe160000020004", "e5fe160002000004", "e5fe160000000006",
 )

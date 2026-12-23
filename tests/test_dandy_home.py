@@ -191,6 +191,8 @@ async def receiver(hass):
     [
         ("receiver", OK6, True),
         ("smartbedABCDEFGHIJ", OK6, False),
+        ("SmartBed12345678🛏", OK6, False),
+        ("SmartBed123456789🛏", OK6, True),
         ("receiver", bytes.fromhex("04 ff 4f 4b 35"), False),
         ("receiver", bytes.fromhex("05 ff 59 00 41 42") + OK6, False),
         ("receiver", bytes.fromhex("08 ff 59 00 44 4f 54 00 04") + OK6, False),
@@ -201,6 +203,35 @@ async def receiver(hass):
 )
 def test_alarm_query_requires_unambiguous_version_6_selector(name, raw, accepted):
     assert profile.advertises_version_6(name, raw) is accepted
+
+
+@pytest.mark.parametrize(
+    ("name", "matches"),
+    [
+        ("Receiver-12345678", True),
+        ("Receiver-123456🛏", True),
+        ("Receiver-1234567ß", True),
+        ("Receiver-12345🛏", False),
+        ("Receiver-1234567🛏", False),
+    ],
+)
+def test_dot_alarm_and_clock_hint_count_original_utf16_units(name, matches):
+    dot = bytes.fromhex("08ff5900444f540000")
+    expected = ((profile.LEGACY, profile.V6, profile.BOX), profile.LEGACY, True)
+    assert profile.alarm_candidates(name, dot) == (expected if matches else ((), None, True))
+    assert profile.alarm_candidates(name, bytes.fromhex("08ff5900444f540002")) == expected
+
+
+def test_smartbed_priority_uses_the_local_name_before_case_folding():
+    name = "SmartBed12345678🛏"
+    local = name.encode()
+    advertised = bytes((len(local) + 1, 9)) + local
+    assert profile.alarm_candidates("other", advertised + OK6) == (
+        (profile.BOX, profile.V6, profile.LEGACY), profile.V6, True,
+    )
+    assert not profile.advertises_version_6("other", advertised + OK6)
+    assert profile.alarm_candidates("SmartBed123456789🛏", OK6)[0][0] == profile.V6
+    assert profile.alarm_candidates(name, bytes.fromhex("05ff59004142")) == ((), None, True)
 
 
 @pytest.mark.parametrize(
@@ -327,24 +358,24 @@ async def test_alarm_diagnostic_does_not_write_without_full_admission(receiver, 
 
 
 @pytest.mark.parametrize(
-    ("name", "advertisement", "query", "clock", "table", "empty", "armed", "repeats"),
+    ("name", "advertisement", "query", "clock", "table", "clear", "empty", "armed", "repeats"),
     [
         (
             "receiver", OK6, "e28003009a", "e780017e0b03050709f6", "ed8003062d830e0000000000000000cb",
-            "ed80030000000000000000000000008f", ALARM_REPLY.replace(" ", ""), 2,
+            "ed80030000000000000000000000008f", "ed80030000000000000000000000008f", ALARM_REPLY.replace(" ", ""), 2,
         ),
         (
             "smartbed0123456789", b"", "2a000003810101", "aa00000301071a0c0304050709", "aa000003020701830201062d00",
-            "2a000003810001000000000000", "2a000003810001830201062d00", 1,
+            "aa000003020701000000000000", "2a000003810001000000000000", "2a000003810001830201062d00", 1,
         ),
         (
             "receiver", bytes.fromhex("08ff5900444f540002"), "00c0", "07041a0c0304050709", "07058302062d000100",
-            "a50c0000000000000000", "a50c00008302062d0001", 1,
+            "070500000000000000", "a50c0000000000000000", "a50c00008302062d0001", 1,
         ),
     ],
 )
 async def test_alarm_writes_and_verifies_each_app_dialect(
-    receiver, monkeypatch, name, advertisement, query, clock, table, empty, armed, repeats,
+    receiver, monkeypatch, name, advertisement, query, clock, table, clear, empty, armed, repeats,
 ):
     _, controller, client, writer = receiver
     reader = _enable_alarm_gatt(client, writer)
@@ -361,6 +392,8 @@ async def test_alarm_writes_and_verifies_each_app_dialect(
         assert char is writer and response
         if frame.hex() == table:
             reply = armed
+        elif frame.hex() == clear:
+            reply = empty
         if frame.hex() == query:
             callback = client.start_notify.await_args.args[1]
             callback(reader, bytearray.fromhex(reply))
@@ -374,6 +407,14 @@ async def test_alarm_writes_and_verifies_each_app_dialect(
     actual = [call.args[1].hex() for call in client.write_gatt_char.await_args_list]
     assert actual == [query, clock, *[table] * repeats, query]
     assert controller.protocol_diagnostics["alarm_status"]["time"] == "06:45"
+
+    client.write_gatt_char.reset_mock()
+    with virtual_clock():
+        await controller.configure_alarm(AlarmRequest(enabled=False, reference_time=now))
+    actual = [call.args[1].hex() for call in client.write_gatt_char.await_args_list]
+    assert actual == [query, *[clear] * repeats, query]
+    assert controller.protocol_diagnostics["alarm_status"]["time"] is None
+    assert controller.persisted_app_state["owned_alarm"] is None
 
 
 @pytest.mark.parametrize("case", ["legacy", "owned_near", "foreign_matching", "invalid_batch"])

@@ -77,7 +77,10 @@ from .command_target import (
     require_single_command_target,
 )
 from .const import (
+    BED_TYPE_AI_MATTRESS,
     BED_TYPE_ASKONA,
+    BED_TYPE_AVOCADO_2,
+    BED_TYPE_AVOCADO_PLUS,
     BED_TYPE_COMFORTBASE_ORE,
     BED_TYPE_DEWERT_SMART_REMOTE,
     BED_TYPE_DUNLOPILLO_OFFLINE,
@@ -85,7 +88,9 @@ from .const import (
     BED_TYPE_FURNIMOVE,
     BED_TYPE_HARLEQUIN,
     BED_TYPE_HASTENS,
+    BED_TYPE_HEKA,
     BED_TYPE_HILDING_ANDERS,
+    BED_TYPE_HOMELINK,
     BED_TYPE_HUGEL,
     BED_TYPE_KEESON,
     BED_TYPE_LANGJUE,
@@ -110,6 +115,7 @@ from .const import (
     DEFAULT_MOTOR_COUNT,
     DOMAIN,
     LINAK_VARIANT_TEMPUR_RELAX,
+    OKIN_GATEWAY_APP_TYPES,
     OKIN_KEY_REMOTE_BED_TYPES,
     PAIR_CONNECTION_MODE_CONCURRENT,
     PAIR_CONNECTION_MODE_SEQUENTIAL,
@@ -874,8 +880,8 @@ class _Selection:
         """Return whether a STOP reached any selected side since the capture."""
         return _stop_marks(self.targets, self.children) != self.stops
 
-    def require_unchanged(self, call: ServiceCall) -> None:
-        """Refuse a selection whose beds were replaced, removed or re-paired."""
+    def require_unchanged(self, call: ServiceCall, *, check_mode: bool = True) -> None:
+        """Refuse changed targets. Read-only queries can allow a topology fallback."""
         try:
             current = _call_targets(call)
             if self.primary_feature is not None:
@@ -896,7 +902,7 @@ class _Selection:
                 and all(child is old_child for child, old_child in zip(group, old, strict=True))
                 for group, old in zip(children, self.children, strict=True)
             )
-            and tuple(_pair_mode(parent) for parent, _ in current) == self.modes
+            and (not check_mode or tuple(_pair_mode(parent) for parent, _ in current) == self.modes)
         )
         if not same:
             raise _bed_changed()
@@ -1167,6 +1173,9 @@ async def handle_stop_all(call: ServiceCall) -> None:
             await coordinator.async_stop_command(side=side)
         else:
             await coordinator.async_stop_command()
+            if coordinator.bed_type == BED_TYPE_AI_MATTRESS:
+                # The scheduler has cancelled queued work. No packet can stop a submitted target.
+                raise invalid("ai_mattress_stop_unavailable")
 
     results = await asyncio.gather(
         *(_stop_one(coordinator, side) for coordinator, side in targets),
@@ -1257,7 +1266,7 @@ def _position_config(
     )
     motor_configs: dict[str, dict[str, Any]]
     # Q-Plus reports back/legs only, within its pulse tables.
-    if bed_type in (BED_TYPE_ASKONA, BED_TYPE_SLEEP_NUMBER_MCR, BED_TYPE_SERTA_MP_REMOTE, BED_TYPE_QPLUS_APP, "active_sleep") or (
+    if bed_type in (BED_TYPE_ASKONA, BED_TYPE_HEKA, BED_TYPE_SLEEP_NUMBER_MCR, BED_TYPE_SERTA_MP_REMOTE, BED_TYPE_QPLUS_APP, "active_sleep") or (
         percentage_targets and (supports_direct_position_control or not specs)
     ):
         motor_configs = {
@@ -2459,6 +2468,23 @@ def _hold_seconds(value: object) -> Decimal:
     return duration
 
 
+def _overlapping_controls(bed_type: str) -> Collection[str]:
+    """Held motor controls that may run together on this app's receiver."""
+    if bed_type == BED_TYPE_DEWERT_SMART_REMOTE:
+        from .profiles.dewert_smart_remote import PROFILE
+
+        return PROFILE.keys
+    if bed_type in OKIN_KEY_REMOTE_BED_TYPES:
+        from .profiles.flex_remote import CONCURRENT_CONTROLS
+
+        return CONCURRENT_CONTROLS
+    if bed_type in OKIN_GATEWAY_APP_TYPES:
+        from .profiles.okin_gateway_apps import PROFILES
+
+        return PROFILES[bed_type].concurrent_controls
+    return ()
+
+
 async def handle_hold_control(call: ServiceCall) -> None:
     """Hold one controller-declared control, then run its protocol release."""
     targets = _call_targets(call)
@@ -2479,26 +2505,17 @@ async def handle_hold_control(call: ServiceCall) -> None:
     lease = _hold_lease(call, control, duration_ms)
     if (
         len(targets) == 1 and isinstance(targets[0][0], AdjustableBedCoordinator)
-        and targets[0][0].bed_type in (BED_TYPE_DEWERT_SMART_REMOTE, *OKIN_KEY_REMOTE_BED_TYPES)
+        and control in _overlapping_controls(targets[0][0].bed_type)
     ):
-        from .profiles.dewert_smart_remote import PROFILE as DEWERT_PROFILE
-        from .profiles.flex_remote import CONCURRENT_CONTROLS
-
-        controls = (
-            DEWERT_PROFILE.keys
-            if targets[0][0].bed_type == BED_TYPE_DEWERT_SMART_REMOTE
-            else CONCURRENT_CONTROLS
-        )
-        if control in controls:
-            motor, _, direction = control.rpartition("_")
-            if lease is None:
-                await _async_timed_move(targets, motor, direction, duration_ms)
-            else:
-                await _async_with_hold_lease(
-                    targets, lease, lambda target: _timed_move_resource(target, motor),
-                    lambda: _async_timed_move(targets, motor, direction, MAX_HOLD_LEASE_MS, lease=lease),
-                )
-            return
+        motor, _, direction = control.rpartition("_")
+        if lease is None:
+            await _async_timed_move(targets, motor, direction, duration_ms)
+        else:
+            await _async_with_hold_lease(
+                targets, lease, lambda target: _timed_move_resource(target, motor),
+                lambda: _async_timed_move(targets, motor, direction, MAX_HOLD_LEASE_MS, lease=lease),
+            )
+        return
     if lease is not None:
         _require_hold_topology(targets)
         if route == "svane" or control == "floor_hold":
@@ -2836,8 +2853,9 @@ def _check_alarm(
     wake_action = alarm.wake_action if "wake_action" in given else None
     if wake_action is not None and wake_action not in capability.wake_actions:
         raise invalid("alarm_wake_action_not_supported", device_name=device_name, wake_action=wake_action, wake_actions=", ".join(capability.wake_actions))
+    schedule = alarm.enabled or (alarm.time_provided and capability.writes_disabled_schedule)
     if (
-        alarm.enabled
+        schedule
         and capability.requires_wake_action
         and wake_action is None
         and "mattress_side" not in given
@@ -2874,7 +2892,7 @@ def _check_alarm(
             raise invalid("alarm_option_not_supported", device_name=device_name, option=name)
     resolved = _with_bed_defaults(alarm, capability, given)
     if (
-        resolved.enabled
+        schedule
         and resolved.wake_action in capability.confirm_actions
         and not resolved.confirm_custom_position
     ):
@@ -2888,8 +2906,6 @@ def _with_bed_defaults(
 ) -> AlarmRequest:
     """Fill in the bed's own default for each choice the caller left out."""
     defaults: dict[str, object] = {}
-    if capability.default_massage_intensity is not None and "massage_intensity" not in given:
-        defaults["massage_intensity"] = capability.default_massage_intensity
     # A mattress topper alarm has no wake action, so none is filled in for it.
     bed_alarm = "mattress_side" not in given
     for name, choices in (
@@ -2900,6 +2916,14 @@ def _with_bed_defaults(
     ):
         if name not in given and choices:
             defaults[name] = choices[0]
+    if "massage_intensity" not in given:
+        zone = defaults.get("massage_zone", alarm.massage_zone)
+        intensity = next(
+            (level for name, level in capability.massage_zone_default_intensities if name == zone),
+            capability.default_massage_intensity,
+        )
+        if intensity is not None:
+            defaults["massage_intensity"] = intensity
     return dataclasses.replace(alarm, **defaults) if defaults else alarm
 
 
@@ -3079,17 +3103,18 @@ async def _write_checked_alarms(
     call_task = asyncio.current_task()
     groups = list(zip(selection.targets, selection.children, strict=True))
     sessions: dict[int, _CheckedSession] = {}
-    sequential_langjue = {
-        id(child)
+    same_cycle = {
+        id(child): child.bed_type
         for (parent, _), group in groups
         if _pair_mode(parent) == PAIR_CONNECTION_MODE_SEQUENTIAL
         for child in group
-        if child.bed_type == BED_TYPE_LANGJUE
+        if child.bed_type in (BED_TYPE_LANGJUE, BED_TYPE_AVOCADO_2, BED_TYPE_AVOCADO_PLUS)
     }
-    if sequential_langjue and sum(map(len, selection.children)) > 1:
-        # The sequential topology releases each checked session before the next
-        # receiver can connect. A Langjue alarm must be written on its checked link.
-        raise invalid("langjue_alarm_sequential")
+    if same_cycle and sum(map(len, selection.children)) > 1:
+        # These receivers must be written on the link that checked their records.
+        if BED_TYPE_LANGJUE in same_cycle.values():
+            raise invalid("langjue_alarm_sequential")
+        raise invalid("single_command_target_required")
 
     # Beds that read their stored alarms, and every side of a combined bed, are
     # prepared on a live link before anything is written.
@@ -3097,7 +3122,7 @@ async def _write_checked_alarms(
     for (parent, side), group in groups:
         combined = len({child.operation_identity for child in group}) > 1
         for child in group:
-            if id(child) not in sequential_langjue and (
+            if id(child) not in same_cycle and (
                 id(child) in live_capabilities or plans[id(child)].live_check or combined
             ) and all(
                 child is not other for _, _, other in prepare
@@ -3230,11 +3255,13 @@ async def _write_checked_alarms(
                 and (identity := session.request.record_identity) is not None
             ):
                 request = dataclasses.replace(request, record_identity=identity)
+            if id(child) in same_cycle:
+                await controller.check_alarm(request)
+                request = dataclasses.replace(
+                    request, record_identity=controller.alarm_record_identity(request)
+                )
             if _capability.live_slots and request.mattress_side is None and request.record_identity is None:
                 raise _bed_changed()
-            if id(child) in sequential_langjue:
-                # This is the sole target. Read and write within one link cycle.
-                await controller.check_alarm(request)
             if needs_live_options:
                 def check_admission() -> None:
                     nonlocal stopped
@@ -3453,6 +3480,13 @@ async def handle_generate_support_bundle(call: ServiceCall) -> None:
 
     assert address is not None
 
+    if any(
+        candidate.data.get(CONF_BED_TYPE) == BED_TYPE_HOMELINK
+        and candidate.data.get(CONF_ADDRESS) == address
+        for candidate in hass.config_entries.async_entries(DOMAIN)
+    ):
+        raise invalid("homelink_capture")
+
     # Probe the log file before capturing. The capture runs for minutes, and a
     # bundle without logs is missing the evidence that matters most for
     # connection problems, so warn while the user can still fix it and re-run
@@ -3637,14 +3671,21 @@ async def handle_generate_support_bundle(call: ServiceCall) -> None:
 
 def _import_service_registrars() -> tuple[Callable[[HomeAssistant], None], ...]:
     """Import the family action modules, which import this one, in the import executor."""
+    from .beds.adaptiq.services import register_services as register_adaptiq_services
     from .beds.ai_bed.services import register_services as register_ai_bed_services
+    from .beds.ai_mattress.services import register_services as register_ai_mattress_services
+    from .beds.air_pedic.services import register_services as register_air_pedic_services
+    from .beds.aireloom_adapt.services import register_services as register_aireloom_adapt_services
     from .beds.ambient.services import async_register_ambient_services
     from .beds.ar_connect.services import register_services as register_ar_connect_services
+    from .beds.auto_pilot_2.services import register_services as register_auto_pilot_2_services
     from .beds.baseremote.services import register_services as register_baseremote_services
     from .beds.bedgear.services import async_register_bedgear_services
     from .beds.bedtech.services import register_services as register_bedtech_services
+    from .beds.bryte.services import register_services as register_bryte_services
     from .beds.casper_base.services import async_register_casper_base_services
     from .beds.cheerssleep.services import register_services as register_cheerssleep_services
+    from .beds.cnzxa.services import register_services as register_cnzxa_services
     from .beds.comfort_enhancement3.services import register_services as register_apex_services
     from .beds.customatic.services import async_register_customatic_services
     from .beds.customatic_demo.services import (
@@ -3656,10 +3697,14 @@ def _import_service_registrars() -> tuple[Callable[[HomeAssistant], None], ...]:
     from .beds.dreamsense.services import async_register_dreamsense_services
     from .beds.enso2.services import register_services as register_enso2_services
     from .beds.ergobq.services import register_services as register_ergobq_services
+    from .beds.fitbed.services import register_services as register_fitbed_services
     from .beds.fsm_relax.services import async_register_fsm_relax_services
     from .beds.furnimove.services import async_register_furnimove_services
+    from .beds.glamour.services import register_services as register_glamour_services
     from .beds.gmmotor.services import async_register_gmmotor_services
+    from .beds.gmmotors_302.services import register_services as register_gmmotors_302_services
     from .beds.goodvibe.services import async_register_goodvibe_services
+    from .beds.heka.services import register_services as register_heka_services
     from .beds.hjbed.services import async_register_hjbed_services
     from .beds.ifit.services import register_services as register_ifit_services
     from .beds.instant_comfort.services import (
@@ -3681,6 +3726,8 @@ def _import_service_registrars() -> tuple[Callable[[HomeAssistant], None], ...]:
         register_services as register_sleep_assist_pro_services,
     )
     from .beds.keeson.somos_services import register_services as register_somos_services
+    from .beds.king_care.services import register_services as register_king_care_services
+    from .beds.kingsdown.services import register_services as register_kingsdown_services
     from .beds.leggett.okin_services import async_register_leggett_okin_services
     from .beds.limoss.remote_services import async_register_limoss_remote_services
     from .beds.linak.services import async_register_linak_services
@@ -3699,11 +3746,16 @@ def _import_service_registrars() -> tuple[Callable[[HomeAssistant], None], ...]:
     from .beds.octo.services import async_register_octo_services
     from .beds.okimiki.services import register_services as register_okimiki_services
     from .beds.onlysnore.services import register_services as register_onlysnore_services
+    from .beds.ormatek_smartbed.services import (
+        register_services as register_ormatek_smartbed_services,
+    )
     from .beds.personal_comfort.services import (
         register_services as register_personal_comfort_services,
     )
+    from .beds.relax_remote.services import register_services as register_relax_remote_services
     from .beds.reverie.services import async_register_reverie_services
     from .beds.richmat.aeroflex_services import async_register_aeroflex_aroma
+    from .beds.richmat.avocado_services import async_register_avocado_alarm
     from .beds.richmat.jerome_services import async_register_jerome_repeat_alarm
     from .beds.richmat.smart_base_services import async_register_aroma_timers
     from .beds.richmat_app.services import async_register_richmat_app_services
@@ -3721,10 +3773,12 @@ def _import_service_registrars() -> tuple[Callable[[HomeAssistant], None], ...]:
     )
     from .beds.richmat_mh.services import async_register_richmat_mh_services
     from .beds.rmcontrol.services import async_register_rmcontrol_services
+    from .beds.sensai.services import register_services as register_sensai_services
     from .beds.shus.services import register_services as register_shus_services
     from .beds.sinca_comfort.services import register_services as register_sinca_comfort_services
     from .beds.sleep_number.services import async_register_sleep_number_services
     from .beds.sleeptracker.services import async_register_sleeptracker_services
+    from .beds.smartlife.services import register_services as register_smartlife_services
     from .beds.sonicsleep.services import async_register_sonicsleep_services
     from .beds.starcode.accessory_group import register_group_services
     from .beds.superior_sleep.services import register_services as register_superior_sleep_services
@@ -3747,19 +3801,29 @@ def _import_service_registrars() -> tuple[Callable[[HomeAssistant], None], ...]:
         async_register_bedgear_services,
         register_mline_services,
         register_meise_motion_services,
+        register_smartlife_services,
+        register_king_care_services,
         register_sinca_comfort_services,
+        register_air_pedic_services,
+        register_kingsdown_services,
         register_instant_comfort_services,
         register_personal_comfort_services,
         async_register_mlily_classic_settings,
         register_mlily_remote_services,
         register_bedtech_services,
+        register_adaptiq_services,
+        register_aireloom_adapt_services,
+        register_auto_pilot_2_services,
+        register_bryte_services,
         register_ergobq_services,
         register_ar_connect_services,
         register_linx_services,
         register_ifit_services,
         register_somos_services,
         register_cheerssleep_services,
+        register_relax_remote_services,
         register_enso2_services,
+        register_gmmotors_302_services,
         register_symphony_sense_services,
         async_register_motion_bed_services,
         async_register_casper_base_services,
@@ -3773,6 +3837,7 @@ def _import_service_registrars() -> tuple[Callable[[HomeAssistant], None], ...]:
         async_register_sleepfunction_services,
         async_register_lp2_services,
         async_register_jerome_services,
+        async_register_avocado_alarm,
         async_register_jerome_repeat_alarm,
         async_register_aroma_timers,
         async_register_aeroflex_aroma,
@@ -3812,6 +3877,7 @@ def _import_service_registrars() -> tuple[Callable[[HomeAssistant], None], ...]:
         async_register_fsm_relax_services,
         async_register_limoss_remote_services,
         register_apex_services,
+        register_ormatek_smartbed_services,
         register_betterliving2_services,
         register_agingplace_services,
         register_sleep_assist_pro_services,
@@ -3819,6 +3885,12 @@ def _import_service_registrars() -> tuple[Callable[[HomeAssistant], None], ...]:
         register_askona_services,
         register_onlysnore_services,
         register_taly_services,
+        register_cnzxa_services,
+        register_fitbed_services,
+        register_glamour_services,
+        register_heka_services,
+        register_ai_mattress_services,
+        register_sensai_services,
         register_shus_services,
         register_customatic_demo_services,
         async_register_logicdata_app_services,
@@ -4014,6 +4086,7 @@ async def async_register_services(hass: HomeAssistant) -> None:
                 vol.Optional("light_effect"): vol.In(ALARM_LIGHT_EFFECTS),
                 vol.Optional("light_duration"): vol.All(_whole_number, vol.Range(min=1, max=60)),
                 vol.Optional("confirm_custom_position"): cv.boolean,
+                vol.Optional("confirm_slot_overwrite"): cv.boolean,
                 vol.Optional("gentle_wake"): cv.boolean,
                 **SIDE_FIELD,
             }

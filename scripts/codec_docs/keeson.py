@@ -62,6 +62,7 @@ _KEESON_NAMES: dict[str, str] = {
     "jd_jingzao": "JD Jingzao",
     "adjustable_lite": "Adjustable Lite (KSBT01C)",
     "adjustable_lite_ksbt03c": "Adjustable Lite (KSBT03C)",
+    "mmkdt": "Member's Mark MMKDT",
     "restonic_a": "Restonic BT remote A",
     "restonic_b": "Restonic BT remote B",
     "innova": "INNOVA",
@@ -78,6 +79,7 @@ _KEESON_NAMES: dict[str, str] = {
     "dynasty_bases": "Dynasty Bases",
     "maxcoil_una": "MaxCoil Una",
     "sialiy": "SIALIY",
+    "cheers_remote": "芝华仕 (CHEERS)",
     "jalon_13": "OkinComfortBed II P1",
     "jalon_15": "OkinComfortBed II P2",
     "jalon_24": "OkinComfortBed II P3",
@@ -542,6 +544,36 @@ def render_keeson_adjustable_lite() -> str:
     return _block(table, f"Status query: {_hex(keeson_codec.STATUS_QUERY)}, both remotes.")
 
 
+# The MMKDT remote's own glyphs for the presets it shows.
+_MMKDT_PRESET_KEYS = {"flat": "Flat bar", "zero_g": "ZERO G", "anti_snore": "zZZ"}
+
+
+def render_keeson_mmkdt() -> str:
+    mmkdt = keeson_profiles.MMKDT
+    rows = [
+        ("Back up", "Head up", _K.MOTOR_HEAD_UP),
+        ("Back down", "Head down", _K.MOTOR_HEAD_DOWN),
+        ("Legs up", "Foot up", _K.MOTOR_FEET_UP),
+        ("Legs down", "Foot down", _K.MOTOR_FEET_DOWN),
+        ("Head up", "Head reach", _K.MOTOR_TILT_UP),
+        ("Head down", "Head indent", _K.MOTOR_TILT_DOWN),
+        *(
+            (keeson_profiles.PRESET_NAMES[preset], _MMKDT_PRESET_KEYS[preset], word)
+            for preset, word in mmkdt.presets.items()
+        ),
+        *((f"Memory {slot}", "I" * slot, word) for slot, word in mmkdt.memory.items()),
+        ("Massage toggle", "All-zone massage", _K.MASSAGE_STEP),
+        ("Massage mode", "Massage timer", _K.MASSAGE_TIMER_STEP),
+        ("Massage foot toggle", "Foot massage", _K.MASSAGE_FOOT_UP),
+        ("Massage head toggle", "Head massage", _K.MASSAGE_HEAD_UP),
+    ]
+    table = _table(
+        ("Control", "Remote key", "Word", "Frame"),
+        ((label, key, _word(word), _kframe(mmkdt, word)) for label, key, word in rows),
+    )
+    return _block(table, f"Status query: {_hex(keeson_codec.STATUS_QUERY)}.")
+
+
 def render_keeson_restonic() -> str:
     a, b = keeson_profiles.RESTONIC_A_CONTROLS, keeson_profiles.RESTONIC_B_CONTROLS
     profile = keeson_profiles.RESTONIC_A
@@ -758,6 +790,45 @@ def render_keeson_ore() -> str:
     )
     return _block(
         "#### Motion", motion, "#### Presets and memory", presets, "#### Massage and lights", other
+    )
+
+
+def render_cheers_remote() -> str:
+    from custom_components.adjustable_bed.profiles import cheers_remote as app
+
+    ore, profile = ore_module, keeson_profiles.CHEERS_REMOTE
+    axes = {"back": "Back", "feet": "Feet", "both": "Back and legs"}
+    memory = [
+        (f"Memory {'AB'[slot - 1]}", ore.RECALL_MEMORY[slot], ore.SAVE_MEMORY[slot])
+        for slot in ore.RECALL_MEMORY
+    ]
+    *waits, last = (f"{wait} ms" for wait, _stop in profile.release.steps)
+    return _block(
+        _table(("Axis", "Up", "Down"), (
+            (axes[key], _kframe(profile, up), _kframe(profile, down))
+            for key, _tk, up, down in ore.LAYOUTS[2]
+        )),
+        _table(("Position", "Recall", "Save"), (
+            ("Zero gravity", _kframe(profile, ore.RECALL_ZERO_G), "none"),
+            ("Flat", _kframe(profile, ore.RECALL_FLAT), "none"),
+            *((name, _kframe(profile, recall), _kframe(profile, save)) for name, recall, save in memory),
+        )),
+        _table(("Command", "Frame"), (
+            ("Motor stop", _kframe(profile, keeson_codec.RELEASE)),
+            ("Preset stop", _kframe(profile, app.PRESET_STOP)),
+            ("Reset saved positions", _kframe(profile, app.RESET_MEMORY)),
+            ("Light on / off", f"{_kframe(profile, ore.LIGHT_ON)} / {_kframe(profile, ore.LIGHT_OFF)}"),
+            *((f"Massage timer {minutes} min", _kframe(profile, word)) for minutes, word in ore.MASSAGE_TIMER.items()),
+            *((f"{zone.title()} massage level 0-{ore.MASSAGE_LEVEL_MAX}",
+               f"{_kframe(profile, base)} … {_kframe(profile, base + ore.MASSAGE_LEVEL_MAX)}")
+              for zone, base in ore.MASSAGE_BASE.items()),
+        )),
+        _table(("Operation", "Timing"), (
+            ("Hold", f"One motor stop, then the key at once and every {profile.refresh_ms} ms"),
+            ("Release", f"{len(profile.release.steps)} motor stops, {', '.join(waits)} and {last} after the write before"),
+            ("Reset saved positions", f"{app.RESET_REFRESHES} held refreshes, then the release"),
+            ("Massage", f"{app.MASSAGE_GAP_MS} ms between the timer, wave, head and foot words"),
+        )),
     )
 
 
@@ -1191,6 +1262,7 @@ BLOCKS: list[Block] = [
     (GUIDE, "keeson-jd-jingzao", render_jd_jingzao),
     *_OKIMATTMOTION_BLOCKS,
     (GUIDE, "keeson-jalon-bed", render_jalon_bed),
+    (GUIDE, "keeson-cheers-remote", render_cheers_remote),
     (GUIDE, "keeson-ortho-falcon", render_ortho_falcon),
     (GUIDE, "keeson-ortho-titan", render_ortho_titan),
     (GUIDE, "keeson-profiles", render_keeson_profiles),
@@ -1199,6 +1271,7 @@ BLOCKS: list[Block] = [
     (GUIDE, "keeson-keys", render_keeson_keys),
     (GUIDE, "keeson-sino", render_keeson_sino),
     (GUIDE, "keeson-adjustable-lite", render_keeson_adjustable_lite),
+    (GUIDE, "keeson-mmkdt", render_keeson_mmkdt),
     (GUIDE, "keeson-restonic", render_keeson_restonic),
     (GUIDE, "keeson-innova", render_keeson_innova),
     (GUIDE, "keeson-okin-apps", render_keeson_okin_apps),

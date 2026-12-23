@@ -174,8 +174,11 @@ async def test_transport_property_and_multi_service_header_order(clock):
     assert obj._link.tx.uuid == GATT[0]["write"].lower()
     assert written(c)[0] == "6e02010071"
     assert all(call.kwargs["response"] for call in c.client.write_gatt_char.call_args_list)
-    obj, _ = make(properties=("write-without-response",))
-    with pytest.raises(ValueError, match="write and notify"):
+    obj, c = make(properties=("write-without-response",))
+    with pytest.raises(ValueError, match="Majestic Home requires its selected write and notify"):
+        await obj.start_notify()
+    c.client.is_connected = False
+    with pytest.raises(ConnectionError, match="Majestic Home is disconnected"):
         await obj.start_notify()
 
 

@@ -1,0 +1,193 @@
+"""The Comfort Bed App 1.0.2 (5), com.okin.bedding.sincacomfortbed.
+
+Corrected A44 ANALYSIS, FINAL-SCOPE and TX/RX vectors. Its GATT roles, clocks
+and control envelopes match M Line's. Presses latch without periodic writes.
+The massage cycles, stored alarm, metadata, history, response timing and link
+loss are synthetic. The app's alarm setter cannot serialize a frame. No motor
+position reports are known.
+"""
+
+from dataclasses import dataclass
+
+from scripts.wire_calls import method
+
+from . import Notify, Recipe, Route
+from .mline import (
+    HISTORY_ACK,
+    HISTORY_ALL,
+    HISTORY_NEW,
+    VARIANTS,
+    Receiver,
+    control_word,
+    select_link,
+)
+
+_PRESETS = {0x08000000, 0x2000, 0x8000, 0x4000, 0x1000, 0x10000, 0x40000}
+_ALARM_OFF = bytes.fromhex("070500000000000000")
+_OKIN_ALARM_OFF = bytes.fromhex("ed80030000000000000000000000008f")
+
+
+@dataclass(kw_only=True)
+class _Sinca(Receiver):
+    head: int = 1
+    foot: int = 2
+    wave: int = 2
+    timer: int = 2
+    alarm: bool = True
+
+    def _status(self, notify: Notify) -> None:
+        if self.okin:
+            # F4's wave byte follows a 20-byte FE 16 start and requires reassembly.
+            data = bytearray(23)
+            data[:3] = b"\xf4\xfe\x16"
+            data[11], data[12], data[19], data[21] = (
+                2 * self.head,
+                2 * self.foot,
+                self.timer,
+                self.wave,
+            )
+            notify(self.link.rx, bytes(data[:20]))
+            notify(self.link.rx, bytes(data[20:]))
+            return
+        data = self.sleep_status() if self.variant == "sleep" else bytearray(9)
+        data[:2] = b"\xa5\x0b"
+        duration = max(1, 600 * (self.timer - 1)) if self.timer else 0
+        data[4:6] = duration.to_bytes(2, "little" if self.variant == "sleep" else "big")
+        raw = (0, 1, 3, 4)
+        data[6:9] = bytes((self.wave, raw[self.head], raw[self.foot]))
+        notify(self.link.rx, bytes(data))
+
+    def _alarm_reply(self) -> bytes:
+        hour, minute, week = 7, 37, 0x85
+        if self.okin:
+            return b"\xed\x80\x03" + (bytes((hour, minute, week, 17)) if self.alarm else bytes(4))
+        mode = 2 if self.variant == "smartsainuo" else 5
+        return (
+            bytes((0xA5, 0x0C, 0x0E, 0, week, mode, hour, minute, 0, 1))
+            if self.alarm
+            else b"\xa5\x0c\x00"
+        )
+
+    def _control(self, data: bytes, now_ms: int, notify: Notify) -> None:
+        word = control_word(data, okin=self.okin)
+        if not word:
+            # Active zero masks release the press in Receiver. At idle the
+            # identical OKIN packet is also the status request.
+            if self.okin:
+                self._status(notify)
+            return
+        if word == 0x20000:
+            return  # One stateless light toggle, without release.
+        if word in {16, 32} and self.product == "two":
+            raise ValueError("Third actuator is unavailable on the two-motor layout")
+        if word == 0x100:
+            self.head = self.foot = int(not (self.head or self.foot))
+        elif word == 0x800:
+            self.head = (self.head + 1) % 4
+        elif word == 0x400:
+            self.foot = (self.foot + 1) % 4
+        elif word == 0x200:
+            self.timer = (self.timer + 1) % 5
+        elif word == 0x10000000:
+            self.wave = (self.wave + 1) % 5
+        elif word not in {1, 2, 4, 8, 16, 32} and word not in _PRESETS:
+            raise ValueError(f"Unknown Sinca control {word:08x}")
+        self.press(data, now_ms)
+
+    def command(self, data: bytes, now_ms: int, notify: Notify) -> None:
+        if data == b"\x00\xb0":
+            # Settings entry sends this legacy probe even on the extended route.
+            if not self.okin:
+                self._status(notify)
+        elif data == (b"\xe1\x80\x03\x9b" if self.okin else b"\x00\xc0"):
+            notify(self.link.rx, self._alarm_reply())
+        elif data == (_OKIN_ALARM_OFF if self.okin else _ALARM_OFF):
+            self.alarm = False
+        elif data in (HISTORY_NEW, HISTORY_ALL, HISTORY_ACK):
+            self.history(data, now_ms, notify, idle_ms=2000, repeat_ms=100)
+        elif self.variant == "sleep" and data in (b"\x01\xb2\x00", b"\x01\xb2\x01"):
+            self.privacy = bool(data[2])
+        elif self.variant == "sleep" and len(data) == 5 and data[:2] == b"\x04\x0b":
+            mode, position, angle = data[2:]
+            if (mode, position, angle) == (0, 0, 0) or (
+                mode == 1 and position in (1, 2) and angle in (1, 3, 6)
+            ):
+                self.snore_angle = angle
+            elif not (mode == 2 and position == 1 and angle in (1, 2)):
+                raise ValueError("Invalid Sinca anti-snore setting")
+        else:
+            self._control(data, now_ms, notify)
+
+    def intended(self, name: str, error: str, detail: str, *, declared: bool) -> str | None:
+        if error != "ServiceValidationError":
+            return None
+        if not declared and detail == (
+            "Choose an available motor and a hold between 1 millisecond and 60 seconds."
+        ):
+            missing = {"two": ("neck", "lumbar"), "triple": ("lumbar",)}
+            for axis in missing.get(self.product, ()):
+                if name in {f"{axis}_up", f"{axis}_down"}:
+                    return f"The {self.product} layout has no {axis} row in the app."
+        if (
+            declared
+            and self.variant != "sleep"
+            and name in {"settings:anti_snore", "settings:demo_anti_snore"}
+            and detail == "This action is available only on the Sleep receiver."
+        ):
+            return "Automatic anti-snore settings and demonstrations require the Sleep classifier."
+        if (
+            declared
+            and self.variant == "sleep"
+            and name == "history:unconfirmed_all"
+            and detail
+            == (
+                "This bed has report-length history. Confirm that the bed may mark those records as received."
+            )
+        ):
+            return "The app waits for a history consumer before acknowledging report-length data."
+        return None
+
+
+def build(route: Route) -> Recipe | None:
+    if route.bed_type != "sinca_comfort" or route.variant not in VARIANTS:
+        return None
+    link = select_link(route)
+    product = str(route.entry_data.get("product_type", "two"))
+    if link is None or product not in ("two", "triple", "four", "unknown"):
+        return None
+    extra = {
+        "settings:anti_snore": method("set_anti_snore", True, 2, 6, demo=False),
+        "settings:demo_anti_snore": method("set_anti_snore", True, 2, 1, demo=True),
+    }
+    if route.variant == "sleep":
+        extra.update(
+            {
+                "settings:head_medium": method("set_anti_snore", True, 1, 3, demo=False),
+                "settings:elevation_low": method("set_anti_snore", True, 2, 1, demo=False),
+                "settings:demo_head": method("set_anti_snore", True, 1, 1, demo=True),
+                "settings:anti_snore_off": method("set_anti_snore", False, 1, 1, demo=False),
+                "history:new": method("consume_history", all_records=False, confirmed=False),
+                "history:no_new": method("consume_history", all_records=False, confirmed=False),
+                "history:unconfirmed_all": method(
+                    "consume_history", all_records=True, confirmed=False
+                ),
+                "history:confirmed_all": method(
+                    "consume_history", all_records=True, confirmed=True
+                ),
+            }
+        )
+    loss = route.receiver_options.get("loss_during_hold")
+    if loss:
+        extra["fault:link_loss"] = method("hold_control", "back_up", 1000)
+        extra["after:reconnect"] = method("move_back_down")
+    extra["session:unsubscribe"] = method("stop_notify")
+    return Recipe(
+        _Sinca(variant=route.variant, product=product, link=link),
+        renew=(1200, 800),
+        extra=extra,
+        loss_after_ms=155 if loss else None,
+        observe_after={
+            "button:sinca_refresh_alarm": ("alarm_action", "alarm_repeat"),
+            "button:sinca_disable_alarm": ("alarm_action", "alarm_repeat"),
+        },
+    )

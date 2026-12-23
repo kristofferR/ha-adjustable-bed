@@ -154,6 +154,14 @@ async def bed(version="p1", services=None):
 
 
 @pytest.mark.parametrize("version", ("p1", "p2"))
+async def test_unavailable_lounge_preset_does_not_write(version):
+    controller, _, client = await bed(version)
+    with pytest.raises(ServiceValidationError, match="the Lounge preset"):
+        await controller.preset_lounge()
+    client.write_gatt_char.assert_not_awaited()
+
+
+@pytest.mark.parametrize("version", ("p1", "p2"))
 async def test_gatt_roles_every_notify_clock_overlap_and_stale_session(version):
     c, coordinator, client = await bed(version, gatt(mixed=True))
     entered, finish = asyncio.Event(), asyncio.Event()

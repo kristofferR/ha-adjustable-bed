@@ -15,7 +15,7 @@ from __future__ import annotations
 import asyncio
 import dataclasses
 import logging
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 from functools import partial
 from typing import TYPE_CHECKING, TypedDict, cast
 
@@ -850,6 +850,14 @@ class RichmatController(RichmatProfileController):
         await self._send("sync_on" if enabled else "sync_off")
 
 
+def _wilinke_response(properties: Iterable[str]) -> bool | None:
+    """Prefer acknowledged writes on a dedicated writer. None means read-only."""
+    props = {prop.lower() for prop in properties}
+    if "write" in props:
+        return True
+    return False if "write-without-response" in props else None
+
+
 async def detect_richmat_variant(client: BleakClient) -> tuple[bool, str | None, bool]:
     """Detect which Richmat variant this device is.
 
@@ -866,6 +874,7 @@ async def detect_richmat_variant(client: BleakClient) -> tuple[bool, str | None,
     _LOGGER.debug("Richmat variant detection - discovered services: %s", service_uuids)
 
     wilinke = [codec.TRANSPORTS[key] for key in RICHMAT["wilinke"].transports if key != "n1"]
+    found_unwritable = False
     for transport in wilinke:
         service_uuid, write_uuid = transport.service_uuid, transport.write_uuid
         try:
@@ -877,13 +886,18 @@ async def detect_richmat_variant(client: BleakClient) -> tuple[bool, str | None,
                     write_uuid,
                     [c.uuid.lower() for c in service.characteristics],
                 )
-                if service.get_characteristic(write_uuid):
+                writer = service.get_characteristic(write_uuid)
+                if writer is not None:
+                    response = _wilinke_response(writer.properties)
+                    if response is None:
+                        found_unwritable = True
+                        continue
                     _LOGGER.info(
                         "Detected WiLinke Richmat variant (service: %s, write char: %s)",
                         service_uuid,
                         write_uuid,
                     )
-                    return True, write_uuid, True
+                    return True, write_uuid, response
 
                 # Some beds (like Germany Motions DHN-*) use a single characteristic
                 # for both read/write/notify instead of separate write and notify chars
@@ -922,6 +936,14 @@ async def detect_richmat_variant(client: BleakClient) -> tuple[bool, str | None,
 
     # Like the Germany Motions app, default to W1 (FEE9) rather than Nordic.
     w1_write_char = codec.TRANSPORTS["w1"].write_uuid
+    # Bleak resolves a UUID across services, including outside the W0–W5 list.
+    writer = client.services.get_characteristic(w1_write_char)
+    if writer is not None:
+        response = _wilinke_response(writer.properties)
+        if response is not None:
+            return True, w1_write_char, response
+    if writer is not None or found_unwritable:
+        raise ValueError("No writable WiLinke characteristic found")
     _LOGGER.info(
         "No WiLinke service/characteristic found, falling back to W1 WiLinke variant "
         "(write char: %s)",

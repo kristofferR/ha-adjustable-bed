@@ -28,6 +28,7 @@ from .const import (
     BED_TYPE_ADJUSTAMATTRESS,
     BED_TYPE_ALYA,
     BED_TYPE_AMBIENT,
+    BED_TYPE_AVANTI_MOTION,
     BED_TYPE_BANVILLE,
     BED_TYPE_BEDSENSE,
     BED_TYPE_BETTERLIVING2,
@@ -38,18 +39,24 @@ from .const import (
     BED_TYPE_DAUPHIN,
     BED_TYPE_DEWERT_SMART_REMOTE,
     BED_TYPE_DOUBLESLEEP,
+    BED_TYPE_DREAM_MOTION,
+    BED_TYPE_DREAM_RELAX,
     BED_TYPE_DUNLOPILLO,
     BED_TYPE_DUROFLEX_WAVE,
     BED_TYPE_DYNASTY_BASE_A,
     BED_TYPE_EMONS,
     BED_TYPE_ENSO2,
     BED_TYPE_ESHINE_OKIN,
+    BED_TYPE_FITBED,
     BED_TYPE_FLEXX_LINK,
     BED_TYPE_GALAXY,
     BED_TYPE_GLIDEAWAY_MOTION,
+    BED_TYPE_GMCONTROL,
+    BED_TYPE_GMMOTORS_302,
     BED_TYPE_GOODVIBE,
     BED_TYPE_HARLEQUIN,
     BED_TYPE_HASTENS,
+    BED_TYPE_HEKA,
     BED_TYPE_HJBED,
     BED_TYPE_JOBS,
     BED_TYPE_JUNASLEEP,
@@ -74,6 +81,8 @@ from .const import (
     BED_TYPE_OKIN_CST,
     BED_TYPE_OKIN_REMOTE_BTS,
     BED_TYPE_OKIN_UUID,
+    BED_TYPE_ORMATEK_SMARTBED,
+    BED_TYPE_ORTHOWELL_SMART,
     BED_TYPE_PURELY_SLEEP,
     BED_TYPE_QMS_TRIMIX,
     BED_TYPE_QPLUS_APP,
@@ -90,21 +99,27 @@ from .const import (
     BED_TYPE_SIMMONS,
     BED_TYPE_SLEEP_NUMBER,
     BED_TYPE_SLEEPTIME,
+    BED_TYPE_SLEEPTONE,
     BED_TYPE_SLEEPYS_BOX25,
+    BED_TYPE_SMART_BED_LEA,
     BED_TYPE_SOFTIDE_335,
     BED_TYPE_SOLACE,
     BED_TYPE_SOMOS,
     BED_TYPE_STAR_ELEVATE,
     BED_TYPE_STAREEP,
     BED_TYPE_SVANE,
+    BED_TYPE_VITAPUR_RISEPRO,
+    BED_TYPE_XPBASE,
     BED_TYPE_YAMADA,
     BED_TYPE_ZINUS,
+    BED_TYPE_ZLEEP,
     BED_TYPE_ZSERIES,
     BEDSENSE_VARIANTS,
     COMFORT_ENHANCEMENTS_VARIANTS,
     DORSAL_ROUTES,
     DOUBLESLEEP_VARIANTS,
     ESHINE_OKIN_PROFILES,
+    GLAMOUR_BED_TYPES,
     GLIDEAWAY_MOTION_MODELS,
     JIECANG_APP_LAYOUTS,
     JOBS_VARIANTS,
@@ -120,6 +135,7 @@ from .const import (
     QPLUS_VARIANTS,
     REMACRO_VARIANTS,
     RICHMAT_MH_APPS,
+    RICHMAT_REMOTE_APPS,
     RICHMAT_VARIANTS,
     RONDURE_VARIANTS,
     SIMMONS_VARIANTS,
@@ -133,14 +149,16 @@ from .const import (
     VARIANT_REQUIRED_BED_TYPES,
     ZSERIES_VARIANTS,
 )
+from .profiles import relax_remote
 from .profiles.ai_bed import ROUTE_CHOICES as AI_BED_VARIANTS
+from .profiles.air_pedic import ROUTES as AIR_PEDIC_ROUTES
 from .profiles.ambient import LAYOUTS as AMBIENT_LAYOUTS
 from .profiles.askona import MODEL_CHOICES as ASKONA_MODELS
 from .profiles.banville import CHOICES as BANVILLE_VARIANTS
 from .profiles.berun import PROFILES as BERUN_PROFILES
 from .profiles.bobpowerbase import PROFILE_CHOICES as BOB_PROFILES
 from .profiles.casper import CASPER_BASE_VARIANTS
-from .profiles.cheers_smart_bed import STORAGE_101
+from .profiles.cheers_smart_bed import FIVE_STAR, FIVE_STAR_LABEL, STORAGE_101
 from .profiles.comfort_enhancement3 import CHOICES as APEX_CHOICES
 from .profiles.comfortbase import PRODUCTS as COMFORTBASE_PRODUCTS
 from .profiles.dauphin import ROUTES as DAUPHIN_ROUTES
@@ -150,14 +168,28 @@ from .profiles.dynasty_base_a import CHOICES as DYNASTY_BASE_A_CHOICES
 from .profiles.emons import MODELS as EMONS_MODELS
 from .profiles.enso2 import LAYOUT_CHOICES as ENSO2_LAYOUT_CHOICES
 from .profiles.ergosportive import VARIANTS as ERGOSPORTIVE_CHOICES
+from .profiles.fitbed import TYPES as FITBED_TYPES
 from .profiles.flexx_link import CHOICES as FLEXX_LINK_CHOICES
 from .profiles.flexx_motion import CHOICES as FLEXX_CHOICES
+from .profiles.glamour import choices as glamour_choices
+from .profiles.gmcontrol import CHOICES as GMCONTROL_CHOICES
+from .profiles.gmmotors_302 import LAYOUTS as GMMOTORS_302_LAYOUTS
 from .profiles.harlequin import CHOICES as HARLEQUIN_VARIANTS
+from .profiles.heka import CHOICES as HEKA_VARIANTS
 from .profiles.hush import HUSH_BASE_VARIANTS
 from .profiles.instant_comfort import ROUTES as INSTANT_COMFORT_ROUTES
-from .profiles.jiecang import DUROFLEX_LAYOUT_CHOICES, NEOMOTION
+from .profiles.jiecang import (
+    AVANTI_MODELS,
+    DREAM_MOTION_LAYOUT_CHOICES,
+    DREAM_RELAX_MODELS,
+    DUROFLEX_LAYOUT_CHOICES,
+    LEA_MODELS,
+    NEOMOTION,
+    VITAPUR_LAYOUT_CHOICES,
+)
 from .profiles.junasleep import CHOICES as JUNASLEEP_CHOICES
 from .profiles.kingkoil import CHOICES as KINGKOIL_CHOICES
+from .profiles.kingsdown import ROUTES as KINGSDOWN_ROUTES
 from .profiles.konfurt import CHOICES as KONFURT_CHOICES
 from .profiles.langjue import ALYA_LABEL, ALYA_VARIANT, REST_ASSIST_LABEL, REST_ASSIST_VARIANT
 from .profiles.leva import RECEIVERS as LEVA_RECEIVERS
@@ -175,6 +207,7 @@ from .profiles.mlily_remote import VARIANTS as MLILY_REMOTE_PROFILES
 from .profiles.motionflex import CHOICES as MOTIONFLEX_CHOICES
 from .profiles.movita import LAYOUTS as MOVITA_LAYOUTS
 from .profiles.mpe_v2 import MODEL_CHOICES as MPE_MODELS
+from .profiles.myisense import LAYOUTS as MYISENSE_LAYOUTS
 from .profiles.myside import CHOICES as MYSIDE_PRODUCTS
 from .profiles.nordic_ergo import CHOICES as NORDIC_ERGO_CHOICES
 from .profiles.okimiki import PROFILE_CHOICES as OKIMIKI_PROFILES
@@ -182,6 +215,8 @@ from .profiles.okin_gateway_apps import LAYOUT_CHOICES as OKIN_GATEWAY_LAYOUT_CH
 from .profiles.okin_legacy_remotes import PROFILES as OKIN_LEGACY_REMOTE_PROFILES
 from .profiles.okin_nframe import HASTENS_LAYOUTS
 from .profiles.okin_remote_bts import LAYOUT_CHOICES as OKIN_SMART_REMOTE_LAYOUTS
+from .profiles.ormatek_smartbed import CHOICES as ORMATEK_SMARTBED_CHOICES
+from .profiles.orthowell import DIALECTS as ORTHOWELL_DIALECTS
 from .profiles.personal_comfort import ROUTES as PERSONAL_COMFORT_ROUTES
 from .profiles.purely_sleep import PRODUCT_CHOICES as PURELY_SLEEP_PRODUCTS
 from .profiles.qms_trimix import MODEL_CHOICES as QMS_TRIMIX_VARIANTS
@@ -190,12 +225,15 @@ from .profiles.restonic import BRANCH_CHOICES as RESTONIC_BRANCHES
 from .profiles.richmat import BEDTECH_VARIANTS, GARVEE_LABEL, GARVEE_VARIANT
 from .profiles.richmat_legacy import APP_NAMES as LEGACY_APPS
 from .profiles.richmat_legacy import choices as legacy_choices
+from .profiles.richmat_remote_apps import choices as remote_app_choices
 from .profiles.roewa import LAYOUTS as ROEWA_LAYOUTS
 from .profiles.ronco_motion import CHOICES as RONCO_MOTION_VARIANTS
 from .profiles.saatva import CHOICES as SAATVA_CHOICES
 from .profiles.silksnow import CHOICES as SILKSNOW_CHOICES
 from .profiles.sinca_comfort import PROTOCOL_LABELS as SINCA_RECEIVERS
 from .profiles.sleeptime import SELECTORS as SLEEPTIME_SELECTORS
+from .profiles.sleeptone import CHOICES as SLEEPTONE_CHOICES
+from .profiles.smartlife import MOBILE_APPS as SMARTLIFE_APPS
 from .profiles.softide import MODELS as SOFTIDE_CHOICES
 from .profiles.softide_335 import CHOICES as SOFTIDE_335_CHOICES
 from .profiles.somos import CHOICES as SOMOS_CHOICES
@@ -205,7 +243,9 @@ from .profiles.sven import CHOICES as SVEN_CHOICES
 from .profiles.symphony import SELECTORS as SYMPHONY_SELECTORS
 from .profiles.taly import PROFILES as TALY_PROFILES
 from .profiles.thrivesleep import VARIANTS as THRIVESLEEP_VARIANTS
+from .profiles.xpbase import CHOICES as XPBASE_CHOICES
 from .profiles.zinus import MODELS as ZINUS_MODELS
+from .profiles.zleep import CHOICES as ZLEEP_VARIANTS
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -263,21 +303,27 @@ VARIANTS_BY_BED_TYPE: dict[str, dict[str, str]] = {
     "intellibed": {"old": "Old / white remote", "hhc": "HHC / silver remote"},
     BED_TYPE_AMBIENT: AMBIENT_LAYOUTS,
     "berun": {key: f"Version {profile.version}" for key, profile in BERUN_PROFILES.items()},
+    BED_TYPE_GMCONTROL: GMCONTROL_CHOICES,
     BED_TYPE_SLEEPTIME: dict(SLEEPTIME_SELECTORS),
+    BED_TYPE_SLEEPTONE: dict(SLEEPTONE_CHOICES),
     "mattresspoint": {"BOX2422": "BOX2422", "BOX2442": "BOX2442"},
     BED_TYPE_PURELY_SLEEP: dict(PURELY_SLEEP_PRODUCTS),
     "ormatek": {"okin15": "Bluetooth name starts with Okin", "okin24": "Bluetooth name starts with SmartBed"},
     "leva": dict(LEVA_RECEIVERS),
     BED_TYPE_LIKIMIO: LIKIMIO_CHOICES,
+    BED_TYPE_XPBASE: XPBASE_CHOICES,
     BED_TYPE_NORDIC_ERGO: NORDIC_ERGO_CHOICES,
     "linx": LINX_TRANSPORTS,
     "nerum": {"p1": "Receiver type P1 (one memory)", "p2": "Receiver type P2 (two memories, alarms)", "p3": "Receiver type P3 (two memories, alarms)"},
     **{app: legacy_choices(app) for app in LEGACY_APPS},
     "smart_sleep": SMART_SLEEP_CONTROLS,
     "comfort_enhancement3": APEX_CHOICES,
+    BED_TYPE_ORMATEK_SMARTBED: ORMATEK_SMARTBED_CHOICES,
     "symphony_sleep": {"box1": "Box 1 (P1)", "box2": "Box 2 (P2)", "fallback": "Box 1, without position readings"},
     "bedtech": BEDTECH_VARIANTS,
     BED_TYPE_GALAXY: GALAXY_PROFILES,
+    **{app: remote_app_choices(app) for app in RICHMAT_REMOTE_APPS},
+    BED_TYPE_GMMOTORS_302: {key: key for key in GMMOTORS_302_LAYOUTS},
     BED_TYPE_GOODVIBE: GOODVIBE_PROFILES,
     BED_TYPE_MLILY: MLILY_PROFILES,
     "majestichome": MAJESTICHOME_PROFILES,
@@ -298,6 +344,11 @@ VARIANTS_BY_BED_TYPE: dict[str, dict[str, str]] = {
     BED_TYPE_DOUBLESLEEP: DOUBLESLEEP_VARIANTS,
     BED_TYPE_BANVILLE: BANVILLE_VARIANTS,
     BED_TYPE_HARLEQUIN: HARLEQUIN_VARIANTS,
+    BED_TYPE_HEKA: HEKA_VARIANTS,
+    BED_TYPE_ZLEEP: ZLEEP_VARIANTS,
+    BED_TYPE_FITBED: FITBED_TYPES,
+    BED_TYPE_ORTHOWELL_SMART: ORTHOWELL_DIALECTS,
+    **{bed_type: glamour_choices(bed_type) for bed_type in GLAMOUR_BED_TYPES},
     BED_TYPE_STAREEP: STAREEP_VARIANTS,
     "symphony": {"auto": AUTOMATIC_LABEL, **SYMPHONY_SELECTORS},
     BED_TYPE_GLIDEAWAY_MOTION: GLIDEAWAY_MOTION_MODELS,
@@ -309,6 +360,11 @@ VARIANTS_BY_BED_TYPE: dict[str, dict[str, str]] = {
     "ai_bed": AI_BED_VARIANTS,
     BED_TYPE_MPE_V2: MPE_MODELS,
     BED_TYPE_DUROFLEX_WAVE: DUROFLEX_LAYOUT_CHOICES,
+    BED_TYPE_AVANTI_MOTION: {key: model.label for key, model in AVANTI_MODELS.items()},
+    BED_TYPE_VITAPUR_RISEPRO: {**VITAPUR_LAYOUT_CHOICES},
+    BED_TYPE_DREAM_MOTION: {**DREAM_MOTION_LAYOUT_CHOICES},
+    BED_TYPE_DREAM_RELAX: {key: model.label for key, model in DREAM_RELAX_MODELS.items()},
+    BED_TYPE_SMART_BED_LEA: {key: model.label for key, model in LEA_MODELS.items()},
     BED_TYPE_NEOMOTION: {
         key: "Legacy split with divided four-motor settings"
         if key == "split_after_bilateral" else JIECANG_APP_LAYOUTS[key]
@@ -318,7 +374,10 @@ VARIANTS_BY_BED_TYPE: dict[str, dict[str, str]] = {
     "luuna": LUUNA_VARIANTS,
     "thrivesleep": THRIVESLEEP_VARIANTS,
     "super_colchones": SUPER_COLCHONES_VARIANTS,
+    "myisense": MYISENSE_LAYOUTS,
     "personal_comfort": PERSONAL_COMFORT_ROUTES,
+    "air_pedic": AIR_PEDIC_ROUTES,
+    "kingsdown": KINGSDOWN_ROUTES,
     "instant_comfort": INSTANT_COMFORT_ROUTES,
     "mlily_remote": MLILY_REMOTE_PROFILES,
     "mlily0": MLILY0_PROFILES,
@@ -345,6 +404,7 @@ VARIANTS_BY_BED_TYPE: dict[str, dict[str, str]] = {
         "auto": "Comfort Smart Bed", ALYA_VARIANT: ALYA_LABEL, REST_ASSIST_VARIANT: REST_ASSIST_LABEL,
     },
     BED_TYPE_ZINUS: ZINUS_MODELS,
+    **{bed_type: relax_remote.choices(bed_type) for bed_type in relax_remote.MODELS},
     BED_TYPE_SIMMONS: SIMMONS_VARIANTS,
     BED_TYPE_ADJUSTAMATTRESS: ADJUSTAMATTRESS_VARIANTS,
     BED_TYPE_ADJUSTABLE_BED: ADJUSTABLE_BED_VARIANTS,
@@ -357,6 +417,7 @@ VARIANTS_BY_BED_TYPE: dict[str, dict[str, str]] = {
     "softide": SOFTIDE_CHOICES,
     BED_TYPE_SOFTIDE_335: SOFTIDE_335_CHOICES,
     "kingkoil": KINGKOIL_CHOICES,
+    "smartlife": {VARIANT_AUTO: "KingKoil Smartlife", **SMARTLIFE_APPS},
     BED_TYPE_DUNLOPILLO: DUNLOPILLO_CHOICES,
     BED_TYPE_JUNASLEEP: JUNASLEEP_CHOICES,
     BED_TYPE_DYNASTY_BASE_A: DYNASTY_BASE_A_CHOICES,
@@ -371,7 +432,7 @@ VARIANTS_BY_BED_TYPE: dict[str, dict[str, str]] = {
     "richmat_sleep_receiver": {"wsilver2": "W.Silver Products", "americanstar": "AMERICANSTAR",
                                "bailey2": "Bailey's Bed Control", "tx": "TX",
                                "thomas": "Thomas Cole Sleep"},
-    BED_TYPE_CHEERS_SMART_BED: {VARIANT_AUTO: "CHEERS Smart Bed app", STORAGE_101: "CHEERS Smart Bed app (older)"},
+    BED_TYPE_CHEERS_SMART_BED: {VARIANT_AUTO: "CHEERS Smart Bed app", STORAGE_101: "CHEERS Smart Bed app (older)", FIVE_STAR: FIVE_STAR_LABEL},
     BED_TYPE_SOLACE: SOLACE_VARIANTS,
     BED_TYPE_REVERIE_NIGHTSTAND: REVERIE_MODEL_CHOICES,
     BED_TYPE_REVERIE: REVERIE_MODEL_CHOICES,

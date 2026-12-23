@@ -4,7 +4,7 @@
   },
   "scenarios": {
     "rize_home": {"bed_type": "rize_home", "startup": ["async_discover_capabilities", "async_on_connect"]},
-    "rize_home:contempo_iv": {"bed_type": "rize_home", "protocol_variant": "contempo_iv", "layout_id": "rize_home", "startup": ["async_discover_capabilities", "async_on_connect"]},
-    "rize_home:remedy_iii": {"bed_type": "rize_home", "protocol_variant": "remedy_iii", "layout_id": "rize_home", "startup": ["async_discover_capabilities", "async_on_connect"]}
+    "rize_home:contempo_iv": {"bed_type": "rize_home", "protocol_variant": "contempo_iv", "layout_id": "rize_home", "startup": ["async_discover_capabilities", "async_on_connect"], "receiver_options": {"massage": "a50b0e000599020301", "noise": ["a50b", "a50b0e"]}},
+    "rize_home:remedy_iii": {"bed_type": "rize_home", "protocol_variant": "remedy_iii", "layout_id": "rize_home", "startup": ["async_discover_capabilities", "async_on_connect"], "receiver_options": {"massage": "a50b0e000259000305", "noise": ["a40b0e000000000000"]}}
   }
 }

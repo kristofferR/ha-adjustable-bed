@@ -29,6 +29,8 @@ WAKE_ACTIONS: Final = (
     "flat_reset",
     "flat_sleep",
     "all_up",
+    "head_up",
+    "foot_up",
     "zero_g",
     "zero_g_2",
     # Beds whose two halves wake separately.
@@ -49,17 +51,24 @@ WAKE_ACTIONS: Final = (
     "custom_position",
     "massage",
     "head_massage",
+    "head_massage_down",
     "foot_massage",
     "wave_massage",
     "light",
     "heat",
     "sleep_aid",
+    "sleep",
     "deep_sleep",
     "get_up",
     "wake_up",
     "wake_mode_1",
     "wake_mode_2",
     "last_saved",
+    "leisure",
+    # What an air mattress does to wake its sleeper.
+    "wave",
+    "breath",
+    "undulation",
 )
 
 ALARM_SOUNDS: Final = (
@@ -96,6 +105,7 @@ OPTIONAL_FIELDS: Final = (
     "light_duration",
     "gentle_wake",
     "confirm_custom_position",
+    "confirm_slot_overwrite",
 )
 
 
@@ -121,6 +131,8 @@ class AlarmCapability:
     massage_intensities: int = 0
     # Some controllers gate the massage fields on intensity itself.
     default_massage_intensity: int | None = None
+    # A zone can override the common default when an intensity is omitted.
+    massage_zone_default_intensities: tuple[tuple[str, int], ...] = ()
     massage_durations: tuple[int, ...] = ()
     # Optional sleep selector sent with the alarm. Omitting it leaves sleep off.
     sleep_timers: tuple[int, ...] = ()
@@ -146,6 +158,10 @@ class AlarmCapability:
     live_slots: bool = False
     # Record-backed alarms must not silently select a default identity.
     requires_slot: bool = False
+    # A sparse list cannot prove that an unreported slot is vacant.
+    allows_slot_overwrite: bool = False
+    # A time and enabled=false program a disabled schedule instead of just disabling it.
+    writes_disabled_schedule: bool = False
     # The bed finds the alarm to turn off by its time, so turning one off needs a time too.
     time_to_turn_off: bool = False
     cancel_running: bool = False
@@ -182,6 +198,7 @@ class AlarmCapability:
             "light_duration": bool(self.light_durations),
             "gentle_wake": self.gentle_wake,
             "confirm_custom_position": bool(self.confirm_actions),
+            "confirm_slot_overwrite": self.allows_slot_overwrite,
         }[name]
 
 
@@ -212,6 +229,7 @@ class AlarmRequest:
     light_duration: int | None = None
     gentle_wake: bool = False
     confirm_custom_position: bool = False
+    confirm_slot_overwrite: bool = False
     # Internal, captured by live preflight; never accepted from service input.
     record_identity: tuple[int, int] | None = None
     # Home Assistant local time, captured once for the whole call.

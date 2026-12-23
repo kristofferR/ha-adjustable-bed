@@ -28,10 +28,22 @@ from . import betterliving2 as betterliving2_app
 from . import comfortbase as comfortbase_app
 
 Preset = Literal["flat", "zero_g", "lounge", "reading", "tv", "anti_snore"]
-Massage = Literal["step", "absolute", "zone_steps", "none"]
+Massage = Literal["step", "absolute", "zone_steps", "zone_keys", "none"]
+"""``zone_steps``: head and foot + and - with the timer; ``zone_keys``: one key each for
+all zones, head, foot and the timer."""
 Lights = Literal["toggle", "discrete"]
 Step = tuple[int, int | bytes]
 """Wait in ms after the previous write, then a word (in the profile's carrier) or literal frame."""
+
+
+PRESET_NAMES: Final[Mapping[str, str]] = {
+    "flat": "Flat",
+    "zero_g": "Zero G",
+    "lounge": "Lounge",
+    "reading": "Reading",
+    "tv": "TV",
+    "anti_snore": "Anti-snore",
+}
 
 
 class KeesonCommands:
@@ -162,6 +174,8 @@ class KeesonProfile:
     position_feedback: bool = False
     status_poll_ms: int | None = None
     status_timer: bool = False
+    status_reply_bytes: int | None = None
+    """The only status reply length the app reads; None reads any over 12 bytes."""
     held_controls: Mapping[str, tuple[int, bool]] = MappingProxyType({})
     """App controls by name: (word, refreshed while held)."""
     motion_light: bool = False
@@ -391,6 +405,30 @@ ADJUSTABLE_LITE_KSBT03C: Final = replace(
     massage="zone_steps",
     status_timer=True,
 )
+# Member's Mark Base Remote 1.0.9 (com.sfd.mm): its MMKDT remote style drives KSBT03C
+# boxes. Back, legs and head tilt, no lumbar; I and II recall memory. Holds refresh
+# every 400 ms and release only ends the refresh; a separate 00 B0 poll runs every
+# 400 ms while connected and lights the 10/20/30 timer from 16-byte replies.
+MMKDT: Final = KeesonProfile(
+    key="mmkdt",
+    execution=STREAM_HOLD,
+    carrier="p2",
+    transport="ksbt",
+    notify="ksbt",
+    fixed_write=True,
+    no_response=True,
+    hold=(3, 400),
+    release=Release(steps=()),
+    presets={**_BASE_PRESETS, "anti_snore": K.PRESET_ANTI_SNORE},
+    memory={1: K.PRESET_MEMORY_1, 2: K.PRESET_MEMORY_2},
+    memory_slots=2,
+    lights=None,
+    massage="zone_keys",
+    lumbar=False,
+    status_poll_ms=400,
+    status_timer=True,
+    status_reply_bytes=16,
+)
 # JD Jingzao 3.0.6 (20): both Bluetooth layouts bind the same four motor
 # gestures and five presets. Plus massage and the status query are separate.
 JD_JINGZAO_NORMAL: Final = "103"
@@ -549,6 +587,12 @@ BEDSENSE_BASES: Final = replace(_ORE, key="bedsense_bases", execution=STREAM_HOL
 DYNASTY_BASES: Final = replace(_ORE, key="dynasty_bases", execution=STREAM_HOLD)
 MAXCOIL_UNA: Final = replace(_ORE, key="maxcoil_una", execution=STREAM_HOLD)
 SIALIY: Final = replace(_ORE, key="sialiy", execution=STREAM_HOLD)
+# 芝华仕 1.0 (1): single writes go out at once, and a release is two zero words and a
+# third 100 ms later.
+CHEERS_REMOTE: Final = replace(
+    _ORE, key="cheers_remote", execution=STREAM_HOLD, tap_wait_ms=0,
+    release=Release(steps=((0, codec.RELEASE), (0, codec.RELEASE), (100, codec.RELEASE))),
+)
 # Bed types whose controllers keep their key tables, sessions and timing, over the
 # nine-byte E6 frame. Only the frame is profile data here.
 _E6: Final = KeesonProfile(key="e6", header=0xE6, side=0, hold=None)
@@ -706,6 +750,7 @@ PROFILES: Final[dict[str, KeesonProfile]] = {
         PURPLE_PLUS,
         ADJUSTABLE_LITE,
         ADJUSTABLE_LITE_KSBT03C,
+        MMKDT,
         JD_JINGZAO,
         RESTONIC_A,
         RESTONIC_B,
@@ -723,6 +768,7 @@ PROFILES: Final[dict[str, KeesonProfile]] = {
         DYNASTY_BASES,
         MAXCOIL_UNA,
         SIALIY,
+        CHEERS_REMOTE,
         GLIDEAWAY_MOTION,
         MALOUF_LEGACY_OKIN,
         SLEEPYS_BOX15,
@@ -749,7 +795,7 @@ PROFILES: Final[dict[str, KeesonProfile]] = {
 
 
 # Keeson layout apps (beds/keeson/layout_app.py): the Tempur Curve, Q-Plus, Serta MP Remote,
-# Omazz, Ergomotion, ROW Control, Ergo Slim and TEMPUR AU apps, chosen by hand with
+# Omazz, Ergomotion, ROW Control, Ergo Slim, TEMPUR AU and Lotus Slimflex III apps, chosen by hand with
 # a layout. Each accepted report proves its own key table; repeated masks are
 # separate package receipts, not inferred family equivalence.
 
@@ -784,6 +830,8 @@ class AppProfile:
     clock_init_delay_ms: int | None = None
     shutdown_count: int = 0
     shutdown_delay_ms: int = 400
+    subscription_required: bool = True
+    """False when the app never writes the notification setup: a refused one leaves the keys working."""
 
 
 APP_LAYOUTS: Final[dict[str, tuple[str, ...]]] = {
@@ -795,6 +843,7 @@ APP_LAYOUTS: Final[dict[str, tuple[str, ...]]] = {
     "row_control": ("Elevate", "Lifestyle", "Curve", "Lifestyle Plus", "Zero-G Box"),
     "ergo_slim": ("A", "B", "C"),
     "tempur_au": ("B1", "B2", "C1", "D1", "E1"),
+    "lotus_slimflex": ("standard",),
 }
 DEFAULT_LAYOUTS: Final[dict[str, str]] = {
     "tempur_curve": "standard",
@@ -805,6 +854,7 @@ DEFAULT_LAYOUTS: Final[dict[str, str]] = {
     "row_control": "Elevate",
     "ergo_slim": "A",
     "tempur_au": "B2",
+    "lotus_slimflex": "standard",
 }
 APP_NAMES: Final[dict[str, str]] = {
     "tempur_curve": "Tempur Curve",
@@ -815,6 +865,7 @@ APP_NAMES: Final[dict[str, str]] = {
     "row_control": "ROW Control",
     "ergo_slim": "Ergo Slim",
     "tempur_au": "TEMPUR AU",
+    "lotus_slimflex": "Lotus Slimflex III",
 }
 
 _ACTIONS: Final[dict[tuple[str, str], tuple[AppAction, ...]]] = {
@@ -1242,6 +1293,24 @@ _ACTIONS: Final[dict[tuple[str, str], tuple[AppAction, ...]]] = {
         AppAction("tv", "TV preset icon", 0x4000, "held"),
         AppAction("zg", "ZERO-G preset", 0x1000, "single"),
     ),
+    # com.sfd.LotusRemote 1.0 (5): the taps send no zero frame.
+    ("lotus_slimflex", "standard"): (
+        AppAction("head_up", "Head up", 0x1, "held"),
+        AppAction("head_down", "Head down", 0x2, "held"),
+        AppAction("foot_up", "Foot up", 0x4, "held"),
+        AppAction("foot_down", "Foot down", 0x8, "held"),
+        AppAction("flat", "Flat", 0x8000000, "single"),
+        AppAction("zero_g", "Zero G", 0x1000, "single"),
+        AppAction("position_i", "I", 0x8000, "held"),
+        AppAction("position_ii", "II", 0x2000, "held"),
+        AppAction("position_iii", "III", 0x4000, "held"),
+        AppAction("memory", "M", 0x10000, "held"),
+        AppAction("ubb", "Light bulb", 0x20000, "single"),
+        AppAction("massage_head", "Head massage", 0x800, "single"),
+        AppAction("massage_foot", "Foot massage", 0x400, "single"),
+        AppAction("massage_all", "Massage all", 0x100, "single"),
+        AppAction("massage_timer", "Massage timer", 0x200, "single"),
+    ),
 }
 # Q-Plus MX's sparse P2 builder.
 _MX_KEYS: Final = frozenset(
@@ -1295,7 +1364,7 @@ def app_profile(app: str, layout: str | None = None) -> AppProfile:
         raise ValueError(f"Unknown {APP_NAMES[app]} layout: {layout}")
     alarm = (
         None
-        if app == "serta_mp_remote"
+        if app in ("serta_mp_remote", "lotus_slimflex")
         else AlarmTableScheduleSpec(
             0 if app in ("omazz_adjusto_iii", "ergomotion_app") else 128,
             16 if app == "qplus_app" else 3,
@@ -1315,7 +1384,7 @@ def app_profile(app: str, layout: str | None = None) -> AppProfile:
         if app in ("row_control", "ergomotion_app")
         else 14,
         rename_trimmed=app != "qplus_app",
-        clock=app not in ("serta_mp_remote", "qplus_app"),
+        clock=app not in ("serta_mp_remote", "qplus_app", "lotus_slimflex"),
         clock_init_delay_ms=2000
         if app in ("tempur_curve", "row_control", "tempur_au")
         else 0
@@ -1327,6 +1396,7 @@ def app_profile(app: str, layout: str | None = None) -> AppProfile:
         if app in ("tempur_curve", "row_control", "tempur_au")
         else 0,
         shutdown_delay_ms=200 if app in ("qplus_app", "ergo_slim") else 400,
+        subscription_required=app != "lotus_slimflex",
     )
 
 

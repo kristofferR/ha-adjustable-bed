@@ -346,7 +346,7 @@ async def test_replacement_during_rgb_pair_never_writes_new_session(obj, coordin
 
     coordinator.client.write_gatt_char.side_effect = replace_session
     obj.model = PRODUCTS["IQRM"]
-    with pytest.raises(ConnectionError):
+    with pytest.raises(ConnectionError, match="Okimiki link was replaced"):
         await obj.execute_request(
             Request("single", when=datetime.now(ZoneInfo("Europe/Oslo")) + timedelta(hours=1))
         )

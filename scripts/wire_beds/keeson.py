@@ -7,20 +7,22 @@ App evidence comes from these frozen reports and their corrections:
 - Enso Remote 2.3, Ergo Wellness 1.0.0, ErgoGuest 2.1.1, ErgoSportive 2.5.5,
   Gardaflex 1.0.7, Hugel 1.4.0, Okin Comfortbed II N 2.0.2.
 - JD Jingzao 3.0.6, JunaSleep 1.0.3, Adjustable Lite 1.0.2,
-  ComfortFurniture 2.3, Heal Every Night 1.0, OKIN-Seating 1.0.1,
-  Restonic BT 1.2.0, SIALIY 1.0, Simon Li 1.0.1.
+  Member's Mark Base Remote 1.0.9 (MMKDT remote), ComfortFurniture 2.3,
+  Heal Every Night 1.0, OKIN-Seating 1.0.1, Restonic BT 1.2.0, SIALIY 1.0,
+  Simon Li 1.0.1.
 - King Koil Bed 1.0, KONFURT 1.0, LUFFABENZPRO3 1.0, Movita AI-1000 1.1.0,
   Ormatek TechnoSmart 1.2.0, PowersBedding 1.1.0, Sherwood Bedding 1.0,
   Sleep Assist Pro 1.1.3, Smartrest 1.1.3, Soflier 1.2.3, SomosBeds 1.0.0,
   Symphony Sleep 1.1.0, Tempur China 2.0.3, Titan by Enso 2.0, Yamada 1.0.1.
+- 芝华仕 (CHEERS Bluetooth Bed Remote) 1.0 has its own ``_cheers_remote``.
 
 The generic Base, Ergomotion, JSON/A00A, KSBT, OKIN FFE, Sino, Purple and
 Sleep Harmony routes use their sections of docs/beds/keeson.md. The Hugel
 guide supplies bed packets alongside the partial report's Android transport.
 
-Starting positions, position step size, device identities and the initial
-timer, lamp and alarm settings are synthetic. A parser vector describes an
-input format. It does not establish a hardware acknowledgment or a new
+Starting positions, position step size, identities, initial settings and
+the mid-press link loss are synthetic. A parser vector describes an input
+format. It does not establish a hardware acknowledgment or a new
 request/reply exchange.
 """
 
@@ -30,7 +32,8 @@ import json
 
 from scripts.wire_calls import cover, method, press, set_value, steps
 
-from . import FiniteProbe, Notify, Recipe, Route
+from . import FiniteProbe, Notify, Recipe, Route, _cheers_remote
+from ._keeson_coway import CowayBed
 from ._keeson_frames import (
     KEESON_VARIANTS,
     MANUFACTURER,
@@ -71,6 +74,7 @@ BED_TYPES = (
     "kingkoil",
     "konfurt",
     "luffabenzpro3",
+    "okin_coway",
     "movita",
     "ormatek",
     "powersbedding",
@@ -125,6 +129,11 @@ def _alarm(wake: str, repeating: bool) -> dict:
 
 
 class Keeson:
+    # Simon Li P1. Lose the link after two presses, before the next tick
+    # and the 10 ms release delay. The harness adds 7 ms per delivered write.
+    loss_write_count = 2
+    loss_deadline_ms = 224
+
     def __init__(self, route: Route) -> None:
         self.route = route
         self.wire = channel(route)
@@ -138,6 +147,7 @@ class Keeson:
         self.position = [36, 24]
         self.clock_prefix: bytes | None = None
         self.legacy_alarms: dict[int, bytes] = {}
+        self.lost_moving = False
 
     def respond(self, action: str, uuid: str, data: bytes, now_ms: int, notify: Notify) -> bytes:
         if action == "read":
@@ -154,6 +164,8 @@ class Keeson:
             self._initial(notify)
         elif action == "before":
             self.comfort.last_key = None
+        elif action == "disconnect" and self.kind == "simon_li":
+            self.lost_moving = self.comfort.last_key == 4
         elif action == "write":
             if uuid != self.wire.tx:
                 raise ValueError(f"unexpected {self.kind} write to {uuid}")
@@ -246,6 +258,7 @@ class Keeson:
             "junasleep",
             "kingkoil",
             "konfurt",
+            "mmkdt",
             "symphony_sleep",
             "titan_enso",
         }:
@@ -315,6 +328,15 @@ class Keeson:
                 notify(self.wire.rx, b'{"chkStatu":49152,"headPlus":4,"footPlus":3}')
 
     def intended(self, name: str, error: str, detail: str, *, declared: bool) -> str | None:
+        if (
+            name == "fault:link_loss"
+            and declared
+            and self.lost_moving
+            and error == "BedNotConnectedError"
+            and detail
+            == "The bed is not connected. Check that it is powered on and in range, then try again."
+        ):
+            return "Simon Li lost the link while refreshing back up"
         properties = self.route.layout.get("properties", {})
         writer = properties.get(self.wire.tx, properties.get("*", ()))
         wwr_only = "write-without-response" in writer and "write" not in writer
@@ -330,10 +352,27 @@ class Keeson:
 
 
 def build(route: Route) -> Recipe | None:
+    if route.bed_type == "keeson" and route.variant == "cheers_remote":
+        return _cheers_remote.recipe(route)
     if route.bed_type not in BED_TYPES or (
         route.bed_type == "keeson" and (route.variant or "auto") not in KEESON_VARIANTS
     ):
         return None
+    if route.bed_type == "okin_coway":
+        return Recipe(
+            CowayBed(), renew=(1200, 800), lease_control="back_up",
+            extra={
+                "alarm:weekly": _alarm("tv", True),
+                "alarm:read_back": press("okin_coway_refresh_alarm"),
+                "alarm:clear_days": press("okin_coway_clear_alarm_days"),
+                "alarm:disable": method("configure_alarm", {"alarm": {
+                    "enabled": False, "weekdays": [], "reference_time": "local_start", "record_identity": None,
+                }}),
+                **{f"alarm:{wake}": _alarm(wake, False) for wake in (
+                    "none", "head_up", "foot_up", "zero_g", "memory_1", "memory_2",
+                )},
+            },
+        )
     bed = Keeson(route)
     kind = route.bed_type
     extra = {}
@@ -411,9 +450,14 @@ def build(route: Route) -> Recipe | None:
         observe_after = dict.fromkeys(("lights_on", "lights_off"), ("model",))
     elif kind == "konfurt":
         observe_after = dict.fromkeys(sorted(KONFURT_ABSENT), ("layout",))
+    lose_link = bed.kind == "simon_li" and route.receiver_options.get("link_loss")
+    if lose_link:
+        extra["fault:link_loss"] = method("hold_control", "back_up", 1000)
+        extra["fault:recovered"] = method("hold_control", "back_down", 300)
     return Recipe(
         bed,
         extra=extra,
+        loss_after_ms=155 if lose_link else None,
         finite=finite,
         lease_control=control,
         renew=(1200, 800) if finite is None else None,

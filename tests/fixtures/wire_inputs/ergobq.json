@@ -3,6 +3,7 @@
     "ergobq": {"services": {"6e400001-b5a3-f393-e0a9-e50e24dcca9e": ["6e400002-b5a3-f393-e0a9-e50e24dcca9e", "6e400003-b5a3-f393-e0a9-e50e24dcca9e"]}, "properties": {"6e400002-b5a3-f393-e0a9-e50e24dcca9e": ["write-without-response"], "6e400003-b5a3-f393-e0a9-e50e24dcca9e": ["notify"]}}
   },
   "scenarios": {
-    "ergobq": {"bed_type": "ergobq", "entry_data": {"product_type": "txbazdssmqcnndfc", "ergobq_stamp": "12"}, "replies": {"write:55aa000300040101313248e3": "55aa00030001011bc6", "write:55aa00010001006306": "55aa00010004010101416d95", "*": "55aa0005001a12010001000c000004000000000e000004000000003201000100c7ac"}, "startup": ["async_discover_capabilities", "async_on_connect", "async_after_connect"]}
+    "ergobq": {"bed_type": "ergobq", "entry_data": {"product_type": "txbazdssmqcnndfc", "ergobq_stamp": "12"}, "receiver_options": {"expected_stamp": "12"}, "startup": ["async_discover_capabilities", "async_on_connect", "async_after_connect"]},
+    "ergobq:four_motor": {"bed_type": "ergobq", "entry_data": {"product_type": "txbazdssmqcnndfd", "ergobq_serial": "000000000400"}, "layout_id": "ergobq", "properties": ["write"], "property_target": "6e400002-b5a3-f393-e0a9-e50e24dcca9e", "environment": {"reconnect_on_disconnect": true}, "startup": ["async_discover_capabilities", "async_on_connect", "async_after_connect"]}
   }
 }

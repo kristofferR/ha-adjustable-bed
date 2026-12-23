@@ -3,14 +3,14 @@
 ``LEGACY`` serves the ``jiecang`` bed type. The ``jiecang_app`` bed type selects
 one of ``APP_PROFILES``: Comfort Motion 2.2.1, Dreamask (ERGOBALANCE) 1.0.8,
 Dreamotion 1.0.5 and Dream Motion HD 1.0.4, each from its accepted APK Protocol
-Audit report.
+Audit report. The other profiles here belong to apps with their own bed type.
 """
 
 from __future__ import annotations
 
 import re
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field, replace
 from typing import Final, Literal
 
 from ..codec import jiecang as codec
@@ -26,6 +26,7 @@ Layout = Literal[
     "standard_3_split_upper",
     "standard_4_legacy",
     "standard_4_bilateral",
+    "standard_4_independent_feet",
     "split_series",
     "split_after_bilateral",
 ]
@@ -87,11 +88,15 @@ class JiecangProfile:
     memory_payload: bytes
     massage_levels: tuple[int, ...]
     """Wire byte for each user-facing massage level, starting at off."""
+    motion_payload: bytes | None = None
+    """Payload of every motor frame; ``None`` follows the layout."""
     fixed_rate: bool = False
     """Repeats keep absolute offsets; otherwise each waits its interval after a write."""
     bootstrap: Schedule = ()
     """Queries sent after notifications start."""
     name_rule: NameRule | None = None
+    wake_codes: Mapping[codec.StoredWake, int] = field(default_factory=lambda: {**codec.WAKE_CODES})
+    """Wake positions the bed's stored alarm accepts."""
 
 
 def _repeat_pairs(*offsets: tuple[int, bytes]) -> Schedule:
@@ -124,7 +129,7 @@ APP_LAYOUT_AXES: Final[dict[Layout, tuple[Axis, ...]]] = {
     "split_after_bilateral": ("back", "legs", "right_back", "both_backs"),
 }
 BILATERAL_LAYOUTS: Final[frozenset[Layout]] = frozenset(
-    {"standard_4_bilateral", "split_after_bilateral"}
+    {"standard_4_bilateral", "standard_4_independent_feet", "split_after_bilateral"}
 )
 
 
@@ -171,9 +176,13 @@ NEOMOTION_TRANSPORT_CHOICES: Final = {
     "g3": "Lierda (FE60)",
     "g2": "Shared 8812 endpoint",
 }
-NEOMOTION_LIGHT_DEFAULT: Final = codec.RGBState(255, 255, 255, 100, 0, False)
+MOTION_LIGHT_DEFAULT: Final = codec.RGBState(255, 255, 255, 100, 0, False)
 NEOMOTION_LIGHT_FALLBACK: Final = codec.light_toggle(BILATERAL)
-NEOMOTION_LIGHT_TIMERS: Final = (0, 60, 120, 180, 240, 300, 600, 900, 1200, 1500, 1800)
+MOTION_NAME_NOTIFY_MS: Final = 3000
+MOTION_RENAME_REPEAT_MS: Final = 500
+MOTION_LIGHT_TOGGLE: Final = (200, codec.light_toggle(BILATERAL))
+"""Avanti Motion and Dream Motion 2: milliseconds after the light frame, and the toggle."""
+MOTION_LIGHT_TIMERS: Final = (0, 60, 120, 180, 240, 300, 600, 900, 1200, 1500, 1800)
 NEOMOTION_MOTOR_COUNTS: Final[dict[Layout, int]] = {
     "split_after_bilateral": 4,
     "standard_2": 2,
@@ -285,6 +294,240 @@ BEYOSA_LIGHT_TIMEOUTS: Final = (0, 60, 120, 180, 240, 300, 600, 900, 1200, 1500,
 BEYOSA_RELAY_TOGGLE: Final = codec.light_toggle(BILATERAL)
 BEYOSA_RELAY_RELEASE_MS: Final = 80
 BEYOSA_WAKE_CODES: Final[dict[str, int]] = {**codec.WAKE_CODES, "tv": 5, "memory_3": 9}
+
+
+@dataclass(frozen=True, slots=True)
+class AvantiModel:
+    label: str
+    layout: Layout
+    light: bool = False
+    massage: bool = False
+    human: bool = False
+
+
+# Avanti Motion 1.2.9. The direct-address screen has its own controls even
+# though it shares picker index zero with LivPosition.
+AVANTI_MODELS: Final = {
+    "livposition": AvantiModel("LivPosition", "standard_2"),
+    "livlt": AvantiModel("Livlt", "standard_2", light=True, massage=True),
+    "livwell": AvantiModel("LivWell", "standard_4_legacy", light=True, massage=True, human=True),
+    "livposition_head_split": AvantiModel("LivPosition Head Split", "standard_3_split_upper"),
+    "livlt_head_split": AvantiModel("Livlt Head Split", "standard_3_split_upper", light=True, massage=True),
+    "livposition_split": AvantiModel("LivPosition Head and Foot Split", "standard_4_bilateral"),
+    "livlt_split": AvantiModel("Livlt Head and Foot Split", "standard_4_independent_feet", light=True, massage=True),
+    "direct": AvantiModel("Direct entry without a model (neck, back, lumbar, legs and massage)", "standard_4_legacy", massage=True),
+}
+AVANTI_MOTION: Final = JiecangProfile(
+    key="avanti_motion",
+    execution=STREAM_HOLD,
+    layouts={
+        "standard_2": ("back", "legs"),
+        "standard_3_split_upper": ("back", "both_backs", "right_back", "legs"),
+        "standard_4_legacy": ("head", "back", "lumbar", "legs"),
+        "standard_4_bilateral": ("back", "both_backs", "right_back", "legs", "both_legs", "right_legs"),
+        "standard_4_independent_feet": ("back", "both_backs", "right_back", "legs", "right_legs"),
+    },
+    transports=("g1", "g3", "g2"),
+    hold=Hold(repeat_ms=100, final_frame=True, releases=((100, codec.SHORT_RELEASE),)),
+    recall=Tap(),
+    memory_save=Tap(repeats=3, repeat_ms=30),
+    memory_slots=2, memory_payload=BILATERAL, massage_levels=(0, 2, 3, 4),
+    bootstrap=_DREAM_BOOTSTRAP,
+    name_rule=_DREAM_NAME,
+)
+AVANTI_DATA_NOTIFY_MS: Final = 1000
+AVANTI_PICKER_DELAY_MS: Final = 100
+AVANTI_RESUME: Final = _repeat_pairs((0, QUERY_SOFTWARE), (200, QUERY_LIGHT))
+
+
+# Vitapur RisePro 1.0.1. The owner answers the app's motor questions; nothing
+# on the bed reports the layout. The two-motor screen hides its combined button.
+VITAPUR_LAYOUT_CHOICES: Final[dict[Layout, str]] = {
+    "standard_2": "2 motors: head and foot",
+    "standard_3_neck": "3 motors: neck, head and foot",
+    "standard_3_lumbar": "3 motors: head, lumbar and foot",
+    "standard_3_hi_low": "3 motors: head, foot and height (Hi Low)",
+    "standard_3_split_upper": "3 motors: separate left and right head, one foot (Top Split)",
+    "standard_4_legacy": "4 motors, old type: neck, head, lumbar and foot",
+    "standard_4_bilateral": "4 motors, new type: separate left and right head and foot",
+}
+VITAPUR: Final = JiecangProfile(
+    key="vitapur_risepro",
+    execution=STREAM_HOLD,
+    layouts={
+        "standard_2": ("back", "legs"),
+        "standard_3_neck": ("head", "back", "legs"),
+        "standard_3_lumbar": ("back", "lumbar", "legs"),
+        "standard_3_hi_low": ("back", "legs", "bed_height"),
+        "standard_3_split_upper": ("back", "both_backs", "right_back", "legs"),
+        "standard_4_legacy": ("head", "back", "lumbar", "legs"),
+        "standard_4_bilateral": ("back", "both_backs", "right_back", "legs", "both_legs", "right_legs"),
+    },
+    transports=("g1", "g3", "g2"),
+    hold=Hold(
+        repeat_ms=100,
+        final_frame=True,
+        releases=((100, codec.SHORT_RELEASE), (800, codec.LONG_RELEASE)),
+    ),
+    recall=Tap(release_after_ms=800, release=codec.LONG_RELEASE),
+    memory_save=Tap(repeats=3, repeat_ms=30),
+    memory_slots=2,
+    memory_payload=BILATERAL,
+    massage_levels=(0, 2, 3, 4),
+    bootstrap=_DREAM_BOOTSTRAP,
+    name_rule=_DREAM_NAME,
+    wake_codes={**codec.WAKE_CODES, "sleep": 7, "wake_up": 8},
+)
+VITAPUR_DATA_NOTIFY_MS: Final = 1000
+# On every layout, including the four-motor new type, where the same bytes are
+# one press of the right foot's up and down arrows.
+VITAPUR_SLEEP: Final = codec.motion("right_legs", True, BILATERAL)
+VITAPUR_WAKE_UP: Final = codec.motion("right_legs", False, BILATERAL)
+# The four-motor new type releases after a massage level; the other layouts do not.
+VITAPUR_DIVIDED_MASSAGE: Final = Tap(release_after_ms=800, release=codec.LONG_RELEASE)
+VITAPUR_RESUME: Final = _repeat_pairs((0, QUERY_SOFTWARE), (200, QUERY_LIGHT))
+
+
+# Dream Motion 2.4.3 (com.dreamotion.app.android.bed), a different app from Dream
+# Motion 1.0.5 (DREAMOTION). The owner answers its motor questions.
+DREAM_MOTION_LAYOUT_CHOICES: Final[dict[Layout, str]] = {
+    "standard_2": "2 motors: head and foot",
+    "standard_3_neck": "3 motors: neck, head and foot",
+    "standard_3_lumbar": "3 motors: head, lumbar and foot",
+    "standard_3_hi_low": "3 motors: head, foot and height (Hi-Low)",
+    "standard_3_split_upper": "3 motors: separate left and right head, one foot (Top Split)",
+    "standard_4_legacy": "4 motors: neck, head, lumbar and foot",
+}
+DREAM_MOTION: Final = JiecangProfile(
+    key="dream_motion",
+    execution=STREAM_HOLD,
+    fixed_rate=True,
+    layouts={
+        "standard_2": ("back", "legs"),
+        "standard_3_neck": ("head", "back", "legs"),
+        "standard_3_lumbar": ("back", "lumbar", "legs"),
+        "standard_3_hi_low": ("back", "legs", "bed_height"),
+        "standard_3_split_upper": ("back", "right_back", "both_backs", "legs"),
+        "standard_4_legacy": ("head", "back", "lumbar", "legs"),
+    },
+    transports=("g1", "g3", "g2"),
+    hold=Hold(repeat_ms=100, final_frame=True, releases=((100, codec.SHORT_RELEASE),)),
+    recall=Tap(),
+    memory_save=Tap(repeats=3, repeat_ms=30),
+    memory_slots=2,
+    memory_payload=BILATERAL,
+    massage_levels=(0, 2, 3, 4),
+    bootstrap=_DREAM_BOOTSTRAP,
+    name_rule=_DREAM_NAME,
+)
+DREAM_MOTION_DATA_NOTIFY_MS: Final = 1000
+DREAM_MOTION_RESUME: Final = _repeat_pairs((0, QUERY_SOFTWARE), (200, QUERY_LIGHT))
+DREAM_MOTION_BRIGHTNESS_REPEATS: Final = 2
+"""Releasing the brightness slider sends its frame three times, 100 ms apart."""
+
+
+# Dream Relax 1.0.1 (com.logicdata.app.android.bed.dotmove). The Middle Rail
+# takes the two-byte payload; the other two beds take the one-byte one.
+DREAM_RELAX: Final = JiecangProfile(
+    key="dream_relax",
+    execution=STREAM_HOLD,
+    layouts={"standard_2": ("back", "legs")},
+    transports=("g1", "g3", "g2"),
+    hold=Hold(repeat_ms=100, final_frame=True, releases=((100, codec.SHORT_RELEASE),)),
+    recall=Tap(),
+    memory_save=Tap(repeats=3, repeat_ms=30),
+    memory_slots=2,
+    memory_payload=STANDARD,
+    massage_levels=(0, 2, 3, 4),
+    bootstrap=_repeat_pairs((1000, codec.query(b"\x50")), (1200, QUERY_HARDWARE), (1400, QUERY_VIBRATION)),
+    name_rule=_DREAM_NAME,
+)
+DREAM_RELAX_MIDDLE_RAIL: Final = replace(
+    DREAM_RELAX,
+    key="dream_relax_middle_rail",
+    memory_payload=BILATERAL,
+    motion_payload=BILATERAL,
+    bootstrap=_repeat_pairs((1000, codec.query(b"\x50")), (1200, QUERY_SOFTWARE), (1400, QUERY_VIBRATION)),
+)
+
+
+@dataclass(frozen=True, slots=True)
+class DreamRelaxModel:
+    label: str
+    profile: JiecangProfile
+    massage: bool = False
+    light: bool = False
+
+
+DREAM_RELAX_MODELS: Final = {
+    "sydney": DreamRelaxModel("Cosmo Sydney Comfort", DREAM_RELAX, light=True),
+    "vienna": DreamRelaxModel("Cosmo Vienna Luxe", DREAM_RELAX, massage=True, light=True),
+    "middle_rail": DreamRelaxModel("Middle Rail", DREAM_RELAX_MIDDLE_RAIL),
+}
+DREAM_RELAX_RECALL: Final = Hold(repeat_ms=200, releases=((100, codec.SHORT_RELEASE),))
+"""Flat and the memories move the bed only while held. A tap sends nothing."""
+DREAM_RELAX_RECALL_PRESS_MS: Final = 5000
+"""Home Assistant's own limit for one press: the bed never reports that it has arrived."""
+DREAM_RELAX_DATA_NOTIFY_MS: Final = 1000
+DREAM_RELAX_CLOCK_MS: Final = (3000, 3100)
+DREAM_RELAX_LIGHT_RELEASES: Final[Schedule] = (
+    (80, codec.SHORT_RELEASE), (80, codec.LONG_RELEASE), (100, codec.SHORT_RELEASE),
+)
+DREAM_RELAX_MODE_RELEASES: Final[Schedule] = ((1000, codec.LONG_RELEASE), (1100, codec.SHORT_RELEASE))
+
+
+@dataclass(frozen=True, slots=True)
+class LeaModel:
+    label: str
+    massage: bool
+    light: bool
+
+
+# Smart Bed LEA 1.2 and Smart Bed 1.2 are one app with different bed types. The
+# type only hides the massage page and the light button.
+LEA_MODELS: Final = {
+    "ecstasy": LeaModel("Ecstasy Bed (with light)", True, True),
+    "opulence": LeaModel("Opulence Bed (no light)", True, False),
+    "base": LeaModel("Base (no massage or light)", False, False),
+    "base_massage": LeaModel("Base + Massage (no light)", True, False),
+    "base_massage_lamp": LeaModel("Base + Massage + Night Lamp", True, True),
+}
+# The app calls this frame "get status". It writes it whenever a finger lifts
+# from a movement, preset, memory or light button, and has no stop frame.
+LEA_TOUCH_UP: Final = codec.query()
+LEA_QUERY_ACTUATORS: Final = codec.query(b"\x01")
+LEA_QUERY_TIMER: Final = codec.query(b"\x02")
+LEA_LIGHT_TOGGLE: Final = codec.light_toggle(STANDARD)
+LEA_MASSAGE_TIMER: Final = codec.frame(0x0E)
+LEA_TIMER_QUERY_MS: Final = 100
+LEA_STRENGTH_SETTLE_MS: Final = 1000
+"""Reported strength is ignored this long after a slider is released."""
+LEA_CONNECT_TIMEOUT_S: Final = 8.0
+LEA_MASSAGE_PAGE: Final[Schedule] = (
+    (0, LEA_QUERY_ACTUATORS), (0, LEA_QUERY_ACTUATORS),
+    (50, QUERY_VIBRATION), (150, QUERY_VIBRATION), (250, QUERY_VIBRATION),
+    (300, LEA_QUERY_TIMER), (500, LEA_QUERY_TIMER),
+)
+"""Queries the app sends when its massage page opens."""
+SMART_BED_LEA: Final = JiecangProfile(
+    key="smart_bed_lea",
+    execution=STREAM_HOLD,
+    layouts={"standard_2": ("back", "both", "legs")},
+    transports=("g1",),
+    hold=Hold(repeat_ms=200, releases=((0, LEA_TOUCH_UP),)),
+    recall=Tap(),
+    memory_save=Tap(release=LEA_TOUCH_UP),
+    memory_slots=3,
+    memory_payload=STANDARD,
+    massage_levels=tuple(range(8)),
+    bootstrap=tuple((offset, LEA_QUERY_ACTUATORS) for offset in (0, 100, 200)),
+    name_rule=NameRule(
+        r"[._0-9A-Za-z]{1,28}",
+        "Use a name of 1 to 28 characters, using only unaccented letters, digits, dots and underscores",
+    ),
+)
+
+
 DREAMASK: Final = JiecangProfile(
     key="dreamask",
     execution=STREAM_HOLD,
@@ -427,13 +670,13 @@ def is_bilateral(layout: Layout) -> bool:
 
 def motion_payload(layout: Layout | None) -> bytes:
     """Only the fully bilateral layout moves motors with the two-byte payload."""
-    return BILATERAL if layout == "standard_4_bilateral" else STANDARD
+    return BILATERAL if layout in ("standard_4_bilateral", "standard_4_independent_feet") else STANDARD
 
 
 def motion_command(profile: JiecangProfile, layout: Layout, axis: Axis, up: bool) -> bytes:
     if axis not in profile.layouts.get(layout, ()):
         raise ValueError(f"{axis} is unavailable for {layout}")
-    return codec.motion(axis, up, motion_payload(layout))
+    return codec.motion(axis, up, profile.motion_payload or motion_payload(layout))
 
 
 def memory_command(profile: JiecangProfile, slot: int, *, save: bool = False) -> bytes:
@@ -510,7 +753,7 @@ def wake_schedule(
     else:
         command = preset_command(layout, wake)
     result.extend((offset, command) for offset in (800, 830, 860, 890, 920))
-    if not dreamhd:
+    if not dreamhd and profile is not AVANTI_MOTION:
         if wake == "memory_2" and not split:
             result.append((1600, codec.LONG_RELEASE))
         result.extend((offset, codec.LONG_RELEASE) for offset in (1690, 1720))

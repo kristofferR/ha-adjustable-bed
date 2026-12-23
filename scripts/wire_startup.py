@@ -107,7 +107,7 @@ def scanner_devices_by_address(
 
 
 def last_service_info(hass: Any, address: str, connectable: bool = True) -> Any:
-    """Keep a recorded manufacturer advertisement available for post-connect actions."""
+    """Keep a recorded data advertisement available for post-connect actions."""
     info = getattr(hass, "wire_service_info", None)
     if info is None or info.address != address or (connectable and not info.connectable):
         return None
@@ -147,9 +147,10 @@ def _scanner(stack: ExitStack, coordinator: Any, settings: dict, advertisement: 
             rssi=settings["rssi"],
             raw=raw,
             manufacturer_data={int(k): bytes.fromhex(v) for k, v in settings.get("manufacturer_data", {}).items()},
+            service_data={k: bytes.fromhex(v) for k, v in settings.get("service_data", {}).items()},
             time=advertisement_time_marker(),
         )
-        if info.manufacturer_data:
+        if info.manufacturer_data or info.service_data:
             coordinator.hass.wire_service_info = info
         else:
             stack.enter_context(patch.object(coordinator.hass, "wire_service_info", info, create=True))
@@ -199,7 +200,7 @@ async def run(
         async_start_notify=subscribe,
         async_require_native_bond=lambda: client.pair(),
         store_device_info=lambda *_, **__: None,
-        persist_capability_snapshot=lambda: None,
+        persist_capability_snapshot=lambda **_: None,
     )
     with ExitStack() as stack:
         if scanner is not None:
@@ -213,6 +214,32 @@ async def run(
                 ):
                     raise ValueError("invalid virtual startup wait")
                 await asyncio.sleep(step["wait_ms"] / 1000)
+            elif step == "homelink_setup":
+                from custom_components.adjustable_bed.beds.homelink.transport import Session
+                from custom_components.adjustable_bed.profiles.homelink import Target
+
+                data = coordinator.entry.data
+                radio = Session(
+                    Target(
+                        coordinator.address,
+                        "local",
+                        data["homelink_address"],
+                        bytes.fromhex(data["homelink_key"]),
+                    ),
+                    client,
+                )
+                client.receive_advertisement = radio.receive
+                controller.session = radio
+                if "homelink_did" in data:
+                    pending = await radio.discover()
+                    if (
+                        pending is None
+                        or pending.did.hex() != data["homelink_did"]
+                        or not await radio.register(pending)
+                    ):
+                        raise ValueError("registration failed")
+                if not await radio.query(setup=True):
+                    raise ValueError("no setup reply")
             elif step == "start_notify":
                 await subscribe()
             elif step == "settle_notifications":

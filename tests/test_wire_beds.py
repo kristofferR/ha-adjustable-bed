@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import json
-from unittest.mock import Mock
+from unittest.mock import ANY, Mock
 
 import pytest
 
@@ -75,8 +75,18 @@ def test_linak_bed_control_alarm_switches_the_high_seconds_bit() -> None:
             + bytes.fromhex("010e0001009100010094000100")
         )
         assert (repeat.payload, commit.payload) == (bytes.fromhex("100000"), b"\x20")
-        updates = [value for _, _, _, key, value in trace.published if key == "linak_alarm_seconds"]
-        assert updates[-2:] == [seconds, 0]
+        alarm_replies = {}
+        for ordinal, (_, trigger, action, *_) in enumerate(trace.device, 1):
+            if action == "notify" and isinstance(trigger, int):
+                command = trace.operations[trigger - 1].command
+                if command in {"probe:alarm_once", "probe:alarm_off"}:
+                    alarm_replies[ordinal] = command
+        updates = [
+            (alarm_replies[origin], value)
+            for _, origin, _, key, value in trace.published
+            if key == "linak_alarm_seconds" and origin in alarm_replies
+        ]
+        assert updates == [("probe:alarm_once", seconds), ("probe:alarm_off", 0)]
 
 
 def test_recorded_replay_needs_neither_the_plan_nor_the_model(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -175,6 +185,70 @@ def test_sleeptracker_does_not_accept_authentication_from_a_previous_link() -> N
     assert len(replies) == 1
 
 
+def test_sleeptracker_receiver_follows_the_owner_tests_in_1668() -> None:
+    from scripts.wire_beds.sleeptracker import CONTROL, Sleeptracker
+
+    bed = Sleeptracker()
+    bed.token, bed.ready = "t", True
+
+    def send(now: int, request: dict | None = None) -> None:
+        envelope: dict = {"authToken": "t", "wsCommand": "motor-status"}
+        if request is not None:
+            verb = "motor-animation" if "statement" in request else "motor-command"
+            envelope = {**envelope, "wsCommand": verb, "request": request}
+        raw = json.dumps(envelope).encode()
+        bed.respond("write", CONTROL, (len(raw) | 0xC000).to_bytes(2, "little") + raw, now, Mock())
+
+    def target(axis: str, count: int) -> dict:
+        settings = {"position": {"side": 0}, "pulseCountSettings": [{"location": axis, "pulseCount": count}]}
+        statement = {"type": "command", "command": {"pulseCounts": settings}, "startDelayMs": 0}
+        return {"statement": {"type": "sequence", "statements": [statement]}}
+
+    send(0, target("head", 20000))
+    send(4000)  # Reading status does not interrupt the move.
+    assert bed.count("head") == 5609 + 1952
+    send(4000, target("foot", 0))  # Ends the head move and is itself ignored.
+    send(9000)
+    assert (bed.count("head"), bed.count("foot")) == (7561, 10882)
+    send(9000, target("head", 0))
+    send(11000, {"stop": {"action": "massage", "position": {"side": 0}}})  # Also ignored.
+    send(20000)
+    assert (bed.count("head"), bed.snapshot["massagePattern"]) == (7561 - 976, 2)
+    send(20000, target("head", 20000))
+    send(22000, {"stop": {"action": "all", "position": {"side": 0}}})
+    send(30000)
+    assert bed.count("head") == 7561
+    send(30000, target("head", 20000))
+    send(70000)
+    assert bed.count("head") == 13902  # The motor's own limit.
+
+
+def test_sleeptracker_targets_poll_until_the_count_settles() -> None:
+    snapshot = wire_store.load(family="sleeptracker")
+    case = snapshot["scenarios"]["sleeptracker"]
+    for instant in (0, 1):
+        trace = wire_contract.timeline(case, snapshot["chars"], instant)
+        for command, axis, settled, at_limit in (
+            ("number:sleeptracker_back_position=0", "head", 0, False),
+            ("number:sleeptracker_back_position=20000", "head", 13902, True),
+            ("number:sleeptracker_legs_position=0", "foot", 0, False),
+            ("number:sleeptracker_legs_position=20000", "foot", 13370, True),
+        ):
+            ops = [op for op in trace.operations if op.command == command]
+            counts = [
+                value for t, _, _, key, value in trace.published
+                if ops[0].at_ms <= t <= ops[-1].at_ms and key == f"sleeptracker_{axis}_pulse_count"
+            ]
+            # Status every 2 s until the count reaches the target, or an
+            # unchanged reading shows the motor stopped at its limit.
+            assert counts[-1] == settled and len(set(counts)) > 5
+            assert (counts[-2] == settled) is at_limit
+            sent = b"".join(op.payload[2:] for op in ops if op.kind is True)
+            assert sent.count(b"motor-status") > 5 and b'"stop"' not in sent
+        sync = [value for *_, key, value in trace.published if key == "sleeptracker_wireless_sync"]
+        assert sync and set(sync) == {False}
+
+
 async def test_lost_link_and_stale_characteristics_reject_writes() -> None:
     recorder = wire.Recorder(wire.FakeClock())
     client = wire.ReplayClient(recorder, {"pool": ["control"]}, [])
@@ -191,7 +265,9 @@ async def test_lost_link_and_stale_characteristics_reject_writes() -> None:
     assert not recorder.events
 
 
-async def test_callbacks_and_inflight_writes_cannot_cross_links() -> None:
+async def test_callbacks_and_inflight_writes_cannot_cross_links(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     from tests.hold_lease_wire import virtual_clock
 
     recorder = wire.Recorder(wire.FakeClock())
@@ -203,18 +279,19 @@ async def test_callbacks_and_inflight_writes_cannot_cross_links() -> None:
         await asyncio.sleep(0)
         client.publish(1, b"report")
         received.assert_not_called()
-        client.answer = Mock(return_value=None)
+        respond = Mock(wraps=client.respond)
+        monkeypatch.setattr(client, "respond", respond)
         data = bytearray(b"old")
         asyncio.get_running_loop().call_soon(data.extend, b"new")
         await client.write_gatt_char("control", data)
-        client.answer.assert_called_once_with(b"old")
+        respond.assert_called_once_with(ANY, "write", "control", b"old")
         asyncio.get_running_loop().call_soon(client.drop, 4)
         with pytest.raises(ConnectionError, match="during write"):
             await client.write_gatt_char("control", data)
         with pytest.raises(ConnectionError, match="lost"):
             await client.read_gatt_char("control")
         assert len(recorder.interrupted_writes) == 1
-        client.answer.assert_called_once()
+        respond.assert_called_once()
 
 
 async def test_readback_is_explicit_and_independent_of_capture() -> None:

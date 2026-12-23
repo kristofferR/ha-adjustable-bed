@@ -36,6 +36,7 @@ from ..entity_specs import (
     ControllerMotorHoldSpec,
     ControllerNumberSpec,
     ControllerSelectSpec,
+    ControllerStateBinarySensorSpec,
     ControllerStateSensorSpec,
     MotorControlSpec,
 )
@@ -58,6 +59,7 @@ from .catalog import (
     Product,
     descriptors,
 )
+from .motor_names import motor_name
 from .receive import GarveeReceiver, Receiver, Value
 from .requests import CLOCK_SYNC, DemoStep, Request
 
@@ -76,6 +78,7 @@ ALARMS: Final = StateKey[list[dict[str, Value]]]("richmat_app_alarms")
 BLANKET: Final = StateKey[dict[str, Value]]("richmat_app_blanket")
 LOCAL: Final = StateKey[dict[str, object]]("richmat_app_local")
 SIDE: Final = StateKey[str | None]("richmat_app_side")
+LOCKED: Final = StateKey[bool | None]("richmat_app_locked")
 REJECTION: Final = StateKey[str | None]("richmat_app_rejection")
 MOTOR_KEYS = tuple(StateKey[int | None](f"richmat_app_motor_{n}") for n in range(4))
 MASSAGE_KEYS = tuple(StateKey[int | None](f"richmat_app_massage_{n}") for n in range(2))
@@ -120,6 +123,9 @@ _HEAT: Final = {
 _RESETS: Final = frozenset(
     {"deviceFunctionItemRelieveZeroGravitySetting", "deviceFunctionItemRelieveSnoreSetting"}
 )
+_NONE: Final = "deviceFunctionItemNone"
+_LOCK: Final = "deviceFunctionItemControlBoxLock"
+_LOCK_DETAIL: Final = next(detail for detail, action in ACTIONS.items() if action["enum"] == _LOCK)
 
 
 def action_name(action: Action) -> str:
@@ -168,6 +174,7 @@ class RichmatAppController(ProfileExecution[RichmatProfile], BedController):
         self._status: str | None = None
         self._rejection: str | None = None
         self._usb_at = float("-inf")
+        self._locked: bool | None = None
 
     @property
     def control_characteristic_uuid(self) -> str:
@@ -474,6 +481,11 @@ class RichmatAppController(ProfileExecution[RichmatProfile], BedController):
             self.local["groove_palette_index"] = next(
                 (n for n, color in enumerate(palette) if list(color) == rgb), -1
             )
+        if self._has_lock_state:
+            if event in ("locked", "unlocked"):
+                self._locked = event == "locked"
+            elif event == "group_7_2" and type(locked := values.get("locked")) is bool:
+                self._locked = locked
         if event == "common":
             for flag in ("ble", "usb", "playing"):
                 if flag in values:
@@ -508,6 +520,9 @@ class RichmatAppController(ProfileExecution[RichmatProfile], BedController):
         self._version_task = None
         self._pending_alarm = None
         self._blanket_mode_received.clear()
+        if self._locked is not None:
+            self._locked = None
+            self.forward_controller_state_update(LOCKED, None)
 
     async def stop_notify(self) -> None:
         link = self._link
@@ -531,6 +546,7 @@ class RichmatAppController(ProfileExecution[RichmatProfile], BedController):
                 ]
             ),
             REJECTION(self._rejection),
+            *([LOCKED(self._locked)] if self._has_lock_state else []),
         )
         for number in range(4):
             self.forward_controller_state_update(MOTOR_KEYS[number], self._motor_values[number])
@@ -584,23 +600,23 @@ class RichmatAppController(ProfileExecution[RichmatProfile], BedController):
             | set(self.massage_actions)
             | set(self.auxiliary_actions)
         )
-        # Desk actions and the speaker's music lock key are not offered.
+        # Desk actions, the speaker's music lock key and a motor's missing Down
+        # button are not offered.
         return {
             detail
             for detail in choices
             if "Desk" not in ACTIONS[detail]["enum"]
-            and ACTIONS[detail]["enum"] != "deviceFunctionItemMusicLock"
+            and ACTIONS[detail]["enum"] not in ("deviceFunctionItemMusicLock", _NONE)
         }
 
     @property
     def auxiliary_actions(self) -> tuple[str, ...]:
-        result = []
+        # Products that report their lock show it outside the motor list.
+        result = [_LOCK_DETAIL] if self._has_lock_state else []
         for detail in descriptors(self.product, "0x115f3"):
             action = ACTIONS[detail]
             enum = action["enum"]
-            if enum == "deviceFunctionItemControlBoxLock" and self.product["selectors"]["0x11195"]:
-                result.append(detail)
-            elif enum == "deviceFunctionItemLightBoard":
+            if enum == "deviceFunctionItemLightBoard":
                 if (
                     action["light"]
                     or self.product["light_board"]
@@ -613,6 +629,7 @@ class RichmatAppController(ProfileExecution[RichmatProfile], BedController):
                 "deviceFunctionItemBedLightClose",
                 "deviceFunctionItemSyncOn",
                 "deviceFunctionItemSyncOff",
+                _LOCK,
             ):
                 result.append(detail)
         return tuple(result)
@@ -659,7 +676,10 @@ class RichmatAppController(ProfileExecution[RichmatProfile], BedController):
 
     @property
     def held_control_options(self) -> tuple[str, ...]:
-        return tuple("richmat_app_" + str(d) for row in self.route["motors"] for d in row[1:3])
+        return tuple(
+            "richmat_app_" + str(d) for row in self.route["motors"] for d in row[1:3]
+            if ACTIONS[str(d)]["enum"] != _NONE
+        )
 
     def validate_hold_control(self, control: str, duration_ms: int) -> None:
         if (
@@ -893,13 +913,15 @@ class RichmatAppController(ProfileExecution[RichmatProfile], BedController):
             else:
                 name, clear = richmat_app_name(enum, label)
             # The app's "relieve setting" actions reset a stored position: they ask first.
-            reset = enum in _RESETS
+            # So does the lock, which toggles without saying which way.
+            reset = enum in _RESETS or enum == _LOCK
             spec = catalog_button(
                 "richmat_app_" + detail,
                 name,
                 partial(_press, detail=detail),
                 meaning=meaning,
                 requires_confirmation=reset,
+                enforce_confirmation=enum == _LOCK,
                 enabled=clear and not reset,
             )
             rows.append(spec if clear or spec is None else own_label(spec))
@@ -933,15 +955,7 @@ class RichmatAppController(ProfileExecution[RichmatProfile], BedController):
         return tuple(
             MotorControlSpec(
                 "richmat_app_" + str(menu),
-                {
-                    "foot": "feet",
-                    "headAndFoot": "head_feet",
-                    "lumber": "lumbar",
-                    "allMotor": "richmat_app_all_motor",
-                    "lumbar2": "richmat_app_lumbar2",
-                    "tilt1": "richmat_app_tilt1",
-                    "tilt2": "richmat_app_tilt2",
-                }.get(str(menu), str(menu)),
+                motor_name(self.product_key, str(menu)),
                 partial(_press, detail=str(up)),
                 partial(_press, detail=str(down)),
                 lambda c: c.stop_all(),
@@ -954,6 +968,7 @@ class RichmatAppController(ProfileExecution[RichmatProfile], BedController):
                     stop_scope="side",
                     press_is_native=True,
                 ),
+                opens_only=ACTIONS[str(down)]["enum"] == _NONE,
             )
             for menu, up, down, *_ in self.route["motors"]
         )
@@ -968,6 +983,22 @@ class RichmatAppController(ProfileExecution[RichmatProfile], BedController):
                 "mdi:bed",
                 attribute_keys=(EVENTS, CAPABILITIES, ALARMS, BLANKET, LOCAL, REJECTION),
                 entity_registry_enabled_default=False,
+            ),
+        )
+
+    @property
+    def _has_lock_state(self) -> bool:
+        """Whether the app shows this product's lock as the bed reports it."""
+        return bool(self.product["selectors"]["0x11195"])
+
+    @property
+    def controller_state_binary_sensor_specs(self) -> tuple[ControllerStateBinarySensorSpec, ...]:
+        if not self._has_lock_state:
+            return ()
+        return (
+            ControllerStateBinarySensorSpec(
+                "richmat_app_locked", "rmcontrol_lock", LOCKED, "mdi:lock",
+                entity_registry_enabled_default=True,
             ),
         )
 

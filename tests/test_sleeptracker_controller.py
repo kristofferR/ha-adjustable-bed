@@ -11,6 +11,7 @@ import pytest
 
 from custom_components.adjustable_bed.beds.sleeptracker import protocol as p
 from custom_components.adjustable_bed.beds.sleeptracker.controller import SleeptrackerController
+from custom_components.adjustable_bed.coordinator import AdjustableBedCoordinator
 from tests.state_helpers import state_writer
 
 
@@ -706,6 +707,56 @@ async def test_read_continuation_uses_same_channel() -> None:
     await target.bed.stop_notify()
 
 
+async def test_bluez_read_echo_is_not_fed_twice() -> None:
+    """BlueZ reports a read's value as a notification too; feed it once."""
+    target = Processor(restricted=True)
+    parts = list(p.frames(b'{"FSPVersion":"6.1.56"}', 10))
+
+    async def read(char):
+        if char.uuid == p.HELLO_UUID:
+            frame = parts.pop(0)
+            if (receive := target.receivers.get(char.uuid)) is not None:
+                receive(char, bytearray(frame))
+            return frame
+        return b"1.0"
+
+    target.client.read_gatt_char.side_effect = read
+    await target.bed.start_notify()
+    assert not parts
+    await target.bed.stop_notify()
+
+
+async def test_bluez_echo_completes_a_command_reply_before_its_read_returns() -> None:
+    """The late read result must not reach the next command's reply."""
+    target = Processor(model="activebreeze_small")
+    await target.bed.start_notify()
+    receive = target.receivers[p.CONTROL_UUID]
+    parts: list[bytes] = []
+
+    def split_reply(char, data):
+        first, *rest = p.frames(bytes(data[2:]), 40)
+        parts.extend(rest)
+        receive(char, bytearray(first))
+
+    async def read(char):
+        frame = parts.pop(0)
+        receive(char, bytearray(frame))
+        for _ in range(5):
+            await asyncio.sleep(0)
+        return frame
+
+    target.receivers[p.CONTROL_UUID] = split_reply
+    target.client.read_gatt_char.side_effect = read
+    for level in (1, 3):
+        await target.bed.async_execute_sleeptracker_request(
+            p.Request("climate", fan_side="left", level=level, heating=False, constant=False)
+        )
+        assert not parts
+    target.client.disconnect.assert_not_awaited()
+    assert target.bed.protocol_diagnostics["session_ready"] is True
+    await target.bed.stop_notify()
+
+
 async def test_old_callbacks_are_ignored_after_disconnect() -> None:
     target = Processor()
     await target.bed.start_notify()
@@ -1222,3 +1273,86 @@ async def test_an_unfinished_position_target_stops_the_motor(end) -> None:
     last = target.requests[-1][1]
     assert last["request"] == {"stop": {"action": "all", "position": {"side": 2}}}
     assert target.states["sleeptracker_head_pulse_count"] < 13000
+
+
+async def coordinator_wait(target: Processor, command) -> None:
+    """Run a command as the coordinator does, so STOP both wakes and cancels it."""
+    await AdjustableBedCoordinator._async_wait_for_controller_operation(
+        MagicMock(),
+        asyncio.create_task(command),
+        cancel_event=target.coordinator.cancel_command,
+        operation_name="command",
+        raise_on_cancel=False,
+    )
+
+
+@pytest.mark.parametrize("moment", ["target", "failed_read", "timed_move"])
+async def test_coordinator_stop_does_not_cut_off_a_release(moment) -> None:
+    """STOP between a target's reads, or while a command already writes its release."""
+    target = Processor(model="activebreeze_small")
+    target.coordinator.motor_pulse_delay_ms = 100
+    await target.bed.start_notify()
+    target.requests.clear()
+    # The command gives up on this request and releases, so every later frame is the release's.
+    unanswered = {"failed_read": "motor-status", "timed_move": "motor-command"}.get(moment)
+    releasing = asyncio.Event()
+    reply = {"details": {"body": {"snapshots": [{"head": {"motor": {"pulseCount": 1000}}}]}}}
+
+    async def slow_write(char, data, response):
+        if target.requests and target.requests[-1][1]["wsCommand"] == unanswered:
+            releasing.set()
+        await asyncio.sleep(0.001)
+        if (payload := target.outgoing[char.uuid].feed(bytes(data))) is None:
+            return
+        value = json.loads(payload)
+        target.requests.append((char.uuid, value))
+        if value["wsCommand"] != unanswered:
+            for frame in p.frames(json.dumps(reply).encode(), 500):
+                target.receivers[char.uuid](char, bytearray(frame))
+
+    target.client.write_gatt_char.side_effect = slow_write
+    module = "custom_components.adjustable_bed.beds.sleeptracker.controller"
+    with (
+        patch(module + ".SEEK_POLL_SECONDS", 60 if moment == "target" else 0),
+        patch(module + ".REPLY_TIMEOUT", 0.3),
+    ):
+        command = (
+            target.bed.move_back_up()
+            if moment == "timed_move"
+            else position_number(target).set_fn(target.bed, 13000)
+        )
+        running = asyncio.create_task(coordinator_wait(target, command))
+        if moment == "target":
+            while "sleeptracker_head_pulse_count" not in target.states:
+                await asyncio.sleep(0)
+        else:
+            await releasing.wait()
+        target.coordinator.cancel_command.set()
+        await asyncio.wait_for(running, timeout=5)
+    # A request is recorded once its last frame has arrived.
+    request = target.requests[-1][1].get("request")
+    if moment == "timed_move":
+        assert request["movement"]["action"] == "stop"
+    else:
+        assert request == {"stop": {"action": "all", "position": {"side": 2}}}
+
+
+async def test_a_release_on_a_dead_link_does_not_hold_up_stop() -> None:
+    async def never(char, data, response):
+        await asyncio.Event().wait()
+
+    target = Processor(model="activebreeze_small")
+    await target.bed.start_notify()
+    moving_processor(target, head=0)
+    module = "custom_components.adjustable_bed.beds.sleeptracker.controller"
+    with patch(module + ".RELEASE_TIMEOUT", 0.02):
+        move = position_number(target).set_fn(target.bed, 13000)
+        running = asyncio.create_task(coordinator_wait(target, move))
+        while "sleeptracker_head_pulse_count" not in target.states:
+            await asyncio.sleep(0)
+        target.client.write_gatt_char.side_effect = never
+        target.coordinator.cancel_command.set()
+        with pytest.raises(TimeoutError):
+            await asyncio.wait_for(running, timeout=5)
+    # STOP now reconnects and sends its own.
+    assert not target.client.is_connected

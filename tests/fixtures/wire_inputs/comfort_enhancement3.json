@@ -1,6 +1,20 @@
 {
   "layouts": {
-    "comfort_enhancement3": {"services": {"62741523-52f9-8864-b1ab-3b3a8d65950b": ["62741525-52f9-8864-b1ab-3b3a8d65950b", "62741625-52f9-8864-b1ab-3b3a8d65950b"]}, "properties": {"62741525-52f9-8864-b1ab-3b3a8d65950b": ["write"], "62741625-52f9-8864-b1ab-3b3a8d65950b": ["notify"]}}
+    "comfort_enhancement3": {"services": {"62741523-52f9-8864-b1ab-3b3a8d65950b": ["62741525-52f9-8864-b1ab-3b3a8d65950b", "62741625-52f9-8864-b1ab-3b3a8d65950b"]}, "properties": {"62741525-52f9-8864-b1ab-3b3a8d65950b": ["write"], "62741625-52f9-8864-b1ab-3b3a8d65950b": ["notify"]}},
+    "comfort_enhancement3:manual_code": {
+      "services": {
+        "62741523-52f9-8864-b1ab-3b3a8d65950b": ["62741525-52f9-8864-b1ab-3b3a8d65950b", "62741625-52f9-8864-b1ab-3b3a8d65950b"],
+        "00001801-0000-1000-8000-00805f9b34fb": ["00002a05-0000-1000-8000-00805f9b34fb"],
+        "0000180a-0000-1000-8000-00805f9b34fb": ["00002a24-0000-1000-8000-00805f9b34fb", "00002a26-0000-1000-8000-00805f9b34fb"]
+      },
+      "properties": {
+        "62741525-52f9-8864-b1ab-3b3a8d65950b": ["write", "write-without-response"],
+        "62741625-52f9-8864-b1ab-3b3a8d65950b": ["indicate"],
+        "00002a05-0000-1000-8000-00805f9b34fb": ["indicate"],
+        "00002a24-0000-1000-8000-00805f9b34fb": ["read"],
+        "00002a26-0000-1000-8000-00805f9b34fb": ["read"]
+      }
+    }
   },
   "scenarios": {
     "comfort_enhancement3": {"bed_type": "comfort_enhancement3"},
@@ -18,6 +32,13 @@
     "comfort_enhancement3:apex_6": {"bed_type": "comfort_enhancement3", "protocol_variant": "apex_6", "layout_id": "comfort_enhancement3"},
     "comfort_enhancement3:apex_7": {"bed_type": "comfort_enhancement3", "protocol_variant": "apex_7", "layout_id": "comfort_enhancement3"},
     "comfort_enhancement3:apex_8": {"bed_type": "comfort_enhancement3", "protocol_variant": "apex_8", "layout_id": "comfort_enhancement3"},
-    "comfort_enhancement3:apex_9": {"bed_type": "comfort_enhancement3", "protocol_variant": "apex_9", "layout_id": "comfort_enhancement3"}
+    "comfort_enhancement3:apex_9": {"bed_type": "comfort_enhancement3", "protocol_variant": "apex_9", "layout_id": "comfort_enhancement3"},
+    "comfort_enhancement3:manual_code": {
+      "bed_type": "comfort_enhancement3",
+      "protocol_variant": "15",
+      "entry_data": {"comfort_enhancement3_remote_code": "PMT-5020"},
+      "startup": ["async_discover_capabilities", "async_on_connect"],
+      "receiver_options": {"link_loss": true}
+    }
   }
 }

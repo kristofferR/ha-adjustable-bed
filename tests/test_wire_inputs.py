@@ -85,6 +85,7 @@ def test_profile_catalogs_retain_all_routes_and_sampling() -> None:
     """Adding a product to a previously enumerated table must still require new inputs."""
     from custom_components.adjustable_bed.beds.richmat_mh.controller import selectable_models
     from custom_components.adjustable_bed.profiles import (
+        avocado_2,
         bobpowerbase,
         cheerssleep,
         comfort_enhancement3,
@@ -105,6 +106,7 @@ def test_profile_catalogs_retain_all_routes_and_sampling() -> None:
         motionflex,
         nordic_ergo,
         okin_gateway_apps,
+        ormatek_smartbed,
         personal_comfort,
         qms_trimix,
         richmat,
@@ -117,12 +119,14 @@ def test_profile_catalogs_retain_all_routes_and_sampling() -> None:
         suta,
         symphony_sleep,
         vivasleep,
+        xpbase,
     )
 
     scenarios = wire_inputs.load_inputs().scenarios
     expected = set()
     for bed, products in (
         ("comfort_enhancement3", comfort_enhancement3.PROFILES),
+        ("ormatek_smartbed", ormatek_smartbed.PROFILES),
         ("bedtech", richmat.BEDTECH_APP_PROFILES),
         ("comfortbase", comfortbase.PRODUCTS),
         ("alya", const.ALYA_LAYOUTS),
@@ -174,6 +178,7 @@ def test_profile_catalogs_retain_all_routes_and_sampling() -> None:
         ("bobpowerbase", bobpowerbase.PROFILE_CHOICES, bobpowerbase.WIRE.transports),
         ("symphony_sleep", symphony_sleep.MODELS, symphony_sleep.PROFILES),
         ("mlily_classic", mlily_classic.LEGACY_FACEPLATES, ("w1", "n1")),
+        ("xpbase", xpbase.PROFILES, ("dreamsense", "dreamsense:gatt:1")),
         ("nordic_ergo", nordic_ergo.PROFILES, ("dreamsense", "dreamsense:gatt:1")),
         ("flexx_motion", flexx_motion.PROFILES, ("gatt:0", "gatt:1")),
     ):
@@ -188,6 +193,11 @@ def test_profile_catalogs_retain_all_routes_and_sampling() -> None:
             for product in products
             for route in ("n1", "w1", "w2", "w3", "w4", "w5")
         )
+    expected.update(
+        f"avocado_2:{model}:{route}"
+        for model in avocado_2.PROFILES for route in ("n1", "w1")
+        if (model, route) != (scenarios["avocado_2"].protocol_variant, "n1")
+    )
     for product, profile in flexx_link.PROFILES.items():
         expected.update(
             f"flexx_link:{product}:gatt:{route}" for route in ((1,) if profile.side else (0, 1))

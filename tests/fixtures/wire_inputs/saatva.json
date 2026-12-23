@@ -1,9 +1,12 @@
 {
+  "layouts": {
+    "saatva": {"services": {"0000fee9-0000-1000-8000-00805f9b34fb": ["d44bc439-abfd-45a2-b575-925416129600"]}, "properties": {"d44bc439-abfd-45a2-b575-925416129600": ["write", "write-without-response"]}}
+  },
   "scenarios": {
-    "saatva": {"bed_type": "saatva", "protocol_variant": "bt2000_standard", "entry_data": {"protocol_variant": "bt2000_standard", "product_type": "standard"}, "layout_id": "bedtech"},
-    "saatva:bt2000_split": {"bed_type": "saatva", "protocol_variant": "bt2000_split", "entry_data": {"protocol_variant": "bt2000_split", "product_type": "split"}, "layout_id": "bedtech"},
-    "saatva:bt3000_split": {"bed_type": "saatva", "protocol_variant": "bt3000_split", "entry_data": {"protocol_variant": "bt3000_split", "product_type": "split"}, "layout_id": "bedtech"},
-    "saatva:bt3000_standard": {"bed_type": "saatva", "protocol_variant": "bt3000_standard", "entry_data": {"protocol_variant": "bt3000_standard", "product_type": "standard"}, "layout_id": "bedtech"},
-    "saatva:bt3000fh_split_top": {"bed_type": "saatva", "protocol_variant": "bt3000fh_split_top", "entry_data": {"protocol_variant": "bt3000fh_split_top", "product_type": "splitTop"}, "layout_id": "bedtech"}
+    "saatva": {"bed_type": "saatva", "protocol_variant": "bt2000_standard", "entry_data": {"protocol_variant": "bt2000_standard", "product_type": "standard"}},
+    "saatva:bt2000_split": {"bed_type": "saatva", "protocol_variant": "bt2000_split", "entry_data": {"protocol_variant": "bt2000_split", "product_type": "split"}, "layout_id": "saatva"},
+    "saatva:bt3000_split": {"bed_type": "saatva", "protocol_variant": "bt3000_split", "entry_data": {"protocol_variant": "bt3000_split", "product_type": "split"}, "layout_id": "saatva"},
+    "saatva:bt3000_standard": {"bed_type": "saatva", "protocol_variant": "bt3000_standard", "entry_data": {"protocol_variant": "bt3000_standard", "product_type": "standard"}, "layout_id": "saatva"},
+    "saatva:bt3000fh_split_top": {"bed_type": "saatva", "protocol_variant": "bt3000fh_split_top", "entry_data": {"protocol_variant": "bt3000fh_split_top", "product_type": "splitTop"}, "layout_id": "saatva"}
   }
 }

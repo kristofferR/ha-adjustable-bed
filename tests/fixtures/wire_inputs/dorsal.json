@@ -1,8 +1,16 @@
 {
   "scenarios": {
-    "dorsal": {"bed_type": "dorsal", "protocol_variant": "cprn", "replies": {"write:6e0a000179": "6e200903010200019e"}},
-    "dorsal:corn": {"bed_type": "dorsal", "protocol_variant": "corn", "replies": {"write:01": "6e200903010200019e"}, "layout_id": "dorsal:n1"},
-    "dorsal:restored": {"bed_type": "dorsal", "protocol_variant": "restored", "entry_data": {"product_type": "A3RM"}, "replies": {"write:01": "6e200903010200019e"}, "layout_id": "dorsal:n1"},
-    "dorsal:roomi": {"bed_type": "dorsal", "protocol_variant": "roomi", "entry_data": {"product_type": ""}, "factory_kwargs": {"device_name": "QRRM0001"}, "replies": {"write:01": "6e200903010200019e", "6e400003-b5a3-f393-e0a9-e50e24dcca9e": "6e200903010200019e"}, "layout_id": "dorsal:n1"}
+    "dorsal": {"bed_type": "dorsal", "protocol_variant": "cprn", "receiver_options": {"delay_light": true, "drop_motion": true}, "environment": {"reconnect_on_disconnect": true}},
+    "dorsal:corn": {"bed_type": "dorsal", "protocol_variant": "corn", "layout_id": "dorsal:n1", "receiver_options": {"delay_light": true}},
+    "dorsal:restored": {"bed_type": "dorsal", "protocol_variant": "restored", "entry_data": {"product_type": "A3RM"}, "layout_id": "dorsal:n1", "receiver_options": {"delay_light": true}},
+    "dorsal:roomi": {"bed_type": "dorsal", "protocol_variant": "roomi", "entry_data": {"product_type": ""}, "factory_kwargs": {"device_name": "QRRM0001"}, "layout_id": "dorsal:n1", "receiver_options": {"delay_light": true}},
+    "dorsal:cprn:n1": {"bed_type": "dorsal", "protocol_variant": "cprn", "layout_id": "dorsal:n1", "receiver_options": {"stored_alarm": "list"}},
+    "dorsal:corn:w1": {"bed_type": "dorsal", "protocol_variant": "corn", "layout_id": "dorsal"},
+    "dorsal:restored:w1": {"bed_type": "dorsal", "protocol_variant": "restored", "entry_data": {"product_type": "A3RM"}, "layout_id": "dorsal"},
+    "dorsal:x1rm": {"bed_type": "dorsal", "protocol_variant": "restored", "entry_data": {"product_type": "X1RM"}, "layout_id": "dorsal"},
+    "dorsal:a0rm:n1": {"bed_type": "dorsal", "protocol_variant": "restored", "entry_data": {"product_type": "A0RM"}, "layout_id": "dorsal:n1", "receiver_options": {"fragment_angle": true}},
+    "dorsal:roomi_s655_plus:n1": {"bed_type": "dorsal", "protocol_variant": "roomi_s655_plus", "entry_data": {"product_type": ""}, "factory_kwargs": {"device_name": "QRRM0001"}, "layout_id": "dorsal:n1"},
+    "dorsal:a0rm:w1": {"bed_type": "dorsal", "protocol_variant": "restored", "entry_data": {"product_type": "A0RM"}, "layout_id": "dorsal"},
+    "dorsal:roomi_s655_plus": {"bed_type": "dorsal", "protocol_variant": "roomi_s655_plus", "entry_data": {"product_type": ""}, "factory_kwargs": {"device_name": "QRRM0001"}, "layout_id": "dorsal"}
   }
 }

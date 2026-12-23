@@ -30,6 +30,13 @@ from custom_components.adjustable_bed.profiles.bobpowerbase import WIRE as BOB_W
 from custom_components.adjustable_bed.profiles.okimiki import CATALOG as OKIMIKI_CATALOG
 from custom_components.adjustable_bed.profiles.okimiki import CONTROLS as OKIMIKI_CONTROLS
 from custom_components.adjustable_bed.profiles.okimiki import WIRE as OKIMIKI_WIRE
+from custom_components.adjustable_bed.profiles.richmat_remote_apps import APPS as REMOTE_APPS
+from custom_components.adjustable_bed.profiles.richmat_remote_apps import (
+    controls as remote_controls,
+)
+from custom_components.adjustable_bed.profiles.richmat_remote_apps import (
+    products as remote_products,
+)
 from custom_components.adjustable_bed.profiles.richmat_resource_apps import APPS as RESOURCE_APPS
 from tests.richmat_vectors import FROZEN_FRAMES
 
@@ -67,6 +74,7 @@ PROFILES = {
     "majestichome": majestichome.catalog("FARM").wire,
     "bobpowerbase": BOB_WIRE,
     "galaxy": profiles.GALAXY,
+    **{app.key: app.wire for app in REMOTE_APPS.values()},
     "okimiki": OKIMIKI_WIRE,
     "leggett_lp_legacy": profiles.LP_LEGACY,
     # Every motor, the massage page and the light: the broadest choice.
@@ -152,6 +160,10 @@ _RUF_RICHMAT_QUERIES: dict[str, set[bytes]] = {
     "americanstar": {*ruf_richmat.INIT_VER2, ruf_richmat.MUSIC_QUERY, _CALENDAR_QUERY},
     "bailey2": {*ruf_richmat.INIT_VER2, ruf_richmat.MUSIC_QUERY, _CALENDAR_QUERY},
     "tx": {_CALENDAR_QUERY},
+    **dict.fromkeys(
+        ("rmbed", "rm_smart_bed"),
+        {*ruf_richmat.INIT_VER2, ruf_richmat.MUSIC_QUERY, _CALENDAR_QUERY},
+    ),
 }
 
 
@@ -293,6 +305,24 @@ def _galaxy_census() -> set[str]:
     }
 
 
+def _remote_app_census(app: str) -> set[str]:
+    """Every button on both framings and all three sides, STOP and the startup queries."""
+    single = {codec.STOP, 0x75, 0, 1}
+    framed = {codec.STOP}
+    for remote in remote_products(app).values():
+        for control in remote_controls(remote).values():
+            framed |= {control.code, control.save}
+            single.add(control.code if control.nordic is None else control.nordic)
+            if control.save:
+                single.add(control.save if control.nordic_save is None else control.nordic_save)
+    queries = {"ExitLimit": 0, "CheckClock": 1, "CheckLight": 1}
+    return {
+        *(codec.function(code, single=True).hex() for code in single),
+        *(codec.function(code, side).hex() for code in framed for side in (0, 1, 2)),
+        *(codec.function(code, action=f"deviceFunctionItem{name}").hex() for name, code in queries.items()),
+    }
+
+
 def _classic_census() -> set[str]:
     """The classic apps' fixed frames, in mode 0.
 
@@ -423,6 +453,8 @@ def _census(key: str) -> set[str]:
         return _goodvibe_census()
     if key == "galaxy":
         return _galaxy_census()
+    if key in REMOTE_APPS:
+        return _remote_app_census(key)
     if key == "leggett_lp_legacy":
         return _lp_legacy_census()
     if key == "richmat_classic_jerome2":
@@ -606,3 +638,92 @@ def test_super_colchones_complete_frozen_wire_corpus():
             single=args["mode"] == "raw",
         )
         assert actual == bytes.fromhex(row["expected_bytes"]), row["id"]
+
+
+def test_gmmotors_302_frozen_frames() -> None:
+    """The first glyph and the two hex slices are independent operands."""
+    from custom_components.adjustable_bed.profiles import gmmotors_302 as app
+
+    vectors = json.loads((Path(__file__).parent / "fixtures/gmmotors_302.json").read_text())
+    for token, cases in vectors["tokens"].items():
+        if "P1" in cases:
+            assert app.frame(token, raw=True).hex() == cases["P1"]
+        if "P2" in cases:
+            assert app.frame(token, raw=False).hex() == cases["P2"]
+    assert app.ALARM_QUERY.hex() == "6e08010178"
+    assert app.ALARM_ACTIONS.keys() == vectors["alarms"].keys()
+    for model, rows in vectors["alarms"].items():
+        for _now, _target, wake, massage, minutes, first, second in rows:
+            actions = app.V4RM_WITH_MASSAGE if massage else app.ALARM_ACTIONS[model]
+            assert [f.hex() for f in codec.countdown(minutes, actions[wake])] == [first, second]
+    assert app.READY.hex() == "6e02010071"
+    assert app.RECOVER.hex() == "6e03010072"
+    assert app.CLEAR[0].hex() == "6e05000073"
+    assert app.CLEAR[1].hex() == "6e06000074"
+    assert codec.frame(codec.BED, 5, 0x77, 0).hex() == "6e057700ea"
+    assert codec.frame(codec.BED, 6, 0x12, 0x34).hex() == "6e061234ba"
+
+
+def test_avocado_plus_vectors() -> None:
+    """All 52 cases on each encoding, including repeated gestures and switch variants."""
+    from datetime import datetime
+
+    vectors = json.loads((Path(__file__).parent / "fixtures/avocado_plus.json").read_text())
+    for key, roles in vectors["routes"].items():
+        route = codec.TRANSPORTS[key]
+        assert [route.service_uuid, route.write_uuid, route.notify_uuid] == roles
+    assert len(vectors["commands"]) == 52
+    for action, row, nordic, framed in vectors["commands"]:
+        for single, literal in ((True, nordic), (False, framed)):
+            match row["kind"]:
+                case "function":
+                    frame = codec.function(
+                        row["opcode"], row["side"], single=single, action="deviceFunctionItem" + action
+                    )
+                case "sync":
+                    frame = codec.calendar(datetime(*row["local"]), build=codec.record_20_len)
+                case "list":
+                    frame = codec.record_20_len(5, 1, 0, (0,))
+                case "delete":
+                    frame = codec.record_20_len(5, 2, 1, (row["slot"],))
+                case "save":
+                    mask = int(row["enabled"]) | sum(0x80 >> d for d in row["days"])
+                    mode = 0 if row["type"] == 1 else row["mode"]
+                    frame = codec.record_20_len(
+                        5, 1, 1,
+                        (row["slot"], row["type"], row["hour"], row["minute"], mode, mask, *row["tail"]),
+                    )
+                case _:
+                    pytest.fail(action)
+            assert frame.hex() == literal, (action, row, single)
+
+
+def test_avocado_2_vectors() -> None:
+    """All 80 examples on each transport, including framed Nordic schedules."""
+    from datetime import datetime, timedelta, timezone
+
+    from custom_components.adjustable_bed.beds.richmat.jerome_alarm import RepeatAlarm
+    from custom_components.adjustable_bed.beds.richmat_app.protocol import delete_alarm
+
+    vectors = json.loads((Path(__file__).parent / "fixtures/avocado_2.json").read_text())
+    assert len(vectors) == 80
+    for name, _, row, framed, nordic in vectors:
+        for single, literal in ((False, framed), (True, nordic)):
+            match name:
+                case "sync":
+                    now = datetime.fromtimestamp(
+                        row["seconds"], timezone(timedelta(minutes=row["offset_minutes"]))
+                    )
+                    frame = b"".join(codec.time_sync(now, build=codec.record_20_len, first_hex=True))
+                case "alarm":
+                    frame = RepeatAlarm.edited(
+                        row["slot"], row["hour"], row["minute"], row["key"], tuple(row["days"])
+                    ).with_enabled(row["enabled"]).encode()
+                case "toggle":
+                    frame = RepeatAlarm(*row["row"]).with_enabled(row["enabled"]).encode()
+                case "delete":
+                    frame = delete_alarm(row["slot"])
+                case _:
+                    prefix = "deviceFunction" if name.startswith("VersionOne") else "deviceFunctionItem"
+                    frame = codec.function(row, single=single, action=prefix + name)
+            assert frame.hex() == literal, (name, row, single)

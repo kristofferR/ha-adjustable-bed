@@ -4,11 +4,13 @@ from __future__ import annotations
 
 import asyncio
 from collections.abc import Callable, Coroutine
+from contextvars import Context
 
 
 async def settled[T](
     operation: Coroutine[object, object, T], *,
     eager_start: bool | None = None,
+    context: Context | None = None,
     on_cancel: Callable[[], None] | None = None,
 ) -> T:
     """Finish ``operation`` even when the caller is cancelled meanwhile, then re-raise.
@@ -18,7 +20,7 @@ async def settled[T](
     ``eager_start`` lets safety work reserve its lane before this caller yields.
     ``on_cancel`` observes the first cancellation before the operation settles.
     """
-    task = asyncio.create_task(operation, eager_start=eager_start)
+    task = asyncio.create_task(operation, eager_start=eager_start, context=context)
     interrupted: asyncio.CancelledError | None = None
     while not task.done():
         try:

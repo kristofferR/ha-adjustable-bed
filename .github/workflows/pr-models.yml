@@ -27,7 +27,7 @@ jobs:
             description='PR model disclosure is complete'
           else
             state=failure
-            description='Add the AI models used and their versions, or None'
+            description='Name the AI models used, or None'
           fi
 
           sha=$(jq -r '.pull_request.head.sha' "$GITHUB_EVENT_PATH")

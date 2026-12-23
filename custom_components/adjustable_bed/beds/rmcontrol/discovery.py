@@ -1,0 +1,33 @@
+"""Name rules of the Richmat remote apps, the same for every brand of the app."""
+
+from __future__ import annotations
+
+from functools import cache
+
+from ...profiles.richmat_remote_apps import PICKERS, SPLIT, products
+from ..goodvibe.discovery import KEYWORDS, name_product
+
+
+def suggested_product(app: str, name: str | None, *, russian: bool = False) -> str | None:
+    """The product the app picks from this Bluetooth name, if it picks one by itself."""
+    if not name:
+        return None
+    try:
+        code = name_product(name, russian=russian)
+    except ValueError:
+        return None
+    available = products(app)
+    # V9RM and RNRN still ask which base they are.
+    return code if code in available and code + SPLIT not in available else None
+
+
+@cache
+def scan_words(app: str) -> tuple[str, ...]:
+    """The words and product codes the app looks for in a name, case-sensitive."""
+    codes = {code for code in products(app) if SPLIT not in code} | set(PICKERS)
+    return (*KEYWORDS, *sorted(codes))
+
+
+def scan_matches(app: str, name: str | None) -> bool:
+    """Whether the app lists a bed advertising this name."""
+    return name is not None and any(word in name for word in scan_words(app))

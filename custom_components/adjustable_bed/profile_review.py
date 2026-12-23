@@ -53,8 +53,11 @@ from homeassistant.helpers.issue_registry import (
 
 from .const import (
     BED_TYPE_ADJUSTABLE_LUMBAR,
+    BED_TYPE_AVANTI_MOTION,
     BED_TYPE_BETTERLIVING2,
     BED_TYPE_COOLBASE,
+    BED_TYPE_DREAM_MOTION,
+    BED_TYPE_DREAM_RELAX,
     BED_TYPE_FSM_RELAX,
     BED_TYPE_JIECANG,
     BED_TYPE_KEESON,
@@ -80,12 +83,14 @@ from .const import (
     BED_TYPE_SERENITY,
     BED_TYPE_SIMMONS,
     BED_TYPE_SLEEPYS_BOX25,
+    BED_TYPE_SMART_BED_LEA,
     BED_TYPE_SOLACE,
     BED_TYPE_STARCODE_ABM5_4,
     BED_TYPE_STARCODE_M5X5,
     BED_TYPE_TRANQUIL,
     BED_TYPE_VIBRADORM,
     BED_TYPE_VIBRADORM_APP,
+    BED_TYPE_VITAPUR_RISEPRO,
     BED_TYPE_VMATBASIC,
     BED_TYPE_ZSERIES,
     CONF_BED_TYPE,
@@ -318,10 +323,15 @@ _DETECTION_DRIFT: Final[dict[str, frozenset[str]]] = {
 _ADVERTISED_APPS: Final = frozenset({"ai_bed"}) | frozenset(
     {
         "askona",
+        BED_TYPE_AVANTI_MOTION,
+        BED_TYPE_DREAM_MOTION,
+        BED_TYPE_DREAM_RELAX,
         BED_TYPE_FSM_RELAX,
         BED_TYPE_MOTION_BED,
+        BED_TYPE_SMART_BED_LEA,
         BED_TYPE_STARCODE_ABM5_4,
         BED_TYPE_STARCODE_M5X5,
+        BED_TYPE_VITAPUR_RISEPRO,
         BED_TYPE_VMATBASIC,
     }
 )
@@ -445,10 +455,20 @@ def _review_target(
     return _Review(tuple(choices))
 
 
-def suggested_apps(hass: HomeAssistant, data: Mapping[str, Any]) -> list[str]:
+def suggested_apps(
+    hass: HomeAssistant,
+    data: Mapping[str, Any],
+    *,
+    info: bluetooth.BluetoothServiceInfoBleak | None = None,
+) -> list[str]:
     """Return the app choices the review offers one physical bed's route."""
-    review = _review_target(hass, data)
-    return [choice for choice in review.choices if choice != review.drift]
+    reviews = [_review_target(hass, data)]
+    # The discovery and the latest advertisement may each omit service UUIDs.
+    address = data.get(CONF_ADDRESS)
+    if info is not None and isinstance(address, str) and info.address.upper() == address.upper():
+        reviews.append(_review_target(hass, data, info=info))
+    choices = (choice for review in reviews for choice in review.choices if choice != review.drift)
+    return list(dict.fromkeys(choices))
 
 
 def _targets(entry_data: Mapping[str, Any]) -> list[Mapping[str, Any]]:

@@ -254,7 +254,11 @@ def test_cfrm_live_lock_and_snore_callbacks_follow_corrected_consumers(
         index = next(i for i, e in enumerate(trace.device, 1) if e[4] == lock)
         stamp, trigger = trace.device[index - 1][:2]
         assert trigger == "before:head_up"
-        assert [stamp, index, "state", "richmat_mh_smart_light_lock", not mode2] in trace.published
+        assert [
+            row
+            for row in trace.published
+            if row[1] == index and row[3] == "richmat_mh_smart_light_lock"
+        ] == [[stamp, index, "state", "richmat_mh_smart_light_lock", not mode2]]
         assert not any(
             op.payload[3:4] == b"\xc0" and op.payload[:2] == b"\x6e\x01" for op in trace.operations
         )

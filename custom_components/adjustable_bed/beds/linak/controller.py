@@ -10,6 +10,7 @@ import contextlib
 import logging
 from collections.abc import Awaitable, Callable, Mapping, Sequence
 from dataclasses import dataclass, replace
+from functools import partial
 from time import monotonic
 from typing import TYPE_CHECKING, Any, Final
 
@@ -19,8 +20,10 @@ from homeassistant.util import dt as dt_util
 
 from ...alarm import AlarmCapability, AlarmError, AlarmRequest
 from ...bluetooth_transport import async_path_for_source, client_source, is_esphome_proxy_path
+from ...card import CARD_MASSAGE
 from ...codec.linak import (
     ArtifactParseError,
+    configuration_frame,
     control_frame,
     selected_sections_frame,
     timer_info,
@@ -61,11 +64,12 @@ from ...position_seek import PositionSeekPolicy, SeekSample
 from ...profiles.linak import CARPE_DIEM, TEMPUR_RELAX, LinakAppProfile
 from ...runtime_data import DomainKey, domain_registry
 from ...state_keys import LINAK_AUTOMATIC_DRIVE, LINAK_MODEL_VARIANT
-from ..base import BedController
+from ..base import BedController, require_controller
 from ..builder import BuildContext
 from ..entity_specs import (
     POSITION_AXIS_COMMANDS,
     POSITION_UNIT_DEGREES,
+    ControllerButtonSpec,
     ControllerStateBinarySensorSpec,
     ControllerStateSensorSpec,
     MotorControlSpec,
@@ -75,6 +79,7 @@ from ..entity_specs import (
 from ..lifecycle import CapabilitySnapshotPolicy
 from .protocol import (
     LINAK_AXIS_MASKS,
+    LINAK_ERROR_NAMES,
     LinakAlarmAction,
     LinakAlarmStep,
     LinakCapabilitySnapshot,
@@ -105,7 +110,7 @@ ACTUATOR_MASK: Final = StateKey[int | None]("linak_actuator_mask")
 POSITION_AXES: Final = StateKey[list[str]]("linak_position_axes")
 ALARM_SUPPORTED: Final = StateKey[bool]("linak_alarm_supported")
 PROTOCOL_ERROR: Final = StateKey[str]("linak_protocol_error")
-PROTOCOL_ERROR_CODE: Final = StateKey[int]("linak_protocol_error_code")
+PROTOCOL_ERROR_CODE: Final = StateKey[int | None]("linak_protocol_error_code")
 PROTOCOL_ERROR_PAYLOAD: Final = StateKey[str]("linak_protocol_error_payload")
 ALARM_STATUS: Final = StateKey[str | None]("linak_alarm_status")
 ALARM_TIMER_INDEX: Final = StateKey[int | None]("linak_alarm_timer_index")
@@ -357,8 +362,13 @@ class LinakCommands:
     # Legacy Performance profile massage start/toggle frame.
     MASSAGE_PERFORMANCE_START = control_frame(0x91)
     IMPULSE_TOGGLE = control_frame(0x4D)
+    # AA Control My Bed 4.0.5 starts or stops massage with one frame.
+    MASSAGE_POWER_BACK = control_frame(0xA6)
+    MASSAGE_POWER_LEGS = control_frame(0xA7)
     RESET_DEFAULTS = control_frame(0x4E)
     FACTORY_RESET = bytes([0x7F, 0x3E, 0x80])
+    # AA Control My Bed 4.0.5 uses its own configuration code.
+    AA_FACTORY_RESET = configuration_frame(0x18, write=True)
     WAKE = control_frame(0xFE)
     # Bed Control alarm transaction terminator.
     TIMER_COMMIT = bytes([0x20])
@@ -689,6 +699,21 @@ class LinakController(BedController):
         return self._profile is LinakProfile.BED_CONTROL
 
     @property
+    def supports_explicit_light_on_control(self) -> bool:
+        """The older AA and Tempur apps switch the light with separate on and off frames.
+
+        Their choices keep the toggle button of the current apps; the opt-in
+        light entity sends these frames instead of guessing with a toggle.
+        """
+        return self.supports_discrete_light_control or self._profile in {
+            LinakProfile.AA_CONTROL_MY_BED, LinakProfile.TEMPUR_RELAX,
+        }
+
+    @property
+    def supports_explicit_light_off_control(self) -> bool:
+        return self.supports_explicit_light_on_control
+
+    @property
     def supports_memory_presets(self) -> bool:
         """Return whether the resolved app profile exposes memory recall."""
         return self.memory_slot_count > 0
@@ -874,8 +899,11 @@ class LinakController(BedController):
         if not self.supports_simultaneous_movement:
             return ()
         if self._profile is LinakProfile.AA_CONTROL_MY_BED:
-            return ("back", "legs", *(axis for axis in self._capabilities.position_axes
-                                      if axis not in {"back", "legs"}))
+            # A receiver without reported axes moves the configured motors.
+            axes = self._capabilities.position_axes or tuple(
+                spec.key for spec in super().motor_control_specs
+            )
+            return ("back", "legs", *(axis for axis in axes if axis not in {"back", "legs"}))
         if self._capabilities.position_axes:
             return self._capabilities.position_axes
         return tuple(
@@ -1441,9 +1469,21 @@ class LinakController(BedController):
         client = self.client
 
         def handler(_: Any, data: bytearray) -> None:
-            if self._profile is LinakProfile.AA_CONTROL_MY_BED and self.client is not client:
+            aa_control = self._profile is LinakProfile.AA_CONTROL_MY_BED
+            if aa_control and self.client is not client:
                 return
             self.forward_raw_notification(LINAK_ERROR_CHAR_UUID, bytes(data))
+            if aa_control and len(data) >= 2 and int.from_bytes(data[:2], "little") != 1:
+                # AA Control My Bed 4.0.5 reports a fault it cannot name.
+                self.forward_controller_state_updates(
+                    PROTOCOL_ERROR("unspecified_fault"),
+                    PROTOCOL_ERROR_CODE(None),
+                    PROTOCOL_ERROR_PAYLOAD(bytes(data).hex()),
+                )
+                return
+            if aa_control and len(data) >= 3 and data[2] not in LINAK_ERROR_NAMES:
+                # A code the app does not know ends the fault, like code zero.
+                data = bytearray(b"\x01\x00\x00")
             self._handle_error_data(data)
 
         return handler
@@ -1593,27 +1633,29 @@ class LinakController(BedController):
         """Start mandatory error/config and conditional timer channels."""
         aa_control = self._profile is LinakProfile.AA_CONTROL_MY_BED
         client = self.client
-        if not aa_control or (
-            self._mask_client is client and self._capabilities.model_variant in {
+        error_handler = (
+            self._make_performance_notify_handler()
+            if self._profile is LinakProfile.PERFORMANCE
+            else self._make_error_handler()
+        )
+        error_ready = await self._subscribe_protocol_characteristic(
+            LINAK_ERROR_CHAR_UUID,
+            error_handler,
+            expected_client=client if aa_control else None,
+        )
+        # AA Control My Bed reads the report only on Advanced receivers.
+        reads_error = self._profile is not LinakProfile.PERFORMANCE and (
+            not aa_control
+            or self._mask_client is client and self._capabilities.model_variant in {
                 LinakModelVariant.ADVANCED, LinakModelVariant.ADVANCED_WITH_ALARM,
             }
-        ):
-            error_handler = (
-                self._make_performance_notify_handler()
-                if self._profile is LinakProfile.PERFORMANCE
-                else self._make_error_handler()
-            )
-            error_ready = await self._subscribe_protocol_characteristic(
+        )
+        if error_ready and reads_error:
+            await self._read_protocol_characteristic(
                 LINAK_ERROR_CHAR_UUID,
-                error_handler,
+                self._handle_error_data,
                 expected_client=client if aa_control else None,
             )
-            if error_ready and self._profile is not LinakProfile.PERFORMANCE:
-                await self._read_protocol_characteristic(
-                    LINAK_ERROR_CHAR_UUID,
-                    self._handle_error_data,
-                    expected_client=client if aa_control else None,
-                )
 
         if self._profile is not LinakProfile.PERFORMANCE:
             await self._subscribe_protocol_characteristic(
@@ -2481,6 +2523,8 @@ class LinakController(BedController):
             and self._mask_client is not None
             and self._mask_client is self.client
             and self._capabilities.model_variant is LinakModelVariant.TD3
+            # Back and Legs alone would leave a configured Head or Feet behind.
+            and self._coordinator.motor_count <= 2
         ):
             return build_simultaneous_command("back", up, "legs", up)
         return LinakCommands.MOVE_ALL_UP if up else LinakCommands.MOVE_ALL_DOWN
@@ -2550,18 +2594,22 @@ class LinakController(BedController):
     # Light methods
     async def lights_on(self) -> None:
         """Set the modern controller's AUX output on, independently of HA state."""
-        if not self.supports_discrete_light_control:
-            raise NotImplementedError("Legacy Linak exposes only an AUX/light toggle")
-        await self.write_command(LinakCommands.LIGHTS_ON)
+        await self._set_light(LinakCommands.LIGHTS_ON)
 
     async def lights_off(self) -> None:
         """Set the modern controller's AUX output off, independently of HA state."""
-        if not self.supports_discrete_light_control:
+        await self._set_light(LinakCommands.LIGHTS_OFF)
+
+    async def _set_light(self, command: bytes) -> None:
+        if not self.supports_explicit_light_on_control:
             raise NotImplementedError("Legacy Linak exposes only an AUX/light toggle")
-        await self.write_command(LinakCommands.LIGHTS_OFF)
+        await self._write_light(command)
 
     async def lights_toggle(self) -> None:
         """Toggle under-bed lights."""
+        await self._write_light(LinakCommands.LIGHTS_TOGGLE)
+
+    async def _write_light(self, command: bytes) -> None:
         if self._profile is LinakProfile.AA_CONTROL_MY_BED:
             context = current_command_context()
             if context is not None and context.paired_frame is not None:
@@ -2571,9 +2619,9 @@ class LinakController(BedController):
                 context.paired_abort_stop = release_light
             client = self.client
             await self._await_control_ready(expected_client=client)
-            await self._write_carpe(LinakCommands.LIGHTS_TOGGLE, client)
+            await self._write_carpe(command, client)
             return
-        await self.write_command(LinakCommands.LIGHTS_TOGGLE)
+        await self.write_command(command)
 
     # Massage methods
     async def massage_off(self) -> None:
@@ -2662,6 +2710,15 @@ class LinakController(BedController):
             second, client, on_write=lambda: self._remember_aa_massage(selection), ordered=False
         )
 
+    async def aa_massage_power(self, command: bytes) -> None:
+        """Start or stop massage with the single frame of AA Control My Bed 4.0.5."""
+        client = self.client
+        await self._await_control_ready(expected_client=client)
+        # The bed decides whether this starts or stops, so the region is unknown.
+        await self._write_carpe(
+            command, client, on_write=lambda: self._remember_aa_massage(None), ordered=False
+        )
+
     async def massage_intensity_up(self) -> None:
         """Increase massage intensity."""
         if not self.supports_massage_intensity_step_control:
@@ -2742,6 +2799,57 @@ class LinakController(BedController):
         await self._write_protected_characteristic(
             LINAK_CONFIG_CHAR_UUID,
             LinakCommands.FACTORY_RESET,
+        )
+
+    async def aa_factory_reset(self) -> None:
+        """Run the confirmed factory reset of AA Control My Bed 4.0.5."""
+        await self._await_control_ready()
+        if not self.supports_memory_presets:
+            # The button can come from saved capabilities; this link decides.
+            raise self.not_supported("factory reset")
+        await self._write_protected_characteristic(
+            LINAK_CONFIG_CHAR_UUID,
+            LinakCommands.AA_FACTORY_RESET,
+            on_write=lambda: self._remember_aa_massage(None),
+        )
+
+    @property
+    def controller_button_specs(self) -> tuple[ControllerButtonSpec, ...]:
+        """AA Control My Bed 4.0.5 actions, offered with its favorites service."""
+        if self._profile is not LinakProfile.AA_CONTROL_MY_BED or not self.supports_memory_presets:
+            return ()
+        massage = (
+            ("both", "Massage power", LinakCommands.MASSAGE_PERFORMANCE_START),
+            ("back", "Back massage power", LinakCommands.MASSAGE_POWER_BACK),
+            ("legs", "Legs massage power", LinakCommands.MASSAGE_POWER_LEGS),
+        )
+        return (
+            *(
+                ControllerButtonSpec(
+                    f"linak_massage_power_{region}",
+                    name,
+                    partial(_aa_massage_power, command=command),
+                    icon="mdi:power",
+                    translation_key=f"linak_massage_power_{region}",
+                    entity_registry_enabled_default=False,
+                    combine_sides=False,
+                    card=CARD_MASSAGE,
+                )
+                for region, name, command in (massage if self._coordinator.has_massage else ())
+            ),
+            ControllerButtonSpec(
+                "linak_factory_reset",
+                "Factory reset",
+                _reject_unconfirmed_reset,
+                icon="mdi:alert-octagon-outline",
+                translation_key="factory_reset",
+                confirmed_press_fn=_confirmed_aa_reset,
+                requires_confirmation=True,
+                enforce_confirmation=True,
+                combine_sides=False,
+                config=True,
+                entity_registry_enabled_default=False,
+            ),
         )
 
     async def wake(self) -> None:
@@ -3110,6 +3218,18 @@ class LinakController(BedController):
                 if client is not self.client:
                     raise BedNotConnectedError from err
                 raise
+
+
+async def _aa_massage_power(controller: BedController, *, command: bytes) -> None:
+    await require_controller(controller, LinakController).aa_massage_power(command)
+
+
+async def _reject_unconfirmed_reset(_controller: BedController) -> None:
+    raise invalid("button_confirmation_required")
+
+
+async def _confirmed_aa_reset(controller: BedController) -> None:
+    await require_controller(controller, LinakController).aa_factory_reset()
 
 
 async def build_controller(ctx: BuildContext) -> BedController:

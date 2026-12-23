@@ -4,6 +4,10 @@ AA Control My Bed 6.1.3, Carpe Diem Beds 5.2.5 and Tempur Relax Control
 6.1.3 supply their own masks and timer behavior. The iloom 1.0.17 and
 Leggett & Platt Performance 1.0 reports have only one-byte releases.
 
+The ``mask`` receiver option builds a bed of the older AA Control My Bed 4.0.5
+and Tempur Relax Control 2.2.0 reports: two to four motors and no bed timer. Its
+overload report while Head and Back rise together is synthetic.
+
 The byte layout and motor selectors come from the app parsers. Speed, travel,
 starting extensions, notification cadence and timer response latency are synthetic.
 Tempur rests after a sample period without refresh. FE 00 is only a wake command.
@@ -12,6 +16,7 @@ Tempur rests after a sample period without refresh. FE 00 is only a wake command
 from __future__ import annotations
 
 import asyncio
+from itertools import combinations
 
 from scripts.wire_calls import method
 
@@ -26,20 +31,37 @@ _NAME = "00002a00-0000-1000-8000-00805f9b34fb"
 # Mask bits 3..7 select BASE, FEET, HEAD, LEGS, BACK in reference UUID order.
 _REFERENCES = tuple(f"99fa002{i}{_SUFFIX}" for i in range(4, 9))
 _MOTORS = (2, 1, 0, 3, 4)  # opcode pairs 02/03 .. 0a/0b
+# Same-direction pairs of the AA Control My Bed 4.0.5 report, by reference index.
+_PAIRS = {
+    0x33: (2, 4), 0x32: (2, 3), 0x29: (1, 2), 0x2B: (1, 4), 0x2A: (1, 3),
+    0x2D: (2, 4), 0x2C: (2, 3), 0x20: (1, 2), 0x22: (1, 4), 0x21: (1, 3),
+}
+_PAIRS_UP = frozenset({0x33, 0x32, 0x29, 0x2B, 0x2A})
+_OVERLOAD, _NO_FAULT = b"\x01\x00\x29", b"\x01\x00\x00"
 _RECALL = (0x0E, 0x0F, 0x0C, 0x44)
 _STORE = (0x38, 0x39, 0x3A, 0x45)
 _TOP = 500
 _SPEED = 5  # Signed 12-bit speed, scaled by 0.09765625 extension units/s.
 _PERIOD_MS = 250
+_NO_LINK = (
+    "BedNotConnectedError",
+    "The bed is not connected. Check that it is powered on and in range, then try again.",
+)
 
 
 class Linak:
-    def __init__(self, variant: str | None) -> None:
+    loss_write_count = 3
+    loss_deadline_ms = 321
+
+    def __init__(self, variant: str | None, mask: int | None = None) -> None:
         self.variant = variant
+        self.older = mask is not None
         self.mask = {
-            "bed_control": 0xF8, "aa_control_my_bed": 0xC0,
-            "carpe_diem": 0xC0, "tempur_relax": 0xF8,
-        }.get(variant or "", 0)
+            "bed_control": 0xF8,
+            "aa_control_my_bed": 0xC0,
+            "carpe_diem": 0xC0,
+            "tempur_relax": 0xF8,
+        }.get(variant or "", 0) if mask is None else mask
         self.positions = {i: 150 for i in range(5) if self.mask & (8 << i)}
         self.memories = [dict.fromkeys(self.positions, n) for n in (75, 125, 225, 300)]
         self.targets: dict[int, int] = {}
@@ -48,6 +70,8 @@ class Linak:
         self.opcode: int | None = None
         self.tick: asyncio.TimerHandle | None = None
         self.idle: asyncio.TimerHandle | None = None
+        self.lost_moving = False
+        self.overloaded = False
         self.timer = bytes.fromhex("20000000")
         self.pending_timer: bytes | None = None
         self.recurrence: int | None = None
@@ -96,6 +120,12 @@ class Linak:
         if opcode == self.opcode:
             return  # Refresh continues the current motion without resetting its clock.
         self._rest(now, notify)
+        if self.older:
+            if self.overloaded:
+                notify(_ERROR, _NO_FAULT)
+            if overloaded := opcode == 0x33:
+                notify(_ERROR, _OVERLOAD)
+            self.overloaded = overloaded
         self.opcode = opcode
         self.origin, self.started = self.positions.copy(), now
         if opcode in _RECALL:
@@ -110,6 +140,9 @@ class Linak:
             for axis, bit in ((3, 2), (4, 1)):
                 if axis in self.positions:
                     self.targets[axis] = _TOP if opcode & bit else 0
+        elif opcode in _PAIRS:
+            top = _TOP if opcode in _PAIRS_UP else 0
+            self.targets = {axis: top for axis in _PAIRS[opcode] if axis in self.positions}
         self._sample(now, notify)
 
     def _program_timer(self, data: bytes, notify: Notify) -> None:
@@ -117,8 +150,7 @@ class Linak:
         if data == b"\x40" and self.variant in {"aa_control_my_bed", "tempur_relax"}:
             self.timer = bytes.fromhex("20000000")
         elif self.pending_timer is None:
-            if (len(data) not in (8, 12, 16, 20) or data[0] > 1 or data[3] != 1
-                    or any(data[5::4])):
+            if len(data) not in (8, 12, 16, 20) or data[0] > 1 or data[3] != 1 or any(data[5::4]):
                 raise ValueError("invalid LINAK timer event")
             self.pending_timer = data
             return
@@ -137,8 +169,20 @@ class Linak:
         self.pending_timer = self.recurrence = None
 
     def respond(
-        self, action: str, uuid: str, data: bytes, now_ms: int, notify: Notify,
+        self,
+        action: str,
+        uuid: str,
+        data: bytes,
+        now_ms: int,
+        notify: Notify,
     ) -> bytes:
+        if action == "disconnect":
+            self.lost_moving = bool(self.targets)
+            if self.idle:
+                self.idle.cancel()
+            # Retire the old sample timer and keep the simulated extension for the next link.
+            self._rest(now_ms, notify)
+            return b""
         if action in {"read", "subscribe"} and uuid in _REFERENCES:
             axis = _REFERENCES.index(uuid)
             if axis in self.positions:
@@ -148,8 +192,10 @@ class Linak:
                 return value
         if action == "read":
             return {
-                _MASK: bytes([self.mask]), _ERROR: b"\x01\x00\x00",
-                _TIMER: self.timer, _NAME: self.name,
+                _MASK: bytes([self.mask]),
+                _ERROR: b"\x01\x00\x00",
+                _TIMER: self.timer,
+                _NAME: self.name,
             }.get(uuid, b"")
         if action != "write":
             return b""
@@ -168,16 +214,41 @@ class Linak:
             elif data == b"\xff" and self.variant in {"iloom", "performance_legacy"}:
                 self._drive(opcode, now_ms, notify)
             elif len(data) == 2 and data[1] == 0:
-                if opcode in _RECALL or opcode <= 11 or 0x34 <= opcode <= 0x37 or opcode == 0xFF:
+                if (
+                    opcode in _RECALL or opcode <= 11 or opcode in _PAIRS
+                    or 0x34 <= opcode <= 0x37 or opcode == 0xFF
+                ):
                     self._drive(opcode, now_ms, notify)
         return b""
 
     def intended(self, name: str, error: str, detail: str, *, declared: bool) -> str | None:
-        if (self.variant is None and name in {"memory_recall_1", "memory_program_1"}
-                and error == "ValueError" and detail == "Linak memory 1 is not available"):
+        if (
+            self.variant == "bed_control"
+            and self.lost_moving
+            and declared
+            and name == "fault:link_loss"
+            and (error, detail) == _NO_LINK
+        ):
+            return "The LINAK back hold loses its link before the next refresh and release"
+        if (
+            (self.variant is None or self.older and not self.mask)
+            and name in {"memory_recall_1", "memory_program_1"}
+            and error == "ValueError"
+            and detail == "Linak memory 1 is not available"
+        ):
             return "Standard receiver has no memory slots"
-        if (self.variant == "iloom" and error == "ServiceValidationError"
-                and detail.endswith("does not support this movement.")):
+        if self.older and detail.endswith("does not support the selected motor section."):
+            return "Tempur Relax Control 2.2.0 moves only back and legs"
+        if self.older and detail.endswith((
+            "has no alarm.", "does not support hardware alarms.",
+            "does not support clearing hardware alarms.",
+        )):
+            return "The older apps know no bed timer, and this receiver has none"
+        if (
+            self.variant == "iloom"
+            and error == "ServiceValidationError"
+            and detail.endswith("does not support this movement.")
+        ):
             if name in {"head_up", "head_down", "feet_up", "feet_down"}:
                 return "iloom exposes back and legs, with no separate head or feet axis"
             if name == "preset_flat":
@@ -186,17 +257,39 @@ class Linak:
 
 
 def build(route: Route) -> Recipe:
-    bed = Linak(route.variant)
+    mask = route.receiver_options.get("mask")
+    bed = Linak(route.variant, mask)
+    if route.variant == "aa_control_my_bed" and mask is not None:
+        axes = ("head", "back", "legs", "feet")
+        return Recipe(bed, extra={
+            f"pair:{first}_{second}_{'up' if up else 'down'}": method(
+                "move_simultaneously", first, up, second, up,
+            )
+            for first, second in combinations(axes, 2) if (first, second) != ("back", "legs")
+            for up in (True, False)
+        })
     if route.variant != "bed_control":
         return Recipe(bed)
     # One-shot at 03:00 exercises both values of bit 16 on the two clocks.
     extra = {}
     for enabled in (True, False):
         alarm = {
-            "enabled": enabled, "hour": 3, "minute": 0, "weekdays": [],
-            "wake_action": "memory_1" if enabled else "none", "massage": enabled,
-            "light": enabled, "confirm_custom_position": enabled,
-            "reference_time": "local_start", "record_identity": None,
+            "enabled": enabled,
+            "hour": 3,
+            "minute": 0,
+            "weekdays": [],
+            "wake_action": "memory_1" if enabled else "none",
+            "massage": enabled,
+            "light": enabled,
+            "confirm_custom_position": enabled,
+            "reference_time": "local_start",
+            "record_identity": None,
         }
-        extra[f"probe:alarm_{'once' if enabled else 'off'}"] = method("configure_alarm", {"alarm": alarm})
-    return Recipe(bed, extra=extra)
+        extra[f"probe:alarm_{'once' if enabled else 'off'}"] = method(
+            "configure_alarm", {"alarm": alarm}
+        )
+    loss = bool(route.receiver_options.get("link_loss"))
+    if loss:
+        extra["fault:link_loss"] = method("move_back_up")
+        extra["fault:recovered"] = method("move_back_down")
+    return Recipe(bed, extra=extra, loss_after_ms=275 if loss else None)

@@ -306,14 +306,8 @@ def test_all_remote_holds_and_release_order(snapshot: wire_store.Snapshot, insta
 
     generic = (0, 157, 13, 9, 2000, 1375)
     legacy = (_W1[0], "")
-    check(
-        "richmat richmat:props_write richmat:props_wwr",
-        legacy,
-        True,
-        "6e01002594",
-        "6e01005ecd",
-        generic,
-    )
+    check("richmat richmat:props_write", legacy, True, "6e01002594", "6e01005ecd", generic)
+    check("richmat:props_wwr", legacy, False, "6e01002594", "6e01005ecd", generic)
     check("richmat:wilinke", legacy, True, "6e01002594", _STOP, generic)
     check("richmat:prefix55", legacy, True, "550100257b", "5501006ec4", generic)
     check("richmat:prefixaa", legacy, True, "aa010025d0", "aa01006e19", generic)
@@ -329,8 +323,12 @@ def test_all_remote_holds_and_release_order(snapshot: wire_store.Snapshot, insta
     )
     # Top Care reverses the usual framing on all five WiLinke routes.
     top = (100, 100, 19, 13, 2000, 1375)
+    check("avocado_plus", _N1, False, "25", "6e", top)
+    check("avocado_2 avocado_2:UTRM:n1 avocado_2:URRM:n1", _N1, False, "25", "6e", top)
+    check("avocado_2:P4RN:w1 avocado_2:UTRM:w1 avocado_2:URRM:w1", _W1, False, "6e01002594", _STOP, top)
     check("topcare", _N1, False, "6e01002594", _STOP, top)
     for i, link in enumerate((_W1, _W2, _W3, _W4, _W5), start=1):
+        check(f"avocado_plus:w{i}", link, False, "6e01002594", _STOP, top)
         check(f"topcare:w{i}", link, False, "25", "6e", top)
     assert seen == snapshot["scenarios"].keys()
 
@@ -389,20 +387,52 @@ def test_handset_labels_change_which_keys_reach_the_wire(
     ]
 
 
+@pytest.mark.parametrize("service", ["0000fee9" + _SIG, "0000abcd" + _SIG])
+async def test_generic_wilinke_checks_the_w1_writer_even_on_uuid_fallback(service: str) -> None:
+    from custom_components.adjustable_bed.beds.richmat.controller import detect_richmat_variant
+    from scripts.wire_snapshot import FakeServices
+
+    layout = _route("richmat").layout
+    layout["services"] = {service: list(_W1)}
+    layout["properties"][_W1[0]] = ["read"]
+    client = Mock(services=FakeServices(layout))
+    with pytest.raises(ValueError, match="writable WiLinke"):
+        await detect_richmat_variant(client)
+
+    layout["properties"][_W1[0]] = ["write-without-response"]
+    client.services = FakeServices(layout)
+    assert await detect_richmat_variant(client) == (True, _W1[0], False)
+
+
+async def test_generic_richmat_keeps_nordic_and_single_characteristic_detection() -> None:
+    from custom_components.adjustable_bed.beds.richmat.controller import detect_richmat_variant
+    from scripts.wire_snapshot import FakeServices
+
+    layout = _route("richmat:nordic").layout
+    layout["services"]["0000fff0" + _SIG] = list(_W4)
+    layout["properties"][_W4[0]] = ["read"]
+    client = Mock(services=FakeServices(layout))
+    assert await detect_richmat_variant(client) == (False, _N1[0], True)
+
+    layout["services"] = {"0000fff0" + _SIG: [_W4[1]]}
+    layout["properties"] = {_W4[1]: ["notify", "read", "write"]}
+    client.services = FakeServices(layout)
+    assert await detect_richmat_variant(client) == (True, _W4[1], False)
+
+
 @pytest.mark.parametrize("instant", [0, 1])
 def test_casper_compatibility_and_requested_response_mode(
     snapshot: wire_store.Snapshot, instant: int
 ) -> None:
-    # Preserve the observed discrepancy. The fake records the OS request even
-    # when the only advertised property is write-without-response.
-    for sid, mode in (
-        ("richmat:props_write", "write"),
-        ("richmat:props_wwr", "write-without-response"),
+    for sid, properties, response in (
+        ("richmat", ["write", "write-without-response"], True),
+        ("richmat:props_write", ["write"], True),
+        ("richmat:props_wwr", ["write-without-response"], False),
     ):
         gatt = snapshot["scenarios"][sid]["info"]["setup"]["gatt"]
-        assert gatt["properties"][_W1[0]] == [mode]
+        assert gatt["properties"][_W1[0]] == properties
         timeline = _timeline(snapshot, sid, instant)
-        assert all(op.kind is True for op in timeline.operations)
+        assert all(op.kind is response for op in timeline.operations)
         assert _frames(timeline, "head_up") == ["6e01002493"] * 7 + ["6e01005ecd"]
         assert _frames(timeline, "lights_on") == ["040904010002000014"]
         assert _frames(timeline, "lights_off") == ["040904010000000012"]
@@ -479,7 +509,7 @@ def test_enabled_local_time_alarms_and_acks(snapshot: wire_store.Snapshot, insta
     }
     assert {
         sid for sid, v in snapshot["scenarios"].items() if "alarm" in v["info"]["time_controls"]
-    } == set(commands) | {_WAVE}
+    } == set(commands) | {_WAVE, "avocado_2", "avocado_2:P4RN:w1", "avocado_plus", *(f"avocado_plus:w{i}" for i in range(1, 6))}
     for sid, expected in commands.items():
         t = _timeline(snapshot, sid, instant)
         assert _frames(t, "alarm:set") == expected, sid
@@ -606,3 +636,78 @@ async def test_replay_rejects_a_valid_but_disabled_wave_alarm_report() -> None:
     record[4] = "6e200d0501020100062d58a0cf"
     failures = await wire_snapshot.replay(data, [_WAVE], require_full=True)
     assert "jerome_adjustable_base_records" in failures[_WAVE]
+
+
+@pytest.mark.parametrize("instant", [0, 1])
+def test_plus_clock_probe_gestures_and_repeat_alarm(snapshot: wire_store.Snapshot, instant: int) -> None:
+    for sid in ("avocado_plus", *(f"avocado_plus:w{i}" for i in range(1, 6))):
+        timeline = _timeline(snapshot, sid, instant)
+        raw = sid == "avocado_plus"
+        queries = ["01"] * 3 if raw else ["6e08010178", "6e0a000179", "6e15010185"]
+        assert _frames(timeline, "connect") == [
+            "00" if raw else "6e02010071", *queries,
+            ("6e200d080301380102030406ef", "6e200d08030138071002133944")[instant],
+        ]
+        assert _replies(timeline, "connect") == list(
+            zip(queries, ("6e09010078", "6e0e00037f", "6e16010186"), strict=True)
+        )
+        assert _published(timeline, "avocado_clock") == ["available"]
+        assert not _published(timeline, "motor_angles")
+        assert _frames(timeline, "massage_head_up") == (
+            ["4c", "6e"] if raw else ["6e01004cbb", _STOP]
+        )
+        for key in ("flat", "10", "20", "30"):
+            command = f"button:avocado_long_{key}"
+            assert _frames(timeline, command) == ["00" if raw else "6e0100006f"]
+            assert snapshot["scenarios"][sid]["commands"][command]["writes"][0][0] == 3000
+        assert _replies(timeline, "alarm:set") == [
+            ("6e200d0501010100062d58a1cf", "6e200d0501030100062d58a1d1"),
+            ("6e2008050100009c", "6e200d0501020100062d58a1d0"),
+        ]
+        assert _frames(timeline, "alarm:cancel") == ["6e200d0501010100062d58a0ce"]
+        assert _frames(timeline, "alarm:enable") == ["6e200d0501010100062d58a1cf"]
+        assert _frames(timeline, "alarm:disable") == ["6e200d0501010100062d58a0ce"]
+        for wake, suffix in (
+            ("anti_snore", "46a1bd"), ("zero_g", "45a1bc"), ("lounge", "59a1d0"),
+            ("memory_1", "2ea1a5"), ("memory_2", "2fa1a6"),
+        ):
+            key = f"alarm:set:{wake}"
+            assert _frames(timeline, key) == ["6e200d0501010100062d" + suffix, "6e2008050100009c"]
+            assert len(_replies(timeline, key)) == 2
+        assert _frames(timeline, "alarm:delete") == ["6e2008050201019f"]
+        assert _frames(timeline, "alarm:reuse") == _frames(timeline, "alarm:set")
+        assert _frames(timeline, "alarm:delete_and_refresh") == ["6e2008050201019f", "6e2008050100009c"]
+        assert not _replies(timeline, "alarm:delete_and_refresh")
+        records = _published(timeline, "avocado_alarms")
+        assert records[-1] == []
+        assert [
+            {"slot": 1, "hour": 6, "minute": 45, "wake_action": "tv",
+             "weekdays": ["monday", "wednesday"], "enabled": False}
+        ] in records
+
+
+@pytest.mark.parametrize("instant", [0, 1])
+def test_avocado_2_reports_and_framed_alarms(snapshot: wire_store.Snapshot, instant: int) -> None:
+    for sid in ("avocado_2", "avocado_2:P4RN:w1"):
+        timeline = _timeline(snapshot, sid, instant)
+        raw = sid == "avocado_2"
+        assert _frames(timeline, "connect")[1:3] == [
+            ("6e200c080201695735a5003f", "6e200c0802016a57eef00549")[instant],
+            ("6e200d080301380102030405ee", "6e200d08030138071002133843")[instant],
+        ]
+        assert _published(timeline, "avocado_clock") == ["available"]
+        assert _published(timeline, "avocado_check") == ["start", "stop"]
+        assert _frames(timeline, "massage_head_up") == ["4c" if raw else "6e01004cbb"]
+        assert _replies(timeline, "head_up") == [("6e" if raw else _STOP, "6e90302755")]
+        assert _replies(timeline, "head_down") == [("6e" if raw else _STOP, "6e90301e4c")]
+        for wake, suffix in (
+            ("tv", "58a1cf"), ("anti_snore", "46a1bd"), ("zero_g", "45a1bc"),
+            ("lounge", "59a1d0"), ("memory_1", "2ea1a5"), ("memory_2", "2fa1a6"),
+        ):
+            command = f"alarm:set:{wake}"
+            assert _frames(timeline, command) == ["6e200d0501010100062d" + suffix]
+            assert len(_replies(timeline, command)) == 1
+        assert _frames(timeline, "alarm:disable") == ["6e200d0501010100062d2fa0a5"]
+        assert _frames(timeline, "alarm:enable") == ["6e200d0501010100062d2fa1a6"]
+        assert _frames(timeline, "alarm:delete") == ["6e2008050201019f"]
+        assert _published(timeline, "avocado_alarms")[-1] == []

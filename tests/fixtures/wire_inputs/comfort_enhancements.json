@@ -10,7 +10,7 @@
   },
   "scenarios": {
     "comfort_enhancements": {"bed_type": "comfort_enhancements", "protocol_variant": "mc2"},
-    "comfort_enhancements:mc2": {"bed_type": "comfort_enhancements", "protocol_variant": "mc2", "layout_id": "comfort_enhancements"},
+    "comfort_enhancements:mc2": {"bed_type": "comfort_enhancements", "protocol_variant": "mc2", "layout_id": "comfort_enhancements", "receiver_options": {"link_loss": true}},
     "comfort_enhancements:mc3": {"bed_type": "comfort_enhancements", "protocol_variant": "mc3", "layout_id": "comfort_enhancements"},
     "comfort_enhancements:mc4": {"bed_type": "comfort_enhancements", "protocol_variant": "mc4", "layout_id": "comfort_enhancements"},
     "comfort_enhancements:mc5": {"bed_type": "comfort_enhancements", "protocol_variant": "mc5", "layout_id": "comfort_enhancements"},

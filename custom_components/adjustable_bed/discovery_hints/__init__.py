@@ -21,6 +21,7 @@ from __future__ import annotations
 import importlib
 import json
 import pkgutil
+import re
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
@@ -33,6 +34,7 @@ from ._hints import (
     ManufacturerHint,
     Matcher,
     NameHint,
+    ServiceDataHint,
     ServiceHint,
 )
 
@@ -48,6 +50,7 @@ __all__ = [
     "first_pass",
     "manifest_matchers",
     "service_bed_types",
+    "started_by_foreign_service_data",
 ]
 
 
@@ -63,8 +66,8 @@ def _families() -> dict[str, tuple[Hint, ...]]:
 HINTS_BY_FAMILY: Mapping[str, tuple[Hint, ...]] = _families()
 _ALL_HINTS: tuple[Hint, ...] = tuple(hint for hints in HINTS_BY_FAMILY.values() for hint in hints)
 
-# Manifest order: service UUIDs, then manufacturer records, then local names.
-_KIND_ORDER = ("service_uuid", "manufacturer_id", "local_name")
+# Manifest order: service UUIDs and data, then manufacturer records, then local names.
+_KIND_ORDER = ("service_uuid", "service_data_uuid", "manufacturer_id", "local_name")
 
 
 def _identity(matcher: Matcher) -> tuple[int, str, int | str, str]:
@@ -90,6 +93,34 @@ def _covers(wider: Matcher, matcher: Matcher) -> bool:
     )
 
 
+def _compact_names(matchers: Iterable[Matcher]) -> list[Matcher]:
+    """Keep HA's three-character index literal and combine exact fourth characters."""
+    result: list[Matcher] = []
+    groups: dict[tuple[str, bool | None], set[str]] = {}
+    for matcher in matchers:
+        name = matcher.get("local_name")
+        flag = matcher.get("connectable")
+        if (
+            isinstance(name, str)
+            and (flag is None or isinstance(flag, bool))
+            and matcher.keys() <= {"local_name", "connectable"}
+            and (parts := re.fullmatch(r"([A-Za-z0-9]{3})([A-Za-z0-9]|\[[a-z][A-Z]\])\*", name))
+        ):
+            groups.setdefault((parts[1], flag), set()).update(parts[2].strip("[]"))
+        else:
+            result.append(matcher)
+
+    for (prefix, flag), letters in groups.items():
+        suffix = "".join(sorted(letters))
+        if len(suffix) > 1:
+            suffix = f"[{suffix}]"
+        row: Matcher = {"local_name": f"{prefix}{suffix}*"}
+        if flag is not None:
+            row["connectable"] = flag
+        result.append(row)
+    return sorted(result, key=_identity)
+
+
 def manifest_matchers() -> list[Matcher]:
     """The manifest's ``bluetooth`` list, deduplicated in a stable order.
 
@@ -105,11 +136,9 @@ def manifest_matchers() -> list[Matcher]:
             if known != matcher:
                 raise ValueError(f"conflicting discovery hints: {known} and {matcher}")
     prefixes = [matcher for matcher in merged.values() if "local_name" in matcher]
-    return [
-        merged[identity]
-        for identity in sorted(merged)
-        if not any(_covers(wider, merged[identity]) for wider in prefixes)
-    ]
+    return _compact_names(
+        matcher for matcher in merged.values() if not any(_covers(wider, matcher) for wider in prefixes)
+    )
 
 
 @dataclass(frozen=True, slots=True)
@@ -131,6 +160,10 @@ class FirstPass:
         """Whether a service UUID hint for this bed type matched."""
         return self._matched(ServiceHint, bed_type)
 
+    def service_data(self, bed_type: str) -> bool:
+        """Whether a service data hint for this bed type matched."""
+        return self._matched(ServiceDataHint, bed_type)
+
     def manufacturer(self, bed_type: str) -> bool:
         """Whether a manufacturer data hint for this bed type matched."""
         return self._matched(ManufacturerHint, bed_type)
@@ -143,10 +176,14 @@ def advertisement(service_info: BluetoothServiceInfoBleak) -> Advertisement:
     """Normalize the advertisement fields that hints match."""
     return Advertisement(
         name=service_info.name or "",
+        raw=raw if isinstance(raw := getattr(service_info, "raw", None), bytes) else b"",
         service_uuids=frozenset(str(uuid).lower() for uuid in service_info.service_uuids or ()),
         manufacturer_data=service_info.manufacturer_data or {},
         local_name=advertised_local_name(service_info),
         device_name=getattr(getattr(service_info, "device", None), "name", None),
+        service_data_uuids=frozenset(
+            str(uuid).lower() for uuid in getattr(service_info, "service_data", None) or ()
+        ),
     )
 
 
@@ -158,6 +195,18 @@ def first_pass(service_info: BluetoothServiceInfoBleak) -> FirstPass:
     """
     adv = advertisement(service_info)
     return FirstPass(tuple(hint for hint in _ALL_HINTS if hint.matches(adv)))
+
+
+def started_by_foreign_service_data(service_info: BluetoothServiceInfoBleak, bed_type: str) -> bool:
+    """Whether only another bed type's service data record started this discovery."""
+    adv = advertisement(service_info)
+    if not any(isinstance(hint, ServiceDataHint) and hint.matches(adv) for hint in _ALL_HINTS):
+        return False
+    return all(
+        isinstance(hint, ServiceDataHint) and bed_type not in hint.bed_types
+        for hint in _ALL_HINTS
+        if (hint.starts_discovery(adv) if isinstance(hint, NameHint) else hint.matches(adv))
+    )
 
 
 def service_bed_types(service_uuids: Iterable[str]) -> frozenset[str]:

@@ -10,7 +10,7 @@
     "cosyworld:1:notify": {"receiver_options": {"motors": 1}, "bed_type": "cosyworld", "layout_id": "cosyworld", "properties": ["write-without-response", "notify"], "startup": ["async_discover_capabilities", "start_notify", "discover_features", "send_pin"]},
     "cosyworld:3:notify": {"receiver_options": {"motors": 3}, "bed_type": "cosyworld", "layout_id": "cosyworld", "properties": ["write-without-response", "notify"], "startup": ["async_discover_capabilities", "start_notify", "discover_features", "send_pin"]},
     "cosyworld:4:indicate": {"receiver_options": {"motors": 4, "locked": true}, "bed_type": "cosyworld", "entry_data": {"octo_pin": "1234"}, "layout_id": "cosyworld", "properties": ["write-without-response", "indicate"], "startup": ["async_discover_capabilities", "start_notify", "discover_features", "send_pin"]},
-    "octo": {"receiver_options": {"locked": true}, "bed_type": "octo", "protocol_variant": "standard", "entry_data": {"octo_pin": "1234"}, "startup": ["async_discover_capabilities", "start_notify", "discover_features", "send_pin", "start_keepalive"]},
+    "octo": {"receiver_options": {"locked": true, "link_loss": true}, "bed_type": "octo", "protocol_variant": "standard", "entry_data": {"octo_pin": "1234"}, "startup": ["async_discover_capabilities", "start_notify", "discover_features", "send_pin", "start_keepalive"]},
     "octo:standard": {"bed_type": "octo", "protocol_variant": "standard", "entry_data": {"octo_pin": "1234"}, "startup": ["async_discover_capabilities", "start_notify", "discover_features", "send_pin", "start_keepalive"]},
     "octo:star2": {"bed_type": "octo", "protocol_variant": "star2"}
   }

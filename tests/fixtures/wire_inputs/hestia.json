@@ -2,7 +2,7 @@
   "layouts": {
     "comfortbase_ore": {"services": {"0000ffe5-0000-1000-8000-00805f9b34fb": ["0000ffe9-0000-1000-8000-00805f9b34fb"], "0000ffe0-0000-1000-8000-00805f9b34fb": ["0000ffe4-0000-1000-8000-00805f9b34fb"]}, "properties": {"0000ffe9-0000-1000-8000-00805f9b34fb": ["write"], "0000ffe4-0000-1000-8000-00805f9b34fb": ["notify"]}},
     "comfortbase_ore:tx_only": {"services": {"0000ffe5-0000-1000-8000-00805f9b34fb": ["0000ffe9-0000-1000-8000-00805f9b34fb"]}, "properties": {"0000ffe9-0000-1000-8000-00805f9b34fb": ["write-without-response"]}},
-    "hestia_motion": {"services": {"0000ffe5-0000-1000-8000-00805f9b34fb": ["0000ffe9-0000-1000-8000-00805f9b34fb"], "0000ffe0-0000-1000-8000-00805f9b34fb": ["0000ffe4-0000-1000-8000-00805f9b34fb"]}}
+    "hestia_motion": {"services": {"0000ffe5-0000-1000-8000-00805f9b34fb": ["0000ffe9-0000-1000-8000-00805f9b34fb"], "0000ffe0-0000-1000-8000-00805f9b34fb": ["0000ffe4-0000-1000-8000-00805f9b34fb"]}, "properties": {"0000ffe9-0000-1000-8000-00805f9b34fb": ["write-without-response"], "0000ffe4-0000-1000-8000-00805f9b34fb": ["notify"]}}
   },
   "scenarios": {
     "comfortbase_ore": {"bed_type": "comfortbase_ore", "entry_data": {"address": "AA:BB:CC:DD:EE:FF", "comfortbase_ore_receiver": "AA:BB:CC:DD:EE:FF", "product_type": "0"}, "startup": ["async_discover_capabilities", "async_on_connect:none"]},

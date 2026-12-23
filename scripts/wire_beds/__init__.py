@@ -10,6 +10,13 @@ from pkgutil import iter_modules
 from typing import Any, Protocol
 
 Notify = Callable[[str, bytes], None]
+ALL_PROPERTIES = ["read", "write", "write-without-response", "notify", "indicate"]
+
+
+def gatt_properties(layout: dict[str, Any], uuid: str) -> list[str]:
+    """Use the same exact, wildcard and default roles for the client and receiver."""
+    properties = layout.get("properties", {})
+    return properties.get(uuid, properties.get("*", ALL_PROPERTIES))
 
 
 class ReadDenied(Exception):
@@ -34,6 +41,14 @@ class Route:
     layout: dict[str, Any]
     entry_data: Mapping[str, Any]
     receiver_options: Mapping[str, Any] = field(default_factory=dict)
+
+    def notification_target(self, service: str, uuid: str) -> str:
+        """Identify the selected subscription even for replies to a different service."""
+        if self.layout.get("service_scoped"):
+            chars = self.layout["services"].values()
+            if sum(group.count(uuid) for group in chars) > 1:
+                return f"{service}/{uuid}"
+        return uuid.lower()
 
 
 @dataclass(frozen=True)

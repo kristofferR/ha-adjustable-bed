@@ -425,7 +425,14 @@ class MlilyRemoteController(CasperBaseController):
         self.on_disconnect()
         # Bind encoding and notify to the write service, never the app's unsafe
         # last-route/first-write mixture on multi-service devices.
-        link = select_link(client, 1, self.transport_profile, bind_framing=True, coherent_service=True)
+        link = select_link(
+            client,
+            1,
+            self.transport_profile,
+            app_name="MLILY Remote",
+            bind_framing=True,
+            coherent_service=True,
+        )
         self._link = link
         self._write_char, self._notify_char, self._single = link.tx, link.rx, link.legacy
         self._next_write = asyncio.get_running_loop().time() + TICK_S

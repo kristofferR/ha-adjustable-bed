@@ -74,6 +74,7 @@ APP_REPORTED = frozenset(
         *E6_CONTROLLERS,
         "adjustable_lite",
         "adjustable_lite_ksbt03c",
+        "mmkdt",
         "restonic_a",
         "restonic_b",
         "innova",
@@ -164,6 +165,8 @@ def _keeson_census(profile: KeesonProfile, *, exposed: bool) -> set[bytes]:
         words |= {S.MASSAGE_HEAD_INTENSITY_BASE + level for level in range(11)}
         words |= {S.MASSAGE_FOOT_INTENSITY_BASE + level for level in range(11)}
         words |= {S.MASSAGE_HEAD_WAVE_BASE + pattern for pattern in range(1, 11)}
+    elif profile.massage == "zone_keys" and exposed:
+        words |= {K.MASSAGE_STEP, K.MASSAGE_HEAD_UP, K.MASSAGE_FOOT_UP, K.MASSAGE_TIMER_STEP}
     elif profile.massage == "zone_steps" or not exposed or profile.massage == "step":
         words |= {*_STEP_MASSAGE, K.MASSAGE_TIMER_STEP}
         if profile.massage != "zone_steps" or not exposed:
@@ -409,6 +412,18 @@ def test_profile_sends_only_frozen_frames(key: str) -> None:
     if key == profiles.SIALIY.key:
         assert _app_census(profile) == frozen
         return
+    if key == profiles.CHEERS_REMOTE.key:
+        from custom_components.adjustable_bed.profiles import cheers_remote
+
+        ore = ore_comfort_bed
+        shared = {word for *_names, up, down in ore.LAYOUTS[2] for word in (up, down)} | {
+            codec.RELEASE, ore.RECALL_ZERO_G, ore.RECALL_FLAT, *ore.RECALL_MEMORY.values(),
+            *ore.SAVE_MEMORY.values(), ore.LIGHT_ON, ore.LIGHT_OFF, *ore.MASSAGE_TIMER.values(),
+            *(base + level for base in ore.MASSAGE_BASE.values() for level in range(4)),
+        }
+        own = {cheers_remote.PRESET_STOP, cheers_remote.RESET_MEMORY}
+        assert {profiles.encode(profile, word) for word in shared | own} == frozen
+        return
     if key in APP_REPORTED:
         app_controller = key in ("innova", "simon_li", "okin_seating", "heal_every_night")
         app_controller |= key in E6_CONTROLLERS
@@ -489,3 +504,11 @@ def test_kingkoil_frozen_literals_use_existing_p2_codec(row) -> None:
     encoded = (codec.p2(int.from_bytes(bytes(value & 255 for value in parameters), "big"))
                if parameters is not None else codec.STATUS_QUERY)
     assert encoded == bytes.fromhex(row["expected_bytes"])
+
+
+def test_myisense_base_uses_unmodified_k1_frames() -> None:
+    from custom_components.adjustable_bed.profiles.myisense import BASE, WORDS
+    from tests.keeson_vectors import MYISENSE_FRAMES
+
+    for word, literal in zip(WORDS.values(), MYISENSE_FRAMES, strict=True):
+        assert profiles.encode(BASE, word) == codec.frame(word) == bytes.fromhex(literal)

@@ -1,0 +1,33 @@
+{
+  "layouts": {
+    "ahb_mybed": {
+      "services": {
+        "0000ffe5-0000-1000-8000-00805f9b34fb": ["0000ffe9-0000-1000-8000-00805f9b34fb"],
+        "0000ffe0-0000-1000-8000-00805f9b34fb": ["0000ffe4-0000-1000-8000-00805f9b34fb"]
+      },
+      "properties": {
+        "0000ffe9-0000-1000-8000-00805f9b34fb": ["write"],
+        "0000ffe4-0000-1000-8000-00805f9b34fb": ["indicate"]
+      }
+    },
+    "ahb_mybed_pump": {
+      "services": {
+        "0000ffe0-0000-1000-8000-00805f9b34fb": ["0000ffe1-0000-1000-8000-00805f9b34fb"]
+      },
+      "properties": {
+        "0000ffe1-0000-1000-8000-00805f9b34fb": ["write", "indicate"]
+      }
+    }
+  },
+  "scenarios": {
+    "ahb_mybed": {
+      "bed_type": "ahb_mybed", "layout_id": "ahb_mybed",
+      "entry_data": {"has_massage": true},
+      "factory_kwargs": {"device_name": "base-i4.00000301"}
+    },
+    "ahb_mybed_pump": {
+      "bed_type": "ahb_mybed_pump", "layout_id": "ahb_mybed_pump",
+      "factory_kwargs": {"device_name": "2618"}
+    }
+  }
+}

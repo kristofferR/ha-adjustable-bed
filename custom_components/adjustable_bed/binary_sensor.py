@@ -89,7 +89,7 @@ def _binary_sensor_entities_for(
 ) -> list[BinarySensorEntity]:
     """Build binary-sensor entities for a single (child or standalone) coordinator."""
     # capability_controller so an offline paired side still exposes bed_presence
-    # (the unconditional ble_connection sensor below is unaffected).
+    # and the connection sensor follows the transport used by the controller.
     controller = coordinator.capability_controller
     entities: list[BinarySensorEntity] = []
     for description in BINARY_SENSOR_DESCRIPTIONS:
@@ -107,6 +107,12 @@ def _binary_sensor_entities_for(
                 )
                 for side in bed_presence_sides
             )
+            continue
+        if (
+            description.key == "ble_connection"
+            and controller is not None
+            and controller.uses_ble_connection is False
+        ):
             continue
         entities.append(AdjustableBedConnectionSensor(coordinator, description))
 

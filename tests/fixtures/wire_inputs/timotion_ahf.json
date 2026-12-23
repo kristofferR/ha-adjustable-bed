@@ -3,8 +3,8 @@
     "timotion_ahf": {"services": {"6e400001-b5a3-f393-e0a9-e50e24dcca9e": ["6e400002-b5a3-f393-e0a9-e50e24dcca9e", "6e400003-b5a3-f393-e0a9-e50e24dcca9e"]}}
   },
   "scenarios": {
-    "timotion_ahf": {"bed_type": "timotion_ahf", "replies": {"*": "9d0000000000000000000000000000"}},
-    "timotion_ahf:props_write": {"bed_type": "timotion_ahf", "replies": {"*": "9d0000000000000000000000000000"}, "layout_id": "timotion_ahf", "properties": ["read", "write", "notify", "indicate"]},
-    "timotion_ahf:props_wwr": {"bed_type": "timotion_ahf", "replies": {"*": "9d0000000000000000000000000000"}, "layout_id": "timotion_ahf", "properties": ["read", "write-without-response", "notify", "indicate"]}
+    "timotion_ahf": {"bed_type": "timotion_ahf", "receiver_options": {"lamp_during_press": true}},
+    "timotion_ahf:props_write": {"bed_type": "timotion_ahf", "layout_id": "timotion_ahf", "properties": ["read", "write", "notify", "indicate"]},
+    "timotion_ahf:props_wwr": {"bed_type": "timotion_ahf", "layout_id": "timotion_ahf", "properties": ["read", "write-without-response", "notify", "indicate"]}
   }
 }

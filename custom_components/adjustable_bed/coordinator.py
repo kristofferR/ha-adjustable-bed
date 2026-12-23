@@ -116,6 +116,7 @@ from .const import (
     BED_TYPE_SLEEP_NUMBER_MCR,
     BED_TYPE_SOLACE,
     BED_TYPE_STARCODE_ABM5_4,
+    BED_TYPE_STAWETT_REMOTE,
     BED_TYPE_VIBRADORM_APP,
     BED_TYPE_VMATBASIC,
     CONF_BACK_MAX_ANGLE,
@@ -172,6 +173,7 @@ from .const import (
     KEESON_VARIANT_OKIN,
     LEGGETT_OKIN_SUPERSEDED_PULSE_DEFAULTS,
     LINAK_VARIANT_PERFORMANCE,
+    LOWRIDER_CODEC_BED_TYPES,
     NAME_RULE_VARIANTS_BY_BED_TYPE,
     OCTO_VARIANT_STAR2,
     OFFLINE_CAPABILITY_SAFE_BED_TYPES,
@@ -445,9 +447,9 @@ class AdjustableBedCoordinator(
         self._max_retries: int = profile_settings.max_retries
         self._retry_base_delay: float = profile_settings.retry_base_delay
         self._retry_jitter: float = profile_settings.retry_jitter
+        traits = bed_traits(self._bed_type, self._protocol_variant)
         self._connection_timeout: float = (
-            bed_traits(self._bed_type, self._protocol_variant).connection_timeout
-            or profile_settings.connection_timeout
+            traits.connection_timeout or profile_settings.connection_timeout
         )
         if entry.data.get(CONF_VIBRADORM_APP_PROFILE) in ("vmat", "froli"):
             self._connection_timeout = 10.0
@@ -521,7 +523,10 @@ class AdjustableBedCoordinator(
         self._lock = asyncio.Lock()
         self._command_lock = asyncio.Lock()  # Separate lock for command serialization
         self._command_connection_holds = 0
-        self._command_scheduler = DeviceCommandScheduler(self._address.replace(":", "_"))
+        self._command_scheduler = DeviceCommandScheduler(
+            self._address.replace(":", "_"),
+            preserve_unrelated_on_stop=traits.preserve_unrelated_on_stop,
+        )
         # Keep the release owner when disconnect clears the live controller.
         self._unconfirmed_stop_link: tuple[BleakClient, int] | None = None
         self._failed_hold_release: Callable[[], Awaitable[None]] | None = None
@@ -1061,6 +1066,11 @@ class AdjustableBedCoordinator(
         return self._position_connection_generation
 
     @property
+    def ready_connection_generation(self) -> int | None:
+        """Identify an established session only after controller startup has finished."""
+        return self.connection_generation if self.is_connected and self._link_ready else None
+
+    @property
     def cancel_counter(self) -> int:
         """Return a count that advances with every cancellation request."""
         return self._cancel_counter
@@ -1371,7 +1381,7 @@ class AdjustableBedCoordinator(
             )
             self._offline_controller = None
 
-    def cache_capability_controller(self) -> None:
+    def cache_capability_controller(self, *, allow_partial: bool = False) -> None:
         """Retain the current live controller as the client-free offline
         capability controller, so its discovered capabilities survive a
         disconnect.
@@ -1383,10 +1393,12 @@ class AdjustableBedCoordinator(
         discovery replaces an older cache, while an incomplete discovery only
         fills an empty cache. This preserves known capabilities across transient
         probe failures while allowing a later successful fallback connection to
-        refresh them.
+        refresh them. A stream without a final report can opt into caching
+        the current connection while its controls are still arriving.
         """
         if self._controller is not None and (
-            self._offline_controller is None
+            allow_partial
+            or self._offline_controller is None
             or self._controller.controller_entity_discovery_complete
         ):
             self._offline_controller = self._controller
@@ -1486,7 +1498,7 @@ class AdjustableBedCoordinator(
 
     def remember_limoss_keyboard_capabilities(self, body: bytes) -> None:
         """Persist the selected keyboard app's capability reply for offline entities."""
-        if self._bed_type not in (BED_TYPE_FSM_RELAX, BED_TYPE_CARESSE_LIMOSS):
+        if self._bed_type not in (BED_TYPE_FSM_RELAX, BED_TYPE_CARESSE_LIMOSS, BED_TYPE_STAWETT_REMOTE):
             raise ValueError("The capability reply belongs to a Limoss keyboard app")
         capabilities = dict(self.entry.data.get("capabilities") or {})
         if capabilities.get(self._bed_type) == body.hex():
@@ -1962,6 +1974,12 @@ class AdjustableBedCoordinator(
             }
         )
 
+    async def async_start_local_controller(self, controller: BedController) -> None:
+        """Bind a scanner-backed controller without inventing a GATT connection."""
+        self._controller = controller
+        self.cache_capability_controller()
+        await controller.start_notify(self._handle_position_update)
+
     async def async_shutdown(self) -> None:
         """Stop background tasks and disconnect the coordinator."""
         self._shutting_down = True
@@ -1982,6 +2000,12 @@ class AdjustableBedCoordinator(
                             if runtime._sdk_exit_callback is not None:
                                 await runtime._sdk_exit_callback()
                     finally:
+                        if (
+                            self._controller is not None
+                            and self._controller.requires_disconnected_transport is True
+                            and runtime is None
+                        ):
+                            self._controller.on_disconnect()
                         await self.async_disconnect()
                 finally:
                     runtime = self._pairlink_runtime
@@ -1989,6 +2013,10 @@ class AdjustableBedCoordinator(
                     try:
                         if runtime is not None:
                             await runtime.async_shutdown()
+                        # Offline app timers can outlive the last BLE connection.
+                        for owner in tuple(self._app_state_slots):
+                            if owner.retain_live_controller_offline:
+                                owner.on_app_state_replaced()
                     finally:
                         await self._app_state_store.async_save()
 
@@ -2052,7 +2080,7 @@ class AdjustableBedCoordinator(
 
     def has_active_sequential_release(self) -> bool:
         """Keep a submitted release eligible for paired STOP after link loss."""
-        if self._bed_type != BED_TYPE_CHEERS_SMART_BED:
+        if self._bed_type not in (BED_TYPE_CHEERS_SMART_BED, *LOWRIDER_CODEC_BED_TYPES):
             return self.has_active_dr_oz_release()
         active = self.command_scheduler.active
         return (
@@ -3278,11 +3306,13 @@ class AdjustableBedCoordinator(
         controller = self.capability_controller
         shared_timer = controller is not None and controller.commands_share_timer is True
         inspection = kind is CommandKind.INSPECTION
-        cancel_running = (
-            not inspection
-            and (cancel_running or shared_timer)
-            and not bed_traits(self._bed_type).queue_conflicting_commands
-        )
+        cancel_running = not inspection and (cancel_running or shared_timer)
+        if cancel_running and bed_traits(
+            self._bed_type, self._protocol_variant
+        ).queue_conflicting_commands:
+            # User actions queue in order but can still interrupt a background poll.
+            self._interrupt_diagnostic_poll()
+            cancel_running = False
         if (
             kind is not CommandKind.SAFETY
             and cancel_running
@@ -3962,7 +3992,8 @@ class AdjustableBedCoordinator(
                 _LOGGER.warning("Ignoring invalid stored app state for %s", self._address)
                 controller.restore_persisted_app_state({})
             self._app_state_slots[controller] = slot
-            self._app_state_store.update(slot, controller.persisted_app_state or {})
+            if not controller.explicit_app_state_writes:
+                self._app_state_store.update(slot, controller.persisted_app_state or {})
             if controller is self._controller and controller.retain_live_controller_offline:
                 self._offline_controller = controller
         finally:
@@ -3977,7 +4008,7 @@ class AdjustableBedCoordinator(
         coordinator may have none after a disconnect.
         """
         controller = controller or self.capability_controller
-        if controller is None or self._app_state_restoring:
+        if controller is None or self._app_state_restoring or controller.explicit_app_state_writes:
             return
         slot = self._app_state_slots.get(controller)
         state = controller.persisted_app_state if slot is not None else None
@@ -3987,11 +4018,14 @@ class AdjustableBedCoordinator(
     async def async_write_app_state(
         self, controller: BedController, state: Mapping[str, Any]
     ) -> None:
-        """Write ``controller``'s app-local state now; raise if it is not durable."""
+        """Save now, requiring storage confirmation for explicit-only controllers."""
         slot = self._app_state_slots.get(controller) or app_state_slot(
             self._bed_type, self._protocol_variant, controller.persisted_app_state_key
         )
-        await self._app_state_store.async_write(slot, state)
+        if controller.explicit_app_state_writes:
+            await self._app_state_store.async_update_durable(slot, lambda _: state)
+        else:
+            await self._app_state_store.async_write(slot, state)
 
     async def async_update_app_state(
         self, controller: BedController,

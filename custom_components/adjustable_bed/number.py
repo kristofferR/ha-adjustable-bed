@@ -205,6 +205,16 @@ MASSAGE_NUMBER_DESCRIPTIONS: tuple[AdjustableBedMassageNumberEntityDescription, 
         massage_zone="foot",
     ),
     AdjustableBedMassageNumberEntityDescription(
+        key="massage_left_intensity",
+        translation_key="massage_left_intensity",
+        icon="mdi:vibrate",
+        native_min_value=0,
+        native_max_value=10,
+        native_step=1,
+        mode=NumberMode.SLIDER,
+        massage_zone="left",
+    ),
+    AdjustableBedMassageNumberEntityDescription(
         key="massage_right_intensity",
         translation_key="massage_right_intensity",
         icon="mdi:vibrate",
@@ -313,7 +323,7 @@ def _build_position_description(
         icon=spec.icon,
         native_min_value=0,
         native_max_value=spec.native_max_value,
-        native_step=1,
+        native_step=spec.native_step,
         native_unit_of_measurement=spec.native_unit_of_measurement,
         mode=NumberMode.SLIDER,
         position_key=spec.position_key,
@@ -525,6 +535,7 @@ class AdjustableBedControllerNumber(AdjustableBedEntity, NumberEntity):
     def __init__(self, coordinator: EntityRuntime, spec: ControllerNumberSpec) -> None:
         super().__init__(coordinator, spec.card)
         self._spec = spec
+        self._spec_present = True
         self._attr_assumed_state = spec.assumed_state
         self.entity_description = NumberEntityDescription(
             key=f"controller_number_{spec.key}",
@@ -568,7 +579,28 @@ class AdjustableBedControllerNumber(AdjustableBedEntity, NumberEntity):
 
     @callback
     def _handle_controller_state_update(self, state: ControllerState) -> None:
-        if self._spec.state_key in state:
+        controller = self._coordinator.capability_controller
+        changed = self._spec.state_key in state
+        if controller is not None and controller.has_dynamic_controller_entities:
+            with self._side_scope():
+                live = next(
+                    (spec for spec in controller.controller_number_specs if spec.key == self._spec.key), None
+                )
+            if self._spec_present != (live is not None):
+                self._spec_present = live is not None
+                changed = True
+            if live is not None:
+                if self._spec.native_min_value != live.native_min_value:
+                    self._attr_native_min_value = live.native_min_value
+                    changed = True
+                if self._spec.native_step != live.native_step:
+                    self._attr_native_step = live.native_step
+                    changed = True
+                if self._spec.native_max_value != live.native_max_value:
+                    self._attr_native_max_value = live.native_max_value
+                    changed = True
+                self._spec = live
+        if changed:
             self.async_write_ha_state()
 
     @property
@@ -582,16 +614,18 @@ class AdjustableBedControllerNumber(AdjustableBedEntity, NumberEntity):
         if not _valid_controller_number_value(self._spec, value):
             raise invalid("value_out_of_range", min=self._spec.native_min_value, max=self._spec.native_max_value, step=self._spec.native_step)
 
+        target = self._spec.target_identity
+
         async def set_value(ctrl: BedController) -> None:
             live = next(
                 (spec for spec in ctrl.controller_number_specs if spec.key == self._spec.key), None
             )
-            if live is None or not _valid_controller_number_value(live, value):
+            if live is None or live.target_identity != target or not _valid_controller_number_value(live, value):
                 raise invalid("option_unavailable")
             await live.set_fn(ctrl, value)
 
         await self._coordinator.async_execute_controller_command(
-            set_value, cancel_running=self._spec.cancel_running
+            set_value, cancel_running=self._spec.cancel_running, resource=self._spec.scheduler_resource
         )
 
 

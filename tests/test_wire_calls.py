@@ -7,6 +7,7 @@ import datetime
 import json
 from dataclasses import replace
 from types import SimpleNamespace
+from typing import Literal
 from unittest.mock import AsyncMock
 
 import pytest
@@ -137,6 +138,51 @@ async def test_initial_lease_deadline_is_visible_before_the_first_write() -> Non
             controller, SimpleNamespace(events=[]), clock, move,
             end_after_s=2, end="expire", lease_s=2, drain_s=0, require_active=True,
         )
+
+
+@pytest.mark.parametrize(
+    ("ending", "duration", "error"),
+    [
+        ("expire", 2.0, None),
+        ("expire", 1.999, "finished before the lease ended"),
+        ("stop", 2.0, "finished before the lease ended"),
+        ("expire", 2.0, "write failed"),
+    ],
+)
+async def test_self_ending_hold_must_reach_the_renewed_expiry(
+    ending: Literal["expire", "stop"],
+    duration: float,
+    error: str | None,
+) -> None:
+    from tests.hold_lease_wire import run_lease, virtual_clock
+
+    scheduler = SimpleNamespace(token=object(), stop_epoch=0)
+    coordinator = SimpleNamespace(cancel_command=asyncio.Event(), command_scheduler=scheduler)
+    controller = SimpleNamespace(_coordinator=coordinator)
+
+    async def move(_controller: object) -> None:
+        await asyncio.sleep(duration)
+        if error == "write failed":
+            raise RuntimeError(error)
+
+    with virtual_clock() as clock:
+        probe = run_lease(
+            controller,
+            SimpleNamespace(events=[]),
+            clock,
+            move,
+            end_after_s=2,
+            end=ending,
+            lease_s=1.2,
+            renew_after_s=0.8,
+            drain_s=0,
+            require_active=True,
+        )
+        if error:
+            with pytest.raises(RuntimeError, match=error):
+                await probe
+        else:
+            assert await probe == (2.0, 0)
 
 
 @pytest.mark.parametrize("cancel_only", [False, True])

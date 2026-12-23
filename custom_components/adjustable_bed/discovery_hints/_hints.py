@@ -6,6 +6,7 @@ import re
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
 from enum import Enum
+from fnmatch import fnmatchcase
 from itertools import product
 from typing import NamedTuple
 
@@ -41,6 +42,8 @@ class Advertisement(NamedTuple):
     manufacturer_data: Mapping[int, bytes]
     local_name: str | None = None
     device_name: str | None = None
+    raw: bytes = b""
+    service_data_uuids: frozenset[str] = frozenset()
 
 
 def _bed_types(bed_types: Iterable[str]) -> frozenset[str]:
@@ -74,6 +77,25 @@ class ServiceHint:
 
     def matches(self, advertisement: Advertisement) -> bool:
         return self.uuid in advertisement.service_uuids
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class ServiceDataHint:
+    """A service data record, for an app that scans for one.
+
+    Home Assistant matches only the UUID, so other makers' records start
+    discovery too. Detection must read the record, and nothing else may be
+    offered on the strength of this hint.
+    """
+
+    uuid: str
+    bed_types: frozenset[str]
+
+    def matchers(self) -> tuple[Matcher, ...]:
+        return ({"service_data_uuid": self.uuid},)
+
+    def matches(self, advertisement: Advertisement) -> bool:
+        return self.uuid in advertisement.service_data_uuids
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -205,12 +227,19 @@ class NameHint:
             name = advertisement.name
         return isinstance(name, str) and self.matches_name(name)
 
+    def starts_discovery(self, advertisement: Advertisement) -> bool:
+        """Whether a manifest matcher of this hint admits the effective name."""
+        return any(
+            fnmatchcase(advertisement.name, str(matcher["local_name"]))
+            for matcher in self.matchers()
+        )
+
     def matches_name(self, name: str) -> bool:
         found = self._regex.search(name) if self.anywhere else self._regex.match(name)
         return found is not None
 
 
-type Hint = ServiceHint | ManufacturerHint | NameHint
+type Hint = ServiceHint | ServiceDataHint | ManufacturerHint | NameHint
 
 
 def services(

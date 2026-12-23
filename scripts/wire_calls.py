@@ -6,6 +6,7 @@ for review. The same resolver executes the data during capture and replay.
 
 from __future__ import annotations
 
+import asyncio
 import datetime
 from collections.abc import Awaitable, Callable
 from dataclasses import asdict, dataclass, replace
@@ -122,6 +123,9 @@ def encode(value: Any, start: datetime.datetime) -> Any:
 
     if isinstance(value, AlarmRequest):
         fields = asdict(value)
+        # Keep existing alarm calls stable unless they opt into an overwrite.
+        if not value.confirm_slot_overwrite:
+            del fields["confirm_slot_overwrite"]
         fields["reference_time"] = _reference(value.reference_time, start)
         fields["weekdays"] = list(value.weekdays)
         if value.record_identity is not None:
@@ -137,6 +141,9 @@ def _decode(value: Any, start: datetime.datetime) -> Any:
         return [_decode(v, start) for v in value]
     if not isinstance(value, dict):
         return value
+    if value.keys() == {"local_time"}:
+        hour, minute = value["local_time"]
+        return datetime.time(hour, minute)
     if value.keys() == {"tuple"}:
         return tuple(_decode(v, start) for v in value["tuple"])
     if value.keys() == {"time"}:
@@ -163,6 +170,22 @@ def _service(call: Description, start: datetime.datetime) -> Operation:
     """Explicit service cases that prepare typed inputs or validate an action."""
     name = call["service"]
     data = _decode(call["data"], start)
+    if name in ("ergobq.custom_schedule", "ergobq.diy_schedule", "ergobq.run_diy"):
+        from custom_components.adjustable_bed.codec import ergobq
+
+        if name == "ergobq.run_diy":
+            mode = ergobq.integer(data["mode"], 11, 30)
+            return lambda ctrl: ctrl.publish(ergobq.run_diy(mode))
+        if name == "ergobq.custom_schedule":
+            for zone in ("head", "legs"):
+                if zone in data:
+                    data[zone] = ergobq.Massage(**data[zone])
+            if "light" in data:
+                data["light"] = ergobq.Light(**data["light"])
+            record = ergobq.custom_schedule(**data)
+        else:
+            record = ergobq.diy_schedule(**data)
+        return lambda ctrl: ctrl.publish((ergobq.raw(41, record),))
     if name == "taly.airbag":
         from custom_components.adjustable_bed.beds.taly.airbag import AirbagAction
 
@@ -171,6 +194,36 @@ def _service(call: Description, start: datetime.datetime) -> Operation:
         from custom_components.adjustable_bed.beds.taly.temperature import TemperatureAction
 
         return TemperatureAction(**data).execute
+    if name == "aireloom_adapt.archive":
+        async def archive(ctrl: Any) -> None:
+            response = await ctrl.download()
+            await ctrl.download(erase_saved=response["archive"])
+
+        return archive
+    if name == "aireloom_adapt.quality":
+        async def quality(ctrl: Any) -> None:
+            await ctrl.quality("quality_high")
+            await ctrl.quality("quality_wait")
+            await asyncio.sleep(data["seconds"])
+            await ctrl.quality("quality_compare")
+            await ctrl.quality("quality_low")
+
+        return quality
+    if name == "mline.history_ack":
+        async def acknowledge(ctrl: Any) -> None:
+            history = await ctrl.read_history(**data)
+            await ctrl.acknowledge_history(history["transfer"])
+
+        return acknowledge
+    if name == "cheerssleep.request":
+        from custom_components.adjustable_bed.beds.cheerssleep.controller import (
+            Request as CheersRequest,
+        )
+
+        if "rgb" in data:
+            data["rgb"] = tuple(data["rgb"])
+        cheers = CheersRequest(**data)
+        return lambda ctrl: ctrl.execute_request(cheers)
     if name == "ai_bed.request":
         from custom_components.adjustable_bed.beds.ai_bed.requests import Request
 
@@ -180,6 +233,14 @@ def _service(call: Description, start: datetime.datetime) -> Operation:
             await ctrl.execute_request(request, await ctrl.prepare_request(request))
 
         return send
+    if name == "sonicsleep.request":
+        from custom_components.adjustable_bed.beds.sonicsleep.controller import (
+            Request as SonicSleepRequest,
+        )
+
+        data["days"] = tuple(data.get("days", ()))
+        sonic = SonicSleepRequest(**data)
+        return lambda ctrl: ctrl.execute_request(sonic)
     if name == "bedgear.configure":
         from custom_components.adjustable_bed.beds.bedgear.controller import (
             Request as BedgearRequest,
@@ -198,6 +259,18 @@ def _service(call: Description, start: datetime.datetime) -> Operation:
 
         action = DiagnosticAction(data["action"])
         return lambda ctrl: execute_diagnostic_action(require(ctrl), action)
+    if name == "majestichome.request":
+        from custom_components.adjustable_bed.beds.majestichome.requests import (
+            Request as MajesticRequest,
+        )
+
+        data["weekdays"] = tuple(data.get("weekdays", ()))
+        majestic = MajesticRequest(**data)
+
+        async def send_majestic(ctrl: Any) -> None:
+            await ctrl.execute_prepared(await ctrl.prepare_live(majestic))
+
+        return send_majestic
     if name == "gmmotor.request":
         from custom_components.adjustable_bed.beds.gmmotor.requests import Request as GMRequest
 
@@ -209,8 +282,8 @@ def _service(call: Description, start: datetime.datetime) -> Operation:
         settings = AlarmSettings(**data)
         return lambda ctrl: ctrl.set_alarm(ctrl.prepare_alarm(settings))
     if name == "ultramatic.disable_alarm":
-        return _disable_ultramatic_alarm
-    if name in ("hush_base.request", "luuna.request"):
+        return lambda ctrl: _disable_ultramatic_alarm(ctrl, **data)
+    if name in ("hush_base.request", "luuna.request", "mlily_remote.request"):
         from custom_components.adjustable_bed.beds.casper_base.protocol import Request
 
         for field in ("days", "rgb"):
@@ -218,6 +291,10 @@ def _service(call: Description, start: datetime.datetime) -> Operation:
                 data[field] = tuple(data[field])
         request = Request(**data)
         return lambda ctrl: ctrl.async_execute_casper_base_request(request)
+    if name == "doublesleep.request":
+        from custom_components.adjustable_bed.beds.doublesleep.services import build_request
+
+        return lambda ctrl: ctrl.request(build_request(data))
     if name in ("richmat_classic.request", "richmat_classic.resource"):
         if "local_time" in data:
             data["when"] = datetime.time(*data.pop("local_time"))
@@ -234,13 +311,13 @@ def _service(call: Description, start: datetime.datetime) -> Operation:
 
         classic = ClassicRequest(**data)
         return lambda ctrl: ctrl.async_execute_richmat_classic_request(classic)
-    if name in ("goodvibe.request", "hjbed.request"):
+    if name in ("goodvibe.request", "hjbed.request", "okimiki.request"):
         if "local_time" in data:
             hour, minute = data.pop("local_time")
             when = datetime.time(hour, minute)
             data["when"] = (
                 datetime.datetime.combine(start.date(), when, start.tzinfo)
-                if name == "goodvibe.request"
+                if name != "hjbed.request"
                 else when
             )
         if name == "hjbed.request":
@@ -248,6 +325,15 @@ def _service(call: Description, start: datetime.datetime) -> Operation:
 
             hjbed = HJBedRequest(**data)
             return lambda ctrl: ctrl.async_execute_hjbed_request(hjbed)
+        if name == "okimiki.request":
+            from custom_components.adjustable_bed.beds.okimiki.services import (
+                Request as OkimikiRequest,
+            )
+
+            if "days" in data:
+                data["days"] = tuple(data["days"])
+            okimiki = OkimikiRequest(**data)
+            return lambda ctrl: ctrl.execute_request(okimiki.plan(ctrl))
         from custom_components.adjustable_bed.beds.goodvibe.services import (
             Request as GoodVibeRequest,
         )
@@ -257,10 +343,13 @@ def _service(call: Description, start: datetime.datetime) -> Operation:
     raise ValueError(f"unknown service operation {name!r}")
 
 
-async def _disable_ultramatic_alarm(ctrl: Any) -> None:
+async def _disable_ultramatic_alarm(ctrl: Any, *, expect_unequal: bool | None = None) -> None:
     from custom_components.adjustable_bed.alarm import AlarmError
 
-    if ctrl._side() == "AB":
+    if expect_unequal is None:
+        # Earlier captures omitted the flag and only probed unequal AB records.
+        expect_unequal = ctrl._side() == "AB"
+    if expect_unequal:
         # The selected AB fixture has unequal records. A display fallback must
         # never authorize a combined overwrite.
         try:
@@ -327,6 +416,7 @@ def resolve(controller: Any, call: Description, start: datetime.datetime) -> Ope
         "select": "controller_select_specs",
         "switch": "controller_switch_specs",
         "number": "controller_number_specs",
+        "media_player": "controller_media_player_specs",
         "climate": "controller_temperature_specs",
     }[platform]
     spec = next((s for s in getattr(controller, collection) if s.key == call["key"]), None)
@@ -346,6 +436,23 @@ def resolve(controller: Any, call: Description, start: datetime.datetime) -> Ope
             raise ValueError("unknown button action")
         confirmed = spec.confirmed_press_fn if spec.enforce_confirmation else None
         return confirmed or spec.press_fn
+    if platform == "media_player":
+        action = call["action"]
+        if action == "set_volume":
+            level = call["value"]
+            if (
+                spec.set_volume_fn is None or type(level) is not int
+                or not spec.volume_min <= level <= spec.volume_max
+            ):
+                raise ValueError("unsupported speaker volume")
+            return lambda ctrl: spec.set_volume_fn(ctrl, level)
+        media = {
+            "play": spec.play_fn, "pause": spec.pause_fn,
+            "next": spec.next_fn, "previous": spec.previous_fn,
+        }.get(action)
+        if media is None:
+            raise ValueError("unsupported media player action")
+        return media
     if platform == "climate":
         if ("power" in call) == ("temperature" in call):
             raise ValueError("choose exactly one of power or temperature")

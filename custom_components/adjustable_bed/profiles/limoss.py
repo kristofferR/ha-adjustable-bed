@@ -1,8 +1,8 @@
 """Profiles over the Limoss DD codec.
 
 ``LEGACY`` serves the ``limoss`` bed type, from the pre-v5 controller.
-``LIMOSS_REMOTE`` (7.1.8), ``FSM_RELAX`` (1.9) and ``CARESSE`` (1.3) come from
-their accepted APK Protocol Audit reports.
+``LIMOSS_REMOTE`` (7.1.8), ``FSM_RELAX`` (1.9), ``CARESSE`` (1.3) and ``STAWETT_REMOTE`` (stawett Remote
+1.3 and PM Control 1.4) come from their accepted APK Protocol Audit reports.
 """
 
 from __future__ import annotations
@@ -297,9 +297,75 @@ CARESSE_CONTROLS: Final = {
     0x65: ("both_massage_down", "Both massage zones decrease"),
     0x70: ("under_bed_light", "Toggle under-bed light"),
 }
-CARESSE_SCAN_NAME: Final = "limoss"
+# stawett Remote 1.3 and PM Control 1.4 have the same 154 cells, including the
+# empty keys, and share every frame and interval. Only their chair keys differ.
+# Keep the transport and timing explicit and verify each app's table independently.
+STAWETT_REMOTE: Final = LimossProfile(
+    key="stawett_remote",
+    execution=ExecutionCapabilities(hold="stream"),
+    counter="app",
+    write_mode="without_response",
+    tick_ms=60,
+    stop=Burst(codec.KEY_RELEASE, 5),
+    recall_ms=60,
+    recall_release=Burst(codec.RECALL_RELEASE, 5),
+    calibration=Calibration(None),
+    verify_notifications=False,
+    feature_off_frames=10,
+    layouts=CARESSE.layouts,
+)
+STAWETT_TWO_KEY_BED: Final = {
+    0x12: ("bed_up", "Bed up"),
+    0x13: ("bed_down", "Bed down"),
+}
+STAWETT_CONTROLS: Final = {
+    0x12: ("back_up", "Back up"),
+    0x13: ("back_down", "Back down"),
+    0x22: ("legs_up", "Legs up"),
+    0x23: ("legs_down", "Legs down"),
+    0x32: ("incline_up", "Incline up"),
+    0x33: ("incline_down", "Incline down"),
+    0x50: ("combined_up", "Back and legs up"),
+    0x51: ("combined_down", "Back and legs down"),
+    0x52: ("platform_up", "Platform up"),
+    0x53: ("platform_down", "Platform down"),
+    0x54: ("all_up", "Back, legs and incline up"),
+    0x55: ("all_down", "Back, legs and incline down"),
+    0x60: ("back_massage_up", "Back massage increase"),
+    0x61: ("back_massage_down", "Back massage decrease"),
+    0x62: ("leg_massage_up", "Leg massage increase"),
+    0x63: ("leg_massage_down", "Leg massage decrease"),
+    0x64: ("both_massage_up", "Both massage zones increase"),
+    0x65: ("both_massage_down", "Both massage zones decrease"),
+    0x70: ("under_bed_light", "Under-bed light"),
+}
+STAWETT_CHAIR_CONTROLS: Final = {
+    0x12: ("footrest_up", "Footrest up"),
+    0x13: ("footrest_down", "Footrest down"),
+    0x22: ("chair_back_down", "Recline chair back"),
+    0x23: ("chair_back_up", "Raise chair back"),
+    0x32: ("headrest_tilt", "Tilt headrest"),
+    0x33: ("headrest_upright", "Straighten headrest"),
+    0x50: ("recline", "Recline chair"),
+    0x51: ("upright", "Sit upright"),
+}
+# PM Control's first chair motor moves the back, where stawett Remote's moves the
+# footrest, and its third is a stand-up lift instead of a headrest.
+PM_CONTROL_CHAIR_CONTROLS: Final = {
+    0x12: ("chair_back_down", "Recline chair back"),
+    0x13: ("chair_back_up", "Raise chair back"),
+    0x22: ("footrest_up", "Footrest up"),
+    0x23: ("footrest_down", "Footrest down"),
+    0x32: ("stand_up_lift_up", "Raise stand-up lift"),
+    0x33: ("stand_up_lift_down", "Lower stand-up lift"),
+    0x50: ("recline", "Recline chair"),
+    0x51: ("upright", "Sit upright"),
+}
+# Chair keys by the product chosen in setup.
+STAWETT_CHAIRS: Final = {"chair": STAWETT_CHAIR_CONTROLS, "pm_control_chair": PM_CONTROL_CHAIR_CONTROLS}
+KEYBOARD_SCAN_NAME: Final = "limoss"
 
-PROFILES: Final = {profile.key: profile for profile in (LEGACY, LIMOSS_REMOTE, FSM_RELAX, CARESSE)}
+PROFILES: Final = {profile.key: profile for profile in (LEGACY, LIMOSS_REMOTE, FSM_RELAX, CARESSE, STAWETT_REMOTE)}
 
 
 def fsm_relax_layout(chair: bool, key_count: int, light: bool, massage: bool) -> str:

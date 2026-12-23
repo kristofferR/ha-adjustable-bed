@@ -3,8 +3,8 @@
     "mattresspoint": {"properties": {"6e400002-b5a3-f393-e0a9-e50e24dcca9e": ["write-without-response"], "6e400003-b5a3-f393-e0a9-e50e24dcca9e": ["notify"]}, "services": {"6e400001-b5a3-f393-e0a9-e50e24dcca9e": ["6e400002-b5a3-f393-e0a9-e50e24dcca9e", "6e400003-b5a3-f393-e0a9-e50e24dcca9e"]}}
   },
   "scenarios": {
-    "mattresspoint": {"bed_type": "mattresspoint", "protocol_variant": "BOX2422", "replies": {"*": "a50b0e000259040106", "write:00b0": "a50b0e000259040106"}, "layout_id": "mattresspoint", "cache_updates": true, "startup": ["async_discover_capabilities", "async_on_connect"]},
-    "mattresspoint:BOX2422": {"bed_type": "mattresspoint", "protocol_variant": "BOX2422", "replies": {"*": "a50b0e000259040106", "write:00b0": "a50b0e000259040106"}, "layout_id": "mattresspoint", "cache_updates": true, "startup": ["async_discover_capabilities", "async_on_connect"]},
-    "mattresspoint:BOX2442": {"bed_type": "mattresspoint", "protocol_variant": "BOX2442", "replies": {"*": "a50b0e000259040106", "write:00b0": "a50b0e000259040106"}, "layout_id": "mattresspoint", "cache_updates": true, "startup": ["async_discover_capabilities", "async_on_connect"]}
+    "mattresspoint": {"bed_type": "mattresspoint", "protocol_variant": "BOX2422", "entry_data": {"ble_device_name": "SmartBed"}, "factory_kwargs": {"manufacturer_data": {"1": "0000000002"}}, "layout_id": "mattresspoint", "startup": ["async_discover_capabilities", "async_on_connect"]},
+    "mattresspoint:BOX2422": {"bed_type": "mattresspoint", "protocol_variant": "BOX2422", "entry_data": {"ble_device_name": "SmartBed"}, "layout_id": "mattresspoint", "startup": ["async_discover_capabilities", "async_on_connect"]},
+    "mattresspoint:BOX2442": {"bed_type": "mattresspoint", "protocol_variant": "BOX2442", "entry_data": {"ble_device_name": "SmartBed"}, "factory_kwargs": {"manufacturer_data": {"1": "0000000004"}}, "layout_id": "mattresspoint", "startup": ["async_discover_capabilities", "async_on_connect"]}
   }
 }

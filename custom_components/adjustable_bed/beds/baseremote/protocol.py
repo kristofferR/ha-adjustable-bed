@@ -39,8 +39,7 @@ def alarm_code(available: tuple[int, ...], action: str, zone: str | None = None)
 
 
 def light_timeout(seconds: int) -> bytes:
-    """Zero means keep on, encoded as ffff on the slider path."""
+    """The slider sends the seconds unchanged, including zero for always on."""
     if type(seconds) is not int or not 0 <= seconds <= 300:
         raise ValueError("Light timeout must be 0 to 300 seconds")
-    value = seconds or 65535
-    return codec.light_timer(value >> 8, value)
+    return codec.light_timer(seconds >> 8, seconds)

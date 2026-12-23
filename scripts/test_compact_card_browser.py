@@ -584,13 +584,20 @@ async def main():
         leases = (
             "calls.filter(c=>c.service==='timed_move' && c.motor==='back' && c.direction==='up')"
         )
-        stopped = "calls.some(c=>c.entity_id==='cover.left_back' && c.service==='stop_cover')"
+        stopped = """cancelled => {
+          const lease = calls.find(c => c.service === 'timed_move');
+          return calls.some(c => c.domain === 'adjustable_bed' && c.service === 'stop_all'
+            && c.device_id === 'left' && c.side === 'left'
+            && c.hold_owner && c.hold_generation
+            && c.hold_owner === lease.hold_owner && c.hold_generation === lease.hold_generation
+            && Boolean(c.hold_cancelled) === cancelled);
+        }"""
         await card.locator(".compact-graphic").click()
         await card.locator("dialog").get_by_role("button", name="Back up", exact=True).first.focus()
         await page.keyboard.down("Space")
         await page.wait_for_function(f"{leases}.length >= 3")
         await page.keyboard.up("Space")
-        await page.wait_for_function(stopped)
+        await page.wait_for_function(stopped, arg=False)
         assert await page.evaluate(f"new Set({leases}.map(c=>c.hold_owner)).size") == 1
         await card.locator("dialog").get_by_role("button", name="Close", exact=True).click()
         await card.locator("dialog").wait_for(state="detached")
@@ -604,10 +611,27 @@ async def main():
         assert await tap_up.get_attribute("aria-pressed") == "true"
         await page.keyboard.press("Escape")
         await card.locator("dialog").wait_for(state="detached")
-        await page.wait_for_function(stopped)
+        await page.wait_for_function(stopped, arg=True)
         renewals = await page.evaluate(f"{leases}.length")
         await page.wait_for_timeout(600)
         assert await page.evaluate(f"{leases}.length") == renewals
+        # A screen reader click on a latched pressure button has no key-up.
+        # It needs a finite hold of its own, independent of the previous lease.
+        await page.evaluate("""async () => {
+          const id='button.left_firm';
+          hass={...hass,entities:{...hass.entities,[id]:{entity_id:id,device_id:'left',
+            platform:'adjustable_bed',name:'Increase pressure'}},
+            states:{...hass.states,[id]:{entity_id:id,state:'unknown',last_changed:'',last_updated:'',
+              attributes:{card_section:'utility',held_control:'firm',hold_start_delay_ms:500,
+                hold_release_delay_ms:0,hold_lease_mode:'latched',press_latches:true}}}};
+          calls=[];card.hass=hass;
+          await configure({device_id:'left',layout:'full',default_target:'left'});
+        }""")
+        await card.get_by_role("button", name="Increase pressure", exact=True).evaluate("el=>el.click()")
+        assert await page.evaluate("calls") == [{
+            "domain": "adjustable_bed", "service": "hold_control", "device_id": ["left"],
+            "control": "firm", "duration": 0.75,
+        }]
         # The percentage graphic draws each estimate state in its own style:
         # dashed, grey and dashed with its last estimate, or faint dotted flat.
         for state, labels, dash, fill in [

@@ -32,7 +32,9 @@ from custom_components.adjustable_bed import (
 )
 from custom_components.adjustable_bed.beds.lifecycle import CapabilitySnapshotPolicy
 from custom_components.adjustable_bed.const import (
+    BED_TYPE_AIRELOOM_ADAPT,
     BED_TYPE_AMADA,
+    BED_TYPE_AUTO_PILOT_2,
     BED_TYPE_BEDTECH,
     BED_TYPE_DAUPHIN,
     BED_TYPE_ESHINE_OKIN,
@@ -61,6 +63,7 @@ from custom_components.adjustable_bed.const import (
     BED_TYPE_VMATBASIC,
     BED_TYPE_ZERO_G,
     BEYOND_SLEEP_BED_TYPES,
+    CONF_AUTO_PILOT_LAYOUT,
     CONF_BED_TYPE,
     CONF_BEYOND_SLEEP_RECEIVER,
     CONF_BLE_BOND_ESTABLISHED,
@@ -673,6 +676,7 @@ class TestPairedSetup:
             "settings",
             "left_settings",
             "right_settings",
+            "swap_sides",
             "unpair",
         }
 
@@ -4683,6 +4687,11 @@ class TestOfflineSafeBedTypes:
             child[CONF_BED_TYPE] = bed_type
             if bed_type == BED_TYPE_SOLACE:
                 child[CONF_BLE_DEVICE_NAME] = "SealyMF Base"
+            elif bed_type == BED_TYPE_AIRELOOM_ADAPT:
+                child[CONF_PRODUCT_TYPE] = "2" if child[CONF_SIDE] == SIDE_LEFT else "3"
+            elif bed_type == BED_TYPE_AUTO_PILOT_2:
+                child[CONF_PRODUCT_TYPE] = "WTC-X3"
+                child[CONF_AUTO_PILOT_LAYOUT] = child[CONF_SIDE]
             elif bed_type == BED_TYPE_AMADA:
                 child[CONF_PRODUCT_TYPE] = "a" if child[CONF_SIDE] == SIDE_LEFT else "b"
             elif bed_type in ("bedgear", "ergobed", "l2motion", "moodbase", "vivasleep"):
@@ -4700,8 +4709,10 @@ class TestOfflineSafeBedTypes:
                 child.update({CONF_PROTOCOL_VARIANT: "avocadoecobase", "product_type": "6BRM"})
             elif bed_type == "personal_comfort":
                 child.update({CONF_PROTOCOL_VARIANT: "malouf", "product_type": "pf4"})
-            elif bed_type in ("sleep_evolution", "wsilver_legacy"):
+            elif bed_type in ("sleep_evolution", "wsilver_legacy", "mlily_legacy", "rmcontrol_legacy"):
                 child[CONF_PROTOCOL_VARIANT] = "GV"
+            elif bed_type == "gmcontrol":
+                child[CONF_PROTOCOL_VARIANT] = "A7RM"
             elif bed_type == BED_TYPE_ZERO_G:
                 child[CONF_PROTOCOL_VARIANT] = "02"
             elif bed_type == "muuegm":
@@ -4712,6 +4723,8 @@ class TestOfflineSafeBedTypes:
                 child.update({CONF_PROTOCOL_VARIANT: "p1", CONF_PRODUCT_TYPE: "fjora"})
             elif bed_type == "flexx_link":
                 child[CONF_PROTOCOL_VARIANT] = "RFRN"
+            elif bed_type == "xpbase":
+                child[CONF_PROTOCOL_VARIANT] = "FNRM"
             elif bed_type == BED_TYPE_NORDIC_ERGO:
                 from custom_components.adjustable_bed.profiles.nordic_ergo import AFEG200
 

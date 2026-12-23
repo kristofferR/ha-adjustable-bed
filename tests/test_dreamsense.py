@@ -657,20 +657,18 @@ async def test_cancelled_timer_final_write_preserves_delivery(hass):
     assert written(c) == ["6e01005fce", "6e01006edd"]
 
 
-async def test_sync_setting_delivery_finishes_before_release_failure(hass):
+@pytest.mark.parametrize(
+    ("layout", "frames"), [(0, ["6e0100bc2b", "6e0100bd2c"]), (1, ["bc", "bd"])]
+)
+async def test_sync_switch_sends_once_and_publishes_each_change(hass, layout, frames):
     from custom_components.adjustable_bed.beds.dreamsense.controller import SYNC
 
-    c, ctrl = await runtime(hass, "E3RM")
-
-    async def fail_stop(_char, data, **_kwargs):
-        if data == codec.function(0x6E):
-            raise OSError("release failed")
-
-    c.client.write_gatt_char.side_effect = fail_stop
+    c, ctrl = await runtime(hass, "E3RM", layout)
     spec = next(s for s in ctrl.controller_switch_specs if s.key == "dreamsense_sync")
-    with pytest.raises(OSError):
-        await c.async_execute_controller_command(lambda live: spec.set_fn(live, True))
-    assert c.controller_state[SYNC] is True
+    for enabled in (True, False):
+        await c.async_execute_controller_command(lambda live, on=enabled: spec.set_fn(live, on))
+        assert c.controller_state[SYNC] is enabled
+    assert written(c) == frames
 
 
 @pytest.mark.parametrize("record", (False, True))

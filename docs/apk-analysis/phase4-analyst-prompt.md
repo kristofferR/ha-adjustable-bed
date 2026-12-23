@@ -153,10 +153,14 @@ Fallback and stack-specific requirements:
 
 1. For each relevant failed, truncated, inconsistent, or suspicious jadx method, inspect
    apktool smali. Bytecode is the authority when Java reconstruction is incomplete.
-2. For Flutter, find every lib/*/libapp.so and confirm arm64-v8a exists. Run Blutter on
-   the arm64 directory/library, then inspect asm/, pp.txt, objs.txt, symbols, platform
-   channels, and the Android plugin layer. jadx-only Flutter analysis is invalid. If
-   Blutter fails or Dart business logic cannot be recovered, status is PARTIAL or BLOCKED.
+2. For Flutter, inventory every lib/*/libapp.so across all splits. Use a pinned Dart
+   analyzer verified for the actual snapshot format, architecture and pointer layout
+   (for example Blutter on ARM64 or Jadart on ARM32). Record the tool version,
+   validation results, skipped checks and decoding gaps. Inspect the Dart functions,
+   assembly, object pool, platform channels and Android plugins. Trace the relevant
+   paths through to the transport. Neither jadx alone nor decoder success proves
+   coverage. If Dart logic remains unresolved, report PARTIAL or BLOCKED with the
+   exact gap and next static check. A 32-bit build alone is no blocker.
 3. For React Native/Hermes, locate every JavaScript/Hermes bundle and source map. Decompile
    the shipped Hermes bytecode with an appropriate tool, recover original sources when
    maps permit, and trace the native BLE bridge. Verify recovered sources match the
@@ -365,7 +369,7 @@ available:
 
 - Java/Kotlin: relative file, class, method, and line range
 - smali: relative file, method signature, and instruction/label range
-- Dart/Blutter: object/function identity, assembly or object-pool file, and address/line
+- Dart: split, ABI, object/function identity, assembly or object-pool reference and offset
 - JavaScript/source map: original source path, function, and generated bundle reference
 - native: library, architecture, symbol or virtual address, and relevant cross-reference
 - resources: split/archive, resource path and key
@@ -381,9 +385,10 @@ Use exactly these confidence labels:
 - BLOCKED: tooling, obfuscation, encryption, missing delivery data, or native code prevents
   a reliable conclusion
 
-Do not upgrade confidence because a value looks familiar. Static analysis proves app
-behavior, not physical hardware behavior. Clearly identify anything that requires a BLE
-capture or hardware test.
+Do not upgrade confidence because a value looks familiar. Record what the artifact proves
+about the app, including how it selects among runtime inputs. Mark physical effects the
+app cannot establish as unverified. Never block or defer APK work to a hardware test or
+BLE capture.
 
 REQUIRED OUTPUTS
 
@@ -408,19 +413,20 @@ The workspace is laid out as `input/` (supplied artifact, identity manifest, thi
    - Capability, model, remote-code, and feature-selection matrix
    - Test vectors
    - Evidence index
-   - Unresolved questions and exact hardware/log validation requests
+   - Unresolved app behavior, missing evidence and the next static check for each gap
    - Completeness checklist with PASS/FAIL for every gate below
 
 2. analysis.json, a machine-readable equivalent for later matrix construction. It must
    validate against the supplied versioned JSON Schema and record that schema revision. It
    must contain identity, input hashes, status, stacks, tool coverage, candidates, protocols,
    variants, discovery rules, GATT roles, session sequence, packet formats, commands,
-   notifications, capabilities, model mappings, test vectors, evidence, blockers, and
-   validation requests. Do not omit a field merely because it was not found: report an
-   unknown as null and put the explanation in the sibling `<field>_unknown_reason` string,
-   for example `"commands": null` with `"commands_unknown_reason": "..."` stating what was
-   searched. The schema rejects a bare null, so an exhaustively searched absence stays
-   distinguishable from a section nobody examined.
+   notifications, capabilities, model mappings, test vectors, evidence and blockers.
+   Set `deferred_external_validation` to an empty array. Do not omit an unknown field.
+   Use null only where the schema allows it and explain what was searched in the
+   sibling `<field>_unknown_reason` string, for example `commands_unknown_reason`
+   for a null `commands` array. If a command's `release_behavior` is unresolved,
+   keep the known row details, describe the gap in a non-empty `release_behavior`
+   string and fail `command_rows_complete` with the next static check.
    A run that stops at INPUT_MISMATCH may leave the identity hashes null and the stack
    inventory empty, since it is required to stop before establishing either.
 
@@ -478,8 +484,8 @@ run COMPLETE only when every gate passes:
 - `schema_validation` — analysis.json validates against the supplied schema revision.
 - `report_agreement` — ANALYSIS.md and analysis.json agree.
 - `cleanroom_isolation` — No forbidden comparison source was accessed.
-- `uncertainties_actionable` — Remaining uncertainties are specific and paired with an actionable
-  capture or hardware test request.
+- `uncertainties_actionable` — Each unresolved app behavior names the missing code or data
+  and a concrete next static check. Unverified physical effects need no follow-up.
 
 Only `decompiler_warnings_resolved` (no decompiler produced a relevant warning) and
 `variant_reconciliation` (the artifact has no multi-variant catalog to shard) may be reported

@@ -1,10 +1,11 @@
-"""The ordinary CHEERS Smart Bed storage platform routes."""
+"""CHEERS Smart Bed and 5-Star Mattress storage platform routes."""
 
 from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Final
 
 from ..codec.ascii_io import Direction
+from ..const import BED_TYPE_CHEERS_SMART_BED
 from ..execution import LATCHED_HOLD_CEILING_MS, ExecutionCapabilities
 from .cheers_receivers import MATTRESS_EXACT_NAME, MATTRESS_NAME_PREFIXES
 
@@ -17,6 +18,9 @@ STORAGE_101: Final = "storage_101"
 APP_LABEL: Final = f"{APP_NAME} app"
 APP_NAME_101: Final = f"{APP_NAME} app (older)"
 STORAGE_101_UNIQUE_PREFIX: Final = "MANWAH"
+FIVE_STAR: Final = "five_star"
+FIVE_STAR_LABEL: Final = "CHEERS 5-Star Mattress (芝华仕5星床垫)"
+STORAGE_APPS: Final = {STORAGE_101: APP_NAME_101, FIVE_STAR: FIVE_STAR_LABEL}
 
 STORAGE_PLATFORM: Final = "storage_platform"
 BED_MOVEMENT: Final = "bed_movement"
@@ -41,10 +45,25 @@ class Profile:
 
 DEFAULT: Final = Profile(PRESS_DELAY_MS)
 AUTHENTICATED_STORAGE: Final = Profile({"up": 0, "down": 0}, initialize_delay_ms=1000)
+# com.manwah.wxcd: History and Paired devices both wait 200 ms before req1.
+SAVED_INITIALIZE_MS: Final = 200 + 1000
+FIVE_STAR_STORAGE: Final = Profile(PRESS_DELAY_MS, initialize_delay_ms=SAVED_INITIALIZE_MS)
+ADD_CONNECT_MS: Final = 500
+ADD_INITIALIZE_MS: Final = 100 + 1200
+MISSING_HISTORY_MS: Final = 100
+
+
+def is_five_star(bed_type: object, variant: object) -> bool:
+    return bed_type == BED_TYPE_CHEERS_SMART_BED and variant == FIVE_STAR
+
+
+def five_star_name(name: object) -> bool:
+    """The Add picker checks the device name. Saved addresses need no name."""
+    return isinstance(name, str) and (
+        name == MATTRESS_EXACT_NAME or name.startswith(MATTRESS_NAME_PREFIXES)
+    )
 
 
 def picker_name(name: str) -> bool:
-    """Match a case-sensitive picker name from either app."""
-    return name == MATTRESS_EXACT_NAME or name.startswith(
-        (*MATTRESS_NAME_PREFIXES, STORAGE_101_UNIQUE_PREFIX)
-    )
+    """Weak family hint including the older Smart Bed app's extra prefix."""
+    return five_star_name(name) or name.startswith(STORAGE_101_UNIQUE_PREFIX)

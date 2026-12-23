@@ -375,6 +375,17 @@ another controller.
   command queue, then attempt bounded readback with a fresh cancellation event.
   Explicit Stop also refreshes both physical sides because Fuzion's halt is
   global.
+- A halt, preset cancellation or firmness interrupt goes out immediately
+  even if the previous request is still awaiting a reply. The bed identifies
+  the session but omits the command ID. The integration assumes replies
+  arrive in order and skips the outstanding notification before reading
+  the stop reply. If only one notification arrives for the two writes,
+  the stop stays unconfirmed. With position monitoring enabled, a global
+  halt still requests the stopped positions after the response deadline.
+- Other commands wait for the cancelled request's notification or its
+  original deadline. Restoring notifications on the same connection and
+  authenticated session preserves that wait. A new connection or session
+  starts with no outstanding replies.
 - A 90-second integration timeout bounds the wait if the bed never reports
   completion; it is not a hardware movement deadline.
 - Homing polls every 300 ms using its separate `ACHG` progress state and reads both sides on

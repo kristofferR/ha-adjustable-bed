@@ -38,6 +38,7 @@ Button = Literal[
     "lumbar_up",
     "lumbar_down",
     "flat",
+    "sleep_aid",
     "zero_g",
     "anti_snore",
     "tv",
@@ -363,6 +364,9 @@ RICHMAT_MH: Final[dict[str, RichmatProfile]] = {
         "nisco",
         "mlily_supreme",
         "bedtech_classic",
+        "doctor_sleep",
+        "rmbed",
+        "rm_smart_bed",
     )
 }
 HJBED: Final = RichmatProfile(

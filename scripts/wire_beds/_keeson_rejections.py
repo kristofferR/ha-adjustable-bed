@@ -41,6 +41,11 @@ _NO_LIGHT = (
 )
 _SELECTED_ROUTE = {
     (
+        "luffabenzpro3",
+        "ServiceValidationError",
+        "Contract Test Bed does not support the Zero G preset.",
+    ): ({"preset_zero_g"}, "Selected route does not offer this preset"),
+    (
         "askona",
         "ServiceValidationError",
         "This Askona movement has no verified safe stopping behavior.",

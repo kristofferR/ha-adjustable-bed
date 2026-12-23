@@ -1,0 +1,29 @@
+{
+  "layouts": {
+    "auto_pilot_2": {
+      "services": {
+        "0000180a-0000-1000-8000-00805f9b34fb": ["00002a26-0000-1000-8000-00805f9b34fb", "00002a28-0000-1000-8000-00805f9b34fb"],
+        "866f7780-5a90-11e4-bb37-0002a5d5c51b": ["aa40ed00-65c2-11e4-9de0-0002a5d5c51b"],
+        "3dfafd40-90ef-11e4-b4ef-0002a5d5c51b": ["194a8742-e757-480c-958a-7f749fd22946"],
+        "f3740520-86bf-11e4-a036-0002a5d5c51b": ["0ccd9540-86c0-11e4-9f08-0002a5d5c51b"],
+        "f2348740-5a80-11e4-86f7-0002a5d5c51b": ["96dcd8c0-5a8a-11e4-b07a-0002a5d5c51b", "83e26b60-5a8d-11e4-8a2e-0002a5d5c51b", "0f62279c-cc98-4071-bb8d-1039741ce4c4", "b323ab4e-b8fd-4cea-a382-4b0d51b218c8", "c84c3f2f-9d46-4294-9c5b-182044de97a9"]
+      },
+      "properties": {
+        "*": ["write", "notify"],
+        "00002a26-0000-1000-8000-00805f9b34fb": ["read"],
+        "00002a28-0000-1000-8000-00805f9b34fb": ["read"],
+        "0ccd9540-86c0-11e4-9f08-0002a5d5c51b": ["write"],
+        "83e26b60-5a8d-11e4-8a2e-0002a5d5c51b": ["notify"],
+        "c84c3f2f-9d46-4294-9c5b-182044de97a9": ["indicate"]
+      }
+    }
+  },
+  "scenarios": {
+    "auto_pilot_2": {"bed_type":"auto_pilot_2","entry_data":{"product_type":"WTC-XABV","auto_pilot_layout":"shared"}},
+    "auto_pilot_2:single": {"bed_type":"auto_pilot_2","layout_id":"auto_pilot_2","entry_data":{"product_type":"WTC-X4B","auto_pilot_layout":"single"}},
+    "auto_pilot_2:double": {"bed_type":"auto_pilot_2","layout_id":"auto_pilot_2","entry_data":{"product_type":"WTC-X3","auto_pilot_layout":"double"},"receiver_options":{"patch":5}},
+    "auto_pilot_2:legacy": {"bed_type":"auto_pilot_2","layout_id":"auto_pilot_2","entry_data":{"product_type":"RZT-TP","auto_pilot_layout":"shared"},"receiver_options":{"patch":4}},
+    "auto_pilot_2:old": {"bed_type":"auto_pilot_2","layout_id":"auto_pilot_2","entry_data":{"product_type":"WTC-X2","auto_pilot_layout":"right"},"receiver_options":{"patch":4}},
+    "auto_pilot_2:timed": {"bed_type":"auto_pilot_2","layout_id":"auto_pilot_2","entry_data":{"product_type":"WTC-X6A","auto_pilot_layout":"shared"}}
+  }
+}

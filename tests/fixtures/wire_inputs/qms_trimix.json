@@ -1,6 +1,7 @@
 {
   "layouts": {
-    "qms_trimix": {"services": {"0000ffe0-0000-1000-8000-00805f9b34fb": ["0000ffe1-0000-1000-8000-00805f9b34fb"]}, "properties": {"0000ffe1-0000-1000-8000-00805f9b34fb": ["read", "notify", "write", "write-without-response"]}}
+    "qms_trimix": {"services": {"0000ffe0-0000-1000-8000-00805f9b34fb": ["0000ffe1-0000-1000-8000-00805f9b34fb"]}, "properties": {"0000ffe1-0000-1000-8000-00805f9b34fb": ["read", "notify", "write", "write-without-response"]}},
+    "qms_trimix:duplicate_ffe1": {"service_scoped": true, "services": {"10000001-2222-3333-4444-555555555555": ["0000ffe1-0000-1000-8000-00805f9b34fb"], "10000002-2222-3333-4444-555555555555": ["0000ffe1-0000-1000-8000-00805f9b34fb"]}, "properties": {"0000ffe1-0000-1000-8000-00805f9b34fb": ["read", "notify", "write"]}}
   },
   "scenarios": {
     "qms_trimix": {"bed_type": "qms_trimix", "protocol_variant": "qms_trimix_1", "entry_data": {"address": "AA:BB:CC:DD:EE:FF", "qms_trimix_receiver": "AA:BB:CC:DD:EE:FF", "protocol_variant": "qms_trimix_1"}, "startup": ["async_discover_capabilities", "async_on_connect"]},
@@ -9,6 +10,7 @@
     "qms_trimix:qms_trimix_5": {"bed_type": "qms_trimix", "protocol_variant": "qms_trimix_5", "entry_data": {"address": "AA:BB:CC:DD:EE:FF", "qms_trimix_receiver": "AA:BB:CC:DD:EE:FF", "protocol_variant": "qms_trimix_5"}, "layout_id": "qms_trimix", "startup": ["async_discover_capabilities", "async_on_connect"]},
     "qms_trimix:qms_trimix_6": {"bed_type": "qms_trimix", "protocol_variant": "qms_trimix_6", "entry_data": {"address": "AA:BB:CC:DD:EE:FF", "qms_trimix_receiver": "AA:BB:CC:DD:EE:FF", "protocol_variant": "qms_trimix_6"}, "layout_id": "qms_trimix", "startup": ["async_discover_capabilities", "async_on_connect"]},
     "qms_trimix:qms_trimix_7": {"bed_type": "qms_trimix", "protocol_variant": "qms_trimix_7", "entry_data": {"address": "AA:BB:CC:DD:EE:FF", "qms_trimix_receiver": "AA:BB:CC:DD:EE:FF", "protocol_variant": "qms_trimix_7"}, "layout_id": "qms_trimix", "startup": ["async_discover_capabilities", "async_on_connect"]},
-    "qms_trimix:qms_trimix_8": {"bed_type": "qms_trimix", "protocol_variant": "qms_trimix_8", "entry_data": {"address": "AA:BB:CC:DD:EE:FF", "qms_trimix_receiver": "AA:BB:CC:DD:EE:FF", "protocol_variant": "qms_trimix_8"}, "layout_id": "qms_trimix", "startup": ["async_discover_capabilities", "async_on_connect"]}
+    "qms_trimix:qms_trimix_8": {"bed_type": "qms_trimix", "protocol_variant": "qms_trimix_8", "entry_data": {"address": "AA:BB:CC:DD:EE:FF", "qms_trimix_receiver": "AA:BB:CC:DD:EE:FF", "protocol_variant": "qms_trimix_8"}, "layout_id": "qms_trimix", "startup": ["async_discover_capabilities", "async_on_connect"]},
+    "qms_trimix:duplicate_ffe1": {"bed_type": "qms_trimix", "protocol_variant": "qms_trimix_4", "entry_data": {"address": "AA:BB:CC:DD:EE:FF", "qms_trimix_receiver": "AA:BB:CC:DD:EE:FF", "protocol_variant": "qms_trimix_4"}, "startup": ["async_discover_capabilities", "async_on_connect"]}
   }
 }

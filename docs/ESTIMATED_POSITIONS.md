@@ -29,13 +29,16 @@ example when the bed is flat at night.
 | [OCTO Smart Control](beds/octo.md) (Standard variant) | TV lift, back, legs, head and feet; the combined steps update every motor they move |
 | [OCTO Smart Control](beds/octo.md#star2-variant-octo-remote-star2) (Star2 variant, such as DA1458X) | Back and legs; **Back + legs** updates both, and a recall moves them one at a time |
 | [OCTO Smart Control](beds/octo.md#cosyworld-smart-control) (Cosyworld Smart Control) | The lift of a one-motor receiver; back and legs of a two-motor receiver; head, back, thighs and lower legs of a four-motor receiver. Combined steps update every motor they move |
+| [Spirit Adaptix and Swiss Sense](beds/octo-star2.md#spirit-adaptix-and-swiss-sense) | Back and legs; **Back + legs** updates both |
+| [OCTO-Intelligent Home](beds/octo-star2.md#octo-intelligent-home) | Back and legs; **Back + legs** updates both |
 | [Richmat](beds/richmat.md) remote-code profiles | Head and feet; the combined head and feet step updates both |
 | [Casper Base](beds/casper-base.md) and [Hush Base](beds/hush-base.md) | Back, legs and head tilt, as the product has them; the combined step updates both back and legs. Not on products with a hardware alarm, because the alarm can move the bed on its own |
 
 A motor qualifies only when its protocol has reliable directional movement and
 a defined end: its own STOP, or, where the motors run only while the movement
-frames repeat (OCTO Star2), the end of that repeat. A motor without a STOP can
-run on briefly after the last frame, so its estimate may drift a little faster.
+frames repeat (OCTO Star2, Spirit Adaptix, Swiss Sense and OCTO-Intelligent
+Home), the end of that repeat. A motor without a STOP can run on briefly after
+the last frame, so its estimate may drift a little faster.
 Other beds may follow once that is established for their protocol. Where motors
 run together (concurrent `timed_move` calls), each motor's estimate counts from
 the first frame that moves it to the frame that stops it, so motors that stop
@@ -229,6 +232,8 @@ buttons keep their entity IDs. If both beds have a position with the same name,
 choose the side or use the position's ID. Separating gives each bed back its
 own part of every position. A position of one side keeps its button, with its
 entity ID and settings; a position of both sides gets a new button on each bed.
+[Swapping left and right](CONFIGURATION.md#swapping-left-and-right) keeps them
+with each bed too.
 Removing a bed deletes its calibration and saved positions.
 
 ## Actions

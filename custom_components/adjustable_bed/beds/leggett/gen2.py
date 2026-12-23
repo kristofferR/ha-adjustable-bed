@@ -37,6 +37,7 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import logging
+from collections.abc import Generator
 from contextlib import AbstractContextManager
 from typing import TYPE_CHECKING, Any, Final
 
@@ -116,6 +117,7 @@ class LeggettGen2Controller(BedController):
         self._caps: Gen2Capabilities = capabilities_for_product(product_id)
         # Live under-bed light on/off, populated from 45e25103 STATE notifications.
         self._light_on: bool | None = None
+        self._light_write_pending = False
         self._light_rgb: tuple[int, int, int] | None = None
         # Brightness byte the app appends to every colour it sends: the last
         # reported one, 0xFF until a report arrives or while the light is off.
@@ -181,6 +183,11 @@ class LeggettGen2Controller(BedController):
     def supports_light_color_control(self) -> bool:
         """Return True only for RGB (multi-colour) under-bed lights."""
         return self._caps.light == "rgb"
+
+    @property
+    def publishes_rgb_light_state(self) -> bool:
+        # The entity must not assume power after STATE has already answered.
+        return self.supports_light_color_control
 
     @property
     def supports_explicit_light_on_control(self) -> bool:
@@ -335,30 +342,38 @@ class LeggettGen2Controller(BedController):
     async def set_light_color_with_level(self, rgb_color: tuple[int, int, int], level: int) -> None:
         if not 1 <= level <= 255 or not all(0 <= v <= 255 for v in rgb_color):
             raise ValueError(f"Invalid colour {rgb_color} or level {level}")
-        with (
-            self.sent_state(
-                LIGHT_LEVEL(level),
-                UNDER_BED_LIGHTS_RGB(rgb_color),
-                UNDER_BED_LIGHTS_ON(True),
-            ),
-            # The light shows this as on, as the light entity does, whatever the colour.
-            self._showing(rgb_color, level, on=True),
-        ):
+        with self._showing(on=True, rgb=rgb_color, alpha=level):
             await self.write_command(LeggettGen2Commands.rgb_set(*rgb_color, level))
 
+    @contextlib.contextmanager
     def _showing(
-        self, rgb: tuple[int, int, int], alpha: int, *, on: bool
-    ) -> AbstractContextManager[None]:
-        """Remember the colour once its frame went out; one cut off is forgotten."""
+        self, *, on: bool | None, rgb: tuple[int, int, int] | None = None, alpha: int = 0xFF
+    ) -> Generator[None]:
+        """Show delivered intent only if STATE did not answer during this write."""
+        updates = [UNDER_BED_LIGHTS_ON(on)]
+        if rgb is not None:
+            updates.append(UNDER_BED_LIGHTS_RGB(rgb))
+            if self.supports_light_level_control:
+                updates.append(LIGHT_LEVEL(alpha))
 
         def show(delivery: Delivery) -> None:
+            if not self._light_write_pending:
+                return
             if delivery is Delivery.SENT:
-                self._light_rgb, self._light_alpha, self._shown_alpha = rgb, alpha, alpha
                 self._light_on = on
+                if rgb is not None:
+                    self._light_rgb, self._light_alpha, self._shown_alpha = rgb, alpha, alpha
             elif delivery is Delivery.PARTIAL:
-                self._shown_alpha = None
+                self._light_on = None
+                if rgb is not None:
+                    self._shown_alpha = None
 
-        return delivered(show)
+        self._light_write_pending = True
+        try:
+            with self.sent_state(*updates, is_current=lambda: self._light_write_pending), delivered(show):
+                yield
+        finally:
+            self._light_write_pending = False
 
     async def save_light_default(self) -> None:
         """Save the shown colour and brightness as the light's default (``RGD``)."""
@@ -580,28 +595,22 @@ class LeggettGen2Controller(BedController):
                 repeat_delay_ms=300,
             )
 
-    # Light methods. The only on/off primitive is "UBL TOGGLE", so on/off are
-    # toggles guarded by the cached state (updated optimistically here and
-    # corrected by STATE notifications) to stay idempotent.
+    async def _toggle_light(self, target: bool | None) -> None:
+        # UBL TOGGLE is the only on/off command. A STATE report can arrive
+        # during the write, even one that repeats the previously known state.
+        if target is not None and self._light_on is target:
+            return
+        with self._showing(on=target):
+            await self.write_command(LeggettGen2Commands.LIGHT_TOGGLE)
+
     async def lights_toggle(self) -> None:
-        """Toggle the under-bed light."""
-        await self.write_command(LeggettGen2Commands.LIGHT_TOGGLE)
-        if self._light_on is not None:
-            self._light_on = not self._light_on
+        await self._toggle_light(None if self._light_on is None else not self._light_on)
 
     async def lights_on(self) -> None:
-        """Turn on the under-bed light (idempotent against the cached state)."""
-        if self._light_on is True:
-            return
-        await self.write_command(LeggettGen2Commands.LIGHT_TOGGLE)
-        self._light_on = True
+        await self._toggle_light(True)
 
     async def lights_off(self) -> None:
-        """Turn off the under-bed light (idempotent against the cached state)."""
-        if self._light_on is False:
-            return
-        await self.write_command(LeggettGen2Commands.LIGHT_TOGGLE)
-        self._light_on = False
+        await self._toggle_light(False)
 
     async def set_light_color(self, rgb_color: tuple[int, int, int]) -> None:
         """Set the under-bed light colour using the RGBSET command.
@@ -617,7 +626,7 @@ class LeggettGen2Controller(BedController):
         if not all(0 <= v <= 255 for v in (r, g, b)):
             raise ValueError(f"RGB values must be 0-255, got {rgb_color}")
         alpha = self._light_alpha or 0xFF
-        with self._showing(rgb_color, alpha, on=any(rgb_color)):
+        with self._showing(on=any(rgb_color), rgb=rgb_color, alpha=alpha):
             await self.write_command(LeggettGen2Commands.rgb_set(r, g, b, alpha))
 
     # ---- Live light state from 45e25103 STATE notifications -----------------
@@ -682,7 +691,8 @@ class LeggettGen2Controller(BedController):
             self._light_alpha = 0xFF
         else:
             return
-        if light_on != self._light_on:
+        if self._light_write_pending or light_on != self._light_on:
+            self._light_write_pending = False
             self._light_on = light_on
             updates.append(UNDER_BED_LIGHTS_ON(light_on))
         if updates:

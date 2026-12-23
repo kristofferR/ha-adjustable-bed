@@ -9,7 +9,7 @@ import json
 import logging
 import time
 from collections import deque
-from collections.abc import Awaitable, Callable, Coroutine, Mapping
+from collections.abc import Awaitable, Callable, Coroutine, Iterable, Mapping
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from typing import TYPE_CHECKING, Any
@@ -29,22 +29,39 @@ from .adapter import (
 )
 from .address_lock import async_get_connect_lock
 from .beds.kaidi.protocol import extract_kaidi_advertisement, kaidi_advertisement_to_dict
+from .bluetooth_transport import async_last_advertised_name
+from .codec import adaptiq, aireloom_adapt, auping, auto_pilot_2, cnzxa
+from .codec import ativita as ativita_codec
+from .codec import cheerssleep as cheerssleep_codec
+from .codec import fitbed as fitbed_codec
+from .codec import heka as heka_codec
 from .codec import mline as mline_codec
+from .codec import relax_remote as relax_remote_codec
+from .codec import richmat as richmat_codec
 from .codec import shus as shus_codec
 from .codec import sleep_assistant as sleep_assistant_codec
+from .codec import smartlife as smartlife_codec
+from .codec import tec_moon as tec_moon_codec
+from .codec import zleep as zleep_codec
 from .codec.keeson import parse_json_indication
 from .codec.smart_zone_bed import PumpIdRedactor
 from .const import (
     ADAPTER_AUTO,
+    BED_TYPE_AI_BED,
+    BED_TYPE_AVOCADO_2,
+    BED_TYPE_AVOCADO_PLUS,
     BED_TYPE_DIAGNOSTIC,
     BED_TYPE_ERGO_WELLNESS,
     BED_TYPE_MEISE_MOTION,
     BED_TYPE_MLINE,
+    BED_TYPE_MPE_V2,
     BED_TYPE_OKIN_CST,
     BED_TYPE_OKIN_RF_ECO_BT,
     BED_TYPE_OKIN_UUID,
     BED_TYPE_SINCA_COMFORT,
-    BED_TYPE_SMART_ZONE_BED,
+    BED_TYPE_SMARTLIFE,
+    COMFORT_MOTION_BTNAME_CHAR_UUID,
+    COMFORT_MOTION_LIERDA3_BTNAME_CHAR_UUID,
     CONF_BED_TYPE,
     CONF_PREFERRED_ADAPTER,
     CONF_PROTOCOL_VARIANT,
@@ -53,6 +70,7 @@ from .const import (
     DOMAIN,
     KEESON_JSON_NOTIFY_CHAR_UUID,
     KEESON_JSON_WRITE_CHAR_UUID,
+    PV20_BED_TYPES,
     SUPPORTED_BED_TYPES,
 )
 from .detection import (
@@ -69,7 +87,19 @@ from .diagnostic_payloads import (
     payload_ascii_preview,
     summarize_repeated_payloads,
 )
-from .profiles import ergo_wellness, smart_zone_bed
+from .errors import BedNotConnectedError
+from .profiles import (
+    ai_bed,
+    avocado_plus,
+    bryte,
+    ergo_wellness,
+    heka,
+    king_care,
+    sensai,
+    smart_zone_bed,
+    smartlife,
+)
+from .profiles.tec_moon import TEC_MOON
 from .redaction import (
     CREDENTIAL_PAYLOAD,
     REDACTED,
@@ -78,10 +108,28 @@ from .redaction import (
 )
 
 if TYPE_CHECKING:
+    from bleak.backends.characteristic import BleakGATTCharacteristic
+    from bleak.backends.service import BleakGATTService
+
     from .beds.base import BedController
+    from .beds.richmat.avocado_plus import AvocadoPlusController
     from .paired_coordinator import BedChild
 
 _LOGGER = logging.getLogger(__name__)
+_PRIVATE_CHARACTERISTICS = {
+    *SLEEPTRACKER_SECRET_CHARACTERISTICS,
+    *aireloom_adapt.PRIVATE,
+    *auping.PRIVATE,
+    *auto_pilot_2.PRIVATE,
+    # King Care's wrapped alarms and sleep records. Its plain route is Smartlife's channel.
+    king_care.WRAPPED.notify,
+    king_care.WRAPPED.write,
+    COMFORT_MOTION_BTNAME_CHAR_UUID,
+    COMFORT_MOTION_LIERDA3_BTNAME_CHAR_UUID,
+}
+_RICHMAT_PRIVATE_SERVICES = frozenset(
+    richmat_codec.TRANSPORTS[key].service_uuid for key in avocado_plus.PROFILE.transports
+)
 
 
 def _has_private_json_data(value: object, identifiers: set[str]) -> bool:
@@ -262,6 +310,14 @@ class BLEDiagnosticRunner:
         self.coordinator = coordinator
 
         self._client: BleakClient | None = None
+        self._aireloom_capture = coordinator is not None and coordinator.bed_type in {"aireloom_adapt", "auto_pilot_2"}
+        self._adaptiq_capture = coordinator is not None and coordinator.bed_type == "adaptiq"
+        self._iobed_capture = (
+            coordinator is not None
+            and coordinator.bed_type == BED_TYPE_SMARTLIFE
+            and coordinator.entry.data.get(CONF_PROTOCOL_VARIANT) == smartlife.IOBED
+        )
+        self._bryte_private_channels: set[str] = set()
         self._using_coordinator_connection: bool = False
         self._notifications: deque[CapturedNotification] = deque(maxlen=MAX_CAPTURED_NOTIFICATIONS)
         self._errors: list[str] = []
@@ -269,6 +325,9 @@ class BLEDiagnosticRunner:
         self._diagnostic_notifications_started: bool = False
         self._notification_payloads: dict[str, deque[bytes]] = {}
         self._pump_id_capture: tuple[BleakClient | None, PumpIdRedactor | None] | None = None
+        self._richmat_capture: dict[str, richmat_codec.PrivateRecordFilter] = {}
+        self._smartlife_capture: dict[str, smartlife_codec.PrivateText] = {}
+        self._richmat_reads: dict[str, richmat_codec.PrivateRecordFilter] = {}
         self._mline_capture: tuple[BleakClient | None, dict[str, mline_codec.Assembler]] | None = (
             None
         )
@@ -285,6 +344,55 @@ class BLEDiagnosticRunner:
         self._background_tasks: set[asyncio.Task[None]] = set()
         self._reconnect_count: int = 0
         self._read_deadline: float | None = None
+
+    def _avocado_controller(self) -> AvocadoPlusController | None:
+        owner = self.coordinator
+        if (
+            not self._using_coordinator_connection
+            or owner is None
+            or owner.address.upper() != self.address
+            or owner.bed_type not in (BED_TYPE_AVOCADO_2, BED_TYPE_AVOCADO_PLUS)
+        ):
+            return None
+
+        from .beds.richmat.avocado_plus import AvocadoPlusController
+
+        controller = owner.controller
+        return controller if isinstance(controller, AvocadoPlusController) else None
+
+    def _private_zxa_channel(
+        self, uuid: str, payload: bytes, *, read_target: BleakGATTCharacteristic | None = None
+    ) -> bool:
+        # Continuations can be headerless, including on a raw address capture.
+        if uuid != cnzxa.NOTIFY:
+            return False
+        if (
+            self.coordinator and self.coordinator.address.upper() == self.address
+            and self.coordinator.bed_type == "cnzxa"
+        ):
+            return True
+        services = self._safe_services()
+        if not services:
+            return True
+        if not any(s.uuid.lower() == cnzxa.SERVICE for s in services):
+            return False
+        controller = self._avocado_controller()
+        return not (
+            controller is not None
+            and self._client is not None
+            and controller.is_public_w4_reply(self._client, payload, read_target=read_target)
+        )
+
+    def _private_sensai_channel(self, uuid: str) -> bool:
+        # A raw capture cannot distinguish SensAI health data from an adaptive AI Bed.
+        if uuid not in (sensai.NOTIFY, sensai.WRITE):
+            return False
+        return not (
+            self.coordinator is not None
+            and self.coordinator.address.upper() == self.address
+            and self.coordinator.bed_type in (BED_TYPE_AI_BED, BED_TYPE_MPE_V2)
+            and self.coordinator.entry.data.get(CONF_PROTOCOL_VARIANT) in ai_bed.ADAPTIVE_MODELS
+        )
 
     @functools.cached_property
     def _ergo_wellness_capture(self) -> bool:
@@ -627,6 +735,12 @@ class BLEDiagnosticRunner:
                 # already holds it for this capture, the reentrant lock makes
                 # this a no-op for the same task.
                 async with async_get_connect_lock(self.hass, self.address):
+                    if TEC_MOON.never_connect(
+                        async_last_advertised_name(self.hass, self.address),
+                        self.address,
+                        self.coordinator.bed_type if self.coordinator is not None else None,
+                    ):
+                        raise BedNotConnectedError("tec_moon_update_mode")
                     self._client = await establish_connection(
                         BleakClient,
                         device,
@@ -713,6 +827,18 @@ class BLEDiagnosticRunner:
         if services_collection is None:
             return []
 
+        # The standard serial UUID is shared. Identify raw-address captures
+        # before a read or queued callback can outlive the service collection.
+        self._aireloom_capture = self._aireloom_capture or any(
+            char.uuid.lower() in aireloom_adapt.PRIVATE or char.uuid.lower() in auto_pilot_2.PRIVATE
+            for service in services_collection for char in service.characteristics
+        )
+        self._adaptiq_capture = self._adaptiq_capture or any(
+            char.uuid.lower() in adaptiq.MATTRESS_CHARACTERISTICS
+            for service in services_collection
+            for char in service.characteristics
+        )
+        self._remember_bryte_channels(services_collection)
         enumeration_client = self._client
         self._read_deadline = time.monotonic() + GATT_READ_BUDGET
         services: list[ServiceInfo] = []
@@ -795,17 +921,39 @@ class BLEDiagnosticRunner:
             return True
 
         try:
-            raw_value = await self._read_gatt_char(target)
             uuid = char_info.uuid.lower()
+            # An entire private record can arrive while this read is in flight.
+            avocado = self._avocado_controller() if uuid == cnzxa.NOTIFY else None
+            revision = avocado.privacy_revision if avocado is not None else None
+            raw_value = await self._read_gatt_char(target)
             value = (
                 self._redact_pump_id(uuid, raw_value)
                 if uuid in smart_zone_bed.NOTIFIERS
                 else raw_value
             )
             control_uuid = controller.control_characteristic_uuid.lower() if controller else None
-            if uuid in SLEEPTRACKER_SECRET_CHARACTERISTICS or (
-                uuid in {KEESON_JSON_WRITE_CHAR_UUID, KEESON_JSON_NOTIFY_CHAR_UUID}
-                and self._ergo_wellness_capture
+            if (
+                self._private_sensai_channel(uuid)
+                # Track private fragments even when the shared channel already hides them.
+                or self._private_richmat_value(uuid, bytes(value), self._richmat_reads)
+                or (avocado is not None and avocado.privacy_revision != revision)
+                or self._private_zxa_channel(uuid, bytes(value), read_target=target)
+                or self._private_mattress_value(uuid)
+                or uuid in _PRIVATE_CHARACTERISTICS
+                or (
+                    uuid == heka.IO
+                    and (heka_codec.private(bytes(value)) or fitbed_codec.private(bytes(value)))
+                )
+                or self._private_property_channel(uuid)
+                or self._private_relax_remote_value(uuid, bytes(value))
+                or uuid == smartlife.CHANNEL
+                or (uuid == tec_moon_codec.NOTIFY and tec_moon_codec.private(bytes(value)))
+                or self._private_iobed_value(bytes(value), smartlife_codec.PrivateText())
+                or self._private_bryte_channel(uuid)
+                or (
+                    uuid in {KEESON_JSON_WRITE_CHAR_UUID, KEESON_JSON_NOTIFY_CHAR_UUID}
+                    and self._ergo_wellness_capture
+                )
             ):
                 char_info.read_result = {
                     "hex": REDACTED,
@@ -862,6 +1010,25 @@ class BLEDiagnosticRunner:
                     return characteristic
         return None
 
+    def _remember_bryte_channels(
+        self, services: Iterable[BleakGATTService | ServiceInfo]
+    ) -> None:
+        # A queued notification can outlive the GATT table that identifies its channel.
+        for service in services:
+            if service.uuid not in (bryte.V4.service, bryte.V3.service):
+                continue
+            channels = {char.uuid.lower() for char in service.characteristics}
+            if service.uuid == bryte.V4.service or bryte.V3.broadcast in channels:
+                self._bryte_private_channels.update(channels)
+                self._bryte_private_channels.add(bryte.V3.reads[1])
+
+    def _private_bryte_channel(self, uuid: str) -> bool:
+        if uuid in (bryte.V4.writer, bryte.V4.response, bryte.V4.broadcast, bryte.V4.reads[1]):
+            return True
+        if uuid not in self._bryte_private_channels and (services := self._safe_services()):
+            self._remember_bryte_channels(services)
+        return uuid in self._bryte_private_channels
+
     def _safe_services(self) -> Any | None:
         """Return the client's GATT service collection, or None if unavailable.
 
@@ -871,7 +1038,7 @@ class BLEDiagnosticRunner:
         if self._client is None:
             return None
         try:
-            services = self._client.services
+            services = getattr(self._client, "services", None)
         except BleakError:
             return None
         return services or None
@@ -955,6 +1122,9 @@ class BLEDiagnosticRunner:
             return info
 
         for name, uuid in DEVICE_INFO_CHARS.items():
+            if self._private_mattress_value(uuid) or self._private_bryte_channel(uuid):
+                info[name] = REDACTED
+                continue
             try:
                 value = await self._read_gatt_char(uuid)
                 try:
@@ -975,6 +1145,7 @@ class BLEDiagnosticRunner:
 
     async def _subscribe_to_notifications(self, services: list[ServiceInfo]) -> None:
         """Subscribe to all notifiable characteristics."""
+        self._remember_bryte_channels(services)
         if not self._client:
             return
 
@@ -986,6 +1157,12 @@ class BLEDiagnosticRunner:
                     _LOGGER.debug(
                         "Registering raw notification callback with coordinator"
                     )
+                    if coordinator.bed_type in (BED_TYPE_AVOCADO_2, BED_TYPE_AVOCADO_PLUS):
+                        from .beds.richmat.avocado_plus import AvocadoPlusController
+
+                        if isinstance(controller, AvocadoPlusController) and (state := controller.capture_filter()):
+                            uuid, privacy = state
+                            self._richmat_capture[uuid] = privacy
                     coordinator.set_raw_notify_callback(self._raw_notify_callback)
                     if (
                         coordinator.disable_angle_sensing
@@ -1118,6 +1295,19 @@ class BLEDiagnosticRunner:
                         err,
                     )
 
+    def _private_property_channel(self, uuid: str) -> bool:
+        """Sleep readings share these channels. A controller filters its own messages first."""
+        return uuid in zleep_codec.ROLES.values() and not self._using_coordinator_connection
+
+    @staticmethod
+    def _private_relax_remote_value(uuid: str, payload: bytes) -> bool:
+        return uuid == cheerssleep_codec.NOTIFY and relax_remote_codec.private_notification(payload)
+
+    def _private_mattress_value(self, uuid: str) -> bool:
+        if self._aireloom_capture and (uuid in aireloom_adapt.SERVICES or uuid in auto_pilot_2.PRIVATE or uuid in DEVICE_INFO_CHARS.values()):
+            return True
+        return uuid in adaptiq.PRIVATE and (uuid != adaptiq.SERIAL or self._adaptiq_capture)
+
     def _private_keeson_indication(self, payload: bytes) -> bool:
         """Apply the shared JSON privacy policy and the scoped Wellness allowlist."""
         try:
@@ -1136,10 +1326,22 @@ class BLEDiagnosticRunner:
         payload = bytes(data)
         uuid = characteristic_uuid.lower()
         sensitive = (
-            uuid in SLEEPTRACKER_SECRET_CHARACTERISTICS
+            self._private_mattress_value(uuid)
+            or uuid in _PRIVATE_CHARACTERISTICS
+            or (
+                uuid == heka.IO
+                and (heka_codec.private(payload) or fitbed_codec.private(payload))
+            )
+            or self._private_property_channel(uuid)
+            or self._private_bryte_channel(uuid)
+            or uuid == smartlife.CHANNEL
+            or (uuid == tec_moon_codec.NOTIFY and tec_moon_codec.private(payload))
+            or (uuid == ativita_codec.CHARACTERISTIC and payload.startswith(ativita_codec.RENAME))
             or (uuid == sleep_assistant_codec.NOTIFY and sleep_assistant_codec.private_notification(payload))
-            # SHUS state reports, split or joined freely, carry both sleepers' heart and breathing rates.
-            or uuid == shus_codec.NOTIFY_UUID.lower()
+            or self._private_relax_remote_value(uuid, payload)
+            # SHUS and SensAI can carry both sleepers' rates across multiple notifications.
+            or self._private_zxa_channel(uuid, payload)
+            or uuid == shus_codec.NOTIFY_UUID.lower() or self._private_sensai_channel(uuid)
             # Both capture modes: a raw-address capture bypasses the controller.
             or CREDENTIAL_PAYLOAD.search(payload) is not None
             # The JSON channel can carry private identifiers and provisioning fragments.
@@ -1149,7 +1351,13 @@ class BLEDiagnosticRunner:
             )
         )
         async with self._notification_lock:
+            if self._private_richmat_value(uuid, payload, self._richmat_capture):
+                sensitive = True
             if self._private_mline_notification(uuid, payload):
+                sensitive = True
+            if self._private_iobed_value(
+                payload, self._smartlife_capture.setdefault(uuid, smartlife_codec.PrivateText())
+            ):
                 sensitive = True
             if uuid in smart_zone_bed.NOTIFIERS:
                 payload = self._redact_pump_id(uuid, payload)
@@ -1170,6 +1378,27 @@ class BLEDiagnosticRunner:
             characteristic_uuid,
             REDACTED if sensitive else payload.hex(),
         )
+
+    def _private_iobed_value(self, payload: bytes, text: smartlife_codec.PrivateText) -> bool:
+        """The iOBED app picks its characteristics at run time, so no UUID names them."""
+        private = text.feed(payload)
+        return private or self._iobed_capture
+
+    def _private_richmat_value(
+        self, uuid: str, payload: bytes, streams: dict[str, richmat_codec.PrivateRecordFilter]
+    ) -> bool:
+        # The notifier can have any UUID. A read must not consume the remaining
+        # private bytes of a fragmented notification (or vice versa).
+        if uuid not in streams:
+            services = self._safe_services()
+            if services and not any(
+                service.uuid.lower() in _RICHMAT_PRIVATE_SERVICES
+                and any(char.uuid.lower() == uuid for char in service.characteristics)
+                for service in services
+            ):
+                return False
+            streams[uuid] = richmat_codec.PrivateRecordFilter()
+        return streams[uuid].feed(payload)
 
     def _private_mline_notification(self, uuid: str, payload: bytes) -> bool:
         """Hide M Line / meise.motion / Sinca physiological 0xA6 frames and continuations."""
@@ -1210,7 +1439,7 @@ class BLEDiagnosticRunner:
         configured = self.coordinator.bed_type if self.coordinator is not None else None
         device = self._selected_ble_device
         if (
-            configured == BED_TYPE_SMART_ZONE_BED
+            configured in PV20_BED_TYPES
             or smart_zone_bed.is_receiver_name(device.name if device is not None else None)
             or any(
                 smart_zone_bed.is_receiver_name(snapshot.name)
@@ -1228,8 +1457,8 @@ class BLEDiagnosticRunner:
             result = detect_bed_type_detailed(snapshot)
             if (
                 result.bed_type in SUPPORTED_BED_TYPES
-                and result.bed_type not in (BED_TYPE_SMART_ZONE_BED, BED_TYPE_DIAGNOSTIC)
-                and BED_TYPE_SMART_ZONE_BED not in (result.ambiguous_types or ())
+                and result.bed_type not in (*PV20_BED_TYPES, BED_TYPE_DIAGNOSTIC)
+                and not set(PV20_BED_TYPES).intersection(result.ambiguous_types or ())
                 and not result.requires_characteristic_check
                 and (
                     result.confidence >= 0.9

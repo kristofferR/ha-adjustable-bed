@@ -28,6 +28,7 @@ from custom_components.adjustable_bed.climate import (
     _build_side_thermal_climate_description,
 )
 from custom_components.adjustable_bed.const import (
+    BED_TYPE_FITBED,
     BED_TYPE_HARLEQUIN,
     BED_TYPE_JD_JINGZAO,
     BED_TYPE_MEISE_MOTION,
@@ -35,6 +36,7 @@ from custom_components.adjustable_bed.const import (
     BED_TYPE_SLEEP_NUMBER_MCR,
     CONF_BED_TYPE,
     CONF_BLE_DEVICE_NAME,
+    CONF_FITBED_EXTRAS,
     CONF_JD_JINGZAO_RECEIVER,
     CONF_PRODUCT_TYPE,
     CONF_PROTOCOL_VARIANT,
@@ -87,6 +89,9 @@ async def factory_controllers() -> list[BedController]:
     from custom_components.adjustable_bed.beds.comfort_enhancement3.controller import (
         ComfortEnhancement3Controller,
     )
+    from custom_components.adjustable_bed.beds.richmat_early.controller import (
+        EarlyRemoteController,
+    )
     from custom_components.adjustable_bed.beds.sleep_number.mcr import SleepNumberMcrController
     from custom_components.adjustable_bed.beds.sleep_number.mcr_protocol import (
         FoundationFeatures,
@@ -97,11 +102,13 @@ async def factory_controllers() -> list[BedController]:
         BED_TYPE_DAUPHIN,
         BED_TYPE_ELECTROBED,
         BED_TYPE_LP_COMFORT,
+        BED_TYPE_RICHMAT_CLASSIC_APPS,
         BED_TYPE_TALY,
         OKIN_GATEWAY_APP_TYPES,
+        RICHMAT_REMOTE_APPS,
     )
     from custom_components.adjustable_bed.controller_factory import create_controller
-    from custom_components.adjustable_bed.profiles import dauphin
+    from custom_components.adjustable_bed.profiles import dauphin, richmat_early
     from custom_components.adjustable_bed.profiles.comfort_enhancement3 import REMOTES
     from custom_components.adjustable_bed.profiles.ff_frame import ELECTROBED_SCAN_NAMES
     from custom_components.adjustable_bed.profiles.keeson import JD_JINGZAO_LAYOUTS
@@ -154,6 +161,17 @@ async def factory_controllers() -> list[BedController]:
 
     controllers.extend(CheersSmartBedController(_FactoryCoordinator(), part) for part in MOVING_PARTS)
     for bed_type in SUPPORTED_BED_TYPES:
+        if bed_type == "sensai":
+            from custom_components.adjustable_bed.beds.sensai.controller import SensaiController
+
+            for name in ("H126-012", "D28-012", "MM_012"):
+                coordinator = _FactoryCoordinator()
+                coordinator.entry.data[CONF_BLE_DEVICE_NAME] = name
+                mattress = await create_controller(coordinator, bed_type, None, client=None)
+                assert isinstance(mattress, SensaiController)
+                mattress.motor_count = 4
+                controllers.append(mattress)
+            continue
         if bed_type == BED_TYPE_ELECTROBED:
             for title in ELECTROBED_SCAN_NAMES:
                 coordinator = _FactoryCoordinator()
@@ -192,10 +210,27 @@ async def factory_controllers() -> list[BedController]:
                 coordinator.entry.data = {CONF_BED_TYPE: bed_type, CONF_PROTOCOL_VARIANT: variant}
                 controllers.append(await create_controller(coordinator, bed_type, variant, client=None))
             continue
-        if bed_type == "zero_g":
-            from custom_components.adjustable_bed.profiles.zero_g import PREFIXES
+        if bed_type in RICHMAT_REMOTE_APPS:
+            from custom_components.adjustable_bed.profiles.richmat_remote_apps import (
+                controls,
+                products,
+            )
 
-            for prefix in PREFIXES:
+            # Hundreds of products share these buttons: each product that adds one.
+            seen: set[object] = set()
+            for product, remote in products(bed_type).items():
+                shown = {
+                    *((item, c.gesture, bool(c.save)) for item, c in controls(remote).items()),
+                    remote.light, remote.sides, remote.repeat_alarm,
+                }
+                if not shown <= seen:
+                    seen |= shown
+                    controllers.append(await _create_controller_for_bed_type(bed_type, product))
+            continue
+        if bed_type in ("zero_g", "mlily_legacy", "rmcontrol_legacy"):
+            from custom_components.adjustable_bed.profiles.richmat_legacy import choices
+
+            for prefix in choices(bed_type):
                 controllers.append(await _create_controller_for_bed_type(bed_type, prefix))
             continue
         default = await _create_controller_for_bed_type(bed_type)
@@ -208,7 +243,18 @@ async def factory_controllers() -> list[BedController]:
             if variant == VARIANT_AUTO:
                 # Auto selection needs a live advertisement; the default covers it.
                 continue
-            if bed_type == BED_TYPE_TALY or bed_type in OKIN_GATEWAY_APP_TYPES:
+            if bed_type == BED_TYPE_RICHMAT_CLASSIC_APPS and variant in richmat_early.APPS:
+                # These layouts have every entity between them, on the bare connection.
+                sample = (
+                    "A2RM", "GVRM", "I5RM", "IBRM", "M5RM", "T1RM", "U3RM", "U8RM",
+                    "U9RM", "UGRM", "UHRM", "V9RM", "VORM", "VRRM", "ZR70",
+                )
+                controllers.extend(
+                    EarlyRemoteController(_FactoryCoordinator(), app=variant, layout=layout, nordic=True)
+                    for layout in sample if layout in richmat_early.layouts(variant)
+                )
+                continue
+            if bed_type in (BED_TYPE_TALY, "smartlife") or bed_type in OKIN_GATEWAY_APP_TYPES:
                 controllers.append(await _create_controller_for_bed_type(bed_type, variant))
                 continue
             for motor_count in _motor_count_options(bed_type, variant):
@@ -220,6 +266,8 @@ async def factory_controllers() -> list[BedController]:
                 if bed_type == "dorsal":
                     coordinator.entry.data["product_type"] = "A3RM" if variant == "restored" else ""
                     coordinator.entry.data[CONF_BLE_DEVICE_NAME] = "QRRM0001"
+                if bed_type == BED_TYPE_FITBED:
+                    coordinator.entry.data[CONF_FITBED_EXTRAS] = True
                 if bed_type == "instant_comfort":
                     coordinator.entry.data["product_type"] = "two" if variant == "anm5" else "pf4"
                 coordinator.entry.options = {}
@@ -234,6 +282,35 @@ async def factory_controllers() -> list[BedController]:
                         device_name=coordinator.entry.data.get(CONF_BLE_DEVICE_NAME),
                     )
                 )
+    from custom_components.adjustable_bed.beds.smartlife.controller import SmartlifeController
+    from custom_components.adjustable_bed.profiles.smartlife import STANDARD
+
+    controllers.append(SmartlifeController(_FactoryCoordinator(), STANDARD))
+
+    from custom_components.adjustable_bed.beds.king_care.controller import KingCareController
+    from custom_components.adjustable_bed.profiles.king_care import MODELS as KING_CARE_MODELS
+
+    controllers.extend(
+        KingCareController(_FactoryCoordinator(), model, None)
+        for model in KING_CARE_MODELS.values()
+    )
+
+    from custom_components.adjustable_bed.beds.cnzxa.controller import Controller as ZxaController
+    from custom_components.adjustable_bed.profiles.cnzxa import PROFILES as ZXA_PROFILES
+
+    controllers.extend(
+        ZxaController(_FactoryCoordinator(), profile, "")
+        for profile in ZXA_PROFILES.values()
+    )
+
+    from custom_components.adjustable_bed.beds.intex import IntexController
+    from custom_components.adjustable_bed.profiles.intex import PROFILES as INTEX_PROFILES
+
+    controllers.extend(
+        IntexController(_FactoryCoordinator(), INTEX_PROFILES[name])
+        for name in ("AIRBED-01", "MEDIUM")
+    )
+
     from custom_components.adjustable_bed.beds.smart_zone_bed import SmartZoneBedController
     from custom_components.adjustable_bed.profiles.smart_zone_bed import MODELS as SMART_ZONE_MODELS
 
@@ -241,6 +318,10 @@ async def factory_controllers() -> list[BedController]:
         SmartZoneBedController(_FactoryCoordinator(), SMART_ZONE_MODELS[name])
         for name in ("2ZONE", "iZONE")
     )
+
+    coordinator = _FactoryCoordinator()
+    coordinator.entry.data[CONF_PRODUCT_TYPE] = "single_queen"
+    controllers.append(await create_controller(coordinator, "saatva_solaire", None, client=None))
 
     from custom_components.adjustable_bed.profiles.meise_motion import LAYOUTS as MEISE_LAYOUTS
 
@@ -347,6 +428,12 @@ async def factory_controllers() -> list[BedController]:
         coordinator = _FactoryCoordinator()
         coordinator.entry.data["product_type"] = model
         controllers.append(FlexispotController(coordinator))
+    from custom_components.adjustable_bed.beds.flexispot.bevmarks import BevmarksController
+    from custom_components.adjustable_bed.profiles.bevmarks import PROFILES as BEVMARKS_PROFILES
+    for layout in BEVMARKS_PROFILES:
+        coordinator = _FactoryCoordinator()
+        coordinator.entry.data["product_type"] = layout
+        controllers.append(BevmarksController(coordinator))
     return controllers
 
 

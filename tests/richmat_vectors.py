@@ -13,10 +13,12 @@ from pathlib import Path
 
 from tests.bedtech_classic_vectors import FROZEN_FRAMES as BEDTECH_CLASSIC_FRAMES
 from tests.bedtech_vectors import FROZEN_FRAMES as BEDTECH_APP_FRAMES
+from tests.doctor_sleep_vectors import FROZEN_FRAMES as DOCTOR_SLEEP_FRAMES
 from tests.jerome_vectors import FROZEN_FRAMES as JEROME_FROZEN_FRAMES
 from tests.richmat_axisdrive_vectors import CATALOG as AXISDRIVE_CATALOG
 from tests.richmat_axisdrive_vectors import VECTORS as AXISDRIVE_VECTORS
 from tests.richmat_rise_vectors import FROZEN_FRAMES as RISE_FROZEN_FRAMES
+from tests.rmbed_vectors import FROZEN_FRAMES as RMBED_FRAMES
 
 
 def _tss_remote_frames() -> frozenset[str]:
@@ -82,6 +84,13 @@ def _galaxy() -> frozenset[str]:
             size = 5 if row["builder"] == "color" else len(data)
             frames.update(data[i : i + size].hex() for i in range(0, len(data), size))
     return frozenset(frames)
+
+
+def _richmat_remote_apps() -> dict[str, frozenset[str]]:
+    """SleepMor 1.0.3 and 朗乐福 2.0.5: every fixed write their accepted reports list."""
+    fixture = Path(__file__).parent / "fixtures/richmat_remote_apps_frames.json.gz"
+    frames = json.loads(gzip.decompress(fixture.read_bytes()))
+    return {app: frozenset(rows) for app, rows in frames.items()}
 
 
 def _goodvibe() -> frozenset[str]:
@@ -2231,6 +2240,7 @@ FROZEN_FRAMES: dict[str, frozenset[str]] = {
     ) | frozenset({"6e02010071", "6e08010178", "6e0a000179", "6e1a000088",
                    "6e05000073", "6e06000074", "6e0b000079", "6e0b012ca6", "6e", "6e01006edd"}),
     "goodvibe": _goodvibe(),
+    **_richmat_remote_apps(),
     "mlily": _mlily(),
     "leggett_lp_legacy": _LP_LEGACY,
 }
@@ -2403,6 +2413,8 @@ FROZEN_FRAMES["richmat_classic_sleepfunction"] = _sleepfunction_frames()
 
 # Bed Tech has its own literals, separate from both modern and older sibling apps.
 FROZEN_FRAMES["richmat_mh_bedtech_classic"] = BEDTECH_CLASSIC_FRAMES
+FROZEN_FRAMES["richmat_mh_doctor_sleep"] = DOCTOR_SLEEP_FRAMES
+FROZEN_FRAMES.update({f"richmat_mh_{app}": frames for app, frames in RMBED_FRAMES.items()})
 
 
 # L&P Adjustable Base 2.3.25, ordinary and direct literal writes.

@@ -24,7 +24,12 @@ from .const import (
     DOMAIN,
     RUNTIME_BOND_KEYS,
 )
-from .pairing import SPLIT_RETAINED_KEYS, is_paired, pair_member_addresses
+from .pairing import (
+    SPLIT_RETAINED_KEYS,
+    is_paired,
+    pair_member_addresses,
+    swap_pair_sides,
+)
 
 # What the receiver is reached by and has proven since. A setup switched back
 # to keeps these as they are now, as a separated bed does.
@@ -70,9 +75,14 @@ async def async_previous_setup(hass: HomeAssistant, entry: ConfigEntry) -> Previ
     from . import migrate_v5_13_entry, migrate_v5_14_entry
 
     previous = (await _async_state(hass))[1].get(entry.entry_id)
-    if previous is None or not _same_bed(previous["data"], entry.data):
+    if previous is None:
         return None
     data, options = previous["data"], previous["options"]
+    if is_paired(data) and pair_member_addresses(data) != pair_member_addresses(entry.data):
+        # The sides may have been swapped since. Other beds still differ below.
+        data = swap_pair_sides(data)
+    if not _same_bed(data, entry.data):
+        return None
     for migrate in (migrate_v5_13_entry, migrate_v5_14_entry):
         data, options = migrate(data, options, from_version=5, from_minor_version=12)
     return PreviousSetup(data=data, options=options)

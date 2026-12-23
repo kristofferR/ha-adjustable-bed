@@ -102,7 +102,7 @@ def test_misidentified_report_never_publishes_the_device_identity() -> None:
     device_info = UnsupportedDeviceInfo(
         address="AA:BB:CC:DD:EE:FF",
         name="Anna's phone",
-        service_uuids=[],
+        service_uuids=["694d6174-7444-4553-4341-060504030201"],
         manufacturer_data={0x004C: bytes.fromhex("0102ffeedd")},
     )
 
@@ -113,3 +113,4 @@ def test_misidentified_report_never_publishes_the_device_identity() -> None:
     details = query["details"][0]
     assert "AA:BB:CC:**:**:**" in details
     assert "DD:EE:FF" not in details
+    assert "060504030201" not in details

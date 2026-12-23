@@ -24,6 +24,8 @@ from .beds.richmat_classic.profiles import APP_NAMES as RICHMAT_CLASSIC_APP_NAME
 from .const import (
     APP_PROFILE_DR_OZ,
     BED_TYPE_ATLAS_LIFT,
+    BED_TYPE_AVOCADO_2,
+    BED_TYPE_AVOCADO_PLUS,
     BED_TYPE_BEDSENSE,
     BED_TYPE_BEDTECH_BED_CONTROL,
     BED_TYPE_BEYOSA,
@@ -60,6 +62,7 @@ from .const import (
     BED_TYPE_MLILY,
     BED_TYPE_MLILY0,
     BED_TYPE_MLILY_CLASSIC,
+    BED_TYPE_MLILY_LEGACY,
     BED_TYPE_MLILY_REMOTE,
     BED_TYPE_MOTION_BED,
     BED_TYPE_OKIMIKI,
@@ -74,6 +77,7 @@ from .const import (
     BED_TYPE_RICHMAT,
     BED_TYPE_RICHMAT_CLASSIC_APPS,
     BED_TYPE_RICHMAT_EASY_REST,
+    BED_TYPE_RMCONTROL_LEGACY,
     BED_TYPE_SERENITY,
     BED_TYPE_SERTA_MP_REMOTE,
     BED_TYPE_SILVERMOTION,
@@ -88,6 +92,7 @@ from .const import (
     BED_TYPE_STARCODE_ABM5_4,
     BED_TYPE_STARCODE_M1X12,
     BED_TYPE_STARCODE_M5X5,
+    BED_TYPE_STAWETT_REMOTE,
     BED_TYPE_SVANE,
     BED_TYPE_TOPCARE,
     BED_TYPE_TRANQUIL,
@@ -146,12 +151,14 @@ from .const import (
     KEESON_VARIANT_AVANTI_BASES,
     KEESON_VARIANT_BASE,
     KEESON_VARIANT_BEDSENSE_BASES,
+    KEESON_VARIANT_CHEERS_REMOTE,
     KEESON_VARIANT_COMFORTFURNITURE,
     KEESON_VARIANT_DYNASTY_BASES,
     KEESON_VARIANT_HEAL_EVERY_NIGHT,
     KEESON_VARIANT_INNOVA,
     KEESON_VARIANT_JSON,
     KEESON_VARIANT_MAXCOIL_UNA,
+    KEESON_VARIANT_MMKDT,
     KEESON_VARIANT_OKIN_SEATING,
     KEESON_VARIANT_PURPLE,
     KEESON_VARIANT_RESTONIC_A,
@@ -165,8 +172,10 @@ from .const import (
     REMACRO_VARIANT_THE_BRICK,
     REVERIE_NIGHTSTAND_SERVICE_UUID,
     REVERIE_SERVICE_UUID,
+    RICHMAT_LEGACY_BED_TYPES,
     RICHMAT_MH_APPS,
     RICHMAT_MH_BED_TYPES,
+    RICHMAT_REMOTE_APPS,
     RICHMAT_REMOTE_AUTO,
     RICHMAT_REMOTE_LP_QRRM,
     RICHMAT_REMOTES,
@@ -787,7 +796,7 @@ def _jiecang_answers(visit: Visit) -> Mapping[str, Answer]:
         answers["legacy_jiecang"] = replace(
             answers["legacy_jiecang"], ask=_LEGACY_MOTORS, data={CONF_MOTOR_COUNT: REMOVED}
         )
-    for app in suggested_apps(visit.hass, visit.data):
+    for app in suggested_apps(visit.hass, visit.data, info=visit.discovery):
         bed_type, variant = resolve_bed_type_choice(app)
         if bed_type not in JIECANG_FAMILY.asks:
             answers[app] = Answer(bed_type, variant, then=Then.OWN_STEP)
@@ -988,6 +997,7 @@ KEESON_FAMILY: Final = AppFamily(
                 (BED_TYPE_KEESON, KEESON_VARIANT_MAXCOIL_UNA),
                 (BED_TYPE_KEESON, KEESON_VARIANT_DYNASTY_BASES),
                 (BED_TYPE_KEESON, KEESON_VARIANT_SIALIY),
+                (BED_TYPE_KEESON, KEESON_VARIANT_CHEERS_REMOTE),
             ),
         ),
         "okin_seating_apps": Answer(
@@ -1006,6 +1016,8 @@ KEESON_FAMILY: Final = AppFamily(
             group=_keeson_group(
                 (BED_TYPE_KEESON, KEESON_VARIANT_PURPLE),
                 (BED_TYPE_KEESON, KEESON_VARIANT_BASE),
+                (BED_TYPE_KEESON, KEESON_VARIANT_MMKDT),
+                ("ahb_mybed", None),
                 ("linx", None),
                 (BED_TYPE_KEESON, KEESON_VARIANT_JSON),
             ),
@@ -1339,24 +1351,26 @@ STARCODE_FAMILY: Final = AppFamily(
     clears_other_profiles=True,
 )
 
-# The three apps, then the family's generic controls.
+# The apps, then the family's generic controls.
 # The Limoss Remote app needs its exact service and notifying command
 # characteristic, so a change to it checks the link first. The generic Limoss
 # route and FSM Relax write the shared command characteristic and switch
-# unchecked, as Configure switched them. Leaving enabled Limoss Remote or
-# Caresse accessories sends the app's OFF commands before saving (config_flow).
+# unchecked, as Configure switched them. Leaving enabled accessories on Limoss
+# Remote, Caresse, stawett Remote or PM Control sends the OFF commands before saving
+# (config_flow).
 LIMOSS_FAMILY: Final = AppFamily(
     step="limoss_family",
     row=BED_TYPE_LIMOSS,
     name="Limoss / Stawett",
-    apps="Limoss Remote, FSM Relax and Caresse apps, Stawett and older Limoss controls",
+    apps="Limoss Remote, FSM Relax, Caresse, stawett Remote and PM Control apps, Stawett and older Limoss controls",
     answers={
         "limoss_remote": Answer(BED_TYPE_LIMOSS_REMOTE),
         "fsm_relax": Answer(BED_TYPE_FSM_RELAX),
         "caresse_limoss": Answer(BED_TYPE_CARESSE_LIMOSS),
+        "stawett_remote": Answer(BED_TYPE_STAWETT_REMOTE),
         "generic": Answer(BED_TYPE_LIMOSS),
     },
-    routes=frozenset({BED_TYPE_LIMOSS_REMOTE, BED_TYPE_FSM_RELAX, BED_TYPE_CARESSE_LIMOSS}),
+    routes=frozenset({BED_TYPE_LIMOSS_REMOTE, BED_TYPE_FSM_RELAX, BED_TYPE_CARESSE_LIMOSS, BED_TYPE_STAWETT_REMOTE}),
     offers_keep=keep_when_guiding,
     settled=_answered_elsewhere,
     clears_other_profiles=True,
@@ -1436,7 +1450,7 @@ def _richmat_answers(visit: Visit) -> Mapping[str, Answer]:
     name = info.name if info is not None else None
     answers: dict[str, Answer] = {}
     for key, answer in RICHMAT_FAMILY.answers.items():
-        if answer.bed_type in RICHMAT_MH_APPS or answer.bed_type in ("sleep_evolution", "wsilver_legacy", "zero_g"):
+        if answer.bed_type in RICHMAT_MH_APPS or answer.bed_type in RICHMAT_LEGACY_BED_TYPES:
             answer = replace(
                 answer, data={**answer.data, **_name_rule_setup_name(answer.bed_type, name)}
             )
@@ -1485,6 +1499,8 @@ RICHMAT_FAMILY: Final = AppFamily(
         "bedtech_bed_control": Answer(BED_TYPE_BEDTECH_BED_CONTROL, data=_NO_RMCONTROL),
         BED_TYPE_RICHMAT_EASY_REST: Answer(BED_TYPE_RICHMAT_EASY_REST, data=_NO_RMCONTROL),
         "comfort_bed": Answer(BED_TYPE_COMFORT_BED, data=_NO_RMCONTROL),
+        "avocado_2": Answer(BED_TYPE_AVOCADO_2, data=_NO_RMCONTROL),
+        "avocado_plus": Answer(BED_TYPE_AVOCADO_PLUS, data=_NO_RMCONTROL),
         "atlas_lift": Answer(BED_TYPE_ATLAS_LIFT, data=_NO_RMCONTROL),
         "rmcontrol": Answer(BED_TYPE_RICHMAT, data={CONF_RMCONTROL_PRODUCT: None}),
         "luuna": Answer("luuna", data=_NO_RMCONTROL),
@@ -1492,10 +1508,13 @@ RICHMAT_FAMILY: Final = AppFamily(
         "sleep_evolution": Answer("sleep_evolution", data=_NO_RMCONTROL),
         "wsilver_legacy": Answer("wsilver_legacy", data=_NO_RMCONTROL),
         "zero_g": Answer("zero_g", data=_NO_RMCONTROL),
+        "mlily_legacy": Answer(BED_TYPE_MLILY_LEGACY, data=_NO_RMCONTROL),
+        "rmcontrol_legacy": Answer(BED_TYPE_RMCONTROL_LEGACY, data=_NO_RMCONTROL),
         "thrivesleep": Answer("thrivesleep", data=_NO_RMCONTROL),
         "super_colchones": Answer("super_colchones", data=_NO_RMCONTROL),
         "sonicsleep": Answer("sonicsleep", data=_NO_RMCONTROL),
         "mlily": Answer(BED_TYPE_MLILY, data=_NO_RMCONTROL),
+        **{app: Answer(app, data=_NO_RMCONTROL) for app in RICHMAT_REMOTE_APPS},
         "majestichome": Answer("majestichome", data=_NO_RMCONTROL),
         "okimiki": Answer(BED_TYPE_OKIMIKI, data=_NO_RMCONTROL),
         "motionflex": Answer("motionflex", data=_NO_RMCONTROL),
@@ -1510,7 +1529,7 @@ RICHMAT_FAMILY: Final = AppFamily(
         },
         "remote": Answer(BED_TYPE_RICHMAT, data={CONF_RMCONTROL_PRODUCT: ""}),
     },
-    routes=RICHMAT_MH_BED_TYPES | {"motionflex", BED_TYPE_SMART_BASE, BED_TYPE_BEDTECH_BED_CONTROL, BED_TYPE_RICHMAT_EASY_REST, BED_TYPE_COMFORT_BED, BED_TYPE_ATLAS_LIFT, BED_TYPE_TOPCARE, "enso2", "thrivesleep", "super_colchones", "luuna", "sonicsleep", "majestichome", "luniosmart", "sleep_evolution", "wsilver_legacy", "zero_g", BED_TYPE_MLILY, BED_TYPE_MLILY0, BED_TYPE_MLILY_CLASSIC, BED_TYPE_MLILY_REMOTE, BED_TYPE_OKIMIKI},
+    routes=RICHMAT_MH_BED_TYPES | {"motionflex", BED_TYPE_SMART_BASE, BED_TYPE_BEDTECH_BED_CONTROL, BED_TYPE_RICHMAT_EASY_REST, BED_TYPE_COMFORT_BED, BED_TYPE_ATLAS_LIFT, BED_TYPE_AVOCADO_2, BED_TYPE_AVOCADO_PLUS, BED_TYPE_TOPCARE, "enso2", "thrivesleep", "super_colchones", "luuna", "sonicsleep", "majestichome", "luniosmart", *RICHMAT_LEGACY_BED_TYPES, BED_TYPE_MLILY, *RICHMAT_REMOTE_APPS, BED_TYPE_MLILY0, BED_TYPE_MLILY_CLASSIC, BED_TYPE_MLILY_REMOTE, BED_TYPE_OKIMIKI},
     routes_show_row=False,
     lists_members=True,
     offers_keep=keep_never,

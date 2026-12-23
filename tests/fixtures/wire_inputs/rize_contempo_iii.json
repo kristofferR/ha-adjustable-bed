@@ -1,8 +1,15 @@
 {
+  "layouts": {
+    "iflex_nus": {
+      "services": {"6e400001-b5a3-f393-e0a9-e50e24dcca9e": ["6e400002-b5a3-f393-e0a9-e50e24dcca9e"]},
+      "properties": {"6e400002-b5a3-f393-e0a9-e50e24dcca9e": ["write", "write-without-response"]}
+    }
+  },
   "scenarios": {
-    "jerome_c3": {"bed_type": "jerome_c3", "entry_data": {"jerome_c3_receiver": "AA:BB:CC:DD:EE:FF"}, "layout_id": "ifit", "scanner": {"backend": "service_info", "source": "wire-snapshot", "rssi": -53, "connectable": true}, "startup": ["async_discover_capabilities", "async_on_connect"], "advertisement_hex": "060969466c6578", "prepare_disconnect": true},
-    "power_bob_ultra": {"bed_type": "power_bob_ultra", "entry_data": {"power_bob_ultra_receiver": "AA:BB:CC:DD:EE:FF"}, "layout_id": "ifit", "scanner": {"backend": "adapter", "source": "wire-snapshot", "rssi": -53, "connectable": true}, "startup": ["async_discover_capabilities", "async_on_connect"], "advertisement_hex": "060969466c6578", "prepare_disconnect": true},
-    "rize_clarity_ii": {"bed_type": "rize_clarity_ii", "entry_data": {"rize_clarity_ii_receiver": "AA:BB:CC:DD:EE:FF"}, "layout_id": "ifit", "scanner": {"backend": "service_info", "source": "wire-snapshot", "rssi": -53, "connectable": true}, "startup": ["async_discover_capabilities", "async_on_connect"], "advertisement_hex": "060969466c6578", "prepare_disconnect": true},
-    "rize_contempo_iii": {"bed_type": "rize_contempo_iii", "entry_data": {"rize_contempo_iii_receiver": "AA:BB:CC:DD:EE:FF"}, "layout_id": "ifit", "scanner": {"backend": "service_info", "source": "wire-snapshot", "rssi": -53, "connectable": true}, "startup": ["async_discover_capabilities", "async_on_connect"], "advertisement_hex": "060969466c6578", "prepare_disconnect": true}
+    "ifit_transformer": {"bed_type": "ifit_transformer", "entry_data": {"ifit_transformer_receiver": "AA:BB:CC:DD:EE:FF"}, "layout_id": "iflex_nus", "scanner": {"backend": "service_info", "source": "wire-snapshot", "rssi": -53, "connectable": true}, "startup": ["async_discover_capabilities", "async_on_connect"], "advertisement_hex": "060969466c6578", "prepare_disconnect": true},
+    "jerome_c3": {"bed_type": "jerome_c3", "entry_data": {"jerome_c3_receiver": "AA:BB:CC:DD:EE:FF"}, "layout_id": "iflex_nus", "scanner": {"backend": "service_info", "source": "wire-snapshot", "rssi": -53, "connectable": true}, "startup": ["async_discover_capabilities", "async_on_connect"], "advertisement_hex": "060969466c6578", "prepare_disconnect": true},
+    "power_bob_ultra": {"bed_type": "power_bob_ultra", "entry_data": {"power_bob_ultra_receiver": "AA:BB:CC:DD:EE:FF"}, "layout_id": "iflex_nus", "scanner": {"backend": "adapter", "source": "wire-snapshot", "rssi": -53, "connectable": true}, "startup": ["async_discover_capabilities", "async_on_connect"], "advertisement_hex": "060969466c6578", "prepare_disconnect": true},
+    "rize_clarity_ii": {"bed_type": "rize_clarity_ii", "entry_data": {"rize_clarity_ii_receiver": "AA:BB:CC:DD:EE:FF"}, "layout_id": "iflex_nus", "scanner": {"backend": "service_info", "source": "wire-snapshot", "rssi": -53, "connectable": true}, "startup": ["async_discover_capabilities", "async_on_connect"], "advertisement_hex": "060969466c6578", "prepare_disconnect": true},
+    "rize_contempo_iii": {"bed_type": "rize_contempo_iii", "entry_data": {"rize_contempo_iii_receiver": "AA:BB:CC:DD:EE:FF"}, "layout_id": "iflex_nus", "scanner": {"backend": "service_info", "source": "wire-snapshot", "rssi": -53, "connectable": true}, "startup": ["async_discover_capabilities", "async_on_connect"], "advertisement_hex": "060969466c6578", "prepare_disconnect": true}
   }
 }

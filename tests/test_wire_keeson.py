@@ -28,6 +28,157 @@ def _run(snapshot: dict, sid: str, instant: int) -> wire_contract.Timeline:
     return wire_contract.timeline(snapshot["scenarios"][sid], snapshot["chars"], instant)
 
 
+@pytest.mark.parametrize("instant", [0, 1])
+def test_simon_li_requires_write_even_when_notifications_work(snapshot: dict, instant: int) -> None:
+    # Simon Li 1.0.1 E17 checks PROPERTY_WRITE before submitting any control.
+    base = "keeson:simon_li:props_"
+    good, denied = (snapshot["scenarios"][base + mode] for mode in ("write", "wwr"))
+    assert good["info"]["setup"]["gatt"]["services"] == denied["info"]["setup"]["gatt"]["services"]
+    assert denied["info"]["setup"]["rejected_writer"]["uuid"] == _FFE9
+    wire_store.require_full(denied, snapshot)
+    assert {key: row["call"] for key, row in good["commands"].items()} == {
+        key: row["call"] for key, row in denied["commands"].items()
+    }
+    blocked = _run(snapshot, base + "wwr", instant)
+    assert [(op.command, op.characteristic, op.kind) for op in blocked.operations] == [
+        ("connect", _FFE4, "notify")
+    ] * 3
+    refused = {name for name, row in denied["commands"].items() if row["status"] == "error"}
+    accepted = _run(snapshot, base + "write", instant)
+    assert len(refused) == 50
+    assert {
+        op.command for op in accepted.operations if op.characteristic == _FFE9 and op.kind is True
+    } == refused
+    plan = dict(
+        wire_contract.ordered(
+            good["commands"], good["info"]["second"]["commands"] if instant else {}
+        )
+    )
+    for end, delays in (("expire", [2010]), ("stop", [1385, 1392])):
+        name = f"lease:{end}"
+        assert [
+            op.at_ms - plan[name]["at_ms"]
+            for op in accepted.operations
+            if op.command == name and op.payload.hex() == "e5fe160000000006"
+        ] == delays
+
+
+def test_rejected_writer_requires_exact_silent_control_failures(snapshot: dict) -> None:
+    original = snapshot["scenarios"]["keeson:simon_li:props_wwr"]
+    for change in ("write", "different_error", "traffic", "success", "missing_lease", "second"):
+        case = deepcopy(original)
+        info, rows = case["info"], case["commands"]
+        if change == "write":
+            info["setup"]["gatt"]["properties"][_FFE9] = ["write", "write-without-response"]
+        elif change == "different_error":
+            rows["head_up"]["detail"] = "The link was lost"
+        elif change == "traffic":
+            rows["lease:stop"]["writes"].append([0, "0000ffe9", False, "e5fe160000000006", 1, 0])
+        elif change == "success":
+            rows["head_up"]["status"] = "ok"
+        elif change == "missing_lease":
+            del rows["lease:stop"]
+        else:
+            info["second"]["commands"]["lease:expire"] = {**rows["lease:expire"], "status": "ok"}
+        with pytest.raises(ValueError, match="tracker level"):
+            wire_store.require_full(case, snapshot)
+        with pytest.raises(ValueError, match="invalid rejected writer"):
+            wire_contract.timeline(case, snapshot["chars"], 0)
+
+
+@pytest.mark.parametrize("change", ["other_writer", "no_notify", "other_subscription", "wrong_count"])
+def test_rejected_writer_requires_declared_gatt_roles(snapshot: dict, change: str) -> None:
+    case = deepcopy(snapshot["scenarios"]["keeson:simon_li:props_wwr"])
+    setup = case["info"]["setup"]
+    subscription = case["commands"]["connect"]["writes"][0]
+    if change == "other_writer":
+        setup["rejected_writer"]["uuid"] = "0000b002-0000-1000-8000-00805f9b34fb"
+    elif change == "no_notify":
+        setup["gatt"]["properties"][_FFE4] = ["read"]
+    elif change == "other_subscription":
+        subscription[1] = "0000ffe9"
+    else:
+        subscription[4] -= 1
+    with pytest.raises(ValueError, match="tracker level MISSING"):
+        wire_store.require_full(case, snapshot)
+    with pytest.raises(ValueError, match="invalid rejected writer"):
+        wire_contract.timeline(case, snapshot["chars"], 0)
+
+
+@pytest.mark.parametrize("instant", [0, 1])
+@pytest.mark.parametrize("command", ["head_up", "connect"])
+def test_rejected_controls_need_a_working_plan_at_both_clocks(snapshot: dict, instant: int, command: str) -> None:
+    denied = snapshot["scenarios"]["keeson:simon_li:props_wwr"]
+    pair = {"chars": snapshot["chars"], "scenarios": {"blocked": denied}}
+    with pytest.raises(ValueError, match="tracker level ONE-WAY"):
+        wire_store.require_full(denied, pair)
+    peer = deepcopy(snapshot["scenarios"]["keeson:simon_li:props_write"])
+    pair["scenarios"]["compatible"] = peer
+    wire_store.require_full(denied, pair)
+    rows = peer["info"]["second"]["commands"] if instant else peer["commands"]
+    rows[command] = {
+        **peer["commands"][command],
+        "writes": [] if command == "connect" else [[0, _FFE4 if instant else "0000ffe4", "notify", "", 1, 0]],
+    }
+    wire_contract.timeline(peer, snapshot["chars"], instant)
+    with pytest.raises(ValueError, match="tracker level ONE-WAY"):
+        wire_store.require_full(denied, pair)
+
+
+def test_compatible_simon_writer_needs_notify_and_uses_android_default_mode(snapshot: dict) -> None:
+    denied = snapshot["scenarios"]["keeson:simon_li:props_wwr"]
+    peer = deepcopy(snapshot["scenarios"]["keeson:simon_li:props_write"])
+    pair = {"chars": snapshot["chars"], "scenarios": {"blocked": denied, "compatible": peer}}
+    properties = peer["info"]["setup"]["gatt"]["properties"]
+    properties[_FFE4] = ["read"]
+    with pytest.raises(ValueError, match="tracker level ONE-WAY"):
+        wire_store.require_full(denied, pair)
+    properties[_FFE4] = ["notify"]
+    properties[_FFE9] = ["write", "write-without-response"]
+    with pytest.raises(ValueError, match="tracker level ONE-WAY"):
+        wire_store.require_full(denied, pair)
+    for row in peer["commands"].values():
+        for write in row.get("writes", []):
+            if write[1] == "0000ffe9":
+                write[2] = False
+    wire_store.require_full(denied, pair)
+
+
+@pytest.mark.parametrize("instant", [0, 1])
+def test_simon_li_recovers_on_new_handles_after_two_presses(snapshot: dict, instant: int) -> None:
+    sid = "keeson:simon_li"
+    case = snapshot["scenarios"][sid]
+    trace = _run(snapshot, sid, instant)
+    rows = dict(
+        wire_contract.ordered(
+            case["commands"], case["info"]["second"]["commands"] if instant else {}
+        )
+    )
+    fault = rows["fault:link_loss"]
+    start = fault["at_ms"]
+    assert trace.device == [
+        [start + 155, "before:fault:link_loss", "disconnect", "-", "", "link_loss"]
+    ]
+    assert fault["error"] == "BedNotConnectedError" and fault["elapsed_ms"] == 224
+    rebound = rows["reconnect:fault:link_loss"]
+    assert rebound["call"]["first_handle"] == 257
+    assert all(handle > 257 for handle, _ in rebound["handles"])
+    # E12-E17. With both properties Android retains the default no-response mode.
+    assert [
+        (op.at_ms - start, op.characteristic, op.kind, op.payload.hex())
+        for op in trace.operations
+        if op.at_ms >= start
+    ] == [
+        (0, _FFE9, False, "e5fe160000000402"),
+        (107, _FFE9, False, "e5fe160000000402"),
+        *[(224, _FFE4, "notify", "")] * 3,
+        (224, _FFE9, False, "e5fe1600000008fe"),
+        (331, _FFE9, False, "e5fe1600000008fe"),
+        (438, _FFE9, False, "e5fe1600000008fe"),
+        (555, _FFE9, False, "e5fe160000000006"),
+    ]
+
+
 @pytest.mark.parametrize(
     "sid, command, characteristic, response, literal",
     [
@@ -349,3 +500,30 @@ def test_stop_uses_completed_gesture_cleanup(
         assert [(op.at_ms - end, op.payload.hex()) for op in writes if op.at_ms >= end] == [
             (offset, release) for offset in offsets
         ]
+
+
+@pytest.mark.parametrize("instant", [0, 1])
+def test_coway_holds_saves_and_alarm_exchange(snapshot: dict, instant: int) -> None:
+    from tests.okin_coway_vectors import DISABLE, END_REPORT, REMOTE
+
+    wire_store.require_full(snapshot["scenarios"]["okin_coway"], snapshot)
+    timeline = _run(snapshot, "okin_coway", instant)
+    writes = [op for op in timeline.operations if op.characteristic == _FFE9]
+    assert all(op.kind is False for op in writes)
+    for gesture in ("lease:expire", "lease:stop"):
+        frames = [op.payload.hex() for op in writes if op.command == gesture]
+        assert frames[-2:] == [REMOTE["stop"]] * 2
+        assert set(frames[:-2]) == {REMOTE["back_up"]}
+    for preset in ("zero_g", "tv", "memory_1", "memory_2"):
+        save = [op for op in writes if op.command == f"button:program_{preset}"]
+        assert [op.payload.hex() for op in save] == [REMOTE[preset]] * 70
+        assert [op.at_ms - save[0].at_ms for op in save] == list(range(0, 7000, 100))
+    # The simulated link takes 7 ms to finish each write.
+    clock, first, second = [op for op in writes if op.command == "alarm:weekly"]
+    assert first.at_ms - clock.at_ms == 127 and second.at_ms - first.at_ms == 7
+    assert first.payload == second.payload == bytes.fromhex("ed8003071ebe0f00000000000000009d")
+    assert [op.payload.hex() for op in writes if op.command == "alarm:disable"] == [DISABLE] * 2
+    assert [op.at_ms for op in writes if op.payload.hex() == END_REPORT] == [
+        row[0] for row in timeline.device if row[3] == _FFE4
+    ]
+    assert [row[4] for row in timeline.published if row[3] == "okin_coway_alarm_time"] == ["06:30", "07:30"]

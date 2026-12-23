@@ -44,6 +44,7 @@ from ...const import (
 from ...controller_state import StateKey, StateUpdate
 from ...detection import is_mac_like_name
 from ...errors import invalid
+from ...profiles import doctor_sleep, rmbed
 from ...profiles.posh_lavish import APP as POSH_LAVISH
 from ...profiles.richmat import RICHMAT_MH, RichmatProfile
 from ...profiles.richmat_thomas import APP as THOMAS_APP
@@ -315,6 +316,8 @@ def resolve_model(
     sentinel (Idealbed also asks for names starting with ``Cool Touch``), and a
     prefix without a live model is reported as invalid.
     """
+    if app in (doctor_sleep.APP, *rmbed.BUILDS) and protocol_variant not in (None, VARIANT_AUTO) and not protocol_variant.startswith(MODEL_VARIANT_PREFIX):
+        return None, "unknown_model"
     if app in RICHMAT_MH_APP_CATALOGS.values() and protocol_variant == "sleep":
         return "sleep", None
     if app == "ruf":
@@ -329,13 +332,17 @@ def resolve_model(
         return None, "unknown_model"
     if not name or len(name) < 4:
         return None, "no_name"
-    if app in ("idealbed", "wsilver2", "americanstar", "bailey2", "tx", "bedtech_classic", THOMAS_APP) and len(name) >= 10 and name[:10].lower() == COOL_TOUCH:
+    if app in ("idealbed", "wsilver2", "americanstar", "bailey2", "tx", "bedtech_classic", doctor_sleep.APP, THOMAS_APP) and len(name) >= 10 and name[:10].lower() == COOL_TOUCH:
         return None, "choose_model"
+    if app in rmbed.BUILDS:
+        return rmbed.model_for_name(app, name)
     prefix = name[:4].lower()
     if prefix == "qrrm":
         return None, "choose_model"
     if not _model_is_known(app, prefix):
         return None, "unknown_model"
+    if app == doctor_sleep.APP and prefix in doctor_sleep.UNNUMBERED:
+        return f"{prefix}_plain", None
     return prefix, None
 
 
@@ -504,6 +511,9 @@ _ALARM_MASSAGE_ZONES: Final = {
 class RichmatMhController(ProfileExecution[RichmatProfile], BedController, YogaPresetActions):
     """Faithful Richmat MH app controls for one selected model."""
 
+    _alarm_positions: Mapping[str, str] = _ALARM_POSITIONS
+    _alarm_options: Mapping[int, str] = ALARM_OPTIONS
+    _alarm_option_codes: Mapping[str, int] = ALARM_OPTION_CODES
     _app_groups: Mapping[str, AppGroup] = APP_GROUPS
     _wire_profiles: Mapping[str, RichmatProfile] = RICHMAT_MH
 
@@ -1345,7 +1355,7 @@ class RichmatMhController(ProfileExecution[RichmatProfile], BedController, YogaP
         if f is None or not self._alarm_page() or self._multi_alarm():
             return ()
         codes = f.alarm if self.route == "L" else tuple(code for _label, code in f.alarm_call)
-        return tuple(dict.fromkeys(ALARM_OPTIONS[c] for c in codes if c in ALARM_OPTIONS))
+        return tuple(dict.fromkeys(self._alarm_options[c] for c in codes if c in self._alarm_options))
 
     @property
     def richmat_mh_alarm_massages(self) -> tuple[str, ...]:
@@ -1353,16 +1363,19 @@ class RichmatMhController(ProfileExecution[RichmatProfile], BedController, YogaP
         f = self._features
         if f is None or self.route != "L" or not self._alarm_page():
             return ()
-        return tuple(ALARM_OPTIONS[c] for c in f.alarm if c in ALARM_MASSAGE_CODES)
+        return tuple(self._alarm_options[c] for c in f.alarm if c in ALARM_MASSAGE_CODES)
 
     @property
     def alarm_capability(self) -> AlarmCapability | None:
+        return self._countdown_capability()
+
+    def _countdown_capability(self) -> AlarmCapability | None:
         alarm, waist = self._alarm_page(), self._waist
         if not alarm and not waist:
             return None
         positions = self.richmat_mh_alarm_positions
         zones = tuple(zone for zone in _ALARM_MASSAGE_ZONES if self._massage_options(zone))
-        wake_actions = tuple(a for a, option in _ALARM_POSITIONS.items() if option in positions)
+        wake_actions = tuple(a for a, option in self._alarm_positions.items() if option in positions)
         return AlarmCapability(
             wake_actions=("none", *wake_actions) if wake_actions else (),
             slots=len(MULTI_ALARM_SLOTS) if self._multi_alarm() else 1,
@@ -1375,7 +1388,7 @@ class RichmatMhController(ProfileExecution[RichmatProfile], BedController, YogaP
         )
 
     def _alarm_fields(self, alarm: AlarmRequest) -> dict[str, Any]:
-        position = None if alarm.wake_action == "none" else _ALARM_POSITIONS[alarm.wake_action]
+        position = None if alarm.wake_action == "none" else self._alarm_positions[alarm.wake_action]
         massage = (
             self._massage_options(alarm.massage_zone)
             if alarm.massage and alarm.massage_zone
@@ -1487,8 +1500,8 @@ class RichmatMhController(ProfileExecution[RichmatProfile], BedController, YogaP
         if position is None and not massage:
             raise ValueError("Choose a position or a massage for the alarm")
         # The app reads the selected massage rows in their page order.
-        ordered = tuple(ALARM_OPTION_CODES[m] for m in massages if m in massage)
-        action = alarm_action(ALARM_OPTION_CODES[position] if position else None, ordered)
+        ordered = tuple(self._alarm_option_codes[m] for m in massages if m in massage)
+        action = alarm_action(self._alarm_option_codes[position] if position else None, ordered)
         if action is None:
             raise ValueError("This bed has no alarm for that position and massage combination. Choose another")
         return action
@@ -1617,7 +1630,7 @@ class RichmatMhController(ProfileExecution[RichmatProfile], BedController, YogaP
                 break
         if write is None or notify is None:
             raise ValueError("The Richmat MH app needs a writable and a notifying characteristic")
-        if self.app == POSH_LAVISH and (
+        if self.app in (POSH_LAVISH, doctor_sleep.APP, *rmbed.BUILDS) and (
             selected_service is None or write not in selected_service.characteristics
         ):
             raise ValueError("The selected Richmat MH service has no matching write characteristic")
@@ -1772,9 +1785,11 @@ class RichmatMhController(ProfileExecution[RichmatProfile], BedController, YogaP
             if self._pending is not None:
                 self._pending.version = VER1
         elif kind == "init":
-            self._apply_init(event.data)
+            # Bed Tech VER1 rebuilds its pages on every INIT. Dispatch the lock
+            # to the page that received it before that page can disappear.
             if event.data.startswith(RX_CALLBACK_PREFIX):
                 self._apply_lock(event.data[6:8], event.data[4:6])
+            self._apply_init(event.data)
         elif kind == "detection_available":
             if self._pending is not None:
                 self._pending.detection = True

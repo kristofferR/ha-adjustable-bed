@@ -20,8 +20,10 @@ from ...command_scheduler import (
     note_frame_written,
     note_write_not_counted,
 )
-from ...errors import BedNotConnectedError, invalid
+from ...errors import BedModelMismatchError, BedNotConnectedError, invalid
 from ...profiles.jiecang import (
+    MOTION_NAME_NOTIFY_MS,
+    Hold,
     JiecangProfile,
     Layout,
     Schedule,
@@ -30,7 +32,7 @@ from ...profiles.jiecang import (
     motion_command,
 )
 from ..cancellation import cancellable, settled
-from ..entity_specs import ControllerButtonSpec
+from ..entity_specs import ControllerButtonSpec, ControllerHoldSpec
 from .controller import JiecangProfileController
 
 if TYPE_CHECKING:
@@ -153,8 +155,11 @@ class _Session:
     layout_seen: asyncio.Event = field(default_factory=asyncio.Event)
     subscribed: bool = False
     name_requested: bool = False
-    bootstrap_started: bool = False
+    started_at: float | None = None
+    """When the startup queries began, on the loop clock."""
     admitted: bool = False
+    mismatch: str | None = None
+    """Why the bed is not the model chosen in setup, by its own report."""
 
 
 class QualifiedJiecangController[SessionT: _Session](JiecangProfileController):
@@ -164,7 +169,10 @@ class QualifiedJiecangController[SessionT: _Session](JiecangProfileController):
     gatt_error: str
     layout_error: str
     readiness_error: str
-    name_notify_ms = 3000
+    data_notify_ms = 0
+    """How long the app waits before it subscribes to the data channel."""
+    name_notify_ms = MOTION_NAME_NOTIFY_MS
+    startup_timeout = _STARTUP_TIMEOUT
     use_android_write_type = False
 
     def __init__(
@@ -199,7 +207,14 @@ class QualifiedJiecangController[SessionT: _Session](JiecangProfileController):
         if session is None or not session.admitted or not self._current(session):
             note_frame_skipped()
             raise BedNotConnectedError(self.readiness_error)
+        self._check_model(session)
         return session
+
+    @staticmethod
+    def _check_model(session: _Session) -> None:
+        if session.mismatch is not None:
+            note_frame_skipped()
+            raise BedModelMismatchError(session.mismatch)
 
     def _select_receiver(self, client: BleakClient) -> Receiver:
         return qualify_receiver(
@@ -208,6 +223,9 @@ class QualifiedJiecangController[SessionT: _Session](JiecangProfileController):
         )
 
     async def start_notify(self, callback: Callable[[str, float], None] | None = None) -> None:
+        if self.data_notify_ms and (self._session is None or not self._current(self._session)):
+            if await self._pause(self.data_notify_ms, self._coordinator.cancel_command):
+                raise BedNotConnectedError(self.readiness_error)
         async with self._ble_lock:
             if self._session is not None and self._current(self._session):
                 return
@@ -225,11 +243,7 @@ class QualifiedJiecangController[SessionT: _Session](JiecangProfileController):
                 if any(sender is channel for channel in channels) and self._current(session):
                     payload = bytes(data)
                     self.forward_raw_notification(sender.uuid, payload)
-                    report = codec.parse_notification(payload, massage_levels=self.profile.massage_levels)
-                    if report is not None and report.reapply_layout:
-                        session.layout_seen.set()
-                    if report is not None:
-                        self._on_report(session, report)
+                    self._receive_report(session, payload)
 
             for channel in channels:
                 await self._subscribe(session, channel, receive, timeout=_GATT_TIMEOUT)
@@ -237,8 +251,23 @@ class QualifiedJiecangController[SessionT: _Session](JiecangProfileController):
                     raise BedNotConnectedError()
             session.subscribed = True
 
+    def _receive_report(self, session: SessionT, payload: bytes) -> None:
+        report = codec.parse_notification(
+            payload, massage_levels=self.profile.massage_levels, wake_codes=self.profile.wake_codes,
+        )
+        if report is not None:
+            if report.reapply_layout:
+                session.layout_seen.set()
+            self._on_report(session, report)
+
+    def _receive_name(self, session: SessionT, payload: bytes) -> None:
+        """Most profiles use the late name subscription for housekeeping only."""
+
     def _on_report(self, session: SessionT, report: codec.Notification) -> None:
         """Handle an app-specific report from the selected data channel."""
+
+    async def _finish_queries(self, session: SessionT, cancel: asyncio.Event) -> None:
+        """Send what the app schedules after its queries, whether or not the bed is ready."""
 
     async def _finish_startup(self, session: SessionT, cancel: asyncio.Event) -> None:
         """Finish app-specific startup before the session admits commands."""
@@ -253,19 +282,17 @@ class QualifiedJiecangController[SessionT: _Session](JiecangProfileController):
             raise BedNotConnectedError(self.readiness_error)
         if session.admitted:
             return
-        if session.bootstrap_started:
+        if session.started_at is not None:
             raise BedNotConnectedError(self.readiness_error)
-        session.bootstrap_started = True
-
         loop = asyncio.get_running_loop()
-        start = loop.time()
+        start = session.started_at = loop.time()
         # Background startup owns its session even as new controls wait to run.
         context = current_command_context()
         cancel = context.cancel_event if context is not None else asyncio.Event()
         # The shared 8812 endpoint never produces the app's startup event.
         bootstrap = self.profile.bootstrap if session.receiver.name is not None else ()
         try:
-            async with asyncio.timeout(_STARTUP_TIMEOUT):
+            async with asyncio.timeout(self.startup_timeout):
                 for offset, command in bootstrap:
                     if await self._pause(offset - (loop.time() - start) * 1000, cancel):
                         raise BedNotConnectedError(self.readiness_error)
@@ -275,13 +302,16 @@ class QualifiedJiecangController[SessionT: _Session](JiecangProfileController):
                     if await self._pause(self.name_notify_ms - (loop.time() - start) * 1000, cancel):
                         raise BedNotConnectedError(self.readiness_error)
                     await self._subscribe_name(session, name, cancel)
+                await self._finish_queries(session, cancel)
                 if not session.layout_seen.is_set():
                     await self._wait_for_layout(session, cancel)
+                self._check_model(session)
                 await self._finish_startup(session, cancel)
         except TimeoutError as error:
             raise BedNotConnectedError(self.readiness_error) from error
         if cancel.is_set() or not self._current(session) or not session.layout_seen.is_set():
             raise BedNotConnectedError(self.readiness_error)
+        self._check_model(session)
         session.admitted = True
         # HA can retain this controller for capability checks after disconnect.
         # Every command still needs a live, separately admitted session.
@@ -311,15 +341,18 @@ class QualifiedJiecangController[SessionT: _Session](JiecangProfileController):
         await settled(subscribe(), eager_start=True)
 
     async def _subscribe_name(
-        self, session: _Session, name: BleakGATTCharacteristic, cancel: asyncio.Event,
+        self, session: SessionT, name: BleakGATTCharacteristic, cancel: asyncio.Event,
     ) -> None:
         async with self._ble_lock:
             if not self._current(session) or cancel.is_set():
                 return
             session.name_requested = True
+            def receive(sender: BleakGATTCharacteristic, data: bytearray) -> None:
+                if sender is name and self._current(session):
+                    self._receive_name(session, bytes(data))
+
             try:
-                # The name channel is housekeeping. It has no layout parser.
-                await self._subscribe(session, name, lambda *_: None, timeout=0.75)
+                await self._subscribe(session, name, receive, timeout=0.75)
             except (BleakError, TimeoutError):
                 pass
 
@@ -361,6 +394,7 @@ class QualifiedJiecangController[SessionT: _Session](JiecangProfileController):
         *,
         command_frame: bool = True,
         on_submit: Callable[[], None] | None = None,
+        on_written: Callable[[], None] | None = None,
         deadline: float | None = None,
         characteristic: BleakGATTCharacteristic | None = None,
     ) -> bool:
@@ -374,7 +408,8 @@ class QualifiedJiecangController[SessionT: _Session](JiecangProfileController):
                 or (deadline is not None and asyncio.get_running_loop().time() >= deadline)
                 or (
                     command_frame and (
-                        caller_cancelling()
+                        session.mismatch is not None
+                        or caller_cancelling()
                         or (context is not None and (
                             not context.active
                             or (context.caller_is_cancelling is not None and context.caller_is_cancelling())
@@ -403,6 +438,9 @@ class QualifiedJiecangController[SessionT: _Session](JiecangProfileController):
                     note_frame_written(cancel)
                 else:
                     note_write_not_counted()
+                # Update session state before settled propagates caller cancellation.
+                if on_written is not None:
+                    on_written()
 
             await settled(send(), eager_start=True)
             return True
@@ -489,10 +527,13 @@ class QualifiedJiecangController[SessionT: _Session](JiecangProfileController):
     ) -> None:
         if axis not in self.profile.layouts[self._configured_layout]:
             raise invalid(self.layout_error)
+        frame = motion_command(self.profile, self._configured_layout, axis, up)
+        await self._hold_frame(frame, self.profile.hold, duration_ms)
+
+    async def _hold_frame(self, frame: bytes, hold: Hold, duration_ms: int | None) -> None:
+        """Repeat one frame for a press, a set time or a lease, then always release it."""
         session = self._live()
         loop = asyncio.get_running_loop()
-        hold = self.profile.hold
-        frame = motion_command(self.profile, self._configured_layout, axis, up)
         context = current_command_context()
         cancel = self._coordinator.cancel_command
         leased = self.leased_hold_refreshes(hold.repeat_ms)
@@ -516,7 +557,7 @@ class QualifiedJiecangController[SessionT: _Session](JiecangProfileController):
                 session, frame, count, hold.repeat_ms, cancel,
                 on_submit=mark_submitted, deadline=deadline,
             )
-            if deadline is not None and self._current(session):
+            if deadline is not None and self._current(session) and session.mismatch is None:
                 await self._pause((deadline - loop.time()) * 1000, cancel)
             completed_refresh = True
         finally:
@@ -527,7 +568,7 @@ class QualifiedJiecangController[SessionT: _Session](JiecangProfileController):
                     ended_at = context.cancellation_started_at
                 elif context is not None and context.hold_deadline is not None and loop.time() >= context.hold_deadline:
                     ended_at = context.hold_deadline
-                elif cancel.is_set() or (task is not None and task.cancelling()):
+                elif cancel.is_set() or session.mismatch is not None or (task is not None and task.cancelling()):
                     ended_at = loop.time()
                 elif completed_refresh and deadline is not None:
                     ended_at = deadline
@@ -624,6 +665,16 @@ class QualifiedJiecangController[SessionT: _Session](JiecangProfileController):
     def memory_slot_count(self) -> int:
         return self.profile.memory_slots if self._layout_verified else 0
 
+    def standard_button_hold_spec(self, key: str) -> ControllerHoldSpec | None:
+        control = key.removeprefix("preset_")
+        if control != key and control in self.held_control_options:
+            return ControllerHoldSpec(control)
+        return None
+
+    def validate_hold_control(self, control: str, duration_ms: int) -> None:
+        if not 1 <= duration_ms <= 60_000:
+            raise invalid("neomotion_hold_duration")
+
     @property
     def memory_programming_requires_confirmation(self) -> bool:
         return True
@@ -643,7 +694,7 @@ class QualifiedJiecangController[SessionT: _Session](JiecangProfileController):
 
     @property
     def memory_slots_programmed_by_presets(self) -> frozenset[int]:
-        return frozenset({1, 2})
+        return frozenset(range(1, self.profile.memory_slots + 1))
 
     def controller_button_available(self, key: str) -> bool:
         return self._layout_verified
@@ -664,4 +715,46 @@ class QualifiedJiecangController[SessionT: _Session](JiecangProfileController):
                 card=memory_card(slot, save=True),
             )
 
-        return (save(1), save(2)) if self._layout_verified else ()
+        return tuple(save(slot) for slot in range(1, self.memory_slot_count + 1))
+
+
+class RenamesOnce[SessionT: _Session](QualifiedJiecangController[SessionT]):
+    """Apps that write a new Bluetooth name once and wait for no reply."""
+
+    name_error: str
+
+    @property
+    def supports_device_rename(self) -> bool:
+        session = self._session
+        return session is not None and session.receiver.name is not None and bool(
+            _WRITE_PROPERTIES.intersection(session.receiver.name.properties)
+        )
+
+    @property
+    def device_rename_needs_live_validation(self) -> bool:
+        return True
+
+    def validate_device_rename(self, name: str) -> None:
+        self._live()
+        if not self.supports_device_rename:
+            raise self.not_supported("changing the Bluetooth name")
+        try:
+            self._name_rule.encode(name)
+        except ValueError as error:
+            raise invalid(self.name_error) from error
+
+    def _name_frame(self, session: SessionT, name: bytes) -> bytes:
+        return name
+
+    async def rename_device(self, name: str) -> None:
+        self.validate_device_rename(name)
+        session = self._live()
+        await self._write(
+            session, self._name_frame(session, self._name_rule.encode(name)), self._coordinator.cancel_command,
+            characteristic=session.receiver.name,
+        )
+
+    def _format_command_trace_payload(self, command: bytes) -> dict[str, object] | None:
+        if not command.startswith(b"\xf1\xf1"):
+            return {"redacted": True, "length": len(command), "command": "rename"}
+        return super()._format_command_trace_payload(command)

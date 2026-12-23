@@ -3051,6 +3051,8 @@ async def _async_setup_standalone_entry(
     await async_watch_profile_recommendations(hass, entry, ((None, coordinator),))
 
     hooks = entry_hooks(coordinator.bed_type)
+    if hooks.watch is not None:
+        hooks.watch(hass, entry, coordinator)
     if hooks.setup_local is not None:
 
         async def finish_local_setup() -> None:
@@ -3114,7 +3116,7 @@ async def _async_setup_standalone_entry(
         last_attempt = (coordinator.connection_attempt_details or [{}])[-1]
         if last_attempt.get("connect_elapsed_seconds") is not None and last_attempt.get("error"):
             # The link came up, so range/power advice would mislead.
-            raise not_ready("setup_startup_failed", name=entry.title, error=last_attempt['error'], hint=_connection_failure_hint(coordinator))
+            raise not_ready("setup_startup_failed", name=entry.title, error=str(last_attempt['error']).removesuffix("."), hint=_connection_failure_hint(coordinator))
         raise not_ready("setup_connect_failed", name=entry.title, hint="")
 
     # The connection proves an advertisement, which the review may still need.

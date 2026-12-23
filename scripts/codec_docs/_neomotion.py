@@ -4,8 +4,8 @@ from datetime import datetime
 
 from custom_components.adjustable_bed.codec import jiecang as codec
 from custom_components.adjustable_bed.profiles.jiecang import (
+    MOTION_LIGHT_DEFAULT,
     NEOMOTION,
-    NEOMOTION_LIGHT_DEFAULT,
     NEOMOTION_LIGHT_FALLBACK,
     massage_command,
     memory_command,
@@ -50,7 +50,7 @@ def render() -> str:
             label = preset.replace("_", " ").capitalize()
             rows.append((f"Divided: {label}" if divided else label, _hex(preset_command(layout, preset))))
 
-    rgb = NEOMOTION_LIGHT_DEFAULT
+    rgb = MOTION_LIGHT_DEFAULT
     rows.extend((
         ("Yoga", _hex(preset_command("standard_2", "yoga"))),
         ("Preset and movement release", _hex(codec.LONG_RELEASE)),

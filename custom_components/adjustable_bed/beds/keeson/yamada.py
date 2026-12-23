@@ -440,7 +440,7 @@ class YamadaController(KeesonController):
         )
 
     async def _preset(self, preset: Preset) -> None:
-        await self._hold(self.profile.presets[preset], app.REFRESH_MS)
+        await self._hold(self._preset_word(preset), app.REFRESH_MS)
 
     async def preset_memory(self, memory_num: int) -> None:
         self.validate_memory_recall(memory_num)

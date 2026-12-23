@@ -1,4 +1,4 @@
-"""Frozen command examples and replay checks for the six Reverie routes."""
+"""Frozen command examples and replay checks for the Reverie routes."""
 
 from __future__ import annotations
 
@@ -58,11 +58,30 @@ def test_legacy_remote_writes(sid: str, with_response: bool) -> None:
         assert "lease:stop" not in case["commands"]
 
 
+@pytest.mark.parametrize("sid", ["serta_motion_signature", "serta_motion_signature:write"])
+def test_serta_two_way_and_wake_timing(sid: str) -> None:
+    snapshot = wire_store.load(family="reverie")
+    case = snapshot["scenarios"][sid]
+    for instant in (0, 1):
+        trace = wire_contract.timeline(case, snapshot["chars"], instant)
+        assert trace.device
+        writes = [op for op in trace.operations if op.command == "probe:wake_up"]
+        assert all(op.characteristic == PLC_CHAR and op.kind == sid.endswith(":write") for op in writes)
+        # Each simulated write settles in 7 ms. The two lifts and auto-off follow
+        # the preceding completed stage by 2 s, 30 s and the selected 3 s.
+        assert [(op.at_ms - writes[0].at_ms, op.payload.hex()) for op in writes] == [
+            (0, "55530503"), (7, "55540504"), (2014, "5551191d"), (32021, "55520a0d"),
+            (35028, "550550"), (35035, "553560"),
+        ]
+
+
 @pytest.mark.parametrize(
     ("sid", "characteristic", "start", "stop", "renewable"),
     [
         ("mattress1st:without-response", PLC_CHAR, "550154", "55ffaa", True),
         ("reverie_remote", PLC_CHAR, "550154", "55ffaa", True),
+        ("serta_motion_signature", PLC_CHAR, "550154", "55ffaa", True),
+        ("serta_motion_signature:write", PLC_CHAR, "550154", "55ffaa", True),
         ("reverie", PLC_CHAR, "550154", "55ffaa", True),
         ("reverie_nightstand", "db801021-f324-29c3-38d1-85c0c2e86885", "01", "00", False),
         (
@@ -267,6 +286,28 @@ def test_pairlink_dirty_bits_trigger_all_queries_on_each_connection(instant: int
         ]
         assert frames[:2] == [bytes.fromhex("01a80000"), bytes.fromhex("01a90000")]
         assert frames[2:] == [bytes((1, 0xA7, 0x20, x)) for x in (1, 2, 3, *range(5, 15), 17)]
+
+
+@pytest.mark.parametrize("instant", [0, 1])
+def test_pairlink_attributes_same_tick_positions_to_each_axis(instant: int) -> None:
+    snapshot = wire_store.load(family="reverie")
+    case = snapshot["scenarios"]["reverie_pairlink"]
+    trace = wire_contract.timeline(case, snapshot["chars"], instant)
+    reports = [
+        (index, pairlink._unwrap(bytes.fromhex(data), bytes.fromhex("10203040"))[10:])
+        for index, (_, trigger, kind, _, data, *_) in enumerate(trace.device, 1)
+        if kind == "notify" and trace.operations[trigger - 1].command == "preset_zero_g"
+    ]
+    assert [frame for _, frame in reports] == [
+        bytes((2, 0xA7, axis, level)) for axis, level in ((1, 38), (2, 29), (3, 36))
+    ]
+    for (source, frame), key in zip(
+        reports, ("back_position", "legs_position", "reverie_pairlink_head2_position"), strict=True
+    ):
+        assert [trace.device[source - 1][0], source, "state", key, frame[-1]] in trace.published
+    for probe in ("neck_up", "preset_tv", "massage_toggle"):
+        row = case["commands"][probe]
+        assert row["status"] == "unsupported" and row["intended"] and not row.get("inputs")
 
 
 def test_pairlink_reconnect_and_response_driven_clock_query() -> None:

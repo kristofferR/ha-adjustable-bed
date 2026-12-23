@@ -5,6 +5,7 @@
   },
   "scenarios": {
     "vispring": {"bed_type": "vispring", "startup": ["async_discover_capabilities", "async_on_connect", "async_read_device_info"]},
-    "vispring:plain": {"bed_type": "vispring", "startup": ["async_discover_capabilities", "async_on_connect", "async_read_device_info"]}
+    "vispring:plain": {"bed_type": "vispring", "startup": ["async_discover_capabilities", "async_on_connect", "async_read_device_info"]},
+    "vispring:unreadable_info": {"bed_type": "vispring", "startup": ["async_discover_capabilities", "async_on_connect", "async_read_device_info"], "layout_id": "vispring", "properties": []}
   }
 }

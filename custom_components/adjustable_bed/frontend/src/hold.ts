@@ -155,6 +155,7 @@ export function heldButtonMotor(
     heldControl: {
       control, startDelayMs, releaseDelayMs,
       ...(attributes?.tap_before_hold === true ? { tapBeforeHold: true } : {}),
+      ...(attributes?.press_latches === true ? { pressLatches: true } : {}),
     },
   };
 }
@@ -184,14 +185,12 @@ export function movementPulse(
   return entityId ? hass?.callService("button", "press", { entity_id: entityId }) : undefined;
 }
 
-// Controller-declared held controls use the shared hold service, renewed for
-// as long as the press lasts. The release entity remains the owner of STOP and
-// side routing.
+// An assistive click lasts one finite window. A held press renews its lease.
 export function movementHold(
   hass: HomeAssistant | undefined,
   motor: MotorEntity,
   direction: Direction,
-  lease: HoldLeaseCall,
+  lease?: HoldLeaseCall,
 ): Promise<unknown> | undefined {
   const spec = motor.heldControls?.[direction] ?? motor.heldControl;
   if (!spec || !motor.deviceId) return undefined;
@@ -200,8 +199,7 @@ export function movementHold(
     device_id: [motor.deviceId],
     control: spec.control,
     duration: HOLD_LEASE_MS / 1000,
-    hold_owner: lease.owner,
-    hold_generation: lease.generation,
+    ...(lease ? { hold_owner: lease.owner, hold_generation: lease.generation } : {}),
   };
   if (side === "left" || side === "right" || side === "both") {
     serviceData.side = side;
@@ -214,9 +212,10 @@ export function activateWithoutPointer(
   motor: MotorEntity,
   direction: Direction,
 ): void {
-  // Assistive activation has no pointer/key lifetime, so issue one finite
-  // pulse through the same controller-declared bounded service route.
-  void movementPulse(hass, motor, direction)?.catch(() => undefined);
+  // A latched button press would leave the actuator running without a release.
+  const spec = motor.heldControls?.[direction] ?? motor.heldControl;
+  const activate = spec?.pressLatches ? movementHold : movementPulse;
+  void activate(hass, motor, direction)?.catch(() => undefined);
 }
 
 interface EventListenerTarget {
@@ -876,7 +875,7 @@ export class MotorHold {
       stopEntityId: this._stop ?? undefined,
     };
     if (started && hasMetadata) {
-      if (cancelled && releaseTarget.releaseButton) this._release(releaseTarget, true);
+      if (cancelled && (releaseTarget.lease || releaseTarget.releaseButton)) this._release(releaseTarget, true);
       else this._scheduleRelease();
     }
     this._reset();

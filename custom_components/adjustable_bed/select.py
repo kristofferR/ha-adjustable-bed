@@ -413,7 +413,7 @@ class AdjustableBedControllerSelect(AdjustableBedEntity, SelectEntity):
             await current.select_fn(ctrl, option)
 
         await self._coordinator.async_execute_controller_command(
-            select, cancel_running=live.cancel_running
+            select, cancel_running=live.cancel_running, resource=live.scheduler_resource
         )
 
 
@@ -461,6 +461,13 @@ class AdjustableBedMassageTimerSelect(AdjustableBedEntity, SelectEntity):
     @callback
     def _handle_controller_state_update(self, state: ControllerState) -> None:
         self.async_write_ha_state()
+
+    @property
+    def available(self) -> bool:
+        controller = self._coordinator.capability_controller
+        return super().available and (
+            controller is None or self.entity_description.key not in controller.unavailable_controller_entity_keys
+        )
 
     @property
     def current_option(self) -> str | None:

@@ -1,6 +1,6 @@
 {
   "scenarios": {
-    "mlily0": {"bed_type": "mlily0", "protocol_variant": "bedc", "layout_id": "mlily_remote:w1"},
+    "mlily0": {"bed_type": "mlily0", "protocol_variant": "bedc", "layout_id": "mlily_remote:w1", "receiver_options": {"link_loss": true}},
     "mlily0:M2Pro:n1": {"bed_type": "mlily0", "protocol_variant": "M2Pro", "layout_id": "mlily_remote:n1"},
     "mlily0:M2Pro:w1": {"bed_type": "mlily0", "protocol_variant": "M2Pro", "layout_id": "mlily_remote:w1"},
     "mlily0:M2Pro:w2": {"bed_type": "mlily0", "protocol_variant": "M2Pro", "layout_id": "mlily_remote:w2"},
@@ -163,6 +163,7 @@
     "mlily0:bedzero:w3": {"bed_type": "mlily0", "protocol_variant": "bedzero", "layout_id": "mlily_remote:w3"},
     "mlily0:bedzero:w4": {"bed_type": "mlily0", "protocol_variant": "bedzero", "layout_id": "mlily_remote:w4"},
     "mlily0:bedzero:w5": {"bed_type": "mlily0", "protocol_variant": "bedzero", "layout_id": "mlily_remote:w5"},
-    "mlily0:restored-alarm": {"bed_type": "mlily0", "protocol_variant": "bedM6", "layout_id": "mlily_remote:n1", "restored_state": {"hour": 8, "minute": 4, "wake_action": "memory_2", "daily": true}}
+    "mlily0:restored-reading": {"bed_type": "mlily0", "protocol_variant": "bedc", "layout_id": "mlily_remote:w1", "receiver_options": {"restored_alarm": true}, "restored_state": {"hour": 8, "minute": 4, "wake_action": "reading", "daily": true}},
+    "mlily0:restored-alarm": {"bed_type": "mlily0", "protocol_variant": "bedM6", "layout_id": "mlily_remote:n1", "receiver_options": {"restored_alarm": true}, "restored_state": {"hour": 8, "minute": 4, "wake_action": "memory_2", "daily": true}}
   }
 }

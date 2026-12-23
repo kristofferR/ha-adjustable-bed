@@ -17,6 +17,7 @@ shared by the pairing wizard, paired coordinator, and lossless unpair path.
 from __future__ import annotations
 
 import hashlib
+import re
 from collections.abc import Collection, Iterable, Mapping
 from typing import Any, Final, TypedDict, cast
 
@@ -30,8 +31,12 @@ from .const import (
     ADJUSTAMATTRESS_VARIANTS,
     BED_TYPE_ADJUSTAMATTRESS,
     BED_TYPE_AEROFLEX,
+    BED_TYPE_AI_MATTRESS,
+    BED_TYPE_AIRELOOM_ADAPT,
     BED_TYPE_ALYA,
     BED_TYPE_AMBIENT,
+    BED_TYPE_AUPING,
+    BED_TYPE_AUTO_PILOT_2,
     BED_TYPE_AXIS,
     BED_TYPE_BETTERLIVING2,
     BED_TYPE_BEYOND_SLEEP,
@@ -47,21 +52,28 @@ from .const import (
     BED_TYPE_EMONS,
     BED_TYPE_ERGOMOTION_4,
     BED_TYPE_ESHINE_OKIN,
+    BED_TYPE_FITBED,
     BED_TYPE_FROLI_REMOTE,
     BED_TYPE_GARDAFLEX,
+    BED_TYPE_GLAMOUR_SMART_BED,
     BED_TYPE_GLIDEAWAY_MOTION,
     BED_TYPE_GMMOTOR,
+    BED_TYPE_GMMOTORS_302,
     BED_TYPE_GOODVIBE,
     BED_TYPE_HARLEQUIN,
     BED_TYPE_HJBED,
+    BED_TYPE_HOMELINK,
     BED_TYPE_HUGEL,
+    BED_TYPE_INTEX,
     BED_TYPE_ISLEEP,
     BED_TYPE_JD_JINGZAO,
     BED_TYPE_JUNASLEEP,
     BED_TYPE_KAIDI,
     BED_TYPE_KEESON,
+    BED_TYPE_KING_CARE,
     BED_TYPE_KOMFYD,
     BED_TYPE_LATTOFLEX,
+    BED_TYPE_LENART_WALL_BED,
     BED_TYPE_LEVA,
     BED_TYPE_LIMOSS_REMOTE,
     BED_TYPE_LUFFABENZPRO3,
@@ -72,6 +84,10 @@ from .const import (
     BED_TYPE_MOTOMOTION,
     BED_TYPE_OCTO,
     BED_TYPE_OKIMIKI,
+    BED_TYPE_OKIN_COWAY,
+    BED_TYPE_ORMATEK_SMARTBED,
+    BED_TYPE_ORTHO_WELL,
+    BED_TYPE_ORTHOWELL_SMART,
     BED_TYPE_QPLUS_APP,
     BED_TYPE_RESTONIC,
     BED_TYPE_RICHMAT_APP,
@@ -79,11 +95,15 @@ from .const import (
     BED_TYPE_RIZE,
     BED_TYPE_ROEWA_LEGACY,
     BED_TYPE_RONDURE,
+    BED_TYPE_SAATVA_SOLAIRE,
+    BED_TYPE_SENSAI,
     BED_TYPE_SHERWOOD,
     BED_TYPE_SLEEP_ASSIST_PRO,
     BED_TYPE_SLEEP_ASSISTANT,
     BED_TYPE_SLEEP_NUMBER,
+    BED_TYPE_SMART_AIR_BED,
     BED_TYPE_SMART_ZONE_BED,
+    BED_TYPE_SMARTLIFE,
     BED_TYPE_SMARTREST,
     BED_TYPE_SOFLIER,
     BED_TYPE_SOFTIDE_335,
@@ -94,6 +114,7 @@ from .const import (
     BED_TYPE_TRUEMOTION,
     BED_TYPE_TSI_RFP,
     BED_TYPE_VIBRA_SONIC,
+    BED_TYPE_VIBRASONIC,
     BED_TYPE_YAMADA,
     BED_TYPE_ZINUS,
     CB24_BED_SELECTION_A,
@@ -123,6 +144,7 @@ from .const import (
     CONF_SIDE,
     CONF_VMATBASIC_PROFILE,
     ESHINE_OKIN_PROFILES,
+    GLAMOUR_BED_TYPES,
     GLIDEAWAY_MOTION_MODELS,
     KAIDI_VARIANT_SEAT_1,
     KAIDI_VARIANT_SEAT_1_2,
@@ -146,15 +168,28 @@ from .const import (
 )
 from .errors import invalid
 from .profiles import truemotion
+from .profiles.air_pedic import BASES as AIR_PEDIC_BASES
 from .profiles.alya import PROFILES as ALYA_PROFILES
 from .profiles.bobpowerbase import PROFILE_CHOICES as BOB_PROFILES
 from .profiles.comfortbase import PRODUCTS as COMFORTBASE_PRODUCTS
+from .profiles.fitbed import TYPES as FITBED_TYPES
+from .profiles.glamour import APPS as GLAMOUR_APPS
+from .profiles.kingsdown import BASES as KINGSDOWN_BASES
 from .profiles.majestichome import PROFILE_CHOICES as MAJESTICHOME_PROFILES
 from .profiles.mlily_choices import PROFILE_CHOICES as MLILY_PROFILES
 from .profiles.mlily_remote import VARIANTS as MLILY_REMOTE_PROFILES
+from .profiles.myisense import LAYOUTS as MYISENSE_LAYOUTS
+from .profiles.myisense import PAIRED as MYISENSE_PAIRED
 from .profiles.okimiki import PROFILE_CHOICES as OKIMIKI_PROFILES
+from .profiles.orthowell import DIALECTS as ORTHOWELL_DIALECTS
 from .profiles.saatva import CHOICES as SAATVA_PROFILES
 from .profiles.saatva import TWO_RECEIVER_PROFILES as SAATVA_TWO_RECEIVER_PROFILES
+
+# Apps whose split bed is two bases of one model. Their mattress pumps never pair.
+MATCHED_BASES: Final[dict[str, frozenset[str]]] = {
+    "air_pedic": AIR_PEDIC_BASES,
+    "kingsdown": KINGSDOWN_BASES,
+}
 
 # Explicit protocol variants whose entity-gating capabilities depend only on stored
 # config, for bed types that are not offline-safe as a whole (a Keeson "auto" entry
@@ -162,6 +197,11 @@ from .profiles.saatva import TWO_RECEIVER_PROFILES as SAATVA_TWO_RECEIVER_PROFIL
 # offline. Each bed type contributes its own frozenset, so profiles extend this
 # independently; every member must build its controller without a client.
 OFFLINE_CAPABILITY_SAFE_VARIANTS: Final[dict[str, frozenset[str]]] = {
+    "myisense": frozenset(MYISENSE_LAYOUTS),
+    **MATCHED_BASES,
+    BED_TYPE_FITBED: frozenset(FITBED_TYPES),
+    BED_TYPE_ORTHOWELL_SMART: frozenset(ORTHOWELL_DIALECTS),
+    **{bed_type: frozenset(app.receivers) for bed_type, app in GLAMOUR_APPS.items()},
     "instant_comfort": frozenset({"malouf", "reverie_v1", "reverie_v2"}),
     BED_TYPE_ADJUSTAMATTRESS: frozenset(v for v in ADJUSTAMATTRESS_VARIANTS if v != VARIANT_AUTO),
     BED_TYPE_COMFORT_ENHANCEMENTS: frozenset(COMFORT_ENHANCEMENTS_VARIANTS),
@@ -252,13 +292,25 @@ KEY_SINGLE_ADDRESS_ORIGIN_ENTITY_UNIQUE_IDS: Final = (
     "single_address_origin_entity_unique_ids"
 )
 PAIR_LAYOUT_CAPABILITY_KEY: Final = "pair_layout"
+# Hardware details of each side's device, by side (paired_devices.py).
+KEY_PHYSICAL_DEVICES: Final = "pair_physical_devices"
 _STANDALONE_ONLY_APP_NAMES: Final = {
+    BED_TYPE_GMMOTORS_302: "Germany Motions GM Bed Control 3.0.2",
+    "myisense_pump": "myisense mattress pump",
+    "ahb_mybed_pump": "AHB MyBed mattress pump",
+    BED_TYPE_ORTHO_WELL: "Ortho-Well mattress",
+    BED_TYPE_ORTHOWELL_SMART: "OrthoWell Smart mattress",
+    "neuma": "Neuma By Duroflex",
+    BED_TYPE_ORMATEK_SMARTBED: "OrmatekSmartBed",
     "taly": "Taly Sleep",
     BED_TYPE_DUROFLEX_WAVE: "Duroflex Wave",
     BED_TYPE_HARLEQUIN: "Harlequin adjustable mattress",
+    BED_TYPE_AI_MATTRESS: "AI MATTRESS",
+    BED_TYPE_SENSAI: "TSC SensAI Mattress",
     BED_TYPE_STAREEP: "Stareep app",
     BED_TYPE_AMBIENT: "M3 Ambient",
     BED_TYPE_DANDY_HOME: "DANDY HOME",
+    BED_TYPE_HOMELINK: "HomeLink",
     BED_TYPE_EMONS: "Emons Motion Bed",
     BED_TYPE_JD_JINGZAO: "JD Jingzao",
     BED_TYPE_LATTOFLEX: "Lattoflex",
@@ -268,6 +320,7 @@ _STANDALONE_ONLY_APP_NAMES: Final = {
     BED_TYPE_SOFLIER: "Soflier",
     BED_TYPE_GARDAFLEX: "Gardaflex",
     BED_TYPE_HUGEL: "Hugel / Motion Plus",
+    BED_TYPE_OKIN_COWAY: "OKIN motion Bed (Coway)",
     BED_TYPE_LUFFABENZPRO3: "LUFFABENZPRO3",
     BED_TYPE_TEMPUR_CHINA: "Tempur China",
     BED_TYPE_SHERWOOD: "Sherwood Bedding",
@@ -276,23 +329,35 @@ _STANDALONE_ONLY_APP_NAMES: Final = {
     BED_TYPE_AXIS: "Axis Adjustable Base",
     BED_TYPE_SLEEP_ASSIST_PRO: "Sleep Assist Pro",
     BED_TYPE_SLEEP_ASSISTANT: "Sleep Assist",
+    BED_TYPE_SMARTLIFE: "KingKoil Smartlife",
+    BED_TYPE_KING_CARE: "KINGKOIL King Care",
+    BED_TYPE_AUTO_PILOT_2: "Auto Pilot 2.0 (Diamond Mattress)",
+    BED_TYPE_AIRELOOM_ADAPT: "Aireloom Adapt / React",
+    BED_TYPE_INTEX: "INTEX Air Mattress Remote",
+    BED_TYPE_SMART_AIR_BED: "Smart Air Bed",
     BED_TYPE_SMART_ZONE_BED: "Smart Zone Bed",
+    BED_TYPE_SAATVA_SOLAIRE: "Saatva Solaire",
     BED_TYPE_SOFTIDE_335: "Softide (舒福德)",
     BED_TYPE_TSI_RFP: "TSI RFP",
     BED_TYPE_MORPHEUS: "Morpheus Bed",
     BED_TYPE_ZINUS: "Zinus智能",
     BED_TYPE_BEYOND_SLEEP: "Beyond Sleep",
     BED_TYPE_VIBRA_SONIC: "Vibra Sonic",
+    BED_TYPE_VIBRASONIC: "vibrasonic",
+    BED_TYPE_LENART_WALL_BED: "Lenart Electric Bed Concept",
 }
 SINGLE_ADDRESS_SIDE_AWARE_BED_TYPES: Final = frozenset(
     {
         BED_TYPE_ALYA,
+        BED_TYPE_AUPING,
         "cheerssleep",
         "ultramatic_smart_bed",
         "bobpowerbase",
         "bedtech",
         BED_TYPE_MLILY_REMOTE,
         BED_TYPE_ERGOMOTION_4,
+        BED_TYPE_FITBED,
+        BED_TYPE_GLAMOUR_SMART_BED,
         BED_TYPE_KEESON,
         BED_TYPE_QPLUS_APP,
         BED_TYPE_RONDURE,
@@ -345,6 +410,15 @@ def supports_single_address_pairing(
     if bed_type == BED_TYPE_ALYA:
         profile = ALYA_PROFILES.get(protocol_variant or "")
         return profile is not None and profile.side_controls
+    if bed_type == BED_TYPE_AUPING:
+        from .profiles.auping import stored_layout
+
+        layout = stored_layout(
+            capabilities.get(BED_TYPE_AUPING) if isinstance(capabilities, Mapping) else None
+        )
+        return layout is not None and layout.two_sided
+    if bed_type == BED_TYPE_FITBED:
+        return protocol_variant == "double"
     if bed_type == "cheerssleep":
         return str(product_type) in {"51", "52", "140", "141", "172"}
     if bed_type == BED_TYPE_MLILY_REMOTE:
@@ -604,6 +678,87 @@ def with_updated_child(
     return new_data
 
 
+_OTHER_SIDE: Final = {SIDE_LEFT: SIDE_RIGHT, SIDE_RIGHT: SIDE_LEFT}
+# The left receiver's model or layout decides what these apps offer on each side,
+# or, for the Glamour mattresses, each receiver is built as the left or right one.
+_LEFT_RECEIVER_ROLE_BED_TYPES: Final = frozenset(
+    {BED_TYPE_AEROFLEX, BED_TYPE_TRUEMOTION, *GLAMOUR_BED_TYPES}
+)
+
+
+def can_swap_sides(
+    entry_data: Mapping[str, Any], options: Mapping[str, Any] | None = None
+) -> bool:
+    """Return whether left and right are only names for a pair's two receivers.
+
+    On one address the side is part of the commands and of every entity's
+    identity, and some apps keep features such as memory on the left receiver.
+    """
+    from .app_profiles import pair_profile
+    from .profile_id import entry_profile_id, profile_route
+
+    if entry_data.get(CONF_PAIR_MODE) != PAIR_MODE_SEPARATE_ADDRESS:
+        return False
+    for side in PAIR_SIDES:
+        if get_child(entry_data, side) is None:
+            return False
+        route = profile_route(entry_profile_id(effective_child_data(entry_data, side, options)))
+        profile = pair_profile(route.bed_type, route.variant)
+        if route.bed_type in _LEFT_RECEIVER_ROLE_BED_TYPES or (
+            profile is not None and profile.ordered_pair
+        ):
+            return False
+    return True
+
+
+def name_after_swap(name: str, side: str) -> str:
+    """Return a receiver's name once it leaves ``side``.
+
+    Only a name that says the side changes: "Bed left" becomes "Bed right",
+    while "RC2" stays.
+    """
+    other = _OTHER_SIDE[side]
+    for old, new in ((side, other), (side.title(), other.title()), (side.upper(), other.upper())):
+        name = re.sub(rf"(?<![^\W_]){old}(?![^\W_])", new, name)
+    return name
+
+
+def swap_pair_sides(entry_data: Mapping[str, Any]) -> dict[str, Any]:
+    """Return a two-address pair's data with its receivers on each other's side.
+
+    Each descriptor moves whole, so a receiver keeps its app, settings, bond
+    and provenance. Everything the parent stores by side moves with it.
+    """
+    moved: dict[str, dict[str, Any]] = {}
+    for side, other in _OTHER_SIDE.items():
+        child: dict[str, Any] = {**(get_child(entry_data, side) or {}), CONF_SIDE: other}
+        for key in (CONF_NAME, KEY_ORIGIN_TITLE):
+            if isinstance(name := child.get(key), str):
+                child[key] = name_after_swap(name, side)
+        origin = child.get(KEY_ORIGIN_DATA)
+        if isinstance(origin, Mapping) and isinstance(name := origin.get(CONF_NAME), str):
+            child[KEY_ORIGIN_DATA] = {**origin, CONF_NAME: name_after_swap(name, side)}
+        moved[other] = child
+
+    def by_new_side(values: Mapping[str, Any]) -> dict[str, Any]:
+        return {_OTHER_SIDE.get(side, side): value for side, value in values.items()}
+
+    data = dict(entry_data)
+    data[CONF_PAIR_CHILDREN] = [moved[side] for side in PAIR_SIDES]
+    data[CONF_PAIR_MEMBER_ADDRESSES] = [
+        str(moved[side][CONF_ADDRESS]).upper() for side in PAIR_SIDES
+    ]
+    # The shared bed type is the left side's, as build_pair_entry_data sets it.
+    if CONF_BED_TYPE in moved[SIDE_LEFT]:
+        data[CONF_BED_TYPE] = moved[SIDE_LEFT][CONF_BED_TYPE]
+    if isinstance(devices := data.get(KEY_PHYSICAL_DEVICES), Mapping):
+        data[KEY_PHYSICAL_DEVICES] = by_new_side(devices)
+    record = data.get(CONF_PROFILE_MIGRATION)
+    if isinstance(record, Mapping) and isinstance(sides := record.get("sides"), Mapping):
+        data[CONF_PROFILE_MIGRATION] = {**record, "sides": by_new_side(sides)}
+    return data
+
+
 # Pair-only keys live on the parent and must never appear in a child descriptor
 # built from a single-bed entry's data.
 _PAIR_ONLY_DESCRIPTOR_KEYS = frozenset(
@@ -853,6 +1008,19 @@ def build_pair_entry_data(
     for item in (left_data, right_data):
         if (app := standalone_only_app(item.get(CONF_BED_TYPE))) is not None:
             raise ValueError(f"{app} supports standalone entries only")
+    for app, bases in MATCHED_BASES.items():
+        if app in (left_data.get(CONF_BED_TYPE), right_data.get(CONF_BED_TYPE)) and (
+            left_data.get(CONF_BED_TYPE) != right_data.get(CONF_BED_TYPE)
+            or left_data.get(CONF_PROTOCOL_VARIANT) not in bases
+            or left_data.get(CONF_PROTOCOL_VARIANT) != right_data.get(CONF_PROTOCOL_VARIANT)
+        ):
+            raise invalid("action_rejected", reason="Choose two bases of the same model")
+    if "myisense" in (left_data.get(CONF_BED_TYPE), right_data.get(CONF_BED_TYPE)) and (
+        left_data.get(CONF_BED_TYPE) != right_data.get(CONF_BED_TYPE)
+        or left_data.get(CONF_PROTOCOL_VARIANT) not in MYISENSE_PAIRED
+        or left_data.get(CONF_PROTOCOL_VARIANT) != right_data.get(CONF_PROTOCOL_VARIANT)
+    ):
+        raise invalid("myisense_pair")
     if any(item.get(CONF_BED_TYPE) == "personal_comfort" for item in (left_data, right_data)) and any(
         item.get(CONF_BED_TYPE) != "personal_comfort"
         or item.get(CONF_PROTOCOL_VARIANT) not in {"malouf", "reverie_v1", "reverie_v2"}

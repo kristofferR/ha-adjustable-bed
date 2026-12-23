@@ -6,19 +6,19 @@ import asyncio
 import logging
 from typing import TYPE_CHECKING
 
+from homeassistant.const import CONF_ADDRESS, CONF_NAME
 from homeassistant.core import Event, HomeAssistant, callback
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 
-from .const import CONF_PAIR_MODE, DOMAIN, PAIR_MODE_SINGLE_ADDRESS
-from .pairing import KEY_ABSORBED_ENTRY_ID, get_child
+from .const import CONF_PAIR_MODE, CONF_SIDE, DOMAIN, PAIR_MODE_SINGLE_ADDRESS
+from .pairing import KEY_ABSORBED_ENTRY_ID, KEY_PHYSICAL_DEVICES, get_child, iter_children
 
 if TYPE_CHECKING:
     from homeassistant.config_entries import ConfigEntry
 
     from .paired_coordinator import PairedBedCoordinator
 
-KEY_PHYSICAL_DEVICES = "pair_physical_devices"
 DEVICE_REMOVAL_TIMEOUT = 5.0
 _LOGGER = logging.getLogger(__name__)
 _METADATA_FIELDS = (
@@ -38,6 +38,34 @@ def side_identifier(coordinator: PairedBedCoordinator, side: str) -> tuple[str, 
     if coordinator.entry.data.get(CONF_PAIR_MODE) == PAIR_MODE_SINGLE_ADDRESS:
         return DOMAIN, f"{coordinator.pair_id}_{side}"
     return DOMAIN, coordinator.children[side].address
+
+
+def receiver_devices(hass: HomeAssistant, entry: ConfigEntry) -> dict[str, dr.ChildDeviceEntry]:
+    """Return the side devices a two-address pair has registered, by side."""
+    registry = dr.async_get(hass)
+    return {
+        child[CONF_SIDE]: device
+        for child in iter_children(entry.data)
+        if (
+            device := registry.async_get_child_device_by_identifier(
+                (DOMAIN, child[CONF_ADDRESS]), entry.entry_id
+            )
+        )
+        is not None
+    }
+
+
+def receiver_names(hass: HomeAssistant, entry: ConfigEntry) -> dict[str, str]:
+    """Return the name Home Assistant shows for each side of a two-address pair."""
+    devices = receiver_devices(hass, entry)
+    return {
+        child[CONF_SIDE]: (
+            (device.name_by_user if (device := devices.get(child[CONF_SIDE])) else None)
+            or child.get(CONF_NAME)
+            or child[CONF_SIDE].title()
+        )
+        for child in iter_children(entry.data)
+    }
 
 
 def child_device_info(coordinator: PairedBedCoordinator, side: str) -> dr.ChildDeviceInfo:
