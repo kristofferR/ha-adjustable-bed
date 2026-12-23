@@ -81,6 +81,7 @@ async def test_every_classic_remote_asks_before_its_reset(app: str) -> None:
     ("bed_type", "variant", "data"),
     [
         ("galaxy", "ABRM", {}),
+        ("sleepmor", "T4RN", {}),  # sends 22
         ("goodvibe", "selector-0023", {}),
         ("mlily", "abrm", {}),
         ("gmmotor", None, {"product_type": "ABRM"}),
@@ -90,6 +91,7 @@ async def test_every_classic_remote_asks_before_its_reset(app: str) -> None:
         ("richmat_idealbed", "model_3i", {}),
         ("richmat_nisco", "model_6hrm", {}),
         ("bedtech_classic", "model_3i", {}),
+        ("richmat_thomas", "model_3i", {}),
     ],
 )
 async def test_the_other_app_families_ask_too(
@@ -130,6 +132,15 @@ async def test_a_hold_cannot_send_the_reset() -> None:
     with pytest.raises(ServiceValidationError) as error:
         _require_held_control(coordinator, bed, spec.key)
     assert error.value.translation_key == "button_confirmation_required"
+
+
+async def test_the_jerome_action_needs_the_confirmation() -> None:
+    coordinator = _coordinator(protocol_variant="jerome2", product_type="ABRM")
+    bed: Any = await create_controller(coordinator, "richmat_classic_apps", "jerome2", None)
+    with pytest.raises(ServiceValidationError) as error:
+        bed.validate_action("reset")
+    assert error.value.translation_key == "confirmation_required"
+    assert bed.validate_action("reset", confirm=True).name == RESET
 
 
 async def test_a_pairs_reset_for_both_sides_stays_and_asks(instant: AsyncMock) -> None:

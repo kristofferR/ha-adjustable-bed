@@ -101,7 +101,7 @@ For named raise/lower/stop voice commands and Apple Home controls, see
 | [`hush_base`](#hush_base) | Hush Base: settings | Sets the light, alarms and clock of a Hush Base, reads and sets its separate sleep sensor, or finds its remote. Only the options your product has can run. See the Hush Base guide. |
 | [`jerome_repeat_alarm`](#jerome_repeat_alarm) | Jerome’s Adjustable Base: manage repeat alarms | Refresh, enable or delete alarms on SH models. |
 | [`motionflex_delete_alarm`](#motionflex_delete_alarm) | MotionFlex: delete repeat alarm | Delete a reported Series 3 alarm by number. |
-| [`jerome_bed`](#jerome_bed) | Jerome’s power base: control bed | Run an action from the selected bed layout, or change the receiver's Bluetooth group. Preset saves, long-press controls and group changes require confirmation. |
+| [`jerome_bed`](#jerome_bed) | Jerome’s power base: control bed | Run an action from the selected bed layout, or change the receiver's Bluetooth group. Preset saves, long-press controls, Factory reset and group changes require confirmation. |
 | [`jiecang_stop_wake`](#jiecang_stop_wake) | Jiecang: stop wake massage | Stop active wake massage without disabling the stored weekly clock alarm. |
 | [`jiecang_wake`](#jiecang_wake) | Jiecang: start wake routine | Move to a preset and start the selected wake massage levels immediately. |
 | [`comfy_control`](#comfy_control) | KomfyD and ComfyDS: settings | Moves the bed or runs its timer and lock buttons. |
@@ -2376,14 +2376,14 @@ fails and the integration keeps blocking ambiguous records.
 ## Jerome's power base
 
 <a id="jerome_bed"></a>
-**`jerome_bed`**: Run an action from the selected bed layout, or change the receiver's Bluetooth group. Preset saves, long-press controls and group changes require confirmation.
+**`jerome_bed`**: Run an action from the selected bed layout, or change the receiver's Bluetooth group. Preset saves, long-press controls, Factory reset and group changes require confirmation.
 
 | Field | Name | Meaning |
 |-------|------|---------|
 | `action` | Action | Named layout action, such as head_up, zero_gravity or save_m1. Available actions are listed in the bed guide. join_group and leave_group change the receiver's Bluetooth group. |
 | `keep` | Keep moving | Keep moving until the duration ends, on controls that support it. |
 | `mode` | Operating mode | Mode 0, 1 or 2 on layouts with Mode 1, Mode 2 and Mode 3 controls. Use Side for layouts labeled Left and Right. |
-| `confirm` | Confirm action | Required for preset saves, long-press actions and group changes. |
+| `confirm` | Confirm action | Required for preset saves, long-press actions, Factory reset and group changes. |
 | `duration_ms` | Movement duration | How long a continuous control runs, 1 to 60000 milliseconds. Default 1000. |
 | `rgb_color` | Light color | For light_color: red, green and blue values. |
 | `aroma_times` | Aroma settings | For aroma_settings: mode 2 time in minutes, mode 3 time in minutes, and mode 3 pause in hours. |
@@ -2392,7 +2392,7 @@ fails and the integration keeps blocking ambiguous records.
 
 Run a control of your [Jerome's power base](beds/richmat.md#jeromes-power-base)
 layout, such as `head_up`, `zero_gravity` or `save_m1`; the guide lists each
-layout's controls. Saves and long-press-only controls need `confirm: true`.
+layout's controls. Saves, long-press-only controls and Factory reset need `confirm: true`.
 `long_press: true` picks the long press when the same save is also a short press.
 Saves cannot use `keep: true`.
 
