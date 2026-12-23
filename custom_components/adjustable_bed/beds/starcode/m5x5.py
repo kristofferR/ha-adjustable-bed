@@ -833,10 +833,11 @@ class StarcodeM5X5Controller(RunningPosition, StarcodeGroupMember):
         try:
             await self.write_command(command, repeat_count=count)
         finally:
-            await self.write_command(
-                normal_packet(0x0310300F if actual == "star" else 0, actual),
-                cancel_event=asyncio.Event(),
-            )
+            if not self._interrupted:
+                await self.write_command(
+                    normal_packet(0x0310300F if actual == "star" else 0, actual),
+                    cancel_event=asyncio.Event(),
+                )
 
     async def lights_on(self) -> None:
         await self._light_switch(True)

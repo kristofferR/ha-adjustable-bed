@@ -1016,10 +1016,11 @@ class StarcodeM1X12Controller(RunningPosition, StarcodeGroupMember):
             await self.write_command(packet)
         finally:
             actual = dialect or ("star" if self.profile in ("f23", "kneading") else self.dialect)
-            await self.write_command(
-                normal_packet(0x0310300F if actual == "star" else 0, actual),
-                cancel_event=asyncio.Event(),
-            )
+            if not self._interrupted:
+                await self.write_command(
+                    normal_packet(0x0310300F if actual == "star" else 0, actual),
+                    cancel_event=asyncio.Event(),
+                )
 
     async def lights_on(self) -> None:
         await self.app_action("light_on")
@@ -1066,7 +1067,7 @@ class StarcodeM1X12Controller(RunningPosition, StarcodeGroupMember):
             try:
                 await self.write_command(packet)
             finally:
-                if mode == 1:
+                if mode == 1 and not self._interrupted:
                     await self.write_command(
                         normal_packet(0x0310300F, "star"), cancel_event=asyncio.Event()
                     )
