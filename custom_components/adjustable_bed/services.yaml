@@ -338,7 +338,7 @@ set_alarm:
     wake_action:
       selector:
         select:
-          options: [none, flat, flat_reset, flat_sleep, all_up, head_up, foot_up, zero_g, zero_g_2, zero_g_left, zero_g_right, anti_snore, lounge, tv, reading, stretch, backrest, yoga, memory_1, memory_2, memory_3, memory_4, memory_5, custom_position, massage, head_massage, head_massage_down, foot_massage, wave_massage, light, heat, sleep_aid, sleep, deep_sleep, get_up, wake_up, wake_mode_1, wake_mode_2, last_saved]
+          options: [none, flat, flat_reset, flat_sleep, all_up, head_up, foot_up, zero_g, zero_g_2, zero_g_left, zero_g_right, anti_snore, lounge, tv, reading, stretch, backrest, yoga, memory_1, memory_2, memory_3, memory_4, memory_5, custom_position, massage, head_massage, head_massage_down, foot_massage, wave_massage, light, heat, sleep_aid, sleep, deep_sleep, get_up, wake_up, wake_mode_1, wake_mode_2, last_saved, leisure, wave, breath, undulation]
           translation_key: set_alarm_wake_action
     slot:
       selector:
@@ -2502,6 +2502,32 @@ octo_enroll_pin:
           type: password
     octo_pin_confirmation:
       required: true
+      selector:
+        text:
+          type: password
+    side:
+      selector:
+        select:
+          options: [both, left, right]
+          translation_key: side
+
+rmt_relax_password:
+  fields:
+    device_id:
+      required: true
+      selector:
+        device:
+          integration: adjustable_bed
+    password:
+      required: true
+      selector:
+        text:
+          type: password
+    change:
+      default: false
+      selector:
+        boolean:
+    password_confirmation:
       selector:
         text:
           type: password
@@ -7253,6 +7279,48 @@ adaptiq_profile:
       selector:
         boolean:
     confirmed:
+      selector:
+        boolean:
+
+king_care:
+  fields:
+    device_id:
+      required: true
+      selector:
+        device:
+          integration: adjustable_bed
+    action:
+      required: true
+      selector:
+        select:
+          options: [alarms, edit, toggle, delete, history]
+          translation_key: king_care_action
+    slot:
+      selector:
+        number:
+          min: 1
+          max: 5
+          mode: box
+    enabled:
+      selector:
+        boolean:
+    time:
+      selector:
+        time:
+    weekdays:
+      selector:
+        select:
+          multiple: true
+          options: [monday, tuesday, wednesday, thursday, friday, saturday, sunday]
+          translation_key: weekday
+    date:
+      selector:
+        date:
+    end_date:
+      selector:
+        date:
+    confirmed:
+      default: false
       selector:
         boolean:
 

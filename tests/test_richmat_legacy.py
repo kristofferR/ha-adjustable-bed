@@ -24,7 +24,9 @@ from tests.test_casper_base import char, frames
 from tests.test_controller_contract import _FactoryCoordinator
 
 OLDER_APPS = ("sleep_evolution", "wsilver_legacy")
-OLDER_KEYS = [key for key, profile in profiles().items() if profile.app in OLDER_APPS]
+OLDER_KEYS = [
+    key for key, profile in profiles().items() if profile.app in OLDER_APPS and not profile.strict
+]
 
 
 def make(app="sleep_evolution", code="A1"):
@@ -314,7 +316,7 @@ def test_app_qualified_routes_setup_identity_and_side_ownership(app):
     for rejected in ("01", "02", "Vi", "YT", "MM", "T2"):
         assert not matching_profile(app, rejected + "123")
         assert rejected not in choices(app)
-    assert ("A6" in choices(app)) == (app == "sleep_evolution")
+    assert "A6" in choices(app)
     assert (
         resolve_profile_id({const.CONF_BED_TYPE: app, const.CONF_PROTOCOL_VARIANT: "GV"})
         == app + ":GV"

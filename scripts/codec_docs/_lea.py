@@ -1,4 +1,4 @@
-"""Smart Bed LEA control, query and timing tables."""
+"""Smart Bed and Smart Bed LEA control, query and timing tables."""
 
 from custom_components.adjustable_bed.codec import jiecang as codec
 from custom_components.adjustable_bed.profiles.jiecang import (
@@ -35,7 +35,10 @@ def render() -> str:
     ]
     queries = {LEA_QUERY_ACTUATORS: "Positions and light", QUERY_VIBRATION: "Massage strength", LEA_QUERY_TIMER: "Massage timer"}
     return _block(
-        _table(("Bed type", "Light"), ((model.label.split(" (")[0], "yes" if model.light else "no") for model in LEA_MODELS.values())),
+        _table(("Bed type", "Massage", "Light"), (
+            (model.label.split(" (")[0], *("yes" if fitted else "no" for fitted in (model.massage, model.light)))
+            for model in LEA_MODELS.values()
+        )),
         _table(("Movement", "Up", "Down"), (
             (names[axis], *(_hex(motion_command(profile, layout, axis, up)) for up in (True, False)))
             for axis in profile.layouts[layout]
