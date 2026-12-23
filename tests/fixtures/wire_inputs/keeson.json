@@ -1,5 +1,6 @@
 {
   "layouts": {
+    "keeson:cheers_remote": {"services": {"0000ffe5-0000-1000-8000-00805f9b34fb": ["0000ffe9-0000-1000-8000-00805f9b34fb"], "0000ffe0-0000-1000-8000-00805f9b34fb": ["0000ffe4-0000-1000-8000-00805f9b34fb"]}, "properties": {"0000ffe9-0000-1000-8000-00805f9b34fb": ["write", "write-without-response"], "0000ffe4-0000-1000-8000-00805f9b34fb": ["notify"]}},
     "agingplace": {"services": {"0000a00a-0000-1000-8000-00805f9b34fb": ["0000b002-0000-1000-8000-00805f9b34fb", "0000b004-0000-1000-8000-00805f9b34fb"]}, "properties": {"0000b002-0000-1000-8000-00805f9b34fb": ["write"], "0000b004-0000-1000-8000-00805f9b34fb": ["indicate"]}},
     "askona": {"services": {"0000ffe5-0000-1000-8000-00805f9b34fb": ["0000ffe9-0000-1000-8000-00805f9b34fb"], "0000ffe0-0000-1000-8000-00805f9b34fb": ["0000ffe4-0000-1000-8000-00805f9b34fb"], "0000180a-0000-1000-8000-00805f9b34fb": ["00002a28-0000-1000-8000-00805f9b34fb"]}},
     "axis:ergo_dock": {"services": {"6e400020-b5a3-f393-e0a9-e50e24dcca9e": ["6e400021-b5a3-f393-e0a9-e50e24dcca9e", "6e400022-b5a3-f393-e0a9-e50e24dcca9e"]}, "properties": {"6e400021-b5a3-f393-e0a9-e50e24dcca9e": ["write", "write-without-response"], "6e400022-b5a3-f393-e0a9-e50e24dcca9e": ["notify"]}},
@@ -134,6 +135,8 @@
     "keeson:restonic_a:props_write": {"bed_type": "keeson", "protocol_variant": "restonic_a", "layout_id": "keeson:restonic_a", "properties": ["read", "write", "notify", "indicate"]},
     "keeson:restonic_a:props_wwr": {"bed_type": "keeson", "protocol_variant": "restonic_a", "layout_id": "keeson:restonic_a", "properties": ["read", "write-without-response", "notify", "indicate"]},
     "keeson:restonic_b": {"bed_type": "keeson", "protocol_variant": "restonic_b"},
+    "keeson:cheers_remote": {"bed_type": "keeson", "protocol_variant": "cheers_remote", "startup": ["next_generation", "async_on_connect"]},
+    "keeson:cheers_remote:props_write": {"bed_type": "keeson", "protocol_variant": "cheers_remote", "layout_id": "keeson:cheers_remote", "properties": ["write"], "property_target": "0000ffe9-0000-1000-8000-00805f9b34fb", "startup": ["next_generation", "async_on_connect"], "receiver_options": {"link_loss": true}},
     "keeson:sialiy": {"bed_type": "keeson", "protocol_variant": "sialiy", "layout_id": "keeson:americanstar", "properties": ["read", "write", "notify", "indicate"], "startup": ["next_generation", "async_on_connect"]},
     "keeson:simon_li": {"bed_type": "keeson", "protocol_variant": "simon_li", "receiver_options": {"link_loss": true}},
     "keeson:simon_li:props_write": {"bed_type": "keeson", "protocol_variant": "simon_li", "layout_id": "keeson:simon_li", "properties": ["read", "write", "notify", "indicate"]},

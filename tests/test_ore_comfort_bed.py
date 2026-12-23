@@ -38,6 +38,7 @@ from custom_components.adjustable_bed.const import (
     KEESON_VARIANT_AMERICANSTAR,
     KEESON_VARIANT_AVANTI_BASES,
     KEESON_VARIANT_BEDSENSE_BASES,
+    KEESON_VARIANT_CHEERS_REMOTE,
     KEESON_VARIANT_DYNASTY_BASES,
     KEESON_VARIANT_MAXCOIL_UNA,
     KEESON_VARIANT_OKIN_COMFORT_BED,
@@ -202,7 +203,7 @@ def _waits(sleep: AsyncMock) -> list[float]:
 async def _controller(
     hass: HomeAssistant, client: MagicMock, variant: str = KEESON_VARIANT_MAXCOIL_UNA, motor_count: int = 2
 ) -> OreComfortBedController:
-    if variant == KEESON_VARIANT_SIALIY:
+    if variant in (KEESON_VARIANT_SIALIY, KEESON_VARIANT_CHEERS_REMOTE):
         client.address = ADDRESS
     client.services = _services(
         _char(KEESON_BASE_WRITE_CHAR_UUID, ["write", "write-without-response"]),

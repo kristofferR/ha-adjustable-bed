@@ -216,6 +216,8 @@
     "db8010a0": "db8010a0-f324-29c3-38d1-85c0c2e86885",
     "db8010a7": "db8010a7-f324-29c3-38d1-85c0c2e86885",
     "db8010d0": "db8010d0-f324-29c3-38d1-85c0c2e86885",
+    "eef9b4a7": "eef9b4a7-947d-45dd-9562-622958bd2d2a",
+    "f4320c41": "f4320c41-5031-410f-a4c4-83743594b086",
     "ffffd1fd-388d-938b-344a-939d1f6efee1": "ffffd1fd-388d-938b-344a-939d1f6efee1",
     "ffffd1fd-388d-938b-344a-939d1f6efee2": "ffffd1fd-388d-938b-344a-939d1f6efee2"
   },
@@ -354,6 +356,20 @@
       "ativita:dual",
       "sono_quality",
       "sono_quality:dual"
+    ],
+    "auping": [
+      "auping",
+      "auping:double_1",
+      "auping:double_2",
+      "auping:double_mixed",
+      "auping:large_1",
+      "auping:large_2",
+      "auping:large_3",
+      "auping:other",
+      "auping:single_1",
+      "auping:single_2",
+      "auping:single_3",
+      "auping:unreported"
     ],
     "auto_pilot_2": [
       "auto_pilot_2",
@@ -1551,6 +1567,22 @@
       "power_bob_plus",
       "power_bob_plus:write"
     ],
+    "king_care": [
+      "king_care",
+      "king_care:combined",
+      "king_care:s5_double",
+      "king_care:s5_single",
+      "king_care:s7_single",
+      "king_care:wrapped",
+      "king_care:wrapped_s5"
+    ],
+    "kingsdown": [
+      "kingsdown",
+      "kingsdown:body_motion",
+      "kingsdown:epitome",
+      "kingsdown:lifted",
+      "kingsdown:reverie"
+    ],
     "langjue": [
       "langjue",
       "langjue:5515",
@@ -1585,6 +1617,9 @@
       "lp_comfort:7",
       "lp_comfort:8",
       "lp_comfort:9"
+    ],
+    "lenart_wall_bed": [
+      "lenart_wall_bed"
     ],
     "leva": [
       "leva",
@@ -2584,6 +2619,11 @@
       "ortho_titan_10",
       "ortho_titan_10:scoped_wwr"
     ],
+    "orthowell": [
+      "ortho_well",
+      "orthowell_smart",
+      "orthowell_smart:dg_minus"
+    ],
     "paramount": [
       "paramount"
     ],
@@ -2631,6 +2671,70 @@
       "relax_motion:relax:32:dual_notify",
       "relax_motion:relax:500",
       "relax_motion:relax:725"
+    ],
+    "relax_remote": [
+      "cheers_relax",
+      "cheers_relax:11",
+      "cheers_relax:12",
+      "cheers_relax:13",
+      "cheers_relax:14",
+      "cheers_relax:15",
+      "cheers_relax:22",
+      "cheers_relax:3",
+      "cheers_relax:4",
+      "cheers_relax:5",
+      "cheers_relax:6",
+      "cheers_relax:9",
+      "gerbrsi",
+      "gerbrsi:1",
+      "gerbrsi:1000",
+      "gerbrsi:1001",
+      "gerbrsi:1002",
+      "gerbrsi:1003",
+      "gerbrsi:1004",
+      "gerbrsi:1005",
+      "gerbrsi:1006",
+      "gerbrsi:1009",
+      "gerbrsi:1012",
+      "gerbrsi:1015",
+      "gerbrsi:1018",
+      "gerbrsi:102",
+      "gerbrsi:1021",
+      "gerbrsi:1024",
+      "gerbrsi:1025",
+      "gerbrsi:103",
+      "gerbrsi:106",
+      "gerbrsi:1066",
+      "gerbrsi:1084",
+      "gerbrsi:109",
+      "gerbrsi:11",
+      "gerbrsi:112",
+      "gerbrsi:115",
+      "gerbrsi:118",
+      "gerbrsi:13",
+      "gerbrsi:14",
+      "gerbrsi:15",
+      "gerbrsi:2",
+      "gerbrsi:3",
+      "gerbrsi:4",
+      "gerbrsi:5",
+      "rmt_relax",
+      "rmt_relax:1",
+      "rmt_relax:1066",
+      "rmt_relax:1077",
+      "rmt_relax:1084",
+      "rmt_relax:11",
+      "rmt_relax:13",
+      "rmt_relax:14",
+      "rmt_relax:15",
+      "rmt_relax:16",
+      "rmt_relax:3",
+      "rmt_relax:31",
+      "rmt_relax:4",
+      "rmt_relax:43",
+      "rmt_relax:5",
+      "rmt_relax:6",
+      "rmt_relax:61"
     ],
     "remacro": [
       "remacro",
@@ -3199,6 +3303,10 @@
       "sleep_number:unbonded",
       "sleep_number_mcr"
     ],
+    "sleep_smarter": [
+      "sleep_smarter",
+      "sleep_smarter:write"
+    ],
     "sleepstar": [
       "sleepstar"
     ],
@@ -3461,6 +3569,9 @@
       "taly:sealy-trial",
       "taly:stereo-v2"
     ],
+    "tec_moon": [
+      "tec_moon"
+    ],
     "tempur_au": [
       "tempur_au",
       "tempur_au:D1"
@@ -3562,6 +3673,14 @@
     "zinus": [
       "zinus",
       "zinus:b800_b900"
+    ],
+    "zleep": [
+      "zleep",
+      "zleep:a12",
+      "zleep:a6",
+      "zleep:a8",
+      "zleep:p1",
+      "zleep:p2"
     ]
   },
   "schema": 4

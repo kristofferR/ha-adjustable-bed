@@ -1,0 +1,28 @@
+{
+  "layouts": {
+    "zleep": {
+      "services": {
+        "0000ffb1-0000-1000-8000-00805f9b34fb": ["0000ff0a-0000-1000-8000-00805f9b34fb", "0000ff0b-0000-1000-8000-00805f9b34fb"]
+      },
+      "properties": {
+        "0000ff0a-0000-1000-8000-00805f9b34fb": ["notify", "write-without-response", "write"],
+        "0000ff0b-0000-1000-8000-00805f9b34fb": ["read"]
+      }
+    },
+    "zleep:both": {
+      "services": {
+        "0000ffb1-0000-1000-8000-00805f9b34fb": ["0000ff0a-0000-1000-8000-00805f9b34fb"],
+        "00010203-0405-0607-0809-0a0b0c0d0808": ["00010203-0405-0607-0809-0a0b0c0d080a"]
+      },
+      "properties": {"*": ["notify", "write"]}
+    }
+  },
+  "scenarios": {
+    "zleep": {"bed_type": "zleep", "protocol_variant": "k1", "environment": {"reconnect_on_disconnect": true, "preserve_hass_data": true, "disable_angle_sensing": false, "queue_empty": true}},
+    "zleep:a12": {"bed_type": "zleep", "protocol_variant": "a12", "layout_id": "zleep", "environment": {"queue_empty": true}},
+    "zleep:a8": {"bed_type": "zleep", "protocol_variant": "a8", "layout_id": "zleep:both", "environment": {"queue_empty": true}},
+    "zleep:a6": {"bed_type": "zleep", "protocol_variant": "a6", "layout_id": "zleep", "environment": {"queue_empty": true}},
+    "zleep:p1": {"bed_type": "zleep", "protocol_variant": "p1", "layout_id": "zleep", "environment": {"queue_empty": true}},
+    "zleep:p2": {"bed_type": "zleep", "protocol_variant": "p2", "layout_id": "zleep", "environment": {"queue_empty": true}}
+  }
+}

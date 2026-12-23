@@ -1,0 +1,135 @@
+{
+  "layouts": {
+    "kingsdown": {
+      "services": {
+        "0000ffe0-0000-1000-8000-00805f9b34fb": [
+          "0000ffe4-0000-1000-8000-00805f9b34fb"
+        ],
+        "0000ffe5-0000-1000-8000-00805f9b34fb": [
+          "0000ffe9-0000-1000-8000-00805f9b34fb"
+        ]
+      },
+      "properties": {
+        "0000ffe4-0000-1000-8000-00805f9b34fb": [
+          "notify"
+        ],
+        "0000ffe9-0000-1000-8000-00805f9b34fb": [
+          "write"
+        ]
+      }
+    },
+    "kingsdown:reverie": {
+      "services": {
+        "1b1d9641-b942-4da8-89cc-98e6a58fbd93": [
+          "6af87926-dc79-412e-a3e0-5f85c2d55de2"
+        ]
+      },
+      "properties": {
+        "6af87926-dc79-412e-a3e0-5f85c2d55de2": [
+          "write",
+          "notify"
+        ]
+      }
+    },
+    "kingsdown:epitome": {
+      "services": {
+        "6e400001-b5a3-f393-e0a9-e50e24dcca9e": [
+          "6e400002-b5a3-f393-e0a9-e50e24dcca9e",
+          "6e400003-b5a3-f393-e0a9-e50e24dcca9e"
+        ]
+      },
+      "properties": {
+        "6e400002-b5a3-f393-e0a9-e50e24dcca9e": [
+          "write",
+          "write-without-response"
+        ],
+        "6e400003-b5a3-f393-e0a9-e50e24dcca9e": [
+          "notify"
+        ]
+      }
+    },
+    "kingsdown:body_motion": {
+      "services": {
+        "1b1d9641-b942-4da8-89cc-98e6a58fbd93": [
+          "6af87926-dc79-412e-a3e0-5f85c2d55de2"
+        ]
+      },
+      "properties": {
+        "6af87926-dc79-412e-a3e0-5f85c2d55de2": [
+          "write",
+          "notify"
+        ]
+      }
+    },
+    "kingsdown:lifted": {
+      "services": {
+        "1b1d9641-b942-4da8-89cc-98e6a58fbd93": [
+          "6af87926-dc79-412e-a3e0-5f85c2d55de2"
+        ]
+      },
+      "properties": {
+        "6af87926-dc79-412e-a3e0-5f85c2d55de2": [
+          "write",
+          "notify"
+        ]
+      }
+    }
+  },
+  "scenarios": {
+    "kingsdown": {
+      "bed_type": "kingsdown",
+      "protocol_variant": "pump",
+      "entry_data": {
+        "has_massage": false,
+        "motor_count": 2
+      },
+      "factory_kwargs": {
+        "device_name": "ANM-01"
+      }
+    },
+    "kingsdown:reverie": {
+      "bed_type": "kingsdown",
+      "protocol_variant": "reverie",
+      "entry_data": {
+        "has_massage": true,
+        "motor_count": 2
+      },
+      "factory_kwargs": {
+        "device_name": "Reverie-01"
+      }
+    },
+    "kingsdown:epitome": {
+      "bed_type": "kingsdown",
+      "protocol_variant": "epitome",
+      "entry_data": {
+        "has_massage": true,
+        "motor_count": 3
+      },
+      "factory_kwargs": {
+        "device_name": "U3RM-01"
+      }
+    },
+    "kingsdown:body_motion": {
+      "bed_type": "kingsdown",
+      "protocol_variant": "body_motion",
+      "entry_data": {
+        "has_massage": false,
+        "motor_count": 2
+      },
+      "factory_kwargs": {
+        "device_name": "U3RM-01"
+      }
+    },
+    "kingsdown:lifted": {
+      "bed_type": "kingsdown",
+      "protocol_variant": "lifted",
+      "entry_data": {
+        "has_massage": false,
+        "motor_count": 2
+      },
+      "factory_kwargs": {
+        "device_name": "U3RM-01"
+      }
+    }
+  }
+}
