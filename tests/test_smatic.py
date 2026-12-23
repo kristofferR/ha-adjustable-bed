@@ -4,6 +4,7 @@ import asyncio
 from unittest.mock import AsyncMock, patch
 
 import pytest
+from bleak.exc import BleakError
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 
 from custom_components.adjustable_bed import const
@@ -131,6 +132,9 @@ async def test_a_written_frame_read_back_keeps_its_level():
     assert levels(bed) == (20, 16)
     # Anything else is its own report, such as a change from the app.
     bed.lose_link()
+    await link(bed, "01011300020f0000")
+    assert levels(bed) == (5, 4)
+    bed.lose_link()
     await link(bed, "01013200024b00")
     assert levels(bed) == (11, 16)
 
@@ -166,6 +170,7 @@ async def test_recalibration_is_confirmed_sent_once_and_blocks_firmness():
         for ignored in ("01", "04", STARTED):
             bed.push(CHANNEL, ignored)
         assert bed.flag(CALIBRATING).is_on is True
+        bed.client.read_gatt_char.return_value = bytearray.fromhex("01010000020000")
         bed.push(CHANNEL, ENDED)
         await asyncio.sleep(0)
         assert bed.flag(CALIBRATING).is_on is False and levels(bed) == (1, 1)
@@ -175,6 +180,33 @@ async def test_recalibration_is_confirmed_sent_once_and_blocks_firmness():
         # A repeated report is stale, as in the app.
         bed.push(CHANNEL, ENDED)
         assert bed.writes[1:] == [(CHANNEL, FIRMNESS[1, 20])] and levels(bed) == (1, 20)
+
+
+@pytest.mark.parametrize("early", ["01", "04"])
+async def test_an_early_report_does_not_lift_the_block(early):
+    with virtual_clock():
+        bed = await connected()
+        bed.on_write({(CHANNEL, RECALIBRATE): ((CHANNEL, early),)})
+        await bed.button(RECALIBRATE_BUTTON).async_press_confirmed(True)
+        assert bed.flag(CALIBRATING).is_on is True
+        with pytest.raises(ServiceValidationError):
+            await bed.number(HIP).async_set_native_value(5)
+        assert bed.writes == [(CHANNEL, RECALIBRATE)]
+
+
+@pytest.mark.parametrize("background", [True, False])
+async def test_the_levels_are_read_again_before_the_next_change(background):
+    with virtual_clock():
+        bed = await connected()
+        if not background:
+            bed.owner.async_execute_controller_inspection.side_effect = TimeoutError
+        bed.on_write({(CHANNEL, RECALIBRATE): ((CHANNEL, ENDED),)})
+        await bed.button(RECALIBRATE_BUTTON).async_press_confirmed(True)
+        await asyncio.sleep(0)
+        assert levels(bed) == ((11, 16) if background else (1, 1))
+        await bed.number(HIP).async_set_native_value(20)
+        assert bed.writes[1:] == [(CHANNEL, "01010a00021300")]
+        assert bed.client.read_gatt_char.await_count == 2
 
 
 async def test_a_second_recalibration_hears_the_same_reports_again():
@@ -215,6 +247,19 @@ async def test_a_silent_mattress_reports_a_problem_and_stays_blocked():
         assert bed.writes == [(CHANNEL, RECALIBRATE)]
         # Nothing says it runs, so the idle disconnect may end the wait.
         assert not bed.ctrl.requires_persistent_connection
+        # A late start holds the link again.
+        bed.push(CHANNEL, STARTED)
+        assert bed.ctrl.requires_persistent_connection
+        bed.owner.resume_disconnect_timer.assert_called_once()
+
+
+@pytest.mark.parametrize(("error", "blocked"), [(BleakError, False), (TimeoutError, True)])
+async def test_only_a_refused_recalibration_leaves_firmness_free(error, blocked):
+    bed = await connected()
+    bed.client.write_gatt_char.side_effect = error("write")
+    with pytest.raises(error):
+        await bed.button(RECALIBRATE_BUTTON).async_press_confirmed(True)
+    assert bed.flag(CALIBRATING).is_on is blocked
 
 
 async def test_only_an_s_matic_receiver_is_accepted():

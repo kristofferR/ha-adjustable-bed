@@ -3,11 +3,13 @@
 from __future__ import annotations
 
 import asyncio
+import logging
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from functools import partial
 from typing import TYPE_CHECKING, Any, Final
 
+from bleak.exc import BleakError
 from homeassistant.components.binary_sensor import BinarySensorDeviceClass
 
 from ..card import CARD_FIRMNESS
@@ -34,6 +36,8 @@ if TYPE_CHECKING:
     from .builder import BuildContext
     from .lifecycle import ControllerSession
 
+_LOGGER = logging.getLogger(__name__)
+
 FIRMNESS: Final = {zone: StateKey[int | None](f"smatic_{zone}_firmness") for zone in ZONES}
 CALIBRATING: Final = StateKey[bool | None]("smatic_calibrating")
 
@@ -45,6 +49,8 @@ class _Link:
     channel: BleakGATTCharacteristic
     subscribed: bool = False
     calibrating: bool = False
+    # Calibration ended, so the levels have to be read again.
+    unread: bool = True
     # Set once the mattress says anything after the recalibrate frame.
     heard: asyncio.Event = field(default_factory=asyncio.Event)
     last: bytes | None = None
@@ -106,17 +112,21 @@ class SmaticController(MattressController):
             raise BedNotConnectedError
         channel = _channel(client)
         self._link = link = _Link(client, session.is_current, channel)
+        await self._read_levels(link)
+        self.forward_controller_state_updates(CALIBRATING(False))
+        await session.async_start_notify()
+
+    async def _read_levels(self, link: _Link) -> None:
         async with self._ble_lock, asyncio.timeout(app.OPERATION_TIMEOUT):
-            data = bytes(await client.read_gatt_char(channel))
+            data = bytes(await link.client.read_gatt_char(link.channel))
         self._live(link)
         if (levels := wire.levels(data)) is None:
             # The app offers no controls for this mattress either.
             raise BedNotConnectedError("smatic_levels")
-        if self._sent and data.startswith(wire.firmness(*self._sent)):
+        if self._sent and data == wire.firmness(*self._sent):
             levels = self._sent
+        link.unread = False
         self._publish(levels)
-        self.forward_controller_state_updates(CALIBRATING(False))
-        await session.async_start_notify()
 
     async def start_notify(self, callback: Callable[[str, float], None] | None = None) -> None:
         link = self._live()
@@ -175,32 +185,45 @@ class SmaticController(MattressController):
         if data[0] == wire.CALIBRATION_STARTED:
             link.calibrating = True
             self.forward_controller_state_updates(CALIBRATING(True))
+            # A link whose calibration has started is kept until it ends.
+            self._coordinator.resume_disconnect_timer()
         elif data[0] == wire.CALIBRATION_ENDED:
-            held, link.calibrating = link.calibrating, False
+            link.calibrating, link.unread = False, True
+            # The app shows level 1 from here, and writes it. Read what the mattress has.
             self._publish((LEVELS[0], LEVELS[0]))
             self.forward_controller_state_updates(CALIBRATING(False))
-            if held:
-                self._rearm_idle_disconnect(link)
+            self._read_after_calibration(link)
 
-    def _rearm_idle_disconnect(self, link: _Link) -> None:
-        """Let an empty inspection restart the idle timer that calibration held off."""
+    def _read_after_calibration(self, link: _Link) -> None:
+        async def read(controller: BedController) -> None:
+            if controller is self and self._link is link and link.unread:
+                await self._read_levels(link)
 
-        async def nothing(_controller: BedController) -> None:
-            pass
-
-        async def rearm() -> None:
+        async def run() -> None:
             if self._link is link and link.current():
-                await self._coordinator.async_execute_controller_inspection(nothing)
+                try:
+                    # Ending this also restarts the idle timer.
+                    await self._coordinator.async_execute_controller_inspection(read)
+                except (BleakError, ConnectionError, TimeoutError):
+                    # The next change reads the levels before it sends anything.
+                    _LOGGER.debug("S-Matic levels unread after calibration", exc_info=True)
 
         copy_context_without_command().run(
             lambda: self._coordinator.entry.async_create_background_task(
-                self._coordinator.hass, rearm(), "smatic_calibration_ended"
+                self._coordinator.hass, run(), "smatic_calibration_ended"
             )
         )
 
     # Commands
 
-    async def _write(self, link: _Link, frame: bytes, on_write: Callable[[], None]) -> None:
+    async def _write(
+        self,
+        link: _Link,
+        frame: bytes,
+        *,
+        on_submit: Callable[[], None] | None = None,
+        on_write: Callable[[], None] | None = None,
+    ) -> None:
         def check() -> None:
             self._live(link)
 
@@ -212,6 +235,7 @@ class SmaticController(MattressController):
             response="write-without-response" not in link.channel.properties,
             expected_client=link.client,
             before_write=check,
+            on_submit=on_submit,
             on_write=on_write,
             settle_write=True,
             write_timeout=app.WRITE_TIMEOUT,
@@ -222,6 +246,8 @@ class SmaticController(MattressController):
         link = self._live()
         if link.calibrating:
             raise invalid("smatic_calibrating")
+        if link.unread:
+            await self._read_levels(link)
         levels = {**self._levels, zone: level}
         sent = levels["shoulder"], levels["hip"]
 
@@ -230,24 +256,31 @@ class SmaticController(MattressController):
             self._publish(sent)
             self._coordinator.save_app_state(self)
 
-        await self._write(link, wire.firmness(*sent), written)
+        await self._write(link, wire.firmness(*sent), on_write=written)
 
     async def recalibrate(self) -> None:
         """Send the frame once. The mattress reports the end, or drops the link."""
         link = self._live()
         if link.calibrating:
             raise invalid("smatic_calibrating")
-        link.heard.clear()
-        link.last = None
 
-        def written() -> None:
+        def submitted() -> None:
+            # Set before the write, so a report that arrives during it counts.
+            link.heard.clear()
+            link.last = None
+            link.calibrating = True
             self._sent = None
             self._coordinator.save_app_state(self)
-            if not link.heard.is_set():
-                link.calibrating = True
-                self.forward_controller_state_updates(CALIBRATING(True))
+            self.forward_controller_state_updates(CALIBRATING(True))
 
-        await self._write(link, wire.RECALIBRATE, written)
+        try:
+            await self._write(link, wire.RECALIBRATE, on_submit=submitted)
+        except BleakError:
+            # Refused. After a timeout it may still have arrived, so that stays blocked.
+            if not link.heard.is_set():
+                link.calibrating = False
+                self.forward_controller_state_updates(CALIBRATING(False))
+            raise
         try:
             async with asyncio.timeout(app.CALIBRATION_REPLY):
                 await cancellable(link.heard.wait(), self._coordinator.cancel_command)

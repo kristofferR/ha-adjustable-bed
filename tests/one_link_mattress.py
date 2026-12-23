@@ -34,7 +34,13 @@ class Bed:
         )
         self.owner.record_command_trace = Mock()
         self.owner.save_app_state = Mock()
-        self.owner.async_execute_controller_inspection = AsyncMock()
+        self.owner.async_note_control_access_succeeded = AsyncMock()
+        self.owner.resume_disconnect_timer = Mock()
+
+        async def inspect(read: Any) -> None:
+            await read(self.ctrl)
+
+        self.owner.async_execute_controller_inspection = AsyncMock(side_effect=inspect)
         self.bed_type, self.layout, self.name = bed_type, layout, name
 
     async def build(self) -> Any:

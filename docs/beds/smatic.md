@@ -114,15 +114,14 @@ is shorter than six bytes. The app offers no controls for those either.
 #### Controls
 
 **Shoulder firmness** and **Hip firmness** go from 1 (soft) to 20 (firm). They
-show the level read when connecting, then the last one sent. The app never decodes
+show the level last read, then the last one sent. The app never decodes
 a read after a write, because the two scales differ. If the mattress returns the
-last frame it was sent on the next connection, Home Assistant recognizes it and
-keeps the level.
+last frame it was sent, Home Assistant recognizes it and keeps the level.
 
 **Recalibrate mattress** asks for confirmation, because it moves the mattress. It
 is sent once. **Calibrating** stays on until the mattress reports the end or
-disconnects, and firmness changes give an error meanwhile. Both zones then show 1,
-as in the app. If the mattress reports nothing within 5 seconds, the button gives
+disconnects, and firmness changes give an error meanwhile. Home Assistant then
+reads both levels again. If the mattress reports nothing within 5 seconds, the button gives
 an error.
 
 In the app, **Sync** sends the same firmness to several mattresses. In a combined

@@ -279,6 +279,27 @@ async def test_the_setup_channel_is_optional_but_a_refused_link_is_not():
             assert bed.writes == [(LEVEL, "0100")]
 
 
+async def test_only_an_accepted_command_ends_a_pairing_repair():
+    error = BleakError("Insufficient Authentication")
+    with virtual_clock():
+        bed = Bed(EMMA, "emma_motion_v2")
+        await bed.build()
+        bed.client.write_gatt_char.side_effect = error
+        with pytest.raises(BleakError, match="Authentication"):
+            await bed.connect()
+        bed = await connected()
+        accepted = bed.owner.async_note_control_access_succeeded
+        assert not bed.ctrl.startup_verifies_control_access
+        accepted.assert_not_awaited()
+        bed.client.write_gatt_char.side_effect = error
+        with pytest.raises(BleakError):
+            await bed.button("emma_motion_hip_softer").async_press()
+        accepted.assert_not_awaited()
+        bed.client.write_gatt_char.side_effect = None
+        await bed.button("emma_motion_hip_softer").async_press()
+        accepted.assert_awaited_once()
+
+
 async def test_another_receiver_is_refused():
     bed = Bed(EMMA, "neuma")
     await bed.build()

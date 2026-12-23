@@ -83,6 +83,11 @@ class EmmaMotionController(MattressController):
     def protocol_diagnostics(self) -> dict[str, object]:
         return {"hardware": self._link.hardware.name if self._link else None}
 
+    @property
+    def startup_verifies_control_access(self) -> bool:
+        # The mattress can accept a subscription and still refuse a command.
+        return False
+
     def _format_command_trace_payload(self, command: bytes) -> dict[str, Any] | None:
         # Nothing sent here is private.
         return BedController._format_command_trace_payload(self, command)
@@ -105,7 +110,9 @@ class EmmaMotionController(MattressController):
                 await self._write(
                     link, app.Command(wire.SETUP, wire.INVENTORY_REQUEST), startup=True
                 )
-            except BleakError, TimeoutError:
+            except (BleakError, TimeoutError) as err:
+                if is_ble_authentication_error(err):
+                    raise
                 _LOGGER.debug("Emma Motion inventory request failed", exc_info=True)
 
     async def start_notify(self, callback: Callable[[str, float], None] | None = None) -> None:
@@ -221,8 +228,14 @@ class EmmaMotionController(MattressController):
         if char is None:
             raise BedNotConnectedError("emma_motion_receiver")
 
+        written = False
+
         def check() -> None:
             self._live(link)
+
+        def accepted() -> None:
+            nonlocal written
+            written = True
 
         await self._write_gatt_with_retry(
             command.characteristic,
@@ -232,11 +245,14 @@ class EmmaMotionController(MattressController):
             expected_client=link.client,
             before_write=check,
             on_submit=on_submit,
+            on_write=accepted,
             settle_write=True,
             write_timeout=app.WRITE_TIMEOUT,
             track_command_write=not startup,
             cancel_event=asyncio.Event() if startup else None,
         )
+        if written and not startup:
+            await self._coordinator.async_note_control_access_succeeded()
 
     async def set_smart_mode(self, on: bool) -> None:
         """The mattress only toggles, so the reported state decides whether to send."""
