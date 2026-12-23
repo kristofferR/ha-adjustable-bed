@@ -3183,3 +3183,226 @@ def test_sofasis_routes(sid: str) -> None:
         for unit in motors(setup.receiver_options["units"]) for act in ("FWD", "REV", "STOP")
     }
     assert reached == expected
+
+
+@pytest.mark.parametrize(
+    ("sid", "expected_keys"),
+    [
+        (
+            "suta_intretech",
+            {
+                0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08,
+                0x09, 0x0A, 0x0B, 0x0C, 0x0D, 0x0E, 0x0F, 0x10, 0x11, 0x12, 0x13, 0x15,
+            },
+        ),
+        (
+            "suta_intretech:500i",
+            {
+                0x03, 0x04, 0x07, 0x08,
+                0x0C, 0x0D, 0x12, 0x14, 0x15, 0x1A, 0x20, 0x21, 0x22, 0x23, 0x24,
+            },
+        ),
+        (
+            "suta_intretech:legacy_900i",
+            {
+                0x000001, 0x000002, 0x000004, 0x000008, 0x000010, 0x000020, 0x000040, 0x000080,
+                0x000100, 0x000200, 0x000400, 0x000800, 0x001000, 0x002000, 0x004000,
+                0x008000, 0x010000, 0x020000, 0x040000, 0x200000, 0x000000,
+            },
+        ),
+        (
+            "suta_intretech:legacy_500i",
+            {
+                0x000004, 0x000008, 0x000040, 0x000080,
+                0x000100, 0x000200, 0x000400, 0x000800, 0x001000, 0x002000,
+                0x008000, 0x020000, 0x100000, 0x200000, 0x400000, 0x000000,
+            },
+        ),
+    ],
+)
+def test_suta_intretech_routes(sid: str, expected_keys: set[int]) -> None:
+    """Every key in a SUTA (Intretech) model layout reaches the wire in its full snapshot."""
+    from scripts import wire_contract, wire_store
+
+    snapshot = wire_store.load(family="suta_intretech")
+    trace = wire_contract.timeline(snapshot["scenarios"][sid], snapshot["chars"], 0)
+    payloads = [op.payload for op in trace.operations if op.kind != "notify"]
+    if ":legacy_" in sid:
+        reached = {(p[2] << 16) | (p[3] << 8) | p[4] for p in payloads if len(p) == 5 and p[0] == 0x01}
+    else:
+        reached = {p[4] for p in payloads if len(p) >= 8 and p[0] == 0xAF and p[3] == 0x22 and p[5] == 0x02}
+    assert not expected_keys - reached, f"{sid} missing keys: {sorted(hex(k) for k in expected_keys - reached)}"
+
+
+@pytest.mark.parametrize(
+    ("model", "intretech", "expected_motors", "expected_keys"),
+    [
+        (
+            "suta_200i",
+            True,
+            ("back", "legs"),
+            {0x03, 0x04, 0x07, 0x08, 0x0C, 0x0D, 0x15},
+        ),
+        (
+            "suta_800l",
+            True,
+            ("back", "lumbar", "legs"),
+            {
+                0x03, 0x04, 0x05, 0x06, 0x07, 0x08,
+                0x09, 0x0A, 0x0B, 0x0C, 0x0D, 0x0E, 0x0F, 0x10, 0x11, 0x12, 0x13, 0x15,
+            },
+        ),
+        (
+            "suta_800h",
+            True,
+            ("head", "back", "legs"),
+            {
+                0x01, 0x02, 0x03, 0x04, 0x07, 0x08,
+                0x09, 0x0A, 0x0B, 0x0C, 0x0D, 0x0E, 0x0F, 0x10, 0x11, 0x12, 0x13, 0x15,
+            },
+        ),
+        (
+            "suta_200i",
+            False,
+            ("back", "legs"),
+            {0x000004, 0x000008, 0x000040, 0x000080, 0x000800, 0x001000, 0x200000, 0x000000},
+        ),
+        (
+            "suta_800l",
+            False,
+            ("head", "back", "lumbar", "legs"),
+            {
+                0x000001, 0x000002, 0x000004, 0x000008, 0x000010, 0x000020, 0x000040, 0x000080,
+                0x000100, 0x000200, 0x000400, 0x000800, 0x001000, 0x002000, 0x004000,
+                0x008000, 0x010000, 0x020000, 0x040000, 0x200000, 0x000000,
+            },
+        ),
+        (
+            "suta_800h",
+            False,
+            ("head", "back", "lumbar", "legs"),
+            {
+                0x000001, 0x000002, 0x000004, 0x000008, 0x000010, 0x000020, 0x000040, 0x000080,
+                0x000100, 0x000200, 0x000400, 0x000800, 0x001000, 0x002000, 0x004000,
+                0x008000, 0x010000, 0x020000, 0x040000, 0x200000, 0x000000,
+            },
+        ),
+    ],
+)
+def test_suta_intretech_remaining_layouts_reachability(
+    model: str,
+    intretech: bool,
+    expected_motors: tuple[str, ...],
+    expected_keys: set[int],
+) -> None:
+    """Verify 200i, 800l and 800h expose only their layout controls and reach every layout key."""
+    from types import SimpleNamespace
+    from unittest.mock import MagicMock
+
+    from bleak.backends.characteristic import BleakGATTCharacteristic
+
+    from custom_components.adjustable_bed.beds.suta_intretech.controller import (
+        SutaIntretechController,
+    )
+    from custom_components.adjustable_bed.codec import suta_intretech as wire
+    from custom_components.adjustable_bed.profiles import suta_intretech as app
+
+    async def exercise() -> tuple[SutaIntretechController, set[int]]:
+        address = "A4:0D:BC:22:33:44" if intretech else "AA:BB:CC:22:33:44"
+        layout = app.resolve_layout(model, None, intretech=intretech)
+
+        writer = MagicMock(spec=BleakGATTCharacteristic)
+        writer.uuid = wire.WRITE_CHAR_UUID
+        writer.handle = 12
+        writer.properties = ["write", "write-without-response"]
+        notifier = MagicMock(spec=BleakGATTCharacteristic)
+        notifier.uuid = wire.NOTIFY_CHAR_UUID
+        notifier.handle = 14
+        notifier.properties = ["notify"]
+        service = MagicMock()
+        service.uuid = wire.SERVICE_UUID
+        service.characteristics = [writer, notifier]
+        service.get_characteristic.side_effect = lambda u: (
+            writer if u.lower() == wire.WRITE_CHAR_UUID else notifier if u.lower() == wire.NOTIFY_CHAR_UUID else None
+        )
+
+        sent: list[bytes] = []
+
+        class _Client:
+            is_connected = True
+            services = [service]
+
+            async def start_notify(self, _char, _cb) -> None:
+                pass
+
+            async def write_gatt_char(self, _char, data: bytes, response: bool = False) -> None:
+                del response
+                sent.append(bytes(data))
+
+        coordinator = MagicMock()
+        coordinator.hass = SimpleNamespace(data={})
+        coordinator.address = address
+        coordinator.client = _Client()
+        coordinator.connection_generation = 1
+        coordinator.cancel_command = asyncio.Event()
+        coordinator.disable_angle_sensing = not intretech
+        coordinator.motor_pulse_count = 1
+        coordinator.motor_pulse_delay_ms = 120
+        coordinator.entry = MagicMock()
+        coordinator.entry.data = {}
+        coordinator.controller_state = {}
+
+        ctrl = SutaIntretechController(
+            coordinator,
+            layout=layout,
+            intretech=intretech,
+            capability_snapshot={"bed_count": 2, "fw_minor": 22} if intretech else None,
+        )
+        await ctrl.start_notify()
+        assert ctrl._link is not None
+        ctrl._link.ready = True
+
+        # Exercise every exposed control on this layout (zero-sleep hold to stay fast).
+        original_pace = app.MIN_INTER_FRAME_MS
+        app.MIN_INTER_FRAME_MS = 0
+        try:
+            for control in ctrl.held_control_options:
+                await ctrl.hold_control(control, 1)
+            await ctrl.preset_flat()
+            await ctrl.preset_zero_g()
+            await ctrl.program_zero_g_confirmed()
+            for slot in range(1, ctrl.memory_slot_count + 1):
+                await ctrl.preset_memory(slot)
+                await ctrl.program_memory_confirmed(slot)
+            if ctrl.supports_massage:
+                await ctrl.massage_head_toggle()
+                await ctrl.massage_foot_toggle()
+                if ctrl.supports_massage_mode_step_control:
+                    await ctrl.massage_mode_step()
+                await ctrl.massage_timer_step()
+            if ctrl.supports_light_toggle_control:
+                await ctrl.lights_toggle()
+        finally:
+            app.MIN_INTER_FRAME_MS = original_pace
+
+        if intretech:
+            keys = {p[4] for p in sent if len(p) >= 8 and p[0] == 0xAF and p[3] == 0x22 and p[5] == 0x02}
+        else:
+            keys = {(p[2] << 16) | (p[3] << 8) | p[4] for p in sent if len(p) == 5 and p[0] == 0x01}
+        return ctrl, keys
+
+    ctrl, reached = asyncio.run(exercise())
+    assert tuple(spec.key for spec in ctrl.motor_control_specs) == expected_motors
+    assert ctrl.has_lumbar_support is ("lumbar" in expected_motors)
+    assert [spec.position_key for spec in ctrl.position_number_specs] == (
+        ([axis for axis in ("head", "back", "legs") if axis in expected_motors]) if intretech else []
+    )
+    assert ctrl.memory_slot_count == (0 if model == "suta_200i" else 2)
+    assert ctrl.supports_massage is (model != "suta_200i")
+    assert ctrl.supports_light_toggle_control is (model != "suta_200i")
+    assert ctrl.supports_automatic_light is (intretech and model in ("suta_800l", "suta_800h"))
+    assert reached == expected_keys, (
+        f"{model} (intretech={intretech}) keys mismatch: "
+        f"missing={sorted(hex(k) for k in expected_keys - reached)}, "
+        f"extra={sorted(hex(k) for k in reached - expected_keys)}"
+    )

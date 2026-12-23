@@ -61,7 +61,8 @@
           "read_positions": "Read bed position",
           "connection_mode": "Bluetooth connection",
           "idle_disconnect_seconds": "Seconds to stay connected",
-          "richmat_hardware_pairing": "Hardware pairing"
+          "richmat_hardware_pairing": "Hardware pairing",
+          "suta_intretech_pin": "Bluetooth PIN"
         },
         "data_description": {
           "motor_count": "How many motors the bed has. If the app has 2M, 3M and 4M screens, choose the screen you use.",
@@ -89,7 +90,8 @@
           "connection_mode": "How long Home Assistant keeps the Bluetooth link after a command. Most beds accept one connection at a time, so releasing it lets the remote and the bed's app connect again.",
           "idle_disconnect_seconds": "How long the link stays open after the last command, from 1 to 300 seconds.",
           "has_massage": "Show the massage controls.",
-          "richmat_hardware_pairing": "This bed needs a pairing step on the hardware before it answers an app. Hold Head Down and Foot Up on the remote, press the Pair button on the control box, then press the button on the C8 Bluetooth module. You only do this once."
+          "richmat_hardware_pairing": "This bed needs a pairing step on the hardware before it answers an app. Hold Head Down and Foot Up on the remote, press the Pair button on the control box, then press the button on the C8 Bluetooth module. You only do this once.",
+          "suta_intretech_pin": "Six-digit Bluetooth PIN for SUTA (Intretech) beds (MAC prefix A4:0D:BC). Leave empty to use the factory default 123456."
         },
         "sections": {
           "advanced": {
@@ -794,7 +796,8 @@
           "bryte_license": "Existing Bryte authorization input",
           "bryte_registered": "This mattress has an assigned bed ID",
           "bryte_developer": "Enable local development controls",
-          "bryte_environment": "Bed environment"
+          "bryte_environment": "Bed environment",
+          "suta_intretech_pin": "Bluetooth PIN"
         },
         "data_description": {
           "dandy_home_confirmed_address": "Confirm only if the DANDY HOME Android app already moves the head and foot of this exact single-address receiver. The Bluetooth connection check verifies the write channel.",
@@ -912,7 +915,8 @@
           "bryte_license": "Enter the local authorization input you are entitled to use for your mattress. Software 4.0 and later requires it. Leave blank for earlier software. Home Assistant stores this with the entry.",
           "bryte_registered": "Enable feature package checks for a registered mattress. No account details or ID are needed.",
           "bryte_developer": "Only enable if you use the app’s development controls. These can change occupancy and pressure reporting.",
-          "bryte_environment": "Leave Production selected unless your bed was assigned a different environment. This checks the bed without changing it."
+          "bryte_environment": "Leave Production selected unless your bed was assigned a different environment. This checks the bed without changing it.",
+          "suta_intretech_pin": "Six-digit Bluetooth PIN for SUTA (Intretech) beds (MAC prefix A4:0D:BC). Leave empty to use the factory default 123456."
         },
         "sections": {
           "advanced": {
@@ -1581,7 +1585,8 @@
       "homelink_invalid": "Confirm ownership, check the family key or ID and enter either an unused network address for an existing bed or the device ID for registration. Check that another setup does not own this device or address.",
       "ai_mattress_name": "Enter the full Bluetooth device name for a supported AI MATTRESS model. Check the capitalization and suffix.",
       "ibedflex_code": "The mattress refused this bed key. Check it and try again.",
-      "sleepyq_account": "Enter the full phone number, digits only, such as an 11-digit Chinese mobile number. Shorter numbers do not fit the bed's clock message."
+      "sleepyq_account": "Enter the full phone number, digits only, such as an 11-digit Chinese mobile number. Shorter numbers do not fit the bed's clock message.",
+      "suta_intretech_invalid_pin": "PIN must be empty or exactly six digits."
     }
   },
   "options": {
@@ -1786,7 +1791,8 @@
           "bryte_license": "Existing Bryte authorization input",
           "bryte_registered": "This mattress has an assigned bed ID",
           "bryte_developer": "Enable local development controls",
-          "bryte_environment": "Bed environment"
+          "bryte_environment": "Bed environment",
+          "suta_intretech_pin": "Bluetooth PIN"
         },
         "data_description": {
           "dandy_home_confirmed_address": "Confirm only if the DANDY HOME Android app already moves the head and foot of this exact single-address receiver. The Bluetooth connection check verifies the write channel.",
@@ -1941,7 +1947,8 @@
           "bryte_license": "Enter the local authorization input you are entitled to use for your mattress. Software 4.0 and later requires it. Leave blank for earlier software. Home Assistant stores this with the entry.",
           "bryte_registered": "Enable feature package checks for a registered mattress. No account details or ID are needed.",
           "bryte_developer": "Only enable if you use the app’s development controls. These can change occupancy and pressure reporting.",
-          "bryte_environment": "Leave Production selected unless your bed was assigned a different environment. This checks the bed without changing it."
+          "bryte_environment": "Leave Production selected unless your bed was assigned a different environment. This checks the bed without changing it.",
+          "suta_intretech_pin": "Six-digit Bluetooth PIN for SUTA (Intretech) beds (MAC prefix A4:0D:BC). Leave empty to use the factory default 123456."
         }
       },
       "remove_bond": {
@@ -2167,7 +2174,8 @@
           "bryte_license": "Existing Bryte authorization input",
           "bryte_registered": "This mattress has an assigned bed ID",
           "bryte_developer": "Enable local development controls",
-          "bryte_environment": "Bed environment"
+          "bryte_environment": "Bed environment",
+          "suta_intretech_pin": "Bluetooth PIN"
         },
         "data_description": {
           "dandy_home_confirmed_address": "Confirm only if the DANDY HOME Android app already moves the head and foot of this exact single-address receiver. The Bluetooth connection check verifies the write channel.",
@@ -2312,7 +2320,8 @@
           "bryte_license": "Enter the local authorization input you are entitled to use for your mattress. Software 4.0 and later requires it. Leave blank for earlier software. Home Assistant stores this with the entry.",
           "bryte_registered": "Enable feature package checks for a registered mattress. No account details or ID are needed.",
           "bryte_developer": "Only enable if you use the app’s development controls. These can change occupancy and pressure reporting.",
-          "bryte_environment": "Leave Production selected unless your bed was assigned a different environment. This checks the bed without changing it."
+          "bryte_environment": "Leave Production selected unless your bed was assigned a different environment. This checks the bed without changing it.",
+          "suta_intretech_pin": "Six-digit Bluetooth PIN for SUTA (Intretech) beds (MAC prefix A4:0D:BC). Leave empty to use the factory default 123456."
         }
       },
       "right_settings": {
@@ -2487,7 +2496,8 @@
           "bryte_license": "Existing Bryte authorization input",
           "bryte_registered": "This mattress has an assigned bed ID",
           "bryte_developer": "Enable local development controls",
-          "bryte_environment": "Bed environment"
+          "bryte_environment": "Bed environment",
+          "suta_intretech_pin": "Bluetooth PIN"
         },
         "data_description": {
           "dandy_home_confirmed_address": "Confirm only if the DANDY HOME Android app already moves the head and foot of this exact single-address receiver. The Bluetooth connection check verifies the write channel.",
@@ -2632,7 +2642,8 @@
           "bryte_license": "Enter the local authorization input you are entitled to use for your mattress. Software 4.0 and later requires it. Leave blank for earlier software. Home Assistant stores this with the entry.",
           "bryte_registered": "Enable feature package checks for a registered mattress. No account details or ID are needed.",
           "bryte_developer": "Only enable if you use the app’s development controls. These can change occupancy and pressure reporting.",
-          "bryte_environment": "Leave Production selected unless your bed was assigned a different environment. This checks the bed without changing it."
+          "bryte_environment": "Leave Production selected unless your bed was assigned a different environment. This checks the bed without changing it.",
+          "suta_intretech_pin": "Six-digit Bluetooth PIN for SUTA (Intretech) beds (MAC prefix A4:0D:BC). Leave empty to use the factory default 123456."
         }
       },
       "estimated_positions": {
@@ -2860,7 +2871,8 @@
       "homelink_confirm": "Select a saved position and confirm the change.",
       "homelink_name": "Enter a name of up to 12 ASCII or six Japanese characters.",
       "homelink_unavailable": "Wait until the bed reports its angles.",
-      "sleepyq_account": "Enter the full phone number, digits only, such as an 11-digit Chinese mobile number. Shorter numbers do not fit the bed's clock message."
+      "sleepyq_account": "Enter the full phone number, digits only, such as an 11-digit Chinese mobile number. Shorter numbers do not fit the bed's clock message.",
+      "suta_intretech_invalid_pin": "PIN must be empty or exactly six digits."
     },
     "progress": {
       "connecting": "Connecting over Bluetooth…",
@@ -6920,6 +6932,9 @@
       },
       "stareep_refresh": {
         "name": "Refresh alarms and bedtime"
+      },
+      "suta_intretech_refresh_diagnostics": {
+        "name": "Refresh electronic diagnostics"
       }
     },
     "cover": {
@@ -11476,6 +11491,18 @@
       },
       "stareep_music_remaining": {
         "name": "Music time left"
+      },
+      "suta_intretech_lumbar_extension": {
+        "name": "Lumbar extension"
+      },
+      "suta_intretech_firmware_version": {
+        "name": "Firmware version"
+      },
+      "suta_intretech_bed_count": {
+        "name": "Split bed count"
+      },
+      "suta_intretech_massage_timer": {
+        "name": "Massage timer"
       }
     },
     "light": {
@@ -13203,6 +13230,42 @@
       },
       "stareep_child_lock": {
         "name": "Child lock"
+      },
+      "suta_intretech_left_control_box": {
+        "name": "Left control box"
+      },
+      "suta_intretech_left_remote": {
+        "name": "Left remote"
+      },
+      "suta_intretech_left_head_actuator": {
+        "name": "Left head actuator"
+      },
+      "suta_intretech_left_lumbar_actuator": {
+        "name": "Left lumbar actuator"
+      },
+      "suta_intretech_left_back_actuator": {
+        "name": "Left back actuator"
+      },
+      "suta_intretech_left_foot_actuator": {
+        "name": "Left foot actuator"
+      },
+      "suta_intretech_right_control_box": {
+        "name": "Right control box"
+      },
+      "suta_intretech_right_remote": {
+        "name": "Right remote"
+      },
+      "suta_intretech_right_head_actuator": {
+        "name": "Right head actuator"
+      },
+      "suta_intretech_right_lumbar_actuator": {
+        "name": "Right lumbar actuator"
+      },
+      "suta_intretech_right_back_actuator": {
+        "name": "Right back actuator"
+      },
+      "suta_intretech_right_foot_actuator": {
+        "name": "Right foot actuator"
       }
     },
     "number": {
@@ -17423,6 +17486,14 @@
           "in_order": "In order",
           "repeat_track": "Repeat one track",
           "shuffle": "Shuffle"
+        }
+      },
+      "suta_intretech_controlled_side": {
+        "name": "Controlled side",
+        "state": {
+          "both": "Both",
+          "left": "Left",
+          "right": "Right"
         }
       }
     },
@@ -23552,6 +23623,62 @@
           "name": "Temperature"
         }
       }
+    },
+    "suta_intretech_change_pin": {
+      "name": "SUTA (Intretech): change Bluetooth PIN",
+      "description": "Change the six-digit Bluetooth PIN on a SUTA (Intretech) bed, store it on the entry and reconnect with the new PIN.",
+      "fields": {
+        "device_id": {
+          "name": "Bed",
+          "description": "The SUTA (Intretech) bed to update."
+        },
+        "side": {
+          "name": "Side",
+          "description": "Side of a paired bed."
+        },
+        "suta_intretech_pin": {
+          "name": "New PIN",
+          "description": "New six-digit Bluetooth PIN."
+        },
+        "suta_intretech_pin_confirmation": {
+          "name": "Confirm new PIN",
+          "description": "Re-enter the new six-digit Bluetooth PIN."
+        },
+        "confirmed": {
+          "name": "Confirm PIN change",
+          "description": "Confirm changing the bed's Bluetooth PIN."
+        }
+      }
+    },
+    "suta_intretech_alarm": {
+      "name": "SUTA (Intretech): manage stored alarms",
+      "description": "List stored wake alarms from a SUTA (Intretech) bed or delete one slot.",
+      "fields": {
+        "device_id": {
+          "name": "Bed",
+          "description": "The SUTA (Intretech) bed to query or update."
+        },
+        "side": {
+          "name": "Side",
+          "description": "Side of a paired bed."
+        },
+        "action": {
+          "name": "Action",
+          "description": "List stored alarms or delete one slot."
+        },
+        "slot": {
+          "name": "Alarm slot",
+          "description": "Slot number to delete (1 to 3)."
+        },
+        "bed_side": {
+          "name": "Alarm side",
+          "description": "Bed side targeted when deleting an alarm on a split bed."
+        },
+        "confirmed": {
+          "name": "Confirm deletion",
+          "description": "Required when deleting a stored alarm."
+        }
+      }
     }
   },
   "exceptions": {
@@ -27466,6 +27593,45 @@
     },
     "stareep_heating_timer": {
       "message": "Choose a start time, an end time, at least one weekday and a temperature for the heating timer."
+    },
+    "suta_intretech_gatt": {
+      "message": "The bed does not expose the expected SUTA (Intretech) Bluetooth control characteristics."
+    },
+    "suta_intretech_pin_rejected": {
+      "message": "The SUTA (Intretech) bed rejected the six-digit PIN. Update the PIN in Reconfigure."
+    },
+    "suta_intretech_pin_timeout": {
+      "message": "The SUTA (Intretech) bed did not answer the PIN verification request in time."
+    },
+    "suta_intretech_pin_invalid": {
+      "message": "PIN must be exactly six digits."
+    },
+    "suta_intretech_pin_change_rejected": {
+      "message": "The SUTA (Intretech) bed rejected the new PIN."
+    },
+    "suta_intretech_pin_change_timeout": {
+      "message": "The SUTA (Intretech) bed did not confirm the PIN change in time."
+    },
+    "suta_intretech_name_invalid": {
+      "message": "Bluetooth name must be 1 to 6 ASCII letters or digits."
+    },
+    "suta_intretech_rename_rejected": {
+      "message": "The SUTA (Intretech) bed rejected the new Bluetooth name."
+    },
+    "suta_intretech_rename_timeout": {
+      "message": "The SUTA (Intretech) bed did not confirm the Bluetooth rename in time."
+    },
+    "suta_intretech_alarm_rejected": {
+      "message": "The SUTA (Intretech) bed rejected the alarm update."
+    },
+    "suta_intretech_alarm_timeout": {
+      "message": "The SUTA (Intretech) bed did not confirm the alarm update in time."
+    },
+    "suta_intretech_alarm_ambiguous": {
+      "message": "Reconnect to the SUTA (Intretech) bed before changing alarms again because an earlier alarm update was not confirmed."
+    },
+    "suta_intretech_alarm_slot_invalid": {
+      "message": "Alarm slot must be 1, 2 or 3."
     }
   },
   "issues": {
@@ -30222,6 +30388,12 @@
         "right_thigh": "Right side thigh",
         "right_calf": "Right side calf",
         "right_overall": "Right side overall"
+      }
+    },
+    "suta_intretech_alarm_action": {
+      "options": {
+        "list": "List stored alarms",
+        "delete": "Delete stored alarm"
       }
     }
   }

@@ -38,6 +38,7 @@ from .const import (
     CONF_QMS_TRIMIX_RECEIVER,
     CONF_RIZE_AVIADA_RECEIVER,
     CONF_STAREEP_RECEIVER,
+    CONF_SUTA_INTRETECH_PIN,
     CONF_TEMPUR_CHINA_CONFIRMED_ADDRESS,
     CONF_TSI_RFP_RECEIVER,
     CONF_ZINUS_RECEIVER,
@@ -58,6 +59,7 @@ REDACTED = "**REDACTED**"
 _CREDENTIAL_KEYS = {
     CONF_JENSEN_PIN,
     CONF_OCTO_PIN,
+    CONF_SUTA_INTRETECH_PIN,
     CONF_PAIRLINK_PASSWORD_HEX,
     CONF_PAIRLINK_PASSWORD_TEXT,
     "bryte_license",
@@ -78,6 +80,7 @@ _CREDENTIAL_KEYS = {
     "sleepyq_account",
     "ibedflex_user_code",
     "octo_pin_confirmation",
+    "suta_intretech_pin_confirmation",
     "authcode",
     "authtoken",
     "token",

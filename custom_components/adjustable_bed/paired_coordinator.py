@@ -30,7 +30,7 @@ from collections.abc import (
     Mapping,
 )
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, Final
 
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
@@ -50,6 +50,7 @@ from .command_scheduler import (
     HoldLease,
     HoldWindows,
     command_resources,
+    resources_overlap,
 )
 from .command_target import (
     capture_command_targets,
@@ -73,6 +74,7 @@ from .const import (
     BED_TYPE_RICHMAT_CLASSIC_APPS,
     BED_TYPE_SECRET_MOTIONBED,
     BED_TYPE_SLEEP_NUMBER,
+    BED_TYPE_SUTA_INTRETECH,
     BED_TYPE_XPBASE,
     CONF_BED_TYPE,
     CONF_PAIR_ID,
@@ -112,6 +114,13 @@ if TYPE_CHECKING:
     from .coordinator import AdjustableBedCoordinator
 
 _LOGGER = logging.getLogger(__name__)
+
+# Single-address protocols that publish side-prefixed position keys
+# (``left_<axis>`` / ``right_<axis>``) on the shared coordinator so Left and
+# Right feedback never collide.
+_SIDE_PREFIXED_POSITION_BED_TYPES: Final = frozenset(
+    {BED_TYPE_SLEEP_NUMBER, BED_TYPE_SUTA_INTRETECH}
+)
 
 CommandFn = ControllerCommand
 
@@ -293,8 +302,12 @@ class PairedBedCoordinator:
 
     # ------------------------------------------------------------------ admission
     # Services capture and revalidate pair ownership around their own preflight.
-    def targets_for(self, side: str) -> list[PairTarget]:
-        return self._topology.targets_for(side)
+    def targets_for(self, side: str, *, split_both: bool = False) -> list[PairTarget]:
+        return self._topology.targets_for(side, split_both=split_both)
+
+    def splits_both_seek(self) -> bool:
+        """Whether a combined ``both`` position seek must run each side independently."""
+        return False
 
     def pair_cancel_generation(self, side: str, resources: Collection[str]) -> tuple[int, ...]:
         return self._admission.generation(side, self._topology.command_scope(resources))
@@ -357,6 +370,7 @@ class PairedBedCoordinator:
         expected_pair_generations: Mapping[str, tuple[int, ...]] | None = None,
         expected_stop_epochs: Mapping[str, int] | None = None,
         lease: HoldLease | None = None,
+        read_positions_after_operation: bool = True,
     ) -> None:
         """Run ``command_fn`` on the targeted side(s) with the both-failure contract.
 
@@ -369,6 +383,9 @@ class PairedBedCoordinator:
         targets_by_child = {
             id(child): target_side for target_side, child in self.targets_for(side)
         }
+        extra_kwargs: dict[str, Any] = {}
+        if not read_positions_after_operation:
+            extra_kwargs["read_positions_after_operation"] = False
 
         async def op(child: BedChild) -> None:
             target_side = targets_by_child[id(child)]
@@ -386,6 +403,7 @@ class PairedBedCoordinator:
                     resources=resources,
                     expected_stop_epoch=expected_stop_epoch,
                     lease=lease,
+                    **extra_kwargs,
                 )
             elif expected_stop_epoch is None:
                 await child.async_execute_controller_command(
@@ -394,6 +412,7 @@ class PairedBedCoordinator:
                     skip_disconnect=skip_disconnect,
                     resource=resource,
                     resources=resources,
+                    **extra_kwargs,
                 )
             else:
                 await child.async_execute_controller_command(
@@ -403,6 +422,7 @@ class PairedBedCoordinator:
                     resource=resource,
                     resources=resources,
                     expected_stop_epoch=expected_stop_epoch,
+                    **extra_kwargs,
                 )
 
         await self._run(
@@ -457,6 +477,7 @@ class PairedBedCoordinator:
         resources: Collection[str] | None = None,
         expected_pair_generations: Mapping[str, tuple[int, ...]] | None = None,
         expected_stop_epochs: Mapping[str, int] | None = None,
+        split_both: bool = False,
     ) -> None:
         """Run a child-specific operation with the paired failure contract."""
         if resource is not None and resources is not None:
@@ -470,6 +491,7 @@ class PairedBedCoordinator:
             resources=resources,
             expected_pair_generations=expected_pair_generations,
             expected_stop_epochs=expected_stop_epochs,
+            split_both=split_both,
         )
 
     def require_persistent_command_connection(self, child: BedChild, error_key: str) -> None:
@@ -514,6 +536,7 @@ class PairedBedCoordinator:
         expected_pair_generations: Mapping[str, tuple[int, ...]] | None = None,
         expected_stop_epochs: Mapping[str, int] | None = None,
         reservation_kind: CommandKind = CommandKind.GROUP,
+        split_both: bool = False,
     ) -> None:
         if resource is not None and resources is not None:
             raise ValueError("Pass resource or resources, not both")
@@ -524,7 +547,11 @@ class PairedBedCoordinator:
         )
         topology = self._topology
         command_scope = topology.command_scope(command_scope)
-        targets = topology.targets_for(side)
+        targets = (
+            topology.targets_for(side, split_both=True)
+            if split_both
+            else topology.targets_for(side)
+        )
         require_single_command_target(child for _, child in targets)
         if cancel_running and any(
             isinstance(controller := child.capability_controller, BedController)
@@ -553,17 +580,60 @@ class PairedBedCoordinator:
         # invalidates both sides of that physical stream.
         if cancel_running:
             cancel_targets = topology.cancellation_targets(targets)
+            cancel_sides = {target_side for target_side, _ in cancel_targets}
             for target_side, _child in cancel_targets:
                 admission.bump(target_side, command_scope)
             target_children = {child for _, child in cancel_targets}
             # The topology decides whether an overlapping active group or cycle
             # is preempted as a whole or left to finish while this one waits.
-            if any(
-                child in target_children for child in admission.active_children
-            ) and topology.preempts_active(command_scope):
+            # When sides have independent scopes, deduplicate by wrapper id so
+            # single-address left/right wrappers each cancel their own scope;
+            # on a shared command timer, one physical cancel covers both sides.
+            active_group = admission.active_group_targets
+            if active_group:
+                group_overlaps = any(
+                    active_side in cancel_sides for active_side, _ in active_group
+                )
+                group_children = list(
+                    {
+                        (
+                            active_child.operation_identity
+                            if topology.shared_command_timer
+                            else id(active_child)
+                        ): active_child
+                        for _, active_child in active_group
+                    }.values()
+                )
+            else:
+                group_overlaps = any(
+                    child in target_children for child in admission.active_children
+                )
+                group_children = list(admission.active_children)
+            if group_overlaps and topology.preempts_active(command_scope):
                 cancel_scope = admission.active_group_resources or command_scope
-                for child in list(admission.active_children):
+                for child in group_children:
                     child.request_command_cancel(resources=cancel_scope)
+            if (
+                not topology.shared_command_timer
+                and len({id(child) for _, child in targets}) > 1
+            ):
+                # Multi-target operations with side-scoped resources (such as
+                # split-Both seeks or non-native Both fan-out) may run one side
+                # before touching the other, so preempt overlapping in-flight
+                # single-side operations up front. Single-target replacements
+                # defer to their child scheduler to preserve queue bypass, and
+                # shared-timer receivers cancel both sides on the first write.
+                cancelled_singles: set[int] = set()
+                for active_side, active_child, active_resources in list(
+                    admission.active_single_targets.values()
+                ):
+                    if (
+                        active_side in cancel_sides
+                        and resources_overlap(active_resources, command_scope)
+                        and id(active_child) not in cancelled_singles
+                    ):
+                        cancelled_singles.add(id(active_child))
+                        active_child.request_command_cancel(resources=command_scope)
         entry_cancel = {s: admission.generation(s, command_scope) for s in target_sides}
 
         if (reservation_kind is not CommandKind.INSPECTION and cancel_running
@@ -978,8 +1048,8 @@ class SingleAddressSideCoordinator(EntityRuntimeView):
         self.hold_windows = HoldWindows()
         self._single_position_callbacks: set[Callable[[dict[str, float]], None]] = set()
         self._single_unregister_position_callback: Callable[[], None] | None = None
-        # Sleep Number reports explicitly side-owned axes.
-        if inner.bed_type == BED_TYPE_SLEEP_NUMBER:
+        # Sleep Number and SUTA (Intretech) report explicitly side-owned axes.
+        if inner.bed_type in _SIDE_PREFIXED_POSITION_BED_TYPES:
             self._single_unregister_position_callback = inner.register_position_callback(
                 lambda _positions: self._sync_position_state()
             )
@@ -1128,7 +1198,7 @@ class SingleAddressSideCoordinator(EntityRuntimeView):
             # Legacy P1 feedback cannot identify which half reported a position.
             return
         positions = self._single_inner.position_data
-        if self._single_inner.bed_type == BED_TYPE_SLEEP_NUMBER:
+        if self._single_inner.bed_type in _SIDE_PREFIXED_POSITION_BED_TYPES:
             prefix = f"{self._single_side}_"
             positions = {
                 key.removeprefix(prefix): value
@@ -1242,19 +1312,27 @@ class SingleAddressSideCoordinator(EntityRuntimeView):
         expected_stop_epoch: int | None = None,
         lease: HoldLease | None = None,
     ) -> None:
-        side_feedback = self._single_inner.bed_type == BED_TYPE_SLEEP_NUMBER
+        side_feedback = self._single_inner.bed_type in _SIDE_PREFIXED_POSITION_BED_TYPES
+        read_after_bound = side_feedback and read_positions_after_operation
 
         async def bound(controller: BedController) -> None:
             with controller.side_scope(self._single_side):
                 await command_fn(controller)
                 if (
-                    side_feedback
+                    read_after_bound
                     and not self._single_inner.disable_angle_sensing
                     and not self._single_inner.cancel_command.is_set()
                 ):
                     # Read under the same command lock and side binding. An unbound
                     # background read would query the default side after this returns.
-                    await self._single_inner._async_read_positions(controller)
+                    if self._single_side == SIDE_BOTH:
+                        for read_side in PAIR_SIDES:
+                            if self._single_inner.cancel_command.is_set():
+                                break
+                            with controller.side_scope(read_side):
+                                await self._single_inner._async_read_positions(controller)
+                    else:
+                        await self._single_inner._async_read_positions(controller)
 
         if side_feedback:
             read_positions_after_operation = False
@@ -1393,6 +1471,12 @@ class SingleAddressSideCoordinator(EntityRuntimeView):
 
             return bound
 
+        side_prefixed = self._single_inner.bed_type in _SIDE_PREFIXED_POSITION_BED_TYPES
+        feedback_key = (
+            f"{self._single_side}_{position_key}"
+            if side_prefixed and self._single_side in PAIR_SIDES
+            else None
+        )
         await self._single_inner.async_seek_position(
             position_key,
             target_angle,
@@ -1402,6 +1486,8 @@ class SingleAddressSideCoordinator(EntityRuntimeView):
             resources=self._scoped_command_resources(
                 resource=f"motor:{position_key}"
             ),
+            side=self._single_side,
+            feedback_key=feedback_key,
         )
         self._sync_position_state()
 
@@ -1546,6 +1632,35 @@ class SingleAddressPairedCoordinator(PairedBedCoordinator):
     async def async_connect(self) -> bool:
         return await self._single_inner.async_connect()
 
+    def splits_both_seek(self) -> bool:
+        return self._single_inner.bed_type in _SIDE_PREFIXED_POSITION_BED_TYPES
+
+    async def async_seek_position(
+        self,
+        position_key: str,
+        target_angle: float,
+        move_up_fn: CommandFn,
+        move_down_fn: CommandFn,
+        move_stop_fn: CommandFn,
+        *,
+        side: str = SIDE_BOTH,
+    ) -> None:
+        """Seek each logical side independently when feedback is side-scoped."""
+
+        async def op(child: BedChild) -> None:
+            await child.async_seek_position(
+                position_key, target_angle, move_up_fn, move_down_fn, move_stop_fn
+            )
+
+        split_both = side == SIDE_BOTH and self.splits_both_seek()
+        await self._run(
+            "seek",
+            side,
+            op,
+            resource=f"motor:{position_key}",
+            split_both=split_both,
+        )
+
     def _on_child_connection_change(self, connected: bool) -> None:
         super()._on_child_connection_change(connected)
         if not connected:
@@ -1553,7 +1668,7 @@ class SingleAddressPairedCoordinator(PairedBedCoordinator):
             if task is not None and not task.done():
                 task.cancel()
             return
-        if self._single_inner.bed_type != BED_TYPE_SLEEP_NUMBER:
+        if self._single_inner.bed_type not in _SIDE_PREFIXED_POSITION_BED_TYPES:
             return
         self._schedule_single_position_hydration()
 
@@ -1615,7 +1730,7 @@ class SingleAddressPairedCoordinator(PairedBedCoordinator):
                 and (current_task is None or not current_task.cancelling())
                 and not self._single_position_hydration_pause_count
                 and self._single_inner.is_connected
-                and self._single_inner.bed_type == BED_TYPE_SLEEP_NUMBER
+                and self._single_inner.bed_type in _SIDE_PREFIXED_POSITION_BED_TYPES
             ):
                 self._schedule_single_position_hydration()
 
@@ -1650,7 +1765,7 @@ class SingleAddressPairedCoordinator(PairedBedCoordinator):
         if (
             self._single_position_hydration_pause_count == 0
             and self._single_inner.is_connected
-            and self._single_inner.bed_type == BED_TYPE_SLEEP_NUMBER
+            and self._single_inner.bed_type in _SIDE_PREFIXED_POSITION_BED_TYPES
         ):
             self._schedule_single_position_hydration()
 

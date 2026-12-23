@@ -5155,6 +5155,9 @@
   "card_role": "up",
   "card_motor": "storage_platform"
  },
+ "button:suta_intretech_refresh_diagnostics": {
+  "card_section": "hidden"
+ },
  "button:suta_king_koil_alarms": {
   "card_section": "hidden"
  },
@@ -9075,6 +9078,9 @@
  "select:stareep_snore_sensitivity": {
   "card_section": "utility"
  },
+ "select:suta_intretech_controlled_side": {
+  "card_section": "motors"
+ },
  "select:suta_king_koil_massage_mode": {
   "card_section": "massage"
  },
@@ -11840,6 +11846,20 @@
  },
  "sensor:superior_sleep_timer_seconds": {
   "card_section": "hidden"
+ },
+ "sensor:suta_intretech_bed_count": {
+  "card_section": "hidden"
+ },
+ "sensor:suta_intretech_firmware_version": {
+  "card_section": "hidden"
+ },
+ "sensor:suta_intretech_lumbar_extension": {
+  "card_section": "motors",
+  "card_role": "position",
+  "card_motor": "lumbar"
+ },
+ "sensor:suta_intretech_massage_timer": {
+  "card_section": "massage"
  },
  "sensor:svane_firmware": {
   "card_section": "hidden"
