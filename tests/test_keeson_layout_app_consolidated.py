@@ -158,14 +158,13 @@ async def test_paired_group_local_edit_release_ownership(hass, monkeypatch, side
             assert result is error or error in getattr(result, "side_errors", {}).values()
         else:
             assert result is None
-        for s, (_coord, ctrl, client) in triples.items():
+        for s, (_coord, _ctrl, client) in triples.items():
             if s not in selected:
                 assert frames(client) == []
                 continue
             assert frames(client)[0] == LOCAL
-            assert ctrl._local_release_stop is None
             if ending == "stop":
-                assert frames(client) == [LOCAL]
+                assert frames(client) == [LOCAL, ZERO]
             elif ending == "replacement":
                 assert frames(client) == [LOCAL, bytes.fromhex("e5fe160100000005"), ZERO]
             else:
@@ -188,9 +187,8 @@ async def test_paired_normal_local_completion_retains_later_global_stop(hass, mo
     device = parent if side == "both" else devices[side]
     await call(hass, device, "hold_control", control="head_target_up", duration=0.2)
     await call(hass, device, "stop_all")
-    for s, (_coord, ctrl, client) in triples.items():
+    for s, (_coord, _ctrl, client) in triples.items():
         assert frames(client) == ([LOCAL, ZERO] if side in (s, "both") else [])
-        assert ctrl._local_release_stop is None
 
 
 @pytest.mark.parametrize(
@@ -313,10 +311,8 @@ async def test_row_copy_counts_java_utf16_units_without_overflow(hass, monkeypat
     assert packet[-1] == (~sum(packet[:-1])) & 255
 
 
-async def test_standalone_cover_stop_keeps_its_zero_after_a_local_edit(hass, monkeypatch):
-    """A cover's own Stop is a motor-scoped STOP admission (#516). It still sends
-    the remote zero after a local target edit; only the bed-wide STOP that
-    ends the edit is acknowledged by its target write."""
+async def test_every_stop_ends_a_local_edit_with_target_and_zero(hass, monkeypatch):
+    """Whether or not the Bluetooth write of the target took time."""
     coordinator, ctrl, client = await target(hass, monkeypatch)
     editing_started = asyncio.Event()
 
@@ -335,7 +331,7 @@ async def test_standalone_cover_stop_keeps_its_zero_after_a_local_edit(hass, mon
 
     for stop, expected in (
         (lambda: head.async_stop_cover(), [LOCAL, ZERO]),
-        (lambda: coordinator.async_stop_command(), [LOCAL]),
+        (lambda: coordinator.async_stop_command(), [LOCAL, ZERO]),
     ):
         client.write_gatt_char.reset_mock()
         editing_started.clear()
@@ -346,4 +342,3 @@ async def test_standalone_cover_stop_keeps_its_zero_after_a_local_edit(hass, mon
         await asyncio.wait_for(stop(), 2)
         await asyncio.wait_for(editing, 2)
         assert frames(client) == expected
-        assert ctrl._local_release_stop is None

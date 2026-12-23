@@ -50,6 +50,7 @@
     "galaxy:D1RM": {"bed_type": "galaxy", "protocol_variant": "D1RM", "layout_id": "galaxy"},
     "galaxy:E3RM": {"bed_type": "galaxy", "protocol_variant": "E3RM", "layout_id": "galaxy"},
     "galaxy:HNRN": {"bed_type": "galaxy", "protocol_variant": "HNRN", "layout_id": "galaxy"},
+    "galaxy:L2RN": {"bed_type": "galaxy", "protocol_variant": "L2RN", "layout_id": "galaxy"},
     "galaxy:RNRN/splitHead": {"bed_type": "galaxy", "protocol_variant": "RNRN/splitHead", "layout_id": "galaxy"},
     "galaxy:Y6RM": {"bed_type": "galaxy", "protocol_variant": "Y6RM", "layout_id": "galaxy"},
     "goodvibe": {"bed_type": "goodvibe", "rejected_selection": {"detail": "Choose the exact product in Good Vibe Sleep", "reason": "Good Vibe Sleep 2.0.1 routes product lookup through its selected catalog object and support gate. A shared W1 service does not supply a product."}},

@@ -213,6 +213,19 @@ async def test_light_level_reports_and_powers_the_light(
     assert coordinator.controller_state.get(LIGHT_LEVEL) == 32
 
 
+async def test_brightness_on_a_black_light_turns_it_on_in_white(
+    hass, mock_coordinator_connected, mock_bleak_client, enable_custom_integrations
+):
+    """Black at any brightness is dark, so the light must not be shown as on with it."""
+    entry = await _setup(hass, 5)
+    coordinator = hass.data[const.DOMAIN][entry.entry_id]
+    await coordinator.async_execute_controller_command(lambda c: c.set_light_color((0, 0, 0)))
+    assert coordinator.controller_state.get(UNDER_BED_LIGHTS_ON) is False
+    await coordinator.async_execute_controller_command(lambda c: c.set_light_level(32))
+    assert mock_bleak_client.write_gatt_char.call_args.args[1] == b"RGBSET 0:FFFFFF20"
+    assert coordinator.controller_state.get(UNDER_BED_LIGHTS_ON) is True
+
+
 async def test_massage_off_shows_zero_and_a_step_makes_the_level_unknown(
     hass, mock_coordinator_connected, mock_bleak_client, enable_custom_integrations
 ):

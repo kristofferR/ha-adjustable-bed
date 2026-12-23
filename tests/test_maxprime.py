@@ -458,6 +458,22 @@ async def test_alternate_save_never_holds_and_reply_gates_settings():
     assert not ctrl.supports_light_color_control
 
 
+@pytest.mark.parametrize("layout", ["ONRM", "THRM"])
+@pytest.mark.parametrize(
+    ("wire", "writes"), [("RAW", ["43", "6e"]), ("FRAMED", ["6e01003cab", "6e01006edd"])]
+)
+async def test_the_light_key_is_a_light_in_both_command_formats(layout, wire, writes):
+    ctrl, coordinator = controller(layout, wire=wire)
+    with virtual_clock():
+        await ctrl.start_notify()
+        coordinator.client.write_gatt_char.reset_mock()
+        assert ctrl.supports_lights
+        assert not any("light" in (b.name or "") for b in ctrl.controller_button_specs)
+        await ctrl.lights_toggle()
+        assert packets(coordinator) == writes
+        await ctrl.stop_notify()
+
+
 @pytest.mark.parametrize("legacy_first", [False, True])
 async def test_settings_batch_holds_checked_links_across_release_timeout(hass, legacy_first):
     make_first = connected_legacy if legacy_first else connected_coordinator

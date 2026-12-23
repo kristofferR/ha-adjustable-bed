@@ -260,6 +260,16 @@ async def test_presets_memory_save_and_repeat_cancel_survive_unrelated_actions()
     ]
 
 
+async def test_stop_on_a_new_connection_also_stops_a_preset_of_the_last_one():
+    _, client, bed = await connected()
+    with virtual_time(FakeClock()):
+        await bed.preset_flat()
+        await bed.async_discover_capabilities()  # A new connection starts without the preset.
+        client.write_gatt_char.reset_mock()
+        await bed.stop_all()
+    assert packets(client) == [encode(app.PROFILE, word) for word in (0x21000000, 0)]
+
+
 async def test_native_massage_choices_on_off_and_immediate_timer():
     coordinator, client, bed = await connected()
     choices = {spec.key: spec for spec in bed.controller_select_specs}

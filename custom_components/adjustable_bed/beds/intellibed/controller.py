@@ -516,7 +516,10 @@ class IntellibedController(ProfileExecution[Profile], BedController):
         def admitted() -> bool:
             return self._timer is task and current()
 
+        off = False
+
         async def turn_off(controller: BedController) -> None:
+            nonlocal off
             if controller is not self or not admitted():
                 return
             cancel = self._coordinator.cancel_command
@@ -524,13 +527,18 @@ class IntellibedController(ProfileExecution[Profile], BedController):
                 action = self.profile.actions[_LEVEL_ACTIONS[zone][0]]
                 with self.sent_state(massage_intensity(zone)(0), is_current=current):
                     await self._write_on_link(self.profile.encode(action), cancel, link, token)
+            off = not cancel.is_set()
 
         try:
             await asyncio.sleep(minutes * 60 + HHC_TIMER_FINISH_MS / 1000)
-            if admitted():
+            # The bed has no timer of its own. A motor's Stop drops whatever is
+            # queued behind the movement, this too, so ask until it went out.
+            while admitted() and not off:
                 await self._coordinator.async_execute_controller_command(
                     turn_off, cancel_running=False, kind=CommandKind.SAFETY, admit_if=admitted,
                 )
+                if not off:
+                    await asyncio.sleep(1)
         except (HomeAssistantError, TimeoutError) as error:
             _LOGGER.debug("Intellibed timer expiry did not finish: %s", error)
         finally:

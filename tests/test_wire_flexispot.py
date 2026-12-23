@@ -304,8 +304,8 @@ def test_banked_alarms_and_relative_controls(sid: str, instant: int) -> None:
     assert [t, n, "state", "flexispot_upper_massage", 6] in trace.published
     assert [t, n, "state", "massage_timer", 60 if sid == "ghostbed" else None] in trace.published
     if sid == _V3:
-        # Left angle uses the other side's sensitivity, even when its angle is high.
-        assert writes["select:left_angle=8"][0][1][4:10] == "350328"
+        # The right side keeps its high angle; the app would replace it with the sensitivity.
+        assert writes["select:left_angle=8"][0][1][4:10] == "350338"
         assert writes["select:right_angle=15"] == [(0, _FLEX["snore-3-9-9"])]
         for side, mask in (("left", 1), ("right", 2)):
             assert writes[f"switch:{side}_snore=on"] == [(0, _FLEX[f"snore-{mask}-9-9"])]

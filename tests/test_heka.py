@@ -24,6 +24,7 @@ from custom_components.adjustable_bed.codec import heka as wire
 from custom_components.adjustable_bed.codec import heka_report as report
 from custom_components.adjustable_bed.config_flow import AdjustableBedConfigFlow
 from custom_components.adjustable_bed.detection import detect_bed_type_detailed
+from custom_components.adjustable_bed.errors import BedNotConnectedError
 from custom_components.adjustable_bed.profiles import heka as app
 from custom_components.adjustable_bed.redaction import REDACTED
 from custom_components.adjustable_bed.services import async_register_services
@@ -305,6 +306,42 @@ async def test_base_stop_ends_massage_without_resetting_preferences_on_restart(m
         write.reset_mock()
         await bed.set_level("back", 2)
         write.assert_not_awaited()
+
+
+async def test_a_massage_the_bed_started_ends_on_screen_even_if_stop_came_meanwhile():
+    co, mattress = receiver()
+    bed = Electric(co, "l5")
+    co.controller = co.capability_controller = bed
+    bed._link = mattress._link
+
+    async def write(_char, data, **_kwargs):
+        if data == aidi.massage(1, 1, 2, 1):
+            co.cancel_command.set()
+
+    co.client.write_gatt_char.side_effect = write
+    with virtual_clock():
+        with pytest.raises(ServiceValidationError):
+            await bed.set_massage_timer(20)
+        assert bed.timer == 1
+        await asyncio.sleep(20 * 60 + 1)
+        assert bed.timer == -1
+    co.handle_controller_state_update.assert_any_call(MASSAGE_TIMER_MINUTES, 0)
+
+
+async def test_a_timer_write_that_ends_after_the_link_was_lost_starts_no_timer():
+    co, mattress = receiver()
+    bed = Electric(co, "l5")
+    co.controller = co.capability_controller = bed
+    bed._link = mattress._link
+
+    async def write(_char, data, **_kwargs):
+        if data == aidi.massage(1, 1, 2, 1):
+            bed.on_disconnect()
+
+    co.client.write_gatt_char.side_effect = write
+    with virtual_clock(), pytest.raises(BedNotConnectedError):
+        await bed.set_massage_timer(20)
+    assert bed.timer == -1
 
 
 @pytest.mark.parametrize(("model", "program", "failure"), [("l5", "Memory", 1), ("l7", "Reading", 2)])

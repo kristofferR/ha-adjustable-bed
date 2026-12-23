@@ -636,6 +636,31 @@ async def test_gvrm_keeps_head_only_old_getters_without_a_fake_save(clock, wire)
         await ctrl.press("foot_up")
 
 
+def test_gvrm_head_massage_keys_do_not_sound_like_movement():
+    ctrl, _ = controller("GVRM", "RAW")
+    listed = {spec.key: spec.name for spec in ctrl.controller_button_specs}
+    assert {key: listed[f"jerome_{key}"] for key in ("head_up", "head_down", "head_off")} == {
+        "head_up": "Head massage up", "head_down": "Head massage down",
+        "head_off": "Toggle head massage",
+    }
+
+
+async def test_a_corrected_name_keeps_its_released_key(clock):
+    """BERM's motor arrows were released under the memory names the app gives their codes."""
+    ctrl, coord = controller("BERM", "RAW")
+    listed = {spec.key: spec for spec in ctrl.controller_button_specs}
+    for key, name, code in (
+        ("m1", "Motor 3 up", "42"), ("save_m1", "Motor 3 down", "43"),
+        ("m2", "Motor 4 up", "44"), ("save_m2", "Motor 4 down", "45"),
+    ):
+        spec = listed[f"jerome_{key}"]
+        assert (spec.name, spec.requires_confirmation) == (name, False)
+        assert spec.hold is not None
+        coord.client.write_gatt_char.reset_mock()
+        await ctrl.press(key, keep=True, duration_ms=1)
+        assert packets(coord)[0] == code
+
+
 async def test_alarm_accounts_for_time_spent_connecting(clock, monkeypatch):
     from datetime import timedelta
 

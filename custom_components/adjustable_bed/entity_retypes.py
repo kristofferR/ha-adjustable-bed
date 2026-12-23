@@ -26,15 +26,21 @@ from homeassistant.helpers.start import async_at_started
 
 from .automation_references import entity_users
 from .const import (
+    BED_TYPE_BEDTECH_BED_CONTROL,
     BED_TYPE_DREAMSENSE,
+    BED_TYPE_KAIDI,
     BED_TYPE_MALOUF_LEGACY_OKIN,
     BED_TYPE_MALOUF_NEW_OKIN,
     BED_TYPE_OCTO,
+    BED_TYPE_ORTHO_FALCON,
+    BED_TYPE_ORTHO_FALCON_102,
     BED_TYPE_REVERIE,
     BED_TYPE_REVERIE_NIGHTSTAND,
     BED_TYPE_RICHMAT_CLASSIC_APPS,
+    BED_TYPE_RICHMAT_EASY_REST,
     BED_TYPE_RICHMAT_THOMAS,
     BED_TYPE_SCOTT_LIVING,
+    BED_TYPE_SMART_BASE,
     DOMAIN,
 )
 from .paired_coordinator import PairedBedCoordinator, entity_runtimes
@@ -42,6 +48,7 @@ from .paired_coordinator import PairedBedCoordinator, entity_runtimes
 if TYPE_CHECKING:
     from .beds.base import BedController
     from .coordinator import AdjustableBedCoordinator
+    from .entity_runtime import EntityRuntime
 
 
 @dataclass(frozen=True, slots=True)
@@ -80,7 +87,39 @@ def _tss_fixed_timer(controller: BedController, *, key: str) -> bool:
     )
 
 
+def _smart_base_layout(controller: BedController, *, product: str) -> bool:
+    from .beds.richmat.smart_base import SmartBaseController
+
+    return isinstance(controller, SmartBaseController) and controller.product == product
+
+
+_SMART_BASE_APPS: Final = frozenset(
+    {BED_TYPE_BEDTECH_BED_CONTROL, BED_TYPE_RICHMAT_EASY_REST, BED_TYPE_SMART_BASE}
+)
+
+def _maxprime_light(controller: BedController, *, color: bool) -> bool:
+    from .beds.richmat_classic.maxprime import MaxprimeController
+
+    return (
+        isinstance(controller, MaxprimeController)
+        and controller.supports_lights
+        and (controller.supports_light_color_control or controller.light_color_control_pending) is color
+    )
+
+
 RETYPES: Final[tuple[Retype, ...]] = (
+    # GVRM and BERM reuse codes that these apps' catalogs named after an earlier remote.
+    *(
+        Retype(
+            "button", old, domain, new, only_on=_SMART_BASE_APPS,
+            applies=partial(_smart_base_layout, product=product), identity_only=domain == "button",
+        )
+        for product, old, domain, new in (
+            ("GVRM", "preset_memory_1", "button", "preset_tv"),
+            ("GVRM", "preset_memory_2", "button", "preset_zero_g"),
+            ("BERM", "smart_base_motor_4_down", "cover", "motor_4"),
+        )
+    ),
     # Catalog node IDs with a fixed-duration appearance in the accepted TSS app.
     # The live layout predicate prevents retyping another action at the same node.
     *(
@@ -91,6 +130,29 @@ RETYPES: Final[tuple[Retype, ...]] = (
         )
         for node in (1, 2, 3, 6, 11, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 32, 34)
         for key in (f"tss_{node}", f"tss_{node}_raw")
+    ),
+    # Maxprime's light key on receivers with the short command format: the ordinary
+    # light toggle, or the light itself on a receiver that reports its color.
+    *(
+        Retype(
+            "button", f"maxprime_{layout}_11_raw", domain, key,
+            only_on=frozenset({BED_TYPE_RICHMAT_CLASSIC_APPS}),
+            applies=partial(_maxprime_light, color=domain == "light"),
+            identity_only=domain == "button",
+        )
+        for layout in ("onrm", "thrm")
+        for domain, key in (("button", "toggle_light"), ("light", "under_bed_lights"))
+    ),
+    # Kaidi's sliders were named after positions; the app's codes set massage strength.
+    *(
+        Retype(
+            "number", old, "number", new,
+            only_on=frozenset({BED_TYPE_KAIDI}), identity_only=True, pair_parent=True,
+        )
+        for old, new in (
+            ("back_position", "massage_head_intensity"),
+            ("legs_position", "massage_foot_intensity"),
+        )
     ),
     # Scott Living's catalog presets replace its standard preset buttons.
     *(
@@ -274,6 +336,12 @@ RETYPES: Final[tuple[Retype, ...]] = (
         "controller_select_reverie_massage_wave",
         only_on=frozenset({BED_TYPE_REVERIE, BED_TYPE_REVERIE_NIGHTSTAND}),
     ),
+    # The Ortho Falcon app has one wave button, and it sends what "previous" sent.
+    Retype(
+        "button", "massage_wave_previous", "button", "massage_wave",
+        only_on=frozenset({BED_TYPE_ORTHO_FALCON, BED_TYPE_ORTHO_FALCON_102}),
+        identity_only=True, pair_parent=True,
+    ),
     # Richmat massage sliders that were a 0-5 number are the app's four stops.
     *(
         Retype("number", f"controller_number_{key}", "select", "massage_timer")
@@ -327,18 +395,20 @@ def async_carry_over_retyped_entities(
         if row is not None and row.disabled_by is er.RegistryEntryDisabler.INTEGRATION:
             registry.async_update_entity(row.entity_id, disabled_by=None)
 
+    def applies(retype: Retype, runtime: EntityRuntime) -> bool:
+        if runtime.bed_type in retype.keep_on or (
+            retype.only_on and runtime.bed_type not in retype.only_on
+        ):
+            return False
+        controller = runtime.capability_controller
+        return retype.applies is None or controller is not None and retype.applies(controller)
+
     runtimes = entity_runtimes(coordinator)
     sides_enabled: list[frozenset[tuple[str, str]]] = []
     for runtime in runtimes:
         for retype in RETYPES:
-            if runtime.bed_type in retype.keep_on or (
-                retype.only_on and runtime.bed_type not in retype.only_on
-            ):
+            if not applies(retype, runtime):
                 continue
-            if retype.applies is not None:
-                controller = runtime.capability_controller
-                if controller is None or not retype.applies(controller):
-                    continue
             _carry_over(
                 registry,
                 entry,
@@ -353,7 +423,7 @@ def async_carry_over_retyped_entities(
             enable(runtime.entity_unique_id(key), domain)
     if isinstance(coordinator, PairedBedCoordinator):
         for retype in RETYPES:
-            if retype.pair_parent:
+            if retype.pair_parent and all(applies(retype, runtime) for runtime in runtimes):
                 _carry_over(
                     registry,
                     entry,

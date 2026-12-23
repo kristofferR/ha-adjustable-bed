@@ -77,25 +77,18 @@ async def _editing(hass, monkeypatch, target, controller, device, *, disconnect=
     return task
 
 
-async def test_local_edit_stop_acknowledges_once_then_later_global_stops_send_zero(
-    hass, monkeypatch
-):
+async def test_stop_during_a_local_edit_writes_the_target_and_then_zero(hass, monkeypatch):
     target, controller, client, device = await _serta(hass, monkeypatch)
     editing = await _editing(hass, monkeypatch, target, controller, device)
     await _call(hass, device, "stop_all")
     await asyncio.wait_for(editing, 2)
-    assert _frames(client) == [LOCAL]
-    assert controller._local_release_stop is None
-    await _call(hass, device, "stop_all")
-    await _call(hass, device, "stop_all")
-    assert _frames(client) == [LOCAL, ZERO, ZERO]
+    assert _frames(client) == [LOCAL, ZERO]
 
 
-async def test_normal_local_completion_cannot_acknowledge_a_later_global_stop(hass, monkeypatch):
+async def test_stop_after_a_finished_local_edit_sends_zero(hass, monkeypatch):
     _target, controller, client, device = await _serta(hass, monkeypatch)
     await _call(hass, device, "hold_control", control="head_target_up", duration=0.2)
     assert _frames(client) == [LOCAL]
-    assert controller._local_release_stop is None
     await _call(hass, device, "stop_all")
     assert _frames(client) == [LOCAL, ZERO]
     await _call(hass, device, "hold_control", control="head_up", duration=0.1)
@@ -105,7 +98,7 @@ async def test_normal_local_completion_cannot_acknowledge_a_later_global_stop(ha
     assert _frames(client).count(ZERO) == 3
 
 
-async def test_newer_movement_replacement_cannot_turn_local_release_into_stop_ack(
+async def test_a_movement_that_replaces_a_local_edit_keeps_its_own_release(
     hass, monkeypatch
 ):
     target, controller, client, device = await _serta(hass, monkeypatch)
@@ -118,14 +111,13 @@ async def test_newer_movement_replacement_cannot_turn_local_release_into_stop_ac
     monkeypatch.setattr(controller, "_wait", AsyncMock(return_value=False))
     await _call(hass, device, "hold_control", control="head_up", duration=0.1)
     await asyncio.wait_for(editing, 2)
-    assert controller._local_release_stop is None
     assert _frames(client) == [LOCAL, bytes.fromhex("e5fe160100000005"), ZERO]
     await _call(hass, device, "stop_all")
     assert _frames(client)[-1] == ZERO
     assert _frames(client).count(ZERO) == 2
 
 
-async def test_failed_local_release_preserves_error_and_cannot_acknowledge_stop(hass, monkeypatch):
+async def test_failed_local_release_preserves_error_and_stop_still_sends_zero(hass, monkeypatch):
     target, controller, client, device = await _serta(hass, monkeypatch)
     editing = await _editing(hass, monkeypatch, target, controller, device)
     error = RuntimeError("local target transport failed")
@@ -139,113 +131,20 @@ async def test_failed_local_release_preserves_error_and_cannot_acknowledge_stop(
     with pytest.raises(RuntimeError) as caught:
         await asyncio.wait_for(editing, 2)
     assert caught.value is error
-    assert controller._local_release_stop is None
     assert _frames(client) == [LOCAL, ZERO]
 
 
-async def test_disconnected_skipped_release_cannot_acknowledge_reconnected_stop(hass, monkeypatch):
+async def test_stop_after_a_reconnect_sends_zero(hass, monkeypatch):
     target, controller, client, device = await _serta(hass, monkeypatch)
     editing = await _editing(hass, monkeypatch, target, controller, device, disconnect=True)
     await _call(hass, device, "stop_all")
     await asyncio.wait_for(editing, 2)
     assert _frames(client) == []
-    assert controller._local_release_stop is None
     monkeypatch.setattr(controller, "_wait", AsyncMock(return_value=False))
     await controller.start_notify()
     client.write_gatt_char.reset_mock()
     await _call(hass, device, "stop_all")
     assert _frames(client) == [ZERO]
-
-
-async def test_interrupted_release_during_overlapping_stops_cannot_acknowledge_either(
-    hass, monkeypatch
-):
-    from custom_components.adjustable_bed.command_scheduler import current_command_context
-
-    target, controller, client, device = await _serta(hass, monkeypatch)
-    acknowledgements = []
-    stop_all = controller.stop_all
-
-    async def stop():
-        context = current_command_context()
-        acknowledgements.append(
-            (controller._local_release_stop, context.admitted_stop_epoch if context else None)
-        )
-        await stop_all()
-
-    monkeypatch.setattr(controller, "stop_all", stop)
-    editing = await _editing(hass, monkeypatch, target, controller, device)
-    writing, finish_write = asyncio.Event(), asyncio.Event()
-    completed = []
-
-    async def write(_char, command, **_kwargs):
-        if command == LOCAL:
-            writing.set()
-            await finish_write.wait()
-        completed.append(command)
-
-    client.write_gatt_char.side_effect = write
-    admitted_second = asyncio.Event()
-    admit_stop = target._command_scheduler.admit_stop
-
-    def admit(*args, **kwargs):
-        task = admit_stop(*args, **kwargs)
-        if target._command_scheduler.stop_epoch == 2:
-            admitted_second.set()
-        return task
-
-    monkeypatch.setattr(target._command_scheduler, "admit_stop", admit)
-    first = asyncio.create_task(_call(hass, device, "stop_all"))
-    await asyncio.wait_for(writing.wait(), 2)
-    second = asyncio.create_task(_call(hass, device, "stop_all"))
-    await asyncio.wait_for(admitted_second.wait(), 2)
-    finish_write.set()
-    await asyncio.wait_for(asyncio.gather(editing, first, second), 2)
-    assert _frames(client) == [LOCAL, ZERO, ZERO]
-    assert completed == [ZERO, ZERO]
-    assert acknowledgements == [(None, 1), (None, 2)]
-    await _call(hass, device, "stop_all")
-    assert _frames(client) == [LOCAL, ZERO, ZERO, ZERO]
-
-
-async def test_later_admitted_stop_does_not_steal_successful_release_acknowledgement(
-    hass, monkeypatch
-):
-    from custom_components.adjustable_bed.command_scheduler import (
-        CommandKind,
-        current_command_context,
-    )
-
-    target, controller, client, device = await _serta(hass, monkeypatch)
-    editing = await _editing(hass, monkeypatch, target, controller, device)
-    stopping, finish_stop, second_admitted = asyncio.Event(), asyncio.Event(), asyncio.Event()
-
-    async def auth():
-        context = current_command_context()
-        if context and context.kind is CommandKind.STOP and context.admitted_stop_epoch == 1:
-            stopping.set()
-            await finish_stop.wait()
-
-    monkeypatch.setattr(target, "_async_refresh_controller_auth", auth)
-    admit_stop = target._command_scheduler.admit_stop
-
-    def admit(*args, **kwargs):
-        task = admit_stop(*args, **kwargs)
-        if target._command_scheduler.stop_epoch == 2:
-            second_admitted.set()
-        return task
-
-    monkeypatch.setattr(target._command_scheduler, "admit_stop", admit)
-    first = asyncio.create_task(_call(hass, device, "stop_all"))
-    await asyncio.wait_for(stopping.wait(), 2)
-    assert _frames(client) == [LOCAL]
-    assert controller._local_release_stop is not None
-    second = asyncio.create_task(_call(hass, device, "stop_all"))
-    await asyncio.wait_for(second_admitted.wait(), 2)
-    finish_stop.set()
-    await asyncio.wait_for(asyncio.gather(editing, first, second), 2)
-    assert _frames(client) == [LOCAL, ZERO]
-    assert controller._local_release_stop is None
 
 
 async def _published_buttons(hass, monkeypatch):
@@ -334,6 +233,5 @@ async def test_local_edit_body_error_propagates_after_target_release_and_later_s
         await _call(hass, device, "hold_control", control="head_target_up", duration=0.2)
     assert caught.value is error
     assert _frames(client) == [LOCAL]
-    assert controller._local_release_stop is None
     await _call(hass, device, "stop_all")
     assert _frames(client) == [LOCAL, ZERO]

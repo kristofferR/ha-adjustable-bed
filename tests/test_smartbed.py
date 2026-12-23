@@ -600,6 +600,15 @@ async def test_auto_saved_sides_require_a_verified_ab_route_or_targeted_reconfig
     assert c.supports_single_address_pairing
 
 
+@pytest.mark.parametrize("profile", ("standard", "dacheng", "cb"))
+async def test_receivers_without_a_hip_key_offer_no_hip_motor(make, profile):
+    c, _, _, events, _ = make(profile, motors=5)
+    for motor in c.motor_control_specs:
+        await motor.open_fn(c)
+    assert "hip" not in {motor.key for motor in c.motor_control_specs}
+    assert events
+
+
 @pytest.mark.parametrize("profile", ("headboard126", "headboard265"))
 async def test_headboards_keep_flat_and_two_memories_without_light(make, profile):
     c, _, _, events, _ = make(profile)

@@ -68,11 +68,12 @@ ACTIONS: Final = MappingProxyType(
         "diagnostic": Action("Self check", 0x00400000, km=2, code=4),
     }
 )
+# Replies name the running cycle with an 0x prefix; the start commands have none.
 CYCLE_TOTALS: Final = MappingProxyType(
     {
-        "20000000": ("circulation", 5400),
-        "10000000": ("sleep", 930),
-        "08020000": ("relax_cycle", 600),
+        "0x20000000": ("circulation", 5400),
+        "0x10000000": ("sleep", 930),
+        "0x08020000": ("relax_cycle", 600),
     }
 )
 PROFILE: Final = KeesonProfile(

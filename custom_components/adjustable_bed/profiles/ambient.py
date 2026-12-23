@@ -28,11 +28,15 @@ HEAT_LOW_POWER_TIMER_HOURS: Final = 12
 HEAT_TIMER_HOURS: Final = (HEAT_HIGH_POWER_TIMER_HOURS, HEAT_LOW_POWER_TIMER_HOURS)
 
 WRITE_PACING: Final = 0.100
+WRITE_TIMEOUT: Final = 10.0
 SAMPLE_TIMEOUT: Final = 2.0
 HEAT_PROBE_INTERVAL: Final = 0.800
 HEAT_PROBES: Final = 4
 HEAT_TIMEOUT: Final = 5.0
 HEAT_TIMER_DELAY: Final = 3.0
+# Longest waits before each try to start a shut-off timer that an interruption left
+# out. A reconnect ends the wait.
+HEAT_TIMER_RETRIES_S: Final = (HEAT_TIMEOUT, 15.0, 60.0, 120.0, 300.0)
 
 
 def picker_value(channel: int) -> int:
@@ -40,13 +44,18 @@ def picker_value(channel: int) -> int:
     return (channel * 120 + 127) // 255
 
 
+def heat_timer_hours(zones: Zones) -> int | None:
+    """The app's timer for these levels; None with the heat off."""
+    if max(zones) == 0:
+        return None
+    high = max(zones) >= HEAT_HIGH_POWER_LEVEL
+    return HEAT_HIGH_POWER_TIMER_HOURS if high else HEAT_LOW_POWER_TIMER_HOURS
+
+
 def heat_transition_timer(previous: Zones, requested: Zones) -> int | None:
     """Choose the app's timer when the full-bed heat power changes."""
-    before, after = max(previous), max(requested)
-    high = after >= HEAT_HIGH_POWER_LEVEL
-    if after == 0 or (before > 0 and (before >= HEAT_HIGH_POWER_LEVEL) == high):
-        return None
-    return HEAT_HIGH_POWER_TIMER_HOURS if high else HEAT_LOW_POWER_TIMER_HOURS
+    hours = heat_timer_hours(requested)
+    return None if hours == heat_timer_hours(previous) else hours
 
 
 def picker_color(red: int, green: int, blue: int) -> tuple[int, int, int]:

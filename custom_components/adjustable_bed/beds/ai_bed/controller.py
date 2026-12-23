@@ -727,7 +727,7 @@ class AiBedController(BedController):
     async def _send(
         self,
         link: Link,
-        packet: bytes,
+        packet: bytes | Callable[[], bytes],
         cancel: asyncio.Event | None = None,
         *,
         reliable: bool = False,
@@ -753,6 +753,8 @@ class AiBedController(BedController):
                 return skipped()
             if expected_revision is not None and link.revision != expected_revision:
                 raise ValueError("AI Bed state changed after preflight")
+            if not isinstance(packet, bytes):
+                packet = packet()  # Built once it is its turn, for a clock.
             properties = link.write.properties
             response = (
                 "write" in properties if reliable else "write-without-response" not in properties
@@ -895,7 +897,7 @@ class AiBedController(BedController):
                 ):
                     return
                 link.clock_pending = True
-                await self._send(link, codec.clock(dt_util.now()), cancel)
+                await self._send(link, lambda: codec.clock(dt_util.now()), cancel)
                 return
             except BleakError, TimeoutError:
                 if await pause(3, link.dead):
@@ -1441,10 +1443,11 @@ class AiBedController(BedController):
 
                 async def cleanup() -> None:
                     error: Exception | None = None
-                    for packet in (
-                        codec.frame(0x16, (2, 2)),
-                        codec.vibration_both(request.mode, *original, True),
-                    ):
+                    packets = [codec.frame(0x16, (2, 2))]
+                    # The bed can report a strength that no command can set, such as 0.
+                    if all(1 <= strength <= 15 for strength in original):
+                        packets.append(codec.vibration_both(request.mode, *original, True))
+                    for packet in packets:
                         try:
                             await self._send(link, packet, asyncio.Event())
                         except (BleakError, TimeoutError) as exc:

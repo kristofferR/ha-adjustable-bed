@@ -746,7 +746,7 @@ _BUILDERS: Final[dict[str, _BuilderSpec]] = {
     BED_TYPE_DOUBLESLEEP: _BuilderSpec("doublesleep.controller"),
     BED_TYPE_BANVILLE: _BuilderSpec("banville"),
     BED_TYPE_HARLEQUIN: _BuilderSpec("harlequin"),
-    BED_TYPE_STAREEP: _BuilderSpec("stareep"),
+    BED_TYPE_STAREEP: _BuilderSpec("stareep.controller"),
     BED_TYPE_SYMPHONY: _BuilderSpec("symphony.controller"),
     "myisense": _BuilderSpec("myisense.controller"),
     BED_TYPE_ORMATEK: _BuilderSpec("keeson.ormatek"),

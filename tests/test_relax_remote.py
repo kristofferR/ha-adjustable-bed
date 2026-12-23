@@ -564,6 +564,24 @@ async def test_the_lamp_button_and_the_color_light():
     assert coordinator.controller_state[UNDER_BED_LIGHTS_ON] is True
 
 
+@pytest.mark.parametrize(("app", "model"), [("gerbrsi", 100), ("enwo", 322)])
+@pytest.mark.parametrize("dark", ["black", "level 0"])
+async def test_the_light_never_turns_on_dark(app, model, dark):
+    controller, coordinator = make(app, model)
+    await controller.start_notify()
+    await controller.lights_on_rgb((255, 16, 32), 200)
+    if dark == "black":
+        await controller.set_light_color((0, 0, 0))
+    else:
+        await controller.set_light_level(0)
+    assert coordinator.controller_state[UNDER_BED_LIGHTS_ON] is False
+    await controller.lights_on()
+    red, off, again = (frame[4:] for frame in frames(coordinator))
+    assert off != red
+    assert again == red
+    assert coordinator.controller_state[UNDER_BED_LIGHTS_ON] is True
+
+
 async def test_a_failed_light_write_shows_nothing():
     controller, coordinator = make("gerbrsi", 100)
     await controller.start_notify()

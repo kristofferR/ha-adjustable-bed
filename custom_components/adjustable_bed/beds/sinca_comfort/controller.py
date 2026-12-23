@@ -712,10 +712,12 @@ async def build_controller(ctx: BuildContext) -> SincaComfortController:
         or ctx.advertisement_name
         or str(ctx.data.get(CONF_BLE_DEVICE_NAME, ""))
     )
-    if ctx.variant in (None, "auto"):
-        profile = app.PROFILES[app.protocol_from_scan(name, ctx.manufacturer_data or {})]
-    else:
-        profile = next((item for item in app.PROFILES.values() if item.key == ctx.variant), None)
+    scanned = app.protocol_from_scan(name, ctx.manufacturer_data or {})
+    variant = scanned if ctx.variant in (None, "auto") else ctx.variant
+    if variant == "smart" and scanned == "smartsainuo":
+        # Up to 5.2.1 setup read the wrong byte and saved these receivers as "smart".
+        variant = scanned
+    profile = next((item for item in app.PROFILES.values() if item.key == variant), None)
     if profile is None:
         raise invalid("sinca_receiver_invalid")
     layout = str(ctx.data.get(CONF_PRODUCT_TYPE, "two"))
