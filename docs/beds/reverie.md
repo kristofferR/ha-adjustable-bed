@@ -219,9 +219,9 @@ For other actions, Home Assistant uses writes with response when available.
 Full massage sends foot then head. Each wave sends Stop massage first.
 Both wait for the first write to finish on the same connection. An ambiguous
 response blocks subsequent response writes on that link. Stop goes out
-without response where the connection allows it and with response otherwise.
-It reports an unconfirmed result when a response write is already
-outstanding. If the direction route drops, the motor covers keep
+without response where the connection allows it and with response otherwise,
+after the write before it. Where it goes out without response, it reports an
+unconfirmed result while a response write is outstanding. If the direction route drops, the motor covers keep
 only Stop available while a lift or preset is active or lift release is
 unresolved. Stop checks the original connection or uses its successful
 lift release. If neither can settle the Stop, Home Assistant reports it as

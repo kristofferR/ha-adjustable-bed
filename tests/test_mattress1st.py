@@ -627,6 +627,29 @@ async def test_stop_ends_a_preset_on_a_response_only_link(runtime):
     assert client.write_gatt_char.await_args.kwargs["response"] is True
 
 
+async def test_stop_waits_for_the_answer_to_a_preset_on_a_response_only_link(runtime):
+    coordinator, client = runtime
+    _configure_client(client, props=("write",))
+    assert await coordinator.async_connect()
+    submitted, answered = asyncio.Event(), asyncio.Event()
+
+    async def write(_uuid, frame, **_kwargs):
+        if frame != RELEASE:
+            submitted.set()
+            await answered.wait()
+
+    client.write_gatt_char.side_effect = write
+    preset = asyncio.create_task(
+        coordinator.async_execute_controller_command(lambda ctrl: ctrl.preset_flat())
+    )
+    await submitted.wait()
+    stop = coordinator.admit_stop_command()
+    await asyncio.sleep(0)
+    answered.set()
+    await asyncio.gather(preset, stop)
+    assert written(client) == [xor(app.PRESETS["flat"]), RELEASE]
+
+
 async def test_bluez_does_not_expose_an_unproven_bounded_release(runtime):
     coordinator, client = runtime
     _configure_client(client)

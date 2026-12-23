@@ -533,7 +533,7 @@ class Mattress1stController(BedController):
         link: _Link,
         has_receipt: Callable[[], bool] | None = None,
     ) -> Callable[[], Coroutine[object, object, None]] | None:
-        if link.response_pending:
+        if link.response_pending and link.bounded_release:
             return None
 
         async def stop() -> None:
