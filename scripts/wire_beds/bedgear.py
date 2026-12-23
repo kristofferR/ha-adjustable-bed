@@ -235,7 +235,7 @@ class Bed:
         fields = ["0"] * count
         if count == 75:
             if self.has_alarm:
-                indices = (11, 12, 14) if self.app == "bedgear" else (8, 9, 11)
+                indices = (8, 9, 11)
                 hour, minute, strength = self.alarm
                 for index, value in zip(
                     indices, (f"{hour:02d}", f"{minute:02d}", str(strength)), strict=True

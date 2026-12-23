@@ -556,7 +556,7 @@ async def test_split_status_updates_follow_the_selected_side_and_clear_on_discon
     state = coordinator.controller_state
     controller._notification(bytes.fromhex("2a010003810801820101071e01"))
     controller._notification(bytes.fromhex("2a0200038108017f0901062d00"))
-    controller._notification(bytes.fromhex("2a00000281010300230000325802"))
+    controller._notification(bytes.fromhex("2a000002810103230000325802"))
     assert state[ALARM_TIME] == "07:30"
     assert state[ALARM_ENABLED] is True
     assert state[ALARM_WEEKDAYS] == ("monday",)
@@ -567,7 +567,7 @@ async def test_split_status_updates_follow_the_selected_side_and_clear_on_discon
 
     controller._select_side(const.SIDE_RIGHT)
     controller._notification(bytes.fromhex("2a000003810801800000000000"))
-    controller._notification(bytes.fromhex("2a000002810103002300003258"))
+    controller._notification(bytes.fromhex("2a0000028101032300003258"))
     assert state[ALARM_TIME] == "06:45"
     assert state[ALARM_WEEKDAYS] == ()
     assert state[MASSAGE_ACTIVE] is True

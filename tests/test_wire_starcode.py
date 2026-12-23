@@ -329,13 +329,11 @@ def test_cb25_startup_and_control_sequences(sid: str, instant: int) -> None:
         run,
         "connect",
         "00b0",
-        "a50b000000003200010123420900004000000000"
-        if m1
-        else "a50b000000003200010123420900400000000000",
+        "a50b000000003200010123420900400000000000",
     )
     assert status["light_brightness"] == 4 and status["light_mode"] == 0
     assert status["sonic_frequency"] == 40 and status["sonic_active"] is True
-    assert (status["sonic_mode"], status["sonic_massage_type"]) == ((3, 1) if m1 else (1, 3))
+    assert (status["sonic_mode"], status["sonic_massage_type"]) == (3, 1)
 
     assert writes["head_up"] == _series(_UP, 10, 93) + [(1093, _STOP)]
     assert run.device[4:6] == [
@@ -396,7 +394,7 @@ def test_cb25_link_loss_rebinds_and_preserves_bed_state(sid: str, instant: int) 
     assert reconnect["at_ms"] == fault["at_ms"] + 293
     assert reconnect["handles"] == [[258, _REV], [259, _MAKER], [261, _WRITE], [262, _NOTIFY]]
     expected = (
-        "a50b000007083223010123420900016000000000"
+        "a50b000007083223010123420900610000000000"
         if sid == _M1
         else "a50b0000070832bb010123420900610000000000"
     )

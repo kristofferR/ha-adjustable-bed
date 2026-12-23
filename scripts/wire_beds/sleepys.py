@@ -220,7 +220,7 @@ class Sleepys:
                     notify(
                         self.rx,
                         bytes.fromhex(
-                            "a50c0000010c0703" if self.reports_positions else "a50c0000010a0703"
+                            "a50c000001060703" if self.reports_positions else "a50c000001050703"
                         ),
                     )
             self._status(now_ms, notify)

@@ -186,7 +186,7 @@ class Harlequin:
             if self.split:
                 notify(
                     _RX,
-                    bytes.fromhex("2a00000281010300")
+                    bytes.fromhex("2a000002810103")
                     + self.massage[1].report()
                     + self.massage[2].report(),
                 )

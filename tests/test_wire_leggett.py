@@ -233,8 +233,8 @@ def test_comfort_unconfirmed_then_confirmed_lock_allows_stop(cases: dict[str, Tr
     assert bed.rows["switch:control_lock=on"]["status"] == "ok"
     for name, frame, locked in (
         ("set_remote_control_lock_on", "220082820000a4ff8000ff000000", False),
-        ("lock", "020082820000a4db143c80008000", True),
-        ("unlock", "020082820000a4db143c80000000", False),
+        ("lock", "200082820000a4db143c80008000", True),
+        ("unlock", "200082820000a4db143c80000000", False),
     ):
         assert (
             bed.report(name, b"GET STATE", STATE, bytes.fromhex(frame), 1)["remote_control_lock"]

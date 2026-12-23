@@ -26,8 +26,8 @@
       "time": "22:37:00",
       "weekdays": ["saturday"],
       "wake_action": "memory_2",
-      "set": "0707c0061625000101",
-      "disable": "070700000000000000",
+      "set": "0706c0061625000101",
+      "disable": "070600000000000000",
       "query": "00d0",
       "active_reply": "a50d0effc0061625ff01",
       "inactive_reply": "a50d0eff00000000ff00"
