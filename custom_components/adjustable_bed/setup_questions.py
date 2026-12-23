@@ -148,6 +148,7 @@ from .const import (
     BED_TYPE_JUNASLEEP,
     BED_TYPE_KAIDI,
     BED_TYPE_KEESON,
+    BED_TYPE_KING_CARE,
     BED_TYPE_KINGTRONIC,
     BED_TYPE_KOMFYD,
     BED_TYPE_LANGJUE,
@@ -481,6 +482,7 @@ from .profiles import (
     glamour,
     gmmotors_302,
     heka,
+    king_care,
     lowrider,
     lp_control,
     luna,
@@ -4374,6 +4376,21 @@ def _intex_models(data: Mapping[str, Any]) -> dict[str, str]:
     }
 
 
+def _king_care_seed(
+    hass: HomeAssistant, data: Mapping[str, Any], discovered: BluetoothServiceInfoBleak | None,
+) -> dict[str, Any]:
+    from homeassistant.components import bluetooth
+
+    address = data[CONF_ADDRESS]
+    if discovered is None or discovered.address.casefold() != address.casefold():
+        discovered = bluetooth.async_last_service_info(hass, address, connectable=True)
+    model = (
+        king_care.identify(discovered.name, discovered.manufacturer_data)
+        if discovered is not None else None
+    )
+    return {**data, CONF_PRODUCT_TYPE: model} if model else dict(data)
+
+
 def _smart_air_seed(
     hass: HomeAssistant, data: Mapping[str, Any], discovered: BluetoothServiceInfoBleak | None,
 ) -> dict[str, Any]:
@@ -5911,6 +5928,13 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
     ),
     # The one-use registration is checked against the selected address by the flow.
     BED_TYPE_SMARTLIFE: SetupProfile(
+        owns={CONF_MOTOR_COUNT: 2, CONF_HAS_MASSAGE: False, CONF_DISABLE_ANGLE_SENSING: True,
+              CONF_MOTOR_PULSE_COUNT: 1, CONF_MOTOR_PULSE_DELAY_MS: 0},
+    ),
+    BED_TYPE_KING_CARE: _asking(
+        BED_TYPE_KING_CARE,
+        questions=(Question(CONF_PRODUCT_TYPE, {k: m.label for k, m in king_care.MODELS.items()}),),
+        seed=_king_care_seed,
         owns={CONF_MOTOR_COUNT: 2, CONF_HAS_MASSAGE: False, CONF_DISABLE_ANGLE_SENSING: True,
               CONF_MOTOR_PULSE_COUNT: 1, CONF_MOTOR_PULSE_DELAY_MS: 0},
     ),

@@ -70,6 +70,7 @@ app. Every guide follows the [bed guide format](BED_GUIDE_FORMAT.md).
 | [JMC400](beds/jmc.md) | Jensen JMC400 beds, from the Jensen and Svane Remote apps | Shared |
 | [Kaidi](beds/kaidi.md) | Rize Beds, Rize Seat, Floyd Home, ISleep, KomfyD and ComfyDS | Shared |
 | [Keeson](beds/keeson.md) | KONFURT, Keeson remotes, Ergomotion, Serta, Tempur, Purple, Sino, [OKIN motion Bed (Coway)](beds/keeson.md#okin-motion-bed-coway), the ORE apps including SIALIY, 芝华仕 (CHEERS Bluetooth Bed Remote), Ortho Falcon, Ortho Titan, Ergomotion 4.0, Sherwood Bedding, OrmatekTechnoSmart, Somos, Yamada, Axis Adjustable Base and other Keeson-based apps | Shared |
+| [King Care](beds/king-care.md) | Air mattress firmness, relax massage, lift, care, alarms and hourly turns | Shared |
 | [KingKoil Smartlife, iOBED, iOBED Remote, Adaptive Sleep and Auto Pilot](beds/smartlife.md) | Air mattress firmness, pressure, relaxation, alarms and sleep history | Shared |
 | [Langjue](beds/langjue.md) | Comfort Smart Bed, Alya Smart Bed (Affairs), and Rest Assist for Rondure Rt02 Rotobed | Shared |
 | [Leggett & Platt](beds/leggett-platt.md) | LP Comfort (Prodigy, Flight and Gen2 beds), LP Control, LP Comfort Connect and the L&P remotes | |

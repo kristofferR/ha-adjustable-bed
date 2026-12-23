@@ -164,6 +164,7 @@ For named raise/lower/stop voice commands and Apple Home controls, see
 | [`mlily_remote`](#mlily_remote) | MLILY Remote: settings | Sets the countdown alarm of an MLILY MS600 remote, or runs the anti-snore movement of an MS300-SH remote on the left side. Set the clock with Set bed clock. |
 | [`rize_program_preset`](#rize_program_preset) | Rize: set default preset | Store the current position as a default preset on one physical Rize bed. Select one side of a combined bed and explicitly confirm. |
 | [`serta_wake_up`](#serta_wake_up) | Serta Motion Signature and America's Sleep Specialists wake-up | Run selected massage and lift steps, optionally flattening the bed and stopping massage afterwards. |
+| [`king_care`](#king-care) | KINGKOIL King Care | Read, change or delete alarms, or read the hourly tossing and turning. |
 | [`smartlife_command`](#kingkoil-smartlife) | KingKoil Smartlife, iOBED, iOBED Remote, Adaptive Sleep, Auto Pilot | Read sleep history, manage alarms, schedule a self-check or run a relaxation step. |
 | [`sleep_number_command`](#sleep_number_command) | Sleep Number: run control | Runs a Sleep Number control or reading. Readings return their results. See the actions guide for each command's options. |
 | [`sleep_assist_pro_timed_flat`](#sleep-assist-pro) | Schedule flat position | Lower a Sleep Assist Pro P3 bed after a delay or cancel its existing timer. |
@@ -716,6 +717,7 @@ data:
 | OrmatekTechnoSmart | New: `massage`, `memory_1`, `flat`. Lite: `zero_g`, `tv` | Daily, one alarm |
 | Richmat app beds | From the model's alarm page | Once (the bed counts down), `slot` 1–3 on three-alarm models, `massage` with zone. `mattress_side` sets the vibrating mattress alarm, once or every day, with intensity 1–3 |
 | [iOBED, iOBED Remote, Adaptive Sleep and Auto Pilot](#iobed-remote-adaptive-sleep-and-auto-pilot) | None | Provide `time`, `enabled: true`, `mattress_side` and optional `weekdays`. |
+| [KINGKOIL King Care](#king-care) | None | Provide `time` in steps of 10 minutes and at least one of `weekdays`. With two sleepers, also `mattress_side`. Set alarm adds an alarm, up to five. |
 | [KingKoil Smartlife](#kingkoil-smartlife) | None | Provide `time` and `mattress_side`. Set alarm adds a new record, optionally repeating on `weekdays`. |
 | [Langjue](beds/langjue.md#clock-and-alarm) | From the bed's preset list, required to turn on | One-time or repeating on `weekdays`. For sequential pairs, set each side in a separate action. |
 | Dorsal saved projects with alarm modes | [From the project’s wake actions](beds/richmat.md#dorsal--roomi) | `slot` 1–7, `weekdays` or once. Turning off preserves the stored time, mode and weekdays. |
@@ -2361,6 +2363,28 @@ The light color needs a product with a color light that is on; while it is off,
 use its light button. The high, medium and low buttons set 100, 60 and 20%
 brightness. Meditation Start and Stop are on the products the guide lists; an
 automation can repeat Start to keep it going.
+
+## King Care
+
+Choose one [King Care mattress](beds/king-care.md) by `device_id`. Use
+[`set_alarm`](#set_alarm) with `enabled: true`, `time`, `weekdays` and, with two
+sleepers, `mattress_side` to add an alarm. The time must be in steps of 10
+minutes. A side cannot have two alarms at the same time on the same day.
+
+<a id="king_care"></a>
+**`king_care`**: Reads or changes the mattress's alarms, or reads the tossing and
+turning it has stored.
+
+| Action | Fields and effect |
+|---|---|
+| `alarms` | Return the alarms with number, time, weekdays, enabled state and side. |
+| `toggle` | Turn the alarm in `slot` on or off with `enabled`. |
+| `edit` | Change `time`, `weekdays` or `enabled` of the alarm in `slot`. Omitted fields keep their value. Needs `confirmed: true`. |
+| `delete` | Delete the alarm in `slot`. Needs `confirmed: true`. |
+| `history` | Return the hourly tossing and turning for each sleeper, from `date` to `end_date`. Omit both for everything stored. |
+
+`total` is empty for a day the mattress sent only in part. The responses are
+private. Avoid publishing them or sharing automation traces that include them.
 
 ## KingKoil Smartlife
 

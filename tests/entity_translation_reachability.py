@@ -287,6 +287,14 @@ async def factory_controllers() -> list[BedController]:
 
     controllers.append(SmartlifeController(_FactoryCoordinator(), STANDARD))
 
+    from custom_components.adjustable_bed.beds.king_care.controller import KingCareController
+    from custom_components.adjustable_bed.profiles.king_care import MODELS as KING_CARE_MODELS
+
+    controllers.extend(
+        KingCareController(_FactoryCoordinator(), model, None)
+        for model in KING_CARE_MODELS.values()
+    )
+
     from custom_components.adjustable_bed.beds.cnzxa.controller import Controller as ZxaController
     from custom_components.adjustable_bed.profiles.cnzxa import PROFILES as ZXA_PROFILES
 

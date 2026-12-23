@@ -89,6 +89,7 @@ from .profiles import (
     bryte,
     ergo_wellness,
     heka,
+    king_care,
     sensai,
     smart_zone_bed,
     smartlife,
@@ -113,6 +114,9 @@ _PRIVATE_CHARACTERISTICS = {
     *SLEEPTRACKER_SECRET_CHARACTERISTICS,
     *aireloom_adapt.PRIVATE,
     *auto_pilot_2.PRIVATE,
+    # King Care's wrapped alarms and sleep records. Its plain route is Smartlife's channel.
+    king_care.WRAPPED.notify,
+    king_care.WRAPPED.write,
     COMFORT_MOTION_BTNAME_CHAR_UUID,
     COMFORT_MOTION_LIERDA3_BTNAME_CHAR_UUID,
 }

@@ -517,6 +517,7 @@ BED_TYPE_ONLYSNORE: Final = "onlysnore"
 BED_TYPE_AEROFLEX: Final = "aeroflex"
 CONF_AEROFLEX_CONFIRMED_ADDRESS: Final = "aeroflex_confirmed_address"
 BED_TYPE_SMARTLIFE: Final = "smartlife"
+BED_TYPE_KING_CARE: Final = "king_care"
 BED_TYPE_AUTO_PILOT_2: Final = "auto_pilot_2"
 CONF_AUTO_PILOT_LAYOUT: Final = "auto_pilot_layout"
 BED_TYPE_AIRELOOM_ADAPT: Final = "aireloom_adapt"
@@ -1258,6 +1259,7 @@ SUPPORTED_BED_TYPES: Final = [
     BED_TYPE_ONLYSNORE,
     BED_TYPE_AEROFLEX,
     BED_TYPE_SMARTLIFE,
+    BED_TYPE_KING_CARE,
     BED_TYPE_AIRELOOM_ADAPT,
     BED_TYPE_AUTO_PILOT_2,
     BED_TYPE_CNZXA,

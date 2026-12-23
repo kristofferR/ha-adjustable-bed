@@ -262,6 +262,7 @@ from .const import (
     BED_TYPE_JEROME_C3,
     BED_TYPE_KAIDI,
     BED_TYPE_KEESON,
+    BED_TYPE_KING_CARE,
     BED_TYPE_KINGTRONIC,
     BED_TYPE_KOMFYD,
     BED_TYPE_LANGJUE,
@@ -1756,6 +1757,7 @@ _DECLARED_QUESTION_ROUTES: Final = frozenset(
         BED_TYPE_AUTO_PILOT_2,
         BED_TYPE_CNZXA,
         BED_TYPE_INTEX,
+        BED_TYPE_KING_CARE,
         BED_TYPE_NEUMA,
         BED_TYPE_SMART_AIR_BED,
         *PV20_BED_TYPES,
@@ -1948,6 +1950,7 @@ def _motor_count_options(
         BED_TYPE_ADAPTIQ,
         BED_TYPE_AIRELOOM_ADAPT,
         BED_TYPE_AUTO_PILOT_2,
+        BED_TYPE_KING_CARE,
         BED_TYPE_LOGICDATA_AIR_PUMP,
     }:
         return [2]
@@ -2626,6 +2629,7 @@ TAP_COUNT_UNUSED: Final = frozenset(
         BED_TYPE_ADAPTIQ,
         BED_TYPE_AIRELOOM_ADAPT,
         BED_TYPE_AUTO_PILOT_2,
+        BED_TYPE_KING_CARE,
         "paramount",
         BED_TYPE_GOODVIBE,
         BED_TYPE_GALAXY,

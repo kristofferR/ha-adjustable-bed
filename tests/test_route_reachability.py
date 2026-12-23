@@ -1510,6 +1510,51 @@ def smartlife_cases() -> Iterator[Case]:
         yield Case("smartlife", route.split(":")[-1], scenario(route), rows)
 
 
+def king_care_cases() -> Iterator[Case]:
+    """The model sets the functions, the mode sets the sides and the name sets the wrapping."""
+    from custom_components.adjustable_bed.codec.king_care import wrap
+    from custom_components.adjustable_bed.profiles.king_care import MODELS
+
+    for sid in scenario_ids("king_care"):
+        setup = scenario(sid)
+        model = MODELS[setup.entry_data["product_type"]]
+        combined = ":combined" in sid
+        rows = ["INST", "TTA", "AE", "SG", "AG"]
+        rows += [] if model.single else ["OMEN", "OMDS"]
+        for s in "C" if combined else model.sleepers:
+            rows += [f"C{z}{s}{level}" for z in "TSWHC" for level in (1, 9)]
+            rows += [f"U{z}{s}{level}" for z in "MSWHC" for level in ("", 5)]
+            rows += [f"RX{s}{op}" for op in ("ST", "ED")]
+            rows += [f"RT{s}{op}" for op in ("05", "10", "15")]
+            rows += [f"BP{s}{op}" for op in ("EN", "DS", "OT")]
+            if not combined:
+                rows += [f"LG{s}{op}" for op in "ED"]
+                rows += [] if model.single else [f"RX{s}SP", f"RX{s}SC"]
+        if model.posture and not combined:
+            # tests/test_king_care.py starts every part with 3, 4 and 5 rounds.
+            for s in model.sleepers:
+                rows += [f"S{p}{s}{op}" for p in "HWL" for op in "UDP"]
+                rows += [f"W{p}{s}{op}5" for p in "CAB" for op in "CP"]
+                rows += [f"SF{s}P"]
+        yield Case(
+            "king_care",
+            sid,
+            setup,
+            {
+                row: wrap(f"<{row}>".encode()) if ":wrapped" in sid else f"<{row}>".encode()
+                for row in rows
+            },
+            family_actions=None if model.single else _king_care_modes,
+        )
+
+
+def _king_care_modes(controller: Any) -> Iterator[Operation]:
+    """The side switch refuses while the massage runs that an earlier tap left on."""
+    yield "stop", controller.stop_all
+    for on in (True, False):
+        yield f"combine:{on}", functools.partial(controller.combine, on)
+
+
 def stawett_cases() -> Iterator[Case]:
     """Every keyboard and memory body with any low byte of the app counter."""
     from scripts.wire_beds.fsm_relax import STAWETT_LAYOUTS
@@ -1961,6 +2006,7 @@ FAMILIES: tuple[Callable[[], Iterator[Case]], ...] = (
     smart_air_bed_cases,
     intex_cases,
     smartlife_cases,
+    king_care_cases,
     alya_cases,
     heka_cases,
     zleep_cases,
