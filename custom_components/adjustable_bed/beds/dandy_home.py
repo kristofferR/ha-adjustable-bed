@@ -518,12 +518,12 @@ class DandyHomeController(BedController):
         link, reader = self._alarm_link()
         cancel = self._coordinator.cancel_command
         dialect, current, admit = await self._find_alarm(link, reader, cancel)
+        self._note_alarm(current)
         now = dt_util.now()
         await self._write_alarm(
             link, profile.alarm_clock(dialect, now), partial(self._check_clock_write, current, admit),
             cancel, track=True,
         )
-        self._note_alarm(current)
         self._alarm_dialect = dialect
         self._coordinator.save_app_state(self)
 

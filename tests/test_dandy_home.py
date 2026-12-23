@@ -457,6 +457,15 @@ async def test_only_the_owners_own_refresh_lets_a_foreign_alarm_be_cleared(recei
         with pytest.raises(ServiceValidationError) as error:
             await controller.configure_alarm(clear)
         assert error.value.translation_key == "dandy_home_alarm_conflict"
+        # So is one that replaced another alarm, also when only a refused clock sync saw that.
+        await controller.refresh_alarm_status()
+        stored = profile.Version6AlarmStatus("06:46", 0x10, 14, False)
+        with pytest.raises(ServiceValidationError):
+            await controller.sync_clock()
+        stored = foreign
+        with pytest.raises(ServiceValidationError) as error:
+            await controller.configure_alarm(clear)
+        assert error.value.translation_key == "dandy_home_alarm_conflict"
     assert stored == foreign
 
 
