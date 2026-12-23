@@ -93,7 +93,7 @@ release is recorded per family below, separately from the code change.
 
 | Family | Guided change | Connection check | Physical validation |
 |--------|---------------|------------------|---------------------|
-| Vibradorm, VMAT, Caresse Diamant, Werkmeister, V-MAT Basic | Yes | Endpoint roles, VMAT native bond | Pending user reports after release |
+| Vibradorm, VMAT, riposa remote, Caresse Diamant, Werkmeister, V-MAT Basic | Yes | Endpoint roles, VMAT native bond | Pending user reports after release |
 | Customatic Clarity, Jerome's C, Remedy | Yes | The one command characteristic | Pending user reports after release |
 | Customatic Z-Series, Jordan's Serenity and Tranquil | Yes | The command and notification characteristics | Pending user reports after release |
 | Jensen Adjustable Sleep (JMC400, LinOn), Svane Remote (Svane Bed, JMC400) | Yes | None: the controllers resolve their roles when they write and never refuse a link | Pending user reports after release |

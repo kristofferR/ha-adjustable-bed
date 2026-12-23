@@ -1,4 +1,4 @@
-"""Explicit Caresse, Werkmeister, VMAT and Froli app paths.
+"""Explicit Caresse, Werkmeister, VMAT, Froli and riposa app paths.
 
 Published feature state is local intent, never a device acknowledgment. The
 legacy Vibradorm controller remains independent of these app-selected layouts.
@@ -44,6 +44,7 @@ from ...const import (
     CONF_VIBRADORM_RESTORED,
     CONF_VIBRADORM_RGB,
     CONF_VIBRADORM_VMAT_REMOTE,
+    VIBRADORM_NORDIC_APPS,
 )
 from ...controller_state import StateKey, StateUpdate
 from ...execution import ExecutionCapabilities
@@ -68,7 +69,6 @@ from ...profiles.vibradorm import (
     ControlType,
     VibradormAppProfile,
     get_app_remote,
-    get_vmat_remote,
     validate_vibradorm_app_profile,
     vibradorm_app_metadata_key,
 )
@@ -294,10 +294,10 @@ async def async_prepare_vibradorm_app_pairing(
             cancel_event=cancel_event, metadata_progress=metadata_progress,
             native_operations=native_operations,
         )
-    if app_profile == "vmat":
+    if app_profile in ("vmat", "riposa"):
         from .vmat_setup import async_prepare_vmat_pairing
 
-        selected = get_vmat_remote(remote)
+        selected = get_app_remote(app_profile, remote)
         if isinstance(control_type, bool) or control_type != selected.control_type:
             raise ValueError("VMAT control type must match the selected remote")
         return await async_prepare_vmat_pairing(
@@ -657,7 +657,7 @@ class VibradormAppController(BedController):
             ]
         if self.profile.sync:
             actions += [("sync", "Sync (hold 1 second)")]
-        if self.profile.floor_light and self.profile.app_profile != "froli":
+        if self.profile.floor_light and self.profile.separate_timer_controls:
             actions += [("floor_timer_toggle", "Toggle Pending Floor Timer")]
         if self.profile.rgb:
             actions += [("mood_toggle", "Toggle Mood Light")]
@@ -737,7 +737,7 @@ class VibradormAppController(BedController):
     @property
     def controller_number_specs(self) -> tuple[ControllerNumberSpec, ...]:
         specs: list[ControllerNumberSpec] = []
-        if self.profile.floor_light and self.profile.app_profile != "froli":
+        if self.profile.floor_light and self.profile.separate_timer_controls:
             specs += [
                 ControllerNumberSpec(
                     "vibradorm_app_floor_timer_minutes",
@@ -839,19 +839,21 @@ class VibradormAppController(BedController):
         event: asyncio.Event | None = None,
         *,
         advance_at_execution: bool = False,
+        link: BleakClient | None = None,
     ) -> None:
+        """Write one packet, on ``link`` only when the caller started on it."""
         effective_event = event or self._coordinator.cancel_command
         async with self._ble_lock:
             if effective_event.is_set():
                 raise asyncio.CancelledError
             if self.profile.nordic_transport and (
-                packet not in _RELEASES or self.profile.app_profile == "froli"
+                packet not in _RELEASES or self.profile.paces_releases
             ):
                 delay = self._next_write_at - asyncio.get_running_loop().time()
                 if delay > 0:
                     await cancellable(asyncio.sleep(delay), effective_event)
             client = self.client
-            if client is None or not client.is_connected:
+            if client is None or not client.is_connected or link not in (None, client):
                 raise ConnectionError("Not connected")
             if self.profile.nordic_transport:
                 from .vmat_setup import vmat_characteristic
@@ -881,7 +883,7 @@ class VibradormAppController(BedController):
                 if self.profile.nordic_transport:
                     self._next_write_at = asyncio.get_running_loop().time() + self.profile.packet_gap_s
 
-            if self.profile.app_profile == "froli":
+            if self.profile.paces_releases:
                 # An issued GATT write owns the lane until its completion, even
                 # if STOP or pairing repair cancels the command meanwhile.
                 await settled(deliver())
@@ -1045,7 +1047,7 @@ class VibradormAppController(BedController):
                 vibradorm_app_metadata_key(field), value if isinstance(value, str) else None
             )
 
-    async def _release(self, count: int = 1) -> None:
+    async def _release(self, count: int = 1, link: BleakClient | None = None) -> None:
         async def cleanup() -> None:
             error: Exception | None = None
             for index in range(count):
@@ -1059,6 +1061,7 @@ class VibradormAppController(BedController):
                             if self.profile.basic
                             else codec.command(codec.STOP),
                             asyncio.Event(),
+                            link=link,
                         )
                 except Exception as failure:
                     error = error or failure
@@ -1076,10 +1079,10 @@ class VibradormAppController(BedController):
         if interrupted:
             raise asyncio.CancelledError
 
-    async def _cleanup_preserving_error(self, count: int = 1) -> None:
+    async def _cleanup_preserving_error(self, count: int = 1, link: BleakClient | None = None) -> None:
         original = sys.exception()
         try:
-            await self._release(count)
+            await self._release(count, link)
         except Exception:
             if original is None:
                 raise
@@ -1091,11 +1094,20 @@ class VibradormAppController(BedController):
         self._sync_reply = None
         await self._release()
 
+    @property
+    def _starting_link(self) -> BleakClient | None:
+        """The link a movement and its release must stay on; None allows any."""
+        return None
+
+    def _held_opcode(self, control: str) -> int:
+        return MEMORY[int(control[7:]) - 1] if control.startswith("memory_") else MOTORS[control]
+
     async def hold_control(self, control: str, duration_ms: int) -> None:
         if control not in self.held_control_options:
             raise ValueError("This bed model does not offer that control")
         _integer(duration_ms, 100, 60000, "Hold duration")
         event = self._coordinator.cancel_command
+        link = self._starting_link
         deadline = asyncio.get_running_loop().time() + duration_ms / 1000
         try:
             budget = asyncio.timeout_at(deadline)
@@ -1103,7 +1115,7 @@ class VibradormAppController(BedController):
                 async with budget:
                     if control == "sync":
                         self._sync_reply = asyncio.get_running_loop().create_future()
-                        await self._write(codec.CBI_CHAR_UUID, self._header(*SYNC_REQUEST))
+                        await self._write(codec.CBI_CHAR_UUID, self._header(*SYNC_REQUEST), link=link)
 
                         async def receive() -> bool:
                             assert self._sync_reply is not None
@@ -1113,11 +1125,7 @@ class VibradormAppController(BedController):
                         self._sync_reply = None
                         opcode = SYNC_ACTIVE if active else SYNC_INACTIVE
                     else:
-                        opcode = (
-                            MEMORY[int(control[7:]) - 1]
-                            if control.startswith("memory_")
-                            else MOTORS[control]
-                        )
+                        opcode = self._held_opcode(control)
                     toggle = self._consume_toggle()
                     packet = (
                         codec.motor(opcode)
@@ -1125,14 +1133,14 @@ class VibradormAppController(BedController):
                         else codec.command(opcode, toggle=toggle)
                     )
                     while not event.is_set():
-                        await self._write(self.control_characteristic_uuid, packet)
+                        await self._write(self.control_characteristic_uuid, packet, link=link)
                         await cancellable(asyncio.sleep(self.profile.packet_gap_s), event)
             except TimeoutError:
                 if not budget.expired():
                     raise
         finally:
             self._sync_reply = None
-            await self._cleanup_preserving_error()
+            await self._cleanup_preserving_error(link=link)
 
     async def move_head_up(self) -> None:
         await self.hold_control("head_up", self.leased_hold_ms(1000))
@@ -1182,15 +1190,16 @@ class VibradormAppController(BedController):
         if not self.supports_memory_programming:
             raise ValueError("This bed model cannot save memory positions")
         headers = [self._header(STORE) for _ in range(4)]
+        link = self._starting_link
         self._consume_toggle()  # Source applies the fifth toggle to the wrong receiver.
         try:
             for packet in (*headers, codec.command(MEMORY[memory_num - 1])):
                 if self._coordinator.cancel_command.is_set():
                     break
-                await self._write(codec.CBI_CHAR_UUID, packet)
+                await self._write(codec.CBI_CHAR_UUID, packet, link=link)
                 await cancellable(asyncio.sleep(_PACKET_GAP_S), self._coordinator.cancel_command)
         finally:
-            await self._cleanup_preserving_error(4)
+            await self._cleanup_preserving_error(4, link)
 
     async def execute_app_action(self, action: str) -> None:
         if action in self.held_control_options:
@@ -1272,7 +1281,7 @@ class VibradormAppController(BedController):
             if delivery is Delivery.SENT:
                 if self.profile.nordic_transport:
                     self._floor_level = level
-                if self.profile.app_profile == "froli" and not level and previous:
+                if self.profile.paces_releases and not level and previous:
                     self._floor_default = previous
                 self._publish_floor()
 
@@ -1619,13 +1628,15 @@ async def build_controller(ctx: BuildContext) -> VibradormAppController:
     else:
         raise ValueError("Invalid retained Vibradorm control type")
     app_profile = data[CONF_VIBRADORM_APP_PROFILE]
-    nordic = app_profile in ("vmat", "froli")
+    nordic = app_profile in VIBRADORM_NORDIC_APPS
     if nordic:
         # The controller's writes and subscriptions resolve V-MAT characteristics.
         await ctx.preload("vibradorm.vmat_setup")
     restored = data.get(CONF_VIBRADORM_RESTORED, False)
     light_extension = data.get(CONF_VIBRADORM_LIGHT_EXTENSION)
-    missing_default = 6 if (not restored and not nordic) or light_extension else 8
+    missing_default = (
+        6 if (not restored and not nordic) or light_extension or app_profile == "riposa" else 8
+    )
     intent = get_vibradorm_app_session_intent(
         coordinator.hass,
         coordinator.address,
@@ -1634,7 +1645,13 @@ async def build_controller(ctx: BuildContext) -> VibradormAppController:
         remembered_floor_default=data.get(CONF_VIBRADORM_FLOOR_DEFAULT, missing_default),
         remote=data.get(CONF_VIBRADORM_VMAT_REMOTE),
     )
-    return VibradormAppController(
+    controller = VibradormAppController
+    if app_profile == "riposa":
+        await ctx.preload("vibradorm.riposa")
+        from .riposa import RiposaController
+
+        controller = RiposaController
+    return controller(
         coordinator,
         app_profile=app_profile,
         control_type=control_type,

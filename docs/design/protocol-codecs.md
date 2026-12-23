@@ -216,7 +216,7 @@ docstring names its routes and their evidence.
 | Sleep Smarter (Ormatek) | `codec/sleep_smarter.py` | `profiles/sleep_smarter.py` | [Sleep Smarter](../beds/sleep-smarter.md) | `tests/sleep_smarter_vectors.py` |
 | Lenart wall bed | `codec/lenart_wall_bed.py` | `profiles/lenart_wall_bed.py` | [Lenart wall bed](../beds/lenart-wall-bed.md) | `tests/lenart_wall_bed_vectors.py` |
 | JMC400: Jensen Adjustable Sleep and Svane Remote | `codec/jmc.py` | `profiles/jmc.py` | [JMC400](../beds/jmc.md) | `tests/jmc_vectors.py` |
-| Vibradorm VMAT: generic route, Caresse, Werkmeister, VMAT, Froli Control and V-MAT Basic | `codec/vibradorm.py` | `profiles/vibradorm.py`, `profiles/vmatbasic.py` | [Vibradorm](../beds/vibradorm.md) | `tests/vibradorm_vectors.py` |
+| Vibradorm VMAT: generic route, Caresse, Werkmeister, VMAT, Froli Control, riposa remote and V-MAT Basic | `codec/vibradorm.py` | `profiles/vibradorm.py`, `profiles/vmatbasic.py` | [Vibradorm](../beds/vibradorm.md) | `tests/vibradorm_vectors.py` |
 | Langjue P1: Comfort Smart Bed, Alya Smart Bed and Rest Assist | `codec/langjue.py` | `profiles/langjue.py` | [Langjue](../beds/langjue.md) | `tests/test_langjue.py`, `tests/test_langjue_rest_assist.py` |
 
 Each family's guide lists the bed types it backs.
@@ -1173,6 +1173,14 @@ captured link before a separately verified ordinary connection. Position, sync,
 initialization and chair diagnostic builders have no selectable bed caller;
 they do not create controls or inferred feedback. No app, remote or measured
 hardware capability is inferred from shared UUIDs.
+
+## riposa remote
+
+riposa remote 1.5 (16) reproduces all its frozen frames through the Vibradorm
+codec, and its setup requests are VMAT's. No VMAT remote has its four motors,
+light and sync together, so it is its own app profile with two remotes. Its small
+controller subclass adds the two fixed positions, confirmed saves and a hold
+release that stays on the link the hold started on.
 
 
 ## HomeLink

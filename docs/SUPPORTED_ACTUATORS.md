@@ -199,6 +199,7 @@ Devices & services > Adjustable Bed** and choose **Reconfigure**.
 | Resident | [Okin](beds/okin-nframe.md), [Okin CST](beds/okin-nframe.md#okin-cst) |
 | Restonic | [Keeson](beds/keeson.md), [Restonic app](beds/restonic.md), [Leisi](beds/leisi.md) in China |
 | Reverie | [Reverie](beds/reverie.md) |
+| riposa | [riposa remote](beds/vibradorm.md#riposa-remote) |
 | Rize | [Customatic](beds/okin-nframe.md#customatic-family) (Clarity, Remedy), [Kaidi](beds/kaidi.md) (Remedy III and newer Mouselet-based beds), [Okin](beds/okin-nframe.md), [Okin CST](beds/okin-nframe.md#okin-cst) (Sanctuary, Aviada, Bob, Contempo, II Carefree, II Clarity) |
 | RMT | [RMT-Relax](beds/cheerssleep.md#rmt-relax) |
 | Rondure | [Rt02 Rotobed (Rest Assist)](beds/langjue.md#rest-assist), [1500 Tilt Base](beds/keeson.md#rondure) |

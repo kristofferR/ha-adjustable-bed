@@ -38,6 +38,7 @@ from .const import (
     CONF_PROTOCOL_VARIANT,
     DOMAIN,
     SUPPORTED_BED_TYPES,
+    VIBRADORM_NORDIC_APPS,
 )
 from .coordinator import AdjustableBedCoordinator
 from .diagnostics_utils import get_gatt_summary
@@ -112,7 +113,7 @@ async def _async_paired_diagnostics(
                     service_info.manufacturer_data if service_info else {}
                 ),
             }
-            if child.entry.data.get("vibradorm_app_profile") in ("vmat", "froli"):
+            if child.entry.data.get("vibradorm_app_profile") in VIBRADORM_NORDIC_APPS:
                 sides[side]["advertisement"]["vmat_discovery"] = vmat_manufacturer_diagnostics(
                     service_info.manufacturer_data if service_info else {}
                 )
@@ -227,7 +228,7 @@ async def async_get_config_entry_diagnostics(
             service_info.manufacturer_data if service_info else {}
         )
         advertisement_info["available"] = service_info is not None
-        if entry.data.get("vibradorm_app_profile") in ("vmat", "froli"):
+        if entry.data.get("vibradorm_app_profile") in VIBRADORM_NORDIC_APPS:
             advertisement_info["vmat_discovery"] = vmat_manufacturer_diagnostics(
                 service_info.manufacturer_data if service_info else {}
             )

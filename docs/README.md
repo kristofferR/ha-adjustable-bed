@@ -145,7 +145,7 @@ app. Every guide follows the [bed guide format](BED_GUIDE_FORMAT.md).
 | [Teralife and Controle Bioquântico](beds/teralife.md) | Two-sided massage mattress with zones, speed, intensity and programs per side | |
 | [TiMOTION AHF](beds/timotion-ahf.md) | TiMOTION AHF | |
 | [TSI RFP](beds/tsi-rfp.md) | Five TSI RFP layouts with movement, presets, massage, routines and under-bed light | |
-| [Vibradorm](beds/vibradorm.md) | Vibradorm remotes, Caresse, Werkmeister, VMAT, Froli Control, V-MAT Basic and Lattoflex | Shared |
+| [Vibradorm](beds/vibradorm.md) | Vibradorm remotes, Caresse, Werkmeister, VMAT, Froli Control, riposa remote, V-MAT Basic and Lattoflex | Shared |
 | [Vindö](beds/vindo.md) | Carpe Diem Beds Vindö (Linak two-byte controls) | |
 | [Zinus智能](beds/zinus.md) | Zinus智能 B800 / B900 app controls | |
 | [ZLEEP AI, SLEEPONE AI and SE SLEEP](beds/zleep.md) | Motor bed, air mattresses, air pillows and live sleep readings | |

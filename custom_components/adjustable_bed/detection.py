@@ -1352,8 +1352,8 @@ BED_TYPE_DISPLAY_NAMES: dict[str, str] = {
     BED_TYPE_BEDJET_POWERLAYER: "BedJet PowerLayer adjustable frame",
     BED_TYPE_SVANE: "Svane Remote app",
     BED_TYPE_TIMOTION_AHF: "TiMOTION AHF",
-    BED_TYPE_VIBRADORM: "Vibradorm: VMAT, Caresse Diamant, Werkmeister, V-MAT Basic",
-    BED_TYPE_VIBRADORM_APP: "Vibradorm apps: VMAT, Caresse Diamant or Werkmeister",
+    BED_TYPE_VIBRADORM: "Vibradorm: VMAT, riposa remote, Caresse Diamant, Werkmeister, V-MAT Basic",
+    BED_TYPE_VIBRADORM_APP: "Vibradorm apps: VMAT, riposa remote, Caresse Diamant or Werkmeister",
     BED_TYPE_VMATBASIC: "V-MAT Basic app",
     BED_TYPE_STARCODE_ABM5_4: "AdjustableM5X4 app",
     BED_TYPE_MOTION_BED: "Motion Bed app",
@@ -2170,6 +2170,19 @@ def detect_new_bed(service_info: BluetoothServiceInfoBleak) -> DetectionResult:
             result.ambiguous_types = list(dict.fromkeys([*(result.ambiguous_types or ()), *apps]))
             result.signals.append("manufacturer:relax_remote_app_candidate")
             result.confidence = min(result.confidence, 0.5)
+    if (
+        result.bed_type is None
+        and first.manufacturer(BED_TYPE_VIBRADORM)
+        and not any(signal.startswith("excluded:") for signal in result.signals)
+    ):
+        from .profiles.vibradorm import REVISION_3_COMPANY, is_revision_3_advertisement
+
+        if is_revision_3_advertisement(service_info.manufacturer_data):
+            # The record names the maker, not the app, so setup asks which one.
+            result = DetectionResult(
+                BED_TYPE_VIBRADORM, 0.6, ["manufacturer:vibradorm_revision_3"],
+                manufacturer_id=REVISION_3_COMPANY,
+            )
     if "app_hint:axis" in result.signals:
         # These names also fit Sleep Assist Pro P2 and generic KSBT.
         # Keep the receiver candidates but require a choice on a new entry.
