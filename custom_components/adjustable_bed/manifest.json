@@ -28,6 +28,9 @@
       "service_uuid": "00001527-9f03-0de5-96c5-b8f4f3081186"
     },
     {
+      "service_uuid": "00002000-5571-cc8e-f24f-eb3c1a014cfa"
+    },
+    {
       "service_uuid": "0000681e-0000-1000-8000-00805f9b34fb"
     },
     {
@@ -2975,11 +2978,17 @@
       "connectable": true
     },
     {
+      "local_name": "SMA[tT][iI][cC]*"
+    },
+    {
       "local_name": "SMRN*"
     },
     {
       "local_name": "SMa[rR][tT][bB][eE][dD]*",
       "connectable": true
+    },
+    {
+      "local_name": "SMa[tT][iI][cC]*"
     },
     {
       "local_name": "SNRN*"
@@ -3020,8 +3029,14 @@
       "connectable": true
     },
     {
+      "local_name": "SmA[tT][iI][cC]*"
+    },
+    {
       "local_name": "Sma[rR][tT][bB][eE][dD]*",
       "connectable": true
+    },
+    {
+      "local_name": "Sma[tT][iI][cC]*"
     },
     {
       "local_name": "SmartBed*",
@@ -5053,8 +5068,14 @@
       "connectable": true
     },
     {
+      "local_name": "sMA[tT][iI][cC]*"
+    },
+    {
       "local_name": "sMa[rR][tT][bB][eE][dD]*",
       "connectable": true
+    },
+    {
+      "local_name": "sMa[tT][iI][cC]*"
     },
     {
       "local_name": "sOF[Aa]*"
@@ -5073,8 +5094,14 @@
       "connectable": true
     },
     {
+      "local_name": "smA[tT][iI][cC]*"
+    },
+    {
       "local_name": "sma[rR][tT][bB][eE][dD]*",
       "connectable": true
+    },
+    {
+      "local_name": "sma[tT][iI][cC]*"
     },
     {
       "local_name": "smartbed*",

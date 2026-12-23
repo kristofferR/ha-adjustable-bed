@@ -110,6 +110,7 @@ from .const import (
     BED_TYPE_DYNASTY_BASE_A,
     BED_TYPE_EASY_REST,
     BED_TYPE_ELECTROBED,
+    BED_TYPE_EMMA_MOTION,
     BED_TYPE_EMONS,
     BED_TYPE_ENSO2,
     BED_TYPE_ERGOBED,
@@ -301,6 +302,7 @@ from .const import (
     BED_TYPE_SMART_ZONE_BED,
     BED_TYPE_SMARTLIFE,
     BED_TYPE_SMARTREST,
+    BED_TYPE_SMATIC,
     BED_TYPE_SOFLIER,
     BED_TYPE_SOFTIDE_335,
     BED_TYPE_SOFTIDE_BLE_H,
@@ -836,7 +838,7 @@ def _rests_on_shared_service(
                 {
                     "avek", BED_TYPE_AMINACH, BED_TYPE_AMINACH_BASIC, *MOTECK_ADAPTER_BED_TYPES,
                     "softide", BED_TYPE_SMART_AIR_BED, BED_TYPE_CHEERS_Z_SERIES,
-                    BED_TYPE_SWISS_SENSE, BED_TYPE_PMT,
+                    BED_TYPE_SWISS_SENSE, BED_TYPE_PMT, BED_TYPE_SMATIC,
                 }
             )
             for hint in first.hints
@@ -1185,6 +1187,8 @@ BED_TYPE_DISPLAY_NAMES: dict[str, str] = {
     BED_TYPE_VITAPUR_RISEPRO: "Vitapur RisePro app",
     BED_TYPE_SMART_BED_LEA: "Smart Bed LEA app",
     BED_TYPE_NEUMA: "Neuma By Duroflex",
+    BED_TYPE_EMMA_MOTION: "Emma Remote Control app (Emma Motion mattress)",
+    BED_TYPE_SMATIC: "S-Matic 2.0 app (Starsprings mattress)",
     BED_TYPE_PROGRESSIVE_SLEEP: "Progressive Sleep app",
     BED_TYPE_DREAMOTION_SMART: "Dreamotion Smart (DreamMotion Pro app)",
     BED_TYPE_VINDO: "Vindö (Carpe Diem Beds)",
@@ -2047,7 +2051,7 @@ def detect_new_bed(service_info: BluetoothServiceInfoBleak) -> DetectionResult:
             *(result.ambiguous_types or ()), BED_TYPE_CUSTOMATIC_DEMO,
         ]))
         result.signals.append("name:customatic_demo_app_candidate")
-    _offer_name_rule_apps(service_info, service_uuids, result)
+    _offer_name_rule_apps(service_info, service_uuids, first, result)
     if not any(signal.startswith("excluded:") for signal in result.signals):
         # Each name belongs to several apps, and the app also wants its service.
         for app, service in (
@@ -2065,12 +2069,16 @@ def detect_new_bed(service_info: BluetoothServiceInfoBleak) -> DetectionResult:
 
 
 def _offer_name_rule_apps(
-    service_info: BluetoothServiceInfoBleak, service_uuids: list[str], result: DetectionResult
+    service_info: BluetoothServiceInfoBleak,
+    service_uuids: list[str],
+    first: FirstPass,
+    result: DetectionResult,
 ) -> None:
-    """Offer a new bed two apps whose loose name rules also fit other receivers.
+    """Offer a new bed the apps whose loose name rules also fit other receivers.
 
-    Both rules accept a token anywhere in the name, on a service that several
-    beds share, so they only add a choice. A bed already set up never sees them.
+    The rules accept a token anywhere in the name, on a service that several
+    beds share or on none, so they only add a choice. A bed already set up
+    never sees them.
     """
     if any(signal.startswith("excluded:") for signal in result.signals):
         return
@@ -2097,6 +2105,13 @@ def _offer_name_rule_apps(
         result.ambiguous_types = [*others, *(result.ambiguous_types or ())] or None
         result.bed_type, result.confidence = BED_TYPE_CHEERS_Z_SERIES, 0.3
         result.signals.append("name:cheers_z_series_app_candidate")
+    if first.name(BED_TYPE_SMATIC) and result.confidence < 0.7:
+        # The app reads no service, and "c&d" anywhere in a name proves little.
+        if result.bed_type is None:
+            result.bed_type, result.confidence = BED_TYPE_SMATIC, 0.3
+        else:
+            result.ambiguous_types = [*(result.ambiguous_types or ()), BED_TYPE_SMATIC]
+        result.signals.append("name:smatic_app_candidate")
 
 
 def detect_bed_type_detailed(service_info: BluetoothServiceInfoBleak) -> DetectionResult:
@@ -2124,6 +2139,8 @@ def _detect_with_first_pass(
         getattr(service_info.device, "name", None), advertised_local_name(service_info)
     ):
         return DetectionResult(BED_TYPE_NEUMA, 1.0, ["service:neuma", "name:neuma"])
+    if first.service(BED_TYPE_EMMA_MOTION):
+        return DetectionResult(BED_TYPE_EMMA_MOTION, 1.0, ["service:emma_motion"])
     if first.service(BED_TYPE_AIRELOOM_ADAPT):
         return DetectionResult(BED_TYPE_AIRELOOM_ADAPT, 0.3, ["service:aireloom_adapt"])
     if first.name(BED_TYPE_AUTO_PILOT_2):

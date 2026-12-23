@@ -81,6 +81,7 @@ from .const import (
     BED_TYPE_DUNLOPILLO_OFFLINE,
     BED_TYPE_DUROFLEX_WAVE,
     BED_TYPE_EASY_REST,
+    BED_TYPE_EMMA_MOTION,
     BED_TYPE_EMONS,
     BED_TYPE_ERGO_WELLNESS,
     BED_TYPE_FURNIMOVE,
@@ -125,6 +126,7 @@ from .const import (
     BED_TYPE_SLEEPYS_ELITE_APP,
     BED_TYPE_SMART_AIR_BED,
     BED_TYPE_SMARTLIFE,
+    BED_TYPE_SMATIC,
     BED_TYPE_SOFTIDE_335,
     BED_TYPE_STAREEP,
     BED_TYPE_TEMPUR_CHINA,
@@ -2741,6 +2743,8 @@ class CoordinatorConnectionMixin:
                     BED_TYPE_OKIN_COWAY,
                     BED_TYPE_MATTRESS1ST,
                     BED_TYPE_TEMPUR_CHINA,
+                    BED_TYPE_EMMA_MOTION,
+                    BED_TYPE_SMATIC,
                 ) and isinstance(err, BedNotConnectedError):
                     self._last_bed_admission_error = err
                 self._last_connection_error = str(err)

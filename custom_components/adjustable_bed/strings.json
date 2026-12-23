@@ -6549,6 +6549,24 @@
       "mattress_calibrate": {
         "name": "Calibrate sensors"
       },
+      "emma_motion_shoulder_softer": {
+        "name": "Softer shoulders"
+      },
+      "emma_motion_shoulder_firmer": {
+        "name": "Firmer shoulders"
+      },
+      "emma_motion_hip_softer": {
+        "name": "Softer hips"
+      },
+      "emma_motion_hip_firmer": {
+        "name": "Firmer hips"
+      },
+      "emma_motion_remove_devices": {
+        "name": "Remove other paired devices"
+      },
+      "smatic_recalibrate": {
+        "name": "Recalibrate mattress"
+      },
       "fitbed_head_down": {
         "name": "Lower head, raise shoulder"
       },
@@ -9822,6 +9840,50 @@
       "fitbed_firmware": {
         "name": "Firmware version"
       },
+      "emma_motion_posture": {
+        "name": "Sleeping position",
+        "state": {
+          "empty": "Nobody in bed",
+          "back": "On the back",
+          "side": "On the side"
+        }
+      },
+      "emma_motion_shoulder_firmness": {
+        "name": "Shoulder firmness"
+      },
+      "emma_motion_hip_firmness": {
+        "name": "Hip firmness"
+      },
+      "emma_motion_shoulder_target": {
+        "name": "Shoulder firmness target"
+      },
+      "emma_motion_hip_target": {
+        "name": "Hip firmness target"
+      },
+      "emma_motion_fault": {
+        "name": "Mattress fault",
+        "state": {
+          "none": "None",
+          "initialization_failed": "Start-up failed",
+          "insufficient_shoulder_delta": "Shoulder firmness changes too little",
+          "insufficient_hip_delta": "Hip firmness changes too little",
+          "shoulder_leak": "Leak at the shoulders",
+          "hip_leak": "Leak at the hips",
+          "pressure_mat_inoperable": "Pressure mat not working",
+          "both_deltas_insufficient": "Shoulder and hip firmness change too little",
+          "pump_defective": "Pump defective",
+          "implausible_shoulder_distance": "Implausible shoulder measurement",
+          "implausible_hip_distance": "Implausible hip measurement"
+        }
+      },
+      "emma_motion_firmware": {
+        "name": "Firmware version",
+        "state_attributes": {
+          "emma_motion_model": {
+            "name": "Model"
+          }
+        }
+      },
       "smartlife_left_firmness_memory": {
         "name": "Saved left firmness"
       },
@@ -11468,6 +11530,9 @@
       "smartlife_calibrating": {
         "name": "Calibrating pressure"
       },
+      "mattress_calibrating": {
+        "name": "Calibrating"
+      },
       "smartlife_combined": {
         "name": "Sides combined"
       },
@@ -11744,6 +11809,12 @@
         "name": "Lower back firmness"
       },
       "active_sleep_firmness_hip": {
+        "name": "Hip firmness"
+      },
+      "smatic_shoulder_firmness": {
+        "name": "Shoulder firmness"
+      },
+      "smatic_hip_firmness": {
         "name": "Hip firmness"
       },
       "active_sleep_firmness_knee": {
@@ -23565,6 +23636,48 @@
     },
     "fitbed_settings": {
       "message": "Check the settings for this operation. The FitBed guide lists them."
+    },
+    "emma_motion_receiver": {
+      "message": "This device does not have the Bluetooth channels of an Emma Motion mattress. Check the selected device."
+    },
+    "emma_motion_no_report": {
+      "message": "The mattress has not reported its state yet. Check that it has power, then try again."
+    },
+    "emma_motion_smart_mode_off": {
+      "message": "Turn on smart mode before you change the firmness."
+    },
+    "emma_motion_empty": {
+      "message": "The mattress detects nobody. Lie down before you change the firmness."
+    },
+    "emma_motion_smart_mode": {
+      "message": "The mattress did not confirm the smart mode change. Check its state before you try again."
+    },
+    "emma_motion_remove_refused": {
+      "message": "The mattress could not remove the other paired devices."
+    },
+    "emma_motion_remove_unconfirmed": {
+      "message": "The mattress did not confirm that it removed the other paired devices."
+    },
+    "emma_motion_confirm_reset": {
+      "message": "Confirm the factory reset. It erases your adjustments, and the mattress needs up to 5 minutes before it is ready again."
+    },
+    "emma_motion_confirm_remove": {
+      "message": "Confirm the removal. It disconnects every other phone paired with the mattress. The Emma app says the device in use stays paired, but that has not been verified, so Home Assistant may have to pair again."
+    },
+    "smatic_receiver": {
+      "message": "This device is not an S-Matic mattress. The app needs \"smatic\" or \"c&d\" in the Bluetooth name, and a channel that reads, writes and notifies."
+    },
+    "smatic_levels": {
+      "message": "The mattress did not report its firmness, so it cannot be controlled. Restart the mattress and try again."
+    },
+    "smatic_calibrating": {
+      "message": "The mattress is calibrating. Wait until it has finished."
+    },
+    "smatic_calibration_silent": {
+      "message": "The mattress did not report that calibration started. Restart the mattress and try again."
+    },
+    "smatic_confirm_recalibrate": {
+      "message": "Confirm the recalibration. It moves the mattress and resets both zones to firmness 1. You cannot change the firmness until it has finished."
     },
     "smartlife_receiver": {
       "message": "Check the mattress receiver and its Bluetooth connection. Wake the mattress, close the app and try again."

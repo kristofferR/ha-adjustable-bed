@@ -552,6 +552,8 @@ BED_TYPE_MYISENSE_PUMP: Final = "myisense_pump"
 BED_TYPE_AHB_MYBED: Final = "ahb_mybed"
 BED_TYPE_AHB_MYBED_PUMP: Final = "ahb_mybed_pump"
 BED_TYPE_NEUMA: Final = "neuma"
+BED_TYPE_EMMA_MOTION: Final = "emma_motion"
+BED_TYPE_SMATIC: Final = "smatic"
 BED_TYPE_ORMATEK: Final = "ormatek"
 CONF_SYMPHONY_SIDE: Final = "symphony_side"
 BED_TYPE_BF: Final = "bf"
@@ -1323,6 +1325,8 @@ SUPPORTED_BED_TYPES: Final = [
     BED_TYPE_AHB_MYBED,
     BED_TYPE_AHB_MYBED_PUMP,
     BED_TYPE_NEUMA,
+    BED_TYPE_EMMA_MOTION,
+    BED_TYPE_SMATIC,
     BED_TYPE_ORMATEK,
     BED_TYPE_CHERISH,
     "casper_remote",
@@ -1610,6 +1614,8 @@ OFFLINE_CAPABILITY_SAFE_BED_TYPES: Final = frozenset(
         BED_TYPE_AHB_MYBED,
         BED_TYPE_AHB_MYBED_PUMP,
         BED_TYPE_NEUMA,
+        BED_TYPE_EMMA_MOTION,
+        BED_TYPE_SMATIC,
         BED_TYPE_PERSONAL_COMFORT,
         BED_TYPE_BEDGEAR,
         BED_TYPE_L2MOTION,
@@ -3550,9 +3556,10 @@ def supports_runtime_authentication_recovery(
     bed_type: str, protocol_variant: str | None = None
 ) -> bool:
     """Return whether an observed GATT auth failure should offer bond repair."""
-    # SILVERmotion's app requests a bond, but only an observed auth failure
-    # warrants repair here; it does not opt into unconditional setup pairing.
-    return bed_type == BED_TYPE_SILVERMOTION or requires_pairing(bed_type, protocol_variant) or (
+    # SILVERmotion's app requests a bond, and Emma's leaves pairing to the phone.
+    # Only an observed auth failure warrants repair here; neither opts into
+    # unconditional setup pairing.
+    return bed_type in (BED_TYPE_SILVERMOTION, BED_TYPE_EMMA_MOTION) or requires_pairing(bed_type, protocol_variant) or (
         bed_type == BED_TYPE_OKIN_CST and protocol_variant == OKIN_CST_VARIANT_NECTAR_MOVE
     )
 
@@ -3572,6 +3579,7 @@ def requires_pairing_after_service_discovery(
         BED_TYPE_SLEEP_NUMBER,
         BED_TYPE_VIBRADORM_APP,
         BED_TYPE_SILVERMOTION,
+        BED_TYPE_EMMA_MOTION,
     )
 
 
