@@ -163,17 +163,14 @@ class AupingController(BedController):
 
         The bed moves until STOP, and nothing shows that a lost link ends it.
         """
+        client = self.client
         try:
             await self._stop_sides(sides, track=False)
             return
         except (BleakError, OSError):
             _LOGGER.debug("Could not stop on the original link, reconnecting", exc_info=True)
         try:
-            if not await self._coordinator.async_ensure_connected(reset_timer=False):
-                raise BedNotConnectedError
-            controller = self._coordinator.controller
-            if controller is None:
-                raise BedNotConnectedError
+            controller = await self.reconnect_to_stop(client)
             await require_controller(controller, AupingController)._stop_sides(sides, track=False)
         except (BleakError, OSError) as err:
             raise BedNotConnectedError("bed_stop_unconfirmed") from err

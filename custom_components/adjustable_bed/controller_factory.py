@@ -154,6 +154,7 @@ from .const import (
     BED_TYPE_LEGGETT_OKIN,
     BED_TYPE_LEGGETT_PLATT,
     BED_TYPE_LEGGETT_WILINKE,
+    BED_TYPE_LEISI,
     BED_TYPE_LENART_WALL_BED,
     BED_TYPE_LEVA,
     BED_TYPE_LIKIMIO,
@@ -493,6 +494,7 @@ _SIMPLE_CONTROLLERS: Final[dict[str, _ControllerSpec]] = {
         "richmat.diamond_mattress", "DiamondMattressController"
     ),
     BED_TYPE_GHOSTBED: _ControllerSpec("flexispot.ghostbed", "GhostBedController"),
+    BED_TYPE_LEISI: _ControllerSpec("leisi.controller", "LeisiController"),
     "ghostbed_topper": _ControllerSpec("ghostbed_topper.controller", "GhostBedTopperController"),
     BED_TYPE_FLEXISPOT: _ControllerSpec("flexispot.controller", "FlexispotController"),
     BED_TYPE_JALON_BED: _ControllerSpec("jalon_bed.controller", "JalonBedController"),

@@ -863,6 +863,7 @@ app, separate the beds, Reconfigure that bed, then combine them again.
 | KONFURT | Choose the [2-, 3- or 4-motor app layout](beds/keeson.md#konfurt). All layouts include light and massage; no position sensing or app inference from advertisements. |
 | L2 Motion | See the [setup steps](beds/motomotion.md#l2-motion). |
 | Leggett & Platt | Answer the [L&P question](beds/leggett-platt.md#home-assistant-setup) with your app: [Prodigy CE, Prodigy 2, Prodigy 2L or U Series](beds/okin-nframe.md#leggett-okin-family) sets the layout; LP Control and the L&P Adjustable Base app also name the receiver or remote. [L&P legacy](beds/richmat.md#lp-legacy-app): model, connection mode and characteristic IDs. |
+| Leisi (蕾丝智慧睡眠V8) | Choose the [controls your bed has](beds/leisi.md#choosing-a-profile): back and legs, with lumbar, or with a left and right side. Setup preselects them from a known serial number. Turn on massage if the bed has it. |
 | Leva Bed Remote (Leva Smart App) | Choose the model and Bluetooth receiver for each bed. See the [setup steps](beds/okin-nframe.md#leva-bed-remote). |
 | Limoss | [One question](beds/limoss.md#home-assistant-setup) offers [Limoss Remote](beds/limoss.md#limoss-remote), FSM Relax, [Caresse](beds/limoss.md#caresse-limoss), [stawett Remote](beds/limoss.md#stawett-remote), [PM Control](beds/limoss.md#pm-control) and the older controls. Choose the app for its bed or chair layout, accessories and motor directions. Change an existing bed's app with **Reconfigure**. |
 | Linx | See the [setup steps](beds/linx.md#setup). |
@@ -1087,7 +1088,7 @@ Increase **Movement per tap**. Start with +10 and test.
 ## Single-Address Left / Right Controls
 
 Some split beds reach both sides through one Bluetooth address, for example
-Auping, Q-Plus, Rondure, SmartBed CB24AB receivers, Sleep Number Fuzion and some Keeson,
+Auping, Leisi, Q-Plus, Rondure, SmartBed CB24AB receivers, Sleep Number Fuzion and some Keeson,
 Ergomotion 4.0, Kaidi, CheersSleep, Symphony and Ultramatic beds. If the bed's
 **Configure** menu offers **Add Left, Right and Both controls**, choose it to
 get the same Left, Right and Both controls as two combined beds.

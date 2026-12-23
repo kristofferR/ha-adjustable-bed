@@ -79,6 +79,7 @@ from .const import (
     BED_TYPE_KING_CARE,
     BED_TYPE_KOMFYD,
     BED_TYPE_LATTOFLEX,
+    BED_TYPE_LEISI,
     BED_TYPE_LENART_WALL_BED,
     BED_TYPE_LEVA,
     BED_TYPE_LIMOSS_REMOTE,
@@ -367,6 +368,7 @@ SINGLE_ADDRESS_SIDE_AWARE_BED_TYPES: Final = frozenset(
     {
         BED_TYPE_ALYA,
         BED_TYPE_AUPING,
+        BED_TYPE_LEISI,
         "cheerssleep",
         "ultramatic_smart_bed",
         "bobpowerbase",
@@ -433,6 +435,11 @@ def supports_single_address_pairing(
         layout = stored_layout(
             capabilities.get(BED_TYPE_AUPING) if isinstance(capabilities, Mapping) else None
         )
+        return layout is not None and layout.two_sided
+    if bed_type == BED_TYPE_LEISI:
+        from .profiles.leisi import LAYOUTS
+
+        layout = LAYOUTS.get(product_type or "")
         return layout is not None and layout.two_sided
     if bed_type == BED_TYPE_FITBED:
         return protocol_variant == "double"

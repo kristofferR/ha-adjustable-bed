@@ -12738,6 +12738,12 @@
       }
     },
     "number": {
+      "leisi_back_massage": {
+        "name": "Back massage"
+      },
+      "leisi_legs_massage": {
+        "name": "Leg massage"
+      },
       "cnzxa_intensity": {
         "name": "Massage intensity"
       },
@@ -16650,6 +16656,36 @@
     }
   },
   "services": {
+    "leisi_snore_response": {
+      "name": "Set Leisi snore response",
+      "description": "Save the hours in which a Leisi bed reacts to snoring. The bed keeps the setting until you change it or turn it off.",
+      "fields": {
+        "device_id": {
+          "name": "Bed",
+          "description": "One or more beds used with the Leisi app."
+        },
+        "side": {
+          "name": "Side",
+          "description": "Which side of the bed to set. Only a bed with separate sides uses it."
+        },
+        "enabled": {
+          "name": "Turn on",
+          "description": "Turn off to stop the bed reacting to snoring."
+        },
+        "start_time": {
+          "name": "Start time",
+          "description": "When the bed starts reacting. Required to turn the response on."
+        },
+        "end_time": {
+          "name": "End time",
+          "description": "When the bed stops reacting. Required to turn the response on."
+        },
+        "sensitivity": {
+          "name": "Sensitivity",
+          "description": "How easily snoring makes the bed react."
+        }
+      }
+    },
     "cnzxa_sleep_report": {
       "name": "ZXA sleep report",
       "description": "Read one report from the connected bed. Only administrators can request the private response.",
@@ -22594,6 +22630,15 @@
     }
   },
   "exceptions": {
+    "leisi_layout_required": {
+      "message": "Choose the controls this Leisi bed has in Reconfigure before connecting."
+    },
+    "leisi_gatt_roles": {
+      "message": "This device does not have the Bluetooth command channel the Leisi app uses. Check that you chose the right device."
+    },
+    "leisi_snore_times_required": {
+      "message": "Choose a start and end time to turn the snore response on."
+    },
     "cnzxa_consent": {
       "message": "Confirm manual air adjustment on this connection before pressing or holding an air control."
     },
@@ -26817,6 +26862,13 @@
     }
   },
   "selector": {
+    "leisi_snore_sensitivity": {
+      "options": {
+        "low": "Low",
+        "medium": "Medium",
+        "high": "High"
+      }
+    },
     "cnzxa_period": {
       "options": {
         "day": "Day",

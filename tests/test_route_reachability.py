@@ -316,6 +316,21 @@ def auping_cases() -> Iterator[Case]:
         yield Case("auping", sid, setup, rows)
 
 
+def leisi_cases() -> Iterator[Case]:
+    """Every key of the layout. A side is selected before each command, for the side it is for."""
+    from tests.leisi_vectors import CONTROLS
+
+    for layout, sid in (("standard", "leisi"), ("lumbar", "leisi:lumbar"), ("sides", "leisi:sides")):
+        yield Case(
+            "leisi", layout, scenario(sid),
+            {
+                action: bytes.fromhex(frame) for action, frame, layouts in CONTROLS
+                # Only a Left or Right device selects one side; test_leisi.py covers those.
+                if layout in layouts and action not in ("select_left", "select_right")
+            },
+        )
+
+
 def mok_planet_cases() -> Iterator[Case]:
     """The bed's one layout. The first piece of a frame holds everything but the checksum's end."""
     from zlib import crc32
@@ -2640,6 +2655,7 @@ FAMILIES: tuple[Callable[[], Iterator[Case]], ...] = (
     xpbase_cases,
     sensai_cases,
     auping_cases,
+    leisi_cases,
     mok_planet_cases,
     ictrl_x1_cases,
     stawett_cases,

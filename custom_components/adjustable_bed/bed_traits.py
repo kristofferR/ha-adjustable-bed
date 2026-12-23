@@ -136,6 +136,7 @@ from .const import (
     BED_TYPE_LEGGETT_LP_LEGACY,
     BED_TYPE_LEGGETT_PLATT,
     BED_TYPE_LEGGETT_WILINKE,
+    BED_TYPE_LEISI,
     BED_TYPE_LENART_WALL_BED,
     BED_TYPE_LIKIMIO,
     BED_TYPE_LIMOSS,
@@ -935,6 +936,8 @@ _BED_TRAITS: Final[dict[str, BedTraits]] = {
     BED_TYPE_SOFASIS_HOME: replace(_NO_ANGLES_SCOPED, owns_device_info_reads=True),
     # The app holds its link, and a saved position keeps moving the bed after its one frame.
     BED_TYPE_AUPING: replace(_NO_ANGLES_SCOPED, owns_device_info_reads=True),
+    # As above: the app holds its link, and a preset is one frame.
+    BED_TYPE_LEISI: replace(_NO_ANGLES_SCOPED, owns_device_info_reads=True),
     # The app holds its link too, and its modes run on after their one frame.
     BED_TYPE_MOK_PLANET: replace(_NO_ANGLES_SCOPED, owns_device_info_reads=True),
     BED_TYPE_EMONS: replace(_NO_ANGLES_SCOPED, owns_device_info_reads=True, cancellation_only_stop=True),

@@ -81,6 +81,7 @@ app. Every guide follows the [bed guide format](BED_GUIDE_FORMAT.md).
 | [KingKoil Smartlife, iOBED, iOBED Remote, Adaptive Sleep, Auto Pilot and BEREX](beds/smartlife.md) | Air mattress firmness, pressure, relaxation, alarms and sleep history | Shared |
 | [Langjue](beds/langjue.md) | Comfort Smart Bed, Alya Smart Bed (Affairs), and Rest Assist for Rondure Rt02 Rotobed | Shared |
 | [Leggett & Platt](beds/leggett-platt.md) | LP Comfort (Prodigy, Flight and Gen2 beds), LP Control, LP Comfort Connect and the L&P remotes | |
+| [Leisi](beds/leisi.md) | 蕾丝智慧睡眠V8 for Restonic beds in China: back, legs, lumbar and sides, presets, massage and saved times | |
 | [Lenart wall bed](beds/lenart-wall-bed.md) | Motorized wall beds with the Lenart Electric Bed Concept app | |
 | [Limoss](beds/limoss.md) | Limoss Remote, FSM Relax, Caresse, stawett Remote, PM Control, Stawett and older Limoss controls | Shared |
 | [Linak](beds/linak.md) | Linak Bed Control, Bed Connect, Tempur Relax Control, iloom bed control, Performance Series and AR Connect native beds and headboards | |

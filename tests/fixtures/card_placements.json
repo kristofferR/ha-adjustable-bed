@@ -7157,6 +7157,12 @@
   "card_section": "motors",
   "card_motor": "legs_right"
  },
+ "number:leisi_back_massage": {
+  "card_section": "massage"
+ },
+ "number:leisi_legs_massage": {
+  "card_section": "massage"
+ },
  "number:light_level": {
   "card_section": "lighting",
   "card_role": "level"

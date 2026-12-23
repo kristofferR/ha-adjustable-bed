@@ -167,6 +167,7 @@ from .const import (
     BED_TYPE_LATTOFLEX,
     BED_TYPE_LEGGETT_LP_LEGACY,
     BED_TYPE_LEGGETT_WILINKE,
+    BED_TYPE_LEISI,
     BED_TYPE_LENART_WALL_BED,
     BED_TYPE_LEVA,
     BED_TYPE_LIKIMIO,
@@ -509,6 +510,7 @@ from .profiles import (
     ibedflex,
     innova_sleep,
     king_care,
+    leisi,
     lowrider,
     lp_control,
     luna,
@@ -3885,6 +3887,32 @@ def _bevmarks_settings(data: Mapping[str, Any]) -> dict[str, Any]:
     from .profiles.bevmarks import PROFILES
     profile = PROFILES.get(str(data.get(CONF_PRODUCT_TYPE)))
     return {CONF_HAS_MASSAGE: profile is not None and profile.massage}
+
+
+def _leisi_layouts(_data: Mapping[str, Any]) -> dict[str, str]:
+    return {key: layout.label for key, layout in leisi.LAYOUTS.items()}
+
+
+def _leisi_seed(
+    hass: HomeAssistant, data: Mapping[str, Any], discovered: BluetoothServiceInfoBleak | None,
+) -> dict[str, Any]:
+    """Preselect the page the app opens for the bed's serial number."""
+    from homeassistant.components import bluetooth
+
+    from .bluetooth_transport import advertised_local_name
+
+    if data.get(CONF_PRODUCT_TYPE) in leisi.LAYOUTS:
+        return dict(data)
+    info = discovered or bluetooth.async_last_service_info(hass, data[CONF_ADDRESS])
+    layout = info and (
+        leisi.layout_from_name(info.name) or leisi.layout_from_name(advertised_local_name(info))
+    )
+    return {**data, CONF_PRODUCT_TYPE: layout} if layout else dict(data)
+
+
+def _leisi_settings(data: Mapping[str, Any]) -> dict[str, Any]:
+    layout = leisi.LAYOUTS.get(str(data.get(CONF_PRODUCT_TYPE)))
+    return {CONF_MOTOR_COUNT: len(layout.motors) if layout else 2}
 
 
 def _linx_models(_data: Mapping[str, Any]) -> dict[str, str]:
@@ -7745,6 +7773,13 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
         validate=lambda data: {} if data.get(CONF_PRODUCT_TYPE) in _bevmarks_layouts(data) else {CONF_PRODUCT_TYPE: "invalid_product_type"},
         derive=_bevmarks_settings, title=lambda _data: "Bevmarks",
         imports=("profiles.bevmarks",),
+    ),
+    BED_TYPE_LEISI: SetupProfile(
+        owns={CONF_MOTOR_COUNT: SET_BY_PROFILE, CONF_DISABLE_ANGLE_SENSING: True,
+              CONF_MOTOR_PULSE_COUNT: 1, CONF_MOTOR_PULSE_DELAY_MS: 0},
+        questions=(Question(CONF_PRODUCT_TYPE, _leisi_layouts, REQUIRED),),
+        validate=lambda data: {} if data.get(CONF_PRODUCT_TYPE) in leisi.LAYOUTS else {CONF_PRODUCT_TYPE: "invalid_product_type"},
+        seed=_leisi_seed, derive=_leisi_settings, title=lambda _data: "蕾丝智慧睡眠V8",
     ),
     BED_TYPE_DIAMOND_MATTRESS: SetupProfile(
         owns={CONF_MOTOR_COUNT: 2, CONF_HAS_MASSAGE: SET_BY_PROFILE,

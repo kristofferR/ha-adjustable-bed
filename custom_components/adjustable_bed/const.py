@@ -830,6 +830,7 @@ CONF_POWER_BOB_ULTRA_RECEIVER: Final = "power_bob_ultra_receiver"
 CONF_IFIT_TRANSFORMER_RECEIVER: Final = "ifit_transformer_receiver"
 CONF_HASTENS_RECEIVER_ADDRESS: Final = "hastens_receiver_address"
 BED_TYPE_LANGJUE: Final = "langjue"
+BED_TYPE_LEISI: Final = "leisi"  # 蕾丝智慧睡眠V8, Restonic China
 BED_TYPE_LINX: Final = "linx"
 BED_TYPE_TALY: Final = "taly"
 BED_TYPE_BEVMARKS: Final = "bevmarks"
@@ -1398,6 +1399,7 @@ SUPPORTED_BED_TYPES: Final = [
     BED_TYPE_HILDING_ANDERS,
     *OKIN_GATEWAY_APP_TYPES,
     BED_TYPE_LANGJUE,
+    BED_TYPE_LEISI,
     BED_TYPE_LINX,
     BED_TYPE_TALY,
     BED_TYPE_BEVMARKS,

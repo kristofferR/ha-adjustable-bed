@@ -121,6 +121,11 @@ Star2 keeps its own field-tested tap timing.
 through `codec/motomotion.py`'s binary command with a zero parameter. The
 [profile](../beds/motomotion.md#cheers-z-series) holds the five remotes.
 
+[Leisi](../beds/leisi.md) needs `codec/leisi.py`. Its frame is `05`, a function code, the
+data, an XOR over everything before it and `0D`. The other beds on service FFF0 use other
+headers and checksums, and no other bed in the wire snapshot sends any of its
+[frames](../../tests/leisi_vectors.py).
+
 SS-Sleep needs none either: all 74 of its button frames and the massage prelude
 reproduce through the same binary command with a zero parameter. Its
 [profile](../beds/motomotion.md#ss-sleep) holds the six models. Both apps repeat keys

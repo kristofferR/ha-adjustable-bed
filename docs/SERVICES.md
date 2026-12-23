@@ -197,6 +197,7 @@ For named raise/lower/stop voice commands and Apple Home controls, see
 | [`ai_mattress`](#ai_mattress) | AI MATTRESS controls | Set firmness, recall saved settings or edit heat schedules and water pad plans. |
 | [`ai_bed_qc`](#ai_bed_qc) | AI Bed production-line QC check | Run confirmed hardware checks on an ESP32 M3 AI Bed and return the verdicts. |
 | [`mpe_set_firmness`](#mpe_set_firmness) | Set mattress firmness | Apply several adaptive mattress zone settings in one command. |
+| [`leisi_snore_response`](#leisi_snore_response) | Set Leisi snore response | Save the hours in which a Leisi bed reacts to snoring. The bed keeps the setting until you change it or turn it off. |
 | [`mpe_set_sleep_schedule`](#mpe_set_sleep_schedule) | Set adaptive sleep schedule | Set the adaptive mattress sleep window. |
 | [`ergobq_diy`](#ergobq_diy) | ErgoBQ: DIY mode | Run a saved ErgoBQ DIY mode (11 to 30). |
 | [`ergobq_massage`](#ergobq_massage) | ErgoBQ: massage | Set complete head or legs massage parameters on an ErgoBQ bed. |
@@ -707,6 +708,7 @@ data:
 | Lady Americana and partner beds | From the selected layout's alarm controls; required to turn the alarm on | `massage` with the layout's zones (then `none` is allowed). Once, at the next occurrence |
 | L&P Adjustable Base | From the selected layout's alarm page; required to turn the alarm on | `massage` with the layout's zones (then `none` is allowed). Once, at the next occurrence: leave out `weekdays` and `slot` |
 | Leggett & Platt (Okin app) | None | Once; the bed counts down to the time |
+| [Leisi](beds/leisi.md#saved-times) | `wake_up` (default), `flat` | One time to wake up and one to lie flat, each turned on and off by its own `wake_action`. No days: the app does not show whether the bed repeats them |
 | Linak Bed Control | `none`, `memory_1` … `memory_4` | `massage`, `light`. Once; the bed counts down to the time |
 | [AA Control My Bed](beds/linak.md#aa-control-my-bed) | `none`, `memory_1` … `memory_4` | `massage`. Leave `weekdays` empty for a one-time alarm or select all seven for a 24-hour recurrence |
 | Linx | None | Turn off only (`enabled: false`), `slot` 1–6 |
@@ -2639,6 +2641,33 @@ alarm choices show what was sent; the bed does not report them back. See the
 | `action` | Action | Start the sleep timer, or cancel the one that is set. One of `start` or `cancel`. |
 | `minutes` | Delay | Required to start. Prodigy and LP Control accept 1 to 1439 minutes; U Series accepts 15, 30, 45, 60, 75, or 90 minutes. |
 | `preset` | Sleep action | Prodigy beds use memory 1 to 4. U Series beds use 0 for flat or memory 1 to 3; memory 3 is only reachable through this timer. LP Control uses 0 for flat, or memory 1 or 2. |
+
+## Leisi
+
+<a id="leisi_snore_response"></a>
+
+`adjustable_bed.leisi_snore_response` saves the hours in which a
+[Leisi bed](beds/leisi.md) reacts to snoring.
+
+| Field | Name | Description |
+|-------|------|-------------|
+| `device_id` | Bed | One or more beds used with the Leisi app |
+| `side` | Side | `left`, `right` or `both`, for a bed with Left and Right controls |
+| `enabled` | Turn on | Turn the response on or off |
+| `start_time`, `end_time` | Start time, End time | Required to turn it on. Seconds are ignored |
+| `sensitivity` | Sensitivity | `low`, `medium` (default) or `high` |
+
+```yaml
+action: adjustable_bed.leisi_snore_response
+data:
+  device_id: YOUR_BED_DEVICE_ID
+  enabled: true
+  start_time: "22:00"
+  end_time: "06:30"
+  sensitivity: medium
+```
+
+Set the times to wake up and to lie flat with [`set_alarm`](#set_alarm).
 
 ## Limoss Remote
 
