@@ -472,7 +472,7 @@ class RelaxRemoteController(ProfileExecution[app.Model], SynDataController):
         counters = self.local.counters
         if isinstance(counters, codec.Counters):
             # A repeated serial could pass for the last release's own STOP.
-            counters.held = 0
+            counters.forget_held()
         if not await self._stops(self._live()):
             raise BedNotConnectedError
 
@@ -1069,6 +1069,9 @@ class RelaxRemoteController(ProfileExecution[app.Model], SynDataController):
     def on_disconnect(self) -> None:
         self._link = None
         self._subscribed = False
+        # The app counts its STOP even when the link is gone, so the same key held after
+        # a reconnect is a new press there.
+        self.local.counters.forget_held()
         self.forward_controller_state_updates(
             UNDER_BED_LIGHTS_ON(None),
             UNDER_BED_LIGHTS_RGB(None),
