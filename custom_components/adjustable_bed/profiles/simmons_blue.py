@@ -127,7 +127,11 @@ class AlarmRecord:
 
 
 def parse_alarm(data: bytes) -> AlarmRecord | None:
-    """Decode a complete alarm report. The massage-shaped reply carries no state."""
+    """Decode a complete alarm report. The massage-shaped reply carries no state.
+
+    The app shows Flat for every alarm that is off. This keeps the bed's own action,
+    because turning the alarm off again writes the record back.
+    """
     if len(data) < 10 or data[0] != 0xA5 or data[1] not in (0x0C, 0x0D, 0x0E):
         return None
     week, mode, hour, minute = data[4:8]
@@ -136,4 +140,4 @@ def parse_alarm(data: bytes) -> AlarmRecord | None:
         enabled = 0
     if enabled and week < 0x80:
         week = 0
-    return AlarmRecord(data[1] - 0x0B, week, mode if enabled else 9, hour, minute, enabled)
+    return AlarmRecord(data[1] - 0x0B, week, mode, hour, minute, enabled)

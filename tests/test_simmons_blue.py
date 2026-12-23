@@ -280,19 +280,28 @@ async def test_disable_preserves_fresh_time_and_queries_same_slot():
     callback = client.start_notify.await_args.args[1]
     notify = client.services[0].characteristics[1]
 
+    report = bytearray(ALARM_2)
+
     def reply(_char, data, *, response):
         assert response
         if data == QUERY_2:
-            callback(notify, bytearray(ALARM_2))
+            callback(notify, bytearray(report))
+        else:
+            # The bed keeps what it was sent; the report ends with the enabled byte.
+            report[4:8], report[9] = data[2:6], data[7]
 
     client.write_gatt_char.side_effect = reply
     request = AlarmRequest(enabled=False, slot=2, reference_time=NOW)
     await controller.check_alarm(request)
-    await controller.configure_alarm(request)
-    assert _frames(client) == [QUERY_2, DISABLE_2, QUERY_2]
+    # Off a second time, from the bed's own report, still keeps days and action.
+    for _ in range(2):
+        client.write_gatt_char.reset_mock()
+        await controller.configure_alarm(request)
+        assert _frames(client) == [DISABLE_2, QUERY_2]
+    client.write_gatt_char.reset_mock()
     with pytest.raises(ServiceValidationError, match="slot"):
         await controller.configure_alarm(AlarmRequest(enabled=False, slot=0, reference_time=NOW))
-    assert _frames(client) == [QUERY_2, DISABLE_2, QUERY_2]
+    client.write_gatt_char.assert_not_awaited()
 
 
 async def test_native_alarm_action_targets_one_physical_side(hass):

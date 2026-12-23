@@ -16,7 +16,7 @@
 "published": [
 [15526,1,"state","simmons_blue_alarm_1_time","00:00"],
 [15526,1,"state","simmons_blue_alarm_1_enabled",false],
-[15526,1,"state","simmons_blue_alarm_1_mode","Flat"],
+[15526,1,"state","simmons_blue_alarm_1_mode",null],
 [15526,1,"state","simmons_blue_alarm_1_weekdays",[]],
 [15533,2,"state","simmons_blue_alarm_2_time","08:15"],
 [15533,2,"state","simmons_blue_alarm_2_enabled",true],
@@ -32,7 +32,7 @@
 [22957,4,"state","simmons_blue_alarm_1_weekdays",["monday"]],
 [22971,5,"state","simmons_blue_alarm_2_time","08:15"],
 [22971,5,"state","simmons_blue_alarm_2_enabled",false],
-[22971,5,"state","simmons_blue_alarm_2_mode","Flat"],
+[22971,5,"state","simmons_blue_alarm_2_mode","Memory 2"],
 [22971,5,"state","simmons_blue_alarm_2_weekdays",["monday"]],
 [22985,6,"state","simmons_blue_alarm_1_time","23:59"],
 [22985,6,"state","simmons_blue_alarm_1_enabled",true],
@@ -84,7 +84,7 @@
 "published": [
 [27603,1,"state","simmons_blue_alarm_1_time","00:00"],
 [27603,1,"state","simmons_blue_alarm_1_enabled",false],
-[27603,1,"state","simmons_blue_alarm_1_mode","Flat"],
+[27603,1,"state","simmons_blue_alarm_1_mode",null],
 [27603,1,"state","simmons_blue_alarm_1_weekdays",[]],
 [27610,2,"state","simmons_blue_alarm_2_time","08:15"],
 [27610,2,"state","simmons_blue_alarm_2_enabled",true],
@@ -100,7 +100,7 @@
 [35034,4,"state","simmons_blue_alarm_1_weekdays",["monday"]],
 [35048,5,"state","simmons_blue_alarm_2_time","08:15"],
 [35048,5,"state","simmons_blue_alarm_2_enabled",false],
-[35048,5,"state","simmons_blue_alarm_2_mode","Flat"],
+[35048,5,"state","simmons_blue_alarm_2_mode","Memory 2"],
 [35048,5,"state","simmons_blue_alarm_2_weekdays",["monday"]]
 ]},
 "commands": {
@@ -158,7 +158,7 @@
 "published": [
 [31631,1,"state","simmons_blue_alarm_1_time","00:00"],
 [31631,1,"state","simmons_blue_alarm_1_enabled",false],
-[31631,1,"state","simmons_blue_alarm_1_mode","Flat"],
+[31631,1,"state","simmons_blue_alarm_1_mode",null],
 [31631,1,"state","simmons_blue_alarm_1_weekdays",[]],
 [31638,2,"state","simmons_blue_alarm_2_time","08:15"],
 [31638,2,"state","simmons_blue_alarm_2_enabled",true],
@@ -174,7 +174,7 @@
 [39055,4,"state","simmons_blue_alarm_1_weekdays",["monday"]],
 [39069,5,"state","simmons_blue_alarm_2_time","08:15"],
 [39069,5,"state","simmons_blue_alarm_2_enabled",false],
-[39069,5,"state","simmons_blue_alarm_2_mode","Flat"],
+[39069,5,"state","simmons_blue_alarm_2_mode","Memory 2"],
 [39069,5,"state","simmons_blue_alarm_2_weekdays",["monday"]]
 ]},
 "commands": {
@@ -241,7 +241,7 @@
 "published": [
 [33645,1,"state","simmons_blue_alarm_1_time","00:00"],
 [33645,1,"state","simmons_blue_alarm_1_enabled",false],
-[33645,1,"state","simmons_blue_alarm_1_mode","Flat"],
+[33645,1,"state","simmons_blue_alarm_1_mode",null],
 [33645,1,"state","simmons_blue_alarm_1_weekdays",[]],
 [33652,2,"state","simmons_blue_alarm_2_time","08:15"],
 [33652,2,"state","simmons_blue_alarm_2_enabled",true],
@@ -257,7 +257,7 @@
 [41069,4,"state","simmons_blue_alarm_1_weekdays",["monday"]],
 [41083,5,"state","simmons_blue_alarm_2_time","08:15"],
 [41083,5,"state","simmons_blue_alarm_2_enabled",false],
-[41083,5,"state","simmons_blue_alarm_2_mode","Flat"],
+[41083,5,"state","simmons_blue_alarm_2_mode","Memory 2"],
 [41083,5,"state","simmons_blue_alarm_2_weekdays",["monday"]],
 [41097,6,"state","simmons_blue_alarm_3_time","06:00"],
 [41097,6,"state","simmons_blue_alarm_3_enabled",true],
@@ -269,7 +269,7 @@
 [42318,8,"state","simmons_blue_alarm_1_weekdays",["monday"]],
 [42325,9,"state","simmons_blue_alarm_2_time","08:15"],
 [42325,9,"state","simmons_blue_alarm_2_enabled",false],
-[42325,9,"state","simmons_blue_alarm_2_mode","Flat"],
+[42325,9,"state","simmons_blue_alarm_2_mode","Memory 2"],
 [42325,9,"state","simmons_blue_alarm_2_weekdays",["monday"]],
 [42332,10,"state","simmons_blue_alarm_3_time","06:00"],
 [42332,10,"state","simmons_blue_alarm_3_enabled",true],
