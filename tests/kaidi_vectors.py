@@ -6,7 +6,7 @@ target, an ISleep strength or Floyd's retained parameter. Floyd's preset
 overwrite fixes its parameter, so both of its payloads are listed as sent.
 
 - Seat profiles: the pre-v5 controller's SEAT tables, with the Flat frames
-  (1C/1D) the apps' FLAT button sends. Includes the Neck, All and New All
+  (1C/1D/1E) the apps' FLAT button sends. Includes the Neck, All and New All
   rows no entity sends. ``seat_1_2`` sends the Seat 1
   table; its Seat 2 equivalents are in ``SEAT_2``.
 - ``floyd``: the pre-v5 Floyd controller's tables, from the accepted Floyd app
@@ -144,6 +144,16 @@ SEAT_3: frozenset[str] = frozenset(
         "019b0000",
         "019c0000",
         "019d0000",
+        "011e0000",
+        "014b0000",
+        "014c0000",
+        "01510000",
+        "01520000",
+        "01590000",
+        "015a0000",
+        "015b0000",
+        "01640000",
+        "01670000",
         "01a00000",
         "01a30000",
     }

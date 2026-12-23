@@ -201,7 +201,10 @@ SEAT_3: Final = KaidiCommandProfile(
     foot_stop=0x18,
     memory_save={1: 0x35, 2: 0x36, 3: 0x37, 4: 0x38},
     memory_recall={1: 0x39, 2: 0x3A, 3: 0x3B, 4: 0x3C},
-    # Seat 3 has limited extended commands
+    # This bank is the apps' SEAT_1_2_*, sent with both sides selected.
+    preset_flat=0x1E,  # SEAT_1_2_ALL_MOTOR_STOP = 30
+    preset_zero_g=0x64,  # SEAT_1_2_ZG = 100
+    preset_anti_snore=0x67,  # SEAT_1_2_ANTI_SNORE = 103
     # 25 to 27 are SEAT_1_2_ALL_* in the apps and move the whole bed.
     waist_up=0x89,  # SEAT_1_2_WAIST_UP = 137
     waist_down=0x8A,  # SEAT_1_2_WAIST_DOWN = 138
@@ -218,6 +221,14 @@ SEAT_3: Final = KaidiCommandProfile(
     # Extended presets
     preset_book=0xA0,  # SEAT_3_BOOK = 160
     preset_leisure=0xA3,  # SEAT_3_LEISURE = 163
+    # Massage
+    head_massage=0x51,  # SEAT_1_2_HEAD_MASSAGE_SETTING = 81
+    leg_massage=0x52,  # SEAT_1_2_LEG_MASSAGE_SETTING = 82
+    massage_start=0x4B,  # SEAT_1_2_MASSAGE_START = 75
+    massage_stop=0x4C,  # SEAT_1_2_MASSAGE_STOP = 76
+    massage_timer_15=0x59,  # SEAT_1_2_MASSAGE_15 = 89
+    massage_timer_30=0x5A,  # SEAT_1_2_MASSAGE_30 = 90
+    massage_timer_45=0x5B,  # SEAT_1_2_MASSAGE_45 = 91
 )
 # Seat 1+2 sends the Seat 1 table, then each command's Seat 2 equivalent.
 SEAT_1_2: Final = replace(SEAT_1, key=KAIDI_VARIANT_SEAT_1_2)

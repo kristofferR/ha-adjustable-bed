@@ -51,11 +51,11 @@
 | Motor Control | ✅ (head and foot on every variant; back, waist/lumbar per product) | ✅ (head/back and feet; start, timed hold, release) | ✅ (upper/back and feet; head and waist per product; press, timed hold, release) |
 | Combined up/down | ❌ | ⚠️ (`hold_control` only) | ✅ (**All up** / **All down** buttons) |
 | Position Feedback | ❌ | ❌ | ❌ (light and massage state are not reported either) |
-| Flat / Zero G / Anti-Snore | ✅ (Seat 1, Seat 2, Seat 1+2) | ✅ | ✅ |
+| Flat / Zero G / Anti-Snore | ✅ | ✅ | ✅ |
 | Book (TV) / Leisure (Lounge) | ⚠️ (some products) | ❌ | ❌ |
 | Memory Presets | ✅ (4 recall/save slots) | ✅ (three recall/save slots) | ✅ (three slots, recall and save) |
 | Preset Programming | ❌ | ✅ (save over Zero gravity and Anti-snore; asks for confirmation) | ❌ |
-| Massage | ⚠️ (start/stop, head and foot strengths 0-100 and 15/30/45-minute timers on Seat 1, Seat 2, Seat 1+2; all but the strengths require **Has massage**) | ❌ | ✅ (on/off, patterns 1/2/3, strengths 0-100, timer; shows the last command sent) |
+| Massage | ⚠️ (start/stop, head and foot strengths 0-100 and 15/30/45-minute timers; all but the strengths require **Has massage**) | ❌ | ✅ (on/off, patterns 1/2/3, strengths 0-100, timer; shows the last command sent) |
 | Lights | ⚠️ (on/off, some products) | ✅ (under-bed on/off; state not reported) | ✅ (on/off) |
 | Battery Mode | ❌ | ✅ (diagnostic sensor) | ❌ |
 | Left and right sides on one address | ✅ (`seat_1_2` only) | ❌ | ⚠️ (products 130 and 143 only, when the actuator descriptor is not 2) |
@@ -347,14 +347,14 @@ variants.
 | `seat_1_2` | Dual base, sends the matching Seat 1 and Seat 2 commands |
 
 - The Seat variants expose core movement and four memory recall/save slots.
-- Seat 1, Seat 2, and Seat 1+2 expose Flat, Zero G, Anti-Snore, massage
-  start/stop, head and foot massage strengths (0-100) and 15/30/45-minute timers.
+- Every Seat variant exposes Flat, Zero G, Anti-Snore, massage start/stop, head
+  and foot massage strengths (0-100) and 15/30/45-minute timers.
   The two strength sliders are always there. The other massage entities also
   require **Has massage** in configuration.
 - Product metadata gates extra axes, lights, and Book/Leisure presets. Unknown
   products retain the basic layout rather than gaining every optional feature.
-- Seat 3 has a more limited command set, including lumbar movement, without
-  the Seat 1/2 named presets or massage controls.
+- Seat 3 sends the commands the apps send with both sides selected, including
+  lumbar movement.
 - The strength commands were once offered as back and legs position targets. No
   app can move these beds to a position.
 
@@ -380,16 +380,16 @@ bound to one seat).
 | Foot up / down / stop | `0x04` / `0x05` / `0x06` | `0x0D` / `0x0E` / `0x0F` | `0x16` / `0x17` / `0x18` |
 | Back up / down / stop | `0x7A` / `0x7B` / `0x7C` | `0x7D` / `0x7E` / `0x7F` | none |
 | Waist (lumbar) up / down / stop | `0x83` / `0x84` / `0x85` | `0x86` / `0x87` / `0x88` | `0x89` / `0x8A` / `0x8B` |
-| Head massage strength | `0x4D` | `0x4E` | none |
-| Foot massage strength | `0x4F` | `0x50` | none |
-| Flat | `0x1C` | `0x1D` | none |
-| Zero G | `0x62` | `0x63` | none |
-| Anti-Snore | `0x65` | `0x66` | none |
+| Head massage strength | `0x4D` | `0x4E` | `0x51` |
+| Foot massage strength | `0x4F` | `0x50` | `0x52` |
+| Flat | `0x1C` | `0x1D` | `0x1E` |
+| Zero G | `0x62` | `0x63` | `0x64` |
+| Anti-Snore | `0x65` | `0x66` | `0x67` |
 | Book (TV preset) | `0x9E` | `0x9F` | `0xA0` |
 | Leisure (Lounge preset) | `0xA1` | `0xA2` | `0xA3` |
 | Light on / off | `0x5C` / `0x5D` | `0x5E` / `0x5F` | `0x60` / `0x61` |
-| Massage start / stop | `0x47` / `0x48` | `0x49` / `0x4A` | none |
-| Massage timer 15 / 30 / 45 min | `0x53` / `0x54` / `0x55` | `0x56` / `0x57` / `0x58` | none |
+| Massage start / stop | `0x47` / `0x48` | `0x49` / `0x4A` | `0x4B` / `0x4C` |
+| Massage timer 15 / 30 / 45 min | `0x53` / `0x54` / `0x55` | `0x56` / `0x57` / `0x58` | `0x59` / `0x5A` / `0x5B` |
 | Neck up / down / stop (not sent) | `0x8C` / `0x8D` / `0x8E` | `0x8F` / `0x90` / `0x91` | `0x92` / `0x93` / `0x94` |
 | All up / down / stop (not sent) | `0x07` / `0x08` / `0x09` | none | none |
 | New All up / down / stop (not sent) | `0x95` / `0x96` / `0x97` | `0x98` / `0x99` / `0x9A` | `0x9B` / `0x9C` / `0x9D` |

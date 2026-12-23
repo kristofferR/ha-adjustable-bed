@@ -552,6 +552,11 @@ async def test_stop_all_releases_the_supported_seat_axes(
         (KAIDI_VARIANT_SEAT_2, "preset_flat", 29),
         (KAIDI_VARIANT_SEAT_2, "preset_zero_g", 0x63),
         (KAIDI_VARIANT_SEAT_2, "preset_anti_snore", 0x66),
+        (KAIDI_VARIANT_SEAT_3, "preset_flat", 30),
+        (KAIDI_VARIANT_SEAT_3, "preset_zero_g", 100),
+        (KAIDI_VARIANT_SEAT_3, "preset_anti_snore", 103),
+        (KAIDI_VARIANT_SEAT_3, "massage_toggle", 75),
+        (KAIDI_VARIANT_SEAT_3, "massage_off", 76),
     ],
 )
 async def test_preset_commands_use_variant_specific_profile(
