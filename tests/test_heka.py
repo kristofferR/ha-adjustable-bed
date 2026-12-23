@@ -307,6 +307,26 @@ async def test_base_stop_ends_massage_without_resetting_preferences_on_restart(m
         write.assert_not_awaited()
 
 
+async def test_a_massage_the_bed_started_ends_on_screen_even_if_stop_came_meanwhile():
+    co, mattress = receiver()
+    bed = Electric(co, "l5")
+    co.controller = co.capability_controller = bed
+    bed._link = mattress._link
+
+    async def write(_char, data, **_kwargs):
+        if data == aidi.massage(1, 1, 2, 1):
+            co.cancel_command.set()
+
+    co.client.write_gatt_char.side_effect = write
+    with virtual_clock():
+        with pytest.raises(ServiceValidationError):
+            await bed.set_massage_timer(20)
+        assert bed.timer == 1
+        await asyncio.sleep(20 * 60 + 1)
+        assert bed.timer == -1
+    co.handle_controller_state_update.assert_any_call(MASSAGE_TIMER_MINUTES, 0)
+
+
 @pytest.mark.parametrize(("model", "program", "failure"), [("l5", "Memory", 1), ("l7", "Reading", 2)])
 async def test_program_retires_timer_only_after_zero_strengths(model, program, failure):
     co, mattress = receiver()

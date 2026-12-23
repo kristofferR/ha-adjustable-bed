@@ -336,15 +336,19 @@ class Electric(Receiver):
         ):
             raise invalid("heka_settings")
         link = self.live()
-        if self.timer >= 0 and value != 4:
-            with self.sent_state(_LEVELS[zone](value), is_current=lambda: self.owns(link)):
-                await self.send(link, aidi.massage_level(zone, value))
+
+        def sent() -> None:
+            self.levels[zone] = value
             if self.timer == 0:
                 self._set_timer(0)
+
+        if self.timer >= 0 and value != 4:
+            with self.sent_state(_LEVELS[zone](value), is_current=lambda: self.owns(link)):
+                await self.send(link, aidi.massage_level(zone, value), on_write=sent)
         else:
             # Preferences are local until the timed packet. Level four has no instant key.
+            self.levels[zone] = value
             self.forward_controller_state_update(_LEVELS[zone], value)
-        self.levels[zone] = value
 
     async def massage_off(self) -> None:
         if not self.supports_massage:
@@ -370,5 +374,6 @@ class Electric(Receiver):
                 aidi.massage(
                     self.levels["back"], self.levels["legs"], self.levels["frequency"], timer
                 ),
+                # Stop can end this command right after the bed started its timer.
+                on_write=lambda: self._set_timer(timer),
             )
-        self._set_timer(timer)
