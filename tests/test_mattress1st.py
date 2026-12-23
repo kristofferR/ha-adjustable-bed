@@ -617,6 +617,16 @@ async def test_stop_or_cancel_settles_start_and_only_releases_its_original_link(
     replacement.write_gatt_char.assert_not_awaited()
 
 
+async def test_stop_ends_a_preset_on_a_response_only_link(runtime):
+    coordinator, client = runtime
+    _configure_client(client, props=("write",))
+    assert await coordinator.async_connect()
+    await coordinator.async_execute_controller_command(lambda ctrl: ctrl.preset_flat())
+    await coordinator.async_stop_command()
+    assert written(client) == [xor(app.PRESETS["flat"]), RELEASE]
+    assert client.write_gatt_char.await_args.kwargs["response"] is True
+
+
 async def test_bluez_does_not_expose_an_unproven_bounded_release(runtime):
     coordinator, client = runtime
     _configure_client(client)
