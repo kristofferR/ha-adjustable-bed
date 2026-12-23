@@ -163,6 +163,7 @@ async def test_a_long_recall_ends_before_the_app_saves_and_save_holds_long_enoug
     buttons = {spec.key: spec for spec in c.controller_button_specs}
     # The confirmed button replaces the plain one of the same key.
     assert c.memory_slots_programmed_by_presets == {1, 2}
+    assert c.memory_programming_requires_confirmation  # for the save_preset action
     for key, frame in (("alya_save_zg", zero_g), ("program_memory_1", m1)):
         save = buttons[key]
         assert save.enforce_confirmation and save.hold is None

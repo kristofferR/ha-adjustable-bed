@@ -187,6 +187,10 @@ class AlyaController(ProfileExecution[AlyaProfile], BedController):
         return True
 
     @property
+    def memory_programming_requires_confirmation(self) -> bool:
+        return True
+
+    @property
     def memory_slots_programmed_by_presets(self) -> frozenset[int]:
         return frozenset(range(1, self.memory_slot_count + 1))
 
