@@ -4,7 +4,8 @@ from __future__ import annotations
 
 import asyncio
 import math
-from collections.abc import Mapping
+from collections.abc import AsyncGenerator, Callable, Mapping
+from contextlib import asynccontextmanager
 from typing import TYPE_CHECKING, Any, Final
 
 from ...alarm import AlarmCapability, AlarmError, AlarmRequest
@@ -65,6 +66,12 @@ if TYPE_CHECKING:
 
 MASSAGE_SELECTION: Final = StateKey[str | None]("tempur_relax_massage_selection")
 SETTINGS_REVISION: Final = StateKey[int]("tempur_relax_settings_revision")
+
+# What configure_alarm saves before it writes.
+_ALARM_SETTINGS: Final = (
+    "automatic_drive", "alarm_enabled", "alarm_visible", "pending_alarm_clear_slot",
+    "alarm_hour", "alarm_minute", "alarm_favorite", "alarm_favorite_slot",
+)
 
 
 class TempurRelaxController(LinakController):
@@ -293,9 +300,10 @@ class TempurRelaxController(LinakController):
         self._settings["memories"] = dict(memories)
 
     async def _remember(self, **updates: Any) -> None:
-        self._settings = await self._coordinator.async_update_app_state(
-            self, lambda saved: {**self._settings, **saved, **updates},
-        )
+        await self._save(lambda saved: {**self._settings, **saved, **updates})
+
+    async def _save(self, update: Callable[[dict[str, Any]], Mapping[str, Any]]) -> None:
+        self._settings = await self._coordinator.async_update_app_state(self, update)
         self._settings_revision += 1
         self.forward_controller_state_updates(SETTINGS_REVISION(self._settings_revision))
 
@@ -496,8 +504,36 @@ class TempurRelaxController(LinakController):
         if cleared and self._settings.get("pending_alarm_clear_slot") is not None:
             await self._remember(pending_alarm_clear_slot=None)
 
+    @asynccontextmanager
+    async def _settings_restored_if_unsent(self) -> AsyncGenerator[None]:
+        """Undo the settings the app saves before it writes, when the bed got no frame."""
+        previous = {
+            key: self._settings[key] for key in _ALARM_SETTINGS if key in self._settings
+        }
+        unsent = False
+
+        def show(delivery: Delivery) -> None:
+            nonlocal unsent
+            unsent = delivery is Delivery.NONE
+
+        try:
+            with delivered(show):
+                yield
+        finally:
+            if unsent:
+                # A setting that was absent is removed: a saved None does not load.
+                await self._save(lambda saved: {
+                    **{key: value for key, value in {**self._settings, **saved}.items()
+                       if key not in _ALARM_SETTINGS},
+                    **previous,
+                })
+
     async def configure_alarm(self, alarm: AlarmRequest) -> None:
         await self.check_alarm(alarm)
+        async with self._settings_restored_if_unsent():
+            await self._configure_alarm(alarm)
+
+    async def _configure_alarm(self, alarm: AlarmRequest) -> None:
         client = self.client
         if not alarm.enabled:
             await self._set_tempur_automatic_drive(False, clear_alarm=False)

@@ -12,7 +12,13 @@ from homeassistant.util import dt as dt_util
 
 from ...card import CARD_LIGHTING
 from ...codec.motomotion import TIMER_PREFIX
-from ...command_scheduler import Delivery, command_frames_not_counted, delivered, note_frame_skipped
+from ...command_scheduler import (
+    Delivery,
+    command_frames_not_counted,
+    delivered,
+    note_frame_skipped,
+    recheck_next_frame,
+)
 from ...const import CONF_BLE_DEVICE_NAME
 from ...controller_state import StateKey
 from ...errors import BedNotConnectedError, invalid, setup_stopped
@@ -193,6 +199,8 @@ class ErgoBedController(BedgearController):
             if index and not await self._wait(SETTINGS_INTERVAL_MS / 1000, cancel):
                 note_frame_skipped()
                 return
+            if index == len(frames) - 1:
+                recheck_next_frame()
             # The status request can succeed even if the setting is never sent.
             state = (
                 self.sent_state(update, is_current=lambda: self._link_is_current(link))

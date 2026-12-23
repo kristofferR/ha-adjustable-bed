@@ -20,7 +20,7 @@ from ...alarm import AlarmCapability
 from ...card import CARD_PRESET_SAVE
 from ...codec import malouf as codec
 from ...codec.malouf import TRANSPORTS, TransportKey
-from ...command_scheduler import Delivery, delivered
+from ...command_scheduler import Delivery, delivered, recheck_next_frame
 from ...const import (
     APP_PROFILE_DR_OZ,
     CONF_MALOUF_APP_MODEL,
@@ -913,6 +913,7 @@ class MaloufAppController(ProfileExecution[MaloufAppProfile], BedController):
             # The only app time-sync producer is immediately before setting
             # an active alarm. Do not inject time writes on BLE connection.
             await self.sync_clock()
+            recheck_next_frame()
         await self.write_command(
             frame,
             repeat_count=self.profile.routes[transport].settings_repeats,

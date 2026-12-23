@@ -701,6 +701,7 @@
           "lattoflex_receiver": "Lattoflex Bluetooth receiver",
           "jd_jingzao_receiver": "Stock app Bluetooth receiver",
           "auto_pilot_layout": "Sleepers and available sides",
+          "ibedflex_layout": "Who sleeps where",
           "product_type": "App product, model or layout",
           "shus_lift_layout": "Lift layout",
           "fitbed_extras": "Adjustment speed and sleep records",
@@ -787,6 +788,7 @@
           "sleep_assistant_lighting": "Lighting model",
           "ergobq_serial": "ErgoBQ six-byte serial (hex, optional)",
           "active_sleep_auth_id": "Existing Active Sleep authentication ID (optional)",
+          "sleepyq_account": "App phone number (optional)",
           "taly_pin": "Taly Sleep Bluetooth PIN (optional)",
           "ergobq_stamp": "ErgoBQ channel stamp (leave blank if unused)",
           "bryte_license": "Existing Bryte authorization input",
@@ -833,6 +835,7 @@
           "lattoflex_receiver": "Confirm that the Lattoflex app controls the selected address over Bluetooth.",
           "jd_jingzao_receiver": "Confirm that the stock JD Jingzao app controls this exact bed over Bluetooth. Select the Normal or Plus layout shown for the bed in the app.",
           "auto_pilot_layout": "Match the app. Only include sides that are yours or unassigned.",
+          "ibedflex_layout": "Choose the same as in the iBedFLEX or BlueTec app. It decides which sides Home Assistant can adjust.",
           "product_type": "The product, model or layout the app shows for this bed.",
           "shus_lift_layout": "Choose the lift layout shown in the SHUS app.",
           "fitbed_extras": "Turn on if the FitBed app shows an adjustment speed button for this mattress.",
@@ -904,6 +907,7 @@
           "sleep_assistant_lighting": "Choose the lighting model selected in Sleep Assist.",
           "ergobq_serial": "Optional six-byte serial from the bed’s Bluetooth advertisement. Leave blank for the two-motor default.",
           "active_sleep_auth_id": "Use an existing authentication ID from your own registered Active Sleep setup. This integration cannot obtain an ID or register an account. Leave blank to configure it later.",
+          "sleepyq_account": "Only if you want Home Assistant to set the bed's clock. The clock message carries the phone number you sign in to the 星港智能 app with, so the bed receives this number. Leave empty to send nothing: everything else works without it.",
           "ergobq_stamp": "An existing channel authentication input. This integration does not retrieve account credentials.",
           "bryte_license": "Enter the local authorization input you are entitled to use for your mattress. Software 4.0 and later requires it. Leave blank for earlier software. Home Assistant stores this with the entry.",
           "bryte_registered": "Enable feature package checks for a registered mattress. No account details or ID are needed.",
@@ -992,6 +996,16 @@
           "outcome_required": "The bed requires a PIN. Enter it below and submit to check again.",
           "outcome_rejected": "The bed rejected the PIN. Correct it below and submit to check again.",
           "outcome_inconclusive": "The PIN could not be checked. This does not mean the PIN is wrong. Wake the bed, close other apps connected to it and choose **Check again**, or choose **Finish setup anyway**. If the PIN turns out to be wrong, the bed ignores commands until you correct it under **Configure**."
+        }
+      },
+      "verify_ibedflex_code": {
+        "title": "Enter the bed key",
+        "description": "**{name}** is protected with a bed key. Enter the four-digit key you use in the iBedFLEX or BlueTec app.\n\nIf nobody remembers it, reset the bed key in the app first, then start again.",
+        "data": {
+          "ibedflex_user_code": "Bed key"
+        },
+        "data_description": {
+          "ibedflex_user_code": "Four digits. Home Assistant saves it and enters it each time it connects."
         }
       },
       "vibradorm": {
@@ -1290,7 +1304,7 @@
           "confirm": "I confirm this is my mattress at the address above"
         },
         "data_description": {
-          "registration": "Printed on the mattress. For iOBED, scan the mattress QR code with your phone and enter its text."
+          "registration": "Printed on the mattress. For iOBED, scan the mattress QR code with your phone and enter its text. For BEREX, enter the product ID from the label."
         }
       },
       "homelink": {
@@ -1405,6 +1419,7 @@
       "hilding_anders_address_confirmation": "Enter the selected Bluetooth address to confirm that the HILDING ANDERS app controls this bed.",
       "hastens_model_required": "Select the exact receiver model shown in Hästens remote.",
       "vivasleep_profile": "Enter the exact 14-character Bluetooth name shown in VivaSleep, including uppercase HHC.",
+      "hollywood_dreams_profile": "Enter the exact 14-character Bluetooth name shown in Dreams by Hollywood, including uppercase HHC.",
       "ergosportive_selection": "Choose a release mode, sensor stream and controls matching your ErgoSportive bed.",
       "scan_failed": "Bluetooth scanning is unavailable. Check your adapters and try again, or choose a device from the list.",
       "langjue_receiver_mismatch": "Choose the Bluetooth device you control with the selected bed app. This device is missing the required Bluetooth channels.",
@@ -1559,11 +1574,14 @@
       "easyctrl_model": "Choose the EasyCtrl model shown in the app or advertised by the bed.",
       "bryte_receiver": "Wake a supported Bryte Balance mattress so Home Assistant can check its Bluetooth advertisement.",
       "bryte_already_configured": "This mattress has already been added.",
+      "bryte_sleep_session": "This mattress belongs to another Bryte generation. S models need the Bryte Balance app, and type B2 has no Bluetooth controls here.",
       "smartlife_registration": "The registration code does not match the selected Bluetooth name. Check the code and wake the mattress.",
       "smartlife_confirm": "Confirm the selected Bluetooth address.",
       "homelink_new_entry": "Add HomeLink as a new bed to verify its Bluetooth address and family.",
       "homelink_invalid": "Confirm ownership, check the family key or ID and enter either an unused network address for an existing bed or the device ID for registration. Check that another setup does not own this device or address.",
-      "ai_mattress_name": "Enter the full Bluetooth device name for a supported AI MATTRESS model. Check the capitalization and suffix."
+      "ai_mattress_name": "Enter the full Bluetooth device name for a supported AI MATTRESS model. Check the capitalization and suffix.",
+      "ibedflex_code": "The mattress refused this bed key. Check it and try again.",
+      "sleepyq_account": "Enter the full phone number, digits only, such as an 11-digit Chinese mobile number. Shorter numbers do not fit the bed's clock message."
     }
   },
   "options": {
@@ -1607,6 +1625,7 @@
           "ergosportive_controls": "Controls available on your bed",
           "ergobq_serial": "ErgoBQ six-byte serial (hex, optional)",
           "active_sleep_auth_id": "Existing Active Sleep authentication ID (optional)",
+          "sleepyq_account": "App phone number (optional)",
           "taly_pin": "Taly Sleep Bluetooth PIN (optional)",
           "ergobq_stamp": "ErgoBQ channel stamp (leave blank if unused)",
           "motor_count": "Number of motors",
@@ -1701,6 +1720,7 @@
           "lattoflex_receiver": "Lattoflex Bluetooth receiver",
           "jd_jingzao_receiver": "Stock app Bluetooth receiver",
           "auto_pilot_layout": "Sleepers and available sides",
+          "ibedflex_layout": "Who sleeps where",
           "product_type": "App product, model or layout",
           "shus_lift_layout": "Lift layout",
           "fitbed_extras": "Adjustment speed and sleep records",
@@ -1873,6 +1893,7 @@
           "lattoflex_receiver": "Confirm that the Lattoflex app controls the selected address over Bluetooth.",
           "jd_jingzao_receiver": "Confirm that the stock JD Jingzao app controls this exact bed over Bluetooth. Select the Normal or Plus layout shown for the bed in the app.",
           "auto_pilot_layout": "Match the app. Only include sides that are yours or unassigned.",
+          "ibedflex_layout": "Choose the same as in the iBedFLEX or BlueTec app. It decides which sides Home Assistant can adjust.",
           "product_type": "The product, model or layout the app shows for this bed.",
           "shus_lift_layout": "Choose the lift layout shown in the SHUS app.",
           "fitbed_extras": "Turn on if the FitBed app shows an adjustment speed button for this mattress.",
@@ -1915,6 +1936,7 @@
           "smartrest_confirmed_address": "Enter the selected Bluetooth address after verifying that the Smartrest Motion Bed app moves this bed.",
           "ergobq_serial": "Optional six-byte serial from the bed’s Bluetooth advertisement. Leave blank for the two-motor default.",
           "active_sleep_auth_id": "Use an existing authentication ID from your own registered Active Sleep setup. This integration cannot obtain an ID or register an account. Leave blank to configure it later.",
+          "sleepyq_account": "Only if you want Home Assistant to set the bed's clock. The clock message carries the phone number you sign in to the 星港智能 app with, so the bed receives this number. Leave empty to send nothing: everything else works without it.",
           "ergobq_stamp": "An existing channel authentication input. This integration does not retrieve account credentials.",
           "bryte_license": "Enter the local authorization input you are entitled to use for your mattress. Software 4.0 and later requires it. Leave blank for earlier software. Home Assistant stores this with the entry.",
           "bryte_registered": "Enable feature package checks for a registered mattress. No account details or ID are needed.",
@@ -2015,6 +2037,7 @@
           "ergosportive_controls": "Controls available on your bed",
           "ergobq_serial": "ErgoBQ six-byte serial (hex, optional)",
           "active_sleep_auth_id": "Existing Active Sleep authentication ID (optional)",
+          "sleepyq_account": "App phone number (optional)",
           "taly_pin": "Taly Sleep Bluetooth PIN (optional)",
           "ergobq_stamp": "ErgoBQ channel stamp (leave blank if unused)",
           "preferred_adapter": "Bluetooth adapter",
@@ -2039,6 +2062,7 @@
           "lp_legacy_write_uuid": "Command characteristic ID",
           "motor_count": "Number of motors",
           "auto_pilot_layout": "Sleepers and available sides",
+          "ibedflex_layout": "Who sleeps where",
           "product_type": "App product, model or layout",
           "shus_lift_layout": "Lift layout",
           "fitbed_extras": "Adjustment speed and sleep records",
@@ -2216,6 +2240,7 @@
           "sleeptracker_restricted": "Leave off. Turn on only if the app connects to this processor without signing in.",
           "furnimove_remote": "The handset ID printed on your remote or shown in the FurniMove / OKIN Smart Remote app.",
           "auto_pilot_layout": "Match the app. Only include sides that are yours or unassigned.",
+          "ibedflex_layout": "Choose the same as in the iBedFLEX or BlueTec app. It decides which sides Home Assistant can adjust.",
           "product_type": "The product, model or layout the app shows for this bed.",
           "shus_lift_layout": "Choose the lift layout shown in the SHUS app.",
           "fitbed_extras": "Turn on if the FitBed app shows an adjustment speed button for this mattress.",
@@ -2274,6 +2299,7 @@
           "smartrest_confirmed_address": "Enter the selected Bluetooth address after verifying that the Smartrest Motion Bed app moves this bed.",
           "ergobq_serial": "Optional six-byte serial from the bed’s Bluetooth advertisement. Leave blank for the two-motor default.",
           "active_sleep_auth_id": "Use an existing authentication ID from your own registered Active Sleep setup. This integration cannot obtain an ID or register an account. Leave blank to configure it later.",
+          "sleepyq_account": "Only if you want Home Assistant to set the bed's clock. The clock message carries the phone number you sign in to the 星港智能 app with, so the bed receives this number. Leave empty to send nothing: everything else works without it.",
           "ergobq_stamp": "An existing channel authentication input. This integration does not retrieve account credentials.",
           "adjustable_lift_bed_receiver": "Enter the selected Bluetooth address after confirming that this exact receiver works in Adjustable Lift Bed. Use the Bluetooth name from the app’s device picker and close the app before continuing.",
           "zinus_receiver": "Confirm that Zinus智能 controls this exact Bluetooth receiver.",
@@ -2331,6 +2357,7 @@
           "ergosportive_controls": "Controls available on your bed",
           "ergobq_serial": "ErgoBQ six-byte serial (hex, optional)",
           "active_sleep_auth_id": "Existing Active Sleep authentication ID (optional)",
+          "sleepyq_account": "App phone number (optional)",
           "taly_pin": "Taly Sleep Bluetooth PIN (optional)",
           "ergobq_stamp": "ErgoBQ channel stamp (leave blank if unused)",
           "preferred_adapter": "Bluetooth adapter",
@@ -2355,6 +2382,7 @@
           "lp_legacy_write_uuid": "Command characteristic ID",
           "motor_count": "Number of motors",
           "auto_pilot_layout": "Sleepers and available sides",
+          "ibedflex_layout": "Who sleeps where",
           "product_type": "App product, model or layout",
           "shus_lift_layout": "Lift layout",
           "fitbed_extras": "Adjustment speed and sleep records",
@@ -2532,6 +2560,7 @@
           "sleeptracker_restricted": "Leave off. Turn on only if the app connects to this processor without signing in.",
           "furnimove_remote": "The handset ID printed on your remote or shown in the FurniMove / OKIN Smart Remote app.",
           "auto_pilot_layout": "Match the app. Only include sides that are yours or unassigned.",
+          "ibedflex_layout": "Choose the same as in the iBedFLEX or BlueTec app. It decides which sides Home Assistant can adjust.",
           "product_type": "The product, model or layout the app shows for this bed.",
           "shus_lift_layout": "Choose the lift layout shown in the SHUS app.",
           "fitbed_extras": "Turn on if the FitBed app shows an adjustment speed button for this mattress.",
@@ -2590,6 +2619,7 @@
           "smartrest_confirmed_address": "Enter the selected Bluetooth address after verifying that the Smartrest Motion Bed app moves this bed.",
           "ergobq_serial": "Optional six-byte serial from the bed’s Bluetooth advertisement. Leave blank for the two-motor default.",
           "active_sleep_auth_id": "Use an existing authentication ID from your own registered Active Sleep setup. This integration cannot obtain an ID or register an account. Leave blank to configure it later.",
+          "sleepyq_account": "Only if you want Home Assistant to set the bed's clock. The clock message carries the phone number you sign in to the 星港智能 app with, so the bed receives this number. Leave empty to send nothing: everything else works without it.",
           "ergobq_stamp": "An existing channel authentication input. This integration does not retrieve account credentials.",
           "adjustable_lift_bed_receiver": "Enter the selected Bluetooth address after confirming that this exact receiver works in Adjustable Lift Bed. Use the Bluetooth name from the app’s device picker and close the app before continuing.",
           "zinus_receiver": "Confirm that Zinus智能 controls this exact Bluetooth receiver.",
@@ -2826,9 +2856,11 @@
       "truemotion_pair": "Choose a trueMotion receiver that supports split control as the left side.",
       "bryte_receiver": "Wake a supported Bryte Balance mattress so Home Assistant can check its Bluetooth advertisement.",
       "bryte_already_configured": "This mattress has already been added.",
+      "bryte_sleep_session": "This mattress belongs to another Bryte generation. S models need the Bryte Balance app, and type B2 has no Bluetooth controls here.",
       "homelink_confirm": "Select a saved position and confirm the change.",
       "homelink_name": "Enter a name of up to 12 ASCII or six Japanese characters.",
-      "homelink_unavailable": "Wait until the bed reports its angles."
+      "homelink_unavailable": "Wait until the bed reports its angles.",
+      "sleepyq_account": "Enter the full phone number, digits only, such as an 11-digit Chinese mobile number. Shorter numbers do not fit the bed's clock message."
     },
     "progress": {
       "connecting": "Connecting over Bluetooth…",
@@ -3883,6 +3915,15 @@
       "remote_action": {
         "name": "Remote action"
       },
+      "teralife_a_timer": {
+        "name": "Side A massage timer"
+      },
+      "teralife_b_timer": {
+        "name": "Side B massage timer"
+      },
+      "teralife_both_timer": {
+        "name": "Both sides massage timer"
+      },
       "auping_anti_snore_nudge": {
         "name": "Anti-snore nudge"
       },
@@ -4768,6 +4809,9 @@
       "head_feet_up": {
         "name": "Head + feet up"
       },
+      "head_legs_up": {
+        "name": "Head + legs up"
+      },
       "bedsense_back_down": {
         "name": "Back down"
       },
@@ -4809,6 +4853,9 @@
       },
       "head_feet_down": {
         "name": "Head + feet down"
+      },
+      "head_legs_down": {
+        "name": "Head + legs down"
       },
       "elevate_actuator_2_down": {
         "name": "Lift actuator 2 down"
@@ -5310,6 +5357,30 @@
       },
       "richmat_remote_firmness_4_down": {
         "name": "Firmness 4 down"
+      },
+      "richmat_remote_knee_up": {
+        "name": "Knee up"
+      },
+      "richmat_remote_knee_down": {
+        "name": "Knee down"
+      },
+      "richmat_remote_shoulder_up": {
+        "name": "Shoulder up"
+      },
+      "richmat_remote_shoulder_down": {
+        "name": "Shoulder down"
+      },
+      "richmat_remote_left_lumbar_up": {
+        "name": "Left lumbar up"
+      },
+      "richmat_remote_left_lumbar_down": {
+        "name": "Left lumbar down"
+      },
+      "richmat_remote_right_lumbar_up": {
+        "name": "Right lumbar up"
+      },
+      "richmat_remote_right_lumbar_down": {
+        "name": "Right lumbar down"
       },
       "richmat_app_tilt2_up": {
         "name": "Tilt 2 up"
@@ -6628,6 +6699,24 @@
       "mattress_calibrate": {
         "name": "Calibrate sensors"
       },
+      "emma_motion_shoulder_softer": {
+        "name": "Softer shoulders"
+      },
+      "emma_motion_shoulder_firmer": {
+        "name": "Firmer shoulders"
+      },
+      "emma_motion_hip_softer": {
+        "name": "Softer hips"
+      },
+      "emma_motion_hip_firmer": {
+        "name": "Firmer hips"
+      },
+      "emma_motion_remove_devices": {
+        "name": "Remove other paired devices"
+      },
+      "smatic_recalibrate": {
+        "name": "Recalibrate mattress"
+      },
       "fitbed_head_down": {
         "name": "Lower head, raise shoulder"
       },
@@ -6648,6 +6737,24 @@
       },
       "fitbed_recommend": {
         "name": "Recommended firmness"
+      },
+      "ibedflex_end_session": {
+        "name": "End sleep session"
+      },
+      "ibedflex_end_session_left": {
+        "name": "End left sleep session"
+      },
+      "ibedflex_end_session_right": {
+        "name": "End right sleep session"
+      },
+      "ibedflex_refill": {
+        "name": "Refill soft zones"
+      },
+      "ibedflex_leak_test": {
+        "name": "Test for air leaks"
+      },
+      "ibedflex_send_layout": {
+        "name": "Send sleeping arrangement"
       },
       "fitbed_save_posture": {
         "name": "Save sleep position"
@@ -6709,6 +6816,66 @@
       "king_care_refresh": {
         "name": "Refresh mattress settings"
       },
+      "mianchong_refresh": {
+        "name": "Refresh bed status"
+      },
+      "sleepyq_left_automatic_reset": {
+        "name": "Reset left automatic firmness"
+      },
+      "sleepyq_right_automatic_reset": {
+        "name": "Reset right automatic firmness"
+      },
+      "fangchuibo_left_softest": {
+        "name": "Left softest"
+      },
+      "fangchuibo_left_middle": {
+        "name": "Left medium firmness"
+      },
+      "fangchuibo_left_firmest": {
+        "name": "Left firmest"
+      },
+      "fangchuibo_left_firmer": {
+        "name": "Left firmer"
+      },
+      "fangchuibo_left_softer": {
+        "name": "Left softer"
+      },
+      "fangchuibo_right_softest": {
+        "name": "Right softest"
+      },
+      "fangchuibo_right_middle": {
+        "name": "Right medium firmness"
+      },
+      "fangchuibo_right_firmest": {
+        "name": "Right firmest"
+      },
+      "fangchuibo_right_firmer": {
+        "name": "Right firmer"
+      },
+      "fangchuibo_right_softer": {
+        "name": "Right softer"
+      },
+      "fangchuibo_softest": {
+        "name": "Softest"
+      },
+      "fangchuibo_middle": {
+        "name": "Medium firmness"
+      },
+      "fangchuibo_firmest": {
+        "name": "Firmest"
+      },
+      "fangchuibo_firmer": {
+        "name": "Firmer"
+      },
+      "fangchuibo_softer": {
+        "name": "Softer"
+      },
+      "fangchuibo_refresh": {
+        "name": "Refresh mattress state"
+      },
+      "zleep_read_sleep_report": {
+        "name": "Read sleep report"
+      },
       "zleep_pillow_height_low": {
         "name": "Low pillow height"
       },
@@ -6717,6 +6884,27 @@
       },
       "zleep_pillow_height_high": {
         "name": "High pillow height"
+      },
+      "bryte_left_skip_wake": {
+        "name": "Skip left wake program today"
+      },
+      "bryte_right_skip_wake": {
+        "name": "Skip right wake program today"
+      },
+      "bryte_resume_temperature": {
+        "name": "Resume bed temperature after poor air quality"
+      },
+      "sofasis_main_unit_up": {
+        "name": "Open main unit"
+      },
+      "sofasis_main_unit_down": {
+        "name": "Close main unit"
+      },
+      "sofasis_unit_up": {
+        "name": "Open unit"
+      },
+      "sofasis_unit_down": {
+        "name": "Close unit"
       }
     },
     "cover": {
@@ -6749,6 +6937,9 @@
       },
       "head_feet": {
         "name": "Head + feet"
+      },
+      "head_legs": {
+        "name": "Head + legs"
       },
       "lumbar_pillow": {
         "name": "Lumbar and pillow"
@@ -7466,6 +7657,24 @@
       },
       "richmat_remote_firmness_4": {
         "name": "Firmness 4"
+      },
+      "sofasis_main_unit": {
+        "name": "Main unit"
+      },
+      "sofasis_unit": {
+        "name": "Unit {number}"
+      },
+      "richmat_remote_knee": {
+        "name": "Knee"
+      },
+      "richmat_remote_shoulder": {
+        "name": "Shoulder"
+      },
+      "richmat_remote_left_lumbar": {
+        "name": "Left lumbar"
+      },
+      "richmat_remote_right_lumbar": {
+        "name": "Right lumbar"
       }
     },
     "sensor": {
@@ -7582,6 +7791,58 @@
       },
       "orthowell_right_pressure": {
         "name": "Right pressure"
+      },
+      "mianchong_activity": {
+        "name": "Activity",
+        "state": {
+          "idle": "Idle",
+          "stopped": "Stopped",
+          "lowering": "Lowering",
+          "back_up": "Back moving up",
+          "back_down": "Back moving down",
+          "legs_up": "Legs moving up",
+          "legs_down": "Legs moving down",
+          "entertainment": "Entertainment",
+          "zero_gravity": "Zero gravity",
+          "saved_position": "Saved position",
+          "get_up": "Get-up assist",
+          "sleep_program": "One-tap sleep"
+        }
+      },
+      "mianchong_alarms": {
+        "name": "Alarms"
+      },
+      "mianchong_firmware": {
+        "name": "Firmware version"
+      },
+      "mianchong_mode": {
+        "name": "Mattress mode",
+        "state": {
+          "standby": "Standby",
+          "adaptive": "Adaptive",
+          "manual": "Manual"
+        }
+      },
+      "mianchong_sleep_aid_left": {
+        "name": "Sleep aid time left"
+      },
+      "mianchong_head_pressure": {
+        "name": "Head pressure"
+      },
+      "mianchong_shoulder_pressure": {
+        "name": "Shoulder pressure"
+      },
+      "mianchong_back_pressure": {
+        "name": "Back pressure"
+      },
+      "mianchong_waist_pressure": {
+        "name": "Waist pressure"
+      },
+      "mianchong_hip_pressure": {
+        "name": "Hip pressure"
+      },
+      "mianchong_leg_pressure": {
+        "name": "Leg pressure"
       },
       "ahb_mybed_left_pressure": {
         "name": "Left pressure"
@@ -8537,6 +8798,37 @@
       "simmons_alarm_2": {
         "name": "Alarm 2"
       },
+      "simmons_plus_leg_massage": {
+        "name": "Leg massage level"
+      },
+      "simmons_plus_massage_mode": {
+        "name": "Massage mode",
+        "state": {
+          "off": "Off",
+          "fascia_wave": "Fascia wave",
+          "microcirculation_wave": "Microcirculation wave",
+          "rhythmic_wave": "Rhythmic wave"
+        }
+      },
+      "simmons_plus_massage_timer": {
+        "name": "Massage timer"
+      },
+      "simmons_plus_program": {
+        "name": "Program",
+        "state": {
+          "off": "Off",
+          "lull": "Lull",
+          "soothe": "Post-exercise"
+        },
+        "state_attributes": {
+          "program_phase": {
+            "name": "Phase"
+          }
+        }
+      },
+      "simmons_plus_program_time_left": {
+        "name": "Program time left"
+      },
       "logicdata_app_massage_mode": {
         "name": "Massage mode"
       },
@@ -9450,6 +9742,198 @@
       "breathing_rate_right": {
         "name": "Right breathing rate"
       },
+      "bedtime": {
+        "name": "Bedtime"
+      },
+      "bedtime_left": {
+        "name": "Left bedtime"
+      },
+      "bedtime_right": {
+        "name": "Right bedtime"
+      },
+      "sleep_start": {
+        "name": "Sleep start"
+      },
+      "sleep_start_left": {
+        "name": "Left sleep start"
+      },
+      "sleep_start_right": {
+        "name": "Right sleep start"
+      },
+      "sleep_end": {
+        "name": "Sleep end"
+      },
+      "sleep_end_left": {
+        "name": "Left sleep end"
+      },
+      "sleep_end_right": {
+        "name": "Right sleep end"
+      },
+      "getting_up_time": {
+        "name": "Getting-up time"
+      },
+      "getting_up_time_left": {
+        "name": "Left getting-up time"
+      },
+      "getting_up_time_right": {
+        "name": "Right getting-up time"
+      },
+      "sleep_duration": {
+        "name": "Sleep duration"
+      },
+      "sleep_duration_left": {
+        "name": "Left sleep duration"
+      },
+      "sleep_duration_right": {
+        "name": "Right sleep duration"
+      },
+      "total_time_in_bed": {
+        "name": "Total time in bed"
+      },
+      "total_time_in_bed_left": {
+        "name": "Left total time in bed"
+      },
+      "total_time_in_bed_right": {
+        "name": "Right total time in bed"
+      },
+      "time_to_fall_asleep": {
+        "name": "Time to fall asleep"
+      },
+      "time_to_fall_asleep_left": {
+        "name": "Left time to fall asleep"
+      },
+      "time_to_fall_asleep_right": {
+        "name": "Right time to fall asleep"
+      },
+      "time_to_rem_sleep": {
+        "name": "Time to REM sleep"
+      },
+      "time_to_rem_sleep_left": {
+        "name": "Left time to REM sleep"
+      },
+      "time_to_rem_sleep_right": {
+        "name": "Right time to REM sleep"
+      },
+      "deep_sleep_time": {
+        "name": "Deep sleep time"
+      },
+      "deep_sleep_time_left": {
+        "name": "Left deep sleep time"
+      },
+      "deep_sleep_time_right": {
+        "name": "Right deep sleep time"
+      },
+      "moderate_sleep_time": {
+        "name": "Moderate sleep time"
+      },
+      "moderate_sleep_time_left": {
+        "name": "Left moderate sleep time"
+      },
+      "moderate_sleep_time_right": {
+        "name": "Right moderate sleep time"
+      },
+      "light_sleep_time": {
+        "name": "Light sleep time"
+      },
+      "light_sleep_time_left": {
+        "name": "Left light sleep time"
+      },
+      "light_sleep_time_right": {
+        "name": "Right light sleep time"
+      },
+      "rem_sleep_time": {
+        "name": "REM sleep time"
+      },
+      "rem_sleep_time_left": {
+        "name": "Left REM sleep time"
+      },
+      "rem_sleep_time_right": {
+        "name": "Right REM sleep time"
+      },
+      "awake_time": {
+        "name": "Awake time"
+      },
+      "awake_time_left": {
+        "name": "Left awake time"
+      },
+      "awake_time_right": {
+        "name": "Right awake time"
+      },
+      "sleep_efficiency": {
+        "name": "Sleep efficiency"
+      },
+      "sleep_efficiency_left": {
+        "name": "Left sleep efficiency"
+      },
+      "sleep_efficiency_right": {
+        "name": "Right sleep efficiency"
+      },
+      "times_awake": {
+        "name": "Times awake"
+      },
+      "times_awake_left": {
+        "name": "Left times awake"
+      },
+      "times_awake_right": {
+        "name": "Right times awake"
+      },
+      "times_out_of_bed": {
+        "name": "Times out of bed"
+      },
+      "times_out_of_bed_left": {
+        "name": "Left times out of bed"
+      },
+      "times_out_of_bed_right": {
+        "name": "Right times out of bed"
+      },
+      "night_body_movements": {
+        "name": "Night body movements"
+      },
+      "night_body_movements_left": {
+        "name": "Left night body movements"
+      },
+      "night_body_movements_right": {
+        "name": "Right night body movements"
+      },
+      "average_heart_rate": {
+        "name": "Average heart rate"
+      },
+      "average_heart_rate_left": {
+        "name": "Left average heart rate"
+      },
+      "average_heart_rate_right": {
+        "name": "Right average heart rate"
+      },
+      "average_breathing_rate": {
+        "name": "Average breathing rate"
+      },
+      "average_breathing_rate_left": {
+        "name": "Left average breathing rate"
+      },
+      "average_breathing_rate_right": {
+        "name": "Right average breathing rate"
+      },
+      "heart_rate_variability": {
+        "name": "Heart rate variability"
+      },
+      "heart_rate_variability_left": {
+        "name": "Left heart rate variability"
+      },
+      "heart_rate_variability_right": {
+        "name": "Right heart rate variability"
+      },
+      "fatigue": {
+        "name": "Fatigue"
+      },
+      "fatigue_left": {
+        "name": "Left fatigue"
+      },
+      "fatigue_right": {
+        "name": "Right fatigue"
+      },
+      "sleep_score": {
+        "name": "Sleep score"
+      },
       "sleep_score_left": {
         "name": "Left sleep score"
       },
@@ -9704,6 +10188,9 @@
       "calma_alarm_time": {
         "name": "Bed alarm time"
       },
+      "innova_sleep_alarm_time": {
+        "name": "Bed alarm time"
+      },
       "easy_rest_alarm_time": {
         "name": "Bed alarm time",
         "state_attributes": {
@@ -9822,6 +10309,41 @@
           "starting": "Starting",
           "recording": "Recording",
           "ending": "Ending"
+        }
+      },
+      "ibedflex_activity": {
+        "name": "Firmness adjustment",
+        "state": {
+          "idle": "Idle",
+          "adjusting": "Adjusting",
+          "testing": "Testing for leaks",
+          "failed": "Failed"
+        }
+      },
+      "ibedflex_progress": {
+        "name": "Firmness progress"
+      },
+      "ibedflex_leak_test": {
+        "name": "Air leak test",
+        "state": {
+          "passed": "Passed",
+          "leak": "Leak found",
+          "sensor_fault": "Sensor fault",
+          "fault": "Fault found",
+          "failed": "Failed"
+        }
+      },
+      "ibedflex_firmware": {
+        "name": "Firmware"
+      },
+      "airwavy_pressure": {
+        "name": "Current air pressure"
+      },
+      "airwavy_pump": {
+        "name": "Pump activity",
+        "state": {
+          "running": "Running",
+          "idle": "Idle"
         }
       },
       "adaptiq_current_1": {
@@ -9950,6 +10472,51 @@
       "bryte_right_pressure_8": {
         "name": "Right zone 8 pressure"
       },
+      "bryte_left_temperature_program": {
+        "name": "Left temperature program",
+        "state": {
+          "off": "Off",
+          "manual": "Manual",
+          "before_bed": "Before bed",
+          "overnight": "Overnight",
+          "overnight_warmer": "Overnight, warmer",
+          "overnight_cooler": "Overnight, cooler",
+          "overnight_adjusted": "Overnight, adjusted",
+          "wake": "Wake",
+          "poor_air": "Paused for poor air quality",
+          "other": "Other program"
+        }
+      },
+      "bryte_right_temperature_program": {
+        "name": "Right temperature program",
+        "state": {
+          "off": "Off",
+          "manual": "Manual",
+          "before_bed": "Before bed",
+          "overnight": "Overnight",
+          "overnight_warmer": "Overnight, warmer",
+          "overnight_cooler": "Overnight, cooler",
+          "overnight_adjusted": "Overnight, adjusted",
+          "wake": "Wake",
+          "poor_air": "Paused for poor air quality",
+          "other": "Other program"
+        }
+      },
+      "bryte_left_temperature_remaining": {
+        "name": "Left temperature time remaining"
+      },
+      "bryte_right_temperature_remaining": {
+        "name": "Right temperature time remaining"
+      },
+      "bryte_bed_check": {
+        "name": "Bed check",
+        "state": {
+          "idle": "Idle",
+          "running": "Running",
+          "passed": "Passed",
+          "problem": "Problem found"
+        }
+      },
       "heka_version": {
         "name": "Firmware version"
       },
@@ -9981,6 +10548,50 @@
       },
       "fitbed_firmware": {
         "name": "Firmware version"
+      },
+      "emma_motion_posture": {
+        "name": "Sleeping position",
+        "state": {
+          "empty": "Nobody in bed",
+          "back": "On the back",
+          "side": "On the side"
+        }
+      },
+      "emma_motion_shoulder_firmness": {
+        "name": "Shoulder firmness"
+      },
+      "emma_motion_hip_firmness": {
+        "name": "Hip firmness"
+      },
+      "emma_motion_shoulder_target": {
+        "name": "Shoulder firmness target"
+      },
+      "emma_motion_hip_target": {
+        "name": "Hip firmness target"
+      },
+      "emma_motion_fault": {
+        "name": "Mattress fault",
+        "state": {
+          "none": "None",
+          "initialization_failed": "Start-up failed",
+          "insufficient_shoulder_delta": "Shoulder firmness changes too little",
+          "insufficient_hip_delta": "Hip firmness changes too little",
+          "shoulder_leak": "Leak at the shoulders",
+          "hip_leak": "Leak at the hips",
+          "pressure_mat_inoperable": "Pressure mat not working",
+          "both_deltas_insufficient": "Shoulder and hip firmness change too little",
+          "pump_defective": "Pump defective",
+          "implausible_shoulder_distance": "Implausible shoulder measurement",
+          "implausible_hip_distance": "Implausible hip measurement"
+        }
+      },
+      "emma_motion_firmware": {
+        "name": "Firmware version",
+        "state_attributes": {
+          "emma_motion_model": {
+            "name": "Model"
+          }
+        }
       },
       "smartlife_left_firmness_memory": {
         "name": "Saved left firmness"
@@ -10209,6 +10820,15 @@
           "deflating": "Deflating",
           "adjusting": "Adjusting"
         }
+      },
+      "teralife_a_remaining": {
+        "name": "Side A massage time remaining"
+      },
+      "teralife_b_remaining": {
+        "name": "Side B massage time remaining"
+      },
+      "teralife_quantilife_frequency": {
+        "name": "Quantilife frequency"
       },
       "neuma_left_pressure": {
         "name": "Left pressure"
@@ -10570,6 +11190,92 @@
       "king_care_alarm_count": {
         "name": "Saved alarms"
       },
+      "sleepyq_top_up": {
+        "name": "Automatic air top-up",
+        "state": {
+          "off": "Off"
+        }
+      },
+      "sleepyq_snore_strength": {
+        "name": "Anti-snore lift strength",
+        "state": {
+          "low": "Low",
+          "medium": "Medium",
+          "high": "High"
+        }
+      },
+      "sleepyq_left_automatic": {
+        "name": "Left automatic firmness",
+        "state": {
+          "off": "Off",
+          "adaptive": "Adaptive",
+          "sleep": "Sleep",
+          "sleep_aid": "Sleep aid"
+        }
+      },
+      "sleepyq_right_automatic": {
+        "name": "Right automatic firmness",
+        "state": {
+          "off": "Off",
+          "adaptive": "Adaptive",
+          "sleep": "Sleep",
+          "sleep_aid": "Sleep aid"
+        }
+      },
+      "sleepyq_left_shoulder_pressure": {
+        "name": "Left shoulder air pressure"
+      },
+      "sleepyq_left_waist_pressure": {
+        "name": "Left waist air pressure"
+      },
+      "sleepyq_left_hip_pressure": {
+        "name": "Left hip air pressure"
+      },
+      "sleepyq_left_leg_pressure": {
+        "name": "Left leg air pressure"
+      },
+      "sleepyq_right_shoulder_pressure": {
+        "name": "Right shoulder air pressure"
+      },
+      "sleepyq_right_waist_pressure": {
+        "name": "Right waist air pressure"
+      },
+      "sleepyq_right_hip_pressure": {
+        "name": "Right hip air pressure"
+      },
+      "sleepyq_right_leg_pressure": {
+        "name": "Right leg air pressure"
+      },
+      "sleepyq_alarms": {
+        "name": "Wake-up alarms"
+      },
+      "sleepyq_left_alarms": {
+        "name": "Left wake-up alarms"
+      },
+      "sleepyq_right_alarms": {
+        "name": "Right wake-up alarms"
+      },
+      "sleepyq_mainboard_version": {
+        "name": "Mainboard firmware"
+      },
+      "sleepyq_bluetooth_version": {
+        "name": "Bluetooth firmware"
+      },
+      "fangchuibo_left_current_firmness": {
+        "name": "Left current firmness"
+      },
+      "fangchuibo_right_current_firmness": {
+        "name": "Right current firmness"
+      },
+      "fangchuibo_current_firmness": {
+        "name": "Current firmness"
+      },
+      "fangchuibo_hardware_version": {
+        "name": "Hardware version"
+      },
+      "fangchuibo_firmware_version": {
+        "name": "Firmware version"
+      },
       "zleep_left_shoulder_current_firmness": {
         "name": "Left shoulder current firmness"
       },
@@ -10689,7 +11395,11 @@
           "memory_1": "Memory 1",
           "memory_2": "Memory 2",
           "sleep": "Sleep",
-          "leisure": "Leisure"
+          "leisure": "Leisure",
+          "get_up": "Get-up assist",
+          "gaming": "Gaming",
+          "sleep_aid": "Sleep aid",
+          "yoga": "Yoga"
         }
       },
       "zleep_pillow_left_current_height": {
@@ -10700,6 +11410,12 @@
       },
       "zleep_pillow_right_current_height": {
         "name": "Right pillow current height"
+      },
+      "ghostbed_topper_temperature": {
+        "name": "Temperature"
+      },
+      "sofasis_firmware": {
+        "name": "Firmware version"
       }
     },
     "light": {
@@ -10713,6 +11429,42 @@
       }
     },
     "switch": {
+      "teralife_a_power": {
+        "name": "Side A power"
+      },
+      "teralife_b_power": {
+        "name": "Side B power"
+      },
+      "teralife_both_power": {
+        "name": "Both sides power"
+      },
+      "teralife_a_zone_1": {
+        "name": "Side A massage zone 1"
+      },
+      "teralife_a_zone_2": {
+        "name": "Side A massage zone 2"
+      },
+      "teralife_a_zone_3": {
+        "name": "Side A massage zone 3"
+      },
+      "teralife_a_zone_4": {
+        "name": "Side A massage zone 4"
+      },
+      "teralife_b_zone_1": {
+        "name": "Side B massage zone 1"
+      },
+      "teralife_b_zone_2": {
+        "name": "Side B massage zone 2"
+      },
+      "teralife_b_zone_3": {
+        "name": "Side B massage zone 3"
+      },
+      "teralife_b_zone_4": {
+        "name": "Side B massage zone 4"
+      },
+      "teralife_quantilife": {
+        "name": "Quantilife"
+      },
       "cnzxa_snore": {
         "name": "Anti-snore"
       },
@@ -10781,6 +11533,15 @@
       },
       "auping_anti_snore_lift": {
         "name": "Anti-snore lift"
+      },
+      "mianchong_anti_snore": {
+        "name": "Automatic anti-snore"
+      },
+      "mianchong_sleep_program": {
+        "name": "One-tap sleep"
+      },
+      "mianchong_adaptive": {
+        "name": "Adaptive adjustment"
       },
       "emons_massage": {
         "name": "Massage"
@@ -11295,6 +12056,36 @@
       "bryte_right_wake": {
         "name": "Right wake assist"
       },
+      "bryte_left_sleep_tracking": {
+        "name": "Left sleep tracking"
+      },
+      "bryte_right_sleep_tracking": {
+        "name": "Right sleep tracking"
+      },
+      "bryte_left_sleep_assist": {
+        "name": "Left sleep assist"
+      },
+      "bryte_right_sleep_assist": {
+        "name": "Right sleep assist"
+      },
+      "bryte_left_overnight": {
+        "name": "Left overnight temperature"
+      },
+      "bryte_right_overnight": {
+        "name": "Right overnight temperature"
+      },
+      "bryte_left_wake_warming": {
+        "name": "Left bed warming at wake"
+      },
+      "bryte_right_wake_warming": {
+        "name": "Right bed warming at wake"
+      },
+      "bryte_left_wake_wave": {
+        "name": "Left wave at wake"
+      },
+      "bryte_right_wake_wave": {
+        "name": "Right wave at wake"
+      },
       "heka_work": {
         "name": "Automatic adjustment"
       },
@@ -11373,6 +12164,12 @@
       "ativita_calves": {
         "name": "Calf massage"
       },
+      "ativita_back": {
+        "name": "Back massage"
+      },
+      "ativita_legs": {
+        "name": "Leg massage"
+      },
       "ativita_alarm_monday": {
         "name": "Repeat on Monday"
       },
@@ -11393,6 +12190,9 @@
       },
       "ativita_alarm_sunday": {
         "name": "Repeat on Sunday"
+      },
+      "ativita_alarm_repeat": {
+        "name": "Repeat alarm"
       },
       "ativita_point_1": {
         "name": "Massage point 1"
@@ -11417,6 +12217,12 @@
       },
       "ativita_audio_calves": {
         "name": "Audiovibe calves"
+      },
+      "ativita_audio_back": {
+        "name": "Audiovibe back"
+      },
+      "ativita_audio_legs": {
+        "name": "Audiovibe legs"
       },
       "ativita_audio_point_1": {
         "name": "Audiovibe point 1"
@@ -11474,6 +12280,36 @@
       },
       "mattress_buzzer": {
         "name": "Pad buzzer"
+      },
+      "richmat_remote_usb_music": {
+        "name": "USB music"
+      },
+      "btvibro_massage": {
+        "name": "Massage"
+      },
+      "btvibro_automatic": {
+        "name": "Automatic massage"
+      },
+      "btvibro_turbo": {
+        "name": "Turbo massage"
+      },
+      "btvibro_sleep": {
+        "name": "Sleep mode"
+      },
+      "btvibro_sound": {
+        "name": "8D sound"
+      },
+      "btvibro_left_side": {
+        "name": "Left side massage"
+      },
+      "btvibro_right_side": {
+        "name": "Right side massage"
+      },
+      "btvibro_upper_massage": {
+        "name": "Upper body massage"
+      },
+      "btvibro_lower_massage": {
+        "name": "Leg massage"
       },
       "king_care_left_relax": {
         "name": "Left relax massage"
@@ -11541,6 +12377,15 @@
       "king_care_combined": {
         "name": "Control both sides together"
       },
+      "sleepyq_child_mode": {
+        "name": "Child mode"
+      },
+      "sleepyq_privacy": {
+        "name": "Privacy mode"
+      },
+      "sleepyq_extra_pressure": {
+        "name": "Extra automatic pressure"
+      },
       "zleep_left_snore_intervention": {
         "name": "Left snore intervention"
       },
@@ -11558,9 +12403,42 @@
       },
       "zleep_large_adjustments": {
         "name": "Large adjustments"
+      },
+      "ghostbed_topper_power": {
+        "name": "Power"
+      },
+      "ghostbed_topper_paused": {
+        "name": "Pause"
+      },
+      "ghostbed_topper_heating": {
+        "name": "Heating"
       }
     },
     "binary_sensor": {
+      "teralife_a_zone_1_active": {
+        "name": "Side A massage zone 1 active"
+      },
+      "teralife_a_zone_2_active": {
+        "name": "Side A massage zone 2 active"
+      },
+      "teralife_a_zone_3_active": {
+        "name": "Side A massage zone 3 active"
+      },
+      "teralife_a_zone_4_active": {
+        "name": "Side A massage zone 4 active"
+      },
+      "teralife_b_zone_1_active": {
+        "name": "Side B massage zone 1 active"
+      },
+      "teralife_b_zone_2_active": {
+        "name": "Side B massage zone 2 active"
+      },
+      "teralife_b_zone_3_active": {
+        "name": "Side B massage zone 3 active"
+      },
+      "teralife_b_zone_4_active": {
+        "name": "Side B massage zone 4 active"
+      },
       "sensai_left_water_alert": {
         "name": "Left water alert"
       },
@@ -11584,6 +12462,18 @@
       },
       "orthowell_moving": {
         "name": "Adjusting pressure"
+      },
+      "mianchong_adjusting": {
+        "name": "Adjusting firmness"
+      },
+      "mianchong_fault_overheated": {
+        "name": "Control board overheated"
+      },
+      "mianchong_fault_pump": {
+        "name": "Pump fault"
+      },
+      "mianchong_fault_leak": {
+        "name": "Air leak"
       },
       "ahb_mybed_left_adjusting": {
         "name": "Left side adjusting"
@@ -12137,6 +13027,9 @@
       "smartlife_calibrating": {
         "name": "Calibrating pressure"
       },
+      "mattress_calibrating": {
+        "name": "Calibrating"
+      },
       "smartlife_combined": {
         "name": "Sides combined"
       },
@@ -12185,11 +13078,29 @@
       "king_care_resetting": {
         "name": "Air cells resetting"
       },
+      "king_care_combined": {
+        "name": "Both sides controlled together"
+      },
+      "sleepyq_anti_snore_active": {
+        "name": "Anti-snore mode"
+      },
+      "sleepyq_left_adjusting": {
+        "name": "Left firmness adjusting"
+      },
+      "sleepyq_right_adjusting": {
+        "name": "Right firmness adjusting"
+      },
       "zleep_night_light": {
         "name": "Night light"
       }
     },
     "number": {
+      "leisi_back_massage": {
+        "name": "Back massage"
+      },
+      "leisi_legs_massage": {
+        "name": "Leg massage"
+      },
       "cnzxa_intensity": {
         "name": "Massage intensity"
       },
@@ -12300,6 +13211,24 @@
       },
       "orthowell_right_target": {
         "name": "Right target pressure"
+      },
+      "mianchong_zone_1": {
+        "name": "Zone 1 softness"
+      },
+      "mianchong_zone_2": {
+        "name": "Zone 2 softness"
+      },
+      "mianchong_zone_3": {
+        "name": "Zone 3 softness"
+      },
+      "mianchong_zone_4": {
+        "name": "Zone 4 softness"
+      },
+      "mianchong_zone_5": {
+        "name": "Zone 5 softness"
+      },
+      "mianchong_zone_6": {
+        "name": "Zone 6 softness"
       },
       "ahb_mybed_left_firmness": {
         "name": "Left firmness"
@@ -12454,6 +13383,12 @@
       "active_sleep_firmness_hip": {
         "name": "Hip firmness"
       },
+      "smatic_shoulder_firmness": {
+        "name": "Shoulder firmness"
+      },
+      "smatic_hip_firmness": {
+        "name": "Hip firmness"
+      },
       "active_sleep_firmness_knee": {
         "name": "Knee firmness"
       },
@@ -12588,6 +13523,12 @@
       },
       "lumbar_position": {
         "name": "Lumbar position"
+      },
+      "richmat_remote_knee_position": {
+        "name": "Knee position"
+      },
+      "richmat_remote_shoulder_position": {
+        "name": "Shoulder position"
       },
       "auxiliary_1_position": {
         "name": "Auxiliary 1 position"
@@ -13291,8 +14232,32 @@
       "auto_pilot_2_intensity": {
         "name": "Vibration intensity"
       },
+      "airwavy_target": {
+        "name": "Air pressure"
+      },
+      "airwavy_vibration": {
+        "name": "Vibration"
+      },
       "smart_air_level": {
         "name": "Target pressure"
+      },
+      "teralife_a_intensity": {
+        "name": "Side A massage intensity"
+      },
+      "teralife_b_intensity": {
+        "name": "Side B massage intensity"
+      },
+      "teralife_a_speed": {
+        "name": "Side A massage speed"
+      },
+      "teralife_b_speed": {
+        "name": "Side B massage speed"
+      },
+      "teralife_a_program": {
+        "name": "Side A massage program"
+      },
+      "teralife_b_program": {
+        "name": "Side B massage program"
       },
       "neuma_left_target": {
         "name": "Left target firmness"
@@ -13344,6 +14309,12 @@
       },
       "mattress_electric": {
         "name": "Electric level"
+      },
+      "btvibro_dynamic": {
+        "name": "Massage dynamic"
+      },
+      "btvibro_program": {
+        "name": "Massage program"
       },
       "king_care_left_firmness": {
         "name": "Left firmness"
@@ -13405,6 +14376,48 @@
       "king_care_leg_firmness": {
         "name": "Leg firmness"
       },
+      "sleepyq_left_shoulder_firmness": {
+        "name": "Left shoulder firmness"
+      },
+      "sleepyq_left_waist_firmness": {
+        "name": "Left waist firmness"
+      },
+      "sleepyq_left_hip_firmness": {
+        "name": "Left hip firmness"
+      },
+      "sleepyq_left_leg_firmness": {
+        "name": "Left leg firmness"
+      },
+      "sleepyq_right_shoulder_firmness": {
+        "name": "Right shoulder firmness"
+      },
+      "sleepyq_right_waist_firmness": {
+        "name": "Right waist firmness"
+      },
+      "sleepyq_right_hip_firmness": {
+        "name": "Right hip firmness"
+      },
+      "sleepyq_right_leg_firmness": {
+        "name": "Right leg firmness"
+      },
+      "sleepyq_snore_sensitivity": {
+        "name": "Anti-snore threshold"
+      },
+      "sleepyq_left_snore_sensitivity": {
+        "name": "Left anti-snore threshold"
+      },
+      "sleepyq_right_snore_sensitivity": {
+        "name": "Right anti-snore threshold"
+      },
+      "fangchuibo_left_firmness": {
+        "name": "Left firmness"
+      },
+      "fangchuibo_right_firmness": {
+        "name": "Right firmness"
+      },
+      "fangchuibo_firmness": {
+        "name": "Firmness"
+      },
       "zleep_left_shoulder_firmness": {
         "name": "Left shoulder firmness"
       },
@@ -13465,8 +14478,23 @@
       "zleep_pillow_right_height": {
         "name": "Right pillow height"
       },
+      "zleep_adjustment_delay": {
+        "name": "Automatic adjustment delay"
+      },
+      "zleep_adjustment_threshold": {
+        "name": "Automatic adjustment threshold"
+      },
+      "zleep_adjustment_second_threshold": {
+        "name": "Second automatic adjustment threshold"
+      },
       "zleep_led_brightness": {
         "name": "LED brightness"
+      },
+      "ghostbed_topper_vibration": {
+        "name": "Vibration"
+      },
+      "ghostbed_topper_intensity": {
+        "name": "Massage intensity"
       }
     },
     "select": {
@@ -13494,6 +14522,31 @@
           "plush_medium": "Plush/medium",
           "medium": "Medium",
           "firm": "Firm"
+        }
+      },
+      "mianchong_firmness": {
+        "name": "Firmness",
+        "state": {
+          "soft": "Soft",
+          "medium": "Medium",
+          "firm": "Firm"
+        }
+      },
+      "mianchong_sleep_aid": {
+        "name": "Sleep aid",
+        "state": {
+          "off": "Off",
+          "wave": "Waves",
+          "breath": "Breathing"
+        }
+      },
+      "mianchong_sleep_aid_timer": {
+        "name": "Sleep aid timer",
+        "state": {
+          "none": "No timer",
+          "15": "15 minutes",
+          "20": "20 minutes",
+          "30": "30 minutes"
         }
       },
       "cnzxa_zone": {
@@ -14942,6 +15995,37 @@
           "both": "Both"
         }
       },
+      "richmat_remote_sound_therapy": {
+        "name": "Sound therapy",
+        "state": {
+          "off": "Off",
+          "white_noise": "White noise",
+          "pink_noise": "Pink noise",
+          "brown_noise": "Brown noise"
+        }
+      },
+      "richmat_remote_light_therapy": {
+        "name": "Light therapy",
+        "state": {
+          "off": "Off",
+          "warm": "Warm",
+          "neutral": "Neutral",
+          "cool": "Cool"
+        }
+      },
+      "richmat_remote_light_effect": {
+        "name": "Light effect",
+        "state": {
+          "cycling": "Cycling",
+          "flowing_water": "Flowing water",
+          "multicolor": "Multicolor",
+          "breathe": "Breathe",
+          "energy": "Energy",
+          "rhythm": "Rhythm",
+          "spectrum": "Spectrum",
+          "scroll": "Scroll"
+        }
+      },
       "onlysnore_intervention": {
         "name": "Anti-snore intervention",
         "state": {
@@ -15302,6 +16386,118 @@
           "10": "10 minutes"
         }
       },
+      "bryte_left_bed_temperature": {
+        "name": "Left bed temperature",
+        "state": {
+          "off": "Off",
+          "automatic": "Before-bed setting",
+          "max_heat": "Max heat",
+          "heat": "Heat",
+          "cool": "Cool",
+          "max_cool": "Max cool"
+        }
+      },
+      "bryte_right_bed_temperature": {
+        "name": "Right bed temperature",
+        "state": {
+          "off": "Off",
+          "automatic": "Before-bed setting",
+          "max_heat": "Max heat",
+          "heat": "Heat",
+          "cool": "Cool",
+          "max_cool": "Max cool"
+        }
+      },
+      "bryte_left_overnight_adjustment": {
+        "name": "Left overnight adjustment",
+        "state": {
+          "off": "None",
+          "warmer": "Warmer",
+          "cooler": "Cooler"
+        }
+      },
+      "bryte_right_overnight_adjustment": {
+        "name": "Right overnight adjustment",
+        "state": {
+          "off": "None",
+          "warmer": "Warmer",
+          "cooler": "Cooler"
+        }
+      },
+      "bryte_left_wave": {
+        "name": "Left wave",
+        "state": {
+          "off": "Off",
+          "5": "5 minutes",
+          "10": "10 minutes",
+          "15": "15 minutes",
+          "20": "20 minutes",
+          "25": "25 minutes",
+          "30": "30 minutes"
+        }
+      },
+      "bryte_right_wave": {
+        "name": "Right wave",
+        "state": {
+          "off": "Off",
+          "5": "5 minutes",
+          "10": "10 minutes",
+          "15": "15 minutes",
+          "20": "20 minutes",
+          "25": "25 minutes",
+          "30": "30 minutes"
+        }
+      },
+      "bryte_left_contour": {
+        "name": "Left firmness profile",
+        "state": {
+          "medium": "Medium",
+          "soft": "Soft and snuggly",
+          "sitting": "Sitting up"
+        }
+      },
+      "bryte_right_contour": {
+        "name": "Right firmness profile",
+        "state": {
+          "medium": "Medium",
+          "soft": "Soft and snuggly",
+          "sitting": "Sitting up"
+        }
+      },
+      "bryte_left_before_bed": {
+        "name": "Left before-bed temperature",
+        "state": {
+          "warm": "Warm",
+          "cool": "Cool",
+          "neutral": "Neutral",
+          "off": "Off"
+        }
+      },
+      "bryte_right_before_bed": {
+        "name": "Right before-bed temperature",
+        "state": {
+          "warm": "Warm",
+          "cool": "Cool",
+          "neutral": "Neutral",
+          "off": "Off"
+        }
+      },
+      "bryte_left_overnight_level": {
+        "name": "Left overnight cooling",
+        "state": {
+          "low": "Low",
+          "medium": "Medium",
+          "high": "High"
+        }
+      },
+      "bryte_right_overnight_level": {
+        "name": "Right overnight cooling",
+        "state": {
+          "low": "Low",
+          "medium": "Medium",
+          "high": "High"
+        }
+      },
       "heka_waist": {
         "name": "Waist support",
         "state": {
@@ -15449,6 +16645,39 @@
           "extra_firm": "Extra firm"
         }
       },
+      "ibedflex_firmness": {
+        "name": "Firmness",
+        "state": {
+          "supersoft": "Supersoft",
+          "very_soft": "Very soft",
+          "soft": "Soft",
+          "medium": "Medium",
+          "firm": "Firm",
+          "extra_firm": "Extra firm"
+        }
+      },
+      "ibedflex_firmness_left": {
+        "name": "Left firmness",
+        "state": {
+          "supersoft": "Supersoft",
+          "very_soft": "Very soft",
+          "soft": "Soft",
+          "medium": "Medium",
+          "firm": "Firm",
+          "extra_firm": "Extra firm"
+        }
+      },
+      "ibedflex_firmness_right": {
+        "name": "Right firmness",
+        "state": {
+          "supersoft": "Supersoft",
+          "very_soft": "Very soft",
+          "soft": "Soft",
+          "medium": "Medium",
+          "firm": "Firm",
+          "extra_firm": "Extra firm"
+        }
+      },
       "auto_pilot_2_side": {
         "name": "Mattress side",
         "state": {
@@ -15552,6 +16781,71 @@
           "two_hours": "Two hours"
         }
       },
+      "btvibro_quantum": {
+        "name": "Quantum energy",
+        "state": {
+          "off": "Off",
+          "2": "2",
+          "4": "4",
+          "8": "8",
+          "10": "10",
+          "12": "12"
+        }
+      },
+      "btvibro_light": {
+        "name": "Light color or effect",
+        "state": {
+          "off": "Off",
+          "yellow": "Yellow",
+          "blue": "Blue",
+          "white": "White",
+          "gray": "Gray",
+          "orange": "Orange",
+          "brown": "Brown",
+          "gold": "Gold",
+          "pink": "Pink",
+          "purple": "Purple",
+          "turquoise": "Turquoise",
+          "green": "Green",
+          "red": "Red",
+          "variable_1": "Variable 1",
+          "variable_2": "Variable 2",
+          "variable_3": "Variable 3",
+          "variable_4": "Variable 4"
+        }
+      },
+      "btvibro_heat": {
+        "name": "Heating timer",
+        "state": {
+          "off": "Off",
+          "5": "5 min",
+          "10": "10 min",
+          "15": "15 min",
+          "20": "20 min",
+          "25": "25 min",
+          "30": "30 min",
+          "35": "35 min",
+          "40": "40 min",
+          "45": "45 min",
+          "50": "50 min",
+          "55": "55 min",
+          "60": "60 min",
+          "65": "65 min",
+          "70": "70 min",
+          "75": "75 min",
+          "80": "80 min",
+          "85": "85 min",
+          "90": "90 min"
+        }
+      },
+      "btvibro_heat_side": {
+        "name": "Heating side",
+        "state": {
+          "both": "Both sides",
+          "right": "Right",
+          "left": "Left"
+        }
+      },
       "king_care_left_relax_time": {
         "name": "Left relax time",
         "state": {
@@ -15640,6 +16934,133 @@
           "5": "5 rounds"
         }
       },
+      "sleepyq_snore_strength": {
+        "name": "Anti-snore lift strength",
+        "state": {
+          "low": "Low",
+          "medium": "Medium",
+          "high": "High"
+        }
+      },
+      "sleepyq_left_snore_strength": {
+        "name": "Left anti-snore lift strength",
+        "state": {
+          "low": "Low",
+          "medium": "Medium",
+          "high": "High"
+        }
+      },
+      "sleepyq_right_snore_strength": {
+        "name": "Right anti-snore lift strength",
+        "state": {
+          "low": "Low",
+          "medium": "Medium",
+          "high": "High"
+        }
+      },
+      "sleepyq_snore_duration": {
+        "name": "Anti-snore duration",
+        "state": {
+          "1_min": "1 minute",
+          "2_min": "2 minutes",
+          "3_min": "3 minutes",
+          "4_min": "4 minutes",
+          "5_min": "5 minutes",
+          "6_min": "6 minutes",
+          "7_min": "7 minutes",
+          "8_min": "8 minutes",
+          "9_min": "9 minutes",
+          "10_min": "10 minutes",
+          "20_min": "20 minutes",
+          "30_min": "30 minutes",
+          "40_min": "40 minutes",
+          "50_min": "50 minutes",
+          "1_h": "1 hour",
+          "2_h": "2 hours",
+          "3_h": "3 hours",
+          "4_h": "4 hours",
+          "5_h": "5 hours",
+          "6_h": "6 hours",
+          "7_h": "7 hours",
+          "8_h": "8 hours"
+        }
+      },
+      "sleepyq_left_snore_duration": {
+        "name": "Left anti-snore duration",
+        "state": {
+          "1_min": "1 minute",
+          "2_min": "2 minutes",
+          "3_min": "3 minutes",
+          "4_min": "4 minutes",
+          "5_min": "5 minutes",
+          "6_min": "6 minutes",
+          "7_min": "7 minutes",
+          "8_min": "8 minutes",
+          "9_min": "9 minutes",
+          "10_min": "10 minutes",
+          "20_min": "20 minutes",
+          "30_min": "30 minutes",
+          "40_min": "40 minutes",
+          "50_min": "50 minutes",
+          "1_h": "1 hour",
+          "2_h": "2 hours",
+          "3_h": "3 hours",
+          "4_h": "4 hours",
+          "5_h": "5 hours",
+          "6_h": "6 hours",
+          "7_h": "7 hours",
+          "8_h": "8 hours"
+        }
+      },
+      "sleepyq_right_snore_duration": {
+        "name": "Right anti-snore duration",
+        "state": {
+          "1_min": "1 minute",
+          "2_min": "2 minutes",
+          "3_min": "3 minutes",
+          "4_min": "4 minutes",
+          "5_min": "5 minutes",
+          "6_min": "6 minutes",
+          "7_min": "7 minutes",
+          "8_min": "8 minutes",
+          "9_min": "9 minutes",
+          "10_min": "10 minutes",
+          "20_min": "20 minutes",
+          "30_min": "30 minutes",
+          "40_min": "40 minutes",
+          "50_min": "50 minutes",
+          "1_h": "1 hour",
+          "2_h": "2 hours",
+          "3_h": "3 hours",
+          "4_h": "4 hours",
+          "5_h": "5 hours",
+          "6_h": "6 hours",
+          "7_h": "7 hours",
+          "8_h": "8 hours"
+        }
+      },
+      "sleepyq_wake_strength": {
+        "name": "Wake-up lift strength",
+        "state": {
+          "low": "Low",
+          "medium": "Medium",
+          "high": "High"
+        }
+      },
+      "fangchuibo_mode": {
+        "name": "Mattress mode",
+        "state": {
+          "sleep": "Sleep",
+          "wake": "Wake up"
+        }
+      },
+      "fangchuibo_layout": {
+        "name": "Mattress layout",
+        "state": {
+          "single": "One sleeper",
+          "double": "Two sleepers"
+        }
+      },
       "zleep_left_mode": {
         "name": "Left mattress mode",
         "state": {
@@ -15686,6 +17107,18 @@
           "relaxation": "Neck relaxation",
           "traction": "Neck traction",
           "breath": "Neck breath"
+        }
+      },
+      "ghostbed_topper_program": {
+        "name": "Massage program",
+        "state": {
+          "sleep": "Sleep",
+          "stretch": "Stretch",
+          "wave": "Wave",
+          "shoulder_back": "Shoulder and back",
+          "thigh_lumbar": "Thigh and lumbar",
+          "legs": "Legs",
+          "meditate": "Meditate"
         }
       }
     },
@@ -15735,6 +17168,36 @@
     }
   },
   "services": {
+    "leisi_snore_response": {
+      "name": "Set Leisi snore response",
+      "description": "Save the hours in which a Leisi bed reacts to snoring. The bed keeps the setting until you change it or turn it off.",
+      "fields": {
+        "device_id": {
+          "name": "Bed",
+          "description": "One or more beds used with the Leisi app."
+        },
+        "side": {
+          "name": "Side",
+          "description": "Which side of the bed to set. Only a bed with separate sides uses it."
+        },
+        "enabled": {
+          "name": "Turn on",
+          "description": "Turn off to stop the bed reacting to snoring."
+        },
+        "start_time": {
+          "name": "Start time",
+          "description": "When the bed starts reacting. Required to turn the response on."
+        },
+        "end_time": {
+          "name": "End time",
+          "description": "When the bed stops reacting. Required to turn the response on."
+        },
+        "sensitivity": {
+          "name": "Sensitivity",
+          "description": "How easily snoring makes the bed react."
+        }
+      }
+    },
     "cnzxa_sleep_report": {
       "name": "ZXA sleep report",
       "description": "Read one report from the connected bed. Only administrators can request the private response.",
@@ -17104,7 +18567,7 @@
         },
         "confirm_slot_overwrite": {
           "name": "Allow replacing an unreported alarm",
-          "description": "Select an Avocado Plus slot and allow replacing its schedule. Required for Avocado 2.0 schedule writes."
+          "description": "Select an Avocado Plus slot and allow replacing its schedule. Required for Avocado 2.0 schedule writes and for the first alarm change on a SIMMONS+ bed, which replaces all three of its alarms."
         },
         "confirm_custom_position": {
           "name": "Confirm saved position",
@@ -20231,7 +21694,7 @@
         },
         "sleeper": {
           "name": "Sleeper",
-          "description": "Side as seen from the foot of the bed."
+          "description": "Side as your app shows it. The Air-Pedic app views the bed from its foot."
         },
         "middle": {
           "name": "Middle firmness",
@@ -21115,6 +22578,29 @@
         }
       }
     },
+    "ibedflex_mattress": {
+      "name": "iBedFLEX and BlueTec mattress",
+      "description": "Sets the firmness of each zone, copies one side to the other, or changes the bed key.",
+      "fields": {
+        "device_id": {
+          "name": "Bed"
+        },
+        "side": {
+          "name": "Side"
+        },
+        "operation": {
+          "name": "Operation"
+        },
+        "settings": {
+          "name": "Settings",
+          "description": "Enter only the settings for this operation, as listed in the iBedFLEX guide."
+        },
+        "confirmed": {
+          "name": "Confirm",
+          "description": "Needed to set or remove the bed key."
+        }
+      }
+    },
     "adaptiq_profile": {
       "name": "Adaptiq Sleep firmness profile",
       "description": "Apply a comfort code, adjust the five zones or save posture presets on one mattress. Preview changes the mattress immediately. A new body shape and weight start a new profile.",
@@ -21167,8 +22653,8 @@
       }
     },
     "bryte_firmness": {
-      "name": "Adjust firmness (Bryte Balance)",
-      "description": "Preview or restore eight zones, or save a firmness configuration.",
+      "name": "Adjust firmness (Bryte)",
+      "description": "Preview or restore eight zones, or save a firmness configuration. Adaptive adjustments and preference names are for Bryte Balance.",
       "fields": {
         "device_id": {
           "name": "Device"
@@ -21235,8 +22721,8 @@
       }
     },
     "bryte_preferences": {
-      "name": "Save mattress settings (Bryte Balance)",
-      "description": "Apply only the settings supplied. A schedule replaces the entire week.",
+      "name": "Save mattress settings (Bryte)",
+      "description": "Apply only the settings supplied. On Bryte Balance a schedule replaces the entire week. The BRYTE Bed & Sleep Service mattress keeps days and times you leave out, and accepts the bed name, time zone, privacy, wake assist, wake motion and weekly schedule.",
       "fields": {
         "device_id": {
           "name": "Device"
@@ -21280,7 +22766,7 @@
         },
         "days": {
           "name": "Weekly schedule",
-          "description": "List day (Monday 1 through Sunday 7), wake and bed in minutes past midnight. Omitted days and times are cleared."
+          "description": "List day (Monday 1 through Sunday 7), wake and bed in minutes past midnight. Bryte Balance clears omitted days and times."
         },
         "confirmed": {
           "name": "Confirm",
@@ -21289,8 +22775,8 @@
       }
     },
     "bryte_control": {
-      "name": "Control mattress (Bryte Balance)",
-      "description": "Refresh state, stop motion or perform maintenance on one mattress.",
+      "name": "Control mattress (Bryte)",
+      "description": "Refresh state, start or stop a program, or perform maintenance on one mattress. Actions the mattress has no request for are refused.",
       "fields": {
         "device_id": {
           "name": "Device"
@@ -21303,11 +22789,15 @@
         },
         "action": {
           "name": "Action",
-          "description": "Reset erases the whole mattress. Reset side clears the selected side’s settings."
+          "description": "Temperature, wave and bed check actions are for the BRYTE Bed & Sleep Service mattress. Take everything off the bed before a bed check. Reset erases the whole mattress. Reset side clears the selected side’s settings."
+        },
+        "minutes": {
+          "name": "Wave minutes",
+          "description": "5, 10, 15, 20, 25 or 30. Only for the wave."
         },
         "confirmed": {
           "name": "Confirm",
-          "description": "Required for restart, reset, and changes to occupancy or rebalancing."
+          "description": "Required for restart, reset, bed checks, and changes to occupancy or rebalancing."
         }
       }
     },
@@ -21528,9 +23018,39 @@
         }
       }
     },
+    "ghostbed_topper_start": {
+      "name": "GhostBed Massage Topper: start program",
+      "description": "Turns the topper on and starts a massage program with all its settings at once. It replaces a program that is already running.",
+      "fields": {
+        "device_id": {
+          "name": "Topper",
+          "description": "One or more massage toppers to control."
+        },
+        "program": {
+          "name": "Program",
+          "description": "The massage program to run."
+        },
+        "vibration": {
+          "name": "Vibration",
+          "description": "Vibration level from 0 (off) to 3."
+        },
+        "heating": {
+          "name": "Heating",
+          "description": "Whether the topper heats while the program runs."
+        },
+        "intensity": {
+          "name": "Massage intensity",
+          "description": "Massage intensity from 1 to 3."
+        },
+        "duration": {
+          "name": "Duration",
+          "description": "How long the topper runs. The topper itself ends the program."
+        }
+      }
+    },
     "king_care": {
-      "name": "King Care mattress",
-      "description": "Read or change the mattress's alarms, or read the tossing and turning it has stored. Keep the response private.",
+      "name": "King Care or BEREX mattress",
+      "description": "Read or change the alarms of a King Care or BEREX mattress, or read the tossing and turning it has stored. Keep the response private.",
       "fields": {
         "device_id": {
           "name": "Device",
@@ -21550,7 +23070,7 @@
         },
         "time": {
           "name": "Time",
-          "description": "New local time, in steps of 10 minutes."
+          "description": "New local time. King Care takes steps of 10 minutes."
         },
         "weekdays": {
           "name": "Repeat on",
@@ -21569,9 +23089,98 @@
           "description": "Required to change or delete an alarm. The mattress keeps no copy."
         }
       }
+    },
+    "mianchong_sleep": {
+      "name": "Mianchong Sleep bed base",
+      "description": "Read, switch or delete the bed's alarms, or read the sleep data it has stored. Keep the response private.",
+      "fields": {
+        "device_id": {
+          "name": "Device",
+          "description": "Choose one bed base."
+        },
+        "action": {
+          "name": "Action",
+          "description": "Use Set alarm to add or change an alarm."
+        },
+        "slot": {
+          "name": "Alarm number",
+          "description": "A number from Read alarms."
+        },
+        "enabled": {
+          "name": "Alarm enabled",
+          "description": "Whether to turn the alarm on or off. Needed for that action only."
+        },
+        "confirmed": {
+          "name": "Confirm deletion",
+          "description": "Required to delete an alarm. The alarms after it move up one number."
+        }
+      }
+    },
+    "sleepyq": {
+      "name": "SleepyQ bed",
+      "description": "Set the automatic air top-up or the automatic firmness of a SleepyQ bed.",
+      "fields": {
+        "device_id": {
+          "name": "Device",
+          "description": "Choose one bed."
+        },
+        "action": {
+          "name": "Action",
+          "description": "What to set."
+        },
+        "enabled": {
+          "name": "Enabled",
+          "description": "For Air top-up: on or off."
+        },
+        "time": {
+          "name": "Time",
+          "description": "For Air top-up: when to top up. For Hours: when automatic firmness may start."
+        },
+        "end_time": {
+          "name": "End time",
+          "description": "For Hours: when automatic firmness goes to rest."
+        },
+        "weekdays": {
+          "name": "Weekdays",
+          "description": "For Air top-up: the days it repeats."
+        },
+        "mattress_side": {
+          "name": "Mattress side",
+          "description": "For Automatic firmness and Hours: the side to change."
+        },
+        "mode": {
+          "name": "Mode",
+          "description": "For Automatic firmness: the mode to turn on, or Off."
+        },
+        "sex": {
+          "name": "Sex",
+          "description": "For Automatic firmness: the sleeper's sex, which the bed uses with age, height and weight."
+        },
+        "age": {
+          "name": "Age",
+          "description": "For Automatic firmness: the sleeper's age in years."
+        },
+        "height": {
+          "name": "Height",
+          "description": "For Automatic firmness: the sleeper's height in centimeters."
+        },
+        "weight": {
+          "name": "Weight",
+          "description": "For Automatic firmness: the sleeper's weight in kilograms. The integration does not store these values."
+        }
+      }
     }
   },
   "exceptions": {
+    "leisi_layout_required": {
+      "message": "Choose the controls this Leisi bed has in Reconfigure before connecting."
+    },
+    "leisi_gatt_roles": {
+      "message": "This device does not have the Bluetooth command channel the Leisi app uses. Check that you chose the right device."
+    },
+    "leisi_snore_times_required": {
+      "message": "Choose a start and end time to turn the snore response on."
+    },
     "cnzxa_consent": {
       "message": "Confirm manual air adjustment on this connection before pressing or holding an air control."
     },
@@ -22041,10 +23650,10 @@
       "message": "Choose a whole number in the supported range for this Ergo Wellness setting."
     },
     "vivasleep_name_mismatch": {
-      "message": "The Bluetooth name does not match the configured VivaSleep model. Check the original Bluetooth name in Reconfigure."
+      "message": "The Bluetooth name does not match the configured model. Check the original Bluetooth name in Reconfigure."
     },
     "vivasleep_receiver_missing": {
-      "message": "The bed did not expose the Bluetooth control channel used by VivaSleep."
+      "message": "The bed did not expose the Bluetooth control channel its app uses."
     },
     "vivasleep_sync_unavailable": {
       "message": "Wait until the bed reports its synchronization state before changing it."
@@ -22088,6 +23697,9 @@
     "roewa_setup_required": {
       "message": "The bed must provide model, firmware, movement and feedback characteristics before RÖWA setup can finish."
     },
+    "mok_planet_receiver": {
+      "message": "This device does not have the Bluetooth controls of the Mok Planet SDC100 bed. Check that you chose the right device and app."
+    },
     "auping_bed_information": {
       "message": "The bed did not report its motors and sides, so its controls are not known. Check that this is an Auping bed with the Smart Base remote."
     },
@@ -22105,6 +23717,12 @@
     },
     "hilding_anders_receiver": {
       "message": "Home Assistant needs the selected HILDING ANDERS Bluetooth address and one matching control characteristic with a single supported write mode. Close the phone app and check the receiver again."
+    },
+    "innova_sleep_receiver": {
+      "message": "This device does not have the Bluetooth service the INNOVA Sleep System app uses. Check that you chose the right bed and app."
+    },
+    "innova_sleep_bed_type": {
+      "message": "Choose the bed type shown in the INNOVA Sleep System app. Open Reconfigure on the bed to set it."
     },
     "dauphin_receiver": {
       "message": "Check the DAUPHIN Bluetooth address and receiver route, then close the phone app and try again."
@@ -22921,6 +24539,9 @@
     },
     "alarm_time_whole_minutes": {
       "message": "Alarm times are set in whole minutes. Remove the seconds."
+    },
+    "alarm_set_overwrite": {
+      "message": "{device_name} stores its three alarms as one set and cannot report them. This change replaces all three, so any alarm set in the app is lost. To go ahead, turn on Allow replacing an unreported alarm."
     },
     "alarm_time_passed": {
       "message": "The alarm time passed before {device_name} could be reached. Set the alarm again."
@@ -24446,6 +26067,12 @@
     "bevmarks_gatt_roles": {
       "message": "This Bevmarks bed does not expose the expected command and status channels."
     },
+    "diamond_mattress_gatt": {
+      "message": "This Bluetooth device does not have the control channel the Diamond Mattress app uses. Check the device and the selected app."
+    },
+    "diamond_mattress_layout_required": {
+      "message": "Choose AF-DM05 or AF-DM06 for this Diamond Mattress base in Reconfigure before connecting."
+    },
     "bevmarks_layout_required": {
       "message": "Choose S5-V1 or S5-V2 for this Bevmarks bed in Reconfigure before connecting."
     },
@@ -24713,6 +26340,48 @@
     "aireloom_adapt_options": {
       "message": "Check the layout, mattress side and profile values. For F4 choose a side. Only a saved profile can apply to both F4 sides."
     },
+    "ibedflex_code": {
+      "message": "The mattress refused the bed key. Enter the right one under **Settings > System > Repairs**."
+    },
+    "ibedflex_code_format": {
+      "message": "Choose a new key of four digits. The mattress does not accept its own default key."
+    },
+    "ibedflex_busy": {
+      "message": "The mattress is still changing its firmness, which can take up to 13 minutes. Wait for it to finish."
+    },
+    "ibedflex_refused": {
+      "message": "The mattress refused this change. Its firmness stays as it was."
+    },
+    "ibedflex_long_write": {
+      "message": "This Bluetooth connection cannot carry a firmness change. Connect through another adapter or proxy."
+    },
+    "ibedflex_occupied": {
+      "message": "Get off the mattress first. This only works on an empty one."
+    },
+    "ibedflex_refill": {
+      "message": "No zone needs a refill."
+    },
+    "ibedflex_copy": {
+      "message": "Copying a side needs an NGmatt or WTC-X1 type mattress set to one sleeper across both sides, with a saved firmness on that side."
+    },
+    "ibedflex_no_firmness": {
+      "message": "This mattress has no firmness control in its app. Home Assistant shows its readings only."
+    },
+    "ibedflex_zones": {
+      "message": "Give one firmness for each zone, from head to foot. This mattress has {count} zones on each side."
+    },
+    "ibedflex_settings": {
+      "message": "Check the settings for this operation in the iBedFLEX guide."
+    },
+    "airwavy_receiver": {
+      "message": "The AirWavy mattress did not answer. Check that the address is right and that the AirWavy app is closed."
+    },
+    "airwavy_pump": {
+      "message": "The pump did not stop. Press Stop, then try again."
+    },
+    "airwavy_source": {
+      "message": "{source} audio is not connected to the mattress."
+    },
     "adaptiq_no_writer": {
       "message": "The mattress is missing a required writable Bluetooth characteristic. Check the selected device and reconnect."
     },
@@ -24726,7 +26395,7 @@
       "message": "Check the profile settings. Start with both body shape and weight, and supply a valid comfort code or zone and level for the selected operation."
     },
     "bryte_receiver": {
-      "message": "Check the mattress identity and the Bluetooth services for your Bryte Balance bed."
+      "message": "Check the mattress identity and the Bluetooth services for your Bryte bed."
     },
     "bryte_reply": {
       "message": "The mattress did not return the expected response. Reconnect and try again."
@@ -24766,6 +26435,27 @@
     },
     "bryte_whole": {
       "message": "Select both sides for a change that affects the whole mattress."
+    },
+    "bryte_sleep_session": {
+      "message": "This mattress belongs to another Bryte generation. S models need the Bryte Balance app, and type B2 has no Bluetooth controls here."
+    },
+    "bryte_program_unreported": {
+      "message": "The mattress has not confirmed that the program stopped. Check the bed and try again in a few seconds."
+    },
+    "bryte_overnight_only": {
+      "message": "Warmer and cooler work while the overnight temperature program runs."
+    },
+    "bryte_poor_air": {
+      "message": "The mattress paused its temperature system because of poor air quality. Resume it first if the air is fine."
+    },
+    "bryte_air_clear": {
+      "message": "The mattress reports no pause for poor air quality."
+    },
+    "bryte_wave_minutes": {
+      "message": "Provide 5, 10, 15, 20, 25 or 30 minutes for the wave, and no minutes for other actions."
+    },
+    "bryte_coils_off": {
+      "message": "The mattress reports that its dynamic coils are off, so firmness cannot change."
     },
     "heka_receiver": {
       "message": "Check the selected HEKA receiver, model and Bluetooth connection."
@@ -24844,6 +26534,48 @@
     },
     "fitbed_settings": {
       "message": "Check the settings for this operation. The FitBed guide lists them."
+    },
+    "emma_motion_receiver": {
+      "message": "This device does not have the Bluetooth channels of an Emma Motion mattress. Check the selected device."
+    },
+    "emma_motion_no_report": {
+      "message": "The mattress has not reported its state yet. Check that it has power, then try again."
+    },
+    "emma_motion_smart_mode_off": {
+      "message": "Turn on smart mode before you change the firmness."
+    },
+    "emma_motion_empty": {
+      "message": "The mattress detects nobody. Lie down before you change the firmness."
+    },
+    "emma_motion_smart_mode": {
+      "message": "The mattress did not confirm the smart mode change. Check its state before you try again."
+    },
+    "emma_motion_remove_refused": {
+      "message": "The mattress could not remove the other paired devices."
+    },
+    "emma_motion_remove_unconfirmed": {
+      "message": "The mattress did not confirm that it removed the other paired devices."
+    },
+    "emma_motion_confirm_reset": {
+      "message": "Confirm the factory reset. It erases your adjustments, and the mattress needs up to 5 minutes before it is ready again."
+    },
+    "emma_motion_confirm_remove": {
+      "message": "Confirm the removal. It disconnects every other phone paired with the mattress. The Emma app says the device in use stays paired, but that has not been verified, so Home Assistant may have to pair again."
+    },
+    "smatic_receiver": {
+      "message": "This device is not an S-Matic mattress. The app needs \"smatic\" or \"c&d\" in the Bluetooth name, and a channel that reads, writes and notifies."
+    },
+    "smatic_levels": {
+      "message": "The mattress did not report its firmness, so it cannot be controlled. Restart the mattress and try again."
+    },
+    "smatic_calibrating": {
+      "message": "The mattress is calibrating. Wait until it has finished."
+    },
+    "smatic_calibration_silent": {
+      "message": "The mattress did not report that calibration started. Restart the mattress and try again."
+    },
+    "smatic_confirm_recalibrate": {
+      "message": "Confirm the recalibration. It moves the mattress, and the firmness of both zones may change. You cannot change the firmness until it has finished."
     },
     "smartlife_receiver": {
       "message": "Check the mattress receiver and its Bluetooth connection. Wake the mattress, close the app and try again."
@@ -24929,6 +26661,12 @@
     "smart_air_bed_gatt": {
       "message": "The selected pump lacks the Bluetooth write and notification characteristics required by Smart Air Bed."
     },
+    "teralife_receiver": {
+      "message": "The selected device lacks the Bluetooth control channel of a Teralife mattress. Check that you chose the mattress named Bioquantico."
+    },
+    "teralife_zones_unknown": {
+      "message": "The mattress has not reported which massage zones are on, so this change could switch off the other zones. Switch the mattress on or change another setting, then try again."
+    },
     "neuma_receiver": {
       "message": "Check that the selected Neuma mattress is advertising nearby and offers both firmness and pressure controls."
     },
@@ -24992,6 +26730,18 @@
     "ai_mattress_fields": {
       "message": "Check the settings for the selected AI MATTRESS action. Use whole minutes and the fields listed in Actions and Automations."
     },
+    "ghostbed_topper_receiver": {
+      "message": "This Bluetooth device does not offer the massage topper controls. Close the app and check that you chose the right device."
+    },
+    "ghostbed_topper_off": {
+      "message": "Turn on the massage topper first."
+    },
+    "ghostbed_topper_no_program": {
+      "message": "Start a massage program first."
+    },
+    "ghostbed_topper_unconfirmed": {
+      "message": "The massage topper did not confirm the change. Check the topper before you try again."
+    },
     "king_care_receiver": {
       "message": "This Bluetooth device does not offer the King Care controls. Wake the mattress, close the app and check that you chose the right device."
     },
@@ -25023,7 +26773,7 @@
       "message": "The mattress did not send a complete alarm list. Try again."
     },
     "king_care_alarm_add": {
-      "message": "Set alarm adds a new alarm and needs a time. Use the King Care mattress action to change, turn off or delete an alarm."
+      "message": "Set alarm adds a new alarm and needs a time. Use the King Care or BEREX mattress action to change, turn off or delete an alarm."
     },
     "king_care_alarm_side": {
       "message": "Choose the mattress side for this alarm: left, right or both."
@@ -25043,6 +26793,39 @@
     "king_care_alarm_enabled": {
       "message": "Turning an alarm on or off takes only the alarm number and whether it is enabled. Use the change action for its time and weekdays."
     },
+    "mianchong_receiver": {
+      "message": "This device does not have the Bluetooth channels of a Mianchong Sleep bed base or air mattress. Check the address and the selected product."
+    },
+    "mianchong_silent": {
+      "message": "{device_name} does not answer, so nothing was changed. Check that it has power and that no phone app is connected to it."
+    },
+    "mianchong_not_saved": {
+      "message": "{device_name} did not confirm that it saved this. Try again."
+    },
+    "mianchong_history": {
+      "message": "{device_name} sent sleep data that could not be read. Try again."
+    },
+    "mianchong_sleep_aid_on": {
+      "message": "Changing a zone would switch the sleep aid off. Turn the sleep aid off first."
+    },
+    "mianchong_alarm_days": {
+      "message": "Choose at least one weekday. This bed has no one-time alarms."
+    },
+    "mianchong_alarm_next": {
+      "message": "This bed numbers its alarms without gaps. The next free alarm is number {slot}."
+    },
+    "mianchong_alarm_time": {
+      "message": "Another alarm already has this time. Choose another time or change that alarm."
+    },
+    "mianchong_alarm_missing": {
+      "message": "The bed has no alarm with number {slot}."
+    },
+    "mianchong_alarm_slot": {
+      "message": "Choose the alarm number."
+    },
+    "mianchong_alarm_enabled": {
+      "message": "Choose whether the alarm is on or off."
+    },
     "king_care_alarm_nothing": {
       "message": "Choose a new time, new weekdays or whether the alarm is on."
     },
@@ -25058,23 +26841,107 @@
     "king_care_running": {
       "message": "Stop the running massage, care program or lift before you switch between one side and both."
     },
+    "berex_relax": {
+      "message": "The relax massage is still active on this side. Stop it or wait until it has ended."
+    },
+    "berex_firmness": {
+      "message": "The mattress is still changing its firmness. Wait for it to finish and try again."
+    },
+    "berex_care": {
+      "message": "A care program is still active on this side. Stop it or wait until it has ended."
+    },
+    "berex_posture": {
+      "message": "The head, back or legs of this side are still moving. Only one of them moves at a time. Stop it or wait until it has ended."
+    },
+    "berex_flat": {
+      "message": "This side is still flattening. Stop it or wait until it has ended."
+    },
+    "berex_other_relax": {
+      "message": "The fast relax massage works on one side at a time. Stop the massage on the other side first."
+    },
+    "berex_other_fast": {
+      "message": "The other side is using the fast relax massage. Stop it first."
+    },
+    "berex_alarm_days": {
+      "message": "Choose at least one weekday."
+    },
+    "berex_alarm_overlap": {
+      "message": "This side already has an alarm at that time."
+    },
+    "sleepyq_receiver": {
+      "message": "This device does not have the Bluetooth channels of a SleepyQ bed. Check that you selected the right bed."
+    },
+    "sleepyq_child_mode": {
+      "message": "Child mode is on. Turn off child mode before using this control."
+    },
+    "sleepyq_child_conflict": {
+      "message": "Turn off anti-snore, privacy mode and every wake-up alarm before turning on child mode."
+    },
+    "sleepyq_not_reported": {
+      "message": "The bed has not reported its current settings, so nothing was changed. Try again in a moment."
+    },
+    "sleepyq_position_unknown": {
+      "message": "The bed has not reported where its other parts are, so moving one part could move them too. Use a preset for the whole bed first, or set every part together."
+    },
+    "sleepyq_automatic_on": {
+      "message": "This side adjusts its firmness automatically. Turn off automatic firmness for this side first."
+    },
+    "sleepyq_automatic_off": {
+      "message": "Automatic firmness is off on this side, so there is nothing to reset."
+    },
+    "sleepyq_nothing_saved": {
+      "message": "No firmness is saved for this side. Use Save firmness first."
+    },
+    "sleepyq_person": {
+      "message": "Provide sex, age, height and weight to turn on automatic firmness."
+    },
+    "sleepyq_alarm_side": {
+      "message": "Choose the left or right side for this alarm."
+    },
+    "sleepyq_alarm_weekdays": {
+      "message": "Choose at least one weekday for this alarm."
+    },
+    "sleepyq_alarm_table": {
+      "message": "The number of wake-up alarms in the bed differs from what Home Assistant has set, or the bed did not report it. The bed only takes all alarms at once, so this change would delete the others. Turn on Confirm slot overwrite to replace them."
+    },
+    "sleepyq_fields": {
+      "message": "This action also needs: {fields}."
+    },
+    "sleepyq_top_up": {
+      "message": "Provide a time and at least one weekday to turn on air top-up."
+    },
+    "sleepyq_stop_unavailable": {
+      "message": "Home Assistant cancelled what had not been sent. This bed has no stop command, so it finishes a movement it has already received."
+    },
+    "fangchuibo_receiver": {
+      "message": "This Bluetooth device does not offer the Fangchuibo mattress controls. Close the app and check that you chose the right device."
+    },
+    "fangchuibo_layout": {
+      "message": "This control does not match the mattress layout. Use the left and right controls with two sleepers, and the controls without a side with one sleeper."
+    },
+    "fangchuibo_wake": {
+      "message": "The mattress cannot be made softer in wake up mode. Change “Mattress mode” to sleep first."
+    },
+    "fangchuibo_fixed_layout": {
+      "message": "This mattress has only the layout for one sleeper."
+    },
     "zleep_receiver": {
-      "message": "This device does not have the Bluetooth connection the ZLEEP AI app uses."
+      "message": "This device does not have the Bluetooth connection the {app} app uses."
     },
     "zleep_advertisement": {
-      "message": "The device has not sent the Bluetooth information the ZLEEP AI app needs. Keep it powered on and in range, then try again."
+      "message": "The device has not sent the Bluetooth information the {app} app needs. Keep it powered on and in range, then try again."
     },
     "zleep_model": {
       "message": "This device is an {model}. Choose that model in Reconfigure."
     },
     "zleep_choose_model": {
-      "message": "Choose the ZLEEP AI model in Reconfigure."
+      "message": "Choose the {app} model in Reconfigure."
     },
     "zleep_handshake": {
-      "message": "The device did not accept the connection. Close the ZLEEP AI app, then try again."
+      "message": "The device did not accept the connection. Close the {app} app, then try again."
     },
     "zleep_message_size": {
-      "message": "This Bluetooth connection cannot send a full ZLEEP AI command. Try another Bluetooth adapter or proxy."
+      "message": "This Bluetooth connection cannot send a full {app} command. Try another Bluetooth adapter or proxy."
     },
     "zleep_no_answer": {
       "message": "The device did not answer in time. Try again."
@@ -25100,6 +26967,15 @@
     "richmat_remote_control": {
       "message": "This bed model does not have that control."
     },
+    "richmat_remote_speaker": {
+      "message": "The bed did not say on this connection that it has a speaker. Try again."
+    },
+    "richmat_remote_therapy": {
+      "message": "The bed did not answer the question that opens its therapy controls. Try again."
+    },
+    "richmat_remote_light": {
+      "message": "The bed did not answer the question that opens its light controls. Try again."
+    },
     "richmat_remote_side": {
       "message": "This bed model cannot be controlled for that side."
     },
@@ -25111,6 +26987,48 @@
     },
     "richmat_remote_anti_snore": {
       "message": "Choose 1 to 30 interventions, or 5 to 30 minutes in steps of 5."
+    },
+    "sofasis_service_missing": {
+      "message": "This device does not have the Sofasis furniture controls. Check that you chose the main unit."
+    },
+    "sofasis_handset": {
+      "message": "A button on the furniture's own handset is pressed. Release it, then try again."
+    },
+    "sofasis_busy": {
+      "message": "The furniture's motor is busy. Try again in a moment."
+    },
+    "sofasis_refused": {
+      "message": "The furniture's main unit refused the command."
+    },
+    "sofasis_unit_unavailable": {
+      "message": "The main unit cannot reach this unit. Check its power and that it is still added in the Sofasis Home app."
+    },
+    "sofasis_jam": {
+      "message": "The motor stopped because something blocks it. Clear the way, then try again."
+    },
+    "sofasis_overcurrent": {
+      "message": "The motor stopped because it drew too much current."
+    },
+    "sofasis_no_current": {
+      "message": "The motor drew no current. Check the motor and its cable."
+    },
+    "sofasis_duty_limit": {
+      "message": "The motor has run for too long and is resting. Try again later."
+    },
+    "sofasis_driver_fault": {
+      "message": "The motor stopped because of a fault in its control unit."
+    },
+    "btvibro_massage_off": {
+      "message": "Turn on the massage first."
+    },
+    "btvibro_massage_on": {
+      "message": "Turn off the massage before you turn on sleep mode."
+    },
+    "btvibro_sleep_mode": {
+      "message": "Turn off sleep mode first."
+    },
+    "btvibro_heating_off": {
+      "message": "Choose a heating time first."
     }
   },
   "issues": {
@@ -25225,6 +27143,26 @@
         "abort": {
           "entry_missing": "This bed is no longer set up.",
           "pin_saved": "A PIN is already saved for this bed, or it is no longer an Octo bed. Nothing was changed."
+        }
+      }
+    },
+    "ibedflex_code": {
+      "title": "Bed key needed for {name}",
+      "fix_flow": {
+        "step": {
+          "init": {
+            "title": "Enter the bed key for {name}",
+            "description": "**{name}** refused the bed key Home Assistant uses, so its controls do not work. Enter the four-digit key from the iBedFLEX or BlueTec app. Home Assistant saves it and reconnects.\n\nIf nobody remembers it, reset it in the app or with the **iBedFLEX and BlueTec mattress** action.",
+            "data": {
+              "ibedflex_user_code": "Bed key"
+            }
+          }
+        },
+        "error": {
+          "invalid_pin": "Enter exactly four digits."
+        },
+        "abort": {
+          "entry_missing": "This mattress is no longer set up."
         }
       }
     },
@@ -25520,6 +27458,13 @@
     }
   },
   "selector": {
+    "leisi_snore_sensitivity": {
+      "options": {
+        "low": "Low",
+        "medium": "Medium",
+        "high": "High"
+      }
+    },
     "cnzxa_period": {
       "options": {
         "day": "Day",
@@ -25920,6 +27865,7 @@
         "avocado_2": "Avocado 2.0 (Eco V2, Eco Plus V2, Avocado Plus Adjustable Base)",
         "avocado_plus": "Avocado Adjustable Base (Plus)",
         "atlas_lift": "Atlas Lift (Cama Lift)",
+        "diamond_mattress": "Diamond Mattress (AF-DM05 and AF-DM06 bases)",
         "purely_sleep": "Purely Sleep app",
         "gmmotors_302": "Germany Motions GM Bed Control 3.0.2",
         "enso2": "ENSO Sleep Control (Enso 2)",
@@ -25991,7 +27937,11 @@
         "super_colchones": "Super Colchones app",
         "dynasty": "Dynasty DM9000 app",
         "sleepmor": "SleepMor app",
-        "longlife": "朗乐福智能床 (Longlife) app"
+        "longlife": "朗乐福智能床 (Longlife) app",
+        "nisco_base": "Nisco Base app",
+        "position_beds": "Position Beds app",
+        "velocity_sleep": "Velocity Sleep app",
+        "perdormire": "普托米亚 (Perdormire) app"
       }
     },
     "setup_start": {
@@ -26912,6 +28862,14 @@
         "quality_low": "Pressure test · Accept comparison and lower pressure"
       }
     },
+    "ibedflex_operation": {
+      "options": {
+        "set_zones": "Set zone firmness",
+        "copy_side": "Copy one side to the other",
+        "set_user_code": "Set the bed key",
+        "reset_user_code": "Remove the bed key"
+      }
+    },
     "aireloom_adapt_source": {
       "options": {
         "manual": "New manual profile",
@@ -27061,6 +29019,7 @@
         "last_saved": "Last saved wake mode",
         "flat_sleep": "Flat sleep",
         "leisure": "Leisure",
+        "gaming": "Gaming",
         "wave": "Wave",
         "breath": "Breath",
         "undulation": "Undulation"
@@ -27731,6 +29690,24 @@
         "upload_curve": "Upload curve"
       }
     },
+    "ghostbed_topper_program": {
+      "options": {
+        "sleep": "Sleep",
+        "stretch": "Stretch",
+        "wave": "Wave",
+        "shoulder_back": "Shoulder and back",
+        "thigh_lumbar": "Thigh and lumbar",
+        "legs": "Legs",
+        "meditate": "Meditate"
+      }
+    },
+    "ghostbed_topper_duration": {
+      "options": {
+        "10": "10 minutes",
+        "20": "20 minutes",
+        "30": "30 minutes"
+      }
+    },
     "king_care_action": {
       "options": {
         "alarms": "Read alarms",
@@ -27738,6 +29715,35 @@
         "toggle": "Turn an alarm on or off",
         "delete": "Delete an alarm",
         "history": "Read tossing and turning"
+      }
+    },
+    "mianchong_sleep_action": {
+      "options": {
+        "alarms": "Read alarms",
+        "toggle": "Turn an alarm on or off",
+        "delete": "Delete an alarm",
+        "history": "Read stored sleep data"
+      }
+    },
+    "sleepyq_action": {
+      "options": {
+        "air_top_up": "Air top-up",
+        "automatic": "Automatic firmness",
+        "automatic_hours": "Hours for automatic firmness"
+      }
+    },
+    "sleepyq_mode": {
+      "options": {
+        "off": "Off",
+        "adaptive": "Adaptive",
+        "sleep": "Sleep",
+        "sleep_aid": "Sleep aid"
+      }
+    },
+    "sleepyq_sex": {
+      "options": {
+        "male": "Male",
+        "female": "Female"
       }
     }
   }

@@ -28,7 +28,13 @@ from ...alarm_table import (
 from ...app_session import app_session
 from ...card import CARD_MASSAGE_TIMER, CARD_PRESETS
 from ...codec import keeson as codec
-from ...command_scheduler import Delivery, delivered, note_frame_skipped, note_frame_written
+from ...command_scheduler import (
+    Delivery,
+    admit_frame,
+    delivered,
+    note_frame_skipped,
+    note_frame_written,
+)
 from ...controller_state import StateKey
 from ...profiles.keeson import AppAction, AppProfile
 from ..base import BedController, ProfileExecution
@@ -379,6 +385,7 @@ class AppController(ProfileExecution[AppProfile], BedController):
                 if event.is_set():
                     note_frame_skipped()
                     return
+                admit_frame(event)
                 assert self._tx is not None and self.client is not None
                 response = "write" in self._tx.properties
                 payload = self._format_command_trace_payload(command)

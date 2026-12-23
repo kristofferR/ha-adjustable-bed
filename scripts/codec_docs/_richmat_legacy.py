@@ -66,9 +66,12 @@ def _catalog_table(catalog: Iterable[LegacyProfile]) -> list[str]:
 
 
 def _profile(profile: LegacyProfile, *, heading: str = "######") -> list[str]:
+    # The heading keeps the code, so its anchor stays, and setup's name follows below.
+    keep = profile.label.startswith(profile.code)
     parts = [
-        f"{heading} {profile.label or profile.code}",
+        f"{heading} {profile.code if keep or not profile.label else profile.label}",
         "",
+        *((f"Shown in setup as **{profile.label}**.", "") if keep else ()),
         "Exact name gates: "
         + ", ".join(f"`{p}*`" for p in profile.routes)
         + ". "

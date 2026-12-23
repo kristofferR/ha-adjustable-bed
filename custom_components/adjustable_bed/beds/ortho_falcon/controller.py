@@ -13,7 +13,7 @@ from homeassistant.util import dt as dt_util
 from ...alarm import WEEKDAYS, AlarmCapability, AlarmRequest
 from ...card import CARD_MASSAGE
 from ...codec import keeson as codec
-from ...command_scheduler import current_command_context, note_frame_skipped
+from ...command_scheduler import current_command_context, note_frame_skipped, recheck_next_frame
 from ...const import BED_TYPE_ORTHO_TITAN_10
 from ...errors import BedNotConnectedError
 from ...profiles import ortho_falcon as app
@@ -516,6 +516,7 @@ class OrthoFalconController(ProfileExecution[KeesonProfile], BedController):
         if alarm.enabled:
             await self._write(link, codec.clock(alarm.reference_time))
             await asyncio.sleep(app.ALARM_DELAY_MS / 1000)
+            recheck_next_frame()
 
         submitted = False
 

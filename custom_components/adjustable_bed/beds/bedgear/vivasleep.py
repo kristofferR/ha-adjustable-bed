@@ -1,4 +1,7 @@
-"""VivaSleep's app-local controls on the shared, session-fenced HHC runtime."""
+"""VivaSleep's controls on the shared, session-fenced HHC runtime.
+
+Dreams by Hollywood (``hollywood_dreams.py``) extends this controller.
+"""
 
 from __future__ import annotations
 
@@ -9,11 +12,12 @@ from typing import TYPE_CHECKING
 
 from ...app_session import app_session
 from ...codec import motomotion as codec
-from ...command_scheduler import Delivery, delivered, note_frame_skipped
+from ...command_scheduler import Delivery, delivered, note_frame_skipped, recheck_next_frame
 from ...const import CONF_BLE_DEVICE_NAME
 from ...controller_state import StateKey
 from ...errors import BedNotConnectedError, invalid, setup_stopped
 from ...profiles import vivasleep as app
+from ...profiles.hollywood_dreams import HollywoodDreamsProfile
 from ...state_keys import LIGHT_LEVEL, LIGHT_TIMER_OPTION, UNDER_BED_LIGHTS_ON, UNDER_BED_LIGHTS_RGB
 from ..base import require_controller
 from ..catalog_buttons import catalog_button, save_button
@@ -51,15 +55,21 @@ class LightSelection:
 
 
 class VivaSleepController(BedgearController):
-    profile: app.VivaSleepProfile
+    profile: app.VivaSleepProfile | HollywoodDreamsProfile
 
     def __init__(
-        self, coordinator: AdjustableBedCoordinator, *, profile: app.VivaSleepProfile
+        self,
+        coordinator: AdjustableBedCoordinator,
+        *,
+        profile: app.VivaSleepProfile | HollywoodDreamsProfile,
     ) -> None:
         super().__init__(coordinator, name=profile.name, profile=profile)
         self._last_tokens: tuple[str, ...] = ()
         self._light_selection = app_session(
-            coordinator.hass, coordinator.address, ("vivasleep-light", profile.name), LightSelection
+            coordinator.hass,
+            coordinator.address,
+            (f"{profile.key}-light", profile.name),
+            LightSelection,
         )
 
     @property
@@ -77,7 +87,7 @@ class VivaSleepController(BedgearController):
             raise BedNotConnectedError("vivasleep_receiver_missing") from err
 
     def _text_frame(self, command: str) -> bytes | None:
-        return self.profile.writer_bytes(command)
+        return codec.utf16_transport(command, wrapped=self.profile.wrapped)
 
     def on_disconnect(self) -> None:
         self._link = None
@@ -185,14 +195,14 @@ class VivaSleepController(BedgearController):
             specs.extend(
                 (
                     ControllerStateSensorSpec(
-                        "vivasleep_alarm",
+                        f"{self.profile.key}_alarm",
                         "bedgear_alarm",
                         ALARM,
                         "mdi:alarm",
                         entity_registry_enabled_default=True,
                     ),
                     ControllerStateSensorSpec(
-                        "vivasleep_alarm_strength",
+                        f"{self.profile.key}_alarm_strength",
                         "vivasleep_alarm_strength",
                         STRENGTH,
                         "mdi:alarm",
@@ -202,7 +212,7 @@ class VivaSleepController(BedgearController):
         if self.profile.sync:
             specs.append(
                 ControllerStateSensorSpec(
-                    "vivasleep_sync_mode", "vivasleep_sync_mode", SYNC_MODE, "mdi:sync"
+                    f"{self.profile.key}_sync_mode", "vivasleep_sync_mode", SYNC_MODE, "mdi:sync"
                 )
             )
         return tuple(specs)
@@ -217,7 +227,7 @@ class VivaSleepController(BedgearController):
     def controller_switch_specs(self) -> tuple[ControllerSwitchSpec, ...]:
         return (
             ControllerSwitchSpec(
-                "vivasleep_sync_enabled",
+                f"{self.profile.key}_sync_enabled",
                 "vivasleep_sync_enabled",
                 lambda ctrl, on: require_controller(ctrl, VivaSleepController).set_sync(on),
                 state_key=SYNC_ENABLED,
@@ -256,7 +266,7 @@ class VivaSleepController(BedgearController):
         if self.profile.panel == "PanelE":
             specs.append(
                 save_button(
-                    "vivasleep_save_snore",
+                    f"{self.profile.key}_save_snore",
                     "Save anti-snore position",
                     lambda ctrl: require_controller(ctrl, VivaSleepController).save_snore(),
                 )
@@ -264,7 +274,7 @@ class VivaSleepController(BedgearController):
         if self.profile.sync:
             for mode in SYNC_MODES:
                 spec = catalog_button(
-                    "vivasleep_sync_" + mode,
+                    f"{self.profile.key}_sync_{mode}",
                     f"Use {mode} synchronization",
                     partial(sync_mode, mode=mode),
                     requires_confirmation=True,
@@ -325,6 +335,7 @@ class VivaSleepController(BedgearController):
     async def _settings_frame(self, frame: bytes, link: Link, cancel: asyncio.Event) -> None:
         await self._send(self._letter("z"), link, cancel)
         if await self._wait(app.SETTINGS_DELAY_MS / 1000, cancel):
+            recheck_next_frame()
             await self._send(frame, link, cancel)
         else:
             note_frame_skipped()
@@ -462,10 +473,15 @@ class VivaSleepController(BedgearController):
                     note_frame_skipped()
 
 
-async def build_controller(ctx: BuildContext) -> VivaSleepController:
+def selected_name(ctx: BuildContext) -> str:
+    """The saved Bluetooth name, unless the bed now advertises another one."""
     stored = ctx.data.get(CONF_BLE_DEVICE_NAME)
     observed = ctx.advertisement_local_name
     name = stored if isinstance(stored, str) else observed
     if name is None or not app.accepts_name(name) or observed is not None and observed != name:
         raise setup_stopped("vivasleep_name_mismatch")
-    return VivaSleepController(ctx.coordinator, profile=app.VivaSleepProfile(name))
+    return name
+
+
+async def build_controller(ctx: BuildContext) -> VivaSleepController:
+    return VivaSleepController(ctx.coordinator, profile=app.VivaSleepProfile(selected_name(ctx)))

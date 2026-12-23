@@ -29,6 +29,13 @@ fixed trailing bytes, and Instant Comfort's text commands do not match.
 The Air-Pedic profile supplies its own base commands, including four memory
 slots, the light key and zone intensity scaling.
 
+Instant Comfort and Personal Comfort 1.6.219 are earlier builds of the Air-Pedic
+app. All their base and RAS frames reproduce through the Air-Pedic codec, so
+they are choices of the same bed type. `codec/comfort_air.py` holds the ANM
+encoder that differs: a two-port target fills both value bytes, the port request
+names a side and the pump's own port count is sent. The version 2 apps of the
+same names keep their own codec.
+
 [Kingsdown SleepSmart](../beds/air-pedic.md#kingsdown-sleepsmart) needs no codec.
 Every pump and base frame its screens send reproduces: the pump through Air-Pedic's
 four-port ANM frame, the Reverie base and two ZedBed models through the Reverie XOR
@@ -48,6 +55,10 @@ and reachability query fail byte comparison with Active Sleep's length and
 XOR, AI Bed Adaptive's encrypted CRC format and SleepIQ's weighted checksum.
 Bryte splits one transaction into fixed 20-byte fragments with a distinct
 final fragment and no checksum. Both session routes use this framing.
+The first-generation mattress of the BRYTE Bed & Sleep Service app uses it too, on
+the same characteristics but without a session. All 99 frozen frames of that app
+match, so it is a profile on this codec. It is a separate bed type because the
+generations advertise different services, and each app refuses the other's models.
 
 The independently audited OkinComfortBed Ⅱ (Jalon) profile reproduces all of its
 control, current-time and alarm literals through `codec/keeson.py`. Its model
@@ -79,6 +90,12 @@ The [mattress pump](../beds/ahb-mybed.md) needs `codec/ahb_mybed.py`. It writes
 `C>SETP>` lines, and CHEERS sends unterminated `AT` commands. Neither builds
 the [pump vectors](../../tests/ahb_mybed_vectors.py) or reads their reports.
 
+Every SIMMONS+ 1.1.0 key, its clock, alarm table and status query reproduce with the
+Keeson codec in `tests/simmons_plus_vectors.py`. The JD Jingzao app sends the same
+keys, but on the Nordic UART service and with another status decoder. SIMMONS+ uses
+FFE5 and FFE0 and adds one constant, its snore message, so it is a
+[profile of its own](../beds/keeson.md#simmons).
+
 [Neuma By Duroflex](../beds/neuma.md) uses `codec/neuma.py`. The Jiecang
 frame used by Duroflex Wave adds a header and checksum to every opcode.
 A myisense pump sends a pressure value to a side-specific characteristic.
@@ -86,6 +103,12 @@ Neuma packs the chamber and level into a single opcode on one characteristic,
 then queries an unsigned byte on a second service. A raw byte writer can
 serialize a precomputed opcode, but neither the pressure encoder nor the
 status decoder matches the [Neuma vectors](../../tests/neuma_vectors.py).
+
+[Teralife](../beds/teralife.md) uses `codec/teralife.py`. None of the existing
+encoders builds its fixed-length frames, which hold an opcode, plain arguments
+and zero padding without a checksum. The CheersSleep serial encoder happens to
+produce the timer button of one side, but no level, zone or power frame in the
+[Teralife vectors](../../tests/teralife_vectors.py).
 
 Spirit Adaptix, Swiss Sense, OCTO-Intelligent Home and PMT send the same seven
 keys in the frame the Octo Star2 controller wrote as literals. Six of them equal
@@ -102,6 +125,34 @@ Star2 keeps its own field-tested tap timing.
 through `codec/motomotion.py`'s binary command with a zero parameter. The
 [profile](../beds/motomotion.md#cheers-z-series) holds the five remotes.
 
+[Leisi](../beds/leisi.md) needs `codec/leisi.py`. Its frame is `05`, a function code, the
+data, an XOR over everything before it and `0D`. The other beds on service FFF0 use other
+headers and checksums, and no other bed in the wire snapshot sends any of its
+[frames](../../tests/leisi_vectors.py).
+
+SS-Sleep needs none either: all 74 of its button frames and the massage prelude
+reproduce through the same binary command with a zero parameter. Its
+[profile](../beds/motomotion.md#ss-sleep) holds the six models. Both apps repeat keys
+every 100 ms and release motors with zero frames, so their controllers share
+`beds/hhc_binary.py`; the codes, release counts and other controls are their own.
+
+[Emma Motion](../beds/emma-motion.md) and [S-Matic](../beds/smatic.md) are
+unrelated mattresses with a codec each. Emma Motion writes one or two raw bytes,
+such as zone and direction, to a characteristic chosen by the action, so no
+framing encoder fits. S-Matic's seven bytes have neither a checksum nor a key,
+and its reads use another scale than its writes. No existing encoder produces the
+[Emma Motion](../../tests/emma_motion_vectors.py) or
+[S-Matic](../../tests/smatic_vectors.py) vectors.
+
+[INNOVA Sleep System](../beds/innova-sleep-system.md) needs `codec/innova_sleep.py`.
+Its `A5 5A` start is shared with Okin ORE, Sleepy's BOX and HomeLink, but Okin ORE
+puts the checksum third and has no counter, BOX has a fixed header and HomeLink
+masks its bytes. No encoder builds the [key vectors](../../tests/innova_sleep_vectors.py)
+with their running counter. Only Keeson's inverted sum matches, so the codec uses it
+as its trailer. Innova Control sends Richmat frames and the INNOVA app Keeson
+frames. The profile holds the eight bed types, because the opcodes 1005 to 1008
+change meaning between them.
+
 TEC MOON and Shindo are one remote: all 31 frames are identical apart from the
 example unit id, so they share one bed type. Their text is the compact record
 Linx and AR Connect build, from `codec/json_record.py`, but no existing codec
@@ -113,6 +164,25 @@ section positions and four speeds without a header, opcode or checksum, the side
 is the characteristic, and the alarm counts signed seconds from Monday in UTC. No
 other bed in the wire snapshot sends any of its movement, STOP, recall or
 anti-snore [frames](../../tests/auping_vectors.py).
+
+[Mianchong Sleep](../beds/mianchong.md) needs `codec/mianchong.py`. Its frame starts
+and ends with `7E` and escapes both `7E` and `5E`. None of its
+[frames](../../tests/fixtures/mianchong_vectors.json) is sent by another bed in the wire
+snapshot or built by another codec: Jiecang only ends with `7E`, and OCTO P1 escapes
+other bytes around a length field. The bed base and the air mattress share the frame
+and two command numbers but no payload, so one codec serves two controllers.
+
+[Sofasis](../beds/sofasis.md) sends compact JSON text that `codec/json_record.py`
+already writes byte for byte, so `codec/sofasis.py` only adds its typed movement and
+unit list records and the parsers for the list, status and information replies. No
+other JSON bed uses these fields. Both apps' [frames](../../tests/sofasis_vectors.py)
+are the same, so they share one profile and one bed type.
+
+[Mok Planet](../beds/mok-planet.md) needs `codec/mok_planet.py`. None of the existing
+encoders reproduces any of its app's 43 frames. Only Bryte and Sleep Number also use
+CRC-32. Bryte's is a check of a whole transfer and Sleep Number's envelope has other
+fields and no fixed ending. The bed finds the end of a frame only by that ending, so the
+controller never leaves a frame half sent.
 
 ## Codec families
 
@@ -136,16 +206,21 @@ docstring names its routes and their evidence.
 | Malouf (O2 Okin-like Malouf frames) | `codec/malouf.py` | `profiles/malouf.py` | [Malouf](../beds/malouf.md) | `tests/malouf_vectors.py` |
 | HEKA | `codec/aidi.py`, `codec/heka.py`, `codec/heka_report.py` | `profiles/heka.py` | [HEKA](../beds/heka.md) | `tests/heka_vectors.py` |
 | Glamour: Smart Bed, MLS Sleep and 瑞梦思Sleep | `codec/glamour.py` on `codec/heka.py` | `profiles/glamour.py` | [Glamour air mattresses](../beds/glamour.md) | `tests/glamour_vectors.py` |
+| BTvibro massage apps | `codec/btvibro.py` on `codec/suta.py` | `profiles/btvibro.py` | [BTvibro massage mattresses](../beds/btvibro.md) | `tests/btvibro_vectors.py` |
 | FitBed | `codec/fitbed.py` | `profiles/fitbed.py` | [FitBed](../beds/fitbed.md) | `tests/fitbed_vectors.py` |
+| Emma Motion | `codec/emma_motion.py` | `profiles/emma_motion.py` | [Emma Motion](../beds/emma-motion.md) | `tests/emma_motion_vectors.py` |
+| S-Matic | `codec/smatic.py` | `profiles/smatic.py` | [S-Matic](../beds/smatic.md) | `tests/smatic_vectors.py` |
 | Ortho-Well and OrthoWell Smart | `codec/orthowell.py` on `codec/ahb_mybed.py`, `codec/smart_air_bed.py` and `codec/smart_zone_bed.py` | `profiles/orthowell.py` | [Ortho-Well air mattresses](../beds/orthowell.md) | `tests/orthowell_vectors.py` |
+| Mianchong Sleep | `codec/mianchong.py` | `profiles/mianchong.py` | [Mianchong Sleep](../beds/mianchong.md) | `tests/test_mianchong_vectors.py` |
 | HHC `$#` frames: MotoMotion (from `main`), MotoSleep and Power Bob | `codec/motomotion.py` | `profiles/motomotion.py`, `profiles/motosleep.py` | [HHC `$#` frames](../beds/motomotion.md) | `tests/motomotion_vectors.py` |
 | Octo Star2 `68`…`16` keys: Octo Remote Star2, Spirit Adaptix, Swiss Sense, OCTO-Intelligent Home and PMT | `codec/octo_star2.py` | `profiles/swiss_sense.py`, `profiles/pmt.py` | [Octo Star2 receivers](../beds/octo-star2.md) | `tests/swiss_sense_vectors.py` |
+| INNOVA Sleep System `A5 5A 01 01` keys | `codec/innova_sleep.py` | `profiles/innova_sleep.py` | [INNOVA Sleep System](../beds/innova-sleep-system.md) | `tests/innova_sleep_vectors.py` |
 | BedJet PowerLayer `01` keys (from `main`) | `codec/bedjet_powerlayer.py` | `profiles/bedjet_powerlayer.py` | [BedJet PowerLayer](../beds/bedjet-powerlayer.md) | `tests/bedjet_powerlayer_vectors.py` |
 | Kaidi mesh: Rize Seat, Floyd Home and ISleep | `codec/kaidi.py` | `profiles/kaidi.py` | [Kaidi](../beds/kaidi.md) | `tests/kaidi_vectors.py` |
 | Sleep Smarter (Ormatek) | `codec/sleep_smarter.py` | `profiles/sleep_smarter.py` | [Sleep Smarter](../beds/sleep-smarter.md) | `tests/sleep_smarter_vectors.py` |
 | Lenart wall bed | `codec/lenart_wall_bed.py` | `profiles/lenart_wall_bed.py` | [Lenart wall bed](../beds/lenart-wall-bed.md) | `tests/lenart_wall_bed_vectors.py` |
 | JMC400: Jensen Adjustable Sleep and Svane Remote | `codec/jmc.py` | `profiles/jmc.py` | [JMC400](../beds/jmc.md) | `tests/jmc_vectors.py` |
-| Vibradorm VMAT: generic route, Caresse, Werkmeister, VMAT, Froli Control and V-MAT Basic | `codec/vibradorm.py` | `profiles/vibradorm.py`, `profiles/vmatbasic.py` | [Vibradorm](../beds/vibradorm.md) | `tests/vibradorm_vectors.py` |
+| Vibradorm VMAT: generic route, Caresse, Werkmeister, VMAT, Froli Control, riposa remote and V-MAT Basic | `codec/vibradorm.py` | `profiles/vibradorm.py`, `profiles/vmatbasic.py` | [Vibradorm](../beds/vibradorm.md) | `tests/vibradorm_vectors.py` |
 | Langjue P1: Comfort Smart Bed, Alya Smart Bed and Rest Assist | `codec/langjue.py` | `profiles/langjue.py` | [Langjue](../beds/langjue.md) | `tests/test_langjue.py`, `tests/test_langjue_rest_assist.py` |
 
 Each family's guide lists the bed types it backs.
@@ -183,6 +258,16 @@ bytes. Its notification stream uses the declared length and checksum to
 separate messages. SensAI retains its own continuation rule. The two apps
 share the thermostat and level controls, with separate model selection,
 startup, feedback and app actions.
+
+## BTvibro
+
+The ten [BTvibro massage apps](../beds/btvibro.md) are one app sold under ten names
+and send the same bytes. Their line, text plus CR LF, is `codec/suta.py`'s, so
+`codec/btvibro.py` builds on it and adds the letters, the digit widths and the digit
+orders, which SUTA's word commands lack. Ativitá's settings carry no `AT+`, padding or
+line end, and CHEERS writes unterminated `AT+IO` commands. Neither builds the
+[frozen lines](../../tests/btvibro_vectors.py). What an app shows and where it writes
+are fields of its row in `profiles/btvibro.py`.
 
 ## HEKA
 
@@ -530,6 +615,14 @@ exercise those paths. App-specific parser offsets remain profile data, while
 ordered writes, cancellation and session fencing stay in the shared controller.
 The [VivaSleep guide](../beds/motomotion.md#vivasleep) generates its tables from
 these definitions.
+
+Dreams by Hollywood needs no codec. `codec/motomotion.py` builds every frozen
+frame of its 44 Bluetooth name variants (`tests/hollywood_dreams_vectors.py`):
+raw and wrapped letters, five-digit settings, alarm fields and music. The
+shared `profiles/hhc_layout.py` table gives the same motors, letters and release
+rules for all 15 panels, except that four panels have fewer presets, which
+`profiles/hollywood_dreams.py` lists. Its controller is VivaSleep's, with
+confirmed saves.
 
 ## Controller glue
 
@@ -894,6 +987,15 @@ Kenko Patto Relax can report light settings even though only its built-in
 routines write them. The manual gate stays separate from the receiver flags
 that filter routine writes.
 
+Vida Mais, Haiflex, Damie, Trinomio, Plenosono, 7Connect and Sleep AZ ship the
+same protocol code. Their profiles add the body picture's point names, the
+sections a build switches off and Sleep AZ's day codes. Ativitá Lite sends the
+same records from older code. It reproduces through the same encoders, so it is a
+profile too, with its own status reader: every `N` hides a row, nothing shows
+before its report, and `Z` ends the status. Home Assistant adds two safeguards to
+these eight profiles. It stops a running motor before another direction and sends
+a stop first when the link was lost during a movement.
+
 ## AMINACH Basic and Platinum
 
 AMINACH Platinum 1.36 adds `codec/aminach.py`. None of the existing codecs
@@ -995,6 +1097,15 @@ newer apps' profiles: those always frame, hold at other intervals and find the
 service by UUID. See
 [Early Richmat remote apps](../beds/richmat.md#early-richmat-remote-apps).
 
+## Diamond Mattress
+
+Diamond Mattress 17 needs no codec: the Richmat command encoder reproduces all 17
+of its frames. It is a profile of its own (`profiles/diamond_mattress.py`) because
+no other Richmat or L&P choice for a `QRRM` receiver gives its controls. Those
+with TV, Lounge and a light send a stop on release. Those that only end the refresh
+lack Lounge or the light, and repeat at another interval. See
+[Diamond Mattress](../beds/richmat.md#diamond-mattress).
+
 ## TSS Remote
 
 TSS Remote 1.0.4 uses the unchanged Richmat raw-command, additive function,
@@ -1067,6 +1178,14 @@ initialization and chair diagnostic builders have no selectable bed caller;
 they do not create controls or inferred feedback. No app, remote or measured
 hardware capability is inferred from shared UUIDs.
 
+## riposa remote
+
+riposa remote 1.5 (16) reproduces all its frozen frames through the Vibradorm
+codec, and its setup requests are VMAT's. No VMAT remote has its four motors,
+light and sync together, so it is its own app profile with two remotes. Its small
+controller subclass adds the two fixed positions, confirmed saves and a hold
+release that stays on the link the hold started on.
+
 
 ## HomeLink
 
@@ -1137,6 +1256,15 @@ iOBED has 42 command vectors on the same codec. Only the query for today's
 sleep is new. It is a mobile profile with its own pacing, a choice of
 service at run time instead of a fixed UUID and no history over Bluetooth.
 
+## Fangchuibo
+
+The [Fangchuibo](../beds/fangchuibo.md) mattress uses register frames in the shape of
+Modbus RTU. None of its 43 frozen frames comes from an existing codec: only
+SleepStar has the same function and register layout, inside its own wrapper and
+only for reading. `codec/fangchuibo.py` adds the frames, the mode register and the
+checked state reply. It takes the CRC from `codec/ff_frame.py`, as Taly and SleepStar do.
+Set-points, steps and the level scale are in `profiles/fangchuibo.py`.
+
 ## King Care
 
 [King Care](../beds/king-care.md) sends the same bracketed text as
@@ -1149,6 +1277,40 @@ imports the shared builders and adds those, with its own reply patterns. No
 existing codec has that wrapper. The routes, models and limits are in
 `profiles/king_care.py`. The Smartlife COW profile stays a separate app, although
 it registers some of the same names.
+
+## GhostBed Massage Topper
+
+No codec builds the topper's `51 98 00 01 00` frame with a command, a length and no
+checksum. `codec/ghostbed_topper.py` holds its button, start, status and clock frames
+and the two reply layouts. The profile holds the program and timer numbers. The app
+sets a level only as part of the frame that starts a program, so a single control
+steps with its button and checks each step against the reported value. See
+[GhostBed Massage Topper](../beds/ghostbed-topper.md) and
+`tests/ghostbed_topper_vectors.py`.
+
+## BEREX
+
+[BEREX](../beds/smartlife.md#berex) sends the same text to the same
+characteristic as KingKoil Smartlife and King Care. Between them, the two codecs
+already produced 74 of its 75 frames. The other one stops a care program without
+naming its rounds, and `codec/king_care.py` now builds that too. It needs no
+codec of its own, only `parse_berex`, because this app reads replies by position
+and joins fragments, while King Care matches patterns in each notification.
+
+It is a variant of the Smartlife bed type, whose setup already matches an
+18-character code with the Bluetooth name. The controller extends King Care's,
+which has the same functions. Its models are in `profiles/berex.py`.
+
+## SleepyQ
+
+[SleepyQ](../beds/sleepyq.md) (星港智能) has two protocols, chosen by the Bluetooth
+name. `codec/shus.py` reproduces every plain frame: mode, top-up schedule, lift
+vector and, with the account bytes as an argument, the clock. The encrypted frames
+use the AA 10 envelope of `codec/stareep_mi.py` (AES-128-ECB, CRC-16/MODBUS) under
+another key, so that module's `seal` and `unseal` take the cipher. None of its
+commands or reports match, nor do those of the AI Bed and SensAI codecs on the same
+envelope. `codec/sleepyq.py` adds them. It always sends the full ciphertext: the app
+drops leading zero bytes and then never writes 32 of its 9,261 lift targets.
 
 ## Smart Air Bed
 
@@ -1230,6 +1392,25 @@ coordinates multipart replies, the supervised test and verification of a saved
 download before erasure. The [Aireloom Remote base](../beds/okin-nframe.md#aireloom-remote)
 keeps its independent controls.
 
+iBedFLEX comes from the same maker and sends the same serial, clock and firmness
+envelopes to the same channels, so it is a profile on this codec. All of its
+firmness, clock, body data and session frames match byte for byte. The codec gains
+the user code and leak test opcodes and the 28-byte stored firmness read. Its
+[profile](../../custom_components/adjustable_bed/profiles/ibedflex.py) owns the
+mattress types, the sleeping arrangements, both pressure tables and the refill
+limits. Its status frame names the sides in the opposite order from Adapt, and the
+progress formula is the one Auto Pilot 2.0 already uses. BlueTec shares iBedFLEX's
+code base and sends identical frames, so it adds only names and two types to this
+profile. Its `WTC-X` names use Auto Pilot 2.0's sensor status.
+
+## AirWavy text codec
+
+AirWavy sends bare text such as `BAR=5` and `PON`. Among the text codecs,
+`codec/ascii_io.py` writes `AT+IO` outputs and `codec/instant_comfort.py` ends each
+line and separates its fields with `>`. Neither reproduces a single frame, so
+[`codec/airwavy.py`](../../custom_components/adjustable_bed/codec/airwavy.py) covers
+the commands and reports. See [AirWavy](../beds/airwavy.md) and `tests/test_airwavy.py`.
+
 ## Auto Pilot 2.0
 
 [Diamond Mattress](../beds/auto-pilot-2.md) uses the Aireloom Adapt
@@ -1266,3 +1447,17 @@ module serves the bed, mattress and pillow controllers.
 A started motor runs until its stop, with no refresh. The stops a lost link left
 unsent are kept by address outside the controller, and the next connection sends
 them right after its handshake.
+
+SLEEPONE AI and the older SE SLEEP run the same six products. All of their frozen
+writes, reads and actions, and their challenge answers, come out of
+`codec/zleep.py` unchanged, so they share this codec and these controllers. `App`
+in `profiles/zleep.py` holds what differs from ZLEEP AI: they open no handshake,
+offer more presets by firmware revision, switch the night light, send a stop
+without the usual gap, wait for each read's answer, and send the time in passes
+instead of reading it back. The two agree on all of that, so they are one bed
+type. Where their lists differ, the product and its firmware decide.
+
+All three apps read stored sleep reports the same way, through
+`codec/zleep_sleep.py`. The delete two of them offer is left out of the codec.
+`beds/zleep/nights.py` keeps the last night and an unfinished download by address
+in memory, never on disk, because a controller lives for one connection.

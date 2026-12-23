@@ -11,7 +11,12 @@ from homeassistant.util import dt as dt_util
 
 from ...alarm import AlarmRequest
 from ...codec import richmat as codec
-from ...command_scheduler import note_frame_skipped, note_frame_written, note_write_not_counted
+from ...command_scheduler import (
+    admit_frame,
+    note_frame_skipped,
+    note_frame_written,
+    note_write_not_counted,
+)
 from ...controller_state import StateKey
 from ...errors import BedNotConnectedError, invalid
 from ...profiles import avocado_2 as app
@@ -240,6 +245,8 @@ class Avocado2Controller(AvocadoPlusController):
             ):
                 note_frame_skipped()
                 raise invalid("avocado_2_version")
+            if track_command_write:
+                admit_frame(cancel)
             if before_write is not None:
                 before_write()
             response = self._cache_reset or "write-without-response" not in link.tx.properties

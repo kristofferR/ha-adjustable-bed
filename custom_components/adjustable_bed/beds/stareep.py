@@ -15,7 +15,7 @@ from bleak.exc import BleakError
 from homeassistant.const import PERCENTAGE, UnitOfTime
 from homeassistant.util import dt as dt_util
 
-from ..alarm import ALARM_WRITE_ADMISSION, AlarmCapability, AlarmRequest
+from ..alarm import AlarmCapability, AlarmRequest
 from ..card import CARD_CLIMATE, CARD_MASSAGE
 from ..codec import stareep_mi as codec
 from ..command_scheduler import (
@@ -1677,7 +1677,7 @@ class StareepController(BedController):
         with self.sent_state(
             _ALARM_ENABLED(alarm.enabled), _ALARM_BUZZER(buzzer), is_current=lambda: self._is_current(link),
         ):
-            await self._write(link, frame, cancel, validate=ALARM_WRITE_ADMISSION.get())
+            await self._write(link, frame, cancel)
         if alarm.enabled:
             await _cancelled_after(cancel, app.FI_ALARM_SAVE_MS)
 

@@ -7,16 +7,13 @@ import struct
 
 from scripts.wire_calls import method, steps
 
-from . import Notify, Recipe, Route
+from . import Notify, Recipe, Route, _bryte_sleep
+from ._bryte_probes import BASE_PROBES
 
 _V3 = "00001234-0000-1000-8000-00805f9b34fb"
 _V4 = "0000681e-0000-1000-8000-00805f9b34fb"
 _SERIAL = b"11223344556677"
-_BASE_PROBES = {
-    f"{axis}_{direction}"
-    for axis in ("head", "back", "legs", "feet")
-    for direction in ("up", "down", "stop")
-} | {"preset_flat", "memory_recall_1", "memory_program_1"}
+BED_TYPES = ("bryte", "bryte_sleep")
 
 
 def _text(text: bytes) -> bytes:
@@ -157,7 +154,7 @@ class Mattress:
     def intended(self, name: str, error: str, detail: str, *, declared: bool) -> str | None:
         if (
             not declared
-            and name in _BASE_PROBES
+            and name in BASE_PROBES
             and error == "ServiceValidationError"
             and detail
             == "Contract Test Bed does not support adjustable base motors or position presets."
@@ -167,6 +164,8 @@ class Mattress:
 
 
 def build(route: Route) -> Recipe | None:
+    if route.bed_type == "bryte_sleep":
+        return _bryte_sleep.build(route)
     if route.bed_type != "bryte":
         return None
     return Recipe(

@@ -10,7 +10,7 @@ from typing import TYPE_CHECKING, Any, Final, Literal
 
 from homeassistant.components.binary_sensor import BinarySensorDeviceClass
 from homeassistant.components.sensor import SensorDeviceClass, SensorStateClass
-from homeassistant.const import PERCENTAGE, EntityCategory, UnitOfLength
+from homeassistant.const import PERCENTAGE, EntityCategory, UnitOfLength, UnitOfTime
 
 from ..card import CARD_AUDIO, CARD_HIDDEN, CARD_UTILITY, CardPlacement, CardSection
 from ..controller_state import AnyStateKey, StateKey
@@ -53,6 +53,9 @@ class ControllerButtonSpec:
     requires_confirmation: bool = field(default=False, kw_only=True)
     # Reject ordinary presses before command admission.
     enforce_confirmation: bool = field(default=False, kw_only=True)
+    # What to know before confirming: an ``exceptions`` key for an ordinary press,
+    # and the card's ``confirm.<key>`` text in its dialog.
+    confirmation_key: str | None = field(default=None, kw_only=True)
     # An explicitly acknowledged action; an ordinary button press cannot grant it.
     confirmed_press_fn: MotorCommandCallable | None = field(default=None, kw_only=True)
     # Re-evaluate negotiated availability on connect and disconnect.
@@ -193,6 +196,8 @@ class ControllerMediaPlayerSpec:
     power_key: StateKey[bool | None] | None = field(default=None, kw_only=True)
     # Reported playing (True) or paused (False).
     playing_key: StateKey[bool | None] | None = field(default=None, kw_only=True)
+    # Reported name of the current track.
+    title_key: StateKey[str | None] | None = field(default=None, kw_only=True)
     # Reported volume in the bed's own steps, ``volume_min`` to ``volume_max``.
     volume_key: StateKey[int | None] | None = field(default=None, kw_only=True)
     volume_min: int = field(default=0, kw_only=True)
@@ -347,6 +352,14 @@ class MotorControlSpec:
     reconnect_direction_state: StateKey[bool] | None = field(default=None, kw_only=True)
     # A nonempty cleanup marker keeps STOP callable after direction controls go offline.
     stop_only_state: AnyStateKey | None = field(default=None, kw_only=True)
+    # "opening", "closing" or "stopped" as the bed reports it, whoever started the motor.
+    motion_state: StateKey[str | None] | None = field(default=None, kw_only=True)
+    # The end of travel the motor rests at: closed, open, or None for in between.
+    closed_state: StateKey[bool | None] | None = field(default=None, kw_only=True)
+    icon: str | None = field(default=None, kw_only=True)
+    # Fills a translated name template, e.g. ``{number}``. Such motors share one
+    # translation key, so the card tells them apart by ``key``.
+    translation_placeholders: Mapping[str, str] | None = field(default=None, kw_only=True)
     # The app draws no Down button for this motor, so close_fn is never offered.
     opens_only: bool = field(default=False, kw_only=True)
     # One press runs until STOP or the end of travel. The card presses once and
@@ -583,6 +596,71 @@ def sleep_share_sensor_spec(
         card=CARD_UTILITY,
         state_class=SensorStateClass.MEASUREMENT,
         entity_category=None,
+    )
+
+
+type SleepNight = Literal[
+    "bedtime", "sleep_start", "sleep_end", "getting_up_time",
+    "sleep_duration", "total_time_in_bed", "time_to_fall_asleep", "time_to_rem_sleep",
+    "deep_sleep_time", "moderate_sleep_time", "light_sleep_time", "rem_sleep_time", "awake_time",
+    "sleep_efficiency", "times_awake", "times_out_of_bed", "night_body_movements",
+    "average_heart_rate", "average_breathing_rate", "heart_rate_variability", "fatigue",
+]
+_CLOCK: Final = (SensorDeviceClass.TIMESTAMP, None)
+_MINUTES: Final = (SensorDeviceClass.DURATION, UnitOfTime.MINUTES)
+# Icon, device class and unit of one figure about a finished night.
+_SLEEP_NIGHTS: Final[
+    dict[SleepNight, tuple[str, tuple[SensorDeviceClass | None, str | None]]]
+] = {
+    "bedtime": ("mdi:bed-clock", _CLOCK),
+    "sleep_start": ("mdi:sleep", _CLOCK),
+    "sleep_end": ("mdi:weather-sunset-up", _CLOCK),
+    "getting_up_time": ("mdi:exit-run", _CLOCK),
+    "sleep_duration": ("mdi:sleep", _MINUTES),
+    "total_time_in_bed": ("mdi:bed-clock", _MINUTES),
+    "time_to_fall_asleep": ("mdi:timer-sand", _MINUTES),
+    "time_to_rem_sleep": ("mdi:timer-sand", _MINUTES),
+    "deep_sleep_time": ("mdi:weather-night", _MINUTES),
+    "moderate_sleep_time": ("mdi:weather-night-partly-cloudy", _MINUTES),
+    "light_sleep_time": ("mdi:weather-partly-cloudy", _MINUTES),
+    "rem_sleep_time": ("mdi:eye-outline", _MINUTES),
+    "awake_time": ("mdi:eye", _MINUTES),
+    "sleep_efficiency": ("mdi:percent", (None, PERCENTAGE)),
+    "times_awake": ("mdi:counter", (None, None)),
+    "times_out_of_bed": ("mdi:counter", (None, None)),
+    "night_body_movements": ("mdi:motion-sensor", (None, None)),
+    "average_heart_rate": ("mdi:heart-pulse", (None, "bpm")),
+    "average_breathing_rate": ("mdi:lungs", (None, "breaths/min")),
+    "heart_rate_variability": ("mdi:heart-flash", (None, UnitOfTime.MILLISECONDS)),
+    "fatigue": ("mdi:battery-low", (None, None)),
+}
+
+
+def sleep_night_sensor_spec(
+    kind: SleepNight,
+    key: str,
+    state_key: AnyStateKey,
+    side: SleepSide = None,
+    *,
+    attribute_keys: tuple[AnyStateKey, ...] = (),
+    enabled: bool = True,
+) -> ControllerStateSensorSpec:
+    """One figure of a finished night's report: a time, whole minutes or a count."""
+    icon, (device_class, unit) = _SLEEP_NIGHTS[kind]
+    return ControllerStateSensorSpec(
+        key,
+        _sleep_translation_key(kind, side),
+        state_key,
+        icon,
+        native_unit_of_measurement=unit,
+        attribute_keys=attribute_keys,
+        # The bed card shows a night's score; the details are for dashboards.
+        entity_registry_enabled_default=enabled,
+        state_class=(
+            None if device_class is SensorDeviceClass.TIMESTAMP else SensorStateClass.MEASUREMENT
+        ),
+        entity_category=None,
+        device_class=device_class,
     )
 
 

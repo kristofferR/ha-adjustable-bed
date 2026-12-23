@@ -10,7 +10,7 @@ from typing import TYPE_CHECKING, Any, Final
 
 from homeassistant.util import dt as dt_util
 
-from ...alarm import ALARM_WRITE_ADMISSION, AlarmCapability, AlarmRequest
+from ...alarm import AlarmCapability, AlarmRequest
 from ...card import memory_card
 from ...codec import richmat as codec
 from ...command_scheduler import current_command_context, note_frame_skipped
@@ -555,8 +555,6 @@ class EarlyRemoteController(FixedRichmatAppController):
         for key, label, writes in (
             # The next position key overwrites that position.
             ("set", "Program a position", None),
-            # ONRM prints only a P on it, and it may program a position too.
-            ("p_key", "Remote key P", None),
             ("reset", "Reset bed settings", self.app.burst),
         ):
             if key in keys:
@@ -570,6 +568,17 @@ class EarlyRemoteController(FixedRichmatAppController):
                         enforce_confirmation=True,
                     )
                 )
+        if "p_key" in keys:
+            # ONRM prints only a P on it. The vendor's later apps show massage off in
+            # its place and name its code "massage off (old)".
+            specs.append(
+                catalog_button(
+                    f"{_PREFIX}p_key",
+                    "Massage off",
+                    partial(self._press_key, key="p_key"),
+                    kind=Kind.MASSAGE,
+                )
+            )
         return tuple(spec for spec in specs if spec is not None)
 
     # The bed's own alarm
@@ -623,7 +632,7 @@ class EarlyRemoteController(FixedRichmatAppController):
                 except asyncio.CancelledError:
                     note_frame_skipped()
                     raise
-            await self._write_on(link, frame, cancel, before_write=ALARM_WRITE_ADMISSION.get())
+            await self._write_on(link, frame, cancel)
 
 
 def _stored_nordic(stored: Mapping[str, Any] | None) -> bool:

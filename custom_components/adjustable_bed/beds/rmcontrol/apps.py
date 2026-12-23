@@ -1,6 +1,6 @@
 """SleepMor, 朗乐福 and other brands of Richmat's remote app, over RMControl's session.
 
-The product's row in ``richmat_remote_catalog.py`` supplies every button. These
+The product's row in the profiles' catalogs supplies every button. These
 apps differ from RMControl in their long frames, in the STOP that follows a tap
 and in naming each motor by its picture.
 """
@@ -98,7 +98,12 @@ MOTORS: Final[Mapping[str, str]] = {
     "Thigh": "thighs",
     "LowerLeg": "lower_legs",
     "LegRest": "richmat_remote_leg_rest",
+    "Leg": "legs",
+    "Knee": "richmat_remote_knee",
+    "Shoulder": "richmat_remote_shoulder",
     "Lumber": "lumbar",
+    "LeftLumbar": "richmat_remote_left_lumbar",
+    "RightLumbar": "richmat_remote_right_lumbar",
     "Lumber1": "lumbar",
     "Lumber2": "richmat_mh_lumbar_2",
     "Hip": "hip",
@@ -142,7 +147,13 @@ LABELS: Final[Mapping[str, str]] = {
     "MassageHeadOff": "Head massage off",
     "MassageFootOff": "Foot massage off",
     "MotorAndMassageAllOff": "Motor and massage off",
+    "FanForwardAndBackwardChange": "Fan direction",
+    "RippleMode": "Ripple mode",
+    "SleepSoothingSm": "Sleep soothing SM",
+    "VoiceSwitch": "Voice on/off",
 }
+# What a button is, where its name does not say.
+_KINDS: Final[Mapping[str, Kind]] = {"RippleMode": Kind.PRESET}
 # These change how the control box behaves until someone changes it back.
 _CONFIRM: Final = frozenset({"FactoryReset", "ChildLock", "ControlBoxLock"})
 _OPERATE: Final[Mapping[Gesture, RichmatGesture]] = {HOLD: "sustainPress", TAP: "shortPress", ONCE: "shortAndLongPress"}
@@ -587,7 +598,7 @@ class RemoteAppController(RmcontrolController):
                 )
                 held = held or hold is not None
                 spec = catalog_button(
-                    key, name, partial(_press, item=item), hold=hold,
+                    key, name, partial(_press, item=item), hold=hold, kind=_KINDS.get(item),
                     requires_confirmation=confirm, enforce_confirmation=confirm,
                 )
                 if spec is not None and item in _MOTOR_ITEMS and control.gesture == ONCE:
@@ -726,10 +737,12 @@ class RemoteAppController(RmcontrolController):
     @property
     def supports_explicit_light_off_control(self) -> bool:
         # The page with eight fixed colors has no off button.
-        return self._has("BedLightClose") or self._light_page_open and self._remote.light == "wheel"
+        return self._has("BedLightClose") or (
+            self._light_page_open and self._remote.light in ("wheel", "steps")
+        )
 
     async def lights_off(self) -> None:
-        if self._light_page_open and self._remote.light in ("wheel", "timer"):
+        if self._light_page_open and self._remote.light in ("wheel", "steps", "timer"):
             link = self._current_link()
             # The light page never sends the selected side.
             await self.write_command(codec.function(_LIGHT_OFF, single=link.query_single))
@@ -815,7 +828,15 @@ class RemoteAppController(RmcontrolController):
             code = self._alarm_command(alarm.wake_action)
             extra, kind = b"", 0
             stored = self._alarm_records.get(alarm.slot, {})
-            if not alarm.enabled and stored.get("record_flag") == 1:
+            flag = stored.get("record_flag")
+            mask = sum(1 << (7 - day) for day in set(alarm.weekdays)) | int(alarm.enabled)
+            if self._app.own is not None:
+                # These apps save an alarm with 00 here. Their on/off switch, which
+                # changes nothing else, sends back the byte the bed stored.
+                row = [stored.get(name) for name in ("hour", "minute", "command", "repeat_mask")]
+                if isinstance(flag, int) and row == [alarm.hour, alarm.minute, code, mask ^ 1]:
+                    kind = flag
+            elif not alarm.enabled and flag == 1:
                 # Turning off an alarm that another remote stored keeps its settings.
                 kind, code = 1, 0
                 if isinstance(kept := stored.get("extra"), tuple):
@@ -829,7 +850,6 @@ class RemoteAppController(RmcontrolController):
                         1 if alarm.sound == "none" else int(alarm.sound.removeprefix("music_")),
                     )
                 )
-            mask = sum(1 << (7 - day) for day in set(alarm.weekdays)) | int(alarm.enabled)
             await self.write_command(
                 build_repeat_alarm(
                     RepeatAlarm(alarm.slot, alarm.hour, alarm.minute, code, mask, extra, kind),

@@ -19,7 +19,12 @@ from homeassistant.util import dt as dt_util
 
 from ...alarm import AlarmCapability, AlarmRequest
 from ...card import CARD_HIDDEN, CARD_UTILITY
-from ...command_scheduler import current_command_context, note_frame_skipped, note_frame_written
+from ...command_scheduler import (
+    admit_frame,
+    current_command_context,
+    note_frame_skipped,
+    note_frame_written,
+)
 from ...const import (
     CONF_MOTOR_PULSE_COUNT,
     CONF_PRODUCT_TYPE,
@@ -494,6 +499,7 @@ class RichmatClassicController(BedController):
                 if (cancel is not None and cancel.is_set()) or not before_write():
                     note_frame_skipped()
                     return
+            admit_frame(cancel)
             await session.client.write_gatt_char(session.write, packet, response=session.response)
         note_frame_written(cancel)
 

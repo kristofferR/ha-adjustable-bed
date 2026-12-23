@@ -13,7 +13,12 @@ from homeassistant.util import dt as dt_util
 
 from ..alarm import WEEKDAYS, AlarmCapability, AlarmRequest
 from ..card import CardRole, motor_card
-from ..command_scheduler import note_frame_skipped, note_frame_written, note_write_not_counted
+from ..command_scheduler import (
+    admit_frame,
+    note_frame_skipped,
+    note_frame_written,
+    note_write_not_counted,
+)
 from ..const import (
     CONF_PRODUCT_TYPE,
     NORDIC_UART_READ_CHAR_UUID,
@@ -270,6 +275,8 @@ class SimmonsBlueController(ProfileExecution[OkinNFrameProfile], OkinNFrameContr
                 raise BedNotConnectedError
             if validate is not None:
                 validate()
+            if track:
+                admit_frame(cancel)
             self._record_command_trace(
                 link.write.uuid, frame, response=True, characteristic=link.write
             )

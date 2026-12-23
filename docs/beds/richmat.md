@@ -19,6 +19,7 @@ Brands using Richmat actuators:
 - [Aeroflex Bed](#aeroflex-bed) (6BRM, A3RM and U3RM)
 - [Purely Sleep](#purely-sleep)
 - [Atlas Lift (Cama Lift)](#atlas-lift)
+- [Diamond Mattress AF-DM05 and AF-DM06](#diamond-mattress) adjustable bases
 - [Avocado 2.0](#avocado-20)
 - [Avocado Adjustable Base (Plus)](#avocado-adjustable-base)
 - [Comfort Bed](#comfort-bed)
@@ -26,6 +27,8 @@ Brands using Richmat actuators:
 - [Garvee CNRN](#garvee)
 - [DOCK 86](#richmat-420), on the Richmat app's profile
 - [SleepMor](#sleepmor) and [朗乐福 (Longlife)](#longlife) beds, recliners and chairs
+- [Nisco Base](#nisco-base), [Velocity Sleep](#velocity-sleep) VIP 3.0, [普托米亚 (Perdormire)](#perdormire)
+  iCare and [Position Beds](#position-beds)
 - [GM Bed Control](#gm-bed-control)
 - L&P Adjustable Base (Leggett & Platt), including MlRM bases and the legacy
   app's [122 remote layouts](#lp-legacy-app)
@@ -96,6 +99,7 @@ Bluetooth name does not tell which layout a bed has, so you pick it in setup (se
 | ✅ | [Avocado](https://play.google.com/store/apps/details?id=com.richmat.avocado) 2.0.0 (20001) | `com.richmat.avocado` | [Eco V2, Eco Plus V2 and Plus](#avocado-20) |
 | Partial | [Avocado Adjustable Base](https://play.google.com/store/apps/details?id=com.richmat.avocadoadjustablebase) 1.0.2 (10200) | `com.richmat.avocadoadjustablebase` | [Plus](#avocado-adjustable-base) |
 | Partial | [Atlas Lift](https://play.google.com/store/apps/details?id=com.richmat.atlaslift) 1.0.2 (10200) | `com.richmat.atlaslift` | [Atlas Lift](#atlas-lift) |
+| ✅ | Diamond Mattress 17 | `com.diamondmattress.control` | [Diamond Mattress](#diamond-mattress) |
 | ✅ | [Dorsal](https://play.google.com/store/apps/details?id=com.germany.dorsal) 1.0.4 | `com.germany.dorsal` | [Dorsal / Roomi](#dorsal--roomi) |
 | Partial | [ROOMI bed](https://play.google.com/store/apps/details?id=com.richmat.roomi) 1.0.3 | `com.richmat.roomi` | [ROOMI bed (S655 Plus)](#roomi-bed-s655-plus) |
 | Partial | [FLEXX LINK](https://play.google.com/store/apps/details?id=com.richmat.flexxlink) 1.0.0 | `com.richmat.flexxlink` | [FLEXX LINK](#flexx-link) |
@@ -117,6 +121,10 @@ Bluetooth name does not tell which layout a bed has, so you pick it in setup (se
 | ✅ | DOCK 86 1.0.3 | `com.richmat.dock86` | [Richmat 4.2.0](#richmat-420) |
 | ✅ | SleepMor 1.0.3 (10300) | `com.richmat.SleepMor` | [SleepMor](#sleepmor) |
 | ✅ | 朗乐福智能床 2.0.5 (20500) | `com.richmat.longlife` | [Longlife](#longlife) |
+| ✅ | Nisco Base 1.1.2 (11204) | `com.richmat.niscobase` | [Nisco Base](#nisco-base) |
+| ✅ | Position Beds 1.0.0 (10001) | `com.richmat.positionbeds` | [Position Beds](#position-beds) |
+| ✅ | Velocity Sleep 1.0.1 (10100) | `com.richmat.velocity` | [Velocity Sleep](#velocity-sleep) |
+| ✅ | 普托米亚 1.0.2 (10200) | `com.richmat.perdormire` | [Perdormire](#perdormire) |
 | Partial | [Germany Motions GM Bed Control](https://play.google.com/store/apps/details?id=com.desarketing.gmcontrol) 3.0.0 (3) | `com.desarketing.gmcontrol` | [GM Bed Control](#gm-bed-control) |
 | 🧪 | [Garvee](https://play.google.com/store/apps/details?id=com.richmat.garvee) 1.0.2 (10200) | `com.richmat.garvee` | [Garvee (CNRN)](#garvee) |
 | ✅ | AppRMControl 18.2.5 (67) | `com.richmat.AppRMControl` | [Early Richmat remote apps](#early-richmat-remote-apps) |
@@ -207,8 +215,13 @@ own: choose the app's row in the bed-type list, then its product.
 
 Choose [Aeroflex](#aeroflex) for beds that use that app.
 
-Choose [SleepMor](#sleepmor) or [Longlife](#longlife) for a bed that uses one of
-those apps, and the [Richmat app](#richmat-420) for a bed that uses DOCK 86.
+Choose [Diamond Mattress](#diamond-mattress) for an AF-DM05 or AF-DM06 base. The
+maker's mattresses use [Auto Pilot 2.0](auto-pilot-2.md) or
+[Auto Pilot](smartlife.md#auto-pilot) instead.
+
+Choose [SleepMor](#sleepmor), [Longlife](#longlife), [Nisco Base](#nisco-base),
+[Position Beds](#position-beds), [Velocity Sleep](#velocity-sleep) or
+[Perdormire](#perdormire) for a bed that uses one of those apps, and the [Richmat app](#richmat-420) for a bed that uses DOCK 86.
 
 ### Home Assistant setup
 
@@ -267,6 +280,8 @@ sends STOP.
 | Saatva Adjustable Base Plus: standard | `saatva` | wilinke | End refresh (no frame) | 10 × 100 ms | once | 2 slots | renewable lease |
 | Saatva Adjustable Base Plus: split (two receivers) | `saatva` | wilinke | End refresh (no frame) | 10 × 100 ms | once | 2 slots | renewable lease |
 | Saatva Adjustable Base Plus: split top (one receiver) | `saatva` | wilinke | End refresh (no frame) | 10 × 100 ms | once | 2 slots | renewable lease |
+| Diamond Mattress AF-DM05 | `diamond_mattress` | wilinke | End refresh (no frame) | 7 × 150 ms | once | 2 slots | renewable lease |
+| Diamond Mattress AF-DM06 | `diamond_mattress` | wilinke | End refresh (no frame) | 7 × 150 ms | once | 2 slots | renewable lease |
 | BedTech app BT2000 | `bedtech` | wilinke | End refresh (no frame) | 10 × 100 ms | once | 2 slots | renewable lease |
 | BedTech app BT2500 | `bedtech` | wilinke | End refresh (no frame) | 10 × 100 ms | once | 2 slots | renewable lease |
 | BedTech app BT3000 | `bedtech` | wilinke | End refresh (no frame) | 10 × 100 ms | once | 2 slots | renewable lease |
@@ -418,7 +433,7 @@ and timing.
 |---|---|---|---|---|---|
 | N1 | `6e400001-b5a3-f393-e0a9-e50e24dcca9e` | `6e400002-b5a3-f393-e0a9-e50e24dcca9e` | `6e400003-b5a3-f393-e0a9-e50e24dcca9e` | bare code | Richmat WiLinke, Richmat Nordic, Richmat Prefix55, Richmat PrefixAA, HJBed, Richmat 4.2.0, Garvee (CNRN), Eshine, Richmat MH Revive Control, Richmat MH Best Mattress, Richmat MH Blvd Home, Richmat MH HARMONY, Richmat MH Posh+ Lavish, Richmat MH Idealbed, Richmat MH Thomas Cole Sleep, Richmat MH RUF Betten, Richmat MH W.Silver, Richmat MH AMERICANSTAR, Richmat MH Bailey, Richmat MH TX, Richmat MH Nisco, Richmat MH MLILY Supreme, Richmat MH Bed Tech, Richmat MH DoctorSleep, Richmat MH RMBed, Richmat MH RMSmart Bed, Classic Avocado Eco Base, Classic CoasterSleep, Classic Forty Winks, Classic Milemont, Classic Superior, Classic Dynasty DM9000, Classic Luuna Rise, Classic Power Cool Sleep System, Classic SleepFunction Bed Control, Classic L&P Adjustable Base, Classic BedSmart / X-Series, Classic Jerome's power base, Classic Base Remote, Classic Maxprime, Classic Home Zone Adjustable, Classic Innova Control, Classic AxisDrive Bed Control, Classic Dreamlab Control, Classic TSS Remote, Classic Lady Americana, Classic ACAA, Classic STA Homecare, Classic Zero Gravity, Galaxy Bed Control, Good Vibe Sleep, MLILY Control, Majestic Home, Okimiki, Power Bob Base, Casper Base, Hush Base, Luuna +, MLILY Remote, MLILY 3.1.1, MLILY 1.0.3, SonicSleep, Lunio Smart+ (framed controls on every route) |
 | W0 | `8ebd4f76-da9d-4b5a-a96e-8ebfbeb622e7` | `d44bc439-abfd-45a2-b575-925416129600` | `d44bc439-abfd-45a2-b575-925416129601` | framed | Richmat WiLinke, Richmat Nordic, Richmat Prefix55, Richmat PrefixAA, Classic L&P Adjustable Base |
-| W1 | `0000fee9-0000-1000-8000-00805f9b34fb` | `d44bc439-abfd-45a2-b575-925416129600` | `d44bc439-abfd-45a2-b575-925416129601` | framed | Richmat WiLinke, Richmat Nordic, Richmat Prefix55, Richmat PrefixAA, BedTech legacy, Saatva Adjustable Base: standard, Saatva Adjustable Base: split (two receivers), Saatva Adjustable Base Plus: standard, Saatva Adjustable Base Plus: split (two receivers), Saatva Adjustable Base Plus: split top (one receiver), BedTech app BT2000, BedTech app BT2500, BedTech app BT3000, BedTech app BT3000FH, BedTech app BT6500, BedTech app BTX4, BedTech app BTX4FH, BedTech app BTX5, BedTech app BTX5FH, L&P MlRM, LP Control (every motor, massage and light), HJBed, Richmat 4.2.0, Garvee (CNRN), Eshine, Richmat MH Revive Control, Richmat MH Best Mattress, Richmat MH Blvd Home, Richmat MH HARMONY, Richmat MH Posh+ Lavish, Richmat MH Idealbed, Richmat MH Thomas Cole Sleep, Richmat MH RUF Betten, Richmat MH W.Silver, Richmat MH AMERICANSTAR, Richmat MH Bailey, Richmat MH TX, Richmat MH Nisco, Richmat MH MLILY Supreme, Richmat MH Bed Tech, Richmat MH DoctorSleep, Richmat MH RMBed, Richmat MH RMSmart Bed, Classic Avocado Eco Base, Classic CoasterSleep, Classic Forty Winks, Classic Milemont, Classic Superior, Classic Dynasty DM9000, Classic Luuna Rise, Classic Power Cool Sleep System, Classic SleepFunction Bed Control, Classic L&P Adjustable Base, Classic BedSmart / X-Series, Classic Jerome's power base, Classic Base Remote, Classic Maxprime, Classic Home Zone Adjustable, Classic Innova Control, Classic AxisDrive Bed Control, Classic Dreamlab Control, Classic TSS Remote, Classic Lady Americana, Classic ACAA, Classic STA Homecare, Classic Zero Gravity, Galaxy Bed Control, Good Vibe Sleep, MLILY Control, Majestic Home, Okimiki, Power Bob Base, Casper Base, Hush Base, Luuna +, MLILY Remote, MLILY 3.1.1, MLILY 1.0.3, SonicSleep, Lunio Smart+ (framed controls on every route) |
+| W1 | `0000fee9-0000-1000-8000-00805f9b34fb` | `d44bc439-abfd-45a2-b575-925416129600` | `d44bc439-abfd-45a2-b575-925416129601` | framed | Richmat WiLinke, Richmat Nordic, Richmat Prefix55, Richmat PrefixAA, BedTech legacy, Saatva Adjustable Base: standard, Saatva Adjustable Base: split (two receivers), Saatva Adjustable Base Plus: standard, Saatva Adjustable Base Plus: split (two receivers), Saatva Adjustable Base Plus: split top (one receiver), Diamond Mattress AF-DM05, Diamond Mattress AF-DM06, BedTech app BT2000, BedTech app BT2500, BedTech app BT3000, BedTech app BT3000FH, BedTech app BT6500, BedTech app BTX4, BedTech app BTX4FH, BedTech app BTX5, BedTech app BTX5FH, L&P MlRM, LP Control (every motor, massage and light), HJBed, Richmat 4.2.0, Garvee (CNRN), Eshine, Richmat MH Revive Control, Richmat MH Best Mattress, Richmat MH Blvd Home, Richmat MH HARMONY, Richmat MH Posh+ Lavish, Richmat MH Idealbed, Richmat MH Thomas Cole Sleep, Richmat MH RUF Betten, Richmat MH W.Silver, Richmat MH AMERICANSTAR, Richmat MH Bailey, Richmat MH TX, Richmat MH Nisco, Richmat MH MLILY Supreme, Richmat MH Bed Tech, Richmat MH DoctorSleep, Richmat MH RMBed, Richmat MH RMSmart Bed, Classic Avocado Eco Base, Classic CoasterSleep, Classic Forty Winks, Classic Milemont, Classic Superior, Classic Dynasty DM9000, Classic Luuna Rise, Classic Power Cool Sleep System, Classic SleepFunction Bed Control, Classic L&P Adjustable Base, Classic BedSmart / X-Series, Classic Jerome's power base, Classic Base Remote, Classic Maxprime, Classic Home Zone Adjustable, Classic Innova Control, Classic AxisDrive Bed Control, Classic Dreamlab Control, Classic TSS Remote, Classic Lady Americana, Classic ACAA, Classic STA Homecare, Classic Zero Gravity, Galaxy Bed Control, Good Vibe Sleep, MLILY Control, Majestic Home, Okimiki, Power Bob Base, Casper Base, Hush Base, Luuna +, MLILY Remote, MLILY 3.1.1, MLILY 1.0.3, SonicSleep, Lunio Smart+ (framed controls on every route) |
 | W2 | `0000fee9-0000-1000-8000-00805f9b34bb` | `d44bc439-abfd-45a2-b575-925416129622` | `d44bc439-abfd-45a2-b575-925416129611` | framed | Richmat WiLinke, Richmat Nordic, Richmat Prefix55, Richmat PrefixAA, HJBed, Richmat 4.2.0, Garvee (CNRN), Eshine, Richmat MH Revive Control, Richmat MH Best Mattress, Richmat MH Blvd Home, Richmat MH HARMONY, Richmat MH Posh+ Lavish, Richmat MH Idealbed, Richmat MH Thomas Cole Sleep, Richmat MH RUF Betten, Richmat MH W.Silver, Richmat MH AMERICANSTAR, Richmat MH Bailey, Richmat MH TX, Richmat MH Nisco, Richmat MH MLILY Supreme, Richmat MH Bed Tech, Richmat MH DoctorSleep, Richmat MH RMBed, Richmat MH RMSmart Bed, Classic Avocado Eco Base, Classic CoasterSleep, Classic Forty Winks, Classic Milemont, Classic Superior, Classic Dynasty DM9000, Classic Luuna Rise, Classic Power Cool Sleep System, Classic SleepFunction Bed Control, Classic L&P Adjustable Base, Classic BedSmart / X-Series, Classic Jerome's power base, Classic Base Remote, Classic Maxprime, Classic Home Zone Adjustable, Classic Innova Control, Classic AxisDrive Bed Control, Classic Dreamlab Control, Classic TSS Remote, Classic Lady Americana, Classic ACAA, Classic STA Homecare, Classic Zero Gravity, Galaxy Bed Control, Good Vibe Sleep, MLILY Control, Majestic Home, Okimiki, Power Bob Base, Casper Base, Hush Base, Luuna +, MLILY Remote, MLILY 3.1.1, MLILY 1.0.3, SonicSleep, Lunio Smart+ (framed controls on every route) |
 | W3 | `0000ffe0-0000-1000-8000-00805f9b34fb` | `0000ffe2-0000-1000-8000-00805f9b34fb` | `0000ffe1-0000-1000-8000-00805f9b34fb` | framed | Richmat WiLinke, Richmat Nordic, Richmat Prefix55, Richmat PrefixAA, HJBed, Richmat 4.2.0, Garvee (CNRN), Eshine, Richmat MH Revive Control, Richmat MH Best Mattress, Richmat MH Blvd Home, Richmat MH HARMONY, Richmat MH Posh+ Lavish, Richmat MH Idealbed, Richmat MH Thomas Cole Sleep, Richmat MH RUF Betten, Richmat MH W.Silver, Richmat MH AMERICANSTAR, Richmat MH Bailey, Richmat MH TX, Richmat MH Nisco, Richmat MH MLILY Supreme, Richmat MH Bed Tech, Richmat MH DoctorSleep, Richmat MH RMBed, Richmat MH RMSmart Bed, Galaxy Bed Control, Good Vibe Sleep, MLILY Control, Majestic Home, Okimiki, Power Bob Base, Casper Base, Hush Base, Luuna +, MLILY Remote, MLILY 3.1.1, SonicSleep, Lunio Smart+ (framed controls on every route) |
 | W4 | `0000fff0-0000-1000-8000-00805f9b34fb` | `0000fff2-0000-1000-8000-00805f9b34fb` | `0000fff1-0000-1000-8000-00805f9b34fb` | framed | Richmat WiLinke, Richmat Nordic, Richmat Prefix55, Richmat PrefixAA, HJBed, Richmat 4.2.0, Garvee (CNRN), Eshine, Richmat MH Revive Control, Richmat MH Best Mattress, Richmat MH Blvd Home, Richmat MH HARMONY, Richmat MH Posh+ Lavish, Richmat MH Idealbed, Richmat MH Thomas Cole Sleep, Richmat MH RUF Betten, Richmat MH W.Silver, Richmat MH AMERICANSTAR, Richmat MH Bailey, Richmat MH TX, Richmat MH Nisco, Richmat MH MLILY Supreme, Richmat MH Bed Tech, Richmat MH DoctorSleep, Richmat MH RMBed, Richmat MH RMSmart Bed, Classic Avocado Eco Base, Classic CoasterSleep, Classic Forty Winks, Classic Milemont, Classic Superior, Classic Dynasty DM9000, Classic Luuna Rise, Classic Power Cool Sleep System, Classic SleepFunction Bed Control, Classic L&P Adjustable Base, Classic BedSmart / X-Series, Classic Jerome's power base, Classic Base Remote, Classic Maxprime, Classic Home Zone Adjustable, Classic Innova Control, Classic AxisDrive Bed Control, Classic Dreamlab Control, Classic TSS Remote, Classic Lady Americana, Classic ACAA, Classic STA Homecare, Classic Zero Gravity, Galaxy Bed Control, Good Vibe Sleep, MLILY Control, Majestic Home, Okimiki, Power Bob Base, Casper Base, Hush Base, Luuna +, MLILY Remote, MLILY 3.1.1, MLILY 1.0.3, SonicSleep, Lunio Smart+ (framed controls on every route) |
@@ -2437,6 +2452,7 @@ be worked around by choosing an unrelated product.
 
 SleepMor and Longlife (朗乐福智能床) are Richmat's own remote app under two brands.
 They share one table of products, and each profile below names what differs.
+[Position Beds](#position-beds) is the same app with two of those products.
 
 **Status:** Not yet tested
 
@@ -3216,6 +3232,382 @@ Behaves as the [Richmat remote apps family](#richmat-remote-apps-family), except
 
 Choose **朗乐福智能床 (Longlife) app · Richmat**. `VARN` has a light timer and a
 light off button without colors, and shows them without waiting for the bed.
+
+### Position Beds
+
+**App:** [Position Beds](https://www.richmat.com/apps/positionbeds/) 1.0.0 (10001), `com.richmat.positionbeds`
+
+**Status:** Not yet tested
+
+Behaves as the [Richmat remote apps family](#richmat-remote-apps-family), except as below.
+
+#### Setup
+
+Choose **Position Beds app · Richmat**, then `IPRM` or `IQRM`. Setup fills in the
+code when the Bluetooth name starts with it. The app rejects every other product.
+
+#### Controls
+
+`IQRM` has Memory 1, Memory 2, Zero gravity and Lounge, and one countdown alarm that
+recalls Lounge. Holding one of those four buttons for three seconds in the app sends
+a second code. The app never says what it does. On Richmat's other apps it saves the
+current position, so Home Assistant offers it as **Save** and asks first.
+
+### Richmat brand apps family
+
+Nisco Base, Velocity Sleep and 普托米亚 (Perdormire) sell each bed under a product
+name instead of a Richmat code. They use the session, holds and frames of the
+[Richmat remote apps family](#richmat-remote-apps-family), with their own products.
+
+**Status:** Not yet tested
+
+#### Setup
+
+1. In the bed-type list, choose **Nisco Base app · Richmat**, **Velocity Sleep app ·
+   Richmat** or **普托米亚 (Perdormire) app · Richmat**: the app your phone uses.
+2. Choose the product you chose in the app. Nothing the bed advertises or answers
+   tells the products apart, so setup leaves the question empty.
+
+Detection: none of these apps is chosen automatically. They are offered as a choice
+when the Bluetooth name contains one of these words, with this exact capitalization:
+
+<!-- generated:richmat-brand-apps-names -->
+<!-- Generated by scripts/generate_codec_docs.py from the codec and profile data. Edit those, not this block. -->
+
+| App | Words in the Bluetooth name |
+|---|---|
+| Nisco Base, Velocity Sleep, 普托米亚 (Perdormire) | `QRRM`, `COOL`, `MPE_`, `209A`, `BED-` |
+| Position Beds | `QRRM`, `MlRM`, `COOL`, `Cool`, `MPE_`, `209A05`, `208A14`, `200U`, `FC200`, `200I`, `400I`, `800I`, `L&P-`, `L&P `, `BED-`, `IPRM`, `IQRM` |
+<!-- /generated -->
+
+#### Controls
+
+- A motor has the title the app shows for that product or, without a title, the part
+  its picture shows. The same key can move the pillow, the knee or a shoulder.
+- Motor buttons repeat while pressed and end with STOP. The saves ask first.
+- The pages open as in the app: the light after the bed reports light support, the
+  speaker after it reports a speaker, alarms after it reports a clock. The two iCare
+  products with alarms show them at once.
+- The app's light page offers eight colors. Home Assistant can send any color, with
+  the same frame.
+- Fan, heat and speaker controls start disabled.
+
+<!-- generated:richmat-brand-apps-products -->
+<!-- Generated by scripts/generate_codec_docs.py from the codec and profile data. Edit those, not this block. -->
+
+| App | Product | Motors | Presets that save | Alarms | Pages |
+|---|---|---|---|---|---|
+| Nisco Base | NUP210 (NUP) | Back, Foot, Head and foot | TV position, Lounge position, Anti-snore, Zero gravity, Memory position 1 | none | none |
+| Nisco Base | NUP300 (NUP) | Back, Foot, Head and foot | TV position, Anti-snore, Zero gravity, Memory position 1 | weekly | none |
+| Nisco Base | NUP355B (NUP) | Back, Foot, Lumbar | Anti-snore, Zero gravity, Memory position 1 | weekly | light strip, speaker |
+| Nisco Base | NUP503B (NUP) | Back, Foot, Lumbar, Pillow | Anti-snore, Zero gravity, Memory position 1 | weekly | light, up to 8 hours, speaker |
+| Nisco Base | NXC210 (NXC) | Back, Foot | Memory position 1 | none | none |
+| Nisco Base | NXC300 (NXC) | Back, Foot, Head and foot | Anti-snore, Zero gravity, TV position, Memory position 1 | weekly | none |
+| Nisco Base | NXC303 (NXC) | Back, Foot, Head and foot | Anti-snore, Zero gravity, Memory position 1 | weekly | light strip |
+| Nisco Base | NXC310 (NXC) | Back, Foot, Head and foot | Anti-snore, Zero gravity, Memory position 1, Memory position 2 | weekly | none |
+| Nisco Base | NXC450 (NXC) | Back, Foot, Lumbar, Pillow | Anti-snore, Zero gravity | weekly | none |
+| Nisco Base | NXC455B (NXC) | Back, Foot, Lumbar, Pillow | Memory position 1 | weekly | light strip, speaker |
+| Nisco Base | NXC513M (NXC) | Back, Foot, Lumbar, Pillow | Anti-snore, Zero gravity, Memory position 1 | weekly | light, up to 8 hours, speaker |
+| Nisco Base | TTB01 (TTB) | Back, Foot, Head and foot | Memory position 1 | none | none |
+| Nisco Base | NSF550 (NSF) | Back, Foot, Lumbar 1, Lumbar 2, Pillow | Anti-snore, Zero gravity, TV position, Lounge position, Memory position 1, Memory position 2, Memory position 3 | weekly | light, up to 8 hours, speaker |
+| Nisco Base | BAFD200 (BAFD) | Back, Foot, Head and foot | Anti-snore, Zero gravity, TV position, Lounge position, Memory position 1, Memory position 2, Memory position 3 | weekly | none |
+| Nisco Base | BAFD300 (BAFD) | Back, Foot, Head and foot | Anti-snore, Zero gravity, TV position, Memory position 1, Memory position 2, Memory position 3 | weekly | none |
+| Nisco Base | NLP200 (MLILY) | Back, Foot | Anti-snore, Zero gravity, Memory position 1 | none | none |
+| Nisco Base | NLP300 (MLILY) | Back, Foot, Head and foot | Anti-snore, Zero gravity, Memory position 1, Memory position 2 | none | none |
+| Nisco Base | NEB300 (MLILY) | Back, Foot | Anti-snore, Zero gravity, Memory position 1, Memory position 2 | none | none |
+| Nisco Base | NEF450 (MLILY) | Back, Foot, Pillow, Lumbar | Zero gravity, Anti-snore, TV position, Memory position 1 | none | none |
+| Nisco Base | NXZ200 (LAS-2507) | Back, Foot | Anti-snore, Zero gravity, Memory position 1 | weekly | none |
+| Nisco Base | NJ200 (LAS-2507) | Back, Foot, Head and foot | Memory position 1 | none | none |
+| Nisco Base | AFD200 (LAS-2507) | Back, Foot, Head and foot | Zero gravity, Anti-snore, TV position, Lounge position, Memory position 1 | weekly | none |
+| Nisco Base | AFD300 (LAS-2507) | Back, Foot, Head and foot | TV position, Anti-snore, Zero gravity, Memory position 1 | weekly | none |
+| Nisco Base | NXC450G (LAS-2507) | Back, Foot, Lumbar, Pillow | Anti-snore, Zero gravity, Memory position 1 | weekly | light strip, speaker |
+| Nisco Base | Base Plus (LAS-2507) | Back, Foot, Lumbar | Anti-snore, Zero gravity, TV position, Lounge position, Memory position 1, Memory position 2 | one countdown | light, up to 8 hours, speaker |
+| Nisco Base | BNXE300Q (LAS-2601) | Back, Foot, Head and foot | Anti-snore, Zero gravity, TV position, Lounge position, Memory position 1, Memory position 2 | weekly | none |
+| Nisco Base | BNXE450Q (LAS-2601) | Back, Foot, Lumbar, Pillow | Anti-snore, Zero gravity, TV position, Lounge position, Memory position 1, Memory position 2 | weekly | light, up to 8 hours |
+| Nisco Base | BAFE200Q (LAS-2601) | Back, Foot, Head and foot | Anti-snore, Zero gravity, TV position, Lounge position, Memory position 1 | weekly | none |
+| Nisco Base | BAFE300Q (LAS-2601) | Back, Foot, Head and foot | Anti-snore, Zero gravity, TV position, Memory position 1 | weekly | none |
+| Nisco Base | BAFE350Q (LAS-2601) | Back, Foot, Lumbar | Anti-snore, Zero gravity, TV position, Lounge position, Memory position 1, Memory position 2 | weekly | none |
+| Nisco Base | BAFE400Q (LAS-2601) | Back, Foot, Pillow | Anti-snore, Zero gravity, Memory position 1 | weekly | light, up to 8 hours, speaker |
+| Nisco Base | BAFE450Q (LAS-2601) | Back, Foot, Lumbar, Pillow | Anti-snore, Zero gravity, TV position, Lounge position, Memory position 1, Memory position 2 | weekly | none |
+| Nisco Base | BAFE300F (LAS-2601) | Back, Foot, Head and foot | Anti-snore, Zero gravity, TV position | weekly | none |
+| Nisco Base | NH200Q (LAS-2601) | Back, Foot, Head and foot | Anti-snore, Zero gravity, TV position, Lounge position, Memory position 1 | weekly | none |
+| Nisco Base | NSF550 (LAS-2601) | Back, Foot, Lumbar 1, Lumbar 2, Pillow | Anti-snore, Zero gravity, Lounge position, TV position, Memory position 1, Memory position 2, Memory position 3 | weekly | light strip, speaker |
+| Nisco Base | BNLP500SH (LAS-2601) | Back, Foot, Lumbar, Pillow | Anti-snore, Zero gravity, TV position, Lounge position, Memory position 1, Memory position 2 | weekly | bed side |
+| Nisco Base | BNXC300 (LAS-2601) | Back, Foot, Head and foot | Anti-snore, Zero gravity, TV position, Memory position 1 | weekly | none |
+| Nisco Base | BNXC390 (LAS-2601) | Back, Foot, Head and foot | Anti-snore, Zero gravity, Memory position 1 | weekly | none |
+| Nisco Base | BNHC300Q (LAS-2601) | Back, Foot, Head and foot | Anti-snore, Zero gravity, TV position, Memory position 1 | weekly | none |
+| Nisco Base | BNHC655Q (LAS-2601) | Back, Foot, Lumbar, Pillow | Anti-snore, Zero gravity | weekly | none |
+| Nisco Base | Lumbar3 (LAS-2607) | Back, Knee, Lumbar | Memory position 1 | weekly | none |
+| Nisco Base | Lumbar5 (LAS-2607) | Shoulder, Back, Lumbar, Knee, Leg | none | none | motor travel |
+| Nisco Base | Ripple3 (LAS-2701) | Back, Foot, Lumbar | none | none | speaker |
+| Nisco Base | AFEX350 (LAS-2701) | Back, Foot, Lumbar | Anti-snore, Zero gravity, TV position, Lounge position, Memory position 1, Memory position 2 | none | none |
+| Nisco Base | AFEG350 (LAS-2701) | Back, Foot, Head and foot | TV position, Anti-snore, Lounge position, Zero gravity, Memory position 1, Memory position 2 | none | none |
+| Nisco Base | NXCD350 (LAS-2701) | Back, Foot, Lumbar | Anti-snore, Zero gravity, TV position, Lounge position, Memory position 1, Memory position 2 | none | none |
+| Nisco Base | NXCD450SHF (LAS-2701) | Back, Foot, Lumbar, Pillow, Knee | Anti-snore, Zero gravity | weekly | none |
+| Nisco Base | NHC457 (LAS-2701) | Back, Foot, Lumbar, Pillow, Leg | Anti-snore, Zero gravity, Memory position 1 | none | light, up to 8 hours, speaker, sound therapy, light therapy |
+| Nisco Base | PM200 (LAS-2701) | Back, Foot | Memory position 1, Memory position 2 | none | none |
+| Nisco Base | NXCD450 (LAS-2607) | Back, Foot, Lumbar, Pillow | Zero gravity, Anti-snore, Memory position 1 | weekly | light strip, speaker, sound therapy, light therapy |
+| Nisco Base | FEX300 (LAS-2607) | Back, Foot, Lumbar | Zero gravity, Anti-snore, Memory position 1 | weekly | sound therapy |
+| Nisco Base | NXCD490 (LAS-2607) | Back, Foot, Lumbar | Zero gravity, Anti-snore, Memory position 1 | weekly | speaker, sound therapy |
+| Nisco Base | NHC (LAS-2607) | Back, Foot, Pillow, Left lumbar, Right lumbar | none | none | none |
+| Nisco Base | HJ550 (LAS-2607) | Back, Foot, Lumbar, Knee, Head end tilt, Foot end tilt, Bed height | Zero gravity, Anti-snore, TV position, Lounge position | weekly | light, up to 8 hours, speaker, sound therapy, light therapy |
+| Velocity Sleep | VIP 3.0 | Head, Foot, Head and foot | TV position, Lounge position, Zero gravity, Memory position 1, Memory position 2 | weekly | light, up to 15 minutes |
+| Velocity Sleep | VIP 3.0-SH | Head, Foot, Head and foot | TV position, Lounge position, Zero gravity, Memory position 1, Memory position 2 | weekly | light, up to 15 minutes, bed side |
+| 普托米亚 (Perdormire) | iCare智能床 (iCare Smart Bed) | Head, Foot | Memory position 1, Memory position 2 | none | none |
+| 普托米亚 (Perdormire) | iCare智能床心率带 (iCare Smart Bed Heart Rate Belt) | Head, Foot | Memory position 1, Memory position 2 | none | none |
+| 普托米亚 (Perdormire) | iCare智能床按摩哄睡 (iCare Smart Bed with Massage and Sleep Aid) | Head, Foot, Head and foot | Anti-snore, Zero gravity, TV position, Memory position 1, Memory position 2, Memory position 3 | weekly | none |
+| 普托米亚 (Perdormire) | iCare智能床按摩哄睡心率带 (iCare Smart Bed with Massage, Sleep Aid and Heart Rate Belt) | Head, Foot, Head and foot | Anti-snore, Zero gravity, TV position, Memory position 1, Memory position 2, Memory position 3 | weekly | none |
+<!-- /generated -->
+
+"Head and foot" moves both ends. Recalls without a save are listed below.
+
+<!-- generated:richmat-brand-apps-controls -->
+<!-- Generated by scripts/generate_codec_docs.py from the codec and profile data. Edit those, not this block. -->
+
+| Button | Gesture | Framed (left) | Nordic | Products |
+|---|---|---|---|---|
+| Alternating massage 1 | sent once | `6E 01 00 59 C8` | `59` | `LUMBAR5` |
+| Anti-snore | sent once | `6E 01 00 46 B5` | `46` | all except `NXC210`, `NXC455B`, `TTB01`, `NJ200`, `LUMBAR3`, `LUMBAR5`, `RIPPLE3`, `PM200`, `NHC`, `VIP3`, `VIP3SH`, `ICARE`, `ICARE_BELT` |
+| Back and lumbar relief position | sent once | `6E 01 00 58 C7` | `58` | `LUMBAR5` |
+| Back down | held | `6E 01 00 25 94` | `25` | all except `VIP3`, `VIP3SH`, `ICARE`, `ICARE_BELT`, `ICARE_MASSAGE`, `ICARE_MASSAGE_BELT` |
+| Back up | held | `6E 01 00 24 93` | `24` | all except `VIP3`, `VIP3SH`, `ICARE`, `ICARE_BELT`, `ICARE_MASSAGE`, `ICARE_MASSAGE_BELT` |
+| Bed height down | held | `6E 01 00 44 B3` | `44` | `HJ550` |
+| Bed height up | held | `6E 01 00 43 B2` | `43` | `HJ550` |
+| Bed light | sent once | `6E 01 00 3C AB` | `3C` | `NUP300`, `NXC300`, `NXC310`, `NXC450`, `BAFD300`, `NLP300`, `NEB300`, `NEF450`, `AFD300`, `BNXE300Q`, `BAFE300Q`, `BAFE350Q`, `BAFE450Q`, `BAFE300F`, `NH200Q`, `BNLP500SH`, `BNXC300`, `BNXC390`, `BNHC300Q`, `BNHC655Q`, `LUMBAR5`, `RIPPLE3`, `AFEX350`, `AFEG350`, `NXCD350`, `NXCD450SHF`, `FEX300`, `NXCD490`, `NHC` |
+| Bed light | tap | `6E 01 00 3C AB` | `3C` | `VIP3`, `VIP3SH` |
+| Bluetooth music on/off | sent once | `6E 01 00 D8 47` | `D8` | `NXC303`, `BNXC390`, `LUMBAR5` |
+| Demo | sent once | `6E 01 00 86 F5` | `86` | `LUMBAR3` |
+| Fan all off | sent once | `6E 01 00 A1 10` | `A1` | `BASEPLUS`, `BNXE300Q`, `BNXE450Q` |
+| Fan change mode | tap | `6E 01 00 A2 11` | `A2` | `BNXE300Q`, `BNXE450Q` |
+| Fan constant mode | sent once | `6E 01 00 A3 12` | `A3` | `BASEPLUS` |
+| Fan direction | tap | `6E 01 00 8C FB` | `8C` | `BNXE300Q`, `BNXE450Q` |
+| Fan pulse mode | sent once | `6E 01 00 A4 13` | `A4` | `BASEPLUS` |
+| Fan timer 2 hours | sent once | `6E 01 00 A6 15` | `A6` | `BNXE300Q`, `BNXE450Q` |
+| Fan timer 3 hours | sent once | `6E 01 00 A7 16` | `A7` | `BNXE300Q`, `BNXE450Q` |
+| Fan timer 5 hours | sent once | `6E 01 00 A8 17` | `A8` | `BNXE300Q`, `BNXE450Q` |
+| Fan wave mode | sent once | `6E 01 00 A5 14` | `A5` | `BASEPLUS` |
+| Flat sleep position | sent once | `6E 01 00 C6 35` | `C6` | `LUMBAR5` |
+| Foot down | held | `6E 01 00 27 96` | `27` | all except `LUMBAR3`, `LUMBAR5`, `RIPPLE3` |
+| Foot down | held | `6E 01 00 72 E1` | `72` | `RIPPLE3` |
+| Foot end tilt down | held | `6E 01 00 7B EA` | `7B` | `HJ550` |
+| Foot end tilt up | held | `6E 01 00 7A E9` | `7A` | `HJ550` |
+| Foot fan intensity up | tap | `6E 01 00 8B FA` | `8B` | `BASEPLUS`, `BNXE300Q`, `BNXE450Q` |
+| Foot up | held | `6E 01 00 26 95` | `26` | all except `LUMBAR3`, `LUMBAR5`, `RIPPLE3` |
+| Foot up | held | `6E 01 00 71 E0` | `71` | `RIPPLE3` |
+| Head and foot down | held | `6E 01 00 2A 99` | `2A` | `NUP210`, `NUP300`, `NXC300`, `NXC303`, `NXC310`, `TTB01`, `BAFD200`, `BAFD300`, `NLP300`, `NJ200`, `AFD200`, `AFD300`, `BNXE300Q`, `BAFE200Q`, `BAFE300Q`, `BAFE300F`, `NH200Q`, `BNXC300`, `BNXC390`, `BNHC300Q`, `AFEG350`, `VIP3`, `VIP3SH`, `ICARE_MASSAGE`, `ICARE_MASSAGE_BELT` |
+| Head and foot up | held | `6E 01 00 29 98` | `29` | `NUP210`, `NUP300`, `NXC300`, `NXC303`, `NXC310`, `TTB01`, `BAFD200`, `BAFD300`, `NLP300`, `NJ200`, `AFD200`, `AFD300`, `BNXE300Q`, `BAFE200Q`, `BAFE300Q`, `BAFE300F`, `NH200Q`, `BNXC300`, `BNXC390`, `BNHC300Q`, `AFEG350`, `VIP3`, `VIP3SH`, `ICARE_MASSAGE`, `ICARE_MASSAGE_BELT` |
+| Head down | held | `6E 01 00 25 94` | `25` | `VIP3`, `VIP3SH`, `ICARE`, `ICARE_BELT`, `ICARE_MASSAGE`, `ICARE_MASSAGE_BELT` |
+| Head end tilt down | held | `6E 01 00 42 B1` | `42` | `HJ550` |
+| Head end tilt up | held | `6E 01 00 41 B0` | `41` | `HJ550` |
+| Head fan intensity up | tap | `6E 01 00 8A F9` | `8A` | `BASEPLUS`, `BNXE300Q`, `BNXE450Q` |
+| Head up | held | `6E 01 00 24 93` | `24` | `VIP3`, `VIP3SH`, `ICARE`, `ICARE_BELT`, `ICARE_MASSAGE`, `ICARE_MASSAGE_BELT` |
+| Heating high | sent once | `6E 01 00 79 E8` | `79` | `BASEPLUS` |
+| Heating low | sent once | `6E 01 00 78 E7` | `78` | `BASEPLUS` |
+| Heating off | sent once | `6E 01 00 77 E6` | `77` | `BASEPLUS` |
+| Knee down | held | `6E 01 00 42 B1` | `42` | `LUMBAR3` |
+| Knee down | held | `6E 01 00 72 E1` | `72` | `LUMBAR5`, `NXCD450SHF`, `HJ550` |
+| Knee up | held | `6E 01 00 41 B0` | `41` | `LUMBAR3` |
+| Knee up | held | `6E 01 00 71 E0` | `71` | `LUMBAR5`, `NXCD450SHF`, `HJ550` |
+| Left lumbar down | held | `6E 01 00 40 AF` | `40` | `NHC` |
+| Left lumbar up | held | `6E 01 00 3F AE` | `3F` | `NHC` |
+| Leg down | held | `6E 01 00 27 96` | `27` | `LUMBAR5` |
+| Leg down | held | `6E 01 00 72 E1` | `72` | `NHC457` |
+| Leg relaxation position | sent once | `6E 01 00 45 B4` | `45` | `LUMBAR5` |
+| Leg up | held | `6E 01 00 26 95` | `26` | `LUMBAR5` |
+| Leg up | held | `6E 01 00 71 E0` | `71` | `NHC457` |
+| Light board | sent once | `6E 01 00 50 BF` | `50` | `NUP210`, `NXC210`, `NXC310`, `NXC513M`, `NSF550`, `NXC450G`, `BAFE400Q`, `NSF550-2601`, `NHC457`, `NXCD450` |
+| Lounge position | sent once | `6E 01 00 59 C8` | `59` | `NUP210`, `NSF550`, `BAFD200`, `AFD200`, `BASEPLUS`, `BNXE300Q`, `BNXE450Q`, `BAFE200Q`, `BAFE350Q`, `BAFE450Q`, `NH200Q`, `NSF550-2601`, `BNLP500SH`, `AFEX350`, `AFEG350`, `NXCD350`, `HJ550`, `VIP3`, `VIP3SH` |
+| Lumbar 1 down | held | `6E 01 00 40 AF` | `40` | `NSF550`, `NSF550-2601` |
+| Lumbar 1 up | held | `6E 01 00 3F AE` | `3F` | `NSF550`, `NSF550-2601` |
+| Lumbar 2 down | held | `6E 01 00 72 E1` | `72` | `NSF550`, `NSF550-2601` |
+| Lumbar 2 up | held | `6E 01 00 71 E0` | `71` | `NSF550`, `NSF550-2601` |
+| Lumbar down | held | `6E 01 00 40 AF` | `40` | `NUP355B`, `NUP503B`, `NXC450`, `NXC455B`, `NXC513M`, `NXC450G`, `BASEPLUS`, `BNXE450Q`, `BAFE350Q`, `BAFE450Q`, `BNLP500SH`, `BNHC655Q`, `LUMBAR3`, `LUMBAR5`, `RIPPLE3`, `AFEX350`, `NXCD350`, `NXCD450SHF`, `NHC457`, `NXCD450`, `FEX300`, `NXCD490`, `HJ550` |
+| Lumbar down | held | `6E 01 00 42 B1` | `42` | `NEF450` |
+| Lumbar stretch position | sent once | `6E 01 00 F6 65` | `F6` | `RIPPLE3` |
+| Lumbar up | held | `6E 01 00 3F AE` | `3F` | `NUP355B`, `NUP503B`, `NXC450`, `NXC455B`, `NXC513M`, `NXC450G`, `BASEPLUS`, `BNXE450Q`, `BAFE350Q`, `BAFE450Q`, `BNLP500SH`, `BNHC655Q`, `LUMBAR3`, `LUMBAR5`, `RIPPLE3`, `AFEX350`, `NXCD350`, `NXCD450SHF`, `NHC457`, `NXCD450`, `FEX300`, `NXCD490`, `HJ550` |
+| Lumbar up | held | `6E 01 00 41 B0` | `41` | `NEF450` |
+| Massage 10 minute timer | sent once | `6E 01 00 5F CE` | `5F` | all except `NUP210`, `NXC210`, `TTB01`, `BAFD200`, `NLP200`, `NEB300`, `NXZ200`, `NJ200`, `AFD200`, `BNXE300Q`, `BNXE450Q`, `BAFE200Q`, `NH200Q`, `LUMBAR3`, `RIPPLE3`, `PM200`, `VIP3`, `VIP3SH`, `ICARE`, `ICARE_BELT` |
+| Massage 10 minute timer | tap | `6E 01 00 5F CE` | `5F` | `VIP3`, `VIP3SH` |
+| Massage 120 minute timer | sent once | `6E 01 00 5F CE` | `5F` | `NEB300` |
+| Massage 180 minute timer | sent once | `6E 01 00 63 D2` | `63` | `NEB300` |
+| Massage 20 minute timer | sent once | `6E 01 00 63 D2` | `63` | all except `NUP210`, `NXC210`, `TTB01`, `BAFD200`, `NLP200`, `NEB300`, `NXZ200`, `NJ200`, `AFD200`, `BNXE300Q`, `BNXE450Q`, `BAFE200Q`, `NH200Q`, `LUMBAR3`, `RIPPLE3`, `PM200`, `VIP3`, `VIP3SH`, `ICARE`, `ICARE_BELT` |
+| Massage 20 minute timer | tap | `6E 01 00 63 D2` | `63` | `VIP3`, `VIP3SH` |
+| Massage 30 minute timer | sent once | `6E 01 00 61 D0` | `61` | all except `NUP210`, `NXC210`, `TTB01`, `BAFD200`, `NLP200`, `NEB300`, `NXZ200`, `NJ200`, `AFD200`, `BNXE300Q`, `BNXE450Q`, `BAFE200Q`, `NH200Q`, `LUMBAR3`, `RIPPLE3`, `PM200`, `VIP3`, `VIP3SH`, `ICARE`, `ICARE_BELT` |
+| Massage 30 minute timer | tap | `6E 01 00 61 D0` | `61` | `VIP3`, `VIP3SH` |
+| Massage 300 minute timer | sent once | `6E 01 00 61 D0` | `61` | `NEB300` |
+| Massage foot intensity up | tap | `6E 01 00 4E BD` | `4E` | all except `NUP210`, `NXC210`, `TTB01`, `BAFD200`, `NLP200`, `NXZ200`, `NJ200`, `AFD200`, `BNXE300Q`, `BNXE450Q`, `BAFE200Q`, `NH200Q`, `LUMBAR3`, `RIPPLE3`, `PM200`, `ICARE`, `ICARE_BELT` |
+| Massage head intensity up | sent once | `6E 01 00 4C BB` | `4C` | all except `NUP210`, `NXC210`, `TTB01`, `BAFD200`, `NLP200`, `NXZ200`, `NJ200`, `AFD200`, `BNXE300Q`, `BNXE450Q`, `BAFE200Q`, `NH200Q`, `LUMBAR3`, `RIPPLE3`, `PM200`, `VIP3`, `VIP3SH`, `ICARE`, `ICARE_BELT`, `ICARE_MASSAGE`, `ICARE_MASSAGE_BELT` |
+| Massage head intensity up | tap | `6E 01 00 4C BB` | `4C` | `VIP3`, `VIP3SH`, `ICARE_MASSAGE`, `ICARE_MASSAGE_BELT` |
+| Massage mode all off | sent once | `6E 01 00 47 B6` | `47` | `LUMBAR5` |
+| Massage mode all off | sent once | `6E 01 00 5E CD` | `5E` | all except `NUP210`, `NXC210`, `TTB01`, `BAFD200`, `NLP200`, `NXZ200`, `NJ200`, `AFD200`, `BNXE300Q`, `BNXE450Q`, `BAFE200Q`, `BAFE300Q`, `BAFE350Q`, `BAFE400Q`, `BAFE450Q`, `BAFE300F`, `NH200Q`, `LUMBAR3`, `LUMBAR5`, `RIPPLE3`, `PM200`, `VIP3`, `VIP3SH`, `ICARE`, `ICARE_BELT` |
+| Massage mode all off | sent once | `6E 01 00 DC 4B` | `DC` | `BAFE300Q`, `BAFE350Q`, `BAFE400Q`, `BAFE450Q`, `BAFE300F` |
+| Massage mode all off | tap | `6E 01 00 5E CD` | `5E` | `VIP3`, `VIP3SH` |
+| Massage mode change | sent once | `6E 01 00 48 B7` | `48` | all except `NUP210`, `NXC210`, `TTB01`, `BAFD200`, `NLP200`, `NEB300`, `NXZ200`, `NJ200`, `AFD200`, `BNXE300Q`, `BNXE450Q`, `BAFE200Q`, `NH200Q`, `NSF550-2601`, `LUMBAR3`, `RIPPLE3`, `PM200`, `VIP3`, `VIP3SH`, `ICARE`, `ICARE_BELT` |
+| Massage mode change | tap | `6E 01 00 48 B7` | `48` | `VIP3`, `VIP3SH` |
+| Massage mode constant | sent once | `6E 01 00 3A A9` | `3A` | `NSF550-2601` |
+| Massage mode pulse | sent once | `6E 01 00 38 A7` | `38` | `NSF550-2601` |
+| Massage mode wave | sent once | `6E 01 00 39 A8` | `39` | `NSF550-2601` |
+| Memory position 1 | sent once | `6E 01 00 2E 9D` | `2E` | all except `NXC450`, `BAFE300F`, `BNHC655Q`, `LUMBAR5`, `RIPPLE3`, `NXCD450SHF`, `NHC`, `HJ550` |
+| Memory position 2 | sent once | `6E 01 00 2F 9E` | `2F` | `NXC310`, `NSF550`, `BAFD200`, `BAFD300`, `NLP300`, `NEB300`, `BASEPLUS`, `BNXE300Q`, `BNXE450Q`, `BAFE350Q`, `BAFE450Q`, `NSF550-2601`, `BNLP500SH`, `AFEX350`, `AFEG350`, `NXCD350`, `PM200`, `VIP3`, `VIP3SH`, `ICARE`, `ICARE_BELT`, `ICARE_MASSAGE`, `ICARE_MASSAGE_BELT` |
+| Memory position 3 | sent once | `6E 01 00 30 9F` | `30` | `NSF550`, `BAFD200`, `BAFD300`, `NSF550-2601`, `ICARE_MASSAGE`, `ICARE_MASSAGE_BELT` |
+| Motor reset | sent once | `6E 01 00 31 A0` | `31` | all except `VIP3`, `VIP3SH` |
+| Motor reset | tap | `6E 01 00 31 A0` | `31` | `VIP3`, `VIP3SH` |
+| Music volume down | sent once | `6E 01 00 D5 44` | `D5` | `FEX300` |
+| Music volume up | sent once | `6E 01 00 D4 43` | `D4` | `FEX300` |
+| Pillow down | held | `6E 01 00 40 AF` | `40` | `NEF450` |
+| Pillow down | held | `6E 01 00 42 B1` | `42` | `NUP503B`, `NXC450`, `NXC455B`, `NXC513M`, `NSF550`, `NXC450G`, `BNXE450Q`, `BAFE400Q`, `BAFE450Q`, `NSF550-2601`, `BNLP500SH`, `BNHC655Q`, `NXCD450SHF`, `NHC457`, `NXCD450`, `NHC` |
+| Pillow up | held | `6E 01 00 3F AE` | `3F` | `NEF450` |
+| Pillow up | held | `6E 01 00 41 B0` | `41` | `NUP503B`, `NXC450`, `NXC455B`, `NXC513M`, `NSF550`, `NXC450G`, `BNXE450Q`, `BAFE400Q`, `BAFE450Q`, `NSF550-2601`, `BNLP500SH`, `BNHC655Q`, `NXCD450SHF`, `NHC457`, `NXCD450`, `NHC` |
+| Pressure relief position | sent once | `6E 01 00 C5 34` | `C5` | `NH200Q` |
+| Reading position | sent once | `6E 01 00 F2 61` | `F2` | `LUMBAR5` |
+| Right lumbar down | held | `6E 01 00 72 E1` | `72` | `NHC` |
+| Right lumbar up | held | `6E 01 00 71 E0` | `71` | `NHC` |
+| Ripple mode | sent once | `6E 01 00 C7 36` | `C7` | `LUMBAR5` |
+| Save Anti-snore | sent once | `6E 01 00 69 D8` | `69` | all except `NXC210`, `NXC455B`, `TTB01`, `NJ200`, `LUMBAR3`, `LUMBAR5`, `RIPPLE3`, `PM200`, `NHC`, `VIP3`, `VIP3SH`, `ICARE`, `ICARE_BELT` |
+| Save Lounge position | sent once | `6E 01 00 65 D4` | `65` | `NUP210`, `NSF550`, `BAFD200`, `AFD200`, `BASEPLUS`, `BNXE300Q`, `BNXE450Q`, `BAFE200Q`, `BAFE350Q`, `BAFE450Q`, `NH200Q`, `NSF550-2601`, `BNLP500SH`, `AFEX350`, `AFEG350`, `NXCD350`, `HJ550`, `VIP3`, `VIP3SH` |
+| Save Memory position 1 | sent once | `6E 01 00 2B 9A` | `2B` | all except `NXC450`, `BAFE300F`, `BNHC655Q`, `LUMBAR5`, `RIPPLE3`, `NXCD450SHF`, `NHC`, `HJ550` |
+| Save Memory position 2 | sent once | `6E 01 00 2C 9B` | `2C` | `NXC310`, `NSF550`, `BAFD200`, `BAFD300`, `NLP300`, `NEB300`, `BASEPLUS`, `BNXE300Q`, `BNXE450Q`, `BAFE350Q`, `BAFE450Q`, `NSF550-2601`, `BNLP500SH`, `AFEX350`, `AFEG350`, `NXCD350`, `PM200`, `VIP3`, `VIP3SH`, `ICARE`, `ICARE_BELT`, `ICARE_MASSAGE`, `ICARE_MASSAGE_BELT` |
+| Save Memory position 3 | sent once | `6E 01 00 2D 9C` | `2D` | `NSF550`, `BAFD200`, `BAFD300`, `NSF550-2601`, `ICARE_MASSAGE`, `ICARE_MASSAGE_BELT` |
+| Save TV position | sent once | `6E 01 00 64 D3` | `64` | `NUP210`, `NUP300`, `NXC300`, `NSF550`, `BAFD200`, `BAFD300`, `NEF450`, `AFD200`, `AFD300`, `BASEPLUS`, `BNXE300Q`, `BNXE450Q`, `BAFE200Q`, `BAFE300Q`, `BAFE350Q`, `BAFE450Q`, `BAFE300F`, `NH200Q`, `NSF550-2601`, `BNLP500SH`, `BNXC300`, `BNHC300Q`, `AFEX350`, `AFEG350`, `NXCD350`, `HJ550`, `VIP3`, `VIP3SH`, `ICARE_MASSAGE`, `ICARE_MASSAGE_BELT` |
+| Save Zero gravity | sent once | `6E 01 00 66 D5` | `66` | all except `NXC210`, `NXC455B`, `TTB01`, `NJ200`, `LUMBAR3`, `LUMBAR5`, `RIPPLE3`, `PM200`, `NHC`, `ICARE`, `ICARE_BELT` |
+| Shoulder down | held | `6E 01 00 42 B1` | `42` | `LUMBAR5` |
+| Shoulder up | held | `6E 01 00 41 B0` | `41` | `LUMBAR5` |
+| Side sleep position | sent once | `6E 01 00 76 E5` | `76` | `LUMBAR5` |
+| Sleep aid | sent once | `6E 01 00 76 E5` | `76` | `ICARE_MASSAGE`, `ICARE_MASSAGE_BELT` |
+| Sleep massage | sent once | `6E 01 00 9E 0D` | `9E` | `NXCD450` |
+| Sleep mode | sent once | `6E 01 00 46 B5` | `46` | `LUMBAR5` |
+| Sleep soothing | sent once | `6E 01 00 86 F5` | `86` | `NXC450G`, `BNXE300Q`, `BNXE450Q`, `BAFE200Q`, `BAFE300Q`, `BAFE350Q`, `BAFE400Q`, `BAFE450Q`, `BAFE300F`, `BNXC300`, `BNXC390`, `BNHC300Q`, `BNHC655Q`, `AFEX350`, `NXCD350`, `NXCD450SHF`, `NHC457`, `NXCD450`, `FEX300`, `NXCD490`, `NHC`, `HJ550` |
+| Sleep soothing SM | sent once | `6E 01 00 89 F8` | `89` | `NXCD450` |
+| Sleep soothing on/off | sent once | `6E 01 00 87 F6` | `87` | `NXCD450` |
+| TV position | sent once | `6E 01 00 58 C7` | `58` | `NUP210`, `NUP300`, `NXC300`, `NSF550`, `BAFD200`, `BAFD300`, `NEF450`, `AFD200`, `AFD300`, `BASEPLUS`, `BNXE300Q`, `BNXE450Q`, `BAFE200Q`, `BAFE300Q`, `BAFE350Q`, `BAFE450Q`, `BAFE300F`, `NH200Q`, `NSF550-2601`, `BNLP500SH`, `BNXC300`, `BNHC300Q`, `AFEX350`, `AFEG350`, `NXCD350`, `HJ550`, `VIP3`, `VIP3SH`, `ICARE_MASSAGE`, `ICARE_MASSAGE_BELT` |
+| Voice on/off | sent once | `6E 01 00 3E AD` | `3E` | `NHC457` |
+| Yoga position | sent once | `6E 01 00 6B DA` | `6B` | `LUMBAR5` |
+| Zero gravity | sent once | `6E 01 00 45 B4` | `45` | all except `NXC210`, `NXC455B`, `TTB01`, `NJ200`, `LUMBAR3`, `LUMBAR5`, `RIPPLE3`, `PM200`, `NHC`, `ICARE`, `ICARE_BELT` |
+<!-- /generated -->
+
+These frames are the same on every service, except that Nordic takes the keys and
+the questions as single bytes:
+
+<!-- generated:richmat-brand-apps-settings -->
+<!-- Generated by scripts/generate_codec_docs.py from the codec and profile data. Edit those, not this block. -->
+
+| Setting | Write |
+|---|---|
+| Greeting | `6E 02 01 00 71` |
+| Clock support | `6E 08 01 01 78` |
+| Light support | `6E 0A 00 01 79` |
+| Speaker support | `6E 15 01 01 85` |
+| Calendar, 2026-12-22 08:09:10 | `6E 20 0D 08 03 01 38 0C 16 08 09 0A 1C` |
+| Motor travel | `6E 20 08 01 02 00 00 99` |
+| Model name, LUMBAR3 | `6E 20 0E 08 04 01 6C 75 6D 62 61 72 33 5F` |
+| Model name, LUMBAR5 | `6E 20 0E 08 04 01 6C 75 6D 62 61 72 35 61` |
+| Model name, NXCD450 | `6E 20 0E 08 04 01 4E 58 43 44 34 35 30 6F` |
+| Model name, FEX300 | `6E 20 0D 08 04 01 46 45 58 33 30 30 1E` |
+| Model name, NXCD490 | `6E 20 0E 08 04 01 4E 58 43 44 34 39 30 73` |
+| Model name, NHC | `6E 20 0A 08 04 01 4E 48 43 7E` |
+| Light strip on | `6E 20 09 04 04 01 00 01 A1` |
+| Light strip off | `6E 20 09 04 04 01 00 00 A0` |
+| Light strip red | `6E 20 0B 04 01 01 00 FF 00 00 9E` |
+| Light strip on for 480 minutes | `6E 20 0A 04 02 01 00 01 E0 80` |
+| Light strip effect, cycling | `6E 20 0A 04 05 01 00 01 03 A6` |
+| Light strip effect, flowing water | `6E 20 0A 04 05 01 00 01 05 A8` |
+| Light strip effect, multicolor | `6E 20 0A 04 05 01 00 01 02 A5` |
+| Light strip effect, breathe | `6E 20 08 04 06 01 00 A1` |
+| Light strip effect, energy | `6E 20 0A 04 05 01 00 02 02 A6` |
+| Light strip effect, rhythm | `6E 20 0A 04 05 01 00 02 03 A7` |
+| Light strip effect, spectrum | `6E 20 0A 04 05 01 00 02 01 A5` |
+| Light strip effect, scroll | `6E 20 0A 04 05 01 00 02 04 A8` |
+| Light therapy, warm | `6E 20 0B 04 01 01 00 FF 8C 14 3E` |
+| Light therapy, neutral | `6E 20 0B 04 01 01 00 FF DC 78 F2` |
+| Light therapy, cool | `6E 20 0B 04 01 01 00 FF FF FF 9C` |
+| Sound therapy, off | `6E 20 09 09 04 01 00 00 A5` |
+| Sound therapy, white noise | `6E 20 0A 09 04 01 00 02 01 A9` |
+| Sound therapy, pink noise | `6E 20 0A 09 04 01 00 02 02 AA` |
+| Sound therapy, brown noise | `6E 20 0A 09 04 01 00 02 03 AB` |
+| Speaker on or off | `6E 01 00 D8 47` |
+| USB music on or off, 0.9 seconds after the speaker | `6E 01 00 C4 33` |
+| Previous, next | `6E 01 00 D2 41 6E 01 00 D3 42` |
+| Volume up, down | `6E 01 00 D4 43 6E 01 00 D5 44` |
+| Play or pause | `6E 01 00 D7 46` |
+| Music massage mode | `6E 01 00 D6 45` |
+| Music motor shake | `6E 01 00 85 F4` |
+| Weekly alarm 1, 07:30, zero gravity, Monday to Friday | `6E 20 0D 05 01 01 01 00 07 1E 45 F9 06` |
+<!-- /generated -->
+
+#### Evidence
+
+Based on Nisco Base 1.1.2, Velocity Sleep 1.0.1 and 普托米亚 1.0.2.
+
+### Nisco Base
+
+**App:** [Nisco Base](https://www.richmat.com/apps/niscobase/) 1.1.2 (11204), `com.richmat.niscobase`
+
+**Status:** Not yet tested
+
+Behaves as the [Richmat brand apps family](#richmat-brand-apps-family), except as below.
+
+#### Setup
+
+Choose **Nisco Base app · Richmat**, then the product. The label ends with the series
+the app lists it under, which tells the two NSF550 products apart. The older
+[Nisco](#nisco) app is a different choice. [Hush Base](#hush-base) and
+[Silk & Snow](#silk--snow) also list Nisco products they can restore from an old
+phone; choose Nisco Base for a bed that uses this app.
+
+#### Controls
+
+- **Speaker**: a media player for Bluetooth music, with volume and track keys, plus
+  buttons for play/pause and the music massage mode. The Bluetooth key only toggles,
+  so Home Assistant sends it only when the state it last heard differs.
+- **USB music** turns the speaker on first when it is off, waits 0.9 seconds and then
+  switches the source, as the app does. Another change waits until 2 seconds after
+  the last one.
+- **Sound therapy** and **Light therapy** are selects. On NXCD450 the therapy light is
+  the light strip itself. On HJ550 and NHC457 it is separate from the bed light.
+- **Light strip** products have a color light with its own on and off, a timer and a
+  **Light effect** select.
+- **Lumbar5** reports how far each of its five motors has travelled. The app draws the
+  reading as a bar from 0 to 106, so Home Assistant shows it as a percentage and
+  offers position sliders. `set_position` takes `back`, `legs` and `lumbar`, also in
+  percent. Its presets use other products' keys for other positions,
+  and none of them can be saved.
+- **NEB300** labels its three massage timers 2, 3 and 5 hours; the keys are the ones
+  other products use for 10, 20 and 30 minutes.
+- Holding Flat or a massage or fan button for three seconds in the app sends an empty
+  key (`00`). It has no name there and is not offered.
+
+### Velocity Sleep
+
+**App:** [Velocity Sleep](https://www.richmat.com/apps/velocity/) 1.0.1 (10100), `com.richmat.velocity`
+
+**Status:** Not yet tested
+
+Behaves as the [Richmat brand apps family](#richmat-brand-apps-family), except as below.
+
+#### Setup
+
+Choose **Velocity Sleep app · Richmat**, then **VIP 3.0** or **VIP 3.0-SH**. The SH
+split head model adds **Bed side**. [HJBed](#hjbed) lists the same two products as
+stored ones; choose Velocity Sleep for a bed that uses this app.
+
+#### Controls
+
+Every tap, including Flat, the light and massage, is followed by STOP. Presets and
+saves are not.
+
+### Perdormire
+
+**App:** [普托米亚](https://www.richmat.com/apps/perdormire/) 1.0.2 (10200), `com.richmat.perdormire`
+
+**Status:** Not yet tested
+
+Behaves as the [Richmat brand apps family](#richmat-brand-apps-family), except as below.
+
+#### Setup
+
+Choose **普托米亚 (Perdormire) app · Richmat**, then the iCare product. The products
+with a heart rate belt control the bed exactly like those without one. The belt is a
+separate Bluetooth sleep sensor, which Home Assistant does not use.
 
 ### Richmat MH apps
 
@@ -4546,12 +4938,12 @@ remote shows, listed in the table below.
   press of Flat in the app.
 - On a framed bed AppRMControl recalls a preset again right after saving it. Home
   Assistant only saves, so that a save never starts a movement.
-- A2RM's older apps swap the save keys of memory 2 and 3. Home Assistant saves each
-  memory to the slot it recalls.
+- A2RM's older apps swap the save keys of memory 2 and 3, and Y2RM saves zero gravity
+  as memory 3. Home Assistant saves each position to the slot it recalls.
 - **Light** is a toggle. I1RM, ZRA0 and U5RM (INNOVA, LP and W.Silver) have separate
   on and off keys and get a light. IBRM only has the off key.
-- B8RM's plus and minus and ONRM's P keep the names on the remote. P may program a
-  position, so it starts disabled and asks for confirmation.
+- B8RM's plus and minus keep the names on the remote. ONRM's P is **Massage off**:
+  the vendor's later apps show massage off in its place and name its code that.
 - V8RM and ZR50 have no 30 minute timer on a framed bed in AppRMControl, nor V8RM in
   Bailey's: the app would send the factory reset there. BERM's Massage heading also
   sends that byte and is not offered. V8RM's framed TV key is left out of the same two
@@ -4777,8 +5169,8 @@ and down, or recall and save.
 | W2RM | W | Back `24/25`; Legs `26/27`; Back and legs `29/2A`; Flat `31`; Zero gravity `45/66`; TV `58/64`; Lounge `59/65`; Memory 1 `2E/2B`; Memory 2 `2F/2C`; Light `3C`; Head massage `4C`; Foot massage `4E`; Massage mode `48`; Massage off `5F`; Timer 10 `5F`; Timer 20 `63`; Timer 30 `61` |
 | X1RM, ZR40 | ABW | Back `24/25`; Legs `26/27`; Flat `31`; Zero gravity `45/66`; Anti-snore `46/69` |
 | X1RM | IL | Back `24!/25!`; Legs `26!/27!`; Flat `31!*`; Zero gravity `45!/66!`; Anti-snore `46!/69!` |
-| Y2RM | ABIL | Back `24!/25!`; Legs `26!/27!`; Flat `31!*`; Zero gravity `45!/2D!`; Light `3C!`; Massage on/off `6F!` |
-| Y2RM | W | Back `24/25`; Legs `26/27`; Zero gravity `45/2D`; Light `3C`; Massage on/off `6F` |
+| Y2RM | ABIL | Back `24!/25!`; Legs `26!/27!`; Flat `31!*`; Zero gravity `45!/66!`; Light `3C!`; Massage on/off `6F!` |
+| Y2RM | W | Back `24/25`; Legs `26/27`; Zero gravity `45/66`; Light `3C`; Massage on/off `6F` |
 | Y3RM | AB | Back `24!/25!`; Legs `26!/27!`; Back and legs `29!/2A!`; Bed tilt `3F!/40!`; Flat `31!*`; Zero gravity `45!/66!`; TV `58!/64!`; Light `3C!`; Head massage up `4C!`; Head massage down `4D!`; Foot massage up `4E!`; Foot massage down `4F!`; Massage off `5F!` |
 | Y3RM | IL | Back `24!/25!`; Legs `26!/27!`; Back and legs `29!/2A!`; Bed tilt `3F!/40!`; Flat `31!*`; Zero gravity `45!/66!`; TV `58!/64!`; Light `3C!`; Head massage up `4C!`; Head massage down `4D!`; Foot massage up `4E!`; Foot massage down `4F!`; Massage off `5A!` |
 | Y3RM | W | Back `24/25`; Legs `26/27`; Back and legs `29/2A`; Bed tilt `3F/40`; Flat `31`; Zero gravity `45/66`; TV `58/64`; Light `3C`; Head massage up `4C`; Head massage down `4D`; Foot massage up `4E`; Foot massage down `4F`; Massage off `5F` |
@@ -5519,10 +5911,10 @@ seconds. A tap, or a card press shorter than 300 ms, still sends the configured
 number of presses. Long-press buttons, and buttons whose completion the app sends
 only after a short touch-up (state 4), stay taps.
 
-The app's labels describe the available actions. Some are pictograms with
-uncertain physical meaning, so the integration keeps those descriptions instead
-of assigning guessed head, foot or lumbar axes. Memory, massage and lights exist
-only as the selected layout's named buttons; there is no RGB control.
+Buttons carry the app's own text, or the section its picture fills in: head, foot,
+pillow, lumbar or hips. Every one of those pictures agrees with the command the key
+sends. Arrows without a bed picture keep a plain description. Memory, massage and
+lights exist only as the selected layout's named buttons; there is no RGB control.
 
 ##### Packet modes
 
@@ -15445,6 +15837,9 @@ sends the release on both screens.
 - **I1RM** and **U5RM** alternate two light requests locally. The first request
   after connecting starts the sequence again. A press cannot tell you the
   actual light state.
+- The app swaps the saves of memory 2 and 3 on **A2RM**, and saves zero gravity as
+  memory 3 on **U1RM** and **Y2RM**. Home Assistant saves each position to the slot
+  it recalls.
 - For a key with two gestures, use its normal button for a tap and confirm
   **Save** or **Long press** for the other gesture. On **T1RM**, confirm
   **Save memory** for the desired slot. This combines the app's local Set
@@ -15466,7 +15861,7 @@ on every second press.
 | 6BRM, A3RM, MMRM, ONRM, R2RM, TWRM, TZRM, V3RM | Foot down | `foot_down` | `41` / `6E` | none | none |
 | 6BRM, TLRM, TWRM, V3RM | Back and foot up | `back_and_foot_up` | `38` / `6E` | none | none |
 | 6BRM, TWRM, V3RM | Back and foot down | `back_and_foot_down` | `39` / `6E` | none | none |
-| A2RM | Memory 3 | none | `30` / `30` / `30` / `6E` | `2C` / `2C` / `2C` / `6E` | none |
+| A2RM, M5RM, UERM, V7RM | Memory 3 | none | `30` / `30` / `30` / `6E` | `2D` / `2D` / `2D` / `6E` | none |
 | A2RM, A6RM, A7RM, B1RM, B2RM, B6RM, B6RU, B7RM, BZRM, D2RM, D4RM, M3RM, M5RM, M9RM, MLRM, MRRM, P9RM, R5RM, R6RM, S9RM, TLRM, U1RM, U2RM, U3RM, U5RM, U7RM, U8RM, U9RM, UARM, UBRM, UERM, UFRM, UHRM, V2RM, V4RM, V5RM, V6RM, V7RM, V8RM, W2RM, X1RM, Y2RM, Y3RM | Back up | `back_up` | `24` / `6E` | none | none |
 | A2RM, D2RM, I2RM, I3RM, R5RM, R6RM, U1RM, U8RM, UFRM, V4RM, V5RM, V6RM, W2RM, Y3RM | Double up | `double_up` | `29` / `6E` | none | none |
 | A2RM, A6RM, A7RM, B1RM, B6RM, B6RU, B7RM, BZRM, D2RM, D4RM, I1RM, I2RM, I3RM, M3RM, M5RM, M9RM, MLRM, MRRM, P9RM, R5RM, R6RM, S9RM, TLRM, U1RM, U2RM, U3RM, U5RM, U7RM, U8RM, U9RM, UARM, UBRM, UERM, UFRM, UHRM, V1RM, V2RM, V4RM, V5RM, V6RM, V7RM, V8RM, W2RM, X1RM, Y2RM, Y3RM | Foot up | `foot_up` | `26` / `6E` | none | none |
@@ -15478,7 +15873,7 @@ on every second press.
 | A2RM, R6RM | Intensity increase | none | `34` / `6E` | none | none |
 | A2RM, R6RM | Speed increase | none | `36` / `6E` | none | none |
 | A2RM, BZRM, D2RM, D4RM, I1RM, I2RM, I3RM, M3RM, M5RM, MRRM, R5RM, U1RM, U2RM, U3RM, U5RM, UERM, UFRM, UGRM, V4RM, V7RM, V8RM, W2RM | Memory 1 | none | `2E` / `2E` / `2E` / `6E` | `2B` / `2B` / `2B` / `6E` | none |
-| A2RM | Memory 2 | none | `2F` / `2F` / `2F` / `6E` | `2D` / `2D` / `2D` / `6E` | none |
+| A2RM, D2RM, D4RM, I1RM, I2RM, I3RM, M3RM, M5RM, MRRM, R5RM, U1RM, U2RM, U3RM, U5RM, UERM, UFRM, UGRM, V4RM, V7RM, V8RM, W2RM | Memory 2 | none | `2F` / `2F` / `2F` / `6E` | `2C` / `2C` / `2C` / `6E` | none |
 | A2RM | Head massage | none | `32` / `6E` | none | none |
 | A2RM, R6RM | Intensity decrease | none | `35` / `6E` | none | none |
 | A2RM, MLRM, R6RM, U9RM, UARM, UBRM | Wave | none | `39` / `6E` | none | none |
@@ -15503,7 +15898,7 @@ on every second press.
 | A3RM, MMRM | Plus | none | `48` / `6E` | none | none |
 | A3RM, R2RM | Lounge | none | `32` / `6E` | none | none |
 | A3RM, R2RM | TV | none | `33` / `6E` | none | none |
-| A6RM, BZRM, I1RM, I2RM, I3RM, M3RM, MLRM, R5RM, S9RM, U2RM, U5RM, U7RM, U8RM, U9RM, UARM, UBRM, UERM, UFRM, UGRM, UHRM, V1RM, V2RM, V4RM, V6RM, V7RM, V8RM, W2RM, X1RM, Y3RM | Zero gravity | none | `45` / `45` / `45` / `6E` | `66` / `66` / `66` / `6E` | none |
+| A6RM, BZRM, I1RM, I2RM, I3RM, M3RM, MLRM, R5RM, S9RM, U1RM, U2RM, U5RM, U7RM, U8RM, U9RM, UARM, UBRM, UERM, UFRM, UGRM, UHRM, V1RM, V2RM, V4RM, V6RM, V7RM, V8RM, W2RM, X1RM, Y2RM, Y3RM | Zero gravity | none | `45` / `45` / `45` / `6E` | `66` / `66` / `66` / `6E` | none |
 | A7RM, I2RM | Flat | none | `31` / `31` / `31` / `6E` | none | none |
 | A7RM, M9RM, MLRM, U7RM, U8RM, V1RM | Memory | none | `2E` / `2E` / `2E` / `6E` | `2B` / `2B` / `2B` / `6E` | none |
 | B1RM | Bed position | none | `32` / `6E` | none | none |
@@ -15554,7 +15949,6 @@ on every second press.
 | D2RM, D4RM, R5RM, U3RM, UERM, UFRM, UGRM, UHRM, V2RM, V4RM, V8RM | Head | none | `4C` / `6E` | none | none |
 | D2RM, D4RM, R5RM, U3RM, UERM, UFRM, UGRM, UHRM, V2RM, V4RM, V8RM | Foot | none | `4E` / `6E` | none | none |
 | D2RM, D4RM | Zero gravity | none | `45` / `6E` | none | none |
-| D2RM, D4RM, I1RM, I2RM, I3RM, M3RM, M5RM, MRRM, R5RM, U1RM, U2RM, U3RM, U5RM, UERM, UFRM, UGRM, V4RM, V7RM, V8RM, W2RM | Memory 2 | none | `2F` / `2F` / `2F` / `6E` | `2C` / `2C` / `2C` / `6E` | none |
 | D4RM | Lumbar down | `lumbar_down` | `42` / `6E` | none | none |
 | D4RM | Tilt up | `tilt_up` | `3F` / `6E` | none | none |
 | D4RM | Tilt down | `tilt_down` | `40` / `6E` | none | none |
@@ -15594,7 +15988,6 @@ on every second press.
 | M5RM | Relax | none | `45` / `45` / `45` / `6E` | `66` / `66` / `66` / `6E` | none |
 | M5RM, U2RM | Zero gravity up | `zero_gravity_up` | `3F` / `6E` | none | none |
 | M5RM, U2RM | Zero gravity down | `zero_gravity_down` | `40` / `6E` | none | none |
-| M5RM, UERM, V7RM | Memory 3 | none | `30` / `30` / `30` / `6E` | `2D` / `2D` / `2D` / `6E` | none |
 | M5RM | Lumbar down | `lumbar_down` | `72` / `6E` | none | none |
 | M5RM | Headrest down | `headrest_down` | `74` / `6E` | none | none |
 | M5RM | Lumbar up | `lumbar_up` | `71` / `6E` | none | none |
@@ -15688,7 +16081,6 @@ on every second press.
 | TZRM | Zero gravity down | `zero_gravity_down` | `43` / `6E` | none | none |
 | TZRM | Zero gravity up | `zero_gravity_up` | `42` / `6E` | none | none |
 | U1RM | Lounge | none | `59` / `6E` | none | none |
-| U1RM, Y2RM | Zero gravity | none | `45` / `45` / `45` / `6E` | `2D` / `2D` / `2D` / `6E` | none |
 | U1RM, U3RM | Mode / all on | none | `48` / `6E` | none | none |
 | U1RM | 30-minute timer | none | `34` / `6E` | none | none |
 | U3RM | Select lounge | none | `6E` / `6E` | none | none |
@@ -15785,11 +16177,17 @@ On T2 and T3, the key the app labels SET works like their M1 and M2 keys: a
 tap recalls its position and a long hold stores the current one, so it is
 **Memory 3** there. Other layouts keep it as zero gravity.
 
-T2 and T3 show three picture-only keys whose bed effect the app does not
-name. **Head section** and **Foot section** are the bed pictures between each
-row's arrows, and **Flashlight** is the flashlight key. Each sends one function
-event; their physical effect is unverified, so they start disabled. Enable them
-on the device page to use them.
+T2 and T3 open with placeholder pictures, such as a flashlight. On the first touch
+each key shows the picture of what it sends, and Home Assistant names it after that
+one. The app has no key for Head down or Foot down there. The **Back** and **Legs**
+covers lower them with the commands T4 uses, which the T2 and T3 screens also list.
+
+ON's **Flat** and **P** keys sit under the movement arrows. **Position P** sends
+`2E`, the code that recalls memory 1 on other remotes. What it does on ON is not
+confirmed.
+
+TL's light button sends `3C`. The app's press sends `32`, which switches head
+massage on every other remote, while its repeat timer for the same key has `3C`.
 
 #### Timing
 
@@ -15878,10 +16276,20 @@ remain distinct. The live characteristic's properties select ATT write mode;
 radio delivery remains still needs testing on hardware.
 
 Control keys identify the selected profile's app labels/artwork, rather than a
-universal command map. For example, A1 and A2 recall the same displayed slots
-but have different M2/M3 save associations. BZ's displayed M2/M3 associations
-also remain exactly as listed. The source field name alone does not identify a
+universal command map. BZ's M2 key recalls and saves what other remotes call
+memory 3, and its M3 key memory 2. The source field name alone does not identify a
 control: M5's `h26_flat` is bed-light artwork.
+
+A few keys differ from what these two apps show or send, because the apps
+contradict themselves there. The vendor's later apps agree with these choices:
+
+| Remote | Key | App | Home Assistant |
+|---|---|---|---|
+| TH, ON | `hddn`, `ftup` | The head down picture sends foot up, and the foot up picture head down | Each key is named after what it moves |
+| ON | `syup`, `sydn` | FLAT, and a letter P with no other explanation | **Flat** and **Position P**. P sends `2E`, which recalls memory 1 on other remotes; its effect here is not confirmed |
+| A2 | `h26_tv`, `h26_zg` | A long press on M2 saves memory 3, and on M3 memory 2 | Each saves its own memory |
+| U1, U2, Y2 | `h26_zg`, `iv_post8` | A long press on zero gravity saves memory 3 | It saves zero gravity |
+| TL | `iv_post8` | The light key sends head massage | It toggles the under-bed light |
 
 GV's head/foot flag selects an axis, never a bed side. SleepEvolution defaults
 to foot (flag 1); W.Silver defaults to head (flag 0). Home Assistant has no axis
@@ -16065,8 +16473,8 @@ Exact name gates: `A2*`. Schedules (screen, initial/period ms): A2: 0/100.
 | Control key | App label / artwork | Screen | DOWN attempts | Periodic state: attempts | Short release | Unconditional release | Local effects |
 |---|---|---|---|---|---|---|---|
 | `h26_lounge` | M1 | A2 | none | 32: `2B` from event 21 (threshold 20) | `2E` / `2E` / `2E` if counter <15 | `6E` | reset screen counter on release |
-| `h26_tv` | M2 | A2 | none | 33: `2D` from event 21 (threshold 20) | `2F` / `2F` / `2F` if counter <15 | `6E` | reset screen counter on release |
-| `h26_zg` | M3 | A2 | none | 34: `2C` from event 21 (threshold 20) | `30` / `30` / `30` if counter <15 | `6E` | reset screen counter on release |
+| `h26_tv` | M2 | A2 | none | 33: `2C` from event 21 (threshold 20) | `2F` / `2F` / `2F` if counter <15 | `6E` | reset screen counter on release |
+| `h26_zg` | M3 | A2 | none | 34: `2D` from event 21 (threshold 20) | `30` / `30` / `30` if counter <15 | `6E` | reset screen counter on release |
 | `h26_hdup` | head up pictogram | A2 | `24` | 35: `24` | none | `6E` | none |
 | `h26_tiltup` | double up arrows | A2 | `29` | 36: `29` | none | `6E` | none |
 | `h26_ftup` | foot up pictogram | A2 | `26` | 37: `26` | none | `6E` | none |
@@ -16203,11 +16611,11 @@ Exact name gates: `TH*`. Schedules (screen, initial/period ms): TH: 0/300.
 | `post3` | POST3 | TH | `6D` | 33: `30` | none | `6E` | none |
 | `set` | SET | TH | `6D` | 35: none | none | `6E` | none |
 | `hdup` | head up pictogram | TH | `6D` | 34: `24` | none | `6E` | none |
-| `hddn` | foot up pictogram | TH | `6D` | 36: `25` | none | `6E` | none |
-| `ftup` | head down pictogram | TH | `6D` | 37: `26` | none | `6E` | none |
+| `hddn` | Head down | TH | `6D` | 36: `25` | none | `6E` | none |
+| `ftup` | Foot up | TH | `6D` | 37: `26` | none | `6E` | none |
 | `ftdn` | foot down pictogram | TH | `6D` | 41: `27` | none | `6E` | none |
-| `syup` | Additional up arrow | TH | `6D` | 38: `29` | none | `6E` | none |
-| `sydn` | Additional down arrow | TH | `6D` | 39: `2A` | none | `6E` | none |
+| `syup` | Head and foot up | TH | `6D` | 38: `29` | none | `6E` | none |
+| `sydn` | Head and foot down | TH | `6D` | 39: `2A` | none | `6E` | none |
 | `mhon` | head massage ON/OFF | TH | `6D` | 42: `32` | none | `6E` | none |
 | `mfon` | foot massage ON/OFF | TH | `6D` | 44: `33` | none | `6E` | none |
 | `ledb` | under-bed light pictogram | TH | `6D` | 43: `3C` | none | `6E` | none |
@@ -16230,11 +16638,11 @@ Exact name gates: `ON*`. Schedules (screen, initial/period ms): ON: 0/300.
 | `post3` | POST3 | ON | `6D` | 33: `23` | none | `6E` | none |
 | `set` | SET | ON | `6D` | 35: none | none | `6E` | none |
 | `hdup` | head up pictogram | ON | `6D` | 34: `24` | none | `6E` | none |
-| `hddn` | foot up pictogram | ON | `6D` | 36: `25` | none | `6E` | none |
-| `ftup` | head down pictogram | ON | `6D` | 37: `26` | none | `6E` | none |
+| `hddn` | Head down | ON | `6D` | 36: `25` | none | `6E` | none |
+| `ftup` | Foot up | ON | `6D` | 37: `26` | none | `6E` | none |
 | `ftdn` | foot down pictogram | ON | `6D` | 41: `27` | none | `6E` | none |
-| `syup` | Additional up arrow | ON | `6D` | 38: `31` | none | `6E` | none |
-| `sydn` | Additional down arrow | ON | `6D` | 39: `2E` | none | `6E` | none |
+| `syup` | Flat | ON | `6D` | 38: `31` | none | `6E` | none |
+| `sydn` | Position P | ON | `6D` | 39: `2E` | none | `6E` | none |
 | `mhon` | head massage ON/OFF | ON | `6D` | 42: `32` | none | `6E` | none |
 | `mfon` | foot massage ON/OFF | ON | `6D` | 44: `33` | none | `6E` | none |
 | `ledb` | under-bed light pictogram | ON | `6D` | 43: `3C` | none | `6E` | none |
@@ -16356,10 +16764,10 @@ Exact name gates: `M3*`. Schedules (screen, initial/period ms): M3: 0/100.
 | `h26_tv` | TV | M3 | `58` | 33: `58` | none | `6E` | none |
 | `h26_zg` | ZG | M3 | `45` | 34: `45` | none | `6E` | none |
 | `h26_hdup` | head up pictogram | M3 | `24` | 35: `24` | none | `6E` | none |
-| `h26_tiltup` | upper-bed segment up pictogram | M3 | `3F` | 36: `3F` | none | `6E` | none |
+| `h26_tiltup` | Head tilt up | M3 | `3F` | 36: `3F` | none | `6E` | none |
 | `h26_ftup` | foot up pictogram | M3 | `26` | 37: `26` | none | `6E` | none |
 | `h26_hddn` | head down pictogram | M3 | `25` | 38: `25` | none | `6E` | none |
-| `h26_tiltdn` | upper-bed segment down pictogram | M3 | `40` | 39: `40` | none | `6E` | none |
+| `h26_tiltdn` | Head tilt down | M3 | `40` | 39: `40` | none | `6E` | none |
 | `h26_ftdn` | foot down pictogram | M3 | `27` | 41: `27` | none | `6E` | none |
 | `h26_mema` | M1 | M3 | none | 42: `2B` from event 16 (threshold 15) | `2E` / `2E` / `2E` if counter <15 | `6E` | reset screen counter on release |
 | `h26_memb` | M2 | M3 | none | 44: `2C` from event 16 (threshold 15) | `2F` / `2F` / `2F` if counter <15 | `6E` | reset screen counter on release |
@@ -16389,8 +16797,8 @@ Exact name gates: `M4*`, `0B*`. Schedules (screen, initial/period ms): M4: 0/100
 | `h26_hddn` | head down pictogram | M4 | `6D` | 38: `25` | none | `6E` | none |
 | `h26_tiltdn` | upper-bed segment down pictogram | M4 | `6D` | 39: `40` | none | `6E` | none |
 | `h26_ftdn` | foot down pictogram | M4 | `6D` | 41: `27` | none | `6E` | none |
-| `h26_mema` | lower-bed segment up pictogram | M4 | `6D` | 42: `41` | none | `6E` | none |
-| `h26_memb` | lower-bed segment down pictogram | M4 | `6D` | 44: `42` | none | `6E` | none |
+| `h26_mema` | Pillow up | M4 | `6D` | 42: `41` | none | `6E` | none |
+| `h26_memb` | Pillow down | M4 | `6D` | 44: `42` | none | `6E` | none |
 | `h26_mhinc` | under-bed light pictogram | M4 | `3C` | 46: `3C` | none | `6E` | none |
 | `h26_moff` | TIMER / ALL OFF | M4 | `5F` | 52: `5F` | none | `6E` | none |
 | `h26_mfinc` | HEAD | M4 | `4C` | 48: `4C` | none | `6E` | none |
@@ -16477,10 +16885,10 @@ Exact name gates: `Mr*`. Schedules (screen, initial/period ms): Mr: 0/100.
 | `h26_tv` | compound posture pictogram hufd | Mr | none | 33: `64` from event 21 (threshold 20) | `58` / `58` / `58` if counter <15 | `6E` | reset screen counter on release |
 | `h26_zg` | compound posture pictogram hdfu | Mr | none | 34: `66` from event 21 (threshold 20) | `45` / `45` / `45` if counter <15 | `6E` | reset screen counter on release |
 | `h26_hdup` | head up pictogram | Mr | `24` | 35: `24` | none | `6E` | none |
-| `h26_tiltup` | upper-bed segment up pictogram | Mr | `3F` | 36: `3F` | none | `6E` | none |
+| `h26_tiltup` | Head tilt up | Mr | `3F` | 36: `3F` | none | `6E` | none |
 | `h26_ftup` | foot up pictogram | Mr | `26` | 37: `26` | none | `6E` | none |
 | `h26_hddn` | head down pictogram | Mr | `25` | 38: `25` | none | `6E` | none |
-| `h26_tiltdn` | upper-bed segment down pictogram | Mr | `40` | 39: `40` | none | `6E` | none |
+| `h26_tiltdn` | Head tilt down | Mr | `40` | 39: `40` | none | `6E` | none |
 | `h26_ftdn` | foot down pictogram | Mr | `27` | 41: `27` | none | `6E` | none |
 | `h26_mema` | M1 | Mr | none | 42: `2B` from event 16 (threshold 15) | `2E` / `2E` / `2E` if counter <15 | `6E` | reset screen counter on release |
 | `h26_memb` | M2 | Mr | none | 44: `2C` from event 16 (threshold 15) | `2F` / `2F` / `2F` if counter <15 | `6E` | reset screen counter on release |
@@ -16505,10 +16913,10 @@ Exact name gates: `Ms*`. Schedules (screen, initial/period ms): Ms: 0/100.
 | `h26_tv` | TV | Ms | `58` | 33: `58` | none | `6E` | none |
 | `h26_zg` | ZG | Ms | `45` | 34: `45` | none | `6E` | none |
 | `h26_hdup` | head up pictogram | Ms | `24` | 35: `24` | none | `6E` | none |
-| `h26_tiltup` | upper-bed segment up pictogram | Ms | `3F` | 36: `3F` | none | `6E` | none |
+| `h26_tiltup` | Head tilt up | Ms | `3F` | 36: `3F` | none | `6E` | none |
 | `h26_ftup` | foot up pictogram | Ms | `26` | 37: `26` | none | `6E` | none |
 | `h26_hddn` | head down pictogram | Ms | `25` | 38: `25` | none | `6E` | none |
-| `h26_tiltdn` | upper-bed segment down pictogram | Ms | `40` | 39: `40` | none | `6E` | none |
+| `h26_tiltdn` | Head tilt down | Ms | `40` | 39: `40` | none | `6E` | none |
 | `h26_ftdn` | foot down pictogram | Ms | `27` | 41: `27` | none | `6E` | none |
 | `h26_mema` | M1 | Ms | none | 42: `2B` from event 16 (threshold 15) | `2E` / `2E` / `2E` if counter <15 | `6E` | reset screen counter on release |
 | `h26_memb` | M2 | Ms | none | 44: `2C` from event 16 (threshold 15) | `2F` / `2F` / `2F` if counter <15 | `6E` | reset screen counter on release |
@@ -16618,7 +17026,7 @@ Exact name gates: `TL*`. Schedules (screen, initial/period ms): TL: 0/300.
 | `iv_post5` | head and foot up pictogram | TL | `6D` | 5: `29` | none | `6E` | none |
 | `iv_post6` | head and foot down pictogram | TL | `6D` | 6: `2A` | none | `6E` | none |
 | `iv_post7` | Bed release gesture | TL | `6D` | 7: none | none | `6E` | none |
-| `iv_post8` | under-bed light pictogram | TL | `32` | none | none | `6E` | none |
+| `iv_post8` | under-bed light pictogram | TL | `3C` | none | none | `6E` | none |
 
 ###### T3
 
@@ -16655,8 +17063,8 @@ Exact name gates: `T4*`. Schedules (screen, initial/period ms): T4: 0/300.
 | `h26_hddn` | head down pictogram | T4 | `6D` | 38: `25` | none | `6E` | none |
 | `h26_tiltdn` | upper-bed segment down pictogram | T4 | `6D` | 39: `40` | none | `6E` | none |
 | `h26_ftdn` | foot down pictogram | T4 | `6D` | 41: `27` | none | `6E` | none |
-| `h26_mema` | lower-bed segment up pictogram | T4 | `6D` | 42: `41` | none | `6E` | none |
-| `h26_memb` | lower-bed segment down pictogram | T4 | `6D` | 44: `42` | none | `6E` | none |
+| `h26_mema` | Pillow up | T4 | `6D` | 42: `41` | none | `6E` | none |
+| `h26_memb` | Pillow down | T4 | `6D` | 44: `42` | none | `6E` | none |
 | `h26_mhinc` | under-bed light pictogram | T4 | `6D` | 46: `3C` | none | `6E` | none |
 | `h26_moff` | TIMER / ALL OFF | T4 | `6D` | 52: `5F` | none | `6E` | none |
 | `h26_mfinc` | HEAD | T4 | `6D` | 48: `4C` | none | `6E` | none |
@@ -16703,7 +17111,7 @@ Exact name gates: `U1*`. Schedules (screen, initial/period ms): U1: 0/100.
 | `h26_flat` | FLAT | U1 | none | 31: `31` | none | `6E` | none |
 | `h26_lounge` | LOUNGE | U1 | `59` | 32: `59` | none | `6E` | none |
 | `h26_tv` | TV | U1 | `58` | 33: `58` | none | `6E` | none |
-| `h26_zg` | ZG | U1 | none | 34: `2D` from event 21 (threshold 20) | `45` / `45` / `45` if counter <15 | `6E` | reset screen counter on release |
+| `h26_zg` | ZG | U1 | none | 34: `66` from event 21 (threshold 20) | `45` / `45` / `45` if counter <15 | `6E` | reset screen counter on release |
 | `h26_hdup` | head up pictogram | U1 | `24` | 35: `24` | none | `6E` | none |
 | `h26_tiltup` | double up arrows | U1 | `29` | 36: `29` | none | `6E` | none |
 | `h26_ftup` | foot up pictogram | U1 | `26` | 37: `26` | none | `6E` | none |
@@ -16731,7 +17139,7 @@ Exact name gates: `U2*`. Schedules (screen, initial/period ms): U2: 0/100.
 | `h26_flat` | FLAT | U2 | none | 31: `31` | none | `6E` | none |
 | `h26_lounge` | LOUNGE | U2 | `59` | 32: `59` | none | `6E` | none |
 | `h26_tv` | TV | U2 | `58` | 33: `58` | none | `6E` | none |
-| `h26_zg` | ZG | U2 | none | 34: `2D` from event 21 (threshold 20) | `45` / `45` / `45` if counter <15 | `6E` | reset screen counter on release |
+| `h26_zg` | ZG | U2 | none | 34: `66` from event 21 (threshold 20) | `45` / `45` / `45` if counter <15 | `6E` | reset screen counter on release |
 | `h26_hdup` | head up pictogram | U2 | `24` | 35: `24` | none | `6E` | none |
 | `h26_tiltup` | ZG up | U2 | `3F` | 36: `3F` | none | `6E` | none |
 | `h26_ftup` | foot up pictogram | U2 | `26` | 37: `26` | none | `6E` | none |
@@ -16788,8 +17196,8 @@ Exact name gates: `U5*`. Schedules (screen, initial/period ms): U5: 0/100.
 | `h26_lounge` | Anti snore | U5 | none | 32: `69` from event 21 (threshold 20) | `46` / `46` / `46` if counter <15 | `6E` | reset screen counter on release |
 | `h26_tv` | TV | U5 | none | 33: `64` from event 21 (threshold 20) | `58` / `58` / `58` if counter <15 | `6E` | reset screen counter on release |
 | `h26_zg` | Zero gravity | U5 | none | 34: `66` from event 21 (threshold 20) | `45` / `45` / `45` if counter <15 | `6E` | reset screen counter on release |
-| `neckinc` | lower-bed segment up pictogram | U5 | `3F` | 70: `3F` | none | `6E` | none |
-| `neckdec` | lower-bed segment down pictogram | U5 | `40` | 71: `40` | none | `6E` | none |
+| `neckinc` | Pillow up | U5 | `3F` | 70: `3F` | none | `6E` | none |
+| `neckdec` | Pillow down | U5 | `40` | 71: `40` | none | `6E` | none |
 | `h26_hdup` | head up pictogram | U5 | `24` | 35: `24` | none | `6E` | none |
 | `h26_tiltup` | upper-bed segment up pictogram | U5 | `41` | 63: `41` | none | `6E` | none |
 | `h26_tiltdn` | upper-bed segment down pictogram | U5 | `42` | 64: `42` | none | `6E` | none |
@@ -16863,7 +17271,7 @@ Exact name gates: `Y2*`. Schedules (screen, initial/period ms): Y2: 0/100.
 | `iv_post5` | bed/massage ON/OFF pictogram | Y2 | `6F` | 5: `6F` | none | `6E` | none |
 | `iv_post6` | under-bed light pictogram | Y2 | `3C` | 6: `3C` | none | `6E` | none |
 | `iv_post7` | FLAT | Y2 | `31` | 7: `31` | none | `6E` | none |
-| `iv_post8` | ZERO/G | Y2 | none | 8: `2D` from event 21 (threshold 20) | `45` / `45` / `45` if counter <15 | `6E` | reset screen counter on release |
+| `iv_post8` | ZERO/G | Y2 | none | 8: `66` from event 21 (threshold 20) | `45` / `45` / `45` if counter <15 | `6E` | reset screen counter on release |
 
 ###### Y3
 
@@ -16907,8 +17315,8 @@ Exact name gates: `BE*`. Schedules (screen, initial/period ms): BE: 0/300; BE_ma
 | `h26_ftdn` | foot down pictogram | BE | `6D` | 41: `27` | none | `6E` | none |
 | `h26_tiltup` | upper-bed segment up pictogram | BE | `6D` | 42: `3F` | none | `6E` | none |
 | `h26_tiltdn` | upper-bed segment down pictogram | BE | `6D` | 43: `40` | none | `6E` | none |
-| `h26_lrup` | lower-bed segment up pictogram | BE | `6D` | 44: `41` | none | `6E` | none |
-| `h26_lrdn` | lower-bed segment down pictogram | BE | `6D` | 45: `42` | none | `6E` | none |
+| `h26_lrup` | Pillow up | BE | `6D` | 44: `41` | none | `6E` | none |
+| `h26_lrdn` | Pillow down | BE | `6D` | 45: `42` | none | `6E` | none |
 | `massage_h26_mhinc` | head massage increase pictogram | BE_massage | `6D` | 46: `4C` | none | `6E` | none |
 | `massage_h26_moff` | ALL OFF | BE_massage | `6D` | 47: `5E` | none | `6E` | none |
 | `massage_h26_mfinc` | foot massage increase pictogram | BE_massage | `6D` | 48: `4E` | none | `6E` | none |
@@ -16982,8 +17390,8 @@ Exact name gates: `A2*`. Schedules (screen, initial/period ms): A2: 0/100.
 | Control key | App label / artwork | Screen | DOWN attempts | Periodic state: attempts | Short release | Unconditional release | Local effects |
 |---|---|---|---|---|---|---|---|
 | `h26_lounge` | M1 | A2 | none | 32: `2B` from event 21 (threshold 20) | `2E` / `2E` / `2E` if counter <15 | `6E` | reset screen counter on release |
-| `h26_tv` | M2 | A2 | none | 33: `2D` from event 21 (threshold 20) | `2F` / `2F` / `2F` if counter <15 | `6E` | reset screen counter on release |
-| `h26_zg` | M3 | A2 | none | 34: `2C` from event 21 (threshold 20) | `30` / `30` / `30` if counter <15 | `6E` | reset screen counter on release |
+| `h26_tv` | M2 | A2 | none | 33: `2C` from event 21 (threshold 20) | `2F` / `2F` / `2F` if counter <15 | `6E` | reset screen counter on release |
+| `h26_zg` | M3 | A2 | none | 34: `2D` from event 21 (threshold 20) | `30` / `30` / `30` if counter <15 | `6E` | reset screen counter on release |
 | `h26_hdup` | head up pictogram | A2 | `24` | 35: `24` | none | `6E` | none |
 | `h26_tiltup` | double up arrows | A2 | `29` | 36: `29` | none | `6E` | none |
 | `h26_ftup` | foot up pictogram | A2 | `26` | 37: `26` | none | `6E` | none |
@@ -17107,11 +17515,11 @@ Exact name gates: `TH*`. Schedules (screen, initial/period ms): TH: 0/300.
 | `post3` | POST3 | TH | `6D` | 33: `30` | none | `6E` | none |
 | `set` | SET | TH | `6D` | 35: none | none | `6E` | none |
 | `hdup` | head up pictogram | TH | `6D` | 34: `24` | none | `6E` | none |
-| `hddn` | foot up pictogram | TH | `6D` | 36: `25` | none | `6E` | none |
-| `ftup` | head down pictogram | TH | `6D` | 37: `26` | none | `6E` | none |
+| `hddn` | Head down | TH | `6D` | 36: `25` | none | `6E` | none |
+| `ftup` | Foot up | TH | `6D` | 37: `26` | none | `6E` | none |
 | `ftdn` | foot down pictogram | TH | `6D` | 41: `27` | none | `6E` | none |
-| `syup` | Additional up arrow | TH | `6D` | 38: `29` | none | `6E` | none |
-| `sydn` | Additional down arrow | TH | `6D` | 39: `2A` | none | `6E` | none |
+| `syup` | Head and foot up | TH | `6D` | 38: `29` | none | `6E` | none |
+| `sydn` | Head and foot down | TH | `6D` | 39: `2A` | none | `6E` | none |
 | `mhon` | head massage ON/OFF | TH | `6D` | 42: `32` | none | `6E` | none |
 | `mfon` | foot massage ON/OFF | TH | `6D` | 44: `33` | none | `6E` | none |
 | `ledb` | under-bed light pictogram | TH | `6D` | 43: `3C` | none | `6E` | none |
@@ -17134,11 +17542,11 @@ Exact name gates: `ON*`. Schedules (screen, initial/period ms): ON: 0/300.
 | `post3` | POST3 | ON | `6D` | 33: `23` | none | `6E` | none |
 | `set` | SET | ON | `6D` | 35: none | none | `6E` | none |
 | `hdup` | head up pictogram | ON | `6D` | 34: `24` | none | `6E` | none |
-| `hddn` | foot up pictogram | ON | `6D` | 36: `25` | none | `6E` | none |
-| `ftup` | head down pictogram | ON | `6D` | 37: `26` | none | `6E` | none |
+| `hddn` | Head down | ON | `6D` | 36: `25` | none | `6E` | none |
+| `ftup` | Foot up | ON | `6D` | 37: `26` | none | `6E` | none |
 | `ftdn` | foot down pictogram | ON | `6D` | 41: `27` | none | `6E` | none |
-| `syup` | Additional up arrow | ON | `6D` | 38: `31` | none | `6E` | none |
-| `sydn` | Additional down arrow | ON | `6D` | 39: `2E` | none | `6E` | none |
+| `syup` | Flat | ON | `6D` | 38: `31` | none | `6E` | none |
+| `sydn` | Position P | ON | `6D` | 39: `2E` | none | `6E` | none |
 | `mhon` | head massage ON/OFF | ON | `6D` | 42: `32` | none | `6E` | none |
 | `mfon` | foot massage ON/OFF | ON | `6D` | 44: `33` | none | `6E` | none |
 | `ledb` | under-bed light pictogram | ON | `6D` | 43: `3C` | none | `6E` | none |
@@ -17201,7 +17609,9 @@ Exact name gates: `D4*`. Schedules (screen, initial/period ms): D4: 0/100.
 | `h26_min10` | LUMBAR up | D4 | `41` | 65: `41` | none | `6E` | none |
 | `h26_min30` | LUMBAR down | D4 | `42` | 66: `42` | none | `6E` | none |
 
-###### GV (app 3.3.7)
+###### GV
+
+Shown in setup as **GV (app 3.3.7)**.
 
 Exact name gates: `GV*`. Schedules (screen, initial/period ms): GV: 0/300.
 
@@ -17260,10 +17670,10 @@ Exact name gates: `M3*`. Schedules (screen, initial/period ms): M3: 0/100.
 | `h26_tv` | TV | M3 | `58` | 33: `58` | none | `6E` | none |
 | `h26_zg` | ZG | M3 | `45` | 34: `45` | none | `6E` | none |
 | `h26_hdup` | head up pictogram | M3 | `24` | 35: `24` | none | `6E` | none |
-| `h26_tiltup` | upper-bed segment up pictogram | M3 | `3F` | 36: `3F` | none | `6E` | none |
+| `h26_tiltup` | Head tilt up | M3 | `3F` | 36: `3F` | none | `6E` | none |
 | `h26_ftup` | foot up pictogram | M3 | `26` | 37: `26` | none | `6E` | none |
 | `h26_hddn` | head down pictogram | M3 | `25` | 38: `25` | none | `6E` | none |
-| `h26_tiltdn` | upper-bed segment down pictogram | M3 | `40` | 39: `40` | none | `6E` | none |
+| `h26_tiltdn` | Head tilt down | M3 | `40` | 39: `40` | none | `6E` | none |
 | `h26_ftdn` | foot down pictogram | M3 | `27` | 41: `27` | none | `6E` | none |
 | `h26_mema` | M1 | M3 | none | 42: `2B` from event 16 (threshold 15) | `2E` / `2E` / `2E` if counter <15 | `6E` | reset screen counter on release |
 | `h26_memb` | M2 | M3 | none | 44: `2C` from event 16 (threshold 15) | `2F` / `2F` / `2F` if counter <15 | `6E` | reset screen counter on release |
@@ -17293,8 +17703,8 @@ Exact name gates: `M4*`, `0B*`. Schedules (screen, initial/period ms): M4: 0/100
 | `h26_hddn` | head down pictogram | M4 | `6D` | 38: `25` | none | `6E` | none |
 | `h26_tiltdn` | upper-bed segment down pictogram | M4 | `6D` | 39: `40` | none | `6E` | none |
 | `h26_ftdn` | foot down pictogram | M4 | `6D` | 41: `27` | none | `6E` | none |
-| `h26_mema` | lower-bed segment up pictogram | M4 | `6D` | 42: `41` | none | `6E` | none |
-| `h26_memb` | lower-bed segment down pictogram | M4 | `6D` | 44: `42` | none | `6E` | none |
+| `h26_mema` | Pillow up | M4 | `6D` | 42: `41` | none | `6E` | none |
+| `h26_memb` | Pillow down | M4 | `6D` | 44: `42` | none | `6E` | none |
 | `h26_mhinc` | under-bed light pictogram | M4 | `3C` | 46: `3C` | none | `6E` | none |
 | `h26_moff` | TIMER / ALL OFF | M4 | `5F` | 52: `5F` | none | `6E` | none |
 | `h26_mfinc` | HEAD | M4 | `4C` | 48: `4C` | none | `6E` | none |
@@ -17381,10 +17791,10 @@ Exact name gates: `Mr*`. Schedules (screen, initial/period ms): Mr: 0/100.
 | `h26_tv` | compound posture pictogram hufd | Mr | none | 33: `64` from event 21 (threshold 20) | `58` / `58` / `58` if counter <15 | `6E` | reset screen counter on release |
 | `h26_zg` | compound posture pictogram hdfu | Mr | none | 34: `66` from event 21 (threshold 20) | `45` / `45` / `45` if counter <15 | `6E` | reset screen counter on release |
 | `h26_hdup` | head up pictogram | Mr | `24` | 35: `24` | none | `6E` | none |
-| `h26_tiltup` | upper-bed segment up pictogram | Mr | `3F` | 36: `3F` | none | `6E` | none |
+| `h26_tiltup` | Head tilt up | Mr | `3F` | 36: `3F` | none | `6E` | none |
 | `h26_ftup` | foot up pictogram | Mr | `26` | 37: `26` | none | `6E` | none |
 | `h26_hddn` | head down pictogram | Mr | `25` | 38: `25` | none | `6E` | none |
-| `h26_tiltdn` | upper-bed segment down pictogram | Mr | `40` | 39: `40` | none | `6E` | none |
+| `h26_tiltdn` | Head tilt down | Mr | `40` | 39: `40` | none | `6E` | none |
 | `h26_ftdn` | foot down pictogram | Mr | `27` | 41: `27` | none | `6E` | none |
 | `h26_mema` | M1 | Mr | none | 42: `2B` from event 16 (threshold 15) | `2E` / `2E` / `2E` if counter <15 | `6E` | reset screen counter on release |
 | `h26_memb` | M2 | Mr | none | 44: `2C` from event 16 (threshold 15) | `2F` / `2F` / `2F` if counter <15 | `6E` | reset screen counter on release |
@@ -17409,10 +17819,10 @@ Exact name gates: `Ms*`. Schedules (screen, initial/period ms): Ms: 0/100.
 | `h26_tv` | TV | Ms | `58` | 33: `58` | none | `6E` | none |
 | `h26_zg` | ZG | Ms | `45` | 34: `45` | none | `6E` | none |
 | `h26_hdup` | head up pictogram | Ms | `24` | 35: `24` | none | `6E` | none |
-| `h26_tiltup` | upper-bed segment up pictogram | Ms | `3F` | 36: `3F` | none | `6E` | none |
+| `h26_tiltup` | Head tilt up | Ms | `3F` | 36: `3F` | none | `6E` | none |
 | `h26_ftup` | foot up pictogram | Ms | `26` | 37: `26` | none | `6E` | none |
 | `h26_hddn` | head down pictogram | Ms | `25` | 38: `25` | none | `6E` | none |
-| `h26_tiltdn` | upper-bed segment down pictogram | Ms | `40` | 39: `40` | none | `6E` | none |
+| `h26_tiltdn` | Head tilt down | Ms | `40` | 39: `40` | none | `6E` | none |
 | `h26_ftdn` | foot down pictogram | Ms | `27` | 41: `27` | none | `6E` | none |
 | `h26_mema` | M1 | Ms | none | 42: `2B` from event 16 (threshold 15) | `2E` / `2E` / `2E` if counter <15 | `6E` | reset screen counter on release |
 | `h26_memb` | M2 | Ms | none | 44: `2C` from event 16 (threshold 15) | `2F` / `2F` / `2F` if counter <15 | `6E` | reset screen counter on release |
@@ -17522,7 +17932,7 @@ Exact name gates: `TL*`. Schedules (screen, initial/period ms): TL: 0/300.
 | `iv_post5` | head and foot up pictogram | TL | `6D` | 5: `29` | none | `6E` | none |
 | `iv_post6` | head and foot down pictogram | TL | `6D` | 6: `2A` | none | `6E` | none |
 | `iv_post7` | Bed release gesture | TL | `6D` | 7: none | none | `6E` | none |
-| `iv_post8` | under-bed light pictogram | TL | `32` | none | none | `6E` | none |
+| `iv_post8` | under-bed light pictogram | TL | `3C` | none | none | `6E` | none |
 
 ###### T3
 
@@ -17559,8 +17969,8 @@ Exact name gates: `T4*`. Schedules (screen, initial/period ms): T4: 0/300.
 | `h26_hddn` | head down pictogram | T4 | `6D` | 38: `25` | none | `6E` | none |
 | `h26_tiltdn` | upper-bed segment down pictogram | T4 | `6D` | 39: `40` | none | `6E` | none |
 | `h26_ftdn` | foot down pictogram | T4 | `6D` | 41: `27` | none | `6E` | none |
-| `h26_mema` | lower-bed segment up pictogram | T4 | `6D` | 42: `41` | none | `6E` | none |
-| `h26_memb` | lower-bed segment down pictogram | T4 | `6D` | 44: `42` | none | `6E` | none |
+| `h26_mema` | Pillow up | T4 | `6D` | 42: `41` | none | `6E` | none |
+| `h26_memb` | Pillow down | T4 | `6D` | 44: `42` | none | `6E` | none |
 | `h26_mhinc` | under-bed light pictogram | T4 | `6D` | 46: `3C` | none | `6E` | none |
 | `h26_moff` | TIMER / ALL OFF | T4 | `6D` | 52: `5F` | none | `6E` | none |
 | `h26_mfinc` | HEAD | T4 | `6D` | 48: `4C` | none | `6E` | none |
@@ -17607,7 +18017,7 @@ Exact name gates: `U1*`. Schedules (screen, initial/period ms): U1: 0/100.
 | `h26_flat` | FLAT | U1 | none | 31: `31` | none | `6E` | none |
 | `h26_lounge` | LOUNGE | U1 | `59` | 32: `59` | none | `6E` | none |
 | `h26_tv` | TV | U1 | `58` | 33: `58` | none | `6E` | none |
-| `h26_zg` | ZG | U1 | none | 34: `2D` from event 21 (threshold 20) | `45` / `45` / `45` if counter <15 | `6E` | reset screen counter on release |
+| `h26_zg` | ZG | U1 | none | 34: `66` from event 21 (threshold 20) | `45` / `45` / `45` if counter <15 | `6E` | reset screen counter on release |
 | `h26_hdup` | head up pictogram | U1 | `24` | 35: `24` | none | `6E` | none |
 | `h26_tiltup` | double up arrows | U1 | `29` | 36: `29` | none | `6E` | none |
 | `h26_ftup` | foot up pictogram | U1 | `26` | 37: `26` | none | `6E` | none |
@@ -17635,7 +18045,7 @@ Exact name gates: `U2*`. Schedules (screen, initial/period ms): U2: 0/100.
 | `h26_flat` | FLAT | U2 | none | 31: `31` | none | `6E` | none |
 | `h26_lounge` | LOUNGE | U2 | `59` | 32: `59` | none | `6E` | none |
 | `h26_tv` | TV | U2 | `58` | 33: `58` | none | `6E` | none |
-| `h26_zg` | ZG | U2 | none | 34: `2D` from event 21 (threshold 20) | `45` / `45` / `45` if counter <15 | `6E` | reset screen counter on release |
+| `h26_zg` | ZG | U2 | none | 34: `66` from event 21 (threshold 20) | `45` / `45` / `45` if counter <15 | `6E` | reset screen counter on release |
 | `h26_hdup` | head up pictogram | U2 | `24` | 35: `24` | none | `6E` | none |
 | `h26_tiltup` | ZG up | U2 | `3F` | 36: `3F` | none | `6E` | none |
 | `h26_ftup` | foot up pictogram | U2 | `26` | 37: `26` | none | `6E` | none |
@@ -17695,7 +18105,7 @@ Exact name gates: `Y2*`. Schedules (screen, initial/period ms): Y2: 0/100.
 | `iv_post5` | bed/massage ON/OFF pictogram | Y2 | `6F` | 5: `6F` | none | `6E` | none |
 | `iv_post6` | under-bed light pictogram | Y2 | `3C` | 6: `3C` | none | `6E` | none |
 | `iv_post7` | FLAT | Y2 | `31` | 7: `31` | none | `6E` | none |
-| `iv_post8` | ZERO/G | Y2 | none | 8: `2D` from event 21 (threshold 20) | `45` / `45` / `45` if counter <15 | `6E` | reset screen counter on release |
+| `iv_post8` | ZERO/G | Y2 | none | 8: `66` from event 21 (threshold 20) | `45` / `45` / `45` if counter <15 | `6E` | reset screen counter on release |
 
 ###### Y3
 
@@ -17739,8 +18149,8 @@ Exact name gates: `BE*`. Schedules (screen, initial/period ms): BE: 0/300; BE_ma
 | `h26_ftdn` | foot down pictogram | BE | `6D` | 41: `27` | none | `6E` | none |
 | `h26_tiltup` | upper-bed segment up pictogram | BE | `6D` | 42: `3F` | none | `6E` | none |
 | `h26_tiltdn` | upper-bed segment down pictogram | BE | `6D` | 43: `40` | none | `6E` | none |
-| `h26_lrup` | lower-bed segment up pictogram | BE | `6D` | 44: `41` | none | `6E` | none |
-| `h26_lrdn` | lower-bed segment down pictogram | BE | `6D` | 45: `42` | none | `6E` | none |
+| `h26_lrup` | Pillow up | BE | `6D` | 44: `41` | none | `6E` | none |
+| `h26_lrdn` | Pillow down | BE | `6D` | 45: `42` | none | `6E` | none |
 | `massage_h26_mhinc` | head massage increase pictogram | BE_massage | `6D` | 46: `4C` | none | `6E` | none |
 | `massage_h26_moff` | ALL OFF | BE_massage | `6D` | 47: `5E` | none | `6E` | none |
 | `massage_h26_mfinc` | foot massage increase pictogram | BE_massage | `6D` | 48: `4E` | none | `6E` | none |
@@ -18146,8 +18556,8 @@ Exact name gates: `ON*`. Schedules (screen, initial/period ms): ON: 0/300.
 | `posture3` | Head down | ON | `6D` | tick: `25` | none | `6E` | none |
 | `posture2` | Foot up | ON | `6D` | tick: `26` | none | `6E` | none |
 | `posture4` | Foot down | ON | `6D` | tick: `27` | none | `6E` | none |
-| `up_btn` | Head and foot up | ON | `6D` | tick: `31` | none | `6E` | none |
-| `down_btn` | Head and foot down | ON | `6D` | tick: `2E` | none | `6E` | none |
+| `up_btn` | Flat | ON | `6D` | tick: `31` | none | `6E` | none |
+| `down_btn` | Position P | ON | `6D` | tick: `2E` | none | `6E` | none |
 | `iv_switch1` | Head massage on/off | ON | `6D` | tick: `32` | none | `6E` | none |
 | `iv_switch3` | Foot massage on/off | ON | `6D` | tick: `33` | none | `6E` | none |
 | `iv_switch2` | Bed light | ON | `6D` | tick: `3C` | none | `6E` | none |
@@ -18169,13 +18579,15 @@ Exact name gates: `T2*`. Schedules (screen, initial/period ms): T2: 0/300.
 | `h26_tv` | Memory 1 | T2 | `6D` | tick: `64` from event 21 (threshold 20) | `58` / `58` / `58` if counter <15 | `6E` | reset screen counter on release |
 | `h26_zg` | Memory 3 | T2 | `6D` | tick: `66` from event 21 (threshold 20) | `45` / `45` / `45` if counter <15 | `6E` | reset screen counter on release |
 | `h26_hdup` | Head up | T2 | `6D` | tick: `24` | none | `6E` | none |
-| `h26_ftup` | Head down | T2 | `6D` | tick: `26` | none | `6E` | none |
-| `h26_mfinc` | Foot up | T2 | `6D` | tick: `4C` | none | `6E` | none |
-| `h26_mode` | Bed light | T2 | `6D` | tick: `48` | none | `6E` | none |
-| `h26_mfdec` | Foot down | T2 | `6D` | tick: `4E` | none | `6E` | none |
-| `h26_tiltup` | Head section | T2 | `6D` | tick: `3F` | none | `6E` | none |
-| `h26_mhinc` | Foot section | T2 | `6D` | tick: `3C` | none | `6E` | none |
-| `h26_moff` | Flashlight | T2 | `6D` | tick: `5F` | none | `6E` | none |
+| `h26_motor` | Head down | T2 | `6D` | tick: `25` | none | `6E` | none |
+| `h26_ftup` | Foot up | T2 | `6D` | tick: `26` | none | `6E` | none |
+| `h26_massage` | Foot down | T2 | `6D` | tick: `27` | none | `6E` | none |
+| `h26_tiltup` | Tilt up | T2 | `6D` | tick: `3F` | none | `6E` | none |
+| `h26_mhinc` | Bed light | T2 | `6D` | tick: `3C` | none | `6E` | none |
+| `h26_moff` | Timer / all off | T2 | `6D` | tick: `5F` | none | `6E` | none |
+| `h26_mfinc` | Head massage up | T2 | `6D` | tick: `4C` | none | `6E` | none |
+| `h26_mode` | Massage mode | T2 | `6D` | tick: `48` | none | `6E` | none |
+| `h26_mfdec` | Foot massage up | T2 | `6D` | tick: `4E` | none | `6E` | none |
 
 ###### T3
 
@@ -18187,13 +18599,15 @@ Exact name gates: `T3*`. Schedules (screen, initial/period ms): T3: 0/300.
 | `h26_tv` | Memory 1 | T3 | `6D` | tick: `64` from event 21 (threshold 20) | `58` / `58` / `58` if counter <15 | `6E` | reset screen counter on release |
 | `h26_zg` | Memory 3 | T3 | `6D` | tick: `66` from event 21 (threshold 20) | `45` / `45` / `45` if counter <15 | `6E` | reset screen counter on release |
 | `h26_hdup` | Head up | T3 | `6D` | tick: `24` | none | `6E` | none |
-| `h26_ftup` | Head down | T3 | `6D` | tick: `26` | none | `6E` | none |
-| `h26_mfinc` | Foot up | T3 | `6D` | tick: `4C` | none | `6E` | none |
-| `h26_mode` | Bed light | T3 | `6D` | tick: `48` | none | `6E` | none |
-| `h26_mfdec` | Foot down | T3 | `6D` | tick: `4E` | none | `6E` | none |
-| `h26_tiltup` | Head section | T3 | `6D` | tick: `3F` | none | `6E` | none |
-| `h26_mhinc` | Foot section | T3 | `6D` | tick: `3C` | none | `6E` | none |
-| `h26_moff` | Flashlight | T3 | `6D` | tick: `5F` | none | `6E` | none |
+| `h26_motor` | Head down | T3 | `6D` | tick: `25` | none | `6E` | none |
+| `h26_ftup` | Foot up | T3 | `6D` | tick: `26` | none | `6E` | none |
+| `h26_massage` | Foot down | T3 | `6D` | tick: `27` | none | `6E` | none |
+| `h26_tiltup` | Tilt up | T3 | `6D` | tick: `3F` | none | `6E` | none |
+| `h26_mhinc` | Bed light | T3 | `6D` | tick: `3C` | none | `6E` | none |
+| `h26_moff` | Timer / all off | T3 | `6D` | tick: `5F` | none | `6E` | none |
+| `h26_mfinc` | Head massage up | T3 | `6D` | tick: `4C` | none | `6E` | none |
+| `h26_mode` | Massage mode | T3 | `6D` | tick: `48` | none | `6E` | none |
+| `h26_mfdec` | Foot massage up | T3 | `6D` | tick: `4E` | none | `6E` | none |
 
 ###### T4
 
@@ -18257,7 +18671,7 @@ Exact name gates: `TL*`. Schedules (screen, initial/period ms): TL: 0/300.
 | `iv_post4` | Foot down | TL | `6D` | tick: `27` | none | `6E` | none |
 | `iv_post5` | Head and foot up | TL | `6D` | tick: `29` | none | `6E` | none |
 | `iv_post6` | Head and foot down | TL | `6D` | tick: `2A` | none | `6E` | none |
-| `iv_post8` | Bed light | TL | `32` | none | none | `6E` | none |
+| `iv_post8` | Bed light | TL | `3C` | none | none | `6E` | none |
 
 ###### TW
 
@@ -18399,8 +18813,10 @@ side, so one receiver cannot be controlled by side.
 
 #### Controls
 
-Every remote sends the commands of the older W.Silver Products app, listed in the
-[fixed ASCII command tables](#wsilver-products-3x), except for the keys below.
+Every remote uses a table of the older W.Silver Products app, from the
+[fixed ASCII command tables](#wsilver-products-3x), except for the keys below. MLILY
+has the same mistakes on TH, ON, A2, U1, U2, Y2 and TL as that app, and they are
+[corrected the same way](#sleepevolution--wsilver-products-3x).
 
 <!-- generated:mlily-legacy-remotes -->
 <!-- Generated by scripts/generate_codec_docs.py from the codec and profile data. Edit those, not this block. -->
@@ -18447,47 +18863,17 @@ Keys that differ from that table:
 
 | Remote | Control key | Press | Here |
 |---|---|---|---|
-| A2 | `h26_tv` | `2F` / `2F` / `2F` | recall only |
-| A2 | `h26_zg` | `30` / `30` / `30` | recall only |
-| M3 | `h26_tiltup` | `3F` | named Head tilt up |
-| M3 | `h26_tiltdn` | `40` | named Head tilt down |
-| M4 | `h26_mema` | `41` | named Pillow up |
-| M4 | `h26_memb` | `42` | named Pillow down |
-| Mr | `h26_tiltup` | `3F` | named Head tilt up |
-| Mr | `h26_tiltdn` | `40` | named Head tilt down |
-| Ms | `h26_tiltup` | `3F` | named Head tilt up |
-| Ms | `h26_tiltdn` | `40` | named Head tilt down |
 | LP | `set` | `42` | named Set position |
-| TH | `hddn` | `25` | named Head down or foot up |
-| TH | `ftup` | `26` | named Foot up or head down |
-| TH | `syup` | `29` | named Head and foot up |
-| TH | `sydn` | `2A` | named Head and foot down |
-| ON | `hddn` | `25` | named Head down or foot up |
-| ON | `ftup` | `26` | named Foot up or head down |
-| ON | `syup` | `31` | named FLAT; a press, not a movement |
+| ON | `syup` | `31` | a press, not a movement |
 | ON | `sydn` | `2E` | named P; a press, not a movement |
-| T4 | `h26_mema` | `41` | named Pillow up |
-| T4 | `h26_memb` | `42` | named Pillow down |
-| U1 | `h26_zg` | `45` / `45` / `45` | recall only |
-| U2 | `h26_zg` | `45` / `45` / `45` | recall only |
-| Y2 | `iv_post8` | `45` / `45` / `45` | recall only |
-| BE | `h26_lrup` | `41` | named Pillow up |
-| BE | `h26_lrdn` | `42` | named Pillow down |
 <!-- /generated -->
 
-- **TH and ON:** the pictures on two movement keys contradict the app's own key
-  names and every other remote. The keys are the buttons **Head down or foot up**
-  and **Foot up or head down**, and there are no head and foot covers. Try each
-  one briefly to learn what your bed does.
-- **A2, U1, U2 and Y2:** holding some keys stores the position under another key's
-  slot: A2 swaps memories 2 and 3, and the others store zero gravity as memory 3.
-  Those keys recall their position but have no **Save** button, so a save never
-  overwrites another slot.
 - **T3 and T4:** the app shows placeholder pictures until a key is pressed. The
   buttons use the pictures that replace them.
 - **LP:** **Stop** and every STOP send the remote's own Stop key. **Set position**
   is the remote's SET key.
-- **ON** has a key marked only **P**. What it does is not known, so it has no button.
+- **ON** has a key marked only **P**, which sends the code that recalls memory 1 on
+  other remotes. Nothing in the app confirms that, so it has no button.
   [`richmat_legacy`](../SERVICES.md#richmat_legacy) can run it as `sydn`.
 
 Saves, **Set position** and **Factory reset** ask for confirmation.
@@ -18495,9 +18881,11 @@ Saves, **Set position** and **Factory reset** ask for confirmation.
 #### Timing
 
 A movement repeats its character every 100, 150 or 300 ms, depending on the
-remote, and sends `6E` when released. Some remotes send `6D` first. A preset or
-memory key recalls on a tap, with three writes, and stores after 15 or 20 timer
-ticks. The Save buttons wait for that and send the store once.
+remote, and sends `6E` when released. Some remotes send `6D` first. A key that can
+store, listed in its table with a counter, recalls on a tap with three writes and
+stores after 15 or 20 timer ticks. Its Save button waits for that and sends the store
+once. Any other preset, such as B1's FLAT, sends its character once and has no Save
+button.
 
 #### Notifications
 
@@ -18531,8 +18919,8 @@ RMControl 5 numbers the keys of each screen, so the same character means
 something else on another remote. Only LP and GV send commands that another
 two-character app also uses.
 
-- **ON** has a key marked only **P**. What it does is not known, so it has no button.
-  [`richmat_legacy`](../SERVICES.md#richmat_legacy) can run it as `p`.
+- **ON** has a key marked only **P**. It is **All off** under massage: the vendor's
+  later apps show massage off in its place and name its code that.
 - **Set position** (ON, TH and LP) is the remote's SET key. It asks for
   confirmation, as do the **Save** buttons of YT, MM, A3 and R2.
 - The flashlight key of YT, MM, TZ, TW and TL turns on the phone's lamp and also
@@ -18575,7 +18963,7 @@ Exact name gates: `ON*`. Schedules (screen, initial/period ms): ON: 500/100.
 | `head_down` | Head down | ON | `37` | 1: `37` | none | `6E` | none |
 | `feet_down` | Foot down | ON | `41` | 1: `41` | none | `6E` | none |
 | `flat` | Flat | ON | `38` | 1: `38` | none | `6E` | none |
-| `p` | P | ON | `39` | 1: `39` | none | `6E` | none |
+| `p` | Massage off | ON | `39` | 1: `39` | none | `6E` | none |
 | `massage_head_toggle` | Head massage on/off | ON | `42` | 1: `42` | none | `6E` | none |
 | `massage_foot_toggle` | Foot massage on/off | ON | `44` | 1: `44` | none | `6E` | none |
 | `light` | LED | ON | `43` | 1: `43` | none | `6E` | none |
@@ -23572,6 +23960,90 @@ controls. The profile exposes no measured position, light or massage state.
 
 Based on the ordinary Cama Lift layout in Atlas Lift 1.0.2. The hardware's
 service assignment and physical response await validation.
+
+### Diamond Mattress
+
+**App:** Diamond Mattress 17, `com.diamondmattress.control`
+
+**Status:** Not yet tested
+
+#### Setup
+
+Choose **Diamond Mattress app (AF-DM05 and AF-DM06 bases)** in the app list, or
+**Diamond Mattress (AF-DM05 and AF-DM06 bases)** under **Richmat**. Then choose
+the layout you picked in the app. The base never reports its model, so
+**Reconfigure** changes the layout later.
+
+A new receiver whose name fits the table below is offered this app beside the
+others that share the name. A bed you already set up is not asked to change.
+
+A split base has one receiver per side. Set up both with the same layout, then
+combine them. This app is for the adjustable bases only. The maker's mattresses
+use [Auto Pilot 2.0](auto-pilot-2.md) or [Auto Pilot](smartlife.md#auto-pilot).
+
+#### Controls
+
+Both layouts have back and legs covers, Flat, TV, Lounge, Zero gravity,
+Anti-snore, recall of two memories and a light toggle. AF-DM05 adds head massage,
+foot massage and massage mode, and can save both memories. AF-DM06 has no massage
+and cannot save a memory.
+
+The app saves a memory after a long press. In Home Assistant the save buttons and
+the `save_preset` action ask for confirmation first.
+
+<!-- generated:diamond-mattress -->
+<!-- Generated by scripts/generate_codec_docs.py from the codec and profile data. Edit those, not this block. -->
+
+| Layout | Profile |
+|---|---|
+| AF-DM05, Massaging Base | `af_dm05` |
+| AF-DM06, Zero Gravity (no massage) | `af_dm06` |
+
+| Route | Value |
+|---|---|
+| Name | starts with `QRRM`, in any case |
+| Write characteristic | `d44bc439-abfd-45a2-b575-925416129600` |
+| Motor refresh | 150 ms; no release frame |
+
+| Control | Frame | Layouts | Timing |
+|---|---|---|---|
+| Head up | `6E 01 00 24 93` | AF-DM05, AF-DM06 | 150 ms until release |
+| Head down | `6E 01 00 25 94` | AF-DM05, AF-DM06 | 150 ms until release |
+| Foot up | `6E 01 00 26 95` | AF-DM05, AF-DM06 | 150 ms until release |
+| Foot down | `6E 01 00 27 96` | AF-DM05, AF-DM06 | 150 ms until release |
+| Flat | `6E 01 00 31 A0` | AF-DM05, AF-DM06 | once |
+| Zero gravity | `6E 01 00 45 B4` | AF-DM05, AF-DM06 | once |
+| Anti-snore | `6E 01 00 46 B5` | AF-DM05, AF-DM06 | once |
+| TV | `6E 01 00 58 C7` | AF-DM05, AF-DM06 | once |
+| Lounge | `6E 01 00 59 C8` | AF-DM05, AF-DM06 | once |
+| Light | `6E 01 00 3C AB` | AF-DM05, AF-DM06 | once |
+| Head massage | `6E 01 00 4C BB` | AF-DM05 | once |
+| Foot massage | `6E 01 00 4E BD` | AF-DM05 | once |
+| Massage mode | `6E 01 00 48 B7` | AF-DM05 | once |
+| M1 | `6E 01 00 2E 9D` | AF-DM05, AF-DM06 | once |
+| Save M1 | `6E 01 00 2B 9A` | AF-DM05 | once |
+| M2 | `6E 01 00 2F 9E` | AF-DM05, AF-DM06 | once |
+| Save M2 | `6E 01 00 2C 9B` | AF-DM05 | once |
+<!-- /generated -->
+
+#### Timing
+
+A held motor repeats its key, and releasing it only ends the repeats: the app has
+no stop command. Home Assistant ends a hold after 30 seconds at the latest, half
+of what the app allows. Other Richmat receivers with the same name accept a stop
+key, but nothing shows that these bases do, so none is sent.
+
+Writes use the mode Android picks for the app: without a response where the
+characteristic allows it.
+
+#### Notifications
+
+None. The app reads nothing back, so Home Assistant shows no position, light or
+massage state.
+
+#### Evidence
+
+Based on Diamond Mattress 17. What each key does on the base is unverified.
 
 ### Ronco Motion
 

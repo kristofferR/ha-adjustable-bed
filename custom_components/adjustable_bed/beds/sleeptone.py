@@ -8,7 +8,7 @@ from typing import TYPE_CHECKING, Final
 
 from homeassistant.util import dt as dt_util
 
-from ..alarm import ALARM_WRITE_ADMISSION, AlarmCapability, AlarmRequest
+from ..alarm import AlarmCapability, AlarmRequest
 from ..card import CARD_MASSAGE_TIMER, CARD_UTILITY
 from ..codec import box_status
 from ..command_scheduler import CommandOutcome, current_command_context, note_frame_skipped
@@ -329,7 +329,7 @@ class SleeptoneController(ProfileExecution[OkinNFrameProfile], OkinUartControlle
         if await _wait(cancel, app.TICK_MS / 1000):
             note_frame_skipped()
             return
-        await self._write(link, frame, cancel, before_send=ALARM_WRITE_ADMISSION.get())
+        await self._write(link, frame, cancel)
         if self.route == "box24" and not await _wait(cancel, refresh - loop.time()):
             await self._query(link, app.ALARM_QUERIES[self.route], cancel, tab=False)
 

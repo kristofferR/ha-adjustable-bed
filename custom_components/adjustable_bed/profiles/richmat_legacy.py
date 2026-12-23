@@ -4,10 +4,11 @@ from __future__ import annotations
 
 import gzip
 import json
+from collections.abc import Mapping
 from dataclasses import dataclass, field, replace
 from functools import cache
 from pathlib import Path
-from typing import Final, NotRequired, TypedDict, cast
+from typing import Any, Final, NotRequired, TypedDict, cast
 
 from ..const import BED_TYPE_MLILY_LEGACY, BED_TYPE_RMCONTROL_LEGACY, BED_TYPE_ZERO_G
 from ..execution import NO_EXECUTION_CAPABILITIES, ExecutionCapabilities
@@ -154,8 +155,78 @@ class LegacyProfile:
         raise ValueError("Choose a control offered by this app and prefix")
 
 
+def _named(**labels: str) -> dict[str, dict[str, Any]]:
+    return {key: {"label": label} for key, label in labels.items()}
+
+
+def _pair(up: str, down: str, name: str) -> dict[str, dict[str, Any]]:
+    return _named(**{up: f"{name} up", down: f"{name} down"})
+
+
+# Keys of SleepEvolution and W.Silver 3.3.7 whose app command or name is wrong
+# for the person pressing them. Each value is what the vendor's later apps show
+# and send for the same remote.
+_FIXES: Final[Mapping[str, Mapping[str, Mapping[str, Any]]]] = {
+    # The app crossed these two keys: its head down picture sends foot up (26)
+    # and its foot up picture head down (25). Each key keeps its command.
+    "TH": {
+        **_named(hddn="Head down", ftup="Foot up"),
+        **_pair("syup", "sydn", "Head and foot"),
+    },
+    "ON": {
+        **_named(hddn="Head down", ftup="Foot up"),
+        # FLAT, and a letter P. Its 2E recalls memory 1 on other remotes.
+        **_named(syup="Flat", sydn="Position P"),
+    },
+    # The pictures fill in the pillow, or tilt it.
+    "M4": _pair("h26_mema", "h26_memb", "Pillow"),
+    "T4": _pair("h26_mema", "h26_memb", "Pillow"),
+    "BE": _pair("h26_lrup", "h26_lrdn", "Pillow"),
+    "U5": _pair("neckinc", "neckdec", "Pillow"),
+    "M3": _pair("h26_tiltup", "h26_tiltdn", "Head tilt"),
+    "Mr": _pair("h26_tiltup", "h26_tiltdn", "Head tilt"),
+    "Ms": _pair("h26_tiltup", "h26_tiltdn", "Head tilt"),
+    # The app stores these under another key's slot.
+    "A2": {"h26_tv": {"save": ","}, "h26_zg": {"save": "-"}},
+    "U1": {"h26_zg": {"save": "f"}},
+    "U2": {"h26_zg": {"save": "f"}},
+    "Y2": {"iv_post8": {"save": "f"}},
+    # The press kept the light code of the vendor's older key numbers, which is
+    # head massage here. The app's own repeat timer has the right one.
+    "TL": {"iv_post8": {"down": ("<",)}},
+}
+
+
+def _fixed(action: Action, change: Mapping[str, Any]) -> Action:
+    change = dict(change)
+    if (save := change.pop("save", None)) is not None:
+        change["branches"] = tuple(
+            (arm, replace(branch, writes=(save,))) for arm, branch in action.branches
+        )
+    return replace(action, **change)
+
+
+def _corrected(profile: LegacyProfile) -> LegacyProfile:
+    fixes = _FIXES.get(profile.code)
+    if fixes is None:
+        return profile
+    return replace(
+        profile,
+        actions=tuple(_fixed(action, fixes.get(action.key, {})) for action in profile.actions),
+    )
+
+
 @cache
 def profiles() -> dict[str, LegacyProfile]:
+    from .richmat_ascii_apps import ascii_app_profiles
+    from .zero_g import zero_g_profiles
+
+    result = {key: _corrected(profile) for key, profile in app_profiles().items()}
+    return result | zero_g_profiles() | ascii_app_profiles(result)
+
+
+def app_profiles() -> dict[str, LegacyProfile]:
+    """SleepEvolution and W.Silver 3.3.7 exactly as the apps send them."""
     data = cast(
         dict[str, ScreenData],
         json.loads(
@@ -203,10 +274,7 @@ def profiles() -> dict[str, LegacyProfile]:
             actions=primary.actions
             + tuple(replace(a, key="massage_" + a.key) for a in massage.actions),
         )
-    from .richmat_ascii_apps import ascii_app_profiles
-    from .zero_g import zero_g_profiles
-
-    return result | zero_g_profiles() | ascii_app_profiles(result)
+    return result
 
 
 def choices(app: str) -> dict[str, str]:

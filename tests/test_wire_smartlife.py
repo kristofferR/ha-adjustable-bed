@@ -179,3 +179,63 @@ def test_iobed_sessions(layout, instant):
     # The mattress reports that it is moving to the level, and later that it is there.
     assert (f"smartlife_{name}_adjusting", True) in published
     assert published[-1][1] is False
+
+
+BEREX = tuple(
+    f"smartlife:berex:{model}"
+    for model in (
+        "standard_single",
+        "standard_double",
+        "deluxe_single",
+        "deluxe_double",
+        "deluxe_plus_single",
+        "deluxe_plus_double",
+        "combined",
+    )
+)
+
+
+@pytest.mark.parametrize("route", BEREX)
+@pytest.mark.parametrize("instant", (0, 1))
+def test_berex_sessions(route, instant):
+    snapshot = wire_store.load(family="smartlife")
+    case = snapshot["scenarios"][route]
+    wire_store.require_full(case)
+    writes, at = defaultdict(list), defaultdict(list)
+    for op in wire_contract.timeline(case, snapshot["chars"], instant).operations:
+        assert op.characteristic == CHANNEL
+        if op.kind != "notify":
+            assert op.kind is False
+            writes[op.command].append(op.payload)
+            at[op.command].append(op.at_ms)
+    single = route.endswith("single")
+    clock = (b"<ST26010203045", b"<ST26071602194")[instant]  # Friday, then Thursday in Nepal.
+    start = writes["connect"]
+    assert start[0].startswith(clock) and len(start[0]) == 17
+    assert start[1:] == ([] if single else [b"<OM>"])
+    assert writes["sync_clock"][0].startswith(clock[:11])
+    for command, times in at.items():
+        gaps = [later - now for now, later in zip(times, times[1:], strict=False)]
+        assert all(gap >= 200 for gap in gaps), command
+    everything = [text for rows in writes.values() for text in rows]
+    # The reset and the mode only follow their own controls.
+    for frame, controls in (
+        (b"<INST>", {"button:king_care_reset_cells", "reset"}),
+        (b"<OMEN>", {"switch:king_care_combined=on", "mode"}),
+    ):
+        assert {name for name, rows in writes.items() if frame in rows} <= controls
+    if "deluxe_plus" in route:
+        for command in ("lease:expire", "lease:stop"):
+            texts = writes[command]
+            assert texts.index(b"<SHLU>") < texts.index(b"<SHLP>")
+            # Every other part and the flattening have ended before one may move.
+            before = texts[: texts.index(b"<SHLU>")]
+            assert {b"<SFLS>", b"<SHLS>", b"<SWLS>", b"<SLLS>"} <= set(before)
+        reported = [
+            value
+            for *_, key, value in wire_contract.timeline(case, snapshot["chars"], instant).published
+            if key == "king_care_left_head_level"
+        ]
+        assert max(reported) == 9 and min(reported) == 0
+    else:
+        assert not any(text.startswith((b"<SH", b"<SF", b"<WC")) and text[4:5] in b"UDC" for text in everything)

@@ -8,10 +8,11 @@ from datetime import UTC, datetime
 from typing import Any, Final
 
 from .codec import zleep
+from .profiles import mok_planet
 
 # Manufacturer records no export may contain: HomeLink's registration keys and
-# sleep data, and the device address in ZLEEP AI's.
-PRIVATE_COMPANIES: Final = frozenset({0xFFF0, zleep.COMPANY})
+# sleep data, the device address in ZLEEP AI's and the serial number that is Mok Planet's.
+PRIVATE_COMPANIES: Final = frozenset({0xFFF0, zleep.COMPANY, mok_planet.COMPANY})
 
 MAX_ASCII_PREVIEW_LENGTH = 64
 MAX_REPEATED_PAYLOADS = 5

@@ -1,4 +1,8 @@
-"""Explicit complete edits for a single Bryte mattress, with separate mattress-side addressing."""
+"""Explicit complete edits for a single Bryte mattress, with separate mattress-side addressing.
+
+The actions serve both mattress generations. Each controller refuses what its
+mattress has no request for.
+"""
 
 from __future__ import annotations
 
@@ -32,7 +36,23 @@ CONTROLS = (
     "empty",
     "rebalance",
     "disable_rebalancing",
+    "max_heat",
+    "heat",
+    "cool",
+    "max_cool",
+    "automatic",
+    "temperature_off",
+    "warmer",
+    "cooler",
+    "adjustment_off",
+    "resume_temperature",
+    "wave",
+    "check_sensors",
+    "check_air",
+    "check_temperature",
+    "stop_checks",
 )
+CHECKS = ("check_sensors", "check_air", "check_temperature")
 CONFIRM = (
     "restart",
     "reset_side",
@@ -41,6 +61,7 @@ CONFIRM = (
     "empty",
     "rebalance",
     "disable_rebalancing",
+    *CHECKS,
 )
 
 
@@ -110,7 +131,10 @@ def register_services(hass: HomeAssistant) -> None:
             vol.Optional("offset"): vol.All(_whole_number, vol.In((0, 5, 10))),
             vol.Optional("days"): [day],
         },
-        "bryte_control": {vol.Required("action"): vol.In(CONTROLS)},
+        "bryte_control": {
+            vol.Required("action"): vol.In(CONTROLS),
+            vol.Optional("minutes"): number(5, 30),
+        },
     }
 
     async def handle(call: ServiceCall) -> None:
@@ -148,8 +172,10 @@ def register_services(hass: HomeAssistant) -> None:
             and not data.get("content_id")
         ):
             raise invalid("bryte_content")
+        if ("minutes" in data) != (action == "wave"):
+            raise invalid("bryte_wave_minutes")
         if side != Side.BOTH and (
-            action in ("reset", "restart") or "bed_name" in data or "time_zone" in data
+            action in ("reset", "restart", *CHECKS) or "bed_name" in data or "time_zone" in data
         ):
             raise invalid("bryte_whole")
         targets = _call_targets(call)
@@ -183,10 +209,10 @@ def register_services(hass: HomeAssistant) -> None:
         preview = call.service == "bryte_firmness" and data["mode"] == "preview"
         resource = preview_resource(side) if preview else "configuration"
         admissions = [_capture_command_admission(c, s, (resource,)) for c, s in targets]
-        await async_import_modules(hass, "beds.bryte.controller")
-        from .controller import BryteController
+        await async_import_modules(hass, "beds.bryte.base")
+        from .base import BryteMattress
 
-        async def execute(ctrl: BryteController) -> None:
+        async def execute(ctrl: BryteMattress) -> None:
             if call.service == "bryte_firmness":
                 await ctrl.firmness(
                     side,
@@ -199,7 +225,7 @@ def register_services(hass: HomeAssistant) -> None:
             elif call.service == "bryte_preferences":
                 await ctrl.preferences(side, data)
             elif call.service == "bryte_control":
-                await ctrl.control(side, data["action"])
+                await ctrl.control(side, data["action"], minutes=data.get("minutes", 0))
             elif data["operation"] == "stop":
                 await ctrl.stop_motion(side, device=data.get("device", ""))
             else:
@@ -213,7 +239,7 @@ def register_services(hass: HomeAssistant) -> None:
 
         await _preflight_and_execute(
             targets,
-            BryteController,
+            BryteMattress,
             execute,
             cancel_running=preview,
             resource=resource,

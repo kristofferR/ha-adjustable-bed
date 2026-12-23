@@ -85,14 +85,23 @@ class Bench:
         self.receive(None, bytearray(message("properties_changed", *values)))
 
     async def settle(self) -> None:
-        """Let the connection's own reads finish."""
-        async with asyncio.timeout(5):
+        """Let the connection's own reads finish.
+
+        A read that gives way to a waiting command goes on at the next poll, 10 s later.
+        """
+        async with asyncio.timeout(30):
             while (
                 (controller := self.controller) is None
                 or not controller._clock_tries or controller._pending
+                or self.reading_nights(controller)
             ):
                 await asyncio.sleep(0)
         self.writes.clear()
+
+    @staticmethod
+    def reading_nights(controller: Any) -> bool:
+        nights = controller._nights
+        return nights is not None and any(m.checked is None for m in nights._sleepers.values())
 
     async def drop(self) -> None:
         self.client.is_connected = False
@@ -158,29 +167,35 @@ def bench(
 ):
     """Set up a product through its setup question and connect it."""
     client = mock_bleak_client
-    for name in ("WRITE_GAP_S", "CLOCK_GAP_S", "NOTIFY_SETTLE_S"):
+    for name in ("WRITE_GAP_S", "CLOCK_GAP_S", "REPORT_GAP_S", "NOTIFY_SETTLE_S"):
         monkeypatch.setattr(app, name, 0)
 
     async def start(
         model: str, *, layout: str = "zleep", change: Any = None, main: bool = True,
-        mode: str = const.CONNECTION_MODE_IDLE,
+        mode: str = const.CONNECTION_MODE_IDLE, app_type: str = "zleep",
+        receiver: type[Zleep] = Zleep, program: str | None = None,
     ) -> Bench:
         gatt = case(layout)[1] if layout == "zleep" else case("zleep:a8")[1]
         client.services = FakeServices(gatt)
         client.address = ADDRESS
         io = resolve(client)
-        device = Zleep(model, io.uuid)
+        device = receiver(model, io.uuid)
         if change is not None:
             change(device)
-        info = advertise(model, main=main)
+        info = advertise(model, main=main, program=program)
         monkeypatch.setattr(bluetooth, "async_last_service_info", lambda *_a, **_k: info)
         flow = AdjustableBedConfigFlow()
         flow.hass, flow.context = hass, {}
         flow._discovery_info = info
-        form = await start_new_bed(flow, "typed", "zleep", ADDRESS)
+        form = await start_new_bed(flow, "typed", app_type, ADDRESS)
         assert form["step_id"] == "profile_questions"
-        answers = form["data_schema"]({})
-        assert answers == {const.CONF_PROTOCOL_VARIANT: model}, "the advertisement names the model"
+        if program is None and (main or app_type == "zleep"):
+            answers = form["data_schema"]({})
+            assert answers == {const.CONF_PROTOCOL_VARIANT: model}, "the advertisement names the model"
+        else:
+            with pytest.raises(Exception, match="required"):
+                form["data_schema"]({})
+            answers = {const.CONF_PROTOCOL_VARIANT: model}
         form = await flow.async_step_profile_questions(answers)
         with patch.object(flow, "_finish_with_verify", new=AsyncMock()) as finish:
             await flow.async_step_finish_settings({"name": "Bed"})
@@ -235,7 +250,7 @@ def bench(
 def test_a_new_device_is_offered_by_its_program_number(model: str) -> None:
     result = detect_new_bed(advertise(model))
     assert result.bed_type == "zleep" and result.confidence < 0.7
-    assert result.ambiguous_types == [const.BED_TYPE_LUNA]
+    assert result.ambiguous_types == [const.BED_TYPE_LUNA, const.BED_TYPE_SLEEPONE]
     # A bed already set up with Luna keeps its review as it was.
     assert detect_bed_type_detailed(advertise(model)).bed_type == const.BED_TYPE_LUNA
 
@@ -249,7 +264,9 @@ async def test_discovery_offers_zleep_and_ignores_other_makers_records(
     )
     assert known["type"] is FlowResultType.FORM and known["step_id"] == "bluetooth_disambiguate"
     options = known["data_schema"].schema["bed_type_choice"].config["options"]
-    assert [option["value"] for option in options][:2] == ["zleep", const.BED_TYPE_LUNA]
+    assert {option["value"] for option in options[:3]} == {
+        "zleep", const.BED_TYPE_SLEEPONE, const.BED_TYPE_LUNA,
+    }
     manager.async_abort(known["flow_id"])
 
     other = advertise("k1", program="12345678")

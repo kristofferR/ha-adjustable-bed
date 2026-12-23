@@ -425,8 +425,9 @@ async def test_stop_of_later_batch_target_during_first_target_prevents_alarm_wri
             await hass.services.async_call(
                 const.DOMAIN, "set_alarm", {"device_id": ["left", "right"], **ALARM}, blocking=True
             )
-        # Both banks are read first; STOP on the right then leaves only the left's write.
-        assert len(frames(lc)) == 3
+        # Both banks are read first; STOP on the right while the left gets its clock
+        # then leaves both alarms as they were.
+        assert [frame[:2] for frame in frames(lc)] == [b"\xe2\x80", b"\xe7\x80"]
         assert (
             frames(rc) == [app.query("p3", slot) for slot in (1, 2, 3)] + [app.build("p3", 6)] * 2
         )

@@ -8,7 +8,7 @@ from scripts import wire_contract, wire_store
 from scripts.wire_beds import Route
 from scripts.wire_beds.richmat_legacy import build
 from scripts.wire_inputs import case as wire_case
-from tests.gmcontrol_vectors import EVENTS, SCREENS, sid
+from tests.gmcontrol_vectors import EVENTS, OWN_SAVES, SCREENS, sid
 
 
 @pytest.fixture(scope="module")
@@ -71,7 +71,12 @@ def test_each_remote_gesture(snapshot, code, instant):
             buttons.add(command)
         if EVENTS[refs[0]][0] == 3:
             buttons.add(command + "_save")
-            assert writes[command + "_save"] == frames[0] + bytes.fromhex(EVENTS["V1772"][2])
+            save = frames[0]
+            if (code, key) in OWN_SAVES:
+                stored, own = (bytes.fromhex(byte) for byte in OWN_SAVES[code, key])
+                assert save == stored * 3
+                save = own * 3
+            assert writes[command + "_save"] == save + bytes.fromhex(EVENTS["V1772"][2])
             expected = frames[1]
         elif len(refs) == 3 and code == "T1RM":
             # After Set the timer wins the next two batches in this trace.

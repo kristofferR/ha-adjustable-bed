@@ -668,26 +668,3 @@ async def test_timer_cut_off_after_the_lowest_intensity_leaves_intensity_unknown
     with pytest.raises(asyncio.CancelledError):
         await task
     assert runtime.controller_state[massage_intensity("all")] is None
-
-
-async def test_alarm_is_admitted_after_the_clock(runtime):
-    from datetime import datetime
-
-    from custom_components.adjustable_bed.alarm import ALARM_WRITE_ADMISSION, AlarmRequest
-
-    client, _ = receiver()
-    controller = await bind(runtime, client)
-
-    class Stopped(Exception):
-        pass
-
-    def stopped():
-        raise Stopped
-
-    with ALARM_WRITE_ADMISSION.set(stopped), pytest.raises(Stopped):
-        await controller.configure_alarm(AlarmRequest(
-            enabled=True, hour=7, weekdays=(0,), wake_action="massage",
-            reference_time=datetime(2026, 12, 6, 6, 0),
-        ))
-    clock, = sent(client)
-    assert clock[2] == 0xA7

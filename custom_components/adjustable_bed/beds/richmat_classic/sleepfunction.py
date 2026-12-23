@@ -17,6 +17,7 @@ from ...card import CARD_HIDDEN, CARD_PRESET_SAVE, CARD_PRESETS, CARD_UTILITY, C
 from ...command_scheduler import (
     CommandKind,
     Delivery,
+    admit_frame,
     command_frames_counted,
     command_frames_not_counted,
     current_command_context,
@@ -225,6 +226,7 @@ class SleepFunctionController(ResourceBedController):
                 if cancel is not None and cancel.is_set():
                     note_frame_skipped()
                     return
+                admit_frame(cancel)
                 self._record_command_trace(
                     session.write.uuid,
                     packet,

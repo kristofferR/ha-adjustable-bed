@@ -23,11 +23,11 @@ from typing import TYPE_CHECKING, Any, Final
 from bleak.exc import BleakError
 from homeassistant.util import dt as dt_util
 
-from ..alarm import ALARM_WRITE_ADMISSION, AlarmCapability, AlarmRequest
+from ..alarm import AlarmCapability, AlarmRequest
 from ..card import CARD_AUDIO, CARD_LIGHT_MOOD, CARD_MASSAGE, CARD_PRESET_SAVE, CARD_UTILITY
 from ..codec import okin_5a as star
 from ..codec.ff_frame import with_crc
-from ..command_scheduler import Delivery, delivered
+from ..command_scheduler import Delivery, delivered, recheck_next_frame
 from ..const import (
     NORDIC_UART_READ_CHAR_UUID,
     NORDIC_UART_WRITE_CHAR_UUID,
@@ -1160,7 +1160,6 @@ class SleepStarController(BedController):
 
     async def configure_alarm(self, alarm: AlarmRequest) -> None:
         """Turn an alarm on after a clock calibration, or off from its last report."""
-        admission = ALARM_WRITE_ADMISSION.get()
         await self._ensure_session()
         # The live check asked on its own link; a sequential pair writes on a new
         # one. Turning off also needs the report, for the fields it resends.
@@ -1170,7 +1169,6 @@ class SleepStarController(BedController):
             await self._write_frame(
                 build_wrapped_star_time(dt_util.now()),
                 cancel_event=self._coordinator.cancel_command,
-                before_write=admission,
             )
             await asyncio.sleep(_SENDER_CADENCE_SECONDS)
             fields = self._alarm_fields(alarm)
@@ -1189,18 +1187,14 @@ class SleepStarController(BedController):
                 self._alarms.pop(alarm.slot, None)
                 self._alarm_report.clear()
 
-        def recheck() -> None:
-            # A report during the clock calibration can show a conflict.
-            if admission is not None:
-                admission()
-            self.validate_alarm(alarm)
-
+        recheck_next_frame()
         with self.sent_state(*self._alarm_state(alarm.slot, fields, alarm.enabled)), delivered(settle):
             await self._write_frame(
                 wrap_control_box(frame),
                 repeat_count=2,
                 cancel_event=self._coordinator.cancel_command,
-                before_write=recheck,
+                # A report during the clock calibration can show a conflict.
+                before_write=lambda: self.validate_alarm(alarm),
             )
 
     @property

@@ -8,6 +8,9 @@ A key is the token the app stores: one character, then four hex digits when it
 also has a framed code (``$0024``). ``*`` marks a preset the app repeats while
 held, ``x`` a tap it writes three times. A pair is up and down for a motor, or
 recall and save for a preset the app saves on a long press.
+
+Y2RM saves zero gravity with its own code. The apps send memory 3's (``-``) there,
+and the vendor's later apps corrected it.
 """
 
 from typing import Final
@@ -200,8 +203,8 @@ ROWS: Final[tuple[tuple[str, str, dict[str, Tokens]], ...]] = (
     ('W', 'W2RM', {'back': ('$0024', '%0025'), 'legs': ('&0026', "'0027"), 'back_legs': (')0029', '*002A'), 'flat': '10031', 'zero_g': ('E0045', 'f0066'), 'tv': ('X0058', 'd0064'), 'lounge': ('Y0059', 'e0065'), 'memory_1': ('.002E', '+002B'), 'memory_2': ('/002F', ',002C'), 'light': '<003C', 'head_massage': 'L004C', 'foot_massage': 'N004E', 'massage_mode': 'H0048', 'massage_off': '_005F', 'timer_10': '_005F', 'timer_20': 'c0063', 'timer_30': 'a0061'}),
     ('ABW', 'X1RM ZR40', {'back': ('$0024', '%0025'), 'legs': ('&0026', "'0027"), 'flat': '10031', 'zero_g': ('E0045', 'f0066'), 'anti_snore': ('F0046', 'i0069')}),
     ('IL', 'X1RM', {'back': ('$', '%'), 'legs': ('&', "'"), 'flat': '1*', 'zero_g': ('E', 'f'), 'anti_snore': ('F', 'i')}),
-    ('ABIL', 'Y2RM', {'back': ('$', '%'), 'legs': ('&', "'"), 'flat': '1*', 'zero_g': ('E', '-'), 'light': '<', 'massage_toggle': 'o'}),
-    ('W', 'Y2RM', {'back': ('$0024', '%0025'), 'legs': ('&0026', "'0027"), 'zero_g': ('E0045', '-002D'), 'light': '<003C', 'massage_toggle': 'o006F'}),
+    ('ABIL', 'Y2RM', {'back': ('$', '%'), 'legs': ('&', "'"), 'flat': '1*', 'zero_g': ('E', 'f'), 'light': '<', 'massage_toggle': 'o'}),
+    ('W', 'Y2RM', {'back': ('$0024', '%0025'), 'legs': ('&0026', "'0027"), 'zero_g': ('E0045', 'f0066'), 'light': '<003C', 'massage_toggle': 'o006F'}),
     ('AB', 'Y3RM', {'back': ('$', '%'), 'legs': ('&', "'"), 'back_legs': (')', '*'), 'bed_tilt': ('?', '@'), 'flat': '1*', 'zero_g': ('E', 'f'), 'tv': ('X', 'd'), 'light': '<', 'head_massage_up': 'L', 'head_massage_down': 'M', 'foot_massage_up': 'N', 'foot_massage_down': 'O', 'massage_off': '_'}),
     ('IL', 'Y3RM', {'back': ('$', '%'), 'legs': ('&', "'"), 'back_legs': (')', '*'), 'bed_tilt': ('?', '@'), 'flat': '1*', 'zero_g': ('E', 'f'), 'tv': ('X', 'd'), 'light': '<', 'head_massage_up': 'L', 'head_massage_down': 'M', 'foot_massage_up': 'N', 'foot_massage_down': 'O', 'massage_off': 'Z'}),
     ('W', 'Y3RM', {'back': ('$0024', '%0025'), 'legs': ('&0026', "'0027"), 'back_legs': (')0029', '*002A'), 'bed_tilt': ('?003F', '@0040'), 'flat': '10031', 'zero_g': ('E0045', 'f0066'), 'tv': ('X0058', 'd0064'), 'light': '<003C', 'head_massage_up': 'L004C', 'head_massage_down': 'M004D', 'foot_massage_up': 'N004E', 'foot_massage_down': 'O004F', 'massage_off': '_005F'}),

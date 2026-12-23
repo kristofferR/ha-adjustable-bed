@@ -16,6 +16,7 @@ from ...card import CARD_AUDIO, CARD_LIGHTING
 from ...codec import richmat as codec
 from ...command_scheduler import (
     Delivery,
+    admit_frame,
     current_command_context,
     delivered,
     note_frame_skipped,
@@ -444,6 +445,8 @@ class ThriveSleepController(ProfileExecution[ThriveSleepProfile], BedController)
             )
             if before_write is not None:
                 before_write()
+            if count:
+                admit_frame(cancel)
             submitted = True
             await link.client.write_gatt_char(link.write, packet, response=response)
             self._live(link)

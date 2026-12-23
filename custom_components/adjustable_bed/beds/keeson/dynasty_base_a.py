@@ -15,7 +15,12 @@ from homeassistant.util import dt as dt_util
 from ...alarm import AlarmCapability, AlarmRequest
 from ...card import CARD_MASSAGE, CARD_MASSAGE_TIMER, CARD_PRESETS
 from ...codec import keeson as codec
-from ...command_scheduler import CommandContext, current_command_context, note_frame_skipped
+from ...command_scheduler import (
+    CommandContext,
+    current_command_context,
+    note_frame_skipped,
+    recheck_next_frame,
+)
 from ...const import CONF_PROTOCOL_VARIANT
 from ...controller_state import StateKey
 from ...errors import invalid
@@ -526,6 +531,7 @@ class DynastyBaseAController(KeesonController):
                 packet = app.alarm(alarm.hour, alarm.minute, days, app.WAKE[alarm.wake_action])
                 await self.write_command(codec.clock(dt_util.now()), _expected=link)
                 await _wait_unless_cancelled(self._coordinator.cancel_command, app.ALARM_DELAY_S)
+                recheck_next_frame()
                 await self.write_command(packet, _expected=link)
             else:
                 await self.write_command(

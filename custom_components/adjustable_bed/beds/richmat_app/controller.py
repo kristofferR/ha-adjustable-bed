@@ -15,7 +15,7 @@ from homeassistant.util import dt as dt_util
 
 from ...card import CARD_CLIMATE, CARD_CONTROLLED_SIDE, CARD_HIDDEN
 from ...codec import richmat as codec
-from ...command_scheduler import note_frame_skipped, note_frame_written
+from ...command_scheduler import admit_frame, note_frame_skipped, note_frame_written
 from ...controller_state import StateKey
 from ...profiles.richmat import GARVEE_VARIANT, RICHMAT_APP, RichmatProfile
 from ...state_keys import HEAT_LEVEL, MASSAGE_TIMER_MINUTES, massage_intensity
@@ -274,6 +274,7 @@ class RichmatAppController(ProfileExecution[RichmatProfile], BedController):
             if admit is not None and not admit():
                 note_frame_skipped()
                 return False
+            admit_frame(cancel)
             self._last_write = monotonic()
             response = "write-without-response" not in link.tx.properties
             self._coordinator.record_command_trace(

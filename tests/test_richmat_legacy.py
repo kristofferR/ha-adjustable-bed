@@ -15,6 +15,7 @@ from custom_components.adjustable_bed.beds.richmat_legacy import controller as b
 from custom_components.adjustable_bed.beds.richmat_legacy.protocol import LocalState, begin, packet
 from custom_components.adjustable_bed.profile_id import resolve_profile_id
 from custom_components.adjustable_bed.profiles.richmat_legacy import (
+    app_profiles,
     choices,
     matching_profile,
     profiles,
@@ -24,6 +25,8 @@ from tests.test_casper_base import char, frames
 from tests.test_controller_contract import _FactoryCoordinator
 
 OLDER_APPS = ("sleep_evolution", "wsilver_legacy")
+# What the apps send. test_richmat_ascii_apps.py lists every key corrected since.
+AS_APP = app_profiles()
 OLDER_KEYS = [
     key for key, profile in profiles().items() if profile.app in OLDER_APPS and not profile.strict
 ]
@@ -88,7 +91,7 @@ def test_silver_all_frozen_temporal_cases(row):
     p = row["inputs"]
     v = next(v for v in ACCEPTED["silver"]["variants"] if v["id"] == p["variant"])
     code = "BE" if p["variant"] == "YtMassageActivity" else v["selector"][0]
-    profile = profiles()["wsilver_legacy:" + code]
+    profile = AS_APP["wsilver_legacy:" + code]
     key = ("massage_" if p["variant"] == "YtMassageActivity" else "") + p["field"]
     action = profile.action(key)
     axis = action.states.index(str(p["state"])) if "state" in p else 0
@@ -145,7 +148,7 @@ def test_sleepevolution_all_frozen_temporal_cases(row):
         )
     assert (
         phase_frames(
-            profiles()["sleep_evolution:" + code],
+            AS_APP["sleep_evolution:" + code],
             key,
             p.get("ticks", 0),
             axis=axis,
@@ -163,7 +166,7 @@ def test_every_accepted_reachable_registration_and_phase_is_shipped(app, member)
     for row in rows:
         code = "BE" if row["profile"] == "BE_massage" else row["profile"]
         key = ("massage_" if row["profile"] == "BE_massage" else "") + row["key"]
-        action = profiles()[f"{app}:{code}"].action(key)
+        action = AS_APP[f"{app}:{code}"].action(key)
         for state, expected in row["branches"].items():
             branch = dict(action.branches)[state]
             assert list(branch.writes) == expected.get("strings", expected.get("sends"))

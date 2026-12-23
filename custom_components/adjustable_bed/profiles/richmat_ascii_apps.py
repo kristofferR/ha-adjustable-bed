@@ -27,8 +27,8 @@ _RECALLS: Final = frozenset({
     "post1", "post2", "post3", "compound posture pictogram hufu",
     "compound posture pictogram hufd", "compound posture pictogram hdfu",
 })
-# Keys whose effect on the bed no screen states: a letter P, and what the bed is
-# sent while the phone's own lamp is on.
+# Keys whose effect on the bed no screen states: MLILY's letter P, and what the bed
+# is sent while the phone's own lamp is on.
 _UNKNOWN: Final = frozenset({"p", "flashlight"})
 # Keys that overwrite a position or wipe the remote's settings.
 _DESTRUCTIVE: Final = frozenset({"factory reset", "set position", "save to memory 1", "save to memory 2"})
@@ -38,10 +38,6 @@ _Changes = Mapping[str, Mapping[str, Any]]
 
 def _labels(**labels: str) -> dict[str, dict[str, Any]]:
     return {key: {"label": label} for key, label in labels.items()}
-
-
-def _up_down(up: str, down: str, name: str) -> dict[str, dict[str, Any]]:
-    return _labels(**{up: f"{name} up", down: f"{name} down"})
 
 
 def _marked(action: Action) -> Action:
@@ -107,29 +103,10 @@ _MLILY_CODES: Final = (
     "LP", "P9", "R5", "S9", "TH", "ON", "TL", "T3", "T4", "TW", "TZ", "U1", "U2", "W2", "Y2", "Y3",
     "BE", "Z4",
 )
-# These keys store under another slot's key: A2 swaps memories 2 and 3, and the
-# others store zero gravity as memory 3. They recall and never store.
-_RECALL_ONLY: Final[dict[str, Any]] = {"branches": (), "states": ()}
-# The key pictures show foot up on 25 and head down on 26. The key names and
-# every other screen say the opposite, so neither is a cover direction.
-_UNSETTLED: Final = _labels(hddn="Head down or foot up", ftup="Foot up or head down")
-_PILLOW_TILT: Final = _up_down("h26_tiltup", "h26_tiltdn", "Head tilt")
-_PILLOW: Final = _up_down("h26_mema", "h26_memb", "Pillow")
 _MLILY_CHANGES: Final[dict[str, _Changes]] = {
-    "A2": {"h26_tv": _RECALL_ONLY, "h26_zg": _RECALL_ONLY},
-    "U1": {"h26_zg": _RECALL_ONLY},
-    "U2": {"h26_zg": _RECALL_ONLY},
-    "Y2": {"iv_post8": _RECALL_ONLY},
-    "M3": _PILLOW_TILT,
-    "Mr": _PILLOW_TILT,
-    "Ms": _PILLOW_TILT,
-    "M4": _PILLOW,
-    "T4": _PILLOW,
-    "BE": _up_down("h26_lrup", "h26_lrdn", "Pillow"),
-    "TH": {**_UNSETTLED, **_up_down("syup", "sydn", "Head and foot")},
     "ON": {
-        **_UNSETTLED,
-        "syup": {"label": "FLAT", "motion": False},
+        "syup": {"motion": False},
+        # What P does is not stated, so the action runs it without an entity.
         "sydn": {"label": "P", "motion": False},
     },
     "LP": _labels(set="Set position"),
@@ -220,7 +197,7 @@ def _wsilver(shipped: Mapping[str, LegacyProfile]) -> list[LegacyProfile]:
         adopt("A6"),
         _profile(app, "T1", (("T1", 0, 100),), _T1),
         adopt("U3"),
-        _split_light(adopt("U5", _up_down("neckinc", "neckdec", "Pillow"))),
+        _split_light(adopt("U5")),
         adopt("X1"),
     ]
 
@@ -236,7 +213,9 @@ _RMCONTROL_MOTION: Final = {
 }
 _RMCONTROL_LABELS: Final = {
     **_RMCONTROL_MOTION,
-    "flat": "Flat", "lounge": "Lounge", "tv": "TV", "zero_g": "Zero gravity", "p": "P",
+    "flat": "Flat", "lounge": "Lounge", "tv": "TV", "zero_g": "Zero gravity",
+    # Pictured P on ON. The vendor's later apps name its code "massage off (old)".
+    "p": "Massage off",
     "head_up_feet_down": "compound posture pictogram hufd",
     "head_up_feet_up": "compound posture pictogram hufu",
     "head_down_feet_up": "compound posture pictogram hdfu",

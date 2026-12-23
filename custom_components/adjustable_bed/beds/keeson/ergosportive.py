@@ -15,7 +15,7 @@ from homeassistant.components.binary_sensor import BinarySensorDeviceClass
 from homeassistant.components.sensor import SensorStateClass
 from homeassistant.util import dt as dt_util
 
-from ...alarm import ALARM_WRITE_ADMISSION, AlarmCapability, AlarmRequest
+from ...alarm import AlarmCapability, AlarmRequest
 from ...app_session import app_session
 from ...card import CARD_LIGHTING, CARD_MASSAGE_TIMER
 from ...codec import ergosportive_settings as settings
@@ -977,7 +977,6 @@ class ErgoSportiveController(ProfileExecution[app.Profile], BedController):
         edition = self._alarm_edition
         assert edition is not None
         extended = edition != app.AlarmEdition.LEGACY
-        admission = ALARM_WRITE_ADMISSION.get()
         frame = settings.clear_alarm(alarm.slot, extended=extended)
         if alarm.enabled:
             effects = app.ALARM_LIGHT_EFFECTS[edition]
@@ -990,8 +989,6 @@ class ErgoSportiveController(ProfileExecution[app.Profile], BedController):
             )
 
         def admit() -> None:
-            if admission is not None:
-                admission()
             if self._alarm_edition is not edition:
                 raise invalid("bed_changed")
             self._expect_settings_clock()

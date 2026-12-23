@@ -11,7 +11,12 @@ from homeassistant.util import dt as dt_util
 
 from ...alarm import AlarmCapability, AlarmRequest
 from ...card import CARD_MASSAGE, CARD_UTILITY
-from ...command_scheduler import note_frame_skipped, note_frame_written
+from ...command_scheduler import (
+    admit_frame,
+    note_frame_skipped,
+    note_frame_written,
+    recheck_next_frame,
+)
 from ...controller_state import StateKey
 from ...execution import ExecutionCapabilities
 from ...profiles.okin_nframe import ESHINE_PROFILES, ESHINE_REFRESH_MS
@@ -371,6 +376,7 @@ class EshineOkinController(BedController):
                 if cancel.is_set():
                     note_frame_skipped()
                     return
+                admit_frame(cancel)
                 await session.client.write_gatt_char(session.write, command, response=False)
                 note_frame_written(cancel)
 
@@ -533,6 +539,7 @@ class EshineOkinController(BedController):
         # The app sets the bed clock before an alarm it turns on.
         if alarm.enabled:
             await self.sync_clock()
+            recheck_next_frame()
         await super().configure_alarm(alarm)
 
     async def configure_clock_alarm(

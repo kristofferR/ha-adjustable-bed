@@ -16,6 +16,7 @@ from homeassistant.util import dt as dt_util
 
 from ...alarm import AlarmCapability
 from ...codec import okin_nframe as codec
+from ...command_scheduler import recheck_next_frame
 from ...const import (
     CONF_BLE_BOND_ESTABLISHED,
     CONF_ZSERIES_ALARM_AVAILABLE,
@@ -1086,6 +1087,7 @@ class ZSeriesController(OkinBeddingAppController):
         )
         # The page always syncs the clock when it opens, before the switch.
         await self.write_command(clock_frame(now))
+        recheck_next_frame()
         await self.write_command(frame)
         await self._query_alarm()
 

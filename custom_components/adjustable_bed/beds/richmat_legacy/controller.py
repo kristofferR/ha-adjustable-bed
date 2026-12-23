@@ -57,15 +57,12 @@ _NAMES: Final = {
     "double up arrows": "Head and foot up", "double down arrows": "Head and foot down",
     "upper-bed segment up pictogram": "Upper Section Up",
     "upper-bed segment down pictogram": "Upper Section Down",
-    "lower-bed segment up pictogram": "Lower Section Up",
-    "lower-bed segment down pictogram": "Lower Section Down",
     "whole-bed tilt up pictogram": "Tilt Up", "whole-bed tilt down pictogram": "Tilt Down",
     "head up": "Head Up", "head down": "Head Down", "foot up": "Foot Up", "foot down": "Foot Down",
     "lumbar up": "Lumbar Up", "lumbar down": "Lumbar Down",
     "tilt up": "Tilt Up", "tilt down": "Tilt Down",
     "zg up": "Zero Gravity Up", "zg down": "Zero Gravity Down",
     "head rest up": "Head Rest Up", "head rest down": "Head Rest Down",
-    "additional up arrow": "Extra Up", "additional down arrow": "Extra Down",
     "compound posture pictogram hufu": "Head Up Foot Up",
     "compound posture pictogram hufd": "Head Up Foot Down",
     "compound posture pictogram hdfu": "Head Down Foot Up",
@@ -139,6 +136,7 @@ _MH_WORDING: Final = {
 _PRESET_NAMES: Final = frozenset({
     "Flat", "Lounge", "TV", "Read/TV", "Relax", "Zero Gravity", "Anti-Snore",
     "Memory", "Memory 1", "Memory 2", "Memory 3", "Position 1", "Position 2", "Position 3",
+    "Position P",
 })
 
 
@@ -508,7 +506,7 @@ class RichmatLegacyController(SingleByteController[LegacyProfile]):
                         label = ("Save to " if name.startswith("Memory") else "Save ") + shown
                     if program or label.startswith("Save "):
                         kind: Kind | None = Kind.SAVE
-                    elif action.motion:
+                    elif action.motion and name not in _PRESET_NAMES:
                         kind = Kind.MOTOR
                     elif zero_g:
                         # V1 has a separate Memory key beside the numbered slots.

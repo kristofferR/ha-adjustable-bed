@@ -62,41 +62,46 @@ MOTION_LABELS: Final = {
     "CB": "Head down",
     "PC": "Legs up",
     "PB": "Legs down",
-    "": "Stopped",
 }
 TIME: Final = StateKey[str | None]("ativita_alarm_time")
 DAYS: Final = tuple(
     StateKey[bool | None](f"ativita_alarm_{day}")
     for day in ("monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday")
 )
+REPEAT: Final = StateKey[bool | None]("ativita_alarm_repeat")
 CAPABILITIES: Final = StateKey[tuple[str, ...]]("ativita_controls")
 LIGHT_PROMPT: Final = StateKey[bool]("ativita_light_prompt")
 INFINITE: Final = StateKey[bool]("ativita_infinite")
 ROUTINE: Final = StateKey[str | None]("ativita_routine")
 
 
-def labels(key: str, status: wire.Status) -> tuple[str, ...]:
+def labels(key: str, status: wire.Status, profile: app.AtivitaProfile) -> tuple[str, ...]:
     if key in ("F", "@U", "audio_side"):
         return app.SIDES
     if key == "O":
         return app.COLORS
     if key == "L" and status.unit == "H":
         return tuple(f"{n} h" for n in app.QUANTICA["H"])
-    return tuple(f"{n} min" for n in (app.QUANTICA["M"] if key == "L" else app.TIMERS[key]))
+    return tuple(f"{n} min" for n in (app.QUANTICA["M"] if key == "L" else profile.timers[key]))
 
 
 def level_key(key: str, status: wire.Status) -> StateKey[int | None]:
     return LEVELS["sensitivity" if key == "H" and status.values["V"] == 2 else key]
 
 
-def changed(status: wire.Status, key: str) -> list[StateUpdate]:
+def motion_label(status: wire.Status, bank: str) -> str:
+    moving = [MOTION_LABELS[direction] for direction in status.running[bank]]
+    return ", ".join(moving).capitalize() or "Stopped"
+
+
+def changed(status: wire.Status, key: str, profile: app.AtivitaProfile) -> list[StateUpdate]:
     """Only report the fields touched by this event. Defaults are for building edits."""
     if key in MOTION:
-        return (
-            [MOTION[key](MOTION_LABELS[status.active[key]])]
-            if key not in status.hidden
-            else [MOTION[key](None)]
-        )
+        if key in status.hidden:
+            return [MOTION[key](None)]
+        return [MOTION[key](motion_label(status, key))] if key in status.running else []
+    if key == "RRE":
+        return [REPEAT(status.repeat)]
     if key.startswith("W") and key[1:] in POWER:
         return [POWER[key[1:]](status.enabled[key[1:]])]
     if key == "WM":
@@ -135,7 +140,7 @@ def changed(status: wire.Status, key: str) -> list[StateUpdate]:
         return [LIGHT_TIMER_OPTION(f"{value} min" if value is not None else None)]
     if key in OPTIONS:
         if key in ("F", "@U", "O"):
-            options = labels(key, status)
+            options = labels(key, status, profile)
             label = options[value - 1] if value is not None and 1 <= value <= len(options) else None
         else:
             unit = "h" if key == "L" and status.unit == "H" else "min"

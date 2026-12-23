@@ -156,6 +156,7 @@ class AdjustableBedMediaPlayer(AdjustableBedEntity, MediaPlayerEntity):
         keys = (
             spec.power_key,
             spec.playing_key,
+            spec.title_key,
             spec.volume_key,
             spec.repeat_key,
             spec.source_key,
@@ -200,6 +201,10 @@ class AdjustableBedMediaPlayer(AdjustableBedEntity, MediaPlayerEntity):
         if self._spec.power_key is None and self.volume_level is not None:
             return MediaPlayerState.ON
         return None
+
+    @property
+    def media_title(self) -> str | None:
+        return self._reported(self._spec.title_key, str)
 
     @property
     def volume_level(self) -> float | None:

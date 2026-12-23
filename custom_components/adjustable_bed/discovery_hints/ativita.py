@@ -1,5 +1,12 @@
-"""Ativitá family apps list named peripherals. Select the app and address explicitly."""
+"""Ativitá family discovery hints.
 
-from ._hints import Hint
+The apps list every named device and never read its services. Countless other
+devices share FFE0, so it starts no discovery of its own and names no app.
+Reconfigure offers the family for a bed with this service, and the user picks.
+"""
 
-HINTS: tuple[Hint, ...] = ()
+from ..codec.ativita import SERVICE
+from ..const import ATIVITA_BED_TYPES
+from ._hints import Hint, services
+
+HINTS: tuple[Hint, ...] = (*services(SERVICE, bed_types=ATIVITA_BED_TYPES),)

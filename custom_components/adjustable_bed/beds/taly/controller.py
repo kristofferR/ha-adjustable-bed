@@ -1293,17 +1293,7 @@ class TalyController(TalyTransport):
     async def configure_alarm(self, alarm: AlarmRequest) -> None:
         await self.bed_alarm(alarm)
 
-    async def configure_checked_alarm(
-        self, alarm: AlarmRequest, check_admission: Callable[[], None]
-    ) -> None:
-        await self.bed_alarm(alarm, check_admission=check_admission)
-
-    async def bed_alarm(
-        self,
-        alarm: AlarmRequest,
-        *,
-        check_admission: Callable[[], None] | None = None,
-    ) -> None:
+    async def bed_alarm(self, alarm: AlarmRequest) -> None:
         target = self._broadcast_bed()
         if target is None:
             raise invalid("taly_target_unavailable")
@@ -1336,7 +1326,6 @@ class TalyController(TalyTransport):
                 (self.scope, target.scope, wire.BROADCAST),
                 lambda reply: reply.is_kind(Family.SHORT, 0, 4) and wire.bed_alarm(reply) is not None,
                 validate=validate,
-                on_admit=check_admission,
             )
 
     @property
