@@ -626,9 +626,40 @@ async def test_ha_hold_bounds_the_entire_neutral_tail(hass, monkeypatch):
             assert frames[:3] == [codec.frame(1)] * 3
             assert 1 < len(frames[3:]) < 11
             assert all(frame == codec.frame(0) for frame in frames[3:])
+            # Stop is still unconfirmed, but it goes out.
             with pytest.raises(BedNotConnectedError):
                 await _call(hass, "stop_all", device)
-            assert [payload for _, uuid, _, payload in rec.events if uuid == codec.WRITE_UUID] == frames
+            later = [payload for _, uuid, _, payload in rec.events if uuid == codec.WRITE_UUID][len(frames):]
+            assert later and set(later) == {codec.frame(0)}
+    finally:
+        await coordinator.async_shutdown()
+
+
+async def test_ha_hold_releases_after_a_key_nobody_answered(hass, monkeypatch):
+    from custom_components.adjustable_bed.beds import okin_remote_bts
+
+    client, rec, clock = receiver(css=False)
+    coordinator, controller, device = await _live_bed(hass, client)
+    write = client.write_gatt_char
+
+    async def silent_key(char, payload, *, response):
+        await write(char, payload, response=response)
+        if payload == codec.frame(1):
+            await asyncio.Event().wait()
+
+    monkeypatch.setattr(okin_remote_bts, "_WRITE_TIMEOUT", 0.2)
+    monkeypatch.setattr(client, "write_gatt_char", silent_key)
+    rec.events.clear()
+    try:
+        with virtual_time(clock):
+            with pytest.raises(BedNotConnectedError) as unconfirmed:
+                await _call(hass, "hold_control", device, control="back_up", duration=0.1)
+            assert unconfirmed.value.translation_key == "okin_remote_bts_stop_unconfirmed"
+            frames = [payload for _, uuid, _, payload in rec.events if uuid == codec.WRITE_UUID]
+            assert frames[0] == codec.frame(1)
+            assert len(frames) > 10 and set(frames[1:]) == {codec.frame(0)}
+            # The next movement gets a new connection.
+            assert controller.requires_connection_reset
     finally:
         await coordinator.async_shutdown()
 

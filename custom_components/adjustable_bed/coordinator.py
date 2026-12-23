@@ -2335,7 +2335,12 @@ class AdjustableBedCoordinator(
                             raise cleanup_error from stop_error
                     raise cleanup_error
             if self.okin_legacy_stop_unconfirmed:
-                raise BedNotConnectedError("okin_legacy_write_unconfirmed")
+                unconfirmed = BedNotConnectedError("okin_legacy_write_unconfirmed")
+                try:
+                    await stop()
+                except Exception as stop_error:
+                    raise unconfirmed from stop_error
+                raise unconfirmed
             if async_get_connect_lock(self.hass, self.address).proxy_disconnect_pending:
                 raise BedNotConnectedError("bed_stop_unconfirmed")
             await stop()
