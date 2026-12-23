@@ -58,6 +58,7 @@ from .entity_specs import (
     MotorControlSpec,
     PositionNumberSpec,
 )
+from .running_position import RunningPosition
 
 if TYPE_CHECKING:
     from bleak.backends.characteristic import BleakGATTCharacteristic
@@ -370,8 +371,40 @@ class SleepStarCommands:
     QUERY_ALARMS = wrap_control_box(star.request(0xC0))
 
 
-class SleepStarController(BedController):
+class SleepStarController(RunningPosition):
     """Controller for SleepSpa S9000AI ``SLEEPSTAR`` devices."""
+
+    position_frames = frozenset(
+        {
+            SleepStarCommands.PRESET_FLAT,
+            SleepStarCommands.PRESET_TV,
+            SleepStarCommands.PRESET_ZERO_G,
+            SleepStarCommands.PRESET_ANTI_SNORE,
+            SleepStarCommands.PRESET_LOUNGE,
+            *SleepStarCommands.MEMORY_PRESETS,
+            *(
+                wrap_control_box(star.position_target(zone, target))
+                for zone in range(5)
+                for target in range(101)
+            ),
+        }
+    )
+    motor_frames = frozenset(
+        {
+            SleepStarCommands.HEAD_UP,
+            SleepStarCommands.HEAD_DOWN,
+            SleepStarCommands.FEET_UP,
+            SleepStarCommands.FEET_DOWN,
+            SleepStarCommands.LUMBAR_UP,
+            SleepStarCommands.LUMBAR_DOWN,
+            SleepStarCommands.PART4_UP,
+            SleepStarCommands.PART4_DOWN,
+            SleepStarCommands.PART5_UP,
+            SleepStarCommands.PART5_DOWN,
+            SleepStarCommands.HEAD_FEET_UP,
+            SleepStarCommands.HEAD_FEET_DOWN,
+        }
+    )
 
     def __init__(
         self,
@@ -1245,6 +1278,17 @@ class SleepStarController(BedController):
         """Send STOP with a fresh cancellation event."""
         await self.write_command(SleepStarCommands.STOP, cancel_event=asyncio.Event())
 
+    async def stop_all(self) -> None:
+        """Stop, and end a position the bed runs by itself.
+
+        The app's library knows an interrupt command, but the app has no code that sends
+        it. Its STOP only lets a key go, so a motor key goes first.
+        """
+        await self._press_then_stop(
+            lambda: self.write_command(SleepStarCommands.HEAD_UP, cancel_event=asyncio.Event()),
+            self._send_stop,
+        )
+
     async def move_head_up(self) -> None:
         """Raise the head actuator and guarantee STOP."""
         await self._move_with_stop(SleepStarCommands.HEAD_UP)
@@ -1255,7 +1299,7 @@ class SleepStarController(BedController):
 
     async def move_head_stop(self) -> None:
         """Stop head movement through the shared STOP packet."""
-        await self._send_stop()
+        await self.stop_all()
 
     async def move_back_up(self) -> None:
         """Raise the head actuator through the legacy back alias."""
@@ -1267,7 +1311,7 @@ class SleepStarController(BedController):
 
     async def move_back_stop(self) -> None:
         """Stop the legacy back alias through shared STOP."""
-        await self._send_stop()
+        await self.stop_all()
 
     async def move_feet_up(self) -> None:
         """Raise the feet actuator and guarantee STOP."""
@@ -1279,7 +1323,7 @@ class SleepStarController(BedController):
 
     async def move_feet_stop(self) -> None:
         """Stop feet movement through the shared STOP packet."""
-        await self._send_stop()
+        await self.stop_all()
 
     async def move_legs_up(self) -> None:
         """Raise the feet actuator through the legacy legs alias."""
@@ -1291,7 +1335,7 @@ class SleepStarController(BedController):
 
     async def move_legs_stop(self) -> None:
         """Stop the legacy legs alias through shared STOP."""
-        await self._send_stop()
+        await self.stop_all()
 
     async def move_lumbar_up(self) -> None:
         """Raise the lumbar actuator and guarantee STOP."""
@@ -1303,7 +1347,7 @@ class SleepStarController(BedController):
 
     async def move_lumbar_stop(self) -> None:
         """Stop lumbar movement through the shared STOP packet."""
-        await self._send_stop()
+        await self.stop_all()
 
     async def move_part4_up(self) -> None:
         """Raise the app's generic Part 4 actuator."""
@@ -1315,7 +1359,7 @@ class SleepStarController(BedController):
 
     async def move_part4_stop(self) -> None:
         """Stop Part 4 through the shared STOP packet."""
-        await self._send_stop()
+        await self.stop_all()
 
     async def move_part5_up(self) -> None:
         """Raise the app's generic Part 5 actuator."""
@@ -1327,7 +1371,7 @@ class SleepStarController(BedController):
 
     async def move_part5_stop(self) -> None:
         """Stop Part 5 through the shared STOP packet."""
-        await self._send_stop()
+        await self.stop_all()
 
     # Use base-class optional method names for generic motor entity dispatch,
     # without claiming physical neck/pillow semantics in the exposed labels.
@@ -1354,10 +1398,6 @@ class SleepStarController(BedController):
     async def move_pillow_stop(self) -> None:
         """Dispatch Auxiliary 2 STOP through the generic entity hook."""
         await self.move_part5_stop()
-
-    async def stop_all(self) -> None:
-        """Stop all actuators with the shared wrapped STOP packet."""
-        await self._send_stop()
 
     async def preset_both_up(self) -> None:
         """Raise head and feet together and guarantee STOP."""

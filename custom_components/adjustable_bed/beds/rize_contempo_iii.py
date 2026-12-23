@@ -371,6 +371,16 @@ class _IFlexController(Okin5ASessionController):
         except WriteEnded:
             return
 
+    async def _tap_head_up(self) -> None:
+        # An unanswered write bars new keys, never a Stop.
+        await self._write_frame(
+            self._live(release=True), self.profile.frame("head_up"), asyncio.Event(), release=True,
+        )
+
+    async def stop_all(self) -> None:
+        if not CONTROLLER_GESTURE_RELEASE.get():
+            await super().stop_all()
+
     async def _recall(self, action: Action) -> None:
         await self._send(action)
 

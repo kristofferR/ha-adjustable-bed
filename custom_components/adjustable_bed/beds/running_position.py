@@ -7,11 +7,12 @@ Their apps end it with an interrupt command, or an owner ends it with a motor ke
 from __future__ import annotations
 
 import asyncio
+import contextlib
 from collections.abc import Awaitable, Callable
 from typing import Any, ClassVar
 
 from .base import CONTROLLER_GESTURE_RELEASE, BedController
-from .cancellation import attempt_all, settled
+from .cancellation import settled
 
 type _Send = Callable[[], Awaitable[object]]
 
@@ -85,7 +86,7 @@ class RunningPosition(BedController):
             finally:
                 self._coordinator.position_started_at = started
 
-        await settled(attempt_all((press, stop)))
+        await settled(_send_both(press, stop))
 
     async def _stop_then_interrupt(self, stop: _Send, interrupt: _Send) -> None:
         """Send the app's interrupt command last.
@@ -94,7 +95,18 @@ class RunningPosition(BedController):
         (#372). If a recall never got its release, this STOP starts it, so the
         interrupt has to follow.
         """
-        await settled(attempt_all((stop, interrupt)))
+        await settled(_send_both(stop, interrupt))
+
+
+async def _send_both(first: _Send, second: _Send) -> None:
+    """Try the second even when the first fails, whatever the reason. Report the first failure."""
+    try:
+        await first()
+    except Exception:
+        with contextlib.suppress(Exception):
+            await second()
+        raise
+    await second()
 
 
 def _both(

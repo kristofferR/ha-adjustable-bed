@@ -12,7 +12,7 @@ from custom_components.adjustable_bed.beds.serenity.controller import SerenityCo
 
 
 def make_controller(properties=("write",)) -> SerenityController:
-    coordinator = MagicMock()
+    coordinator = MagicMock(position_started_at=None)
     coordinator.address = "AA:BB:CC:DD:EE:FF"
     coordinator.cancel_command = asyncio.Event()
     coordinator.motor_pulse_count = 2

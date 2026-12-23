@@ -19,8 +19,9 @@ from typing import TYPE_CHECKING, Final
 from bleak.exc import BleakError
 
 from ..command_scheduler import note_frame_skipped, note_write_not_counted
-from ..profiles.okin_5a import OKIN_7BYTE, Action, Okin5AProfile
-from .base import BedController, ProfileExecution
+from ..profiles.okin_5a import MOTORS, OKIN_7BYTE, POSITIONS, Action, Okin5AProfile
+from .base import ProfileExecution
+from .running_position import RunningPosition
 
 if TYPE_CHECKING:
     from ..coordinator import AdjustableBedCoordinator
@@ -30,7 +31,7 @@ _LOGGER = logging.getLogger(__name__)
 _MEMORY: Final[dict[int, Action]] = {1: "memory_1", 2: "memory_2"}
 
 
-class Okin7ByteController(ProfileExecution[Okin5AProfile], BedController):
+class Okin7ByteController(ProfileExecution[Okin5AProfile], RunningPosition):
     """Controller for beds using the Okin 5A key frame."""
 
     def __init__(
@@ -40,6 +41,8 @@ class Okin7ByteController(ProfileExecution[Okin5AProfile], BedController):
     ) -> None:
         super().__init__(coordinator)
         self.profile = profile
+        self.position_frames = profile.frames_of(POSITIONS)
+        self.motor_frames = profile.frames_of(MOTORS)
         self._initialized: bool = not profile.wake
 
     @property
@@ -179,7 +182,7 @@ class Okin7ByteController(ProfileExecution[Okin5AProfile], BedController):
         await self._move("head_down")
 
     async def move_head_stop(self) -> None:
-        await self._send_stop()
+        await self.stop_all()
 
     async def move_feet_up(self) -> None:
         await self._move("feet_up")
@@ -188,7 +191,7 @@ class Okin7ByteController(ProfileExecution[Okin5AProfile], BedController):
         await self._move("feet_down")
 
     async def move_feet_stop(self) -> None:
-        await self._send_stop()
+        await self.stop_all()
 
     async def move_back_up(self) -> None:
         await self.move_head_up()
@@ -215,7 +218,7 @@ class Okin7ByteController(ProfileExecution[Okin5AProfile], BedController):
         await self._move("lumbar_down")
 
     async def move_lumbar_stop(self) -> None:
-        await self._send_stop()
+        await self.stop_all()
 
     # Preset positions
     async def preset_flat(self) -> None:
@@ -249,7 +252,16 @@ class Okin7ByteController(ProfileExecution[Okin5AProfile], BedController):
         )
 
     async def stop_all(self) -> None:
-        await self._send_stop()
+        """Stop, and end a position the box runs by itself.
+
+        STOP only lets a key go. None of these apps has another command to stop the
+        bed, and on a Sealy Element with these frames a motor key ended a preset that
+        ignored STOP.
+        """
+        await self._press_then_stop(self._tap_head_up, self._send_stop)
+
+    async def _tap_head_up(self) -> None:
+        await self.write_command(self.profile.frame("head_up"), cancel_event=asyncio.Event())
 
     # Massage controls
     async def massage_toggle(self) -> None:

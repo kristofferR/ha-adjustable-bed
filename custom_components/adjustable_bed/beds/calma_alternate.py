@@ -65,11 +65,20 @@ class CalmaAlternateController(CalmaUartController):
         self._config_pending: set[int] = set()
         self._config_task: asyncio.Task[None] | None = None
         self._config_retry: asyncio.TimerHandle | None = None
-        self.stop_frame = self._motion("stop")
+        self._use_dialect()
 
     @property
     def execution(self) -> ExecutionCapabilities:
         return _LATCHED if self.receiver is Receiver.CB37 else calma.EXECUTION
+
+    def _use_dialect(self) -> None:
+        self.stop_frame = self._motion("stop")
+        self.position_frames = frozenset({self._motion("flat")})
+        self.motor_frames = frozenset(self._motion(control) for control in calma.MOVEMENT)
+        # The app's library has an interrupt command, but nothing in the app sends it. On
+        # CB37 STOP is a command of its own, and a motor key runs on until it arrives.
+        if self.receiver not in (Receiver.CB37, Receiver.ELEVATE):
+            self.tap_frame = self._motion("motor_1_out")
 
     def _motion(self, control: str) -> bytes:
         return calma.alternate_motion(self.receiver, control, star=self._star)
@@ -116,7 +125,7 @@ class CalmaAlternateController(CalmaUartController):
                     manufacturer is not None
                     and (await self._read_device_info(link, manufacturer)).lower() == "star"
                 )
-                self.stop_frame = self._motion("stop")
+                self._use_dialect()
             if self._star:
                 await self._send(link, okin_5a.WAKE, cancel, track=False)
             if self.receiver is not Receiver.ELEVATE and not self.receiver.alarms:

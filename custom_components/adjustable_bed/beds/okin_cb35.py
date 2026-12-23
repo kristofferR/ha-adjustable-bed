@@ -18,16 +18,14 @@ See ``docs/beds/okin-5a.md``.
 
 from __future__ import annotations
 
-import asyncio
 import logging
-from typing import TYPE_CHECKING, Final
+from typing import TYPE_CHECKING
 
 from bleak.exc import BleakError
 
-from ..profiles.okin_5a import OKIN_CB35, Action
+from ..profiles.okin_5a import OKIN_CB35
 from .entity_specs import MotorControlSpec
 from .okin_7byte import Okin7ByteController
-from .running_position import RunningPosition
 
 if TYPE_CHECKING:
     from bleak.backends.characteristic import BleakGATTCharacteristic
@@ -36,20 +34,10 @@ if TYPE_CHECKING:
 
 _LOGGER = logging.getLogger(__name__)
 
-_POSITIONS: Final[tuple[Action, ...]] = (
-    "flat", "zero_g", "anti_snore", "lounge", "tv", "incline", "memory_1", "memory_2",
-)
-_MOTORS: Final[tuple[Action, ...]] = (
-    "head_up", "head_down", "feet_up", "feet_down", "lumbar_up", "lumbar_down",
-    "neck_up", "neck_down", "hips_up", "hips_down",
-)
 
-
-class OkinCB35Controller(RunningPosition, Okin7ByteController):
+class OkinCB35Controller(Okin7ByteController):
     """The Okin 5A controller over the ``okin_cb35`` profile."""
 
-    position_frames = frozenset(OKIN_CB35.frame(action) for action in _POSITIONS)
-    motor_frames = frozenset(OKIN_CB35.frame(action) for action in _MOTORS)
     tap_hold_s = 0  # The sequence tested on the bed.
 
     def __init__(self, coordinator: AdjustableBedCoordinator) -> None:
@@ -82,24 +70,8 @@ class OkinCB35Controller(RunningPosition, Okin7ByteController):
                 repeat_delay_ms=pulse_delay,
             )
 
-    async def stop_all(self) -> None:
-        """Stop all movement.
-
-        A preset that is still driving ignores STOP, so tap a motor key first
-        while one may be in flight. Outside that window send STOP alone so an
-        idle stop does not nudge the bed.
-        """
-        await self._press_then_stop(
-            lambda: self.write_command(self.profile.frame("head_up"), cancel_event=asyncio.Event()),
-            self._send_stop,
-        )
-
     # A running preset moves every motor, and a cover's Stop has to end it as well.
-    move_head_stop = stop_all
-    move_feet_stop = stop_all
-    move_lumbar_stop = stop_all
-    move_neck_stop = stop_all
-    move_tilt_stop = stop_all
+    move_neck_stop = move_tilt_stop = Okin7ByteController.stop_all
 
     # ─── Extra capability properties ──────────────────────────────────
 
