@@ -80,6 +80,7 @@ Devices & services > Adjustable Bed** and choose **Reconfigure**.
 | Ergomotion | [Keeson](beds/keeson.md) |
 | ErgoSportive | [Keeson](beds/keeson.md) |
 | eShine | [eShine E2000 to E5000](beds/okin-nframe.md#eshine), [eShine E6000](beds/richmat.md#eshine) |
+| Fangchuibo (纺锤波) | [Fangchuibo](beds/fangchuibo.md) |
 | Fisiosonno | [Fisiosonno](beds/ativita.md#fisiosonno) |
 | FitBed | [FitBed](beds/fitbed.md) |
 | Flexispot | [Flexispot](beds/flexispot.md) |
