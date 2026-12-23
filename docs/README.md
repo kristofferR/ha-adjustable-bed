@@ -129,6 +129,7 @@ app. Every guide follows the [bed guide format](BED_GUIDE_FORMAT.md).
 | [SUTA](beds/suta.md) | SUTA Smart Home, trueMotion, King Koil (SUTA) and Zinus智能 M666 | Shared |
 | [Svane Remote](beds/svane.md) | The Svane Remote app | |
 | [Taly Sleep](beds/taly.md) | Taly frames, Trimix hubs and air chambers, Sealy Trial A12, and Taly temperature units | Shared |
+| [TEC MOON and Shindo](beds/tec-moon.md) | Massage mattresses with five programs, four zones and heat | |
 | [TiMOTION AHF](beds/timotion-ahf.md) | TiMOTION AHF | |
 | [TSI RFP](beds/tsi-rfp.md) | Five TSI RFP layouts with movement, presets, massage, routines and under-bed light | |
 | [Vibradorm](beds/vibradorm.md) | Vibradorm remotes, Caresse, Werkmeister, VMAT, Froli Control, V-MAT Basic and Lattoflex | Shared |

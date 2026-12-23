@@ -102,6 +102,12 @@ Star2 keeps its own field-tested tap timing.
 through `codec/motomotion.py`'s binary command with a zero parameter. The
 [profile](../beds/motomotion.md#cheers-z-series) holds the five remotes.
 
+TEC MOON and Shindo are one remote: all 31 frames are identical apart from the
+example unit id, so they share one bed type. Their text is the compact record
+Linx and AR Connect build, from `codec/json_record.py`, but no existing codec
+pads a record to a fixed 240-byte frame or reads their status replies.
+`codec/tec_moon.py` adds those.
+
 [Auping](../beds/auping.md) needs `codec/auping.py`. Its movement frame is four
 section positions and four speeds without a header, opcode or checksum, the side
 is the characteristic, and the alarm counts signed seconds from Monday in UTC. No
@@ -124,6 +130,7 @@ docstring names its routes and their evidence.
 | R1 Richmat 6E | `codec/richmat.py` | `profiles/richmat.py`, `profiles/gmcontrol.py`, `profiles/casper.py`, `profiles/hush.py` | [Richmat](../beds/richmat.md) | `tests/richmat_vectors.py`, `tests/gmcontrol_vectors.py`, `tests/casper_base_vectors.py`, `tests/hush_vectors.py` |
 | AI MATTRESS | `codec/stareep_mi.py` | `profiles/ai_mattress.py` | [Stareep](../beds/stareep.md#ai-mattress) | `tests/ai_mattress_vectors.py` |
 | Taly Sleep | `codec/taly.py` | `profiles/taly.py` | [Taly Sleep](../beds/taly.md) | `tests/fixtures/taly_vectors.json` |
+| TEC MOON and Shindo | `codec/tec_moon.py` on `codec/json_record.py` | `profiles/tec_moon.py` | [TEC MOON and Shindo](../beds/tec-moon.md) | `tests/tec_moon_vectors.py` |
 | S1 FFFF frame | `codec/ff_frame.py` | `profiles/ff_frame.py` | [FFFF frame](../beds/ff_frame.md) | `tests/ff_frame_vectors.py` |
 | L1 Limoss DD | `codec/limoss.py` | `profiles/limoss.py` | [Limoss](../beds/limoss.md) | `tests/limoss_vectors.py` |
 | Malouf (O2 Okin-like Malouf frames) | `codec/malouf.py` | `profiles/malouf.py` | [Malouf](../beds/malouf.md) | `tests/malouf_vectors.py` |

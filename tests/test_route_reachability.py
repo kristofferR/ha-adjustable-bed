@@ -1843,6 +1843,42 @@ def neuma_cases() -> Iterator[Case]:
         yield Case("neuma", size, scenario("neuma" if size == "queen" else "neuma:king"), rows, family_actions=adjustments)
 
 
+def _tec_moon_actions(controller: Any) -> Iterator[Operation]:
+    """The entities' own setters, with each kind of program running first."""
+    selects = {s.key: s.select_fn for s in controller.controller_select_specs}
+    program = selects["tec_moon_program"]
+    programs = ("detox", "relax", "pain_relief", "lymphatic", "muscle_release")
+    for name in programs:
+        yield f"start:{name}:off", lambda: program(controller, "off")
+        yield f"start:{name}", lambda n=name: program(controller, n)
+    for name in programs:
+        yield f"switch:{name}", lambda n=name: program(controller, n)
+        for number in controller.controller_number_specs:
+            for value in (number.native_max_value, number.native_min_value + 1):
+                yield (
+                    f"{name}:{number.key}:{value}",
+                    lambda n=number, v=value: n.set_fn(controller, v),
+                )
+        for switch in controller.controller_switch_specs[1:]:
+            for on in (False, True):
+                yield f"{name}:{switch.key}:{on}", lambda s=switch, v=on: s.set_fn(controller, v)
+        for button in controller.controller_button_specs:
+            yield f"{name}:{button.key}", lambda b=button: b.press_fn(controller)
+    for level in ("high", "off"):
+        yield f"heat:{level}", lambda v=level: selects["heat_level"](controller, v)
+
+
+def tec_moon_cases() -> Iterator[Case]:
+    from tests import tec_moon_vectors as v
+
+    # Setup sends GETID; tests/test_tec_moon.py covers it.
+    texts = {"CHKID": v.CHKID["001122AABBCC"], "VERS": v.VERS, "STATUS": v.STATUS, **v.KEYS}
+    rows = {name: v.frame(text) for name, text in texts.items()}
+    yield Case(
+        "tec_moon", "tec_moon", scenario("tec_moon"), rows, family_actions=_tec_moon_actions
+    )
+
+
 def solaire_cases() -> Iterator[Case]:
     """All seven size choices, including both single and dual Queen."""
     from custom_components.adjustable_bed.profiles.smart_zone_bed import SOLAIRE_LAYOUTS
@@ -2066,6 +2102,7 @@ FAMILIES: tuple[Callable[[], Iterator[Case]], ...] = (
     ahb_mybed_cases,
     orthowell_cases,
     neuma_cases,
+    tec_moon_cases,
     solaire_cases,
     bedtech_cases,
     doctor_sleep_cases,

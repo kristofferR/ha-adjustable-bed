@@ -7540,6 +7540,24 @@
  "number:symphony_prompt_volume": {
   "card_section": "utility"
  },
+ "number:tec_moon_intensity": {
+  "card_section": "massage"
+ },
+ "number:tec_moon_speed": {
+  "card_section": "massage"
+ },
+ "number:tec_moon_zone_1_level": {
+  "card_section": "massage"
+ },
+ "number:tec_moon_zone_2_level": {
+  "card_section": "massage"
+ },
+ "number:tec_moon_zone_3_level": {
+  "card_section": "massage"
+ },
+ "number:tec_moon_zone_4_level": {
+  "card_section": "massage"
+ },
  "number:thrivesleep_light_seconds": {
   "card_section": "lighting"
  },
@@ -8421,6 +8439,9 @@
  },
  "select:symphony_light_color": {
   "card_section": "lighting"
+ },
+ "select:tec_moon_program": {
+  "card_section": "massage"
  },
  "select:thermal_timer": {
   "card_section": "climate"
@@ -11852,6 +11873,12 @@
  },
  "switch:taly_temperature_power": {
   "card_section": "climate"
+ },
+ "switch:tec_moon_massage": {
+  "card_section": "massage"
+ },
+ "switch:tec_moon_zone": {
+  "card_section": "massage"
  },
  "switch:thrivesleep_anti_snore": {
   "card_section": "utility"

@@ -214,6 +214,7 @@ from .const import (
     BED_TYPE_SWISS_SENSE,
     BED_TYPE_SYMPHONY,
     BED_TYPE_SYMPHONY_SLEEP,
+    BED_TYPE_TEC_MOON,
     BED_TYPE_TEMPUR_CHINA,
     BED_TYPE_TITAN_ENSO,
     BED_TYPE_TOPCARE,
@@ -298,6 +299,7 @@ from .profiles.ativita import PROFILES as ATIVITA_PROFILES
 from .profiles.lp_control import VARIANT as LP_CONTROL_VARIANT
 from .profiles.richmat_early import APPS as RICHMAT_EARLY_APPS
 from .profiles.richmat_remote_apps import APPS as REMOTE_APPS
+from .profiles.tec_moon import CONF_TEC_MOON_UNIT_ID
 
 
 def hidden_generic_fields(bed_type: str | None, variant: str | None) -> frozenset[str]:
@@ -441,6 +443,7 @@ _BY_BED_TYPE: Final[dict[str, SideProfile]] = {
     "avek": SideProfile("AVEK Ergo System"),
     "bryte": SideProfile("Bryte Balance", frozenset({CONF_PRODUCT_TYPE, "bryte_serial"})),
     BED_TYPE_NEUMA: SideProfile("Neuma By Duroflex"),
+    BED_TYPE_TEC_MOON: SideProfile("TEC MOON / Shindo", frozenset({CONF_TEC_MOON_UNIT_ID})),
     "active_sleep": SideProfile("Active Sleep"),
     BED_TYPE_LANGJUE: SideProfile(
         "Langjue bed app",
