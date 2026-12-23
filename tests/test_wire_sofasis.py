@@ -44,7 +44,7 @@ def test_every_unit(sid: str, instant: int) -> None:
     assert not {frame.get("op") for rows in sent.values() for _, frame in rows} - {None, "GET_LIST"}
 
     def frame(mac: str, act: str, dur: int | None = None) -> dict[str, object]:
-        target = {"t": "MASTER"} if mac == MAIN else {"t": "NODE"}
+        target: dict[str, object] = {"t": "MASTER" if mac == MAIN else "NODE"}
         row = target | {"ch": "MOTOR1", "act": act} | ({} if mac == MAIN else {"mac": mac})
         return row if dur is None else row | {"dur": dur}
 

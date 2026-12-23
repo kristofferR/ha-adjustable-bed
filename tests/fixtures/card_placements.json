@@ -4655,6 +4655,16 @@
   "card_role": "up",
   "card_motor": "sofasis_main_unit"
  },
+ "button:sofasis_unit_down": {
+  "card_section": "motors",
+  "card_role": "down",
+  "card_motor": "sofasis_unit"
+ },
+ "button:sofasis_unit_up": {
+  "card_section": "motors",
+  "card_role": "up",
+  "card_motor": "sofasis_unit"
+ },
  "button:softide_section_a_down": {
   "card_section": "motors",
   "card_role": "down",
@@ -6233,6 +6243,10 @@
  "cover:sofasis_main_unit": {
   "card_section": "motors",
   "card_motor": "sofasis_main_unit"
+ },
+ "cover:sofasis_unit": {
+  "card_section": "motors",
+  "card_motor": "sofasis_unit"
  },
  "cover:softide_section_a": {
   "card_section": "motors",
