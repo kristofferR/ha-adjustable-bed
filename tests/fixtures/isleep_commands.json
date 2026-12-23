@@ -1,7 +1,7 @@
 [
   {
     "row": 0,
-    "action": "head_up",
+    "action": "back_up",
     "opcode": 1,
     "products": [
       131,
@@ -24,7 +24,7 @@
   },
   {
     "row": 2,
-    "action": "head_down",
+    "action": "back_down",
     "opcode": 2,
     "products": [
       131,
@@ -47,7 +47,7 @@
   },
   {
     "row": 4,
-    "action": "head_stop",
+    "action": "back_stop",
     "opcode": 3,
     "products": [
       131,
@@ -1168,40 +1168,37 @@
   },
   {
     "row": 99,
-    "action": "back_up",
+    "action": "head_up",
     "opcode": 122,
     "products": [
       131,
       132,
       133,
-      134,
-      142
+      134
     ],
     "lane": 0
   },
   {
     "row": 100,
-    "action": "back_down",
+    "action": "head_down",
     "opcode": 123,
     "products": [
       131,
       132,
       133,
-      134,
-      142
+      134
     ],
     "lane": 0
   },
   {
     "row": 101,
-    "action": "back_stop",
+    "action": "head_stop",
     "opcode": 124,
     "products": [
       131,
       132,
       133,
-      134,
-      142
+      134
     ],
     "lane": 0
   },
@@ -1257,6 +1254,33 @@
     "row": 107,
     "action": "all_stop",
     "opcode": 151,
+    "products": [
+      142
+    ],
+    "lane": 0
+  },
+  {
+    "row": 108,
+    "action": "back_up",
+    "opcode": 122,
+    "products": [
+      142
+    ],
+    "lane": 0
+  },
+  {
+    "row": 109,
+    "action": "back_down",
+    "opcode": 123,
+    "products": [
+      142
+    ],
+    "lane": 0
+  },
+  {
+    "row": 110,
+    "action": "back_stop",
+    "opcode": 124,
     "products": [
       142
     ],

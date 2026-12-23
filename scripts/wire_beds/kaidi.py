@@ -64,8 +64,9 @@ _RIZE_AXES = {
     140: (1, 4, 131, 140, 149),
 }
 _COMFY_PRESETS = ((31, 34, 28), (32, 35, 29), (33, 36, 30))
-# Legacy product 129 has two axes on the first two banks. Only Seat 3 has
-# a waist here. Its memory, light and Book/Leisure keys also have their own bank.
+# Legacy product 129 has two axes on the first two banks. Product 134 adds the
+# pillow end (122) and the waist (131). Only Seat 3 has a waist on product 129.
+# Its memory, light and Book/Leisure keys also have their own bank.
 _LEGACY_LANES = {"seat_1": (0,), "seat_2": (1,), "seat_3": (2,), "seat_1_2": (0, 1)}
 _LEGACY_KEYS = (
     {28, *range(37, 45), 71, 72, 83, 84, 85, 92, 93, 98, 101, 158, 161},
@@ -184,10 +185,15 @@ class Kaidi:
     def _axes(self) -> tuple[int, ...]:
         if self.app == "legacy":
             # Seat 3's waist keys start at 137. 25 to 27 move the whole bed.
+            extra = (122, 131) if self.product == 134 else ()
             return tuple(
                 start
                 for lane in _LEGACY_LANES[self.seat]
-                for start in ((19, 22, 137) if lane == 2 else _SEAT_AXES[lane][:2])
+                for start in (
+                    (19, 22, 137)
+                    if lane == 2
+                    else (*_SEAT_AXES[lane][:2], *(base + 3 * lane for base in extra))
+                )
             )
         if self.app == "rize":
             return _RIZE_AXES[self.product]
@@ -377,7 +383,7 @@ def build(route: Route) -> Recipe | None:
         app = route.bed_type
     options = route.receiver_options
     room = int(route.entry_data.get("kaidi_room_id", options.get("room", 0)))
-    product = int(route.entry_data["product_type"]) if app in _COMFY | {"rize"} else 0
+    product = int(route.entry_data["product_type"]) if app in _COMFY | {"rize"} else options.get("product", 0)
     if app == "rize" and product not in _RIZE_AXES:
         return None
     if app in _COMFY and product not in (129, 130, 131):

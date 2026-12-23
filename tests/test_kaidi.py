@@ -773,6 +773,34 @@ async def test_memory_programming_commands_use_variant_specific_profile(
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("variant", "product", "method", "codes"),
+    [
+        (KAIDI_VARIANT_SEAT_1, 131, "move_back_up", (1, 3)),
+        (KAIDI_VARIANT_SEAT_1, 132, "move_back_down", (2, 3)),
+        (KAIDI_VARIANT_SEAT_1, 132, "move_head_up", (122, 124)),
+        (KAIDI_VARIANT_SEAT_1_2, 133, "move_back_up", (1, 10, 3, 12)),
+        (KAIDI_VARIANT_SEAT_1_2, 134, "move_head_down", (123, 126, 124, 127)),
+        (KAIDI_VARIANT_SEAT_1_2, 134, "move_back_stop", (3, 12)),
+        (KAIDI_VARIANT_SEAT_1_2, 134, "move_head_stop", (124, 127)),
+        # One key lifts the whole upper body: HEAD on most beds, BACK on 142.
+        (KAIDI_VARIANT_SEAT_1, 129, "move_back_up", (1, 3)),
+        (KAIDI_VARIANT_SEAT_1, 142, "move_back_up", (122, 124)),
+    ],
+)
+async def test_back_and_head_send_the_keys_the_apps_draw_for_them(
+    mock_bleak_client: MagicMock, variant: str, product: int, method: str, codes: tuple[int, ...]
+) -> None:
+    """On three- and four-motor beds HEAD is drawn as the back and BACK as the pillow end."""
+    controller = await _prepare_controller(mock_bleak_client, variant=variant)
+    controller._product_id = product
+    await getattr(controller, method)()
+    assert [call.args[1] for call in mock_bleak_client.write_gatt_char.await_args_list] == [
+        controller._build_control_packet(code) for code in codes
+    ]
+
+
+@pytest.mark.asyncio
 async def test_seat_1_2_sends_both_sides_for_head_up(mock_bleak_client: MagicMock) -> None:
     """seat_1_2 should send seat_1 HEAD_UP then seat_2 HEAD_UP."""
     controller = await _prepare_controller(

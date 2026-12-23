@@ -468,9 +468,7 @@ class KaidiAppController(BedController):
             return "new_all" if self.profile.product == 142 else "all"
         if axis not in self.profile.axes:
             raise ValueError(f"This bed model has no {axis} control")
-        if axis == "back" and self.profile.product in (129, 130, 143):
-            return "head"
-        return axis
+        return self.profile.axis_rows.get(axis, axis)
 
     async def _move(self, axis: str, up: bool) -> None:
         axis = self._axis(axis)

@@ -262,6 +262,11 @@ class KaidiProductFamily:
     has_book: bool = False
     has_leisure: bool = False
 
+    @property
+    def back_keys_tilt_head(self) -> bool:
+        """The apps draw BACK as the pillow end and HEAD as the back on these layouts."""
+        return self.bed_ui in (3, 4)
+
 
 # Product ID → capability set.  Derived from the Rize/Floyd/ISleep JS bundles.
 # bedUI 2: head + foot only
@@ -556,6 +561,15 @@ class IsleepProfile:
             return ("back", "legs", "head")
         return ("back", "legs")
 
+    @property
+    def axis_rows(self) -> Mapping[str, str]:
+        """Command row of each axis whose row is named after another one.
+
+        The HEAD row lifts the back. A bed with its own pillow end tilts it with
+        the BACK row. Only product 142 lifts the whole upper body with BACK.
+        """
+        return {} if self.product == 142 else {"back": "head", "head": "back"}
+
 
 def validate_isleep_profile(data: Mapping[str, object]) -> IsleepProfile:
     """Reject unknown products and invalid explicit session identities before writing."""
@@ -679,6 +693,11 @@ class RizeProfile(IsleepProfile):
         if self.product in (131, 133):
             return ("back", "legs", "head")
         return ("back", "legs")
+
+    @property
+    def axis_rows(self) -> Mapping[str, str]:
+        # A Clarity that is not split lifts the upper body with the BACK row.
+        return {} if self.layout == 9 and not self.split else super().axis_rows
 
 
 def validate_rize_profile(data: Mapping[str, object]) -> RizeProfile:

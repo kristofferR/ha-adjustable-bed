@@ -17,7 +17,7 @@ import asyncio
 import logging
 from collections.abc import Callable, Mapping
 from functools import partial
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Literal
 
 from bleak.backends.characteristic import BleakGATTCharacteristic
 
@@ -721,41 +721,37 @@ class KaidiController(BedController):
     # Core motor methods (all beds)
     # ------------------------------------------------------------------
 
+    def _upper_keys(self, section: Literal["back", "head"]) -> tuple[int, int, int]:
+        """Up, down and stop for the back or the pillow end."""
+        profile, family = self._command_profile, self._product_family
+        head = profile.head_up, profile.head_down, profile.head_stop
+        up, down, stop = profile.back_up, profile.back_down, profile.back_stop
+        if not family.has_back or up is None or down is None or stop is None:
+            return head
+        on_back_keys = "head" if family.back_keys_tilt_head else "back"
+        return (up, down, stop) if section == on_back_keys else head
+
     async def move_head_up(self) -> None:
-        await self._move_with_stop_command(
-            self._command_profile.head_up,
-            self._command_profile.head_stop,
-        )
+        up, _, stop = self._upper_keys("head")
+        await self._move_with_stop_command(up, stop)
 
     async def move_head_down(self) -> None:
-        await self._move_with_stop_command(
-            self._command_profile.head_down,
-            self._command_profile.head_stop,
-        )
+        _, down, stop = self._upper_keys("head")
+        await self._move_with_stop_command(down, stop)
 
     async def move_head_stop(self) -> None:
-        await self._release_motors(self._command_profile.head_stop)
+        await self._release_motors(self._upper_keys("head")[2])
 
     async def move_back_up(self) -> None:
-        p = self._command_profile
-        if p.back_up is not None and p.back_stop is not None and self._product_family.has_back:
-            await self._move_with_stop_command(p.back_up, p.back_stop)
-        else:
-            await self.move_head_up()
+        up, _, stop = self._upper_keys("back")
+        await self._move_with_stop_command(up, stop)
 
     async def move_back_down(self) -> None:
-        p = self._command_profile
-        if p.back_down is not None and p.back_stop is not None and self._product_family.has_back:
-            await self._move_with_stop_command(p.back_down, p.back_stop)
-        else:
-            await self.move_head_down()
+        _, down, stop = self._upper_keys("back")
+        await self._move_with_stop_command(down, stop)
 
     async def move_back_stop(self) -> None:
-        p = self._command_profile
-        if p.back_stop is not None and self._product_family.has_back:
-            await self._release_motors(p.back_stop)
-        else:
-            await self.move_head_stop()
+        await self._release_motors(self._upper_keys("back")[2])
 
     async def move_legs_up(self) -> None:
         await self._move_with_stop_command(

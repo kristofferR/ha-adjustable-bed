@@ -397,7 +397,11 @@ bound to one seat).
 | Recall 1 / 2 / 3 / 4 | `0x29` / `0x2A` / `0x2B` / `0x2C` | `0x31` / `0x32` / `0x33` / `0x34` | `0x39` / `0x3A` / `0x3B` / `0x3C` |
 <!-- /generated -->
 
-- **Back** sends the back row on back products; otherwise back uses the head row.
+- **Back** sends the head row and **Head** the back row on products 131 to 134.
+  The apps draw the back row as the pillow end of the bed there, and the head
+  row as the back.
+- On products 135 to 138 and 142 **Back** sends the back row and **Head** the
+  head row. On every other product, and on Seat 3, both send the head row.
 - **Waist** needs a waist product; Seat 3 always has it.
 - **Head and foot massage strength** carry 0-100 in the parameter byte.
 - **Book** and **Leisure** need a Book or Leisure product, and **lights** a
@@ -761,10 +765,11 @@ single column.
 | Enrollment acknowledgment | `0x45` |  |  |
 <!-- /generated -->
 
-- **Upper/back** sends the Head rows on products 129, 130 and 143 (all three
-  lanes), and the Back rows on 131, 132, 133, 134 and 142.
-- **Head** (131, 132, 133, 134) sends the Head rows, and **waist** (132, 134)
-  the Waist rows. **Feet** sends the Feet rows on every product.
+- **Upper/back** sends the Head rows (all three lanes on products 130 and 143),
+  except product 142, which sends the Back rows.
+- **Head** (131, 132, 133, 134) sends the Back rows, which the app draws as the
+  pillow end, and **waist** (132, 134) the Waist rows. **Feet** sends the Feet
+  rows on every product.
 - **All up / down** sends the All rows, except product 142, which sends the New
   All rows.
 - The Back, Waist and New All rows have one value for every lane.
@@ -869,8 +874,9 @@ It never resets a foreign room.
 
 #### Controls
 
-The generated tables list every command and product. HA back is the app's
-primary upper control: HEAD on layouts 2/5–8, BACK on 3/4. Clarity/layout9 uses
+The generated tables list every command and product. HA back is the key the app
+draws on the back: HEAD on layouts 2 to 8. Layouts 3 and 4 also draw a key on the
+pillow end, BACK, which is HA head. Clarity/layout9 uses
 BACK when descriptor 2 selects a single node, and HEAD with the appropriate
 left/right/both triple when native sides are available. STOP follows the same
 mapping. These are app UI/wire names, not measured physical actuator aliases.
