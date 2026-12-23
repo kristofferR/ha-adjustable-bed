@@ -1,9 +1,12 @@
-"""BicoFlex 2.0 (202) A103, corrected swissflex 1.0 (6) A156 and rummel remote 1.0 (1) A158.
+"""BicoFlex 2.0 A103, swissflex 1.0 A156, rummel remote 1.0 A158 and RUF Betten Motor 1.2 A315.
 
 Each report defines its own layouts, key masks, release and feedback parser.
 The bed guides also describe HA's optional Bluetooth name probe. GATT properties,
 identity, icon transitions, delivery timing and link loss are synthetic. Rummel
 specifies only bytes 2–6 of a report. No profile measures actuator positions.
+Grand Luxe remote smart 1.0 (6) A309 is swissflex under another name: its report
+freezes the same frames, timing and notifications as the swissflex receiver here.
+RUF ties one status bit to all its keys; when a receiver sets it is synthetic.
 """
 
 from __future__ import annotations
@@ -17,7 +20,8 @@ from . import Notify, Recipe, Route
 _BICO = "bicoflex"
 _SWISS = "swissflex"
 _RUMMEL = "rummel_remote"
-BED_TYPES = (_BICO, _SWISS, _RUMMEL)
+_RUF = "ruf_betten_motor"
+BED_TYPES = (_BICO, _SWISS, _RUMMEL, _RUF)
 
 _CONTROL = "62741523-52f9-8864-b1ab-3b3a8d65950b"
 _WRITE = "62741525-52f9-8864-b1ab-3b3a8d65950b"
@@ -43,6 +47,7 @@ _LAYOUTS = {
         **dict.fromkeys(("layout1", "62211", "63360", "88807", "88810"), (True, True, 4)),
         **dict.fromkeys(("layout2", "65433", "88773"), (False, False, 4)),
     },
+    _RUF: {"standard": (False, False, 0)},
     _RUMMEL: {"typ2": (False, False, 2), "typ3": (False, True, 3), "typ4": (True, True, 3)},
     _SWISS: {
         "81": (False, False, 4),
@@ -52,6 +57,7 @@ _LAYOUTS = {
     },
 }
 _ARM, _SYNC, _LOCK = 0x10000, 0x100, 0x8000000
+_RUF_STATE = 0x4000000
 # RX bits differ from the key on sync and lock. The last octet is A156 fixture padding.
 _ICONS = {
     0x20000: (0x20000, 0x15),
@@ -76,21 +82,27 @@ class Gateway:
         p2: bool,
         name: str | None,
     ) -> None:
-        self.bico, self.swiss = app == _BICO, app == _SWISS
+        self.bico, self.swiss, self.ruf = app == _BICO, app == _SWISS, app == _RUF
+        # Both smart remote apps subscribe before they read the device information.
+        self.smart = self.bico or self.ruf
+        # RUF's timer adds ten idle writes to the one at release, the others eleven.
+        self.idle_writes = 11 if self.ruf else 12
         self.p2, self.name = p2, name
         head, foot, slots = _LAYOUTS[app][variant]
         self.memories = (0x1000, 0x2000, 0x4000, 0x8000)[:slots]
-        self.keys = {1, 2, 4, 8, *self.memories, _ARM, 0x20000}
+        self.keys = {1, 2, 4, 8, *self.memories}
+        if not self.ruf:
+            self.keys.update((_ARM, 0x20000))
         if head:
             self.keys.update((0x10, 0x20))
         if foot:
             self.keys.update((0x40, 0x80))
         self.keys.update((0x15, 0x2A) if self.swiss and variant in ("81", "82") else (0x55, 0xAA))
-        if not self.bico:
+        if not self.smart:
             self.keys.update(_ICONS)
         info = [("read", uuid) for uuid in (*reads[:1], *reads)]
         subscribe = [("subscribe", _FEEDBACK)]
-        self.setup = subscribe + info if self.bico else info + subscribe
+        self.setup = subscribe + info if self.smart else info + subscribe
         if name == _QUERY:
             self.setup[:0] = [("subscribe", _RANGE), ("write", _QUERY)]
         self.red: set[int] = set()
@@ -117,7 +129,7 @@ class Gateway:
             if (action, uuid) != self.pending[0]:
                 raise ValueError("Unexpected gateway initialization order")
             if action == "write" and data != b"\x01\x02":
-                raise ValueError("Expected BicoFlex Range query")
+                raise ValueError("Expected the settings service's Range query")
             self.pending.popleft()
             if action == "read":
                 return _INFO[uuid]
@@ -129,6 +141,10 @@ class Gateway:
                         _FEEDBACK,
                         bytes.fromhex("050b7000500080" if self.p2 else "e6fe0b7000500088"),
                     )
+                elif self.ruf:
+                    # The report's masked state with a status byte.
+                    header = "090b" if self.p2 else "0afe0b"
+                    notify(_FEEDBACK, bytes.fromhex(header + "04000001ff0000007f"))
                 else:
                     for key in _ICONS:
                         if key != _LOCK or not self.swiss:
@@ -168,6 +184,10 @@ class Gateway:
         )
         notify(_FEEDBACK, frame)
 
+    def _ruf_state(self, opcode: int, notify: Notify) -> None:
+        header = b"\x04" if self.p2 else b"\x05\xfe"
+        notify(_FEEDBACK, header + bytes([opcode]) + _RUF_STATE.to_bytes(4))
+
     def _key(self, mask: int, notify: Notify) -> None:
         if self.startup:
             if mask != self.startup[0]:
@@ -175,7 +195,7 @@ class Gateway:
             self.startup.popleft()
             if len(self.startup) == 5:
                 self._icon(_LOCK, notify)
-        elif self.save_ticks or (not self.bico and mask == _ARM and not self.held):
+        elif self.save_ticks or (not self.smart and mask == _ARM and not self.held):
             if self.swiss and _LOCK in self.red:
                 raise ValueError("Save submitted with red child-lock indicator")
             if self.save_ticks < 9:
@@ -191,8 +211,10 @@ class Gateway:
         elif not mask:
             if self.held:
                 self.idles += 1
-                if self.idles == 12:
+                if self.idles == self.idle_writes:
                     self.held = self.idles = 0
+                    if self.ruf:
+                        self._ruf_state(7, notify)
         elif mask not in self.keys:
             raise ValueError("Key unavailable on this gateway layout")
         elif self.held:
@@ -200,7 +222,9 @@ class Gateway:
                 raise ValueError("Key changed before neutral release")
         else:
             self.held = mask
-            if self.bico and mask in self.memories:
+            if self.ruf:
+                self._ruf_state(6, notify)
+            elif self.bico and mask in self.memories:
                 self.highlight ^= mask
                 # Exercise A103's two clear examples, 07 on P1 and 09 on P2.
                 opcode = 6 if self.highlight & mask else (9 if self.p2 else 7)
@@ -222,6 +246,14 @@ class Gateway:
             return "The link dropped during the back-down hold, before release."
         if error != "ServiceValidationError":
             return None
+        unsupported = {
+            "lights_toggle": "Light toggle",
+            "memory_recall_1": "Memory 1",
+            "recall_memory_1": "Memory 1",
+            "memory_program_1": "Program memory slot",
+        }
+        if self.ruf and detail == f"Contract Test Bed does not support {unsupported.get(name)}.":
+            return "RUF Betten Motor has movement keys only."
         if declared:
             if (
                 name == "rename_device"
@@ -268,7 +300,8 @@ def build(route: Route) -> Recipe | None:
     services = route.layout.get("services", {})
     chars = [char for group in services.values() for char in group]
     props = route.layout.get("properties", {})
-    bico = app == _BICO
+    bico, ruf = app == _BICO, app == _RUF
+    smart = bico or ruf
 
     def properties(char: str) -> set[str]:
         return set(props.get(char, props.get("*", _DEFAULT)))
@@ -278,31 +311,36 @@ def build(route: Route) -> Recipe | None:
             group.count(tx) == group.count(rx) == 1
             and len(properties(tx) & _WRITES) == 1
             and properties(rx) & {"notify", "indicate"} == {"notify"}
-            and (not bico or route.layout.get("descriptors", {}).get(rx, []).count(_CCCD) == 1)
+            and (not smart or route.layout.get("descriptors", {}).get(rx, []).count(_CCCD) == 1)
         )
 
-    control = services.get(_CONTROL, []) if bico else chars
-    if not channels(control, _WRITE, _FEEDBACK) or (bico and control.count(_MARKER) > 1):
+    control = services.get(_CONTROL, []) if smart else chars
+    if not channels(control, _WRITE, _FEEDBACK) or (smart and control.count(_MARKER) > 1):
         return None
-    names = services.get(_NAME_SERVICE, []) if bico else chars
+    names = services.get(_NAME_SERVICE, []) if smart else chars
     name = _NAME if names.count(_NAME) == 1 and properties(_NAME) & _WRITES else None
-    if bico and _AUX in services:
+    if smart and _AUX in services:
         if not channels(services[_AUX], _QUERY, _RANGE):
             return None
         name = _QUERY
-    candidates = list(_INFO) if bico else chars
-    scope = services.get(_DIS, []) if bico else chars
+    candidates = list(_INFO) if smart else chars
+    scope = services.get(_DIS, []) if smart else chars
     reads = [
         c for c in candidates if c in _INFO and scope.count(c) == 1 and "read" in properties(c)
     ]
-    bed = Gateway(app, variant, reads, p2=bico and _MARKER in control, name=name)
+    bed = Gateway(app, variant, reads, p2=smart and _MARKER in control, name=name)
     observe = {"head_stop": ("device_information",)}
     extra = {}
-    if bico:
+    if smart:
         fields = ("wire_mode", "device_information", "app_indicators", "feedback_status")
+        if ruf:
+            fields = (*fields, "receiver_state_raw")
         if name == _QUERY:
             fields += ("receiver_range_raw",)
         observe["head_stop"] = fields
+    if ruf:
+        observe["back_up"] = ("receiver_state_raw",)
+    elif bico:
         for prefix in ("memory_recall", "recall_memory", "hold_memory"):
             for slot in range(1, 5):
                 observe[f"{prefix}_{slot}"] = ("app_indicators",)
@@ -311,13 +349,14 @@ def build(route: Route) -> Recipe | None:
     loss = route.receiver_options.get("link_loss")
     if loss:
         extra["fault:link_loss"] = method("hold_control", "back_down", 1000)
-        extra["after_reconnect:memory"] = method("preset_memory", 1)
-        observe["after_reconnect:memory"] = observe["head_stop"]
+        again = "after_reconnect:legs_up" if ruf else "after_reconnect:memory"
+        extra[again] = method("move_legs_up") if ruf else method("preset_memory", 1)
+        observe[again] = observe["head_stop"]
     return Recipe(
         bed,
         renew=(1200, 800),
         extra=extra,
         loss_after_ms=150 if loss else None,
-        observe_after_notify=() if bico else ("app_indicators",),
+        observe_after_notify=() if smart else ("app_indicators",),
         observe_after=observe,
     )

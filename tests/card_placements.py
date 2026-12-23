@@ -307,6 +307,7 @@ def runtime_variants(controllers: Iterable[BedController]) -> Iterator[BedContro
     from custom_components.adjustable_bed.beds.truemotion.controller import TrueMotionController
     from custom_components.adjustable_bed.beds.vibradorm.app import VibradormAppController
     from custom_components.adjustable_bed.beds.vmatbasic.controller import VMatBasicController
+    from custom_components.adjustable_bed.beds.zleep.controller import ZleepController
     from custom_components.adjustable_bed.codec import active_sleep as active_sleep_codec
     from custom_components.adjustable_bed.const import DORSAL_ROOMI_S655_PLUS
     from custom_components.adjustable_bed.profiles import (
@@ -329,6 +330,7 @@ def runtime_variants(controllers: Iterable[BedController]) -> Iterator[BedContro
         LAYOUTS as SIMMONS_BLUE_LAYOUTS,
     )
     from custom_components.adjustable_bed.profiles.suta import ROUTES as SUTA_ROUTES
+    from custom_components.adjustable_bed.profiles.zleep import Feature as ZleepFeature
 
     def variant(controller: BedController, **attributes: object) -> BedController:
         clone = copy.copy(controller)
@@ -402,6 +404,10 @@ def runtime_variants(controllers: Iterable[BedController]) -> Iterator[BedContro
             from custom_components.adjustable_bed.profiles.easyctrl import MODELS
             for profile in MODELS.values():
                 yield variant(controller, profile=profile)
+        if type(controller).__name__ == "RelaxRemoteController":
+            from custom_components.adjustable_bed.profiles.relax_remote import MODELS as REMOTES
+            for model in REMOTES[controller.profile.app.bed_type].values():
+                yield variant(controller, profile=model)
         if type(controller).__name__ == "DunlopilloController":
             from custom_components.adjustable_bed.profiles.dunlopillo import (
                 PROFILES as DUNLOPILLO_PROFILES,
@@ -417,6 +423,8 @@ def runtime_variants(controllers: Iterable[BedController]) -> Iterator[BedContro
         yield controller
         if isinstance(controller, ErgoBQController):
             yield variant(controller, axes=(1, 2, 3, 4))
+        if isinstance(controller, ZleepController):
+            yield variant(controller, features=set(ZleepFeature))
         if isinstance(controller, RestonicController):
             for layout in ("lombar", "infinity"):
                 yield RestonicController(controller._coordinator, branch="box24", layout=layout)

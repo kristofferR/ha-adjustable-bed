@@ -48,6 +48,7 @@ from .const import (
     BED_TYPE_BF,
     BED_TYPE_CALMA,
     BED_TYPE_CARESSE_LIMOSS,
+    BED_TYPE_CHEERS_RELAX,
     BED_TYPE_CHEERS_SMART_BED,
     BED_TYPE_CHEERS_SMART_BUTLER,
     BED_TYPE_CHEERS_Z_SERIES,
@@ -82,6 +83,7 @@ from .const import (
     BED_TYPE_FSM_RELAX,
     BED_TYPE_FURNIMOVE,
     BED_TYPE_GALAXY,
+    BED_TYPE_GERBRSI,
     BED_TYPE_GHOSTBED,
     BED_TYPE_GLAMOUR_SMART_BED,
     BED_TYPE_GLIDEAWAY_MOTION,
@@ -143,6 +145,7 @@ from .const import (
     BED_TYPE_NEOMOTION,
     BED_TYPE_NEUMA,
     BED_TYPE_NORDIC_ERGO,
+    BED_TYPE_OCTO_INTELLIGENT_HOME,
     BED_TYPE_OKIMATTMOTION,
     BED_TYPE_OKIMIKI,
     BED_TYPE_OKIN_CST,
@@ -175,6 +178,7 @@ from .const import (
     BED_TYPE_RIZE_CONTEMPO_III,
     BED_TYPE_RIZE_HOME,
     BED_TYPE_RIZE_REMEDY_II,
+    BED_TYPE_RMT_RELAX,
     BED_TYPE_ROEWA_LEGACY,
     BED_TYPE_RUIMENGSI_SLEEP,
     BED_TYPE_SEALY_SMART_LIFE,
@@ -219,6 +223,7 @@ from .const import (
     BED_TYPE_XPBASE,
     BED_TYPE_YAMADA,
     BED_TYPE_ZINUS,
+    BED_TYPE_ZLEEP,
     BED_TYPE_ZSERIES,
     CONF_BLE_DEVICE_NAME,
     CONF_DISABLE_ANGLE_SENSING,
@@ -257,6 +262,7 @@ from .const import (
     KEESON_VARIANT_AMERICANSTAR,
     KEESON_VARIANT_AVANTI_BASES,
     KEESON_VARIANT_BEDSENSE_BASES,
+    KEESON_VARIANT_CHEERS_REMOTE,
     KEESON_VARIANT_COMFORTFURNITURE,
     KEESON_VARIANT_DYNASTY_BASES,
     KEESON_VARIANT_HEAL_EVERY_NIGHT,
@@ -285,6 +291,7 @@ from .const import (
 from .profiles import moteck_tba3
 from .profiles.ativita import PROFILES as ATIVITA_PROFILES
 from .profiles.lp_control import VARIANT as LP_CONTROL_VARIANT
+from .profiles.richmat_early import APPS as RICHMAT_EARLY_APPS
 from .profiles.richmat_remote_apps import APPS as REMOTE_APPS
 
 
@@ -326,6 +333,7 @@ _BY_BED_TYPE: Final[dict[str, SideProfile]] = {
     "nerum": SideProfile("Nerum", variant_owned=True),
     "relax_motion": SideProfile("Relax Motion", variant_owned=True),
     "smartlife": SideProfile("KingKoil Smartlife", frozenset({CONF_PRODUCT_TYPE}), variant_owned=True),
+    "king_care": SideProfile("KINGKOIL King Care"),
     "auto_pilot_2": SideProfile("Auto Pilot 2.0 (Diamond Mattress)"),
     "aireloom_adapt": SideProfile("Aireloom Adapt / React"),
     "cnzxa": SideProfile("众信安智能设备", frozenset({CONF_BLE_DEVICE_NAME})),
@@ -364,6 +372,9 @@ _BY_BED_TYPE: Final[dict[str, SideProfile]] = {
     BED_TYPE_HOMELINK: SideProfile("HomeLink"),
     BED_TYPE_CHEERS_SMART_BED: SideProfile("CHEERS Smart Bed", variant_owned=True),
     "cheerssleep": SideProfile("CheersSleep"),
+    BED_TYPE_RMT_RELAX: SideProfile("RMT-Relax", variant_owned=True),
+    BED_TYPE_CHEERS_RELAX: SideProfile("CHEERS Z series (BG200 and BH200)", variant_owned=True),
+    BED_TYPE_GERBRSI: SideProfile("GERBRSI", variant_owned=True),
     "askona": SideProfile("Askona model", variant_owned=True),
     "enso": SideProfile("Enso Remote", frozenset({CONF_MOTOR_COUNT})),
     BED_TYPE_TEMPUR_CHINA: SideProfile("Tempur China"),
@@ -491,6 +502,8 @@ _BY_BED_TYPE: Final[dict[str, SideProfile]] = {
     "wsilver_legacy": SideProfile("W.Silver Products (older)", frozenset({CONF_BLE_DEVICE_NAME}), variant_owned=True),
     "gmcontrol": SideProfile("GM Bed Control", frozenset({CONF_BLE_DEVICE_NAME}), variant_owned=True),
     "zero_g": SideProfile("ZERO G", frozenset({CONF_BLE_DEVICE_NAME}), variant_owned=True),
+    "mlily_legacy": SideProfile("MLILY 3.3.5", frozenset({CONF_BLE_DEVICE_NAME}), variant_owned=True),
+    "rmcontrol_legacy": SideProfile("RMControl 5", frozenset({CONF_BLE_DEVICE_NAME}), variant_owned=True),
     "thrivesleep": SideProfile("Thrive Sleep product", variant_owned=True),
     "super_colchones": SideProfile("Super Colchones product", variant_owned=True),
     "adaptiq": SideProfile("Adaptiq Sleep"),
@@ -526,7 +539,7 @@ _BY_BED_TYPE: Final[dict[str, SideProfile]] = {
         "Vitapur RisePro", frozenset({CONF_MOTOR_COUNT}), variant_owned=True
     ),
     BED_TYPE_SMART_BED_LEA: SideProfile(
-        "Smart Bed LEA", frozenset({CONF_MOTOR_COUNT, CONF_HAS_MASSAGE, CONF_HAS_LIGHT}), variant_owned=True
+        "Smart Bed or Smart Bed LEA", frozenset({CONF_MOTOR_COUNT, CONF_HAS_MASSAGE, CONF_HAS_LIGHT}), variant_owned=True
     ),
     BED_TYPE_DUROFLEX_WAVE: SideProfile(
         "Duroflex Wave", frozenset({CONF_MOTOR_COUNT}), variant_owned=True
@@ -660,6 +673,7 @@ _BY_BED_TYPE: Final[dict[str, SideProfile]] = {
     BED_TYPE_MLS_SLEEP: SideProfile("MLS Sleep", variant_owned=True),
     BED_TYPE_RUIMENGSI_SLEEP: SideProfile("瑞梦思Sleep", variant_owned=True),
     BED_TYPE_HEKA: SideProfile("HEKA", frozenset({CONF_MOTOR_COUNT, CONF_HAS_MASSAGE}), variant_owned=True),
+    BED_TYPE_ZLEEP: SideProfile("ZLEEP AI", variant_owned=True),
     BED_TYPE_SHUS: SideProfile("SHUS"),
     BED_TYPE_RESIDENT: SideProfile("Resident Adjustable Base"),
     "mattresspoint": SideProfile("MattressPoint", variant_owned=True),
@@ -698,6 +712,7 @@ _BY_BED_TYPE: Final[dict[str, SideProfile]] = {
     ),
     BED_TYPE_SVANE: SideProfile("Svane Remote", variant_owned=True),
     BED_TYPE_SWISS_SENSE: SideProfile("Spirit Adaptix / Swiss Sense"),
+    BED_TYPE_OCTO_INTELLIGENT_HOME: SideProfile("OCTO-Intelligent Home"),
     BED_TYPE_PMT: SideProfile("PMT", frozenset({CONF_MOTOR_COUNT})),
 }
 _BY_VARIANT: Final[dict[tuple[str, str], SideProfile]] = {
@@ -706,6 +721,10 @@ _BY_VARIANT: Final[dict[tuple[str, str], SideProfile]] = {
         "Home Zone Adjustable", variant_owned=True
     ),
     (BED_TYPE_RICHMAT_CLASSIC_APPS, "svenson"): SideProfile("SVEN & SON (older)", variant_owned=True),
+    **{
+        (BED_TYPE_RICHMAT_CLASSIC_APPS, app): SideProfile(profile.name, variant_owned=True)
+        for app, profile in RICHMAT_EARLY_APPS.items()
+    },
     ("linak", "carpe_diem"): SideProfile("Carpe Diem Beds", frozenset({CONF_MOTOR_COUNT, CONF_HAS_MASSAGE}), variant_owned=True),
     ("linak", "iloom"): SideProfile("iloom bed control"),
     ("linak", "aa_control_my_bed"): SideProfile(
@@ -756,6 +775,7 @@ _BY_VARIANT: Final[dict[tuple[str, str], SideProfile]] = {
     (BED_TYPE_KEESON, KEESON_VARIANT_LEVA_SLEEP): SideProfile("Leva Sleep"),
     (BED_TYPE_KEESON, KEESON_VARIANT_OKIN_COMFORT_BED): SideProfile("OKIN Comfort Bed"),
     (BED_TYPE_KEESON, KEESON_VARIANT_SIALIY): SideProfile("SIALIY"),
+    (BED_TYPE_KEESON, KEESON_VARIANT_CHEERS_REMOTE): SideProfile("CHEERS Bluetooth Bed Remote"),
     (BED_TYPE_KEESON, KEESON_VARIANT_COMFORTFURNITURE): SideProfile("ComfortFurniture bedding"),
     (BED_TYPE_KEESON, KEESON_VARIANT_AMERICANSTAR): SideProfile("AMERICANSTAR"),
     (BED_TYPE_KEESON, KEESON_VARIANT_BEDSENSE_BASES): SideProfile("Bedsense Bases"),

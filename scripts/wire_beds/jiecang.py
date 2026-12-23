@@ -988,8 +988,15 @@ def _vitapur_recipe(route: Route) -> Recipe | None:
     )
 
 
+# Whether each bed type of the two apps shows the massage page and the light button.
+LEA_TYPES = {
+    "ecstasy": (True, True), "opulence": (True, False),
+    "base": (False, False), "base_massage": (True, False), "base_massage_lamp": (True, True),
+}
+
+
 class Lea(Receiver):
-    """Smart Bed LEA 1.2: 11-byte status values with back and foot steps 1 to 4.
+    """Smart Bed LEA 1.2 and Smart Bed 1.2: 11-byte status values with back and foot steps 1 to 4.
 
     The app has no stop frame. Its status query ends a hold or a memory save and
     comes before every tapped preset, memory or light frame. Reply timing, the
@@ -1000,11 +1007,14 @@ class Lea(Receiver):
     TOUCH_UP = b"\x00"
     TAPS = (7, 8, 9, 0x0B, 0x0D, 0x18)
 
-    def __init__(self, *, light: bool) -> None:
+    def __init__(self, name: str, *, massage: bool, light: bool) -> None:
         super().__init__(G1, bytes(self.MOVES), b"\x01", (self.TOUCH_UP,))
         actuators, timer, strength = b"\x00\x01", b"\x00\x02", b"\x00\x08"
-        self.startup = (actuators,) * 5 + (strength,) * 3 + (timer,) * 2
-        self.light, self.on = light, False
+        self.startup = (actuators,) * 3
+        if massage:
+            self.startup += (actuators,) * 2 + (strength,) * 3 + (timer,) * 2
+        self.name = name
+        self.massage, self.light, self.on = massage, light, False
         self.steps = [1, 1]
         self.levels = [2, 3]
         self.timer = 0
@@ -1044,6 +1054,8 @@ class Lea(Receiver):
                 self._value(notify, 1, *self.steps)
                 return
             raise ValueError("A touch-up must come before a preset, memory or light frame")
+        if not self.massage and (key in (b"\x00\x02", b"\x00\x08") or op in (0x0E, 0x10, 0x11, 0x12, 0x14, 0x16)):
+            raise ValueError("Base beds have no massage page")
         if key == b"\x00\x01":
             self._value(notify, 1, *self.steps)
         elif key == b"\x00\x02":
@@ -1070,10 +1082,12 @@ class Lea(Receiver):
             raise ValueError("Invalid LEA name")
 
     def intended(self, name: str, error: str, detail: str, *, declared: bool) -> str | None:
-        if declared or self.light or error != "ServiceValidationError":
+        if declared or error != "ServiceValidationError":
             return None
-        if name in ("lights_toggle", "lights_on", "lights_off"):
-            return "Opulence beds have no light button."
+        if not self.light and name in ("lights_toggle", "lights_on", "lights_off"):
+            return f"{self.name} beds have no light button."
+        if not self.massage and name.startswith("massage"):
+            return f"{self.name} beds have no massage page."
         return None
 
 
@@ -1083,9 +1097,10 @@ def build(route: Route) -> Recipe | None:
     if route.bed_type == "vitapur_risepro":
         return _vitapur_recipe(route)
     if route.bed_type == "smart_bed_lea":
-        if route.variant not in ("ecstasy", "opulence") or not G1.present(route):
+        if route.variant not in LEA_TYPES or not G1.present(route):
             return None
-        return Recipe(Lea(light=route.variant == "ecstasy"), renew=(1200, 800), stop_ms=1350, timed_lease=True)
+        massage, light = LEA_TYPES[route.variant]
+        return Recipe(Lea(route.variant.split("_")[0].capitalize(), massage=massage, light=light), renew=(1200, 800), stop_ms=1350, timed_lease=True)
     if route.bed_type == "jiecang":
         for link in (G3, G1):
             if link.tx in route.layout.get("services", {}).get(link.service, ()):

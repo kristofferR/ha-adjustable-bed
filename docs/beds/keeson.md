@@ -119,6 +119,7 @@ Beautyrest bases that use one of the Keeson Bluetooth routes still work.
 | ✅ | [Avanti Bases](https://play.google.com/store/apps/details?id=com.ore.AvantiBases) 1.0.5 (7) | `com.ore.AvantiBases` | [ORE comfort-bed](#ore-comfort-bed-profiles) |
 | ✅ | [AMERICANSTAR](https://play.google.com/store/apps/details?id=com.ore.americanstar) 1.0 (1), not yet tested on hardware | `com.ore.americanstar` | [ORE comfort-bed](#ore-comfort-bed-profiles) |
 | ✅ | SIALIY 1.0 (1), not yet tested on hardware | `com.ore.sialiy` | [SIALIY](#sialiy) |
+| ✅ | 芝华仕 (CHEERS Bluetooth Bed Remote) 1.0 (1), not yet tested on hardware | `com.ore.jalon.cheersandroid` | [芝华仕](#芝华仕-cheers-bluetooth-bed-remote) |
 | ✅ | ComfortFurniture 2.3 (10) | `com.ore.comfortfurniture` | [ComfortFurniture](#comfortfurniture) |
 | ✅ | [OKIN Comfort Bed](https://play.google.com/store/apps/details?id=com.ore.okincomfortbed) 1.1.6 (8), not yet tested on hardware | `com.ore.okincomfortbed` | [OKIN Comfort Bed](#okin-comfort-bed) |
 | ✅ | [ORE Ultramatic](https://play.google.com/store/apps/details?id=com.ore.ultramatic) 1.0.5 (9), not yet tested on hardware | `com.ore.ultramatic` | [ORE Ultramatic](#ore-ultramatic) |
@@ -200,6 +201,7 @@ them, asks which app or remote you use. Shared names and Bluetooth services neve
 | Ergomotion, Ergomotion 4.0 or Serta MP Remote app | The app, then its own app step | [Keeson layout apps](#keeson-layout-app-family), [Ergomotion 4.0](#ergomotion-40) |
 | Avanti, AMERICANSTAR, Bedsense Bases, ComfortFurniture, INNOVA, MaxCoil Una or Dynasty app | The app, then its 2M, 3M or 4M screen, which sets the motor count | [ORE apps](#ore-comfort-bed-profiles), [INNOVA](#innova-profile) |
 | SIALIY app | The Bluetooth device and its 2M, 3M or 4M layout | [SIALIY](#sialiy) |
+| 芝华仕 (CHEERS Bluetooth Bed Remote) app | The app | [芝华仕](#芝华仕-cheers-bluetooth-bed-remote) |
 | JD Jingzao app | The stock app and the Normal or Plus layout it shows | [JD Jingzao](#jd-jingzao) |
 | Adjustable Lite, Simon Li, Heal Every Night or OKIN-Seating app | The app | [Adjustable Lite](#adjustable-lite-profile), [Simon Li, Heal Every Night and OKIN-Seating](#simon-li-heal-every-night-and-okin-seating-profiles) |
 | Purple Smart Base, Member's Mark, AHB MyBed or Linx / Juna Sleep | Which of them; Member's Mark has two remotes | [Purple](#purple-variant), [AHB MyBed](#ahb-mybed-base), [Base](#base-basei4i5), [Member's Mark MMKDT](#members-mark-mmkdt), [JSON/A00A](#jsona00a-variant-juna-linx-ergo-health) |
@@ -266,6 +268,7 @@ only through **Reconfigure**, and the app review in Repairs opens it.
 | Dynasty Bases | `keeson` `dynasty_bases` | K1 `E5`, big-endian | BASE (fixed) | app controller | app controller | renewable lease |
 | MaxCoil Una | `keeson` `maxcoil_una` | K1 `E5`, big-endian | BASE (fixed) | app controller | app controller | renewable lease |
 | SIALIY | `keeson` `sialiy` | K1 `E5`, big-endian | live FFE9 / FFE4 | app controller | app controller | renewable lease |
+| 芝华仕 (CHEERS) | `keeson` `cheers_remote` | K1 `E5`, big-endian | BASE (fixed) | app controller | app controller | renewable lease |
 | Glideaway Motion | bed type `glideaway_motion` | K1 `E6`, little-endian, side `00` | app controller | app controller | app controller | renewable lease |
 | Malouf legacy OKIN | bed type `malouf_legacy_okin` | K1 `E6`, little-endian, side `00` | app controller | app controller | app controller | renewable lease |
 | Sleepy's BOX15 | bed type `sleepys_box15` | K1 `E6`, little-endian, side `00` | app controller | app controller | app controller | no |
@@ -337,20 +340,22 @@ release refreshes at its app interval until the lease ends or STOP arrives, up t
 | Dynasty Bases | pulse count × 100 ms | same | +100 ms `E5 FE 16 00 00 00 00 06` | `E5 FE 16 00 00 00 00 06` | no | 100 ms |
 | MaxCoil Una | pulse count × 100 ms | same | +100 ms `E5 FE 16 00 00 00 00 06` | `E5 FE 16 00 00 00 00 06` | no | 100 ms |
 | SIALIY | pulse count × 100 ms | same | +100 ms `E5 FE 16 00 00 00 00 06` | `E5 FE 16 00 00 00 00 06` | no | 100 ms |
+| 芝华仕 (CHEERS) | pulse count × 100 ms | same | +0 ms `E5 FE 16 00 00 00 00 06`, +0 ms `E5 FE 16 00 00 00 00 06`, +100 ms `E5 FE 16 00 00 00 00 06` | `E5 FE 16 00 00 00 00 06`, `E5 FE 16 00 00 00 00 06`, `E5 FE 16 00 00 00 00 06` | no | none |
 
 ### Presets and memory
 
 Words, encoded in the profile's frame. AdjustaMattress P1, AdjustaMattress P2,
 AMERICANSTAR, Avanti Bases, Bedsense Bases, BetterLiving2 P1, 2 motors,
 BetterLiving2 P1, 3 motors, BetterLiving2 P2, 2 motors, BetterLiving2 P2, 3
-motors, BetterLiving2 P3, 2 motors, BetterLiving2 P3, 3 motors, BF, Cherish,
-Comfort Enhancements, ComfortBaseForBluetooth, ComfortFurniture, Cool Base,
-Dynasty Bases, Glideaway Motion, Heal Every Night, INNOVA, OkinComfortBed II P1,
-OkinComfortBed II P2, OkinComfortBed II P3, OkinComfortBed Ⅱ (Jalon), Leva Sleep,
-Malouf legacy OKIN, MaxCoil Una, OkimattMotion, OKIN Comfort Bed, OKIN-Seating,
-ORE Ultramatic, Ortho Falcon 1.0, Ortho Falcon 1.0.2, Ortho Titan 1.0.2, Ortho
-Titan 1.0, Rondure, Scott Living, SIALIY, Simon Li, Sleepy's BOX15, アシステック P1,
-アシステック P2 keep their key tables with their app controllers; see their sections.
+motors, BetterLiving2 P3, 2 motors, BetterLiving2 P3, 3 motors, BF, 芝华仕 (CHEERS),
+Cherish, Comfort Enhancements, ComfortBaseForBluetooth, ComfortFurniture, Cool
+Base, Dynasty Bases, Glideaway Motion, Heal Every Night, INNOVA, OkinComfortBed II
+P1, OkinComfortBed II P2, OkinComfortBed II P3, OkinComfortBed Ⅱ (Jalon), Leva
+Sleep, Malouf legacy OKIN, MaxCoil Una, OkimattMotion, OKIN Comfort Bed,
+OKIN-Seating, ORE Ultramatic, Ortho Falcon 1.0, Ortho Falcon 1.0.2, Ortho Titan
+1.0.2, Ortho Titan 1.0, Rondure, Scott Living, SIALIY, Simon Li, Sleepy's BOX15,
+アシステック P1, アシステック P2 keep their key tables with their app controllers; see their
+sections.
 
 | Profile | Flat | Zero G | Lounge | TV | Anti-snore | Memory recall | Memory save |
 |---|---|---|---|---|---|---|---|
@@ -444,7 +449,7 @@ query, the `EF 02` rename frame and the Ergomotion status parser.
 
 | Transport | Service | Write | Notify | Fallbacks (service / write) | Profiles |
 |---|---|---|---|---|---|
-| BASE | `0000ffe5-0000-1000-8000-00805f9b34fb` | `0000ffe9-0000-1000-8000-00805f9b34fb` | `0000ffe4-0000-1000-8000-00805f9b34fb` | `0000fff0-0000-1000-8000-00805f9b34fb` / `0000fff2-0000-1000-8000-00805f9b34fb`<br>`0000ffb0-0000-1000-8000-00805f9b34fb` / `0000ffb2-0000-1000-8000-00805f9b34fb` | Base (BaseI4/I5), Ergomotion, OKIN FFE, BetterLiving CB1322, Sino, BetterLiving, Sleep Harmony (base-i5), Purple Premium, Restonic BT remote A, Restonic BT remote B, INNOVA, Simon Li, OKIN-Seating, Heal Every Night, AMERICANSTAR, Avanti Bases, Bedsense Bases, Dynasty Bases, MaxCoil Una |
+| BASE | `0000ffe5-0000-1000-8000-00805f9b34fb` | `0000ffe9-0000-1000-8000-00805f9b34fb` | `0000ffe4-0000-1000-8000-00805f9b34fb` | `0000fff0-0000-1000-8000-00805f9b34fb` / `0000fff2-0000-1000-8000-00805f9b34fb`<br>`0000ffb0-0000-1000-8000-00805f9b34fb` / `0000ffb2-0000-1000-8000-00805f9b34fb` | Base (BaseI4/I5), Ergomotion, OKIN FFE, BetterLiving CB1322, Sino, BetterLiving, Sleep Harmony (base-i5), Purple Premium, Restonic BT remote A, Restonic BT remote B, INNOVA, Simon Li, OKIN-Seating, Heal Every Night, AMERICANSTAR, Avanti Bases, Bedsense Bases, Dynasty Bases, MaxCoil Una, 芝华仕 (CHEERS) |
 | KSBT | `6e400001-b5a3-f393-e0a9-e50e24dcca9e` | `6e400002-b5a3-f393-e0a9-e50e24dcca9e` | `6e400003-b5a3-f393-e0a9-e50e24dcca9e` | `6e400020-b5a3-f393-e0a9-e50e24dcca9e` / `6e400021-b5a3-f393-e0a9-e50e24dcca9e`<br>`0000ffe5-0000-1000-8000-00805f9b34fb` / `0000ffe9-0000-1000-8000-00805f9b34fb`<br>`0000ffe0-0000-1000-8000-00805f9b34fb` / `0000ffe1-0000-1000-8000-00805f9b34fb` | KSBT, KSBT03C, KSBT03CR, KSBT04C, Sleep Harmony (KSBT04C), Purple Premium Plus, Adjustable Lite (KSBT01C), Adjustable Lite (KSBT03C), Member's Mark MMKDT, JD Jingzao |
 | DYNASTY_P2 | `62741523-52f9-8864-b1ab-3b3a8d65950b` | `62741525-52f9-8864-b1ab-3b3a8d65950b` | `62741625-52f9-8864-b1ab-3b3a8d65950b` | none | none |
 | JSON | `0000a00a-0000-1000-8000-00805f9b34fb` | `0000b002-0000-1000-8000-00805f9b34fb` | `0000b004-0000-1000-8000-00805f9b34fb` | none | JSON/A00A |
@@ -479,7 +484,7 @@ family's codec exists.
 | P2 7-byte (`05`) | `05 02` + big-endian word + `00` | `05 02 00 00 00 01 00` | OkinComfortBed II P3, アシステック P2 |
 | K1 `E5`, little-endian | `header FE 16` + word + checksum | `E5 FE 16 01 00 00 00 05` | Base (BaseI4/I5), Ergomotion, Purple Premium, Restonic BT remote A, Restonic BT remote B, INNOVA, Rondure, Cool Base |
 | K1 `E6`, little-endian | `header FE 16` + word + checksum | `E6 FE 16 01 00 00 00 04` | OKIN FFE, BetterLiving CB1322 |
-| K1 `E5`, big-endian | `header FE 16` + word + checksum | `E5 FE 16 00 00 00 01 05` | Sino, BetterLiving, Simon Li, OKIN-Seating, Heal Every Night, OKIN Comfort Bed, ComfortFurniture, ORE Ultramatic, Leva Sleep, AMERICANSTAR, Avanti Bases, Bedsense Bases, Dynasty Bases, MaxCoil Una, SIALIY, AdjustaMattress P2, BF, Cherish, OkimattMotion, Comfort Enhancements, BetterLiving2 P1, 2 motors, BetterLiving2 P1, 3 motors |
+| K1 `E5`, big-endian | `header FE 16` + word + checksum | `E5 FE 16 00 00 00 01 05` | Sino, BetterLiving, Simon Li, OKIN-Seating, Heal Every Night, OKIN Comfort Bed, ComfortFurniture, ORE Ultramatic, Leva Sleep, AMERICANSTAR, Avanti Bases, Bedsense Bases, Dynasty Bases, MaxCoil Una, SIALIY, 芝华仕 (CHEERS), AdjustaMattress P2, BF, Cherish, OkimattMotion, Comfort Enhancements, BetterLiving2 P1, 2 motors, BetterLiving2 P1, 3 motors |
 | JSON | JSON envelope, see below | see JSON envelope | JSON/A00A |
 | P2 6-byte | `04 02` + big-endian word | `04 02 00 00 00 01` | KSBT, KSBT03C, Adjustable Lite (KSBT01C), Adjustable Lite (KSBT03C), Member's Mark MMKDT |
 | P2 7-byte (`05`) | `05 02` + big-endian word + `00` | `05 02 00 00 00 01 00` | KSBT03CR |
@@ -1811,6 +1816,101 @@ or accessory state.
 The Android app supplies all 34 distinct command frames. Receiver model,
 firmware, effective Android write mode, and physical effects still need
 owner-supplied Bluetooth captures and observations.
+
+### 芝华仕 (CHEERS Bluetooth Bed Remote)
+
+**App:** 芝华仕 1.0 (1), `com.ore.jalon.cheersandroid`
+
+**Status:** Not yet tested
+
+CHEERS has several apps. This one shows four pages: movement, presets, massage
+and light. The [CHEERS Smart Butler](cheers-smart-butler.md),
+[CheersSleep](cheerssleep.md) and [CHEERS smart bed](cheers-smart-bed.md) apps
+control other receivers.
+
+#### Setup
+
+Choose **芝华仕 app (CHEERS Bluetooth Bed Remote)** and the bed's Bluetooth
+device. Close the app first. Nothing else is asked, because the app shows the
+same controls for every bed. Detection: none. The app lists every Bluetooth
+device and has no name or service rule.
+
+Commands go to FFE9 under the FFE5 service. Setup and **Reconfigure** check
+that the receiver has it before they save anything. Home Assistant uses Write
+Without Response when the receiver offers it, as Android does by default.
+
+#### Controls
+
+**Back**, **Feet** and **Back and legs** each hold one key. The app's third
+button pair shows back and legs raised together, but its code calls the same
+key a head movement. Watch the bed on the first press.
+
+Presets are **Flat**, **Zero gravity**, **Memory A** and **Memory B**. Only the
+two memories can be saved, and saving asks for confirmation. Tapping a running
+preset again stops it in the app. In Home Assistant, **Stop** sends that same
+stop word together with the motor stop.
+
+**Start massage** sends the timer, wave, head and foot choices. **Massage off**
+sets head and foot to zero and keeps your choices for the next start. The light
+has on and off, with assumed state.
+
+> [!WARNING]
+> **Reset saved positions** sends the order the app sends while you hold both
+> down buttons. What it clears on a bed is unverified. It is off by default and
+> asks for confirmation.
+
+<!-- generated:keeson-cheers-remote -->
+<!-- Generated by scripts/generate_codec_docs.py from the codec and profile data. Edit those, not this block. -->
+
+| Axis | Up | Down |
+|---|---|---|
+| Back | `E5 FE 16 00 00 00 01 05` | `E5 FE 16 00 00 00 02 04` |
+| Feet | `E5 FE 16 00 00 00 04 02` | `E5 FE 16 00 00 00 08 FE` |
+| Back and legs | `E5 FE 16 00 00 00 10 F6` | `E5 FE 16 00 00 00 20 E6` |
+
+| Position | Recall | Save |
+|---|---|---|
+| Zero gravity | `E5 FE 16 01 00 00 01 04` | none |
+| Flat | `E5 FE 16 01 00 00 02 03` | none |
+| Memory A | `E5 FE 16 01 00 00 08 FD` | `E5 FE 16 20 00 00 08 DE` |
+| Memory B | `E5 FE 16 01 00 00 09 FC` | `E5 FE 16 20 00 00 09 DD` |
+
+| Command | Frame |
+|---|---|
+| Motor stop | `E5 FE 16 00 00 00 00 06` |
+| Preset stop | `E5 FE 16 01 00 00 00 05` |
+| Reset saved positions | `E5 FE 16 FF FF FF FF 0A` |
+| Light on / off | `E5 FE 16 31 00 00 01 D4` / `E5 FE 16 31 00 00 00 D5` |
+| Massage timer 10 min | `E5 FE 16 10 00 00 30 C6` |
+| Massage timer 20 min | `E5 FE 16 10 00 00 31 C5` |
+| Massage timer 30 min | `E5 FE 16 10 00 00 32 C4` |
+| Wave massage level 0-3 | `E5 FE 16 10 00 00 20 D6` … `E5 FE 16 10 00 00 23 D3` |
+| Head massage level 0-3 | `E5 FE 16 10 00 00 10 E6` … `E5 FE 16 10 00 00 13 E3` |
+| Foot massage level 0-3 | `E5 FE 16 11 00 00 10 E5` … `E5 FE 16 11 00 00 13 E2` |
+
+| Operation | Timing |
+|---|---|
+| Hold | One motor stop, then the key at once and every 100 ms |
+| Release | 3 motor stops, 0 ms, 0 ms and 100 ms after the write before |
+| Reset saved positions | 10 held refreshes, then the release |
+| Massage | 50 ms between the timer, wave, head and foot words |
+<!-- /generated -->
+
+#### Timing
+
+A STOP can never suppress the release, and a later motor stop still goes out
+when an earlier one fails. If the connection drops during a hold,
+Home Assistant sends nothing on the next connection until you press again.
+
+#### Notifications
+
+None. The app reads a light value and a massage time from FFE4 but shows
+neither, and it never enables notifications on the bed. Position, light and
+massage are not reported.
+
+#### Evidence
+
+Based on 芝华仕 1.0 (1).
 
 ### ComfortFurniture
 

@@ -679,7 +679,7 @@ FROZEN_FRAMES["vitapur_risepro"] = frozenset(
 )
 
 
-# Smart Bed LEA 1.2: every live frame of the frozen report.
+# Smart Bed LEA 1.2 and Smart Bed 1.2: every live frame. Both frozen reports list these 40.
 LEA_VECTORS: dict[str, str] = {
     "status_query": "f1f10000007e",
     "actuator_status_query": "f1f1000101027e",
