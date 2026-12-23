@@ -42,6 +42,7 @@ APPS: Final[dict[str, App]] = {
     # The only build that shows the base's movement screen.
     VARIANT_AUTO: App(label="Therapy BTvibro", package="com.therapy.controltherapy", version="1.8.1", movement=True, light=True, sound=True, heat=True),
     "keiko": App(label="Keiko BTvibro", package="com.therapy.controltherapy.keiko", version="1.7.3", light=True, sound=True, heat=True),
+    "vida_saude": App(label="Vida&Saúde BTvibro", package="com.therapy.controltherapy.vidaesaude", version="1.7.3", light=True, sound=True, heat=True),
     "kenko": App(label="KenkoLight BTvibro", package="com.therapy.controltherapy.kenko", version="1.7.3", light=True),
     "mills": App(label="mills power", package="com.therapy.controltherapy.mills", version="1.5.5", names=_OLDER_NAMES, fixed_writer=True, light=True),
     "photon": App(label="Photon BTvibro", package="com.therapy.controltherapy.kenkopatto", version="1.4.1", names=_OLDER_NAMES, fixed_writer=True),

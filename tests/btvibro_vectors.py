@@ -1,6 +1,6 @@
 """Frozen lines of the BTvibro massage apps, without their CR LF.
 
-Therapy BTvibro 1.8.1 (32), Keiko BTvibro 1.7.3 (30), KenkoLight BTvibro 1.7.3 (30),
+Therapy BTvibro 1.8.1 (32), Keiko, Vida&Saúde and KenkoLight BTvibro 1.7.3 (30),
 mills power 1.5.5 (25), Photon BTvibro 1.4.1, and Perfect Spine, Sol, Olpe and
 Beaumont BTvibro 1.9.0 (37). All send the same bytes for a control they show.
 """
@@ -89,6 +89,7 @@ _HEATING = ("heat", "heat_side")
 APPS = {
     "auto": ("quantum", "light", "sound", *_HEATING, "moves"),
     "keiko": ("quantum", "light", "sound", *_HEATING),
+    "vida_saude": ("quantum", "light", "sound", *_HEATING),
     "kenko": ("quantum", "light"),
     "mills": ("quantum", "light"),
     "photon": ("quantum",),

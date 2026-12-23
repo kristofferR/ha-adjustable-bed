@@ -232,6 +232,7 @@ Devices & services > Adjustable Bed** and choose **Reconfigure**.
 | Ultra Series | [Leggett & Platt](beds/leggett-platt.md) |
 | Vibra Sonic | [Beyond Sleep](beds/beyond-sleep.md#beyond-sleep-app), [vibrasonic](beds/beyond-sleep.md#vibrasonic-app) |
 | Vibradorm | [Vibradorm](beds/vibradorm.md) |
+| Vida&Saúde | [Vida&Saúde BTvibro](beds/btvibro.md#massage-mattress-apps) |
 | Vispring | [Vispring Remote](beds/okin-nframe.md#vispring-remote) |
 | Vitapur | [Vitapur RisePro](beds/jiecang.md#vitapur-risepro) |
 | Werkmeister | [Vibradorm](beds/vibradorm.md) |

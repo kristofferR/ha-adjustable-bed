@@ -29,6 +29,7 @@ _MOVE = {b"0001", b"0010", b"0101", b"1010", b"0100", b"1000"}
 _EXTRA = {
     None: _QUANTUM + _LIGHT + _SOUND + _HEAT,
     "keiko": _QUANTUM + _LIGHT + _SOUND + _HEAT,
+    "vida_saude": _QUANTUM + _LIGHT + _SOUND + _HEAT,
     "kenko": _QUANTUM + _LIGHT,
     "mills": _QUANTUM + _LIGHT,
     "photon": _QUANTUM,

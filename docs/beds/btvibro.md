@@ -16,6 +16,7 @@ calls itself `BTVibro`, `HMSoft`, `UP 5.0` or `BLE_DRIVE1`.
 |----------|-----|------------|---------|
 | ✅ | [Therapy BTvibro](https://play.google.com/store/apps/details?id=com.therapy.controltherapy) 1.8.1 | `com.therapy.controltherapy` | [Therapy BTvibro](#therapy-btvibro) |
 | ✅ | [Keiko BTvibro](https://play.google.com/store/apps/details?id=com.therapy.controltherapy.keiko) 1.7.3 | `com.therapy.controltherapy.keiko` | [Massage mattress apps](#massage-mattress-apps) |
+| ✅ | [Vida&Saúde BTvibro](https://play.google.com/store/apps/details?id=com.therapy.controltherapy.vidaesaude) 1.7.3 | `com.therapy.controltherapy.vidaesaude` | [Massage mattress apps](#massage-mattress-apps) |
 | ✅ | [KenkoLight BTvibro](https://play.google.com/store/apps/details?id=com.therapy.controltherapy.kenko) 1.7.3 | `com.therapy.controltherapy.kenko` | [Massage mattress apps](#massage-mattress-apps) |
 | ✅ | [mills power](https://play.google.com/store/apps/details?id=com.therapy.controltherapy.mills) 1.5.5 | `com.therapy.controltherapy.mills` | [Massage mattress apps](#massage-mattress-apps) |
 | ✅ | [Photon BTvibro](https://play.google.com/store/apps/details?id=com.therapy.controltherapy.kenkopatto) 1.4.1 | `com.therapy.controltherapy.kenkopatto` | [Massage mattress apps](#massage-mattress-apps) |
@@ -30,9 +31,9 @@ calls itself `BTVibro`, `HMSoft`, `UP 5.0` or `BLE_DRIVE1`.
 |---------|-----------------|-----------------------|
 | Massage | ✅ (intensity, dynamic, 2,000 numbered programs, automatic, turbo, timer) | ✅ (the same) |
 | Massage of each side, and of the upper body and legs | ✅ | ✅ |
-| Heating with a timer and a side | ✅ | Keiko only |
-| Light colors and effects | ✅ | Keiko, KenkoLight and mills power |
-| 8D sound | ✅ | Keiko only |
+| Heating with a timer and a side | ✅ | Keiko and Vida&Saúde |
+| Light colors and effects | ✅ | Keiko, Vida&Saúde, KenkoLight and mills power |
+| 8D sound | ✅ | Keiko and Vida&Saúde |
 | Quantum energy | ✅ | All but Beaumont |
 | Sleep mode, weekly alarm and clock | ✅ | ✅ |
 | Back and legs movement | ✅ | ❌ |
@@ -53,6 +54,7 @@ each shows its own controls, and Home Assistant offers exactly those.
 |---|---|---|---|---|---|---|
 | Therapy BTvibro | `btvibro` / `auto` | Yes | Yes | Yes | Yes | Yes |
 | Keiko BTvibro | `btvibro` / `keiko` | – | Yes | Yes | Yes | Yes |
+| Vida&Saúde BTvibro | `btvibro` / `vida_saude` | – | Yes | Yes | Yes | Yes |
 | KenkoLight BTvibro | `btvibro` / `kenko` | – | Yes | Yes | – | – |
 | mills power | `btvibro` / `mills` | – | Yes | Yes | – | – |
 | Photon BTvibro | `btvibro` / `photon` | – | Yes | – | – | – |
@@ -73,6 +75,7 @@ each shows its own controls, and Home Assistant offers exactly those.
 |---|---|---|
 | Therapy BTvibro | First that takes writes without response | `HMSoft`, `UP␠5.0`, `BTVibro`, `BLE_DRIVE1`, `BTVibro␠␠` |
 | Keiko BTvibro | First that takes writes without response | `HMSoft`, `UP␠5.0`, `BTVibro`, `BLE_DRIVE1`, `BTVibro␠␠` |
+| Vida&Saúde BTvibro | First that takes writes without response | `HMSoft`, `UP␠5.0`, `BTVibro`, `BLE_DRIVE1`, `BTVibro␠␠` |
 | KenkoLight BTvibro | First that takes writes without response | `HMSoft`, `UP␠5.0`, `BTVibro`, `BLE_DRIVE1`, `BTVibro␠␠` |
 | mills power | `FFE1` in `FFE0` | `HMSoft`, `UP␠5.0`, `BTVibro` |
 | Photon BTvibro | `FFE1` in `FFE0` | `HMSoft`, `UP␠5.0`, `BTVibro` |
@@ -167,7 +170,7 @@ dashboard card moves it for up to ten seconds, and
 
 ### Massage mattress apps
 
-**App:** Keiko, KenkoLight, Photon, Perfect Spine, Sol, Olpe and Beaumont BTvibro, and mills power
+**App:** Keiko, Vida&Saúde, KenkoLight, Photon, Perfect Spine, Sol, Olpe and Beaumont BTvibro, and mills power
 
 **Status:** Not yet tested
 

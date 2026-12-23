@@ -162,7 +162,7 @@ startup, feedback and app actions.
 
 ## BTvibro
 
-The nine [BTvibro massage apps](../beds/btvibro.md) are one app sold under nine names
+The ten [BTvibro massage apps](../beds/btvibro.md) are one app sold under ten names
 and send the same bytes. Their line, text plus CR LF, is `codec/suta.py`'s, so
 `codec/btvibro.py` builds on it and adds the letters, the digit widths and the digit
 orders, which SUTA's word commands lack. Ativitá's settings carry no `AT+`, padding or
