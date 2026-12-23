@@ -1766,7 +1766,52 @@ def fitbed_cases() -> Iterator[Case]:
         yield Case("fitbed", setup.protocol_variant, setup, rows, family_actions=_fitbed_actions)
 
 
+def _btvibro_actions(controller: Any) -> Iterator[Operation]:
+    """The shared frames of both sides and both motor pairs, through their switches."""
+    from tests.btvibro_vectors import MOTORS, SHARED, SIDES
+
+    switches = {spec.key: spec.set_fn for spec in controller.controller_switch_specs}
+    numbers = {spec.key: spec.set_fn for spec in controller.controller_number_specs}
+
+    async def use(key: str, on: bool) -> None:
+        await switches[f"btvibro_{key}"](controller, on)
+
+    yield "sleep off", functools.partial(use, "sleep", False)
+    yield "massage on", functools.partial(use, "massage", True)
+    for minutes in controller.massage_timer_options:
+        # What the massage timer select calls. It needs a running massage.
+        yield f"timer={minutes}", functools.partial(controller.set_massage_timer, minutes)
+    for key in ("automatic", "turbo"):
+        for on in (True, False):
+            yield f"{key}={on}", functools.partial(use, key, on)
+    for table, first, second in (
+        (SIDES, "left_side", "right_side"),
+        (MOTORS, "upper_massage", "lower_massage"),
+    ):
+        for values in table:
+            for key, on in zip((first, second), values, strict=True):
+                yield f"{key}={on}", functools.partial(use, key, on)
+    for value in SHARED["program"]:
+        yield (
+            f"program={value}",
+            functools.partial(numbers["btvibro_program"], controller, float(value)),
+        )
+    # Sleep mode needs the massage off.
+    yield "massage off", functools.partial(use, "massage", False)
+    yield "sleep on", functools.partial(use, "sleep", True)
+
+
+def btvibro_cases() -> Iterator[Case]:
+    """Each massage app against the frozen lines of the controls it shows."""
+    from tests.btvibro_vectors import APPS, lines
+
+    for app in APPS:
+        setup = scenario("btvibro" if app == "auto" else f"btvibro:{app}")
+        yield Case("btvibro", app, setup, lines(app), family_actions=_btvibro_actions)
+
+
 FAMILIES: tuple[Callable[[], Iterator[Case]], ...] = (
+    btvibro_cases,
     richmat_early_cases,
     richmat_ascii_cases,
     glamour_cases,

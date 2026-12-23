@@ -30,6 +30,7 @@ class App:
     # Writes to FFE1 in FFE0. The others take the first characteristic that
     # can be written without response.
     fixed_writer: bool = False
+    quantum: bool = True
     movement: bool = False
     light: bool = False
     sound: bool = False

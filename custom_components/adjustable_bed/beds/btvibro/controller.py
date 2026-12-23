@@ -604,9 +604,11 @@ class BTvibroController(BedController):
 
     @property
     def controller_select_specs(self) -> tuple[ControllerSelectSpec, ...]:
-        offered: list[tuple[StateKey[str | None], tuple[str, ...], Any, CardPlacement]] = [
-            (keys.QUANTUM, app.QUANTUM, BTvibroController.set_quantum, CARD_UTILITY)
-        ]
+        offered: list[tuple[StateKey[str | None], tuple[str, ...], Any, CardPlacement]] = []
+        if self.app.quantum:
+            offered.append(
+                (keys.QUANTUM, app.QUANTUM, BTvibroController.set_quantum, CARD_UTILITY)
+            )
         if self.app.light:
             offered.append((keys.LIGHT, app.LIGHTS, BTvibroController.set_light, CARD_LIGHTING))
         if self.app.heat:
