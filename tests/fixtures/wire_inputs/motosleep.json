@@ -22,14 +22,26 @@
     "motosleep:hhc_wr1140": {
       "bed_type": "motosleep",
       "layout_id": "motosleep",
-      "entry_data": {"ble_device_name": "HHC0000000000000905000M00000"},
-      "factory_kwargs": {"device_name": "HHC0000000000000905000M00000"}
+      "entry_data": {"ble_device_name": "HHC0000097BM00"},
+      "factory_kwargs": {"device_name": "HHC0000097BM00"}
     },
-    "motosleep:hhc_wr1140_raw": {
+    "motosleep:hhc_g": {
       "bed_type": "motosleep",
       "layout_id": "motosleep",
-      "entry_data": {"ble_device_name": "HHC0000000000000905000000000"},
-      "factory_kwargs": {"device_name": "HHC0000000000000905000000000"}
+      "entry_data": {"ble_device_name": "HHC00000G0B000"},
+      "factory_kwargs": {"device_name": "HHC00000G0B000"}
+    },
+    "motosleep:moto_wrs20ms_swing": {
+      "bed_type": "motosleep",
+      "layout_id": "motosleep",
+      "entry_data": {"ble_device_name": "MOTOB0084DQNX0"},
+      "factory_kwargs": {"device_name": "MOTOB0084DQNX0"}
+    },
+    "motosleep:power_bob_four": {
+      "bed_type": "motosleep",
+      "layout_id": "motosleep:power_bob",
+      "entry_data": {"ble_device_name": "HHC3611243CDEF"},
+      "factory_kwargs": {"device_name": "HHC3611243CDEF"}
     },
     "motosleep:power_bob_wr1140": {
       "bed_type": "motosleep",
