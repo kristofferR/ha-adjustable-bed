@@ -55,6 +55,10 @@ and reachability query fail byte comparison with Active Sleep's length and
 XOR, AI Bed Adaptive's encrypted CRC format and SleepIQ's weighted checksum.
 Bryte splits one transaction into fixed 20-byte fragments with a distinct
 final fragment and no checksum. Both session routes use this framing.
+The first-generation mattress of the BRYTE Bed & Sleep Service app uses it too, on
+the same characteristics but without a session. All 99 frozen frames of that app
+match, so it is a profile on this codec. It is a separate bed type because the
+generations advertise different services, and each app refuses the other's models.
 
 The independently audited OkinComfortBed Ⅱ (Jalon) profile reproduces all of its
 control, current-time and alarm literals through `codec/keeson.py`. Its model

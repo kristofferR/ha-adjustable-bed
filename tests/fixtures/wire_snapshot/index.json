@@ -617,7 +617,9 @@
     ],
     "bryte": [
       "bryte",
-      "bryte:v3"
+      "bryte:v3",
+      "bryte_sleep",
+      "bryte_sleep:early"
     ],
     "btvibro": [
       "btvibro",

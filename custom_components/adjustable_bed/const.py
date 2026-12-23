@@ -1210,6 +1210,7 @@ BED_TYPE_SVEN: Final = "sven"
 BED_TYPE_ROEWA: Final = "roewa"
 BED_TYPE_AVEK: Final = "avek"
 BED_TYPE_BRYTE: Final = "bryte"
+BED_TYPE_BRYTE_SLEEP: Final = "bryte_sleep"
 BED_TYPE_ACTIVE_SLEEP: Final = "active_sleep"
 BED_TYPE_PARAMOUNT: Final = "paramount"
 BED_TYPE_TIMOTION_AHF: Final = "timotion_ahf"  # TiMOTION AHF 11-byte bitmask protocol
@@ -1361,6 +1362,7 @@ SUPPORTED_BED_TYPES: Final = [
     BED_TYPE_ROEWA,
     BED_TYPE_AVEK,
     BED_TYPE_BRYTE,
+    BED_TYPE_BRYTE_SLEEP,
     BED_TYPE_ACTIVE_SLEEP,
     BED_TYPE_PARAMOUNT,
     BED_TYPE_RICHMAT_CLASSIC_APPS,

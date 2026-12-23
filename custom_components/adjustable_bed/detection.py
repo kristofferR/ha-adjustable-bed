@@ -565,6 +565,8 @@ from .profiles.bedgear import ergobed_eligible
 from .profiles.bobpowerbase import PROFILE_CHOICES as BOB_PROFILES
 from .profiles.bobpowerbase import SCAN_KEYWORDS as BOB_SCAN_KEYWORDS
 from .profiles.bryte import advertised as bryte_identity
+from .profiles.bryte_sleep import advertised as bryte_sleep_kind
+from .profiles.bryte_sleep import supported as bryte_sleep_supported
 from .profiles.calma import matches_advertisement as calma_advertisement
 from .profiles.calma import receiver_name as calma_receiver_name
 from .profiles.comfort_bed import SCAN_KEYWORDS as COMFORT_BED_SCAN_KEYWORDS
@@ -1348,6 +1350,7 @@ BED_TYPE_DISPLAY_NAMES: dict[str, str] = {
     "avek": "AVEK Ergo System",
     "active_sleep": "Active Sleep (Paramount)",
     "bryte": "Bryte Balance",
+    "bryte_sleep": "BRYTE Bed & Sleep Service",
     "paramount": "Paramount Bed Operation (ベッド操作)",
     BED_TYPE_BEDJET_POWERLAYER: "BedJet PowerLayer adjustable frame",
     BED_TYPE_SVANE: "Svane Remote app",
@@ -2413,6 +2416,11 @@ def _detect_with_first_pass(
     service_data = getattr(service_info, "service_data", None) or {}
     if first.service("bryte") and bryte_identity(service_data):
         return DetectionResult("bryte", 0.99, ["service_data:bryte_balance"])
+    if first.service_data("bryte_sleep") and (kind := bryte_sleep_kind(service_data)):
+        # A Jensen bed has the same service without this record.
+        if not bryte_sleep_supported(kind) or first.service("bryte"):
+            return DetectionResult(None, 0.0, ["excluded:bryte_other_generation"])
+        return DetectionResult("bryte_sleep", 0.99, ["service_data:bryte_sleep"])
     if first.service(BED_TYPE_VIBRASONIC) and vibrasonic_matches(service_info):
         return DetectionResult(BED_TYPE_VIBRASONIC, 0.99, ["uuid:vibrasonic", "name:vibrasonic"])
     if first.service(BED_TYPE_NEUMA) and NEUMA.matches(

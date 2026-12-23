@@ -171,6 +171,9 @@
       "service_uuid": "ffffd1fd-388d-938b-344a-939d1f6efee0"
     },
     {
+      "service_data_uuid": "00001234-0000-1000-8000-00805f9b34fb"
+    },
+    {
       "service_data_uuid": "0000fec5-0000-1000-8000-00805f9b34fb"
     },
     {

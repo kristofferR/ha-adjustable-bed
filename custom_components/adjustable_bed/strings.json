@@ -1574,6 +1574,7 @@
       "easyctrl_model": "Choose the EasyCtrl model shown in the app or advertised by the bed.",
       "bryte_receiver": "Wake a supported Bryte Balance mattress so Home Assistant can check its Bluetooth advertisement.",
       "bryte_already_configured": "This mattress has already been added.",
+      "bryte_sleep_session": "This mattress belongs to another Bryte generation. S models need the Bryte Balance app, and type B2 has no Bluetooth controls here.",
       "smartlife_registration": "The registration code does not match the selected Bluetooth name. Check the code and wake the mattress.",
       "smartlife_confirm": "Confirm the selected Bluetooth address.",
       "homelink_new_entry": "Add HomeLink as a new bed to verify its Bluetooth address and family.",
@@ -2855,6 +2856,7 @@
       "truemotion_pair": "Choose a trueMotion receiver that supports split control as the left side.",
       "bryte_receiver": "Wake a supported Bryte Balance mattress so Home Assistant can check its Bluetooth advertisement.",
       "bryte_already_configured": "This mattress has already been added.",
+      "bryte_sleep_session": "This mattress belongs to another Bryte generation. S models need the Bryte Balance app, and type B2 has no Bluetooth controls here.",
       "homelink_confirm": "Select a saved position and confirm the change.",
       "homelink_name": "Enter a name of up to 12 ASCII or six Japanese characters.",
       "homelink_unavailable": "Wait until the bed reports its angles.",
@@ -6880,6 +6882,15 @@
       "zleep_pillow_height_high": {
         "name": "High pillow height"
       },
+      "bryte_left_skip_wake": {
+        "name": "Skip left wake program today"
+      },
+      "bryte_right_skip_wake": {
+        "name": "Skip right wake program today"
+      },
+      "bryte_resume_temperature": {
+        "name": "Resume bed temperature after poor air quality"
+      },
       "sofasis_main_unit_up": {
         "name": "Open main unit"
       },
@@ -10266,6 +10277,51 @@
       "bryte_right_pressure_8": {
         "name": "Right zone 8 pressure"
       },
+      "bryte_left_temperature_program": {
+        "name": "Left temperature program",
+        "state": {
+          "off": "Off",
+          "manual": "Manual",
+          "before_bed": "Before bed",
+          "overnight": "Overnight",
+          "overnight_warmer": "Overnight, warmer",
+          "overnight_cooler": "Overnight, cooler",
+          "overnight_adjusted": "Overnight, adjusted",
+          "wake": "Wake",
+          "poor_air": "Paused for poor air quality",
+          "other": "Other program"
+        }
+      },
+      "bryte_right_temperature_program": {
+        "name": "Right temperature program",
+        "state": {
+          "off": "Off",
+          "manual": "Manual",
+          "before_bed": "Before bed",
+          "overnight": "Overnight",
+          "overnight_warmer": "Overnight, warmer",
+          "overnight_cooler": "Overnight, cooler",
+          "overnight_adjusted": "Overnight, adjusted",
+          "wake": "Wake",
+          "poor_air": "Paused for poor air quality",
+          "other": "Other program"
+        }
+      },
+      "bryte_left_temperature_remaining": {
+        "name": "Left temperature time remaining"
+      },
+      "bryte_right_temperature_remaining": {
+        "name": "Right temperature time remaining"
+      },
+      "bryte_bed_check": {
+        "name": "Bed check",
+        "state": {
+          "idle": "Idle",
+          "running": "Running",
+          "passed": "Passed",
+          "problem": "Problem found"
+        }
+      },
       "heka_version": {
         "name": "Firmware version"
       },
@@ -11804,6 +11860,36 @@
       },
       "bryte_right_wake": {
         "name": "Right wake assist"
+      },
+      "bryte_left_sleep_tracking": {
+        "name": "Left sleep tracking"
+      },
+      "bryte_right_sleep_tracking": {
+        "name": "Right sleep tracking"
+      },
+      "bryte_left_sleep_assist": {
+        "name": "Left sleep assist"
+      },
+      "bryte_right_sleep_assist": {
+        "name": "Right sleep assist"
+      },
+      "bryte_left_overnight": {
+        "name": "Left overnight temperature"
+      },
+      "bryte_right_overnight": {
+        "name": "Right overnight temperature"
+      },
+      "bryte_left_wake_warming": {
+        "name": "Left bed warming at wake"
+      },
+      "bryte_right_wake_warming": {
+        "name": "Right bed warming at wake"
+      },
+      "bryte_left_wake_wave": {
+        "name": "Left wave at wake"
+      },
+      "bryte_right_wake_wave": {
+        "name": "Right wave at wake"
       },
       "heka_work": {
         "name": "Automatic adjustment"
@@ -16103,6 +16189,118 @@
           "0": "0 minutes",
           "5": "5 minutes",
           "10": "10 minutes"
+        }
+      },
+      "bryte_left_bed_temperature": {
+        "name": "Left bed temperature",
+        "state": {
+          "off": "Off",
+          "automatic": "Before-bed setting",
+          "max_heat": "Max heat",
+          "heat": "Heat",
+          "cool": "Cool",
+          "max_cool": "Max cool"
+        }
+      },
+      "bryte_right_bed_temperature": {
+        "name": "Right bed temperature",
+        "state": {
+          "off": "Off",
+          "automatic": "Before-bed setting",
+          "max_heat": "Max heat",
+          "heat": "Heat",
+          "cool": "Cool",
+          "max_cool": "Max cool"
+        }
+      },
+      "bryte_left_overnight_adjustment": {
+        "name": "Left overnight adjustment",
+        "state": {
+          "off": "None",
+          "warmer": "Warmer",
+          "cooler": "Cooler"
+        }
+      },
+      "bryte_right_overnight_adjustment": {
+        "name": "Right overnight adjustment",
+        "state": {
+          "off": "None",
+          "warmer": "Warmer",
+          "cooler": "Cooler"
+        }
+      },
+      "bryte_left_wave": {
+        "name": "Left wave",
+        "state": {
+          "off": "Off",
+          "5": "5 minutes",
+          "10": "10 minutes",
+          "15": "15 minutes",
+          "20": "20 minutes",
+          "25": "25 minutes",
+          "30": "30 minutes"
+        }
+      },
+      "bryte_right_wave": {
+        "name": "Right wave",
+        "state": {
+          "off": "Off",
+          "5": "5 minutes",
+          "10": "10 minutes",
+          "15": "15 minutes",
+          "20": "20 minutes",
+          "25": "25 minutes",
+          "30": "30 minutes"
+        }
+      },
+      "bryte_left_contour": {
+        "name": "Left firmness profile",
+        "state": {
+          "medium": "Medium",
+          "soft": "Soft and snuggly",
+          "sitting": "Sitting up"
+        }
+      },
+      "bryte_right_contour": {
+        "name": "Right firmness profile",
+        "state": {
+          "medium": "Medium",
+          "soft": "Soft and snuggly",
+          "sitting": "Sitting up"
+        }
+      },
+      "bryte_left_before_bed": {
+        "name": "Left before-bed temperature",
+        "state": {
+          "warm": "Warm",
+          "cool": "Cool",
+          "neutral": "Neutral",
+          "off": "Off"
+        }
+      },
+      "bryte_right_before_bed": {
+        "name": "Right before-bed temperature",
+        "state": {
+          "warm": "Warm",
+          "cool": "Cool",
+          "neutral": "Neutral",
+          "off": "Off"
+        }
+      },
+      "bryte_left_overnight_level": {
+        "name": "Left overnight cooling",
+        "state": {
+          "low": "Low",
+          "medium": "Medium",
+          "high": "High"
+        }
+      },
+      "bryte_right_overnight_level": {
+        "name": "Right overnight cooling",
+        "state": {
+          "low": "Low",
+          "medium": "Medium",
+          "high": "High"
         }
       },
       "heka_waist": {
@@ -22260,8 +22458,8 @@
       }
     },
     "bryte_firmness": {
-      "name": "Adjust firmness (Bryte Balance)",
-      "description": "Preview or restore eight zones, or save a firmness configuration.",
+      "name": "Adjust firmness (Bryte)",
+      "description": "Preview or restore eight zones, or save a firmness configuration. Adaptive adjustments and preference names are for Bryte Balance.",
       "fields": {
         "device_id": {
           "name": "Device"
@@ -22328,8 +22526,8 @@
       }
     },
     "bryte_preferences": {
-      "name": "Save mattress settings (Bryte Balance)",
-      "description": "Apply only the settings supplied. A schedule replaces the entire week.",
+      "name": "Save mattress settings (Bryte)",
+      "description": "Apply only the settings supplied. On Bryte Balance a schedule replaces the entire week. The BRYTE Bed & Sleep Service mattress keeps days and times you leave out, and accepts the bed name, time zone, privacy, wake assist, wake motion and weekly schedule.",
       "fields": {
         "device_id": {
           "name": "Device"
@@ -22373,7 +22571,7 @@
         },
         "days": {
           "name": "Weekly schedule",
-          "description": "List day (Monday 1 through Sunday 7), wake and bed in minutes past midnight. Omitted days and times are cleared."
+          "description": "List day (Monday 1 through Sunday 7), wake and bed in minutes past midnight. Bryte Balance clears omitted days and times."
         },
         "confirmed": {
           "name": "Confirm",
@@ -22382,8 +22580,8 @@
       }
     },
     "bryte_control": {
-      "name": "Control mattress (Bryte Balance)",
-      "description": "Refresh state, stop motion or perform maintenance on one mattress.",
+      "name": "Control mattress (Bryte)",
+      "description": "Refresh state, start or stop a program, or perform maintenance on one mattress. Actions the mattress has no request for are refused.",
       "fields": {
         "device_id": {
           "name": "Device"
@@ -22396,11 +22594,15 @@
         },
         "action": {
           "name": "Action",
-          "description": "Reset erases the whole mattress. Reset side clears the selected side’s settings."
+          "description": "Temperature, wave and bed check actions are for the BRYTE Bed & Sleep Service mattress. Take everything off the bed before a bed check. Reset erases the whole mattress. Reset side clears the selected side’s settings."
+        },
+        "minutes": {
+          "name": "Wave minutes",
+          "description": "5, 10, 15, 20, 25 or 30. Only for the wave."
         },
         "confirmed": {
           "name": "Confirm",
-          "description": "Required for restart, reset, and changes to occupancy or rebalancing."
+          "description": "Required for restart, reset, bed checks, and changes to occupancy or rebalancing."
         }
       }
     },
@@ -25998,7 +26200,7 @@
       "message": "Check the profile settings. Start with both body shape and weight, and supply a valid comfort code or zone and level for the selected operation."
     },
     "bryte_receiver": {
-      "message": "Check the mattress identity and the Bluetooth services for your Bryte Balance bed."
+      "message": "Check the mattress identity and the Bluetooth services for your Bryte bed."
     },
     "bryte_reply": {
       "message": "The mattress did not return the expected response. Reconnect and try again."
@@ -26038,6 +26240,27 @@
     },
     "bryte_whole": {
       "message": "Select both sides for a change that affects the whole mattress."
+    },
+    "bryte_sleep_session": {
+      "message": "This mattress belongs to another Bryte generation. S models need the Bryte Balance app, and type B2 has no Bluetooth controls here."
+    },
+    "bryte_program_unreported": {
+      "message": "The mattress has not confirmed that the program stopped. Check the bed and try again in a few seconds."
+    },
+    "bryte_overnight_only": {
+      "message": "Warmer and cooler work while the overnight temperature program runs."
+    },
+    "bryte_poor_air": {
+      "message": "The mattress paused its temperature system because of poor air quality. Resume it first if the air is fine."
+    },
+    "bryte_air_clear": {
+      "message": "The mattress reports no pause for poor air quality."
+    },
+    "bryte_wave_minutes": {
+      "message": "Provide 5, 10, 15, 20, 25 or 30 minutes for the wave, and no minutes for other actions."
+    },
+    "bryte_coils_off": {
+      "message": "The mattress reports that its dynamic coils are off, so firmness cannot change."
     },
     "heka_receiver": {
       "message": "Check the selected HEKA receiver, model and Bluetooth connection."
