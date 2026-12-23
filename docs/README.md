@@ -131,7 +131,7 @@ app. Every guide follows the [bed guide format](BED_GUIDE_FORMAT.md).
 | [Svane Remote](beds/svane.md) | The Svane Remote app | |
 | [Taly Sleep](beds/taly.md) | Taly frames, Trimix hubs and air chambers, Sealy Trial A12, and Taly temperature units | Shared |
 | [TEC MOON and Shindo](beds/tec-moon.md) | Massage mattresses with five programs, four zones and heat | |
-| [Teralife](beds/teralife.md) | Two-sided massage mattress with zones, speed, intensity and programs per side | |
+| [Teralife and Controle Bioquântico](beds/teralife.md) | Two-sided massage mattress with zones, speed, intensity and programs per side | |
 | [TiMOTION AHF](beds/timotion-ahf.md) | TiMOTION AHF | |
 | [TSI RFP](beds/tsi-rfp.md) | Five TSI RFP layouts with movement, presets, massage, routines and under-bed light | |
 | [Vibradorm](beds/vibradorm.md) | Vibradorm remotes, Caresse, Werkmeister, VMAT, Froli Control, V-MAT Basic and Lattoflex | Shared |

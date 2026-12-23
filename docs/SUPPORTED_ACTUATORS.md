@@ -235,7 +235,7 @@ Devices & services > Adjustable Bed** and choose **Reconfigure**.
 | Tempur | [Keeson](beds/keeson.md) |
 | Tempur ProSmart / ProSmart Air | [Tempur Sleeptracker-AI](beds/sleeptracker.md) |
 | Tempur-Pedic | [Linak](beds/linak.md) |
-| Teralife | [Teralife](beds/teralife.md) |
+| Teralife / Bioquantico | [Teralife and Controle Bioquântico](beds/teralife.md) |
 | The Brick | [Remacro](beds/remacro.md) |
 | Thomas Cole | [Thomas Cole Sleep](beds/richmat.md#thomas-cole-sleep) |
 | TiMOTION | [TiMOTION AHF](beds/timotion-ahf.md) |
