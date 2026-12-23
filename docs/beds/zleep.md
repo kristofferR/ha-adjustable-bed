@@ -195,6 +195,8 @@ motor and massage; those controls appear after the first connection.
   each value stands for is not known.
 - A massage timer can only be changed while that zone's massage is off.
 - The app has no on/off command for the night light, only its duration.
+- Saving a memory position replaces the stored one, so **Save memory 1** and
+  **2** ask for confirmation, and `save_preset` needs `confirmed: true`.
 
 #### Timing
 

@@ -131,6 +131,15 @@ class Bench:
         )
         return self.sent()
 
+    async def confirm(self, key: str) -> list[Any]:
+        """Press a button the way the card does after its question."""
+        self.writes.clear()
+        await self.hass.services.async_call(
+            const.DOMAIN, "press_confirmed",
+            {"entity_id": self.entity("button", key), "confirmed": True}, blocking=True,
+        )
+        return self.sent()
+
     def sent(self) -> list[Any]:
         """Commands as (siid, piid, value) and actions as (siid, "action", id), without reads."""
         found = []
@@ -626,10 +635,30 @@ async def test_positions_presets_and_memory(bench) -> None:
         assert made.state("sensor", "zleep_preset") == "reading"
         assert await made.do("button", "press", "zleep_preset_leisure") == [(2, 2, 18)]
         assert await made.act("goto_preset", preset=2) == [(2, 2, 15)]
-        assert await made.act("save_preset", preset=1) == [(8, 1, 1)]
     made.report((2, 2, 10))
     await made.hass.async_block_till_done()
     assert made.state("sensor", "zleep_preset") == "unknown"
+
+
+@pytest.mark.parametrize("slot", (1, 2))
+async def test_saving_a_memory_position_needs_a_confirmation(bench, slot) -> None:
+    made = await bench("k1")
+    key = f"program_memory_{slot}"
+    made.writes.clear()
+    for unconfirmed in (
+        lambda: made.do("button", "press", key),
+        lambda: made.act("save_preset", preset=slot),
+        lambda: made.act("save_preset", preset=slot, confirmed=False),
+        lambda: made.coordinator.async_execute_controller_command(
+            lambda c: c.program_memory(slot)
+        ),
+    ):
+        with pytest.raises(ServiceValidationError) as error:
+            await unconfirmed()
+        assert error.value.translation_key == "button_confirmation_required"
+        assert made.sent() == []
+    assert await made.confirm(key) == [(8, slot, 1)]
+    assert await made.act("save_preset", preset=slot, confirmed=True) == [(8, slot, 1)]
 
 
 async def test_the_massage_timer_is_locked_while_that_zone_runs(bench) -> None:
@@ -714,8 +743,8 @@ async def test_saving_levels_needs_a_confirmation(bench) -> None:
     key = "zleep_left_save_firmness"
     with pytest.raises(ServiceValidationError):
         await made.do("button", "press", key)
-    await made.coordinator.async_execute_controller_command(lambda c: c.save_target("left"))
-    assert made.sent() == [(5, "action", 1), (6, 1, 1)]
+    assert made.writes == []
+    assert await made.confirm(key) == [(5, "action", 1), (6, 1, 1)]
 
 
 async def test_pillow_gates(bench) -> None:
@@ -726,11 +755,7 @@ async def test_pillow_gates(bench) -> None:
     with pytest.raises(ServiceValidationError):
         await made.do("button", "press", height)
     assert made.writes == []
-    await made.hass.services.async_call(
-        const.DOMAIN, "press_confirmed",
-        {"entity_id": made.entity("button", height), "confirmed": True}, blocking=True,
-    )
-    assert made.sent() == [
+    assert await made.confirm(height) == [
         (4, 4, 20), (4, 5, 20), (4, 6, 20), (4, "action", 1), (5, 1, 1),
     ]
     snore = "zleep_snore_intervention"

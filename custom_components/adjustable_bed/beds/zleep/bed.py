@@ -25,7 +25,7 @@ from ...execution import LATCHED_HOLD_CEILING_MS, ExecutionCapabilities
 from ...profiles import zleep as app
 from ...profiles.zleep import Feature
 from ..base import require_controller
-from ..catalog_buttons import Kind, catalog_button, unique_buttons
+from ..catalog_buttons import Kind, catalog_button, save_button, unique_buttons
 from ..entity_specs import (
     POSITION_UNIT_PERCENT,
     ControllerButtonSpec,
@@ -369,7 +369,21 @@ class ZleepBedController(ZleepController):
         self._validate_slot(memory_num)
         await self.recall(f"memory_{memory_num}")
 
+    # A save replaces the stored position, so it asks first.
+    @property
+    def memory_programming_requires_confirmation(self) -> bool:
+        return True
+
+    @property
+    def memory_slots_programmed_by_presets(self) -> frozenset[int]:
+        # The save buttons below replace the shared ones, which do not ask.
+        return frozenset(range(1, self.memory_slot_count + 1))
+
     async def program_memory(self, memory_num: int) -> None:
+        self._validate_slot(memory_num)
+        raise invalid("button_confirmation_required")
+
+    async def program_memory_confirmed(self, memory_num: int) -> None:
         self._validate_slot(memory_num)
         await self.set_property(app.MEMORY_SAVE[memory_num - 1], 1)
 
@@ -379,13 +393,23 @@ class ZleepBedController(ZleepController):
 
     @property
     def controller_button_specs(self) -> tuple[ControllerButtonSpec, ...]:
-        return unique_buttons(
+        presets = (
             catalog_button(
                 f"zleep_preset_{name}", label, lambda c, n=name: _bed(c).recall(n),
                 kind=Kind.PRESET, invalidates_position=True,
             )
             for name, label in _EXTRA_PRESETS.items()
         )
+        saves = (
+            save_button(
+                f"program_memory_{slot}", f"Save memory {slot}",
+                lambda c, s=slot: _bed(c).program_memory(s),
+                confirmed_press_fn=lambda c, s=slot: _bed(c).program_memory_confirmed(s),
+                requires_confirmation=True, enforce_confirmation=True, cancel_movement=False,
+            )
+            for slot in range(1, self.memory_slot_count + 1)
+        )
+        return unique_buttons((*presets, *saves))
 
     # --- Massage and light -------------------------------------------------------
 
