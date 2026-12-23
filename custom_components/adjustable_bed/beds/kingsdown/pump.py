@@ -294,7 +294,9 @@ class Pump(Link):
     async def async_refresh_diagnostics(self) -> None:
         owner = self.capture()
         for side in wire.SIDES:
-            await self._read(owner, side)
+            # Once a reply went missing, later ones cannot be matched to their
+            # request on this connection. They still update the readings.
+            await (self._ask if self._reset else self._read)(owner, side)
 
     def validate_targets(self, middle: float | None, ends: float | None) -> None:
         if middle is None and ends is None:

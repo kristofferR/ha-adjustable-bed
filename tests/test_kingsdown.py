@@ -474,6 +474,21 @@ async def test_an_unanswered_read_needs_a_new_connection(hass, clock):
     assert ctrl.requires_connection_reset
 
 
+async def test_one_lost_reply_does_not_freeze_the_readings(hass, clock):
+    ctrl, c, pump = await connected(hass)
+    answer = c.client.write_gatt_char.side_effect
+    c.client.write_gatt_char.side_effect = None
+    with pytest.raises(HomeAssistantError):
+        await ctrl.async_refresh_diagnostics()
+    c.client.write_gatt_char.side_effect = answer
+    pump.zones = {2: (11, 12), 3: (13, 14)}
+    await ctrl.async_refresh_diagnostics()
+    assert c.controller_state["kingsdown_left_middle"] == 13
+    assert c.controller_state["kingsdown_right_ends"] == 12
+    # The next change still starts on a new connection.
+    assert ctrl.requires_connection_reset
+
+
 async def test_the_first_answer_to_a_reservation_counts(hass, clock):
     ctrl, _, pump = await connected(hass, grant=None)
     change = asyncio.create_task(ctrl.set_pressures("right", 20, 30))
