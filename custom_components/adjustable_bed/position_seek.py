@@ -181,6 +181,13 @@ class PositionSeekPolicy:
     The coordinator consumes fallback reports once per movement decision.
     This is an integration freshness bound, not a device reporting cadence.
     """
+    requires_confirmed_position_read: bool = False
+    """Require each seek sample to come from a confirmed post-submit query reply.
+
+    Used by request/response protocols that still accept unsolicited reports
+    for display updates, so a stale report arriving before or during frame
+    pacing cannot satisfy a seek read when the active query times out.
+    """
 
     def __init__(self, controller: BedController) -> None:
         self._controller = controller

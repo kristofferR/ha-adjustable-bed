@@ -1404,7 +1404,7 @@ class OctoController(BedController, OctoPacketCodec):
                     duration_ms=duration_ms,
                 )
         finally:
-            await self._stop_motors()
+            await self._settle_release(self._stop_motors())
 
     async def _write_with_pin_refresh(
         self,
@@ -1857,7 +1857,7 @@ class OctoController(BedController, OctoPacketCodec):
         try:
             await self._move_motor(motor_bits, direction)
         finally:
-            await self._stop_motors()
+            await self._settle_release(self._stop_motors())
 
     # Motor control methods
     async def move_head_up(self) -> None:

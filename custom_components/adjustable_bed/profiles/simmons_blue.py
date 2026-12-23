@@ -92,20 +92,14 @@ def query_alarm(slot: int) -> bytes:
 
 
 def alarm_frame(slot: int, week: int, mode: int, hour: int, minute: int, enabled: int) -> bytes:
-    """Program one alarm slot, including the reserved trailing bytes."""
-    opcode = {2: 6, 3: 7}.get(slot, 5)
-    return codec.parameter_record(
-        2, (7, opcode, week, mode, hour, minute, 0, enabled, 0, 0), size=5
-    )
+    """Program one alarm slot. Unlike a key, a setting goes out without the 05 02 head."""
+    return codec.alarm((week, mode, hour, minute, 0, enabled, 0), slot if slot in (2, 3) else 1)
 
 
 def clock_frame(now: datetime) -> bytes:
     """Encode local date and time, with Monday as weekday 1."""
-    return codec.parameter_record(
-        2,
+    return codec.clock(
         (
-            7,
-            4,
             (now.year - 2000) & 0xFF,
             now.month,
             now.day,
@@ -113,9 +107,7 @@ def clock_frame(now: datetime) -> bytes:
             now.hour,
             now.minute,
             now.second,
-            0,
-        ),
-        size=5,
+        )
     )
 
 
@@ -135,7 +127,11 @@ class AlarmRecord:
 
 
 def parse_alarm(data: bytes) -> AlarmRecord | None:
-    """Decode a complete alarm report. The massage-shaped reply carries no state."""
+    """Decode a complete alarm report. The massage-shaped reply carries no state.
+
+    The app shows Flat for every alarm that is off. This keeps the bed's own action,
+    because turning the alarm off again writes the record back.
+    """
     if len(data) < 10 or data[0] != 0xA5 or data[1] not in (0x0C, 0x0D, 0x0E):
         return None
     week, mode, hour, minute = data[4:8]
@@ -144,4 +140,4 @@ def parse_alarm(data: bytes) -> AlarmRecord | None:
         enabled = 0
     if enabled and week < 0x80:
         week = 0
-    return AlarmRecord(data[1] - 0x0B, week, mode if enabled else 9, hour, minute, enabled)
+    return AlarmRecord(data[1] - 0x0B, week, mode, hour, minute, enabled)

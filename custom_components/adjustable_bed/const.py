@@ -293,6 +293,7 @@ CONF_LP_LEGACY_MODE: Final = "lp_legacy_mode"
 CONF_LP_LEGACY_WRITE_UUID: Final = "lp_legacy_write_uuid"
 CONF_LP_LEGACY_READ_UUID: Final = "lp_legacy_read_uuid"
 CONF_JENSEN_PIN: Final = "jensen_pin"
+CONF_SUTA_INTRETECH_PIN: Final = "suta_intretech_pin"
 CONF_CB24_BED_SELECTION: Final = "cb24_bed_selection"
 CONF_BLE_BOND_ESTABLISHED: Final = "ble_bond_established"
 # Latched once a connection that skipped pair=True on the strength of
@@ -1217,6 +1218,7 @@ BED_TYPE_SUTA_KING_KOIL: Final = "suta_king_koil"
 BED_TYPE_TRUEMOTION: Final = "truemotion"
 BED_TYPE_AI_BED: Final = "ai_bed"
 BED_TYPE_SUTA: Final = "suta"  # SUTA Smart Home AT protocol (ASCII + CRLF)
+BED_TYPE_SUTA_INTRETECH: Final = "suta_intretech"  # SUTA (Intretech) 0xAF/0xBF + legacy 5-byte
 BED_TYPE_SVEN: Final = "sven"
 BED_TYPE_ROEWA: Final = "roewa"
 BED_TYPE_AVEK: Final = "avek"
@@ -1681,6 +1683,7 @@ SUPPORTED_BED_TYPES: Final = [
     BED_TYPE_MPE_V2,
     # SUTA Smart Home AT protocol
     BED_TYPE_SUTA,
+    BED_TYPE_SUTA_INTRETECH,
     BED_TYPE_TRUEMOTION,
     BED_TYPE_SUTA_KING_KOIL,
     # TiMOTION AHF protocol
@@ -1801,6 +1804,7 @@ OFFLINE_CAPABILITY_SAFE_BED_TYPES: Final = frozenset(
         BED_TYPE_RONDURE,
         BED_TYPE_SCOTT_LIVING,
         BED_TYPE_SUTA,
+        BED_TYPE_SUTA_INTRETECH,
         BED_TYPE_TRUEMOTION,
         BED_TYPE_SUTA_KING_KOIL,
         BED_TYPE_TIMOTION_AHF,
@@ -4036,6 +4040,7 @@ BED_MOTOR_PULSE_DEFAULTS: Final = {
     # SUTA: 150ms delay → 7 repeats = 1.05s total
     # Source: com.shuta.smart_home ANALYSIS.md
     BED_TYPE_SUTA: (7, 150),
+    BED_TYPE_SUTA_INTRETECH: (1, 300),
     BED_TYPE_SUTA_KING_KOIL: (1, 150),
     # HA button.press defaults: ten finite writes, starting immediately, with a
     # 100 ms delay between repeats. Held AHF controls use a separate cadence.

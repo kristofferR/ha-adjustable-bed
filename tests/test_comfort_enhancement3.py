@@ -916,6 +916,7 @@ async def test_massage_end_reaches_the_sensor_platform_as_a_timestamp(bed):
         entity_unique_id=lambda key: key,
         device_info={},
         entity_side=None,
+        controller_side=None,
     )
     sensor = AdjustableBedControllerStateSensor(runtime, spec)
     assert sensor.device_class == "timestamp"

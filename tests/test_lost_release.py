@@ -24,7 +24,10 @@ from custom_components.adjustable_bed.command_scheduler import (
     note_write_not_counted,
 )
 from custom_components.adjustable_bed.coordinator import AdjustableBedCoordinator
-from custom_components.adjustable_bed.errors import BedNotConnectedError
+from custom_components.adjustable_bed.errors import (
+    BedCommandTimedOutError,
+    BedNotConnectedError,
+)
 from custom_components.adjustable_bed.position_estimate import (
     invalidate_on_command,
     track_held_control,
@@ -189,6 +192,103 @@ async def test_a_link_lost_before_the_first_movement_frame_is_reported() -> None
     sent, error = await hold("zero_g:02", drop=1)
     assert len(sent) == 1
     assert isinstance(error, BedNotConnectedError)
+
+
+def first_hold(controller, control: str | None):
+    """Hold ``control``, or move the first motor."""
+    if control is None:
+        return motor(None, lambda ctrl: ctrl.motor_control_specs[0].open_fn(ctrl))
+    controller._massage_on = True  # Starcode refuses a wave key without massage.
+    return hold_action(control, lambda ctrl: ctrl.hold_control(control, 5000))
+
+
+async def replace_hold(
+    controller, client, scheduler, movement, *, fault: Callable[[], Awaitable[object]] | None = None
+) -> SimpleNamespace:
+    """Start another command just after the bed answered the hold's first frame.
+
+    Each answer takes 30 ms. ``fault`` runs in place of the answers after the first.
+    """
+    result = SimpleNamespace(sent=[], answered=[])
+    moving = asyncio.Event()
+    deliver = client.write_gatt_char
+
+    async def write(char, data, response=None) -> None:
+        result.sent.append(bytes(data))
+        await deliver(char, data, response)
+        await asyncio.sleep(0.03)
+        if fault is not None and moving.is_set():
+            await fault()
+        result.answered.append(bytes(data))
+        moving.set()
+
+    async def another_command(_context) -> None:
+        """Replaces the hold, as the light button does."""
+
+    client.write_gatt_char = write
+    handle = await scheduler.enqueue(CommandIntent(runs(controller, scheduler, movement)))
+    await moving.wait()
+    await asyncio.sleep(0.005)
+    started = asyncio.get_running_loop().time()
+    other = await scheduler.enqueue(CommandIntent(another_command))
+    await asyncio.wait_for(asyncio.wait((other.future,)), 5)
+    result.waited = asyncio.get_running_loop().time() - started
+    await asyncio.wait((handle.future,))
+    result.error = handle.future.exception()
+    return result
+
+
+# Their controllers end a hold on the cancel event, so the cancellation meets the release.
+@pytest.mark.parametrize(
+    ("scenario_id", "control"),
+    [
+        ("doublesleep", None),
+        ("ergomotion_4", "c049"),
+        ("furnimove:dot:90167", None),
+        ("motion_bed", None),
+        ("octo", None),
+        ("okin_motionbed", None),
+        ("qplus_app", None),
+        ("serta_mp_remote", None),
+        ("starcode_abm5_4", None),
+        ("starcode_abm5_4:box25", "wave_up"),
+    ],
+)
+async def test_a_replaced_hold_finishes_the_release_it_started(
+    scenario_id: str, control: str | None
+) -> None:
+    async with connected_bed(scenario_id) as (controller, client, scheduler):
+        movement = first_hold(controller, control)
+        result = await replace_hold(controller, client, scheduler, movement)
+        assert result.answered[-1] != result.answered[0]
+        assert result.error is None
+
+
+async def _never_answers() -> None:
+    await asyncio.Event().wait()
+
+
+async def _write_fails() -> None:
+    raise BleakError("lost")
+
+
+# Starcode asks for the massage state after this release.
+@pytest.mark.parametrize(
+    ("scenario_id", "control"), [("qplus_app", None), ("starcode_abm5_4:box25", "wave_up")]
+)
+@pytest.mark.parametrize(
+    ("fault", "expected"),
+    [(_never_answers, BedCommandTimedOutError), (_write_fails, BleakError)],
+)
+async def test_a_replaced_hold_reports_its_lost_release_and_sends_nothing_more(
+    scenario_id: str, control: str | None, fault, expected: type[Exception]
+) -> None:
+    async with connected_bed(scenario_id) as (controller, client, scheduler):
+        movement = first_hold(controller, control)
+        result = await replace_hold(controller, client, scheduler, movement, fault=fault)
+        assert len(result.sent) == 2
+        assert result.waited < 1
+        assert isinstance(result.error, expected)
 
 
 @pytest.mark.parametrize("wrap", [motor, held_button])
