@@ -147,14 +147,34 @@ async def connect(hass, *entry, app="ictrl_x1", address="11:22:33:44:55:66", rou
     )
     ctrl = ICtrlX1Controller(runtime, app=app)
 
-    async def subscribe(char, receive):
-        assert written(runtime) == [QUERY]
+    async def answer_at_once(_char, data, *, response):
+        """The receiver can answer before the write itself is confirmed."""
+        assert data.hex() == QUERY
         for value in entry:
-            receive(char, bytearray.fromhex(value))
+            notify(runtime, value)
+
+    client.start_notify = AsyncMock()
+    client.write_gatt_char.side_effect = answer_at_once
+    await ctrl.async_on_connect(SimpleNamespace(client=client, async_start_notify=ctrl.start_notify))
+    client.write_gatt_char.side_effect = None
+    return ctrl, runtime
+
+
+@pytest.mark.parametrize("app", ["ictrl_x1", "ictrl_k1", "ictrl_b1"])
+async def test_a_report_before_the_question_does_not_pick_the_layout(hass, app):
+    """A Stop's late completion can arrive while notifications are switched on."""
+    ctrl, runtime = await connect(hass, LAYOUTS[4][0], app=app)
+    client = runtime.client
+
+    async def subscribe(char, receive):
+        receive(char, bytearray.fromhex(LAYOUTS[0][0]))
 
     client.start_notify = AsyncMock(side_effect=subscribe)
-    await ctrl.async_on_connect(SimpleNamespace(client=client, async_start_notify=ctrl.start_notify))
-    return ctrl, runtime
+    fresh = ICtrlX1Controller(runtime, app=app)
+    session = SimpleNamespace(client=client, async_start_notify=fresh.start_notify)
+    with virtual_clock(), pytest.raises(BedNotConnectedError):
+        await fresh.async_on_connect(session)
+    assert fresh.protocol_diagnostics["layout"] == 4  # Still the one from before.
 
 
 def written(runtime):
@@ -417,7 +437,7 @@ async def test_only_b1_failed_entry_write_stops(hass, app):
     with virtual_clock(), pytest.raises(BleakError):
         await ICtrlX1Controller(runtime, app=app).async_on_connect(session)
     assert written(runtime) == [QUERY] + ([STOP] * 5 if app == "ictrl_b1" else [])
-    session.async_start_notify.assert_not_called()
+    session.async_start_notify.assert_awaited_once_with()
 
 
 async def test_b1_empty_marker_and_confirmed_reset(hass):
