@@ -345,7 +345,7 @@ Each side has its own controls.
 - **Bed temperature** heats or cools for two hours. **Off** stops every heating or
   cooling program on that side: a level, the before-bed or overnight program and
   the wake program. The value is unknown while another program than a level runs,
-  so that Off stays available.
+  so that Off stays available, and until the mattress has listed its programs.
 - **Overnight adjustment** makes the running overnight program warmer or cooler.
   It is refused while no overnight program runs.
 - **Wave** runs for the chosen time. Firmness cannot change while either side moves.

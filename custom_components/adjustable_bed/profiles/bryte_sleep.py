@@ -29,9 +29,16 @@ class Program(IntEnum):
     """Operation codes the mattress runs and reports."""
 
     WAVE = 0x01
+    # Started by the vendor's own screens, never here.
+    TEST_MAX_HEAT = 0x03
+    TEST_HEAT = 0x04
+    TEST_AMBIENT = 0x05
+    TEST_COOL = 0x06
+    TEST_MAX_COOL = 0x07
     BEFORE_BED = 0x0B
     OVERNIGHT = 0x0C
     WAKE_CLIMATE = 0x0D
+    CLIMATE_TEST = 0x0E
     CHECK_SENSORS = 0x0F
     CHECK_AIR = 0x10
     CHECK_CLIMATE = 0x11
@@ -56,6 +63,18 @@ LEVEL_SECONDS: Final = 7200
 BOOSTS: Final = {"warmer": 1, "cooler": 2}
 # The stop request names a before-bed program for every timed one.
 TIMED_CLIMATE: Final = (Program.BEFORE_BED, Program.MANUAL, *LEVELS.values())
+# Other programs that heat or cool. Off must see and stop these too.
+OTHER_CLIMATE: Final = (
+    Program.TEST_MAX_HEAT,
+    Program.TEST_HEAT,
+    Program.TEST_AMBIENT,
+    Program.TEST_COOL,
+    Program.TEST_MAX_COOL,
+    Program.CLIMATE_TEST,
+    Program.CHECK_CLIMATE,
+)
+# The mattress starts these by itself, so a listed one may only be planned.
+PLANNED_CLIMATE: Final = (Program.BEFORE_BED, Program.OVERNIGHT, Program.WAKE_CLIMATE, Program.WAKE_ASSIST)
 WAKE_PROGRAMS: Final = (Program.WAKE_CLIMATE, Program.WAKE_ASSIST)
 WAVE_MINUTES: Final = (5, 10, 15, 20, 25, 30)
 # The app's fixed zones and level.
