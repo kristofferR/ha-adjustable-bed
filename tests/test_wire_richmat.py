@@ -416,11 +416,17 @@ async def test_generic_richmat_keeps_nordic_and_single_characteristic_detection(
     layout["properties"][_W4[0]] = ["read"]
     client = Mock(services=FakeServices(layout))
     assert await detect_richmat_variant(client) == (False, _N1[0], True)
+    layout["properties"][_N1[0]] = ["write-without-response"]
+    client.services = FakeServices(layout)
+    assert await detect_richmat_variant(client) == (False, _N1[0], False)
 
     layout["services"] = {"0000fff0" + _SIG: [_W4[1]]}
-    layout["properties"] = {_W4[1]: ["notify", "read", "write"]}
-    client.services = FakeServices(layout)
-    assert await detect_richmat_variant(client) == (True, _W4[1], False)
+    for writes, response in (
+        (["write", "write-without-response"], False), (["write"], True), (["write-without-response"], False),
+    ):
+        layout["properties"] = {_W4[1]: ["notify", "read", *writes]}
+        client.services = FakeServices(layout)
+        assert await detect_richmat_variant(client) == (True, _W4[1], response)
 
 
 @pytest.mark.parametrize("instant", [0, 1])
