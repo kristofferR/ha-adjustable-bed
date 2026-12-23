@@ -19,9 +19,9 @@ from custom_components.adjustable_bed.codec import aireloom_adapt as wire
 from custom_components.adjustable_bed.config_flow import AdjustableBedConfigFlow, CapabilityReport
 from custom_components.adjustable_bed.const import DOMAIN
 from custom_components.adjustable_bed.detection import detect_bed_type_detailed, detect_new_bed
+from custom_components.adjustable_bed.profile_migration import reconfigure_context
 from custom_components.adjustable_bed.profiles import ibedflex as app
 from custom_components.adjustable_bed.profiles.aireloom_adapt import PREFIX, clock_frame
-from custom_components.adjustable_bed.profile_migration import reconfigure_context
 from custom_components.adjustable_bed.redaction import REDACTED, redact_data
 from custom_components.adjustable_bed.repairs import async_create_fix_flow
 from custom_components.adjustable_bed.setup_questions import SETUP_PROFILES
