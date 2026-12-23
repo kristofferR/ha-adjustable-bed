@@ -172,6 +172,7 @@ from .profiles.bobpowerbase import PROFILE_CHOICES as BOB_PROFILES
 from .profiles.comfortbase import PRODUCTS as COMFORTBASE_PRODUCTS
 from .profiles.fitbed import TYPES as FITBED_TYPES
 from .profiles.glamour import APPS as GLAMOUR_APPS
+from .profiles.kingsdown import BASES as KINGSDOWN_BASES
 from .profiles.majestichome import PROFILE_CHOICES as MAJESTICHOME_PROFILES
 from .profiles.mlily_choices import PROFILE_CHOICES as MLILY_PROFILES
 from .profiles.mlily_remote import VARIANTS as MLILY_REMOTE_PROFILES
@@ -182,6 +183,12 @@ from .profiles.orthowell import DIALECTS as ORTHOWELL_DIALECTS
 from .profiles.saatva import CHOICES as SAATVA_PROFILES
 from .profiles.saatva import TWO_RECEIVER_PROFILES as SAATVA_TWO_RECEIVER_PROFILES
 
+# Apps whose split bed is two bases of one model. Their mattress pumps never pair.
+MATCHED_BASES: Final[dict[str, frozenset[str]]] = {
+    "air_pedic": AIR_PEDIC_BASES,
+    "kingsdown": KINGSDOWN_BASES,
+}
+
 # Explicit protocol variants whose entity-gating capabilities depend only on stored
 # config, for bed types that are not offline-safe as a whole (a Keeson "auto" entry
 # detects its variant live). A paired side on one of these variants can be minted
@@ -189,7 +196,7 @@ from .profiles.saatva import TWO_RECEIVER_PROFILES as SAATVA_TWO_RECEIVER_PROFIL
 # independently; every member must build its controller without a client.
 OFFLINE_CAPABILITY_SAFE_VARIANTS: Final[dict[str, frozenset[str]]] = {
     "myisense": frozenset(MYISENSE_LAYOUTS),
-    "air_pedic": AIR_PEDIC_BASES,
+    **MATCHED_BASES,
     BED_TYPE_FITBED: frozenset(FITBED_TYPES),
     BED_TYPE_ORTHOWELL_SMART: frozenset(ORTHOWELL_DIALECTS),
     **{bed_type: frozenset(app.receivers) for bed_type, app in GLAMOUR_APPS.items()},
@@ -990,12 +997,13 @@ def build_pair_entry_data(
     for item in (left_data, right_data):
         if (app := standalone_only_app(item.get(CONF_BED_TYPE))) is not None:
             raise ValueError(f"{app} supports standalone entries only")
-    if "air_pedic" in (left_data.get(CONF_BED_TYPE), right_data.get(CONF_BED_TYPE)) and (
-        left_data.get(CONF_BED_TYPE) != right_data.get(CONF_BED_TYPE)
-        or left_data.get(CONF_PROTOCOL_VARIANT) not in AIR_PEDIC_BASES
-        or left_data.get(CONF_PROTOCOL_VARIANT) != right_data.get(CONF_PROTOCOL_VARIANT)
-    ):
-        raise invalid("action_rejected", reason="Choose two matching Air-Pedic bases")
+    for app, bases in MATCHED_BASES.items():
+        if app in (left_data.get(CONF_BED_TYPE), right_data.get(CONF_BED_TYPE)) and (
+            left_data.get(CONF_BED_TYPE) != right_data.get(CONF_BED_TYPE)
+            or left_data.get(CONF_PROTOCOL_VARIANT) not in bases
+            or left_data.get(CONF_PROTOCOL_VARIANT) != right_data.get(CONF_PROTOCOL_VARIANT)
+        ):
+            raise invalid("action_rejected", reason="Choose two bases of the same model")
     if "myisense" in (left_data.get(CONF_BED_TYPE), right_data.get(CONF_BED_TYPE)) and (
         left_data.get(CONF_BED_TYPE) != right_data.get(CONF_BED_TYPE)
         or left_data.get(CONF_PROTOCOL_VARIANT) not in MYISENSE_PAIRED

@@ -29,6 +29,13 @@ fixed trailing bytes, and Instant Comfort's text commands do not match.
 The Air-Pedic profile supplies its own base commands, including four memory
 slots, the light key and zone intensity scaling.
 
+[Kingsdown SleepSmart](../beds/air-pedic.md#kingsdown-sleepsmart) needs no codec.
+Every pump and base frame its screens send reproduces: the pump through Air-Pedic's
+four-port ANM frame, the Reverie base and two ZedBed models through the Reverie XOR
+encoder, and ZedBed Epitome as Richmat's bare Nordic keys. Its pump handshake has no
+port query, waits for the grant or busy reply and stops one side at a time, so it has
+its own controller. The bases share Air-Pedic's motion and massage.
+
 The [vibrasonic app](../beds/beyond-sleep.md#vibrasonic-app) shares the
 Vibra Sonic encoder with Beyond Sleep. All fourteen key frames match. The
 version request uses a separate length and command envelope with the same

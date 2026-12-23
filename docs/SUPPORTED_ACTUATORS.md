@@ -109,6 +109,7 @@ Devices & services > Adjustable Bed** and choose **Reconfigure**.
 | Kenko Light | [Kenko Light](beds/ativita.md#kenko-light) |
 | Kenko Patto Relax | [Kenko Patto Relax](beds/ativita.md#kenko-patto-relax) |
 | King Koil | [Keeson](beds/keeson.md), [King Koil (SUTA)](beds/suta.md#king-koil-suta), [King Care](beds/king-care.md), [KingKoil Smartlife](beds/smartlife.md) |
+| Kingsdown | [Kingsdown SleepSmart](beds/air-pedic.md#kingsdown-sleepsmart) (mattress pump, Reverie and ZedBed bases) |
 | Kingtronic | [iFLEX Remote](beds/lowrider.md#iflex-remote) |
 | KONFURT | [Keeson](beds/keeson.md#konfurt) (select the app layout manually) |
 | Langjue | [Langjue](beds/langjue.md) |

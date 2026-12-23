@@ -206,7 +206,7 @@ class Mattress(Session):
                     self._ready.set()
             elif self._request == wire.RESERVE and op == wire.RESERVE:
                 self._ready.set()
-            elif self._request == wire.STOP and op in (wire.STOP, 0x88):
+            elif self._request == wire.STOP and op in (wire.STOP, wire.BUSY):
                 self._state("idle")
             elif self._running:
                 if op == wire.COMPLETE:

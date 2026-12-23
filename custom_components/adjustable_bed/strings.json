@@ -13387,6 +13387,24 @@
       }
     },
     "select": {
+      "kingsdown_left_preset": {
+        "name": "Left firmness preset",
+        "state": {
+          "plush": "Plush",
+          "plush_medium": "Plush/medium",
+          "medium": "Medium",
+          "firm": "Firm"
+        }
+      },
+      "kingsdown_right_preset": {
+        "name": "Right firmness preset",
+        "state": {
+          "plush": "Plush",
+          "plush_medium": "Plush/medium",
+          "medium": "Medium",
+          "firm": "Firm"
+        }
+      },
       "cnzxa_zone": {
         "name": "Time zone"
       },
@@ -20040,6 +20058,28 @@
         "lift_time": {
           "name": "Lift time",
           "description": "The app's lift-time setting for this movement. Default 10."
+        }
+      }
+    },
+    "kingsdown_firmness": {
+      "name": "Kingsdown SleepSmart firmness",
+      "description": "Set one side’s middle or head and foot firmness, or both together, from 5 to 50.",
+      "fields": {
+        "device_id": {
+          "name": "Mattress pump",
+          "description": "One or more SleepSmart mattress pumps."
+        },
+        "mattress_side": {
+          "name": "Mattress side",
+          "description": "The side to adjust."
+        },
+        "middle": {
+          "name": "Middle firmness",
+          "description": "Firmness under the middle of the body."
+        },
+        "head_foot": {
+          "name": "Head and foot firmness",
+          "description": "Shared firmness at both ends."
         }
       }
     },

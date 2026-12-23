@@ -1560,6 +1560,13 @@
       "king_care:wrapped",
       "king_care:wrapped_s5"
     ],
+    "kingsdown": [
+      "kingsdown",
+      "kingsdown:body_motion",
+      "kingsdown:epitome",
+      "kingsdown:lifted",
+      "kingsdown:reverie"
+    ],
     "langjue": [
       "langjue",
       "langjue:5515",

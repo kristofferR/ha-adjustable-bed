@@ -29,6 +29,7 @@ For named raise/lower/stop voice commands and Apple Home controls, see
 | [`l2motion`](#l2motion) | L2 Motion: settings | Sets the light color of an L2 Motion bed, or switches its two bases between wired and wireless sync. |
 | [`instant_comfort_firmness`](#instant_comfort_firmness) | Instant Comfort: set firmness | Sets the main or lumbar firmness for one sleeper of an Instant Comfort air unit. |
 | [`air_pedic_firmness`](#air_pedic_firmness) | Air-Pedic firmness | Sets one or both firmness zones for one sleeper. |
+| [`kingsdown_firmness`](#kingsdown_firmness) | Kingsdown SleepSmart firmness | Sets one or both firmness zones for one side. |
 | [`personal_comfort_sequence`](#personal_comfort_sequence) | Personal Comfort / Instant Comfort: run sequence | Runs a full body massage, or moves one base of a pair to a preset while the other base lowers its feet for 30 seconds. |
 | [`sleepfunction_settings`](#sleepfunction_settings) | SleepFunction: set fan and aroma | Sets the head fan, foot fan or aroma of a SleepFunction bed. |
 | [`name_memory`](#name_memory) | Name a favorite | Saves the favorite label locally for apps that support editable favorites. |
@@ -2415,6 +2416,22 @@ To change existing alarms or read records, call
 Use a Home Assistant automation for the timing of steps. Cancel future steps
 before stopping the routine. Read actions return private data. Avoid publishing
 their responses or sharing automation traces that include them.
+
+## Kingsdown SleepSmart
+
+<a id="kingsdown_firmness"></a>
+**`kingsdown_firmness`** sets one side of a SleepSmart mattress in one adjustment.
+Supply at least one zone. The mattress is read first to preserve an omitted zone.
+
+| Field | Name | Meaning |
+|-------|------|---------|
+| `mattress_side` | Mattress side | `left` or `right`, as in the app. |
+| `middle` | Middle firmness | A whole number from 5 to 50. |
+| `head_foot` | Head and foot firmness | The same range, applied to both ends. |
+
+It waits for a running adjustment and fails if the pump is busy. Use
+[Stop](#movement-and-memory) to interrupt it. See the
+[SleepSmart guide](beds/air-pedic.md#kingsdown-sleepsmart).
 
 ## KomfyD and ComfyDS
 

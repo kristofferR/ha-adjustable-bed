@@ -7957,6 +7957,12 @@
  "select:king_care_right_relief": {
   "card_section": "utility"
  },
+ "select:kingsdown_left_preset": {
+  "card_section": "firmness"
+ },
+ "select:kingsdown_right_preset": {
+  "card_section": "firmness"
+ },
  "select:l2motion_sound_mode": {
   "card_section": "utility"
  },
