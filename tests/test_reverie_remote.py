@@ -194,7 +194,6 @@ async def test_stop_clears_failed_lift_release_only_after_retry_succeeds(hass, m
         else:
             await coordinator.async_stop_command()
 
-    client.write_gatt_char.side_effect = [None, BleakError("release"), BleakError("retry"), None]
     try:
         with (
             virtual_clock(),

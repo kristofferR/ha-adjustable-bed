@@ -17,6 +17,7 @@ import contextlib
 import logging
 from collections.abc import Callable, Mapping
 from dataclasses import replace
+from functools import partial
 from typing import TYPE_CHECKING, Any, Final
 
 from ...card import CARD_CONTROLLED_SIDE, CARD_MASSAGE, motor_card
@@ -50,6 +51,7 @@ from ...state_keys import (
 from ..base import BedController
 from ..builder import BuildContext
 from ..entity_specs import (
+    POSITION_AXIS_COMMANDS,
     POSITION_UNIT_PERCENT,
     ControllerMotorHoldSpec,
     ControllerNumberSpec,
@@ -291,6 +293,14 @@ class ReverieNightstandController(BedController, ReverieComfortActions):
         return self.model.lumbar
 
     @property
+    def has_pillow_support(self) -> bool:
+        return self.model.pillow
+
+    @property
+    def has_tilt_support(self) -> bool:
+        return self.model.body_tilt
+
+    @property
     def supports_direct_position_control(self) -> bool:
         return self.model.positions
 
@@ -358,17 +368,18 @@ class ReverieNightstandController(BedController, ReverieComfortActions):
                 hold=ControllerMotorHoldSpec("legs_up", "legs_down"),
             ),
         ]
-        if self.model.lumbar:
+        if (motor := self.model.third_motor) is not None:
+            up, down, stop = POSITION_AXIS_COMMANDS[motor]
             specs.append(
                 MotorControlSpec(
-                    key="lumbar",
-                    translation_key="lumbar",
-                    open_fn=lambda ctrl: ctrl.move_lumbar_up(),
-                    close_fn=lambda ctrl: ctrl.move_lumbar_down(),
-                    stop_fn=lambda ctrl: ctrl.move_lumbar_stop(),
-                    position_key="lumbar",
+                    key=motor,
+                    translation_key=motor,
+                    open_fn=up,
+                    close_fn=down,
+                    stop_fn=stop,
+                    position_key=motor,
                     max_angle=100,
-                    hold=ControllerMotorHoldSpec("lumbar_up", "lumbar_down"),
+                    hold=ControllerMotorHoldSpec(f"{motor}_up", f"{motor}_down"),
                 )
             )
         return tuple(specs)
@@ -378,8 +389,8 @@ class ReverieNightstandController(BedController, ReverieComfortActions):
         if not self.model.positions:
             return ()
         controls = ["back_up", "back_down", "legs_up", "legs_down"]
-        if self.model.lumbar:
-            controls.extend(("lumbar_up", "lumbar_down"))
+        if (motor := self.model.third_motor) is not None:
+            controls.extend((f"{motor}_up", f"{motor}_down"))
         return tuple(controls)
 
     @property
@@ -419,11 +430,9 @@ class ReverieNightstandController(BedController, ReverieComfortActions):
                 "legs", max_value=100, unit=POSITION_UNIT_PERCENT
             ),
         ]
-        if self.model.lumbar:
+        if (motor := self.model.third_motor) in ("lumbar", "pillow"):
             specs.append(
-                build_position_number_spec(
-                    "lumbar", max_value=100, unit=POSITION_UNIT_PERCENT
-                )
+                build_position_number_spec(motor, max_value=100, unit=POSITION_UNIT_PERCENT)
             )
         return tuple(specs)
 
@@ -472,7 +481,7 @@ class ReverieNightstandController(BedController, ReverieComfortActions):
                     set_fn=lambda ctrl, value: ctrl.set_motor_position(
                         "lumbar", int(value)
                     ),
-                    card=motor_card("lumbar"),
+                    card=motor_card("tilt"),
                 )
             )
         return tuple(specs)
@@ -568,7 +577,7 @@ class ReverieNightstandController(BedController, ReverieComfortActions):
                 REVERIE_NIGHTSTAND_FOOT_POSITION_UUID, foot_handler
             )
             started.append(REVERIE_NIGHTSTAND_FOOT_POSITION_UUID)
-            if self.model.lumbar or self.model.body_tilt or self.model.tandem:
+            if self.model.third_motor or self.model.tandem:
                 await self.client.start_notify(
                     REVERIE_NIGHTSTAND_LUMBAR_UUID, lumbar_handler
                 )
@@ -829,7 +838,7 @@ class ReverieNightstandController(BedController, ReverieComfortActions):
                 ("back", REVERIE_NIGHTSTAND_HEAD_POSITION_UUID),
                 ("legs", REVERIE_NIGHTSTAND_FOOT_POSITION_UUID),
             ]
-            if self.model.lumbar or self.model.body_tilt or self.model.tandem:
+            if self.model.third_motor or self.model.tandem:
                 axes.append(("lumbar", REVERIE_NIGHTSTAND_LUMBAR_UUID))
             failures: list[Exception] = []
             for axis, char_uuid in axes:
@@ -851,8 +860,6 @@ class ReverieNightstandController(BedController, ReverieComfortActions):
         """Send the app's one write on press; callers release this same axis."""
         if not self.model.positions:
             raise ValueError(f"Model {self.model_id} has no motor controls")
-        if char_uuid == REVERIE_NIGHTSTAND_LINEAR_LUMBAR_UUID and not self.model.lumbar:
-            raise ValueError(f"Model {self.model_id} has no lumbar actuator")
         await self._write_to_char(char_uuid, direction)
 
     @staticmethod
@@ -879,6 +886,8 @@ class ReverieNightstandController(BedController, ReverieComfortActions):
             # lumbar/head2. Preserve its raw byte without deriving it from legs.
             self._stk_head_positions["2"] = raw_position
             self.forward_controller_state_update(STK_HEAD2_POSITION, raw_position)
+        if axis == "lumbar" and self.model.pillow:
+            axis = "pillow"
         if axis == "lumbar" and self.model.body_tilt:
             value = self._body_tilt_from_wire(raw_position)
             self.forward_controller_state_update(BODY_TILT, value)
@@ -922,6 +931,7 @@ class ReverieNightstandController(BedController, ReverieComfortActions):
             "feet": "legs",
             "legs": "legs",
             "lumbar": "lumbar",
+            "pillow": "lumbar",
         }.get(motor)
         if axis is None:
             raise ValueError(f"Unsupported Reverie position axis: {motor}")
@@ -931,8 +941,9 @@ class ReverieNightstandController(BedController, ReverieComfortActions):
                 bytes((side, 0x51, self._position_byte(position))),
             )
             return
-        if axis == "lumbar" and not self.model.lumbar and not self.model.body_tilt:
-            raise ValueError(f"Model {self.model_id} has no lumbar position")
+        third = "lumbar" if self.model.body_tilt else self.model.third_motor
+        if axis == "lumbar" and motor != third:
+            raise ValueError(f"Model {self.model_id} has no {motor} position")
         if axis == "back":
             characteristic = REVERIE_NIGHTSTAND_HEAD_POSITION_UUID
             value = self._position_byte(position)
@@ -1078,32 +1089,49 @@ class ReverieNightstandController(BedController, ReverieComfortActions):
         """Stop feet motor."""
         await self.move_legs_stop()
 
-    # Lumbar motor control
-    async def move_lumbar_up(self) -> None:
-        """Move lumbar up."""
-        if not self.model.lumbar:
-            raise ValueError(f"Model {self.model_id} has no lumbar actuator")
-        await self._move_linear(
-            REVERIE_NIGHTSTAND_LINEAR_LUMBAR_UUID, ReverieNightstandCommands.MOTOR_UP
-        )
+    # The app's third row: Lumbar, Pillow or Tilt, depending on the model
+    async def _move_third_motor(self, motor: str, direction: int) -> None:
+        self._require_third_motor(motor)
+        await self._move_linear(REVERIE_NIGHTSTAND_LINEAR_LUMBAR_UUID, direction)
 
-    async def move_lumbar_down(self) -> None:
-        """Move lumbar down."""
-        if not self.model.lumbar:
-            raise ValueError(f"Model {self.model_id} has no lumbar actuator")
-        await self._move_linear(
-            REVERIE_NIGHTSTAND_LINEAR_LUMBAR_UUID, ReverieNightstandCommands.MOTOR_DOWN
-        )
-
-    async def move_lumbar_stop(self) -> None:
-        """Stop lumbar motor."""
-        if not self.model.lumbar:
-            raise ValueError(f"Model {self.model_id} has no lumbar actuator")
+    async def _stop_third_motor(self, motor: str) -> None:
+        self._require_third_motor(motor)
         await self._write_to_char(
             REVERIE_NIGHTSTAND_LINEAR_LUMBAR_UUID,
             ReverieNightstandCommands.MOTOR_STOP,
             cancel_event=asyncio.Event(),
         )
+
+    def _require_third_motor(self, motor: str) -> None:
+        if motor != self.model.third_motor:
+            raise ValueError(f"Model {self.model_id} has no {motor} actuator")
+
+    async def move_lumbar_up(self) -> None:
+        await self._move_third_motor("lumbar", ReverieNightstandCommands.MOTOR_UP)
+
+    async def move_lumbar_down(self) -> None:
+        await self._move_third_motor("lumbar", ReverieNightstandCommands.MOTOR_DOWN)
+
+    async def move_lumbar_stop(self) -> None:
+        await self._stop_third_motor("lumbar")
+
+    async def move_pillow_up(self) -> None:
+        await self._move_third_motor("pillow", ReverieNightstandCommands.MOTOR_UP)
+
+    async def move_pillow_down(self) -> None:
+        await self._move_third_motor("pillow", ReverieNightstandCommands.MOTOR_DOWN)
+
+    async def move_pillow_stop(self) -> None:
+        await self._stop_third_motor("pillow")
+
+    async def move_tilt_up(self) -> None:
+        await self._move_third_motor("tilt", ReverieNightstandCommands.MOTOR_UP)
+
+    async def move_tilt_down(self) -> None:
+        await self._move_third_motor("tilt", ReverieNightstandCommands.MOTOR_DOWN)
+
+    async def move_tilt_stop(self) -> None:
+        await self._stop_third_motor("tilt")
 
     async def stop_all(self) -> None:
         """Release each axis exposed by the selected model."""
@@ -1111,8 +1139,8 @@ class ReverieNightstandController(BedController, ReverieComfortActions):
         if not self.model.positions:
             raise ValueError(f"Model {self.model_id} has no motor controls")
         stops = [self.move_head_stop, self.move_legs_stop]
-        if self.model.lumbar:
-            stops.append(self.move_lumbar_stop)
+        if (motor := self.model.third_motor) is not None:
+            stops.append(partial(self._stop_third_motor, motor))
         failures: list[Exception] = []
         for stop in stops:
             try:
@@ -1158,6 +1186,10 @@ class ReverieNightstandController(BedController, ReverieComfortActions):
             ("legs", False): self.move_legs_down,
             ("lumbar", True): self.move_lumbar_up,
             ("lumbar", False): self.move_lumbar_down,
+            ("pillow", True): self.move_pillow_up,
+            ("pillow", False): self.move_pillow_down,
+            ("tilt", True): self.move_tilt_up,
+            ("tilt", False): self.move_tilt_down,
         }[(axis, is_up)]
 
         async def release() -> None:
@@ -1166,7 +1198,7 @@ class ReverieNightstandController(BedController, ReverieComfortActions):
             elif axis == "legs":
                 await self.move_legs_stop()
             else:
-                await self.move_lumbar_stop()
+                await self._stop_third_motor(axis)
 
         async with self.releasing(release):
             await start()

@@ -7519,6 +7519,10 @@
  "number:personal_comfort_right_firmness": {
   "card_section": "firmness"
  },
+ "number:pillow_position": {
+  "card_section": "motors",
+  "card_motor": "pillow"
+ },
  "number:power_bob_motion_sensor_timer": {
   "card_section": "lighting"
  },
@@ -7542,7 +7546,7 @@
  },
  "number:reverie_body_tilt": {
   "card_section": "motors",
-  "card_motor": "lumbar"
+  "card_motor": "tilt"
  },
  "number:reverie_remote_back_target": {
   "card_section": "utility"

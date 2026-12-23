@@ -263,6 +263,7 @@ POSITION_MOTOR_OPTIONS = (
     "head",
     "feet",
     "lumbar",
+    "pillow",
     "left_back",
     "right_back",
     "left_legs",

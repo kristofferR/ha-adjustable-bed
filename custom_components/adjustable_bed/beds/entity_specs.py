@@ -719,6 +719,16 @@ POSITION_AXIS_COMMANDS: Final[
         lambda ctrl: ctrl.move_lumbar_down(),
         lambda ctrl: ctrl.move_lumbar_stop(),
     ),
+    "pillow": (
+        lambda ctrl: ctrl.move_pillow_up(),
+        lambda ctrl: ctrl.move_pillow_down(),
+        lambda ctrl: ctrl.move_pillow_stop(),
+    ),
+    "tilt": (
+        lambda ctrl: ctrl.move_tilt_up(),
+        lambda ctrl: ctrl.move_tilt_down(),
+        lambda ctrl: ctrl.move_tilt_stop(),
+    ),
 }
 
 POSITION_AXIS_ICONS: Final[dict[str, str]] = {
@@ -727,6 +737,7 @@ POSITION_AXIS_ICONS: Final[dict[str, str]] = {
     "head": "mdi:head",
     "feet": "mdi:foot-print",
     "lumbar": "mdi:human-handsup",
+    "pillow": "mdi:pillow",
 }
 
 

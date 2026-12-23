@@ -30,7 +30,7 @@
 
 | Feature | Reverie app (Protocol 108) | Protocol 110 / STK | Pairlink |
 | --- | --- | --- | --- |
-| Motor Control | ✅ (head/back, foot/legs) | ✅ (head, foot; lumbar/body tilt by model) | ✅ (back, legs; lumbar on R510L) |
+| Motor Control | ✅ (head/back, foot/legs) | ✅ (head, foot; lumbar, pillow or tilt by model) | ✅ (back, legs; lumbar on R510L) |
 | Position Feedback | ✅ (0–100%) | ✅ (0–100%, per side) | ✅ (from the connected bed) |
 | Memory Presets | ✅ (recall/save 1–4, by model) | ✅ (recall/save 1–4, by model) | ✅ (recall 1–4; no save) |
 | Massage | ✅ (head/foot 0–10, wave pattern) | ✅ (head/foot 0–10, wave pattern, by model) | ✅ (head/foot 0–10, mode/rhythm, timer) |
@@ -99,9 +99,10 @@ a working entry needs no change. Pairlink (R510L / Harmoniq) keeps its own row
 and setup.
 
 The selected profile controls which movement, position, massage, memory,
-preset, lumbar, and body-tilt entities are created. A model capability flag for
-the Pillow surface has no matching direct BLE command in the app, so this
-integration does not create a Pillow control.
+preset, lumbar, pillow and tilt entities are created. The app gives a third motor
+one of three names: Lumbar on 8T, 9T, R510L and R550L, Pillow on 7HT, R450HT and
+Skye 800, and Tilt on R650. All three use the same commands. The Pillow and Lumbar
+position is 0–100%. Tilt is −100 to 100, where 0 is level, and has its own number.
 
 ## Commands
 
@@ -522,8 +523,8 @@ Model capability gates apply to every row.
 
 | Command | Characteristic prefix | Value / bytes |
 | --- | --- | --- |
-| Head / foot / lumbar position | `db801041` / `db801042` / `db801040` | Integer `00`–`64` (0–100%) |
-| Linear head / foot / lumbar | `db801021` / `db801022` / `db801020` | Up `01`, down `02`, release `00` |
+| Head / foot / third motor position | `db801041` / `db801042` / `db801040` | Integer `00`–`64` (0–100%) |
+| Linear head / foot / third motor | `db801021` / `db801022` / `db801020` | Up `01`, down `02`, release `00` |
 | Zero-G / Anti-Snore / Flat | `db8010d0` | `01` / `02` / `03` (ordinary profiles) |
 | Recall memory slot `n` (1–4) | `db8010d0` | `n + 3`, so `04`–`07` |
 | Save memory slot `n` (1–4) | `db8010d0` | `n + 83` in hex, so `84`–`87` |
@@ -551,7 +552,7 @@ characteristics for linear movement, position, massage, presets, light, and
 RGB. Movement sends one `01` press to the selected axis and `00` to that same
 axis on release. Position setters write the selected axis value directly.
 Nightlight and RGB writes, preset modes, memory recall/save, massage levels,
-position reads, lumbar, and R650 body tilt are exposed only when the selected
+position reads and the third motor are exposed only when the selected
 model supports them. Existing default/auto Nightstand entries retain their
 legacy lumbar control. An explicit app-model selection uses the source
 capability table, including the `Other` profile.
