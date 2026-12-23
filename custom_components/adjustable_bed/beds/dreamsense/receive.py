@@ -30,12 +30,14 @@ def music_bluetooth(frame: bytes) -> bool | None:
 
 @dataclass(frozen=True, slots=True)
 class Alarm:
+    """The app's alarm bean, in wire order."""
+
     number: int
-    repeat: int
-    mode: int
+    reserved: int
     hour: int
     minute: int
-    second: int
+    mode: int
+    repeat: int
 
 
 @dataclass(slots=True)
@@ -46,6 +48,7 @@ class Receive:
     alarms: dict[int, Alarm] = field(default_factory=dict)
     alarm_revision: int = 0
     occupied_alarm_slots: dict[int, int] = field(default_factory=dict)
+    alarm_list_read: bool = False
     alarm_record_revisions: dict[int, int] = field(default_factory=dict)
     split: bool | None = None
     # The bed speaker's Bluetooth audio, from its music record.
@@ -103,7 +106,8 @@ class Receive:
                 self.last_ack = signal
 
     def _record(self, frame: bytes) -> None:
-        domain, operation, sub = frame[3:6]
+        # Operation 2 answers a query, 3 is sent unasked.
+        domain, sub, operation = frame[3:6]
         if domain == 5 and sub == 1 and operation in (2, 3):
             # Each source event reads one record at bytes 6..11. A list may
             # arrive as several notifications; it is not a packed record array.

@@ -104,7 +104,7 @@ def render() -> str:
                 ),
                 ("Single alarm: cancel", " then ".join(_hex(f) for f in codec.countdown(0, 0))),
                 ("List existing repeat alarms", _hex(p.alarm_list())),
-                ("Save repeat alarm 1 example", _hex(p.alarm_add(1, 1, 69, 7, 30))),
+                ("Save repeat alarm 1 example", _hex(p.alarm_add(1, 7, 30, 69, 1))),
                 ("Delete existing alarm 1 example", _hex(p.alarm_delete(1))),
             ),
         ),

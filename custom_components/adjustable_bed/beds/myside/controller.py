@@ -14,7 +14,12 @@ from homeassistant.util import dt as dt_util
 
 from ...app_session import app_session
 from ...codec import richmat as codec
-from ...command_scheduler import current_command_context, note_frame_skipped, note_frame_written
+from ...command_scheduler import (
+    command_frames_not_counted,
+    current_command_context,
+    note_frame_skipped,
+    note_frame_written,
+)
 from ...controller_state import StateKey
 from ...errors import BedNotConnectedError, invalid
 from ...profiles import myside as app
@@ -28,7 +33,7 @@ from ..entity_specs import (
     ControllerMotorHoldSpec,
     MotorControlSpec,
 )
-from ..richmat.alarms import next_repeat_alarm_slot
+from ..richmat.alarms import alarm_list_settled, next_repeat_alarm_slot
 from ..richmat.transport import AppLink, select_app_link
 from .protocol import ALARM_QUERY, NAME_QUERY, Alarm, parse, repeat_mask
 
@@ -651,12 +656,20 @@ class MySideController(ProfileExecution[app.MySideProfile], BedController):
         if mutation:
             admission = admission or self.alarm_admission()
             self._check_alarm_admission(admission)
+        if operation == "add" and not self._alarm_queried:
+            # The app adds from its alarm page, which has read the list.
+            with command_frames_not_counted():
+                await self.operation("query")
+            await alarm_list_settled(
+                lambda: self._alarm_generation, self._coordinator.cancel_command
+            )
+            admission = self.alarm_admission()
         if operation == "query":
             data = ALARM_QUERY
         elif operation == "name":
             data = NAME_QUERY
         elif operation == "delete":
-            data = codec.record(5, 2, 1, (alarm_id,))
+            data = codec.record_20_len(5, 2, 1, (alarm_id,))
         elif operation == "enable":
             data = next(a for a in self.alarms if a.number == alarm_id).enabled(enabled).frame()
         else:

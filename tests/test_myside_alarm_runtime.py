@@ -13,6 +13,7 @@ from custom_components.adjustable_bed.beds.myside import services
 from custom_components.adjustable_bed.beds.myside.protocol import Alarm
 from custom_components.adjustable_bed.button import ControllerActionButton
 from custom_components.adjustable_bed.codec import richmat as codec
+from custom_components.adjustable_bed.command_scheduler import Delivery, delivered
 from custom_components.adjustable_bed.const import DOMAIN
 from custom_components.adjustable_bed.services import async_register_services
 from tests.error_helpers import raises_key
@@ -22,6 +23,7 @@ from tests.test_myside_ha import frames, invoke, receive_alarm, target
 
 OLD = Alarm(1, 55, 6, 30, 69, 169)
 NEW = Alarm(1, 0, 8, 0, 46, 1)
+QUERY = "6e2008050100009c"
 
 
 @pytest.fixture
@@ -32,6 +34,17 @@ async def runtime(hass):
         yield value
 
 
+def lists(ctrl, client, *records):
+    """The bed answers a list query with these alarms."""
+
+    async def reply(_char, data, **_kwargs):
+        if bytes(data).hex() == QUERY:
+            for alarm in records:
+                receive_alarm(ctrl, alarm)
+
+    client.write_gatt_char.side_effect = reply
+
+
 async def query(hass, ctrl, device, records=(OLD,)):
     await invoke(hass, [device.id], "query")
     for alarm in records:
@@ -39,21 +52,21 @@ async def query(hass, ctrl, device, records=(OLD,)):
 
 
 @pytest.mark.parametrize(("occupied", "expected"), [
-    ((), "6e0d200501010100071e2e8177"),
-    ((1, 3), "6e0d200501010200071e2e8178"),
+    ((), "6e200d0501010100071e2e8177"),
+    ((1, 3), "6e200d0501010200071e2e8178"),
     (tuple(range(1, 8)), None),
 ])
-async def test_add_uses_records_already_received_without_querying(hass, runtime, occupied, expected):
+async def test_the_first_add_reads_the_list_before_it_takes_a_number(hass, runtime, occupied, expected):
+    """The owner may never have seen these alarms: nothing was read on this connection."""
     _, ctrl, client, device = runtime
-    for number in occupied:
-        receive_alarm(ctrl, Alarm(number, 0, 9, 0, 46, 0))  # Disabled records occupy slots.
+    lists(ctrl, client, *(Alarm(number, 0, 9, 0, 46, 0) for number in occupied))  # Off, but occupied.
     if expected is None:
         with raises_key("richmat_repeat_alarm_full"):
             await invoke(hass, [device.id], "add", hour=7, minute=30, mode="memory1", weekdays=["monday"])
-        assert frames(client) == []
+        assert frames(client) == [QUERY]
     else:
         await invoke(hass, [device.id], "add", hour=7, minute=30, mode="memory1", weekdays=["monday"])
-        assert frames(client) == [expected]
+        assert frames(client) == [QUERY, expected]
 
 
 async def test_update_before_any_list_record_reserves_its_slot_and_invalidates_admission(
@@ -69,7 +82,7 @@ async def test_update_before_any_list_record_reserves_its_slot_and_invalidates_a
     assert frames(client) == []
 
     await invoke(hass, [device.id], "add", hour=7, minute=30, mode="memory1", weekdays=["monday"])
-    assert frames(client) == ["6e0d200501010200071e2e8178"]
+    assert frames(client) == [QUERY, "6e200d0501010200071e2e8178"]
 
 
 async def test_consecutive_replacements_consume_deleted_slots_and_accept_new_slot_update(
@@ -101,7 +114,7 @@ async def test_refresh_clears_stale_records_and_latest_number_wins(hass, runtime
     assert ctrl.alarms == [NEW]
     client.write_gatt_char.reset_mock()
     await invoke(hass, [device.id], "enable", alarm_id=1, enabled=False)
-    assert frames(client) == ["6e0d20050101010008002e00d9"]
+    assert frames(client) == ["6e200d050101010008002e00d9"]
     # An omitted slot has no fresh state and is unavailable to edit/toggle.
     with pytest.raises(ServiceValidationError):
         await invoke(hass, [device.id], "enable", alarm_id=2, enabled=False)
@@ -116,7 +129,7 @@ async def test_pending_list_refresh_preserves_previously_reported_slots(hass, ru
     assert ctrl.alarms == [NEW]
     client.write_gatt_char.reset_mock()
     await invoke(hass, [device.id], "add", hour=8, mode="memory1")
-    assert frames(client) == ["6e0d20050101030008002e01dc"]
+    assert frames(client) == ["6e200d050101030008002e01dc"]
 
 
 async def test_edit_invalidates_until_fresh_reply_then_toggle_preserves_latest_u(hass, runtime):
@@ -308,7 +321,7 @@ async def test_same_slot_reply_after_delete_revokes_replacement_admission(hass, 
     receive_alarm(ctrl, NEW, direction=direction)
     client.write_gatt_char.reset_mock()
     await invoke(hass, [device.id], "add", hour=8, mode="memory1")
-    assert frames(client) == ["6e0d20050101020008002e01db"]
+    assert frames(client) == ["6e200d050101020008002e01db"]
 
 
 @pytest.mark.parametrize("cancelled", [False, True])
@@ -335,10 +348,10 @@ async def test_uncertain_delete_never_creates_reusable_capacity(hass, runtime, c
     client.write_gatt_char.side_effect = None
     client.write_gatt_char.reset_mock()
     await invoke(hass, [device.id], "add", hour=8, mode="memory1")
-    assert frames(client) == ["6e0d20050101020008002e01db"]
+    assert frames(client) == ["6e200d050101020008002e01db"]
 
 
-async def test_reconnect_forgets_occupied_slots(hass, runtime):
+async def test_an_alarm_from_an_earlier_connection_is_not_replaced(hass, runtime):
     _, ctrl, client, device = runtime
     await query(hass, ctrl, device)
     await query(hass, ctrl, device, ())
@@ -346,5 +359,24 @@ async def test_reconnect_forgets_occupied_slots(hass, runtime):
     await ctrl.stop_notify()
     await ctrl.start_notify()
     client.write_gatt_char.reset_mock()
+    lists(ctrl, client, OLD)
     await invoke(hass, [device.id], "add", hour=8, mode="memory1")
-    assert frames(client) == ["6e0d20050101010008002e01da"]
+    assert frames(client) == [QUERY, "6e200d050101020008002e01db"]
+
+
+async def test_reading_the_list_is_no_part_of_the_alarm(runtime):
+    """Stop lands while the bed lists its alarms: nothing of the new one was sent."""
+    coordinator, _, client, _ = runtime
+    seen = []
+
+    async def stop(_char, _data, **_kwargs):
+        coordinator.cancel_command.set()
+
+    async def add(ctrl):
+        client.write_gatt_char.side_effect = stop
+        with delivered(seen.append):
+            await ctrl.operation("add", hour=8, mode="memory1")
+
+    await coordinator.async_execute_controller_command(add)
+    assert frames(client) == [QUERY]
+    assert seen == [Delivery.NONE]
