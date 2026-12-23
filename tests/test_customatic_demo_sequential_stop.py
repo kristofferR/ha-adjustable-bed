@@ -35,6 +35,8 @@ from tests.hold_lease_wire import virtual_clock
 from tests.test_okin_bedding_apps import _coordinator
 
 NEUTRAL = FRAMES["stop"]
+# Like the app's STOP: the bed sits up by itself, and only Head up ends that.
+END_AUTO = [(SIDE_LEFT, FRAMES["back_up"]), (SIDE_LEFT, NEUTRAL), (SIDE_LEFT, NEUTRAL)]
 
 
 @pytest.mark.parametrize(
@@ -253,7 +255,7 @@ async def test_paused_demo_releases_its_original_sequential_link(
                 await cover.async_close_cover()
             # Both public STOP calls wait for the new release, even when the
             # command cycle disconnects before their writer lane opens.
-            release = initial + [(SIDE_LEFT, NEUTRAL)] * (4 if failed_neutrals else 2)
+            release = initial + END_AUTO * (2 if failed_neutrals else 1)
             assert wire[: len(release)] == release
             if cancellations:
                 with pytest.raises(asyncio.CancelledError):

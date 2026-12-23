@@ -14,12 +14,14 @@ REFRESH_MS: Final = 100
 QUERY_DELAY_S: Final = 0.3
 MANUFACTURER_DELAY_S: Final = 1.0
 DEMO_PRESS_MS: Final = 300
-DEMO_PHASE_S: Final = 120
+DEMO_PHASE_S: Final = 120  # The app gives each automatic movement this long.
+STOP_TAP_MS: Final = 100
 MOTOR_AXES: Final = ("back", "legs", "seat", "rotation")
 MOTOR_CONTROLS: Final = tuple(
     f"{axis}_{direction}" for axis in MOTOR_AXES for direction in ("up", "down")
 )
-BUTTON_CONTROLS: Final = ("auto_flat", "auto_sit", "light_toggle", "light_auto", "light_timer")
+AUTO_CONTROLS: Final = ("auto_flat", "auto_sit")
+BUTTON_CONTROLS: Final = (*AUTO_CONTROLS, "light_toggle", "light_auto", "light_timer")
 STATUS_QUERY: Final = codec.parameter_record(0x04, (0, 0, 0, 0))
 
 PROFILE: Final = OkinNFrameProfile(

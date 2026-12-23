@@ -552,6 +552,8 @@ class AdjustableBedCoordinator(
         self._position_callbacks: set[Callable[[dict[str, float]], None]] = set()
         # CB35 autonomous presets can outlive the connection-scoped controller.
         self.okin_cb35_preset_started_at: float | None = None
+        # So can Independence's automatic flat and sitting up.
+        self.customatic_demo_auto_started_at: float | None = None
         self._controller_state = ControllerState()
         # App command source belongs to this physical bed, beyond one BLE link.
         self.rize_home_source: Literal["button", "speak"] = "button"

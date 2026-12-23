@@ -33,6 +33,7 @@ from tests.test_detection import _make_service_info
 from tests.test_okin_bedding_apps import _coordinator, written
 
 STOP = [FRAMES["stop"]] * 2
+END_AUTO = [FRAMES["back_up"], *STOP]  # The app's STOP button.
 QUERY = "040400000000"
 
 
@@ -304,7 +305,7 @@ def test_discovery_offers_only_an_explicit_candidate(name, candidate) -> None:
 
 
 @pytest.mark.parametrize("stop_during", ["hold", "pause"])
-async def test_confirmed_action_uses_the_live_scheduler_and_stop_never_moves(
+async def test_confirmed_action_uses_the_live_scheduler_and_stop_ends_the_movement(
     hass, stop_during
 ) -> None:
     services.register_services(hass)
@@ -373,9 +374,9 @@ async def test_confirmed_action_uses_the_live_scheduler_and_stop_never_moves(
                 await asyncio.sleep(0.001)
             await coordinator.async_stop_command()
             await run
-        expected = [FRAMES["auto_sit"], *STOP]
+        expected = [FRAMES["auto_sit"], *END_AUTO]
         if stop_during == "pause":
-            expected = [FRAMES["auto_sit"]] * 3 + STOP + STOP
+            expected = [FRAMES["auto_sit"]] * 3 + STOP + END_AUTO
         assert written(ctrl) == expected
     finally:
         await coordinator.async_shutdown()
@@ -442,4 +443,47 @@ async def test_flat_write_revalidates_pair_stop_epoch_at_wire_admission(monkeypa
     with virtual_clock(), pytest.raises(asyncio.CancelledError):
         await ctrl.run_demo(still_admitted=lambda: stop_epoch == 0)
     assert stop_epoch == 1
-    assert written(ctrl) == [FRAMES["auto_sit"]] * 3 + STOP + STOP
+    assert written(ctrl) == [FRAMES["auto_sit"]] * 3 + STOP + END_AUTO
+
+
+@pytest.mark.parametrize("key", ["auto_flat", "auto_sit"])
+async def test_stop_ends_an_automatic_movement_that_outlives_its_key(key) -> None:
+    ctrl = await connected()
+    start = ctrl.preset_flat if key == "auto_flat" else lambda: ctrl._press("auto_sit")
+    write, times = ctrl.client.write_gatt_char, []
+    write.side_effect = lambda *_a, **_k: times.append(asyncio.get_running_loop().time())
+    with virtual_clock():
+        await start()
+        assert written(ctrl) == [FRAMES[key], *STOP]
+        # The next connection has a new controller for the same bed.
+        ctrl = CustomaticDemoController(ctrl._coordinator)
+        await ctrl.start_notify()
+        write.reset_mock()
+        times.clear()
+        stopped_at = asyncio.get_running_loop().time()
+        await ctrl.move_legs_stop()
+        assert written(ctrl) == END_AUTO
+        assert times == pytest.approx([stopped_at, stopped_at + 0.2, stopped_at + 0.3])
+        write.reset_mock()
+        await ctrl.stop_all()
+        assert written(ctrl) == STOP
+
+        for settle in (ctrl.move_legs_up, lambda: asyncio.sleep(app.DEMO_PHASE_S)):
+            await start()
+            await settle()
+            write.reset_mock()
+            await ctrl.stop_all()
+            assert written(ctrl) == STOP
+
+
+async def test_failed_head_up_tap_still_releases_and_is_sent_again() -> None:
+    ctrl = await connected()
+    with virtual_clock():
+        await ctrl.preset_flat()
+        ctrl.client.write_gatt_char.reset_mock()
+        ctrl.client.write_gatt_char.side_effect = [BleakError("lost"), None, None]
+        with pytest.raises(BleakError):
+            await ctrl.stop_all()
+        ctrl.client.write_gatt_char.side_effect = None
+        await ctrl.stop_all()
+    assert written(ctrl) == END_AUTO * 2

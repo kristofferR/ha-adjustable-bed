@@ -162,6 +162,8 @@ def build(route: Route) -> Recipe | None:
                 **method("run_demo"),
                 "limits": {"hold_cap_ms": None, "budget_ms": 125000},
             },
+            # The demo's last flat still runs after its release.
+            "demo:stop": method("stop_all"),
             "fault:link_loss": cover("back", "open"),
             "after_reconnect:seat": cover("seat", "open"),
         },

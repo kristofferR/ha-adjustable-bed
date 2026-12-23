@@ -4152,7 +4152,8 @@ release, followed by the second 100 ms later.
 Ordinary motion buttons use the configured pulse count. Card holds and
 `adjustable_bed.hold_control` refresh the selected control until release, STOP
 or expiry. Preset and light taps send one control frame before the two
-neutral attempts. Neutral applies to the entire physical receiver.
+neutral attempts. Neutral applies to the entire physical receiver. Flat and
+Sitting up run on after it; see [Demo and STOP](#demo-and-stop).
 
 A status notification of at least 14 bytes reports the light timer in byte 10
 (`1` = 2 min, `2` = 3 min, `3` = 5 min). Other values clear the reading.
@@ -4172,14 +4173,20 @@ The press deadline bounds in-flight movement writes. Each neutral attempt
 has its own five-second transport timeout, so a stalled first attempt leaves
 time for the second. A failed or overrun phase ends the demo.
 
-STOP or a replacement movement during the pause settles fresh neutral on
+The bed goes flat or sits up by itself after the key's release: the app's demo
+presses each key for 300 ms and gives the movement two minutes. The neutral pair
+does not end it. The app's STOP button sends Head up once, then the neutral pair
+200 and 300 ms later. Home Assistant's STOP does the same for two minutes after
+Flat or Sitting up, unless a motor button was used since. Otherwise STOP sends
+neutral only.
+
+STOP or a replacement movement during the demo's pause ends the movement on
 the original link before a sequential pair can release it. On either public
 STOP route, the pair reserves STOP before yielding and the Flat write checks
-that no STOP has intervened. If the fresh neutral pair fails, sequential
-teardown waits for the admitted same-link fallback to finish. Link loss, a
-reported problem or a demo-mode off transition ends the demo. A status abort
-during a press ends its movement refreshes and releases with the neutral pair.
-STOP sends neutral only.
+that no STOP has intervened. If that fails, sequential teardown waits for the
+admitted same-link fallback to finish. Link loss, a reported problem or a
+demo-mode off transition ends the demo. A status abort during a press ends its
+movement refreshes and releases with the neutral pair.
 
 ##### Analysis provenance
 

@@ -14,7 +14,7 @@ from homeassistant.const import UnitOfTime
 
 from ...card import CARD_LIGHTING, CARD_PRESETS
 from ...codec import okin_nframe as codec
-from ...command_scheduler import current_command_context, note_frame_skipped
+from ...command_scheduler import CommandOutcome, current_command_context, note_frame_skipped
 from ...const import DEVICE_INFO_SERVICE_UUID
 from ...controller_state import StateKey
 from ...errors import BedNotConnectedError, invalid
@@ -224,6 +224,7 @@ class CustomaticDemoController(ProfileExecution[OkinNFrameProfile], BedControlle
         deadline: float | None = None,
         still_admitted: Callable[[], bool] | None = None,
         abort: asyncio.Event | None = None,
+        control: str | None = None,
     ) -> None:
         def require_session() -> None:
             self._require_link(link)
@@ -250,9 +251,47 @@ class CustomaticDemoController(ProfileExecution[OkinNFrameProfile], BedControlle
                     expected_client=link.client,
                     before_write=require_session,
                     track_command_write=track,
+                    on_submit=self._auto_started if control in app.AUTO_CONTROLS else None,
+                    on_write=self._auto_ended if control in app.MOTOR_CONTROLS else None,
                 )
         except _DemoPhaseAborted:
             return
+
+    def _auto_started(self) -> None:
+        self._coordinator.customatic_demo_auto_started_at = asyncio.get_running_loop().time()
+
+    def _auto_ended(self) -> None:
+        self._coordinator.customatic_demo_auto_started_at = None
+
+    @property
+    def _auto_may_run(self) -> bool:
+        started = self._coordinator.customatic_demo_auto_started_at
+        return (
+            started is not None
+            and asyncio.get_running_loop().time() - started < app.DEMO_PHASE_S
+        )
+
+    def _note_stopped(self) -> None:
+        context = current_command_context()
+        if context is not None:
+            context.cleanup_stop_sent = True
+            self._released_intent_id = context.intent_id
+
+    async def _stop_movement(self, link: _Link) -> None:
+        """End every movement, including an automatic one its release leaves running.
+
+        The bed goes flat or sits up by itself after a short press and the
+        neutral pair. The app's STOP taps Head up to end that.
+        """
+        if not self._auto_may_run:
+            await self._release(link)
+            return
+        tap = codec.frame(self.profile.keys["back_up"], self.profile.width)
+        async with self.releasing(lambda: self._release(link)):
+            await self._write(link, tap, asyncio.Event(), track=False)
+            await asyncio.sleep(app.STOP_TAP_MS / 1000)
+        self._auto_ended()
+        self._note_stopped()
 
     async def _release(self, link: _Link) -> None:
         cancel = asyncio.Event()
@@ -266,10 +305,8 @@ class CustomaticDemoController(ProfileExecution[OkinNFrameProfile], BedControlle
         finally:
             await asyncio.sleep(max(0, first_at + hold.release_ms / 1000 - loop.time()))
             await self._write(link, stop, cancel, track=False)
-        context = current_command_context()
-        if context is not None:
-            context.cleanup_stop_sent = True
-            self._released_intent_id = context.intent_id
+        if not self._auto_may_run:
+            self._note_stopped()
 
     async def _press(
         self,
@@ -288,9 +325,23 @@ class CustomaticDemoController(ProfileExecution[OkinNFrameProfile], BedControlle
             context.cleanup_stop_sent = False
         self._released_intent_id = None
         command = codec.frame(self.profile.keys[control], self.profile.width)
-        async with self.releasing(lambda: self._release(link)):
+
+        async def release() -> None:
+            stopped = (
+                context is not None and context.cancel_reason is CommandOutcome.STOPPED
+            ) or (still_admitted is not None and not still_admitted())
+            await (self._stop_movement if stopped else self._release)(link)
+
+        async with self.releasing(release):
             if duration_ms is None:
-                await self._write(link, command, cancel, still_admitted=still_admitted, abort=abort)
+                await self._write(
+                    link,
+                    command,
+                    cancel,
+                    still_admitted=still_admitted,
+                    abort=abort,
+                    control=control,
+                )
                 return
 
             loop = asyncio.get_running_loop()
@@ -307,6 +358,7 @@ class CustomaticDemoController(ProfileExecution[OkinNFrameProfile], BedControlle
                     deadline=deadline,
                     still_admitted=still_admitted,
                     abort=abort,
+                    control=control,
                 )
                 try:
                     async with asyncio.timeout_at(min(deadline, started + app.REFRESH_MS / 1000)):
@@ -328,7 +380,7 @@ class CustomaticDemoController(ProfileExecution[OkinNFrameProfile], BedControlle
             )
         ):
             return
-        await self._release(self._require_link())
+        await self._stop_movement(self._require_link())
 
     @property
     def held_control_options(self) -> tuple[str, ...]:
@@ -525,9 +577,9 @@ class CustomaticDemoController(ProfileExecution[OkinNFrameProfile], BedControlle
                     await asyncio.gather(*tasks, return_exceptions=True)
                 interrupted = False
             finally:
-                # Settle fresh neutral before the pair can give up this link.
+                # End the movement before the pair can give up this link.
                 if (stopped() or interrupted) and self._link_is_current(link):
-                    await settled(self._release(link))
+                    await settled(self._stop_movement(link))
             if not stopped() and not abort.is_set() and self._link_is_current(link):
                 await self._press(
                     "auto_flat", app.DEMO_PRESS_MS, still_admitted=still_admitted, abort=abort
