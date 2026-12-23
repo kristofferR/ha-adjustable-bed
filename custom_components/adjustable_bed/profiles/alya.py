@@ -18,8 +18,9 @@ from ..execution import STREAM_HOLD, ExecutionCapabilities
 type Protocol = Literal["P1", "P2", "P3", "P4"]
 
 # The app repeats a position key while it is held and says "Memory save success"
-# after this long.
-SAVE_MS: Final = 5200
+# after 5.2 seconds. A recall is released well before that, a save well after.
+RECALL_LIMIT_MS: Final = 4500
+SAVE_HOLD_MS: Final = 6000
 SAVED_POSITIONS: Final = ("zg", "lounge", "tv", "anti", "memory", "m1", "m2")
 
 

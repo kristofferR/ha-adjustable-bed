@@ -19,8 +19,9 @@ WRITE: Final = "0000ffe9-0000-1000-8000-00805f9b34fb"
 NOTIFY: Final = "0000ffe4-0000-1000-8000-00805f9b34fb"
 REFRESH_MS: Final = 100
 SINGLE_MS: Final = 100
-# Both apps start their save timer when a position key other than Flat goes down.
-SAVE_MS: Final = 5200
+# Both apps start a 5.2 second save timer when a position key other than Flat goes
+# down. A recall is released well before that.
+RECALL_LIMIT_MS: Final = 4500
 QUERY_MS: Final = 200
 P2_PRESETS: Final = {"tv": 0x4000, "anti_snore": 0x8000, "zero_g": 0x1000, "flat": 0x8000000}
 P2_MASSAGE: Final = {

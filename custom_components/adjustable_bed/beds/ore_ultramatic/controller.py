@@ -217,7 +217,7 @@ class OreDualRouteController(OreComfortBedController):
             word == value for name, value in self._p2_presets.items() if name != "flat"
         )
         # A position key held longer may save over the position.
-        limit = loop.time() + (app.SAVE_MS - app.REFRESH_MS) / 1000 if recall else None
+        limit = loop.time() + app.RECALL_LIMIT_MS / 1000 if recall else None
         context = current_command_context()
         try:
             while not self._coordinator.cancel_command.is_set():

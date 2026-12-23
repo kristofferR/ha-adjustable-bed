@@ -578,7 +578,7 @@ The app retains Android's characteristic default. HA selects the ATT mode from t
 
 ### Memory
 
-The app has no save command. Holding a position key for 5.2 seconds saves the bed's current position under it, and the app then shows "Memory save success". **Save memory** and the **Save …** buttons for Zero gravity, Lounge, TV and Anti-snore hold the key that long and ask for confirmation. A recall ends before that, however long the hold you ask for, so it never saves by accident. The app shows the same message after holding Flat; Home Assistant offers no save there and does not limit that hold. For presets, completion is never claimed from a write or an uncorrelated ACK.
+The app has no save command. After holding a position key for 5.2 seconds it shows "Memory save success". That message comes from a timer in the app, so whether the bed stored the position is not checked, and nobody has tried it on a real bed yet. **Save memory** and the **Save …** buttons for Zero gravity, Lounge, TV and Anti-snore hold the key for 6 seconds and ask for confirmation. A recall ends after 4.5 seconds, however long the hold you ask for, so it does not save by accident. The app shows the same message after holding Flat; Home Assistant offers no save there and does not limit that hold. For presets, completion is never claimed from a write or an uncorrelated ACK.
 
 ### Massage and Lights
 

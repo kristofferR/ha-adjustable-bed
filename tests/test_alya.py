@@ -146,18 +146,20 @@ async def test_a_long_recall_ends_before_the_app_saves_and_save_holds_long_enoug
                 (round(clock.now * 1000), bytes(data).hex())
             )
             await act
-        return [ms for ms, frame in at if frame != "05020000000000"][-1]
+        # When the first Stop went out: the bed counts until then.
+        return next(ms for ms, frame in at if frame == "05020000000000")
 
     m1, zero_g = "05020001000000", "05020000100000"
+    # The app says "Memory save success" after holding the key for 5.2 seconds.
     assert await held(c.hold_control("m1", 30000)) == 4800 and at[0][1] == m1
     assert await held(c.recall_memory(1, hold_ms=30000)) == 4800
-    assert await held(c.hold_control("flat", 6000)) == 5700
-    # The app says "Memory save success" after holding the key for 5.2 seconds.
-    assert await held(c.program_memory(1)) == 5100 and at[0][1] == m1 and at[-1][0] >= 5200
+    assert await held(c.hold_control("flat", 7000)) == 7300
+    assert await held(c.program_memory(1)) == 6300 and at[0][1] == m1
     buttons = {spec.key: spec for spec in c.controller_button_specs}
-    save = buttons["alya_save_zg"]
-    assert save.requires_confirmation and save.hold is None
-    assert await held(save.press_fn(c)) == 5100 and at[0][1] == zero_g
+    for key, frame in (("alya_save_zg", zero_g), ("program_memory_1", m1)):
+        save = buttons[key]
+        assert save.enforce_confirmation and save.hold is None
+        assert await held(save.press_fn(c)) == 6300 and at[0][1] == frame
 
 
 async def test_cancel_before_submission_sends_nothing(pauses):

@@ -238,7 +238,7 @@ def test_gated_commands_have_positive_counterparts(snapshot: dict, instant: int)
     [
         (
             "alya:cb_2",
-            ("e780017e000203050a05", "e780017e0610021501eb"),
+            ("e780017e000203050b04", "e780017e0610021502ea"),
             "ed8003062d800d0000000000000000cf",
             "ed8003062da30d0000000000000000ac",
             "e28003009a",
@@ -246,7 +246,7 @@ def test_gated_commands_have_positive_counterparts(snapshot: dict, instant: int)
         ),
         (
             "alya:cb24_4",
-            ("07041a010205030527", "07041a07100402151e"),
+            ("07041a010205030528", "07041a07100402151f"),
             "07050001062d000100",
             "0705a301062d000100",
             "00c0",
@@ -254,7 +254,7 @@ def test_gated_commands_have_positive_counterparts(snapshot: dict, instant: int)
         ),
         (
             "alya:cb24_5",
-            ("070426010205030554", "070426071604022145"),
+            ("070426010205030555", "070426071604022146"),
             "070580020645000100",
             "0705a3020645000100",
             "00c0",
@@ -262,7 +262,7 @@ def test_gated_commands_have_positive_counterparts(snapshot: dict, instant: int)
         ),
         (
             _RIGHT,
-            ("070426010205030554", "070426071604022145"),
+            ("070426010205030555", "070426071604022146"),
             "070500020645000102",
             "0705a3020645000102",
             "00c0",

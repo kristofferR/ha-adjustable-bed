@@ -4,14 +4,14 @@ from __future__ import annotations
 
 import asyncio
 from collections.abc import Callable, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING, Final
 
 from homeassistant.exceptions import ServiceValidationError
 from homeassistant.util import dt as dt_util
 
 from ...alarm import AlarmCapability
-from ...card import CARD_HIDDEN
+from ...card import CARD_HIDDEN, memory_card
 from ...command_scheduler import (
     admit_frame,
     current_command_context,
@@ -21,7 +21,13 @@ from ...command_scheduler import (
 )
 from ...const import CONF_CB24_BED_SELECTION, CONF_HAS_MASSAGE, CONF_PROTOCOL_VARIANT
 from ...errors import invalid
-from ...profiles.alya import PROFILES, SAVE_MS, SAVED_POSITIONS, AlyaProfile
+from ...profiles.alya import (
+    PROFILES,
+    RECALL_LIMIT_MS,
+    SAVE_HOLD_MS,
+    SAVED_POSITIONS,
+    AlyaProfile,
+)
 from ...state_keys import UNDER_BED_LIGHTS_ON
 from ..base import CONTROLLER_GESTURE_RELEASE, BedController, ProfileExecution
 from ..builder import BuildContext
@@ -357,13 +363,21 @@ class AlyaController(ProfileExecution[AlyaProfile], BedController):
             )
             if spec is not None:
                 specs.append(spec)
-        specs.extend(
-            save_button(f"alya_save_{k}", f"Save {name}", save(k))
+        saves = [
+            (f"alya_save_{k}", f"Save {name}", k, None)
             for k, name in (
                 ("zg", "zero gravity"), ("lounge", "lounge"), ("tv", "TV"), ("anti", "anti-snore"),
             )
             if k in self.profile.commands
-        )
+        ] + [
+            (f"program_memory_{slot}", f"Save memory {slot}", self._memory(slot), slot)
+            for slot in range(1, self.memory_slot_count + 1)
+        ]
+        for key, name, control, slot in saves:
+            button = save_button(
+                key, name, save(control), requires_confirmation=True, enforce_confirmation=True
+            )
+            specs.append(replace(button, card=memory_card(slot, save=True)) if slot else button)
         specs.append(
             ControllerButtonSpec(
                 "alya_release",
@@ -567,7 +581,7 @@ class AlyaController(ProfileExecution[AlyaProfile], BedController):
         self._check(control)
         if control in SAVED_POSITIONS and not save:
             # A longer recall would save over the position.
-            duration_ms = min(duration_ms, SAVE_MS - self.profile.refresh_ms)
+            duration_ms = min(duration_ms, RECALL_LIMIT_MS)
         if self._massage_setting(control):
             if (
                 not await self._query_report(self._massage_known)
@@ -815,7 +829,7 @@ class AlyaController(ProfileExecution[AlyaProfile], BedController):
     async def save_position(self, control: str) -> None:
         if control not in SAVED_POSITIONS:
             raise self._unavailable("The app cannot save this position")
-        await self._hold(control, SAVE_MS, save=True)
+        await self._hold(control, SAVE_HOLD_MS, save=True)
 
     async def program_memory(self, memory_num: int) -> None:
         self.validate_memory_recall(memory_num)
