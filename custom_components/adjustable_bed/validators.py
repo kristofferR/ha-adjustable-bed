@@ -39,6 +39,7 @@ from .const import (
     BED_TYPE_DAUPHIN,
     BED_TYPE_DEWERT_SMART_REMOTE,
     BED_TYPE_DOUBLESLEEP,
+    BED_TYPE_DREAM_COMFORT,
     BED_TYPE_DREAM_MOTION,
     BED_TYPE_DREAM_RELAX,
     BED_TYPE_DUNLOPILLO,
@@ -181,6 +182,7 @@ from .profiles.hush import HUSH_BASE_VARIANTS
 from .profiles.instant_comfort import ROUTES as INSTANT_COMFORT_ROUTES
 from .profiles.jiecang import (
     AVANTI_MODELS,
+    DREAM_COMFORT_LAYOUT_CHOICES,
     DREAM_MOTION_LAYOUT_CHOICES,
     DREAM_RELAX_MODELS,
     DUROFLEX_LAYOUT_CHOICES,
@@ -366,6 +368,7 @@ VARIANTS_BY_BED_TYPE: dict[str, dict[str, str]] = {
     BED_TYPE_AVANTI_MOTION: {key: model.label for key, model in AVANTI_MODELS.items()},
     BED_TYPE_VITAPUR_RISEPRO: {**VITAPUR_LAYOUT_CHOICES},
     BED_TYPE_DREAM_MOTION: {**DREAM_MOTION_LAYOUT_CHOICES},
+    BED_TYPE_DREAM_COMFORT: {**DREAM_COMFORT_LAYOUT_CHOICES},
     BED_TYPE_DREAM_RELAX: {key: model.label for key, model in DREAM_RELAX_MODELS.items()},
     BED_TYPE_SMART_BED_LEA: {key: model.label for key, model in LEA_MODELS.items()},
     BED_TYPE_NEOMOTION: {

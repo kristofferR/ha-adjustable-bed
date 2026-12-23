@@ -232,6 +232,7 @@ from .const import (
     BED_TYPE_DIAMOND_MATTRESS,
     BED_TYPE_DORSAL,
     BED_TYPE_DOUBLESLEEP,
+    BED_TYPE_DREAM_COMFORT,
     BED_TYPE_DREAM_MOTION,
     BED_TYPE_DREAM_RELAX,
     BED_TYPE_DUNLOPILLO_OFFLINE,
@@ -10827,6 +10828,12 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                             )
 
                             select_vitapur_receiver(client, address)
+                        elif bed_type == BED_TYPE_DREAM_COMFORT:
+                            from .beds.jiecang.dream_comfort import (
+                                select_receiver as select_dream_comfort_receiver,
+                            )
+
+                            select_dream_comfort_receiver(client, address)
                         elif bed_type == BED_TYPE_DREAM_MOTION:
                             from .beds.jiecang.dream_motion import (
                                 select_receiver as select_dream_motion_receiver,

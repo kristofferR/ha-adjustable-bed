@@ -884,6 +884,70 @@ def test_dream_motion_2_sessions(snapshot, instant, sid):
     assert report[f"{side}_massage_level"] == (1 if fitted else 2)
 
 
+_DREAM_COMFORT_SESSIONS = {
+    "dream_comfort": ("standard_4_legacy", _G3),
+    "dream_comfort:plain": ("standard_2", _G1),
+    "dream_comfort:standard_2": ("standard_2", _G1),
+    "dream_comfort:standard_3_hi_low": ("standard_3_hi_low", _G2),
+    "dream_comfort:standard_3_lumbar": ("standard_3_lumbar", _G1),
+    "dream_comfort:standard_3_neck": ("standard_3_neck", _G3),
+    "dream_comfort:standard_3_split_upper": ("standard_3_split_upper", _G1),
+    "dream_comfort:standard_4_bilateral": ("standard_4_bilateral", _G3),
+}
+
+
+@pytest.mark.parametrize("sid", _DREAM_COMFORT_SESSIONS)
+def test_dream_comfort_sessions(snapshot, instant, sid):
+    layout, link = _DREAM_COMFORT_SESSIONS[sid]
+    fitted, divided = sid != "dream_comfort:plain", layout == "standard_4_bilateral"
+    # Beds that advertise both write types get the Android default, without a response.
+    x = Exchange(
+        snapshot, sid, instant, link, subscribe_ms=1000,
+        response=sid not in ("dream_comfort:standard_2", "dream_comfort:standard_3_neck"),
+    )
+    assert x.subscriptions == [("connect", 1000, link[1])] + ([("connect", 4000, link[2])] if link == _G3 else [])
+    if link == _G2:
+        clock = ("f1f1500738010205030406a47e", "f1f1500738071004021339f87e")[instant]
+        assert x.writes["connect"] == [(1000, clock)]
+        assert not x.writes["rename_device"]
+    else:
+        assert x.writes["connect"][:-1] == _pairs(_PHONE, 1000)
+        x.feedback("connect", _HARDWARE, "f2f20f0100107e")
+        name = "01fc0703426564" if link == _G3 else "426564"
+        assert x.writes["rename_device"] == [(0, name), (500, name)]
+    x.lease(
+        _DIVIDED_DOWN if divided else _DOWN,
+        [(2100, _SHORT), (2800, _LONG)], [(1450, _SHORT), (2150, _LONG)], counts=(21, 14),
+    )
+    # One press holds a preset for 30 seconds. The app releases it as the finger lifts.
+    flat = "f1f1080200000a7e" if divided else "f1f10801010a7e"
+    for key, frame in (
+        ("preset_flat", flat), ("memory_recall_1", "f1f10b0200000d7e"), ("memory_recall_2", "f1f10d0200000f7e"),
+    ):
+        assert x.writes[key] == [*((at, frame) for at in range(0, 30000, 200)), (30000, _LONG)]
+    assert x.writes["hold_flat"] == [*((at, flat) for at in range(0, 1000, 200)), (1000, _LONG)]
+    assert bool(x.writes["preset_yoga"]) is fitted  # Only the plain bed reports no Yoga.
+    assert x.writes["memory_program_1"] == [(i * 30, "f1f10a0200000c7e") for i in range(3)]
+    if fitted:
+        assert [frame for _, frame in x.writes["lights_toggle"]][1:] == [_RELAY, _SHORT, _LONG]
+        # The app writes both releases at 80 ms; a write takes 7 ms here.
+        assert [at for at, _ in x.writes["lights_toggle"]] == [0, 150, 230, 237]
+        assert x.writes["massage_left_1" if divided else "massage_mode_step"] == (
+            [(0, "f1f112020002167e"), (800, _LONG)] if divided else [(0, "f1f116010a217e"), (1000, _LONG)]
+        )
+    color = sid in ("dream_comfort", "dream_comfort:standard_2", "dream_comfort:standard_3_hi_low", "dream_comfort:standard_3_split_upper")
+    assert bool(x.writes["light_color"]) is color
+    if color:
+        assert [at for at, _ in x.writes["light_level_50"]] == [0, 100]
+    # Without massage the bed's own levels, 2 and 1, go back unchanged.
+    alarm = "f1f1510801018a071e060103147e" if fitted else "f1f1510801018a071e0102010e7e"
+    assert x.writes["alarm:enabled"] == [(0, alarm)]
+    report = dict(x.feedback("alarm:enabled", alarm, "f2f2" + alarm[4:]))
+    assert (report["avanti_alarm_time"], report["wake_action"]) == ("07:30", "yoga" if fitted else "anti_snore")
+    side = "second" if divided or layout == "standard_3_split_upper" else "foot"
+    assert report[f"{side}_massage_level"] == (3 if fitted else 1)
+
+
 @pytest.mark.parametrize(("model", "link", "massage", "light"), [
     ("vienna", _G1, True, True), ("sydney", _G3, False, True), ("middle_rail", _G3, False, False),
 ])

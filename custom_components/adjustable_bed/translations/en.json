@@ -3771,6 +3771,9 @@
       "dream_motion_refresh": {
         "name": "Refresh bed settings"
       },
+      "dream_comfort_refresh": {
+        "name": "Refresh bed settings"
+      },
       "lea_massage_start": {
         "name": "Start massage"
       },
@@ -10183,6 +10186,9 @@
         "name": "Wake alarm"
       },
       "dream_motion_alarm_time": {
+        "name": "Wake alarm"
+      },
+      "dream_comfort_alarm_time": {
         "name": "Wake alarm"
       },
       "lea_back_step": {
@@ -23754,6 +23760,18 @@
     "dream_motion_layout_report": {
       "message": "The Dream Motion bed did not report that it was ready. Close the app, wake the bed and try again."
     },
+    "dream_comfort_address": {
+      "message": "Bluetooth connected to a different address than the Dream Comfort bed you selected."
+    },
+    "dream_comfort_gatt": {
+      "message": "The selected device needs one complete Dream Comfort Bluetooth service (FF12, FE60 or 8812)."
+    },
+    "dream_comfort_layout": {
+      "message": "Choose the motor layout you picked in the Dream Comfort app."
+    },
+    "dream_comfort_layout_report": {
+      "message": "The Dream Comfort bed did not report that it was ready. Close the app, wake the bed and try again."
+    },
     "dream_relax_address": {
       "message": "Bluetooth connected to a different address than the Dream Relax bed you selected."
     },
@@ -28026,6 +28044,7 @@
         "dreamask": "ERGOBALANCE app (Dreamask)",
         "dreamotion": "Dream Motion app (version 1)",
         "dream_motion": "Dream Motion app (version 2)",
+        "dream_comfort": "Dream Comfort app",
         "dream_relax": "Dream Relax app",
         "dreamhd": "Dream Motion HD app",
         "comfort_motion": "Comfort Motion app",

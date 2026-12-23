@@ -459,6 +459,38 @@ def dream_motion_cases() -> Iterator[Case]:
         )
 
 
+def dream_comfort_cases() -> Iterator[Case]:
+    """Dream Comfort 1.0.0: the controls each of its seven layouts shows, as report vector ids."""
+    from tests.jiecang_vectors import DREAM_COMFORT
+
+    parts = {
+        "standard_2": ("back", "leg"),
+        "standard_3_neck": ("neck", "back", "leg"),
+        "standard_3_lumbar": ("back", "lumbar", "leg"),
+        "standard_3_hi_low": ("back", "leg", "neck"),
+        "standard_3_split_upper": ("back", "right_back", "both_backs", "leg"),
+        "standard_4_legacy": ("neck", "back", "lumbar", "leg"),
+        "standard_4_bilateral": tuple(
+            f"v7_{side}_{part}" for side in ("left", "right", "both") for part in ("head", "foot")
+        ),
+    }
+    for layout, moves in parts.items():
+        divided = layout == "standard_4_bilateral"
+        prefix = "v7_" if divided else ""
+        zones = ("left", "right") if divided else ("first", "right" if layout == "standard_3_split_upper" else "leg")
+        labels = [
+            *(f"{part}_{direction}" for part in moves for direction in ("up", "down")),
+            *(prefix + key for key in ("zg", "flat", "anti_snore", "massage_mode", "massage_stop")),
+            *(f"{prefix}massage_{zone}_{level}" for zone in zones for level in (0, 2, 3, 4)),
+            "yoga", "memory1_go", "memory1_save", "memory2_go", "memory2_save", "light_toggle",
+            "release_short", "release_long",
+        ]
+        sid = "dream_comfort" if layout == "standard_4_legacy" else f"dream_comfort:{layout}"
+        yield Case(
+            "dream_comfort", layout, scenario(sid), {label: bytes.fromhex(DREAM_COMFORT[label]) for label in labels},
+        )
+
+
 def dream_relax_cases() -> Iterator[Case]:
     """Dream Relax 1.0.1: every live frame the app shows for each of its three beds."""
     from tests.jiecang_vectors import DREAM_RELAX
@@ -2822,6 +2854,7 @@ FAMILIES: tuple[Callable[[], Iterator[Case]], ...] = (
     avanti_cases,
     vitapur_cases,
     dream_motion_cases,
+    dream_comfort_cases,
     smart_bed_lea_cases,
     dream_relax_cases,
     avocado_2_cases,

@@ -1,5 +1,6 @@
 """Vitapur RisePro layout, control and timing tables."""
 
+from collections.abc import Mapping
 from datetime import datetime
 
 from custom_components.adjustable_bed.codec import jiecang as codec
@@ -14,6 +15,8 @@ from custom_components.adjustable_bed.profiles.jiecang import (
     VITAPUR_RESUME,
     VITAPUR_SLEEP,
     VITAPUR_WAKE_UP,
+    JiecangProfile,
+    Layout,
     is_bilateral,
     massage_command,
     massage_zones,
@@ -34,14 +37,14 @@ def _label(axis: str, axes: tuple[str, ...]) -> str:
     return names.get(axis, axis)
 
 
-def render() -> str:
-    profile = VITAPUR
+def layout_tables(profile: JiecangProfile, choices: Mapping[Layout, str], divided_label: str) -> tuple[str, str, str]:
+    """Layout, movement and massage tables of an app whose owner picks one of the seven layouts."""
     layouts, movement, massage = [], {}, {}
     for layout, axes in profile.layouts.items():
         divided = is_bilateral(layout)
         zones = massage_zones(layout)
         sides = "left and right" if "right" in zones else "head and foot"
-        layouts.append((VITAPUR_LAYOUT_CHOICES[layout], ", ".join(_label(axis, axes) for axis in axes), sides))
+        layouts.append((choices[layout], ", ".join(_label(axis, axes) for axis in axes), sides))
         for axis in axes:
             up, down = (_hex(motion_command(profile, layout, axis, direction)) for direction in (True, False))
             names = movement.setdefault((up, down, divided), [])
@@ -53,7 +56,21 @@ def render() -> str:
             name = ("left" if zone == "back" else "right") if "right" in zones else ("head" if zone == "back" else "foot")
             if name not in names:
                 names.append(name)
+    form = {False: "`01`", True: "`00 00`"}
+    return (
+        _table(("Layout", "Movement", "Massage"), layouts),
+        _table(("Movement", "Payload", "Up", "Down"), (
+            (", ".join(names).capitalize(), form[divided], up, down) for (up, down, divided), names in movement.items()
+        )),
+        _table(("Massage zone", "Off", "Low", "Medium", "High"), (
+            (f"{', '.join(names).capitalize()}{f' ({divided_label})' if divided else ''}", *row)
+            for (row, divided), names in massage.items()
+        )),
+    )
 
+
+def render() -> str:
+    profile = VITAPUR
     controls = [
         *((preset.replace("_", " ").capitalize(), _hex(preset_command("standard_2", preset)),
            _hex(preset_command("standard_4_bilateral", preset))) for preset in _PRESETS),
@@ -89,16 +106,8 @@ def render() -> str:
         ("Repeat the Bluetooth name", str(MOTION_RENAME_REPEAT_MS)),
         ("Refresh bed settings", ", ".join(str(offset) for offset, _ in VITAPUR_RESUME)),
     )
-    form = {False: "`01`", True: "`00 00`"}
     return _block(
-        _table(("Layout", "Movement", "Massage"), layouts),
-        _table(("Movement", "Payload", "Up", "Down"), (
-            (", ".join(names).capitalize(), form[divided], up, down) for (up, down, divided), names in movement.items()
-        )),
-        _table(("Massage zone", "Off", "Low", "Medium", "High"), (
-            (f"{', '.join(names).capitalize()}{' (4 motors, new type)' if divided else ''}", *row)
-            for (row, divided), names in massage.items()
-        )),
+        *layout_tables(profile, VITAPUR_LAYOUT_CHOICES, "4 motors, new type"),
         _table(("Control or example", "Bytes (hex)", "4 motors, new type"), controls),
         "Wake positions are " + ", ".join(
             f"{name.replace('_', ' ')} `{code:02X}`"

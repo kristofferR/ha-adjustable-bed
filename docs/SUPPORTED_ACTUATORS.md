@@ -72,6 +72,7 @@ Devices & services > Adjustable Bed** and choose **Reconfigure**.
 | DOCK 86 | [Richmat](beds/richmat.md#richmat-420) |
 | Dorsal | [Dorsal / Roomi](beds/richmat.md#dorsal--roomi) |
 | Dr Oz Good Life | [Malouf / Lucid](beds/malouf.md#dr-oz-base) |
+| Dream Comfort | [Dream Comfort](beds/jiecang.md#dream-comfort) |
 | Dream Motion | [Jiecang](beds/jiecang.md), [Dream Motion 2](beds/jiecang.md#dream-motion-2) |
 | Dream Relax | [Dream Relax](beds/jiecang.md#dream-relax) (Cosmo Sydney Comfort, Cosmo Vienna Luxe and Middle Rail) |
 | Dream Sense | [Dream Sense Bed](beds/richmat.md#dream-sense-bed) |

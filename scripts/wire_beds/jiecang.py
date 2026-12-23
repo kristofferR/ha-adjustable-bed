@@ -38,6 +38,7 @@ BED_TYPES = (
     "smart_bed_lea",
     "dream_motion",
     "dream_relax",
+    "dream_comfort",
 )
 
 
@@ -625,6 +626,8 @@ def _alarm_call(app: str) -> Description:
         "vitapur_plain": ([0, 2, 6], "sleep", 0, 0),
         "dream_motion": ([0, 2, 6], "yoga", 1, 3),
         "dream_motion_plain": ([0, 2, 6], "anti_snore", 0, 0),
+        "dream_comfort": ([0, 2, 6], "yoga", 1, 3),
+        "dream_comfort_plain": ([0, 2, 6], "anti_snore", 0, 0),
     }[app]
     return method(
         "configure_alarm",
@@ -1132,6 +1135,173 @@ def _dream_motion_recipe(route: Route) -> Recipe | None:
     )
 
 
+# Dream Comfort 1.0.0: up and down opcodes per layout the owner can pick.
+_DREAM_COMFORT = {
+    "standard_2": "01 02 03 04",
+    "standard_3_neck": "19 1a 01 02 03 04",
+    "standard_3_lumbar": "1b 1c 01 02 03 04",
+    "standard_3_hi_low": "19 1a 01 02 03 04",
+    "standard_3_split_upper": "01 02 20 21 23 24 03 04",
+    "standard_4_legacy": "19 1a 01 02 1b 1c 03 04",
+    "standard_4_bilateral": "01 02 20 21 23 24 03 04 2a 2b 2c 2d",
+}
+
+
+class DreamComfort(Receiver):
+    """No positions. Presets run while held; reply contents and timing are synthetic."""
+
+    def __init__(self, link: Link, layout: str, *, light: bool, massage: bool, options: Mapping[str, object]) -> None:
+        self.divided = layout == "standard_4_bilateral"
+        self.payload = b"\0\0" if self.divided else b"\x01"
+        super().__init__(link, bytes.fromhex(_DREAM_COMFORT[layout]), self.payload, (SHORT, LONG))
+        self.startup = () if link == G2 else tuple(q for q in _PHONE for _ in range(2))
+        self.light, self.massage = light, massage
+        self.second = 0x22 if self.divided or layout == "standard_3_split_upper" else 0x14
+        # Bit 1 is Yoga. A2 also passes the app's color test, 02 does not.
+        self.yoga = options.get("yoga", True) is True
+        self.features = (0xA0 if options.get("color", True) is True else 0) | (2 if self.yoga else 0)
+        self.person_report = options.get("person_report") is True
+        self.alarm = bytes.fromhex("0101820705040201")
+        self.rgb = bytes.fromhex("9fab1249070801")
+        self.levels = [3, 4]
+        self.clock_requested = False
+        self.recall: tuple[bytes, int] = (b"", 0)
+
+    def _unasked(self, notify: Notify) -> None:
+        notify(self.link.rx, _report(14, bytes((self.features, 0, 0))))
+        if self.person_report:
+            notify(self.link.rx, _report(0x53, b"\x01\0\0"))
+
+    def respond(self, action: str, uuid: str, data: bytes, now_ms: int, notify: Notify) -> bytes:
+        if action == "subscribe" and uuid == G3.name and self.link == G3 and self.subscribed and not self.remaining:
+            return b""
+        result = super().respond(action, uuid, data, now_ms, notify)
+        if action == "subscribe" and self.link == G2:
+            # The app sends this receiver no queries; it must report unasked.
+            notify(uuid, _report(15, b"\0"))
+            self._unasked(notify)
+            notify(uuid, _report(0x51, self.alarm))
+            notify(uuid, _report(0x50))
+        return result
+
+    def rename(self, data: bytes) -> None:
+        if self.link == G3:
+            if data[:3] != b"\x01\xfc\x07" or len(data) < 5 or data[3] != len(data) - 4 or 10 <= data[3] <= 15:
+                raise ValueError("Invalid Dream Comfort name envelope")
+            data = data[4:]
+        if self.link == G2 or not re.fullmatch(rb"[0-9A-Za-z]{1,20}", data):
+            raise ValueError("Invalid Dream Comfort name")
+
+    def _expect(self, key: bytes, *releases: bytes) -> None:
+        self.pressed, self.pending = key, releases
+
+    def validate_next(self, key: bytes, now_ms: int) -> None:
+        held, last = self.recall
+        if key == held == self.pressed and key not in self.moves and now_ms - last != 200:
+            raise ValueError("A held preset repeats every 200 ms")
+        self.recall = key, now_ms
+
+    def command(self, key: bytes, now_ms: int, notify: Notify) -> None:
+        rx, op, fields = self.link.rx, key[0], key[1:]
+        if key == b"\x00\x40\x00":
+            self._unasked(notify)
+            if not self.remaining and not self.clock_requested:
+                self.clock_requested = True
+                notify(rx, _report(0x50))
+        elif key == b"\x00\x40":
+            notify(rx, _report(15, b"\0"))
+        elif key == b"\x00\x01\x00":
+            notify(rx, _report(0x52, self.rgb))
+        elif key == b"\x00\x08":
+            self.status(notify, 6, *self.levels, bool(self.rgb[-1]))
+        elif key == b"\x00\x10":
+            notify(rx, _report(0x51, self.alarm))
+        elif key == b"\x00\x50":
+            return
+        elif op == 0x50:
+            _clock(fields, iso=True)
+        elif op == 0x51:
+            _alarm(fields, yoga=self.yoga)
+            if not self.massage and fields[6:] != self.alarm[6:]:
+                raise ValueError("Without massage the app returns the stored alarm levels")
+            self.alarm = fields
+            notify(rx, _report(0x51, self.alarm))
+        elif op in (0x07, 0x08, 0x09) and fields == self.payload or op in (0x0B, 0x0D) and fields == b"\0\0":
+            self._expect(key, LONG)
+        elif key == b"\x28\0\0" and self.yoga:
+            self._expect(key, LONG)
+        elif op in (0x0A, 0x0C) and fields == b"\0\0":
+            return
+        elif op == 0x52 and self.light and len(fields) == 7 and fields[3] <= 100 and fields[-1] in (0, 1):
+            self.rgb = fields
+            notify(rx, _report(0x52, self.rgb))
+        elif key == b"\x0f\0\0" and self.light:
+            self.status(notify, 5, 0, 0, bool(self.rgb[-1]))
+            self._expect(key, SHORT, LONG)
+        elif self.massage and key == (b"\x11\0\0" if self.divided else b"\x11\x08"):
+            self.levels = [0, 0]
+            self.status(notify, 6, 0, 0, bool(self.rgb[-1]))
+        elif self.massage and key == (b"\x16\0\0" if self.divided else b"\x16\x0a"):
+            self._expect(key, LONG)
+        elif (
+            self.massage and op in (0x12, self.second) and len(fields) == 2
+            and fields[0] == (0 if self.divided else 8) and fields[1] in (0, 2, 3, 4)
+        ):
+            self.levels[int(op == self.second)] = fields[1]
+            self.status(notify, 6, *self.levels, bool(self.rgb[-1]))
+            if self.divided:
+                self._expect(key, LONG)
+        else:
+            super().command(key, now_ms, notify)
+
+    def intended(self, name: str, error: str, detail: str, *, declared: bool) -> str | None:
+        if error != "ServiceValidationError":
+            return None
+        waiting = "Wait for the bed to report its light settings before changing them."
+        if name.startswith("light_") and detail == waiting and not (self.features & 0x80 or self.rgb[-1]):
+            return "Without a passed color test, a report that the light is off hides the color controls."
+        if declared:
+            return None
+        unavailable = dict.fromkeys(
+            ("light_color", *_AUTO), waiting,
+        )
+        if not self.light:
+            unavailable |= dict.fromkeys(
+                ("lights_toggle", "lights_on", "lights_off"),
+                "The selected bed does not support changing the under-bed light.",
+            )
+        if not self.massage:
+            unavailable |= {
+                "massage_off": "The selected bed does not support stopping massage.",
+                "massage_mode_step": "The selected bed does not support changing massage mode.",
+            }
+        if not self.yoga:
+            unavailable["preset_yoga"] = (
+                "The receiver has not reported support for this preset, or the selected memory position is unavailable."
+            )
+        if self.link == G2:
+            unavailable["rename_device"] = "The selected bed does not support changing the Bluetooth name."
+        if unavailable.get(name) == detail:
+            return "The owner's answers, the bed's reports or the shared channel omit this control."
+        return None
+
+
+def _dream_comfort_recipe(route: Route) -> Recipe | None:
+    link = next((candidate for candidate in (G1, G2, G3) if candidate.present(route)), None)
+    if not link or route.variant not in _DREAM_COMFORT:
+        return None
+    data = route.entry_data
+    bed = DreamComfort(
+        link, route.variant, light=bool(data.get("has_light")), massage=bool(data.get("has_massage")),
+        options=route.receiver_options,
+    )
+    return Recipe(
+        bed, renew=(1200, 800), stop_ms=1350, timed_lease=True,
+        extra={"alarm:enabled": _alarm_call("dream_comfort" if bed.massage else "dream_comfort_plain")},
+        observe_after={"alarm:enabled": ("alarm",)},
+    )
+
+
 # Whether each bed type of the two apps shows the massage page and the light button.
 LEA_TYPES = {
     "ecstasy": (True, True), "opulence": (True, False),
@@ -1332,6 +1502,8 @@ def build(route: Route) -> Recipe | None:
         return _avanti_recipe(route)
     if route.bed_type == "vitapur_risepro":
         return _vitapur_recipe(route)
+    if route.bed_type == "dream_comfort":
+        return _dream_comfort_recipe(route)
     if route.bed_type == "dream_motion":
         return _dream_motion_recipe(route)
     if route.bed_type == "smart_bed_lea":
