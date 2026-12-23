@@ -111,6 +111,14 @@ _MUSIC_ENUMS: Final[dict[str, str]] = {
 }
 
 
+# On remotes where these two keys change how the held keys work, the apps draw
+# "Press & Release" and "Press & Hold" on them.
+PRESS_SETTING: Final[dict[str, str]] = {
+    "deviceFunctionItemHeadUpAndFootDown": "Press and release",
+    "deviceFunctionItemFootUpAndHeadDown": "Press and hold",
+}
+
+
 def function_label(enum: str) -> str:
     """Name a ``deviceFunction*`` action the way a person would."""
     for prefix in _PREFIXES:

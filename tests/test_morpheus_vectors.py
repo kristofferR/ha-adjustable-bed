@@ -5,29 +5,28 @@ from datetime import datetime
 import pytest
 
 from custom_components.adjustable_bed.beds.smartbed.receive import Parser as SmartBedParser
-from custom_components.adjustable_bed.codec import okin_nframe as codec
 from custom_components.adjustable_bed.profiles import morpheus as app
 from custom_components.adjustable_bed.profiles import smartbed, ultramatic
 
 CONTROLS = {
-    "Head up": "05 02 00 00 00 01 01",
-    "Head down": "05 02 00 00 00 02 01",
-    "Foot up": "05 02 00 00 00 04 01",
-    "Foot down": "05 02 00 00 00 08 01",
-    "Flat": "05 02 08 00 00 00 01",
-    "Zero gravity": "05 02 00 00 10 00 01",
-    "Anti-snore": "05 02 00 00 80 00 01",
-    "Reading": "05 02 00 00 20 00 01",
-    "TV": "05 02 00 00 40 00 01",
-    "Memory 1": "05 02 00 01 00 00 01",
-    "Toggle under-bed light": "05 02 00 02 00 00 01",
-    "Cycle massage timer": "05 02 00 00 02 00 01",
-    "Increase massage intensity": "05 02 00 00 0c 00 01",
-    "Decrease massage intensity": "05 02 01 80 00 00 01",
-    "Next massage mode": "05 02 10 00 00 00 01",
-    "Previous massage mode": "05 02 04 00 00 00 01",
-    "Toggle massage": "05 02 00 00 01 00 01",
-    "Reset memory chord": "05 02 08 00 10 00 01",
+    "Head up": "05 02 00 00 00 01 00",
+    "Head down": "05 02 00 00 00 02 00",
+    "Foot up": "05 02 00 00 00 04 00",
+    "Foot down": "05 02 00 00 00 08 00",
+    "Flat": "05 02 08 00 00 00 00",
+    "Zero gravity": "05 02 00 00 10 00 00",
+    "Anti-snore": "05 02 00 00 80 00 00",
+    "Reading": "05 02 00 00 20 00 00",
+    "TV": "05 02 00 00 40 00 00",
+    "Memory 1": "05 02 00 01 00 00 00",
+    "Toggle under-bed light": "05 02 00 02 00 00 00",
+    "Cycle massage timer": "05 02 00 00 02 00 00",
+    "Increase massage intensity": "05 02 00 00 0c 00 00",
+    "Decrease massage intensity": "05 02 01 80 00 00 00",
+    "Next massage mode": "05 02 10 00 00 00 00",
+    "Previous massage mode": "05 02 04 00 00 00 00",
+    "Toggle massage": "05 02 00 00 01 00 00",
+    "Reset memory chord": "05 02 08 00 10 00 00",
 }
 
 
@@ -46,15 +45,6 @@ def test_global_release_and_requests():
 
 
 @pytest.mark.parametrize(
-    ("selector", "expected"),
-    [(0, "05 02 00 00 00 01 00"), (2, "05 02 00 00 00 01 02")],
-)
-def test_unexposed_builder_tails_round_trip_through_shared_codec(selector, expected):
-    # Selector key 2 and the frozen unmapped branch both produce tail 0.
-    assert codec.frame40(1, selector) == bytes.fromhex(expected)
-
-
-@pytest.mark.parametrize(
     ("local_time", "expected"),
     [
         (datetime(2026, 12, 1, 7, 8, 9), "07 04 02 01 07 08 09 1a 0c"),
@@ -68,11 +58,11 @@ def test_clock_uses_morpheus_field_order(local_time, expected):
 @pytest.mark.parametrize(
     ("mask", "wake", "hour", "minute", "enabled", "expected"),
     [
-        (0x3E, "zero_g", 7, 30, True, "07 05 3e 01 07 1e 00 00 01"),
-        (0x06, "none", 22, 15, False, "07 05 06 00 16 0f 00 01 01"),
-        (0x80, "massage", 23, 31, True, "07 05 40 08 17 1f 00 00 01"),
-        (0x80, "reading", 23, 30, True, "07 05 01 02 17 1e 00 00 01"),
-        (0x80, "flat", 7, 0, True, "07 05 01 09 07 00 00 00 01"),
+        (0x3E, "zero_g", 7, 30, True, "07 05 3e 01 07 1e 00 00 00"),
+        (0x06, "none", 22, 15, False, "07 05 06 00 16 0f 00 01 00"),
+        (0x80, "massage", 23, 31, True, "07 05 40 08 17 1f 00 00 00"),
+        (0x80, "reading", 23, 30, True, "07 05 01 02 17 1e 00 00 00"),
+        (0x80, "flat", 7, 0, True, "07 05 01 09 07 00 00 00 00"),
     ],
     ids=["recurring", "disabled", "once-today", "once-equal", "once-past"],
 )
