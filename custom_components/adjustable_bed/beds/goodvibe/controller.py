@@ -186,7 +186,7 @@ def light_option(seconds: int) -> str:
         return "Always On"
     if seconds % 3600 == 0:
         return f"{seconds // 3600} hour{'s' if seconds > 3600 else ''}"
-    return f"{seconds // 60} min"
+    return f"{seconds / 60:g} min"
 
 
 def label(action: Action) -> str:

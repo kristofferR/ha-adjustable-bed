@@ -382,6 +382,10 @@ class NotificationBuffer:
         self._buffer = bytearray()
         self._last_data_at = 0.0
 
+    def decode(self, frame: bytes) -> Notification | None:
+        """Read one complete frame; an app with its own meaning for one overrides this."""
+        return decode_notification(frame)
+
     def clear(self) -> None:
         """Discard an incomplete previous connection's frame."""
         self._buffer.clear()
@@ -412,6 +416,6 @@ class NotificationBuffer:
                 del self._buffer[0]
                 continue
             del self._buffer[:length]
-            if notification := decode_notification(frame):
+            if notification := self.decode(frame):
                 result.append(notification)
         return tuple(result)

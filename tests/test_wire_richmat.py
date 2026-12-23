@@ -222,6 +222,9 @@ def test_all_remote_holds_and_release_order(snapshot: wire_store.Snapshot, insta
 
     # Aeroflex 1.1.0 ends refresh. Aeroflex Bed 1.0.7 uses a timed release.
     check("aeroflex", (_N1[0], ""), False, "37", "", (70, 70, 28, 19, 0, 0))
+    # Diamond Mattress 17 has no release key either.
+    for sid, response in (("diamond_mattress", False), ("diamond_mattress:af_dm06", True)):
+        check(sid, (_W1[0], ""), response, "6e01002594", "", (0, 150, 14, 10, 0, 0))
     aero = (0, 107, 19, 13, 2083, 1441)
     check(
         "aeroflex_bed aeroflex_bed:OTRM:w1 aeroflex_bed:U3RM:w1 aeroflex_bed:W3RM:w1",
@@ -624,6 +627,30 @@ def test_purely_sleep_detection_motion_and_new_connection(
     assert _published(t, "purely_sleep_detection_available") == [True, None, True]
     assert _frames(t, "after_reconnect:back_up") == ["6e01002493"] * 10 + [_STOP]
     assert all(e[5] == 1 for e in t.device[-4:])
+
+
+def test_diamond_mattress_receiver_accepts_only_its_layouts_keys() -> None:
+    from tests.diamond_mattress_vectors import FRAMES
+
+    for sid, layout in (("diamond_mattress", "af_dm05"), ("diamond_mattress:af_dm06", "af_dm06")):
+        for frame in FRAMES["af_dm05"].values():
+            recipe = build(_route(sid))
+            assert recipe is not None
+            if frame in FRAMES[layout].values():
+                recipe.bed.respond("write", _W1[0], frame, 0, Mock())
+            else:
+                with pytest.raises(ValueError, match="No button"):
+                    recipe.bed.respond("write", _W1[0], frame, 0, Mock())
+        recipe = build(_route(sid))
+        assert recipe is not None
+        # A stop key other Richmat remotes use, a bad sum and an early refresh.
+        for frame, error in (("6e01006edd", "No button"), ("6e01002492", "Invalid")):
+            with pytest.raises(ValueError, match=error):
+                recipe.bed.respond("write", _W1[0], bytes.fromhex(frame), 0, Mock())
+        head_up = FRAMES[layout]["head_up"]
+        recipe.bed.respond("write", _W1[0], head_up, 0, Mock())
+        with pytest.raises(ValueError, match="150 ms"):
+            recipe.bed.respond("write", _W1[0], head_up, 100, Mock())
 
 
 async def test_replay_rejects_a_valid_but_disabled_wave_alarm_report() -> None:

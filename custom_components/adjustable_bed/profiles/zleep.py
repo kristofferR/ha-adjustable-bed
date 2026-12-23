@@ -1,4 +1,4 @@
-"""ZLEEP AI 1.4.0: one motor bed, three air mattresses and two pillows."""
+"""ZLEEP AI 1.4.0, SLEEPONE AI 1.3.5 and SE SLEEP 1.3.4: a motor bed, air mattresses and pillows."""
 
 from __future__ import annotations
 
@@ -8,6 +8,7 @@ from enum import StrEnum
 from typing import Final, Literal
 
 from ..codec.zleep import Advertised, Property, Value, advertised
+from ..const import BED_TYPE_SLEEPONE, BED_TYPE_ZLEEP
 from ..execution import LATCHED_HOLD_CEILING_MS, ExecutionCapabilities
 
 type Side = Literal["left", "right"]
@@ -28,6 +29,9 @@ class Feature(StrEnum):
     RIGHT_HEAT = "right_heat"
     LED = "led"
     LARGE_ADJUSTMENTS = "large_adjustments"
+    # The presets SLEEPONE AI adds from firmware revision 14.
+    LATER_PRESETS = "later_presets"
+    TUNING = "tuning"
 
 
 @dataclass(frozen=True, slots=True)
@@ -80,10 +84,11 @@ POSITION: Final = {
     "lumbar": _field(10, 3, high=100),
 }
 PRESET: Final = _field(2, 2)
-PRESETS: Final = {
+_COMMON_PRESETS: Final = {
     "zero_g": 1, "reading": 2, "tv": 3, "flat": 4, "anti_snore": 7,
-    "memory_1": 14, "memory_2": 15, "sleep": 17, "leisure": 18,
+    "memory_1": 14, "memory_2": 15, "leisure": 18,
 }
+LATER_PRESETS_REVISION: Final = 14
 MEMORY_SAVE: Final = (Property(8, 1), Property(8, 2))
 LUMBAR_FITTED: Final = _field(8, 5, bool)
 MASSAGE_FITTED: Final = _field(8, 6, bool)
@@ -205,6 +210,64 @@ def _sleep(siid: int, heart_limit: int) -> Sleep:
     )
 
 
+@dataclass(frozen=True, slots=True, kw_only=True)
+class App:
+    """How one app uses the products: its link, its reads and its pages."""
+
+    name: str
+    presets: Mapping[str, int]
+    # Presets a bed gets only with Feature.LATER_PRESETS.
+    later_presets: frozenset[str] = frozenset()
+    # The app proves the advertised address before its first message. One without
+    # a handshake answers the device's, and lets the user name an unknown product.
+    handshake: bool
+    # The bed page switches the night light, besides setting its duration.
+    switches_light: bool
+    # What a pillow alarm stores as its only wake action. An app that shares its
+    # type with another lists that app's number after its own.
+    pillow_wakes: tuple[int, ...]
+    # A pillow's snore intervention needs its sleep monitor.
+    snore_needs_monitor: bool
+    # The app sets when a mattress or pillow adjusts itself.
+    tunes: bool
+    # The app takes each notification as one message, and waits for the answer to
+    # one read before the next.
+    one_at_a_time: bool
+    # A stop goes out at once, however recently its start did.
+    stops_at_once: bool
+    # How often the live page reads again, and how old a level gets before it
+    # does. None reads the whole live page every time.
+    poll_s: float
+    stale_s: float | None
+    # Sends the time in passes instead of reading it back.
+    clock_passes: int | None
+
+    @property
+    def clock_tries(self) -> int:
+        return self.clock_passes or CLOCK_ATTEMPTS
+
+
+ZLEEP: Final = App(
+    name="ZLEEP AI", presets=_COMMON_PRESETS | {"sleep": 17}, handshake=True,
+    switches_light=False, pillow_wakes=(0,), snore_needs_monitor=True, tunes=False,
+    one_at_a_time=False, stops_at_once=False,
+    poll_s=REFRESH_S, stale_s=None, clock_passes=None,
+)
+# SLEEPONE AI and the older SE SLEEP run the same products in the same way. Their
+# preset lists differ, so a bed gets every preset either app sends to it.
+SLEEPONE: Final = App(
+    name="SLEEPONE AI / SE SLEEP",
+    presets=_COMMON_PRESETS | {
+        "sleep": 17, "sleep_aid": 10, "get_up": 5, "gaming": 6, "yoga": 11,
+    },
+    later_presets=frozenset({"get_up", "gaming", "yoga"}), handshake=False,
+    switches_light=True, pillow_wakes=(2, 0), snore_needs_monitor=False, tunes=True,
+    one_at_a_time=True, stops_at_once=True,
+    poll_s=10.0, stale_s=60.0, clock_passes=2,
+)
+APPS: Final = {BED_TYPE_ZLEEP: ZLEEP, BED_TYPE_SLEEPONE: SLEEPONE}
+
+
 @dataclass(frozen=True, slots=True)
 class Clock:
     offset: Property
@@ -225,6 +288,8 @@ class Profile:
     zones: tuple[str, ...] = ()
     sleep: Mapping[Side | None, Sleep] = field(default_factory=dict)
     large_adjustments: Field | None = None
+    # How long, and past which two thresholds, before it adjusts itself.
+    tuning: Mapping[str, Field] = field(default_factory=dict)
 
     @property
     def alarms(self) -> dict[tuple[Side | None, int], Property]:
@@ -248,6 +313,25 @@ class Profile:
         if self.large_adjustments is not None:
             gates.append(self.large_adjustments.target)
         return tuple(gates)
+
+    @property
+    def monitors(self) -> tuple[Field, ...]:
+        """Whether each sleeper's monitor works."""
+        return tuple(sleep.monitor for sleep in self.sleep.values())
+
+    @property
+    def sleep_state(self) -> tuple[Property, ...]:
+        """The live readings SLEEPONE AI asks for; the rates only arrive unasked."""
+        return tuple(
+            item.target
+            for sleep in self.sleep.values()
+            for item in (sleep.monitor, sleep.present, sleep.in_bed, sleep.movements, sleep.snores)
+        )
+
+    @property
+    def levels(self) -> tuple[Property, ...]:
+        """Every current air level of a mattress."""
+        return tuple(item.target for side in self.sides for item in MATTRESS[side].firmness)
 
     @property
     def startup(self) -> tuple[Property, ...]:
@@ -297,6 +381,13 @@ class Profile:
         return (*targets, *(MATTRESS[side].mode.target for side in self.sides))
 
 
+def _tuning(siid: int) -> dict[str, Field]:
+    return {
+        "delay": _field(siid, 5, high=100), "threshold": _field(siid, 6, high=100),
+        "second_threshold": _field(siid, 7, high=100),
+    }
+
+
 def _mattress(
     key: str, label: str, programs: tuple[str, ...], sides: tuple[Side, ...], zones: int
 ) -> Profile:
@@ -304,7 +395,7 @@ def _mattress(
         key=key, label=label, programs=programs, family=Family.MATTRESS,
         clock=Clock(Property(9, 4), Property(9, 2)), alarm_service=8, sides=sides,
         zones=ZONES[:zones], sleep={side: _sleep(MATTRESS[side].sleep, 100) for side in sides},
-        large_adjustments=_field(9, 8, bool),
+        large_adjustments=_field(9, 8, bool), tuning=_tuning(9),
     )
 
 
@@ -313,6 +404,7 @@ def _pillow(key: str, label: str, program: str) -> Profile:
         key=key, label=label, programs=(program,), family=Family.PILLOW,
         clock=Clock(Property(7, 4), Property(7, 2)), alarm_service=6,
         sleep={None: _sleep(3, 200)}, large_adjustments=_field(7, 8, bool),
+        tuning=_tuning(7),
     )
 
 
@@ -343,10 +435,23 @@ def is_private(target: Property, family: Family) -> bool:
 
 
 def identify(
-    service_data: Mapping[str, bytes] | None, manufacturer_data: Mapping[int, bytes] | None = None
+    service_data: Mapping[str, bytes] | None,
+    manufacturer_data: Mapping[int, bytes] | None = None,
 ) -> tuple[Profile, Advertised] | None:
     """The product a device advertises, by its program number."""
     if (record := advertised(service_data, manufacturer_data)) is None:
         return None
-    profile = next((p for p in PROFILES.values() if record.program in p.programs), None)
+    profile = named_product(record)
     return None if profile is None else (profile, record)
+
+
+def named_product(record: Advertised) -> Profile | None:
+    return next((p for p in PROFILES.values() if record.program in p.programs), None)
+
+
+def trusted_product(app: App, record: Advertised) -> Profile | None:
+    """The product an app takes from the program number.
+
+    SLEEPONE AI ignores the number of a secondary module, so the user names that.
+    """
+    return named_product(record) if app.handshake or record.main else None

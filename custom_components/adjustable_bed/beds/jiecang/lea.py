@@ -32,7 +32,7 @@ from ...profiles.jiecang import (
 from ...state_keys import UNDER_BED_LIGHTS_ON, StateKey, massage_intensity
 from ..base import require_controller
 from ..entity_specs import ControllerButtonSpec, ControllerStateSensorSpec
-from .qualified import QualifiedJiecangController, Receiver, _Session, receiver_roles
+from .qualified import Receiver, RenamesOnce, _Session, receiver_roles
 
 if TYPE_CHECKING:
     from bleak import BleakClient
@@ -60,11 +60,12 @@ def select_receiver(client: BleakClient, address: str) -> Receiver:
     return receivers[-1]
 
 
-class LeaController(QualifiedJiecangController[_Session]):
+class LeaController(RenamesOnce[_Session]):
     address_error = "lea_address"
     gatt_error = "lea_gatt"
     layout_error = "lea_model"
     readiness_error = "lea_status_report"
+    name_error = "lea_name"
     use_android_write_type = True
     startup_timeout = LEA_CONNECT_TIMEOUT_S
 
@@ -314,41 +315,6 @@ class LeaController(QualifiedJiecangController[_Session]):
 
     async def lights_off(self) -> None:
         await self._set_light(False)
-
-    # Rename
-
-    @property
-    def supports_device_rename(self) -> bool:
-        session = self._session
-        return session is not None and session.receiver.name is not None and bool(
-            {"write", "write-without-response"}.intersection(session.receiver.name.properties)
-        )
-
-    @property
-    def device_rename_needs_live_validation(self) -> bool:
-        return True
-
-    def validate_device_rename(self, name: str) -> None:
-        self._live()
-        if not self.supports_device_rename:
-            raise self.not_supported("changing the Bluetooth name")
-        try:
-            self._name_rule.encode(name)
-        except ValueError as error:
-            raise invalid("lea_name") from error
-
-    async def rename_device(self, name: str) -> None:
-        self.validate_device_rename(name)
-        session = self._live()
-        await self._write(
-            session, self._name_rule.encode(name), self._coordinator.cancel_command,
-            characteristic=session.receiver.name,
-        )
-
-    def _format_command_trace_payload(self, command: bytes) -> dict[str, object] | None:
-        if not command.startswith(b"\xf1\xf1"):
-            return {"redacted": True, "length": len(command), "command": "rename"}
-        return super()._format_command_trace_payload(command)
 
 
 async def build_controller(ctx: BuildContext) -> LeaController:

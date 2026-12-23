@@ -54,8 +54,10 @@ class Model:
     label: str
     single: bool
     posture: bool
-    names: tuple[str, ...]
-    materials: tuple[int, ...]
+    names: tuple[str, ...] = ()
+    materials: tuple[int, ...] = ()
+    # Zones, relax, pressure relief, alarms, body pressure and history.
+    comfort: bool = True
 
     @property
     def sides(self) -> str:
@@ -65,6 +67,11 @@ class Model:
     def sleepers(self) -> str:
         """The physical sides, which care, posture and flat address."""
         return "L" if self.single else "LR"
+
+    @property
+    def zones(self) -> tuple[str, ...]:
+        """Zone letters, after the empty one for the whole side."""
+        return ("", *ZONES) if self.comfort else ("",)
 
 
 # In the app's own order: the first matching name wins.

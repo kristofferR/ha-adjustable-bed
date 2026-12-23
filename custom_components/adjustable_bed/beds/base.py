@@ -41,6 +41,8 @@ from ..alarm_table import (
     WeeklyAlarmRecord as WeeklyAlarmRecord,
 )
 from ..bed_traits import BedTraits
+from ..codec import cheerssleep as cheerssleep_codec
+from ..codec import relax_remote as relax_remote_codec
 from ..command_scheduler import (
     Delivery,
     command_frames_not_counted,
@@ -219,6 +221,10 @@ class BedController(GattWriter):
             data: The raw notification data bytes.
             log_payload: Include bytes in debug logs. Private channels log only their length.
         """
+        if characteristic_uuid.lower() == cheerssleep_codec.NOTIFY:
+            # Several apps share this channel, so a bed can report a sleeper's rates
+            # whichever app it is set up with.
+            log_payload = log_payload and not relax_remote_codec.private_notification(data)
         _LOGGER.debug(
             "GATT notify from %s (%s): %s",
             self._coordinator.address,

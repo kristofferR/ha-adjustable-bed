@@ -5,6 +5,8 @@ from custom_components.adjustable_bed.profiles.bedgear import BedgearProfile
 from scripts.codec_docs._cheers_z_series import BLOCKS as CHEERS_Z_SERIES_BLOCKS
 from scripts.codec_docs._common import _block, _hex, _table
 from scripts.codec_docs._hhc_music import sound_rows
+from scripts.codec_docs._hollywood_dreams import BLOCKS as HOLLYWOOD_DREAMS_BLOCKS
+from scripts.codec_docs._ss_sleep import BLOCKS as SS_SLEEP_BLOCKS
 from scripts.codec_docs._vivasleep import BLOCKS as VIVASLEEP_BLOCKS
 
 GUIDE = "docs/beds/motomotion.md"
@@ -96,6 +98,7 @@ BLOCKS = [
     (GUIDE, "bedgear-sound", sound),
     (GUIDE, "bedgear-timing", timing),
     *VIVASLEEP_BLOCKS,
+    *HOLLYWOOD_DREAMS_BLOCKS,
 ]
 
 
@@ -415,4 +418,5 @@ BLOCKS.extend([
     (GUIDE, "adjustable-lift-bed-controls", lambda: ergobed_controls(adjustable_lift_bed=True)),
     (GUIDE, "adjustable-lift-bed-settings", lambda: ergobed_settings(adjustable_lift_bed=True)),
     *CHEERS_Z_SERIES_BLOCKS,
+    *SS_SLEEP_BLOCKS,
 ])
