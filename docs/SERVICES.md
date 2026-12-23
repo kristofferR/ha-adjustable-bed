@@ -654,6 +654,7 @@ data:
 
 | Bed | Wake actions | Other options |
 |-----|--------------|---------------|
+| [Auping](beds/auping.md#alarm) | None; the bed raises the back | Once, at the next occurrence. Setting one side clears the other side's alarm, and turning it off clears both |
 | [BANVILLE SMART CONTROL](beds/banville.md) | `memory_1`, `memory_2`, `massage` | One app-default alarm schedule, optional `gentle_wake`. Saved positions need `confirm_custom_position: true`. |
 | Bed Tech | From the selected model's alarm choices | Countdown or three-slot alarms on supported models. Calendar models use a uniquely reported `slot`, with `weekdays` or once. `mattress_side` selects the separate vibrating mattress alarm, with intensity 1–3 |
 | Bedgear | None | Once; leave `slot` out. `massage_intensity` 1 or 2 |

@@ -261,6 +261,30 @@ def ativita_cases() -> Iterator[Case]:
             yield Case("ativita", name, scenario(name), rows)
 
 
+def auping_cases() -> Iterator[Case]:
+    """The bed information picks the motors, and whether each side has its own controls."""
+    from scripts.wire_beds.auping import record
+    from tests.auping_vectors import VECTORS
+
+    for sid in scenario_ids("auping"):
+        setup = scenario(sid)
+        counts = setup.receiver_options["bed"]
+        bed_type, left, right = record(*counts)[90:93]
+        double = bed_type == 1 or counts == [0, 0, 0]
+        motors = 3 if counts == [0, 0, 0] else max(n if n in (2, 3) else 1 for n in (left, right))
+        shown = {None, "BACK", *(("LEGS",) if motors > 1 else ()), *(("HEAD",) if motors > 2 else ())}
+        rows = {
+            f"{action} {uuid}": bytes.fromhex(frame)
+            for action, inputs, frames in VECTORS
+            # The alarm needs a time, which the generic operations do not set.
+            if not str(inputs["kind"]).startswith("alarm")
+            and inputs.get("motor") in shown
+            and (double or inputs["side"] != "AB" or inputs["kind"] in ("move", "snore"))
+            for uuid, frame in frames
+        }
+        yield Case("auping", sid, setup, rows)
+
+
 def ictrl_x1_cases() -> Iterator[Case]:
     """The entry reply picks the controls. Stored local slots supply the recall targets."""
     from dataclasses import replace
@@ -2014,6 +2038,7 @@ FAMILIES: tuple[Callable[[], Iterator[Case]], ...] = (
     ai_mattress_cases,
     xpbase_cases,
     sensai_cases,
+    auping_cases,
     ictrl_x1_cases,
     stawett_cases,
     ativita_cases,

@@ -67,6 +67,7 @@ from .const import (
     BED_TYPE_AMBIENT,
     BED_TYPE_AMINACH_CONTROL,
     BED_TYPE_ATLAS_LIFT,
+    BED_TYPE_AUPING,
     BED_TYPE_AUTO_PILOT_2,
     BED_TYPE_AVANTI_MOTION,
     BED_TYPE_AVOCADO_2,
@@ -7315,6 +7316,11 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
             )
             else {CONF_SECRET_MOTIONBED_RECEIVER: "secret_motionbed_confirm_receiver"}
         ),
+    ),
+    # The bed reports its motors and sides when it connects.
+    BED_TYPE_AUPING: SetupProfile(
+        owns={CONF_MOTOR_COUNT: 2, CONF_HAS_MASSAGE: False, CONF_DISABLE_ANGLE_SENSING: True,
+              CONF_MOTOR_PULSE_COUNT: 1, CONF_MOTOR_PULSE_DELAY_MS: 0},
     ),
     BED_TYPE_EMONS: SetupProfile(
         owns={

@@ -196,6 +196,7 @@ from .const import (
     BED_TYPE_AMINACH_BASIC,
     BED_TYPE_AMINACH_CONTROL,
     BED_TYPE_ATLAS_LIFT,
+    BED_TYPE_AUPING,
     BED_TYPE_AUTO_PILOT_2,
     BED_TYPE_AVANTI_MOTION,
     BED_TYPE_AVOCADO_2,
@@ -1949,6 +1950,8 @@ def _motor_count_options(
         BED_TYPE_POWER_BOB_PLUS,
         BED_TYPE_CUSTOMATIC_CLARITY,
         BED_TYPE_CUSTOMATIC_JEROMES,
+        # The bed reports its motors. The stored count is fixed and unused.
+        BED_TYPE_AUPING,
         # These air mattresses have no motors. Keep the stored count fixed and unused.
         BED_TYPE_ADAPTIQ,
         BED_TYPE_AIRELOOM_ADAPT,
@@ -2628,6 +2631,7 @@ TAP_COUNT_UNUSED: Final = frozenset(
         BED_TYPE_DEWERT_SMART_REMOTE,
         BED_TYPE_HASTENS,
         BED_TYPE_HILDING_ANDERS,
+        BED_TYPE_AUPING,
         BED_TYPE_EMONS,
         BED_TYPE_ADAPTIQ,
         BED_TYPE_AIRELOOM_ADAPT,
@@ -4009,6 +4013,8 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             )
         if self._pending_entry.get(CONF_BED_TYPE) == BED_TYPE_ERGOGUEST:
             summary += "\n\n" + await self._ergoguest_receiver_note()
+        if self._pending_entry.get(CONF_BED_TYPE) == BED_TYPE_AUPING:
+            summary += "\n\n" + await self._auping_note()
         if needs_hardware_pairing(self._pending_entry):
             summary += "\n\n" + await self._richmat_pairing_note()
         if self._pending_entry.get(CONF_BED_TYPE) == BED_TYPE_MATTRESS1ST:
@@ -6163,6 +6169,12 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             "Continue only if you already know this receiver works with ErgoGuest and you have permission to control it.",
         )
 
+    async def _auping_note(self) -> str:
+        return await self._get_config_translation(
+            "step.finish_settings.data_description.auping_smart_base",
+            "Choose this only for Auping's **Smart Base** remote. The Regular and Royal remotes use Wi-Fi and do not work here. If the bed does not connect, press the connect button on the back of the remote for one second and try again.",
+        )
+
     async def _richmat_pairing_note(self) -> str:
         return await self._get_config_translation(
             "step.finish_settings.data_description.richmat_hardware_pairing",
@@ -6201,6 +6213,8 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             notes["setup_note"] = f"\n\n{octo_split_note}"
         if bed_type == BED_TYPE_ERGOGUEST:
             notes["setup_note"] = "\n\n" + await self._ergoguest_receiver_note()
+        if bed_type == BED_TYPE_AUPING:
+            notes["setup_note"] = "\n\n" + await self._auping_note()
         if needs_hardware_pairing(data):
             notes["setup_note"] = "\n\n" + await self._richmat_pairing_note()
         if info is not None and self._new_bed_origin == "discovered":

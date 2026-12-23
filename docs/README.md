@@ -41,6 +41,7 @@ app. Every guide follows the [bed guide format](BED_GUIDE_FORMAT.md).
 | [Alya Smart Furnishing](beds/alya.md) | Alya app BLE types and twelve explicit layouts | |
 | [AMINACH Basic and Platinum](beds/aminach.md) | Basic and Platinum apps with one, two or three motors | Shared |
 | [Ativitá family](beds/ativita.md) | Ativitá, Sono Quality, Kenko Light, NipponBrasil, Probel Controle, Kenko Patto Relax, Fisiosonno, Bell’Arte, Takeda Colchões, RelaxMag Infinity | Shared |
+| [Auping](beds/auping.md) | Auping Connect with the Smart Base remote: one to three motors, single, double and large beds | |
 | [Auto Pilot 2.0](beds/auto-pilot-2.md) | Diamond Mattress firmness, heating, vibration, massage and sleep readings | |
 | [AVEK Ergo System and MOTECK Bluetooth adapters](beds/avek.md) | AVEK firmness controls and MOTECK TBA5 / SIGMA BK, BLE Adapter and UMEC BLE Adapter motor controls | Shared |
 | [BANVILLE SMART CONTROL](beds/banville.md) | SmartBed and SmartBedD receivers, with two through five motors | |

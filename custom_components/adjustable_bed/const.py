@@ -497,6 +497,7 @@ BED_TYPE_EASYCTRL: Final = "easyctrl"
 BED_TYPE_EASY_REST: Final = "easy_rest"
 BED_TYPE_HOMELINK: Final = "homelink"
 BED_TYPE_EMONS: Final = "emons"
+BED_TYPE_AUPING: Final = "auping"  # Auping Connect with the Smart Base remote
 CONF_EMONS_CONFIRMED_ADDRESS: Final = "emons_confirmed_address"
 BED_TYPE_CHEERS_SMART_BED: Final = "cheers_smart_bed"
 BED_TYPE_CHEERS_SMART_BUTLER: Final = "cheers_smart_butler"
@@ -1459,6 +1460,7 @@ SUPPORTED_BED_TYPES: Final = [
     BED_TYPE_CALMA,
     BED_TYPE_DANDY_HOME,
     BED_TYPE_EASY_REST,
+    BED_TYPE_AUPING,
     BED_TYPE_EMONS,
     BED_TYPE_ULTRAMATIC_SMART_BED,
     *OKIN_KEY_REMOTE_BED_TYPES,

@@ -503,6 +503,9 @@
       "local_name": "ATs-*"
     },
     {
+      "local_name": "AUPING_CM*"
+    },
+    {
       "local_name": "AUR[MN]*"
     },
     {

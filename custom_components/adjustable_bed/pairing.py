@@ -35,6 +35,7 @@ from .const import (
     BED_TYPE_AIRELOOM_ADAPT,
     BED_TYPE_ALYA,
     BED_TYPE_AMBIENT,
+    BED_TYPE_AUPING,
     BED_TYPE_AUTO_PILOT_2,
     BED_TYPE_AXIS,
     BED_TYPE_BETTERLIVING2,
@@ -346,6 +347,7 @@ _STANDALONE_ONLY_APP_NAMES: Final = {
 SINGLE_ADDRESS_SIDE_AWARE_BED_TYPES: Final = frozenset(
     {
         BED_TYPE_ALYA,
+        BED_TYPE_AUPING,
         "cheerssleep",
         "ultramatic_smart_bed",
         "bobpowerbase",
@@ -406,6 +408,13 @@ def supports_single_address_pairing(
     if bed_type == BED_TYPE_ALYA:
         profile = ALYA_PROFILES.get(protocol_variant or "")
         return profile is not None and profile.side_controls
+    if bed_type == BED_TYPE_AUPING:
+        from .profiles.auping import stored_layout
+
+        layout = stored_layout(
+            capabilities.get(BED_TYPE_AUPING) if isinstance(capabilities, Mapping) else None
+        )
+        return layout is not None and layout.two_sided
     if bed_type == BED_TYPE_FITBED:
         return protocol_variant == "double"
     if bed_type == "cheerssleep":
