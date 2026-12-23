@@ -462,6 +462,8 @@ def test_fifth_motor_drops_with_the_session_and_uses_fresh_handles(
     writes = _writes(stream)
     reconnect = "reconnect:fault:link_loss"
     assert writes["fault:link_loss"] == ["aa000001010400010000"]
+    fault = rows["fault:link_loss"]
+    assert fault["intended"] and fault["error"] == "BedNotConnectedError"
     lost = rows["fault:link_loss"]["at_ms"] + 155
     assert [lost, "before:fault:link_loss", "disconnect", "-", "", "link_loss"] in stream.device
     assert rows[reconnect]["at_ms"] > lost and [263, _FFE9] in rows[reconnect]["handles"]
