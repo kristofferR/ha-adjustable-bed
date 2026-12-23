@@ -473,6 +473,15 @@ binary protocol. The two controllers share concrete-session fencing and GATT
 plumbing, while keeping transports/security/state machines separate. See
 [AR Connect](../beds/linak.md#ar-connect).
 
+## MOBE Motion Bed
+
+The app is a profile on the SoundWave record encoders (`codec/okin_soundwave.py`),
+which build all its [frozen frames](../../tests/mobe_motionbed_vectors.py) as they are.
+Its controller is its own. Secret Motion Bed shares the session start, but it marks
+movements and presets as `2A` records, ends them with STOP alone, takes TV as a timed
+movement, saves nothing on the bed and mirrors commands to a second receiver by role.
+See [MOBE Motion Bed](../beds/okin-soundwave.md#mobe-motion-bed).
+
 ## GM Bed Control
 
 GM Bed Control 3.0.0 uses the Richmat bare-byte encoder through

@@ -350,6 +350,9 @@
  "binary_sensor:mline_privacy": {
   "card_section": "hidden"
  },
+ "binary_sensor:mobe_motionbed_preset_running": {
+  "card_section": "hidden"
+ },
  "binary_sensor:morpheus_alarm_enabled": {
   "card_section": "utility"
  },

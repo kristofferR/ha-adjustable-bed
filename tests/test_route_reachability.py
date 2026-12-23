@@ -346,6 +346,27 @@ def mok_planet_cases() -> Iterator[Case]:
     yield Case("mok_planet", "mok_planet", scenario("mok_planet"), rows)
 
 
+def mobe_motionbed_cases() -> Iterator[Case]:
+    """The app's one layout. Three saves need the preset before them to be over."""
+    from tests import mobe_motionbed_vectors as v
+
+    def saves(controller: Any) -> Iterator[Operation]:
+        async def save(name: str) -> None:
+            await controller.stop_all()
+            await controller.save(name)
+
+        for name in v.SAVES:
+            yield f"save:{name}", functools.partial(save, name)
+
+    rows = {"start": v.INIT, "release": v.RELEASE, "stop": v.STOP, **v.MOVES}
+    rows |= {f"preset {name}": frame for name, frame in v.PRESETS.items()}
+    rows |= {f"save {name}": frame for name, frame in v.SAVES.items()}
+    yield Case(
+        "mobe_motionbed", "mobe_motionbed", scenario("mobe_motionbed"),
+        {name: bytes.fromhex(frame) for name, frame in rows.items()}, family_actions=saves,
+    )
+
+
 def ictrl_x1_cases() -> Iterator[Case]:
     """The entry reply picks the controls. Stored local slots supply the recall targets."""
     from dataclasses import replace
@@ -2775,6 +2796,7 @@ FAMILIES: tuple[Callable[[], Iterator[Case]], ...] = (
     sensai_cases,
     auping_cases,
     leisi_cases,
+    mobe_motionbed_cases,
     mok_planet_cases,
     ictrl_x1_cases,
     stawett_cases,
