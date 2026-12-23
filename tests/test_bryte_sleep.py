@@ -121,6 +121,21 @@ def stops(receiver):
     return [data[:3] for op, data in receiver.sent if op == 45]
 
 
+async def ask_again(ctrl, *, late=False):
+    """Run the list query the timer asks for, optionally once a start is overdue."""
+    if late:
+        ctrl._started = {key: (option, 0.0) for key, (option, _) in ctrl._started.items()}
+    tasks = []
+    hass = ctrl._coordinator.hass
+    create, hass.async_create_task = hass.async_create_task, tasks.append
+    timer = ctrl._settle_timer
+    assert timer
+    timer._callback(*timer._args)
+    timer.cancel()
+    hass.async_create_task = create
+    await tasks.pop()
+
+
 def side_settings(*rows):
     return Request(Command.SIDE_SETTINGS, b"".join(bytes([side]) + row for side, row in rows))
 
@@ -386,7 +401,12 @@ async def test_a_program_that_ends_by_itself_is_shown_as_off():
     report(ctrl, program(number, Program.WAVE, wire.ENDED, 0, 300, 0))
     assert state(ctrl)[LEFT.temperature] == "max_heat"
     report(ctrl, program(number, Program.MAX_HEAT, wire.ENDED, 0, 7200, 0))
+    receiver.running.clear()
+    # The mattress's list confirms the end.
+    assert state(ctrl)[LEFT.temperature] is None and state(ctrl)[RIGHT.temperature] == "off"
+    await ask_again(ctrl)
     assert state(ctrl)[LEFT.temperature] == state(ctrl)[LEFT.program] == "off"
+    assert not ctrl._settle_timer
     assert len(starts(receiver)) == 1
 
 
@@ -435,13 +455,7 @@ async def test_off_after_a_lost_start_does_not_claim_success(short_off):
     with raises_key("bryte_program_unreported"):
         await ctrl.set_temperature(Side.LEFT, "off")
     # The timer then shows what the mattress runs.
-    tasks = []
-    ctrl._coordinator.hass.async_create_task = tasks.append
-    timer = ctrl._settle_timer
-    assert timer
-    timer._callback(*timer._args)
-    timer.cancel()
-    await tasks.pop()
+    await ask_again(ctrl, late=True)
     assert state(ctrl)[LEFT.temperature] == "off" and not ctrl._started
     await ctrl.set_temperature(Side.LEFT, "off")
 
@@ -506,7 +520,10 @@ async def test_an_end_right_after_the_list_is_not_undone():
 
     receiver.respond = end_after_reply
     await ctrl.refresh()
-    assert not receiver.running and state(ctrl)[LEFT.temperature] == "off"
+    assert not receiver.running and state(ctrl)[LEFT.temperature] is None
+    receiver.respond = respond
+    await ask_again(ctrl)
+    assert state(ctrl)[LEFT.temperature] == "off"
 
 
 async def test_off_stops_a_replacement_with_the_same_number():
@@ -1161,26 +1178,45 @@ async def test_an_uncertain_preview_stays_unknown_after_a_refresh(short_answers)
     assert state(ctrl)[LEFT.firmness] == 60
 
 
-async def test_a_lost_start_is_asked_about_until_the_mattress_answers():
+async def test_a_lost_start_is_asked_about_again_when_the_query_fails():
     ctrl, _, receiver = await bed()
     unlisted(receiver)
     await ctrl.set_temperature(Side.LEFT, "heat")
     receiver.running.clear()
-    tasks = []
-    ctrl._coordinator.hass.async_create_task = tasks.append
     receiver.refuse = {46}
-    for expected in ("heat", "off"):
-        timer = ctrl._settle_timer
-        assert timer
-        timer._callback(*timer._args)
-        timer.cancel()
-        await tasks.pop()
-        assert state(ctrl)[LEFT.temperature] == expected
-        receiver.refuse = set()
-    assert not ctrl._settle_timer
+    await ask_again(ctrl, late=True)
+    assert state(ctrl)[LEFT.temperature] == "heat"
+    receiver.refuse = set()
+    await ask_again(ctrl)
+    assert state(ctrl)[LEFT.temperature] == "off" and not ctrl._settle_timer
     receiver.sent.clear()
     await ctrl.set_temperature(Side.LEFT, "off")
     assert [op for op, _ in receiver.sent] == [46]
+
+
+async def test_an_unanswered_question_is_asked_a_few_times_and_never_shown_as_off():
+    ctrl, _, receiver = await bed()
+    unlisted(receiver)
+    await ctrl.set_temperature(Side.LEFT, "heat")
+    receiver.running.clear()
+    receiver.refuse = {46}
+    receiver.sent.clear()
+    for _ in range(bryte_sleep.MAX_UNANSWERED):
+        await ask_again(ctrl, late=True)
+    assert len(receiver.sent) == bryte_sleep.MAX_UNANSWERED and not ctrl._settle_timer
+    assert state(ctrl)[LEFT.temperature] == "heat"
+    # Any later list settles it, also one the user asked for.
+    receiver.refuse = set()
+    await ctrl.refresh()
+    assert state(ctrl)[LEFT.temperature] == "off" and not ctrl._started
+
+
+async def test_a_recent_start_survives_an_older_list():
+    ctrl, _, receiver = await bed()
+    unlisted(receiver)
+    await ctrl.set_temperature(Side.LEFT, "heat")
+    await ctrl.refresh()
+    assert state(ctrl)[LEFT.temperature] == "heat" and ctrl._settle_timer
 
 
 async def test_settings_with_a_lost_answer_are_unknown(short_answers):
@@ -1228,7 +1264,7 @@ async def test_programs_that_share_a_number_do_not_hide_each_other():
     report(ctrl, program(9, Program.WAVE, wire.ENDED, 0, 600, 0))
     report(ctrl, program(9, Program.HEAT, wire.ENDED, 1, 7200, 0))
     assert state(ctrl)[LEFT.temperature] == "heat" and state(ctrl)[LEFT.wave] == "off"
-    assert state(ctrl)[RIGHT.temperature] == "off"
+    assert state(ctrl)[RIGHT.temperature] is None
 
 
 def answer_list(receiver, *rows):
@@ -1262,6 +1298,8 @@ async def test_a_stopping_report_waits_for_the_end():
     report(ctrl, program(5, Program.HEAT, wire.STOPPING, 0, 7200, 60))
     assert state(ctrl)[LEFT.temperature] == "heat" and ctrl._settle_timer
     report(ctrl, program(5, Program.HEAT, wire.ENDED, 0, 7200, 0))
+    assert state(ctrl)[LEFT.temperature] is None
+    await ask_again(ctrl)
     assert state(ctrl)[LEFT.temperature] == "off" and not ctrl._settle_timer
 
 
@@ -1297,6 +1335,7 @@ async def test_nothing_is_off_before_the_mattress_listed_its_programs():
     receiver.start(lambda *_: None, Program.MAX_HEAT, 0, 7200)
     receiver.refuse = {46}
     await connect(ctrl)
+    assert ctrl._settle_timer
     report(ctrl, program(3, Program.WAVE, wire.RUNNING, 1, 600, 500))
     for key in (LEFT.temperature, LEFT.program, LEFT.wave, LEFT.boost, LEFT.motion):
         assert state(ctrl)[key] is None

@@ -82,6 +82,9 @@ WAVE_SHAPE: Final = bytes((0x28, 3))
 # Stands in for the operation number until the mattress reports the wave.
 UNREPORTED: Final = 0xFF
 START_REPORT_TIMEOUT: Final = 20
+# How long after an end report to ask for the list, and how often to ask in vain.
+CONFIRM_DELAY: Final = 2
+MAX_UNANSWERED: Final = 3
 # How often a stop asks what still runs, and how long it waits for each answer:
 # a lost answer must leave time to stop the other programs.
 STOP_POLL: Final = 2

@@ -84,7 +84,12 @@ def _contour(values: Sequence[int]) -> str | None:
 
 
 class BryteSleepController(BryteMattress):
-    """One mattress with a left and a right side."""
+    """One mattress with a left and a right side.
+
+    The mattress's own list decides what runs. Reports and starts only add to it
+    until the next list, and heating is "off" once a list confirmed it. Without an
+    answer it stays pending or unknown, and the list is asked for again a few times.
+    """
 
     _paired_reports = app.CHECK_RESULTS
 
@@ -93,11 +98,15 @@ class BryteSleepController(BryteMattress):
         self._running: dict[_Key, Operation] = {}
         # Programs that only a new list can confirm or end.
         self._doubted: set[_Key] = set()
-        # Whether the mattress has said what runs. Until then nothing is "off".
+        # Whether the mattress has listed what runs since it connected or was reset.
         self._listed = False
-        # Programs started here that the mattress has not reported yet.
-        self._started: dict[tuple[Side, int], str] = {}
+        # Sides on which a heating or cooling program ended since the last list.
+        self._ended: set[Side] = set()
+        # Programs started here that the mattress has not reported yet: the option
+        # shown for each, and when a list without it means that it does not run.
+        self._started: dict[tuple[Side, int], tuple[str, float]] = {}
         self._settle_timer: asyncio.TimerHandle | None = None
+        self._unanswered = 0
         self._saved: dict[Side, tuple[int, ...]] = {}
         self._firmness: dict[Side, tuple[int, ...]] = {}
         # Sides whose surface may differ from the saved zones.
@@ -127,6 +136,8 @@ class BryteSleepController(BryteMattress):
 
     def _forget_programs(self) -> None:
         self._listed = False
+        self._unanswered = 0
+        self._ended.clear()
         self._running.clear()
         self._doubted.clear()
         self._started.clear()
@@ -135,16 +146,30 @@ class BryteSleepController(BryteMattress):
         self._cancel_settle()
 
     def _settle_later(self) -> None:
-        """Ask what runs when reports have had their time to say it."""
-        if self._settle_timer:
+        """Ask for the list once what is open can be settled, unless it stays unanswered."""
+        if self._unanswered >= app.MAX_UNANSWERED:
+            self._cancel_settle()
             return
+        now = asyncio.get_running_loop().time()
+        waits = [due - now for _, due in self._started.values()]
+        if self._doubted:
+            waits.append(app.START_REPORT_TIMEOUT)
+        if self._ended or not self._listed:
+            waits.append(app.CONFIRM_DELAY)
+        if self._unanswered:
+            waits = [app.START_REPORT_TIMEOUT]
+        when = now + max(min(waits), 0)
+        if self._settle_timer:
+            if self._settle_timer.when() <= when:
+                return
+            self._settle_timer.cancel()
         link = self._live()
 
         def due() -> None:
             self._settle_timer = None
             self._queue(link, self._settle)
 
-        self._settle_timer = asyncio.get_running_loop().call_later(app.START_REPORT_TIMEOUT, due)
+        self._settle_timer = asyncio.get_running_loop().call_at(when, due)
 
     def _cancel_settle(self) -> None:
         if self._settle_timer:
@@ -163,6 +188,7 @@ class BryteSleepController(BryteMattress):
         except ServiceValidationError:
             self._live()
             self._details["refresh_failed"] = True
+            self._publish()  # Asks for the list again if that is what failed.
 
     async def async_read_device_info(self, session: ControllerSession) -> bool:
         return True
@@ -198,7 +224,11 @@ class BryteSleepController(BryteMattress):
             for key, op in before.items():
                 if self._running.get(key) is op:
                     del self._running[key]
-            self._listed = True
+            now = asyncio.get_running_loop().time()
+            self._started = {k: start for k, start in self._started.items() if start[1] > now}
+            self._listed, self._unanswered = True, 0
+            self._ended.clear()
+            self._cancel_settle()
             self._doubted = {k for k, op in self._running.items() if op.state == wire.STOPPING}
             self._publish()
 
@@ -279,12 +309,15 @@ class BryteSleepController(BryteMattress):
         """Follow the programs that a report or the mattress's list names.
 
         Only an end takes a program away. Anything else that is unclear keeps it
-        until the next list, so that heating is not shown as off too early.
+        until the next list.
         """
+        if reported:
+            self._unanswered = 0
         for op in wire.operations(data):
             key = (*op.key, op.side)
             if op.state == wire.ENDED:
-                self._running.pop(key, None)
+                if self._running.pop(key, None) and op.code in _CLIMATE:
+                    self._ended.update(sides(op.side))
                 self._checking.discard(op.code)
                 for other in self._running:
                     if other[:2] == op.key and set(sides(other[2])) & set(sides(op.side)):
@@ -324,7 +357,7 @@ class BryteSleepController(BryteMattress):
         return next(
             (
                 option
-                for (started, code), option in reversed(self._started.items())
+                for (started, code), (option, _) in reversed(self._started.items())
                 if code in codes and chosen & set(sides(started))
             ),
             None,
@@ -332,12 +365,11 @@ class BryteSleepController(BryteMattress):
 
     def _publish(self) -> None:
         self._doubted &= self._running.keys()
-        if self._started or self._doubted:
+        if self._started or self._doubted or self._ended or not self._listed:
             self._settle_later()
         else:
             self._cancel_settle()
         idle = "idle" if self._listed else None
-        off = OFF if self._listed else None
         updates: list[StateUpdate] = []
         for side, surface in SLEEP.items():
             wave = next(iter(self._find(side, Program.WAVE)), None)
@@ -358,7 +390,7 @@ class BryteSleepController(BryteMattress):
                 surface.boost(
                     _BOOST_NAMES.get(next(iter(boost.extra), 0))
                     if boost
-                    else self._pending(side, Program.BOOST) or off
+                    else self._pending(side, Program.BOOST) or self._confirmed_off(side)
                 ),
             )
         self.forward_controller_state_updates(*updates, *self._check_updates())
@@ -373,6 +405,9 @@ class BryteSleepController(BryteMattress):
             None if wake_wave or not self._listed else OFF
         )
 
+    def _confirmed_off(self, side: Side) -> str | None:
+        return OFF if self._listed and side not in self._ended else None
+
     def _temperature_option(self, side: Side) -> str | None:
         """Unknown while another program heats or cools, so that Off can stop it."""
         levels = self._active(side, *_MANUAL) or self._find(side, *_MANUAL)
@@ -382,13 +417,13 @@ class BryteSleepController(BryteMattress):
             return _LEVEL_NAMES.get(Program(newest.code), "automatic")
         if option := self._pending(side, *_MANUAL):
             return option
-        return None if not self._listed or self._find(side, *_CLIMATE) else OFF
+        return None if self._find(side, *_CLIMATE) else self._confirmed_off(side)
 
     def _program_name(self, side: Side, op: Operation | None) -> str | None:
         if op is None:
             if self._pending(side, *_MANUAL):
                 return "manual"
-            return OFF if self._listed else None
+            return self._confirmed_off(side)
         if op.code == Program.BOOST:
             return f"overnight_{_BOOST_NAMES.get(next(iter(op.extra), 0), 'adjusted')}"
         if op.code in app.OTHER_CLIMATE:
@@ -408,8 +443,9 @@ class BryteSleepController(BryteMattress):
     ) -> None:
         link = self._live()
         # Kept and shown when the answer is lost: the program may run.
-        self._started[side, code] = option
-        self._cancel_settle()
+        due = asyncio.get_running_loop().time() + app.START_REPORT_TIMEOUT
+        self._started[side, code] = option, due
+        self._unanswered = 0
 
         def refused() -> None:
             self._started.pop((side, code), None)
@@ -425,14 +461,11 @@ class BryteSleepController(BryteMattress):
                 self._publish()
 
     async def _settle(self) -> None:
-        """Show what the mattress runs when a program brought no clear report."""
         try:
-            await self._read_programs(None)
+            await self._read_programs(None, timeout=app.STOP_REPLY_TIMEOUT)
         except ServiceValidationError:
-            self._settle_later()
-            return
-        self._started.clear()
-        self._publish()
+            self._unanswered += 1
+            self._publish()
 
     async def _stop(self, op: Operation) -> None:
         """Ask one program to stop. A report or the next list shows whether it did."""
