@@ -1973,6 +1973,39 @@ def neuma_cases() -> Iterator[Case]:
         yield Case("neuma", size, scenario("neuma" if size == "queen" else "neuma:king"), rows, family_actions=adjustments)
 
 
+def teralife_cases() -> Iterator[Case]:
+    from tests import teralife_vectors as v
+
+    zones = {**v.ZONES, "both": v.BOTH_ZONES[1], "a1_off": v.MIXED_A1_OFF, "b2_on": v.MIXED_B2_ON}
+
+    def taps(controller: Any) -> Iterator[Operation]:
+        """The zone switches, from the states the app's frames start in."""
+        switches = {s.key: s for s in controller.controller_switch_specs}
+
+        async def switch(*changes: tuple[str, int, bool]) -> None:
+            for side, zone, on in changes:
+                await switches[f"teralife_{side}_zone_{zone}"].set_fn(controller, on)
+
+        clear = tuple((side, zone, False) for side in "ab" for zone in range(1, 5))
+        for side, zone in v.ZONES:
+            yield f"zone:{side}{zone}", functools.partial(switch, *clear, (side, zone, True))
+        yield "zone:both", functools.partial(switch, *clear, ("a", 1, True), ("b", 1, True))
+        mixed = tuple(("a", zone, True) for zone in range(1, 5)) + (("b", 1, True), ("b", 3, True))
+        yield "zone:a1_off", functools.partial(switch, *clear, *mixed, ("a", 1, False))
+        yield "zone:b2_on", functools.partial(switch, *clear, *mixed, ("b", 2, True))
+
+    rows = {
+        **v.LEVELS, **zones, **{f"timer:{key}": frame for key, frame in v.TIMERS.items()},
+        **{f"quantilife:{on}": frame for on, frame in v.QUANTILIFE.items()},
+        "power_on": v.POWER_ON, **{f"power_off:{key}": frame for key, frame in v.POWER_OFF.items()},
+    }
+    yield Case(
+        "teralife", "mattress", scenario("teralife"),
+        {str(key): bytes.fromhex(frame) for key, frame in rows.items()}, before=(v.STATUS,),
+        family_actions=taps,
+    )
+
+
 def _tec_moon_actions(controller: Any) -> Iterator[Operation]:
     """The entities' own setters, with each kind of program running first."""
     selects = {s.key: s.select_fn for s in controller.controller_select_specs}
@@ -2316,6 +2349,7 @@ FAMILIES: tuple[Callable[[], Iterator[Case]], ...] = (
     ahb_mybed_cases,
     orthowell_cases,
     neuma_cases,
+    teralife_cases,
     tec_moon_cases,
     solaire_cases,
     bedtech_cases,

@@ -305,6 +305,7 @@ _STANDALONE_ONLY_APP_NAMES: Final = {
     BED_TYPE_ORTHO_WELL: "Ortho-Well mattress",
     BED_TYPE_ORTHOWELL_SMART: "OrthoWell Smart mattress",
     "neuma": "Neuma By Duroflex",
+    "teralife": "Teralife",
     BED_TYPE_ORMATEK_SMARTBED: "OrmatekSmartBed",
     "taly": "Taly Sleep",
     BED_TYPE_DUROFLEX_WAVE: "Duroflex Wave",

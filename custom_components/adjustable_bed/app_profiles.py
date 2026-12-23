@@ -218,6 +218,7 @@ from .const import (
     BED_TYPE_SYMPHONY_SLEEP,
     BED_TYPE_TEC_MOON,
     BED_TYPE_TEMPUR_CHINA,
+    BED_TYPE_TERALIFE,
     BED_TYPE_TITAN_ENSO,
     BED_TYPE_TOPCARE,
     BED_TYPE_TRANQUIL,
@@ -449,6 +450,7 @@ _BY_BED_TYPE: Final[dict[str, SideProfile]] = {
     "avek": SideProfile("AVEK Ergo System"),
     "bryte": SideProfile("Bryte Balance", frozenset({CONF_PRODUCT_TYPE, "bryte_serial"})),
     BED_TYPE_NEUMA: SideProfile("Neuma By Duroflex"),
+    BED_TYPE_TERALIFE: SideProfile("Teralife"),
     BED_TYPE_TEC_MOON: SideProfile("TEC MOON / Shindo", frozenset({CONF_TEC_MOON_UNIT_ID})),
     "active_sleep": SideProfile("Active Sleep"),
     BED_TYPE_LANGJUE: SideProfile(

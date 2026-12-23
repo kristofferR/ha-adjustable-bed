@@ -564,6 +564,7 @@ BED_TYPE_AHB_MYBED_PUMP: Final = "ahb_mybed_pump"
 BED_TYPE_ORTHO_WELL: Final = "ortho_well"
 BED_TYPE_ORTHOWELL_SMART: Final = "orthowell_smart"
 BED_TYPE_NEUMA: Final = "neuma"
+BED_TYPE_TERALIFE: Final = "teralife"
 BED_TYPE_TEC_MOON: Final = "tec_moon"
 BED_TYPE_ORMATEK: Final = "ormatek"
 CONF_SYMPHONY_SIDE: Final = "symphony_side"
@@ -1387,6 +1388,7 @@ SUPPORTED_BED_TYPES: Final = [
     BED_TYPE_ORTHO_WELL,
     BED_TYPE_ORTHOWELL_SMART,
     BED_TYPE_NEUMA,
+    BED_TYPE_TERALIFE,
     BED_TYPE_TEC_MOON,
     BED_TYPE_ORMATEK,
     BED_TYPE_CHERISH,
@@ -1684,6 +1686,7 @@ OFFLINE_CAPABILITY_SAFE_BED_TYPES: Final = frozenset(
         BED_TYPE_AHB_MYBED_PUMP,
         BED_TYPE_ORTHO_WELL,
         BED_TYPE_NEUMA,
+        BED_TYPE_TERALIFE,
         BED_TYPE_TEC_MOON,
         BED_TYPE_PERSONAL_COMFORT,
         BED_TYPE_BEDGEAR,
