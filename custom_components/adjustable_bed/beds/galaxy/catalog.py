@@ -88,10 +88,6 @@ CATALOG = Catalog(
     {},
     notification_menus=True,
     runtimes=RUNTIMES,
-    timer_codes={
-        "D1RM": {0: 0x5E, 10: 0x5F, 20: 0x63, 30: 0x61},
-        "D9RM": {0: 0x8B, 10: 0x5F, 20: 0x63, 30: 0x61},
-    },
 )
 del _DATA
 

@@ -4370,7 +4370,7 @@ See [Catalog app timing](#catalog-app-timing).
 | Step | When | Framed | Single-code |
 |---|---|---|---|
 | Exit limit | first | `6E 02 01 00 71` | `00` |
-| Time sync | next, two frames | extended `08 02 01` then `08 03 01` | same |
+| Time sync | next, two frames, on products with alarms | extended `08 02 01` then `08 03 01` | same |
 | Control mode query | blue, green and orange; green and orange only in the Motion layout | `6E 20 08 0B 02 00 00 A3` | same |
 | Clock menu probe | +300 ms | `6E 08 01 01 78` | `01` |
 | Light menu probe | +600 ms | `6E 0A 00 01 79` | `01` |
@@ -7822,7 +7822,7 @@ Their advertised name selects the route, independently of the bed product.
 #### Controls
 
 The generated tables retain every product's ordered control and alarm IDs.
-A hidden or disabled descriptor is retained as data and creates no button.
+A disabled descriptor is retained as data and creates no button.
 Phone-light, Clock and Voice callbacks are local navigation; use the alarm action
 for scheduling. The MLILY menu expands to its four directional controls and reset.
 A normal None, title or logo descriptor can send zero and is not assumed to be a
@@ -7920,7 +7920,7 @@ bottom massage countdown; D9RM has its own off operand.
 | 67bd828daaae | Zero gravity | shortAndLongPress | `6E 01 00 45 B4` / `6E 01 00 66 D5` | `34` / `66` |  |
 | c51a841b2c8c | Massage mode all off | shortPress | `6E 01 00 5F CE` / `6E 01 00 00 6F` | `5F` / `00` |  |
 | c5f845fc1b8c | No action | shortAndLongPress | `6E 01 00 00 6F` / `6E 01 00 00 6F` | `00` / `00` |  |
-| bd888e1de887 | Motor reset | shortPress | `6E 01 00 31 A0` / `6E 01 00 00 6F` | `31` / `00` | hidden |
+| bd888e1de887 | Motor reset | shortPress | `6E 01 00 31 A0` / `6E 01 00 00 6F` | `31` / `00` |  |
 | 142bbf0bf7fb | Motor and massage all off | shortPress | `6E 01 00 47 B6` / `6E 01 00 00 6F` | `47` / `00` |  |
 | 69224cc45667 | Tilt up | sustainPress | `6E 01 00 43 B2` / `6E 01 00 00 6F` | `43` / `00` |  |
 | 6993e9e0837a | Tilt down | sustainPress | `6E 01 00 44 B3` / `6E 01 00 00 6F` | `44` / `00` |  |
@@ -7950,10 +7950,10 @@ bottom massage countdown; D9RM has its own off operand.
 | 27175a0eb1db | Head up and foot down | shortPress | `6E 01 00 21 90` / `6E 01 00 00 6F` | `21` / `00` |  |
 | 401fefccde6c | Foot up and head down | shortPress | `6E 01 00 22 91` / `6E 01 00 00 6F` | `22` / `00` |  |
 | 8a1d6deba766 | Motor reset | sustainPress | `6E 01 00 31 A0` / `6E 01 00 00 6F` | `31` / `00` |  |
-| 1420f18c4e7c | Phone light | shortPress | `6E 01 00 00 6F` / `6E 01 00 00 6F` | `00` / `00` | local, hidden |
+| 1420f18c4e7c | Phone light | shortPress | `6E 01 00 00 6F` / `6E 01 00 00 6F` | `00` / `00` | local |
 | 0d7a31c38a0f | Massage 15 minute up and down | shortPress | `6E 01 00 76 E5` / `6E 01 00 00 6F` | `76` / `00` |  |
 | 24c6281aef68 | Massage 30 minute up and down | shortPress | `6E 01 00 90 FF` / `6E 01 00 00 6F` | `90` / `00` |  |
-| 0f18e5df2881 | Memory position 1 | shortAndLongPress | `6E 01 00 2E 9D` / `6E 01 00 2B 9A` | `2E` / `2B` | hidden |
+| 0f18e5df2881 | Memory position 1 | shortAndLongPress | `6E 01 00 2E 9D` / `6E 01 00 2B 9A` | `2E` / `2B` |  |
 | ec59821b3288 | Massage 1 on/off | shortPress | `6E 01 00 32 A1` / `6E 01 00 00 6F` | `32` / `00` |  |
 | 6851aa6370a7 | Massage mode off and motor reset | shortPress | `6E 01 00 5A C9` / `6E 01 00 00 6F` | `5A` / `00` |  |
 | 0b38648cbc7d | Massage 2 on/off | shortPress | `6E 01 00 33 A2` / `6E 01 00 00 6F` | `33` / `00` |  |
@@ -8031,16 +8031,16 @@ bottom massage countdown; D9RM has its own off operand.
 | 88f0e2ac71b6 | Massage mode all off | shortPress | `6E 01 00 34 A3` / `6E 01 00 00 6F` | `34` / `00` |  |
 | c6bace77098c | USB music on/off | shortPress | `6E 01 00 C4 33` / `6E 01 00 00 6F` | `C4` / `00` |  |
 | 650eafce0eaa | Memory position 5 | shortAndLongPress | `6E 01 00 F4 63` / `6E 01 00 F5 64` | `F4` / `F5` |  |
-| 3df9197ac546 | Massage mode change | shortPress | `6E 01 00 48 B7` / `6E 01 00 00 6F` | `48` / `00` | hidden |
-| 4674d65a3f82 | Massage mode all off | shortPress | `6E 01 00 5F CE` / `6E 01 00 00 6F` | `5F` / `00` | hidden |
-| 60490ae8efdc | Bed light | shortPress | `6E 01 00 3C AB` / `6E 01 00 00 6F` | `3C` / `00` | hidden |
+| 3df9197ac546 | Massage mode change | shortPress | `6E 01 00 48 B7` / `6E 01 00 00 6F` | `48` / `00` |  |
+| 4674d65a3f82 | Massage mode all off | shortPress | `6E 01 00 5F CE` / `6E 01 00 00 6F` | `5F` / `00` |  |
+| 60490ae8efdc | Bed light | shortPress | `6E 01 00 3C AB` / `6E 01 00 00 6F` | `3C` / `00` |  |
 | cf3cb69d4b7f | Factory reset | sustainPress | `6E 01 00 BE 2D` / `6E 01 00 00 6F` | `BE` / `00` |  |
 | 93cf506de9b3 | Massage on/off | shortPress | `6E 01 00 6F DE` / `6E 01 00 00 6F` | `6F` / `00` |  |
 | deb504870d56 | Memory position 1 | shortPress | `6E 01 00 2B 9A` / `6E 01 00 2B 9A` | `2B` / `2B` |  |
 | 02ba78481b03 | Lumbar down | shortPress | `6E 01 00 40 AF` / `6E 01 00 00 6F` | `40` / `00` |  |
 | ba1f116c4be9 | Bed light off | shortPress | `6E 01 00 75 E4` / `6E 01 00 00 6F` | `75` / `00` |  |
 | 096137e27d72 | Sleep aid 1 | shortAndLongPress | `6E 01 00 86 F5` / `6E 01 00 00 6F` | `86` / `00` |  |
-| 9ac4ed2f3878 | Massage mode all off | shortPress | `6E 01 00 5D CC` / `6E 01 00 00 6F` | `5D` / `00` | hidden |
+| 9ac4ed2f3878 | Massage mode all off | shortPress | `6E 01 00 5D CC` / `6E 01 00 00 6F` | `5D` / `00` |  |
 | cb68d0c1f3d0 | Massage on/off | shortPress | `6E 01 00 5D CC` / `6E 01 00 00 6F` | `5D` / `00` |  |
 | 943b0a6f4768 | Massage 30 minute timer | shortPress | `6E 01 00 90 FF` / `6E 01 00 00 6F` | `90` / `00` |  |
 | e2c34d5c7ade | Massage mode wave mode 1 | shortPress | `6E 01 00 49 B8` / `6E 01 00 00 6F` | `49` / `00` |  |
@@ -8050,7 +8050,7 @@ bottom massage countdown; D9RM has its own off operand.
 | 269880b9371b | TV position | sustainPress | `6E 01 00 58 C7` / `6E 01 00 64 D3` | `58` / `64` |  |
 | 0cbc9c0946d9 | Zero gravity | sustainPress | `6E 01 00 45 B4` / `6E 01 00 66 D5` | `45` / `66` |  |
 | 7f3a7ce922ef | Anti-snore | sustainPress | `6E 01 00 46 B5` / `6E 01 00 69 D8` | `46` / `69` |  |
-| cea3e21b77bb | Motor reset | sustainPress | `6E 01 00 31 A0` / `6E 01 00 00 6F` | `31` / `00` | hidden |
+| cea3e21b77bb | Motor reset | sustainPress | `6E 01 00 31 A0` / `6E 01 00 00 6F` | `31` / `00` |  |
 | c281d87c6bc6 | Head up | sustainPress | `6E 01 00 23 92` / `6E 01 00 00 6F` | `23` / `00` |  |
 | cca2946b7656 | Head down | shortPress | `6E 01 00 31 A0` / `6E 01 00 00 6F` | `31` / `00` |  |
 | 40ada9347fc6 | Wake up | shortAndLongPress | `6E 01 00 85 F4` / `6E 01 00 00 6F` | `85` / `00` |  |
@@ -8096,7 +8096,7 @@ bottom massage countdown; D9RM has its own off operand.
 | 798be2af9a94 | Massage on/off | shortAndLongPress | `6E 01 00 4C BB` / `6E 01 00 00 6F` | `4C` / `00` |  |
 | 2ae78fe2056f | Japanese massage menu | shortPress | `6E 01 00 00 6F` / `6E 01 00 00 6F` | `00` / `00` |  |
 | 6f8f9641288c | Menu | sustainPress | `6E 01 00 00 6F` / `6E 01 00 00 6F` | `00` / `00` | local |
-| d7ec05d2d681 | Head and foot up | sustainPress | `6E 01 00 29 98` / `6E 01 00 00 6F` | `29` / `00` | hidden |
+| d7ec05d2d681 | Head and foot up | sustainPress | `6E 01 00 29 98` / `6E 01 00 00 6F` | `29` / `00` |  |
 | b73241ec2198 | Unwind position | shortAndLongPress | `6E 01 00 8C FB` / `6E 01 00 8D FC` | `8C` / `8D` |  |
 | bf7378a0d6b3 | Wake up position | shortAndLongPress | `6E 01 00 93 02` / `6E 01 00 94 03` | `93` / `94` |  |
 | a69ac0b746b0 | Sleep position | shortAndLongPress | `6E 01 00 8E FD` / `6E 01 00 8F FE` | `8E` / `8F` |  |
@@ -8104,7 +8104,7 @@ bottom massage countdown; D9RM has its own off operand.
 | ae1f78b6afb3 | Head and foot up | sustainPress | `6E 01 00 96 05` / `6E 01 00 00 6F` | `96` / `00` |  |
 | 40f883b6ac2b | Head and foot down | sustainPress | `6E 01 00 97 06` / `6E 01 00 00 6F` | `97` / `00` |  |
 | a966d07dc322 | Massage mode all off | sustainPress | `6E 01 00 5E CD` / `6E 01 00 00 6F` | `5E` / `00` |  |
-| f7b6f0f21335 | Massage mode all off | shortPress | `6E 01 00 5E CD` / `6E 01 00 00 6F` | `5E` / `00` | hidden |
+| f7b6f0f21335 | Massage mode all off | shortPress | `6E 01 00 5E CD` / `6E 01 00 00 6F` | `5E` / `00` |  |
 | 9883c4c11c1b | Massage lumbar intensity up | shortPress | `6E 01 00 E0 4F` / `6E 01 00 00 6F` | `E0` / `00` |  |
 | adbc6ec7023d | Sleep aid | shortPress | `6E 01 00 86 F5` / `6E 01 00 89 F8` | `86` / `89` |  |
 | 290d9910a4d6 | Head up | shortPress | `6E 01 00 24 93` / `6E 01 00 00 6F` | `24` / `00` |  |
@@ -8137,8 +8137,8 @@ bottom massage countdown; D9RM has its own off operand.
 | 18368dd0106a | Motor reset | shortPress | `6E 01 00 47 B6` / `6E 01 00 00 6F` | `47` / `00` |  |
 | 2baeb8064f93 | Sync on | longPress | `6E 01 00 BC 2B` / `6E 01 00 BC 2B` | `BC` / `BC` |  |
 | 4acd433d5358 | Sync off | longPress | `6E 01 00 BD 2C` / `6E 01 00 BD 2C` | `BD` / `BD` |  |
-| d83949b70674 | All motor up | sustainPress | `6E 01 00 56 C5` / `6E 01 00 00 6F` | `56` / `00` | hidden |
-| d9be9bdbf73f | All motor down | sustainPress | `6E 01 00 57 C6` / `6E 01 00 00 6F` | `57` / `00` | hidden |
+| d83949b70674 | All motor up | sustainPress | `6E 01 00 56 C5` / `6E 01 00 00 6F` | `56` / `00` |  |
+| d9be9bdbf73f | All motor down | sustainPress | `6E 01 00 57 C6` / `6E 01 00 00 6F` | `57` / `00` |  |
 | 96fa600efc5a | Lounge position | shortPress | `6E 01 00 59 C8` / `6E 01 00 65 D4` | `59` / `65` |  |
 | d1b4075edc9c | Reading position | shortPress | `6E 01 00 F2 61` / `6E 01 00 F3 62` | `F2` / `F3` |  |
 | 002dd35e5d0a | Zero gravity 2 | shortPress | `6E 01 00 6B DA` / `6E 01 00 6A D9` | `6B` / `6A` |  |
@@ -28387,8 +28387,7 @@ All three products provide direction controls, Flat, preset recall and save,
 massage intensity steps, mode steps and a 10/20/30 minute massage timer.
 NUPG400 includes pillow controls and two memory presets. ABF03 and ABF07 have
 one memory preset, plus Lounge; both also have Zero gravity, Anti-snore and TV.
-ABF03 and NUPG400 offer Massage off. ABF07's app titles its key for the same
-code as its Bluetooth music switch, so it is not offered.
+All three products have Massage off. The ABF07 app labels that key ON/OFF.
 
 ABF03 has a light toggle that releases with STOP. After the connected bed
 confirms lighting support, ABF03 also offers **Under-bed light off**, which
@@ -28453,6 +28452,7 @@ settings use the retained writer unchanged.
 | ABF07 | Head massage intensity step | `4C` | `6E 01 00 4C BB` | None | STOP |
 | ABF07 | Foot massage intensity step | `4E` | `6E 01 00 4E BD` | None | STOP |
 | ABF07 | Massage mode step | `48` | `6E 01 00 48 B7` | None | STOP |
+| ABF07 | Massage off | `5E` | `6E 01 00 5E CD` | None | STOP |
 | ABF07 | Massage 10 min | `5F` | `6E 01 00 5F CE` | None | STOP |
 | ABF07 | Massage 20 min | `63` | `6E 01 00 63 D2` | None | STOP |
 | ABF07 | Massage 30 min | `61` | `6E 01 00 61 D0` | None | STOP |
@@ -29358,12 +29358,11 @@ list.
 | Light color (orange) | QSRN | `6E 0C FF FF 78 6E 0D A5 00 20` |
 | Light timer (five minutes) | QSRN | `6E 0B 01 2C A6` |
 | Light timer (always on) | QSRN | `6E 0B FF FF 77` |
-| Clock epoch and timezone | S5RN, QSRN | `6E 20 0C 08 02 01 65 92 00 80 01 1D` |
-| Clock local calendar | S5RN, QSRN | `6E 20 0D 08 03 01 36 01 01 01 00 00 E0` |
-| Countdown low byte | RFRN | `6E 05 86 00 F9` |
-| Countdown high byte and return position | RFRN | `6E 06 01 45 BA` |
-| Read repeat alarms | S5RN, QSRN | `6E 20 08 05 01 00 00 9C` |
-| Delete repeat alarm 3 | S5RN, QSRN | `6E 20 08 05 02 01 03 A1` |
+| Clock epoch and timezone | RFRN | `6E 20 0C 08 02 01 65 92 00 80 01 1D` |
+| Clock local calendar | RFRN | `6E 20 0D 08 03 01 36 01 01 01 00 00 E0` |
+| Read alarms | RFRN | `6E 20 08 05 01 00 00 9C` |
+| Save alarm 1 (Mondays 07:30, zero gravity) | RFRN | `6E 20 0D 05 01 01 01 00 07 1E 45 81 8E` |
+| Delete alarm 3 | RFRN | `6E 20 08 05 02 01 03 A1` |
 
 | Session action | Nordic | Framed left | Framed right |
 |---|---|---|---|
@@ -29408,17 +29407,18 @@ side attribution, and position targets remain unverified.
 
 #### Services
 
-RFRN uses the shared **Set alarm** action for one countdown alarm. After the
-bed reports clock support, choose anti-snore, zero gravity or memory 1.
-Set the alarm to Off to cancel it.
-
-S5RN and QSRN read repeat alarms after the clock support reply. Use **Refresh
-alarms** to clear the displayed list and request it again. The **Alarm
+RFRN keeps up to seven alarms with weekdays, and Home Assistant sets its clock
+when it connects. After the bed reports clock support, use the shared **Set
+alarm** action with anti-snore, zero gravity or memory 1. Without a slot it takes
+the first free one. Give the slot to change an alarm or turn it off. Use
+**Refresh alarms** to clear the displayed list and request it again. The **Alarm
 response** sensor updates as each row arrives. An empty list can be shown
 before any replies arrive, since the protocol has no completion marker.
 Use `adjustable_bed.dreamsense_delete_alarm` with a reported ID to delete a
-row. The app's repeat-alarm editor has no wake actions for these products.
-S5RN and QSRN use the shared clock sync action.
+row.
+
+S5RN and QSRN have no alarms and the app never sets their clock: its alarm page
+offers them no wake position, and refuses to save without one.
 
 Use the shared `adjustable_bed.dreamsense_light` action for QSRN RGB color and
 timer settings. The controls display values sent from Home Assistant.
