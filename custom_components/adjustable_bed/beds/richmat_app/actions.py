@@ -182,6 +182,9 @@ def validate(c: RichmatAppController, r: Request) -> None:
             and all(step.action == "deviceFunctionItemNone" and step.delay == 0 for step in r.steps)
         ):
             raise ValueError("A repeating demo needs a delay or a bed action")
+        if any("Relieve" in step.action for step in r.steps):
+            # Both are the app's factory reset, which needs a confirmation of its own.
+            raise ValueError("A demo cannot run a factory reset")
         if not r.steps or any(
             step.action not in ENUM_CODES
             or "Desk" in step.action

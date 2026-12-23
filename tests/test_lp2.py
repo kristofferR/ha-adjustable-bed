@@ -479,10 +479,11 @@ async def test_stop_on_later_target_aborts_batch_before_first_write(hass, stop_d
     "layout,wire,extra,message",
     [
         ("MMRM", "RAW", {"control": 12}, "Confirm"),
+        ("ABRM", "FRAMED", {"control": 11}, "Confirm"),  # Factory reset
         ("E3RM", "FRAMED", {"control": 1, "long": True, "held": True, "confirm": True}, "either"),
     ],
 )
-async def test_service_rejects_unconfirmed_raw_save_and_conflicting_flags(
+async def test_service_rejects_unconfirmed_saves_and_resets_and_conflicting_flags(
     hass, layout, wire, extra, message
 ):
     from unittest.mock import patch

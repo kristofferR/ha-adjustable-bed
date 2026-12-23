@@ -481,7 +481,7 @@ def test_f4rm_volume_up_stays_out_because_the_app_sends_nothing():
 async def test_reset_is_offered_behind_a_confirmation(clock, wire, frame):
     # The app shows Reset (62) on 40 layouts such as ABRM.
     c, co = controller("ABRM", wire)
-    spec = next(s for s in c.controller_button_specs if s.name == "Reset")
+    spec = next(s for s in c.controller_button_specs if s.name == "Factory reset")
     assert spec.requires_confirmation and spec.enforce_confirmation
     await c.execute_action(int(spec.key.removesuffix("_raw").rsplit("_", 1)[1]))
     assert packets(co)[0] == frame

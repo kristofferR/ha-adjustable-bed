@@ -114,6 +114,10 @@ class Gesture:
         return self.saves or self.resource.removeprefix("@string/") in _SET_KEYS
 
     @property
+    def resets(self) -> bool:
+        return self.resource.removeprefix("@string/") == "com_reset"
+
+    @property
     def key(self) -> str:
         return (
             f"richmat_classic_{self.node}"

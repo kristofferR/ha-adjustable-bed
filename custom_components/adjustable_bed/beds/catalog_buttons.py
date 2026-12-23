@@ -207,6 +207,7 @@ _EXTRA_WORDS: Final = re.compile(
     re.IGNORECASE,
 )
 _CLOCK: Final = re.compile(r"\bclock\b", re.IGNORECASE)
+_FACTORY_RESET: Final = re.compile(r"\bfactory reset\b", re.IGNORECASE)
 # Both ends moving in opposite directions: a one-touch position, not a motor row.
 _COMBO: Final = re.compile(
     r"(?:head|foot) (?:up|down)(?: and)? (?:head|foot) (?:up|down|stop)", re.IGNORECASE
@@ -424,6 +425,9 @@ def catalog_button(
             else {"action": name}
         )
         control = replace(control, name=name, placeholders=placeholders)
+    if _FACTORY_RESET.search(control.name):
+        # It wipes what the bed has stored, whichever app or remote lists it.
+        kwargs |= {"enforce_confirmation": True, "combine_confirmed": True, "enabled": False}
     requires_confirmation = (
         kwargs.pop("requires_confirmation", False)
         # A button that refuses an ordinary press must offer the confirmed one.

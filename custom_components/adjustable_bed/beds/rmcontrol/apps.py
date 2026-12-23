@@ -141,6 +141,8 @@ LABELS: Final[Mapping[str, str]] = {
     "Flat2": "Flat 2",
     "Fan1InstensityStrengthen": "Head fan intensity up",
     "Fan2InstensityStrengthen": "Foot fan intensity up",
+    # UZRM draws a lock on this key, but the app binds it to its reset (code 62).
+    "ChildLock": "Factory reset",
     "ControlBoxLock": "Control box lock",
     "Massage1OpenOrClose": "Head massage on/off",
     "Massage2OpenOrClose": "Foot massage on/off",
