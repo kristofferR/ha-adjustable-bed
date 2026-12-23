@@ -14,7 +14,12 @@ import pytest
 from custom_components.adjustable_bed import const
 from custom_components.adjustable_bed.app_profiles import per_side_profile
 from custom_components.adjustable_bed.beds.sonicsleep import controller as bed
-from custom_components.adjustable_bed.beds.sonicsleep.protocol import Alarm, decode, form_alarm
+from custom_components.adjustable_bed.beds.sonicsleep.protocol import (
+    Alarm,
+    decode,
+    delete_alarm,
+    form_alarm,
+)
 from custom_components.adjustable_bed.card import CARD_PRESET_SAVE
 from custom_components.adjustable_bed.codec import richmat as codec
 from custom_components.adjustable_bed.detection import bed_type_label, get_bed_type_options
@@ -210,6 +215,32 @@ async def test_alarm_plan_revalidated_at_actual_ble_write_boundary(clock, monkey
     with pytest.raises(ValueError, match="alarm list changed"):
         await task
     assert frames(c) == []
+
+
+@pytest.mark.parametrize(("operation", "packet"), [
+    ("toggle", Alarm(1, 7, 7, 30, 0x45, 0x82).packet()), ("delete", delete_alarm(1)),
+], ids=["toggle", "delete"])
+async def test_first_alarm_change_works_while_the_bed_still_lists_the_others(clock, monkeypatch, operation, packet):
+    ctrl, c = make()
+    await ctrl.start_notify()
+    notify(c, "6e09010078")
+    c.client.write_gatt_char.reset_mock()
+    others = ["6e200d0501020207071e458399", "6e200d0501020307081e45839b"]
+
+    async def reply(_char, data, **_kwargs):
+        if data == bed.LIST_ALARMS:
+            notify(c, "6e200d0501020107071e458398")
+
+    async def pause(_seconds, cancel):
+        if frames(c) and others:  # The change waits for its turn as the next record arrives.
+            notify(c, others.pop(0))
+        return cancel.is_set()
+
+    c.client.write_gatt_char.side_effect = reply
+    monkeypatch.setattr(bed, "_pause", pause)
+    await ctrl.execute_request(bed.Request(operation, id=1, enabled=False))
+    assert frames(c) == [bed.LIST_ALARMS.hex(), packet.hex()]
+    assert len(ctrl.alarms) == 2
 
 
 async def test_alarm_latest_received_fields_win_over_older_duplicate_list_records(clock):

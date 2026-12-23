@@ -4204,9 +4204,9 @@ Split Head and Ultra Split Head lifts are `axis_1` to `axis_3`. See
 link name (`link_name`); set the clock with [`sync_clock`](#sync_clock). An alarm
 takes `hour`, `minute`, `mode`, `weekdays` (0 Monday to 6 Sunday) and `enabled`.
 Edit, turn on or off and delete need the `alarm_id` the bed reported; turning on
-or off changes nothing else. Read the alarms first on the current connection; if
-the list changed meanwhile, nothing is sent. A new alarm needs the bed to report
-its alarm list first. See the [SonicSleep guide](beds/richmat.md#sonicsleep).
+or off changes nothing else. Home Assistant reads the alarm from the bed first if it
+has to; if that alarm changes meanwhile, nothing is sent. A new alarm needs the
+bed to report its alarm list first. See the [SonicSleep guide](beds/richmat.md#sonicsleep).
 
 ## Starcode
 

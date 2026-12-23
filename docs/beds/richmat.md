@@ -10956,7 +10956,8 @@ Toggle preserves all received fields and changes only the enable bit, including
 unknown preset and reserved values. Mutations mark cached fields stale until a
 new notification arrives; ACKs do not invent the new tuple. Every target is
 admitted before the first settings write, including native paired parent/child
-device targets. A replaced session or changed alarm list invalidates the plan.
+device targets. A replaced session or a change to the chosen alarm invalidates
+the plan.
 Sequential pairs preflight every physical target before any settings mutation.
 An intentional switch retains only validated intent, never old packets or a
 closed link. On the execution connection HA validates the owner/product and
