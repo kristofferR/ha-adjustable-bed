@@ -51,6 +51,7 @@ from custom_components.adjustable_bed.state_keys import (
     massage_active,
     massage_intensity,
 )
+from scripts.wire_beds.stareep import _mi_report
 from tests import stareep_vectors as vectors
 from tests.alarm_helpers import call_set_alarm
 from tests.app_state_helpers import stored_app_state, write_app_state
@@ -244,7 +245,38 @@ def test_mi_frozen_frames():
     assert codec.thermal_target(codec.ThermalSide.LEFT, 16).hex() == vectors.MI70_LEFT_16
     assert codec.thermal_target(codec.ThermalSide.RIGHT, 32.9).hex() == vectors.MI70_RIGHT_32_9
     for plain, frame in vectors.MI_SHORT_FORMAT:
-        assert codec.frame(bytes.fromhex(plain)).hex() == frame
+        assert codec.app_frame(bytes.fromhex(plain)).hex() == frame
+
+
+def test_night_light_and_temperature_frames_are_whole():
+    """Only the ten settings that the app's sender shortens differ from the app."""
+    lights = {
+        (level, name): (
+            codec.night_light(True, level, minutes),
+            b"\xac\x01" + bytes((level,)) + minutes.to_bytes(2, "big"),
+        )
+        for level in range(1, 101)
+        for name, minutes in app.MI_LIGHT_TIMERS.items()
+    }
+    targets = {
+        (side, tenths / 10): (
+            codec.thermal_target(side, tenths / 10),
+            bytes((0xE1, side)) + tenths.to_bytes(2, "big"),
+        )
+        for side in codec.ThermalSide
+        for tenths in range(160, 401)
+    }
+    assert (len(lights), len(targets)) == (700, 482)
+    for sent, record in (*lights.values(), *targets.values()):
+        assert sent == _mi_report(record)
+    assert {
+        key: sent.hex() for key, (sent, record) in lights.items() if sent != codec.app_frame(record)
+    } == {(level, name): wire for level, name, wire in vectors.MI_WHOLE_NIGHT_LIGHT}
+    assert {
+        key: sent.hex() for key, (sent, record) in targets.items() if sent != codec.app_frame(record)
+    } == {
+        (codec.ThermalSide.RIGHT, celsius): wire for celsius, wire in vectors.MI_WHOLE_RIGHT_TARGET
+    }
 
 
 def test_mi_stream_accepts_complete_reports_only():
@@ -1444,6 +1476,35 @@ async def test_mi30_ac_light_state_and_selected_duration(hass):
         vectors.MI30_NIGHT_OFF,
         vectors.MI30_NIGHT_73_4H,
     ]
+
+
+async def test_mi30_sends_the_light_settings_that_the_app_shortens(hass):
+    client = _client()
+    coordinator, controller = await _controller(hass, "mi30", client)
+    with virtual_clock():
+        await controller.start_notify()
+        for level, timer, wire in vectors.MI_WHOLE_NIGHT_LIGHT:
+            await coordinator.async_execute_controller_command(lambda ctrl: ctrl.lights_off())
+            await coordinator.async_execute_controller_command(
+                lambda ctrl, timer=timer: ctrl.set_light_timer(timer)
+            )
+            client.write_gatt_char.reset_mock()
+            await coordinator.async_execute_controller_command(
+                lambda ctrl, level=level: ctrl.set_light_level(level)
+            )
+            assert _writes(client) == [wire]
+
+
+async def test_mi70_sends_the_targets_that_the_app_shortens(hass):
+    client = _client(response=vectors.MI70_REPORT, query=codec.THERMAL_QUERY)
+    coordinator, controller = await _controller(hass, "mi70", client)
+    with virtual_clock():
+        await controller.start_notify()
+        _, right = _climate_entities_for(hass, coordinator)
+        for celsius, wire in vectors.MI_WHOLE_RIGHT_TARGET:
+            client.write_gatt_char.reset_mock()
+            await right.async_set_temperature(temperature=celsius)
+            assert _writes(client) == [wire, vectors.MI70_QUERY]
 
 
 async def test_fi_massage_state_and_start_sequence(hass):

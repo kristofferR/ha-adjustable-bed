@@ -310,7 +310,7 @@ class MattressController(StareepController):
         """
         link = self._live()
         cancel = self._coordinator.cancel_command
-        frame = codec.mattress_frame(record)
+        frame = codec.frame(record)
         write = partial(self._write, link, frame, cancel, moves=base)
 
         def submitted() -> None:
@@ -333,7 +333,7 @@ class MattressController(StareepController):
 
     async def _query(self, link: _Link, *selector: int, probe: bool = False) -> None:
         await self._write(
-            link, codec.mattress_frame(s3.query(*selector)), self._coordinator.cancel_command,
+            link, codec.frame(s3.query(*selector)), self._coordinator.cancel_command,
             probe=probe, moves=False,
         )
 

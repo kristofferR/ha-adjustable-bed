@@ -263,9 +263,9 @@ startup, feedback and app actions.
 ## Stareep S3 mattress
 
 All 177 S3 commands of 希瑞智能床 1.0.2 match the Stareep MI encoder, so the mattress is
-profile data on it. The motor base and night light keep the app's sender, which drops
-a leading zero byte of the ciphertext. The mattress commands carry times and levels in
-many combinations, some of which hit that fault, so they keep the byte.
+profile data on it. The app's sender drops a leading zero byte of the ciphertext and
+writes a wrong checksum below `0100`. Every Stareep command goes through `frame()`, which
+keeps both. `app_frame()` copies the app's sender, and only SensAI and AI MATTRESS use it.
 
 ## BTvibro
 

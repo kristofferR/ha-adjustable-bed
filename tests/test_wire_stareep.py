@@ -48,6 +48,8 @@ def test_older_mi_carrier_and_motor_slot_gate() -> None:
         write(vectors.MI_MOTION[0][1])
     with pytest.raises(ValueError, match="CRC"):
         write(vectors.MI_QUERY[:-2] + "00")
+    with pytest.raises(ValueError, match="cipher block"):
+        write(vectors.MI_SHORT_FORMAT[1][1])
     write(vectors.MI_QUERY, 1207)
     assert (
         b"".join(call.args[1] for call in notify.call_args_list[:2]).hex()

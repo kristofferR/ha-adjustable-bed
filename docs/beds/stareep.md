@@ -243,9 +243,19 @@ commands and its additive frames, including scene targets, settings and the wake
 the total frame length, AES-128 ECB ciphertext with PKCS#7 padding, and the
 app's CRC-16/MODBUS trailer. The decrypted data starts with its inclusive
 length and contains length-tagged elements. Each element has an inclusive
-length, an opcode and its payload. The motor base, night light, lullaby and MI 70
-commands preserve the app's integer-to-hex formatting for the ciphertext and CRC,
-which drops a leading zero byte. The S3 mattress commands keep it.
+length, an opcode and its payload.
+
+The Stareep app loses a zero byte at the start of the ciphertext, and writes a
+wrong checksum when its high byte is zero. Home Assistant differs from the app on
+purpose here and always sends whole cipher blocks and the correct checksum. The app
+gets these settings wrong, and Home Assistant sends them correctly:
+
+- S3 Ultra night light at 9% or 44% for 1 hour, 49% or 60% for 2 hours, 87% or 88%
+  for 3 hours, 24% for 4 hours and 42% for 8 hours.
+- MI 70 right zone at 17.6 °C and 37.7 °C.
+- 40 of the S3 Ultra lullaby brightness settings, such as a minimum of 56% or 99%.
+
+Every other night light, temperature and lullaby frame is the same as the app's.
 
 ### Command encoders
 

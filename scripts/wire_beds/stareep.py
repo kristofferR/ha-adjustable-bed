@@ -247,13 +247,13 @@ class Stareep:
         if self.model in _FI:
             return _fi(bytes.fromhex("0500000000"))
         slots = bytes(0 if slot == self.motion else 255 for slot in range(4))
-        # Neither frame has a short CRC or a leading zero block byte.
         return _mi_report(b"\x92" + slots)
 
     def _decode(self, data: bytes) -> tuple[bytes, ...]:
-        """S3 mattress commands keep whole blocks and both CRC bytes, unlike the app's sender."""
-        whole = len(data) % 16 == 5 and data[-2:] == _crc(data[:-2]).to_bytes(2, "little")
-        return _mi_items(data, full_crc=whole and self.model in _CELLS)
+        """A bed takes whole cipher blocks and both CRC bytes, unlike the app's own sender."""
+        if len(data) % 16 != 5:
+            raise ValueError("invalid MI cipher block")
+        return _mi_items(data, full_crc=True)
 
     def _fi_reply(self, body: bytes) -> bytes:
         if body.startswith(b"\x05\x00") and len(body) == 5:

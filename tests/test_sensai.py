@@ -37,7 +37,7 @@ def test_all_frozen_records_use_the_mi_carrier():
     for row, plain, wire in VECTORS:
         packet = bytes.fromhex(plain)
         assert packet[0] == len(packet) == packet[1] + 1
-        assert stareep_mi.frame(packet[2:]).hex() == wire, row
+        assert stareep_mi.app_frame(packet[2:]).hex() == wire, row
 
 
 def test_notification_dispatch_and_malformed_record_boundary():

@@ -38,7 +38,7 @@ def frame(row: int) -> str:
 
 
 def report(client, *items: str) -> None:
-    _notify(client, codec.mattress_frame(*(bytes.fromhex(item) for item in items)))
+    _notify(client, codec.frame(*(bytes.fromhex(item) for item in items)))
 
 
 @pytest.fixture(autouse=True)
@@ -73,13 +73,13 @@ def test_setup_knows_which_models_have_a_mattress():
 def test_every_s3_frame_comes_from_the_shared_codec():
     for row, (_, plain, wire) in S3.items():
         body = bytes.fromhex(plain)
-        assert codec.seal(body, preserve_ciphertext=True).hex() == wire, row
+        assert codec.seal(body).hex() == wire, row
 
 
 def test_s3_commands_keep_a_leading_zero_byte():
     # The app's sender drops it, which leaves the bed no whole block to decrypt.
     record = s3.heating_timer("right", time(22), time(6, 30), 0b10111, 35)
-    packet = codec.mattress_frame(record)
+    packet = codec.frame(record)
     assert packet.hex() == "aa1015004759d4cf4a0dfef576c01fa8b5ddfa66f2"
     assert codec.Notifications().feed(packet) == (((record[0], record[1:]),),)
 
@@ -285,7 +285,7 @@ async def test_reports_reach_the_entities(bed):
 async def test_sleep_readings_stay_out_of_the_log(bed, caplog):
     client, _, _ = bed
     caplog.set_level("DEBUG")
-    packet = codec.mattress_frame(bytes.fromhex("723c0f01063d100000"))
+    packet = codec.frame(bytes.fromhex("723c0f01063d100000"))
     _notify(client, packet)
     assert packet.hex() not in caplog.text and f"{len(packet)} bytes" in caplog.text
 
@@ -294,8 +294,8 @@ async def test_sleep_readings_stay_out_of_the_log(bed, caplog):
 async def test_a_support_capture_hides_sleep_readings_but_not_other_reports(hass, size):
     # Without a coordinator, as when capturing a bed by its address.
     runner = BLEDiagnosticRunner(hass, ADDRESS)
-    sleep = codec.mattress_frame(bytes.fromhex("72" + "3c0f01063d100000" * 2))
-    settings = codec.mattress_frame(bytes.fromhex("68010101"))
+    sleep = codec.frame(bytes.fromhex("72" + "3c0f01063d100000" * 2))
+    settings = codec.frame(bytes.fromhex("68010101"))
     captured = []
     for packet in (settings, sleep, settings[:10] + sleep, settings):
         runner._notifications.clear()

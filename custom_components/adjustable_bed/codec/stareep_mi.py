@@ -60,30 +60,38 @@ def _trailer(body: bytes) -> bytes:
     return bytes.fromhex(digits)[::-1]
 
 
-def frame(*elements: bytes, preserve_ciphertext: bool = False) -> bytes:
+def _message(elements: tuple[bytes, ...]) -> bytes:
     body = b"".join(bytes((len(element) + 1,)) + element for element in elements)
-    return seal(bytes((len(body) + 1,)) + body, preserve_ciphertext=preserve_ciphertext)
+    return bytes((len(body) + 1,)) + body
 
 
-def seal(
-    plain: bytes, *, preserve_ciphertext: bool = False, cipher: Cipher[modes.ECB] = _CIPHER
-) -> bytes:
-    """Encrypt plaintext that already carries its lengths. SleepyQ has its own key."""
+def _encrypt(plain: bytes, cipher: Cipher[modes.ECB]) -> bytes:
     padder = padding.PKCS7(128).padder()
     encryptor = cipher.encryptor()
-    sealed = encryptor.update(padder.update(plain) + padder.finalize()) + encryptor.finalize()
-    if preserve_ciphertext:
-        frame = _HEADER + bytes((len(sealed) + 5,)) + sealed
-        return frame + _crc(frame).to_bytes(2, "little")
-    # The app converts through an unsigned BigInteger before writing the carrier.
-    sealed = sealed.lstrip(b"\x00") or b"\x00"
-    frame = _HEADER + bytes((len(sealed) + 5,)) + sealed
-    return frame + _trailer(frame)
+    return encryptor.update(padder.update(plain) + padder.finalize()) + encryptor.finalize()
 
 
-def mattress_frame(*elements: bytes) -> bytes:
-    """Luna's Meimeng variant carries a full AES block and a two-byte CRC."""
-    return frame(*elements, preserve_ciphertext=True)
+def seal(plain: bytes, *, cipher: Cipher[modes.ECB] = _CIPHER) -> bytes:
+    """Encrypt plaintext that already carries its lengths. SleepyQ has its own key."""
+    sealed = _encrypt(plain, cipher)
+    packet = _HEADER + bytes((len(sealed) + 5,)) + sealed
+    return packet + _crc(packet).to_bytes(2, "little")
+
+
+def frame(*elements: bytes) -> bytes:
+    """Build a frame with whole cipher blocks and both checksum bytes.
+
+    The Stareep app's own sender loses leading zero bytes. That fault is not copied.
+    """
+    return seal(_message(elements))
+
+
+def app_frame(*elements: bytes) -> bytes:
+    """Build a frame as the SensAI and AI MATTRESS apps do, without leading zero bytes."""
+    # The apps convert through an unsigned BigInteger before writing the carrier.
+    sealed = _encrypt(_message(elements), _CIPHER).lstrip(b"\x00") or b"\x00"
+    packet = _HEADER + bytes((len(sealed) + 5,)) + sealed
+    return packet + _trailer(packet)
 
 
 BASE_QUERY: Final = frame(b"\x34\x00", b"\x35\x00")
