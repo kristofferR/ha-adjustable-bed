@@ -15,6 +15,7 @@ from datetime import UTC, datetime
 from scripts.wire_calls import Description, method
 
 from . import Notify, Recipe, Route, _richmat_brand_apps, _richmat_remote_apps
+from ._richmat_layouts import ALL_OFF
 
 BED_TYPES = ("richmat", "sleepmor", "longlife", *_richmat_brand_apps.BED_TYPES)
 _W1 = "0000fee9-0000-1000-8000-00805f9b34fb"
@@ -190,7 +191,7 @@ class RMControl:
             if self.motion in (0x24, 0x25):
                 delta = (1 if self.motion == 0x24 else -1) * (elapsed // 100)
                 self.angle = max(0, min(255, self.angle + delta))
-        if code == 0x6E or code in _HELD[self.product]:
+        if code in (0x6E, ALL_OFF) or code in _HELD[self.product]:
             if code in (0x24, 0x25) or self.motion in (0x24, 0x25):
                 notify(
                     self.notifier, _checked(bytes.fromhex("6e200a0103030124") + bytes([self.angle]))

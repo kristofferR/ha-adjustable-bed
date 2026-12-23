@@ -76,7 +76,7 @@ class Bed:
         elif self.selectors and frame == "6e08010178":
             self.queried = True
             notify(self.rx, bytes.fromhex("6e09010078"))
-        elif frame == self.release:
+        elif frame in (self.release, "6e01006edd"):
             self.active = None
         elif frame not in self.allowed:
             raise ValueError(f"Unexpected remote key {frame}")

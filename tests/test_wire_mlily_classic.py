@@ -354,8 +354,11 @@ def test_recorded_lease_renews_then_expires_or_stops(
             assert [(op.at_ms - start, op.payload.hex()) for op in moves] == [
                 (at, motion) for at in range(0, end, interval)
             ]
-            # Cleanup owns the release even when a scheduler STOP follows it.
+            # Cleanup owns the release. A scheduler STOP presses all off after it.
             expected = [(end + 50, release)]
+            if name == "lease:stop" and sid != "mlily_classic:6BRM:n1":  # It has other codes there.
+                key = "6e010147b7" if release == "6e01016ede" else "6e010047b6"
+                expected += [(end + 57, key), (end + 214, release)]
             assert [(op.at_ms - start, op.payload.hex()) for op in stops] == expected
 
 
@@ -380,9 +383,11 @@ def test_dyrm_one_shot_probe_releases_without_refresh(
             assert row["call"]["mode"] == "finite_probe"
             assert "renew_after_ms" not in row["call"]
             assert (row["ended_ms"], row["before_release"]) == (end, 1)
+            stop = ["47" if release == "6e" else "6e010047b6", release]
             assert [op.payload.hex() for op in trace.operations if op.command == name] == [
                 motion,
                 release,
+                *(stop if name == "lease:stop" else ()),
             ]
 
 

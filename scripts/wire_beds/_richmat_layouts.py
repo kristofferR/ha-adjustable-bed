@@ -11,6 +11,9 @@ from dataclasses import dataclass
 
 from scripts.wire_beds import Route
 
+# MotorAndMassageAllOff in the maker's library. Most remotes do not show it as a key.
+ALL_OFF = 0x47
+
 
 @dataclass(frozen=True)
 class Link:

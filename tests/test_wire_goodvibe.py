@@ -106,7 +106,11 @@ def test_sampled_leases_move_then_release(
         assert split > 1
         assert {op.payload.hex() for op in submitted[:split]} == {move}
         assert submitted[split - 1].at_ms >= row["at_ms"] + 800
-        assert {op.payload.hex() for op in submitted[split:]} == {release}
+        # The side that was chosen, and before it any other side where a position still runs.
+        after = [op.payload.hex() for op in submitted[split:]]
+        assert after[0] == after[-1] == release
+        ends = {"24", "6e01002493", "47", "6e010047b6", "6e01006edd", release}
+        assert set(after) <= (ends if end == "stop" else {release})
         assert all(op.at_ms >= row["at_ms"] + deadline for op in submitted[split:])
         readings = [
             event[_MOTOR_EVENT]["angle"]

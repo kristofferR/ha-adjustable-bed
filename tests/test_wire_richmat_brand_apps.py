@@ -66,7 +66,9 @@ def test_the_clock_is_set_where_each_app_sets_it(instant):
 def test_a_renewed_hold_repeats_until_it_expires_or_stops(sid, key, stop):
     stream = capture(sid)
     assert sent(stream, "lease:expire") == [key] * 19 + [stop]
-    assert sent(stream, "lease:stop") == [key] * 13 + [stop] * 2
+    # Position Beds has the all-off key, which Stop presses.
+    all_off = ["6e010047b6"] if sid == "position_beds" else []
+    assert sent(stream, "lease:stop") == [key] * 13 + [stop, *all_off, stop]
 
 
 def test_the_speaker_and_usb_music_follow_the_reported_state():

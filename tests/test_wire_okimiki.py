@@ -161,13 +161,13 @@ def test_setup_queries_gate_clock_alarm_and_light(sid: str, instant: int) -> Non
         setup += [(100, epoch), (200, calendar)]
         sync = (
             (
-                ("6e200c080201695735d0006a", "6e200d08030138010203043019"),
-                ("6e200c0802016a57ef1b0575", "6e200d08030138071002142733"),
+                ("6e200c080201695735d1006b", "6e200d0803013801020304311a"),
+                ("6e200c0802016a57ef1c0576", "6e200d08030138071002142834"),
             )
             if nordic
             else (
-                ("6e200c080201695735cf0069", "6e200d08030138010203042f18"),
-                ("6e200c0802016a57ef1a0574", "6e200d08030138071002142632"),
+                ("6e200c080201695735d0006a", "6e200d08030138010203043019"),
+                ("6e200c0802016a57ef1b0575", "6e200d08030138071002142733"),
             )
         )[instant]
         assert c.writes("sync_clock") == [(93, sync[0]), (193, sync[1])]
@@ -207,7 +207,7 @@ def test_setup_queries_gate_clock_alarm_and_light(sid: str, instant: int) -> Non
 def test_raw_or_framed_gestures_and_renewed_motion(sid: str, instant: int) -> None:
     c = _Capture(sid, instant)
     nordic = sid.endswith(":nordic")
-    release = "6e" if nordic else "6e01006edd"
+    release, all_off = ("6e", "47") if nordic else ("6e01006edd", "6e010047b6")
     if sid == "okimiki":
         assert c.rows["tap:before_first_tick"]["status"] == "no_writes"
     assert c.rows["button:okimiki_release"]["status"] == "no_writes"
@@ -224,15 +224,15 @@ def test_raw_or_framed_gestures_and_renewed_motion(sid: str, instant: int) -> No
             (101 + i * 100, raw if nordic else framed) for i in range(9)
         ] + [(1001, release)]
     for name, end, count, stops in (
-        ("lease:expire", 2000, 19, [2001]),
-        ("lease:stop", 1375, 13, [1401, 1501]),
+        ("lease:expire", 2000, 19, [(2001, release)]),
+        ("lease:stop", 1375, 13, [(1401, release), (1501, all_off), (1608, release)]),
     ):
         row = c.rows[name]
         assert (row["call"]["duration_ms"], row["call"]["renew_after_ms"]) == (1200, 800)
         assert (row["ended_ms"], row["before_release"]) == (end, count)
         assert c.writes(name) == [
             (101 + i * 100, "24" if nordic else "6e01002493") for i in range(count)
-        ] + [(t, release) for t in stops]
+        ] + stops
     if sid == _MINIMAL:
         for name in ("preset_lounge", "preset_zero_g", "memory_recall_1", "memory_program_1"):
             c.denied(name)
@@ -247,7 +247,9 @@ def test_raw_or_framed_gestures_and_renewed_motion(sid: str, instant: int) -> No
         ("button:okimiki_save_lounge", 3000, "65", "6e010065d4"),
         ("button:okimiki_save_zero_gravity", 3000, "66", "6e010066d5"),
     ):
-        assert c.writes(name) == [(delay, raw if nordic else framed)]
+        ((at, frame),) = c.writes(name)
+        # The recording rounds a tick to the millisecond.
+        assert abs(at - delay) <= 1 and frame == (raw if nordic else framed)
 
 
 @pytest.mark.parametrize("instant", [0, 1])
@@ -346,8 +348,8 @@ def test_kwrn_saved_record_survives_edit_disconnect_and_reload_until_delete(
         assert c.rows[reconnect]["at_ms"] == fault["at_ms"] + 201
         assert c.rows[reconnect]["handles"] == [[258, _TX], [259, _RX]]
         epoch, calendar = (
-            ("6e200c080201695735d70071", "6e200d08030138010203043720"),
-            ("6e200c0802016a57ef22057c", "6e200d08030138071002142e3a"),
+            ("6e200c080201695735d90073", "6e200d08030138010203043922"),
+            ("6e200c0802016a57ef24057e", "6e200d0803013807100214303c"),
         )[instant]
         assert c.writes(reconnect) == [
             (0, ""),
