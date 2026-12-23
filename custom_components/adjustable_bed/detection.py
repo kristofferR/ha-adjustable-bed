@@ -329,6 +329,7 @@ from .const import (
     BED_TYPE_SYMPHONY_SLEEP,
     BED_TYPE_TALY,
     BED_TYPE_TEMPUR_CHINA,
+    BED_TYPE_TERALIFE,
     BED_TYPE_TIMOTION_AHF,
     BED_TYPE_TITAN_ENSO,
     BED_TYPE_TOPCARE,
@@ -587,6 +588,7 @@ from .profiles.smart_sleep import advertisement as smart_sleep_advertisement
 from .profiles.smart_zone_bed import solaire_name
 from .profiles.smartlife import MOBILE_APPS as SMARTLIFE_APPS
 from .profiles.sophie import accepts_name as accepts_sophie_name
+from .profiles.teralife import TERALIFE
 from .profiles.vibrasonic import matches as vibrasonic_matches
 from .profiles.vivasleep import accepts_name as vivasleep_accepts_name
 from .profiles.vmatbasic import manufacturer_payload_matches
@@ -1208,6 +1210,7 @@ BED_TYPE_DISPLAY_NAMES: dict[str, str] = {
     BED_TYPE_VITAPUR_RISEPRO: "Vitapur RisePro app",
     BED_TYPE_SMART_BED_LEA: "Smart Bed and Smart Bed LEA apps",
     BED_TYPE_NEUMA: "Neuma By Duroflex",
+    BED_TYPE_TERALIFE: "Teralife app (Bioquantico massage mattress)",
     BED_TYPE_PROGRESSIVE_SLEEP: "Progressive Sleep app",
     BED_TYPE_DREAMOTION_SMART: "Dreamotion Smart (DreamMotion Pro app)",
     BED_TYPE_VINDO: "Vindö (Carpe Diem Beds)",
@@ -2184,6 +2187,8 @@ def _detect_with_first_pass(
         getattr(service_info.device, "name", None), advertised_local_name(service_info)
     ):
         return DetectionResult(BED_TYPE_NEUMA, 1.0, ["service:neuma", "name:neuma"])
+    if first.name(BED_TYPE_TERALIFE) and service_info.name == TERALIFE.name:
+        return DetectionResult(BED_TYPE_TERALIFE, 0.9, ["name:teralife"])
     if first.service(BED_TYPE_AIRELOOM_ADAPT):
         return DetectionResult(BED_TYPE_AIRELOOM_ADAPT, 0.3, ["service:aireloom_adapt"])
     if first.name(BED_TYPE_AUTO_PILOT_2):

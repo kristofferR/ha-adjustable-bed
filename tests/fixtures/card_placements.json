@@ -572,6 +572,30 @@
  "binary_sensor:taly_child_lock": {
   "card_section": "hidden"
  },
+ "binary_sensor:teralife_a_zone_1_active": {
+  "card_section": "hidden"
+ },
+ "binary_sensor:teralife_a_zone_2_active": {
+  "card_section": "hidden"
+ },
+ "binary_sensor:teralife_a_zone_3_active": {
+  "card_section": "hidden"
+ },
+ "binary_sensor:teralife_a_zone_4_active": {
+  "card_section": "hidden"
+ },
+ "binary_sensor:teralife_b_zone_1_active": {
+  "card_section": "hidden"
+ },
+ "binary_sensor:teralife_b_zone_2_active": {
+  "card_section": "hidden"
+ },
+ "binary_sensor:teralife_b_zone_3_active": {
+  "card_section": "hidden"
+ },
+ "binary_sensor:teralife_b_zone_4_active": {
+  "card_section": "hidden"
+ },
  "binary_sensor:tsi_rfp_music_massage": {
   "card_section": "massage"
  },
@@ -5014,6 +5038,15 @@
   "card_role": "up",
   "card_motor": "t_flat"
  },
+ "button:teralife_a_timer": {
+  "card_section": "massage"
+ },
+ "button:teralife_b_timer": {
+  "card_section": "massage"
+ },
+ "button:teralife_both_timer": {
+  "card_section": "massage"
+ },
  "button:thighs_down": {
   "card_section": "motors",
   "card_role": "down",
@@ -7495,6 +7528,24 @@
  },
  "number:symphony_prompt_volume": {
   "card_section": "utility"
+ },
+ "number:teralife_a_intensity": {
+  "card_section": "massage"
+ },
+ "number:teralife_a_program": {
+  "card_section": "massage"
+ },
+ "number:teralife_a_speed": {
+  "card_section": "massage"
+ },
+ "number:teralife_b_intensity": {
+  "card_section": "massage"
+ },
+ "number:teralife_b_program": {
+  "card_section": "massage"
+ },
+ "number:teralife_b_speed": {
+  "card_section": "massage"
  },
  "number:thrivesleep_light_seconds": {
   "card_section": "lighting"
@@ -10779,6 +10830,15 @@
  "sensor:taly_water_temperature": {
   "card_section": "hidden"
  },
+ "sensor:teralife_a_remaining": {
+  "card_section": "massage"
+ },
+ "sensor:teralife_b_remaining": {
+  "card_section": "massage"
+ },
+ "sensor:teralife_quantilife_frequency": {
+  "card_section": "hidden"
+ },
  "sensor:thrivesleep": {
   "card_section": "hidden"
  },
@@ -11757,6 +11817,42 @@
  },
  "switch:taly_temperature_power": {
   "card_section": "climate"
+ },
+ "switch:teralife_a_power": {
+  "card_section": "massage"
+ },
+ "switch:teralife_a_zone_1": {
+  "card_section": "massage"
+ },
+ "switch:teralife_a_zone_2": {
+  "card_section": "massage"
+ },
+ "switch:teralife_a_zone_3": {
+  "card_section": "massage"
+ },
+ "switch:teralife_a_zone_4": {
+  "card_section": "massage"
+ },
+ "switch:teralife_b_power": {
+  "card_section": "massage"
+ },
+ "switch:teralife_b_zone_1": {
+  "card_section": "massage"
+ },
+ "switch:teralife_b_zone_2": {
+  "card_section": "massage"
+ },
+ "switch:teralife_b_zone_3": {
+  "card_section": "massage"
+ },
+ "switch:teralife_b_zone_4": {
+  "card_section": "massage"
+ },
+ "switch:teralife_both_power": {
+  "card_section": "massage"
+ },
+ "switch:teralife_quantilife": {
+  "card_section": "utility"
  },
  "switch:thrivesleep_anti_snore": {
   "card_section": "utility"

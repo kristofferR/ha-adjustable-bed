@@ -286,6 +286,7 @@ _STANDALONE_ONLY_APP_NAMES: Final = {
     "myisense_pump": "myisense mattress pump",
     "ahb_mybed_pump": "AHB MyBed mattress pump",
     "neuma": "Neuma By Duroflex",
+    "teralife": "Teralife",
     BED_TYPE_ORMATEK_SMARTBED: "OrmatekSmartBed",
     "taly": "Taly Sleep",
     BED_TYPE_DUROFLEX_WAVE: "Duroflex Wave",

@@ -183,6 +183,7 @@ open its guide. Each guide says whether the bed has been tested.
 | [SUTA](docs/beds/suta.md) | [King Koil](docs/beds/suta.md#king-koil-suta), SUTA Smart Home, [trueMotion](docs/beds/suta.md#truemotion), [Zinus智能](docs/beds/suta.md#zinus-m666) | King Koil, SUTA, Zinus |
 | [Taly Sleep](docs/beds/taly.md) | Taly Sleep | Sealy, Taly Sleep, Trimix |
 | [Tempur Sleeptracker-AI](docs/beds/sleeptracker.md) | Sleeptracker-AI | ActiveBreeze, Tempur ProSmart |
+| [Teralife](docs/beds/teralife.md) | Teralife | Teralife / Bioquantico massage mattress |
 | [TiMOTION AHF](docs/beds/timotion-ahf.md) | TiMOTION AHF | TiMOTION |
 | [TSI RFP](docs/beds/tsi-rfp.md) | TSI RFP | TSI RFP |
 | [Vibradorm](docs/beds/vibradorm.md) | [Caresse Diamant](docs/beds/vibradorm.md#caresse-and-werkmeister), [Froli Control](docs/beds/vibradorm.md#froli-control), [Lattoflex](docs/beds/vibradorm.md#lattoflex), [V-MAT Basic](docs/beds/vibradorm.md#v-mat-basic), Vibradorm remotes, [VMAT](docs/beds/vibradorm.md#vmat), [Werkmeister](docs/beds/vibradorm.md#caresse-and-werkmeister) | Caresse, Lattoflex, Vibradorm, Werkmeister |

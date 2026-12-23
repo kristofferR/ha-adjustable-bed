@@ -218,6 +218,7 @@ Devices & services > Adjustable Bed** and choose **Reconfigure**.
 | Tempur | [Keeson](beds/keeson.md) |
 | Tempur ProSmart / ProSmart Air | [Tempur Sleeptracker-AI](beds/sleeptracker.md) |
 | Tempur-Pedic | [Linak](beds/linak.md) |
+| Teralife | [Teralife](beds/teralife.md) |
 | The Brick | [Remacro](beds/remacro.md) |
 | Thomas Cole | [Thomas Cole Sleep](beds/richmat.md#thomas-cole-sleep) |
 | TiMOTION | [TiMOTION AHF](beds/timotion-ahf.md) |
@@ -267,6 +268,7 @@ diagnostics, often points to its family:
 - `VMAT*` → Vibradorm
 - `SUTA-*` → [SUTA Smart Home](beds/suta.md)
 - `AHF*` → TiMOTION AHF
+- `Bioquantico` (exact name) → [Teralife](beds/teralife.md)
 - `Limoss*`, `Stawett*` → Limoss
 - `OKIN-BLE*` → [Malouf / Lucid](beds/malouf.md) or another Okin family; setup asks which
 - `Rize*` → Often [DewertOkin](beds/okin-nframe.md#dewertokin), but `Mouselet*` devices are [Kaidi](beds/kaidi.md)
