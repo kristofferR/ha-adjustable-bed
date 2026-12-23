@@ -108,7 +108,8 @@ class MokPlanetController(BedController):
         client = self.client
         if client is not None and client.is_connected:
             notifier = _characteristic(client, codec.NOTIFY_SERVICE, codec.NOTIFY)
-            async with self._ble_lock:
+            # A stalled link must not hold up the STOP that waits for a new one.
+            async with self._ble_lock, asyncio.timeout(_WRITE_TIMEOUT):
                 await client.stop_notify(notifier)
 
     def on_disconnect(self) -> None:
@@ -228,6 +229,7 @@ class MokPlanetController(BedController):
         owed = self._session.owed
         if request not in owed:
             owed.append(request)
+        client = self.client
         try:
             await self._send_owed(track=track)
             return
@@ -235,12 +237,8 @@ class MokPlanetController(BedController):
             _LOGGER.debug("Could not stop on the original link, reconnecting", exc_info=True)
         try:
             # A new connection starts by sending what is owed.
-            if not await self._coordinator.async_ensure_connected(reset_timer=False):
-                raise BedNotConnectedError
+            controller = await self.reconnect_to_stop(client)
             if owed:
-                controller = self._coordinator.controller
-                if controller is None:
-                    raise BedNotConnectedError
                 await require_controller(controller, MokPlanetController)._send_owed(track=False)
         except (BleakError, OSError) as err:
             raise BedNotConnectedError("bed_stop_unconfirmed") from err
