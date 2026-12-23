@@ -252,7 +252,10 @@ def build(route: Route) -> Recipe | None:
     else:
         notifier = writer if "notify" in writer_flags else nominal_rx
 
-    six_brm = route.variant.lower() == "6brm"
+    # 6BRM to 6FRM share the head keys whose single-byte codes are their own.
+    six_brm = route.variant.lower() == "6brm" or (route.bed_type, route.variant) == (
+        "goodvibe", "selector-0004",
+    )
     lumbar = route.bed_type == "galaxy" and route.variant == "Y6RM"
     motor = (
         (0x34, 0x37) if six_brm and service == _NORDIC else (0x3F, 0x40) if lumbar else (0x24, 0x25)
