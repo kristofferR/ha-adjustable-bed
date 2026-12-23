@@ -945,7 +945,7 @@ def pump(controller):
     sent: list[tuple[str, int]] = []
     status = ("161641a54c584e41a54c920f4120203434000000", "00000100010044580f")
     ack = ("161651a54c584e51a54c9b0015d6",)
-    fake = SimpleNamespace(sent=sent, start=0)
+    fake = SimpleNamespace(sent=sent, start=0, lost=0)
     written = bytearray()
 
     def notify(data: str) -> None:
@@ -959,6 +959,8 @@ def pump(controller):
         written.clear()
         loop = asyncio.get_running_loop()
         sent.append((payload.decode() or "status", round(loop.time() * 1000) - fake.start))
+        if len(sent) == fake.lost:
+            return
         for index, part in enumerate(status if node == 0x42 else ack):
             loop.call_later(0.100 + 0.020 * index, notify, part)
 
@@ -977,6 +979,20 @@ async def test_half_received_status_does_not_swallow_the_stop_answer(controller,
             await status
         await controller._stop_sides(("right", "left"))
     assert pump.sent == [("status", 0), ("MFHR110", 110), ("MFHL110", 210)]
+
+
+async def test_late_position_answer_does_not_confirm_a_lost_stop(controller, pump):
+    """Both commands get the same answer, and a halt the base missed must be repeated."""
+    pump.lost = 2
+    with virtual_clock():
+        pump.start = round(asyncio.get_running_loop().time() * 1000)
+        position = asyncio.create_task(controller._se_write("MFUL", b"90_0"))
+        await asyncio.sleep(0.050)
+        position.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await position
+        await controller._stop_side("left")
+    assert pump.sent == [("MFUL90_0", 0), ("MFHL110", 50), ("MFHL110", 950)]
 
 
 async def test_long_read_select_rejects_error_selector(controller):
@@ -1068,7 +1084,7 @@ async def test_pump_cleanup_uses_fresh_token(controller):
 
 
 async def test_busy_pump_cleanup_deadline_releases_request_state(controller):
-    def reply_busy(raw, *, cancel_event=None, track_command_write=True):
+    def reply_busy(raw, **_options):
         request = controller._parse_frame(raw)
         response = controller._build_frame(
             command_type=2,
