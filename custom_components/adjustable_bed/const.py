@@ -685,8 +685,15 @@ BED_TYPE_TRANQUIL: Final = "tranquil"  # Explicit Jordan's Tranquil app profile
 BED_TYPE_GALAXY: Final = "galaxy"
 BED_TYPE_SLEEPMOR: Final = "sleepmor"
 BED_TYPE_LONGLIFE: Final = "longlife"
+BED_TYPE_NISCO_BASE: Final = "nisco_base"
+BED_TYPE_POSITION_BEDS: Final = "position_beds"
+BED_TYPE_VELOCITY_SLEEP: Final = "velocity_sleep"
+BED_TYPE_PERDORMIRE: Final = "perdormire"
 # Brands of one Richmat remote app: profiles/richmat_remote_apps.py.
-RICHMAT_REMOTE_APPS: Final = (BED_TYPE_SLEEPMOR, BED_TYPE_LONGLIFE)
+RICHMAT_REMOTE_APPS: Final = (
+    BED_TYPE_SLEEPMOR, BED_TYPE_LONGLIFE, BED_TYPE_NISCO_BASE, BED_TYPE_POSITION_BEDS,
+    BED_TYPE_VELOCITY_SLEEP, BED_TYPE_PERDORMIRE,
+)
 BED_TYPE_GOODVIBE: Final = "goodvibe"
 BED_TYPE_MLILY: Final = "mlily"
 BED_TYPE_MAJESTICHOME: Final = "majestichome"

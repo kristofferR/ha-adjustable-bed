@@ -162,7 +162,7 @@ Devices & services > Adjustable Bed** and choose **Reconfigure**.
 | NeomotionF | [NeomotionF](beds/jiecang.md#neomotionf) |
 | Nerum | [Nerum](beds/nerum.md) |
 | NipponBrasil | [NipponBrasil](beds/ativita.md#nipponbrasil) |
-| Nisco | [Nisco](beds/richmat.md#nisco) |
+| Nisco | [Nisco](beds/richmat.md#nisco), [Nisco Base](beds/richmat.md#nisco-base) |
 | NORA_CON / NORACON | [Okin](beds/okin-nframe.md) |
 | Nordic-Ergo | [Nordic-Ergo](beds/richmat.md#nordic-ergo) |
 | OCTO | [OCTO Smart Control](beds/octo.md), [OCTO-Intelligent Home](beds/octo-star2.md#octo-intelligent-home) |
@@ -174,11 +174,13 @@ Devices & services > Adjustable Bed** and choose **Reconfigure**.
 | Ormatek | [Sleep Smarter](beds/sleep-smarter.md), [OrmatekSmartBed](beds/okin-nframe.md#ormateksmartbed), [OrmatekTechnoSmart](beds/keeson.md#ormatek-technosmart) |
 | Ortho-Well | [Ortho-Well](beds/orthowell.md#ortho-well), [OrthoWell Smart](beds/orthowell.md#orthowell-smart) |
 | Paramount | [Active Sleep](beds/active-sleep.md), [Paramount](beds/paramount.md) |
+| Perdormire (普托米亚) iCare | [Perdormire](beds/richmat.md#perdormire) |
 | Perfect Spine | [Perfect Spine BTvibro](beds/btvibro.md#massage-mattress-apps) |
 | Personal Comfort | [Personal Comfort](beds/personal-comfort.md), [version 1.6 of the app](beds/air-pedic.md#personal-comfort-16) |
 | Photon | [Photon BTvibro](beds/btvibro.md#massage-mattress-apps) |
 | Plenosono | [Plenosono](beds/ativita.md#plenosono) |
 | PMT | [PMT](beds/octo-star2.md#pmt) |
+| Position Beds | [Position Beds](beds/richmat.md#position-beds) |
 | Power Bob | [MotoSleep / Power Bob](beds/motomotion.md#motosleep-and-power-bob-family), [Okin CST](beds/okin-nframe.md#okin-cst), [Power Bob Base](beds/richmat.md#power-bob-base), [Power Bob Plus](beds/lowrider.md#power-bob-plus), [Power Bob Ultra](beds/okin-5a.md#power-bob-ultra) |
 | Probel | [Probel Controle](beds/ativita.md#probel-controle) |
 | Prodigy 4 | [Leggett & Platt](beds/leggett-platt.md) |
@@ -257,6 +259,7 @@ Devices & services > Adjustable Bed** and choose **Reconfigure**.
 | TSC | [TSC SensAI Mattress](beds/stareep.md#tsc-sensai-mattress) |
 | TSI RFP | [TSI RFP](beds/tsi-rfp.md) |
 | Ultra Series | [Leggett & Platt](beds/leggett-platt.md) |
+| Velocity Sleep VIP 3.0 | [Velocity Sleep](beds/richmat.md#velocity-sleep) |
 | Vibra Sonic | [Beyond Sleep](beds/beyond-sleep.md#beyond-sleep-app), [vibrasonic](beds/beyond-sleep.md#vibrasonic-app) |
 | Vibradorm | [Vibradorm](beds/vibradorm.md) |
 | Vida Mais | [Vida Mais](beds/ativita.md#vida-mais) |

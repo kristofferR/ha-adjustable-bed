@@ -1364,7 +1364,7 @@ _VARIANT_KINDS: Final[dict[tuple[str, str], DeviceKind]] = {
         for kind, products in (
             (DeviceKind.SEAT, richmat_remote_apps.SEATS), (DeviceKind.LIFT, richmat_remote_apps.STANDS),
         )
-        for product in products
+        for product in products & richmat_remote_apps.products(app).keys()
     },
     # A receiver used only for the powered waist pad.
     ("richmat_thomas", "model_waist"): DeviceKind.MATTRESS,
@@ -1452,7 +1452,12 @@ def _route_traits(resolved: str, protocol_variant: str | None) -> BedTraits:
     if resolved in RICHMAT_REMOTE_APPS:
         remote = richmat_remote_apps.products(resolved).get(protocol_variant or "")
         # Only a few products have a key that moves both sides at once.
-        return replace(traits, single_address_native_both=remote is not None and remote.sides == 3)
+        traits = replace(traits, single_address_native_both=remote is not None and remote.sides == 3)
+        if richmat_remote_apps.pages(resolved, protocol_variant or "").travel:
+            return replace(
+                traits, no_angle_feedback=False, position_feedback=True, percentage_positions=True
+            )
+        return traits
     if resolved == BED_TYPE_RICHMAT_APP:
         from .profiles.richmat import GARVEE_VARIANT
 

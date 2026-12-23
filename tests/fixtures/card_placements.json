@@ -4032,6 +4032,26 @@
   "card_role": "up",
   "card_motor": "richmat_remote_firmness_4"
  },
+ "button:richmat_remote_knee_down": {
+  "card_section": "motors",
+  "card_role": "down",
+  "card_motor": "richmat_remote_knee"
+ },
+ "button:richmat_remote_knee_up": {
+  "card_section": "motors",
+  "card_role": "up",
+  "card_motor": "richmat_remote_knee"
+ },
+ "button:richmat_remote_left_lumbar_down": {
+  "card_section": "motors",
+  "card_role": "down",
+  "card_motor": "richmat_remote_left_lumbar"
+ },
+ "button:richmat_remote_left_lumbar_up": {
+  "card_section": "motors",
+  "card_role": "up",
+  "card_motor": "richmat_remote_left_lumbar"
+ },
  "button:richmat_remote_leg_rest_down": {
   "card_section": "motors",
   "card_role": "down",
@@ -4072,6 +4092,16 @@
   "card_role": "up",
   "card_motor": "richmat_remote_monitor"
  },
+ "button:richmat_remote_right_lumbar_down": {
+  "card_section": "motors",
+  "card_role": "down",
+  "card_motor": "richmat_remote_right_lumbar"
+ },
+ "button:richmat_remote_right_lumbar_up": {
+  "card_section": "motors",
+  "card_role": "up",
+  "card_motor": "richmat_remote_right_lumbar"
+ },
  "button:richmat_remote_seat_tilt_down": {
   "card_section": "motors",
   "card_role": "down",
@@ -4081,6 +4111,16 @@
   "card_section": "motors",
   "card_role": "up",
   "card_motor": "richmat_remote_seat_tilt"
+ },
+ "button:richmat_remote_shoulder_down": {
+  "card_section": "motors",
+  "card_role": "down",
+  "card_motor": "richmat_remote_shoulder"
+ },
+ "button:richmat_remote_shoulder_up": {
+  "card_section": "motors",
+  "card_role": "up",
+  "card_motor": "richmat_remote_shoulder"
  },
  "button:richmat_remote_upper_arm_down": {
   "card_section": "motors",
@@ -6248,6 +6288,14 @@
   "card_section": "motors",
   "card_motor": "richmat_remote_firmness_4"
  },
+ "cover:richmat_remote_knee": {
+  "card_section": "motors",
+  "card_motor": "richmat_remote_knee"
+ },
+ "cover:richmat_remote_left_lumbar": {
+  "card_section": "motors",
+  "card_motor": "richmat_remote_left_lumbar"
+ },
  "cover:richmat_remote_leg_rest": {
   "card_section": "motors",
   "card_motor": "richmat_remote_leg_rest"
@@ -6264,9 +6312,17 @@
   "card_section": "motors",
   "card_motor": "richmat_remote_monitor_lift"
  },
+ "cover:richmat_remote_right_lumbar": {
+  "card_section": "motors",
+  "card_motor": "richmat_remote_right_lumbar"
+ },
  "cover:richmat_remote_seat_tilt": {
   "card_section": "motors",
   "card_motor": "richmat_remote_seat_tilt"
+ },
+ "cover:richmat_remote_shoulder": {
+  "card_section": "motors",
+  "card_motor": "richmat_remote_shoulder"
  },
  "cover:richmat_remote_upper_arm": {
   "card_section": "motors",
@@ -7411,6 +7467,14 @@
   "card_section": "motors",
   "card_motor": "pillow"
  },
+ "number:richmat_remote_knee_position": {
+  "card_section": "motors",
+  "card_motor": "richmat_remote_knee"
+ },
+ "number:richmat_remote_shoulder_position": {
+  "card_section": "motors",
+  "card_motor": "richmat_remote_shoulder"
+ },
  "number:richmat_resource_lamp_timeout": {
   "card_section": "lighting"
  },
@@ -8450,6 +8514,15 @@
  },
  "select:richmat_mh_waist_right_pressure": {
   "card_section": "massage"
+ },
+ "select:richmat_remote_light_effect": {
+  "card_section": "lighting"
+ },
+ "select:richmat_remote_light_therapy": {
+  "card_section": "lighting"
+ },
+ "select:richmat_remote_sound_therapy": {
+  "card_section": "audio"
  },
  "select:rize_home_source": {
   "card_section": "utility"
@@ -12080,6 +12153,9 @@
  },
  "switch:reverie_pairlink_massage_rhythm": {
   "card_section": "massage"
+ },
+ "switch:richmat_remote_usb_music": {
+  "card_section": "audio"
  },
  "switch:rize_home_motion": {
   "card_section": "utility"

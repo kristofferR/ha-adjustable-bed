@@ -14034,7 +14034,10 @@ class AdjustableBedOptionsFlow(
                     del schema_dict[marker]
 
         # Angle limits apply to beds that report angles, not percentages.
-        if not bed_traits(bed_type).percentage_positions and has_position_feedback:
+        reports_percentages = any(
+            bed_traits(bed_type, variant).percentage_positions for variant in (None, form_variant)
+        )
+        if has_position_feedback and not reports_percentages:
             schema_dict.update(fields(*_ANGLE_LIMITS))
 
         if user_input is not None:

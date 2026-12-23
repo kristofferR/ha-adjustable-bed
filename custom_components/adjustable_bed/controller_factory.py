@@ -750,6 +750,8 @@ _BUILDERS: Final[dict[str, _BuilderSpec]] = {
     BED_TYPE_GMMOTOR: _BuilderSpec("gmmotor.controller"),
     BED_TYPE_GALAXY: _BuilderSpec("galaxy.controller"),
     **dict.fromkeys(RICHMAT_REMOTE_APPS, _BuilderSpec("rmcontrol.apps")),
+    # These two apps also have speaker, therapy and light strip pages.
+    **dict.fromkeys(("nisco_base", "perdormire"), _BuilderSpec("rmcontrol.pages")),
     BED_TYPE_GOODVIBE: _BuilderSpec("goodvibe.controller"),
     BED_TYPE_MLILY: _BuilderSpec("mlily"),
     "majestichome": _BuilderSpec("majestichome.controller"),

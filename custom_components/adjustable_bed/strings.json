@@ -5356,6 +5356,30 @@
       "richmat_remote_firmness_4_down": {
         "name": "Firmness 4 down"
       },
+      "richmat_remote_knee_up": {
+        "name": "Knee up"
+      },
+      "richmat_remote_knee_down": {
+        "name": "Knee down"
+      },
+      "richmat_remote_shoulder_up": {
+        "name": "Shoulder up"
+      },
+      "richmat_remote_shoulder_down": {
+        "name": "Shoulder down"
+      },
+      "richmat_remote_left_lumbar_up": {
+        "name": "Left lumbar up"
+      },
+      "richmat_remote_left_lumbar_down": {
+        "name": "Left lumbar down"
+      },
+      "richmat_remote_right_lumbar_up": {
+        "name": "Right lumbar up"
+      },
+      "richmat_remote_right_lumbar_down": {
+        "name": "Right lumbar down"
+      },
       "richmat_app_tilt2_up": {
         "name": "Tilt 2 up"
       },
@@ -7586,6 +7610,18 @@
       },
       "richmat_remote_firmness_4": {
         "name": "Firmness 4"
+      },
+      "richmat_remote_knee": {
+        "name": "Knee"
+      },
+      "richmat_remote_shoulder": {
+        "name": "Shoulder"
+      },
+      "richmat_remote_left_lumbar": {
+        "name": "Left lumbar"
+      },
+      "richmat_remote_right_lumbar": {
+        "name": "Right lumbar"
       }
     },
     "sensor": {
@@ -11810,6 +11846,9 @@
       "mattress_buzzer": {
         "name": "Pad buzzer"
       },
+      "richmat_remote_usb_music": {
+        "name": "USB music"
+      },
       "btvibro_massage": {
         "name": "Massage"
       },
@@ -12992,6 +13031,12 @@
       },
       "lumbar_position": {
         "name": "Lumbar position"
+      },
+      "richmat_remote_knee_position": {
+        "name": "Knee position"
+      },
+      "richmat_remote_shoulder_position": {
+        "name": "Shoulder position"
       },
       "auxiliary_1_position": {
         "name": "Auxiliary 1 position"
@@ -15416,6 +15461,37 @@
           "left": "Left",
           "right": "Right",
           "both": "Both"
+        }
+      },
+      "richmat_remote_sound_therapy": {
+        "name": "Sound therapy",
+        "state": {
+          "off": "Off",
+          "white_noise": "White noise",
+          "pink_noise": "Pink noise",
+          "brown_noise": "Brown noise"
+        }
+      },
+      "richmat_remote_light_therapy": {
+        "name": "Light therapy",
+        "state": {
+          "off": "Off",
+          "warm": "Warm",
+          "neutral": "Neutral",
+          "cool": "Cool"
+        }
+      },
+      "richmat_remote_light_effect": {
+        "name": "Light effect",
+        "state": {
+          "cycling": "Cycling",
+          "flowing_water": "Flowing water",
+          "multicolor": "Multicolor",
+          "breathe": "Breathe",
+          "energy": "Energy",
+          "rhythm": "Rhythm",
+          "spectrum": "Spectrum",
+          "scroll": "Scroll"
         }
       },
       "onlysnore_intervention": {
@@ -25992,6 +26068,15 @@
     "richmat_remote_control": {
       "message": "This bed model does not have that control."
     },
+    "richmat_remote_speaker": {
+      "message": "The bed did not say on this connection that it has a speaker. Try again."
+    },
+    "richmat_remote_therapy": {
+      "message": "The bed did not answer the question that opens its therapy controls. Try again."
+    },
+    "richmat_remote_light": {
+      "message": "The bed did not answer the question that opens its light controls. Try again."
+    },
     "richmat_remote_side": {
       "message": "This bed model cannot be controlled for that side."
     },
@@ -26915,7 +27000,11 @@
         "super_colchones": "Super Colchones app",
         "dynasty": "Dynasty DM9000 app",
         "sleepmor": "SleepMor app",
-        "longlife": "朗乐福智能床 (Longlife) app"
+        "longlife": "朗乐福智能床 (Longlife) app",
+        "nisco_base": "Nisco Base app",
+        "position_beds": "Position Beds app",
+        "velocity_sleep": "Velocity Sleep app",
+        "perdormire": "普托米亚 (Perdormire) app"
       }
     },
     "setup_start": {
