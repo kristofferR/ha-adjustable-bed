@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+from collections import Counter
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 from datetime import datetime
@@ -52,13 +53,22 @@ class Memory:
     # When a check last finished, and when the unfinished one began.
     checked: float | None = None
     begun: float = 0.0
-    failures: int = 0
     count: int = 0
     downloads: dict[int, Download] = field(default_factory=dict)
+    # Requests left unanswered, by report number; 0 is the count.
+    silences: Counter[int] = field(default_factory=Counter)
 
-    def start_over(self) -> None:
-        self.failures = self.count = 0
+    def start_over(self, count: int = 0) -> None:
+        self.count = count
         self.downloads.clear()
+        self.silences.clear()
+
+    def given_up(self, number: int) -> bool:
+        return self.silences[number] >= _TRIES
+
+
+class _GiveWay(Exception):
+    """A command or Stop waits for the link, or this read's time is up."""
 
 
 class NightReader:
@@ -77,7 +87,7 @@ class NightReader:
         self._sized: set[tuple[int, int]] = set()
         self._asked: Request | None = None
         self._reply: Reply | None = None
-        # Whether the check that runs left a request without an answer.
+        # Whether the read that runs left a request without an answer.
         self._silent = False
 
     def receive(self, value: object) -> None:
@@ -104,7 +114,12 @@ class NightReader:
         asked = end is None
         if end is None:
             end = loop.time() + ASKED_BUDGET_S
-        for bed, (side, memory) in enumerate(self._sleepers.items()):
+        self._silent = False
+        # One who stayed silent goes last, so that a pass gets to the others.
+        sleepers = sorted(
+            enumerate(self._sleepers.items()), key=lambda item: item[1][1].silences.total()
+        )
+        for bed, (side, memory) in sleepers:
             now = loop.time()
             if not asked and memory.checked is not None and now - memory.checked < CHECK_EVERY_S:
                 continue
@@ -112,35 +127,42 @@ class NightReader:
                 # Too old to go on with: the device may have stored another night.
                 memory.start_over()
                 memory.begun = now
-            self._silent = False
-            finished = await self._check(link, bed, side, memory, end)
+            try:
+                finished = await self._check(link, bed, side, memory, end)
+            except _GiveWay:
+                break
             if finished:
                 memory.start_over()
                 memory.begun = -CHECK_EVERY_S
                 memory.checked = loop.time()
-            if not finished or self._silent:
-                return not self._silent
-        return True
+        return not self._silent
 
     async def _check(
         self, link: Link, bed: int, side: state.Sleeper, memory: Memory, end: float
     ) -> bool:
-        """Read one sleeper's latest report unless it is the one already held."""
+        """Show one sleeper's latest report unless it is the one already held.
+
+        True once nothing is left to ask. A silent end gets its tries over the next
+        passes, and corrects the night shown meanwhile if its own began later.
+        """
         reply = await self._ask(link, Request(Ask.COUNT, bed), memory, end)
         if reply is None:
-            return self._given_up(memory)
+            return memory.given_up(0)
         count = reply.amount or 0
         if count != memory.count:
-            memory.downloads.clear()
-            memory.count = count
+            memory.start_over(count)
         if count < 1:
             return True
         # No app shows which end is the newest, so the start of both decides.
+        ends = dict.fromkeys((count, 1))
+        silent = {number for number in ends if memory.given_up(number)}
         found = []
-        for number in dict.fromkeys((count, 1)):
+        for number in ends:
+            if number in silent:
+                continue
             if not await self._load(link, bed, number, memory, end, whole=False):
-                return self._given_up(memory)
-            if (load := memory.downloads.get(number)) is not None:
+                silent.add(number)
+            elif (load := memory.downloads.get(number)) is not None:
                 found.append((wire.in_bed_time(load.text) or 0, load))
         held = None if memory.night is None else wire.number(memory.night["inbedTime"])
         latest = dt_util.utcnow().timestamp() + 86400
@@ -152,11 +174,7 @@ class NightReader:
                 # A night from the future would hide every real one after it.
                 continue
             if not await self._load(link, bed, load.number, memory, end, whole=True):
-                if not self._given_up(memory):
-                    return False
-                # Silent part way: of no use, so the other end gets its turn.
-                load.text, load.done = "", True
-                memory.failures = 0
+                silent.add(load.number)
                 continue
             night = wire.parse_report(
                 load.text, bed, load.size, strict=self._bed.app.report_strict
@@ -165,12 +183,15 @@ class NightReader:
                 memory.night = {name: night[name] for name in _KEPT if name in night}
                 self._publish(side, memory.night)
                 break
-        return True
+        return all(memory.given_up(number) for number in silent)
 
     async def _load(
         self, link: Link, bed: int, number: int, memory: Memory, end: float, *, whole: bool
     ) -> bool:
-        """Get a report's start, or all of it. A report of no use leaves no download."""
+        """Get a report's start, or all of it; False without an answer.
+
+        A report of no use leaves no download.
+        """
         load = memory.downloads.get(number)
         if load is None or (bed, number) not in self._sized:
             reply = await self._ask(link, Request(Ask.SIZE, bed, number), memory, end)
@@ -198,17 +219,13 @@ class NightReader:
                 return True
         return True
 
-    def _given_up(self, memory: Memory) -> bool:
-        """Whether a silent device ends this check until the next one is due."""
-        return memory.failures >= _TRIES
-
     async def _ask(
         self, link: Link, request: Request, memory: Memory, end: float
     ) -> Reply | None:
-        """Send one request and wait for its reply; None when this read must stop here."""
+        """Send one request and wait for its reply; None without one."""
         assert self._target is not None
         if self._gives_way() or asyncio.get_running_loop().time() >= end:
-            return None
+            raise _GiveWay
         self._asked, self._reply = request, None
         try:
             answered = await self._bed.exchange(
@@ -218,12 +235,14 @@ class NightReader:
             reply = self._reply
         finally:
             self._asked = self._reply = None
-        if reply is None and not answered:
-            memory.failures += 1
+        if reply is None:
+            if answered:
+                raise _GiveWay
+            memory.silences[request.number or 0] += 1
             self._silent = True
-        elif reply is not None and request.ask is Ask.DATA:
-            # Only progress counts: every try starts with a count that may succeed.
-            memory.failures = 0
+        elif request.ask is not Ask.SIZE:
+            # A size may come every time without a single part after it.
+            del memory.silences[request.number or 0]
         return reply
 
     def _gives_way(self) -> bool:

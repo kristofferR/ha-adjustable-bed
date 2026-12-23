@@ -413,11 +413,130 @@ async def test_a_newest_report_that_falls_silent_leaves_the_other_end(
 
 async def test_an_earlier_silence_does_not_spoil_a_good_answer(start) -> None:
     made = await start("a8", change=lambda device: [n.clear() for n in device.nights.values()])
-    made.controller._nights._sleepers["left"].failures = 1
+    made.controller._nights._sleepers["left"].silences[0] = 1
     made.controller._nights._sleepers["left"].begun = asyncio.get_running_loop().time()
     made.device.nights[1].append(night(1, _LAST, 84))
     await made.coordinator.async_execute_controller_command(lambda c: c.read_nights())
     assert value(made, "right", "score") == 84
+
+
+def _deaf(made: Bench, monkeypatch: Any, ignores: Any) -> Any:
+    """Leave the report requests ``ignores`` picks without an answer; return what undoes it."""
+    monkeypatch.setattr(app, "REPLY_TIMEOUT_S", 0)
+    answer = made.device._stored_night
+
+    def some(key: Any, request: str, notify: Any) -> None:
+        if not ignores(json.loads(request)):
+            answer(key, request, notify)
+
+    made.device._stored_night = some
+
+    def undo() -> None:
+        made.device._stored_night = answer
+
+    return undo
+
+
+def _forget_nights(made: Bench) -> None:
+    for side, memory in made.controller._nights._sleepers.items():
+        memory.night = None
+        made.controller._nights._publish(side, {})
+    due(made)
+    made.writes.clear()
+
+
+@pytest.mark.parametrize("ask", ("size", "data"))
+@pytest.mark.parametrize(("silent", "shown"), ((1, 84), (2, 71)))
+async def test_a_silent_end_does_not_hold_back_the_other(
+    start, monkeypatch, silent, shown, ask
+) -> None:
+    made = await start("p1")
+    _forget_nights(made)
+    undo = _deaf(made, monkeypatch, lambda r: r["cmd"] == ask and r["rpt"] == silent)
+    await look(made)
+    # Shown at once, while the silent end still has tries left.
+    assert value(made, None, "score") == shown
+    memory = made.controller._nights._sleepers[None]
+    checked = memory.checked
+    for _ in range(2):
+        await look(made)
+    assert memory.checked != checked and value(made, None, "score") == shown
+    # The next check hears both ends and settles on the latest night.
+    undo()
+    due(made)
+    await look(made)
+    assert value(made, None, "score") == 84
+
+
+async def test_an_end_that_answers_later_corrects_the_night(start, monkeypatch) -> None:
+    made = await start("p1")
+    _forget_nights(made)
+    undo = _deaf(made, monkeypatch, lambda r: r.get("rpt") == 2)
+    await look(made)
+    assert value(made, None, "score") == 71
+    undo()
+    await look(made)
+    assert value(made, None, "score") == 84
+
+
+@pytest.mark.parametrize("other", ("cut", "small", "silent"))
+async def test_an_end_of_no_use_leaves_the_readable_one(start, monkeypatch, other) -> None:
+    """Whichever end is broken, refused for its size or silent."""
+    for broken in (0, 1):
+        made = await start("p1")
+        good = made.device.nights[0][1 - broken]
+        if other == "cut":
+            made.device.nights[0][broken] = made.device.nights[0][broken][:-1]
+        elif other == "small":
+            made.device.nights[0][broken] = "{}"
+        else:
+            _deaf(made, monkeypatch, lambda r, n=broken + 1: r.get("rpt") == n)
+        _forget_nights(made)
+        await look(made)
+        assert value(made, None, "score") == json.loads(good)["sleepQualityScore"]
+        await made.hass.config_entries.async_remove(made.entry.entry_id)
+
+
+async def test_a_link_lost_between_the_ends_reads_the_other_next(start) -> None:
+    made = await start("p1")
+    _forget_nights(made)
+
+    async def gate(item: dict[str, Any]) -> None:
+        if asked(made) and asked(made)[-1].get("rpt") == 1:
+            made.gate = None
+            await made.drop()
+
+    made.gate = gate
+    await asyncio.gather(look(made), return_exceptions=True)
+    assert await made.coordinator.async_connect()
+    await look(made)
+    assert value(made, None, "score") == 84
+
+
+@pytest.mark.parametrize("answers", (True, False))
+async def test_a_single_report(start, monkeypatch, answers) -> None:
+    made = await start("p1", change=lambda device: device.nights[0].pop(0))
+    _forget_nights(made)
+    if not answers:
+        _deaf(made, monkeypatch, lambda r: r["cmd"] != "count")
+    for _ in range(3):
+        await look(made)
+    memory = made.controller._nights._sleepers[None]
+    assert memory.checked is not None and memory.begun < 0
+    assert (memory.night is not None) is answers
+
+
+@pytest.mark.parametrize("deaf", (0, 1))
+@pytest.mark.parametrize("ask", ("count", "size", "data"))
+async def test_a_silent_sleeper_does_not_hold_back_the_other(
+    start, monkeypatch, deaf, ask
+) -> None:
+    made = await start("a12")
+    _forget_nights(made)
+    _deaf(made, monkeypatch, lambda r: r["bed"] == deaf and r["cmd"] == ask)
+    await look(made)
+    sleepers = list(made.controller._nights._sleepers.values())
+    assert sleepers[1 - deaf].night is not None and sleepers[deaf].night is None
 
 
 async def test_a_read_that_breaks_off_says_so(start, monkeypatch) -> None:
@@ -425,7 +544,7 @@ async def test_a_read_that_breaks_off_says_so(start, monkeypatch) -> None:
     made = await start("p1")
     made.device.nights[0].append(night(0, _LAST + 86400, 90))
     memory = made.controller._nights._sleepers[None]
-    memory.failures, memory.begun = 1, asyncio.get_running_loop().time()
+    memory.silences[3], memory.begun = 1, asyncio.get_running_loop().time()
     monkeypatch.setattr(app, "REPLY_TIMEOUT_S", 0)
     answer = made.device._stored_night
     made.device._stored_night = lambda key, request, notify: (
@@ -474,12 +593,13 @@ async def test_a_silent_device_is_left_alone_after_three_tries(start, monkeypatc
     with pytest.raises(HomeAssistantError):
         await made.coordinator.async_execute_controller_command(lambda c: c.read_nights())
     due(made)
-    made.controller._nights._sleepers["left"].start_over()
+    for memory in made.controller._nights._sleepers.values():
+        memory.start_over()
     made.writes.clear()
-    # The left side takes its three tries, then the right.
+    # Each side gets three tries, one in every pass.
     for _ in range(8):
         await look(made)
-    assert steps(made) == [("count", 0)] * 3 + [("count", 1)] * 3
+    assert steps(made) == [("count", 0), ("count", 1)] * 3
     assert value(made, "left", "score") == 84
 
 
