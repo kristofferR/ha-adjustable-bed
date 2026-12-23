@@ -452,6 +452,7 @@ class KaidiController(BedController):
     def _try_resolve_room_id_from_ha(self) -> None:
         """Fill in a missing room or product ID from Home Assistant's Bluetooth scanner."""
         hass = self._coordinator.hass
+        room_known = self._room_id is not None
         try:
             from .metadata import resolve_kaidi_advertisement
             advertisement = resolve_kaidi_advertisement(
@@ -467,7 +468,13 @@ class KaidiController(BedController):
                         self._room_id,
                         self._coordinator.address,
                     )
-                if advertisement.vaddr is not None and self._target_vaddr is None:
+                # In a room that is known already, the bed's own ping reply names the
+                # target. A cached address can be from another room.
+                if (
+                    advertisement.vaddr is not None
+                    and self._target_vaddr is None
+                    and not room_known
+                ):
                     self._target_vaddr = advertisement.vaddr
                     _LOGGER.info(
                         "Resolved Kaidi target vaddr %s from HA Bluetooth scanner for %s",
@@ -475,7 +482,15 @@ class KaidiController(BedController):
                         self._coordinator.address,
                     )
                 if advertisement.product_id is not None:
+                    learned = self._product_id != advertisement.product_id
                     self._product_id = advertisement.product_id
+                    if learned:
+                        # The product decides the timer's choices, so show them now.
+                        self.forward_controller_state_updates(
+                            MASSAGE_TIMER_MINUTES(
+                                self._coordinator.controller_state.get(MASSAGE_TIMER_MINUTES)
+                            )
+                        )
                 if advertisement.sofa_acu_no is not None:
                     self._sofa_acu_no = advertisement.sofa_acu_no
         except Exception:

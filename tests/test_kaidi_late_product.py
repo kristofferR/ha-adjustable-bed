@@ -189,6 +189,23 @@ async def test_the_first_timer_choice_uses_the_products_minutes(late_bed) -> Non
         assert timer.attributes["options"] == ["Off", "10 min", "20 min", "30 min"]
 
 
+async def test_a_first_movement_already_brings_the_products_timer_choices(late_bed) -> None:
+    async with late_bed(KAIDI_VARIANT_SEAT_3, 143) as bed:
+        timer = bed.entity_id("select", "massage_timer")
+        assert "45 min" in _state(bed.hass, timer).attributes["options"]
+        await bed.call("cover", "open_cover", "back")
+        assert _state(bed.hass, timer).attributes["options"] == ["Off", "10 min", "20 min", "30 min"]
+
+
+async def test_a_known_room_takes_the_target_from_the_beds_own_reply(late_bed) -> None:
+    """The scanner is asked for the missing product only; its address can be from another room."""
+    async with late_bed(KAIDI_VARIANT_SEAT_1, 131, **{CONF_KAIDI_ROOM_ID: ROOM}) as bed:
+        await bed.call("cover", "open_cover", "back")
+        assert bed.codes == [1, 3]
+        frames = [call.args[1] for call in bed.client.write_gatt_char.await_args_list]
+        assert any(len(frame) > 5 and frame[5] == 0xFE for frame in frames)  # The ping.
+
+
 @pytest.mark.parametrize(
     ("domain", "service", "key", "data"),
     [
