@@ -54,7 +54,6 @@ from ..entity_specs import (
 )
 from ..running_position import RunningPosition
 from .abm5_4_profiles import (
-    BOX25_INTERRUPT,
     DISTINCT_STOP_SELECTORS,
     FIRMWARE_UUID,
     MANUFACTURER_UUID,
@@ -850,12 +849,11 @@ class StarcodeAbm5_4Controller(ProfileExecution[OkinNFrameProfile | None], Runni
             return lambda: self._send(frame, asyncio.Event())
 
         stop = send(build_frame(self.command_selector, "stop"))
-        if self.command_selector == "BOX25" and self._position_may_run:
-            await self._stop_then_interrupt(stop, send(BOX25_INTERRUPT))
-        elif self.command_selector in DISTINCT_STOP_SELECTORS:
+        if self.command_selector in DISTINCT_STOP_SELECTORS:
             await stop()
         else:
-            # The app has no interrupt for these, only the STOP that lets a key go.
+            # On these boxes STOP only lets a key go. The app's library knows an interrupt
+            # for BOX25, but the app never calls it.
             await self._press_then_stop(send(build_frame(self.command_selector, "headUp")), stop)
 
     def _assumed_light(self, on: bool) -> tuple[StateUpdate, ...]:

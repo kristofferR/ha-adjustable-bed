@@ -121,7 +121,6 @@ async def head_up(controller: Any) -> None:
 INTERRUPTED = [
     pytest.param("starcode_m5x5", STAR, STAR_STOP, STAR_INTERRUPT, True, id="m5x5"),
     pytest.param("starcode_m1x12", STAR, STAR_STOP, STAR_INTERRUPT, True, id="m1x12"),
-    pytest.param("starcode_abm5_4:box25", {}, WORD_STOP, BOX25_INTERRUPT, False, id="m5x4-box25"),
     pytest.param("sleepys_box25:box25_star", {}, STAR_STOP, STAR_INTERRUPT, True, id="sleepys-star"),
     pytest.param(
         "sleepys_box25:box25_legacy", {}, WORD_STOP, BOX25_INTERRUPT, False, id="sleepys-box25"
@@ -234,6 +233,8 @@ TAPPED = [
     pytest.param("adjustable_bed:adjustable_bed_okin", {}, LONG_STOP, LONG_HEAD_UP, id="adjustable"),
     pytest.param("starcode_abm5_4:box25", STAR, STAR_STOP, STAR_HEAD_UP, id="m5x4-star"),
     pytest.param("starcode_abm5_4", {}, WORD_STOP, WORD_HEAD_UP, id="m5x4-box3633"),
+    # The app's library knows an interrupt for this box, but the app never calls it.
+    pytest.param("starcode_abm5_4:box25", {}, WORD_STOP, WORD_HEAD_UP, id="m5x4-box25"),
     pytest.param(
         "sleepys_elite_app", {"sleepys_elite_selector": "BOX24"},
         WORD_STOP, WORD_HEAD_UP, id="elite-box24",
