@@ -1165,6 +1165,15 @@ iOBED has 42 command vectors on the same codec. Only the query for today's
 sleep is new. It is a mobile profile with its own pacing, a choice of
 service at run time instead of a fixed UUID and no history over Bluetooth.
 
+## Fangchuibo
+
+The [Fangchuibo](../beds/fangchuibo.md) mattress uses register frames in the shape of
+Modbus RTU. None of its 43 frozen frames comes from an existing codec: only
+SleepStar has the same function and register layout, inside its own wrapper and
+only for reading. `codec/fangchuibo.py` adds the frames, the mode register and the
+checked state reply. It takes the CRC from `codec/ff_frame.py`, as Taly and SleepStar do.
+Set-points, steps and the level scale are in `profiles/fangchuibo.py`.
+
 ## King Care
 
 [King Care](../beds/king-care.md) sends the same bracketed text as

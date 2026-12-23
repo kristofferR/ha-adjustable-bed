@@ -344,6 +344,7 @@ _BY_BED_TYPE: Final[dict[str, SideProfile]] = {
     "relax_motion": SideProfile("Relax Motion", variant_owned=True),
     "smartlife": SideProfile("KingKoil Smartlife", frozenset({CONF_PRODUCT_TYPE}), variant_owned=True),
     "king_care": SideProfile("KINGKOIL King Care"),
+    "fangchuibo": SideProfile("纺锤波 (Fangchuibo)"),
     "auto_pilot_2": SideProfile("Auto Pilot 2.0 (Diamond Mattress)"),
     "aireloom_adapt": SideProfile("Aireloom Adapt / React"),
     "ibedflex": SideProfile("iBedFLEX"),

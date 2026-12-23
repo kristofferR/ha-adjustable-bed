@@ -58,6 +58,7 @@ app. Every guide follows the [bed guide format](BED_GUIDE_FORMAT.md).
 | [DAUPHIN SMART CONTROL](beds/dauphin.md) | FJORA, FJORA CONFORT, FJORA SIGNATURE, FJORA DUO | |
 | [Emons Motion Bed](beds/emons.md) | Emons Motion Bed app for M0, M1 and M2 E-motion mattresses | |
 | [ErgoBQ BED](beds/ergobq.md) | The ErgoBQ direct electric-bed route | |
+| [Fangchuibo](beds/fangchuibo.md) | 纺锤波 mattress with firmness for one or two sleepers | |
 | [FitBed](beds/fitbed.md) | Mattress with zone firmness, sleep positions and sleep records | |
 | [Flexispot](beds/flexispot.md) | Flexispot app, EB632, EB703, EB704 and EB803 models, and the GhostBed and Bevmarks apps | |
 | [FurniMove / OKIN Smart Remote](beds/furnimove.md) | The FurniMove app, OKIN handset codes and the Dunlopillo app's offline controls | Shared |

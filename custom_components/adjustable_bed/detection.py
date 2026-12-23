@@ -125,6 +125,7 @@ from .const import (
     BED_TYPE_ERGOSPORTIVE,
     BED_TYPE_ESHINE,
     BED_TYPE_ESHINE_OKIN,
+    BED_TYPE_FANGCHUIBO,
     BED_TYPE_FITBED,
     BED_TYPE_FLEX_REMOTE,
     BED_TYPE_FLEXISPOT,
@@ -553,6 +554,7 @@ from .profiles.customatic_demo import NAME_PREFIX as CUSTOMATIC_DEMO_NAME_PREFIX
 from .profiles.easy_rest import advertised_receiver as advertised_easy_rest_receiver
 from .profiles.easyctrl import advertised_model as easyctrl_model
 from .profiles.ergobq import product as ergobq_product
+from .profiles.fangchuibo import MODULE_NAME as FANGCHUIBO_MODULE_NAME
 from .profiles.flexirest import accepts_name as accepts_flexirest_name
 from .profiles.king_care import identify as king_care_model
 from .profiles.kingtronic import SCAN_SERVICE as KINGTRONIC_SCAN_SERVICE
@@ -873,6 +875,7 @@ def _rests_on_shared_service(
                     "avek", BED_TYPE_AMINACH, BED_TYPE_AMINACH_BASIC, *MOTECK_ADAPTER_BED_TYPES,
                     "softide", BED_TYPE_SMART_AIR_BED, BED_TYPE_CHEERS_Z_SERIES,
                     BED_TYPE_SWISS_SENSE, BED_TYPE_OCTO_INTELLIGENT_HOME, BED_TYPE_PMT,
+                    BED_TYPE_FANGCHUIBO,
                 }
             )
             for hint in first.hints
@@ -928,6 +931,7 @@ BED_TYPE_DISPLAY_NAMES: dict[str, str] = {
     BED_TYPE_AEROFLEX: "Aeroflex app",
     "smartlife": "KingKoil Smartlife",
     BED_TYPE_KING_CARE: "KINGKOIL King Care",
+    BED_TYPE_FANGCHUIBO: "纺锤波 (Fangchuibo)",
     BED_TYPE_CNZXA: "众信安智能设备 (Zhong Xin An / ZXA)",
     BED_TYPE_INTEX: "INTEX Air Mattress Remote",
     "smart_air_bed": "Smart Air Bed app",
@@ -2257,6 +2261,18 @@ def _offer_name_rule_apps(
         result.signals.append("name:btvibro_app_candidate")
 
 
+def suggested_app(service_info: BluetoothServiceInfoBleak) -> str | None:
+    """Suggest an app for a device the user picked and detection does not know.
+
+    The Bluetooth module's default name is on many other devices too, so it
+    never detects a bed.
+    """
+    if (service_info.name or "").startswith(FANGCHUIBO_MODULE_NAME):
+        if detect_bed_type_detailed(service_info).bed_type is None:
+            return BED_TYPE_FANGCHUIBO
+    return None
+
+
 def detect_bed_type_detailed(service_info: BluetoothServiceInfoBleak) -> DetectionResult:
     """Detect a bed type with its confidence, signals and alternative app candidates."""
     # The first pass matches the declared discovery hints, as the manifest does.
@@ -2669,6 +2685,16 @@ def _detect_with_first_pass(
         elif result.bed_type != BED_TYPE_KING_CARE:
             # KingKoil Smartlife registers the same COWAY names.
             result.ambiguous_types = list(dict.fromkeys([*(result.ambiguous_types or ()), BED_TYPE_KING_CARE]))
+            result.signals.append(hint)
+    if first.name(BED_TYPE_FANGCHUIBO) and not any(
+        signal.startswith("excluded:") for signal in result.signals
+    ):
+        hint = "name:fangchuibo_app_candidate"
+        if result.bed_type is None:
+            result = DetectionResult(BED_TYPE_FANGCHUIBO, 0.3, [hint, *result.signals])
+        elif new_device:
+            # A receiver another rule knows stays as it is. Only a new setup gets the choice.
+            result.ambiguous_types = list(dict.fromkeys([*(result.ambiguous_types or ()), BED_TYPE_FANGCHUIBO]))
             result.signals.append(hint)
     if first.name(BED_TYPE_SAATVA_SOLAIRE) and solaire_name(device_name) and not any(
         signal.startswith("excluded:") for signal in result.signals

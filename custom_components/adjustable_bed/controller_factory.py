@@ -432,6 +432,7 @@ class _BuilderSpec:
 _SIMPLE_CONTROLLERS: Final[dict[str, _ControllerSpec]] = {
     "bryte": _ControllerSpec("bryte.controller", "BryteController"),
     "airwavy": _ControllerSpec("airwavy", "AirWavyController"),
+    "fangchuibo": _ControllerSpec("fangchuibo", "FangchuiboController"),
     BED_TYPE_HOMELINK: _ControllerSpec("homelink.controller", "HomeLinkController"),
     "myisense_pump": _ControllerSpec("myisense.pump", "Pump"),
     "ahb_mybed": _ControllerSpec("ahb_mybed.base", "MyBedBase"),
