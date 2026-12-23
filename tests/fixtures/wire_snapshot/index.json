@@ -1118,6 +1118,11 @@
       "eshine_okin:eshine_e30003100",
       "eshine_okin:eshine_e5000"
     ],
+    "fangchuibo": [
+      "fangchuibo",
+      "fangchuibo:fixed",
+      "fangchuibo:single"
+    ],
     "fitbed": [
       "fitbed",
       "fitbed:double"
@@ -3629,6 +3634,9 @@
     ],
     "tempur_curve": [
       "tempur_curve"
+    ],
+    "teralife": [
+      "teralife"
     ],
     "thrivesleep": [
       "thrivesleep",

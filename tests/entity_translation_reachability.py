@@ -287,6 +287,10 @@ async def factory_controllers() -> list[BedController]:
 
     controllers.append(SmartlifeController(_FactoryCoordinator(), STANDARD))
 
+    from custom_components.adjustable_bed.beds.fangchuibo import FangchuiboController
+
+    controllers.append(FangchuiboController(_FactoryCoordinator()))
+
     from custom_components.adjustable_bed.beds.king_care.controller import KingCareController
     from custom_components.adjustable_bed.profiles.king_care import MODELS as KING_CARE_MODELS
 

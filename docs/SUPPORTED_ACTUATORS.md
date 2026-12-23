@@ -83,6 +83,7 @@ Devices & services > Adjustable Bed** and choose **Reconfigure**.
 | Ergomotion | [Keeson](beds/keeson.md) |
 | ErgoSportive | [Keeson](beds/keeson.md) |
 | eShine | [eShine E2000 to E5000](beds/okin-nframe.md#eshine), [eShine E6000](beds/richmat.md#eshine) |
+| Fangchuibo (纺锤波) | [Fangchuibo](beds/fangchuibo.md) |
 | Fisiosonno | [Fisiosonno](beds/ativita.md#fisiosonno) |
 | FitBed | [FitBed](beds/fitbed.md) |
 | Flex | [iBedFLEX](beds/aireloom-adapt.md#ibedflex) |
@@ -244,6 +245,7 @@ Devices & services > Adjustable Bed** and choose **Reconfigure**.
 | Tempur | [Keeson](beds/keeson.md) |
 | Tempur ProSmart / ProSmart Air | [Tempur Sleeptracker-AI](beds/sleeptracker.md) |
 | Tempur-Pedic | [Linak](beds/linak.md) |
+| Teralife | [Teralife](beds/teralife.md) |
 | The Brick | [Remacro](beds/remacro.md) |
 | Therapy | [Therapy BTvibro](beds/btvibro.md#therapy-btvibro) |
 | Thomas Cole | [Thomas Cole Sleep](beds/richmat.md#thomas-cole-sleep) |
@@ -299,6 +301,7 @@ diagnostics, often points to its family:
 - `lenart-wallbed` → [Lenart wall bed](beds/lenart-wall-bed.md)
 - `SUTA-*` → [SUTA Smart Home](beds/suta.md)
 - `AHF*` → TiMOTION AHF
+- `Bioquantico` (exact name) → [Teralife](beds/teralife.md)
 - `Limoss*`, `Stawett*` → Limoss
 - `OKIN-BLE*` → [Malouf / Lucid](beds/malouf.md) or another Okin family; setup asks which
 - `Rize*` → Often [DewertOkin](beds/okin-nframe.md#dewertokin), but `Mouselet*` devices are [Kaidi](beds/kaidi.md)

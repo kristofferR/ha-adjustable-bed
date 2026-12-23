@@ -815,6 +815,7 @@ app, separate the beds, Reconfigure that bed, then combine them again.
 | ErgoSportive | Choose the [remote subset](beds/sleep-assistant.md#ergosportive-subset), explicit standard or Hardware221 release, and only controls your remote offers. Sensor readings require the confirmed OldDSP normal stream; automatic firmware/model selection is unavailable. |
 | Eshine | [Explicit app profile](beds/richmat.md#eshine) with a fixed head, feet, lumbar, pillow, massage and light layout. |
 | eShine E2000 / E3000 / E3100 / E5000 | [The product the app shows](beds/okin-nframe.md#eshine); E3000 and E3100 are one choice. Each bed of a combined pair keeps its own; Left and Right controls on one address are not available. |
+| Fangchuibo (纺锤波) | Only the Bluetooth address. The [mattress](beds/fangchuibo.md#choosing-a-profile) reports whether it is set for one or two sleepers. |
 | Fisiosonno | Choose the [Fisiosonno app](beds/ativita.md#fisiosonno) and Bluetooth address. The bed reports the available controls. |
 | FitBed | [Single or double mattress](beds/fitbed.md#setup), and whether the app shows an adjustment speed button. Double mattresses use Left and Right controls on one address. |
 | FSM Relax | Answer the [Limoss question](beds/limoss.md#home-assistant-setup) with the FSM Relax app, then its [bed/chair layout, light/massage, reversal settings and memory names](beds/limoss.md#fsm-relax). |
@@ -944,6 +945,7 @@ app, separate the beds, Reconfigure that bed, then combine them again.
 | Takeda Colchões | Choose the [Takeda Colchões app](beds/ativita.md#takeda-colchões) and Bluetooth address. The bed reports the available controls. |
 | TEC MOON / Shindo | Unplug the mattress unit, plug it back in and add it [within a minute](beds/tec-moon.md#setup), so setup can read its access ID. Add each side of a double mattress separately. |
 | Tempur Sleeptracker-AI | Choose [this app](beds/sleeptracker.md) for ProSmart / ProSmart Air and ActiveBreeze, then the layout the app shows. The processor's own fields are under **Advanced**. Motors and massage follow the layout. Some processors report [motor positions in pulses and wireless sync](beds/sleeptracker.md#motor-positions-and-wireless-sync); premium layouts can also [move back and legs to a position](beds/sleeptracker.md#position-targets). |
+| Teralife | No questions. Both sides share [one device](beds/teralife.md#setup). |
 | Thomas Cole Sleep | Select the receiver you use in the app and confirm its layout. A recognized Bluetooth name can suggest the layout. Choose **Waist mattress only** for that accessory. Add an older HJ_Bed receiver by its separate Bluetooth address. [Thomas Cole Sleep](beds/richmat.md#thomas-cole-sleep) |
 | Trinomio | Choose the [Trinomio app](beds/ativita.md#trinomio) and Bluetooth address. The bed reports the available controls. |
 | trueMotion app | [Complete case-sensitive Bluetooth name](beds/suta.md#truemotion). Each receiver keeps its own name in a pair, and the left receiver selects the split editor. |

@@ -121,6 +121,7 @@ open its guide. Each guide says whether the bed has been tested.
 | [DewertOkin ELEVATE](docs/beds/okin-5a.md#dewertokin-elevate) | [Adjustable Comfort M1X12](docs/beds/starcode-m1x12.md), DewertOkin ELEVATE lift | DewertOkin |
 | [Emons Motion Bed](docs/beds/emons.md) | Emons Motion Bed | Emons |
 | [ErgoBQ BED](docs/beds/ergobq.md) | ErgoBQ BED | ErgoBQ |
+| [Fangchuibo](docs/beds/fangchuibo.md) | 纺锤波 | Fangchuibo mattresses |
 | [FitBed](docs/beds/fitbed.md) | FitBed | FitBed AI Mattress |
 | [Flexispot](docs/beds/flexispot.md) | [Bevmarks](docs/beds/flexispot.md#bevmarks), Flexispot, [GhostBed](docs/beds/flexispot.md#ghostbed) | Bevmarks, Flexispot, GhostBed |
 | [Glamour air mattresses](docs/beds/glamour.md) | [Smart Bed (Glamour)](docs/beds/glamour.md#smart-bed), [MLS Sleep](docs/beds/glamour.md#mls-sleep), [瑞梦思Sleep](docs/beds/glamour.md#瑞梦思sleep) | Glamour, MLS, Ruimengsi |
@@ -190,6 +191,7 @@ open its guide. Each guide says whether the bed has been tested.
 | [Taly Sleep](docs/beds/taly.md) | Taly Sleep | Sealy, Taly Sleep, Trimix |
 | [TEC MOON and Shindo](docs/beds/tec-moon.md) | Shindo, TEC MOON | Shindo, TEC MOON |
 | [Tempur Sleeptracker-AI](docs/beds/sleeptracker.md) | Sleeptracker-AI | ActiveBreeze, Tempur ProSmart |
+| [Teralife](docs/beds/teralife.md) | Teralife | Teralife / Bioquantico massage mattress |
 | [TiMOTION AHF](docs/beds/timotion-ahf.md) | TiMOTION AHF | TiMOTION |
 | [TSI RFP](docs/beds/tsi-rfp.md) | TSI RFP | TSI RFP |
 | [Vibradorm](docs/beds/vibradorm.md) | [Caresse Diamant](docs/beds/vibradorm.md#caresse-and-werkmeister), [Froli Control](docs/beds/vibradorm.md#froli-control), [Lattoflex](docs/beds/vibradorm.md#lattoflex), [V-MAT Basic](docs/beds/vibradorm.md#v-mat-basic), Vibradorm remotes, [VMAT](docs/beds/vibradorm.md#vmat), [Werkmeister](docs/beds/vibradorm.md#caresse-and-werkmeister) | Caresse, Lattoflex, Vibradorm, Werkmeister |

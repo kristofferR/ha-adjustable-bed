@@ -116,6 +116,7 @@ from .const import (
     BED_TYPE_ERGOBED,
     BED_TYPE_ESHINE,
     BED_TYPE_ESHINE_OKIN,
+    BED_TYPE_FANGCHUIBO,
     BED_TYPE_FITBED,
     BED_TYPE_FLEXISPOT,
     BED_TYPE_FLEXX_LINK,
@@ -281,6 +282,7 @@ from .const import (
     BED_TYPE_TALY,
     BED_TYPE_TEC_MOON,
     BED_TYPE_TEMPUR_CHINA,
+    BED_TYPE_TERALIFE,
     BED_TYPE_TIMOTION_AHF,
     BED_TYPE_TITAN_ENSO,
     BED_TYPE_TOPCARE,
@@ -4833,6 +4835,11 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
               CONF_MOTOR_PULSE_COUNT: 1},
         title=lambda _data: "Neuma By Duroflex",
     ),
+    BED_TYPE_TERALIFE: SetupProfile(
+        owns={CONF_MOTOR_COUNT: 2, CONF_HAS_MASSAGE: True, CONF_DISABLE_ANGLE_SENSING: True,
+              CONF_MOTOR_PULSE_COUNT: 1},
+        title=lambda _data: "Teralife",
+    ),
     BED_TYPE_TEC_MOON: SetupProfile(
         owns={CONF_MOTOR_COUNT: 2, CONF_HAS_MASSAGE: False, CONF_DISABLE_ANGLE_SENSING: True,
               CONF_MOTOR_PULSE_COUNT: 1},
@@ -6064,6 +6071,10 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
     ),
     # The one-use registration is checked against the selected address by the flow.
     BED_TYPE_SMARTLIFE: SetupProfile(
+        owns={CONF_MOTOR_COUNT: 2, CONF_HAS_MASSAGE: False, CONF_DISABLE_ANGLE_SENSING: True,
+              CONF_MOTOR_PULSE_COUNT: 1, CONF_MOTOR_PULSE_DELAY_MS: 0},
+    ),
+    BED_TYPE_FANGCHUIBO: SetupProfile(
         owns={CONF_MOTOR_COUNT: 2, CONF_HAS_MASSAGE: False, CONF_DISABLE_ANGLE_SENSING: True,
               CONF_MOTOR_PULSE_COUNT: 1, CONF_MOTOR_PULSE_DELAY_MS: 0},
     ),

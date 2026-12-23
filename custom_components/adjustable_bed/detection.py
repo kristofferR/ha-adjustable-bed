@@ -125,6 +125,7 @@ from .const import (
     BED_TYPE_ERGOSPORTIVE,
     BED_TYPE_ESHINE,
     BED_TYPE_ESHINE_OKIN,
+    BED_TYPE_FANGCHUIBO,
     BED_TYPE_FITBED,
     BED_TYPE_FLEX_REMOTE,
     BED_TYPE_FLEXISPOT,
@@ -344,6 +345,7 @@ from .const import (
     BED_TYPE_TALY,
     BED_TYPE_TEC_MOON,
     BED_TYPE_TEMPUR_CHINA,
+    BED_TYPE_TERALIFE,
     BED_TYPE_TIMOTION_AHF,
     BED_TYPE_TITAN_ENSO,
     BED_TYPE_TOPCARE,
@@ -554,6 +556,7 @@ from .profiles.customatic_demo import NAME_PREFIX as CUSTOMATIC_DEMO_NAME_PREFIX
 from .profiles.easy_rest import advertised_receiver as advertised_easy_rest_receiver
 from .profiles.easyctrl import advertised_model as easyctrl_model
 from .profiles.ergobq import product as ergobq_product
+from .profiles.fangchuibo import MODULE_NAME as FANGCHUIBO_MODULE_NAME
 from .profiles.flexirest import accepts_name as accepts_flexirest_name
 from .profiles.ibedflex import FOUND_BY_NAME as IBEDFLEX_NAMES
 from .profiles.ibedflex import MODELS as IBEDFLEX_MODELS
@@ -609,6 +612,7 @@ from .profiles.smart_zone_bed import solaire_name
 from .profiles.smartlife import MOBILE_APPS as SMARTLIFE_APPS
 from .profiles.sophie import accepts_name as accepts_sophie_name
 from .profiles.tec_moon import TEC_MOON
+from .profiles.teralife import TERALIFE
 from .profiles.vibrasonic import matches as vibrasonic_matches
 from .profiles.vivasleep import accepts_name as vivasleep_accepts_name
 from .profiles.vmatbasic import manufacturer_payload_matches
@@ -876,6 +880,7 @@ def _rests_on_shared_service(
                     "avek", BED_TYPE_AMINACH, BED_TYPE_AMINACH_BASIC, *MOTECK_ADAPTER_BED_TYPES,
                     "softide", BED_TYPE_SMART_AIR_BED, BED_TYPE_CHEERS_Z_SERIES,
                     BED_TYPE_SWISS_SENSE, BED_TYPE_OCTO_INTELLIGENT_HOME, BED_TYPE_PMT,
+                    BED_TYPE_FANGCHUIBO,
                 }
             )
             for hint in first.hints
@@ -931,6 +936,7 @@ BED_TYPE_DISPLAY_NAMES: dict[str, str] = {
     BED_TYPE_AEROFLEX: "Aeroflex app",
     "smartlife": "KingKoil Smartlife",
     BED_TYPE_KING_CARE: "KINGKOIL King Care",
+    BED_TYPE_FANGCHUIBO: "纺锤波 (Fangchuibo)",
     BED_TYPE_CNZXA: "众信安智能设备 (Zhong Xin An / ZXA)",
     BED_TYPE_INTEX: "INTEX Air Mattress Remote",
     "smart_air_bed": "Smart Air Bed app",
@@ -1242,6 +1248,7 @@ BED_TYPE_DISPLAY_NAMES: dict[str, str] = {
     BED_TYPE_DREAM_MOTION: "Dream Motion app (version 2)",
     BED_TYPE_DREAM_RELAX: "Dream Relax app",
     BED_TYPE_NEUMA: "Neuma By Duroflex",
+    BED_TYPE_TERALIFE: "Teralife app (Bioquantico massage mattress)",
     BED_TYPE_TEC_MOON: "TEC MOON / Shindo",
     BED_TYPE_PROGRESSIVE_SLEEP: "Progressive Sleep app",
     BED_TYPE_DREAMOTION_SMART: "Dreamotion Smart (DreamMotion Pro app)",
@@ -2260,6 +2267,18 @@ def _offer_name_rule_apps(
         result.signals.append("name:btvibro_app_candidate")
 
 
+def suggested_app(service_info: BluetoothServiceInfoBleak) -> str | None:
+    """Suggest an app for a device the user picked and detection does not know.
+
+    The Bluetooth module's default name is on many other devices too, so it
+    never detects a bed.
+    """
+    if (service_info.name or "").startswith(FANGCHUIBO_MODULE_NAME):
+        if detect_bed_type_detailed(service_info).bed_type is None:
+            return BED_TYPE_FANGCHUIBO
+    return None
+
+
 def detect_bed_type_detailed(service_info: BluetoothServiceInfoBleak) -> DetectionResult:
     """Detect a bed type with its confidence, signals and alternative app candidates."""
     # The first pass matches the declared discovery hints, as the manifest does.
@@ -2285,6 +2304,8 @@ def _detect_with_first_pass(
         getattr(service_info.device, "name", None), advertised_local_name(service_info)
     ):
         return DetectionResult(BED_TYPE_NEUMA, 1.0, ["service:neuma", "name:neuma"])
+    if first.name(BED_TYPE_TERALIFE) and service_info.name == TERALIFE.name:
+        return DetectionResult(BED_TYPE_TERALIFE, 0.9, ["name:teralife"])
     if first.name(BED_TYPE_TEC_MOON) and TEC_MOON.advertised(
         service_info.name, service_info.address, first.service(BED_TYPE_TEC_MOON)
     ):
@@ -2689,6 +2710,16 @@ def _detect_with_first_pass(
         elif result.bed_type != BED_TYPE_KING_CARE:
             # KingKoil Smartlife registers the same COWAY names.
             result.ambiguous_types = list(dict.fromkeys([*(result.ambiguous_types or ()), BED_TYPE_KING_CARE]))
+            result.signals.append(hint)
+    if first.name(BED_TYPE_FANGCHUIBO) and not any(
+        signal.startswith("excluded:") for signal in result.signals
+    ):
+        hint = "name:fangchuibo_app_candidate"
+        if result.bed_type is None:
+            result = DetectionResult(BED_TYPE_FANGCHUIBO, 0.3, [hint, *result.signals])
+        elif new_device:
+            # A receiver another rule knows stays as it is. Only a new setup gets the choice.
+            result.ambiguous_types = list(dict.fromkeys([*(result.ambiguous_types or ()), BED_TYPE_FANGCHUIBO]))
             result.signals.append(hint)
     if first.name(BED_TYPE_SAATVA_SOLAIRE) and solaire_name(device_name) and not any(
         signal.startswith("excluded:") for signal in result.signals

@@ -3903,6 +3903,15 @@
       "remote_action": {
         "name": "Remote action"
       },
+      "teralife_a_timer": {
+        "name": "Side A massage timer"
+      },
+      "teralife_b_timer": {
+        "name": "Side B massage timer"
+      },
+      "teralife_both_timer": {
+        "name": "Both sides massage timer"
+      },
       "auping_anti_snore_nudge": {
         "name": "Anti-snore nudge"
       },
@@ -6752,6 +6761,54 @@
       },
       "king_care_refresh": {
         "name": "Refresh mattress settings"
+      },
+      "fangchuibo_left_softest": {
+        "name": "Left softest"
+      },
+      "fangchuibo_left_middle": {
+        "name": "Left medium firmness"
+      },
+      "fangchuibo_left_firmest": {
+        "name": "Left firmest"
+      },
+      "fangchuibo_left_firmer": {
+        "name": "Left firmer"
+      },
+      "fangchuibo_left_softer": {
+        "name": "Left softer"
+      },
+      "fangchuibo_right_softest": {
+        "name": "Right softest"
+      },
+      "fangchuibo_right_middle": {
+        "name": "Right medium firmness"
+      },
+      "fangchuibo_right_firmest": {
+        "name": "Right firmest"
+      },
+      "fangchuibo_right_firmer": {
+        "name": "Right firmer"
+      },
+      "fangchuibo_right_softer": {
+        "name": "Right softer"
+      },
+      "fangchuibo_softest": {
+        "name": "Softest"
+      },
+      "fangchuibo_middle": {
+        "name": "Medium firmness"
+      },
+      "fangchuibo_firmest": {
+        "name": "Firmest"
+      },
+      "fangchuibo_firmer": {
+        "name": "Firmer"
+      },
+      "fangchuibo_softer": {
+        "name": "Softer"
+      },
+      "fangchuibo_refresh": {
+        "name": "Refresh mattress state"
       },
       "zleep_pillow_height_low": {
         "name": "Low pillow height"
@@ -10292,6 +10349,15 @@
           "adjusting": "Adjusting"
         }
       },
+      "teralife_a_remaining": {
+        "name": "Side A massage time remaining"
+      },
+      "teralife_b_remaining": {
+        "name": "Side B massage time remaining"
+      },
+      "teralife_quantilife_frequency": {
+        "name": "Quantilife frequency"
+      },
       "neuma_left_pressure": {
         "name": "Left pressure"
       },
@@ -10652,6 +10718,21 @@
       "king_care_alarm_count": {
         "name": "Saved alarms"
       },
+      "fangchuibo_left_current_firmness": {
+        "name": "Left current firmness"
+      },
+      "fangchuibo_right_current_firmness": {
+        "name": "Right current firmness"
+      },
+      "fangchuibo_current_firmness": {
+        "name": "Current firmness"
+      },
+      "fangchuibo_hardware_version": {
+        "name": "Hardware version"
+      },
+      "fangchuibo_firmware_version": {
+        "name": "Firmware version"
+      },
       "zleep_left_shoulder_current_firmness": {
         "name": "Left shoulder current firmness"
       },
@@ -10795,6 +10876,42 @@
       }
     },
     "switch": {
+      "teralife_a_power": {
+        "name": "Side A power"
+      },
+      "teralife_b_power": {
+        "name": "Side B power"
+      },
+      "teralife_both_power": {
+        "name": "Both sides power"
+      },
+      "teralife_a_zone_1": {
+        "name": "Side A massage zone 1"
+      },
+      "teralife_a_zone_2": {
+        "name": "Side A massage zone 2"
+      },
+      "teralife_a_zone_3": {
+        "name": "Side A massage zone 3"
+      },
+      "teralife_a_zone_4": {
+        "name": "Side A massage zone 4"
+      },
+      "teralife_b_zone_1": {
+        "name": "Side B massage zone 1"
+      },
+      "teralife_b_zone_2": {
+        "name": "Side B massage zone 2"
+      },
+      "teralife_b_zone_3": {
+        "name": "Side B massage zone 3"
+      },
+      "teralife_b_zone_4": {
+        "name": "Side B massage zone 4"
+      },
+      "teralife_quantilife": {
+        "name": "Quantilife"
+      },
       "cnzxa_snore": {
         "name": "Anti-snore"
       },
@@ -11685,6 +11802,30 @@
       }
     },
     "binary_sensor": {
+      "teralife_a_zone_1_active": {
+        "name": "Side A massage zone 1 active"
+      },
+      "teralife_a_zone_2_active": {
+        "name": "Side A massage zone 2 active"
+      },
+      "teralife_a_zone_3_active": {
+        "name": "Side A massage zone 3 active"
+      },
+      "teralife_a_zone_4_active": {
+        "name": "Side A massage zone 4 active"
+      },
+      "teralife_b_zone_1_active": {
+        "name": "Side B massage zone 1 active"
+      },
+      "teralife_b_zone_2_active": {
+        "name": "Side B massage zone 2 active"
+      },
+      "teralife_b_zone_3_active": {
+        "name": "Side B massage zone 3 active"
+      },
+      "teralife_b_zone_4_active": {
+        "name": "Side B massage zone 4 active"
+      },
       "sensai_left_water_alert": {
         "name": "Left water alert"
       },
@@ -13424,6 +13565,24 @@
       "smart_air_level": {
         "name": "Target pressure"
       },
+      "teralife_a_intensity": {
+        "name": "Side A massage intensity"
+      },
+      "teralife_b_intensity": {
+        "name": "Side B massage intensity"
+      },
+      "teralife_a_speed": {
+        "name": "Side A massage speed"
+      },
+      "teralife_b_speed": {
+        "name": "Side B massage speed"
+      },
+      "teralife_a_program": {
+        "name": "Side A massage program"
+      },
+      "teralife_b_program": {
+        "name": "Side B massage program"
+      },
       "neuma_left_target": {
         "name": "Left target firmness"
       },
@@ -13540,6 +13699,15 @@
       },
       "king_care_leg_firmness": {
         "name": "Leg firmness"
+      },
+      "fangchuibo_left_firmness": {
+        "name": "Left firmness"
+      },
+      "fangchuibo_right_firmness": {
+        "name": "Right firmness"
+      },
+      "fangchuibo_firmness": {
+        "name": "Firmness"
       },
       "zleep_left_shoulder_firmness": {
         "name": "Left shoulder firmness"
@@ -15872,6 +16040,20 @@
           "3": "3 rounds",
           "4": "4 rounds",
           "5": "5 rounds"
+        }
+      },
+      "fangchuibo_mode": {
+        "name": "Mattress mode",
+        "state": {
+          "sleep": "Sleep",
+          "wake": "Wake up"
+        }
+      },
+      "fangchuibo_layout": {
+        "name": "Mattress layout",
+        "state": {
+          "single": "One sleeper",
+          "double": "Two sleepers"
         }
       },
       "zleep_left_mode": {
@@ -25228,6 +25410,12 @@
     "smart_air_bed_gatt": {
       "message": "The selected pump lacks the Bluetooth write and notification characteristics required by Smart Air Bed."
     },
+    "teralife_receiver": {
+      "message": "The selected device lacks the Bluetooth control channel of a Teralife mattress. Check that you chose the mattress named Bioquantico."
+    },
+    "teralife_zones_unknown": {
+      "message": "The mattress has not reported which massage zones are on, so this change could switch off the other zones. Switch the mattress on or change another setting, then try again."
+    },
     "neuma_receiver": {
       "message": "Check that the selected Neuma mattress is advertising nearby and offers both firmness and pressure controls."
     },
@@ -25356,6 +25544,18 @@
     },
     "king_care_running": {
       "message": "Stop the running massage, care program or lift before you switch between one side and both."
+    },
+    "fangchuibo_receiver": {
+      "message": "This Bluetooth device does not offer the Fangchuibo mattress controls. Close the app and check that you chose the right device."
+    },
+    "fangchuibo_layout": {
+      "message": "This control does not match the mattress layout. Use the left and right controls with two sleepers, and the controls without a side with one sleeper."
+    },
+    "fangchuibo_wake": {
+      "message": "The mattress cannot be made softer in wake up mode. Change “Mattress mode” to sleep first."
+    },
+    "fangchuibo_fixed_layout": {
+      "message": "This mattress has only the layout for one sleeper."
     },
     "zleep_receiver": {
       "message": "This device does not have the Bluetooth connection the ZLEEP AI app uses."

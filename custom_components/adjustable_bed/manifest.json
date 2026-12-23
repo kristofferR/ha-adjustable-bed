@@ -785,6 +785,9 @@
       "local_name": "Ber[Mm]*"
     },
     {
+      "local_name": "Bioquantico*"
+    },
+    {
       "local_name": "BzR[Mm]*"
     },
     {
@@ -1307,6 +1310,9 @@
       "local_name": "FC200*"
     },
     {
+      "local_name": "FCB*"
+    },
+    {
       "local_name": "FCR[MN]*"
     },
     {
@@ -1383,6 +1389,9 @@
     },
     {
       "local_name": "FZR[MN]*"
+    },
+    {
+      "local_name": "FangChuiBo*"
     },
     {
       "local_name": "Fc200*"

@@ -520,6 +520,7 @@ BED_TYPE_AEROFLEX: Final = "aeroflex"
 CONF_AEROFLEX_CONFIRMED_ADDRESS: Final = "aeroflex_confirmed_address"
 BED_TYPE_SMARTLIFE: Final = "smartlife"
 BED_TYPE_KING_CARE: Final = "king_care"
+BED_TYPE_FANGCHUIBO: Final = "fangchuibo"
 BED_TYPE_AUTO_PILOT_2: Final = "auto_pilot_2"
 CONF_AUTO_PILOT_LAYOUT: Final = "auto_pilot_layout"
 BED_TYPE_AIRELOOM_ADAPT: Final = "aireloom_adapt"
@@ -563,6 +564,7 @@ BED_TYPE_AHB_MYBED_PUMP: Final = "ahb_mybed_pump"
 BED_TYPE_ORTHO_WELL: Final = "ortho_well"
 BED_TYPE_ORTHOWELL_SMART: Final = "orthowell_smart"
 BED_TYPE_NEUMA: Final = "neuma"
+BED_TYPE_TERALIFE: Final = "teralife"
 BED_TYPE_TEC_MOON: Final = "tec_moon"
 BED_TYPE_ORMATEK: Final = "ormatek"
 CONF_SYMPHONY_SIDE: Final = "symphony_side"
@@ -1296,6 +1298,7 @@ SUPPORTED_BED_TYPES: Final = [
     BED_TYPE_AEROFLEX,
     BED_TYPE_SMARTLIFE,
     BED_TYPE_KING_CARE,
+    BED_TYPE_FANGCHUIBO,
     BED_TYPE_AIRELOOM_ADAPT,
     BED_TYPE_IBEDFLEX,
     BED_TYPE_AIRWAVY,
@@ -1385,6 +1388,7 @@ SUPPORTED_BED_TYPES: Final = [
     BED_TYPE_ORTHO_WELL,
     BED_TYPE_ORTHOWELL_SMART,
     BED_TYPE_NEUMA,
+    BED_TYPE_TERALIFE,
     BED_TYPE_TEC_MOON,
     BED_TYPE_ORMATEK,
     BED_TYPE_CHERISH,
@@ -1682,6 +1686,7 @@ OFFLINE_CAPABILITY_SAFE_BED_TYPES: Final = frozenset(
         BED_TYPE_AHB_MYBED_PUMP,
         BED_TYPE_ORTHO_WELL,
         BED_TYPE_NEUMA,
+        BED_TYPE_TERALIFE,
         BED_TYPE_TEC_MOON,
         BED_TYPE_PERSONAL_COMFORT,
         BED_TYPE_BEDGEAR,

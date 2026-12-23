@@ -1671,6 +1671,34 @@ def smartlife_cases() -> Iterator[Case]:
         yield Case("smartlife", route.split(":")[-1], scenario(route), rows)
 
 
+def fangchuibo_cases() -> Iterator[Case]:
+    """The layout chooses the firmness frames. Steps depend on the reported set-point,
+    so tests/test_fangchuibo.py presses them from every frozen starting point."""
+    from custom_components.adjustable_bed.codec.fangchuibo import set_points
+    from custom_components.adjustable_bed.profiles.fangchuibo import set_point
+    from tests.fangchuibo_vectors import FIRMNESS, MODES
+
+    fixed = {"softest", "middle", "firmest"}
+    for sid in scenario_ids("fangchuibo"):
+        sides = ("left", "right") if sid == "fangchuibo" else ("both",)
+        rows = {
+            f"{side}:{button}": bytes.fromhex(frame)
+            for side, button, *_, frame in FIRMNESS if side in sides and button in fixed
+        }
+        rows |= {
+            f"{control}:{option}": bytes.fromhex(frame)
+            for register, control, option, frame in MODES
+            if register == 0x1001 and (control == "mode" or not sid.endswith(":fixed"))
+        }
+        if not sid.endswith(":single"):
+            # The last select tap leaves the switchable mattress with two sleepers.
+            rows |= {
+                f"{side}:{level}": set_points(side, set_point(level), set_point(level))
+                for side in sides for level in range(-9, 6)
+            }
+        yield Case("fangchuibo", sid, scenario(sid), rows)
+
+
 def king_care_cases() -> Iterator[Case]:
     """The model sets the functions, the mode sets the sides and the name sets the wrapping."""
     from custom_components.adjustable_bed.codec.king_care import wrap
@@ -1943,6 +1971,39 @@ def neuma_cases() -> Iterator[Case]:
         rows.update({f"{side}:pressure": pressure, f"{side}:status": status})
     for size in ("queen", "king"):
         yield Case("neuma", size, scenario("neuma" if size == "queen" else "neuma:king"), rows, family_actions=adjustments)
+
+
+def teralife_cases() -> Iterator[Case]:
+    from tests import teralife_vectors as v
+
+    zones = {**v.ZONES, "both": v.BOTH_ZONES[1], "a1_off": v.MIXED_A1_OFF, "b2_on": v.MIXED_B2_ON}
+
+    def taps(controller: Any) -> Iterator[Operation]:
+        """The zone switches, from the states the app's frames start in."""
+        switches = {s.key: s for s in controller.controller_switch_specs}
+
+        async def switch(*changes: tuple[str, int, bool]) -> None:
+            for side, zone, on in changes:
+                await switches[f"teralife_{side}_zone_{zone}"].set_fn(controller, on)
+
+        clear = tuple((side, zone, False) for side in "ab" for zone in range(1, 5))
+        for side, zone in v.ZONES:
+            yield f"zone:{side}{zone}", functools.partial(switch, *clear, (side, zone, True))
+        yield "zone:both", functools.partial(switch, *clear, ("a", 1, True), ("b", 1, True))
+        mixed = tuple(("a", zone, True) for zone in range(1, 5)) + (("b", 1, True), ("b", 3, True))
+        yield "zone:a1_off", functools.partial(switch, *clear, *mixed, ("a", 1, False))
+        yield "zone:b2_on", functools.partial(switch, *clear, *mixed, ("b", 2, True))
+
+    rows = {
+        **v.LEVELS, **zones, **{f"timer:{key}": frame for key, frame in v.TIMERS.items()},
+        **{f"quantilife:{on}": frame for on, frame in v.QUANTILIFE.items()},
+        "power_on": v.POWER_ON, **{f"power_off:{key}": frame for key, frame in v.POWER_OFF.items()},
+    }
+    yield Case(
+        "teralife", "mattress", scenario("teralife"),
+        {str(key): bytes.fromhex(frame) for key, frame in rows.items()}, before=(v.STATUS,),
+        family_actions=taps,
+    )
 
 
 def _tec_moon_actions(controller: Any) -> Iterator[Operation]:
@@ -2289,6 +2350,7 @@ FAMILIES: tuple[Callable[[], Iterator[Case]], ...] = (
     ahb_mybed_cases,
     orthowell_cases,
     neuma_cases,
+    teralife_cases,
     tec_moon_cases,
     solaire_cases,
     bedtech_cases,
@@ -2308,6 +2370,7 @@ FAMILIES: tuple[Callable[[], Iterator[Case]], ...] = (
     smart_air_bed_cases,
     intex_cases,
     smartlife_cases,
+    fangchuibo_cases,
     king_care_cases,
     alya_cases,
     heka_cases,
