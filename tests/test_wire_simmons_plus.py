@@ -1,4 +1,4 @@
-"""Exercise both SIMMONS+ remotes at both replay instants, and the receiver's own checks."""
+"""Exercise SIMMONS+ and SIMMONS HK at both replay instants, and the receiver's own checks."""
 
 import pytest
 
@@ -21,20 +21,24 @@ def test_every_remote_sets_the_clock_first_and_releases_each_hold(instant):
         assert writes[0].payload.startswith(b"\xe7\x80\x01")
         assert ALARMS[2][1] in frames
         assert (SNORE_RESPONSE in frames) is not full
-        assert (POLL in frames) is (sid == "simmons_plus:full")
+        hk = ":simmons_hk" in sid
+        assert (POLL in frames) is (hk or sid == "simmons_plus:full")
         assert {KEYS[key] in frames for key in ("tv", "lull", "light", "memory")} == {full}
         for command, last in (("lease:expire", 2000), ("lease:stop", 2050)):
             held = [op for op in writes if op.command == command]
             refreshes = [op for op in held if op.payload.hex() == KEYS["head_down"]]
-            assert [op.at_ms - held[0].at_ms for op in refreshes][:20] == list(range(0, 2000, 100))
+            steps = list(range(0, 2000, 200 if hk else 100))
+            assert [op.at_ms - held[0].at_ms for op in refreshes][:len(steps)] == steps
             released = held[len(refreshes):]
             assert {op.payload.hex() for op in released} == {KEYS["release"]}
-            assert last <= released[0].at_ms - held[0].at_ms <= last + 10
+            # SIMMONS HK's write queue may hold the first frame or the release up to 100 ms.
+            early, late = (100, 100) if hk else (0, 10)
+            assert last - early <= released[0].at_ms - held[0].at_ms <= last + late
 
 
 def _bed(sid="simmons_plus:full"):
     scenario, layout = wire_inputs.case(sid)
-    recipe = wire_beds.create("simmons_plus", None, sid, layout, scenario.entry_data)
+    recipe = wire_beds.create("simmons_plus", scenario.protocol_variant, sid, layout, scenario.entry_data)
     assert recipe is not None
     replies: list[bytes] = []
 
@@ -69,6 +73,20 @@ def test_the_receiver_refuses_what_the_app_never_sends(frames):
         write(frame)
     with pytest.raises(ValueError):
         write(frames[-1])
+
+
+@pytest.mark.parametrize(("frames", "error"), [
+    ([("head_up", 0), ("head_up", 100)], "every 200 ms"),
+    ([("head_up", 0), ("foot_up", 100)], "one motor"),
+    ([("flat", 0), ("release", 50)], "100 ms apart"),
+])
+def test_the_simmons_hk_receiver_keeps_that_apps_pace(frames, error):
+    _, write, _ = _bed("simmons_plus:simmons_hk")
+    for key, at in frames[:-1]:
+        write(KEYS[key], at)
+    key, at = frames[-1]
+    with pytest.raises(ValueError, match=error):
+        write(KEYS[key], at)
 
 
 def test_the_receiver_notices_a_key_left_down():

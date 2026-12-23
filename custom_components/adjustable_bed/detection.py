@@ -501,6 +501,7 @@ from .const import (
     RICHMAT_WILINKE_SERVICE_UUIDS,
     RICHMAT_WILINKE_W4_SERVICE_UUID,
     RICHMAT_WILINKE_W5_SERVICE_UUID,
+    SIMMONS_PLUS_VARIANT_HK,
     SLEEP_NUMBER_MCR_SERVICE_UUID,
     SLEEP_NUMBER_SERVICE_UUID,
     SLEEPSTAR_DUAL_SUBTYPE,
@@ -1489,6 +1490,7 @@ APP_VARIANT_CHOICES: dict[tuple[str, str], str] = {
     (BED_TYPE_STAR_ELEVATE, STAR_ELEVATE_VARIANT_M1X12): "Adjustable Comfort M1X12 app, Elevate lift",
     (BED_TYPE_REMACRO, REMACRO_VARIANT_THE_BRICK): "The Brick app (Remacro)",
     (BED_TYPE_REMACRO, REMACRO_VARIANT_JEROMES): "Jerome's app (Remacro)",
+    (BED_TYPE_SIMMONS_PLUS, SIMMONS_PLUS_VARIANT_HK): "SIMMONS HK app",
     (BED_TYPE_ZSERIES, ZSERIES_VARIANT_Z230): "Customatic Z-Series app (Z-230)",
     (BED_TYPE_ZSERIES, ZSERIES_VARIANT_Z280): "Customatic Z-Series app (Z-280)",
 }
@@ -1541,6 +1543,7 @@ _UNLISTED_LABELS: Final[dict[str, str]] = {
 # step after it has a row for each.
 CANDIDATE_LABELS: Final = {
     BED_TYPE_IBEDFLEX: "iBedFLEX, BlueTec, Rezet or NGmatt app (tube mattress)",
+    BED_TYPE_SIMMONS_PLUS: "SIMMONS+ or SIMMONS HK app",
 }
 # One Restonic BT row: its follow-up asks the remote style the app's settings chose.
 _APP_ROW_LABELS: Final[dict[tuple[str, str], str]] = {

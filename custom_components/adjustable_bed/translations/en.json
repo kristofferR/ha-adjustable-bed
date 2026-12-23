@@ -18867,7 +18867,7 @@
         },
         "confirm_slot_overwrite": {
           "name": "Allow replacing an unreported alarm",
-          "description": "Select an Avocado Plus slot and allow replacing its schedule. Required for Avocado 2.0 schedule writes and for the first alarm change on a SIMMONS+ bed, which replaces all three of its alarms."
+          "description": "Select an Avocado Plus slot and allow replacing its schedule. Required for Avocado 2.0 schedule writes and for the first alarm change on a SIMMONS+ or SIMMONS HK bed, which replaces all three of its alarms."
         },
         "confirm_custom_position": {
           "name": "Confirm saved position",
