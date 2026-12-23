@@ -69,10 +69,14 @@ class Bed:
 
 @contextlib.asynccontextmanager
 async def bed(
-    scenario_id: str, *, maker: bytes = b"", model: bool = False, **entry_data: Any
+    recorded: str | tuple[Any, dict[str, Any]],
+    *,
+    maker: bytes = b"",
+    model: bool = False,
+    **entry_data: Any,
 ) -> AsyncGenerator[Bed]:
     """``model`` uses the recording's fake bed, for a session that needs its answers."""
-    scenario, layout = wire_inputs.case(scenario_id)
+    scenario, layout = wire_inputs.case(recorded) if isinstance(recorded, str) else recorded
     scenario = replace(scenario, entry_data={**scenario.entry_data, **entry_data})
     with freeze_time(wire_snapshot.FROZEN_NOW, real_asyncio=True) as frozen:
         clock = wire_snapshot.FakeClock(frozen)

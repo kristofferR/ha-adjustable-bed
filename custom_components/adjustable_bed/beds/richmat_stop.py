@@ -1,0 +1,177 @@
+"""Stop on a Richmat box, which only lets a key go and leaves a position running."""
+
+from __future__ import annotations
+
+import asyncio
+from collections.abc import Awaitable, Callable, Coroutine
+from functools import partial, wraps
+from typing import Any, Final
+
+from ..codec.richmat import COMPAT_STOP, STOP
+from ..command_scheduler import current_command_context
+from ..profiles.richmat_stop import ALL_OFF, PLAIN, StopKeys
+from ..state_keys import MASSAGE_TIMER_MINUTES
+from .base import BedController
+from .cancellation import settled
+from .running_position import RunningPosition, _send_both, only_releases
+
+# By the side byte of a frame.
+_SIDES: Final = ("left", "right")
+_BOTH_SIDES: Final = 2
+
+
+class RichmatStop(RunningPosition):
+    """Ends a running position with the key ``profiles/richmat_stop.py`` picks.
+
+    A controller gives its remote's keys and a way to write one key. ``ends_position``
+    on its Stop does the rest. ``tap_hold_s`` is the pause between the key and that
+    Stop: 100 ms in the Flutter apps. The Java apps wait 150 ms, and most of their
+    controllers already wait 50 ms of it before a release.
+    """
+
+    _ending_position = False
+    _key_pressed = False
+
+    @property
+    def stop_keys(self) -> StopKeys | None:
+        """This remote's keys on the box in use. None leaves Stop as it is."""
+        return PLAIN
+
+    @property
+    def _stopped_side(self) -> int | None:
+        """The side byte this Stop is for. None is both, or a bed without sides."""
+        return _SIDES.index(self.command_side) if self.command_side in _SIDES else None
+
+    @property
+    def _other_side_runs(self) -> bool:
+        """Whether only the side this Stop is not for has a position to end."""
+        running = self._coordinator.position_side
+        if running in (None, _BOTH_SIDES) or not self._position_may_run:
+            return False
+        return self._stopped_side not in (None, _BOTH_SIDES, running)
+
+    async def _write_stop_key(self, code: int) -> None:
+        """Write one key on every side this Stop releases, without letting it go."""
+        raise NotImplementedError
+
+    def _submits(
+        self, frame: bytes, on_submit: Callable[[], None] | None
+    ) -> Callable[[], None]:
+        """Note a frame that a controller hands to a transport of its own."""
+
+        def submitted() -> None:
+            self._frame_submitted(frame)
+            if on_submit is not None:
+                on_submit()
+
+        return submitted
+
+    def _frame_side(self, frame: bytes) -> int:
+        """Which side of a bed with two on one link an ordinary command frame is for."""
+        return frame[2] if len(frame) == 5 and frame[1] == 1 else 0
+
+    def _frame_submitted(self, frame: bytes) -> None:
+        if _key(frame) == STOP:
+            self._key_pressed = False
+        keys = self.stop_keys
+        if keys is not None and (_key(frame) in keys.positions or _is_motor_target(frame)):
+            side = self._frame_side(frame)
+            if self._position_may_run and self._coordinator.position_side != side:
+                side = None
+            self._position_started()
+            self._coordinator.position_side = side
+
+    def _frame_written(self, frame: bytes) -> None:
+        if (keys := self.stop_keys) is None or _key(frame) not in keys.motors:
+            return
+        # A motor key on one side leaves the other side's position running.
+        if self._frame_side(frame) in (self._coordinator.position_side, _BOTH_SIDES):
+            self._position_ended()
+
+    def _massage_ended(self) -> None:
+        """``47`` ends the massage as well, so the last timer sent no longer runs."""
+        if self._coordinator.controller_state.get(MASSAGE_TIMER_MINUTES):
+            minutes = 0 if self.massage_timer_can_turn_off else None
+            self.forward_controller_state_updates(MASSAGE_TIMER_MINUTES(minutes))
+
+    async def _stop_one_side(self, side: int | None, release: Callable[[], Awaitable[object]]) -> None:
+        with self.side_scope(_SIDES[side or 0]):
+            await self._end_position(release)
+
+    async def _end_position(self, release: Callable[[], Awaitable[object]]) -> None:
+        # A Stop can call the one it extends. Only the outer one presses a key.
+        nested = self._ending_position or only_releases()
+        keys = None if nested else self.stop_keys
+        if keys is None or not keys.all_off and keys.tap is None:
+            await release()
+            return
+        if self._other_side_runs and self.command_side is None:
+            # The bed's own Stop, with another side chosen since the position started.
+            running, chosen = self._coordinator.position_side, self._stopped_side
+            await _send_both(
+                partial(self._stop_one_side, running, release),
+                partial(self._stop_one_side, chosen, release),
+            )
+            return
+        if self._other_side_runs and not keys.all_off:
+            await release()
+            return
+        key = ALL_OFF if keys.all_off else keys.tap
+        assert key is not None
+
+        async def press() -> None:
+            # A release the interrupted movement already sent does not cover this key.
+            if (context := current_command_context()) is not None:
+                for owner in context.preempted_contexts:
+                    owner.cleanup_stop_sent = False
+            self._key_pressed = key != COMPAT_STOP  # Which lets every key go itself.
+            await self._write_stop_key(key)
+
+        async def let_go() -> None:
+            try:
+                await release()
+            finally:
+                if self._key_pressed:  # Some apps send nothing for their own Stop.
+                    await self._write_stop_key(STOP)
+
+        async def all_off() -> None:
+            await press()
+            await asyncio.sleep(self.tap_hold_s)
+
+        self._ending_position = True
+        try:
+            if keys.all_off:
+                await settled(_send_both(all_off, let_go))
+                self._massage_ended()
+            else:
+                await self._press_then_stop(press, let_go)
+        finally:
+            self._ending_position = self._key_pressed = False
+
+
+def ends_position[C: RichmatStop](
+    stop: Callable[[C], Awaitable[None]],
+) -> Callable[[C], Coroutine[Any, Any, None]]:
+    """Let a controller's Stop end a running position before it lets the key go."""
+
+    @wraps(stop)
+    async def stop_all(self: C) -> None:
+        await self._end_position(lambda: stop(self))
+
+    return stop_all
+
+
+async def release_held_key(_controller: BedController) -> None:
+    """The card's Release ends the held gesture, which sends its own release."""
+
+
+def _is_motor_target(frame: bytes) -> bool:
+    """Whether the frame sends one motor to an angle, which the bed reaches by itself."""
+    return len(frame) == 5 and frame[1] == 0x88 and frame[2] >> 4 == 3
+
+
+def _key(frame: bytes) -> int | None:
+    """The key code of an ordinary command frame, framed or as one bare byte."""
+    if len(frame) == 1:
+        return frame[0]
+    return frame[3] if len(frame) == 5 and frame[1] == 1 else None

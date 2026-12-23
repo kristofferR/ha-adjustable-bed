@@ -552,6 +552,8 @@ class AdjustableBedCoordinator(
         self._position_callbacks: set[Callable[[dict[str, float]], None]] = set()
         # When a position the bed finishes by itself last started (beds/running_position.py).
         self.position_started_at: float | None = None
+        # Its side of a bed that has two on one link. None is more than one.
+        self.position_side: int | None = None
         self._controller_state = ControllerState()
         # App command source belongs to this physical bed, beyond one BLE link.
         self.rize_home_source: Literal["button", "speak"] = "button"
@@ -3083,7 +3085,11 @@ class AdjustableBedCoordinator(
         stop_session = getattr(controller, "stop_session_token", None) if require_current_link else None
 
         async def stop_current_link(context: CommandContext) -> None:
-            if require_current_link and any(
+            # A release already sent does not end a position the bed runs by itself.
+            ends_position = (
+                self.position_started_at is not None and self.reconnect_for_explicit_stop
+            )
+            if require_current_link and not ends_position and any(
                 owner.cleanup_stop_matches(generation, stop_session)
                 and (owner.cleanup_covers_motor is None or owner.cleanup_covers_motor(resource))
                 for owner in context.preempted_contexts
