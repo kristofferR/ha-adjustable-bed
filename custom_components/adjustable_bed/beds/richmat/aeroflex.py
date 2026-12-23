@@ -292,7 +292,7 @@ class AeroflexBedController(BedController):
             and self.client is self._unconfirmed_receiver.client
         )
 
-    def _current(self, receiver: Receiver | None) -> Receiver:
+    def _current(self, receiver: Receiver | None, *, release: bool = False) -> Receiver:
         if (
             receiver is None
             or self._receiver is not receiver
@@ -300,7 +300,8 @@ class AeroflexBedController(BedController):
             or not receiver.client.is_connected
         ):
             raise BedNotConnectedError("aeroflex_gatt")
-        if self._unconfirmed_receiver is receiver:
+        # An unanswered write bars new commands, never STOP.
+        if self._unconfirmed_receiver is receiver and not release:
             raise BedNotConnectedError("aeroflex_write_unconfirmed")
         return receiver
 
@@ -316,8 +317,8 @@ class AeroflexBedController(BedController):
             return
 
         # The backend can still deliver the frame or reply after cancellation.
-        # Retire this link before unlocking so neither release nor a new press
-        # can be mistaken for a continuation of the timed-out operation.
+        # Retire this link before unlocking so that no new press can be mistaken
+        # for a continuation of the timed-out operation.
         if self._receiver is receiver:
             self._unconfirmed_receiver = receiver
         error = BedNotConnectedError("aeroflex_write_unconfirmed")
@@ -338,6 +339,7 @@ class AeroflexBedController(BedController):
         frame: bytes,
         *,
         cleanup: bool = False,
+        release: bool = False,
         on_submit: Callable[[], None] | None = None,
         on_write: Callable[[], None] | None = None,
         repeat_count: int = 1,
@@ -346,7 +348,7 @@ class AeroflexBedController(BedController):
         check: Callable[[], None] | None = None,
     ) -> None:
         def require_current() -> None:
-            self._current(receiver)
+            self._current(receiver, release=release)
             if check is not None:
                 check()
 
@@ -386,7 +388,6 @@ class AeroflexBedController(BedController):
         def can_release() -> bool:
             return (
                 self._receiver is receiver
-                and self._unconfirmed_receiver is not receiver
                 and self.client is receiver.client
                 and receiver.client.is_connected
             )
@@ -397,11 +398,15 @@ class AeroflexBedController(BedController):
                 return
 
             def released() -> None:
+                # After an unanswered write this reply may be that write's.
+                if self._unconfirmed_receiver is receiver:
+                    raise BedNotConnectedError("aeroflex_write_unconfirmed")
                 if (context := current_command_context()) is not None:
                     context.cleanup_stop_sent = True
 
             await self._send(
-                receiver, receiver.frame(app.Code(richmat.STOP)), cleanup=True, on_write=released
+                receiver, receiver.frame(app.Code(richmat.STOP)), cleanup=True, release=True,
+                on_write=released,
             )
 
         if can_release():
@@ -477,7 +482,7 @@ class AeroflexBedController(BedController):
             context is not None and any(c.cleanup_stop_sent for c in context.preempted_contexts)
         ):
             return
-        receiver = self._current(self._receiver)
+        receiver = self._current(self._receiver, release=True)
         await self._release(receiver, asyncio.get_running_loop().time() + app.RELEASE_MS / 1000)
 
     async def _tap_move(self, control: str) -> None:

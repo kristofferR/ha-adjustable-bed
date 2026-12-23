@@ -860,7 +860,7 @@ async def test_proxy_cache_features_and_fresh_receiver_qualification(
     refreshed.clear_cache.assert_not_awaited()
 
 
-async def test_stalled_write_retires_its_link_before_stop_can_reuse_it(hass):
+async def test_stalled_write_retires_its_link_for_everything_but_stop(hass):
     from unittest.mock import MagicMock
 
     original, replacement = client(W), client(W)
@@ -896,15 +896,23 @@ async def test_stalled_write_retires_its_link_before_stop_can_reuse_it(hass):
         await asyncio.sleep(0.05)
         moving.cancel()
         try:
-            await asyncio.wait((moving,), timeout=0.20)
+            # The write's own wait, the pause before STOP and STOP's wait.
+            await asyncio.wait((moving,), timeout=0.60)
             assert moving.done()
             with pytest.raises(BedNotConnectedError) as failed:
                 await moving
             assert failed.value.translation_key == "aeroflex_write_unconfirmed"
             assert controller.requires_connection_reset
             assert not finished.is_set()
-            with pytest.raises(BedNotConnectedError):
+            stop = (W[1], "6e01006edd", False)
+            assert writes(original) == [(W[1], "6e01002493", False), stop]
+            original.write_gatt_char.side_effect = None
+            with pytest.raises(BedNotConnectedError) as unconfirmed:
                 await controller.stop_all()
+            assert unconfirmed.value.translation_key == "aeroflex_write_unconfirmed"
+            with pytest.raises(BedNotConnectedError):
+                await controller.hold_control("back_up", 50)
+            assert writes(original) == [(W[1], "6e01002493", False), stop, stop]
             await controller.stop_notify()
             with pytest.raises(BedNotConnectedError):
                 await controller.start_notify()
@@ -919,7 +927,7 @@ async def test_stalled_write_retires_its_link_before_stop_can_reuse_it(hass):
             allow_reply.set()
             await asyncio.gather(moving, return_exceptions=True)
         await finished.wait()
-        assert writes(original) == [(W[1], "6e01002493", False)]
+        assert len(writes(original)) == 3
 
     assert writes(replacement) == [(W[1], "6e02010071", False)]
 
