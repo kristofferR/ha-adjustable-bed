@@ -660,7 +660,10 @@ guard. Both use the same clock as the receive-side RTT calculation.
 Pairlink's raw integer position, light-level, and RGB setters retain integer
 validation and clamp their channel values to the wire range. The Home Assistant
 position sliders and position conversion keep their declared 0–100 bounds.
-Lumbar movement and its held-control metadata are exposed for the R510L profile;
+Lumbar movement, its position and its held-control metadata are exposed for the
+R510L profile; the bed counts lumbar down from 100, so the reading is turned
+round like the command. Massage strengths come as 20 to 65 in steps of 5 and are
+rounded to the nearest of the ten levels.
 Harmoniq Upgrade exposes only back and legs, reports no lumbar support, and
 rejects comfort requests that specify a lumbar position. Forced comfort calls
 require every field supported by the selected profile, while all-target
