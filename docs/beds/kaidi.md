@@ -1063,9 +1063,11 @@ Provision the room using the official app first. Only the existing-room BLE
 session is supported here.
 
 The generated product table below includes the type 131 alias. The app renders
-Head, Foot and Waist independently of the capability nibbles; HA represents
-these as Back, Legs and Lumbar controls. These names do not validate motor
-wiring, count, travel, angles or feedback. A nonzero high capability nibble
+three movement keys independently of the capability nibbles; HA names them Head,
+Foot and All motors. The app has no text on the third key and calls it the waist
+in its code, but draws the whole body on it. The `timed_move` action takes
+`lumbar` for it. These names do not validate motor wiring, count, travel, angles
+or feedback. A nonzero high capability nibble
 enables the four Save buttons. Product130 offers native Left/Both/Right and
 single-address pairing. It restores the local side record, with first selected
 for a new record; Home Assistant has no entity for that app screen choice, so
@@ -1184,7 +1186,7 @@ nonzero signed destinations.
 <!-- /generated -->
 
 Zero retains the app's name, without claiming a Zero Gravity posture. Head,
-Foot and Waist each send one press and their own release. Zero and Flat use
+Foot and All motors each send one press and their own release. Zero and Flat use
 preset releases, never a global emergency STOP. H/F buttons are relative app
 steps with unknown physical meaning and range. KomfyD does not identify them
 as massage; ComfyDS calls them massage. Neither exposes an absolute level.

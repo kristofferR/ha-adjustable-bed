@@ -5448,12 +5448,6 @@
       "comfy_foot_down": {
         "name": "Foot down"
       },
-      "comfy_waist_up": {
-        "name": "Waist up"
-      },
-      "comfy_waist_down": {
-        "name": "Waist down"
-      },
       "smart_sleep_refresh": {
         "name": "Refresh bed state"
       },
@@ -7381,9 +7375,6 @@
       },
       "comfy_foot": {
         "name": "Foot"
-      },
-      "comfy_waist": {
-        "name": "Waist"
       },
       "smart_sleep_head": {
         "name": "Head"

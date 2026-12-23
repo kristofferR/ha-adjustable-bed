@@ -1509,16 +1509,6 @@
   "card_role": "up",
   "card_motor": "comfy_head"
  },
- "button:comfy_waist_down": {
-  "card_section": "motors",
-  "card_role": "down",
-  "card_motor": "comfy_waist"
- },
- "button:comfy_waist_up": {
-  "card_section": "motors",
-  "card_role": "up",
-  "card_motor": "comfy_waist"
- },
  "button:comfy_zero": {
   "card_section": "presets"
  },
@@ -5795,10 +5785,6 @@
  "cover:comfy_head": {
   "card_section": "motors",
   "card_motor": "comfy_head"
- },
- "cover:comfy_waist": {
-  "card_section": "motors",
-  "card_motor": "comfy_waist"
  },
  "cover:cosyworld_lift": {
   "card_section": "motors",
