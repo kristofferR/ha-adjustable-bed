@@ -25,7 +25,7 @@ from custom_components.adjustable_bed.beds import langjue as runtime
 from custom_components.adjustable_bed.button import ControllerActionButton
 from custom_components.adjustable_bed.codec import langjue as codec
 from custom_components.adjustable_bed.codec.langjue import Op
-from custom_components.adjustable_bed.command_scheduler import HoldLease
+from custom_components.adjustable_bed.command_scheduler import HoldLease, check_first_frame
 from custom_components.adjustable_bed.config_flow import AdjustableBedConfigFlow
 from custom_components.adjustable_bed.const import (
     BED_TYPE_LANGJUE,
@@ -651,6 +651,38 @@ async def test_alya_programming_corrects_clock_before_writing_alarm(hass):
         (codec.alarm(app.ALARM_ACTIONS["flat"], (), 8, 0), True),
         (ALYA_WIRE["tx-35"], True),
     ]
+
+
+@pytest.mark.parametrize("refused", [1, 2])
+async def test_a_stop_on_another_bed_holds_back_the_clock_and_the_alarm(hass, refused):
+    """The clock write is checked like the alarm that follows it."""
+    client = make_client()
+    coord, ctrl = await make_controller(hass, client, product_type=app.HEAD_FOOT)
+    now = datetime(2026, 12, 3, 12, 0)
+    alarm = AlarmRequest(enabled=True, hour=8, wake_action="flat", reference_time=now)
+    checks = 0
+
+    def check():
+        nonlocal checks
+        checks += 1
+        if checks == refused:
+            raise ValueError("stopped")
+
+    async def program(controller):
+        await controller.check_alarm(alarm)
+        client.write_gatt_char.reset_mock()
+        with check_first_frame(check):
+            await controller.configure_alarm(alarm)
+
+    with virtual_clock(), patch.object(runtime.dt_util, "now", return_value=now):
+        await ctrl.start_notify()
+        with (
+            patch.object(coord, "async_ensure_connected", AsyncMock(return_value=True)),
+            pytest.raises(ValueError, match="stopped"),
+        ):
+            await coord.async_execute_controller_command(program)
+    assert writes(client) == [(codec.clock(now), True)][: refused - 1]
+    await coord.async_shutdown()
 
 
 async def test_home_assistant_stop_preempts_move_and_reuses_cleanup(hass):

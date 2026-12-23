@@ -24,6 +24,7 @@ from ..command_scheduler import (
     current_command_context,
     note_frame_skipped,
     note_frame_written,
+    recheck_next_frame,
 )
 from ..const import CONF_BLE_DEVICE_NAME, CONF_HAS_LIGHT, CONF_HAS_MASSAGE, CONF_PRODUCT_TYPE
 from ..controller_state import StateKey
@@ -1070,10 +1071,8 @@ class LangjueController(BedController):
         if alarm.enabled:
             if link.checked_alarm != alarm:
                 raise invalid("bed_changed")
-            await self._send(
-                link, codec.clock(dt_util.now()), event,
-                response=True, setup=True,
-            )
+            await self._send(link, codec.clock(dt_util.now()), event, response=True)
+            recheck_next_frame()
         await self._write_alarm(link, encode, event)
 
     async def _set_alarm_enabled(self, enabled: bool) -> None:
