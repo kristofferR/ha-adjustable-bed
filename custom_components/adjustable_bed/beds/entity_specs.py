@@ -69,6 +69,8 @@ class ControllerButtonSpec:
     config: bool = field(default=False, kw_only=True)
     # Only movement, presets, memory, massage and light are on by default.
     entity_registry_enabled_default: bool = field(default=True, kw_only=True)
+    # The code of the Richmat remote key the button stands for, whose picture can name it.
+    key_code: int | None = field(default=None, kw_only=True)
     # Fills a translated name template, e.g. ``{action}``, with an app label.
     translation_placeholders: Mapping[str, str] | None = field(default=None, kw_only=True)
     card: CardPlacement = field(default=_DEFAULT_BUTTON_CARD, kw_only=True)

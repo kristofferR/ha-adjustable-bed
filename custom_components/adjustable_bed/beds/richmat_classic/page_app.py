@@ -33,6 +33,7 @@ from ..entity_specs import (
     ControllerSelectSpec,
     ControllerSwitchSpec,
 )
+from ..richmat.key_names import KeyNames, key_names
 from . import resource_protocol as p
 from .caller import transition
 from .controller import RELEASE_BUTTON, control_node
@@ -215,6 +216,11 @@ class PageAppController(InnovaControlController):
     def _nordic_label(self, button: Control) -> str | None:
         """A key shows one picture, whichever code the connection takes."""
         return None
+
+    @property
+    def key_names(self) -> KeyNames | None:
+        # The keys have their names already; the fans take their icon.
+        return key_names(self.layout)
 
     @property
     def has_dynamic_buttons(self) -> bool:

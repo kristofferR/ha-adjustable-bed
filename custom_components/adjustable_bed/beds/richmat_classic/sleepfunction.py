@@ -675,7 +675,8 @@ class SleepFunctionController(ResourceBedController):
 
                     if self._usable(button):
                         spec = catalog_button(
-                            key, name if button.tag in ("51", "52") else label, press
+                            key, name if button.tag in ("51", "52") else label, press,
+                            key_code=button.code(),
                         )
                         if spec is not None and suffix:
                             spec = replace(
@@ -740,6 +741,7 @@ class SleepFunctionController(ResourceBedController):
                             + suffix,
                             save,
                             requires_confirmation=True,
+                            key_code=button.code(long=True),
                         )
                         if (
                             save_spec is not None

@@ -689,6 +689,7 @@ class BaseRemoteController(SessionController):
                 gesture.label,
                 partial(_press, gesture=gesture),
                 kind=kind,
+                key_code=button.code(long=gesture.long),
                 hold=ControllerHoldSpec(gesture.key, release_button_key=_RELEASE)
                 if self._held(gesture)
                 else None,

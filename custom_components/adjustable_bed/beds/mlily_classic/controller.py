@@ -41,7 +41,7 @@ from ..entity_specs import (
     ControllerSwitchSpec,
     MotorControlSpec,
 )
-from ..richmat.fans import FanRemote, fan_remote
+from ..richmat.key_names import KeyNames, key_names
 from ..richmat_classic import protocol, rise
 from ..richmat_classic.transport import Transport
 from .receive import SettingsReplies
@@ -88,8 +88,8 @@ class MlilyClassicController(BedController):
         self._auxiliary = 0
 
     @property
-    def fan_remote(self) -> FanRemote | None:
-        return fan_remote(self.faceplate)
+    def key_names(self) -> KeyNames | None:
+        return key_names(self.faceplate, drawn=True)
 
     @property
     def _p1_choices(self) -> Mapping[str, int]:
@@ -832,13 +832,14 @@ class MlilyClassicController(BedController):
                 continue
             control = catalog_button(
                 f"mlily_classic_{key}", label, partial(self._extra_press, key=key), kind=kind,
+                key_code=extras[key].opcode,
             )
             assert control is not None
             specs.append(control)
             if (save_key := f"{key}_save") in extras:
                 specs.append(save_button(
                     f"mlily_classic_save_{key}", f"Save {label.lower()}",
-                    partial(self._extra_press, key=save_key),
+                    partial(self._extra_press, key=save_key), key_code=extras[save_key].opcode,
                 ))
         for key, action in self._single_axis_actions().items():
             axis, way = key.rsplit("_", 1)
