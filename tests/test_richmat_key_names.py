@@ -150,9 +150,7 @@ def test_no_cover_or_button_contradicts_the_picture(name: str) -> None:
                     continue
                 if " off" in shown.lower() and remote == "BERM":
                     continue  # Its off key sends the code of its 15 minutes.
-                if (name, remote, key.key) == ("rmcontrol", "WXRM", "lumbar"):
-                    continue  # The app lists the feet twice, and two covers need two names.
-                label = _words(shown + way)
+                label = _words(re.sub(r" 2$", "", shown) + way)
                 # The app has "Head down" and "Foot down" for the keys that do that in one touch.
                 assert any(
                     text in label or text == f"{label}, one touch" for text in wanted
@@ -276,6 +274,11 @@ def test_a_shared_button_and_its_save_read_alike(
         }),
         ("mlily_classic", "EZRM", {
             "back": ("Head", "mdi:head"), "legs": ("Second head", "mdi:head"),
+        }),
+        # The app lists the feet of this remote twice.
+        ("rmcontrol", "WXRM", {
+            "head": ("Left head", "mdi:head"), "feet": ("Right head", "mdi:head"),
+            "pillow": ("Feet", "mdi:foot-print"), "lumbar": ("Feet 2", "mdi:foot-print"),
         }),
         ("richmat_nisco", "O7RM", {
             "head": ("Left head", "mdi:head"), "feet": ("Right head", "mdi:head"),

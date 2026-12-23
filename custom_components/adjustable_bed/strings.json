@@ -3864,6 +3864,12 @@
       "feet_down": {
         "name": "Feet down"
       },
+      "feet_2_up": {
+        "name": "Feet 2 up"
+      },
+      "feet_2_down": {
+        "name": "Feet 2 down"
+      },
       "lumbar_up": {
         "name": "Lumbar up"
       },
@@ -7096,6 +7102,9 @@
       },
       "feet": {
         "name": "Feet"
+      },
+      "feet_2": {
+        "name": "Feet 2"
       },
       "lp_control_second_head": {
         "name": "Second head"

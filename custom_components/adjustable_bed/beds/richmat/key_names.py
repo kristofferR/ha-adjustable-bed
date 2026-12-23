@@ -70,8 +70,7 @@ _EXTRAS: Final = frozenset({
 })
 # One motor. A sofa key that moves two parts in opposite directions stays a tile of its own.
 _MOTOR: Final = re.compile(r"(?P<part>(?!.* and ).+) (?P<way>up|down)(?P<second> 2)?")
-# The cover of each part. "Lumbar" is left out: the dashboard card moves a cover it finds in a row
-# of that name as the motor "lumbar", and "Motor 3" is not wrong.
+# The cover of each part. A lumbar motor reads "Motor 3" at worst, which is not wrong.
 _COVERS: Final[Mapping[str, str]] = {
     "Head": "head", "Head 2": "lp_control_second_head", "Left head": "left_head",
     "Right head": "right_head", "Foot": "feet", "Left foot": "left_feet",
@@ -169,9 +168,10 @@ class KeyNames:
         shown: list[MotorControlSpec] = []
         for spec in specs:
             motor = self._motor(spec)
-            # RMControl lists WXRM's feet twice. The second keeps its name.
-            taken = any(other.translation_key == motor.translation_key for other in shown)
-            shown.append(spec if taken else motor)
+            if motor.translation_key == "feet" and any(m.translation_key == "feet" for m in shown):
+                # RMControl lists WXRM's feet twice.
+                motor = replace(motor, translation_key="feet_2", icon="mdi:foot-print")
+            shown.append(motor)
         return tuple(shown)
 
     def _motor(self, spec: MotorControlSpec) -> MotorControlSpec:
