@@ -212,6 +212,32 @@ async def test_alarm_plan_revalidated_at_actual_ble_write_boundary(clock, monkey
     assert frames(c) == []
 
 
+@pytest.mark.parametrize(("operation", "packet"), [
+    ("toggle", "6e0d200501010107071e458296"), ("delete", "6e0820050201019f"),
+])
+async def test_first_alarm_change_works_while_the_bed_still_lists_the_others(clock, monkeypatch, operation, packet):
+    ctrl, c = make()
+    await ctrl.start_notify()
+    notify(c, "6e09010078")
+    c.client.write_gatt_char.reset_mock()
+    others = ["6e200d0501020207071e458399", "6e200d0501020307081e45839b"]
+
+    async def reply(_char, data, **_kwargs):
+        if data == bed.LIST_ALARMS:
+            notify(c, "6e200d0501020107071e458398")
+
+    async def pause(_seconds, cancel):
+        if frames(c) and others:  # The change waits for its turn as the next record arrives.
+            notify(c, others.pop(0))
+        return cancel.is_set()
+
+    c.client.write_gatt_char.side_effect = reply
+    monkeypatch.setattr(bed, "_pause", pause)
+    await ctrl.execute_request(bed.Request(operation, id=1, enabled=False))
+    assert frames(c) == [bed.LIST_ALARMS.hex(), packet]
+    assert len(ctrl.alarms) == 2
+
+
 async def test_alarm_latest_received_fields_win_over_older_duplicate_list_records(clock):
     ctrl, c = make()
     await ctrl.start_notify()

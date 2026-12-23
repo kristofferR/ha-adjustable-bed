@@ -217,6 +217,30 @@ async def test_callbacks_and_alarm_plans_are_physical_session_owned(clock):
         obj.validate_plan(plan)
 
 
+async def test_first_alarm_switch_works_while_the_bed_still_lists_the_others(clock):
+    obj, c = make()
+    await obj.start_notify()
+    notify(c, "6e09010078")
+    c.client.write_gatt_char.reset_mock()
+
+    async def reply(_char, data, **_kwargs):
+        if data == bed.LIST_ALARMS:
+            notify(c, "6e200d0501020100071e2ef9f0")
+
+    c.client.write_gatt_char.side_effect = reply
+    plan = await obj.prepare_live(Request("toggle", number=1, enabled=False))
+    notify(c, "6e200d0501020200071e2ef9f1")
+    await obj.execute_prepared(plan)
+    off = "6e0d200501010100071e2ef8ee"
+    assert written(c) == [bed.LIST_ALARMS.hex(), off]
+    # A change to the chosen alarm itself still ends the action.
+    plan = await obj.prepare_live(Request("toggle", number=1, enabled=False))
+    notify(c, "6e200d0501020100081e2ef9f1")
+    with pytest.raises(ValueError, match="this alarm changed"):
+        await obj.execute_prepared(plan)
+    assert written(c) == [bed.LIST_ALARMS.hex(), off, bed.LIST_ALARMS.hex()]
+
+
 async def test_same_address_and_client_cannot_transfer_a_running_owner(clock):
     obj, c = make()
     await obj.start_notify()
