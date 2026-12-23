@@ -58,18 +58,20 @@ class RunningPosition(BedController):
         """A recall counts from here: a failed write may still have reached the bed."""
         if len(frame) >= _SHORTEST_KEY:
             self._interrupted_client = None
-        if frame in self.position_frames and not self._position_untouched:
+        if frame in self.position_frames:
             self._position_started()
 
     def _frame_written(self, frame: bytes) -> None:
-        if frame in self.motor_frames and not self._position_untouched:
+        if frame in self.motor_frames:
             self._position_ended()
 
     def _position_started(self) -> None:
-        self._coordinator.position_started_at = asyncio.get_running_loop().time()
+        if not self._position_untouched:
+            self._coordinator.position_started_at = asyncio.get_running_loop().time()
 
     def _position_ended(self) -> None:
-        self._coordinator.position_started_at = None
+        if not self._position_untouched:
+            self._coordinator.position_started_at = None
 
     @contextlib.contextmanager
     def _no_recall(self) -> Generator[None]:

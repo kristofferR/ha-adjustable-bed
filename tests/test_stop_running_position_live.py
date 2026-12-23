@@ -272,12 +272,19 @@ async def test_the_light_cycle_key_is_no_memory_recall(hass: HomeAssistant, scen
     """On a legacy box both are the same bytes."""
     async with live(hass, scenario) as bed:
         coordinator = bed.coordinator
-        with patch.object(RunningPosition, "_position_started") as marked:
+        # Not even while the key goes out: a pair would drop the other side's move.
+        seen: list[float | None] = []
+        submitted = RunningPosition._frame_submitted
+
+        def frame_submitted(ctrl: RunningPosition, frame: bytes) -> None:
+            submitted(ctrl, frame)
+            seen.append(coordinator.position_started_at)
+
+        with patch.object(RunningPosition, "_frame_submitted", frame_submitted):
             cycled = await bed.sent(
                 coordinator.async_execute_controller_command(lambda ctrl: ctrl.lights_cycle())
             )
-        # Not even while the key goes out: a pair would drop the other side's move.
-        marked.assert_not_called()
+        assert set(seen) == {None}
         recalled = await bed.sent(
             coordinator.async_execute_controller_command(lambda ctrl: ctrl.preset_memory(2))
         )
