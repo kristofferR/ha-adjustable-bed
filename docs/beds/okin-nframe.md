@@ -7784,7 +7784,9 @@ ends. HA serializes all resources for this app and captures the target session,
 then awaits fresh-event STOP cleanup. A denied or stale gesture cannot schedule
 a later STOP against another movement or physical bed.
 
-Presets and memories recall once and release. In Favorites, Zero Gravity's
+Presets and memories recall once and release. **Tilt** (`0x90`) is a motor key: it
+raises section 3 and lowers section 4, and repeats every 100 ms while held, like
+the other motor keys. In Favorites, Zero Gravity's
 first callback writes, then a case mismatch makes subsequent callbacks reject
 until reset. HA keeps that single-press effect and does not expose a
 uniform renewable preset stream. The System Tilt flag omission and unconditional
@@ -7890,7 +7892,7 @@ you can retry turning it off. Remote 13 offers scheduled massage only.
 | 4 | 90566, 89927, 92169 | none | Flat, Zero-G, TV, Qs, Memory 1, Memory 2 | yes | yes | yes | yes | Zero Gravity, TV, M1, M2, None |
 | 5 | 90188, 92177 | Lumbar | Flat, Zero-G, Qs, Memory 1 | yes | yes | yes | yes | Zero Gravity, QS, M1, None |
 | 6 | 90192 | Extra section | Flat, Zero-G, Qs, Memory 1 | yes | yes | yes | yes | Zero Gravity, QS, M1, None |
-| 7 | 91869, 91871, 92379 | Extra section | Flat, Zero-G, Tilt, Memory 1 | yes | yes | yes | yes | Zero Gravity, M1, None |
+| 7 | 91869, 91871, 92379 | Extra section, Tilt | Flat, Zero-G, Memory 1 | yes | yes | yes | yes | Zero Gravity, M1, None |
 | 8 | 93567 | Head and foot | Flat, Zero-G, TV, Qs, Memory 1, Memory 2 | no | yes | no | no | Zero Gravity, TV, M1, M2, None |
 | 9 | 93372 | Head and foot | Flat, Zero-G, TV, Qs, Memory 1, Memory 2 | yes | yes | yes | yes | Zero Gravity, TV, M1, M2, None |
 | 10 | 93375 | Mid-body | Flat, Zero-G, TV, Qs, Memory 1, Memory 2 | yes | yes | no | yes | Zero Gravity, TV, M1, M2, None |
