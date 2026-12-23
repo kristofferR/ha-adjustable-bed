@@ -993,10 +993,10 @@ class ReverieController(BedController, ReverieComfortActions):
         self.forward_controller_state_update(MASSAGE_FOOT_INTENSITY, self._massage_foot_level)
 
     async def massage_mode_step(self) -> None:
-        """Send the next wave level without assuming a device cycle or clamp."""
+        """Send the next of the app's four wave patterns, going back to 1 after 4."""
         if not self.model.massage:
             raise ValueError(f"Model {self.model_id} does not support massage")
-        next_level = self._massage_wave_level + 1
+        next_level = self._massage_wave_level + 1 if self._massage_wave_level < 4 else 1
         command = self._build_command(ReverieCommands.massage_wave(next_level))
         await self.write_command(command)
         self._massage_wave_level = next_level

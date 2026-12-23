@@ -1442,9 +1442,9 @@ and subsequent write follows the schedule below without waiting for a reply.
 | Green | `24 23 30 30 33 31 36 30 30 30 36 30 30 30 30 30 32 52 0D` | 128/255, at +150 ms |
 | Blue | `24 23 30 30 33 31 37 30 30 30 30 30 30 30 30 30 35 52 0D` | 0/255, at +250 ms |
 | Light timer | `24 23 30 30 33 31 39 30 30 31 32 30 30 30 30 30 38 52 0D` | 120 s example. Range 0–540 s, 50 ms after query |
-| Alarm off | `24 23 30 30 31 37 30 37 33 30 30 30 30 30 30 30 32 52 0D` | 07:30 example, 50 ms after query |
-| Alarm strength 1 | `24 23 30 31 31 38 31 32 33 34 30 30 30 30 30 31 32 52 0D` | 12:34 example, 50 ms after query |
-| Alarm strength 2 | `24 23 30 32 31 39 32 33 34 35 30 30 30 30 30 31 30 52 0D` | 23:45 example, 50 ms after query |
+| Alarm off | `24 23 30 37 33 30 30 30 30 30 31 37 30 30 30 30 32 52 0D` | 07:30 example, 50 ms after query |
+| Alarm strength 1 | `24 23 31 32 33 34 30 30 30 31 31 38 30 30 30 31 32 52 0D` | 12:34 example, 50 ms after query |
+| Alarm strength 2 | `24 23 32 33 34 35 30 30 30 32 31 39 30 30 30 31 30 52 0D` | 23:45 example, 50 ms after query |
 <!-- /generated -->
 
 #### Notifications
@@ -1610,9 +1610,9 @@ massage button is a separate command on panels with massage cycles.
 | Green | `24 23 30 30 33 31 36 30 30 30 36 30 30 30 30 30 32 52 0D` | 128/255, at +150 ms |
 | Blue | `24 23 30 30 33 31 37 30 30 30 30 30 30 30 30 30 35 52 0D` | 0/255, at +250 ms |
 | Light timer | `24 23 30 30 33 31 39 30 30 31 32 30 30 30 30 30 38 52 0D` | 120 s example. Range 0–540 s, 50 ms after query |
-| Alarm off | `24 23 30 30 31 37 30 37 33 30 30 30 30 30 30 30 32 52 0D` | 07:30 example, 50 ms after query |
-| Alarm strength 1 | `24 23 30 31 31 38 31 32 33 34 30 30 30 30 30 31 32 52 0D` | 12:34 example, 50 ms after query |
-| Alarm strength 2 | `24 23 30 32 31 39 32 33 34 35 30 30 30 30 30 31 30 52 0D` | 23:45 example, 50 ms after query |
+| Alarm off | `24 23 30 37 33 30 30 30 30 30 31 37 30 30 30 30 32 52 0D` | 07:30 example, 50 ms after query |
+| Alarm strength 1 | `24 23 31 32 33 34 30 30 30 31 31 38 30 30 30 31 32 52 0D` | 12:34 example, 50 ms after query |
+| Alarm strength 2 | `24 23 32 33 34 35 30 30 30 32 31 39 30 30 30 31 30 52 0D` | 23:45 example, 50 ms after query |
 <!-- /generated -->
 
 #### Notifications

@@ -46,6 +46,7 @@ async def test_nisco_only_catalog_lock_rejects_mixed_call_before_either_dispatch
     with pytest.raises(ServiceValidationError, match="name of its button"):
         await hass.services.async_call(DOMAIN, actions.SERVICE, {
             "device_id": ["left", "right"], "action": "press", "control": "Lock",
+            "confirmed": True,
         }, blocking=True)
     for coordinator, controller in zip(coordinators, controllers, strict=True):
         coordinator.async_execute_controller_command.assert_not_awaited()

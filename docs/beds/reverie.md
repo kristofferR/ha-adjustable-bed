@@ -139,10 +139,11 @@ retry.
 
 #### Controls
 
-Back and leg movement, lift Stop, Zero gravity, and relative head and foot
-massage require an ESPHome connection whose control characteristic supports
-writes without response. Setup reports when these controls are unavailable.
-Use the bed’s remote for them on a response-only connection.
+Back and leg movement, Zero gravity, and relative head and foot massage
+require an ESPHome connection whose control characteristic supports writes
+without response. Setup reports when these controls are unavailable. Use the
+bed’s remote for them on a response-only connection. Stop works on both, so
+it can end a preset or lift target there too.
 
 The head and foot lift target sliders use the app's 0–100 scale. Each slider
 shows the last target sent for that side. The receiver has no position feedback.
@@ -217,9 +218,12 @@ unverified.
 For other actions, Home Assistant uses writes with response when available.
 Full massage sends foot then head. Each wave sends Stop massage first.
 Both wait for the first write to finish on the same connection. An ambiguous
-response blocks subsequent response writes on that link. Stop reports an
-unconfirmed result when it has no bounded route or a response write is
-already outstanding. If the direction route drops, the motor covers keep
+response blocks subsequent response writes on that link. Stop goes out
+without response where the connection allows it and with response otherwise,
+after the write before it. Where it goes out without response, it reports an
+unconfirmed result while a response write is outstanding. An ambiguous response
+also blocks Stop on a response-only connection until Home Assistant reconnects;
+use the bed’s remote then. If the direction route drops, the motor covers keep
 only Stop available while a lift or preset is active or lift release is
 unresolved. Stop checks the original connection or uses its successful
 lift release. If neither can settle the Stop, Home Assistant reports it as
@@ -500,8 +504,8 @@ Command bytes below are wrapped by the Protocol 108 packet builder.
 The app's four wave buttons send patterns 1 to 4, and tapping the active one
 or Stop sends Stop Massage, so the wave select's Off stops head and foot
 massage too. The packet builder appends the decimal integer to the text `4`,
-then applies the source checksum and complete-hex-pair decoder. It does not
-clamp or cycle the value, which the massage mode step button relies on.
+then applies the source checksum and complete-hex-pair decoder. The massage
+mode button steps through patterns 1 to 4 and then starts again at 1.
 
 ### Protocol 110 and STK
 
@@ -562,6 +566,11 @@ strength slider.
 The back position follows the selected head. Selecting Both reports an unknown
 back position until both heads report the same value; the two raw head readings
 remain separate for Composer routines.
+
+Stop goes to the selected side and to every side Home Assistant started since
+that side's last delivered Stop. It therefore still reaches the head a preset,
+memory, position or routine moved after the selector moves on or the bed
+reconnects.
 
 A failed or canceled press still releases the side that started the hold,
 even if the local side selector changes before cleanup. If the release

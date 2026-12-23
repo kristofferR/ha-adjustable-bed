@@ -155,11 +155,12 @@ def alternate_clock(now: datetime, receiver: Receiver, *, star: bool) -> bytes:
     if receiver is Receiver.CB37:
         offset = now.utcoffset()
         return okin_cb37.clock((
-            (now.year - 2000) & 0xFF, now.month, now.isoweekday(), now.day,
+            (now.year - 2000) & 0xFF, now.month, now.day, now.isoweekday(),
             now.hour, now.minute, now.second,
         ), int(offset.total_seconds() / 3600) if offset is not None else 0)
+    # The app subtracts 2000 from the year twice.
     fields = (
-        (now.year - 4000) & 0xFF, now.month, now.isoweekday(), now.day,
+        (now.year - 4000) & 0xFF, now.month, now.day, now.isoweekday(),
         now.hour, now.minute, now.second,
     )
     return okin_5a.clock(fields) if star else codec.unprefixed_clock(fields)

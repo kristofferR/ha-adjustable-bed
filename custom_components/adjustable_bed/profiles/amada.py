@@ -56,8 +56,8 @@ AMADA: Final = OkinNFrameProfile(
 
 
 def clock_frame(now: datetime) -> bytes:
-    """One coherent local timestamp; app month precedes year offset, Sunday=0."""
-    return codec.clock((now.month, now.year - 2000, now.day, now.isoweekday() % 7,
+    """One coherent local timestamp, Sunday=0."""
+    return codec.clock((now.year - 2000, now.month, now.day, now.isoweekday() % 7,
                         now.hour, now.minute, now.second))
 
 

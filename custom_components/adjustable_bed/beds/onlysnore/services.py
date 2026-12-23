@@ -25,8 +25,10 @@ from ...profiles.onlysnore import ALARM_WAKE_ACTIONS
 
 
 def week_mask(weekdays: list[str]) -> int:
-    """The app's repeat bits: 1 Sunday, 2 Monday ... 64 Saturday; none is a one-time alarm."""
-    return sum(1 << ((WEEKDAYS.index(day) + 1) % 7) for day in set(weekdays))
+    """The app's day bits: 1 Sunday, 2 Monday ... 64 Saturday, 128 repeats; none is a one-time alarm."""
+    if not weekdays:
+        return 0
+    return 0x80 | sum(1 << ((WEEKDAYS.index(day) + 1) % 7) for day in set(weekdays))
 
 if TYPE_CHECKING:
     from bleak import BleakClient

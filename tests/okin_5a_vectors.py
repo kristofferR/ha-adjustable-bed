@@ -217,7 +217,7 @@ STARCODE_FRAMES: dict[str, frozenset[str]] = {
     ),
     "request": frozenset({"5a0b00a5", "5ab000a5", "5ad000a5"}),
     "clock": frozenset(
-        {"5a14071a07100d2d1e04a5", "5a14071a0a1a010e191ea5", "5a14074a0a1a010e191ea5"}
+        {"5a14074a0710040d2d1ea5", "5a14071a0a1a010e191ea5", "5a14074a0a1a010e191ea5"}
     ),
 }
 """StarCode frames of the standalone StarCode controllers, by codec encoder.

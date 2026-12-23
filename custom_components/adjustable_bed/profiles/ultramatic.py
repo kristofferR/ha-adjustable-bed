@@ -110,8 +110,8 @@ WAKE_TYPES: Final = MappingProxyType({"massage": 1, "zero_g": 2, "memory_1": 3})
 
 
 def alarm_days(weekdays: tuple[int, ...]) -> int:
-    """Return the app's Sunday-bit-0 day mask; no weekdays is its once mask, 128."""
-    return sum(1 << ((day + 1) % 7) for day in weekdays) if weekdays else 128
+    """Sunday is bit zero and bit 7 repeats; no weekdays leaves 128, the app's once value."""
+    return 128 | sum(1 << ((day + 1) % 7) for day in weekdays)
 
 
 def alarm(

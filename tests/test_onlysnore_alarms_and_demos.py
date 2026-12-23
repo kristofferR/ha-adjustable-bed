@@ -209,8 +209,8 @@ async def test_alarm_wake_action_sends_the_apps_action_code(hass, alarm_count, w
             data["wake_action"] = wake_action
         with virtual_clock():
             await hass.services.async_call(DOMAIN, "onlysnore_set_alarm", data, blocking=True)
-        single = bytes((7, 5, 2, code, 7, 30, 0, 1, 1))
-        triple = bytes((7, 5, 2, code, 7, 30, 0, 1, 0, 0))
+        single = bytes((7, 5, 0x82, code, 7, 30, 0, 1, 1))
+        triple = bytes((7, 5, 0x82, code, 7, 30, 0, 1, 0, 0))
         assert items[0].mutations == [single if alarm_count == 1 else triple]
 
 
@@ -236,7 +236,7 @@ async def test_mixed_live_and_valid_offline_physical_receivers(hass, topology):
                 await alarm(hass, ids)
             except PairedSideError as error:
                 pytest.fail(f"Mixed physical receiver failure: {error.side_errors!r}")
-        assert items[0].mutations == items[1].mutations == [bytes.fromhex("07057f01071e000101")]
+        assert items[0].mutations == items[1].mutations == [bytes.fromhex("0705ff01071e000101")]
         assert items[1].clients
         # Concurrent and standalone retain the admitted live controller;
         # sequential topology may intentionally release its completed side.
@@ -256,7 +256,7 @@ async def test_sequential_alarm_switches_from_connected_right_to_both_receivers(
         original_right = items[1].coordinator.controller
         with virtual_clock():
             await alarm(hass, ids)
-        assert items[0].mutations == items[1].mutations == [bytes.fromhex("07057f01071e000101")]
+        assert items[0].mutations == items[1].mutations == [bytes.fromhex("0705ff01071e000101")]
         assert items[1].coordinator.last_disconnect_reason == "sequential_switch"
         assert original_right is not items[1].coordinator.controller
         assert len(items[0].clients) == 1 and len(items[1].clients) == 2
@@ -360,7 +360,7 @@ async def test_sequential_alarm_rejects_diagnostic_connect_after_planned_release
         ):
             await alarm(hass, ids)
         assert isinstance(error.value.side_errors["right"], ServiceValidationError)
-        assert items[0].mutations == [bytes.fromhex("07057f01071e000101")]
+        assert items[0].mutations == [bytes.fromhex("0705ff01071e000101")]
         assert not items[1].mutations
 
 
@@ -376,7 +376,7 @@ async def test_standalone_then_sequential_pair_retains_each_planned_release(hass
         with virtual_clock():
             await alarm(hass, standalone_ids + ids)
         assert all(
-            item.mutations == [bytes.fromhex("07057f01071e000101")]
+            item.mutations == [bytes.fromhex("0705ff01071e000101")]
             for item in [*standalone, *items]
         )
 
@@ -434,7 +434,7 @@ async def test_concurrent_alarm_waits_for_offline_construction_before_any_mutati
                     assert (
                         items[0].mutations
                         == items[1].mutations
-                        == [bytes.fromhex("07057f01071e000101")]
+                        == [bytes.fromhex("0705ff01071e000101")]
                     )
                 finally:
                     release.set()

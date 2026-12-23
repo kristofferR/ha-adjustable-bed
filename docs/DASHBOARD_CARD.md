@@ -247,8 +247,8 @@ back out). The Save button only appears for beds that support saving. A button
 that overwrites a saved position asks for confirmation in the card first.
 
 **Buttons that ask first.** A button that asks for confirmation, such as a
-preset save or a reset, is always a plain tap: holding it never sends it, and
-nothing is sent until you confirm.
+preset save, a reset or a Richmat bed's lock, is always a plain tap: holding it
+never sends it, and nothing is sent until you confirm.
 
 **Other controls.** On a bed whose sides share one Bluetooth connection, the
 **Controlled side** select sits with the motor controls and picks the side
