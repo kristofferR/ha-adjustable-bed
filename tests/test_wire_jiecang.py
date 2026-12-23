@@ -795,16 +795,21 @@ def test_vitapur_risepro_sessions(snapshot, instant, sid):
     assert report["left_massage_level" if split else "foot_massage_level"] == 3
 
 
-@pytest.mark.parametrize("model", ["ecstasy", "opulence"])
-def test_smart_bed_lea_sessions(snapshot, instant, model):
-    sid = "smart_bed_lea" if model == "ecstasy" else "smart_bed_lea:opulence"
+@pytest.mark.parametrize(("model", "massage", "light"), [
+    ("ecstasy", True, True), ("opulence", True, False),
+    ("base", False, False), ("base_massage", True, False), ("base_massage_lamp", True, True),
+])
+def test_smart_bed_lea_sessions(snapshot, instant, model, massage, light):
+    sid = "smart_bed_lea" if model == "ecstasy" else f"smart_bed_lea:{model}"
     actuators, timer, touch_up = "f1f1000101027e", "f1f1000102037e", "f1f10000007e"
     # Beds that advertise both write types get the Android default, without a response.
-    x = Exchange(snapshot, sid, instant, _G1, response=model == "opulence")
-    assert x.writes["connect"] == [
-        (0, actuators), (100, actuators), (200, actuators), (207, actuators), (214, actuators),
+    x = Exchange(snapshot, sid, instant, _G1, response=model not in ("ecstasy", "base"))
+    startup = [(0, actuators), (100, actuators), (200, actuators)]
+    page = [
+        (207, actuators), (214, actuators),
         (257, _VIBRATION), (357, _VIBRATION), (457, _VIBRATION), (507, timer), (707, timer),
     ]
+    assert x.writes["connect"] == startup + (page if massage else [])
     assert dict(x.feedback("connect", actuators, "f2f201050100010000087e"))["lea_back_step"] == 1
     # A lease moves the bed one reported step per refresh and ends with the touch-up only.
     assert x.writes["lease:expire"] == [(i * 200, _DOWN) for i in range(10)] + [(2000, touch_up)]
@@ -815,8 +820,11 @@ def test_smart_bed_lea_sessions(snapshot, instant, model):
     assert x.writes["preset_flat"] == [(0, touch_up), (7, "f1f10801010a7e")]
     assert x.writes["memory_recall_3"] == [(0, touch_up), (7, "f1f11801011a7e")]
     assert x.writes["memory_program_3"] == [(0, "f1f1170101197e"), (7, touch_up)]
-    assert x.writes["button:lea_massage_timer"] == [(0, "f1f10e000e7e"), (100, timer)]
-    assert x.writes["lights_toggle"] == ([(0, touch_up), (7, "f1f10f0101117e")] if model == "ecstasy" else [])
+    if massage:
+        assert x.writes["button:lea_massage_timer"] == [(0, "f1f10e000e7e"), (100, timer)]
+    else:
+        assert not any(writes for key, writes in x.writes.items() if "massage" in key)
+    assert x.writes["lights_toggle"] == ([(0, touch_up), (7, "f1f10f0101117e")] if light else [])
     assert x.writes["rename_device"] == [(0, "426564")]
 
 

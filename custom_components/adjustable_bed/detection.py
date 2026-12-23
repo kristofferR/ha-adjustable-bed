@@ -1207,7 +1207,7 @@ BED_TYPE_DISPLAY_NAMES: dict[str, str] = {
     BED_TYPE_AVANTI_MOTION: "Avanti Motion app",
     BED_TYPE_NEOMOTION: "NeomotionF app",
     BED_TYPE_VITAPUR_RISEPRO: "Vitapur RisePro app",
-    BED_TYPE_SMART_BED_LEA: "Smart Bed LEA app",
+    BED_TYPE_SMART_BED_LEA: "Smart Bed and Smart Bed LEA apps",
     BED_TYPE_DREAM_MOTION: "Dream Motion app (version 2)",
     BED_TYPE_NEUMA: "Neuma By Duroflex",
     BED_TYPE_PROGRESSIVE_SLEEP: "Progressive Sleep app",

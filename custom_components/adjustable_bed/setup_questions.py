@@ -3829,7 +3829,7 @@ def _avanti_settings(data: Mapping[str, Any]) -> Mapping[str, Any]:
 
 def _lea_settings(data: Mapping[str, Any]) -> Mapping[str, Any]:
     model = jiecang_profiles.LEA_MODELS.get(str(data.get(CONF_PROTOCOL_VARIANT)))
-    return {} if model is None else {CONF_HAS_LIGHT: model.light}
+    return {} if model is None else {CONF_HAS_MASSAGE: model.massage, CONF_HAS_LIGHT: model.light}
 
 
 def _a80_models(_data: Mapping[str, Any]) -> Mapping[str, str]:
@@ -7101,7 +7101,7 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
     BED_TYPE_SMART_BED_LEA: SetupProfile(
         owns={
             CONF_MOTOR_COUNT: 2,
-            CONF_HAS_MASSAGE: True,
+            CONF_HAS_MASSAGE: SET_BY_PROFILE,
             CONF_DISABLE_ANGLE_SENSING: True,
             CONF_MOTOR_PULSE_DELAY_MS: 200,
         },

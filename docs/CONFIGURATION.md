@@ -551,7 +551,7 @@ actions; its bounded `hold_control` behavior has separate timing in the
 | Sleep Assist Pro | `sleep_assist_pro` | 10 | 200 ms |
 | Sleeptime Australia app | `sleeptime` | 4 | 300 ms |
 | Sleeptone app (S5000) | `sleeptone` | 3 | 200 ms |
-| Smart Bed LEA app | `smart_bed_lea` | 1 | 200 ms |
+| Smart Bed and Smart Bed LEA apps | `smart_bed_lea` | 1 | 200 ms |
 | Smartrest Motion Bed app | `smartrest` | 1 | 100 ms |
 | Soflier app | `soflier` | 1 | 100 ms |
 | Softide (舒福德) app | `softide_335` | 3 | 300 ms |
@@ -900,7 +900,7 @@ app, separate the beds, Reconfigure that bed, then combine them again.
 | Smart Air Bed | Confirm the [Bluetooth name prefix](beds/smart-zone-bed.md#smart-air-bed) of the nearby pump. The prefix sets the side and zone choices. |
 | Smart Base | Choose the layout shown in the app. Refresh bed settings to check for optional light, alarm and aroma controls on the current connection. See the [Smart Base guide](beds/richmat.md#smart-base). |
 | Smart Bed (Glamour) | [Left or right receiver](beds/glamour.md#smart-bed) by Bluetooth name. One receiver controls both sides, with Left and Right controls on one address. |
-| Smart Bed LEA | [Choose Ecstasy Bed or Opulence Bed](beds/jiecang.md#smart-bed-lea), as in the app. Only the Ecstasy Bed has a light. |
+| Smart Bed and Smart Bed LEA | [Choose the bed type](beds/jiecang.md#smart-bed-and-smart-bed-lea) you picked in the app. It sets whether the bed has massage and a light. |
 | SmartBed app | The receiver, the motor count and the bed's Bluetooth name. A CB24AB receiver also asks which side of a split bed the entry controls. See [choosing a profile](beds/smartbed.md#choosing-a-profile). |
 | Softide | Choose the [local model and ordinary or care remote](beds/sleep-assistant.md#softide), exact Bluetooth name and sleep sensor selection. First-use massage initialization is optional and stored after completion. A/B labels never select physical Left/Right sides; Reading mode is a named preset, with no memory programming. |
 | Solace / Woosa | Answer the [Solace question](beds/ff_frame.md#home-assistant-setup) with your app: HomeKobo, Sealy MotionFlex or Sweet Night, which follow the bed's Bluetooth name (HomeKobo also adds massage on QMS-MQ and QMS2 beds), or [Woosa Sleep](beds/ff_frame.md#woosa-sleep). |

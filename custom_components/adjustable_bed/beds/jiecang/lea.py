@@ -1,4 +1,4 @@
-"""Smart Bed LEA 1.2 controls on an FF12 receiver.
+"""Smart Bed LEA 1.2 and Smart Bed 1.2 controls on an FF12 receiver.
 
 The app has no stop frame. Ending the 200 ms refresh is the only stop it
 performs, and lifting a finger then writes its status query.
@@ -70,6 +70,7 @@ class LeaController(QualifiedJiecangController[_Session]):
 
     def __init__(self, coordinator: AdjustableBedCoordinator, model: LeaModel) -> None:
         super().__init__(coordinator, SMART_BED_LEA, "standard_2", _Session)
+        self._has_massage = model.massage
         self._has_light = model.light
         self._light_on: bool | None = None
         # When the last massage or light change was submitted, on the loop clock.
@@ -88,14 +89,15 @@ class LeaController(QualifiedJiecangController[_Session]):
             session.layout_seen.set()
         updates = [
             key(value)
-            for key, value in (
-                (_BACK_STEP, report.back_step), (_LEGS_STEP, report.legs_step), (_TIMER, report.timer_minutes),
-            )
+            for key, value in ((_BACK_STEP, report.back_step), (_LEGS_STEP, report.legs_step))
             if value is not None
         ]
-        for zone, level in (("head", report.head_level), ("foot", report.foot_level)):
-            if level is not None and not self._settling_ms(zone):
-                updates.append(massage_intensity(zone)(level))
+        if self._has_massage:
+            if report.timer_minutes is not None:
+                updates.append(_TIMER(report.timer_minutes))
+            for zone, level in (("head", report.head_level), ("foot", report.foot_level)):
+                if level is not None and not self._settling_ms(zone):
+                    updates.append(massage_intensity(zone)(level))
         if self._has_light and not self._settling_ms("light"):
             self._light_on = report.light_on
             updates.append(UNDER_BED_LIGHTS_ON(report.light_on))
@@ -113,6 +115,8 @@ class LeaController(QualifiedJiecangController[_Session]):
         return max(0, LEA_STRENGTH_SETTLE_MS - (asyncio.get_running_loop().time() - changed) * 1000)
 
     async def _finish_startup(self, session: _Session, cancel: asyncio.Event) -> None:
+        if not self._has_massage:
+            return
         loop = asyncio.get_running_loop()
         start = loop.time()
         for offset, frame in LEA_MASSAGE_PAGE:
@@ -133,11 +137,13 @@ class LeaController(QualifiedJiecangController[_Session]):
                 key, key, state_key, icon, unit, entity_registry_enabled_default=True, entity_category=None,
             )
 
-        return (
+        steps = (
             sensor("lea_back_step", _BACK_STEP, "mdi:human-handsup"),
             sensor("lea_legs_step", _LEGS_STEP, "mdi:foot-print"),
-            sensor("lea_massage_timer", _TIMER, "mdi:timer-outline", "min"),
         )
+        if not self._has_massage:
+            return steps
+        return (*steps, sensor("lea_massage_timer", _TIMER, "mdi:timer-outline", "min"))
 
     # Movement, presets and memory
 
@@ -175,7 +181,7 @@ class LeaController(QualifiedJiecangController[_Session]):
 
     @property
     def supports_massage(self) -> bool:
-        return self._layout_verified
+        return self._layout_verified and self._has_massage
 
     supports_massage_intensity_control = supports_massage
     supports_massage_mode_step_control = supports_massage
@@ -189,7 +195,12 @@ class LeaController(QualifiedJiecangController[_Session]):
     def massage_intensity_zones(self) -> list[str]:
         return list(_ZONES)
 
+    def _require_massage(self) -> None:
+        if not self._has_massage:
+            raise self.not_supported("massage")
+
     async def set_massage_intensity(self, zone: str, level: int) -> None:
+        self._require_massage()
         if zone not in _ZONES or not 0 <= level <= self.massage_intensity_max:
             raise self.not_supported("massage level")
         session = self._live()
@@ -204,9 +215,11 @@ class LeaController(QualifiedJiecangController[_Session]):
             )
 
     async def massage_mode_step(self) -> None:
+        self._require_massage()
         await self.write_command(codec.massage_mode())
 
     async def massage_off(self) -> None:
+        self._require_massage()
         await self.write_command(codec.massage_stop())
 
     async def _step_massage_timer(self) -> None:
@@ -221,10 +234,11 @@ class LeaController(QualifiedJiecangController[_Session]):
 
     @property
     def controller_button_specs(self) -> tuple[ControllerButtonSpec, ...]:
-        if not self._layout_verified:
-            return ()
+        buttons = super().controller_button_specs
+        if not self.supports_massage:
+            return buttons
         return (
-            *super().controller_button_specs,
+            *buttons,
             ControllerButtonSpec(
                 "lea_massage_start", "Start massage", lambda c: c.write_command(codec.massage_start()),
                 icon="mdi:vibrate", translation_key="lea_massage_start", cancel_movement=False, card=CARD_MASSAGE,

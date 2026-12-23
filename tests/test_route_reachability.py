@@ -375,13 +375,15 @@ def dream_motion_cases() -> Iterator[Case]:
 
 
 def smart_bed_lea_cases() -> Iterator[Case]:
-    """Smart Bed LEA 1.2: every live frame on both bed types; only Ecstasy shows the light button."""
+    """Smart Bed LEA 1.2 and Smart Bed 1.2: every live frame the app shows for each bed type."""
+    from scripts.wire_beds.jiecang import LEA_TYPES
     from tests.jiecang_vectors import LEA_VECTORS
 
-    for model, sid in (("ecstasy", "smart_bed_lea"), ("opulence", "smart_bed_lea:opulence")):
+    for model, (massage, light) in LEA_TYPES.items():
+        sid = "smart_bed_lea" if model == "ecstasy" else f"smart_bed_lea:{model}"
         yield Case("smart_bed_lea", model, scenario(sid), {
             key: bytes.fromhex(frame) for key, frame in LEA_VECTORS.items()
-            if model == "ecstasy" or key != "light_toggle"
+            if (massage or "massage" not in key) and (light or key != "light_toggle")
         })
 
 

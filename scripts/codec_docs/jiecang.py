@@ -70,7 +70,7 @@ _OWN_BED_TYPES = {
     for name, profile in (
         ("Avanti Motion", jiecang_profiles.AVANTI_MOTION),
         ("Vitapur RisePro", jiecang_profiles.VITAPUR),
-        ("Smart Bed LEA", jiecang_profiles.SMART_BED_LEA),
+        ("Smart Bed and Smart Bed LEA", jiecang_profiles.SMART_BED_LEA),
         ("Dream Motion (version 2)", jiecang_profiles.DREAM_MOTION),
     )
 }

@@ -27,6 +27,7 @@ Brands using Jiecang actuators:
 - Beyosa standard and split layouts with two, three or four motors
 - Duroflex Wave standard two-, three- and four-motor layouts and top split
 - NeomotionF beds with the app's two-, three-, or four-motor layouts
+- Smart Bed beds: Base, Base + Massage, and Base + Massage + Night Lamp
 - Smart Bed LEA Ecstasy Bed and Opulence Bed
 - Vitapur RisePro beds with two, three or four motors
 - ERGOBALANCE beds (app package name: Dreamask)
@@ -48,7 +49,8 @@ the same over Bluetooth, so pick the app you use in setup (see
 | ✅ | [Dreamotion Smart](https://play.google.com/store/apps/details?id=com.sendinfo.dreammotionpro) 1.1.8 (8) | `com.sendinfo.dreammotionpro` | [Dreamotion Smart](#dreamotion-smart) |
 | ✅ | Avanti Motion 1.2.9 (12) | `com.avanti.motion.app.android.bed1` | [Avanti Motion](#avanti-motion) |
 | ✅ | Vitapur RisePro 1.0.1 (2) | `com.vitapur.app.android.bed` | [Vitapur RisePro](#vitapur-risepro) |
-| ✅ | Smart Bed LEA 1.2 (3) | `com.lea.app.android.bed` | [Smart Bed LEA](#smart-bed-lea) |
+| ✅ | Smart Bed 1.2 (3) | `com.jiecang.app.android.bed` | [Smart Bed and Smart Bed LEA](#smart-bed-and-smart-bed-lea) |
+| ✅ | Smart Bed LEA 1.2 (3) | `com.lea.app.android.bed` | [Smart Bed and Smart Bed LEA](#smart-bed-and-smart-bed-lea) |
 | ✅ | NeomotionF 1.0.1 (3) | `com.neomotion.app.android` | [NeomotionF](#neomotionf) |
 | ✅ | Duroflex Wave 1.0.2 (3) | `com.droflex.app.android.bed` | [Duroflex Wave](#duroflex-wave) |
 | ◐ | Progressive Sleep 1.4.8 (148) | `progressive.app` | [Progressive Sleep A80](#progressive-sleep-a80) |
@@ -257,7 +259,7 @@ times them. Every frame table in this section is generated from the codec.
 
 | Selection | Service | Write | Notify | Name | Profiles |
 |---|---|---|---|---|---|
-| G1 (Lierda1 / Comfort Motion) | `0000ff12-0000-1000-8000-00805f9b34fb` | `0000ff01-0000-1000-8000-00805f9b34fb` | `0000ff02-0000-1000-8000-00805f9b34fb` | `0000ff06-0000-1000-8000-00805f9b34fb` | Legacy route, Comfort Motion, ERGOBALANCE (Dreamask), Dream Motion (version 1), Dream Motion HD, Avanti Motion, Vitapur RisePro, Smart Bed LEA, Dream Motion (version 2) |
+| G1 (Lierda1 / Comfort Motion) | `0000ff12-0000-1000-8000-00805f9b34fb` | `0000ff01-0000-1000-8000-00805f9b34fb` | `0000ff02-0000-1000-8000-00805f9b34fb` | `0000ff06-0000-1000-8000-00805f9b34fb` | Legacy route, Comfort Motion, ERGOBALANCE (Dreamask), Dream Motion (version 1), Dream Motion HD, Avanti Motion, Vitapur RisePro, Smart Bed and Smart Bed LEA, Dream Motion (version 2) |
 | G2 | `88121427-11e2-52a2-4615-ff00dec16800` | `88121427-11e2-52a2-4615-ff00dec16801` | same as write | none | Comfort Motion, ERGOBALANCE (Dreamask), Dream Motion (version 1), Dream Motion HD, Avanti Motion, Vitapur RisePro, Dream Motion (version 2) |
 | G3 (Lierda3 / LOGICDATA) | `0000fe60-0000-1000-8000-00805f9b34fb` | `0000fe61-0000-1000-8000-00805f9b34fb` | `0000fe62-0000-1000-8000-00805f9b34fb` | `0000fe63-0000-1000-8000-00805f9b34fb` | Legacy route, ERGOBALANCE (Dreamask), Dream Motion (version 1), Dream Motion HD, Avanti Motion, Vitapur RisePro, Dream Motion (version 2) |
 <!-- /generated -->
@@ -2610,34 +2612,39 @@ There is no position feedback.
 Dream Motion 2.4.3 (19). Tests compare the app's bytes and timing with
 simulated replies on the three Bluetooth routes. No owner has confirmed them yet.
 
-### Smart Bed LEA
+### Smart Bed and Smart Bed LEA
 
-**App:** Smart Bed LEA 1.2 (3), `com.lea.app.android.bed`
+**App:** Smart Bed 1.2 (3), `com.jiecang.app.android.bed`, and Smart Bed LEA 1.2 (3), `com.lea.app.android.bed`
 
 **Status:** Not yet tested
 
 > [!WARNING]
-> This app has no stop command. Letting go of a movement button ends the repeats
+> These apps have no stop command. Letting go of a movement button ends the repeats
 > and sends a status query. What that query does to a moving bed is not known.
-> The app has no button to stop a preset that has started, so this bed gets no
+> The apps have no button to stop a preset that has started, so this bed gets no
 > Stop button entity. The stop control on a movement cover and on the dashboard
 > card only ends a movement you are holding. Keep the original remote within reach.
 
 #### Setup
 
-Choose **Smart Bed LEA app**, select the bed's Bluetooth address and pick
-**Ecstasy Bed** or **Opulence Bed**, as in the app. They differ only in the light.
-The app finds beds by the FF12 service, which other apps share, and uses no name
+Choose **Smart Bed and Smart Bed LEA apps**, select the bed's Bluetooth address and
+pick the same bed type as in your app. Smart Bed offers **Base**, **Base + Massage**
+and **Base + Massage + Night Lamp**. Smart Bed LEA offers **Ecstasy Bed** and
+**Opulence Bed**. The two apps send the same commands. The type only decides
+whether you get the massage controls and the light, and the bed does not report it.
+The apps find beds by the FF12 service, which other apps share, and use no name
 prefix or PIN. Setup needs the complete FF12 service and ignores the others.
 
 #### Controls
 
 - Back, legs, and both together, Flat, Zero gravity and Anti-snore.
 - Three memory positions. Saving one needs confirmation.
-- Head and foot massage strength from 0 to 7, with start, stop, mode and timer
-  buttons. The timer button steps through off, 10, 20 and 30 minutes.
-- The light on an Ecstasy Bed. The app only has a toggle, so Home Assistant checks
-  the light's state before turning it on or off.
+- On every type except Base, head and foot massage strength from 0 to 7, with
+  start, stop, mode and timer buttons. The timer button steps through off, 10, 20
+  and 30 minutes.
+- The light on an Ecstasy Bed or a Base + Massage + Night Lamp bed. The apps only
+  have a toggle, so Home Assistant checks the light's state before turning it on
+  or off.
 
 #### Timing
 
@@ -2650,10 +2657,13 @@ send no touch-up.
 <!-- generated:smart-bed-lea -->
 <!-- Generated by scripts/generate_codec_docs.py from the codec and profile data. Edit those, not this block. -->
 
-| Bed type | Light |
-|---|---|
-| Ecstasy Bed | yes |
-| Opulence Bed | no |
+| Bed type | Massage | Light |
+|---|---|---|
+| Ecstasy Bed | yes | yes |
+| Opulence Bed | yes | no |
+| Base | no | no |
+| Base + Massage | yes | no |
+| Base + Massage + Night Lamp | yes | yes |
 
 | Movement | Up | Down |
 |---|---|---|
@@ -2706,8 +2716,9 @@ send no touch-up.
 
 #### Notifications
 
-The controls appear after the first position report. The app reads values of 11
-bytes or more by offset and does not check the header or checksum:
+The controls appear after the first position report. On a Base bed, Home Assistant
+sends only the queries that follow subscribing. The apps read values of 11 bytes
+or more by offset and do not check the header or checksum:
 
 | Byte 2 | Meaning |
 |--------|---------|
@@ -2727,5 +2738,6 @@ letters, digits, dots or underscores.
 
 #### Evidence
 
-Smart Bed LEA 1.2 (3). Tests compare the app's bytes and timing with simulated
-replies. No owner has confirmed them yet.
+Smart Bed 1.2 (3) and Smart Bed LEA 1.2 (3). Both apps contain the same bed
+commands, timing and status handling. Tests compare the bytes and timing with
+simulated replies. No owner has confirmed them yet.
