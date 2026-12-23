@@ -445,19 +445,18 @@ async def test_a_waiting_off_does_not_cut_an_extended_session(hass, link, freeze
     assert _sent(client) == [line("AT+Q60")]
 
 
-async def test_the_timer_asks_for_its_own_turn(hass, link, freezer):
+async def test_the_timer_does_not_borrow_the_turn_that_armed_it(hass, link):
     coordinator = await link("sol")
-    timers.watch_timers(hass, coordinator.entry, coordinator)
-    await _run(coordinator, "set_massage", True)
-    contexts = []
+    armed = []
 
-    async def execute(*_, **__):
-        contexts.append(current_command_context())
-        coordinator.handle_controller_state_updates(state.MASSAGE_END(None))
+    def arm(*_):
+        armed.append(current_command_context())
+        return lambda: None
 
-    with patch.object(coordinator, "async_execute_controller_command", execute):
-        await _pass(hass, freezer, 3601)
-    assert contexts == [None]
+    with patch.object(timers, "async_call_later", arm):
+        timers.watch_timers(hass, coordinator.entry, coordinator)
+        await _run(coordinator, "set_massage", True)
+    assert armed == [None]
 
 
 async def test_a_lost_off_is_tried_again_for_a_few_minutes(hass, link, freezer, caplog):
