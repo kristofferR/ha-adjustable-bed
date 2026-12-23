@@ -29,7 +29,7 @@ CONTROLS: tuple[tuple[str, Button, Button], ...] = (
 
 
 def select_link(client: BleakClient) -> _Link:
-    return select_fixed_link(client, TOPCARE, error_key="topcare_gatt", invert_encoding=True)
+    return select_fixed_link(client, TOPCARE, error_key="topcare_gatt")
 
 
 async def _move(controller: BedController, *, control: str) -> None:
@@ -45,7 +45,6 @@ class TopcareController(FixedRichmatAppController):
             TOPCARE,
             TOPCARE_INITIALIZATION,
             gatt_error_key="topcare_gatt",
-            invert_encoding=True,
             immediate_timed_pulse=False,
         )
         self._notification_buffer = codec.NextHeaderBuffer(
@@ -93,7 +92,8 @@ class TopcareController(FixedRichmatAppController):
         return tuple(
             MotorControlSpec(
                 key,
-                key,
+                # The app's picture shows the flat bed rising and sinking.
+                "bed_height" if key == "lumbar_pillow" else key,
                 partial(_move, control=up),
                 partial(_move, control=down),
                 lambda controller: controller.stop_all(),

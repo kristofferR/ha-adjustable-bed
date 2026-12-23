@@ -71,29 +71,29 @@ from custom_components.adjustable_bed.profiles import richmat as richmat_profile
 from custom_components.adjustable_bed.profiles import richmat_resource_apps as resource_profiles
 from custom_components.adjustable_bed.profiles import richmat_thomas as thomas_profile
 from custom_components.adjustable_bed.profiles import sonicsleep as sonic
-from custom_components.adjustable_bed.profiles.richmat_drawn_names import CORRECTED, corrected_names
 from custom_components.adjustable_bed.profiles.aeroflex_bed_catalog import (
     layout_for as aeroflex_layout,
 )
 from custom_components.adjustable_bed.profiles.okimiki import WIRE as OKIMIKI
+from custom_components.adjustable_bed.profiles.richmat_drawn_names import CORRECTED, corrected_names
 from custom_components.adjustable_bed.profiles.richmat_legacy import profiles as legacy_profiles
 from scripts.codec_docs import (
     _aminach_control,
     _bedtech_classic,
     _dorsal,
     _dreamlab,
+    _fafacasa,
     _galaxy,
     _homezone,
     _motionflex,
     _muuegm,
     _okimiki,
+    _richmat_brand_apps,
     _richmat_early,
     _richmat_legacy,
     _richmat_mh_apps,
-    _richmat_brand_apps,
-    _richmat_remote_apps,
-    _fafacasa,
     _richmat_page_apps,
+    _richmat_remote_apps,
     _rmbed,
     _sleepfunction,
     _tss_remote,
@@ -2865,12 +2865,12 @@ def render_topcare() -> str:
         )),
         _table(("Service", "Write", "Declared notify", "Encoding"), (
             (f"`{route.service_uuid}`", f"`{route.write_uuid}`", f"`{route.notify_uuid}`",
-             "Framed" if key == "n1" else "Single byte")
-            for key, route in ((key, codec.TRANSPORTS[key]) for key in profile.transports)
+             "Single byte" if route.single else "Framed")
+            for route in (codec.TRANSPORTS[key] for key in profile.transports)
         )),
-        _table(("Action", "Nordic (framed)", "W1–W5 (single byte)"), (
-            (name, _hex(codec.function(code, action=action)),
-             _hex(codec.function(code, action=action, single=True)))
+        _table(("Action", "Nordic (single byte)", "W1–W5 (framed)"), (
+            (name, _hex(codec.function(code, action=action, single=True)),
+             _hex(codec.function(code, action=action)))
             for name, code, action in commands
         )),
     )

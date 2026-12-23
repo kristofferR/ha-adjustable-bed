@@ -14,7 +14,6 @@ from ..catalog_buttons import Kind, catalog_button
 from ..entity_specs import ControllerButtonSpec, ControllerStateSensorSpec
 from .controller import ACK, DreamSenseController
 from .receive import Receive
-from .transport import LIKIMIO_ROUTES
 
 CANCEL_ALARM = "likimio_cancel_alarm"
 
@@ -34,7 +33,6 @@ class LikimioReceive(Receive):
 class LikimioController(DreamSenseController):
     _receive_type = LikimioReceive
     _requires_notify = False
-    _routes = LIKIMIO_ROUTES
 
     def _matches_product(self, product: str) -> bool:
         data = self._coordinator.entry.data

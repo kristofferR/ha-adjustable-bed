@@ -2,8 +2,8 @@
 
 The Nordic UART receiver accepts one of the two app dialects. The split
 drivers change the side and, for XiaoBao, the frame length and field order.
-Only documented queries produce input. No position report, write ACK or
-non-split massage readback is assumed. Initial values, reserved report bytes,
+Only documented queries produce input. No position report or
+write ACK is assumed. Initial values, reserved report bytes,
 massage cycles, timer changes, retention across link loss and immediate replies
 are synthetic.
 """
@@ -30,6 +30,14 @@ _SLEEP_PRESETS = (
 _MFP = bytes.fromhex("2a000005810900ffff00002225124b")
 _SETTINGS = bytes.fromhex("2a0000078100")
 _MASSAGE = bytes.fromhex("2a000002810103")
+_MASSAGE_REPORT = bytes.fromhex("2a000002810103")
+# Level 0 of each control, and the levels the app sends.
+_LEVEL_CODES = (
+    ("timer", 0x48, range(1, 4)),
+    ("mode", 0x41, range(1, 5)),
+    ("head", 0x4F, range(4)),
+    ("foot", 0x53, range(5)),
+)
 
 
 @dataclass(frozen=True)
@@ -69,6 +77,8 @@ class Harlequin:
         self.alarms = {0: _Alarm(flag=int(not self.split)), 1: _Alarm(), 2: _Alarm()}
         self.reported: set[tuple[int, _Alarm]] = set()
         self.massage = {1: _Massage(2, 3, 600), 2: _Massage(3, 2, 0)}
+        # Without sides the bed keeps one mode and timer, and a level per zone.
+        self.levels = {"timer": 1, "mode": 2, "head": 1, "foot": 2}
         self.part = part
         self.left = self.right = self.strength = 1
         self.mode = self.pwm = 0
@@ -190,6 +200,8 @@ class Harlequin:
                     + self.massage[1].report()
                     + self.massage[2].report(),
                 )
+            else:
+                notify(_RX, _MASSAGE_REPORT + self._zone("head") + self._zone("foot"))
         elif data.startswith(bytes.fromhex("aa000007")):
             self._settings(data[4:])
         elif data.startswith(bytes.fromhex("aa0000030108")):
@@ -242,8 +254,11 @@ class Harlequin:
             if payload[2] in (0x40, 0x41):
                 if self.split:
                     self.massage[side].ticks = 1200 if payload[2] == 0x40 else 0
+                else:
+                    self.levels["timer"] = 2 if payload[2] == 0x40 else 0
                 return
-            if not self.split and payload[2] in (0, 1):
+            if not self.split:
+                self._level(payload[2])
                 return
         if (
             not self.split
@@ -261,6 +276,22 @@ class Harlequin:
             group.mode = (group.mode + 1) % 4
         else:
             raise ValueError("Unknown massage cycle")
+
+    def _zone(self, zone: str) -> bytes:
+        level, timer = self.levels[zone], self.levels["timer"]
+        raw = self.levels["mode"] << 4 | (3 * level - 2 if level else 0)
+        return bytes([raw]) + (600 * timer - 300 if timer else 0).to_bytes(2, "little")
+
+    def _level(self, code: int) -> None:
+        # Head 4 and foot off share a code. Take the one that is a step from here.
+        if code == 0x53 and self.levels["head"] == 3:
+            self.levels["head"] = 4
+            return
+        for control, base, levels in _LEVEL_CODES:
+            if code - base in levels:
+                self.levels[control] = code - base
+                return
+        raise ValueError(f"Unknown massage level {code:02x}")
 
     def _settings(self, body: bytes) -> None:
         if body.startswith(b"\x04\x03"):

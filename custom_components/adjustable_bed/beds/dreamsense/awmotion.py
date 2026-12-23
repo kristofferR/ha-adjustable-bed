@@ -26,7 +26,7 @@ from ..builder import BuildContext
 from ..entity_specs import ControllerButtonSpec, ControllerSwitchSpec
 from .awmotion_receive import AwMotionReceive
 from .controller import DreamSenseController, _AlreadyThere
-from .transport import LIKIMIO_ROUTES, Session
+from .transport import Session
 
 if TYPE_CHECKING:
     from ...coordinator import AdjustableBedCoordinator
@@ -44,7 +44,6 @@ async def _set_zen_mode(controller: BedController, on: bool) -> None:
 
 class AwMotionController(DreamSenseController):
     _receive_type = AwMotionReceive
-    _routes = LIKIMIO_ROUTES
 
     def __init__(
         self,

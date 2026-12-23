@@ -123,7 +123,7 @@ A preset's or memory's own long operand saves it, so that long press is its
 **Save …** button. So is a tap that sends a save operand: HCRM, OMRM, VXRM, MMRM and
 R2RM list it as a second control under the preset's name, and APRM, AQRM, BRRM,
 C2RM, C9RM, EORN, YFRM and YGRM as their hold control. On BRRM, YFRM and YGRM
-those **Save …** buttons are unavailable until **Foot up and head down** has been
+those **Save …** buttons are unavailable until **Press and hold** has been
 pressed: before that, the app sends an empty command for them. FIRM and FRRM swap the two for
 Reading and Deep sleep (a tap saves, a long press recalls), so their recall button
 sends the long press. While **Memory** is on, a held position sends its save once,

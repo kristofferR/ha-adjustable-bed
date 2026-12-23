@@ -80,7 +80,7 @@ def test_product_actions_match_frozen_catalogs(snapshot: wire_store.Snapshot) ->
         key = _catalog_command(product, action, save)
         assert cases[f"dreamsense:{product}"]["commands"][key]["writes"][0][3] == framed
         if product == "blue":
-            assert cases["dreamsense:gatt:1"]["commands"][key]["writes"][0][3] == raw
+            assert cases["dreamsense"]["commands"][key]["writes"][0][3] == raw
 
     with gzip.open(_FIXTURES / "flexx_motion/full.json.gz") as stream:
         bindings = json.load(stream)["bindings"]
@@ -108,7 +108,7 @@ def test_renewal_and_both_endings_on_every_motor_route(
         app = info["bed_type"]
         setup = info["setup"]
         _, (tx, rx) = setup["gatt"]["services"][0]
-        framed = (tx == _TX) == (app == "dreamsense")
+        framed = tx != _TX
         right = "select:dreamsense_selected_side=right" in case["commands"]
         control = "FootBoxUp" if setup["protocol_variant"] == "BYRN" else "HeadUp"
         up, stop = ("6e01012494", "6e01016ede") if right else ("6e01002493", "6e01006edd")
@@ -409,7 +409,7 @@ def test_music_page_requires_feedback_and_tracks_bluetooth_and_zen(
     assert _published(aw, "dreamsense_music_bluetooth")[-2:] == [False, True]
     assert any(row[4] == "6e200b040102001234563c" for row in aw.device)
     assert _published(aw, "awmotion_reports")[-1]["color"]["rgb"] == [18, 52, 86]
-    assert _writes(_timeline(snapshot, "dreamsense:gatt:1"), "button:music_source") == ["d8", "c4"]
+    assert _writes(_timeline(snapshot, "dreamsense"), "button:music_source") == ["d8", "c4"]
     assert _writes(_timeline(snapshot, "awmotion"), "button:dreamsense_vibration") == []
 
 
@@ -473,11 +473,11 @@ def test_rejects_wrong_order_characteristic_checksum_and_release() -> None:
     respond, notify = recipe.bed.respond, Mock()
 
     def send(value: str, at: int = 0) -> None:
-        respond("write", _TX, bytes.fromhex(value), at, notify)
+        respond("write", _W1, bytes.fromhex(value), at, notify)
 
     with pytest.raises(ValueError, match="unexpected operation"):
         send("6e02010071")
-    respond("subscribe", _RX, b"", 0, notify)
+    respond("subscribe", _N1, b"", 0, notify)
     with pytest.raises(ValueError, match="expected setup"):
         send("6e08010178")
     send("6e02010071")
@@ -490,11 +490,11 @@ def test_rejects_wrong_order_characteristic_checksum_and_release() -> None:
     for query in ("6e08010178", "6e0a000179", "6e15010185", "6e20080b020000a3"):
         send(query)
     assert notify.call_args_list == [
-        call(_RX, bytes.fromhex(value))
+        call(_N1, bytes.fromhex(value))
         for value in ("6e09010078", "6e0e00037f", "6e20090b02020002a8")
     ]
     with pytest.raises(ValueError, match="unexpected operation"):
-        respond("write", _N1, b"\x24", 0, notify)
+        respond("write", _RX, b"\x24", 0, notify)
     for bad in (
         "24",
         "6e01012493",

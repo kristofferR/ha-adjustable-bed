@@ -4,6 +4,8 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Final
 
+from . import dauphin
+
 
 def _prefix(side: int, group: int = 1) -> bytes:
     return bytes((0xAA, side, 0, group))
@@ -40,6 +42,48 @@ def save(selector: int, side: int = 0) -> bytes:
 def massage(selector: int, side: int = 0) -> bytes:
     """Encode an ordinary massage action."""
     return _prefix(side, 2) + bytes((1, 1, selector))
+
+
+@dataclass(frozen=True, slots=True)
+class MassageLevels:
+    """The running massage of a bed without sides; every value is 0 while it is off."""
+
+    timer: int = 0
+    mode: int = 0
+    head: int = 0
+    foot: int = 0
+
+
+MASSAGE_OFF: Final = MassageLevels()
+
+
+def massage_step(control: str, levels: MassageLevels) -> bytes:
+    """Encode the step after the reported one: past the last, timer and mode go to 1, a zone to off."""
+    if control == "timer":
+        return dauphin.massage_timer(levels.timer + 1 if levels.timer < 3 else 1)
+    if control == "mode":
+        return dauphin.massage_level("mode", levels.mode + 1 if levels.mode < 4 else 1)
+    if control == "head":
+        return dauphin.massage_level("head", levels.head + 1 if levels.head < 4 else 0)
+    if control == "foot":
+        return dauphin.massage_level("foot", levels.foot + 1 if levels.foot < 4 else 0)
+    raise ValueError(f"Unknown massage control {control}")
+
+
+def massage_levels(data: bytes) -> MassageLevels | None:
+    if len(data) < 13 or not data.startswith(b"\x2a\x00\x00\x02\x81") or data[6] != 3:
+        return None
+
+    def zone(offset: int) -> tuple[int, int, int]:
+        raw = data[offset] & 0x0F
+        ticks = int.from_bytes(data[offset + 1:offset + 3], "little")
+        return raw // 3 + 1 if raw else 0, data[offset] >> 4, ticks // 600 + 1 if ticks else 0
+
+    (head, head_mode, head_timer), (foot, foot_mode, foot_timer) = zone(7), zone(10)
+    timer = max(head_timer, foot_timer)
+    if not timer or not (head or foot):
+        return MASSAGE_OFF
+    return MassageLevels(timer, max(head_mode, foot_mode), head, foot)
 
 
 def split_massage_cycle(side: int, control: int) -> bytes:

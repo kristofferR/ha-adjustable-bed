@@ -34,7 +34,7 @@ async def runtime(hass, request, mock_coordinator_connected, mock_bleak_client, 
     target = AdjustableBedCoordinator(hass, entry)
     target._max_retries = 1
     hass.data.setdefault(const.DOMAIN, {})[entry.entry_id] = target
-    route = GATT[0]
+    route = GATT[1]
     tx = SimpleNamespace(uuid=route["write"], properties=["write"], handle=15, descriptors=[])
     rx = SimpleNamespace(uuid=route["notify_candidate"], properties=["notify"], handle=16, descriptors=[])
     mock_bleak_client.services = [SimpleNamespace(uuid=route["service"], characteristics=[tx, rx])]

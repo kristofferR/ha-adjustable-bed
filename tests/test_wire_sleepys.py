@@ -23,13 +23,13 @@ _RX = "6e400003-b5a3-f393-e0a9-e50e24dcca9e"
 _VENDOR = "00002a29-0000-1000-8000-00805f9b34fb"
 _REVISION = "00002a28-0000-1000-8000-00805f9b34fb"
 _FFE9 = "0000ffe9-0000-1000-8000-00805f9b34fb"
-_1625 = "62741625-52f9-8864-b1ab-3b3a8d65950b"
+_1525 = "62741525-52f9-8864-b1ab-3b3a8d65950b"
 _WAKE = "5a0b00a5"
 _STAR_STOP = "5a010310300fa5"
 _N_STOP = "05020000000000"
 _LEASES = {
     "sleepys_box15": (_FFE9, "e6fe16010000000004", "e6fe16000000000005"),
-    "sleepys_box24": (_1625, "a55a0000002001", "a55a0000002000"),
+    "sleepys_box24": (_1525, "05020000000100", _N_STOP),
     "sleepys_box25": (_TX, "05020000000200", _N_STOP),
     "sleepys_box25:box25_legacy": (_TX, "05020000000200", _N_STOP),
     "sleepys_box25:box25_star": (_TX, "5a0103103001a5", _STAR_STOP),
@@ -203,7 +203,7 @@ def test_app_selection_and_frame_boundaries() -> None:
 
 @pytest.mark.parametrize(
     ("sid", "invalid"),
-    [("sleepys_box15", "e6fe16010000000005"), ("sleepys_box24", "a55a0000004001")],
+    [("sleepys_box15", "e6fe16010000000005"), ("sleepys_box24", "a55a0000002001")],
 )
 def test_historical_receivers_check_shape_and_release(sid: str, invalid: str) -> None:
     _, layout = wire_inputs.case(sid)
@@ -239,7 +239,7 @@ def test_lease_session_and_feedback(sid: str, instant: int) -> None:
     for op in timeline.operations:
         if isinstance(op.kind, bool):
             assert op.characteristic == tx
-            assert op.kind is (tx == _FFE9 or op.payload.hex() == _WAKE)
+            assert op.kind is (tx in (_FFE9, _1525) or op.payload.hex() == _WAKE)
             frames[op.command].append((op.at_ms - commands[op.command]["at_ms"], op.payload.hex()))
     for end, until in (("expire", 550 if finite else 2000), ("stop", 260 if finite else 1375)):
         name = f"lease:{end}"
@@ -261,7 +261,7 @@ def test_lease_session_and_feedback(sid: str, instant: int) -> None:
     if finite:
         assert info["no_lease"] and not timeline.device and not timeline.published
         assert frames["preset_flat"][0][1] == (
-            "e6fe160000000800fd" if tx == _FFE9 else "a55a0000002066"
+            "e6fe160000000800fd" if tx == _FFE9 else "05020800000000"
         )
         assert commands["memory_recall_1"]["status"] == "no_writes"
         return

@@ -113,8 +113,7 @@ class Richmat:
         self.link = link
         self.product = product
         self.remote = remote
-        # Top Care 1.0.0 reverses Nordic and WiLinke framing.
-        self.raw = (link.name == "n1") != (self.app == "topcare")
+        self.raw = link.name == "n1"
         self.prefix = {"prefix55": 0x55, "prefixaa": 0xAA}.get(route.variant or "", 0x6E)
         self.stop = 0x5E if product == "qrrm" else 0x6E
         self.lamp = bool(route.receiver_options.get("lamp"))
