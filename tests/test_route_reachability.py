@@ -23,7 +23,7 @@ import functools
 import gzip
 import json
 from collections.abc import Callable, Iterable, Iterator, Mapping
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime
 from itertools import pairwise
 from pathlib import Path
@@ -1118,6 +1118,106 @@ def mlily_remote_cases() -> Iterator[Case]:
             setup,
             _richmat_product_rows(ACTIONS, (*row[1], *row[2], *row[3]), raw=raw),
         )
+
+
+def stareep_s3_cases() -> Iterator[Case]:
+    """Every S3 command of Stareep 1.0.2 on each model that offers it."""
+    from tests.stareep_102_vectors import S3
+
+    # The later builds recall the bed's own reading position instead, and 34 is
+    # one random pair of positions (tests/test_stareep_s3.py).
+    superseded = {14, 34}
+    # Only firmware before 00.00.68 takes positions for the two comfort modes.
+    old, new = {17, 28}, {35, 36}
+    setups = {
+        "mi01": "stareep:mi01", "mi10": "stareep:mi10", "mi20": "stareep", "mi30": "stareep:mi30",
+    }
+    for model, scenario_id in setups.items():
+        for version, other in (("00.00.67", new), ("00.00.68", old)):
+            setup = scenario(scenario_id)
+            yield Case(
+                "stareep_s3", f"{model}-{version}",
+                replace(setup, receiver_options={**(setup.receiver_options or {}), "version": version}),
+                {
+                    f"P2-{row:03}": bytes.fromhex(frame)
+                    for row, (models, _, frame) in S3.items()
+                    if model in models.split() and row not in superseded | other
+                },
+                family_actions=_stareep_s3_actions,
+            )
+
+
+def _stareep_s3_actions(controller: Any) -> Iterator[Operation]:
+    """The set_alarm and Stareep actions, and the report's examples with several fields."""
+    from datetime import datetime, time
+
+    from custom_components.adjustable_bed.alarm import AlarmRequest
+
+    weekdays, weekend = (0, 1, 2, 3, 4), (5, 6)
+    model = controller.model
+    for side in ("left", "right"):
+        def alarm(slot: int, enabled: bool, hour: int, minute: int, days: tuple[int, ...],
+                  side: str = side) -> AlarmRequest:
+            return AlarmRequest(
+                enabled=enabled, slot=slot, hour=hour, minute=minute, weekdays=days,
+                mattress_side=side, reference_time=datetime.now(),
+            )
+
+        async def unreported(alarm: Callable[..., AlarmRequest] = alarm) -> None:
+            # A bed that does not answer the question leaves the other alarms alone.
+            async def silent(*_: Any, **__: Any) -> bool:
+                return False
+
+            original, controller.await_report = controller.await_report, silent
+            try:
+                await controller.configure_alarm(alarm(1, True, 7, 30, weekdays))
+            finally:
+                controller.await_report = original
+
+        async def reported(alarm: Callable[..., AlarmRequest] = alarm) -> None:
+            for slot, (hour, minute, days) in enumerate(((7, 30, weekdays), (0, 0, ()), (0, 0, ())), 1):
+                await controller.configure_alarm(alarm(slot, False, hour, minute, days))
+            await controller.configure_alarm(alarm(2, False, 8, 0, weekend))
+
+        yield f"alarm:{side}", unreported
+        yield f"alarm_list:{side}", reported
+        yield (
+            f"bedtime:{side}",
+            functools.partial(controller.set_sleep_schedule, side, time(22), time(7, 15)),
+        )
+        if model.heat:
+            async def heat(side: str = side) -> None:
+                await controller.set_heating_time(side, "30_minutes")
+                await controller.set_heating(side, True, 35)
+                await controller.set_heating(side, False, None)
+                await controller.set_heating_timer(side, time(22), time(6, 30), 0x1F, 35)
+                await controller.turn_off_heating_timer(side)
+
+            yield f"heat:{side}", heat
+    if model.ultra:
+        yield "firmness", functools.partial(
+            controller.set_firmness, ["left_left_shoulder", "left_waist"], 73
+        )
+        numbers = {spec.key: spec for spec in controller.controller_number_specs}
+        selects = {spec.key: spec for spec in controller.controller_select_specs}
+        switches = {spec.key: spec for spec in controller.controller_switch_specs}
+
+        async def breathing() -> None:
+            async def start(on: bool, interval: int) -> None:
+                await switches["stareep_breathing_light"].set_fn(controller, on)
+                await selects["stareep_breathing_time"].select_fn(controller, "8_hours")
+                await numbers["stareep_breathing_interval"].set_fn(controller, interval)
+
+            for on in (True, False):
+                await start(on, 5)
+                await start(on, 3)
+                await selects["stareep_breathing_time"].select_fn(controller, "10_minutes")
+            await start(True, 3)
+            await selects["stareep_breathing_time"].select_fn(controller, "10_hours")
+            for interval in range(1, 6):
+                await start(True, interval)
+
+        yield "breathing", breathing
 
 
 def ai_mattress_cases() -> Iterator[Case]:
@@ -2670,6 +2770,7 @@ FAMILIES: tuple[Callable[[], Iterator[Case]], ...] = (
     glamour_cases,
     fitbed_cases,
     ai_mattress_cases,
+    stareep_s3_cases,
     xpbase_cases,
     sensai_cases,
     auping_cases,

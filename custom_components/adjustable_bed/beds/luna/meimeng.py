@@ -50,12 +50,12 @@ class LunaMeimengController(LunaMattressController):
         await self._send(link, self._clock_frame(), cancel, track=False)
 
     def _heartbeat_frame(self) -> bytes:
-        return codec.mattress_frame(bytes((52, 0)))
+        return codec.frame(bytes((52, 0)))
 
     @staticmethod
     def _clock_frame() -> bytes:
         epoch = int(datetime.now(UTC).timestamp()).to_bytes(4, "big")
-        return codec.mattress_frame(bytes((18,)) + epoch)
+        return codec.frame(bytes((18,)) + epoch)
 
     async def sync_clock(self) -> None:
         await self.write_command(self._clock_frame())
@@ -66,27 +66,27 @@ class LunaMeimengController(LunaMattressController):
         slot = (_ZONE_SLOTS[zone] + 6 * SIDES.index(side)) * 2
         values[slot:slot + 2] = level.to_bytes(2, "big")
         with self.sent_state(FIRMNESS[side, zone](level)):
-            await self.write_command(codec.mattress_frame(bytes((98,)) + values))
+            await self.write_command(codec.frame(bytes((98,)) + values))
 
     async def _set_mode(self, side: Side, mode: str) -> None:
         value = self.modes[mode]
         if mode in ("manual", "smart"):
-            frame = codec.mattress_frame(bytes((54, SIDES.index(side), value)))
+            frame = codec.frame(bytes((54, SIDES.index(side), value)))
         else:
-            frame = codec.mattress_frame(bytes((104 + SIDES.index(side), 255, value, 255)))
+            frame = codec.frame(bytes((104 + SIDES.index(side), 255, value, 255)))
         with self.sent_state(MODE[side](mode)):
             await self.write_command(frame)
 
     async def _set_snore(self, side: Side, enabled: bool) -> None:
         with self.sent_state(SNORE[side](enabled)):
-            await self.write_command(codec.mattress_frame(bytes((104 + SIDES.index(side), 255, 255, int(enabled)))))
+            await self.write_command(codec.frame(bytes((104 + SIDES.index(side), 255, 255, int(enabled)))))
 
     async def _set_adaptive(self, side: Side, value: float) -> None:
         strength = min(2, max(0, round(value)))
         levels = bytearray(b"\xff\xff")
         levels[SIDES.index(side)] = strength
         with self.sent_state(_ADAPTIVE[side](strength)):
-            await self.write_command(codec.mattress_frame(bytes((117,)) + levels))
+            await self.write_command(codec.frame(bytes((117,)) + levels))
 
     async def _set_all_firmness(self, side: Side, value: float) -> None:
         level = min(100, max(10, round(value)))
@@ -94,11 +94,11 @@ class LunaMeimengController(LunaMattressController):
         start = 12 * SIDES.index(side)
         levels[start:start + 12] = level.to_bytes(2, "big") * 6
         with self.sent_state(_ALL_FIRMNESS[side](level), *(FIRMNESS[side, zone](level) for zone in range(6))):
-            await self.write_command(codec.mattress_frame(bytes((98,)) + levels))
+            await self.write_command(codec.frame(bytes((98,)) + levels))
 
     async def _strong_adaptive_both(self) -> None:
         with self.sent_state(*(_ADAPTIVE[side](2) for side in SIDES)):
-            await self.write_command(codec.mattress_frame(bytes((117, 2, 2))))
+            await self.write_command(codec.frame(bytes((117, 2, 2))))
 
     @property
     def controller_button_specs(self) -> tuple[ControllerButtonSpec, ...]:

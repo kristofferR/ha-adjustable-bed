@@ -660,6 +660,7 @@ from .profiles.okin_nframe import hilding_anders_confirms_address
 from .profiles.richmat import GARVEE_VARIANT
 from .profiles.richmat_remote_apps import needs_hardware_pairing
 from .profiles.smart_base import VERIFIED_APPS as VERIFIED_A8RM_APPS
+from .profiles.stareep import S3_MODELS as STAREEP_S3_MODELS
 from .profiles.tec_moon import CONF_TEC_MOON_UNIT_ID, TEC_MOON
 from .runtime_data import loaded_runtime
 from .setup_operation import (
@@ -3095,6 +3096,7 @@ class CapabilityReport:
     harlequin_receiver_valid: bool | None = None
     stareep_receiver: tuple[str, str] | None = None
     stareep_version_106: bool = False
+    stareep_base: bool = True
     beyond_sleep_receiver_valid: bool = False
     ambient_transport_valid: bool | None = None
     garvee_receiver_valid: bool | None = None
@@ -8626,6 +8628,8 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                 return await self._finish_with_verify(data, title)
             if result is None or not result.succeeded or not self._stareep_probe_valid(data, result.payload):
                 return self.async_abort(reason="stareep_verification_required")
+            if self._migration is not None and self._resolves_to_saved_setup(data):
+                return await self._async_abort_unchanged()
         if bed_type == BED_TYPE_MLILY_CLASSIC:
             operation = self._operation
             result = operation.result if operation is not None else None
@@ -8934,7 +8938,12 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             and address.upper() in self._ortho_falcon_disproved_addresses
         )
         if (
-            not (okin_gateway or hastens or emons or iflex)
+            not (
+                okin_gateway or hastens or emons or iflex
+                # Its motor base can have been added or removed, which only the bed knows.
+                or bed_type == BED_TYPE_STAREEP
+                and entry_data.get(CONF_PROTOCOL_VARIANT) in STAREEP_S3_MODELS
+            )
             and self._migration is not None
             and self._resolves_to_saved_setup(entry_data)
         ):
@@ -9300,6 +9309,15 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             capabilities = dict(self._pending_entry.get("capabilities") or {})
             capabilities[BED_TYPE_LATTOFLEX] = {"axis_mask": report.lattoflex_axis_mask}
             self._pending_entry["capabilities"] = capabilities
+        if self._stareep_probe_valid(self._pending_entry, report):
+            capabilities = dict(self._pending_entry.get("capabilities") or {})
+            # Only a mattress without a motor base needs a note of its own.
+            capabilities.pop(BED_TYPE_STAREEP, None)
+            if not report.stareep_base:
+                capabilities[BED_TYPE_STAREEP] = {"base": False}
+            self._pending_entry.pop("capabilities", None)
+            if capabilities:
+                self._pending_entry["capabilities"] = capabilities
         if report.connected and report.smart_air_key is not None:
             self._pending_entry[CONF_BLE_DEVICE_NAME] = report.smart_air_key
         if report.connected and report.lp_comfort_product is not None:
@@ -9952,7 +9970,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                     self.hass, "exceptions", "stareep_model.message", "Confirm the Stareep receiver.",
                 )
                 return report
-            await async_import_modules(self.hass, "beds.stareep")
+            await async_import_modules(self.hass, "beds.stareep.controller")
         if is_jingzao:
             await async_import_modules(self.hass, "beds.keeson.jd_jingzao")
             from .beds.keeson.jd_jingzao import validate_selection
@@ -10867,11 +10885,11 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                         report.writable_count = 1
                         return report
                     if is_stareep:
-                        from .beds.stareep import probe_receiver
+                        from .beds.stareep.controller import probe_receiver
 
                         _report(SetupAction.READING_CAPABILITIES)
                         version_106 = stareep_app_profile == STAREEP_APP_PROFILE_106
-                        await probe_receiver(
+                        report.stareep_base = await probe_receiver(
                             client, address, protocol_variant, version_106=version_106
                         )
                         assert protocol_variant is not None  # The probe rejects an unspecified model.
