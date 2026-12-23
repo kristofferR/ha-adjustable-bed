@@ -565,6 +565,11 @@ The back position follows the selected head. Selecting Both reports an unknown
 back position until both heads report the same value; the two raw head readings
 remain separate for Composer routines.
 
+Stop goes to the selected side and to every side Home Assistant started since
+that side's last delivered Stop. It therefore still reaches the head a preset,
+memory, position or routine moved after the selector moves on or the bed
+reconnects.
+
 A failed or canceled press still releases the side that started the hold,
 even if the local side selector changes before cleanup. If the release
 itself fails, the hold ends with an error and the next command still runs.
