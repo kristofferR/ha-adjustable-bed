@@ -16,7 +16,9 @@ from homeassistant.const import CONF_ADDRESS, EVENT_HOMEASSISTANT_CLOSE
 from homeassistant.core import Event, HomeAssistant, callback
 from homeassistant.util.hass_dict import HassKey
 
+from .codec import zleep
 from .const import DOMAIN
+from .diagnostic_payloads import PRIVATE_COMPANIES
 
 MAX_LOG_ENTRIES = 500
 MAX_PAIRING_LOG_ENTRIES = 200
@@ -39,7 +41,11 @@ _SECRETS = re.compile(
 )
 # BlueZ prints D-Bus variants and HA prints merged manufacturer dictionaries.
 # Drop the whole record so nested bytes and multiline representations stay private.
-_HOMELINK_AD = re.compile(r"(?is)manufacturer[ _]?data.*?\b(?:65520|0xfff0)\b")
+_PRIVATE_AD = re.compile(
+    r"(?is)manufacturer[ _]?data.*?\b(?:"
+    + "|".join(f"{company}|0x{company:04x}" for company in sorted(PRIVATE_COMPANIES))
+    + rf")\b|service[ _]?data.*?\b{zleep.ADVERTISEMENT}['\"]?\s*:"
+)
 _BLE_GATT_PAYLOAD = re.compile(
     r"(?im)(\b(?:read|reading|write|writing|notification(?:\s+from)?|notify(?:\s+from)?)"
     r"\s+(?:gatt\s+)?(?:characteristic|descriptor)\b"
@@ -69,8 +75,8 @@ DATA_SUPPORT_LOGS: HassKey[SupportLogBuffer] = HassKey("adjustable_bed_support_l
 
 def sanitize_log_message(message: str) -> str:
     """Keep connection details while removing credentials and BLE payloads."""
-    if _HOMELINK_AD.search(message):
-        return "Bluetooth manufacturer data **REDACTED**"
+    if _PRIVATE_AD.search(message):
+        return "Bluetooth advertisement data **REDACTED**"
     message = _SECRETS.sub(r"\1**REDACTED**", message)
     message = _BLE_GATT_PAYLOAD.sub(r"\1**REDACTED**", message)
     message = _BLE_NOTIFICATION_PAYLOAD.sub(r"\1**REDACTED**", message)

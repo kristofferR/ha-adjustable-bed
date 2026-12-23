@@ -38,6 +38,7 @@ from .codec import richmat as richmat_codec
 from .codec import shus as shus_codec
 from .codec import sleep_assistant as sleep_assistant_codec
 from .codec import smartlife as smartlife_codec
+from .codec import zleep as zleep_codec
 from .codec.keeson import parse_json_indication
 from .codec.smart_zone_bed import PumpIdRedactor
 from .const import (
@@ -88,6 +89,7 @@ from .profiles import (
     bryte,
     ergo_wellness,
     heka,
+    king_care,
     sensai,
     smart_zone_bed,
     smartlife,
@@ -113,6 +115,9 @@ _PRIVATE_CHARACTERISTICS = {
     *aireloom_adapt.PRIVATE,
     *auping.PRIVATE,
     *auto_pilot_2.PRIVATE,
+    # King Care's wrapped alarms and sleep records. Its plain route is Smartlife's channel.
+    king_care.WRAPPED.notify,
+    king_care.WRAPPED.write,
     COMFORT_MOTION_BTNAME_CHAR_UUID,
     COMFORT_MOTION_LIERDA3_BTNAME_CHAR_UUID,
 }
@@ -927,6 +932,7 @@ class BLEDiagnosticRunner:
                     uuid == heka.IO
                     and (heka_codec.private(bytes(value)) or fitbed_codec.private(bytes(value)))
                 )
+                or self._private_property_channel(uuid)
                 or uuid == smartlife.CHANNEL
                 or self._private_iobed_value(bytes(value), smartlife_codec.PrivateText())
                 or self._private_bryte_channel(uuid)
@@ -1275,6 +1281,10 @@ class BLEDiagnosticRunner:
                         err,
                     )
 
+    def _private_property_channel(self, uuid: str) -> bool:
+        """Sleep readings share these channels. A controller filters its own messages first."""
+        return uuid in zleep_codec.ROLES.values() and not self._using_coordinator_connection
+
     def _private_mattress_value(self, uuid: str) -> bool:
         if self._aireloom_capture and (uuid in aireloom_adapt.SERVICES or uuid in auto_pilot_2.PRIVATE or uuid in DEVICE_INFO_CHARS.values()):
             return True
@@ -1304,6 +1314,7 @@ class BLEDiagnosticRunner:
                 uuid == heka.IO
                 and (heka_codec.private(payload) or fitbed_codec.private(payload))
             )
+            or self._private_property_channel(uuid)
             or self._private_bryte_channel(uuid)
             or uuid == smartlife.CHANNEL
             or (uuid == ativita_codec.CHARACTERISTIC and payload.startswith(ativita_codec.RENAME))

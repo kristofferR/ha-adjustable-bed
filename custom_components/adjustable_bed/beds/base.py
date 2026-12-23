@@ -1536,6 +1536,15 @@ class BedController(GattWriter):
         """Whether a user-started background session needs recovery after link loss."""
         return False
 
+    @property
+    def owes_stop(self) -> bool:
+        """Whether a motor may still run because its stop was never delivered.
+
+        The bed then reconnects even after an intentional disconnect, so that
+        startup can send the stop.
+        """
+        return False
+
     def on_connection_release(self, reason: str) -> None:
         """End explicit user/session intent before releasing connection resources."""
 

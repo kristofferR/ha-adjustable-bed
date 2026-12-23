@@ -172,3 +172,124 @@ def test_smart_bed_lea_vectors():
     }
     assert frames == set(LEA_VECTORS.values())
     assert not frames & LEA_DEAD_FRAMES
+
+
+def test_dream_motion_2_vectors():
+    """All 114 vectors of the Dream Motion 2.4.3 report, rebuilt from the codec and the profile."""
+    import json
+    from datetime import datetime
+    from typing import Any, cast
+
+    from custom_components.adjustable_bed.beds.jiecang.motion_app import snap_timer
+    from tests.jiecang_vectors import DREAM_MOTION, DREAM_MOTION_HIDDEN, DREAM_MOTION_VECTORS
+
+    profile = profiles.DREAM_MOTION
+    fixed = _census(profile) | {
+        codec.SHORT_RELEASE.hex(), codec.AUTOMATIC_LIGHT_TOGGLE.hex(), profiles.MOTION_LIGHT_TOGGLE[1].hex(),
+        profiles.preset_command("standard_2", "yoga").hex(),
+    }
+    fixed.discard(codec.light_toggle().hex())  # The census toggle is another app's.
+    assert fixed == {frame for name, frame in DREAM_MOTION.items() if name not in DREAM_MOTION_HIDDEN}
+
+    layouts: dict[str, profiles.Layout] = {
+        "2": "standard_2", "3-neck": "standard_3_neck", "3-lumber": "standard_3_lumbar",
+        "3-hilow": "standard_3_hi_low", "3-topsplit": "standard_3_split_upper", "4": "standard_4_legacy",
+        "legacy-series2": "standard_3_split_upper",
+    }
+    parts: dict[str, codec.Axis] = {
+        "HEAD": "back", "LEFT HEAD": "back", "RIGHT HEAD": "right_back", "HEAD (both sides)": "both_backs",
+        "FOOT": "legs", "NECK": "head", "HI-LOW": "bed_height", "LUMBER": "lumbar",
+    }
+    zones: dict[str, codec.MassageZone] = {"back": "back", "leg": "legs", "right": "right"}
+    wakes: dict[str, codec.Wake] = {
+        "zero_gravity": "zero_g", "memory1": "memory_1", "memory2": "memory_2",
+        "flat": "flat", "anti_snore": "anti_snore", "yoga": "yoga",
+    }
+    days = ("mon", "tue", "wed", "thu", "fri", "sat", "sun")
+    offered: dict[str, list[codec.Axis]] = {}
+    assert len(DREAM_MOTION_VECTORS) == 114
+    for action, inputs, expected in DREAM_MOTION_VECTORS:
+        i = cast("dict[str, Any]", inputs)
+        if not i:
+            continue
+        if action == "light_set":
+            frame = codec.rgb(
+                *bytes.fromhex(i["rgb"]), i["brightness"], profiles.MOTION_LIGHT_TIMERS[i["timer_slider"]], i["on"] == 1,
+            )
+            assert frame.hex() == expected
+        elif action == "time_set":
+            when = datetime(*(i[key] for key in ("year", "month", "day", "hour", "minute", "second")))
+            assert codec.clock(when).hex() == expected
+        elif action == "alarm_set":
+            assert codec.alarm(
+                i["enabled"] == 1, tuple(day in i["days"] for day in days), i["hour"], i["minute"],
+                wakes[i["position"]], i["back"], i["leg"],
+            ).hex() == expected
+        elif action.startswith("rename"):
+            assert profile.name_rule is not None
+            raw = profile.name_rule.encode(i["name"])
+            if expected.startswith("no valid value"):
+                assert 10 <= len(raw) <= 15  # The controller refuses these on FE60.
+            else:
+                assert (raw if action.endswith("A") else codec.g3_name(raw)).hex() == expected
+        elif action.startswith("layout"):
+            layout, _, control = action.removeprefix("layout ").partition(" / ")
+            key = layouts[layout]
+            if (zone := zones.get(control.removeprefix("massage "))) is not None:
+                assert " ".join(
+                    profiles.massage_command(profile, key, zone, level).hex() for level in (1, 2, 3, 2, 1, 0)
+                ) == expected
+            else:
+                offered.setdefault(layout, []).append(parts[control])
+                assert " | ".join(
+                    profiles.motion_command(profile, key, parts[control], up).hex() for up in (True, False)
+                ) == expected
+        elif action.startswith("parse"):
+            seen = codec.parse_notification(
+                bytes.fromhex(i["notification"]), massage_levels=profile.massage_levels, wake_codes=profile.wake_codes,
+            )
+            assert seen is not None
+            facts: dict[str, object] = {}
+            if (rgb := seen.rgb) is not None:
+                assert snap_timer(rgb) == rgb
+                facts = {
+                    "rgb": f"{rgb.red:02X}{rgb.green:02X}{rgb.blue:02X}", "brightness": rgb.brightness,
+                    "timer_s": rgb.seconds, "timer_slider": profiles.MOTION_LIGHT_TIMERS.index(rgb.seconds),
+                    "light_on": rgb.on,
+                }
+            if seen.clock_requested:
+                facts["request"] = "send time"
+            if (can := seen.capabilities) is not None:
+                facts = {"yoga": can.yoga, "color_and_human_buttons": can.light_config}
+            if seen.reapply_layout:
+                facts["main_screen"] = True
+            if (alarm := seen.alarm) is not None:
+                facts = {
+                    "alarm_tab": seen.alarm_visible, "alarm_enabled": alarm.enabled,
+                    "days": [day for day, on in zip(days, alarm.weekdays, strict=True) if on],
+                    "time": f"{alarm.hour:02}:{alarm.minute:02}",
+                    "position": next(name for name, wake in wakes.items() if wake == alarm.wake),
+                    "massage_back": alarm.back_level, "massage_leg": alarm.leg_level,
+                }
+            if seen.automatic_light is not None:
+                facts["human_sensor_icon_lit"] = seen.automatic_light == 0
+            if seen.legacy_light is not None:
+                facts["light_on"] = seen.legacy_light
+            if seen.massage_back is not None:
+                facts |= {"massage_back_or_left": seen.massage_back, "massage_leg_or_right": seen.massage_legs}
+            assert facts == json.loads(expected)
+        elif action.startswith("session"):
+            assert " ".join(f"{at}:{frame.hex()}" for at, frame in profile.bootstrap) == expected
+        else:
+            # The hold itself runs in test_dream_motion.py and the wire snapshot.
+            assert "hold" in action or "tap" in action
+            steps = [(int(at), frame) for at, _, frame in (step.partition(":") for step in expected.split())]
+            hold = profile.hold
+            if "flat" not in action:
+                (delay, release), = hold.releases
+                assert steps.pop() == (i["held_ms"] + delay, release.hex())
+            assert steps[-1][0] == i["held_ms"]  # The last frame goes out as the finger lifts.
+            repeats = [at for at, _ in steps[:-1]]
+            assert repeats == list(range(i["longpress_ms"], i["held_ms"], hold.repeat_ms))
+    assert offered.pop("legacy-series2") == offered["3-topsplit"]
+    assert {layouts[layout]: tuple(axes) for layout, axes in offered.items()} == profile.layouts

@@ -64,6 +64,11 @@ WAKE_ACTIONS: Final = (
     "wake_mode_1",
     "wake_mode_2",
     "last_saved",
+    "leisure",
+    # What an air mattress does to wake its sleeper.
+    "wave",
+    "breath",
+    "undulation",
 )
 
 ALARM_SOUNDS: Final = (

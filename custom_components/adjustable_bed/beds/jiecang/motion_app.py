@@ -1,6 +1,6 @@
-"""What Avanti Motion and Vitapur RisePro share beyond NeomotionF.
+"""What Avanti Motion, Vitapur RisePro and Dream Motion 2 share beyond NeomotionF.
 
-Both are later builds of one app: they keep the last receiver in service order,
+All are builds of one app: they keep the last receiver in service order,
 start their data subscription after a delay, repeat Flat without a release,
 show the bed's stored alarm, and toggle automatic lighting before it reports.
 """
@@ -14,10 +14,19 @@ from typing import TYPE_CHECKING, Final
 from ...alarm import WEEKDAYS
 from ...card import CARD_LIGHTING
 from ...codec import jiecang as codec
-from ...command_scheduler import current_command_context
+from ...command_scheduler import current_command_context, note_frame_skipped
 from ...errors import BedNotConnectedError, invalid
-from ...profiles.jiecang import MOTION_LIGHT_TIMERS, JiecangProfile, Schedule, preset_command
-from ...state_keys import AUTOMATIC_LIGHT, StateKey
+from ...profiles.jiecang import (
+    MOTION_LIGHT_DEFAULT,
+    MOTION_LIGHT_TIMERS,
+    MOTION_LIGHT_TOGGLE,
+    QUERY_LIGHT,
+    JiecangProfile,
+    Schedule,
+    Tap,
+    preset_command,
+)
+from ...state_keys import AUTOMATIC_LIGHT, UNDER_BED_LIGHTS_ON, StateKey
 from ..base import require_controller
 from ..entity_specs import ControllerButtonSpec, ControllerStateSensorSpec
 from .neomotion import MotionController
@@ -28,6 +37,7 @@ if TYPE_CHECKING:
 
     from bleak import BleakClient
 
+    from ...alarm import AlarmRequest
     from ...controller_state import StateUpdate
     from ..entity_specs import MotorControlSpec
 
@@ -38,6 +48,8 @@ _WAKE: Final = StateKey[str | None]("wake_action")
 _HUMAN: Final = StateKey[bool]("avanti_automatic_available")
 HEAD_FOOT_LEVELS: Final = (StateKey[int]("head_massage_level"), StateKey[int]("foot_massage_level"))
 RIGHT_LEFT_LEVELS: Final = (StateKey[int]("right_massage_level"), StateKey[int]("left_massage_level"))
+UNSIDED_LEVELS: Final = (StateKey[int]("first_massage_level"), StateKey[int]("second_massage_level"))
+"""For an app whose own screens disagree on which side each level is."""
 
 
 def select_last_receiver(
@@ -68,7 +80,7 @@ def snap_timer(rgb: codec.RGBState) -> codec.RGBState | None:
 
 
 class MotionAppController(MotionController):
-    """Shared session, alarm, Flat hold and automatic-light behavior of the two apps."""
+    """Shared session, alarm, Flat hold and automatic-light behavior of these apps."""
 
     key_prefix: str
     data_notify_ms: int
@@ -273,3 +285,96 @@ class MotionAppController(MotionController):
         if not self.supports_lights:
             raise self.not_supported("light")
         await self._schedule(self.resume_queries)
+
+
+class ToggleLightController(MotionAppController):
+    """Avanti Motion and Dream Motion 2: a toggle follows the light frame, and massage has no release."""
+
+    def _massage_tap(self, *, divided: bool) -> Tap:
+        return Tap()
+
+    async def massage_mode_step(self) -> None:
+        if not self.supports_massage:
+            raise self.not_supported("massage")
+        await self.write_command(codec.massage_mode(bilateral=self._divided))
+
+    async def _set_light_power(self, on: bool | None) -> None:
+        session = self._live()
+        if not self.supports_lights:
+            raise self.not_supported("changing the under-bed light")
+        cancel = self._coordinator.cancel_command
+        if self._light_on is None:
+            # Recover a partial power sequence on the next request, never after STOP.
+            known = await self.await_report(
+                lambda: self._light_on is not None or not self._current(session),
+                lambda: self._write(session, QUERY_LIGHT, cancel, command_frame=False),
+            )
+            if cancel.is_set():
+                note_frame_skipped()
+                return
+            if not self._current(session):
+                raise BedNotConnectedError()
+            if not known:
+                raise invalid("neomotion_light_state")
+        if on is not None and on == self._light_on:
+            return
+        state = replace(self._rgb or MOTION_LIGHT_DEFAULT, on=not self._light_on)
+        delay, toggle = MOTION_LIGHT_TOGGLE
+        loop = asyncio.get_running_loop()
+        start = loop.time()
+
+        def invalidate_power() -> None:
+            self._light_on = None
+            self.forward_controller_state_updates(UNDER_BED_LIGHTS_ON(None))
+
+        assumed = False
+        with self.sent_state(UNDER_BED_LIGHTS_ON(state.on), is_current=lambda: assumed):
+            if not await self._write(session, self._rgb_frame(state), cancel, on_submit=invalidate_power):
+                return
+            if await self._pause(delay - (loop.time() - start) * 1000, cancel):
+                note_frame_skipped()
+                return
+            if await self._write(session, toggle, cancel) and self._current(session) and self._light_on is None:
+                self._light_on = state.on
+                assumed = True
+
+
+class OwnerLayoutController(MotionAppController):
+    """Vitapur RisePro and Dream Motion 2: the owner's answers, narrowed by what the bed reports."""
+
+    automatic_report_shows_color = True
+    _picker_suppressed = False
+
+    def _alarm_levels(self, alarm: AlarmRequest) -> tuple[int, int]:
+        if self._has_massage:
+            return super()._alarm_levels(alarm)
+        # Without massage the app still sends its stored levels: the bed's own, else 1 and 1.
+        return (self._alarm.back_level, self._alarm.leg_level) if self._alarm else (1, 1)
+
+    def _reset_reports(self) -> None:
+        super()._reset_reports()
+        self._picker_suppressed = False
+
+    def _picker_allowed(self, capabilities: codec.Capabilities) -> bool:
+        # One failed light test keeps later color reports from showing the picker.
+        self._picker_suppressed |= not capabilities.light_config
+        return capabilities.light_config
+
+    def _update_light(self, report: codec.Notification) -> None:
+        if report.capabilities is not None:
+            self._human_visible = report.capabilities.light_config and not self._divided
+            self._human_reported &= self._human_visible
+        if report.automatic_light is not None and not self._divided:
+            self._human_visible = self._human_reported = True
+            self._color_visible |= self.automatic_report_shows_color
+            self._human = report.automatic_light == 0
+            self.forward_controller_state_updates(AUTOMATIC_LIGHT(self._human))
+        if (rgb := report.rgb) is not None:
+            self._color_visible |= not self._picker_suppressed
+            if (snapped := snap_timer(rgb)) is not None:
+                self._rgb = snapped
+                self._light_on = snapped.on
+                self._publish_rgb(snapped)
+        elif report.legacy_light is not None:
+            self._light_on = report.legacy_light
+            self.forward_controller_state_updates(UNDER_BED_LIGHTS_ON(self._light_on))

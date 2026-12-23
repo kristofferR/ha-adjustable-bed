@@ -178,6 +178,8 @@ MOTION_LIGHT_DEFAULT: Final = codec.RGBState(255, 255, 255, 100, 0, False)
 NEOMOTION_LIGHT_FALLBACK: Final = codec.light_toggle(BILATERAL)
 MOTION_NAME_NOTIFY_MS: Final = 3000
 MOTION_RENAME_REPEAT_MS: Final = 500
+MOTION_LIGHT_TOGGLE: Final = (200, codec.light_toggle(BILATERAL))
+"""Avanti Motion and Dream Motion 2: milliseconds after the light frame, and the toggle."""
 MOTION_LIGHT_TIMERS: Final = (0, 60, 120, 180, 240, 300, 600, 900, 1200, 1500, 1800)
 NEOMOTION_MOTOR_COUNTS: Final[dict[Layout, int]] = {
     "split_after_bilateral": 4,
@@ -334,7 +336,6 @@ AVANTI_MOTION: Final = JiecangProfile(
 AVANTI_DATA_NOTIFY_MS: Final = 1000
 AVANTI_PICKER_DELAY_MS: Final = 100
 AVANTI_RESUME: Final = _repeat_pairs((0, QUERY_SOFTWARE), (200, QUERY_LIGHT))
-AVANTI_TOGGLE: Final = (200, codec.light_toggle(BILATERAL))
 
 
 # Vitapur RisePro 1.0.1. The owner answers the app's motor questions; nothing
@@ -385,16 +386,59 @@ VITAPUR_DIVIDED_MASSAGE: Final = Tap(release_after_ms=800, release=codec.LONG_RE
 VITAPUR_RESUME: Final = _repeat_pairs((0, QUERY_SOFTWARE), (200, QUERY_LIGHT))
 
 
+# Dream Motion 2.4.3 (com.dreamotion.app.android.bed), a different app from Dream
+# Motion 1.0.5 (DREAMOTION). The owner answers its motor questions.
+DREAM_MOTION_LAYOUT_CHOICES: Final[dict[Layout, str]] = {
+    "standard_2": "2 motors: head and foot",
+    "standard_3_neck": "3 motors: neck, head and foot",
+    "standard_3_lumbar": "3 motors: head, lumbar and foot",
+    "standard_3_hi_low": "3 motors: head, foot and height (Hi-Low)",
+    "standard_3_split_upper": "3 motors: separate left and right head, one foot (Top Split)",
+    "standard_4_legacy": "4 motors: neck, head, lumbar and foot",
+}
+DREAM_MOTION: Final = JiecangProfile(
+    key="dream_motion",
+    execution=STREAM_HOLD,
+    fixed_rate=True,
+    layouts={
+        "standard_2": ("back", "legs"),
+        "standard_3_neck": ("head", "back", "legs"),
+        "standard_3_lumbar": ("back", "lumbar", "legs"),
+        "standard_3_hi_low": ("back", "legs", "bed_height"),
+        "standard_3_split_upper": ("back", "right_back", "both_backs", "legs"),
+        "standard_4_legacy": ("head", "back", "lumbar", "legs"),
+    },
+    transports=("g1", "g3", "g2"),
+    hold=Hold(repeat_ms=100, final_frame=True, releases=((100, codec.SHORT_RELEASE),)),
+    recall=Tap(),
+    memory_save=Tap(repeats=3, repeat_ms=30),
+    memory_slots=2,
+    memory_payload=BILATERAL,
+    massage_levels=(0, 2, 3, 4),
+    bootstrap=_DREAM_BOOTSTRAP,
+    name_rule=_DREAM_NAME,
+)
+DREAM_MOTION_DATA_NOTIFY_MS: Final = 1000
+DREAM_MOTION_RESUME: Final = _repeat_pairs((0, QUERY_SOFTWARE), (200, QUERY_LIGHT))
+DREAM_MOTION_BRIGHTNESS_REPEATS: Final = 2
+"""Releasing the brightness slider sends its frame three times, 100 ms apart."""
+
+
 @dataclass(frozen=True, slots=True)
 class LeaModel:
     label: str
+    massage: bool
     light: bool
 
 
-# Smart Bed LEA 1.2. Its two bed types differ only in the light button.
+# Smart Bed LEA 1.2 and Smart Bed 1.2 are one app with different bed types. The
+# type only hides the massage page and the light button.
 LEA_MODELS: Final = {
-    "ecstasy": LeaModel("Ecstasy Bed (with light)", True),
-    "opulence": LeaModel("Opulence Bed (no light)", False),
+    "ecstasy": LeaModel("Ecstasy Bed (with light)", True, True),
+    "opulence": LeaModel("Opulence Bed (no light)", True, False),
+    "base": LeaModel("Base (no massage or light)", False, False),
+    "base_massage": LeaModel("Base + Massage (no light)", True, False),
+    "base_massage_lamp": LeaModel("Base + Massage + Night Lamp", True, True),
 }
 # The app calls this frame "get status". It writes it whenever a finger lifts
 # from a movement, preset, memory or light button, and has no stop frame.
