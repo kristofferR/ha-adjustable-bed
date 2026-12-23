@@ -208,7 +208,7 @@ Devices & services > Adjustable Bed** and choose **Reconfigure**.
 | SilentNight | [AW MOTION](beds/richmat.md#aw-motion) |
 | Silk & Snow | [Silk & Snow](beds/richmat.md#silk--snow) |
 | SILVERmotion | [LOGICDATA](beds/logicdata.md) |
-| Simmons | [Okin](beds/okin-nframe.md) |
+| Simmons | [Okin](beds/okin-nframe.md), [Keeson](beds/keeson.md#simmons) (SIMMONS+ app) |
 | SimplicityFrame | [LOGICDATA](beds/logicdata.md) |
 | Sinca | [Sinca Comfort Bed](beds/mline.md#sinca-comfort-bed) |
 | Sleep AZ | [Sleep AZ](beds/ativita.md#sleep-az) |

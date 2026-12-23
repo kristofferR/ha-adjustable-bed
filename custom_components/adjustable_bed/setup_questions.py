@@ -248,6 +248,7 @@ from .const import (
     BED_TYPE_SILVERMOTION,
     BED_TYPE_SIMMONS,
     BED_TYPE_SIMMONS_BLUE,
+    BED_TYPE_SIMMONS_PLUS,
     BED_TYPE_SLEEP_ASSIST_PRO,
     BED_TYPE_SLEEP_AZ,
     BED_TYPE_SLEEP_NUMBER,
@@ -516,6 +517,7 @@ from .profiles import (
     richmat_early,
     sealy_smart_life,
     secret_motionbed,
+    simmons_plus,
     sleeptone,
     smart_life_base,
     softide_335,
@@ -4423,6 +4425,17 @@ def _auto_pilot_seed(
     return dict(data)
 
 
+def _simmons_plus_seed(
+    hass: HomeAssistant, data: Mapping[str, Any], discovered: BluetoothServiceInfoBleak | None,
+) -> dict[str, Any]:
+    """Keep the Bluetooth name, which picks the default remote and gates status."""
+    from homeassistant.components import bluetooth
+
+    info = discovered or bluetooth.async_last_service_info(hass, data[CONF_ADDRESS])
+    name = simmons_plus.app_name(info.name) if info is not None else None
+    return {**data, CONF_BLE_DEVICE_NAME: name} if name else dict(data)
+
+
 def _ibedflex_seed(
     _hass: HomeAssistant, data: Mapping[str, Any], discovered: BluetoothServiceInfoBleak | None,
 ) -> dict[str, Any]:
@@ -7266,6 +7279,22 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
             CONF_PROTOCOL_VARIANT: "auto",
             CONF_MOTOR_PULSE_DELAY_MS: 200,
         },
+    ),
+    BED_TYPE_SIMMONS_PLUS: SetupProfile(
+        owns={
+            CONF_MOTOR_COUNT: 2,
+            CONF_HAS_MASSAGE: False,
+            CONF_DISABLE_ANGLE_SENSING: True,
+            CONF_MOTOR_PULSE_DELAY_MS: SET_BY_PROFILE,
+        },
+        questions=(
+            Question(
+                CONF_PRODUCT_TYPE,
+                {key: remote.label for key, remote in simmons_plus.REMOTES.items()},
+                lambda data: simmons_plus.remote_for_name(data.get(CONF_BLE_DEVICE_NAME)),
+            ),
+        ),
+        seed=_simmons_plus_seed,
     ),
     BED_TYPE_SIMMONS_BLUE: SetupProfile(
         owns={

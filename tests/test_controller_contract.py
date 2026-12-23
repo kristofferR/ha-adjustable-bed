@@ -425,6 +425,10 @@ async def _create_controller_for_bed_type(
         coordinator.entry.data[const.CONF_PRODUCT_TYPE] = "M5W"
     if bed_type == const.BED_TYPE_PMT:
         coordinator.entry.data.pop(const.CONF_PRODUCT_TYPE, None)
+    if bed_type == const.BED_TYPE_SIMMONS_PLUS:
+        coordinator.entry.data.update(
+            {const.CONF_PRODUCT_TYPE: "full", const.CONF_BLE_DEVICE_NAME: "KSBT05C000000"}
+        )
     if bed_type == const.BED_TYPE_CNZXA:
         coordinator.entry.data.update({const.CONF_PRODUCT_TYPE: "zxaa", const.CONF_BLE_DEVICE_NAME: "ZXAA"})
         return await create_controller(coordinator, bed_type, variant, client, device_name="ZXAA")

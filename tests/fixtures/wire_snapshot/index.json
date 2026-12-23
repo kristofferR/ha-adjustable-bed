@@ -3298,6 +3298,11 @@
       "simmons_blue:motion3",
       "simmons_blue:motion4"
     ],
+    "simmons_plus": [
+      "simmons_plus",
+      "simmons_plus:full",
+      "simmons_plus:full:ksbt01c"
+    ],
     "sinca_comfort": [
       "sinca_comfort",
       "sinca_comfort:okin:four",

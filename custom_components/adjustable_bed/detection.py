@@ -304,6 +304,7 @@ from .const import (
     BED_TYPE_SILVERMOTION,
     BED_TYPE_SIMMONS,
     BED_TYPE_SIMMONS_BLUE,
+    BED_TYPE_SIMMONS_PLUS,
     BED_TYPE_SLEEP_ASSIST_PRO,
     BED_TYPE_SLEEP_NUMBER,
     BED_TYPE_SLEEP_NUMBER_MCR,
@@ -1072,6 +1073,7 @@ BED_TYPE_DISPLAY_NAMES: dict[str, str] = {
     BED_TYPE_RUIMENGSI_SLEEP: "瑞梦思Sleep app (Ruimengsi)",
     BED_TYPE_SHUS: "SHUS app (mattress comfort)",
     BED_TYPE_SIMMONS_BLUE: "Simmons Blue app",
+    BED_TYPE_SIMMONS_PLUS: "SIMMONS+ app",
     BED_TYPE_RESIDENT: "Resident Adjustable Base app",
     BED_TYPE_SLEEPTIME: "Sleeptime Australia app",
     BED_TYPE_SLEEPTONE: "Sleeptone app (S5000)",
@@ -2142,6 +2144,11 @@ def detect_new_bed(service_info: BluetoothServiceInfoBleak) -> DetectionResult:
     if "app_hint:axis" in result.signals:
         # These names also fit Sleep Assist Pro P2 and generic KSBT.
         # Keep the receiver candidates but require a choice on a new entry.
+        result.confidence = min(result.confidence, 0.5)
+    if first.name(BED_TYPE_SIMMONS_PLUS) and result.bed_type == BED_TYPE_KEESON:
+        # Other Keeson apps list these names too, so a new entry asks which app it uses.
+        result.ambiguous_types = [*(result.ambiguous_types or ()), BED_TYPE_SIMMONS_PLUS]
+        result.signals.append("name:simmons_plus_app_candidate")
         result.confidence = min(result.confidence, 0.5)
     if result.bed_type == BED_TYPE_OKIN_NORDIC and "name:ifit_app_candidate" in result.signals:
         result.confidence = min(result.confidence, 0.5)

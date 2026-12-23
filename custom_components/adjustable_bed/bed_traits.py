@@ -209,6 +209,7 @@ from .const import (
     BED_TYPE_SILVERMOTION,
     BED_TYPE_SIMMONS,
     BED_TYPE_SIMMONS_BLUE,
+    BED_TYPE_SIMMONS_PLUS,
     BED_TYPE_SLEEP_ASSIST_PRO,
     BED_TYPE_SLEEP_AZ,
     BED_TYPE_SLEEP_NUMBER,
@@ -1212,6 +1213,9 @@ _BED_TRAITS: Final[dict[str, BedTraits]] = {
     BED_TYPE_MINAMOTO: _NO_ANGLES_SCOPED,
     BED_TYPE_SIMMONS: _NO_ANGLES,
     BED_TYPE_SIMMONS_BLUE: replace(_NO_ANGLES, connection_timeout=5.0),
+    BED_TYPE_SIMMONS_PLUS: replace(
+        _NO_ANGLES_SCOPED, connection_timeout=10.0, single_address_native_both=False,
+    ),
     BED_TYPE_SLEEP_NUMBER: _PERCENT_FEEDBACK_SCOPED,
     # MCR exposes positions only for actuators foundation discovery proves.
     BED_TYPE_SLEEP_NUMBER_MCR: BedTraits(

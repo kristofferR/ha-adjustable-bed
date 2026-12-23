@@ -8657,6 +8657,37 @@
       "simmons_alarm_2": {
         "name": "Alarm 2"
       },
+      "simmons_plus_leg_massage": {
+        "name": "Leg massage level"
+      },
+      "simmons_plus_massage_mode": {
+        "name": "Massage mode",
+        "state": {
+          "off": "Off",
+          "fascia_wave": "Fascia wave",
+          "microcirculation_wave": "Microcirculation wave",
+          "rhythmic_wave": "Rhythmic wave"
+        }
+      },
+      "simmons_plus_massage_timer": {
+        "name": "Massage timer"
+      },
+      "simmons_plus_program": {
+        "name": "Program",
+        "state": {
+          "off": "Off",
+          "lull": "Lull",
+          "soothe": "Post-exercise"
+        },
+        "state_attributes": {
+          "program_phase": {
+            "name": "Phase"
+          }
+        }
+      },
+      "simmons_plus_program_time_left": {
+        "name": "Program time left"
+      },
       "logicdata_app_massage_mode": {
         "name": "Massage mode"
       },
@@ -17774,7 +17805,7 @@
         },
         "confirm_slot_overwrite": {
           "name": "Allow replacing an unreported alarm",
-          "description": "Select an Avocado Plus slot and allow replacing its schedule. Required for Avocado 2.0 schedule writes."
+          "description": "Select an Avocado Plus slot and allow replacing its schedule. Required for Avocado 2.0 schedule writes and for the first alarm change on a SIMMONS+ bed, which replaces all three of its alarms."
         },
         "confirm_custom_position": {
           "name": "Confirm saved position",
@@ -23674,6 +23705,9 @@
     },
     "alarm_time_whole_minutes": {
       "message": "Alarm times are set in whole minutes. Remove the seconds."
+    },
+    "alarm_set_overwrite": {
+      "message": "{device_name} stores its three alarms as one set and cannot report them. This change replaces all three, so any alarm set in the app is lost. To go ahead, turn on Allow replacing an unreported alarm."
     },
     "alarm_time_passed": {
       "message": "The alarm time passed before {device_name} could be reached. Set the alarm again."

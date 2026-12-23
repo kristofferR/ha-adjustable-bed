@@ -82,6 +82,7 @@ from .const import (
     BED_TYPE_RONCO_MOTION,
     BED_TYPE_SEALY_SMART_LIFE,
     BED_TYPE_SIMMONS_BLUE,
+    BED_TYPE_SIMMONS_PLUS,
     BED_TYPE_SLEEP_ASSIST_PRO,
     BED_TYPE_SLEEPYS_BOX25,
     BED_TYPE_SOMOS,
@@ -365,6 +366,9 @@ def recommend_profile(
         and detected.bed_type == BED_TYPE_OCTO
     ):
         # The Star2 receiver these apps drive is detected as Octo.
+        return None
+    if bed_type == BED_TYPE_SIMMONS_PLUS and detected.bed_type == BED_TYPE_KEESON:
+        # SIMMONS+ lists names that detection reads as generic Keeson.
         return None
     if bed_type == BED_TYPE_INNOVA_SLEEP and detected.bed_type == BED_TYPE_JIECANG:
         # The app's receiver only shows the service it shares with Jiecang beds.
