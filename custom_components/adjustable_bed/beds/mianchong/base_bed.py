@@ -73,7 +73,6 @@ class BedBase(MianchongController):
     def __init__(self, coordinator: AdjustableBedCoordinator, direction: int) -> None:
         super().__init__(coordinator)
         self._direction = direction
-        self._mode: int | None = None
         # A preset that still moves the bed while another command takes its turn.
         self._preset: tuple[int, ...] | None = None
         self._preset_limit = 0.0
@@ -95,7 +94,6 @@ class BedBase(MianchongController):
         if message.command == codec.CONTROL:
             status = codec.base_status(message.payload)
             if status is not None:
-                self._mode = status.mode
                 if status.mode == app.SLEEP_PROGRAM:
                     self._vibration_due = True
                 self.forward_controller_state_updates(
@@ -127,10 +125,15 @@ class BedBase(MianchongController):
         return codec.operate(self._direction, operation, stop=stop)
 
     async def _read(
-        self, link: Link, *, attempts: int = 1, cancel: asyncio.Event | None = None
+        self, link: Link, *, attempts: int = 1, wait: float = app.REPLY,
+        cancel: asyncio.Event | None = None,
     ) -> codec.BaseStatus | None:
+        """Ask for the mode. An earlier report never stands in for the answer.
+
+        The bed's own remote or a phone can start a motor at any time.
+        """
         reply = await self.ask(
-            link, self._operate(app.QUERY), _MODE, attempts=attempts, cancel=cancel
+            link, self._operate(app.QUERY), _MODE, attempts=attempts, wait=wait, cancel=cancel
         )
         return codec.base_status(reply.payload) if reply else None
 
@@ -198,7 +201,11 @@ class BedBase(MianchongController):
                 _LOGGER.debug("The bed has still not confirmed its stop")
 
     def _stop_frame(self, operation: int) -> bytes:
-        """The app's own stop: the motor's second tap, or the brake for everything else."""
+        """The app's own stop: the motor's release, or the brake for everything else.
+
+        The app turns a second tap into the release frame. That frame has another
+        argument than the start, and the app has no frame that does both.
+        """
         direction = self._owed.get(operation, self._direction)
         if operation in app.MOTOR_OPERATIONS:
             return codec.operate(direction, operation, stop=True)
@@ -263,16 +270,16 @@ class BedBase(MianchongController):
 
     async def stop_all(self) -> None:
         link = self.live()
-        if self._mode is None:
-            await self._read(link, cancel=asyncio.Event())
-        running = self._mode
-        operations = set(self._owed)
-        if running is None:
-            # Without a report, any motor may be the one that runs.
-            operations.update(app.MOTOR_OPERATIONS, (app.BRAKE,))
-        elif running not in app.STILL:
-            operations.add(running)
-        await self._halt(link, *(sorted(operations) or [app.BRAKE]), everything=True)
+        # What Home Assistant started needs no question first.
+        for frame in dict.fromkeys(map(self._stop_frame, self._owed)):
+            await self._write_stop(link, frame)
+        status = await self._read(link, wait=app.STOP_REPLY, cancel=asyncio.Event())
+        if status is None:
+            # Any motor may run, and the brake stops none of them.
+            running: tuple[int, ...] = (*app.MOTOR_OPERATIONS, app.BRAKE)
+        else:
+            running = (app.BRAKE if status.mode in app.STILL else status.mode,)
+        await self._halt(link, *running, everything=True)
         if self._vibration_due:
             await self._end_vibration(link)
 
@@ -577,11 +584,12 @@ class BedBase(MianchongController):
                     self._settle()
             return
         status = await self._read(link, attempts=app.STOP_ATTEMPTS)
-        if status is None or status.mode != app.SLEEP_PROGRAM:
+        if self._coordinator.cancel_command.is_set() or (
+            status is not None and status.mode != app.SLEEP_PROGRAM
+        ):
             note_frame_skipped()
-            if status is None and not self._coordinator.cancel_command.is_set():
-                raise self.silent()
             return
+        # A bed that does not answer gets the brake too. The missing answer is then reported.
         await self.send(link, self._operate(app.BRAKE))
         await self._end_vibration(link)
 

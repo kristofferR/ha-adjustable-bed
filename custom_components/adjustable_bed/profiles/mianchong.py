@@ -46,6 +46,8 @@ MOVE_START: Final = 2.0
 # The longest a preset is followed before it is stopped.
 MOVE_LIMIT: Final = 90.0
 STOP_ATTEMPTS: Final = 3
+# How long Stop waits for the mode before it stops everything.
+STOP_REPLY: Final = 0.5
 ALARM_ATTEMPTS: Final = 30
 
 # Bed base operations. The bed reports the same number as its mode while one runs.

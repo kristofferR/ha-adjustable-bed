@@ -173,7 +173,7 @@ class Home:
 def quick(monkeypatch, mock_coordinator_connected, enable_custom_integrations):
     """Shorten what the app times, and leave polling to each test."""
     for name, value in {
-        "REPLY": 0.02, "MODE_INTERVAL": 0.001, "MOVE_START": 0.05, "ALARM_INTERVAL": 0.005,
+        "REPLY": 0.02, "STOP_REPLY": 0.02, "MODE_INTERVAL": 0.001, "MOVE_START": 0.05, "ALARM_INTERVAL": 0.005,
         "ALARM_ATTEMPTS": 5, "SLEEP_OFF_DELAY": 0, "PART_REPLY": 0.02,
     }.items():
         monkeypatch.setattr(app, name, value)
@@ -501,6 +501,44 @@ async def test_stop_reads_what_a_phone_started(attach):
     assert await home.call("button", "stop", "press") == [LITERAL["BR02"]]
 
 
+MOTOR_STOPS = {0x05: "05", 0x06: "07", 0x07: "09", 0x08: "11"}
+
+
+@pytest.mark.parametrize("silent", [True, False])
+@pytest.mark.parametrize("prefix", NAMES)
+@pytest.mark.parametrize("operation", [*MOTOR_STOPS, app.ZERO_GRAVITY])
+async def test_stop_never_trusts_an_earlier_report(attach, monkeypatch, prefix, operation, silent):
+    """A remote or phone starts something after the last poll saw an idle bed."""
+    monkeypatch.setattr("scripts.wire_beds.mianchong.PRESET_MS", 10**9)
+    home = await bed(attach, prefix)
+    await home.poll()
+    assert home.state("sensor", "mianchong_activity") == "idle"
+    home.product.mode, home.product.silent = operation, silent
+    own = LITERAL[prefix + MOTOR_STOPS.get(operation, "02")]
+    if not silent:
+        assert await home.call("button", "stop", "press") == [own]
+        assert not home.product.running
+        return
+    with pytest.raises(HomeAssistantError) as error:
+        await home.call("button", "stop", "press")
+    assert error.value.translation_key == "bed_stop_unconfirmed"
+    assert not home.product.running
+    # One question, then every stop in a row, with nothing awaited in between.
+    everything = [LITERAL[prefix + stop] for stop in (*MOTOR_STOPS.values(), "02")]
+    assert [frame for _, frame in home.writes][1:6] == everything
+    assert own in everything
+
+
+@pytest.mark.parametrize("mode", [app.IDLE, app.SLEEP_PROGRAM])
+async def test_a_silent_bed_still_gets_the_end_of_a_sleep_program(attach, mode):
+    home = await bed(attach)
+    home.product.mode, home.product.silent = mode, True
+    with pytest.raises(HomeAssistantError) as error:
+        await home.call("switch", "mianchong_sleep_program", "turn_off")
+    assert error.value.translation_key == "bed_stop_unconfirmed"
+    assert home.frames == [LITERAL["BR02"]] and home.product.mode == app.BRAKE
+
+
 async def test_stop_without_a_report_stops_every_motor(attach):
     product = Base(0)
     product.silent = True
@@ -779,8 +817,6 @@ async def test_a_program_reported_only_while_stopping_still_ends_its_vibration(
         return working(payload)
 
     monkeypatch.setattr(home.product, "operate", operate)
-    # The last report on this link was idle.
-    home.runtime.controller._mode = app.IDLE
     assert await home.call("button", "stop", "press") == [
         LITERAL["BR02"], LITERAL["BR02"], LITERAL["CR08"]
     ]
