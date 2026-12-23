@@ -78,6 +78,16 @@ def _tss_fixed_timer(controller: BedController, *, key: str) -> bool:
     )
 
 
+def _maxprime_light(controller: BedController, *, color: bool) -> bool:
+    from .beds.richmat_classic.maxprime import MaxprimeController
+
+    return (
+        isinstance(controller, MaxprimeController)
+        and controller.supports_lights
+        and (controller.supports_light_color_control or controller.light_color_control_pending) is color
+    )
+
+
 RETYPES: Final[tuple[Retype, ...]] = (
     # Catalog node IDs with a fixed-duration appearance in the accepted TSS app.
     # The live layout predicate prevents retyping another action at the same node.
@@ -89,6 +99,18 @@ RETYPES: Final[tuple[Retype, ...]] = (
         )
         for node in (1, 2, 3, 6, 11, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 32, 34)
         for key in (f"tss_{node}", f"tss_{node}_raw")
+    ),
+    # Maxprime's light key on receivers with the short command format: the ordinary
+    # light toggle, or the light itself on a receiver that reports its color.
+    *(
+        Retype(
+            "button", f"maxprime_{layout}_11_raw", domain, key,
+            only_on=frozenset({BED_TYPE_RICHMAT_CLASSIC_APPS}),
+            applies=partial(_maxprime_light, color=domain == "light"),
+            identity_only=domain == "button",
+        )
+        for layout in ("onrm", "thrm")
+        for domain, key in (("button", "toggle_light"), ("light", "under_bed_lights"))
     ),
     # Scott Living's catalog presets replace its standard preset buttons.
     *(
