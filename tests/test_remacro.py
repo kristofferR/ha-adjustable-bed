@@ -1461,16 +1461,18 @@ async def test_leaving_remacro_clears_its_model_issues(hass: HomeAssistant) -> N
     assert issues.async_get_issue(DOMAIN, "remacro_model_AA:BB:CC:DD:EE:81") is None
 
 
-@pytest.mark.parametrize("side", [None, "right"])
-async def test_app_repair_left_open_refuses_a_bed_that_left_remacro(
-    hass: HomeAssistant, enable_custom_integrations, side: str | None
+@pytest.mark.parametrize(
+    ("side", "swapped"), [(None, False), ("right", False), ("right", True)]
+)
+async def test_app_repair_left_open_refuses_a_bed_that_moved(
+    hass: HomeAssistant, enable_custom_integrations, side: str | None, swapped: bool
 ) -> None:
     from homeassistant.data_entry_flow import FlowResultType
 
     from custom_components.adjustable_bed.beds.remacro.discovery import (
         async_refresh_remacro_issues,
     )
-    from custom_components.adjustable_bed.pairing import with_updated_child
+    from custom_components.adjustable_bed.pairing import swap_pair_sides, with_updated_child
 
     assert await async_setup_component(hass, DOMAIN, {})
     address = "AA:BB:CC:DD:EE:72"
@@ -1478,7 +1480,7 @@ async def test_app_repair_left_open_refuses_a_bed_that_left_remacro(
         entry = _remacro_entry(hass, address, **{CONF_PROTOCOL_VARIANT: "jeromes"})
     else:
         entry, _children = _remacro_pair(hass, None, None)
-        _set_side_variants(hass, entry, "auto", "jeromes")
+        _set_side_variants(hass, entry, "jeromes", "jeromes")
     assert await async_setup_component(hass, "repairs", {})
     manager = repairs_flow_manager(hass)
     assert manager is not None
@@ -1487,11 +1489,12 @@ async def test_app_repair_left_open_refuses_a_bed_that_left_remacro(
     form = await manager.async_init(DOMAIN, context={"issue_id": f"remacro_model_{address}"})
     assert (form["type"], form["step_id"]) == (FlowResultType.FORM, "init")
 
-    moved = (
-        {**entry.data, CONF_BED_TYPE: "linak"}
-        if side is None
-        else with_updated_child(entry.data, side, {CONF_BED_TYPE: "linak"})
-    )
+    if side is None:
+        moved = {**entry.data, CONF_BED_TYPE: "linak"}
+    elif swapped:
+        moved = swap_pair_sides(entry.data)
+    else:
+        moved = with_updated_child(entry.data, side, {CONF_BED_TYPE: "linak"})
     hass.config_entries.async_update_entry(entry, data=moved)
     result = await manager.async_configure(form["flow_id"], {CONF_PROTOCOL_VARIANT: "auto"})
     assert result["type"] is FlowResultType.ABORT

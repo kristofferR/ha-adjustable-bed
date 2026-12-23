@@ -207,8 +207,14 @@ class RemacroAppRepairFlow(RepairsFlow):
             if get_child(data, self._side) is None:
                 return None
             data = effective_child_data(data, self._side, entry.options)
-        # Reconfigure may have moved the bed off Remacro while the form was open.
-        return entry if data.get(CONF_BED_TYPE) == BED_TYPE_REMACRO else None
+        # While the form was open, Reconfigure may have moved the bed off Remacro,
+        # or Swap sides put the pair's other bed on this side.
+        if (
+            data.get(CONF_BED_TYPE) != BED_TYPE_REMACRO
+            or remacro_issue_id(data[CONF_ADDRESS]) != self.context["issue_id"]
+        ):
+            return None
+        return entry
 
     async def async_step_init(self, user_input: dict[str, Any] | None = None) -> RepairsFlowResult:
         entry = self._entry()
