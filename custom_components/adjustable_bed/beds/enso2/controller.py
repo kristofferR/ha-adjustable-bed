@@ -34,6 +34,7 @@ from ..entity_specs import (
     ControllerStateSensorSpec,
     MotorControlSpec,
 )
+from ..richmat.fans import FanRemote, fan_remote
 from . import receive as rx
 
 if TYPE_CHECKING:
@@ -150,6 +151,10 @@ class Enso2Controller(BedController):
         self._mode = 0
         self._hold_selection = False
         self._selected_motor = 53
+
+    @property
+    def fan_remote(self) -> FanRemote | None:
+        return fan_remote(self.layout.name)
 
     @property
     def control_characteristic_uuid(self) -> str:

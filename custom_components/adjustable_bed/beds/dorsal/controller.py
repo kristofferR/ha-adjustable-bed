@@ -45,6 +45,7 @@ from ..entity_specs import (
     ControllerSwitchSpec,
     MotorControlSpec,
 )
+from ..richmat.fans import FanRemote, fan_remote
 from ..richmat.transport import AppLink
 from . import controls
 from .receive import Alarm, Status, Stream, decode
@@ -120,6 +121,10 @@ class DorsalController(BedController):
         self._massage_reports = 0
         self._alarms: dict[int, Alarm] = {}
         self._alarm_updated = asyncio.Event()
+
+    @property
+    def fan_remote(self) -> FanRemote | None:
+        return fan_remote(self.code)
 
     @property
     def execution(self) -> ExecutionCapabilities:
