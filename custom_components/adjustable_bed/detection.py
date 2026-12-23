@@ -214,6 +214,7 @@ from .const import (
     BED_TYPE_MLILY_REMOTE,
     BED_TYPE_MLINE,
     BED_TYPE_MLS_SLEEP,
+    BED_TYPE_MOK_PLANET,
     BED_TYPE_MOODBASE,
     BED_TYPE_MORPHEUS,
     BED_TYPE_MOTECK_TBA3,
@@ -1108,6 +1109,7 @@ BED_TYPE_DISPLAY_NAMES: dict[str, str] = {
     BED_TYPE_CHEERS_SMART_BED: cheers_smart_bed_app.APP_LABEL,
     BED_TYPE_HOMELINK: "HomeLink app (LinkJapan electric bed)",
     BED_TYPE_AUPING: "Auping Connect app (Smart Base remote)",
+    BED_TYPE_MOK_PLANET: "Mok Planet app (莫克星球, SDC100 bed)",
     BED_TYPE_EMONS: "Emons Motion Bed app",
     BED_TYPE_LANGJUE: "Comfort Smart Bed app",
     BED_TYPE_LINX: "Linx app",
@@ -2381,6 +2383,11 @@ def _detect_with_first_pass(
         return DetectionResult(BED_TYPE_LENART_WALL_BED, 0.99, ["name:lenart_wall_bed"])
     if first.name(BED_TYPE_AUPING):
         return DetectionResult(BED_TYPE_AUPING, 0.9, ["name:auping"])
+    if first.manufacturer(BED_TYPE_MOK_PLANET):
+        from .profiles.mok_planet import matches as mok_planet_matches
+
+        if mok_planet_matches(service_info.manufacturer_data):
+            return DetectionResult(BED_TYPE_MOK_PLANET, 0.99, ["manufacturer:mok_planet"])
     # A new setup goes by the name on the air. Home Assistant's own can be an older one.
     name = ""
     if new_device and isinstance(

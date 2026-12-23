@@ -300,6 +300,7 @@ from .const import (
     BED_TYPE_MLILY0,
     BED_TYPE_MLILY_CLASSIC,
     BED_TYPE_MLILY_REMOTE,
+    BED_TYPE_MOK_PLANET,
     BED_TYPE_MOODBASE,
     BED_TYPE_MORPHEUS,
     BED_TYPE_MOTECK_TBA5,
@@ -1982,6 +1983,7 @@ def _motor_count_options(
         BED_TYPE_CUSTOMATIC_JEROMES,
         # The bed reports its motors. The stored count is fixed and unused.
         BED_TYPE_AUPING,
+        BED_TYPE_MOK_PLANET,  # One product, with back and legs.
         # These air mattresses have no motors. Keep the stored count fixed and unused.
         BED_TYPE_ADAPTIQ,
         BED_TYPE_AIRELOOM_ADAPT,
@@ -2676,6 +2678,7 @@ TAP_COUNT_UNUSED: Final = frozenset(
         BED_TYPE_HASTENS,
         BED_TYPE_HILDING_ANDERS,
         BED_TYPE_AUPING,
+        BED_TYPE_MOK_PLANET,
         BED_TYPE_EMONS,
         BED_TYPE_ADAPTIQ,
         BED_TYPE_AIRELOOM_ADAPT,

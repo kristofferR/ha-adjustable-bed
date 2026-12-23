@@ -2380,6 +2380,10 @@
       "mline:unknown:triple",
       "mline:unknown:two"
     ],
+    "mok_planet": [
+      "mok_planet",
+      "mok_planet:silent"
+    ],
     "morpheus": [
       "morpheus",
       "morpheus:two_records"

@@ -875,6 +875,7 @@ app, separate the beds, Reconfigure that bed, then combine them again.
 | MLILY Control | The product the app shows, or the remote. Sleep sensors (RM- or HJ-) are added as their own beds. See the [product table](beds/richmat.md#mlily-control). |
 | MLILY Remote | See the [setup steps](beds/richmat.md#mlily-remote). |
 | MLS Sleep | [Left or right receiver](beds/glamour.md#mls-sleep) by Bluetooth name. Add both and combine them. |
+| Mok Planet | Choose **Mok Planet app (莫克星球, SDC100 bed)**. There is one model, with back and legs. See [Mok Planet](beds/mok-planet.md#mok-planet-app). |
 | MoodBase | Choose the MoodBase app and enter its exact Bluetooth name. That name controls which motors, presets and optional features appear. Each Bluetooth receiver keeps its own name when combined. See [MoodBase setup](beds/motomotion.md#moodbase). |
 | Motion Bed | [Layout and saved app settings](beds/ff_frame.md#motion-bed), and the bed's exact Bluetooth name. |
 | MotoMotion | [The exact Bluetooth name](beds/motomotion.md#motomotion), which selects the panel and its feature flags; preserve its case. |

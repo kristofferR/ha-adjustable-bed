@@ -154,6 +154,7 @@ Devices & services > Adjustable Bed** and choose **Reconfigure**.
 | Mills | [mills power](beds/btvibro.md#massage-mattress-apps) |
 | MLILY | [MLILY 1.0.3](beds/richmat.md#mlily-103), [MLILY 3.1.1](beds/richmat.md#mlily-311), [MLILY Control](beds/richmat.md#mlily-control), [MLILY Remote](beds/richmat.md#mlily-remote), [MLILY Supreme](beds/richmat.md#mlily-supreme), [Richmat](beds/richmat.md) |
 | MLS | [MLS Sleep](beds/glamour.md#mls-sleep) |
+| Mok Planet | [Mok Planet](beds/mok-planet.md) SDC100 |
 | Morpheus | [Morpheus Bed](beds/okin-nframe.md#morpheus-bed) |
 | MOTECK TBA5 | [MOTECK TBA5](beds/avek.md#moteck-tba5) |
 | MotionFlex | [MotionFlex](beds/richmat.md#motionflex) |

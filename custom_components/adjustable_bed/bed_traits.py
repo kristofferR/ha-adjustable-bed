@@ -155,6 +155,7 @@ from .const import (
     BED_TYPE_MLILY_CLASSIC,
     BED_TYPE_MLILY_REMOTE,
     BED_TYPE_MLS_SLEEP,
+    BED_TYPE_MOK_PLANET,
     BED_TYPE_MOODBASE,
     BED_TYPE_MOTION_BED,
     BED_TYPE_MOTOMOTION,
@@ -926,6 +927,8 @@ _BED_TRAITS: Final[dict[str, BedTraits]] = {
     ),
     # The app holds its link, and a saved position keeps moving the bed after its one frame.
     BED_TYPE_AUPING: replace(_NO_ANGLES_SCOPED, owns_device_info_reads=True),
+    # The app holds its link too, and its modes run on after their one frame.
+    BED_TYPE_MOK_PLANET: replace(_NO_ANGLES_SCOPED, owns_device_info_reads=True),
     BED_TYPE_EMONS: replace(_NO_ANGLES_SCOPED, owns_device_info_reads=True, cancellation_only_stop=True),
     BED_TYPE_EASY_REST: replace(_NO_ANGLES_SCOPED, owns_device_info_reads=True, cancellation_only_stop=True),
     BED_TYPE_FURNIMOVE: _NO_ANGLES,
@@ -1646,7 +1649,7 @@ MASSAGE_SETTING_UNUSED_BED_TYPES: Final = frozenset(
      "awmotion", "dreamsense", BED_TYPE_NORDIC_ERGO, BED_TYPE_XPBASE, "dreamotion_smart", "smart_comfort_synergy", "solace", "saatva", "sonicsleep", "star_elevate", "starcode_abm5_4",
      "starcode_m1x12", "starcode_m5x5", "svane", "symphony", "symphony_sleep",
      "tempur_au", "tempur_curve", "timotion_ahf", "tranquil", "vmatbasic",
-     BED_TYPE_AUPING, "myisense", "myisense_pump", BED_TYPE_NEUMA, BED_TYPE_TERALIFE, BED_TYPE_TEC_MOON, BED_TYPE_EMMA_MOTION, BED_TYPE_SMATIC, "ahb_mybed", "ahb_mybed_pump", *ZLEEP_BED_TYPES,
+     BED_TYPE_AUPING, BED_TYPE_MOK_PLANET, "myisense", "myisense_pump", BED_TYPE_NEUMA, BED_TYPE_TERALIFE, BED_TYPE_TEC_MOON, BED_TYPE_EMMA_MOTION, BED_TYPE_SMATIC, "ahb_mybed", "ahb_mybed_pump", *ZLEEP_BED_TYPES,
      BED_TYPE_ORTHO_WELL, BED_TYPE_ORTHOWELL_SMART,
      "wsilver_products", "yamada", "ormatek", "konfurt", "softide", "powersbedding", "intellibed",
      *SOFTIDE_EEBB_BED_TYPES,

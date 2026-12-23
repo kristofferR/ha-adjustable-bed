@@ -316,6 +316,21 @@ def auping_cases() -> Iterator[Case]:
         yield Case("auping", sid, setup, rows)
 
 
+def mok_planet_cases() -> Iterator[Case]:
+    """The bed's one layout. The first piece of a frame holds everything but the checksum's end."""
+    from zlib import crc32
+
+    from tests.mok_planet_vectors import VECTORS
+
+    def starts(frame: bytes) -> tuple[bytes, ...]:
+        """The frame with every sequence number the app can give it."""
+        heads = (frame[:11] + bytes((0, sequence)) + frame[13:-8] for sequence in range(127))
+        return tuple((head + crc32(head).to_bytes(4))[:20] for head in heads)
+
+    rows = {name: starts(bytes.fromhex(frame)) for name, (_, frame) in VECTORS.items()}
+    yield Case("mok_planet", "mok_planet", scenario("mok_planet"), rows)
+
+
 def ictrl_x1_cases() -> Iterator[Case]:
     """The entry reply picks the controls. Stored local slots supply the recall targets."""
     from dataclasses import replace
@@ -2625,6 +2640,7 @@ FAMILIES: tuple[Callable[[], Iterator[Case]], ...] = (
     xpbase_cases,
     sensai_cases,
     auping_cases,
+    mok_planet_cases,
     ictrl_x1_cases,
     stawett_cases,
     ativita_cases,

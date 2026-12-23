@@ -178,6 +178,7 @@ from .const import (
     BED_TYPE_MLILY0,
     BED_TYPE_MLILY_CLASSIC,
     BED_TYPE_MLILY_REMOTE,
+    BED_TYPE_MOK_PLANET,
     BED_TYPE_MOODBASE,
     BED_TYPE_MORPHEUS,
     BED_TYPE_MOTECK_TBA5,
@@ -445,6 +446,7 @@ _SIMPLE_CONTROLLERS: Final[dict[str, _ControllerSpec]] = {
     "ahb_mybed": _ControllerSpec("ahb_mybed.base", "MyBedBase"),
     "ahb_mybed_pump": _ControllerSpec("ahb_mybed.pump", "MyBedPump"),
     BED_TYPE_VISPRING: _ControllerSpec("vispring", "VispringController"),
+    BED_TYPE_MOK_PLANET: _ControllerSpec("mok_planet", "MokPlanetController"),
     BED_TYPE_REVERIE_REMOTE: _ControllerSpec("reverie.remote", "ReverieRemoteController"),
     BED_TYPE_SERTA_MOTION_SIGNATURE: _ControllerSpec(
         "reverie.remote", "ReverieRemoteController", {"profile": SERTA}

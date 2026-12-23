@@ -23029,6 +23029,9 @@
     "roewa_setup_required": {
       "message": "The bed must provide model, firmware, movement and feedback characteristics before RÖWA setup can finish."
     },
+    "mok_planet_receiver": {
+      "message": "This device does not have the Bluetooth controls of the Mok Planet SDC100 bed. Check that you chose the right device and app."
+    },
     "auping_bed_information": {
       "message": "The bed did not report its motors and sides, so its controls are not known. Check that this is an Auping bed with the Smart Base remote."
     },
