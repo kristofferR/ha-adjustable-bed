@@ -83,6 +83,8 @@ from .const import (
     BED_TYPE_OKIMIKI,
     BED_TYPE_OKIN_COWAY,
     BED_TYPE_ORMATEK_SMARTBED,
+    BED_TYPE_ORTHO_WELL,
+    BED_TYPE_ORTHOWELL_SMART,
     BED_TYPE_QPLUS_APP,
     BED_TYPE_RESTONIC,
     BED_TYPE_RICHMAT_APP,
@@ -175,6 +177,7 @@ from .profiles.mlily_remote import VARIANTS as MLILY_REMOTE_PROFILES
 from .profiles.myisense import LAYOUTS as MYISENSE_LAYOUTS
 from .profiles.myisense import PAIRED as MYISENSE_PAIRED
 from .profiles.okimiki import PROFILE_CHOICES as OKIMIKI_PROFILES
+from .profiles.orthowell import DIALECTS as ORTHOWELL_DIALECTS
 from .profiles.saatva import CHOICES as SAATVA_PROFILES
 from .profiles.saatva import TWO_RECEIVER_PROFILES as SAATVA_TWO_RECEIVER_PROFILES
 
@@ -187,6 +190,7 @@ OFFLINE_CAPABILITY_SAFE_VARIANTS: Final[dict[str, frozenset[str]]] = {
     "myisense": frozenset(MYISENSE_LAYOUTS),
     "air_pedic": AIR_PEDIC_BASES,
     BED_TYPE_FITBED: frozenset(FITBED_TYPES),
+    BED_TYPE_ORTHOWELL_SMART: frozenset(ORTHOWELL_DIALECTS),
     **{bed_type: frozenset(app.receivers) for bed_type, app in GLAMOUR_APPS.items()},
     "instant_comfort": frozenset({"malouf", "reverie_v1", "reverie_v2"}),
     BED_TYPE_ADJUSTAMATTRESS: frozenset(v for v in ADJUSTAMATTRESS_VARIANTS if v != VARIANT_AUTO),
@@ -284,6 +288,8 @@ _STANDALONE_ONLY_APP_NAMES: Final = {
     BED_TYPE_GMMOTORS_302: "Germany Motions GM Bed Control 3.0.2",
     "myisense_pump": "myisense mattress pump",
     "ahb_mybed_pump": "AHB MyBed mattress pump",
+    BED_TYPE_ORTHO_WELL: "Ortho-Well mattress",
+    BED_TYPE_ORTHOWELL_SMART: "OrthoWell Smart mattress",
     "neuma": "Neuma By Duroflex",
     BED_TYPE_ORMATEK_SMARTBED: "OrmatekSmartBed",
     "taly": "Taly Sleep",

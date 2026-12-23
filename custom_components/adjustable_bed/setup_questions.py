@@ -195,6 +195,8 @@ from .const import (
     BED_TYPE_OKIN_REMOTE_BTS,
     BED_TYPE_OKIN_UUID,
     BED_TYPE_ORMATEK_SMARTBED,
+    BED_TYPE_ORTHO_WELL,
+    BED_TYPE_ORTHOWELL_SMART,
     BED_TYPE_PMT,
     BED_TYPE_POSH_LAVISH,
     BED_TYPE_POWER_BOB_PLUS,
@@ -483,6 +485,7 @@ from .profiles import (
     okin_gateway_apps,
     okin_remote_bts,
     ormatek_smartbed,
+    orthowell,
     pmt,
     sealy_smart_life,
     secret_motionbed,
@@ -1770,6 +1773,46 @@ def _fitbed_seed(
     if kind and data.get(CONF_PROTOCOL_VARIANT) in (None, "auto"):
         return {**data, CONF_PROTOCOL_VARIANT: kind}
     return dict(data)
+
+
+def _orthowell_seed(
+    _hass: HomeAssistant, data: Mapping[str, Any], discovered: BluetoothServiceInfoBleak | None
+) -> dict[str, Any]:
+    from .bluetooth_transport import advertised_local_name
+
+    dialect = orthowell.dialect(advertised_local_name(discovered))
+    if dialect and data.get(CONF_PROTOCOL_VARIANT) in (None, "auto"):
+        return {**data, CONF_PROTOCOL_VARIANT: dialect}
+    return dict(data)
+
+
+def _orthowell_check(context: FlowContext, data: Mapping[str, Any]) -> dict[str, str]:
+    """OrthoWell Smart renames a new pump, behind a password, before it can use it."""
+    from homeassistant.components import bluetooth
+
+    from .bluetooth_transport import advertised_local_name
+
+    address = data.get(CONF_ADDRESS) or ""
+    found = [
+        info
+        for connectable in (True, False)
+        if (
+            info := bluetooth.async_last_service_info(
+                context.hass, address, connectable=connectable
+            )
+        )
+    ]
+    found.sort(key=lambda info: info.time, reverse=True)
+    # A cached name can still be the one from before the app renamed the pump.
+    name = orthowell.pump_name(
+        [
+            *map(advertised_local_name, found),
+            *(name for info in found for name in (info.name, info.device.name)),
+        ]
+    )
+    if name and name.startswith(orthowell.FACTORY_PREFIX):
+        return {CONF_PROTOCOL_VARIANT: "orthowell_factory_name"}
+    return {}
 
 
 def _glamour_seed(
@@ -4611,6 +4654,16 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
         owns={CONF_MOTOR_COUNT: 2, CONF_HAS_MASSAGE: False, CONF_DISABLE_ANGLE_SENSING: True,
               CONF_MOTOR_PULSE_COUNT: 1},
         title=lambda _data: "AHB MyBed mattress pump",
+    ),
+    BED_TYPE_ORTHO_WELL: SetupProfile(
+        owns=_MATTRESS_ONLY, title=lambda _data: "Ortho-Well mattress",
+    ),
+    BED_TYPE_ORTHOWELL_SMART: SetupProfile(
+        owns=_MATTRESS_ONLY,
+        questions=(Question(CONF_PROTOCOL_VARIANT, orthowell.DIALECTS, REQUIRED),),
+        seed=_orthowell_seed,
+        check=_orthowell_check,
+        title=lambda _data: "OrthoWell Smart mattress",
     ),
     "ormatek": SetupProfile(
         owns={CONF_MOTOR_COUNT: 2, CONF_HAS_MASSAGE: SET_BY_PROFILE,

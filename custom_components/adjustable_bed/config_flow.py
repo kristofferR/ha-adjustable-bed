@@ -694,6 +694,8 @@ _EXPLICIT_APP_HINTS = frozenset(
     {
         "ahb_mybed",
         "ahb_mybed_pump",
+        "ortho_well",
+        "orthowell_smart",
         "air_pedic",
         "ar_connect",
         "bryte",

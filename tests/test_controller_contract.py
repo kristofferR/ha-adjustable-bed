@@ -186,6 +186,8 @@ def _protocol_variant_for_bed_type(bed_type: str) -> str | None:
         return "l3"
     if bed_type == const.BED_TYPE_FITBED:
         return "double"
+    if bed_type == const.BED_TYPE_ORTHOWELL_SMART:
+        return "dg_plus"
     if bed_type in const.GLAMOUR_BED_TYPES:
         return "left"
     if bed_type == const.BED_TYPE_BANVILLE:

@@ -853,6 +853,7 @@ app, separate the beds, Reconfigure that bed, then combine them again.
 | ORE Ultramatic | See the [setup steps](beds/keeson.md#ore-ultramatic). |
 | OrmatekSmartBed | Choose one of 15 remotes or type its exact code. See the [setup steps](beds/okin-nframe.md#ormateksmartbed). |
 | OrmatekTechnoSmart | [Techno Smart setup](beds/keeson.md#ormatek-technosmart): choose New or Lite, and the Okin or SmartBed remote. Each bed of a combined pair keeps its own. Use **Reconfigure** to change the app or model. |
+| Ortho-Well | Pick the app by what the pump controls: [shoulder and pelvic zones](beds/orthowell.md#ortho-well), or the [left and right side](beds/orthowell.md#orthowell-smart). For the second, choose how the Bluetooth name starts. |
 | PMT | Choose **PMT (SMART CONTROL) app** and the 6-, 4- or 2-button remote layout (default 6). Use **Reconfigure** to change the layout later. See [PMT](beds/octo-star2.md#pmt). |
 | Power Bob Base | Choose Elite, Elite SH, Ultra or Ultra SH, then Standard, Split head or Split installation. Each bed of a combined pair keeps its own product and layout. SH products can control one side, except over the Nordic connection. See [Power Bob Base](beds/richmat.md#power-bob-base). |
 | PowersBedding | Choose **PowersBedding app** for its fixed two-motor screen. The Bluetooth name and manufacturer query select the receiver route automatically; each receiver in a pair keeps its own name and massage levels. See [PowersBedding](beds/keeson.md#powersbedding). |

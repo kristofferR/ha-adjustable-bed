@@ -1480,6 +1480,7 @@
       "vmatbasic_link_profile": "Combine only CBI or CBI with XT-Box receivers. The Basic profile has no linked control.",
       "vmatbasic_required": "Choose the V-MAT Basic product profile.",
       "leva_receiver_mismatch": "This bed did not provide the Bluetooth receiver and write mode required by this Leva selection. Check the selected receiver and model.",
+      "orthowell_factory_name": "This pump still has its factory name. Open the OrthoWell Smart app once, tap the pump and let the app rename it. Then add it here again.",
       "starcode_app_invalid": "Choose the settings the app shows for this bed, then try again.",
       "motion_bed_profile": "Enter the bed's Bluetooth name exactly as the Motion Bed app shows it, or turn off the restored profile.",
       "starcode_profile_mismatch": "Choose the bed class that matches the start of the bed's Bluetooth name.",
@@ -2767,6 +2768,7 @@
       "vmatbasic_invalid": "Enter a whole number within the selected product range.",
       "vmatbasic_link_profile": "Combine only CBI or CBI with XT-Box receivers. The Basic profile has no linked control.",
       "vmatbasic_required": "Choose the V-MAT Basic product profile.",
+      "orthowell_factory_name": "This pump still has its factory name. Open the OrthoWell Smart app once, tap the pump and let the app rename it. Then add it here again.",
       "starcode_app_invalid": "Choose the settings the app shows for this bed, then try again.",
       "motion_bed_profile": "Enter the bed's Bluetooth name exactly as the Motion Bed app shows it, or turn off the restored profile.",
       "starcode_profile_mismatch": "Choose the bed class that matches the start of the bed's Bluetooth name.",
@@ -7405,6 +7407,18 @@
           "high": "High"
         }
       },
+      "orthowell_shoulder_pressure": {
+        "name": "Shoulder pressure"
+      },
+      "orthowell_pelvic_pressure": {
+        "name": "Pelvic pressure"
+      },
+      "orthowell_left_pressure": {
+        "name": "Left pressure"
+      },
+      "orthowell_right_pressure": {
+        "name": "Right pressure"
+      },
       "ahb_mybed_left_pressure": {
         "name": "Left pressure"
       },
@@ -10895,6 +10909,9 @@
       "sensai_right_zone_2_heating": {
         "name": "Right zone 2 heating"
       },
+      "orthowell_moving": {
+        "name": "Adjusting pressure"
+      },
       "ahb_mybed_left_adjusting": {
         "name": "Left side adjusting"
       },
@@ -11559,6 +11576,18 @@
       },
       "myisense_right_firmness_shortcut": {
         "name": "Right firmness shortcut"
+      },
+      "orthowell_shoulder_target": {
+        "name": "Shoulder target pressure"
+      },
+      "orthowell_pelvic_target": {
+        "name": "Pelvic target pressure"
+      },
+      "orthowell_left_target": {
+        "name": "Left target pressure"
+      },
+      "orthowell_right_target": {
+        "name": "Right target pressure"
       },
       "ahb_mybed_left_firmness": {
         "name": "Left firmness"
@@ -23502,6 +23531,18 @@
     },
     "fitbed_custom_mode": {
       "message": "Select custom mode before saving a sleep position."
+    },
+    "orthowell_factory_name": {
+      "message": "This pump still has its factory name. Open the OrthoWell Smart app once, tap the pump and let the app rename it. Then add it here again."
+    },
+    "orthowell_receiver": {
+      "message": "This pump does not fit the selected app. Ortho-Well works with names that start with DG-, OrthoWell Smart with DG- and DG+. Check the app and try again."
+    },
+    "orthowell_silent": {
+      "message": "{device_name} does not report its pressure. Check that the pump has power and that no phone app is connected to it."
+    },
+    "orthowell_busy": {
+      "message": "{device_name} did not reach the pressure in time, so its pump was stopped."
     },
     "fitbed_limit": {
       "message": "The mattress is already at the end of this adjustment."

@@ -1048,6 +1048,12 @@
       "local_name": "DFR[MN]*"
     },
     {
+      "local_name": "DG+*"
+    },
+    {
+      "local_name": "DG-*"
+    },
+    {
       "local_name": "DGR[MN]*"
     },
     {

@@ -232,6 +232,8 @@ from .const import (
     BED_TYPE_ORTHO_FALCON_102,
     BED_TYPE_ORTHO_TITAN,
     BED_TYPE_ORTHO_TITAN_10,
+    BED_TYPE_ORTHO_WELL,
+    BED_TYPE_ORTHOWELL_SMART,
     BED_TYPE_PMT,
     BED_TYPE_POSH_LAVISH,
     BED_TYPE_POWER_BOB_PLUS,
@@ -1126,6 +1128,8 @@ BED_TYPE_DISPLAY_NAMES: dict[str, str] = {
     "myisense_pump": "myisense app (mattress pump)",
     "ahb_mybed": "AHB MyBed app (adjustable base)",
     "ahb_mybed_pump": "AHB MyBed app (mattress pump)",
+    BED_TYPE_ORTHO_WELL: "Ortho-Well app (shoulder and pelvic zones)",
+    BED_TYPE_ORTHOWELL_SMART: "OrthoWell Smart app (left and right sides)",
     BED_TYPE_ORMATEK: "OrmatekTechnoSmart app",
     BED_TYPE_JEROME_ADJUSTABLE_BASE: "Jerome's Adjustable Base app",
     BED_TYPE_MYSIDE: "My Side app",
@@ -1454,6 +1458,7 @@ PRODUCT_QUESTION_BED_TYPES: Final = frozenset(
         BED_TYPE_GMMOTORS_302,
         BED_TYPE_HEKA,
         BED_TYPE_FITBED,
+        BED_TYPE_ORTHOWELL_SMART,
         *GLAMOUR_BED_TYPES,
         BED_TYPE_LUNA,
         BED_TYPE_SOFTIDE_335,
@@ -2056,7 +2061,32 @@ def detect_new_bed(service_info: BluetoothServiceInfoBleak) -> DetectionResult:
             else:
                 result.ambiguous_types = list(dict.fromkeys([*(result.ambiguous_types or ()), app]))
             result.signals.append(f"name:{app}_app_candidate")
+        _offer_orthowell(service_info, first, result)
     return result
+
+
+def _offer_orthowell(
+    service_info: BluetoothServiceInfoBleak, first: FirstPass, result: DetectionResult
+) -> None:
+    """Offer the two apps of one pump maker, whose DG- pumps work with either.
+
+    Their exact name beats a guess from the service many beds share. A pump that
+    still has its factory name is one of several apps' and only adds a choice.
+    """
+    from .profiles.orthowell import dialect
+
+    apps = [app for app in (BED_TYPE_ORTHO_WELL, BED_TYPE_ORTHOWELL_SMART) if first.name(app)]
+    if not apps:
+        return
+    found = [result.bed_type] if result.bed_type else []
+    choices = [*found, *(result.ambiguous_types or ())]
+    renamed = any(map(dialect, (service_info.name, advertised_local_name(service_info))))
+    if not found or renamed and result.confidence < 0.7:
+        choices = [*apps, *choices]
+        result.confidence = 0.3
+    result.bed_type, *others = dict.fromkeys([*choices, *apps])
+    result.ambiguous_types = others or None
+    result.signals.extend(f"name:{app}_app_candidate" for app in apps)
 
 
 def _offer_name_rule_apps(
