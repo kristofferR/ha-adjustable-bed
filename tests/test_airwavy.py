@@ -164,7 +164,7 @@ async def test_link_lost_during_the_start_or_stop_owes_the_stop(bed, lost):
     assert bed.coordinator.controller.requests_connection_recovery
     bed.client.write_gatt_char.side_effect = write
     await bed.coordinator.async_disconnect("test")
-    for expected in ([HELLO, POFF], [HELLO]):
+    for expected in ([POFF, HELLO], [HELLO]):
         bed.client.is_connected = True
         bed.client.write_gatt_char.reset_mock()
         assert await bed.coordinator.async_connect()
@@ -180,8 +180,22 @@ async def test_unconfirmed_stop_is_sent_once_more_after_a_drop(bed):
     await bed.coordinator.async_disconnect("test")
     bed.client.write_gatt_char.reset_mock()
     assert await bed.coordinator.async_connect()
-    assert bed.writes == [HELLO, POFF]
+    assert bed.writes == [POFF, HELLO, POFF]
     assert not bed.coordinator.controller.requests_connection_recovery
+
+
+async def test_owed_stop_does_not_wait_for_an_answer_to_the_hello(bed, monkeypatch):
+    monkeypatch.setattr(app, "HELLO_INTERVAL", 0.01)
+    bed.notify(wire.NOTIFY, b"PUMPOK")
+    bed.bed.write = lambda text, say: None
+    assert await bed.call("button", "press", "stop") == [POFF]
+    await bed.coordinator.async_disconnect("test")
+    # The mattress takes writes but reports nothing, on every attempt.
+    for _ in range(2):
+        bed.client.is_connected = True
+        bed.client.write_gatt_char.reset_mock()
+        assert not await bed.coordinator.async_connect()
+        assert bed.writes[:2] == [POFF, HELLO]
 
 
 async def test_speaker(bed):

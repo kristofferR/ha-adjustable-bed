@@ -122,6 +122,9 @@ class AirWavyController(MattressController):
             raise BedNotConnectedError("airwavy_receiver")
         self._link = link = Link(client, writer, notifier, session.is_current)
         await session.async_start_notify()
+        if self._coordinator in _STOP_OWED:
+            # Before the hello: a mattress that never answers it may still have its pump running.
+            await self._pump_off(link, track=False)
         await asyncio.sleep(app.HELLO_DELAY)
         for _ in range(app.HELLO_ATTEMPTS):
             await self.send(link, wire.HELLO, cancel=asyncio.Event(), track=False)
