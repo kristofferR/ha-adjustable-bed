@@ -23,6 +23,7 @@ Brands using Jiecang actuators:
 - Dream Motion / Dreamotion Smart
 - Dream Motion 2 beds with two, three or four motors
 - Dream Motion HD tablet app beds
+- Dream Relax Cosmo Sydney Comfort, Cosmo Vienna Luxe and Middle Rail beds
 - Progressive Sleep Drift Classic, Pro and Elite (A80)
 - Beyosa standard and split layouts with two, three or four motors
 - Duroflex Wave standard two-, three- and four-motor layouts and top split
@@ -63,6 +64,7 @@ the same over Bluetooth, so pick the app you use in setup (see
 | ✅ | [ERGOBALANCE](https://play.google.com/store/apps/details?id=com.jiecang.dreamask.app.android.bed) 1.0.8 (8) | `com.jiecang.dreamask.app.android.bed` | [ERGOBALANCE (Dreamask)](#ergobalance-dreamask) |
 | ✅ | [Dream Motion](https://play.google.com/store/apps/details?id=com.jiecang.dreamotion.app.android.bed) 1.0.5 (11) | `com.jiecang.dreamotion.app.android.bed` | [Dream Motion (Dreamotion)](#dream-motion-dreamotion) |
 | ✅ | Dream Motion 2.4.3 (19) | `com.dreamotion.app.android.bed` | [Dream Motion 2](#dream-motion-2) |
+| ✅ | [Dream Relax](https://play.google.com/store/apps/details?id=com.logicdata.app.android.bed.dotmove) 1.0.1 (2) | `com.logicdata.app.android.bed.dotmove` | [Dream Relax](#dream-relax) |
 | ✅ | [Dream Motion HD](https://play.google.com/store/apps/details?id=com.dreamhd.jiecang.android.pad.bed) 1.0.4 (4) | `com.dreamhd.jiecang.android.pad.bed` | [Dream Motion HD](#dream-motion-hd) |
 
 ## Features
@@ -259,9 +261,9 @@ times them. Every frame table in this section is generated from the codec.
 
 | Selection | Service | Write | Notify | Name | Profiles |
 |---|---|---|---|---|---|
-| G1 (Lierda1 / Comfort Motion) | `0000ff12-0000-1000-8000-00805f9b34fb` | `0000ff01-0000-1000-8000-00805f9b34fb` | `0000ff02-0000-1000-8000-00805f9b34fb` | `0000ff06-0000-1000-8000-00805f9b34fb` | Legacy route, Comfort Motion, ERGOBALANCE (Dreamask), Dream Motion (version 1), Dream Motion HD, Avanti Motion, Vitapur RisePro, Smart Bed and Smart Bed LEA, Dream Motion (version 2) |
-| G2 | `88121427-11e2-52a2-4615-ff00dec16800` | `88121427-11e2-52a2-4615-ff00dec16801` | same as write | none | Comfort Motion, ERGOBALANCE (Dreamask), Dream Motion (version 1), Dream Motion HD, Avanti Motion, Vitapur RisePro, Dream Motion (version 2) |
-| G3 (Lierda3 / LOGICDATA) | `0000fe60-0000-1000-8000-00805f9b34fb` | `0000fe61-0000-1000-8000-00805f9b34fb` | `0000fe62-0000-1000-8000-00805f9b34fb` | `0000fe63-0000-1000-8000-00805f9b34fb` | Legacy route, ERGOBALANCE (Dreamask), Dream Motion (version 1), Dream Motion HD, Avanti Motion, Vitapur RisePro, Dream Motion (version 2) |
+| G1 (Lierda1 / Comfort Motion) | `0000ff12-0000-1000-8000-00805f9b34fb` | `0000ff01-0000-1000-8000-00805f9b34fb` | `0000ff02-0000-1000-8000-00805f9b34fb` | `0000ff06-0000-1000-8000-00805f9b34fb` | Legacy route, Comfort Motion, ERGOBALANCE (Dreamask), Dream Motion (version 1), Dream Motion HD, Avanti Motion, Vitapur RisePro, Smart Bed and Smart Bed LEA, Dream Motion (version 2), Dream Relax |
+| G2 | `88121427-11e2-52a2-4615-ff00dec16800` | `88121427-11e2-52a2-4615-ff00dec16801` | same as write | none | Comfort Motion, ERGOBALANCE (Dreamask), Dream Motion (version 1), Dream Motion HD, Avanti Motion, Vitapur RisePro, Dream Motion (version 2), Dream Relax |
+| G3 (Lierda3 / LOGICDATA) | `0000fe60-0000-1000-8000-00805f9b34fb` | `0000fe61-0000-1000-8000-00805f9b34fb` | `0000fe62-0000-1000-8000-00805f9b34fb` | `0000fe63-0000-1000-8000-00805f9b34fb` | Legacy route, ERGOBALANCE (Dreamask), Dream Motion (version 1), Dream Motion HD, Avanti Motion, Vitapur RisePro, Dream Motion (version 2), Dream Relax |
 <!-- /generated -->
 
 The LOGICDATA profiles drive all three, which their apps call T1, T2 and T3. Each
@@ -2611,6 +2613,142 @@ There is no position feedback.
 
 Dream Motion 2.4.3 (19). Tests compare the app's bytes and timing with
 simulated replies on the three Bluetooth routes. No owner has confirmed them yet.
+
+### Dream Relax
+
+**App:** Dream Relax 1.0.1 (2), `com.logicdata.app.android.bed.dotmove`
+
+**Status:** Not yet tested
+
+#### Setup
+
+Choose **Dream Relax app**, select the bed's Bluetooth address and pick the same
+bed as in your app: **Cosmo Sydney Comfort**, **Cosmo Vienna Luxe** or **Middle
+Rail**. Its FF12 and FE60 services are shared with other apps and it has no name
+prefix or PIN, so Home Assistant cannot choose the app for you.
+
+A Middle Rail needs different commands from the other two. The bed says which kind
+it is each time it connects. If that does not match your choice, Home Assistant
+sends no control, and the error names the bed to choose in **Reconfigure**. The bed
+does not tell the two Cosmo beds apart: that choice only decides whether you get
+the massage controls.
+
+Setup checks the address and the Bluetooth services without moving the bed. When
+several complete services exist, the last one in discovery order gets the commands.
+A receiver with only the 8812 service is refused, because the app never opens its
+controls on one.
+
+#### Controls
+
+- Back, legs, Flat and two memory positions on every bed. Saving a memory
+  overwrites the stored position and needs confirmation.
+- The light on both Cosmo beds. The app only has a toggle, so turning the light on
+  or off first asks the bed for its state if it is not known. **Toggle light** works
+  without it.
+- Head and foot massage with three levels, a mode button and a stop button on the
+  Cosmo Vienna Luxe.
+- **Factory reset**, disabled by default, needs confirmation. The app says that it
+  returns the memory positions to their presets, and that the bed then makes a
+  reference drive while you hold a down button.
+
+#### Timing
+
+A tap on a movement button sends one frame. Holding repeats it, adds one last frame
+when you let go, and ends with the short release.
+
+Flat and the memories move the bed only while they are held, and a tap does nothing
+in the app. One press in Home Assistant therefore holds for five seconds and then
+releases, which may be too short to reach the position. Press again, hold the button
+on the dashboard card, or use `adjustable_bed.hold_control` for a longer hold.
+**Stop** sends the short release at once.
+
+<!-- generated:dream-relax -->
+<!-- Generated by scripts/generate_codec_docs.py from the codec and profile data. Edit those, not this block. -->
+
+| Bed | Massage | Light |
+|---|---|---|
+| Cosmo Sydney Comfort | no | yes |
+| Cosmo Vienna Luxe | yes | yes |
+| Middle Rail | no | no |
+
+| Control | Cosmo Sydney Comfort, Cosmo Vienna Luxe | Middle Rail |
+|---|---|---|
+| Back up | `F1 F1 01 01 01 03 7E` | `F1 F1 01 02 00 00 03 7E` |
+| Back down | `F1 F1 02 01 01 04 7E` | `F1 F1 02 02 00 00 04 7E` |
+| Legs up | `F1 F1 03 01 01 05 7E` | `F1 F1 03 02 00 00 05 7E` |
+| Legs down | `F1 F1 04 01 01 06 7E` | `F1 F1 04 02 00 00 06 7E` |
+| Flat | `F1 F1 08 01 01 0A 7E` | `F1 F1 08 02 00 00 0A 7E` |
+| Recall memory 1 | `F1 F1 0B 01 01 0D 7E` | `F1 F1 0B 02 00 00 0D 7E` |
+| Save memory 1 | `F1 F1 0A 01 01 0C 7E` | `F1 F1 0A 02 00 00 0C 7E` |
+| Recall memory 2 | `F1 F1 0D 01 01 0F 7E` | `F1 F1 0D 02 00 00 0F 7E` |
+| Save memory 2 | `F1 F1 0C 01 01 0E 7E` | `F1 F1 0C 02 00 00 0E 7E` |
+
+| Massage level | Head | Foot |
+|---|---|---|
+| 0 | `F1 F1 12 02 08 00 1C 7E` | `F1 F1 14 02 08 00 1E 7E` |
+| 1 | `F1 F1 12 02 08 02 1E 7E` | `F1 F1 14 02 08 02 20 7E` |
+| 2 | `F1 F1 12 02 08 03 1F 7E` | `F1 F1 14 02 08 03 21 7E` |
+| 3 | `F1 F1 12 02 08 04 20 7E` | `F1 F1 14 02 08 04 22 7E` |
+
+| Control or example | Bytes (hex) |
+|---|---|
+| Light toggle | `F1 F1 0F 00 0F 7E` |
+| Stop massage | `F1 F1 11 01 08 1A 7E` |
+| Change massage mode | `F1 F1 16 01 0A 21 7E` |
+| Short release | `F1 F1 4E 00 4E 7E` |
+| Long release | `F1 F1 4E 02 00 00 50 7E` |
+| Factory reset | `F1 F1 1D 02 00 00 1F 7E` |
+| Clock, 2026-12-23 07:05:09 | `F1 F1 50 07 38 0C 17 03 07 05 09 CA 7E` |
+| FF06 name Bed1 | `42 65 64 31` |
+| FE63 name Bed1 | `01 FC 07 04 42 65 64 31` |
+
+| Gesture | Milliseconds |
+|---|---|
+| Movement repeat while held | 100 |
+| Flat and memory recall repeat while held | 200 |
+| Short release after letting go | 100 (movement), 100 (flat and memories) |
+| One press of Flat or a memory in Home Assistant | 5000 |
+| Memory save | 0, 30, 60 |
+| Short, long and short release after the light toggle | 80, 80, 100 |
+| Long and short release after a massage mode change | 1000, 1100 |
+| Subscribe to data after discovery | 1000 |
+| Clock after subscribing | 3000, 3100 |
+| Subscribe to FE63 after data | 3000 |
+
+| Query after subscribing (ms) | Cosmo Sydney Comfort, Cosmo Vienna Luxe | Middle Rail |
+|---|---|---|
+| 1000, 1100 | `F1 F1 00 01 50 51 7E` | `F1 F1 00 01 50 51 7E` |
+| 1200, 1300 | `F1 F1 00 01 40 41 7E` | `F1 F1 00 02 40 00 42 7E` |
+| 1400, 1500 | `F1 F1 00 01 08 09 7E` | `F1 F1 00 01 08 09 7E` |
+<!-- /generated -->
+
+#### Notifications
+
+The controls appear after the bed sends `0F`. The rest is the
+[Dream app parser](#dream-app-parser), with one more report:
+
+| Report | Meaning |
+|---|---|
+| `F2 F2 11` | Byte 4 is `01` on a Middle Rail and anything else on the other beds. A Middle Rail must send it before `0F` |
+| `F2 F2 50` | The bed asks for the time, and Home Assistant answers |
+| `06` | Byte 4: head massage. Byte 6: foot massage. Bit 6 of byte 8: light on |
+| `05` | Bit 6 of byte 8: light on |
+
+There is no position feedback.
+
+#### Services
+
+- `adjustable_bed.hold_control` holds `flat`, `memory_1` or `memory_2` for up to 60
+  seconds.
+- `adjustable_bed.save_preset` stores memory 1 or 2 with confirmation.
+- `adjustable_bed.sync_clock` sets the bed's clock. Home Assistant also sets it on
+  each connection, as the app does.
+- `adjustable_bed.rename` takes 1 to 20 ASCII letters or digits.
+
+#### Evidence
+
+Dream Relax 1.0.1 (2). Tests compare the app's bytes and timing with simulated
+replies on the FF12 and FE60 routes. No owner has confirmed them yet.
 
 ### Smart Bed and Smart Bed LEA
 
