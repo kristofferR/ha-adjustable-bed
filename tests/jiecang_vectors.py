@@ -679,7 +679,7 @@ FROZEN_FRAMES["vitapur_risepro"] = frozenset(
 )
 
 
-# Smart Bed LEA 1.2: every live frame of the frozen report.
+# Smart Bed LEA 1.2 and Smart Bed 1.2: every live frame. Both frozen reports list these 40.
 LEA_VECTORS: dict[str, str] = {
     "status_query": "f1f10000007e",
     "actuator_status_query": "f1f1000101027e",
@@ -741,3 +741,134 @@ LEA_DEAD_FRAMES: frozenset[str] = frozenset({
     "f1f10700077e",  # Desk query
 })
 FROZEN_FRAMES["smart_bed_lea"] = frozenset(LEA_VECTORS.values())
+
+
+# Dream Motion 2.4.3: all 114 vectors of the frozen report as (action, inputs, expected).
+# The "legacy-series2" layout rows belong to a stored setting that a fresh install cannot reach.
+DREAM_MOTION_VECTORS: tuple[tuple[str, dict[str, object], str], ...] = (
+    ("head_up", {}, "f1f1010101037e"),
+    ("head_down", {}, "f1f1020101047e"),
+    ("foot_up", {}, "f1f1030101057e"),
+    ("foot_down", {}, "f1f1040101067e"),
+    ("both_up", {}, "f1f1050101077e"),
+    ("both_down", {}, "f1f1060101087e"),
+    ("zero_gravity", {}, "f1f1070101097e"),
+    ("flat", {}, "f1f10801010a7e"),
+    ("anti_snore", {}, "f1f10901010b7e"),
+    ("memory1_save", {}, "f1f10a0200000c7e"),
+    ("memory1_recall", {}, "f1f10b0200000d7e"),
+    ("memory2_save", {}, "f1f10c0200000e7e"),
+    ("memory2_recall", {}, "f1f10d0200000f7e"),
+    ("light_toggle", {}, "f1f10f020000117e"),
+    ("massage_stop", {}, "f1f11101081a7e"),
+    ("massage_back_0", {}, "f1f1120208001c7e"),
+    ("massage_back_2", {}, "f1f1120208021e7e"),
+    ("massage_back_3", {}, "f1f1120208031f7e"),
+    ("massage_back_4", {}, "f1f112020804207e"),
+    ("massage_leg_0", {}, "f1f1140208001e7e"),
+    ("massage_leg_2", {}, "f1f114020802207e"),
+    ("massage_leg_3", {}, "f1f114020803217e"),
+    ("massage_leg_4", {}, "f1f114020804227e"),
+    ("massage_mode", {}, "f1f116010a217e"),
+    ("neck_or_hilow_up", {}, "f1f11901011b7e"),
+    ("neck_or_hilow_down", {}, "f1f11a01011c7e"),
+    ("lumbar_up", {}, "f1f11b01011d7e"),
+    ("lumbar_down", {}, "f1f11c01011e7e"),
+    ("right_head_up", {}, "f1f1200101227e"),
+    ("right_head_down", {}, "f1f1210101237e"),
+    ("massage_right_0", {}, "f1f1220208002c7e"),
+    ("massage_right_2", {}, "f1f1220208022e7e"),
+    ("massage_right_3", {}, "f1f1220208032f7e"),
+    ("massage_right_4", {}, "f1f122020804307e"),
+    ("split_heads_up", {}, "f1f1230101257e"),
+    ("split_heads_down", {}, "f1f1240101267e"),
+    ("yoga", {}, "f1f1280200002a7e"),
+    ("human_sensor_toggle", {}, "f1f1290200002b7e"),
+    ("release", {}, "f1f14e004e7e"),
+    ("query_status", {}, "f1f100024000427e"),
+    ("query_light", {}, "f1f100020100037e"),
+    ("query_actuator", {}, "f1f1000150517e"),
+    ("query_hardware", {}, "f1f1000140417e"),
+    ("query_vibration", {}, "f1f1000108097e"),
+    ("query_alarm", {}, "f1f1000110117e"),
+    ("light_set", {"rgb": "FFFFFF", "brightness": 100, "timer_slider": 0, "on": 1}, "f1f15207ffffff64000001bb7e"),
+    ("light_set", {"rgb": "FFFFFF", "brightness": 100, "timer_slider": 0, "on": 0}, "f1f15207ffffff64000000ba7e"),
+    ("light_set", {"rgb": "FF8000", "brightness": 50, "timer_slider": 5, "on": 1}, "f1f152070080ff32012c01387e"),
+    ("light_set", {"rgb": "0000FF", "brightness": 0, "timer_slider": 6, "on": 1}, "f1f15207ff000000025801b37e"),
+    ("light_set", {"rgb": "12AB9F", "brightness": 73, "timer_slider": 10, "on": 1}, "f1f152079fab12490708010e7e"),
+    ("time_set", {"year": 2026, "month": 12, "day": 23, "weekday_sun0": 3, "hour": 7, "minute": 5, "second": 9}, "f1f15007380c1703070509ca7e"),
+    ("time_set", {"year": 2027, "month": 2, "day": 28, "weekday_sun0": 0, "hour": 23, "minute": 59, "second": 59}, "f1f1500739021c00173b3b3b7e"),
+    ("alarm_set", {"enabled": 1, "days": ("mon", "tue", "wed", "thu", "fri"), "hour": 7, "minute": 0, "position": "zero_gravity", "back": 0, "leg": 0}, "f1f1510801013e0700020000a27e"),
+    ("alarm_set", {"enabled": 0, "days": (), "hour": 23, "minute": 45, "position": "flat", "back": 0, "leg": 0}, "f1f15108000000172d0000009d7e"),
+    ("alarm_set", {"enabled": 1, "days": ("mon", "tue", "wed", "thu", "fri", "sat", "sun"), "hour": 6, "minute": 30, "position": "yoga", "back": 3, "leg": 1}, "f1f151080101fe061e060301877e"),
+    ("alarm_set", {"enabled": 1, "days": ("sun",), "hour": 0, "minute": 0, "position": "memory1", "back": 1, "leg": 0}, "f1f151080101800000030100df7e"),
+    ("alarm_set", {"enabled": 1, "days": ("sat",), "hour": 9, "minute": 59, "position": "memory2", "back": 0, "leg": 2}, "f1f15108010140093b040002e57e"),
+    ("alarm_set", {"enabled": 1, "days": ("thu", "wed"), "hour": 16, "minute": 16, "position": "anti_snore", "back": 2, "leg": 2}, "f1f151080101181010010202987e"),
+    ("rename route A", {"name": "Bed1"}, "42656431"),
+    ("rename route B", {"name": "Bed1"}, "01fc070442656431"),
+    ("rename route B", {"name": "BEDROOM12"}, "01fc0709424544524f4f4d3132"),
+    ("rename route B", {"name": "Bedroom123"}, "no valid value (odd hex length, setvalue(null))"),
+    ("rename route B", {"name": "Bedroom123456789"}, "01fc0710426564726f6f6d313233343536373839"),
+    ("layout 2 / HEAD", {"up": "head_up", "down": "head_down"}, "f1f1010101037e | f1f1020101047e"),
+    ("layout 2 / FOOT", {"up": "foot_up", "down": "foot_down"}, "f1f1030101057e | f1f1040101067e"),
+    ("layout 2 / massage back", {"plus_from": (0, 2, 3), "minus_from": (4, 3, 2)}, "f1f1120208021e7e f1f1120208031f7e f1f112020804207e f1f1120208031f7e f1f1120208021e7e f1f1120208001c7e"),
+    ("layout 2 / massage leg", {"plus_from": (0, 2, 3), "minus_from": (4, 3, 2)}, "f1f114020802207e f1f114020803217e f1f114020804227e f1f114020803217e f1f114020802207e f1f1140208001e7e"),
+    ("layout 3-neck / NECK", {"up": "neck_or_hilow_up", "down": "neck_or_hilow_down"}, "f1f11901011b7e | f1f11a01011c7e"),
+    ("layout 3-neck / HEAD", {"up": "head_up", "down": "head_down"}, "f1f1010101037e | f1f1020101047e"),
+    ("layout 3-neck / FOOT", {"up": "foot_up", "down": "foot_down"}, "f1f1030101057e | f1f1040101067e"),
+    ("layout 3-neck / massage back", {"plus_from": (0, 2, 3), "minus_from": (4, 3, 2)}, "f1f1120208021e7e f1f1120208031f7e f1f112020804207e f1f1120208031f7e f1f1120208021e7e f1f1120208001c7e"),
+    ("layout 3-neck / massage leg", {"plus_from": (0, 2, 3), "minus_from": (4, 3, 2)}, "f1f114020802207e f1f114020803217e f1f114020804227e f1f114020803217e f1f114020802207e f1f1140208001e7e"),
+    ("layout 3-lumber / HEAD", {"up": "head_up", "down": "head_down"}, "f1f1010101037e | f1f1020101047e"),
+    ("layout 3-lumber / LUMBER", {"up": "lumbar_up", "down": "lumbar_down"}, "f1f11b01011d7e | f1f11c01011e7e"),
+    ("layout 3-lumber / FOOT", {"up": "foot_up", "down": "foot_down"}, "f1f1030101057e | f1f1040101067e"),
+    ("layout 3-lumber / massage back", {"plus_from": (0, 2, 3), "minus_from": (4, 3, 2)}, "f1f1120208021e7e f1f1120208031f7e f1f112020804207e f1f1120208031f7e f1f1120208021e7e f1f1120208001c7e"),
+    ("layout 3-lumber / massage leg", {"plus_from": (0, 2, 3), "minus_from": (4, 3, 2)}, "f1f114020802207e f1f114020803217e f1f114020804227e f1f114020803217e f1f114020802207e f1f1140208001e7e"),
+    ("layout 3-hilow / HEAD", {"up": "head_up", "down": "head_down"}, "f1f1010101037e | f1f1020101047e"),
+    ("layout 3-hilow / FOOT", {"up": "foot_up", "down": "foot_down"}, "f1f1030101057e | f1f1040101067e"),
+    ("layout 3-hilow / HI-LOW", {"up": "neck_or_hilow_up", "down": "neck_or_hilow_down"}, "f1f11901011b7e | f1f11a01011c7e"),
+    ("layout 3-hilow / massage back", {"plus_from": (0, 2, 3), "minus_from": (4, 3, 2)}, "f1f1120208021e7e f1f1120208031f7e f1f112020804207e f1f1120208031f7e f1f1120208021e7e f1f1120208001c7e"),
+    ("layout 3-hilow / massage leg", {"plus_from": (0, 2, 3), "minus_from": (4, 3, 2)}, "f1f114020802207e f1f114020803217e f1f114020804227e f1f114020803217e f1f114020802207e f1f1140208001e7e"),
+    ("layout 3-topsplit / LEFT HEAD", {"up": "head_up", "down": "head_down"}, "f1f1010101037e | f1f1020101047e"),
+    ("layout 3-topsplit / RIGHT HEAD", {"up": "right_head_up", "down": "right_head_down"}, "f1f1200101227e | f1f1210101237e"),
+    ("layout 3-topsplit / HEAD (both sides)", {"up": "split_heads_up", "down": "split_heads_down"}, "f1f1230101257e | f1f1240101267e"),
+    ("layout 3-topsplit / FOOT", {"up": "foot_up", "down": "foot_down"}, "f1f1030101057e | f1f1040101067e"),
+    ("layout 3-topsplit / massage back", {"plus_from": (0, 2, 3), "minus_from": (4, 3, 2)}, "f1f1120208021e7e f1f1120208031f7e f1f112020804207e f1f1120208031f7e f1f1120208021e7e f1f1120208001c7e"),
+    ("layout 3-topsplit / massage right", {"plus_from": (0, 2, 3), "minus_from": (4, 3, 2)}, "f1f1220208022e7e f1f1220208032f7e f1f122020804307e f1f1220208032f7e f1f1220208022e7e f1f1220208002c7e"),
+    ("layout 4 / NECK", {"up": "neck_or_hilow_up", "down": "neck_or_hilow_down"}, "f1f11901011b7e | f1f11a01011c7e"),
+    ("layout 4 / HEAD", {"up": "head_up", "down": "head_down"}, "f1f1010101037e | f1f1020101047e"),
+    ("layout 4 / LUMBER", {"up": "lumbar_up", "down": "lumbar_down"}, "f1f11b01011d7e | f1f11c01011e7e"),
+    ("layout 4 / FOOT", {"up": "foot_up", "down": "foot_down"}, "f1f1030101057e | f1f1040101067e"),
+    ("layout 4 / massage back", {"plus_from": (0, 2, 3), "minus_from": (4, 3, 2)}, "f1f1120208021e7e f1f1120208031f7e f1f112020804207e f1f1120208031f7e f1f1120208021e7e f1f1120208001c7e"),
+    ("layout 4 / massage leg", {"plus_from": (0, 2, 3), "minus_from": (4, 3, 2)}, "f1f114020802207e f1f114020803217e f1f114020804227e f1f114020803217e f1f114020802207e f1f1140208001e7e"),
+    ("layout legacy-series2 / LEFT HEAD", {"up": "head_up", "down": "head_down"}, "f1f1010101037e | f1f1020101047e"),
+    ("layout legacy-series2 / RIGHT HEAD", {"up": "right_head_up", "down": "right_head_down"}, "f1f1200101227e | f1f1210101237e"),
+    ("layout legacy-series2 / HEAD (both sides)", {"up": "split_heads_up", "down": "split_heads_down"}, "f1f1230101257e | f1f1240101267e"),
+    ("layout legacy-series2 / FOOT", {"up": "foot_up", "down": "foot_down"}, "f1f1030101057e | f1f1040101067e"),
+    ("layout legacy-series2 / massage back", {"plus_from": (0, 2, 3), "minus_from": (4, 3, 2)}, "f1f1120208021e7e f1f1120208031f7e f1f112020804207e f1f1120208031f7e f1f1120208021e7e f1f1120208001c7e"),
+    ("layout legacy-series2 / massage right", {"plus_from": (0, 2, 3), "minus_from": (4, 3, 2)}, "f1f1220208022e7e f1f1220208032f7e f1f122020804307e f1f1220208032f7e f1f1220208022e7e f1f1220208002c7e"),
+    ("parse light state", {"notification": "F2F252079FAB12490708010E7E", "light_config": True}, '{"rgb": "12AB9F", "brightness": 73, "timer_s": 1800, "timer_slider": 10, "light_on": true}'),
+    ("parse time request", {"notification": "F2F25000507E", "light_config": True}, '{"request": "send time"}'),
+    ("parse capability 02", {"notification": "F2F20E0102117E", "light_config": True}, '{"yoga": true, "color_and_human_buttons": false}'),
+    ("parse capability 05", {"notification": "F2F20E0105147E", "light_config": True}, '{"yoga": false, "color_and_human_buttons": true}'),
+    ("parse capability A2", {"notification": "F2F20E01A2B17E", "light_config": True}, '{"yoga": true, "color_and_human_buttons": true}'),
+    ("parse ready", {"notification": "F2F20F0100107E", "light_config": True}, '{"main_screen": true}'),
+    ("parse alarm", {"notification": "F2F251080101820705040200EF7E", "light_config": True}, '{"alarm_tab": true, "alarm_enabled": true, "days": ["mon", "sun"], "time": "07:05", "position": "memory2", "massage_back": 2, "massage_leg": 0}'),
+    ("parse human sensor", {"notification": "F2F2530100547E", "light_config": True}, '{"human_sensor_icon_lit": true}'),
+    ("parse status 06", {"notification": "F2F206050300040040527E", "light_config": True}, '{"massage_back_or_left": 3, "massage_leg_or_right": 4, "light_on": true}'),
+    ("parse status 05", {"notification": "F2F2050500000000000A7E", "light_config": True}, '{"light_on": false}'),
+    ("session queries after BLE_NOTIFIED", {"unit": "ms"}, "0:f1f100024000427e 100:f1f100024000427e 800:f1f100020100037e 900:f1f100020100037e 1000:f1f1000150517e 1100:f1f1000150517e 1200:f1f1000140417e 1300:f1f1000140417e 1400:f1f1000108097e 1500:f1f1000108097e 1600:f1f1000110117e 1700:f1f1000110117e 1800:f1f100024000427e 1900:f1f100024000427e"),
+    ("tap up, head", {"held_ms": 80, "longpress_ms": 400}, "80:f1f1010101037e 180:f1f14e004e7e"),
+    ("hold up 750 ms, head", {"held_ms": 750, "longpress_ms": 400}, "400:f1f1010101037e 500:f1f1010101037e 600:f1f1010101037e 700:f1f1010101037e 750:f1f1010101037e 850:f1f14e004e7e"),
+    ("hold flat 750 ms", {"held_ms": 750, "longpress_ms": 400}, "400:f1f10801010a7e 500:f1f10801010a7e 600:f1f10801010a7e 700:f1f10801010a7e 750:f1f10801010a7e"),
+)
+# The head and foot button ships hidden and no code shows it.
+DREAM_MOTION_HIDDEN: frozenset[str] = frozenset({"both_up", "both_down"})
+DREAM_MOTION: dict[str, str] = {action: frame for action, inputs, frame in DREAM_MOTION_VECTORS if not inputs}
+DREAM_MOTION_REPORTS: dict[str, str] = {
+    action.removeprefix("parse "): str(inputs["notification"]).lower()
+    for action, inputs, _ in DREAM_MOTION_VECTORS if action.startswith("parse ")
+}
+FROZEN_FRAMES["dream_motion"] = frozenset(
+    frame for action, _, frame in DREAM_MOTION_VECTORS
+    if frame.startswith("f1f1") and " " not in frame and action not in DREAM_MOTION_HIDDEN
+)

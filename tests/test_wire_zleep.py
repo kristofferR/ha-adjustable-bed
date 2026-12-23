@@ -1,0 +1,72 @@
+"""ZLEEP AI's two-way replay: handshake, spacing, release, lost link and clock."""
+
+from __future__ import annotations
+
+import json
+from collections import defaultdict
+from typing import Any
+
+import pytest
+
+from scripts import wire_contract, wire_store
+
+
+def replay(sid: str, instant: int) -> dict[str, list[tuple[int, Any]]]:
+    """Each command's writes: binary frames as hex, property writes as tuples, reads as None."""
+    snapshot = wire_store.load(family="zleep")
+    case = snapshot["scenarios"][sid]
+    wire_store.require_full(case)
+    writes = defaultdict(list)
+    for op in wire_contract.timeline(case, snapshot["chars"], instant).operations:
+        if not isinstance(op.kind, bool):
+            continue
+        entry: Any = op.payload.hex()
+        if op.payload[:1] == b"{":
+            message = json.loads(op.payload)
+            entry = None
+            if message["method"] == "control":
+                (item,) = message["params"]
+                entry = item["siid"], item["piid"], item["value"]
+        writes[op.command].append((op.at_ms, entry))
+    return writes
+
+
+@pytest.mark.parametrize("instant", (0, 1))
+@pytest.mark.parametrize("sid", ("zleep", "zleep:a12", "zleep:a8", "zleep:a6", "zleep:p1", "zleep:p2"))
+def test_every_link_opens_with_the_handshake_and_keeps_its_spacing(sid, instant) -> None:
+    writes = replay(sid, instant)
+    hello, answer, *rest = writes["connect"]
+    assert (hello[1], answer[1]) == ("80a1b2c3d4e5f6", "82a6b7c2d3e4f5")
+    clock = [row for row in rest if row[1] is not None]
+    assert [value[1] == 4 for _, value in clock] == [True, False]
+    times = sorted(at for rows in writes.values() for at, _ in rows)
+    # Clock messages follow each other after 0.2 s, everything else after 0.5 s.
+    gaps = [later - earlier for earlier, later in zip(times, times[1:], strict=False)]
+    assert min(gap for gap in gaps if gap > 10) >= 200
+
+
+@pytest.mark.parametrize("instant", (0, 1))
+def test_a_hold_starts_once_and_always_gets_its_stop(instant) -> None:
+    writes = replay("zleep", instant)
+    values = {name: [value for _, value in rows if value] for name, rows in writes.items()}
+    start, stop = (11, 1, 1), (11, 1, 0)
+    assert values["lease:expire"] == [start, stop]
+    assert values["lease:stop"][:2] == [start, stop]
+    assert {(11, 1, 0), (11, 2, 0), (11, 3, 0)} == set(values["lease:stop"][1:])
+    # The link drops while the back rises. The next one stops it before anything else.
+    assert values["fault:link_loss"] == [start]
+    assert values["reconnect:fault:link_loss"][2] == stop
+    assert writes["reconnect:fault:link_loss"][2][1] == stop
+
+
+def test_the_clock_and_a_one_time_alarm_follow_the_time() -> None:
+    clocks, alarms = [], []
+    for instant in (0, 1):
+        writes = replay("zleep", instant)
+        clocks.append(next(v[2] for _, v in writes["sync_clock"] if v and v[1] == 3))
+        alarms.append(next(v[2] for _, v in writes["alarm:once"] if v))
+    assert clocks[0] != clocks[1]
+    for alarm in alarms:
+        record = bytes.fromhex(alarm)
+        assert record[0] == 2 and record[1].bit_count() == 1 and not record[1] & 0x80
+        assert record[2:] == bytes((7, 30, 18))

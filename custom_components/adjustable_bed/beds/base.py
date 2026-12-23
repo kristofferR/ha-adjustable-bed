@@ -279,6 +279,14 @@ class BedController(GattWriter):
         return False
 
     @property
+    def side_stop_ends_other_hold(self) -> bool:
+        """Whether one side's STOP ends a hold on the other side of a one-address pair.
+
+        Otherwise that STOP waits for the hold, up to its ceiling.
+        """
+        return False
+
+    @property
     def reconnect_for_explicit_stop(self) -> bool:
         """Whether a released paired side must reconnect for a user-requested STOP."""
         return False
@@ -1526,6 +1534,15 @@ class BedController(GattWriter):
     @property
     def requests_connection_recovery(self) -> bool:
         """Whether a user-started background session needs recovery after link loss."""
+        return False
+
+    @property
+    def owes_stop(self) -> bool:
+        """Whether a motor may still run because its stop was never delivered.
+
+        The bed then reconnects even after an intentional disconnect, so that
+        startup can send the stop.
+        """
         return False
 
     def on_connection_release(self, reason: str) -> None:

@@ -16,7 +16,7 @@ from homeassistant.data_entry_flow import FlowResultType
 from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers import device_registry as dr
 
-from custom_components.adjustable_bed import button, const
+from custom_components.adjustable_bed import binary_sensor, button, const, cover
 from custom_components.adjustable_bed.beds.okin_gateway_apps import (
     OkinGatewayAppController,
     select_roles,
@@ -29,6 +29,7 @@ from custom_components.adjustable_bed.command_scheduler import (
 )
 from custom_components.adjustable_bed.controller_factory import create_controller
 from custom_components.adjustable_bed.coordinator import AdjustableBedCoordinator
+from custom_components.adjustable_bed.detection import get_bed_type_options
 from custom_components.adjustable_bed.errors import BedNotConnectedError
 from custom_components.adjustable_bed.profiles import okin_gateway_apps as p
 from custom_components.adjustable_bed.services import async_register_services
@@ -108,6 +109,7 @@ async def test_signed_layout_and_literals(app, layout, motor_names, slots, combi
     client = make_client()
     coordinator = SimpleNamespace(
         address=ADDRESS, client=client, name="Bed", cancel_command=asyncio.Event(), record_command_trace=lambda **_: None,
+        handle_controller_state_updates=lambda *_: None,
     )
     controller = OkinGatewayAppController(coordinator, app, app.layouts[layout], ADDRESS)
     assert tuple(spec.key for spec in controller.motor_control_specs) == (*motor_names, "combined")
@@ -197,6 +199,7 @@ async def test_four_refresh_tap_does_not_admit_a_fifth_at_the_deadline():
     coordinator = SimpleNamespace(
         address=ADDRESS, client=client, motor_pulse_count=4, cancel_command=asyncio.Event(),
         record_command_trace=lambda **_: None,
+        handle_controller_state_updates=lambda *_: None,
     )
     app = p.RUMMEL_REMOTE
     controller = OkinGatewayAppController(coordinator, app, app.layouts["typ2"], ADDRESS)
@@ -215,6 +218,7 @@ def gateway_link():
         coordinator = SimpleNamespace(
             address=ADDRESS, client=client, cancel_command=asyncio.Event(),
             record_command_trace=lambda **_: None,
+            handle_controller_state_updates=lambda *_: None,
         )
         controller = OkinGatewayAppController(
             coordinator, app, next(iter(app.layouts.values())), ADDRESS,
@@ -395,7 +399,7 @@ def test_only_unambiguous_exact_roles(bad):
     else:
         client.services[1].characteristics[0].properties.append("indicate")
     with pytest.raises(BedNotConnectedError):
-        select_roles(client, ADDRESS)
+        select_roles(client, ADDRESS, p.RUMMEL_REMOTE)
     client.write_gatt_char.assert_not_called()
 
 
@@ -408,9 +412,10 @@ async def test_read_then_notify_and_session_local_icon_feedback(app, write, resp
     client.start_notify.side_effect = lambda char, _: order.append(char.uuid)
     coordinator = SimpleNamespace(
         address=ADDRESS, client=client, name="Bed", cancel_command=asyncio.Event(), record_command_trace=lambda **_: None,
+        handle_controller_state_updates=lambda *_: None,
     )
     controller = OkinGatewayAppController(coordinator, app, next(iter(app.layouts.values())), ADDRESS)
-    assert select_roles(client, ADDRESS).response is response
+    assert select_roles(client, ADDRESS, app).response is response
     await controller.async_on_connect(session(client))
     assert order == [next(iter(p.INFO_ROLES)), *p.INFO_ROLES, p.FEEDBACK_UUID]
     client.write_gatt_char.assert_not_called()
@@ -534,7 +539,7 @@ async def test_scheduler_settles_admitted_hold_on_its_own_link(hass, monkeypatch
 async def test_manual_owner_confirmation_then_read_only_role_verification(
     hass, enable_custom_integrations, bed_type, layout, valid,
 ):
-    client = make_client(write=("write",) if valid else ("write", "write-without-response"))
+    client = make_client(write=("write",) if valid else ("read",))
     manager = hass.config_entries.flow
     with ExitStack() as stack:
         establish = bluetooth_patches(stack, client)
@@ -645,3 +650,136 @@ async def test_rename_is_refused_without_a_writable_name_characteristic(hass, mo
         client.write_gatt_char.assert_not_called()
     finally:
         await coordinator.async_shutdown()
+
+
+@pytest.mark.parametrize("layout", ["81", "82", "83", "84"])
+async def test_grand_luxe_shares_the_swissflex_row_and_reports_its_states(hass, layout):
+    """Grand Luxe 1.0 is the swissflex app under another name."""
+    labels = {row["value"]: row["label"] for row in get_bed_type_options()}
+    assert "Swissflex" in labels[SWISS] and "Grand Luxe" in labels[SWISS]
+    client = make_client()
+    coordinator, _device = await load_receiver(hass, SWISS, layout, client)
+    try:
+        entities = []
+        await binary_sensor.async_setup_entry(hass, coordinator.entry, entities.extend)
+        states = {
+            key: next(e for e in entities if e.unique_id == f"{ADDRESS}_okin_gateway_{key}")
+            for key in ("light", "sync", "plug", "child_lock")
+        }
+        assert all(sensor.is_on is None for sensor in states.values())
+        target, notify = client.start_notify.await_args.args
+        # A309's eight parser vectors, V24 to V31.
+        for key, bits in (
+            ("light", "00020000"), ("sync", "10000000"), ("plug", "00000200"), ("child_lock", "04000000"),
+        ):
+            for code, on in (("06", True), ("07", False)):
+                notify(target, bytearray.fromhex(f"0000{code}{bits}00"))
+                assert states[key].is_on is on
+    finally:
+        await coordinator.async_shutdown()
+
+
+def test_a_writer_with_both_modes_follows_the_android_default():
+    client = make_client(write=("write", "write-without-response"))
+    assert select_roles(client, ADDRESS, p.SWISSFLEX).response is False
+    client = make_client(write=("read",))
+    with pytest.raises(BedNotConnectedError):
+        select_roles(client, ADDRESS, p.SWISSFLEX)
+
+
+async def overlapping_holds(hass, client, device_id, second):
+    """Hold back up, add another motor, let back go first and return the frames."""
+
+    async def call(service, **data):
+        await hass.services.async_call(
+            const.DOMAIN, service, {"device_id": [device_id], "hold_generation": 1, **data}, blocking=True,
+        )
+
+    async def hold(control):
+        await call("hold_control", control=control, duration=0.7, hold_owner=control)
+
+    client.write_gatt_char.reset_mock()
+    with virtual_time(FakeClock()):
+        first = asyncio.create_task(hold("back_up"))
+        await asyncio.sleep(0.2)
+        other = asyncio.create_task(hold(second))
+        await asyncio.sleep(0.2)
+        await call("stop_all", hold_owner="back_up")
+        await first
+        assert not other.done()
+        await asyncio.sleep(0.2)
+        await call("stop_all", hold_owner=second)
+        await other
+    return frames(client)
+
+
+def runs(writes):
+    """Collapse repeated frames: (frame, count) in the order sent."""
+    result = []
+    for frame in writes:
+        if result and result[-1][0] == frame:
+            result[-1][1] += 1
+        else:
+            result.append([frame, 1])
+    return [tuple(run) for run in result]
+
+
+@pytest.mark.parametrize(("bed_type", "layout", "second", "chord", "alone"), [
+    (SWISS, "81", "legs_up", "e5fe160000000501", MOTION[2]),
+    (SWISS, "82", "head_down", "e5fe1600000021e5", MOTION[5]),
+    (SWISS, "84", "feet_up", "e5fe1600000041c5", MOTION[6]),
+    (RUMMEL, "typ2", "legs_up", "e5fe160000000501", MOTION[2]),
+    (RUMMEL, "typ4", "feet_up", "e5fe1600000041c5", MOTION[6]),
+])
+async def test_buttons_held_together_share_one_frame(hass, bed_type, layout, second, chord, alone):
+    client = make_client()
+    coordinator, device_id = await load_receiver(hass, bed_type, layout, client)
+    try:
+        sent = runs(await overlapping_holds(hass, client, device_id, second))
+    finally:
+        await coordinator.async_shutdown()
+    assert [frame for frame, _ in sent] == [MOTION[0], bytes.fromhex(chord), alone, IDLE]
+    assert sent[-1] == (IDLE, 12)
+
+
+async def test_stopping_one_cover_leaves_the_other_section_moving(hass):
+    client = make_client()
+    coordinator, device_id = await load_receiver(hass, SWISS, "81", client)
+    covers = []
+    await cover.async_setup_entry(hass, coordinator.entry, covers.extend)
+    back = next(entity for entity in covers if entity.entity_description.key == "back")
+    back.hass, back.async_write_ha_state = hass, lambda: None
+
+    async def hold(control, duration):
+        await hass.services.async_call(const.DOMAIN, "hold_control", {
+            "device_id": [device_id], "control": control, "duration": duration,
+        }, blocking=True)
+
+    try:
+        with virtual_time(FakeClock()):
+            holds = [asyncio.create_task(hold(control, 2)) for control in ("back_up", "legs_up")]
+            await asyncio.sleep(0.3)
+            before = len(frames(client))
+            await back.async_stop_cover()
+            await asyncio.gather(*holds)
+        after = runs(frames(client)[before:])
+        # The legs alone until their own two seconds end, then one release.
+        assert [frame for frame, _ in after] == [MOTION[2], IDLE]
+        assert after[0][1] > 10 and after[1][1] == 12
+
+        # Layout 81 shows no head section, so holding it is refused.
+        client.write_gatt_char.reset_mock()
+        with pytest.raises(ServiceValidationError):
+            await hold("head_up", 1)
+        client.write_gatt_char.assert_not_awaited()
+    finally:
+        await coordinator.async_shutdown()
+
+
+@pytest.mark.parametrize("app", p.PROFILES.values(), ids=p.PROFILES)
+def test_combined_movement_never_overlaps_its_own_motors(gateway_link, app):
+    controller, _client, _cancel = gateway_link(app)
+    resources = {spec.key: spec.scheduler_resource for spec in controller.motor_control_specs}
+    assert resources.pop("combined") == "*"
+    assert resources == {motor: f"motor:{motor}" for motor in resources}
+    assert controller.execution.concurrent == set(resources.values())

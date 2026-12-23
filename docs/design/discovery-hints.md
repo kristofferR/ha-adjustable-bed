@@ -12,6 +12,10 @@ and declares `HINTS`, built with the helpers in `_hints.py`:
 - `services(uuid, ..., bed_types=...)`: advertised service UUIDs.
 - `manufacturer(company_id, data_start=..., bed_types=...)`: a manufacturer
   record, optionally with a payload prefix.
+- `ServiceDataHint(uuid=..., bed_types=...)`: a service data record, for an app
+  that scans for one. Home Assistant matches only its UUID, so detection must read
+  the record, and discovery offers nothing but the hint's own bed types when no
+  other matcher admitted the device.
 - `names(pattern, ..., bed_types=..., case=...)`: local names. A pattern is a
   glob without its trailing `*`, with a literal first three characters as Home
   Assistant requires. The gate is case-sensitive, so `case` lists the
@@ -47,7 +51,8 @@ advertised.
 ## The manifest
 
 `scripts/generate_bluetooth_matchers.py` writes the manifest's `bluetooth` list
-from the hints: service UUIDs, then manufacturer records, then names, sorted.
+from the hints: service UUIDs, service data UUIDs, manufacturer records, then
+names, sorted.
 Families may declare the same signal, but must agree on `connectable`. A name a
 shorter declared prefix already admits gets no matcher of its own. Four-character
 names with the same three literal index characters and the same connection
@@ -96,3 +101,9 @@ Auto Pilot 2.0 uses the case-sensitive name prefixes `WTC-`, `BCG`, `RZT-`
 and `IoT-`. They offer the app at low confidence. Only the exact trimmed
 model or the explicit IoT-Mattress alias seeds the model picker. Shared
 mattress services alone do not select this app.
+
+ZLEEP AI scans for service data under `FEC5` and takes the product from the
+program number in it. The UUID belongs to a chip maker, so only the app's own
+program numbers count. Luna reads the product ID in the same record, so a new
+device with a known number is offered both apps. A bed already set up with Luna
+is reviewed as before.

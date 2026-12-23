@@ -35,6 +35,9 @@ A control the bed holds as its remote does is renewed the same way: if the
 browser, phone or network goes away mid-hold, the integration ends the hold
 within about a second, with the release the bed's remote sends. Other beds repeat finite movements, so a hold can
 have short pauses between them.
+A bed that runs on by itself after one press, such as a
+[wall bed](beds/lenart-wall-bed.md), takes a plain tap on an arrow and moves until
+you press Stop.
 Position sliders appear only when the selected controller exposes them.
 
 ### Tap to move
