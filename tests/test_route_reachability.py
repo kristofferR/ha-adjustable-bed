@@ -509,6 +509,19 @@ def flexispot_cases() -> Iterator[Case]:
         )
 
 
+def bevmarks_cases() -> Iterator[Case]:
+    """Bevmarks: every frozen frame of the layout, from its own buttons, covers and massage page."""
+    rows = json.loads((FIXTURES / "bevmarks_vectors.json").read_text())
+    for layout, sid in (("s5_v1", "bevmarks:s5_v1"), ("s5_v2", "bevmarks")):
+        yield Case(
+            "bevmarks", layout, scenario(sid),
+            {
+                row["id"]: bytes.fromhex(row["expected_bytes"])
+                for row in rows if layout in row["layouts"]
+            },
+        )
+
+
 def gmmotors_302_cases() -> Iterator[Case]:
     """Check the frozen branches independently of the profile's command table."""
     vectors = json.loads((FIXTURES / "gmmotors_302.json").read_text())
@@ -1973,6 +1986,7 @@ FAMILIES: tuple[Callable[[], Iterator[Case]], ...] = (
     keeson_layout_app_cases,
     gmcontrol_cases,
     flexispot_cases,
+    bevmarks_cases,
     gmmotors_302_cases,
     cheers_z_series_cases,
     pmt_cases,

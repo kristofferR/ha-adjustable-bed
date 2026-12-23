@@ -75,6 +75,7 @@ from .const import (
     BED_TYPE_BANVILLE,
     BED_TYPE_BEDSENSE,
     BED_TYPE_BETTERLIVING2,
+    BED_TYPE_BEVMARKS,
     BED_TYPE_BEYOND_SLEEP,
     BED_TYPE_BEYOSA,
     BED_TYPE_BF,
@@ -3766,6 +3767,17 @@ def _flexispot_settings(data: Mapping[str, Any]) -> dict[str, Any]:
             CONF_HAS_MASSAGE: True, CONF_HAS_LIGHT: profile.light if profile else False}
 
 
+def _bevmarks_layouts(_data: Mapping[str, Any]) -> dict[str, str]:
+    from .profiles.bevmarks import PROFILES
+    return {key: profile.label for key, profile in PROFILES.items()}
+
+
+def _bevmarks_settings(data: Mapping[str, Any]) -> dict[str, Any]:
+    from .profiles.bevmarks import PROFILES
+    profile = PROFILES.get(str(data.get(CONF_PRODUCT_TYPE)))
+    return {CONF_HAS_MASSAGE: profile is not None and profile.massage}
+
+
 def _linx_models(_data: Mapping[str, Any]) -> dict[str, str]:
     from .profiles.linx import PROFILES
     return {key: profile.label for key, profile in PROFILES.items()}
@@ -7379,6 +7391,14 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
         } if (route := taly_app.identify(data.get(CONF_BLE_DEVICE_NAME))) else {},
         seed=_discovered_name_seed,
         title=lambda _data: "Taly Sleep",
+    ),
+    BED_TYPE_BEVMARKS: SetupProfile(
+        owns={CONF_MOTOR_COUNT: 2, CONF_HAS_MASSAGE: SET_BY_PROFILE,
+              CONF_DISABLE_ANGLE_SENSING: True, CONF_MOTOR_PULSE_DELAY_MS: 200},
+        questions=(Question(CONF_PRODUCT_TYPE, _bevmarks_layouts, REQUIRED),),
+        validate=lambda data: {} if data.get(CONF_PRODUCT_TYPE) in _bevmarks_layouts(data) else {CONF_PRODUCT_TYPE: "invalid_product_type"},
+        derive=_bevmarks_settings, title=lambda _data: "Bevmarks",
+        imports=("profiles.bevmarks",),
     ),
     BED_TYPE_GHOSTBED: SetupProfile(
         owns={CONF_MOTOR_COUNT: 2, CONF_HAS_MASSAGE: True,
