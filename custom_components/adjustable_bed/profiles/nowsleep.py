@@ -23,11 +23,13 @@ from ..const import (
     NORDIC_UART_SERVICE_UUID,
     NORDIC_UART_WRITE_CHAR_UUID,
 )
-from ..execution import STREAM_HOLD
+from ..execution import STREAM_HOLD, ExecutionCapabilities
 
-# A held button repeats this often. Voice control holds a movement for up to a minute.
+# A held button repeats this often.
 REPEAT_MS: Final = 150
-EXECUTION: Final = STREAM_HOLD
+# The Nowsleep apps end a held button after ten seconds. whaleSLEEP allows a minute,
+# which is more than the shared ceiling of a renewable hold.
+NOWSLEEP_HOLD: Final = ExecutionCapabilities(hold="stream", max_hold_ms=10_000)
 STOP: Final = "stop"
 # whaleSLEEP waits this long for the bed to confirm a save.
 SAVE_REPLY_SECONDS: Final = 3.0
@@ -61,6 +63,7 @@ class ControlBox:
 
     label: str
     routes: tuple[Route, ...]
+    execution: ExecutionCapabilities = STREAM_HOLD
 
     @property
     def save_slots(self) -> tuple[int, ...] | None:
@@ -137,6 +140,7 @@ APPS: Final[Mapping[str, Mapping[str, ControlBox]]] = {
         "richmat": ControlBox(
             "Richmat control box: Bluetooth name starts with QRRM, QRM, ZRS, H6RM, CORM or HTRM",
             tuple(map(_richmat_route, ("n1", "w0", "w1", "w2", "w3", "w4", "w5"))),
+            NOWSLEEP_HOLD,
         ),
         "okin": ControlBox(
             "OKIN control box: Bluetooth name starts with OKIN, OKIMAT, SMARTBED, BTCB, NORA or RF3409",
@@ -144,6 +148,7 @@ APPS: Final[Mapping[str, Mapping[str, ControlBox]]] = {
                 _cb37_route({**_CB37_PRESETS, "memory_2": 6}, confirms_save=False),
                 _ffe5_route({**_OKIN_KEYS, "memory_2": 0x40000}),
             ),
+            NOWSLEEP_HOLD,
         ),
     },
     BED_TYPE_WHALE_SLEEP: {
@@ -164,29 +169,25 @@ _OKIN_SERVICES: Final = frozenset({
 })
 
 
-def _shown(names: Iterable[str | None]) -> list[str]:
-    return [name.strip().upper() for name in names if name]
-
-
-def control_box(names: Iterable[str | None], services: Iterable[str] = ()) -> str | None:
+def control_box(name: str | None, services: Iterable[str] = ()) -> str | None:
     """The Nowsleep choice an advertisement shows, or None when only the user can tell.
 
     Both makers use the Nordic UART service, so it proves neither.
     """
     if not _OKIN_SERVICES.isdisjoint(str(uuid).lower() for uuid in services):
         return "okin"
-    shown = _shown(names)
-    if any(name.startswith(OKIN_NAMES) for name in shown):
+    shown = (name or "").strip().upper()
+    if shown.startswith(OKIN_NAMES):
         return "okin"
-    return "richmat" if any(name.startswith(RICHMAT_NAMES) for name in shown) else None
+    return "richmat" if shown.startswith(RICHMAT_NAMES) else None
 
 
-def whale_choice(names: Iterable[str | None], services: Iterable[str] = ()) -> str | None:
+def whale_choice(name: str | None, services: Iterable[str] = ()) -> str | None:
     """The whaleSLEEP choice for a Bluetooth name, or None without one."""
-    if not (shown := _shown(names)):
+    if not name:
         return None
-    smartbed = any(name.startswith("SMARTBED") and len(name) == 18 for name in shown)
-    return "smartbed_18" if smartbed else "other"
+    shown = name.strip()
+    return "smartbed_18" if shown.lower().startswith("smartbed") and len(shown) == 18 else "other"
 
 
 CHOOSE: Final = {BED_TYPE_NOWSLEEP: control_box, BED_TYPE_WHALE_SLEEP: whale_choice}

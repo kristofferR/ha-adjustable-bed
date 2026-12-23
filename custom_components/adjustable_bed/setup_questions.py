@@ -4550,8 +4550,9 @@ def _nowsleep_seed(
     if data.get(CONF_PRODUCT_TYPE) in nowsleep.APPS[bed_type]:
         return dict(data)
     info = discovered or bluetooth.async_last_service_info(hass, data[CONF_ADDRESS])
+    # The apps read the advertised name first, as a renamed bed can have an old one cached.
     choice = info and nowsleep.CHOOSE[bed_type](
-        (info.name, advertised_local_name(info)), info.service_uuids or ()
+        advertised_local_name(info) or info.name, info.service_uuids or ()
     )
     return {**data, CONF_PRODUCT_TYPE: choice} if choice else dict(data)
 

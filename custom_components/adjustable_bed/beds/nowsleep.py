@@ -98,7 +98,7 @@ class NowsleepController(BedController):
 
     @property
     def execution(self) -> ExecutionCapabilities:
-        return app.EXECUTION
+        return self._box.execution
 
     # Connection
 
@@ -124,8 +124,10 @@ class NowsleepController(BedController):
 
         def receive(_char: BleakGATTCharacteristic, data: bytearray) -> None:
             self.forward_raw_notification(notifier.uuid, bytes(data))
-            reply, saved = self._save_reply, parse_save_reply(bytes(data), app.MEMORY_1)
-            if reply is not None and not reply.done() and saved is not None:
+            reply = self._save_reply
+            if reply is None or reply.done():
+                return
+            if (saved := parse_save_reply(bytes(data), app.MEMORY_1)) is not None:
                 reply.set_result(saved)
 
         try:

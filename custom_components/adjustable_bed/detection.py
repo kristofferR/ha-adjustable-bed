@@ -2403,7 +2403,7 @@ def _offer_nowsleep(
     Other apps list the same names. A receiver that was recognized keeps its setup,
     so these only join a question setup asks anyway or name a device nothing knows.
     """
-    box = nowsleep.control_box((service_info.name, advertised_local_name(service_info)))
+    box = nowsleep.control_box(advertised_local_name(service_info) or service_info.name)
     if (
         box is None
         or result.confidence >= 0.7

@@ -23,6 +23,7 @@ from custom_components.adjustable_bed.coordinator import AdjustableBedCoordinato
 from custom_components.adjustable_bed.detection import detect_bed_type_detailed, detect_new_bed
 from custom_components.adjustable_bed.errors import BedNotConnectedError
 from custom_components.adjustable_bed.profiles import nowsleep as app
+from custom_components.adjustable_bed.setup_questions import _nowsleep_seed
 from scripts import wire_inputs, wire_store
 from scripts.wire_snapshot import FakeServices
 from tests import nowsleep_vectors as v
@@ -73,8 +74,8 @@ def test_save_replies(reply, saved):
     ],
 )
 def test_the_advertisement_answers_setups_question(name, services, box, whale):
-    assert app.control_box((name, None), services) == box
-    assert app.whale_choice((name, None), services) == whale
+    assert app.control_box(name, services) == box
+    assert app.whale_choice(name, services) == whale
 
 
 # Setup
@@ -167,6 +168,15 @@ async def test_discovery_answers_the_question(
     data = result["data"]
     assert data[const.CONF_BED_TYPE] == bed_type and data[const.CONF_PRODUCT_TYPE] == choice
     assert data[const.CONF_MOTOR_COUNT] == 2 and data[const.CONF_HAS_MASSAGE] is False
+
+
+async def test_the_advertised_name_beats_a_cached_one(hass, sighting):
+    info = sighting("OKIN-123456")
+    info.name = SMARTBED_18
+    info.advertisement.platform_data = ("packet",)
+
+    seeded = _nowsleep_seed(WHALE, hass, {CONF_ADDRESS: ADDRESS}, info)
+    assert seeded[const.CONF_PRODUCT_TYPE] == "other"
 
 
 @pytest.mark.parametrize("bed_type", [NOWSLEEP, WHALE])
@@ -329,6 +339,37 @@ async def test_a_hold_refreshes_every_150_ms_and_ends_with_stop(connect, end):
     refreshes = 7 if end == "expire" else 3
     assert bed.sent[: refreshes + 1] == [up] * refreshes + [stop]
     assert set(bed.sent[refreshes + 1 :]) <= {stop}
+
+
+@pytest.mark.parametrize(
+    ("bed_type", "choice", "seconds"), [(NOWSLEEP, "richmat", 10), (WHALE, "other", 30)]
+)
+async def test_a_renewed_hold_ends_at_the_limit(connect, bed_type, choice, seconds):
+    bed = await connect(bed_type, choice)
+    coordinator = bed.coordinator
+    with virtual_clock():
+        started = asyncio.get_running_loop().time()
+
+        async def renew():
+            while True:
+                coordinator.claim_hold_lease(
+                    HoldLease(owner="card", generation=1, action="up", duration_s=0.95)
+                )
+                await asyncio.sleep(0.5)
+
+        lease = HoldLease(owner="card", generation=1, action="up", duration_s=0.95)
+        coordinator.claim_hold_lease(lease)
+        renewal = asyncio.create_task(renew())
+        await coordinator.async_execute_controller_command(
+            lambda ctrl: ctrl.move_back_up(), kind=CommandKind.HOLD, lease=lease,
+        )
+        held = asyncio.get_running_loop().time() - started
+        renewal.cancel()
+        await asyncio.gather(renewal, return_exceptions=True)
+    assert held == pytest.approx(seconds, abs=0.2)
+    frames = v.RICHMAT_BYTE if bed_type == NOWSLEEP else v.WHALE_64BIT
+    assert bed.sent[-1] == frames["stop"]
+    assert bed.sent.count(frames["stop"]) == 1 and set(bed.sent[:-1]) == {frames["back_up"]}
 
 
 async def test_a_first_frame_that_may_have_arrived_is_released(connect):

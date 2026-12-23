@@ -152,6 +152,8 @@ Nowsleep app does not read this answer, so no answer is expected there.
 ## Command Timing
 
 A held movement is sent at once and then every 150 ms. Letting go sends Stop once.
+The Nowsleep apps end a hold after 10 seconds, and so does Home Assistant. For
+whaleSLEEP, Home Assistant ends it after 30 seconds.
 Presets, recalls and saves are sent once, without a Stop after them.
 
 ## Notes
