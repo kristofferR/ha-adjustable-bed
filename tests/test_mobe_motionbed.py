@@ -454,7 +454,12 @@ async def test_a_refused_preset_is_sent_once_more(hass, bed):
     with pytest.raises(HomeAssistantError) as error:
         await act(hass, "button", "press", "preset_flat")
     assert error.value.translation_key == "mobe_motionbed_busy"
-    assert bed.writes == [flat] * 4 and running(hass) == "off"
+    assert bed.writes == [flat] * 4
+    # The bed was busy, perhaps with the earlier preset, so it still counts as moving.
+    assert running(hass) == "on"
+    with pytest.raises(ServiceValidationError) as moving:
+        await confirm(hass, "mobe_motionbed_save_tv")
+    assert moving.value.translation_key == "mobe_motionbed_moving"
 
 
 async def test_stop_during_a_preset_sends_no_motor_release(hass, bed, monkeypatch):

@@ -8,7 +8,7 @@ arrives, and how often the stubborn bed ignores the app, are illustrative: the r
 both to the bed.
 """
 
-from scripts.wire_calls import method, press, steps, timed_move
+from scripts.wire_calls import method, press, steps
 
 from . import Notify, Recipe, Route
 
@@ -124,7 +124,6 @@ def build(route: Route) -> Recipe | None:
     stubborn = route.receiver_options["stubborn"]
     return Recipe(
         _Bed(stubborn),
-        timed_lease=True,
         renew=(1200, 800),
         extra={
             "stop:during_preset": steps(method("preset_zero_g"), method("stop_all")),
@@ -132,7 +131,7 @@ def build(route: Route) -> Recipe | None:
             "save:zero_g": {**press(f"{_KEY}_save_zero_g"), "before": {"wait_ms": 1500}},
             "save:tv": press(f"{_KEY}_save_tv"),
             "save:anti_snore": press(f"{_KEY}_save_anti_snore"),
-            "fault:link_loss": timed_move("legs", True, 1500),
+            "fault:link_loss": method("hold_control", "legs_up", 1500),
             "after_reconnect:preset": press(f"{_KEY}_wake_up"),
         },
         loss_after_ms=_Bed.loss_deadline_ms,

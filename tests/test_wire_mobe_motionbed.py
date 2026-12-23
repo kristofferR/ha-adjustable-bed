@@ -65,8 +65,8 @@ def test_every_command(sid: str, instant: int) -> None:
         row = f"button:mobe_motionbed_save_{name}"
         assert row not in frames and commands[row]["intended"]
     # A renewed hold runs to its new end and is released once.
-    assert frames["lease:expire"] == move("back_down", 2000)
-    released = move("back_down", 1375)
+    assert frames["lease:expire"] == move("back_up", 2000)
+    released = move("back_up", 1375)
     assert frames["lease:stop"] == released + stop(released[-1][0] + 7)
     after_preset = 707 * len(repeats)
     assert frames["stop:during_preset"][len(repeats):] == stop(after_preset)

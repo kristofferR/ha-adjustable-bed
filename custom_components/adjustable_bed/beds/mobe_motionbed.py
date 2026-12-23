@@ -308,7 +308,6 @@ class MobeMotionBedController(BedController):
                 lambda ctrl: ctrl.stop_all(),
                 scheduler_resource="*",
                 hold=ControllerMotorHoldSpec(up, down, stop_scope="side", press_hold_ms=None),
-                timed_move_fn=lambda ctrl, raises, ms: ctrl.hold_control(up if raises else down, ms),
             )
 
         return (spec("back"), spec("legs"))
@@ -383,7 +382,7 @@ class MobeMotionBedController(BedController):
                 running = False
                 if not self._refused.is_set():
                     return
-                self._set_preset(None)
+                # Busy can mean an earlier preset still runs, so the bed counts as moving.
                 if not last:
                     await self._wait(app.BUSY_RETRY_S, cancel, self._link_lost)
             raise failed("mobe_motionbed_busy")
