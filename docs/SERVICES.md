@@ -3555,6 +3555,29 @@ true`. It works on one bed at a time, on Rize products that can save presets;
 [Rize guide](beds/kaidi.md#rize-beds) lists. For a combined bed, select one
 side's device or give `side: left` or `side: right`; Both is refused.
 
+## RMBed and RMSmart Bed
+
+Choose the [RMBed or RMSmart Bed profile](beds/richmat.md#rmbed-and-rmsmart-bed)
+for one receiver.
+
+- `set_alarm` sets the bed's alarm. The one-shot alarm takes a time and a wake
+  action, a massage, or both where the bed has that combination. The weekly
+  layouts take a wake action and weekdays: give a slot from 1 to 7 to change an
+  alarm the bed has reported, or leave it out for the first free number. A new
+  weekly alarm needs `confirm_slot_overwrite: true`, because a missing reply can
+  hide a used slot. 7IRM and AMRN on a version 1 bed take slot 1 to 3 and
+  recall the memory with that number, so leave the wake action out there.
+- With a mattress that reports itself, `set_alarm` with `mattress_side` sets the
+  mattress alarm: intensity 1 to 3, once or on all seven days. The waist
+  mattress takes left, right or both, RMBed's air mattress left or right.
+- `sync_clock` sets the clock of the weekly and slot alarms. Home Assistant also
+  sets it when it connects.
+- `richmat_mh_light_color` sets the light's colour and `richmat_mh_aroma` the
+  aroma times, when the bed reports them.
+- `richmat_mh_control` presses a control by its name, asks the bed for a status,
+  or picks the side or mode with `action: app_mode`. Saving and resetting need
+  their own button, which asks for confirmation.
+
 ## RMControl
 
 <a id="rmcontrol_anti_snore"></a>

@@ -18,6 +18,7 @@ from tests.jerome_vectors import FROZEN_FRAMES as JEROME_FROZEN_FRAMES
 from tests.richmat_axisdrive_vectors import CATALOG as AXISDRIVE_CATALOG
 from tests.richmat_axisdrive_vectors import VECTORS as AXISDRIVE_VECTORS
 from tests.richmat_rise_vectors import FROZEN_FRAMES as RISE_FROZEN_FRAMES
+from tests.rmbed_vectors import FROZEN_FRAMES as RMBED_FRAMES
 
 
 def _tss_remote_frames() -> frozenset[str]:
@@ -2413,6 +2414,7 @@ FROZEN_FRAMES["richmat_classic_sleepfunction"] = _sleepfunction_frames()
 # Bed Tech has its own literals, separate from both modern and older sibling apps.
 FROZEN_FRAMES["richmat_mh_bedtech_classic"] = BEDTECH_CLASSIC_FRAMES
 FROZEN_FRAMES["richmat_mh_doctor_sleep"] = DOCTOR_SLEEP_FRAMES
+FROZEN_FRAMES.update({f"richmat_mh_{app}": frames for app, frames in RMBED_FRAMES.items()})
 
 
 # L&P Adjustable Base 2.3.25, ordinary and direct literal writes.

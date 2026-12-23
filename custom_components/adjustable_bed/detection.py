@@ -913,6 +913,8 @@ BED_TYPE_DISPLAY_NAMES: dict[str, str] = {
             ("richmat_mlily_supreme", "MLILY Supreme"),
             ("bedtech_classic", "Bed Tech"),
             ("doctor_sleep", "DoctorSleep"),
+            ("rmbed", "RMBed"),
+            ("rm_smart_bed", "RMSmart Bed"),
         )
     },
     "richmat_sleep_receiver": "W.Silver / AMERICANSTAR / Bailey / TX sleep receiver",

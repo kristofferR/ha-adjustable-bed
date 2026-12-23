@@ -62,6 +62,8 @@ APPS = [
     "mlily_supreme",
     "bedtech_classic",
     "doctor_sleep",
+    "rmbed",
+    "rm_smart_bed",
     "avocadoecobase",
     "coastersleep",
     "fortywinks",

@@ -358,6 +358,34 @@ def smart_bed_lea_cases() -> Iterator[Case]:
         })
 
 
+def rmbed_cases() -> Iterator[Case]:
+    """The keys the reports list for every layout, on each page its receiver can open."""
+    from custom_components.adjustable_bed.codec.richmat import command
+    from tests.rmbed_vectors import LAYOUT_KEYS
+
+    replies = {
+        # The button-light page, and the music player's USB mode.
+        "": ("6e0e00037f", "6e90b000ae"),
+        "1": ("6e900001ff", "6e09010078"),
+        "2": ("6e900002ff", "6e09010078"),
+    }
+    # RMBed runs the shared layouts from the same rows: tests/test_rmbed.py.
+    for app, pages in (
+        ("rm_smart_bed", LAYOUT_KEYS["shared"] | LAYOUT_KEYS["rm_smart_bed"]),
+        ("rmbed", LAYOUT_KEYS["rmbed"]),
+    ):
+        for page, codes in pages.items():
+            layout, _, version = page.partition("@")
+            # BGRN opens on Left, which is its second mode.
+            mode = int(layout == "bgrn")
+            yield Case(
+                app, page,
+                scenario(app, id=f"{app}:routes", protocol_variant=f"model_{layout}"),
+                {f"{code:02x}": command(code, mode) for code in bytes.fromhex(codes)},
+                before=tuple(bytes.fromhex(frame) for frame in replies[version]),
+            )
+
+
 def bedtech_cases() -> Iterator[Case]:
     """BedTech: every model's reachable UI routes, each command a frozen frame."""
     from tests.bedtech_vectors import ROUTES, VECTORS
@@ -1684,6 +1712,7 @@ FAMILIES: tuple[Callable[[], Iterator[Case]], ...] = (
     solaire_cases,
     bedtech_cases,
     doctor_sleep_cases,
+    rmbed_cases,
     homelink_cases,
     keeson_layout_app_cases,
     gmcontrol_cases,

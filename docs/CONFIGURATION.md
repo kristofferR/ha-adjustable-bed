@@ -532,6 +532,8 @@ actions; its bounded `hold_control` behavior has separate timing in the
 | Rize Clarity II app | `rize_clarity_ii` | 3 | 200 ms |
 | Rize Contempo III app | `rize_contempo_iii` | 3 | 200 ms |
 | Rize Home app | `rize_home` | 3 | 200 ms |
+| RMBed app | `rmbed` | 12 | 80 ms |
+| RMSmart Bed app | `rm_smart_bed` | 12 | 80 ms |
 | Rummel remote | `rummel_remote` | 4 | 90 ms |
 | RÖWA Fernbedienung | `roewa` | 10 | 80 ms |
 | RÖWA remote app | `roewa_legacy` | 1 | 90 ms |
@@ -867,6 +869,7 @@ app, separate the beds, Reconfigure that bed, then combine them again.
 | Rize Aviada app | Confirm the exact address controlled by the app. See the [receiver requirements](beds/okin-5a.md#rize-aviada). |
 | Rize Beds | See the [setup steps](beds/kaidi.md#rize-beds). |
 | Rize Remedy II | See the [setup steps](beds/okin-nframe.md#rize-remedy-ii). |
+| RMBed / RMSmart Bed | [Choose your app, then the four characters of your remote or control box](beds/richmat.md#rmbed-and-rmsmart-bed). In RMSmart Bed, Automatic reads them from the Bluetooth name; QRRM and Cool Touch names need a number. In RMBed, Automatic is the layout that app opens by itself. If pillow and lumbar move the wrong way around, choose the entry with **(no saved number)**, or the one without it. |
 | Ronco Motion | Choose **Ronco Motion app**, then **ECONOMY (Fk9rm)** or **PREMIUM (Fk8rm)** (adds Pillow and light toggle). Layout settings belong to one physical side of a two-address pair. See [Ronco Motion](beds/richmat.md#ronco-motion). |
 | ROOMI bed (S655 Plus) | Choose the S655 Plus profile and a receiver with QRRM in its Bluetooth name. No project code is needed. See the [ROOMI bed guide](beds/richmat.md#roomi-bed-s655-plus). |
 | RÖWA Fernbedienung | Select the two-, three- or four-motor remote during setup or **Reconfigure**. The layout controls which motor rows appear independently of generic motor count. See [RÖWA Fernbedienung](beds/okin-nframe.md#röwa-fernbedienung). |
