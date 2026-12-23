@@ -443,7 +443,6 @@ class ComfortEnhancement3Controller(OkinWakeController):
                 action for action, preset in _WAKE_PRESETS.items() if preset in remote.wake_presets
             ),
             slots=WAKE_SLOTS,
-            first_slot=0,
             massage=remote.wake_massage,
             massage_intensities=3 if remote.wake_massage else 0,
             massage_durations=(10, 20, 30) if remote.wake_massage else (),
