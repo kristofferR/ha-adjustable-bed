@@ -2447,6 +2447,8 @@ pick it in **Configure**.
 - MX uses the six-byte P2 builder with no checksum and no zero-key release.
   **MX Memory 1** is an opaque held key, not a save or recall: it repeats every
   100 ms and its release only queries `00 B0`.
+- MX's key `light` is the **TV** preset. Only the app's code calls it a light; the
+  remote draws a TV, and the key moves the bed.
 - Single MX keys query at +500 and +800 ms; MX massage waits 300 ms before its
   release queries.
 
@@ -2762,8 +2764,8 @@ the app's code calls them massage; the remote on screen shows a tilting bed.
 | Massage Foot | `massage_foot` | `0x400` | `E5 FE 16 00 04 00 00 02` | `pulse` | Elevate, Lifestyle, Curve, Lifestyle Plus |
 | Light | `light` | `0x20000` | `E5 FE 16 00 00 02 00 04` | `single` | Curve, Lifestyle Plus, Zero-G Box |
 | Lounge | `lounge` | `0x10000` | `E5 FE 16 00 00 01 00 05` | `held` | Zero-G Box |
-| Whole bed tilt up | `massage_head` | `0x50` | `E5 FE 16 50 00 00 00 B6` | `held` | Zero-G Box |
-| Whole bed tilt down | `massage_foot` | `0xa0` | `E5 FE 16 A0 00 00 00 66` | `held` | Zero-G Box |
+| Massage Head | `massage_head` | `0x50` | `E5 FE 16 50 00 00 00 B6` | `held` | Zero-G Box |
+| Massage Foot | `massage_foot` | `0xa0` | `E5 FE 16 A0 00 00 00 66` | `held` | Zero-G Box |
 <!-- /generated -->
 
 ### Ergo Slim

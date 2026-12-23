@@ -157,6 +157,18 @@ _APP_CONTROLS: Final[dict[str, tuple[str, Kind | None]]] = {
     "level3": ("Level 3", None),
 }
 
+# What one layout's remote shows where that is not what the app's code calls the
+# key, by (app, layout).
+_REMOTE_CONTROLS: Final[dict[tuple[str, str], dict[str, tuple[str, Kind | None]]]] = {
+    # A TV on the key the code calls light: it moves the bed.
+    ("qplus_app", "MX"): {"light": ("TV", None)},
+    # A tilting bed on the keys the code calls massage.
+    ("row_control", "Zero-G Box"): {
+        "massage_head": ("Whole bed tilt up", None),
+        "massage_foot": ("Whole bed tilt down", None),
+    },
+}
+
 
 class AppController(ProfileExecution[AppProfile], BedController):
     """One current GATT session, existing coordinator scheduling and bounded holds."""
@@ -236,6 +248,11 @@ class AppController(ProfileExecution[AppProfile], BedController):
             f"This bed model has no '{key}' control"
         )
 
+    def _shown(self, action: AppAction) -> tuple[str, Kind | None]:
+        """The name and kind of a key as this layout's remote shows it."""
+        remote = _REMOTE_CONTROLS.get((self.profile.key, self.profile.layout), {})
+        return remote.get(action.key) or _APP_CONTROLS.get(action.key, (action.name, None))
+
     @property
     def controller_button_specs(self) -> tuple[ControllerButtonSpec, ...]:
         def press(key: str):
@@ -244,15 +261,12 @@ class AppController(ProfileExecution[AppProfile], BedController):
 
             return run
 
-        controls = _APP_CONTROLS
-        if self._zero_g_box:
-            controls = {k: v for k, v in controls.items() if not k.startswith("massage_")}
         specs = [
             catalog_button(
                 a.key,
-                controls.get(a.key, (a.name, None))[0],
+                self._shown(a)[0],
                 press(a.key),
-                kind=controls.get(a.key, (a.name, None))[1],
+                kind=self._shown(a)[1],
                 hold=ControllerHoldSpec(a.key, 0, _CARD_RELEASE_DELAY_MS)
                 if a.mode in ("held", "held_zeros")
                 else None,
@@ -588,7 +602,7 @@ class AppController(ProfileExecution[AppProfile], BedController):
             await self.write_command(self._frame(action.mask))
             if self._mx:
                 await self._queries((500, 800))
-            name, kind = _APP_CONTROLS.get(key, (action.name, None))
+            name, kind = self._shown(action)
             control = classify(name, kind=kind)
             if control is not None and control.kind is Kind.PRESET:
                 # One frame starts a move the bed finishes alone. Staying on the

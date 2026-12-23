@@ -577,6 +577,18 @@ async def test_mx_zero_g_is_a_single_preset_followed_by_status_queries():
     assert [wait.args[0] for wait in ctrl._wait.await_args_list] == [500, 300]
 
 
+async def test_mx_tv_key_is_a_preset_not_a_light():
+    """The remote draws a TV on the key the app's code calls light."""
+    ctrl, coord = await ready("qplus_app", "MX")
+    tv = next(s for s in ctrl.controller_button_specs if s.key == "light")
+    assert (tv.translation_key, tv.card.section) == ("preset_tv", "presets")
+    with patch.object(ctrl, "follow_autonomous_move", AsyncMock()) as follow:
+        await tv.press_fn(ctrl)
+    # The bed finishes the move alone, so the link stays up until it stops.
+    follow.assert_awaited_once()
+    assert packets(coord)[0] == bytes.fromhex("040200004000")
+
+
 async def test_mx_memory1_is_opaque_held_action_and_release_has_no_zero():
     ctrl, coord = await ready("qplus_app", "MX")
     memory = next(s for s in ctrl.controller_button_specs if s.key == "mx_memory1")
