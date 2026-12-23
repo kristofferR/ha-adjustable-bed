@@ -28,14 +28,13 @@ def transport() -> str:
 
 def bed_types() -> str:
     return _block(_table(
-        ("Bed type", "Motors", "Memories", "Massage zones", "Other keys"),
+        ("Bed type", "Motors", "Memories", "Massage zones"),
         (
             (
                 name,
                 ", ".join(_AXES[axis] for axis in bed.motors),
                 str(len(bed.memories)),
                 " and ".join(bed.massage_zones),
-                "+, -, 30 min, 60 min" if bed.extras else "None",
             )
             for name, bed in app.BED_TYPES.items()
         ),
@@ -87,15 +86,6 @@ def massage() -> str:
     )))
 
 
-def extras() -> str:
-    return _block(_table(("App label", "Home Assistant", "Hold control", "Frame"), (
-        (sign, label, f"`{key}`", _key(opcode))
-        for sign, (key, (label, opcode)) in zip(
-            ("+", "-", "30 min", "60 min"), app.BED_TYPES["M9RB"].extras.items(), strict=True
-        )
-    )))
-
-
 def alarm() -> str:
     return _block(_table(("Action", "Frame"), (
         ("Read the alarm", _hex(codec.ALARM_QUERY)),
@@ -113,7 +103,7 @@ def timing() -> str:
     release = f"{app.RELEASE_MS} and {app.RELEASE_MS + app.STOP_REPEAT_MS} ms after the key is let go"
     return _block(_table(("Event", "Timing"), (
         ("Held key", f"At once, then every {app.REFRESH_MS} ms"),
-        ("Release of a motor, Flat, the light or an M9RB panel key", f"Two Stop frames, {release}"),
+        ("Release of a motor, Flat or the light", f"Two Stop frames, {release}"),
         ("Release of a memory, save or massage key", f"One Stop frame, {release}"),
         ("Movement from a Home Assistant tap", f"{count} frames"),
         ("Flat and memory from a Home Assistant press", f"Up to {app.PRESET_PRESS_MS // 1000} s, or until Stop"),
@@ -128,7 +118,6 @@ BLOCKS: tuple[Block, ...] = (
     (GUIDE, "innova-sleep-motors", motors),
     (GUIDE, "innova-sleep-presets", presets),
     (GUIDE, "innova-sleep-massage", massage),
-    (GUIDE, "innova-sleep-extras", extras),
     (GUIDE, "innova-sleep-alarm", alarm),
     (GUIDE, "innova-sleep-timing", timing),
 )

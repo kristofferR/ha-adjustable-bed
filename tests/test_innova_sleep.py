@@ -29,6 +29,7 @@ from custom_components.adjustable_bed.errors import BedNotConnectedError
 from custom_components.adjustable_bed.fitting_apps import fitting_app_choices
 from custom_components.adjustable_bed.profile_recommendations import recommend_profile
 from custom_components.adjustable_bed.profiles import innova_sleep as app
+from custom_components.adjustable_bed.runtime_data import entry_runtime
 from scripts import wire_inputs, wire_store
 from scripts.wire_snapshot import FakeServices
 from tests import innova_sleep_vectors as v
@@ -202,7 +203,6 @@ def test_the_profile_has_the_keys_of_the_apps_screens(bed):
     assert {key: control.opcode for key, control in profile.controls().items()} == {
         **v.MOTORS[bed], "flat": v.FLAT, "light": v.LIGHT, **v.massage(bed),
         **{f"memory_{slot}": v.RECALL[slot] for slot in v.memories(bed)},
-        **(v.EXTRAS if bed == "M9RB" else {}),
     }
     assert [memory.save for memory in profile.memories] == [v.SAVE[slot] for slot in v.memories(bed)]
 
@@ -235,26 +235,26 @@ def test_every_key_of_a_bed_type_is_an_entity_and_no_other(bed):
     for key, opcode in v.massage(bed).items():
         label = "massage_all_off" if key == "massage_off" else key
         expected[f"button:{label}:press"] = [opcode] + [v.STOP] * 2
-    if bed == "M9RB":
-        for key, opcode in v.EXTRAS.items():
-            expected[f"button:{key}:press"] = [opcode] + [v.STOP] * 4
     assert {source: frames for source, frames in sent.items() if source in expected} == expected
     # The other sources are Stop and the estimated light, which press the same keys.
     known = {opcode for frames in expected.values() for opcode in frames}
     assert {opcode for frames in sent.values() for opcode in frames} == known
+    if bed == "M9RB":
+        # Keys the app never explains get no control, held or tapped.
+        assert not known & v.M9RB_PANEL
 
 
 # One live bed
 
 
-async def _entry(hass, mock_establish_connection, client, bed="M5W", mode="always"):
+async def _entry(hass, mock_establish_connection, client, bed="M5W", address=ADDRESS):
     mock_establish_connection.side_effect = None
     mock_establish_connection.return_value = client
-    entry = MockConfigEntry(domain=const.DOMAIN, unique_id=ADDRESS, data={
-        CONF_ADDRESS: ADDRESS, CONF_NAME: "Bed", const.CONF_BED_TYPE: BED,
+    entry = MockConfigEntry(domain=const.DOMAIN, unique_id=address, data={
+        CONF_ADDRESS: address, CONF_NAME: "Bed", const.CONF_BED_TYPE: BED,
         const.CONF_PRODUCT_TYPE: bed, const.CONF_MOTOR_COUNT: len(v.MOTORS[bed]) // 2,
         const.CONF_HAS_MASSAGE: True, const.CONF_DISABLE_ANGLE_SENSING: True,
-        const.CONF_CONNECTION_MODE: mode,
+        const.CONF_CONNECTION_MODE: "always",
     })
     entry.add_to_hass(hass)
     assert await hass.config_entries.async_setup(entry.entry_id)
@@ -389,14 +389,50 @@ async def test_a_save_needs_confirmation_everywhere(hass, live):
     ]
 
 
-async def test_the_unexplained_keys_start_disabled(
-    hass, enable_custom_integrations, mock_coordinator_connected, mock_establish_connection
+@pytest.mark.parametrize("enabled", [True, False])
+@pytest.mark.parametrize("sent", [[], [v.CLOCK]], ids=["before the clock", "during the wait"])
+async def test_a_stop_on_another_bed_of_the_call_keeps_the_alarm(
+    hass, enable_custom_integrations, mock_coordinator_connected, mock_establish_connection,
+    monkeypatch, enabled, sent,
 ):
-    entry = await _entry(hass, mock_establish_connection, _client(), "M9RB")
-    registry = er.async_get(hass)
-    for key in v.EXTRAS:
-        assert registry.async_get(_entity(hass, "button", key)).disabled
-    assert await hass.config_entries.async_unload(entry.entry_id)
+    now = datetime(2026, 12, 23, 0, 28, 31, tzinfo=module.dt_util.DEFAULT_TIME_ZONE)
+    monkeypatch.setattr(module.dt_util, "now", lambda *_: now)
+    clients, entries = [_client(), _client()], []
+    for client, address in zip(clients, (ADDRESS, "AA:BB:CC:DD:EE:00"), strict=True):
+        client.address = address
+        entries.append(await _entry(hass, mock_establish_connection, client, address=address))
+    first, other = (entry_runtime(hass, entry.entry_id) for entry in entries)
+    ids = [
+        dr.async_get(hass).async_get_device_by_identifier((const.DOMAIN, address), entry.entry_id).id
+        for entry, address in zip(entries, (ADDRESS, "AA:BB:CC:DD:EE:00"), strict=True)
+    ]
+    for client in clients:
+        client.sent.clear()
+    write = first.controller._write
+    stops = []
+
+    async def stop_other(delay):
+        await asyncio.sleep(delay)
+        await other.async_stop_command()
+
+    async def watched(link, frame, cancel, **options):
+        # The first bed's own cancel event never hears of this Stop.
+        if not stops:
+            stops.append(asyncio.create_task(stop_other(0.15 if sent else 0)))
+            await asyncio.sleep(0 if sent else 0.01)
+        return await write(link, frame, cancel, **options)
+
+    asked = {"wake_action": "memory_1", "confirm_custom_position": True} if enabled else {}
+    with virtual_clock(), patch.object(first.controller, "_write", watched):
+        await hass.services.async_call(const.DOMAIN, "set_alarm", {
+            "device_id": ids, "enabled": enabled, "time": "07:30:00", **asked,
+        }, blocking=True)
+        await asyncio.gather(*stops)
+    assert [data.hex() for _, data in clients[0].sent] == sent
+    # The stopped bed only gets its Stop.
+    assert {_opcode(data) for _, data in clients[1].sent} <= {v.STOP}
+    for entry in entries:
+        assert await hass.config_entries.async_unload(entry.entry_id)
 
 
 # Holds and releases

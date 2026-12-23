@@ -11,7 +11,7 @@ from typing import TYPE_CHECKING, Any, Final
 from bleak.exc import BleakError
 from homeassistant.util import dt as dt_util
 
-from ..alarm import WEEKDAYS, AlarmCapability, AlarmRequest
+from ..alarm import ALARM_WRITE_ADMISSION, WEEKDAYS, AlarmCapability, AlarmRequest
 from ..app_session import app_session
 from ..codec import innova_sleep as codec
 from ..command_scheduler import note_frame_skipped
@@ -21,7 +21,7 @@ from ..execution import HOLD_CEILING_MS, ExecutionCapabilities
 from ..profiles import innova_sleep as app
 from ..state_keys import ALARM_WAKE_ACTION, ALARM_WEEKDAYS, StateKey
 from .base import BedController, require_controller
-from .catalog_buttons import Kind, catalog_button, massage_button, save_button, unique_buttons
+from .catalog_buttons import massage_button, save_button, unique_buttons
 from .entity_specs import (
     ControllerButtonSpec,
     ControllerHoldSpec,
@@ -348,13 +348,6 @@ class InnovaSleepController(OkinUartController):
                 for way, verb in (("up", "Increase"), ("down", "Decrease"))
             ),
             massage("massage_wave", "Massage wave"),
-            *(
-                catalog_button(
-                    name, label, partial(_press, control=name),
-                    kind=Kind.EXTRA, hold=self._tap_hold(name), invalidates_position=True,
-                )
-                for name, (label, _) in self.bed.extras.items()
-            ),
         ))
 
     # Alarm and clock
@@ -429,11 +422,13 @@ class InnovaSleepController(OkinUartController):
                 repeat = codec.WEEKLY | sum(1 << (day + 1) % 7 for day in alarm.weekdays)
             frame = codec.alarm(alarm.hour, alarm.minute, repeat, self._alarm_action(alarm))
         link, cancel = self._live(), self._coordinator.cancel_command
-        await self._write(link, codec.clock(dt_util.now()), cancel, track=False)
+        # A Stop on another bed of the same call reaches neither frame through ``cancel``.
+        admit = ALARM_WRITE_ADMISSION.get()
+        await self._write(link, codec.clock(dt_util.now()), cancel, track=False, before_send=admit)
         if await _wait(cancel, app.ALARM_STEP_MS / 1000):
             note_frame_skipped()
             return
-        await self._write(link, frame, cancel)
+        await self._write(link, frame, cancel, before_send=admit)
         if not await _wait(cancel, app.ALARM_STEP_MS / 1000):
             await self._write(link, codec.ALARM_QUERY, cancel, track=False)
 

@@ -46,7 +46,8 @@ MOTORS = {
     },
     "M9RB": {**_BACK, **_FEET},
 }
-EXTRAS = {"extra_plus": 0x1005, "extra_minus": 0x1007, "extra_30_min": 0x1006, "extra_60_min": 0x1008}
+# "+", "-", "30 min" and "60 min". The app never says what they do.
+M9RB_PANEL = {0x1005, 0x1007, 0x1006, 0x1008}
 FLAT, LIGHT, SETTINGS = 0x1026, 0x1030, 0x8000
 RECALL = {1: 0x1020, 2: 0x1024, 3: 0x1025, 4: 0x1022}
 SAVE = {1: 0x9020, 2: 0x9024, 3: 0x9025, 4: 0x9022}

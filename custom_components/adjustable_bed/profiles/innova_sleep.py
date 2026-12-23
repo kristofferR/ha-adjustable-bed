@@ -2,13 +2,13 @@
 
 The owner picks one of eight bed types. The type decides which keys the app
 shows and what each opcode does: 1007 and 1008 move the lumbar support, the
-whole frame or the right back, or are no motor at all.
+whole frame or the right back, or have no stated effect.
 """
 
 from __future__ import annotations
 
 from collections.abc import Mapping
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from typing import Final, Literal
 
 from ..execution import HOLD_CEILING_MS, STREAM_HOLD, ExecutionCapabilities
@@ -59,8 +59,6 @@ class BedType:
     memories: tuple[Memory, ...]
     # The first zone sends the app's head opcodes, the second its foot opcodes.
     massage_zones: tuple[str, str] = ("head", "foot")
-    # Keys whose effect the app never states, by entity key.
-    extras: Mapping[str, tuple[str, int]] = field(default_factory=dict)
 
     def controls(self) -> dict[str, Control]:
         """Every key that can be held, by its Home Assistant name."""
@@ -83,7 +81,6 @@ class BedType:
             f"massage_{second}_down": Control(0x1018, stops=1),
             "massage_wave": Control(MASSAGE_WAVE, stops=1),
             "massage_off": Control(MASSAGE_OFF, stops=1),
-            **{name: Control(opcode) for name, (_, opcode) in self.extras.items()},
         }
 
 
@@ -122,16 +119,7 @@ BED_TYPES: Final[dict[str, BedType]] = {
         _MEMORIES,
         massage_zones=("left", "right"),
     ),
-    "M9RB": BedType(
-        "M9RB: back and feet, with a + and - panel and 30 and 60 min keys",
-        {**_BACK, **_FEET},
-        _MEMORIES,
-        # The app labels these only "+", "-", "30 min" and "60 min".
-        extras={
-            "extra_plus": ("Extra function plus", 0x1005),
-            "extra_minus": ("Extra function minus", 0x1007),
-            "extra_30_min": ("Extra function 30 min", 0x1006),
-            "extra_60_min": ("Extra function 60 min", 0x1008),
-        },
-    ),
+    # Its panel also has "+", "-", "30 min" and "60 min" keys, 1005 to 1008. The app
+    # never says what these held keys do to the bed, so they have no control.
+    "M9RB": BedType("M9RB: back and feet", {**_BACK, **_FEET}, _MEMORIES),
 }
