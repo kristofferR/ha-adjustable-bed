@@ -63,8 +63,9 @@ async def settled_within[T](operation: Coroutine[object, object, T], seconds: fl
     """Give a cancelled ``operation`` up to ``seconds`` to finish, then re-raise.
 
     A failure in that time is raised instead: its release may not have gone out.
+    Starts eagerly, so nothing can change between the caller's checks and the write.
     """
-    task = asyncio.create_task(operation)
+    task = asyncio.create_task(operation, eager_start=True)
     try:
         await asyncio.wait((task,))
     except asyncio.CancelledError:
