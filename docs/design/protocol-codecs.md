@@ -93,6 +93,12 @@ Star2 keeps its own field-tested tap timing.
 through `codec/motomotion.py`'s binary command with a zero parameter. The
 [profile](../beds/motomotion.md#cheers-z-series) holds the five remotes.
 
+[Auping](../beds/auping.md) needs `codec/auping.py`. Its movement frame is four
+section positions and four speeds without a header, opcode or checksum, the side
+is the characteristic, and the alarm counts signed seconds from Monday in UTC. No
+other bed in the wire snapshot sends any of its movement, STOP, recall or
+anti-snore [frames](../../tests/auping_vectors.py).
+
 ## Codec families
 
 Each codec module's docstring describes its frame; each profile module's

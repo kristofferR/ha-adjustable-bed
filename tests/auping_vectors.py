@@ -83,6 +83,7 @@ LAYOUTS: dict[tuple[int, int, int], tuple[bool, int]] = {
     (2, 1, 1): (False, 1),
     (2, 2, 2): (False, 2),
     (2, 3, 3): (False, 3),
+    (9, 3, 0): (False, 3),
     (9, 5, 0): (False, 1),
     (0xFF, 0xFE, 3): (False, 3),
 }

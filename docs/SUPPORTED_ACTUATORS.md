@@ -26,6 +26,7 @@ Devices & services > Adjustable Bed** and choose **Reconfigure**.
 | AMINACH | [AMINACH Basic and Platinum](beds/aminach.md), [Aminach Control](beds/richmat.md#aminach-control) |
 | AR Connect | [Linak](beds/linak.md#ar-connect) |
 | Ativitá | [Ativitá](beds/ativita.md#ativitá) |
+| Auping | [Auping](beds/auping.md) with the Smart Base remote, [Linak](beds/linak.md) on older beds |
 | Avanti | [Avanti Motion](beds/jiecang.md#avanti-motion), [Avanti Bases](beds/keeson.md#ore-comfort-bed-profiles) |
 | AVEK | [AVEK Ergo System](beds/avek.md) |
 | Avocado | [Avocado 2.0](beds/richmat.md#avocado-20), [Adjustable Base (Plus)](beds/richmat.md#avocado-adjustable-base), [Eco Base](beds/richmat.md#classic-richmat-apps) |
