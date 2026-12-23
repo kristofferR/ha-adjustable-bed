@@ -71,6 +71,7 @@ from custom_components.adjustable_bed.profiles import richmat as richmat_profile
 from custom_components.adjustable_bed.profiles import richmat_resource_apps as resource_profiles
 from custom_components.adjustable_bed.profiles import richmat_thomas as thomas_profile
 from custom_components.adjustable_bed.profiles import sonicsleep as sonic
+from custom_components.adjustable_bed.profiles.richmat_drawn_names import CORRECTED, corrected_names
 from custom_components.adjustable_bed.profiles.aeroflex_bed_catalog import (
     layout_for as aeroflex_layout,
 )
@@ -549,6 +550,23 @@ def render_richmat_fans() -> str:
     keys: dict[tuple[str, int], list[str]] = {}
     for remote, names in FAN_KEYS.items():
         for code, name in names.items():
+            keys.setdefault((name, code), []).append(remote)
+    return _block(
+        _table(
+            ("Key", "Nordic", "Framed", "Remotes"),
+            (
+                (name, f"`{code:02X}`", _hex(route.frame(code)), ", ".join(remotes))
+                for (name, code), remotes in sorted(keys.items())
+            ),
+        )
+    )
+
+
+def render_richmat_corrected() -> str:
+    route = richmat_profiles.RICHMAT["wilinke"]
+    keys: dict[tuple[str, int], list[str]] = {}
+    for remote in sorted({key[:4] for key in CORRECTED.split()}):
+        for code, name in corrected_names(remote).items():
             keys.setdefault((name, code), []).append(remote)
     return _block(
         _table(
@@ -1691,6 +1709,7 @@ BLOCKS: list[Block] = [
     (GUIDE, "richmat-commands", render_richmat_commands),
     (GUIDE, "richmat-memory", render_richmat_memory),
     (GUIDE, "richmat-fans", render_richmat_fans),
+    (GUIDE, "richmat-corrected", render_richmat_corrected),
     (GUIDE, "richmat-ggrm", render_richmat_ggrm),
     (GUIDE, "richmat-lights", render_richmat_lights),
     (GUIDE, "richmat-functions", render_richmat_functions),
