@@ -65,6 +65,11 @@ class AupingController(BedController):
         return app.EXECUTION
 
     @property
+    def side_stop_ends_other_hold(self) -> bool:
+        # The other side may still be moving to a saved position.
+        return True
+
+    @property
     def supports_single_address_pairing(self) -> bool:
         return self._layout is not None and self._layout.two_sided
 

@@ -203,10 +203,9 @@ advance.
 A double bed starts with controls that move both sides. Choose **Add Left, Right
 and Both controls** in the bed's **Configure** menu to control each side; see
 [Left and Right controls](../CONFIGURATION.md#single-address-left--right-controls).
-Commands for the two sides run one after the other, so a side's own **Stop** waits
-while you hold a control on the other side. The parent's **Stop** ends everything at
-once. The app moves only the left drive of a single or large bed, and Home Assistant
-does the same.
+Commands for the two sides run one after the other. A side's **Stop** never waits: it
+also ends a movement you hold on the other side. The app moves only the left drive of
+a single or large bed, and Home Assistant does the same.
 
 #### Controls
 

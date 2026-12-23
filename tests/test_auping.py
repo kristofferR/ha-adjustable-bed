@@ -478,6 +478,26 @@ async def test_each_side_of_a_double_bed(hass, bed):
         ]
 
 
+@pytest.mark.parametrize(("domain", "service", "key"), [
+    ("button", "press", "stop_right"), ("cover", "stop_cover", "back_right"),
+])
+async def test_a_side_stops_at_once_while_the_other_side_is_held(hass, bed, domain, service, key):
+    entry = await setup(hass, bed)
+    await split(hass, entry)
+    await act(hass, "button", "press", "preset_memory_1_right")
+    bed.writes.clear()
+    runtime = entry_runtime(hass, entry.entry_id)
+    assert isinstance(runtime, SingleAddressPairedCoordinator)
+    hold = asyncio.create_task(runtime.async_execute_controller_command(
+        lambda c: c.hold_control("back_up", 9_000), side="left",
+    ))
+    await bed.moving()
+    async with asyncio.timeout(3):
+        await act(hass, domain, service, key)
+        await asyncio.wait((hold,))
+    assert bed.writes == [(LEFT, BACK_UP), (LEFT, STOP), (RIGHT, STOP)]
+
+
 async def test_stop_for_both_sides_ends_a_hold_on_one(hass, bed):
     entry = await setup(hass, bed)
     await split(hass, entry)

@@ -279,6 +279,14 @@ class BedController(GattWriter):
         return False
 
     @property
+    def side_stop_ends_other_hold(self) -> bool:
+        """Whether one side's STOP ends a hold on the other side of a one-address pair.
+
+        Otherwise that STOP waits for the hold, up to its ceiling.
+        """
+        return False
+
+    @property
     def reconnect_for_explicit_stop(self) -> bool:
         """Whether a released paired side must reconnect for a user-requested STOP."""
         return False
