@@ -89,7 +89,9 @@ _POSITION_SLIDER_SELECTORS = frozenset(
 _POSITION_UI_SELECTORS = _POSITION_SLIDER_SELECTORS | _BOX25_SELECTORS
 # Boxes whose STOP is a command of its own. On the others STOP only lets a key go.
 _DISTINCT_STOP_SELECTORS = frozenset({"BOX15", "BOX1220"})
-_POSITION_BUILDERS = frozenset({"flatPosition", "anti", "zeroGravity", "lounge", "tv", "m1", "m2"})
+_POSITION_BUILDERS = frozenset(
+    {"flatPosition", "anti", "zeroGravity", "lounge", "tv", "m1", "m2", "changePosition"}
+)
 _MOTOR_BUILDERS = frozenset(
     f"{part}{direction}"
     for part in ("head", "foot", "lumbar", "neckTilt")
@@ -1349,7 +1351,6 @@ class SleepysEliteAppController(RunningPosition):
 
     async def _send_position_value(self, axis: int, target: int) -> None:
         route = self._value_route(f"position_axis_{axis}", float(target))
-        self._position_started()
         await self._send_dynamic(route.builder, route.logical_values)
         self._targets[axis] = target
         self.forward_controller_state_updates(_target_key(axis)(target))

@@ -1150,7 +1150,7 @@ Okimat angles are `raw / max_raw × max_angle`, clamped:
 
 | App | A pressed Stop sends | Read in |
 |---|---|---|
-| CST products, Serenity, Tranquil, Restful, JobsAI, Customatic Z-Series, Rize Remedy II | Head up for 100 ms, then the two STOPs | The apps' spoken "stop": `headUp()`, then `delayStop(100)` in `FunctionActivity`. Nothing reaches that code in Rize Resident and Z-Series, and Nectar Move has none: they follow their sibling apps |
+| CST products, Serenity, Tranquil, Restful, JobsAI, Customatic Z-Series, Rize Remedy II | Head up, then STOP 200 and 300 ms after it | The apps' spoken "stop": `headUp()`, then `delayStop(100)` in `FunctionActivity`, whose `motorStop()` waits another 100 ms before each STOP. Nothing reaches that code in Rize Resident and Z-Series, and Nectar Move has none: they follow their sibling apps |
 | Independence | The same, for 120 seconds | The same |
 | Sleeptone | Back up, then STOP 200 ms later | The app's spoken "stop" |
 | Superior sleep, Rize Home | Head up and Head down together, then STOP | The apps' spoken "stop", `05 02 00 00 00 03 00` |
@@ -3307,7 +3307,7 @@ domains below.
 |---|---|---|
 | Movement and Memory A recall | Immediate frame, repeat every 100 ms while held; immediate STOP on up/cancel | Bounded cancellable held action; fresh-event STOP |
 | Other preset hold | 100 ms stream; release STOP only for U8/9 | Preserve U-dependent release, serialized by target |
-| Stop while a preset may run | No interrupt: nothing calls the app's `voiceStop` builders | BOX25: STOP, then `voiceStop`, `03 F0 07 00 00`. Star box and the other key boxes: Head up, then STOP. BOX15 and BOX1220: STOP |
+| Stop while a preset may run | No interrupt: nothing calls the app's `voiceStop` builders | BOX15 and BOX1220: STOP. Every other box: Head up, then STOP |
 | Flat | Starts on release, runs 600 ms; cleanup follows U; save/reset combination suppresses Flat | Expose the complete release-triggered operation |
 | Save/reset combination | Exact C frame starts immediately and streams through the 6 s local confirmation interval | Await bounded writes; preserve safety cleanup without claiming a device ACK |
 | Massage strength step | Single shot | Relative head/foot increase/decrease only |

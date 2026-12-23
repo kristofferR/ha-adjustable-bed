@@ -273,7 +273,9 @@ class CalmaController(CalmaUartController):
         await self._save(f"memory_{memory_num}")
 
     async def _save(self, preset: str) -> None:
+        cancel = self._coordinator.cancel_command
         await self._key(calma.PRESETS[preset], repeat=calma.SAVE_ATTEMPTS)
+        self._position_saved(cancel)
 
     async def _reset_memory(self) -> None:
         await self._key(calma.RESET_MEMORY, repeat=calma.SAVE_ATTEMPTS)

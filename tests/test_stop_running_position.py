@@ -10,22 +10,33 @@ import contextlib
 from collections.abc import AsyncGenerator, Awaitable, Callable
 from dataclasses import dataclass, field, replace
 from typing import Any
+from unittest.mock import AsyncMock, patch
 
 import pytest
 from bleak.exc import BleakError
 from freezegun import freeze_time
 
+from custom_components.adjustable_bed.beds.base import CONTROLLER_GESTURE_RELEASE
+from custom_components.adjustable_bed.beds.easy_rest import EasyRestController
+from custom_components.adjustable_bed.beds.okin_cb35 import OkinCB35Controller
+from custom_components.adjustable_bed.beds.rize_aviada import RizeAviadaController
 from custom_components.adjustable_bed.beds.sleepstar import SleepStarCommands
+from custom_components.adjustable_bed.beds.sleeptone import SleeptoneController
 from custom_components.adjustable_bed.beds.sleepys.app import SleepysEliteAppController
+from custom_components.adjustable_bed.beds.starcode.star_elevate import StarElevateController
 from custom_components.adjustable_bed.codec import okin_5a, okin_nframe
 from custom_components.adjustable_bed.errors import BedNotConnectedError
+from custom_components.adjustable_bed.paired_coordinator import PairedSideError
 from scripts import wire_inputs, wire_snapshot
+from tests.hold_lease_wire import virtual_clock
+from tests.test_shared_action_hardening import beds
 
 type Step = Callable[[Any], Awaitable[None]]
 
 STAR_STOP = okin_5a.command(0x0F)
 STAR_INTERRUPT = okin_5a.command(0x1F)
 STAR_HEAD_UP = okin_5a.command(0x00)
+LIFT_INTERRUPT = okin_5a.command(0x4F)
 WORD_STOP = okin_nframe.frame40(0)
 WORD_HEAD_UP = okin_nframe.frame40(1)
 BOX25_INTERRUPT = okin_nframe.position_target(7, 0)
@@ -120,7 +131,6 @@ async def head_up(controller: Any) -> None:
 INTERRUPTED = [
     pytest.param("starcode_m5x5", STAR, STAR_STOP, STAR_INTERRUPT, True, id="m5x5"),
     pytest.param("starcode_m1x12", STAR, STAR_STOP, STAR_INTERRUPT, True, id="m1x12"),
-    pytest.param("starcode_abm5_4:box25", {}, WORD_STOP, BOX25_INTERRUPT, False, id="m5x4-box25"),
     pytest.param("sleepys_box25:box25_star", {}, STAR_STOP, STAR_INTERRUPT, True, id="sleepys-star"),
     pytest.param(
         "sleepys_box25:box25_legacy", {}, WORD_STOP, BOX25_INTERRUPT, False, id="sleepys-box25"
@@ -150,6 +160,15 @@ async def test_the_star_table_interrupts_after_each_of_its_two_stops(
             sent = await made.sent(step)
             assert sent[-1] == (STAR_INTERRUPT if step is stop else STAR_STOP)
             assert await made.sent(stop) == [STAR_STOP, STAR_INTERRUPT] * 2
+
+
+async def test_stop_ends_the_elevate_lifts_flat_with_its_own_interrupt() -> None:
+    async with bed("star_elevate") as made:
+        # The app sends Flat once and no STOP, and the lift goes all the way down.
+        assert await made.sent(flat) == [okin_5a.command(0x46)]
+        for step in (stop, lambda lift: lift.move_head_stop()):
+            assert await made.sent(step) == [STAR_STOP, LIFT_INTERRUPT]
+        assert (await made.sent(head_up))[-1] == STAR_STOP
 
 
 @pytest.mark.parametrize(("scenario", "options", "ordinary", "interrupt", "idle"), INTERRUPTED)
@@ -224,6 +243,8 @@ TAPPED = [
     pytest.param("adjustable_bed:adjustable_bed_okin", {}, LONG_STOP, LONG_HEAD_UP, id="adjustable"),
     pytest.param("starcode_abm5_4:box25", STAR, STAR_STOP, STAR_HEAD_UP, id="m5x4-star"),
     pytest.param("starcode_abm5_4", {}, WORD_STOP, WORD_HEAD_UP, id="m5x4-box3633"),
+    # The app's library knows an interrupt for this box, but the app never calls it.
+    pytest.param("starcode_abm5_4:box25", {}, WORD_STOP, WORD_HEAD_UP, id="m5x4-box25"),
     pytest.param(
         "sleepys_elite_app", {"sleepys_elite_selector": "BOX24"},
         WORD_STOP, WORD_HEAD_UP, id="elite-box24",
@@ -286,3 +307,194 @@ async def test_stop_ends_a_position_with_a_motor_key(
         with pytest.raises((BleakError, BedNotConnectedError)):
             await made.sent(stop)
         assert made.recorder.events[-1][3] == ordinary
+
+
+@pytest.mark.parametrize(
+    ("scenario", "options"),
+    [
+        pytest.param(*case.values[:2], id=case.id)
+        for case in (*INTERRUPTED, *TAPPED)
+        if case.id != "rize_aviada"  # A lost write retires its proxy link.
+    ],
+)
+async def test_a_motor_key_that_never_left_ends_no_position(
+    scenario: str, options: dict[str, Any]
+) -> None:
+    async with bed(scenario, **options) as made:
+        await made.sent(flat)
+        ended = await made.sent(stop)
+        made.refused = set(made.controller.motor_frames) or {STAR_HEAD_UP, WORD_HEAD_UP}
+        with contextlib.suppress(BleakError, BedNotConnectedError):
+            await made.sent(head_up)
+        made.refused = set()
+        assert await made.sent(stop) == ended
+
+
+async def test_a_position_slider_the_app_never_sent_leaves_stop_alone() -> None:
+    async def slider(controller: Any) -> None:
+        await controller.set_position_target(0, 40)
+
+    async with bed("sleepys_elite_app:box25_star", sleepys_elite_selector="BOX25") as made:
+        with (
+            patch.object(made.controller, "_characteristic", side_effect=ConnectionError),
+            pytest.raises(ConnectionError),
+        ):
+            await made.sent(slider)
+        assert await made.sent(stop) == [WORD_STOP]
+        assert await made.sent(slider) == [okin_nframe.position_target(0, 40)]
+        assert await made.sent(stop) == [WORD_STOP, BOX25_INTERRUPT]
+
+
+async def save(controller: Any) -> None:
+    for spec in controller.controller_button_specs:
+        if spec.key == "ifit_save_zero_g":
+            await spec.press_fn(controller)
+            return
+    await controller.program_memory(1)
+
+
+# Beds whose save holds a recall key.
+SAVES = (
+    "superior_sleep:ss350:nordic",
+    "rize_home:remedy_iii",
+    "calma",
+    "easy_rest",
+    "starcode_abm5_4:box25",
+    "ifit",
+)
+
+
+@pytest.mark.parametrize("scenario", SAVES)
+async def test_a_save_that_holds_the_recall_key_recalls_only_when_cut_short(scenario: str) -> None:
+    async with bed(scenario, model=scenario in ("calma", "easy_rest")) as made:
+        idle = await made.sent(stop)
+        await made.sent(save)
+        assert await made.sent(stop) == idle
+        cancel = made.controller._coordinator.cancel_command
+        asyncio.get_running_loop().call_later(1, cancel.set)
+        with contextlib.suppress(asyncio.CancelledError):
+            await made.sent(save)
+        cancel.clear()
+        tap, *released = await made.sent(stop)
+        assert tap not in idle
+        assert released == idle
+
+
+@pytest.mark.parametrize("scenario", SAVES)
+async def test_a_save_that_loses_its_link_may_have_recalled(scenario: str) -> None:
+    async with bed(scenario, model=scenario in ("calma", "easy_rest")) as made:
+        client = made.controller.client
+        asyncio.get_running_loop().call_later(1, setattr, client, "is_connected", False)
+        with contextlib.suppress(BedNotConnectedError, ConnectionError):
+            await made.sent(save)
+        assert made.controller._coordinator.position_started_at is not None
+        client.is_connected = True
+
+
+async def held(controller: Any) -> None:
+    await controller.hold_control(controller.held_control_options[0], 300)
+
+
+@pytest.mark.parametrize(
+    ("scenario", "key"),
+    [
+        ("star_elevate", head_up),
+        ("star_elevate:adjustable_comfort_m1x12", head_up),
+        ("star_elevate:adjustable_comfort_m1x12", held),
+    ],
+)
+async def test_a_pair_reopens_the_lift_only_while_flat_may_run(scenario: str, key: Step) -> None:
+    async with bed(scenario) as made:
+        assert not made.controller.reconnect_for_explicit_stop
+        await made.sent(flat)
+        assert made.controller.reconnect_for_explicit_stop
+        await made.sent(key)
+        assert not made.controller.reconnect_for_explicit_stop
+
+
+async def test_the_cst_release_follows_the_key_as_in_the_app() -> None:
+    """The app calls motorStop 100 ms after Head up, which posts its STOPs 100 and 200 ms later."""
+    async with bed("okin_cst") as made:
+        await made.sent(flat)
+        assert await made.sent(stop) == [CST_HEAD_UP, CST_STOP, CST_STOP]
+        first, *rest = (at for at, _uuid, _kind, _data in made.recorder.events)
+        assert [round(at - first, 1) for at in rest] == [0.2, 0.3]
+
+
+@pytest.mark.parametrize("motor", [False, True])
+@pytest.mark.parametrize(
+    ("bed_type", "make", "topology"),
+    [
+        pytest.param(bed_type, make, topology, id=f"{bed_type}-{topology}")
+        for bed_type, make in (
+            ("rize_aviada", RizeAviadaController),
+            ("easy_rest", EasyRestController),
+            ("sleeptone", lambda side: SleeptoneController(side, "box24")),
+        )
+        for topology in ("sequential", "concurrent")
+    ],
+)
+async def test_a_pair_reopens_a_released_side_whose_position_may_still_run(
+    hass: Any, topology: str, motor: bool, bed_type: str, make: Callable[[Any], Any]
+) -> None:
+    async with beds(hass, topology=topology, connected=False) as made:
+        pair, side = made.pair, made.items[0]
+        assert pair is not None
+        side._bed_type = bed_type
+        controller = side._offline_controller = make(side)
+        controller.stop_all = AsyncMock()
+
+        async def connect(**kwargs: Any) -> bool:
+            if not side.is_connected:
+                assert await side.fake_connect(**kwargs)
+                side._controller = controller
+            return True
+
+        side.async_ensure_connected.side_effect = side.async_connect.side_effect = connect
+
+        async def press() -> None:
+            # A side that cannot take the STOP reports it, or has nothing to stop.
+            with contextlib.suppress(PairedSideError):
+                if motor:
+                    await pair.async_stop_motor(
+                        lambda ctrl: ctrl.stop_all(), "motor:*", side="left"
+                    )
+                else:
+                    await pair.async_stop_command(side="left")
+
+        with virtual_clock():
+            controller._position_started()
+            release = CONTROLLER_GESTURE_RELEASE.set(True)
+            await press()
+            CONTROLLER_GESTURE_RELEASE.reset(release)
+            controller.stop_all.assert_not_awaited()
+            await press()
+            controller.stop_all.assert_awaited_once()
+
+
+@pytest.mark.parametrize(
+    ("make", "released"),
+    [(OkinCB35Controller, [STAR_STOP] * 3), (StarElevateController, [STAR_STOP])],
+)
+async def test_a_failed_pair_movement_lets_go_without_a_stop(
+    hass: Any, make: Callable[[Any], Any], released: list[bytes]
+) -> None:
+    async with beds(hass, topology="concurrent") as made:
+        assert made.pair is not None
+        left, right = made.items
+        sent: list[bytes] = []
+        left.client.write_gatt_char = AsyncMock(
+            side_effect=lambda _char, data, **_kwargs: sent.append(bytes(data))
+        )
+        controller = left._controller = left._offline_controller = make(left)
+        controller._initialized = True
+
+        async def move(ctrl: Any) -> None:
+            if ctrl is not controller:
+                raise BleakError("refused")
+            controller._position_started()
+
+        with virtual_clock(), pytest.raises(PairedSideError):
+            await made.pair.async_execute_controller_command(move)
+        assert sent == released
+        assert right.client is not None

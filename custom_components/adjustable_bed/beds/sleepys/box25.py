@@ -165,6 +165,30 @@ class SleepysBox25Controller(RunningPosition):
     _FEET_MAX_ANGLE: float = 100.0
     _LUMBAR_MAX_ANGLE: float = 100.0
 
+    position_frames = frozenset(
+        (
+            Box25Commands.STAR_PRESET_FLAT,
+            Box25Commands.STAR_PRESET_TV,
+            Box25Commands.STAR_PRESET_ZERO_GRAVITY,
+            Box25Commands.STAR_PRESET_ANTI_SNORE,
+            Box25Commands.STAR_PRESET_LOUNGE,
+            *Box25Commands.STAR_MEMORY_PRESETS,
+            *(star.position_target(zone, target) for zone in range(3) for target in range(101)),
+        )
+    )
+    motor_frames = frozenset(
+        (
+            Box25Commands.HEAD_UP,
+            Box25Commands.HEAD_DOWN,
+            Box25Commands.FOOT_UP,
+            Box25Commands.FOOT_DOWN,
+            Box25Commands.LUMBAR_UP,
+            Box25Commands.LUMBAR_DOWN,
+            Box25Commands.NECK_TILT_UP,
+            Box25Commands.NECK_TILT_DOWN,
+        )
+    )
+
     @property
     def execution(self) -> ExecutionCapabilities:
         """The Sleepy's app refreshes a held motor key until release on both dialects (#483)."""
@@ -511,7 +535,6 @@ class SleepysBox25Controller(RunningPosition):
             raise ValueError(f"Unknown motor: {motor}")
 
         pos = max(0, min(100, int(position)))
-        self._position_started()
         await self._write_motor_command(star.position_target(zone, pos))
         await self.follow_autonomous_move()
 
@@ -525,10 +548,6 @@ class SleepysBox25Controller(RunningPosition):
         """Send motor stop command with a fresh cancel event."""
         stop_event = asyncio.Event()
         await self.write_command(Box25Commands.MOTOR_STOP, cancel_event=stop_event)
-
-    async def _move_with_stop(self, command: bytes) -> None:
-        self._position_ended()
-        await super()._move_with_stop(command)
 
     async def move_head_up(self) -> None:
         await self._move_with_stop(Box25Commands.HEAD_UP)
@@ -630,7 +649,6 @@ class SleepysBox25Controller(RunningPosition):
         # of the arm frames before it stays the error the user sees.
         # Fresh cancel event so a pending Stop All can't suppress the commit
         # packet — without it the preset never executes.
-        self._position_started()
         async with self.releasing(
             lambda: self.write_command(
                 Box25Commands.STAR_PRESET_TERMINATOR, cancel_event=asyncio.Event()
@@ -849,6 +867,12 @@ class SleepysBox25LegacyController(SleepysBox25Controller):
     """
 
     profile = SLEEPYS_BOX25_LEGACY
+    position_frames = frozenset(
+        _translate_star_to_legacy(frame) for frame in SleepysBox25Controller.position_frames
+    )
+    motor_frames = frozenset(
+        _translate_star_to_legacy(frame) for frame in SleepysBox25Controller.motor_frames
+    )
 
     async def stop_all(self) -> None:
         # A position frame could move a bed that stands still.

@@ -11,6 +11,7 @@ import contextlib
 from collections.abc import Awaitable, Callable
 from typing import Any, ClassVar
 
+from ..command_scheduler import PAIRED_CLEANUP_STOP
 from .base import CONTROLLER_GESTURE_RELEASE, BedController
 from .cancellation import settled
 
@@ -49,24 +50,33 @@ class RunningPosition(BedController):
     def _position_ended(self) -> None:
         self._coordinator.position_started_at = None
 
+    def _position_saved(self, cancel: asyncio.Event) -> None:
+        """A recall key held until the bed saves with it moves nothing. Cut short, it recalls."""
+        if not cancel.is_set():
+            self._position_ended()
+
     @property
     def _position_may_run(self) -> bool:
+        """Whether this Stop has a position to end. Letting go of a key never does."""
         started = self._coordinator.position_started_at
         return (
             started is not None
             and asyncio.get_running_loop().time() - started < self.position_window_s
+            and not only_releases()
         )
 
     @property
     def reconnect_for_explicit_stop(self) -> bool:
         """A position runs on when a pair closes this side's link."""
-        return self._position_may_run and not CONTROLLER_GESTURE_RELEASE.get()
+        return self._position_may_run
 
     async def _write_gatt_with_retry(
         self, char_uuid: str, command: bytes, *args: Any, **kwargs: Any
     ) -> None:
-        kwargs["on_submit"] = _both(self._frame_submitted, command, kwargs.get("on_submit"))
-        kwargs["on_write"] = _both(self._frame_written, command, kwargs.get("on_write"))
+        # A caller's own transport write can still refuse the frame, so that caller reports it.
+        if kwargs.get("write_operation") is None:
+            kwargs["on_submit"] = _both(kwargs.get("on_submit"), self._frame_submitted, command)
+        kwargs["on_write"] = _both(kwargs.get("on_write"), self._frame_written, command)
         await super()._write_gatt_with_retry(char_uuid, command, *args, **kwargs)
 
     async def _press_then_stop(self, tap: _Send, stop: _Send) -> None:
@@ -95,7 +105,15 @@ class RunningPosition(BedController):
         (#372). If a recall never got its release, this STOP starts it, so the
         interrupt has to follow.
         """
+        if only_releases():
+            await stop()
+            return
         await settled(_send_both(stop, interrupt))
+
+
+def only_releases() -> bool:
+    """Whether this STOP lets a key go: a card's, or a pair's after a failed movement."""
+    return CONTROLLER_GESTURE_RELEASE.get() or PAIRED_CLEANUP_STOP.get() is not None
 
 
 async def _send_both(first: _Send, second: _Send) -> None:
@@ -110,11 +128,11 @@ async def _send_both(first: _Send, second: _Send) -> None:
 
 
 def _both(
-    note: Callable[[bytes], None], frame: bytes, then: Callable[[], None] | None
+    first: Callable[[], None] | None, note: Callable[[bytes], None], frame: bytes
 ) -> Callable[[], None]:
     def call() -> None:
+        if first is not None:
+            first()  # It can still refuse the frame.
         note(frame)
-        if then is not None:
-            then()
 
     return call

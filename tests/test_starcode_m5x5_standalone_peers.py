@@ -339,7 +339,9 @@ async def test_pending_individual_admission_preserves_cleanup_and_stop(
         else:
             # Flat runs on by itself, so its cleanup also interrupts the beds.
             assert {frame for _, frame in after} == {
-                bytes.fromhex("5a010310300fa5"), bytes.fromhex("5a010310301fa5")
+                bytes.fromhex("5a010310300fa5"),
+                bytes.fromhex("5a010310301fa5"),
+                bytes.fromhex("5a010310304fa5"),
             }
         assert {
             address for address, frame in after if frame == bytes.fromhex("5a010310300fa5")

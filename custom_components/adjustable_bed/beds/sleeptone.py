@@ -76,10 +76,6 @@ class SleeptoneController(ProfileExecution[OkinNFrameProfile], OkinUartControlle
     def control_characteristic_uuid(self) -> str:
         return app.TRANSPORTS[self.route].write
 
-    @property
-    def reconnect_for_explicit_stop(self) -> bool:
-        return False
-
     def _gatt_roles(
         self, client: BleakClient
     ) -> tuple[BleakGATTCharacteristic, BleakGATTCharacteristic] | None:

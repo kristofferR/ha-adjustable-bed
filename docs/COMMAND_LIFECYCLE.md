@@ -73,8 +73,9 @@ ahead of it, and what happens when the bed cannot be reached.
   also what sets a recalled position moving, so the interrupt goes last. Where the
   app has none, Stop taps a motor key first and the STOP lets it go. The tap, and
   an interrupt that could move a bed standing still, go out only within 45 seconds
-  of a recall that no motor key has followed. A hold's release, a save and closing
-  the link never interrupt. A pair reconnects a side for Stop in the same window.
+  of a recall that no motor key has followed. A hold's release, the release after a
+  pair's failed movement, a save and closing the link never interrupt. A pair
+  reconnects a side for Stop in the same window.
 - A movement fails when its STOP or release could not be sent, also when the
   link dropped before it went out. A movement that failed by itself reports its
   own error instead. Letting go of a hold sends no STOP of its own, so a lost

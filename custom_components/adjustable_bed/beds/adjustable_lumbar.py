@@ -46,7 +46,7 @@ from .builder import BuildContext
 from .cancellation import settled
 from .catalog_buttons import as_save
 from .entity_specs import ControllerButtonSpec, MotorCommandCallable, MotorControlSpec
-from .running_position import RunningPosition
+from .running_position import RunningPosition, only_releases
 
 if TYPE_CHECKING:
     from bleak.backends.characteristic import BleakGATTCharacteristic
@@ -583,7 +583,7 @@ class AdjustableLumbarController(
         key go, so a motor key ends the position there.
         """
         if self._table == "35_22_01":
-            await self._release(interrupt=True)
+            await self._release(interrupt=not only_releases())
             return
         await self._press_then_stop(
             lambda: self.write_command(self._frame("head_up"), cancel_event=asyncio.Event()),
@@ -659,6 +659,10 @@ class AdjustableLumbarController(
 class AdjustableBedAppController(AdjustableLumbarController):
     """Adjustable bed 1.2.1 app route, sharing the proven transport, gestures and release."""
 
+    motor_frames = AdjustableLumbarController.motor_frames | {
+        PROFILES["35_22_01"].frames[action] for action in VOICE_MOTORS
+    }
+
     def __init__(
         self,
         coordinator: AdjustableBedCoordinator,
@@ -733,7 +737,6 @@ class AdjustableBedAppController(AdjustableLumbarController):
 
     async def _voice_move(self, action: str, duration_ms: int) -> None:
         """Bound the app's otherwise unbounded speech movement, then release."""
-        self._position_ended()
         try:
             await self.write_command(self._frame("voice_stop"))
             if self._table == "35_22_01":

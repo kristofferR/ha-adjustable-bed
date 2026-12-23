@@ -777,7 +777,8 @@ def _expected_sequence(row: dict[str, Any], dialect: str, profile: str) -> list[
         if action == "elevation interrupt":
             return [normal_packet(0x0310304F, "star")]
         if action == "elevation STOP":
-            return [stop]
+            # Stop only lets a key go; a pressed Stop also interrupts a running Flat.
+            return [stop, normal_packet(0x0310304F, "star")]
         return [okin_5a.WAKE]
 
     stop = normal_packet(0x0310300F, "star") if dialect == "star" else normal_packet(0, "legacy")

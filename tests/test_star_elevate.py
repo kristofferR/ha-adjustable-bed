@@ -142,6 +142,9 @@ async def test_adjustable_m5x5_elevate_vectors(
         # Held until release, then the shared STOP; flat sends no STOP.
         assert frames == [expected, StarElevateCommands.STOP]
         assert mock_write.await_args_list[0].kwargs["repeat_count"] >= 1
+    elif case["action"] == "stop":
+        # The app's Stop only lets a key go, so a pressed Stop also interrupts a running Flat.
+        assert frames == [expected, StarElevateCommands.INTERRUPT]
     else:
         assert frames == [expected]
 
