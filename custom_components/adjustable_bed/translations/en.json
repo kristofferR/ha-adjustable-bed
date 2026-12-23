@@ -3631,6 +3631,15 @@
       "massage_all_off": {
         "name": "Massage off"
       },
+      "linak_massage_power_both": {
+        "name": "Massage power"
+      },
+      "linak_massage_power_back": {
+        "name": "Back massage power"
+      },
+      "linak_massage_power_legs": {
+        "name": "Legs massage power"
+      },
       "massage_all_toggle": {
         "name": "Massage toggle"
       },

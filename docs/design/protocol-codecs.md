@@ -1047,6 +1047,11 @@ persistence, primary ownership, ordered HA pairing and the complete alarm write
 sequence without an application ACK wait. Source-complete does not mean hardware
 verified. See the [Tempur profile](../beds/linak.md#tempur-relax-control).
 
+AA Control My Bed 4.0.5 and Tempur Relax Control 2.2.0 are older apps for the
+same beds. `codec/linak.py` reproduces every frozen frame of both, so they extend
+the choices of their current versions instead of adding their own. Where an older
+app differs only in timing or release, the current version's behavior stays.
+
 ## Froli Control
 
 Froli Control 0.23 (20) reproduces its 48 frozen builder literals and both memory
