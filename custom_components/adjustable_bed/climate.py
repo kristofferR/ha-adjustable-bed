@@ -5,6 +5,7 @@ from __future__ import annotations
 import logging
 from collections.abc import Callable, Coroutine
 from dataclasses import dataclass
+from functools import partial
 from typing import TYPE_CHECKING, Any
 
 from homeassistant.components.climate import (
@@ -23,6 +24,7 @@ from homeassistant.core import HomeAssistant, callback
 from .card import CARD_CLIMATE
 from .controller_state import AnyStateKey, ControllerState, StateKey, sided
 from .entity import AdjustableBedEntity
+from .entity_discovery import async_setup_dynamic_entities, reconciles_on_link
 from .entity_runtime import EntityRuntime, named_for_side, own_sides
 from .entity_sweep import PlatformEntities, records_entities
 from .errors import invalid
@@ -179,12 +181,13 @@ async def async_setup_entry(
     async_add_entities: PlatformEntities,
 ) -> None:
     """Set up Adjustable Bed climate entities."""
-    coordinator = entry_runtime(hass, entry.entry_id)
-    async_add_entities([
-        entity
-        for runtime in entity_runtimes(coordinator)
-        for entity in _climate_entities_for(hass, runtime)
-    ])
+    for runtime in entity_runtimes(entry_runtime(hass, entry.entry_id)):
+        if reconciles_on_link(runtime.capability_controller):
+            async_setup_dynamic_entities(
+                entry, runtime, async_add_entities, partial(_climate_entities_for, hass, runtime)
+            )
+        else:
+            async_add_entities(_climate_entities_for(hass, runtime))
 
 
 def _climate_entities_for(

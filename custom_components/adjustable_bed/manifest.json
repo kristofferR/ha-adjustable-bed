@@ -165,6 +165,9 @@
       "service_uuid": "ffffd1fd-388d-938b-344a-939d1f6efee0"
     },
     {
+      "service_data_uuid": "0000fec5-0000-1000-8000-00805f9b34fb"
+    },
+    {
       "manufacturer_id": 89
     },
     {
@@ -452,6 +455,9 @@
       "local_name": "AORM*"
     },
     {
+      "local_name": "APEX BLE Bedding*"
+    },
+    {
       "local_name": "APR[MN]*"
     },
     {
@@ -501,6 +507,9 @@
     },
     {
       "local_name": "ATs-*"
+    },
+    {
+      "local_name": "AUPING_CM*"
     },
     {
       "local_name": "AUR[MN]*"
@@ -1049,6 +1058,12 @@
     },
     {
       "local_name": "DFR[MN]*"
+    },
+    {
+      "local_name": "DG+*"
+    },
+    {
+      "local_name": "DG-*"
     },
     {
       "local_name": "DGR[MN]*"
@@ -1971,6 +1986,18 @@
     },
     {
       "local_name": "KZRN*"
+    },
+    {
+      "local_name": "King-IK*"
+    },
+    {
+      "local_name": "King-IS*"
+    },
+    {
+      "local_name": "King-WK*"
+    },
+    {
+      "local_name": "King-WS*"
     },
     {
       "local_name": "KsB[Tt]*",
@@ -4592,6 +4619,18 @@
       "local_name": "kUk[aA] [sS]8*"
     },
     {
+      "local_name": "king-ik*"
+    },
+    {
+      "local_name": "king-is*"
+    },
+    {
+      "local_name": "king-wk*"
+    },
+    {
+      "local_name": "king-ws*"
+    },
+    {
       "local_name": "ksB[Tt]*",
       "connectable": true
     },
@@ -4631,6 +4670,9 @@
     },
     {
       "local_name": "l22*"
+    },
+    {
+      "local_name": "lenart-wallbed*"
     },
     {
       "local_name": "limos*"

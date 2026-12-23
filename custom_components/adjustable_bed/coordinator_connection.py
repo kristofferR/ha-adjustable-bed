@@ -148,13 +148,13 @@ from .const import (
     IDLE_DISCONNECT_KEEP_CONNECTED,
     IFLEX_RECEIVER_KEYS,
     JIECANG_MOTION_APPS,
-    KEESON_VARIANT_SIALIY,
     LOWRIDER_CODEC_BED_TYPES,
     MOTECK_ADAPTER_BED_TYPES,
     OKIMAT_SERVICE_UUID,
     OKIN_GATEWAY_APP_TYPES,
     OKIN_KEY_REMOTE_BED_TYPES,
     OKIN_LEGACY_REMOTE_BED_TYPES,
+    ORE_CHECKED_VARIANTS,
     PAIRLINK_ROLE_PERIPHERAL,
     PV20_BED_TYPES,
     SONIC_RECEIVER_TYPES,
@@ -371,8 +371,11 @@ class _ConnectSession:
     async def async_record_verified_bond(self) -> None:
         await self._coordinator._async_record_verified_bond(self._attempt_details)
 
-    def persist_capability_snapshot(self) -> None:
-        self._coordinator._persist_capability_snapshot()
+    def persist_capability_snapshot(self, *, reconcile: bool = False) -> None:
+        coordinator = self._coordinator
+        coordinator._persist_capability_snapshot()
+        if reconcile and coordinator._link_ready and coordinator._reconciles_persistent_entities():
+            coordinator._schedule_pending_capability_reload()
 
     def store_device_info(
         self, manufacturer: str | None, model: str | None, *, update_registry: bool = False,
@@ -957,7 +960,7 @@ class CoordinatorConnectionMixin:
             or is_okin_key_remote
             or self._is_dr_oz_profile()
             or self._bed_type in (BED_TYPE_AVOCADO_2, BED_TYPE_AVOCADO_PLUS)
-            or self._protocol_variant == KEESON_VARIANT_SIALIY
+            or self._protocol_variant in ORE_CHECKED_VARIANTS
             or self._bed_type in (
                 BED_TYPE_ADJUSTABLE_LIFT_BED, BED_TYPE_AEROFLEX_BED, BED_TYPE_AMINACH_CONTROL, BED_TYPE_AXIS, BED_TYPE_BEYOSA,
                 BED_TYPE_CHEERS_SMART_BUTLER, BED_TYPE_DEWERT_SMART_REMOTE,
@@ -1746,7 +1749,7 @@ class CoordinatorConnectionMixin:
                     is_svenson = svenson.is_route(self._bed_type, self._protocol_variant)
                     axisdrive = is_axisdrive(self.entry.data)
                     app_checks_gatt = (
-                        self._bed_type in (BED_TYPE_AI_MATTRESS, BED_TYPE_SENSAI) or dr_oz or is_svenson or axisdrive or self._protocol_variant == KEESON_VARIANT_SIALIY
+                        self._bed_type in (BED_TYPE_AI_MATTRESS, BED_TYPE_SENSAI) or dr_oz or is_svenson or axisdrive or self._protocol_variant in ORE_CHECKED_VARIANTS
                         or self._bed_type in (BED_TYPE_AVOCADO_2, BED_TYPE_AVOCADO_PLUS)
                     )
                     disable_cache = receiver is not None or bed_requires_pairing or app_checks_gatt or self._bed_type in (
@@ -3640,6 +3643,17 @@ class CoordinatorConnectionMixin:
             # _on_disconnect, which may not fire after a clean disconnect).
             self._last_disconnected = datetime.now(UTC)
             self._notify_connection_state_change(False)
+        # The live controller may be gone: a link can drop while this waits for a lock.
+        remembered = self.capability_controller
+        if (
+            remembered is not None
+            and remembered.owes_stop is True
+            and reason in ("idle_timeout", "intentional")
+            and not self._shutting_down
+        ):
+            self._reconnect_timer = self.hass.loop.call_later(
+                self._auto_reconnect_delay(), self._schedule_auto_reconnect
+            )
         self._schedule_pending_capability_reload()
         if cancelled is not None:
             raise cancelled

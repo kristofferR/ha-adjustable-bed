@@ -36,6 +36,7 @@ from .const import (
     connection_gated_by_bond,
     requires_pairing,
 )
+from .diagnostic_payloads import PRIVATE_COMPANIES
 from .support_logs import DATA_SUPPORT_LOGS
 
 if TYPE_CHECKING:
@@ -187,7 +188,9 @@ async def _get_bluetooth_info(
             "rssi": getattr(service_info, "rssi", None),
             "service_uuids": [str(uuid) for uuid in service_uuids],
             "manufacturer_data": {
-                str(k): bytes(v).hex() for k, v in manufacturer_data.items() if k != 0xFFF0
+                str(k): bytes(v).hex()
+                for k, v in manufacturer_data.items()
+                if k not in PRIVATE_COMPANIES
             },
             "service_data": {str(k): bytes(v).hex() for k, v in service_data.items()},
             "connectable": service_info_connectable,

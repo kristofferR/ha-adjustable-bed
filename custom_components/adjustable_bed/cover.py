@@ -60,6 +60,7 @@ class AdjustableBedCoverEntityDescription(CoverEntityDescription):
     reconnect_direction_state: StateKey[bool] | None = None
     stop_only_state: AnyStateKey | None = None
     opens_only: bool = False
+    single_press: bool = False
 
 
 # Note: For Linak beds:
@@ -312,6 +313,7 @@ def _build_cover_description(
         reconnect_direction_state=spec.reconnect_direction_state,
         stop_only_state=spec.stop_only_state,
         opens_only=spec.opens_only,
+        single_press=spec.single_press,
     )
 
 
@@ -445,6 +447,8 @@ class AdjustableBedCover(AdjustableBedEntity, CoverEntity):
                 attributes["hold_release_button_key"] = hold.release_button_key
         elif self.entity_description.stop_scope is not None:
             attributes["held_stop_scope"] = self.entity_description.stop_scope
+        if self.entity_description.single_press:
+            attributes["single_press"] = True
         return attributes
 
     @property

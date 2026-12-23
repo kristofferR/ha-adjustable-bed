@@ -30,7 +30,7 @@ from .adapter import (
 from .address_lock import async_get_connect_lock
 from .beds.kaidi.protocol import extract_kaidi_advertisement, kaidi_advertisement_to_dict
 from .bluetooth_transport import async_last_advertised_name
-from .codec import adaptiq, aireloom_adapt, auto_pilot_2, cnzxa
+from .codec import adaptiq, aireloom_adapt, auping, auto_pilot_2, cnzxa
 from .codec import ativita as ativita_codec
 from .codec import fitbed as fitbed_codec
 from .codec import heka as heka_codec
@@ -40,6 +40,7 @@ from .codec import shus as shus_codec
 from .codec import sleep_assistant as sleep_assistant_codec
 from .codec import smartlife as smartlife_codec
 from .codec import tec_moon as tec_moon_codec
+from .codec import zleep as zleep_codec
 from .codec.keeson import parse_json_indication
 from .codec.smart_zone_bed import PumpIdRedactor
 from .const import (
@@ -91,6 +92,7 @@ from .profiles import (
     bryte,
     ergo_wellness,
     heka,
+    king_care,
     sensai,
     smart_zone_bed,
     smartlife,
@@ -115,7 +117,11 @@ _LOGGER = logging.getLogger(__name__)
 _PRIVATE_CHARACTERISTICS = {
     *SLEEPTRACKER_SECRET_CHARACTERISTICS,
     *aireloom_adapt.PRIVATE,
+    *auping.PRIVATE,
     *auto_pilot_2.PRIVATE,
+    # King Care's wrapped alarms and sleep records. Its plain route is Smartlife's channel.
+    king_care.WRAPPED.notify,
+    king_care.WRAPPED.write,
     COMFORT_MOTION_BTNAME_CHAR_UUID,
     COMFORT_MOTION_LIERDA3_BTNAME_CHAR_UUID,
 }
@@ -936,6 +942,7 @@ class BLEDiagnosticRunner:
                     uuid == heka.IO
                     and (heka_codec.private(bytes(value)) or fitbed_codec.private(bytes(value)))
                 )
+                or self._private_property_channel(uuid)
                 or uuid == smartlife.CHANNEL
                 or (uuid == tec_moon_codec.NOTIFY and tec_moon_codec.private(bytes(value)))
                 or self._private_iobed_value(bytes(value), smartlife_codec.PrivateText())
@@ -1285,6 +1292,10 @@ class BLEDiagnosticRunner:
                         err,
                     )
 
+    def _private_property_channel(self, uuid: str) -> bool:
+        """Sleep readings share these channels. A controller filters its own messages first."""
+        return uuid in zleep_codec.ROLES.values() and not self._using_coordinator_connection
+
     def _private_mattress_value(self, uuid: str) -> bool:
         if self._aireloom_capture and (uuid in aireloom_adapt.SERVICES or uuid in auto_pilot_2.PRIVATE or uuid in DEVICE_INFO_CHARS.values()):
             return True
@@ -1314,6 +1325,7 @@ class BLEDiagnosticRunner:
                 uuid == heka.IO
                 and (heka_codec.private(payload) or fitbed_codec.private(payload))
             )
+            or self._private_property_channel(uuid)
             or self._private_bryte_channel(uuid)
             or uuid == smartlife.CHANNEL
             or (uuid == tec_moon_codec.NOTIFY and tec_moon_codec.private(payload))

@@ -1,0 +1,37 @@
+{
+  "layouts": {
+    "orthowell_letters": {
+      "services": {
+        "0000ffe0-0000-1000-8000-00805f9b34fb": ["0000ffe1-0000-1000-8000-00805f9b34fb"]
+      },
+      "properties": {
+        "0000ffe1-0000-1000-8000-00805f9b34fb": ["write", "notify"]
+      }
+    },
+    "orthowell_channels": {
+      "services": {
+        "0000ffe0-0000-1000-8000-00805f9b34fb": ["0000ffe1-0000-1000-8000-00805f9b34fb", "0000ffe2-0000-1000-8000-00805f9b34fb"]
+      },
+      "properties": {
+        "0000ffe1-0000-1000-8000-00805f9b34fb": ["write"],
+        "0000ffe2-0000-1000-8000-00805f9b34fb": ["notify"]
+      }
+    }
+  },
+  "scenarios": {
+    "ortho_well": {
+      "bed_type": "ortho_well", "layout_id": "orthowell_letters",
+      "factory_kwargs": {"device_name": "DG-A1B2C3D4E5F6"}
+    },
+    "orthowell_smart": {
+      "bed_type": "orthowell_smart", "protocol_variant": "dg_plus", "layout_id": "orthowell_channels",
+      "entry_data": {"protocol_variant": "dg_plus"},
+      "factory_kwargs": {"device_name": "DG+A1B2C3D4E5F6"}
+    },
+    "orthowell_smart:dg_minus": {
+      "bed_type": "orthowell_smart", "protocol_variant": "dg_minus", "layout_id": "orthowell_letters",
+      "entry_data": {"protocol_variant": "dg_minus"},
+      "factory_kwargs": {"device_name": "DG-A1B2C3D4E5F6"}
+    }
+  }
+}
