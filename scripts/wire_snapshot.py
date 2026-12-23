@@ -2702,6 +2702,8 @@ async def _build(scenario: Scenario, client: Any, *, zone: str = "UTC") -> Any:
         coordinator.operation_lock = coordinator._command_lock
     coordinator.disable_angle_sensing = env.get("disable_angle_sensing", True)
     coordinator.reconnect_on_disconnect = env.get("reconnect_on_disconnect", False)
+    if "address" in env:
+        coordinator.address = client.address = env["address"]
     if "entry_state" in env:
         coordinator.entry.state = env["entry_state"]
     if "device_name" in env:

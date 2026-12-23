@@ -65,9 +65,17 @@ class ControllerState(dict[str, object]):
         return super().__getitem__(key)
 
 
-def sided[T](key: StateKey[T], side: str | None) -> StateKey[T]:
+@overload
+def sided[T](key: StateKey[T], side: str | None) -> StateKey[T]: ...
+@overload
+def sided(key: AnyStateKey, side: str | None) -> AnyStateKey: ...
+def sided(key: AnyStateKey, side: str | None) -> AnyStateKey:
     """Return ``key`` scoped to one side (``<key>_<side>``), or ``key`` for none."""
-    return key if side is None else StateKey[T](f"{key}_{side}")
+    if side is None:
+        return key
+    if isinstance(key, StateKey):
+        return StateKey[object](f"{key}_{side}")
+    return AnyStateKey(f"{key}_{side}")
 
 
 def sided_updates[T](

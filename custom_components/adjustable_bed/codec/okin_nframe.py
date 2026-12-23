@@ -512,11 +512,6 @@ def schedule_step(slot: int, step: int, delay_ticks: int, command: int, duration
     return bytes.fromhex(f"0b0d{slot:02d}{step:02d}{delay_ticks:08x}{command:08x}{duration:02x}")
 
 
-def wrapped_setting(record: bytes) -> bytes:
-    """Wrap a setting record in Shuda's fixed 05 02 envelope and zero suffix."""
-    return b"\x05\x02" + record + b"\x00"
-
-
 @dataclass(frozen=True, slots=True)
 class ShortAlarmReport:
     """The five model fields in the 10-byte Shuda alarm reply."""

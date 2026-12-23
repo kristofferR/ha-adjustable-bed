@@ -5,7 +5,7 @@ from __future__ import annotations
 import asyncio
 import logging
 from collections.abc import Callable, Coroutine, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING, Final
 
 from bleak.exc import BleakError
@@ -539,7 +539,7 @@ class SimmonsBlueController(ProfileExecution[OkinNFrameProfile], OkinNFrameContr
                 1,
             )
             if previous is None
-            else app.AlarmRecord(alarm.slot, 0, 9, previous.hour, previous.minute, 0)
+            else replace(previous, enabled=0)
         )
 
         def still_current() -> None:

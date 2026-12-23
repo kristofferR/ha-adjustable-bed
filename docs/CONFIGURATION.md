@@ -577,6 +577,7 @@ actions; its bounded `hold_control` behavior has separate timing in the
 | Sono Quality app | `sono_quality` | 1 | 300 ms |
 | Spirit Adaptix / Swiss Sense app | `swiss_sense` | 17 | 60 ms |
 | stawett Remote and PM Control apps | `stawett_remote` | 10 | 60 ms |
+| SUTA (Intretech) app | `suta_intretech` | 1 | 300 ms |
 | SUTA Smart Home app | `suta` | 7 | 150 ms |
 | Sven & Son app | `sven` | 1 | 50 ms |
 | Swissflex / Grand Luxe | `swissflex` | 4 | 90 ms |
@@ -970,6 +971,7 @@ app, separate the beds, Reconfigure that bed, then combine them again.
 | Stareep | Choose the [model and Stareep app version](beds/stareep.md#choosing-a-profile), then confirm that the selected address controls a standalone bed. |
 | Super Colchones | Choose **Super Colchones app · Richmat**, then **AFEG302** or **AFEG350**. Choose the product printed on your bed; Bluetooth discovery cannot identify it. See [Super Colchones](beds/richmat.md#super-colchones). |
 | Superior sleep | Choose **SS350** or **SS650**, then the **Exact Bluetooth name**. A case-sensitive `BLE` prefix selects the 1000 route; other named beds use Nordic UART. Each side of a two-receiver pair owns its own product/name. See [Superior sleep](beds/okin-nframe.md#superior-sleep-ss350--ss650). |
+| SUTA (Intretech) | Choose the model layout (`200i`/`i200`, `500i`, `800l`, `800h`, `900i`) or **Automatic** (resolved from the Bluetooth name), and optionally enter a six-digit Bluetooth PIN for `A4:0D:BC` receivers (blank uses factory default `123456`). See [SUTA (Intretech)](beds/suta-intretech.md). |
 | Sven & Son | Choose Classic (200S), Harmony (300S), Bliss (400S), Platinum (500S), or Not sure. This model selects the actuators and light control; Bluetooth names do not select it. See [Sven & Son](beds/richmat.md#sven--son). |
 | Symphony Sleep Sense | [Symphony setup](beds/okin-soundwave.md#symphony-sleep-sense): choose the product the app shows. Split-Head and KGD-SHQ/SHK beds offer Left and Right controls; each bed of a combined pair keeps its own app choices. |
 | Takeda Colchões | Choose the [Takeda Colchões app](beds/ativita.md#takeda-colchões) and Bluetooth address. The bed reports the available controls. |
