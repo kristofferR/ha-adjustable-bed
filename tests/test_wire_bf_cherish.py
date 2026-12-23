@@ -193,8 +193,10 @@ def test_app_frames_and_releases(sid: str, instant: int) -> None:
         (0, "e5fe1621000006df" if cherish else "e5fe1601000009fc"),
         (7, stop),
     ]
-    # BF's long-save preserves the shared click count of one. The next tap stops.
-    assert writes["memory_recall_2"] == [(0, "e5fe1621000006df" if cherish else BF_STOP)]
+    # A tap after a save recalls the saved position, where BF's own click count would stop.
+    assert writes["memory_recall_2"] == [
+        (0, "e5fe1621000006df" if cherish else "e5fe1601000009fc")
+    ]
     for end, deadline, count, cleanup in (
         ("expire", 2000, 11, [(2007, RELEASE)]),
         ("stop", 1375, 7, [(1375, RELEASE), (1382, RELEASE), (1389, stop)]),
