@@ -709,7 +709,7 @@ class PowersBeddingController(KeesonController):
             alarm_reply = app.is_alarm(link.route, raw)
             # P1 has no header and the app parses only while viewing its alarm tab.
             if alarm_reply:
-                parsed = app.parse_alarm(link.route, raw, self._alarm)
+                parsed = app.parse_alarm(link.route, raw)
                 if parsed is not None:
                     self._alarm = parsed
                     valid = 0 <= parsed.hour <= 23 and 0 <= parsed.minute <= 59

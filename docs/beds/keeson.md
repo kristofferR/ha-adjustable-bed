@@ -8602,12 +8602,12 @@ alarm reply cannot stop a later movement.
 #### Notifications
 
 P1 alarm replies have no header test, require ten bytes, and use signed time
-fields. Its `FF` weekday reply means disabled even though an all-days write
-uses that value. P2 recognizes `ED 80 03` alarms and retains previously selected
-wake modes; P3 recognizes `A5 0C` and clears old modes. Short replies are
-ignored safely. P2/P3 massage parsers retain the source's signed arithmetic and
-show level and timer indicators. Those indicators are not measured countdowns.
-No route reports measured motor position, battery or other bed sensors.
+fields. Its `FF` weekday reply means disabled even though an all-days write uses
+that value. P2 recognizes `ED 80 03` alarms and P3 recognizes `A5 0C`; each
+reply names one wake action. Short replies are ignored safely. P2/P3 massage
+parsers retain the source's signed arithmetic and show level and timer
+indicators. Those indicators are not measured countdowns. No route reports
+measured motor position, battery or other bed sensors.
 
 Raw route and alarm fields stay in diagnostics. State set by P1 commands is
 assumed state, cleared on disconnect. No checksum validation, receive

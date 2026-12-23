@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+from datetime import datetime
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock
 
@@ -17,6 +18,7 @@ from custom_components.adjustable_bed import const
 from custom_components.adjustable_bed.alarm import AlarmRequest
 from custom_components.adjustable_bed.beds.keeson.powersbedding import (
     LEVEL,
+    WAKE,
     PowersBeddingController,
 )
 from custom_components.adjustable_bed.codec import keeson as codec
@@ -29,6 +31,7 @@ from scripts.wire_snapshot import FakeClock, FakeServices, virtual_time
 from tests.test_controller_contract import _FactoryCoordinator
 
 MANUFACTURER = "00002a29-0000-1000-8000-00805f9b34fb"
+NOW = datetime(2026, 11, 27, 6, 45, 30)
 
 
 def gatt(uart=False, manufacturer=False, properties=("write",)):
@@ -145,6 +148,16 @@ async def test_cancel_during_inflight_write_settles_then_sends_both_release_fram
     with virtual_time(FakeClock()), pytest.raises(asyncio.CancelledError):
         await bed.hold_control("head_up", 1000)
     assert packets(client) == [app.normal("p1", w) for w in (1, 0, 0)]
+
+
+async def test_p2_alarm_reply_replaces_the_previous_wake_action():
+    coordinator, client, bed = make_bed(manufacturer=b"BLE-4.0 Module")
+    await bed.async_discover_capabilities()
+    await bed.start_notify()
+    notify, receive = client.start_notify.call_args.args
+    for mode, wake in ((9, "Massage"), (17, "Memory A")):
+        receive(notify, bytearray(app.alarm_fields("p2", 7, 30, -1, 0, mode, NOW)))
+        assert coordinator.controller_state[WAKE] == wake
 
 
 async def test_p1_preset_second_tap_and_massage_sequence_are_exact():

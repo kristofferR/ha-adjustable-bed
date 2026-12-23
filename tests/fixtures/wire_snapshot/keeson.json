@@ -18317,10 +18317,10 @@
 [45163,3,"state","powersbedding_wake","Memory A"],
 [45577,4,"state","powersbedding_alarm","07:30"],
 [45577,4,"state","powersbedding_alarm_enabled",true],
-[45577,4,"state","powersbedding_wake","Memory A, Massage"],
+[45577,4,"state","powersbedding_wake","Massage"],
 [45991,5,"state","powersbedding_alarm","00:00"],
 [45991,5,"state","powersbedding_alarm_enabled",false],
-[45991,5,"state","powersbedding_wake","Memory A, Massage"]
+[45991,5,"state","powersbedding_wake","None"]
 ]},
 "commands": {
 "connect": {"at_ms":0,"call":{"start":["async_discover_capabilities","async_on_connect"]},"status":"ok","step":0,"writes":[[0,"00002a29","read","",1,0],[0,"0000ffe4","notify","",1,0],[0,"0000ffe9",false,"e780017e00020304050b",2,7]]},
@@ -18435,10 +18435,10 @@
 [45163,3,"state","powersbedding_wake","Memory A"],
 [45577,4,"state","powersbedding_alarm","07:30"],
 [45577,4,"state","powersbedding_alarm_enabled",true],
-[45577,4,"state","powersbedding_wake","Memory A, Massage"],
+[45577,4,"state","powersbedding_wake","Massage"],
 [45991,5,"state","powersbedding_alarm","00:00"],
 [45991,5,"state","powersbedding_alarm_enabled",false],
-[45991,5,"state","powersbedding_wake","Memory A, Massage"]
+[45991,5,"state","powersbedding_wake","None"]
 ]},
 "commands": {
 "connect": {"at_ms":0,"call":{"start":["async_discover_capabilities","async_on_connect"]},"status":"ok","step":0,"writes":[[0,"00002a29","read","",1,0],[0,"6e400003","notify","",1,0],[0,"6e400002",false,"e780017e00020304050b",2,7]]},
