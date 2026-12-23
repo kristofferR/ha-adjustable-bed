@@ -182,12 +182,7 @@ class ComfyController(KaidiAppController):
         # The app calls its third key the waist, but draws the whole body on it.
         labels = {"back": "comfy_head", "legs": "comfy_foot", "lumbar": "all_motors"}
         return tuple(
-            replace(
-                spec,
-                translation_key=labels[spec.key],
-                icon="mdi:bed-outline" if spec.key == "lumbar" else None,
-            )
-            for spec in super().motor_control_specs
+            replace(spec, translation_key=labels[spec.key]) for spec in super().motor_control_specs
         )
 
     @property
