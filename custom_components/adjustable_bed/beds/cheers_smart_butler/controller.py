@@ -19,6 +19,7 @@ from ...controller_state import StateKey
 from ...errors import BedNotConnectedError, invalid
 from ...execution import NO_EXECUTION_CAPABILITIES, ExecutionCapabilities
 from ...profiles import cheers_smart_butler as app
+from ...profiles.relax_motion import motor_name
 from ...state_keys import LIGHT_LEVEL, LIGHT_TIMER_OPTION, UNDER_BED_LIGHTS_ON
 from ..base import BedController
 from ..bluez_write import native_bluez_backend, write_bluez_with_admission
@@ -271,10 +272,11 @@ class CheersSmartButlerController(BedController):
     def motor_control_specs(self) -> tuple[MotorControlSpec, ...]:
         if self._profile is None:
             return ()
+        model = self._profile.model
         return tuple(
             MotorControlSpec(
                 axis,
-                axis,
+                motor_name(model, axis) if model else axis,
                 partial(_move, f"{axis}_up", app.TAP_MS),
                 partial(_move, f"{axis}_down", app.TAP_MS),
                 lambda controller: controller.stop_all(),
@@ -435,7 +437,9 @@ class CheersSmartButlerController(BedController):
     def memory_slot_count(self) -> int:
         if self._profile is None or self._profile.model is None:
             return 0
-        return 5 if self._profile.model.initial_memory else 0
+        if not self._profile.model.initial_memory:
+            return 0
+        return len(app.P2_RECALL if self._profile.route == "p2" else app.P1_RECALL)
 
     @property
     def supports_memory_presets(self) -> bool:
@@ -527,12 +531,12 @@ class CheersSmartButlerController(BedController):
     async def program_memory_confirmed(self, memory_num: int) -> None:
         if self._profile is None or not 1 <= memory_num <= self.memory_slot_count:
             raise self.not_supported("save memory position")
-        commands = app.P2_SAVE if self._profile.route == "p2" else app.P1_SAVE
-        await self._send(
-            self._connection(),
-            self._motor_frame(commands[memory_num - 1]),
-            self._coordinator.cancel_command,
+        frame = (
+            motor_wire.extra(app.P2_SAVE_COMMAND, app.P2_SAVE_TAGS[memory_num - 1])
+            if self._profile.route == "p2"
+            else self._p1(app.P1_SAVE[memory_num - 1])
         )
+        await self._send(self._connection(), frame, self._coordinator.cancel_command)
 
     @property
     def supports_lights(self) -> bool:

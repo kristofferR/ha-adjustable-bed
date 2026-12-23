@@ -109,7 +109,7 @@ class RelaxMotionController(ProfileExecution[app.RelaxMotionProfile], BedControl
             tuple(
                 MotorControlSpec(
                     axis,
-                    axis,
+                    app.motor_name(self.model, axis),
                     _move_call(axis, True),
                     _move_call(axis, False),
                     lambda c: c.stop_all(),
@@ -329,7 +329,7 @@ class RelaxMotionController(ProfileExecution[app.RelaxMotionProfile], BedControl
         if epoch != self._epoch:
             raise asyncio.CancelledError
 
-    async def _release(self, link: Link) -> None:
+    async def _release(self, link: Link, p2_frame: bytes = codec.P2_RELEASE) -> None:
         async def release() -> None:
             if not self._physical_current(link):
                 return
@@ -341,7 +341,7 @@ class RelaxMotionController(ProfileExecution[app.RelaxMotionProfile], BedControl
                 for offset in self.profile.release_ms:
                     await asyncio.sleep(max(0, offset / 1000 - (monotonic() - started)))
                     try:
-                        await self._send(link, codec.P2_RELEASE, self._epoch, cleanup=True)
+                        await self._send(link, p2_frame, self._epoch, cleanup=True)
                     except Exception as err:
                         if error is None:
                             error = err
@@ -355,7 +355,7 @@ class RelaxMotionController(ProfileExecution[app.RelaxMotionProfile], BedControl
         link = self._link
         if link is None or not self._physical_current(link):
             raise failed("relax_motion_session")
-        await self._release(link)
+        await self._release(link, codec.P2_STOP)
 
     async def write_command(
         self,
@@ -431,7 +431,7 @@ class RelaxMotionController(ProfileExecution[app.RelaxMotionProfile], BedControl
                 note_frame_skipped()
             raise
         finally:
-            await self._release(link)
+            await self._release(link, codec.P2_STOP)
 
     async def _burst(self, frame: bytes, *, prepare: bool = True) -> None:
         link, epoch = self._live(), self._epoch

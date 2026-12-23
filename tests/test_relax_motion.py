@@ -22,6 +22,9 @@ from tests.error_helpers import raises_key
 from tests.relax_motion_vectors import EXTRA, P1, P2
 from tests.test_controller_contract import _FactoryCoordinator
 
+# A real frame with no key. After a preset the app's unframed zeros stay.
+STOP = "ee01050000000000c0"
+
 
 @pytest.mark.parametrize("q,pid,cid,param,expected", P1)
 def test_p1_literals(q, pid, cid, param, expected):
@@ -40,6 +43,7 @@ def test_extra_literals(cmd, tag, value, expected):
 
 def test_release_and_no_side_rewriting():
     assert codec.P2_RELEASE.hex() == "0000000000"
+    assert codec.P2_STOP.hex() == STOP
     assert codec.normal(1, 2).hex() == "ee01050000000102c0"
     assert codec.extra(262, 0x1050000, 257).hex() == "ee02050605000001c0"
 
@@ -226,7 +230,7 @@ async def test_early_release_drains_delayed_work(clock, number):
     await asyncio.sleep(0)
     assert frames(c) == before
     assert all(
-        frame == "0000000000" if number > 450 else frame[4:8] == "0100" for frame in frames(c)
+        frame in ("0000000000", STOP) if number > 450 else frame[4:8] == "0100" for frame in frames(c)
     )
 
 
@@ -235,7 +239,7 @@ async def test_controller_local_stop_does_not_cancel_pair_event(clock):
     await ctrl.async_discover_capabilities()
     await ctrl.stop_all()
     assert not c.cancel_command.is_set()
-    assert frames(c) == ["0000000000"] * 2
+    assert frames(c) == [STOP] * 2
 
 
 async def test_sleep_gate_and_stale_callback(clock):
@@ -446,11 +450,11 @@ async def test_registered_hold_service_and_native_stop(hass, clock):
             blocking=True,
         )
         assert any(frame == "ee01050000000100c0" for frame in frames(transport))
-        assert frames(transport)[-2:] == ["0000000000"] * 2
+        assert frames(transport)[-2:] == [STOP] * 2
         await hass.services.async_call(
             DOMAIN, "stop_all", {"device_id": [device.id]}, blocking=True
         )
-        assert frames(transport)[-2:] == ["0000000000"] * 2
+        assert frames(transport)[-2:] == [STOP] * 2
     finally:
         await child.async_shutdown()
 
@@ -599,7 +603,7 @@ async def test_p2_stop_attempts_second_release_after_first_failure(clock):
     c.client.write_gatt_char.side_effect = [RuntimeError("first release failed"), None]
     with pytest.raises(RuntimeError, match="first release failed"):
         await ctrl.stop_all()
-    assert frames(c) == ["0000000000", "0000000000"]
+    assert frames(c) == [STOP, STOP]
     assert clock[0] == pytest.approx(0.2)
 
 
@@ -1040,3 +1044,17 @@ async def test_rendered_bluetooth_discovery_offers_relax_motion_explicitly(hass,
     result = await flow.async_step_bluetooth_confirm({CONF_BED_TYPE: "relax_motion"})
     assert result["step_id"] == "profile_questions", result
     assert flow._manual_data[CONF_PRODUCT_TYPE] == "500"
+
+
+@pytest.mark.parametrize(
+    ("number", "names"),
+    [
+        (725, {"back": "left_back", "lumbar": "right_back", "legs": "legs"}),
+        (8, {"back": "back", "lumbar": "neck", "legs": "legs"}),
+        (9, {"back": "back", "lumbar": "lumbar", "legs": "legs"}),
+        (500, {"back": "back", "legs": "legs"}),
+    ],
+)
+def test_motors_are_named_after_the_section_they_move(number, names):
+    ctrl, _c = make(number)
+    assert {spec.key: spec.translation_key for spec in ctrl.motor_control_specs} == names

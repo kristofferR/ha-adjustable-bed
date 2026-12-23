@@ -138,10 +138,15 @@ def test_frozen_codec_vectors_and_model_gates():
     for label, axis in (("Back", "back"), ("Legs", "legs"), ("Waist (third UI axis)", "lumbar")):
         for direction, command in zip(("up", "down"), app.P2_MOVES[axis], strict=True):
             p2_commands[f"{label} {direction}"] = command
-    for label, commands in (("Recall", app.P2_RECALL), ("Save", app.P2_SAVE)):
-        for slot, command in enumerate(commands, 1):
-            p2_commands[f"{label} memory {slot}"] = command
-    assert {key: relax_motion.normal(value).hex() for key, value in p2_commands.items()} == P2
+    for slot, command in enumerate(app.P2_RECALL, 1):
+        p2_commands[f"Recall memory {slot}"] = command
+    saves = {
+        f"Save memory {slot}": relax_motion.extra(app.P2_SAVE_COMMAND, tag).hex()
+        for slot, tag in enumerate(app.P2_SAVE_TAGS, 1)
+    }
+    assert {
+        key: relax_motion.normal(value).hex() for key, value in p2_commands.items()
+    } | saves == P2
 
     assert ascii_io.initialize().hex() == P3["initializer"]
     assert {
@@ -326,6 +331,22 @@ def test_receiver_admission_fails_closed(product, failure):
     assert error.value.translation_key == "cheers_smart_butler_gatt"
 
 
+@pytest.mark.parametrize("product", ["32", "725"])
+def test_the_generic_services_a_proxy_lists_do_not_block_the_bed(product):
+    gatt = services(product)
+    for uuid, char, mode in (("1801", "2a05", "indicate"), ("1800", "2a00", "write")):
+        gatt._services.insert(0, SimpleNamespace(
+            uuid=f"0000{uuid}-0000-1000-8000-00805f9b34fb",
+            characteristics=[
+                SimpleNamespace(uuid=f"0000{char}-0000-1000-8000-00805f9b34fb", properties=[mode])
+            ],
+        ))
+    client = SimpleNamespace(address=TEST_ADDRESS, services=gatt, is_connected=True)
+    _profile, roles = qualify_receiver(client, TEST_ADDRESS, entry_data(product), ("Motor",))
+    assert roles.writer.uuid == app.MOTOR_WRITE
+    assert roles.notifier is not None and roles.notifier.uuid == app.MOTOR_NOTIFY
+
+
 @pytest.mark.parametrize("product", ["32", "725", app.MATTRESS])
 async def test_registered_entry_and_actions(
     hass,
@@ -440,7 +461,7 @@ async def test_registered_entry_and_actions(
             assert error.value.translation_key == "button_confirmation_required"
             client.write_gatt_char.assert_not_awaited()
             registered = er.async_entries_for_config_entry(er.async_get(hass), entry.entry_id)
-            for slot in range(1, 6):
+            for slot in (1, 2):
                 target = {"device_id": device.id, "preset": slot}
                 await hass.services.async_call(const.DOMAIN, "goto_preset", target, blocking=True)
                 assert wire(client) == [P2["Global STOP"], P2[f"Recall memory {slot}"]]
