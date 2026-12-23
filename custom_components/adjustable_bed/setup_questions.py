@@ -78,6 +78,7 @@ from .const import (
     BED_TYPE_BEYOND_SLEEP,
     BED_TYPE_BEYOSA,
     BED_TYPE_BF,
+    BED_TYPE_BTVIBRO,
     BED_TYPE_CALMA,
     BED_TYPE_CARESSE_LIMOSS,
     BED_TYPE_CASPER_BASE,
@@ -5999,6 +6000,13 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
     ),
     BED_TYPE_BEYOND_SLEEP: _beyond_sleep_profile(BED_TYPE_BEYOND_SLEEP),
     BED_TYPE_VIBRA_SONIC: _beyond_sleep_profile(BED_TYPE_VIBRA_SONIC),
+    BED_TYPE_BTVIBRO: SetupProfile(owns={
+        CONF_MOTOR_COUNT: 2,
+        CONF_HAS_MASSAGE: True,
+        CONF_DISABLE_ANGLE_SENSING: True,
+        CONF_MOTOR_PULSE_COUNT: 1,
+        CONF_MOTOR_PULSE_DELAY_MS: 0,
+    }),
     BED_TYPE_VIBRASONIC: SetupProfile(owns={
         CONF_MOTOR_COUNT: 2,
         CONF_HAS_MASSAGE: True,
