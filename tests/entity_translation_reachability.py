@@ -434,6 +434,13 @@ async def factory_controllers() -> list[BedController]:
         coordinator = _FactoryCoordinator()
         coordinator.entry.data["product_type"] = layout
         controllers.append(BevmarksController(coordinator))
+    from custom_components.adjustable_bed.beds.leisi.controller import LeisiController
+    from custom_components.adjustable_bed.profiles.leisi import LAYOUTS as LEISI_LAYOUTS
+    for layout in LEISI_LAYOUTS:
+        coordinator = _FactoryCoordinator()
+        coordinator.has_massage = True
+        coordinator.entry.data["product_type"] = layout
+        controllers.append(LeisiController(coordinator))
     return controllers
 
 

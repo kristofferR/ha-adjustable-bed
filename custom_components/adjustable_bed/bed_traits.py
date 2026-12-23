@@ -131,6 +131,7 @@ from .const import (
     BED_TYPE_LEGGETT_LP_LEGACY,
     BED_TYPE_LEGGETT_PLATT,
     BED_TYPE_LEGGETT_WILINKE,
+    BED_TYPE_LEISI,
     BED_TYPE_LIKIMIO,
     BED_TYPE_LIMOSS,
     BED_TYPE_LIMOSS_REMOTE,
@@ -853,6 +854,8 @@ _BED_TRAITS: Final[dict[str, BedTraits]] = {
     ),
     # The app holds its link, and a saved position keeps moving the bed after its one frame.
     BED_TYPE_AUPING: replace(_NO_ANGLES_SCOPED, owns_device_info_reads=True),
+    # As above: the app holds its link, and a preset is one frame.
+    BED_TYPE_LEISI: replace(_NO_ANGLES_SCOPED, owns_device_info_reads=True),
     BED_TYPE_EMONS: replace(_NO_ANGLES_SCOPED, owns_device_info_reads=True, cancellation_only_stop=True),
     BED_TYPE_EASY_REST: replace(_NO_ANGLES_SCOPED, owns_device_info_reads=True, cancellation_only_stop=True),
     BED_TYPE_FURNIMOVE: _NO_ANGLES,

@@ -117,6 +117,7 @@ Devices & services > Adjustable Bed** and choose **Reconfigure**.
 | Langjue | [Langjue](beds/langjue.md) |
 | Lattoflex | [Lattoflex app](beds/vibradorm.md#lattoflex), [Okin OKIMAT 4 IPS/M](beds/okin-nframe.md) |
 | Leggett & Platt | [Leggett & Platt](beds/leggett-platt.md) |
+| Leisi (蕾丝) | [Leisi](beds/leisi.md) |
 | Leon's | [L2 Motion](beds/motomotion.md#l2-motion) |
 | Leva | [Leva Bed Remote](beds/okin-nframe.md#leva-bed-remote) |
 | Likimio ABM10 | [Likimio](beds/richmat.md#likimio) |
@@ -170,7 +171,7 @@ Devices & services > Adjustable Bed** and choose **Reconfigure**.
 | Relax Motion | [Relax Motion](beds/relax-motion.md) |
 | RelaxMag | [RelaxMag Infinity](beds/ativita.md#relaxmag-infinity) |
 | Resident | [Okin](beds/okin-nframe.md), [Okin CST](beds/okin-nframe.md#okin-cst) |
-| Restonic | [Keeson](beds/keeson.md), [Restonic app](beds/restonic.md) |
+| Restonic | [Keeson](beds/keeson.md), [Restonic app](beds/restonic.md), [Leisi](beds/leisi.md) in China |
 | Reverie | [Reverie](beds/reverie.md) |
 | Rize | [Customatic](beds/okin-nframe.md#customatic-family) (Clarity, Remedy), [Kaidi](beds/kaidi.md) (Remedy III and newer Mouselet-based beds), [Okin](beds/okin-nframe.md), [Okin CST](beds/okin-nframe.md#okin-cst) (Sanctuary, Aviada, Bob, Contempo, II Carefree, II Clarity) |
 | RMT | [RMT-Relax](beds/cheerssleep.md#rmt-relax) |

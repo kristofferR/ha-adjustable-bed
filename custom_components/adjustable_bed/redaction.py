@@ -45,7 +45,7 @@ from .const import (
     IFLEX_RECEIVER_KEYS,
     SLEEP_NUMBER_AUTH_CHAR_UUID,
 )
-from .profiles import aireloom_adapt, bryte
+from .profiles import aireloom_adapt, bryte, leisi
 
 if TYPE_CHECKING:
     from homeassistant.core import HomeAssistant
@@ -144,8 +144,12 @@ _MATTRESS_ID = re.compile(re.escape(aireloom_adapt.PREFIX) + r"[0-9a-f]{12}", re
 
 
 def redact_text(text: str) -> str:
-    """Keep only the manufacturer prefix of every Bluetooth address in ``text``."""
+    """Keep only the manufacturer prefix of every Bluetooth address in ``text``.
+
+    A Bluetooth name that is a serial number keeps only the parts that tell the model.
+    """
     text = _MATTRESS_ID.sub(aireloom_adapt.PREFIX + REDACTED, text)
+    text = leisi.SERIAL.sub(rf"\1***\2{REDACTED}", text)
     return MAC_ADDRESS_PATTERN.sub(_mask_match, text)
 
 

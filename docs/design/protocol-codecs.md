@@ -102,6 +102,11 @@ Star2 keeps its own field-tested tap timing.
 through `codec/motomotion.py`'s binary command with a zero parameter. The
 [profile](../beds/motomotion.md#cheers-z-series) holds the five remotes.
 
+[Leisi](../beds/leisi.md) needs `codec/leisi.py`. Its frame is `05`, a function code, the
+data, an XOR over everything before it and `0D`. The other beds on service FFF0 use other
+headers and checksums, and no other bed in the wire snapshot sends any of its
+[frames](../../tests/leisi_vectors.py).
+
 [Auping](../beds/auping.md) needs `codec/auping.py`. Its movement frame is four
 section positions and four speeds without a header, opcode or checksum, the side
 is the characteristic, and the alarm counts signed seconds from Monday in UTC. No
