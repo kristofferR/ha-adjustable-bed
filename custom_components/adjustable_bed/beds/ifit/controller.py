@@ -452,6 +452,7 @@ class IfitController(Okin7ByteController):
         def record_save() -> None:
             nonlocal saved
             saved = True
+            self._position_ended()  # Both keys were held until the bed saved.
 
         try:
             await self._frame(
@@ -461,7 +462,6 @@ class IfitController(Okin7ByteController):
             raise BedNotConnectedError from None
         if not saved and not cancel.is_set():
             raise BedCommandTimedOutError
-        self._position_saved(cancel)
         # Both virtual pointers release here, including cancellation or write failure.
 
     @property

@@ -27,6 +27,7 @@ from custom_components.adjustable_bed.beds.starcode.star_elevate import StarElev
 from custom_components.adjustable_bed.codec import okin_5a, okin_nframe
 from custom_components.adjustable_bed.errors import BedNotConnectedError
 from custom_components.adjustable_bed.paired_coordinator import PairedSideError
+from custom_components.adjustable_bed.profiles.ifit import IFIT
 from scripts import wire_inputs, wire_snapshot
 from tests.hold_lease_wire import virtual_clock
 from tests.test_shared_action_hardening import beds
@@ -389,6 +390,24 @@ async def test_a_save_that_loses_its_link_may_have_recalled(scenario: str) -> No
             await made.sent(save)
         assert made.controller._coordinator.position_started_at is not None
         client.is_connected = True
+
+
+async def test_a_stop_during_the_last_write_of_a_save_does_not_undo_it() -> None:
+    async with bed("ifit") as made:
+        idle = await made.sent(stop)
+        client, cancel = made.controller.client, made.controller._coordinator.cancel_command
+        write = client.write_gatt_char
+
+        async def writing(char: Any, frame: bytes, *args: Any, **kwargs: Any) -> None:
+            await write(char, frame, *args, **kwargs)
+            if frame == IFIT.frame(IFIT.save_actions["zero_g"]):
+                cancel.set()
+
+        client.write_gatt_char = writing
+        await made.sent(save)
+        assert cancel.is_set()
+        cancel.clear()
+        assert await made.sent(stop) == idle
 
 
 async def held(controller: Any) -> None:
