@@ -187,6 +187,10 @@ class AlyaController(ProfileExecution[AlyaProfile], BedController):
         return True
 
     @property
+    def memory_slots_programmed_by_presets(self) -> frozenset[int]:
+        return frozenset(range(1, self.memory_slot_count + 1))
+
+    @property
     def supports_lights(self) -> bool:
         return "light" in self.profile.commands
 
@@ -607,6 +611,8 @@ class AlyaController(ProfileExecution[AlyaProfile], BedController):
                     if i < count - 1:
                         note_frame_skipped()
                     raise
+                if save and i == 0:  # The bed counts from the first key it gets.
+                    deadline = loop.time() + duration_ms / 1000
                 if await self._pause(
                     min(self.profile.refresh_ms / 1000, max(0, deadline - loop.time())),
                     cancel,

@@ -6866,7 +6866,7 @@ P1 recalls and programs Flat, Zero Gravity, M1 and M2. A second press of the
 same recalled preset sends STOP, except after **Stop** or a save. P1 also provides separate head, foot and
 wave massage levels, massage start and stop, three timer durations, and
 light on and off with assumed state. P2 holds Flat, Zero Gravity, M1 and M2,
-all but Flat for 4.5 seconds at most, because the app starts a save timer of 5.2
+all but Flat for 3.5 seconds at most, because the app starts a save timer of 5.2
 seconds for them. P2 also provides held massage toggle, timer, wave, head and foot controls. P2 has
 a light toggle and no save control.
 
@@ -7135,7 +7135,7 @@ Alarm examples use local2026-11-17 07:06:05, alarm07:30, repeat130.
 
 The generated table gives app timing. Motor, P2 preset and P2 massage holds use
 elapsed deadlines and renewable HA leases, up to 30 seconds. A P2 preset other
-than Flat ends after 4.5 seconds: the app starts a 5.2 second save timer when such
+than Flat ends after 3.5 seconds: the app starts a 5.2 second save timer when such
 a key goes down, so a longer hold may save over the position. Cancellation drains
 the zero-word release on the captured connection. A replacement session
 never receives old movement, settings or release packets. P1 one-shot presets,

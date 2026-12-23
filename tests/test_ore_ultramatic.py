@@ -177,7 +177,7 @@ async def test_p2_native_buttons_and_held_preset(hass, target):
                 lambda c, preset=preset: c.hold_preset(preset, 6000)
             )
         # The last write is the release.
-        assert at[-1] - at[0] == pytest.approx(4.6 if preset == "tv" else 6.1, abs=0.11)
+        assert at[-1] - at[0] == pytest.approx(3.6 if preset == "tv" else 6.1, abs=0.11)
     client.write_gatt_char.reset_mock()
     with pytest.raises(ValueError), virtual_clock():
         await ctrl.program_memory(1)
