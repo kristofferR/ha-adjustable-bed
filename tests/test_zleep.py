@@ -85,8 +85,11 @@ class Bench:
         self.receive(None, bytearray(message("properties_changed", *values)))
 
     async def settle(self) -> None:
-        """Let the connection's own reads finish."""
-        async with asyncio.timeout(5):
+        """Let the connection's own reads finish.
+
+        A read that gives way to a waiting command goes on at the next poll, 10 s later.
+        """
+        async with asyncio.timeout(30):
             while (
                 (controller := self.controller) is None
                 or not controller._clock_tries or controller._pending
