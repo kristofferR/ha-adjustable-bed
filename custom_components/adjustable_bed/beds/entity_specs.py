@@ -10,7 +10,7 @@ from typing import TYPE_CHECKING, Any, Final, Literal
 
 from homeassistant.components.binary_sensor import BinarySensorDeviceClass
 from homeassistant.components.sensor import SensorDeviceClass, SensorStateClass
-from homeassistant.const import EntityCategory, UnitOfLength
+from homeassistant.const import PERCENTAGE, EntityCategory, UnitOfLength
 
 from ..card import CARD_AUDIO, CARD_HIDDEN, CARD_UTILITY, CardPlacement, CardSection
 from ..controller_state import AnyStateKey, StateKey
@@ -453,6 +453,7 @@ class ControllerStateBinarySensorSpec:
 type SleepSide = Literal["left", "right"] | None
 type SleepRate = Literal["heart_rate", "breathing_rate"]
 type SleepFlag = Literal["bed_presence", "snoring", "body_movement"]
+type SleepShare = Literal["sleep_score", "deep_sleep", "light_sleep", "tossing"]
 
 _SLEEP_RATES: Final[dict[str, tuple[str, str]]] = {
     "heart_rate": ("mdi:heart-pulse", "bpm"),
@@ -462,6 +463,12 @@ _SLEEP_FLAGS: Final[dict[str, BinarySensorDeviceClass]] = {
     "bed_presence": BinarySensorDeviceClass.OCCUPANCY,
     "snoring": BinarySensorDeviceClass.SOUND,
     "body_movement": BinarySensorDeviceClass.MOTION,
+}
+_SLEEP_SHARES: Final[dict[str, str]] = {
+    "sleep_score": "mdi:sleep",
+    "deep_sleep": "mdi:weather-night",
+    "light_sleep": "mdi:weather-partly-cloudy",
+    "tossing": "mdi:rotate-3d-variant",
 }
 
 
@@ -541,6 +548,29 @@ def sleep_flag_binary_sensor_spec(
         entity_registry_enabled_default=True,
         card=CARD_UTILITY,
         device_class=_SLEEP_FLAGS[kind],
+        entity_category=None,
+    )
+
+
+def sleep_share_sensor_spec(
+    kind: SleepShare,
+    key: str,
+    state_key: StateKey[int | None],
+    side: SleepSide = None,
+    *,
+    attribute_keys: tuple[AnyStateKey, ...] = (),
+) -> ControllerStateSensorSpec:
+    """A dashboard figure for one night in percent; unknown (``None``) without data."""
+    return ControllerStateSensorSpec(
+        key,
+        _sleep_translation_key(kind, side),
+        state_key,
+        _SLEEP_SHARES[kind],
+        native_unit_of_measurement=PERCENTAGE,
+        attribute_keys=attribute_keys,
+        entity_registry_enabled_default=True,
+        card=CARD_UTILITY,
+        state_class=SensorStateClass.MEASUREMENT,
         entity_category=None,
     )
 

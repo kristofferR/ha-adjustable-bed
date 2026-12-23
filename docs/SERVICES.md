@@ -163,7 +163,7 @@ For named raise/lower/stop voice commands and Apple Home controls, see
 | [`mlily_remote`](#mlily_remote) | MLILY Remote: settings | Sets the countdown alarm of an MLILY MS600 remote, or runs the anti-snore movement of an MS300-SH remote on the left side. Set the clock with Set bed clock. |
 | [`rize_program_preset`](#rize_program_preset) | Rize: set default preset | Store the current position as a default preset on one physical Rize bed. Select one side of a combined bed and explicitly confirm. |
 | [`serta_wake_up`](#serta_wake_up) | Serta Motion Signature and America's Sleep Specialists wake-up | Run selected massage and lift steps, optionally flattening the bed and stopping massage afterwards. |
-| [`smartlife_command`](#kingkoil-smartlife) | KingKoil Smartlife, iOBED Remote, Adaptive Sleep, Auto Pilot | Read sleep history, manage alarms, schedule a self-check or run a relaxation step. |
+| [`smartlife_command`](#kingkoil-smartlife) | KingKoil Smartlife, iOBED, iOBED Remote, Adaptive Sleep, Auto Pilot | Read sleep history, manage alarms, schedule a self-check or run a relaxation step. |
 | [`sleep_number_command`](#sleep_number_command) | Sleep Number: run control | Runs a Sleep Number control or reading. Readings return their results. See the actions guide for each command's options. |
 | [`sleep_assist_pro_timed_flat`](#sleep-assist-pro) | Schedule flat position | Lower a Sleep Assist Pro P3 bed after a delay or cancel its existing timer. |
 | [`sleep_assist_pro_anti_snore_hours`](#sleep-assist-pro) | Set anti-snore active hours | Set when the bed's automatic anti-snore intervention is active. |
@@ -711,7 +711,7 @@ data:
 | OrmatekSmartBed | Depends on the remote: `zero_g`, `tv`, `anti_snore`, `memory_1`, `memory_2`, `none`. Saved positions need `confirm_custom_position: true`. | `slot` 1–99, `light`, `massage` with zone, intensity and 10/20/30-minute duration. One wake-up, on a quarter-hour in the next 24 hours. |
 | OrmatekTechnoSmart | New: `massage`, `memory_1`, `flat`. Lite: `zero_g`, `tv` | Daily, one alarm |
 | Richmat app beds | From the model's alarm page | Once (the bed counts down), `slot` 1–3 on three-alarm models, `massage` with zone. `mattress_side` sets the vibrating mattress alarm, once or every day, with intensity 1–3 |
-| [iOBED Remote, Adaptive Sleep and Auto Pilot](#iobed-remote-adaptive-sleep-and-auto-pilot) | None | Provide `time`, `enabled: true`, `mattress_side` and optional `weekdays`. |
+| [iOBED, iOBED Remote, Adaptive Sleep and Auto Pilot](#iobed-remote-adaptive-sleep-and-auto-pilot) | None | Provide `time`, `enabled: true`, `mattress_side` and optional `weekdays`. |
 | [KingKoil Smartlife](#kingkoil-smartlife) | None | Provide `time` and `mattress_side`. Set alarm adds a new record, optionally repeating on `weekdays`. |
 | [Langjue](beds/langjue.md#clock-and-alarm) | From the bed's preset list, required to turn on | One-time or repeating on `weekdays`. For sequential pairs, set each side in a separate action. |
 | Dorsal saved projects with alarm modes | [From the project’s wake actions](beds/richmat.md#dorsal--roomi) | `slot` 1–7, `weekdays` or once. Turning off preserves the stored time, mode and weekdays. |
@@ -2210,6 +2210,7 @@ Bases set up with the Instant Comfort app also run
 
 ## iOBED Remote, Adaptive Sleep and Auto Pilot
 
+These actions also work with iOBED, except where the table says otherwise.
 Choose one mattress by `device_id`. Use `mattress_side: left` or
 `mattress_side: right` for side actions. Single sleepers use left.
 Use `set_alarm` to add an enabled alarm with a local `time` and optional
@@ -2221,14 +2222,14 @@ automation traces containing schedules, dates or sleep readings.
 
 | Action | Fields and effect |
 |---|---|
-| `status` | Select `mattress_side` for periodic updates and refresh relaxation, firmness and calibration. If received, the response includes the side’s four `pressure_samples` and four mattress `today_samples` in receiver order. |
+| `status` | Select `mattress_side` for periodic updates and refresh relaxation, firmness and calibration. If received, the response includes the side’s four `pressure_samples` and four mattress `today_samples` in receiver order. iOBED returns nothing and has [sleep sensors](beds/smartlife.md#iobed) instead. |
 | `save_firmness` | Auto Pilot only. Reapply the current idle reading for `mattress_side`. A reported zero causes two reads. |
 | `self_check` | Set a whole-minute `time` for `mattress_side`. |
 | `alarms` | List alarms with their times, weekdays, side, slot and enabled state. |
 | `toggle` | Supply the listed `slot`, its `mattress_side` and the new `enabled` value. |
 | `edit` | Supply the listed `slot`, its `mattress_side`, `time`, optional `weekdays` and `confirmed: true`. Editing preserves the enabled state. |
 | `delete` | Supply the listed `slot`, its `mattress_side` and `confirmed: true`. |
-| `day`, `month`, `year` | Read the selected `mattress_side`. The response contains the first available period and records with date, quality, deep sleep, light sleep, tossing and parent average. Supply `date` to return only its period. |
+| `day`, `month`, `year` | Not on iOBED. Read the selected `mattress_side`. The response contains the first available period and records with date, quality, deep sleep, light sleep, tossing and parent average. Supply `date` to return only its period. |
 
 ## Jerome's Adjustable Base
 

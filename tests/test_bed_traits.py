@@ -73,6 +73,7 @@ def disconnect_after_command_default_enabled(bed_type: str, variant: str | None 
         ("ahb_mybed", None, DeviceKind.BED),
         ("myisense", None, DeviceKind.BED),
         ("smartlife", "iobed_remote", DeviceKind.MATTRESS),
+        ("smartlife", "iobed", DeviceKind.MATTRESS),
         ("air_pedic", "ras", DeviceKind.MATTRESS),
         ("air_pedic", "rev", DeviceKind.BED),
         ("heka", "al_secondary", DeviceKind.MATTRESS),

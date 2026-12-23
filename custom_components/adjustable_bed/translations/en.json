@@ -1284,6 +1284,9 @@
         "data": {
           "registration": "18-character registration code",
           "confirm": "I confirm this is my mattress at the address above"
+        },
+        "data_description": {
+          "registration": "Printed on the mattress. For iOBED, scan the mattress QR code with your phone and enter its text."
         }
       },
       "homelink": {
@@ -9163,6 +9166,30 @@
       },
       "breathing_rate_right": {
         "name": "Right breathing rate"
+      },
+      "sleep_score_left": {
+        "name": "Left sleep score"
+      },
+      "sleep_score_right": {
+        "name": "Right sleep score"
+      },
+      "deep_sleep_left": {
+        "name": "Left deep sleep"
+      },
+      "deep_sleep_right": {
+        "name": "Right deep sleep"
+      },
+      "light_sleep_left": {
+        "name": "Left light sleep"
+      },
+      "light_sleep_right": {
+        "name": "Right light sleep"
+      },
+      "tossing_left": {
+        "name": "Left tossing"
+      },
+      "tossing_right": {
+        "name": "Right tossing"
       },
       "majestichome": {
         "name": "Model"
@@ -20061,7 +20088,7 @@
       }
     },
     "smartlife_command": {
-      "name": "Smartlife, iOBED Remote, Adaptive Sleep and Auto Pilot",
+      "name": "Smartlife, iOBED, iOBED Remote, Adaptive Sleep and Auto Pilot",
       "description": "Read private history and alarms, change an alarm, schedule a self-check or run a tablet scenario step.",
       "fields": {
         "device_id": {

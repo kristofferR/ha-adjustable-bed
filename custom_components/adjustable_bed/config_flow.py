@@ -10555,10 +10555,9 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                         report.writable_count = 1
                         return report
                     if is_smartlife:
-                        from .beds.smartlife.link import channel
-                        from .profiles.smartlife import MOBILE_APPS
+                        from .beds.smartlife.link import endpoints
 
-                        channel(client, address, mobile=protocol_variant in MOBILE_APPS)
+                        endpoints(client, address, protocol_variant)
                         report.smartlife_verified = True
                         report.writable_count = 1
                         return report

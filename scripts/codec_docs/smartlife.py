@@ -20,6 +20,7 @@ def transport() -> str:
                 ("Service", f"`{app.SERVICE}`"),
                 ("Write and receive", f"`{app.CHANNEL}`"),
                 ("Mobile notification descriptor", f"`{app.CCCD}`"),
+                ("iOBED service and characteristics", "Chosen from the live services"),
                 (
                     "Registration prefix for the extended controls",
                     f"`{app.COW_PREFIX}` (case-sensitive)",
@@ -153,6 +154,7 @@ def mobile_commands() -> str:
         ("List alarms", wire.ALARMS),
         ("Add, edit or toggle", alarm.write()),
         ("Delete either side", wire.mobile_delete(alarm.index)),
+        ("Today's sleep (iOBED only)", wire.today("R")),
         *((f"{unit} coverage", wire.coverage_for("R", unit)) for unit in "DMY"),
         *((f"{key} summary", wire.summary_for("R", key)) for key in (20261215, 202612, 2026)),
     ]
@@ -188,7 +190,37 @@ def mobile_timing() -> str:
     )
 
 
+def iobed_timing() -> str:
+    return _block(
+        _table(
+            ("Operation", "Seconds"),
+            (
+                (name, f"{value:g}")
+                for name, value in (
+                    ("Status steps on connection and side change", app.IOBED_STEP),
+                    ("Before today's sleep, alarms and the minutes readback", app.IOBED_STEP),
+                    ("Status steps while polling", app.IOBED_POLL),
+                    ("Between left and right pressure relief", app.IOBED_RELIEF),
+                    ("Before today's sleep is read again", app.IOBED_SLEEP),
+                )
+            ),
+        )
+    )
+
+
+def iobed_services() -> str:
+    """16-bit services the app leaves out before it looks for the mattress."""
+    return _block(
+        _table(
+            ("First", "Last"),
+            ((f"`{r.start:#06x}`", f"`{r.stop - 1:#06x}`") for r in app.IOBED_SKIPPED),
+        )
+    )
+
+
 BLOCKS: list[Block] = [
+    (GUIDE, "smartlife-iobed-timing", iobed_timing),
+    (GUIDE, "smartlife-iobed-services", iobed_services),
     (GUIDE, "smartlife-mobile-profiles", mobile_profiles),
     (GUIDE, "smartlife-mobile-commands", mobile_commands),
     (GUIDE, "smartlife-mobile-timing", mobile_timing),
