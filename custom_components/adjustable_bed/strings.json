@@ -25501,7 +25501,7 @@
       "message": "Choose Always On or a duration from 1 to 15 minutes."
     },
     "motionflex_alarm_list": {
-      "message": "The bed did not return its previously reported alarms. Refresh the list and try again."
+      "message": "The bed did not return its previously reported alarms. Refresh the list and try again. If you deleted them somewhere else, disconnect the bed first."
     },
     "motionflex_alarm_record": {
       "message": "Refresh the bed alarm list and choose a current alarm number."

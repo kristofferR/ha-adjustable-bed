@@ -135,6 +135,8 @@ class MotionFlexController(RichmatProfileController):
         self._last_event: str | None = None
         self._alarm: dict[str, object] | None = None
         self._repeat_alarms: dict[int, RepeatAlarmReply] = {}
+        # Alarms the bed listed on this link and nobody deleted here.
+        self._listed_alarms: set[int] = set()
         self._repeat_alarm_tokens: dict[int, int] = {}
         self._repeat_alarm_revision = 0
         self._repeat_alarm_allocation: tuple[int, int] | None = None
@@ -220,6 +222,7 @@ class MotionFlexController(RichmatProfileController):
     def _clear(self) -> None:
         self._events.clear()
         self._clear_repeat_alarms()
+        self._listed_alarms.clear()
         self._repeat_alarm_event.set()
         self._stream = Stream()
         self._last_event = None
@@ -529,6 +532,7 @@ class MotionFlexController(RichmatProfileController):
                     self._repeat_alarm_revision += 1
                     self._repeat_alarm_tokens[values.alarm_id] = self._repeat_alarm_revision
                 self._repeat_alarms[values.alarm_id] = values
+                self._listed_alarms.add(values.alarm_id)
                 self._last_event = "repeat_alarm_list" if values.listed else "repeat_alarm_update"
                 self._repeat_alarm_event.set()
             return
@@ -1115,14 +1119,14 @@ class MotionFlexController(RichmatProfileController):
             return
         self.validate_alarm(alarm)
         link = self._current()
-        had_records = bool(self._repeat_alarms)
         await self.refresh_alarms(own=False)
         if alarm.slot_provided:
             await self._wait_for_repeat_alarm_record(link, alarm.slot)
             return
         await cancellable(asyncio.sleep(REPEAT_ALARM_READ_S), self._coordinator.cancel_command)
         self._check(link)
-        if had_records and not self._repeat_alarms:
+        if self._listed_alarms - self._repeat_alarms.keys():
+            # A lost record looks like a free number, and the new alarm would replace it.
             raise invalid("motionflex_alarm_list")
         number = next((number for number in REPEAT_ALARM_IDS if number not in self._repeat_alarms), None)
         if number is None:
@@ -1149,7 +1153,14 @@ class MotionFlexController(RichmatProfileController):
             return self._repeat_alarm_allocation
         return None
 
-    async def _write_repeat_alarm(self, packet: bytes, current_identity: Callable[[], tuple[int, int] | None], identity: tuple[int, int]) -> None:
+    async def _write_repeat_alarm(
+        self,
+        packet: bytes,
+        current_identity: Callable[[], tuple[int, int] | None],
+        identity: tuple[int, int],
+        *,
+        deletes: bool = False,
+    ) -> None:
         link = self._current()
         submitted = False
 
@@ -1164,6 +1175,8 @@ class MotionFlexController(RichmatProfileController):
         finally:
             if submitted and self._link_is_current(link):
                 self._clear_repeat_alarms()
+                if deletes:
+                    self._listed_alarms.discard(identity[0])
         await cancellable(asyncio.sleep(REPEAT_ALARM_REFRESH_S), self._coordinator.cancel_command)
         self._check(link)
         await self.refresh_alarms(own=False)
@@ -1193,7 +1206,10 @@ class MotionFlexController(RichmatProfileController):
         identity = self._record_identity(number)
         if identity is None:
             raise invalid("motionflex_alarm_record")
-        await self._write_repeat_alarm(codec.record_20_len(5, 2, 1, (number,)), partial(self._record_identity, number), identity)
+        await self._write_repeat_alarm(
+            codec.record_20_len(5, 2, 1, (number,)), partial(self._record_identity, number), identity,
+            deletes=True,
+        )
 
     def _alarm_packets(self, alarm: AlarmRequest) -> tuple[bytes, bytes]:
         if not alarm.enabled:

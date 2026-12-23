@@ -34,6 +34,7 @@ from custom_components.adjustable_bed.validators import (
     is_valid_variant_for_bed_type,
 )
 from tests.alarm_helpers import call_set_alarm
+from tests.error_helpers import raises_key
 from tests.hold_lease_wire import virtual_clock
 from tests.test_casper_base import char, frames
 from tests.test_casper_base import make as casper_make
@@ -585,6 +586,37 @@ async def test_repeat_alarm_allocation_reuses_a_gap_and_rejects_a_full_list(ids)
         await controller.check_alarm(alarm)
         assert (identity := controller.alarm_record_identity(alarm)) is not None
         assert identity[0] == 2
+
+
+async def test_a_silent_bed_never_gets_a_new_alarm_over_one_it_listed():
+    controller, c = await ready("series_3")
+    notify(c, "6e09010078")
+    listed = [1, 2]
+
+    async def answer(_char, frame, **_kwargs):
+        if frame == codec.record_20_len(5, 2, 1, (1,)):
+            listed.remove(1)
+        for index in listed:
+            notify(c, codec.record_20_len(5, 1, 2, (index, 0, 6, 30, 1, 0x45)).hex())
+
+    c.client.write_gatt_char.side_effect = answer
+    alarm = AlarmRequest(
+        enabled=True, hour=6, minute=30, wake_action="zero_g",
+        slot_provided=False, reference_time=datetime(2026, 12, 5, tzinfo=UTC),
+    )
+    await controller.refresh_alarms()
+    # Record 1 gets lost, then the bed stops answering, also when asked again.
+    for answers in ([2], [], []):
+        listed[:] = answers
+        with raises_key("motionflex_alarm_list"):
+            await controller.check_alarm(alarm)
+        await controller.refresh_alarms()
+
+    listed[:] = [2, 1]
+    await controller.delete_repeat_alarm(1)
+    await controller.check_alarm(alarm)
+    assert (identity := controller.alarm_record_identity(alarm)) is not None
+    assert identity[0] == 1
 
 
 async def test_repeat_alarm_changed_before_dispatch_is_never_overwritten():
