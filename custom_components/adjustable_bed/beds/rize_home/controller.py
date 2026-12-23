@@ -35,6 +35,7 @@ from ..entity_specs import (
     ProductButtonSpec,
 )
 from ..okin_nframe import OkinNFrameController
+from ..running_position import RunningPosition
 
 if TYPE_CHECKING:
     from bleak.backends.characteristic import BleakGATTCharacteristic
@@ -59,8 +60,12 @@ class _Link:
     notify: BleakGATTCharacteristic
 
 
-class RizeHomeController(ProfileExecution[p.RizeHomeProfile], OkinNFrameController):
+class RizeHomeController(RunningPosition, ProfileExecution[p.RizeHomeProfile], OkinNFrameController):
     """The explicit Remedy III or Contempo IV screen over Okin records."""
+
+    position_frames = frozenset(p.FRAMES[action] for action in p.POSITION_ACTIONS)
+    motor_frames = frozenset(p.FRAMES[action] for action in p.MOTOR_ACTIONS)
+    tap_hold_s = p.REFRESH_MS / 1000
 
     def __init__(self, coordinator: AdjustableBedCoordinator, variant: str = "remedy_iii") -> None:
         super().__init__(coordinator)
@@ -486,8 +491,10 @@ class RizeHomeController(ProfileExecution[p.RizeHomeProfile], OkinNFrameControll
                 p.WRITE_UUID, frame, response=False, characteristic=link.write
             )
             async with asyncio.timeout(15):
+                self._frame_submitted(frame)
                 await link.client.write_gatt_char(link.write, frame, response=False)
                 note_frame_written(cancel)
+                self._frame_written(frame)
 
     async def _repeat(
         self,
@@ -720,7 +727,16 @@ class RizeHomeController(ProfileExecution[p.RizeHomeProfile], OkinNFrameControll
         await self._release(self._live(), self._source)
 
     async def stop_all(self) -> None:
-        await self._send_stop()
+        if not self._position_may_run:
+            await self._send_stop()
+            return
+        link = self._live()
+        # The button STOP only lets a key go. The app's spoken "stop" presses Head up and
+        # Head down together, which ends a position the bed runs by itself.
+        await self._press_then_stop(
+            lambda: self._write(link, p.FRAMES["voice_stop"], asyncio.Event()),
+            lambda: self._release(link, "button"),
+        )
 
     async def move_back_up(self) -> None:
         await self.action("head_up")

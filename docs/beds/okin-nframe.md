@@ -5243,6 +5243,8 @@ The generated schedule gives refresh and release intervals. Home Assistant seria
 
 Speech movement has a bounded window from the entry's pulse count. P2 sends one speech start, then voice STOP and ordinary release at the deadline or cancellation. A held P2 lumbar control uses its requested duration, bounded by the latched ceiling for a renewable lease. The whole P2 profile uses that conservative ceiling; its head/feet touch controls still refresh throughout the lease. This deliberate safety limit replaces the app's otherwise unbounded speech movement. Speech preset, light and massage buttons retain the finite two-write route, with pre-STOP and no post-STOP. Touch massage off sends its initial command followed by ordinary release, which replaces the app's scheduled extra copy.
 
+A pressed Stop, also a single cover's and the **Voice: Stop** button, ends a position the bed runs by itself, as [Scheduling and cancellation](../COMMAND_LIFECYCLE.md#stop) describes. P2 sends voice STOP right after each ordinary STOP. P1 and P3 have no interrupt, so Stop taps Head up first while a preset may run.
+
 #### Notifications
 
 Notifications are subscribed on the selected transport and preserved as raw diagnostics. No position, massage, alarm, battery or command-acknowledgement state is inferred. The app's massage matcher builds a four- or five-byte rule but requires exactly two bytes, so it never parses a reply. Its declared wave/strength decoder cases are also absent. Alarm packets only log; network callbacks have no bed-feature consumer. The broken fragment-buffer and parser paths do not establish usable feedback.
@@ -5413,7 +5415,7 @@ are always attempted.
 | Save Zero Gravity / Lounge / Incline / Anti-Snore | Holds the Flat+preset save frame for 6 s, when the app reports "Setup" (its help text says 5 s), then the release STOPs. Whether the bed stores the position is unverified. |
 | Massage On | The app's voice route: one pre-STOP, then the massage-on frame twice, 100 ms apart. It is the only path to this frame. |
 | Check Massage | The massage page's raw query, written once. No reply is parsed. |
-| Stop | The release STOPs. STOP has no side parameter; its physical scope is unverified. |
+| Stop | The release STOPs. On the star table the app's `stopVoice` follows each of them, as [Scheduling and cancellation](../COMMAND_LIFECYCLE.md#stop) describes. On the other tables Stop taps Head up first while a preset may run, because the app has no interrupt for them. STOP has no side parameter; its physical scope is unverified. |
 
 #### Notifications
 
@@ -5551,6 +5553,9 @@ already submitted writes remain serialized. Button presets and massage refresh
 while held. Speech presets/massage use the once burst without an automatic STOP;
 voice motors remain held, bounded and released by HA. Button STOP has six bytes,
 speech STOP seven. Changing source during an operation does not redirect cleanup.
+While a preset may run, a pressed Stop sends the speech STOP for one refresh
+interval and then the button STOP, whichever source is selected; see
+[Scheduling and cancellation](../COMMAND_LIFECYCLE.md#stop).
 Programming retains the source-dependent sender and the full save duration.
 
 Intensity holds poll while the gesture is active. Remedy's second query replaces
@@ -7204,6 +7209,10 @@ only for the active press, then run its release. A regular tap is bounded by
 **Movement per tap** at the profile's refresh interval. Massage release leaves
 the timer alive until its delayed query, including a refresh due in that window.
 Other held movement, preset and light controls release with STOP.
+
+STOP only lets a key go. While a preset may run, a pressed Stop first sends the
+app's spoken "stop", `speech_stop`, for one refresh interval; see
+[Scheduling and cancellation](../COMMAND_LIFECYCLE.md#stop).
 
 Save buttons require confirmation and hold the existing recall frame. Reset
 saved presets is a disabled, confirmed maintenance button for the app's

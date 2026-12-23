@@ -1655,7 +1655,7 @@ class SleepysEliteAppController(RunningPosition):
             await self._stop_then_interrupt(send("stop"), send("voiceStop"))
             return
         if self.selector not in _DISTINCT_STOP_SELECTORS and self._position_may_run:
-            await self._tap_then_stop(send("headUp"), send("stop"))
+            await self._press_then_stop(send("headUp"), send("stop"))
             return
         context = current_command_context()
         if context is not None:
