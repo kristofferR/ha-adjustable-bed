@@ -595,6 +595,17 @@
       "bryte",
       "bryte:v3"
     ],
+    "btvibro": [
+      "btvibro",
+      "btvibro:keiko",
+      "btvibro:kenko",
+      "btvibro:mills",
+      "btvibro:mills:other_first",
+      "btvibro:perfect_spine",
+      "btvibro:photon",
+      "btvibro:sol",
+      "btvibro:sol:other_first"
+    ],
     "calma": [
       "calma",
       "calma:light-silent"
