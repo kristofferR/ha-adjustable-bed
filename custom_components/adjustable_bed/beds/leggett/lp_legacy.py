@@ -10,6 +10,7 @@ from __future__ import annotations
 import asyncio
 from collections import Counter
 from collections.abc import Callable
+from functools import cached_property
 from time import monotonic
 from typing import TYPE_CHECKING, Final
 from uuid import UUID
@@ -23,7 +24,9 @@ from ...const import (
 )
 from ...controller_state import StateKey
 from ...execution import NO_EXECUTION_CAPABILITIES, ExecutionCapabilities
+from ...profiles.gmcontrol import one_byte_stop_keys
 from ...profiles.richmat import LP_LEGACY, RichmatProfile
+from ...profiles.richmat_stop import OWN_ONE_BYTE_CODES, StopKeys, stop_keys
 from ..base import BedController, ProfileExecution
 from ..builder import BuildContext
 from ..cancellation import settled
@@ -34,6 +37,7 @@ from ..entity_specs import (
     ControllerStateSensorSpec,
     MotorCommandCallable,
 )
+from ..richmat_stop import RichmatStop, ends_position
 from .lp_legacy_profiles import LpLegacyAction, LpLegacyControl, get_lp_legacy_profile
 
 if TYPE_CHECKING:
@@ -70,7 +74,7 @@ NOTIFICATION: Final = StateKey[str]("lp_legacy_notification")
 NOTIFICATION_EFFECT: Final = StateKey[str]("lp_legacy_notification_effect")
 
 
-class LeggettLpLegacyController(ProfileExecution[RichmatProfile], BedController):
+class LeggettLpLegacyController(ProfileExecution[RichmatProfile], RichmatStop):
     """Execute a user-selected app form against explicitly selected GATT endpoints."""
 
     def __init__(
@@ -379,6 +383,20 @@ class LeggettLpLegacyController(ProfileExecution[RichmatProfile], BedController)
     async def move_feet_stop(self) -> None:
         raise NotImplementedError("LP releases belong to individual app controls")
 
+    @cached_property
+    def stop_keys(self) -> StopKeys | None:
+        one_byte = self._mode == "legacy"
+        if one_byte and self._layout.code in OWN_ONE_BYTE_CODES:
+            return one_byte_stop_keys(self._layout.code)
+        packets = (self._packet(control.press) for control in self._layout.controls)
+        codes = (packet[0] if one_byte else packet[3] for packet in packets if packet)
+        return stop_keys(codes, sends_all_off=False, remote=self._layout.code)
+
+    async def _write_stop_key(self, code: int) -> None:
+        frame = codec.encode("nordic" if self._mode == "legacy" else "wilinke", code)
+        await self.write_command(frame, cancel_event=asyncio.Event())
+
+    @ends_position
     async def stop_all(self) -> None:
         """Finish coordinator cancellation without inventing a global STOP packet.
 

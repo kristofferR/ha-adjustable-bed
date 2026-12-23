@@ -112,6 +112,8 @@ def coordinator_for(client, app, layout, *, pulses=2, capabilities=None):
         ),
         client=client,
         cancel_command=asyncio.Event(),
+        position_started_at=None,
+        position_side=None,
         motor_pulse_count=pulses,
         motor_count=2,
         name="Bed",
