@@ -183,6 +183,7 @@ _REMOTE_CONTROLS: Final[dict[tuple[str, str], dict[str, _Shown]]] = {
     ("ergo_slim", "A"): {"lounge": _POSITION_I, "tv": _POSITION_II, "level": _MASSAGE_OFF},
     ("ergo_slim", "B"): _POSITIONS,
     ("tempur_au", "E1"): {"lounge": _POSITION_I, "tv": _POSITION_III},
+    ("serta_mp_remote", "standard"): {"level": ("Massage pattern", Kind.MASSAGE)},
     ("row_control", "Elevate"): _POSITIONS,
     ("row_control", "Lifestyle"): _POSITIONS,
     ("row_control", "Curve"): _POSITIONS,

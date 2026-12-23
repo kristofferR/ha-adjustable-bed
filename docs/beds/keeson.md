@@ -2561,7 +2561,7 @@ from the older Serta Motion Perfect bed type, an automation that used Memory 1,
 | Foot up | Legs cover | `foot_up` | `0x4` | `E5 FE 16 04 00 00 00 02` | `held` |
 | Head down | Back cover | `head_down` | `0x2` | `E5 FE 16 02 00 00 00 04` | `held` |
 | Head up | Back cover | `head_up` | `0x1` | `E5 FE 16 01 00 00 00 05` | `held` |
-| Massage pattern icon (btnLevel) | Massage all | `level` | `0x100` | `E5 FE 16 00 01 00 00 05` | `single` |
+| Massage pattern icon (btnLevel) | Massage pattern | `level` | `0x100` | `E5 FE 16 00 01 00 00 05` | `single` |
 | Lounge preset icon | Lounge | `lounge` | `0x2000` | `E5 FE 16 00 20 00 00 E6` | `held` |
 | Lumbar down (unlabeled touch area) | Lumbar down | `lumbardown` | `0x80` | `E5 FE 16 80 00 00 00 86` | `held` |
 | Lumbar up (unlabeled touch area) | Lumbar up | `lumbarup` | `0x40` | `E5 FE 16 40 00 00 00 C6` | `held` |

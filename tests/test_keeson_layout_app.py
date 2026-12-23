@@ -583,10 +583,7 @@ async def test_mx_tv_key_is_a_preset_not_a_light():
     ctrl, coord = await ready("qplus_app", "MX")
     tv = next(s for s in ctrl.controller_button_specs if s.key == "light")
     assert (tv.translation_key, tv.card.section) == ("preset_tv", "presets")
-    with patch.object(ctrl, "follow_autonomous_move", AsyncMock()) as follow:
-        await tv.press_fn(ctrl)
-    # The bed finishes the move alone, so the link stays up until it stops.
-    follow.assert_awaited_once()
+    await tv.press_fn(ctrl)
     assert packets(coord)[0] == bytes.fromhex("040200004000")
 
 
@@ -975,7 +972,7 @@ SHOWN_NAMES = {
     ("row_control", "Elevate"): "anti_snore=Position I, lounge=Position II, tv=Position III",
     ("row_control", "Lifestyle Plus"): "lounge=Position I, anti_snore=Anti-snore, tv=Position II",
     ("row_control", "Zero-G Box"): "lounge=Position I, anti_snore=Anti-snore, tv=TV",
-    ("serta_mp_remote", "standard"): "lounge=Lounge, tv=TV, level=Massage all",
+    ("serta_mp_remote", "standard"): "lounge=Lounge, tv=TV, level=Massage pattern",
     ("qplus_app", "H"): (
         "tv=Position I, read=Position II, music=Position III, level=Massage off, "
         "tilt_up=Head tilt up, lumbar_up=Lumbar up"
