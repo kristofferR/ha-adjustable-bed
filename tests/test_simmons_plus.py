@@ -577,12 +577,13 @@ async def test_simmons_hk_moves_one_motor_at_a_time(link):
         frames = _timed(client)
         for spec in coordinator.controller.motor_control_specs:
             lease = leases[spec.key]
-            coordinator.claim_hold_lease(lease)
+            resource = spec.scheduler_resource or f"motor:{spec.key}"
+            coordinator.claim_hold_lease(lease, resource=resource)
             tasks.append(asyncio.create_task(coordinator.async_execute_controller_command(
-                spec.open_fn, resource=spec.scheduler_resource or f"motor:{spec.key}", lease=lease
+                spec.open_fn, resource=resource, lease=lease
             )))
             await asyncio.sleep(0.3)
-        await asyncio.gather(*tasks, return_exceptions=True)
+        await asyncio.gather(*tasks)
     keys = hk_frozen.KEYS
     assert frames == [
         (0, keys["head_up"]), (200, keys["head_up"]), (300, keys["release"]),
