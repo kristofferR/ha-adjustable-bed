@@ -61,8 +61,10 @@ from .const import (
     BED_TYPE_N32_MOTION_BED,
     BED_TYPE_NORDIC_ERGO,
     BED_TYPE_OCTO,
+    BED_TYPE_OCTO_INTELLIGENT_HOME,
     BED_TYPE_OKIMIKI,
     BED_TYPE_ORMATEK_SMARTBED,
+    BED_TYPE_PMT,
     BED_TYPE_POSH_LAVISH,
     BED_TYPE_PURELY_SLEEP,
     BED_TYPE_RESIDENT,
@@ -72,6 +74,8 @@ from .const import (
     BED_TYPE_RICHMAT_CLASSIC_APPS,
     BED_TYPE_RICHMAT_EASY_REST,
     BED_TYPE_RICHMAT_THOMAS,
+    BED_TYPE_RM_SMART_BED,
+    BED_TYPE_RMBED,
     BED_TYPE_RONCO_MOTION,
     BED_TYPE_SEALY_SMART_LIFE,
     BED_TYPE_SIMMONS_BLUE,
@@ -106,6 +110,7 @@ from .const import (
     OCTO_VARIANT_STAR2,
     ORTHO_APP_BED_TYPES,
     RETIRED_BED_TYPES,
+    RICHMAT_REMOTE_APPS,
     RICHMAT_REMOTE_AUTO,
     RICHMAT_REMOTE_BT6500,
     RICHMAT_REMOTE_GGRM,
@@ -140,6 +145,7 @@ from .profile_review import (
     profile_review_mark,
     related_app_choices,
 )
+from .profiles import relax_remote
 from .validators import get_variants_for_bed_type
 
 # These name hints ask the user which companion app they use. They are not
@@ -310,6 +316,10 @@ def recommend_profile(
         return None
     if data.get("bed_type") == "roewa":
         return None
+    if relax_remote.advertised(info.manufacturer_data) in relax_remote.MODELS.get(
+        str(data.get("bed_type")), ()
+    ):
+        return None  # The bed still advertises a model of the app its owner chose.
     if (data.get("bed_type") == BED_TYPE_BETTERLIVING2
         and data.get("protocol_variant") in ("p1", "p2", "p3")
         and data.get("product_type") in ("2", "3")):
@@ -347,7 +357,10 @@ def recommend_profile(
     if bed_type == BED_TYPE_VIBRA_SONIC and detected.bed_type == BED_TYPE_VIBRASONIC:
         # The same mattress can be explicitly selected in Beyond Sleep.
         return None
-    if bed_type == BED_TYPE_SWISS_SENSE and detected.bed_type == BED_TYPE_OCTO:
+    if (
+        bed_type in {BED_TYPE_SWISS_SENSE, BED_TYPE_OCTO_INTELLIGENT_HOME, BED_TYPE_PMT}
+        and detected.bed_type == BED_TYPE_OCTO
+    ):
         # The Star2 receiver these apps drive is detected as Octo.
         return None
     if bed_type in _APP_HINTS and bed_type in (detected.ambiguous_types or ()):
@@ -413,7 +426,7 @@ def recommend_profile(
     receiver_ambiguities = set(detected.ambiguous_types or ()) - {
         BED_TYPE_BEDTECH_BED_CONTROL,
         BED_TYPE_RICHMAT_EASY_REST,
-        BED_TYPE_MLILY, BED_TYPE_HJBED, BED_TYPE_GOODVIBE, BED_TYPE_GALAXY, "bobpowerbase",
+        BED_TYPE_MLILY, BED_TYPE_HJBED, BED_TYPE_GOODVIBE, BED_TYPE_GALAXY, *RICHMAT_REMOTE_APPS, "bobpowerbase",
         BED_TYPE_ESHINE_OKIN, BED_TYPE_RICHMAT_CLASSIC_APPS,
         BED_TYPE_RESIDENT, BED_TYPE_MLINE, BED_TYPE_YAMADA, BED_TYPE_COMFORT_ENHANCEMENT3, BED_TYPE_ORMATEK_SMARTBED,
         BED_TYPE_N32_MOTION_BED, BED_TYPE_BETTERLIVING2, BED_TYPE_OKIMIKI,
@@ -427,6 +440,7 @@ def recommend_profile(
         signal.startswith(("name:", "manufacturer", "mac:"))
         and signal not in (
             "name:mlily_app_candidate", "name:hjbed_app_candidate", "name:goodvibe_app_candidate", "name:galaxy_app_candidate",
+            *(f"name:{app}_app_candidate" for app in RICHMAT_REMOTE_APPS),
             "name:bobpowerbase_app_candidate", "name:flexx_motion_app_candidate", "name:dreamsense_app_candidate", "name:likimio_app_candidate", "name:muuegm_app_candidate", "name:super_colchones_app_candidate", "name:thrivesleep_app_candidate",
             "name:nordic_ergo_app_candidate", "name:xpbase_app_candidate", "name:gmmotors_302_app_candidate",
             "name:eshine_okin_app_candidate", "name:richmat_classic_app_candidate",
@@ -453,6 +467,8 @@ def recommend_profile(
         BED_TYPE_DOCTOR_SLEEP,
         BED_TYPE_RICHMAT_THOMAS,
         BED_TYPE_POSH_LAVISH,
+        BED_TYPE_RMBED,
+        BED_TYPE_RM_SMART_BED,
     }
     if current in apps or (current != bed_type and bed_type in matches):
         # An explicitly selected app already resolves this generic identity.

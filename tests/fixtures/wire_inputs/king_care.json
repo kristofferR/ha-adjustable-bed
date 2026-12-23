@@ -1,0 +1,21 @@
+{
+  "layouts": {
+    "king_care": {
+      "services": {"fec26ec4-6d71-4442-9f81-55bc21d658d6": ["fec26ec4-6d71-4442-9f81-55bc21d658d6"]},
+      "properties": {"*": ["write-without-response", "notify"]}
+    },
+    "king_care:wrapped": {
+      "services": {"0000ffc4-0000-1000-8000-00805f9b34fb": ["00000002-0000-1000-8000-00805f9b34fb", "00000001-0000-1000-8000-00805f9b34fb"]},
+      "properties": {"00000002-0000-1000-8000-00805f9b34fb": ["write"], "00000001-0000-1000-8000-00805f9b34fb": ["notify"]}
+    }
+  },
+  "scenarios": {
+    "king_care": {"bed_type": "king_care", "entry_data": {"product_type": "s7_double"}, "factory_kwargs": {"device_name": "King-WK12345"}, "environment": {"queue_empty": true}},
+    "king_care:s7_single": {"bed_type": "king_care", "layout_id": "king_care", "entry_data": {"product_type": "s7_single"}, "factory_kwargs": {"device_name": "King-WS12345"}, "environment": {"queue_empty": true}},
+    "king_care:s5_double": {"bed_type": "king_care", "layout_id": "king_care", "entry_data": {"product_type": "s5_double"}, "factory_kwargs": {"device_name": "King-IK12345"}, "environment": {"queue_empty": true}},
+    "king_care:s5_single": {"bed_type": "king_care", "layout_id": "king_care", "entry_data": {"product_type": "s5_single"}, "factory_kwargs": {"device_name": "King-IS12345"}, "environment": {"queue_empty": true}},
+    "king_care:combined": {"bed_type": "king_care", "layout_id": "king_care", "entry_data": {"product_type": "s7_double"}, "factory_kwargs": {"device_name": "King-WK12345"}, "environment": {"queue_empty": true}, "receiver_options": {"combined": true}},
+    "king_care:wrapped": {"bed_type": "king_care", "layout_id": "king_care:wrapped", "entry_data": {"product_type": "s7_double"}, "factory_kwargs": {"device_name": "COWAY-DK12345"}, "environment": {"queue_empty": true}, "receiver_options": {"wrapped": true}},
+    "king_care:wrapped_s5": {"bed_type": "king_care", "layout_id": "king_care:wrapped", "entry_data": {"product_type": "s5_single"}, "factory_kwargs": {"device_name": "COWAY-BS12345"}, "environment": {"queue_empty": true}, "receiver_options": {"wrapped": true}}
+  }
+}

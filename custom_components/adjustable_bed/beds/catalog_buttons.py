@@ -424,7 +424,10 @@ def catalog_button(
         )
         control = replace(control, name=name, placeholders=placeholders)
     requires_confirmation = (
-        kwargs.pop("requires_confirmation", False) or control.card == CARD_PRESET_SAVE
+        kwargs.pop("requires_confirmation", False)
+        # A button that refuses an ordinary press must offer the confirmed one.
+        or kwargs.get("enforce_confirmation", False)
+        or control.card == CARD_PRESET_SAVE
     )
     if requires_confirmation:
         # A button that asks for confirmation never publishes a held gesture.
@@ -601,6 +604,7 @@ def relabel(
         translation_placeholders=control.placeholders,
         card=control.card,
         requires_confirmation=control.card == CARD_PRESET_SAVE
+        or spec.enforce_confirmation
         or spec.requires_confirmation and kind_of(spec) is not Kind.SAVE,
         entity_registry_enabled_default=spec.entity_registry_enabled_default and control.enabled,
     )

@@ -1,0 +1,24 @@
+{
+  "layouts": {
+    "pmt": {
+      "services": {
+        "0000aa5c-0000-1000-8000-00805f9b34fb": ["00005a55-0000-1000-8000-00805f9b34fb", "00005a33-0000-1000-8000-00805f9b34fb"],
+        "0000180a-0000-1000-8000-00805f9b34fb": ["00002a24-0000-1000-8000-00805f9b34fb", "00002a26-0000-1000-8000-00805f9b34fb"]
+      },
+      "properties": {"00005a55-0000-1000-8000-00805f9b34fb": ["write"], "00005a33-0000-1000-8000-00805f9b34fb": ["notify"], "*": ["read"]}
+    },
+    "pmt:alert": {
+      "services": {
+        "0000aa5c-0000-1000-8000-00805f9b34fb": ["00005a33-0000-1000-8000-00805f9b34fb", "00005a55-0000-1000-8000-00805f9b34fb", "000033f2-0000-1000-8000-00805f9b34fb"],
+        "00001802-0000-1000-8000-00805f9b34fb": ["00002a06-0000-1000-8000-00805f9b34fb"]
+      },
+      "properties": {"00005a55-0000-1000-8000-00805f9b34fb": ["write"], "000033f2-0000-1000-8000-00805f9b34fb": ["write", "write-without-response"], "00002a06-0000-1000-8000-00805f9b34fb": ["write-without-response"], "00005a33-0000-1000-8000-00805f9b34fb": ["notify"]}
+    }
+  },
+  "scenarios": {
+    "pmt": {"bed_type": "pmt", "entry_data": {"product_type": "6", "motor_count": 2, "has_massage": false, "disable_angle_sensing": true}, "startup": ["async_on_connect"]},
+    "pmt:4": {"bed_type": "pmt", "entry_data": {"product_type": "4", "motor_count": 2, "has_massage": false, "disable_angle_sensing": true}, "startup": ["async_on_connect"], "layout_id": "pmt"},
+    "pmt:2": {"bed_type": "pmt", "entry_data": {"product_type": "2", "motor_count": 1, "has_massage": false, "disable_angle_sensing": true}, "startup": ["async_on_connect"], "layout_id": "pmt"},
+    "pmt:alert": {"bed_type": "pmt", "entry_data": {"product_type": "6", "motor_count": 2, "has_massage": false, "disable_angle_sensing": true}, "startup": ["async_on_connect"], "prepare_disconnect": true}
+  }
+}

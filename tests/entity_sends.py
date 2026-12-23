@@ -419,6 +419,9 @@ async def _drive(
                 if scenario.bed_type == "cnzxa" and ":button:cnzxa_" in ":" + name:
                     # Legacy air controls share a leading 1.1 s lock.
                     await asyncio.sleep(1.5)
+                if scenario.bed_type == "smartlife" and scenario.protocol_variant == "iobed":
+                    # The mattress finishes each change before the next control works.
+                    client.respond("before", "before", "-")
                 report()
 
                 result = await ws._run_command(

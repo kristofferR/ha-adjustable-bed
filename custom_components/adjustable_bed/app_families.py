@@ -62,6 +62,7 @@ from .const import (
     BED_TYPE_MLILY,
     BED_TYPE_MLILY0,
     BED_TYPE_MLILY_CLASSIC,
+    BED_TYPE_MLILY_LEGACY,
     BED_TYPE_MLILY_REMOTE,
     BED_TYPE_MOTION_BED,
     BED_TYPE_OKIMIKI,
@@ -76,6 +77,7 @@ from .const import (
     BED_TYPE_RICHMAT,
     BED_TYPE_RICHMAT_CLASSIC_APPS,
     BED_TYPE_RICHMAT_EASY_REST,
+    BED_TYPE_RMCONTROL_LEGACY,
     BED_TYPE_SERENITY,
     BED_TYPE_SERTA_MP_REMOTE,
     BED_TYPE_SILVERMOTION,
@@ -149,6 +151,7 @@ from .const import (
     KEESON_VARIANT_AVANTI_BASES,
     KEESON_VARIANT_BASE,
     KEESON_VARIANT_BEDSENSE_BASES,
+    KEESON_VARIANT_CHEERS_REMOTE,
     KEESON_VARIANT_COMFORTFURNITURE,
     KEESON_VARIANT_DYNASTY_BASES,
     KEESON_VARIANT_HEAL_EVERY_NIGHT,
@@ -169,8 +172,10 @@ from .const import (
     REMACRO_VARIANT_THE_BRICK,
     REVERIE_NIGHTSTAND_SERVICE_UUID,
     REVERIE_SERVICE_UUID,
+    RICHMAT_LEGACY_BED_TYPES,
     RICHMAT_MH_APPS,
     RICHMAT_MH_BED_TYPES,
+    RICHMAT_REMOTE_APPS,
     RICHMAT_REMOTE_AUTO,
     RICHMAT_REMOTE_LP_QRRM,
     RICHMAT_REMOTES,
@@ -992,6 +997,7 @@ KEESON_FAMILY: Final = AppFamily(
                 (BED_TYPE_KEESON, KEESON_VARIANT_MAXCOIL_UNA),
                 (BED_TYPE_KEESON, KEESON_VARIANT_DYNASTY_BASES),
                 (BED_TYPE_KEESON, KEESON_VARIANT_SIALIY),
+                (BED_TYPE_KEESON, KEESON_VARIANT_CHEERS_REMOTE),
             ),
         ),
         "okin_seating_apps": Answer(
@@ -1444,7 +1450,7 @@ def _richmat_answers(visit: Visit) -> Mapping[str, Answer]:
     name = info.name if info is not None else None
     answers: dict[str, Answer] = {}
     for key, answer in RICHMAT_FAMILY.answers.items():
-        if answer.bed_type in RICHMAT_MH_APPS or answer.bed_type in ("sleep_evolution", "wsilver_legacy", "zero_g"):
+        if answer.bed_type in RICHMAT_MH_APPS or answer.bed_type in RICHMAT_LEGACY_BED_TYPES:
             answer = replace(
                 answer, data={**answer.data, **_name_rule_setup_name(answer.bed_type, name)}
             )
@@ -1502,10 +1508,13 @@ RICHMAT_FAMILY: Final = AppFamily(
         "sleep_evolution": Answer("sleep_evolution", data=_NO_RMCONTROL),
         "wsilver_legacy": Answer("wsilver_legacy", data=_NO_RMCONTROL),
         "zero_g": Answer("zero_g", data=_NO_RMCONTROL),
+        "mlily_legacy": Answer(BED_TYPE_MLILY_LEGACY, data=_NO_RMCONTROL),
+        "rmcontrol_legacy": Answer(BED_TYPE_RMCONTROL_LEGACY, data=_NO_RMCONTROL),
         "thrivesleep": Answer("thrivesleep", data=_NO_RMCONTROL),
         "super_colchones": Answer("super_colchones", data=_NO_RMCONTROL),
         "sonicsleep": Answer("sonicsleep", data=_NO_RMCONTROL),
         "mlily": Answer(BED_TYPE_MLILY, data=_NO_RMCONTROL),
+        **{app: Answer(app, data=_NO_RMCONTROL) for app in RICHMAT_REMOTE_APPS},
         "majestichome": Answer("majestichome", data=_NO_RMCONTROL),
         "okimiki": Answer(BED_TYPE_OKIMIKI, data=_NO_RMCONTROL),
         "motionflex": Answer("motionflex", data=_NO_RMCONTROL),
@@ -1520,7 +1529,7 @@ RICHMAT_FAMILY: Final = AppFamily(
         },
         "remote": Answer(BED_TYPE_RICHMAT, data={CONF_RMCONTROL_PRODUCT: ""}),
     },
-    routes=RICHMAT_MH_BED_TYPES | {"motionflex", BED_TYPE_SMART_BASE, BED_TYPE_BEDTECH_BED_CONTROL, BED_TYPE_RICHMAT_EASY_REST, BED_TYPE_COMFORT_BED, BED_TYPE_ATLAS_LIFT, BED_TYPE_AVOCADO_2, BED_TYPE_AVOCADO_PLUS, BED_TYPE_TOPCARE, "enso2", "thrivesleep", "super_colchones", "luuna", "sonicsleep", "majestichome", "luniosmart", "sleep_evolution", "wsilver_legacy", "zero_g", BED_TYPE_MLILY, BED_TYPE_MLILY0, BED_TYPE_MLILY_CLASSIC, BED_TYPE_MLILY_REMOTE, BED_TYPE_OKIMIKI},
+    routes=RICHMAT_MH_BED_TYPES | {"motionflex", BED_TYPE_SMART_BASE, BED_TYPE_BEDTECH_BED_CONTROL, BED_TYPE_RICHMAT_EASY_REST, BED_TYPE_COMFORT_BED, BED_TYPE_ATLAS_LIFT, BED_TYPE_AVOCADO_2, BED_TYPE_AVOCADO_PLUS, BED_TYPE_TOPCARE, "enso2", "thrivesleep", "super_colchones", "luuna", "sonicsleep", "majestichome", "luniosmart", *RICHMAT_LEGACY_BED_TYPES, BED_TYPE_MLILY, *RICHMAT_REMOTE_APPS, BED_TYPE_MLILY0, BED_TYPE_MLILY_CLASSIC, BED_TYPE_MLILY_REMOTE, BED_TYPE_OKIMIKI},
     routes_show_row=False,
     lists_members=True,
     offers_keep=keep_never,
