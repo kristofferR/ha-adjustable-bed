@@ -4511,8 +4511,10 @@ def _ibedflex_seed(
     from .bluetooth_transport import advertised_local_name
 
     # Home Assistant's own name can be an older or chosen one.
-    if discovered and (name := advertised_local_name(discovered) or discovered.name):
-        return {CONF_PRODUCT_TYPE: ibedflex.model_for(name), **data}
+    name = (advertised_local_name(discovered) or discovered.name) if discovered else None
+    # The apps disagree about some names, so setup asks without a suggestion.
+    if name and (model := ibedflex.model_for(name)):
+        return {CONF_PRODUCT_TYPE: model, **data}
     return dict(data)
 
 

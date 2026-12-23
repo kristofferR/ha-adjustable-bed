@@ -226,6 +226,58 @@
         "async_on_connect"
       ],
       "cache_updates": true
+    },
+    "ibedflex:rezet_ngm_wf": {
+      "bed_type": "ibedflex",
+      "layout_id": "ibedflex",
+      "entry_data": {
+        "product_type": "ngm_wf_12_tubes",
+        "ibedflex_layout": "two_sleepers"
+      },
+      "startup": [
+        "async_discover_capabilities",
+        "async_on_connect"
+      ],
+      "cache_updates": true
+    },
+    "ibedflex:rezet_ngm_wf_one_sleeper": {
+      "bed_type": "ibedflex",
+      "layout_id": "ibedflex",
+      "entry_data": {
+        "product_type": "ngm_wf_12_tubes",
+        "ibedflex_layout": "one_sleeper"
+      },
+      "startup": [
+        "async_discover_capabilities",
+        "async_on_connect"
+      ],
+      "cache_updates": true
+    },
+    "ibedflex:rezet_rzt_tp": {
+      "bed_type": "ibedflex",
+      "layout_id": "ibedflex",
+      "entry_data": {
+        "product_type": "rzt_tp_4_tubes",
+        "ibedflex_layout": "two_sleepers"
+      },
+      "startup": [
+        "async_discover_capabilities",
+        "async_on_connect"
+      ],
+      "cache_updates": true
+    },
+    "ibedflex:rezet_rzt_tp_one_sleeper": {
+      "bed_type": "ibedflex",
+      "layout_id": "ibedflex",
+      "entry_data": {
+        "product_type": "rzt_tp_4_tubes",
+        "ibedflex_layout": "one_sleeper"
+      },
+      "startup": [
+        "async_discover_capabilities",
+        "async_on_connect"
+      ],
+      "cache_updates": true
     }
   }
 }

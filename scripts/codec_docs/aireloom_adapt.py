@@ -162,6 +162,10 @@ def ibedflex_types() -> str:
         bed = ibedflex.Mattress(ibedflex.MODELS[model], ibedflex.LAYOUTS[layout])
         return _hex(bed.firmness(side, levels))
 
+    def heading(model: ibedflex.Model) -> str:
+        app = "Rezet " if model.title.startswith("Rezet") else ""
+        return f"{app}`{model.names[0]}`, first two / others"
+
     names = [name.replace("_", " ").capitalize() for name in ibedflex.LEVELS]
     return _block(
         _table(
@@ -185,7 +189,7 @@ def ibedflex_types() -> str:
         ),
         "Each tube takes a time in seconds or a pressure in mbar.",
         _table(
-            ("Firmness", *(f"`{model.names[0]}`, first two / others" for model in ibedflex.MODELS.values() if model.firmness)),
+            ("Firmness", *(heading(model) for model in ibedflex.MODELS.values() if model.firmness)),
             (
                 (
                     label,

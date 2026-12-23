@@ -1,4 +1,7 @@
-"""iBedFLEX 3.2.2 and BlueTec 3.2.6 mattresses, from their frozen reports. Readings are synthetic."""
+"""iBedFLEX 3.2.2, BlueTec 3.2.6 and Rezet 1.0.0 mattresses, from their frozen reports.
+
+Readings are synthetic.
+"""
 
 from __future__ import annotations
 
@@ -23,19 +26,20 @@ _READINGS = {
 # Pressures of the two timed levels are not stated; -10 s and -6 s stand in as 0.
 _SMART_PRO = {-10, -6, -3, 0, 10, 30, 70, 127}
 _SMART = {-10, -6, -3, 0, 15, 30, 70, 126}
+_SOFT_10 = ("NGmatt", "wtc_x", "ngm_wf_12_tubes")
 
 
 class Mattress:
     def __init__(self, model: str, layout: str, code: str) -> None:
-        self.values = _SMART_PRO if model in ("NGmatt", "wtc_x") else _SMART
+        self.values = _SMART_PRO if model in _SOFT_10 else _SMART
         # The WTC-X names report two motion sensors, and some take only the short frame.
         self.sensors = model.startswith("wtc_x")
         self.short = model == "wtc_x_readings"
-        self.four_tubes = model == "NGM-LC"
+        self.four_tubes = model in ("NGM-LC", "rzt_tp_4_tubes")
         self.layout = layout
         self.code = bytes(int(digit) for digit in code)
         self.subscribed: set[str] = set()
-        soft = 10 if model in ("NGmatt", "wtc_x") else 15
+        soft = 10 if model in _SOFT_10 else 15
         self.targets = [soft] * 12
         # Zone 1 of each side lost its air.
         self.pressures = [3, *([soft] * 5)] * 2
@@ -168,7 +172,7 @@ def build(route: Route) -> Recipe | None:
     }
     if model == "wtc_x_readings":
         extra = {}
-    elif layout == "one_sleeper" and model in ("NGmatt", "wtc_x"):
+    elif layout == "one_sleeper" and model in _SOFT_10:
         extra |= {f"copy:{side}": method("copy_side", side) for side in ("left", "right")}
     extra["code:set"] = method("set_code", "1234")
     extra["code:reset"] = method("reset_code")

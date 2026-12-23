@@ -1,4 +1,4 @@
-# Aireloom Adapt / React, iBedFLEX and BlueTec
+# Aireloom Adapt / React, iBedFLEX, BlueTec and Rezet
 
 **Status:** Not yet tested on hardware
 
@@ -12,18 +12,20 @@
   Bluetooth names include `NGM-LC`, `NGmatt` and `NGM-WF`.
 - Mattresses that use the BlueTec app. It knows the same names and more, such as
   `RZT-TP`, `ERA-TP`, `BCG` and `WTC-01` to `WTC-X6BT`.
+- Mattresses that use the Rezet app, named `NGmatt`, `NGM-LC`, `NGM-WF` or `RZT-TP`.
 
 ## Apps
 
 | Analyzed | App | Package ID | Profile |
 |----------|-----|------------|---------|
 | ✅ | [Aireloom Adapt / React](https://play.google.com/store/apps/details?id=com.descansare.aireloom) 2.4.5 (55) | `com.descansare.aireloom` | [Aireloom mattress](#aireloom-mattress) |
-| ✅ | [iBedFLEX](https://play.google.com/store/apps/details?id=com.flex.ibedflex) 3.2.2 (85) | `com.flex.ibedflex` | [iBedFLEX and BlueTec](#ibedflex) |
-| ✅ | [BlueTec](https://play.google.com/store/apps/details?id=com.descansare.americana) 3.2.6 (90) | `com.descansare.americana` | [iBedFLEX and BlueTec](#ibedflex) |
+| ✅ | [iBedFLEX](https://play.google.com/store/apps/details?id=com.flex.ibedflex) 3.2.2 (85) | `com.flex.ibedflex` | [iBedFLEX, BlueTec and Rezet](#ibedflex) |
+| ✅ | [BlueTec](https://play.google.com/store/apps/details?id=com.descansare.americana) 3.2.6 (90) | `com.descansare.americana` | [iBedFLEX, BlueTec and Rezet](#ibedflex) |
+| ✅ | [Rezet](https://play.google.com/store/apps/details?id=com.descansare.rezet) 1.0.0 (1) | `com.descansare.rezet` | [iBedFLEX, BlueTec and Rezet](#ibedflex) |
 
 ## Features
 
-| Feature | Aireloom Adapt / React | iBedFLEX and BlueTec |
+| Feature | Aireloom Adapt / React | iBedFLEX, BlueTec and Rezet |
 |---------|-----------|-----------|
 | Firmness | Apply manual, mapped or saved settings with optional side calibration | Six levels for each side or both, or for each zone |
 | Adjustment progress | ❌ | ✅ (activity and percentage) |
@@ -40,8 +42,8 @@ the mattress. For widths of 90 or 120 cm choose Single. Other listed widths
 (135, 140, 150, 160, 180, 190, 200 and 220 cm) use the sleeper arrangement.
 On F4 only a saved profile can set both sides together.
 
-Choose **iBedFLEX and BlueTec apps (tube mattress)** for a mattress that uses either
-of those apps. These mattresses advertise the same service as Aireloom's, so setup
+Choose **iBedFLEX, BlueTec and Rezet apps (tube mattress)** for a mattress that uses
+one of those apps. These mattresses advertise the same service as Aireloom's, so setup
 asks which app you use. [Auto Pilot 2.0](auto-pilot-2.md) shares many `WTC-` names.
 Choose it if that is the app you use: it has firmness controls for some models that
 BlueTec cannot adjust.
@@ -264,21 +266,26 @@ report describes returned settings. Verify the actual pressures separately.
 
 <a id="ibedflex"></a>
 
-### iBedFLEX and BlueTec
+### iBedFLEX, BlueTec and Rezet
 
-**App:** [iBedFLEX](https://play.google.com/store/apps/details?id=com.flex.ibedflex) 3.2.2 (85), `com.flex.ibedflex`, and [BlueTec](https://play.google.com/store/apps/details?id=com.descansare.americana) 3.2.6 (90), `com.descansare.americana`
+**App:** [iBedFLEX](https://play.google.com/store/apps/details?id=com.flex.ibedflex) 3.2.2 (85), `com.flex.ibedflex`, [BlueTec](https://play.google.com/store/apps/details?id=com.descansare.americana) 3.2.6 (90), `com.descansare.americana`, and [Rezet](https://play.google.com/store/apps/details?id=com.descansare.rezet) 1.0.0 (1), `com.descansare.rezet`
 
 **Status:** Not yet tested on hardware
 
 #### Setup
 
 Setup asks for the mattress and for who sleeps where, as the apps do. The
-mattress is preselected from the Bluetooth name. The apps' two choices for
+mattress is preselected from the Bluetooth name, except for `NGM-WF` and `RZT-TP`,
+where the choice depends on your app. The apps' two choices for
 controlling both sides send the same commands and are one choice here.
 
-Both apps send the same commands. BlueTec tells more names apart: iBedFLEX treats
+All three apps send the same commands. BlueTec tells more names apart: iBedFLEX treats
 `RZT-TP` and `WTC-01` to `WTC-03` like `NGmatt`, whose Soft and Extra firm differ
 slightly. Pick the first type if you want iBedFLEX's levels.
+
+Rezet treats `NGM-WF` like `NGmatt`, and `RZT-TP` as a mattress with two tubes on each
+side, where BlueTec writes all six. With the Rezet app, pick the type that names it.
+It knows `NGM-LC` too, and treats every other name as `NGmatt`.
 
 - **Bed key.** The app protects a mattress with a four-digit key. Home Assistant
   first tries the default, which follows from the Bluetooth address. Setup asks
@@ -290,6 +297,7 @@ slightly. Pick the first type if you want iBedFLEX's levels.
 - **`WTC-X0A`, `X3`, `X3V`, `X3H`, `X4A` and `X4B`** get readings only. BlueTec cuts
   their firmness command to four bytes, which hold the sleeping arrangement and no
   firmness.
+- **Wi-Fi setup and firmware updates** stay in the app.
 - **IoT mattresses** (`IoT-Mattress`, `IoT-MatT` and `IoT-X1`) are battery sleep
   sensors without firmness control and are not supported.
 - Detection: names that start with `NGM-LC`, `NGM-WF`, `NGmatt` or `ERA-TP` start
@@ -303,7 +311,9 @@ slightly. Pick the first type if you want iBedFLEX's levels.
 |---|---|---|---|
 | 12 tubes, such as Smart Pro (Bluetooth name NGmatt or any other) | 6 | 6 on each side | Yes |
 | 4 tubes, such as Smart (Bluetooth name NGM-LC) | 2 | 2 on each side | Yes |
-| Bluetooth name NGM-WF, RZT-TP, WTC-01, WTC-02 or WTC-03 | 6 | None | No |
+| iBedFLEX and BlueTec apps: Bluetooth name NGM-WF, RZT-TP, WTC-01, WTC-02 or WTC-03 | 6 | None | No |
+| Rezet app: 12 tubes (Bluetooth name NGM-WF) | 6 | 6 on each side | No |
+| Rezet app: 4 tubes (Bluetooth name RZT-TP) | 2 | None | No |
 | Bluetooth name WTC-X1, X2, X2V, X5, X6A, X6B, X61B or X6BT | 6 | None | No |
 | Bluetooth name WTC-X0A, X3, X3V, X3H, X4A or X4B (readings only, no firmness) | – | None | No |
 
@@ -317,14 +327,14 @@ slightly. Pick the first type if you want iBedFLEX's levels.
 
 Each tube takes a time in seconds or a pressure in mbar.
 
-| Firmness | `NGmatt`, first two / others | `NGM-LC`, first two / others | `NGM-WF`, first two / others | `WTC-X1`, first two / others |
-|---|---|---|---|---|
-| Supersoft | -10 s / -6 s | -10 s / – | -10 s / -6 s | -10 s / -6 s |
-| Very soft | -6 s / -3 s | -6 s / – | -6 s / -3 s | -6 s / -3 s |
-| Soft | 10 mbar / 10 mbar | 15 mbar / – | 15 mbar / 15 mbar | 10 mbar / 10 mbar |
-| Medium | 30 mbar / 30 mbar | 30 mbar / – | 30 mbar / 30 mbar | 30 mbar / 30 mbar |
-| Firm | 70 mbar / 70 mbar | 70 mbar / – | 70 mbar / 70 mbar | 70 mbar / 70 mbar |
-| Extra firm | 127 mbar / 127 mbar | 126 mbar / – | 126 mbar / 126 mbar | 127 mbar / 127 mbar |
+| Firmness | `NGmatt`, first two / others | `NGM-LC`, first two / others | `NGM-WF`, first two / others | Rezet `NGM-WF`, first two / others | Rezet `RZT-TP`, first two / others | `WTC-X1`, first two / others |
+|---|---|---|---|---|---|---|
+| Supersoft | -10 s / -6 s | -10 s / – | -10 s / -6 s | -10 s / -6 s | -10 s / – | -10 s / -6 s |
+| Very soft | -6 s / -3 s | -6 s / – | -6 s / -3 s | -6 s / -3 s | -6 s / – | -6 s / -3 s |
+| Soft | 10 mbar / 10 mbar | 15 mbar / – | 15 mbar / 15 mbar | 10 mbar / 10 mbar | 15 mbar / – | 10 mbar / 10 mbar |
+| Medium | 30 mbar / 30 mbar | 30 mbar / – | 30 mbar / 30 mbar | 30 mbar / 30 mbar | 30 mbar / – | 30 mbar / 30 mbar |
+| Firm | 70 mbar / 70 mbar | 70 mbar / – | 70 mbar / 70 mbar | 70 mbar / 70 mbar | 70 mbar / – | 70 mbar / 70 mbar |
+| Extra firm | 127 mbar / 127 mbar | 126 mbar / – | 126 mbar / 126 mbar | 127 mbar / 127 mbar | 126 mbar / – | 127 mbar / 127 mbar |
 
 | Action | Channel | Write |
 |---|---|---|
@@ -359,7 +369,7 @@ Each tube takes a time in seconds or a pressure in mbar.
 - The [`ibedflex_mattress`](../SERVICES.md#ibedflex_mattress) action sets each
   zone, copies one side to the other, and sets or removes the bed key.
 - **Refill soft zones** tops up zones that lost air since the last change. It asks
-  for confirmation and needs an empty mattress.
+  for confirmation and needs an empty mattress. The types without it have none in their app.
 - **Send sleeping arrangement** tells the mattress whether one or two people use
   it, without changing the firmness. Every firmness change sends this too.
 - **End sleep session** ends the mattress's own sleep recording.
@@ -393,7 +403,8 @@ connecting.
 
 #### Evidence
 
-Based on iBedFLEX 3.2.2 and BlueTec 3.2.6.
+Based on iBedFLEX 3.2.2, BlueTec 3.2.6 and Rezet 1.0.0. Rezet's bed
+picture suggests that its first tube lies nearest the head.
 
 ## Notes
 

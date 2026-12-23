@@ -1,6 +1,7 @@
-"""iBedFLEX 3.2.2 and BlueTec 3.2.6: mattress types, sleeping arrangements and firmness levels.
+"""iBedFLEX 3.2.2, BlueTec 3.2.6 and Rezet 1.0.0: mattress types, arrangements and firmness.
 
-Both apps share one code base. BlueTec knows more Bluetooth names.
+The apps share one code base. BlueTec knows more Bluetooth names, and Rezet has its own
+tubes and levels for two of them.
 """
 
 from __future__ import annotations
@@ -41,7 +42,8 @@ TEST_STARTED, TEST_PROGRESS, TEST_ZONES, TEST_ENDED, TEST_FAILED = 0xA0, 0xA2, 0
 @dataclass(frozen=True, slots=True)
 class Model:
     title: str
-    # Exact Bluetooth names of this type. Any other name is the first type.
+    # Exact Bluetooth names of this type. Any other name is the first type. Apps can
+    # disagree about a name, which then belongs to more than one type.
     names: tuple[str, ...]
     # The four pressures in millibar, after the two timed levels.
     pressures: tuple[int, int, int, int]
@@ -86,10 +88,28 @@ MODELS: Final = {
     ),
     # The app draws no tubes for this type, but writes all of them.
     "NGM-WF": Model(
-        "Bluetooth name NGM-WF, RZT-TP, WTC-01, WTC-02 or WTC-03",
+        "iBedFLEX and BlueTec apps: Bluetooth name NGM-WF, RZT-TP, WTC-01, WTC-02 or WTC-03",
         ("NGM-WF", "RZT-TP", "WTC-01", "WTC-02", "WTC-03"),
         (15, 30, 70, 126),
         (0, 0, 0, 0, 0),
+        live_zones=0,
+        refills=False,
+    ),
+    # Rezet prompts for a refill only after a sleep sync, which these two do not have.
+    "ngm_wf_12_tubes": Model(
+        "Rezet app: 12 tubes (Bluetooth name NGM-WF)",
+        ("NGM-WF",),
+        (10, 30, 70, 127),
+        (0, 0, 0, 0, 0),
+        refills=False,
+        copies=True,
+    ),
+    "rzt_tp_4_tubes": Model(
+        "Rezet app: 4 tubes (Bluetooth name RZT-TP)",
+        ("RZT-TP",),
+        (15, 30, 70, 126),
+        (0, 0, 0, 0, 0),
+        zones=2,
         live_zones=0,
         refills=False,
     ),
@@ -242,9 +262,12 @@ class Mattress:
         return self.frame(empty + half if side == "left" else half + empty)
 
 
-def model_for(name: str | None) -> str:
-    """The type for a Bluetooth name. BlueTec decides where only it knows the name."""
-    return next((key for key, model in MODELS.items() if name in model.names), "NGmatt")
+def model_for(name: str | None) -> str | None:
+    """The type for a Bluetooth name, or None when it depends on the app."""
+    found = [key for key, model in MODELS.items() if name in model.names]
+    if len(found) > 1:
+        return None
+    return found[0] if found else "NGmatt"
 
 
 def motion_status(data: bytes) -> wire.Status | None:

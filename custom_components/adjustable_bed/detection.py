@@ -1326,7 +1326,7 @@ BED_TYPE_DISPLAY_NAMES: dict[str, str] = {
     BED_TYPE_LOGICDATA_APP: "MOTIONrelax and Sleep Smart apps (LOGICDATA)",
     BED_TYPE_AUTO_PILOT_2: "Auto Pilot 2.0 (Diamond Mattress)",
     BED_TYPE_AIRELOOM_ADAPT: "Aireloom Adapt / React (mattress)",
-    BED_TYPE_IBEDFLEX: "iBedFLEX and BlueTec apps (tube mattress)",
+    BED_TYPE_IBEDFLEX: "iBedFLEX, BlueTec and Rezet apps (tube mattress)",
     BED_TYPE_AIRWAVY: "AirWavy app (air mattress)",
     BED_TYPE_ADAPTIQ: "Adaptiq Sleep (Swiss Sense)",
     BED_TYPE_LOGICDATA_AIR_PUMP: "Logicdata Sleep Smart air mattress pump",
@@ -2467,7 +2467,7 @@ def _detect_with_first_pass(
     if first.service(BED_TYPE_AIRELOOM_ADAPT):
         apps = [BED_TYPE_AIRELOOM_ADAPT]
         if new_device:
-            # Both apps know this service. Only iBedFLEX and BlueTec go by the name as well.
+            # These apps all know this service. Aireloom's does not go by the name.
             named = any(name in model.names for model in IBEDFLEX_MODELS.values())
             apps.insert(0 if named else 1, BED_TYPE_IBEDFLEX)
             if diamond:

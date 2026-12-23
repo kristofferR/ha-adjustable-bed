@@ -1,4 +1,4 @@
-"""iBedFLEX and BlueTec mattresses: firmness a mattress works on by itself, and live readings.
+"""iBedFLEX, BlueTec and Rezet mattresses: firmness a mattress works on by itself, and live readings.
 
 One firmness frame starts up to 750 seconds of inflation that no frame stops. The
 command ends once the mattress accepts it, and its reports show the rest.
