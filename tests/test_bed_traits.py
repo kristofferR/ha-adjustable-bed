@@ -27,6 +27,7 @@ from custom_components.adjustable_bed.const import (
     BED_TYPE_LEGGETT_PLATT,
     BED_TYPE_LINAK,
     BED_TYPE_OKIN_RF_ECO_BT,
+    BED_TYPE_PMT,
     BED_TYPE_QPLUS_APP,
     BED_TYPE_REVERIE,
     BED_TYPE_REVERIE_NIGHTSTAND,
@@ -59,6 +60,7 @@ def disconnect_after_command_default_enabled(bed_type: str, variant: str | None 
     [
         (BED_TYPE_LINAK, None, DeviceKind.BED),
         ("smart_comfort_synergy", None, DeviceKind.SEAT),
+        (BED_TYPE_PMT, None, DeviceKind.SEAT),
         (BED_TYPE_KEESON, "okin_seating", DeviceKind.SEAT),
         (BED_TYPE_KEESON, KEESON_VARIANT_OKIN, DeviceKind.BED),
         ("okin_remote_bts", "seating-3", DeviceKind.SEAT),

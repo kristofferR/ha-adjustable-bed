@@ -152,6 +152,7 @@ from .const import (
     BED_TYPE_ORTHO_FALCON_102,
     BED_TYPE_ORTHO_TITAN,
     BED_TYPE_ORTHO_TITAN_10,
+    BED_TYPE_PMT,
     BED_TYPE_POWER_BOB_PLUS,
     BED_TYPE_POWER_BOB_ULTRA,
     BED_TYPE_PURELY_SLEEP,
@@ -694,6 +695,7 @@ _BY_BED_TYPE: Final[dict[str, SideProfile]] = {
     ),
     BED_TYPE_SVANE: SideProfile("Svane Remote", variant_owned=True),
     BED_TYPE_SWISS_SENSE: SideProfile("Spirit Adaptix / Swiss Sense"),
+    BED_TYPE_PMT: SideProfile("PMT", frozenset({CONF_MOTOR_COUNT})),
 }
 _BY_VARIANT: Final[dict[tuple[str, str], SideProfile]] = {
     (BED_TYPE_RICHMAT_CLASSIC_APPS, "innova2"): SideProfile("Innova Control", variant_owned=True),

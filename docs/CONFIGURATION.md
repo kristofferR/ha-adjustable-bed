@@ -520,6 +520,7 @@ actions; its bounded `hold_control` behavior has separate timing in the
 | OKIN smart remote app (DewertOkin) | `okin_remote_bts` | 1 | 90 ms |
 | Older ORE remote | `okin_ore` | 1 | 300 ms |
 | OrmatekSmartBed app | `ormatek_smartbed` | 1 | 100 ms |
+| PMT (SMART CONTROL) app | `pmt` | 17 | 60 ms |
 | Power Bob Ultra app | `power_bob_ultra` | 3 | 200 ms |
 | Probel Controle app | `probel_controle` | 1 | 300 ms |
 | Progressive Sleep app | `progressive_sleep` | 4 | 200 ms |
@@ -848,6 +849,7 @@ app, separate the beds, Reconfigure that bed, then combine them again.
 | ORE Ultramatic | See the [setup steps](beds/keeson.md#ore-ultramatic). |
 | OrmatekSmartBed | Choose one of 15 remotes or type its exact code. See the [setup steps](beds/okin-nframe.md#ormateksmartbed). |
 | OrmatekTechnoSmart | [Techno Smart setup](beds/keeson.md#ormatek-technosmart): choose New or Lite, and the Okin or SmartBed remote. Each bed of a combined pair keeps its own. Use **Reconfigure** to change the app or model. |
+| PMT | Choose **PMT (SMART CONTROL) app** and the 6-, 4- or 2-button remote layout (default 6). Use **Reconfigure** to change the layout later. See [PMT](beds/octo-star2.md#pmt). |
 | Power Bob Base | Choose Elite, Elite SH, Ultra or Ultra SH, then Standard, Split head or Split installation. Each bed of a combined pair keeps its own product and layout. SH products can control one side, except over the Nordic connection. See [Power Bob Base](beds/richmat.md#power-bob-base). |
 | PowersBedding | Choose **PowersBedding app** for its fixed two-motor screen. The Bluetooth name and manufacturer query select the receiver route automatically; each receiver in a pair keeps its own name and massage levels. See [PowersBedding](beds/keeson.md#powersbedding). |
 | Probel Controle | Choose the [Probel Controle app](beds/ativita.md#probel-controle) and Bluetooth address. The bed reports the available controls. |

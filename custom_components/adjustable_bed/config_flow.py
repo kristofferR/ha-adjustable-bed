@@ -318,6 +318,7 @@ from .const import (
     BED_TYPE_OKIN_UUID,
     BED_TYPE_ORMATEK_SMARTBED,
     BED_TYPE_ORTHO_TITAN_10,
+    BED_TYPE_PMT,
     BED_TYPE_POSH_LAVISH,
     BED_TYPE_POWER_BOB_PLUS,
     BED_TYPE_POWER_BOB_ULTRA,
@@ -1787,6 +1788,7 @@ _DECLARED_QUESTION_ROUTES: Final = frozenset(
         BED_TYPE_LANGJUE,
         BED_TYPE_CHEERS_SMART_BUTLER,
         BED_TYPE_CHEERS_Z_SERIES,
+        BED_TYPE_PMT,
         BED_TYPE_SECRET_MOTIONBED,
         BED_TYPE_SEALY_SMART_LIFE,
         BED_TYPE_COMFORT_ENHANCEMENT3,
@@ -1898,7 +1900,7 @@ def _motor_count_options(
         return [MOTOR_COUNTS.get(protocol_variant, DEFAULT_MOTOR_COUNT)]
     if bed_type in MOTECK_TBA3_BED_TYPES:
         return [2, 3]
-    if bed_type == BED_TYPE_MOTECK_TBA5:
+    if bed_type in {BED_TYPE_MOTECK_TBA5, BED_TYPE_PMT}:
         return [1, 2]
     if bed_type == BED_TYPE_ZINUS:
         from .profiles.zinus import B800
@@ -2404,7 +2406,7 @@ def _configure_questions(
         BED_TYPE_QMS_TRIMIX, BED_TYPE_ADJUSTABLE_LIFT_BED,
         BED_TYPE_JD_JINGZAO, BED_TYPE_COMFORTBASE_ORE, BED_TYPE_LATTOFLEX,
         BED_TYPE_LUFFABENZPRO3, BED_TYPE_OKIN_COWAY, BED_TYPE_MLILY_CLASSIC, BED_TYPE_SEALY_SMART_LIFE,
-        BED_TYPE_AEROFLEX_BED, BED_TYPE_TEMPUR_CHINA,
+        BED_TYPE_AEROFLEX_BED, BED_TYPE_TEMPUR_CHINA, BED_TYPE_PMT,
         # Setup and Reconfigure check the status channel an ErgoGuest sleep page needs.
         BED_TYPE_ERGOGUEST,
     ):

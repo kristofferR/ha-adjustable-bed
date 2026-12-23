@@ -2595,6 +2595,12 @@
       "personal_comfort:reverie_v1",
       "personal_comfort:reverie_v2"
     ],
+    "pmt": [
+      "pmt",
+      "pmt:4",
+      "pmt:2",
+      "pmt:alert"
+    ],
     "qms_trimix": [
       "qms_trimix",
       "qms_trimix:duplicate_ffe1",
