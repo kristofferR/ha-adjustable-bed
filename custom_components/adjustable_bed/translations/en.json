@@ -4224,6 +4224,12 @@
       "bed_tilt_down": {
         "name": "Bed tilt down"
       },
+      "lumbar_height_up": {
+        "name": "Lumbar height up"
+      },
+      "lumbar_height_down": {
+        "name": "Lumbar height down"
+      },
       "lumbar_in_out_up": {
         "name": "Lumbar in/out up"
       },
@@ -7102,6 +7108,9 @@
       },
       "headrest": {
         "name": "Headrest"
+      },
+      "lumbar_height": {
+        "name": "Lumbar height"
       },
       "lumbar_in_out": {
         "name": "Lumbar in/out"

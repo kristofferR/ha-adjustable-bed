@@ -2903,6 +2903,16 @@
   "card_role": "down",
   "card_motor": "lumbar"
  },
+ "button:lumbar_height_down": {
+  "card_section": "motors",
+  "card_role": "down",
+  "card_motor": "lumbar_height"
+ },
+ "button:lumbar_height_up": {
+  "card_section": "motors",
+  "card_role": "up",
+  "card_motor": "lumbar_height"
+ },
  "button:lumbar_in_out_down": {
   "card_section": "motors",
   "card_role": "down",
@@ -6108,6 +6118,10 @@
  "cover:lumbar": {
   "card_section": "motors",
   "card_motor": "lumbar"
+ },
+ "cover:lumbar_height": {
+  "card_section": "motors",
+  "card_motor": "lumbar_height"
  },
  "cover:lumbar_in_out": {
   "card_section": "motors",

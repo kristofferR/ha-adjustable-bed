@@ -5431,7 +5431,7 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
               CONF_DISABLE_ANGLE_SENSING: True, CONF_MOTOR_PULSE_COUNT: 10,
               CONF_MOTOR_PULSE_DELAY_MS: 100},
         questions=(Question(CONF_PRODUCT_TYPE, {
-            "2": "2 motors: back and feet", "3": "3 motors: back, feet and lumbar",
+            "2": "2 motors: back and feet", "3": "3 motors: back, feet and head",
             "4": "4 motors: back, feet, waist and lumbar",
         }, "2"),),
         derive=lambda data: {CONF_MOTOR_COUNT: int(data.get(CONF_PRODUCT_TYPE, "2"))},
