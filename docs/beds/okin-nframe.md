@@ -2277,7 +2277,7 @@ Choose **SIMMONS app** manually. OKIN and SmartBed names and the shared Bluetoot
 | Position Feedback | ❌ (does not exist in the app) |
 | Memory Presets | ✅ (Custom Mode recall; **Save Custom Mode** by a 5.5 s hold) |
 | Presets | ✅ Flat; Zero gravity, TV/PC and Anti-snore on a regular bed |
-| Inclined controls | ✅ **Inclined Left/Middle/Right** on an inclined bed |
+| Inclined controls | ✅ **Bed tilt** and **Rest** on an inclined bed |
 | Massage | ❌ (does not exist in the app) |
 | Under-bed Light | ✅ |
 | Alarms and clock | ✅ (two alarm slots, clock sync) |
@@ -2325,12 +2325,13 @@ There is no separate save frame; **Save Custom Mode** holds the recall frame
 
 | Control | Mask | OKIN frame | SmartBed frame |
 |---|---|---|---|
-| Inclined left / middle / right | `0x10` / `0x1000` / `0x20` | SmartBed frame, written with response | `05 02 00 00 00 10 00` / `05 02 00 00 10 00 00` / `05 02 00 00 00 20 00` |
+| Bed tilt up / Rest / Bed tilt down | `0x10` / `0x1000` / `0x20` | SmartBed frame, written with response | `05 02 00 00 00 10 00` / `05 02 00 00 10 00 00` / `05 02 00 00 00 20 00` |
 
 The inclined controls always send the SmartBed frame, even with the OKIN format
-selected; the profile reproduces this. Their physical roles are unknown, so they
-are exposed as **Inclined Left/Middle/Right** buttons. The middle mask equals
-zero gravity.
+selected; the profile reproduces this. The app's Up and Down (アップ, ダウン) tilt the
+whole bed with the head end up, and its bed type is called back, legs and diagonal
+lift. They are the **Bed tilt** cover, and buttons for a short tap. The third button
+is **Rest** (レスト), a position; its mask equals zero gravity.
 
 #### Timing
 
@@ -2463,7 +2464,6 @@ For real users:
 - Whether each name prefix matches the bed's actual protocol
 - Which GATT roles the bed exposes
 - Whether a preset tap completes the motion or needs a hold
-- What the inclined controls move
 - Whether the bed accepts SmartBed inclined frames in OKIN mode
 - How the light responds to a hold
 - How alarm replies report one-off alarms (HA re-sends the reported weekday for
@@ -7888,18 +7888,18 @@ you can retry turning it off. Remote 13 offers scheduled massage only.
 |---|---|---|---|---|---|---|---|---|
 | 1 | 89746, 90882, 91334 | none | Flat, Zero-G, Memory 1, Memory 2 | no | yes | no | no | Zero Gravity, M1, M2, None |
 | 2 | 92063, 91751 | none | Flat, Zero-G | no | no | no | no | Zero Gravity, M1, M2, None |
-| 3 | 89925, 90568 | Extra section | Flat, Zero-G, Memory 1, Memory 2 | no | yes | no | no | Zero Gravity, M1, M2, None |
+| 3 | 89925, 90568 | Bed height | Flat, Zero-G, Memory 1, Memory 2 | no | yes | no | no | Zero Gravity, M1, M2, None |
 | 4 | 90566, 89927, 92169 | none | Flat, Zero-G, TV, Qs, Memory 1, Memory 2 | yes | yes | yes | yes | Zero Gravity, TV, M1, M2, None |
 | 5 | 90188, 92177 | Lumbar | Flat, Zero-G, Qs, Memory 1 | yes | yes | yes | yes | Zero Gravity, QS, M1, None |
-| 6 | 90192 | Extra section | Flat, Zero-G, Qs, Memory 1 | yes | yes | yes | yes | Zero Gravity, QS, M1, None |
-| 7 | 91869, 91871, 92379 | Extra section, Tilt | Flat, Zero-G, Memory 1 | yes | yes | yes | yes | Zero Gravity, M1, None |
+| 6 | 90192 | Bed height | Flat, Zero-G, Qs, Memory 1 | yes | yes | yes | yes | Zero Gravity, QS, M1, None |
+| 7 | 91869, 91871, 92379 | Bed height, Tilt | Flat, Zero-G, Memory 1 | yes | yes | yes | yes | Zero Gravity, M1, None |
 | 8 | 93567 | Head and foot | Flat, Zero-G, TV, Qs, Memory 1, Memory 2 | no | yes | no | no | Zero Gravity, TV, M1, M2, None |
 | 9 | 93372 | Head and foot | Flat, Zero-G, TV, Qs, Memory 1, Memory 2 | yes | yes | yes | yes | Zero Gravity, TV, M1, M2, None |
 | 10 | 93375 | Mid-body | Flat, Zero-G, TV, Qs, Memory 1, Memory 2 | yes | yes | no | yes | Zero Gravity, TV, M1, M2, None |
-| 11 | 93379 | Extra section, Upper section | Flat, Zero-G, TV, Qs, Memory 1, Memory 2 | yes | yes | yes | yes | Zero Gravity, TV, M1, M2, None |
+| 11 | 93379 | Bed height, Bed tilt | Flat, Zero-G, TV, Qs, Memory 1, Memory 2 | yes | yes | yes | yes | Zero Gravity, TV, M1, M2, None |
 | 12 | PMT-5019 | Mid-body | Memory 1, Memory 2 | no | yes | no | no | M1, M2, None |
 | 13 | PMT-5020 | Head tilt | Memory 1, Memory 2 | no | yes | no | yes | M1, M2, None |
-| 14 | 95563 | Mid-body, Upper section | Flat, Zero-G, TV, Qs, Memory 1, Memory 2 | yes | yes | yes | yes | Zero Gravity, TV, M1, M2, None |
+| 14 | 95563 | Mid-body, Bed tilt | Flat, Zero-G, TV, Qs, Memory 1, Memory 2 | yes | yes | yes | yes | Zero Gravity, TV, M1, M2, None |
 | 15 | PMT-5024 | Mid-body, Head tilt | Flat, Zero-G, TV, Qs, Memory 1, Memory 2 | yes | yes | yes | yes | Zero Gravity, TV, M1, M2, None |
 
 | Command | Word | Profiles | Frame |

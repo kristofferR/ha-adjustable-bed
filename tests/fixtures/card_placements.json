@@ -5255,16 +5255,6 @@
  "button:sync_positions": {
   "card_section": "utility"
  },
- "button:t_flat_down": {
-  "card_section": "motors",
-  "card_role": "down",
-  "card_motor": "t_flat"
- },
- "button:t_flat_up": {
-  "card_section": "motors",
-  "card_role": "up",
-  "card_motor": "t_flat"
- },
  "button:teralife_a_timer": {
   "card_section": "massage"
  },
