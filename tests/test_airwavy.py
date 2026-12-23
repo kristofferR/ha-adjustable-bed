@@ -100,6 +100,16 @@ async def test_pressure_starts_the_pump_and_shows_it_finish(bed):
     assert await bed.call("number", "set_value", "airwavy_target", value=5) == []
 
 
+async def test_pressure_nobody_reported_is_not_zero(hass, mock_bleak_client, monkeypatch):
+    skip_waits(monkeypatch, app.HELLO_DELAY, app.PUMP_DELAY)
+    mattress = AirWavy()
+    mattress.write = lambda text, say: say("VOL=3") if text == "BTCON" else None
+    bed = await Setup(
+        hass, mock_bleak_client, mattress, "airwavy", {"bed_type": "airwavy"}
+    ).start()
+    assert await bed.call("number", "set_value", "airwavy_target", value=0) == ["4241523d30", PON]
+
+
 async def test_new_target_and_stop_while_the_pump_runs(bed, monkeypatch):
     answer = bed.bed.write
 

@@ -4,7 +4,7 @@ import asyncio
 from contextlib import ExitStack
 from datetime import datetime, timedelta
 from types import SimpleNamespace
-from unittest.mock import AsyncMock, patch
+from unittest.mock import AsyncMock, Mock, patch
 
 import pytest
 from bleak.exc import BleakError
@@ -16,7 +16,7 @@ from homeassistant.util import dt as dt_util
 from pytest_homeassistant.common import MockConfigEntry, async_fire_time_changed
 
 from custom_components.adjustable_bed import const
-from custom_components.adjustable_bed.alarm import AlarmRequest
+from custom_components.adjustable_bed.alarm import ALARM_WRITE_ADMISSION, AlarmRequest
 from custom_components.adjustable_bed.bed_traits import DeviceKind, bed_traits
 from custom_components.adjustable_bed.beds.btvibro import state, timers
 from custom_components.adjustable_bed.codec import btvibro as wire
@@ -374,6 +374,15 @@ async def test_alarm_needs_a_day_and_can_be_turned_off(link):
     for fields in frozen.ALARM:
         await _run(coordinator, "configure_alarm", request(*fields))
     assert _sent(client) == [line(text) for text in frozen.ALARM.values()]
+
+    # Another bed of the same action was stopped while this one waited to send.
+    client.write_gatt_char.reset_mock()
+    with (
+        ALARM_WRITE_ADMISSION.set(Mock(side_effect=asyncio.CancelledError)),
+        pytest.raises(asyncio.CancelledError),
+    ):
+        await coordinator.controller.configure_alarm(request(*next(iter(frozen.ALARM))))
+    assert _sent(client) == []
 
 
 # Sessions the app ends
