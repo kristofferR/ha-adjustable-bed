@@ -562,15 +562,17 @@ async def test_unchanged_blanket_mode_preserves_current_temperatures(coordinator
 
 
 def test_a_demo_cannot_run_a_factory_reset(coordinator):
-    def demo(product, action):
-        step = DemoStep(action, False, 0, 0)
-        controller(coordinator, product).validate_request(Request("demo", steps=(step,)))
+    def demo(product, action, version=0):
+        c = controller(coordinator, product)
+        c.version = version
+        c.validate_request(Request("demo", steps=(DemoStep(action, False, 0, 0),)))
 
     with pytest.raises(ValueError, match="factory reset"):
         demo("7IRM", "deviceFunctionItemRelieveZeroGravitySetting")
     # The airbag switch's code is the reset on EQRM only.
-    with pytest.raises(ValueError, match="factory reset"):
-        demo("EQRM", "deviceFunctionAirbagAllSwitch")
+    for version in (0, 1):
+        with pytest.raises(ValueError, match="factory reset"):
+            demo("EQRM", "deviceFunctionAirbagAllSwitch", version)
     demo("7IRM", "deviceFunctionAirbagAllSwitch")
 
 

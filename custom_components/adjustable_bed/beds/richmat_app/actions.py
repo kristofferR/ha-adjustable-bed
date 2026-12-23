@@ -184,7 +184,13 @@ def validate(c: RichmatAppController, r: Request) -> None:
             raise ValueError("A repeating demo needs a delay or a bed action")
         # "Relieve ... setting" is the app's factory reset, which needs its own confirmation.
         # Another action can share its code: EQRM's reset is the airbag switch elsewhere.
-        resets = {a["short"] for d in c._allowed() if "Relieve" in (a := ACTIONS[d])["enum"]}
+        # Look at every protocol version's page: one version of the bed may list no controls.
+        resets = {
+            action["short"]
+            for route in c.product["versions"].values()
+            for row in route["presets"]
+            if "Relieve" in (action := ACTIONS[str(row[0])])["enum"]
+        }
         if any(
             "Relieve" in step.action or ENUM_CODES.get(step.action) in resets for step in r.steps
         ):
