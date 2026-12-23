@@ -1290,7 +1290,7 @@ def _render_gateway_app(app: okin_gateway_apps.GatewayApp) -> str:
     roles = [("Command", p.WRITE_UUID), ("Feedback", p.FEEDBACK_UUID)]
     timing = [
         ("Hold and recall refresh", f"{p.REFRESH_MS} ms"),
-        ("Release after submitted hold", f"Immediate neutral, then {p.RELEASE_TICKS} neutral attempts, first due immediately and the rest {p.REFRESH_MS} ms apart"),
+        ("Release after submitted hold", f"Immediate neutral, then {app.release_ticks} neutral attempts, first due immediately and the rest {p.REFRESH_MS} ms apart"),
         ("Confirmed memory save", f"{p.ARM_TICKS} arm attempts, then {p.SAVE_TICKS} selected slot attempts, at {p.REFRESH_MS} ms intervals"),
     ]
     if app.shortcut_no_release is not None:
@@ -1353,10 +1353,20 @@ def render_rummel_remote() -> str:
 
 
 def render_bicoflex() -> str:
+    p = okin_gateway_apps
+    return _render_smart_remote_app(
+        p.BICOFLEX, ("Memory save key", p.BICOFLEX_SAVE), ("Pocket light", p.BICOFLEX_POCKET_LIGHT)
+    )
+
+
+def render_ruf_betten_motor() -> str:
+    return _render_smart_remote_app(okin_gateway_apps.RUF_BETTEN_MOTOR)
+
+
+def _render_smart_remote_app(app: okin_gateway_apps.GatewayApp, *extra: tuple[str, int]) -> str:
     from custom_components.adjustable_bed.const import OKIN_SMART_REMOTE_CSS_SERVICE_UUID
 
     p = okin_gateway_apps
-    app = p.BICOFLEX
     layouts = [
         (selector, layout.label, ", ".join(layout.motors).replace("feet", "foot").capitalize())
         for selector, layout in app.layouts.items()
@@ -1367,8 +1377,7 @@ def render_bicoflex() -> str:
         for direction, word in zip(("up", "down"), keys, strict=True)
     ] + [
         *((f"Memory {slot}", word) for slot, word in enumerate(app.memory_keys, 1)),
-        ("Memory save key", p.BICOFLEX_SAVE),
-        ("Pocket light", p.BICOFLEX_POCKET_LIGHT),
+        *extra,
         ("Release / STOP", 0),
     ]
     return _block(
@@ -1386,7 +1395,7 @@ def render_bicoflex() -> str:
         ]),
         _table(("Operation", "Value"), [
             ("Hold refresh", f"{p.REFRESH_MS} ms"),
-            ("Release", f"Immediate neutral plus {p.RELEASE_TICKS} neutral attempts"),
+            ("Release", f"Immediate neutral plus {app.release_ticks} neutral attempts"),
             ("Auxiliary query after subscribing", _hex(okin_codec.SETTINGS_INIT)),
         ]),
     )
@@ -1777,6 +1786,7 @@ BLOCKS: list[Block] = [
     (GUIDE, "vispring-controls", render_vispring),
     (GUIDE, "rummel-remote-controls", render_rummel_remote),
     (GUIDE, "bicoflex-controls", render_bicoflex),
+    (GUIDE, "ruf-betten-motor-controls", render_ruf_betten_motor),
     (GUIDE, "froli-remote-controls", lambda: render_legacy_remote("froli_remote")),
     (GUIDE, "roewa-legacy-controls", lambda: render_legacy_remote("roewa_legacy")),
     (GUIDE, "easy-rest-controls", render_easy_rest),

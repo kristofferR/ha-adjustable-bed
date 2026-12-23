@@ -67,6 +67,7 @@ from .const import (
     BED_TYPE_AMBIENT,
     BED_TYPE_AMINACH_CONTROL,
     BED_TYPE_ATLAS_LIFT,
+    BED_TYPE_AUPING,
     BED_TYPE_AUTO_PILOT_2,
     BED_TYPE_AVANTI_MOTION,
     BED_TYPE_AVOCADO_2,
@@ -75,6 +76,7 @@ from .const import (
     BED_TYPE_BANVILLE,
     BED_TYPE_BEDSENSE,
     BED_TYPE_BETTERLIVING2,
+    BED_TYPE_BEVMARKS,
     BED_TYPE_BEYOND_SLEEP,
     BED_TYPE_BEYOSA,
     BED_TYPE_BF,
@@ -98,6 +100,7 @@ from .const import (
     BED_TYPE_DAUPHIN,
     BED_TYPE_DEWERT_SMART_REMOTE,
     BED_TYPE_DOUBLESLEEP,
+    BED_TYPE_DREAM_MOTION,
     BED_TYPE_DREAMOTION_SMART,
     BED_TYPE_DUNLOPILLO,
     BED_TYPE_DUNLOPILLO_OFFLINE,
@@ -147,6 +150,7 @@ from .const import (
     BED_TYPE_JUNASLEEP,
     BED_TYPE_KAIDI,
     BED_TYPE_KEESON,
+    BED_TYPE_KING_CARE,
     BED_TYPE_KINGTRONIC,
     BED_TYPE_KOMFYD,
     BED_TYPE_LANGJUE,
@@ -188,6 +192,7 @@ from .const import (
     BED_TYPE_NEUMA,
     BED_TYPE_NORDIC_ERGO,
     BED_TYPE_OCTO,
+    BED_TYPE_OCTO_INTELLIGENT_HOME,
     BED_TYPE_OKIMATTMOTION,
     BED_TYPE_OKIMIKI,
     BED_TYPE_OKIN_COWAY,
@@ -196,6 +201,8 @@ from .const import (
     BED_TYPE_OKIN_REMOTE_BTS,
     BED_TYPE_OKIN_UUID,
     BED_TYPE_ORMATEK_SMARTBED,
+    BED_TYPE_ORTHO_WELL,
+    BED_TYPE_ORTHOWELL_SMART,
     BED_TYPE_PMT,
     BED_TYPE_POSH_LAVISH,
     BED_TYPE_POWER_BOB_PLUS,
@@ -221,6 +228,7 @@ from .const import (
     BED_TYPE_RIZE_HOME,
     BED_TYPE_RIZE_REMEDY_II,
     BED_TYPE_RONCO_MOTION,
+    BED_TYPE_RUF_BETTEN_MOTOR,
     BED_TYPE_SAATVA_SOLAIRE,
     BED_TYPE_SEALY_SMART_LIFE,
     BED_TYPE_SECRET_MOTIONBED,
@@ -284,6 +292,7 @@ from .const import (
     BED_TYPE_XPBASE,
     BED_TYPE_YAMADA,
     BED_TYPE_ZINUS,
+    BED_TYPE_ZLEEP,
     BED_TYPE_ZSERIES,
     CB24_BED_SELECTION_A,
     CB24_BED_SELECTION_B,
@@ -417,6 +426,7 @@ from .const import (
     KEESON_VARIANT_AMERICANSTAR,
     KEESON_VARIANT_AVANTI_BASES,
     KEESON_VARIANT_BEDSENSE_BASES,
+    KEESON_VARIANT_CHEERS_REMOTE,
     KEESON_VARIANT_COMFORTFURNITURE,
     KEESON_VARIANT_DYNASTY_BASES,
     KEESON_VARIANT_ERGOMOTION,
@@ -444,6 +454,7 @@ from .const import (
     ORE_GATT_ROUTED_VARIANTS,
     PAIR_MODE_SINGLE_ADDRESS,
     PRODUCT_TYPES,
+    RICHMAT_LEGACY_BED_TYPES,
     RICHMAT_MH_APPS,
     RICHMAT_MH_BED_TYPES,
     RICHMAT_REMOTE_APPS,
@@ -477,6 +488,7 @@ from .profiles import (
     glamour,
     gmmotors_302,
     heka,
+    king_care,
     lowrider,
     lp_control,
     luna,
@@ -485,7 +497,10 @@ from .profiles import (
     okin_gateway_apps,
     okin_remote_bts,
     ormatek_smartbed,
+    orthowell,
     pmt,
+    relax_remote,
+    richmat_early,
     sealy_smart_life,
     secret_motionbed,
     sleeptone,
@@ -497,6 +512,7 @@ from .profiles import (
     vispring,
     wellness_retreat,
     xpbase,
+    zleep,
 )
 from .profiles import aminach as aminach_app
 from .profiles import ar_connect as ar_connect_profiles
@@ -646,6 +662,7 @@ _OWNED_BY_BED_TYPE: Final[dict[str, frozenset[str]]] = {
     "silksnow": GENERIC_FIELDS - {CONF_PROTOCOL_VARIANT},
     "luuna": GENERIC_FIELDS - {CONF_PROTOCOL_VARIANT, CONF_MOTOR_PULSE_COUNT},
     "air_pedic": frozenset({CONF_MOTOR_COUNT, CONF_HAS_MASSAGE, CONF_DISABLE_ANGLE_SENSING}),
+    "kingsdown": GENERIC_FIELDS - {CONF_PROTOCOL_VARIANT},
     "instant_comfort": frozenset({CONF_MOTOR_COUNT, CONF_HAS_MASSAGE, CONF_DISABLE_ANGLE_SENSING}),
     "personal_comfort": frozenset({CONF_MOTOR_COUNT, CONF_HAS_MASSAGE, CONF_DISABLE_ANGLE_SENSING}),
     "mline": GENERIC_FIELDS - {CONF_PROTOCOL_VARIANT, CONF_HAS_MASSAGE, CONF_MOTOR_PULSE_COUNT},
@@ -655,6 +672,8 @@ _OWNED_BY_BED_TYPE: Final[dict[str, frozenset[str]]] = {
     "sleep_evolution": GENERIC_FIELDS,
     "wsilver_legacy": GENERIC_FIELDS,
     "zero_g": GENERIC_FIELDS,
+    "mlily_legacy": GENERIC_FIELDS,
+    "rmcontrol_legacy": GENERIC_FIELDS,
     "thrivesleep": GENERIC_FIELDS - {CONF_PROTOCOL_VARIANT, CONF_MOTOR_PULSE_COUNT},
     "super_colchones": GENERIC_FIELDS - {CONF_PROTOCOL_VARIANT, CONF_MOTOR_PULSE_COUNT},
     "ergobq": GENERIC_FIELDS,
@@ -718,6 +737,7 @@ _OWNED_BY_BED_TYPE: Final[dict[str, frozenset[str]]] = {
     BED_TYPE_NEOMOTION: GENERIC_FIELDS,
     BED_TYPE_VITAPUR_RISEPRO: GENERIC_FIELDS,
     BED_TYPE_SMART_BED_LEA: GENERIC_FIELDS,
+    BED_TYPE_DREAM_MOTION: GENERIC_FIELDS,
     "dreamotion_smart": GENERIC_FIELDS - {CONF_MOTOR_PULSE_COUNT},
     BED_TYPE_FLEXX_LINK: _APP_DEFINED - {CONF_PROTOCOL_VARIANT},
     "flexx_motion": _APP_DEFINED - {CONF_PROTOCOL_VARIANT},
@@ -1763,6 +1783,20 @@ def _heka_seed(
     return dict(data)
 
 
+def _zleep_seed(
+    hass: HomeAssistant, data: Mapping[str, Any], discovered: BluetoothServiceInfoBleak | None
+) -> dict[str, Any]:
+    from homeassistant.components import bluetooth
+
+    address = data.get(CONF_ADDRESS)
+    if discovered is None and isinstance(address, str):
+        discovered = bluetooth.async_last_service_info(hass, address, connectable=True)
+    found = zleep.identify(discovered.service_data) if discovered is not None else None
+    if found is None:
+        return dict(data)
+    return {**data, CONF_PROTOCOL_VARIANT: found[0].key}
+
+
 def _fitbed_seed(
     _hass: HomeAssistant, data: Mapping[str, Any], discovered: BluetoothServiceInfoBleak | None
 ) -> dict[str, Any]:
@@ -1772,6 +1806,46 @@ def _fitbed_seed(
     if kind and data.get(CONF_PROTOCOL_VARIANT) in (None, "auto"):
         return {**data, CONF_PROTOCOL_VARIANT: kind}
     return dict(data)
+
+
+def _orthowell_seed(
+    _hass: HomeAssistant, data: Mapping[str, Any], discovered: BluetoothServiceInfoBleak | None
+) -> dict[str, Any]:
+    from .bluetooth_transport import advertised_local_name
+
+    dialect = orthowell.dialect(advertised_local_name(discovered))
+    if dialect and data.get(CONF_PROTOCOL_VARIANT) in (None, "auto"):
+        return {**data, CONF_PROTOCOL_VARIANT: dialect}
+    return dict(data)
+
+
+def _orthowell_check(context: FlowContext, data: Mapping[str, Any]) -> dict[str, str]:
+    """OrthoWell Smart renames a new pump, behind a password, before it can use it."""
+    from homeassistant.components import bluetooth
+
+    from .bluetooth_transport import advertised_local_name
+
+    address = data.get(CONF_ADDRESS) or ""
+    found = [
+        info
+        for connectable in (True, False)
+        if (
+            info := bluetooth.async_last_service_info(
+                context.hass, address, connectable=connectable
+            )
+        )
+    ]
+    found.sort(key=lambda info: info.time, reverse=True)
+    # A cached name can still be the one from before the app renamed the pump.
+    name = orthowell.pump_name(
+        [
+            *map(advertised_local_name, found),
+            *(name for info in found for name in (info.name, info.device.name)),
+        ]
+    )
+    if name and name.startswith(orthowell.FACTORY_PREFIX):
+        return {CONF_PROTOCOL_VARIANT: "orthowell_factory_name"}
+    return {}
 
 
 def _glamour_seed(
@@ -1881,6 +1955,27 @@ def _svenson_seed(
 def _svenson_layout_choices(data: Mapping[str, Any]) -> Mapping[str, str]:
     choices = svenson.layouts_for_name(data.get(CONF_BLE_DEVICE_NAME)) or tuple(svenson.LAYOUTS)
     return {code: code for code in choices}
+
+
+def _early_layout_choices(data: Mapping[str, Any]) -> Mapping[str, str]:
+    """The app's layouts, or the few its chooser offers for this Bluetooth name."""
+    app = str(data[CONF_PROTOCOL_VARIANT])
+    named = richmat_early.layouts_for_name(app, data.get(CONF_BLE_DEVICE_NAME))
+    codes = named if len(named) > 1 else sorted(richmat_early.layouts(app))
+    return {code: code for code in codes}
+
+
+def _early_layout_default(data: Mapping[str, Any]) -> Any:
+    named = richmat_early.layouts_for_name(
+        str(data[CONF_PROTOCOL_VARIANT]), data.get(CONF_BLE_DEVICE_NAME)
+    )
+    return named[0] if len(named) == 1 else REQUIRED
+
+
+def _early_errors(data: Mapping[str, Any]) -> dict[str, str]:
+    if data.get(CONF_PRODUCT_TYPE) in richmat_early.layouts(str(data[CONF_PROTOCOL_VARIANT])):
+        return {}
+    return {CONF_PRODUCT_TYPE: "richmat_classic_layout"}
 
 
 def _mlily_classic_seed(
@@ -2639,6 +2734,23 @@ def _air_pedic_settings(data: Mapping[str, Any]) -> dict[str, Any]:
     return {
         CONF_MOTOR_COUNT: 3 if variant == "rev_lumbar" else 2,
         CONF_HAS_MASSAGE: variant in BASES,
+        CONF_DISABLE_ANGLE_SENSING: True,
+    }
+
+
+def _kingsdown_device(data: Mapping[str, Any]) -> object:
+    from .profiles.kingsdown import route
+
+    return route(str(data.get(CONF_BLE_DEVICE_NAME, ""))) or REQUIRED
+
+
+def _kingsdown_settings(data: Mapping[str, Any]) -> dict[str, Any]:
+    from .profiles.kingsdown import PROFILES
+
+    profile = PROFILES.get(str(data.get(CONF_PROTOCOL_VARIANT)))
+    return {
+        CONF_MOTOR_COUNT: len(profile.axes) if profile else 2,
+        CONF_HAS_MASSAGE: profile is not None and "massage_head" in profile.codes,
         CONF_DISABLE_ANGLE_SENSING: True,
     }
 
@@ -3721,6 +3833,17 @@ def _flexispot_settings(data: Mapping[str, Any]) -> dict[str, Any]:
             CONF_HAS_MASSAGE: True, CONF_HAS_LIGHT: profile.light if profile else False}
 
 
+def _bevmarks_layouts(_data: Mapping[str, Any]) -> dict[str, str]:
+    from .profiles.bevmarks import PROFILES
+    return {key: profile.label for key, profile in PROFILES.items()}
+
+
+def _bevmarks_settings(data: Mapping[str, Any]) -> dict[str, Any]:
+    from .profiles.bevmarks import PROFILES
+    profile = PROFILES.get(str(data.get(CONF_PRODUCT_TYPE)))
+    return {CONF_HAS_MASSAGE: profile is not None and profile.massage}
+
+
 def _linx_models(_data: Mapping[str, Any]) -> dict[str, str]:
     from .profiles.linx import PROFILES
     return {key: profile.label for key, profile in PROFILES.items()}
@@ -3750,6 +3873,25 @@ def _linx_errors(data: Mapping[str, Any]) -> dict[str, str]:
     return errors
 
 
+def _jiecang_layout_app(bed_type: str) -> SetupProfile:
+    """Vitapur RisePro and Dream Motion ask for the motor layout, massage and light."""
+    return SetupProfile(
+        owns={
+            CONF_MOTOR_COUNT: SET_BY_PROFILE,
+            CONF_DISABLE_ANGLE_SENSING: True,
+            CONF_MOTOR_PULSE_DELAY_MS: 100,
+        },
+        questions=(
+            Question(CONF_PROTOCOL_VARIANT, _routes(bed_type), lambda _data: REQUIRED),
+            Question(CONF_HAS_MASSAGE, default=False),
+            Question(CONF_HAS_LIGHT, default=False),
+        ),
+        derive=lambda data: {
+            CONF_MOTOR_COUNT: jiecang_profiles.motor_count(str(data.get(CONF_PROTOCOL_VARIANT, "standard_2"))),
+        },
+    )
+
+
 def _avanti_settings(data: Mapping[str, Any]) -> Mapping[str, Any]:
     model = jiecang_profiles.AVANTI_MODELS.get(str(data.get(CONF_PROTOCOL_VARIANT)))
     if model is None:
@@ -3763,7 +3905,7 @@ def _avanti_settings(data: Mapping[str, Any]) -> Mapping[str, Any]:
 
 def _lea_settings(data: Mapping[str, Any]) -> Mapping[str, Any]:
     model = jiecang_profiles.LEA_MODELS.get(str(data.get(CONF_PROTOCOL_VARIANT)))
-    return {} if model is None else {CONF_HAS_LIGHT: model.light}
+    return {} if model is None else {CONF_HAS_MASSAGE: model.massage, CONF_HAS_LIGHT: model.light}
 
 
 def _a80_models(_data: Mapping[str, Any]) -> Mapping[str, str]:
@@ -4051,6 +4193,37 @@ def _easyctrl_settings(data: Mapping[str, Any]) -> dict[str, Any]:
     return {CONF_MOTOR_COUNT: model.motor_count if model else 2, CONF_HAS_MASSAGE: bool(model and model.massage)}
 
 
+def _relax_remote_seed(
+    bed_type: str,
+    hass: HomeAssistant,
+    data: Mapping[str, Any],
+    discovered: BluetoothServiceInfoBleak | None,
+) -> dict[str, Any]:
+    """Fill in the model the bed advertises, as the apps read it."""
+    from homeassistant.components import bluetooth
+
+    address = data.get(CONF_ADDRESS)
+    if isinstance(address, str) and (
+        discovered is None or discovered.address.casefold() != address.casefold()
+    ):
+        discovered = bluetooth.async_last_service_info(hass, address, connectable=True)
+    company = relax_remote.advertised(discovered.manufacturer_data) if discovered else None
+    if (
+        relax_remote.model(bed_type, data.get(CONF_PROTOCOL_VARIANT)) is None
+        and company in relax_remote.MODELS[bed_type]
+    ):
+        return {**data, CONF_PROTOCOL_VARIANT: str(company)}
+    return dict(data)
+
+
+def _relax_remote_settings(bed_type: str, data: Mapping[str, Any]) -> dict[str, Any]:
+    model = relax_remote.model(bed_type, data.get(CONF_PROTOCOL_VARIANT))
+    return {
+        CONF_MOTOR_COUNT: model.motor_count if model else 2,
+        CONF_HAS_MASSAGE: bool(model and model.page.massage),
+    }
+
+
 def _cheerssleep_models(data: Mapping[str, Any]) -> Mapping[str, str]:
     from .beds.cheerssleep.catalog import MODELS
 
@@ -4108,7 +4281,7 @@ def _legacy_title(data: Mapping[str, Any]) -> str:
     app = data[CONF_BED_TYPE]
     app_label = "W.Silver Products (older)" if app == "wsilver_legacy" else APP_NAMES[app]
     variant = data.get(CONF_PROTOCOL_VARIANT)
-    return f"{app_label} {variant}" if variant else app_label
+    return f"{app_label} {_legacy_choices(data).get(variant, variant)}" if variant else app_label
 
 
 def _legacy_errors(data: Mapping[str, Any]) -> dict[str, str]:
@@ -4277,6 +4450,21 @@ def _intex_models(data: Mapping[str, Any]) -> dict[str, str]:
         token: f"{token} ({profile.screen.name.title()})"
         for token, profile in PROFILES.items() if not detected or detected == token
     }
+
+
+def _king_care_seed(
+    hass: HomeAssistant, data: Mapping[str, Any], discovered: BluetoothServiceInfoBleak | None,
+) -> dict[str, Any]:
+    from homeassistant.components import bluetooth
+
+    address = data[CONF_ADDRESS]
+    if discovered is None or discovered.address.casefold() != address.casefold():
+        discovered = bluetooth.async_last_service_info(hass, address, connectable=True)
+    model = (
+        king_care.identify(discovered.name, discovered.manufacturer_data)
+        if discovered is not None else None
+    )
+    return {**data, CONF_PRODUCT_TYPE: model} if model else dict(data)
 
 
 def _smart_air_seed(
@@ -4614,6 +4802,16 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
               CONF_MOTOR_PULSE_COUNT: 1},
         title=lambda _data: "AHB MyBed mattress pump",
     ),
+    BED_TYPE_ORTHO_WELL: SetupProfile(
+        owns=_MATTRESS_ONLY, title=lambda _data: "Ortho-Well mattress",
+    ),
+    BED_TYPE_ORTHOWELL_SMART: SetupProfile(
+        owns=_MATTRESS_ONLY,
+        questions=(Question(CONF_PROTOCOL_VARIANT, orthowell.DIALECTS, REQUIRED),),
+        seed=_orthowell_seed,
+        check=_orthowell_check,
+        title=lambda _data: "OrthoWell Smart mattress",
+    ),
     "ormatek": SetupProfile(
         owns={CONF_MOTOR_COUNT: 2, CONF_HAS_MASSAGE: SET_BY_PROFILE,
               CONF_DISABLE_ANGLE_SENSING: True},
@@ -4685,6 +4883,27 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
         validate=lambda data: {} if str(data.get(CONF_PRODUCT_TYPE, "")) in _easyctrl_models(data) else {CONF_PRODUCT_TYPE: "easyctrl_model"},
         derive=_easyctrl_settings, imports=("profiles.easyctrl",),
     ),
+    **{
+        bed_type: SetupProfile(
+            owns={
+                CONF_MOTOR_COUNT: SET_BY_PROFILE,
+                CONF_HAS_MASSAGE: SET_BY_PROFILE,
+                CONF_DISABLE_ANGLE_SENSING: True,
+                CONF_MOTOR_PULSE_DELAY_MS: 100,
+            },
+            questions=(
+                Question(
+                    CONF_PROTOCOL_VARIANT,
+                    relax_remote.choices(bed_type),
+                    REQUIRED,
+                    searchable=True,
+                ),
+            ),
+            seed=partial(_relax_remote_seed, bed_type),
+            derive=partial(_relax_remote_settings, bed_type),
+        )
+        for bed_type in relax_remote.MODELS
+    },
     "cheerssleep": SetupProfile(
         owns={CONF_MOTOR_COUNT: SET_BY_PROFILE, CONF_HAS_MASSAGE: SET_BY_PROFILE, CONF_DISABLE_ANGLE_SENSING: True, CONF_PROTOCOL_VARIANT: "auto", CONF_MOTOR_PULSE_DELAY_MS: 100},
         questions=(Question(CONF_PRODUCT_TYPE, _cheerssleep_models, "45", searchable=True),),
@@ -4825,6 +5044,20 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
             CONF_HAS_MASSAGE: data.get(CONF_PROTOCOL_VARIANT) in ("l5", "l7"),
             CONF_DISABLE_ANGLE_SENSING: data.get(CONF_PROTOCOL_VARIANT) not in heka.BASES,
         },
+    ),
+    BED_TYPE_ZLEEP: SetupProfile(
+        # Only the motor bed moves, so only it asks how long a tap moves it.
+        owns={
+            CONF_MOTOR_COUNT: 2, CONF_HAS_MASSAGE: SET_BY_PROFILE,
+            CONF_DISABLE_ANGLE_SENSING: SET_BY_PROFILE, CONF_MOTOR_PULSE_DELAY_MS: 100,
+        },
+        questions=(Question(CONF_PROTOCOL_VARIANT, zleep.CHOICES),),
+        seed=_zleep_seed,
+        derive=lambda data: {
+            CONF_HAS_MASSAGE: data.get(CONF_PROTOCOL_VARIANT) == "k1",
+            CONF_DISABLE_ANGLE_SENSING: data.get(CONF_PROTOCOL_VARIANT) != "k1",
+        },
+        title=lambda data: f"ZLEEP {zleep.CHOICES.get(data.get(CONF_PROTOCOL_VARIANT), 'AI')}",
     ),
     BED_TYPE_FITBED: SetupProfile(
         owns=_MATTRESS_ONLY,
@@ -5106,6 +5339,10 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
         owns={CONF_MOTOR_COUNT: 4, CONF_HAS_MASSAGE: True,
               CONF_DISABLE_ANGLE_SENSING: True, CONF_MOTOR_PULSE_DELAY_MS: 100},
     ),
+    f"{BED_TYPE_KEESON}:{KEESON_VARIANT_CHEERS_REMOTE}": SetupProfile(
+        owns={CONF_MOTOR_COUNT: 2, CONF_HAS_MASSAGE: True,
+              CONF_DISABLE_ANGLE_SENSING: True, CONF_MOTOR_PULSE_DELAY_MS: 100},
+    ),
     # Member's Mark's MMKDT remote: back, legs and head tilt, and its massage keys.
     f"{BED_TYPE_KEESON}:{KEESON_VARIANT_MMKDT}": SetupProfile(
         owns={CONF_MOTOR_COUNT: 3, CONF_HAS_MASSAGE: True},
@@ -5315,6 +5552,26 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
         title=_classic_title,
         seed=_svenson_seed,
     ),
+    # The early apps read the layout from the Bluetooth name, or ask for it.
+    **{
+        f"{BED_TYPE_RICHMAT_CLASSIC_APPS}:{app}": SetupProfile(
+            owns={
+                CONF_MOTOR_COUNT: 2,
+                CONF_HAS_MASSAGE: False,
+                CONF_DISABLE_ANGLE_SENSING: True,
+                CONF_MOTOR_PULSE_DELAY_MS: richmat_early.TICK_MS,
+            },
+            questions=(
+                Question(
+                    CONF_PRODUCT_TYPE, _early_layout_choices, _early_layout_default, searchable=True
+                ),
+            ),
+            validate=_early_errors,
+            title=_classic_title,
+            seed=_svenson_seed,
+        )
+        for app in richmat_early.APPS
+    },
     # The Jensen / Svane family step picks the app and bed, and the form before
     # it was drawn for Svane, which sets these itself. The JMC400 box asks for
     # its PIN (empty uses the default PIN) and the generic settings its old row
@@ -5760,6 +6017,13 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
         owns={CONF_MOTOR_COUNT: 2, CONF_HAS_MASSAGE: False, CONF_DISABLE_ANGLE_SENSING: True,
               CONF_MOTOR_PULSE_COUNT: 1, CONF_MOTOR_PULSE_DELAY_MS: 0},
     ),
+    BED_TYPE_KING_CARE: _asking(
+        BED_TYPE_KING_CARE,
+        questions=(Question(CONF_PRODUCT_TYPE, {k: m.label for k, m in king_care.MODELS.items()}),),
+        seed=_king_care_seed,
+        owns={CONF_MOTOR_COUNT: 2, CONF_HAS_MASSAGE: False, CONF_DISABLE_ANGLE_SENSING: True,
+              CONF_MOTOR_PULSE_COUNT: 1, CONF_MOTOR_PULSE_DELAY_MS: 0},
+    ),
     BED_TYPE_AUTO_PILOT_2: _asking(
         BED_TYPE_AUTO_PILOT_2,
         questions=(
@@ -5797,6 +6061,12 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
         seed=_cheers_z_seed,
     ),
     BED_TYPE_SWISS_SENSE: SetupProfile(owns={
+        CONF_MOTOR_COUNT: 2,
+        CONF_HAS_MASSAGE: False,
+        CONF_DISABLE_ANGLE_SENSING: True,
+        CONF_MOTOR_PULSE_DELAY_MS: SET_BY_PROFILE,
+    }),
+    BED_TYPE_OCTO_INTELLIGENT_HOME: SetupProfile(owns={
         CONF_MOTOR_COUNT: 2,
         CONF_HAS_MASSAGE: False,
         CONF_DISABLE_ANGLE_SENSING: True,
@@ -6350,6 +6620,11 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
         questions=(Question(CONF_PROTOCOL_VARIANT, _routes("air_pedic"), _air_pedic_route),),
         seed=_discovered_name_seed, derive=_air_pedic_settings, imports=("profiles.air_pedic",),
     ),
+    "kingsdown": _asking(
+        "kingsdown",
+        questions=(Question(CONF_PROTOCOL_VARIANT, _routes("kingsdown"), _kingsdown_device),),
+        seed=_discovered_name_seed, derive=_kingsdown_settings, imports=("profiles.kingsdown",),
+    ),
     "instant_comfort": _asking(
         "instant_comfort",
         questions=(Question(CONF_PROTOCOL_VARIANT, _routes("instant_comfort")),),
@@ -6415,7 +6690,7 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
             title=_legacy_title,
             imports=("profiles.richmat_legacy",),
         )
-        for app in ("sleep_evolution", "wsilver_legacy", "zero_g")
+        for app in RICHMAT_LEGACY_BED_TYPES
     },
     "ergobq": SetupProfile(
         owns={CONF_MOTOR_COUNT: SET_BY_PROFILE, CONF_HAS_MASSAGE: True,
@@ -6912,25 +7187,12 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
             CONF_MOTOR_COUNT: jiecang_profiles.NEOMOTION_MOTOR_COUNTS.get(data.get(CONF_PROTOCOL_VARIANT), 2),
         },
     ),
-    BED_TYPE_VITAPUR_RISEPRO: SetupProfile(
-        owns={
-            CONF_MOTOR_COUNT: SET_BY_PROFILE,
-            CONF_DISABLE_ANGLE_SENSING: True,
-            CONF_MOTOR_PULSE_DELAY_MS: 100,
-        },
-        questions=(
-            Question(CONF_PROTOCOL_VARIANT, _routes(BED_TYPE_VITAPUR_RISEPRO), lambda _data: REQUIRED),
-            Question(CONF_HAS_MASSAGE, default=False),
-            Question(CONF_HAS_LIGHT, default=False),
-        ),
-        derive=lambda data: {
-            CONF_MOTOR_COUNT: jiecang_profiles.motor_count(str(data.get(CONF_PROTOCOL_VARIANT, "standard_2"))),
-        },
-    ),
+    BED_TYPE_VITAPUR_RISEPRO: _jiecang_layout_app(BED_TYPE_VITAPUR_RISEPRO),
+    BED_TYPE_DREAM_MOTION: _jiecang_layout_app(BED_TYPE_DREAM_MOTION),
     BED_TYPE_SMART_BED_LEA: SetupProfile(
         owns={
             CONF_MOTOR_COUNT: 2,
-            CONF_HAS_MASSAGE: True,
+            CONF_HAS_MASSAGE: SET_BY_PROFILE,
             CONF_DISABLE_ANGLE_SENSING: True,
             CONF_MOTOR_PULSE_DELAY_MS: 200,
         },
@@ -7057,6 +7319,11 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
             else {CONF_SECRET_MOTIONBED_RECEIVER: "secret_motionbed_confirm_receiver"}
         ),
     ),
+    # The bed reports its motors and sides when it connects.
+    BED_TYPE_AUPING: SetupProfile(
+        owns={CONF_MOTOR_COUNT: 2, CONF_HAS_MASSAGE: False, CONF_DISABLE_ANGLE_SENSING: True,
+              CONF_MOTOR_PULSE_COUNT: 1, CONF_MOTOR_PULSE_DELAY_MS: 0},
+    ),
     BED_TYPE_EMONS: SetupProfile(
         owns={
             CONF_MOTOR_COUNT: SET_BY_PROFILE,
@@ -7087,6 +7354,16 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
         )
         for bed_type, app in okin_gateway_apps.PROFILES.items()
     },
+    # The one gateway app with a single layout.
+    BED_TYPE_RUF_BETTEN_MOTOR: SetupProfile(
+        owns={
+            CONF_PROTOCOL_VARIANT: "standard",
+            CONF_MOTOR_COUNT: 2,
+            CONF_HAS_MASSAGE: False,
+            CONF_DISABLE_ANGLE_SENSING: True,
+            CONF_MOTOR_PULSE_DELAY_MS: okin_gateway_apps.REFRESH_MS,
+        },
+    ),
     BED_TYPE_AI_MATTRESS: SetupProfile(
         owns={CONF_MOTOR_COUNT: 2, CONF_HAS_MASSAGE: False, CONF_DISABLE_ANGLE_SENSING: True},
         questions=(Question(CONF_BLE_DEVICE_NAME, default="", text=True),),
@@ -7222,6 +7499,14 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
         } if (route := taly_app.identify(data.get(CONF_BLE_DEVICE_NAME))) else {},
         seed=_discovered_name_seed,
         title=lambda _data: "Taly Sleep",
+    ),
+    BED_TYPE_BEVMARKS: SetupProfile(
+        owns={CONF_MOTOR_COUNT: 2, CONF_HAS_MASSAGE: SET_BY_PROFILE,
+              CONF_DISABLE_ANGLE_SENSING: True, CONF_MOTOR_PULSE_DELAY_MS: 200},
+        questions=(Question(CONF_PRODUCT_TYPE, _bevmarks_layouts, REQUIRED),),
+        validate=lambda data: {} if data.get(CONF_PRODUCT_TYPE) in _bevmarks_layouts(data) else {CONF_PRODUCT_TYPE: "invalid_product_type"},
+        derive=_bevmarks_settings, title=lambda _data: "Bevmarks",
+        imports=("profiles.bevmarks",),
     ),
     BED_TYPE_GHOSTBED: SetupProfile(
         owns={CONF_MOTOR_COUNT: 2, CONF_HAS_MASSAGE: True,

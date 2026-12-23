@@ -177,6 +177,7 @@ async def test_every_key_of_a_model_is_an_entity_and_no_other(model):
             expected[f"button:{label}:press"] = [v.PRELUDE, frame]
     if model != "Z007":
         expected.update({f"button:preset_memory_{s}:press": [f] * 3 for s, f in v.RECALL.items()})
+        expected.update({f"button:program_memory_{s}:press": [f] * 3 for s, f in v.SAVE.items()})
         expected["button:toggle_light:press"] = [v.PRELUDE, v.LIGHT]
     # Every other source stops the bed, saves after confirmation or toggles the light.
     assert {source: frames for source, frames in sent.items() if source in expected} == expected
@@ -280,7 +281,10 @@ async def test_flat_ends_with_its_hold_and_sends_no_release(bed):
         assert _frames(client) == [v.FLAT] * 3
 
         # Writes slower than the refresh do not stretch a press past its 30 seconds.
-        client.write_gatt_char.side_effect = lambda *a, **k: asyncio.sleep(0.25)
+        async def slow(*_args, **_kwargs):
+            await asyncio.sleep(0.25)
+
+        client.write_gatt_char.side_effect = slow
         for hold in (
             lambda ctrl: ctrl.preset_flat(),
             lambda ctrl: ctrl.hold_control("flat", 60_000),  # The action's own maximum.

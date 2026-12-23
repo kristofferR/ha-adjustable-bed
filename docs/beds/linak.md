@@ -12,7 +12,7 @@ For a Carpe Diem Beds receiver that uses the Vindö app, choose the
 - Linak DPG1M (OEM controller used in many beds)
 - Bedre Nætter
 - Jensen
-- Auping
+- Auping, except beds with the [Smart Base remote](auping.md)
 - Carpe Diem
 - Wonderland
 - Svane

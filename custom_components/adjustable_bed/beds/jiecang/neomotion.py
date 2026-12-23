@@ -95,6 +95,7 @@ class MotionController(QualifiedJiecangController[_Session], YogaPresetActions):
     layout_error = "neomotion_layout"
     readiness_error = "neomotion_layout_report"
     use_android_write_type = True
+    brightness_repeats = 1
 
     def __init__(
         self, coordinator: AdjustableBedCoordinator, layout: Layout, *, light: bool, massage: bool,
@@ -570,19 +571,19 @@ class MotionController(QualifiedJiecangController[_Session], YogaPresetActions):
     ) -> None:
         red, green, blue = rgb_color
         state = replace(self._known_rgb(), red=red, green=green, blue=blue, brightness=level, on=True)
-        await self._write_picker(state, repeat=True)
+        await self._write_picker(state, repeats=self.brightness_repeats)
 
     async def set_light_level(self, level: int) -> None:
         state = replace(self._known_rgb(), brightness=level, on=True)
-        await self._write_picker(state, repeat=True)
+        await self._write_picker(state, repeats=self.brightness_repeats)
 
     async def set_light_timer(self, timer_option: str) -> None:
         if timer_option not in self.light_timer_options:
             raise invalid("neomotion_light_state")
         state = replace(self._known_rgb(), seconds=int(timer_option), on=True)
-        await self._write_picker(state, repeat=True)
+        await self._write_picker(state, repeats=1)
 
-    async def _write_picker(self, rgb: codec.RGBState, *, repeat: bool = False) -> None:
+    async def _write_picker(self, rgb: codec.RGBState, *, repeats: int = 0) -> None:
         previous = self._rgb
         session = self._live()
         cancel = self._coordinator.cancel_command
@@ -597,9 +598,20 @@ class MotionController(QualifiedJiecangController[_Session], YogaPresetActions):
             LIGHT_LEVEL(rgb.brightness), LIGHT_TIMER_OPTION(str(rgb.seconds)),
             is_current=lambda: self._current(session) and self._rgb is rgb,
         ):
-            if await self._write(session, self._rgb_frame(rgb), cancel):
+            loop = asyncio.get_running_loop()
+            started = loop.time()
+
+            def mark_start() -> None:
+                nonlocal started
+                started = loop.time()
+
+            if await self._write(session, self._rgb_frame(rgb), cancel, on_submit=mark_start):
                 submitted()
-                if repeat and not await self._pause(100, cancel):
+                for sent in range(1, repeats + 1):
+                    wait = sent * 100 - (loop.time() - started) * 1000 if self.profile.fixed_rate else 100
+                    # Every repeat is the same complete state, so a STOP here loses nothing.
+                    if await self._pause(wait, cancel):
+                        return
                     await self._write(session, self._rgb_frame(rgb), cancel)
 
     async def set_automatic_light(self, enabled: bool) -> None:

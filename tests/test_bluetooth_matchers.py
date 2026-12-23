@@ -25,6 +25,7 @@ from custom_components.adjustable_bed.discovery_hints._hints import (
     Hint,
     ManufacturerHint,
     NameHint,
+    ServiceDataHint,
     ServiceHint,
 )
 from custom_components.adjustable_bed.discovery_hints.aireloom_adapt import MattressService
@@ -70,6 +71,10 @@ def _advertisements(hint: Hint) -> list[MagicMock]:
             return []  # Masked UUIDs can only be recognized in the device picker.
         case ServiceHint():
             return [_info(service_uuids=(hint.uuid,))]
+        case ServiceDataHint():
+            info = _info()
+            info.service_data = {hint.uuid: b"\x00"}
+            return [info]
         case ManufacturerHint():
             return [_info(manufacturer_data={hint.company_id: hint.data_start + b"\x00"})]
         case NameHint():

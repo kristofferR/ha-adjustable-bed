@@ -107,7 +107,7 @@ def scanner_devices_by_address(
 
 
 def last_service_info(hass: Any, address: str, connectable: bool = True) -> Any:
-    """Keep a recorded manufacturer advertisement available for post-connect actions."""
+    """Keep a recorded data advertisement available for post-connect actions."""
     info = getattr(hass, "wire_service_info", None)
     if info is None or info.address != address or (connectable and not info.connectable):
         return None
@@ -147,9 +147,10 @@ def _scanner(stack: ExitStack, coordinator: Any, settings: dict, advertisement: 
             rssi=settings["rssi"],
             raw=raw,
             manufacturer_data={int(k): bytes.fromhex(v) for k, v in settings.get("manufacturer_data", {}).items()},
+            service_data={k: bytes.fromhex(v) for k, v in settings.get("service_data", {}).items()},
             time=advertisement_time_marker(),
         )
-        if info.manufacturer_data:
+        if info.manufacturer_data or info.service_data:
             coordinator.hass.wire_service_info = info
         else:
             stack.enter_context(patch.object(coordinator.hass, "wire_service_info", info, create=True))
@@ -199,7 +200,7 @@ async def run(
         async_start_notify=subscribe,
         async_require_native_bond=lambda: client.pair(),
         store_device_info=lambda *_, **__: None,
-        persist_capability_snapshot=lambda: None,
+        persist_capability_snapshot=lambda **_: None,
     )
     with ExitStack() as stack:
         if scanner is not None:
