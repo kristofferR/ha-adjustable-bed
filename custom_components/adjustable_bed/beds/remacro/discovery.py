@@ -26,11 +26,13 @@ from ...const import (
     CONF_REMACRO_MODEL,
     DOMAIN,
     PAIR_SIDES,
+    VARIANT_AUTO,
 )
 from ...entity_runtime import EntityRuntime
 from ...pairing import effective_child_data, get_child, is_paired, with_updated_child
 from .protocol import (
     APP_LABELS,
+    APP_SLUMBERLAND,
     ModelProblem,
     RemacroApp,
     add_remacro_model,
@@ -190,7 +192,11 @@ class RemacroAppRepairFlow(RepairsFlow):
         self._entry_id = entry_id
         self._side = side
         model_id = int(company_id) if isinstance(company_id, str) and company_id.isdigit() else None
-        self._apps = apps_listing(model_id)
+        # Keyed by the stored variant: auto is the Slumberland app.
+        self._apps = {
+            VARIANT_AUTO if app == APP_SLUMBERLAND else app: APP_LABELS[app]
+            for app in apps_listing(model_id)
+        }
 
     def _entry(self) -> ConfigEntry | None:
         entry = self.hass.config_entries.async_get_entry(self._entry_id)
@@ -204,7 +210,8 @@ class RemacroAppRepairFlow(RepairsFlow):
         entry = self._entry()
         if entry is None or not self._apps:
             return self.async_abort(reason="entry_missing")
-        if user_input is not None:
+        # RepairsFlowManager passes {"issue_id": ...} to the first step.
+        if user_input is not None and CONF_PROTOCOL_VARIANT in user_input:
             variant = user_input[CONF_PROTOCOL_VARIANT]
             options = dict(entry.options)
             if self._side is None:
@@ -224,14 +231,14 @@ class RemacroAppRepairFlow(RepairsFlow):
             step_id="init",
             data_schema=vol.Schema(
                 {
-                    vol.Required(CONF_PROTOCOL_VARIANT, default=self._apps[0]): vol.In(
-                        {app: APP_LABELS[app] for app in self._apps}
+                    vol.Required(CONF_PROTOCOL_VARIANT, default=next(iter(self._apps))): vol.In(
+                        self._apps
                     )
                 }
             ),
             description_placeholders={
                 "name": entry.title,
-                "apps": " or ".join(APP_LABELS[app] for app in self._apps),
+                "apps": " or ".join(self._apps.values()),
             },
         )
 
