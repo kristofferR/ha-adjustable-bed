@@ -568,6 +568,7 @@ from .const import (
 )
 from .detection import (
     APP_VARIANT_CHOICES,
+    CANDIDATE_LABELS,
     HIDDEN_APP_CHOICES,
     PRODUCT_QUESTION_BED_TYPES,
     PROTOCOL_ROUTES,
@@ -4657,13 +4658,22 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
         if entering_langjue:
             for key in langjue_settings:
                 data.pop(key, None)
+        if bed_type == BED_TYPE_IBEDFLEX and variant is None:
+            variant = VARIANT_AUTO
+        # The same type name can mean other tubes in another of its apps.
+        switching_ibedflex = bed_type == data[CONF_BED_TYPE] == BED_TYPE_IBEDFLEX and variant != (
+            data.get(CONF_PROTOCOL_VARIANT) or VARIANT_AUTO
+        )
+        if switching_ibedflex:
+            data.pop(CONF_PRODUCT_TYPE, None)
         if self._migration is not None:
             # Options win over data, as for the running entry.
             saved = {**self._migration.data, **self._migration.options}
             saved_variant = saved.get(CONF_PROTOCOL_VARIANT)
             # Routes whose answers name "auto" explicitly: no saved variant is auto.
             if saved_variant is None and bed_type in (
-                BED_TYPE_LANGJUE, BED_TYPE_LEGGETT_WILINKE, BED_TYPE_SIMMONS_PLUS, BED_TYPE_SMARTLIFE
+                BED_TYPE_IBEDFLEX, BED_TYPE_LANGJUE, BED_TYPE_LEGGETT_WILINKE, BED_TYPE_SIMMONS_PLUS,
+                BED_TYPE_SMARTLIFE,
             ):
                 saved_variant = VARIANT_AUTO
             if bed_type == saved.get(CONF_BED_TYPE) and variant in (
@@ -4680,6 +4690,8 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                     (*_ROUTE_DEFAULT_KEYS, *langjue_settings)
                     if entering_langjue else _ROUTE_DEFAULT_KEYS
                 )
+                if switching_ibedflex:
+                    restore = (*restore, CONF_PRODUCT_TYPE)
                 if switching_mlily_classic:
                     restore = (*restore, CONF_RICHMAT_CLASSIC_THIRD_SERVICE)
                 for key in restore:
@@ -5759,7 +5771,9 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                 continue
             # The detected bed type keeps the variant its advertisement names.
             variant = detection.variant if bed_type == detection.bed_type else None
-            display_name = route_label({CONF_BED_TYPE: bed_type, CONF_PROTOCOL_VARIANT: variant})
+            display_name = CANDIDATE_LABELS.get(bed_type) or route_label(
+                {CONF_BED_TYPE: bed_type, CONF_PROTOCOL_VARIANT: variant}
+            )
             options.append(SelectOptionDict(value=bed_type, label=display_name))
 
         # Every app stays one choice away, with a translated label
