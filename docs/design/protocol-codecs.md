@@ -1444,3 +1444,8 @@ offer more presets by firmware revision, switch the night light, send a stop
 without the usual gap, wait for each read's answer, and send the time in passes
 instead of reading it back. The two agree on all of that, so they are one bed
 type. Where their lists differ, the product and its firmware decide.
+
+All three apps read stored sleep reports the same way, through
+`codec/zleep_sleep.py`. The delete two of them offer is left out of the codec.
+`beds/zleep/nights.py` keeps the last night and an unfinished download by address
+in memory, never on disk, because a controller lives for one connection.

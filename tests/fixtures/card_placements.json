@@ -5590,6 +5590,9 @@
  "button:zleep_pillow_height_medium": {
   "card_section": "presets"
  },
+ "button:zleep_read_sleep_report": {
+  "card_section": "hidden"
+ },
  "climate:footwarming_climate": {
   "card_section": "climate"
  },
@@ -9200,10 +9203,37 @@
  "sensor:avanti_alarm_time": {
   "card_section": "hidden"
  },
+ "sensor:average_breathing_rate": {
+  "card_section": "hidden"
+ },
+ "sensor:average_breathing_rate_left": {
+  "card_section": "hidden"
+ },
+ "sensor:average_breathing_rate_right": {
+  "card_section": "hidden"
+ },
+ "sensor:average_heart_rate": {
+  "card_section": "hidden"
+ },
+ "sensor:average_heart_rate_left": {
+  "card_section": "hidden"
+ },
+ "sensor:average_heart_rate_right": {
+  "card_section": "hidden"
+ },
  "sensor:avocado_check": {
   "card_section": "hidden"
  },
  "sensor:avocado_clock": {
+  "card_section": "hidden"
+ },
+ "sensor:awake_time": {
+  "card_section": "hidden"
+ },
+ "sensor:awake_time_left": {
+  "card_section": "hidden"
+ },
+ "sensor:awake_time_right": {
   "card_section": "hidden"
  },
  "sensor:back_angle": {
@@ -9245,6 +9275,15 @@
  },
  "sensor:bedsense_wave_steps": {
   "card_section": "massage"
+ },
+ "sensor:bedtime": {
+  "card_section": "hidden"
+ },
+ "sensor:bedtime_left": {
+  "card_section": "hidden"
+ },
+ "sensor:bedtime_right": {
+  "card_section": "hidden"
  },
  "sensor:berun_alarm": {
   "card_section": "hidden"
@@ -9467,6 +9506,15 @@
  },
  "sensor:deep_sleep_right": {
   "card_section": "utility"
+ },
+ "sensor:deep_sleep_time": {
+  "card_section": "hidden"
+ },
+ "sensor:deep_sleep_time_left": {
+  "card_section": "hidden"
+ },
+ "sensor:deep_sleep_time_right": {
+  "card_section": "hidden"
  },
  "sensor:desk_height": {
   "card_section": "utility"
@@ -9744,6 +9792,15 @@
  "sensor:fangchuibo_right_current_firmness": {
   "card_section": "firmness"
  },
+ "sensor:fatigue": {
+  "card_section": "hidden"
+ },
+ "sensor:fatigue_left": {
+  "card_section": "hidden"
+ },
+ "sensor:fatigue_right": {
+  "card_section": "hidden"
+ },
  "sensor:feet_angle": {
   "card_section": "motors",
   "card_motor": "feet"
@@ -9796,6 +9853,15 @@
  "sensor:garvee_alarms": {
   "card_section": "hidden"
  },
+ "sensor:getting_up_time": {
+  "card_section": "hidden"
+ },
+ "sensor:getting_up_time_left": {
+  "card_section": "hidden"
+ },
+ "sensor:getting_up_time_right": {
+  "card_section": "hidden"
+ },
  "sensor:ghostbed_alarms": {
   "card_section": "utility"
  },
@@ -9833,6 +9899,15 @@
  },
  "sensor:heart_rate_right": {
   "card_section": "utility"
+ },
+ "sensor:heart_rate_variability": {
+  "card_section": "hidden"
+ },
+ "sensor:heart_rate_variability_left": {
+  "card_section": "hidden"
+ },
+ "sensor:heart_rate_variability_right": {
+  "card_section": "hidden"
  },
  "sensor:heka_activation": {
   "card_section": "hidden"
@@ -10189,6 +10264,15 @@
  "sensor:light_sleep_right": {
   "card_section": "utility"
  },
+ "sensor:light_sleep_time": {
+  "card_section": "hidden"
+ },
+ "sensor:light_sleep_time_left": {
+  "card_section": "hidden"
+ },
+ "sensor:light_sleep_time_right": {
+  "card_section": "hidden"
+ },
  "sensor:limoss_remote_hardware_version": {
   "card_section": "hidden"
  },
@@ -10467,6 +10551,15 @@
  "sensor:mline_anti_angle": {
   "card_section": "hidden"
  },
+ "sensor:moderate_sleep_time": {
+  "card_section": "hidden"
+ },
+ "sensor:moderate_sleep_time_left": {
+  "card_section": "hidden"
+ },
+ "sensor:moderate_sleep_time_right": {
+  "card_section": "hidden"
+ },
  "sensor:motion_bed_air_lower_gear": {
   "card_section": "hidden"
  },
@@ -10596,6 +10689,15 @@
  "sensor:neuma_right_pressure": {
   "card_section": "firmness"
  },
+ "sensor:night_body_movements": {
+  "card_section": "hidden"
+ },
+ "sensor:night_body_movements_left": {
+  "card_section": "hidden"
+ },
+ "sensor:night_body_movements_right": {
+  "card_section": "hidden"
+ },
  "sensor:nordic_ergo_alarm_confirmation": {
   "card_section": "hidden"
  },
@@ -10715,6 +10817,15 @@
  },
  "sensor:relax_remote_temperature": {
   "card_section": "climate"
+ },
+ "sensor:rem_sleep_time": {
+  "card_section": "hidden"
+ },
+ "sensor:rem_sleep_time_left": {
+  "card_section": "hidden"
+ },
+ "sensor:rem_sleep_time_right": {
+  "card_section": "hidden"
  },
  "sensor:resident_massage_timer": {
   "card_section": "massage"
@@ -10992,6 +11103,36 @@
   "card_section": "massage",
   "card_role": "timer"
  },
+ "sensor:sleep_duration": {
+  "card_section": "hidden"
+ },
+ "sensor:sleep_duration_left": {
+  "card_section": "hidden"
+ },
+ "sensor:sleep_duration_right": {
+  "card_section": "hidden"
+ },
+ "sensor:sleep_efficiency": {
+  "card_section": "hidden"
+ },
+ "sensor:sleep_efficiency_left": {
+  "card_section": "hidden"
+ },
+ "sensor:sleep_efficiency_right": {
+  "card_section": "hidden"
+ },
+ "sensor:sleep_end": {
+  "card_section": "hidden"
+ },
+ "sensor:sleep_end_left": {
+  "card_section": "hidden"
+ },
+ "sensor:sleep_end_right": {
+  "card_section": "hidden"
+ },
+ "sensor:sleep_score": {
+  "card_section": "utility"
+ },
  "sensor:sleep_score_left": {
   "card_section": "utility"
  },
@@ -10999,6 +11140,15 @@
   "card_section": "utility"
  },
  "sensor:sleep_smarter_firmware": {
+  "card_section": "hidden"
+ },
+ "sensor:sleep_start": {
+  "card_section": "hidden"
+ },
+ "sensor:sleep_start_left": {
+  "card_section": "hidden"
+ },
+ "sensor:sleep_start_right": {
   "card_section": "hidden"
  },
  "sensor:sleeptime_alarm_status": {
@@ -11539,6 +11689,42 @@
  "sensor:thrivesleep": {
   "card_section": "hidden"
  },
+ "sensor:time_to_fall_asleep": {
+  "card_section": "hidden"
+ },
+ "sensor:time_to_fall_asleep_left": {
+  "card_section": "hidden"
+ },
+ "sensor:time_to_fall_asleep_right": {
+  "card_section": "hidden"
+ },
+ "sensor:time_to_rem_sleep": {
+  "card_section": "hidden"
+ },
+ "sensor:time_to_rem_sleep_left": {
+  "card_section": "hidden"
+ },
+ "sensor:time_to_rem_sleep_right": {
+  "card_section": "hidden"
+ },
+ "sensor:times_awake": {
+  "card_section": "hidden"
+ },
+ "sensor:times_awake_left": {
+  "card_section": "hidden"
+ },
+ "sensor:times_awake_right": {
+  "card_section": "hidden"
+ },
+ "sensor:times_out_of_bed": {
+  "card_section": "hidden"
+ },
+ "sensor:times_out_of_bed_left": {
+  "card_section": "hidden"
+ },
+ "sensor:times_out_of_bed_right": {
+  "card_section": "hidden"
+ },
  "sensor:timotion_ahf_lamp_display_code": {
   "card_section": "hidden"
  },
@@ -11553,6 +11739,15 @@
  },
  "sensor:tossing_right": {
   "card_section": "utility"
+ },
+ "sensor:total_time_in_bed": {
+  "card_section": "hidden"
+ },
+ "sensor:total_time_in_bed_left": {
+  "card_section": "hidden"
+ },
+ "sensor:total_time_in_bed_right": {
+  "card_section": "hidden"
  },
  "sensor:truemotion_firmware": {
   "card_section": "hidden"
