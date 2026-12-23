@@ -353,6 +353,18 @@
  "binary_sensor:okin_coway_alarm_enabled": {
   "card_section": "hidden"
  },
+ "binary_sensor:okin_gateway_child_lock": {
+  "card_section": "hidden"
+ },
+ "binary_sensor:okin_gateway_light": {
+  "card_section": "hidden"
+ },
+ "binary_sensor:okin_gateway_plug": {
+  "card_section": "hidden"
+ },
+ "binary_sensor:okin_gateway_sync": {
+  "card_section": "hidden"
+ },
  "binary_sensor:ormatek_massage": {
   "card_section": "massage"
  },
@@ -1254,6 +1266,10 @@
   "card_section": "motors",
   "card_role": "up",
   "card_motor": "chair_position"
+ },
+ "button:cheers_remote_reset_memory": {
+  "card_section": "presets",
+  "card_role": "save"
  },
  "button:cheerssleep_all_down": {
   "card_section": "motors",

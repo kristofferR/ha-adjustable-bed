@@ -81,7 +81,9 @@ Bluetooth service is shared with unrelated devices such as Apple TVs
 with **Pick any Bluetooth device**.
 
 For [SIALIY](beds/keeson.md#sialiy), pick the bed's Bluetooth device and select
-the same motor layout as in the app.
+the same motor layout as in the app. The
+[芝华仕 (CHEERS Bluetooth Bed Remote)](beds/keeson.md#芝华仕-cheers-bluetooth-bed-remote)
+app needs only the device.
 
 ### Options (After Setup)
 
@@ -535,6 +537,7 @@ actions; its bounded `hold_control` behavior has separate timing in the
 | Rize Home app | `rize_home` | 3 | 200 ms |
 | RMBed app | `rmbed` | 12 | 80 ms |
 | RMSmart Bed app | `rm_smart_bed` | 12 | 80 ms |
+| RUF Betten Motor (DewertOkin) | `ruf_betten_motor` | 4 | 90 ms |
 | Rummel remote | `rummel_remote` | 4 | 90 ms |
 | RÖWA Fernbedienung | `roewa` | 10 | 80 ms |
 | RÖWA remote app | `roewa_legacy` | 1 | 90 ms |
@@ -561,7 +564,7 @@ actions; its bounded `hold_control` behavior has separate timing in the
 | stawett Remote and PM Control apps | `stawett_remote` | 10 | 60 ms |
 | SUTA Smart Home app | `suta` | 7 | 150 ms |
 | Sven & Son app | `sven` | 1 | 50 ms |
-| Swissflex | `swissflex` | 4 | 90 ms |
+| Swissflex / Grand Luxe | `swissflex` | 4 | 90 ms |
 | Symphony Sleep app | `symphony_sleep` | 4 | 300 ms |
 | Takeda Colchões app | `takeda_colchoes` | 1 | 300 ms |
 | Tempur China app | `tempur_china` | 1 | 100 ms |
@@ -818,7 +821,7 @@ app, separate the beds, Reconfigure that bed, then combine them again.
 | Jiecang | [App profiles](beds/jiecang.md#choosing-a-profile): choose the app ([ERGOBALANCE](beds/jiecang.md#ergobalance-dreamask), [Dream Motion](beds/jiecang.md#dream-motion-dreamotion), [Dream Motion HD](beds/jiecang.md#dream-motion-hd) or [Comfort Motion](beds/jiecang.md#comfort-motion-app)), then layout and local light/massage presence, with the transport under **Advanced**. Comfort Motion supports three layouts. The [profile tables](beds/jiecang.md#choosing-a-profile) list each app's layouts and connections. |
 | JobsAI | Choose **JobsAI智能助眠床 / Jobs AI app** and mode 1 or mode 2. See [JobsAI](beds/okin-nframe.md#jobsai). |
 | Kaidi | [ISleep](beds/kaidi.md#isleep): product, room number and actuator number. [Floyd Home](beds/kaidi.md#floyd-home): product 139. |
-| Keeson | Answer the [Keeson question](beds/keeson.md#home-assistant-setup) with your app: [Adjustable Lite](beds/keeson.md#adjustable-lite-profile), [Simon Li / Heal Every Night / OKIN-Seating](beds/keeson.md#simon-li-heal-every-night-and-okin-seating-profiles), [INNOVA](beds/keeson.md#innova-profile), [MaxCoil Una / Dynasty Bases / Bedsense Bases / Avanti Bases / AMERICANSTAR](beds/keeson.md#ore-comfort-bed-profiles), [SIALIY](beds/keeson.md#sialiy), or [Restonic BT](beds/keeson.md#restonic-bt-profiles). It then asks the app's 2M, 3M or 4M screen, or the Restonic remote style, where the app has one. |
+| Keeson | Answer the [Keeson question](beds/keeson.md#home-assistant-setup) with your app: [Adjustable Lite](beds/keeson.md#adjustable-lite-profile), [Simon Li / Heal Every Night / OKIN-Seating](beds/keeson.md#simon-li-heal-every-night-and-okin-seating-profiles), [INNOVA](beds/keeson.md#innova-profile), [MaxCoil Una / Dynasty Bases / Bedsense Bases / Avanti Bases / AMERICANSTAR](beds/keeson.md#ore-comfort-bed-profiles), [SIALIY](beds/keeson.md#sialiy), [芝华仕 (CHEERS Bluetooth Bed Remote)](beds/keeson.md#芝华仕-cheers-bluetooth-bed-remote), or [Restonic BT](beds/keeson.md#restonic-bt-profiles). It then asks the app's 2M, 3M or 4M screen, or the Restonic remote style, where the app has one. |
 | Keeson app family | [Tempur Curve, Q-Plus Adjustable Remote, Serta MP Remote, Omazz Adjusto III, Ergomotion, ROW Control, Ergo Slim and TEMPUR AU](beds/keeson.md#keeson-layout-app-family): the exact app and the layout it shows; Q-Plus also has a Both/Side A/Side B selector. |
 | Kenko Light | Choose the [Kenko Light app](beds/ativita.md#kenko-light) and Bluetooth address. The bed reports the available controls. |
 | Kenko Patto Relax | Choose the [Kenko Patto Relax app](beds/ativita.md#kenko-patto-relax) and Bluetooth address. The bed reports the available controls. |

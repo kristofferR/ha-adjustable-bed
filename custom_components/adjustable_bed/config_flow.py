@@ -206,7 +206,6 @@ from .const import (
     BED_TYPE_BETTERLIVING2,
     BED_TYPE_BEYOND_SLEEP,
     BED_TYPE_BEYOSA,
-    BED_TYPE_BICOFLEX,
     BED_TYPE_BOBPOWERBASE,
     BED_TYPE_CALMA,
     BED_TYPE_CARESSE_LIMOSS,
@@ -480,8 +479,8 @@ from .const import (
     IFLEX_RECEIVER_KEYS,
     JIECANG_MOTION_APPS,
     KEESON_LAYOUT_APP_BED_TYPES,
+    KEESON_VARIANT_CHEERS_REMOTE,
     KEESON_VARIANT_OKIN,
-    KEESON_VARIANT_SIALIY,
     LEGGETT_APP_MOTOR_COUNTS,
     LEGGETT_APP_PROFILES,
     LOWRIDER_CODEC_BED_TYPES,
@@ -496,6 +495,7 @@ from .const import (
     OKIN_KEY_REMOTE_BED_TYPES,
     OKIN_LEGACY_REMOTE_BED_TYPES,
     OKIN_RECEIVER_PULSE_DEFAULTS,
+    ORE_CHECKED_VARIANTS,
     ORTHO_APP_BED_TYPES,
     PAIR_MODE_SEPARATE_ADDRESS,
     PAIR_MODE_SINGLE_ADDRESS,
@@ -2930,10 +2930,10 @@ def _is_garvee(data: Mapping[str, Any]) -> bool:
     )
 
 
-def _is_sialiy(data: Mapping[str, Any]) -> bool:
+def _is_checked_ore(data: Mapping[str, Any]) -> bool:
     return (
         data.get(CONF_BED_TYPE) == BED_TYPE_KEESON
-        and data.get(CONF_PROTOCOL_VARIANT) == KEESON_VARIANT_SIALIY
+        and data.get(CONF_PROTOCOL_VARIANT) in ORE_CHECKED_VARIANTS
     )
 
 
@@ -3627,7 +3627,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             staged.get(CONF_BED_TYPE), staged.get(CONF_PROTOCOL_VARIANT)
         ):
             return True
-        if staged is not None and _is_sialiy(staged):
+        if staged is not None and _is_checked_ore(staged):
             return True
         if staged is not None and staged.get(CONF_BED_TYPE) in (
             BED_TYPE_AMBIENT, BED_TYPE_BANVILLE, *VERIFIED_A8RM_APPS, *SONIC_RECEIVER_TYPES,
@@ -3677,8 +3677,11 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                 third_service=data.get(CONF_RICHMAT_CLASSIC_THIRD_SERVICE) is True,
             )
             return
-        if _is_sialiy(data):
-            from .beds.keeson.sialiy import select_writer
+        if _is_checked_ore(data):
+            if data[CONF_PROTOCOL_VARIANT] == KEESON_VARIANT_CHEERS_REMOTE:
+                from .beds.keeson.cheers_remote import select_writer
+            else:
+                from .beds.keeson.sialiy import select_writer
 
             select_writer(client, data[CONF_ADDRESS])
             return
@@ -3823,8 +3826,9 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
         if is_axisdrive(data):
             await async_import_modules(self.hass, "beds.richmat_classic.axisdrive")
             return
-        if _is_sialiy(data):
-            await async_import_modules(self.hass, "beds.keeson.sialiy")
+        if _is_checked_ore(data):
+            # Imports the SIALIY module it extends as well.
+            await async_import_modules(self.hass, "beds.keeson.cheers_remote")
             return
         if data.get(CONF_BED_TYPE) == BED_TYPE_ZINUS:
             await async_import_modules(self.hass, "beds.zinus")
@@ -3892,7 +3896,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             )
             and not _is_dr_oz(self._pending_entry)
             and not is_axisdrive(self._pending_entry)
-            and not _is_sialiy(self._pending_entry)
+            and not _is_checked_ore(self._pending_entry)
         ):
             return None
         data = self._pending_entry
@@ -8781,7 +8785,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
         is_five_star = cheers.is_five_star(bed_type, entry_data.get(CONF_PROTOCOL_VARIANT))
         needs_live_check = (
             is_svenson or is_five_star or dandy_home or okin_gateway or hastens or emons or iflex
-            or _is_dr_oz(entry_data) or _is_garvee(entry_data) or _is_sialiy(entry_data)
+            or _is_dr_oz(entry_data) or _is_garvee(entry_data) or _is_checked_ore(entry_data)
         ) or (
             entry_data.get(CONF_BED_TYPE) == BED_TYPE_OCTO
             and entry_data.get(CONF_PROTOCOL_VARIANT) != OCTO_VARIANT_STAR2
@@ -9690,8 +9694,8 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
         is_morpheus = bed_type == BED_TYPE_MORPHEUS
         is_stareep = bed_type == BED_TYPE_STAREEP
         is_zinus = bed_type == BED_TYPE_ZINUS
-        is_sialiy = bed_type == BED_TYPE_KEESON and protocol_variant == KEESON_VARIANT_SIALIY
-        require_fresh_gatt = require_fresh_gatt or is_sialiy or is_luna or bed_type in (
+        is_checked_ore = bed_type == BED_TYPE_KEESON and protocol_variant in ORE_CHECKED_VARIANTS
+        require_fresh_gatt = require_fresh_gatt or is_checked_ore or is_luna or bed_type in (
             BED_TYPE_AVOCADO_2, BED_TYPE_AVOCADO_PLUS, *LOWRIDER_CODEC_BED_TYPES, BED_TYPE_AI_MATTRESS, BED_TYPE_SENSAI,
         )
         is_moteck_adapter = bed_type in MOTECK_ADAPTER_BED_TYPES
@@ -11081,7 +11085,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                             report.service_count = len(list(client.services))
                             report.writable_count = 1
                             return report
-                        if is_sialiy:
+                        if is_checked_ore:
                             report.writable_count = 1
                             return report
                         if bed_type == BED_TYPE_MLILY_CLASSIC:
@@ -11154,8 +11158,9 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                     if is_okin_gateway:
                         await async_import_modules(self.hass, "beds.okin_gateway_apps")
                         from .beds.okin_gateway_apps import select_roles as select_gateway_roles
+                        from .profiles.okin_gateway_apps import PROFILES as GATEWAY_APPS
 
-                        select_gateway_roles(client, address, bicoflex=bed_type == BED_TYPE_BICOFLEX)
+                        select_gateway_roles(client, address, GATEWAY_APPS[bed_type])
                         report.okin_gateway_receiver_valid = True
                         report.writable_count = 1
                         return report
@@ -11626,7 +11631,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                 report.error = "setup_connection_still_connected"
             if (
                 (
-                    is_sialiy
+                    is_checked_ore
                     or is_aeroflex
                     or is_lattoflex
                     or is_stareep
@@ -12349,7 +12354,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             and (not report.connected or not report.okin_gateway_receiver_valid)
         )
         dr_oz_unverified = _is_dr_oz(self._pending_entry) and (result is None or not result.succeeded)
-        sialiy_unverified = _is_sialiy(self._pending_entry) and (result is None or not result.succeeded)
+        checked_ore_unverified = _is_checked_ore(self._pending_entry) and (result is None or not result.succeeded)
         aminach_control_unverified = bed_type == BED_TYPE_AMINACH_CONTROL and (
             result is None or not result.succeeded or not report.aminach_control_route_valid
         )
@@ -12364,7 +12369,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             or (bed_type == BED_TYPE_DUNLOPILLO_OFFLINE and report.writable_count != 1)
             or aeroflex_bed_unverified or aminach_control_unverified or axis_unverified or qms_trimix_unverified or mattress1st_unverified or okin_gateway_unverified
             or iflex_unverified or emons_unverified or softide_335_unverified
-            or dr_oz_unverified or sialiy_unverified or beyosa_unverified or easy_rest_unverified or a8rm_unverified
+            or dr_oz_unverified or checked_ore_unverified or beyosa_unverified or easy_rest_unverified or a8rm_unverified
             or comfortbase_ore_unverified or dandy_home_unverified or lattoflex_unverified
             or legacy_remote_unverified or roles_unverified
             or duroflex_unverified
@@ -12562,7 +12567,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             )
         elif dr_oz_unverified and report.error and report.freshness is FreshnessStatus.FRESH:
             capabilities = await self._dr_oz_probe_error(report)
-        elif sialiy_unverified and report.error:
+        elif checked_ore_unverified and report.error:
             capabilities = report.error
         elif report.smartrest_backend_error is not None:
             capabilities = await self._smartrest_backend_failure(report.smartrest_backend_error)
