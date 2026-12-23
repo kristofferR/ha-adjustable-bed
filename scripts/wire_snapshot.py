@@ -660,7 +660,7 @@ def plan_commands(
             {"motor": "legs", "action": "up", "at_ms": 120, "duration_ms": 400},
         ]}, True, movement=True))
     for name in ("stop_all", "preset_flat", "preset_zero_g", "preset_anti_snore", "preset_tv"):
-        if mattress1st_without_release and name in {"stop_all", "preset_zero_g"}:
+        if mattress1st_without_release and name == "preset_zero_g":
             continue
         plan.append(Command(name, _method(name), _flag(controller, ACTION_FLAGS[name])))
     plan.append(
@@ -792,7 +792,7 @@ def plan_commands(
         done.add("sync_clock")
     if mattress1st_without_release:
         done |= {
-            "stop_all", "preset_zero_g",
+            "preset_zero_g",
             "massage_head_up", "massage_head_down", "massage_foot_up", "massage_foot_down",
         }
     for name in _base_actions():
