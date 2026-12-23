@@ -151,13 +151,13 @@ def test_sections_clocks_and_slot_reports(layout: str, instant: int) -> None:
     queries = [(0, "00c0"), (7, "00d0"), (14, "00e0")]
     assert writes["button:refresh_alarms"] == queries
     assert writes["alarm:monday"] == [(0, MONDAY), (7, "00c0")]
-    assert writes["alarm:disable_second"] == [(0, "07060009080f000000"), (7, "00d0")]
+    assert writes["alarm:disable_second"] == [(0, "07068206080f000000"), (7, "00d0")]
     reports = [
         "a50c0000000000000001",
         "a50d00008206080f0001",
         "a50e00007f0206000001",
         REPORT,
-        "a50d00000009080f0000",
+        "a50d00008206080f0000",
     ]
     rejected = {
         f"{axis}_{direction}"

@@ -5792,7 +5792,7 @@ connection and keeps the last reported settings across reconnects.
 
 | Action | Simmons Blue fields |
 |--------|---------------------|
-| [Set alarm](../SERVICES.md#set_alarm) | `slot` 1–3, `enabled`, local `time`, optional `weekdays` and `wake_action`. Omit weekdays for a one-time alarm. Turning off keeps the time reported by the bed. |
+| [Set alarm](../SERVICES.md#set_alarm) | `slot` 1–3, `enabled`, local `time`, optional `weekdays` and `wake_action`. Omit weekdays for a one-time alarm. Turning off keeps the time, days and wake action the bed reported. |
 | [Set bed clock](../SERVICES.md#sync_clock) | Use the target and optional `side`. The integration also sets the local clock when it connects. |
 | [Hold control](../SERVICES.md#hold_control) | Use a `control` supported by the layout and a `duration`. |
 | [Go to preset and Save preset](../SERVICES.md#movement-and-memory) | Set `preset` to 1 or 2. |
