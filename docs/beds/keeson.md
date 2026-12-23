@@ -4885,7 +4885,7 @@ explicit choices (`P1_L0` to `P4_L6`) combine two independent dimensions.
 | L2 AdjustaMattress | Head + foot together, TV, lounge, anti-snore |
 | L3 AdjustaBedLumbar | Lumbar, head + foot together, TV, lounge, anti-snore, lighting |
 | L4 FoldingBed | TV, lounge, anti-snore |
-| L5 HilowBed | Neck tilt, TV, lounge, anti-snore, lighting |
+| L5 HilowBed | Bed height (the neck keys), TV, lounge, anti-snore, lighting |
 | L6 Lolobed | Lift head, lift foot, lift up/down, lighting |
 
 - Lift labels follow the app. They do not give a measured height or a new
