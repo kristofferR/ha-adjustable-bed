@@ -107,6 +107,13 @@ class _Alarm:
         return app.alarm_record(self.hour, self.minute, self.weekdays, self.effect)
 
 
+@dataclass(slots=True)
+class _AlarmSet:
+    """The alarms by slot, or None until Home Assistant has written the set."""
+
+    slots: dict[int, _Alarm] | None = None
+
+
 def _parse_alarm(fields: object) -> _Alarm:
     """Read a stored alarm back; raise ``ValueError`` or ``TypeError`` if it is invalid."""
     if not isinstance(fields, list) or len(fields) != 5:
@@ -548,15 +555,21 @@ class SimmonsPlusController(ProfileExecution[app.Remote], BedController):
             requires_wake_action=True,
             weekdays=True,
             slots=app.ALARM_SLOTS,
+            allows_slot_overwrite=True,
         )
 
     @property
-    def _alarms(self) -> dict[int, _Alarm]:
-        """The alarms by slot, shared by the bed's offline and live controllers."""
+    def _alarms(self) -> _AlarmSet:
+        """The alarm set shared by the bed's offline and live controllers."""
         return app_session(
-            self._coordinator.hass, self._coordinator.address, ("simmons_plus_alarms",), dict,
+            self._coordinator.hass, self._coordinator.address, ("simmons_plus_alarms",), _AlarmSet,
             exclusive=False,
         )
+
+    def validate_alarm(self, alarm: AlarmRequest) -> None:
+        """Ask before the first write, which erases alarms only the app knows."""
+        if self._alarms.slots is None and not alarm.confirm_slot_overwrite:
+            raise invalid("alarm_set_overwrite", device_name=self._coordinator.name)
 
     async def configure_alarm(self, alarm: AlarmRequest) -> None:
         """Write all three slots, as the app does. A one-time alarm that rang is dropped.
@@ -564,13 +577,14 @@ class SimmonsPlusController(ProfileExecution[app.Remote], BedController):
         A slot holds no date, so a one-time alarm whose time passed while the
         command waited would go off a day late. It is refused instead.
         """
+        self.validate_alarm(alarm)
         now = dt_util.utcnow()
         once = alarm.occurrence() if alarm.enabled and not alarm.weekdays else None
         if once is not None and once <= now:
             raise invalid("alarm_time_passed", device_name=self._coordinator.name)
         alarms = {
             slot: saved
-            for slot, saved in self._alarms.items()
+            for slot, saved in (self._alarms.slots or {}).items()
             if slot != alarm.slot and (saved.ends is None or saved.ends > now)
         }
         if alarm.enabled:
@@ -580,8 +594,7 @@ class SimmonsPlusController(ProfileExecution[app.Remote], BedController):
 
         def commit(delivery: Delivery) -> None:
             if delivery is Delivery.SENT:
-                self._alarms.clear()
-                self._alarms.update(alarms)
+                self._alarms.slots = alarms
                 self._coordinator.save_app_state(self)
 
         slots = range(1, app.ALARM_SLOTS + 1)
@@ -594,24 +607,26 @@ class SimmonsPlusController(ProfileExecution[app.Remote], BedController):
 
     @property
     def persisted_app_state(self) -> Mapping[str, Any]:
+        alarms = self._alarms.slots
         return {
-            "alarms": {
+            "alarms": None if alarms is None else {
                 str(slot): [
                     saved.hour, saved.minute, list(saved.weekdays), saved.effect,
                     saved.ends.isoformat() if saved.ends else None,
                 ]
-                for slot, saved in self._alarms.items()
+                for slot, saved in alarms.items()
             }
         }
 
     def restore_persisted_app_state(self, state: Mapping[str, Any]) -> None:
-        stored = state.get("alarms", {})
+        stored = state.get("alarms")
+        if stored is None:
+            self._alarms.slots = None
+            return
         slots = {str(slot): slot for slot in range(1, app.ALARM_SLOTS + 1)}
         if not isinstance(stored, dict) or not stored.keys() <= slots.keys():
             raise ValueError("Invalid stored alarms")
-        alarms = {slots[slot]: _parse_alarm(fields) for slot, fields in stored.items()}
-        self._alarms.clear()
-        self._alarms.update(alarms)
+        self._alarms.slots = {slots[slot]: _parse_alarm(fields) for slot, fields in stored.items()}
 
 
 async def build_controller(ctx: BuildContext) -> SimmonsPlusController:

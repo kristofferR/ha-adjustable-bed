@@ -20,6 +20,10 @@ from pytest_homeassistant.common import MockConfigEntry
 from custom_components.adjustable_bed import const
 from custom_components.adjustable_bed.alarm import AlarmRequest
 from custom_components.adjustable_bed.app_session import drop_app_sessions
+from custom_components.adjustable_bed.app_state_store import (
+    app_state_store,
+    discard_app_state_store,
+)
 from custom_components.adjustable_bed.beds import simmons_plus as bed
 from custom_components.adjustable_bed.codec import keeson as codec
 from custom_components.adjustable_bed.command_scheduler import HoldLease
@@ -30,6 +34,7 @@ from custom_components.adjustable_bed.detection import detect_bed_type_detailed,
 from custom_components.adjustable_bed.errors import BedNotConnectedError
 from custom_components.adjustable_bed.profile_recommendations import recommend_profile
 from custom_components.adjustable_bed.profiles import simmons_plus as app
+from custom_components.adjustable_bed.services import async_register_services
 from custom_components.adjustable_bed.state_keys import (
     MASSAGE_TIMER_MINUTES,
     UNDER_BED_LIGHTS_ON,
@@ -38,6 +43,7 @@ from custom_components.adjustable_bed.state_keys import (
 from scripts import wire_inputs, wire_store
 from scripts.wire_snapshot import FakeServices
 from tests.entity_sends import entity_sends, scenario
+from tests.error_helpers import raises_key
 from tests.form_helpers import complete, form_fields, options_of, select_options, suggested
 from tests.hold_lease_wire import virtual_clock
 from tests.simmons_plus_vectors import (
@@ -50,6 +56,7 @@ from tests.simmons_plus_vectors import (
     STATUS,
 )
 from tests.test_config_flow import _PatchGate
+from tests.test_langjue import register_bed_device
 from tests.test_vmatbasic_public import close
 
 ADDRESS = "AA:BB:CC:DD:EE:FF"
@@ -435,10 +442,12 @@ async def test_stop_during_a_tap_still_releases_the_key(link):
 NOW = datetime(2026, 12, 23, 9, 0, tzinfo=ZoneInfo("Europe/Oslo"))
 
 
-def _alarm(slot, hour=0, minute=0, days=(), effect="zero_g", *, enabled=True, now=NOW):
+def _alarm(
+    slot, hour=0, minute=0, days=(), effect="zero_g", *, enabled=True, now=NOW, confirm=False
+):
     return AlarmRequest(
         enabled=enabled, slot=slot, hour=hour, minute=minute, weekdays=days,
-        wake_action=effect, reference_time=now,
+        wake_action=effect, reference_time=now, confirm_slot_overwrite=confirm,
     )
 
 
@@ -448,7 +457,7 @@ async def test_every_alarm_write_carries_all_three_slots(link, freezer):
     coordinator = await link(client)
     controller = coordinator.controller
     client.write_gatt_char.reset_mock()
-    await controller.configure_alarm(_alarm(1, 7, 30, (0, 1, 2, 3, 4), "head_up"))
+    await controller.configure_alarm(_alarm(1, 7, 30, (0, 1, 2, 3, 4), "head_up", confirm=True))
     await controller.configure_alarm(_alarm(3, 22, 5))
     assert _writes(client)[-1] == ALARMS[2][1]
 
@@ -465,6 +474,87 @@ async def test_every_alarm_write_carries_all_three_slots(link, freezer):
     assert _writes(client)[-1] == ALARMS[0][1]
 
 
+async def test_the_first_alarm_change_needs_confirmation_until_home_assistant_wrote_the_set(
+    hass, mock_coordinator_connected, mock_establish_connection, hass_storage
+):
+    entry = MockConfigEntry(domain=const.DOMAIN, unique_id=ADDRESS, data={
+        CONF_ADDRESS: ADDRESS, CONF_NAME: "Bed", const.CONF_BED_TYPE: BED,
+        const.CONF_PRODUCT_TYPE: app.FULL, const.CONF_BLE_DEVICE_NAME: FULL_NAME,
+        const.CONF_MOTOR_COUNT: 2, const.CONF_DISABLE_ANGLE_SENSING: True,
+    })
+    entry.add_to_hass(hass)
+    client = _client()
+
+    async def establish(*_args, **_kwargs):
+        client.is_connected = True
+        return client
+
+    mock_establish_connection.side_effect = establish
+    coordinator = AdjustableBedCoordinator(hass, entry)
+    device_id = register_bed_device(hass, coordinator, ADDRESS)
+    await async_register_services(hass)
+
+    async def set_alarm(**data):
+        client.write_gatt_char.reset_mock()
+        await hass.services.async_call(
+            const.DOMAIN, "set_alarm", {"device_id": device_id, **data}, blocking=True
+        )
+        return [frame for frame in _writes(client) if frame.startswith("ed80")]
+
+    try:
+        assert await coordinator.async_connect()
+        # Turning one alarm off writes the whole set too.
+        for refused in (
+            {"enabled": False, "slot": 2},
+            {"enabled": True, "time": "07:30", "weekdays": ["monday"], "wake_action": "zero_g"},
+        ):
+            with raises_key("alarm_set_overwrite"):
+                await set_alarm(**refused)
+            assert not [frame for frame in _writes(client) if frame.startswith("ed80")]
+
+        first = "ed8003071ebe9000000000000000001c"
+        weekdays = ["monday", "tuesday", "wednesday", "thursday", "friday"]
+        assert await set_alarm(
+            enabled=True, time="07:30", weekdays=weekdays, wake_action="head_up",
+            confirm_slot_overwrite=True,
+        ) == [first]
+        assert await set_alarm(enabled=False, slot=2) == [first]
+
+        # A new link has a new controller, which knows the set.
+        controller = coordinator.controller
+        await coordinator.async_disconnect()
+        assert await coordinator.async_connect()
+        assert coordinator.controller is not controller
+        assert await set_alarm(enabled=False, slot=2) == [first]
+
+        # After a restart only the stored file is left.
+        await coordinator.async_shutdown()
+        await app_state_store(hass, ADDRESS).async_save()
+        drop_app_sessions(hass, ADDRESS)
+        discard_app_state_store(hass, ADDRESS)
+        coordinator = AdjustableBedCoordinator(hass, entry)
+        register_bed_device(hass, coordinator, ADDRESS)
+        assert await coordinator.async_connect()
+        assert await set_alarm(enabled=False, slot=2) == [first]
+        # An emptied set is still Home Assistant's own.
+        assert await set_alarm(enabled=False, slot=1) == [ALARMS[0][1]]
+        assert await set_alarm(enabled=False, slot=1) == [ALARMS[0][1]]
+
+        # Without the stored set, Home Assistant asks again.
+        await coordinator.async_shutdown()
+        drop_app_sessions(hass, ADDRESS)
+        discard_app_state_store(hass, ADDRESS)
+        hass_storage.clear()
+        coordinator = AdjustableBedCoordinator(hass, entry)
+        register_bed_device(hass, coordinator, ADDRESS)
+        assert await coordinator.async_connect()
+        with raises_key("alarm_set_overwrite"):
+            await set_alarm(enabled=False, slot=1)
+    finally:
+        await coordinator.async_shutdown()
+        drop_app_sessions(hass, ADDRESS)
+
+
 async def test_a_one_time_alarm_whose_minute_passed_while_waiting_is_refused(link, freezer):
     freezer.move_to(NOW)
     client = _client()
@@ -472,7 +562,7 @@ async def test_a_one_time_alarm_whose_minute_passed_while_waiting_is_refused(lin
     client.write_gatt_char.reset_mock()
     freezer.move_to(datetime(2026, 12, 23, 9, 1, 5, tzinfo=NOW.tzinfo))
     with pytest.raises(ServiceValidationError) as error:
-        await controller.configure_alarm(_alarm(1, 9, 1))
+        await controller.configure_alarm(_alarm(1, 9, 1, confirm=True))
     assert error.value.translation_key == "alarm_time_passed"
     assert _writes(client) == []
 
@@ -482,12 +572,12 @@ async def test_an_alarm_that_did_not_reach_the_bed_is_not_kept(link):
     controller = (await link(client)).controller
     client.write_gatt_char.side_effect = BleakError("lost")
     with pytest.raises(BleakError):
-        await controller.configure_alarm(_alarm(1, 7, 30, (0,)))
-    assert controller.persisted_app_state == {"alarms": {}}
+        await controller.configure_alarm(_alarm(1, 7, 30, (0,), confirm=True))
+    assert controller.persisted_app_state == {"alarms": None}
 
 
 @pytest.mark.parametrize("stored", [
-    [], {"4": [7, 30, [0], "zero_g", None]}, {"1": [7, 30, [0], "zero_g"]},
+    [], "x", {"4": [7, 30, [0], "zero_g", None]}, {"1": [7, 30, [0], "zero_g"]},
     {"1": [24, 30, [0], "zero_g", None]}, {"1": [7, 30, [7], "zero_g", None]},
     {"1": [7, 30, [], "zero_g", None]}, {"1": [7, 30, [0], "tv", None]},
     {"1": [7, 30, [], "zero_g", "2026-12-23T07:30:00"]}, {"1": [7, 30, [], "zero_g", "soon"]},
@@ -496,7 +586,7 @@ async def test_damaged_stored_alarms_are_refused(link, stored):
     controller = (await link(_client())).controller
     with pytest.raises((ValueError, TypeError)):
         controller.restore_persisted_app_state({"alarms": stored})
-    assert controller.persisted_app_state == {"alarms": {}}
+    assert controller.persisted_app_state == {"alarms": None}
 
 
 def test_the_snapshot_is_complete():

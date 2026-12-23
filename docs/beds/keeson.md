@@ -9894,8 +9894,10 @@ degrees. The app says that some beds then also vibrate at the feet.
 
 > [!WARNING]
 > The bed takes all three alarms in one message and never reports them back. The
-> first alarm you set in Home Assistant replaces every alarm set in the app, and the
-> app replaces those from Home Assistant when you open its alarm page. Use one of the two.
+> first change from Home Assistant, also turning one alarm off, erases every alarm
+> set in the app. It is refused until you add `confirm_slot_overwrite: true`. Later
+> changes do not need it, also after a restart. The app replaces the alarms from Home
+> Assistant when you open its alarm page, so use one of the two.
 
 #### Notifications
 

@@ -132,6 +132,10 @@ class Bed:
     def intended(self, name: str, error: str, detail: str, *, declared: bool) -> str | None:
         if name == "fault:link_loss" and error == "BedNotConnectedError":
             return "The release belongs to the lost connection."
+        if name == "alarm:unconfirmed" and error == "ServiceValidationError" and (
+            "replaces all three" in detail
+        ):
+            return "The first alarm write replaces every alarm set in the app."
         if declared:
             return None
         if error == "ServiceValidationError" and detail == (
@@ -143,11 +147,14 @@ class Bed:
         return None
 
 
-def _alarm(slot: int, hour: int, minute: int, days: list[int], effect: str) -> Description:
+def _alarm(
+    slot: int, hour: int, minute: int, days: list[int], effect: str, *, confirm: bool = False
+) -> Description:
     return method("configure_alarm", {
         "alarm": {
             "enabled": True, "slot": slot, "hour": hour, "minute": minute, "weekdays": days,
             "wake_action": effect, "reference_time": "local_start", "record_identity": None,
+            **({"confirm_slot_overwrite": True} if confirm else {}),
         }
     })
 
@@ -159,7 +166,8 @@ def build(route: Route) -> Recipe | None:
     full = remote == "full"
     status = full and str(route.entry_data.get("ble_device_name", "")).startswith("KSBT05C")
     extra: dict[str, Description] = {
-        "alarm:weekdays": _alarm(1, 7, 30, [0, 1, 2, 3, 4], "head_up"),
+        "alarm:unconfirmed": _alarm(1, 7, 30, [0, 1, 2, 3, 4], "head_up"),
+        "alarm:weekdays": _alarm(1, 7, 30, [0, 1, 2, 3, 4], "head_up", confirm=True),
         "alarm:once": _alarm(3, 22, 5, [], "zero_g"),
         "overlap:both_motors": {
             "overlap": [
