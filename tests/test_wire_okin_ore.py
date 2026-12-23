@@ -43,6 +43,8 @@ TAP = {
     "lights_toggle": "a55a5f00002080",
     "massage_toggle": "a55a5e00002081",
     "massage_mode_step": "a55a5d00002082",
+    "massage_wave_next": "a55a6f00002070",
+    "massage_wave_previous": "a55a6e00002071",
     "massage_intensity_up": "a55a4900002096",
     "massage_intensity_down": "a55a4800002097",
 }

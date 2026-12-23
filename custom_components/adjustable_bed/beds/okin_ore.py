@@ -63,14 +63,14 @@ class OkinOreCommands:
     CMD_FLAT = 0x2066  # 8294
 
     # Wave pattern controls (0x2070 series)
-    CMD_WAVE_PLUS = 0x2070  # Increase wave speed
-    CMD_WAVE_MINUS = 0x2071  # Decrease wave speed
+    CMD_WAVE_PLUS = 0x2070
+    CMD_WAVE_MINUS = 0x2071
 
     # Light and massage controls (0x2080 series)
     CMD_LIGHT_TOGGLE = 0x2080  # 8320
     CMD_MASSAGE_ON_OFF = 0x2081  # 8321 - toggle massage on/off
     CMD_MASSAGE_TIMER = 0x2082  # 8322 - cycle through timer options
-    CMD_WAVE = 0x2083  # Cycle through wave patterns
+    CMD_WAVE = 0x2083  # Set the wave directly (param: 1-4)
     CMD_HEAD_INTENSITY = 0x2084  # Set head intensity directly (param: 1-3)
     CMD_FOOT_INTENSITY = 0x2085  # Set foot intensity directly (param: 1-3)
     CMD_INTENSITY = 0x2086  # Set overall intensity directly (param: 1-3)
@@ -375,16 +375,16 @@ class OkinOreController(BedController):
         """Step through massage timer options."""
         await self.write_command(codec.frame(OkinOreCommands.CMD_MASSAGE_TIMER))
 
-    async def massage_wave_toggle(self) -> None:
-        """Cycle through wave massage patterns."""
-        await self.write_command(codec.frame(OkinOreCommands.CMD_WAVE))
+    @property
+    def supports_massage_wave_direction_control(self) -> bool:
+        return True
 
-    async def massage_wave_speed_up(self) -> None:
-        """Increase wave massage speed."""
+    async def massage_wave_next(self) -> None:
+        """Step the massage wave up."""
         await self.write_command(codec.frame(OkinOreCommands.CMD_WAVE_PLUS))
 
-    async def massage_wave_speed_down(self) -> None:
-        """Decrease wave massage speed."""
+    async def massage_wave_previous(self) -> None:
+        """Step the massage wave down."""
         await self.write_command(codec.frame(OkinOreCommands.CMD_WAVE_MINUS))
 
     async def massage_head_toggle(self) -> None:
