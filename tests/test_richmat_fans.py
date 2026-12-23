@@ -11,12 +11,13 @@ import json
 from collections.abc import Collection, Iterator, Mapping
 from dataclasses import dataclass, replace
 from pathlib import Path
-from types import SimpleNamespace
 from typing import Any
+from unittest.mock import AsyncMock
 
 import pytest
 
 from custom_components.adjustable_bed import const
+from custom_components.adjustable_bed.beds.catalog_buttons import catalog_button
 from custom_components.adjustable_bed.beds.galaxy.catalog import PROFILE_CHOICES as GALAXY
 from custom_components.adjustable_bed.beds.gmmotor.catalog import PROFILES as GMMOTOR
 from custom_components.adjustable_bed.beds.goodvibe.catalog import PRODUCTS as GOODVIBE
@@ -242,22 +243,25 @@ def test_the_fan_keys_are_named_as_the_remote_draws_them(remote: str, keys: dict
     }
 
 
-@pytest.mark.parametrize(("right", "label"), [("D3RM", "Head fan"), ("A0RM", None)])
-def test_a_pair_shows_fans_when_both_remotes_run_them(right: str, label: str | None) -> None:
+@pytest.mark.parametrize(
+    ("right", "names"),
+    [("D3RM", ("Head fan", "Fan off")), ("ZERM", ("Head fan", None)), ("A0RM", (None, None))],
+)
+def test_a_pair_shows_the_fans_both_remotes_draw(right: str, names: tuple[str | None, ...]) -> None:
     from custom_components.adjustable_bed.button import (
         BUTTON_DESCRIPTIONS,
-        _shared_fans,
         _shown_description,
+        _shown_spec,
     )
 
-    runtimes = [
-        SimpleNamespace(capability_controller=SimpleNamespace(fan_remote=fan_remote(code)))
-        for code in ("D3RM", right)
-    ]
-    description = next(d for d in BUTTON_DESCRIPTIONS if d.key == "massage_head_up")
-    shown = _shown_description(description, _shared_fans(runtimes))
-    assert shown.action == label
-    assert shown.key == "massage_head_up"
+    remotes = [fan_remote("D1RM"), fan_remote(right)]
+    for key, name in zip(("massage_head_up", "massage_all_off"), names, strict=True):
+        description = next(d for d in BUTTON_DESCRIPTIONS if d.key == key)
+        assert _shown_description(description, remotes).action == name
+        spec = catalog_button("node", "Massage off" if key.endswith("off") else "Massage head up", AsyncMock())
+        assert spec is not None and spec.translation_key == key
+        shown = _shown_spec(spec, remotes)
+        assert (shown.translation_placeholders or {}).get("action") == name
 
 
 @pytest.mark.parametrize("name", [n for n, app in APPS.items() if set(MASSAGE_REMOTES) & set(app.remotes)])

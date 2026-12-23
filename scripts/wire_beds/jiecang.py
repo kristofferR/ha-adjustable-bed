@@ -1226,7 +1226,9 @@ class DreamComfort(Receiver):
                 raise ValueError("Without massage the app returns the stored alarm levels")
             self.alarm = fields
             notify(rx, _report(0x51, self.alarm))
-        elif op in (0x07, 0x08, 0x09) and fields == self.payload or op in (0x0B, 0x0D) and fields == b"\0\0" or key == b"\x28\0\0" and self.yoga:
+        elif op in (0x07, 0x08, 0x09) and fields == self.payload or op in (0x0B, 0x0D) and fields == b"\0\0":
+            self._expect(key, LONG)
+        elif key == b"\x28\0\0" and self.yoga:
             self._expect(key, LONG)
         elif op in (0x0A, 0x0C) and fields == b"\0\0":
             return

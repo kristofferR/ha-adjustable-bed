@@ -122,23 +122,29 @@ def _button_card(description: AdjustableBedButtonEntityDescription) -> CardPlace
     return description.card
 
 
-def _shared_fans(runtimes: Iterable[EntityRuntime]) -> FanRemote | None:
-    """The fans every runtime's remote runs with massage codes."""
-    remotes = {
+def _fan_remotes(runtimes: Iterable[EntityRuntime]) -> list[FanRemote | None]:
+    return [
         controller.fan_remote if (controller := runtime.capability_controller) else None
         for runtime in runtimes
-    }
-    return remotes.pop() if len(remotes) == 1 else None
+    ]
+
+
+def _shown_spec(
+    spec: ControllerButtonSpec, remotes: Iterable[FanRemote | None]
+) -> ControllerButtonSpec:
+    """The button as every one of these remotes draws it: some run fans with a massage key."""
+    first, *others = (fans.button(spec) if fans is not None else spec for fans in remotes)
+    return first if all(other == first for other in others) else spec
 
 
 def _shown_description(
-    description: AdjustableBedButtonEntityDescription, fans: FanRemote | None
+    description: AdjustableBedButtonEntityDescription, remotes: Iterable[FanRemote | None]
 ) -> AdjustableBedButtonEntityDescription:
-    """The description as it reads on this remote: some run fans with a massage button."""
-    shown = fans.shared_button(description.key) if fans is not None else None
-    if shown is None:
+    """The same for a shared button."""
+    shown = {fans.shared_button(description.key) if fans is not None else None for fans in remotes}
+    if len(shown) != 1 or (fan := shown.pop()) is None:
         return description
-    name, icon = shown
+    name, icon = fan
     return replace(
         description, translation_key=CLIMATE_KEY, action=name, icon=icon,
         card=CARD_CLIMATE, requires_massage=False,
@@ -967,7 +973,7 @@ def _button_entities_for(hass: HomeAssistant, coordinator: EntityRuntime) -> lis
     controller = coordinator.capability_controller
     octo = octo_controller(controller)
     has_massage = _massage_entities_enabled(coordinator, controller)
-    fans = controller.fan_remote if controller is not None else None
+    remotes = _fan_remotes((coordinator,))
 
     if octo is not None and not octo.controller_entity_discovery_complete:
         return [
@@ -987,7 +993,7 @@ def _button_entities_for(hass: HomeAssistant, coordinator: EntityRuntime) -> lis
             continue
         if not _should_add_button(description, controller, has_massage):
             continue
-        entities.append(AdjustableBedButton(coordinator, _shown_description(description, fans)))
+        entities.append(AdjustableBedButton(coordinator, _shown_description(description, remotes)))
 
     if controller is not None:
         specs = tuple(
@@ -997,7 +1003,7 @@ def _button_entities_for(hass: HomeAssistant, coordinator: EntityRuntime) -> lis
         )
         entities.extend(AdjustableBedProductButton(coordinator, spec) for spec in specs)
         entities.extend(
-            ControllerActionButton(coordinator, spec if fans is None else fans.button(spec))
+            ControllerActionButton(coordinator, _shown_spec(spec, remotes))
             for spec in controller.controller_button_specs
             if not isinstance(spec, ProductButtonSpec) and not spec.combined_only
         )
@@ -1029,7 +1035,7 @@ def _combined_button_entities_for(
     if any(child.capability_controller is None for child in children):
         return []
     eligible = children
-    fans = _shared_fans(eligible)
+    remotes = _fan_remotes(eligible)
     entities: list[ButtonEntity] = []
     for description in BUTTON_DESCRIPTIONS:
         if description.is_coordinator_action or description.press_fn is None:
@@ -1049,7 +1055,7 @@ def _combined_button_entities_for(
             )
         ):
             continue
-        entities.append(PairedBedCombinedButton(coordinator, _shown_description(description, fans)))
+        entities.append(PairedBedCombinedButton(coordinator, _shown_description(description, remotes)))
 
     # Cover-based pairs (e.g. Linak) move via covers, not discrete up/down
     # buttons, and paired setup creates no combined cover — so add per-motor
@@ -1108,7 +1114,7 @@ def _combined_controller_buttons_for(
         return
     with controller_side_scope(children[0]):
         specs = controller.controller_button_specs
-    fans = _shared_fans(children)
+    remotes = _fan_remotes(children)
     for spec in specs:
         if not spec.combine_sides or not all(
             _child_combined_spec(child, spec) for child in children
@@ -1121,7 +1127,7 @@ def _combined_controller_buttons_for(
                 raise invalid("not_supported_by_bed", feature=common.name)
             await (current.confirmed_press_fn or current.press_fn)(ctrl)
 
-        shown = spec if fans is None else fans.button(spec)
+        shown = _shown_spec(spec, remotes)
         yield PairedBedCombinedButton(
             coordinator,
             AdjustableBedButtonEntityDescription(

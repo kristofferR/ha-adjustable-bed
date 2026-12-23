@@ -432,6 +432,8 @@ class AdjustableBedMassageTimerSelect(AdjustableBedEntity, SelectEntity):
     _attr_should_poll = False
 
     entity_description: SelectEntityDescription
+    # The remote whose timer keys run fans, if this is one.
+    _fans: FanRemote | None = None
 
     def __init__(
         self,
@@ -442,25 +444,26 @@ class AdjustableBedMassageTimerSelect(AdjustableBedEntity, SelectEntity):
         has_off: bool = True,
         fans: FanRemote | None = None,
     ) -> None:
-        """Initialize the massage timer select entity.
-
-        ``fans`` is the remote whose timer keys run fans: the options then say the
-        time the remote prints, where the app gives the keys other minutes.
-        """
+        """Initialize the massage timer select entity."""
         super().__init__(coordinator, CARD_MASSAGE_TIMER if fans is None else CARD_CLIMATE)
         self.entity_description = description
         self._attr_translation_key = description.translation_key or description.key
         self._attr_unique_id = coordinator.entity_unique_id(description.key)
         controller = coordinator.capability_controller
         self._attr_assumed_state = bool(controller and controller.massage_timer_is_assumed)
+        self._timer_options = timer_options
         self._has_off = has_off
-        self._timers = {
-            f"{m if fans is None else fans.printed_minutes(m)} min": m for m in timer_options
-        }
+        self._fans = fans
 
         # The durations, after "Off" when the bed has an off command.
-        self._attr_options = [*(["Off"] if has_off else []), *self._timers]
+        self._attr_options = (["Off"] if has_off else []) + [self._option(m) for m in timer_options]
         self._unregister_callback: Callable[[], None] | None = None
+
+    def _option(self, minutes: int | str | None) -> str:
+        """The option for a timer: a fan remote's says the time printed on its key."""
+        if self._fans is not None and isinstance(minutes, int):
+            minutes = self._fans.printed_minutes(minutes)
+        return f"{minutes} min"
 
     async def async_added_to_hass(self) -> None:
         await super().async_added_to_hass()
@@ -502,9 +505,9 @@ class AdjustableBedMassageTimerSelect(AdjustableBedEntity, SelectEntity):
             # Nothing sent or reported yet.
             return None
         minutes = state[key]
-        option = next((o for o, timer in self._timers.items() if str(timer) == str(minutes)), None)
-        if option is not None:
-            return option
+        formatted = self._option(minutes)
+        if formatted in self._attr_options:
+            return formatted
         return "Off" if self._has_off and minutes in (None, 0) else None
 
     async def async_select_option(self, option: str) -> None:
@@ -518,7 +521,7 @@ class AdjustableBedMassageTimerSelect(AdjustableBedEntity, SelectEntity):
             self._coordinator.name,
         )
 
-        minutes = self._timers.get(option, 0)
+        minutes = next((m for m in self._timer_options if self._option(m) == option), 0)
 
         async def _set_timer(ctrl: BedController) -> None:
             await ctrl.set_massage_timer(minutes)
