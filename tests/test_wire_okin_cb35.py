@@ -161,7 +161,9 @@ def test_cb35_preset_interrupt_feedback_and_hips_recovery(instant: int) -> None:
     ):
         assert writes[name] == [(0, frame), (307, frame), *_release(314)]
     assert writes["probe:interrupt_preset"] == [(0, HEAD), *_release(7)]
-    assert writes["probe:idle_stop"] == _release(0)
+    # The bed confirms nothing, so the next Stop taps again. An idle one does not.
+    assert writes["probe:second_stop"] == [(0, HEAD), *_release(7)]
+    assert writes["stop_all"] == _release(0)
     for name, frame in (
         ("massage_head_up", "5a0103103060a5"),
         ("massage_head_down", "5a0103103061a5"),

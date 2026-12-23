@@ -72,7 +72,11 @@ async def _timed_move(controller: Any) -> None:
     specs = controller.motor_control_specs
     if not specs:
         # Ergomotion 4.0 holds its catalog controls through ``hold_control``.
-        await controller.hold_control(controller.held_control_options[0], HOLD_CEILING_MS)
+        motor = next(
+            key for key in controller.held_control_options
+            if controller._selected_action(key).name.lower().endswith(" up")
+        )
+        await controller.hold_control(motor, HOLD_CEILING_MS)
         return
     spec = specs[0]
     if spec.hold is not None:

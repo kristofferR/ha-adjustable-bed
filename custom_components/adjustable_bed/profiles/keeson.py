@@ -800,6 +800,13 @@ PROFILES: Final[dict[str, KeesonProfile]] = {
 # separate package receipts, not inferred family equivalence.
 
 
+# These remotes save the current position over a favorite whose key is held for five
+# seconds (Serta Motion Perfect III manual, "To program"). The apps hold exactly
+# these keys and only tap Flat and Zero G. A recall ends well before that; one frame
+# is enough to start it.
+RECALL_LIMIT_MS: Final = 3500
+
+
 @dataclass(frozen=True, slots=True)
 class AppAction:
     key: str

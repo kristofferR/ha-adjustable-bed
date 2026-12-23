@@ -191,7 +191,10 @@ class ComfortEnhancement3Controller(OkinWakeController):
     def held_control_options(self) -> tuple[str, ...]:
         # Favorites ZG has no proven renewable wire stream. Presets are safe
         # one-shot recalls. Relative massage steps are never held controls.
-        return tuple(k for k in self.profile.keys if k.endswith(("_up", "_down")))
+        # Tilt is a motor key: section 3 up and section 4 down together.
+        return tuple(
+            k for k in self.profile.keys if k.endswith(("_up", "_down")) or k == "tilt"
+        )
 
     @property
     def controller_button_specs(self) -> tuple[ControllerButtonSpec, ...]:
@@ -231,8 +234,10 @@ class ComfortEnhancement3Controller(OkinWakeController):
                 ControllerButtonSpec(
                     "apex_tilt",
                     "Tilt",
-                    lambda c: _apex(c)._preset("tilt"),
+                    lambda c: _apex(c).move("tilt"),
                     scheduler_resource="*",
+                    # A tap follows the movement per tap, like a press of the button.
+                    hold=ControllerHoldSpec("tilt", 200, tap_before_hold=True),
                     invalidates_position=True,
                     card=CARD_PRESETS,
                     translation_key="apex_tilt",
@@ -350,7 +355,6 @@ class ComfortEnhancement3Controller(OkinWakeController):
             "tv",
             "qs",
             "flat",
-            "tilt",
         ):
             raise ValueError("Unsupported preset")
         link = self._live()

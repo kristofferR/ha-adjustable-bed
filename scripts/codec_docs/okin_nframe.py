@@ -818,9 +818,10 @@ def render_ormatek_smartbed() -> str:
              "Live massage", "System light", "Massage-page light", "Wake-up massage", "Wake-up positions"),
             (
                 (str(index + 1), ", ".join(remote.codes),
-                 ", ".join(label for _, label, _, _ in remote.extra_controls) or "none",
+                 ", ".join([label for _, label, _, _ in remote.extra_controls]
+                           + ["Tilt"] * remote.tilt) or "none",
                  ", ".join(_OKIN_KEY_LABELS.get(key, key.replace("_", " ").capitalize())
-                           for key in remote.direct_presets) or "none",
+                           for key in remote.direct_presets if key != "tilt") or "none",
                  yes[remote.massage], yes[remote.light], yes[remote.massage_page_light],
                  yes[remote.wake_massage],
                  ", ".join(ormatek_smartbed.WAKE_PRESETS[key] for key in remote.wake_actions))

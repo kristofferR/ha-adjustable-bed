@@ -619,6 +619,16 @@ async def test_only_motor_buttons_repeat_with_movement_per_tap(bed):
     )
 
 
+async def test_tilt_repeats_like_the_two_motors_it_runs(bed):
+    controller, coordinator, client = await bed(6)
+    coordinator.motor_pulse_count = 3
+    tilt = next(b for b in controller.controller_button_specs if b.key == "ormatek_smartbed_tilt")
+    with virtual_clock():
+        await tilt.press_fn(controller)
+    # Section 3 up (0x10) and section 4 down (0x80).
+    assert _bytes(client) == (bytes.fromhex("040200000090"),) * 3 + (ZERO, ZERO)
+
+
 @pytest.mark.parametrize("operation", ("enable", "delete"))
 async def test_saved_memory_wake_requires_confirmation_before_writing(
     hass, wake_services, operation

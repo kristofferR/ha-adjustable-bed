@@ -34,6 +34,7 @@ from custom_components.adjustable_bed.beds.ergomotion4.profiles import ACTIONS, 
 from custom_components.adjustable_bed.beds.keeson.controller import KeesonController
 from custom_components.adjustable_bed.codec import keeson as codec
 from custom_components.adjustable_bed.pairing import supports_single_address_pairing
+from custom_components.adjustable_bed.profiles.keeson import RECALL_LIMIT_MS
 from tests.state_helpers import published, state_writer
 
 FIXTURES = Path(__file__).parent / "fixtures/ergomotion4"
@@ -340,6 +341,21 @@ async def test_hold_deadline_includes_transport_time(hold_clock, ordinary_press,
     assert writes[-1] == (max(1000, write_ms), "e6fe16000000000203")
     # Release begins at the deadline, or as soon as an in-flight write returns.
     assert len(writes) == {0: 11, 100: 6, 175: 5, 1100: 2}[write_ms]
+
+
+async def test_a_held_position_is_released_before_the_bed_saves_over_it(hold_clock):
+    ctrl, _coord = await ready()
+
+    async def wait(milliseconds, **_kwargs):
+        hold_clock.milliseconds += milliseconds
+        return False
+
+    ctrl._wait.side_effect = wait
+    position = next(a.key for a in ctrl._actions() if a.held and ctrl._shown_action(a)[0] == "Position I")
+    for control, held_ms in ((position, RECALL_LIMIT_MS), ("c054", 8000)):
+        started = hold_clock.milliseconds
+        await ctrl.hold_control(control, 8000)
+        assert hold_clock.milliseconds - started == held_ms
 
 
 async def test_failed_pulse_still_attempts_release():
