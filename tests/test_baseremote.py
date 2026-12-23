@@ -18,6 +18,7 @@ def controller(layout="6BRM", wire="FRAMED", **settings):
     coordinator = MagicMock()
     coordinator.address = "AA:BB:CC:DD:EE:66"
     coordinator.cancel_command = asyncio.Event()
+    coordinator.position_started_at = None
     coordinator.entry.data = {
         "protocol_variant": "baseremote",
         "product_type": layout,

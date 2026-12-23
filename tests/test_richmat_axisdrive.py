@@ -130,7 +130,7 @@ def _client(*services):
 
 
 def _controller(client, layout="B6RM", name=None):
-    coord = MagicMock(client=client, address=ADDRESS, cancel_command=asyncio.Event())
+    coord = MagicMock(client=client, address=ADDRESS, cancel_command=asyncio.Event(), position_started_at=None)
     coord.entry.data = {
         CONF_PROTOCOL_VARIANT: "axisdrive",
         CONF_PRODUCT_TYPE: layout,
