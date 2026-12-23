@@ -108,6 +108,12 @@ is the characteristic, and the alarm counts signed seconds from Monday in UTC. N
 other bed in the wire snapshot sends any of its movement, STOP, recall or
 anti-snore [frames](../../tests/auping_vectors.py).
 
+[Mok Planet](../beds/mok-planet.md) needs `codec/mok_planet.py`. None of the existing
+encoders reproduces any of its app's 43 frames. Only Bryte and Sleep Number also use
+CRC-32. Bryte's is a check of a whole transfer and Sleep Number's envelope has other
+fields and no fixed ending. The bed finds the end of a frame only by that ending, so the
+controller never leaves a frame half sent.
+
 ## Codec families
 
 Each codec module's docstring describes its frame; each profile module's
