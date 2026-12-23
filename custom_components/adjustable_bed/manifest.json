@@ -916,6 +916,9 @@
       "local_name": "CZR[MN]*"
     },
     {
+      "local_name": "CZSS*"
+    },
+    {
       "local_name": "CoN[tT][rR][oO][lL]_[bB][oO][xX]*"
     },
     {
@@ -3008,6 +3011,9 @@
     },
     {
       "local_name": "SOf[Aa]*"
+    },
+    {
+      "local_name": "SSCZ*"
     },
     {
       "local_name": "SSRN*"

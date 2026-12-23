@@ -3393,6 +3393,14 @@
       "sonicsleep:W4",
       "sonicsleep:W5"
     ],
+    "ss_sleep": [
+      "ss_sleep",
+      "ss_sleep:ss200-200",
+      "ss_sleep:ss200-200a",
+      "ss_sleep:ss200-200m",
+      "ss_sleep:ss200-201m",
+      "ss_sleep:ss300-001"
+    ],
     "starcode": [
       "star_elevate",
       "star_elevate:adjustable_comfort_m1x12",

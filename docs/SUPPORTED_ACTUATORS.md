@@ -201,6 +201,7 @@ Devices & services > Adjustable Bed** and choose **Reconfigure**.
 | Solace | [Solace](beds/ff_frame.md) |
 | Sono Quality | [Sono Quality](beds/ativita.md#sono-quality) |
 | Spirit | [Spirit Adaptix and Swiss Sense](beds/octo-star2.md#spirit-adaptix-and-swiss-sense) |
+| SS-Sleep | [SS-Sleep](beds/motomotion.md#ss-sleep) |
 | Star International | [Galaxy Bed Control](beds/richmat.md#galaxy-bed-control) |
 | StarCode | [StarCode](beds/okin-nframe.md#adjustablem5x4) |
 | Stareep | [Stareep](beds/stareep.md) |

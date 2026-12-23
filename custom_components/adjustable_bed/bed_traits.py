@@ -215,6 +215,7 @@ from .const import (
     BED_TYPE_SOFLIER,
     BED_TYPE_SOFTIDE_335,
     BED_TYPE_SOMOS,
+    BED_TYPE_SS_SLEEP,
     BED_TYPE_STARCODE_ABM5_4,
     BED_TYPE_STARCODE_M1X12,
     BED_TYPE_STARCODE_M5X5,
@@ -673,6 +674,9 @@ _BED_TRAITS: Final[dict[str, BedTraits]] = {
     BED_TYPE_CHEERS_Z_SERIES: replace(
         _NO_ANGLES, owns_device_info_reads=True, single_address_native_both=False,
         connection_timeout=10,
+    ),
+    BED_TYPE_SS_SLEEP: replace(
+        _NO_ANGLES, owns_device_info_reads=True, single_address_native_both=False,
     ),
     BED_TYPE_OKIN_REMOTE_BTS: replace(
         _NO_ANGLES_SCOPED, owns_device_info_reads=True, single_address_native_both=False,
