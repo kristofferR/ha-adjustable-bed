@@ -20830,8 +20830,8 @@
           "description": "For One-time alarm: the time it goes off, at its next occurrence, in whole minutes."
         },
         "minutes": {
-          "name": "Lamp minutes",
-          "description": "For Lamp brightness and Save lamp setting: minutes, 0 to 15."
+          "name": "Light timer minutes",
+          "description": "For Light timer: minutes until the light turns off, 0 to 15; 0 keeps it on. The unconverted choice sends the number the way the app's Save button does, without turning it into seconds."
         },
         "rgb_color": {
           "name": "Light color",
@@ -28943,8 +28943,8 @@
         "alarm": "One-time alarm",
         "cancel_alarm": "Cancel alarm",
         "rgb": "Light color",
-        "lamp_slider": "Lamp brightness",
-        "lamp_save": "Save lamp setting",
+        "lamp_slider": "Light timer",
+        "lamp_save": "Light timer, unconverted minutes",
         "lamp_timeout": "Light timeout",
         "aroma": "Aroma",
         "massage_timer": "Massage timer",

@@ -3612,10 +3612,10 @@ part of the integration.
 
 | Field | Name | Meaning |
 |-------|------|---------|
-| `operation` | Operation | What to set or read. One of `query` (Read current settings), `alarm` (One-time alarm), `cancel_alarm`, `rgb` (Light color), `lamp_slider` (Lamp brightness), `lamp_save` (Save lamp setting), `lamp_timeout`, `aroma`, `massage_timer`, `massage_popup` (Massage menu), `desk_target` (Desk target height), `desk_unit` (Desk height unit), `desk_recall` or `desk_reset`. |
+| `operation` | Operation | What to set or read. One of `query` (Read current settings), `alarm` (One-time alarm), `cancel_alarm`, `rgb` (Light color), `lamp_slider` (Light timer), `lamp_save` (Light timer, unconverted minutes), `lamp_timeout`, `aroma`, `massage_timer`, `massage_popup` (Massage menu), `desk_target` (Desk target height), `desk_unit` (Desk height unit), `desk_recall` or `desk_reset`. |
 | `action` | Alarm action | For One-time alarm: what the alarm does, a name such as node_1. The Richmat guide lists the names for the common layouts; for other layouts, the bed's diagnostics do. |
 | `time` | Alarm time | For One-time alarm: the time it goes off, at its next occurrence, in whole minutes. |
-| `minutes` | Lamp minutes | For Lamp brightness and Save lamp setting: minutes, 0 to 15. |
+| `minutes` | Light timer minutes | For Light timer: minutes until the light turns off, 0 to 15; 0 keeps it on. The unconverted choice sends the number the way the app's Save button does, without turning it into seconds. |
 | `seconds` | Lamp seconds | For Lamp timeout: seconds, 0 to 300. For SVEN & SON, zero selects automatic mode. |
 | `rgb_color` | Light color | For Light color: the color. |
 | `aroma_times` | Aroma times | For Aroma: three numbers, 1 to 60 minutes, 1 to 60 minutes and 1 to 12 hours. |
