@@ -229,6 +229,24 @@ async def test_controls_work_without_the_clock_or_reports(runtime, error):
     assert client.write_gatt_char.await_args.kwargs["response"] is True
 
 
+async def test_refreshing_the_alarm_subscribes_again_or_says_why_not(runtime):
+    client = _client()
+    client.start_notify.side_effect = BleakError("busy")
+    coordinator = await runtime(client)
+    refresh = next(
+        spec for spec in coordinator.controller.controller_button_specs if spec.key == bed.REFRESH_ALARM
+    ).press_fn
+    client.write_gatt_char.reset_mock()
+    with raises_key("zseries_alarm_unknown"):
+        await coordinator.async_execute_controller_command(refresh)
+    assert _writes(client) == []
+    client.start_notify.side_effect = None
+    await coordinator.async_execute_controller_command(refresh)
+    await coordinator.async_execute_controller_command(refresh)
+    assert _writes(client) == [ALARM_READ] * 2
+    assert client.start_notify.await_count == 3
+
+
 async def test_a_bed_without_the_key_service_is_refused(
     hass, mock_coordinator_connected, mock_establish_connection
 ):
@@ -294,12 +312,9 @@ async def test_a_held_motor_repeats_every_120_ms_and_stops_when_let_go(runtime):
             lambda ctrl: ctrl.move_head_up(), lease=lease,
         ))
         await asyncio.sleep(0.4)
-        await coordinator.async_stop_command()
+        await coordinator.async_release_hold(lease.owner, lease.generation)
         await asyncio.gather(held, return_exceptions=True)
-    ups = [at for at, frame in frames if frame == KEYS["head_up"]]
-    assert ups == [0, 120, 240, 360]
-    stops = frames[len(ups):]
-    assert {frame for _, frame in stops} == {STOP} and stops[0][0] == 400
+    assert frames == [*((at, KEYS["head_up"]) for at in (0, 120, 240, 360)), (400, STOP)]
 
 
 async def test_a_lost_key_still_sends_stop_and_a_lost_stop_is_reported(runtime):

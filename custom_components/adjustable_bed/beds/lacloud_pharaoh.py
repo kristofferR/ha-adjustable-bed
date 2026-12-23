@@ -15,7 +15,7 @@ from homeassistant.util import dt as dt_util
 from ..alarm import AlarmCapability, AlarmRequest
 from ..command_scheduler import current_command_context
 from ..controller_state import StateKey, StateUpdate
-from ..errors import BedNotConnectedError, invalid
+from ..errors import BedNotConnectedError, failed, invalid
 from ..execution import STREAM_HOLD, ExecutionCapabilities
 from ..profiles import lacloud_pharaoh as app
 from ..state_keys import ALARM_WAKE_ACTION
@@ -267,7 +267,7 @@ class LacloudPharaohController(BedController):
             ControllerButtonSpec(
                 REFRESH_ALARM,
                 "Refresh alarm",
-                lambda ctrl: ctrl.write_command(app.ALARM_QUERY),
+                lambda ctrl: require_controller(ctrl, LacloudPharaohController).refresh_alarm(),
                 translation_key=REFRESH_ALARM,
                 diagnostic=True,
                 cancel_movement=False,
@@ -323,6 +323,13 @@ class LacloudPharaohController(BedController):
             stored, frame = None, app.ALARM_OFF
         with self.sent_state(*_alarm_state(stored)):
             await self.write_command(frame)
+
+    async def refresh_alarm(self) -> None:
+        """Ask for the stored alarm, subscribing again if the bed refused before."""
+        await self.start_notify()
+        if self._notify_char is None:
+            raise failed("zseries_alarm_unknown", device_name=self._coordinator.name)
+        await self.write_command(app.ALARM_QUERY)
 
     def _receive(self, link: _Link, data: bytes, current: Callable[[], bool]) -> None:
         self.forward_raw_notification(app.TRANSPORT.notify_uuid, data)
