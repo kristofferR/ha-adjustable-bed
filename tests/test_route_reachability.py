@@ -1262,6 +1262,23 @@ def pmt_cases() -> Iterator[Case]:
         )
 
 
+def simmons_plus_cases() -> Iterator[Case]:
+    """Each SIMMONS+ remote sends its own keys, and the full one also asks for status."""
+    from tests.simmons_plus_vectors import KEYS, POLL, SNORE_RESPONSE
+
+    basic = {"head_up", "head_down", "foot_up", "foot_down", "flat", "zero_g", "release"}
+    frames = {key: bytes.fromhex(frame) for key, frame in KEYS.items()}
+    yield Case(
+        "simmons_plus", "basic", scenario("simmons_plus"),
+        {**{key: frames[key] for key in basic}, "anti_snore": bytes.fromhex(SNORE_RESPONSE)},
+    )
+    yield Case(
+        "simmons_plus", "full", scenario("simmons_plus:full"),
+        {**frames, "status": bytes.fromhex(POLL)},
+    )
+    yield Case("simmons_plus", "full-ksbt01c", scenario("simmons_plus:full:ksbt01c"), frames)
+
+
 def cnzxa_cases() -> Iterator[Case]:
     """Check real entities against the side, scene and timer tables on every layout."""
     from custom_components.adjustable_bed.profiles.cnzxa import PROFILES, SCENES
@@ -1720,6 +1737,7 @@ FAMILIES: tuple[Callable[[], Iterator[Case]], ...] = (
     gmmotors_302_cases,
     cheers_z_series_cases,
     pmt_cases,
+    simmons_plus_cases,
     cnzxa_cases,
     smart_air_bed_cases,
     intex_cases,

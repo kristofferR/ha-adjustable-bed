@@ -8353,6 +8353,37 @@
       "simmons_alarm_2": {
         "name": "Alarm 2"
       },
+      "simmons_plus_leg_massage": {
+        "name": "Leg massage level"
+      },
+      "simmons_plus_massage_mode": {
+        "name": "Massage mode",
+        "state": {
+          "off": "Off",
+          "fascia_wave": "Fascia wave",
+          "microcirculation_wave": "Microcirculation wave",
+          "rhythmic_wave": "Rhythmic wave"
+        }
+      },
+      "simmons_plus_massage_timer": {
+        "name": "Massage timer"
+      },
+      "simmons_plus_program": {
+        "name": "Program",
+        "state": {
+          "off": "Off",
+          "lull": "Lull",
+          "soothe": "Post-exercise"
+        },
+        "state_attributes": {
+          "program_phase": {
+            "name": "Phase"
+          }
+        }
+      },
+      "simmons_plus_program_time_left": {
+        "name": "Program time left"
+      },
       "logicdata_app_massage_mode": {
         "name": "Massage mode"
       },

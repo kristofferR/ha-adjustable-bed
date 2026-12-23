@@ -72,6 +72,12 @@ The [mattress pump](../beds/ahb-mybed.md) needs `codec/ahb_mybed.py`. It writes
 `C>SETP>` lines, and CHEERS sends unterminated `AT` commands. Neither builds
 the [pump vectors](../../tests/ahb_mybed_vectors.py) or reads their reports.
 
+Every SIMMONS+ 1.1.0 key, its clock, alarm table and status query reproduce with the
+Keeson codec in `tests/simmons_plus_vectors.py`. The JD Jingzao app sends the same
+keys, but on the Nordic UART service and with another status decoder. SIMMONS+ uses
+FFE5 and FFE0 and adds one constant, its snore message, so it is a
+[profile of its own](../beds/keeson.md#simmons).
+
 [Neuma By Duroflex](../beds/neuma.md) uses `codec/neuma.py`. The Jiecang
 frame used by Duroflex Wave adds a header and checksum to every opcode.
 A myisense pump sends a pressure value to a side-specific characteristic.

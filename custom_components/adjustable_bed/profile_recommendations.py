@@ -78,6 +78,7 @@ from .const import (
     BED_TYPE_RONCO_MOTION,
     BED_TYPE_SEALY_SMART_LIFE,
     BED_TYPE_SIMMONS_BLUE,
+    BED_TYPE_SIMMONS_PLUS,
     BED_TYPE_SLEEP_ASSIST_PRO,
     BED_TYPE_SLEEPYS_BOX25,
     BED_TYPE_SOMOS,
@@ -353,6 +354,9 @@ def recommend_profile(
         return None
     if bed_type in (BED_TYPE_SWISS_SENSE, BED_TYPE_PMT) and detected.bed_type == BED_TYPE_OCTO:
         # The Star2 receiver these apps drive is detected as Octo.
+        return None
+    if bed_type == BED_TYPE_SIMMONS_PLUS and detected.bed_type == BED_TYPE_KEESON:
+        # SIMMONS+ lists names that detection reads as generic Keeson.
         return None
     if bed_type in _APP_HINTS and bed_type in (detected.ambiguous_types or ()):
         return None  # The user's explicit companion app resolves this shared identity.

@@ -9646,6 +9646,22 @@
  "sensor:simmons_blue_alarm_3_time": {
   "card_section": "hidden"
  },
+ "sensor:simmons_plus_leg_massage": {
+  "card_section": "massage"
+ },
+ "sensor:simmons_plus_massage_mode": {
+  "card_section": "massage"
+ },
+ "sensor:simmons_plus_massage_timer": {
+  "card_section": "massage",
+  "card_role": "timer"
+ },
+ "sensor:simmons_plus_program": {
+  "card_section": "hidden"
+ },
+ "sensor:simmons_plus_program_time_left": {
+  "card_section": "hidden"
+ },
  "sensor:sinca_alarm_time": {
   "card_section": "hidden"
  },
