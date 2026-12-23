@@ -607,6 +607,18 @@ async def test_p2_stop_attempts_second_release_after_first_failure(clock):
     assert clock[0] == pytest.approx(0.2)
 
 
+async def test_a_stop_whose_link_drops_before_the_first_write_says_so(clock):
+    ctrl, c = make(500)
+    await ctrl.async_discover_capabilities()
+    c.client.write_gatt_char.reset_mock()
+    with (
+        patch.object(ctrl, "_physical_current", side_effect=[True, True, False, False]),
+        raises_key("relax_motion_session"),
+    ):
+        await ctrl.stop_all()
+    c.client.write_gatt_char.assert_not_awaited()
+
+
 async def test_disconnect_during_settled_setting_never_republishes_old_state(hass, clock):
     from custom_components.adjustable_bed.command_scheduler import Delivery, delivered
 

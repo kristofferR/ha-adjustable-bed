@@ -6,7 +6,7 @@ import asyncio
 import json
 from pathlib import Path
 from types import SimpleNamespace
-from unittest.mock import AsyncMock, Mock
+from unittest.mock import AsyncMock, MagicMock, Mock
 
 import pytest
 from aioesphomeapi import BluetoothProxyFeature
@@ -19,6 +19,9 @@ from homeassistant.helpers import entity_registry as er
 from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.adjustable_bed import const
+from custom_components.adjustable_bed.beds.cheers_smart_butler.controller import (
+    CheersSmartButlerController,
+)
 from custom_components.adjustable_bed.beds.cheers_smart_butler.transport import qualify_receiver
 from custom_components.adjustable_bed.codec import ascii_io, relax_motion
 from custom_components.adjustable_bed.detection import detect_bed_type_detailed
@@ -290,6 +293,16 @@ async def test_setup_requires_product_and_address(hass, route, product, wire_rou
         assert profile.model is not None
         assert profile.model.base and profile.model.initial_memory == 2
         assert not (profile.model.presets or profile.model.head_massage or profile.model.light)
+
+
+@pytest.mark.parametrize(("product", "slots"), [("32", ()), ("725", (3, 4, 5))])
+def test_memories_that_only_pressed_motors_keep_their_registry_rows(product, slots):
+    coordinator = MagicMock()
+    coordinator.entry.data = entry_data(product)
+    controller = CheersSmartButlerController(coordinator, ())
+    assert controller.retained_entity_keys == {
+        ("button", f"{kind}_memory_{slot}") for kind in ("preset", "program") for slot in slots
+    }
 
 
 @pytest.mark.parametrize("product", ["32", "725", app.MATTRESS])

@@ -442,6 +442,18 @@ class CheersSmartButlerController(BedController):
         return len(app.P2_RECALL if self._profile.route == "p2" else app.P1_RECALL)
 
     @property
+    def retained_entity_keys(self) -> frozenset[tuple[str, str]]:
+        keys = super().retained_entity_keys
+        if self._profile is None or self._profile.route != "p2" or not self.memory_slot_count:
+            return keys
+        # An earlier release offered slots 3 to 5, whose keys only press motors here.
+        return keys | {
+            ("button", f"{kind}_memory_{slot}")
+            for kind in ("preset", "program")
+            for slot in range(self.memory_slot_count + 1, len(app.P1_RECALL) + 1)
+        }
+
+    @property
     def supports_memory_presets(self) -> bool:
         return self.memory_slot_count > 0
 
