@@ -2375,6 +2375,22 @@ class AdjustableBedCoordinator(
             return BedNotConnectedError("bed_connection_stalls")
         return BedNotConnectedError()
 
+    async def _async_stop_unconfirmed_link(
+        self, stop: Callable[[BedController], Awaitable[None]],
+    ) -> None:
+        """Send Stop at once on a link that an unanswered write makes us replace.
+
+        The new link repeats it, but closing the old one and connecting takes seconds.
+        """
+        if (controller := self._controller) is None or not async_get_connect_lock(
+            self.hass, self.address
+        ).proxy_disconnect_pending:
+            return
+        try:
+            await stop(controller)
+        except Exception:
+            _LOGGER.debug("Stop on the unconfirmed link to %s failed", self._address, exc_info=True)
+
     async def _async_send_stop_command(
         self,
         cleanup: Callable[[], Awaitable[None]] | None = None,
@@ -2403,6 +2419,7 @@ class AdjustableBedCoordinator(
                     if controller.disconnected_transport_ready is not True:
                         raise BedNotConnectedError("pairlink_not_ready", device_name=self.name)
                 else:
+                    await self._async_stop_unconfirmed_link(lambda current: current.stop_all())
                     if not await self.async_ensure_connected(reset_timer=False):
                         _LOGGER.debug("Cannot send stop: not connected to bed")
                         raise self._not_connected_error()
@@ -3051,6 +3068,8 @@ class AdjustableBedCoordinator(
                         expected_generation=generation if traits.session_bound_stop else None,
                     )
                     return
+                async with self._command_lock:
+                    await self._async_stop_unconfirmed_link(stop_fn)
                 await self._async_execute_controller_operation(
                     stop_fn,
                     cancel_running=False,
