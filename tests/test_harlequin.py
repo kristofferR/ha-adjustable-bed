@@ -561,9 +561,12 @@ async def test_alarm_setup_preserves_reported_flag_when_its_route_is_known(
         report = bytearray.fromhex(reply)
         report[9] = int(enabled)
         notify(char, report)
-        assert controller.protocol_diagnostics["alarm"] == {
-            "repeat": 127, "wake": 5, "hour": 6, "minute": 45, "enabled": enabled, "flag": True,
-        }
+        alarm = {"repeat": 127, "wake": 5, "hour": 6, "minute": 45, "enabled": enabled, "flag": True}
+        if controller.profile.split:
+            del alarm["flag"]
+            assert controller.protocol_diagnostics["split_alarms"] == {"left": alarm}
+        else:
+            assert controller.protocol_diagnostics["alarm"] == alarm
         capability = controller.alarm_capability
         assert capability is not None and capability.confirm_actions == {"memory_1", "memory_2"}
         await controller.configure_alarm(AlarmRequest(
@@ -585,6 +588,26 @@ def test_reported_day_without_the_repeat_bit_is_a_one_time_alarm(variant, reply,
         controller._notification(bytes.fromhex(reply.format(day_byte)))
     states = {update.key: update.value for call in publish.call_args_list for update in call.args}
     assert states["harlequin_alarm_time"] == "06:45" and states["harlequin_alarm_weekdays"] == weekdays
+
+
+def test_okin_24_split_reads_each_side_s_own_alarm():
+    controller = HarlequinController(_FactoryCoordinator(), harlequin.PROFILES["okin24_split"])
+    states = {}
+    with patch.object(
+        controller, "forward_controller_state_updates",
+        side_effect=lambda *updates: states.update((update.key, update.value) for update in updates),
+    ):
+        controller._notification(bytes.fromhex("a50c0000" "8205062d000100" "04090300000100"))
+        assert (states["harlequin_alarm_time"], states["harlequin_alarm_weekdays"]) == ("06:45", ("monday",))
+        controller._select_side(const.SIDE_RIGHT)
+        assert (states["harlequin_alarm_time"], states["harlequin_alarm_weekdays"]) == ("03:00", ())
+        # Switching the right one off clears what it showed.
+        controller._notification(bytes.fromhex("a50c0000" "8205062d000100" "00000000000000"))
+        assert states["harlequin_alarm_enabled"] is False
+        assert states["harlequin_alarm_time"] is states["harlequin_alarm_weekdays"] is None
+        # An enabled record without day, action or time is no alarm either.
+        controller._notification(bytes.fromhex("a50c0000" "8205062d000100" "00000000000100"))
+        assert states["harlequin_alarm_enabled"] is False and states["harlequin_alarm_time"] is None
 
 
 def test_one_shot_alarm_uses_the_next_local_weekday():

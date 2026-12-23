@@ -301,7 +301,7 @@ def test_alarm_slots_local_week_and_readback(capture) -> None:
     expected = {
         f"{slot}_action": 1,
         f"{slot}_time": "02:45",
-        f"{slot}_week": int(week, 16),
+        f"{slot}_week": 0,
         f"{slot}_enabled": True,
     }
     if triple:

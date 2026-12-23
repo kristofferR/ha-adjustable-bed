@@ -349,8 +349,10 @@ def test_alarm_time_flag_peer_guard_and_report(trace: _Trace) -> None:
             enable = "0705ff05062d00010200" if trace.split else "0705ff05062d00010101"
             disable = "07050000000000000200" if trace.split else "07050000000000000000"
             single = f"0705{bit}09030000010{2 if trace.split else 1}00"
-            active = "a50c0000ff05062d000100" if trace.split else "a50c0000ff05062d000101"
-            off, response = "a50c000000000000000000", f"a50c0000{bit}090300000100"
+            # The split receiver reports the left alarm too, here an empty one before the right.
+            head = "a50c0000" + "00" * 7 * trace.split
+            active = head + ("ff05062d000100" if trace.split else "ff05062d000101")
+            off, response = head + "00" * 7, f"{head}{bit}090300000100"
         assert writes[daily] == [(0, _clock(trace, daily)), (7, enable), (314, query)]
         assert writes[close] == [(0, disable), (307, query)]
         assert writes[once] == [(0, _clock(trace, once)), (7, single), (314, query)]
@@ -362,7 +364,10 @@ def test_alarm_time_flag_peer_guard_and_report(trace: _Trace) -> None:
             harlequin_alarm_weekdays=_DAYS,
             harlequin_alarm_wake="memory_1",
         )
-        trace.report(close, off, harlequin_alarm_enabled=False)
+        trace.report(
+            close, off, harlequin_alarm_enabled=False, harlequin_alarm_time=None,
+            harlequin_alarm_weekdays=None, harlequin_alarm_wake=None,
+        )
     trace.report(
         once,
         response,

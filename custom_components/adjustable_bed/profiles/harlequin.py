@@ -111,15 +111,18 @@ class HarlequinProfile:
             (repeat, wake, hour, minute, 0, 1, side if self.split else 1), reserved=int(flag),
         )
 
-    def alarm_status(self, data: bytes) -> xiaobao.AlarmStatus | None:
+    def alarm_status(self, data: bytes, side: int = 1) -> xiaobao.AlarmStatus | None:
         if self.sleep:
             return xiaobao.alarm_status(data)
-        if len(data) >= 11 and data.startswith(b"\xa5\x0c"):
-            return xiaobao.AlarmStatus(
-                xiaobao.alarm_days(data[4]), data[5], data[6], data[7],
-                data[9] == 1, data[10] == 1,
-            )
-        return None
+        # The split receiver answers with both sides, the right one seven bytes on.
+        start = 11 if self.split and side == 2 else 4
+        if len(data) < start + (6 if self.split else 7) or not data.startswith(b"\xa5\x0c"):
+            return None
+        return xiaobao.AlarmStatus(
+            xiaobao.alarm_days(data[start]), data[start + 1], data[start + 2], data[start + 3],
+            # The app takes an enabled record that is empty for no alarm.
+            data[start + 5] == 1 and any(data[start:start + 4]), not self.split and data[start + 6] == 1,
+        )
 
     def save(self, key: str, side: int = 1) -> bytes:
         """Encode a save for the sleep-model gesture."""

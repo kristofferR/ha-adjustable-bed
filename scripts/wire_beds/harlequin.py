@@ -73,7 +73,7 @@ class Harlequin:
         self.release: bytes | None = None
         self.last_press_ms = 0
         self.lost: bytes | None = None
-        # Legacy alarm reports have no side. They expose only the last record.
+        # Okin 24 has one alarm. The split receiver reports both of its alarms at once.
         self.alarms = {0: _Alarm(flag=int(not self.split)), 1: _Alarm(), 2: _Alarm()}
         self.reported: set[tuple[int, _Alarm]] = set()
         self.massage = {1: _Massage(2, 3, 600), 2: _Massage(3, 2, 0)}
@@ -156,11 +156,10 @@ class Harlequin:
         if data == b"\x00\xb0":
             return
         if data == b"\x00\xc0":
-            a = self.alarms[0]
-            notify(
-                _RX,
-                bytes((0xA5, 12, 0, 0, a.days, a.wake, a.hour, a.minute, 0, bool(a.days), a.flag)),
-            )
+            alarms = [self.alarms[side] for side in self.sides]
+            notify(_RX, b"\xa5\x0c\0\0" + b"".join(
+                bytes((a.days, a.wake, a.hour, a.minute, 0, bool(a.days), a.flag)) for a in alarms
+            ))
         elif data.startswith(b"\x07\x04"):
             self._clock(data[2:])
         elif data.startswith(b"\x07\x05"):
@@ -168,9 +167,9 @@ class Harlequin:
             if side not in (self.sides if self.split else (enable,)) or reserved:
                 raise ValueError("Invalid legacy alarm fields")
             if enable == 1:
-                self._enable(0, _Alarm(days, wake, hour, minute, flag))
+                self._enable(side if self.split else 0, _Alarm(days, wake, hour, minute, flag))
             elif not any((flag, wake, hour, minute, enable, days)):
-                self.alarms[0] = _Alarm()
+                self.alarms[side if self.split else 0] = _Alarm()
             else:
                 raise ValueError("Invalid legacy alarm close")
         elif len(data) == 7 and data[:2] == b"\x05\x02" and data[6] in self.sides:
