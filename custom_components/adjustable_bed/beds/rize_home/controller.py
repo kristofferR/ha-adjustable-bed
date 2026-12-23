@@ -648,7 +648,9 @@ class RizeHomeController(ProfileExecution[p.RizeHomeProfile], OkinNFrameControll
         self.validate_hold_control(control, duration_ms)
         await self.action(control, duration_ms=self.leased_hold_ms(duration_ms))
 
-    async def action(self, control: str, *, duration_ms: int | None = None) -> None:
+    async def action(
+        self, control: str, *, duration_ms: int | None = None, save: bool = False
+    ) -> None:
         self.validate_hold_control(control, duration_ms if duration_ms is not None else 1000)
         voice = control.startswith("voice_")
         action = control.removeprefix("voice_") if voice else control
@@ -670,7 +672,11 @@ class RizeHomeController(ProfileExecution[p.RizeHomeProfile], OkinNFrameControll
             if sensor or reset
             else self.leased_hold_ms(self._coordinator.motor_pulse_count * p.REFRESH_MS)
         )
-        held = not light and (action in p.MOTOR_ACTIONS or sensor or reset or source == "button")
+        # A preset is saved by holding its recall, so a save is held even while
+        # the app's sticky source flag turns other presses into short bursts.
+        held = save or not light and (
+            action in p.MOTOR_ACTIONS or sensor or reset or source == "button"
+        )
         # A sensor voice action ends its six-second refresh without inventing
         # a release frame. The UI compound action has its own STOP path.
         release = (not voice or action in p.MOTOR_ACTIONS) and (
@@ -720,7 +726,7 @@ class RizeHomeController(ProfileExecution[p.RizeHomeProfile], OkinNFrameControll
     async def program_preset(self, preset: str) -> None:
         if preset not in self.profile.programmable:
             raise ValueError("This Rize Home product cannot program that preset")
-        await self.action(preset, duration_ms=p.SAVE_MS)
+        await self.action(preset, duration_ms=p.SAVE_MS, save=True)
 
     async def _send_stop(self) -> None:
         await self._release(self._live(), self._source)

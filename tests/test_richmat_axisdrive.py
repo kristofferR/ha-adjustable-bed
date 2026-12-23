@@ -202,25 +202,29 @@ async def test_gvrm_head_sends_legacy_operand_and_foot_leaves_it_unassigned(rout
 
 
 @pytest.mark.parametrize("route", [0, 2])
-async def test_gvrm_memory_saves_are_confirmed_and_nordic_only(route):
+async def test_gvrm_lounge_and_flat_are_held_and_nordic_only(route):
     client = _client(_route(route))
     controller, _ = _controller(client, layout="GVRM")
     with virtual_clock():
         await controller.start_notify()
         specs = {spec.key: spec for spec in controller.controller_button_specs}
-        for node, slot in [(9, 1), (13, 2)]:
+        for node, name in [(9, "Lounge"), (13, "Flat")]:
             key = f"richmat_classic_{node}"
             assert key not in specs
             assert not controller.controller_button_available(key)
-            save = f"{key}_raw"
-            assert controller.controller_button_available(save) == (route == 2)
+            nordic = f"{key}_raw"
+            assert controller.controller_button_available(nordic) == (route == 2)
             if route == 2:
-                spec = specs[save]
-                assert spec.name == f"Save memory {slot}"
-                assert spec.requires_confirmation and spec.enforce_confirmation and spec.hold is None
+                spec = specs[nordic]
+                assert (spec.name, spec.requires_confirmation) == (name, False)
+                assert spec.hold is not None and nordic in controller.held_control_options
                 await spec.press_fn(controller)
             else:
-                assert save not in specs
+                assert nordic not in specs
+        assert {specs[f"richmat_classic_{node}"].name for node in (5, 7, 8, 11, 12)} == {
+            "Massage 1 intensity up", "Head up", "Massage 1 on/off", "Head down",
+            "Massage 1 intensity down",
+        }
     assert _writes(client) == (["6e02010071"] if route == 0 else ["43", "6e", "45", "6e"])
 
 

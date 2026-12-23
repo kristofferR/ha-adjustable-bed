@@ -34,7 +34,7 @@ from ..entity_specs import (
     ControllerStateSensorSpec,
     MotorControlSpec,
 )
-from ..richmat.labels import function_label
+from ..richmat.labels import function_label, tap_saves
 from .catalog_types import Phase
 from .notifications import Event, Value, common, desk21, extra
 from .profiles import Action, command_name, load_profile
@@ -97,6 +97,12 @@ def _is_flat(action: Action) -> bool:
 def _music_lock_tap(action: Action) -> bool:
     """Whether the control's tap is the speaker's music lock key, never offered."""
     return action.codes("normal") == {MUSIC_LOCK_CODE}
+
+
+def _tap_saves(action: Action) -> bool:
+    """Whether every tap of the control saves its position, in any app mode."""
+    codes = action.codes("normal") - {0}
+    return bool(codes) and all(tap_saves(action.material.name, code) for code in codes)
 
 
 def _long_saves(action: Action) -> bool | None:
@@ -235,6 +241,10 @@ class GmmotorController(BedController, GmmotorActions):
         except ValueError:
             return False
         phase: Phase = "long" if key.endswith("_long") or action.gesture == 2 else "normal"
+        if phase == "normal" and action.codes(phase, self._ui_state) == {0}:
+            # BRRM, YFRM and YGRM save only after Foot up and head down; until
+            # then the key sends an empty command.
+            return not _tap_saves(action)
         return any(row[0] == self._ui_state and row[1] == phase for row in action.transitions)
 
     @property
@@ -305,8 +315,13 @@ class GmmotorController(BedController, GmmotorActions):
             control = f"gm_{i}"
             label = _label(action)
             duration = 1000 if action.gesture == 1 else 3000 if action.gesture == 2 else 0
+            tap_save = _tap_saves(action)
+            # A tap that saves and a long press that recalls trade buttons.
+            swapped = tap_save and action.gesture in (3, 4) and _long_saves(action) is not None
+            if swapped:
+                duration = 3000
             # A long-press-only control's one gesture may be its save.
-            saves = action.gesture == 2 and _long_saves(action)
+            saves = action.gesture == 2 and _long_saves(action) or tap_save and not swapped
             if not _music_lock_tap(action):
                 specs.append(
                     catalog_button(
@@ -314,7 +329,9 @@ class GmmotorController(BedController, GmmotorActions):
                         "Save " + label if saves else "Flat" if _is_flat(action) else label,
                         lambda ctrl, c=control, d=duration: ctrl.hold_control(c, d),
                         kind=Kind.SAVE if saves else None,
-                        hold=ControllerHoldSpec(control, 100, 0) if action.gesture == 1 else None,
+                        hold=ControllerHoldSpec(control, 100, 0)
+                        if action.gesture == 1 and not saves
+                        else None,
                     )
                 )
             if action.gesture in (3, 4) and (saves := _long_saves(action)) is not None:
@@ -322,7 +339,7 @@ class GmmotorController(BedController, GmmotorActions):
                     catalog_button(
                         control + "_long",
                         "Save " + label if saves else label + " (long press)",
-                        lambda ctrl, c=control: ctrl.hold_control(c, 3000),
+                        lambda ctrl, c=control, d=0 if swapped else 3000: ctrl.hold_control(c, d),
                         kind=Kind.SAVE if saves else None,
                         # Another long operand's effect is unnamed: there to enable.
                         enabled=saves,
@@ -413,8 +430,10 @@ class GmmotorController(BedController, GmmotorActions):
         action = self._control(control)
         cancel = self._coordinator.cancel_command
         sent = False
+        # While Memory is armed, the app turns a held position into one saving tap.
+        gesture = 0 if action.gesture == 1 and action.saves_from(self._ui_state) else action.gesture
         try:
-            if action.gesture == 1:
+            if gesture == 1:
                 # Sustain first fires at 100ms, then every 100ms. A sub-tick
                 # release emits neither the command nor its bound release.
                 for _ in range(duration_ms // 100):
@@ -422,18 +441,18 @@ class GmmotorController(BedController, GmmotorActions):
                         return
                     sent = True
                     await self._phase(action, "normal", cancel)
-            elif action.gesture in (2, 3, 4) and duration_ms >= 3000:
+            elif gesture in (2, 3, 4) and duration_ms >= 3000:
                 if await self._pause(3, cancel):
                     await self._phase(action, "long", cancel)
                     if duration_ms > 3000:
                         await self._pause((duration_ms - 3000) / 1000, cancel)
-            elif action.gesture != 2:
-                if action.gesture in (3, 4) and duration_ms:
+            elif gesture != 2:
+                if gesture in (3, 4) and duration_ms:
                     if not await self._pause(duration_ms / 1000, cancel):
                         return
                 sent = True
                 await self._phase(action, "normal", cancel)
-                if action.gesture == 0 and duration_ms:
+                if gesture == 0 and duration_ms:
                     await self._pause(duration_ms / 1000, cancel)
         finally:
             if sent and action.gesture in (0, 1) and "release" in action.phases:

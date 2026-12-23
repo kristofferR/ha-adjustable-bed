@@ -380,8 +380,9 @@ class MovitaReplyDecoder:
             case b"\xed\x80\x03" | b"\xa5\x0c\x0e" if len(frame) >= 7:
                 return MovitaAlarm(*frame[3:7])
             case b"\xa5\x0b\x0e":
-                # The app passes the three header bytes into its massage callback.
-                return MovitaMassage(*frame[:3])
+                # The app reads the three header bytes as the values, which always
+                # looks like massage off. What the report does say is not known.
+                return None
             case b"\xed\xfe\x16" if len(frame) >= 15:
                 return MovitaMassage(
                     frame[14] & 0x0F, _MOVITA_INTENSITY.get(frame[8], 0), frame[14] >> 4

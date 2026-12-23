@@ -114,6 +114,53 @@ async def test_hhc_timer_finishes_both_zones_before_a_queued_light_change(
         assert await hass.config_entries.async_unload(entry.entry_id)
 
 
+async def test_a_motor_stop_does_not_keep_the_massage_running_past_its_timer(
+    hass, mock_coordinator_connected, mock_bleak_client, enable_custom_integrations
+):
+    """The timer runs out during a movement, and Stop ends that movement."""
+    mock_bleak_client.services = gatt("hhc")
+    address = "AA:BB:CC:DD:17:25"
+    entry = MockConfigEntry(
+        domain=const.DOMAIN,
+        title="Intellibed HHC",
+        unique_id=address,
+        data={
+            CONF_ADDRESS: address,
+            const.CONF_BED_TYPE: "intellibed",
+            const.CONF_PROTOCOL_VARIANT: "hhc",
+            const.CONF_CONNECTION_MODE: const.CONNECTION_MODE_IDLE,
+        },
+    )
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    runtime = entry_runtime(hass, entry.entry_id)
+    assert isinstance(runtime, AdjustableBedCoordinator)
+    bed = runtime.controller
+    assert isinstance(bed, IntellibedController)
+    back = bed.motor_control_specs[0]
+    timed_move = back.timed_move_fn
+    assert timed_move is not None
+    try:
+        with virtual_time(FakeClock()):
+            await runtime.async_execute_controller_command(lambda ctrl: ctrl.set_massage_timer(10))
+            timer = bed._timer
+            assert timer is not None
+            await asyncio.sleep(598)
+            move = asyncio.create_task(
+                runtime.async_execute_controller_command(lambda ctrl: timed_move(ctrl, True, 6000))
+            )
+            await asyncio.sleep(4)
+            mock_bleak_client.write_gatt_char.reset_mock()
+            await runtime.async_stop_motor(back.stop_fn, "motor:*")
+            await asyncio.gather(move, timer, return_exceptions=True)
+        assert [call.args[1].hex() for call in mock_bleak_client.write_gatt_char.await_args_list] == [
+            "242382790000fb410d", "2423827a0000f8410d",
+        ]
+    finally:
+        assert await hass.config_entries.async_unload(entry.entry_id)
+
+
 @pytest.mark.parametrize(
     "mode", (const.PAIR_CONNECTION_MODE_CONCURRENT, const.PAIR_CONNECTION_MODE_SEQUENTIAL)
 )

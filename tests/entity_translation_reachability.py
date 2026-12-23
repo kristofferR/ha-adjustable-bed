@@ -126,12 +126,15 @@ async def factory_controllers() -> list[BedController]:
     coordinator.entry.data[CONF_PRODUCT_TYPE] = "GVRM"
     controllers.append(SvenSonController(coordinator, device_name="GVRM"))
     controllers.extend(ComfortEnhancement3Controller(_FactoryCoordinator(), i) for i in range(len(REMOTES)))
-    from custom_components.adjustable_bed.beds.stareep import StareepController
+    from custom_components.adjustable_bed.beds.stareep.controller import StareepController
+    from custom_components.adjustable_bed.beds.stareep.mattress import MattressController
+    from custom_components.adjustable_bed.profiles.stareep_s3 import MODELS as S3_MODELS
 
     controllers.extend(
         StareepController(_FactoryCoordinator(), variant, version_106=True)
-        for variant in ("fi10", "fi12", "fi21", "mi30")
+        for variant in ("fi10", "fi12", "fi21")
     )
+    controllers.extend(MattressController(_FactoryCoordinator(), variant) for variant in S3_MODELS)
     from custom_components.adjustable_bed.beds.symphony.controller import SymphonyController
     from custom_components.adjustable_bed.profiles.symphony import PRODUCTS, SymphonyProfile
 

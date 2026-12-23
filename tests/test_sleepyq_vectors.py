@@ -6,7 +6,8 @@ import pytest
 
 from custom_components.adjustable_bed.codec import shus as plain
 from custom_components.adjustable_bed.codec import sleepyq as wire
-from custom_components.adjustable_bed.codec.stareep_mi import mattress_frame, unseal
+from custom_components.adjustable_bed.codec.stareep_mi import frame as stareep_frame
+from custom_components.adjustable_bed.codec.stareep_mi import unseal
 from custom_components.adjustable_bed.profiles import sleepyq as app
 from tests import sleepyq_vectors as v
 
@@ -53,7 +54,7 @@ def test_a_new_header_replaces_an_unfinished_frame():
 
 
 def test_the_envelope_needs_this_app_s_key():
-    theirs = mattress_frame(b"\x19\x04")
+    theirs = stareep_frame(b"\x19\x04")
     assert wire.Stream().feed(theirs) == ()
     assert unseal(wire.mode(4), wire._CIPHER) == ((0x19, b"\x04"),)
 

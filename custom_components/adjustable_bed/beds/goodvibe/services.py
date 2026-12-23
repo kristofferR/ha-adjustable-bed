@@ -217,7 +217,7 @@ class Request:
         if any(day not in range(7) for day in self.weekdays or ()):
             raise ValueError("Invalid weekday")
         if self.operation == "repeat" and self.record is not None and self.action is None:
-            if not any(controller.catalog.actions[key].short == self.record[4] for key in product.alarms):
+            if not any(controller.actions[key].short == self.record[4] for key in product.alarms):
                 raise ValueError("The alarm record has an unknown alarm action. Choose an action")
         if self.operation in ("snore_switch", "snore_count", "snore_time", "snore_query") and (
             not controller.snore_available
@@ -318,12 +318,12 @@ class Request:
         if op == "cancel_single":
             return p.clock(0, 0)
         if self.action is None and self.record is not None and controller.product is not None:
-            action = next(controller.catalog.actions[key] for key in reversed(controller.product.alarms)
-                          if controller.catalog.actions[key].short == self.record[4])
+            action = next(controller.actions[key] for key in reversed(controller.product.alarms)
+                          if controller.actions[key].short == self.record[4])
             code = action.recovered_short if action.recovered_short is not None else action.short
         else:
             assert self.action is not None
-            code = controller.catalog.actions[self.action].short
+            code = controller.actions[self.action].short
         if op == "single":
             assert self.when is not None
             controller._pending_single = {"time": self.when.isoformat(), "action": self.action}

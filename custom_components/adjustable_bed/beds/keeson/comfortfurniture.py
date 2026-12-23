@@ -69,6 +69,8 @@ class ComfortFurnitureController(OreComfortBedController):
         self._axes = dict(PROFILE.axes)
         self._progress = dict.fromkeys(PROFILE.slider_bases, PROFILE.slider_default)
         self._selected_preset: str | None = None
+        # None: a new connection, which may follow a preset that still runs.
+        self._preset_may_run: bool | None = None
         self._generation = 0
         self._notify_char: BleakGATTCharacteristic | None = None
         self._notify_client: BleakClient | None = None
@@ -142,6 +144,8 @@ class ComfortFurnitureController(OreComfortBedController):
     async def _hold(self, word: int, *, duration_ms: int | None = None) -> None:
         target = self._capture_target()
         self._selected_preset = None
+        if self._preset_may_run:
+            self._preset_may_run = None  # This movement may not reach the bed.
         count, refresh_ms = self.motor_pulse_settings()
         interval = refresh_ms / 1000
         deadline = (
@@ -235,6 +239,7 @@ class ComfortFurnitureController(OreComfortBedController):
         self._held_cancel = None
         self._notify_char = self._notify_client = self._write_char = None
         self._selected_preset = None
+        self._preset_may_run = None
         self.forward_controller_state_updates(TIMER(None))
 
     @property
@@ -254,10 +259,13 @@ class ComfortFurnitureController(OreComfortBedController):
         return False  # Waist retains the app label; no extra lumbar motor.
 
     async def stop_all(self) -> None:
-        if self._selected_preset is not None:
-            await self.stop_preset()
-        else:
-            await self._send_release()
+        may_run = self._preset_may_run
+        try:
+            if may_run is not False:
+                await self.stop_preset()
+        finally:
+            if not may_run:
+                await self._send_release()
 
     async def recall_named(self, name: str) -> None:
         word = PROFILE.recalls[name]
@@ -265,6 +273,7 @@ class ComfortFurnitureController(OreComfortBedController):
             await self.stop_preset()
         else:
             previous, self._selected_preset = self._selected_preset, name
+            self._preset_may_run = True
             try:
                 await self._send_single(word)
             except Exception:
@@ -281,6 +290,7 @@ class ComfortFurnitureController(OreComfortBedController):
             if self._current(target):
                 await self._write_word(target, PROFILE.preset_stop, cleanup=True)
         self._selected_preset = None
+        self._preset_may_run = False
 
     async def save_named(self, name: str) -> None:
         await self._send_single(PROFILE.saves[name])

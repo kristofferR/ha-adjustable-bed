@@ -26,6 +26,7 @@ from custom_components.adjustable_bed.beds.goodvibe import protocol as p
 from custom_components.adjustable_bed.beds.goodvibe.catalog import (
     ACTION_EXPANSIONS,
     ACTIONS,
+    PRODUCT_ACTIONS,
     PRODUCTS,
 )
 from custom_components.adjustable_bed.beds.goodvibe.controller import GoodVibeController
@@ -71,8 +72,10 @@ def _controller(profile: str) -> GoodVibeController:
     return GoodVibeController(coordinator, profile=profile)
 
 
-def _packet(control: str, side: int = 0, legacy: bool = False) -> bytes:
-    return p.action_frame(ACTIONS[control.removeprefix("goodvibe_")], side, legacy)
+def _packet(control: str, side: int = 0, legacy: bool = False, product: str = "") -> bytes:
+    detail = control.removeprefix("goodvibe_")
+    action = PRODUCT_ACTIONS.get(product, {}).get(detail) or ACTIONS[detail]
+    return p.action_frame(action, side, legacy)
 
 
 def test_every_product_scopes_its_hold_to_its_sustained_controls() -> None:
@@ -132,7 +135,7 @@ async def test_a_lease_streams_every_100_ms_and_expiry_sends_one_release(
 ) -> None:
     wire = await leased_hold(scenario, _hold(HEAD_UP), end_after_s=2.05, end="expire")
 
-    assert {write.data for write in wire.held} == {_packet(HEAD_UP, legacy=legacy)}
+    assert {write.data for write in wire.held} == {_packet(HEAD_UP, legacy=legacy, product=MIXED)}
     # First tick after 100 ms, then every 100 ms (plus the stubbed 7 ms write)
     # with no fixed count, right up to the end of the lease.
     assert wire.held[0].at_ms == 100

@@ -5956,6 +5956,155 @@ sensai_set_sleep_window:
       selector:
         time:
 
+stareep_set_firmness:
+  name: Set Stareep mattress firmness
+  description: Apply one level to selected mattress zones in a single adjustment.
+  fields:
+    device_id:
+      name: Bed
+      required: true
+      selector:
+        device:
+          integration: adjustable_bed
+          multiple: true
+    side:
+      name: Side
+      selector:
+        select:
+          options: [both, left, right]
+          translation_key: side
+    zones:
+      name: Zones
+      required: true
+      selector:
+        select:
+          translation_key: stareep_zone
+          multiple: true
+          options:
+            - left_shoulder
+            - left_waist
+            - left_hip
+            - left_left_shoulder
+            - left_right_shoulder
+            - left_left_hip
+            - left_right_hip
+            - left_back_and_calf
+            - left_waist_and_thigh
+            - left_back
+            - left_thigh
+            - left_calf
+            - left_overall
+            - right_shoulder
+            - right_waist
+            - right_hip
+            - right_left_shoulder
+            - right_right_shoulder
+            - right_left_hip
+            - right_right_hip
+            - right_back_and_calf
+            - right_waist_and_thigh
+            - right_back
+            - right_thigh
+            - right_calf
+            - right_overall
+    level:
+      name: Firmness
+      required: true
+      selector:
+        number:
+          min: 30
+          max: 100
+          step: 1
+          unit_of_measurement: "%"
+
+stareep_set_sleep_schedule:
+  name: Set Stareep bedtime
+  description: Set the start and end of sleep for one side of the mattress.
+  fields:
+    device_id:
+      name: Bed
+      required: true
+      selector:
+        device:
+          integration: adjustable_bed
+          multiple: true
+    side:
+      name: Side
+      selector:
+        select:
+          options: [both, left, right]
+          translation_key: side
+    mattress_side:
+      name: Mattress side
+      required: true
+      selector:
+        select:
+          options: [left, right]
+          translation_key: side
+    start_time:
+      name: Start time
+      required: true
+      selector:
+        time:
+    end_time:
+      name: End time
+      required: true
+      selector:
+        time:
+
+stareep_set_heating_timer:
+  name: Set Stareep heating timer
+  description: Heat one side of the mattress between two times on selected days, or turn its timer off.
+  fields:
+    device_id:
+      name: Bed
+      required: true
+      selector:
+        device:
+          integration: adjustable_bed
+          multiple: true
+    side:
+      name: Side
+      selector:
+        select:
+          options: [both, left, right]
+          translation_key: side
+    mattress_side:
+      name: Mattress side
+      required: true
+      selector:
+        select:
+          options: [left, right]
+          translation_key: side
+    enabled:
+      name: Enabled
+      default: true
+      selector:
+        boolean:
+    start_time:
+      name: Start time
+      selector:
+        time:
+    end_time:
+      name: End time
+      selector:
+        time:
+    weekdays:
+      name: Weekdays
+      selector:
+        select:
+          multiple: true
+          options: [monday, tuesday, wednesday, thursday, friday, saturday, sunday]
+          translation_key: weekday
+    temperature:
+      name: Temperature
+      selector:
+        number:
+          min: 30
+          max: 42
+          step: 1
+          unit_of_measurement: "°C"
+
 mpe_set_firmness:
   name: Set mattress firmness
   description: Set one or more adaptive mattress zones on the selected mattress side.

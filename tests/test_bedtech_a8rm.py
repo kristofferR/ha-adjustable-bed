@@ -387,15 +387,15 @@ async def test_easy_rest_long_presses_wait_for_the_app_threshold(hass, product, 
 
 @pytest.mark.parametrize("verified_app", [app.BEDTECH, app.EASY_REST], ids=lambda profile: profile.key)
 async def test_gvrm_foot_choice_silences_only_its_zoned_keys(hass, verified_app):
-    assert await press_layout_control(hass, verified_app, "GVRM", "n1", "memory_1", select="foot") == [
-        "42", "42", "42", "6e",
+    assert await press_layout_control(hass, verified_app, "GVRM", "n1", "flat", select="foot") == [
+        "45", "45", "45", "6e",
     ]
-    assert await press_layout_control(hass, verified_app, "GVRM", "n1", "flat", select="foot") == []
+    assert await press_layout_control(hass, verified_app, "GVRM", "n1", "motor_1_up", select="foot") == []
 
 
 @pytest.mark.parametrize("verified_app", [app.BEDTECH, app.EASY_REST], ids=lambda profile: profile.key)
-@pytest.mark.parametrize(("route", "slots"), [("w1", 0), ("n1", 2)])
-async def test_gvrm_memories_exist_only_on_the_raw_transport(hass, verified_app, route, slots):
+@pytest.mark.parametrize(("route", "presets"), [("w1", False), ("n1", True)])
+async def test_gvrm_presets_exist_only_on_the_raw_transport(hass, verified_app, route, presets):
     client = make_client(receiver_service(route))
     controller, session = make_controller(hass, client, verified_app, "GVRM")
     with (
@@ -403,8 +403,8 @@ async def test_gvrm_memories_exist_only_on_the_raw_transport(hass, verified_app,
         virtual_clock(),
     ):
         await controller.async_on_connect(session)
-    assert controller.memory_slot_count == slots
-    assert controller.supports_memory_programming is bool(slots)
+    assert controller.supports_preset_flat is controller.supports_preset_tv is presets
+    assert controller.memory_slot_count == 0
 
 
 @pytest.mark.parametrize("verified_app", [app.BEDTECH, app.EASY_REST], ids=lambda profile: profile.key)

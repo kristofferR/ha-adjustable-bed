@@ -383,6 +383,29 @@ async def test_shared_native_alarm_uses_only_declared_preset_and_massage(instant
     assert all(codec.is_valid(packet) for packet in writes)
 
 
+@pytest.mark.parametrize(("wake_action", "code"), [("zero_g", 0x79), ("anti_snore", 0x78)])
+async def test_single_massage_key_combines_with_a_preset(instant, wake_action, code):
+    from homeassistant.util import dt as dt_util
+
+    from custom_components.adjustable_bed.alarm import AlarmRequest
+
+    # T9RM has one key for massage at both ends instead of a head and a foot key.
+    ctrl, coord = controller("dynasty", "T9RM")
+    ctrl._notification(ctrl._session, ctrl._session.notify, bytearray.fromhex("6e09010078"))
+    await ctrl.configure_alarm(
+        AlarmRequest(
+            enabled=True,
+            hour=10,
+            minute=0,
+            wake_action=wake_action,
+            massage=True,
+            massage_zone="both",
+            reference_time=dt_util.now(),
+        )
+    )
+    assert [bytes.fromhex(packet)[3] for packet in packets(coord)][1:] == [code]
+
+
 def test_seconds_timeout_is_refused_by_other_apps_during_preflight():
     ctrl, coord = classic_controller("avocadoecobase", "6BRM")
     with pytest.raises(ServiceValidationError):

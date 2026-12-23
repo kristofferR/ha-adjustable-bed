@@ -494,6 +494,8 @@ class Enso2Controller(BedController):
             if self._available(control)
             and self._held(control)
             and (motor := _parse_motor(control.label)) is not None
+            # A motor key released under another key keeps its button.
+            and key.startswith(control.name)
         }
 
     @property
@@ -550,9 +552,15 @@ class Enso2Controller(BedController):
             raise NotImplementedError
         await self.press("flat")
 
+    def _memory(self, slot: int, *, save: bool = False) -> app.Control | None:
+        """A slot's key; None where a remote gives its code to another key, named after it."""
+        key = f"save_memory_{slot}" if save else f"memory_{slot}"
+        control = self._controls.get(key)
+        return control if control is not None and control.name == key else None
+
     @property
     def memory_slot_count(self) -> int:
-        return max((n for n in range(1, 7) if f"memory_{n}" in self._controls), default=0)
+        return max((n for n in range(1, 7) if self._memory(n) is not None), default=0)
 
     @property
     def supports_memory_presets(self) -> bool:
@@ -565,7 +573,7 @@ class Enso2Controller(BedController):
         )
 
     def validate_memory_recall(self, memory_num: int) -> None:
-        control = self._controls.get(f"memory_{memory_num}")
+        control = self._memory(memory_num)
         if (
             control is None
             or not self._available(control)
@@ -574,8 +582,7 @@ class Enso2Controller(BedController):
             raise invalid("enso2_control_unavailable")
 
     def is_memory_slot_programmable(self, memory_num: int) -> bool:
-        control = self._controls.get(f"memory_{memory_num}")
-        save = self._controls.get(f"save_memory_{memory_num}")
+        control, save = self._memory(memory_num), self._memory(memory_num, save=True)
         return bool(
             control is not None
             and control.alternate is not None
@@ -597,7 +604,7 @@ class Enso2Controller(BedController):
         )
 
     def supports_memory_recall_duration(self, slot: int) -> bool:
-        control = self._controls.get(f"memory_{slot}")
+        control = self._memory(slot)
         return control is not None and self._available(control) and self._held(control)
 
     async def recall_memory(self, slot: int, *, hold_ms: int) -> None:
@@ -609,10 +616,9 @@ class Enso2Controller(BedController):
     async def program_memory(self, memory_num: int) -> None:
         if not self.supports_memory_programming:
             raise NotImplementedError
-        key = f"save_memory_{memory_num}"
-        save = self._controls.get(key)
+        save = self._memory(memory_num, save=True)
         if save is not None and self._available(save):
-            await self.press(key)
+            await self.press(f"save_memory_{memory_num}")
         elif self.is_memory_slot_programmable(memory_num):
             await self.press(f"memory_{memory_num}", alternate=True)
         else:

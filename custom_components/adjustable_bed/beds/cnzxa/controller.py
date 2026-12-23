@@ -226,9 +226,13 @@ class Controller(Mattress):
         elif selection == frame.selection:
             note_frame_skipped()
             return
-        await self.send(link, Op.SCENE, bytes([app.SCENES[selection][0]]))
-        frame.saved = self.saved_scene = selection
-        self._coordinator.save_app_state(self)
+
+        def selected() -> None:
+            frame.saved = self.saved_scene = selection
+            self._coordinator.save_app_state(self)
+
+        # Stop can end this command after its write has reached the bed.
+        await self.send(link, Op.SCENE, bytes([app.SCENES[selection][0]]), on_write=selected)
 
     @property
     def supports_massage(self) -> bool:
@@ -293,8 +297,8 @@ class Controller(Mattress):
             link,
             Op.WAKE,
             codec.wake(alarm.enabled, alarm.hour, alarm.minute, alarm.weekdays, choice),
+            on_write=lambda: self.refresh_wake(link),
         )
-        self.refresh_wake(link)
 
     def refresh_wake(self, link: Link) -> None:
         link.wake_read = False

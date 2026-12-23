@@ -582,6 +582,17 @@ async def test_stop_at_last_successful_fallback_keeps_sent_delivery(runtime, clo
     assert outcomes == [Delivery.SENT]
 
 
+async def test_black_is_not_the_color_the_light_turns_on_with(runtime, clock):
+    _, co = runtime
+    await install(co, name("15", mode="M"))
+    await co.async_execute_controller_command(lambda ctrl: ctrl.set_light_color((255, 0, 0)))
+    red = writes(co).copy()
+    await co.async_execute_controller_command(lambda ctrl: ctrl.set_light_color((0, 0, 0)))
+    co.client.write_gatt_char.reset_mock()
+    await co.async_execute_controller_command(lambda ctrl: ctrl.lights_on())
+    assert writes(co) == red
+
+
 async def test_inflight_color_report_and_timer_cannot_restore_old_power(runtime, clock):
     hass, co = runtime
     bed = await install(co, name("15", mode="M"))

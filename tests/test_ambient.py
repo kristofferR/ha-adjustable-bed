@@ -9,6 +9,7 @@ from bleak.exc import BleakError
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.const import CONF_ADDRESS, CONF_NAME, EntityCategory
 from homeassistant.data_entry_flow import FlowResultType
+from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers import device_registry as dr
 from pytest_homeassistant.common import MockConfigEntry
 
@@ -23,6 +24,7 @@ from custom_components.adjustable_bed import (
 )
 from custom_components.adjustable_bed.codec import ambient as p1
 from custom_components.adjustable_bed.codec import ambient_climate as p2
+from custom_components.adjustable_bed.codec.ambient import Side
 from custom_components.adjustable_bed.command_scheduler import (
     Delivery,
     delivered,
@@ -37,6 +39,7 @@ from custom_components.adjustable_bed.profiles import ambient as app
 from custom_components.adjustable_bed.state_keys import UNDER_BED_LIGHTS_ON, UNDER_BED_LIGHTS_RGB
 from tests.error_helpers import raises_key
 from tests.form_helpers import form_fields, options_of
+from tests.hold_lease_wire import virtual_clock
 from tests.test_config_flow import _advance_progress, _patch_gate
 
 ADDRESS = "AA:BB:CC:DD:EE:A6"
@@ -797,6 +800,217 @@ async def test_timer_requires_the_confirmed_zones_and_link_until_dispatch(
             await command
 
     assert p2.heat_timer(12) not in runtime.frames()
+
+
+class _Pad:
+    """Six zones that take a change at once, and the timer that would end them."""
+
+    def __init__(self, runtime):
+        self.zones, self.timer, self.runtime = (0,) * 6, None, runtime
+        # "ignored" drops a heat change and "unanswered" loses its reply. "slow" does
+        # that too, takes the change a second later and drops the next one.
+        self.fault = None
+        runtime.client.write_gatt_char.side_effect = self.answer
+
+    async def answer(self, _char, frame, **_kwargs):
+        if frame[2:6] == bytes((1, 8, 3, 6)) and self.fault == "ignored":
+            return
+        if frame[2:6] == bytes((1, 8, 3, 6)) and self.fault == "slow":
+            self.fault = "ignored"
+            asyncio.get_running_loop().call_later(1, setattr, self, "zones", tuple(frame[6:12]))
+            raise BleakError("the answer got lost")
+        if frame == p2.query(p2.Query.HEAT_ZONES):
+            self.runtime.receive(_heat_reply(self.zones))
+        elif frame[2:6] == bytes((1, 8, 3, 6)):
+            self.zones = tuple(frame[6:12])
+            self.timer = self.timer if any(self.zones) else None
+            if self.fault == "unanswered":
+                self.fault = None
+                raise BleakError("the answer got lost")
+        elif frame[:3] == bytes((0x51, 0x9F, 0x55)):
+            self.timer = frame[6]
+
+
+def _lose(pad, error):
+    """Drop heat changes on their way to the pad."""
+
+    async def answer(char, frame, **kwargs):
+        if frame[2:6] == bytes((1, 8, 3, 6)):
+            raise error
+        await pad.answer(char, frame, **kwargs)
+
+    return answer
+
+
+@pytest.mark.parametrize("ending", ["stop", "other_control", "lost_link"])
+async def test_heat_never_stays_on_without_its_shut_off_timer(hass, monkeypatch, ending):
+    """The bed only switches the heat off if it got the timer, which follows seconds later."""
+    monkeypatch.setattr(app, "HEAT_TIMER_DELAY", 3.0)
+    runtime = await _runtime(hass)
+    coordinator = runtime.coordinator
+    await runtime.controller.start_notify()
+    pad = _Pad(runtime)
+    with virtual_clock():
+        heat = asyncio.create_task(
+            coordinator.async_execute_controller_command(
+                lambda c: c.set_heat(Side.LEFT, {0: 30}), cancel_running=False
+            )
+        )
+        await asyncio.sleep(1)
+        assert (max(pad.zones), pad.timer) == (30, None)
+        if ending == "stop":
+            # The bed has no stop command, but Stop still ends what is running.
+            with pytest.raises(ServiceValidationError):
+                await coordinator.async_stop_command()
+        elif ending == "other_control":
+            await coordinator.async_execute_controller_command(lambda c: c._set_massage("feet", 0))
+        else:
+            runtime.controller.on_disconnect()
+            runtime.client.is_connected = False
+            await asyncio.sleep(1)
+            new = await create_controller(coordinator, const.BED_TYPE_AMBIENT, app.SPLIT, runtime.client)
+            coordinator._controller = new
+            runtime.client.is_connected = True
+            await new.start_notify()
+        await asyncio.gather(heat, return_exceptions=True)
+        await asyncio.sleep(20)
+    assert pad.timer == app.HEAT_HIGH_POWER_TIMER_HOURS
+
+
+async def test_a_heat_change_whose_answer_got_lost_still_gets_its_timer(hass):
+    runtime = await _runtime(hass)
+    await runtime.controller.start_notify()
+    pad = _Pad(runtime)
+    pad.fault = "unanswered"
+    with virtual_clock():
+        with pytest.raises(BleakError):
+            await runtime.controller.set_heat(Side.LEFT, {0: 30})
+        assert (max(pad.zones), pad.timer) == (30, None)
+        await asyncio.sleep(20)
+    assert pad.timer == app.HEAT_HIGH_POWER_TIMER_HOURS
+
+
+async def test_a_change_the_pad_ignored_leaves_its_running_timer_alone(hass):
+    runtime = await _runtime(hass)
+    await runtime.controller.start_notify()
+    pad = _Pad(runtime)
+    with virtual_clock():
+        await runtime.controller.set_heat(Side.LEFT, {0: 6}, timer_hours=2)
+        pad.fault = "ignored"
+        with raises_key("ambient_heat_unconfirmed"):
+            await runtime.controller.set_heat(Side.LEFT, {0: 12}, timer_hours=12)
+        await asyncio.sleep(20)
+    assert (pad.zones, pad.timer) == ((0, 0, 0, 6, 0, 0), 2)
+    assert not runtime.controller._heat_timer.owed
+
+
+async def test_heat_that_ignores_off_still_gets_the_timer_it_missed(hass):
+    runtime = await _runtime(hass)
+    await runtime.controller.start_notify()
+    pad = _Pad(runtime)
+    pad.fault = "unanswered"
+    with virtual_clock():
+        with pytest.raises(BleakError):
+            await runtime.controller.set_heat(Side.LEFT, {0: 12})
+        pad.fault = "ignored"
+        with raises_key("ambient_heat_unconfirmed"):
+            await runtime.controller.set_heat(Side.LEFT, {0: 0})
+        await asyncio.sleep(20)
+    assert (max(pad.zones), pad.timer) == (12, app.HEAT_LOW_POWER_TIMER_HOURS)
+
+
+async def test_heat_the_pad_takes_late_gets_its_timer_even_after_a_lost_off(hass):
+    """The off command still reads the old levels, which says nothing about the heat."""
+    runtime = await _runtime(hass)
+    await runtime.controller.start_notify()
+    pad = _Pad(runtime)
+    pad.fault = "slow"
+    with virtual_clock():
+        with pytest.raises(BleakError):
+            await runtime.controller.set_heat(Side.LEFT, {0: 30})
+        await runtime.controller.set_heat(Side.LEFT, {0: 0})
+        assert (pad.fault, max(pad.zones)) == ("ignored", 0)
+        await asyncio.sleep(20)
+    assert pad.timer == app.HEAT_HIGH_POWER_TIMER_HOURS
+
+
+async def test_a_retry_the_pad_takes_late_still_gets_its_timer(hass, monkeypatch):
+    """The first recovery comes too soon after the retry to know that the pad stays off."""
+    monkeypatch.setattr(app, "HEAT_TIMEOUT", 5.0)
+    runtime = await _runtime(hass)
+    await runtime.controller.start_notify()
+    pad = _Pad(runtime)
+    with virtual_clock():
+        runtime.client.write_gatt_char.side_effect = _lose(pad, BleakError("dropped"))
+        with pytest.raises(BleakError):
+            await runtime.controller.set_heat(Side.LEFT, {0: 30})
+        await asyncio.sleep(4.5)
+        pad.fault = "slow"
+        runtime.client.write_gatt_char.side_effect = pad.answer
+        with pytest.raises(BleakError):
+            await runtime.controller.set_heat(Side.LEFT, {0: 30})
+        await asyncio.sleep(0.7)
+        assert max(pad.zones) == 0
+        await asyncio.sleep(60)
+    assert (max(pad.zones), pad.timer) == (30, app.HEAT_HIGH_POWER_TIMER_HOURS)
+
+
+async def test_a_reconnect_starts_the_timer_without_waiting_for_the_next_retry(hass):
+    runtime = await _runtime(hass)
+    await runtime.controller.start_notify()
+    pad = _Pad(runtime)
+    pad.fault = "unanswered"
+    with virtual_clock():
+        with pytest.raises(BleakError):
+            await runtime.controller.set_heat(Side.LEFT, {0: 12})
+        runtime.client.write_gatt_char.side_effect = BleakError("out of range")
+        await asyncio.sleep(30)  # Two tries have failed. The next is most of a minute away.
+        runtime.client.write_gatt_char.side_effect = pad.answer
+        await runtime.controller.async_after_connect(SimpleNamespace(is_current=lambda: True))
+        await asyncio.sleep(10)
+    assert pad.timer == app.HEAT_LOW_POWER_TIMER_HOURS
+
+
+async def test_the_same_heat_level_again_starts_a_timer_the_bed_never_got(hass):
+    runtime = await _runtime(hass)
+    await runtime.controller.start_notify()
+    pad = _Pad(runtime)
+    pad.fault = "unanswered"
+    with virtual_clock():
+        with pytest.raises(BleakError):
+            await runtime.controller.set_heat(Side.LEFT, {0: 12})
+        await runtime.controller.set_heat(Side.LEFT, {0: 12})
+    assert pad.timer == app.HEAT_LOW_POWER_TIMER_HOURS
+    assert not runtime.controller._heat_timer.owed
+
+
+async def test_unloading_the_bed_warns_about_heat_without_a_timer(hass, caplog):
+    runtime = await _runtime(hass)
+    await runtime.controller.start_notify()
+    _Pad(runtime).fault = "unanswered"
+    with virtual_clock():
+        with pytest.raises(BleakError):
+            await runtime.controller.set_heat(Side.LEFT, {0: 12})
+        await asyncio.sleep(0)
+        task = runtime.controller._heat_timer.task
+        task.cancel()
+        await asyncio.wait((task,))
+    assert "may be heating without its shut-off timer" in caplog.text
+    assert runtime.controller._heat_timer.owed
+
+
+async def test_a_second_heat_slider_waits_for_the_first(hass):
+    runtime = await _runtime(hass)
+    await runtime.controller.start_notify()
+    pad = _Pad(runtime)
+    entities = await _entities(runtime, number)
+    with virtual_clock():
+        await asyncio.gather(
+            entities["ambient_left_shoulder_heat"].async_set_native_value(12),
+            entities["ambient_right_legs_heat"].async_set_native_value(6),
+        )
+    assert pad.zones == (0, 0, 6, 12, 0, 0)
+    assert pad.timer == app.HEAT_LOW_POWER_TIMER_HOURS
 
 
 async def test_heat_times_out_after_four_probes_without_matching_feedback(hass):

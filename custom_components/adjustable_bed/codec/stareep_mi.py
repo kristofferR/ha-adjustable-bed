@@ -60,30 +60,38 @@ def _trailer(body: bytes) -> bytes:
     return bytes.fromhex(digits)[::-1]
 
 
-def frame(*elements: bytes, preserve_ciphertext: bool = False) -> bytes:
+def _message(elements: tuple[bytes, ...]) -> bytes:
     body = b"".join(bytes((len(element) + 1,)) + element for element in elements)
-    return seal(bytes((len(body) + 1,)) + body, preserve_ciphertext=preserve_ciphertext)
+    return bytes((len(body) + 1,)) + body
 
 
-def seal(
-    plain: bytes, *, preserve_ciphertext: bool = False, cipher: Cipher[modes.ECB] = _CIPHER
-) -> bytes:
-    """Encrypt plaintext that already carries its lengths. SleepyQ has its own key."""
+def _encrypt(plain: bytes, cipher: Cipher[modes.ECB]) -> bytes:
     padder = padding.PKCS7(128).padder()
     encryptor = cipher.encryptor()
-    sealed = encryptor.update(padder.update(plain) + padder.finalize()) + encryptor.finalize()
-    if preserve_ciphertext:
-        frame = _HEADER + bytes((len(sealed) + 5,)) + sealed
-        return frame + _crc(frame).to_bytes(2, "little")
-    # The app converts through an unsigned BigInteger before writing the carrier.
-    sealed = sealed.lstrip(b"\x00") or b"\x00"
-    frame = _HEADER + bytes((len(sealed) + 5,)) + sealed
-    return frame + _trailer(frame)
+    return encryptor.update(padder.update(plain) + padder.finalize()) + encryptor.finalize()
 
 
-def mattress_frame(*elements: bytes) -> bytes:
-    """Luna's Meimeng variant carries a full AES block and a two-byte CRC."""
-    return frame(*elements, preserve_ciphertext=True)
+def seal(plain: bytes, *, cipher: Cipher[modes.ECB] = _CIPHER) -> bytes:
+    """Encrypt plaintext that already carries its lengths. SleepyQ has its own key."""
+    sealed = _encrypt(plain, cipher)
+    packet = _HEADER + bytes((len(sealed) + 5,)) + sealed
+    return packet + _crc(packet).to_bytes(2, "little")
+
+
+def frame(*elements: bytes) -> bytes:
+    """Build a frame with whole cipher blocks and both checksum bytes.
+
+    The Stareep app's own sender loses leading zero bytes. That fault is not copied.
+    """
+    return seal(_message(elements))
+
+
+def app_frame(*elements: bytes) -> bytes:
+    """Build a frame as the SensAI and AI MATTRESS apps do, without leading zero bytes."""
+    # The apps convert through an unsigned BigInteger before writing the carrier.
+    sealed = _encrypt(_message(elements), _CIPHER).lstrip(b"\x00") or b"\x00"
+    packet = _HEADER + bytes((len(sealed) + 5,)) + sealed
+    return packet + _trailer(packet)
 
 
 BASE_QUERY: Final = frame(b"\x34\x00", b"\x35\x00")
@@ -325,6 +333,47 @@ class Notifications:
                 packets.append(elements)
             del self._buffer[:size]
         return tuple(packets)
+
+
+SLEEP_SIGNS: Final = 0x72
+
+
+class PrivateReports:
+    """Find the notifications of one channel that hold sleepers' rates, whole or in part.
+
+    The key is public and each cipher block stands alone, so a fragment is
+    private until its frame turns out to be something else.
+    """
+
+    def __init__(self) -> None:
+        self._buffer = bytearray()
+
+    def feed(self, data: bytes) -> bool:
+        buffer = self._buffer
+        private = False
+        continued = bool(buffer)
+        buffer.extend(data)
+        while (start := buffer.find(_HEADER)) != -1:
+            del buffer[:start]
+            if len(buffer) < 3:
+                return private
+            size = buffer[2]
+            if size < _BLOCK_BYTES + 5 or size % _BLOCK_BYTES != 5:
+                del buffer[0]
+                continue
+            if len(buffer) < size:
+                return True
+            if elements := _elements(bytes(buffer[:size]), allow_partial=True):
+                private = private or any(op == SLEEP_SIGNS for op, _ in elements)
+                del buffer[:size]
+            else:
+                # Another family's frame, or one cut short that swallowed the start of the next.
+                private = private or continued
+                del buffer[0]
+            continued = False
+        # A header can be split between two notifications.
+        del buffer[:len(buffer) - buffer.endswith(_HEADER[:1])]
+        return private
 
 
 class BaseNotifications:

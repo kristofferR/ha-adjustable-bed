@@ -22,6 +22,7 @@ from typing import TYPE_CHECKING
 from bleak.backends.characteristic import BleakGATTCharacteristic
 
 from ...codec import kaidi as codec
+from ...command_scheduler import Delivery, delivered, note_frame_skipped
 from ...const import (
     CONF_KAIDI_PRODUCT_ID,
     CONF_KAIDI_ROOM_ID,
@@ -36,6 +37,7 @@ from ...const import (
     SIDE_RIGHT,
     VARIANT_AUTO,
 )
+from ...controller_state import StateKey, StateUpdate, sided
 from ...execution import NO_EXECUTION_CAPABILITIES, ExecutionCapabilities
 from ...profiles.kaidi import (
     DEFAULT_PRODUCT_FAMILY,
@@ -47,10 +49,10 @@ from ...profiles.kaidi import (
     KaidiCommandProfile,
     KaidiProductFamily,
 )
-from ...state_keys import MASSAGE_TIMER_MINUTES
+from ...state_keys import MASSAGE_TIMER_MINUTES, massage_intensity
 from ..base import BedController
 from ..builder import BuildContext
-from ..entity_specs import POSITION_UNIT_PERCENT, PositionNumberSpec, build_position_number_spec
+from ..entity_specs import PositionNumberSpec
 from .protocol import extract_kaidi_advertisement
 
 if TYPE_CHECKING:
@@ -102,9 +104,9 @@ class KaidiController(BedController):
         self._write_with_response = True
         self._product_id: int | None = None
         self._sofa_acu_no: int | None = None
-        self._massage_active = False
+        self._massage_active: set[str | None] = set()
         self._massage_mode_index = 0
-        self._set_massage_timer_mode(0)
+        self.forward_controller_state_updates(*self._massage_state(MASSAGE_TIMER_MINUTES, 0))
 
         entry_data = self._coordinator.entry.data
         cached_room_id = entry_data.get(CONF_KAIDI_ROOM_ID)
@@ -262,25 +264,9 @@ class KaidiController(BedController):
         return self.supports_lights
 
     @property
-    def supports_direct_position_control(self) -> bool:
-        return (
-            self._command_profile.head_setting is not None
-            and self._command_profile.leg_setting is not None
-        )
-
-    @property
     def position_number_specs(self) -> tuple[PositionNumberSpec, ...]:
-        """Expose back/legs percentage sliders when the profile can set positions.
-
-        Kaidi writes target positions directly rather than seeking with feedback,
-        and its targets are percentages, so angle calibration does not apply.
-        """
-        if not self.supports_direct_position_control:
-            return ()
-        return (
-            build_position_number_spec("back", max_value=100.0, unit=POSITION_UNIT_PERCENT),
-            build_position_number_spec("legs", max_value=100.0, unit=POSITION_UNIT_PERCENT),
-        )
+        """No app can move these beds to a position."""
+        return ()
 
     @property
     def supports_massage(self) -> bool:
@@ -303,6 +289,22 @@ class KaidiController(BedController):
     @property
     def supports_massage_mode_step_control(self) -> bool:
         return self._command_profile.massage_mode_1 is not None
+
+    @property
+    def supports_massage_intensity_control(self) -> bool:
+        return self._command_profile.head_massage is not None
+
+    @property
+    def always_offers_massage_intensity(self) -> bool:
+        return True  # Released as position sliders, for every owner and for a whole pair.
+
+    @property
+    def massage_intensity_zones(self) -> list[str]:
+        return ["head", "foot"] if self.supports_massage_intensity_control else []
+
+    @property
+    def massage_intensity_max(self) -> int:
+        return 100
 
     @property
     def supports_massage_timer(self) -> bool:
@@ -587,15 +589,19 @@ class KaidiController(BedController):
         client = self.client
         await self._ensure_session_ready()
         for command in self._seat_commands(command_id):
-            await self._write_gatt_with_retry(
-                codec.WRITE_CHAR_UUID,
-                self._build_control_packet(command, param=param),
-                repeat_count=repeat_count,
-                repeat_delay_ms=repeat_delay_ms,
-                cancel_event=cancel_event,
-                response=self._write_with_response,
-                expected_client=client,
-            )
+            try:
+                await self._write_gatt_with_retry(
+                    codec.WRITE_CHAR_UUID,
+                    self._build_control_packet(command, param=param),
+                    repeat_count=repeat_count,
+                    repeat_delay_ms=repeat_delay_ms,
+                    cancel_event=cancel_event,
+                    response=self._write_with_response,
+                    expected_client=client,
+                )
+            except asyncio.CancelledError:
+                note_frame_skipped()  # A seat after the first may not have its frame.
+                raise
 
     async def _release_motors(self, *commands: int) -> None:
         """Attempt each release on the same mesh route, then report the first failure."""
@@ -881,36 +887,25 @@ class KaidiController(BedController):
         )
 
     # ------------------------------------------------------------------
-    # Direct position control
-    # ------------------------------------------------------------------
-
-    def angle_to_native_position(self, motor: str, angle: float) -> int:
-        """Kaidi uses percentage-style progress writes for direct position targeting."""
-        return max(0, min(100, int(round(angle))))
-
-    async def set_motor_position(self, motor: str, position: int) -> None:
-        """Set a Kaidi motor to a specific 0-100 progress target."""
-        normalized_motor = motor.lower()
-        if normalized_motor in ("back", "head"):
-            command_id = self._command_profile.head_setting
-        elif normalized_motor in ("legs", "feet"):
-            command_id = self._command_profile.leg_setting
-        else:
-            raise ValueError(f"Unknown Kaidi motor for direct position control: {motor}")
-
-        if command_id is None:
-            raise NotImplementedError(
-                f"Kaidi variant {self._variant} does not support direct {normalized_motor} positioning"
-            )
-        await self._write_control_command(command_id, param=max(0, min(100, int(position))))
-
-    # ------------------------------------------------------------------
     # Massage
     # ------------------------------------------------------------------
 
+    @property
+    def _massage_sides(self) -> tuple[str | None, ...]:
+        """Whose massage state this command changes: one side's, or the whole base's."""
+        if self._variant != KAIDI_VARIANT_SEAT_1_2:
+            return (None,)
+        if self.command_side in (SIDE_LEFT, SIDE_RIGHT):
+            return (self.command_side,)
+        return (None, SIDE_LEFT, SIDE_RIGHT)
+
+    def _massage_state[T](self, key: StateKey[T], value: T) -> tuple[StateUpdate, ...]:
+        return tuple(sided(key, side)(value) for side in self._massage_sides)
+
     async def massage_toggle(self) -> None:
         """Toggle Kaidi massage on/off using the dedicated start/stop commands."""
-        if self._massage_active:
+        # The whole base is active while one of its sides is.
+        if self._massage_active.intersection(self._massage_sides[1:] or self._massage_sides):
             await self.massage_off()
             return
 
@@ -918,17 +913,39 @@ class KaidiController(BedController):
             self._command_profile.massage_start,
             "massage start",
         )
-        self._massage_active = True
+        self._massage_active.update(self._massage_sides)
 
     async def massage_off(self) -> None:
         """Turn off Kaidi massage when the profile exposes a stop command."""
-        await self._write_optional_control_command(
-            self._command_profile.massage_stop,
-            "massage stop",
-        )
-        self._massage_active = False
-        self._massage_mode_index = 0
-        self._set_massage_timer_mode(0)
+        updates = [*self._massage_state(MASSAGE_TIMER_MINUTES, 0)]
+        # The app clears both strengths when massage stops.
+        for zone in self.massage_intensity_zones:
+            updates += self._massage_state(massage_intensity(zone), 0)
+
+        def stopped(delivery: Delivery) -> None:
+            if delivery is Delivery.SENT:  # Else a seat may still run.
+                self._massage_active.difference_update(self._massage_sides)
+                self._massage_mode_index = 0
+                self.forward_controller_state_updates(*updates)
+
+        with delivered(stopped):
+            await self._write_optional_control_command(
+                self._command_profile.massage_stop,
+                "massage stop",
+            )
+
+    async def set_massage_intensity(self, zone: str, level: int) -> None:
+        """Set one zone's massage strength from 0 to 100."""
+        command_id = {
+            "head": self._command_profile.head_massage,
+            "foot": self._command_profile.leg_massage,
+        }.get(zone)
+        if command_id is None:
+            raise NotImplementedError(f"Kaidi variant {self._variant} has no {zone} massage strength")
+        if not 0 <= level <= 100:
+            raise ValueError("Massage strength must be from 0 to 100")
+        with self.sent_state(*self._massage_state(massage_intensity(zone), level)):
+            await self._write_control_command(command_id, param=level)
 
     async def massage_mode_step(self) -> None:
         """Cycle through the APK-backed Kaidi massage modes."""
@@ -948,7 +965,7 @@ class KaidiController(BedController):
 
         next_mode_index = self._massage_mode_index % len(mode_commands)
         await self._write_control_command(mode_commands[next_mode_index])
-        self._massage_active = True
+        self._massage_active.update(self._massage_sides)
         self._massage_mode_index = next_mode_index + 1
 
     async def set_massage_timer(self, minutes: int) -> None:
@@ -968,14 +985,15 @@ class KaidiController(BedController):
                 f"Unsupported Kaidi massage timer value {minutes}; expected one of {self.massage_timer_options}"
             )
 
-        await self._write_control_command(command_id)
-        self._massage_active = True
-        self._set_massage_timer_mode(minutes)
+        def started(delivery: Delivery) -> None:
+            if delivery is not Delivery.NONE:
+                self._massage_active.update(self._massage_sides)
 
-    def _set_massage_timer_mode(self, minutes: int) -> None:
-        """Track the timer this integration last selected."""
-        self._massage_timer_mode = minutes
-        self.forward_controller_state_update(MASSAGE_TIMER_MINUTES, minutes)
+        with (
+            delivered(started),
+            self.sent_state(*self._massage_state(MASSAGE_TIMER_MINUTES, minutes)),
+        ):
+            await self._write_control_command(command_id)
 
 
 async def build_controller(ctx: BuildContext) -> BedController:

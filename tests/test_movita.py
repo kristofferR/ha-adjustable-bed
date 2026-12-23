@@ -855,6 +855,10 @@ async def test_massaging_controls_and_fragmented_feedback(
     assert target.controller_state.get(MASSAGE_TIMER_MINUTES) == 20
     assert target.controller_state.get(MASSAGE_LEVEL) == 2
     assert target.controller_state.get(MASSAGE_MODE) == "2"
+    # What the CB24 report says is not known, so it must not read as massage off.
+    notify(sender, bytearray.fromhex("a50b0e000258000202"))
+    assert target.controller_state.get(MASSAGE_ACTIVE) is True
+    assert target.controller_state.get(MASSAGE_TIMER_MINUTES) == 20
 
     async def report_during_write(_writer, _frame, **_kwargs):
         notify(sender, bytearray(frame[:20]))

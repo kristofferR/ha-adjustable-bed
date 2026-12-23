@@ -4677,6 +4677,13 @@ def _morpheus_errors(data: Mapping[str, Any]) -> dict[str, str]:
     return {CONF_MORPHEUS_RECEIVER: "morpheus_confirmation_required"}
 
 
+def _stareep_seed(
+    hass: HomeAssistant, data: Mapping[str, Any], discovered: BluetoothServiceInfoBleak | None
+) -> dict[str, Any]:
+    model = stareep_app.model_from_name(discovered.name) if discovered is not None else None
+    return {**data, CONF_PROTOCOL_VARIANT: model} if model else dict(data)
+
+
 def _stareep_errors(data: Mapping[str, Any]) -> dict[str, str]:
     if stareep_app.receiver_confirmed(data.get(CONF_ADDRESS), data.get(CONF_STAREEP_RECEIVER)):
         return {}
@@ -7986,6 +7993,7 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
                 REQUIRED,
             ),
         ),
+        seed=_stareep_seed,
         normalize=_stareep_selection,
         validate=_stareep_errors,
         title=_stareep_title,

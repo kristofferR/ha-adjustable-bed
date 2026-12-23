@@ -20,6 +20,7 @@ from custom_components.adjustable_bed.beds.galaxy.catalog import (
 )
 from custom_components.adjustable_bed.beds.goodvibe import controller as bed
 from custom_components.adjustable_bed.beds.goodvibe.services import Request
+from custom_components.adjustable_bed.beds.richmat.labels import tap_saves
 from custom_components.adjustable_bed.codec import richmat as codec
 from custom_components.adjustable_bed.profiles.richmat_catalog import Action
 from tests.test_galaxy_vectors import fixture
@@ -67,7 +68,7 @@ async def test_every_profile_builds_and_owns_only_its_side_configuration(hass, c
         # Every control holds, except where a held press would reach a save unasked.
         assert all(
             (s.hold is None)
-            is obj._long_press_saves(CATALOG.actions[s.key.removeprefix("goodvibe_")])
+            is (obj._long_press_saves(a := CATALOG.actions[s.key.removeprefix("goodvibe_")]) or tap_saves(a.label, a.short))
             for s in obj.controller_button_specs
             if s.key.removeprefix("goodvibe_") in CATALOG.actions
             and not CATALOG.actions[s.key.removeprefix("goodvibe_")].local
