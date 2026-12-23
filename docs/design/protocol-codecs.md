@@ -237,7 +237,9 @@ frames is profile data. LowRider's Flat timers and massage levels stay its own.
 iFit Transformer 1.0 (4) reproduces all 40 of its command arrays through
 `codec/okin_5a.py`. It opens, repeats and closes a session as the other iFlex
 apps do, so it is a profile on their shared controller. iFit's keys are the
-same, but its refresh times, save gesture and light timing are not. See
+same, but its refresh times, save gesture and light timing are not. The older
+package `com.rle.beddingworld.iFit` 1.0 (2) sends the same 40 arrays with the same
+timing, so it uses this profile too. See
 [iFit Transformer](../beds/okin-5a.md#ifit-transformer).
 
 ## Snore Monitor BED records
