@@ -353,7 +353,14 @@ async def test_native_connection_entity_commands_and_set_alarm(
                 {"device_id": "bed", "enabled": True, "time": "12:00:00", "wake_action": "zero_g"},
                 blocking=True,
             )
-        assert len(writes()) == 2 and writes()[0].startswith("6e05") and writes()[1][6:8] == "45"
+            assert len(writes()) == 2 and writes()[0].startswith("6e05") and writes()[1][6:8] == "45"
+            # The app cancels with no minutes and no wake code.
+            for choice in ({}, {"wake_action": "zero_g"}):
+                mock_bleak_client.write_gatt_char.reset_mock()
+                await hass.services.async_call(
+                    const.DOMAIN, "set_alarm", {"device_id": "bed", "enabled": False, **choice}, blocking=True
+                )
+                assert writes() == ["6e05000073", "6e06000074"]
     finally:
         await target.async_shutdown()
 
