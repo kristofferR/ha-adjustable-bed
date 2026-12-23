@@ -13,7 +13,7 @@ import secrets
 import struct
 import zlib
 from collections.abc import AsyncGenerator, Callable, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING, Final
 
 from bleak.exc import BleakError
@@ -1861,7 +1861,14 @@ class SleepNumberMcrController(BedController, SleepNumberActions):
 
         def written() -> None:
             nonlocal reply_due
-            reply_due = asyncio.get_running_loop().time() + timeout
+            now = asyncio.get_running_loop().time()
+            reply_due = now + timeout
+            # While this request waits, a slow earlier reply can still arrive in its place.
+            self._unanswered = [
+                replace(request, reply_due=max(request.reply_due, reply_due))
+                for request in self._unanswered
+                if request.reply_due > now
+            ]
 
         # Set correlation BEFORE clearing state, so any in-flight notification
         # parsing on the event loop sees the new key.
@@ -2017,7 +2024,11 @@ class SleepNumberMcrController(BedController, SleepNumberActions):
         """Handle an MCR notification frame."""
         raw = bytes(data)
         self.forward_raw_notification(SLEEP_NUMBER_MCR_TX_CHAR_UUID, raw)
-        complete = self._merger.feed(raw)
+        # An answer that is whole on its own must not be glued to a half-received one.
+        if self._parse_frame(raw) is not None:
+            complete: bytes | None = raw
+        else:
+            complete = self._merger.feed(raw)
         frames = [] if complete is None else [self._parse_frame(complete)]
         parsed_frame = False
         for frame in frames:
