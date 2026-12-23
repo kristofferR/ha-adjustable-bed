@@ -2,7 +2,8 @@
 
 Rize Contempo III 3.1 (9), corrected E-GATT/E-LIFT/E-MASSAGE/E-SPEECH;
 Rize Clarity II 2.2 (7), E06–E13; Jerome's C3 1.8 (7), E06–E14;
-Power Bob Ultra 1.1 (5), P1-01–P1-33; iFit Transformer 1.0 (4), E1–E12.
+Power Bob Ultra 1.1 (5), P1-01–P1-33; iFit Transformer 1.0 (4), E1–E12,
+and its older package 1.0 (2), E01–E12.
 Each app has its own command table.
 The fixture's GATT properties and renewed lease times are synthetic. The
 200 ms stream tracks refresh requests only. Receiver travel, watchdog

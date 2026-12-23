@@ -1,0 +1,11 @@
+{
+  "layouts": {
+    "smatic": {
+      "services": {"0000ffe0-0000-1000-8000-00805f9b34fb": ["0000ffe1-0000-1000-8000-00805f9b34fb"]},
+      "properties": {"0000ffe1-0000-1000-8000-00805f9b34fb": ["read", "write", "notify"]}
+    }
+  },
+  "scenarios": {
+    "smatic": {"bed_type": "smatic", "layout_id": "smatic", "startup": ["async_discover_capabilities", "async_on_connect"], "factory_kwargs": {"device_name": "Smatic Bed"}}
+  }
+}

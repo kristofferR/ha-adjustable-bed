@@ -480,6 +480,39 @@ def parse_jingzao_massage_status(data: bytes) -> JingzaoMassageStatus | None:
     )
 
 
+# SIMMONS+ (com.keeson.ximengsi 1.1.0) sends this constant when it hears snoring.
+# Bytes 2-5 are the anti-snore key word; the app does not say what 5A 19 means.
+SIMMONS_PLUS_SNORE: Final = bytes.fromhex("0603000080005a19")
+
+
+@dataclass(frozen=True, slots=True)
+class SimmonsPlusStatus:
+    """The massage, program and light values SIMMONS+ shows on its full remote."""
+
+    massage_seconds: int
+    massage_mode: int
+    leg_level: int
+    program: int
+    program_seconds: int
+    light: bool
+
+
+def parse_simmons_plus_status(data: bytes) -> SimmonsPlusStatus | None:
+    """Decode an ``A5 0B`` status of 13 bytes or more; the app checks no checksum."""
+    if len(data) < 13 or not data.startswith(b"\xa5\x0b"):
+        return None
+    # A signed Java byte: 80 to FF also shows level 1.
+    level = int.from_bytes(data[7:8], signed=True)
+    return SimmonsPlusStatus(
+        massage_seconds=int.from_bytes(data[3:5], "big"),
+        massage_mode=data[5],
+        leg_level=0 if level == 0 else 1 if level <= 2 else 2 if level <= 4 else 3,
+        program=data[11],
+        program_seconds=int.from_bytes(data[16:18], "big") if len(data) >= 18 else 0,
+        light=data[12] == 1,
+    )
+
+
 class ComfortBaseAssembler:
     """ComfortBaseForBluetooth's prefixed notification pair, bounded and consumed once per reply.
 

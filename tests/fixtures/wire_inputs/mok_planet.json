@@ -1,0 +1,79 @@
+{
+  "layouts": {
+    "mok_planet": {
+      "services": {
+        "0000ffe0-0000-1000-8000-00805f9b34fb": [
+          "0000ffe4-0000-1000-8000-00805f9b34fb"
+        ],
+        "0000ffe5-0000-1000-8000-00805f9b34fb": [
+          "0000ffe9-0000-1000-8000-00805f9b34fb"
+        ]
+      },
+      "properties": {
+        "0000ffe4-0000-1000-8000-00805f9b34fb": [
+          "notify"
+        ],
+        "*": [
+          "write-without-response",
+          "write"
+        ]
+      }
+    },
+    "mok_planet:acknowledged": {
+      "services": {
+        "0000ffe0-0000-1000-8000-00805f9b34fb": [
+          "0000ffe4-0000-1000-8000-00805f9b34fb"
+        ],
+        "0000ffe5-0000-1000-8000-00805f9b34fb": [
+          "0000ffe9-0000-1000-8000-00805f9b34fb"
+        ]
+      },
+      "properties": {
+        "0000ffe4-0000-1000-8000-00805f9b34fb": [
+          "notify"
+        ],
+        "*": [
+          "write"
+        ]
+      }
+    }
+  },
+  "scenarios": {
+    "mok_planet": {
+      "bed_type": "mok_planet",
+      "entry_data": {
+        "motor_count": 2,
+        "disable_angle_sensing": true,
+        "has_massage": false
+      },
+      "layout_id": "mok_planet",
+      "receiver_options": {
+        "replies": true
+      },
+      "startup": [
+        "async_on_connect"
+      ],
+      "environment": {
+        "preserve_hass_data": true
+      }
+    },
+    "mok_planet:silent": {
+      "bed_type": "mok_planet",
+      "entry_data": {
+        "motor_count": 2,
+        "disable_angle_sensing": true,
+        "has_massage": false
+      },
+      "layout_id": "mok_planet:acknowledged",
+      "receiver_options": {
+        "replies": false
+      },
+      "startup": [
+        "async_on_connect"
+      ],
+      "environment": {
+        "preserve_hass_data": true
+      }
+    }
+  }
+}

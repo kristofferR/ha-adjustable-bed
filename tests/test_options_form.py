@@ -155,6 +155,27 @@ async def test_configure_saves_movement_per_tap_within_its_range(
 
 
 @pytest.mark.parametrize(
+    ("bed_type", "variant", "shown"),
+    [
+        # The one Nisco Base product that reports positions reports percentages.
+        ("nisco_base", "LUMBAR5", False),
+        # A bed type that reports percentages hides the limits on every variant.
+        ("keeson", "leva_sleep", False),
+        (BED_TYPE_LINAK, VARIANT_AUTO, True),
+    ],
+)
+async def test_configure_offers_angle_limits_only_for_angles(
+    hass: HomeAssistant, enable_custom_integrations, bed_type: str, variant: str, shown: bool
+) -> None:
+    del enable_custom_integrations
+    _entry, form = await _settings_form(hass, {
+        CONF_BED_TYPE: bed_type, CONF_PROTOCOL_VARIANT: variant, CONF_DISABLE_ANGLE_SENSING: False,
+    })
+
+    assert (CONF_BACK_MAX_ANGLE in {marker.schema for marker in form["data_schema"].schema}) is shown
+
+
+@pytest.mark.parametrize(
     ("bed_type", "hidden"),
     [
         # No massage commands.
