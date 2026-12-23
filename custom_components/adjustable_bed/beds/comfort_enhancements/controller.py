@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import asyncio
 from collections.abc import Awaitable, Callable
+from functools import partial
 from typing import TYPE_CHECKING, Final, cast
 
 from bleak.backends.characteristic import BleakGATTCharacteristic
@@ -25,6 +26,7 @@ from ...profiles import keeson as keeson_profiles
 from ...state_keys import MASSAGE_TIMER_MINUTES, massage_intensity
 from ..base import BedController, ProfileExecution
 from ..builder import BuildContext
+from ..cancellation import attempt_all
 from ..entity_specs import ControllerButtonSpec, MotorCommandCallable, MotorControlSpec
 
 if TYPE_CHECKING:
@@ -268,9 +270,11 @@ class ComfortEnhancementsController(ProfileExecution[keeson_profiles.KeesonProfi
 
     async def stop_all(self) -> None:
         # STOP is explicit in HA. A preset's repeated tap uses its separate frame.
-        await self._release(delay=False)
-        await self.write_command(control_frame(PRESET_STOP), cancel_event=asyncio.Event())
-        self._last_preset = None
+        async def stop_preset() -> None:
+            await self.write_command(control_frame(PRESET_STOP), cancel_event=asyncio.Event())
+            self._last_preset = None
+
+        await attempt_all((partial(self._release, delay=False), stop_preset))
 
     async def move_head_stop(self) -> None:
         await self.stop_all()

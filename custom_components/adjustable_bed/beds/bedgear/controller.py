@@ -45,7 +45,7 @@ from ...profiles.moodbase import MoodBaseProfile
 from ...profiles.vivasleep import VivaSleepProfile
 from ..base import CONTROLLER_GESTURE_RELEASE, BedController, ProfileExecution, require_controller
 from ..builder import BuildContext
-from ..cancellation import settled
+from ..cancellation import attempt_all, settled
 from ..catalog_buttons import save_button
 from ..entity_specs import (
     ControllerButtonSpec,
@@ -822,12 +822,15 @@ class BedgearController(
 
     async def _stop(self, link: Link) -> None:
         started = monotonic()
-        for tick in range(self.profile.stop_count):
+
+        async def send(tick: int) -> None:
             if tick:
                 await asyncio.sleep(
                     max(0, started + tick * self.profile.stop_interval_ms / 1000 - monotonic())
                 )
             await self._send(self._letter("b"), link, asyncio.Event())
+
+        await attempt_all(partial(send, tick) for tick in range(self.profile.stop_count))
 
     async def hold_control(self, control: str, duration_ms: int) -> None:
         self.validate_hold_control(control, duration_ms)

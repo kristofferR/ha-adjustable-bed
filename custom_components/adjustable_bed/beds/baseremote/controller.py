@@ -44,7 +44,7 @@ from ...profiles.baseremote import (
 from ...profiles.richmat import RICHMAT_CODES
 from ...state_keys import MASSAGE_TIMER_MINUTES, UNDER_BED_LIGHTS_ON, UNDER_BED_LIGHTS_RGB
 from ..base import CONTROLLER_GESTURE_RELEASE, BedController
-from ..cancellation import settled
+from ..cancellation import attempt_all, settled
 from ..catalog_buttons import Kind, catalog_button, classify, on_off_switch, unique_buttons
 from ..entity_specs import (
     ControllerButtonSpec,
@@ -1034,8 +1034,10 @@ class BaseRemoteController(SessionController):
         if self._group_only or CONTROLLER_GESTURE_RELEASE.get():
             return
         with self._transaction() as session:
-            for mode in (0,) if session.wire == "RAW" else self._modes:
-                await self._release(HELD_RELEASE_MS, mode=mode)
+            await attempt_all(
+                partial(self._release, HELD_RELEASE_MS, mode=mode)
+                for mode in ((0,) if session.wire == "RAW" else self._modes)
+            )
 
     async def set_massage_timer(self, minutes: int) -> None:
         value = self._massage_timer_values.get(minutes)

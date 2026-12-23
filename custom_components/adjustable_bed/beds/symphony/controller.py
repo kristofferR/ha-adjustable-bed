@@ -330,19 +330,10 @@ class SymphonyController(KeesonController):
         self.validate_hold_control(control, duration_ms)
         axis, direction = control.rsplit("_", 1)
         side = self._side()
-        wire = (
-            "P2"
-            if self.app.product.value == 13 and axis == "elevation"
-            else "P2"
-            if axis == "head_foot_lift" and self.app.sonic
-            else "P3"
-            if axis == "head_foot_lift"
-            else self.app.position_wire
-        )
         await self._hold_frame(
             app.movement(self.app, axis, direction == "up", side),
             self.leased_hold_ms(duration_ms),
-            app.stops(self.app, side, wire=wire),
+            app.stops(self.app, side, wire=self.app.movement_wire(axis)),
         )
 
     async def _move_motor(self, motor: str, direction: bool | None) -> None:
@@ -373,11 +364,7 @@ class SymphonyController(KeesonController):
         )
 
     async def stop_all(self) -> None:
-        await self._cleanup(app.stops(self.app, self._side()), self._generation, self._link)
-        if self.app.product.value == 13 and self.app.position_wire != "P2":
-            await self._cleanup(
-                app.stops(self.app, self._side(), wire="P2"), self._generation, self._link
-            )
+        await self._cleanup(app.stop_all(self.app, self._side()), self._generation, self._link)
 
     async def recall(self, name: str, *, save: bool = False) -> None:
         self._admit()

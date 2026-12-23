@@ -64,6 +64,9 @@ ahead of it, and what happens when the bed cannot be reached.
   that connect. Nothing moves meanwhile, and the STOP then uses the new link.
 - An admitted STOP outlives its caller: cancelling the action does not cancel
   it, and unloading the entry waits for it.
+- A STOP or release of several writes, one per motor or side or the same frame
+  repeated, attempts every one of them. The first failure is reported after
+  the last attempt. Only a lost link ends it early.
 - Movement helpers report a failed STOP or release, keeping the movement's own
   error as its context.
 

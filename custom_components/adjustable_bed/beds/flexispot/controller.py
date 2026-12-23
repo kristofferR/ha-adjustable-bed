@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 from collections.abc import Callable
 from dataclasses import dataclass, field, replace
+from functools import partial
 from typing import TYPE_CHECKING, ClassVar, Final, cast
 
 from bleak import BleakClient
@@ -22,6 +23,7 @@ from ...errors import invalid as command_error
 from ...profiles import flexispot as app
 from ...state_keys import MASSAGE_TIMER_MINUTES, UNDER_BED_LIGHTS_ON
 from ..base import BedController, ProfileExecution
+from ..cancellation import attempt_all
 from ..catalog_buttons import Kind, catalog_button, unique_buttons
 from ..entity_specs import (
     ControllerButtonSpec,
@@ -495,8 +497,10 @@ class FlexispotController(ProfileExecution[app.FlexispotProfile], BedController)
     async def stop_all(self) -> None:
         # Fan out the proven per-motor stops, never invent a global stop key.
         link = self._live()
-        for _, motor in self.profile.motors:
-            await self._send(link, codec.frame(3, motor), asyncio.Event(), cleanup=True)
+        await attempt_all(
+            partial(self._send, link, codec.frame(3, motor), asyncio.Event(), cleanup=True)
+            for _, motor in self.profile.motors
+        )
 
     async def move_head_up(self) -> None:
         await self.move_axis(

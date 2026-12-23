@@ -318,6 +318,61 @@ async def test_session_uses_advertised_vaddr_without_ping(mock_bleak_client: Mag
     assert mock_bleak_client.write_gatt_char.await_count == 1
 
 
+async def test_stop_during_the_handshake_does_not_wait_for_a_reply_to_nothing(
+    hass, mock_coordinator_connected, mock_bleak_client: MagicMock
+) -> None:
+    """Stop used to queue behind a release that waited 5 s for a join it never sent."""
+    from pytest_homeassistant.common import MockConfigEntry
+
+    from custom_components.adjustable_bed.coordinator import AdjustableBedCoordinator
+
+    entry = MockConfigEntry(
+        domain="adjustable_bed",
+        data={
+            "address": "AA:BB:CC:DD:EE:FF",
+            "name": "Kaidi",
+            "bed_type": "kaidi",
+            "protocol_variant": KAIDI_VARIANT_SEAT_1,
+            "kaidi_room_id": 0x12345678,
+            "connection_mode": "always",
+            "disable_angle_sensing": True,
+        },
+    )
+    entry.add_to_hass(hass)
+    coordinator = AdjustableBedCoordinator(hass, entry)
+    notify: list[Callable[..., None]] = []
+    joining = asyncio.Event()
+    mock_bleak_client.start_notify = AsyncMock(side_effect=lambda _uuid, cb: notify.append(cb))
+    assert await coordinator.async_connect()
+    controller = coordinator.controller
+    assert isinstance(controller, KaidiController)
+    controller._target_vaddr = 0x01020304
+    written: list[bytes] = []
+
+    async def write(_char, data, response=True) -> None:
+        written.append(bytes(data))
+        if data == codec.join(0x12345678):
+            if not joining.is_set():
+                joining.set()  # Stop is pressed before the first join is answered.
+                await asyncio.sleep(1)
+            notify[-1](MagicMock(), bytearray([0x02, 0x16, 0x00]))
+
+    mock_bleak_client.write_gatt_char = AsyncMock(side_effect=write)
+    with virtual_clock() as clock:
+        move = asyncio.create_task(
+            coordinator.async_execute_controller_command(lambda ctrl: ctrl.move_head_up())
+        )
+        await joining.wait()
+        pressed = clock.now
+        await coordinator.async_stop_command()
+        assert clock.now - pressed < 2
+        await move
+    profile = controller._command_profile
+    assert written[:2] == [codec.join(0x12345678)] * 2
+    assert [frame[11] for frame in written[2:]] == [profile.head_stop, profile.foot_stop]
+    await coordinator.async_shutdown()
+
+
 @pytest.mark.asyncio
 async def test_session_pings_when_advertisement_lacks_vaddr(mock_bleak_client: MagicMock) -> None:
     """Single-bed advertisements should fall back to ping discovery."""

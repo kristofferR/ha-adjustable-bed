@@ -260,6 +260,22 @@ async def test_single_address_stop_all_stops_both_captured_sides(hass, monkeypat
         await pair.async_shutdown()
 
 
+async def test_stop_covers_the_hilo_lift_on_a_receiver_with_another_page_format(hass, monkeypatch):
+    # This receiver takes the page's keys in one format and the lift's in another.
+    coordinator, controller, client, _, _ = await target(
+        hass, monkeypatch, product="20", selector=4
+    )
+    with virtual_clock():
+        await coordinator.async_execute_controller_command(
+            lambda ctrl: ctrl.hold_control("head_foot_lift_up", 100)
+        )
+        lift = packets(client)
+        client.write_gatt_char.reset_mock()
+        await coordinator.async_stop_command()
+    assert lift == ["05020000005000", "05020000000000"]
+    assert packets(client) == ["e6fe16000000000005", "05020000000000"]
+
+
 async def test_real_platform_builders_retire_product_specific_controls(hass, monkeypatch):
     from custom_components.adjustable_bed.cover import AdjustableBedCover
     from custom_components.adjustable_bed.number import AdjustableBedControllerNumber

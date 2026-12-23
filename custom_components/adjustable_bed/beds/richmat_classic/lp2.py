@@ -24,8 +24,8 @@ from ...errors import invalid
 from ...execution import ExecutionCapabilities
 from ...profiles.lp2 import ALARM_COMBINATIONS
 from ...state_keys import MASSAGE_TIMER_MINUTES
-from ..base import BedController
-from ..cancellation import settled
+from ..base import CONTROLLER_GESTURE_RELEASE, BedController
+from ..cancellation import attempt_all, settled
 from ..catalog_buttons import MUSIC_LOCK_CODE, Kind, catalog_button, classify, unique_buttons
 from ..entity_specs import (
     ControllerButtonSpec,
@@ -41,6 +41,7 @@ from .protocol import (
     ALARM_QUERY,
     AROMA_QUERY,
     DESK_QUERY,
+    HELD_RELEASE_MS,
     INITIALIZE,
     LAMP_QUERY,
     Wire,
@@ -309,6 +310,17 @@ class Lp2Controller(RichmatClassicController):
                 await self._send(release(session.wire, self._mode if mode is None else mode))
 
         await settled(cleanup())
+
+    async def stop_all(self) -> None:
+        """Release every base: an action names its own, and nothing remembers it."""
+        self._worker.cancel()
+        if CONTROLLER_GESTURE_RELEASE.get():
+            return
+        framed = self._session is not None and self._session.wire == "FRAMED"
+        await attempt_all(
+            partial(self._release, HELD_RELEASE_MS, mode=mode)
+            for mode in (self._model.modes if framed else (0,))
+        )
 
     async def execute_action(
         self,
