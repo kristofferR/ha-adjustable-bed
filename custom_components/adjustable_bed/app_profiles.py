@@ -285,6 +285,7 @@ from .const import (
 from .profiles import moteck_tba3
 from .profiles.ativita import PROFILES as ATIVITA_PROFILES
 from .profiles.lp_control import VARIANT as LP_CONTROL_VARIANT
+from .profiles.richmat_early import APPS as RICHMAT_EARLY_APPS
 from .profiles.richmat_remote_apps import APPS as REMOTE_APPS
 
 
@@ -492,7 +493,7 @@ _BY_BED_TYPE: Final[dict[str, SideProfile]] = {
     "gmcontrol": SideProfile("GM Bed Control", frozenset({CONF_BLE_DEVICE_NAME}), variant_owned=True),
     "zero_g": SideProfile("ZERO G", frozenset({CONF_BLE_DEVICE_NAME}), variant_owned=True),
     "mlily_legacy": SideProfile("MLILY 3.3.5", frozenset({CONF_BLE_DEVICE_NAME}), variant_owned=True),
-    "rmcontrol_legacy": SideProfile("RMControl (older)", frozenset({CONF_BLE_DEVICE_NAME}), variant_owned=True),
+    "rmcontrol_legacy": SideProfile("RMControl 5", frozenset({CONF_BLE_DEVICE_NAME}), variant_owned=True),
     "thrivesleep": SideProfile("Thrive Sleep product", variant_owned=True),
     "super_colchones": SideProfile("Super Colchones product", variant_owned=True),
     "adaptiq": SideProfile("Adaptiq Sleep"),
@@ -708,6 +709,10 @@ _BY_VARIANT: Final[dict[tuple[str, str], SideProfile]] = {
         "Home Zone Adjustable", variant_owned=True
     ),
     (BED_TYPE_RICHMAT_CLASSIC_APPS, "svenson"): SideProfile("SVEN & SON (older)", variant_owned=True),
+    **{
+        (BED_TYPE_RICHMAT_CLASSIC_APPS, app): SideProfile(profile.name, variant_owned=True)
+        for app, profile in RICHMAT_EARLY_APPS.items()
+    },
     ("linak", "carpe_diem"): SideProfile("Carpe Diem Beds", frozenset({CONF_MOTOR_COUNT, CONF_HAS_MASSAGE}), variant_owned=True),
     ("linak", "iloom"): SideProfile("iloom bed control"),
     ("linak", "aa_control_my_bed"): SideProfile(

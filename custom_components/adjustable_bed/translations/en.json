@@ -4122,6 +4122,24 @@
       "zero_gravity_down": {
         "name": "Zero gravity down"
       },
+      "bed_tilt_up": {
+        "name": "Bed tilt up"
+      },
+      "bed_tilt_down": {
+        "name": "Bed tilt down"
+      },
+      "lumbar_in_out_up": {
+        "name": "Lumbar in/out up"
+      },
+      "lumbar_in_out_down": {
+        "name": "Lumbar in/out down"
+      },
+      "seat_up": {
+        "name": "Seat up"
+      },
+      "seat_down": {
+        "name": "Seat down"
+      },
       "vibradorm_app_mood_toggle": {
         "name": "Toggle mood light"
       },
@@ -6757,6 +6775,21 @@
       },
       "auxiliary_2": {
         "name": "Auxiliary 2"
+      },
+      "bed_tilt": {
+        "name": "Bed tilt"
+      },
+      "headrest": {
+        "name": "Headrest"
+      },
+      "lumbar_in_out": {
+        "name": "Lumbar in/out"
+      },
+      "seat": {
+        "name": "Seat"
+      },
+      "zero_gravity": {
+        "name": "Zero gravity"
       },
       "head_end_tilt": {
         "name": "Head end tilt"
@@ -18634,7 +18667,7 @@
     },
     "richmat_legacy": {
       "name": "Older Richmat apps: run control",
-      "description": "Run a control of the SleepEvolution, W.Silver Products (older), ZERO G, MLILY 3.3.5 or RMControl (older) app, as a press or a save.",
+      "description": "Run a control of the SleepEvolution, W.Silver Products (older), ZERO G, MLILY 3.3.5 or RMControl 5 app, as a press or a save.",
       "fields": {
         "device_id": {
           "name": "Bed",
@@ -18654,7 +18687,7 @@
         },
         "confirmed": {
           "name": "Confirm save",
-          "description": "Required for ZERO G, MLILY 3.3.5, RMControl (older) and W.Silver Products 3.5.6 controls that can overwrite a position or reset the bed, including presses long enough to save."
+          "description": "Required for ZERO G, MLILY 3.3.5, RMControl 5 and W.Silver Products 3.5.6 controls that can overwrite a position or reset the bed, including presses long enough to save."
         },
         "side": {
           "name": "Side",
@@ -23281,6 +23314,18 @@
     "svenson_settings": {
       "message": "Choose an available lamp or aroma setting and provide all its values."
     },
+    "richmat_early_gatt": {
+      "message": "This bed does not offer the Bluetooth channel the selected older Richmat app uses. Check the device, or choose another app."
+    },
+    "richmat_early_wire": {
+      "message": "The selected remote's keys do not work over this bed's type of connection. Choose another remote or another Richmat app."
+    },
+    "richmat_early_alarm": {
+      "message": "Choose a wake action, and massage only where this remote offers it."
+    },
+    "richmat_early_no_alarm": {
+      "message": "The bed did not report an alarm of its own."
+    },
     "gmcontrol_gatt": {
       "message": "The Bluetooth device lacks the writable channel GM Bed Control needs. Check the device and selected app."
     },
@@ -24505,7 +24550,7 @@
         "wsilver_legacy": "W.Silver Products app (older)",
         "zero_g": "ZERO G app (Remfit)",
         "mlily_legacy": "MLILY app (3.3.5)",
-        "rmcontrol_legacy": "RMControl app (older)",
+        "rmcontrol_legacy": "RMControl app (5)",
         "nisco": "Nisco app",
         "mlily_supreme": "MLILY Supreme app",
         "okimiki": "Okimiki app",
@@ -24524,6 +24569,11 @@
         "baseremote": "Base Remote app",
         "maxprime": "Maxprime app",
         "svenson": "SVEN & SON app (older)",
+        "apprmcontrol": "RMControl app (18.2.5)",
+        "baileys": "Bailey's Bed Control app (older)",
+        "appinnova": "INNOVA app (Richmat)",
+        "lp": "LP Adjustable Base app (2.0)",
+        "w_silver": "W.Silver Products app (1.1)",
         "dreamlab2": "Dreamlab Control app",
         "tss_remote": "TSS Remote app",
         "axisdrive": "AxisDrive Bed Control app",

@@ -556,6 +556,7 @@ from .profiles.okimiki import scan_matches as okimiki_scan_matches
 from .profiles.onlysnore import advertisement as onlysnore_advertisement
 from .profiles.relax_motion import discovery_matches as relax_motion_matches
 from .profiles.richmat import GARVEE_LABEL, GARVEE_VARIANT
+from .profiles.richmat_early import ROW_LABELS as RICHMAT_EARLY_ROW_LABELS
 from .profiles.richmat_remote_apps import APPS as REMOTE_APPS
 from .profiles.richmat_remote_apps import choices as remote_app_choices
 from .profiles.saatva import SCAN_UUIDS as SAATVA_SCAN_UUIDS
@@ -953,7 +954,7 @@ BED_TYPE_DISPLAY_NAMES: dict[str, str] = {
     "wsilver_legacy": "W.Silver Products app (older)",
     "zero_g": "ZERO G app (Remfit)",
     "mlily_legacy": "MLILY app (3.3.5)",
-    "rmcontrol_legacy": "RMControl app (older)",
+    "rmcontrol_legacy": "RMControl app (5)",
     "thrivesleep": "Thrive Sleep app",
     "super_colchones": "Super Colchones app",
     "sonicsleep": "SonicSleep / 소닉슬립 app",
@@ -1319,6 +1320,8 @@ APP_VARIANT_CHOICES: dict[tuple[str, str], str] = {
     **{(BED_TYPE_RICHMAT_CLASSIC_APPS, app): f"{label} app" for app, label in RICHMAT_CLASSIC_APPS.items()},
     # Older than the Sven & Son app, which is its own bed type.
     (BED_TYPE_RICHMAT_CLASSIC_APPS, "svenson"): "SVEN & SON app (older)",
+    # Older than the apps of the same names, which have their own rows.
+    **{(BED_TYPE_RICHMAT_CLASSIC_APPS, app): label for app, label in RICHMAT_EARLY_ROW_LABELS.items()},
     **{(BED_TYPE_RICHMAT_APP_SLEEP, profile): f"Richmat app sleep sensor ({label})" for profile, label in RICHMAT_SLEEP_CHOICES.items()},
     **{(BED_TYPE_MYSIDE, product): f"My Side ({label})" for product, label in MYSIDE_PRODUCTS.items()},
     **{(BED_TYPE_RICHMAT_APP, profile): f"Richmat app ({label})" for profile, label in RICHMAT_APP_PRODUCTS.items()},

@@ -154,7 +154,7 @@ For named raise/lower/stop voice commands and Apple Home controls, see
 | [`majestichome`](#majestichome) | Majestic Home: settings | Read, create, edit, turn on or off, or delete the bed's alarms. Set the clock with Set bed clock. |
 | [`richmat_mh_control`](#richmat_mh_control) | Richmat app: run control | Run one of the selected app and model's controls, read one setting from the bed, or set the app mode used by later controls. |
 | [`richmat_mh_sleep_mode`](#richmat_mh_sleep_mode) | Nisco: sleep sensor mode | Set the separate sleep sensor for one or two sleepers. |
-| [`richmat_legacy`](#richmat_legacy) | Older Richmat apps: run control | Run a control of the SleepEvolution, W.Silver Products (older), ZERO G, MLILY 3.3.5 or RMControl (older) app, as a press or a save. |
+| [`richmat_legacy`](#richmat_legacy) | Older Richmat apps: run control | Run a control of the SleepEvolution, W.Silver Products (older), ZERO G, MLILY 3.3.5 or RMControl 5 app, as a press or a save. |
 | [`gmmotors_302_key`](#gm-bed-control-302) | Press a GM Bed Control key | A numbered key on the selected remote. |
 | [`gmmotors_302_recording`](#gm-bed-control-302) | Record or play a sequence | TE00 movement steps, timing and playback controls. |
 | [`enso2_light_color`](#enso-2-accessories) | Set bed light color | Sends one RGB update after the receiver reports a color light. |
@@ -461,6 +461,7 @@ entities, including the light colors, are separate.
 | [Leva Bed Remote](beds/okin-nframe.md#leva-bed-remote) | `back_up`, `back_down`, `legs_up`, `legs_down`; Ascent, Evolution LX and Quest Elite with Nordic UART also have `pillow_up`, `pillow_down`, `lumbar_up` and `lumbar_down` | Remote motor directions only. Presets, light and massage run once. |
 | [Super Colchones](beds/richmat.md#super-colchones) | `head_up`, `head_down`, `foot_up`, `foot_down`; AFEG350 also `lumbar_up`, `lumbar_down` | |
 | [BedSmart / X-Series](beds/richmat.md#bedsmart--x-series) | The `richmat_classic_<node>` controls of the selected remote layout that can be held | Saves cannot be held |
+| [Early Richmat remote apps](beds/richmat.md#early-richmat-remote-apps) | The presets the layout repeats while held (`flat`, `tv`, `memory_1` and so on), and `back_legs_up` on U8RM, V5RM, V6RM and VARM | Saves and massage keys cannot be held |
 | [TSS Remote](beds/richmat.md#tss-remote) | The available `tss_<node>` controls with a held gesture | Saves and one-shot controls cannot be held |
 | [Dreamlab Control](beds/richmat.md#dreamlab-control) | The available `dreamlab_<node>` controls with a held gesture | Saves and one-shot controls cannot be held |
 | [Base Remote](beds/richmat.md#base-remote) | The held controls of the selected layout and mode | Saves cannot be held |
@@ -690,6 +691,7 @@ data:
 | Linx | None | Turn off only (`enabled: false`), `slot` 1–6 |
 | Logicdata app | `flat`, `zero_g`, `anti_snore`, `memory_1`, `memory_2` | `weekdays`, head and foot massage levels 0–3 |
 | Luuna + | The product's alarm positions: `tv`, `zero_g`, `anti_snore`, `memory_1`, `memory_2`; required to turn the alarm on | Once, at the next occurrence. Needs the bed to report its alarm on the current connection |
+| [Early Richmat remote apps](beds/richmat.md#early-richmat-remote-apps) | The selected layout's `tv`, `zero_g` and `anti_snore`; required to turn the alarm on | `massage` on V4RM (then `none` is allowed). Once, at the next occurrence. The bed must report its alarm on the current connection |
 | TSS Remote | From the selected layout; required to turn the alarm on | One occurrence with optional supported massage zones. Availability must be reported on this connection unless the layout has a direct alarm button |
 | Dreamlab Control | From the selected layout; required to turn the alarm on | One occurrence with optional supported massage zones. The receiver reports availability on the current connection, or the layout has a direct alarm button |
 | Luuna Rise and Power Cool | From the selected layout's alarm controls; required to turn the alarm on | `massage` with the layout's zones (then `none` is allowed). Once, at the next occurrence. Needs the bed to report its alarm on the current connection |
@@ -3722,14 +3724,14 @@ position** and **Restart bed** buttons for homing and restarting.
 ## SleepEvolution and other older Richmat apps
 
 <a id="richmat_legacy"></a>
-**`richmat_legacy`**: Run a control of the SleepEvolution, W.Silver Products (older), ZERO G, MLILY 3.3.5 or RMControl (older) app, as a press or a save.
+**`richmat_legacy`**: Run a control of the SleepEvolution, W.Silver Products (older), ZERO G, MLILY 3.3.5 or RMControl 5 app, as a press or a save.
 
 | Field | Name | Meaning |
 |-------|------|---------|
 | `control` | Control | Name of a control on your bed's remote, as listed in the Richmat guide. |
 | `operation` | Operation | Press holds the control for the requested duration. Some controls save when held long enough. Save runs only the save step. One of `gesture` (Press) or `program` (Save). |
 | `duration_ms` | Press length | Milliseconds, 1 to 60000. Applies to a press only. |
-| `confirmed` | Confirm save | Set to true for ZERO G, MLILY 3.3.5, RMControl (older) and W.Silver Products 3.5.6 when the control can overwrite a position or reset the bed. |
+| `confirmed` | Confirm save | Set to true for ZERO G, MLILY 3.3.5, RMControl 5 and W.Silver Products 3.5.6 when the control can overwrite a position or reset the bed. |
 
 ### Controls of the older Richmat apps
 

@@ -911,6 +911,16 @@
  "button:auxiliary_action": {
   "card_section": "utility"
  },
+ "button:auxiliary_down": {
+  "card_section": "motors",
+  "card_role": "down",
+  "card_motor": "auxiliary"
+ },
+ "button:auxiliary_up": {
+  "card_section": "motors",
+  "card_role": "up",
+  "card_motor": "auxiliary"
+ },
  "button:avanti_automatic_light": {
   "card_section": "lighting"
  },
@@ -985,6 +995,16 @@
   "card_section": "motors",
   "card_role": "up",
   "card_motor": "bed_movement"
+ },
+ "button:bed_tilt_down": {
+  "card_section": "motors",
+  "card_role": "down",
+  "card_motor": "bed_tilt"
+ },
+ "button:bed_tilt_up": {
+  "card_section": "motors",
+  "card_role": "up",
+  "card_motor": "bed_tilt"
  },
  "button:bedgear_actuator_down": {
   "card_section": "motors",
@@ -2640,6 +2660,16 @@
   "card_role": "down",
   "card_motor": "lumbar"
  },
+ "button:lumbar_in_out_down": {
+  "card_section": "motors",
+  "card_role": "down",
+  "card_motor": "lumbar_in_out"
+ },
+ "button:lumbar_in_out_up": {
+  "card_section": "motors",
+  "card_role": "up",
+  "card_motor": "lumbar_in_out"
+ },
  "button:lumbar_lower_down": {
   "card_section": "motors",
   "card_role": "down",
@@ -3960,6 +3990,16 @@
   "card_role": "up",
   "card_motor": "ruf_richmat_mattress_right_pillow"
  },
+ "button:seat_down": {
+  "card_section": "motors",
+  "card_role": "down",
+  "card_motor": "seat"
+ },
+ "button:seat_up": {
+  "card_section": "motors",
+  "card_role": "up",
+  "card_motor": "seat"
+ },
  "button:selected_motor_down": {
   "card_section": "motors",
   "card_role": "down",
@@ -5203,6 +5243,10 @@
   "card_section": "motors",
   "card_motor": "alya_hips"
  },
+ "cover:auxiliary": {
+  "card_section": "motors",
+  "card_motor": "auxiliary"
+ },
  "cover:auxiliary_1": {
   "card_section": "motors",
   "card_motor": "auxiliary_1"
@@ -5234,6 +5278,10 @@
  "cover:bed_movement": {
   "card_section": "motors",
   "card_motor": "bed_movement"
+ },
+ "cover:bed_tilt": {
+  "card_section": "motors",
+  "card_motor": "bed_tilt"
  },
  "cover:bedgear_actuator": {
   "card_section": "motors",
@@ -5515,9 +5563,17 @@
   "card_section": "motors",
   "card_motor": "head_left"
  },
+ "cover:head_right": {
+  "card_section": "motors",
+  "card_motor": "head_right"
+ },
  "cover:head_tilt": {
   "card_section": "motors",
   "card_motor": "head_tilt"
+ },
+ "cover:headrest": {
+  "card_section": "motors",
+  "card_motor": "headrest"
  },
  "cover:hip": {
   "card_section": "motors",
@@ -5630,6 +5686,10 @@
  "cover:lumbar": {
   "card_section": "motors",
   "card_motor": "lumbar"
+ },
+ "cover:lumbar_in_out": {
+  "card_section": "motors",
+  "card_motor": "lumbar_in_out"
  },
  "cover:lumbar_lower": {
   "card_section": "motors",
@@ -5927,6 +5987,10 @@
   "card_section": "motors",
   "card_motor": "ruf_richmat_mattress_right_pillow"
  },
+ "cover:seat": {
+  "card_section": "motors",
+  "card_motor": "seat"
+ },
  "cover:selected_motor": {
   "card_section": "motors",
   "card_motor": "selected_motor"
@@ -6106,6 +6170,10 @@
  "cover:waist": {
   "card_section": "motors",
   "card_motor": "waist"
+ },
+ "cover:zero_gravity": {
+  "card_section": "motors",
+  "card_motor": "zero_gravity"
  },
  "light:under_bed_lights": {
   "card_section": "lighting"
