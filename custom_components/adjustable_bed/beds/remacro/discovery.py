@@ -26,11 +26,13 @@ from ...const import (
     CONF_REMACRO_MODEL,
     DOMAIN,
     PAIR_SIDES,
+    VARIANT_AUTO,
 )
 from ...entity_runtime import EntityRuntime
 from ...pairing import effective_child_data, get_child, is_paired, with_updated_child
 from .protocol import (
     APP_LABELS,
+    APP_SLUMBERLAND,
     ModelProblem,
     RemacroApp,
     add_remacro_model,
@@ -190,13 +192,27 @@ class RemacroAppRepairFlow(RepairsFlow):
         self._entry_id = entry_id
         self._side = side
         model_id = int(company_id) if isinstance(company_id, str) and company_id.isdigit() else None
-        self._apps = apps_listing(model_id)
+        # Keyed by the stored variant: auto is the Slumberland app.
+        self._apps = {
+            VARIANT_AUTO if app == APP_SLUMBERLAND else app: APP_LABELS[app]
+            for app in apps_listing(model_id)
+        }
 
     def _entry(self) -> ConfigEntry | None:
         entry = self.hass.config_entries.async_get_entry(self._entry_id)
         if entry is None or is_paired(entry.data) != (self._side is not None):
             return None
-        if self._side is not None and get_child(entry.data, self._side) is None:
+        data = entry.data
+        if self._side is not None:
+            if get_child(data, self._side) is None:
+                return None
+            data = effective_child_data(data, self._side, entry.options)
+        # While the form was open, Reconfigure may have moved the bed off Remacro,
+        # or Swap sides put the pair's other bed on this side.
+        if (
+            data.get(CONF_BED_TYPE) != BED_TYPE_REMACRO
+            or remacro_issue_id(data[CONF_ADDRESS]) != self.context["issue_id"]
+        ):
             return None
         return entry
 
@@ -204,7 +220,8 @@ class RemacroAppRepairFlow(RepairsFlow):
         entry = self._entry()
         if entry is None or not self._apps:
             return self.async_abort(reason="entry_missing")
-        if user_input is not None:
+        # RepairsFlowManager passes {"issue_id": ...} to the first step.
+        if user_input is not None and CONF_PROTOCOL_VARIANT in user_input:
             variant = user_input[CONF_PROTOCOL_VARIANT]
             options = dict(entry.options)
             if self._side is None:
@@ -224,14 +241,14 @@ class RemacroAppRepairFlow(RepairsFlow):
             step_id="init",
             data_schema=vol.Schema(
                 {
-                    vol.Required(CONF_PROTOCOL_VARIANT, default=self._apps[0]): vol.In(
-                        {app: APP_LABELS[app] for app in self._apps}
+                    vol.Required(CONF_PROTOCOL_VARIANT, default=next(iter(self._apps))): vol.In(
+                        self._apps
                     )
                 }
             ),
             description_placeholders={
                 "name": entry.title,
-                "apps": " or ".join(APP_LABELS[app] for app in self._apps),
+                "apps": " or ".join(self._apps.values()),
             },
         )
 
