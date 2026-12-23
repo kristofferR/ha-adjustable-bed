@@ -109,7 +109,7 @@ class ReverieNightstandCommands:
     MOTOR_STOP: int = 0x00
 
     # LED control values
-    LED_ON: int = 64
+    LED_ON: int = 0x64
     LED_OFF: int = 0x00
 
     # Preset mode values (write to PRESETS characteristic)
@@ -131,10 +131,10 @@ class ReverieNightstandCommands:
     def store_memory(memory_num: int) -> int:
         """Get command value to store current position to memory (1-4).
 
-        The source adds decimal 83 before converting the resulting number to a
-        byte, so slots 1-4 map to 0x54-0x57.
+        The app writes slot plus 83 as text, "84" to "87", and sends that text
+        read as hex.
         """
-        return memory_num + 83
+        return memory_num + 0x83
 
 
 class ReverieNightstandController(BedController, ReverieComfortActions):
@@ -1257,7 +1257,7 @@ class ReverieNightstandController(BedController, ReverieComfortActions):
         """Turn on under-bed lights."""
         if not self.model.nightlight:
             raise ValueError(f"Model {self.model_id} has no under-bed lights")
-        value = self._light_brightness or self._last_nonzero_light_brightness or 64
+        value = self._light_brightness or self._last_nonzero_light_brightness or ReverieNightstandCommands.LED_ON
 
         def show(delivery: Delivery) -> None:
             if delivery is Delivery.NONE:

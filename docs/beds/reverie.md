@@ -519,10 +519,10 @@ Model capability gates apply to every row.
 | Linear head / foot / lumbar | `db801021` / `db801022` / `db801020` | Up `01`, down `02`, release `00` |
 | Zero-G / Anti-Snore / Flat | `db8010d0` | `01` / `02` / `03` (ordinary profiles) |
 | Recall memory slot `n` (1–4) | `db8010d0` | `n + 3`, so `04`–`07` |
-| Save memory slot `n` (1–4) | `db8010d0` | `n + 83`, so `54`–`57` |
+| Save memory slot `n` (1–4) | `db8010d0` | `n + 83` in hex, so `84`–`87` |
 | Head / foot massage intensity | `db801061` / `db801060` | `level × 4`, level 0–10 |
 | Massage wave off / pattern 1–4 | `db801080` | `00` / `01`–`04` |
-| Nightlight on / off | `db8010a0` | `40` / `00`; on uses retained nonzero brightness when available |
+| Nightlight on / off | `db8010a0` | `64` / `00`; on uses retained nonzero brightness when available |
 | RGB color / brightness | `db8010a7` | `01 brightness red green blue`; brightness 0–100 and RGB channels 0–255, preserving the known values not being changed. Only on a control box that has this characteristic |
 | R650 Zero-G / Anti-Snore / Flat | `db8010d0` | `00 20 47 24 00 00 00 00 00 00` / `00 0C 00 24 00 00 00 00 00 00` / `00 00 00 24 00 00 00 00 00 00` |
 | STK side 2/3 head up / down | `db8010a6` | `side 01` / `side 03` |

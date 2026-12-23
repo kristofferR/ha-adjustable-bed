@@ -141,8 +141,8 @@ async def test_every_live_action_has_a_production_caller(bed, action):
         elif action.startswith("save_memory_"):
             await ctrl.program_memory(int(action[-1]))
         elif action.startswith("light_parameter_"):
-            # The light switch: parameter 0 is the app's light-on frame.
-            await ctrl.controller_switch_specs[0].set_fn(ctrl, action.endswith("_0"))
+            # The app's light button sends parameter 1 on the first tap, 0 on the next.
+            await ctrl.controller_switch_specs[0].set_fn(ctrl, action.endswith("_1"))
         else:
             key = "motionbed_preset_stop" if action == "preset_stop" else f"motionbed_{action}"
             await next(s for s in ctrl.controller_button_specs if s.key == key).press_fn(ctrl)
@@ -457,7 +457,7 @@ async def test_real_coordinator_failure_idle_reconnect_entities_and_services(
         ]
         assert {
             "E5FE1621000004E1",
-            "E5FE1631000000D5",
+            "E5FE1631000001D4",
             "E5FE160000000501",
             "E5FE1600000008FE",
             "E5FE1620000016D0",

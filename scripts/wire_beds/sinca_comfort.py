@@ -108,12 +108,12 @@ class _Sinca(Receiver):
         elif self.variant == "sleep" and data in (b"\x01\xb2\x00", b"\x01\xb2\x01"):
             self.privacy = bool(data[2])
         elif self.variant == "sleep" and len(data) == 5 and data[:2] == b"\x04\x0b":
-            mode, position, angle = data[2:]
-            if (mode, position, angle) == (0, 0, 0) or (
+            mode, angle, position = data[2:]
+            if (mode, angle, position) == (0, 0, 0) or (
                 mode == 1 and position in (1, 2) and angle in (1, 3, 6)
             ):
                 self.snore_angle = angle
-            elif not (mode == 2 and position == 1 and angle in (1, 2)):
+            elif not (mode == 2 and angle == 1 and position in (1, 2)):
                 raise ValueError("Invalid Sinca anti-snore setting")
         else:
             self._control(data, now_ms, notify)

@@ -130,7 +130,7 @@ def test_snapshot_holds_refresh_and_release_in_report_order(instant: int) -> Non
         ("preset_flat", "flat"),
         ("button:motionbed_preset_stop", "preset_stop"),
         ("memory_program_2", "save_2"),
-        ("switch:motionbed_light=on", "light_0"),
+        ("switch:motionbed_light=on", "light_1"),
     ):
         assert writes(name) == [(0, REPORT[action])]
     for end, deadline in (("expire", 2000), ("stop", 1375)):

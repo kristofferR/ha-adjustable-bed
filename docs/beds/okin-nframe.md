@@ -690,8 +690,8 @@ from the selected handset table; see
 | Memory 2 | `0x00002000` | `04 02 00 00 20 00` | `E5 FE 16 00 00 20 00 E6` |
 | Wave massage | `0x80000000` | `04 02 80 00 00 00` | `E5 FE 16 80 00 00 00 86` |
 | Head massage | `0x00000800` | `04 02 00 00 08 00` | `E5 FE 16 00 00 08 00 FE` |
-| Foot massage | `0x00000400` | `04 02 00 00 04 00` | `E5 FE 16 00 00 04 00 02` |
-| Massage off | `0x02000000` | `04 02 02 00 00 00` | `E5 FE 16 02 00 00 00 04` |
+| Foot massage | `0x00400000` | `04 02 00 40 00 00` | `E5 FE 16 00 40 00 00 C6` |
+| Massage off | `0x00000400` | `04 02 00 00 04 00` | `E5 FE 16 00 00 04 00 02` |
 | Under-bed light toggle | `0x00020000` | `04 02 00 02 00 00` | `E5 FE 16 00 02 00 00 04` |
 | STOP / release | `0x00000000` | `04 02 00 00 00 00` | `E5 FE 16 00 00 00 00 06` |
 
@@ -5624,8 +5624,8 @@ Flat, Zero-G and Memory A/B recall and programming use separate explicit actions
 Repeated recalls always recall. **Stop preset** sends the distinct preset-stop
 frame that Android sends on a second same-preset tap. Global Stop sends manual
 STOP and preset STOP, so it covers either class of movement. The **Bed light**
-switch sends the app's light parameter 1 for on and 0 for off; which one the
-bed treats as on still needs testing.
+switch sends light parameter 1 for on and 0 for off, the order of the app's own
+button. Not tried on a real bed.
 
 Android shares a last-button/count toggle between presets, lights and phone
 flashlight. An initial memory long-save retains count -1, so the next same-slot

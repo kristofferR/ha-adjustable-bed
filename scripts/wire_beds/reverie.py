@@ -206,8 +206,8 @@ class LinearGatt(Motion):
             if mode in range(4, 8):
                 self.stop(now_ms)
                 self.levels = self.memory[mode - 3].copy()
-            elif mode in range(84, 88):
-                self.memory[mode - 83] = self.levels.copy()
+            elif mode in range(0x84, 0x88):
+                self.memory[mode - 0x83] = self.levels.copy()
                 return b""
             elif mode in {1, 2, 3}:
                 self.stop(now_ms)
