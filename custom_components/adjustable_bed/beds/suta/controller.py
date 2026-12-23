@@ -42,6 +42,7 @@ from ...profiles.suta import (
 )
 from ...state_keys import UNDER_BED_LIGHTS_ON, massage_intensity
 from ..base import CONTROLLER_GESTURE_RELEASE, BedController
+from ..cancellation import attempt_all, settled
 from ..catalog_buttons import Kind, catalog_button, unique_buttons
 from ..entity_specs import (
     ControllerButtonSpec,
@@ -786,24 +787,17 @@ class SutaController(BedController):
         if command is None or self._link is not link:
             return
 
-        async def release() -> None:
-            await self._schedule(link, command, "", asyncio.Event())
+        async def stop(index: int) -> None:
+            await asyncio.sleep((command.interval_ms if index else command.delay_ms) / 1000)
+            await self._send(link, codec.text(command.text), asyncio.Event())
 
-        task = asyncio.create_task(release())
-        interrupted = False
-        while not task.done():
-            try:
-                await asyncio.shield(task)
-            except asyncio.CancelledError:
-                interrupted = True
-            except Exception:
-                break
-        task.result()
-        if (context := current_command_context()) is not None:
-            context.cleanup_stop_sent = True
-            self._cleanup_context = context
-        if interrupted:
-            raise asyncio.CancelledError
+        async def release() -> None:
+            await attempt_all(partial(stop, index) for index in range(command.count))
+            if (context := current_command_context()) is not None:
+                context.cleanup_stop_sent = True
+                self._cleanup_context = context
+
+        await settled(release())
 
     def on_gesture_release(self) -> None:
         self._gesture_released = True

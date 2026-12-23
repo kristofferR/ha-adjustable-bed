@@ -11,6 +11,7 @@ from unittest.mock import AsyncMock, MagicMock
 from zoneinfo import ZoneInfo
 
 import pytest
+from bleak.exc import BleakError
 
 from custom_components.adjustable_bed.beds.hjbed import controller as bed
 from custom_components.adjustable_bed.beds.hjbed.catalog import ACTIONS, MUSIC_ACTIONS, PRODUCTS
@@ -832,6 +833,14 @@ async def test_both_cleanup_attempts_right_even_if_left_release_fails(coordinato
     with pytest.raises(ConnectionError, match="left release failed"), c.side_scope("both"):
         await c.hold_control("hjbed_head_up", 400)
     assert written(coordinator)[-2:] == ["6e01006edd", "6e01016ede"]
+
+
+async def test_stop_on_both_sides_reaches_the_right_even_if_the_left_write_fails(coordinator, clocked):
+    c = controller(coordinator, "dream_orange")
+    coordinator.client.write_gatt_char.side_effect = [BleakError("lost"), None]
+    with pytest.raises(BleakError, match="lost"), c.side_scope("both"):
+        await c.stop_all()
+    assert written(coordinator) == ["6e01006edd", "6e01016ede"]
 
 
 @pytest.mark.parametrize("latency, cadence", [(0.04, 0.1), (0.16, 0.2)])

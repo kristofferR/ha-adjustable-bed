@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+from functools import partial
 from typing import TYPE_CHECKING
 
 from ...codec import jiecang as codec
@@ -28,6 +29,7 @@ from ...profiles.jiecang import (
     preset_command,
 )
 from ..base import BedController, ProfileExecution
+from ..cancellation import attempt_all
 from ..entity_specs import MotorControlSpec
 
 if TYPE_CHECKING:
@@ -125,10 +127,19 @@ class JiecangProfileController(ProfileExecution[JiecangProfile], BedController):
         cancel = asyncio.Event() if cleanup else self._coordinator.cancel_command
         loop = asyncio.get_running_loop()
         started = loop.time()
-        for offset, command in schedule:
+
+        async def send(offset: float, command: bytes) -> bool:
             if await self._pause(offset - (loop.time() - started) * 1000, cancel):
                 return False
             await self.write_command(command, cancel_event=cancel)
+            return True
+
+        if cleanup:
+            await attempt_all(partial(send, *frame) for frame in schedule)
+            return True
+        for frame in schedule:
+            if not await send(*frame):
+                return False
         return not cancel.is_set()
 
     async def _tap(self, command: bytes, tap: Tap) -> None:

@@ -681,6 +681,10 @@ class KaidiController(BedController):
             count = self.leased_hold_ms(count * delay) // delay
 
         client = self.client
+        # A Stop during the handshake ends the command before it has moved anything.
+        await self._ensure_session_ready()
+        if self.client is not client:
+            raise ConnectionError("Command belongs to a previous BLE connection")
 
         async def release() -> None:
             if self.client is not client:

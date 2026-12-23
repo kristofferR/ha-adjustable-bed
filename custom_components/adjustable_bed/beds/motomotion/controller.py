@@ -32,6 +32,7 @@ from ...controller_state import StateKey
 from ...profiles.motomotion import Profile
 from ..base import CONTROLLER_GESTURE_RELEASE, BedController, require_controller
 from ..builder import BuildContext
+from ..cancellation import attempt_all
 from ..catalog_buttons import EXTRA_KEY, Kind, catalog_button, unique_buttons
 from ..entity_specs import (
     ControllerButtonSpec,
@@ -730,8 +731,8 @@ class MotoMotionController(BedController):
             if "MOTOA" in self.profile.name
             else ascii_command(0, self._parameter())
         )
-        for _ in range(3):
-            await self.write_command(frame, cancel_event=asyncio.Event())
+        stop = partial(self.write_command, frame, cancel_event=asyncio.Event())
+        await attempt_all((stop, stop, stop))
 
     async def _move(self, axis: str, direction: str) -> None:
         await self.hold_control(f"motomotion_{axis}_{direction}", 1000)

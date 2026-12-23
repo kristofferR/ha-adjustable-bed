@@ -1099,6 +1099,27 @@ async def test_native_both_movement_and_stop_emit_both_source_side_modes(hass, c
     client.is_connected = False
 
 
+async def test_stop_reaches_every_base_an_action_can_name(hass, clock):
+    from unittest.mock import patch
+
+    inner, ctrl = native_runtime(hass, layout="BTRM")
+    client = inner.client
+    with patch.object(inner, "async_ensure_connected", AsyncMock(return_value=True)):
+        await inner.async_execute_controller_command(
+            lambda c: c.press("head_up", mode=1, duration_ms=1)
+        )
+        assert client.write_gatt_char.await_args_list[-1].args[1].hex() == "6e01016ede"
+        client.write_gatt_char.reset_mock()
+        await inner.async_stop_command()
+    assert [call.args[1].hex() for call in client.write_gatt_char.await_args_list] == [
+        "6e01006edd",
+        "6e01016ede",
+        "6e01026edf",
+    ]
+    inner._cancel_disconnect_timer()
+    client.is_connected = False
+
+
 async def test_paired_rejected_input_is_a_query_result_without_stop(hass, clock):
     from unittest.mock import patch
 

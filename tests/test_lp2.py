@@ -12,6 +12,7 @@ from custom_components.adjustable_bed.alarm import AlarmRequest
 from custom_components.adjustable_bed.beds.richmat_classic import lp2
 from custom_components.adjustable_bed.beds.richmat_classic.protocol import Worker
 from custom_components.adjustable_bed.beds.richmat_classic.transport import Transport
+from custom_components.adjustable_bed.errors import BedCommandFailedError
 from tests.test_lp2_vectors import vectors
 
 
@@ -719,3 +720,49 @@ def test_the_music_lock_tap_is_refused_and_the_lock_long_press_kept():
     with pytest.raises(ValueError):
         ctrl.validate_action(1)
     ctrl.validate_action(1, long=True)
+
+
+async def test_stop_reaches_the_base_a_service_call_moved(hass, clock):
+    """An action names its base for one call only, so Stop cannot tell which one moves."""
+    from unittest.mock import patch
+
+    from bleak.exc import BleakError
+    from pytest_homeassistant.common import MockConfigEntry
+
+    from custom_components.adjustable_bed.coordinator import AdjustableBedCoordinator
+
+    ctrl, mocked = controller("BTRM")
+    entry = MockConfigEntry(
+        domain="adjustable_bed",
+        data={
+            **mocked.entry.data,
+            "address": "AA:BB:CC:DD:EE:01",
+            "bed_type": "richmat_classic_apps",
+            "name": "Bed",
+            "disable_angle_sensing": True,
+        },
+    )
+    entry.add_to_hass(hass)
+    coordinator = AdjustableBedCoordinator(hass, entry)
+    coordinator._client, coordinator._controller = mocked.client, ctrl
+    mocked.client.disconnect = AsyncMock()
+    ctrl._coordinator = coordinator
+    write = mocked.client.write_gatt_char
+
+    async def lose_release(_char, data, **_kwargs):
+        if data.hex() == "6e01016ede":
+            raise BleakError("lost")
+
+    write.side_effect = lose_release
+    with patch.object(coordinator, "async_ensure_connected", AsyncMock(return_value=True)):
+        with pytest.raises(BedCommandFailedError):
+            await coordinator.async_execute_controller_command(
+                lambda c: c.execute_action(6, mode=1, hold_ms=1)
+            )
+        assert packets(mocked)[-1] == "6e01016ede"
+        write.reset_mock(side_effect=True)
+        await coordinator.async_stop_command()
+    # The base that missed its release gets one now.
+    assert packets(mocked) == ["6e01006edd", "6e01016ede", "6e01026edf"]
+    mocked.client.is_connected = False
+    await coordinator.async_shutdown()

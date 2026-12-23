@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 from collections.abc import Awaitable, Callable, Mapping
 from dataclasses import dataclass, replace
+from functools import partial
 from typing import TYPE_CHECKING, Final
 
 from bleak.backends.characteristic import BleakGATTCharacteristic
@@ -34,6 +35,7 @@ from ...errors import BedNotConnectedError, invalid
 from ...profiles import symphony as app
 from ..base import BedController, require_controller
 from ..builder import BuildContext
+from ..cancellation import attempt_all, settled
 from ..catalog_buttons import Kind, catalog_button
 from ..entity_specs import (
     ControllerButtonSpec,
@@ -63,6 +65,8 @@ NUS_NOTIFY = "6e400003-b5a3-f393-e0a9-e50e24dcca9e"
 INFORMATION = "0000180a-0000-1000-8000-00805f9b34fb"
 FIRMWARE = "00002a26-0000-1000-8000-00805f9b34fb"
 PROTOCOL = "00002a27-0000-1000-8000-00805f9b34fb"
+# Milliseconds from the end of the move, and the frames due then.
+type Releases = tuple[tuple[int, tuple[bytes, ...]], ...]
 
 
 @dataclass
@@ -267,37 +271,25 @@ class SymphonyController(KeesonController):
         )
 
     async def _cleanup(
-        self, release: tuple[int, tuple[bytes, ...]], generation: int, client: BleakClient | None
+        self, releases: Releases, generation: int, client: BleakClient | None
     ) -> None:
-        async def send() -> None:
-            delay, frames = release
-            if delay:
-                await asyncio.sleep(delay / 1000)
-            failure: Exception | None = None
-            for frame in frames:
-                if generation != self._generation or not self._ready or self.client is not client:
-                    return
-                try:
-                    await self.write_command(frame, cancel_event=asyncio.Event())
-                except Exception as error:
-                    failure = failure or error
-            if failure is not None:
-                raise failure
+        loop = asyncio.get_running_loop()
+        started = loop.time()
+
+        async def send(delay_ms: int, frame: bytes) -> None:
+            if delay_ms:
+                await asyncio.sleep(max(0, started + delay_ms / 1000 - loop.time()))
+            if generation != self._generation or not self._ready or self.client is not client:
+                raise BedNotConnectedError  # The bed did not get all of its Stop.
+            await self.write_command(frame, cancel_event=asyncio.Event())
 
         # The scheduler lane remains owned until this captured release ends.
-        task = asyncio.create_task(send())
-        interrupted = False
-        while not task.done():
-            try:
-                await asyncio.shield(task)
-            except asyncio.CancelledError:
-                interrupted = True
-        task.result()
-        if interrupted:
-            raise asyncio.CancelledError
+        await settled(
+            attempt_all(partial(send, delay, frame) for delay, frames in releases for frame in frames)
+        )
 
     async def _hold_frame(
-        self, frame: bytes, duration_ms: int, release: tuple[int, tuple[bytes, ...]]
+        self, frame: bytes, duration_ms: int, releases: Releases
     ) -> None:
         self._admit()
         event, generation, client = self._coordinator.cancel_command, self._generation, self._link
@@ -311,7 +303,7 @@ class SymphonyController(KeesonController):
             if not budget.expired():
                 raise
         finally:
-            await self._cleanup(release, generation, client)
+            await self._cleanup(releases, generation, client)
 
     @property
     def held_control_options(self) -> tuple[str, ...]:
@@ -330,19 +322,10 @@ class SymphonyController(KeesonController):
         self.validate_hold_control(control, duration_ms)
         axis, direction = control.rsplit("_", 1)
         side = self._side()
-        wire = (
-            "P2"
-            if self.app.product.value == 13 and axis == "elevation"
-            else "P2"
-            if axis == "head_foot_lift" and self.app.sonic
-            else "P3"
-            if axis == "head_foot_lift"
-            else self.app.position_wire
-        )
         await self._hold_frame(
             app.movement(self.app, axis, direction == "up", side),
             self.leased_hold_ms(duration_ms),
-            app.stops(self.app, side, wire=wire),
+            app.releases(self.app, side, (axis,)),
         )
 
     async def _move_motor(self, motor: str, direction: bool | None) -> None:
@@ -373,11 +356,8 @@ class SymphonyController(KeesonController):
         )
 
     async def stop_all(self) -> None:
-        await self._cleanup(app.stops(self.app, self._side()), self._generation, self._link)
-        if self.app.product.value == 13 and self.app.position_wire != "P2":
-            await self._cleanup(
-                app.stops(self.app, self._side(), wire="P2"), self._generation, self._link
-            )
+        releases = app.releases(self.app, self._side(), self.app.product.axes)
+        await self._cleanup(releases, self._generation, self._link)
 
     async def recall(self, name: str, *, save: bool = False) -> None:
         self._admit()
@@ -392,7 +372,7 @@ class SymphonyController(KeesonController):
             try:
                 await self.write_command(frame)
             finally:
-                await self._cleanup(app.stops(self.app, side), generation, client)
+                await self._cleanup((app.stops(self.app, side),), generation, client)
 
     async def _preset(self, preset: str) -> None:
         await self.recall(preset)

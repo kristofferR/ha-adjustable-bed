@@ -19,7 +19,7 @@ from ...errors import failed, invalid
 from ...profiles.air_pedic import Profile
 from ...profiles.kingsdown import FIRMNESS_PRESETS, MAX_FIRMNESS, MIN_FIRMNESS
 from ..base import BedController, require_controller
-from ..cancellation import cancellable, settled
+from ..cancellation import attempt_all, cancellable, settled
 from ..entity_specs import (
     ControllerButtonSpec,
     ControllerNumberSpec,
@@ -368,9 +368,12 @@ class Pump(Link):
         return True
 
     async def _stop(self, owner: Owner, *sides: Side) -> None:
-        for side in sides:
-            frame = wire.anm(_PORTS, wire.STOP, side)
-            await self.transmit(owner, wire.ANM_WRITE, frame, cleanup=True)
+        await attempt_all(
+            partial(
+                self.transmit, owner, wire.ANM_WRITE, wire.anm(_PORTS, wire.STOP, side), cleanup=True
+            )
+            for side in sides
+        )
         self._reservation.side = None
         self._state("idle")
 

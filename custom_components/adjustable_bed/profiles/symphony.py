@@ -6,7 +6,7 @@ app's dispatch domain. It does not assert hardware compatibility for every cell.
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Final, Literal
@@ -235,6 +235,14 @@ class SymphonyProfile:
     def sonic(self) -> bool:
         return self.selector in (8, 9)
 
+    def movement_wire(self, axis: str) -> Wire:
+        """The format that moves one axis: two of them don't follow the page's own."""
+        if axis == "elevation" and self.product.value == 13:
+            return "P2"
+        if axis == "head_foot_lift":
+            return "P2" if self.sonic else "P3"
+        return self.position_wire
+
     @property
     def presets(self) -> tuple[str, ...]:
         if self.product.page == "st800":
@@ -272,7 +280,7 @@ def encode_word(wire: Wire, word: int, side: int = 0) -> bytes:
 def movement(profile: SymphonyProfile, axis: str, up: bool, side: int) -> bytes:
     if axis not in (*profile.product.axes, *(("head_foot",) if profile.product.combined else ())):
         raise ValueError(f"The selected product has no {axis} control")
-    wire = profile.position_wire
+    wire = profile.movement_wire(axis)
     masks = {
         "head": 1,
         "feet": 4,
@@ -293,8 +301,6 @@ def movement(profile: SymphonyProfile, axis: str, up: bool, side: int) -> bytes:
     if profile.product.page == "split_p3":
         masks["elevation"] = 64
     mask = masks[axis] * (1 if up else 2)
-    if axis == "head_foot_lift":
-        wire = "P2" if profile.sonic else "P3"
     return encode_word(wire, mask, side if profile.product.page in ("split_p1", "split_p3") else 0)
 
 
@@ -308,6 +314,18 @@ def stops(
     return (100 if selected == "P3" or split else 300), (
         encode_word(selected, 0, side if split else 0),
     )
+
+
+def releases(
+    profile: SymphonyProfile, side: int, axes: Iterable[str]
+) -> tuple[tuple[int, tuple[bytes, ...]], ...]:
+    """What ends a move of these axes, soonest first.
+
+    The app releases every motor with its page's one STOP, also the two that it
+    moves in another format. Those get that format's zero frame as well.
+    """
+    wires = dict.fromkeys((profile.position_wire, *map(profile.movement_wire, axes)))
+    return tuple(sorted(stops(profile, side, wire=wire) for wire in wires))
 
 
 def preset(profile: SymphonyProfile, name: str, side: int, *, save: bool = False) -> bytes:

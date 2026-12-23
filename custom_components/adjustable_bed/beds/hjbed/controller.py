@@ -21,6 +21,7 @@ from ...profiles.richmat import HJBED, RichmatProfile
 from ...state_keys import MASSAGE_TIMER_MINUTES
 from ..base import CONTROLLER_GESTURE_RELEASE, BedController, ProfileExecution, require_controller
 from ..builder import BuildContext
+from ..cancellation import attempt_all
 from ..catalog_buttons import (
     Kind,
     catalog_button,
@@ -772,18 +773,18 @@ class HJBedController(ProfileExecution[RichmatProfile], BedController):
         if CONTROLLER_GESTURE_RELEASE.get():
             return
         session = self._current_session()
-        if self.command_side == "both":
-            for side in (0,) if session.single else (0, 1):
-                await self._send(
-                    function("deviceFunctionItemStop", 110, side, session.single),
-                    session,
-                    asyncio.Event(),
-                )
-            return
-        await self._send(
-            function("deviceFunctionItemStop", 110, self._side(), session.single),
-            session,
-            asyncio.Event(),
+        if self.command_side != "both":
+            sides = (self._side(),)
+        else:
+            sides = (0,) if session.single else (0, 1)
+        await attempt_all(
+            partial(
+                self._send,
+                function("deviceFunctionItemStop", 110, side, session.single),
+                session,
+                asyncio.Event(),
+            )
+            for side in sides
         )
 
     async def preset_flat(self) -> None:
