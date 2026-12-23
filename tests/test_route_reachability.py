@@ -722,6 +722,40 @@ def _richmat_product_rows(
     return rows
 
 
+def richmat_early_cases() -> Iterator[Case]:
+    """Every distinct key row of the five early Richmat apps, on each connection it works on."""
+    from custom_components.adjustable_bed.codec import richmat as codec
+    from custom_components.adjustable_bed.profiles import richmat_early as early
+    from custom_components.adjustable_bed.profiles.richmat_early_data import ROWS
+
+    apps = {app.letter: key for key, app in early.APPS.items()}
+    for letters, codes, _keys in ROWS:
+        app, layout = apps[letters[0]], codes.split()[0]
+        for link in ("bare", "framed") if early.APPS[app].framed else ("bare",):
+            keys = early.remote(app, layout, nordic=link == "bare")
+            if not keys:
+                continue
+            commands = {
+                **{f"{axis}:{way}": code for axis, pair in keys.axes.items()
+                   for way, code in zip(("up", "down"), pair, strict=True)},
+                **{f"{name}:recall": preset.recall.code for name, preset in keys.presets.items()},
+                **{f"{name}:save": preset.save.code for name, preset in keys.presets.items() if preset.save},
+                **{name: command.code for name, command in keys.buttons.items()},
+                **{f"{minutes} minutes": code for minutes, code in keys.timers.items()},
+            }
+            yield Case(
+                "richmat_early", f"{app}:{layout}:{link}",
+                scenario(
+                    "richmat_classic_apps:apprmcontrol:V4RM:" + link,
+                    protocol_variant=app, entry_data={"product_type": layout},
+                ),
+                {
+                    name: codec.encode("nordic", code) if link == "bare" else codec.frame(codec.BED, 1, 0, code)
+                    for name, code in commands.items() if code is not None
+                },
+            )
+
+
 def richmat_remote_app_cases() -> Iterator[Case]:
     """Every different remote of SleepMor and 朗乐福, framed and with its own Nordic keys."""
     from custom_components.adjustable_bed.codec import richmat as codec
@@ -1321,6 +1355,90 @@ def cnzxa_cases() -> Iterator[Case]:
         yield Case("cnzxa", sid, setup, rows)
 
 
+def relax_remote_cases() -> Iterator[Case]:
+    """Each distinct motor and page layout of the three reports' model tables."""
+
+    def frame(code: int, value: int = 0, kind: int = 1) -> bytes:
+        return bytes((kind,)) + code.to_bytes(2, "little") + value.to_bytes(4, "little")
+
+    for bed_type, report in json.loads((FIXTURES / "relax_remote.json").read_text()).items():
+        seen: set[str] = set()
+        for number, row in report["models"].items():
+            layout = json.dumps({key: value for key, value in row.items() if key != "name"})
+            if layout in seen:
+                continue
+            seen.add(layout)
+            rows: dict[str, Frames] = {"stop": frame(1)}
+            for up, down, stop in row["axes"]:
+                rows |= {f"{code:04x}": frame(code) for code in (up, down)}
+                if bed_type != "cheers_relax" or row["screen"] == "Four":
+                    rows[f"{stop:04x}"] = frame(stop)
+            for code in row["codes"]:
+                command, value = code if isinstance(code, list) else (code, 0)
+                rows[f"{command:04x}:{value}"] = frame(command, value)
+            if row.get("led"):
+                rows |= {"level": frame(0x501, 0xFFFFFF7F), "save": frame(0x50F, 0xFFFFFFFF)}
+            if row.get("led") or [0x501, 0xFFFFFF80] in row["codes"]:
+                rows |= {"light time": frame(0x1101, 10, 3)}
+            if row.get("clocks"):
+                rows |= {f"clock {code:04x}": frame(code) for code in (0x412, 0x415)}
+                rows |= {
+                    "wake clock": frame(0x411, 0x0104),
+                    "sleep clock": frame(0x414, 0x0103),
+                }
+            if row.get("password"):
+                rows |= {
+                    "enter password": frame(0xF000, 123456, 3),
+                    "change password": frame(0xF002, 123456, 3),
+                }
+            yield Case(
+                "relax_remote",
+                f"{bed_type}:{number}",
+                scenario(bed_type, protocol_variant=number, receiver_options={}),
+                rows,
+                family_actions=_relax_remote_actions,
+            )
+
+
+def _relax_remote_actions(controller: Any) -> Iterator[Operation]:
+    """Massage settings together, ``set_alarm``'s clocks and the password action."""
+    from datetime import timedelta
+
+    from homeassistant.util import dt as dt_util
+
+    from custom_components.adjustable_bed.alarm import AlarmRequest
+
+    if controller.supports_massage_timer:
+        # The mode, timer and strength entities, in every combination.
+        for zone, modes in controller.profile.page.massage.items():
+            for mode in range(1, len(modes) + 1):
+                yield f"{zone} mode {mode}", functools.partial(controller.massage_mode, zone, mode)
+                for minutes in controller.massage_timer_options:
+                    yield f"{minutes} min", functools.partial(controller.set_massage_timer, minutes)
+            for force in (1, 2, 3):
+                yield f"{zone} {force}", functools.partial(controller.massage_force, zone, force)
+    if controller.profile.clocks:
+        now = dt_util.now()
+        ring = now + timedelta(hours=1)
+        for slot in (1, 2):
+            for enabled in (True, False):
+                request = AlarmRequest(
+                    enabled=enabled, hour=ring.hour, minute=ring.minute,
+                    weekdays=(ring.weekday(),), slot=slot, reference_time=now,
+                    wake_action="backrest" if slot == 1 else "none", massage=slot == 1,
+                )
+                yield (
+                    f"clock {slot} {enabled}",
+                    functools.partial(controller.configure_alarm, request),
+                )
+    if controller.profile.password:
+        for change in (False, True):
+            yield (
+                f"password change={change}",
+                functools.partial(controller.send_password, "123456", change=change),
+            )
+
+
 def smart_air_bed_cases() -> Iterator[Case]:
     """Every distinct pressure layout exercises the selected side and chamber."""
     from custom_components.adjustable_bed.codec import smart_air_bed as codec
@@ -1494,6 +1612,60 @@ def heka_cases() -> Iterator[Case]:
             {f"V{i:04d} {VECTORS[i-1][0]}": bytes.fromhex(VECTORS[i-1][2]) for i in ids},
             family_actions=_heka_actions,
         )
+
+
+def _zleep_actions(controller: Any) -> Iterator[Operation]:
+    """Position targets, alarms and the live-link reads, which no entity operation runs here."""
+    from datetime import UTC, datetime
+
+    from custom_components.adjustable_bed.alarm import AlarmRequest
+
+    yield "read settings", controller.async_refresh_diagnostics
+    yield "refresh", controller.async_refresh_diagnostics
+    if controller.supports_motor_control:
+        for axis in ("back", "legs", "lumbar"):
+            yield f"position:{axis}", lambda a=axis: controller.set_motor_position(a, 30)
+    capability = controller.alarm_capability
+
+    async def alarm(day: int, hour: int, **fields: Any) -> None:
+        await controller.configure_alarm(AlarmRequest(
+            hour=7, minute=30, reference_time=datetime(2026, 1, 4 + day, hour, tzinfo=UTC), **fields,
+        ))
+
+    for side in capability.mattress_sides or (None,):
+        weekly = {"enabled": True, "weekdays": (0, 1, 2, 3, 4), "mattress_side": side}
+        for slot in range(1, 6):
+            action = {"zero_g": "zero_g", "wave": "breath"}.get(next(iter(capability.wake_actions), ""), "none")
+            yield f"alarm:{side}:{slot}", lambda w=weekly, s=slot, a=action: alarm(2, 20, slot=s, wake_action=a, **w)
+        yield f"alarm off:{side}", lambda s=side: alarm(2, 20, enabled=False, slot=1, mattress_side=s)
+        for action in capability.wake_actions:
+            yield f"alarm:{side}:{action}", lambda w=weekly, a=action: alarm(2, 20, slot=1, wake_action=a, **w)
+        # Bed: Tuesday evening. Mattress: Tuesday morning. Pillow: Saturday evening.
+        for day, hour, action in ((2, 20, "zero_g"), (2, 6, "wave"), (6, 20, "none")):
+            if action in (*capability.wake_actions, "none"):
+                yield f"alarm once:{side}:{action}", lambda d=day, h=hour, a=action, s=side: alarm(
+                    d, h, enabled=True, slot=1, wake_action=a, mattress_side=s
+                )
+
+
+def zleep_cases() -> Iterator[Case]:
+    """Every message each product's pages send, except one-sided refreshes and serial numbers."""
+    from custom_components.adjustable_bed.profiles.zleep import PROFILES
+    from tests.zleep_vectors import FRAMES
+
+    for sid in scenario_ids("zleep"):
+        setup = scenario(sid)
+        profile = PROFILES[setup.protocol_variant]
+        rows = {
+            label: frame.encode() + b"\r\n"
+            for label, (models, frame) in FRAMES.items()
+            if profile.key in models.split(",")
+            # A frozen instant; tests/test_zleep.py sets the clock.
+            and not label.endswith(("_time", "_timezone_utc2"))
+            # The app reads one side while its page shows one. Home Assistant shows both.
+            and not (len(profile.sides) == 2 and label.startswith(("mat_left_refresh", "mat_right_refresh")))
+        }
+        yield Case("zleep", profile.key, setup, rows, family_actions=_zleep_actions)
 
 
 def ormatek_smartbed_cases() -> Iterator[Case]:
@@ -1760,6 +1932,7 @@ def fitbed_cases() -> Iterator[Case]:
 
 
 FAMILIES: tuple[Callable[[], Iterator[Case]], ...] = (
+    richmat_early_cases,
     richmat_ascii_cases,
     glamour_cases,
     fitbed_cases,
@@ -1784,11 +1957,13 @@ FAMILIES: tuple[Callable[[], Iterator[Case]], ...] = (
     cheers_z_series_cases,
     pmt_cases,
     cnzxa_cases,
+    relax_remote_cases,
     smart_air_bed_cases,
     intex_cases,
     smartlife_cases,
     alya_cases,
     heka_cases,
+    zleep_cases,
     axisdrive_cases,
     sleeptone_cases,
     mlily_remote_cases,
@@ -1825,6 +2000,8 @@ async def unreached(case: Case) -> tuple[list[str], list[str]]:
     if case.family == "cnzxa":
         # Remove only the changing sequence/checksum header, retaining option and body.
         sent = {packet[7:] for packet in sent}
+    if case.family == "relax_remote":
+        sent = {packet[1:] for packet in sent}  # The serial counts on.
     if case.family == "homelink":
         from scripts.wire_beds.homelink import command
 

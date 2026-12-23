@@ -34,6 +34,7 @@ from ._hints import (
     ManufacturerHint,
     Matcher,
     NameHint,
+    ServiceDataHint,
     ServiceHint,
 )
 
@@ -49,6 +50,7 @@ __all__ = [
     "first_pass",
     "manifest_matchers",
     "service_bed_types",
+    "started_by_foreign_service_data",
 ]
 
 
@@ -64,8 +66,8 @@ def _families() -> dict[str, tuple[Hint, ...]]:
 HINTS_BY_FAMILY: Mapping[str, tuple[Hint, ...]] = _families()
 _ALL_HINTS: tuple[Hint, ...] = tuple(hint for hints in HINTS_BY_FAMILY.values() for hint in hints)
 
-# Manifest order: service UUIDs, then manufacturer records, then local names.
-_KIND_ORDER = ("service_uuid", "manufacturer_id", "local_name")
+# Manifest order: service UUIDs and data, then manufacturer records, then local names.
+_KIND_ORDER = ("service_uuid", "service_data_uuid", "manufacturer_id", "local_name")
 
 
 def _identity(matcher: Matcher) -> tuple[int, str, int | str, str]:
@@ -158,6 +160,10 @@ class FirstPass:
         """Whether a service UUID hint for this bed type matched."""
         return self._matched(ServiceHint, bed_type)
 
+    def service_data(self, bed_type: str) -> bool:
+        """Whether a service data hint for this bed type matched."""
+        return self._matched(ServiceDataHint, bed_type)
+
     def manufacturer(self, bed_type: str) -> bool:
         """Whether a manufacturer data hint for this bed type matched."""
         return self._matched(ManufacturerHint, bed_type)
@@ -175,6 +181,9 @@ def advertisement(service_info: BluetoothServiceInfoBleak) -> Advertisement:
         manufacturer_data=service_info.manufacturer_data or {},
         local_name=advertised_local_name(service_info),
         device_name=getattr(getattr(service_info, "device", None), "name", None),
+        service_data_uuids=frozenset(
+            str(uuid).lower() for uuid in getattr(service_info, "service_data", None) or ()
+        ),
     )
 
 
@@ -186,6 +195,18 @@ def first_pass(service_info: BluetoothServiceInfoBleak) -> FirstPass:
     """
     adv = advertisement(service_info)
     return FirstPass(tuple(hint for hint in _ALL_HINTS if hint.matches(adv)))
+
+
+def started_by_foreign_service_data(service_info: BluetoothServiceInfoBleak, bed_type: str) -> bool:
+    """Whether only another bed type's service data record started this discovery."""
+    adv = advertisement(service_info)
+    if not any(isinstance(hint, ServiceDataHint) and hint.matches(adv) for hint in _ALL_HINTS):
+        return False
+    return all(
+        isinstance(hint, ServiceDataHint) and bed_type not in hint.bed_types
+        for hint in _ALL_HINTS
+        if (hint.starts_discovery(adv) if isinstance(hint, NameHint) else hint.matches(adv))
+    )
 
 
 def service_bed_types(service_uuids: Iterable[str]) -> frozenset[str]:

@@ -4,6 +4,8 @@ from ...codec.richmat import TRANSPORTS
 from ...profiles import axisdrive, dreamlab, homezone, maxprime, svenson, tss_remote
 from ...profiles.lp2 import scan_matches as lp2_matches
 from ...profiles.richmat import CLASSIC_TRANSPORTS
+from ...profiles.richmat_early import APPS as EARLY_APPS
+from ...profiles.richmat_early import layouts_for_name
 from ...profiles.richmat_resource_apps import APPS, scan_matches
 from .models import MODEL_CHOICES
 
@@ -28,6 +30,7 @@ def matching_apps(name: str | None, service_uuids: tuple[str, ...] = ()) -> tupl
             else upper.startswith(_PREFIXES) or upper[:4] in layouts
         )
     )
+    matches = (*matches, *(app for app in EARLY_APPS if layouts_for_name(app, name)))
     if svenson.layouts_for_name(name) and svenson.RECEIVER_SERVICES.intersection(service_uuids):
         matches = (*matches, svenson.APP)
     if dreamlab.scan_matches(name) and any(

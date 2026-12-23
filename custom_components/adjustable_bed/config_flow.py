@@ -557,6 +557,7 @@ from .detection import (
     is_mac_like_name,
     resolve_bed_type_choice,
 )
+from .discovery_hints import started_by_foreign_service_data
 from .discovery_log import async_get_discovery_log
 from .discovery_settings import (
     async_is_discovery_disabled,
@@ -625,7 +626,7 @@ from .profile_migration import (
 from .profiles import aeroflex as aeroflex_profile
 from .profiles import cheers_smart_bed as cheers
 from .profiles import ergoguest as ergoguest_app
-from .profiles import gmmotors_302, lp_control, sealy_smart_life, svenson
+from .profiles import gmmotors_302, lp_control, relax_remote, sealy_smart_life, svenson
 from .profiles import langjue as langjue_app
 from .profiles.axisdrive import is_axisdrive
 from .profiles.harlequin import receiver_advertisement as harlequin_receiver_advertisement
@@ -4207,7 +4208,27 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                     right[key] = copy.deepcopy(left[key])
         if left.get(CONF_BED_TYPE) == BED_TYPE_LANGJUE:
             self._stage_langjue_right_layout(right, saved_right)
+        if left.get(CONF_BED_TYPE) in relax_remote.MODELS:
+            self._stage_relax_remote_right_model(right, saved_right)
         return right
+
+    def _stage_relax_remote_right_model(
+        self, right: dict[str, Any], saved: Mapping[str, Any]
+    ) -> None:
+        """Use the right receiver's saved or advertised model, never the left one's."""
+        bed_type = right[CONF_BED_TYPE]
+        variant = saved.get(CONF_PROTOCOL_VARIANT) if saved.get(CONF_BED_TYPE) == bed_type else None
+        if relax_remote.model(bed_type, variant) is None:
+            info = bluetooth.async_last_service_info(
+                self.hass, saved[CONF_ADDRESS], connectable=False
+            )
+            variant = str(relax_remote.advertised(info.manufacturer_data)) if info else None
+        right.pop(CONF_PROTOCOL_VARIANT, None)
+        if relax_remote.model(bed_type, variant) is not None:
+            right[CONF_PROTOCOL_VARIANT] = variant
+            profile = setup_profile(bed_type)
+            assert profile is not None
+            right.update(profile.settled(right))
 
     def _stage_langjue_right_layout(
         self, right: dict[str, Any], saved: Mapping[str, Any],
@@ -4288,6 +4309,8 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             and self._switch_back_right is None
             and right.get(CONF_PRODUCT_TYPE) is None
         ):
+            return "each_receiver", names
+        if bed_type in relax_remote.MODELS and CONF_PROTOCOL_VARIANT not in right:
             return "each_receiver", names
         setups = {SIDE_LEFT: left, SIDE_RIGHT: right}
         addresses = {str(setup.get(CONF_ADDRESS, "")).upper() for setup in setups.values()}
@@ -5508,7 +5531,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
         _LOGGER.debug("  Name: %s", discovery_info.name)
         _LOGGER.debug("  Service UUIDs: %s", discovery_info.service_uuids)
         _LOGGER.debug("  Manufacturer IDs: %s", list(discovery_info.manufacturer_data or {}))
-        _LOGGER.debug("  Service data: %s", discovery_info.service_data)
+        _LOGGER.debug("  Service data UUIDs: %s", list(discovery_info.service_data or {}))
 
         # Normalize address to uppercase to prevent duplicates from case mismatches
         # between Bluetooth discovery (may be lowercase) and manual entry (normalized)
@@ -5524,6 +5547,9 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
         # Use detailed detection to get confidence and ambiguity info
         detection_result = detect_new_bed(discovery_info)
         bed_type = detection_result.bed_type
+        if bed_type is not None and started_by_foreign_service_data(discovery_info, bed_type):
+            # Any maker's record passes that matcher, so it offers only its own app.
+            bed_type = None
 
         if bed_type is None:
             # Devices that match our broad Bluetooth manifest matchers but aren't

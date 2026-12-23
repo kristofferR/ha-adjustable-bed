@@ -502,6 +502,9 @@ BED_TYPE_CHEERS_SMART_BED: Final = "cheers_smart_bed"
 BED_TYPE_CHEERS_SMART_BUTLER: Final = "cheers_smart_butler"
 BED_TYPE_CHEERS_Z_SERIES: Final = "cheers_z_series"
 BED_TYPE_CHEERSSLEEP: Final = "cheerssleep"
+BED_TYPE_RMT_RELAX: Final = "rmt_relax"
+BED_TYPE_CHEERS_RELAX: Final = "cheers_relax"
+BED_TYPE_GERBRSI: Final = "gerbrsi"
 BED_TYPE_SMART_SLEEP: Final = "smart_sleep"
 BED_TYPE_AXIS: Final = "axis"
 BED_TYPE_SECRET_MOTIONBED: Final = "secret_motionbed"
@@ -648,6 +651,7 @@ BED_TYPE_BEYOSA: Final = "beyosa"
 BED_TYPE_OCTO: Final = "octo"
 BED_TYPE_COSYWORLD: Final = "cosyworld"
 BED_TYPE_SWISS_SENSE: Final = "swiss_sense"
+BED_TYPE_OCTO_INTELLIGENT_HOME: Final = "octo_intelligent_home"
 BED_TYPE_PMT: Final = "pmt"
 BED_TYPE_MALOUF_NEW_OKIN: Final = "malouf_new_okin"
 BED_TYPE_MALOUF_LEGACY_OKIN: Final = "malouf_legacy_okin"
@@ -839,6 +843,7 @@ BED_TYPE_POWER_BOB_PLUS: Final = "power_bob_plus"
 LOWRIDER_CODEC_BED_TYPES: Final = (BED_TYPE_LOWRIDER, BED_TYPE_KINGTRONIC, BED_TYPE_POWER_BOB_PLUS)
 BED_TYPE_LUNA: Final = "yuanfang_luna"
 BED_TYPE_HEKA: Final = "heka"
+BED_TYPE_ZLEEP: Final = "zleep"
 BED_TYPE_FITBED: Final = "fitbed"
 BED_TYPE_GLAMOUR_SMART_BED: Final = "glamour_smart_bed"
 BED_TYPE_MLS_SLEEP: Final = "mls_sleep"
@@ -854,9 +859,13 @@ VARIANT_REQUIRED_BED_TYPES: Final = frozenset(
         BED_TYPE_GMCONTROL,
         BED_TYPE_MYISENSE,
         BED_TYPE_ZINUS,
+        BED_TYPE_RMT_RELAX,
+        BED_TYPE_CHEERS_RELAX,
+        BED_TYPE_GERBRSI,
         BED_TYPE_GMMOTORS_302,
         BED_TYPE_LUNA,
         BED_TYPE_HEKA,
+        BED_TYPE_ZLEEP,
         BED_TYPE_FITBED,
         *GLAMOUR_BED_TYPES,
         BED_TYPE_RICHMAT_THOMAS,
@@ -1228,6 +1237,9 @@ SUPPORTED_BED_TYPES: Final = [
     BED_TYPE_CHEERS_SMART_BED,
     BED_TYPE_CHEERS_Z_SERIES,
     BED_TYPE_CHEERSSLEEP,
+    BED_TYPE_RMT_RELAX,
+    BED_TYPE_CHEERS_RELAX,
+    BED_TYPE_GERBRSI,
     BED_TYPE_AGINGPLACE,
     BED_TYPE_ERGO_WELLNESS,
     BED_TYPE_SMART_SLEEP,
@@ -1397,6 +1409,7 @@ SUPPORTED_BED_TYPES: Final = [
     BED_TYPE_OCTO,
     BED_TYPE_COSYWORLD,
     BED_TYPE_SWISS_SENSE,
+    BED_TYPE_OCTO_INTELLIGENT_HOME,
     BED_TYPE_PMT,
     # Saved by 4.x; the connected bed picks the Gen2 or MlRM route.
     BED_TYPE_LEGGETT_PLATT,
@@ -1444,6 +1457,7 @@ SUPPORTED_BED_TYPES: Final = [
     BED_TYPE_N32_MOTION_BED,
     BED_TYPE_SHUDA,
     BED_TYPE_HEKA,
+    BED_TYPE_ZLEEP,
     BED_TYPE_FITBED,
     *GLAMOUR_BED_TYPES,
     BED_TYPE_SHUS,
@@ -3824,6 +3838,8 @@ BED_MOTOR_PULSE_DEFAULTS: Final = {
     BED_TYPE_COSYWORLD: (3, 350),
     # The apps refresh every 60 ms for as long as a key is held.
     BED_TYPE_SWISS_SENSE: (17, 60),
+    # OCTO-Intelligent Home refreshes every 100 ms while a motor key is held.
+    BED_TYPE_OCTO_INTELLIGENT_HOME: (10, 100),
     BED_TYPE_PMT: (17, 60),
     # Jiecang: 100ms delay → 10 repeats = 1.0s total
     # Source: com.jiecang.app.android.jiecangbed ANALYSIS.md
