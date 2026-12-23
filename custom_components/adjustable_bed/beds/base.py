@@ -1744,6 +1744,11 @@ class BedController(GattWriter):
         return False
 
     @property
+    def always_offers_massage_intensity(self) -> bool:
+        """Whether the strength sliders exist without "Has massage", as released ones did."""
+        return False
+
+    @property
     def auto_enable_massage(self) -> bool:
         """Return True if massage entities should be created without user opt-in.
 

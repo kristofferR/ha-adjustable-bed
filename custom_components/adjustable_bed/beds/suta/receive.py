@@ -103,10 +103,11 @@ class TextReceiver:
                 result["alarm_record"] = text[12:-2]
             elif text.startswith("+OK:RTC="):
                 result["date"] = text[8:-2]
-        self.buffer = (self.buffer + text.replace("\r\n", ""))[-8192:]
-        if self.buffer.startswith("+OK:Version=") and "Update=" in self.buffer:
-            result["version"] = self.buffer[12:].replace(",", "\n").replace("Update=", "")
-            self.buffer = ""
+        self.buffer = (self.buffer + text)[-8192:]
+        if "\r\n" in self.buffer:
+            line, self.buffer = self.buffer.replace("\r\n", ""), ""
+            if line.startswith("+OK:Version=") and "Update=" in line:
+                result["version"] = line[12:].replace(",", "\n").replace("Update=", "")
         record = result.get("alarm_record")
         if isinstance(record, str) and len(record) >= 8:
             status = record[-2:]

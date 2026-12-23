@@ -15,6 +15,7 @@ from ...catalog_json import Node, load
 from ...profiles import axisdrive, dreamlab, svenson, tss_remote
 from ...profiles.richmat_early import APPS as EARLY_APPS
 from ...profiles.richmat_resource_apps import APPS as RESOURCE_APPS
+from ..richmat.labels import REUSED_CODES
 
 DATA_DIR: Final = Path(__file__).with_name("data")
 
@@ -87,6 +88,8 @@ class Control:
     ancestor_visibility: tuple[str, ...]
     excluded_short: bool = False
     excluded_long: bool = False
+    # The app's own names of a key that ``REUSED_CODES`` corrects.
+    app_resource_keys: dict[str, str] | None = None
 
     @property
     def label(self) -> str:
@@ -151,11 +154,27 @@ def _control(node: Node, *, scoped: bool = False) -> Control:
     )
 
 
-def _model(node: Node, *, scoped: bool = False) -> Model:
+def _name_as_drawn(control: Control, layout: str) -> Control:
+    """Correct the resource name of a key whose single-byte code the remote reuses."""
+    reused, code = REUSED_CODES.get(layout), control.short_old or control.short
+    if reused is None or code is None or (drawn := reused.get(int(code, 16))) is None:
+        return control
+    keys = control.resource_keys
+    named = keys.get("press_short_old") or keys["press_short"]
+    return replace(
+        control,
+        resource_keys={key: "@string/" + drawn if name == named else name for key, name in keys.items()},
+        app_resource_keys=keys,
+    )
+
+
+def _model(node: Node, layout: str, *, scoped: bool = False) -> Model:
     data = node.record("controls", "modes", "views", "aliases")
     aliases = (alias.record("from", "to") for alias in data["aliases"].items())
     return Model(
-        controls=tuple(_control(row, scoped=scoped) for row in data["controls"].items()),
+        controls=tuple(
+            _name_as_drawn(_control(row, scoped=scoped), layout) for row in data["controls"].items()
+        ),
         modes=tuple(mode.integer() for mode in data["modes"].items()),
         views=tuple(view.text() for view in data["views"].items()),
         aliases=tuple((alias["from"].text(), alias["to"].text()) for alias in aliases),
@@ -173,7 +192,7 @@ def load_catalog(app: str) -> Catalog:
     if tuple(column.text() for column in data["fields"].items()) != columns:
         data["fields"].fail(f"the control columns {_COLUMNS}")
     catalog = Catalog(
-        models={layout: _model(model, scoped=scoped) for layout, model in data["models"].entries().items()},
+        models={layout: _model(model, layout, scoped=scoped) for layout, model in data["models"].entries().items()},
         alarm_allowlist={
             key: value.text() for key, value in data["alarm_allowlist"].entries().items()
         },

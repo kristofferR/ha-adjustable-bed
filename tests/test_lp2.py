@@ -323,11 +323,10 @@ async def test_raw_controls_name_the_effective_operand_and_reject_stale_buttons(
     framed = next(s for s in c.controller_button_specs if s.key == "richmat_classic_10_framed")
     assert framed.name == "Motor 3 down"
     c._session = replace(c._session, wire="RAW")
-    save = next(s for s in c.controller_button_specs if s.key == "richmat_classic_10_raw")
-    assert save.name == "Save M1"
-    assert save.requires_confirmation and save.hold is None
-    with pytest.raises(ValueError, match="held execution"):
-        await c.execute_action(10, held=True)
+    # The app calls this code "Save M1" but draws motor 3's down arrow.
+    nordic = next(s for s in c.controller_button_specs if s.key == "richmat_classic_10_raw")
+    assert (nordic.name, nordic.requires_confirmation) == ("Motor 3 down", False)
+    assert nordic.hold is not None and nordic.key in c.held_control_options
     assert framed.key not in c.held_control_options
     with pytest.raises(ValueError, match="changed"):
         await framed.press_fn(c)
@@ -480,7 +479,7 @@ async def test_stop_on_later_target_aborts_batch_before_first_write(hass, stop_d
 @pytest.mark.parametrize(
     "layout,wire,extra,message",
     [
-        ("BERM", "RAW", {"control": 10}, "Confirm"),
+        ("MMRM", "RAW", {"control": 12}, "Confirm"),
         ("E3RM", "FRAMED", {"control": 1, "long": True, "held": True, "confirm": True}, "either"),
     ],
 )
@@ -515,12 +514,11 @@ async def test_service_rejects_unconfirmed_raw_save_and_conflicting_flags(
     mock.execute_action.assert_not_awaited()
 
 
-@pytest.mark.parametrize("duration", [None, 450, 60000])
-async def test_status_one_save_has_one_emission_regardless_of_movement_duration(clock, duration):
+async def test_a_reused_motor_key_repeats_while_held(clock):
+    """BERM's motor 3 arrow sends the code other remotes save memory 1 with."""
     c, co = controller("BERM", "RAW")
-    await c.execute_action(10, hold_ms=duration)
-    assert packets(co) == ["43", "6e"]
-    assert clock == [50]
+    await c.execute_action(10, hold_ms=450)
+    assert packets(co) == ["43"] * 4 + ["6e"]
 
 
 @pytest.mark.parametrize("side", ["left", "both"])
@@ -680,8 +678,8 @@ def test_only_the_beds_own_format_lists_its_controls(app, layout):
         listed[wire] = {s.key: s.name for s in specs}
     # Never merged: on A3RM the same node is a different control per format.
     if layout == "A3RM":
-        assert listed["RAW"]["richmat_classic_15_raw"] != (
-            listed["FRAMED"]["richmat_classic_15_framed"]
+        assert listed["RAW"]["richmat_classic_16_raw"] != (
+            listed["FRAMED"]["richmat_classic_16_framed"]
         )
     with pytest.raises(ValueError, match="command format"):
         _format_controller(app, layout).restore_persisted_app_state({"wire": "OTHER"})

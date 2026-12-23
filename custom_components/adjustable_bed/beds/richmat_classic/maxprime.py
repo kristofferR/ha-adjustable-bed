@@ -66,7 +66,7 @@ LAMP_SECONDS: Final = StateKey[int | None]("maxprime_lamp_seconds")
 SYNCHRONIZED: Final = StateKey[bool | None]("maxprime_synchronized")
 MASSAGE_ON: Final = StateKey[bool | None]("maxprime_massage_on")
 ALARM_ENABLED: Final = StateKey[bool | None]("maxprime_alarm_enabled")
-_LIGHT_TOGGLES: Final = frozenset({"k_ubl_on_off", "com_ubl_on_off", "com_msg_ubl_on_off_old"})
+_LIGHT_TOGGLES: Final = frozenset({"k_ubl_on_off", "k_ubl_on_off_old"})
 _PROBES: Final = (p.LAMP_QUERY, p.AROMA_QUERY)
 _AROMA_LIMITS: Final = (60, 60, 12)
 

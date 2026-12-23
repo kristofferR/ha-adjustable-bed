@@ -356,8 +356,27 @@ async def async_setup_entry(
         paired_entities = _combined_position_entities_for(
             coordinator, list(coordinator.children.values())
         )
+        paired_entities += _combined_massage_entities_for(coordinator)
         if paired_entities:
             async_add_entities(paired_entities)
+
+
+def _massage_descriptions(
+    controller: BedController,
+) -> list[AdjustableBedMassageNumberEntityDescription]:
+    """The controller's massage strength sliders, with its own range."""
+    if not controller.supports_massage_intensity_control:
+        return []
+    return [
+        replace(
+            description,
+            native_min_value=controller.massage_intensity_min(description.massage_zone),
+            native_max_value=controller.massage_intensity_max,
+            native_step=1,
+        )
+        for description in MASSAGE_NUMBER_DESCRIPTIONS
+        if description.massage_zone in controller.massage_intensity_zones
+    ]
 
 
 def _number_entities_for(hass: HomeAssistant, coordinator: EntityRuntime) -> list[NumberEntity]:
@@ -397,34 +416,15 @@ def _number_entities_for(hass: HomeAssistant, coordinator: EntityRuntime) -> lis
                 entry.data.get(CONF_PROTOCOL_VARIANT),
             )
 
-    # Set up massage intensity number entities (only for beds with massage and direct intensity control)
-    if has_massage and controller is not None:
-        if controller.supports_massage_intensity_control:
-            supported_zones = controller.massage_intensity_zones
-            max_intensity = controller.massage_intensity_max
-            _LOGGER.debug(
-                "Setting up massage intensity numbers for %s (zones: %s, max: %d)",
-                coordinator.name,
-                supported_zones,
-                max_intensity,
-            )
-
-            for massage_desc in MASSAGE_NUMBER_DESCRIPTIONS:
-                if massage_desc.massage_zone in supported_zones:
-                    # Create description with correct max value for this controller
-                    massage_adjusted = AdjustableBedMassageNumberEntityDescription(
-                        key=massage_desc.key,
-                        translation_key=massage_desc.translation_key,
-                        icon=massage_desc.icon,
-                        native_min_value=controller.massage_intensity_min(
-                            massage_desc.massage_zone
-                        ),
-                        native_max_value=max_intensity,
-                        native_step=1,
-                        mode=massage_desc.mode,
-                        massage_zone=massage_desc.massage_zone,
-                    )
-                    entities.append(AdjustableBedMassageNumber(coordinator, massage_adjusted))
+    # Set up massage intensity number entities (only for beds with direct intensity control)
+    if controller is not None and (
+        has_massage
+        or controller.always_offers_massage_intensity and not coordinator.disable_angle_sensing
+    ):
+        entities.extend(
+            AdjustableBedMassageNumber(coordinator, description)
+            for description in _massage_descriptions(controller)
+        )
 
     # Set up light level number entity (only for beds that support it)
     if controller is not None and controller.supports_light_level_control:
@@ -692,6 +692,23 @@ def _combined_position_entities_for(
     return entities
 
 
+def _combined_massage_entities_for(coordinator: PairedBedCoordinator) -> list[NumberEntity]:
+    """Build the parent's strength sliders for beds that were released with them."""
+    children = list(coordinator.children.values())
+    controllers = [child.capability_controller for child in children]
+    if len(children) < 2 or any(child.disable_angle_sensing for child in children) or not all(
+        controller is not None and controller.always_offers_massage_intensity
+        for controller in controllers
+    ):
+        return []
+    sides = [_massage_descriptions(controller) for controller in controllers if controller]
+    return [
+        PairedBedCombinedMassageNumber(coordinator, description)
+        for description in sides[0]
+        if all(description in side for side in sides[1:])
+    ]
+
+
 class AdjustableBedPositionNumber(AdjustableBedEntity, NumberEntity):
     """Number entity for Adjustable Bed position control."""
 
@@ -849,6 +866,75 @@ class PairedBedCombinedPositionNumber(RenamesInPlace, PlacedInCard, NumberEntity
         )
 
 
+def _massage_strength(
+    coordinator: EntityRuntime, zone: str, minimum: float | None
+) -> float | None:
+    """The strength the bed or side last published for a zone."""
+    key = sided(
+        massage_intensity(zone),
+        massage_state_side(
+            coordinator.bed_type, coordinator.entity_side,
+            controller_side=coordinator.controller_side,
+        ),
+    )
+    state = coordinator.controller_state
+    if key not in state:
+        # A connected bed that tracks no level for this zone shows zero,
+        # unless zero is not a level the zone has.
+        return None if coordinator.controller is None or (minimum or 0) > 0 else 0.0
+    value = state[key]
+    return None if value is None else float(value)
+
+
+class PairedBedCombinedMassageNumber(RenamesInPlace, PlacedInCard, NumberEntity):
+    """A 'both sides' massage strength slider on the paired parent device."""
+
+    _attr_has_entity_name = True
+    entity_description: AdjustableBedMassageNumberEntityDescription
+
+    def __init__(
+        self,
+        coordinator: PairedBedCoordinator,
+        description: AdjustableBedMassageNumberEntityDescription,
+    ) -> None:
+        """Initialize the combined strength slider."""
+        self._coordinator = coordinator
+        self.entity_description = description
+        self._attr_unique_id = coordinator.entity_unique_id(f"{description.key}_both")
+        self._attr_device_info = coordinator.device_info
+        self._attr_translation_key = description.translation_key or description.key
+        self._card = CARD_MASSAGE
+        if isinstance(coordinator, SingleAddressPairedCoordinator):
+            self._attr_extra_state_attributes = {"bed_side": SIDE_BOTH}
+
+    async def async_added_to_hass(self) -> None:
+        """Follow the strength of every side."""
+        await super().async_added_to_hass()
+        for child in self._coordinator.children.values():
+            self.async_on_remove(child.register_controller_state_callback(self._handle_state))
+
+    @callback
+    def _handle_state(self, _state: ControllerState) -> None:
+        self.async_write_ha_state()
+
+    @property
+    def native_value(self) -> float | None:
+        """Return the mean strength, unknown until every side has one."""
+        zone, minimum = self.entity_description.massage_zone, self.native_min_value
+        levels = [
+            _massage_strength(child, zone, minimum) for child in self._coordinator.children.values()
+        ]
+        known = [level for level in levels if level is not None]
+        return sum(known) / len(known) if known and len(known) == len(levels) else None
+
+    async def async_set_native_value(self, value: float) -> None:
+        """Set both sides to the same strength."""
+        zone = self.entity_description.massage_zone
+        await self._coordinator.async_execute_controller_command(
+            lambda controller: controller.set_massage_intensity(zone, round(value)), side=SIDE_BOTH
+        )
+
+
 class AdjustableBedMassageNumber(AdjustableBedEntity, NumberEntity):
     """Number entity for Adjustable Bed massage intensity control."""
 
@@ -891,22 +977,9 @@ class AdjustableBedMassageNumber(AdjustableBedEntity, NumberEntity):
     @property
     def native_value(self) -> float | None:
         """Return the zone's last published intensity."""
-        key = sided(
-            massage_intensity(self.entity_description.massage_zone),
-            massage_state_side(
-                self._coordinator.bed_type, self._coordinator.entity_side,
-                controller_side=self._coordinator.controller_side,
-            ),
+        return _massage_strength(
+            self._coordinator, self.entity_description.massage_zone, self.native_min_value
         )
-        state = self._coordinator.controller_state
-        if key not in state:
-            # A connected bed that tracks no level for this zone shows zero,
-            # unless zero is not a level the zone has.
-            if self._coordinator.controller is None or (self.native_min_value or 0) > 0:
-                return None
-            return 0.0
-        value = state[key]
-        return None if value is None else float(value)
 
     async def async_set_native_value(self, value: float) -> None:
         """Set the massage intensity level."""

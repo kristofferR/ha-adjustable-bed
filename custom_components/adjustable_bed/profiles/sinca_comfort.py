@@ -105,5 +105,5 @@ def protocol_from_scan(name: str, manufacturer: dict[int, bytes]) -> wire.Protoc
         return "okin"
     if "SMART" in upper:
         payload = manufacturer.get(89, b"")
-        return "smartsainuo" if len(payload) == 5 and payload[0] == 5 else "smart"
+        return "smartsainuo" if len(payload) == 5 and payload[-1] == 5 else "smart"
     return "sleep" if not name or "SLEEP" in upper else "unknown"

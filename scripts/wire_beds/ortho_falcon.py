@@ -128,7 +128,7 @@ class Ortho:
                 self.pending = [_STOP]
             elif key in (1, 2, 4, 8) or (self.layout.falcon and key in (0x40, 0x80)):
                 self.motion = key
-            elif key in _MASSAGE or (self.layout.falcon and key == 0x400000):
+            elif key in _MASSAGE:
                 self._massage(key, notify)
             elif key not in _TAPS and key not in _PRESETS and key not in self.layout.memories:
                 raise ValueError("unknown Ortho layout key")
@@ -174,7 +174,7 @@ class Ortho:
             if key == 0x200:
                 timer = timer % 3 + 1
             else:
-                wave = (wave - 1 + (1 if key == 0x400000 else -1)) % 4 + 1
+                wave = (wave - 2) % 4 + 1
             levels[14] = wave << 4 | timer
             packet = bytearray(23)
             packet[:3] = b"\xf4\xfe\x16"

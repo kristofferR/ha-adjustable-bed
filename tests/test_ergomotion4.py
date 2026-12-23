@@ -689,6 +689,15 @@ async def test_rgb_entity_tracks_reported_power_and_disconnect():
     assert entity.is_on is False
 
 
+async def test_a_light_set_to_black_turns_on_white():
+    ctrl, coord = await ready("M19")
+    entity = _rgb_entity(ctrl, coord)
+    _reported_light(ctrl, True)
+    await entity.async_turn_on(rgb_color=(0, 0, 0))
+    await entity.async_turn_on()
+    assert packets(coord)[-1].hex() == "090a0002000001ffffff00"
+
+
 @pytest.mark.parametrize("enabled", (True, False))
 async def test_rgb_entity_power_waits_for_report_before_color(enabled):
     ctrl, coord = await ready("M19")

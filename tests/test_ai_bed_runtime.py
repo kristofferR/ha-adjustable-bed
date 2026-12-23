@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import asyncio
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from functools import reduce
 from operator import xor
 from types import SimpleNamespace
@@ -306,6 +306,49 @@ async def test_preview_cancel_sends_off_and_rollback_only_to_original_link():
     await task
     assert written(c)[-2:] == ["aa06160202ba", codec.vibration_both(1, 3, 4, True).hex()]
     assert 1 not in link.strengths
+    await ctrl.stop_keepalive()
+
+
+@pytest.mark.parametrize("reported", [(0, 0), (5, 16)])
+async def test_a_preview_ends_on_a_bed_that_reported_a_strength_out_of_range(reported):
+    c, ctrl, _ = make()
+    await ctrl.start_notify()
+    ctrl._live().strengths[1] = reported
+    request = Request("vibration_preview", mode=1, head=5, foot=6, seconds=5)
+    stamp = await ctrl.prepare_request(request)
+    task = asyncio.create_task(ctrl.execute_request(request, stamp))
+    await until(lambda: "aa06160101ba" in written(c))
+    c.cancel_command.set()
+    await task
+    assert written(c)[-1] == "aa06160202ba"
+    await ctrl.stop_keepalive()
+
+
+async def test_the_clock_is_read_when_it_is_sent(monkeypatch):
+    c, ctrl, _ = make()
+    await ctrl.start_notify()
+    now = datetime(2026, 12, 23, 7, 0, 0, tzinfo=UTC)
+    monkeypatch.setattr(bed, "pause", AsyncMock(return_value=False))
+    monkeypatch.setattr(bed.dt_util, "now", lambda: now)
+
+    async def busy():
+        nonlocal now
+        async with ctrl.ble_lock:
+            for _ in range(5):
+                await asyncio.sleep(0)
+            now += timedelta(seconds=30)
+
+    tasks = []
+
+    async def write(_characteristic, packet, **_kwargs):
+        if packet == codec.frame(0x22):
+            tasks.append(asyncio.create_task(busy()))  # Another write gets the link first.
+            await asyncio.sleep(0)
+
+    c.client.write_gatt_char.side_effect = write
+    await ctrl._sync_clock(ctrl._live())
+    assert written(c)[-1] == codec.clock(now).hex()
+    await asyncio.gather(*tasks)
     await ctrl.stop_keepalive()
 
 

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+from contextvars import Context
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock, patch
 
@@ -603,3 +604,77 @@ async def test_es204_reset_excluded_from_hold_and_requires_confirmation(hass, ru
 
     await action(hass, "reset_on", confirmed=True)
     assert any(packet == b"AT+RESET=ON\r\n" for packet in written(client))
+
+
+@pytest.mark.parametrize("runtime", ["SUTA-TEMP"], indirect=True)
+async def test_the_setpoint_question_survives_another_command(hass, runtime):
+    """Heating was just turned on: without an answer both setpoints stay unknown."""
+    target, client, _ = runtime
+    assert await target.async_connect()
+    sender, callback = client.start_notify.call_args.args
+    client.write_gatt_char.reset_mock()
+    busy, free = asyncio.Event(), asyncio.Event()
+
+    async def hold(_controller):
+        busy.set()
+        await free.wait()
+
+    running = asyncio.create_task(target.async_execute_controller_command(hold))
+    await busy.wait()
+    callback(sender, bytearray(codec.binary(0xA1, 0x81, b"\x01")))
+    for _ in range(3):
+        await asyncio.sleep(0)  # The question waits behind the running command.
+
+    async def press(_controller):
+        """A newer command, which drops everything that still waits."""
+
+    await target.async_execute_controller_command(press)
+    free.set()
+    await asyncio.gather(running, return_exceptions=True)
+    await target.controller._heating_refresh
+    assert written(client) == [codec.binary(0xA1, 5, b"\x0f")]
+
+
+@pytest.mark.parametrize("runtime", ["SUTA-TEMP"], indirect=True)
+async def test_the_setpoint_question_survives_a_command_just_before_it_is_sent(hass, runtime):
+    target, client, _ = runtime
+    assert await target.async_connect()
+    sender, callback = client.start_notify.call_args.args
+    client.write_gatt_char.reset_mock()
+    controller = target.controller
+    send, question = controller._send, codec.binary(0xA1, 5, b"\x0f")
+    newer = []
+
+    async def press(_controller):
+        """A newer command, which drops everything that still waits."""
+
+    async def send_late(link, packet, cancel, **kwargs):
+        if packet == question and not newer:
+            newer.append(
+                asyncio.create_task(
+                    target.async_execute_controller_command(press), context=Context()
+                )
+            )
+            await asyncio.sleep(0.01)
+        return await send(link, packet, cancel, **kwargs)
+
+    controller._send = send_late
+    callback(sender, bytearray(codec.binary(0xA1, 0x81, b"\x01")))
+    await controller._heating_refresh
+    await asyncio.gather(*newer)
+    assert newer and written(client) == [question]
+
+
+@pytest.mark.parametrize("runtime", ["SUTA-RBHC"], indirect=True)
+async def test_a_text_reply_is_not_read_as_angles(hass, runtime):
+    target, client, _ = runtime
+    assert await target.async_connect()
+    sender, callback = client.start_notify.call_args.args
+    positions = MagicMock()
+    target.controller._notify_callback = positions
+    for text in (b"+OK:ALR=0070001\r\n", b"+OK:Version=1.0,", b"Update=20261116\r\n"):
+        callback(sender, bytearray(text))
+    positions.assert_not_called()
+    assert target.controller.observations["version"] == "1.0\n20261116"
+    callback(sender, bytearray(bytes.fromhex("00001e0000fff60000")))
+    assert [call.args for call in positions.call_args_list] == [("back", 30.0), ("legs", -10.0)]

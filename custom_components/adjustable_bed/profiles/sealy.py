@@ -143,8 +143,9 @@ def parse_massage(data: bytes) -> MassageStatus | None:
         return None
     time = (data[4] << 8 if len(data) > 4 else 0) + (data[5] if len(data) > 5 else 0)
     levels = data[7] if len(data) > 7 else 0
+    # The bed counts seconds. The app rounds up to its 10, 20 and 30 MIN labels.
     return MassageStatus(
-        (time + 599) // 600, data[6] & 15 if len(data) > 6 else 0, levels & 15, (levels & 240) >> 4
+        (time + 599) // 600 * 10, data[6] & 15 if len(data) > 6 else 0, levels & 15, (levels & 240) >> 4
     )
 
 

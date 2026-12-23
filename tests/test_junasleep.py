@@ -70,9 +70,10 @@ def written(client):
 @pytest.mark.parametrize("remote", "ab")
 @pytest.mark.parametrize("on", (True, False))
 @pytest.mark.parametrize("report", (True, False))
-async def test_native_desired_light_hydrates_before_periodic_poll(
+@pytest.mark.parametrize("poll_due", (True, False))
+async def test_native_desired_light_asks_once_whether_or_not_the_poll_is_due(
     hass, mock_coordinator_connected, mock_bleak_client,
-    mock_async_ble_device_from_address, enable_custom_integrations, remote, on, report,
+    mock_async_ble_device_from_address, enable_custom_integrations, remote, on, report, poll_due,
 ):
     client = mock_bleak_client
     client.services = gatt()
@@ -102,6 +103,8 @@ async def test_native_desired_light_hydrates_before_periodic_poll(
     started = asyncio.get_running_loop().time()
     deadline = ctrl._next_query
     assert 0 < deadline - started <= app.QUERY_PERIOD_S
+    if poll_due:
+        deadline = ctrl._next_query = started
     try:
         with virtual_clock() as clock:
             clock.now = started

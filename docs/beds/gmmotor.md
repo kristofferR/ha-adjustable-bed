@@ -120,7 +120,14 @@ them. The card places motor, preset, memory, massage and light buttons in their
 own sections and the rest under Utility, disabled by default, with continuous
 holds for sustain actions and separate buttons for finite short/long callbacks.
 A preset's or memory's own long operand saves it, so that long press is its
-**Save …** button. The app's **Motor reset** button shows its flat icon; where it sends the Flat command (`0x31`) on both links, it is the **Flat** preset, enabled in the card's presets, and a Motor reset that sends another command keeps its name. An earlier release created it as a disabled "Motor reset" button; startup enables that row unless you disabled it yourself. Another long operand is a disabled "(long press)" button; a
+**Save …** button. So is a tap that sends a save operand: HCRM, OMRM, VXRM, MMRM and
+R2RM list it as a second control under the preset's name, and APRM, AQRM, BRRM,
+C2RM, C9RM, EORN, YFRM and YGRM as their hold control. On BRRM, YFRM and YGRM
+those **Save …** buttons are unavailable until **Foot up and head down** has been
+pressed: before that, the app sends an empty command for them. FIRM and FRRM swap the two for
+Reading and Deep sleep (a tap saves, a long press recalls), so their recall button
+sends the long press. While **Memory** is on, a held position sends its save once,
+as in the app. The app's **Motor reset** button shows its flat icon; where it sends the Flat command (`0x31`) on both links, it is the **Flat** preset, enabled in the card's presets, and a Motor reset that sends another command keeps its name. An earlier release created it as a disabled "Motor reset" button; startup enables that row unless you disabled it yourself. Another long operand is a disabled "(long press)" button; a
 long press that writes only what its short press writes has no button. Empty
 app slots and menu headings that send no command have none either; an empty
 slot that sends one takes that command's name. A control the app lists twice
