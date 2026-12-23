@@ -1,4 +1,4 @@
-"""The BTvibro massage apps: one Brazilian app sold under ten names.
+"""The BTvibro massage apps: one Brazilian app sold under fifteen names.
 
 Every build carries the same commands. What differs is which controls it shows,
 how it finds the characteristic to write to and the names its scan stops at.
@@ -39,7 +39,6 @@ class App:
 
 # fmt: off
 APPS: Final[dict[str, App]] = {
-    # The only build that shows the base's movement screen.
     VARIANT_AUTO: App(label="Therapy BTvibro", package="com.therapy.controltherapy", version="1.8.1", movement=True, light=True, sound=True, heat=True),
     "keiko": App(label="Keiko BTvibro", package="com.therapy.controltherapy.keiko", version="1.7.3", light=True, sound=True, heat=True),
     "vida_saude": App(label="Vida&Saúde BTvibro", package="com.therapy.controltherapy.vidaesaude", version="1.7.3", light=True, sound=True, heat=True),
@@ -50,6 +49,11 @@ APPS: Final[dict[str, App]] = {
     "sol": App(label="Sol BTvibro", package="com.therapy.controltherapy.sol", version="1.9.0"),
     "olpe": App(label="Olpe BTvibro", package="com.therapy.controltherapy.olpe", version="1.9.0"),
     "beaumont": App(label="Beaumont BTvibro", package="com.therapy.controltherapy.beaumont", version="1.9.0", quantum=False),
+    "eko7": App(label="Eko'7", package="com.therapy.controltherapy.eko7btvibroenterprise", version="1.7.3", movement=True, light=True),
+    "relaxtek": App(label="Relaxtek BTvibro", package="com.therapy.controltherapy.relaxtek", version="1.9.0", movement=True, light=True, sound=True, heat=True),
+    "maca_desejo": App(label="Maca Desejo BTvibro", package="com.therapy.controltherapy.macadesejo", version="1.9.0", movement=True, light=True, sound=True, heat=True),
+    "ciclo_do_sono": App(label="Ciclo do Sono BTvibro", package="com.therapy.controltherapy.ciclodosono", version="1.9.0", movement=True, light=True, sound=True, heat=True),
+    "revigore": App(label="Revigore BTvibro", package="com.therapy.controltherapy.revigore", version="1.9.0"),
 }
 # fmt: on
 MATTRESSES: Final = tuple(key for key, app in APPS.items() if not app.movement)

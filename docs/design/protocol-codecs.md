@@ -275,7 +275,7 @@ one. All three go through `frame()`, which keeps every cipher byte and both chec
 
 ## BTvibro
 
-The ten [BTvibro massage apps](../beds/btvibro.md) are one app sold under ten names
+The fifteen [BTvibro massage apps](../beds/btvibro.md) are one app sold under fifteen names
 and send the same bytes. Their line, text plus CR LF, is `codec/suta.py`'s, so
 `codec/btvibro.py` builds on it and adds the letters, the digit widths and the digit
 orders, which SUTA's word commands lack. Ativitá's settings carry no `AT+`, padding or
@@ -1001,13 +1001,13 @@ Kenko Patto Relax can report light settings even though only its built-in
 routines write them. The manual gate stays separate from the receiver flags
 that filter routine writes.
 
-Vida Mais, Haiflex, Damie, Trinomio, Plenosono, 7Connect and Sleep AZ ship the
-same protocol code. Their profiles add the body picture's point names, the
+Vida Mais, Haiflex, Damie, Trinomio, Plenosono, 7Connect, Baroni and Sleep AZ
+ship the same protocol code. Their profiles add the body picture's point names, the
 sections a build switches off and Sleep AZ's day codes. Ativitá Lite sends the
 same records from older code. It reproduces through the same encoders, so it is a
 profile too, with its own status reader: every `N` hides a row, nothing shows
 before its report, and `Z` ends the status. Home Assistant adds two safeguards to
-these eight profiles. It stops a running motor before another direction and sends
+these nine profiles. It stops a running motor before another direction and sends
 a stop first when the link was lost during a movement.
 
 ## AMINACH Basic and Platinum
