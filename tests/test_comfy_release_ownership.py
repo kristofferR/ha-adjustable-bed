@@ -106,8 +106,9 @@ async def test_timed_move_lease_releases_captured_routing_once(hass, app, releas
                     else cover.async_stop_cover()
                 )
                 await asyncio.gather(operation, release)
-        # The bed's Stop goes on to the axes the movement did not release.
-        others = [15, 18] if release_owner == "bed" else []
+        # A pressed Stop also reaches the side it now controls: the movement
+        # released the old side's back (3), not this one's (12).
+        others = {"bed": [12, 15, 18], "cover": [12]}.get(release_owner, [])
         assert [frame[11] for frame in frames] == [1, 3, *others]
         assert frames[0][1:10] == frames[1][1:10]
         frames.clear()
