@@ -253,6 +253,10 @@ wire scenario changes. See the [Flexispot guide](../beds/flexispot.md).
 
 GhostBed 1.3 (4) reproduces all 27 frozen frames through the same encoder, including its literal alarm-3/4 bank/key stores and the unprotected selector. `profiles/ghostbed.py` keeps its fixed current layout and independently recovered timing. `beds/flexispot/ghostbed.py` extends the shared controller for four banked alarms and current left-only anti-snore semantics. It does not inherit Flexispot product selection or infer a split layout.
 
+Bevmarks 1.0.3 (3) also reproduces all its frozen frames through this encoder and
+adds no carrier. `profiles/bevmarks.py` holds its two layouts, preset slots and
+timing, and `beds/flexispot/bevmarks.py` adds its presets and massage feedback.
+
 ## Smart Comfort seat codec
 
 The Smart Comfort SYNARGY and SYNERGY literals are reproduced by

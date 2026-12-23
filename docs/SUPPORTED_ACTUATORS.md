@@ -42,6 +42,7 @@ Devices & services > Adjustable Bed** and choose **Reconfigure**.
 | Bell’Arte | [Bell’Arte](beds/ativita.md#bellarte) |
 | BERUN | [BERUN](beds/berun.md) |
 | BetterLiving | [Keeson](beds/keeson.md#betterliving2) |
+| Bevmarks | [Bevmarks](beds/flexispot.md#bevmarks) |
 | Beyond Sleep | [Beyond Sleep](beds/beyond-sleep.md) |
 | Bob Mills Furniture | [MoodBase](beds/motomotion.md#moodbase) |
 | Bryte | [Bryte Balance](beds/bryte.md) |
