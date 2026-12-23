@@ -89,7 +89,7 @@ async def live(request, hass, enable_custom_integrations, mock_coordinator_conne
         assert await hass.config_entries.async_unload(entry.entry_id)
 
 
-def target(hass) -> dict[str, str]:
+def target(hass) -> dict[str, str | None]:
     return {"device_id": er.async_get(hass).async_get(entity_id(hass, "cover", "back")).device_id}
 
 

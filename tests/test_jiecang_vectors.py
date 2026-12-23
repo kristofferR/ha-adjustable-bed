@@ -299,7 +299,11 @@ def test_dream_comfort_vectors():
     """The frames and parser cases of the Dream Comfort 1.0.0 report, rebuilt from the codec and the profile."""
     from datetime import datetime
 
-    from tests.jiecang_vectors import DREAM_COMFORT, DREAM_COMFORT_NOT_OFFERED, DREAM_COMFORT_REPORTS
+    from tests.jiecang_vectors import (
+        DREAM_COMFORT,
+        DREAM_COMFORT_NOT_OFFERED,
+        DREAM_COMFORT_REPORTS,
+    )
 
     profile = profiles.DREAM_COMFORT
     fixed = _census(profile) | {profiles.NEOMOTION_LIGHT_FALLBACK.hex(), codec.SHORT_RELEASE.hex()}

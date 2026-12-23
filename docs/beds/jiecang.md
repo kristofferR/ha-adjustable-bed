@@ -2664,8 +2664,8 @@ Presets and memories move the bed only while they are held. In the app a tap sen
 just the release, and the bed stays where it is. The bed never reports that it has
 arrived, so one press in Home Assistant holds for 30 seconds and then releases.
 **Stop**, a movement button or another preset ends it at once. Holding the button on
-the dashboard card releases as soon as you let go. While a press runs, massage and
-light changes wait for it.
+the dashboard card releases as soon as you let go. While a press runs, massage levels
+and light changes wait for it, and the massage mode and stop buttons end it.
 
 The app has no stop button. **Stop** in Home Assistant sends the two movement releases.
 A light change sends the color frame, the toggle after 150 ms and both releases

@@ -37,7 +37,7 @@ def _label(axis: str, axes: tuple[str, ...]) -> str:
     return names.get(axis, axis)
 
 
-def layout_tables(profile: JiecangProfile, choices: Mapping[Layout, str], divided_label: str) -> tuple[str, str, str]:
+def layout_tables(profile: JiecangProfile, choices: Mapping[Layout, str], divided_label: str) -> tuple[list[str], ...]:
     """Layout, movement and massage tables of an app whose owner picks one of the seven layouts."""
     layouts, movement, massage = [], {}, {}
     for layout, axes in profile.layouts.items():
