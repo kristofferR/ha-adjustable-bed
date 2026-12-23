@@ -210,8 +210,10 @@ RangeError and partially corrupted anti-snore state.
 
 Motor holds send once on press. P1 base release waits 300 ms; forced P1 split
 and P3 release wait 100 ms. P2 sends driver STOP then command STOP immediately.
-Stop also sends the STOP of any other format the product's motors use: P2 for
-the SS800's elevation, P3 or P2 for HILO's axes 3+4.
+The app ends every motor on a page with the same STOP, in the receiver's own
+format. The SS800's elevation (always P2) and HILO's axes 3+4 (P3, or P2 on
+SoundWave receivers) move in a format of their own, so their release and Stop
+send that format's zero frame as well.
 The controller owns and awaits captured release frames, side and session, even
 after cancellation. It never rereads a mutable command for delayed cleanup.
 The app defines no movement refresh interval. Its own combined moves, such as

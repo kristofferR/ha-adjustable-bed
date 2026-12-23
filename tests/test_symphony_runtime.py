@@ -260,20 +260,29 @@ async def test_single_address_stop_all_stops_both_captured_sides(hass, monkeypat
         await pair.async_shutdown()
 
 
-async def test_stop_covers_the_hilo_lift_on_a_receiver_with_another_page_format(hass, monkeypatch):
-    # This receiver takes the page's keys in one format and the lift's in another.
-    coordinator, controller, client, _, _ = await target(
-        hass, monkeypatch, product="20", selector=4
+@pytest.mark.parametrize(
+    "product,selector,axis,zero,page_stop",
+    [
+        ("20", 4, "head_foot_lift", ("05020000000000",), "e6fe16000000000005"),
+        ("13", 4, "elevation", ("aa000001010400000000", "aa0000010200"), "e6fe16000000000005"),
+        ("13", 3, "elevation", ("aa000001010400000000", "aa0000010200"), "05020000000000"),
+    ],
+)
+async def test_an_axis_moved_in_another_format_still_gets_the_page_stop(
+    hass, monkeypatch, product, selector, axis, zero, page_stop
+):
+    """The app ends every motor on the page, these two included, with the page's STOP."""
+    coordinator, _, client, _, _ = await target(
+        hass, monkeypatch, product=product, selector=selector
     )
     with virtual_clock():
         await coordinator.async_execute_controller_command(
-            lambda ctrl: ctrl.hold_control("head_foot_lift_up", 100)
+            lambda ctrl: ctrl.hold_control(f"{axis}_up", 100)
         )
-        lift = packets(client)
+        release = packets(client)[1:]
         client.write_gatt_char.reset_mock()
         await coordinator.async_stop_command()
-    assert lift == ["05020000005000", "05020000000000"]
-    assert packets(client) == ["e6fe16000000000005", "05020000000000"]
+    assert release == packets(client) == [*zero, page_stop]
 
 
 async def test_real_platform_builders_retire_product_specific_controls(hass, monkeypatch):

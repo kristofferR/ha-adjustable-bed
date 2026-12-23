@@ -6,7 +6,7 @@ app's dispatch domain. It does not assert hardware compatibility for every cell.
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Final, Literal
@@ -316,13 +316,16 @@ def stops(
     )
 
 
-def stop_all(profile: SymphonyProfile, side: int) -> tuple[int, tuple[bytes, ...]]:
-    """Stop every axis: the page's own STOP, then any other format its motors answer."""
-    delay, _ = stops(profile, side)
-    wires = (profile.position_wire, *map(profile.movement_wire, profile.product.axes))
-    return delay, tuple(
-        frame for wire in dict.fromkeys(wires) for frame in stops(profile, side, wire=wire)[1]
-    )
+def releases(
+    profile: SymphonyProfile, side: int, axes: Iterable[str]
+) -> tuple[tuple[int, tuple[bytes, ...]], ...]:
+    """What ends a move of these axes, soonest first.
+
+    The app releases every motor with its page's one STOP, also the two that it
+    moves in another format. Those get that format's zero frame as well.
+    """
+    wires = dict.fromkeys((profile.position_wire, *map(profile.movement_wire, axes)))
+    return tuple(sorted(stops(profile, side, wire=wire) for wire in wires))
 
 
 def preset(profile: SymphonyProfile, name: str, side: int, *, save: bool = False) -> bytes:

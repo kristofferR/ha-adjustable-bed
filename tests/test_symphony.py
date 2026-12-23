@@ -125,7 +125,7 @@ async def test_disconnect_discards_old_fragment_callbacks_and_delayed_stop():
     assert ctrl._assembler.pending
     ctrl.write_command = AsyncMock()
     with virtual_clock():
-        task = asyncio.create_task(ctrl._cleanup(app.stops(ctrl.app, 2), old_generation, old_link))
+        task = asyncio.create_task(ctrl._cleanup((app.stops(ctrl.app, 2),), old_generation, old_link))
         await asyncio.sleep(0.01)
         ctrl.on_disconnect()
         ctrl._link = ctrl._coordinator.client = SimpleNamespace(is_connected=True)

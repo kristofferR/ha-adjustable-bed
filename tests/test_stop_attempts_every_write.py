@@ -17,8 +17,9 @@ OWN_FRAMES = {
     "comfort_enhancements": "motors, then a running preset",
     "flexispot:eb703": "one per motor",
     "jiecang_app:dreamotion:standard_2:g1": "both receiver formats",
+    "kingsdown": "left and right pump",
     "richmat_classic_apps:baseremote:BURM": "one per base",
-    "symphony:13:4": "the page's format, then the elevation motor's",
+    "symphony:13:4": "the elevation motor's format, then the page's",
     "taly:hub-a3": "one per base",
     "truemotion:B202": "motors, then head and foot massage",
 }
