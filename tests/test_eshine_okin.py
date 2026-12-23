@@ -44,7 +44,7 @@ NOW = datetime.fromisoformat("2026-11-03T14:47:09+01:00")
 
 
 def make(profile="eshine_e5000", *, properties=("notify",)):
-    coordinator = MagicMock()
+    coordinator = MagicMock(position_started_at=None)
     coordinator.address = "AA:BB:CC:DD:EE:22"
     coordinator.cancel_command = asyncio.Event()
     coordinator.motor_pulse_count = 3

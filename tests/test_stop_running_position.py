@@ -15,8 +15,10 @@ import pytest
 from bleak.exc import BleakError
 from freezegun import freeze_time
 
+from custom_components.adjustable_bed.beds.sleepstar import SleepStarCommands
 from custom_components.adjustable_bed.beds.sleepys.app import SleepysEliteAppController
 from custom_components.adjustable_bed.codec import okin_5a, okin_nframe
+from custom_components.adjustable_bed.errors import BedNotConnectedError
 from scripts import wire_inputs, wire_snapshot
 
 type Step = Callable[[Any], Awaitable[None]]
@@ -29,6 +31,8 @@ WORD_HEAD_UP = okin_nframe.frame40(1)
 BOX25_INTERRUPT = okin_nframe.position_target(7, 0)
 LONG_STOP = okin_nframe.frame(0, 8)
 LONG_HEAD_UP = okin_nframe.frame(1 << 32, 8)
+CST_STOP = okin_nframe.frame96(0)
+CST_HEAD_UP = okin_nframe.frame96(1)
 MANUFACTURER = "00002a29"
 STAR = {"maker": b"star"}
 
@@ -53,7 +57,10 @@ class Bed:
 
 
 @contextlib.asynccontextmanager
-async def bed(scenario_id: str, *, maker: bytes = b"", **entry_data: Any) -> AsyncGenerator[Bed]:
+async def bed(
+    scenario_id: str, *, maker: bytes = b"", model: bool = False, **entry_data: Any
+) -> AsyncGenerator[Bed]:
+    """``model`` uses the recording's fake bed, for a session that needs its answers."""
     scenario, layout = wire_inputs.case(scenario_id)
     scenario = replace(scenario, entry_data={**scenario.entry_data, **entry_data})
     with freeze_time(wire_snapshot.FROZEN_NOW, real_asyncio=True) as frozen:
@@ -63,7 +70,9 @@ async def bed(scenario_id: str, *, maker: bytes = b"", **entry_data: Any) -> Asy
             wire_snapshot.deterministic_process_state(scenario.bcrypt_salt, memory_store=False),
             wire_snapshot.virtual_time(clock),
         ):
-            client = wire_snapshot.FakeClient(recorder, layout, scenario.replies)
+            client: Any = wire_snapshot.FakeClient(recorder, layout, scenario.replies)
+            if model:
+                scenario, client = wire_snapshot.capture_client(scenario, recorder, layout)
             made = Bed(None, recorder)
             write, read = client.write_gatt_char, client.read_gatt_char
 
@@ -101,8 +110,9 @@ async def stop(controller: Any) -> None:
 async def head_up(controller: Any) -> None:
     if isinstance(controller, SleepysEliteAppController):
         await controller.hold_control("headUp", 300)
-    else:
-        await controller.move_back_up()
+        return
+    specs = controller.motor_control_specs
+    await (specs[0].open_fn(controller) if specs else controller.move_back_up())
 
 
 # Beds whose app has an interrupt command: scenario, its options, STOP, the interrupt, and
@@ -180,6 +190,27 @@ async def test_a_position_waiting_for_its_release_is_interrupted_last(
 # Beds that end a position with a key press: the app's own, or a motor key where it has
 # none. Scenario, its options, STOP, the key.
 TAPPED = [
+    *(
+        pytest.param(scenario, {}, CST_STOP, CST_HEAD_UP, id=scenario)
+        for scenario in (
+            "okin_cst",
+            "okin_cst:cst_aviada",
+            "okin_cst:cst_bob",
+            "okin_cst:cst_carefree",
+            "okin_cst:cst_clarity",
+            "okin_cst:cst_contempo",
+            "okin_cst:cst_nectar_move",
+            "okin_cst:cst_resident",
+            "okin_cst:cst_sanctuary",
+            "okin_cst:cst_support",
+            "serenity",
+            "tranquil",
+            "restful",
+            "customatic_zseries",
+            "rize_remedy_ii",
+            "jobs",
+        )
+    ),
     pytest.param(
         "superior_sleep:ss350:nordic", {}, WORD_STOP, okin_nframe.frame40(3), id="superior"
     ),
@@ -198,7 +229,36 @@ TAPPED = [
         WORD_STOP, WORD_HEAD_UP, id="elite-box24",
     ),
     pytest.param("sleepys_box24", {}, WORD_STOP, WORD_HEAD_UP, id="sleepys-box24"),
-    pytest.param("okin_cb35", {}, STAR_STOP, STAR_HEAD_UP, id="sealy-cb35"),
+    *(
+        pytest.param(scenario, {}, STAR_STOP, STAR_HEAD_UP, id=scenario)
+        for scenario in ("okin_cb35", "okin_7byte", "okin_nordic", "ifit")
+    ),
+    *(
+        pytest.param(scenario, {"model": True}, STAR_STOP, STAR_HEAD_UP, id=scenario)
+        for scenario in (
+            "m_firm_900",
+            "rize_contempo_iii",
+            "rize_clarity_ii",
+            "jerome_c3",
+            "ifit_transformer",
+            "power_bob_ultra",
+            "beyond_sleep:star",
+            "calma:cb25-star",
+            "easy_rest:cb254202:star",
+        )
+    ),
+    pytest.param(
+        "rize_aviada", {"model": True}, STAR_STOP, okin_5a.command(0x00, okin_5a.ALTERNATE),
+        id="rize_aviada",
+    ),
+    pytest.param("eshine_okin:eshine_e30003100", {}, WORD_STOP, WORD_HEAD_UP, id="eshine"),
+    *(
+        pytest.param(scenario, {"model": True}, WORD_STOP, WORD_HEAD_UP, id=scenario)
+        for scenario in ("beyond_sleep", "calma", "calma:cb25", "easy_rest", "sleeptone:box24")
+    ),
+    pytest.param(
+        "sleepstar", {}, SleepStarCommands.STOP, SleepStarCommands.HEAD_UP, id="sleepspa"
+    ),
 ]
 
 
@@ -214,15 +274,15 @@ async def test_stop_ends_a_position_with_a_motor_key(
         # second Stop taps again.
         for _ in range(2):
             assert await made.sent(stop) == [tap, *idle]
-        # A refused tap does not hold the STOP back.
-        made.refused = {tap}
-        with pytest.raises(BleakError):
-            await made.sent(stop)
-        assert made.recorder.events[-1][3] == ordinary
-        made.refused = set()
         # Neither a bed standing still nor one that follows a motor key gets a nudge.
         await asyncio.sleep(60)
         assert await made.sent(stop) == idle
         await made.sent(flat)
         await made.sent(head_up)
         assert await made.sent(stop) == idle
+        await made.sent(flat)
+        # A refused tap does not hold the STOP back.
+        made.refused = {tap}
+        with pytest.raises((BleakError, BedNotConnectedError)):
+            await made.sent(stop)
+        assert made.recorder.events[-1][3] == ordinary

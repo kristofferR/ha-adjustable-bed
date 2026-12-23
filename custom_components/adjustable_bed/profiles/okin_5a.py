@@ -9,7 +9,7 @@ controller sent.
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from typing import Final, Literal
 
@@ -94,6 +94,21 @@ Action = Literal[
 ]
 
 
+POSITIONS: Final[tuple[Action, ...]] = (
+    "flat", "zero_g", "anti_snore", "lounge", "tv", "incline", "inverse", "stretch",
+    "memory_1", "memory_2",
+    # One press travels to the limit.
+    "head_up_max", "head_down_max", "feet_up_max", "feet_down_max", "legs_up_max",
+    "legs_down_max", "lumbar_up_max", "lumbar_down_max",
+)
+"""Actions the bed goes on with after the key is let go."""
+MOTORS: Final[tuple[Action, ...]] = (
+    "head_up", "head_down", "feet_up", "feet_down", "legs_up", "legs_down",
+    "lumbar_up", "lumbar_down", "neck_up", "neck_down", "hips_up", "hips_down",
+    "both_up", "both_down",
+)
+
+
 @dataclass(frozen=True, kw_only=True)
 class Tap:
     """Write a frame ``repeats`` times, ``repeat_ms`` apart."""
@@ -127,6 +142,9 @@ class Okin5AProfile:
         if (data := self.frames.get(action)) is None:
             raise NotImplementedError(f"{action} is not supported by {self.key}")
         return data
+
+    def frames_of(self, actions: Iterable[Action]) -> frozenset[bytes]:
+        return frozenset(self.frames[action] for action in actions if action in self.frames)
 
     @property
     def transport_uuid(self) -> str:

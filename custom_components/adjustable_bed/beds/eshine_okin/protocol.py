@@ -26,6 +26,8 @@ COMMANDS: Final = {
 HELD: Final = frozenset(
     action for action in ESHINE_KEYS if action != "stop" and not action.startswith("massage_")
 )
+POSITIONS: Final = ("flat", "zero_g", "anti_snore", "tv", "reading")
+MOTORS: Final = tuple(key for key in ESHINE_KEYS if key.endswith(("_up", "_down")))
 ALARM_TYPES: Final = {"zero_g": 1, "flat": 9, "massage": 8}
 type StateValue = int | bool | str
 

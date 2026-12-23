@@ -141,6 +141,20 @@ class EasyRestController(PeriodicOkinUartController):
         self._massage_reported = asyncio.Event()
         self._status: app.BedStatus = {}
 
+    def _use_dialect(self, *, star: bool) -> None:
+        receiver = self._receiver
+        self.stop_frame = app.stop_frame(receiver, star)
+        self.position_frames = frozenset(
+            {app.flat_frame(receiver, star), *(frame40(key) for key in app.PRESETS.values())}
+        )
+        self.motor_frames = frozenset(
+            app.movement_frame(receiver, star, control) for control in self.held_control_options
+        )
+        # The app's library has an interrupt command, but nothing in the app sends it. On
+        # CB37 STOP is a command of its own, and a motor key runs on until it arrives.
+        taps = receiver not in (Receiver.CB37, Receiver.ELEVATE)
+        self.tap_frame = app.movement_frame(receiver, star, "head_up") if taps else None
+
     async def async_discover_capabilities(self) -> None:
         self.on_disconnect()
         client = self.client
@@ -148,7 +162,7 @@ class EasyRestController(PeriodicOkinUartController):
             raise BedNotConnectedError("easy_rest_receiver")
         link = resolve_receiver(self._coordinator.hass, self._coordinator.address, client)
         self._receiver = link.receiver
-        self.stop_frame = app.stop_frame(self._receiver, False)
+        self._use_dialect(star=False)
         self._link = link
 
     async def async_on_connect(self, session: ControllerSession) -> None:
@@ -159,7 +173,7 @@ class EasyRestController(PeriodicOkinUartController):
         assert isinstance(link, ReceiverLink)
         if link.receiver.cb25:
             self._star = (await self._read_text(link, link.manufacturer, timeout=1)).lower() == "star"
-            self.stop_frame = app.stop_frame(link.receiver, self._star)
+            self._use_dialect(star=self._star)
             if self._star:
                 await self._send_frame(link, okin_5a.WAKE, asyncio.Event(), track=False)
             version = await self._read_text(link, link.software, timeout=5)

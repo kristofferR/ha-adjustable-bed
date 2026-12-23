@@ -202,7 +202,10 @@ class RizeRemedyIIController(OkinBeddingAppController):
         # Explicit STOP preserves a pending save, just as the source does.
         self._command_client = self.client
         self._command_session = self._session
-        await self._send_stop_sequence()
+        if self._position_may_run:
+            await self._stop_running_position()
+        else:
+            await self._send_stop_sequence()
 
     async def massage_mode_step(self) -> None:
         await self._send_next_wave(1)
