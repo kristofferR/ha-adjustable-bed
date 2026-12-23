@@ -179,6 +179,7 @@ from .const import (
     BED_TYPE_NEUMA,
     BED_TYPE_NORDIC_ERGO,
     BED_TYPE_OCTO,
+    BED_TYPE_OCTO_INTELLIGENT_HOME,
     BED_TYPE_OKIMATTMOTION,
     BED_TYPE_OKIMIKI,
     BED_TYPE_OKIN_7BYTE,
@@ -312,6 +313,7 @@ from .const import (
     SOFTIDE_EEBB_BED_TYPES,
 )
 from .profiles.reverie_remote import SERTA
+from .profiles.swiss_sense import OCTO_INTELLIGENT_HOME
 
 if TYPE_CHECKING:
     from bleak import BleakClient
@@ -436,6 +438,9 @@ _SIMPLE_CONTROLLERS: Final[dict[str, _ControllerSpec]] = {
     BED_TYPE_DREAMOTION_SMART: _ControllerSpec("jiecang.dreamotion_smart", "DreamotionSmartController"),
     BED_TYPE_LOWRIDER: _ControllerSpec("lowrider", "LowRiderController"),
     BED_TYPE_SWISS_SENSE: _ControllerSpec("swiss_sense", "SwissSenseController"),
+    BED_TYPE_OCTO_INTELLIGENT_HOME: _ControllerSpec(
+        "swiss_sense", "SwissSenseController", {"profile": OCTO_INTELLIGENT_HOME}
+    ),
     BED_TYPE_KINGTRONIC: _ControllerSpec("key_remote", "KingtronicController"),
     BED_TYPE_POWER_BOB_PLUS: _ControllerSpec("key_remote", "PowerBobPlusController"),
     BED_TYPE_VIBRASONIC: _ControllerSpec("vibrasonic", "VibrasonicController"),

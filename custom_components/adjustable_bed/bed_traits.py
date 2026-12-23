@@ -156,6 +156,7 @@ from .const import (
     BED_TYPE_NEUMA,
     BED_TYPE_NORDIC_ERGO,
     BED_TYPE_OCTO,
+    BED_TYPE_OCTO_INTELLIGENT_HOME,
     BED_TYPE_OKIMATTMOTION,
     BED_TYPE_OKIMIKI,
     BED_TYPE_OKIN_COWAY,
@@ -1049,6 +1050,9 @@ _BED_TRAITS: Final[dict[str, BedTraits]] = {
     BED_TYPE_OCTO: _SCOPED,
     BED_TYPE_COSYWORLD: replace(_NO_ANGLES_SCOPED, owns_device_info_reads=True, connection_timeout=7, cancellation_only_stop=True),
     BED_TYPE_SWISS_SENSE: replace(
+        _NO_ANGLES, cancellation_only_stop=True, single_address_native_both=False,
+    ),
+    BED_TYPE_OCTO_INTELLIGENT_HOME: replace(
         _NO_ANGLES, cancellation_only_stop=True, single_address_native_both=False,
     ),
     BED_TYPE_PMT: replace(

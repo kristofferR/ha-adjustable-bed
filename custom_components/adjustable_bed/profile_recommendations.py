@@ -61,6 +61,7 @@ from .const import (
     BED_TYPE_N32_MOTION_BED,
     BED_TYPE_NORDIC_ERGO,
     BED_TYPE_OCTO,
+    BED_TYPE_OCTO_INTELLIGENT_HOME,
     BED_TYPE_OKIMIKI,
     BED_TYPE_ORMATEK_SMARTBED,
     BED_TYPE_PMT,
@@ -351,7 +352,10 @@ def recommend_profile(
     if bed_type == BED_TYPE_VIBRA_SONIC and detected.bed_type == BED_TYPE_VIBRASONIC:
         # The same mattress can be explicitly selected in Beyond Sleep.
         return None
-    if bed_type in (BED_TYPE_SWISS_SENSE, BED_TYPE_PMT) and detected.bed_type == BED_TYPE_OCTO:
+    if (
+        bed_type in {BED_TYPE_SWISS_SENSE, BED_TYPE_OCTO_INTELLIGENT_HOME, BED_TYPE_PMT}
+        and detected.bed_type == BED_TYPE_OCTO
+    ):
         # The Star2 receiver these apps drive is detected as Octo.
         return None
     if bed_type in _APP_HINTS and bed_type in (detected.ambiguous_types or ()):
