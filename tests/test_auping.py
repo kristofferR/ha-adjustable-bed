@@ -20,6 +20,7 @@ from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.adjustable_bed import const
 from custom_components.adjustable_bed.beds.auping import AupingController
+from custom_components.adjustable_bed.ble_diagnostics import BLEDiagnosticRunner, CharacteristicInfo
 from custom_components.adjustable_bed.codec import auping as codec
 from custom_components.adjustable_bed.config_flow import AdjustableBedConfigFlow
 from custom_components.adjustable_bed.const import DOMAIN
@@ -27,6 +28,7 @@ from custom_components.adjustable_bed.detection import detect_bed_type_detailed,
 from custom_components.adjustable_bed.paired_coordinator import SingleAddressPairedCoordinator
 from custom_components.adjustable_bed.pairing import supports_single_address_pairing
 from custom_components.adjustable_bed.profiles import auping as app
+from custom_components.adjustable_bed.redaction import REDACTED
 from custom_components.adjustable_bed.runtime_data import entry_runtime
 from scripts.wire_beds.auping import record
 from tests.auping_vectors import LAYOUTS
@@ -457,3 +459,26 @@ async def test_a_single_bed_keeps_its_alarm_on_the_left(hass, bed):
     with pytest.raises(ServiceValidationError):
         await alarm(hass, bed, [bed_device], enabled=True, time="07:00", weekdays=["monday"])
     assert not bed.writes
+
+
+# Privacy
+
+
+async def test_a_support_capture_hides_the_serial_number_and_wifi(hass):
+    """A raw-address capture has no controller, and reads every readable characteristic."""
+    runner = BLEDiagnosticRunner(hass, ADDRESS)
+    client = MagicMock(is_connected=True)
+    client.read_gatt_char = AsyncMock(return_value=bytearray(b"HomeNetwork"))
+    runner._client = client
+    runner._ensure_connected = AsyncMock(return_value=True)
+    wifi = {
+        "49bfef84-7ced-401b-aaaf-c3fedb7788a0", "df2fd76f-3990-44bb-afd1-ccd059f310c1",
+        "2d52e519-6113-4c3d-9335-734243a784a0", "ed5fa5a9-8f94-4a2b-b0c2-2ae7cff6b21e",
+        "3f3ed2d9-84b5-43b5-b446-d06fd01b4746",
+    }
+    for uuid in (codec.INFO, *sorted(wifi)):
+        info = CharacteristicInfo(uuid=uuid.upper(), handle=1, properties=["read", "notify"])
+        assert await runner._read_characteristic(MagicMock(uuid=uuid), info, client)
+        assert info.read_result == {"hex": REDACTED, "length": 11, "ascii_preview": None}
+        await runner._handle_notification(uuid, b"HomeNetwork")
+        assert runner._notifications[-1].data_hex == REDACTED

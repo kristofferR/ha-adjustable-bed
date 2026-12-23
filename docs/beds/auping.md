@@ -213,7 +213,7 @@ Assistant does the same.
   one second. The app has no flat button: lower **All motors** instead.
 - **Memory 1** to **Memory 3** move the bed to a saved position. Saving one
   overwrites it and asks for confirmation. With Left, Right and Both controls, save
-  a position for both sides with [`save_preset`](../SERVICES.md#save_preset) on the
+  a position for both sides with [`save_preset`](../SERVICES.md#movement-and-memory) on the
   parent device.
 - **Anti-snore** moves to the slightly lifted position the app starts its snore
   detection from. **Anti-snore nudge** moves the back briefly.

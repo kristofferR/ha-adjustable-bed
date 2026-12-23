@@ -24,6 +24,17 @@ STORE: Final[dict[Side, str]] = {"left": f"43323341{_TAIL}", "right": f"43323441
 ALARM_SERVICE: Final = f"53653441{_TAIL}"
 ALARM: Final[dict[Side, str]] = {"left": f"43343141{_TAIL}", "right": f"43343241{_TAIL}"}
 
+# The serial number, and the app's Wi-Fi setup: networks in range, the chosen one, its
+# password and the bed's IP address. Nothing here uses the last five. Captures hide all.
+PRIVATE: Final = frozenset({
+    INFO,
+    "49bfef84-7ced-401b-aaaf-c3fedb7788a0",
+    "df2fd76f-3990-44bb-afd1-ccd059f310c1",
+    "2d52e519-6113-4c3d-9335-734243a784a0",
+    "ed5fa5a9-8f94-4a2b-b0c2-2ae7cff6b21e",
+    "3f3ed2d9-84b5-43b5-b446-d06fd01b4746",
+})
+
 SECTIONS: Final = {"head": 0, "back": 1, "legs": 2}
 _ALL: Final = range(4)
 _FULL: Final = 100
