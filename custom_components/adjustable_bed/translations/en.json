@@ -6696,6 +6696,18 @@
       },
       "zleep_pillow_height_high": {
         "name": "High pillow height"
+      },
+      "sofasis_main_unit_up": {
+        "name": "Open main unit"
+      },
+      "sofasis_main_unit_down": {
+        "name": "Close main unit"
+      },
+      "sofasis_unit_up": {
+        "name": "Open unit"
+      },
+      "sofasis_unit_down": {
+        "name": "Close unit"
       }
     },
     "cover": {
