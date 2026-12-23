@@ -507,9 +507,11 @@ class EasyRestController(PeriodicOkinUartController):
     async def _save(self, preset: str) -> None:
         if not self.supports_memory_programming:
             raise self.not_supported(preset)
+        cancel = self._coordinator.cancel_command
         await self._held(
             frame40(app.PRESETS[preset]), app.PRESET_HOLD_MS, max_writes=app.PRESET_ATTEMPTS,
         )
+        self._position_saved(cancel)
 
     async def _recall(self, preset: str) -> None:
         if not self.supports_memory_presets:

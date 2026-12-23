@@ -49,6 +49,11 @@ class RunningPosition(BedController):
     def _position_ended(self) -> None:
         self._coordinator.position_started_at = None
 
+    def _position_saved(self, cancel: asyncio.Event) -> None:
+        """A recall key held until the bed saves with it moves nothing. Cut short, it recalls."""
+        if not cancel.is_set():
+            self._position_ended()
+
     @property
     def _position_may_run(self) -> bool:
         started = self._coordinator.position_started_at
@@ -65,8 +70,10 @@ class RunningPosition(BedController):
     async def _write_gatt_with_retry(
         self, char_uuid: str, command: bytes, *args: Any, **kwargs: Any
     ) -> None:
-        kwargs["on_submit"] = _both(self._frame_submitted, command, kwargs.get("on_submit"))
-        kwargs["on_write"] = _both(self._frame_written, command, kwargs.get("on_write"))
+        # A caller's own transport write can still refuse the frame, so that caller reports it.
+        if kwargs.get("write_operation") is None:
+            kwargs["on_submit"] = _both(kwargs.get("on_submit"), self._frame_submitted, command)
+        kwargs["on_write"] = _both(kwargs.get("on_write"), self._frame_written, command)
         await super()._write_gatt_with_retry(char_uuid, command, *args, **kwargs)
 
     async def _press_then_stop(self, tap: _Send, stop: _Send) -> None:
@@ -110,11 +117,11 @@ async def _send_both(first: _Send, second: _Send) -> None:
 
 
 def _both(
-    note: Callable[[bytes], None], frame: bytes, then: Callable[[], None] | None
+    first: Callable[[], None] | None, note: Callable[[bytes], None], frame: bytes
 ) -> Callable[[], None]:
     def call() -> None:
+        if first is not None:
+            first()  # It can still refuse the frame.
         note(frame)
-        if then is not None:
-            then()
 
     return call

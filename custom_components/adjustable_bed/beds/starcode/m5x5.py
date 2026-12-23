@@ -117,6 +117,21 @@ KEYS: Final = {
 }
 
 
+_RECALLS: Final = ("flat", "tv", "zero_g", "anti_snore", "lounge", "memory_1", "memory_2")
+_MOTORS: Final = tuple(
+    f"{part}_{direction}" for part in ("head", "foot", "lumbar", "union") for direction in ("up", "down")
+)
+
+
+def _packet(action: str, dialect: str) -> bytes:
+    legacy, star = KEYS[action]
+    return normal_packet((0x03103000 | star) if dialect == "star" else legacy, dialect)
+
+
+def _packets(actions: tuple[str, ...]) -> frozenset[bytes]:
+    return frozenset(_packet(action, dialect) for action in actions for dialect in ("star", "legacy"))
+
+
 def profile_from_name(name: str) -> str | None:
     """Accept advertised-name casing while preserving the app's factory order."""
     normalized = name.upper()
@@ -734,8 +749,7 @@ class StarcodeM5X5Controller(RunningPosition, StarcodeGroupMember):
 
     def packet(self, action: str, *, rgb: bool = False) -> bytes:
         dialect = "star" if rgb and self.profile in ("f23", "kneading") else self.dialect
-        legacy, star = KEYS[action]
-        return normal_packet((0x03103000 | star) if dialect == "star" else legacy, dialect)
+        return _packet(action, dialect)
 
     async def _send_stop(self) -> None:
         key = 0x0310300F if self.dialect == "star" else 0
@@ -784,23 +798,11 @@ class StarcodeM5X5Controller(RunningPosition, StarcodeGroupMember):
                 await self._send_stop()
             return
         held = action.endswith(("_up", "_down"))
-        recall = action in (
-            "flat",
-            "tv",
-            "zero_g",
-            "anti_snore",
-            "lounge",
-            "memory_1",
-            "memory_2",
-        )
+        recall = action in _RECALLS
         if (held and not action.startswith("massage_")) or recall:
             from .accessory_group import interrupt_conflicting_group
 
             await interrupt_conflicting_group(self._coordinator)
-            if recall:
-                self._position_started()
-            else:
-                self._position_ended()
         count = (
             self.motor_pulse_settings()[0] if held else 2 if action.startswith("massage_") else 3
         )

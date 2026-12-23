@@ -659,6 +659,10 @@ class AdjustableLumbarController(
 class AdjustableBedAppController(AdjustableLumbarController):
     """Adjustable bed 1.2.1 app route, sharing the proven transport, gestures and release."""
 
+    motor_frames = AdjustableLumbarController.motor_frames | {
+        PROFILES["35_22_01"].frames[action] for action in VOICE_MOTORS
+    }
+
     def __init__(
         self,
         coordinator: AdjustableBedCoordinator,
@@ -733,7 +737,6 @@ class AdjustableBedAppController(AdjustableLumbarController):
 
     async def _voice_move(self, action: str, duration_ms: int) -> None:
         """Bound the app's otherwise unbounded speech movement, then release."""
-        self._position_ended()
         try:
             await self.write_command(self._frame("voice_stop"))
             if self._table == "35_22_01":

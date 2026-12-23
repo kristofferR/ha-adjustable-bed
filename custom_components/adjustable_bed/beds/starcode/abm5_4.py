@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
-from collections.abc import Callable, Coroutine
+from collections.abc import Callable, Collection, Coroutine
 from typing import TYPE_CHECKING, Final
 
 from bleak import BleakClient
@@ -108,6 +108,10 @@ _MASSAGE = {
 }
 
 
+def _frames(selector: str, actions: Collection[str]) -> frozenset[bytes]:
+    return frozenset(build_frame(selector, action) for action in actions)
+
+
 def _controller(controller: BedController) -> StarcodeAbm5_4Controller:
     target = controller
     if not isinstance(target, StarcodeAbm5_4Controller):
@@ -161,7 +165,7 @@ class StarcodeAbm5_4Controller(ProfileExecution[OkinNFrameProfile | None], Runni
         transport_selector: str | None = None,
     ) -> None:
         super().__init__(coordinator)
-        self.command_selector = validate_selector(command_selector)
+        self._use_selector(validate_selector(command_selector))
         self.ui_selector = validate_selector(ui_selector or command_selector)
         if coordinator.client is None and transport_selector is None:
             original_name = coordinator.entry.data.get(CONF_BLE_DEVICE_NAME)
@@ -553,6 +557,11 @@ class StarcodeAbm5_4Controller(ProfileExecution[OkinNFrameProfile | None], Runni
             and self._coordinator.address == self._owner_address
         )
 
+    def _use_selector(self, selector: str) -> None:
+        self.command_selector = selector
+        self.position_frames = _frames(selector, _POSITION_ACTIONS)
+        self.motor_frames = _frames(selector, _MOTOR_ACTIONS)
+
     async def _send(
         self,
         packet: bytes,
@@ -595,8 +604,10 @@ class StarcodeAbm5_4Controller(ProfileExecution[OkinNFrameProfile | None], Runni
                     command_origin="app_control",
                     controller_class=type(self).__name__,
                 )
+            self._frame_submitted(packet)
             await target.write_gatt_char(role, packet, response=write_response)
             note_frame_written(event)
+            self._frame_written(packet)
 
     async def write_command(
         self,
@@ -623,12 +634,14 @@ class StarcodeAbm5_4Controller(ProfileExecution[OkinNFrameProfile | None], Runni
 
     async def _send_refresh(
         self, packet: bytes, event: asyncio.Event, *, client: BleakClient
-    ) -> None:
+    ) -> bool:
         """A failed app timer write does not trigger a retry or cancel later ticks."""
         try:
             await self._send(packet, event, client=client)
         except (BleakError, TimeoutError) as error:
             _LOGGER.warning("App control write failed without acknowledgement: %s", error)
+            return False
+        return True
 
     async def _stream(
         self, action: str, duration_ms: int, *, release: str = "stop", value: int = 0
@@ -643,7 +656,7 @@ class StarcodeAbm5_4Controller(ProfileExecution[OkinNFrameProfile | None], Runni
         self._active_release = (client, session, operation, release)
         event = self._coordinator.cancel_command
         deadline = asyncio.get_running_loop().time() + duration_ms / 1000
-        first = True
+        first = refreshed = True
         try:
             while (
                 (first or asyncio.get_running_loop().time() < deadline)
@@ -652,11 +665,7 @@ class StarcodeAbm5_4Controller(ProfileExecution[OkinNFrameProfile | None], Runni
                 and self._session_valid(client, session)
             ):
                 started = asyncio.get_running_loop().time()
-                if action in _POSITION_ACTIONS:
-                    self._position_started()
-                await self._send_refresh(packet, event, client=client)
-                if action in _MOTOR_ACTIONS:
-                    self._position_ended()
+                refreshed &= await self._send_refresh(packet, event, client=client)
                 first = False
                 remaining = deadline - asyncio.get_running_loop().time()
                 if remaining <= 0:
@@ -702,6 +711,10 @@ class StarcodeAbm5_4Controller(ProfileExecution[OkinNFrameProfile | None], Runni
 
             if self._active_release is not None and self._active_release[2] == operation:
                 self._active_release = None
+        if (
+            action in _SAVES.values() and packet in self.position_frames and refreshed and owned()
+        ):
+            self._position_saved(event)
 
     async def _once(self, action: str, value: int = 0, *, massage_release: bool = False) -> None:
         await self._stream(action, 0, release="massage" if massage_release else "none", value=value)
@@ -1146,7 +1159,7 @@ class StarcodeAbm5_4Controller(ProfileExecution[OkinNFrameProfile | None], Runni
         await self._cleanup_active()
         self._operation_generation += 1
         previous_catalog = self._entity_catalog_signature
-        self.command_selector = self.transport_selector
+        self._use_selector(self.transport_selector)
         self.ui_selector = self.transport_selector
         self._persist_selectors(
             capabilities_changed=previous_catalog != self._entity_catalog_signature
@@ -1177,7 +1190,7 @@ class StarcodeAbm5_4Controller(ProfileExecution[OkinNFrameProfile | None], Runni
         self._manufacturer = data.decode("utf-8", errors="replace")
         if self._transport.wake:
             previous_catalog = self._entity_catalog_signature
-            self.command_selector = manufacturer_selector(self._manufacturer)
+            self._use_selector(manufacturer_selector(self._manufacturer))
             # Both manufacturer choices keep the same UART roles; D changes independently of U.
             self.transport_selector = self.command_selector
             self._persist_selectors(

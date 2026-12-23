@@ -10,6 +10,7 @@ import contextlib
 from collections.abc import AsyncGenerator, Awaitable, Callable
 from dataclasses import dataclass, field, replace
 from typing import Any
+from unittest.mock import patch
 
 import pytest
 from bleak.exc import BleakError
@@ -297,3 +298,106 @@ async def test_stop_ends_a_position_with_a_motor_key(
         with pytest.raises((BleakError, BedNotConnectedError)):
             await made.sent(stop)
         assert made.recorder.events[-1][3] == ordinary
+
+
+@pytest.mark.parametrize(
+    ("scenario", "options"),
+    [
+        pytest.param(*case.values[:2], id=case.id)
+        for case in (*INTERRUPTED, *TAPPED)
+        if case.id != "rize_aviada"  # A lost write retires its proxy link.
+    ],
+)
+async def test_a_motor_key_that_never_left_ends_no_position(
+    scenario: str, options: dict[str, Any]
+) -> None:
+    async with bed(scenario, **options) as made:
+        await made.sent(flat)
+        ended = await made.sent(stop)
+        made.refused = set(made.controller.motor_frames) or {STAR_HEAD_UP, WORD_HEAD_UP}
+        with contextlib.suppress(BleakError, BedNotConnectedError):
+            await made.sent(head_up)
+        made.refused = set()
+        assert await made.sent(stop) == ended
+
+
+async def test_a_position_slider_the_app_never_sent_leaves_stop_alone() -> None:
+    async def slider(controller: Any) -> None:
+        await controller.set_position_target(0, 40)
+
+    async with bed("sleepys_elite_app:box25_star", sleepys_elite_selector="BOX25") as made:
+        with (
+            patch.object(made.controller, "_characteristic", side_effect=ConnectionError),
+            pytest.raises(ConnectionError),
+        ):
+            await made.sent(slider)
+        assert await made.sent(stop) == [WORD_STOP]
+        assert await made.sent(slider) == [okin_nframe.position_target(0, 40)]
+        assert await made.sent(stop) == [WORD_STOP, BOX25_INTERRUPT]
+
+
+async def save(controller: Any) -> None:
+    for spec in controller.controller_button_specs:
+        if spec.key == "ifit_save_zero_g":
+            await spec.press_fn(controller)
+            return
+    await controller.program_memory(1)
+
+
+# Beds whose save holds a recall key.
+SAVES = (
+    "superior_sleep:ss350:nordic",
+    "rize_home:remedy_iii",
+    "calma",
+    "easy_rest",
+    "starcode_abm5_4:box25",
+    "ifit",
+)
+
+
+@pytest.mark.parametrize("scenario", SAVES)
+async def test_a_save_that_holds_the_recall_key_recalls_only_when_cut_short(scenario: str) -> None:
+    async with bed(scenario, model=scenario in ("calma", "easy_rest")) as made:
+        idle = await made.sent(stop)
+        await made.sent(save)
+        assert await made.sent(stop) == idle
+        cancel = made.controller._coordinator.cancel_command
+        asyncio.get_running_loop().call_later(1, cancel.set)
+        with contextlib.suppress(asyncio.CancelledError):
+            await made.sent(save)
+        cancel.clear()
+        tap, *released = await made.sent(stop)
+        assert tap not in idle
+        assert released == idle
+
+
+@pytest.mark.parametrize("scenario", SAVES)
+async def test_a_save_that_loses_its_link_may_have_recalled(scenario: str) -> None:
+    async with bed(scenario, model=scenario in ("calma", "easy_rest")) as made:
+        client = made.controller.client
+        asyncio.get_running_loop().call_later(1, setattr, client, "is_connected", False)
+        with contextlib.suppress(BedNotConnectedError, ConnectionError):
+            await made.sent(save)
+        assert made.controller._coordinator.position_started_at is not None
+        client.is_connected = True
+
+
+async def held(controller: Any) -> None:
+    await controller.hold_control(controller.held_control_options[0], 300)
+
+
+@pytest.mark.parametrize(
+    ("scenario", "key"),
+    [
+        ("star_elevate", head_up),
+        ("star_elevate:adjustable_comfort_m1x12", head_up),
+        ("star_elevate:adjustable_comfort_m1x12", held),
+    ],
+)
+async def test_a_pair_reopens_the_lift_only_while_flat_may_run(scenario: str, key: Step) -> None:
+    async with bed(scenario) as made:
+        assert not made.controller.reconnect_for_explicit_stop
+        await made.sent(flat)
+        assert made.controller.reconnect_for_explicit_stop
+        await made.sent(key)
+        assert not made.controller.reconnect_for_explicit_stop

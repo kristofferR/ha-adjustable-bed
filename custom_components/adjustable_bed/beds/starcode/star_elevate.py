@@ -60,6 +60,17 @@ class StarElevateController(ProfileExecution[Okin5AProfile], RunningPosition, St
     """Controller for the separate ``ELEVATE*`` Nordic UART accessory."""
 
     profile = ELEVATE
+    position_frames = frozenset({StarElevateCommands.FLAT})
+    motor_frames = frozenset(
+        {
+            StarElevateCommands.ACTUATOR_1_UP,
+            StarElevateCommands.ACTUATOR_1_DOWN,
+            StarElevateCommands.ACTUATOR_2_UP,
+            StarElevateCommands.ACTUATOR_2_DOWN,
+            StarElevateCommands.BOTH_UP,
+            StarElevateCommands.BOTH_DOWN,
+        }
+    )
 
     def __init__(self, coordinator: AdjustableBedCoordinator) -> None:
         super().__init__(coordinator)

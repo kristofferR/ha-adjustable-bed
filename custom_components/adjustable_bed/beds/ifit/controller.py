@@ -461,6 +461,7 @@ class IfitController(Okin7ByteController):
             raise BedNotConnectedError from None
         if not saved and not cancel.is_set():
             raise BedCommandTimedOutError
+        self._position_saved(cancel)
         # Both virtual pointers release here, including cancellation or write failure.
 
     @property

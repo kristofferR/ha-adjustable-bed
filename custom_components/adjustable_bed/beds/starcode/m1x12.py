@@ -11,7 +11,7 @@ import asyncio
 import contextvars
 import logging
 import math
-from collections.abc import Callable, Coroutine
+from collections.abc import Callable, Coroutine, Iterable
 from typing import TYPE_CHECKING, Final
 
 from bleak.exc import BleakError
@@ -149,6 +149,7 @@ _KEYS: Final[dict[str, tuple[int, int]]] = {
     "light_off": (0x00000080, 0x03103074),
     "light_mode_special": (0x00020004, 0x03103079),
 }
+_DIALECTS: Final = ("star", "legacy")
 _SAVE_ACTIONS: Final = {
     "save_tv",
     "save_zero_g",
@@ -239,10 +240,30 @@ def _state_card(key: str) -> CardPlacement:
     return CARD_UTILITY
 
 
+def _key_packet(key: str, dialect: str) -> bytes:
+    legacy, star = _KEYS[key]
+    if key in {"part_16_up", "part_16_down"}:
+        # These two accepted selector calls construct S framing directly,
+        # even when the manufacturer selector chose the C dialect.
+        dialect = "star"
+    return normal_packet(star if dialect == "star" else legacy, dialect)
+
+
+def _key_packets(keys: Iterable[str]) -> frozenset[bytes]:
+    return frozenset(_key_packet(key, dialect) for key in keys for dialect in _DIALECTS)
+
+
 class StarcodeM1X12Controller(RunningPosition, StarcodeGroupMember):
     """Controller for one explicitly configured Adjustable Comfort M1X12 address."""
 
     _write_with_response = False
+    position_frames = _key_packets(_PRESET_ACTIONS) | {
+        position_packet(axis, target, dialect)
+        for axis in range(5)
+        for target in range(256)
+        for dialect in _DIALECTS
+    }
+    motor_frames = _key_packets(key for key in _KEYS if key.startswith(("part_", "union_")))
 
     def __init__(
         self,
@@ -807,17 +828,12 @@ class StarcodeM1X12Controller(RunningPosition, StarcodeGroupMember):
             self._write_session.reset(token)
 
     def _normal(self, key: str, *, intensity: bool = False) -> bytes | None:
-        legacy, star = _KEYS[key]
-        if key in {"part_16_up", "part_16_down"}:
-            # These two accepted selector calls construct S framing directly,
-            # even when the manufacturer selector chose the C dialect.
-            return normal_packet(star, "star")
         if intensity and self.dialect == "star" and key in ("massage_both_up", "massage_both_down"):
             return None
         if intensity and self.dialect == "legacy":
             # Accepted C-maker intensity controls keep the S packet family.
-            return normal_packet(legacy, "star")
-        return normal_packet(star if self.dialect == "star" else legacy, self.dialect)
+            return normal_packet(_KEYS[key][0], "star")
+        return _key_packet(key, self.dialect)
 
     async def _send_stop(self) -> None:
         # It waits for the sender's next tick, which a new command must not cut short.
@@ -854,7 +870,6 @@ class StarcodeM1X12Controller(RunningPosition, StarcodeGroupMember):
     async def _move(self, action: str) -> None:
         await self._interrupt_group()
         self._clear_progress_queue()
-        self._position_ended()
         pulse_count, _ = self.motor_pulse_settings()
         try:
             await self.write_command(self._normal(action) or b"", repeat_count=pulse_count)
@@ -909,7 +924,6 @@ class StarcodeM1X12Controller(RunningPosition, StarcodeGroupMember):
         if action in _PRESET_ACTIONS:
             await self._interrupt_group()
             self._clear_progress_queue()
-            self._position_started()
             await self._sequence(action, 3)
             # The recall runs on after its STOP; the bed's reports say when it ends.
             await self.follow_autonomous_move()
@@ -971,8 +985,6 @@ class StarcodeM1X12Controller(RunningPosition, StarcodeGroupMember):
             return
         await self._interrupt_group()
         self._clear_progress_queue()
-        if not control.startswith("massage_"):
-            self._position_ended()
         cancel = self._coordinator.cancel_command
         generation = self._generation
         client = self._coordinator.client
@@ -1445,6 +1457,7 @@ class StarElevateM1X12Controller(StarElevateController):
                 response=False,
             )
             note_frame_written(cancel_event)
+            self._frame_written(command)
 
     async def hold_control(self, control: str, duration_ms: int) -> None:
         self.validate_hold_control(control, duration_ms)
