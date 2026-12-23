@@ -27,6 +27,7 @@ from pytest_homeassistant.common import MockConfigEntry
 # That runs on real time, which the virtual clock cannot see, so the clock
 # would jump to the renewal before the hold starts. Load it here instead.
 import custom_components.adjustable_bed.beds.vmatbasic.services  # noqa: F401
+from custom_components.adjustable_bed.beds.ergomotion4.controller import Ergomotion4Controller
 from custom_components.adjustable_bed.command_scheduler import CommandOutcome
 from custom_components.adjustable_bed.const import (
     CONF_BED_TYPE,
@@ -153,7 +154,14 @@ async def bed(hass: HomeAssistant, request: pytest.FixtureRequest) -> AsyncItera
 )
 async def test_a_renewed_stream_hold_control_stops_at_30_s(bed: Bed) -> None:
     assert bed.controller.execution.hold == "stream"
-    control = bed.controller.held_control_options[0]
+    controls = bed.controller.held_control_options
+    control = controls[0]
+    if isinstance(bed.controller, Ergomotion4Controller):
+        # Its first keys are positions, which end before the bed saves over them.
+        control = next(
+            key for key in controls
+            if bed.controller._selected_action(key).name.lower().endswith(" up")
+        )
     began = await bed.lease("hold_control", {"control": control})
     frames = bed.frames(began)
     held = max({data for _at, data in frames}, key=[data for _at, data in frames].count)
