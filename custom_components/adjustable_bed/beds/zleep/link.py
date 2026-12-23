@@ -271,7 +271,9 @@ class ZleepLink(BedController):
             link.replies = codec.Replies()
         for raw, message in link.replies.feed(data, now) if whole is None else (whole,):
             found = codec.reports(message)
-            if not any(app.is_private(item.target, self.profile.family) for item in found):
+            if not any(
+                app.is_private(target, self.profile.family) for target in codec.addressed(message)
+            ):
                 self.forward_raw_notification(link.io.uuid, raw)
             for item in found:
                 link.seen[item.target] = link.seen.get(item.target, 0) + 1
@@ -386,11 +388,13 @@ class ZleepLink(BedController):
         """Wait for the answer to one read; False without one."""
         return await self._until(link, lambda: link.answers > before)
 
-    async def _until(self, link: Link, done: Callable[[], bool]) -> bool:
+    async def _until(
+        self, link: Link, done: Callable[[], bool], timeout: float | None = None
+    ) -> bool:
         """Wait for a report that settles ``done``; False after the reply timeout."""
         cancel = self._cancel_event
         try:
-            async with asyncio.timeout(app.REPLY_TIMEOUT_S):
+            async with asyncio.timeout(app.REPLY_TIMEOUT_S if timeout is None else timeout):
                 while not done():
                     link.changed.clear()
                     await cancellable(_wait(link.changed), cancel)
@@ -417,6 +421,9 @@ class ZleepLink(BedController):
         return asyncio.Event() if context is None else context.cancel_event
 
     def _format_command_trace_payload(self, command: bytes) -> dict[str, Any] | None:
+        if b'{\\"cmd\\":' in command:
+            # A sleep report's requests tell how many nights there are and how long.
+            return None
         if command[:1] in (b"\x80", b"\x82"):
             # Both handshake writes carry the device's address.
             return {"hex": "**REDACTED**", "length": len(command), "ascii_preview": None}

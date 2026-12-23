@@ -6873,6 +6873,9 @@
       "fangchuibo_refresh": {
         "name": "Refresh mattress state"
       },
+      "zleep_read_sleep_report": {
+        "name": "Read sleep report"
+      },
       "zleep_pillow_height_low": {
         "name": "Low pillow height"
       },
@@ -9738,6 +9741,198 @@
       },
       "breathing_rate_right": {
         "name": "Right breathing rate"
+      },
+      "bedtime": {
+        "name": "Bedtime"
+      },
+      "bedtime_left": {
+        "name": "Left bedtime"
+      },
+      "bedtime_right": {
+        "name": "Right bedtime"
+      },
+      "sleep_start": {
+        "name": "Sleep start"
+      },
+      "sleep_start_left": {
+        "name": "Left sleep start"
+      },
+      "sleep_start_right": {
+        "name": "Right sleep start"
+      },
+      "sleep_end": {
+        "name": "Sleep end"
+      },
+      "sleep_end_left": {
+        "name": "Left sleep end"
+      },
+      "sleep_end_right": {
+        "name": "Right sleep end"
+      },
+      "getting_up_time": {
+        "name": "Getting-up time"
+      },
+      "getting_up_time_left": {
+        "name": "Left getting-up time"
+      },
+      "getting_up_time_right": {
+        "name": "Right getting-up time"
+      },
+      "sleep_duration": {
+        "name": "Sleep duration"
+      },
+      "sleep_duration_left": {
+        "name": "Left sleep duration"
+      },
+      "sleep_duration_right": {
+        "name": "Right sleep duration"
+      },
+      "total_time_in_bed": {
+        "name": "Total time in bed"
+      },
+      "total_time_in_bed_left": {
+        "name": "Left total time in bed"
+      },
+      "total_time_in_bed_right": {
+        "name": "Right total time in bed"
+      },
+      "time_to_fall_asleep": {
+        "name": "Time to fall asleep"
+      },
+      "time_to_fall_asleep_left": {
+        "name": "Left time to fall asleep"
+      },
+      "time_to_fall_asleep_right": {
+        "name": "Right time to fall asleep"
+      },
+      "time_to_rem_sleep": {
+        "name": "Time to REM sleep"
+      },
+      "time_to_rem_sleep_left": {
+        "name": "Left time to REM sleep"
+      },
+      "time_to_rem_sleep_right": {
+        "name": "Right time to REM sleep"
+      },
+      "deep_sleep_time": {
+        "name": "Deep sleep time"
+      },
+      "deep_sleep_time_left": {
+        "name": "Left deep sleep time"
+      },
+      "deep_sleep_time_right": {
+        "name": "Right deep sleep time"
+      },
+      "moderate_sleep_time": {
+        "name": "Moderate sleep time"
+      },
+      "moderate_sleep_time_left": {
+        "name": "Left moderate sleep time"
+      },
+      "moderate_sleep_time_right": {
+        "name": "Right moderate sleep time"
+      },
+      "light_sleep_time": {
+        "name": "Light sleep time"
+      },
+      "light_sleep_time_left": {
+        "name": "Left light sleep time"
+      },
+      "light_sleep_time_right": {
+        "name": "Right light sleep time"
+      },
+      "rem_sleep_time": {
+        "name": "REM sleep time"
+      },
+      "rem_sleep_time_left": {
+        "name": "Left REM sleep time"
+      },
+      "rem_sleep_time_right": {
+        "name": "Right REM sleep time"
+      },
+      "awake_time": {
+        "name": "Awake time"
+      },
+      "awake_time_left": {
+        "name": "Left awake time"
+      },
+      "awake_time_right": {
+        "name": "Right awake time"
+      },
+      "sleep_efficiency": {
+        "name": "Sleep efficiency"
+      },
+      "sleep_efficiency_left": {
+        "name": "Left sleep efficiency"
+      },
+      "sleep_efficiency_right": {
+        "name": "Right sleep efficiency"
+      },
+      "times_awake": {
+        "name": "Times awake"
+      },
+      "times_awake_left": {
+        "name": "Left times awake"
+      },
+      "times_awake_right": {
+        "name": "Right times awake"
+      },
+      "times_out_of_bed": {
+        "name": "Times out of bed"
+      },
+      "times_out_of_bed_left": {
+        "name": "Left times out of bed"
+      },
+      "times_out_of_bed_right": {
+        "name": "Right times out of bed"
+      },
+      "night_body_movements": {
+        "name": "Night body movements"
+      },
+      "night_body_movements_left": {
+        "name": "Left night body movements"
+      },
+      "night_body_movements_right": {
+        "name": "Right night body movements"
+      },
+      "average_heart_rate": {
+        "name": "Average heart rate"
+      },
+      "average_heart_rate_left": {
+        "name": "Left average heart rate"
+      },
+      "average_heart_rate_right": {
+        "name": "Right average heart rate"
+      },
+      "average_breathing_rate": {
+        "name": "Average breathing rate"
+      },
+      "average_breathing_rate_left": {
+        "name": "Left average breathing rate"
+      },
+      "average_breathing_rate_right": {
+        "name": "Right average breathing rate"
+      },
+      "heart_rate_variability": {
+        "name": "Heart rate variability"
+      },
+      "heart_rate_variability_left": {
+        "name": "Left heart rate variability"
+      },
+      "heart_rate_variability_right": {
+        "name": "Right heart rate variability"
+      },
+      "fatigue": {
+        "name": "Fatigue"
+      },
+      "fatigue_left": {
+        "name": "Left fatigue"
+      },
+      "fatigue_right": {
+        "name": "Right fatigue"
+      },
+      "sleep_score": {
+        "name": "Sleep score"
       },
       "sleep_score_left": {
         "name": "Left sleep score"

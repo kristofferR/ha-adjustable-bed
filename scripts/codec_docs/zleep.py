@@ -1,12 +1,17 @@
 """ZLEEP AI, SLEEPONE AI and SE SLEEP products, messages and properties."""
 
+import json
 from collections.abc import Callable, Iterable
+from pathlib import Path
 
+from custom_components.adjustable_bed.beds.zleep import state
 from custom_components.adjustable_bed.codec import zleep as wire
+from custom_components.adjustable_bed.codec import zleep_sleep as sleep_wire
 from custom_components.adjustable_bed.profiles import zleep as app
 from scripts.codec_docs._common import Block, _block, _table
 
 GUIDE = "docs/beds/zleep.md"
+STRINGS = Path("custom_components/adjustable_bed/strings.json")
 type _Row = tuple[str, str, str]
 
 
@@ -260,7 +265,51 @@ def sleep() -> str:
     )
 
 
+def nights() -> str:
+    names = json.loads(STRINGS.read_text())["entity"]["sensor"]
+    percents = {"percent": "%", "per_hour": "per hour", "pnn50": "PNN50, %"}
+
+    def name(figure: state.Figure) -> str:
+        return names["sleep_score" if figure.kind == "score" else figure.kind]["name"]
+
+    return _block(
+        _table(
+            ("Sensor", "Report key", "Attributes", "Enabled"),
+            (
+                (
+                    name(figure), f"`{figure.source}`",
+                    ", ".join(
+                        f"{percents.get(label, label)} (`{source}`)"
+                        for label, source in figure.beside.items()
+                    ) or "–",
+                    "Yes" if figure.enabled else "No",
+                )
+                for figure in state.NIGHT
+            ),
+        )
+    )
+
+
+def report_requests() -> str:
+    def text(*args: int, **kwargs: int) -> str:
+        return f"`{sleep_wire.Request(ask, *args, **kwargs).encode()}`"
+
+    rows = []
+    for ask, what in (
+        (sleep_wire.Ask.COUNT, "How many reports a side has"),
+        (sleep_wire.Ask.SIZE, "How long report 2 is"),
+    ):
+        rows.append((what, text(0) if ask is sleep_wire.Ask.COUNT else text(0, 2)))
+    ask = sleep_wire.Ask.DATA
+    rows += [
+        ("Its first part", text(0, 2, 0)),
+        ("Its first part, SLEEPONE AI and SE SLEEP", text(0, 2, 0, size=5200)),
+        ("The part after 400 characters", text(0, 2, 400)),
+    ]
+    return _block(_table(("Request", "Value"), rows))
+
+
 BLOCKS: list[Block] = [
     (GUIDE, f"zleep-{fn.__name__}", fn)
-    for fn in (profiles, apps, transports, messages, bed, mattress, pillow, sleep)
+    for fn in (profiles, apps, transports, messages, bed, mattress, pillow, sleep, nights, report_requests)
 ]
