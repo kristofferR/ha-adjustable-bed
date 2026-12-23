@@ -1,6 +1,7 @@
 """MotionFlex model, native actions and exact-session safety contracts."""
 
 import asyncio
+import contextlib
 from dataclasses import replace
 from datetime import UTC, datetime
 from itertools import pairwise
@@ -8,6 +9,7 @@ from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
+from bleak.exc import BleakError
 from homeassistant.exceptions import ServiceValidationError
 
 from custom_components.adjustable_bed import const
@@ -34,6 +36,7 @@ from custom_components.adjustable_bed.validators import (
     is_valid_variant_for_bed_type,
 )
 from tests.alarm_helpers import call_set_alarm
+from tests.error_helpers import raises_key
 from tests.hold_lease_wire import virtual_clock
 from tests.test_casper_base import char, frames
 from tests.test_casper_base import make as casper_make
@@ -228,7 +231,7 @@ async def test_series_model_and_session_gates(model, axes, slots, massage):
         await controller.set_light_timer("5 min")
         await buttons["motionflex_refresh_alarms"].press_fn(controller)
         assert frames(c)[-4:] == [
-            "6e010075e4", "6e0cff128b6e0d345605", "6e0b012ca6", "6e200501000094",
+            "6e010075e4", "6e0cff128b6e0d345605", "6e0b012ca6", "6e2008050100009c",
         ]
         await controller.stop_notify()
         with pytest.raises(ServiceValidationError):
@@ -518,7 +521,7 @@ async def test_series_3_requires_exact_live_replies_for_rgb_and_alarm_query():
     notify(c, "6e090100786e0e00037f")
     await controller.refresh_alarms()
     await controller.lights_off()
-    assert frames(c) == ["6e200501000094", "75"]
+    assert frames(c) == ["6e2008050100009c", "75"]
 
 
 async def test_repeat_alarm_refresh_replaces_rows_and_updates_only_known_ids():
@@ -536,7 +539,7 @@ async def test_repeat_alarm_refresh_replaces_rows_and_updates_only_known_ids():
 
     c.client.write_gatt_char.side_effect = query_reply
     await controller.refresh_alarms()
-    assert frames(c) == ["6e200501000094"]
+    assert frames(c) == ["6e2008050100009c"]
     row = {
         "id": 3, "auxiliary": 0, "hour": 7, "minute": 30, "enabled": True,
         "weekdays": ["monday"], "preset_code": 1,
@@ -580,11 +583,72 @@ async def test_repeat_alarm_allocation_reuses_a_gap_and_rejects_a_full_list(ids)
         with pytest.raises(ServiceValidationError) as error:
             await controller.check_alarm(alarm)
         assert error.value.translation_key == "motionflex_alarm_full"
-        assert frames(c) == ["6e200501000094"]
+        assert frames(c) == ["6e2008050100009c"]
     else:
         await controller.check_alarm(alarm)
         assert (identity := controller.alarm_record_identity(alarm)) is not None
         assert identity[0] == 2
+
+
+async def test_a_silent_bed_never_gets_a_new_alarm_over_one_it_listed():
+    controller, c = await ready("series_3")
+    notify(c, "6e09010078")
+    listed = [1, 2]
+
+    async def answer(_char, frame, **_kwargs):
+        if frame == codec.record_20_len(5, 2, 1, (1,)):
+            listed.remove(1)
+        for index in listed:
+            notify(c, codec.record_20_len(5, 1, 2, (index, 0, 6, 30, 1, 0x45)).hex())
+
+    c.client.write_gatt_char.side_effect = answer
+    alarm = AlarmRequest(
+        enabled=True, hour=6, minute=30, wake_action="zero_g",
+        slot_provided=False, reference_time=datetime(2026, 12, 5, tzinfo=UTC),
+    )
+    await controller.refresh_alarms()
+    # Record 1 gets lost, then the bed stops answering, also when asked again.
+    for answers in ([2], [], []):
+        listed[:] = answers
+        with raises_key("motionflex_alarm_list"):
+            await controller.check_alarm(alarm)
+        await controller.refresh_alarms()
+
+    listed[:] = [2, 1]
+    await controller.delete_repeat_alarm(1)
+    await controller.check_alarm(alarm)
+    assert (identity := controller.alarm_record_identity(alarm)) is not None
+    assert identity[0] == 1
+
+
+@pytest.mark.parametrize("change", ["saved", "maybe saved", "not deleted"])
+async def test_a_slot_stays_taken_until_the_bed_confirms_it_is_free(change):
+    controller, c = await ready("series_3")
+    notify(c, "6e09010078")
+    listed = [1]
+    lost = codec.record_20_len(5, 2, 1, (1,))[:5] if change == "not deleted" else b"\x6e\x20\x0d\x05\x01"
+
+    async def answer(_char, frame, **_kwargs):
+        if change != "saved" and frame.startswith(lost):
+            raise BleakError("lost")
+        for index in listed:
+            notify(c, codec.record_20_len(5, 1, 2, (index, 0, 6, 30, 1, 0x45)).hex())
+
+    c.client.write_gatt_char.side_effect = answer
+    alarm = AlarmRequest(
+        enabled=True, hour=6, minute=30, wake_action="zero_g",
+        slot_provided=False, reference_time=datetime(2026, 12, 5, tzinfo=UTC),
+    )
+    if change != "not deleted":
+        await controller.check_alarm(alarm)
+        with contextlib.suppress(BleakError):
+            await controller.configure_alarm(alarm)  # Slot 2, which the bed then fails to list.
+    else:
+        with pytest.raises(BleakError):
+            await controller.delete_repeat_alarm(1)
+        listed.clear()
+    with raises_key("motionflex_alarm_list"):
+        await controller.check_alarm(alarm)
 
 
 async def test_repeat_alarm_changed_before_dispatch_is_never_overwritten():
@@ -607,7 +671,7 @@ async def test_repeat_alarm_changed_before_dispatch_is_never_overwritten():
     with pytest.raises(ServiceValidationError) as error:
         await apply
     assert error.value.translation_key == "motionflex_alarm_record"
-    assert frames(c) == ["6e200501000094"]
+    assert frames(c) == ["6e2008050100009c"]
 
 
 async def test_series_box_mode_reply_does_not_change_side_or_movement():
@@ -1131,11 +1195,11 @@ async def test_native_repeat_alarm_add_edit_disable_and_delete(hass, native_sess
     finally:
         coordinator.resume_disconnect_timer()
     notify(coordinator, "6e09010078")
-    query = "6e200501000094"
-    adds = "dc200d0501010100061e45f973"
-    edits = "dc200d0501010100072d460792"
-    disables = "dc200d0501010199072d46062a"
-    deletes = "dc2008050201010d"
+    query = "6e2008050100009c"
+    adds = "6e200d0501010100061e45f905"
+    edits = "6e200d0501010100072d460724"
+    disables = "6e200d0501010199072d4606bc"
+    deletes = "6e2008050201019f"
     rows = {
         adds: "6e200d0501020100061ef94506",
         edits: "6e200d0501020199072d0746be",

@@ -209,7 +209,7 @@ class Comfort:
     def _state(self) -> bytes:
         # The complete nibble-4 path still publishes the RGB at bytes 7–9.
         return (
-            bytes((self.mode << 4 | self.speed, 0, *self.levels, 0, 0, 0xA3 if self.on else 0xA4))
+            bytes((self.speed << 4 | self.mode, 0, *self.levels, 0, 0, 0xA3 if self.on else 0xA4))
             + self.color
             + bytes((self.level, 0x80 if self.secondary else 0, 0x80 if self.locked else 0, 0))
         )

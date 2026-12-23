@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
+import json
 import re
 from collections.abc import Iterable, Mapping
 from datetime import datetime
+from pathlib import Path
 from typing import Any, cast
 
 from custom_components.adjustable_bed.beds import innova as innova_module
@@ -991,6 +993,7 @@ def render_keeson_scott_living() -> str:
 
 # Keeson layout apps
 
+_STRINGS = Path(keeson_layout_app_module.__file__).parents[2] / "strings.json"
 _C033_ROLES = {
     keeson_layout_app_module.FFE9: "FFE9",
     keeson_layout_app_module.FFE4: "FFE4",
@@ -1102,22 +1105,30 @@ def _anchor(title: str) -> str:
 def render_keeson_app_controls(app: str) -> str:
     """One row per distinct app key, with the layouts that show it."""
     layouts = keeson_profiles.APP_LAYOUTS[app]
+    strings = json.loads(_STRINGS.read_text())["entity"]["button"]
+    covers = {"head_up": "Back", "head_down": "Back", "foot_up": "Legs", "foot_down": "Legs"}
     rows: dict[tuple[str, ...], list[str]] = {}
     for layout in layouts:
         profile = keeson_profiles.app_profile(app, layout)
         controller = _c033_controller(profile)
+        shown = {
+            spec.key: strings[spec.translation_key]["name"].format(
+                **spec.translation_placeholders or {}
+            )
+            for spec in controller.controller_button_specs
+        }
+        shown |= {key: f"{cover} cover" for key, cover in covers.items()} | {"flat": "Flat"}
         for action in profile.actions:
-            cover = {"head_up": "Back", "head_down": "Back", "foot_up": "Legs", "foot_down": "Legs"}
-            label = action.name + (f" ({cover[action.key]} cover)" if action.key in cover else "")
             row = (
-                label,
+                action.name,
+                shown[action.key],
                 f"`{action.key}`",
                 f"`{action.mask:#x}`",
                 _hex(controller._frame(action.mask)),
                 f"`{action.mode}`",
             )
             rows.setdefault(row, []).append(layout)
-    header = ("App label", "Key", "Mask", "Frame", "Behavior")
+    header = ("App label", "HA name", "Key", "Mask", "Frame", "Behavior")
     if len(layouts) == 1:
         return _block(_table(header, rows))
     return _block(

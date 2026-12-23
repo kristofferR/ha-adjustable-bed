@@ -378,9 +378,9 @@ async def test_one_byte_fragment_continuation(coordinator, tail):
 @pytest.mark.parametrize(
     "wake,expected",
     [
-        ("none", "ed 80 03 06 1e 04 00 00 00 00 00 00 00 00 00 67"),
-        ("memory_1", "ed 80 03 06 1e 04 11 00 00 00 00 00 00 00 00 56"),
-        ("memory_2", "ed 80 03 06 1e 04 13 00 00 00 00 00 00 00 00 54"),
+        ("none", "ed 80 03 05 1e 04 00 00 00 00 00 00 00 00 00 68"),
+        ("memory_1", "ed 80 03 05 1e 04 11 00 00 00 00 00 00 00 00 57"),
+        ("memory_2", "ed 80 03 05 1e 04 13 00 00 00 00 00 00 00 00 55"),
     ],
 )
 async def test_alarm_vectors_rtc_sequence_and_parser(
@@ -412,8 +412,10 @@ def test_calendar_and_rtc_vectors():
     now = datetime(2026, 11, 3, 0, 5, 6)
     assert gm.rtc_frame(now).hex() == "e780017e0a02ff050603"
     assert gm.alarm_frame(True, 11, 0, "memory_1", now)[5] == 8
-    assert gm.alarm_frame(True, 0, 5, "memory_2", now)[5] == 4
-    assert gm.alarm_frame(True, 11, 0, "none", datetime(2026, 11, 7, 10))[5] == 1
+    # Midnight reads 23 on a clock that runs an hour behind.
+    assert gm.alarm_frame(True, 0, 5, "memory_2", now)[3:6].hex() == "170508"
+    assert gm.alarm_frame(True, 1, 5, "memory_2", now)[3:6].hex() == "000504"
+    assert gm.alarm_frame(True, 12, 0, "none", datetime(2026, 11, 7, 10))[5] == 1
     assert gm.alarm_frame(True, 9, 0, "none", datetime(2026, 11, 8, 10))[5] == 1
 
 
@@ -611,7 +613,7 @@ async def test_complete_f4_and_signed_alarm_state(coordinator):
     assert coordinator.controller_state[gm.STATE_TIMER] == 40
     controller._on_notification(MagicMock(), bytearray.fromhex("ed8003ff800177"))
     assert coordinator.controller_state[gm.STATE_ALARM] == "on"
-    assert coordinator.controller_state["glideaway_motion_alarm_hour"] == -1
+    assert coordinator.controller_state["glideaway_motion_alarm_hour"] == 0
     assert coordinator.controller_state["glideaway_motion_alarm_minute"] == -128
     assert coordinator.controller_state["glideaway_motion_alarm_wake"] == "none"
 

@@ -26,6 +26,7 @@ def _coordinator(manufacturer: bytes = b"CST13", pulse_count: int = 2) -> MagicM
     coordinator.cancel_command = asyncio.Event()
     coordinator.motor_pulse_count = pulse_count
     coordinator.motor_count = 4
+    coordinator.customatic_demo_auto_started_at = None
     coordinator.client = MagicMock(
         is_connected=True,
         services=[

@@ -27,7 +27,7 @@ from .feedback import (
 PROFILES: Final = ("cb25", "f23", "kneading")
 _MOTOR_NAMES: Final = ("back", "legs", "lumbar", "motor_part4", "motor_part5", "motor_part6")
 _ALARM_SLOTS: Final[tuple[AlarmOffsets, ...]] = (
-    (3, 4, 5, 6, 7, 8, 9, 11, 12, 13),
+    (3, 4, 5, 6, 7, 8, 9, 10, 11, 13),
     (14, 15, 16, 17, 18, 19, 20, 21, 22, 24),
 )
 
@@ -75,8 +75,8 @@ def _normal_and_sonic(data: bytes) -> dict[str, StateValue]:
         if sonic_any
         else 0,
         "sonic_time_raw": int.from_bytes(data[9:11], "big") if sonic_any else 0,
-        "sonic_mode": int((data[8] & 0xF) > 0),
-        "sonic_massage_type": data[6] >> 4,
+        "sonic_mode": data[6] >> 4,
+        "sonic_massage_type": int((data[8] & 0xF) > 0),
     }
 
 

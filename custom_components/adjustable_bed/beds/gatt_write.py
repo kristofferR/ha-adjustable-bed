@@ -185,7 +185,10 @@ class GattWriter(ABC):
             repeat_count: Number of times to repeat the command (default: 1)
             repeat_delay_ms: Delay between repeats in milliseconds (default: 100)
             cancel_event: Optional event that signals cancellation. If set,
-                         the command loop will exit early.
+                         the command loop will exit early. An event of its own,
+                         rather than the running command's, marks a release that
+                         must reach the bed: a failed write does not skip its
+                         repeats, and the first failure is raised after them.
             response: Whether to wait for a write response from the device.
                      True = write-with-response (more reliable, slower) [default]
                      False = write-without-response (faster, less reliable)
@@ -230,7 +233,10 @@ class GattWriter(ABC):
             _LOGGER.debug("Cannot write command: BLE client not connected")
             raise BedNotConnectedError
 
-        effective_cancel = cancel_event or self._coordinator.cancel_command
+        running_cancel = self._coordinator.cancel_command
+        effective_cancel = cancel_event or running_cancel
+        releasing = cancel_event is not None and cancel_event is not running_cancel
+        failure: Exception | None = None
         logged_command = self.loggable_hex(command)
 
         _LOGGER.debug(
@@ -297,7 +303,7 @@ class GattWriter(ABC):
             if effective_cancel is not None and effective_cancel.is_set():
                 _LOGGER.debug("Command cancelled after %d/%d writes", i, repeat_count)
                 note_frame_skipped()
-                return
+                break
 
             write_started: float | None = None
             try:
@@ -310,12 +316,16 @@ class GattWriter(ABC):
                     # movement. Do not send a stale write or acknowledge a no-op.
                     if effective_cancel is not None and effective_cancel.is_set():
                         note_frame_skipped()
-                        return
+                        break
                     client = self.client
                     if client is None or not client.is_connected:
                         _LOGGER.debug("Cannot write command: BLE client disconnected during write")
+                        if failure is not None:
+                            break
                         raise BedNotConnectedError
                     if expected_client is not None and client is not expected_client:
+                        if failure is not None:
+                            break
                         raise ConnectionError("Command belongs to a previous BLE connection")
                     if wall_clock_pacing:
                         write_started = asyncio.get_running_loop().time()
@@ -347,8 +357,10 @@ class GattWriter(ABC):
                         if i < repeat_count - 1:
                             note_frame_skipped()
                         raise
-            except BleakError as err:
-                if log_errors:
+            except (BleakError, TimeoutError) as err:
+                if isinstance(err, TimeoutError):
+                    _LOGGER.debug("Write timed out for %s to %s", logged_command, char_uuid)
+                elif log_errors:
                     # The error reaches the caller; its traceback is only for debugging.
                     _LOGGER.warning(
                         "Failed to write command %s to %s: %s",
@@ -364,7 +376,11 @@ class GattWriter(ABC):
                         char_uuid,
                         exc_info=True,
                     )
-                raise
+                if not releasing or client is None or not client.is_connected:
+                    if failure is None:
+                        raise
+                    raise failure from err
+                failure = failure or err
 
             if i < repeat_count - 1:
                 delay_seconds = repeat_delay_ms / 1000
@@ -377,3 +393,6 @@ class GattWriter(ABC):
                         # A repeat is still pending: part of the command is unsent.
                         note_frame_skipped()
                         raise
+
+        if failure is not None:
+            raise failure

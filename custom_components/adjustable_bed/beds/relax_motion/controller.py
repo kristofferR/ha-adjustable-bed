@@ -322,8 +322,10 @@ class RelaxMotionController(ProfileExecution[app.RelaxMotionProfile], BedControl
                 self._live(link)
             return written
 
-    async def _pause(self, seconds: float, epoch: int) -> None:
+    async def _pause(self, seconds: float, link: Link, epoch: int) -> None:
         await cancellable(asyncio.sleep(seconds), self._coordinator.cancel_command)
+        # A lost link changes the epoch too, but nobody cancelled then.
+        self._live(link)
         if epoch != self._epoch:
             raise asyncio.CancelledError
 
@@ -409,7 +411,7 @@ class RelaxMotionController(ProfileExecution[app.RelaxMotionProfile], BedControl
             delay = (
                 self.profile.dispatch_ms if self.profile.key == "p1" else self.profile.refresh_ms
             )
-            await self._pause(delay / 1000, epoch)
+            await self._pause(delay / 1000, link, epoch)
             frame = self._motor(axis, direction == "up")
             while monotonic() < deadline:
                 pending = False
@@ -418,7 +420,7 @@ class RelaxMotionController(ProfileExecution[app.RelaxMotionProfile], BedControl
                 sent = True
                 remaining = max(0, deadline - monotonic())
                 await self._pause(
-                    remaining if self.profile.key == "p1" else min(0.1, remaining), epoch
+                    remaining if self.profile.key == "p1" else min(0.1, remaining), link, epoch
                 )
             if not sent:
                 note_frame_skipped()
@@ -438,7 +440,7 @@ class RelaxMotionController(ProfileExecution[app.RelaxMotionProfile], BedControl
             if prepare:
                 await self._release(link)
                 await self._pause(
-                    0.1 if self.profile.key == "p2" else self.profile.dispatch_ms / 1000, epoch
+                    0.1 if self.profile.key == "p2" else self.profile.dispatch_ms / 1000, link, epoch
                 )
             if self.profile.key == "p1":
                 pending = False
@@ -446,7 +448,7 @@ class RelaxMotionController(ProfileExecution[app.RelaxMotionProfile], BedControl
                 return
             for index in range(3):
                 if index:
-                    await self._pause(0.1, epoch)
+                    await self._pause(0.1, link, epoch)
                 pending = False
                 await self._send(link, frame, epoch)
                 pending = index < 2
@@ -537,7 +539,7 @@ class RelaxMotionController(ProfileExecution[app.RelaxMotionProfile], BedControl
             command = app.MASSAGE[zone][level]
         link, epoch = self._live(), self._epoch
         await self._release(link)
-        await self._pause(self.profile.dispatch_ms / 1000, epoch)
+        await self._pause(self.profile.dispatch_ms / 1000, link, epoch)
 
         def show(delivery: Delivery) -> None:
             if not self._physical_current(link):
@@ -595,7 +597,7 @@ class RelaxMotionController(ProfileExecution[app.RelaxMotionProfile], BedControl
         # Preparation STOP must not make the rhythm command look delivered.
         link, epoch = self._live(), self._epoch
         await self._release(link)
-        await self._pause(self.profile.dispatch_ms / 1000, epoch)
+        await self._pause(self.profile.dispatch_ms / 1000, link, epoch)
         with delivered(show):
             await self._send(link, self._p1(app.RHYTHM[mode]), epoch)
 
@@ -615,7 +617,7 @@ class RelaxMotionController(ProfileExecution[app.RelaxMotionProfile], BedControl
             raise invalid("relax_motion_control")
         link, epoch = self._live(), self._epoch
         await self._release(link)
-        await self._pause(self.profile.dispatch_ms / 1000, epoch)
+        await self._pause(self.profile.dispatch_ms / 1000, link, epoch)
         with self._assume(link, UNDER_BED_LIGHTS_ON(False), LIGHT_LEVEL(0)):
             await self._send(link, self._p1(0x500), epoch)
 
@@ -625,7 +627,7 @@ class RelaxMotionController(ProfileExecution[app.RelaxMotionProfile], BedControl
         # STOP is preparation, outside the setting's delivery window.
         link, epoch = self._live(), self._epoch
         await self._release(link)
-        await self._pause(self.profile.dispatch_ms / 1000, epoch)
+        await self._pause(self.profile.dispatch_ms / 1000, link, epoch)
         with self._assume(link, UNDER_BED_LIGHTS_ON(True), LIGHT_LEVEL(level)):
             await self._send(link, self._p1(0x501, 0xFFFFFF00 + level), epoch)
 
@@ -645,7 +647,7 @@ class RelaxMotionController(ProfileExecution[app.RelaxMotionProfile], BedControl
         pending = True
         with self._assume(link, update):
             try:
-                await self._pause(self.profile.dispatch_ms / 1000, epoch)
+                await self._pause(self.profile.dispatch_ms / 1000, link, epoch)
                 pending = False
                 await self._send(link, self._p1(command, parameter, 3), epoch)
             finally:
@@ -840,9 +842,11 @@ class RelaxMotionController(ProfileExecution[app.RelaxMotionProfile], BedControl
     async def async_on_connect(self, session: ControllerSession) -> None:
         await self.start_notify()
         if self.profile.key == "p1":
-            epoch = self._epoch
+            link, epoch = self._live(), self._epoch
             await self._pause(
-                1.5 if self.route.startswith("cheers_") else self.profile.dispatch_ms / 1000, epoch
+                1.5 if self.route.startswith("cheers_") else self.profile.dispatch_ms / 1000,
+                link,
+                epoch,
             )
             for _char in self._notifying:
                 await self._send(self._live(), self._p1(0x1201, pid=2), epoch)

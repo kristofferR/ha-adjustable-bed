@@ -32,6 +32,7 @@ from ...controller_state import StateKey
 from ...profiles.motomotion import Profile
 from ..base import CONTROLLER_GESTURE_RELEASE, BedController, require_controller
 from ..builder import BuildContext
+from ..cancellation import attempt_all, settled
 from ..catalog_buttons import EXTRA_KEY, Kind, catalog_button, unique_buttons
 from ..entity_specs import (
     ControllerButtonSpec,
@@ -703,7 +704,7 @@ class MotoMotionController(BedController):
         try:
             await self._refresh_held(frame, duration_ms)
         finally:
-            await self.stop_all()
+            await settled(self.stop_all())
 
     async def _refresh_held(self, frame: bytes, duration_ms: int) -> None:
         cancel = self._coordinator.cancel_command
@@ -730,8 +731,8 @@ class MotoMotionController(BedController):
             if "MOTOA" in self.profile.name
             else ascii_command(0, self._parameter())
         )
-        for _ in range(3):
-            await self.write_command(frame, cancel_event=asyncio.Event())
+        stop = partial(self.write_command, frame, cancel_event=asyncio.Event())
+        await attempt_all((stop, stop, stop))
 
     async def _move(self, axis: str, direction: str) -> None:
         await self.hold_control(f"motomotion_{axis}_{direction}", 1000)
@@ -789,7 +790,7 @@ class MotoMotionController(BedController):
             await self._refresh_held(frame, hold_ms)
         finally:
             if self.profile.sofa and self.profile.char(12) == "E":
-                await self.stop_all()
+                await settled(self.stop_all())
 
     def standard_button_hold_spec(self, key: str) -> ControllerHoldSpec | None:
         for slot in range(1, self.memory_slot_count + 1):

@@ -25,7 +25,7 @@ def profiles() -> str:
             ("Bed type", "Device name contains", "Startup", "Held key", "STOP"),
             [(
                 f"`{app.bed_type}`", f"`{app.name_fragment}`",
-                "Query, then subscribe", f"{app.interval_ms} ms between attempts",
+                "Subscribe, then query", f"{app.interval_ms} ms between attempts",
                 f"{app.stop_count} attempts, {app.interval_ms} ms after each",
             ) for app in PROFILES.values()],
         ),

@@ -11,6 +11,7 @@ from unittest.mock import AsyncMock, MagicMock
 from zoneinfo import ZoneInfo
 
 import pytest
+from bleak.exc import BleakError
 
 from custom_components.adjustable_bed.beds.hjbed import controller as bed
 from custom_components.adjustable_bed.beds.hjbed.catalog import ACTIONS, MUSIC_ACTIONS, PRODUCTS
@@ -115,18 +116,18 @@ def test_static_command_vectors(vector):
 
 
 def test_variable_packet_vectors():
-    assert query_alarms().hex() == "6e0820050100009c"
-    assert control_mode(0).hex() == "6e09200b02010000a5"
-    assert control_mode(2).hex() == "6e09200b02010002a7"
-    assert control_mode().hex() == "6e08200b020000a3"
+    assert query_alarms().hex() == "6e2008050100009c"
+    assert control_mode(0).hex() == "6e20090b02010000a5"
+    assert control_mode(2).hex() == "6e20090b02010002a7"
+    assert control_mode().hex() == "6e20080b020000a3"
     assert clock(1440, 0x45) == (bytes.fromhex("6e05a00013"), bytes.fromhex("6e060545be"))
     assert clock(0, 0) == (bytes.fromhex("6e05000073"), bytes.fromhex("6e06000074"))
     assert light_time(900).hex() == "6e0b038400"
     assert light_time(0).hex() == "6e0bffff77"
     assert color((255, 128, 0)).hex() == "6e0cffff786e0d8000fb"
     a = Alarm(1, 0, 7, 30, 0x45, 0x81)
-    assert add_alarm(a).hex() == "6e0d200501010100071e45818e"
-    assert delete_alarm(1).hex() == "6e0820050201019f"
+    assert add_alarm(a).hex() == "6e200d0501010100071e45818e"
+    assert delete_alarm(1).hex() == "6e2008050201019f"
     imported = Alarm(2, 1, 8, 9, 0x45, 1, (11, 22))
     assert add_alarm(imported)[10:14] == bytes((0, 1, 11, 22))
     now = datetime.fromisoformat("2026-11-03T07:30:00+05:30")
@@ -608,7 +609,7 @@ async def test_startup_source_order_and_response_policy(
     assert [bytes.fromhex(f)[4] for f in frames[1:3]] == [2, 3]
     menu = 4 if queries else 3
     if queries:
-        assert frames[3] == "6e08200b020000a3"
+        assert frames[3] == "6e20080b020000a3"
     assert frames[menu:] == ["6e08010178", "6e0a000179", "6e15010185"]
     assert all(
         call.kwargs["response"] is False
@@ -834,6 +835,14 @@ async def test_both_cleanup_attempts_right_even_if_left_release_fails(coordinato
     assert written(coordinator)[-2:] == ["6e01006edd", "6e01016ede"]
 
 
+async def test_stop_on_both_sides_reaches_the_right_even_if_the_left_write_fails(coordinator, clocked):
+    c = controller(coordinator, "dream_orange")
+    coordinator.client.write_gatt_char.side_effect = [BleakError("lost"), None]
+    with pytest.raises(BleakError, match="lost"), c.side_scope("both"):
+        await c.stop_all()
+    assert written(coordinator) == ["6e01006edd", "6e01016ede"]
+
+
 @pytest.mark.parametrize("latency, cadence", [(0.04, 0.1), (0.16, 0.2)])
 async def test_refresh_deadlines_do_not_accumulate_write_latency(
     coordinator, clocked, latency, cadence
@@ -893,7 +902,8 @@ async def test_query_and_delete_retire_only_the_source_alarm_records(coordinator
     [
         ("2026-10-25T01:30:00", 3, 180),
         ("2026-03-29T01:30:00", 3, 60),
-        ("2026-10-25T01:30:00", 1, 1440),
+        # Tomorrow's 01:30 is 25 hours away the day the clocks go back.
+        ("2026-10-25T01:30:00", 1, 1500),
     ],
 )
 async def test_single_alarm_epoch_minutes_across_dst(
@@ -1001,7 +1011,7 @@ async def test_alarm_reply_during_pacing_revokes_implicit_allocation(
     await c.async_execute_hjbed_request(
         Request("repeat", action="zero_gravity", when=time(9), alarm_id=1)
     )
-    assert written(coordinator) == ["6e0d20050101010009004501f2"]
+    assert written(coordinator) == ["6e200d050101010009004501f2"]
 
 
 @pytest.mark.parametrize("profile", ["990871", "98fcd1"])

@@ -31,7 +31,7 @@ def test_accepted_literal(row):
         assert codec.is_valid(packet)
         actual = codec.frame(*packet[:-1])
     elif kind == "sleep_advertisement_query":
-        actual = codec.record(6, 3, 0, (0,))
+        actual = codec.record_20_len(6, 3, 0, (0,))
     elif kind == "light_seconds":
         high, low = (255, 255) if data["seconds"] == 0 else divmod(data["seconds"], 256)
         actual = codec.light_timer(high, low)
@@ -40,22 +40,22 @@ def test_accepted_literal(row):
     elif kind == "one_shot":
         actual = b"".join(codec.countdown(data["minutes"], data["opcode"]))
     elif kind == "repeat_query":
-        actual = codec.record(5, 1, 0, (0,))
+        actual = codec.record_20_len(5, 1, 0, (0,))
     elif kind == "repeat_delete":
-        actual = codec.record(5, 2, 1, (data["alarm_id"],))
+        actual = codec.record_20_len(5, 2, 1, (data["alarm_id"],))
     elif kind == "repeat_alarm":
-        actual = codec.record(
+        actual = codec.record_20_len(
             5,
             1,
             1,
             (data["alarm_id"], 0, data["hour"], data["minute"], data["opcode"], data["mask"]),
         )
     elif kind == "time_epoch":
-        actual = codec.record(
+        actual = codec.record_20_len(
             8, 2, 1, (*data["epoch_seconds"].to_bytes(4, "big"), int(data["timezone_minutes"] / 60))
         )
     elif kind == "time_calendar":
-        actual = codec.record(
+        actual = codec.record_20_len(
             8,
             3,
             1,

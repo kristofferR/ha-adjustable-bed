@@ -684,8 +684,8 @@ data:
 | BF and Cherish | `none`, `memory_1`, `memory_2` | Once only |
 | BedSmart / X-Series | From the selected layout's alarm page; left out, the layout's first wake action is used. `none` only with `massage: true` and a supported zone | The layout's `massage` zones and combinations. Once, at the next occurrence: leave out `weekdays` and `slot` |
 | BetterLiving2 | `massage`, `memory_1`, `memory_2` | `weekdays` or once, at the next occurrence |
-| Comfort Enhancement 3 | Depends on the remote: `none`, `memory_1`, `memory_2`, `zero_g`, `tv`, `anti_snore` | `slot` 0–99, `massage` with zone, intensity and 10/20/30-minute duration, `light`. Once, at the next occurrence |
-| Comfort Enhancements | `none`, `memory_1`, `memory_2` | `massage`; today only |
+| Comfort Enhancement 3 | Depends on the remote: `none`, `memory_1`, `memory_2`, `zero_g`, `tv`, `anti_snore` | `slot` 1–99, `massage` with zone, intensity and 10/20/30-minute duration, `light`. Once, at the next occurrence |
+| Comfort Enhancements | `none`, `memory_1`, `memory_2` | `massage`. Once, at the next occurrence |
 | ComfortBase | `memory_1`, `memory_2` | Once only |
 | Customatic Z-Series | `massage`, `memory_1` (required to turn on) | Once. Needs a Z-Series bed with an alarm page |
 | [DAUPHIN SMART CONTROL](beds/dauphin.md#clock-and-alarm) | `memory_1`, `memory_2`, and `massage` on CONFORT and SIGNATURE | Daily. Select all seven weekdays and set `confirm_custom_position: true` when using a saved position |
@@ -736,7 +736,7 @@ data:
 | [Minamoto Bed P2](beds/okin-nframe.md#minamoto-bed) | `memory_1` or `memory_2`, with `confirm_custom_position: true` | Target one receiver and choose `slot` 1 or 2. Setting an alarm requires a time and at least one weekday. Turn off the selected slot with `enabled: false` |
 | Nerum (P2, P3) | `none`, `memory_1`, `memory_2`, `light` | `slot` 1–3, `weekdays` or once. The other two alarms are read from the bed first |
 | [OKIN motion Bed (Coway)](beds/keeson.md#okin-motion-bed-coway) | `none`, `tv` (Watching), `memory_1`, `head_up`, `foot_up`, `memory_2`, `zero_g` | One alarm. Choose `weekdays` for weekly repeats or omit them for the next occurrence. Enabling sets the bed clock first. |
-| OKIN Smart Sleep | `memory_1`, `memory_2`, `zero_g`, `flat`, `massage`, plus `lounge`, `tv`, `anti_snore`, `light` on newer models | `weekdays` on newer models; `gentle_wake` on legacy model 67 |
+| OKIN Smart Sleep | `memory_1`, `memory_2`, `zero_g`, `flat`, `massage`, plus `lounge`, `tv`, `anti_snore`, `light` on newer models | `weekdays`, or once at the next occurrence; `gentle_wake` on legacy model 67 |
 | [OkimattMotion](beds/keeson.md#okimattmotion) | `none`, `wake_mode_1` | One clock setting with optional `sleep_timer` of 10, 20 or 30 minutes |
 | OkinComfortBed II (bed) | `none`, `memory_1`, `memory_2`, `massage` | `weekdays` |
 | OkinComfortBed II (Jalon) | By app version | `weekdays` |
@@ -752,7 +752,7 @@ data:
 | [Mianchong Sleep bed base](#mianchong-sleep) | None | `slot` 1–5 is required, with `weekdays`. Alarms are numbered without gaps. A `time` with `enabled: false` stores an alarm that is off. |
 | Dorsal saved projects with alarm modes | [From the project’s wake actions](beds/richmat.md#dorsal--roomi) | `slot` 1–7, `weekdays` or once. Turning off preserves the stored time, mode and weekdays. |
 | Richmat app calendar models | From the model's alarm list | `slot` 1–7, `weekdays`; `mattress_side` for the vibrating mattress |
-| RMControl | From the product's alarm list; required to turn an alarm on | Repeating products: `slot` 1–7 with at least one weekday. Others: once, as a countdown |
+| RMControl | From the product's alarm list; required to turn an alarm on | Repeating products require `slot` 1–7 and at least one weekday. Others: once, as a countdown |
 | [SleepMor and Longlife](beds/richmat.md#richmat-remote-apps-family) | From the product's alarm list; required to turn an alarm on. QKRN also takes `wake_up` and `none` | Weekly products: `slot` 1–7, with optional `weekdays`. Others: once, as a countdown. QKRN: `massage`, `light` and `sound: music_1` to `music_3` with `wake_up` or `none` |
 | [Nisco Base, Velocity Sleep, Perdormire](beds/richmat.md#richmat-brand-apps-family) and [Position Beds](beds/richmat.md#position-beds) | From the product's alarm list; required to turn an alarm on | Weekly products: `slot` 1–7, with optional `weekdays`. Base Plus and IQRM: once, as a countdown |
 | [Sleeptone](beds/okin-nframe.md#sleeptone) | `memory_1`, `memory_2`, `massage` | Choose one when enabling the alarm. Both memory choices require `confirm_custom_position: true`. No weekday or slot choice. |
@@ -4204,9 +4204,9 @@ Split Head and Ultra Split Head lifts are `axis_1` to `axis_3`. See
 link name (`link_name`); set the clock with [`sync_clock`](#sync_clock). An alarm
 takes `hour`, `minute`, `mode`, `weekdays` (0 Monday to 6 Sunday) and `enabled`.
 Edit, turn on or off and delete need the `alarm_id` the bed reported; turning on
-or off changes nothing else. Read the alarms first on the current connection; if
-the list changed meanwhile, nothing is sent. A new alarm needs the bed to report
-its alarm list first. See the [SonicSleep guide](beds/richmat.md#sonicsleep).
+or off changes nothing else. Home Assistant reads the alarm from the bed first if it
+has to; if that alarm changes meanwhile, nothing is sent. A new alarm needs the
+bed to report its alarm list first. See the [SonicSleep guide](beds/richmat.md#sonicsleep).
 
 ## Starcode
 

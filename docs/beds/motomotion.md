@@ -14,7 +14,7 @@
 - **MotoSleep / Power Bob:** beds with HHC (Hangzhou Huaci) controllers and
   Power Bob. Device names contain "HHC" (e.g., `HHC3611243CDEF`,
   `HHC0069815CDEF`).
-- Binary MOTO beds with exact 28-character `MOTOB...` or `MOTOS...` names
+- Binary MOTO beds with exact 14-character `MOTOB...` or `MOTOS...` names
   (MotoSleep app).
 - Dedicated MotoSleep model pages: WR1140, the WRS14 series (WRS14Dmm,
   WRS14ms), WRS16ms, WRS18ms, WRS20ms, WRS20ms Swing, WRS23ms, WRS27ms, WRC30Mms
@@ -54,7 +54,7 @@
 
 | Feature | MotoMotion | MotoSleep | Power Bob | Legacy route | Bedgear |
 |---------|------------|-----------|-----------|--------------| --- |
-| Motor Control | ✅ Headrest, lumbar, main, back, legrest and tilt, by panel, named as in the app | ✅ By model: back, legs, head, feet, lumbar, neck, tilt, auxiliary pairs | ✅ By model: back, legs, lumbar, tilt, auxiliary pairs | ✅ Back and legs | ✅ Motor zones, by model name |
+| Motor Control | ✅ Headrest, lumbar, main, back, legrest and tilt, by panel, named as in the app | ✅ By model: back, legs, head, feet, lumbar, neck, tilt | ✅ By model: back, legs, lumbar, neck, tilt, head and feet together | ✅ Back and legs | ✅ Motor zones, by model name |
 | Position Feedback | ❌ | ❌ | ❌ | ❌ | ❌ |
 | Memory Presets | ✅ 0–4 slots, recall and save, by panel | ✅ 2 slots on most profiles; none on WR219 and the smallest panels | ✅ 2 slots on most profiles; none on the smallest panels | ❌ | ✅ 0 or 2 slots; Panel E snore save |
 | Zero-G / Anti-Snore / TV / Flat | Home only | ✅ By model | ✅ By model | Flat | ✅ By layout |
@@ -89,8 +89,8 @@ and Dreams by Hollywood. See each profile's Setup.
 | [CHEERS Z series](#cheers-z-series) | `cheers_z_series` | `cheers_z_series` | Explicit app choice and the bed model, filled in from the Bluetooth name |
 | [SS-Sleep](#ss-sleep) | `ss_sleep` | `ss_sleep` | Explicit app choice and the bed model, filled in from the Bluetooth name |
 | [MotoMotion](#motomotion) | `motomotion` | `motomotion` | The explicit app choice; the exact Bluetooth name selects the panel and flags |
-| [MotoSleep](#motosleep) | `motosleep` | `motosleep` | A name longer than 14 characters containing `HHC`, or a name starting with `MOTO` |
-| [Power Bob](#power-bob) | `power_bob` | `motosleep` | An exact 14-character name containing `HHC` |
+| [MotoSleep](#motosleep) | `motosleep` | `motosleep` | An HHC name with a model from `E` up or with `M` as character 11, or a name starting with `MOTO` |
+| [Power Bob](#power-bob) | `power_bob` | `motosleep` | Any other name of at least 14 characters containing `HHC` |
 | [Legacy route](#legacy-route) | `legacy` | `motosleep` | Any other name, such as a manual entry without a usable advertised name |
 
 Each profile keeps its own command table and timing; none reuses a sibling's.
@@ -123,7 +123,7 @@ discovered UUID:
 |------|-----------|----------|
 | Service | `0000ffe0-0000-1000-8000-00805f9b34fb` | `0000fff0-0000-1000-8000-00805f9b34fb` |
 | Write | `0000ffe1-0000-1000-8000-00805f9b34fb` | `0000fff1-0000-1000-8000-00805f9b34fb` |
-| Notify (MotoSleep) | `0000ffe2-0000-1000-8000-00805f9b34fb` | `0000fff2-0000-1000-8000-00805f9b34fb` |
+| Notify | `0000ffe1-0000-1000-8000-00805f9b34fb` or `0000ffe2-…`, whichever can notify | `0000fff2-0000-1000-8000-00805f9b34fb` |
 
 Power Bob writes without response. MotoSleep HHC and MOTO binary write with
 response.
@@ -176,7 +176,7 @@ reads no notifications, and neither app reports positions.
   writes at the same 50 ms deadline after release. The shared Home control ends
   by stopping its refresh, without a release frame.
 - **MotoSleep HHC and Power Bob:** `$b` five times at 30 ms intervals on
-  release, where the profile has it; other Power Bob profiles stop when the
+  release, on the panels that have it; panels A, D, Zero and Five stop when the
   movement writes cease.
 - **MotoSleep MOTO pages:** command/data `0x0000/0x0000` five times at 100 ms
   intervals; WR219 sends `0x9088/0x0001` six times.
@@ -355,22 +355,23 @@ Character positions in these sections are zero-based string indexes, matching
 the apps' `localName[index]` expressions. For example, `HHC0069815CDEF` has `1`
 at index 8 and `5` at index 9, which selects the Power Bob A15 panel.
 
-- Power Bob accepts an exact 14-character name containing `HHC`. Characters 8
-  and 9 select 14 root panel profiles (see [Power Bob](#power-bob)).
-- Current MotoSleep HHC names (longer than 14 characters) use characters 16,
-  18, 22, and 26 to select 21 panel profiles, raw versus wrapped writes,
-  conditional axes, and `New` variants (see [MotoSleep](#motosleep)).
-- Binary MOTO beds use exact 28-character `MOTOB...` or `MOTOS...` names
-  matching `^MOTO(B|S)(\d{2})(\w)([0-9])([BCD])([A-Za-f])(\w)(\w)(\w)`.
-  Character 7 selects ten bed pages: WRS23ms, WRS14Dmm, WRS18ms, WRS14ms,
-  WRS20ms, WRS16ms, WRC30Mms, WRS27ms, WRS20ms Swing, and WR219.
-- Advertised-name matching and model routing normalize letter case, including
-  selector letters. Protocol command letters remain case-sensitive.
-- Unmatched Power Bob selectors keep only the Settings light page (see
-  [Power Bob](#power-bob)), and malformed MOTO names receive no speculative
-  controls. Legacy manual configurations without a usable advertised name keep
-  a conservative two-axis fallback (see [Legacy route](#legacy-route)); current
-  long HHC names retain the app's PanelOne default route.
+- HHC names have 14 characters. Both apps read the same positions: 8 and 9 are
+  the model, which selects the panel and its motors, and 10 to 13 are options.
+  MotoSleep knows every Power Bob model and some more, with the same keys. See
+  [models](#hhc-models).
+- Home Assistant drives a model that Power Bob knows as Power Bob does. The models
+  `E` to `J`, unknown models and names with `M` as character 11 follow MotoSleep.
+  Unknown models get the app's default panel, One.
+- Binary MOTO beds use exact 14-character `MOTOB...` or `MOTOS...` names matching
+  `^MOTO(B|S)(\d{2})(\w)([0-9])([BCD])([A-Za-f])(\w)(\w)(\w)`. Character 7
+  selects ten bed pages: WRS23ms, WRS14Dmm, WRS18ms, WRS14ms, WRS20ms, WRS16ms,
+  WRC30Mms, WRS27ms, WRS20ms Swing, and WR219. With a letter there it is a
+  headboard or lift table, which Home Assistant does not suggest as a bed.
+- Matching ignores letter case and empty bytes at the end of a name. Protocol
+  command letters remain case-sensitive.
+- Malformed MOTO names receive no speculative controls. Manual configurations
+  without a usable advertised name keep a conservative two-axis fallback (see
+  [Legacy route](#legacy-route)).
 - AUDIO and MotoAMP names are intentionally not bed controllers.
 
 #### Controls
@@ -386,16 +387,50 @@ at index 8 and `5` at index 9, which selects the Power Bob A15 panel.
 | Main head/back down | `24 4C` | `$L` | |
 | Legs/feet up | `24 4D` | `$M` | |
 | Legs/feet down | `24 4E` | `$N` | |
-| Auxiliary pair 1 up | `24 70` | `$p` | Lumbar, tilt or auxiliary, per profile |
-| Auxiliary pair 1 down | `24 71` | `$q` | |
-| Auxiliary pair 2 up | `24 50` | `$P` | Lumbar, tilt, neck or auxiliary, per profile |
-| Auxiliary pair 2 down | `24 51` | `$Q` | |
-| Explicit motor STOP | `24 62` | `$b` | Sent on release where the profile has it |
+| Upper pair up | `24 50` | `$P` | Neck, tilt or lumbar, per [model](#hhc-models) |
+| Upper pair down | `24 51` | `$Q` | |
+| Lower pair up | `24 70` | `$p` | Lumbar, tilt, or head and feet together, per model |
+| Lower pair down | `24 71` | `$q` | |
+| Explicit motor STOP | `24 62` | `$b` | Sent when a motor is released |
 
-Availability and axis meaning are profile-specific. In particular, the Power
-Bob A15 profile selected by `HHC0069815CDEF` labels uppercase `$P/$Q` as
-lumbar. Lowercase `$p/$q` is not the manual lumbar pair for that bed. This is
-the root cause of [issue #445](https://github.com/kristofferR/ha-adjustable-bed/issues/445).
+The model decides which pair is which motor. The A15 panel selected by
+`HHC0069815CDEF` has its lumbar motor on `$P/$Q`, not `$p/$q`
+([issue #445](https://github.com/kristofferR/ha-adjustable-bed/issues/445)).
+
+##### HHC models
+
+First matching row wins. `x` is any character. Back is the apps' "Head" and Legs
+their "Foot". The apps' own model list gives the same number of motors.
+
+| Characters 8 and 9 | Panel | Motors besides Back `$K`/`$L` |
+|---|---|---|
+| `15`, `Ax` | A | Legs, Lumbar `$P`/`$Q` |
+| `11` / `12` / `16` / other `1x` | One | none / Legs / Legs, Tilt / Neck, Legs |
+| `46` | One | Legs, Tilt |
+| `35`, `Cx` / `36` / `45` / `85` | D | Legs and Neck / Tilt / Lumbar / Tilt, each on `$P`/`$Q` |
+| `41` / `43` / `44` / other `4x`, `Bx` | Four | none / Neck, Legs / Neck, Lumbar, Legs / Legs |
+| `25` / `55` | Four | Lumbar `$P`/`$Q`, Legs / Neck, Legs, Tilt `$p`/`$q` |
+| `95` / `96` / `97` / `98` | WR1140 | Legs, Tilt / Legs / Neck, Lumbar, Legs / Lumbar, Legs |
+| `0x` | Zero | Legs, Head and feet `$p`/`$q`, Tilt |
+| `21` / `23` / other `2x` | Two | none / Neck, Legs / Legs |
+| `31` / `33` / `34` / other `3x` | Three | none / Neck, Legs / Neck, Lumbar, Legs / Legs |
+| `65` / `75` | Three | Lumbar `$P`/`$Q`, Legs / Neck, Lumbar, Legs |
+| `5x` / `6x` / `7x` / `8x` / `9x` | Five / Six / Seven / Eight / Nine | none / Legs / Legs / Legs / Legs |
+| `Dx` | Six ZG | Legs |
+| `Ex` / `Fx` | E / F | none / Legs |
+| `Gx` / `Hx` | G / H | Legs, Lumbar `$p`/`$q` / Legs, Tilt `$p`/`$q` |
+| `Ix` | I | none |
+| `Jx` | J | no motors, not even Back: see [MotoSleep](#motosleep) |
+| anything else | One | as `1x` |
+
+- Unless the table says otherwise, Neck and Tilt are `$P`/`$Q` and Lumbar is `$p`/`$q`.
+- On panel A, `H` as character 13 moves Lumbar to `$p`/`$q`. On panel D, `H` as
+  character 12 or 13 does that to its third motor.
+- The third and fourth motor of some models were first released as `auxiliary`,
+  `auxiliary_1`, `auxiliary_2` or, on panel Zero, `lumbar`. They show the app's
+  name, but actions such as `timed_move` still take that key.
+- Versions before this table offered some motors that the app does not draw on a
+  model. Existing setups keep them; new setups have them disabled.
 
 ##### HHC Presets and Memory
 
@@ -424,33 +459,28 @@ the root cause of [issue #445](https://github.com/kristofferR/ha-adjustable-bed/
 | Extended foot intensity down | `24 46` | `$F` | |
 | Extended head massage toggle | `24 4A` | `$J` | PanelZero equivalent of `$C` |
 | Extended foot massage toggle | `24 49` | `$I` | PanelZero equivalent of `$B` |
-| Panel E auxiliary action | `24 57` | `$W` | Exposed as `Auxiliary action` |
+| Save Anti-snore | `24 57` | `$W` | Panel E only |
 
 > [!WARNING]
 > Earlier versions of this document listed `$Y`/`$X`/`$W` as Save Zero-G, Save
 > TV and Save Anti-Snore, `$z` as a sync toggle, `$J`/`$I` as head/foot massage
 > off, and `$P`/`$p` as neck/lumbar on every bed. The apps show `$W` is
-> only Panel E's unlabelled action and `$X`/`$Y` are not sent by any profile.
+> only Panel E's key and `$X`/`$Y` are not sent by any profile.
 > `$z` is not a sync toggle: MotoSleep's wrapped path drops it, Power Bob sends
 > it before its light settings, and sync uses the numeric MainPanel frames below.
 
-Where an app has a command pair but no single physical
-label across models, Home Assistant uses `Auxiliary`, `Auxiliary 1`, or
-`Auxiliary 2`. This preserves app-defined controls without guessing that
-they are lumbar, neck, or tilt. Real users can provide model-specific hardware
-confirmation after release. Panel E's exact `$W` callsite is likewise
-preserved as an `Auxiliary action` button. The APK does not provide a
-trustworthy physical label, so the integration does not invent one.
+On panel E, holding the light key starts the app's save mode. The snore key then
+sends `$W`, which stores the current position for Anti-snore.
 
 ##### Numeric frames (RGB, timer and sync)
 
 - Both apps scale each RGB component from 0..255 to 0..120. Red, green, and
   blue use decimal selectors `00315`, `00316`, and `00317`, with 20 ms between
-  writes. Power Bob writes `$z` before each channel, also 20 ms apart.
-- Power Bob places selector before value, A(selector,value); MotoSleep places
-  value before selector, A(value,selector). Values are five decimal digits.
+  writes. The apps write `$z` before each channel, also 20 ms apart.
+- The selector comes before the value, A(selector,value). Values are five
+  decimal digits.
 - Both XOR the decimal digits and append a five-digit decimal checksum plus
-  `R\r`, after a `$#` prefix. Example (MotoSleep, red 255): `$#001200031500004R\r`.
+  `R\r`, after a `$#` prefix. Example (red 255): `$#003150012000004R\r`.
 - RGB channels are absolute: a non-zero color turns the LEDs on and three zero
   channels turn them off. On RGB profiles, the light entity uses them for on and
   off and never sends `$A`. Power Bob keeps `$A` as a separate **Toggle light**
@@ -468,11 +498,9 @@ trustworthy physical label, so the integration does not invent one.
   count bounds a Home Assistant cover movement).
 - Power Bob sends its first movement pulse after the first 100 ms interval; it
   does not send an immediate pulse on press.
-- Current MotoSleep HHC sends `$b` five times at 0, 30, 60, 90, and 120 ms on
-  release.
-- Power Bob sends that STOP schedule only on the profiles whose release paths
-  contain `$b`. Other Power Bob profiles stop when periodic movement writes
-  cease.
+- A motor's release sends `$b` five times at 0, 30, 60, 90, and 120 ms on every
+  panel. The apps leave it out for one key, Tilt down (`$Q`) on panel Zero; Home
+  Assistant sends it there too.
 - Presets, memory, light toggle, and massage actions are single writes.
 - The STOP schedule uses a fresh cancel event so cancellation cannot suppress it.
 
@@ -496,35 +524,27 @@ Behaves as the [MotoSleep and Power Bob family](#motosleep-and-power-bob-family)
 
 #### Setup
 
-##### HHC profiles (names longer than 14 characters)
+##### HHC panels
 
-First matching rule wins (char 16 alone unless char 18 is listed). Every HHC
-profile releases with `$b`. "New" variants have `I` at char 26. MotoSleep
-normally sends the raw form; names with `localName[22] == "M"` wrap a short
-action such as `$K` as `$#$KR\r`.
+[Models](#hhc-models) says which model gets which panel. Names with `M` as
+character 11 wrap a key such as `$K` as `$#$KR\r`. MotoSleep writes with response.
+Its models E to J and the wrapped names also have [Power Bob's
+Settings](#power-bob-light-settings), which that app opens for every HHC name.
+Wrapped names leave out its `$z`.
 
-| Profile | Rule (char 16, char 18) | Motors (up/down) | Presets and memory | Light, massage, extras |
-|---|---|---|---|---|
-| F | `F` | Back `$K`/`$L`, legs `$M`/`$N` | All four, memory | `$A`; massage `$C`/`$B`/`$D`; sync |
-| G | `G` | Back, legs, lumbar `$p`/`$q` | All four, memory | `$A`; massage `$C`/`$B`/`$D`; sync |
-| H | `H` | Back, legs, tilt `$p`/`$q` | All four, memory | `$A`; massage `$C`/`$B`/`$D`; sync |
-| A | `1`+`5`, or `A` | Back, legs, plus lumbar `$p`/`$q` when char 26 is `H`, otherwise tilt `$P`/`$Q` | All four, memory | `$A` |
-| One | `1` (char 18 not `5`), `4`+`6`, or any unmatched char 16 | Back | Flat | None |
-| D | `3`+`5`, `3`+`6`, `4`+`5`, `8`+`5`, or `C` | Back, legs, plus one pair (`$p`/`$q` when char 26 is `H`, otherwise `$P`/`$Q`): neck (`3`+`5`), tilt (`3`+`6`, `8`+`5`), lumbar (`4`+`5`), auxiliary (`C`) | All four, memory | `$A`; massage `$C`/`$B`/`$D` |
-| Four | `4`, `2`+`5`, `5`+`5`, or `B` | Back, legs, auxiliary 1 `$p`/`$q`, auxiliary 2 `$P`/`$Q` | All four, memory | `$A`; massage `$C`/`$B`/`$D` |
-| WR1140 | `9` with char 18 `5`–`8` | Back, legs, lumbar `$p`/`$q`, auxiliary `$P`/`$Q` | All four, memory | `$A`; RGB; massage `$C`/`$B`/`$D`; sync |
-| Zero | `0` | Back, legs, lumbar `$p`/`$q`, tilt `$P`/`$Q` | Flat, memory | `$A`; RGB; massage `$J`/`$I`, `$G`/`$H`, `$E`/`$F` |
-| Two | `2` | Back, legs, auxiliary 1 `$p`/`$q`, auxiliary 2 `$P`/`$Q` | Flat, memory | `$A`; massage `$C`/`$B`/`$D` |
-| Three | `3`, `6`+`5`, or `7`+`5` | Back | All four, memory | `$A` |
-| Five / Five New | `5` | Back | Flat | New: RGB, sync |
-| Six / Six New | `6` | Back, legs | Flat; New adds Zero-G `$T` | New: RGB, sync |
-| Seven | `7` | Back, legs | Flat, memory | `$A`; massage `$C`/`$B`/`$D` |
-| Eight / Eight New | `8` | Back, legs | All four, memory | `$A`; New: RGB, sync |
-| Nine | `9` | Back, legs | Flat | None |
-| Six ZG | `D` | Back, legs | Zero-G `$T` | None |
-| E | `E` | Back | Flat, anti-snore | `$A`; auxiliary action `$W` |
+| Panel | Presets and memory | Light, massage, extras |
+|---|---|---|
+| E | Flat, anti-snore | `$A`; save Anti-snore `$W` |
+| F, G, H | All four, memory | `$A`; massage `$C`/`$B`/`$D`; sync |
+| I, J | None | None |
+| Any other, with wrapped keys | As for [Power Bob](#power-bob) | As for Power Bob; WR1140, Five New and Six New also sync |
 
-##### MOTO binary pages (28-character names)
+- MotoSleep opens its colour page only for names with `B` as character 10.
+- Panel J draws three bars with the binary commands `0x0002`/`0x0001`,
+  `0x000A`/`0x0005` and `0x0008`/`0x0004`. The app does not name what they move,
+  so they have no control.
+
+##### MOTO binary pages
 
 **MOTO binary status:** needs testing on hardware
 
@@ -541,8 +561,8 @@ Motor labels follow each page's app buttons.
 | `4` | WRS20ms | Back `0x0002`/`0x0001`, legs `0x0200`/`0x0100`, head `0x0020`/`0x0010`, lumbar `0x0080`/`0x0040`, feet `0x0008`/`0x0004` | |
 | `5` | WRS16ms | Back `0x0002`/`0x0001`, legs `0x0200`/`0x0100`, feet `0x0008`/`0x0004` | |
 | `6` | WRC30Mms | Neck `0x0020`/`0x0010`, back `0x0002`/`0x0001`, lumbar `0x0080`/`0x0040`, legs `0x0008`/`0x0004` | |
-| `7` | WRS27ms | Back `0x0002`/`0x0001`, legs `0x0008`/`0x0004`, lumbar `0x0080`/`0x0040` | |
-| `8` | WRS20ms Swing | Back `0x0002`/`0x0001`, legs `0x0200`/`0x0100`, head `0x0020`/`0x0010`, lumbar `0x0080`/`0x0040`, feet `0x0008`/`0x0004` | Swing `0x8014` |
+| `7` | WRS27ms | Back `0x000A`/`0x0005`, legs `0x00A0`/`0x0050`, lumbar `0x0200`/`0x0100` | |
+| `8` | WRS20ms Swing | Back `0x0002`/`0x0001`, legs `0x0200`/`0x0100`, head `0x0020`/`0x0010`, lumbar `0x0080`/`0x0040`, feet `0x0008`/`0x0004` | Swing `0x8014`; no memory 2 |
 | `9` | WR219 | Back `0x000A`/`0x0005`, lumbar `0x0200`/`0x0100`, legs `0x00A0`/`0x0050` | Flat `0x5555`, Anti-snore `0x8009`, Zero-G `0x800B`, swing `0x9089`; no TV or memory |
 
 #### Controls
@@ -582,27 +602,28 @@ Behaves as the [MotoSleep and Power Bob family](#motosleep-and-power-bob-family)
 
 #### Setup
 
-##### Power Bob profiles (14-character names)
+##### HHC panels of both apps
 
-First matching rule wins. Power Bob always sends raw actions. Light settings
-are separate from the profile; see [Light settings](#power-bob-light-settings).
+[Models](#hhc-models) says which model gets which panel. Raw keys, written
+without response. Where the apps differ, Home Assistant offers what either one
+shows. Light settings are separate from the panel; see
+[Light settings](#power-bob-light-settings).
 
-| Profile | Rule (chars 8, 9) | Motors (up/down) | Presets and memory | Light and massage | Release STOP |
-|---|---|---|---|---|---|
-| A15 | `15`, or char 8 `A` | Back `$K`/`$L`, legs `$M`/`$N`, lumbar `$P`/`$Q` | All four, memory | `$A` only, no RGB | None |
-| D345 | char 8 `3`/`4`/`8` with `5`, or char 8 `C` | Back, legs, auxiliary `$P`/`$Q` | Flat, memory | `$A`; massage `$C`/`$B`/`$D` | None |
-| Four | char 8 `4`, `25`, `55`, or char 8 `B` | Back, legs, auxiliary 1 `$p`/`$q`, auxiliary 2 `$P`/`$Q` | All four, memory | `$A`; massage `$C`/`$B`/`$D` | `$b` |
-| WR1140 | char 8 `9` with `5`–`8` | Back, legs, lumbar `$p`/`$q`, auxiliary `$P`/`$Q` | All four, memory | `$A`; massage `$C`/`$B`/`$D` | `$b` |
-| Zero | char 8 `0` | Back, legs, lumbar `$p`/`$q`, tilt `$P`/`$Q` | Flat, memory | `$A`; massage `$J`/`$I`, `$G`/`$H`, `$E`/`$F` | None |
-| One | char 8 `1` | Back | Flat | None | `$b` |
-| Two | char 8 `2` | Back, legs, auxiliary 1 `$p`/`$q`, auxiliary 2 `$P`/`$Q` | Flat, memory | `$A`; massage `$C`/`$B`/`$D` | `$b` |
-| Three | char 8 `3`, `65` or `75` | Back, legs | All four, memory | `$A` | `$b` |
-| Five | char 8 `5` | Back | None | None | None |
-| Six | char 8 `6` | Back, legs | None | None | None |
-| Seven | char 8 `7` | Back, legs | Flat, memory | `$A` only, no RGB; massage `$C`/`$B`/`$D` | None |
-| Eight | char 8 `8` | Back, legs | All four (`$O` per [issue #468](https://github.com/kristofferR/ha-adjustable-bed/issues/468)), memory | `$A` only, no RGB | None |
-| Nine | char 8 `9` | Back, legs | Flat | None | `$b` |
-| Six ZG | char 8 `D` | Back, legs | None | None | `$b` |
+| Panel | Presets and memory | Light and massage |
+|---|---|---|
+| A | All four, memory | `$A` only, no RGB |
+| D | Flat, memory; all four on model `36` | `$A`; massage `$C`/`$B`/`$D`, on model `36` none with `H` as character 13 and no `$B` with `H` as character 12 |
+| Four, WR1140 | All four, memory | `$A`; massage `$C`/`$B`/`$D` |
+| Zero | Flat, memory | `$A`; massage `$J`/`$I`, `$G`/`$H`, `$E`/`$F` |
+| One | Flat; model `46` as panel Four | None |
+| Two | Flat, memory | `$A`; massage `$C`/`$B`/`$D` |
+| Three | All four, memory | `$A` |
+| Five | Flat | None |
+| Six | Flat; Zero-G too with `I` as character 13 | None |
+| Seven | Flat, memory; Zero-G too with `Z` as character 13 | `$A` only, no RGB; massage `$C`/`$B`/`$D` |
+| Eight | All four, memory | `$A` only, no RGB |
+| Nine | Flat | None |
+| Six ZG | Zero-G | None |
 
 - Short HHC names that select Power Bob Panel Eight retain Home as `$O`. A
   user-confirmed device uses this shared command, matching the
@@ -1235,12 +1256,12 @@ turning it on from its switch sets the default duration.
 | Service and write/notify channel | `0000ffe0-0000-1000-8000-00805f9b34fb` / `0000ffe1-0000-1000-8000-00805f9b34fb` | Case-insensitive identifier substrings; write without response |
 | Held controls | First tick at 100 ms; repeat every 100 ms | STOP, where used, sends 5 writes 30 ms apart |
 | Short release fallback | 3 extra frames 100 ms apart | Only after a completed release with fewer than five ticks and no release callback |
-| Red | `24 23 30 30 31 32 30 30 30 33 31 35 30 30 30 30 34 52 0D` | Maximum channel value at +0 ms nominally |
-| Green | `24 23 30 30 31 32 30 30 30 33 31 36 30 30 30 30 37 52 0D` | Maximum channel value at +100 ms nominally |
-| Blue | `24 23 30 30 31 32 30 30 30 33 31 37 30 30 30 30 36 52 0D` | Maximum channel value at +200 ms nominally |
-| Light timer on | `24 23 30 30 30 31 30 30 30 33 31 39 30 30 30 31 30 52 0D` | Set 10 minutes, after 50 ms |
-| Light timer off | `24 23 30 30 30 30 30 30 30 33 31 39 30 30 30 31 31 52 0D` | Set zero, after 50 ms |
-| Light timer maximum | `24 23 30 31 34 33 39 30 30 33 31 39 30 30 30 30 34 52 0D` | Minutes from 0 to 1439 |
+| Red | `24 23 30 30 33 31 35 30 30 31 32 30 30 30 30 30 34 52 0D` | Maximum channel value at +0 ms nominally |
+| Green | `24 23 30 30 33 31 36 30 30 31 32 30 30 30 30 30 37 52 0D` | Maximum channel value at +100 ms nominally |
+| Blue | `24 23 30 30 33 31 37 30 30 31 32 30 30 30 30 30 36 52 0D` | Maximum channel value at +200 ms nominally |
+| Light timer on | `24 23 30 30 33 31 39 30 30 30 31 30 30 30 30 31 30 52 0D` | Set 10 minutes, after 50 ms |
+| Light timer off | `24 23 30 30 33 31 39 30 30 30 30 30 30 30 30 31 31 52 0D` | Set zero, after 50 ms |
+| Light timer maximum | `24 23 30 30 33 31 39 30 31 34 33 39 30 30 30 30 34 52 0D` | Minutes from 0 to 1439 |
 | Alarm off | `24 23 30 37 33 30 30 30 30 30 31 37 30 30 30 30 32 52 0D` | 07:30 example, 50 ms after query |
 | Alarm strength 1 | `24 23 30 37 33 30 30 30 30 31 31 38 30 30 30 31 32 52 0D` | 07:30 example, 50 ms after query |
 | Alarm strength 2 | `24 23 30 36 34 35 30 30 30 32 31 39 30 30 30 31 33 52 0D` | 06:45 example, 50 ms after query |

@@ -1141,7 +1141,7 @@
       "inputs": {
         "action": "list_alarms"
       },
-      "expected_bytes": "6e0820050100009c"
+      "expected_bytes": "6e2008050100009c"
     },
     {
       "id": "alarm-delete7",
@@ -1150,7 +1150,7 @@
         "action": "delete_alarm",
         "id": 7
       },
-      "expected_bytes": "6e082005020107a5"
+      "expected_bytes": "6e200805020107a5"
     },
     {
       "id": "bed-link-name",
@@ -1158,7 +1158,7 @@
       "inputs": {
         "action": "query_link_name"
       },
-      "expected_bytes": "6e0820060300009f"
+      "expected_bytes": "6e2008060300009f"
     },
     {
       "id": "alarm-once-disabled",
@@ -1172,7 +1172,7 @@
         "weekdays": [],
         "enabled": false
       },
-      "expected_bytes": "6e0d200501010300061e45000e"
+      "expected_bytes": "6e200d0501010300061e45000e"
     },
     {
       "id": "alarm-once-enabled",
@@ -1186,7 +1186,7 @@
         "weekdays": [],
         "enabled": true
       },
-      "expected_bytes": "6e0d200501010300061e45010f"
+      "expected_bytes": "6e200d0501010300061e45010f"
     },
     {
       "id": "alarm-monday-disabled",
@@ -1202,7 +1202,7 @@
         ],
         "enabled": false
       },
-      "expected_bytes": "6e0d200501010300061e45808e"
+      "expected_bytes": "6e200d0501010300061e45808e"
     },
     {
       "id": "alarm-monday-enabled",
@@ -1218,7 +1218,7 @@
         ],
         "enabled": true
       },
-      "expected_bytes": "6e0d200501010300061e45818f"
+      "expected_bytes": "6e200d0501010300061e45818f"
     },
     {
       "id": "alarm-tuesday-disabled",
@@ -1234,7 +1234,7 @@
         ],
         "enabled": false
       },
-      "expected_bytes": "6e0d200501010300061e45404e"
+      "expected_bytes": "6e200d0501010300061e45404e"
     },
     {
       "id": "alarm-tuesday-enabled",
@@ -1250,7 +1250,7 @@
         ],
         "enabled": true
       },
-      "expected_bytes": "6e0d200501010300061e45414f"
+      "expected_bytes": "6e200d0501010300061e45414f"
     },
     {
       "id": "alarm-wednesday-disabled",
@@ -1266,7 +1266,7 @@
         ],
         "enabled": false
       },
-      "expected_bytes": "6e0d200501010300061e45202e"
+      "expected_bytes": "6e200d0501010300061e45202e"
     },
     {
       "id": "alarm-wednesday-enabled",
@@ -1282,7 +1282,7 @@
         ],
         "enabled": true
       },
-      "expected_bytes": "6e0d200501010300061e45212f"
+      "expected_bytes": "6e200d0501010300061e45212f"
     },
     {
       "id": "alarm-thursday-disabled",
@@ -1298,7 +1298,7 @@
         ],
         "enabled": false
       },
-      "expected_bytes": "6e0d200501010300061e45101e"
+      "expected_bytes": "6e200d0501010300061e45101e"
     },
     {
       "id": "alarm-thursday-enabled",
@@ -1314,7 +1314,7 @@
         ],
         "enabled": true
       },
-      "expected_bytes": "6e0d200501010300061e45111f"
+      "expected_bytes": "6e200d0501010300061e45111f"
     },
     {
       "id": "alarm-friday-disabled",
@@ -1330,7 +1330,7 @@
         ],
         "enabled": false
       },
-      "expected_bytes": "6e0d200501010300061e450816"
+      "expected_bytes": "6e200d0501010300061e450816"
     },
     {
       "id": "alarm-friday-enabled",
@@ -1346,7 +1346,7 @@
         ],
         "enabled": true
       },
-      "expected_bytes": "6e0d200501010300061e450917"
+      "expected_bytes": "6e200d0501010300061e450917"
     },
     {
       "id": "alarm-saturday-disabled",
@@ -1362,7 +1362,7 @@
         ],
         "enabled": false
       },
-      "expected_bytes": "6e0d200501010300061e450412"
+      "expected_bytes": "6e200d0501010300061e450412"
     },
     {
       "id": "alarm-saturday-enabled",
@@ -1378,7 +1378,7 @@
         ],
         "enabled": true
       },
-      "expected_bytes": "6e0d200501010300061e450513"
+      "expected_bytes": "6e200d0501010300061e450513"
     },
     {
       "id": "alarm-sunday-disabled",
@@ -1394,7 +1394,7 @@
         ],
         "enabled": false
       },
-      "expected_bytes": "6e0d200501010300061e450210"
+      "expected_bytes": "6e200d0501010300061e450210"
     },
     {
       "id": "alarm-sunday-enabled",
@@ -1410,7 +1410,7 @@
         ],
         "enabled": true
       },
-      "expected_bytes": "6e0d200501010300061e450311"
+      "expected_bytes": "6e200d0501010300061e450311"
     },
     {
       "id": "alarm-everyday-disabled",
@@ -1432,7 +1432,7 @@
         ],
         "enabled": false
       },
-      "expected_bytes": "6e0d200501010300061e45fe0c"
+      "expected_bytes": "6e200d0501010300061e45fe0c"
     },
     {
       "id": "alarm-everyday-enabled",
@@ -1454,7 +1454,7 @@
         ],
         "enabled": true
       },
-      "expected_bytes": "6e0d200501010300061e45ff0d"
+      "expected_bytes": "6e200d0501010300061e45ff0d"
     },
     {
       "id": "alarm-monday-sunday-disabled",
@@ -1471,7 +1471,7 @@
         ],
         "enabled": false
       },
-      "expected_bytes": "6e0d200501010300061e458290"
+      "expected_bytes": "6e200d0501010300061e458290"
     },
     {
       "id": "alarm-monday-sunday-enabled",
@@ -1488,7 +1488,7 @@
         ],
         "enabled": true
       },
-      "expected_bytes": "6e0d200501010300061e458391"
+      "expected_bytes": "6e200d0501010300061e458391"
     },
     {
       "id": "epoch-positive-fractional-zone",
@@ -1498,7 +1498,7 @@
         "epoch_seconds": 1794441600,
         "zone_minutes": 330
       },
-      "expected_bytes": "6e0c200802016af50180058a"
+      "expected_bytes": "6e200c0802016af50180058a"
     },
     {
       "id": "epoch-negative-fractional-zone",
@@ -1508,7 +1508,7 @@
         "epoch_seconds": 1794441600,
         "zone_minutes": -210
       },
-      "expected_bytes": "6e0c200802016af50180fd82"
+      "expected_bytes": "6e200c0802016af50180fd82"
     },
     {
       "id": "calendar-1970-origin",
@@ -1522,7 +1522,7 @@
         "minute": 30,
         "second": 0
       },
-      "expected_bytes": "6e0d20080301380b0c051e0019"
+      "expected_bytes": "6e200d080301380b0c051e0019"
     }
   ],
   "notifications": [
@@ -1928,7 +1928,7 @@
         "mode": 69,
         "repeat": 131
       },
-      "expected_bytes": "6e0d200501010307061e458297",
+      "expected_bytes": "6e200d0501010307061e458297",
       "origin": "source-derived synthetic counterexample; no hardware meaning or occurrence asserted"
     },
     {
@@ -1945,7 +1945,7 @@
         "mode": 69,
         "repeat": 130
       },
-      "expected_bytes": "6e0d200501010307061e458398",
+      "expected_bytes": "6e200d0501010307061e458398",
       "origin": "source-derived synthetic counterexample; no hardware meaning or occurrence asserted"
     },
     {
@@ -1962,7 +1962,7 @@
         "mode": 167,
         "repeat": 85
       },
-      "expected_bytes": "6e0d200501010988fafba75423",
+      "expected_bytes": "6e200d0501010988fafba75423",
       "origin": "source-derived synthetic counterexample; no hardware meaning or occurrence asserted"
     },
     {
@@ -1981,7 +1981,7 @@
         ],
         "enabled": false
       },
-      "expected_bytes": "6e0d200501010300061e458290",
+      "expected_bytes": "6e200d0501010300061e458290",
       "origin": "source-derived synthetic counterexample; no hardware meaning or occurrence asserted"
     },
     {
@@ -2000,7 +2000,7 @@
         ],
         "enabled": false
       },
-      "expected_bytes": "6e0d200501010900061e458296",
+      "expected_bytes": "6e200d0501010900061e458296",
       "origin": "source-derived synthetic counterexample; no hardware meaning or occurrence asserted"
     },
     {
@@ -2010,7 +2010,7 @@
         "action": "delete_alarm",
         "id": 9
       },
-      "expected_bytes": "6e082005020109a7",
+      "expected_bytes": "6e200805020109a7",
       "origin": "source-derived synthetic counterexample; no hardware meaning or occurrence asserted"
     }
   ]

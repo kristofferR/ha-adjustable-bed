@@ -7,6 +7,7 @@ from typing import TYPE_CHECKING, cast
 
 from homeassistant.util import dt as dt_util
 
+from ...alarm import countdown_minutes
 from ...codec import richmat as codec
 from . import protocol as p
 from .catalog import ACTIONS, ENUM_CODES, FOUR_COLORS, PALETTE, descriptors
@@ -244,15 +245,13 @@ async def execute(c: RichmatAppController, r: Request) -> None:
             assert r.when is not None
             now = dt_util.now().replace(second=0, microsecond=0)
             target = now.replace(hour=r.when.hour, minute=r.when.minute)
-            seconds = int(target.timestamp()) - int(now.timestamp())
-            minutes = int((seconds if seconds > 0 else seconds + 86400) / 60)
             c._pending_alarm = {
                 "hour": target.hour,
                 "minute": target.minute,
                 "action": r.action,
                 "timestamp": target.timestamp(),
             }
-            frames = p.countdown(minutes, ACTIONS[r.action]["short"])
+            frames = p.countdown(countdown_minutes(target, now), ACTIONS[r.action]["short"])
     elif op == "repeat_alarm":
         assert r.when is not None
         frames = (

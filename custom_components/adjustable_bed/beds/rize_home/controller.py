@@ -21,6 +21,7 @@ from ...command_scheduler import note_frame_skipped, note_frame_written
 from ...controller_state import StateKey
 from ...profiles import rize_home as p
 from ..base import BedController, ProfileExecution
+from ..cancellation import settled
 from ..catalog_buttons import EXTRA_KEY, save_button, save_name
 from ..entity_specs import (
     ControllerButtonSpec,
@@ -619,20 +620,7 @@ class RizeHomeController(ProfileExecution[p.RizeHomeProfile], OkinNFrameControll
 
         # The command retains its scheduler resource until captured-link
         # cleanup finishes, including when the caller task is cancelled.
-        task = asyncio.create_task(send())
-        cancelled = False
-        while not task.done():
-            try:
-                await asyncio.shield(task)
-            except asyncio.CancelledError:
-                cancelled = True
-            except Exception:
-                break
-        if cancelled:
-            if not task.cancelled():
-                task.exception()
-            raise asyncio.CancelledError
-        task.result()
+        await settled(send())
 
     def validate_hold_control(self, control: str, duration_ms: int) -> None:
         if control not in self.held_control_options:

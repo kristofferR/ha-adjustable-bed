@@ -55,10 +55,16 @@ def test_alarm_preprocessing(row):
     frame, week = (
         codec.open_single(model, now)
         if row["route"] == "single"
-        else codec.set_triple(model, now, now)
+        else codec.set_triple(model, now)
     )
-    assert frame == bytes.fromhex(row["expected_bytes"])
-    assert week == row["expected_week_before_octet_mask"]
+    expected = bytearray.fromhex(row["expected_bytes"])
+    app_week = row["expected_week_before_octet_mask"]
+    # The app's triple alarm loses its Sunday (128) and its next Monday (256).
+    expected_week = {128: 1, 256: 2}.get(app_week, app_week)
+    if expected_week != app_week:
+        expected[2] = expected_week
+    assert week == expected_week
+    assert frame == expected
     assert model.week == row["expected_model_week"]
 
 
@@ -87,8 +93,5 @@ def test_excluded_sensing_vectors_are_retained():
     assert all(codec.parse(bytes.fromhex(row["input_hex"])) is None for row in PARSERS[6:])
 
 
-def test_octet_mask_and_independent_triple_clock():
+def test_octet_mask():
     assert codec.setting(-1, 257) == b"\x01\xff\x01"
-    model = codec.AlarmModel(0, 7, 30)
-    _, week = codec.set_triple(model, datetime(2026, 11, 21, 23, 59), datetime(2026, 11, 22))
-    assert week == 256 and model.week == 0

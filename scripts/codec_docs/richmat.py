@@ -2005,11 +2005,11 @@ def render_majestichome() -> str:
                 ("Exit limit", _hex(codec.function(0, action="deviceFunctionItemExitLimit"))),
                 ("Clock query", _hex(codec.function(1, action="deviceFunctionItemCheckClock"))),
                 ("STOP", _hex(codec.function(majestic.STOP))),
-                ("Alarm list", _hex(codec.record(5, 1, 0, (0,)))),
-                ("Delete alarm 1", _hex(codec.record(5, 2, 1, (1,)))),
+                ("Alarm list", _hex(codec.record_20_len(5, 1, 0, (0,)))),
+                ("Delete alarm 1", _hex(codec.record_20_len(5, 2, 1, (1,)))),
                 (
                     "Alarm 1, memory 1, 07:30 weekdays enabled",
-                    _hex(codec.record(5, 1, 1, (1, 0, 7, 30, 46, 249))),
+                    _hex(codec.record_20_len(5, 1, 1, (1, 0, 7, 30, 46, 249))),
                 ),
             ),
         ),
@@ -2598,9 +2598,6 @@ def render_mlily0() -> str:
         )),
         _table(("Setting", "Frames"), (
             ("300 minutes, memory 1", " / ".join(_hex(b) for b in codec.countdown(300, 0x2E))),
-            ("Reapply saved memory 2, 300 minutes", " / ".join(
-                _hex(b) for b in codec.countdown(300, mlily156.ALARM_PRESETS["memory_2"][1])
-            )),
             ("Cancel", " / ".join(_hex(b) for b in codec.countdown(0, 0))),
             ("Once", _hex(codec.frame(codec.BED, 0x14, 0, 0xFE))),
             ("Daily", _hex(codec.frame(codec.BED, 0x14, 1, 0xFE))),
@@ -2797,7 +2794,7 @@ def render_silksnow_commands() -> str:
 
 def render_silksnow_settings() -> str:
     rows = [(action, _hex(codec.function(code, action=action))) for action, code in (("deviceFunctionItemExitLimit", 0), ("deviceFunctionItemCheckClock", 1), ("deviceFunctionItemCheckLight", 1), ("deviceFunctionItemCheckMusic", 1))]
-    rows += [("RGB power on", _hex(codec.record(4, 4, 1, (0, 1)))), ("RGB power off", _hex(codec.record(4, 4, 1, (0, 0)))), ("RGB color 18, 52, 86", _hex(codec.record(4, 1, 1, (0, 18, 52, 86)))), ("RGB timer 300 minutes", _hex(codec.record(4, 2, 1, (0, 1, 44)))), ("RGB scroll", _hex(codec.record(4, 5, 1, (0, 2, 4)))), ("RGB cycling", _hex(codec.record(4, 5, 1, (0, 1, 3)))), ("RGB breathe", _hex(codec.record(4, 6, 1, (0,)))), ("White color 18, 52, 86 (one write)", _hex(codec.rgb(18, 52, 86))), ("White timer 300 seconds", _hex(codec.light_timer(1, 44))), ("White always on", _hex(codec.light_timer(255, 255))), ("Cancel legacy clock, low then high", "; ".join(_hex(frame) for frame in codec.countdown(0, 0))), ("List repeating alarms", _hex(codec.record(5, 1, 0, (0,)))), ("Delete alarm 1", _hex(codec.record(5, 2, 1, (1,)))), ("Local calendar example", _hex(codec.calendar(datetime(2026, 11, 27, 8, 30, 15))))]
+    rows += [("RGB power on", _hex(codec.record_20_len(4, 4, 1, (0, 1)))), ("RGB power off", _hex(codec.record_20_len(4, 4, 1, (0, 0)))), ("RGB color 18, 52, 86", _hex(codec.record_20_len(4, 1, 1, (0, 18, 52, 86)))), ("RGB timer 300 minutes", _hex(codec.record_20_len(4, 2, 1, (0, 1, 44)))), ("RGB scroll", _hex(codec.record_20_len(4, 5, 1, (0, 2, 4)))), ("RGB cycling", _hex(codec.record_20_len(4, 5, 1, (0, 1, 3)))), ("RGB breathe", _hex(codec.record_20_len(4, 6, 1, (0,)))), ("White color 18, 52, 86 (one write)", _hex(codec.rgb(18, 52, 86))), ("White timer 300 seconds", _hex(codec.light_timer(1, 44))), ("White always on", _hex(codec.light_timer(255, 255))), ("Cancel legacy clock, low then high", "; ".join(_hex(frame) for frame in codec.countdown(0, 0))), ("List repeating alarms", _hex(codec.record_20_len(5, 1, 0, (0,)))), ("Delete alarm 1", _hex(codec.record_20_len(5, 2, 1, (1,)))), ("Local calendar example", _hex(codec.calendar(datetime(2026, 11, 27, 8, 30, 15))))]
     rows += [
         (
             "Set legacy alarm to zero gravity in 300 minutes, low then high",
@@ -2807,7 +2804,7 @@ def render_silksnow_settings() -> str:
         ),
         (
             "Set repeating alarm 1 to zero gravity at 07:30 on Monday and Sunday",
-            _hex(codec.record(
+            _hex(codec.record_20_len(
                 5, 1, 1, (1, 0, 7, 30, silksnow.PROFILES["nisconup300"].alarm_actions["zero_g"], 0x83)
             )),
         ),

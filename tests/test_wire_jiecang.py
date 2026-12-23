@@ -164,7 +164,7 @@ def test_dream_reports_keys_and_timing(snapshot, instant, app, selection) -> Non
     if g3 and app == "dreamask":
         x.drop(350, 450, "ConnectionError", [(i * 100, _UP) for i in range(4)])
         subs += [(_RECONNECT, 0, link[1]), (_RECONNECT, 4000, link[2])]
-        later = ("f1f150073801020503042ecc7e", "f1f1500738071004021425e57e")[instant]
+        later = ("f1f150073801020503042dcb7e", "f1f1500738071004021424e47e")[instant]
         assert x.writes[_RECONNECT] == [*boot[:-2], (2707, later), *boot[-2:]]
         assert ("light_timer_option", "1800") in x.feedback(
             _RECONNECT, _LIGHT, "f2f252070080ff640708004b7e"
@@ -218,20 +218,20 @@ def test_dream_reports_keys_and_timing(snapshot, instant, app, selection) -> Non
 
     if hd:
         tail = [(907, _UP), (1014, _SHORT)]
-        x.lease(_DOWN, [(2100, _SHORT)], [(1450, _SHORT), (1457, _SHORT)])
+        x.lease(_DOWN, [(2100, _SHORT)], [(1350, _SHORT), (1357, _SHORT)])
     elif app == "dreamotion":
         tail = [(907, _UP), (1014, _SHORT), (1714, _LONG)]
         x.lease(
             _DOWN,
             [(2100, _SHORT), (2800, _LONG)],
-            [(1450, _SHORT), (2150, _LONG), (2157, _SHORT), (2857, _LONG)],
+            [(1350, _SHORT), (1357, _LONG), (1364, _SHORT), (2064, _LONG)],
         )
     else:
         tail = [(957, _LONG), (1057, _LONG)]
         x.lease(
             _DOWN,
             [(2050, _LONG), (2150, _LONG)],
-            [(1400, _LONG), (1500, _LONG), (1507, _LONG), (1607, _LONG)],
+            [(1350, _LONG), (1357, _LONG), (1364, _LONG), (1464, _LONG)],
         )
     assert x.writes["back_up"] == [(i * 100, _UP) for i in range(10)] + tail
     if selection.startswith("standard_2"):
@@ -264,7 +264,7 @@ def test_dreamask_divided_sides_and_silent_settings(snapshot, instant) -> None:
     x.lease(
         _DIVIDED_DOWN,
         [(2050, _LONG), (2150, _LONG)],
-        [(1400, _LONG), (1500, _LONG), (1507, _LONG), (1607, _LONG)],
+        [(1350, _LONG), (1357, _LONG), (1364, _LONG), (1464, _LONG)],
     )
     assert x.writes["massage_right_3"] == [(0, "f1f122020004287e"), (807, _LONG)]
     assert ("massage_right_intensity", 3) in x.feedback(
@@ -540,7 +540,7 @@ def test_smart_settings_and_bed_audio_survive_link_loss(snapshot, instant) -> No
     x = Exchange(snapshot, "dreamotion_smart", instant, _SMART)
     assert x.subscriptions == [("connect", 0, _SMART[1]), (_RECONNECT, 0, _SMART[1])]
     x.lease(
-        _DIVIDED_DOWN, [(2300, _LONG)], [(1650, _LONG), (1657, _LONG)], interval=307, counts=(7, 5)
+        _DIVIDED_DOWN, [(2300, _LONG)], [(1350, _LONG), (1357, _LONG)], interval=307, counts=(7, 5)
     )
     x.drop(150, 307, "BedNotConnectedError", [(0, "f1f101020000037e")])
     for name in ("connect", "button:dreamotion_smart_refresh", "audio:readback", _RECONNECT):

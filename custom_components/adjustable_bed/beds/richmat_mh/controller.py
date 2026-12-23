@@ -2024,11 +2024,9 @@ class RichmatMhController(ProfileExecution[RichmatProfile], BedController, YogaP
                     task.cancel()
             except Exception:
                 break
-        if cancelled:
-            if not task.cancelled():
-                task.exception()
-            raise asyncio.CancelledError
         task.result()
+        if cancelled:
+            raise asyncio.CancelledError
 
     async def tap(self, code: int) -> None:
         """An app tap: one frame, then STOP 120 ms later.

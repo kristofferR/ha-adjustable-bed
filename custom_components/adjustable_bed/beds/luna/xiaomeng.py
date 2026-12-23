@@ -3,8 +3,10 @@
 from __future__ import annotations
 
 import asyncio
+from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
+from ...app_session import app_session
 from ...codec import xiaomeng
 from ...profiles import luna as app
 from .frames import LunaFrameController
@@ -12,6 +14,13 @@ from .transport import Link
 
 if TYPE_CHECKING:
     from ...coordinator import AdjustableBedCoordinator
+
+
+@dataclass(slots=True)
+class _Cradle:
+    """When the last cradle resets itself. It keeps rocking across a reconnect."""
+
+    until: float = 0.0
 
 
 class LunaXiaomengController(LunaFrameController):
@@ -23,7 +32,9 @@ class LunaXiaomengController(LunaFrameController):
 
     def __init__(self, coordinator: AdjustableBedCoordinator, route: app.Route) -> None:
         super().__init__(coordinator, route)
-        self._cradle_until = 0.0
+        self._cradle = app_session(
+            coordinator.hass, coordinator.address, ("luna", route), _Cradle
+        )
         self._identity_buffer = b""
         self._quiet_until = 0.0
 
@@ -59,14 +70,21 @@ class LunaXiaomengController(LunaFrameController):
         cancel = self._coordinator.cancel_command
         loop = asyncio.get_running_loop()
         self._quiet_until = loop.time() + 3
-        if name not in ("cradle", "flat") and loop.time() < self._cradle_until:
-            await self._send(link, xiaomeng.key_frame(app.XIAOMENG_PRESETS["flat"]), cancel)
-            self._cradle_until = 0.0
+        if name not in ("cradle", "flat") and loop.time() < self._cradle.until:
+
+            def reset() -> None:
+                self._cradle.until = 0.0
+
+            await self._send(
+                link, xiaomeng.key_frame(app.XIAOMENG_PRESETS["flat"]), cancel, on_written=reset
+            )
             self._motion = True
             try:
                 await self._wait(cancel, app.XIAOMENG_RESET_SECONDS)
             finally:
                 self._motion = False
-        await self._send(link, xiaomeng.key_frame(key), cancel)
-        if not cancel.is_set():
-            self._cradle_until = loop.time() + app.XIAOMENG_CRADLE_SECONDS if name == "cradle" else 0.0
+
+        def pressed() -> None:
+            self._cradle.until = loop.time() + app.XIAOMENG_CRADLE_SECONDS if name == "cradle" else 0.0
+
+        await self._send(link, xiaomeng.key_frame(key), cancel, on_written=pressed)

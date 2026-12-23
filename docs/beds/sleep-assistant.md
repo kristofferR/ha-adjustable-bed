@@ -917,8 +917,8 @@ Home Assistant bounds each movement and settles the current write before
 releasing the key. A new movement or STOP ends refreshes. The release frames
 stay on the connection that accepted the press. If a proxy write has no
 attributable reply within three seconds, Home Assistant reports unconfirmed
-delivery and closes that connection before accepting another write. The zero
-key is the app's button-release frame. The physical response to release or
+delivery. It still sends the release frames, then closes that connection before
+accepting another key. The zero key is the app's button-release frame. The physical response to release or
 link loss remains unverified.
 
 #### Notifications

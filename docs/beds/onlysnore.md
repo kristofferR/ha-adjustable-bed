@@ -211,12 +211,12 @@ VIBRATION, offered as `zero_g` (the app's default), `flat`, `memory_1`,
 `memory_2` and `massage`; each sends the app's action code for that choice (see
 the table below). The action also prepares
 both beds of a combined pair before either writes and rechecks each bed's
-connection before the first write. All selected beds are validated before execution. For one-time masks, single
-alarms retain current seconds, clear subseconds, advance by an elapsed day when
-strictly earlier, and mutate their model mask. Triple alarms zero seconds, use a
-separate weekday clock, and retain the model mask. Their Sunday rollover may
-produce a local mask that truncates to zero on the wire. These source quirks are
-preserved rather than normalized into a different schedule.
+connection before the first write. All selected beds are validated before execution. A one-time
+alarm is sent for the day it next rings: today, or tomorrow when the time has
+passed. Single alarms keep the current second when they compare the time, triple
+alarms count from the start of the minute. Sunday is bit 0 in both, as in the
+repeat days. The app itself overflows a triple alarm's Sunday, so its one-time
+Sunday alarms name no day.
 
 #### Timing and startup
 

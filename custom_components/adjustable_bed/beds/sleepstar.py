@@ -1365,16 +1365,13 @@ class SleepStarController(BedController):
 
     async def _send_preset(self, command: bytes) -> None:
         """Repeat a recall three times, then guarantee STOP."""
-        try:
+        async with self.releasing(self._send_stop):
             await self.write_command(
                 command,
                 repeat_count=_PRESET_REPEAT_COUNT,
                 repeat_delay_ms=100,
             )
             await asyncio.sleep(_SENDER_CADENCE_SECONDS)
-        finally:
-            with contextlib.suppress(BleakError, ConnectionError):
-                await self._send_stop()
         # The recall runs on after its STOP; the app only listens from here.
         await self.follow_autonomous_move()
 

@@ -1,9 +1,14 @@
-"""Local P1 selections for Comfort Smart Bed, Alya Smart Bed and Rest Assist."""
+"""Local P1 selections for Comfort Smart Bed, Alya Smart Bed and Rest Assist.
+
+The three apps are editions of one app. They send the same frames on the same
+schedules; the profile only says how Home Assistant sets the bed up.
+"""
 
 from dataclasses import dataclass
+from enum import Enum
 from typing import Final, Literal
 
-from ..codec.langjue import Op, WireFormat
+from ..codec.langjue import Op
 from ..const import CONF_HAS_LIGHT, CONF_HAS_MASSAGE, CONF_MOTOR_COUNT
 
 SERVICE: Final = "5a020001-c591-e131-0eb8-a30e24fe1275"
@@ -41,41 +46,32 @@ MASSAGE_TIMERS: Final = {10: 1, 20: 2, 30: 3}
 MassageSetting = Literal["head", "foot", "timer", "pattern"]
 MASSAGE_START: Final[tuple[tuple[int, MassageSetting, int], ...]] = (
     (0, "head", 1),
-    (50, "timer", 10),
+    (50, "foot", 1),
     (100, "pattern", 1),
-    (150, "foot", 1),
+    (150, "timer", 10),
 )
 MASSAGE_STOP: Final[tuple[tuple[int, MassageSetting, int], ...]] = ((0, "head", 0), (50, "foot", 0))
 
 
-@dataclass(frozen=True, slots=True)
-class Profile:
-    wire: WireFormat
-    memory_modes: tuple[int, ...]
-    massage_start: tuple[tuple[int, MassageSetting, int], ...]
-    massage_queries: tuple[tuple[int, Op, bytes], ...]
+MASSAGE_QUERIES: Final[tuple[tuple[int, Op, bytes], ...]] = (
+    (0, Op.READ_MASSAGE_LEVEL, b"\x01"),
+    (100, Op.READ_MASSAGE_LEVEL, b"\x02"),
+    (200, Op.READ_MASSAGE_STATE, b""),
+    (300, Op.READ_MASSAGE_TIME, b""),
+)
 
 
-COMFORT: Final = Profile(
-    WireFormat.COMFORT, MEMORY_MODES, MASSAGE_START,
-    (
-        (0, Op.READ_MASSAGE_TIME, b""),
-        (0, Op.READ_MASSAGE_STATE, b""),
-        (0, Op.READ_MASSAGE_LEVEL, b"\x01"),
-        (0, Op.READ_MASSAGE_LEVEL, b"\x02"),
-    ),
-)
-ALYA: Final = Profile(
-    WireFormat.ALYA,
-    (0x01, 0x02, 0x03),
-    ((0, "head", 1), (50, "foot", 1), (100, "timer", 10), (150, "pattern", 1)),
-    (
-        (0, Op.READ_MASSAGE_LEVEL, b"\x01"),
-        (100, Op.READ_MASSAGE_LEVEL, b"\x02"),
-        (200, Op.READ_MASSAGE_STATE, b""),
-        (300, Op.READ_MASSAGE_TIME, b""),
-    ),
-)
+class Profile(Enum):
+    COMFORT = "comfort"
+    ALYA = "alya"
+    REST_ASSIST = "rest_assist"
+
+
+COMFORT: Final = Profile.COMFORT
+ALYA: Final = Profile.ALYA
+REST_ASSIST: Final = Profile.REST_ASSIST
+
+
 @dataclass(frozen=True, slots=True)
 class Layout:
     """The catalog labels map to one-based motor ports without compacting holes."""
@@ -128,19 +124,6 @@ CATALOG: Final = {
     "A205": Layout(HEAD_FOOT_SLOTS),
     "A206": Layout(HEAD_FOOT_SLOTS, name="Alya"),
 }
-REST_ASSIST: Final = Profile(
-    WireFormat.REST_ASSIST,
-    MEMORY_MODES,
-    ((0, "head", 1), (50, "foot", 1), (100, "pattern", 1), (150, "timer", 10)),
-    (
-        (0, Op.READ_MASSAGE_LEVEL, b"\x01"),
-        (100, Op.READ_MASSAGE_LEVEL, b"\x02"),
-        (200, Op.READ_MASSAGE_STATE, b""),
-        (300, Op.READ_MASSAGE_TIME, b""),
-    ),
-)
-
-
 def selected_profile(variant: str | None) -> Profile:
     if variant == REST_ASSIST_VARIANT:
         return REST_ASSIST

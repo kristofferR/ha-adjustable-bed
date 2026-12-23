@@ -64,39 +64,23 @@ def countdown_frames(minutes: int, opcode: int) -> tuple[bytes, bytes]:
     return codec.countdown(minutes, opcode)
 
 
-def countdown_minutes(target: datetime, now: datetime) -> int:
-    """Source 0x777d30: local minute records, then one fixed 86400s rollover.
-
-    It compares epoch seconds after reconstructing both local date records with
-    zero seconds. The nonpositive branch adds 24 hours, including across DST;
-    it does not advance the local calendar to its next date.
-    """
-    if target.utcoffset() is None or now.utcoffset() is None:
-        raise ValueError("Alarm times require an explicit timezone")
-    seconds = int(target.replace(second=0, microsecond=0).timestamp()) - int(
-        now.replace(second=0, microsecond=0).timestamp()
-    )
-    minutes = int(seconds / 60)
-    return minutes if minutes > 0 else int((seconds + 86400) / 60)
-
-
 def repeating_alarm(fields: tuple[int, int, int, int, int, int]) -> bytes:
     """Encode all six source bean fields, including its distinct record flag."""
     if any(not 0 <= x <= 255 for x in fields):
         raise ValueError("Alarm fields must fit in bytes")
-    return codec.record(5, 1, 1, fields)
+    return codec.record_20_len(5, 1, 1, fields)
 
 
 def delete_alarm(slot: int) -> bytes:
     """Delete one selected repeat alarm."""
     if not 0 <= slot <= 255:
         raise ValueError("Alarm slot must fit in one byte")
-    return codec.record(5, 2, 1, (slot,))
+    return codec.record_20_len(5, 2, 1, (slot,))
 
 
 def query_alarm() -> bytes:
     """Request the repeat alarm table."""
-    return codec.record(5, 1, 0, (0,))
+    return codec.record_20_len(5, 1, 0, (0,))
 
 
 def light_timeout(seconds: int) -> bytes:
@@ -119,22 +103,22 @@ def snore_config(mode: Literal["count", "time"], value: int) -> bytes:
     """Configure the intervention quantity; separate from the enable command."""
     if mode not in ("count", "time") or not 0 <= value <= 255:
         raise ValueError("Invalid anti-snore setting")
-    return codec.record(6, 5, 1, (1 if mode == "count" else 2, 0, value))
+    return codec.record_20_len(6, 5, 1, (1 if mode == "count" else 2, 0, value))
 
 
 def snore_enabled(enabled: bool) -> bytes:
     """Enable/disable the source's anti-snore intervention."""
-    return codec.record(6, 1, 1, (0, int(enabled)))
+    return codec.record_20_len(6, 1, 1, (0, int(enabled)))
 
 
 def query_snore(*, configuration: bool = False) -> bytes:
     """Read the intervention enable flag or its configuration."""
-    return codec.record(6, 5, 0, (0, 0)) if configuration else codec.record(6, 1, 0, (0,))
+    return codec.record_20_len(6, 5, 0, (0, 0)) if configuration else codec.record_20_len(6, 1, 0, (0,))
 
 
 def query_sleep_name() -> bytes:
     """The BLE sleep-module advertisement-name query, not Wi-Fi provisioning."""
-    return codec.record(6, 3, 0, (0,))
+    return codec.record_20_len(6, 3, 0, (0,))
 
 
 def desk_packet(material: Material, *, height: float = 0) -> bytes:

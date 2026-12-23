@@ -11,6 +11,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from typing import Final, Literal
 
+from ...alarm import countdown_minutes
 from ...codec.richmat import is_valid
 
 RGB_TIMERS: Final = (5, 8, 10, 13, 15, 18, 21, 24, 27, 30, 120, 210, 300, 390, 480)
@@ -48,11 +49,8 @@ class Request:
 
 
 def alarm_countdown(hour: int, minute: int, now: datetime) -> int:
-    """App DateTime epoch difference, including local offset transitions."""
-    current = now.replace(second=0, microsecond=0)
-    target = current.replace(hour=hour, minute=minute)
-    seconds = int(target.timestamp()) - int(current.timestamp())
-    return int((seconds + 86400 if seconds <= 0 else seconds) / 60)
+    """Return the minutes to the next hour:minute on the local clock."""
+    return countdown_minutes(now.replace(hour=hour, minute=minute), now)
 
 
 class MainReceive:

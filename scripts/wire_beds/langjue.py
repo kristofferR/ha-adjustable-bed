@@ -1,7 +1,8 @@
 """Langjue P1 receivers. No P2 accessory, position data or automatic travel.
 
-Comfort Smart Bed 1.0.6 P1-W01–21, Alya Smart Bed 1.0.1 build 2 tx-01–35
-and receive recheck, Rest Assist 1.0.0 E01–E07, E20, E30, V01–95.
+Comfort Smart Bed 1.0.6, Alya Smart Bed 1.0.1 build 2 and Rest Assist 1.0.0.
+One receiver serves all three: their ``sendQuick`` and ``writeBedData`` are the
+same code (``55``, sum, control, 0, opcode, size, payload; control 1 for motion).
 The Alya ranges for configurable alarms and massage follow the bed guide
 where its partial report only traces dynamic inputs. The phone selects GATT
 roles by properties. Their UUIDs, immediate replies, initial settings, loss
@@ -43,13 +44,12 @@ class Langjue:
         self.writer, self.reader = writer, reader
         self.rest = route.variant == _REST
         self.alya = route.variant == _ALYA
-        self.marker = 0xAA if self.rest else 0x55
         self.width = width
         self.catalog = route.entry_data.get("product_type") in _WIDTHS
         self.confirmed = self.catalog or route.entry_data.get("product_type") == "head_foot"
         self.light = self.catalog or route.entry_data.get("has_light") is True
         self.massage = self.catalog or route.entry_data.get("has_massage") is True
-        self.memory = {1, 2, 3} if self.alya else {5, 6, 7}
+        self.memory = {5, 6, 7}
         self.subscribed = self.lost_held = False
         self.startup = 0
         self.motion = b""
@@ -80,7 +80,7 @@ class Langjue:
                 if self.motion:
                     raise ValueError("Langjue action before release")
                 reply = self._exchange(op, arg, payload)
-                prefix = bytes((self.marker, 0, 0, 0, op))
+                prefix = bytes((0x55, 0, 0, 0, op))
                 if self.alya and op == 4:
                     notify(self.reader, prefix)  # Five-byte save result in the receive recheck.
                 else:
@@ -92,24 +92,14 @@ class Langjue:
         return b""
 
     def _decode(self, frame: bytes) -> tuple[int, int, bytes]:
-        if len(frame) < 6 or frame[0] != self.marker or frame[3]:
+        if len(frame) < 6 or frame[0] != 0x55 or frame[3]:
             raise ValueError("Invalid P1 header")
-        # Alya inserts a reserved byte only on its with-response writes.
-        offset = 5 if self.alya and frame[4] == 0 else 4
-        if len(frame) < offset + 2:
-            raise ValueError("Short P1 frame")
-        op, arg = frame[offset : offset + 2]
-        payload = frame[offset + 2 :]
-        if self.alya and (offset == 4) != (op in (1, 2, 4, 0x10)):
-            raise ValueError("Wrong Alya envelope")
+        op, arg = frame[4:6]
+        payload = frame[6:]
         if frame[1] != sum(payload) & 255:
             raise ValueError("Invalid P1 checksum")
-        flag, size = 0, len(payload)
-        if op == 1:
-            flag, size = (1, self.width) if self.rest or self.alya else (self.width, 1)
-        elif op in (0x18, 0x31):
-            size = 8
-        if (frame[2], arg) != (flag, size):
+        size = 8 if op in (0x18, 0x31) else len(payload)
+        if (frame[2], arg) != (int(op == 1), size):
             raise ValueError("Invalid P1 control or argument")
         return op, arg, payload
 
@@ -139,7 +129,6 @@ class Langjue:
                 return bytes((self.width,))
             return bytes((self.lamp,)) if op == 0x18 else b""
         if op in (2, 4) and arg == 1:
-            # Alya recall 1 and 2 share the Zero G and Reading bytes.
             if payload[0] in self.memory or (op == 2 and payload[0] in _PRESETS):
                 return b""
         if op == 0x10 and self.light and payload in (b"\x01", b"\x02"):
@@ -165,7 +154,7 @@ class Langjue:
                 and ((recurrence == 1 and not mask) or (recurrence == 2 and 0 < mask < 128))
                 and hour < 24
                 and minute < 60
-                and (len(payload) == 8 or (self.rest and payload[2:] == self.alarm[2:]))
+                and (len(payload) == 8 or payload[2:] == self.alarm[2:])
             ):
                 self.alarm = payload
                 return b""
@@ -182,7 +171,7 @@ class Langjue:
             case 0x28, [zone] if zone in self.levels:
                 return bytes((zone, self.levels[zone]))
             case 0x29, []:
-                return bytes((self.timer if self.alya or self.rest else self.timer << 4,))
+                return bytes((self.timer,))
             case 0x2A, []:
                 return bytes((self.pattern,))
             case _:

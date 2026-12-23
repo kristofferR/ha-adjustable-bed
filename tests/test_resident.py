@@ -252,6 +252,26 @@ async def test_task_cancellation_still_completes_release(bed, monkeypatch):
     assert frames(client) == [frame("flat"), frame("stop"), frame("stop")]
 
 
+async def test_a_lost_release_is_reported_when_the_hold_ends_meanwhile(bed, monkeypatch):
+    """The link fails at 600 ms, so the 700 ms hold runs out between the two STOPs."""
+    from tests.hold_lease_wire import virtual_clock
+
+    c, _, client = await connected(bed)
+    monkeypatch.setattr(resident, "sleep", asyncio.sleep)
+    monkeypatch.setattr(resident, "_pause", _REAL_PAUSE)
+    with virtual_clock() as clock:
+        started = clock.now
+
+        async def write(*_args, **_kwargs):
+            if clock.now - started > 0.5:
+                raise BleakError("link failing")
+
+        client.write_gatt_char.side_effect = write
+        with pytest.raises(BleakError, match="link failing"):
+            await c.hold_control("head_up", 700)
+    assert frames(client)[-3:] == [frame("head_up"), frame("stop"), frame("stop")]
+
+
 async def test_release_does_not_follow_replaced_session(bed, monkeypatch):
     c, coordinator, client = await connected(bed)
 

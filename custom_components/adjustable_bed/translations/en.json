@@ -3574,7 +3574,7 @@
         "name": "Swing"
       },
       "auxiliary_action": {
-        "name": "Auxiliary action"
+        "name": "Save anti-snore"
       },
       "preset_incline": {
         "name": "Incline"
@@ -9049,6 +9049,9 @@
       },
       "starcode_m1x12_kneading_mode": {
         "name": "Kneading mode"
+      },
+      "ergomotion4_massage_wave": {
+        "name": "Massage wave"
       },
       "app_timer_status": {
         "name": "Current massage timer"
@@ -25612,6 +25615,9 @@
     "bed_gatt_access_denied": {
       "message": "The receiver denied access to its Bluetooth feedback channel."
     },
+    "bed_lost_during_movement": {
+      "message": "The connection to the bed was lost during the movement. Check that the bed has stopped."
+    },
     "bed_not_connected": {
       "message": "The bed is not connected. Check that it is powered on and in range, then try again."
     },
@@ -25898,7 +25904,7 @@
       "message": "Choose Always On or a duration from 1 to 15 minutes."
     },
     "motionflex_alarm_list": {
-      "message": "The bed did not return its previously reported alarms. Refresh the list and try again."
+      "message": "The bed did not return its previously reported alarms. Refresh the list and try again. If you deleted them somewhere else, disconnect the bed first."
     },
     "motionflex_alarm_record": {
       "message": "Refresh the bed alarm list and choose a current alarm number."

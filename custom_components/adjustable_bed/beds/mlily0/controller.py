@@ -124,8 +124,7 @@ class MlilyController(MlilyRemoteController):
                 or type(minute) is not int
                 or not 0 <= minute < 60
                 or not isinstance(action, str)
-                or (preset := ALARM_PRESETS.get(action)) is None
-                or preset[0] not in self.alarm_modes
+                or ALARM_PRESETS.get(action) not in self.alarm_modes
                 or type(daily) is not bool
                 or (daily and not self.product[10])
             ):
@@ -373,7 +372,7 @@ class MlilyController(MlilyRemoteController):
 
     @property
     def alarm_capability(self) -> AlarmCapability | None:
-        modes = tuple(key for key, (name, _) in ALARM_PRESETS.items() if name in self.alarm_modes)
+        modes = tuple(key for key, name in ALARM_PRESETS.items() if name in self.alarm_modes)
         if not modes:
             return None
         return AlarmCapability(wake_actions=modes, weekdays=self.product[10], requires_wake_action=True)
@@ -381,11 +380,10 @@ class MlilyController(MlilyRemoteController):
     def validate_alarm(self, alarm: AlarmRequest) -> None:
         if not self.alarm_modes:
             raise invalid("alarm_not_supported", device_name=self._coordinator.name)
-        preset = ALARM_PRESETS.get(alarm.wake_action)
-        if alarm.enabled and (preset is None or preset[0] not in self.alarm_modes):
+        if alarm.enabled and ALARM_PRESETS.get(alarm.wake_action) not in self.alarm_modes:
             raise invalid("alarm_wake_action_not_supported", device_name=self._coordinator.name,
                           wake_action=alarm.wake_action,
-                          wake_actions=", ".join(key for key, (name, _) in ALARM_PRESETS.items() if name in self.alarm_modes))
+                          wake_actions=", ".join(key for key, name in ALARM_PRESETS.items() if name in self.alarm_modes))
         if alarm.weekdays and (not self.product[10] or alarm.weekdays != tuple(range(7))):
             raise invalid("mlily0_alarm_repeat")
 
@@ -393,7 +391,7 @@ class MlilyController(MlilyRemoteController):
         self.validate_alarm(alarm)
         code = 0
         if alarm.enabled:
-            name, _ = ALARM_PRESETS[alarm.wake_action]
+            name = ALARM_PRESETS[alarm.wake_action]
             code = next(self.action_catalog[i][1] for i in self.product[4] if self.action_catalog[i][0] == name)
         await self._write_alarm(alarm, code)
 
@@ -408,8 +406,7 @@ class MlilyController(MlilyRemoteController):
             weekdays=tuple(range(7)) if self._alarm["daily"] else (),
             reference_time=dt_util.now(),
         )
-        self.validate_alarm(request)
-        await self._write_alarm(request, ALARM_PRESETS[action][1])
+        await self.configure_alarm(request)
 
     async def _write_alarm(self, alarm: AlarmRequest, code: int) -> None:
         link = self._current()

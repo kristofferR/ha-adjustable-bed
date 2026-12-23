@@ -77,11 +77,11 @@ async def test_real_factory_connect_entities_and_registered_alarm_paths(hass, ru
     notify(target, "6e200d0501020307061e458399")
     client.write_gatt_char.reset_mock()
     await settings(hass, "toggle", alarm_id=3, enabled=False)
-    assert written(client) == ["6e0d200501010307061e458297"]
+    assert written(client) == ["6e200d0501010307061e458297"]
     notify(target, "6e200d0501020307061e458399")
     client.write_gatt_char.reset_mock()
     await settings(hass, "edit", alarm_id=3, hour=6, minute=30, mode="zero_gravity", weekdays=[0, 6], enabled=False)
-    assert written(client) == ["6e0d200501010300061e458290"]
+    assert written(client) == ["6e200d0501010300061e458290"]
     client.write_gatt_char.reset_mock()
     await hass.services.async_call(const.DOMAIN, "timed_move", {"device_id": "bed", "motor": "back", "direction": "down", "duration_ms": 250}, blocking=True)
     assert written(client) == ["25" if ctrl._link.single else "6e01002594"] * 3
@@ -119,13 +119,13 @@ async def test_registered_alarm_edit_ack_requires_current_fields_before_toggle(h
     assert target.controller.alarms[0].hour == 6
 
     async def fresh_record(_char, packet, **kwargs):
-        if packet.hex() == "6e0820050100009c":
+        if packet.hex() == "6e2008050100009c":
             notify(target, "6e200d0501020300072d4583a2")
 
     client.write_gatt_char.reset_mock()
     client.write_gatt_char.side_effect = fresh_record
     await settings(hass, "toggle", alarm_id=3, enabled=False)
-    assert written(client) == ["6e0820050100009c", "6e0d200501010300072d4582a0"]
+    assert written(client) == ["6e2008050100009c", "6e200d0501010300072d4582a0"]
 
 
 async def test_real_stop_drains_owner_and_reconnect_cannot_replay_cache(hass, runtime):

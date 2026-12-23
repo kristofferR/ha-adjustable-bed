@@ -16,7 +16,7 @@ from homeassistant.util import dt as dt_util
 
 from ...card import CARD_HIDDEN, CardPlacement, CardSection
 from ...codec import richmat as codec
-from ...command_scheduler import current_command_context
+from ...command_scheduler import current_command_context, note_release_failed
 from ...controller_state import StateKey
 from ...errors import invalid
 from ...execution import ExecutionCapabilities
@@ -236,6 +236,10 @@ class OkimikiController(GoodVibeController):
             yield link
             if errors:
                 raise errors[0]
+        except asyncio.CancelledError:
+            if errors:
+                note_release_failed(errors[0])
+            raise
         finally:
             _SCOPE.reset(token)
 

@@ -18,6 +18,7 @@ from homeassistant.util import dt as dt_util
 
 from ...alarm import AlarmCapability, AlarmError, AlarmRequest
 from ...codec import richmat as codec
+from ...command_scheduler import note_release_failed
 from ...const import RICHMAT_PROTOCOL_SINGLE, RICHMAT_PROTOCOL_WILINKE, RichmatFeatures
 from ...controller_state import StateKey
 from ...execution import NO_EXECUTION_CAPABILITIES, ExecutionCapabilities
@@ -209,7 +210,7 @@ class RmcontrolController(RichmatController):
     """Artifact-derived opt-in app profile without changing legacy controllers."""
 
     # How the app orders the header of its long frames.
-    _record: codec.Record = staticmethod(codec.record)
+    _record: codec.Record = staticmethod(codec.record_20_len)
 
     def __init__(
         self,
@@ -400,9 +401,10 @@ class RmcontrolController(RichmatController):
         finally:
             try:
                 await self.write_command(self._build_stop_command(), cancel_event=asyncio.Event())
-            except Exception:
+            except Exception as err:
                 if not movement_failed:
                     raise
+                note_release_failed(err)
                 _LOGGER.warning("Failed to release RMControl held action", exc_info=True)
 
     def _frames(self, action: RichmatAction, long_press: bool) -> Frames:
@@ -1198,6 +1200,7 @@ class RmcontrolController(RichmatController):
             # Repeating products keep seven numbered alarms; others count down once.
             weekdays=repeat,
             slots=7 if repeat else 1,
+            requires_slot=repeat,
             # The app always asks which action the alarm runs.
             requires_wake_action=True,
         )
@@ -1287,7 +1290,8 @@ class RmcontrolController(RichmatController):
             for day in weekdays
         ):
             raise ValueError("Weekdays must use Monday=0 through Sunday=6")
-        mask = sum(1 << (7 - day) for day in set(weekdays))
+        # Bit 0 is the alarm's on/off switch.
+        mask = 1 | sum(1 << (7 - day) for day in set(weekdays))
         alarm = RepeatAlarm(alarm_id, hour, minute, self._alarm_command(action), mask)
         await self.write_command(build_repeat_alarm(alarm, build=self._record))
 

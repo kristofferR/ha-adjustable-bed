@@ -19,6 +19,7 @@ from ...errors import BedNotConnectedError, invalid
 from ...profiles.ahb_mybed import PUMP
 from ..aireloom_adapt.mattress import MattressController
 from ..base import BedController, require_controller
+from ..cancellation import attempt_all
 from ..entity_specs import (
     ControllerNumberSpec,
     ControllerStateBinarySensorSpec,
@@ -241,5 +242,7 @@ class MyBedPump(MattressController):
             await self.write_command(wire.set_firmness(side, int(value)), on_write=accepted)
 
     async def stop_all(self) -> None:
-        for side in SIDES:
-            await self.write_command(wire.stop(side), cancel_event=asyncio.Event())
+        await attempt_all(
+            partial(self.write_command, wire.stop(side), cancel_event=asyncio.Event())
+            for side in SIDES
+        )

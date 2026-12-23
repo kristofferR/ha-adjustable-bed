@@ -10,7 +10,6 @@ from __future__ import annotations
 from pathlib import Path
 
 from ...catalog_json import Node, load
-from ...codec import richmat as codec
 from ...profiles.richmat import GALAXY
 from ...profiles.richmat_catalog import Action, Catalog, Product, Runtime
 
@@ -87,7 +86,6 @@ CATALOG = Catalog(
     ACTIONS,
     PRODUCTS,
     {},
-    record=codec.record,
     substitute_when_release=True,
     notification_menus=True,
     runtimes=RUNTIMES,

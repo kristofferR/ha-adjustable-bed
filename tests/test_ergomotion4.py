@@ -37,6 +37,7 @@ from custom_components.adjustable_bed.pairing import supports_single_address_pai
 from tests.state_helpers import published, state_writer
 
 FIXTURES = Path(__file__).parent / "fixtures/ergomotion4"
+STRINGS = Path(__file__).parent.parent / "custom_components/adjustable_bed/strings.json"
 VECTORS = json.loads((FIXTURES / "test-vectors.json").read_text())
 CASES = json.loads((FIXTURES / "commands.json").read_text())
 CATALOG = json.loads((FIXTURES / "catalog.json").read_text())
@@ -852,13 +853,13 @@ async def test_a_reported_light_is_one_light_and_an_unreported_one_keeps_its_but
 @pytest.mark.parametrize(
     ("product", "key", "section", "motor"),
     [
-        ("ErgoDuetto-4367/4364", "c016", "motors", "head"),
-        ("ErgoDuetto-4367/4364", "c017", "motors", "head_2"),
+        ("ErgoDuetto-4367/4364", "c016", "motors", "head_side_a"),
+        ("ErgoDuetto-4367/4364", "c017", "motors", "head_side_b"),
         ("ErgoDuetto-4367/4364", "c007", "motors", "feet"),
         ("ErgoBalance100 ", "c018", "motors", "head"),
         ("4180", "c021", "motors", "head"),
-        ("M21", "c198", "motors", "foot_tilt"),
-        ("M6", "c304", "motors", "head_feet"),
+        ("M21", "c198", "motors", "lumbar"),
+        ("M6", "c304", "motors", "bed_height"),
         ("4180", "c044", "presets", None),
         ("M8", "c339", "presets", None),
         ("H", "c055", "massage", None),
@@ -887,3 +888,46 @@ async def test_m4_m_of_unknown_meaning_stays_an_extra():
     ctrl, _ = await ready("M4")
     spec = next(s for s in ctrl.controller_button_specs if s.key == "c273")
     assert not spec.entity_registry_enabled_default
+
+
+@pytest.mark.parametrize(
+    ("product", "names"),
+    [
+        # Motors: the picture shows another part of the bed than the app's code names.
+        ("M21", {"c198": "Lumbar up", "c197": "Lumbar down"}),
+        ("M5", {"c288": "Head tilt up", "c287": "Head tilt down", "c291": "Position I"}),
+        ("M6", {"c306": "Head end tilt up", "c300": "Foot end tilt up", "c304": "Bed height up"}),
+        ("H", {"c058": "Lumbar up", "c068": "Head tilt up", "c055": "Massage off"}),
+        ("4180", {"c022": "Lumbar up", "c033": "Flat", "c034": "Zero gravity"}),
+        ("ErgoDuetto-4367/4364", {"c016": "Side A head up", "c017": "Side B head up"}),
+        # The same code name is another numeral, or a word, on another remote.
+        ("H", {"c049": "Position I", "c065": "Position II", "c069": "Position III"}),
+        ("M14", {"c117": "Position I", "c118": "Position II"}),
+        ("M9", {"c348": "Anti-snore", "c356": "Reading", "c357": "Memory"}),
+        ("M15", {"c122": "Anti-snore", "c132": "TV"}),
+        ("M10", {"c078": "Star", "c082": "Massage wave", "c083": "TV"}),
+    ],
+)
+async def test_buttons_are_named_after_what_the_remote_shows(product, names):
+    ctrl, _ = await ready(product)
+    strings = json.loads(STRINGS.read_text())["entity"]["button"]
+    shown = {
+        spec.key: strings[spec.translation_key]["name"].format(**spec.translation_placeholders or {})
+        for spec in ctrl.controller_button_specs
+    }
+    assert {key: shown[key] for key in names} == names
+
+
+async def test_m10_status_is_the_massage_wave_not_a_timer():
+    ctrl, coord = await ready("M10")
+    (spec,) = ctrl.controller_state_sensor_specs
+    # The released entity stays, without its minutes.
+    assert (spec.key, spec.translation_key) == ("app_timer_status", "ergomotion4_massage_wave")
+    assert spec.native_unit_of_measurement is None and spec.device_class is None
+    for step in (0, 2):
+        ctrl._parse_notification(bytes.fromhex("a50b0d0000") + bytes((step,)) + bytes(10))
+        assert coord.controller_state[spec.state_key] == step
+    # The app lights the same three from the other packet type too.
+    ctrl._parse_notification(bytes(14) + b"\x03\x00")
+    assert coord.controller_state[spec.state_key] == 3
+    assert coord.controller_state["app_timer_status"] is None

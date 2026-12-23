@@ -905,7 +905,7 @@ class StareepController(BedController):
     async def _stop_motor(self, motor: str) -> None:
         if not self._moves or motor not in self._motors:
             raise self.not_supported("this motor")
-        await self._write(self._live(), self._stop_frame(motor), asyncio.Event())
+        await self._write(self._live(), self._stop_frame(motor), asyncio.Event(), release=True)
 
     @property
     def motor_control_specs(self) -> tuple[MotorControlSpec, ...]:
@@ -977,7 +977,6 @@ class StareepController(BedController):
             return
 
         link = self._live()
-        cancel = asyncio.Event()
         first_error: Exception | None = None
         with bluetooth_errors_translated():
             for motor in _MOTORS:
@@ -989,7 +988,7 @@ class StareepController(BedController):
                 ):
                     continue
                 try:
-                    await self._write(link, self._stop_frame(motor), cancel)
+                    await self._write(link, self._stop_frame(motor), asyncio.Event(), release=True)
                 except (BleakError, ConnectionError, TimeoutError) as err:
                     if not self._is_current(link):
                         raise

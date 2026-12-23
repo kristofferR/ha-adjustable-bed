@@ -33,8 +33,8 @@ _NO_SESSION = ("ConnectionError", "The HJBed BLE session changed")
 _NO_ALARM = "The bed has not reported its alarm settings yet. Reconnect it and try again"
 _MENU = ("6e08010178", "6e0a000179", "6e15010185")
 _MENU_REPLIES = ("6e09010078", "6e0e00037f", "6e16010186")
-_TIMESTAMP = bytes.fromhex("6e0c20080201")
-_CALENDAR = bytes.fromhex("6e0d20080301")
+_TIMESTAMP = bytes.fromhex("6e200c080201")
+_CALENDAR = bytes.fromhex("6e200d080301")
 _MOTOR = {
     0x24: (1,),
     0x25: (-1,),
@@ -237,10 +237,10 @@ class HJBed:
             notify(self.rx, _report(3, 1, bytes([0, self.light[side]])))
 
     def _alarm(self, data: bytes, notify: Notify) -> bool:
-        if data.hex() == "6e0820050100009c":
+        if data.hex() == "6e2008050100009c":
             for record in self.alarms.values():
                 notify(self.rx, _report(5, 1, record))
-        elif data.startswith(bytes.fromhex("6e0d20050101")) and len(data) == 13:
+        elif data.startswith(bytes.fromhex("6e200d050101")) and len(data) == 13:
             slot, kind, hour, minute, mode, _ = data[6:-1]
             if not (
                 1 <= slot <= 7
@@ -252,7 +252,7 @@ class HJBed:
                 raise ValueError("Invalid HJBed repeating alarm")
             self.alarms[slot] = data[6:-1]
         elif (
-            data.startswith(bytes.fromhex("6e0820050201")) and len(data) == 8 and 1 <= data[6] <= 7
+            data.startswith(bytes.fromhex("6e2008050201")) and len(data) == 8 and 1 <= data[6] <= 7
         ):
             self.alarms.pop(data[6], None)
         else:

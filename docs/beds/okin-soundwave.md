@@ -218,6 +218,10 @@ RangeError and partially corrupted anti-snore state.
 
 Motor holds send once on press. P1 base release waits 300 ms; forced P1 split
 and P3 release wait 100 ms. P2 sends driver STOP then command STOP immediately.
+The app ends every motor on a page with the same STOP, in the receiver's own
+format. The SS800's elevation (always P2) and HILO's axes 3+4 (P3, or P2 on
+SoundWave receivers) move in a format of their own, so their release and Stop
+send that format's zero frame as well.
 The controller owns and awaits captured release frames, side and session, even
 after cancellation. It never rereads a mutable command for delayed cleanup.
 The app defines no movement refresh interval. Its own combined moves, such as
@@ -279,6 +283,10 @@ Clock sync uses one local calendar snapshot. P1 sends that identical snapshot
 twice synchronously. Selector 5 uses BCD time/calendar fields; selector 2 and
 the other selectors keep their own year/month/weekday transforms. The
 SoundWave alarm page uses its fixed P2 calendar builder.
+
+Alarm day masks have Sunday as bit 0 and bit 7 for a repeat. An alarm without
+weekdays names today if its time is still ahead, otherwise tomorrow. For later on
+a Sunday the app sends 128, the repeat bit without a day; HA sends Sunday's bit.
 
 #### Notifications
 

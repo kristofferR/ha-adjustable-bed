@@ -31,6 +31,7 @@ from ..execution import LATCHED_HOLD_CEILING_MS, ExecutionCapabilities
 from ..profiles import orthowell as profiles
 from .aireloom_adapt.mattress import MattressController
 from .base import BedController, require_controller
+from .cancellation import attempt_all
 from .catalog_buttons import EXTRA_KEY, Kind, catalog_button, save_button, unique_buttons
 from .entity_specs import (
     ControllerButtonSpec,
@@ -717,8 +718,7 @@ class OrthoWellSmart(AirMattress):
         if not self._just_stopped(link):
             if not (self._moving or await self._found_moving(link)):
                 return
-            for side in SIDES:
-                await self._hold(link, side)
+            await attempt_all(partial(self._hold, link, side) for side in SIDES)
         await self.read()
 
 

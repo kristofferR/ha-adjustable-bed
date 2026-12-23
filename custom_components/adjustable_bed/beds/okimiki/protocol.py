@@ -8,6 +8,7 @@ from datetime import datetime
 from math import trunc
 from typing import Final
 
+from ...alarm import countdown_minutes
 from ...codec import richmat as codec
 from ..goodvibe.receive import Notifications
 
@@ -34,7 +35,7 @@ class Alarm:
     mask: int
 
     def frame(self) -> bytes:
-        return codec.record(
+        return codec.record_20_len(
             5, 1, 1, (self.id, self.reserved, self.hour, self.minute, self.opcode, self.mask)
         )
 
@@ -54,16 +55,15 @@ def sync_time(now: datetime, zone: datetime) -> tuple[bytes, bytes]:
         raise ValueError("Clock synchronization requires local aware datetimes")
     digits = f"{int(now.timestamp()):08x}"
     epoch = bytes.fromhex(digits[:8])
-    return codec.record(8, 2, 1, (*epoch, trunc(offset.total_seconds() / 3600))), codec.calendar(
+    return codec.record_20_len(8, 2, 1, (*epoch, trunc(offset.total_seconds() / 3600))), codec.calendar(
         now
     )
 
 
-def countdown_minutes(now: datetime, when: datetime) -> int:
-    delta = when.timestamp() - now.timestamp()
-    if trunc(delta / 60) <= 0:
-        delta += 86400
-    return trunc(delta / 60)
+def single_alarm_minutes(now: datetime, when: datetime) -> int:
+    """Whole minutes to the alarm, as the app counts them; a passed time means its next one."""
+    minutes = trunc((when.timestamp() - now.timestamp()) / 60)
+    return minutes if minutes > 0 else countdown_minutes(when, now)
 
 
 def countdown(minutes: int, opcode: int) -> tuple[bytes, bytes]:

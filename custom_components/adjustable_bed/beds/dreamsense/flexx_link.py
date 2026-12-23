@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import logging
-from dataclasses import asdict, dataclass, field
+from dataclasses import asdict, astuple, dataclass, field
 from functools import partial
 from itertools import count
 from typing import Final
@@ -124,7 +124,7 @@ class LinkReceive(Receive):
         # Keep the first row for an ID in the existing slot-indexed entity state.
         # Diagnostics retain every distinct row, including reserved bytes.
         if existing is None or event == "alarm_update":
-            self.alarms[row.id] = Alarm(row.id, row.repeat_mask, row.mode, row.hour, row.minute, 0)
+            self.alarms[row.id] = Alarm(*astuple(row))
         self.alarm_record_revisions[row.id] = next(_ALARM_RECORD_TOKENS)
         self.alarm_revision += 1
 

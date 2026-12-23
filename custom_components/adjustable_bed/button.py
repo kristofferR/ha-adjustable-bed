@@ -345,15 +345,15 @@ BUTTON_DESCRIPTIONS: tuple[AdjustableBedButtonEntityDescription, ...] = (
         press_fn=lambda ctrl: require_controller(ctrl, SolaceAudioActions).solace_music_off(),
         is_supported=_supports_solace_audio,
     ),
+    # Program buttons (config category)
     AdjustableBedButtonEntityDescription(
-        key="auxiliary_action",
+        key="auxiliary_action",  # MotoSleep's panel E: save the anti-snore position.
         translation_key="auxiliary_action",
-        icon="mdi:gesture-tap-button",
+        icon="mdi:content-save",
+        entity_category=EntityCategory.CONFIG,
         press_fn=lambda ctrl: ctrl.auxiliary_action(),
-        cancel_movement=True,
         is_supported=lambda c: c.supports_auxiliary_action,
     ),
-    # Program buttons (config category)
     AdjustableBedButtonEntityDescription(
         key="program_memory_1",
         translation_key="program_memory_1",
@@ -1208,8 +1208,14 @@ def _combined_motor_buttons_for(
             # Not a cover-based bed (discrete motors get combined buttons above),
             # or no capability source for this side.
             return []
-        if not specs_by_key:
-            specs_by_key = side_specs
+        for key, spec in side_specs.items():
+            first = specs_by_key.setdefault(key, spec)
+            # Sides of different models can name the same motor key differently.
+            if spec.translation_key != first.translation_key:
+                first = replace(first, translation_key=key)
+            if not spec.entity_registry_enabled_default:
+                first = replace(first, entity_registry_enabled_default=False)
+            specs_by_key[key] = first
         keys = set(side_specs)
         common = keys if common is None else (common & keys)
 
@@ -1385,8 +1391,9 @@ class AdjustableBedProductButton(AdjustableBedEntity, ButtonEntity):
     async def async_press(self) -> None:
         """Use the current connection's controller and ordinary command locking."""
         press_fn = self._spec.press_fn
-        if _moves_untimed(self._spec.key, held=self._spec.hold is not None):
-            press_fn = invalidate_on_command(self.hass, press_fn)
+        held = self._spec.hold is not None
+        if _moves_untimed(self._spec.key, held=held):
+            press_fn = invalidate_on_command(self.hass, press_fn, held=held)
         await self._coordinator.async_execute_controller_command(press_fn, cancel_running=True)
 
 
@@ -1666,10 +1673,9 @@ class ControllerActionButton(AdjustableBedEntity, ButtonEntity):
                     press_fn, resource=self._spec.scheduler_resource
                 )
             return
-        if self._spec.invalidates_position or _moves_untimed(
-            self._spec.key, held=self._current_hold_spec() is not None
-        ):
-            press_fn = invalidate_on_command(self.hass, press_fn)
+        held = self._current_hold_spec() is not None
+        if self._spec.invalidates_position or _moves_untimed(self._spec.key, held=held):
+            press_fn = invalidate_on_command(self.hass, press_fn, held=held)
         if self._spec.scheduler_resource is not None:
             await self._coordinator.async_execute_controller_command(
                 press_fn,
@@ -1927,11 +1933,11 @@ class PairedBedCombinedButton(RenamesInPlace, PlacedInCard, ButtonEntity):
                 press_fn, side=SIDE_BOTH, resource=self._spec.scheduler_resource
             )
             return
-        if (
-            self._spec is not None
-            and (self._spec.invalidates_position or self._spec.hold is not None)
-        ) or _moves_untimed(description.key):
-            press_fn = invalidate_on_command(self.hass, press_fn)
+        held = self._spec is not None and self._spec.hold is not None
+        if (self._spec is not None and self._spec.invalidates_position) or _moves_untimed(
+            description.key, held=held
+        ):
+            press_fn = invalidate_on_command(self.hass, press_fn, held=held)
         await self._coordinator.async_execute_controller_command(
             press_fn,
             side=SIDE_BOTH,
@@ -2044,6 +2050,7 @@ class PairedBedCombinedMotorButton(RenamesInPlace, PlacedInCard, ButtonEntity):
         # label overrides); unique_id stays on the stable spec.key.
         self._attr_translation_key = f"{spec.translation_key}_{direction}"
         self._attr_unique_id = _paired_entity_unique_id(coordinator, f"{spec.key}_{direction}_both")
+        self._attr_entity_registry_enabled_default = spec.entity_registry_enabled_default
         self._no_direction = direction == "down" and spec.opens_only
         self._attr_device_info = coordinator.device_info
         self._card = motor_card(

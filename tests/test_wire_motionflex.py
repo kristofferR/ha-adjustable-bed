@@ -88,23 +88,23 @@ def test_source_vectors_and_virtual_travel() -> None:
     write(2500, "6e01006edd")
     assert len(replies) == 7
 
-    write(2600, "6e200501000094")
+    write(2600, "6e2008050100009c")
     assert replies[-1] == "6e200d0501020300071e81014d"  # Dec 5 Q2 list sample.
-    write(2800, "dc200d0501010100061e45f973")  # Dec 5b Q1 corrected add literal.
-    write(3000, "6e200501000094")
+    write(2800, "6e200d0501010100061e45f905")  # Dec 5b Q1 corrected add literal.
+    write(3000, "6e2008050100009c")
     assert replies[-1] == "6e200d0501020300071e81014d6e200d0501020100061ef94506"
-    write(3200, "dc2008050201010d")
-    write(3400, "6e200501000094")
+    write(3200, "6e2008050201019f")
+    write(3400, "6e2008050100009c")
     assert replies[-1] == "6e200d0501020300071e81014d"
     with pytest.raises(ValueError, match="repeat alarm"):
-        write(3600, "dc2008050201010d")
+        write(3600, "6e2008050201019f")
     # The rejection only explains a missing row 3 after deletion.
     detail = "Refresh the bed alarm list and choose a current alarm number."
     assert (
         receiver.intended("repeat_alarm:deleted", "ServiceValidationError", detail, declared=True)
         is None
     )
-    write(3800, "dc2008050201030f")
+    write(3800, "6e200805020103a1")
     assert receiver.intended(
         "repeat_alarm:deleted", "ServiceValidationError", detail, declared=True
     )
@@ -248,10 +248,10 @@ def _check_controls(variant: str, nordic: bool, rows: dict, writes: dict) -> Non
 
 
 def _check_repeat_alarms(wire: wire_contract.Timeline, rows: dict, writes: dict) -> None:
-    query = "6e200501000094"
-    assert writes["repeat_alarm:add"] == [query, "dc200d0501010100061e45f973", query]
-    assert writes["repeat_alarm:edit"] == [query, "dc200d0501010300072d46018e", query]
-    assert writes["repeat_alarm:delete"] == [query, "dc2008050201030f", query]
+    query = "6e2008050100009c"
+    assert writes["repeat_alarm:add"] == [query, "6e200d0501010100061e45f905", query]
+    assert writes["repeat_alarm:edit"] == [query, "6e200d0501010300072d460120", query]
+    assert writes["repeat_alarm:delete"] == [query, "6e200805020103a1", query]
     assert writes["repeat_alarm:deleted"] == [query] and rows["repeat_alarm:deleted"]["intended"]
     # The final Dec 5 addendum swaps preset/mask on TX only. RX remains mask/preset.
     listed = "6e200d0501020300071e81014d"
