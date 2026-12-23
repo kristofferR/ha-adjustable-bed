@@ -33,16 +33,16 @@ _ALARM_SLOTS: Final[tuple[AlarmOffsets, ...]] = (
 
 
 def clock_packet(local_time: datetime) -> bytes:
-    """Encode the supplied local clock, with Dart's Monday=1 weekday convention."""
+    """Encode the local clock, Monday=1. The app subtracts 2000 from the year twice."""
     return okin_5a.clock(
         (
-            local_time.year - 2000,
+            (local_time.year - 4000) & 0xFF,
             local_time.month,
             local_time.day,
+            local_time.isoweekday(),
             local_time.hour,
             local_time.minute,
             local_time.second,
-            local_time.isoweekday(),
         )
     )
 

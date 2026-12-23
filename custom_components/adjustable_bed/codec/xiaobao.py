@@ -139,11 +139,16 @@ class AlarmStatus:
     flag: bool
 
 
+def alarm_days(value: int) -> int:
+    """The repeat days of a reported day byte. Without bit 7 the alarm rings once."""
+    return value & 0x7F if value >= 0x80 else 0
+
+
 def alarm_status(data: bytes) -> AlarmStatus | None:
     if len(data) < 13 or not data.startswith(b"\x2a\x00\x00\x03\x81\x08\x01"):
         return None
     return AlarmStatus(
-        0 if data[7] == 0x80 else data[7], data[8], data[10], data[11], data[9] == 1, data[12] == 1,
+        alarm_days(data[7]), data[8], data[10], data[11], data[9] == 1, data[12] == 1,
     )
 
 
@@ -153,8 +158,7 @@ def split_alarm_status(data: bytes) -> tuple[int, AlarmStatus] | None:
         or data[2:7] != b"\x00\x03\x81\x08\x01"
     ):
         return None
-    repeat = data[7] & 0x7F if data[7] >= 0x80 else 0
-    return data[1], AlarmStatus(repeat, data[8], data[10], data[11], data[9] == 1, data[12] == 1)
+    return data[1], AlarmStatus(alarm_days(data[7]), data[8], data[10], data[11], data[9] == 1, data[12] == 1)
 
 
 @dataclass(frozen=True, slots=True)

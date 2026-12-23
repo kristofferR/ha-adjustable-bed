@@ -74,7 +74,7 @@ def test_requires_clock_exact_side_global_release_and_matching_query() -> None:
         send("00b0")
     notify.assert_not_called()
     send("00c0")
-    notify.assert_called_once_with(_RX, bytes.fromhex("ed8003017f010630000102ff0323590001"))
+    notify.assert_called_once_with(_RX, bytes.fromhex("ed800301ff010630000102ff0323590001"))
 
 
 def _captures(instant: int):
@@ -178,13 +178,13 @@ def test_alarm_permissions_and_corrected_wake_selector_order(instant: int) -> No
         assert writes[query] == [(0, "00c0"), (200, "00c0")]
         assert rows[query]["step"] < rows[disable]["step"] < rows["ultramatic_alarm_type_1"]["step"]
         if side == 1:
-            assert writes[disable] == _submission("07057f010630000001")
+            assert writes[disable] == _submission("0705ff010630000001")
         else:
             # An unequal pair has no combined write permission. B is already off.
             assert rows[disable]["status"] == "no_writes" and not writes[disable]
         for wake in (1, 2, 3):
             assert writes[f"ultramatic_alarm_type_{wake}"] == _submission(
-                f"07057f0{wake}063000010{side}"
+                f"0705ff0{wake}063000010{side}"
             )
         if side == 0:
             assert rows[disable]["call"]["data"] == {"expect_unequal": True}
@@ -192,7 +192,7 @@ def test_alarm_permissions_and_corrected_wake_selector_order(instant: int) -> No
             assert (
                 rows["ultramatic_alarm_type_3"]["step"] < rows["ultramatic_disable_equal"]["step"]
             )
-            assert writes["ultramatic_disable_equal"] == _submission("07057f030630000000")
+            assert writes["ultramatic_disable_equal"] == _submission("0705ff030630000000")
         audit = ("audit001-M1-AB", "audit001-ZG-A", "audit001-vibrate-B")[side]
         assert writes["alarm:corrected"] == _submission(vectors[audit])
         # 02:45 is tomorrow (Saturday) in January and today (Thursday) in July.
@@ -249,7 +249,7 @@ def test_two_record_feedback_and_selected_publications(instant: int) -> None:
                     assert state["a_head"] == (2 if side == 2 else 3)
                     assert state["b_head"] == (3 if side == 1 else 4)
                 continue
-            a, b = "017f0106300001", "02020322450000"
+            a, b = "01ff0106300001", "02020322450000"
             if op.command != "button:ultramatic_query_alarm":
                 name = "alarm:once" if op.command == "after_reconnect:alarm" else op.command
                 frame = writes[name][0][1]
@@ -258,7 +258,7 @@ def test_two_record_feedback_and_selected_publications(instant: int) -> None:
                 if side != 1:
                     b = "02" + frame[4:16]
                 if op.command == "ultramatic_disable_equal":
-                    assert data == header + "017f0306300000027f0306300000"
+                    assert data == header + "01ff030630000002ff0306300000"
                     assert state["a_enabled"] is state["b_enabled"] is state["ab_enabled"] is False
                 prefix = label.lower()
                 assert state[f"{prefix}_alarm"] == f"{frame[8:10]}:{frame[10:12]}"
