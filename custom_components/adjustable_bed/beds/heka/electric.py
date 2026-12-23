@@ -338,6 +338,8 @@ class Electric(Receiver):
         link = self.live()
 
         def sent() -> None:
+            if not self.owns(link):
+                return
             self.levels[zone] = value
             if self.timer == 0:
                 self._set_timer(0)
@@ -366,6 +368,12 @@ class Electric(Receiver):
         self._stopping = False
         start = asyncio.get_running_loop().time()
         timer = app.TIMERS.index(minutes)
+
+        def started() -> None:
+            # Stop can end this command right after the bed started its timer.
+            if self.owns(link):
+                self._set_timer(timer)
+
         await self._stop(link, cleanup=False, timer=timer)
         await self.pause(link, start + 0.4 - asyncio.get_running_loop().time())
         with self.sent_state(MASSAGE_TIMER_MINUTES(minutes), is_current=lambda: self.owns(link)):
@@ -374,6 +382,5 @@ class Electric(Receiver):
                 aidi.massage(
                     self.levels["back"], self.levels["legs"], self.levels["frequency"], timer
                 ),
-                # Stop can end this command right after the bed started its timer.
-                on_write=lambda: self._set_timer(timer),
+                on_write=started,
             )

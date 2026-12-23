@@ -24,7 +24,9 @@ from custom_components.adjustable_bed.codec import kaidi as codec
 from custom_components.adjustable_bed.command_scheduler import (
     _CURRENT_COMMAND_CONTEXT,
     CommandContext,
+    CommandIntent,
     CommandKind,
+    DeviceCommandScheduler,
 )
 from custom_components.adjustable_bed.const import (
     CONF_KAIDI_ROOM_ID,
@@ -577,6 +579,32 @@ async def test_massage_timer_commands_update_local_state(
     assert controller._coordinator.controller_state[MASSAGE_TIMER_MINUTES] == 30
     await controller.massage_off()
     assert controller._coordinator.controller_state[MASSAGE_TIMER_MINUTES] == 0
+
+
+@pytest.mark.asyncio
+async def test_a_timer_only_one_seat_got_is_not_shown_for_the_whole_base(
+    mock_bleak_client: MagicMock,
+) -> None:
+    controller = await _prepare_controller(mock_bleak_client, variant=KAIDI_VARIANT_SEAT_1_2)
+    coordinator = controller._coordinator
+    await controller.set_massage_timer(15)
+    mock_bleak_client.write_gatt_char.reset_mock()
+
+    async def stop_between_the_seats(_char, _data, **_kwargs):
+        coordinator.cancel_command.set()
+
+    async def start(context):
+        coordinator.cancel_command = context.cancel_event
+        await controller.set_massage_timer(30)
+
+    mock_bleak_client.write_gatt_char.side_effect = stop_between_the_seats
+    scheduler = DeviceCommandScheduler("kaidi-seats")
+    await scheduler.execute(CommandIntent(start))
+    await scheduler.async_shutdown()
+    mock_bleak_client.write_gatt_char.assert_awaited_once()
+    assert coordinator.controller_state[MASSAGE_TIMER_MINUTES] is None
+    # The seat that did start still counts, so the toggle turns it off.
+    assert controller._massage_active
 
 
 @pytest.mark.asyncio

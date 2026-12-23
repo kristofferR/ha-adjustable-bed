@@ -10,6 +10,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers import entity_registry as er
 from pytest_homeassistant.common import MockConfigEntry
 
+from custom_components.adjustable_bed.beds.cancellation import settled_within
 from custom_components.adjustable_bed.const import BED_TYPE_KEESON, CONF_BED_TYPE, DOMAIN
 from custom_components.adjustable_bed.light import (
     ASSUMED_LIGHT_DESCRIPTION,
@@ -227,6 +228,21 @@ async def test_unknown_capabilities_preserve_existing_assumed_light(
 
     assert _light_entities_for(hass, toggle_runtime) == []
     assert registry.async_get(existing.entity_id) is not None
+
+
+async def test_a_release_that_fails_after_stop_is_reported() -> None:
+    pressed = asyncio.Event()
+
+    async def toggle() -> None:
+        pressed.set()
+        await asyncio.sleep(0)
+        raise ConnectionError("release")
+
+    task = asyncio.create_task(settled_within(toggle(), 1))
+    await pressed.wait()
+    task.cancel()
+    with pytest.raises(ConnectionError, match="release"):
+        await task
 
 
 @pytest.mark.parametrize(("answer_s", "counts"), [(0.05, True), (None, False)])

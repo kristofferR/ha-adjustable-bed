@@ -988,11 +988,11 @@ class KaidiController(BedController):
         def started(delivery: Delivery) -> None:
             if delivery is not Delivery.NONE:
                 self._massage_active.update(self._massage_sides)
-                self.forward_controller_state_updates(
-                    *self._massage_state(MASSAGE_TIMER_MINUTES, minutes)
-                )
 
-        with delivered(started):
+        with (
+            delivered(started),
+            self.sent_state(*self._massage_state(MASSAGE_TIMER_MINUTES, minutes)),
+        ):
             await self._write_control_command(command_id)
 
 

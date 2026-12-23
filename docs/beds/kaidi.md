@@ -55,7 +55,7 @@
 | Book (TV) / Leisure (Lounge) | ⚠️ (some products) | ❌ | ❌ |
 | Memory Presets | ✅ (4 recall/save slots) | ✅ (three recall/save slots) | ✅ (three slots, recall and save) |
 | Preset Programming | ❌ | ✅ (save over Zero gravity and Anti-snore; asks for confirmation) | ❌ |
-| Massage | ⚠️ (start/stop, head and foot strengths 0-100 and 15/30/45-minute timers on Seat 1, Seat 2, Seat 1+2; requires **Has massage**) | ❌ | ✅ (on/off, patterns 1/2/3, strengths 0-100, timer; shows the last command sent) |
+| Massage | ⚠️ (start/stop, head and foot strengths 0-100 and 15/30/45-minute timers on Seat 1, Seat 2, Seat 1+2; all but the strengths require **Has massage**) | ❌ | ✅ (on/off, patterns 1/2/3, strengths 0-100, timer; shows the last command sent) |
 | Lights | ⚠️ (on/off, some products) | ✅ (under-bed on/off; state not reported) | ✅ (on/off) |
 | Battery Mode | ❌ | ✅ (diagnostic sensor) | ❌ |
 | Left and right sides on one address | ✅ (`seat_1_2` only) | ❌ | ⚠️ (products 130 and 143 only, when the actuator descriptor is not 2) |
@@ -350,7 +350,8 @@ variants.
 - The Seat variants expose core movement and four memory recall/save slots.
 - Seat 1, Seat 2, and Seat 1+2 expose Flat, Zero G, Anti-Snore, massage
   start/stop, head and foot massage strengths (0-100) and 15/30/45-minute timers.
-  Massage entities also require **Has massage** in configuration.
+  The two strength sliders are always there. The other massage entities also
+  require **Has massage** in configuration.
 - Product metadata gates extra axes, lights, and Book/Leisure presets. Unknown
   products retain the basic layout rather than gaining every optional feature.
 - Seat 3 has a more limited command set, including lumbar movement, without
