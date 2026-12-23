@@ -184,6 +184,11 @@ def test_the_advertised_name_beats_a_cached_one(hass, sighting):
     assert detect_new_bed(info).bed_type == NOWSLEEP
 
 
+@pytest.mark.parametrize("advertised", [None, "", object()])
+def test_without_an_advertised_name_the_cached_one_counts(advertised):
+    assert app.app_name(advertised, "OKIN-1") == "OKIN-1"
+
+
 def test_an_address_is_no_name(hass, sighting):
     info = sighting(ADDRESS, FFE5)
     assert const.CONF_PRODUCT_TYPE not in _nowsleep_seed(WHALE, hass, {CONF_ADDRESS: ADDRESS}, info)
