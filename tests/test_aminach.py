@@ -829,7 +829,12 @@ async def test_failed_memo_minimum_refresh_still_releases(scheduled_bed, release
             )
         )
         await asyncio.sleep(0.02)
-        await ControllerActionButton(co, release_spec).async_press()
+        release = ControllerActionButton(co, release_spec).async_press()
+        if release_fails:
+            with pytest.raises(BleakError, match="Memo release failed"):
+                await release
+        else:
+            await release
         with pytest.raises(BleakError, match="Memo refresh failed"):
             await hold
     assert memo_writes == 2

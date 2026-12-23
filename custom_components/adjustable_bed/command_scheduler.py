@@ -1250,7 +1250,7 @@ def fail_on_lost_release(
                 context.release_error = lost
             raise
         except Exception as error:
-            if context.cancel_event.is_set():
+            if context.cancel_event.is_set() and not context.cleanup_stop_sent:
                 # It had already been told to end, so its release is what failed.
                 context.release_error = context.release_error or error
             raise

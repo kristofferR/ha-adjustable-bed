@@ -115,7 +115,10 @@ def merge_stop_errors(
     combined failure surfaces both — a dropped STOP can leave a side moving."""
     merged: dict[str, BaseException] = dict(errors)
     for side, err in stop_errors.items():
-        merged.setdefault(f"{side} (stop)", err)
+        reported = errors.get(side)
+        # A STOP can pass on the failed release that its movement reported, as is or translated.
+        if err is not reported and (reported is None or err is not reported.__cause__):
+            merged.setdefault(f"{side} (stop)", err)
     return merged
 
 
