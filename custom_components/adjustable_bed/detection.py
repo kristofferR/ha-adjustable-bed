@@ -1543,6 +1543,7 @@ _UNLISTED_LABELS: Final[dict[str, str]] = {
 # step after it has a row for each.
 CANDIDATE_LABELS: Final = {
     BED_TYPE_IBEDFLEX: "iBedFLEX, BlueTec, Rezet or NGmatt app (tube mattress)",
+    BED_TYPE_SIMMONS_PLUS: "SIMMONS+ or SIMMONS HK app",
 }
 # One Restonic BT row: its follow-up asks the remote style the app's settings chose.
 _APP_ROW_LABELS: Final[dict[tuple[str, str], str]] = {

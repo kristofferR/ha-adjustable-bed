@@ -175,8 +175,7 @@ async def test_discovery_offers_the_app_and_asks_for_the_remote(
         assert result["step_id"] == "bluetooth_disambiguate"
         choices = select_options(result, "bed_type_choice")
         assert next(iter(choices)) == const.BED_TYPE_KEESON
-        assert choices[BED] == "SIMMONS+ app"
-        assert choices[HK_CHOICE] == "SIMMONS HK app"
+        assert choices[BED] == "SIMMONS+ or SIMMONS HK app"
         result = await flow.async_configure(result["flow_id"], {"bed_type_choice": BED})
         result = await flow.async_configure(result["flow_id"], {const.CONF_BED_TYPE: BED})
         assert result["step_id"] == "profile_questions"
@@ -229,7 +228,10 @@ async def test_discovery_sets_up_simmons_hk_without_asking_for_a_remote(
         result = await flow.async_init(
             const.DOMAIN, context={"source": SOURCE_BLUETOOTH}, data=sighting(name)
         )
-        result = await flow.async_configure(result["flow_id"], {"bed_type_choice": HK_CHOICE})
+        result = await flow.async_configure(result["flow_id"], {"bed_type_choice": BED})
+        apps = select_options(result, const.CONF_BED_TYPE)
+        assert (apps[BED], apps[HK_CHOICE]) == ("SIMMONS+ app", "SIMMONS HK app")
+        result = await flow.async_configure(result["flow_id"], {const.CONF_BED_TYPE: HK_CHOICE})
         while result["type"] is not FlowResultType.CREATE_ENTRY:
             if result["type"] is FlowResultType.SHOW_PROGRESS:
                 await hass.async_block_till_done()

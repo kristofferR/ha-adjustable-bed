@@ -10086,8 +10086,8 @@ not tested on hardware.
 #### Setup
 
 Discovery finds beds named `KSBT01C…` and `KSBT05C…`. Other Keeson apps use the
-same names, so setup asks which app the bed uses. For the SIMMONS HK app, see
-[SIMMONS HK](#simmons-hk). Otherwise choose **SIMMONS+ app**, then the
+same names, so setup asks which app the bed uses. Choose **SIMMONS+ or SIMMONS HK
+app**, then **SIMMONS+ app** ([SIMMONS HK](#simmons-hk) has its own section) and the
 remote the app shows:
 
 | Remote | Controls | Bluetooth name |
@@ -10203,7 +10203,8 @@ Sends the same frames as [SIMMONS+](#simmons) with the full remote, except as be
 
 #### Setup
 
-Discovery finds the same names, `KSBT01C…` and `KSBT05C…`. Choose **SIMMONS HK app**.
+Discovery finds the same names, `KSBT01C…` and `KSBT05C…`. Choose **SIMMONS+ or
+SIMMONS HK app**, then **SIMMONS HK app**.
 It has one remote, so setup asks no more about it. **Reconfigure** switches a bed
 between SIMMONS HK and SIMMONS+. No pairing or PIN is needed.
 
