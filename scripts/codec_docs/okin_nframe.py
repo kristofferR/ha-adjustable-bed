@@ -1639,7 +1639,7 @@ def render_harlequin_controls() -> str:
         row("Disable alarm", lambda p: p.alarm_close(2)),
     ))
     return _block(_table((
-        "Control", "Okin 24", "XiaoBao and XiaoBao Single",
+        "Control", "Okin 24", "XiaoBao and XiaoBao Single (massage steps from off)",
         "Okin 24 Split, right", "XiaoBao Split, right",
     ), rows))
 

@@ -88,10 +88,10 @@ send the full command as one GATT write.
 | Tilt / right tilt down | `05 02 00 00 00 20 00` | `AA 00 00 01 01 04 20 00 00 00` |
 | Lumbar / left tilt up | `05 02 00 00 00 40 00` | `AA 00 00 01 01 04 40 00 00 00` |
 | Lumbar / left tilt down | `05 02 00 00 00 80 00` | `AA 00 00 01 01 04 80 00 00 00` |
-| Foot (5 motors) up | `05 02 00 00 00 50 00` | `AA 00 00 01 01 04 50 00 00 00` |
-| Foot (5 motors) down | `05 02 00 00 00 A0 00` | `AA 00 00 01 01 04 A0 00 00 00` |
-| Both tilts up | `05 02 40 00 00 00 00` | `AA 00 00 01 01 04 00 01 00 00` |
-| Both tilts down | `05 02 80 00 00 00 00` | `AA 00 00 01 01 04 00 02 00 00` |
+| Foot (5 motors) up | `05 02 40 00 00 00 00` | `AA 00 00 01 01 04 00 01 00 00` |
+| Foot (5 motors) down | `05 02 80 00 00 00 00` | `AA 00 00 01 01 04 00 02 00 00` |
+| Both tilts up | `05 02 00 00 00 50 00` | `AA 00 00 01 01 04 50 00 00 00` |
+| Both tilts down | `05 02 00 00 00 A0 00` | `AA 00 00 01 01 04 A0 00 00 00` |
 
 #### Position presets and memory
 
@@ -110,10 +110,10 @@ send the full command as one GATT write.
 |---|---|---|
 | Toggle light (example) | `05 02 00 02 00 00 00` | `AA 00 00 04 01 06 02 00 04 03 02 01` |
 | Query light | — | `2A 00 00 04 81 00` |
-| Massage timer (example with index 1) | `05 02 00 00 02 00 00` | `AA 00 00 02 01 01 02` |
-| Massage pattern (example with index 1) | `05 02 10 00 00 00 00` | `AA 00 00 02 01 01 02` |
-| Massage foot (example with index 1) | `05 02 00 00 04 00 00` | `AA 00 00 02 01 01 02` |
-| Massage head (example with index 1) | `05 02 00 00 08 00 00` | `AA 00 00 02 01 01 02` |
+| Massage timer (example with index 1) | `05 02 00 00 02 00 00` | `AA 00 00 02 01 01 4A` |
+| Massage pattern (example with index 1) | `05 02 10 00 00 00 00` | `AA 00 00 02 01 01 43` |
+| Massage foot (example with index 1) | `05 02 00 00 04 00 00` | `AA 00 00 02 01 01 55` |
+| Massage head (example with index 1) | `05 02 00 00 08 00 00` | `AA 00 00 02 01 01 51` |
 | Close massage timer after index 3 | — | `AA 00 00 02 01 01 41` |
 | Query massage | `00 B0` | `2A 00 00 02 81 01 03` |
 | Query bed status | `00 B0` | `2A 00 00 07 81 00` |
@@ -137,8 +137,8 @@ parser handles feature, light, ordinary massage, bed status and alarm
 responses. Both drivers publish alarm time and state and consider the alarm
 enabled when the enabled field is 1. Both also publish ordinary massage state
 on three- and four-motor layouts. The app highlights one of three timer
-settings in ten-minute steps. The P2 massage buttons use the latest reported
-indices, and some selections share the same command byte. P2 publishes light
+settings in ten-minute steps. The P2 massage buttons send the level after the
+reported one, and each control has its own level codes. P2 publishes light
 power on layouts with light controls. The status records provide no motor
 height or angle.
 

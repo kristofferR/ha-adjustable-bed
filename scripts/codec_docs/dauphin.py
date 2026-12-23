@@ -15,7 +15,7 @@ def layouts() -> str:
         ("Model", "Motor controls", "Memory recall", "Light and massage", "Alarm"),
         (
             (label, ", ".join(axis.label for axis in app.LAYOUTS[key]),
-             "2 slots" if key != "fjora" else "None",
+             "2 slots",
              "Yes" if key in app.ACCESSORY_MODELS else "None", "Daily")
             for key, label in app.MODELS.items()
         ),

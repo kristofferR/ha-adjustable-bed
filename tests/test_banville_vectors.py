@@ -5,6 +5,9 @@ from datetime import datetime, timedelta, timezone
 import pytest
 
 from custom_components.adjustable_bed.codec import banville as wire
+from custom_components.adjustable_bed.codec import dauphin
+from custom_components.adjustable_bed.profiles import dauphin as dauphin_app
+from custom_components.adjustable_bed.profiles.banville import PROFILES
 
 NOW = datetime(2026, 12, 2, 19, 37, 49)
 VECTORS = (
@@ -30,14 +33,14 @@ VECTORS = (
     ('P2-m4up', wire.movement('p2', 9), "aa 00 00 01 01 04 40 00 00 00"),
     ('P1-m4down', wire.movement('p1', 10), "05 02 00 00 00 80 00"),
     ('P2-m4down', wire.movement('p2', 10), "aa 00 00 01 01 04 80 00 00 00"),
-    ('P1-m5up', wire.movement('p1', 11), "05 02 00 00 00 50 00"),
-    ('P2-m5up', wire.movement('p2', 11), "aa 00 00 01 01 04 50 00 00 00"),
-    ('P1-m5down', wire.movement('p1', 12), "05 02 00 00 00 a0 00"),
-    ('P2-m5down', wire.movement('p2', 12), "aa 00 00 01 01 04 a0 00 00 00"),
-    ('P1-m3m4up', wire.movement('p1', 13), "05 02 40 00 00 00 00"),
-    ('P2-m3m4up', wire.movement('p2', 13), "aa 00 00 01 01 04 00 01 00 00"),
-    ('P1-m3m4down', wire.movement('p1', 14), "05 02 80 00 00 00 00"),
-    ('P2-m3m4down', wire.movement('p2', 14), "aa 00 00 01 01 04 00 02 00 00"),
+    ('P1-m5up', wire.movement('p1', 11), "05 02 40 00 00 00 00"),
+    ('P2-m5up', wire.movement('p2', 11), "aa 00 00 01 01 04 00 01 00 00"),
+    ('P1-m5down', wire.movement('p1', 12), "05 02 80 00 00 00 00"),
+    ('P2-m5down', wire.movement('p2', 12), "aa 00 00 01 01 04 00 02 00 00"),
+    ('P1-m3m4up', wire.movement('p1', 13), "05 02 00 00 00 50 00"),
+    ('P2-m3m4up', wire.movement('p2', 13), "aa 00 00 01 01 04 50 00 00 00"),
+    ('P1-m3m4down', wire.movement('p1', 14), "05 02 00 00 00 a0 00"),
+    ('P2-m3m4down', wire.movement('p2', 14), "aa 00 00 01 01 04 a0 00 00 00"),
     ('P1-flat', wire.preset('p1', 'flat'), "05 02 08 00 00 00 00"),
     ('P2-flat', wire.preset('p2', 'flat'), "aa 00 00 01 03 01 09"),
     ('P1-zero', wire.preset('p1', 'zero_g'), "05 02 00 00 10 00 00"),
@@ -70,11 +73,11 @@ VECTORS = (
     ('P1-strengFootUp', wire.massage('p1', 'foot', 0), "05 02 00 00 04 00 00"),
     ('P1-strengHeadUp', wire.massage('p1', 'head', 0), "05 02 00 00 08 00 00"),
     ('P2-startup_mfp', wire.check_mfp(1), "2a 00 00 05 81 09 01 ff ff 00 00 22 25 12 4b"),
-    ('P2-timeUp-1', wire.massage('p2', 'timer', 1), "aa 00 00 02 01 01 02"),
+    ('P2-timeUp-1', wire.massage('p2', 'timer', 1), "aa 00 00 02 01 01 4a"),
     ('P2-timeUp-3', wire.massage('p2', 'timer', 3), "aa 00 00 02 01 01 41"),
-    ('P2-waveUp-4', wire.massage('p2', 'pattern', 4), "aa 00 00 02 01 01 01"),
-    ('P2-strengFootUp-2', wire.massage('p2', 'foot', 2), "aa 00 00 02 01 01 03"),
-    ('P2-strengHeadUp-4', wire.massage('p2', 'head', 4), "aa 00 00 02 01 01 00"),
+    ('P2-waveUp-4', wire.massage('p2', 'pattern', 4), "aa 00 00 02 01 01 42"),
+    ('P2-strengFootUp-2', wire.massage('p2', 'foot', 2), "aa 00 00 02 01 01 56"),
+    ('P2-strengHeadUp-4', wire.massage('p2', 'head', 4), "aa 00 00 02 01 01 4f"),
     ('P2-light-mode-0', wire.light('p2', wire.LightReport(0, False, (1, 2, 3, 4))), "aa 00 00 04 01 06 00 01 01 02 03 04"),
     ('P2-light-mode-2', wire.light('p2', wire.LightReport(2, True, (4, 3, 2, 1))), "aa 00 00 04 01 06 02 00 04 03 02 01"),
     ('P1-clock-local', wire.clock('p1', NOW), "07 04 7e 0b 02 02 13 25 31"),
@@ -93,7 +96,7 @@ def test_banville_frozen_transmit_vectors(_name, actual, expected):
 
 @pytest.mark.parametrize("byte_five", ("00", "01", "ff"))
 def test_p2_alarm_does_not_test_byte_five(byte_five):
-    data = bytes.fromhex(f"2a 00 00 03 81 {byte_five} 01 80 06 16 11 01 01")
+    data = bytes.fromhex(f"2a 00 00 03 81 {byte_five} 01 80 06 01 16 11 01")
     assert wire.parse_alarm("p2", data, NOW) == wire.AlarmReport(22, 17, 128, 6, 1, 1)
     assert wire.parse_alarm("p2", data[:6] + b"\x02" + data[7:], NOW) is None
     assert wire.parse_alarm("p2", data[:-1], NOW) is None
@@ -101,7 +104,7 @@ def test_p2_alarm_does_not_test_byte_five(byte_five):
 
 def test_p1_alarm_normalizes_week_and_empty_enabled_record():
     assert wire.parse_alarm(
-        "p1", bytes.fromhex("a5 0c 00 00 7f 06 2a 05 00 01 00"), NOW,
+        "p1", bytes.fromhex("a5 0c 00 00 7f 05 06 2a 00 01 00"), NOW,
     ) == wire.AlarmReport(6, 42, 0, 5, 1, 0)
     assert wire.parse_alarm(
         "p1", bytes.fromhex("a5 0c 00 00 00 00 00 00 00 01 01"), NOW,
@@ -158,3 +161,26 @@ def test_massage_observer_active_and_timer_boundaries():
     p2 = bytes.fromhex("2a 00 00 02 81 ff 03 31")
     assert wire.parse_massage_p2(p2 + bytes((1, 0, 0, 0, 0))) == (0, 0, 0, 0, False)
     assert wire.parse_massage_p2(p2 + bytes((2, 0, 0, 0, 0))) == (1, 3, 0, 1, True)
+
+
+@pytest.mark.parametrize("driver", ("p1", "p2"))
+def test_banville_and_dauphin_are_builds_of_one_driver(driver):
+    """The two apps ship identical drivers, so every shared message has to match."""
+    for motors, model in ((2, "fjora"), (3, "confort"), (4, "signature"), (5, "duo")):
+        ours = {
+            axis: (wire.movement(driver, up), wire.movement(driver, up + 1))
+            for axis, up in PROFILES[f"{driver}_{motors}"].axes
+        }
+        assert ours == {
+            axis.key: (axis.frame(driver, True), axis.frame(driver, False))
+            for axis in dauphin_app.LAYOUTS[model]
+        }
+    # The bed's record is Monday to Sunday, memory 1, on, 06:30, gentle.
+    record = {"p1": "a50c0000ff05061e000101", "p2": "2a000003810101ff0501061e01"}[driver]
+    report, state = (
+        wire.parse_alarm(driver, bytes.fromhex(record), NOW), dauphin.parse(driver, bytes.fromhex(record))
+    )
+    assert report is not None and isinstance(state, dauphin.AlarmState)
+    assert (report.hour, report.minute, report.week, report.wake, report.is_enabled, report.soft) == (
+        state.hour, state.minute, state.days, state.mode, state.enabled, state.soft
+    ) == (6, 30, 0xFF, 5, True, 1)
