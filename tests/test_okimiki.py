@@ -378,10 +378,24 @@ async def test_alarm_records_modes_reserved_byte_and_enable(obj, hass):
         assert Request("repeat", alarm_id=1, mode=mode, when=when).frames(obj)[0][-3] == CONTROLS[mode].opcode
 
 
-def test_countdown_subminute_rollover_zone_and_restore_no_hardware_assumption(obj):
-    now = datetime(2026, 11, 17, 7, 30, 40, tzinfo=ZoneInfo("Europe/Oslo"))
-    assert p.countdown_minutes(now, now + timedelta(seconds=10)) == 1440
-    assert p.countdown_minutes(now, now + timedelta(seconds=61)) == 1
+def test_single_alarm_counts_to_the_time_that_was_asked_for(obj, monkeypatch):
+    oslo = ZoneInfo("Europe/Oslo")
+
+    def minutes(now, when):
+        monkeypatch.setattr("homeassistant.util.dt.now", lambda: now)
+        low, high = Request("single", when=when).frames(obj)
+        assert high[3] == CONTROLS["lounge"].opcode
+        return low[2] + high[2] * 256
+
+    late = datetime(2026, 11, 17, 23, 59, 30, tzinfo=oslo)
+    assert minutes(late, late.replace(hour=0, minute=0, second=0)) == 1
+    assert minutes(late, late.replace(second=0)) == 1440
+    # The night the clocks go back, 07:00 is an hour further away.
+    evening = datetime(2026, 10, 24, 22, tzinfo=oslo)
+    assert minutes(evening, evening.replace(hour=7)) == 10 * 60
+
+
+def test_light_seconds_and_restore_make_no_hardware_assumption(obj):
     assert p.light_seconds(0).hex() == "6e0bffff77"
     obj.restore_persisted_app_state({"rgb": [1, 2, 3], "seconds": 300, "scheduled": "untrusted"})
     assert dict(obj.persisted_app_state) == {"rgb": [1, 2, 3], "seconds": 300}

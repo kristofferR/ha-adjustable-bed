@@ -245,7 +245,8 @@ async def test_alarm_action_selection_weekdays_and_cancel_frames() -> None:
     assert ctrl.supports_rmcontrol_alarm
     await ctrl.rmcontrol_repeat_alarm(2, 7, 30, (0, 6), "TVPosition")
     frame = ctrl.write_command.call_args.args[0]
-    assert frame[6:-1] == bytes([2, 0, 7, 30, 0x58, 0x82])
+    # Monday and Sunday, switched on (bit 0).
+    assert frame[6:-1] == bytes([2, 0, 7, 30, 0x58, 0x83])
     ctrl = controller("A4RN")
     ctrl.write_command = AsyncMock()
     ctrl._accept_notification(Notification("capability", {"alarm": True}))

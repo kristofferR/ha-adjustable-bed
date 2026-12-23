@@ -3076,9 +3076,10 @@ The app's calendar encoding is kept as shipped:
 - The clock frame carries year minus 1900, zero-based month, day minus one and
   hour minus one (midnight becomes `FF`), then minute and second.
 - The alarm frame is `ED 80 03`, hour, minute, weekday bit, wake byte, eight
-  zeros and the checksum. The public hour is the wire hour (0-23); the app's
-  1-12 wheel sends its zero-based index plus AM/PM × 12.
-- For weekday `d` (Sunday 1 to Saturday 7), a time at or before now uses bit
+  zeros and the checksum. The hour is one behind the chosen hour, like the
+  clock's: the app's 1-12 wheel sends its zero-based index plus AM/PM × 12, so
+  7 AM is `06`. The alarm sensor adds the hour back.
+- For weekday `d` (Sunday 1 to Saturday 7), a sent time at or before now uses bit
   `d-1` and a later time bit `d%7`. There is no weekday selector.
 - Wake bytes are `00` (none), `11` (Memory A) and `13` (Memory B). Disabling
   writes zero fields.
@@ -3997,13 +3998,13 @@ alarm. It accepts the usual `device_id` and optional paired `side`, plus:
 | Alarm field | Values |
 |-------------|--------|
 | `day` | Current weekday, Sunday = 0 |
-| `mask` | Current-day bit (`1 << day`) |
+| `mask` | Bit of the day the alarm goes off, Sunday = bit 0 |
 | `massage0 massage1` | Enabled `11 33`, disabled `00 00` |
 | `memory` | `F8/F9/F3/FF`: A, B, single Memory, none |
 
-- The app's alarm includes a current-day mask, even if the chosen time has
-  already passed today. HA preserves that packet behavior; it does not invent
-  weekly or next-day scheduling.
+- An alarm goes off once. When the chosen time has already passed today, HA
+  names tomorrow in `mask`. The app keeps today's bit there while its own phone
+  alarm moves to tomorrow.
 - MC3's alarm massage checkbox is independent of its hidden massage control
   page. Hardware interpretation is unverified.
 - Disabling needs no time and sends the complete all-FF disable template: FF at
@@ -8451,8 +8452,9 @@ Use `adjustable_bed.hold_control` for the controls above, `sync_clock` to set th
 bed's local clock, and the **Refresh bed alarm** diagnostic button to request
 its stored alarm (enable the button in Home Assistant first). `set_alarm`
 supports wake actions `none`, `massage` and `memory_1`.
-Enabling always programs **today's weekday**, even if its selected time has
-passed, matching the app. Arbitrary weekday lists are rejected. Disabling clears
+Enabling programs the weekday the alarm goes off: today, or tomorrow when the
+selected time has passed, where the app keeps today's. Arbitrary weekday lists
+are rejected. Disabling clears
 the bed alarm. The enable sequence syncs current local time, including seconds,
 then programs the alarm after the source delay. Multi-target requests validate
 every selected layout/capability before writing.

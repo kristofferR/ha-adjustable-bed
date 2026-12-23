@@ -13,6 +13,7 @@ from typing import TYPE_CHECKING, Final, cast
 
 from homeassistant.util import dt as dt_util
 
+from ...alarm import countdown_minutes
 from ...card import CARD_HIDDEN
 from ...codec import richmat as codec
 from ...command_scheduler import note_frame_skipped, note_frame_written
@@ -1041,9 +1042,6 @@ class HJBedController(ProfileExecution[RichmatProfile], BedController):
             assert request.when is not None
             now = dt_util.now().replace(second=0, microsecond=0)
             then = now.replace(hour=request.when.hour, minute=request.when.minute)
-            seconds = int(then.timestamp()) - int(now.timestamp())
-            if seconds <= 0:
-                seconds += 86400
             selected_action = self._alarm_action(request.action)
             self._state.pending_alarm = {
                 "clock_datetime_ms": int(then.timestamp() * 1000),
@@ -1054,7 +1052,7 @@ class HJBedController(ProfileExecution[RichmatProfile], BedController):
                 "minute": request.when.minute,
                 "action": request.action,
             }
-            frames = clock(int(seconds / 60), self._alarm_action(request.action).code)
+            frames = clock(countdown_minutes(then, now), self._alarm_action(request.action).code)
         deleted_alarm = (
             next((row for row in self._state.alarms if row.get("number") == request.alarm_id), None)
             if op == "delete"

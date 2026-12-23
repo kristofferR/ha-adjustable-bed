@@ -684,8 +684,8 @@ data:
 | BF and Cherish | `none`, `memory_1`, `memory_2` | Once only |
 | BedSmart / X-Series | From the selected layout's alarm page; left out, the layout's first wake action is used. `none` only with `massage: true` and a supported zone | The layout's `massage` zones and combinations. Once, at the next occurrence: leave out `weekdays` and `slot` |
 | BetterLiving2 | `massage`, `memory_1`, `memory_2` | `weekdays` or once, at the next occurrence |
-| Comfort Enhancement 3 | Depends on the remote: `none`, `memory_1`, `memory_2`, `zero_g`, `tv`, `anti_snore` | `slot` 0–99, `massage` with zone, intensity and 10/20/30-minute duration, `light`. Once, at the next occurrence |
-| Comfort Enhancements | `none`, `memory_1`, `memory_2` | `massage`; today only |
+| Comfort Enhancement 3 | Depends on the remote: `none`, `memory_1`, `memory_2`, `zero_g`, `tv`, `anti_snore` | `slot` 1–99, `massage` with zone, intensity and 10/20/30-minute duration, `light`. Once, at the next occurrence |
+| Comfort Enhancements | `none`, `memory_1`, `memory_2` | `massage`. Once, at the next occurrence |
 | ComfortBase | `memory_1`, `memory_2` | Once only |
 | Customatic Z-Series | `massage`, `memory_1` (required to turn on) | Once. Needs a Z-Series bed with an alarm page |
 | [DAUPHIN SMART CONTROL](beds/dauphin.md#clock-and-alarm) | `memory_1`, `memory_2`, and `massage` on CONFORT and SIGNATURE | Daily. Select all seven weekdays and set `confirm_custom_position: true` when using a saved position |
@@ -736,7 +736,7 @@ data:
 | [Minamoto Bed P2](beds/okin-nframe.md#minamoto-bed) | `memory_1` or `memory_2`, with `confirm_custom_position: true` | Target one receiver and choose `slot` 1 or 2. Setting an alarm requires a time and at least one weekday. Turn off the selected slot with `enabled: false` |
 | Nerum (P2, P3) | `none`, `memory_1`, `memory_2`, `light` | `slot` 1–3, `weekdays` or once. The other two alarms are read from the bed first |
 | [OKIN motion Bed (Coway)](beds/keeson.md#okin-motion-bed-coway) | `none`, `tv` (Watching), `memory_1`, `head_up`, `foot_up`, `memory_2`, `zero_g` | One alarm. Choose `weekdays` for weekly repeats or omit them for the next occurrence. Enabling sets the bed clock first. |
-| OKIN Smart Sleep | `memory_1`, `memory_2`, `zero_g`, `flat`, `massage`, plus `lounge`, `tv`, `anti_snore`, `light` on newer models | `weekdays` on newer models; `gentle_wake` on legacy model 67 |
+| OKIN Smart Sleep | `memory_1`, `memory_2`, `zero_g`, `flat`, `massage`, plus `lounge`, `tv`, `anti_snore`, `light` on newer models | `weekdays`, or once at the next occurrence; `gentle_wake` on legacy model 67 |
 | [OkimattMotion](beds/keeson.md#okimattmotion) | `none`, `wake_mode_1` | One clock setting with optional `sleep_timer` of 10, 20 or 30 minutes |
 | OkinComfortBed II (bed) | `none`, `memory_1`, `memory_2`, `massage` | `weekdays` |
 | OkinComfortBed II (Jalon) | By app version | `weekdays` |

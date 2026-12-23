@@ -5898,8 +5898,9 @@ its live session; disable also rejects a changed report while waiting for the
 wire.
 
 Recurring masks retain the app's high bit with Sunday in bit 0. Once and a
-retained empty recurring mask use the next scheduled ISO weekday, including
-Sunday as 128. Disable retains fields and follows the same once conversion.
+retained empty recurring mask use the next scheduled weekday in the same order.
+The app sends a one-time Sunday as 128, which is the repeat bit without a day;
+HA sends Sunday's bit. Disable retains fields and follows the same once conversion.
 Delete bypasses that conversion, zeros all editable fields and queries the
 same slot. No capacity beyond these three UI slots is asserted.
 
@@ -6123,8 +6124,8 @@ while the receiver's advertisement or saved alarm profile qualifies it.
 Use `adjustable_bed.set_alarm` to set, update or clear the first alarm. The
 integration reads before writing, protects any additional slots, and checks
 the result with another read. Clearing an alarm set outside Home Assistant
-requires **Refresh alarm status** on the current link and
-`confirm_custom_position: true`.
+requires pressing **Refresh alarm status** first and
+`confirm_custom_position: true`. If the alarm has changed since, refresh again.
 
 `adjustable_bed.sync_clock` writes the current local clock for the selected
 dialect. A positively identified receiver can also sync when it connects.
@@ -6805,8 +6806,9 @@ alarm, Right is B and Both is AB; a standalone bed uses its configured side
 (Both by default). With `enabled` and a
 `time`, it writes the whole alarm: `wake_action` is `massage` (Vibrate),
 `zero_g` (ZG) or `memory_1` (M1), and `weekdays` sets the Sunday-bit-0 day mask.
-No weekdays sends the app's mask 128, which chooses today only if the selected
-minute is strictly after local now, otherwise tomorrow. `enabled: false`
+No weekdays names one day: today only if the selected minute is strictly after
+local now, otherwise tomorrow. On a Saturday the app sends tomorrow as 128, the
+repeat bit without a day; HA sends Sunday's bit. `enabled: false`
 without a time turns off the alarm reported on this connection and keeps its
 other fields; it needs a current report (press **Refresh alarm** first) and
 sends nothing when that alarm is already off. Every target is validated before
@@ -7798,7 +7800,10 @@ and ACKs carry no actuator, light or massage telemetry.
 `set_alarm` selects the current or next day, a slot,
 optional massage/light and an exact supported preset. It removes the old slot
 before rebuilding. `set_alarm` removes one slot.
-There is no known read/list operation or physical slot maximum.
+There is no known read/list operation or physical slot maximum. The app numbers
+wake-ups from 1, and stopping a massage writes slot 0, so a wake-up needs slot 1
+or higher. Slot 0 can still be cleared, for a wake-up an older version of the
+integration put there.
 
 The schedule encoder concatenates `0B0D`, decimal slot/step text padded to two
 characters, eight hexadecimal delay characters, eight command characters and
@@ -8076,9 +8081,9 @@ Read Sleep/Wake Alarm buttons request the corresponding state.
 `adjustable_bed.set_alarm` takes `device_id`, optional paired `side`,
 `slot` (1 for sleep, 2 for wake), `enabled`, minute-precision `time`,
 `wake_action` and optional `weekdays` (Monday through Sunday, as in the
-shared action). Selected weekdays recur. An empty selection sets today's
-one-shot bit; a past time stays on today's bit, without inventing a repair
-for the app's broken rollover logic.
+shared action). Selected weekdays recur. An empty selection sets the one-shot
+bit of the day the alarm goes off: today, or tomorrow once the time has passed.
+The app tries the same but its rollover never runs, so it keeps today's bit.
 
 Sleep actions are `flat`, `memory_1` (the app's custom Anti/M1 label),
 and `none`. Wake actions are `wake_up` (automatic for the selected mode),

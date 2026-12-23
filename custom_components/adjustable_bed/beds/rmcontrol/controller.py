@@ -1284,7 +1284,8 @@ class RmcontrolController(RichmatController):
             for day in weekdays
         ):
             raise ValueError("Weekdays must use Monday=0 through Sunday=6")
-        mask = sum(1 << (7 - day) for day in set(weekdays))
+        # Bit 0 is the alarm's on/off switch.
+        mask = 1 | sum(1 << (7 - day) for day in set(weekdays))
         alarm = RepeatAlarm(alarm_id, hour, minute, self._alarm_command(action), mask)
         await self.write_command(build_repeat_alarm(alarm, build=self._record))
 

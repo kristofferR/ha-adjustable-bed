@@ -117,24 +117,24 @@ def test_detection_requires_an_exact_case_advertised_name():
     assert not hint.matches(Advertisement("", frozenset(), {}, "trrn123"))
 
 
-def test_countdown_uses_absolute_local_calendar_minutes():
-    norway = ZoneInfo("Europe/Oslo")
-    assert profile.alarm_minutes(datetime(2026, 3, 29, 1, 30, tzinfo=norway), 3, 30) == 60
-    assert profile.alarm_minutes(datetime(2026, 3, 29, 3, 30, tzinfo=norway), 1, 30) == 1380
-    assert profile.alarm_minutes(datetime(2026, 12, 2, 6, 7, 8, tzinfo=UTC), 6, 7) == 1440
-    repeated = datetime(2026, 10, 25, 2, 30, tzinfo=norway, fold=1)
-    assert profile.alarm_minutes(repeated, 2, 30) == 1440
-
-    first = repeated.replace(fold=0)
-    assert profile.remaining_alarm_minutes(first, repeated, 2, 30) == 1380
-
-
-def test_countdown_enforces_its_two_byte_range():
-    boundary = FIXED_TIME - timedelta(minutes=0xFFFF - 300)
-    assert profile.remaining_alarm_minutes(FIXED_TIME, boundary, 11, 7) == 0xFFFF
-    assert (
-        profile.remaining_alarm_minutes(FIXED_TIME, boundary - timedelta(minutes=1), 11, 7) is None
+@pytest.mark.parametrize(
+    ("asked", "sent", "hour", "minute", "expected"),
+    [
+        ("2026-12-02 06:07:08", "2026-12-02 06:07:08", 6, 7, 1440),
+        ("2026-12-02 22:00:00", "2026-12-02 22:01:30", 7, 0, 539),
+        ("2026-12-02 06:59:58", "2026-12-02 07:00:01", 7, 0, None),
+        # The clocks go forward during the first night and back during the second.
+        ("2026-03-28 22:00:00", "2026-03-28 22:00:00", 7, 0, 480),
+        ("2026-10-24 22:00:00", "2026-10-24 22:00:00", 7, 0, 600),
+    ],
+)
+def test_countdown_reaches_the_chosen_local_time(asked, sent, hour, minute, expected):
+    asked, sent = (
+        datetime.fromisoformat(value).replace(tzinfo=ZoneInfo("Europe/Oslo"))
+        for value in (asked, sent)
     )
+    alarm = AlarmRequest(enabled=True, hour=hour, minute=minute, reference_time=asked)
+    assert profile.remaining_alarm_minutes(alarm, sent) == expected
 
 
 async def runtime(hass, model, client):

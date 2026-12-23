@@ -139,7 +139,7 @@ async def test_alarm_countdown_accounts_for_connection_delay():
 
 
 @pytest.mark.parametrize("restored_transport", (0, 1))
-async def test_restore_is_silent_and_explicit_reapply_uses_enum_default(restored_transport):
+async def test_restore_is_silent_and_reapply_sends_the_alarm_that_was_saved(restored_transport):
     controller, c = make("bedM6")
     await controller.start_notify()
     notify_char, notify = c.client.start_notify.call_args.args
@@ -169,8 +169,8 @@ async def test_restore_is_silent_and_explicit_reapply_uses_enum_default(restored
     assert restored.controller_button_available(button.key)
     with patch("custom_components.adjustable_bed.beds.mlily0.controller.dt_util.now", return_value=now):
         await button.press_fn(restored)
-    # The re-created enum uses 2F rather than M6's normal F0 override.
-    assert frames(other) == ["6e054a00bd", "6e06012fa4", "6e1401fe81"]
+    # F0 is Memory 2 on this product; 2F, the app's fallback, is its Yoga position.
+    assert frames(other) == ["6e054a00bd", "6e0601f065", "6e1401fe81"]
     assert restored.persisted_app_state == stored
 
     await controller.configure_alarm(AlarmRequest(enabled=False, reference_time=now))
@@ -189,19 +189,17 @@ async def test_restore_is_silent_and_explicit_reapply_uses_enum_default(restored
         ("bedc", "flat", "6e060131a6"),
         ("bedc", "zero_g", "6e060145ba"),
         ("bedc", "anti_snore", "6e060146bb"),
-        ("bedc", "reading", "6e0601f267"),
+        ("bedc", "reading", "6e060130a5"),
         ("bedc", "tv", "6e060158cd"),
-        ("bedM6", "yoga", "6e06016be0"),
-        ("bedc", "get_up", "6e060159ce"),
+        ("bedM6", "yoga", "6e06012fa4"),
+        ("bedc", "get_up", "6e06013db2"),
         ("bedHP", "lounge", "6e060159ce"),
-        ("M2Pro", "deep_sleep", "6e06018e03"),
+        ("M2Pro", "deep_sleep", "6e0601c53a"),
         ("bedc", "memory_1", "6e06012ea3"),
-        ("bedM6", "memory_2", "6e06012fa4"),
+        ("bedM6", "memory_2", "6e0601f065"),
     ],
 )
-async def test_reapply_alarm_uses_saved_enum_default_for_each_preset(product, wake_action, high_frame):
-    # The restored enum's off_14 supplies the high frame, including on
-    # products with different opcodes for the same preset in their picker.
+async def test_reapply_alarm_uses_the_products_own_code_for_each_preset(product, wake_action, high_frame):
     controller, coordinator = make(product)
     controller.restore_persisted_app_state({
         "hour": 12, "minute": 30, "wake_action": wake_action, "daily": True,

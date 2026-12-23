@@ -608,7 +608,6 @@ class OnlySnoreController(ProfileExecution[app.OnlySnoreProfile], BedController)
         soft: bool,
         *,
         now: datetime | None = None,
-        weekday_now: datetime | None = None,
     ) -> bytes:
         name = self._coordinator.name
         if slot not in range(1, self._alarm_count + 1):
@@ -637,7 +636,7 @@ class OnlySnoreController(ProfileExecution[app.OnlySnoreProfile], BedController)
         model = codec.AlarmModel(week, hour, minute, type_index, slot - 1, int(enabled), int(soft))
         now = now or dt_util.now()
         if self._alarm_count == 3:
-            return codec.set_triple(model, now, weekday_now or dt_util.now())[0]
+            return codec.set_triple(model, now)[0]
         return codec.open_single(model, now)[0] if enabled else codec.CLOSE_SINGLE
 
     async def set_alarm(

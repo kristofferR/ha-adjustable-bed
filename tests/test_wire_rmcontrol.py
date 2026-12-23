@@ -283,22 +283,22 @@ def test_mxrn_repeat_records_survive_loss_and_selective_delete(instant: int) -> 
     query = "6e0820050100009c"
     assert _frames(stream, "rmcontrol_query_alarms") == [query]
     assert not _replies(stream, "rmcontrol_query_alarms")
-    assert _frames(stream, "alarm:repeat") == ["6e0d20050101030007235982aa"]
-    assert _frames(stream, "alarm:reading") == ["6e0d2005010101000723f2500f"]
+    assert _frames(stream, "alarm:repeat") == ["6e0d20050101030007235983ab"]
+    assert _frames(stream, "alarm:reading") == ["6e0d2005010101000723f25110"]
     lounge = {
         "alarm_id": 3,
         "record_flag": 0,
         "hour": 7,
         "minute": 35,
         "command": 0x59,
-        "repeat_mask": 0x82,
+        "repeat_mask": 0x83,
     }
-    reading = {**lounge, "alarm_id": 1, "command": 0xF2, "repeat_mask": 0x50}
+    reading = {**lounge, "alarm_id": 1, "command": 0xF2, "repeat_mask": 0x51}
     expected = [
         (query, frame, {f"rmcontrol_repeat_alarm_{k}": v for k, v in record.items()})
         for frame, record in (
-            ("6e200d050102030007235982ab", lounge),
-            ("6e200d05010201000723f25010", reading),
+            ("6e200d050102030007235983ac", lounge),
+            ("6e200d05010201000723f25111", reading),
         )
     ]
     assert _replies(stream, "alarm:readback") == expected
@@ -385,9 +385,9 @@ def test_replay_detects_wrong_capability_and_valid_but_changed_alarm_record() ->
         cases[_ADRM]["info"]["device"][0][4] = "6e0e00037f"
         cases[_HNRN]["info"]["device"][0][4] = "6e2100008f"
         report = next(
-            row for row in cases[_MXRN]["info"]["device"] if row[4] == "6e200d050102030007235982ab"
+            row for row in cases[_MXRN]["info"]["device"] if row[4] == "6e200d050102030007235983ac"
         )
-        report[4] = "6e200d050102030007245982ac"
+        report[4] = "6e200d050102030007245983ad"
         failures = runner.run(wire_snapshot.replay(snapshot, require_full=True))
     assert set(failures) == {_ADRM, _MXRN, _HNRN}
     assert "alarm:once" in failures[_ADRM]

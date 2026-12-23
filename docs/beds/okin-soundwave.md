@@ -284,6 +284,10 @@ twice synchronously. Selector 5 uses BCD time/calendar fields; selector 2 and
 the other selectors keep their own year/month/weekday transforms. The
 SoundWave alarm page uses its fixed P2 calendar builder.
 
+Alarm day masks have Sunday as bit 0 and bit 7 for a repeat. An alarm without
+weekdays names today if its time is still ahead, otherwise tomorrow. For later on
+a Sunday the app sends 128, the repeat bit without a day; HA sends Sunday's bit.
+
 #### Notifications
 
 The **Massage timer** sensor reports the app's chosen timer in minutes, not a
