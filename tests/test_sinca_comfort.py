@@ -17,6 +17,7 @@ from custom_components.adjustable_bed.beds.sinca_comfort import controller as ru
 from custom_components.adjustable_bed.codec import mline as wire
 from custom_components.adjustable_bed.const import (
     CONF_BED_TYPE,
+    CONF_BLE_DEVICE_NAME,
     CONF_PRODUCT_TYPE,
     CONF_PROTOCOL_VARIANT,
 )
@@ -127,6 +128,26 @@ async def test_setup_selects_layout_and_profile_without_granting_single_address_
         assert controller.standard_button_hold_spec("program_memory_1") is None
         assert controller.supports_memory_programming
         assert controller.execution.hold == "latched"
+
+
+@pytest.mark.parametrize(
+    ("saved", "payload", "used"),
+    [
+        ("smart", b"\0\0\0\0\5", "smartsainuo"),
+        ("smart", b"\5\0\0\0\0", "smart"),
+        ("smart", None, "smart"),
+        ("okin", b"\0\0\0\0\5", "okin"),
+    ],
+)
+async def test_a_sainuo_receiver_saved_as_smart_gets_its_own_clock(hass, saved, payload, used) -> None:
+    co = MagicMock(hass=hass)
+    co.entry.data = {CONF_BLE_DEVICE_NAME: "MySmartBed"}
+    controller = await create_controller(
+        co, "sinca_comfort", saved, None,
+        manufacturer_data=None if payload is None else {89: payload},
+    )
+    assert isinstance(controller, runtime.SincaComfortController)
+    assert controller.profile.key == used
 
 
 def test_discovery_offers_app_only_from_name_and_shared_write_service() -> None:
