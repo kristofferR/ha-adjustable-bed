@@ -49,6 +49,7 @@ from ..base import BedController, ProfileExecution
 from ..builder import BuildContext
 from ..catalog_buttons import Kind, catalog_button
 from ..entity_specs import ControllerButtonSpec, MotorControlSpec
+from .fans import FanRemote, fan_remote
 from .features import get_richmat_features
 
 if TYPE_CHECKING:
@@ -451,6 +452,10 @@ class RichmatController(RichmatProfileController):
             return None
 
         return RICHMAT_LIGHT_PROTOCOL_LEGACY_RGB
+
+    @property
+    def fan_remote(self) -> FanRemote | None:
+        return fan_remote(self._remote_code)
 
     @property
     def protocol_diagnostics(self) -> dict[str, object]:

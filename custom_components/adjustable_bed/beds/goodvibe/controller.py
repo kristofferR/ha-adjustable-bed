@@ -58,6 +58,7 @@ from ..entity_specs import (
     sleep_flag_binary_sensor_spec,
     sleep_rate_sensor_spec,
 )
+from ..richmat.fans import FanRemote, fan_remote
 from ..richmat.labels import function_label, tap_saves
 from . import protocol as p
 from .catalog import ACTION_EXPANSIONS, ACTIONS, PRODUCT_ACTIONS, PRODUCTS, Action
@@ -335,6 +336,10 @@ class GoodVibeController(BedController):
         self._last_event: str | None = None
         self._rejection: str | None = None
         self._next_write_at = 0.0
+
+    @property
+    def fan_remote(self) -> FanRemote | None:
+        return fan_remote(self.product.label if self.product else None)
 
     @property
     def snore_available(self) -> bool:

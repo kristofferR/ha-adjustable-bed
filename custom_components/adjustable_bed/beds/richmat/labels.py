@@ -322,6 +322,32 @@ def drawn_label(layout: str, code: int | None) -> str | None:
     return resource_label(drawn) if drawn else None
 
 
+# These remotes have no massage key: they run fans with codes that are massage on every other
+# remote, as the pictures and the "Fan Function" heading of the apps' pages show. Kept apart from
+# ``REUSED_CODES``, whose corrected keys also take the shape of what they draw: these entities
+# keep their released shape and are only shown as fans (``fans.py``).
+_FANS: Final = {0x4C: "Head fan", 0x4E: "Foot fan", 0x5E: "Fan off"}
+_FAN_HOURS: Final = {
+    0x5F: "Fan timer 2 hours", 0x63: "Fan timer 3 hours", 0x61: "Fan timer 5 hours",
+}
+_FAN_DIRECTIONS: Final = {0x48: "Fan mode", 0x49: "Fan clockwise", 0x4A: "Fan counterclockwise"}
+FAN_KEYS: Final[dict[str, dict[int, str]]] = {
+    "D1RM": {**_FANS, **_FAN_HOURS},
+    "D3RM": {**_FANS, **_FAN_HOURS},
+    # Its timer slider has an off code of its own.
+    "D9RM": {**_FANS, **_FAN_HOURS, 0x8B: "Fan timer off"},
+    # Some older apps have one "Wave" key here where the others have the two directions.
+    "J2RM": {**_FANS, **_FAN_DIRECTIONS, **_FAN_HOURS, 0x39: "Fan wave"},
+    "J3RM": {**_FANS, **_FAN_DIRECTIONS, **_FAN_HOURS, 0x39: "Fan wave"},
+    "J7RM": {**_FANS, **_FAN_DIRECTIONS, **_FAN_HOURS},
+    "ZERM": {
+        **_FANS, 0x48: "Fan mode", 0x5E: "Fan timer or off",
+        0x5F: "Fan timer 10 minutes", 0x63: "Fan timer 20 minutes", 0x61: "Fan timer 30 minutes",
+    },
+    "ZWRM": {**_FANS, 0x48: "Fan mode", 0x5E: "Fan timer or off", **_FAN_HOURS},
+}
+
+
 # ---------------------------------------------------------------- MH family
 #
 # The Richmat MH-family apps (Revive, Nisco, MLILY Supreme, the RUF apps and

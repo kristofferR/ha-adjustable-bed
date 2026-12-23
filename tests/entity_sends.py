@@ -56,6 +56,8 @@ class Drive:
     sends: list[Send]
     failures: list[str]
     controller: Any
+    # The entities operated, by domain.
+    entities: tuple[tuple[str, Entity], ...] = ()
 
 
 @dataclass(frozen=True, slots=True)
@@ -373,12 +375,14 @@ async def _drive(
     *,
     before: Sequence[bytes],
     family_actions: Callable[[Any], Iterable[Operation]] | None,
+    only: Callable[[str, Entity], bool] | None = None,
 ) -> Drive:
     ws = wire_snapshot()
     clock = ws.FakeClock(frozen)
     recorder = ws.Recorder(clock)
     sends: list[Send] = []
     failures: list[str] = []
+    entities: list[tuple[str, Entity]] = []
     with ws.deterministic_process_state(scenario.bcrypt_salt), ws.virtual_time(clock), _offline_registries():
         scenario, client = ws.capture_client(scenario, recorder, layout)
         controller = await ws._build(scenario, client)
@@ -399,8 +403,11 @@ async def _drive(
                 for domain, build in _platforms().items():
                     for entity in build(runtime.hass, runtime):
                         entity.hass = runtime.hass
-                        ops += operations(domain, entity)
-                ops += actions(controller)
+                        if only is None or only(domain, entity):
+                            entities.append((domain, entity))
+                            ops += operations(domain, entity)
+                if only is None:
+                    ops += actions(controller)
                 if family_actions is not None:
                     ops += family_actions(controller)
             for name, op in ops:
@@ -437,7 +444,7 @@ async def _drive(
             for _t, uuid, kind, payload in recorder.background
             if kind in (True, False, None, "advertise")
         ]
-    return Drive(sends, failures, controller)
+    return Drive(sends, failures, controller, tuple(entities))
 
 
 @functools.cache
@@ -451,12 +458,14 @@ async def entity_sends(
     *,
     before: Sequence[bytes] = (),
     family_actions: Callable[[Any], Iterable[Operation]] | None = None,
+    only: Callable[[str, Entity], bool] | None = None,
 ) -> Drive:
     """Every frame a user can make ``scenario``'s bed send, and the operations that failed.
 
     ``before`` are notifications the bed reports before each operation, for a
     controller that reads its state from a report before it writes.
     ``family_actions`` are the controller calls a family's own actions make.
+    ``only`` limits the drive to the entities it accepts, without the generic actions.
     """
     from freezegun import freeze_time
 
@@ -468,7 +477,7 @@ async def entity_sends(
         try:
             return await _drive(
                 scenario, layout, frozen, before=before,
-                family_actions=family_actions,
+                family_actions=family_actions, only=only,
             )
         finally:
             await ws._cancel_strays(baseline)
