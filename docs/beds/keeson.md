@@ -1948,8 +1948,9 @@ combined control. These controls share one stream and global release; there is
 no arbitrary multi-axis composition. All five named presets support save and
 recall. The indexed Memory action maps only to the named Memory target.
 A second recall of the same selected preset sends preset stop, and so does Stop
-while a preset started in the same BLE session runs; Stop preset sends it at any
-time. Saves send once, without
+while a preset runs. On a new connection, which may follow a preset that still
+runs, Stop sends preset stop and then the movement release; Stop preset sends
+preset stop at any time. Saves send once, without
 an automatic recall. Reset keeps the app's label and asks for confirmation in the
 native card. Its physical effect is unknown, so it is a diagnostic entity,
 disabled by default: enable it before it appears. No factory-reset or
@@ -6154,6 +6155,8 @@ controls; they do not assert renewable generic timed movement.
 
 On P1, pressing the same preset again sends the preset stop, as in the app.
 Saving the preset or pressing **Stop preset** makes the next press recall it.
+Stop sends the preset stop and then the movement release, because the zero word
+that follows every P1 recall does not stop the preset.
 
 #### Evidence
 
@@ -7880,11 +7883,13 @@ light, massage and alarm state becomes unknown on disconnect.
 #### Timing
 
 See the generated schedules above. Repeating the same preset sends the distinct
-preset-cancel key. Movement and lighting preserve that preset selection. Explicit
-STOP cancels a preset started in the current session; the separate Cancel preset
-button sends that key unconditionally. Held movement always finishes with its
-zero-key release, including cancellation and write failure, while that exact
-connection is still current. Cleanup never transfers to a replacement connection.
+preset-cancel key. Movement and lighting preserve that preset selection.
+Explicit STOP cancels a running preset. On a new connection, which may follow a
+preset that still runs, it sends the preset-cancel key and then the zero key.
+The separate Cancel preset button sends the preset-cancel key unconditionally.
+Held movement always finishes with its zero-key release, including cancellation
+and write failure, while that exact connection is still current. Cleanup never
+transfers to a replacement connection.
 
 #### Notifications
 
@@ -8583,12 +8588,13 @@ level or wrap count. P1 lighting is on/off; P2/P3 lighting is a toggle.
 
 #### Timing
 
-Movement refreshes at the cadence above and releases with two driver STOPs.
-Home Assistant completes release after cancellation on the original link.
-Preset taps send once. Repeating the same P1 preset tap sends its separate
-preset-stop word. Saving zero gravity or memory holds the save word for six
-seconds; release ends refresh without an additional STOP frame. No save ACK
-or hardware completion is implied.
+Movement refreshes at the cadence above and releases with two driver STOPs. Home
+Assistant completes release after cancellation on the original link. Preset taps
+send once. Repeating the same P1 preset tap sends its separate preset-stop word.
+Stop sends that word too while a P1 preset runs; when no preset was started on
+this connection, the two driver STOPs follow it. Saving zero gravity or memory
+holds the save word for six seconds; release ends refresh without an additional
+STOP frame. No save ACK or hardware completion is implied.
 
 P1 massage start writes the timer when needed, waits 100 ms, then sends foot,
 head and wave levels twice each, with 100 ms between zone groups. Stop sends
@@ -9950,7 +9956,9 @@ cleanup attempts two immediate manual movement STOP frames on the original
 connection after a movement write was submitted. Position recall starts with
 one write and uses its own single STOP frame. The connection holds the
 last recall for the repeat-tap gesture, and disconnect clears that state.
-Starting manual movement after a recall sends position STOP first.
+Starting manual movement after a recall sends position STOP first. Stop on a new
+connection, which may follow a recall that still runs, sends position STOP and
+then the movement STOP frames.
 Memory and Flat saves each make two immediate attempts on the same connection.
 
 #### Notifications

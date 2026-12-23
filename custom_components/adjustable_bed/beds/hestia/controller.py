@@ -79,7 +79,8 @@ class HestiaController(ProfileExecution[KeesonProfile], BedController):
         self._retired = False
         self._choices = dict(self._choice_defaults)
         self._preset_latch = PresetLatch()
-        self._preset_may_run = False
+        # None: a new connection, which may follow a preset that still runs.
+        self._preset_may_run: bool | None = None
         self._lamp: bool | None = None
 
     @property
@@ -175,7 +176,7 @@ class HestiaController(ProfileExecution[KeesonProfile], BedController):
         self._link = None
         self._subscription = None
         self._reset_preset()
-        self._preset_may_run = False
+        self._preset_may_run = None
         self._lamp = None
         self.forward_controller_state_updates(
             UNDER_BED_LIGHTS_ON(None), MASSAGE(None), ALARM(None), MASSAGE_TIMER_MINUTES(None)
@@ -345,11 +346,13 @@ class HestiaController(ProfileExecution[KeesonProfile], BedController):
 
     async def stop_all(self) -> None:
         link = self._live()
-        preset = self._preset_may_run
-        await self._release(link, preset=preset)
-        if preset:
-            self._preset_latch.word = None
-            self._preset_may_run = False
+        may_run = self._preset_may_run
+        try:
+            if may_run is not False:
+                await self.cancel_preset()
+        finally:
+            if not may_run:
+                await self._release(link)
 
     move_head_stop = stop_all
     move_back_stop = stop_all

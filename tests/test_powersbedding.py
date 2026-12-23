@@ -150,6 +150,17 @@ async def test_cancel_during_inflight_write_settles_then_sends_both_release_fram
     assert packets(client) == [app.normal("p1", w) for w in (1, 0, 0)]
 
 
+async def test_stop_on_a_new_connection_also_stops_a_preset_of_the_last_one():
+    _, client, bed = make_bed()
+    await bed.async_discover_capabilities()
+    await bed.preset_flat()
+    await bed.async_discover_capabilities()  # A new connection starts without the preset.
+    client.write_gatt_char.reset_mock()
+    with virtual_time(FakeClock()):
+        await bed.stop_all()
+    assert packets(client) == [app.normal("p1", w) for w in (0x01000000, 0, 0)]
+
+
 async def test_p2_alarm_reply_replaces_the_previous_wake_action():
     coordinator, client, bed = make_bed(manufacturer=b"BLE-4.0 Module")
     await bed.async_discover_capabilities()
