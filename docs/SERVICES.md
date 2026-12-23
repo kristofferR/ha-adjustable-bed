@@ -215,6 +215,9 @@ For named raise/lower/stop voice commands and Apple Home controls, see
 | [`lattoflex_apply_position`](#lattoflex_apply_position) | Apply Lattoflex drawing position | Move a Lattoflex bed to a drawing position. |
 | [`sensai_set_firmness`](#sensai_set_firmness) | Set SensAI mattress firmness | Set several mattress zones to one level. |
 | [`sensai_set_sleep_window`](#sensai_set_sleep_window) | Set SensAI sleep window | Set sleep and wake times for one side. |
+| [`stareep_set_firmness`](#stareep_set_firmness) | Set Stareep mattress firmness | Set several S3 mattress zones to one level. |
+| [`stareep_set_heating_timer`](#stareep_set_heating_timer) | Set Stareep heating timer | Heat one side of an S3 Pro or S3 Ultra on selected days, or turn its timer off. |
+| [`stareep_set_sleep_schedule`](#stareep_set_sleep_schedule) | Set Stareep bedtime | Set the start and end of sleep for one side of an S3. |
 | [`vibradorm_set_mood_color`](#vibradorm_set_mood_color) | Vibradorm: set mood light color | Set the RGB mood light color on Froli Control remotes 02 and 03. |
 | [`cnzxa_sleep_report`](#cnzxa_sleep_report) | ZXA sleep report | Read one private report from a connected bed. |
 
@@ -756,6 +759,7 @@ data:
 | [SIMMONS+](beds/keeson.md#alarms-and-clock) | `zero_g`, `head_up` (required to turn on) | `slot` 1–3, `weekdays` or once. All three alarms are sent together. The first change, also one that turns an alarm off, needs `confirm_slot_overwrite: true` because it erases the alarms set in the app |
 | Solace | `none`, `zero_g`, `memory_1` | `weekdays`, `massage`, `sound` |
 | Sophie (Solace) | `none`, `zero_g`, `memory_1`; side models `none`, `zero_g_left`, `zero_g_right`, `zero_g` | `weekdays`, `massage` (not QMS2), `sound: alarm` rings. Once the bed reports alarm support |
+| [Stareep S3](beds/stareep.md#s3-mi) | None | On S3 Air, S3, S3 Pro and S3 Ultra, choose `slot` 1 to 3 and `mattress_side` (default left). Optional `weekdays`. The other alarms stay unchanged. To turn an alarm off without its time, the bed must have reported it. |
 | [Stareep R3 with the 1.1.0 app profile](beds/stareep.md#r3-fi) | `none`, `zero_g` | One alarm with optional `weekdays` and `massage`. Choose `sound: alarm` to use the buzzer. Use `sync_clock` to set the bed clock |
 | Superior sleep | `wake_mode_1`, `wake_mode_2` (the app's M1 and M2) | `weekdays`. Turning the alarm off clears its time and days |
 | SUTA Smart Home (models whose app has an alarm) | None | `weekdays` or once. To turn an alarm off, send the same `time` and `weekdays` it was set with |
@@ -4231,6 +4235,34 @@ buttons, three save buttons and reset. Saving is sent several times; the bed
 does not confirm that it kept the setting. The light color and brightness are
 select and number entities. The alarm, sound, sonic and kneading readings can
 only be read.
+
+## Stareep S3
+
+These actions work on S3 Air, S3, S3 Pro and S3 Ultra
+([Stareep](beds/stareep.md#s3-mi)). All take `device_id`.
+
+<a id="stareep_set_firmness"></a>
+`adjustable_bed.stareep_set_firmness` applies one `level` (30 to 100) to a list of
+`zones` in a single write. Prefix each zone with `left_` or `right_` for the side of
+the bed, for example `[left_waist, right_waist]`.
+
+| Model | Zones |
+|---|---|
+| S3 Air | `shoulder`, `waist`, `hip` |
+| S3 | `left_shoulder`, `right_shoulder`, `waist`, `left_hip`, `right_hip` |
+| S3 Pro | `left_shoulder`, `right_shoulder`, `back_and_calf`, `waist_and_thigh`, `left_hip`, `right_hip` |
+| S3 Ultra | `left_shoulder`, `right_shoulder`, `back`, `waist`, `left_hip`, `right_hip`, `thigh`, `calf`, `overall` |
+
+<a id="stareep_set_sleep_schedule"></a>
+`adjustable_bed.stareep_set_sleep_schedule` takes `mattress_side` (`left` or `right`),
+`start_time` and `end_time` in whole minutes. The other side stays unchanged. Use
+[Set alarm](#set_alarm) for wake alarms.
+
+<a id="stareep_set_heating_timer"></a>
+`adjustable_bed.stareep_set_heating_timer` heats one `mattress_side` of an S3 Pro or S3
+Ultra from `start_time` to `end_time` on the selected `weekdays`, at a `temperature`
+from 30 to 42 °C. Set `enabled` to `false` to turn that side's timer off; the other
+fields are then not needed.
 
 ## Superior Sleep
 

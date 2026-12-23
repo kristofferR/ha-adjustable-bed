@@ -54,7 +54,7 @@ def _frame(*elements: bytes) -> bytes:
 
 
 def _seal(plain: bytes) -> bytes:
-    return seal(plain, preserve_ciphertext=True, cipher=_CIPHER)
+    return seal(plain, cipher=_CIPHER)
 
 
 def _words(values: Sequence[int]) -> bytes:

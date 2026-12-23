@@ -2203,6 +2203,12 @@ class AdjustableBedCoordinator(
                 await (controller.stop_all if cleanup is None else cleanup)()
                 if requires_ack:
                     self._unconfirmed_stop_link = None
+            elif (
+                self._controller is not None and self.is_connected
+                and any(c.cleanup_stop_relinked for c in context.preempted_contexts)
+            ):
+                # The interrupted movement already replaced the link this STOP was meant for.
+                await self._controller.stop_all()
             elif current_link_only or requires_ack:
                 raise BedNotConnectedError
 
