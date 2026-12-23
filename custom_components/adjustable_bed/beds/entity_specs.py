@@ -347,6 +347,14 @@ class MotorControlSpec:
     reconnect_direction_state: StateKey[bool] | None = field(default=None, kw_only=True)
     # A nonempty cleanup marker keeps STOP callable after direction controls go offline.
     stop_only_state: AnyStateKey | None = field(default=None, kw_only=True)
+    # "opening", "closing" or "stopped" as the bed reports it, whoever started the motor.
+    motion_state: StateKey[str | None] | None = field(default=None, kw_only=True)
+    # The end of travel the motor rests at: closed, open, or None for in between.
+    closed_state: StateKey[bool | None] | None = field(default=None, kw_only=True)
+    icon: str | None = field(default=None, kw_only=True)
+    # Fills a translated name template, e.g. ``{number}``. Such motors share one
+    # translation key, so the card tells them apart by ``key``.
+    translation_placeholders: Mapping[str, str] | None = field(default=None, kw_only=True)
     # The app draws no Down button for this motor, so close_fn is never offered.
     opens_only: bool = field(default=False, kw_only=True)
     # A two-link pair may only operate this motor through the parent.

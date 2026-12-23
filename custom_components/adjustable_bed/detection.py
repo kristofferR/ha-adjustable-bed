@@ -313,6 +313,7 @@ from .const import (
     BED_TYPE_SMART_ZONE_BED,
     BED_TYPE_SMARTLIFE,
     BED_TYPE_SMARTREST,
+    BED_TYPE_SOFASIS_HOME,
     BED_TYPE_SOFLIER,
     BED_TYPE_SOFTIDE_335,
     BED_TYPE_SOFTIDE_BLE_H,
@@ -1069,6 +1070,7 @@ BED_TYPE_DISPLAY_NAMES: dict[str, str] = {
     BED_TYPE_CHEERS_SMART_BED: cheers_smart_bed_app.APP_LABEL,
     BED_TYPE_HOMELINK: "HomeLink app (LinkJapan electric bed)",
     BED_TYPE_AUPING: "Auping Connect app (Smart Base remote)",
+    BED_TYPE_SOFASIS_HOME: "Sofasis Home app (also Sofasis Home Bluetooth)",
     BED_TYPE_EMONS: "Emons Motion Bed app",
     BED_TYPE_LANGJUE: "Comfort Smart Bed app",
     BED_TYPE_LINX: "Linx app",
@@ -2239,6 +2241,8 @@ def _detect_with_first_pass(
         getattr(service_info.device, "name", None), advertised_local_name(service_info)
     ):
         return DetectionResult(BED_TYPE_NEUMA, 1.0, ["service:neuma", "name:neuma"])
+    if first.name(BED_TYPE_SOFASIS_HOME):
+        return DetectionResult(BED_TYPE_SOFASIS_HOME, 0.9, ["name:sofasis"])
     if first.name(BED_TYPE_AUPING):
         return DetectionResult(BED_TYPE_AUPING, 0.9, ["name:auping"])
     if first.service(BED_TYPE_AIRELOOM_ADAPT):

@@ -46,6 +46,7 @@ from .const import (
     SLEEP_NUMBER_AUTH_CHAR_UUID,
 )
 from .profiles import aireloom_adapt, bryte
+from .profiles.sofasis import CONF_UNITS as CONF_SOFASIS_UNITS
 
 if TYPE_CHECKING:
     from homeassistant.core import HomeAssistant
@@ -101,6 +102,7 @@ _USER_TEXT_KEYS = {
     CONF_BLE_DEVICE_NAME,
     CONF_ERGO_WELLNESS_BED_ID,
     CONF_FSM_RELAX_MEMORY_NAMES,
+    CONF_SOFASIS_UNITS,
 }
 KEYS_TO_REDACT = {
     CONF_NAME,
