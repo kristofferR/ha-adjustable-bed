@@ -1,9 +1,9 @@
-"""ZLEEP AI's SMART BED: motors, positions, presets, massage and the night light."""
+"""The apps' SMART BED: motors, positions, presets, massage and the night light."""
 
 from __future__ import annotations
 
 import asyncio
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
 from dataclasses import replace
 from typing import TYPE_CHECKING, Any, Final
 
@@ -19,11 +19,13 @@ from ...card import (
     CardSection,
 )
 from ...codec import zleep as codec
+from ...codec.zleep import Property
 from ...const import DOMAIN
 from ...errors import invalid
 from ...execution import LATCHED_HOLD_CEILING_MS, ExecutionCapabilities
 from ...profiles import zleep as app
 from ...profiles.zleep import Feature
+from ...state_keys import UNDER_BED_LIGHTS_ON
 from ..base import require_controller
 from ..catalog_buttons import Kind, catalog_button, save_button, unique_buttons
 from ..entity_specs import (
@@ -46,8 +48,6 @@ from .controller import ZleepController
 from .link import Link
 
 if TYPE_CHECKING:
-    from collections.abc import Mapping
-
     from ...coordinator import AdjustableBedCoordinator
     from ..base import BedController
 
@@ -58,8 +58,11 @@ _OWED_STOPS: HassKey[dict[str, set[str]]] = HassKey(f"{DOMAIN}_zleep_owed_stops"
 _STOP_TRIES: Final = 5
 
 _TIMER_OPTIONS: Final = tuple(f"{minutes} min" for minutes in range(1, 31))
-# Every shared preset has its own button; these two have the app's names.
-_EXTRA_PRESETS: Final = {"sleep": "Sleep", "leisure": "Leisure"}
+# Every other preset has a shared button.
+_EXTRA_PRESETS: Final = {
+    "sleep": "Sleep", "leisure": "Leisure", "get_up": "Get-up assist",
+    "gaming": "Gaming", "sleep_aid": "Sleep aid", "yoga": "Yoga",
+}
 _LIGHT_TIMER_CARD: Final = CardPlacement(CardSection.LIGHTING, CardRole.TIMER_MINUTES)
 
 
@@ -73,14 +76,15 @@ class ZleepBedController(ZleepController):
     def __init__(
         self,
         coordinator: AdjustableBedCoordinator,
+        source: app.App,
         profile: app.Profile,
         stored: Mapping[str, Any] | None,
     ) -> None:
-        super().__init__(coordinator, profile, stored)
+        super().__init__(coordinator, source, profile, stored)
         self._owed = coordinator.hass.data.setdefault(_OWED_STOPS, {}).setdefault(
             coordinator.address.upper(), set()
         )
-        names = {value: name for name, value in app.PRESETS.items()}
+        names = {value: name for name, value in source.presets.items()}
         self._on(
             app.PRESET,
             lambda value: self.forward_controller_state_updates(state.PRESET(names.get(value))),
@@ -89,7 +93,7 @@ class ZleepBedController(ZleepController):
         self._on(app.MASSAGE_FITTED, lambda value: self._fits(Feature.MASSAGE, value))
         for axis, field in app.POSITION.items():
             self._on(field, lambda value, a=axis: self._show_position(a, value))
-        self._show(app.LIGHT_ON, state.LIGHT_ON)
+        self._show(app.LIGHT_ON, UNDER_BED_LIGHTS_ON if source.switches_light else state.LIGHT_ON)
         self._show(app.LIGHT_MINUTES, state.LIGHT_MINUTES)
         for zone, massage in app.MASSAGE.items():
             self._show(massage.on, state.MASSAGE_ON[zone], live=True)
@@ -227,6 +231,7 @@ class ZleepBedController(ZleepController):
             try:
                 await self._write(
                     link, codec.control(app.MOVE[axis], app.STOP), asyncio.Event(),
+                    at_once=self.app.stops_at_once,
                     on_write=lambda: self._owed.discard(axis),
                 )
                 return
@@ -235,6 +240,17 @@ class ZleepBedController(ZleepController):
                     await self._drop(link)
                 if not left or not self._owns(link) or not link.client.is_connected:
                     raise
+
+    async def stop_notify(self) -> None:
+        # A planned disconnect starts here. A pair closes its links without
+        # cancelling the hold first, so a moving axis gets its stop now.
+        link = self._link
+        try:
+            if link is not None and self._owns(link) and not self.app.handshake:
+                for axis in tuple(self._owed):
+                    await self._stop_axis(link, axis)
+        finally:
+            await super().stop_notify()
 
     async def stop_all(self) -> None:
         # The app has no single stop. An axis known to be moving goes first.
@@ -345,9 +361,29 @@ class ZleepBedController(ZleepController):
     def memory_slot_count(self) -> int:
         return len(app.MEMORY_SAVE)
 
+    @property
+    def has_dynamic_buttons(self) -> bool:
+        # The firmware version decides which presets the page offers.
+        return bool(self.app.later_presets)
+
+    @property
+    def presets(self) -> dict[str, int]:
+        """What the app's page offers on this bed."""
+        later = Feature.LATER_PRESETS in self.features
+        return {
+            name: value for name, value in self.app.presets.items()
+            if later or name not in self.app.later_presets
+        }
+
+    @property
+    def wake_actions(self) -> Mapping[str, int]:
+        return self.presets
+
     async def recall(self, name: str) -> None:
+        if (value := self.presets.get(name)) is None:
+            raise self.not_supported(name)
         with self.sent_state(state.PRESET(name)):
-            await self.set_property(app.PRESET.target, app.PRESETS[name])
+            await self.set_property(app.PRESET.target, value)
         await self.follow_autonomous_move()
 
     async def preset_flat(self) -> None:
@@ -399,6 +435,7 @@ class ZleepBedController(ZleepController):
                 kind=Kind.PRESET, invalidates_position=True,
             )
             for name, label in _EXTRA_PRESETS.items()
+            if name in self.presets
         )
         saves = (
             save_button(
@@ -441,6 +478,28 @@ class ZleepBedController(ZleepController):
         )
         with self.sent_state(state.MASSAGE_LEVEL[zone, name](value)):
             await self.set_property(field.target, level)
+
+    @property
+    def supports_lights(self) -> bool:
+        return self.app.switches_light
+
+    @property
+    def supports_discrete_light_control(self) -> bool:
+        return self.app.switches_light
+
+    async def lights_on(self) -> None:
+        if not self.app.switches_light:
+            return await super().lights_on()
+        await self._switch_light(True)
+
+    async def lights_off(self) -> None:
+        if not self.app.switches_light:
+            return await super().lights_off()
+        await self._switch_light(False)
+
+    async def _switch_light(self, on: bool) -> None:
+        with self.sent_state(UNDER_BED_LIGHTS_ON(on)):
+            await self.set_property(app.LIGHT_ON.target, on)
 
     async def set_light_minutes(self, minutes: int) -> None:
         with self.sent_state(state.LIGHT_MINUTES(minutes)):
@@ -514,6 +573,8 @@ class ZleepBedController(ZleepController):
 
     @property
     def controller_state_binary_sensor_specs(self) -> tuple[ControllerStateBinarySensorSpec, ...]:
+        if self.app.switches_light:
+            return ()
         return (
             ControllerStateBinarySensorSpec(
                 state.LIGHT_ON, state.LIGHT_ON, state.LIGHT_ON, "mdi:lightbulb-night",
@@ -521,6 +582,19 @@ class ZleepBedController(ZleepController):
                 card=CardPlacement(CardSection.LIGHTING, CardRole.STATE), entity_category=None,
             ),
         )
+
+    @property
+    def _gates(self) -> tuple[Property, ...]:
+        return (*super()._gates, app.INFO["firmware"]) if self.app.later_presets else super()._gates
+
+    def _show_info(self, name: str, value: str) -> None:
+        super()._show_info(name, value)
+        if name == "firmware" and self.app.later_presets:
+            revision = codec.firmware_revision(value)
+            self._fits(
+                Feature.LATER_PRESETS,
+                revision is not None and revision >= app.LATER_PRESETS_REVISION,
+            )
 
     def _queue_refresh(self, link: Link) -> None:
         """Read nothing again: the app reads this product once, and it reports its changes."""

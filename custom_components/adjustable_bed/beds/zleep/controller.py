@@ -1,11 +1,13 @@
-"""What every ZLEEP AI product shares: state, reads, clock, alarms and capabilities."""
+"""What every product shares: state, reads, clock, alarms and capabilities."""
 
 from __future__ import annotations
 
+import asyncio
 from collections import deque
 from collections.abc import Callable, Iterable, Mapping
 from dataclasses import replace
 from itertools import batched
+from math import inf
 from typing import TYPE_CHECKING, Any, Final
 
 from homeassistant.components.sensor import SensorDeviceClass
@@ -15,7 +17,6 @@ from ...alarm import ALARM_WRITE_ADMISSION, AlarmCapability, AlarmRequest
 from ...card import CARD_UTILITY
 from ...codec import zleep as codec
 from ...codec.zleep import Property
-from ...const import BED_TYPE_ZLEEP
 from ...controller_state import AnyStateKey, StateKey, StateUpdate
 from ...errors import BedNotConnectedError, failed, invalid
 from ...profiles import zleep as app
@@ -37,12 +38,6 @@ if TYPE_CHECKING:
     from ..lifecycle import ControllerSession
 
 _DAYS: Final = ("sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday")
-# The wake action an alarm stores. A pillow stores no choice.
-WAKE_ACTIONS: Final[dict[Family, dict[str, int]]] = {
-    Family.BED: app.PRESETS,
-    Family.MATTRESS: {name: index for index, name in enumerate(app.YOGA_MODES)},
-    Family.PILLOW: {},
-}
 
 
 class ZleepController(ZleepLink):
@@ -51,10 +46,11 @@ class ZleepController(ZleepLink):
     def __init__(
         self,
         coordinator: AdjustableBedCoordinator,
+        source: app.App,
         profile: app.Profile,
         stored: Mapping[str, Any] | None,
     ) -> None:
-        super().__init__(coordinator, profile)
+        super().__init__(coordinator, source, profile)
         known = stored is not None and stored.get("model") == profile.key
         # Whether an earlier connection already learned what this bed has.
         self._known = known
@@ -69,13 +65,12 @@ class ZleepController(ZleepLink):
         # Read messages still to send on this link.
         self._pending: deque[tuple[Property, ...]] = deque()
         self._clock_tries = 0
+        self._clock_due = 0.0
         self._session: ControllerSession | None = None
         self._info: dict[str, object] = {}
         self._on(app.FAULT, lambda value: self._info.__setitem__("fault", value))
         for name, target in app.INFO.items():
-            self._on(
-                app.Field(target, str), lambda value, n=name: self._info.__setitem__(n, value)
-            )
+            self._on(app.Field(target, str), lambda value, n=name: self._show_info(n, value))
         for key, target in profile.alarms.items():
             self._on(app.Field(target, str), lambda value, k=key: self._show_alarm(k, value))
         for side, sleep in profile.sleep.items():
@@ -136,6 +131,9 @@ class ZleepController(ZleepLink):
     def _feature_names(self) -> list[str]:
         return sorted(feature.value for feature in self.features)
 
+    def _show_info(self, name: str, value: str) -> None:
+        self._info[name] = value
+
     def _show_large_adjustments(self, value: bool) -> None:
         self._fits(Feature.LARGE_ADJUSTMENTS, True)
         self.forward_controller_state_updates(state.LARGE_ADJUSTMENTS(value))
@@ -191,44 +189,80 @@ class ZleepController(ZleepLink):
 
     async def async_after_connect(self, session: ControllerSession) -> None:
         link = self._live()
+        if self.app.stale_s is not None:
+            self._queue(link, self.profile.sleep_state)
         self._queue(link, self.profile.startup)
+        if self.app.tunes:
+            self._queue(link, (field.target for field in self.profile.tuning.values()))
         if not self._known:
             # Entities need this once. A device can leave a property out, so one
             # unanswered read settles it too; a later report still adds to it.
-            await self._ask(link, self.profile.gates)
+            await self._ask(link, self._gates)
             self._known = True
         if session.is_current():
             self._session = session
             session.persist_capability_snapshot()
 
+    @property
+    def _gates(self) -> tuple[Property, ...]:
+        """What decides which controls the app offers."""
+        return self.profile.gates
+
     # --- Reads and the clock ---------------------------------------------------
 
     @property
     def diagnostic_poll_interval(self) -> float:
-        return app.REFRESH_S
+        return self.app.poll_s
 
     async def async_refresh_diagnostics(self) -> None:
         """Set the clock and read the settings once, then keep live readings current.
 
-        Every message is sent without waiting for its reply, and a command goes
-        first: the next run continues where this one stopped.
+        A command goes first: the next run continues where this one stopped.
         """
         await self.async_refresh_auth()
         link = self._live()
-        clock = self.profile.clock.time
-        if clock not in link.seen and self._clock_tries < app.CLOCK_ATTEMPTS:
-            for frame in self._clock_frames():
-                if not await self._send_behind(link, frame, app.CLOCK_GAP_S):
-                    return
-            if not await self._send_behind(link, codec.query((clock,))):
-                return
-            self._clock_tries += 1
+        in_passes = self.app.clock_passes is not None
+        if (
+            in_passes or self.profile.clock.time not in link.seen
+        ) and not await self._tell_time(link):
+            return
         if not self._pending:
             self._queue_refresh(link)
         while self._pending:
+            # Reading a whole page can outlast the wait for the second pass.
+            if (
+                in_passes
+                and asyncio.get_running_loop().time() >= self._clock_due
+                and not await self._tell_time(link)
+            ):
+                return
+            before = link.answers
             if not await self._send_behind(link, codec.query(self._pending[0])):
                 return
             self._pending.popleft()
+            if (
+                self.app.one_at_a_time
+                and not await self._answered(link, before)
+                and link.read_size == 1
+            ):
+                # The app gives up on a secondary module's page at its first silence.
+                self._pending.clear()
+
+    async def _tell_time(self, link: Link) -> bool:
+        """Set the clock while tries are left; False when a command goes first."""
+        if self._clock_tries >= self.app.clock_tries:
+            return True
+        due = asyncio.get_running_loop().time() + self.app.poll_s
+        for frame in self._clock_frames():
+            if not await self._send_behind(link, frame, self._clock_gap):
+                return False
+        if not self.app.clock_passes and not await self._send_behind(
+            link, codec.query((self.profile.clock.time,))
+        ):
+            return False
+        self._clock_tries += 1
+        self._clock_due = due
+        return True
 
     async def _send_behind(self, link: Link, frame: bytes, gap: float | None = None) -> bool:
         """Send a background message unless a command waits; return whether it was sent."""
@@ -249,18 +283,32 @@ class ZleepController(ZleepLink):
 
     def _queue_refresh(self, link: Link) -> None:
         """Queue what the app reads again while its live page is open."""
-        self._queue(link, self.profile.refresh)
+        if (stale := self.app.stale_s) is None:
+            self._queue(link, self.profile.refresh)
+            return
+        oldest = asyncio.get_running_loop().time() - stale
+        self._queue(
+            link, (level for level in self.profile.levels if link.heard.get(level, -inf) < oldest)
+        )
+        self._queue(
+            link, (field.target for field in self.profile.monitors if self._last(field) != 1)
+        )
 
-    def _clock_frames(self) -> tuple[bytes, bytes]:
-        """The offset, in tenths of whole hours, and the time."""
+    @property
+    def _clock_gap(self) -> float:
+        return app.WRITE_GAP_S if self.app.clock_passes else app.CLOCK_GAP_S
+
+    def _clock_frames(self) -> tuple[bytes, ...]:
+        """The offset, in tenths of whole hours, and the time; both twice in one pass."""
         clock = self.profile.clock
         now = dt_util.now()
         offset = now.utcoffset()
         hours = int(offset.total_seconds() / 3600) if offset is not None else 0
-        return (
+        frames = (
             codec.control(clock.offset, hours * 10),
             codec.control(clock.time, int(now.timestamp())),
         )
+        return frames * 2 if self.app.clock_passes else frames
 
     @property
     def supports_clock_sync(self) -> bool:
@@ -270,16 +318,24 @@ class ZleepController(ZleepLink):
         link = self._live()
         for _ in range(app.CLOCK_ATTEMPTS):
             for frame in self._clock_frames():
-                await self._write(link, frame, self._cancel_event, gap=app.CLOCK_GAP_S)
-            if await self._ask(link, (self.profile.clock.time,)):
+                await self._write(link, frame, self._cancel_event, gap=self._clock_gap)
+            # An app that sends the time in passes never reads it back.
+            if self.app.clock_passes or await self._ask(link, (self.profile.clock.time,)):
                 return
         raise failed("zleep_no_answer")
 
     # --- Alarms ----------------------------------------------------------------
 
     @property
+    def wake_actions(self) -> Mapping[str, int]:
+        """The wake actions an alarm can store by name. A pillow stores no choice."""
+        if self.profile.family is Family.MATTRESS:
+            return {name: index for index, name in enumerate(app.YOGA_MODES)}
+        return {}
+
+    @property
     def alarm_capability(self) -> AlarmCapability:
-        actions = WAKE_ACTIONS[self.profile.family]
+        actions = self.wake_actions
         return AlarmCapability(
             weekdays=True, slots=app.ALARM_SLOTS, requires_slot=True,
             mattress_sides=self.profile.sides, wake_actions=tuple(actions),
@@ -320,7 +376,7 @@ class ZleepController(ZleepLink):
             record = codec.Alarm(
                 True, bool(alarm.weekdays), sum(1 << (day + 1) % 7 for day in set(days)),
                 alarm.hour, alarm.minute,
-                WAKE_ACTIONS[self.profile.family].get(alarm.wake_action, 0),
+                await self._wake_code(key, alarm.wake_action),
             )
         else:
             record = replace(await self._stored_alarm(alarm), enabled=False)
@@ -333,6 +389,20 @@ class ZleepController(ZleepLink):
                 on_submit=ALARM_WRITE_ADMISSION.get(),
                 on_write=lambda: link.values.__setitem__(target, text),
             )
+
+    async def _wake_code(self, key: tuple[state.Sleeper, int], action: str) -> int:
+        """The wake action as the alarm stores it."""
+        if self.profile.family is not Family.PILLOW:
+            return self.wake_actions.get(action, 0)
+        # Every pillow alarm relaxes the neck, but two apps number that differently.
+        # One the pillow already holds keeps its number.
+        default, *others = self.app.pillow_wakes
+        if others:
+            stored = await self._current(app.Field(self.profile.alarms[key], str))
+            known = codec.Alarm.parse(stored) if stored else None
+            if known is not None and known.action in others:
+                return known.action
+        return default
 
     def _show_alarm(self, key: tuple[state.Sleeper, int], text: str) -> None:
         self.forward_controller_state_updates(
@@ -347,7 +417,7 @@ class ZleepController(ZleepLink):
                 state.ALARM[key](None), state.ALARM_ENABLED[key](None),
                 state.ALARM_DAYS[key](None), state.ALARM_ACTION[key](None),
             )
-        actions = WAKE_ACTIONS[self.profile.family]
+        actions = self.wake_actions
         return (
             state.ALARM[key](f"{alarm.hour:02}:{alarm.minute:02}"),
             state.ALARM_ENABLED[key](alarm.enabled),
@@ -375,7 +445,7 @@ class ZleepController(ZleepLink):
         for key in self.profile.alarms:
             name = state.ALARM[key]
             attributes: tuple[AnyStateKey, ...] = (state.ALARM_ENABLED[key], state.ALARM_DAYS[key])
-            if WAKE_ACTIONS[self.profile.family]:
+            if self.wake_actions:
                 attributes += (state.ALARM_ACTION[key],)
             specs.append(
                 ControllerStateSensorSpec(name, name, name, "mdi:alarm", attribute_keys=attributes)
@@ -447,17 +517,18 @@ def _sleep_counts(side: state.Sleeper) -> tuple[ControllerStateSensorSpec, ...]:
 
 async def build_controller(ctx: BuildContext) -> ZleepController:
     """Build the selected product's controller."""
+    source = app.APPS[ctx.bed_type]
     if (profile := app.PROFILES.get(ctx.variant or "")) is None:
-        raise BedNotConnectedError("zleep_choose_model")
-    stored = ctx.stored_capabilities(BED_TYPE_ZLEEP)
+        raise BedNotConnectedError("zleep_choose_model", app=source.name)
+    stored = ctx.stored_capabilities(ctx.bed_type)
     if profile.family is Family.BED:
         await ctx.preload("zleep.bed")
         from .bed import ZleepBedController
 
-        return ZleepBedController(ctx.coordinator, profile, stored)
+        return ZleepBedController(ctx.coordinator, source, profile, stored)
     await ctx.preload("zleep.comfort")
     from .comfort import ZleepMattressController, ZleepPillowController
 
     if profile.family is Family.MATTRESS:
-        return ZleepMattressController(ctx.coordinator, profile, stored)
-    return ZleepPillowController(ctx.coordinator, profile, stored)
+        return ZleepMattressController(ctx.coordinator, source, profile, stored)
+    return ZleepPillowController(ctx.coordinator, source, profile, stored)

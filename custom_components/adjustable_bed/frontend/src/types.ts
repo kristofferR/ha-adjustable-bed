@@ -142,6 +142,8 @@ export interface MotorEntity {
   key: string;
   cover?: string;
   coverStopScope?: "motor" | "side";
+  // One press runs until Stop or the end of travel, so the card never repeats it.
+  singlePress?: boolean;
   deviceId?: string;
   heldControls?: Partial<Record<"up" | "down", HeldControl>>;
   heldControl?: HeldControl;

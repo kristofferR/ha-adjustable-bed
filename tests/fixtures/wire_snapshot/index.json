@@ -216,6 +216,8 @@
     "db8010a0": "db8010a0-f324-29c3-38d1-85c0c2e86885",
     "db8010a7": "db8010a7-f324-29c3-38d1-85c0c2e86885",
     "db8010d0": "db8010d0-f324-29c3-38d1-85c0c2e86885",
+    "eef9b4a7": "eef9b4a7-947d-45dd-9562-622958bd2d2a",
+    "f4320c41": "f4320c41-5031-410f-a4c4-83743594b086",
     "ffffd1fd-388d-938b-344a-939d1f6efee1": "ffffd1fd-388d-938b-344a-939d1f6efee1",
     "ffffd1fd-388d-938b-344a-939d1f6efee2": "ffffd1fd-388d-938b-344a-939d1f6efee2"
   },
@@ -290,6 +292,11 @@
     "air_pedic": [
       "air_pedic:anm2",
       "air_pedic:anm4",
+      "air_pedic:comfort_anm2",
+      "air_pedic:comfort_anm4",
+      "air_pedic:comfort_ras",
+      "air_pedic:instant_base",
+      "air_pedic:instant_base_pillow",
       "air_pedic:ras",
       "air_pedic:rev",
       "air_pedic:rev_lumbar",
@@ -301,6 +308,9 @@
       "aireloom_adapt:F3",
       "aireloom_adapt:F4",
       "aireloom_adapt:single"
+    ],
+    "airwavy": [
+      "airwavy"
     ],
     "alya": [
       "alya",
@@ -608,6 +618,20 @@
     "bryte": [
       "bryte",
       "bryte:v3"
+    ],
+    "btvibro": [
+      "btvibro",
+      "btvibro:beaumont",
+      "btvibro:keiko",
+      "btvibro:kenko",
+      "btvibro:mills",
+      "btvibro:mills:other_first",
+      "btvibro:olpe",
+      "btvibro:perfect_spine",
+      "btvibro:photon",
+      "btvibro:sol",
+      "btvibro:sol:other_first",
+      "btvibro:vida_saude"
     ],
     "calma": [
       "calma",
@@ -1048,6 +1072,10 @@
       "electrobed:w3_qms3",
       "electrobed:w4"
     ],
+    "emma_motion": [
+      "emma_motion",
+      "emma_motion:v1"
+    ],
     "emons": [
       "emons",
       "emons:m1",
@@ -1099,6 +1127,11 @@
       "eshine_okin:eshine_e30003100",
       "eshine_okin:eshine_e5000"
     ],
+    "fangchuibo": [
+      "fangchuibo",
+      "fangchuibo:fixed",
+      "fangchuibo:single"
+    ],
     "fitbed": [
       "fitbed",
       "fitbed:double"
@@ -1142,6 +1175,9 @@
       "furnimove:props_wwr",
       "furnimove:rf",
       "furnimove:unknown_handset"
+    ],
+    "ghostbed_topper": [
+      "ghostbed_topper"
     ],
     "glamour": [
       "glamour_smart_bed",
@@ -1309,6 +1345,21 @@
       "hush_sleep_sxb:props_write",
       "hush_sleep_sxb:props_wwr"
     ],
+    "ibedflex": [
+      "ibedflex",
+      "ibedflex:4_tubes",
+      "ibedflex:4_tubes_one_sleeper",
+      "ibedflex:left",
+      "ibedflex:one_sleeper",
+      "ibedflex:own_code",
+      "ibedflex:right",
+      "ibedflex:single",
+      "ibedflex:wifi",
+      "ibedflex:wtc_x",
+      "ibedflex:wtc_x_one_sleeper",
+      "ibedflex:wtc_x_readings",
+      "ibedflex:wtc_x_readings_one_sleeper"
+    ],
     "ictrl_x1": [
       "ictrl_x1",
       "ictrl_x1:1",
@@ -1328,6 +1379,17 @@
       "keeson:innova:4M",
       "keeson:innova:props_write",
       "keeson:innova:props_wwr"
+    ],
+    "innova_sleep": [
+      "innova_sleep",
+      "innova_sleep:m7v",
+      "innova_sleep:m7w",
+      "innova_sleep:m9i",
+      "innova_sleep:m9lr",
+      "innova_sleep:m9p",
+      "innova_sleep:m9rb",
+      "innova_sleep:m9w",
+      "innova_sleep:write"
     ],
     "instant_comfort": [
       "instant_comfort",
@@ -1621,6 +1683,9 @@
       "leisi:lumbar",
       "leisi:sides"
     ],
+    "lenart_wall_bed": [
+      "lenart_wall_bed"
+    ],
     "leva": [
       "leva",
       "leva:ascent:dual",
@@ -1677,6 +1742,10 @@
       "logicdata_app:tablet:p1:split_series:t3",
       "logicdata_app:tablet:p1:standard_2:t1",
       "logicdata_app:tablet:p2:middle:t1"
+    ],
+    "lotus_slimflex": [
+      "lotus_slimflex",
+      "lotus_slimflex:split_wwr"
     ],
     "lowrider": [
       "lowrider",
@@ -2319,6 +2388,10 @@
       "mline:unknown:triple",
       "mline:unknown:two"
     ],
+    "mok_planet": [
+      "mok_planet",
+      "mok_planet:silent"
+    ],
     "morpheus": [
       "morpheus",
       "morpheus:two_records"
@@ -2685,6 +2758,20 @@
       "cheers_relax:5",
       "cheers_relax:6",
       "cheers_relax:9",
+      "enwo",
+      "enwo:115",
+      "enwo:118",
+      "enwo:1200",
+      "enwo:125",
+      "enwo:128",
+      "enwo:312",
+      "enwo:313",
+      "enwo:314",
+      "enwo:315",
+      "enwo:316",
+      "enwo:317",
+      "enwo:318",
+      "enwo:322",
       "gerbrsi",
       "gerbrsi:1",
       "gerbrsi:1000",
@@ -2716,6 +2803,7 @@
       "gerbrsi:15",
       "gerbrsi:2",
       "gerbrsi:3",
+      "gerbrsi:300",
       "gerbrsi:4",
       "gerbrsi:5",
       "rmt_relax",
@@ -3075,11 +3163,19 @@
       "longlife",
       "longlife:BURM:w4",
       "longlife:RNRN:w2",
+      "nisco_base",
+      "nisco_base:BASEPLUS:n1",
+      "nisco_base:BNLP500SH:w2",
+      "nisco_base:LUMBAR5:w4",
+      "perdormire",
+      "perdormire:ICARE:n1",
+      "position_beds",
       "rmcontrol:ADRM:right:w1",
       "rmcontrol:HNRN:n1",
       "rmcontrol:MXRN:w1",
       "sleepmor",
-      "sleepmor:MMRM:n1"
+      "sleepmor:MMRM:n1",
+      "velocity_sleep"
     ],
     "roewa": [
       "roewa",
@@ -3231,6 +3327,11 @@
       "simmons_blue:motion3",
       "simmons_blue:motion4"
     ],
+    "simmons_plus": [
+      "simmons_plus",
+      "simmons_plus:full",
+      "simmons_plus:full:ksbt01c"
+    ],
     "sinca_comfort": [
       "sinca_comfort",
       "sinca_comfort:okin:four",
@@ -3303,6 +3404,10 @@
       "sleep_number:unbonded",
       "sleep_number_mcr"
     ],
+    "sleep_smarter": [
+      "sleep_smarter",
+      "sleep_smarter:write"
+    ],
     "sleepstar": [
       "sleepstar"
     ],
@@ -3318,6 +3423,15 @@
     ],
     "sleeptracker": [
       "sleeptracker"
+    ],
+    "sleepyq": [
+      "sleepyq",
+      "sleepyq:none",
+      "sleepyq:other_name",
+      "sleepyq:plain_none",
+      "sleepyq:plain_split",
+      "sleepyq:plain_whole",
+      "sleepyq:whole"
     ],
     "sleepys": [
       "sleepys_box15",
@@ -3380,6 +3494,14 @@
       "smartlife:combined",
       "smartlife:cow"
     ],
+    "smatic": [
+      "smatic"
+    ],
+    "sofasis": [
+      "sofasis_home",
+      "sofasis_home:older",
+      "sofasis_home:single"
+    ],
     "softide_eebb": [
       "luxury_20_remote",
       "softide_ble_h",
@@ -3423,6 +3545,14 @@
       "sonicsleep:W3",
       "sonicsleep:W4",
       "sonicsleep:W5"
+    ],
+    "ss_sleep": [
+      "ss_sleep",
+      "ss_sleep:ss200-200",
+      "ss_sleep:ss200-200a",
+      "ss_sleep:ss200-200m",
+      "ss_sleep:ss200-201m",
+      "ss_sleep:ss300-001"
     ],
     "starcode": [
       "star_elevate",
@@ -3565,12 +3695,18 @@
       "taly:sealy-trial",
       "taly:stereo-v2"
     ],
+    "tec_moon": [
+      "tec_moon"
+    ],
     "tempur_au": [
       "tempur_au",
       "tempur_au:D1"
     ],
     "tempur_curve": [
       "tempur_curve"
+    ],
+    "teralife": [
+      "teralife"
     ],
     "thrivesleep": [
       "thrivesleep",
@@ -3668,6 +3804,12 @@
       "zinus:b800_b900"
     ],
     "zleep": [
+      "sleepone",
+      "sleepone:a12",
+      "sleepone:a6",
+      "sleepone:a8",
+      "sleepone:p1",
+      "sleepone:p2",
       "zleep",
       "zleep:a12",
       "zleep:a6",

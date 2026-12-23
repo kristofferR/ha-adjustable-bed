@@ -33,7 +33,7 @@ async def receiver(hass, variant):
     c.client.address = c.address = "AA:BB:CC:DD:EE:01"
     c.bed_type = "air_pedic"
     c.entry.data = {"bed_type": "air_pedic", "protocol_variant": variant, "address": c.address}
-    _, layout = wire_inputs.case(f"air_pedic:{'anm2' if variant == 'anm' else variant}")
+    _, layout = wire_inputs.case(f"air_pedic:{variant}{'2' if variant.endswith('anm') else ''}")
     c.client.services = wire_snapshot.FakeServices(layout)
     c.client._connected_device = None
     ctrl = await create_controller(c, "air_pedic", variant, c.client)

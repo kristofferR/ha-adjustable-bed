@@ -1,0 +1,105 @@
+{
+  "layouts": {
+    "sofasis_home": {
+      "services": {
+        "a5f10000-9b2c-4d6e-8f01-2c7a9e5b1d00": [
+          "a5f10001-9b2c-4d6e-8f01-2c7a9e5b1d00",
+          "a5f10002-9b2c-4d6e-8f01-2c7a9e5b1d00",
+          "a5f10003-9b2c-4d6e-8f01-2c7a9e5b1d00",
+          "a5f10004-9b2c-4d6e-8f01-2c7a9e5b1d00",
+          "a5f10005-9b2c-4d6e-8f01-2c7a9e5b1d00"
+        ]
+      },
+      "properties": {
+        "a5f10001-9b2c-4d6e-8f01-2c7a9e5b1d00": [
+          "write"
+        ],
+        "a5f10002-9b2c-4d6e-8f01-2c7a9e5b1d00": [
+          "notify"
+        ],
+        "a5f10003-9b2c-4d6e-8f01-2c7a9e5b1d00": [
+          "notify"
+        ],
+        "a5f10004-9b2c-4d6e-8f01-2c7a9e5b1d00": [
+          "read"
+        ],
+        "a5f10005-9b2c-4d6e-8f01-2c7a9e5b1d00": [
+          "write"
+        ]
+      }
+    },
+    "sofasis_home:older": {
+      "services": {
+        "a5f10000-9b2c-4d6e-8f01-2c7a9e5b1d00": [
+          "a5f10001-9b2c-4d6e-8f01-2c7a9e5b1d00",
+          "a5f10002-9b2c-4d6e-8f01-2c7a9e5b1d00",
+          "a5f10003-9b2c-4d6e-8f01-2c7a9e5b1d00",
+          "a5f10004-9b2c-4d6e-8f01-2c7a9e5b1d00",
+          "a5f10005-9b2c-4d6e-8f01-2c7a9e5b1d00"
+        ]
+      },
+      "properties": {
+        "a5f10001-9b2c-4d6e-8f01-2c7a9e5b1d00": [
+          "write-without-response"
+        ],
+        "a5f10002-9b2c-4d6e-8f01-2c7a9e5b1d00": [
+          "notify"
+        ],
+        "a5f10003-9b2c-4d6e-8f01-2c7a9e5b1d00": [
+          "notify"
+        ],
+        "a5f10004-9b2c-4d6e-8f01-2c7a9e5b1d00": [],
+        "a5f10005-9b2c-4d6e-8f01-2c7a9e5b1d00": [
+          "write"
+        ]
+      }
+    }
+  },
+  "scenarios": {
+    "sofasis_home": {
+      "bed_type": "sofasis_home",
+      "entry_data": {
+        "motor_count": 1,
+        "disable_angle_sensing": true,
+        "has_massage": false
+      },
+      "layout_id": "sofasis_home",
+      "receiver_options": {
+        "units": "group"
+      },
+      "startup": [
+        "async_on_connect"
+      ]
+    },
+    "sofasis_home:single": {
+      "bed_type": "sofasis_home",
+      "entry_data": {
+        "motor_count": 1,
+        "disable_angle_sensing": true,
+        "has_massage": false
+      },
+      "layout_id": "sofasis_home",
+      "receiver_options": {
+        "units": "single"
+      },
+      "startup": [
+        "async_on_connect"
+      ]
+    },
+    "sofasis_home:older": {
+      "bed_type": "sofasis_home",
+      "entry_data": {
+        "motor_count": 1,
+        "disable_angle_sensing": true,
+        "has_massage": false
+      },
+      "layout_id": "sofasis_home:older",
+      "receiver_options": {
+        "units": "older"
+      },
+      "startup": [
+        "async_on_connect"
+      ]
+    }
+  }
+}

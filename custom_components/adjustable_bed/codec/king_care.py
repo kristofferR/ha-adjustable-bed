@@ -1,8 +1,9 @@
-"""King Care requests and replies: Smartlife's bracketed text, plain or wrapped.
+"""King Care and BEREX requests and replies: Smartlife's bracketed text.
 
-``codec/smartlife.py`` builds every payload the two apps share. This module adds
-the clock with seconds, posture, care and flat commands, the FE 32 wrapper that
-some receivers need, and this app's reply patterns.
+``codec/smartlife.py`` builds every payload these apps share with it. This module
+adds the clock with seconds and the posture, care and flat commands. King Care
+also has its own reply patterns and the FE 32 wrapper that some receivers need.
+BEREX reads the same replies by position, in ``parse_berex``.
 """
 
 from __future__ import annotations
@@ -15,7 +16,9 @@ from typing import Final, NamedTuple
 from .smartlife import ALARMS as ALARMS
 from .smartlife import CALIBRATE, CALIBRATING, Alarm, Request, duration, parse_date
 from .smartlife import DATES as DATES
+from .smartlife import MEMORIES as MEMORIES
 from .smartlife import MODE as MODE
+from .smartlife import VERSION as VERSION
 from .smartlife import ZONES as ZONES
 from .smartlife import TurnStream as TurnStream
 from .smartlife import firmness as firmness
@@ -94,6 +97,11 @@ def care(side: str, part: str, rounds: int | None = None, *, run: bool = True) -
     if not 0 <= rounds <= 15:
         raise ValueError("Invalid care rounds")
     return _text(f"{CARE[part]}{side}{'C' if run else 'P'}{rounds:X}")
+
+
+def stop_care(side: str, part: str) -> Request:
+    """BEREX stops a care program without repeating its rounds."""
+    return _text(f"{CARE[part]}{side}P")
 
 
 def posture(side: str, part: str, action: str = "query") -> Request:
@@ -260,3 +268,103 @@ def parse(text: str) -> tuple[Reply, ...]:
     return tuple(
         reply for _start, op, m in sorted(found, key=lambda hit: hit[0]) for reply in _reply(op, m)
     )
+
+
+def _side(letter: str) -> str:
+    if letter not in SIDES:
+        raise ValueError("Unknown side")
+    return letter
+
+
+def _berex(frame: str, combined: bool) -> Iterator[Reply]:
+    op = frame[1:3]
+    match op:
+        case "OS":
+            yield Reply(op, "", frame[3:5] == "EN")
+        case "CP":
+            yield Reply(op, _side(frame[3]), (int(frame[4]) or None, int(frame[5]) > 0, None))
+        case "CS" | "CW" | "CH" | "CC":
+            yield Reply(op, _side(frame[3]), (int(frame[4]) or None, int(frame[5]) > 0))
+        case "CZ":
+            digits = tuple(map(int, frame[3:18]))
+            for side in "C" if combined else "LR":
+                i = SIDES.index(side)
+                for zone, level in zip(ZONE_LETTERS, digits[i * 4 :][:4], strict=True):
+                    yield Reply("C" + zone, side, (level or None, digits[12 + i] > 0))
+        case "UM" | "US" | "UW" | "UH" | "UC":
+            yield Reply(op, _side(frame[3]), int(frame[4]) or None)
+        case "UZ":
+            digits = tuple(map(int, frame[3:18]))
+            for side, level in zip(SIDES, digits[:3], strict=True):
+                yield Reply("UM", side, level or None)
+            for side in "C" if combined else "LR":
+                first = 3 + SIDES.index(side) * 4
+                for zone, level in zip(ZONE_LETTERS, digits[first:][:4], strict=True):
+                    yield Reply("U" + zone, side, level or None)
+        case "RR":
+            yield Reply(op, _side(frame[3]), (RELAX_STATES.get(frame[4:6], "busy"), None))
+        case "RX":
+            yield Reply(op, "", (int(frame[3]) == 1, int(frame[4]) == 1))
+        case "RS":
+            yield Reply(op, _side(frame[3]), int(frame[4:6]))
+        case "FV":
+            yield Reply("VER", "", ".".join(str(int(digit)) for digit in frame[6:9]))
+        case "IN":
+            yield Reply(op, "", (None, frame == "<INAC>"))
+        case "LT":
+            yield Reply(op, _side(frame[3]), frame[4] == "E")
+        case "BS":
+            setting = {"OT": "once", "EN": "automatic"}.get(frame[4:6], "off")
+            yield Reply(op, _side(frame[3]), setting)
+        case "PR":
+            columns = (min(150, int(frame[i : i + 3])) for i in (4, 8, 12, 16))
+            yield Reply(op, _side(frame[3]), tuple(columns))
+        case "WC" | "WA" | "WB":
+            status = {"I": "running", "P": "finishing"}.get(frame[4], "idle")
+            yield Reply(op, _side(frame[3]), (status, None, None))
+        case "SH" | "SW" | "SL":
+            status = {"U": "raising", "D": "lowering", "P": "finishing"}.get(frame[4], "idle")
+            # The level only counts once the part has stopped.
+            level = int(frame[5]) if status == "idle" else None
+            yield Reply(op, _side(frame[3]), (status, level))
+        case "SF" | "SP":
+            side = _side(frame[3])
+            levels = frame[5:8] if op == "SF" else frame[4:7]
+            for part, level in zip(POSTURE.values(), levels, strict=True):
+                yield Reply(part, side, (None, int(level)))
+            if op == "SF":
+                status = {"I": "running", "P": "finishing"}.get(frame[4], "idle")
+                yield Reply(op, side, status)
+        case "DS":
+            try:
+                dates = parse_date(frame[4:10]), parse_date(frame[10:16])
+            except ValueError:
+                yield Reply(op, "", None)
+            else:
+                yield Reply(op, "", dates)
+        case "AR":
+            if frame[3] in "SE":
+                yield Reply(op, "", frame[3])
+                return
+            try:
+                alarm = Alarm.parse(frame)
+            except ValueError:
+                # A record that cannot be read must not look like a free slot.
+                yield Reply(op, "", None)
+            else:
+                yield Reply(op, alarm.side, alarm)
+        case "DG":
+            # Only the letter after the side marks the start and the end.
+            yield Reply(op, _side(frame[3]), frame[:5] + ">" if frame[4] in "SE" else frame)
+
+
+def parse_berex(frame: str, *, combined: bool) -> tuple[Reply, ...]:
+    """Decode one whole frame. A damaged one raises ``ValueError``.
+
+    A zone snapshot holds separate and combined levels. Only the ones for the
+    mode the bed is in count.
+    """
+    try:
+        return tuple(_berex(frame, combined))
+    except IndexError:
+        raise ValueError("Short frame") from None
