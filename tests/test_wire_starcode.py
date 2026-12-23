@@ -24,6 +24,7 @@ _MAKER = "00002a29-0000-1000-8000-00805f9b34fb"
 _UP = "05020000000100"
 _STOP = "05020000000000"
 _LIFT_STOP = "5a010310300fa5"
+_LIFT_INTERRUPT = "5a010310304fa5"  # The app's interruptMotor, which only a pressed Stop sends.
 _STEPS = {
     "massage_head_up": "05020000080000",
     "massage_head_down": "05020080000000",
@@ -155,6 +156,8 @@ def test_refresh_past_renewal_and_stop(sid: str, instant: int) -> None:
                 up, 19 if expired else 13, 100 if sid == _LIFT else 0, 100 if sid == _LIFT else 107
             )
             release = _series(stop, 1 if expired else 2, until, 7)
+            if not expired:
+                release.append((until + 14, _LIFT_INTERRUPT))
         elif sid in (_LEGACY, _BOX):
             held = _series(up, 21 if expired else 14)
             release = [(2007, stop)] if expired else [(1375, stop), (1382, stop)]
@@ -190,6 +193,7 @@ def test_lift_has_separate_actuators_and_no_base_feedback(sid: str, instant: int
             assert writes[interrupted] == _series(frame, 3, gap=107) + [
                 (321, _LIFT_STOP),
                 (328, _LIFT_STOP),
+                (335, _LIFT_INTERRUPT),
             ]
     assert writes["preset_flat"] == [(0, "5a0103103046a5")]
     for name in ("memory_recall_1", "memory_program_1"):

@@ -450,8 +450,9 @@ class OkinCstController(ProfileExecution[OkinNFrameProfile], RunningPosition):
         )
 
     async def _stop_running_position(self) -> None:
-        """The apps' spoken "stop": Head up for 100 ms, then the two STOPs that release it.
+        """The apps' spoken "stop": Head up, then motorStop() 100 ms later.
 
+        motorStop() waits another 100 ms before each of its two STOPs, as every release here.
         STOP alone only lets a key go, which ends no position the box runs by itself.
         """
         self._cleanup_stop_cancel_counter = None

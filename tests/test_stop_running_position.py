@@ -412,6 +412,15 @@ async def test_a_pair_reopens_the_lift_only_while_flat_may_run(scenario: str, ke
         assert not made.controller.reconnect_for_explicit_stop
 
 
+async def test_the_cst_release_follows_the_key_as_in_the_app() -> None:
+    """The app calls motorStop 100 ms after Head up, which posts its STOPs 100 and 200 ms later."""
+    async with bed("okin_cst") as made:
+        await made.sent(flat)
+        assert await made.sent(stop) == [CST_HEAD_UP, CST_STOP, CST_STOP]
+        first, *rest = (at for at, _uuid, _kind, _data in made.recorder.events)
+        assert [round(at - first, 1) for at in rest] == [0.2, 0.3]
+
+
 @pytest.mark.parametrize("motor", [False, True])
 @pytest.mark.parametrize(
     ("bed_type", "make", "topology"),
