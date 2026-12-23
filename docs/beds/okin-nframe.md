@@ -6123,8 +6123,8 @@ while the receiver's advertisement or saved alarm profile qualifies it.
 Use `adjustable_bed.set_alarm` to set, update or clear the first alarm. The
 integration reads before writing, protects any additional slots, and checks
 the result with another read. Clearing an alarm set outside Home Assistant
-requires **Refresh alarm status** on the current link and
-`confirm_custom_position: true`.
+requires pressing **Refresh alarm status** first and
+`confirm_custom_position: true`. If the alarm has changed since, refresh again.
 
 `adjustable_bed.sync_clock` writes the current local clock for the selected
 dialect. A positively identified receiver can also sync when it connects.
